@@ -1,0 +1,5 @@
+.claude/mailbox/
+node_modules/
+dist/
+*.blend1
+__pycache__/

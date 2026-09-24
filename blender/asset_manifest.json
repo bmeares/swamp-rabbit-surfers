@@ -1,0 +1,1222 @@
+{
+  "buildings/house_medium": {
+    "asset": "game/assets/models/buildings/house_medium.glb",
+    "bytes": 65644,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_final_assets.py -- house_medium",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "front_godot": "-Z",
+      "origin": "shell footprint center at ground",
+      "porch_projection_m": 2.55,
+      "shell_footprint_m": [
+        10,
+        10
+      ],
+      "snap_grid_m": 1,
+      "style_note": "Generic regional house kit, including a long narrow shotgun/mill-village type",
+      "wall_palette": "brick"
+    },
+    "sha256": "76b59e8ac75e3676e5dea1919be6a1b1d72db56165ff566cbb96d048e66a4560",
+    "source": "blender/buildings/house_medium.blend",
+    "triangles": 896,
+    "visual_triangles": 896
+  },
+  "buildings/house_medium_alt": {
+    "asset": "game/assets/models/buildings/house_medium_alt.glb",
+    "bytes": 65648,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_final_assets.py -- house_medium_alt",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "front_godot": "-Z",
+      "origin": "shell footprint center at ground",
+      "porch_projection_m": 2.55,
+      "shell_footprint_m": [
+        10,
+        10
+      ],
+      "snap_grid_m": 1,
+      "style_note": "Generic regional house kit, including a long narrow shotgun/mill-village type",
+      "wall_palette": "denim"
+    },
+    "sha256": "2d693fae1be5b72a6cb8a0f1aef03c1ff3a823a8a1917e969fe5f247c0793e34",
+    "source": "blender/buildings/house_medium_alt.blend",
+    "triangles": 896,
+    "visual_triangles": 896
+  },
+  "buildings/house_mill_village": {
+    "asset": "game/assets/models/buildings/house_mill_village.glb",
+    "bytes": 47172,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_final_assets.py -- house_mill_village",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "front_godot": "-Z",
+      "origin": "shell footprint center at ground",
+      "porch_projection_m": 2.55,
+      "shell_footprint_m": [
+        4,
+        12
+      ],
+      "snap_grid_m": 1,
+      "style_note": "Generic regional house kit, including a long narrow shotgun/mill-village type",
+      "wall_palette": "wood_light"
+    },
+    "sha256": "8d37c8ae3f00fae76ef297b0f96c8d2c4de4cd7559c3fcbe8c0f6092ee388811",
+    "source": "blender/buildings/house_mill_village.blend",
+    "triangles": 632,
+    "visual_triangles": 632
+  },
+  "buildings/house_mill_village_alt": {
+    "asset": "game/assets/models/buildings/house_mill_village_alt.glb",
+    "bytes": 47176,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_final_assets.py -- house_mill_village_alt",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "front_godot": "-Z",
+      "origin": "shell footprint center at ground",
+      "porch_projection_m": 2.55,
+      "shell_footprint_m": [
+        4,
+        12
+      ],
+      "snap_grid_m": 1,
+      "style_note": "Generic regional house kit, including a long narrow shotgun/mill-village type",
+      "wall_palette": "peach"
+    },
+    "sha256": "491ff58035297941823c3955b412045e61afba878dd84e5ee89b9e0474e05db8",
+    "source": "blender/buildings/house_mill_village_alt.blend",
+    "triangles": 632,
+    "visual_triangles": 632
+  },
+  "buildings/house_small": {
+    "asset": "game/assets/models/buildings/house_small.glb",
+    "bytes": 53044,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_final_assets.py -- house_small",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "front_godot": "-Z",
+      "origin": "shell footprint center at ground",
+      "porch_projection_m": 2.55,
+      "shell_footprint_m": [
+        6,
+        8
+      ],
+      "snap_grid_m": 1,
+      "style_note": "Generic regional house kit, including a long narrow shotgun/mill-village type",
+      "wall_palette": "ivory"
+    },
+    "sha256": "526c6f9dc58e0e5d33f6644647d2b1b8b9eb8d8614b02f8b0d41705c17146f6a",
+    "source": "blender/buildings/house_small.blend",
+    "triangles": 716,
+    "visual_triangles": 716
+  },
+  "buildings/house_small_alt": {
+    "asset": "game/assets/models/buildings/house_small_alt.glb",
+    "bytes": 53048,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_final_assets.py -- house_small_alt",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "front_godot": "-Z",
+      "origin": "shell footprint center at ground",
+      "porch_projection_m": 2.55,
+      "shell_footprint_m": [
+        6,
+        8
+      ],
+      "snap_grid_m": 1,
+      "style_note": "Generic regional house kit, including a long narrow shotgun/mill-village type",
+      "wall_palette": "mint"
+    },
+    "sha256": "e190e60a14b9bdbc9bd46a4fdcf7c66a3300ad7c179bc65385ab4414c5e44ab3",
+    "source": "blender/buildings/house_small_alt.blend",
+    "triangles": 716,
+    "visual_triangles": 716
+  },
+  "buildings/mill_smokestack": {
+    "asset": "game/assets/models/buildings/mill_smokestack.glb",
+    "bytes": 20792,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_expansion_assets.py -- mill_smokestack",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "Simple shell/column collider; arrange modules from site footprint",
+      "footprint_m": [
+        4,
+        4
+      ],
+      "snap_grid_m": 1,
+      "style_note": "Generic Textile Crescent kit; not a claim that every named mill survives intact."
+    },
+    "sha256": "793b6d98fb3cf6b738f3a2460ad5746fbf4c96119a200db38027973a5c28899f",
+    "source": "blender/buildings/mill_smokestack.blend",
+    "triangles": 312,
+    "visual_triangles": 312
+  },
+  "buildings/mill_water_tower": {
+    "asset": "game/assets/models/buildings/mill_water_tower.glb",
+    "bytes": 24856,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_expansion_assets.py -- mill_water_tower",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "Simple shell/column collider; arrange modules from site footprint",
+      "footprint_m": [
+        7,
+        7
+      ],
+      "snap_grid_m": 1,
+      "style_note": "Generic Textile Crescent kit; not a claim that every named mill survives intact."
+    },
+    "sha256": "14e761951c81a03cbd81d8de10ea690bc652139b1f7ac307ad93ddc2d6345241",
+    "source": "blender/buildings/mill_water_tower.blend",
+    "triangles": 344,
+    "visual_triangles": 344
+  },
+  "buildings/mill_wing_12m": {
+    "asset": "game/assets/models/buildings/mill_wing_12m.glb",
+    "bytes": 41256,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_expansion_assets.py -- mill_wing_12m",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "Simple shell/column collider; arrange modules from site footprint",
+      "footprint_m": [
+        12,
+        12
+      ],
+      "snap_grid_m": 1,
+      "style_note": "Generic Textile Crescent kit; not a claim that every named mill survives intact."
+    },
+    "sha256": "add1720c9807f05c96b8e12a22809ca155eb09370a13a4bb291f3ae92d0eb842",
+    "source": "blender/buildings/mill_wing_12m.blend",
+    "triangles": 546,
+    "visual_triangles": 546
+  },
+  "buildings/mill_wing_24m": {
+    "asset": "game/assets/models/buildings/mill_wing_24m.glb",
+    "bytes": 77992,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_expansion_assets.py -- mill_wing_24m",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "Simple shell/column collider; arrange modules from site footprint",
+      "footprint_m": [
+        24,
+        12
+      ],
+      "snap_grid_m": 1,
+      "style_note": "Generic Textile Crescent kit; not a claim that every named mill survives intact."
+    },
+    "sha256": "935f5311d6b623b17867f8519b617563b5094de27ddc8adeaf8ebe47c9ab53dc",
+    "source": "blender/buildings/mill_wing_24m.blend",
+    "triangles": 1068,
+    "visual_triangles": 1068
+  },
+  "buildings/storefront_1w": {
+    "asset": "game/assets/models/buildings/storefront_1w.glb",
+    "bytes": 26376,
+    "command": "blender -b --factory-startup --python blender/build_world_assets.py -- storefront_1w",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "Generate simple building-shell box, excluding awning projection",
+      "corner_second_front_godot": null,
+      "facade_projection_m": 1,
+      "footprint_m": [
+        4,
+        8
+      ],
+      "front_godot": "-Z",
+      "height_m": 6,
+      "origin": "footprint center, ground level",
+      "snap_grid_m": 1,
+      "total_floors": 2,
+      "upper_floors": 1,
+      "wall_palette": "brick"
+    },
+    "sha256": "daa97a371ef66f78a81feb62d972c7bb85594cfd37cc420568786dca256d621b",
+    "source": "blender/buildings/storefront_1w.blend",
+    "triangles": 336
+  },
+  "buildings/storefront_1w_3f": {
+    "asset": "game/assets/models/buildings/storefront_1w_3f.glb",
+    "bytes": 38140,
+    "command": "blender -b --factory-startup --python blender/build_world_assets.py -- storefront_1w_3f",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "Generate simple building-shell box, excluding awning projection",
+      "corner_second_front_godot": null,
+      "facade_projection_m": 1,
+      "footprint_m": [
+        4,
+        8
+      ],
+      "front_godot": "-Z",
+      "height_m": 12,
+      "origin": "footprint center, ground level",
+      "snap_grid_m": 1,
+      "total_floors": 4,
+      "upper_floors": 3,
+      "wall_palette": "sandstone"
+    },
+    "sha256": "e03a1533492cb0fe8c988f5b01f849136ce302aed340b18569ae3ef05c1afeff",
+    "source": "blender/buildings/storefront_1w_3f.blend",
+    "triangles": 504
+  },
+  "buildings/storefront_1w_alt": {
+    "asset": "game/assets/models/buildings/storefront_1w_alt.glb",
+    "bytes": 26376,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_world_assets.py -- storefront_1w_alt",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "Generate simple building-shell box, excluding awning projection",
+      "corner_second_front_godot": null,
+      "facade_projection_m": 1,
+      "footprint_m": [
+        4,
+        8
+      ],
+      "front_godot": "-Z",
+      "height_m": 6,
+      "origin": "footprint center, ground level",
+      "snap_grid_m": 1,
+      "total_floors": 2,
+      "upper_floors": 1,
+      "wall_palette": "ivory"
+    },
+    "sha256": "50de66e461ae083a7a1606f2c62d803a7a82e663d2014872e128ca5d32c90102",
+    "source": "blender/buildings/storefront_1w_alt.blend",
+    "triangles": 336,
+    "visual_triangles": 336
+  },
+  "buildings/storefront_2w": {
+    "asset": "game/assets/models/buildings/storefront_2w.glb",
+    "bytes": 32256,
+    "command": "blender -b --factory-startup --python blender/build_world_assets.py -- storefront_2w",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "Generate simple building-shell box, excluding awning projection",
+      "corner_second_front_godot": null,
+      "facade_projection_m": 1,
+      "footprint_m": [
+        8,
+        8
+      ],
+      "front_godot": "-Z",
+      "height_m": 6,
+      "origin": "footprint center, ground level",
+      "snap_grid_m": 1,
+      "total_floors": 2,
+      "upper_floors": 1,
+      "wall_palette": "brick"
+    },
+    "sha256": "af26dd1da83f897a35ce221cacd4a6f57c13131b9013db221e2209d7ff50f84c",
+    "source": "blender/buildings/storefront_2w.blend",
+    "triangles": 420
+  },
+  "buildings/storefront_2w_3f": {
+    "asset": "game/assets/models/buildings/storefront_2w_3f.glb",
+    "bytes": 55784,
+    "command": "blender -b --factory-startup --python blender/build_world_assets.py -- storefront_2w_3f",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "Generate simple building-shell box, excluding awning projection",
+      "corner_second_front_godot": null,
+      "facade_projection_m": 1,
+      "footprint_m": [
+        8,
+        8
+      ],
+      "front_godot": "-Z",
+      "height_m": 12,
+      "origin": "footprint center, ground level",
+      "snap_grid_m": 1,
+      "total_floors": 4,
+      "upper_floors": 3,
+      "wall_palette": "sandstone"
+    },
+    "sha256": "3bf168dbd58a126a502333e7fb522261a4fa3f27ce07c7a28c00fca65d3f244b",
+    "source": "blender/buildings/storefront_2w_3f.blend",
+    "triangles": 756
+  },
+  "buildings/storefront_2w_alt": {
+    "asset": "game/assets/models/buildings/storefront_2w_alt.glb",
+    "bytes": 32256,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_world_assets.py -- storefront_2w_alt",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "Generate simple building-shell box, excluding awning projection",
+      "corner_second_front_godot": null,
+      "facade_projection_m": 1,
+      "footprint_m": [
+        8,
+        8
+      ],
+      "front_godot": "-Z",
+      "height_m": 6,
+      "origin": "footprint center, ground level",
+      "snap_grid_m": 1,
+      "total_floors": 2,
+      "upper_floors": 1,
+      "wall_palette": "ivory"
+    },
+    "sha256": "9a43fd000b6b316b78c0aa769333962752c46ae8412d04cdd023c2f678898daa",
+    "source": "blender/buildings/storefront_2w_alt.blend",
+    "triangles": 420,
+    "visual_triangles": 420
+  },
+  "buildings/storefront_corner": {
+    "asset": "game/assets/models/buildings/storefront_corner.glb",
+    "bytes": 57464,
+    "command": "blender -b --factory-startup --python blender/build_world_assets.py -- storefront_corner",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "Generate simple building-shell box, excluding awning projection",
+      "corner_second_front_godot": "+X",
+      "facade_projection_m": 1,
+      "footprint_m": [
+        8,
+        8
+      ],
+      "front_godot": "-Z",
+      "height_m": 6,
+      "origin": "footprint center, ground level",
+      "snap_grid_m": 1,
+      "total_floors": 2,
+      "upper_floors": 1,
+      "wall_palette": "brick"
+    },
+    "sha256": "5219cdf9171fe06b276cd7c486c3aa3c60046c00267e51a871326cf9a0b940d9",
+    "source": "blender/buildings/storefront_corner.blend",
+    "triangles": 780
+  },
+  "buildings/storefront_corner_3f": {
+    "asset": "game/assets/models/buildings/storefront_corner_3f.glb",
+    "bytes": 104508,
+    "command": "blender -b --factory-startup --python blender/build_world_assets.py -- storefront_corner_3f",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "Generate simple building-shell box, excluding awning projection",
+      "corner_second_front_godot": "+X",
+      "facade_projection_m": 1,
+      "footprint_m": [
+        8,
+        8
+      ],
+      "front_godot": "-Z",
+      "height_m": 12,
+      "origin": "footprint center, ground level",
+      "snap_grid_m": 1,
+      "total_floors": 4,
+      "upper_floors": 3,
+      "wall_palette": "sandstone"
+    },
+    "sha256": "770dcc3bf6b759d87f9ec6e0e54a450e5a88f97deba5bdf505b51d47ac0e9dfd",
+    "source": "blender/buildings/storefront_corner_3f.blend",
+    "triangles": 1452
+  },
+  "landmarks/childrens_museum_upstate": {
+    "asset": "game/assets/models/landmarks/childrens_museum_upstate.glb",
+    "bytes": 45204,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_expansion_assets.py -- childrens_museum_upstate",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "footprint_m": [
+        54,
+        44
+      ],
+      "front_godot": "-Z",
+      "references": [
+        "https://tcmupstate.org/greenville/plan-your-visit/"
+      ],
+      "style_note": "Approximate authored museum silhouette; no interior or surveyed footprint."
+    },
+    "sha256": "9147333a59bbbfa527973f63d4550c1e27db0538175266e6ab054e5f414ce948",
+    "source": "blender/landmarks/childrens_museum_upstate.blend",
+    "triangles": 694,
+    "visual_triangles": 694
+  },
+  "landmarks/falls_park": {
+    "asset": "game/assets/models/landmarks/falls_park.glb",
+    "bytes": 256932,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_world_assets.py -- falls_park",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "Concave terrain mesh only; do not make water solid",
+      "footprint_m": [
+        124,
+        80
+      ],
+      "lower_water_godot_y_m": -8.44,
+      "origin": "same origin and heading as liberty_bridge; bank tops near Godot Y=0",
+      "surface_caveat": "Stylized terraces, not a surveyed terrain model; suppress overlapping procedural river/building patches.",
+      "upper_water_godot_y_m": -0.44,
+      "water_drop_m": 8.0,
+      "water_flow_godot": "-Z; falls on the bridge concave side (+Z)",
+      "water_node": "water"
+    },
+    "sha256": "16ab7bd4c02694116703a2ea138a9e051064837580aa35584911e5fb2e620ef1",
+    "source": "blender/landmarks/falls_park.blend",
+    "triangles": 3036,
+    "visual_triangles": 3036
+  },
+  "landmarks/fluor_field": {
+    "asset": "game/assets/models/landmarks/fluor_field.glb",
+    "bytes": 169904,
+    "collision_triangles": 44,
+    "command": "blender -b --factory-startup --python blender/build_civic_assets.py -- fluor_field",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "center_field_distance_m": 128,
+      "center_field_godot_m": [
+        0,
+        0,
+        -85
+      ],
+      "collision": "field-colonly is a flat concave field collider; never convex-hull the stadium",
+      "footprint_m": [
+        140,
+        172
+      ],
+      "home_plate_godot_m": [
+        0,
+        0,
+        43
+      ],
+      "left_field_wall_height_m": 9.14,
+      "outfield_mini_game_spawn_godot_m": [
+        0,
+        0,
+        -25
+      ],
+      "playing_surface": "playing_surface",
+      "references": [
+        "https://www.milb.com/greenville/ballpark"
+      ],
+      "scale_note": "Field distances inspired by official ballpark information; simplified stands and perimeter, no surveyed plan."
+    },
+    "sha256": "758db5a1e626ad1f704ad881f3079ee6648c60e4f9440b47b97ea4615f66c992",
+    "source": "blender/landmarks/fluor_field.blend",
+    "triangles": 2443,
+    "visual_triangles": 2399
+  },
+  "landmarks/furman_bell_tower": {
+    "asset": "game/assets/models/landmarks/furman_bell_tower.glb",
+    "bytes": 514656,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_expansion_assets.py -- furman_bell_tower",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "footprint_m": [
+        11,
+        11
+      ],
+      "height_m": 28.25,
+      "references": [
+        "https://www.furman.edu/news/?p=8486"
+      ],
+      "style_note": "Authored cream tower with paired arches, clock faces and finial; height approximated."
+    },
+    "sha256": "63e41e544551331a06d532e08e91b9163aa0e6ab6d231c91ac9f67216d062019",
+    "source": "blender/landmarks/furman_bell_tower.blend",
+    "triangles": 7566,
+    "visual_triangles": 7566
+  },
+  "landmarks/greenville_county_museum_of_art": {
+    "asset": "game/assets/models/landmarks/greenville_county_museum_of_art.glb",
+    "bytes": 44752,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_final_assets.py -- greenville_county_museum_of_art",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "footprint_m": [
+        55,
+        43
+      ],
+      "front_godot": "-Z",
+      "references": [
+        "https://gcma.org/"
+      ],
+      "style_note": "Concrete gallery masses and recessed primary-color entry; original abstract plaza sculpture."
+    },
+    "sha256": "382e1d5c872e7b65618efcf261f9362e329131d04a868fe6a765d5d0c0af6835",
+    "source": "blender/landmarks/greenville_county_museum_of_art.blend",
+    "triangles": 677,
+    "visual_triangles": 677
+  },
+  "landmarks/hampton_station": {
+    "asset": "game/assets/models/landmarks/hampton_station.glb",
+    "bytes": 54592,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_final_assets.py -- hampton_station",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "courtyard_godot_m": [
+        0,
+        0,
+        -7
+      ],
+      "footprint_m": [
+        64,
+        50
+      ],
+      "front_godot": "-Z",
+      "references": [
+        "https://www.hamptonstation.com/"
+      ],
+      "style_note": "Industrial courtyard composition; tenant brands and interiors omitted."
+    },
+    "sha256": "6fd5fd5d09b54d511eafaf44159cac978016361dc2090b6c1aae31673e47567d",
+    "source": "blender/landmarks/hampton_station.blend",
+    "triangles": 783,
+    "visual_triangles": 783
+  },
+  "landmarks/hughes_main_library": {
+    "asset": "game/assets/models/landmarks/hughes_main_library.glb",
+    "bytes": 101516,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_civic_assets.py -- hughes_main_library",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "entrance_godot_m": [
+        0,
+        0,
+        -18
+      ],
+      "footprint_m": [
+        60,
+        50
+      ],
+      "front_godot": "-Z",
+      "references": [
+        "https://www.greenvillelibrary.org/locations/main"
+      ],
+      "scale_note": "Approximate civic silhouette: curved brick facade, glass band, colonnade; not surveyed."
+    },
+    "sha256": "f78acadd22928adb34ce29e5f8052c6d02f19330fbd4fed17b70c3f87735ee8a",
+    "source": "blender/landmarks/hughes_main_library.blend",
+    "triangles": 1600,
+    "visual_triangles": 1600
+  },
+  "landmarks/lanneau_norwood_funderburk_house": {
+    "asset": "game/assets/models/landmarks/lanneau_norwood_funderburk_house.glb",
+    "bytes": 185992,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_final_assets.py -- lanneau_norwood_funderburk_house",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "footprint_m": [
+        20.4,
+        19.0
+      ],
+      "front_godot": "-Z",
+      "references": [
+        "https://npgallery.nps.gov/AssetDetail/NRIS/82003860"
+      ],
+      "style_note": "Approximate Second Empire silhouette: pale masonry, central mansard tower, arched windows, wraparound porch."
+    },
+    "sha256": "a2bd5cf95e5a60611aa43956e3da9157f3914a6217927fa40dbd76888e9f289a",
+    "source": "blender/landmarks/lanneau_norwood_funderburk_house.blend",
+    "triangles": 2716,
+    "visual_triangles": 2716
+  },
+  "landmarks/liberty_bridge": {
+    "asset": "game/assets/models/landmarks/liberty_bridge.glb",
+    "bytes": 753924,
+    "collision_triangles": 80,
+    "command": "blender -b --factory-startup --python blender/build_assets.py -- liberty_bridge",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "arc_length_m": 105,
+      "collision": "deck-colonly: continuous upward-facing deck strip",
+      "deck_width_m": 3.7,
+      "mast_base_godot_y_m": -8.0,
+      "mast_lean_deg": 14.53,
+      "mast_top_godot_y_m": 19.4,
+      "origin": "deck surface at center of span; bank elevations supplied by world",
+      "references": [
+        "https://www.sbp.de/en/project/liberty-bridge-greenville/",
+        "https://storymaps.arcgis.com/stories/913d6b52987a4434aff5dfa8be7ed968"
+      ],
+      "suspension_side": "single convex side only; positive Blender Y / Godot -Z"
+    },
+    "sha256": "5e6eb289b9e800d6e5aa9043479790b841476e692e5fcc781bc45727b0cef130",
+    "source": "blender/landmarks/liberty_bridge.blend",
+    "triangles": 11296,
+    "visual_triangles": 11216
+  },
+  "landmarks/peace_center": {
+    "asset": "game/assets/models/landmarks/peace_center.glb",
+    "bytes": 80500,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_civic_assets.py -- peace_center",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "entrance_godot_m": [
+        0,
+        0,
+        -21
+      ],
+      "footprint_m": [
+        74,
+        70
+      ],
+      "front_godot": "-Z",
+      "references": [
+        "https://www.peacecenter.org/about",
+        "https://www.peacecenter.org/"
+      ],
+      "scale_note": "Authored silhouette of concert hall, curved brick upper volume and glazed lobby; approximate dimensions."
+    },
+    "sha256": "96f3d77a2b52524dc2fc174b27a39dab1c17b08ee5e60914925ca74285503fa8",
+    "source": "blender/landmarks/peace_center.blend",
+    "triangles": 1208,
+    "visual_triangles": 1208
+  },
+  "landmarks/rusty_the_rabbit": {
+    "asset": "game/assets/models/landmarks/rusty_the_rabbit.glb",
+    "bytes": 82572,
+    "command": "blender -b --factory-startup --python blender/build_assets.py -- rusty_the_rabbit",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "height_m": 3.74,
+      "references": [
+        "https://www.greenvillesc.gov/1993/Art-in-the-Park"
+      ],
+      "scale_note": "Height is an art-direction approximation, not a surveyed measurement."
+    },
+    "sha256": "9d033d6a9be046cce96a6e3b283898af9ee4ca5dfefb4ad5085b7b13013d8acb",
+    "source": "blender/landmarks/rusty_the_rabbit.blend",
+    "triangles": 936
+  },
+  "landmarks/sigal_music_museum": {
+    "asset": "game/assets/models/landmarks/sigal_music_museum.glb",
+    "bytes": 90136,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_final_assets.py -- sigal_music_museum",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "footprint_m": [
+        33,
+        25
+      ],
+      "front_godot": "-Z",
+      "references": [
+        "https://sigalmusicmuseum.org/"
+      ],
+      "style_note": "Historic two-story brick building with broad eaves; authored approximate silhouette."
+    },
+    "sha256": "2f394a9f970a2be3243de805b9ebb21c58cf24a3215d7f5f46cc100bd1b6578e",
+    "source": "blender/landmarks/sigal_music_museum.blend",
+    "triangles": 1294,
+    "visual_triangles": 1294
+  },
+  "landmarks/sirrine_stadium": {
+    "asset": "game/assets/models/landmarks/sirrine_stadium.glb",
+    "bytes": 170400,
+    "collision_triangles": 2,
+    "command": "blender -b --factory-startup --python blender/build_final_assets.py -- sirrine_stadium",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "field-colonly is flat and unobstructed; grandstands need separate collision if enabled",
+      "field_axis": "Z",
+      "field_m": [
+        48.8,
+        109.7
+      ],
+      "footprint_m": [
+        82,
+        132
+      ],
+      "style_note": "Approximate football stadium silhouette with brick stands and lights."
+    },
+    "sha256": "67b1974dad4732eeb08767dc8fe47f5c4c0d9b44c1edabc915c814b656b1934d",
+    "source": "blender/landmarks/sirrine_stadium.blend",
+    "triangles": 2422,
+    "visual_triangles": 2420
+  },
+  "landmarks/swamp_rabbit_cafe": {
+    "asset": "game/assets/models/landmarks/swamp_rabbit_cafe.glb",
+    "bytes": 111892,
+    "command": "blender -b --factory-startup --python blender/build_world_assets.py -- swamp_rabbit_cafe",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "Building shell only; keep patio and counter approach clear",
+      "counter_interaction_godot_m": [
+        -3.2,
+        1,
+        -3.6
+      ],
+      "door_godot_m": [
+        1,
+        0,
+        -2.2
+      ],
+      "footprint_m": [
+        25,
+        24
+      ],
+      "front_godot": "-Z",
+      "references": [
+        "https://www.swamprabbitcafe.com/ourstory",
+        "https://www.swamprabbitcafe.com/visit/"
+      ],
+      "scale_note": "Stylized building and patio; dimensions approximate, not surveyed"
+    },
+    "sha256": "06cb57e55acd44eed6d83d3559b8fae03fdc5f494fbe55a80d69fb8dd4ee910d",
+    "source": "blender/landmarks/swamp_rabbit_cafe.blend",
+    "triangles": 1644
+  },
+  "landmarks/unity_park_bridge": {
+    "asset": "game/assets/models/landmarks/unity_park_bridge.glb",
+    "bytes": 395432,
+    "collision_triangles": 48,
+    "command": "blender -b --factory-startup --python blender/build_expansion_assets.py -- unity_park_bridge",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "deck-colonly continuous curved walkable surface",
+      "deck_width_m": 4,
+      "length_m": 48,
+      "origin": "deck midpoint at Y=0; endpoints Y=-0.55 in Godot",
+      "reference": "https://www.greenvillesc.gov/1875/Trails-Bridges",
+      "span_axis": "X",
+      "style_note": "Auro-inspired suspension bridge"
+    },
+    "sha256": "8bc1f681969e22cda4f7f98a70baf02ffd84be1bec0e1a7a3d65fc0cc0b3b699",
+    "source": "blender/landmarks/unity_park_bridge.blend",
+    "triangles": 5912,
+    "visual_triangles": 5864
+  },
+  "landmarks/unity_park_bridge_west": {
+    "asset": "game/assets/models/landmarks/unity_park_bridge_west.glb",
+    "bytes": 321096,
+    "collision_triangles": 48,
+    "command": "blender -b --factory-startup --python blender/build_expansion_assets.py -- unity_park_bridge_west",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "deck-colonly continuous curved walkable surface",
+      "deck_width_m": 4,
+      "length_m": 28,
+      "origin": "deck midpoint at Y=0; endpoints Y=-0.55 in Godot",
+      "reference": "https://www.greenvillesc.gov/1875/Trails-Bridges",
+      "span_axis": "X",
+      "style_note": "Spinks-inspired simple trail bridge; approximate dimensions"
+    },
+    "sha256": "3b0ba8cbed607d18cdfc54876e8c6459cc57a6cedeaf735ce2547f43d3c064b6",
+    "source": "blender/landmarks/unity_park_bridge_west.blend",
+    "triangles": 4784,
+    "visual_triangles": 4736
+  },
+  "landmarks/unity_park_observation_tower": {
+    "asset": "game/assets/models/landmarks/unity_park_observation_tower.glb",
+    "bytes": 661288,
+    "collision_triangles": 22,
+    "command": "blender -b --factory-startup --python blender/build_expansion_assets.py -- unity_park_observation_tower",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "collision": "Top deck only; exterior stair ribbon is visual. Use an interaction/elevator to reach viewpoint.",
+      "footprint_m": [
+        16,
+        16
+      ],
+      "height_m": 38.1,
+      "observation_deck_godot_y_m": 30.18,
+      "references": [
+        "https://www.endrestudio.com/project-uptower.html",
+        "https://www.greenvillesc.gov/1868/Honor-Tower"
+      ],
+      "viewpoint_godot_m": [
+        2,
+        30.18,
+        0
+      ]
+    },
+    "sha256": "c3c70b6b62abc75646b74cc99be306b566f64402c98a65e8a91da5a8155cd8f0",
+    "source": "blender/landmarks/unity_park_observation_tower.blend",
+    "triangles": 9574,
+    "visual_triangles": 9552
+  },
+  "landmarks/upcountry_history_museum": {
+    "asset": "game/assets/models/landmarks/upcountry_history_museum.glb",
+    "bytes": 90912,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_expansion_assets.py -- upcountry_history_museum",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "footprint_m": [
+        50,
+        44
+      ],
+      "front_godot": "-Z",
+      "references": [
+        "https://www.upcountryhistory.org/"
+      ],
+      "style_note": "Approximate authored museum silhouette; no interior or surveyed footprint."
+    },
+    "sha256": "9610da771c7ea3378f77aaf95843a9deae8beb024a166e19b31fa5ff71a1ca93",
+    "source": "blender/landmarks/upcountry_history_museum.blend",
+    "triangles": 1373,
+    "visual_triangles": 1373
+  },
+  "nature/bush": {
+    "asset": "game/assets/models/nature/bush.glb",
+    "bytes": 8968,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_scatter_assets.py -- bush",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "size_scale": 1,
+      "usage": "MultiMesh scatter; origin at ground; no collision included"
+    },
+    "sha256": "39074ee721ed835cbaf2f5f0d8475412b9cd52afe97563f40ba9735d8c94e9b7",
+    "source": "blender/nature/bush.blend",
+    "triangles": 60,
+    "visual_triangles": 60
+  },
+  "nature/grass_tuft": {
+    "asset": "game/assets/models/nature/grass_tuft.glb",
+    "bytes": 3564,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_scatter_assets.py -- grass_tuft",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "size_scale": 1,
+      "usage": "MultiMesh scatter; origin at ground; no collision included"
+    },
+    "sha256": "528e1d8a0cdfc7497fd1ab1e82633c27aacfccc43887e5f1ea25a646585d5b06",
+    "source": "blender/nature/grass_tuft.blend",
+    "triangles": 7,
+    "visual_triangles": 7
+  },
+  "nature/tree_crepe_myrtle": {
+    "asset": "game/assets/models/nature/tree_crepe_myrtle.glb",
+    "bytes": 14208,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_scatter_assets.py -- tree_crepe_myrtle",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "size_scale": 1,
+      "usage": "MultiMesh scatter; origin at ground; no collision included"
+    },
+    "sha256": "69254474574825a9b5bb97b9363e3ef58d2730d3502aaa882f91b62f873b8276",
+    "source": "blender/nature/tree_crepe_myrtle.blend",
+    "triangles": 128,
+    "visual_triangles": 128
+  },
+  "nature/tree_crepe_myrtle_small": {
+    "asset": "game/assets/models/nature/tree_crepe_myrtle_small.glb",
+    "bytes": 14216,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_scatter_assets.py -- tree_crepe_myrtle_small",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "size_scale": 0.65,
+      "usage": "MultiMesh scatter; origin at ground; no collision included"
+    },
+    "sha256": "00fe35d605afc63d555f56c1483f4eaadb1c0cd24048141764bb2e391ce94d62",
+    "source": "blender/nature/tree_crepe_myrtle_small.blend",
+    "triangles": 128,
+    "visual_triangles": 128
+  },
+  "nature/tree_oak": {
+    "asset": "game/assets/models/nature/tree_oak.glb",
+    "bytes": 17708,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_scatter_assets.py -- tree_oak",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "size_scale": 1,
+      "usage": "MultiMesh scatter; origin at ground; no collision included"
+    },
+    "sha256": "25ac195214282f30407407e2726d27055aa210c8d21f47099d73c277f89b3a54",
+    "source": "blender/nature/tree_oak.blend",
+    "triangles": 172,
+    "visual_triangles": 172
+  },
+  "nature/tree_oak_small": {
+    "asset": "game/assets/models/nature/tree_oak_small.glb",
+    "bytes": 17712,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_scatter_assets.py -- tree_oak_small",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "size_scale": 0.65,
+      "usage": "MultiMesh scatter; origin at ground; no collision included"
+    },
+    "sha256": "032cbdde8843a90d7f8fec4231c26b7da233c3074242b06625148ca1f1c88af6",
+    "source": "blender/nature/tree_oak_small.blend",
+    "triangles": 172,
+    "visual_triangles": 172
+  },
+  "nature/tree_pine": {
+    "asset": "game/assets/models/nature/tree_pine.glb",
+    "bytes": 7440,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_scatter_assets.py -- tree_pine",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "size_scale": 1,
+      "usage": "MultiMesh scatter; origin at ground; no collision included"
+    },
+    "sha256": "c213234cb394e8fee1a7c100b091b70ed2acfdad20d21d83e385b6505f62f996",
+    "source": "blender/nature/tree_pine.blend",
+    "triangles": 62,
+    "visual_triangles": 62
+  },
+  "nature/tree_pine_small": {
+    "asset": "game/assets/models/nature/tree_pine_small.glb",
+    "bytes": 7452,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_scatter_assets.py -- tree_pine_small",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "size_scale": 0.65,
+      "usage": "MultiMesh scatter; origin at ground; no collision included"
+    },
+    "sha256": "0238e9b9635fcf76cc1887ea8cb2ce187fe345f9e54563c744291bd62c54a1f0",
+    "source": "blender/nature/tree_pine_small.blend",
+    "triangles": 62,
+    "visual_triangles": 62
+  },
+  "props/bench": {
+    "asset": "game/assets/models/props/bench.glb",
+    "bytes": 19772,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_scatter_assets.py -- bench",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "front_godot": "-Z",
+      "style_note": "Authored downtown/trail interpretation, not surveyed product geometry",
+      "usage": "Static palette prop; choose simple collider only where needed"
+    },
+    "sha256": "efa4fc7f599d6e3826886136334588ae17c6be134170be9311954eaf16086409",
+    "source": "blender/props/bench.blend",
+    "triangles": 260,
+    "visual_triangles": 260
+  },
+  "props/bike_rack": {
+    "asset": "game/assets/models/props/bike_rack.glb",
+    "bytes": 9644,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_scatter_assets.py -- bike_rack",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "front_godot": "-Z",
+      "style_note": "Authored downtown/trail interpretation, not surveyed product geometry",
+      "usage": "Static palette prop; choose simple collider only where needed"
+    },
+    "sha256": "5d825bc7a0f566938f2ed03dd9ceff64c0d1c486beb44af08fe15bcaac3f8752",
+    "source": "blender/props/bike_rack.blend",
+    "triangles": 108,
+    "visual_triangles": 108
+  },
+  "props/lamp_post": {
+    "asset": "game/assets/models/props/lamp_post.glb",
+    "bytes": 24140,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_scatter_assets.py -- lamp_post",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "front_godot": "-Z",
+      "style_note": "Authored downtown/trail interpretation, not surveyed product geometry",
+      "usage": "Static palette prop; choose simple collider only where needed"
+    },
+    "sha256": "47e3f8dc59417f3fb2b4b770171f3d2b686d5df47fec78f41b1e4cb19701f6d5",
+    "source": "blender/props/lamp_post.blend",
+    "triangles": 284,
+    "visual_triangles": 284
+  },
+  "props/mile_marker": {
+    "asset": "game/assets/models/props/mile_marker.glb",
+    "bytes": 6332,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_scatter_assets.py -- mile_marker",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "front_godot": "-Z",
+      "style_note": "Authored downtown/trail interpretation, not surveyed product geometry",
+      "usage": "Static palette prop; choose simple collider only where needed"
+    },
+    "sha256": "4f6aa3efc8190ad9de6ec460de4d1e563e23f7a9dd84b8a06236c50f22437357",
+    "source": "blender/props/mile_marker.blend",
+    "triangles": 63,
+    "visual_triangles": 63
+  },
+  "props/statue_bronze": {
+    "asset": "game/assets/models/props/statue_bronze.glb",
+    "bytes": 26620,
+    "command": "blender -b --factory-startup --python blender/build_world_assets.py -- statue_bronze",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "footprint_m": [
+        1.05,
+        0.95
+      ],
+      "front_godot": "-Z",
+      "height_m": 2.2,
+      "likeness": "Stylized proxy, not a portrait-level likeness",
+      "references": []
+    },
+    "sha256": "a95946b1f5b74a98c1572ba46454c4c6f954ef053fd4b343f3155e5431683206",
+    "source": "blender/props/statue_bronze.blend",
+    "triangles": 312
+  },
+  "props/statue_max_heller": {
+    "asset": "game/assets/models/props/statue_max_heller.glb",
+    "bytes": 29144,
+    "command": "blender -b --factory-startup --python blender/build_world_assets.py -- statue_max_heller",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "footprint_m": [
+        1.05,
+        0.95
+      ],
+      "front_godot": "-Z",
+      "height_m": 2.2,
+      "likeness": "Stylized proxy, not a portrait-level likeness",
+      "references": [
+        "https://storymaps.arcgis.com/stories/a7d64b2605374b3c9cb292a5c0a901f0"
+      ]
+    },
+    "sha256": "5e640348a1e15122bcf421afc3ec6234430fb31a850b25841267a62360fd714e",
+    "source": "blender/props/statue_max_heller.blend",
+    "triangles": 348
+  },
+  "props/trail_sign": {
+    "asset": "game/assets/models/props/trail_sign.glb",
+    "bytes": 17256,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_scatter_assets.py -- trail_sign",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "front_godot": "-Z",
+      "style_note": "Authored downtown/trail interpretation, not surveyed product geometry",
+      "usage": "Static palette prop; choose simple collider only where needed"
+    },
+    "sha256": "62e6b9680c8314d0671370d83f2474d157cfbfef512364746e3adffc8b6b1992",
+    "source": "blender/props/trail_sign.blend",
+    "triangles": 261,
+    "visual_triangles": 261
+  },
+  "props/trash_can": {
+    "asset": "game/assets/models/props/trash_can.glb",
+    "bytes": 15984,
+    "collision_triangles": 0,
+    "command": "blender -b --factory-startup --python blender/build_scatter_assets.py -- trash_can",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "front_godot": "-Z",
+      "style_note": "Authored downtown/trail interpretation, not surveyed product geometry",
+      "usage": "Static palette prop; choose simple collider only where needed"
+    },
+    "sha256": "05855ec9a9617762f5b06e5e4d274d2d41c7b1dd4f51d8393c241f5f916a02f1",
+    "source": "blender/props/trash_can.blend",
+    "triangles": 204,
+    "visual_triangles": 204
+  },
+  "rider/rider": {
+    "asset": "game/assets/models/rider/rider.glb",
+    "bytes": 186136,
+    "command": "blender -b --factory-startup --python blender/build_assets.py -- rider",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "animation_fps": 24,
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "pedal",
+        "coast",
+        "skate"
+      ],
+      "height_m": 1.852,
+      "in_place": true,
+      "rider_mount_offset_m": [
+        0,
+        0,
+        0
+      ]
+    },
+    "sha256": "19d618bcb865c349bd30344374d11314431e2099ac531b05f79149da7c467dfb",
+    "source": "blender/rider/rider.blend",
+    "triangles": 880
+  },
+  "vehicles/bike": {
+    "asset": "game/assets/models/vehicles/bike.glb",
+    "bytes": 127636,
+    "command": "blender -b --factory-startup --python blender/build_assets.py -- bike",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "handlebar_steer_local_axis": "Y (world vertical)",
+      "rider_offset_godot_m": [
+        0,
+        0,
+        0
+      ],
+      "wheel_radius_m": 0.34,
+      "wheel_spin_local_axis": "Y (bone longitudinal axis; world X)"
+    },
+    "sha256": "8ed0d41f206b36d21d78befcf81b65255753a2eb1c75984afd7a3b9bf64be120",
+    "source": "blender/vehicles/bike.blend",
+    "triangles": 1252
+  },
+  "vehicles/ebike": {
+    "asset": "game/assets/models/vehicles/ebike.glb",
+    "bytes": 144848,
+    "command": "blender -b --factory-startup --python blender/build_assets.py -- ebike",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "handlebar_steer_local_axis": "Y (world vertical)",
+      "rider_offset_godot_m": [
+        0,
+        0,
+        0
+      ],
+      "wheel_radius_m": 0.34,
+      "wheel_spin_local_axis": "Y (bone longitudinal axis; world X)"
+    },
+    "sha256": "dc49b07c2c92c1b3756bd520cd35ffcc1c64abc83e19017615143f45aeca7896",
+    "source": "blender/vehicles/ebike.blend",
+    "triangles": 1416
+  },
+  "vehicles/skates": {
+    "asset": "game/assets/models/vehicles/skates.glb",
+    "bytes": 60376,
+    "command": "blender -b --factory-startup --python blender/build_assets.py -- skates",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "attach": "foot.L and foot.R are independent boot transforms; see README",
+      "ground_lift_m": 0.08
+    },
+    "sha256": "1f57e5ad1ce91982d733b024a34947a7cb1df430e16296c62f4894b317ea9fc8",
+    "source": "blender/vehicles/skates.blend",
+    "triangles": 536
+  },
+  "vehicles/trishaw": {
+    "asset": "game/assets/models/vehicles/trishaw.glb",
+    "bytes": 201588,
+    "command": "blender -b --factory-startup --python blender/build_assets.py -- trishaw",
+    "forward": "-Z in glTF; +Y in Blender",
+    "metadata": {
+      "handlebar_steer_local_axis": "Y (world vertical)",
+      "rider_offset_godot_m": [
+        0,
+        0,
+        0.22
+      ],
+      "wheel_radius_m": 0.34,
+      "wheel_spin_local_axis": "Y (bone longitudinal axis; world X)"
+    },
+    "sha256": "66c1f4a40db039ad854e1416bca63c2b20811b906957fb8030a039c3d2d7c9c5",
+    "source": "blender/vehicles/trishaw.blend",
+    "triangles": 1964
+  }
+}

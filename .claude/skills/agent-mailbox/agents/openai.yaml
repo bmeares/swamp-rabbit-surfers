@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Mailbox"
+  short_description: "Work a task jointly with another coding agent through the file mailbox, without a human relay"
+  default_prompt: "Use $agent-mailbox: read the topic README, then loop send → wait → act until done or a human is needed."

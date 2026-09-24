@@ -1,0 +1,133 @@
+# Offline session: run the Unity Park time trial twice (teleporting), buy bike at the cafe, try ebike,
+# assert bucks/owned and user://save.json. Backs up and restores any real save.
+# Run: godot --headless --path game --fixed-fps 60 -s ../tools/check_economy.gd
+extends SceneTree
+
+func _initialize():
+	var backup := FileAccess.get_file_as_string("user://save.json") if FileAccess.file_exists("user://save.json") else ""
+	DirAccess.remove_absolute("user://save.json")
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	main._offline()
+	await process_frame
+	var p: Node3D = main.me()
+	var log := []
+	for run in 2:
+		for cp in main.checkpoints:
+			p.global_position = cp
+			for i in 3: await physics_frame
+		log.append("trial %d -> bucks=%d msg=%s" % [run + 1, main.save.bucks, main.msg])
+	var earned: int = main.save.bucks
+	main.buy.rpc_id(1, "bike")
+	log.append("buy bike away from cafe -> %s" % main.msg)
+	p.global_position = main.counter()
+	for i in 3: await physics_frame
+	for item in ["ebike", "bike", "ebike"]:
+		main.buy.rpc_id(1, item)
+		log.append("buy %s at cafe -> bucks=%d owned=%s msg=%s" % [item, main.save.bucks, main.save.owned, main.msg])
+	var before: int = main.save.bucks
+	for visit in 2:  # Springer St tunnel stash pays once per save
+		p.global_position = main.lm.springer_street_tunnel + Vector3.UP * 0.5
+		for i in 5: await physics_frame
+		log.append("tunnel visit %d -> bucks=%d found=%s coin_visible=%s" % [visit + 1, main.save.bucks, main.save.found,
+			main.get_node("World/springer_street_tunnel/pickup").visible])
+		p.global_position = main.lm.unity_park + Vector3.UP
+		for i in 5: await physics_frame
+	var tunnel_ok: bool = main.save.bucks == before + 250 and main.save.found == ["springer_tunnel"]
+	# photo hunt: every statue once, a second shot pays nothing
+	before = main.save.bucks
+	for sid in main.statues:
+		p.global_position = main.lm[sid] + Vector3(1.5, 0.5, 0)
+		for i in 3: await physics_frame
+		main.use_action.rpc_id(1)
+		main.use_action.rpc_id(1)
+	log.append("photos of %d statues -> +%d msg=%s" % [main.statues.size(), main.save.bucks - before, main.msg])
+	var photo_ok: bool = main.save.bucks - before == 100 * main.statues.size() and main.statues.size() >= 5
+	# cafe delivery: start at the door, reach three targets
+	before = main.save.bucks
+	p.global_position = main.door() + Vector3.UP * 0.5
+	for i in 5: await physics_frame
+	log.append("delivery pool=%d first target=%s (%.0f m from door)" % [main.dlv[1].pool.size() if main.dlv.has(1) else 0,
+		main.dlv[1].target.snappedf(0.1) if main.dlv.has(1) else null, main._flat(main.dlv[1].target, main.door()) if main.dlv.has(1) else -1.0])
+	for k in 3:
+		if not main.dlv.has(1): break
+		p.global_position = main.dlv[1].target + Vector3.UP * 0.5
+		for i in 3: await physics_frame
+	log.append("3 deliveries -> +%d active=%s msg=%s" % [main.save.bucks - before, main.dlv.has(1), main.msg])
+	var dlv_ok: bool = main.save.bucks - before == 450 and not main.dlv.has(1)
+	# trishaw ride: refused on foot, then a scripted smooth drive (ramp 2 m/s^2 to 6 m/s, turn <= 60 deg/s)
+	before = main.save.bucks
+	p.set_physics_process(false)  # the script drives; no move_and_slide nudges
+	p.mode = "walk"
+	p.global_position = main.passenger
+	for i in 3: await physics_frame
+	main.use_action.rpc_id(1)
+	var refused: String = main.msg
+	p.mode = "trishaw"
+	main.use_action.rpc_id(1)
+	var started: bool = main.ride.has(1)
+	var spd := 0.0
+	var frames := 0
+	while main.ride.has(1) and frames < 60 * 400:  # steer toward the current goal, move along the heading
+		var r: Dictionary = main.ride[1]
+		var goal: Vector3 = main.ride_points[r.next] if r.next < 4 else main.passenger
+		var dt := 1.0 / 60.0
+		var dir := Vector3(goal.x - p.global_position.x, 0, goal.z - p.global_position.z).normalized()
+		var want := atan2(-dir.x, -dir.z)
+		spd = move_toward(spd, 6.0 if absf(wrapf(want - p.rotation.y, -PI, PI)) < 0.8 else 3.0, 2.0 * dt)  # slow for corners
+		p.rotation.y = rotate_toward(p.rotation.y, want, deg_to_rad(60) * dt)
+		p.global_position += -p.global_transform.basis.z * spd * dt
+		frames += 1
+		await physics_frame
+	log.append("ride on foot -> %s | trishaw started=%s loop=%.0f m points=%s -> +%d msg=%s" % [refused, started,
+		main.ride_length(), main.ride_points.map(func(v): return v.snappedf(1)), main.save.bucks - before, main.msg])
+	var ride_ok: bool = refused.begins_with("Switch") and started and main.save.bucks - before >= 250 and not main.ride.has(1)
+	var ride_award: int = main.save.bucks - before
+	# jerky ride: teleport between checkpoints (huge speed jumps) -> bumps, floor 50
+	var b2: int = main.save.bucks
+	p.global_position = main.passenger
+	main.use_action.rpc_id(1)
+	for goal: Vector3 in main.ride_points + [main.passenger]:
+		for i in 12: await physics_frame
+		p.global_position = goal
+		p.rotation.y += 2.0
+	for i in 12: await physics_frame
+	log.append("jerky ride -> +%d msg=%s" % [main.save.bucks - b2, main.msg])
+	ride_ok = ride_ok and main.save.bucks - b2 >= 50 and main.save.bucks - b2 < ride_award
+	ride_award += main.save.bucks - b2
+	p.set_physics_process(true)
+	# fast travel: from a trail sign to Unity Park; blocked while a delivery is running
+	var sign: Transform3D = main.get_node("World").props.trail_sign[0]
+	p.global_position = sign.origin + Vector3(1, 0.5, 0)
+	for i in 3: await physics_frame
+	main.fast_travel.rpc_id(1, 1)
+	for i in 3: await physics_frame
+	var hub: Vector3 = main.hubs()[1][1]
+	var travel_ok: bool = main._flat(p.global_position, hub) < 2.0
+	log.append("fast travel sign->Unity Park -> at %s (%.1f m from hub) msg=%s" % [p.global_position.snappedf(0.1), main._flat(p.global_position, hub), main.msg])
+	p.global_position = main.door() + Vector3.UP * 0.5
+	for i in 5: await physics_frame
+	var at := p.global_position
+	main.fast_travel.rpc_id(1, 3)
+	for i in 3: await physics_frame
+	var blocked: bool = main.dlv.has(1) and p.global_position.distance_to(at) < 1.0 and main.msg.begins_with("No fast travel")
+	log.append("fast travel during delivery -> blocked=%s msg=%s" % [blocked, main.msg])
+	# F1 debug free-fly: toggles a current camera and parks the rider
+	var f1 := InputEventKey.new()
+	f1.keycode = KEY_F1
+	f1.pressed = true
+	main._unhandled_input(f1)
+	var cam_on: bool = main.freecam != null and not p.is_physics_processing()
+	main._unhandled_input(f1)
+	var cam_off: bool = main.freecam == null and p.is_physics_processing()
+	log.append("F1 free-fly on=%s off=%s" % [cam_on, cam_off])
+	log.append("cafe counter world=%s door world=%s" % [main.counter().snappedf(0.01), main.door().snappedf(0.01)])
+	var saved = JSON.parse_string(FileAccess.get_file_as_string("user://save.json"))
+	log.append("save.json=%s allowed=%s" % [saved, p.allowed])
+	for l in log: print(l)
+	var ok: bool = tunnel_ok and photo_ok and dlv_ok and ride_ok and travel_ok and blocked and cam_on and cam_off and earned >= 500 and saved.bucks == earned - 500 + 250 + 100 * main.statues.size() + 450 + ride_award and saved.owned == ["bike"] and p.allowed == ["walk", "bike"]
+	if backup: FileAccess.open("user://save.json", FileAccess.WRITE).store_string(backup)
+	else: DirAccess.remove_absolute("user://save.json")
+	print("PASS" if ok else "FAIL")
+	quit(0 if ok else 1)
