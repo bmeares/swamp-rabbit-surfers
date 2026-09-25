@@ -1,0 +1,611 @@
+{
+  "name": "greenville_zoo_gate",
+  "units": "metres, Godot axes (Y up, -Z front); origin = gate-line centre at grade",
+  "size": 2048,
+  "regions": {
+    "stone": {
+      "rect_px": [
+        0,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 2.0,
+      "mode": "box"
+    },
+    "cap": {
+      "rect_px": [
+        256,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.5,
+      "mode": "box"
+    },
+    "paver": {
+      "rect_px": [
+        512,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 3.0,
+      "mode": "box"
+    },
+    "paver_band": {
+      "rect_px": [
+        768,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.5,
+      "mode": "box"
+    },
+    "stucco": {
+      "rect_px": [
+        1024,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 3.0,
+      "mode": "box"
+    },
+    "trim": {
+      "rect_px": [
+        1280,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "roof": {
+      "rect_px": [
+        1536,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 3.0,
+      "mode": "box"
+    },
+    "soffit": {
+      "rect_px": [
+        1792,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 2.0,
+      "mode": "box"
+    },
+    "steel": {
+      "rect_px": [
+        0,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "lamp_glass": {
+      "rect_px": [
+        256,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 0.4,
+      "mode": "box"
+    },
+    "bench_wood": {
+      "rect_px": [
+        512,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "planter": {
+      "rect_px": [
+        768,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 2.0,
+      "mode": "box"
+    },
+    "flowers": {
+      "rect_px": [
+        1024,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "shrub": {
+      "rect_px": [
+        1280,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.5,
+      "mode": "box"
+    },
+    "grass": {
+      "rect_px": [
+        1536,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "mulch": {
+      "rect_px": [
+        1792,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 2.0,
+      "mode": "box"
+    },
+    "ticket_window": {
+      "rect_px": [
+        0,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "door": {
+      "rect_px": [
+        256,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "awning": {
+      "rect_px": [
+        512,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "counter": {
+      "rect_px": [
+        768,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "silhouette": {
+      "rect_px": [
+        1024,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 4.0,
+      "mode": "box"
+    },
+    "rail": {
+      "rect_px": [
+        1280,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "rubber": {
+      "rect_px": [
+        1536,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "leaf": {
+      "rect_px": [
+        1792,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.5,
+      "mode": "box"
+    },
+    "fence": {
+      "rect_px": [
+        0,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 2.0,
+      "mode": "box"
+    },
+    "paw": {
+      "rect_px": [
+        256,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.2,
+      "mode": "box"
+    },
+    "terracotta": {
+      "rect_px": [
+        512,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 2.0,
+      "mode": "box"
+    },
+    "bin": {
+      "rect_px": [
+        768,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "lens": {
+      "rect_px": [
+        1024,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 0.3,
+      "mode": "box"
+    },
+    "bronze": {
+      "rect_px": [
+        1280,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "palm": {
+      "rect_px": [
+        1536,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "interior": {
+      "rect_px": [
+        1792,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "palm_trunk": {
+      "rect_px": [
+        1792,
+        1632,
+        256,
+        208
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "spare": {
+      "rect_px": [
+        1792,
+        1840,
+        256,
+        208
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "zoo_sign": {
+      "rect_px": [
+        0,
+        1024,
+        2048,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "zoo_sign_back": {
+      "rect_px": [
+        0,
+        1280,
+        2048,
+        160
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "frieze": {
+      "rect_px": [
+        0,
+        1440,
+        2048,
+        192
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "tickets_sign": {
+      "rect_px": [
+        0,
+        1632,
+        1024,
+        160
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "map_board": {
+      "rect_px": [
+        1024,
+        1632,
+        384,
+        416
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "hours": {
+      "rect_px": [
+        1408,
+        1632,
+        384,
+        416
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "logo": {
+      "rect_px": [
+        0,
+        1792,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "plaque": {
+      "rect_px": [
+        256,
+        1792,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "welcome": {
+      "rect_px": [
+        512,
+        1792,
+        512,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    }
+  },
+  "origin": "top-left",
+  "entrance": {
+    "godot_m": [
+      0,
+      0,
+      -8.85
+    ],
+    "facing": "toward the gate (+Z)"
+  },
+  "footprint_godot_m": {
+    "min": [
+      -14.45,
+      0,
+      -8.45
+    ],
+    "max": [
+      14.45,
+      0,
+      6.95
+    ]
+  },
+  "terrain_flat_pad_godot_m": [
+    {
+      "name": "plaza",
+      "min": [
+        -15.45,
+        0,
+        -9.45
+      ],
+      "max": [
+        15.45,
+        0,
+        7.95
+      ],
+      "y": 0
+    }
+  ],
+  "road": {
+    "note": "Cleveland Park Drive runs parallel to X in front (-Z) of the plaza; sidewalk meets the entrance marker.",
+    "suggested_centreline_z": -18.95
+  },
+  "markers": {
+    "bench_0": [
+      13.1,
+      0.52,
+      -2.6
+    ],
+    "bench_1": [
+      13.1,
+      0.52,
+      -5.0
+    ],
+    "entrance": [
+      0.0,
+      0.0,
+      -8.85
+    ],
+    "lamp_0": [
+      -13.3,
+      3.44,
+      -7.3
+    ],
+    "lamp_1": [
+      -4.0,
+      3.44,
+      -6.6
+    ],
+    "lamp_2": [
+      4.0,
+      3.44,
+      -6.6
+    ],
+    "lamp_3": [
+      13.3,
+      3.44,
+      -7.3
+    ],
+    "lamp_4": [
+      12.6,
+      3.44,
+      5.8
+    ],
+    "lamp_5": [
+      -2.8,
+      3.44,
+      5.6
+    ],
+    "light_0": [
+      -3.3,
+      2.48,
+      -0.91
+    ],
+    "light_1": [
+      3.3,
+      2.48,
+      -0.91
+    ],
+    "light_2": [
+      -10.0,
+      2.53,
+      -1.3
+    ],
+    "light_3": [
+      -8.05,
+      2.53,
+      -1.3
+    ],
+    "light_4": [
+      -6.1,
+      2.53,
+      -1.3
+    ],
+    "map_board": [
+      10.8,
+      0.08,
+      -2.2
+    ],
+    "sign": [
+      0.0,
+      4.93,
+      -0.09
+    ],
+    "ticket_window": [
+      -8.05,
+      0.08,
+      -1.9
+    ],
+    "turnstiles.001": [
+      0.0,
+      0.08,
+      0.9
+    ],
+    "uplight_0": [
+      -3.65,
+      0.22,
+      -1.0
+    ],
+    "uplight_1": [
+      -2.95,
+      0.22,
+      -1.0
+    ],
+    "uplight_2": [
+      2.95,
+      0.22,
+      -1.0
+    ],
+    "uplight_3": [
+      3.65,
+      0.22,
+      -1.0
+    ],
+    "uplight_4": [
+      4.45,
+      0.2,
+      -1.05
+    ],
+    "uplight_5": [
+      7.25,
+      0.2,
+      -1.05
+    ]
+  },
+  "marker_notes": {
+    "sign": "Centre of the arch sign front face.",
+    "uplight_*": "Ground uplights: 0-3 at the pier fronts aim at the sign, 4-5 wash the frieze; marker basis -Z is the aim.",
+    "light_*": "Ticket-window awning lights and pier lanterns.",
+    "bench_*": "Seat centre; marker basis -Z is the seated facing."
+  },
+  "lod1": "game/assets/v2/landmarks/greenville_zoo_gate_lod1.glb",
+  "triangles": {
+    "lod0": 15212,
+    "lod1": 1496
+  }
+}

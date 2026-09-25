@@ -17709,6 +17709,166 @@
     },
     "triangles": 96302
   },
+  "landmarks/greenville_zoo_gate": {
+    "asset": "game/assets/v2/landmarks/greenville_zoo_gate.glb",
+    "bytes": 1582344,
+    "collision_triangles": 180,
+    "metadata": {
+      "collision": "platform-colonly ramped plaza hull (8 cm, rideable), piers, frieze walls, fence runs, planters, ticket building and a turnstile rail line (the zoo side is behind the rails).",
+      "double_sided": false,
+      "emission": "Arch sign face wash, ticket windows, soffit glow, pier lanterns, uplight lenses and lamp posts. Scale emission 0 by day to 1 at night; optional SpotLights at uplight_* (aimed at the sign via marker basis -Z) and OmniLights at light_* / lamp_*.",
+      "entrance_godot_m": [
+        0,
+        0,
+        -8.85
+      ],
+      "family": "greenville_zoo_gate",
+      "footprint_m": [
+        28.9,
+        15.4
+      ],
+      "height_m": 6.13,
+      "layout": "game/assets/v2/landmarks/greenville_zoo_gate_layout.json",
+      "lod": 0,
+      "nodes": [
+        "plaza",
+        "gate",
+        "ticket_building",
+        "turnstiles",
+        "furnishings",
+        "fence"
+      ],
+      "origin": "Centre of the gate line (between the main piers) at grade. -Z front faces Cleveland Park Drive.",
+      "placement": "No greenville_zoo entry exists in game/data/landmarks.json yet. Real entrance: Cleveland Park Drive at about 34.8446 N, -82.3872 W (approximate); rotate so -Z faces the road.",
+      "reference_status": "Stylised interpretation of the Greenville Zoo entrance at Cleveland Park. Sign wording, silhouette frieze and cut-outs, ticket building and layout are original design, not a survey.",
+      "references": [
+        "https://www.greenvillezoo.com/",
+        "https://www.greenvillesc.gov/1406/Greenville-Zoo"
+      ],
+      "sign_godot_m": [
+        0.0,
+        4.93,
+        -0.09
+      ]
+    },
+    "sha256": "91d8c53601b2269c2404c44c83d1b07ae0da5aff9d8e469f5818a9a3605476bb",
+    "source": "assets-src/landmarks/greenville_zoo_gate.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/landmarks/greenville_zoo_gate_albedo.png",
+        "sha256": "5ee3777f2e30e446c13a76a24a39543b9284e523b23340e10e71711104ee37bb",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "emissive": {
+        "file": "game/assets/v2/landmarks/greenville_zoo_gate_emissive.png",
+        "sha256": "edacbd20950c4d63acca95864a301a4131390fc1314277e976c2f5a197fda8bc",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/landmarks/greenville_zoo_gate_normal.png",
+        "sha256": "a32aee29f1b51b2cc9c69b5d262b4724150cf46858f0e6fe4cde163ecf807775",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/landmarks/greenville_zoo_gate_orm.png",
+        "sha256": "d554ffdaef3c689bbb8ec83a030f664b5b623e95eb50b659edfe50029a175ca0",
+        "size": [
+          2048,
+          2048
+        ]
+      }
+    },
+    "triangles": 15212
+  },
+  "landmarks/greenville_zoo_gate_lod1": {
+    "asset": "game/assets/v2/landmarks/greenville_zoo_gate_lod1.glb",
+    "bytes": 174056,
+    "collision_triangles": 180,
+    "metadata": {
+      "collision": "platform-colonly ramped plaza hull (8 cm, rideable), piers, frieze walls, fence runs, planters, ticket building and a turnstile rail line (the zoo side is behind the rails).",
+      "double_sided": false,
+      "emission": "Arch sign face wash, ticket windows, soffit glow, pier lanterns, uplight lenses and lamp posts. Scale emission 0 by day to 1 at night; optional SpotLights at uplight_* (aimed at the sign via marker basis -Z) and OmniLights at light_* / lamp_*.",
+      "entrance_godot_m": [
+        0,
+        0,
+        -8.85
+      ],
+      "family": "greenville_zoo_gate",
+      "footprint_m": [
+        28.9,
+        15.4
+      ],
+      "height_m": 6.13,
+      "layout": "game/assets/v2/landmarks/greenville_zoo_gate_layout.json",
+      "lod": 1,
+      "nodes": [
+        "plaza",
+        "gate",
+        "ticket_building",
+        "turnstiles",
+        "furnishings",
+        "fence"
+      ],
+      "origin": "Centre of the gate line (between the main piers) at grade. -Z front faces Cleveland Park Drive.",
+      "placement": "No greenville_zoo entry exists in game/data/landmarks.json yet. Real entrance: Cleveland Park Drive at about 34.8446 N, -82.3872 W (approximate); rotate so -Z faces the road.",
+      "reference_status": "Stylised interpretation of the Greenville Zoo entrance at Cleveland Park. Sign wording, silhouette frieze and cut-outs, ticket building and layout are original design, not a survey.",
+      "references": [
+        "https://www.greenvillezoo.com/",
+        "https://www.greenvillesc.gov/1406/Greenville-Zoo"
+      ],
+      "sign_godot_m": [
+        0.0,
+        4.93,
+        -0.09
+      ]
+    },
+    "sha256": "5a629e333bcecc5ef2bf7d21642c33225adffc54ac4a8c3811bd054d1518c821",
+    "source": "assets-src/landmarks/greenville_zoo_gate_lod1.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/landmarks/greenville_zoo_gate_albedo.png",
+        "sha256": "5ee3777f2e30e446c13a76a24a39543b9284e523b23340e10e71711104ee37bb",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "emissive": {
+        "file": "game/assets/v2/landmarks/greenville_zoo_gate_emissive.png",
+        "sha256": "edacbd20950c4d63acca95864a301a4131390fc1314277e976c2f5a197fda8bc",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/landmarks/greenville_zoo_gate_normal.png",
+        "sha256": "a32aee29f1b51b2cc9c69b5d262b4724150cf46858f0e6fe4cde163ecf807775",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/landmarks/greenville_zoo_gate_orm.png",
+        "sha256": "d554ffdaef3c689bbb8ec83a030f664b5b623e95eb50b659edfe50029a175ca0",
+        "size": [
+          2048,
+          2048
+        ]
+      }
+    },
+    "triangles": 1496
+  },
   "landmarks/hampton_station": {
     "asset": "game/assets/v2/landmarks/hampton_station.glb",
     "bytes": 6860044,
@@ -19112,6 +19272,154 @@
       }
     },
     "triangles": 123040
+  },
+  "landmarks/travelers_rest_depot": {
+    "asset": "game/assets/v2/landmarks/travelers_rest_depot.glb",
+    "bytes": 2325628,
+    "collision_triangles": 216,
+    "metadata": {
+      "collision": "platform-colonly ramped hull (rideable, 12 cm top with 0.7 m ramps), depot and bay boxes, porch posts, ten shed posts, trail sign and kiosk boxes. Benches, racks, cart and planters are visual only.",
+      "double_sided": false,
+      "emission": "Barn lights and pendants (lamp glass), lamp-post lanterns and warm depot windows. Scale emission 0 by day to 1 at night; optional OmniLights at light_* (eaves/shed) and lamp_* (posts).",
+      "entrance_godot_m": [
+        0,
+        0,
+        -8.7
+      ],
+      "family": "travelers_rest_depot",
+      "footprint_m": [
+        40.4,
+        18.0
+      ],
+      "height_m": 5.28,
+      "layout": "game/assets/v2/landmarks/travelers_rest_depot_layout.json",
+      "lod": 0,
+      "nodes": [
+        "platform",
+        "depot",
+        "market_shed",
+        "furnishings"
+      ],
+      "origin": "Brick platform centre at grade. -Z front faces the Swamp Rabbit Trail.",
+      "placement": "Place at the trailblazer_park landmark (34.95413 N, -82.4434 W); rotate so -Z faces the trail centreline; the platform ramps meet the trail edge at the entrance marker.",
+      "reference_status": "Stylised interpretation of the Trailblazer Park trailhead in Travelers Rest: depot-style trail pavilion, the open farmers market shed, trail sign and kiosk. Layout, colours and sign wording are original design, not a survey of the real structures.",
+      "references": [
+        "https://www.travelersrestsc.com/Facilities/Facility/Details/Trailblazer-Park-5",
+        "https://www.trtrailheadmarket.com/",
+        "https://greenvillerec.com/swamprabbit/"
+      ]
+    },
+    "sha256": "aa8f6810fe810a60d8a9337b1ca2a003315045ac379a3a3250c39ced372db6ce",
+    "source": "assets-src/landmarks/travelers_rest_depot.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/landmarks/travelers_rest_depot_albedo.png",
+        "sha256": "4eaa7ed01fe05386615f3546374fc44f2ede38a52f31295a587ce864f7b83bec",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "emissive": {
+        "file": "game/assets/v2/landmarks/travelers_rest_depot_emissive.png",
+        "sha256": "c873de781047e60994f6d6437af947a4201992d14febbd62849dd6cffbc02bfb",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/landmarks/travelers_rest_depot_normal.png",
+        "sha256": "a29bd7dc93e35eb752cefc52956ca3b34d3efc6db5adbaec8b530379334f42dd",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/landmarks/travelers_rest_depot_orm.png",
+        "sha256": "a9dd6b1fad3e0c05290e5f227a733449ea720ebc025d9e62626c9d8dcff29c41",
+        "size": [
+          2048,
+          2048
+        ]
+      }
+    },
+    "triangles": 22393
+  },
+  "landmarks/travelers_rest_depot_lod1": {
+    "asset": "game/assets/v2/landmarks/travelers_rest_depot_lod1.glb",
+    "bytes": 234624,
+    "collision_triangles": 216,
+    "metadata": {
+      "collision": "platform-colonly ramped hull (rideable, 12 cm top with 0.7 m ramps), depot and bay boxes, porch posts, ten shed posts, trail sign and kiosk boxes. Benches, racks, cart and planters are visual only.",
+      "double_sided": false,
+      "emission": "Barn lights and pendants (lamp glass), lamp-post lanterns and warm depot windows. Scale emission 0 by day to 1 at night; optional OmniLights at light_* (eaves/shed) and lamp_* (posts).",
+      "entrance_godot_m": [
+        0,
+        0,
+        -8.7
+      ],
+      "family": "travelers_rest_depot",
+      "footprint_m": [
+        40.4,
+        18.0
+      ],
+      "height_m": 5.28,
+      "layout": "game/assets/v2/landmarks/travelers_rest_depot_layout.json",
+      "lod": 1,
+      "nodes": [
+        "platform",
+        "depot",
+        "market_shed",
+        "furnishings"
+      ],
+      "origin": "Brick platform centre at grade. -Z front faces the Swamp Rabbit Trail.",
+      "placement": "Place at the trailblazer_park landmark (34.95413 N, -82.4434 W); rotate so -Z faces the trail centreline; the platform ramps meet the trail edge at the entrance marker.",
+      "reference_status": "Stylised interpretation of the Trailblazer Park trailhead in Travelers Rest: depot-style trail pavilion, the open farmers market shed, trail sign and kiosk. Layout, colours and sign wording are original design, not a survey of the real structures.",
+      "references": [
+        "https://www.travelersrestsc.com/Facilities/Facility/Details/Trailblazer-Park-5",
+        "https://www.trtrailheadmarket.com/",
+        "https://greenvillerec.com/swamprabbit/"
+      ]
+    },
+    "sha256": "26230d8c9a7054fb0c95c6c9d36a3faeb2ba799efb89d8d1a68379bdd47ca12a",
+    "source": "assets-src/landmarks/travelers_rest_depot_lod1.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/landmarks/travelers_rest_depot_albedo.png",
+        "sha256": "4eaa7ed01fe05386615f3546374fc44f2ede38a52f31295a587ce864f7b83bec",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "emissive": {
+        "file": "game/assets/v2/landmarks/travelers_rest_depot_emissive.png",
+        "sha256": "c873de781047e60994f6d6437af947a4201992d14febbd62849dd6cffbc02bfb",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/landmarks/travelers_rest_depot_normal.png",
+        "sha256": "a29bd7dc93e35eb752cefc52956ca3b34d3efc6db5adbaec8b530379334f42dd",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/landmarks/travelers_rest_depot_orm.png",
+        "sha256": "a9dd6b1fad3e0c05290e5f227a733449ea720ebc025d9e62626c9d8dcff29c41",
+        "size": [
+          2048,
+          2048
+        ]
+      }
+    },
+    "triangles": 2007
   },
   "landmarks/unity_park_bridge": {
     "asset": "game/assets/v2/landmarks/unity_park_bridge.glb",
@@ -22415,6 +22723,99 @@
     },
     "triangles": 2768
   },
+  "props/mice_on_main": {
+    "asset": "game/assets/v2/props/mice_on_main.glb",
+    "bytes": 204532,
+    "collision_triangles": 0,
+    "metadata": {
+      "collision": "None (too small to collide).",
+      "double_sided": true,
+      "family": "downtown bronze heroes",
+      "lod": 0,
+      "lod1": null,
+      "materials": "Original procedural cast bronze with patina (bronze_atlas colours) and rubbed-bright heads.",
+      "nodes": {
+        "mouse_1": {
+          "contact": "flat ground",
+          "pose": "reading",
+          "triangles": 640
+        },
+        "mouse_2": {
+          "contact": "flat ground",
+          "pose": "curled",
+          "triangles": 640
+        },
+        "mouse_3": {
+          "contact": "at the foot of a step or curb; front paws rest 2.5 cm up and 3 cm ahead",
+          "pose": "climbing_step",
+          "triangles": 640
+        },
+        "mouse_4": {
+          "contact": "flat ground at a corner or planter edge (peers forward and to its right)",
+          "pose": "peeking",
+          "triangles": 640
+        },
+        "mouse_5": {
+          "contact": "flat ground",
+          "pose": "holding_leaf",
+          "triangles": 640
+        },
+        "mouse_6": {
+          "contact": "flat ground",
+          "pose": "running",
+          "triangles": 640
+        },
+        "mouse_7": {
+          "contact": "flat ground",
+          "pose": "sitting_up",
+          "triangles": 640
+        },
+        "mouse_8": {
+          "contact": "flat ground",
+          "pose": "sleeping",
+          "triangles": 640
+        },
+        "mouse_9": {
+          "contact": "ledge edge: origin on the edge line; the mouse sits just behind it (-Y) with its front paws on the edge, peering over (+Y)",
+          "pose": "perched",
+          "triangles": 640
+        }
+      },
+      "origin": "Every mouse node sits at the glb origin: its ground contact point; +Y (Godot -Z) is where it faces.",
+      "placement": "Instance one node per Mice on Main spot along Main Street (Hyatt to the Westin Poinsett, per the hunt); hide the other eight. No per-spot coordinates are asserted here.",
+      "representation": "Original modeled studies of small bronze mice in nine poses, inspired by the Mice on Main public-art hunt; not scans or reproductions of the installed sculptures.",
+      "size_m": "about 0.08 nose to tail tip (body about 0.05)"
+    },
+    "sha256": "1924ffdbcd5242bd6a2af0160fdf11adf19ab7cf92020fd5f714fc1f18165080",
+    "source": "assets-src/props/mice_on_main.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/props/mice_on_main_albedo.png",
+        "sha256": "229d8d5a01955cd93fc894b6316abc24f16ae9c66b2dbb5957451e99fedaeedf",
+        "size": [
+          512,
+          512
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/props/mice_on_main_normal.png",
+        "sha256": "160f5dcf90dc9aa9648d24d6f5a1880a63ba7a5a0cc8796fcec3d9cfa3aaebec",
+        "size": [
+          512,
+          512
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/props/mice_on_main_orm.png",
+        "sha256": "3178b33cda820770ad50d6eaaf0db2c0668b91c752cfdaae279de40ceaad8f0a",
+        "size": [
+          512,
+          512
+        ]
+      }
+    },
+    "triangles": 5760
+  },
   "props/mile_marker": {
     "asset": "game/assets/v2/props/mile_marker.glb",
     "bytes": 134376,
@@ -23304,6 +23705,108 @@
       }
     },
     "triangles": 61080
+  },
+  "props/statue_vardry_mcbee": {
+    "asset": "game/assets/v2/props/statue_vardry_mcbee.glb",
+    "bytes": 481688,
+    "collision_triangles": 60,
+    "metadata": {
+      "collision": "Plinth, bench seat and back, figure block, lectern. Rideable plinth is 18 cm.",
+      "double_sided": true,
+      "family": "downtown bronze heroes",
+      "footprint_m": [
+        3.1,
+        1.8
+      ],
+      "lod": 0,
+      "materials": "Original procedural cast bronze with green patina (bronze_atlas colours), rubbed-bright touch points, granite; no photographic pixels.",
+      "origin": "Plinth footprint centre at grade. -Z front: the figure faces the viewer.",
+      "placement": "No statue_vardry_mcbee entry exists in game/data/landmarks.json yet. The McBee statue sits on Main Street downtown (approximately 34.8497 N, -82.3990 W, near Court Street); face -Z to the sidewalk.",
+      "plaque_text": "VARDRY McBEE / 1775 - 1864 / Founder of Greenville (original raised lettering)",
+      "reference": "https://www.greenvillesc.gov/1614/Public-Art",
+      "representation": "Original modeled study: a seated 19th-century gentleman in frock coat and stock, top hat on the bench and cane at the arm. Not a scan or reproduction of the Main Street sculpture.",
+      "seat": "seat marker: free (west, -X) half of the bench at seat height; marker basis -Z is the seated facing. The figure leaves the left half open and rests his arm on the bench back toward it."
+    },
+    "sha256": "1957d70ab62344a3493758522655210ac94d6eff1563bb369ceeb34a7c02b223",
+    "source": "assets-src/props/statue_vardry_mcbee.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/props/statue_vardry_mcbee_albedo.png",
+        "sha256": "7b4f7958cea256fe1c3a42b3d164b002179d67d73f701d964a264ac48f3c5c2b",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/props/statue_vardry_mcbee_normal.png",
+        "sha256": "980996ba524e3f48d07f889f02e63dc4a06967bf3b55e3f4a5191a99333fd4c7",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/props/statue_vardry_mcbee_orm.png",
+        "sha256": "987ee7f7be80234284fb1d235e3ff28cc4e7d4e4ef7bb3792c0471bea2f064ec",
+        "size": [
+          1024,
+          1024
+        ]
+      }
+    },
+    "triangles": 9938
+  },
+  "props/statue_vardry_mcbee_lod1": {
+    "asset": "game/assets/v2/props/statue_vardry_mcbee_lod1.glb",
+    "bytes": 82184,
+    "collision_triangles": 60,
+    "metadata": {
+      "collision": "Plinth, bench seat and back, figure block, lectern. Rideable plinth is 18 cm.",
+      "double_sided": true,
+      "family": "downtown bronze heroes",
+      "footprint_m": [
+        3.1,
+        1.8
+      ],
+      "lod": 1,
+      "materials": "Original procedural cast bronze with green patina (bronze_atlas colours), rubbed-bright touch points, granite; no photographic pixels.",
+      "origin": "Plinth footprint centre at grade. -Z front: the figure faces the viewer.",
+      "placement": "No statue_vardry_mcbee entry exists in game/data/landmarks.json yet. The McBee statue sits on Main Street downtown (approximately 34.8497 N, -82.3990 W, near Court Street); face -Z to the sidewalk.",
+      "plaque_text": "VARDRY McBEE / 1775 - 1864 / Founder of Greenville (original raised lettering)",
+      "reference": "https://www.greenvillesc.gov/1614/Public-Art",
+      "representation": "Original modeled study: a seated 19th-century gentleman in frock coat and stock, top hat on the bench and cane at the arm. Not a scan or reproduction of the Main Street sculpture.",
+      "seat": "seat marker: free (west, -X) half of the bench at seat height; marker basis -Z is the seated facing. The figure leaves the left half open and rests his arm on the bench back toward it."
+    },
+    "sha256": "deba1e1e7942cee8c5b2e183894f889af3494712c15edf550569b07d26c05176",
+    "source": "assets-src/props/statue_vardry_mcbee_lod1.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/props/statue_vardry_mcbee_albedo.png",
+        "sha256": "7b4f7958cea256fe1c3a42b3d164b002179d67d73f701d964a264ac48f3c5c2b",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/props/statue_vardry_mcbee_normal.png",
+        "sha256": "980996ba524e3f48d07f889f02e63dc4a06967bf3b55e3f4a5191a99333fd4c7",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/props/statue_vardry_mcbee_orm.png",
+        "sha256": "987ee7f7be80234284fb1d235e3ff28cc4e7d4e4ef7bb3792c0471bea2f064ec",
+        "size": [
+          1024,
+          1024
+        ]
+      }
+    },
+    "triangles": 1339
   },
   "props/sterling_high_memorial": {
     "asset": "game/assets/v2/props/sterling_high_memorial.glb",

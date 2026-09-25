@@ -84,6 +84,90 @@
       }
     },
     {
+      "name": "greenville_zoo_gate",
+      "path": "game/assets/v2/landmarks/greenville_zoo_gate.glb",
+      "sha256": "91d8c53601b2269c2404c44c83d1b07ae0da5aff9d8e469f5818a9a3605476bb",
+      "triangles": 15212,
+      "lod1": {
+        "path": "game/assets/v2/landmarks/greenville_zoo_gate_lod1.glb",
+        "sha256": "5a629e333bcecc5ef2bf7d21642c33225adffc54ac4a8c3811bd054d1518c821",
+        "triangles": 1496
+      },
+      "layout": "game/assets/v2/landmarks/greenville_zoo_gate_layout.json",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/landmarks/greenville_zoo_gate_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "5ee3777f2e30e446c13a76a24a39543b9284e523b23340e10e71711104ee37bb"
+        },
+        "normal": {
+          "file": "game/assets/v2/landmarks/greenville_zoo_gate_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "a32aee29f1b51b2cc9c69b5d262b4724150cf46858f0e6fe4cde163ecf807775"
+        },
+        "orm": {
+          "file": "game/assets/v2/landmarks/greenville_zoo_gate_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "d554ffdaef3c689bbb8ec83a030f664b5b623e95eb50b659edfe50029a175ca0"
+        },
+        "emissive": {
+          "file": "game/assets/v2/landmarks/greenville_zoo_gate_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "edacbd20950c4d63acca95864a301a4131390fc1314277e976c2f5a197fda8bc"
+        }
+      },
+      "metadata": {
+        "family": "greenville_zoo_gate",
+        "lod": 0,
+        "footprint_m": [
+          28.9,
+          15.4
+        ],
+        "height_m": 6.13,
+        "origin": "Centre of the gate line (between the main piers) at grade. -Z front faces Cleveland Park Drive.",
+        "entrance_godot_m": [
+          0,
+          0,
+          -8.85
+        ],
+        "sign_godot_m": [
+          0.0,
+          4.93,
+          -0.09
+        ],
+        "nodes": [
+          "plaza",
+          "gate",
+          "ticket_building",
+          "turnstiles",
+          "furnishings",
+          "fence"
+        ],
+        "double_sided": false,
+        "reference_status": "Stylised interpretation of the Greenville Zoo entrance at Cleveland Park. Sign wording, silhouette frieze and cut-outs, ticket building and layout are original design, not a survey.",
+        "references": [
+          "https://www.greenvillezoo.com/",
+          "https://www.greenvillesc.gov/1406/Greenville-Zoo"
+        ],
+        "collision": "platform-colonly ramped plaza hull (8 cm, rideable), piers, frieze walls, fence runs, planters, ticket building and a turnstile rail line (the zoo side is behind the rails).",
+        "emission": "Arch sign face wash, ticket windows, soffit glow, pier lanterns, uplight lenses and lamp posts. Scale emission 0 by day to 1 at night; optional SpotLights at uplight_* (aimed at the sign via marker basis -Z) and OmniLights at light_* / lamp_*.",
+        "layout": "game/assets/v2/landmarks/greenville_zoo_gate_layout.json",
+        "placement": "No greenville_zoo entry exists in game/data/landmarks.json yet. Real entrance: Cleveland Park Drive at about 34.8446 N, -82.3872 W (approximate); rotate so -Z faces the road."
+      }
+    },
+    {
       "name": "paris_mountain_fire_tower_ruin",
       "path": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin.glb",
       "sha256": "66595d7078f7fe3fb088936fae16f34c478143e54c3719a1f9d04877adb1e5b8",
@@ -158,6 +242,84 @@
           "bench"
         ],
         "layout": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_layout.json"
+      }
+    },
+    {
+      "name": "travelers_rest_depot",
+      "path": "game/assets/v2/landmarks/travelers_rest_depot.glb",
+      "sha256": "aa8f6810fe810a60d8a9337b1ca2a003315045ac379a3a3250c39ced372db6ce",
+      "triangles": 22393,
+      "lod1": {
+        "path": "game/assets/v2/landmarks/travelers_rest_depot_lod1.glb",
+        "sha256": "26230d8c9a7054fb0c95c6c9d36a3faeb2ba799efb89d8d1a68379bdd47ca12a",
+        "triangles": 2007
+      },
+      "layout": "game/assets/v2/landmarks/travelers_rest_depot_layout.json",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/landmarks/travelers_rest_depot_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "4eaa7ed01fe05386615f3546374fc44f2ede38a52f31295a587ce864f7b83bec"
+        },
+        "normal": {
+          "file": "game/assets/v2/landmarks/travelers_rest_depot_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "a29bd7dc93e35eb752cefc52956ca3b34d3efc6db5adbaec8b530379334f42dd"
+        },
+        "orm": {
+          "file": "game/assets/v2/landmarks/travelers_rest_depot_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "a9dd6b1fad3e0c05290e5f227a733449ea720ebc025d9e62626c9d8dcff29c41"
+        },
+        "emissive": {
+          "file": "game/assets/v2/landmarks/travelers_rest_depot_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "c873de781047e60994f6d6437af947a4201992d14febbd62849dd6cffbc02bfb"
+        }
+      },
+      "metadata": {
+        "family": "travelers_rest_depot",
+        "lod": 0,
+        "footprint_m": [
+          40.4,
+          18.0
+        ],
+        "height_m": 5.28,
+        "origin": "Brick platform centre at grade. -Z front faces the Swamp Rabbit Trail.",
+        "entrance_godot_m": [
+          0,
+          0,
+          -8.7
+        ],
+        "nodes": [
+          "platform",
+          "depot",
+          "market_shed",
+          "furnishings"
+        ],
+        "double_sided": false,
+        "reference_status": "Stylised interpretation of the Trailblazer Park trailhead in Travelers Rest: depot-style trail pavilion, the open farmers market shed, trail sign and kiosk. Layout, colours and sign wording are original design, not a survey of the real structures.",
+        "references": [
+          "https://www.travelersrestsc.com/Facilities/Facility/Details/Trailblazer-Park-5",
+          "https://www.trtrailheadmarket.com/",
+          "https://greenvillerec.com/swamprabbit/"
+        ],
+        "collision": "platform-colonly ramped hull (rideable, 12 cm top with 0.7 m ramps), depot and bay boxes, porch posts, ten shed posts, trail sign and kiosk boxes. Benches, racks, cart and planters are visual only.",
+        "emission": "Barn lights and pendants (lamp glass), lamp-post lanterns and warm depot windows. Scale emission 0 by day to 1 at night; optional OmniLights at light_* (eaves/shed) and lamp_* (posts).",
+        "layout": "game/assets/v2/landmarks/travelers_rest_depot_layout.json",
+        "placement": "Place at the trailblazer_park landmark (34.95413 N, -82.4434 W); rotate so -Z faces the trail centreline; the platform ramps meet the trail edge at the entrance marker."
       }
     }
   ]

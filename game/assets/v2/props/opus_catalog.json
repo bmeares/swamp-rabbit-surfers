@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "modules": [
+    {
+      "name": "mice_on_main",
+      "path": "game/assets/v2/props/mice_on_main.glb",
+      "sha256": "1924ffdbcd5242bd6a2af0160fdf11adf19ab7cf92020fd5f714fc1f18165080",
+      "triangles": 5760,
+      "lod1": null,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/props/mice_on_main_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "229d8d5a01955cd93fc894b6316abc24f16ae9c66b2dbb5957451e99fedaeedf"
+        },
+        "normal": {
+          "file": "game/assets/v2/props/mice_on_main_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "160f5dcf90dc9aa9648d24d6f5a1880a63ba7a5a0cc8796fcec3d9cfa3aaebec"
+        },
+        "orm": {
+          "file": "game/assets/v2/props/mice_on_main_orm.png",
+          "size": [
+            512,
+            512
+          ],
+          "sha256": "3178b33cda820770ad50d6eaaf0db2c0668b91c752cfdaae279de40ceaad8f0a"
+        }
+      },
+      "metadata": {
+        "family": "downtown bronze heroes",
+        "lod": 0,
+        "representation": "Original modeled studies of small bronze mice in nine poses, inspired by the Mice on Main public-art hunt; not scans or reproductions of the installed sculptures.",
+        "materials": "Original procedural cast bronze with patina (bronze_atlas colours) and rubbed-bright heads.",
+        "size_m": "about 0.08 nose to tail tip (body about 0.05)",
+        "nodes": {
+          "mouse_1": {
+            "pose": "reading",
+            "contact": "flat ground",
+            "triangles": 640
+          },
+          "mouse_2": {
+            "pose": "curled",
+            "contact": "flat ground",
+            "triangles": 640
+          },
+          "mouse_3": {
+            "pose": "climbing_step",
+            "contact": "at the foot of a step or curb; front paws rest 2.5 cm up and 3 cm ahead",
+            "triangles": 640
+          },
+          "mouse_4": {
+            "pose": "peeking",
+            "contact": "flat ground at a corner or planter edge (peers forward and to its right)",
+            "triangles": 640
+          },
+          "mouse_5": {
+            "pose": "holding_leaf",
+            "contact": "flat ground",
+            "triangles": 640
+          },
+          "mouse_6": {
+            "pose": "running",
+            "contact": "flat ground",
+            "triangles": 640
+          },
+          "mouse_7": {
+            "pose": "sitting_up",
+            "contact": "flat ground",
+            "triangles": 640
+          },
+          "mouse_8": {
+            "pose": "sleeping",
+            "contact": "flat ground",
+            "triangles": 640
+          },
+          "mouse_9": {
+            "pose": "perched",
+            "contact": "ledge edge: origin on the edge line; the mouse sits just behind it (-Y) with its front paws on the edge, peering over (+Y)",
+            "triangles": 640
+          }
+        },
+        "origin": "Every mouse node sits at the glb origin: its ground contact point; +Y (Godot -Z) is where it faces.",
+        "placement": "Instance one node per Mice on Main spot along Main Street (Hyatt to the Westin Poinsett, per the hunt); hide the other eight. No per-spot coordinates are asserted here.",
+        "collision": "None (too small to collide).",
+        "double_sided": true,
+        "lod1": null
+      }
+    },
+    {
+      "name": "statue_vardry_mcbee",
+      "path": "game/assets/v2/props/statue_vardry_mcbee.glb",
+      "sha256": "1957d70ab62344a3493758522655210ac94d6eff1563bb369ceeb34a7c02b223",
+      "triangles": 9938,
+      "lod1": {
+        "path": "game/assets/v2/props/statue_vardry_mcbee_lod1.glb",
+        "sha256": "deba1e1e7942cee8c5b2e183894f889af3494712c15edf550569b07d26c05176",
+        "triangles": 1339
+      },
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/props/statue_vardry_mcbee_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "sha256": "7b4f7958cea256fe1c3a42b3d164b002179d67d73f701d964a264ac48f3c5c2b"
+        },
+        "normal": {
+          "file": "game/assets/v2/props/statue_vardry_mcbee_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "sha256": "980996ba524e3f48d07f889f02e63dc4a06967bf3b55e3f4a5191a99333fd4c7"
+        },
+        "orm": {
+          "file": "game/assets/v2/props/statue_vardry_mcbee_orm.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "sha256": "987ee7f7be80234284fb1d235e3ff28cc4e7d4e4ef7bb3792c0471bea2f064ec"
+        }
+      },
+      "metadata": {
+        "family": "downtown bronze heroes",
+        "lod": 0,
+        "reference": "https://www.greenvillesc.gov/1614/Public-Art",
+        "representation": "Original modeled study: a seated 19th-century gentleman in frock coat and stock, top hat on the bench and cane at the arm. Not a scan or reproduction of the Main Street sculpture.",
+        "materials": "Original procedural cast bronze with green patina (bronze_atlas colours), rubbed-bright touch points, granite; no photographic pixels.",
+        "footprint_m": [
+          3.1,
+          1.8
+        ],
+        "origin": "Plinth footprint centre at grade. -Z front: the figure faces the viewer.",
+        "plaque_text": "VARDRY McBEE / 1775 - 1864 / Founder of Greenville (original raised lettering)",
+        "seat": "seat marker: free (west, -X) half of the bench at seat height; marker basis -Z is the seated facing. The figure leaves the left half open and rests his arm on the bench back toward it.",
+        "collision": "Plinth, bench seat and back, figure block, lectern. Rideable plinth is 18 cm.",
+        "double_sided": true,
+        "placement": "No statue_vardry_mcbee entry exists in game/data/landmarks.json yet. The McBee statue sits on Main Street downtown (approximately 34.8497 N, -82.3990 W, near Court Street); face -Z to the sidewalk."
+      },
+      "layout": "game/assets/v2/props/statue_vardry_mcbee_layout.json"
+    }
+  ]
+}

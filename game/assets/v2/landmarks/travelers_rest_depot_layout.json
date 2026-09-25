@@ -1,0 +1,647 @@
+{
+  "name": "travelers_rest_depot",
+  "units": "metres, Godot axes (Y up, -Z front); origin = platform centre at grade",
+  "size": 2048,
+  "regions": {
+    "board": {
+      "rect_px": [
+        0,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 2.4,
+      "mode": "box"
+    },
+    "trim": {
+      "rect_px": [
+        256,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "wainscot": {
+      "rect_px": [
+        512,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 2.0,
+      "mode": "box"
+    },
+    "roof": {
+      "rect_px": [
+        768,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 3.0,
+      "mode": "box"
+    },
+    "soffit": {
+      "rect_px": [
+        1024,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 2.0,
+      "mode": "box"
+    },
+    "brick": {
+      "rect_px": [
+        1280,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 3.0,
+      "mode": "box"
+    },
+    "brick_edge": {
+      "rect_px": [
+        1536,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 2.0,
+      "mode": "box"
+    },
+    "timber": {
+      "rect_px": [
+        1792,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.5,
+      "mode": "box"
+    },
+    "concrete": {
+      "rect_px": [
+        0,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 4.0,
+      "mode": "box"
+    },
+    "stone": {
+      "rect_px": [
+        256,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 2.0,
+      "mode": "box"
+    },
+    "iron": {
+      "rect_px": [
+        512,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "lamp_glass": {
+      "rect_px": [
+        768,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 0.4,
+      "mode": "box"
+    },
+    "bench_wood": {
+      "rect_px": [
+        1024,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "galv": {
+      "rect_px": [
+        1280,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "rail": {
+      "rect_px": [
+        1536,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "tie": {
+      "rect_px": [
+        1792,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.5,
+      "mode": "box"
+    },
+    "barrel": {
+      "rect_px": [
+        0,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "flowers": {
+      "rect_px": [
+        256,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "produce": {
+      "rect_px": [
+        512,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "crate": {
+      "rect_px": [
+        768,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 0.8,
+      "mode": "box"
+    },
+    "chalk": {
+      "rect_px": [
+        1024,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "cart": {
+      "rect_px": [
+        1280,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "chimney": {
+      "rect_px": [
+        1536,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.5,
+      "mode": "box"
+    },
+    "ridge": {
+      "rect_px": [
+        1792,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "window": {
+      "rect_px": [
+        0,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "door": {
+      "rect_px": [
+        256,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "door_men": {
+      "rect_px": [
+        512,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "door_women": {
+      "rect_px": [
+        768,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "window_bay": {
+      "rect_px": [
+        1024,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "cloth": {
+      "rect_px": [
+        1280,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "shrub": {
+      "rect_px": [
+        1536,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.5,
+      "mode": "box"
+    },
+    "post_cap": {
+      "rect_px": [
+        1792,
+        768,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "depot_sign": {
+      "rect_px": [
+        0,
+        1024,
+        1024,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "market_sign": {
+      "rect_px": [
+        1024,
+        1024,
+        1024,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "trail_sign": {
+      "rect_px": [
+        0,
+        1280,
+        1024,
+        512
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "kiosk_map": {
+      "rect_px": [
+        1024,
+        1280,
+        512,
+        512
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "kiosk_back": {
+      "rect_px": [
+        1536,
+        1280,
+        512,
+        512
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "wood_dark": {
+      "rect_px": [
+        0,
+        1792,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "rubber": {
+      "rect_px": [
+        256,
+        1792,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "bin_green": {
+      "rect_px": [
+        512,
+        1792,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "leaf": {
+      "rect_px": [
+        768,
+        1792,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "mulch": {
+      "rect_px": [
+        1024,
+        1792,
+        256,
+        256
+      ],
+      "metres_per_cell": 2.0,
+      "mode": "box"
+    },
+    "repair": {
+      "rect_px": [
+        1280,
+        1792,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "route_sign": {
+      "rect_px": [
+        1536,
+        1792,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "crate_top": {
+      "rect_px": [
+        1792,
+        1792,
+        256,
+        256
+      ],
+      "metres_per_cell": 0.8,
+      "mode": "fit"
+    }
+  },
+  "origin": "top-left",
+  "landmark_id": "trailblazer_park",
+  "entrance": {
+    "godot_m": [
+      0,
+      0,
+      -8.7
+    ],
+    "facing": "toward the depot (+Z)"
+  },
+  "footprint_godot_m": {
+    "min": [
+      -20.2,
+      0,
+      -8.3
+    ],
+    "max": [
+      20.2,
+      0,
+      9.7
+    ]
+  },
+  "terrain_flat_pad_godot_m": [
+    {
+      "name": "platform",
+      "min": [
+        -21.2,
+        0,
+        -9.299999999999999
+      ],
+      "max": [
+        21.2,
+        0,
+        10.7
+      ],
+      "y": 0,
+      "note": "Flatten to y=0 under the platform and its ramps plus 1 m apron; blend beyond."
+    }
+  ],
+  "trail": {
+    "note": "The Swamp Rabbit Trail runs along the -Z edge (asset front), roughly parallel to X.",
+    "suggested_centreline_z": -10.799999999999999
+  },
+  "markers": {
+    "bench_0": [
+      -4.4,
+      0.68,
+      1.75
+    ],
+    "bench_1": [
+      -14.3,
+      0.56,
+      -1.4
+    ],
+    "bench_2": [
+      3.2,
+      0.56,
+      -5.35
+    ],
+    "bench_3": [
+      -9.2,
+      0.56,
+      5.25
+    ],
+    "bike_racks": [
+      9.3,
+      0.12,
+      -4.4
+    ],
+    "depot_door": [
+      -8.9,
+      0.12,
+      -1.3
+    ],
+    "entrance": [
+      0.0,
+      0.0,
+      -8.7
+    ],
+    "kiosk": [
+      -0.6,
+      0.0,
+      -2.4
+    ],
+    "lamp_0": [
+      -18.6,
+      3.48,
+      -6.8
+    ],
+    "lamp_1": [
+      -6.0,
+      3.48,
+      -6.8
+    ],
+    "lamp_2": [
+      8.0,
+      3.48,
+      -6.8
+    ],
+    "lamp_3": [
+      18.6,
+      3.48,
+      -6.8
+    ],
+    "lamp_4": [
+      18.6,
+      3.48,
+      8.2
+    ],
+    "lamp_5": [
+      -18.6,
+      3.48,
+      8.2
+    ],
+    "light_0": [
+      -14.6,
+      3.09,
+      -1.0
+    ],
+    "light_1": [
+      -10.0,
+      3.09,
+      -1.0
+    ],
+    "light_10": [
+      16.5,
+      2.85,
+      4.0
+    ],
+    "light_2": [
+      -6.5,
+      3.09,
+      -1.0
+    ],
+    "light_3": [
+      -13.3,
+      3.09,
+      4.5
+    ],
+    "light_4": [
+      -8.6,
+      3.09,
+      4.5
+    ],
+    "light_5": [
+      -4.4,
+      2.99,
+      0.4
+    ],
+    "light_6": [
+      -4.4,
+      2.99,
+      3.1
+    ],
+    "light_7": [
+      4.5,
+      2.85,
+      4.0
+    ],
+    "light_8": [
+      8.5,
+      2.85,
+      4.0
+    ],
+    "light_9": [
+      12.5,
+      2.85,
+      4.0
+    ],
+    "market": [
+      10.5,
+      0.18,
+      4.0
+    ],
+    "trail_sign": [
+      -0.6,
+      0.0,
+      -6.6
+    ]
+  },
+  "marker_notes": {
+    "bench_*": "Seat centre at seat height; marker basis -Z is the direction a seated player faces.",
+    "light_*": "Under-eave barn lights and shed pendants (bulb position).",
+    "lamp_*": "Lamp-post lantern centres."
+  },
+  "lod1": "game/assets/v2/landmarks/travelers_rest_depot_lod1.glb",
+  "triangles": {
+    "lod0": 22393,
+    "lod1": 2007
+  }
+}

@@ -1,0 +1,163 @@
+{
+  "name": "statue_vardry_mcbee",
+  "units": "metres, Godot axes (Y up, -Z front); origin = plinth footprint centre at grade",
+  "size": 1024,
+  "regions": {
+    "bronze": {
+      "rect_px": [
+        0,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "bronze_polish": {
+      "rect_px": [
+        256,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "bench_bronze": {
+      "rect_px": [
+        512,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "bronze_dark": {
+      "rect_px": [
+        768,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "granite": {
+      "rect_px": [
+        0,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.5,
+      "mode": "box"
+    },
+    "granite_top": {
+      "rect_px": [
+        256,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.5,
+      "mode": "box"
+    },
+    "granite_dark": {
+      "rect_px": [
+        512,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "plaque": {
+      "rect_px": [
+        768,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "figure": {
+      "rect_px": [
+        0,
+        512,
+        512,
+        512
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "figure_polish": {
+      "rect_px": [
+        512,
+        512,
+        512,
+        512
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    }
+  },
+  "origin": "top-left",
+  "markers": {
+    "photo": [
+      0.0,
+      1.5,
+      -3.5
+    ],
+    "plaque": [
+      1.18,
+      0.5899,
+      -0.5093
+    ],
+    "seat": [
+      -0.46,
+      0.64,
+      0.33
+    ]
+  },
+  "marker_notes": {
+    "seat": "Player sit point (seat surface), -Z facing.",
+    "plaque": "Front of the plaque face (read point).",
+    "photo": "Suggested photo-hunt camera spot, eye height."
+  },
+  "footprint_godot_m": {
+    "min": [
+      -1.55,
+      0,
+      -0.9
+    ],
+    "max": [
+      1.55,
+      0,
+      0.9
+    ]
+  },
+  "terrain_flat_pad_godot_m": [
+    {
+      "name": "plinth",
+      "min": [
+        -2.05,
+        0,
+        -1.4
+      ],
+      "max": [
+        2.05,
+        0,
+        1.4
+      ],
+      "y": 0
+    }
+  ],
+  "lod1": "game/assets/v2/props/statue_vardry_mcbee_lod1.glb",
+  "triangles": {
+    "lod0": 9938,
+    "lod1": 1339
+  }
+}
