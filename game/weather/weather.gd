@@ -55,14 +55,13 @@ var _labels := []
 func _ready():
 	name = "Weather"
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var have := RenderingServer.global_shader_parameter_get_list()
 	for g in ["weather_wetness", "weather_fog", "weather_overcast", "weather_snow"]:
-		if g not in have:  # ponytail: runtime globals until project.godot declares them (hook)
+		if not ProjectSettings.has_setting("shader_globals/" + g):  # runtime globals only when project.godot lacks them
 			RenderingServer.global_shader_parameter_add(g, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0 if g == "weather_fog" else 0.0)
 	rig.name = "WeatherRig"
 	add_child(rig)
-	rain_fx = _fx(2000, 1.1, Vector3(0, -18, 0), Vector3(0.02, 0.55, 0.02), Color(0.75, 0.8, 0.9, 0.35))
-	snow_fx = _fx(700, 7.0, Vector3(0, -1.4, 0), Vector3(0.05, 0.05, 0.05), Color(1, 1, 1, 0.9))
+	rain_fx = _fx(1400, 1.1, Vector3(0, -18, 0), Vector2(0.007, 0.5), Color(0.78, 0.82, 0.9, 0.3), 16.0, 10.0)
+	snow_fx = _fx(1400, 7.0, Vector3(0, -1.4, 0), Vector2(0.028, 0.065), Color(0.95, 0.97, 1.0, 0.85), 12.0, 8.0)
 	flash.light_energy = 0.0
 	flash.light_color = Color(0.8, 0.85, 1.0)
 	flash.visible = false
@@ -77,33 +76,41 @@ func _ready():
 	for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")):
 		if l.id == "furman_lake": _lake = Vector2(l.x, l.z)
 
-func _fx(n: int, life: float, vel: Vector3, size: Vector3, c: Color) -> GPUParticles3D:
+# Precipitation: soft, streaked, camera-facing quads (world/precip.gdshader) that fade with distance, so only the
+# nearest ~10 m read (emitted over a box_m half-size square round the camera); size = streak width x length in
+# metres (the length is the motion blur of one frame).
+func _fx(n: int, life: float, vel: Vector3, size: Vector2, c: Color, fade_m: float, box_m: float) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.amount = n
 	p.lifetime = life
 	p.emitting = false
 	p.visibility_aabb = AABB(Vector3(-20, -30, -20), Vector3(40, 45, 40))
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := ParticleProcessMaterial.new()
 	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	m.emission_box_extents = Vector3(18, 1, 18)
+	m.emission_box_extents = Vector3(box_m, 1, box_m)  # a small box round the eye: flakes where they read
 	m.direction = vel.normalized()
 	m.spread = 4.0 if vel.y < -5 else 30.0
 	m.initial_velocity_min = vel.length() * 0.9
 	m.initial_velocity_max = vel.length() * 1.1
 	m.gravity = Vector3.ZERO
+	m.scale_min = 0.7
+	m.scale_max = 1.2
 	if vel.y > -5:
 		m.turbulence_enabled = true
 		m.turbulence_noise_strength = 0.6
 	p.process_material = m
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = c
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2.ONE
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://world/precip.gdshader")
+	mat.set_shader_parameter("size", size)
+	mat.set_shader_parameter("tint", c)
+	mat.set_shader_parameter("fade_start", fade_m * 0.4)
+	mat.set_shader_parameter("fade_end", fade_m)
 	mesh.material = mat
 	p.draw_pass_1 = mesh
-	p.position.y = 12.0
+	p.position.y = minf(12.0, -vel.y * life * 0.75)  # spawn high enough to fall past the eye within a lifetime
 	rig.add_child(p)
 	return p
 

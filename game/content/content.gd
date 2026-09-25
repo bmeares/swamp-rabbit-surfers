@@ -224,8 +224,7 @@ func spawn_npcs():
 		l.text = n.name
 		l.position.y = 2.2
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.visibility_range_end = 60.0
-		node.add_child(l)
+		node.add_child(_tag(l, 14.0))
 		node.position = main.ground(xz(at) + Vector2(rng.randf_range(-6, 6), rng.randf_range(-6, 6)))
 		node.set_meta("anchor", node.position)
 		node.set_meta("goal", node.position)
@@ -652,8 +651,48 @@ func _sign(q: Array, text: String, c: Color, range_m: float):
 	l.text = text
 	l.position = at + Vector3.UP * 2.6
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.visibility_range_end = range_m
-	add_child(l)
+	add_child(_tag(l, minf(range_m, 24.0)))
+
+# Floating Label3D tags (sign names, NPC names, bus lines, and world_builder's landmark / placeholder names via
+# floating_tag) stay out of the view until the player is close and looking at them: alpha = near (full inside
+# 60% of the range, 0 at the range) x facing (0 beyond ~35 deg off the view axis, full within ~18 deg), eased
+# every 0.1 s. Invisible with no player (title vista, loading, stills without a rider in front of a sign).
+const TAG_GROUP := "floating_tag"
+var _tag_t := 0.0
+static func floating_tag(l: Label3D, r: float) -> Label3D:
+	l.visibility_range_end = r
+	l.modulate.a = 0.0
+	l.outline_modulate.a = 0.0
+	l.no_depth_test = false
+	l.set_meta("tag_r", r)
+	l.add_to_group(TAG_GROUP)
+	return l
+
+func _tag(l: Label3D, r: float) -> Label3D:
+	return floating_tag(l, r)
+
+func _fade_tags(dt: float):
+	_tag_t -= dt
+	if _tag_t > 0.0:
+		return
+	_tag_t = 0.1
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var at := cam.global_position
+	var fw := -cam.global_transform.basis.z
+	for l: Label3D in get_tree().get_nodes_in_group(TAG_GROUP):
+		var r: float = l.get_meta("tag_r", 24.0)
+		var to: Vector3 = l.global_position - at
+		var d := to.length()
+		var want := 0.0
+		if d < r and d > 0.01:
+			want = (1.0 - smoothstep(r * 0.6, r, d)) * smoothstep(0.82, 0.95, fw.dot(to / d))
+		if want == 0.0 and l.modulate.a == 0.0:
+			continue
+		var a := move_toward(l.modulate.a, want, 0.34)
+		l.modulate.a = a
+		l.outline_modulate.a = a
 
 func near_restaurant(pos: Vector3) -> String:
 	for rid in places.restaurants:
@@ -830,8 +869,7 @@ func _buses():
 		l.text = "Greenlink %s %s" % [r.id, r.name]
 		l.position.y = 4.0
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.visibility_range_end = 150.0
-		node.add_child(l)
+		node.add_child(_tag(l, 40.0))
 		add_child(node)
 		for s in r.stops:
 			_sign(_pt(pts, cum, s[0]), "Bus %s: %s" % [r.id, s[1]], Color(r.color), 60.0)
@@ -1259,6 +1297,7 @@ func _process(_dt):
 	var p: Node3D = main.me()
 	if p == null:
 		return
+	_fade_tags(_dt)
 	_zone_t -= _dt
 	if _zone_t <= 0.0 and zones_enabled:
 		_zone_t = 1.0

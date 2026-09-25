@@ -1,22 +1,28 @@
 // Falls Park whitewater sheets (Codex `whitewater`, UV V along the flow): the RGBA mask scrolls down V at
-// ~2 m/s (0.25 V/s for ~8 m sheets), alpha-blended over the water, lit, own normal/ORM maps.
+// ~2 m/s (0.25 V/s for ~8 m sheets) in two layers at different speeds, alpha-blended over the water, lit
+// (with backlight: the sun through thin water), flattened toward white with crisp edges (stylised).
 shader_type spatial;
-render_mode blend_mix, cull_disabled, depth_draw_opaque;
+render_mode blend_mix, cull_disabled, depth_draw_never;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform float scroll = 0.25;
+uniform float whiten = 0.85;
+uniform float opacity = 0.9;
 
 void fragment() {
 	vec2 uv = UV + vec2(0.0, -TIME * scroll);
-	vec2 uv2 = UV * vec2(1.0, 1.3) + vec2(0.31, -TIME * scroll * 1.35);
+	vec2 uv2 = UV * vec2(1.0, 1.3) + vec2(0.31, -TIME * scroll * 1.45);
 	vec4 a = texture(albedo_tex, uv);
 	vec4 b = texture(albedo_tex, uv2);
-	ALBEDO = mix(a.rgb, b.rgb, 0.4);
-	ALPHA = clamp(max(a.a, b.a * 0.8), 0.0, 1.0);
+	vec3 c = mix(a.rgb, b.rgb, 0.4);
+	ALBEDO = mix(c, vec3(0.93, 0.95, 0.96), whiten);  // (whiten 0.85: flat white, stylised)
+
+	ALPHA = smoothstep(0.42, 0.52, max(a.a, b.a * 0.85)) * opacity;  // crisp-edged sheets
 	NORMAL_MAP = texture(normal_tex, uv).rgb;
 	vec3 orm = texture(orm_tex, uv).rgb;
-	ROUGHNESS = orm.g;
+	ROUGHNESS = max(orm.g, 0.45);
 	AO = orm.r;
+	BACKLIGHT = vec3(0.35);
 }

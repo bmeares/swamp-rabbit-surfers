@@ -1,8 +1,9 @@
 # Sky and time: golden_hour.tres loads; sun elevation at 06:00 / 12:00 / 18:30 / 23:00 (fall), winter noon
 # lower than summer noon; one game day ~1200 real s with the evening golden hour + dusk ~300 s and night
-# ~240 s; stars only once the sun is below -6 deg; moon light on at night only; night sky shader swapped
-# in after dark; Low (and mobile) drop SDFGI/SSR/volumetric fog; LOD threshold per quality; settings
-# round trip; env state round trip.
+# ~240 s; stars only once the sun is below -6 deg; moon light on at night only; one sky shader (sky.gdshader,
+# clouds on) with no auto exposure: the exposure/ambient curve (env.LOOK) rises monotonically into the night and
+# the ambient falls; depth fog on for every renderer; Low (and mobile) drop SDFGI/SSR/volumetric fog; LOD
+# threshold per quality; settings round trip; env state round trip.
 # Run: godot --headless --path game -s ../tools/check_env.gd
 extends SceneTree
 
@@ -10,7 +11,7 @@ func _initialize():
 	var bad := 0
 	var res: Environment = load("res://world/golden_hour.tres")
 	print("golden_hour.tres loaded=%s sky=%s tonemap=%d renderer=%s" % [res != null, res.sky.sky_material.get_class() if res else "-", res.tonemap_mode if res else -1, RenderingServer.get_current_rendering_method()])
-	bad += int(res == null or not res.sky.sky_material is PhysicalSkyMaterial or res.tonemap_mode not in [Environment.TONE_MAPPER_ACES, Environment.TONE_MAPPER_AGX])
+	bad += int(res == null or not res.sky.sky_material is ShaderMaterial or res.sky.sky_material.shader.resource_path != "res://world/sky.gdshader" or res.tonemap_mode not in [Environment.TONE_MAPPER_ACES, Environment.TONE_MAPPER_AGX])
 	var env: Node3D = load("res://world/env.gd").new()
 	root.add_child(env)
 	var want := {6.0: [-30.0, -5.0], 12.0: [40.0, 55.0], 18.5: [2.0, 12.0], 23.0: [-60.0, -20.0]}
@@ -18,12 +19,22 @@ func _initialize():
 		env.set_hour(h)
 		var e: float = env.sun_elevation()
 		var stars: float = env.stars_alpha()
-		var sky: String = env.world_env.environment.sky.sky_material.get_class()
-		print("%05.2f sun elev=%6.1f az=%5.1f stars=%.2f moon_light=%s (%.3f) night=%.2f sky=%s" % [h, e, env.solar(h).y, stars, env.moon.visible, env.moon.light_energy, env.night, sky])
+		var sky: ShaderMaterial = env.world_env.environment.sky.sky_material
+		var ex: float = env.world_env.camera_attributes.exposure_multiplier
+		print("%05.2f sun elev=%6.1f az=%5.1f stars=%.2f (sky %.2f) moon_light=%s (%.3f) night=%.2f exposure=%.2f ambient=%.2f clouds=%s" % [h, e, env.solar(h).y, stars, sky.get_shader_parameter("stars"), env.moon.visible, env.moon.light_energy, env.night, ex, env.world_env.environment.ambient_light_energy, sky.get_shader_parameter("use_clouds")])
 		bad += int(e < want[h][0] or e > want[h][1] or (stars > 0.0) != (e < -6.0) or env.moon.visible != (e < -2.0))
+		bad += int(sky != env.sky_mat or not sky.get_shader_parameter("use_clouds") or env.world_env.camera_attributes.auto_exposure_enabled or not env.world_env.environment.fog_enabled)
+	var prev := [0.0, INF]
+	for row in env.LOOK:  # rows ascend in elevation: exposure falls and ambient rises toward noon
+		bad += int(row.e <= prev[0] - 1000.0 or row.exp > prev[1] + 1e-6)
+		prev = [row.e, row.exp]
+	var lo: Dictionary = env.look_at_elevation(-30.0)
+	var hi: Dictionary = env.look_at_elevation(60.0)
+	print("exposure night %.2f noon %.2f, ambient night %.2f noon %.2f" % [lo.exp, hi.exp, lo.amb_e, hi.amb_e])
+	bad += int(lo.exp <= hi.exp or lo.amb_e >= hi.amb_e)
 	bad += int(not env.moon.visible or env.moon.light_energy <= 0.0)  # still 23:00
 	var md: MeshInstance3D = env.moon_disk
-	print("moon disk: mesh=%s visible at 23:00=%s phase=%.2f; star panorama in the night sky=%s" % [md.mesh != null, md.visible, md.material_override.get_shader_parameter("phase") if md.mesh else -1.0, env.night_sky.get_shader_parameter("use_tex")])
+	print("moon disk: mesh=%s visible at 23:00=%s phase=%.2f; star panorama in the sky=%s" % [md.mesh != null, md.visible, md.material_override.get_shader_parameter("phase") if md.mesh else -1.0, env.night_sky.get_shader_parameter("use_tex")])
 	bad += int(ResourceLoader.exists("res://assets/v2/sky/moon.glb") and (md.mesh == null or not md.visible)) + int(ResourceLoader.exists("res://assets/v2/sky/stars.png") and not env.night_sky.get_shader_parameter("use_tex"))
 	env.set_season("summer")
 	var su: float = env.solar(13.45).x
