@@ -1,0 +1,276 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "up": "Y",
+  "front": "-Z",
+  "author": "Opus (2026-09-25)",
+  "modules": [
+    {
+      "name": "trolley",
+      "path": "game/assets/v2/vehicles/trolley.glb",
+      "sha256": "1259e1ce087f30537c3a076fb70aebf684fb6986d19979ce7d39f704481ac394",
+      "triangles": 34476,
+      "node_triangles": {
+        "bell": 312,
+        "door_front": 412,
+        "trolley_body": 27736,
+        "wheel_fl": 1504,
+        "wheel_fr": 1504,
+        "wheel_rl": 1504,
+        "wheel_rr": 1504
+      },
+      "visual_bounds_godot_m": [
+        [
+          -1.465000033378601,
+          0.0,
+          -4.615000247955322
+        ],
+        [
+          1.465000033378601,
+          3.2221243381500244,
+          4.4150004386901855
+        ]
+      ],
+      "markers_godot_m": {
+        "board_point": [
+          1.8,
+          0,
+          -3.86
+        ],
+        "driver": [
+          -0.62,
+          1.33,
+          -3.72
+        ],
+        "headlight_l": [
+          -0.86,
+          1.02,
+          -4.465
+        ],
+        "headlight_r": [
+          0.86,
+          1.02,
+          -4.465
+        ],
+        "seat_1": [
+          0.92,
+          1.28,
+          2.52
+        ],
+        "seat_2": [
+          -0.92,
+          1.28,
+          2.52
+        ],
+        "seat_3": [
+          0.92,
+          1.28,
+          0.36
+        ],
+        "seat_4": [
+          -0.92,
+          1.28,
+          0.36
+        ],
+        "seat_5": [
+          0.92,
+          1.28,
+          -1.8
+        ],
+        "seat_6": [
+          -0.92,
+          1.28,
+          -1.8
+        ],
+        "taillight_l": [
+          -0.9,
+          1,
+          4.335
+        ],
+        "taillight_r": [
+          0.9,
+          1,
+          4.335
+        ],
+        "bell": [
+          -0.3400000035762787,
+          3.200000047683716,
+          -4.019999980926514
+        ],
+        "door_front": [
+          1.2300000190734863,
+          0.44999998807907104,
+          -4.239999771118164
+        ],
+        "wheel_fl": [
+          -1.0199999809265137,
+          0.5,
+          -2.8499999046325684
+        ],
+        "wheel_fr": [
+          1.0199999809265137,
+          0.5,
+          -2.8499999046325684
+        ],
+        "wheel_rl": [
+          -1.0199999809265137,
+          0.5,
+          2.549999952316284
+        ],
+        "wheel_rr": [
+          1.0199999809265137,
+          0.5,
+          2.549999952316284
+        ]
+      },
+      "colliders": 0,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/vehicles/trolley_albedo.png",
+          "sha256": "c75ceebd01dcfa4cb3af7be1cddefb6818a4b080852f7a531314285604dce1de",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/vehicles/trolley_normal.png",
+          "sha256": "3d873d67af1870e686e3e1b2aa7589f594d94b0c2775f71f2aaa88fe88fc4bab",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/vehicles/trolley_orm.png",
+          "sha256": "e5acbde0a0e1062a23845b6f56eb15672788632e43a4894d15af372baf76a70c",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        "emissive": {
+          "file": "game/assets/v2/vehicles/trolley_emissive.png",
+          "sha256": "8da95be481fadfab3e05a4e750eba622b669a3b0b306c1a59f8945ad3511b685",
+          "size": [
+            1024,
+            1024
+          ]
+        }
+      },
+      "metadata": {
+        "kind": "Greenville downtown heritage trolley (original design; no real fleet logos)",
+        "livery": "red upper body and roof, navy lower body, cream belt rail, gold pinstripes and GREENVILLE lettering",
+        "size_m": {
+          "length": 9.03,
+          "width_body": 2.5,
+          "width_mirrors": 2.93,
+          "height": 3.22
+        },
+        "wheel_radius_m": 0.5,
+        "wheel_axes": "wheel_fl/fr/rl/rr are mesh nodes with origin at the hub; spin about local X: rotation.x = -distance / 0.5 rolls forward (-Z)",
+        "door": "door_front is a mesh node hinged at the front jamb (right/curb side, +X); rotate about local Y, positive opens outward (~1.2 rad)",
+        "bell": "bell is a mesh node pivoting at its yoke on the front roof; swing about local X or Z",
+        "markers": "driver and seat_1..seat_6 sit at cushion top (pelvis over cushion), facing -Z; headlight_*/taillight_* at the lens; board_point on the ground at the front door",
+        "emissive": "headlights, tail/marker lamps, destination boards, clerestory glass, ceiling lamps, faintly lit interior wood; KHR_materials_emissive_strength 2.0; world_builder night multiplier applies",
+        "collision": "None in the glb; runtime vehicle/controller collision",
+        "double_sided": true,
+        "replaces": "greenlink_bus.glb stand-in tinted cream in crowd/trolley.gd (code still drives skeleton bones wheel_front_L etc.; needs switching to these node names)",
+        "style": "Firewatch/Sable/A Short Hike: flat colour blocks, crisp procedural trim, no photo textures",
+        "source": "assets-src/vehicles/build_trolley.py (+ trolley_textures.py, trolley_layout.py, opus_mesh.py)"
+      },
+      "lod1": {
+        "path": "game/assets/v2/vehicles/trolley_lod1.glb",
+        "sha256": "f0a6bb3b80a881b0de37499fb6de9c3abe7d861c3be2a06184b235c8aed750f4",
+        "triangles": 5596
+      }
+    },
+    {
+      "name": "trolley_stop",
+      "path": "game/assets/v2/vehicles/trolley_stop.glb",
+      "sha256": "457baf577513c4cd7e0ad81b72ff3c270bf80f4c2ad14c0306c9071c2e000f97",
+      "triangles": 840,
+      "node_triangles": {
+        "trolley_stop": 840
+      },
+      "visual_bounds_godot_m": [
+        [
+          -0.20000000298023224,
+          0.0,
+          -0.20000000298023224
+        ],
+        [
+          0.5400000214576721,
+          2.9700000286102295,
+          0.20000000298023224
+        ]
+      ],
+      "markers_godot_m": {
+        "board_point": [
+          0,
+          0,
+          -1.2
+        ],
+        "light": [
+          0,
+          2.76,
+          0
+        ],
+        "sign": [
+          0.31,
+          2.26,
+          0
+        ]
+      },
+      "colliders": 0,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/vehicles/trolley_albedo.png",
+          "sha256": "c75ceebd01dcfa4cb3af7be1cddefb6818a4b080852f7a531314285604dce1de",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/vehicles/trolley_normal.png",
+          "sha256": "3d873d67af1870e686e3e1b2aa7589f594d94b0c2775f71f2aaa88fe88fc4bab",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/vehicles/trolley_orm.png",
+          "sha256": "e5acbde0a0e1062a23845b6f56eb15672788632e43a4894d15af372baf76a70c",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        "emissive": {
+          "file": "game/assets/v2/vehicles/trolley_emissive.png",
+          "sha256": "8da95be481fadfab3e05a4e750eba622b669a3b0b306c1a59f8945ad3511b685",
+          "size": [
+            1024,
+            1024
+          ]
+        }
+      },
+      "metadata": {
+        "kind": "downtown trolley stop sign: navy post, flag blade TROLLEY STOP (legible both sides), FREE route plate, lantern",
+        "origin": "post base (the blade overhangs +X)",
+        "front": "route plate and board_point face -Z (the kerb / road side)",
+        "markers": "sign (blade centre), light (lantern globe, emissive at night), board_point (where riders wait, 1.2 m kerbward)",
+        "collision": "None in the glb; add a runtime capsule r 0.06 m if needed",
+        "shares_textures": "trolley_* atlas",
+        "source": "assets-src/vehicles/build_trolley_stop.py"
+      },
+      "lod1": {
+        "path": "game/assets/v2/vehicles/trolley_stop_lod1.glb",
+        "sha256": "618df79c01e5ac9d034e4cd0a8afc7a283478fd4e24c34b5a93abb37a3654eee",
+        "triangles": 236
+      }
+    }
+  ]
+}

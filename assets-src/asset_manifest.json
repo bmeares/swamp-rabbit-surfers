@@ -17496,6 +17496,162 @@
     },
     "triangles": 144286
   },
+  "landmarks/furman_bell_tower": {
+    "asset": "game/assets/v2/landmarks/furman_bell_tower.glb",
+    "bytes": 4269920,
+    "collision_triangles": 1548,
+    "metadata": {
+      "bell_godot_m": [
+        0,
+        19.6,
+        0
+      ],
+      "collision": "Solid tower and plinth boxes, stage block, continuous lake wall. Loggia, colonnade and seat walls visual.",
+      "double_sided": false,
+      "emission": "Warm uplight wash painted on the tower walls and trim (strongest at the base, eight cones), lit belfry interior, loggia ceiling, lamp lanterns and uplight lenses. Scale emission 0 by day to 1 at night; optional SpotLights at light_* markers (aimed at the tower via marker basis -Z).",
+      "entrance_godot_m": [
+        0,
+        0,
+        28.3
+      ],
+      "family": "furman_bell_tower",
+      "footprint_m": [
+        89,
+        84
+      ],
+      "layout": "game/assets/v2/landmarks/furman_bell_tower_layout.json",
+      "lod": 0,
+      "nodes": [
+        "tower",
+        "amphitheater",
+        "walk"
+      ],
+      "origin": "Tower ground centre (landmark lat/lon); footprint is offset toward the shore (-Z front is the peninsula tip).",
+      "reference_status": "Reference-informed stylisation. Height follows the published 88 ft (26.8 m) replica of the 1854 Jones and Lee Florentine tower; colonnade, window rhythm, amphitheater form and walk layout are modelled interpretations, not surveyed.",
+      "references": [
+        "https://greenville360.com/history/furmanbelltower/",
+        "https://www.scpictureproject.org/greenville-county/furman-bell-tower.html",
+        "https://www.furman.edu/news/history-of-the-bell-tower/",
+        "https://www.furman.edu/academics/music/facilities/lakeside-amphitheater/"
+      ],
+      "tower_height_m": 26.82
+    },
+    "sha256": "27efab3279385f8f881f517c8dd572657c5c37cee248c02f405b816b67a1547d",
+    "source": "assets-src/landmarks/furman_bell_tower.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/landmarks/furman_bell_tower_albedo.png",
+        "sha256": "339fe368b3525c5a7444a99ceac29c35894b4c2a43abf0c7bed91eecad1f488c",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "emissive": {
+        "file": "game/assets/v2/landmarks/furman_bell_tower_emissive.png",
+        "sha256": "a6c71c5a4ae47632891388240cb48ce2cf252ec82b5d591a02d92b86bc14ce26",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/landmarks/furman_bell_tower_normal.png",
+        "sha256": "3e9be6c57824d33893042d0dc391940d0fc54465209575a7cac9c47965c954aa",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/landmarks/furman_bell_tower_orm.png",
+        "sha256": "f67c68451bbfefb0114a65e2a02a249503956a7dd0880e6deba5245515cacd08",
+        "size": [
+          2048,
+          2048
+        ]
+      }
+    },
+    "triangles": 39905
+  },
+  "landmarks/furman_bell_tower_lod1": {
+    "asset": "game/assets/v2/landmarks/furman_bell_tower_lod1.glb",
+    "bytes": 693072,
+    "collision_triangles": 780,
+    "metadata": {
+      "bell_godot_m": [
+        0,
+        19.6,
+        0
+      ],
+      "collision": "Solid tower and plinth boxes, stage block, continuous lake wall. Loggia, colonnade and seat walls visual.",
+      "double_sided": false,
+      "emission": "Warm uplight wash painted on the tower walls and trim (strongest at the base, eight cones), lit belfry interior, loggia ceiling, lamp lanterns and uplight lenses. Scale emission 0 by day to 1 at night; optional SpotLights at light_* markers (aimed at the tower via marker basis -Z).",
+      "entrance_godot_m": [
+        0,
+        0,
+        28.3
+      ],
+      "family": "furman_bell_tower",
+      "footprint_m": [
+        89,
+        84
+      ],
+      "layout": "game/assets/v2/landmarks/furman_bell_tower_layout.json",
+      "lod": 1,
+      "nodes": [
+        "tower",
+        "amphitheater",
+        "walk"
+      ],
+      "origin": "Tower ground centre (landmark lat/lon); footprint is offset toward the shore (-Z front is the peninsula tip).",
+      "reference_status": "Reference-informed stylisation. Height follows the published 88 ft (26.8 m) replica of the 1854 Jones and Lee Florentine tower; colonnade, window rhythm, amphitheater form and walk layout are modelled interpretations, not surveyed.",
+      "references": [
+        "https://greenville360.com/history/furmanbelltower/",
+        "https://www.scpictureproject.org/greenville-county/furman-bell-tower.html",
+        "https://www.furman.edu/news/history-of-the-bell-tower/",
+        "https://www.furman.edu/academics/music/facilities/lakeside-amphitheater/"
+      ],
+      "tower_height_m": 26.82
+    },
+    "sha256": "31878b8817ec61a0f02eac255ceab6d7f542addd0c8534361d4764bd98394130",
+    "source": "assets-src/landmarks/furman_bell_tower_lod1.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/landmarks/furman_bell_tower_albedo.png",
+        "sha256": "339fe368b3525c5a7444a99ceac29c35894b4c2a43abf0c7bed91eecad1f488c",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "emissive": {
+        "file": "game/assets/v2/landmarks/furman_bell_tower_emissive.png",
+        "sha256": "a6c71c5a4ae47632891388240cb48ce2cf252ec82b5d591a02d92b86bc14ce26",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/landmarks/furman_bell_tower_normal.png",
+        "sha256": "3e9be6c57824d33893042d0dc391940d0fc54465209575a7cac9c47965c954aa",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/landmarks/furman_bell_tower_orm.png",
+        "sha256": "f67c68451bbfefb0114a65e2a02a249503956a7dd0880e6deba5245515cacd08",
+        "size": [
+          2048,
+          2048
+        ]
+      }
+    },
+    "triangles": 6331
+  },
   "landmarks/greenville_county_museum_of_art": {
     "asset": "game/assets/v2/landmarks/greenville_county_museum_of_art.glb",
     "bytes": 9653056,
@@ -18215,6 +18371,150 @@
       }
     },
     "triangles": 136336
+  },
+  "landmarks/paris_mountain_fire_tower_ruin": {
+    "asset": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin.glb",
+    "bytes": 278840,
+    "collision_triangles": 72,
+    "metadata": {
+      "collision": "Four footing boxes, overlook slab, bench. Steel remnants and small rocks visual only.",
+      "double_sided": false,
+      "emission": "None (unlit ruin).",
+      "entrance_godot_m": [
+        0,
+        0,
+        9.6
+      ],
+      "family": "paris_mountain_fire_tower_ruin",
+      "footprint_m": [
+        22,
+        23
+      ],
+      "layout": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_layout.json",
+      "lod": 0,
+      "nodes": [
+        "clearing",
+        "footings",
+        "leg_stubs",
+        "fallen_section",
+        "outcrop",
+        "interpretive_sign",
+        "bench"
+      ],
+      "origin": "Centre of the four footings at grade.",
+      "reference_status": "Per codex-0115: the Fire Tower Trail ends at remains of the former lookout, not a standing tower. Footing spacing, leg members, fallen section, sign and bench are modelled interpretations.",
+      "references": [
+        "https://www.randomconnections.com/fire-towers-paris-mountain-and-cleveland/",
+        "https://southcarolinaparks.com/paris-mountain/trails"
+      ],
+      "viewpoint_facing": "marker basis -Z (asset front). Rotate the asset so -Z points to bearing 186.8 deg (downtown).",
+      "viewpoint_godot_m": [
+        0.4,
+        2.62,
+        -8.2
+      ]
+    },
+    "sha256": "6b4fb3381d9e7a1d52201136147535f3ee1274c32ef789d67f4f4200943a549d",
+    "source": "assets-src/landmarks/paris_mountain_fire_tower_ruin.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_albedo.png",
+        "sha256": "d9e4a39cfc763ffb97a4e6037e4f88510d86905aa2c32a0cb7195f12199528ca",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_normal.png",
+        "sha256": "ec0a00c6b10d46b5b31d67c97d8f025754b370bcd6c2e608df570460740216ae",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_orm.png",
+        "sha256": "6c7591dd8b55f87ee182966f3874c168fd5b4092babdbe362c31a5ddc6606233",
+        "size": [
+          2048,
+          2048
+        ]
+      }
+    },
+    "triangles": 2361
+  },
+  "landmarks/paris_mountain_fire_tower_ruin_lod1": {
+    "asset": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_lod1.glb",
+    "bytes": 56420,
+    "collision_triangles": 72,
+    "metadata": {
+      "collision": "Four footing boxes, overlook slab, bench. Steel remnants and small rocks visual only.",
+      "double_sided": false,
+      "emission": "None (unlit ruin).",
+      "entrance_godot_m": [
+        0,
+        0,
+        9.6
+      ],
+      "family": "paris_mountain_fire_tower_ruin",
+      "footprint_m": [
+        22,
+        23
+      ],
+      "layout": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_layout.json",
+      "lod": 1,
+      "nodes": [
+        "clearing",
+        "footings",
+        "leg_stubs",
+        "fallen_section",
+        "outcrop",
+        "interpretive_sign",
+        "bench"
+      ],
+      "origin": "Centre of the four footings at grade.",
+      "reference_status": "Per codex-0115: the Fire Tower Trail ends at remains of the former lookout, not a standing tower. Footing spacing, leg members, fallen section, sign and bench are modelled interpretations.",
+      "references": [
+        "https://www.randomconnections.com/fire-towers-paris-mountain-and-cleveland/",
+        "https://southcarolinaparks.com/paris-mountain/trails"
+      ],
+      "viewpoint_facing": "marker basis -Z (asset front). Rotate the asset so -Z points to bearing 186.8 deg (downtown).",
+      "viewpoint_godot_m": [
+        0.4,
+        2.62,
+        -8.2
+      ]
+    },
+    "sha256": "1857353d944f7f568b270e97e8ecae2ea504454980d1ed8000183dfb795d10f0",
+    "source": "assets-src/landmarks/paris_mountain_fire_tower_ruin_lod1.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_albedo.png",
+        "sha256": "d9e4a39cfc763ffb97a4e6037e4f88510d86905aa2c32a0cb7195f12199528ca",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_normal.png",
+        "sha256": "ec0a00c6b10d46b5b31d67c97d8f025754b370bcd6c2e608df570460740216ae",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_orm.png",
+        "sha256": "6c7591dd8b55f87ee182966f3874c168fd5b4092babdbe362c31a5ddc6606233",
+        "size": [
+          2048,
+          2048
+        ]
+      }
+    },
+    "triangles": 379
   },
   "landmarks/peace_center": {
     "asset": "game/assets/v2/landmarks/peace_center.glb",
@@ -26410,6 +26710,236 @@
       }
     },
     "triangles": 45732
+  },
+  "vehicles/trolley": {
+    "asset": "game/assets/v2/vehicles/trolley.glb",
+    "bytes": 3447776,
+    "collision_triangles": 0,
+    "metadata": {
+      "bell": "bell is a mesh node pivoting at its yoke on the front roof; swing about local X or Z",
+      "collision": "None in the glb; runtime vehicle/controller collision",
+      "door": "door_front is a mesh node hinged at the front jamb (right/curb side, +X); rotate about local Y, positive opens outward (~1.2 rad)",
+      "double_sided": true,
+      "emissive": "headlights, tail/marker lamps, destination boards, clerestory glass, ceiling lamps, faintly lit interior wood; KHR_materials_emissive_strength 2.0; world_builder night multiplier applies",
+      "kind": "Greenville downtown heritage trolley (original design; no real fleet logos)",
+      "livery": "red upper body and roof, navy lower body, cream belt rail, gold pinstripes and GREENVILLE lettering",
+      "markers": "driver and seat_1..seat_6 sit at cushion top (pelvis over cushion), facing -Z; headlight_*/taillight_* at the lens; board_point on the ground at the front door",
+      "replaces": "greenlink_bus.glb stand-in tinted cream in crowd/trolley.gd (code still drives skeleton bones wheel_front_L etc.; needs switching to these node names)",
+      "size_m": {
+        "height": 3.22,
+        "length": 9.03,
+        "width_body": 2.5,
+        "width_mirrors": 2.93
+      },
+      "source": "assets-src/vehicles/build_trolley.py (+ trolley_textures.py, trolley_layout.py, opus_mesh.py)",
+      "style": "Firewatch/Sable/A Short Hike: flat colour blocks, crisp procedural trim, no photo textures",
+      "wheel_axes": "wheel_fl/fr/rl/rr are mesh nodes with origin at the hub; spin about local X: rotation.x = -distance / 0.5 rolls forward (-Z)",
+      "wheel_radius_m": 0.5
+    },
+    "sha256": "1259e1ce087f30537c3a076fb70aebf684fb6986d19979ce7d39f704481ac394",
+    "source": "assets-src/vehicles/trolley.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/vehicles/trolley_albedo.png",
+        "sha256": "c75ceebd01dcfa4cb3af7be1cddefb6818a4b080852f7a531314285604dce1de",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "emissive": {
+        "file": "game/assets/v2/vehicles/trolley_emissive.png",
+        "sha256": "8da95be481fadfab3e05a4e750eba622b669a3b0b306c1a59f8945ad3511b685",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/vehicles/trolley_normal.png",
+        "sha256": "3d873d67af1870e686e3e1b2aa7589f594d94b0c2775f71f2aaa88fe88fc4bab",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/vehicles/trolley_orm.png",
+        "sha256": "e5acbde0a0e1062a23845b6f56eb15672788632e43a4894d15af372baf76a70c",
+        "size": [
+          1024,
+          1024
+        ]
+      }
+    },
+    "triangles": 34476
+  },
+  "vehicles/trolley_lod1": {
+    "asset": "game/assets/v2/vehicles/trolley_lod1.glb",
+    "bytes": 575476,
+    "collision_triangles": 0,
+    "metadata": {
+      "bell": "bell is a mesh node pivoting at its yoke on the front roof; swing about local X or Z",
+      "collision": "None in the glb; runtime vehicle/controller collision",
+      "door": "door_front is a mesh node hinged at the front jamb (right/curb side, +X); rotate about local Y, positive opens outward (~1.2 rad)",
+      "double_sided": true,
+      "emissive": "headlights, tail/marker lamps, destination boards, clerestory glass, ceiling lamps, faintly lit interior wood; KHR_materials_emissive_strength 2.0; world_builder night multiplier applies",
+      "kind": "Greenville downtown heritage trolley (original design; no real fleet logos)",
+      "livery": "red upper body and roof, navy lower body, cream belt rail, gold pinstripes and GREENVILLE lettering",
+      "lod_of": "trolley",
+      "markers": "driver and seat_1..seat_6 sit at cushion top (pelvis over cushion), facing -Z; headlight_*/taillight_* at the lens; board_point on the ground at the front door",
+      "replaces": "greenlink_bus.glb stand-in tinted cream in crowd/trolley.gd (code still drives skeleton bones wheel_front_L etc.; needs switching to these node names)",
+      "size_m": {
+        "height": 3.22,
+        "length": 9.03,
+        "width_body": 2.5,
+        "width_mirrors": 2.93
+      },
+      "source": "assets-src/vehicles/build_trolley.py (+ trolley_textures.py, trolley_layout.py, opus_mesh.py)",
+      "style": "Firewatch/Sable/A Short Hike: flat colour blocks, crisp procedural trim, no photo textures",
+      "wheel_axes": "wheel_fl/fr/rl/rr are mesh nodes with origin at the hub; spin about local X: rotation.x = -distance / 0.5 rolls forward (-Z)",
+      "wheel_radius_m": 0.5
+    },
+    "sha256": "f0a6bb3b80a881b0de37499fb6de9c3abe7d861c3be2a06184b235c8aed750f4",
+    "source": "assets-src/vehicles/trolley_lod1.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/vehicles/trolley_albedo.png",
+        "sha256": "c75ceebd01dcfa4cb3af7be1cddefb6818a4b080852f7a531314285604dce1de",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "emissive": {
+        "file": "game/assets/v2/vehicles/trolley_emissive.png",
+        "sha256": "8da95be481fadfab3e05a4e750eba622b669a3b0b306c1a59f8945ad3511b685",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/vehicles/trolley_normal.png",
+        "sha256": "3d873d67af1870e686e3e1b2aa7589f594d94b0c2775f71f2aaa88fe88fc4bab",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/vehicles/trolley_orm.png",
+        "sha256": "e5acbde0a0e1062a23845b6f56eb15672788632e43a4894d15af372baf76a70c",
+        "size": [
+          1024,
+          1024
+        ]
+      }
+    },
+    "triangles": 5596
+  },
+  "vehicles/trolley_stop": {
+    "asset": "game/assets/v2/vehicles/trolley_stop.glb",
+    "bytes": 84896,
+    "collision_triangles": 0,
+    "metadata": {
+      "collision": "None in the glb; add a runtime capsule r 0.06 m if needed",
+      "front": "route plate and board_point face -Z (the kerb / road side)",
+      "kind": "downtown trolley stop sign: navy post, flag blade TROLLEY STOP (legible both sides), FREE route plate, lantern",
+      "markers": "sign (blade centre), light (lantern globe, emissive at night), board_point (where riders wait, 1.2 m kerbward)",
+      "origin": "post base (the blade overhangs +X)",
+      "shares_textures": "trolley_* atlas",
+      "source": "assets-src/vehicles/build_trolley_stop.py"
+    },
+    "sha256": "457baf577513c4cd7e0ad81b72ff3c270bf80f4c2ad14c0306c9071c2e000f97",
+    "source": "assets-src/vehicles/trolley_stop.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/vehicles/trolley_albedo.png",
+        "sha256": "c75ceebd01dcfa4cb3af7be1cddefb6818a4b080852f7a531314285604dce1de",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "emissive": {
+        "file": "game/assets/v2/vehicles/trolley_emissive.png",
+        "sha256": "8da95be481fadfab3e05a4e750eba622b669a3b0b306c1a59f8945ad3511b685",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/vehicles/trolley_normal.png",
+        "sha256": "3d873d67af1870e686e3e1b2aa7589f594d94b0c2775f71f2aaa88fe88fc4bab",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/vehicles/trolley_orm.png",
+        "sha256": "e5acbde0a0e1062a23845b6f56eb15672788632e43a4894d15af372baf76a70c",
+        "size": [
+          1024,
+          1024
+        ]
+      }
+    },
+    "triangles": 840
+  },
+  "vehicles/trolley_stop_lod1": {
+    "asset": "game/assets/v2/vehicles/trolley_stop_lod1.glb",
+    "bytes": 27504,
+    "collision_triangles": 0,
+    "metadata": {
+      "collision": "None in the glb; add a runtime capsule r 0.06 m if needed",
+      "front": "route plate and board_point face -Z (the kerb / road side)",
+      "kind": "downtown trolley stop sign: navy post, flag blade TROLLEY STOP (legible both sides), FREE route plate, lantern",
+      "lod_of": "trolley_stop",
+      "markers": "sign (blade centre), light (lantern globe, emissive at night), board_point (where riders wait, 1.2 m kerbward)",
+      "origin": "post base (the blade overhangs +X)",
+      "shares_textures": "trolley_* atlas",
+      "source": "assets-src/vehicles/build_trolley_stop.py"
+    },
+    "sha256": "618df79c01e5ac9d034e4cd0a8afc7a283478fd4e24c34b5a93abb37a3654eee",
+    "source": "assets-src/vehicles/trolley_stop_lod1.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/vehicles/trolley_albedo.png",
+        "sha256": "c75ceebd01dcfa4cb3af7be1cddefb6818a4b080852f7a531314285604dce1de",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "emissive": {
+        "file": "game/assets/v2/vehicles/trolley_emissive.png",
+        "sha256": "8da95be481fadfab3e05a4e750eba622b669a3b0b306c1a59f8945ad3511b685",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/vehicles/trolley_normal.png",
+        "sha256": "3d873d67af1870e686e3e1b2aa7589f594d94b0c2775f71f2aaa88fe88fc4bab",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/vehicles/trolley_orm.png",
+        "sha256": "e5acbde0a0e1062a23845b6f56eb15672788632e43a4894d15af372baf76a70c",
+        "size": [
+          1024,
+          1024
+        ]
+      }
+    },
+    "triangles": 236
   },
   "wildlife/blue_jay": {
     "asset": "game/assets/v2/wildlife/blue_jay.glb",
