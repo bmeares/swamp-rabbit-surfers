@@ -950,9 +950,15 @@ def main():
     r.image_settings.file_format = 'PNG'
     r.image_settings.color_mode = 'RGB'
     r.image_settings.color_depth = '8'
-    r.film_transparent = False
+    # RABBIT_TRANSPARENT=1: rabbit on alpha with only its cast shadow (ground becomes a shadow catcher);
+    # used by make_adaptive_icons.py for the Android adaptive foreground and the composited icon.png
+    transparent = os.environ.get('RABBIT_TRANSPARENT', '0') == '1'
+    r.film_transparent = transparent
+    if transparent:
+        ground.is_shadow_catcher = True
+        r.image_settings.color_mode = 'RGBA'
     r.filepath = OUT
-    if MODE == 'final':
+    if MODE == 'final' and not transparent:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'rabbit_icon.blend'), compress=True)
         log('saved blend')
     log('render start', MODE, res)
