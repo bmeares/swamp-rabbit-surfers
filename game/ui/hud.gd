@@ -149,6 +149,7 @@ func _ready():
 	_build_card()
 	_build_banner()
 	_build_bottom()
+	_build_card_title()
 	if _force_touch or TOUCH.wanted():
 		touch = TOUCH.new()
 		root.add_child(touch)
@@ -431,7 +432,7 @@ func _process(dt: float):
 		_place_t = 0.5
 		var np := place_at(Vector2(p.global_position.x, p.global_position.z))
 		if np != place or place_l.text == "":
-			if np != "" and np != place:
+			if np != "" and np != place and _card_t > CARD_S + 1.0:
 				banner_l.text = np.to_upper()
 				_banner_t = 0.0
 				banner.queue_redraw()
@@ -441,6 +442,11 @@ func _process(dt: float):
 	if _banner_t < 6.0:
 		_banner_t += dt
 		banner.modulate.a = clampf(_banner_t / 0.7, 0.0, 1.0) * clampf((5.0 - _banner_t) / 1.2, 0.0, 1.0)
+	if _card_t < CARD_S + 1.0:  # title card: fade in 0.35 s, hold, fade out 0.6 s
+		_card_t += dt
+		tcard.modulate.a = clampf(_card_t / 0.35, 0.0, 1.0) * clampf((CARD_S + 0.6 - _card_t) / 0.6, 0.0, 1.0)
+		tcard.visible = tcard.modulate.a > 0.01
+		_yield_column(1.0 - tcard.modulate.a)
 	# message toast
 	var m: String = main.msg
 	if m != _msg:
@@ -456,9 +462,12 @@ func _process(dt: float):
 			toast.visible = tv
 			_place_bottom()
 	# prompt pill + status rows: re-parsed only when main's text changes
-	var raw := _extra()
-	if raw != _raw_extra:
-		_raw_extra = raw
+	var main_raw := _extra()
+	var lp := _lore_prompt()
+	if main_raw != _raw_extra or lp != _raw_lore:  # compose only on a change (no per-frame strings)
+		_raw_extra = main_raw
+		_raw_lore = lp
+		var raw := main_raw + "\n" + lp if main_raw != "" and lp != "" else (main_raw if lp == "" else lp)
 		var pr := ""
 		var info := PackedStringArray()
 		for line in raw.split("\n", false):
@@ -501,6 +510,79 @@ func _process(dt: float):
 				gauges.queue_redraw()
 
 var _gain_s := ""
+var _raw_lore := ""
+# Title card ("Now entering ...", a park discovery, an event announcement): a Fraunces title over a small-caps line on
+# a soft scrim, top centre, CARD_S seconds; the place banner stays down while it shows.
+const CARD_S := 2.0
+var tcard: PanelContainer
+var tcard_title: Label
+var tcard_line: Label
+var _card_t := 99.0
+
+func show_card(title: String, line := ""):
+	if tcard == null:
+		return
+	tcard_title.text = title
+	tcard_line.text = line.to_upper()
+	tcard_line.visible = line != ""
+	tcard_line.remove_theme_font_size_override("font_size")
+	var f: Font = tcard_line.get_theme_font("font")
+	var sz := 14
+	while sz > 11 and f.get_string_size(tcard_line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > 640.0:
+		sz -= 1
+	tcard_line.add_theme_font_size_override("font_size", sz)
+	tcard.reset_size()
+	tcard.position = Vector2((root.get_viewport_rect().size.x - tcard.size.x) / 2.0, banner.position.y - 4.0)
+	_card_t = 0.0
+	_banner_t = 99.0  # the place banner yields to the card
+	banner.modulate.a = 0.0
+
+func _build_card_title():
+	tcard = PanelContainer.new()
+	tcard.name = "TitleCard"
+	var sb := MENUS._box(Color(INK, 0.5), Color(ACCENT, 0.22), 1, 18, 30, 12)
+	sb.shadow_color = Color(INK, 0.35)
+	sb.shadow_size = 26
+	tcard.add_theme_stylebox_override("panel", sb)
+	tcard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tcard.modulate.a = 0.0
+	tcard.visible = false
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tcard_title = Label.new()
+	tcard_title.theme_type_variation = "Heading"
+	tcard_title.add_theme_font_size_override("font_size", 32)
+	tcard_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(tcard_title)
+	tcard_line = _caps(14, ACCENT)
+	tcard_line.add_theme_font_override("font", MENUS._face(MENUS.SOURCE_SANS, {"wght": 640}, 2, {"c2sc": 1}))
+	tcard_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tcard_line.autowrap_mode = TextServer.AUTOWRAP_OFF
+	v.add_child(tcard_line)
+	tcard.add_child(v)
+	root.add_child(tcard)
+
+# Other systems' top-left pills (the Three Parks Loop line, the event line) step aside while the card shows.
+var _column: Array = []
+func _yield_column(a: float):
+	if _column.is_empty():
+		for path in ["/root/Interact", "/root/Events"]:
+			var n := get_node_or_null(path)
+			if n and n.get("hud") is Label:
+				_column.append(n.hud)
+	for l in _column:
+		if is_instance_valid(l):
+			l.modulate.a = a
+
+var _lore: Node
+func _lore_prompt() -> String:
+	if _lore == null:
+		var ev := get_node_or_null("/root/Events")
+		_lore = ev.get("lore") if ev else null
+		if _lore == null:
+			return ""
+	return _lore.prompt.text if is_instance_valid(_lore) and _lore.get("prompt") else ""
 var _ix: Node
 
 # interact/explore.gd (photo mode, sit and watch), when that system is present.

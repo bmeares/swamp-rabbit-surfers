@@ -45,10 +45,9 @@ func _ready():
 	field.register_globals()  # before any foliage material using foliage_wind_disturb compiles
 	_ui.layer = 5
 	add_child(_ui)
-	hud.position = Vector2(16, 110)
+	hud.position = Vector2(18, 96)  # under ui/hud.gd's card, in its pill (hidden while empty)
+	hud.theme_type_variation = "HudPill"
 	hud.add_theme_font_size_override("font_size", 15)
-	hud.add_theme_color_override("font_outline_color", Color.BLACK)
-	hud.add_theme_constant_override("outline_size", 4)
 	_ui.add_child(hud)
 
 # Finds Main / World / the local rider; (re)binds every piece when the world is rebuilt.
@@ -74,6 +73,7 @@ func _physics_process(dt):
 	if not enabled or not _bind():
 		hud.text = ""
 		return
+	hud.visible = hud.text != ""
 	field.tick(dt)
 	swim.tick(dt)
 	glide.tick(dt)

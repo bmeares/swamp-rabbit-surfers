@@ -395,12 +395,12 @@ func _explore(w: Node3D):
 		and not main.save.get("found", []).any(func(f): return str(f).begins_with("spot"))
 	ok("spots", sp_ok and by_glide, "found on the glide deck earlier=%s; tower base found=%s; deck: card \"%s\" / \"%s\" in Fraunces=%s, gone after 4 s=%s; again -> shown %d; tunnel road found=%s, floor found=%s; frames %s, on disk %s" % [
 		by_glide, not base_no, sp.card.get_node("Box/Kicker").text, sp.card.get_node("Box/Title").text, card_up, card_gone, sp.shown, not road_no, j.spots.has("springer_tunnel"), j.frames, dj.get("frames")])
-	# 11. the pause pages: JOURNAL / POSTCARDS links (LinkButtons: the column's Buttons stay as menus.gd builds them)
+	# 11. the pause pages: Journal / Postcards Buttons in the pause column (menus.gd) open the pages
 	main.menus.open_pause()
 	await process_frame
 	await process_frame
 	var pu: Control = main.menus.pause_ui
-	var links: Array = pu.find_child("ExploreLinks", true, false).get_children().filter(func(n): return n is LinkButton).map(func(n): return n.text) if pu.find_child("ExploreLinks", true, false) else []
+	var links: Array = [pu.find_child("JournalButton", true, false), pu.find_child("PostcardsButton", true, false)].filter(func(b): return b is Button).map(func(b): return b.text)  # menus.gd pause-column Buttons
 	var jp: Control = ex.open_page("Journal")
 	await process_frame
 	var jprog: String = jp.progress.text
@@ -418,6 +418,6 @@ func _explore(w: Node3D):
 	main.menus.close_pause()
 	await process_frame
 	var nsp: int = j.species.size()  # the mallard, plus anything the rider happened to watch on the way
-	ok("pages", links == ["JOURNAL  %d / 11" % nsp, "POSTCARDS  1"] and jprog == "%d / 11" % nsp and stamp == ("First seen at %s, %s" % [m.get("place", ""), ev.date_text()]).to_upper()
+	ok("pages", links == ["Journal   %d / 11" % nsp, "Postcards   1"] and jprog == "%d / 11" % nsp and stamp == ("First seen at %s, %s" % [m.get("place", ""), ev.date_text()]).to_upper()
 		and unseen == "Not seen yet." and sprog == "FOUND 2 / 8" and cards == 1 and painted and pplace == "Liberty Bridge" and jp_gone,
 		"links %s; Journal \"%s\", mallard \"%s\", unseen \"%s\", spots \"%s\"; Postcards %d card(s), painted (no capture headless)=%s \"%s\"" % [links, jprog, stamp, unseen, sprog, cards, painted, pplace])

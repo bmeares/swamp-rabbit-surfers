@@ -169,3 +169,25 @@ Set `theme_type_variation = "HudPill"` (or "HudPillCaps") and hide the label whe
 - World builder: the loading screen animates only while the builder adds nodes (Mac: 101 presented frames in
   the first 5.5 s, then a silent stretch to ~10 s). A `get_tree().call_group("loading_tick", "loading_tick")`
   inside the long loops that add no nodes (terrain, foliage placement) keeps it smooth; menus.gd joins that group.
+
+## Round 2: no bare text over the view (exploration files released)
+
+- Three Parks Loop line (interact/interact.gd `hud`): HudPill under the HUD card, hidden while empty.
+- Lore prompt (events/lore.gd): the Label is data only; ui/hud.gd shows it as its prompt pill with the glyph
+  ("Read about The River Came Back (+15)"). The lore line lore.gd appended to the loading Tip (the loading
+  screen's second, fragment line) is removed. Lore log: HudPillCaps under the quest log.
+- "Now entering ..." / park discovery (content/content.gd `show_banner`) and event announcements
+  (events/events.gd `show_big`): the Labels stay as data (checks read them, self_modulate 0) and call
+  `HUD.show_card(title, line)`: a Fraunces title over a gold small-caps line on a soft scrim, top centre under
+  the compass, 2 s plus fades. The place banner is suppressed while it shows, and the top-left pills (loop, event
+  line) fade out for it.
+- Event line (events `hud`): HudPill in the top-left column; placeholder prop Label3Ds: content.style_tag.
+- Quest log (content `log_panel`): HudPill in the top-left column (it sat under the touch chips top right).
+- Co-op (net/net.gd): chat line HudPill, the co-op code / info HudPillCaps under the top-right chips, both hidden
+  while empty; name tags in the tag font (content.style_tag, no backing, fixed size kept).
+- The "Welcome to ..." toast was already hud.gd's pill.
+- interact/loop.gd: the trail sign's Label3D was already styled; `double_sided = false` so it no longer reads
+  mirrored from behind.
+- tools/check_interact.gd `pages`: reads the Journal / Postcards Buttons (the pause column change of round 1).
+- Checks, the check_all way: ui PASS, interact PASS, first_five PASS.
+- Stills (Mobile renderer): build/renders_mobile_ux/r4_mobile/hud_touch.png, hud_card.png.

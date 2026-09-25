@@ -28,8 +28,7 @@ func _ready():
 	prompt.position += Vector2(-250, -120)
 	prompt.custom_minimum_size = Vector2(500, 0)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	prompt.add_theme_constant_override("outline_size", 6)
+	prompt.visible = false  # data only: ui/hud.gd shows it as its prompt pill (with the F / X / fingertip glyph)
 	ui.add_child(prompt)
 	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 	card.position += Vector2(-460, -140)
@@ -72,18 +71,14 @@ func _process(_dt):
 	var m: Node = ev.main()
 	if m == null:
 		return
-	if m.menus:  # loading screen: one lore line under the tip
-		var l: Control = m.menus.get_node_or_null("Loading")
-		if l and l.has_node("Tip") and not l.has_meta("lore") and cards.size():
-			l.set_meta("lore", true)
-			l.get_node("Tip").text += "\n\n" + loading_line()
 	if m.content and log_label == null:  # Lore Log under the quest log
 		log_label = Label.new()
+		log_label.theme_type_variation = "HudPillCaps"
 		log_label.position = Vector2(0, -8)
 		m.content.log_panel.add_child(log_label)
 	if log_label and m.content.log_panel.visible:
 		var r := read_ids()
-		log_label.position.y = m.content.log_panel.size.y + 6
+		log_label.position.y = m.content.log_panel.size.y + 8
 		log_label.text = "LORE LOG %d / %d (%d%%)\n%s" % [r.size(), cards.size(), percent(),
 			"\n".join(cards.filter(func(c): return c.id in r).slice(-3).map(func(c): return "- " + c.title))]
 	var p: Node3D = m.me()

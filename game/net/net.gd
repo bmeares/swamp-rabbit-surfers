@@ -48,8 +48,8 @@ func _ready():
 	add_child(ui)
 	log_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	log_label.position += Vector2(16, -230)
-	log_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	log_label.add_theme_constant_override("outline_size", 6)
+	log_label.theme_type_variation = "HudPill"
+	log_label.add_theme_font_size_override("font_size", 15)
 	ui.add_child(log_label)
 	line.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	line.position += Vector2(16, -70)
@@ -60,11 +60,10 @@ func _ready():
 	line.text_submitted.connect(func(t): say(t); _close_chat())
 	ui.add_child(line)
 	info.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	info.position += Vector2(-360, 16)
+	info.position += Vector2(-360, 84)  # under the touch chips / fps pill
 	info.custom_minimum_size = Vector2(340, 0)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	info.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	info.add_theme_constant_override("outline_size", 6)
+	info.theme_type_variation = "HudPillCaps"
 	ui.add_child(info)
 
 func main() -> Node:
@@ -374,6 +373,8 @@ func _process(dt):
 	var now := clock
 	log_label.text = "\n".join(chat.filter(func(c): return now - c[0] < 12.0).slice(-6).map(func(c): return "%s: %s" % [c[1], c[2]]))
 	info.text = ("Co-op code %s  (%s)  %d / %d riders\n" % [code if code else "-", host_ip, m.players.get_child_count(), MAX_PLAYERS] if is_host() else ("Co-op with %s\n" % host_ip if online() else "")) + ("T chat   1-5 quick phrases" if online() else "")
+	log_label.visible = log_label.text != ""
+	info.visible = info.text != ""
 	if me and online() and Input.is_action_just_pressed("use") and not line.visible:
 		if riding_with:
 			hop_off()
@@ -403,7 +404,13 @@ func _process(dt):
 				tag.position.y = 2.3
 				tag.visibility_range_end = 400.0
 				p.add_child(tag)
-			tag.text = names.get(p.name.to_int(), "Rider")
+			var nm: String = names.get(p.name.to_int(), "Rider")
+			if tag.text != nm:
+				tag.text = nm
+				preload("res://content/content.gd").style_tag(tag, 1.0, false, 28)
+				tag.no_depth_test = true
+				tag.fixed_size = true
+				tag.pixel_size = 0.0012
 			tag.visible = not photo
 	if m.get("map") and overlay == null:
 		overlay = EVENTS.MapOverlay.new()

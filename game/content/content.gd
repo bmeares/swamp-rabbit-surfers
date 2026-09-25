@@ -104,13 +104,16 @@ func _ready():
 		c.custom_minimum_size.x = 560
 		c.visible = false
 		ui.add_child(c)
-	log_panel.position = Vector2(860, 16)
+	log_panel.position = Vector2(18, 172)  # the top-left column under ui/hud.gd's card
+	log_panel.theme_type_variation = "HudPill"
+	log_panel.add_theme_font_size_override("font_size", 15)
 	banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	banner.position += Vector2(-300, 90)
 	banner.custom_minimum_size = Vector2(600, 0)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.autowrap_mode = TextServer.AUTOWRAP_WORD
 	banner.add_theme_font_size_override("font_size", 26)
+	banner.self_modulate.a = 0.0  # data only (checks read it): ui/hud.gd draws it as its title card
 	banner.visible = false
 	ui.add_child(banner)
 	log_panel.visible = false
@@ -1307,6 +1310,9 @@ func park(id: String):
 func show_banner(title: String, line: String):
 	banner.text = "%s\n%s" % [title, line]
 	banner.visible = true
+	var h: Node = main.get_node_or_null("HUD")
+	if h:
+		h.show_card(title, line)
 	_banner_until = main.clock + 6.0
 
 static func in_rings(rings: Array, p: Vector2) -> bool:

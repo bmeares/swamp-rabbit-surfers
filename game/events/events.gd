@@ -103,13 +103,9 @@ func _ready():
 	shared = s if s is Dictionary else {}
 	ui.layer = 4
 	add_child(ui)
-	hud.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	hud.position += Vector2(-300, 16)
-	hud.custom_minimum_size = Vector2(600, 0)
-	hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hud.add_theme_font_size_override("font_size", 17)
-	hud.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	hud.add_theme_constant_override("outline_size", 6)
+	hud.position = Vector2(18, 134)  # the top-left column under ui/hud.gd's card, in its pill (hidden while empty)
+	hud.theme_type_variation = "HudPill"
+	hud.add_theme_font_size_override("font_size", 15)
 	ui.add_child(hud)
 	big.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	big.position += Vector2(-320, -160)
@@ -117,8 +113,7 @@ func _ready():
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	big.autowrap_mode = TextServer.AUTOWRAP_WORD
 	big.add_theme_font_size_override("font_size", 28)
-	big.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	big.add_theme_constant_override("outline_size", 8)
+	big.self_modulate.a = 0.0  # data only (checks read it): ui/hud.gd draws it as its title card
 	big.visible = false
 	ui.add_child(big)
 	lore = LORE.new()
@@ -249,6 +244,9 @@ func refresh():
 func show_big(title: String, line: String):
 	big.text = title + ("\n" + line if line else "")
 	big.visible = title != ""
+	var h: Node = main().get_node_or_null("HUD") if main() else null
+	if h and title != "":
+		h.show_card(title, line)
 	_big_until = _clock + 7.0
 
 func xz_of(place: String, off = null) -> Vector2:
@@ -373,6 +371,7 @@ func _prop(kind: String, xf: Transform3D, label: bool, size_override := Vector3.
 		t.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		t.position.y = size.y + 1.0
 		t.visibility_range_end = 120.0
+		preload("res://content/content.gd").style_tag(t)
 		n.add_child(t)
 	props.get_or_add(xf_owner, []).append(n)
 	return n
@@ -733,6 +732,7 @@ func _rider(dt: float):
 			p.allowed.erase("skates")
 			if p.mode == "skates": p.mode = "walk"
 	hud.text = line
+	hud.visible = line != ""
 
 func _nearest_prop(id: String, kind: String, pos: Vector3) -> Node3D:
 	for n: Node3D in props.get(id, []):

@@ -190,6 +190,7 @@ func _sign(at: Vector2, front: Vector2, text: String) -> Node3D:
 	l.modulate = Color(0.97, 0.92, 0.83)
 	l.outline_modulate = Color(0.07, 0.045, 0.03, 0.8)
 	l.visibility_range_end = 60.0
+	l.double_sided = false  # readable from the front only (from behind it showed mirrored)
 	n.add_child(l)
 	return n
 
