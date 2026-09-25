@@ -163,13 +163,13 @@ func _initialize():
 		await settle()
 		shot("trail_furman_summer")
 
-	if want("trail_tunnel_summer"):  # the densest tree cover anywhere on the trail network, summer 08:30
+	if want("unity_park_trail_summer"):  # the densest tree cover anywhere on the trail network, summer 08:30
 		var best := densest_trail(Vector2.ZERO, 1e9)
 		print("RENDER trail tunnel at %s (%d trees within ~25 m)" % [best[0], best[2]])
 		state("summer", 8.5)
 		pose(g(best[0]) + Vector3.UP * 1.6, g(best[0] + best[1] * 40.0) + Vector3.UP * 1.4)
 		await settle()
-		shot("trail_tunnel_summer")
+		shot("unity_park_trail_summer")
 
 	if want("unity_reedy_spring"):  # the Reedy from the Unity Park bridge deck, spring 10:30
 		var b: Vector3 = main.lm.unity_park_bridge

@@ -36,6 +36,9 @@ and feature set are replaced.
 | Multiplayer | Co-op for friends (Bennett, 2026-09-25): listen server, up to 8 riders, join by code or IP, shared time and season, host owns NPCs, crowds and events; ride together, share photo mode and activities. Dedicated Linux server later. |
 | Platforms | Desktop (Linux, macOS, Windows) and mobile (Android, iOS) from day one; mobile via scalability settings, not separate assets. Assets therefore carry LODs and honest triangle budgets. |
 
+## Art direction (Bennett, 2026-09-25)
+Inspirations: **Firewatch, Sable, A Short Hike.** Beautiful, detailed, not complex to render. Stylised, not photoreal: bold but harmonious colour palettes per time of day and season; clean silhouettes; painterly gradient shading and rim light over simple forms; strong atmospheric perspective (layered fog and colour shifts with distance); hand-painted-looking terrain and foliage (leaf cards with soft shading, no noisy photo textures); buildings as clean colour blocks with crisp trim, windows and signage; skies as painted gradients with simple cloud shapes; water as flat colour with foam lines; typography with character. Every visual choice is checked against these three games, not against photographs. Detail comes from composition, colour and small props, not from polygon count.
+
 ## Coordinate system (both agents must agree)
 
 - World origin: center of the Liberty Bridge, 34.84545 N, -82.40113 W, at
