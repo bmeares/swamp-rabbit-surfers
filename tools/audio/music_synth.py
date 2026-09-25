@@ -1,21 +1,29 @@
 #!/usr/bin/env python3
-"""Generative ambient score, warm acoustic: a library of short musical fragments for game/audio/music.gd.
+"""Generative ambient score, warm acoustic, played on real sampled instruments (tools/audio/sampler.py).
 
-python3 tools/audio/music_synth.py [name ...]
-Writes game/assets/v2/audio/music/<mood>_<key>_<n>.ogg (trail: <name>_pad.ogg + <name>_plucks.ogg stems) + manifest.json (48 kHz stereo, peaks <= -6 dBFS).
-Moods: trail (sparse fingerpicked plucks + pad), downtown (fuller: plucks, bass, piano), night (pads only,
-very quiet). Keys: D major, G major, A minor. 4 fragments per mood and key, 8 or 16 bars at 72-96 bpm.
-Every fragment ends on the tonic chord (last bar a held I / i with the top note on a chord tone), so any
-fragment can follow any other of the same key and mood. Layers: a brushed-percussion loop (festivals) and
-a music-box motif (December lights).
-Seamless: notes and reverb wrap around the fragment length (circular), so each file also loops cleanly.
-Instruments: Karplus-Strong plucks with a body filter, detuned-saw pads (additive, band-limited) under a
-slowly moving low-pass, additive piano with slight inharmonicity, noise brushes, a music-box tine.
+python3 tools/audio/music_synth.py [name ...]      (samples: tools/audio/fetch_samples.sh first)
+Writes game/assets/v2/audio/music/<mood>_<key>_<n>.ogg + manifest.json (48 kHz stereo OGG Vorbis).
+Trail fragments are three stems on one timeline: <name>_pad.ogg, <name>_plucks.ogg, <name>_accents.ogg
+(music.gd: dusk = pad +2 dB / plucks -2 dB; the accents stem is heard only at dawn).
+
+Moods: trail (fingerpicked nylon guitar, a sparse piano phrase, a soft pad; dawn accents of glockenspiel or
+ukulele), downtown (fuller: Travis-picked guitar, piano bass, comping and melody), night (a slow pad and a
+few soft sustained piano notes). Keys: D major, G major, A minor. 4 fragments per mood and key, 8 or 16
+bars at 72-96 bpm. Every fragment ends on the tonic chord (the last bar a rolled tonic that rings out and
+releases before the file ends), so any fragment can follow any other of the same key and mood.
+Layers: layer_brushes (festival percussion loop: cajon + shaker, seamless) and layer_music_box (December
+lights: glockenspiel melody over soft piano).
+Instruments (all CC0, docs/ATTRIBUTION.md): FreePats Spanish Classical Guitar, Upright Piano KW, Ukulele;
+VCSL glockenspiel, quiet pipe-organ flue (the pad body), bowed vibraphone (pad shimmer), cajon, shaker.
+Mix: a synthesized wood-room impulse (sampler.room) per fragment, then a warm high shelf; loudness
+normalized to LUFS targets (BS.1770) with true peak kept under -6.6 dBTP. Deterministic: every random
+choice comes from a generator seeded by the fragment name.
 """
-import json, os, sys, zlib, subprocess
+import json, os, sys, zlib, subprocess, glob
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from synth import SR, T, cfilt, lp, band, peaks, adsr, put, reverb, mul
+import sampler as S
+from sampler import SR, place
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../game/assets/v2/audio/music")
 KEYS = {"D": (50, "major"), "G": (43, "major"), "Am": (45, "minor")}  # tonic MIDI (low register)
@@ -23,173 +31,297 @@ SCALE = {"major": [0, 2, 4, 5, 7, 9, 11], "minor": [0, 2, 3, 5, 7, 8, 10]}
 # 8-bar progressions as scale degrees (0 = I / i), one chord per bar, all ending on the tonic
 PROGS = {"major": [[0, 3, 5, 4, 0, 3, 4, 0], [0, 5, 3, 4, 0, 5, 3, 0], [5, 3, 0, 4, 5, 3, 4, 0], [0, 4, 5, 3, 0, 1, 4, 0], [3, 0, 4, 5, 3, 0, 4, 0]],
          "minor": [[0, 5, 2, 6, 0, 3, 4, 0], [0, 3, 6, 2, 5, 3, 4, 0], [5, 6, 0, 0, 5, 3, 6, 0], [0, 6, 5, 6, 0, 3, 6, 0], [3, 0, 5, 6, 3, 5, 4, 0]]}
-MOODS = {"trail": ([76, 80, 84, 88], -6.6), "downtown": ([84, 88, 92, 96], -6.6), "night": ([72, 76], -15.0)}  # bpm choices, peak dBFS
-hz = lambda m: 440.0 * 2 ** ((m - 69) / 12)
+MOODS = {"trail": [76, 80, 84, 88], "downtown": [84, 88, 92, 96], "night": [72, 76]}  # bpm choices
+LUFS = {"trail": -20.5, "downtown": -20.0, "night": -28.5, "layer_brushes": -25.0, "layer_music_box": -20.5}  # night 8 dB under trail (music.gd BASE_DB)
+LIMIT_DB = 3.0  # most peak reduction allowed on transients (piano / glockenspiel attacks)
+TP_MAX = -6.6  # dBTP before Vorbis (check_audio.py: decoded peaks <= -6 dBFS)
+ROOM = {"trail": (1.9, 0.30), "downtown": (1.5, 0.24), "night": (2.8, 0.42)}  # t60 s, wet
 
-def chord(key, deg):  # MIDI triad (root position, low register) for a scale degree
+# --- instruments ------------------------------------------------------------------------------------
+
+_I = {}
+def inst(name):
+    if name in _I:
+        return _I[name]
+    R = S.ROOT
+    one = lambda pat: sorted(glob.glob(os.path.join(R, pat)))[0]
+    vel3 = lambda w: {"soft": (0, 50), "medium": (51, 95), "loud": (96, 127)}.get(w, (0, 127))
+    if name == "guitar":
+        i = S.Instrument.sfz(one("guitar/*/*.sfz"), name="guitar")
+    elif name == "piano":
+        i = S.Instrument.sfz(one("piano/*/*.sfz"), name="piano")
+    elif name == "ukulele":  # keep the pitched regions (C4-C6), not the tap / chuck
+        i = S.Instrument.sfz(one("ukulele/*/*.sfz"), keep=lambda r: r.lokey >= 55, name="ukulele")
+    elif name == "glock":  # VCSL names octaves from C3 = 60: +12 puts them where they sound
+        i = S.Instrument.files(os.path.join(R, "vcsl/glockenspiel"), r"glock_(?P<vel>soft|medium|loud)_(?P<note>[A-G]#?\d)_", vel3, 12, "glock", 1.2)
+    elif name == "organ":
+        i = S.Instrument.files(os.path.join(R, "vcsl/organ"), r"Man3Quiet_(?P<note>[A-G]#?\d)_", transpose=12, name="organ", release=1.6)
+    elif name == "vibes":
+        i = S.Instrument.files(os.path.join(R, "vcsl/vibes_bowed"), r"bowed_(?P<note>[A-G]#?\d)_", transpose=12, name="vibes", release=1.6)
+    if name in ("guitar", "ukulele"):  # fine-tune each recording to equal temperament (measured, < 60 cents)
+        for fn, _, _, c in S.verify(i):
+            r = next(r for r in i.regions if os.path.basename(r.path) == fn)
+            if 3 < abs(c) < 60:
+                r.tune -= c
+    _I[name] = i.normalize(0.5)
+    return _I[name]
+
+_P = {}
+def perc(pat):
+    if pat not in _P:
+        _P[pat] = [S.decode(f).astype(np.float64) for f in sorted(glob.glob(os.path.join(S.ROOT, pat)))]
+    return _P[pat]
+
+# --- harmony --------------------------------------------------------------------------------------------
+
+def chord_pcs(key, deg, color=False):
+    """Pitch classes (root first) of the diatonic triad on deg; color adds the diatonic 9th (or 7th on ii / vi)."""
     tonic, mode = KEYS[key]
     sc = SCALE[mode]
-    return [tonic + sc[(deg + i) % 7] + 12 * ((deg + i) // 7) for i in (0, 2, 4)]
+    pcs = [(tonic + sc[(deg + i) % 7]) % 12 for i in (0, 2, 4)]
+    if color:
+        pcs.append((tonic + sc[(deg + (6 if deg in (1, 5) and mode == "major" else 1)) % 7]) % 12)
+    return pcs
 
-# --- instruments ----------------------------------------------------------------------------------
+def in_range(pc, lo, hi):
+    return [m for m in range(lo, hi + 1) if m % 12 == pc]
 
-def pluck(f, dur, r, vel=1.0, t60=3.0):
-    """Karplus-Strong, block-vectorized (each block of N depends only on the previous N+1 samples), then
-    resampled to fix the integer-delay tuning error, then a guitar-body filter."""
-    N = int(SR / f)
-    n = T(dur * 1.05) + N + 2
-    y = np.zeros(n)
-    exc = r.uniform(-1, 1, N)
-    k = 3
-    y[1:N + 1] = np.convolve(exc, np.ones(k) / k, "same")  # soft (flesh, not pick) excitation
-    d = 10 ** (-3 / (f * t60))
-    i = N + 1
-    while i < n:
-        m = min(N, n - i)
-        y[i:i + m] = d * 0.5 * (y[i - N:i - N + m] + y[i - N - 1:i - N - 1 + m])
-        i += m
-    ratio = f / (SR / (N + 0.5))
-    m = T(dur)
-    out = np.interp(np.arange(m) * ratio, np.arange(n), y)
-    out = cfilt(np.concatenate([out, np.zeros(T(0.05))]), mul(peaks((110, 40, 1.0), (220, 70, 0.7), (500, 300, 0.5), (1500, 900, 0.3)), lp(4200)))[:m]
-    return out * adsr(m, 0.001, min(0.3, dur / 3)) * vel
+def nearest(pc, target, lo, hi):
+    c = in_range(pc, lo, hi)
+    return min(c, key=lambda m: abs(m - target)) if c else target
 
-def pad(midis, dur, t0, r, fc_mid=900):
-    """Two detuned saws per note, additive to ~2.5 kHz; low-pass cutoff drifts with global time t0."""
-    n = T(dur)
-    t = np.arange(n) / SR
-    fc = fc_mid * (1 + 0.35 * np.sin(2 * np.pi * (t + t0) / 23.0))  # slow filter movement
-    out = np.zeros(n)
-    for m in midis:
-        f0 = hz(m)
-        for det in (-0.0045, 0.0045):
-            ff = f0 * (1 + det)
-            ph = r.uniform(0, 2 * np.pi)
-            for kk in range(1, int(2500 / ff) + 1):
-                out += (1 / kk) / np.sqrt(1 + (kk * ff / fc) ** 4) * np.sin(2 * np.pi * kk * ff * t + ph * kk)
-    return out * adsr(n, min(1.2, dur * 0.3), min(1.6, dur * 0.4)) / len(midis)
+def voices(pcs, prev, lo, hi, k=3):
+    """k upper voices from pcs in [lo, hi], each close to the previous voicing (smooth voice leading)."""
+    cand = sorted(m for pc in pcs for m in in_range(pc, lo, hi))
+    best, bs = None, 1e9
+    for i in range(len(cand)):
+        for j in range(i + 1, len(cand)):
+            for l in range(j + 1, len(cand)):
+                v = [cand[i], cand[j], cand[l]][:k]
+                if len({m % 12 for m in v}) < min(3, k) or v[-1] - v[0] > 12:
+                    continue
+                s = sum(abs(a - b) for a, b in zip(v, prev)) + (0 if pcs[0] % 12 in {m % 12 for m in v} else 1)
+                if s < bs:
+                    best, bs = v, s
+    return best or sorted(cand[:k])
 
-def piano(f, dur, r, vel=1.0):
-    n = T(dur)
-    t = np.arange(n) / SR
-    out = np.zeros(n)
-    for k in range(1, min(14, int(7000 / f)) + 1):
-        fk = k * f * np.sqrt(1 + 0.0004 * k * k)
-        dec = 3.0 * (f / 262) ** -0.4 / k ** 0.8
-        for dt, a in ((0, 1.0), (0.5, 0.6)):  # two strings, a hair apart
-            out += a * vel / k ** 1.4 * np.exp(-t / dec) * np.sin(2 * np.pi * (fk + dt) * t)
-    ham = np.zeros(n)
-    ham[:T(0.006)] = r.standard_normal(T(0.006)) * 0.15
-    return (out + cfilt(ham, lp(2000))) * adsr(n, 0.003, min(0.4, dur / 3))
+def bass_of(key, deg, lo=40, hi=52):
+    """Guitar bass (standard tuning, low E = 40) and the alternating note: the fifth above on a higher
+    string, or below when that would climb past G3."""
+    tonic, mode = KEYS[key]
+    root = (tonic + SCALE[mode][deg]) % 12
+    b = in_range(root, lo, hi)[0]
+    return b, (b + 7 if b + 7 <= 55 else b - 5)
 
-def tine(f, dur):  # music box
-    t = np.arange(T(dur)) / SR
-    return (np.exp(-t / 1.4) * np.sin(2 * np.pi * f * t) + 0.25 * np.exp(-t / 0.25) * np.sin(2 * np.pi * f * 3.0 * t)
-            + 0.08 * np.exp(-t / 0.08) * np.sin(2 * np.pi * f * 5.4 * t)) * adsr(len(t), 0.002, 0.2)
+# --- parts -------------------------------------------------------------------------------------------
 
-def spread(mix, x, p):  # equal-power pan
-    a = (p + 1) * np.pi / 4
-    mix[:, 0] += x * np.cos(a)
-    mix[:, 1] += x * np.sin(a)
+class Part:
+    """A stem being written: stereo buffer longer than the fragment (tails are faded later)."""
+    def __init__(self, secs):
+        self.buf = np.zeros((int((secs + 6.0) * SR), 2))
 
-# --- fragments ------------------------------------------------------------------------------------
+    def add(self, ins, midi, t, vel, dur, pan=0.0, gain=1.0, **kw):
+        place(self.buf, inst(ins).note(midi, vel, dur, **kw), t, pan, gain)
+
+def guitar_bar(p, r, t0, beat, key, deg, pattern, top_prev, trb_prev, rest, color, dyn=1.0):
+    """One bar of fingerpicking. Travis: thumb alternates root / fifth on every beat, fingers on the
+    off-beats with a pinch (bass + melody) on beat 1; arp: p-i-m-a-m-i eighths; sparse: bass on 1 and 3,
+    a few treble notes. Returns (top note, treble voicing) for voice leading into the next bar."""
+    pcs = chord_pcs(key, deg, color)
+    b, alt = bass_of(key, deg)
+    tr = voices(pcs[:3] + pcs[3:], trb_prev, 55, 74)
+    top = nearest(pcs[r.integers(len(pcs[:3]))], top_prev + r.integers(-2, 3), 64, 79)
+    hum = lambda: r.normal(0, 0.006)
+    thumb = lambda e, m, v: p.add("guitar", m, t0 + e * beat / 2 + hum(), v * dyn, 1.9 * beat, pan=-0.28, release=0.35)
+    fing = lambda e, m, v, d=1.6: p.add("guitar", m, t0 + e * beat / 2 + 0.004 + abs(hum()), v * dyn, d * beat, pan=-0.02 + 0.08 * (m - 60) / 12, release=0.3)
+    if pattern == "travis":
+        for e, m in ((0, b), (2, alt), (4, b if r.random() < 0.6 else b + 12 if b + 12 <= 52 else b), (6, alt)):
+            thumb(e, m, r.uniform(0.46, 0.55) if e in (0, 4) else r.uniform(0.36, 0.43))
+        fing(0, top, r.uniform(0.5, 0.6), 2.2)
+        for e, m in ((1, tr[1]), (3, tr[2]), (5, tr[0]), (7, tr[1])):
+            if r.random() > rest:
+                fing(e, m, r.uniform(0.3, 0.44))
+    elif pattern == "arp":
+        thumb(0, b, r.uniform(0.52, 0.6))
+        thumb(4, alt, r.uniform(0.4, 0.48))
+        seq = [None, tr[0], tr[1], top, None, tr[2], tr[1], tr[0]]
+        for e, m in enumerate(seq):
+            if m is not None and (e in (3,) or r.random() > rest * 0.6):
+                fing(e, m, r.uniform(0.44, 0.54) if m == top else r.uniform(0.28, 0.4), 2.4)
+    else:  # sparse
+        thumb(0, b, r.uniform(0.5, 0.58))
+        fing(0, top, r.uniform(0.44, 0.54), 3.0)
+        if r.random() > rest:
+            fing(3, tr[1], r.uniform(0.28, 0.36), 2.0)
+            fing(3, tr[2], r.uniform(0.26, 0.34), 2.0)
+        thumb(4, alt, r.uniform(0.38, 0.45))
+        if r.random() > rest + 0.2:
+            fing(6, tr[0], r.uniform(0.26, 0.34), 1.6)
+    return top, tr
+
+def guitar_roll(p, r, t0, key, until, vel=0.5):
+    """The closing tonic: a slow thumb roll across the strings, left to ring, released before `until`."""
+    b, alt = bass_of(key, 0)
+    pcs = chord_pcs(key, 0)
+    notes = [b, alt] + voices(pcs, [59, 62, 67], 55, 72) + [nearest(pcs[0], 69, 62, 74)]
+    for j, m in enumerate(sorted(set(notes))):
+        t = t0 + j * 0.055 + r.normal(0, 0.004)
+        p.add("guitar", m, t, vel * (1.0 - 0.04 * j), max(0.4, until - t - 0.7), pan=-0.28 + 0.07 * j, release=0.7)
+
+def piano_phrase(p, r, t0, beat, key, prog_at, n_notes, lo, hi, vel, until, pan=0.22):
+    """A sparse melody with sustain: stepwise through the scale, long notes landing on chord tones."""
+    tonic, mode = KEYS[key]
+    sc = sorted({(tonic + s) % 12 for s in SCALE[mode]})
+    scale = [m for m in range(lo, hi + 1) if m % 12 in sc]
+    t = t0
+    m = scale[len(scale) // 2 + r.integers(-2, 3)]
+    for q in range(n_notes):
+        pcs = chord_pcs(key, prog_at(t))
+        if q in (0, n_notes - 1) or r.random() < 0.5:  # strong notes on chord tones
+            m = min((x for x in scale if x % 12 in pcs), key=lambda x: abs(x - m))
+        length = beat * float(r.choice([1.5, 2.0, 2.0, 3.0, 4.0] if q < n_notes - 1 else [4.0]))
+        if t + length > until:
+            break
+        p.add("piano", m, t + r.normal(0, 0.008), r.uniform(vel * 0.85, vel * 1.1), length + beat, pan=pan, release=1.4)
+        t += length
+        i = scale.index(m) if m in scale else len(scale) // 2
+        m = scale[int(np.clip(i + r.choice([-2, -1, -1, 1, 1, 2]), 0, len(scale) - 1))]
+
+def pad_bar(p, r, t0, span, key, deg, mood, last):
+    """Organ (quiet flue) triad an octave above the chord, bowed vibraphone doubling the top voice."""
+    tonic, mode = KEYS[key]
+    pcs = chord_pcs(key, deg)
+    low = [tonic + SCALE[mode][(deg + i) % 7] + 12 * ((deg + i) // 7) + 12 for i in (0, 2, 4)]
+    v = voices(pcs, low, 52, 72) + ([nearest(pcs[0], low[0] + 24, 64, 76)] if mood == "night" else [])
+    dur = span + (0.0 if last else 0.9)
+    vel = {"trail": 0.42, "downtown": 0.36, "night": 0.4}[mood]
+    for j, m in enumerate(v):
+        p.add("organ", m, t0 + j * 0.03, vel, dur, attack=1.4, release=1.8 if not last else 1.2, bright=0.35, gain=0.55)
+    p.add("vibes", v[-1] + (12 if v[-1] < 64 else 0), t0 + 0.15, 0.4, dur, attack=1.2, release=1.6, bright=0.5, gain=0.35)
+
+# --- fragments ---------------------------------------------------------------------------------------
 
 def fragment(mood, key, idx, r):
     mode = KEYS[key][1]
-    bpm = int(r.choice(MOODS[mood][0]))
+    bpm = int(r.choice(MOODS[mood]))
     bars = 8 if idx % 2 == 0 else 16
     beat = 60.0 / bpm
-    n = T(bars * 4 * beat)
-    mix = np.zeros((n, 2))
-    padmix = np.zeros((n, 2))
+    bar = 4 * beat
+    secs = bars * bar
     prog = list(PROGS[mode][r.integers(len(PROGS[mode]))])
     if bars == 16:  # two progressions back to back, both landing on the tonic
         prog += PROGS[mode][r.integers(len(PROGS[mode]))]
+    prog_at = lambda t: prog[min(bars - 1, int(t / bar))]
+    pad, fg, acc = Part(secs), Part(secs), Part(secs)
+    pattern = ["travis", "arp", "sparse", "travis"][idx] if mood == "trail" else ("travis" if idx % 2 == 0 else "arp")
+    color = r.random() < 0.6
+    rest = 0.3 if mood == "trail" else 0.1
+    top, tr = 69, [57, 62, 66]
+    end = secs - 0.35  # everything has released by here
     for b, deg in enumerate(prog):
-        t0 = b * 4 * beat
-        c = chord(key, deg)
+        t0 = b * bar
         last = b == bars - 1
-        # pad: one chord per bar (night: two bars each), voiced an octave up, overlapping a little
-        if mood != "night" or b % 2 == 0 or last:
-            span = (1 if mood != "night" or last else 2) * 4 * beat
-            voicing = [c[0] + 12, c[1] + 12, c[2] + 12] + ([c[0] + 24] if mood == "night" else [])
-            for ch, s in ((0, -0.35), (1, 0.35)):
-                p = pad(voicing, span + (0.6 if not last else 0.0), t0, r, 700 if mood == "night" else 950)
-                buf = np.zeros(n)
-                put(buf, p, t0)
-                padmix[:, ch] += buf * (0.5 if mood == "trail" else (0.4 if mood == "downtown" else 0.9))
+        if mood != "night" or b % 2 == 0 or last:  # night: two bars per pad chord
+            span = bar if mood != "night" or last else min(2 * bar, (bars - 1) * bar - t0)
+            pad_bar(pad, r, t0, span if not last else end - t0 - 1.2, key, deg, mood, last)
         if mood == "night":
             continue
-        # fingerpicking: bass on beats 1 and 3 (root, fifth), treble on the eighths from the chord tones
-        tones = [c[0] + 12, c[1] + 12, c[2] + 12, c[0] + 24, c[1] + 24]
-        rest = 0.35 if mood == "trail" else 0.12
-        if last:  # a slow strum of the tonic and let it ring
-            for j, m in enumerate([c[0], c[2], c[0] + 12, c[1] + 12, c[2] + 12, c[0] + 24]):
-                buf = np.zeros(n)
-                put(buf, pluck(hz(m), 4 * beat, r, 0.7, 4.0), t0 + j * 0.035)
-                spread(mix, buf, -0.3 + 0.12 * j)
+        if last:
+            guitar_roll(fg, r, t0, key, end)
             if mood == "downtown":
-                buf = np.zeros(n)
-                put(buf, piano(hz(c[0] + 24), 4 * beat, r, 0.5), t0 + beat)
-                spread(mix, buf, 0.1)
+                fg.add("piano", nearest(chord_pcs(key, 0)[0], 74, 69, 80), t0 + beat, 0.4, end - t0 - beat - 1.2, pan=0.22, release=1.1)
             continue
-        for e in range(8):
-            buf = np.zeros(n)
-            if e in (0, 4):
-                put(buf, pluck(hz(c[0] if e == 0 else c[2] - 12 if c[2] - 12 >= c[0] else c[2]), 2 * beat, r, 0.8, 2.5), t0 + e * beat / 2)
-                spread(mix, buf, -0.25)
-            elif r.random() > rest:
-                put(buf, pluck(hz(tones[r.integers(len(tones))]), 1.5 * beat, r, r.uniform(0.35, 0.6), 2.0), t0 + e * beat / 2 + r.uniform(0, 0.012))
-                spread(mix, buf, r.uniform(0.0, 0.35))
-        if mood == "downtown":  # bass pluck + a sparse piano line on chord and scale tones
-            buf = np.zeros(n)
-            put(buf, pluck(hz(c[0] - 12), 3 * beat, r, 0.7, 3.0), t0)
-            spread(mix, buf, 0.0)
-            sc = SCALE[mode]
-            for q in range(r.integers(1, 3)):
-                step = r.integers(0, 4) * beat
-                m = c[r.integers(3)] + 24 if r.random() < 0.7 else KEYS[key][0] + 24 + sc[r.integers(7)]
-                buf = np.zeros(n)
-                put(buf, piano(hz(m), 2.5 * beat, r, r.uniform(0.35, 0.6)), t0 + step)
-                spread(mix, buf, r.uniform(-0.1, 0.3))
-    rv = lambda x: np.stack([reverb(x[:, i], r, 2.4, 0.35, 5000) for i in range(2)], 1)
-    meta = {"mood": mood, "key": key, "bpm": bpm, "bars": bars, "end_chord": prog[-1]}
-    if mood == "trail":  # stems, so music.gd can rebalance at dusk (pad +2 dB, plucks -2 dB)
-        meta["stems"] = ["pad", "plucks"]
-        return {"pad": rv(padmix), "plucks": rv(mix)}, meta
-    return rv(mix + padmix), meta
+        dyn = 0.9 + 0.2 * np.sin(np.pi * b / bars)  # a gentle swell through the phrase
+        top, tr = guitar_bar(fg, r, t0, beat, key, deg, pattern, top, tr, rest, color and deg != 0, dyn)
+        if mood == "downtown":  # piano: low root with pedal, a soft shell chord on the "and" of 1
+            fg.add("piano", bass_of(key, deg)[0] - 12, t0 + 0.01, 0.32, bar + 0.2, pan=0.1, release=0.9)  # an octave under the guitar
+            if r.random() < 0.6:
+                for m in voices(chord_pcs(key, deg), [60, 64, 67], 57, 72)[1:]:
+                    fg.add("piano", m, t0 + beat / 2 + r.normal(0, 0.006), 0.24, bar - beat, pan=0.25, release=0.8)
+    if mood == "downtown":  # a melody over most of the fragment
+        piano_phrase(fg, r, bar * r.integers(0, 2) + beat, beat, key, prog_at, 6 * bars // 8 + 2, 67, 84, 0.46, (bars - 1) * bar)
+    elif mood == "trail" and r.random() < 0.75:  # a sparse phrase in one half
+        h = r.integers(0, 2) * (bars // 2) * bar
+        piano_phrase(fg, r, h + bar + beat, beat, key, prog_at, int(r.integers(3, 6)), 69, 86, 0.36, min(h + (bars // 2) * bar, (bars - 1) * bar))
+    elif mood == "night":  # a few soft sustained notes, a low root now and then
+        for b in range(0, bars - 1, 2):
+            if r.random() < 0.7:
+                pcs = chord_pcs(key, prog[b])
+                t = b * bar + beat * float(r.choice([1.0, 2.0, 2.5]))
+                fg.add("piano", nearest(pcs[r.integers(3)], 74 + r.integers(-3, 6), 64, 81), t, r.uniform(0.2, 0.28), 2.5 * bar - (t - b * bar), pan=0.2, release=2.0)
+            if r.random() < 0.3:
+                fg.add("piano", nearest(chord_pcs(key, prog[b])[0], 40, 33, 45), b * bar + 0.02, 0.2, 2 * bar, pan=0.05, release=2.0)
+        fg.add("piano", nearest(chord_pcs(key, 0)[0], 76, 69, 81), (bars - 1) * bar + beat, 0.24, end - (bars - 1) * bar - beat - 1.8, pan=0.2, release=1.6)
+    if mood == "trail":  # dawn accents: glockenspiel (even fragments) or ukulele rolls (odd)
+        for b, deg in enumerate(prog):
+            pcs = chord_pcs(key, deg)
+            t0 = b * bar
+            if b == bars - 1:
+                if idx % 2 == 0:
+                    acc.add("glock", nearest(pcs[0], 86, 79, 96), t0 + beat, 0.32, min(3.0, end - t0 - beat - 1.0), pan=0.35, release=1.0, gain=3.0)
+                continue
+            if idx % 2 == 0 and r.random() < 0.4:
+                acc.add("glock", nearest(pcs[r.integers(3)], 88, 79, 98), t0 + beat * float(r.choice([0.0, 1.0, 2.0])), r.uniform(0.25, 0.36), 2.5, pan=0.35, release=1.0, gain=3.0)
+            elif idx % 2 == 1 and r.random() < 0.45:
+                tt = t0 + beat * float(r.choice([1.0, 2.0]))
+                for j, m in enumerate(voices(pcs, [64, 67, 71], 60, 79)):
+                    acc.add("ukulele", m, tt + j * 0.03, r.uniform(0.3, 0.38), 1.6 * beat, pan=0.3, release=0.4, gain=0.7)
+    meta = {"mood": mood, "key": key, "bpm": bpm, "bars": bars, "end_chord": prog[-1], "pattern": pattern if mood != "night" else "pad"}
+    stems = {"pad": pad.buf, "plucks": fg.buf}
+    if mood == "trail":
+        stems["accents"] = acc.buf
+        meta["stems"] = ["pad", "plucks", "accents"]
+        return stems, meta, secs
+    return {"": stems["pad"] + stems["plucks"]}, meta, secs
 
-def brushes(r):  # 4 bars at 84 bpm: swirls on each beat, taps on 2 and 4, ghost eighths, a soft kick
+def brushes(r):
+    """4 bars at 84 bpm, a seamless loop: cajon bass on 1 and the 'and' of 2, a soft slap on 2 and 4,
+    shaker eighths (down strokes accented)."""
     beat = 60 / 84
-    n = T(16 * beat)
-    mix = np.zeros((n, 2))
+    secs = 16 * beat
+    p = Part(secs)
+    low, ghost, slap = perc("vcsl/cajon/Cajon_hit3_p_*.wav"), perc("vcsl/cajon/Cajon_hit2_pp_*.wav"), perc("vcsl/cajon/Cajon_hit1_mp_*.wav")
+    down, up = perc("vcsl/shaker/Mid_ShakerLowFaster_Down_*.wav"), perc("vcsl/shaker/Mid_ShakerLowFaster_Up_*.wav")
+    pk = lambda xs: xs[r.integers(len(xs))]
     for b in range(16):
-        m = T(beat)
-        sw = cfilt(r.standard_normal(m), band(2500, 9000)) * np.sin(np.pi * np.linspace(0, 1, m)) ** 2 * 0.25
-        buf = np.zeros(n)
-        put(buf, sw, b * beat)
-        spread(mix, buf, 0.3 if b % 2 else -0.3)
-        hit = np.zeros(n)
-        if b % 2 == 1:
-            put(hit, cfilt(np.concatenate([r.standard_normal(T(0.03)) * np.linspace(1, 0, T(0.03)), np.zeros(T(0.05))]), band(1500, 6000)) * 0.8, b * beat)
-        put(hit, cfilt(np.concatenate([r.standard_normal(T(0.015)) * np.linspace(1, 0, T(0.015)), np.zeros(T(0.05))]), band(2000, 7000)) * 0.2, b * beat + beat / 2)
+        t = b * beat
         if b % 2 == 0:
-            t = np.arange(T(0.25)) / SR
-            put(hit, np.exp(-t / 0.08) * np.sin(2 * np.pi * 58 * t) * 0.6, b * beat)
-        spread(mix, hit, 0.0)
-    return np.stack([reverb(mix[:, i], r, 0.8, 0.2) for i in range(2)], 1), {"bpm": 84, "bars": 4}
+            place(p.buf, pk(low) * 0.9, t + r.normal(0, 0.004), 0.0)
+        elif r.random() < 0.6:
+            place(p.buf, pk(ghost) * 2.2, t + beat / 2 + r.normal(0, 0.004), 0.0)
+        if b % 2 == 1:
+            place(p.buf, pk(slap) * 1.2, t + r.normal(0, 0.004), 0.1)
+        place(p.buf, pk(down) * r.uniform(3.2, 3.8), t + r.normal(0, 0.005), 0.35)
+        place(p.buf, pk(up) * r.uniform(2.0, 2.6), t + beat / 2 + r.normal(0, 0.005), 0.4)
+    n = int(round(secs * SR))
+    x = p.buf[:n].copy()
+    k = n
+    while k < len(p.buf):  # wrap the ring-out onto the start: seamless
+        m = min(n, len(p.buf) - k)
+        x[:m] += p.buf[k:k + m]
+        k += m
+    x = S.warm(S.room(x, 5, 0.7, 0.22, fold=True), shelf_db=-3.0)
+    return {"": x}, {"bpm": 84, "bars": 4}, secs, True
 
-def music_box(r):  # D major, 8 bars at 72 bpm, ends on D
+def music_box(r):
+    """D major, 8 bars at 72 bpm, ends on D: the December motif on glockenspiel over soft piano chords."""
     beat = 60 / 72
-    n = T(32 * beat)
+    secs = 32 * beat
     mel = [74, 78, 81, 78, 76, 78, 74, None, 79, 78, 76, 73, 74, 76, 78, None, 81, 79, 78, 76, 78, 79, 81, None, 83, 81, 78, 76, 73, 76, 74, None]
-    mix = np.zeros((n, 2))
+    chords = [0, 0, 3, 0, 3, 0, 5, 0]
+    p = Part(secs)
+    end = secs - 0.35
     for i, m in enumerate(mel):
         if m:
-            buf = np.zeros(n)
-            put(buf, tine(hz(m + 12), 2.5), i * beat + r.uniform(0, 0.01))
-            spread(mix, buf, r.uniform(-0.2, 0.2))
-    return np.stack([reverb(mix[:, i], r, 1.8, 0.3) for i in range(2)], 1), {"bpm": 72, "bars": 8, "end_chord": 0}
+            t = i * beat + r.uniform(0, 0.012)
+            p.add("glock", m + 12, t, r.uniform(0.28, 0.36), min(2.4, end - t - 1.0), pan=0.2 + r.uniform(-0.1, 0.1), release=1.0)
+    for b, deg in enumerate(chords):
+        t0 = b * 4 * beat
+        d = (end - t0 - 1.2) if b == 7 else 4 * beat + 0.3
+        for m in voices(chord_pcs("D", deg), [57, 62, 66], 54, 69):
+            p.add("piano", m, t0 + r.normal(0, 0.006), 0.22, d, pan=-0.15, release=1.0)
+        p.add("piano", nearest(chord_pcs("D", deg)[0], 40, 36, 47), t0, 0.22, d, pan=-0.1, release=1.0)
+    return {"": p.buf}, {"bpm": 72, "bars": 8, "end_chord": 0}, secs
 
 def jobs():
     out = {}
@@ -201,19 +333,37 @@ def jobs():
     out["layer_music_box"] = music_box
     return out
 
+def finish(x, secs, mood, seed, loop=False):
+    """Room, warm tone, crop to the fragment length; one-shots fade their last 0.3 s to silence."""
+    n = int(round(secs * SR))
+    if not loop:
+        t60, wet = ROOM.get(mood, (1.8, 0.3))
+        x = S.warm(S.room(x, seed, t60, wet))[:n].copy()
+        f = int(0.3 * SR)
+        x[-f:] *= np.cos(0.5 * np.pi * np.linspace(0, 1, f))[:, None] ** 2
+        x[:48] *= np.linspace(0, 1, 48)[:, None]
+    return x - x.mean(0)
+
 def render(name, fn):
     r = np.random.default_rng(zlib.crc32(name.encode()))
-    x, meta = fn(r)
-    stems = x if isinstance(x, dict) else {"": x}
-    stems = {k: v - v.mean(0) for k, v in stems.items()}
-    peak = MOODS.get(name.split("_")[0], (None, -6.6))[1]
-    g = 10 ** (peak / 20) / np.abs(sum(stems.values())).max()  # one gain: the stems sum to the -6.6 dBFS mix
+    res = fn(r)
+    stems, meta, secs = res[:3]
+    loop = len(res) > 3
+    mood = name.split("_")[0] if name.startswith(("trail", "downtown", "night")) else name
+    seed = zlib.crc32((name + "room").encode()) % 1000  # one room per fragment, shared by its stems
+    stems = {k: finish(v, secs, mood, seed, loop) for k, v in stems.items()}
+    mix = sum(stems.values())
+    g = 10 ** ((LUFS[mood] - S.lufs(mix)) / 20)
+    g = min(g, 10 ** ((TP_MAX + LIMIT_DB - S.true_peak_db(mix)) / 20))  # at most LIMIT_DB of peak limiting, else quieter
+    lg = S.limit_gain(mix * g, TP_MAX - 0.4)[:, None]  # one gain curve for all stems, so they still sum to the mix
+    stems = {k: v * g * lg for k, v in stems.items()}
+    mix = sum(stems.values())
+    g = min(1.0, 10 ** ((TP_MAX - S.true_peak_db(mix)) / 20))
     os.makedirs(OUT, exist_ok=True)
     for k, v in stems.items():
-        x = v * g
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "libvorbis", "-q:a", "5",
-                        os.path.join(OUT, name + ("_" + k if k else "") + ".ogg")], input=x.astype("<f4").tobytes(), check=True)
-    meta.update(name=name, secs=round(len(x) / SR, 4))
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "libvorbis", "-q:a", "6",
+                        os.path.join(OUT, name + ("_" + k if k else "") + ".ogg")], input=(v * g).astype("<f4").tobytes(), check=True)
+    meta.update(name=name, secs=round(len(mix) / SR, 4), lufs=round(S.lufs(mix * g), 1), tp=round(S.true_peak_db(mix * g), 1))
     return meta
 
 if __name__ == "__main__":
@@ -222,5 +372,5 @@ if __name__ == "__main__":
     man = json.load(open(mpath)) if os.path.exists(mpath) else {}
     for nm in sys.argv[1:] or J:
         man[nm] = render(nm, J[nm])
-        print("wrote", nm, man[nm]["secs"], "s")
+        print("wrote %-18s %6.2f s %6.1f LUFS %5.1f dBTP" % (nm, man[nm]["secs"], man[nm]["lufs"], man[nm]["tp"]))
     json.dump(dict(sorted(man.items())), open(mpath, "w"), indent=1)

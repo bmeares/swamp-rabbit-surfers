@@ -1,0 +1,195 @@
+{
+ "_about": "oscillator score (commit 872a69e, tools/audio/music_synth.py before the sampler), measured with sampler.lufs / true_peak_db / centroid on the stem sum",
+ "fragments": {
+  "downtown_Am_1": {
+   "lufs": -18.9,
+   "tp": -6.6,
+   "centroid_hz": 677
+  },
+  "downtown_Am_2": {
+   "lufs": -21.0,
+   "tp": -6.6,
+   "centroid_hz": 698
+  },
+  "downtown_Am_3": {
+   "lufs": -20.2,
+   "tp": -6.5,
+   "centroid_hz": 683
+  },
+  "downtown_Am_4": {
+   "lufs": -19.5,
+   "tp": -6.6,
+   "centroid_hz": 662
+  },
+  "downtown_D_1": {
+   "lufs": -21.2,
+   "tp": -6.5,
+   "centroid_hz": 806
+  },
+  "downtown_D_2": {
+   "lufs": -20.5,
+   "tp": -6.5,
+   "centroid_hz": 826
+  },
+  "downtown_D_3": {
+   "lufs": -19.5,
+   "tp": -6.6,
+   "centroid_hz": 919
+  },
+  "downtown_D_4": {
+   "lufs": -20.5,
+   "tp": -6.5,
+   "centroid_hz": 816
+  },
+  "downtown_G_1": {
+   "lufs": -20.2,
+   "tp": -6.5,
+   "centroid_hz": 665
+  },
+  "downtown_G_2": {
+   "lufs": -21.8,
+   "tp": -6.5,
+   "centroid_hz": 634
+  },
+  "downtown_G_3": {
+   "lufs": -18.7,
+   "tp": -6.6,
+   "centroid_hz": 603
+  },
+  "downtown_G_4": {
+   "lufs": -19.9,
+   "tp": -6.6,
+   "centroid_hz": 602
+  },
+  "layer_brushes": {
+   "lufs": -22.3,
+   "tp": -6.9,
+   "centroid_hz": 3797
+  },
+  "layer_music_box": {
+   "lufs": -14.2,
+   "tp": -6.7,
+   "centroid_hz": 1472
+  },
+  "night_Am_1": {
+   "lufs": -28.0,
+   "tp": -14.9,
+   "centroid_hz": 435
+  },
+  "night_Am_2": {
+   "lufs": -28.2,
+   "tp": -14.9,
+   "centroid_hz": 410
+  },
+  "night_Am_3": {
+   "lufs": -28.2,
+   "tp": -14.9,
+   "centroid_hz": 462
+  },
+  "night_Am_4": {
+   "lufs": -29.8,
+   "tp": -15.0,
+   "centroid_hz": 415
+  },
+  "night_D_1": {
+   "lufs": -27.6,
+   "tp": -15.1,
+   "centroid_hz": 493
+  },
+  "night_D_2": {
+   "lufs": -29.2,
+   "tp": -15.2,
+   "centroid_hz": 592
+  },
+  "night_D_3": {
+   "lufs": -28.1,
+   "tp": -15.0,
+   "centroid_hz": 569
+  },
+  "night_D_4": {
+   "lufs": -29.3,
+   "tp": -14.9,
+   "centroid_hz": 545
+  },
+  "night_G_1": {
+   "lufs": -28.5,
+   "tp": -15.1,
+   "centroid_hz": 416
+  },
+  "night_G_2": {
+   "lufs": -28.3,
+   "tp": -15.2,
+   "centroid_hz": 427
+  },
+  "night_G_3": {
+   "lufs": -28.2,
+   "tp": -14.9,
+   "centroid_hz": 430
+  },
+  "night_G_4": {
+   "lufs": -28.0,
+   "tp": -15.1,
+   "centroid_hz": 408
+  },
+  "trail_Am_1": {
+   "lufs": -18.4,
+   "tp": -6.5,
+   "centroid_hz": 466
+  },
+  "trail_Am_2": {
+   "lufs": -18.7,
+   "tp": -6.6,
+   "centroid_hz": 445
+  },
+  "trail_Am_3": {
+   "lufs": -18.7,
+   "tp": -6.6,
+   "centroid_hz": 453
+  },
+  "trail_Am_4": {
+   "lufs": -18.5,
+   "tp": -6.6,
+   "centroid_hz": 419
+  },
+  "trail_D_1": {
+   "lufs": -17.2,
+   "tp": -6.5,
+   "centroid_hz": 543
+  },
+  "trail_D_2": {
+   "lufs": -18.5,
+   "tp": -6.5,
+   "centroid_hz": 533
+  },
+  "trail_D_3": {
+   "lufs": -18.5,
+   "tp": -6.5,
+   "centroid_hz": 570
+  },
+  "trail_D_4": {
+   "lufs": -18.5,
+   "tp": -6.5,
+   "centroid_hz": 526
+  },
+  "trail_G_1": {
+   "lufs": -17.9,
+   "tp": -6.6,
+   "centroid_hz": 418
+  },
+  "trail_G_2": {
+   "lufs": -17.9,
+   "tp": -6.5,
+   "centroid_hz": 414
+  },
+  "trail_G_3": {
+   "lufs": -19.2,
+   "tp": -6.5,
+   "centroid_hz": 451
+  },
+  "trail_G_4": {
+   "lufs": -17.5,
+   "tp": -6.6,
+   "centroid_hz": 400
+  }
+ }
+}

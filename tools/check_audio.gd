@@ -4,7 +4,7 @@
 # downtown and Paris Mountain places; the rider state machine picks tire_boards on a "bridge"/"deck" node,
 # breath_hard when sprinting, pedal/freehub/footsteps by mode; the Tunnel send switches; volume settings
 # round-trip through user://settings.json without dropping other fields; music: fragments load, mood/key per
-# place, time and season, festival, silence gaps 20-90 s; then a runtime smoke run (incl. a phrase + hammock).
+# place, time and season, festival, dawn accents stem, silence gaps 20-90 s; then a runtime smoke run (incl. a phrase + hammock).
 # Needs imported audio (tools/check_assets.sh imports; alone: godot --headless --path game --import).
 # Run: godot --headless --path game -s ../tools/check_audio.gd
 extends SceneTree
@@ -151,7 +151,8 @@ func _initialize():
 		var dk: bool = md == "trail" and MU.dusk(c[1])
 		ok(md == c[3] and k == c[4] and dk == c[5] and n.begins_with("%s_%s_" % [md, k]), "music: %-8s %05.2f %-6s -> %s%s in %s (%s)" % [c[0], c[1], c[2], md, " (dusk: pad +2, plucks -2)" if dk else "", k, n])
 	var tr: AudioStream = mu._stream("trail_G_1")
-	ok(tr is AudioStreamSynchronized and tr.stream_count == 2 and absf(tr.get_sync_stream(0).get_length() - tr.get_sync_stream(1).get_length()) < 0.01, "music: trail fragments play as synchronized pad + plucks stems")
+	ok(tr is AudioStreamSynchronized and tr.stream_count == 3 and absf(tr.get_sync_stream(0).get_length() - tr.get_sync_stream(1).get_length()) < 0.01 and absf(tr.get_sync_stream(0).get_length() - tr.get_sync_stream(2).get_length()) < 0.01, "music: trail fragments play as synchronized pad + plucks + accents stems")
+	ok(MU.dawn(6.5) and not MU.dawn(5.0) and not MU.dawn(12.0) and not MU.dawn(19.0), "music: dawn accents 05:30-08:30 only")
 	ok(MU.mood_for("downtown", 14.0, true) == "downtown" and MU.key_for("downtown", "fall", true) == "D", "music: festival on Main St -> brighter downtown mood in D")
 	ok(MU.place_of({"downtown_m": 0.0}) == "downtown" and MU.place_of({"elev_m": 500.0}) == "mountain" and MU.place_of({"falls_m": 50.0}) == "water" and MU.place_of({"park": true}) == "park" and MU.place_of({}) == "trail", "music: place_of downtown / mountain / water / park / trail")
 	var r := RandomNumberGenerator.new()

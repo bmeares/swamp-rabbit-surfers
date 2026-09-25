@@ -60,16 +60,12 @@ Also worth a look: talk to residents (F), the quest log (J), a Cafe meal, a hamm
 - Triangle budget: High foliage switches LOD1 -> impostor at 190 m (was 220 m) to bring the Liberty Bridge estimate under 4M; the first 150 m are unchanged. Check the 190 m impostor line on the GPU.
 - Exports: no export templates on the dev box, so no preset has been exported; `tools/check_presets.gd` validates them statically.
 
-## Known gaps awaiting Codex
+## Known gaps awaiting assets (corrected 2026-09-25: lamp posts, night sky, seasonal foliage and emissive maps were already delivered and are in the game)
 
 - Neighborhood kit still missing for some profile types: townhouse_row / mixed_use / storefront use v2 storefront_2f modules, brick_ranch_stone / contemporary map to ranch, churches are labeled steeple boxes (placed on OSM church footprints or the largest corner lots), entry signs and pocket-park signs are labeled posts until `neighborhood_sign` / `park_sign` (+ names atlases) land. Fences, porch swings, mailboxes, planters and the school_1920s are not placed yet.
 - Downtown and Paris Mountain have no neighborhood polygon in the data: a 700 m disc around Main Street and the state park polygon stand in (approx).
 - NPC `neighborhood:` homes like east_side / northern_county resolve by name or a small alias table; unmatched ones stay off the map.
-- Seasonal foliage variants (`<species>_<age>_<season>.glb`); until then seasons are shader tints.
-- Emissive night maps for landmarks (`<name>_emissive.png`), the bus (headlights / cabin) and buildings; windows are a procedural grid today.
-- Lamp post models: the 20k Duke lights use the v1 lamp post with a glowing sphere head.
-- Night sky panorama (`game/assets/v2/sky/stars.png`, 4K) and a moon texture; stars and moon are procedural.
-- Remaining landmarks: statues, Main St, Hyatt Regency, Sirrine Stadium, Cultural Corridor, Hampton Station, the mills' own landmark buildings, Travelers Rest, Trailblazer Park, Furman, Paris Mountain, the Lanneau house still use v1 models or gold placeholders.
+- Remaining landmarks: Hyatt Regency and Sirrine Stadium delivered by Codex (2026-09-25, awaiting in-game stills); Hampton Station in revision; Furman bell tower, Paris Mountain tower ruin, Travelers Rest depot, Zoo gate, Vardry McBee and Mice on Main assigned to Blender agents. Main St, Cultural Corridor and the mills' own buildings still use kit modules or v1 models.
 - Triangle budget (check_world estimate from the Liberty Bridge deck, round N): High 3.92M, under the 4M target (foliage 1.89M per MultiMesh cell, was 2.20M, with LOD1 -> impostor at 190 m; the rest 2.03M with importer LODs, 2.76M at LOD0); Low/mobile foliage 0.37M. check_world now fails above 4M combined. Mid-century/townhouse LOD1s (Codex) would buy more headroom.
 - Food truck vendors, menus and Saturday Market stalls are fictional.
 - Unity Park playground and splash pad positions are approximate (no OSM playground in the cache: park centroid, splash pad 40 m east).
@@ -88,7 +84,9 @@ Also worth a look: talk to residents (F), the quest log (J), a Cafe meal, a hamm
 
 ## Audio
 
-All sound is synthesized in-repo (no samples): `tools/audio/render_all.sh` runs `tools/audio/synth.py`
+Effects and ambience are synthesized in-repo; the music is played offline on real CC0 sampled instruments
+(nylon guitar, upright piano, ukulele, glockenspiel, organ/bowed-vibes pad: `tools/audio/sampler.py`, sources in
+docs/ATTRIBUTION.md, fetched by `tools/audio/fetch_samples.sh`). `tools/audio/render_all.sh` runs `tools/audio/synth.py`
 (seeded numpy synthesis -> 59 OGG files in `game/assets/v2/audio/`, 48 kHz, beds stereo, point sources mono,
 peaks -3 dBFS, ~2 min) and `tools/audio/check_audio.py` (existence, duration, peak, seamless loop table).
 `python3 tools/audio/synth.py birds_dawn` re-renders one sound.
@@ -112,8 +110,8 @@ peaks -3 dBFS, ~2 min) and `tools/audio/check_audio.py` (existence, duration, pe
   `tools/audio/music_synth.py` (36 fragments of 8 or 16 bars at 72-96 bpm in D, G and A minor, plus brushes
   and a music-box motif; `game/assets/v2/audio/music/manifest.json`). One phrase, then 20-90 s of silence;
   mood by place and time (downtown mood only inside the downtown outline, or at a festival on Main St:
-  fuller, with piano; trail, parks, water, mountain: plucks + pad, rebalanced at 18:00-21:30 to pad +2 dB /
-  plucks -2 dB via pad and pluck stems; night: quiet pads), key by season (spring D, summer/fall G, winter and Paris Mountain A minor), 4 s
+  fuller, with piano; trail, parks, water, mountain: fingerpicked guitar + pad, rebalanced at 18:00-21:30 to pad +2 dB /
+  plucks -2 dB via pad and pluck stems, glockenspiel / ukulele accents stem at 05:30-08:30; night: quiet pads and sparse piano), key by season (spring D, summer/fall G, winter and Paris Mountain A minor), 4 s
   crossfades. Ducks under dialogue and fanfares, swells at the title and after a park discovery, silent in a
   hammock. `Audio.music.festival = true` brightens it (D, brushes); `Audio.music.december = true` plays
   the music box.

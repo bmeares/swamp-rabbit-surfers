@@ -4,14 +4,15 @@
 # Every fragment ends on its tonic, so any can follow any other of the same mood and key.
 # Ducks under dialogue and fanfares, swells a little at the title screen and after a park discovery, goes
 # silent in a hammock. Downtown mood only inside the downtown outline; trail at dusk (18:00-21:30) plays
-# the same fragments with the pad stem +2 dB and plucks -2 dB. Hooks for other scripts: `Audio.music.festival`
+# the same fragments with the pad stem +2 dB and plucks -2 dB; trail at dawn (05:30-08:30) unmutes the third
+# stem, glockenspiel or ukulele accents. Voices are sampled acoustic instruments (tools/audio/sampler.py). Hooks for other scripts: `Audio.music.festival`
 # (brighter downtown mood in D with brushes, inside downtown or on Main St) and `Audio.music.december` (music-box motif for the December lights).
 extends Node
 
 const DIR := "res://assets/v2/audio/music/"
 const GAP := Vector2(20.0, 90.0)
 const XFADE := 4.0
-const BASE_DB := {"trail": -9.0, "downtown": -9.0, "night": -4.0, "music_box": -12.0}  # night files are rendered 8 dB quieter
+const BASE_DB := {"trail": -7.0, "downtown": -9.0, "night": -4.0, "music_box": -6.0}  # files: trail -20.5, downtown -20, night -28.5, music box -20.5 LUFS
 const KEY := {"spring": "D", "summer": "G", "fall": "G", "winter": "Am"}
 const FANFARE := {"quest_complete": -12.0, "park_discovered": -10.0, "coin_pickup": -6.0, "church_bell_noon": -10.0}  # event -> duck dB
 
@@ -63,6 +64,8 @@ func _stream(n: String, loop := false) -> AudioStream:
 			if st == null:
 				return null
 			sy.set_sync_stream(i, st)
+		if sy.stream_count > 2:  # accents stem: heard only at dawn
+			sy.set_sync_stream_volume(2, 0.0 if _dawn else -80.0)
 		return sy
 	var s: AudioStream = load(DIR + n + ".ogg") if ResourceLoader.exists(DIR + n + ".ogg") else null
 	if s is AudioStreamOggVorbis:
@@ -92,6 +95,9 @@ static func mood_for(place: String, h: float, fest := false) -> String:
 
 static func dusk(h: float) -> bool:  # trail at dusk: pad stem +2 dB, plucks -2 dB
 	return h >= 18.0 and h < 21.5
+
+static func dawn(h: float) -> bool:  # trail at dawn: the accents stem (glockenspiel / ukulele) plays
+	return h >= 5.5 and h < 8.5
 
 static func key_for(place: String, season: String, fest := false) -> String:
 	if fest:
@@ -135,6 +141,7 @@ func _process(dt: float):
 		var md := "music_box" if december else mood_for(place, env.hour, fest)
 		var k := "D" if december else key_for(place, env.season, fest)
 		_dusk = md == "trail" and dusk(env.hour)
+		_dawn = md == "trail" and dawn(env.hour)
 		if players[cur].playing and (md != mood or k != key) and not resting:
 			_start(md, k)  # crossfade to the new mood / key
 		mood = md
@@ -158,11 +165,11 @@ func _process(dt: float):
 			p.stop()
 	var ss = players[cur].stream
 	if ss is AudioStreamSynchronized:
-		for i in 2:
-			var db: float = (2.0 if i == 0 else -2.0) if _dusk else 0.0
-			ss.set_sync_stream_volume(i, move_toward(ss.get_sync_stream_volume(i), db, 2.0 * dt))
+		for i in ss.stream_count:
+			var db: float = ((2.0 if i == 0 else -2.0) if _dusk else 0.0) if i < 2 else (0.0 if _dawn else -80.0)
+			ss.set_sync_stream_volume(i, move_toward(ss.get_sync_stream_volume(i), db, (2.0 if i < 2 else 20.0) * dt))
 	var drums: bool = festival and mood == "downtown" and players[cur].playing and not resting
-	brushes.volume_db = move_toward(brushes.volume_db, (-12.0 + duck_db) if drums else -80.0, 20.0 * dt)
+	brushes.volume_db = move_toward(brushes.volume_db, (-9.0 + duck_db) if drums else -80.0, 20.0 * dt)
 	if brushes.volume_db > -79.0 and not brushes.playing and brushes.stream:
 		brushes.play()
 	elif brushes.volume_db <= -79.0 and brushes.playing:
@@ -183,6 +190,7 @@ func _start(md: String, k: String):
 	gap_left = next_gap(rng)
 
 var _dusk := false
+var _dawn := false
 var _main_st := []
 func _on_main(m: Node) -> bool:  # within 25 m of North / South Main Street
 	if _main_st.is_empty() and m.get("wj") is Dictionary:

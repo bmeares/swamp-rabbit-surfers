@@ -5,8 +5,11 @@
   "bpm": 92,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "travis",
   "name": "downtown_Am_1",
-  "secs": 20.8696
+  "secs": 20.8696,
+  "lufs": -20.0,
+  "tp": -7.0
  },
  "downtown_Am_2": {
   "mood": "downtown",
@@ -14,8 +17,11 @@
   "bpm": 96,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "arp",
   "name": "downtown_Am_2",
-  "secs": 40.0
+  "secs": 40.0,
+  "lufs": -20.0,
+  "tp": -7.0
  },
  "downtown_Am_3": {
   "mood": "downtown",
@@ -23,8 +29,11 @@
   "bpm": 84,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "travis",
   "name": "downtown_Am_3",
-  "secs": 22.8571
+  "secs": 22.8571,
+  "lufs": -20.0,
+  "tp": -7.0
  },
  "downtown_Am_4": {
   "mood": "downtown",
@@ -32,8 +41,11 @@
   "bpm": 84,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "arp",
   "name": "downtown_Am_4",
-  "secs": 45.7143
+  "secs": 45.7143,
+  "lufs": -20.0,
+  "tp": -7.0
  },
  "downtown_D_1": {
   "mood": "downtown",
@@ -41,8 +53,11 @@
   "bpm": 88,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "travis",
   "name": "downtown_D_1",
-  "secs": 21.8182
+  "secs": 21.8182,
+  "lufs": -20.0,
+  "tp": -7.0
  },
  "downtown_D_2": {
   "mood": "downtown",
@@ -50,8 +65,11 @@
   "bpm": 96,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "arp",
   "name": "downtown_D_2",
-  "secs": 40.0
+  "secs": 40.0,
+  "lufs": -20.0,
+  "tp": -7.0
  },
  "downtown_D_3": {
   "mood": "downtown",
@@ -59,8 +77,11 @@
   "bpm": 84,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "travis",
   "name": "downtown_D_3",
-  "secs": 22.8571
+  "secs": 22.8571,
+  "lufs": -20.0,
+  "tp": -7.0
  },
  "downtown_D_4": {
   "mood": "downtown",
@@ -68,8 +89,11 @@
   "bpm": 84,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "arp",
   "name": "downtown_D_4",
-  "secs": 45.7143
+  "secs": 45.7143,
+  "lufs": -20.0,
+  "tp": -7.1
  },
  "downtown_G_1": {
   "mood": "downtown",
@@ -77,8 +101,11 @@
   "bpm": 88,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "travis",
   "name": "downtown_G_1",
-  "secs": 21.8182
+  "secs": 21.8182,
+  "lufs": -20.0,
+  "tp": -7.0
  },
  "downtown_G_2": {
   "mood": "downtown",
@@ -86,8 +113,11 @@
   "bpm": 96,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "arp",
   "name": "downtown_G_2",
-  "secs": 40.0
+  "secs": 40.0,
+  "lufs": -20.0,
+  "tp": -7.2
  },
  "downtown_G_3": {
   "mood": "downtown",
@@ -95,8 +125,11 @@
   "bpm": 96,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "travis",
   "name": "downtown_G_3",
-  "secs": 20.0
+  "secs": 20.0,
+  "lufs": -20.0,
+  "tp": -7.0
  },
  "downtown_G_4": {
   "mood": "downtown",
@@ -104,21 +137,28 @@
   "bpm": 84,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "arp",
   "name": "downtown_G_4",
-  "secs": 45.7143
+  "secs": 45.7143,
+  "lufs": -20.0,
+  "tp": -7.0
  },
  "layer_brushes": {
   "bpm": 84,
   "bars": 4,
   "name": "layer_brushes",
-  "secs": 11.4286
+  "secs": 11.4286,
+  "lufs": -25.1,
+  "tp": -7.0
  },
  "layer_music_box": {
   "bpm": 72,
   "bars": 8,
   "end_chord": 0,
   "name": "layer_music_box",
-  "secs": 26.6667
+  "secs": 26.6667,
+  "lufs": -22.3,
+  "tp": -7.0
  },
  "night_Am_1": {
   "mood": "night",
@@ -126,8 +166,11 @@
   "bpm": 72,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "pad",
   "name": "night_Am_1",
-  "secs": 26.6667
+  "secs": 26.6667,
+  "lufs": -28.5,
+  "tp": -13.1
  },
  "night_Am_2": {
   "mood": "night",
@@ -135,8 +178,11 @@
   "bpm": 72,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "pad",
   "name": "night_Am_2",
-  "secs": 53.3333
+  "secs": 53.3333,
+  "lufs": -28.5,
+  "tp": -13.4
  },
  "night_Am_3": {
   "mood": "night",
@@ -144,8 +190,11 @@
   "bpm": 72,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "pad",
   "name": "night_Am_3",
-  "secs": 26.6667
+  "secs": 26.6667,
+  "lufs": -28.5,
+  "tp": -13.3
  },
  "night_Am_4": {
   "mood": "night",
@@ -153,8 +202,11 @@
   "bpm": 72,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "pad",
   "name": "night_Am_4",
-  "secs": 53.3333
+  "secs": 53.3333,
+  "lufs": -28.5,
+  "tp": -13.6
  },
  "night_D_1": {
   "mood": "night",
@@ -162,8 +214,11 @@
   "bpm": 72,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "pad",
   "name": "night_D_1",
-  "secs": 26.6667
+  "secs": 26.6667,
+  "lufs": -28.5,
+  "tp": -14.0
  },
  "night_D_2": {
   "mood": "night",
@@ -171,8 +226,11 @@
   "bpm": 76,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "pad",
   "name": "night_D_2",
-  "secs": 50.5263
+  "secs": 50.5263,
+  "lufs": -28.5,
+  "tp": -12.5
  },
  "night_D_3": {
   "mood": "night",
@@ -180,8 +238,11 @@
   "bpm": 76,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "pad",
   "name": "night_D_3",
-  "secs": 25.2632
+  "secs": 25.2632,
+  "lufs": -28.5,
+  "tp": -15.6
  },
  "night_D_4": {
   "mood": "night",
@@ -189,8 +250,11 @@
   "bpm": 76,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "pad",
   "name": "night_D_4",
-  "secs": 50.5263
+  "secs": 50.5263,
+  "lufs": -28.5,
+  "tp": -12.0
  },
  "night_G_1": {
   "mood": "night",
@@ -198,8 +262,11 @@
   "bpm": 76,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "pad",
   "name": "night_G_1",
-  "secs": 25.2632
+  "secs": 25.2632,
+  "lufs": -28.5,
+  "tp": -15.9
  },
  "night_G_2": {
   "mood": "night",
@@ -207,8 +274,11 @@
   "bpm": 76,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "pad",
   "name": "night_G_2",
-  "secs": 50.5263
+  "secs": 50.5263,
+  "lufs": -28.5,
+  "tp": -15.2
  },
  "night_G_3": {
   "mood": "night",
@@ -216,8 +286,11 @@
   "bpm": 72,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "pad",
   "name": "night_G_3",
-  "secs": 26.6667
+  "secs": 26.6667,
+  "lufs": -28.5,
+  "tp": -16.5
  },
  "night_G_4": {
   "mood": "night",
@@ -225,8 +298,11 @@
   "bpm": 72,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "pad",
   "name": "night_G_4",
-  "secs": 53.3333
+  "secs": 53.3333,
+  "lufs": -28.5,
+  "tp": -15.9
  },
  "trail_Am_1": {
   "mood": "trail",
@@ -234,12 +310,16 @@
   "bpm": 80,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "travis",
   "stems": [
    "pad",
-   "plucks"
+   "plucks",
+   "accents"
   ],
   "name": "trail_Am_1",
-  "secs": 24.0
+  "secs": 24.0,
+  "lufs": -20.5,
+  "tp": -7.0
  },
  "trail_Am_2": {
   "mood": "trail",
@@ -247,12 +327,16 @@
   "bpm": 88,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "arp",
   "stems": [
    "pad",
-   "plucks"
+   "plucks",
+   "accents"
   ],
   "name": "trail_Am_2",
-  "secs": 43.6364
+  "secs": 43.6364,
+  "lufs": -20.5,
+  "tp": -7.0
  },
  "trail_Am_3": {
   "mood": "trail",
@@ -260,12 +344,16 @@
   "bpm": 80,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "sparse",
   "stems": [
    "pad",
-   "plucks"
+   "plucks",
+   "accents"
   ],
   "name": "trail_Am_3",
-  "secs": 24.0
+  "secs": 24.0,
+  "lufs": -20.6,
+  "tp": -7.0
  },
  "trail_Am_4": {
   "mood": "trail",
@@ -273,12 +361,16 @@
   "bpm": 80,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "travis",
   "stems": [
    "pad",
-   "plucks"
+   "plucks",
+   "accents"
   ],
   "name": "trail_Am_4",
-  "secs": 48.0
+  "secs": 48.0,
+  "lufs": -20.5,
+  "tp": -7.0
  },
  "trail_D_1": {
   "mood": "trail",
@@ -286,12 +378,16 @@
   "bpm": 88,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "travis",
   "stems": [
    "pad",
-   "plucks"
+   "plucks",
+   "accents"
   ],
   "name": "trail_D_1",
-  "secs": 21.8182
+  "secs": 21.8182,
+  "lufs": -20.5,
+  "tp": -7.0
  },
  "trail_D_2": {
   "mood": "trail",
@@ -299,12 +395,16 @@
   "bpm": 76,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "arp",
   "stems": [
    "pad",
-   "plucks"
+   "plucks",
+   "accents"
   ],
   "name": "trail_D_2",
-  "secs": 50.5263
+  "secs": 50.5263,
+  "lufs": -20.5,
+  "tp": -7.0
  },
  "trail_D_3": {
   "mood": "trail",
@@ -312,12 +412,16 @@
   "bpm": 88,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "sparse",
   "stems": [
    "pad",
-   "plucks"
+   "plucks",
+   "accents"
   ],
   "name": "trail_D_3",
-  "secs": 21.8182
+  "secs": 21.8182,
+  "lufs": -20.5,
+  "tp": -7.0
  },
  "trail_D_4": {
   "mood": "trail",
@@ -325,12 +429,16 @@
   "bpm": 76,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "travis",
   "stems": [
    "pad",
-   "plucks"
+   "plucks",
+   "accents"
   ],
   "name": "trail_D_4",
-  "secs": 50.5263
+  "secs": 50.5263,
+  "lufs": -20.5,
+  "tp": -7.0
  },
  "trail_G_1": {
   "mood": "trail",
@@ -338,12 +446,16 @@
   "bpm": 84,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "travis",
   "stems": [
    "pad",
-   "plucks"
+   "plucks",
+   "accents"
   ],
   "name": "trail_G_1",
-  "secs": 22.8571
+  "secs": 22.8571,
+  "lufs": -20.5,
+  "tp": -7.0
  },
  "trail_G_2": {
   "mood": "trail",
@@ -351,12 +463,16 @@
   "bpm": 84,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "arp",
   "stems": [
    "pad",
-   "plucks"
+   "plucks",
+   "accents"
   ],
   "name": "trail_G_2",
-  "secs": 45.7143
+  "secs": 45.7143,
+  "lufs": -20.5,
+  "tp": -7.0
  },
  "trail_G_3": {
   "mood": "trail",
@@ -364,12 +480,16 @@
   "bpm": 88,
   "bars": 8,
   "end_chord": 0,
+  "pattern": "sparse",
   "stems": [
    "pad",
-   "plucks"
+   "plucks",
+   "accents"
   ],
   "name": "trail_G_3",
-  "secs": 21.8182
+  "secs": 21.8182,
+  "lufs": -20.6,
+  "tp": -7.0
  },
  "trail_G_4": {
   "mood": "trail",
@@ -377,11 +497,15 @@
   "bpm": 84,
   "bars": 16,
   "end_chord": 0,
+  "pattern": "travis",
   "stems": [
    "pad",
-   "plucks"
+   "plucks",
+   "accents"
   ],
   "name": "trail_G_4",
-  "secs": 45.7143
+  "secs": 45.7143,
+  "lufs": -20.5,
+  "tp": -7.0
  }
 }
