@@ -114,7 +114,14 @@ def validate(path):
         assert max(abs(p[1]) for p in fp)<1e-6,(name,'field is not flat at origin')
     storefront_b=name.startswith('storefront_') and doc.get('extras',{}).get('storefront_revision')=='b'
     selectable=doc.get('extras',{}).get('neighborhood_selectable',{})
-    assert len(doc['materials'])==(1+len(selectable) if selectable else 3 if storefront_b or doc.get('extras',{}).get('falls_revision') in ['3','3b'] else 1)
+    hyatt_glass=name in ('hyatt_regency','hyatt_regency_lod1') and doc.get('extras',{}).get('hyatt_revision')=='c'
+    assert len(doc['materials'])==(2 if hyatt_glass else 1+len(selectable) if selectable else 3 if storefront_b or doc.get('extras',{}).get('falls_revision') in ['3','3b'] else 1)
+    if hyatt_glass:
+        glass=doc['materials'][1];pbr=glass['pbrMetallicRoughness']
+        assert glass['alphaMode']=='BLEND' and glass['doubleSided']
+        assert pbr=={'baseColorFactor':[.48,.70,.74,.35],'roughnessFactor':.05,'metallicFactor':0}
+        glass_mesh=next(n['mesh'] for n in doc['nodes'] if n.get('name')=='atrium_glass')
+        assert all(p['material']==int(i==glass_mesh) for i,m in enumerate(doc['meshes']) for p in m['primitives'])
     if storefront_b:
         assert all(any(n.get('name')==key and 'mesh' in n for n in doc['nodes']) for key in ['sign','awning'])
         assert 'KHR_materials_unlit' in doc['materials'][1].get('extensions',{})
@@ -207,7 +214,7 @@ def validate(path):
         assert required<=bones,(name,'missing vehicle bones',required-bones)
     return {'asset':str(path.relative_to(ROOT)),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),**extra,
         'triangles':triangles,'bounds_m':[lo,hi],'textures':textures,'colliders':len(colliders),
-        'checks':'PASS: real GLB indices/finite geometry/UVs, ground origin, -Z witness, external PNG dependencies and sizes, single PBR material, skin weights; probe scale/front face; foliage budget/mask/wind/collision'}
+        'checks':'PASS: real GLB indices/finite geometry/UVs, ground origin, -Z witness, external PNG dependencies and sizes, PBR material contract, skin weights; probe scale/front face; foliage budget/mask/wind/collision'}
 if __name__=='__main__':
     import sys
     paths=[Path(p).resolve() for p in sys.argv[1:]] or sorted(MODELS.rglob('*.glb'))

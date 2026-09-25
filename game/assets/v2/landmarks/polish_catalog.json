@@ -1,0 +1,240 @@
+{
+  "schema_version": 1,
+  "modules": [
+    {
+      "name": "sirrine_stadium",
+      "path": "game/assets/v2/landmarks/sirrine_stadium.glb",
+      "sha256": "98f4e1c119f45677e4611e950179f39151022cf425be4145fa92ad6ba662bc4b",
+      "triangles": 99384,
+      "lod1": {
+        "path": "game/assets/v2/landmarks/sirrine_stadium_lod1.glb",
+        "sha256": "db23ef29cbe6e04684e19d6c056ab2962edfe5a0a50bfe0517337fc0b1c63f83",
+        "triangles": 32626
+      },
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/landmarks/sirrine_stadium_albedo.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "1e9cc677a5ec550dab2f56cc616fc0f24f6369cd340021b18d9c446aca3cda87"
+        },
+        "normal": {
+          "file": "game/assets/v2/landmarks/sirrine_stadium_normal.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "c03d0666042cef94fccc1bfcda4ff8534e401219c692f3ec1ba4fdc69b86cf56"
+        },
+        "orm": {
+          "file": "game/assets/v2/landmarks/sirrine_stadium_orm.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "2ba9ba9754bc0b1334d549cde7e4a018ced7947e962a5bd18d6c6b6b2a85472e"
+        },
+        "emissive": {
+          "file": "game/assets/v2/landmarks/sirrine_stadium_emissive.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "12b116857feb8243c3cfbe9f990a82c32da3ce2e2cd5d5ff3bdb8a2a5a1e133a"
+        }
+      },
+      "metadata": {
+        "family": "sirrine_stadium",
+        "lod": 0,
+        "footprint_m": [
+          120,
+          180
+        ],
+        "entrance_godot_m": [
+          0,
+          0,
+          -84
+        ],
+        "field_m": [
+          48.768,
+          109.728
+        ],
+        "double_sided": true,
+        "references": [
+          "https://greenville.k12.sc.us/gvilleh/facilities",
+          "https://www.npsl.com/10019/",
+          "https://sc.reel-scout.com/up_images/8/132838.jpg"
+        ],
+        "reference_status": "Photo-informed triple stucco arch and curved open bleachers. Dimensions/terrain, furniture and rear elevations modeled, not surveyed.",
+        "grade_note": "Field and main entrance flattened to ground grade for placement; actual site descends behind the street entrance.",
+        "revision": "b: fieldstone, open undersides, access portals and terrain integration",
+        "terrain_flat_pad_godot_m": {
+          "min": [
+            -26,
+            0,
+            -57
+          ],
+          "max": [
+            26,
+            0,
+            57
+          ]
+        },
+        "collision": "Open three-arch portal, continuous field and stand slopes with six access ramps, solid ticket/service buildings, press box and fence with front gap. Seat planks visual only.",
+        "emission": "Floodlight lenses only. Engine supplies actual illumination; goalposts are painted, not luminous."
+      }
+    },
+    {
+      "name": "hyatt_regency",
+      "path": "game/assets/v2/landmarks/hyatt_regency.glb",
+      "sha256": "a5d307649d4ec1966ce0378ec0f90dc292c4f59595a93ace3b19091567d7ba5e",
+      "triangles": 81488,
+      "lod1": {
+        "path": "game/assets/v2/landmarks/hyatt_regency_lod1.glb",
+        "sha256": "8a86cc2aa02e1ef1c086b1e006f2c9925fdb42db01edbb03e2f096630dd4bc70",
+        "triangles": 11480
+      },
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/landmarks/hyatt_regency_albedo.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "767547f79f98f401db53728704cd624e73d2bceac520955a63fd9ac1f74e9539"
+        },
+        "normal": {
+          "file": "game/assets/v2/landmarks/hyatt_regency_normal.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "1329cb3125a33700e36d936b0392c19bf2e1357aed2a67ab842a9136f1f803bb"
+        },
+        "orm": {
+          "file": "game/assets/v2/landmarks/hyatt_regency_orm.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "dc91278df76d2447481e1b331e66c15c715ce54a4d1241713008cf5e2caf1347"
+        },
+        "emissive": {
+          "file": "game/assets/v2/landmarks/hyatt_regency_emissive.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "24c6b113d4494e33ba8977b4ee21e27bd461a06c6fda0457bc2fde23732a502f"
+        }
+      },
+      "metadata": {
+        "family": "hyatt_regency",
+        "lod": 0,
+        "footprint_m": [
+          70.4,
+          60.8
+        ],
+        "building_shell_m": [
+          64,
+          48.94,
+          36.2
+        ],
+        "entrance_godot_m": [
+          0,
+          0,
+          -21.1
+        ],
+        "double_sided": true,
+        "emission_strength": 1,
+        "reference_status": "Photo-informed exterior. Dimensions, rear elevations and courtyard furniture layout modeled; not surveyed.",
+        "references": [
+          "https://www.mcmillanpazdansmith.com/project/hyatt-regency-greenville/",
+          "https://www.hyatt.com/hyatt-regency/en-US/gsprg-hyatt-regency-greenville/rooms/PRES",
+          "https://assets.hyatt.com/content/dam/hyatt/hyattdam/documents/2023/11/16/1422/Hyatt-Regency-Greenville-Fact-Sheet-English.pdf"
+        ],
+        "collision": "Flush plaza, solid exterior wings and atrium, canopy columns and planters. No playable interior.",
+        "materials": "Original four-map 4K atlas plus alpha-blended atrium glass: roughness .05, metallic 0, alpha .35. Dark opaque backdrop behind actual frame.",
+        "revision": "c: transparent glass, dark daytime interior, floor-edge lantern bands",
+        "emission": "Floor bands, lobby, violet edges, approximately 30% of guestrooms, sign and canopy fixtures. Runtime scales atlas emission from 0 by day to 1 at night."
+      }
+    },
+    {
+      "name": "hampton_station",
+      "path": "game/assets/v2/landmarks/hampton_station.glb",
+      "sha256": "22b9b27c252f3752872312ce4669faa6a7dd4e91b955984357719d4c78845935",
+      "triangles": 70413,
+      "lod1": {
+        "path": "game/assets/v2/landmarks/hampton_station_lod1.glb",
+        "sha256": "c4205b103c753b451d8af2735cba182d3660b5ca574ae14d0873c63f354b3aa0",
+        "triangles": 13041
+      },
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/landmarks/hampton_station_albedo.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "6869b22dec20283ab586961a2f4aa4d3121d961784d8c7b678fa97fc99717b99"
+        },
+        "normal": {
+          "file": "game/assets/v2/landmarks/hampton_station_normal.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "682efd661c4a621fecb2d94ee7779107bcbf1c3eb9571bb71660cc18b44b829f"
+        },
+        "orm": {
+          "file": "game/assets/v2/landmarks/hampton_station_orm.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "9f5083441d5d383052740941bfa1ca1491261479fd5863e4590bba325fc54444"
+        },
+        "emissive": {
+          "file": "game/assets/v2/landmarks/hampton_station_emissive.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "c226f259d95eaee4ea58a325b6db877cde6494449a1e37fc0e9862593c177c18"
+        }
+      },
+      "metadata": {
+        "family": "hampton_station",
+        "lod": 0,
+        "footprint_m": [
+          155,
+          175
+        ],
+        "entrance_godot_m": [
+          -7.6,
+          0.85,
+          -68
+        ],
+        "double_sided": true,
+        "references": [
+          "https://hamptonstation.com/",
+          "https://www.collettre.com/images/Properties/Editable_Site_Plan_6.26.25.pdf",
+          "https://unsplash.com/photos/aerial-view-of-a-long-modern-industrial-building-complex-qj1BYDZTtR0"
+        ],
+        "reference_status": "Photo-informed long brick warehouse, companion hall, shallow roof bays and rusty water tower; dimensions, courtyard furniture and tenant bays modeled.",
+        "collision": "Solid halls/dock, flush courtyard plus front ramp to raised loading dock, planter and water-tower foot blocks. No playable building interiors.",
+        "roof_note": "Low repeated roof slopes and white membrane follow the aerial reference, not tall sawtooth skylights.",
+        "revision": "b: local paving, separate relocated tower, painted mural, putting green and weathering",
+        "site_layout": "game/assets/v2/landmarks/hampton_station_layout.json",
+        "water_tower_godot_m": [
+          92.64,
+          0,
+          88.76
+        ],
+        "emission": "Dock downlights and courtyard festoon bulbs only."
+      }
+    }
+  ]
+}

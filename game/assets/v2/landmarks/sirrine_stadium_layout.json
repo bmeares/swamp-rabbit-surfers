@@ -1,0 +1,83 @@
+{
+  "size": 4096,
+  "regions": {
+    "paint": [
+      0,
+      0
+    ],
+    "dark_paint": [
+      1,
+      0
+    ],
+    "rubber": [
+      2,
+      0
+    ],
+    "steel": [
+      3,
+      0
+    ],
+    "chrome": [
+      0,
+      1
+    ],
+    "skin": [
+      1,
+      1
+    ],
+    "hair": [
+      2,
+      1
+    ],
+    "white": [
+      3,
+      1
+    ],
+    "cloth": [
+      0,
+      2
+    ],
+    "pants": [
+      1,
+      2
+    ],
+    "gold": [
+      2,
+      2
+    ],
+    "glass": [
+      3,
+      2
+    ],
+    "leather": [
+      0,
+      3
+    ],
+    "red": [
+      1,
+      3
+    ],
+    "wood": [
+      2,
+      3
+    ],
+    "black": [
+      3,
+      3
+    ]
+  },
+  "origin": "top-left",
+  "terrain_flat_pad_godot_m": {
+    "min": [
+      -26,
+      0,
+      -57
+    ],
+    "max": [
+      26,
+      0,
+      57
+    ]
+  },
+  "terrain_note": "Flatten the field pad to asset Y0. Outside field/concourse meshes, leave existing grass/terrain visible; no full-footprint visual slab."
+}
