@@ -50,3 +50,6 @@ data/geo/srt_official.geojson
 *.blend
 *.glb
 game/data/world.json
+
+# export outputs
+build/
