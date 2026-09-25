@@ -60,9 +60,23 @@ func _init():
 		NODES["v2/landmarks/adaptive_sports_pavilion" + sfx] = ["trishaw_bay_0", "trishaw_bay_3", "trishaw_bay_5", "accessible_entry", "light_0", "light_1"]
 		NODES["v2/landmarks/springer_street_tunnel" + sfx] = ["entrance_north", "entrance_south", "mural"] + range(0, 40, 4).map(func(i): return "light_%d" % i)
 	ASSETS["v2/props/trailhead_kiosk"] = [[], []]
-	ASSETS["v2/props/trail_gate_bollards"] = [[], []]
 	NODES["v2/props/trailhead_kiosk"] = ["read_point", "map_board"]
-	NODES["v2/props/trail_gate_bollards"] = ["clear_passage"]
+	# (props/trail_gate_bollards stays on disk, unused: no bollard gates on the SRT, docs/CHECKPOINT-roads.md)
+	# Codex's accepted heroes (polish_catalog.json; site contracts in <id>_layout.json): LOD0 + LOD1, the markers
+	# world_builder reads (entrances, engine light markers, Sirrine's restroom / stand entries, Hampton's water tower)
+	for sfx in ["", "_lod1"]:
+		ASSETS["v2/landmarks/hyatt_regency" + sfx] = [[], []]
+		NODES["v2/landmarks/hyatt_regency" + sfx] = ["entrance", "plaza", "roof", "light", "atrium_light", "canopy_light_-28", "canopy_light_-15", "canopy_light_7_5", "canopy_light_15"]
+		ASSETS["v2/landmarks/sirrine_stadium" + sfx] = [[], []]
+		NODES["v2/landmarks/sirrine_stadium" + sfx] = ["entrance", "field_center", "home_goal", "away_goal", "scoreboard", "restroom_entry",
+			"light_56_54", "light_56_-54", "light_-56_54", "light_-56_-54", "stand_entry_1_0", "stand_entry_-1_0", "stand_entry_1_30", "stand_entry_-1_-30"]
+		ASSETS["v2/landmarks/hampton_station" + sfx] = [[], []]
+		NODES["v2/landmarks/hampton_station" + sfx] = ["entrance", "ramp_entry", "courtyard", "trail_connection", "light", "dock_light_11", "dock_light_-73",
+			"water_tower", "tower_base", "tree_0", "tree_3"]
+		ASSETS["v2/landmarks/furman_bell_tower" + sfx] = [[], []]
+		NODES["v2/landmarks/furman_bell_tower" + sfx] = ["bell", "entrance", "viewpoint_lake", "lamp_0", "lamp_13"] + range(8).map(func(i): return "light_%d" % i)
+		ASSETS["v2/landmarks/paris_mountain_fire_tower_ruin" + sfx] = [[], []]
+		NODES["v2/landmarks/paris_mountain_fire_tower_ruin" + sfx] = ["viewpoint", "sign", "seat", "entrance", "tower_centre"]
 	NODES["v2/vehicles/trishaw"] = ["seat"]
 	NODES["v2/landmarks/liberty_bridge"] = ["deck_line_a", "deck_line_b"]
 	for k in NODES:  # every one of these ships a -colonly collider except the bikes and the trishaw
@@ -81,8 +95,23 @@ const TEXTURES = ["landmarks/trail_atlas_albedo", "landmarks/trail_atlas_normal"
 	"landmarks/neighborhood_murals_atlas", "props/trail_atlas_albedo", "props/trail_atlas_normal", "props/trail_atlas_orm", "props/trail_atlas_emissive",
 	"props/trailhead_map"]
 
+# The heroes' site contracts: terrain pads (terrain / OSM pipeline) and Hampton's relocated tower anchor.
+const LAYOUTS = {"hyatt_regency": [], "sirrine_stadium": ["terrain_flat_pad_godot_m"], "hampton_station": ["terrain_flat_pads_godot_m", "water_tower", "trees"],
+	"furman_bell_tower": ["terrain_flat_pad_godot_m", "peninsula_footprint_godot_m", "water", "markers", "light_aim_target_godot_m"],
+	"paris_mountain_fire_tower_ruin": ["terrain_flat_pad_godot_m", "viewpoint", "placement", "markers"]}
+
 func _initialize():
 	var fails := 0
+	for id in LAYOUTS:
+		var lp := "res://assets/v2/landmarks/%s_layout.json" % id
+		var lay = JSON.parse_string(FileAccess.get_file_as_string(lp)) if FileAccess.file_exists(lp) else null
+		var miss: Array = LAYOUTS[id].filter(func(k): return lay == null or not lay.has(k))
+		print("%s v2/landmarks/%s_layout.json %s" % ["OK  " if lay is Dictionary and miss.is_empty() else "FAIL", id, "keys %s" % [lay.keys()] if lay is Dictionary else "not loadable"])
+		fails += int(not lay is Dictionary or not miss.is_empty())
+	var pc = JSON.parse_string(FileAccess.get_file_as_string("res://assets/v2/landmarks/polish_catalog.json")) if FileAccess.file_exists("res://assets/v2/landmarks/polish_catalog.json") else null
+	var pn: Array = pc.modules.map(func(m): return m.name) if pc is Dictionary else []
+	print("%s v2/landmarks/polish_catalog.json modules %s" % ["OK  " if pn.has("hyatt_regency") and pn.has("sirrine_stadium") and pn.has("hampton_station") else "FAIL", pn])
+	fails += int(not (pn.has("hyatt_regency") and pn.has("sirrine_stadium") and pn.has("hampton_station")))
 	for t in TEXTURES:
 		var tex: Texture2D = load("res://assets/v2/%s.png" % t) if ResourceLoader.exists("res://assets/v2/%s.png" % t) else null
 		print("%s v2/%s.png %s" % ["OK  " if tex else "FAIL", t, tex.get_size() if tex else "not loadable"])

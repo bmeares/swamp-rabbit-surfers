@@ -36,6 +36,21 @@ func _faces(mesh: Mesh) -> PackedVector3Array:
 			out.append_array(v)
 	return out
 
+# The triangles of one street kind in a tile's merged "streets" mesh (world_builder._st: the kind's index in the vertex
+# colour's alpha), as a flat corner list like _faces.
+func _faces_kind(mesh: Mesh, kid: int) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var c: PackedColorArray = a[Mesh.ARRAY_COLOR] if a[Mesh.ARRAY_COLOR] else PackedColorArray()
+		var ix = a[Mesh.ARRAY_INDEX]
+		var order: PackedInt32Array = ix if ix is PackedInt32Array and not ix.is_empty() else PackedInt32Array(range(v.size()))
+		for t in range(0, order.size(), 3):
+			if c.size() > order[t] and roundi(c[order[t]].a * 255.0) == kid:
+				out.append_array([v[order[t]], v[order[t + 1]], v[order[t + 2]]])
+	return out
+
 # Headless (dummy renderer) MultiMesh AABBs and transforms read back empty; the builder tags each with its center.
 func center(g: GeometryInstance3D) -> Vector3:
 	if g is MultiMeshInstance3D:
@@ -130,6 +145,8 @@ func _on_terrain(w: Node3D, geo: Array, k: String) -> int:
 			var d: float = v.y - (w.terrain.height(v.x, v.z) if k == "buildings" else w.surface_y(Vector2(v.x, v.z), k == "trail"))  # Springer embankment
 			if k == "buildings":
 				worst = maxf(worst, 0.0 if d > 0.5 else maxf(0.0, d + 0.3))  # base verts: d in [-0.3 - slope, 0]
+			elif k == "streets":  # every street kind at its own offset (fans 4 mm under): the nearest one
+				worst = maxf(worst, STREET_UP.map(func(o): return absf(d - o)).min())
 			else:
 				worst = maxf(worst, absf(d - w.Y[k.split("_")[0]]))
 			n += 1
@@ -138,6 +155,7 @@ func _on_terrain(w: Node3D, geo: Array, k: String) -> int:
 
 # Memory (docs/CHECKPOINT-memory.md): static peak (Godot's allocator) and resident peak (VmHWM, Linux) after the
 # build, within the tier's budget. 1 if over.
+const STREET_UP = [0.15, 0.155, 0.16, 0.17, 0.176, 0.24, 0.25, 0.225]  # roads, Main St, sidewalk, its walks, curb extensions, junction patches, crosswalks, trail crossings
 const MEM_BUDGET = {"High": {"static": 2500, "rss": 3000}, "Low": {"static": 950, "rss": 1200}}  # MB
 func _memory(w: Node3D, tier: String) -> int:
 	var sp := int(OS.get_static_memory_peak_usage() / 1000000)
@@ -159,7 +177,7 @@ func _mobile(w: Node3D) -> int:
 	for g in geo:
 		if g.get_parent().name.begins_with("tile_"):
 			kinds[g.name.rsplit("_", true, 2)[0]] = true
-	var want := ["buildings", "roads_residential", "trail", "river", "sidewalk", "main_st"]
+	var want := ["buildings", "streets", "trail", "river"]
 	print("mobile: quality %s, tiles %d, glb bridge=%s falls=%s, tile kinds present %s, foliage tris from the deck %.2fM (budget 1.5M), half-size textures %d" % [
 		w.stats.quality, w.tiles.size(), lb.get_child_count() > 0 and not lb.get_child(0) is MeshInstance3D, fp.get_child_count() > 0, want.filter(func(k): return kinds.has(k)), e[1] / 1e6, w._half.size()])
 	bad += int(w.density != 0.5 or w.tiles.is_empty() or lb.get_child_count() == 0 or fp.get_child_count() == 0 or want.any(func(k): return not kinds.has(k)) or e[1] > 1.5e6 or w._half.is_empty())
@@ -185,6 +203,137 @@ func _porch_test(w: Node3D) -> int:
 	var n: int = w.lit_porches
 	w.apply_night(0.0, w.house_porch[0])
 	return n
+
+# Ribbon joins (docs/CHECKPOINT-roads.md). In the built tiles: (1) every triangle of the street / trail / sidewalk
+# meshes faces up and none is degenerate; (2) at sampled bends (> 20 deg) of each kind, points 0.85 of the half width
+# out on both sides of the vertex, and 0.5 m into each segment beside it, are covered by that kind's triangles (bends of
+# 8 deg or more whose segments' tiles are built; at least 60 over the kinds);
+# (3) at sampled junctions (three or more street arms meet), points 1.5 m out along every arm, on its centre line
+# and 0.85 half widths to either side, are covered by street or junction-patch triangles. 1 if anything is missing.
+const JOIN_KINDS = ["roads_residential", "roads_tertiary", "roads_secondary", "roads_primary", "main_st", "trail", "sidewalk"]
+var _tri_cache := {}  # [mesh instance id, street kind index or -1] -> [AABB, Dictionary 4 m cell -> PackedVector2Array triangle corners (xz)]
+
+func _tri_grid(g: MeshInstance3D, kid := -1) -> Array:
+	var id := [g.get_instance_id(), kid]
+	if _tri_cache.has(id):
+		return _tri_cache[id]
+	var f := _faces(g.mesh) if kid < 0 else _faces_kind(g.mesh, kid)
+	var cells := {}
+	for i in range(0, f.size(), 3):
+		var a := Vector2(f[i].x, f[i].z)
+		var b := Vector2(f[i + 1].x, f[i + 1].z)
+		var c := Vector2(f[i + 2].x, f[i + 2].z)
+		var lo := (Vector2(minf(a.x, minf(b.x, c.x)), minf(a.y, minf(b.y, c.y))) / 4.0).floor()
+		var hi := (Vector2(maxf(a.x, maxf(b.x, c.x)), maxf(a.y, maxf(b.y, c.y))) / 4.0).floor()
+		for x in range(int(lo.x), int(hi.x) + 1):
+			for y in range(int(lo.y), int(hi.y) + 1):
+				var t: PackedVector2Array = cells.get_or_add(Vector2i(x, y), PackedVector2Array())
+				t.append_array([a, b, c])
+	_tri_cache[id] = [g.get_aabb().grow(0.5), cells]
+	return _tri_cache[id]
+
+func _covered(q: Vector2, meshes: Array) -> bool:  # meshes: [MeshInstance3D, street kind index or -1]
+	for gk in meshes:
+		var e := _tri_grid(gk[0], gk[1])
+		var bb: AABB = e[0]
+		if q.x < bb.position.x or q.x > bb.end.x or q.y < bb.position.z or q.y > bb.end.z:
+			continue
+		var t: PackedVector2Array = e[1].get(Vector2i((q / 4.0).floor()), PackedVector2Array())
+		for i in range(0, t.size(), 3):
+			if Geometry2D.point_is_inside_triangle(q, t[i], t[i + 1], t[i + 2]):
+				return true
+	return false
+
+func _joins(w: Node3D, geo: Array) -> int:
+	var by_kind := {}  # kind -> [[MeshInstance3D, street kind index or -1]] (built tiles; street kinds share "streets" meshes)
+	var ups := 0
+	var down := 0
+	var degen := 0
+	var checked := 0
+	for g in geo:
+		if not g is MeshInstance3D or not g.get_parent().name.begins_with("tile_"):
+			continue
+		var k: String = g.name.rsplit("_", true, 2)[0]
+		if k in ["streets", "trail", "shoulder", "trailmark"]:
+			if k == "streets":
+				for sk in w.STREET_KINDS:
+					by_kind.get_or_add(sk, []).append([g, w.STREET_KINDS.find(sk)])
+			else:
+				by_kind.get_or_add(k, []).append([g, -1])
+			if checked < 120:  # winding + degenerate triangles on a sample of meshes
+				checked += 1
+				var f := _faces(g.mesh)
+				for i in range(0, f.size(), 3):
+					var cr := Vector2(f[i + 1].x - f[i].x, f[i + 1].z - f[i].z).cross(Vector2(f[i + 2].x - f[i].x, f[i + 2].z - f[i].z))
+					if absf(cr) < 1e-5:
+						degen += 1
+					elif cr > 0.0:
+						ups += 1
+					else:
+						down += 1
+	var bends := {}
+	var miss := []
+	var built := func(p: Vector2) -> bool: return w._built.has(w._tkey(p))
+	for P in w._passes:
+		var kind: String = P[0]
+		if kind not in JOIN_KINDS or not P[2] is PackedFloat32Array:
+			continue
+		var meshes: Array = by_kind.get(kind, [])
+		var n := 0
+		for li in P[1].size():
+			var line: PackedVector2Array = P[1][li]
+			var hw: float = P[2][li] * 0.5
+			for i in range(1, line.size() - 1):
+				if n >= 40:
+					break
+				var p := line[i]
+				var d0 := (p - line[i - 1]).normalized()
+				var d1 := (line[i + 1] - p).normalized()
+				if d0.dot(d1) > 0.99 or p.distance_to(line[i - 1]) < 1.0 or p.distance_to(line[i + 1]) < 1.0 or not built.call(p) \
+						or not built.call((p + line[i - 1]) / 2) or not built.call((p + line[i + 1]) / 2) \
+						or w._in_falls(p) or w._on_bridge(p, 6.0) >= 0 or w.in_tunnel(p) or (kind in w.CUT and w._cut(kind, p, hw + 1.0)):
+					continue
+				n += 1
+				var bis := (d1 - d0).normalized() if (d1 - d0).length() > 0.01 else d0.orthogonal()
+				for q in [p + bis * 0.85 * hw + d1 * 0.03, p - bis * 0.85 * hw + d1 * 0.03, p - d0 * 0.5 + d0.orthogonal() * 0.85 * hw, p - d0 * 0.5 - d0.orthogonal() * 0.85 * hw,
+						p + d1 * 0.5 + d1.orthogonal() * 0.85 * hw, p + d1 * 0.5 - d1.orthogonal() * 0.85 * hw]:
+					if not _covered(q, meshes):
+						miss.append("%s bend at (%.1f, %.1f)" % [kind, q.x, q.y])
+		bends[kind] = n
+	# junctions: vertices shared by three or more street arms
+	var inc := {}
+	var street := []
+	for P in w._passes:
+		if (P[0].begins_with("roads_") or P[0] == "main_st") and P[2] is PackedFloat32Array:
+			street.append_array(by_kind.get(P[0], []))
+			for li in P[1].size():
+				var line: PackedVector2Array = P[1][li]
+				for i in line.size():
+					inc.get_or_add(Vector2i((line[i] * 10.0).round()), []).append([line, i, P[2][li] * 0.5])
+	street.append_array(by_kind.get("junction", []))
+	var nj := 0
+	for key in inc:
+		if nj >= 60:
+			break
+		var hs: Array = inc[key]
+		var arms := []
+		for h in hs:
+			for stp in [-1, 1]:
+				var j: int = h[1] + stp
+				if j >= 0 and j < h[0].size() and h[0][h[1]].distance_to(h[0][j]) > 2.0:
+					arms.append([(h[0][j] - h[0][h[1]]).normalized(), h[2], (h[0][j] + h[0][h[1]]) / 2])
+		var p: Vector2 = hs[0][0][hs[0][1]]
+		if arms.size() < 3 or not built.call(p) or w._in_falls(p) or w._berm_rect.has_point(p) or arms.any(func(a): return not built.call(a[2])):
+			continue
+		nj += 1
+		for a in arms:
+			for s in [0.0, 0.85, -0.85]:
+				var q: Vector2 = p + a[0] * 1.5 + a[0].orthogonal() * a[1] * s
+				if not _covered(q, street):
+					miss.append("junction at (%.1f, %.1f) arm %s" % [p.x, p.y, a[0].snappedf(0.01)])
+	print("ribbon joins: %d triangles up, %d down, %d degenerate (%d meshes); bends sampled %s, junctions %d; uncovered %d %s" % [
+		ups, down, degen, checked, bends, nj, miss.size(), miss.slice(0, 8)])
+	return int(down > 0 or degen > 0 or ups == 0 or miss.size() > 0 or nj < 30 or bends.values().reduce(func(a, v): return a + v, 0) < 60)
 
 func _initialize():
 	# footprint heights straight from the data (parsed and dropped before the build: the memory peak is the world's)
@@ -227,7 +376,7 @@ func _initialize():
 	for g in geo:
 		var kind: String = g.name.rsplit("_", true, 2)[0] if g.get_parent().name.begins_with("tile_") else "other"
 		by_kind[kind] = by_kind.get(kind, 0) + tris(g)
-	for k in ["roads_residential", "roads_primary", "trail", "river", "parks", "water", "buildings"]:
+	for k in ["streets", "trail", "river", "parks", "water", "buildings"]:
 		print("%-18s tris=%d" % [k, by_kind.get(k, 0)])
 		bad += int(by_kind.get(k, 0) == 0)
 	var glb: int = w.landmarks.values().filter(func(l): return l.get_child_count() and not l.get_child(0) is MeshInstance3D).size()
@@ -388,11 +537,28 @@ func _initialize():
 	var wm := geo.filter(func(g): return g.name.begins_with("nature_") and g is MultiMeshInstance3D and g.material_override is ShaderMaterial and g.material_override.shader.resource_path.get_file() in ["foliage_wind.gdshader", "foliage_wind_disturb.gdshader"]).size()  # interact/ wind + disturbance
 	print("foliage multimeshes with the wind shader: %d" % wm)
 	bad += int(wm == 0)
-	for k in ["trail", "trail_edge", "mulch", "riverbank", "main_st", "sidewalk"]:
+	# street and trail surfaces (docs/CHECKPOINT-roads.md): stylised shaders per kind, Codex river rock on the banks
+	var shader_of := {"trail": "trail.gdshader", "shoulder": "trail.gdshader", "trailmark": "trail.gdshader", "riverbank": "", "streets": "road.gdshader"}
+	for k in shader_of:
 		var ms := geo.filter(func(g): return g is MeshInstance3D and g.name.begins_with(k + "_") and g.name.trim_prefix(k + "_").split("_").size() == 2)
 		var mat = ms[0].material_override if ms else null
-		print("%-10s meshes=%d material=%s uv1_scale=%s" % [k, ms.size(), mat.albedo_texture.resource_path.get_file() if mat is ORMMaterial3D else mat, mat.uv1_scale if mat is ORMMaterial3D else "-"])
-		bad += int(ms.is_empty() or not mat is ORMMaterial3D)
+		var ok: bool = mat is ORMMaterial3D if shader_of[k] == "" else (mat is ShaderMaterial and mat.shader.resource_path.get_file() == shader_of[k])
+		print("%-17s meshes=%d material=%s" % [k, ms.size(), mat.shader.resource_path.get_file() if mat is ShaderMaterial else mat])
+		bad += int(ms.is_empty() or not ok)
+	# the street kinds in the built tiles' merged meshes (vertex colour alpha = the kind's index, _st)
+	var kinds_in := {}
+	for g in geo.filter(func(g): return g is MeshInstance3D and g.name.begins_with("streets_")):
+		var cs = g.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		for i in range(0, cs.size(), 7):
+			kinds_in[w.STREET_KINDS[clampi(roundi(cs[i].a * 255.0), 0, w.STREET_KINDS.size() - 1)]] = true
+	var need := ["roads_residential", "roads_tertiary", "roads_primary", "main_st", "main_walk", "sidewalk", "junction", "crosswalk", "crosswalk_brick", "bulbout"]
+	print("street kinds in the merged meshes: %s (missing %s)" % [kinds_in.keys(), need.filter(func(k): return not kinds_in.has(k))])
+	bad += int(need.any(func(k): return not kinds_in.has(k)))
+	var rs: Dictionary = w.road_stats
+	print("streets: %s" % [rs])
+	bad += int(rs.get("junctions", 0) < 1000 or rs.get("crosswalks", 0) < 50 or rs.get("brick_crosswalks", 0) < 20 or rs.get("curb_extensions", 0) < 20
+		or rs.get("trail_crossings", 0) < 20 or rs.get("painted_codes", 0) < 100 or rs.get("mile_signs", 0) < 10)
+	bad += _joins(w, geo)
 	var water := geo.filter(func(g): return (g.name.begins_with("water_") or g.name.begins_with("river_")) and g.get_parent().name.begins_with("tile_"))
 	print("water meshes=%d all water shader=%s" % [water.size(), water.all(func(g): return g.material_override is ShaderMaterial)])
 	bad += int(water.is_empty() or not water.all(func(g): return g.material_override is ShaderMaterial))
@@ -431,19 +597,11 @@ func _initialize():
 		ud.append([id, w.deck_y(c2) + w.Y.trail - ux.origin.y, w.deck_y(Vector2(e3.x, e3.z)) + w.Y.trail - ux.origin.y, w.terrain.height(c2.x, c2.y) - ux.origin.y])
 	print("unity park decks (centre, end, terrain under the centre, m from the deck origin): %s" % [ud.map(func(u): return "%s %.2f %.2f %.2f" % u)])
 	bad += int(w.span_decks.size() != 2 or not ud.all(func(u): return absf(u[1]) < 0.001 and absf(u[2] + 0.35) < 0.01))
-	# trail gates: two half-gate MultiMeshes GATE_OPEN m out each side; posts unscaled; passage >= 1.6 m for the 1.4 m trishaw
-	var gx := {}
-	for h in ["l", "r"]:
-		var gm: Array = geo.filter(func(g): return g is MultiMeshInstance3D and g.name.begins_with("props_trail_gate_bollards_%s_" % h))
-		var xs := [INF, -INF]
-		for v in (_faces(gm[0].multimesh.mesh) if gm else PackedVector3Array()):
-			xs = [minf(xs[0], v.x), maxf(xs[1], v.x)]
-		gx[h] = [gm.size(), xs[0] + (-1 if h == "l" else 1) * w.GATE_OPEN, xs[1] + (-1 if h == "l" else 1) * w.GATE_OPEN]
-	var g_vis: float = gx.r[1] - gx.l[2]
-	var g_col: float = 2.0 * (1.73 + w.GATE_OPEN - 2.3 / 2.0)
-	print("trail gate halves l/r cells %d/%d, width %.2f m, visual gap between posts %.3f m, collider passage %.3f m (trishaw 1.4 m)" % [gx.l[0], gx.r[0], gx.r[2] - gx.l[1], g_vis, g_col])
-	bad += int(gx.l[0] == 0 or gx.l[0] != gx.r[0] or g_vis < 1.5 or absf(g_col - 1.604) > 0.001 or absf(gx.r[2] - gx.l[1] - (5.82 + 2 * w.GATE_OPEN)) > 0.01)
-	bad += int(not decks_ok) + int(gates < 20) + int(w.kiosks.size() < 8) + int(spares != 3) + int(not tunnel_ok)
+	# no bollard gates on the SRT (Bennett: they do not exist on the real trail): none placed, no gate MultiMesh
+	var gate_mm := geo.filter(func(g): return g.name.begins_with("props_trail_gate_bollards")).size()
+	print("trail gates placed %d, gate multimeshes %d (both 0)" % [gates, gate_mm])
+	bad += int(gates != 0 or gate_mm != 0 or not w.trail_gates.is_empty())
+	bad += int(not decks_ok) + int(w.kiosks.size() < 8) + int(spares != 3) + int(not tunnel_ok)
 	# Springer St tunnel (round N): S Church St on the embankment over the lintel, the ground cut to the floor inside,
 	# the SRT connector through it (trail ribbon clipped: the tunnel floor is the path), grass clusters on the slopes
 	var tx: Transform3D = w.berm.get("xf", Transform3D())
@@ -454,10 +612,10 @@ func _initialize():
 	var floor_err: float = absf(w.terrain.height(tc.x, tc.y) - (tx.origin.y - 0.05))
 	var road_min := INF
 	var trail_in := 0
-	for g in geo.filter(func(g): return g is MeshInstance3D and (g.name.begins_with("roads_primary_") or g.name.begins_with("trail_")) and g.mesh):
-		for v in _faces(g.mesh):
+	for g in geo.filter(func(g): return g is MeshInstance3D and (g.name.begins_with("streets_") or g.name.begins_with("trail_")) and g.mesh):
+		for v in (_faces_kind(g.mesh, w.STREET_KINDS.find("roads_primary")) if g.name.begins_with("streets_") else _faces(g.mesh)):
 			var l: Vector3 = tx.affine_inverse() * Vector3(v.x, tx.origin.y, v.z)
-			if absf(l.x) < 7.0 and absf(l.z) < 12.0 and g.name.begins_with("roads_primary_"):
+			if absf(l.x) < 7.0 and absf(l.z) < 12.0 and g.name.begins_with("streets_"):
 				road_min = minf(road_min, v.y - roof_at.call(l.z))
 			if absf(l.x) < 3.0 and absf(l.z) < 19.5 and g.name.begins_with("trail_"):
 				trail_in += 1
@@ -472,7 +630,7 @@ func _initialize():
 		or w.berm_y(tc, true) != -INF)
 	# ribbons sit on the terrain: every vertex of the roads/trail/runway meshes near the origin and KGMU is its
 	# offset above terrain.height(); building walls start at or under the terrain
-	for k in ["roads_residential", "roads_primary", "trail", "buildings"]:  # runway: at KGMU, the end of the check
+	for k in ["streets", "trail", "buildings"]:  # runway: at KGMU, the end of the check
 		bad += _on_terrain(w, geo, k)
 	w.update_colliders([Vector3.ZERO])
 	print("collider tiles active with a rider at the bridge: %d of %d" % [w.stats.collider_tiles_on, w.tile_bodies.size()])
@@ -556,6 +714,120 @@ func _initialize():
 	top.sort_custom(func(a, b): return near_kind[a] > near_kind[b])
 	print("  largest within 500 m: %s" % [str(top.slice(0, 6).map(func(k): return "%s=%d" % [k, near_kind[k]]))])
 	bad += int(not same) + int(w.stats.get("nature", 0) == 0) + int(not w.stats.get("falls_water_found", false)) + int(mmis.is_empty())
+	# Codex heroes (polish_catalog.json): engine lights at their markers (Hyatt canopy + atrium 6, Sirrine floodlights 4,
+	# Hampton festoon + dock lights 13), LOD1 beyond 150 m, Sirrine's floods only on a football Friday night,
+	# Hampton's relocated water tower kept clear of the rail corridor, Sirrine's entries as anchors
+	var hn := {"hyatt_regency": 6, "sirrine_stadium": 4, "hampton_station": 7, "furman_bell_tower": 8, "paris_mountain_fire_tower_ruin": 0}
+	w._stream_glbs([Vector2.ZERO] + ["hampton_station", "furman_bell_tower", "paris_mountain_fire_tower_ruin"].map(func(id): return w.landmarks_xz.get(id, Vector2.ZERO)))
+	var hero_bad := 0
+	var hero := []
+	for id in hn:
+		var ls: Array = w.hero_lights.get(id, [])
+		var ln2: Node3D = w.landmarks.get(id)
+		var e: Array = w._glbs.filter(func(g): return g[0] == ln2).front() if ln2 and w._glbs.any(func(g): return g[0] == ln2) else []
+		var kids: Array = e[1] if e else []
+		var l1: bool = kids.size() == 2 and kids[1].scene_file_path.ends_with("_lod1.glb") and kids[1].find_children("*", "MeshInstance3D", true, false).all(func(m): return m.visibility_range_begin == 150.0)
+		hero.append("%s lights %d lod1=%s" % [id, ls.size(), l1])
+		hero_bad += int(ls.size() != hn[id] or not l1 or ls.any(func(l): return l.shadow_enabled))
+	var ev := root.get_node_or_null("Events")
+	var fl := []
+	for d in [[2026, 10, 2], [2026, 10, 6]]:  # a Friday (Greenville High at home) and a Tuesday, 20:30
+		ev.set_date(d[0], d[1], d[2], 20.5)
+		w.apply_night(1.0, Vector3.ZERO)
+		fl.append(w.hero_lights.sirrine_stadium.all(func(l): return l.visible))
+	var hy_on: bool = w.hero_lights.hyatt_regency.all(func(l): return l.visible)
+	w.apply_night(0.0, Vector3.ZERO)
+	var off: bool = w.hero_lights.values().all(func(ls): return ls.all(func(l): return not l.visible))
+	var sa: Dictionary = w.anchors.get("sirrine_stadium", {})
+	var s_ents := ["restroom_entry", "stand_entry_1_0", "stand_entry_-1_0", "entrance"].filter(func(k): return sa.has(k))
+	# Furman: uplights are spots, the carillon joins the noon bells; the ruin on Paris Mountain's summit facing the bridge
+	var fb: Array = w.hero_lights.get("furman_bell_tower", [])
+	var spots: bool = not fb.is_empty() and fb.all(func(l): return l is SpotLight3D)
+	var bell: bool = w.bells.any(func(b): return Vector2(b.x, b.z).distance_to(w.landmarks_xz.get("furman_bell_tower", Vector2.INF)) < 3.0)
+	var rn: Node3D = w.landmarks.get("paris_mountain_fire_tower_ruin")
+	var ru: String = "at (%.1f, %.1f) y %.2f heading %.1f (%s)" % [rn.position.x, rn.position.z, rn.position.y, fposmod(-rad_to_deg(rn.rotation.y), 360.0),
+		"placed from code" if w.stats.has("fire_tower_ruin") else "landmarks.json"] if rn else "missing"
+	var rfw: Vector3 = -rn.global_transform.basis.z if rn else Vector3.ZERO
+	var to_b: Vector2 = -Vector2(rn.position.x, rn.position.z).normalized() if rn else Vector2.ZERO
+	var summit_ok := false
+	if rn:
+		summit_ok = true
+		for k in 16:
+			var q: Vector2 = Vector2(rn.position.x, rn.position.z) + Vector2.from_angle(k * TAU / 16.0) * 200.0
+			summit_ok = summit_ok and w.terrain.height(q.x, q.y) < w.terrain.height(rn.position.x, rn.position.z)
+	print("heroes: %s; Sirrine floods Friday night=%s Tuesday night=%s; Hyatt lit at night=%s; all off by day=%s; Sirrine anchors %s; Hampton water tower %s; Furman uplights spots=%s carillon bell=%s; ruin %s front.bridge=%.3f summit=%s viewpoint=%s" % [
+		hero, fl[0], fl[1], hy_on, off, s_ents, w.stats.get("hampton_water_tower", "-"), spots, bell, ru, Vector2(rfw.x, rfw.z).dot(to_b), summit_ok,
+		w.anchors.get("paris_mountain_fire_tower_ruin", {}).has("viewpoint")])
+	hero_bad += int(not spots or not bell or rn == null or Vector2(rfw.x, rfw.z).dot(to_b) < 0.999 or not summit_ok or not w.anchors.get("paris_mountain_fire_tower_ruin", {}).has("viewpoint"))
+	hero_bad += int(not fl[0] or fl[1] or not hy_on or not off or s_ents.size() != 4 or not str(w.stats.get("hampton_water_tower", "")).begins_with("kept"))
+	bad += hero_bad
+	# trolley stops (Codex vehicles/trolley_stop): world.place_trolley_stops(trolley) with a stand-in trolley whose one
+	# stop is 5 m right of downtown Main St's centre line (crowd/trolley.gd's kerb): the sign moves to Main St's kerb
+	# (half width + 0.6 m), faces the road, both LODs, a post collider, its lantern in the lamp pool
+	var mock := GDScript.new()
+	mock.source_code = "extends Node\nvar pts := []\nfunc stop_points() -> Array:\n\treturn pts\n"
+	mock.reload()
+	var tro := Node.new()
+	tro.set_script(mock)
+	var mp: Array = w._passes.filter(func(P): return P[0] == "main_st" and P[2] is PackedFloat32Array).front()
+	var ml: PackedVector2Array = mp[1][0]
+	var mhw: float = mp[2][0] * 0.5
+	var mf := (ml[1] - ml[0]).normalized()
+	var mc := (ml[0] + ml[1]) / 2.0
+	var mr: Vector2 = load("res://crowd/geo.gd").right(mf)
+	tro.pts = [[mc + mr * 5.0, mf, "Check Stop"]]
+	var pooled0: int = w.lamp_grid.values().reduce(func(a, v): return a + v.size(), 0)
+	w.place_trolley_stops(tro)
+	var ts: Array = w.trolley_stops
+	var tn: Node3D = ts[0][0] if ts else null
+	var tok := false
+	if tn:
+		var toff: float = Vector2(tn.position.x, tn.position.z).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(tn.position.x, tn.position.z), ml[0], ml[1]))
+		var fw3: Vector3 = -tn.transform.basis.z
+		var lods: Array = tn.get_children().filter(func(c): return c is Node3D and not c is StaticBody3D)
+		tok = absf(toff - (mhw + 0.6)) < 0.05 and Vector2(fw3.x, fw3.z).dot(-mr) > 0.99 and lods.size() == 2 and tn.find_children("*", "CollisionShape3D", true, false).size() >= 1 \
+			and lods[1].find_children("*", "GeometryInstance3D", true, false).all(func(m): return m.visibility_range_begin == 60.0) \
+			and w.lamp_grid.values().reduce(func(a, v): return a + v.size(), 0) == pooled0 + 1
+		print("trolley stop: %s at %.2f m from Main St's centre line (kerb %.2f), faces the road, LODs %d, lantern pooled; ok=%s" % [tn.name, toff, mhw + 0.6, lods.size(), tok])
+	bad += int(not tok)
+	for e in ts:
+		e[0].free()
+	w.trolley_stops.clear()
+	tro.free()
+	# The Paperclip (SRT Green Line switchbacks out of the Reedy valley; SRA counter site): the trail polyline within 400 m
+	# of the counter climbs >= 20 m on the terrain, the ribbon's triangles lie on it (centroids within 0.5 m of the
+	# terrain + Y.trail: no bridging or burying across the hairpins), and the painted mile codes continue up it
+	var pc := Vector2(1750.9, -651.3)  # lon -82.381985, lat 34.851319 (data/geo/trail_counters.geojson)
+	for cs2 in w.counter_sites:
+		if str(cs2.name).contains("Paperclip"):
+			pc = Vector2(cs2.xz[0], cs2.xz[1])
+	w.stream([pc], -1)
+	var lo := INF
+	var hi := -INF
+	for P in w._passes.filter(func(P): return P[0] == "trail"):
+		for line: PackedVector2Array in P[1]:
+			for q in line:
+				if q.distance_to(pc) < 400.0:
+					lo = minf(lo, w.terrain.height(q.x, q.y))
+					hi = maxf(hi, w.terrain.height(q.x, q.y))
+	var worst_pc := 0.0
+	var worst_at := Vector3.ZERO  # x, two edge lengths, z
+	var ntri := 0
+	for g in w.find_children("trail_*", "MeshInstance3D", true, false):
+		if not g.get_parent().name.begins_with("tile_"):
+			continue
+		var f := _faces(g.mesh)
+		for i in range(0, f.size(), 3):
+			var cc: Vector3 = (f[i] + f[i + 1] + f[i + 2]) / 3.0
+			if Vector2(cc.x, cc.z).distance_to(pc) < 400.0:
+				ntri += 1
+				var off_pc := absf(cc.y - w.surface_y(Vector2(cc.x, cc.z), true) - w.Y.trail)
+				if off_pc > worst_pc:
+					worst_pc = off_pc
+					worst_at = Vector3(cc.x, (f[i] - f[i + 1]).length() + (f[i + 1] - f[i + 2]).length(), cc.z)
+	var codes_pc: Array = w.painted.filter(func(e): return e[0].distance_to(pc) < 400.0).map(func(e): return e[2])
+	print("paperclip at %s: trail climbs %.1f m within 400 m, %d ribbon triangles, worst centroid off the terrain %.3f m (at %s), painted codes %s" % [pc.snappedf(0.1), hi - lo, ntri, worst_pc, worst_at.snappedf(0.1), codes_pc])
+	bad += int(hi - lo < 20.0 or ntri < 100 or worst_pc > 0.5 or codes_pc.is_empty())
 	# the runway ribbon at KGMU: stream the tiles there (the bridge's stream out)
 	var kg2: Vector2 = w.landmarks_xz.kgmu_downtown_airport
 	w.stream([kg2], -1)
