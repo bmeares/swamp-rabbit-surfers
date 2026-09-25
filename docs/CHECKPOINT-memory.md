@@ -96,7 +96,44 @@ processes; check_net.sh backs up / restores the save in that dir.
   follow at ~8 ms a frame. Plane flights at speed may see tiles arrive late at 900 m (High).
 - The far-field terrain is not season-tinted and not textured (beyond 3-4 km, in fog).
 - main.gd still keeps world.json (now 4.5 MB, ~55 MB parsed) for the map, crowd and swim.
-- New Codex pngs import lossless until `tools/check_assets.sh` (or `python3 tools/texture_imports.py` + an import)
-  runs; project.godot `[importer_defaults]` (texture compress/mode=2, mipmaps) would make it the default, but that
-  file belongs to another agent this round.
+- New Codex pngs import with project.godot `[importer_defaults]` (VRAM compressed, mipmaps, size limit 2048) until
+  `tools/check_assets.sh` (or `python3 tools/texture_imports.py` + an import) gives them their class cap.
 - `game/data/buildings.json` (26 MB) is a new generated file with the same status as world.json.
+
+## Texture caps (2026-09-25, DESIGN "Art direction": 1080p target, no 4K anywhere)
+
+VRAM compression + mipmaps made every 4K map a 22 MB .ctex in each of two formats; the pack went 1.08 -> 3.14 GB.
+`tools/texture_imports.py` now sets `process/size_limit` on every 3D png (never 0):
+
+| class | cap | files |
+|---|---|---|
+| `assets/v2/landmarks/*` (hero landmarks) | 2048 | 55 |
+| buildings, props, vehicles, npc, rider, wildlife, roads, foliage (atlases included) | 1024 | 457 (+ 36 landmark block atlases, 3 moon maps) |
+| uniform-block atlases (2K source -> quarter) | 512 | 117 |
+| flat maps (constant ORM, flat normals) | 256 | 46 |
+| `sky/stars.png` (4096x2048 equirect) | 2048 (-> 2048x1024) | 1 |
+| `sky/moon_*` | 1024, compression left as is (env shader) | 3 |
+
+The 36 4K landmark ORM atlases made of uniform 4x4 blocks stay at their lossless quarter size, 1024: 512 would average
+neighbouring cells. Vista (1600 px, menu backdrop) and pipeline probes (2K, check only) are untouched.
+project.godot `[importer_defaults]` texture adds `process/size_limit: 2048` so a new png never imports at 4K.
+
+Both variants stay imported (`import_etc2_astc=true`): Godot packs only the platform's one. Checked: a Linux
+`--export-pack` holds 711 `.s3tc.ctex` and 0 `.etc2.ctex`; the Android APK 711 `.etc2.ctex` and 0 `.s3tc.ctex`.
+
+| | before | after |
+|---|---|---|
+| `.godot/imported` ctex, s3tc (711 live files) | 2,779 MB | **639 MB** (largest 5.6 MB) |
+| `.godot/imported` ctex, etc2 (711) | 2,779 MB | **639 MB** |
+| Linux pack (`tools/build_release.sh linux`) | 3,144 MB | **1,002 MB** |
+| Android APK (`tools/build_release.sh android`) | 3,149 MB | **1,008 MB** |
+| High: `check_world.gd` peak RSS (static / resident in-check) | 2,684 MB | **1,412 MB** (1,085 / 1,327 MB) PASS |
+| Mobile: `check_world.gd -- --mobile` peak RSS (static / resident) | 1,105 MB | **934 MB** (626 / 935 MB) PASS |
+
+Pack now: textures 639 MB, scenes 241 MB, audio 44 MB, data 68 MB.
+
+`world_builder._mob` (the mobile tier's runtime 1024 cut): still needed for the 55 hero landmark maps (2K, one mip
+dropped), nothing else is above 1024 now. But its loop starts at `lv := 1`, so every map >= 1024 px, the 1024-capped
+ones included, is cut one mip to 512 on the mobile tier, with a `get_image()` readback each. Suggested (world_builder
+owner): return `t` when both sides are `<= MOB_MAX` (and start `lv` at 0), so only the landmark 2K maps are touched;
+the mobile memory above includes the extra 512 cut, so expect it a little higher after that fix (well under 1200).
