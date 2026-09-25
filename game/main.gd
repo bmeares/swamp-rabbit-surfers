@@ -31,6 +31,7 @@ const ENV = preload("res://world/env.gd")
 const MAP = preload("res://ui/map_screen.gd")
 const CONTENT = preload("res://content/content.gd")
 const MENUS = preload("res://ui/menus.gd")
+const HUD = preload("res://ui/hud.gd")    # themed HUD + touch controls (it reads save / msg / hud_prompt)
 const STARTER_BUCKS = 20  # new game: enough for a first coffee
 const PLANE_RADIUS = 8.0  # F within this of a parked plane gets in
 
@@ -65,6 +66,7 @@ var hud: Label
 var shop: VBoxContainer
 var menu: Control
 var msg := ""
+var hud_prompt := ""                    # this frame's prompt / status lines for ui/hud.gd (the `hud` Label is data only)
 var env: Node3D                         # world/env.gd (sun + WorldEnvironment + quality)
 var map: Control                        # ui/map_screen.gd
 var planes: Array[Node3D] = []          # parked planes on the KGMU apron (client-side props)
@@ -896,43 +898,15 @@ func _hud():
 	ride_tag.text = "Passenger (trishaw, F)"
 	ride_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	ride_tag.position = passenger + Vector3.UP * 2.6
+	CONTENT.style_tag(ride_tag)  # the passenger tag in the theme (content.gd)
 	add_child(ride_tag)
 	arrow = Polygon2D.new()
 	arrow.polygon = PackedVector2Array([Vector2(0, -28), Vector2(18, 18), Vector2(0, 8), Vector2(-18, 18)])
 	arrow.color = Color("#DFA63D")
 	arrow.position = Vector2(640, 70)
 	ui.add_child(arrow)
-	if DisplayServer.is_touchscreen_available():
-		var ph := Button.new()
-		ph.text = "Use"
-		ph.custom_minimum_size = Vector2(120, 120)
-		ph.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-		ph.position += Vector2(-300, -160)
-		ph.button_down.connect(func(): Input.action_press("use"))
-		ph.button_up.connect(func(): Input.action_release("use"))
-		ui.add_child(ph)
-		for t in [["Sprint", "sprint", Vector2(-300, -300)], ["Jump", "jump", Vector2(-160, -300)], ["Map", "map", Vector2(-160, -440)]]:
-			var tb := Button.new()
-			tb.text = t[0]
-			tb.custom_minimum_size = Vector2(120, 120)
-			tb.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-			tb.position += t[2]
-			tb.button_down.connect(func(): Input.action_press(t[1]))
-			tb.button_up.connect(func(): Input.action_release(t[1]))
-			ui.add_child(tb)
-		var stick := Stick.new()
-		stick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-		stick.position += Vector2(40, -260)
-		stick.size = Vector2(220, 220)
-		ui.add_child(stick)
-		var mode := Button.new()
-		mode.text = "Mode"
-		mode.custom_minimum_size = Vector2(120, 120)
-		mode.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-		mode.position += Vector2(-160, -160)
-		mode.button_down.connect(func(): Input.action_press("cycle_mode"))
-		mode.button_up.connect(func(): Input.action_release("cycle_mode"))
-		ui.add_child(mode)
+	hud.visible = false  # ui/hud.gd draws the HUD (and the touch controls on phones)
+	add_child(HUD.new(self))
 
 func _process(_dt: float):
 	if check and not dedicated and me() and multiplayer.get_peers().size() + 1 == 2 and "bucks" in save and msg != "":
@@ -954,10 +928,14 @@ func _process(_dt: float):
 		save_time()
 	if Input.is_action_just_pressed("pause"):
 		menus.toggle_pause()
-	hud.get_parent().visible = p != null and menus.title_ui == null
-	if Input.is_action_just_pressed("map"):
+	var ix := get_node_or_null("/root/Interact")
+	var photo: bool = ix != null and ix.get("explore") != null and ix.explore.photo != null and ix.explore.photo.active
+	hud.get_parent().visible = p != null and menus.title_ui == null and not photo
+	if Input.is_action_just_pressed("map") and not photo:
 		map.visible = not map.visible
-	if p and Input.is_action_just_pressed("use") and _plane_use(p):
+	if p and photo:
+		pass  # photo mode owns F (and M) while it is up
+	elif p and Input.is_action_just_pressed("use") and _plane_use(p):
 		pass
 	elif p and Input.is_action_just_pressed("use") and not get_node("World").near_kiosk(p.global_position).is_empty():
 		map.open_at(get_node("World").near_kiosk(p.global_position)[1])  # trailhead kiosk: the trail map, centred here
@@ -1001,6 +979,7 @@ func _process(_dt: float):
 			bl.m.queue_free()
 			bl.ring.queue_free()
 			balls.erase(bl)
+	hud_prompt = extra
 	hud.text = "Rabbit Bucks: %d   Mode: %s\n%s%s" % [save.bucks, p.mode if p else "-", msg, extra]
 	if ride_npc:  # aboard: pelvis on the trishaw `seat` (female sit hip 0.5452 m), else waiting on the trail
 		var rp: Node = players.get_node_or_null(str(ride_host)) if ride_host else null  # any peer's trishaw, not just mine
@@ -1025,20 +1004,3 @@ func _process(_dt: float):
 				break
 	for b in shop.get_children():
 		b.disabled = b.name in save.owned or (b.name == "ebike" and "bike" not in save.owned)
-
-# On-screen joystick feeding the same input actions as keyboard/gamepad.
-# ponytail: one touch at a time (emulated mouse); switch to InputEventScreenTouch indices for multitouch.
-class Stick extends Control:
-	var knob := Vector2.ZERO
-	func _gui_input(e):
-		if e is InputEventMouseButton and not e.pressed:
-			knob = Vector2.ZERO
-		elif e is InputEventMouseButton or (e is InputEventMouseMotion and e.button_mask):
-			knob = ((e.position - size / 2) / (size.x / 2)).limit_length(1.0)
-		for a in [["move_right", knob.x], ["move_left", -knob.x], ["move_back", knob.y], ["move_forward", -knob.y]]:
-			if a[1] > 0.1: Input.action_press(a[0], a[1])
-			else: Input.action_release(a[0])
-		queue_redraw()
-	func _draw():
-		draw_circle(size / 2, size.x / 2, Color(1, 1, 1, 0.2))
-		draw_circle(size / 2 + knob * size.x / 2, size.x / 6, Color(1, 1, 1, 0.6))

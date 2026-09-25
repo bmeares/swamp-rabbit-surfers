@@ -11,7 +11,7 @@ const INK := Color(0.07, 0.045, 0.03)       # warm near-black brown: scrims, pan
 const FRAUNCES := "res://ui/fonts/fraunces/Fraunces.ttf"          # OFL, variable: opsz wght SOFT WONK
 const SOURCE_SANS := "res://ui/fonts/sourcesans3/SourceSans3.ttf"  # OFL, variable: wght
 const TIME_PRESETS := ["Sunrise", "Noon", "Sunset", "Midnight"]
-const CONTROLS := "Move W A S D / left stick     Sprint Shift / L3     Jump Space / A\nUse F / X: talk, eat, bus, BCycle, hammock, elevator, planes\nMap M / Back     Quests J / D-pad up     Photo P / R3\nSwitch wheels Tab / Y     Bell B     Paraglider G (falling)     Three Parks Loop R\nBike Taxi C / D-pad down     Co-op chat T, quick phrases 1-5\nPause Esc / Start"
+const CONTROLS := "Move W A S D / left stick     Sprint Shift / L3     Jump Space / A\nUse F / X: talk, eat, bus, BCycle, hammock, elevator, planes\nMap M / Back     Quests J / D-pad up     Photo P / R3, Enter saves a postcard     Sit F on any seat, then wait     Journal and Postcards in this menu\nSwitch wheels Tab / Y     Bell B     Paraglider G (falling)     Three Parks Loop R\nBike Taxi C / D-pad down     Co-op chat T, quick phrases 1-5\nPause Esc / Start"
 
 var main: Node
 var title_ui: Control
@@ -33,6 +33,7 @@ func vista_pose(frame: Transform3D) -> Transform3D:
 	var at: Vector3 = frame * Vector3(c.position_m[0], c.position_m[1], c.position_m[2])
 	var look: Vector3 = frame * Vector3(c.look_at_m[0], c.look_at_m[1], c.look_at_m[2])
 	return Transform3D(Basis.looking_at(look - at, Vector3.UP), at)
+signal pause_opened(column: VBoxContainer)  # explore / photo mode hook the pause column here instead of polling
 var slider: HSlider
 var freeze: CheckButton
 var season_pick: OptionButton
@@ -491,6 +492,17 @@ func open_pause():
 	v.add_child(_label("Paused", "Heading"))  # weather.gd slots its forecast line in at index 1
 	v.add_child(_rule(260))
 	v.add_child(_button("Resume", close_pause))
+	# the exploration pages (interact/explore.gd): real themed buttons in the column; explore's own link row is dropped
+	var ix := get_node_or_null("/root/Interact")
+	var ex = ix.get("explore") if ix else null
+	if ex is Node and ex.has_method("open_page"):
+		for k in ["Journal", "Postcards"]:
+			var b := _button(k, func(): ex.open_page(k))
+			b.name = k + "Button"
+			if ex.has_method("_count") and ex.main != null:
+				b.text = "%s   %s" % [k, ex._count(k)]
+			v.add_child(b)
+		v.child_entered_tree.connect(func(n): if n.name == "ExploreLinks": n.queue_free())
 	v.add_child(_settings(true))
 	v.add_child(_label("Wardrobe"))
 	v.add_child(_outfits())
@@ -504,6 +516,7 @@ func open_pause():
 	sc.add_child(v)
 	panel.add_child(sc)
 	pause_ui.add_child(panel)
+	pause_opened.emit(v)
 	add_child(pause_ui)
 	v.get_node("Resume").grab_focus()
 	main.save_time()

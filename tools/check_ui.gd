@@ -116,36 +116,59 @@ func _initialize():
 	await frames(70)
 	var p: Node3D = main.me()
 	ok("continue", p != null and main.menus.title_ui == null and not main.menus.has_node("Loading"), "rider spawned=%s title gone=%s" % [p != null, main.menus.title_ui == null])
+	# HUD (ui/hud.gd): themed card with the bucks, place, a toast for msg, rounded 1 px bordered pills; the menus
+	# theme merged into the default theme (an unthemed Button draws the house style); the legacy label hidden
+	var hud: CanvasLayer = main.get_node_or_null("HUD")
+	main.msg = "HUD toast check"
+	await frames(3)
+	var csb: StyleBoxFlat = hud.card.get_theme_stylebox("panel") if hud else null
+	var tsb: StyleBoxFlat = hud.toast.get_theme_stylebox("panel") if hud else null
+	var plain := Button.new()
+	main.add_child(plain)
+	var psb = plain.get_theme_stylebox("normal")
+	plain.free()
+	ok("hud", hud != null and hud.visible and hud.bucks_l.text == str(main.save.bucks) and hud.toast.visible and hud.toast_l.text == "HUD toast check"
+		and csb.corner_radius_top_left >= 8 and csb.border_width_top == 1 and csb.shadow_size > 0 and tsb.corner_radius_top_left >= 12
+		and psb is StyleBoxFlat and psb.corner_radius_top_left == 4 and not main.hud.visible and hud.place_l.text != ""
+		and hud.prompt_words("Photo op! Press F / X / Use") == "Photo op!" and hud.prompt_words("F: fast travel") == "Fast travel",
+		"bucks '%s', place '%s', toast '%s', card radius %d border %d shadow %d; unthemed Button radius %s; legacy label hidden=%s" % [
+		hud.bucks_l.text if hud else "-", hud.place_l.text if hud else "-", hud.toast_l.text if hud else "-", csb.corner_radius_top_left if csb else -1,
+		csb.border_width_top if csb else -1, csb.shadow_size if csb else -1, psb.corner_radius_top_left if psb is StyleBoxFlat else "-", not main.hud.visible])
 	await tap("pause")
 	var pu: Control = main.menus.pause_ui
 	var pitems: Array = pu.find_children("*", "Button", true, false).filter(func(b): return b.get_class() == "Button").map(func(b): return b.text) if pu else []
 	pu.find_child("Controls", true, false).pressed.emit()
 	var ctl: Array = pu.find_children("*", "Label", true, false).filter(func(l): return l.text == main.menus.CONTROLS and l.is_visible_in_tree())
-	ok("pause", paused and pu != null and pitems == ["Resume", "Sunrise", "Noon", "Sunset", "Midnight", "Controls", "Quit to title"] and ctl.size() == 1
+	var pnames: Array = pitems.map(func(t): return t.get_slice("   ", 0))  # "Journal   0 / 11" -> "Journal"
+	ok("pause", paused and pu != null and pnames == ["Resume", "Journal", "Postcards", "Sunrise", "Noon", "Sunset", "Midnight", "Controls", "Quit to title"] and ctl.size() == 1
+		and main.menus.CONTROLS.contains("Photo P / R3, Enter saves a postcard") and main.menus.CONTROLS.contains("Sit F on any seat")
 		and main.menus.CONTROLS.contains("Bike Taxi C / D-pad down") and main.menus.CONTROLS.contains("Co-op chat T") and main.menus.freeze.text == "Freeze the clock"
 		and main.menus.slider.value == snappedf(main.env.hour, 0.25) and pu.get_viewport().gui_get_focus_owner() != null and pu.get_viewport().gui_get_focus_owner().text == "Resume",
 		"paused=%s items %s, Controls label shown %d, slider at %.2f h (clock %.3f h, 0.25 h steps), focus %s" % [paused, pitems, ctl.size(), main.menus.slider.value, main.env.hour, pu.get_viewport().gui_get_focus_owner().text if pu.get_viewport().gui_get_focus_owner() else "-"])
-	# explore (docs/CHECKPOINT-explore.md): JOURNAL / POSTCARDS small-caps links above Resume open their pages beside the
-	# column in the menus' fonts; each photo mode key is bound once
+	# explore (docs/CHECKPOINT-explore.md): Journal / Postcards are themed Buttons in the pause column under Resume (menus.gd;
+	# explore's old link row is dropped) and open their pages beside the column; each photo mode key is bound once
 	await process_frame
 	var erow: Node = pu.find_child("ExploreLinks", true, false)
-	var elinks: Array = erow.get_children().filter(func(n): return n is LinkButton) if erow else []
+	var elinks: Array = [pu.find_child("JournalButton", true, false), pu.find_child("PostcardsButton", true, false)].filter(func(b): return b is Button)
 	var ex: Node = root.get_node("Interact").explore
-	var jpage: Control = ex.open_page("Journal") if elinks.size() == 2 else null
+	if elinks.size() == 2: elinks[0].pressed.emit()
+	var jpage: Control = ex.page if elinks.size() == 2 else null
 	await process_frame
 	var jhead: Array = jpage.find_children("*", "Label", true, false).filter(func(l): return l.theme_type_variation == "Heading" and l.text == "Journal") if jpage else []
 	var jok: bool = jpage != null and jpage.get_parent() == pu and jhead.size() == 1 and jhead[0].get_theme_font("font").base_font.resource_path == main.menus.FRAUNCES \
 		and jpage.find_child("Progress", true, false).text.ends_with(" / 11") and jpage.find_child("SpotsProgress", true, false).text.ends_with(" / 8")
-	ex.open_page("Journal")  # the link again closes it
-	var ppage: Control = ex.open_page("Postcards") if elinks.size() == 2 else null
+	ex.open_page("Journal")  # the button again closes it
+	if elinks.size() == 2: elinks[1].pressed.emit()
+	var ppage: Control = ex.page if elinks.size() == 2 else null
 	await process_frame
 	var pok: bool = ppage != null and ppage.find_child("Grid", true, false) is GridContainer and ppage.find_child("Frames", true, false).text.begins_with("FRAMES ")
 	ex.open_page("Postcards")
-	ok("explore", elinks.size() == 2 and elinks[0].text.begins_with("JOURNAL") and elinks[1].text.begins_with("POSTCARDS") and erow.get_index() < pu.find_child("Resume", true, false).get_index()
+	ok("explore", elinks.size() == 2 and elinks[0].text.begins_with("Journal") and elinks[1].text.begins_with("Postcards") and erow == null
+		and elinks[0].get_index() == pu.find_child("Resume", true, false).get_index() + 1 and elinks[0].get_theme_stylebox("focus").border_width_left == 3
 		and elinks[0].get_theme_font("font").base_font.resource_path == main.menus.SOURCE_SANS and jok and pok
 		and keys.get(KEY_P, []) == ["photo"] and keys.get(KEY_ENTER, []) == ["photo_save"] and keys.get(KEY_V, []) == ["photo_grade"] and keys.get(KEY_N, []) == ["photo_frame"]
 		and keys.get(KEY_H, []) == ["photo_grid"] and keys.get(KEY_X, []) == ["photo_zoom_in"] and keys.get(KEY_Z, []) == ["photo_zoom_out"],
-		"links %s above Resume; Journal page in Fraunces=%s; Postcards page=%s; P %s, Enter %s, V %s, N %s, H %s, X %s, Z %s" % [elinks.map(func(b): return b.text), jok, pok,
+		"buttons %s under Resume (link row gone=%s); Journal page in Fraunces=%s; Postcards page=%s; P %s, Enter %s, V %s, N %s, H %s, X %s, Z %s" % [elinks.map(func(b): return b.text), erow == null, jok, pok,
 		keys.get(KEY_P, []), keys.get(KEY_ENTER, []), keys.get(KEY_V, []), keys.get(KEY_N, []), keys.get(KEY_H, []), keys.get(KEY_X, []), keys.get(KEY_Z, [])])
 	main.menus.pause_ui.find_child("Midnight", true, false).pressed.emit()
 	main.menus.freeze.button_pressed = true

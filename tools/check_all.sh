@@ -26,6 +26,7 @@ run assets tools/check_assets.sh
 run world g -s ../tools/check_world.gd
 run world_mobile g -s ../tools/check_world.gd -- --mobile  # the mobile tier's memory budget (docs/CHECKPOINT-memory.md)
 run player g -s ../tools/check_player.gd
+run camera g --fixed-fps 60 -s ../tools/check_camera.gd -- --cam  # third-person rig + touch joystick (docs/CHECKPOINT-mobile.md)
 run movement g --fixed-fps 60 -s ../tools/check_movement.gd
 run rider g -s ../tools/check_rider.gd
 run economy g --fixed-fps 60 -s ../tools/check_economy.gd

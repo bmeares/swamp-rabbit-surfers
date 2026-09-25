@@ -42,6 +42,17 @@ const JETPACK_ROOT = Vector3(0, 1.12, 0.20)  # Codex: jetpack root in rider rest
 const WHEEL_R = {"wheel_front": 0.34, "wheel_rear": 0.34, "wheel_L": 0.30, "wheel_R": 0.30}  # radius m (Codex)
 const GRAVITY = 9.8
 const SEAT_HIP = 0.58       # rider sit clip: pelvis above the rider root (Codex, as the plane seat)
+# Third-person rider camera (all tiers): pivot at hip height + 1.4 m, orbit distance by mode, pitch -25..+55 deg
+# (default +12, looking slightly down), FOV 65, a slight lead in the move direction, one spring-arm ray per physics
+# frame (terrain, buildings), never under the ground. Look: touch drag (ui/touch_controls.gd), right mouse drag, right stick.
+const TOUCH = preload("res://ui/touch_controls.gd")
+const CAM_HIP := 0.95
+const CAM_LIFT := 1.4
+const CAM_DIST := {"walk": 4.5, "jetpack": 4.5, "skates": 4.5, "bike": 6.0, "ebike": 6.0, "trishaw": 6.0, "plane": 9.0}
+const CAM_PITCH_MIN := -25.0
+const CAM_PITCH_MAX := 55.0
+const CAM_PITCH0 := 12.0
+const CAM_FOV := 65.0
 static var _trishaw_seat = null
 
 # Codex trishaw.glb `seat` empty (0111): passenger pelvis centred over the cushion, trishaw-local metres.
@@ -73,6 +84,18 @@ var speed := 0.0            # synced so remote riders animate
 var throttle := 0.0         # synced: pedal vs coast
 var allowed: Array = ["walk"]  # set by main from the save; debug builds may cycle everything
 var cam: Camera3D
+var cam_xf := Transform3D()           # the camera pose, computed even headless (tools/check_camera.gd)
+var cam_pivot := Vector3.ZERO
+var cam_yaw := 0.0                    # look offset from the rider's heading, rad
+var cam_pitch := deg_to_rad(CAM_PITCH0)
+var cam_fov := CAM_FOV
+var _cam_heading := 0.0
+var _cam_dist := 4.5
+var _cam_arm := 4.5
+var _cam_fresh := true
+var _look_idle := 0.0
+var _mouse_look := Vector2.ZERO
+var _terrain: Node
 var visual: Node3D
 var rider_anim: AnimationPlayer
 var rider_skel: Skeleton3D
@@ -117,11 +140,16 @@ func _ready():
 	_build_visual()
 	if is_multiplayer_authority() or multiplayer.is_server():
 		add_to_group("collide_focus")  # world streams tile colliders around these
-	if is_multiplayer_authority() and not DisplayServer.get_name() == "headless":
+	if is_multiplayer_authority() and (not DisplayServer.get_name() == "headless" or "--cam" in OS.get_cmdline_user_args()):
 		cam = Camera3D.new()
 		cam.top_level = true
 		cam.far = 3000
+		cam.fov = CAM_FOV
 		add_child(cam)
+		# The cause of the "glued to the feet" view: world/terrain.gd adds a non-current proxy Camera3D (Terrain3D
+		# collision streaming) that sits AT the rider's feet, and it was the first camera in the tree. This camera
+		# was never made current, so once the title camera went away the viewport fell back to the proxy.
+		cam.make_current()
 
 func _build_visual():
 	if visual:
@@ -258,13 +286,70 @@ func _drive(dt):
 	move_and_slide()
 	if is_on_floor() and velocity.y < 0:
 		velocity.y = 0
-	_follow_cam(dt, Vector3(0, 3.0, 7.0))
+	_follow_cam(dt)
 
-func _follow_cam(dt: float, off: Vector3):
+func _unhandled_input(e: InputEvent):
+	if not is_multiplayer_authority():
+		return
+	# right mouse drag looks around (desktop); touch drags come through TOUCH.look, so emulated mouse motion is ignored
+	if e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_RIGHT) and e.device != InputEvent.DEVICE_ID_EMULATION:
+		_mouse_look += e.relative
+
+# `off` (legacy callers: glide, swim) only sets the orbit distance; the rig is the same everywhere.
+func _follow_cam(dt: float, off := Vector3.ZERO):
+	var dist: float = CAM_DIST.get(mode, 4.5) if off == Vector3.ZERO else clampf(off.length() * 0.75, 3.5, 12.0)
+	var look := TOUCH.take_look() * Vector2(0.0055, 0.0045) + _mouse_look * Vector2(0.005, 0.004)
+	_mouse_look = Vector2.ZERO
+	if mode != "plane":  # the plane's pitch uses the right stick
+		look += Vector2(Input.get_axis("look_left", "look_right") * 2.4, Input.get_axis("look_up", "look_down") * 1.6) * dt
+	if look != Vector2.ZERO:
+		_look_idle = 0.0
+		cam_yaw = wrapf(cam_yaw - look.x, -PI, PI)
+		cam_pitch = clampf(cam_pitch + look.y, deg_to_rad(CAM_PITCH_MIN), deg_to_rad(CAM_PITCH_MAX))
+	else:
+		_look_idle += dt
+		if _look_idle > 1.5 and absf(speed) > 1.0:  # recentre behind the rider once moving again
+			var r := clampf(dt * 1.6, 0.0, 1.0)
+			cam_yaw = lerp_angle(cam_yaw, 0.0, r)
+			cam_pitch = lerpf(cam_pitch, deg_to_rad(CAM_PITCH0), r)
+	var hv := Vector3(velocity.x, 0.0, velocity.z)
+	var want_pivot := global_position + Vector3.UP * (CAM_HIP + CAM_LIFT) + hv.limit_length(12.0) * 0.1
+	if mode == "plane":
+		want_pivot = global_position + Vector3.UP * 2.2
+	var k := clampf(dt * 10.0, 0.0, 1.0)
+	if _cam_fresh:
+		cam_pivot = want_pivot
+		_cam_heading = rotation.y + cam_yaw
+		_cam_dist = dist
+		_cam_arm = dist
+		_cam_fresh = false
+	cam_pivot = cam_pivot.lerp(want_pivot, k)
+	_cam_heading = lerp_angle(_cam_heading, rotation.y + cam_yaw, clampf(dt * 6.0, 0.0, 1.0))
+	_cam_dist = lerpf(_cam_dist, dist, clampf(dt * 3.0, 0.0, 1.0))
+	var dir := Basis(Vector3.UP, _cam_heading) * Vector3(0.0, sin(cam_pitch), cos(cam_pitch))
+	# spring arm: one ray pivot -> camera; stop 0.3 m short of what it hits; snap in, ease back out
+	var arm := _cam_dist
+	if is_inside_tree():
+		var q := PhysicsRayQueryParameters3D.create(cam_pivot, cam_pivot + dir * (_cam_dist + 0.3))
+		q.exclude = [get_rid()]
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if hit:
+			arm = maxf(0.5, cam_pivot.distance_to(hit.position) - 0.3)
+	_cam_arm = arm if arm < _cam_arm else lerpf(_cam_arm, arm, clampf(dt * 4.0, 0.0, 1.0))
+	var at := cam_pivot + dir * _cam_arm
+	if _terrain == null and get_parent() and get_parent().get_parent():
+		var w := get_parent().get_parent().get_node_or_null("World")
+		_terrain = w.get("terrain") if w else null
+	if _terrain and _terrain.has_method("height"):  # streamed terrain colliders can lag: never under the surface
+		at.y = maxf(at.y, _terrain.height(at.x, at.z) + 0.35)
+	if (cam_pivot - at).length() > 0.01:
+		cam_xf = Transform3D(Basis.looking_at(cam_pivot - at, Vector3.UP), at)
 	if cam:
-		var want := global_position + Basis(Vector3.UP, rotation.y) * off
-		cam.global_position = cam.global_position.lerp(want, clampf(dt * 5.0, 0, 1))
-		cam.look_at(global_position + Vector3.UP * 1.2)
+		cam.global_transform = cam_xf
+		cam.fov = cam_fov
+		var vc := get_viewport().get_camera_3d()
+		if vc == null or (vc != cam and vc.get_parent() and vc.get_parent().has_method("height")):
+			cam.make_current()  # never render through the terrain's streaming proxy
 
 # Arcade flight. Throttle W/S (RT/LT), pitch Up/Down arrows (right stick), roll A/D (left stick),
 # yaw Q/E (LB/RB), gear G (B). Bank turns the plane; on the ground it taxis with roll/pitch held level.
@@ -310,7 +395,7 @@ func _fly(dt):
 		airborne = true
 	if is_on_floor():
 		floor_y = global_position.y
-	_follow_cam(dt, Vector3(0, 6.0, 18.0))
+	_follow_cam(dt)
 
 var floor_y := 0.0  # plane: height of the last ground contact, for the "airborne" test
 

@@ -137,12 +137,12 @@ func _initialize():
 		await process_frame
 		n += 1
 	t0 = main.clock
-	step("title", main.menus.title_ui != null and main.menus.title_ui.find_child("Continue", true, false).disabled, "title up, Continue disabled with no save, loading tip: %s" % tip.get_slice("\n\n", 1).left(50))
+	step("title", main.menus.title_ui != null and main.menus.title_ui.find_child("Continue", true, false).disabled, "title up, Continue disabled with no save, loading tip: %s" % tip.left(50))
 	main.menus.title_ui.find_child("NewGame", true, false).pressed.emit()
 	n = 0
 	var saw_tip := false
 	while main.me() == null and n < 900:
-		saw_tip = saw_tip or (main.menus.has_node("Loading/Tip") and main.menus.get_node("Loading/Tip").text.contains("Loading Greenville"))
+		saw_tip = saw_tip or (main.menus.has_node("Loading/Tip") and main.menus.get_node("Loading/Tip").text != "" and main.menus.has_node("Loading/Status/Text"))  # one fact line + the status line (ui/menus.gd)
 		await process_frame
 		n += 1
 	p = main.me()
