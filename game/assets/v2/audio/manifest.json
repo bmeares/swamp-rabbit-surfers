@@ -1,0 +1,1200 @@
+{
+ "bicycle_bell": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.955,
+  "lufs": -14.16,
+  "tp": -3.37,
+  "gain_db": -12.63,
+  "target": {
+   "peak": -16
+  },
+  "tonal_db": 88.7,
+  "crackle": 0.0
+ },
+ "bird_blue_jay_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.228,
+  "lufs": -9.16,
+  "tp": -2.99,
+  "gain_db": -15.01,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 28.7,
+  "crackle": 0.0
+ },
+ "bird_blue_jay_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.222,
+  "lufs": -8.44,
+  "tp": -3.27,
+  "gain_db": -14.73,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 22.5,
+  "crackle": 0.0
+ },
+ "bird_blue_jay_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.919,
+  "lufs": -10.42,
+  "tp": -3.72,
+  "gain_db": -14.28,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 26.2,
+  "crackle": 0.0
+ },
+ "bird_cardinal_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.727,
+  "lufs": -7.17,
+  "tp": -3.6,
+  "gain_db": -14.4,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 23.0,
+  "crackle": 0.0
+ },
+ "bird_cardinal_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.662,
+  "lufs": -7.96,
+  "tp": -3.55,
+  "gain_db": -14.45,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 30.8,
+  "crackle": 0.0
+ },
+ "bird_cardinal_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.187,
+  "lufs": -7.32,
+  "tp": -3.32,
+  "gain_db": -14.68,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 31.0,
+  "crackle": 0.0
+ },
+ "bird_chickadee_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.239,
+  "lufs": -5.3,
+  "tp": -3.49,
+  "gain_db": -14.51,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 68.5,
+  "crackle": 0.0
+ },
+ "bird_chickadee_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.296,
+  "lufs": -4.61,
+  "tp": -3.49,
+  "gain_db": -14.51,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 63.7,
+  "crackle": 0.0
+ },
+ "bird_chickadee_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.348,
+  "lufs": -5.71,
+  "tp": -3.46,
+  "gain_db": -14.54,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 68.1,
+  "crackle": 0.0
+ },
+ "bird_dove_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 3.681,
+  "lufs": -10.3,
+  "tp": -3.51,
+  "gain_db": -14.49,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 27.5,
+  "crackle": 0.0
+ },
+ "bird_dove_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 3.67,
+  "lufs": -9.78,
+  "tp": -3.53,
+  "gain_db": -14.47,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 28.5,
+  "crackle": 0.0
+ },
+ "bird_dove_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 3.696,
+  "lufs": -9.69,
+  "tp": -3.52,
+  "gain_db": -14.48,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 27.1,
+  "crackle": 0.0
+ },
+ "bird_mockingbird_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 2.924,
+  "lufs": -7.99,
+  "tp": -3.17,
+  "gain_db": -14.83,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 37.4,
+  "crackle": 0.0
+ },
+ "bird_mockingbird_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 2.103,
+  "lufs": -9.1,
+  "tp": -3.46,
+  "gain_db": -14.54,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 29.0,
+  "crackle": 0.0
+ },
+ "bird_mockingbird_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 3.706,
+  "lufs": -7.36,
+  "tp": -3.2,
+  "gain_db": -14.8,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 27.2,
+  "crackle": 0.0
+ },
+ "bird_robin_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.908,
+  "lufs": -9.25,
+  "tp": -3.62,
+  "gain_db": -14.38,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 34.9,
+  "crackle": 0.0
+ },
+ "bird_robin_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 2.78,
+  "lufs": -9.05,
+  "tp": -3.54,
+  "gain_db": -14.46,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 25.2,
+  "crackle": 0.0
+ },
+ "bird_robin_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.94,
+  "lufs": -8.57,
+  "tp": -3.83,
+  "gain_db": -14.17,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 26.6,
+  "crackle": 0.0
+ },
+ "bird_titmouse_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.417,
+  "lufs": -7.78,
+  "tp": -3.34,
+  "gain_db": -14.66,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 45.0,
+  "crackle": 0.0
+ },
+ "bird_titmouse_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.424,
+  "lufs": -7.19,
+  "tp": -3.4,
+  "gain_db": -14.6,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 48.8,
+  "crackle": 0.0
+ },
+ "bird_titmouse_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.695,
+  "lufs": -7.34,
+  "tp": -3.57,
+  "gain_db": -14.43,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 47.7,
+  "crackle": 0.0
+ },
+ "bird_wren_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.621,
+  "lufs": -6.94,
+  "tp": -3.31,
+  "gain_db": -14.69,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 32.7,
+  "crackle": 0.0
+ },
+ "bird_wren_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.352,
+  "lufs": -7.02,
+  "tp": -3.36,
+  "gain_db": -14.64,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 28.3,
+  "crackle": 0.0
+ },
+ "bird_wren_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.592,
+  "lufs": -6.68,
+  "tp": -3.31,
+  "gain_db": -14.69,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 35.9,
+  "crackle": 0.0
+ },
+ "breath_hard_loop": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 5.2,
+  "lufs": -18.71,
+  "tp": -3.61,
+  "gain_db": -15.29,
+  "target": {
+   "lufs": -34
+  },
+  "tonal_db": 4.7,
+  "crackle": 0.0
+ },
+ "breath_normal_loop": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 9.6,
+  "lufs": -17.34,
+  "tp": -3.7,
+  "gain_db": -22.66,
+  "target": {
+   "lufs": -40
+  },
+  "tonal_db": 3.5,
+  "crackle": 0.0
+ },
+ "bus_door": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.158,
+  "lufs": -18.89,
+  "tp": -4.23,
+  "gain_db": -19.77,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 6.3,
+  "crackle": 0.0
+ },
+ "bus_roll_loop": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 4.0,
+  "lufs": -15.08,
+  "tp": -3.66,
+  "gain_db": -20.92,
+  "target": {
+   "lufs": -36
+  },
+  "tonal_db": 3.5,
+  "crackle": 0.2
+ },
+ "chain_pedal_loop": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.5,
+  "lufs": -13.26,
+  "tp": -4.02,
+  "gain_db": -21.74,
+  "target": {
+   "lufs": -35
+  },
+  "tonal_db": 6.0,
+  "crackle": 0.0
+ },
+ "church_bell": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 8.98,
+  "lufs": -20.02,
+  "tp": -3.65,
+  "gain_db": -8.35,
+  "target": {
+   "peak": -12
+  },
+  "tonal_db": 42.1,
+  "crackle": 1.2
+ },
+ "church_bell_noon": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 59.28,
+  "lufs": -17.7,
+  "tp": -3.61,
+  "gain_db": -6.39,
+  "target": {
+   "peak": -10
+  },
+  "tonal_db": 39.8,
+  "crackle": 3.6
+ },
+ "cicadas_summer_evening": {
+  "source": "synth",
+  "ch": 2,
+  "secs": 60.0,
+  "lufs": -17.52,
+  "tp": -3.77,
+  "gain_db": -19.48,
+  "target": {
+   "lufs": -37
+  },
+  "tonal_db": 0.0,
+  "crackle": 0.9
+ },
+ "city_hum_day": {
+  "source": "synth",
+  "ch": 2,
+  "secs": 45.0,
+  "lufs": -17.06,
+  "tp": -3.45,
+  "gain_db": -24.94,
+  "target": {
+   "lufs": -42
+  },
+  "tonal_db": 1.8,
+  "crackle": 0.0
+ },
+ "city_hum_night": {
+  "source": "synth",
+  "ch": 2,
+  "secs": 45.0,
+  "lufs": -18.18,
+  "tp": -3.77,
+  "gain_db": -26.82,
+  "target": {
+   "lufs": -45
+  },
+  "tonal_db": 2.0,
+  "crackle": 0.0
+ },
+ "coin_pickup": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.667,
+  "lufs": -15.48,
+  "tp": -3.96,
+  "gain_db": -12.04,
+  "target": {
+   "peak": -16
+  },
+  "tonal_db": 26.2,
+  "crackle": 0.0
+ },
+ "crickets_night": {
+  "source": "synth",
+  "ch": 2,
+  "secs": 50.0,
+  "lufs": -22.28,
+  "tp": -3.19,
+  "gain_db": -16.72,
+  "target": {
+   "lufs": -39
+  },
+  "tonal_db": 3.8,
+  "crackle": 0.0
+ },
+ "crowd_stadium": {
+  "source": "synth",
+  "ch": 2,
+  "secs": 60.0,
+  "lufs": -19.87,
+  "tp": -3.49,
+  "gain_db": -14.13,
+  "target": {
+   "lufs": -34
+  },
+  "tonal_db": 6.8,
+  "crackle": 0.2
+ },
+ "fireworks_burst_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 4.806,
+  "lufs": -15.36,
+  "tp": -3.56,
+  "gain_db": -4.44,
+  "target": {
+   "peak": -8
+  },
+  "tonal_db": 3.4,
+  "crackle": 64.3
+ },
+ "fireworks_burst_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 5.011,
+  "lufs": -17.4,
+  "tp": -3.47,
+  "gain_db": -4.53,
+  "target": {
+   "peak": -8
+  },
+  "tonal_db": 3.8,
+  "crackle": 60.8
+ },
+ "fireworks_burst_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 4.921,
+  "lufs": -14.52,
+  "tp": -3.51,
+  "gain_db": -4.49,
+  "target": {
+   "peak": -8
+  },
+  "tonal_db": 4.1,
+  "crackle": 63.5
+ },
+ "fountain_jets": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 8.0,
+  "lufs": -17.28,
+  "tp": -3.99,
+  "gain_db": -13.72,
+  "target": {
+   "lufs": -31
+  },
+  "tonal_db": 3.2,
+  "crackle": 1.8
+ },
+ "freehub_click": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.029,
+  "lufs": -29.05,
+  "tp": -3.75,
+  "gain_db": -22.25,
+  "target": {
+   "peak": -26
+  },
+  "tonal_db": 0.0,
+  "crackle": 34.5
+ },
+ "freehub_click_loop": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.0,
+  "lufs": -18.33,
+  "tp": -3.79,
+  "gain_db": -19.67,
+  "target": {
+   "lufs": -38
+  },
+  "tonal_db": 12.1,
+  "crackle": 43.0
+ },
+ "hammock_creak": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.914,
+  "lufs": -21.86,
+  "tp": -4.31,
+  "gain_db": -17.69,
+  "target": {
+   "peak": -22
+  },
+  "tonal_db": 9.6,
+  "crackle": 90.0
+ },
+ "jetpack_thrust_loop": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 3.0,
+  "lufs": -15.57,
+  "tp": -3.81,
+  "gain_db": -14.43,
+  "target": {
+   "lufs": -30
+  },
+  "tonal_db": 4.8,
+  "crackle": 0.0
+ },
+ "leaves_rustle_fall": {
+  "source": "synth",
+  "ch": 2,
+  "secs": 42.0,
+  "lufs": -22.6,
+  "tp": -4.48,
+  "gain_db": -15.4,
+  "target": {
+   "lufs": -38
+  },
+  "tonal_db": 2.4,
+  "crackle": 0.5
+ },
+ "market_crowd_distant": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 36.0,
+  "lufs": -16.02,
+  "tp": -3.75,
+  "gain_db": -17.98,
+  "target": {
+   "lufs": -34
+  },
+  "tonal_db": 8.8,
+  "crackle": 0.0
+ },
+ "park_discovered": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 3.6,
+  "lufs": -14.34,
+  "tp": -3.49,
+  "gain_db": -8.51,
+  "target": {
+   "peak": -12
+  },
+  "tonal_db": 42.5,
+  "crackle": 0.9
+ },
+ "photo_shutter": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.16,
+  "lufs": -22.96,
+  "tp": -4.69,
+  "gain_db": -11.31,
+  "target": {
+   "peak": -16
+  },
+  "tonal_db": 0.0,
+  "crackle": 67.8
+ },
+ "plane_touchdown": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.937,
+  "lufs": -20.07,
+  "tp": -3.51,
+  "gain_db": -8.49,
+  "target": {
+   "peak": -12
+  },
+  "tonal_db": 2.2,
+  "crackle": 3.5
+ },
+ "playground_kids_distant": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 32.0,
+  "lufs": -20.44,
+  "tp": -3.55,
+  "gain_db": -13.56,
+  "target": {
+   "lufs": -34
+  },
+  "tonal_db": 12.9,
+  "crackle": 0.0
+ },
+ "prop_engine_loop": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 2.0,
+  "lufs": -15.62,
+  "tp": -3.78,
+  "gain_db": -14.38,
+  "target": {
+   "lufs": -30
+  },
+  "tonal_db": 4.9,
+  "crackle": 0.0
+ },
+ "quest_complete": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 2.452,
+  "lufs": -16.21,
+  "tp": -3.53,
+  "gain_db": -8.47,
+  "target": {
+   "peak": -12
+  },
+  "tonal_db": 46.1,
+  "crackle": 0.0
+ },
+ "rain_light": {
+  "source": "synth",
+  "ch": 2,
+  "secs": 40.0,
+  "lufs": -19.53,
+  "tp": -4.28,
+  "gain_db": -13.47,
+  "target": {
+   "lufs": -33
+  },
+  "tonal_db": 2.1,
+  "crackle": 1.8
+ },
+ "river_falls_far": {
+  "source": "field",
+  "ch": 2,
+  "secs": 46.539,
+  "lufs": -18.1,
+  "tp": -4.1,
+  "gain_db": -14.9,
+  "target": {
+   "lufs": -33
+  },
+  "tonal_db": 3.8,
+  "crackle": 0.0,
+  "from": [
+   "fs458711.mp3@250.0s",
+   "fs165108.mp3@2.0s"
+  ],
+  "author": "Fabrizio84; LXX.70 (freesound.org)",
+  "url": "https://freesound.org/people/Fabrizio84/sounds/458711/ https://freesound.org/people/LXX.70/sounds/165108/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)"
+ },
+ "river_falls_near": {
+  "source": "field",
+  "ch": 2,
+  "secs": 46.539,
+  "lufs": -18.27,
+  "tp": -3.92,
+  "gain_db": -3.73,
+  "target": {
+   "lufs": -22
+  },
+  "tonal_db": 3.2,
+  "crackle": 0.6,
+  "from": [
+   "fs321886.mp3@0.0s",
+   "fs458711.mp3@131.0s",
+   "fs165108.mp3@2.0s"
+  ],
+  "author": "nsmusic; Fabrizio84; LXX.70 (freesound.org)",
+  "url": "https://freesound.org/people/nsmusic/sounds/321886/ https://freesound.org/people/Fabrizio84/sounds/458711/ https://freesound.org/people/LXX.70/sounds/165108/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)"
+ },
+ "river_reach": {
+  "source": "field",
+  "ch": 2,
+  "secs": 55.0,
+  "lufs": -18.45,
+  "tp": -3.14,
+  "gain_db": -12.55,
+  "target": {
+   "lufs": -31
+  },
+  "tonal_db": 5.4,
+  "crackle": 3.1,
+  "from": [
+   "fs446019.mp3@3.0s"
+  ],
+  "author": "BurghRecords (freesound.org)",
+  "url": "https://freesound.org/people/BurghRecords/sounds/446019/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)"
+ },
+ "splash_pad": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 30.0,
+  "lufs": -18.9,
+  "tp": -3.62,
+  "gain_db": -13.1,
+  "target": {
+   "lufs": -32
+  },
+  "tonal_db": 2.9,
+  "crackle": 2.2
+ },
+ "spring_peepers_night": {
+  "source": "synth",
+  "ch": 2,
+  "secs": 45.0,
+  "lufs": -17.54,
+  "tp": -3.37,
+  "gain_db": -22.46,
+  "target": {
+   "lufs": -40
+  },
+  "tonal_db": 5.1,
+  "crackle": 0.0
+ },
+ "step_asphalt_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.184,
+  "lufs": -21.76,
+  "tp": -3.64,
+  "gain_db": -20.36,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 15.2
+ },
+ "step_asphalt_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.169,
+  "lufs": -21.68,
+  "tp": -3.37,
+  "gain_db": -20.63,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 36.5
+ },
+ "step_asphalt_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.17,
+  "lufs": -21.77,
+  "tp": -3.45,
+  "gain_db": -20.55,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 0.0
+ },
+ "step_asphalt_4": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.186,
+  "lufs": -21.74,
+  "tp": -3.5,
+  "gain_db": -20.5,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 16.9
+ },
+ "step_boards_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.347,
+  "lufs": -18.91,
+  "tp": -3.3,
+  "gain_db": -20.7,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 34.5
+ },
+ "step_boards_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.347,
+  "lufs": -16.91,
+  "tp": -3.69,
+  "gain_db": -20.31,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 46.5
+ },
+ "step_boards_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.347,
+  "lufs": -17.32,
+  "tp": -3.5,
+  "gain_db": -20.5,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 38.5
+ },
+ "step_boards_4": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.347,
+  "lufs": -18.4,
+  "tp": -3.48,
+  "gain_db": -20.52,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 32.3
+ },
+ "step_grass_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.192,
+  "lufs": -23.53,
+  "tp": -3.56,
+  "gain_db": -20.44,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 6.9
+ },
+ "step_grass_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.192,
+  "lufs": -21.38,
+  "tp": -4.03,
+  "gain_db": -19.97,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 6.9
+ },
+ "step_grass_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.187,
+  "lufs": -20.46,
+  "tp": -3.05,
+  "gain_db": -20.95,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 6.8
+ },
+ "step_grass_4": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.192,
+  "lufs": -23.8,
+  "tp": -4.19,
+  "gain_db": -19.81,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 14.0
+ },
+ "step_gravel_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.23,
+  "lufs": -20.54,
+  "tp": -3.82,
+  "gain_db": -20.18,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 0.0
+ },
+ "step_gravel_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.226,
+  "lufs": -19.87,
+  "tp": -3.69,
+  "gain_db": -20.31,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 5.6
+ },
+ "step_gravel_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.224,
+  "lufs": -19.62,
+  "tp": -3.58,
+  "gain_db": -20.42,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 5.6
+ },
+ "step_gravel_4": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.218,
+  "lufs": -22.02,
+  "tp": -3.76,
+  "gain_db": -20.24,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 11.7
+ },
+ "thunder_distant_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 5.426,
+  "lufs": -19.8,
+  "tp": -3.51,
+  "gain_db": -6.49,
+  "target": {
+   "peak": -10
+  },
+  "tonal_db": 4.2,
+  "crackle": 0.0
+ },
+ "thunder_distant_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 5.804,
+  "lufs": -17.29,
+  "tp": -3.79,
+  "gain_db": -6.21,
+  "target": {
+   "peak": -10
+  },
+  "tonal_db": 4.1,
+  "crackle": 0.0
+ },
+ "thunder_distant_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 5.409,
+  "lufs": -19.57,
+  "tp": -3.65,
+  "gain_db": -6.35,
+  "target": {
+   "peak": -10
+  },
+  "tonal_db": 4.7,
+  "crackle": 0.0
+ },
+ "tire_asphalt": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 2.0,
+  "lufs": -13.64,
+  "tp": -3.48,
+  "gain_db": -17.36,
+  "target": {
+   "lufs": -31
+  },
+  "tonal_db": 4.8,
+  "crackle": 0.0
+ },
+ "tire_boards": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 2.0,
+  "lufs": -13.44,
+  "tp": -3.6,
+  "gain_db": -17.56,
+  "target": {
+   "lufs": -31
+  },
+  "tonal_db": 4.7,
+  "crackle": 0.5
+ },
+ "tire_brick": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 2.0,
+  "lufs": -13.88,
+  "tp": -3.81,
+  "gain_db": -17.12,
+  "target": {
+   "lufs": -31
+  },
+  "tonal_db": 4.4,
+  "crackle": 0.0
+ },
+ "tire_mulch": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 2.0,
+  "lufs": -17.52,
+  "tp": -4.06,
+  "gain_db": -14.48,
+  "target": {
+   "lufs": -32
+  },
+  "tonal_db": 5.7,
+  "crackle": 1.0
+ },
+ "trolley_bell_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.668,
+  "lufs": -12.6,
+  "tp": -3.26,
+  "gain_db": -10.74,
+  "target": {
+   "peak": -14
+  },
+  "tonal_db": 85.6,
+  "crackle": 0.0
+ },
+ "trolley_bell_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 1.623,
+  "lufs": -14.06,
+  "tp": -3.32,
+  "gain_db": -10.68,
+  "target": {
+   "peak": -14
+  },
+  "tonal_db": 74.6,
+  "crackle": 0.0
+ },
+ "ui_back": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.677,
+  "lufs": -16.69,
+  "tp": -3.67,
+  "gain_db": -14.33,
+  "target": {
+   "peak": -18
+  },
+  "tonal_db": 25.1,
+  "crackle": 0.0
+ },
+ "ui_click": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.167,
+  "lufs": -18.28,
+  "tp": -3.56,
+  "gain_db": -16.44,
+  "target": {
+   "peak": -20
+  },
+  "tonal_db": 0.0,
+  "crackle": 0.0
+ },
+ "ui_confirm": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.777,
+  "lufs": -15.55,
+  "tp": -3.78,
+  "gain_db": -12.22,
+  "target": {
+   "peak": -16
+  },
+  "tonal_db": 30.5,
+  "crackle": 0.0
+ },
+ "wind_light": {
+  "source": "field",
+  "ch": 2,
+  "secs": 60.0,
+  "lufs": -18.33,
+  "tp": -3.7,
+  "gain_db": -15.67,
+  "target": {
+   "lufs": -34
+  },
+  "tonal_db": 3.2,
+  "crackle": 0.2,
+  "from": [
+   "fs523389.mp3@71.0s",
+   "fs403051.mp3@16.0s"
+  ],
+  "author": "Anya_Media; teadrinker (freesound.org)",
+  "url": "https://freesound.org/people/Anya_Media/sounds/523389/ https://freesound.org/people/teadrinker/sounds/403051/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)"
+ },
+ "wind_mountain": {
+  "source": "synth",
+  "ch": 2,
+  "secs": 50.0,
+  "lufs": -17.17,
+  "tp": -3.91,
+  "gain_db": -14.83,
+  "target": {
+   "lufs": -32
+  },
+  "tonal_db": 1.8,
+  "crackle": 0.0
+ }
+}

@@ -1,32 +1,46 @@
 # Audio autoload `Audio` (DESIGN.md "Sound"): volume settings per bus (user://settings.json, vol_* fields),
 # ambience beds crossfaded by time of day, season and place, point sources at world nodes, rider audio
 # (pedal cadence, freehub, tires by surface, breathing, footsteps, bell, jetpack, plane prop, touchdown),
-# Greenlink bus engine + doors, event one-shots (play_event) and noon church bells. Reverb: SFX and Vehicle
-# send to the "Tunnel" bus inside the Springer St tunnel and under bridge decks. Music: child audio/music.gd.
-# Also: fireworks (play_event("fireworks_burst", pos)) and the Fluor Field crowd bed on game nights.
-# ponytail: it polls main (me(), env, content, save, wj, World) instead of needing signals, so the game
-# scripts only need the hook lines in README "Audio". Streams come from tools/audio/synth.py.
+# single bird calls from nearby perched birds, the soft roll of Greenlink buses and the trolley (its bell as
+# it pulls away), event one-shots (play_event) and the noon church bells. Reverb: SFX and Vehicle send to the
+# "Tunnel" bus inside the Springer St tunnel and under bridge decks. Music: child audio/music.gd.
+# Restraint (Bennett 2026-09-25: "peaceful and nature-focused", "WAY too many bird and water noises", the
+# Firewatch reference): wind in the leaves is the quiet default; water only near the river (60 m) and the falls
+# (150 m) on its own low-passed "Water" bus; birds as occasional single calls (at most 3 per 10 s, none at
+# night); no traffic, horns or engines; at most MAX_BEDS beds and a fixed pool of event voices (no player is
+# created per event). Levels: game/assets/v2/audio/manifest.json gain_db (tools/audio/mix.json targets).
+# ponytail: it polls main (me(), env, content, save, wj, wildlife, World) instead of needing signals, so the
+# game scripts only need the hook lines in README "Audio". Streams: tools/audio/synth.py, import_field.py.
 extends Node
 
 const DIR := "res://assets/v2/audio/%s.ogg"
+const MANIFEST := "res://assets/v2/audio/manifest.json"
 const SETTINGS := "user://settings.json"
 const VOLS := {"master": "Master", "ambience": "Ambience", "sfx": "SFX", "vehicle": "Vehicle", "music": "Music", "ui": "UI"}
 const VOL_LABEL := {"master": "Master volume", "ambience": "Ambience", "sfx": "Effects", "vehicle": "Vehicles", "music": "Music", "ui": "Interface"}
-# bed -> volume dB at gain 1 (the files all peak at -3 dBFS; this is the mix)
-const BEDS := {"wind_light": -17.0, "wind_mountain": -11.0, "river_reach": -13.0, "river_falls_near": -5.0, "river_falls_far": -10.0,
-	"city_hum_day": -17.0, "city_hum_night": -19.0, "birds_dawn": -9.0, "birds_day": -11.0, "cicadas_summer_evening": -15.0,
-	"crickets_night": -13.0, "spring_peepers_night": -14.0, "rain_light": -10.0, "leaves_rustle_fall": -6.0, "crowd_stadium": -8.0}
+const BEDS := ["wind_light", "wind_mountain", "river_reach", "river_falls_near", "river_falls_far", "city_hum_day", "city_hum_night",
+	"cicadas_summer_evening", "crickets_night", "spring_peepers_night", "rain_light", "leaves_rustle_fall", "crowd_stadium"]
+const OPTIONAL := ["trail_dusk", "trolley_stop"]  # beds that exist only as Bennett's own recordings (tools/audio/import_field.py)
+const WATER := ["river_reach", "river_falls_near", "river_falls_far"]  # on the "Water" bus (low-passed with distance)
+const MAX_BEDS := 5
 const LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_brick", "tire_mulch", "tire_boards", "breath_normal_loop",
-	"breath_hard_loop", "jetpack_thrust_loop", "prop_engine_loop", "bus_engine_loop", "fountain_jets", "splash_pad",
+	"breath_hard_loop", "jetpack_thrust_loop", "prop_engine_loop", "bus_roll_loop", "fountain_jets", "splash_pad",
 	"playground_kids_distant", "market_crowd_distant"]
-const EVENT_DB := {"freehub_click": -12.0, "bus_door": -4.0, "church_bell": -2.0, "church_bell_noon": 0.0, "ui_click": -12.0,
-	"ui_confirm": -9.0, "ui_back": -11.0, "coin_pickup": -9.0, "quest_complete": -5.0, "park_discovered": -5.0, "photo_shutter": -6.0,
-	"hammock_creak": -10.0, "plane_touchdown": -2.0, "bicycle_bell": -6.0, "fireworks_burst": -1.0,
-	"thunder_distant": -6.0, "horn": -8.0, "trolley_bell": -6.0}
-const VARIANTS := {"fireworks_burst": 3, "thunder_distant": 3, "horn": 2, "trolley_bell": 2}  # play_event picks <name>_1..N at random
-const FAR := ["church", "fireworks"]      # positional events heard across town
+const EVENTS := ["freehub_click", "bus_door", "church_bell", "church_bell_noon", "ui_click", "ui_confirm", "ui_back", "coin_pickup",
+	"quest_complete", "park_discovered", "photo_shutter", "hammock_creak", "plane_touchdown", "bicycle_bell", "fireworks_burst",
+	"thunder_distant", "trolley_bell"]
+const BIRD_SPECIES := ["cardinal", "blue_jay", "mockingbird", "wren", "robin", "chickadee", "titmouse", "dove"]
+const VARIANTS := {"fireworks_burst": 3, "thunder_distant": 3, "trolley_bell": 2}  # play_event picks <name>_1..N at random (and bird_<species>: 3)
+const MUTED := ["horn"]  # traffic.gd honks at a blocking player: retired with the other traffic sounds (Bennett 2026-09-25)
+const COOLDOWN := {"church_bell_noon": 50.0, "church_bell": 4.0, "bicycle_bell@": 6.0, "trolley_bell": 4.0, "bus_door": 3.0, "thunder_distant": 6.0}
+const FAR := ["church", "fireworks", "thunder"]   # positional events heard across town
+const POOL_2D := 4
+const POOL_3D := 6
+const MAX_VOICES := 18                            # every playing player Audio owns (beds, loops, points, pools): check_audio.gd
+const BIRD_CAP := 3                               # bird calls per 10 s, anywhere
+const BIRD_R := 45.0                              # m: perched birds farther away stay quiet
 const SURFACES := ["grass", "asphalt", "boards", "gravel"]
-const DAWN := Vector2(5.5, 8.0)
+const DAWN := Vector2(5.5, 7.5)
 const DUSK := {"spring": Vector2(19.0, 21.0), "summer": Vector2(19.0, 21.5), "fall": Vector2(18.0, 20.5), "winter": Vector2(17.0, 19.0)}
 const GROUND_M := 275.5  # data/heightmap_4m.json ground_m: world Y 0 (Liberty Bridge ground) in m above sea level
 # ponytail: hand-drawn downtown outline around Main St from Heritage Green to Fluor Field (world x, z).
@@ -40,12 +54,13 @@ const STEP := {"boards": "boards", "grass": "grass", "mulch": "grass", "gravel":
 const WHEELS := ["bike", "ebike", "trishaw"]
 const GEAR := {"bike": 2.8, "ebike": 3.6, "trishaw": 1.8}  # wheel turns per crank turn; 2.1 m wheel circumference
 const CADENCE_REF := 80.0  # rpm of chain_pedal_loop at pitch 1
-# point sources: landmark id -> [stream, volume dB, unit_size m, max_distance m]
-const POINTS := {"unity_park_playground": ["playground_kids_distant", -4.0, 14.0, 300.0], "unity_park_splash_pad": ["splash_pad", -6.0, 8.0, 160.0]}
+# point sources: landmark id -> [stream, dB relative to its manifest gain, unit_size m, max_distance m]
+const POINTS := {"unity_park_playground": ["playground_kids_distant", 0.0, 10.0, 120.0], "unity_park_splash_pad": ["splash_pad", 0.0, 6.0, 80.0]}
 
 var vol := {"master": 1.0, "ambience": 0.8, "sfx": 0.9, "vehicle": 0.8, "music": 0.7, "ui": 0.7}
 var rain := 0.0            # 0..1 for a later weather system
 var ballgames := true      # hook: false to silence Fluor Field; game nights = spring/summer 18:30-22:30
+var man := {}              # manifest.json: name -> {gain_db, lufs, tp, source, ...}
 var beds := {}             # bed -> AudioStreamPlayer
 var gains := {}            # bed -> current linear gain
 var target := {}           # bed -> target linear gain (updated at 4 Hz)
@@ -53,8 +68,18 @@ var loops := {}            # rider loop -> AudioStreamPlayer
 var loop_db := {}          # rider loop -> target dB
 var surface := "asphalt"   # under the local rider, from the 10 Hz raycast
 var reverb := false
+var water_db := -80.0      # Water bus volume (the loudest water bed's gain)
+var water_hz := 16000.0    # Water bus low-pass cutoff (distance to the nearest water)
 var place := {"falls_m": 1e9, "river_m": 1e9, "downtown_m": 1e9, "elev_m": 0.0}
+var bird_log: Array[float] = []  # times of the recent bird calls (BIRD_CAP per 10 s)
+var _bird_next := {}       # bird key -> time of its next call
+var _now := 0.0            # seconds of unpaused audio time
+var _pool2d: Array[AudioStreamPlayer] = []
+var _pool3d: Array[AudioStreamPlayer3D] = []
+var _pts: Array[AudioStreamPlayer3D] = []  # point sources parented to world nodes
+var _recent := {}          # event -> time last started (COOLDOWN)
 var _rivers := []          # PackedVector2Array per wj.river line
+var _stops := []           # trolley stop kerb points (Vector2)
 var _t := 0.0
 var _step_t := 0.0
 var _last := {}
@@ -67,10 +92,8 @@ func _init():
 	music = load("res://audio/music.gd").new()
 	music.name = "Music"
 	add_child(music)
-
-func _ready():
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	load_settings()
+	var j = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST)) if FileAccess.file_exists(MANIFEST) else null
+	man = j if j is Dictionary else {}
 	for n in LOOPS.slice(0, 10):
 		var p := AudioStreamPlayer.new()
 		p.stream = stream(n)
@@ -79,6 +102,20 @@ func _ready():
 		add_child(p)
 		loops[n] = p
 		loop_db[n] = -80.0
+	for i in POOL_2D:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_pool2d.append(p)
+	for i in POOL_3D:
+		var p := AudioStreamPlayer3D.new()
+		add_child(p)
+		_pool3d.append(p)
+	for n in all_streams():  # load every stream up front (behind the loading screen), never mid-ride
+		stream(n)
+
+func _ready():
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	load_settings()
 	get_tree().node_added.connect(_on_node_added)
 
 # --- streams, events ------------------------------------------------------------------------------
@@ -87,49 +124,91 @@ func stream(n: String) -> AudioStream:
 	if not _cache.has(n):
 		var s: AudioStream = load(DIR % n) if ResourceLoader.exists(DIR % n) else null
 		if s is AudioStreamOggVorbis:
-			s.loop = n in BEDS or n in LOOPS
+			s.loop = n in BEDS or n in OPTIONAL or n in LOOPS
 		_cache[n] = s
 	return _cache[n]
 
+# manifest gain (dB) that brings a file to its mix target; unknown files sit low
+func gain(n: String) -> float:
+	return float(man.get(n, {}).get("gain_db", -30.0))
+
 func all_streams() -> Array:
-	var a: Array = BEDS.keys() + LOOPS
-	for k in EVENT_DB:
+	var a: Array = BEDS + LOOPS
+	for k in OPTIONAL:
+		if ResourceLoader.exists(DIR % k):
+			a.append(k)
+	for k in EVENTS:
 		if VARIANTS.has(k):
 			for i in VARIANTS[k]:
 				a.append("%s_%d" % [k, i + 1])
 		else:
 			a.append(k)
+	for sp in BIRD_SPECIES:
+		for i in 3:
+			a.append("bird_%s_%d" % [sp, i + 1])
 	for s in SURFACES:
 		for i in 4:
 			a.append("step_%s_%d" % [s, i + 1])
 	return a
 
-# One-shot on the UI bus (ui_*) or SFX; positional when `at` is a Vector3.
+func _voice(is3d: bool) -> Node:  # a free pooled player, or the one closest to finishing
+	var pool: Array = _pool3d if is3d else _pool2d
+	var best: Node = null
+	var most := -1.0
+	for p in pool:
+		if not p.playing:
+			return p
+		var l: float = p.stream.get_length() if p.stream else 1.0
+		var f: float = p.get_playback_position() / maxf(l, 0.01)
+		if f > most:
+			most = f
+			best = p
+	best.stop()
+	return best
+
+# One-shot on the UI bus (ui_*) or SFX; positional when `at` is a Vector3. Returns the pooled player (or null
+# when muted, on cooldown or missing). Peaks never exceed -6 dBFS whatever `db` a caller adds.
 func play_event(n: String, at = null, db := 0.0, pitch := 1.0) -> Node:
 	var base := n
+	if base in MUTED:
+		return null
+	var key := base
+	if base == "bicycle_bell" and at is Vector3:
+		if pitch < 0.8:  # ponytail: the trolley rings bicycle_bell at pitch 0.55 (crowd/trolley.gd) -> its own bell
+			base = "trolley_bell"
+			key = base
+			pitch = 1.0
+		else:  # NPC cyclists passing: a soft, rare ding
+			key = "bicycle_bell@"
+			db -= 4.0
+	if COOLDOWN.has(key) and _now - float(_recent.get(key, -1e9)) < COOLDOWN[key]:
+		return null
+	n = base
 	if VARIANTS.has(n):
 		n = "%s_%d" % [n, randi_range(1, VARIANTS[n])]
+	elif n.begins_with("bird_") and not ResourceLoader.exists(DIR % n):
+		n = "%s_%d" % [n, randi_range(1, 3)]
 	var s := stream(n)
 	if s == null:
 		return null
+	_recent[key] = _now
 	played.append(n)
-	if music and music.FANFARE.has(n):
-		music.fanfare(n, s.get_length())
 	if played.size() > 32:
 		played.remove_at(0)
-	var p: Node = AudioStreamPlayer3D.new() if at is Vector3 else AudioStreamPlayer.new()
+	if music and music.FANFARE.has(n):
+		music.fanfare(n, s.get_length())
+	var p: Node = _voice(at is Vector3)
 	p.stream = s
 	p.bus = "UI" if n.begins_with("ui_") else "SFX"
-	p.volume_db = EVENT_DB.get(base, -6.0) + db
+	p.volume_db = minf(gain(n) + db, -6.0 - float(man.get(n, {}).get("tp", -3.0)))
 	p.pitch_scale = pitch
-	var parent: Node = _world if at is Vector3 and is_instance_valid(_world) else self
-	parent.add_child(p)
 	if at is Vector3:
 		p.global_position = at
 		var far := FAR.any(func(f): return n.begins_with(f))
-		p.unit_size = 80.0 if far else 8.0
-		p.max_distance = 3000.0 if far else 200.0
-	p.finished.connect(p.queue_free)
+		var bird := n.begins_with("bird_")
+		p.unit_size = 80.0 if far else (5.0 if bird else 8.0)
+		p.max_distance = 3000.0 if far else (BIRD_R + 10.0 if bird else 150.0)
+		p.max_db = p.volume_db  # no boost when closer than unit_size
 	p.play()
 	return p
 
@@ -144,6 +223,20 @@ func _unhandled_input(e: InputEvent):
 		var p := _me()
 		if p and p.mode in WHEELS + ["skates"]:
 			play_event("bicycle_bell", null, 0.0, randf_range(0.98, 1.02))
+
+# Every playing player Audio owns, by kind (beds, loops, points, events) and in total.
+func voices() -> Dictionary:
+	var c := {"beds": 0, "loops": 0, "points": 0, "events": 0}
+	for k in beds:
+		c.beds += int(beds[k].playing)
+	for k in loops:
+		c.loops += int(loops[k].playing)
+	for p in _pts:
+		c.points += int(is_instance_valid(p) and p.playing)
+	for p in _pool2d + _pool3d:
+		c.events += int(p.playing)
+	c.total = c.beds + c.loops + c.points + c.events
+	return c
 
 # --- settings (user://settings.json: vol_<bus> fields next to env.gd's quality) -------------------
 
@@ -192,7 +285,10 @@ func sliders() -> VBoxContainer:
 	return box
 
 func set_reverb(on: bool):
+	if on == reverb and _last.has("reverb_set"):
+		return
 	reverb = on
+	_last.reverb_set = true
 	for b in ["SFX", "Vehicle"]:
 		var i := AudioServer.get_bus_index(b)
 		if i >= 0:
@@ -209,36 +305,85 @@ static func _ramp(x: float, from: float, to: float) -> float:
 
 static func time_beds(h: float, season: String) -> Dictionary:
 	var dk: Vector2 = DUSK.get(season, DUSK.fall)
-	var dawn := _win(h, DAWN.x, DAWN.y)
 	var day := _win(h, DAWN.y, dk.x)
 	var dusk := _win(h, dk.x, dk.y)
 	var night := _win(h, dk.y, DAWN.x)
 	var winter := season == "winter"
-	return {"birds_dawn": dawn * (0.5 if winter else 1.0),
-		"birds_day": day * (0.4 if winter else 1.0) + dusk * (0.0 if winter else 0.25),
-		"wind_light": 0.35 + 0.35 * day + (0.3 if winter else 0.0),
+	return {"wind_light": minf(0.6 + 0.3 * day + (0.2 if winter else 0.0), 1.0),  # the quiet default: a breeze in the leaves
 		"cicadas_summer_evening": dusk * float(season == "summer"),
-		"leaves_rustle_fall": (dusk + 0.5 * day) * float(season == "fall"),
-		"crickets_night": night * float({"summer": 1.0, "fall": 1.0, "spring": 0.3}.get(season, 0.0)) + dusk * float({"summer": 0.5, "fall": 0.5}.get(season, 0.0)),
-		"spring_peepers_night": (night + 0.5 * dusk) * float(season == "spring")}
+		"leaves_rustle_fall": (dusk + 0.5 * day) * 0.7 * float(season == "fall"),
+		"crickets_night": night * float({"summer": 1.0, "fall": 0.8, "spring": 0.2}.get(season, 0.0)) + dusk * float({"summer": 0.4, "fall": 0.4}.get(season, 0.0)),
+		"spring_peepers_night": (night + 0.5 * dusk) * float(season == "spring"),
+		"trail_dusk": dusk}
 
-# c: falls_m, river_m (to the nearest river line), downtown_m (0 inside), elev_m (above sea level)
+# Water: the falls within 150 m (the plunge pool bed inside 70 m), the river within 60 m, steep curves, silent beyond.
+static func water(c: Dictionary) -> Dictionary:
+	var near := pow(_ramp(c.falls_m, 70.0, 12.0), 1.5)
+	return {"river_falls_near": near, "river_falls_far": pow(_ramp(c.falls_m, 150.0, 35.0), 2.0) * (1.0 - near),
+		"river_reach": pow(_ramp(c.get("river_m", 1e9), 60.0, 6.0), 2.0) * (1.0 - near)}
+
+# Water bus low-pass: open within 30 m of the water, then darker with distance (5 kHz at 60 m, 1.3 kHz at 150 m).
+static func water_cutoff(c: Dictionary) -> float:
+	var d := minf(c.falls_m, c.get("river_m", 1e9))
+	return 16000.0 if d <= 30.0 else clampf(16000.0 * pow(30.0 / d, 1.6), 400.0, 16000.0)
+
+# c: falls_m, river_m (to the nearest river line), downtown_m (0 inside), elev_m (above sea level), fluor_m,
+# ballgame, stop_m (nearest trolley stop)
 static func mix(h: float, season: String, c: Dictionary, rain_ := 0.0) -> Dictionary:
 	var m := time_beds(h, season)
-	var near := _ramp(c.falls_m, 120.0, 15.0)
 	var city := _ramp(c.downtown_m, 300.0, 0.0)
 	var dayh := _win(h, 7.0, 21.0, 1.0)
 	for k in m:
-		m[k] *= 1.0 - (0.6 if k == "wind_light" else 0.4) * city
-	m.river_falls_near = near
-	m.river_falls_far = _ramp(c.falls_m, 700.0, 60.0) * (1.0 - 0.6 * near)
-	m.river_reach = _ramp(c.river_m, 70.0, 6.0) * (1.0 - near)
+		m[k] *= 1.0 - (0.6 if k == "wind_light" else 0.5) * city
+	m.merge(water(c), true)
 	m.city_hum_day = city * dayh
 	m.city_hum_night = city * (1.0 - dayh)
 	m.wind_mountain = _ramp(c.elev_m, 420.0, 480.0)
+	m.wind_light *= 1.0 - 0.7 * m.wind_mountain
 	m.rain_light = rain_
-	m.crowd_stadium = _ramp(c.get("fluor_m", 1e9), 700.0, 60.0) * float(c.get("ballgame", false))
+	m.crowd_stadium = _ramp(c.get("fluor_m", 1e9), 500.0, 60.0) * float(c.get("ballgame", false))
+	m.trolley_stop = _ramp(c.get("stop_m", 1e9), 40.0, 8.0)
 	return m
+
+# Birds by the hour: {} = silent (night). period: s between one bird's calls; max: birds calling at once.
+static func bird_window(h: float, season: String) -> Dictionary:
+	var dk: Vector2 = DUSK.get(season, DUSK.fall)
+	var slow := 1.6 if season == "winter" else 1.0
+	if _win(h, DAWN.x, DAWN.y, 0.0) > 0.5:  # the dawn chorus, still sparse
+		return {"period": Vector2(10.0, 20.0) * slow, "max": 3, "species": ["robin", "cardinal", "wren", "mockingbird", "titmouse"]}
+	if _win(h, DAWN.y, dk.x, 0.0) > 0.5:
+		return {"period": Vector2(15.0, 30.0) * slow, "max": 2, "species": ["cardinal", "blue_jay", "chickadee", "titmouse", "wren", "mockingbird", "dove"]}
+	if _win(h, dk.x, dk.x + 1.0, 0.0) > 0.5:  # first hour of dusk: a last robin or cardinal
+		return {"period": Vector2(20.0, 40.0) * slow, "max": 2, "species": ["robin", "cardinal", "wren"]}
+	return {}
+
+# One scheduling step for bird calls. spots: [[key, Vector3, species or ""]] nearest first (perched birds).
+# Returns the calls started [[bird_species, Vector3]]; dry = do not play (checks). Global cap: BIRD_CAP per 10 s.
+func bird_tick(now: float, h: float, season: String, spots: Array, dry := false) -> Array:
+	var w := bird_window(h, season)
+	var out := []
+	while bird_log.size() and now - bird_log[0] > 10.0:
+		bird_log.remove_at(0)
+	if w.is_empty() or rain > 0.4:
+		_bird_next.clear()
+		return out
+	var live := {}
+	for sp in spots.slice(0, w.max):
+		var k = sp[0]
+		live[k] = true
+		if not _bird_next.has(k):
+			_bird_next[k] = now + randf_range(0.2, 1.0) * w.period.y
+		elif now >= _bird_next[k] and bird_log.size() < BIRD_CAP and (bird_log.is_empty() or now - bird_log[-1] > 1.5):
+			var species: String = sp[2] if sp[2] in BIRD_SPECIES and randf() < 0.7 else w.species[randi() % w.species.size()]
+			bird_log.append(now)
+			_bird_next[k] = now + randf_range(w.period.x, w.period.y)
+			out.append(["bird_" + species, sp[1]])
+			if not dry:
+				play_event("bird_" + species, sp[1], 0.0, randf_range(0.97, 1.03))
+	for k in _bird_next.keys():
+		if not live.has(k):
+			_bird_next.erase(k)
+	return out
 
 # --- rider: pure state machine (tools/check_audio.gd) ----------------------------------------------
 
@@ -297,6 +442,8 @@ func _me() -> Node:
 	return p if p is Node3D and "mode" in p else null
 
 func _process(dt: float):
+	if not get_tree().paused:
+		_now += dt
 	var m := _main()
 	_world = m.get_node_or_null("World") if m else null
 	var env = m.get("env") if m else null
@@ -305,6 +452,7 @@ func _process(dt: float):
 			target[k] = 0.0
 		_fade_beds(dt)
 		_rider_off()
+		_loops(dt)
 		return
 	var p := _me()
 	var cam := get_viewport().get_camera_3d()
@@ -314,16 +462,20 @@ func _process(dt: float):
 		_t = 0.0
 		_update_place(m, pos)
 		target = mix(env.hour, env.season, place, rain)
-		_points(env)
+		_points(env, pos)
 		_bells(m, env, pos)
+		_buses(m, pos)
+		_birds(m, env, pos)
 		set_reverb(in_reverb(pos))
 	_fade_beds(dt)
 	_poll_events(m, p)
-	_buses(m)
 	if p and not get_tree().paused:
 		_rider(p, dt)
 	else:
 		_rider_off()
+	_loops(dt)
+
+func _loops(dt: float):
 	for n in loops:
 		var pl: AudioStreamPlayer = loops[n]
 		pl.volume_db = move_toward(pl.volume_db, loop_db[n], 60.0 * dt)
@@ -332,23 +484,43 @@ func _process(dt: float):
 		elif pl.volume_db <= -79.0 and pl.playing:
 			pl.stop()
 
+# Crossfade the beds toward `target` (~4 s), at most MAX_BEDS at once (the loudest), and set the Water bus:
+# its volume is the loudest water bed's gain (so it reads -80 dB away from the water), its low-pass the distance.
 func _fade_beds(dt: float):
-	for k in target:
-		if not beds.has(k) and target[k] > 0.001 and stream(k):
+	var want := {}
+	var order := target.keys().filter(func(k): return target[k] > 0.01 and stream(k) != null)
+	order.sort_custom(func(a, b): return target[a] + gain(a) / 100.0 > target[b] + gain(b) / 100.0)
+	for k in order.slice(0, MAX_BEDS):
+		want[k] = target[k]
+	for k in want:
+		if not beds.has(k):
 			var pl := AudioStreamPlayer.new()
 			pl.stream = stream(k)
-			pl.bus = "Ambience"
+			pl.bus = "Water" if k in WATER and AudioServer.get_bus_index("Water") >= 0 else "Ambience"
 			pl.volume_db = -80.0
 			add_child(pl)
 			beds[k] = pl
 			gains[k] = 0.0
+	var wmax := 0.0
 	for k in beds:
-		gains[k] = move_toward(gains[k], target.get(k, 0.0), dt * 0.25)  # ~4 s crossfades
+		gains[k] = move_toward(gains[k], want.get(k, 0.0), dt * 0.25)
+		if k in WATER:
+			wmax = maxf(wmax, gains[k])
+	water_db = linear_to_db(wmax) if wmax > 0.001 else -80.0
+	var wi := AudioServer.get_bus_index("Water")
+	if wi >= 0:
+		AudioServer.set_bus_volume_db(wi, water_db)
+		var lp := AudioServer.get_bus_effect(wi, 0) if AudioServer.get_bus_effect_count(wi) > 0 else null
+		if lp is AudioEffectLowPassFilter:
+			water_hz = water_cutoff(place)
+			lp.cutoff_hz = lerpf(lp.cutoff_hz, water_hz, clampf(dt * 2.0, 0.0, 1.0))
+	for k in beds:
 		var pl: AudioStreamPlayer = beds[k]
-		pl.volume_db = BEDS[k] + linear_to_db(maxf(gains[k], 0.0001))
-		if gains[k] > 0.001 and not pl.playing:
+		var g: float = gains[k] / wmax if k in WATER and wi >= 0 and wmax > 0.001 else gains[k]
+		pl.volume_db = gain(k) + linear_to_db(maxf(g, 0.0001))
+		if gains[k] > 0.003 and not pl.playing:
 			pl.play(randf() * pl.stream.get_length())
-		elif gains[k] <= 0.001 and pl.playing:
+		elif gains[k] <= 0.003 and pl.playing:
 			pl.stop()
 
 func _update_place(m: Node, pos: Vector3):
@@ -374,6 +546,15 @@ func _update_place(m: Node, pos: Vector3):
 	place.fluor_m = pos.distance_to(lm.fluor_field) if lm.has("fluor_field") else 1e9
 	var env = m.get("env")
 	place.ballgame = ballgames and env != null and env.season in ["spring", "summer"] and env.hour >= 18.5 and env.hour < 22.5
+	if _stops.is_empty() and ResourceLoader.exists(DIR % "trolley_stop"):
+		var cr := get_node_or_null("/root/Crowd")
+		var tr = cr.get("trolley") if cr else null
+		if tr and tr.has_method("stop_points"):
+			for sp in tr.stop_points():
+				_stops.append(sp[0])
+	place.stop_m = 1e9
+	for q in _stops:
+		place.stop_m = minf(place.stop_m, xz.distance_to(q))
 
 func in_reverb(pos: Vector3) -> bool:
 	var lms: Dictionary = _world.get("landmarks") if _world.get("landmarks") is Dictionary else {}
@@ -387,7 +568,7 @@ func in_reverb(pos: Vector3) -> bool:
 			return true
 	return false
 
-func _points(env):  # landmark point sources + fountain jets + Saturday Market
+func _points(env, pos: Vector3):  # landmark point sources + fountain jets + Saturday Market, only within earshot
 	var lms: Dictionary = _world.get("landmarks") if _world.get("landmarks") is Dictionary else {}
 	var h: float = env.hour
 	var warm: bool = env.season in ["spring", "summer"]
@@ -396,13 +577,15 @@ func _points(env):  # landmark point sources + fountain jets + Saturday Market
 	for id in POINTS:
 		if lms.has(id):
 			var pl := _point(lms[id], "audio_" + POINTS[id][0], POINTS[id])
-			_gate(pl, on[id], POINTS[id][1])
+			_gate(pl, on[id] and pl.global_position.distance_to(pos) < pl.max_distance, gain(POINTS[id][0]) + POINTS[id][1])
 	var jets: Array = _world.get("jets") if _world.get("jets") is Array else []
 	if jets.size() > 0 and is_instance_valid(jets[0]):
-		_gate(_point(jets[0].get_parent(), "audio_fountain_jets", ["fountain_jets", -8.0, 5.0, 90.0]), jets.any(func(j): return is_instance_valid(j) and j.emitting), -8.0)
+		var pl := _point(jets[0].get_parent(), "audio_fountain_jets", ["fountain_jets", 0.0, 5.0, 70.0])
+		_gate(pl, pl.global_position.distance_to(pos) < 70.0 and jets.any(func(j): return is_instance_valid(j) and j.emitting), gain("fountain_jets"))
 	var tents: Array = _world.get("market_tents") if _world.get("market_tents") is Array else []
 	if tents.size() > 0 and is_instance_valid(tents[tents.size() / 2]):
-		_gate(_point(tents[tents.size() / 2], "audio_market", ["market_crowd_distant", -3.0, 20.0, 400.0]), tents[0].visible, -3.0)
+		var pl := _point(tents[tents.size() / 2], "audio_market", ["market_crowd_distant", 0.0, 15.0, 200.0])
+		_gate(pl, tents[0].visible and pl.global_position.distance_to(pos) < 200.0, gain("market_crowd_distant"))
 
 func _point(parent: Node, nm: String, spec: Array) -> AudioStreamPlayer3D:
 	var pl: AudioStreamPlayer3D = parent.get_node_or_null(nm)
@@ -416,16 +599,18 @@ func _point(parent: Node, nm: String, spec: Array) -> AudioStreamPlayer3D:
 		pl.volume_db = -80.0
 		parent.add_child(pl)
 		pl.position = Vector3.UP * 1.5
+		_pts.append(pl)
 	return pl
 
 func _gate(pl: AudioStreamPlayer3D, on: bool, db: float):  # ponytail: 4 Hz steps of 6 dB are a ~2 s fade
 	pl.volume_db = move_toward(pl.volume_db, db if on else -80.0, 6.0)
+	pl.max_db = maxf(db, -24.0)  # no boost when closer than unit_size
 	if pl.volume_db > -79.0 and not pl.playing and pl.stream:
 		pl.play(randf() * pl.stream.get_length())
 	elif pl.volume_db <= -79.0 and pl.playing:
 		pl.stop()
 
-func _bells(m: Node, env, pos: Vector3):  # noon peal from the nearest church / bell tower landmarks and church buildings
+func _bells(m: Node, env, pos: Vector3):  # noon peal from the nearest church / bell tower (one peal: COOLDOWN)
 	var h: float = env.hour
 	var was: float = _last.get("hour", h)
 	_last.hour = h
@@ -443,8 +628,26 @@ func _bells(m: Node, env, pos: Vector3):  # noon peal from the nearest church / 
 		_last.bells = at
 	var near: Array = _last.bells.filter(func(q): return q.distance_to(pos) < 3000.0)
 	near.sort_custom(func(a, b): return a.distance_to(pos) < b.distance_to(pos))
-	for q in near.slice(0, 3):
-		play_event("church_bell_noon", q)
+	if near.size():
+		play_event("church_bell_noon", near[0])
+
+func _birds(m: Node, env, pos: Vector3):  # single calls from the nearest perched birds (world/wildlife.gd), else from the trees around
+	var spots := []
+	var wl = m.get("wildlife")
+	if wl is Node and is_instance_valid(wl) and wl.get("birds") is Array:
+		for b in wl.birds:
+			if b.get("state") == "perch" and b.get("node") is Node3D and is_instance_valid(b.node):
+				var d: float = b.node.global_position.distance_to(pos)
+				if d < BIRD_R:
+					spots.append([b.node.get_instance_id(), b.node.global_position, str(b.get("kind", "")), d])
+		spots.sort_custom(func(a, b): return a[3] < b[3])
+	elif place.downtown_m > 0.0:  # no wildlife system: a couple of unseen birds in the trees nearby
+		for i in 3:
+			var a := float(i) * 2.1 + floorf(_now / 60.0)
+			spots.append(["v%d" % i, pos + Vector3(cos(a) * (18.0 + 6.0 * i), 7.0, sin(a) * (18.0 + 6.0 * i)), ""])
+	if place.downtown_m <= 0.0:
+		spots = spots.slice(0, 1)  # Main St: the odd bird, not a chorus
+	bird_tick(_now, env.hour, env.season, spots)
 
 func _poll_events(m: Node, p):
 	var save: Dictionary = m.get("save") if m.get("save") is Dictionary else {}
@@ -463,29 +666,35 @@ func _poll_events(m: Node, p):
 			play_event("photo_shutter")
 		if now.landings > _last.landings:
 			play_event("plane_touchdown")
-		if now.hammock and (not _last.hammock or randf() < get_process_delta_time() / 7.0):
+		if now.hammock and (not _last.hammock or randf() < get_process_delta_time() / 9.0):
 			play_event("hammock_creak", null, 0.0 if not _last.hammock else -6.0, randf_range(0.9, 1.1))
 	_last.merge(now, true)
 
-func _buses(m: Node):  # Greenlink buses + the Crowd trolley: engine loop on each, doors when it stops and leaves
+# Greenlink buses + the Crowd trolley: a soft roll while moving and near (electric: silent at the stops),
+# a door sigh at the kerb, the trolley's bell as it pulls away. No engines.
+func _buses(m: Node, pos: Vector3):
 	var c = m.get("content")
 	var list: Array = c.buses.duplicate() if c else []
 	var cr := get_node_or_null("/root/Crowd")
 	var tr = cr.get("trolley") if cr else null
-	if tr and tr.get("t") is Dictionary and tr.t.has("node"):
-		list.append(tr.t)
+	var trolley = tr.t if tr and tr.get("t") is Dictionary and tr.t.has("node") else null
+	if trolley:
+		list.append(trolley)
 	for b in list:
 		var node: Node3D = b.node
 		if not is_instance_valid(node):
 			continue
-		var pl := _point(node, "audio_bus_engine", ["bus_engine_loop", -2.0, 7.0, 180.0])
-		pl.bus = "Vehicle"
-		_gate(pl, true, -2.0)
+		var d := node.global_position.distance_to(pos)
 		var stopped: bool = b.pause > 0.0
-		pl.pitch_scale = 0.8 if stopped else 1.0
+		var pl := _point(node, "audio_roll", ["bus_roll_loop", 0.0, 6.0, 80.0])
+		pl.bus = "Vehicle"
+		_gate(pl, not stopped and d < 80.0, gain("bus_roll_loop") - (3.0 if b == trolley else 0.0))
 		if stopped != bool(node.get_meta("audio_stopped", false)):
 			node.set_meta("audio_stopped", stopped)
-			play_event("bus_door", node.global_position + node.global_basis * Vector3(1.9, 1.5, -4.7))
+			if b == trolley and not stopped and d < 150.0:
+				play_event("trolley_bell", node.global_position + Vector3.UP * 3.0)
+			elif b != trolley and d < 40.0:
+				play_event("bus_door", node.global_position + node.global_basis * Vector3(1.9, 1.5, -4.7))
 
 func _rider(p: Node3D, dt: float):
 	if Engine.get_physics_frames() % 6 == 0:  # ~10 Hz surface probe
@@ -503,25 +712,25 @@ func _rider(p: Node3D, dt: float):
 	for n in loop_db:
 		loop_db[n] = -80.0
 	if st.tire:
-		loop_db[st.tire] = -8.0 + linear_to_db(st.tire_gain)
+		loop_db[st.tire] = gain(st.tire) + linear_to_db(st.tire_gain)
 		loops[st.tire].pitch_scale = clampf(0.7 + v / 15.0, 0.7, 1.4) * (1.3 if p.mode == "skates" else 1.0)
 	if st.pedal:
-		loop_db.chain_pedal_loop = -14.0
+		loop_db.chain_pedal_loop = gain("chain_pedal_loop")
 		loops.chain_pedal_loop.pitch_scale = clampf(st.cadence / CADENCE_REF, 0.5, 1.5)
 	if st.freehub:
-		loop_db.freehub_click_loop = -16.0
+		loop_db.freehub_click_loop = gain("freehub_click_loop")
 		loops.freehub_click_loop.pitch_scale = clampf(v / 3.0, 0.5, 2.0)
-	if st.breath:
-		loop_db[st.breath] = st.breath_db
+	if st.breath:  # rider_state: hard -12..-1 dB, normal -14 dB; relative to the loop's mix level
+		loop_db[st.breath] = gain(st.breath) + st.breath_db + (6.0 if st.breath == "breath_hard_loop" else 14.0)
 	if st.jet:
-		loop_db.jetpack_thrust_loop = -4.0
+		loop_db.jetpack_thrust_loop = gain("jetpack_thrust_loop")
 	if st.prop >= 0.0:
-		loop_db.prop_engine_loop = -12.0 + 10.0 * st.prop
+		loop_db.prop_engine_loop = gain("prop_engine_loop") + 10.0 * (st.prop - 0.5)
 		loops.prop_engine_loop.pitch_scale = 0.55 + 0.9 * st.prop
 	_step_t -= dt
 	if st.step and _step_t <= 0.0:
 		_step_t = clampf(0.95 - v * 0.07, 0.28, 0.6)
-		play_event("step_%s_%d" % [st.step, randi_range(1, 4)], null, -8.0 + (3.0 if p.sprinting else 0.0), randf_range(0.95, 1.05))
+		play_event("step_%s_%d" % [st.step, randi_range(1, 4)], null, 3.0 if p.sprinting else 0.0, randf_range(0.95, 1.05))
 
 func _rider_off():
 	for n in loop_db:

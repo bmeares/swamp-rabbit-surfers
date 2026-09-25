@@ -29,3 +29,18 @@ variable-font names, contents unmodified.
 |---|---|---|---|---|
 | Fraunces (variable: opsz, wght, SOFT, WONK; upstream `Fraunces[SOFT,WONK,opsz,wght].ttf`, sha256 177ff6c0...58abbb) | The Fraunces Project Authors (Undercase Type: Phaedra Charles, Flavia Zimbardi) | https://github.com/google/fonts/tree/main/ofl/fraunces (https://github.com/undercasetype/Fraunces) | SIL Open Font License 1.1 (`game/ui/fonts/fraunces/OFL.txt`) | title, headings |
 | Source Sans 3 (variable: wght; upstream `SourceSans3[wght].ttf`, sha256 042fe2cc...d833b) | Adobe (Paul D. Hunt), Reserved Font Name "Source" | https://github.com/google/fonts/tree/main/ofl/sourcesans3 (https://github.com/adobe-fonts/source-sans) | SIL Open Font License 1.1 (`game/ui/fonts/sourcesans3/OFL.txt`) | buttons, body, small caps, loading tips |
+
+## Field recordings (ambience beds)
+
+| Recording | Author | Source | License | Used as |
+|---|---|---|---|---|
+| fs321886.mp3, fs458711.mp3, fs165108.mp3 | nsmusic; Fabrizio84; LXX.70 (freesound.org) | https://freesound.org/people/nsmusic/sounds/321886/ https://freesound.org/people/Fabrizio84/sounds/458711/ https://freesound.org/people/LXX.70/sounds/165108/ | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) | `river_falls_near` (tools/audio/import_field.py, 2026-09-25) |
+| fs458711.mp3, fs165108.mp3 | Fabrizio84; LXX.70 (freesound.org) | https://freesound.org/people/Fabrizio84/sounds/458711/ https://freesound.org/people/LXX.70/sounds/165108/ | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) | `river_falls_far` (tools/audio/import_field.py, 2026-09-25) |
+| fs446019.mp3 | BurghRecords (freesound.org) | https://freesound.org/people/BurghRecords/sounds/446019/ | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) | `river_reach` (tools/audio/import_field.py, 2026-09-25) |
+| fs523389.mp3, fs403051.mp3 | Anya_Media; teadrinker (freesound.org) | https://freesound.org/people/Anya_Media/sounds/523389/ https://freesound.org/people/teadrinker/sounds/403051/ | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) | `wind_light` (tools/audio/import_field.py, 2026-09-25) |
+
+Since 2026-09-25 the water beds (`river_falls_near`, `river_falls_far`, `river_reach`) and the default wind bed
+(`wind_light`) are these CC0 field recordings, not synthesis (the sentence under "Audio" above predates them).
+Downloads (freesound.org HQ previews), sha256s and the exact import commands: `tools/audio/fetch_field.sh` and
+`assets-src/audio/field/SHA256SUMS.txt`. Every other ambience bed and effect is still synthesized by
+tools/audio/synth.py. Bennett's own recordings added with `tools/audio/import_field.py` get a row here automatically.

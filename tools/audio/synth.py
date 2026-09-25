@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """Procedural audio for Swamp Rabbit Surfers (DESIGN.md "Sound"): numpy synthesis -> Vorbis OGG.
 
-python3 tools/audio/synth.py [name ...]   # all sounds, or just the named ones
-Writes game/assets/v2/audio/<name>.ogg, 48 kHz; beds stereo, point sources mono; peaks -3 dBFS.
+python3 tools/audio/synth.py [--force] [name ...]   # all sounds, or just the named ones
+Writes game/assets/v2/audio/<name>.ogg, 48 kHz; beds stereo, point sources mono; peaks -3 dBFS; and its entry in
+game/assets/v2/audio/manifest.json (measured LUFS / true peak, and gain_db = the mix target in tools/audio/mix.json
+minus the measurement, which audio.gd applies). A bed whose manifest entry says "source": "field" (a recording
+imported by tools/audio/import_field.py) is skipped unless --force.
 Deterministic: every sound seeds its own RNG from crc32(name).
 Loops are seamless by construction: noise is shaped in the frequency domain over the whole loop
 (circular), filters and reverb are circular FFT products, LFOs have whole cycles per loop and events
 wrap modulo the loop length. So the last sample runs straight into the first.
 """
-import os, sys, zlib, subprocess
+import os, sys, zlib, subprocess, json
 import numpy as np
 
 SR = 48000
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../game/assets/v2/audio")
+OUT = os.environ.get("SRS_AUDIO_OUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../game/assets/v2/audio")
 PEAK = 10 ** (-3.6 / 20)  # a little under -3 dBFS: Vorbis overshoots by a few tenths of a dB
 T = lambda s: int(round(s * SR))
 
@@ -116,213 +119,185 @@ def stereo(n, r, shape, corr=0.5):  # decorrelated noise pair, subtle width
     c = spec(n, r, shape)
     return np.stack([corr * c + (1 - corr) * spec(n, r, shape), corr * c + (1 - corr) * spec(n, r, shape)], 1)
 
+
+# --- smooth textures (no impulses: every grain has a Hann envelope, so nothing clicks) ----------------
+
+def turb(n, r, hz, depth):
+    """Smooth random gain 1 +- depth (content below hz), circular, never negative."""
+    m = spec(n, r, lambda f: 1 / np.sqrt(1 + (f / hz) ** 4))
+    return np.clip(1 + depth * m, 0.05, None)
+
+def hann(m):
+    return 0.5 - 0.5 * np.cos(2 * np.pi * np.arange(m) / m)
+
+def bursts(n, r, rate, lo, hi, amp=(0.5, 1.0)):
+    """Envelope of Hann windows lo..hi s long at `rate` per s (scalar or array over time), wrapping; Poisson thinning."""
+    rate = np.broadcast_to(np.asarray(rate, dtype=float), (n,))
+    rmax = float(rate.max())
+    env = np.zeros(n)
+    if rmax <= 0:
+        return env
+    ts = r.integers(0, n, r.poisson(rmax * n / SR))
+    ts = ts[r.random(len(ts)) < rate[ts] / rmax]
+    lens = np.geomspace(max(T(lo), 8), max(T(hi), 9), 6).astype(int)
+    pick = r.integers(0, len(lens), len(ts))
+    a = r.uniform(amp[0], amp[1], len(ts))
+    for j, m in enumerate(lens):
+        sel = pick == j
+        if sel.any():
+            idx = (ts[sel][:, None] + np.arange(m)[None, :]) % n
+            np.add.at(env, idx, hann(m)[None, :] * a[sel][:, None])
+    return env
+
+def texture(n, r, shape, rate, lo, hi, amp=(0.5, 1.0)):
+    """Band-limited noise gated by smooth bursts: patter, rustle, splash, crunch (no clicks)."""
+    return spec(n, r, shape) * bursts(n, r, rate, lo, hi, amp)
+
+def lr(fn):  # two decorrelated renders of a mono generator -> stereo
+    return np.stack([fn(), fn()], 1)
+
 # --- beds (stereo loops) -------------------------------------------------------------------------
+# Fallbacks for the field-recorded beds (tools/audio/import_field.py; manifest source "field" is never
+# overwritten by synth.py) and the synthesized ones. Restraint (Bennett 2026-09-25, "Firewatch"): mostly
+# quiet, broad noise without fixed resonances, slow modulation, highs rolled off.
 
-def wind_light(r, n):
-    g = np.stack([slow(n, r, 0.12, 0.3, 1.0) for _ in range(2)], 1) * 0.6 + slow(n, r, 0.08, 0.2, 1.0)[:, None] * 0.4
-    body = stereo(n, r, mul(pink, band(50, 450)), 0.6)
-    air = stereo(n, r, mul(pink, band(300, 1400, 1)), 0.4)
-    return body * g + air * g ** 2 * 0.45
+def wind_light(r, n):  # the default bed: a soft breeze in broadleaf trees, leaves shimmering only in gusts
+    g = slow(n, r, 0.06, 0.0, 1.0) ** 1.6 * 0.85 + 0.15
+    def ch():
+        body = spec(n, r, mul(pink, band(70, 500))) * (0.25 + 0.75 * g) * 0.35
+        leaves = spec(n, r, mul(pink, band(900, 5000, 1), lp(6500, 2))) * turb(n, r, 9, 0.55) * g ** 2 * 0.8
+        return body + leaves
+    return lr(ch)
 
-def wind_mountain(r, n):
-    g = np.stack([slow(n, r, 0.2, 0.15, 1.0) for _ in range(2)], 1) * 0.5 + slow(n, r, 0.1, 0.1, 1.0)[:, None] * 0.5
-    rumble = stereo(n, r, mul(brown, band(20, 160)), 0.8)
-    body = stereo(n, r, mul(pink, band(80, 700)), 0.5)
-    pines = stereo(n, r, mul(pink, band(1800, 7000)), 0.3)  # needles hiss in the gusts
-    return rumble * (0.4 + 0.6 * g) * 0.3 + body * g + pines * g ** 2.5 * 0.4
+def wind_mountain(r, n):  # Paris Mountain: broader, slower gusts in pines, no whistle
+    g = slow(n, r, 0.08, 0.0, 1.0) ** 1.4 * 0.8 + 0.2
+    def ch():
+        rumble = spec(n, r, mul(brown, band(30, 180))) * (0.4 + 0.6 * g) * 0.25
+        body = spec(n, r, mul(pink, band(90, 800))) * g * 0.7
+        pines = spec(n, r, mul(pink, band(700, 3500, 1), lp(5000, 2))) * turb(n, r, 5, 0.4) * g ** 2.2 * 0.5
+        return rumble + body + pines
+    return lr(ch)
 
-def river_reach(r, n):
-    mix = stereo(n, r, mul(pink, band(150, 3500)), 0.4) * np.stack([slow(n, r, 5, 0.6, 1.0) for _ in range(2)], 1) * 0.5
-    mix += stereo(n, r, mul(brown, band(60, 300)), 0.7) * 0.5
-    for _ in range(int(n / SR * 28)):  # bubbles: short upward chirps (resonance of collapsing air pockets)
-        f0 = r.uniform(380, 1500)
-        d = r.uniform(0.015, 0.06)
-        ev = glide(d, [(0, f0), (1, f0 * r.uniform(1.3, 1.9))], ((1, 1.0),), att=0.002, rel=d * 0.8)
-        b = np.zeros(n)
-        put(b, ev, r.uniform(0, n / SR), r.uniform(0.2, 1.0) * 0.5)
-        pan(mix, b, r.uniform(-0.7, 0.7))
-    return np.stack([cfilt(mix[:, i], lp(6500)) for i in range(2)], 1)
+def _water(n, r, bright, churn):
+    """Rushing water: layered bands, each with its own slow swell and fast turbulence."""
+    def ch():
+        x = spec(n, r, mul(brown, band(25, 150))) * turb(n, r, 0.4, 0.25) * 0.45
+        x += spec(n, r, mul(pink, band(80, 900))) * turb(n, r, 2.5, 0.3) * 0.9
+        x += spec(n, r, band(350, 3200, 1)) * turb(n, r, 7, 0.35) * 0.9 * bright
+        x += texture(n, r, band(1500, 6500), 380 * churn, 0.004, 0.02) * 0.9 * bright * churn
+        x += spec(n, r, mul(band(3000, 9000, 1), lp(7500, 2))) * turb(n, r, 12, 0.3) * 0.2 * bright
+        x += texture(n, r, band(250, 1400), 45 * churn, 0.03, 0.12) * 0.6 * churn  # plunge-pool gulps
+        return cfilt(x, lp(8000 * bright + 900, 2))
+    return lr(ch)
 
 def river_falls_near(r, n):
-    roar = stereo(n, r, mul(pink, band(60, 9000, 1)), 0.4) * np.stack([slow(n, r, 0.5, 0.85, 1.0) for _ in range(2)], 1)
-    spl = np.stack([cfilt(grains(n, r, 2500), band(900, 6000)) for _ in range(2)], 1)
-    return roar + spl / (spl.std() + 1e-9) * 0.35
+    return _water(n, r, 1.0, 1.0)
 
 def river_falls_far(r, n):
-    return stereo(n, r, mul(pink, band(35, 900)), 0.6) * np.stack([slow(n, r, 0.3, 0.8, 1.0) for _ in range(2)], 1)
+    return _water(n, r, 0.12, 0.2)
 
-def _city(r, n, cars_every, rumble, hum):
-    mix = stereo(n, r, mul(brown, band(30, 220)), 0.7) * rumble
-    mix += stereo(n, r, mul(pink, band(200, 900)), 0.5) * rumble * 0.25
-    t = r.uniform(0, cars_every)
-    while t < n / SR:  # distant cars passing: a swell of tire roar sweeping across
-        w = r.uniform(2.0, 4.5)
-        m = T(w * 2)
-        x = np.linspace(-2, 2, m)
-        car = spec(m, r, mul(pink, band(150, r.uniform(1400, 2600)))) * np.exp(-x ** 2 * 1.5)
-        side = r.choice([-1, 1])
-        for i, ch in enumerate([np.cos, np.sin]):
-            b = np.zeros(n)
-            put(b, car * ch((side * np.linspace(-0.8, 0.8, m) + 1) * np.pi / 4), t, r.uniform(0.2, 0.6))
-            mix[:, i] += b
-        t += r.uniform(0.5, 1.5) * cars_every
-    tt = np.arange(n) / SR
-    for f, a in [(60, 1.0), (120, 0.6), (180, 0.25)]:  # ponytail: US mains hum, whole cycles per loop
-        mix += (hum * a * np.sin(2 * np.pi * f * tt))[:, None]
+def river_reach(r, n):  # the Reedy along its banks: gentle flow, a few burbles over rocks
+    mix = _water(n, r, 0.35, 0.3) * 0.6
+    for _ in range(int(n / SR * 6)):
+        f0 = r.uniform(300, 900)
+        d = r.uniform(0.03, 0.08)
+        ev = glide(d, [(0, f0), (1, f0 * r.uniform(1.2, 1.6))], ((1, 1.0),), att=0.006, rel=d * 0.7)
+        b = np.zeros(n)
+        put(b, ev, r.uniform(0, n / SR), r.uniform(0.05, 0.2))
+        pan(mix, b, r.uniform(-0.6, 0.6))
     return mix
 
-def city_hum_day(r, n):
-    return _city(r, n, 3.5, 1.0, 0.02)
+def city_hum_day(r, n):  # downtown air: a far, muffled wash under the trees on Main St (no cars, no mains hum)
+    g = slow(n, r, 0.05, 0.6, 1.0)
+    return lr(lambda: (spec(n, r, mul(brown, band(40, 300))) * 0.6 + spec(n, r, mul(pink, band(200, 900))) * 0.25) * g)
 
 def city_hum_night(r, n):
-    return _city(r, n, 12.0, 0.6, 0.05)
+    g = slow(n, r, 0.04, 0.5, 1.0)
+    return lr(lambda: spec(n, r, mul(brown, band(40, 260))) * 0.6 * g)
 
-# Birds: a few Upstate species, each song re-drawn with jittered pitch and timing every time.
-def cardinal(r):
-    k = r.uniform(0.93, 1.07)
-    kind = r.integers(3)
-    if kind == 0:
-        return seq([(r.uniform(0.05, 0.1), glide(r.uniform(0.18, 0.26), [(0, 4300 * k), (0.7, 2000 * k), (1, 2250 * k)])) for _ in range(r.integers(4, 8))])
-    if kind == 1:
-        return seq([(r.uniform(0.03, 0.06), glide(r.uniform(0.09, 0.13), [(0, 1900 * k), (1, 3900 * k)])) for _ in range(r.integers(6, 11))])
-    a = [(0.08, glide(0.25, [(0, 4100 * k), (1, 2100 * k)])) for _ in range(2)]
-    return seq(a + [(0.03, glide(0.07, [(0, 3600 * k), (1, 2500 * k)])) for _ in range(r.integers(4, 8))])
-
-def wren(r):
-    k = r.uniform(0.93, 1.07)
-    ph = lambda: seq([(0.0, glide(0.07, [(0, 3100 * k), (1, 4500 * k)])), (0.015, glide(0.06, [(0, 4500 * k), (1, 2800 * k)])), (0.015, glide(0.08, [(0, 2800 * k), (0.5, 3900 * k), (1, 3500 * k)]))])
-    return seq([(0.02, ph()) for _ in range(r.integers(3, 6))])
-
-def robin(r):
-    k = r.uniform(0.94, 1.06)
-    out = []
-    for _ in range(r.integers(3, 7)):
-        for j in range(r.integers(2, 5)):
-            out.append((0.04 if j else r.uniform(0.25, 0.5), glide(r.uniform(0.1, 0.18), [(0, r.uniform(1900, 3100) * k), (0.5, r.uniform(2200, 3400) * k), (1, r.uniform(1800, 3000) * k)], ((1, 1.0), (2, 0.18)))))
-    return seq(out)
-
-def dove(r):
-    k = r.uniform(0.95, 1.05)
-    h = ((1, 1.0), (2, 0.06), (3, 0.02))
-    s = lambda d, a, b: glide(d, [(0, a * k), (0.4, b * k), (1, b * k * 0.95)], h, att=0.08, rel=0.2)
-    return seq([(0.0, s(0.32, 480, 560)), (0.08, s(0.55, 620, 560)), (0.35, s(0.45, 560, 500)), (0.3, s(0.45, 550, 495)), (0.3, s(0.45, 545, 490))])
-
-def chickadee(r):
-    k = r.uniform(0.96, 1.04)
-    h = ((1, 1.0),)
-    return seq([(0, glide(r.uniform(0.3, 0.42), [(0, 3950 * k), (1, 3900 * k)], h, att=0.03)), (0.05, glide(r.uniform(0.35, 0.45), [(0, 3550 * k), (0.5, 3450 * k), (1, 3500 * k)], h, att=0.03))])
-
-def titmouse(r):
-    k = r.uniform(0.94, 1.06)
-    return seq([(0.1, seq([(0, glide(0.07, [(0, 3400 * k), (1, 3000 * k)])), (0.01, glide(0.11, [(0, 2500 * k), (1, 2200 * k)]))])) for _ in range(r.integers(4, 7))])
-
-def _birds(r, n, cast, chorus):
+def cicadas_summer_evening(r, n):  # a few dog-day cicadas, swelling one at a time, long rests between
     mix = np.zeros((n, 2))
-    for song, period, count in cast:
-        for _ in range(count):
-            d = r.uniform(0.1, 1.0)
-            track = np.zeros(n)
-            t = r.uniform(0, period)
-            while t < n / SR:
-                put(track, pad(song(r), 0.05), t, r.uniform(0.7, 1.0))
-                t += period * r.uniform(0.6, 1.5)
-            pan(mix, cfilt(track, lp(11000 - 7000 * d)) * (1.0 - 0.75 * d), r.uniform(-0.85, 0.85))
-    far = np.zeros(n)
-    for _ in range(int(n / SR * chorus)):  # the distant chorus under the soloists
-        f = r.uniform(2500, 6000)
-        put(far, glide(r.uniform(0.03, 0.09), [(0, f), (1, f * r.uniform(0.7, 1.3))], ((1, 1.0),)), r.uniform(0, n / SR), r.uniform(0.3, 1.0))
-    far = cfilt(far, lp(4500))
-    far /= far.std() + 1e-9
-    fs = np.stack([far, np.roll(far, T(0.37))], 1) * 0.04
-    mix = mix / (np.abs(mix).max() + 1e-9) + fs
-    return np.stack([reverb(mix[:, i], r, 0.9, 0.18, 5000) for i in range(2)], 1)
-
-def birds_dawn(r, n):
-    return _birds(r, n, [(cardinal, 7, 3), (wren, 9, 2), (robin, 5, 3), (dove, 18, 1), (chickadee, 9, 2), (titmouse, 10, 1)], 14)
-
-def birds_day(r, n):
-    return _birds(r, n, [(cardinal, 14, 1), (wren, 16, 1), (robin, 18, 1), (dove, 30, 1), (chickadee, 15, 1), (titmouse, 17, 1)], 4)
-
-def cicadas_summer_evening(r, n):
-    carrier = spec(n, r, mul(band(3800, 7200, 3), peaks((5200, 600, 1.0))))
-    mix = np.zeros((n, 2))
-    for _ in range(6):  # dog-day cicadas: swell, sustain, fade with a slowing pulse
-        d = r.uniform(0.2, 1.0)
+    for i in range(3):
+        d = r.uniform(0.3, 1.0)
+        c0 = r.uniform(4600, 5600)
+        carrier = spec(n, r, band(c0 * 0.75, c0 * 1.3, 2))
         track = np.zeros(n)
-        t = r.uniform(0, 20)
+        t = r.uniform(0, 15) + i * 12
         while t < n / SR:
-            dur = r.uniform(8, 14)
+            dur = r.uniform(7, 11)
             m = T(dur)
             x = np.linspace(0, 1, m)
-            rate = r.uniform(190, 240) * np.interp(x, [0, 0.8, 1], [1, 1, 0.7])
-            am = (0.5 + 0.5 * np.cos(2 * np.pi * np.cumsum(rate) / SR)) ** 3
-            env = np.interp(x, [0, 0.2, 0.8, 1], [0, 1, 0.9, 0]) ** 1.5
+            am = turb(m, r, 60, 0.5)
+            env = np.interp(x, [0, 0.25, 0.75, 1], [0, 1, 0.85, 0]) ** 1.5
             o = r.integers(0, n - m)
             put(track, carrier[o:o + m] * am * env, t)
-            t += dur + r.uniform(4, 14)
-        pan(mix, track * (1 - 0.7 * d), r.uniform(-0.8, 0.8))
-    tt = np.arange(n) / SR
-    fr = round(170 * n / SR) / (n / SR)
-    chorus = stereo(n, r, band(4000, 6500, 3), 0.3) * (0.75 + 0.25 * np.cos(2 * np.pi * fr * tt))[:, None]
-    mix += chorus * slow(n, r, 0.05, 0.25, 0.5)[:, None]
-    return np.stack([cfilt(mix[:, i], lp(8500)) for i in range(2)], 1)
+            t += dur + r.uniform(14, 30)
+        pan(mix, track * (1 - 0.6 * d), r.uniform(-0.8, 0.8))
+    return np.stack([cfilt(mix[:, i], lp(7500)) for i in range(2)], 1)
 
-def crickets_night(r, n):
-    mix = np.zeros((n, 2))
-    for _ in range(9):  # field crickets: 3-4 pulses per chirp
-        d = r.uniform(0.1, 1.0)
-        f = r.uniform(4200, 4900)
-        chirp = seq([(0.016, ring(f, 0.004, 0.014) * adsr(T(0.014), 0.002, 0.004)) for _ in range(r.integers(3, 5))])
-        track = np.zeros(n)
-        t, per = r.uniform(0, 1), r.uniform(0.35, 0.75)
-        while t < n / SR:
-            put(track, chirp, t, r.uniform(0.8, 1.0))
-            t += per * r.uniform(0.9, 1.1)
-        pan(mix, cfilt(track, lp(9000 - 4000 * d)) * (1 - 0.8 * d), r.uniform(-0.9, 0.9))
-    tree = np.zeros(n)  # snowy tree crickets: soft, loosely synchronized 2.7 kHz chirps
-    t = 0.0
+def _chirper(n, r, f, pulses, per, bout, rest, width):
+    """One insect: chirps of `pulses` noise-broadened tone pulses, in bouts with rests; pitch drifts per chirp."""
+    track = np.zeros(n)
+    t = r.uniform(0, rest[1])
     while t < n / SR:
-        for _ in range(4):
-            put(tree, glide(0.14, [(0, 2700), (1, 2650)], ((1, 1.0),), att=0.03, rel=0.05), t + r.uniform(-0.03, 0.03), r.uniform(0.1, 0.25))
-        t += 0.47
-    pan(mix, tree, 0.3)
-    pan(mix, np.roll(tree, T(0.11)), -0.4)
+        end = t + r.uniform(*bout)
+        while t < end:
+            k = f * r.uniform(1 - width, 1 + width)
+            ch = seq([(0.018, glide(0.014, [(0, k), (1, k * 0.98)], ((1, 1.0),), att=0.003, rel=0.006)) for _ in range(pulses)])
+            put(track, ch, t, r.uniform(0.6, 1.0))
+            t += per * r.uniform(0.85, 1.2)
+        t += r.uniform(*rest)
+    return track * turb(n, r, 40, 0.4)
+
+def crickets_night(r, n):  # three field crickets at different distances, singing in bouts (no tree-cricket drone)
+    mix = lr(lambda: spec(n, r, mul(pink, band(120, 1500))) * 0.02)  # still night air under them
+    for f0 in (r.uniform(3800, 4100), r.uniform(4300, 4600), r.uniform(4800, 5200)):
+        d = r.uniform(0.2, 1.0)
+        tr = _chirper(n, r, f0, int(r.integers(3, 5)), r.uniform(0.5, 0.9), (3, 8), (6, 16), 0.04)
+        pan(mix, cfilt(tr, lp(8000 - 4000 * d)) * (1 - 0.75 * d), r.uniform(-0.9, 0.9))
     mix /= np.abs(mix).max() + 1e-9
     return np.stack([reverb(mix[:, i], r, 0.6, 0.15) for i in range(2)], 1)
 
-def spring_peepers_night(r, n):
-    mix = np.zeros((n, 2))
-    for i in range(34):
-        near = i < 5
-        d = r.uniform(0.05, 0.3) if near else r.uniform(0.5, 1.0)
-        f = r.uniform(2700, 3150)
+def spring_peepers_night(r, n):  # a distant pond: a few peepers near, the rest a soft far chorus in bouts
+    mix = lr(lambda: spec(n, r, mul(pink, band(120, 1500))) * 0.02)
+    for i in range(6):
+        near = i < 2
+        d = r.uniform(0.2, 0.4) if near else r.uniform(0.6, 1.0)
+        f = 2400 + 180 * i + r.uniform(0, 120)
         track = np.zeros(n)
-        t, per = r.uniform(0, 1.2), r.uniform(0.8, 1.4)
+        t, per = r.uniform(0, 6), r.uniform(1.0, 1.8)
         while t < n / SR:
-            put(track, glide(r.uniform(0.1, 0.15), [(0, f * 0.9), (1, f * 1.04)], ((1, 1.0), (2, 0.05)), att=0.01, rel=0.04), t, r.uniform(0.8, 1.0))
-            t += per * r.uniform(0.85, 1.2)
-        pan(mix, cfilt(track, lp(8000 - 5000 * d)) * (1 - 0.85 * d), r.uniform(-0.9, 0.9))
+            end = t + r.uniform(3, 7)
+            while t < end:
+                k = f * r.uniform(0.95, 1.05)
+                put(track, glide(r.uniform(0.1, 0.15), [(0, k * 0.9), (1, k * 1.04)], ((1, 1.0), (2, 0.05)), att=0.012, rel=0.04), t, r.uniform(0.7, 1.0))
+                t += per * r.uniform(0.85, 1.25)
+            t += r.uniform(8, 18)
+        pan(mix, cfilt(track, lp(7000 - 4500 * d)) * (1 - 0.85 * d), r.uniform(-0.9, 0.9))
     mix /= np.abs(mix).max() + 1e-9
     return np.stack([reverb(mix[:, i], r, 1.0, 0.3, 4500) for i in range(2)], 1)
 
-def rain_light(r, n):
-    mix = stereo(n, r, mul(pink, band(900, 9000)), 0.3) * 0.25
-    drops = np.stack([cfilt(grains(n, r, 350), band(2000, 8000)) for _ in range(2)], 1)
-    mix += drops / (drops.std() + 1e-9) * 0.2
-    for _ in range(int(n / SR * 4)):  # heavier drips off leaves
+def rain_light(r, n):  # soft patter on leaves: dense smooth grains + hiss + a few drips (no crackle)
+    def ch():
+        x = spec(n, r, mul(pink, band(700, 7000), lp(6000))) * 0.3
+        x += texture(n, r, band(1200, 6000), 900, 0.002, 0.006) * 0.35
+        x += texture(n, r, band(400, 1800), 60, 0.01, 0.03) * 0.25
+        return x
+    mix = lr(ch)
+    for _ in range(int(n / SR * 2)):  # heavier drips off leaves
         b = np.zeros(n)
-        put(b, ring(r.uniform(700, 1600), 0.012), r.uniform(0, n / SR), r.uniform(0.2, 0.5))
+        put(b, ring(r.uniform(700, 1400), 0.01) * adsr(T(0.07), 0.002, 0.03), r.uniform(0, n / SR), r.uniform(0.1, 0.25))
         pan(mix, b, r.uniform(-0.8, 0.8))
     return mix
 
-def leaves_rustle_fall(r, n):
-    g = slow(n, r, 0.1, 0.05, 1.0)
-    mix = stereo(n, r, mul(pink, band(60, 500)), 0.6) * (0.3 + 0.4 * g)[:, None] * 0.6
-    flutter = np.stack([slow(n, r, 9, 0.3, 1.0) for _ in range(2)], 1)
-    mix += stereo(n, r, band(900, 5000), 0.3) * (g ** 1.5)[:, None] * flutter * 0.35
-    crk = np.stack([cfilt(grains(n, r, 50 + 900 * g ** 2), band(1500, 7000)) for _ in range(2)], 1)  # dry leaf crackle
-    mix += crk / (crk.std() + 1e-9) * 0.18
-    return mix
+def leaves_rustle_fall(r, n):  # dry leaves: soft skitters in the gusts (smooth grains, never a crackle)
+    g = slow(n, r, 0.08, 0.0, 1.0) ** 1.5
+    def ch():
+        x = spec(n, r, mul(pink, band(80, 600))) * (0.2 + 0.5 * g) * 0.4
+        x += spec(n, r, mul(band(1500, 6000), lp(7000))) * g ** 2 * 0.12
+        x += texture(n, r, mul(band(1500, 6000), lp(7000)), 20 + 200 * g, 0.03, 0.09, (0.3, 1.0)) * 0.5
+        return x
+    return lr(ch)
 
 # --- point loops (mono) ----------------------------------------------------------------------------
 
@@ -331,45 +306,41 @@ def freehub_click_loop(r, n):  # 40 clicks/s at pitch 1.0 (about 3 m/s); the gam
     click = freehub_click(r, T(0.02))
     for i in range(40):
         put(x, click, i / 40 + r.uniform(-0.002, 0.002), r.uniform(0.75, 1.0))
-    return x
+    return cfilt(x, lp(6000))
 
-def freehub_click(r, n=None):
-    c = ring(3300, 0.0015, 0.02) + ring(5900, 0.001, 0.02, 0.6) + ring(8200, 0.0007, 0.02, 0.3)
+def freehub_click(r, n=None):  # a soft pawl tick: one damped partial, a little body
+    c = ring(2900 * r.uniform(0.97, 1.03), 0.0012, 0.02) * adsr(T(0.02), 0.0005, 0.01) + ring(900, 0.002, 0.02, 0.4)
     return c[:n] if n else pad(c, 0.03)
 
-def chain_pedal_loop(r, n):  # 1.5 s = two crank turns at 80 rpm; 44t chainring -> 58.67 Hz mesh
+def chain_pedal_loop(r, n):  # 1.5 s = two crank turns at 80 rpm: a soft whirr that follows the stroke
     tt = np.arange(n) / SR
-    mesh = 0.6 + 0.4 * np.cos(2 * np.pi * 88 / (n / SR) * tt) ** 2
     stroke = 0.7 + 0.3 * np.cos(2 * np.pi * 4 / (n / SR) * tt) ** 2
-    x = spec(n, r, band(900, 4500)) * mesh * stroke * 0.5
+    x = spec(n, r, mul(band(700, 3500), lp(4000))) * turb(n, r, 60, 0.3) * stroke * 0.4
     x += spec(n, r, mul(pink, band(120, 600))) * stroke * 0.3
-    for i in range(4):  # a light chain tick per power stroke
-        put(x, ring(2600, 0.002, 0.02), i * 0.375 + r.uniform(0, 0.02), 0.6)
     return x
 
 def _tire(r, n, lo, hi):
-    return spec(n, r, mul(pink, band(lo, hi))) * slow(n, r, 25, 0.8, 1.0)
+    return spec(n, r, mul(pink, band(lo, hi))) * turb(n, r, 20, 0.12)
 
 def tire_asphalt(r, n):
-    return _tire(r, n, 120, 2200) + spec(n, r, band(3000, 7000)) * 0.08
+    return _tire(r, n, 120, 2000)
 
 def tire_brick(r, n):
-    x = _tire(r, n, 120, 1800) * 0.6
-    bump = ring(95, 0.018, 0.1) + ring(310, 0.008, 0.1, 0.5) + cfilt(pad(np.random.default_rng(1).standard_normal(T(0.004)), 0.1), band(400, 3000))[:T(0.1)] * 0.3
-    for i in range(int(n / SR * 30)):  # paver joints
-        put(x, bump, i / 30 + r.uniform(-0.004, 0.004), r.uniform(0.5, 1.0) * 1.2)
+    x = _tire(r, n, 120, 1600) * 0.6
+    bump = ring(95, 0.018, 0.1) * adsr(T(0.1), 0.002, 0.05) + ring(310, 0.008, 0.1, 0.4)
+    for i in range(int(n / SR * 30)):  # paver joints: soft thumps
+        put(x, bump, i / 30 + r.uniform(-0.004, 0.004), r.uniform(0.4, 0.8))
     return x
 
-def tire_mulch(r, n):
+def tire_mulch(r, n):  # soft crunch: smooth grains, no crackle
     x = spec(n, r, mul(pink, band(60, 400))) * 0.6
-    crunch = cfilt(grains(n, r, 900 * slow(n, r, 6, 0.4, 1.0)), band(450, 3200))
-    return x + crunch / (crunch.std() + 1e-9) * 0.5
+    return x + texture(n, r, band(400, 2800), 400 * slow(n, r, 6, 0.5, 1.0), 0.008, 0.025) * 0.4
 
 def tire_boards(r, n):
     x = spec(n, r, mul(pink, band(80, 700))) * 0.4
-    knock = ring(145, 0.05, 0.25) + ring(420, 0.025, 0.25, 0.6) + ring(1800, 0.004, 0.25, 0.3)
+    knock = (ring(145, 0.04, 0.25) + ring(420, 0.02, 0.25, 0.5)) * adsr(T(0.25), 0.002, 0.1)
     for i in range(int(n / SR * 16)):  # deck board gaps, hollow under the wheel
-        put(x, knock, i / 16 + r.uniform(-0.005, 0.005), r.uniform(0.6, 1.0) * 0.8)
+        put(x, knock, i / 16 + r.uniform(-0.005, 0.005), r.uniform(0.5, 0.9) * 0.7)
     return x
 
 def _breath(r, n, cycle, inh, exh, lo, hi, g):
@@ -389,38 +360,24 @@ def breath_normal_loop(r, n):  # 3 breaths of 3.2 s
 def breath_hard_loop(r, n):  # 4 breaths of 1.3 s, open mouth
     return _breath(r, n, 1.3, 0.45, 0.62, 500, 2800, 1.0)
 
-def jetpack_thrust_loop(r, n):
-    tt = np.arange(n) / SR
-    fl = 0.85 + 0.15 * np.cos(2 * np.pi * round(17 * n / SR) / (n / SR) * tt)
-    x = spec(n, r, mul(brown, band(30, 400))) * 0.8 + spec(n, r, mul(pink, band(150, 4500))) * 0.5 * fl
-    crk = cfilt(grains(n, r, 60), band(1000, 6000))
-    return x + crk / (crk.std() + 1e-9) * 0.1
+def jetpack_thrust_loop(r, n):  # a soft whoosh (no crackle, no roar)
+    return spec(n, r, mul(brown, band(40, 400))) * turb(n, r, 8, 0.2) * 0.6 + spec(n, r, mul(pink, band(200, 3500), lp(4000))) * turb(n, r, 15, 0.25) * 0.4
 
-def _engine(r, n, fire, jitter, tone, clatter):
-    """Pulse per firing (whole number per loop), unequal cylinders, through a body tone."""
-    cyc = round(fire * n / SR)
-    x = np.zeros(n)
-    for i in range(cyc):
-        put(x, np.exp(-np.arange(T(0.004)) / T(0.001)), i * (n / SR) / cyc, r.uniform(1 - jitter, 1))
-    x = cfilt(x, mul(band(fire * 0.7, tone), peaks((fire, fire * 0.3, 1.0), (fire * 2, fire * 0.4, 0.5))))
-    x /= x.std() + 1e-9
-    noise = spec(n, r, mul(pink, band(200, 2000)))
-    return x + noise * 0.25 + cfilt(grains(n, r, fire), band(700, 2500)) * clatter
-
-def prop_engine_loop(r, n):  # 2400 rpm 4-cylinder: 80 Hz firing = 2-blade pass; game pitches by throttle
+def prop_engine_loop(r, n):  # the little plane: a noise-based propeller buzz at 80 Hz blade pass, no pure tones
     tt = np.arange(n) / SR
-    blade = sum(a * np.sin(2 * np.pi * 80 * k * tt) for k, a in [(1, 1.0), (2, 0.5), (3, 0.25), (4, 0.12), (5, 0.06)])
-    return _engine(r, n, 80, 0.25, 1200, 0.0) + blade * 0.5
+    f = round(80 * n / SR) / (n / SR)
+    blade = 0.55 + 0.45 * np.cos(2 * np.pi * f * tt) ** 2
+    x = spec(n, r, mul(pink, band(90, 1400))) * blade * turb(n, r, 30, 0.15)
+    return cfilt(x, lp(2200)) + spec(n, r, mul(brown, band(40, 200))) * 0.3
 
-def bus_engine_loop(r, n):  # diesel six at 800 rpm: 40 Hz firing, some clatter, a faint turbo
-    tt = np.arange(n) / SR
-    turbo = 0.02 * np.sin(2 * np.pi * 1800 * tt + 3 * np.sin(2 * np.pi * (1 / (n / SR)) * tt))
-    return _engine(r, n, 40, 0.3, 500, 6.0) + turbo * 10
+def bus_roll_loop(r, n):  # Greenlink (electric) and the trolley: rubber on asphalt and a soft body rattle, no engine
+    x = spec(n, r, mul(pink, band(90, 1100))) * turb(n, r, 3, 0.15)
+    return x + texture(n, r, band(300, 1500), 6, 0.02, 0.06, (0.2, 0.5)) * 0.4
 
 def fountain_jets(r, n):
-    x = spec(n, r, mul(pink, band(500, 9000))) * slow(n, r, 12, 0.7, 1.0)
-    spl = cfilt(grains(n, r, 1800), band(1200, 7000))
-    return x * 0.6 + spl / (spl.std() + 1e-9) * 0.4
+    x = spec(n, r, mul(pink, band(400, 7000), lp(6000))) * turb(n, r, 8, 0.25)
+    return x * 0.6 + texture(n, r, band(1000, 6000), 500, 0.003, 0.012) * 0.35
+
 
 # Voices: glottal harmonics through vowel formants, pitched and shaped per syllable.
 VOW = {"a": (850, 1300, 2600), "e": (500, 1900, 2600), "i": (320, 2300, 3000), "o": (520, 900, 2500), "u": (360, 800, 2300)}
@@ -487,6 +444,7 @@ def splash_pad(r, n):
     k = _crowd(r, n, 8, kid_utterance, 2.5, 3200, 0.5, 0.3)
     return w * 0.55 + k * 0.6
 
+
 # --- one-shots (mono) ------------------------------------------------------------------------------
 
 def bell(prime, dur, a=1.0):
@@ -518,15 +476,10 @@ def church_bell_noon(r, n):  # four-bell rounds and a few changes, then twelve s
         t += 2.6
     return x
 
-def bus_door(r, n):
-    m = T(1.6)
-    ps = cfilt(r.standard_normal(m), band(1500, 8000)) * np.exp(-np.arange(m) / T(0.35)) * adsr(m, 0.02, 0.1)
-    thunk = lambda: ring(85, 0.04, 0.4) + ring(230, 0.02, 0.4, 0.5)
-    x = np.zeros(m)
-    x += ps * 0.5
-    put(x, thunk(), 0.35)
-    put(x, thunk() * 0.6, 0.62)
-    return x
+def bus_door(r, n):  # Greenlink doors: a soft pneumatic sigh, no clunk
+    m = T(1.2)
+    ps = cfilt(r.standard_normal(m), mul(band(500, 3500), lp(3000))) * np.exp(-np.arange(m) / T(0.3)) * adsr(m, 0.06, 0.4)
+    return pad(ps * 0.5, 0.1)
 
 def mallet(f, dur=0.6, bright=0.25):
     return ring(f, dur / 5, dur) + ring(f * 3.93, dur / 25, dur, bright) + ring(f * 9.2, dur / 80, dur, bright * 0.3)
@@ -596,7 +549,7 @@ def _step(r, surf):
     nz = lambda d, b: cfilt(pad(r.standard_normal(T(d)) * np.exp(-np.arange(T(d)) / T(d / 4)), 0.05), b)
     if surf == "grass":
         put(x, ring(80 * k, 0.02, 0.1) * 0.3, 0)
-        put(x, cfilt(pad(grains(T(0.12), r, 2500) * np.exp(-np.arange(T(0.12)) / T(0.04)), 0.05), band(1500, 6500)) * 3, 0.005)
+        put(x, cfilt(pad(texture(T(0.12), r, band(1500, 6000), 900, 0.002, 0.006) * np.exp(-np.arange(T(0.12)) / T(0.04)), 0.05), lp(7000)) * 1.2, 0.005)
         put(x, nz(0.12, band(1200, 6000)) * 0.4, 0.0)
     elif surf == "asphalt":
         put(x, ring(90 * k, 0.025, 0.12), 0)
@@ -609,7 +562,7 @@ def _step(r, surf):
         put(x, nz(0.01, hp(2000)) * 0.3, 0)
     else:  # gravel
         for t0, a in [(0, 1.0), (r.uniform(0.05, 0.07), 0.6)]:
-            put(x, cfilt(pad(grains(T(0.1), r, 6000) * np.exp(-np.arange(T(0.1)) / T(0.035)), 0.05), band(600, 5000)) * 3 * a, t0)
+            put(x, cfilt(pad(texture(T(0.1), r, band(600, 4500), 1500, 0.002, 0.006) * np.exp(-np.arange(T(0.1)) / T(0.035)), 0.05), lp(6000)) * 1.2 * a, t0)
         put(x, ring(85 * k, 0.02, 0.1) * 0.4, 0)
     return x
 
@@ -623,12 +576,77 @@ def plane_touchdown(r, n):
     put(x, cfilt(r.standard_normal(m), mul(pink, band(60, 900))) * np.exp(-np.arange(m) / T(0.5)) * 0.3, 0.1)
     return x
 
-def bicycle_bell(r, n):
-    b = lambda: sum(ring(2350 * ra, dec, 1.3, a) + ring(2350 * ra * 1.003, dec, 1.3, a * 0.5) for ra, a, dec in [(1, 1.0, 0.35), (2.32, 0.45, 0.2), (4.25, 0.2, 0.1), (6.63, 0.08, 0.05)])
-    x = np.zeros(T(1.6))
-    put(x, b(), 0)
-    put(x, b() * 0.85, 0.17)
-    return cfilt(x, lp(12000))
+def bicycle_bell(r, n):  # a friendly "ding-ding": damped, low-passed, no long ring
+    b = lambda: sum(ring(2350 * ra, dec, 0.9, a) for ra, a, dec in [(1, 1.0, 0.16), (1.003, 0.5, 0.16), (2.32, 0.3, 0.08), (4.25, 0.08, 0.04)])
+    x = np.zeros(T(1.1))
+    put(x, b() * adsr(T(0.9), 0.001, 0.3), 0)
+    put(x, b() * adsr(T(0.9), 0.001, 0.3) * 0.8, 0.17)
+    return cfilt(x, lp(6000))
+
+# --- bird calls (mono one-shots): Audio plays single calls from nearby perched birds (wildlife.gd) -----------
+# Upstate species; each file is one phrase with a short outdoor tail. Songs are re-drawn per variant.
+
+def cardinal(r):
+    k = r.uniform(0.93, 1.07)
+    kind = r.integers(3)
+    if kind == 0:  # "cheer cheer cheer"
+        return seq([(r.uniform(0.05, 0.1), glide(r.uniform(0.18, 0.26), [(0, 4300 * k), (0.7, 2000 * k), (1, 2250 * k)])) for _ in range(r.integers(3, 6))])
+    if kind == 1:  # "birdie birdie"
+        return seq([(r.uniform(0.03, 0.06), glide(r.uniform(0.09, 0.13), [(0, 1900 * k), (1, 3900 * k)])) for _ in range(r.integers(4, 8))])
+    a = [(0.08, glide(0.25, [(0, 4100 * k), (1, 2100 * k)])) for _ in range(2)]
+    return seq(a + [(0.03, glide(0.07, [(0, 3600 * k), (1, 2500 * k)])) for _ in range(r.integers(3, 6))])
+
+def blue_jay(r):  # the soft "queedle" / bell call, not the jeer
+    k = r.uniform(0.94, 1.06)
+    h = ((1, 1.0), (2, 0.25), (3, 0.08))
+    note = lambda: seq([(0, glide(0.09, [(0, 1500 * k), (1, 2300 * k)], h, att=0.01)), (0.01, glide(0.12, [(0, 2300 * k), (0.6, 1700 * k), (1, 1800 * k)], h, att=0.01))])
+    return seq([(0.12, note()) for _ in range(r.integers(1, 3))])
+
+def wren(r):
+    k = r.uniform(0.93, 1.07)
+    ph = lambda: seq([(0.0, glide(0.07, [(0, 3100 * k), (1, 4500 * k)])), (0.015, glide(0.06, [(0, 4500 * k), (1, 2800 * k)])), (0.015, glide(0.08, [(0, 2800 * k), (0.5, 3900 * k), (1, 3500 * k)]))])
+    return seq([(0.02, ph()) for _ in range(r.integers(3, 5))])
+
+def robin(r):
+    k = r.uniform(0.94, 1.06)
+    out = []
+    for _ in range(r.integers(2, 4)):
+        for j in range(r.integers(2, 4)):
+            out.append((0.04 if j else r.uniform(0.25, 0.5), glide(r.uniform(0.1, 0.18), [(0, r.uniform(1900, 3100) * k), (0.5, r.uniform(2200, 3400) * k), (1, r.uniform(1800, 3000) * k)], ((1, 1.0), (2, 0.18)))))
+    return seq(out)
+
+def mockingbird(r):  # borrowed phrases, each repeated two or three times
+    out = []
+    for _ in range(r.integers(2, 4)):
+        f = r.uniform(1800, 3800)
+        ph = glide(r.uniform(0.12, 0.25), [(0, f), (r.uniform(0.3, 0.7), f * r.uniform(0.7, 1.4)), (1, f * r.uniform(0.8, 1.2))], ((1, 1.0), (2, 0.12)))
+        for _ in range(r.integers(2, 4)):
+            out.append((r.uniform(0.06, 0.12), ph))
+        out.append((0.25, np.zeros(1)))
+    return seq(out)
+
+def dove(r):
+    k = r.uniform(0.95, 1.05)
+    h = ((1, 1.0), (2, 0.06), (3, 0.02))
+    s = lambda d, a, b: glide(d, [(0, a * k), (0.4, b * k), (1, b * k * 0.95)], h, att=0.08, rel=0.2)
+    return seq([(0.0, s(0.32, 480, 560)), (0.08, s(0.55, 620, 560)), (0.35, s(0.45, 560, 500)), (0.3, s(0.45, 550, 495)), (0.3, s(0.45, 545, 490))])
+
+def chickadee(r):
+    k = r.uniform(0.96, 1.04)
+    h = ((1, 1.0),)
+    return seq([(0, glide(r.uniform(0.3, 0.42), [(0, 3950 * k), (1, 3900 * k)], h, att=0.03)), (0.05, glide(r.uniform(0.35, 0.45), [(0, 3550 * k), (0.5, 3450 * k), (1, 3500 * k)], h, att=0.03))])
+
+def titmouse(r):
+    k = r.uniform(0.94, 1.06)
+    return seq([(0.1, seq([(0, glide(0.07, [(0, 3400 * k), (1, 3000 * k)])), (0.01, glide(0.11, [(0, 2500 * k), (1, 2200 * k)]))])) for _ in range(r.integers(3, 5))])
+
+BIRDS = ["cardinal", "blue_jay", "mockingbird", "wren", "robin", "chickadee", "titmouse", "dove"]
+
+def bird_call(r, species):
+    x = pad(globals()[species](r), 0.9)
+    x = cfilt(x, mul(hp(900 if species != "dove" else 250), lp(9000)))
+    return reverb(x, r, 0.7, 0.12, 5000)
+
 
 # --- events: fireworks, ballpark ------------------------------------------------------------------------
 
@@ -664,20 +682,14 @@ def thunder_distant(r, n=None):
     env *= adsr(m, 0.5, d * 0.45)
     return reverb(np.concatenate([x * env, np.zeros(T(1.5))]), r, 2.5, 0.4, 600)
 
-def horn(r, n=None):  # short soft double tap: two detuned band-limited reeds (~a major third apart)
-    f = r.uniform(380, 460)
-    tap = lambda d: sum(glide(d, [(0, f * m), (1, f * m)], tuple((k, 1 / k) for k in range(1, 9)), att=0.015, rel=0.03) for m in (1, 1.26))
-    x = seq([(0, tap(r.uniform(0.12, 0.16))), (r.uniform(0.07, 0.1), tap(r.uniform(0.18, 0.26)))])
-    return cfilt(pad(x, 0.3), mul(band(250, 2500), peaks((900, 400, 1.0))))
-
-def trolley_bell(r, n=None):  # bright clang, one or two strikes
-    f = r.uniform(1250, 1500)
-    b = lambda: sum(ring(f * ra, dec, 1.8, a) for ra, a, dec in [(1, 1.0, 0.5), (2.4, 0.5, 0.3), (3.9, 0.3, 0.18), (5.6, 0.15, 0.1), (1.003, 0.4, 0.5)])
-    x = np.zeros(T(2.4))
+def trolley_bell(r, n=None):  # the trolley's gentle "clang-clang": a warm mid bell, damped, one or two strikes
+    f = r.uniform(880, 1050)
+    b = lambda: sum(ring(f * ra, dec, 1.4, a) for ra, a, dec in [(1, 1.0, 0.3), (1.004, 0.4, 0.3), (2.0, 0.35, 0.18), (3.0, 0.12, 0.08), (4.2, 0.05, 0.05)]) * adsr(T(1.4), 0.002, 0.6)
+    x = np.zeros(T(2.0))
     put(x, b(), 0)
     if r.random() < 0.8:
-        put(x, b() * 0.8, r.uniform(0.25, 0.35))
-    return cfilt(x, lp(10000))
+        put(x, b() * 0.75, r.uniform(0.3, 0.4))
+    return cfilt(x, lp(5000))
 
 def _organ(notes, beat):  # ballpark organ: drawbar harmonics, a Leslie-ish wobble
     x = np.zeros(T(beat * (len(notes) + 2)))
@@ -718,13 +730,13 @@ def crowd_stadium(r, n):
 # --- registry: name -> (generator, seconds or None for one-shots, channels, loop) ---------------------
 
 SOUNDS = {}
-for nm, s in [("wind_light", 45), ("wind_mountain", 50), ("river_reach", 40), ("river_falls_near", 40), ("river_falls_far", 40),
-              ("city_hum_day", 45), ("city_hum_night", 45), ("birds_dawn", 60), ("birds_day", 60), ("cicadas_summer_evening", 48),
-              ("crickets_night", 45), ("spring_peepers_night", 40), ("rain_light", 40), ("leaves_rustle_fall", 42), ("crowd_stadium", 60)]:
+for nm, s in [("wind_light", 50), ("wind_mountain", 50), ("river_reach", 45), ("river_falls_near", 45), ("river_falls_far", 45),
+              ("city_hum_day", 45), ("city_hum_night", 45), ("cicadas_summer_evening", 60), ("crickets_night", 50),
+              ("spring_peepers_night", 45), ("rain_light", 40), ("leaves_rustle_fall", 42), ("crowd_stadium", 60)]:
     SOUNDS[nm] = (globals()[nm], s, 2, True)
 for nm, s in [("freehub_click_loop", 1.0), ("chain_pedal_loop", 1.5), ("tire_asphalt", 2.0), ("tire_brick", 2.0), ("tire_mulch", 2.0),
               ("tire_boards", 2.0), ("breath_normal_loop", 9.6), ("breath_hard_loop", 5.2), ("jetpack_thrust_loop", 3.0),
-              ("prop_engine_loop", 2.0), ("bus_engine_loop", 3.0), ("fountain_jets", 8.0), ("splash_pad", 30.0),
+              ("prop_engine_loop", 2.0), ("bus_roll_loop", 4.0), ("fountain_jets", 8.0), ("splash_pad", 30.0),
               ("playground_kids_distant", 32.0), ("market_crowd_distant", 36.0)]:
     SOUNDS[nm] = (globals()[nm], s, 1, True)
 for nm in ["freehub_click", "bus_door", "church_bell", "church_bell_noon", "ui_click", "ui_confirm", "ui_back", "coin_pickup",
@@ -733,14 +745,59 @@ for nm in ["freehub_click", "bus_door", "church_bell", "church_bell_noon", "ui_c
 for i in range(1, 4):
     SOUNDS["fireworks_burst_%d" % i] = (lambda r, n: fireworks_burst(r), None, 1, False)
     SOUNDS["thunder_distant_%d" % i] = (lambda r, n: thunder_distant(r), None, 1, False)
+    for sp in BIRDS:
+        SOUNDS["bird_%s_%d" % (sp, i)] = ((lambda s: lambda r, n: bird_call(r, s))(sp), None, 1, False)
 for i in range(1, 3):
-    SOUNDS["horn_%d" % i] = (lambda r, n: horn(r), None, 1, False)
     SOUNDS["trolley_bell_%d" % i] = (lambda r, n: trolley_bell(r), None, 1, False)
 for surf in ["grass", "asphalt", "boards", "gravel"]:
     for i in range(1, 5):
         SOUNDS["step_%s_%d" % (surf, i)] = ((lambda s: lambda r, n: _step(r, s))(surf), None, 1, False)
+# Retired 2026-09-25 (Bennett: "too much construction noise", "trucks are NOT pleasant", "a strange ringing"):
+# deleted from game/assets/v2/audio by render_all / --prune.
+RETIRED = ["horn_1", "horn_2", "bus_engine_loop", "birds_dawn", "birds_day"]
 
-def render(name):
+MAN = os.path.join(OUT, "manifest.json")
+MIX = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mix.json")))
+
+def target(name):
+    """(kind, dB): kind "lufs" (beds, loops: loudness as heard at full gain) or "peak" (one-shots: peak as heard)."""
+    for kind, tab in (("lufs", MIX["beds"]), ("lufs", MIX["loops"]), ("peak", MIX["events"])):
+        if name in tab:
+            return kind, tab[name]
+        for k, v in tab.items():
+            if k.endswith("_") and name.startswith(k):
+                return kind, v
+    raise KeyError("no mix target for %s in tools/audio/mix.json" % name)
+
+def measure_entry(x, name, source, **extra):
+    """Manifest entry for 48 kHz audio x (n, ch) as written: loudness as heard (mono counts in both speakers)."""
+    import sampler, measure
+    st = np.stack([x[:, 0], x[:, 0]], 1) if x.shape[1] == 1 else x
+    lu, tp = sampler.lufs(st), sampler.true_peak_db(st)
+    kind, want = target(name)
+    gain = want - (lu if kind == "lufs" else tp)
+    gain = min(gain, -6.0 - tp)  # nothing ever peaks above -6 dBFS at its mix gain
+    e = {"source": source, "ch": int(x.shape[1]), "secs": round(len(x) / SR, 3), "lufs": round(lu, 2), "tp": round(tp, 2),
+         "gain_db": round(gain, 2), "target": {kind: want}, "tonal_db": round(measure.tonal(x)[0], 1), "crackle": round(measure.crackle(x), 1)}
+    e.update(extra)
+    return e
+
+def load_manifest():
+    return json.load(open(MAN)) if os.path.exists(MAN) else {}
+
+def save_manifest(m):
+    json.dump(dict(sorted(m.items())), open(MAN, "w"), indent=1)
+    open(MAN, "a").write("\n")
+
+def write_ogg(x, path, ch):
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "-",
+                    "-c:a", "libvorbis", "-q:a", "5", path], input=x.astype("<f4").tobytes(), check=True)
+
+def decode(path, ch):
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-"], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, "<f4").reshape(-1, ch).astype(np.float64)
+
+def render(name, man=None):
     fn, secs, ch, loop = SOUNDS[name]
     r = np.random.default_rng(zlib.crc32(name.encode()))
     n = T(secs) if secs else 0
@@ -757,11 +814,30 @@ def render(name):
         x = np.stack([x, x], 1)
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, name + ".ogg")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "-",
-                    "-c:a", "libvorbis", "-q:a", "5", path], input=x.astype("<f4").tobytes(), check=True)
+    write_ogg(x, path, ch)
+    y = decode(path, ch)
+    if np.abs(y).max() > 10 ** (-3.05 / 20):  # Vorbis overshoot on a sharp transient: back off and re-encode
+        x = x * 10 ** (-3.3 / 20) / np.abs(y).max()
+        write_ogg(x, path, ch)
+        y = decode(path, ch)
+    if man is not None:
+        man[name] = measure_entry(y, name, "synth")
     return path
 
 if __name__ == "__main__":
-    for nm in sys.argv[1:] or SOUNDS:
-        render(nm)
-        print("wrote", nm)
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    force = "--force" in sys.argv
+    man = load_manifest()
+    for nm in args or SOUNDS:
+        if man.get(nm, {}).get("source") == "field" and not force:
+            print("keep", nm, "(field recording: %s)" % man[nm].get("from", "?"))
+            continue
+        render(nm, man)
+        print("wrote", nm, "%.1f LUFS, gain %.1f dB" % (man[nm]["lufs"], man[nm]["gain_db"]))
+    for nm in RETIRED:
+        for p in (os.path.join(OUT, nm + ".ogg"), os.path.join(OUT, nm + ".ogg.import")):
+            if os.path.exists(p):
+                os.remove(p)
+                print("removed", os.path.basename(p))
+        man.pop(nm, None)
+    save_manifest(man)

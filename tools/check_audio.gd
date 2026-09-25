@@ -1,7 +1,10 @@
-# Audio: the bus layout (Master > Ambience, SFX, Vehicle, UI, Music + a reverb "Tunnel" bus) is the project
-# default and loads; the Audio autoload is registered; every stream audio.gd references exists, loads and
-# loops where it should; the ambience mix picks the expected beds for five time/season cases plus falls,
-# downtown and Paris Mountain places; the rider state machine picks tire_boards on a "bridge"/"deck" node,
+# Audio: the bus layout (Master with a hard limiter > Tunnel reverb, Ambience > Water low-pass, SFX, Vehicle, UI,
+# Music) is the project default and loads; the Audio autoload is registered; every stream audio.gd references
+# exists, loads and loops where it should; the ambience mix picks the expected beds for five time/season cases plus
+# falls, downtown and Paris Mountain places; water is silent 300 m from the river and falls (Water bus <= -60 dB)
+# and low-passed beyond 30 m; bird calls: none at night, at most 3 per 10 s at the dawn chorus; horns muted,
+# NPC bells rate-limited, the trolley's bell mapped, event peaks clamped to -6 dBFS, a 20-event burst stays in
+# the fixed voice pools; the rider state machine picks tire_boards on a "bridge"/"deck" node,
 # breath_hard when sprinting, pedal/freehub/footsteps by mode; the Tunnel send switches; volume settings
 # round-trip through user://settings.json without dropping other fields; music: fragments load, mood/key per
 # place, time and season, festival, dawn accents stem, silence gaps 20-90 s; then a runtime smoke run (incl. a phrase + hammock).
@@ -15,7 +18,9 @@ func ok(cond: bool, text: String):
 	print(("ok   " if cond else "FAIL ") + text)
 	bad += int(not cond)
 
-func _initialize():
+var pending := true
+
+func _checks():  # on the first frame: the autoloads are in the tree and ready
 	var path: String = ProjectSettings.get_setting("audio/buses/default_bus_layout", "")
 	var layout = load(path) if path else null
 	ok(layout is AudioBusLayout and path == "res://audio/default_bus_layout.tres", "bus layout %s" % path)
@@ -27,6 +32,17 @@ func _initialize():
 		ok(AudioServer.get_bus_index(b) > 0 and AudioServer.get_bus_send(AudioServer.get_bus_index(b)) == "Master", "bus %s sends to Master" % b)
 	var ti := AudioServer.get_bus_index("Tunnel")
 	ok(ti > 0 and AudioServer.get_bus_effect_count(ti) == 1 and AudioServer.get_bus_effect(ti, 0) is AudioEffectReverb, "Tunnel bus has a reverb")
+	for b in ["SFX", "Vehicle"]:  # a send must go to a bus mixed after it (lower index), or the tunnel drops audio
+		ok(AudioServer.get_bus_index(b) > ti, "bus %s (%d) sends to Tunnel (%d) from the right" % [b, AudioServer.get_bus_index(b), ti])
+	var wi := AudioServer.get_bus_index("Water")
+	ok(wi > AudioServer.get_bus_index("Ambience") and AudioServer.get_bus_send(wi) == "Ambience" and AudioServer.get_bus_effect(wi, 0) is AudioEffectLowPassFilter, "Water bus > Ambience with a low-pass")
+	ok(AudioServer.get_bus_effect_count(0) == 1 and AudioServer.get_bus_effect(0, 0) is AudioEffectHardLimiter and AudioServer.get_bus_effect(0, 0).ceiling_db <= -1.0, "Master bus hard limiter (ceiling %.1f dB): no clipping crackle" % (AudioServer.get_bus_effect(0, 0).ceiling_db if AudioServer.get_bus_effect_count(0) else 0.0))
+	var lat: int = ProjectSettings.get_setting("audio/driver/output_latency", 15)
+	var lat_m = null
+	for prop in ProjectSettings.get_property_list():
+		if prop.name == "audio/driver/output_latency.mobile":
+			lat_m = ProjectSettings.get_setting(prop.name)
+	ok(lat >= 30 and lat_m != null and int(lat_m) >= 50, "output latency %d ms, mobile override %s ms" % [lat, lat_m])
 	ok(ProjectSettings.get_setting("autoload/Audio", "") == "*res://audio/audio.gd", "autoload Audio registered")
 	var A: Node = root.get_node_or_null("Audio")
 	ok(A != null, "Audio autoload in the tree")
@@ -44,38 +60,102 @@ func _initialize():
 		elif s is AudioStreamOggVorbis and s.loop:
 			looped += 1
 	ok(missing.is_empty(), "%d streams load (%d looping); missing: %s" % [names_all.size() - missing.size(), looped, missing])
-	ok(looped == A.BEDS.size() + A.LOOPS.size(), "every bed and loop has loop on")
+	ok(looped == A.BEDS.size() + A.LOOPS.size() + A.OPTIONAL.filter(func(k): return ResourceLoader.exists(A.DIR % k)).size(), "every bed and loop has loop on")
+	var nogain: Array = names_all.filter(func(n): return not A.man.has(n) or not A.man[n].has("gain_db"))
+	ok(nogain.is_empty(), "every stream has a manifest gain (tools/audio/mix.json targets); missing: %s" % [nogain])
+	var gone: Array = ["horn_1", "horn_2", "bus_engine_loop", "birds_dawn", "birds_day"].filter(func(n): return ResourceLoader.exists(A.DIR % n))
+	ok(gone.is_empty(), "retired sounds gone (horns, diesel bus, bird beds): %s" % [gone])
 
 	var away := {"falls_m": 5000.0, "river_m": 5000.0, "downtown_m": 5000.0, "elev_m": 300.0}
-	var cases := [[6.5, "spring", ["birds_dawn"], ["cicadas_summer_evening", "crickets_night", "spring_peepers_night"]],
-		[14.0, "summer", ["birds_day", "wind_light"], ["birds_dawn", "cicadas_summer_evening", "crickets_night"]],
-		[19.5, "summer", ["cicadas_summer_evening"], ["birds_dawn", "spring_peepers_night", "leaves_rustle_fall"]],
-		[23.0, "fall", ["crickets_night"], ["cicadas_summer_evening", "spring_peepers_night", "birds_dawn", "birds_day"]],
-		[23.0, "spring", ["spring_peepers_night"], ["cicadas_summer_evening", "birds_dawn", "birds_day", "leaves_rustle_fall"]]]
+	var cases := [[6.5, "spring", ["wind_light"], ["cicadas_summer_evening", "crickets_night", "spring_peepers_night", "river_reach", "river_falls_far"]],
+		[14.0, "summer", ["wind_light"], ["cicadas_summer_evening", "crickets_night", "river_falls_near"]],
+		[19.5, "summer", ["cicadas_summer_evening"], ["spring_peepers_night", "leaves_rustle_fall"]],
+		[23.0, "fall", ["crickets_night"], ["cicadas_summer_evening", "spring_peepers_night"]],
+		[23.0, "spring", ["spring_peepers_night"], ["cicadas_summer_evening", "leaves_rustle_fall"]]]
 	for c in cases:
 		var m: Dictionary = A.mix(c[0], c[1], away)
 		var on := m.keys().filter(func(k): return m[k] > 0.01)
 		on.sort_custom(func(a, b): return m[a] > m[b])
 		ok(c[2].all(func(k): return m[k] >= 0.5) and c[3].all(func(k): return m[k] == 0.0),
 			"%05.2f %-6s -> %s" % [c[0], c[1], ", ".join(on.map(func(k): return "%s %.2f" % [k, m[k]]))])
-	var falls: Dictionary = A.mix(14.0, "fall", {"falls_m": 20.0, "river_m": 5.0, "downtown_m": 0.0, "elev_m": 280.0})
-	ok(falls.river_falls_near > 0.9 and falls.river_reach < 0.2 and falls.city_hum_day == 1.0 and falls.wind_mountain == 0.0, "Falls Park at 14:00: falls_near %.2f far %.2f reach %.2f city_day %.2f" % [falls.river_falls_near, falls.river_falls_far, falls.river_reach, falls.city_hum_day])
+	var falls: Dictionary = A.mix(14.0, "fall", {"falls_m": 10.0, "river_m": 5.0, "downtown_m": 0.0, "elev_m": 280.0})
+	ok(falls.river_falls_near > 0.99 and falls.river_reach < 0.01 and falls.city_hum_day == 1.0 and falls.wind_mountain == 0.0, "Falls Park plunge pool at 14:00: falls_near %.2f far %.2f reach %.2f city_day %.2f" % [falls.river_falls_near, falls.river_falls_far, falls.river_reach, falls.city_hum_day])
+	var curve := []
+	for d in [10.0, 30.0, 60.0, 100.0, 150.0, 300.0]:
+		var w: Dictionary = A.water({"falls_m": d, "river_m": 1e9})
+		curve.append("%d m %.2f/%.2f (%.0f Hz)" % [d, w.river_falls_near, w.river_falls_far, A.water_cutoff({"falls_m": d, "river_m": 1e9})])
+	var w150: Dictionary = A.water({"falls_m": 150.0, "river_m": 1e9})
+	var r60: Dictionary = A.water({"falls_m": 1e9, "river_m": 60.0})
+	var r20: Dictionary = A.water({"falls_m": 1e9, "river_m": 20.0})
+	ok(w150.values().max() == 0.0 and r60.values().max() == 0.0 and r20.river_reach > 0.3 and A.water_cutoff({"falls_m": 25.0, "river_m": 1e9}) >= 16000.0 and A.water_cutoff({"falls_m": 150.0, "river_m": 1e9}) < 2000.0,
+		"water curve (falls near/far, low-pass): %s; river 20 m %.2f, 60 m %.2f" % [", ".join(curve), r20.river_reach, r60.river_reach])
+	A.target = A.mix(14.0, "summer", {"falls_m": 300.0, "river_m": 300.0, "downtown_m": 900.0, "elev_m": 290.0})
+	for i in 30:
+		A._fade_beds(0.5)
+	var wdb := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Water"))
+	ok(wdb <= -60.0 and A.voices().beds <= A.MAX_BEDS, "trail point 300 m from the river and the falls: Water bus %.0f dB, beds playing %s" % [wdb, A.beds.keys().filter(func(k): return A.beds[k].playing)])
+	A.target = A.mix(14.0, "summer", {"falls_m": 12.0, "river_m": 8.0, "downtown_m": 0.0, "elev_m": 280.0})
+	for i in 30:
+		A._fade_beds(0.5)
+	wdb = AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Water"))
+	var heard: float = A.gain("river_falls_near") + float(A.man.get("river_falls_near", {}).get("lufs", -99.0))
+	ok(wdb > -1.0 and A.beds.has("river_falls_near") and A.beds.river_falls_near.playing and absf(heard + 22.0) < 1.5, "at the falls (12 m): Water bus %.1f dB, river_falls_near playing, heard %.1f LUFS (target -22)" % [wdb, heard])
+	A.target = {}
+	for i in 30:
+		A._fade_beds(0.5)
+	ok(A.bird_window(3.0, "summer").is_empty() and A.bird_window(23.0, "spring").is_empty() and not A.bird_window(6.5, "spring").is_empty() and not A.bird_window(12.0, "fall").is_empty(), "birds: none at night, calls at dawn and by day")
+	var spots := []
+	for i in 12:
+		spots.append([i, Vector3(i * 3.0, 6.0, 0.0), ["cardinal", "blue_jay", "mockingbird"][i % 3]])
+	for c in [[6.5, "spring", "dawn chorus"], [12.0, "summer", "midday"], [2.0, "summer", "night"]]:
+		var times := []
+		A.bird_log.clear()
+		A._bird_next.clear()
+		var t := 0.0
+		while t < 180.0:
+			for call in A.bird_tick(t, c[0], c[1], spots, true):
+				times.append(t)
+			t += 0.25
+		var worst := 0
+		for t0 in times:
+			worst = maxi(worst, times.filter(func(x): return x >= t0 and x < t0 + 10.0).size())
+		var night: bool = c[2] == "night"
+		ok(worst <= 3 and (times.size() == 0 if night else times.size() >= 4), "birds, %s (12 perched birds, 180 s): %d calls, at most %d per 10 s" % [c[2], times.size(), worst])
+	A.bird_log.clear()
+	A._bird_next.clear()
 	var ball: Dictionary = A.mix(20.0, "summer", {"falls_m": 900.0, "river_m": 500.0, "downtown_m": 0.0, "elev_m": 280.0, "fluor_m": 90.0, "ballgame": true})
 	var noball: Dictionary = A.mix(20.0, "fall", {"falls_m": 900.0, "river_m": 500.0, "downtown_m": 0.0, "elev_m": 280.0, "fluor_m": 90.0, "ballgame": false})
 	ok(ball.crowd_stadium > 0.9 and noball.crowd_stadium == 0.0, "Fluor Field 90 m, game night: crowd_stadium %.2f; no game: %.2f" % [ball.crowd_stadium, noball.crowd_stadium])
 	var fw: Node = A.play_event("fireworks_burst", Vector3(0, 30, 0))
 	ok(fw is AudioStreamPlayer3D and fw.stream.resource_path.get_file().begins_with("fireworks_burst_") and fw.max_distance >= 3000.0, "fireworks_burst at a position -> %s, heard to %.0f m" % [fw.stream.resource_path.get_file() if fw else "-", fw.max_distance if fw else 0.0])
 	if fw:
-		fw.free()
+		fw.stop()
 	var th: Node = A.play_event("thunder_distant")
 	ok(th is AudioStreamPlayer and th.stream.resource_path.get_file().begins_with("thunder_distant_") and th.stream.get_length() >= 4.0, "thunder_distant (non-positional) -> %s, %.1f s" % [th.stream.resource_path.get_file() if th else "-", th.stream.get_length() if th else 0.0])
 	if th:
-		th.free()
-	for e in ["horn", "trolley_bell"]:
-		var h: Node = A.play_event(e, Vector3(5, 1, 5))
-		ok(h is AudioStreamPlayer3D and h.stream.resource_path.get_file().begins_with(e + "_"), "%s (positional) -> %s" % [e, h.stream.resource_path.get_file() if h else "-"])
-		if h:
-			h.free()
+		th.stop()
+	ok(A.play_event("horn", Vector3(5, 1, 5)) == null, "horn (traffic.gd) muted")
+	var tb: Node = A.play_event("trolley_bell", Vector3(5, 1, 5))
+	ok(tb is AudioStreamPlayer3D and tb.stream.resource_path.get_file().begins_with("trolley_bell_"), "trolley_bell (positional) -> %s" % [tb.stream.resource_path.get_file() if tb else "-"])
+	A._now += 10.0
+	var tm: Node = A.play_event("bicycle_bell", Vector3(9, 1, 5), 0.0, 0.55)
+	ok(tm != null and tm.stream.resource_path.get_file().begins_with("trolley_bell_") and is_equal_approx(tm.pitch_scale, 1.0), "trolley.gd's bicycle_bell at pitch 0.55 -> %s" % [tm.stream.resource_path.get_file() if tm else "-"])
+	var b1: Node = A.play_event("bicycle_bell", Vector3(20, 1, 5))
+	var b2: Node = A.play_event("bicycle_bell", Vector3(22, 1, 5))
+	A._now += 7.0
+	var b3: Node = A.play_event("bicycle_bell", Vector3(22, 1, 5))
+	ok(b1 != null and b2 == null and b3 != null, "NPC cyclist bells: at most one per 6 s")
+	var loud: Node = A.play_event("church_bell_noon", null, 30.0)
+	ok(loud != null and loud.volume_db + float(A.man.church_bell_noon.tp) <= -6.0 + 0.01, "event peak clamp: church_bell_noon +30 dB -> %.1f dB (peak %.1f dBFS)" % [loud.volume_db, loud.volume_db + float(A.man.church_bell_noon.tp)])
+	var kids := A.get_child_count()
+	for i in 20:
+		A.play_event("step_grass_%d" % (i % 4 + 1))
+		A.play_event("bird_cardinal", Vector3(i, 5, 0))
+	var vc: Dictionary = A.voices()
+	ok(A.get_child_count() == kids and vc.events <= A.POOL_2D + A.POOL_3D, "40-event burst: no new players (%d children), %d event voices playing" % [A.get_child_count(), vc.events])
+	for p in A._pool2d + A._pool3d:
+		p.stop()
+	A._recent.clear()
 	var mtn: Dictionary = A.mix(14.0, "fall", {"falls_m": 9000.0, "river_m": 900.0, "downtown_m": 8000.0, "elev_m": 600.0})
 	ok(mtn.wind_mountain == 1.0 and mtn.city_hum_day == 0.0 and mtn.river_falls_far == 0.0, "Paris Mountain (600 m): wind_mountain %.2f" % mtn.wind_mountain)
 
@@ -186,7 +266,7 @@ func _mock(src: String, base := "Node3D") -> Node:
 func _smoke_setup(a: Node):
 	A = a
 	M = _mock("var env\nvar content\nvar p\nvar lm := {}\nvar wj := {}\nvar save := {\"bucks\": 20, \"done\": [], \"found\": []}\nfunc me(): return p\nfunc ground(c, _under = false): return Vector3(c.x, 0, c.y)")
-	var W := _mock("var landmarks := {}\nvar jets := []\nvar market_tents := []\nvar seg_grid := {}")
+	var W := _mock("var landmarks := {}\nvar jets := []\nvar market_tents := []\nvar seg_grid := {}\nvar terrain = null")  # terrain: interact/explore.gd binds only to a built world
 	W.name = "World"
 	M.add_child(W)
 	var tunnel := Node3D.new()
@@ -225,8 +305,14 @@ func _smoke_setup(a: Node):
 	M.p = P
 
 func _process(_dt: float) -> bool:
+	if pending:
+		pending = false
+		_checks()
+		return false
 	if A == null:
-		return true
+		print("audio: %s" % ("PASS" if bad == 0 else "%d FAILED" % bad))
+		quit(1 if bad else 0)
+		return false
 	frame += 1
 	P.speed = 7.0
 	P.throttle = 1.0
@@ -234,6 +320,9 @@ func _process(_dt: float) -> bool:
 		A.music.gap_left = 0.0  # start a phrase now
 	if frame == 45:
 		M.content.hammock = {"cloth": true}
+	if frame == 28:
+		var roll: Node = M.content.buses[0].node.get_node_or_null("audio_roll")
+		ok(roll != null and roll.playing and roll.stream.resource_path.get_file() == "bus_roll_loop.ogg", "runtime: soft roll on the moving bus 20 m away (no engine)")
 	if frame == 30:
 		ok(A.music.players[A.music.cur].playing and A.music.last.begins_with("trail_G_"), "runtime: music phrase %s playing (noon, fall, trail)" % A.music.last)
 		M.save = {"bucks": 45, "done": [], "found": []}
@@ -245,19 +334,19 @@ func _process(_dt: float) -> bool:
 	var pedal: AudioStreamPlayer = A.loops.chain_pedal_loop
 	ok(A.surface == "boards" and pedal.playing and pedal.volume_db > -60.0 and absf(pedal.pitch_scale - 71.4 / 80.0) < 0.02, "runtime: surface %s, chain_pedal_loop playing=%s %.0f dB pitch %.2f" % [A.surface, pedal.playing, pedal.volume_db, pedal.pitch_scale])
 	ok(A.reverb and str(AudioServer.get_bus_send(AudioServer.get_bus_index("Vehicle"))) == "Tunnel", "runtime: in the tunnel -> Vehicle sends to Tunnel")
-	var eng: Node = M.content.buses[0].node.get_node_or_null("audio_bus_engine")
-	ok(eng != null and eng.playing, "runtime: bus engine playing on the bus")
-	var cr := root.get_node_or_null("Crowd")
-	var tr = cr.get("trolley") if cr else null
-	if tr and tr.get("t") is Dictionary and tr.t.get("node") is Node3D:
-		var te: Node = tr.t.node.get_node_or_null("audio_bus_engine")
-		ok(te != null and te.playing, "runtime: engine loop on the Crowd trolley")
-	else:
-		print("skip runtime trolley: Crowd.trolley.t has no node in the stand-in world")
+	var eng: Node = M.content.buses[0].node.get_node_or_null("audio_roll")
+	ok(eng != null and eng.volume_db < -40.0, "runtime: bus stopped at the kerb -> roll fading (%.0f dB), no idling engine" % (eng.volume_db if eng else 0.0))
 	for e in ["coin_pickup", "photo_shutter", "bus_door", "church_bell_noon"]:
 		ok(e in A.played, "runtime: event %s" % e)
 	var on: Array = A.beds.keys().filter(func(k): return A.beds[k].playing)
-	ok("birds_day" in on and "leaves_rustle_fall" in on and "crickets_night" not in on, "runtime: beds playing at noon in fall: %s" % ", ".join(on))
+	ok("wind_light" in on and "leaves_rustle_fall" in on and "crickets_night" not in on and on.size() <= A.MAX_BEDS, "runtime: beds playing at noon in fall: %s" % ", ".join(on))
+	ok(A.water_db <= -60.0 and AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Water")) <= -60.0, "runtime: 600 m from the falls and river -> Water bus %.0f dB" % A.water_db)
+	var vc: Dictionary = A.voices()
+	var dup := {}
+	for k in A.beds:
+		if A.beds[k].playing:
+			dup[A.beds[k].stream] = dup.get(A.beds[k].stream, 0) + 1
+	ok(vc.total <= A.MAX_VOICES and dup.values().all(func(c): return c == 1), "runtime: %d voices playing (beds %d, loops %d, points %d, events %d; max %d), no bed twice" % [vc.total, vc.beds, vc.loops, vc.points, vc.events, A.MAX_VOICES])
 	ok(A.music.resting and A.music.want == [0.0, 0.0] and A.music.duck_db < 0.0, "runtime: hammock -> music fading to silence (want %s), ducked %.1f dB for the coin" % [A.music.want, A.music.duck_db])
 	print("played: ", A.played)
 	print("audio: %s" % ("PASS" if bad == 0 else "%d FAILED" % bad))

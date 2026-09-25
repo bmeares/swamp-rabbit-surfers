@@ -1,43 +1,69 @@
 #!/usr/bin/env python3
-"""Every sound in synth.SOUNDS exists as OGG, decodes to 48 kHz with the right channel count and duration,
-peaks at or under -3 dBFS, and loops are seamless: the jump from the last sample to the first is no bigger
-than the largest sample-to-sample step in the last/first 512 samples (rmsdB, their level difference, is
-informational: sparse beds legitimately start in a chirp and end in a gap).
-hf% = energy above 10 kHz (band-limit sanity). Music (music/manifest.json, stems summed): >= 30 fragments, peaks
-<= -6 dBFS, true peak < -3 dBTP, no clipping, integrated loudness -19.5 LUFS or quieter (BS.1770, sampler.lufs), DC
-offset < 1e-3, no silent hole > 2 s inside a fragment (50 ms windows 40 dB under its loudness), seamless, length =
-bars x 4 beats at 72-96 bpm, ending on the tonic; spectral centroid printed against the oscillator score
-(tools/audio/music_baseline.json). Run: python3 tools/audio/check_audio.py
+"""Every sound in synth.SOUNDS exists as OGG (or as a field recording, manifest "source": "field"), decodes to
+48 kHz with the right channel count and duration, peaks at or under -3 dBFS, and loops are seamless: the jump from
+the last sample to the first is no bigger than the largest sample-to-sample step in the last/first 512 samples.
+Mix (game/assets/v2/audio/manifest.json against tools/audio/mix.json): every sound has an entry; beds and loops
+are within 1.5 LU of their loudness target as heard (file LUFS + gain_db; ambience ~-30, the falls -22); every
+sound's heard true peak (tp + gain_db) is at or under -6 dBFS. Ringing: no bed or loop has a sustained narrowband
+peak more than 18 dB above its local spectrum (measure.tonal). Crackle: beds and continuous loops have under
+5 per mille impulsive 1 ms windows above 3 kHz (measure.crackle; the freehub pawl and board/brick joints are
+rhythmic by design and allowed 80). Retired sounds (horns, the diesel bus, the bird beds) are gone.
+tonal = sustained peak dB @ Hz, crk = crackle per mille, heard = LUFS as heard (beds, loops) or peak (events).
+Music (music/manifest.json, stems summed): >= 30 fragments, peaks <= -6 dBFS, true peak < -3 dBTP, no clipping,
+integrated loudness -19.5 LUFS or quieter (BS.1770, sampler.lufs), DC offset < 1e-3, no silent hole > 2 s inside
+a fragment (50 ms windows 40 dB under its loudness), seamless, length = bars x 4 beats at 72-96 bpm, ending on the
+tonic; spectral centroid printed against the oscillator score (tools/audio/music_baseline.json).
+Run: python3 tools/audio/check_audio.py
 """
-import os, subprocess, sys
+import os, subprocess, sys, json
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from synth import SOUNDS, OUT, SR
+from synth import SOUNDS, OUT, SR, RETIRED, MIX, target
+import measure
 
+RHYTHMIC = {"freehub_click_loop": 80.0, "tire_boards": 80.0, "tire_brick": 80.0}
 bad = 0
-print("%-26s %2s %6s %7s %6s %13s %6s  %s" % ("name", "ch", "secs", "peak_dB", "hf%", "seam", "rmsdB", "ok"))
-for name, (_, secs, ch, loop) in SOUNDS.items():
+mf = json.load(open(os.path.join(OUT, "manifest.json"))) if os.path.exists(os.path.join(OUT, "manifest.json")) else {}
+extra = [n for n, e in mf.items() if n not in SOUNDS and e.get("source") == "field"]  # optional beds (trail_dusk, trolley_stop)
+print("%-26s %2s %6s %7s %6s %6s %6s %13s %6s %6s  %s" % ("name", "ch", "secs", "peak_dB", "lufs", "gain", "heard", "tonal", "crk", "src", "ok"))
+for name in list(SOUNDS) + extra:
+    _, secs, ch, loop = SOUNDS[name] if name in SOUNDS else (None, None, 2, True)
     path = os.path.join(OUT, name + ".ogg")
+    e = mf.get(name, {})
+    field = e.get("source") == "field"
     if not os.path.exists(path):
         print("%-26s MISSING" % name); bad += 1; continue
     raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-"], capture_output=True, check=True).stdout
     x = np.frombuffer(raw, "<f4").reshape(-1, ch).astype(np.float64)
     dur = len(x) / SR
     peak = 20 * np.log10(np.abs(x).max() + 1e-12)
-    X = np.abs(np.fft.rfft(x[:, 0])) ** 2
-    hf = 100 * X[np.fft.rfftfreq(len(x), 1 / SR) > 10000].sum() / X.sum()
-    ok = peak <= -3.0 and (abs(dur - secs) < 0.01 if secs else 0.02 < dur < 70)
-    seam, rmsd = "-", "-"
+    why = []
+    if peak > -3.0: why.append("peak")
+    if not (abs(dur - secs) < 0.01 if secs and not field else (0.02 < dur < 70 if not loop else 10 < dur < 70)): why.append("duration")
     if loop:
-        e = np.concatenate([x[-512:], x[:512]])
-        step = np.abs(np.diff(e, axis=0)).max()
-        jump = np.abs(x[0] - x[-1]).max()
-        r = 20 * np.log10((np.sqrt((x[:512] ** 2).mean()) + 1e-9) / (np.sqrt((x[-512:] ** 2).mean()) + 1e-9))
-        seam, rmsd = "%.4f/%.4f" % (jump, step), "%+.1f" % r
-        ok = ok and jump <= step * 1.5 + 2e-3  # 2e-3: Vorbis coding noise at the stream edges
-    bad += not ok
-    print("%-26s %2d %6.2f %7.2f %6.2f %13s %6s  %s" % (name, ch, dur, peak, hf, seam, rmsd, "ok" if ok else "FAIL"))
-import json
+        jump, step = measure.seam(x)
+        if jump > step * 1.5 + 2e-3: why.append("seam %.4f/%.4f" % (jump, step))  # 2e-3: Vorbis coding noise at the stream edges
+    if not e or "gain_db" not in e:
+        why.append("no manifest entry"); heard = float("nan"); t, hz, crk = 0, 0, 0
+    else:
+        try:
+            kind, want = target(name)  # tools/audio/mix.json (a stale gain_db shows up here)
+        except KeyError:
+            kind, want = next(iter(e["target"].items()))  # a bed imported with --target
+        heard = e["lufs"] + e["gain_db"] if kind == "lufs" else e["tp"] + e["gain_db"]
+        if e["tp"] + e["gain_db"] > -6.0 + 0.05: why.append("heard peak %.1f" % (e["tp"] + e["gain_db"]))
+        capped = e["tp"] + e["gain_db"] > -6.1
+        if abs(heard - want) > 1.5 and not (capped and heard < want): why.append("target %.0f" % want)
+        t, hz = measure.tonal(x) if loop else (0.0, 0.0)
+        crk = measure.crackle(x) if loop else 0.0
+        if loop and t > 18.0: why.append("ringing %.0f dB @ %.0f Hz" % (t, hz))
+        if loop and crk > RHYTHMIC.get(name, 5.0): why.append("crackle")
+    bad += bool(why)
+    print("%-26s %2d %6.2f %7.2f %6.1f %6.1f %6.1f %13s %6s %6s  %s" % (name, ch, dur, peak, e.get("lufs", float("nan")), e.get("gain_db", float("nan")), heard,
+          ("%.1f @ %5.0f" % (t, hz)) if loop else "-", ("%.1f" % crk) if loop else "-", "field" if field else "synth", "ok" if not why else "FAIL " + ", ".join(why)))
+gone = [n for n in RETIRED if os.path.exists(os.path.join(OUT, n + ".ogg"))]
+print("retired (horns, diesel bus engine, bird beds): %s" % ("all removed" if not gone else "FAIL still present: %s" % gone))
+bad += len(gone)
 import sampler
 MUS = os.path.join(OUT, "music")
 man = json.load(open(os.path.join(MUS, "manifest.json")))
