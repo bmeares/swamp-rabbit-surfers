@@ -9,6 +9,7 @@ Everything in `data/geo/` and `data/elevation/` comes from the Bike Walk Greenvi
 ```sh
 python3 tools/bwg/export_layers.py          # all layers (~1 min); or name layers: ... parks neighborhoods
 python3 tools/bwg/export_elevation.py       # heightmap + srt_profile + frame.json (~85 s, ~3.4 GB RAM)
+python3 tools/bwg/export_canopy.py          # NLCD 2021 tree canopy + land cover from MRLC's WCS (~5 s, 3 MB, no key)
 tools/bwg/check.sh                          # offline asserts; prints ALL OK
 ```
 
@@ -44,7 +45,10 @@ A harmless meerschaum `flet` traceback prints on stderr first. Needs numpy, scip
 | Buildings | `county.PLN_BUILD_P`, named `city.BuildingFootprints` | buildings | 102,137 | `height_ft`, `base_elev_ft`, `top_elev_ft`. **55.3 MB**. Parcels skipped (owner names) |
 | Water | `county.PLN_HYDRO_L`, `county.PLN_HYDRO_P` | water | 10,909 | `kind` line/area, `name` |
 | Airport, rail | `county.TRA_AIRPORT`, `county.TRA_RAILROAD` | airport, railroads | 2, 726 | |
-| Trees, canopy | none | - | - | **missing** |
+| Trees, canopy | **not in the DB**: USFS NLCD Tree Canopy Cover 2021 (v2021-4, CONUS, 30 m, percent) from MRLC's public WCS | nlcd_tcc_2021.tif (+ nlcd_2021.json) | 939x1065 px | `tools/bwg/export_canopy.py`. Public domain (U.S. Government work). WCS 2.0.1 `GetCoverage` of `mrlc_download__nlcd_tcc_conus_2021_v2021-4`, native EPSG:5070, subset snapped to the 30 m grid over the game frame's road extent (TM x -12.5..12 km, z -17.5..11 km); exact URLs in nlcd_2021.json. GeoServer omits the GeoTIFF tiepoints: the json records the grid. Mean 39.9 %, Paris Mountain 77 % |
+| Land cover | NLCD 2021 Land Cover (MRLC/USGS, 30 m, classes 11..95), same WCS request pattern | nlcd_landcover_2021.tif | 939x1065 px | `mrlc_download__NLCD_2021_Land_Cover_L48`. Public domain. Classes drive the splat (developed = lawn, grass/pasture = meadow, barren = dirt) and the forest species mix (41 deciduous, 42 evergreen, 43 mixed, 90 woody wetland) |
+| Woods, scrub, lawns (edges) | OpenStreetMap via Overpass: `natural=wood/scrub/heath/grassland/bare_rock/scree/wetland`, `landuse=forest/meadow/grass/farmland/orchard/cemetery/recreation_ground/village_green`, `leisure=golf_course/pitch` (ways + multipolygon relations) | tools/osm/cache/landcover_overpass.json | 3,287 elements (1,892 wood, 1,400 lawn, 211 scrub, 133 meadow polygons) | ODbL. `osm_to_world.py landcover_polys()`; bbox 34.745..35.004 N, -82.54..-82.269 W. Only a parsed JSON answer is cached (busy Overpass servers answer HTML) |
+| Canopy raster (game) | TCC + NLCD class + OSM woods, reprojected to the game frame | game/data/canopy_8m.bin/.json, world.json `canopy` | 3063x3562 px, 8 m | `osm_to_world.py canopy_raster()`: zlib uint8 [rows][cols][2] = canopy % (>= 62 inside OSM woods, >= 35 in scrub, 0 on water), NLCD class with 90 = riparian (within 40 m of the Reedy or a county stream, canopy >= 25 %). Godot `Image.FORMAT_RG8`. For the tree scatter (docs/CHECKPOINT-terrain.md) |
 | Terrain | `county."TOP_CONTOUR"` (6570, 4 ft) + `county.TOP_SPOT_X` | elevation/heightmap_4m.png/.json | 4578x5549 | 26.7 MB |
 | SRT elevation | srt_segments draped on the heightmap | elevation/srt_profile.json | 2,567 | `[distance_m, elevation_m]` every 10 m, Travelers Rest to Falls Park, 25.7 km |
 | Game frame | - | geo/frame.json | - | TM centered on the Liberty Bridge; Godot X east, Y up, Z south, meters |
@@ -61,3 +65,6 @@ A harmless meerschaum `flet` traceback prints on stderr first. Needs numpy, scip
 - Heightmap grid = game TM frame: pixel (col,row) center X = top_left_x_m + (col+0.5)*4,
   Z = top_left_z_m + (row+0.5)*4. Terrain3D imports the PNG16 with range min_m..max_m (`vertical_scale_m` 388.925).
 - Skipped by design: crashes, walk-audit/community reports, parcels.
+- NLCD rasters are 30 m and 2021: new subdivisions cleared since then still read as forest, and 30 m cells soften
+  edges (OSM woods sharpen them where mapped). The Terrain3D control map, river channel and landmark pads are made from
+  these by `tools/osm/osm_to_world.py` (docs/CHECKPOINT-terrain.md), not stored here.

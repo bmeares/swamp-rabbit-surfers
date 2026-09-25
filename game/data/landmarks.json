@@ -429,11 +429,10 @@
   "name": "Furman Bell Tower",
   "lat": 34.92782,
   "lon": -82.43998,
-  "heading_deg": 161.8,
+  "heading_deg": 255.9,
   "model": "res://assets/models/landmarks/furman_bell_tower.glb",
   "x": -3549.7,
-  "z": -9138.7,
-  "heading_auto": true
+  "z": -9138.7
  },
  {
   "id": "furman_lake",
@@ -554,5 +553,43 @@
   "x": -1036.6,
   "z": -767.2,
   "heading_auto": true
+ },
+ {
+  "id": "paris_mountain_fire_tower_ruin",
+  "name": "Paris Mountain Fire Tower (ruin)",
+  "lat": 34.94564,
+  "lon": -82.39342,
+  "heading_deg": 183.6,
+  "x": 704.3,
+  "z": -11115.0,
+  "placeholder": false,
+  "summit": true,
+  "model": "res://assets/v2/landmarks/paris_mountain_fire_tower_ruin.glb"
+ },
+ {
+  "id": "greenville_zoo_gate",
+  "name": "Greenville Zoo",
+  "lat": 34.8446,
+  "lon": -82.3872,
+  "heading_auto": true,
+  "placeholder": false,
+  "approx": true,
+  "model": "res://assets/v2/landmarks/greenville_zoo_gate.glb",
+  "x": 1274.0,
+  "z": 94.2,
+  "heading_deg": 88.3
+ },
+ {
+  "id": "travelers_rest_depot",
+  "name": "Travelers Rest Depot",
+  "lat": 34.95449,
+  "lon": -82.4434,
+  "heading_auto": true,
+  "placeholder": false,
+  "approx": true,
+  "model": "res://assets/v2/landmarks/travelers_rest_depot.glb",
+  "x": -3860.9,
+  "z": -12097.6,
+  "heading_deg": 331.5
  }
 ]

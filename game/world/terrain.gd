@@ -7,9 +7,26 @@ extends Node3D
 const HM = "res://data/heightmap_4m"
 const CHUNK = 128  # fallback chunk, pixels (512 m)
 const CTL = "res://data/control_4m.bin"  # tools/osm control_map(): uint32 Terrain3D control bits per pixel
-# grass, forest floor, bare dirt: [base color, noise frequency, roughness]. ponytail: generated noise
-# textures, no CC0 photo sets, until Codex's terrain materials.
-const MATS = [[Color("#6E8A3A"), 0.08, 0.9], [Color("#4F3F2A"), 0.12, 0.95], [Color("#9A7A55"), 0.2, 1.0]]
+const TEX = "res://data/terrain_tex"  # tools/osm terrain_textures(): six painted layers, full mip chains
+# Terrain3D texture ids (tools/osm TEX): [reference colour, noise frequency, roughness]. The colour is the layer's
+# average (far field, berm, world_builder's tint divisor); the painted textures carry the real look.
+const MATS = [[Color("#7C8A44"), 0.08, 0.92], [Color("#4F4A2C"), 0.12, 0.95], [Color("#8E6D48"), 0.2, 0.97],
+	[Color("#A4A257"), 0.1, 0.93], [Color("#8C8B86"), 0.1, 0.82], [Color("#968C79"), 0.2, 0.88]]
+const NAMES = ["lawn", "forest_floor", "dirt", "meadow", "rock", "gravel"]
+# Far-field mesh (beyond the Terrain3D regions): a forest is seen from above, so its colour is the canopy's.
+const FAR_COL = [Color("#6A8A3E"), Color("#35512A"), Color("#8E6D48"), Color("#9C9C54"), Color("#8C8B86"), Color("#8C8472")]
+# Season multipliers per layer (the painted textures are summer): [spring, summer, fall, winter]. Forest floor
+# carries the far canopy in its small mips, so its fall tint warms both (litter rust, crowns gold-olive).
+const SEASON_MUL = {
+	"spring": [Color(1.02, 1.08, 0.92), Color(1.0, 1.06, 0.9), Color.WHITE, Color(1.0, 1.06, 0.9), Color.WHITE, Color.WHITE],
+	"summer": [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE],
+	"fall": [Color(1.04, 0.97, 0.88), Color(1.25, 0.97, 0.8), Color(1.04, 0.98, 0.94), Color(1.14, 0.98, 0.8), Color.WHITE, Color.WHITE],
+	"winter": [Color(1.32, 1.0, 0.74), Color(1.18, 0.98, 0.9), Color(0.96, 0.95, 0.96), Color(1.25, 1.02, 0.8), Color(0.98, 0.99, 1.02), Color.WHITE],
+}
+const SNOW = Color(0.86, 0.88, 0.92)
+static var _tex_cache := {}  # layer index -> [albedo ImageTexture, normal ImageTexture]
+static var _half := false  # Low / mobile tier (Terrain3D radius < 2 km): layers from mip 1 (256 px), a quarter of the memory
+static var _tex_raw := PackedByteArray()  # the decompressed terrain_tex.bin while layers are being made
 
 var meta := {}
 var img: Image      # FORMAT_RH (the .bin is float16: RF would only double the memory)
@@ -98,17 +115,45 @@ func _terrain3d():
 			_far[loc] = _far_mesh(loc, ctl, far_mat)
 			add_child(_far[loc])
 	t3d.assets = ClassDB.instantiate("Terrain3DAssets")
+	if _half != (radius < 2000.0):
+		_half = radius < 2000.0
+		_tex_cache.clear()
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEX + ".json")) if FileAccess.file_exists(TEX + ".json") else {}
 	for i in MATS.size():
 		var ta = ClassDB.instantiate("Terrain3DTextureAsset")
-		ta.name = ["grass", "forest_floor", "dirt"][i]
+		ta.name = NAMES[i]
 		var tex := _noise_tex(MATS[i][0], MATS[i][1], MATS[i][2], i)
 		ta.albedo_texture = tex[0]
 		ta.normal_texture = tex[1]
-		ta.uv_scale = 0.1
+		ta.uv_scale = float(info.get("uv_scale", {}).get(NAMES[i], 0.1))
+		ta.normal_depth = 0.35  # subtle detail normals
+		ta.ao_strength = 0.3
+		ta.detiling_rotation = 0.4 if NAMES[i] in ["lawn", "meadow", "forest_floor", "gravel"] else 0.15
+		ta.detiling_shift = 0.3
 		t3d.assets.set_texture(i, ta)
-	cam = Camera3D.new()  # ponytail: Terrain3D streams collision around "its camera"; headless has none, so a
-	cam.current = false   # non-current proxy camera follows the first collide_focus node (the local rider)
-	add_child(cam)
+	var m = t3d.material  # painterly: soft blends, a gentle large-scale colour drift across fields and slopes
+	m.set_shader_param("blend_sharpness", 0.55)
+	m.set_shader_param("enable_macro_variation", true)
+	m.set_shader_param("macro_variation1", Color(1.0, 0.96, 0.86))
+	m.set_shader_param("macro_variation2", Color(0.9, 0.98, 0.92))
+	m.set_shader_param("macro_variation_slope", 0.4)
+	m.set_shader_param("noise1_scale", 0.012)
+	m.set_shader_param("noise2_scale", 0.05)
+	apply_season("fall", 0.0)
+	# Terrain3D streams collision around "its camera"; headless has none, so a proxy follows the first collide_focus
+	# node (the local rider). It lives in its own never-rendered SubViewport (sharing this World3D): a Camera3D in the
+	# main viewport becomes the fallback current camera when the title / player camera leaves the tree, which drew the
+	# game from the rider's feet. Never make_current on it.
+	var vp := SubViewport.new()
+	vp.name = "Terrain3DProxyView"
+	vp.size = Vector2i(2, 2)
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	vp.world_3d = get_viewport().find_world_3d() if is_inside_tree() else null
+	add_child(vp)
+	cam = Camera3D.new()
+	cam.name = "Terrain3DProxyCamera"
+	cam.current = false
+	vp.add_child(cam)
 	t3d.set_camera(cam)
 	cam.position = Vector3(focus0.x, 0, focus0.y)
 	stream(focus0)
@@ -133,11 +178,11 @@ func _far_mesh(loc: Vector2i, ctl: Image, mat: Material) -> MeshInstance3D:
 		for i in k:
 			var x := o.x + i * FAR_STEP * px
 			var z := o.y + j * FAR_STEP * px
-			var col: Color = MATS[0][0]
+			var col: Color = FAR_COL[0]
 			if ctl:
 				var q := Vector2i(((Vector2(x, z) - origin) / px).round()).clamp(Vector2i.ZERO, ctl.get_size() - Vector2i.ONE)
 				var bits := PackedFloat32Array([ctl.get_pixelv(q).r]).to_byte_array().decode_u32(0)
-				col = MATS[clampi(bits >> 27 & 0x1F, 0, MATS.size() - 1)][0]
+				col = FAR_COL[clampi(bits >> 27 & 0x1F, 0, MATS.size() - 1)]
 			st.set_color(col)
 			st.add_vertex(Vector3(x, height(x, z) - 1.5, z))
 	for j in k - 1:
@@ -191,6 +236,8 @@ func stream(p: Vector2):
 
 func _physics_process(_dt):
 	if cam:
+		if cam.current:  # belt and braces: the proxy never renders
+			cam.clear_current(false)
 		var f := get_tree().get_nodes_in_group("collide_focus")
 		if f:
 			cam.global_position = f[0].global_position
@@ -226,7 +273,7 @@ func _fallback():
 			var m := MeshInstance3D.new()
 			m.mesh = st.commit()
 			m.material_override = StandardMaterial3D.new()
-			m.material_override.albedo_color = Color("#8FA35A")
+			m.material_override.albedo_color = FAR_COL[0]
 			m.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
 			body.add_child(m)
 
@@ -246,13 +293,49 @@ func _cut(xf: Transform3D, half: Vector2):  # in loaded regions only (stream() r
 			if t3d.data.has_regionp(p):
 				t3d.data.set_control_hole(p, true)
 
-# Terrain3D wants RGBA8 + mipmaps: albedo.rgb + height in alpha, normal.rgb + roughness in alpha.
+# Season tint of layer i (multiplier on its painted texture), with the weather's snow dusting (0..1).
+func tint(i: int, season: String, snow := 0.0) -> Color:
+	var mul: Color = SEASON_MUL.get(season, SEASON_MUL.summer)[i]
+	var avg: Color = MATS[i][0] * mul
+	return mul.lerp(Color(SNOW.r / avg.r, SNOW.g / avg.g, SNOW.b / avg.b), clampf(snow, 0.0, 1.0) * (0.6 if i == 4 else 0.8))
+
+func apply_season(season: String, snow := 0.0):
+	if t3d and t3d.assets:
+		for i in mini(MATS.size(), t3d.assets.get_texture_count()):
+			t3d.assets.get_texture(i).albedo_color = tint(i, season, snow)
+
+# Layer `seed` (a MATS index) of res://data/terrain_tex.bin as [albedo, normal] ImageTextures with the painted mip
+# chains (Terrain3D wants RGBA8 + mipmaps: albedo.rgb + height in alpha, normal.rgb + roughness in alpha). Without the
+# file: generated noise in colour c (the old placeholder). Cached (world_builder's berm reuses the lawn).
 static func _noise_tex(c: Color, freq: float, rough: float, seed: int) -> Array[ImageTexture]:
-	var n := FastNoiseLite.new()
-	n.seed = seed + 11
-	n.frequency = freq
-	n.fractal_octaves = 4
-	var h := n.get_seamless_image(256, 256)
+	if _tex_cache.has(seed):
+		return _tex_cache[seed]
+	if FileAccess.file_exists(TEX + ".bin") and FileAccess.file_exists(TEX + ".json"):
+		var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEX + ".json"))
+		var n := int(info.size)
+		var per := 0  # bytes of one full RGBA8 mip chain n -> 1
+		var e := n
+		while e >= 1:
+			per += e * e * 4
+			e /= 2
+		var k: int = seed
+		if k < info.layers.size():
+			if _tex_raw.is_empty():
+				_tex_raw = FileAccess.get_file_as_bytes(TEX + ".bin").decompress(per * 2 * info.layers.size(), FileAccess.COMPRESSION_DEFLATE)
+			var raw := _tex_raw
+			var m0 := n * n * 4 if _half else 0  # skip mip 0 on the Low tier
+			var sz := n / 2 if _half else n
+			var alb := Image.create_from_data(sz, sz, true, Image.FORMAT_RGBA8, raw.slice(per * 2 * k + m0, per * (2 * k + 1)))
+			var nrm := Image.create_from_data(sz, sz, true, Image.FORMAT_RGBA8, raw.slice(per * (2 * k + 1) + m0, per * (2 * k + 2)))
+			_tex_cache[seed] = [ImageTexture.create_from_image(alb), ImageTexture.create_from_image(nrm)] as Array[ImageTexture]
+			if _tex_cache.size() >= info.layers.size():
+				_tex_raw = PackedByteArray()  # all layers made: drop the 17 MB blob
+			return _tex_cache[seed]
+	var nz := FastNoiseLite.new()
+	nz.seed = seed + 11
+	nz.frequency = freq
+	nz.fractal_octaves = 4
+	var h := nz.get_seamless_image(256, 256)
 	h.convert(Image.FORMAT_RGBA8)
 	var alb := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
 	var nrm := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
@@ -266,4 +349,5 @@ static func _noise_tex(c: Color, freq: float, rough: float, seed: int) -> Array[
 			nrm.set_pixel(x, y, Color(nv.x, nv.y, nv.z, rough))
 	alb.generate_mipmaps()
 	nrm.generate_mipmaps()
-	return [ImageTexture.create_from_image(alb), ImageTexture.create_from_image(nrm)]
+	_tex_cache[seed] = [ImageTexture.create_from_image(alb), ImageTexture.create_from_image(nrm)] as Array[ImageTexture]
+	return _tex_cache[seed]

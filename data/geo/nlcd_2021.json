@@ -1,0 +1,46 @@
+{
+ "crs": "EPSG:5070",
+ "px_m": 30.0,
+ "top_left": [
+  1214415.0,
+  1416795.0
+ ],
+ "cols": 939,
+ "rows": 1065,
+ "tm_rect_godot": [
+  -12500.0,
+  12000.0,
+  -17500.0,
+  11000.0
+ ],
+ "license": "Public domain (U.S. Government work: USDA Forest Service TCC, USGS/MRLC NLCD)",
+ "layers": {
+  "nlcd_tcc_2021": {
+   "file": "data/geo/nlcd_tcc_2021.tif",
+   "coverage": "mrlc_download__nlcd_tcc_conus_2021_v2021-4",
+   "request": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageId=mrlc_download__nlcd_tcc_conus_2021_v2021-4&subset=X(1214415.0,1242585.0)&subset=Y(1384845.0,1416795.0)&format=image/geotiff"
+  },
+  "nlcd_landcover_2021": {
+   "file": "data/geo/nlcd_landcover_2021.tif",
+   "coverage": "mrlc_download__NLCD_2021_Land_Cover_L48",
+   "request": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageId=mrlc_download__NLCD_2021_Land_Cover_L48&subset=X(1214415.0,1242585.0)&subset=Y(1384845.0,1416795.0)&format=image/geotiff"
+  }
+ },
+ "legend_landcover": {
+  "11": "open water",
+  "21": "developed open space",
+  "22": "developed low",
+  "23": "developed medium",
+  "24": "developed high",
+  "31": "barren",
+  "41": "deciduous forest",
+  "42": "evergreen forest",
+  "43": "mixed forest",
+  "52": "shrub/scrub",
+  "71": "grassland",
+  "81": "pasture/hay",
+  "82": "cultivated crops",
+  "90": "woody wetlands",
+  "95": "emergent herbaceous wetlands"
+ }
+}

@@ -205,7 +205,7 @@ ELEV = os.path.join(HERE, "..", "..", "data", "elevation")
 HM_OUT = os.path.join(os.path.dirname(OUT), "heightmap_4m")
 
 
-def heightmap(src=ELEV, lms=()):
+def heightmap(src=ELEV, lms=(), world=None):
     """data/elevation/heightmap_4m.png (16-bit) + .json -> game/data/heightmap_4m.bin (zlib'd half floats,
     meters relative to the Liberty Bridge ground) + .json. Godot's PNG loader drops 16-bit to 8-bit, hence this.
     No real heightmap yet: a synthetic 512x512 hill at 4 m/px centered on the origin (json "synthetic": true)."""
@@ -232,6 +232,9 @@ def heightmap(src=ELEV, lms=()):
         ground = 280.0
     rel = m - ground
     tunnel_cut(rel, meta, lms)
+    if world is not None and not meta.get("synthetic"):
+        print("landmark pads", landmark_pads(rel, meta, lms))
+        print("river carve", river_carve(rel, meta, world, lms))
     rel = rel.astype("<f2")
     out = dict(meta, ground_m=round(ground, 3), rel_min=float(rel.min()), rel_max=float(rel.max()), rows=m.shape[0], cols=m.shape[1],
                top_left_x_m=meta.get("top_left_x_m", meta.get("offset_x_m", 0.0)), top_left_z_m=meta.get("top_left_z_m", meta.get("offset_z_m", 0.0)),
@@ -648,35 +651,729 @@ def park_entries(parks_out, world):
             pk["entry"], pk["entry_dir"] = pk["c"], [0.0, -1.0]
 
 
-def control_map(world, hm):
-    """Terrain3D control map, same grid as the heightmap: uint32 per pixel (Terrain3D bit layout: base id
-    << 27, overlay id << 22, blend << 14). 0 grass (default, parks, lawns), 1 forest floor (above 350 m and
-    within 40 m of the Reedy), 2 bare dirt (5 m band along the trail). zlib'd to game/data/control_4m.bin."""
-    import zlib
+# --- Land cover, canopy, carving (docs/CHECKPOINT-terrain.md) ------------------------------------------------------
+# NLCD 2021 Tree Canopy Cover + Land Cover (tools/bwg/export_canopy.py -> data/geo/nlcd_*.tif, public domain) give
+# canopy density and class everywhere; OSM natural=wood / landuse=forest / scrub / meadow / golf ... polygons (Overpass,
+# ODbL, cached in cache/landcover_overpass.json) give crisp edges and lawns. Both feed the Terrain3D control map and
+# game/data/canopy_8m.bin (world_builder's tree scatter).
+NLCD_META = os.path.join(GEO, "nlcd_2021.json")
+LC_CACHE = os.path.join(HERE, "cache", "landcover_overpass.json")
+LC_BBOX = (34.745, -82.54, 35.004, -82.269)  # s,w,n,e: the whole road extent (TM x -12.5..12 km, z -17.5..11 km)
+CANOPY_OUT = os.path.join(os.path.dirname(OUT), "canopy_8m")
+CANOPY_GRID = (-12492.0, -17492.0, 8.0, 3063, 3562)  # x0, z0 (pixel corner), px, cols, rows: 4 m heightmap grid multiples
+LC_KINDS = {  # OSM tag value -> land cover kind
+    "wood": "wood", "forest": "wood", "scrub": "scrub", "heath": "scrub", "wetland": "wetland",
+    "grassland": "meadow", "meadow": "meadow", "farmland": "meadow", "orchard": "meadow",
+    "grass": "lawn", "cemetery": "lawn", "recreation_ground": "lawn", "village_green": "lawn", "golf_course": "lawn",
+    "pitch": "lawn", "bare_rock": "rock", "scree": "rock", "nature_reserve": None}
+TEX = ["lawn", "forest_floor", "dirt", "meadow", "rock", "gravel"]  # Terrain3D texture ids (game/world/terrain.gd MATS)
+RIVER_D = 2.2        # m: water surface below the smoothed natural river profile
+RIVER_HALF = 7.0     # m: minimum channel half width (world_builder's river ribbon is 14 m)
+BANK_SLOPE = 0.6     # rise per m from the water's edge (about 1:1.7, ~31 deg)
+RIVER_MAX_CUT = 6.0  # m below the original ground, at most (the gorge below the falls)
+
+
+def landcover_query():
+    s, w, n, e = LC_BBOX
+    b = f"({s},{w},{n},{e})"
+    return f"""[out:json][timeout:300];
+(
+  way["natural"~"^(wood|scrub|heath|grassland|bare_rock|scree|wetland)$"]{b};
+  rel["natural"~"^(wood|scrub|wetland|grassland)$"]{b};
+  way["landuse"~"^(forest|meadow|grass|farmland|orchard|cemetery|recreation_ground|village_green)$"]{b};
+  rel["landuse"~"^(forest|meadow|grass|farmland)$"]{b};
+  way["leisure"~"^(golf_course|pitch)$"]{b};
+  rel["leisure"="golf_course"]{b};
+);
+out geom;"""
+
+
+def fetch_json(cache, q):
+    """Overpass with mirrors and retries; only a parsed JSON answer is cached (busy servers answer HTML)."""
+    import time
+    if os.path.exists(cache):
+        return json.load(open(cache))
+    data = urllib.parse.urlencode({"data": q}).encode()
+    last = None
+    for attempt in range(6):
+        url = MIRRORS[attempt % len(MIRRORS)]
+        try:
+            req = urllib.request.Request(url, data, headers={"User-Agent": "swamp-rabbit-surfers/0.1"})
+            raw = urllib.request.urlopen(req, timeout=400).read()
+            out = json.loads(raw)
+            os.makedirs(os.path.dirname(cache), exist_ok=True)
+            open(cache, "wb").write(raw)
+            return out
+        except (OSError, ValueError) as ex:
+            last = ex
+            print(f"{url}: {str(ex)[:120]}", file=sys.stderr)
+            time.sleep(20)
+    raise OSError(f"Overpass land cover: {last}")
+
+
+def landcover_polys():
+    """OSM land cover -> {kind: [shapely Polygon in the TM frame]} (ways closed rings; multipolygon relations
+    assembled from their member ways, inners subtracted)."""
+    from shapely import Polygon, LineString
+    from shapely.ops import polygonize, unary_union
+    try:
+        osm = fetch_json(LC_CACHE, landcover_query())
+    except OSError as ex:  # ponytail: offline -> NLCD only, rerun when Overpass answers
+        print(f"land cover: {ex}", file=sys.stderr)
+        return {}
+    out = {}
+    for el in osm["elements"]:
+        t = el.get("tags", {})
+        kind = LC_KINDS.get(t.get("natural")) or LC_KINDS.get(t.get("landuse")) or LC_KINDS.get(t.get("leisure"))
+        if not kind:
+            continue
+        try:
+            if el["type"] == "way" and "geometry" in el and len(el["geometry"]) >= 4 and el["geometry"][0] == el["geometry"][-1]:
+                g = Polygon([project(p["lat"], p["lon"]) for p in el["geometry"]]).buffer(0)
+            elif el["type"] == "relation":
+                rings = {"outer": [], "inner": []}
+                for m in el.get("members", []):
+                    if m["type"] == "way" and "geometry" in m and len(m["geometry"]) >= 2:
+                        rings["inner" if m.get("role") == "inner" else "outer"].append(LineString([project(p["lat"], p["lon"]) for p in m["geometry"]]))
+                outer = unary_union(list(polygonize(unary_union(rings["outer"])))) if rings["outer"] else None
+                if outer is None or outer.is_empty:
+                    continue
+                inner = unary_union(list(polygonize(unary_union(rings["inner"])))) if rings["inner"] else None
+                g = outer.difference(inner) if inner is not None and not inner.is_empty else outer
+            else:
+                continue
+        except Exception:  # broken OSM geometry: skip it
+            continue
+        if not g.is_empty:
+            out.setdefault(kind, []).extend(list(g.geoms) if hasattr(g, "geoms") else [g])
+    return out
+
+
+def _rast(geoms, grid, lines_w=None):
+    """Rasterize shapely (Multi)Polygons (or, with lines_w = width m, LineStrings) onto grid = (x0, z0, px, cols, rows)."""
     import numpy as np
     from PIL import Image, ImageDraw
+    x0, z0, px, cols, rows = grid
+    img = Image.new("L", (cols, rows), 0)
+    d = ImageDraw.Draw(img)
+    pix = lambda cs: [((x - x0) / px - 0.5, (z - z0) / px - 0.5) for x, z, *_ in cs]
+    for g in geoms:
+        for p in (g.geoms if hasattr(g, "geoms") else [g]):
+            if lines_w is not None:
+                cs = list(p.coords)
+                if len(cs) >= 2:
+                    d.line(pix(cs), fill=1, width=max(1, int(round(lines_w / px))))
+            elif p.geom_type == "Polygon" and len(p.exterior.coords) >= 3:
+                d.polygon(pix(p.exterior.coords), fill=1)
+                for hole in p.interiors:
+                    d.polygon(pix(hole.coords), fill=0)
+    return np.asarray(img).astype(bool)
+
+
+def nlcd_sample(grid):
+    """NLCD TCC (percent, bilinear) and land cover class (nearest) at the pixel centres of grid, from the EPSG:5070
+    rasters: the TM -> Albers transform is evaluated on a 64-pixel lattice and interpolated (smooth at this scale)."""
+    import numpy as np
+    from PIL import Image
+    from pyproj import Transformer
+    from scipy.ndimage import map_coordinates
+    x0, z0, px, cols, rows = grid
+    meta = json.load(open(NLCD_META))
+    tcc = np.asarray(Image.open(os.path.join(GEO, "nlcd_tcc_2021.tif")), dtype=np.float32)
+    lcc = np.asarray(Image.open(os.path.join(GEO, "nlcd_landcover_2021.tif")))
+    tcc = np.where(tcc > 100, 0, tcc)  # 254/255 no-data
+    tr = Transformer.from_crs(f"+proj=tmerc +lat_0={LAT0} +lon_0={LON0} +k=1 +x_0=0 +y_0=0 +ellps=WGS84 +units=m +no_defs", "EPSG:5070", always_xy=True)
+    step = 64
+    li = np.arange(0, cols + step, step, dtype=np.float64)
+    lj = np.arange(0, rows + step, step, dtype=np.float64)
+    LI, LJ = np.meshgrid(li, lj)
+    ax, ay = tr.transform(x0 + (LI + 0.5) * px, -(z0 + (LJ + 0.5) * px))
+    ex, ny = meta["top_left"]
+    ci = (np.asarray(ax) - ex) / meta["px_m"] - 0.5  # source column (pixel-centre coordinates)
+    rj = (ny - np.asarray(ay)) / meta["px_m"] - 0.5
+    out_t = np.empty((rows, cols), np.float32)
+    out_c = np.empty((rows, cols), np.uint8)
+    for r0 in range(0, rows, 512):  # strips: bounded memory on the 4 m grid
+        r1 = min(rows, r0 + 512)
+        jj, ii = np.mgrid[r0:r1, 0:cols].astype(np.float32)
+        q = [jj / step, ii / step]
+        sc = map_coordinates(ci, q, order=1)
+        sr = map_coordinates(rj, q, order=1)
+        out_t[r0:r1] = map_coordinates(tcc, [sr, sc], order=1, mode="nearest")
+        out_c[r0:r1] = map_coordinates(lcc, [np.rint(sr), np.rint(sc)], order=0, mode="nearest")
+    return out_t, out_c
+
+
+def _vnoise(shape, cell, seed):
+    """Smooth value noise in [0, 1] (bicubic zoom of a random lattice): breaks the straight 30 m NLCD edges."""
+    import numpy as np
+    from scipy.ndimage import zoom
+    rng = np.random.default_rng(seed)
+    g = rng.random((shape[0] // cell + 3, shape[1] // cell + 3)).astype(np.float32)
+    z = zoom(g, cell, order=3)
+    return np.clip(z[:shape[0], :shape[1]], 0, 1)
+
+
+def _smoothstep(a, b, x):
+    import numpy as np
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def water_geoms(world):
+    """Open water: OSM natural=water rings + county PLN_HYDRO_P areas; streams: county PLN_HYDRO_L lines (TM)."""
+    from shapely import Polygon, LineString
+    areas, streams = [], []
+    for pts in world.get("water", []):
+        if len(pts) >= 3:
+            areas.append(Polygon(pts).buffer(0))
+    f = os.path.join(GEO, "water.geojson")
+    if os.path.exists(f):
+        for ft in json.load(open(f))["features"]:
+            g = ft["geometry"]
+            if g is None:
+                continue
+            if ft["properties"].get("kind") == "area":
+                for poly in ([g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]):
+                    if len(poly[0]) >= 4:
+                        areas.append(Polygon([project(la, lo) for lo, la, *_ in poly[0]]).buffer(0))
+            else:
+                for c in ([g["coordinates"]] if g["type"] == "LineString" else g["coordinates"]):
+                    if len(c) >= 2:
+                        streams.append(LineString([project(la, lo) for lo, la, *_ in c]))
+    return areas, streams
+
+
+def fused_canopy(grid, world, lc, areas=None):
+    """Canopy percent (float32) + NLCD class (uint8) on grid: NLCD TCC, raised to >= 62 % inside OSM woods (crisp
+    edges) and to >= 35 % in OSM scrub, 0 on open water (NLCD 11 or mapped water)."""
+    import numpy as np
+    tcc, cls = nlcd_sample(grid)
+    if lc.get("wood"):
+        tcc = np.where(_rast(lc["wood"], grid), np.maximum(tcc, 62.0), tcc)
+    if lc.get("scrub"):
+        tcc = np.where(_rast(lc["scrub"], grid), np.maximum(tcc, 35.0), tcc)
+    if areas is None:
+        areas, _ = water_geoms(world)
+    wet = _rast(areas, grid) | (cls == 11)
+    tcc[wet] = 0.0
+    return tcc, cls
+
+
+def canopy_raster(world, lc):
+    """game/data/canopy_8m.bin: zlib(uint8 [rows][cols][2]) = (canopy percent 0..100, NLCD 2021 class, with 90 =
+    riparian: within 40 m of the Reedy or a county stream and canopy >= 25 %) on CANOPY_GRID (Godot x/z, 8 m, north row
+    first, pixel (i, j) centre = x0 + (i + 0.5) * 8, z0 + (j + 0.5) * 8); world.json "canopy" = the grid. For
+    world_builder's tree scatter (docs/CHECKPOINT-terrain.md hand-off): Godot reads it as Image.FORMAT_RG8."""
+    import zlib
+    import numpy as np
+    from shapely import LineString
+    grid = CANOPY_GRID
+    areas, streams = water_geoms(world)
+    can, cls = fused_canopy(grid, world, lc, areas)
+    rip = _rast(streams + [LineString(l) for l in world["river"] if len(l) >= 2], grid, lines_w=80.0)
+    cls = np.where(rip & (can >= 25) & (cls != 11), 90, cls).astype(np.uint8)
+    out = np.dstack([np.clip(np.rint(can), 0, 100).astype(np.uint8), cls])
+    open(CANOPY_OUT + ".bin", "wb").write(zlib.compress(out.tobytes(), 9))
+    x0, z0, px, cols, rows = grid
+    meta = {"file": "res://data/canopy_8m.bin", "format": "zlib(uint8 [rows][cols][2]: canopy %, NLCD class (90 = riparian)), north row first; Godot Image.FORMAT_RG8",
+            "top_left_x_m": x0, "top_left_z_m": z0, "px_m": px, "cols": cols, "rows": rows, "bytes": int(out.nbytes),
+            "source": "NLCD 2021 Tree Canopy Cover (USFS) + NLCD 2021 Land Cover (MRLC), public domain; OSM woods/scrub (ODbL) edges",
+            "classes": {"41": "deciduous", "42": "evergreen", "43": "mixed", "90": "riparian / woody wetland", "52": "shrub",
+                        "21": "developed open", "22": "developed low", "23": "developed medium", "24": "developed high",
+                        "71": "grassland", "81": "pasture", "82": "crops", "11": "water", "31": "barren", "95": "herbaceous wetland"}}
+    json.dump(meta, open(CANOPY_OUT + ".json", "w"), indent=1)
+    world["canopy"] = {k: v for k, v in meta.items() if k != "classes"}
+    fr = lambda m: round(float(m.mean()) * 100, 1)
+    return {"mean_canopy_pct": round(float(can.mean()), 1), "forest_ge40_pct": fr(can >= 40), "riparian_pct": fr(cls == 90), "bytes_zlib": os.path.getsize(CANOPY_OUT + ".bin")}
+
+
+def _falls_frame(lm):
+    a = -math.radians(lm["heading_deg"])  # same as falls_grid / world_builder falls transform
+    to_w = lambda lx, lz: (lm["x"] + lx * math.cos(a) + lz * math.sin(a), lm["z"] - lx * math.sin(a) + lz * math.cos(a))
+    to_l = lambda x, z: ((x - lm["x"]) * math.cos(a) - (z - lm["z"]) * math.sin(a), (x - lm["x"]) * math.sin(a) + (z - lm["z"]) * math.cos(a))
+    return to_w, to_l
+
+
+FALLS_HALF_M = (62.0, 40.0)  # falls_park.glb footprint half extents (world_builder FALLS_HALF)
+FALLS_WATER = {-40.0: -8.44, 40.0: -0.44}  # falls_park.glb `water` mesh Y at its local z = -40 / +40 edges (parsed from the glb)
+
+
+def _bilinear(rel, meta):
+    tlx, tlz, px = meta.get("top_left_x_m", 0.0), meta.get("top_left_z_m", 0.0), meta["px_m"]
+    H, W = rel.shape
+
+    def h(x, z):
+        u = min(max((x - tlx) / px, 0), W - 1.001)
+        v = min(max((z - tlz) / px, 0), H - 1.001)
+        i, j = int(u), int(v)
+        fu, fv = u - i, v - j
+        return float((rel[j, i] * (1 - fu) + rel[j, i + 1] * fu) * (1 - fv) + (rel[j + 1, i] * (1 - fu) + rel[j + 1, i + 1] * fu) * fv)
+    return h
+
+
+def landmark_pads(rel, meta, lms):
+    """Flatten the Codex layout pads (game/assets/v2/landmarks/<id>_layout.json "terrain_flat_pad_godot_m" or
+    "terrain_flat_pads_godot_m": a model-local rect {min, max} or a list of rects / {polygon_ref: <key of a
+    [[x, y, z], ...] footprint in the layout>, y} or {shape: circle, centre, radius, y}; optional blend_m) to the terrain height at the landmark origin (+ the pad's y), which is
+    where world_builder puts the model's Y 0, feathered back to the natural ground over 12 m."""
+    import numpy as np
+    import shapely
+    tlx, tlz, px = meta.get("top_left_x_m", 0.0), meta.get("top_left_z_m", 0.0), meta["px_m"]
+    h = _bilinear(rel, meta)
+    done = {}
+    by_id = {l["id"]: l for l in lms}
+    ldir = os.path.join(HERE, "..", "..", "game", "assets", "v2", "landmarks")
+    feather = 12.0
+    for fn in sorted(os.listdir(ldir)) if os.path.isdir(ldir) else []:
+        if not fn.endswith("_layout.json"):
+            continue
+        lid = fn[:-len("_layout.json")]
+        lay = json.load(open(os.path.join(ldir, fn)))
+        pads = lay.get("terrain_flat_pads_godot_m", lay.get("terrain_flat_pad_godot_m", []))
+        pads = pads if isinstance(pads, list) else [pads]
+        lm = by_id.get(lid)
+        if not pads or lm is None or "x" not in lm:
+            continue
+        shapes = []  # (shapely polygon in model-local x/z, y offset)
+        for p in pads:
+            if "polygon_ref" in p:
+                ring = lay.get(p["polygon_ref"])
+                ring = json.loads(ring) if isinstance(ring, str) else ring
+                if ring and len(ring) >= 3:
+                    shapes.append((shapely.Polygon([(q[0], q[2]) for q in ring]).buffer(0), float(p.get("y", 0.0)), float(p.get("blend_m", feather))))
+            elif "min" in p and "max" in p:
+                shapes.append((shapely.box(p["min"][0], p["min"][2], p["max"][0], p["max"][2]), float(p.get("y", 0.0)), float(p.get("blend_m", feather))))
+            elif p.get("shape") == "circle":
+                shapes.append((shapely.Point(p["centre"][0], p["centre"][2]).buffer(float(p["radius"])), float(p.get("y", 0.0)), float(p.get("blend_m", feather))))
+        if not shapes:
+            continue
+        h0 = h(lm["x"], lm["z"])
+        r = max(math.hypot(*[max(abs(v) for v in c) for c in zip(*[(b[0], b[1]) for b in [g.bounds[:2], g.bounds[2:]]])]) for g, _, _ in shapes) + feather + px
+        j0, j1 = max(0, int((lm["z"] - r - tlz) / px)), min(rel.shape[0] - 1, int((lm["z"] + r - tlz) / px) + 1)
+        i0, i1 = max(0, int((lm["x"] - r - tlx) / px)), min(rel.shape[1] - 1, int((lm["x"] + r - tlx) / px) + 1)
+        J, I = np.mgrid[j0:j1 + 1, i0:i1 + 1]
+        X, Z = tlx + I * px, tlz + J * px  # the samples terrain.height() interpolates (pixel (i, j) at top_left + (i, j) * px)
+        a = math.radians(lm["heading_deg"])  # model local X = (cos a, sin a), local Z = (-sin a, cos a) (Basis(UP, -heading))
+        LX = (X - lm["x"]) * math.cos(a) + (Z - lm["z"]) * math.sin(a)
+        LZ = -(X - lm["x"]) * math.sin(a) + (Z - lm["z"]) * math.cos(a)
+        pts = shapely.points(LX.ravel(), LZ.ravel())
+        blk = rel[j0:j1 + 1, i0:i1 + 1].copy()
+        out = blk.copy()
+        for g, dy, fe in shapes:  # nearest pad wins; each feathers to the natural ground over its blend_m (12 m)
+            d = shapely.distance(g, pts).reshape(X.shape)
+            t = _smoothstep(0.0, fe, d)
+            out = np.where(d < fe, (h0 + dy) * (1 - t) + out * t, out)
+        rel[j0:j1 + 1, i0:i1 + 1] = out
+        done[lid] = {"pads": len(shapes), "y": round(h0, 2), "moved_max_m": round(float(np.abs(blk - out).max()), 2)}
+    return done
+
+
+def river_carve(rel, meta, world, lms):
+    """Carve the Reedy (world["river"], OSM) into the heightmap so its water sits in a channel: along each chained line
+    (flow = downhill end to end) the water level is the running minimum of the natural ground (sampled every 2 m) minus
+    RIVER_D, never more than RIVER_MAX_CUT below it; pinned to falls_park.glb's water where the river leaves / enters
+    the Falls Park footprint (the gorge below the falls). The flat water surface covers the channel (a 7 m half width
+    buffer + the mapped water areas it runs through, <= 35 m); banks rise BANK_SLOPE per m to the natural ground. Not
+    carved: inside the falls footprint (the glb brings its gorge; its corner heights stay), within 6 m + half a road
+    width of a road crossing (feathered over 25 m: the road stays level on its bridge fill)."""
+    import numpy as np
+    from scipy.ndimage import distance_transform_edt
+    from shapely import LineString, Point, STRtree, unary_union
+    tlx, tlz, px = meta.get("top_left_x_m", 0.0), meta.get("top_left_z_m", 0.0), meta["px_m"]
+    H, W = rel.shape
+    h = _bilinear(rel, meta)
+    lines = [l for l in chain(world.get("river", [])) if len(l) >= 2]
+    if not lines:
+        return {}
+    falls = next((l for l in lms if l["id"] == "falls_park" and "x" in l), None)
+    f_w, f_l = _falls_frame(falls) if falls else (None, None)
+    model_y = sum(h(*f_w(sx * FALLS_HALF_M[0], sz * FALLS_HALF_M[1])) for sx in (-1, 1) for sz in (-1, 1)) / 4 if falls else 0.0
+    in_falls = lambda x, z: falls is not None and abs(f_l(x, z)[0]) <= FALLS_HALF_M[0] + 2 and abs(f_l(x, z)[1]) <= FALLS_HALF_M[1] + 2
+    seeds = []  # (x, z, water level)
+    for line in lines:
+        L = LineString(line)
+        n = max(2, int(L.length / 2.0) + 1)
+        pts = [L.interpolate(i / (n - 1), normalized=True) for i in range(n)]
+        xs = np.array([p.x for p in pts])
+        zs = np.array([p.y for p in pts])
+        hs = np.array([h(x, z) for x, z in zip(xs, zs)])
+        if hs[:20].mean() < hs[-20:].mean():  # flow runs downhill: start at the high end
+            xs, zs, hs = xs[::-1], zs[::-1], hs[::-1]
+        ok = np.array([not in_falls(x, z) for x, z in zip(xs, zs)])
+        wl = np.minimum.accumulate(np.where(ok, hs, np.inf)) - RIVER_D
+        if falls is not None and not ok.all():
+            lz = np.array([f_l(x, z)[1] for x, z in zip(xs, zs)])
+            s = np.r_[0, np.cumsum(np.hypot(np.diff(xs), np.diff(zs)))]
+            for edge, wy in FALLS_WATER.items():
+                pin = model_y + wy - 0.1
+                side = (lz * np.sign(edge) > FALLS_HALF_M[1]) & ok
+                if not side.any():
+                    continue
+                k0 = np.flatnonzero(~ok)
+                dist = np.array([np.abs(s[k] - s[k0]).min() for k in range(len(s))])
+                if wy < -4:  # downstream (the plunge pool): the river never rises above the pool again
+                    wl = np.where(side, np.minimum(wl, pin), wl)
+                else:  # upstream: never below the falls' crest water (it flows into it), always under the ground
+                    wl = np.where(side & (dist < 400.0), np.minimum(np.maximum(wl, pin), hs - 0.3), wl)
+        wl = np.maximum(wl, hs - RIVER_MAX_CUT)
+        seeds += [(x, z, w_) for x, z, w_, o in zip(xs, zs, wl, ok) if o and np.isfinite(w_)]
+    if not seeds:
+        return {}
+    # rasterize: seed pixels carry the water level; EDT gives every pixel its nearest seed
+    S = np.array(seeds)
+    si = np.clip(np.rint((S[:, 0] - tlx) / px).astype(int), 0, W - 1)
+    sj = np.clip(np.rint((S[:, 1] - tlz) / px).astype(int), 0, H - 1)
+    pad = int(60 / px)
+    i0, i1, j0, j1 = max(0, si.min() - pad), min(W, si.max() + pad + 1), max(0, sj.min() - pad), min(H, sj.max() + pad + 1)
+    sub = rel[j0:j1, i0:i1]
+    lvl = np.full(sub.shape, np.inf, np.float32)
+    np.minimum.at(lvl, (sj - j0, si - i0), S[:, 2].astype(np.float32))
+    seed = np.isfinite(lvl)
+    dc, (nj, ni) = distance_transform_edt(~seed, return_indices=True)
+    wl = lvl[nj, ni]
+    # channel: 7 m buffer + mapped water areas along the river (<= 35 m from its line)
+    rl = unary_union([LineString(l) for l in lines])
+    areas, _ = water_geoms(world)
+    near = [a.intersection(rl.buffer(35.0)) for a in areas if a.intersects(rl.buffer(20.0))]
+    grid = (tlx + i0 * px - px / 2, tlz + j0 * px - px / 2, px, i1 - i0, j1 - j0)  # vertex-centred: pixel (i, j) centre at the heightmap sample
+    chan = _rast([rl.buffer(RIVER_HALF)] + [g for g in near if not g.is_empty], grid)
+    dout = distance_transform_edt(~chan) * px  # m from the water's edge (0 inside)
+    target = np.where(chan, wl, wl + 0.35 + BANK_SLOPE * dout)
+    # keep: the falls footprint, road crossings (feathered)
+    J, I = np.mgrid[j0:j1, i0:i1]
+    X, Z = tlx + I * px, tlz + J * px
+    keep = np.zeros(sub.shape, np.float32)  # 1 = untouched
+    if falls is not None:
+        h_ = -math.radians(falls["heading_deg"])
+        LX = (X - falls["x"]) * math.cos(h_) - (Z - falls["z"]) * math.sin(h_)
+        LZ = (X - falls["x"]) * math.sin(h_) + (Z - falls["z"]) * math.cos(h_)
+        keep = np.maximum(keep, ((np.abs(LX) <= FALLS_HALF_M[0] + 8) & (np.abs(LZ) <= FALLS_HALF_M[1] + 8)).astype(np.float32))
+    crossings = []
+    rtree_lines = [LineString(r["pts"]) for r in world["roads"] if len(r["pts"]) >= 2 and r["class"] in ROAD_HALF]
+    cls_of = [r["class"] for r in world["roads"] if len(r["pts"]) >= 2 and r["class"] in ROAD_HALF]
+    tree = STRtree(rtree_lines)
+    for k in tree.query(rl.buffer(1.0)):
+        x = rtree_lines[k].intersection(rl)
+        for p in (x.geoms if hasattr(x, "geoms") else [x]):
+            if p.geom_type == "Point" and not in_falls(p.x, p.y):
+                crossings.append((p.x, p.y, ROAD_HALF[cls_of[k]] + 6.0))
+    for cx, cz, r0 in crossings:
+        d = np.hypot(X - cx, Z - cz)
+        keep = np.maximum(keep, 1.0 - _smoothstep(r0, r0 + 25.0, d))
+    active = dc * px < 60.0
+    new = np.where(active, np.minimum(sub, target), sub)
+    new = sub * keep + new * (1 - keep)
+    cut = sub - new
+    rel[j0:j1, i0:i1] = new
+    return {"lines": len(lines), "seeds": len(seeds), "crossings_kept": len(crossings), "max_cut_m": round(float(cut.max()), 2),
+            "carved_px": int((cut > 0.05).sum()), "falls_model_y": round(model_y, 3)}
+
+
+ROAD_HALF = {"motorway": 12.0, "trunk": 10.0, "primary": 8.0, "secondary": 7.0, "tertiary": 6.0, "unclassified": 4.0,
+             "residential": 4.0, "living_street": 3.0}
+
+
+def clip_parks(world, lms):
+    """world["parks"] minus the Falls Park footprint (falls_park.glb has its own lawns and gorge: a flat park polygon
+    draped over it hid the plunge pool) and minus a 10 m buffer of the river (banks and water show the terrain's
+    streambank). Parts with holes are split into simple rings (world_builder triangulates exteriors only)."""
+    from shapely import Polygon, LineString, box, unary_union
+    from shapely.affinity import rotate, translate
+    from shapely.ops import split
+    falls = next((l for l in lms if l["id"] == "falls_park" and "x" in l), None)
+    cut = []
+    if falls:
+        f_w, _ = _falls_frame(falls)
+        cut.append(Polygon([f_w(sx * FALLS_HALF_M[0], sz * FALLS_HALF_M[1]) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]))
+    cut += [LineString(l).buffer(10.0) for l in world.get("river", []) if len(l) >= 2]
+    cutu = unary_union(cut)
+
+    def simple(g, depth=0):
+        if g.is_empty:
+            return []
+        if g.geom_type == "MultiPolygon" or g.geom_type == "GeometryCollection":
+            return [q for p in g.geoms for q in simple(p, depth)]
+        if g.geom_type != "Polygon" or g.area < 20.0:
+            return []
+        if not g.interiors or depth > 8:
+            return [g]
+        c = Polygon(g.interiors[0]).centroid
+        mnx, mny, mxx, mxy = g.bounds
+        parts = split(g, LineString([(c.x, mny - 1), (c.x, mxy + 1)]))
+        return [q for p in parts.geoms for q in simple(p, depth + 1)]
+    out, n_in = [], len(world["parks"])
+    for pts in world["parks"]:
+        if len(pts) < 3:
+            continue
+        g = Polygon(pts).buffer(0)
+        if not g.intersects(cutu):
+            out.append(pts)
+            continue
+        for p in simple(g.difference(cutu)):
+            out.append([[round(x, 1), round(z, 1)] for x, z in list(p.exterior.coords)[:-1]])
+    world["parks"] = out
+    return n_in, len(out)
+
+
+def control_map(world, hm, lc):
+    """Terrain3D control map, same grid as the heightmap: uint32 per pixel (Terrain3D bit layout: base id << 27,
+    overlay id << 22, blend << 14), zlib'd to game/data/control_4m.bin. Ids = TEX: 0 lawn (parks, golf, cemeteries,
+    yards: NLCD developed classes), 1 forest floor (canopy >= ~40 %, >= ~65 % in town and parks), 2 dirt (NLCD barren,
+    bare steep banks), 3 meadow (open undeveloped land: NLCD grass / pasture / crops / shrub, OSM meadow / farmland,
+    clearings), 4 rock (slope > ~34 deg, OSM bare rock), 5 gravel (river and stream banks, lake shores). Weights are
+    soft (noise-broken, blurred 6 m); base = the strongest, overlay = the second, blend = its share."""
+    import zlib
+    import numpy as np
+    from scipy.ndimage import gaussian_filter, distance_transform_edt
+    from shapely import LineString
     W, H, px = hm["cols"], hm["rows"], hm["px_m"]
     x0, z0 = hm["top_left_x_m"], hm["top_left_z_m"]
-    rel = np.frombuffer(zlib.decompress(open(HM_OUT + ".bin", "rb").read()), "<f2").reshape(H, W)
-    ids = np.zeros((H, W), np.uint8)
-    ids[rel + hm["ground_m"] > 350.0] = 1
-    img = Image.new("L", (W, H), 0)
-    d = ImageDraw.Draw(img)
-    pix = lambda pts: [((x - x0) / px, (z - z0) / px) for x, z in pts]
-    for line in world["river"]:
-        d.line(pix(line), fill=1, width=int(80 / px))
-    for poly in world["parks"]:
-        if len(poly) >= 3:
-            d.polygon(pix(poly), fill=3)  # parks back to grass, even on the mountain
-    for line in world["trail"]:
-        d.line(pix(line), fill=2, width=max(1, int(10 / px)))
-    m = np.asarray(img)
-    ids[m == 1] = 1
-    ids[m == 3] = 0
-    ids[m == 2] = 2
-    ctl = ((ids.astype(np.uint32) << 27) | (ids.astype(np.uint32) << 22)).astype("<u4")
+    grid = (x0, z0, px, W, H)
+    rel = np.frombuffer(zlib.decompress(open(HM_OUT + ".bin", "rb").read()), "<f2").reshape(H, W).astype(np.float32)
+    gz, gx = np.gradient(rel, px)
+    slope = np.degrees(np.arctan(np.hypot(gx, gz)))
+    del gx, gz
+    areas, streams = water_geoms(world)
+    can, cls = fused_canopy(grid, world, lc, areas)
+    can = gaussian_filter(can, 1.0)
+    n1 = _vnoise((H, W), 12, 1)  # ~48 m blotches
+    n2 = _vnoise((H, W), 4, 2)   # ~16 m
+    nz = (n1 - 0.5) * 18 + (n2 - 0.5) * 10
+    park = _rast([__import__("shapely").Polygon(p).buffer(0) for p in world["parks"] if len(p) >= 3] + lc.get("lawn", []), grid)
+    meadow_osm = _rast(lc.get("meadow", []), grid) if lc.get("meadow") else np.zeros((H, W), bool)
+    rock_osm = _rast(lc.get("rock", []), grid) if lc.get("rock") else np.zeros((H, W), bool)
+    developed = (cls >= 21) & (cls <= 24)
+    townish = developed | park
+    open_land = np.isin(cls, [52, 71, 81, 82, 95]) | meadow_osm
+    wF = np.where(townish, _smoothstep(55, 75, can + nz), _smoothstep(30, 48, can + nz))
+    wR = np.maximum(_smoothstep(31, 40, slope + (n2 - 0.5) * 8), rock_osm * 1.0)
+    wD = np.maximum((cls == 31) * 0.9, _smoothstep(24, 33, slope + (n1 - 0.5) * 8) * 0.8 * (1 - wF))
+    wL = townish * (1 - wF) * 1.0
+    wM = np.where(townish, 0.0, (1 - wF) * np.where(open_land, 1.0, 0.75))  # clearings and verges outside town
+    # streambanks: the river's carved banks (7..12 m from the line), 6 m along county streams, 5 m around lake shores
+    riv = _rast([LineString(l) for l in world["river"] if len(l) >= 2], grid, lines_w=4.0)
+    d_riv = distance_transform_edt(~riv) * px
+    st = _rast(streams, grid, lines_w=4.0)
+    d_st = distance_transform_edt(~st) * px
+    lake = _rast(areas, grid)
+    d_lake = distance_transform_edt(~lake) * px
+    wG = np.maximum.reduce([_smoothstep(4.0, 6.5, d_riv) * (1 - _smoothstep(10.5, 13.5, d_riv + (n2 - 0.5) * 3)),
+                            1 - _smoothstep(2.0, 6.0, d_st + (n2 - 0.5) * 3),
+                            (d_lake > 0) * (1 - _smoothstep(2.0, 6.0, d_lake + (n2 - 0.5) * 3))]) * 1.3
+    wG = np.where(lake & (d_lake == 0), 0.0, wG)
+    del d_riv, d_st, d_lake, riv, st
+    stack = np.stack([wL, wF, wD, wM, wR, wG]).astype(np.float32)  # TEX order
+    del wL, wF, wD, wM, wR, wG, can, slope
+    for k in range(stack.shape[0]):
+        stack[k] = gaussian_filter(stack[k], 1.5)
+    order = np.argsort(-stack, axis=0)
+    base = order[0].astype(np.uint32)
+    over = order[1].astype(np.uint32)
+    w1 = np.take_along_axis(stack, order[:1], 0)[0]
+    w2 = np.take_along_axis(stack, order[1:2], 0)[0]
+    blend = np.clip(np.rint(255 * w2 / np.maximum(w1 + w2, 1e-6)), 0, 255).astype(np.uint32)
+    ctl = ((base << 27) | (over << 22) | (blend << 14)).astype("<u4")
     open(os.path.join(os.path.dirname(OUT), "control_4m.bin"), "wb").write(zlib.compress(ctl.tobytes(), 6))
-    return {n: int((ids == i).sum()) for i, n in enumerate(["grass", "forest", "dirt"])}
+    return {n: int((base == i).sum()) for i, n in enumerate(TEX)}
+
+
+# --- Painted terrain textures (DESIGN.md art direction: Firewatch / Sable / A Short Hike) ----------------------------
+TEX_OUT = os.path.join(os.path.dirname(OUT), "terrain_tex")
+TEX_SIZE = 512
+# name: uv_scale (Terrain3D repeats per m), roughness
+TEX_INFO = {"lawn": (0.08, 0.92), "forest_floor": (0.05, 0.95), "dirt": (0.1, 0.97), "meadow": (0.07, 0.93),
+            "rock": (0.06, 0.82), "gravel": (0.12, 0.88)}
+FOREST_FAR_MIX = [0.0, 0.0, 0.15, 0.45, 0.8, 1.0, 1.0, 1.0, 1.0, 1.0]  # canopy share per mip level of forest_floor
+
+
+def terrain_textures():
+    """game/data/terrain_tex.bin: the six Terrain3D ground textures (TEX order), hand-painted look: flat colour fields
+    with soft low-frequency variation and brush dabs (grass tufts, leaf litter, pebbles, rock facets), no photo noise.
+    Per layer: albedo RGBA8 (rgb + height in a) then normal RGBA8 (OpenGL normal + roughness in a), each a full mip
+    chain 512 -> 1 (Image.create_from_data(512, 512, true, FORMAT_RGBA8)). forest_floor's far mips turn into a painted
+    canopy (FOREST_FAR_MIX): beyond the trees' draw range (~550 m) and on the far slopes of Paris Mountain the forest
+    floor reads as treetops from above. Deterministic (seeded)."""
+    import zlib
+    import numpy as np
+    from scipy.ndimage import zoom
+    N = TEX_SIZE
+    hexc = lambda s: np.array([int(s[i:i + 2], 16) / 255.0 for i in (1, 3, 5)], np.float32)
+
+    def tnoise(cells, seed):  # tileable smooth noise in [0, 1]
+        rng = np.random.default_rng(seed)
+        g = rng.random((cells, cells)).astype(np.float32)
+        big = zoom(np.tile(g, (3, 3)), N / cells, order=3)
+        z = big[N:2 * N, N:2 * N]
+        return (z - z.min()) / max(1e-6, z.max() - z.min())
+
+    def dabs(img, hgt, rng, n, rmin, rmax, cols, elong=1.0, alpha=(0.5, 0.9), hval=None, jitter=0.06, soft=0.6):
+        """n soft elliptical dabs (wrapping), colour picked from cols (+ jitter), painted over img; height too."""
+        for _ in range(n):
+            r = rng.uniform(rmin, rmax)
+            cx, cy = rng.uniform(0, N, 2)
+            ang = rng.uniform(0, np.pi)
+            a, b = r * elong, r
+            R = int(np.ceil(max(a, b))) + 1
+            yy, xx = np.mgrid[-R:R + 1, -R:R + 1].astype(np.float32)
+            fx, fy = xx + (cx % 1), yy + (cy % 1)
+            u = (fx * np.cos(ang) + fy * np.sin(ang)) / a
+            v = (-fx * np.sin(ang) + fy * np.cos(ang)) / b
+            d = np.sqrt(u * u + v * v)
+            m = np.clip((1 - d) / soft, 0, 1)
+            m = m * m * (3 - 2 * m) * rng.uniform(*alpha)
+            iy = (np.arange(-R, R + 1) + int(cy)) % N
+            ix = (np.arange(-R, R + 1) + int(cx)) % N
+            c = cols[rng.integers(len(cols))] * (1 + rng.uniform(-jitter, jitter))
+            sub = img[np.ix_(iy, ix)]
+            img[np.ix_(iy, ix)] = sub * (1 - m[..., None]) + c * m[..., None]
+            if hgt is not None and hval is not None:
+                hs = hgt[np.ix_(iy, ix)]
+                hgt[np.ix_(iy, ix)] = np.maximum(hs, hval * m / max(1e-3, m.max()) * (1 - 0.3 * d.clip(0, 1)))
+
+    def field(base, alt, n1, n2, amt=0.5, bands=5):
+        """Painted colour field: two colours mixed by soft-quantized noise (flat patches, soft edges)."""
+        t = 0.65 * n1 + 0.35 * n2
+        q = np.floor(t * bands) / bands
+        f = q + np.clip((t * bands - np.floor(t * bands) - 0.75) * 4, 0, 1) / bands  # soft step between bands
+        f = (f - f.min()) / max(1e-6, f.max() - f.min())
+        return base * (1 - amt * f[..., None]) + alt * (amt * f[..., None])
+
+    layers = {}
+    # lawn: mown green, soft lighter/darker patches, short tuft strokes
+    rng = np.random.default_rng(11)
+    img = field(hexc("#587A3E"), hexc("#6E8C4A"), tnoise(4, 1), tnoise(12, 2), 0.7)
+    h = 0.45 + 0.1 * tnoise(16, 3)
+    dabs(img, h, rng, 2600, 2.0, 4.5, [hexc("#789752"), hexc("#4B6A36"), hexc("#648346"), hexc("#86A05F")], elong=2.2, alpha=(0.25, 0.55), hval=0.6)
+    dabs(img, h, rng, 160, 3, 6, [hexc("#98A866")], elong=1.4, alpha=(0.15, 0.3), hval=0.55)  # sunlit clover
+    layers["lawn"] = (img, h)
+    # meadow: straw-green, taller strokes, warm straw patches
+    rng = np.random.default_rng(12)
+    img = field(hexc("#8E9B4B"), hexc("#B9AD62"), tnoise(3, 4), tnoise(10, 5), 0.8)
+    h = 0.5 + 0.1 * tnoise(14, 6)
+    dabs(img, h, rng, 3200, 2.0, 5.0, [hexc("#A7A45A"), hexc("#C4B36C"), hexc("#7F8E42"), hexc("#9AA650"), hexc("#B59C58")], elong=3.0, alpha=(0.3, 0.65), hval=0.7)
+    dabs(img, h, rng, 90, 2, 3.5, [hexc("#E0C36A"), hexc("#D9D3B0")], alpha=(0.4, 0.7), hval=0.72)  # seed heads
+    layers["meadow"] = (img, h)
+    # forest floor: brown-olive, leaf litter dots, moss patches, twigs
+    rng = np.random.default_rng(13)
+    img = field(hexc("#4E4029"), hexc("#665A33"), tnoise(3, 7), tnoise(9, 8), 0.75)
+    h = 0.35 + 0.1 * tnoise(12, 9)
+    dabs(img, h, rng, 60, 18, 40, [hexc("#56602E"), hexc("#4B5628")], alpha=(0.25, 0.45), hval=0.4, soft=0.9)  # moss
+    dabs(img, h, rng, 4200, 2.0, 4.2, [hexc("#8C5A2A"), hexc("#A67A3B"), hexc("#6E4524"), hexc("#3B2E1D"), hexc("#7D6A36"), hexc("#94693A")], elong=1.6, alpha=(0.5, 0.9), hval=0.55)
+    dabs(img, h, rng, 120, 1.2, 1.8, [hexc("#3A2C1C")], elong=9.0, alpha=(0.5, 0.8), hval=0.6)  # twigs
+    floor_img, floor_h = img, h
+    # canopy seen from above (forest_floor far mips): painted crowns, lit from the upper left
+    rng = np.random.default_rng(14)
+    cimg = field(hexc("#2C4222"), hexc("#3C5A2A"), tnoise(3, 10), tnoise(8, 11), 0.7)
+    ch = 0.3 + 0.1 * tnoise(8, 12)
+    crowns = [hexc("#365529"), hexc("#41602C"), hexc("#2F4A25"), hexc("#4A6932"), hexc("#29421F"), hexc("#526C31")]
+    for _ in range(170):
+        r = rng.uniform(40, 80)
+        cx, cy = rng.uniform(0, N, 2)
+        R = int(r) + 2
+        yy, xx = np.mgrid[-R:R + 1, -R:R + 1].astype(np.float32)
+        d = np.sqrt(xx ** 2 + yy ** 2) / r
+        m = np.clip((1 - d) / 0.25, 0, 1)
+        lit = np.clip(0.5 + 0.5 * (-(xx + yy) / (1.41 * r)), 0, 1)  # upper left lit, lower right in shade
+        c = crowns[rng.integers(len(crowns))]
+        col = c[None, None, :] * (0.72 + 0.5 * lit[..., None])
+        iy = (np.arange(-R, R + 1) + int(cy)) % N
+        ix = (np.arange(-R, R + 1) + int(cx)) % N
+        sub = cimg[np.ix_(iy, ix)]
+        cimg[np.ix_(iy, ix)] = sub * (1 - m[..., None]) + col * m[..., None]
+        hs = ch[np.ix_(iy, ix)]
+        ch[np.ix_(iy, ix)] = np.maximum(hs, m * (1 - d.clip(0, 1) ** 2) * 0.9)
+    # dirt: warm bare earth, a few pebbles
+    rng = np.random.default_rng(15)
+    img = field(hexc("#86653F"), hexc("#A07C52"), tnoise(3, 13), tnoise(10, 14), 0.7)
+    h = 0.3 + 0.15 * tnoise(12, 15)
+    dabs(img, h, rng, 900, 1.5, 3.5, [hexc("#B08E62"), hexc("#6E5234"), hexc("#9C7A4E")], alpha=(0.4, 0.8), hval=0.5)
+    layers["dirt"] = (img, h)
+    # rock: grey granite facets (voronoi cells shaded flat), cool/warm greys, dark cracks
+    rng = np.random.default_rng(16)
+    pts = rng.uniform(0, N, (28, 2))
+    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
+    best = np.full((N, N), np.inf, np.float32)
+    second = np.full((N, N), np.inf, np.float32)
+    idx = np.zeros((N, N), np.int32)
+    for k, (px_, py_) in enumerate(pts):
+        dx = np.minimum(np.abs(xx - px_), N - np.abs(xx - px_))
+        dy = np.minimum(np.abs(yy - py_), N - np.abs(yy - py_))
+        d = np.sqrt(dx * dx + dy * dy)
+        closer = d < best
+        second = np.where(closer, best, np.minimum(second, d))
+        idx = np.where(closer, k, idx)
+        best = np.where(closer, d, best)
+    greys = np.array([hexc(c) for c in ["#8A8A86", "#9E9C95", "#77797A", "#938674", "#A8A59D", "#6F7274"]])
+    cell = greys[idx % len(greys)] * (0.92 + 0.16 * rng.random(len(pts))[idx][..., None])
+    edge = np.clip((second - best) / 14.0, 0, 1)
+    img = cell * (0.78 + 0.22 * edge[..., None])
+    img = img * (0.9 + 0.2 * tnoise(6, 17)[..., None])
+    h = 0.55 + 0.35 * edge * (0.7 + 0.3 * rng.random(len(pts))[idx])
+    layers["rock"] = (img, h)
+    # gravel: river stones, rounded pebbles on silty sand
+    rng = np.random.default_rng(18)
+    img = field(hexc("#8C8270"), hexc("#A39880"), tnoise(4, 19), tnoise(12, 20), 0.6)
+    h = 0.25 + 0.1 * tnoise(10, 21)
+    dabs(img, h, rng, 2200, 2.5, 6.0, [hexc("#B6AC98"), hexc("#7C746A"), hexc("#8E9494"), hexc("#A08E74"), hexc("#C7C0AE"), hexc("#6A635A")],
+         elong=1.3, alpha=(0.7, 1.0), hval=0.75, soft=0.35)
+    layers["gravel"] = (img, h)
+
+    def normal_rough(h, strength, rough):
+        dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * strength
+        dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * strength
+        n = np.dstack([-dx, dy, np.ones_like(h)])
+        n /= np.linalg.norm(n, axis=2, keepdims=True)
+        return np.dstack([n * 0.5 + 0.5, np.full(h.shape, rough, np.float32)])
+
+    def chain_(rgba):  # linear-light box-filter mip chain of an [N, N, 4] float image
+        out = [rgba]
+        while out[-1].shape[0] > 1:
+            a = out[-1]
+            out.append(0.25 * (a[0::2, 0::2] + a[1::2, 0::2] + a[0::2, 1::2] + a[1::2, 1::2]))
+        return out
+
+    def to_lin(c):
+        return np.power(np.clip(c, 0, 1), 2.2)
+
+    def to_srgb(c):
+        return np.power(np.clip(c, 0, 1), 1 / 2.2)
+    blob = bytearray()
+    info = {"size": N, "layers": TEX, "mips": int(np.log2(N)) + 1, "uv_scale": {}, "format": "zlib: per layer albedo chain then normal chain, RGBA8, mip 0 first"}
+    for name in TEX:
+        uv, rough = TEX_INFO[name]
+        if name == "forest_floor":
+            A = chain_(np.dstack([to_lin(floor_img), floor_h]))
+            C = chain_(np.dstack([to_lin(cimg), ch]))
+            NA = chain_(normal_rough(floor_h, 1.2, rough))
+            NC = chain_(normal_rough(ch, 3.0, 0.9))
+            alb = [a * (1 - t) + c * t for a, c, t in zip(A, C, FOREST_FAR_MIX + [1.0] * 10)]
+            nrm = [a * (1 - t) + c * t for a, c, t in zip(NA, NC, FOREST_FAR_MIX + [1.0] * 10)]
+        else:
+            img, h = layers[name]
+            alb = chain_(np.dstack([to_lin(img), h]))
+            nrm = chain_(normal_rough(h, 1.6 if name in ("rock", "gravel") else 1.0, rough))
+        for lvl in alb:
+            blob += (np.dstack([to_srgb(lvl[..., :3]), lvl[..., 3:]]) * 255 + 0.5).clip(0, 255).astype(np.uint8).tobytes()
+        for lvl in nrm:
+            n = lvl.copy()
+            v = n[..., :3] * 2 - 1
+            v /= np.maximum(np.linalg.norm(v, axis=2, keepdims=True), 1e-6)  # renormalize the averaged normals
+            n[..., :3] = v * 0.5 + 0.5
+            blob += (n * 255 + 0.5).clip(0, 255).astype(np.uint8).tobytes()
+        info["uv_scale"][name] = uv
+        # preview (build/, not shipped): mip 0 albedo
+    open(TEX_OUT + ".bin", "wb").write(zlib.compress(bytes(blob), 9))
+    json.dump(info, open(TEX_OUT + ".json", "w"), indent=1)
+    prev = os.path.join(HERE, "..", "..", "build", "renders_terrain", "debug")
+    try:
+        from PIL import Image
+        os.makedirs(prev, exist_ok=True)
+        tiles = [layers[n][0] if n != "forest_floor" else floor_img for n in TEX] + [cimg]
+        Image.fromarray((np.hstack([np.tile(t, (2, 2, 1))[:N, :N] for t in tiles]) * 255).clip(0, 255).astype(np.uint8)).save(os.path.join(prev, "terrain_tex.png"))
+    except OSError:
+        pass
+    return {"bytes_zlib": os.path.getsize(TEX_OUT + ".bin"), "raw": len(blob)}
 
 
 FALLS_GRID = os.path.join(ELEV, "falls_park_footprint.json")
@@ -768,6 +1465,7 @@ if __name__ == "__main__":
             lm.pop("heading_auto", None)
     if SCALE_1TO1:
         print("springer tunnel trail connector m", springer(world, lms))
+        print("parks clipped (falls footprint, river) %d -> %d rings" % clip_parks(world, lms))
     write_world(world)
     json.dump(lms, open(lm_path, "w"), indent=1)
     if SCALE_1TO1:
@@ -775,10 +1473,15 @@ if __name__ == "__main__":
             print("restaurants", restaurants())
         except OSError as ex:  # ponytail: offline is fine, rerun later
             print(f"restaurants: Overpass unreachable ({ex})", file=sys.stderr)
-        hm = heightmap(lms=lms)
+        hm = heightmap(lms=lms, world=world)
         json.dump(lms, open(lm_path, "w"), indent=1)  # + springer_street_tunnel floor_m (tunnel_cut)
         print("heightmap %dx%d synthetic=%s rel %.1f..%.1f m" % (hm["cols"], hm["rows"], hm.get("synthetic", False), hm["rel_min"], hm["rel_max"]))
-        print("control map px", control_map(world, hm))
+        lc = landcover_polys()
+        print("land cover polygons", {k: len(v) for k, v in lc.items()})
+        print("canopy raster", canopy_raster(world, lc))
+        print("control map px", control_map(world, hm, lc))
+        print("terrain textures", terrain_textures())
+        write_world(world)  # + "canopy" grid
         print("falls grid corners, model y", falls_grid(lms, hm))
         print("places", places(world))
     print({k: len(v) for k, v in world.items() if isinstance(v, list)}, os.path.getsize(OUT), "bytes")

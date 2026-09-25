@@ -1,0 +1,28 @@
+{
+ "file": "res://data/canopy_8m.bin",
+ "format": "zlib(uint8 [rows][cols][2]: canopy %, NLCD class (90 = riparian)), north row first; Godot Image.FORMAT_RG8",
+ "top_left_x_m": -12492.0,
+ "top_left_z_m": -17492.0,
+ "px_m": 8.0,
+ "cols": 3063,
+ "rows": 3562,
+ "bytes": 21820812,
+ "source": "NLCD 2021 Tree Canopy Cover (USFS) + NLCD 2021 Land Cover (MRLC), public domain; OSM woods/scrub (ODbL) edges",
+ "classes": {
+  "41": "deciduous",
+  "42": "evergreen",
+  "43": "mixed",
+  "90": "riparian / woody wetland",
+  "52": "shrub",
+  "21": "developed open",
+  "22": "developed low",
+  "23": "developed medium",
+  "24": "developed high",
+  "71": "grassland",
+  "81": "pasture",
+  "82": "crops",
+  "11": "water",
+  "31": "barren",
+  "95": "herbaceous wetland"
+ }
+}
