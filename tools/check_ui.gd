@@ -1,5 +1,6 @@
-# Title -> Continue -> pause menu -> quit to title, headless: the title has its six items (Co-op folds Host / Join) over the built
-# world (no title camera without a GPU), the loading screen shows a tips.json tip, Continue spawns the
+# Title -> Continue -> pause menu -> quit to title, headless: the title has its six items (Co-op folds Host / Join) in the bundled
+# Fraunces / Source Sans 3 with a visible gold focus frame (focus starts on Continue: a save exists), over the built world
+# (no title camera without a GPU), the loading screen shows a tips.json tip, Continue spawns the
 # rider, Esc pauses, the Midnight preset + freeze hold the clock, the season picker re-tints foliage and
 # survives save/load, lamps light near the rider at 23:00 but not at 12:00, windows only at night,
 # Quit to title removes the rider. Backs up and restores user://save.json.
@@ -42,6 +43,19 @@ func _initialize():
 	ok("title", items == ["Continue", "New Game", "Co-op", "Wardrobe", "Settings", "Quit"] and coop.size() == 2 and coop[0].begins_with("Host co-op") and coop[1] == "Join" \
 		and main.me() == null and main.env.hour == 18.5,
 		"items %s over the built world, golden hour %.1f, title camera=%s (headless: none)" % [items, main.env.hour, main.menus.title_cam])
+	# the bundled fonts and the visible focus / hover states: the focused title item draws a gold frame, hover a warm fill
+	var tl: Label = main.menus.title_ui.find_children("*", "Label", true, false).filter(func(l): return l.theme_type_variation == "TitleLabel")[0]
+	var fo: Control = main.menus.title_ui.get_viewport().gui_get_focus_owner()
+	var fsb: StyleBoxFlat = fo.get_theme_stylebox("focus") if fo else null
+	var hsb: StyleBoxFlat = fo.get_theme_stylebox("hover") if fo else null
+	var tfont: String = tl.get_theme_font("font").base_font.resource_path
+	var bfont: String = fo.get_theme_font("font").base_font.resource_path if fo else ""
+	ok("theme", tfont == main.menus.FRAUNCES and bfont == main.menus.SOURCE_SANS and tl.get_theme_font_size("font_size") == 64 and fo.get_theme_font_size("font_size") == 22
+		and fo.text == "Continue" and fsb.border_width_top == 1 and fsb.border_width_left == 3 and fsb.border_color == main.menus.ACCENT and fsb.bg_color.a == 0.0
+		and hsb.bg_color.a > fo.get_theme_stylebox("normal").bg_color.a and fo.get_theme_color("font_focus_color") == main.menus.GOLD and main.menus.title_ui.has_node("Scrim") and main.menus.title_ui.has_node("Version"),
+		"title %s %d px, buttons %s %d px; focus on %s: %d px gold frame + %d px spine; hover fill a=%.2f over normal a=%.2f; scrim + version" % [
+		tfont.get_file(), tl.get_theme_font_size("font_size"), bfont.get_file(), fo.get_theme_font_size("font_size") if fo else 0, fo.text if fo else "-", fsb.border_width_top if fsb else 0,
+		fsb.border_width_left if fsb else 0, hsb.bg_color.a if hsb else 0.0, fo.get_theme_stylebox("normal").bg_color.a if fo else 0.0])
 	var vfr: Transform3D = main.get_node("World").landmarks.liberty_bridge.global_transform
 	var want_at: Vector3 = vfr * Vector3(-7, 1.75, 1)
 	var exp_up: float = main.env.world_env.environment.tonemap_exposure

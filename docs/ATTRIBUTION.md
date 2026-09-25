@@ -20,3 +20,12 @@ and `SHA256SUMS.txt` (fetch with `tools/audio/fetch_samples.sh`).
 | Pipe Organ, Quiet manual | Simon Dalzell (Ivy Audio) for VCSL | https://github.com/sgossner/VCSL (Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet) | CC0 1.0 (VCSL; Info.txt: redistribution granted by Versilian Studios, credit encouraged) | pad body, low-passed |
 | Vibraphone, Bowed | Versilian Studios (VCSL) | https://github.com/sgossner/VCSL (Idiophones/Struck Idiophones/Vibraphone/Bowed) | CC0 1.0 | pad shimmer (top voice) |
 | Cajon, Shaker (Small) | Versilian Studios (VCSL) | https://github.com/sgossner/VCSL (Idiophones/Struck Idiophones/Cajon, Shaker, Small) | CC0 1.0 | festival percussion layer (layer_brushes) |
+
+Fonts (menus, `game/ui/fonts/`; each family's license ships beside it as `OFL.txt`). Downloaded from the google/fonts
+repository (https://github.com/google/fonts, main at 23e54b51, 2026-09-25); files renamed from their upstream
+variable-font names, contents unmodified.
+
+| Font | Author | Source | License | Used for |
+|---|---|---|---|---|
+| Fraunces (variable: opsz, wght, SOFT, WONK; upstream `Fraunces[SOFT,WONK,opsz,wght].ttf`, sha256 177ff6c0...58abbb) | The Fraunces Project Authors (Undercase Type: Phaedra Charles, Flavia Zimbardi) | https://github.com/google/fonts/tree/main/ofl/fraunces (https://github.com/undercasetype/Fraunces) | SIL Open Font License 1.1 (`game/ui/fonts/fraunces/OFL.txt`) | title, headings |
+| Source Sans 3 (variable: wght; upstream `SourceSans3[wght].ttf`, sha256 042fe2cc...d833b) | Adobe (Paul D. Hunt), Reserved Font Name "Source" | https://github.com/google/fonts/tree/main/ofl/sourcesans3 (https://github.com/adobe-fonts/source-sans) | SIL Open Font License 1.1 (`game/ui/fonts/sourcesans3/OFL.txt`) | buttons, body, small caps, loading tips |
