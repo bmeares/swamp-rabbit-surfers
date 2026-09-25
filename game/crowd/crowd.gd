@@ -98,7 +98,7 @@ func _load():
 	profiles = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/profiles.json"))
 	for n in JSON.parse_string(FileAccess.get_file_as_string("res://data/content/npcs.json")).npcs:
 		npc_by_id[n.id] = n
-	# ponytail: rides.json is not copied into game/data/content yet (tools/osm CONTENT list); dev path fallback.
+	# rides.json: tools/osm copies data/npc/rides.json into game/data/content (CONTENT list); ../data is the dev fallback.
 	for p in ["res://data/content/rides.json", ProjectSettings.globalize_path("res://").path_join("../data/npc/rides.json")]:
 		if FileAccess.file_exists(p):
 			rides = JSON.parse_string(FileAccess.get_file_as_string(p))
@@ -106,9 +106,11 @@ func _load():
 	lines.trail = w.trail.map(func(l): return GEO.line(l))  # SRT + city trails as world_builder chains them
 	lines.sidewalk = w.get("sidewalks", []).map(func(l): return GEO.line(l))
 	lines.bike = []
+	for l in places.get("bike_lanes", []):  # tools/osm exports the EXISTING non-sharrow lanes, projected
+		lines.bike.append(GEO.line(l))
 	var bl = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../data/geo/bike_lanes.geojson"))) \
-		if FileAccess.file_exists(ProjectSettings.globalize_path("res://").path_join("../data/geo/bike_lanes.geojson")) else null
-	if bl is Dictionary:  # ponytail: read from ../data (dev tree only); exports fall back to cycleway roads
+		if lines.bike.is_empty() and FileAccess.file_exists(ProjectSettings.globalize_path("res://").path_join("../data/geo/bike_lanes.geojson")) else null
+	if bl is Dictionary:  # older places.json without bike_lanes: read ../data (dev tree only)
 		for f in bl.features:
 			if f.properties.get("status") != "EXISTING" or f.properties.get("bike_type") == "SHARROW":
 				continue
@@ -311,7 +313,7 @@ func _physics_process(dt: float):
 			_take(a)
 		elif d >= NEAR + 10.0 and a.node != null:
 			_give(a)
-		var y: float = main.ground(a.xz).y + SURF_Y[a.kind] + a.get("lift", 0.0)
+		var y: float = main.ground(a.xz, a.kind == "trail").y + SURF_Y[a.kind] + a.get("lift", 0.0)  # trail: through the Springer tunnel
 		if a.node:
 			a.node.position = Vector3(a.xz.x, y, a.xz.y)
 			a.node.rotation.y = a.yaw
@@ -485,7 +487,10 @@ func clear():
 
 # --- movement -------------------------------------------------------------------------------------
 
+var _world: Node3D  # main's World (trail gates), bound on first use
 func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2):
+	if _world == null or not is_instance_valid(_world):
+		_world = main.get_node_or_null("World")
 	var l: Dictionary = lines[a.kind][a.li]
 	var f: Vector2 = GEO.tangent(l, a.s) * a.dir
 	var target: float = a.v0
@@ -528,7 +533,11 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2):
 		a.s = clampf(a.s, 0.0, l.len)
 		a.rang.clear()
 	f = GEO.tangent(l, a.s) * a.dir
-	a.xz = GEO.at(l, a.s) + GEO.right(f) * (a.lane + a.shift)
+	var at: Vector2 = GEO.at(l, a.s)
+	var off: float = a.lane + a.shift
+	if a.kind == "trail" and _world and "trail_gates" in _world and not _world.trail_gates.is_empty():
+		off *= clampf((_world.gate_dist(at) - 1.0) / 5.0, 0.0, 1.0)  # bollard gates at road crossings: single file through the passage
+	a.xz = at + GEO.right(f) * off
 	a.yaw = GEO.yaw(f)
 	a.t -= dt
 	if a.t < 0.0:  # cyclists alternate pedaling and coasting
@@ -582,7 +591,7 @@ func greet(a: Dictionary):
 func _unhandled_input(e: InputEvent):  # the player's bell (Audio rings it): nearby agents wave and make room
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_B and player and player.get("mode") in ["bike", "ebike", "skates", "trishaw"]:
 		bell_heard()
-	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_T and player and pedicab:
+	elif e.is_action_pressed("call_taxi") and not e.is_echo() and player and pedicab:  # C / D-pad down (T is co-op chat)
 		pedicab.toggle_phone()
 
 func bell_heard():
@@ -741,20 +750,26 @@ func build(type: String) -> Node3D:
 			var v: Node3D = load(VEH % mode).instantiate()
 			_ranges(v, 0.0, (40.0 if ResourceLoader.exists(VEH % (mode + "_lod1")) else NEAR + 10.0))
 			n.add_child(v)
-			if ResourceLoader.exists(VEH % (mode + "_lod1")):  # ponytail: LOD1 wheels stay still
-				var v1: Node3D = load(VEH % (mode + "_lod1")).instantiate()
-				_ranges(v1, 40.0, NEAR + 10.0)
-				n.add_child(v1)
-			var sk: Skeleton3D = v.find_children("*", "Skeleton3D", true, false).front() if v.find_children("*", "Skeleton3D", true, false) else null
-			if sk:
-				n.set_meta("vskel", sk)
-				n.set_meta("wheels", PLAYER.WHEEL_R.keys().filter(func(b): return sk.find_bone(b) >= 0).map(func(b): return [sk.find_bone(b), PLAYER.WHEEL_R[b]]))
-				n.set_meta("crank", sk.find_bone("crank"))
-		if type == "trishaw":  # two NPC passengers on the front bench (ponytail: seat guessed, no socket in the glb)
+			var rigs := []  # [skeleton, [[wheel bone, radius]], crank, handlebar (-1 unless it carries wheel_front)] per LOD
+			for veh in [v] + ([load(VEH % (mode + "_lod1")).instantiate()] if ResourceLoader.exists(VEH % (mode + "_lod1")) else []):
+				if veh != v:  # Codex LOD1 (0114): its own Skeleton3D, bone indices rebound below
+					_ranges(veh, 40.0, NEAR + 10.0)
+					n.add_child(veh)
+				var sk: Skeleton3D = veh.find_children("*", "Skeleton3D", true, false).front() if veh.find_children("*", "Skeleton3D", true, false) else null
+				if sk:
+					var h := sk.find_bone("handlebar")
+					var wf := sk.find_bone("wheel_front")
+					rigs.append([sk, PLAYER.WHEEL_R.keys().filter(func(b): return sk.find_bone(b) >= 0).map(func(b): return [sk.find_bone(b), PLAYER.WHEEL_R[b]]),
+						sk.find_bone("crank"), h if wf >= 0 and sk.get_bone_parent(wf) == h else -1])
+			if not rigs.is_empty():
+				n.set_meta("vrigs", rigs)
+		if type == "trishaw":  # two NPC passengers side by side on the bench, pelvis at the trishaw `seat` height
 			var sits := []
+			var st: Vector3 = PLAYER.trishaw_seat()
 			for x in [-0.27, 0.27]:
-				var pn := _npc(npc_dict(["casual", "sundress", "business"][rng.randi() % 3]))
-				pn.position = Vector3(x, 0.14, -0.75)
+				var nd := npc_dict(["casual", "sundress", "business"][rng.randi() % 3])
+				var pn := _npc(nd)
+				pn.position = Vector3(st.x + x, st.y - (0.58 if nd.sex == "male" else 0.5452), st.z)
 				n.add_child(pn)
 				sits.append_array(pn.get_meta("aps"))
 			for ap in sits:
@@ -816,16 +831,21 @@ func _pose(a: Dictionary, dt: float):
 	for ap: AnimationPlayer in n.get_meta("dog", []):
 		var dc := "walk" if moving else "sit"
 		if ap.current_animation != dc: ap.play(dc, 0.3)
-	if n.has_meta("vskel"):  # wheels spin on bone-local Y, crank follows the 1 s pedal clip (player.gd)
-		var sk: Skeleton3D = n.get_meta("vskel")
+	if n.has_meta("vrigs"):  # wheels spin on bone-local Y, crank follows the 1 s pedal clip, handlebar steers (player.gd)
 		a.wheel += a.v * dt
-		for w in n.get_meta("wheels"):
-			sk.set_bone_pose_rotation(w[0], sk.get_bone_rest(w[0]).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -a.wheel / w[1]))
-		var c: int = n.get_meta("crank")
-		if c >= 0:
-			var ap: AnimationPlayer = n.get_meta("aps")[0] if not n.get_meta("aps").is_empty() else null
-			var ph: float = TAU * ap.current_animation_position if ap and ap.current_animation == "pedal" else PI / 2
-			sk.set_bone_pose_rotation(c, sk.get_bone_rest(c).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -ph))
+		var yr: float = wrapf(a.yaw - a.get("yaw_last", a.yaw), -PI, PI) / maxf(dt, 1e-4)
+		a.yaw_last = a.yaw
+		a.bar = lerpf(a.get("bar", 0.0), clampf(atan2(1.05 * yr, maxf(a.v, 1.0)), -0.6, 0.6), clampf(dt * 8.0, 0.0, 1.0))
+		var ap: AnimationPlayer = n.get_meta("aps")[0] if not n.get_meta("aps").is_empty() else null
+		var ph: float = TAU * ap.current_animation_position if ap and ap.current_animation == "pedal" else PI / 2
+		for rig in n.get_meta("vrigs"):  # LOD0 and LOD1 alike
+			var sk: Skeleton3D = rig[0]
+			for w in rig[1]:
+				sk.set_bone_pose_rotation(w[0], sk.get_bone_rest(w[0]).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -a.wheel / w[1]))
+			if rig[2] >= 0:
+				sk.set_bone_pose_rotation(rig[2], sk.get_bone_rest(rig[2]).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -ph))
+			if rig[3] >= 0:
+				sk.set_bone_pose_rotation(rig[3], sk.get_bone_rest(rig[3]).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, a.bar))
 
 # --- API for main / checks ------------------------------------------------------------------------
 

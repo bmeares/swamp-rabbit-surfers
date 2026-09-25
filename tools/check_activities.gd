@@ -83,7 +83,7 @@ func _initialize():
 	c.close_talk()
 	ok("quest", "q_first_wheels" in c.st().done and "bike" in main.save.owned, "q_first_wheels done=%s walked=%.0f m bucks +%d owned=%s msg=%s" % [
 		"q_first_wheels" in c.st().done, walked, main.save.bucks - b0, main.save.owned, main.msg.left(70)])
-	# restaurant: Swamp Rabbit Cafe cold brew (speed +5 %)
+	# restaurant: Swamp Rabbit Cafe cold brew (speed buff from the menu data)
 	main.econ[1].bucks += 50
 	var rid := "swamp_rabbit_cafe"
 	var rp: Array = c.places.restaurants[rid]
@@ -93,7 +93,8 @@ func _initialize():
 	var i := 1
 	c.buy(rid, i)
 	await frames(2)
-	ok("food", near == rid and main.save.bucks == before - 5 and absf(p.speed_mult - 1.05) < 0.001, "at %s bought %s: bucks %d -> %d speed_mult=%.2f buff for %.0f s" % [
+	var it: Dictionary = c.data.restaurants[rid].menu[i]  # the menu's own price and speed buff (Cold brew)
+	ok("food", near == rid and it.buff.stat == "speed" and main.save.bucks == before - int(it.price) and absf(p.speed_mult - (1.0 + it.buff.amount / 100.0)) < 0.001, "at %s bought %s: bucks %d -> %d speed_mult=%.2f buff for %.0f s" % [
 		near, c.data.restaurants[rid].menu[i].item, before, main.save.bucks, p.speed_mult, c.buff_until - main.clock])
 	# hammock: two scattered trees 3-6 m apart
 	var trees: PackedVector2Array = main.get_node("World").tree_spots
@@ -173,10 +174,11 @@ func _initialize():
 	var ft: Array = wb.food_trucks[0]
 	p.global_position = ft[2] + Vector3(0, 0.3, 0)
 	var truck_rid: String = c.near_restaurant(p.global_position)
-	var fb: int = main.save.bucks
-	c.buy(truck_rid, 0)
+	var fb: int = c.st().bucks  # paid exactly the menu price (a park discovery at the truck may pay out in the same frames)
+	var bought: bool = c.buy(truck_rid, 0)
+	var paid: int = fb - c.st().bucks
 	await frames(2)
-	var truck_ok: bool = truck_rid.begins_with("food_truck") and main.save.bucks < fb
+	var truck_ok: bool = truck_rid.begins_with("food_truck") and bought and paid == int(c.data.restaurants[truck_rid].menu[0].price)
 	p.global_position = wb.counters[0][1] + Vector3(0, 0.3, 0)
 	var f0: int = main.save.get("found", []).size()
 	c.use(p)
@@ -187,17 +189,24 @@ func _initialize():
 	c.use(p)
 	var sat: bool = p.hold_clip == "sit" and c.sitting
 	c.use(p)
-	main.env.day = 5
+	var ev: Node = main.get_node_or_null("/root/Events")  # Events owns the calendar: the first market Saturday
+	var sat_day := 5
+	if ev:
+		for d in 400:
+			if ev.match_when(ev.defs.saturday_market.when, d, 9.0):
+				sat_day = d
+				break
+	main.env.day = sat_day
 	main.env.set_hour(9.0)
-	await frames(3)
-	var open_ok: bool = wb.market_tents.all(func(t): return t.visible)
+	await frames(30)  # Events refreshes every 0.25 s
+	var open_ok: bool = wb.market_tents.all(func(t): return t.visible) and (ev == null or ev.is_active("saturday_market"))
 	main.env.set_hour(13.0)
-	await frames(3)
+	await frames(30)
 	var closed_ok: bool = wb.market_tents.all(func(t): return not t.visible)
 	main.env.day = 0
 	main.env.set_hour(18.5)
-	ok("props", truck_ok and counter_ok and sat and open_ok and closed_ok, "%s menu bought (%d -> %d); %s; bench sit=%s; Saturday Market 9:00 open=%s 13:00 closed=%s" % [
-		ft[0], fb, main.save.bucks, main.msg.left(50), sat, open_ok, closed_ok])
+	ok("props", truck_ok and counter_ok and sat and open_ok and closed_ok, "%s menu bought (%d -> %d, paid %d); %s; bench sit=%s; Saturday Market day %d 9:00 open=%s 13:00 closed=%s" % [
+		ft[0], fb, main.save.bucks, paid, main.msg.left(50), sat, sat_day, open_ok, closed_ok])
 	# Park Finder: Ella Mae Logan Park pays once (pocket 150), the checklist counts it, total = the parks file
 	var em_park = c.park("Ella Mae Logan Park")
 	var ec: Vector2 = Vector2(em_park.c[0], em_park.c[1])

@@ -256,15 +256,18 @@
  {
   "id": "springer_street_tunnel",
   "name": "Springer Street Tunnel",
-  "lat": 34.83804,
-  "lon": -82.40085,
+  "lat": 34.838048,
+  "lon": -82.400658,
   "heading_deg": 111.2,
   "model": "res://assets/models/landmarks/springer_street_tunnel.glb",
   "approx": true,
-  "x": 25.6,
-  "z": 822.0,
-  "face_road": "South Church Street",
-  "heading_auto": true
+  "x": 43.2,
+  "z": 821.2,
+  "heading_note": "hand-set: square under both S Church St carriageways; centre on OSM Springer Street (the underpass) between them",
+  "floor_m": [
+   -0.405,
+   1.672
+  ]
  },
  {
   "id": "hampton_station",

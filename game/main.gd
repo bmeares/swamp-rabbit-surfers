@@ -51,6 +51,9 @@ var target_end := 0.0
 var arrow: Polygon2D
 var ride := {}                          # server: peer -> trishaw ride state
 var passenger := Vector3.ZERO           # trail point by the Roger C. Peace center
+var ride_npc: Node3D                    # the waiting passenger (NPC library); sits on the trishaw `seat` during a ride
+var ride_tag: Label3D
+var ride_host := 0                      # peer carrying the passenger (0: waiting); server-owned, replicated by ride_passenger
 var ride_points: Array[Vector3] = []    # 4 checkpoints around Unity Park
 var clock := 0.0                        # game seconds (physics), all mini-game timing uses this
 var travel: VBoxContainer
@@ -231,9 +234,11 @@ func _ground_points(t: Node3D):
 			a[i].y = t.height(a[i].x, a[i].z)
 	passenger.y = t.height(passenger.x, passenger.z)
 
-func ground(xz: Vector2) -> Vector3:
+# Terrain, or a deck / the Springer St embankment over it (world_builder.deck_y); under: a trail walker, who goes
+# through the Springer St tunnel instead of over the road embankment above it.
+func ground(xz: Vector2, under := false) -> Vector3:
 	var w := get_node_or_null("World")
-	return Vector3(xz.x, w.terrain.height(xz.x, xz.y) if w else 0.0, xz.y)
+	return Vector3(xz.x, maxf(w.terrain.height(xz.x, xz.y), w.deck_y(xz, under)) if w else 0.0, xz.y)
 
 # KGMU: planes park on the apron nearest the airport landmark (else 120 m east of it), nose along the runway.
 func _planes(world: Node3D):
@@ -340,6 +345,9 @@ func _spawn_player(id) -> Node:
 func _on_left(id):
 	econ.erase(id)
 	trial.erase(id)
+	ride.erase(id)
+	if multiplayer.is_server():
+		_ride_sync()
 	var p := players.get_node_or_null(str(id))
 	if p:
 		p.queue_free()
@@ -363,6 +371,8 @@ func hello(client_save: Dictionary):
 	if dedicated or check:
 		print("SERVER hello from %d peers=%d" % [id, multiplayer.get_peers().size() + 1])
 	set_save.rpc_id(id, econ[id], "Welcome! Ride the trail at Unity Park for Rabbit Bucks.")
+	if id != 1:
+		ride_passenger.rpc_id(id, ride_host)  # a late joiner sees a ride already under way
 
 @rpc("any_peer", "call_local", "reliable")
 func buy(item: String):
@@ -622,7 +632,18 @@ func _ride_start(id: int, p: Node3D):
 		note.rpc_id(id, "Finish your current mini-game first.")
 	else:
 		ride[id] = {"next": 0, "events": 0, "ts": clock, "pos": p.global_position, "speed": 0.0, "yaw": p.rotation.y}
+		_ride_sync()
 		_notify(id, "Passenger aboard! Smooth ride through 4 checkpoints, then back here.")
+
+# Server: tell every peer whose trishaw carries the (single) passenger NPC, so co-op clients see it seated too.
+func _ride_sync():
+	var id: int = ride.keys().min() if not ride.is_empty() else 0
+	if id != ride_host:
+		ride_passenger.rpc(id)
+
+@rpc("authority", "call_local", "reliable")
+func ride_passenger(id: int):
+	ride_host = id
 
 # 10 Hz samples of the (client-synced) rider: speed change > 4 m/s^2 or turn > 120 deg/s = hard event.
 # ponytail: samples synced positions, so network jitter can add events; sample on the client if it bites.
@@ -632,6 +653,7 @@ func _ride_tick(id: int, p: Node3D, now: float):
 		return
 	if p.mode != "trishaw":
 		ride.erase(id)
+		_ride_sync()
 		_notify(id, "Ride cancelled: passenger needs the trishaw.")
 		return
 	var dt: float = now - r.ts
@@ -646,6 +668,7 @@ func _ride_tick(id: int, p: Node3D, now: float):
 		r.next += 1
 		if r.next > 4:
 			ride.erase(id)
+			_ride_sync()
 			var score: int = max(RIDE_FLOOR, RIDE_START - RIDE_PENALTY * r.events)
 			_award(id, score, "Ride complete, %d bumps: +%d Rabbit Bucks" % [r.events, score])
 		else:
@@ -722,7 +745,7 @@ func _travel_menu():
 
 func _unhandled_input(e):
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F2 and OS.is_debug_build() and content:
-		hour = fmod(hour + 1.0, 24.0)  # debug: advance the clock an hour, NPCs move to their new slots
+		env.advance(1.0)  # debug: advance the clock an hour (and the day past midnight), NPCs move to their new slots
 		msg = "Hour %.1f" % hour
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F1 and OS.is_debug_build() and hud:
 		if freecam:
@@ -862,17 +885,18 @@ func _hud():
 		content.places if content else {}, func(n): return content != null and ("park:" + n) in save.get("found", []))
 	map.travel.connect(func(xz): map_travel.rpc_id(1, xz); map.visible = false)
 	ui.add_child(map)
-	var pm := MeshInstance3D.new()  # waiting trishaw passenger
-	pm.mesh = CapsuleMesh.new()
-	pm.position = passenger + Vector3.UP
-	pm.material_override = StandardMaterial3D.new()
-	pm.material_override.albedo_color = Color("#DF725F")
-	add_child(pm)
-	var pl := Label3D.new()
-	pl.text = "Passenger (trishaw, F)"
-	pl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	pl.position = passenger + Vector3.UP * 2.6
-	add_child(pl)
+	ride_npc = Node3D.new()  # waiting trishaw passenger
+	var body := CONTENT.npc_body({"id": "ride_passenger", "body_type": "average", "sex": "female", "age_band": "adult", "outfit_style": "sundress", "outfit": "ride_passenger"})
+	ride_npc.add_child(body)
+	if body.has_meta("lod1"):
+		ride_npc.add_child(body.get_meta("lod1"))
+	ride_npc.position = passenger
+	add_child(ride_npc)
+	ride_tag = Label3D.new()
+	ride_tag.text = "Passenger (trishaw, F)"
+	ride_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	ride_tag.position = passenger + Vector3.UP * 2.6
+	add_child(ride_tag)
 	arrow = Polygon2D.new()
 	arrow.polygon = PackedVector2Array([Vector2(0, -28), Vector2(18, 18), Vector2(0, 8), Vector2(-18, 18)])
 	arrow.color = Color("#DFA63D")
@@ -935,6 +959,8 @@ func _process(_dt: float):
 		map.visible = not map.visible
 	if p and Input.is_action_just_pressed("use") and _plane_use(p):
 		pass
+	elif p and Input.is_action_just_pressed("use") and not get_node("World").near_kiosk(p.global_position).is_empty():
+		map.open_at(get_node("World").near_kiosk(p.global_position)[1])  # trailhead kiosk: the trail map, centred here
 	elif p and Input.is_action_just_pressed("use") and has_node("/root/Crowd") and get_node("/root/Crowd").use(p):
 		pass  # trolley / Bike Taxi (crowd/)
 	elif p and Input.is_action_just_pressed("use") and content and content.use(p):
@@ -950,6 +976,8 @@ func _process(_dt: float):
 		extra = "\nPhoto op! Press F / X / Use"
 	elif p and _flat(p.global_position, passenger) < 4.0:
 		extra = "\nPassenger waiting: F to pick up (trishaw only)"
+	elif p and not get_node("World").near_kiosk(p.global_position).is_empty():
+		extra = "\n%s trailhead: F for the trail map" % get_node("World").near_kiosk(p.global_position)[2]
 	elif p and near_travel_point(p.global_position):
 		extra = "\nF: fast travel"
 	elif p and p.mode != "plane" and planes.any(func(pl): return pl.visible and _flat(pl.global_position, p.global_position) < PLANE_RADIUS):
@@ -974,6 +1002,17 @@ func _process(_dt: float):
 			bl.ring.queue_free()
 			balls.erase(bl)
 	hud.text = "Rabbit Bucks: %d   Mode: %s\n%s%s" % [save.bucks, p.mode if p else "-", msg, extra]
+	if ride_npc:  # aboard: pelvis on the trishaw `seat` (female sit hip 0.5452 m), else waiting on the trail
+		var rp: Node = players.get_node_or_null(str(ride_host)) if ride_host else null  # any peer's trishaw, not just mine
+		var aboard: bool = rp != null and rp.mode == "trishaw" and rp.visual != null
+		ride_npc.global_transform = rp.visual.global_transform * Transform3D(Basis(), PLAYER.trishaw_seat() + Vector3.DOWN * 0.5452) \
+			if aboard else Transform3D(Basis(), passenger)
+		ride_tag.visible = not aboard
+		for ch in ride_npc.get_children():
+			var ap: AnimationPlayer = ch.get_meta("anim") if ch.has_meta("anim") else null
+			var c := "sit" if aboard else "idle"
+			if ap and ap.has_animation(c) and ap.current_animation != c:
+				ap.play(c, 0.3)
 	var coin := get_node_or_null("World/springer_street_tunnel/pickup")
 	if coin:
 		coin.visible = "springer_tunnel" not in save.get("found", [])

@@ -6,7 +6,7 @@ extends CanvasLayer
 const ACCENT := Color(0.86, 0.64, 0.4)
 const TEXT := Color(0.96, 0.91, 0.82)
 const TIME_PRESETS := ["Sunrise", "Noon", "Sunset", "Midnight"]
-const CONTROLS := "Move W A S D / left stick     Sprint Shift / L3     Jump Space / A\nUse F / X: talk, eat, bus, BCycle, hammock, planes\nMap M / Back     Quests J / D-pad up     Photo P / R3\nSwitch wheels Tab / Y     Pause Esc / Start"
+const CONTROLS := "Move W A S D / left stick     Sprint Shift / L3     Jump Space / A\nUse F / X: talk, eat, bus, BCycle, hammock, elevator, planes\nMap M / Back     Quests J / D-pad up     Photo P / R3\nSwitch wheels Tab / Y     Bell B     Paraglider G (falling)     Three Parks Loop R\nBike Taxi C / D-pad down     Co-op chat T, quick phrases 1-5\nPause Esc / Start"
 
 var main: Node
 var title_ui: Control
@@ -163,7 +163,7 @@ func hide_title():
 func _outfits() -> OptionButton:
 	var o := OptionButton.new()
 	for w in main.PLAYER.OUTFITS:
-		o.add_item("Outfit: " + w)
+		o.add_item("Outfit: " + w.capitalize())
 	o.selected = maxi(0, main.PLAYER.OUTFITS.find(main.save.get("outfit", "casual")))
 	o.item_selected.connect(func(i): main.set_outfit(main.PLAYER.OUTFITS[i]))
 	return o
@@ -206,6 +206,7 @@ func _settings(with_time: bool) -> VBoxContainer:
 	v.add_child(q)
 	var audio := get_node_or_null("/root/Audio")
 	if audio:
+		v.add_child(_label("Volume"))
 		v.add_child(audio.sliders())  # six volume sliders (Audio autoload)
 	return v
 

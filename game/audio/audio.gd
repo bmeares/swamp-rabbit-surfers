@@ -137,7 +137,7 @@ func _on_node_added(n: Node):  # every button in the game clicks; Back/Resume/Cl
 	if n is BaseButton:
 		n.pressed.connect(func():
 			var t: String = n.text.to_lower() if "text" in n else ""
-			play_event("ui_back" if t in ["resume", "back", "close", "quit to title", "cancel"] else ("ui_confirm" if t.begins_with("buy") or t in ["continue", "new game", "wear", "host", "join", "offline"] else "ui_click")))
+			play_event("ui_back" if t in ["resume", "back", "close", "close (m)", "quit to title", "cancel"] else ("ui_confirm" if t.begins_with("buy") or t.begins_with("host co-op") or t in ["continue", "new game", "wear", "join", "offline"] else "ui_click")))
 
 func _unhandled_input(e: InputEvent):
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_B:

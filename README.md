@@ -7,9 +7,12 @@ along the Swamp Rabbit Trail, earn Rabbit Bucks in mini-games at real landmarks,
 
 1. Install Godot 4.7.2 (standard build, not .NET).
 2. Godot Project Manager -> Import -> pick `game/project.godot`. The first import of `game/assets/models/` takes a minute.
-3. Press F5 (main scene `main.tscn`): the start screen offers Offline, Host, Join (IP field).
-4. Export: Project -> Export has Linux, Windows, macOS and Android presets (`game/export_presets.cfg`, `*.json` included).
-   Install export templates from the editor first. iOS is built on a Mac.
+3. Press F5 (main scene `main.tscn`): the title screen offers Continue, New Game, Co-op (Host / Join), Wardrobe, Settings, Quit.
+4. Export: Project -> Export has Linux, Windows, macOS, Android and iOS presets (`game/export_presets.cfg`: all resources
+   plus `*.json,*.bin` for `game/data` and the `game/assets/v2` catalogs; Terrain3D libraries exist for every preset's
+   platform, Android arm64 only). Install the 4.7.2 export templates from the editor first (none on the dev box, so
+   `tools/check_presets.gd` validates the presets statically); Android also needs the SDK/JDK, iOS a Mac and the
+   App Store team id (`application/app_store_team_id`, empty in the preset).
 
 ## Controls
 
@@ -27,7 +30,10 @@ along the Swamp Rabbit Trail, earn Rabbit Bucks in mini-games at real landmarks,
 | Switch wheels (owned only; all in debug builds; `jetpack` once in save.owned) | Tab | Y / Triangle | Mode button |
 | Use: statue photo, trishaw passenger, fast travel at a trail sign or landmark | F | X / Square | Use button |
 | Focus the cafe shop (then A / click to buy); the shop also holds the wardrobe (Wear: casual / cycling / furman) | E | A / Cross | tap a shop button |
-| Title screen (live view from the Liberty Bridge): Continue, New Game, Wardrobe, Settings (season, quality), Quit; the clock, season and outfit are saved in save.json. A game day is 20 real minutes (first launch: fall, 6:30 pm) | - | - | - |
+| Title screen (live view from the Liberty Bridge): Continue, New Game, Co-op (Host / Join by code), Wardrobe, Settings (season, quality, volume), Quit; the clock, season and outfit are saved in save.json. A game day is 20 real minutes (first launch: fall, 6:30 pm) | - | - | - |
+| Call a Greenville Bike Taxi (phone menu: pick a destination, F to board when it pulls up; also the map's "Call a Bike Taxi" button) | C | D-pad down | map button |
+| Co-op: type a chat line (Enter sends) / quick phrases | T / 1-5 | - | - |
+| Bicycle bell / paraglider (while falling more than 6 m) / Three Parks Loop route line | B / G / R | - | - |
 | Debug free-fly camera (debug builds) | F1, then WASD, Q/E down/up, Shift fast, right-drag look | - | - |
 
 ## Playtest guide (GPU desktop, High quality)
@@ -44,6 +50,16 @@ Look at these in order; each is about a minute.
 
 Also worth a look: talk to residents (F), the quest log (J), a Cafe meal, a hammock between two trees, photo mode (P), a museum visit (F at the entrance, 25 bucks a day), the library book return (10 bucks a day), Fluor Field at night from the Main St gate pin, and the KGMU hangars (a spare plane waits in one).
 
+**Living city, water, air, the calendar and friends (about ten minutes).** *Crowds:* ride the trail from Unity Park toward Falls Park on a weekend morning or at golden hour (Esc -> time): walkers, joggers, skaters, dog walkers, strollers and trishaws share the trail, cyclists ring and call "On your left!", everyone files through the bollard gates at road crossings and waits at the curb; downtown has sidewalk pedestrians, patio diners and the free Greenlink trolley (F at a stop), and C (D-pad down) or the map's "Call a Bike Taxi" button brings a pedicab (you ride seated on its bench). At night the trail empties. *Trail features:* the SRT truss bridges over the Reedy and its creeks, the trailhead kiosks (F opens the map zoomed on "You are here"), the adaptive sports pavilion by the Roger C. Peace center with three spare trishaws in its bays, and the flat-lintel Springer St tunnel under South Church St's grassy road embankment, on a trail spur from the SRT at Church St (lit inside, a stash in the middle; walkers use it too). *Swimming:* walk into the Falls Park lower pool, a Reedy reach, Furman Lake or Lake Placid: strokes, a stamina bar, climb out at a bank; the current pushes you back from the lip of the falls. *Gliding:* jump from the Honor Tower deck, the Liberty Bridge mast base or the Paris Mountain summit (or press G falling more than 6 m) and soar over downtown: A/D bank, W dives, S brakes, thermals over parks lift you. *Events:* the calendar runs on real dates: Tuesday-Sunday evenings April-September are Greenville Drive game nights at Fluor Field (Fly Ball, fireworks from the Liberty Bridge on Fridays), Saturday mornings May-October close Main St for the Saturday Market, then Artisphere (May), Jazz Fest (June), Fall for Greenville (October), Ice on Main, the Christmas parade and the Liberty Bridge lights (December); each pays for showing up and has its own small activities. *Weather:* rain darkens and glosses the roads, fog rolls in on some mornings, winter can bring a light snow dusting on trees and grass. *Co-op:* title -> Co-op -> Host co-op (up to 8 riders) shows a six-letter join code; a friend types it (or your IP) and Joins. Time, season, weather, crowds and events are the host's; T types a chat line, 1-5 send quick phrases, F next to a friend's trishaw hops into its passenger seat, and quick phrase 3 starts a race; a Unity Park trishaw ride's passenger sits on the driver's trishaw for everyone.
+
+## Known gaps (playtest round N)
+
+- Never seen on a GPU: everything above is verified headless only (tools/check_all.sh); light levels, fog, snow tint strength, the tunnel's interior lighting and the new Springer St embankment (procedural grass berm, concrete headwall strips and wing walls) need a desktop look.
+- Springer St tunnel: the trail spur to it is synthetic (no OSM/BWG way goes through): 409 m from the SRT's end at South Church St along the road's south side, through the tunnel and 14 m out of the north portal (a dead end there). The tunnel sits square under both Church St carriageways, re-centred about 23 m from its approximate OSM point, its floor tilted 3 deg from portal to portal; OSM's two short Springer Street ways (the underpass) are out of the road net, so no cars use it.
+- Trail gates: the Codex gate is one mesh, so it is split into two halves set 0.222 m further apart (1.6 m collider passage; the posts' visual gap is 1.52 m against the 1.4 m trishaw). A wider Codex gate would still read better than the gap between halves.
+- Triangle budget: High foliage switches LOD1 -> impostor at 190 m (was 220 m) to bring the Liberty Bridge estimate under 4M; the first 150 m are unchanged. Check the 190 m impostor line on the GPU.
+- Exports: no export templates on the dev box, so no preset has been exported; `tools/check_presets.gd` validates them statically.
+
 ## Known gaps awaiting Codex
 
 - Neighborhood kit still missing for some profile types: townhouse_row / mixed_use / storefront use v2 storefront_2f modules, brick_ranch_stone / contemporary map to ranch, churches are labeled steeple boxes (placed on OSM church footprints or the largest corner lots), entry signs and pocket-park signs are labeled posts until `neighborhood_sign` / `park_sign` (+ names atlases) land. Fences, porch swings, mailboxes, planters and the school_1920s are not placed yet.
@@ -54,7 +70,7 @@ Also worth a look: talk to residents (F), the quest log (J), a Cafe meal, a hamm
 - Lamp post models: the 20k Duke lights use the v1 lamp post with a glowing sphere head.
 - Night sky panorama (`game/assets/v2/sky/stars.png`, 4K) and a moon texture; stars and moon are procedural.
 - Remaining landmarks: statues, Main St, Hyatt Regency, Sirrine Stadium, Cultural Corridor, Hampton Station, the mills' own landmark buildings, Travelers Rest, Trailblazer Park, Furman, Paris Mountain, the Lanneau house still use v1 models or gold placeholders.
-- Triangle budget (estimate from the Liberty Bridge deck, LOD1 kits at 80 m): High about 4.0M (foliage 2.2M + the rest 1.8M, right at the 4M target), Low/mobile about 1.2M.
+- Triangle budget (check_world estimate from the Liberty Bridge deck, round N): High 3.92M, under the 4M target (foliage 1.89M per MultiMesh cell, was 2.20M, with LOD1 -> impostor at 190 m; the rest 2.03M with importer LODs, 2.76M at LOD0); Low/mobile foliage 0.37M. check_world now fails above 4M combined. Mid-century/townhouse LOD1s (Codex) would buy more headroom.
 - Food truck vendors, menus and Saturday Market stalls are fictional.
 - Unity Park playground and splash pad positions are approximate (no OSM playground in the cache: park centroid, splash pad 40 m east).
 
@@ -106,10 +122,12 @@ peaks -3 dBFS, ~2 min) and `tools/audio/check_audio.py` (existence, duration, pe
 
 ## Checks
 
-`tools/check_all.sh` runs every headless check in order and stops at the first failure:
-OSM conversion, project load, export presets, asset hash lock (`blender/V1_SHA256SUMS`) + import
-(fails on any drift or import warning), world build,
-player modes, economy + mini-games, Fly Ball, audio (buses, streams, ambience and rider rules, settings), and a server + client multiplayer session.
+`tools/check_all.sh` runs every headless check in order and stops at the first failure (about 45 minutes here):
+OSM conversion, content data, project load, export presets (static), environment, terrain, asset hash lock + import,
+world build (layers, trail features, the Springer embankment, triangle budget), player, movement, rider, economy + mini-games,
+Fly Ball, map, activities, UI (every title and pause item), wildlife, the first five minutes (a fresh save through glide,
+swim, a game night, a Bike Taxi ride, the Cafe, a hammock and a co-op host + join with a second process), audio,
+interactivity, events, co-op (server + client, listen host + two clients, the trishaw ride passenger), weather, crowds.
 Each check can also run alone; its header comment has the command.
 
 ## Regenerate the world

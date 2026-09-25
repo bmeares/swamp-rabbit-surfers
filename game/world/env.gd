@@ -154,6 +154,11 @@ func set_hour(h: float):
 	_update()
 	changed.emit()
 
+func advance(dh: float):  # skip ahead (hammock rest, F2) and roll the calendar day past midnight like _process
+	if hour + dh >= 24.0:
+		day += 1
+	set_hour(hour + dh)
+
 func _place_moon():  # rides with the camera at MOON_DIST along the moon direction
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	moon_disk.global_position = (cam.global_position if cam else Vector3.ZERO) + _to_moon * MOON_DIST

@@ -41,17 +41,30 @@ const CLIPS = ["idle", "walk", "run", "sprint", "jump", "pedal", "coast", "skate
 const JETPACK_ROOT = Vector3(0, 1.12, 0.20)  # Codex: jetpack root in rider rest space, behind the torso
 const WHEEL_R = {"wheel_front": 0.34, "wheel_rear": 0.34, "wheel_L": 0.30, "wheel_R": 0.30}  # radius m (Codex)
 const GRAVITY = 9.8
+const SEAT_HIP = 0.58       # rider sit clip: pelvis above the rider root (Codex, as the plane seat)
+static var _trishaw_seat = null
+
+# Codex trishaw.glb `seat` empty (0111): passenger pelvis centred over the cushion, trishaw-local metres.
+static func trishaw_seat() -> Vector3:
+	if _trishaw_seat == null:
+		_trishaw_seat = Vector3(0, 0.64, -0.79)
+		if ResourceLoader.exists(VEHICLE % "trishaw"):
+			var v: Node3D = load(VEHICLE % "trishaw").instantiate()
+			var s: Node3D = v.find_child("seat", true, false)
+			if s: _trishaw_seat = s.position
+			v.free()
+	return _trishaw_seat
 
 var mode := "walk":
 	set(v):
 		mode = v
-		if is_inside_tree():
+		if is_node_ready():  # before _ready (a replicated spawn sets it on entering the tree) _ready builds it
 			_build_visual()
 var outfit := "casual":
 	set(v):
 		if v != outfit and v in OUTFITS:
 			outfit = v
-			if is_inside_tree():
+			if is_node_ready():
 				_build_visual()
 var hold_clip := ""          # activity pose (sit / lie) overriding locomotion; "" = none
 var speed_mult := 1.0        # restaurant speed buff
@@ -64,6 +77,9 @@ var visual: Node3D
 var rider_anim: AnimationPlayer
 var rider_skel: Skeleton3D
 var veh_skel: Skeleton3D
+var veh_skel1: Skeleton3D   # Codex vehicle LOD1 (beyond 40 m, remote riders): same bones, own indices (0114)
+var _yaw_last := 0.0
+var _bar := 0.0             # handlebar steer angle, rad
 var rider_lod1: Node3D
 var wheel_angle := 0.0
 var stamina := 1.0
@@ -115,6 +131,7 @@ func _build_visual():
 	rider_anim = null
 	rider_skel = null
 	veh_skel = null
+	veh_skel1 = null
 	var rider: Node3D
 	if mode == "plane":  # rider hidden inside the plane until Codex's airplane.glb has a seat
 		_build_plane()
@@ -161,6 +178,17 @@ func _build_visual():
 		var sk := veh.find_children("*", "Skeleton3D", true, false)
 		veh_skel = sk.front() if sk else null
 		visual.add_child(veh)
+		var v1: String = VEHICLE % (mode + "_lod1")
+		if vpath.contains("/v2/") and ResourceLoader.exists(v1):  # Codex ~6k-tri bike / ebike beyond 40 m, like the rider
+			var veh1: Node3D = load(v1).instantiate()
+			visual.add_child(veh1)
+			var sk1 := veh1.find_children("*", "Skeleton3D", true, false)
+			veh_skel1 = sk1.front() if sk1 else null
+			for m: MeshInstance3D in veh.find_children("*", "MeshInstance3D", true, false):
+				m.visibility_range_end = 40.0
+			for m: MeshInstance3D in veh1.find_children("*", "MeshInstance3D", true, false):
+				m.visibility_range_begin = 40.0
+				m.visibility_range_end = 400.0
 
 func _build_plane():
 	var pl := plane_visual()
@@ -310,15 +338,26 @@ func _animate(dt):
 	if veh_skel == null:
 		return
 	wheel_angle += speed * dt
-	for b in WHEEL_R:  # axle is bone-local Y (skeleton X at rest), per Codex
-		var i := veh_skel.find_bone(b)
-		if i >= 0:
-			veh_skel.set_bone_pose_rotation(i, veh_skel.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -wheel_angle / WHEEL_R[b]))
-	var c := veh_skel.find_bone("crank")
-	if c >= 0:
-		var pedaling := rider_anim != null and rider_anim.current_animation == "pedal"
-		var phase := TAU * rider_anim.current_animation_position if pedaling else PI / 2  # 1 s pedal clip; hold PI/2 coasting
-		veh_skel.set_bone_pose_rotation(c, veh_skel.get_bone_rest(c).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -phase))
+	# handlebar: the steer angle that gives this yaw rate (1.05 m wheelbase), from the synced rotation so remote
+	# riders steer too; the front wheel hangs under the handlebar bone, so it turns with it
+	var yaw_rate := wrapf(rotation.y - _yaw_last, -PI, PI) / maxf(dt, 1e-4)
+	_yaw_last = rotation.y
+	_bar = lerpf(_bar, clampf(atan2(1.05 * yaw_rate, maxf(absf(speed), 1.0)), -0.6, 0.6), clampf(dt * 8.0, 0.0, 1.0))
+	var pedaling := rider_anim != null and rider_anim.current_animation == "pedal"
+	var phase := TAU * rider_anim.current_animation_position if pedaling else PI / 2  # 1 s pedal clip; hold PI/2 coasting
+	for vs: Skeleton3D in [veh_skel, veh_skel1]:  # LOD0 and LOD1 bind their own bone indices
+		if vs == null:
+			continue
+		for b in WHEEL_R:  # axle is bone-local Y (skeleton X at rest), per Codex
+			var i := vs.find_bone(b)
+			if i >= 0:
+				vs.set_bone_pose_rotation(i, vs.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -wheel_angle / WHEEL_R[b]))
+		var c := vs.find_bone("crank")
+		if c >= 0:
+			vs.set_bone_pose_rotation(c, vs.get_bone_rest(c).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -phase))
+		var h := vs.find_bone("handlebar")
+		if h >= 0 and vs.find_bone("wheel_front") >= 0 and vs.get_bone_parent(vs.find_bone("wheel_front")) == h:
+			vs.set_bone_pose_rotation(h, vs.get_bone_rest(h).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, _bar))
 	if mode == "skates" and rider_skel:  # boots follow the rider's feet (Codex note)
 		for f in ["foot.L", "foot.R"]:
 			var vi := veh_skel.find_bone(f)

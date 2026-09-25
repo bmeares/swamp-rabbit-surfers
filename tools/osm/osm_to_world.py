@@ -191,7 +191,7 @@ ELEV = os.path.join(HERE, "..", "..", "data", "elevation")
 HM_OUT = os.path.join(os.path.dirname(OUT), "heightmap_4m")
 
 
-def heightmap(src=ELEV):
+def heightmap(src=ELEV, lms=()):
     """data/elevation/heightmap_4m.png (16-bit) + .json -> game/data/heightmap_4m.bin (zlib'd half floats,
     meters relative to the Liberty Bridge ground) + .json. Godot's PNG loader drops 16-bit to 8-bit, hence this.
     No real heightmap yet: a synthetic 512x512 hill at 4 m/px centered on the origin (json "synthetic": true)."""
@@ -216,13 +216,78 @@ def heightmap(src=ELEV):
         gx, gz = np.meshgrid(np.arange(512) * 4.0 - 1022, np.arange(512) * 4.0 - 1022)
         m = 280.0 + 50.0 * np.exp(-((gx - 400) ** 2 + (gz + 400) ** 2) / 2 / 250.0 ** 2) + 10.0 * np.sin(gx / 90.0)
         ground = 280.0
-    rel = (m - ground).astype("<f2")
+    rel = m - ground
+    tunnel_cut(rel, meta, lms)
+    rel = rel.astype("<f2")
     out = dict(meta, ground_m=round(ground, 3), rel_min=float(rel.min()), rel_max=float(rel.max()), rows=m.shape[0], cols=m.shape[1],
                top_left_x_m=meta.get("top_left_x_m", meta.get("offset_x_m", 0.0)), top_left_z_m=meta.get("top_left_z_m", meta.get("offset_z_m", 0.0)),
                format="zlib(float16 LE, row-major, north row first), meters above ground_m", bytes=rel.nbytes)
     open(HM_OUT + ".bin", "wb").write(zlib.compress(rel.tobytes(), 6))
     json.dump(out, open(HM_OUT + ".json", "w"), indent=1)
     return out
+
+
+# Springer St tunnel (Codex glb: 40 m on local Z, portals at z = +-20, 6 m clear, roof 3.76 m). world_builder raises
+# S Church St on an embankment over it; here the ground is cut to the tunnel floor so the trail goes through.
+TUNNEL_HALF = (9.0, 24.0)  # m: the tube plus its wing walls (|x| < 9), out past each portal to the approach (|z| < 24)
+
+
+def _tunnel_frame(lm):
+    h = math.radians(lm["heading_deg"])  # Godot Basis(UP, -heading): local X = (cos h, sin h), local Z = (-sin h, cos h)
+    ax, az = (math.cos(h), math.sin(h)), (-math.sin(h), math.cos(h))
+    to_w = lambda lx, lz: (lm["x"] + lx * ax[0] + lz * az[0], lm["z"] + lx * ax[1] + lz * az[1])
+    to_l = lambda x, z: ((x - lm["x"]) * ax[0] + (z - lm["z"]) * ax[1], (x - lm["x"]) * az[0] + (z - lm["z"]) * az[1])
+    return to_w, to_l
+
+
+def tunnel_cut(rel, meta, lms):
+    """Lower the heightmap inside TUNNEL_HALF to the floor line between the two portal heights (terrain there, so
+    the approaches meet the portals), 5 cm under it. Writes lm["floor_m"] = [north, south] for world_builder."""
+    lm = next((l for l in lms if l["id"] == "springer_street_tunnel"), None)
+    if lm is None:
+        return
+    import numpy as np
+    to_w, to_l = _tunnel_frame(lm)
+    tlx, tlz, px = meta.get("top_left_x_m", 0.0), meta.get("top_left_z_m", 0.0), meta["px_m"]
+
+    def h(x, z):  # world_builder terrain.height(): pixel (i, j) at top_left + (i, j) * px, bilinear
+        u, v = (x - tlx) / px, (z - tlz) / px
+        i, j = int(u), int(v)
+        fu, fv = u - i, v - j
+        return float((rel[j, i] * (1 - fu) + rel[j, i + 1] * fu) * (1 - fv) + (rel[j + 1, i] * (1 - fu) + rel[j + 1, i + 1] * fu) * fv)
+    hn, hs = h(*to_w(0, -20)), h(*to_w(0, 20))
+    lm["floor_m"] = [round(hn, 3), round(hs, 3)]
+    r = math.hypot(*TUNNEL_HALF) + px
+    j0, j1 = int((lm["z"] - r - tlz) / px), int((lm["z"] + r - tlz) / px) + 1
+    i0, i1 = int((lm["x"] - r - tlx) / px), int((lm["x"] + r - tlx) / px) + 1
+    for j in range(j0, j1 + 1):
+        for i in range(i0, i1 + 1):
+            lx, lz = to_l(tlx + i * px, tlz + j * px)
+            if abs(lx) < TUNNEL_HALF[0] and abs(lz) < TUNNEL_HALF[1]:
+                rel[j, i] = min(rel[j, i], hn + (hs - hn) * (lz + 20) / 40 - 0.05)
+
+
+def springer(world, lms):
+    """OSM's two short Springer Street ways are the underpass itself (the tunnel has a bollard: no cars), so they leave
+    the road net, and a synthetic trail connector joins the SRT: from the nearest trail chain end (~330 m west) across
+    S Church St, east along its south side (clear of the sidewalk and the houses), through the tunnel on its axis and
+    14 m out of the north portal. Appended to trail + srt (ribbons, crowds, Three Parks graph, map); its index is
+    world["connectors"]. The waypoints are in the tunnel frame (x along Church St, z along the tunnel)."""
+    lm = next((l for l in lms if l["id"] == "springer_street_tunnel"), None)
+    if lm is None or not world.get("trail"):
+        return 0.0
+    c = (lm["x"], lm["z"])
+    world["roads"] = [r for r in world["roads"] if not (r.get("name") == "Springer Street" and all(math.dist(p, c) < 40.0 for p in r["pts"]))]
+    to_w, to_l = _tunnel_frame(lm)
+    start = min((l[e] for l in world["trail"] for e in (0, -1)), key=lambda p: math.dist(p, c))
+    sx, sz = to_l(*start)
+    local = [(sx + 2, 12.0), (sx + 8, 23.5), (-60.0, 23.5), (-9.0, 23.5), (-3.5, 24.0), (0.0, 23.0), (0.0, 20.2), (0.0, -20.2),
+             (0.0, -26.0), (3.0, -34.0)]  # square into both portals, so the 4 m ribbon ends at the headwalls
+    line = [list(start)] + [[round(q, 1) for q in to_w(*p)] for p in local]
+    world["connectors"] = [len(world["trail"])]
+    world.setdefault("srt", []).append(len(world["trail"]))
+    world["trail"].append(line)
+    return round(sum(math.dist(a, b) for a, b in zip(line, line[1:])), 1)
 
 
 GEO = os.path.join(HERE, "..", "..", "data", "geo")  # tools/bwg exports (read only here)
@@ -380,7 +445,9 @@ def places(world):
         out["routes"].append({"id": rid, "name": pr.get("long_name") or rid, "color": pr.get("color") or "#2A6EBB",
                               "pts": [[round(x, 1), round(z, 1)] for x, z in line.simplify(1.0).coords],
                               "stops": [[a, n] for a, n in at]})
-    out["bike_lanes"] = [[xz(la, lo) for lo, la, *_ in c] for f in feats("bike_lanes") if f["geometry"]
+    # existing painted/protected lanes only (crowd cyclists ride them); sharrows and planned lanes are skipped
+    out["bike_lanes"] = [[[round(q, 1) for q in xz(la, lo)] for lo, la, *_ in c] for f in feats("bike_lanes") if f["geometry"]
+                         and f["properties"].get("status") == "EXISTING" and f["properties"].get("bike_type") != "SHARROW"
                          for c in ([f["geometry"]["coordinates"]] if f["geometry"]["type"] == "LineString" else f["geometry"]["coordinates"])]
     out.update(neighborhoods(world, data["profiles"]))
     out["parks"] = parks(data["parks"])
@@ -673,7 +740,6 @@ if __name__ == "__main__":
         print(f"Overpass unreachable ({ex}); using {FIXTURE}", file=sys.stderr)
         world = json.load(open(FIXTURE))
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    json.dump(world, open(OUT, "w"), separators=(",", ":"))
     # landmarks.json: lat/lon is the source; add game x/z
     lms = json.load(open(lm_path))
     for lm in lms:
@@ -686,13 +752,17 @@ if __name__ == "__main__":
             src = by_id[lm["same_as"]]
             lm["x"], lm["z"], lm["heading_deg"] = src["x"], src["z"], src["heading_deg"]
             lm.pop("heading_auto", None)
+    if SCALE_1TO1:
+        print("springer tunnel trail connector m", springer(world, lms))
+    json.dump(world, open(OUT, "w"), separators=(",", ":"))
     json.dump(lms, open(lm_path, "w"), indent=1)
     if SCALE_1TO1:
         try:
             print("restaurants", restaurants())
         except OSError as ex:  # ponytail: offline is fine, rerun later
             print(f"restaurants: Overpass unreachable ({ex})", file=sys.stderr)
-        hm = heightmap()
+        hm = heightmap(lms=lms)
+        json.dump(lms, open(lm_path, "w"), indent=1)  # + springer_street_tunnel floor_m (tunnel_cut)
         print("heightmap %dx%d synthetic=%s rel %.1f..%.1f m" % (hm["cols"], hm["rows"], hm.get("synthetic", False), hm["rel_min"], hm["rel_max"]))
         print("control map px", control_map(world, hm))
         print("falls grid corners, model y", falls_grid(lms, hm))

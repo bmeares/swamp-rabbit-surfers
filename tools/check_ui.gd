@@ -1,4 +1,4 @@
-# Title -> Continue -> pause menu -> quit to title, headless: the title has its five items over the built
+# Title -> Continue -> pause menu -> quit to title, headless: the title has its six items (Co-op folds Host / Join) over the built
 # world (no title camera without a GPU), the loading screen shows a tips.json tip, Continue spawns the
 # rider, Esc pauses, the Midnight preset + freeze hold the clock, the season picker re-tints foliage and
 # survives save/load, lamps light near the rider at 23:00 but not at 12:00, windows only at night,
@@ -36,14 +36,51 @@ func _initialize():
 	while main.menus.title_ui == null and t < 600:
 		await process_frame
 		t += 1
-	var items: Array = main.menus.title_ui.find_children("*", "Button", true, false).filter(func(b): return b.get_class() == "Button").map(func(b): return b.text) if main.menus.title_ui else []
-	ok("title", items == ["Continue", "New Game", "Wardrobe", "Settings", "Quit"] and main.me() == null and main.env.hour == 18.5,
+	var buttons: Array = main.menus.title_ui.find_children("*", "Button", true, false).filter(func(b): return b.get_class() == "Button") if main.menus.title_ui else []
+	var items: Array = buttons.filter(func(b): return b.is_visible_in_tree()).map(func(b): return b.text)  # net/ adds Co-op (Host / Join folded under it)
+	var coop: Array = buttons.filter(func(b): return not b.is_visible_in_tree()).map(func(b): return b.text)
+	ok("title", items == ["Continue", "New Game", "Co-op", "Wardrobe", "Settings", "Quit"] and coop.size() == 2 and coop[0].begins_with("Host co-op") and coop[1] == "Join" \
+		and main.me() == null and main.env.hour == 18.5,
 		"items %s over the built world, golden hour %.1f, title camera=%s (headless: none)" % [items, main.env.hour, main.menus.title_cam])
 	var vfr: Transform3D = main.get_node("World").landmarks.liberty_bridge.global_transform
 	var want_at: Vector3 = vfr * Vector3(-7, 1.75, 1)
 	var exp_up: float = main.env.world_env.environment.tonemap_exposure
 	ok("vista", main.menus.cam_base.origin.distance_to(want_at) < 0.01 and main.menus.vista.get("camera", {}).get("vertical_fov_degrees") == 38 and main.menus._base_exposure > 0.0 and exp_up > main.menus._base_exposure and main.env.season == "fall",
 		"title pose from menu_vista.json at %s (want %s), FOV 38, exposure %.2f -> %.2f, %s %.1f h" % [main.menus.cam_base.origin.snappedf(0.01), want_at.snappedf(0.01), main.menus._base_exposure, exp_up, main.env.season, main.env.hour])
+	# every title item, headless: Co-op (Host / Join, a bad code's exact message), Wardrobe, Settings, Quit wired
+	var tu: Control = main.menus.title_ui
+	tu.find_child("Co-op", true, false).pressed.emit()
+	var jc: LineEdit = tu.find_child("JoinCode", true, false)
+	jc.text = "nope"
+	tu.find_child("Join", true, false).pressed.emit()
+	var coop_st: String = tu.find_child("CoopStatus", true, false).text
+	var coop_lbl: Array = tu.find_child("CoopStatus", true, false).get_parent().get_children().filter(func(n): return n is Label and n.name != "CoopStatus").map(func(n): return n.text)
+	var host_vis: bool = buttons.filter(func(b): return b.text.begins_with("Host co-op"))[0].is_visible_in_tree()
+	tu.find_child("Co-op", true, false).pressed.emit()
+	tu.find_child("Wardrobe", true, false).pressed.emit()
+	var ward: OptionButton = tu.find_children("*", "OptionButton", true, false).filter(func(o): return o.get_item_text(0).begins_with("Outfit"))[0]
+	var outfits: Array = range(ward.item_count).map(func(i): return ward.get_item_text(i))
+	tu.find_child("Settings", true, false).pressed.emit()
+	var opts: Array = tu.find_children("*", "OptionButton", true, false).filter(func(o): return o.is_visible_in_tree() and o != ward)
+	var seasons: Array = range(opts[0].item_count).map(func(i): return opts[0].get_item_text(i)) if opts else []
+	var quals: Array = range(opts[1].item_count).map(func(i): return opts[1].get_item_text(i)) if opts.size() > 1 else []
+	var vols: int = tu.find_children("vol_*", "HSlider", true, false).filter(func(x): return x.is_visible_in_tree()).size()
+	var qb: Button = buttons.filter(func(b): return b.text == "Quit")[0]
+	var quit_wired: bool = qb.pressed.get_connections().size() == (2 if root.has_node("Audio") else 1)  # its action + Audio's click
+	ok("items", coop_st == "That code does not look right (6 letters/digits, or an IP)." and not root.get_node("Net").online() and host_vis
+		and coop_lbl == ["HOST: FRIENDS JOIN WITH YOUR CODE", "JOIN A FRIEND"] and outfits == ["Outfit: Casual", "Outfit: Cycling", "Outfit: Furman"] and ward.selected == 0 and ward.is_visible_in_tree()
+		and seasons == ["Spring", "Summer", "Fall", "Winter"] and opts[0].selected == 2 and quals == ["Low", "Medium", "High", "Ultra"] and opts[1].selected == quals.find(main.ENV.load_quality())
+		and vols == 6 and quit_wired,
+		"Co-op: Host shown=%s, labels %s, bad code -> \"%s\"; Wardrobe %s (selected %d); Settings season %s = %s, quality %s = %s, %d volume sliders; Quit wired=%s" % [
+		host_vis, coop_lbl, coop_st, outfits, ward.selected, seasons, seasons[opts[0].selected] if opts else "-", quals, quals[opts[1].selected] if quals else "-", vols, "%s (%d connection)" % [quit_wired, qb.pressed.get_connections().size()]])
+	# one clear binding each: T = co-op chat, C / D-pad down = Bike Taxi (no other action on T or C)
+	var keys := {}
+	for a in InputMap.get_actions():
+		if not String(a).begins_with("ui_"):
+			for e in InputMap.action_get_events(a):
+				if e is InputEventKey: keys.get_or_add(e.physical_keycode, []).append(String(a))
+	ok("bindings", keys.get(KEY_T, []) == ["chat"] and keys.get(KEY_C, []) == ["call_taxi"] and InputMap.action_get_events("call_taxi").any(func(e): return e is InputEventJoypadButton and e.button_index == JOY_BUTTON_DPAD_DOWN),
+		"T -> %s, C -> %s, call_taxi pad D-pad down" % [keys.get(KEY_T, []), keys.get(KEY_C, [])])
 	main.menus.title_ui.find_child("Continue", true, false).pressed.emit()
 	t = 0
 	while main.me() == null and t < 600:
@@ -53,7 +90,14 @@ func _initialize():
 	var p: Node3D = main.me()
 	ok("continue", p != null and main.menus.title_ui == null and not main.menus.has_node("Loading"), "rider spawned=%s title gone=%s" % [p != null, main.menus.title_ui == null])
 	await tap("pause")
-	ok("pause", paused and main.menus.pause_ui != null, "paused=%s menu=%s" % [paused, main.menus.pause_ui != null])
+	var pu: Control = main.menus.pause_ui
+	var pitems: Array = pu.find_children("*", "Button", true, false).filter(func(b): return b.get_class() == "Button").map(func(b): return b.text) if pu else []
+	pu.find_child("Controls", true, false).pressed.emit()
+	var ctl: Array = pu.find_children("*", "Label", true, false).filter(func(l): return l.text == main.menus.CONTROLS and l.is_visible_in_tree())
+	ok("pause", paused and pu != null and pitems == ["Resume", "Sunrise", "Noon", "Sunset", "Midnight", "Controls", "Quit to title"] and ctl.size() == 1
+		and main.menus.CONTROLS.contains("Bike Taxi C / D-pad down") and main.menus.CONTROLS.contains("Co-op chat T") and main.menus.freeze.text == "Freeze the clock"
+		and main.menus.slider.value == snappedf(main.env.hour, 0.25) and pu.get_viewport().gui_get_focus_owner() != null and pu.get_viewport().gui_get_focus_owner().text == "Resume",
+		"paused=%s items %s, Controls label shown %d, slider at %.2f h (clock %.3f h, 0.25 h steps), focus %s" % [paused, pitems, ctl.size(), main.menus.slider.value, main.env.hour, pu.get_viewport().gui_get_focus_owner().text if pu.get_viewport().gui_get_focus_owner() else "-"])
 	main.menus.pause_ui.find_child("Midnight", true, false).pressed.emit()
 	main.menus.freeze.button_pressed = true
 	var h0: float = main.env.hour

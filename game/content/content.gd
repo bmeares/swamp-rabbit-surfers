@@ -750,7 +750,7 @@ func tree_use(p: Node3D) -> bool:
 	if t == null:
 		return false
 	var ia := get_node_or_null("/root/Interact")
-	if ia and ia.touch and tree_a == null:  # interact/: shake the tree (leaves, squirrel, a nut once a day)
+	if ia and ia.enabled and ia.world and ia.touch and tree_a == null:  # interact/: shake the tree (leaves, squirrel, a nut once a day)
 		ia.touch.shake(main.get_node("World").tree_spots.find(t))
 	if tree_a == null or tree_a == t:
 		tree_a = t
@@ -789,7 +789,8 @@ func hang(p: Node3D, a: Vector2, b: Vector2, text: String):
 	p.hold_clip = "lie"
 	p.stamina = 1.0
 	hammock = {"cloth": cloth}
-	main.hour = fmod(main.hour + 1.0, 24.0)  # content respawns NPCs on the hour change
+	if main.env: main.env.advance(1.0)  # content respawns NPCs on the hour change; past midnight it is tomorrow
+	else: main.hour = fmod(main.hour + 1.0, 24.0)
 	var t := tip()
 	main.msg = "%s\nTip: %s\n(one hour passes; F to get up)" % [text, t] if text else "Resting. Tip: %s\n(one hour passes; F to get up)" % t
 	event("hang_hammock", "")

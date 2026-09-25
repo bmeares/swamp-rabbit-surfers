@@ -17,6 +17,7 @@ uniform vec3 season_tint : source_color = vec3(1.0);
 uniform float tint_mix = 0.0;
 uniform float desat = 0.0;
 uniform float thin = 0.0;
+global uniform float weather_snow;          // weather/: light snow dusting on upward faces
 varying float leaf;
 
 void vertex() {
@@ -36,6 +37,8 @@ void fragment() {
 	float lum = dot(a.rgb, vec3(0.3, 0.59, 0.11));
 	vec3 c = mix(a.rgb, season_tint * lum * 2.2, tint_mix * leaf);
 	ALBEDO = mix(c, vec3(lum), desat * leaf);
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	ALBEDO = mix(ALBEDO, vec3(0.9, 0.92, 0.96), weather_snow * smoothstep(0.2, 0.7, up) * 0.75);
 	vec3 orm = texture(orm_tex, UV).rgb;
 	AO = orm.r;
 	ROUGHNESS = orm.g;

@@ -3,7 +3,7 @@
 # base-32 characters = the host IPv4 (first octet from a small table, 24 bits verbatim), port 7777 UDP.
 # Rides reuse main.gd's MultiplayerSpawner + player Sync (clients own their movement); the host owns time,
 # season, weather, the calendar and active events, the crowd seed and every Rabbit Buck (main.econ).
-# Also: name tags, party markers on the map, text chat with 5 quick phrases (1-5, T to type), the trishaw
+# Also: name tags, party markers on the map, text chat with 5 quick phrases (1-5, T to type: the `chat` action), the trishaw
 # passenger seat (F next to a friend's trishaw), races (quick phrase 3, plus race_started/finished hooks).
 # Saves stay local (main.gd's hello/set_save); shared event progress lives in Events.shared on the host.
 extends Node
@@ -17,7 +17,7 @@ const RACE_BONUS := 50
 const RACE_WINDOW := 15.0   # s: two riders starting the same activity this close together are racing
 const CAFE_RACE_R := 80.0   # riders this close to the caller join the race to the Cafe
 const EVENTS := preload("res://events/events.gd")
-const SEAT := Vector3(0, 0.7, -1.1)  # trishaw passenger seat, driver local (ponytail: until Codex's `seat` empty)
+const PLAYER := preload("res://player/player.gd")
 
 var code := ""
 var host_ip := ""
@@ -285,7 +285,7 @@ func _unhandled_input(e):
 		return
 	if e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_5:
 		phrase(e.physical_keycode - KEY_1)
-	elif e.physical_keycode == KEY_T:
+	elif e.is_action_pressed("chat"):  # T (Bike Taxi is C / call_taxi)
 		line.visible = true
 		line.grab_focus.call_deferred()
 		m.me().parked = true
@@ -336,7 +336,7 @@ func _physics_process(dt):
 		if not is_instance_valid(riding_with) or riding_with.mode != "trishaw":
 			hop_off()
 		else:
-			me.global_transform = riding_with.global_transform * Transform3D(Basis(), SEAT)
+			me.global_transform = riding_with.global_transform * Transform3D(Basis(), PLAYER.trishaw_seat() + Vector3.DOWN * PLAYER.SEAT_HIP)  # trishaw `seat`
 			me.velocity = Vector3.ZERO
 	if not is_host(): return
 	_state_t -= dt
@@ -434,10 +434,15 @@ func _attach_title(menus: Node, t: Control):
 	var jf := LineEdit.new()
 	jf.placeholder_text = "Join code or host IP"
 	var st := Label.new()
+	st.name = "CoopStatus"
+	ipf.name = "HostIP"
+	jf.name = "JoinCode"
 	st.autowrap_mode = TextServer.AUTOWRAP_WORD
 	st.custom_minimum_size.x = 360
-	coop.add_child(menus._button("Host co-op (up to %d riders)" % MAX_PLAYERS, func(): await host(ipf.text); st.text = status))
+	coop.add_child(menus._label("Host: friends join with your code"))
 	coop.add_child(ipf)
+	coop.add_child(menus._button("Host co-op (up to %d riders)" % MAX_PLAYERS, func(): await host(ipf.text); if is_instance_valid(st): st.text = status))  # hosting leaves the title
+	coop.add_child(menus._label("Join a friend"))
 	coop.add_child(jf)
 	coop.add_child(menus._button("Join", func(): join(jf.text); st.text = status))
 	coop.add_child(st)

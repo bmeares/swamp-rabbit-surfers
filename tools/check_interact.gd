@@ -150,7 +150,7 @@ func _initialize():
 	var secs := (Time.get_ticks_msec() - t0) / 1000.0
 	ok("glide", w.elevators.size() > 0 and launched and blocked and not g.active and g.landings == 1 and -g.last_vy < 3.0 and g.hard == 0,
 		"Honor Tower deck y %.1f: launched=%s map blocked=%s; landed after %.1f s, %.0f m out, touchdown %.2f m/s down, clip %s, wing %s" % [vp.y, launched, blocked, secs,
-		Vector2(p.global_position.x - vp.x, p.global_position.z - vp.z).length(), -g.last_vy, ix.clip("glide", "fly"), "glb" if ResourceLoader.exists(g.WING) else "placeholder arc"])
+		Vector2(p.global_position.x - vp.x, p.global_position.z - vp.z).length(), -g.last_vy, ix.clip("glide", "fly"), "glb" if g.WINGS.any(func(pth): return ResourceLoader.exists(pth)) else "placeholder arc"])
 	# 5. Three Parks Loop: out of order pays nothing, in order pays each
 	var lp: Node = ix.loop
 	var order := []

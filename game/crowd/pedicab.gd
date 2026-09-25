@@ -1,4 +1,4 @@
-# Greenville Bike Taxi: 3 pedicabs roam Main St; T (or Crowd.open_phone() from the map's call button)
+# Greenville Bike Taxi: 3 pedicabs roam Main St; C / `call_taxi` (or Crowd.open_phone() from the map's call button)
 # opens the phone menu, pick a landmark, the nearest cab rides to you within 60 s, F boards, it pedals you
 # along roads and the trail (AStar over world.json roads + trail chains) and charges bucks by distance
 # (20 minimum) at drop-off. Drivers, names and lines: data/npc/rides.json + npcs.json (cab_*).
@@ -15,7 +15,6 @@ const REACH := 230.0          # m: 230 / 4.5 = 51 s < 60 s
 const MIN_FARE := 20
 const PER_KM := 20.0          # bucks
 const LANE := 1.5
-const SEAT := Vector3(0, 0.75, -0.75)
 const RADIUS := 7000.0        # routing graph around the Liberty Bridge
 
 signal state_changed(state: String)
@@ -138,7 +137,8 @@ func use(p: Node3D) -> bool:
 		return false
 	var cab: Dictionary = job.cab
 	p.parked = true
-	if p.get("visual"): p.visual.visible = false
+	p.hold_clip = "sit"  # on foot: seated on the trishaw `seat`; on wheels the own vehicle is hidden with the rider
+	if p.get("visual"): p.visual.visible = p.get("mode") == "walk"
 	cab.line = route(cab.xz, Vector2(crowd.main.lm[job.dest].x, crowd.main.lm[job.dest].z))
 	cab.s = 0.0
 	cab.dir = 1
@@ -190,7 +190,7 @@ func tick(dt: float, ppos: Vector2):
 	job.t += dt
 	var p: Node3D = crowd.player
 	if job.state == "ride" and p:
-		p.global_position = job.cab.node.global_transform * SEAT
+		p.global_transform = job.cab.node.global_transform * Transform3D(Basis(), PLAYER.trishaw_seat() + Vector3.DOWN * PLAYER.SEAT_HIP)
 		if p.get("cam"):
 			p.cam.global_position = p.cam.global_position.lerp(job.cab.node.global_transform * Vector3(0, 4, 8), clampf(dt * 3, 0, 1))
 			p.cam.look_at(job.cab.node.global_position + Vector3.UP * 1.5)
@@ -234,6 +234,7 @@ func _arrive(cab: Dictionary):
 		rides_done += 1
 		if p:
 			p.parked = false
+			p.hold_clip = ""
 			if p.get("visual"): p.visual.visible = true
 			p.global_position = cab.node.global_transform * Vector3(1.4, 0.5, -0.5)
 		_say(cab, "dropoff")

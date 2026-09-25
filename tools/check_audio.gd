@@ -184,7 +184,7 @@ func _mock(src: String, base := "Node3D") -> Node:
 
 func _smoke_setup(a: Node):
 	A = a
-	M = _mock("var env\nvar content\nvar p\nvar lm := {}\nvar wj := {}\nvar save := {\"bucks\": 20, \"done\": [], \"found\": []}\nfunc me(): return p\nfunc ground(c): return Vector3(c.x, 0, c.y)")
+	M = _mock("var env\nvar content\nvar p\nvar lm := {}\nvar wj := {}\nvar save := {\"bucks\": 20, \"done\": [], \"found\": []}\nfunc me(): return p\nfunc ground(c, _under = false): return Vector3(c.x, 0, c.y)")
 	var W := _mock("var landmarks := {}\nvar jets := []\nvar market_tents := []\nvar seg_grid := {}")
 	W.name = "World"
 	M.add_child(W)

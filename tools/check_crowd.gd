@@ -21,7 +21,7 @@ class Stub extends Node3D:
 	var terrain: Node3D
 	var p: Node3D
 	func me(): return p
-	func ground(xz: Vector2) -> Vector3: return Vector3(xz.x, terrain.height(xz.x, xz.y), xz.y)
+	func ground(xz: Vector2, _under := false) -> Vector3: return Vector3(xz.x, terrain.height(xz.x, xz.y), xz.y)  # main.gd: under = through the Springer tunnel
 	func anchor(_id: String, _n: String, fb: Vector3) -> Vector3: return fb
 	@rpc("any_peer", "call_local", "reliable")
 	func set_save(s: Dictionary, text: String):

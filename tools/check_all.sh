@@ -12,6 +12,7 @@ run() {
 	echo "== $name: PASS"
 }
 g() { (cd game && timeout 300 godot --headless --path . "$@"); }
+g6() { (cd game && timeout 600 godot --headless --path . "$@"); }
 run osm python3 tools/osm/osm_to_world.py
 run content python3 tools/check_content.py
 run quit g --quit
@@ -29,7 +30,7 @@ run map g --fixed-fps 60 -s ../tools/check_map.gd
 run activities g --fixed-fps 60 -s ../tools/check_activities.gd
 run ui g --fixed-fps 60 -s ../tools/check_ui.gd
 run wildlife g --fixed-fps 60 -s ../tools/check_wildlife.gd
-run first_five g --fixed-fps 60 -s ../tools/check_first_five.gd
+run first_five g6 --fixed-fps 60 -s ../tools/check_first_five.gd  # + a co-op friend process (its own world build)
 run audio g -s ../tools/check_audio.gd
 run interact g -s ../tools/check_interact.gd
 run events g -s ../tools/check_events.gd

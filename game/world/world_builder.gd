@@ -37,7 +37,8 @@ const CELLS = {"buildings": 256.0, "mills": 256.0, "houses": 256.0, "trees": 128
 #   [ground, ground + gmargin]. The importer LODs can't do this alone (see check_world: LOD1 edge errors of
 #   8-12 m keep full detail inside ~1.4 km at 4 px).
 # With Codex's _lod1.glb + _impostor files (round D): LOD0 to `full`, LOD1 to `young`, impostor beyond.
-const TIERS = {"High": {"full": 80.0, "young": 220.0, "fade": 450.0, "margin": 100.0, "ground": 100.0, "gmargin": 30.0},
+# Round N: High LOD1 -> impostor at 190 m (was 220): foliage 2.18M -> 1.88M, combined with the rest under 4M.
+const TIERS = {"High": {"full": 80.0, "young": 190.0, "fade": 450.0, "margin": 100.0, "ground": 100.0, "gmargin": 30.0},
 	"Low": {"full": 50.0, "young": 130.0, "fade": 250.0, "margin": 50.0, "ground": 60.0, "gmargin": 20.0}}
 # Seasonal foliage tint until Codex's seasonal variants: [tint, mix, desaturate, thin] per species.
 const DECIDUOUS = ["red_maple", "willow_oak", "crepe_myrtle", "dogwood"]
@@ -97,6 +98,10 @@ var falls = null     # Transform3D of falls_park (shared origin with liberty_bri
 var gardens: Array[Vector3] = []
 var slides := []      # [top, bottom] world points of the Unity Park playground slides
 var elevators := []   # [base, viewpoint] world points (Honor Tower)
+var span_decks := []  # Unity Park's own bridges (landmarks with span_m): [Transform3D, half span m]
+var trail_bridges := []  # SRT truss bridges at water crossings: [Transform3D, span m, deck y start, deck y end, centre xz, trail dir]
+var trail_gates := {}    # Vector2i(32 m cell) -> [Vector2] bollard gates where the SRT meets a road (crowd funnels to the passage)
+var kiosks := []         # trailhead kiosks: [Vector3 read point, Vector2 kiosk xz, String trailhead]
 var path_lights := 0
 var anchors := {}     # landmark id -> {empty name: world position}  # Falls Park path_light_* empties added to the lamp pool
 var jets: Array[GPUParticles3D] = []
@@ -139,7 +144,7 @@ func _ready():
 func build():
 	for c in get_children():
 		c.free()
-	lamp_grid.clear(); lamp_pool.clear(); cobra_grid.clear(); cobra_pool.clear(); seats.clear(); food_trucks.clear(); market_tents.clear(); bcycle_docks.clear(); counters.clear(); leaf_cells.clear(); porch_grid.clear(); porch_pool.clear(); house_porch.clear(); house_counts.clear(); _house_spots.clear(); _emissive.clear(); night_on = false; slides.clear(); elevators.clear(); jets.clear(); path_lights = 0; windsocks.clear(); anchors.clear()
+	lamp_grid.clear(); lamp_pool.clear(); cobra_grid.clear(); cobra_pool.clear(); seats.clear(); food_trucks.clear(); market_tents.clear(); bcycle_docks.clear(); counters.clear(); leaf_cells.clear(); porch_grid.clear(); porch_pool.clear(); house_porch.clear(); house_counts.clear(); _house_spots.clear(); _emissive.clear(); night_on = false; slides.clear(); elevators.clear(); trail_bridges.clear(); span_decks.clear(); berm = {}; _berm_rect = Rect2(); _berm_grass.clear(); trail_gates.clear(); kiosks.clear(); jets.clear(); path_lights = 0; windsocks.clear(); anchors.clear()
 	nature.clear(); props.clear(); bld_spots.clear(); kit.clear(); seg_grid.clear(); bld_grid.clear(); stats.clear()
 	sts.clear(); tiles.clear(); tile_bodies.clear(); lm_rects.clear(); mills.clear(); mill_done.clear(); kits.clear()
 	var q: String = load("res://world/env.gd").load_quality()
@@ -165,6 +170,8 @@ func build():
 	for lm in lms:
 		landmarks_xz[lm.id] = Vector2(lm.x, lm.z)
 		lm.model = _model(lm)
+		if lm.id == "springer_street_tunnel" and _has(lm.model):
+			_berm(lm)  # before anything is draped: roads, sidewalks, lamps and grass ride on the embankment
 		if lm.id == "falls_park" and ResourceLoader.exists(lm.model):
 			falls = _lm_xf(lm)
 			var fp: Node3D = load(lm.model).instantiate()
@@ -205,6 +212,7 @@ func build():
 		_ribbons("runway", [r.pts], r.width, Y.runway, COL.runway)
 		_index_line(r.pts, r.width / 2 + 5)
 	_polys("aprons", w.get("aprons", []), Y.aprons, COL.runway)
+	_find_bridges(w)
 	_ribbons("trail", w.trail, 4.0, Y.trail, COL.trail)
 	for side in [-1.0, 1.0]:  # Codex edge line at V 0.03 / 0.97 of the 4 m ribbon; mulch shoulders; river rock banks
 		_ribbons("trail_edge", w.trail, 0.1, Y.trail_edge, COL.trail, false, side * 1.88)
@@ -252,6 +260,7 @@ func build():
 	_furniture(w)
 	lap.call("furniture")
 	_landmarks()
+	_trail_features(w)
 	stats.ms.erase("_t")
 
 # --- tiles ------------------------------------------------------------------------------
@@ -943,6 +952,12 @@ func _lm_xf(lm) -> Transform3D:
 	var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(-lm.heading_deg)), _at(Vector2(lm.x, lm.z)))
 	if lm.id in FALLS_IDS:  # bridge + falls: bank tops (Y 0 in the glb) at the mean terrain of the footprint corners
 		xf.origin.y = falls_corners(xf).reduce(func(a, c): return a + terrain.height(c.x, c.z), 0.0) / 4.0
+	elif lm.id == "springer_street_tunnel" and _has(_model(lm)):  # Codex tunnel: floor tilted from portal to portal (40 m on Z)
+		var pn: Vector3 = xf * Vector3(0, 0, -20)
+		var ps: Vector3 = xf * Vector3(0, 0, 20)
+		var fl: Array = lm.get("floor_m", [terrain.height(pn.x, pn.z), terrain.height(ps.x, ps.z)])  # tools/osm tunnel_cut
+		xf.origin.y = (fl[0] + fl[1]) / 2.0
+		xf.basis = xf.basis * Basis(Vector3.RIGHT, -atan2(fl[1] - fl[0], 40.0))  # +Z (south portal) rises by fl[1] - fl[0]
 	elif lm.has("span_m"):  # Unity Park bridges: deck ends (Y -0.35 in the glb) on the higher bank
 		var e0: Vector3 = xf * Vector3(-lm.span_m / 2, 0, 0)
 		var e1: Vector3 = xf * Vector3(lm.span_m / 2, 0, 0)
@@ -953,9 +968,13 @@ func falls_corners(xf: Transform3D) -> Array:
 	return [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1)].map(
 		func(c): return xf * (c * Vector3(FALLS_HALF.x, 0, FALLS_HALF.y)))
 
-# Ground point on the terrain.
-func _at(p: Vector2, up := 0.0) -> Vector3:
-	return Vector3(p.x, terrain.height(p.x, p.y) + up, p.y)
+# Ground point on the terrain (or the Springer St road embankment over it; under: the tunnel floor through it).
+func _at(p: Vector2, up := 0.0, under := false) -> Vector3:
+	return Vector3(p.x, surface_y(p, under) + up, p.y)
+
+func surface_y(p: Vector2, under := false) -> float:
+	var t: float = terrain.height(p.x, p.y)
+	return maxf(t, berm_y(p, under)) if _berm_rect.has_point(p) else t
 
 func _centroid(pts: Array) -> Vector2:
 	var c := Vector2.ZERO
@@ -1140,6 +1159,9 @@ func _scatter(parks: Array, w: Dictionary):
 	_neighborhood_dressing(w)
 	_pocket_parks()
 	_leaf_litter(w)
+	for e in _berm_grass:
+		nature.get_or_add(e[0], []).append(e[1])
+	_berm_grass.clear()
 	stats.nature = nature.get("_trees", 0) + nature.get("_ground", 0)
 	nature.erase("_trees")
 	nature.erase("_ground")
@@ -1327,6 +1349,8 @@ func _furniture(w: Dictionary):
 				used[Vector2i(hit / 60.0)] = true
 				var dir := (b - a).normalized()
 				_prop("trail_sign", _facing_xf(hit - dir * 6 + dir.orthogonal() * 3, -dir))
+				_gates(line, i, hit, sg)
+	_kiosks(w)
 	# mile markers along the SRT relation (member order), every 1609 game meters
 	var dist := 0.0
 	var next := MILE
@@ -1382,7 +1406,10 @@ func _furniture(w: Dictionary):
 		var path: String = pv2 if _has(pv2) else PROPS % id
 		var far: float = 450.0 if id.begins_with("lamp_post") else RANGE.props
 		var l1: String = pv2.get_basename() + "_lod1.glb"
-		if _has(l1):  # Codex LOD1: LOD0 to 40 m, LOD1 beyond
+		if id == "trail_gate_bollards":  # two half-gates GATE_OPEN apart: a 1.6 m passage for the 1.4 m trishaw
+			for h in _gate_halves(path):
+				_multimesh("props_%s_%s" % [id, h[0]], path, props[id].map(func(t): return t * Transform3D(Basis(), Vector3(h[1], 0, 0))), "props", [0.0, far, 0.0], h[2], h[3])
+		elif _has(l1):  # Codex LOD1: LOD0 to 40 m, LOD1 beyond
 			_multimesh("props_" + id, path, props[id], "props", [0.0, 40.0, 0.0])
 			_multimesh("propslod1_" + id, l1, props[id], "props", [40.0, far, 0.0])
 			_mmi_emissive("propslod1_" + id + "_", l1.get_basename() + "_emissive.png")
@@ -1930,7 +1957,8 @@ func apply_season(s: String):
 	if _surfs.has("mulch"):
 		_surfs.mulch.albedo_color = SEASON_MULCH[s]  # fall: leaf litter on the trail shoulders
 	if terrain.t3d and terrain.t3d.assets:
-		terrain.t3d.assets.get_texture(0).albedo_color = SEASON_GRASS[s] / Color("#6E8A3A")  # grass texture tint
+		_season_grass = SEASON_GRASS[s]
+		_terrain_snow(maxf(_snow_last, 0.0))  # grass texture tint (+ weather snow dusting)
 
 # Fall leaf litter (Codex roads/leaf_litter_atlas.json): 2 m alpha-scissor quads, one MultiMesh per atlas
 # cell; on both trail shoulders every 5 m (mixed) and under half the deciduous trees (the tree's species,
@@ -2027,6 +2055,8 @@ func _mat(c: Color, vcol := false) -> StandardMaterial3D:
 # UV: U = meters along the line (continuous across segments), V = 0..1 across (trail shader relies on it).
 # Joints overlap instead of mitering. ponytail: fine until Codex's road kit.
 func _ribbons(kind: String, lines: Array, width: float, up: float, c: Color, skip_falls := false, shift := 0.0):
+	var under := kind in ["trail", "trail_edge", "mulch"]  # through the Springer St tunnel, not over its embankment
+	var clip := under and not trail_bridges.is_empty()  # the truss deck carries the trail there
 	for line in lines:
 		var u := 0.0
 		for i in line.size() - 1:
@@ -2047,12 +2077,14 @@ func _ribbons(kind: String, lines: Array, width: float, up: float, c: Color, ski
 			for k in n:
 				var p0 := a.lerp(b, float(k) / n)
 				var p1 := a.lerp(b, float(k + 1) / n)
+				if clip and _on_bridge((p0 + p1) / 2) >= 0 or under and in_tunnel((p0 + p1) / 2):
+					continue  # the tunnel's own floor is the trail inside it
 				var u0 := u + L * k / n
 				var u1 := u + L * (k + 1) / n
 				var q := [[p0 - side, u0, 0.0], [p1 - side, u1, 0.0], [p1 + side, u1, 1.0], [p0 - side, u0, 0.0], [p1 + side, u1, 1.0], [p0 + side, u0, 1.0]]
 				for v in q:
 					st.set_uv(Vector2(v[1], v[2]))
-					st.add_vertex(_at(v[0], up))
+					st.add_vertex(_at(v[0], up, under))
 			u += L
 
 # Polygons draped on the terrain: triangulated, then split until no edge is longer than DRAPE.
@@ -2515,10 +2547,12 @@ func _landmarks():
 		node.transform = _lm_xf(lm)
 		add_child(node)
 		landmarks[lm.id] = node
+		if lm.has("span_m"):  # data only, so the server's crowds cross on the deck too
+			span_decks.append([node.transform, lm.span_m / 2.0])
 		if server or lm.get("hidden"):
 			continue  # positions only (reedy_river_falls lives inside falls_park.glb)
 		var top := 8.0
-		if lm.id == "springer_street_tunnel":
+		if lm.id == "springer_street_tunnel" and not _has(_model(lm)):
 			_tunnel(node)
 			continue  # easter egg: no label
 		lm.model = _model(lm)
@@ -2532,6 +2566,8 @@ func _landmarks():
 				_rusty_setup(inst)
 			if lm.id == "unity_park_splash_pad":
 				_jets(inst)
+			if lm.id == "springer_street_tunnel":
+				_tunnel_glb(node, inst)
 			for pair in [["slide_0_top", "slide_0_bottom"], ["slide_1_top", "slide_1_bottom"], ["slide_2_top", "slide_2_bottom"]]:
 				var sa: Node3D = inst.find_child(pair[0], true, false)
 				var sb: Node3D = inst.find_child(pair[1], true, false)
@@ -2610,7 +2646,7 @@ func _dress(id: String, xf: Transform3D, inst: Node3D, path: String):
 			l.add_to_group("night_only")
 			add_child(l)
 			stadium_lights.append(l)
-		elif e.name == "light" or e.name.begins_with("light_") or "_light" in e.name:
+		elif (e.name == "light" or e.name.begins_with("light_") or "_light" in e.name) and id != "springer_street_tunnel":
 			_pool_mark(at)
 			pooled_marks += 1
 
@@ -2875,14 +2911,29 @@ func _process(dt):
 			j.emitting = on
 
 # Weather wetness (weather/): roads, runway, sidewalks, trail and shoulders darken to 65% and turn glossy.
+# Snow: the terrain's grass / forest floor / dirt tints go toward a light dusting (foliage shaders read
+# the weather_snow global themselves).
 var _wet_t := 0.0
 var _wet_last := -1.0
+var _snow_last := -1.0
+var _season_grass := Color("#6E8A3A")
+func _terrain_snow(snow: float):
+	if terrain and terrain.t3d and terrain.t3d.assets:
+		for i in terrain.MATS.size():
+			var base: Color = _season_grass if i == 0 else terrain.MATS[i][0]
+			terrain.t3d.assets.get_texture(i).albedo_color = base.lerp(Color(0.86, 0.88, 0.92), snow * 0.8) / terrain.MATS[i][0]
+	if _berm_mat:  # the embankment's grass follows the terrain's
+		_berm_mat.albedo_color = _season_grass.lerp(Color(0.86, 0.88, 0.92), snow * 0.8) / terrain.MATS[0][0]
+
 func _wet(dt: float):
 	_wet_t -= dt
 	var wx := get_node_or_null("/root/Weather")
 	if _wet_t > 0.0 or wx == null:
 		return
 	_wet_t = 1.0
+	if absf(float(wx.snow) - _snow_last) >= 0.02:
+		_snow_last = float(wx.snow)
+		_terrain_snow(_snow_last)
 	var w := float(wx.wetness)
 	if absf(w - _wet_last) < 0.02:
 		return
@@ -2937,6 +2988,185 @@ func _tunnel(node: Node3D):
 	floor.position.y = 0.09
 	floor.material_override = _mat(COL.trail)
 	node.add_child(floor)
+	_tunnel_coin(node)
+
+# The hidden stash (main.gd: World/springer_street_tunnel/pickup, spun and hidden once found).
+# Springer St road embankment (round N): South Church St crosses the Codex tunnel (roof 3.76 m over the floor) on an
+# earth berm with grass, in the tunnel's yaw frame (x along Church St, z along the tunnel, origin mid-floor):
+#   crest y = top - GRADE * (|x| - XF), top = roof + cover at |z| = ZT (both carriageways and their sidewalks);
+#   side slopes 1:1 beyond ZT; over the tube (|x| < BAND) the berm stays on the roof out to the portal headwalls
+#   (z = +-PORTAL) and falls 1:1 sideways from it; the trail's approach cut (|x| < WING past the portals, cut to the
+#   floor by tools/osm tunnel_cut) is held by concrete wing walls, and the berm edge at each portal by a headwall
+#   strip. Surface = max(terrain, berm): roads, sidewalks, lamps and grass drape on it (_at); the tunnel floor is
+#   `under` it (trail ribbons, crowd trail walkers). Mesh + trimesh collider in the tunnel's tile; grass clusters on the slopes.
+const BERM = {"zt": 15.2, "roof": 3.76, "cover": 0.45, "xf": 12.0, "grade": 0.06, "k": 1.0, "band": 6.45, "wing": 9.0, "portal": 20.2, "zmax": 30.0, "xmax": 90.0}
+var berm := {}           # "xf" tunnel yaw frame (origin mid-floor), "inv", "slope" floor rise per m of +z, "top" crest y
+var _berm_rect := Rect2()  # world AABB of the berm frame (fast reject for _at)
+var _berm_mat: StandardMaterial3D
+var _berm_grass := []  # [ground id, Transform3D]: joins `nature` after the scatter (so it follows the scatter's instances)
+
+func berm_y(xz: Vector2, under := false) -> float:  # embankment surface y, -INF off it
+	if berm.is_empty():
+		return -INF
+	var l: Vector3 = berm.inv * Vector3(xz.x, 0.0, xz.y)
+	var ax := absf(l.x)
+	var az := absf(l.z)
+	if ax > BERM.xmax or az > BERM.zmax or (ax < BERM.wing and az > BERM.portal) or (under and ax < BERM.band and az <= BERM.portal):
+		return -INF
+	return _berm_s(l.x, l.z)
+
+func in_tunnel(p: Vector2) -> bool:
+	if berm.is_empty():
+		return false
+	var l: Vector3 = berm.inv * Vector3(p.x, 0.0, p.y)
+	return absf(l.x) < BERM.band and absf(l.z) < BERM.portal
+
+func _berm_s(x: float, z: float) -> float:
+	var ax := absf(x)
+	var az := absf(z)
+	var side: float = berm.top - BERM.grade * maxf(0.0, ax - BERM.xf) - BERM.k * maxf(0.0, az - BERM.zt)
+	if az > BERM.portal:
+		return side
+	return maxf(side, berm.xf.origin.y + berm.slope * z + BERM.roof + 0.04 - BERM.k * maxf(0.0, ax - BERM.band))
+
+func _berm(lm: Dictionary):
+	var xf := _lm_xf(lm)
+	var fl: Array = lm.get("floor_m", [])
+	var slope: float = (fl[1] - fl[0]) / 40.0 if fl.size() == 2 else (xf * Vector3(0, 0, 1)).y - xf.origin.y
+	var yaw := Transform3D(Basis(Vector3.UP, deg_to_rad(-lm.heading_deg)), xf.origin)
+	berm = {"xf": yaw, "inv": yaw.affine_inverse(), "slope": slope, "top": xf.origin.y + absf(slope) * BERM.zt + BERM.roof + BERM.cover}
+	_berm_rect = Rect2(Vector2(xf.origin.x, xf.origin.z), Vector2.ZERO)
+	for c in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1)]:
+		var w3: Vector3 = yaw * (c * Vector3(BERM.xmax, 0, BERM.zmax))
+		_berm_rect = _berm_rect.expand(Vector2(w3.x, w3.z))
+	var xs := []
+	for x in range(-int(BERM.xmax), int(BERM.xmax) + 1, 2):
+		xs.append(float(x))
+	xs.append_array([-BERM.wing, BERM.wing, -BERM.band, BERM.band])
+	xs.sort()
+	var zs := []
+	for z in range(-int(BERM.zmax), int(BERM.zmax) + 1, 2):
+		zs.append(float(z))
+	zs.append_array([-BERM.zt, BERM.zt, -BERM.portal, BERM.portal])
+	zs.sort()
+	var o: Vector3 = yaw.origin
+	var gy := func(x: float, z: float) -> Vector3:  # berm vertex (relative to o) and whether it is above the ground
+		var w3: Vector3 = yaw * Vector3(x, 0, z)
+		var t: float = terrain.height(w3.x, w3.z)
+		var y := _berm_s(x, z)
+		return Vector3(w3.x - o.x, maxf(y, t - 0.1) - o.y, w3.z - o.z)
+	var grass := StandardMaterial3D.new()  # the terrain's grass look, world triplanar like Terrain3D's uv_scale 0.1
+	var gt: Array = terrain._noise_tex(terrain.MATS[0][0], terrain.MATS[0][1], terrain.MATS[0][2], 0)
+	grass.albedo_texture = gt[0]
+	grass.normal_enabled = true
+	grass.normal_texture = gt[1]
+	grass.uv1_triplanar = true
+	grass.uv1_world_triplanar = true
+	grass.uv1_scale = Vector3.ONE * 0.1
+	grass.roughness = 0.95
+	grass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	grass.albedo_color = _season_grass / terrain.MATS[0][0]
+	_berm_mat = grass
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var faces := PackedVector3Array()
+	var cells := 0
+	for i in xs.size() - 1:
+		for j in zs.size() - 1:
+			var x0: float = xs[i]
+			var x1: float = xs[i + 1]
+			var z0: float = zs[j]
+			var z1: float = zs[j + 1]
+			if x1 - x0 < 0.01 or z1 - z0 < 0.01 or (absf((x0 + x1) / 2) < BERM.wing and absf((z0 + z1) / 2) > BERM.portal):
+				continue  # the trail's approach cut
+			var q := [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
+			var above := false
+			for c in q:
+				var w3: Vector3 = yaw * Vector3(c[0], 0, c[1])
+				above = above or _berm_s(c[0], c[1]) > terrain.height(w3.x, w3.z) + 0.02
+			if not above:
+				continue
+			cells += 1
+			var v: Array = q.map(func(c): return gy.call(c[0], c[1]))
+			var n: Vector3 = (v[3] - v[0]).cross(v[1] - v[0]).normalized()  # (z x x) = up for a flat cell
+			for k in [0, 1, 2, 0, 2, 3]:  # clockwise seen from above = Godot front face
+				st.set_normal(n if n.y > 0 else -n)
+				st.add_vertex(v[k])
+				faces.append(v[k])
+			var cx := (x0 + x1) / 2
+			var cz := (z0 + z1) / 2
+			if not server and absf(cz) > BERM.zt + 0.3 and rng.randf() < 0.55:  # grass clusters on the slopes
+				var gid: String = GROUND[rng.randi() % 3]
+				var gw: Vector3 = yaw * Vector3(cx + rng.randf_range(-0.8, 0.8), 0, cz + rng.randf_range(-0.8, 0.8))
+				if _has(FOLIAGE % gid) and _berm_s(cx, cz) > terrain.height(gw.x, gw.z) + 0.3:
+					_berm_grass.append([gid, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.2)),
+						Vector3(gw.x, _berm_s(cx, cz) - 0.05, gw.z))])
+					stats.berm_grass = stats.get("berm_grass", 0) + 1
+	# retaining walls: the berm's edge at each portal headwall (|x| < WING) and the wing walls along the approach cut
+	var wall := SurfaceTool.new()
+	wall.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var walls := 0
+	var quad := func(a: Vector3, b: Vector3, ya0: float, ya1: float, yb0: float, yb1: float, n: Vector3):
+		var u := a.distance_to(b)
+		for e in [[a, ya0, 0.0, 0.0], [b, yb0, u, 0.0], [b, yb1, u, yb1 - yb0], [a, ya0, 0.0, 0.0], [b, yb1, u, yb1 - yb0], [a, ya1, 0.0, ya1 - ya0]]:
+			wall.set_normal(n)
+			wall.set_uv(Vector2(e[2], e[3] / 1.5))  # concrete_sidewalk: U 4 m, V 1.5 m repeats (uv scale 0.25 / 0.375)
+			var pv := Vector3(e[0].x, e[1], e[0].z)
+			wall.add_vertex(pv)
+			faces.append(pv)
+	var base := func(x: float, z: float) -> float:
+		var w3: Vector3 = yaw * Vector3(x, 0, z)
+		return (yaw.origin.y + slope * z + 3.45 if absf(x) < BERM.band and absf(z) <= BERM.portal + 0.01 else terrain.height(w3.x, w3.z)) - o.y
+	for sz in [-1.0, 1.0]:
+		var z: float = sz * BERM.portal
+		for i in xs.size() - 1:
+			var x0: float = xs[i]
+			var x1: float = xs[i + 1]
+			if x1 - x0 < 0.01 or absf((x0 + x1) / 2) > BERM.wing:
+				continue
+			var y0: float = _berm_s(x0, z) - o.y
+			var y1: float = _berm_s(x1, z) - o.y
+			var b0: float = base.call(x0, z)
+			var b1: float = base.call(x1, z)
+			if y0 > b0 + 0.02 or y1 > b1 + 0.02:
+				quad.call(yaw * Vector3(x0, 0, z) - o, yaw * Vector3(x1, 0, z) - o, b0, maxf(y0, b0), b1, maxf(y1, b1), yaw.basis * Vector3(0, 0, sz))
+				walls += 1
+		for sx in [-1.0, 1.0]:  # wing walls face into the cut
+			for j in zs.size() - 1:
+				var za: float = zs[j]
+				var zb: float = zs[j + 1]
+				if zb - za < 0.01 or absf((za + zb) / 2) < BERM.portal or signf(za + zb) != sz:
+					continue
+				var x: float = sx * BERM.wing
+				var ya: float = _berm_s(x, za) - o.y
+				var yb: float = _berm_s(x, zb) - o.y
+				var ba: float = base.call(x, za)
+				var bb: float = base.call(x, zb)
+				if ya > ba + 0.02 or yb > bb + 0.02:
+					quad.call(yaw * Vector3(x, 0, za) - o, yaw * Vector3(x, 0, zb) - o, ba, maxf(ya, ba), bb, maxf(yb, bb), yaw.basis * Vector3(-sx, 0, 0))
+					walls += 1
+	stats.berm = "%d cells, %d wall quads, top %.2f m over the mid floor" % [cells, walls, berm.top - o.y]
+	var cs := ConcavePolygonShape3D.new()
+	cs.backface_collision = true
+	cs.set_faces(faces)
+	_collide(cs, Transform3D(Basis(), o))
+	if server:
+		return
+	for e in [[st, grass, "berm_springer"], [wall, null, "berm_springer_walls"]]:
+		var m := MeshInstance3D.new()
+		m.name = e[2]
+		m.mesh = e[0].commit()
+		var wm: Material = e[1]
+		if wm == null:
+			wm = (_surf("sidewalk") as Material).duplicate() if SURF.has("sidewalk") else _mat(COL.road)
+			if wm is BaseMaterial3D:
+				wm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.material_override = wm
+		m.position = o
+		m.visibility_range_end = RANGE.roads
+		_tile(_tkey(Vector2(o.x, o.z))).add_child(m)
+
+func _tunnel_coin(node: Node3D):
 	var coin := MeshInstance3D.new()
 	coin.name = "pickup"
 	coin.mesh = CylinderMesh.new()
@@ -2947,3 +3177,299 @@ func _tunnel(node: Node3D):
 	coin.position.y = 1.0
 	coin.material_override = _mat(Color("#DFA63D"))
 	node.add_child(coin)
+
+# Codex flat-lintel portal (0107/0110, the Haynie-Sirrine plan photo): plain concrete, so the optional community
+# mural stays hidden; the fixtures read as lit day and night via five warm-white lights at every other light_*
+# marker (kept out of the night lamp pool); the hidden stash floats mid-tunnel.
+func _tunnel_glb(node: Node3D, inst: Node3D):
+	var mural: Node3D = inst.find_child("mural", true, false)
+	if mural:
+		mural.visible = false
+	for k in [4, 12, 20, 28, 36]:
+		var mk: Node3D = inst.find_child("light_%d" % k, true, false)
+		if mk == null:
+			continue
+		var l := OmniLight3D.new()
+		l.position = mk.position + Vector3.DOWN * 0.2
+		l.omni_range = 7.0
+		l.light_energy = 0.9
+		l.light_color = Color(1.0, 0.94, 0.84)
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = 60.0
+		l.distance_fade_length = 20.0
+		node.add_child(l)
+	_tunnel_coin(node)
+
+# --- trail features (Codex trail group 3: 0110) -------------------------------------------------
+
+const LANDMARK_V2 = "res://assets/v2/landmarks/%s.glb"
+const TRISHAW = "res://assets/v2/vehicles/trishaw.glb"
+const FEATURE_NEAR = 150.0  # trail features: LOD0 inside, Codex _lod1 beyond (out to the landmark range)
+const BRIDGE_SKIP = ["liberty_bridge", "falls_park", "unity_park_bridge", "unity_park_bridge_west"]  # own bridges there
+const TRAILHEADS = [["unity_park", "Unity Park"], ["swamp_rabbit_cafe", "Swamp Rabbit Cafe"], ["travelers_rest_main_st", "Travelers Rest"],
+	["furman_lake", "Furman"], ["hampton_station", "Hampton Station"], ["park:Cancer Survivors Park", "Falls Park"],
+	["park:Cleveland Park", "Cleveland Park"], ["park:Linky Stone Park", "Linky Stone Park"],
+	["park:Lake Conestee Nature Park (North Area)", "Lake Conestee"], ["park:Mayberry Park", "Mayberry Park"], ["park:Legacy Park", "Legacy Park"]]
+
+# SRT water crossings (river centre lines; the river ribbon is 14 m plus 3 m banks): a Codex through-truss centred on
+# each crossing, 30 m when the trail crosses near square, 60 m when it meets the river at a shallow angle. The deck
+# (span along local X, surface Y 0.2) runs from the trail ribbon height at one end to the other. Called before the
+# ribbons, which leave the trail out under the decks.
+func _find_bridges(w: Dictionary):
+	if not _has(LANDMARK_V2 % "srt_truss_bridge_30m"):
+		return
+	var grid := {}
+	for r in w.river:
+		for i in r.size() - 1:
+			var a := _v2(r[i])
+			var b := _v2(r[i + 1])
+			var lo := _tkey(Vector2(minf(a.x, b.x), minf(a.y, b.y)), 64.0)
+			var hi := _tkey(Vector2(maxf(a.x, b.x), maxf(a.y, b.y)), 64.0)
+			for x in range(lo.x, hi.x + 1):
+				for y in range(lo.y, hi.y + 1):
+					grid.get_or_add(Vector2i(x, y), []).append([a, b])
+	for idx in w.get("srt", []):
+		var line: Array = w.trail[idx]
+		for i in line.size() - 1:
+			var a := _v2(line[i])
+			var b := _v2(line[i + 1])
+			var lo := _tkey(Vector2(minf(a.x, b.x), minf(a.y, b.y)), 64.0)
+			var hi := _tkey(Vector2(maxf(a.x, b.x), maxf(a.y, b.y)), 64.0)
+			for x in range(lo.x, hi.x + 1):
+				for y in range(lo.y, hi.y + 1):
+					for rs in grid.get(Vector2i(x, y), []):
+						var hit = Geometry2D.segment_intersects_segment(a, b, rs[0], rs[1])
+						if hit == null or _in_falls(hit) or trail_bridges.any(func(e): return e[4].distance_to(hit) < 40.0) \
+								or BRIDGE_SKIP.any(func(id): return landmarks_xz.get(id, Vector2.INF).distance_to(hit) < 90.0):
+							continue
+						var t := (b - a).normalized()
+						var sn := absf(t.cross((rs[1] - rs[0]).normalized()))
+						var span := 30.0 if 20.0 / maxf(sn, 0.2) <= 28.0 else 60.0
+						var e0: Vector2 = hit - t * span / 2
+						var e1: Vector2 = hit + t * span / 2
+						var y0: float = terrain.height(e0.x, e0.y) + Y.trail
+						var y1: float = terrain.height(e1.x, e1.y) + Y.trail
+						var ax := Vector3(e1.x - e0.x, y1 - y0, e1.y - e0.y).normalized()
+						var az := ax.cross(Vector3.UP).normalized()
+						var ay := az.cross(ax)
+						trail_bridges.append([Transform3D(Basis(ax, ay, az), Vector3(hit.x, (y0 + y1) / 2, hit.y) - ay * 0.2), span, y0, y1, hit, t])
+						var hw := t.orthogonal() * 2.4
+						_index_poly(PackedVector2Array([e0 - hw, e1 - hw, e1 + hw, e0 + hw]))  # no trees or lamps on the deck
+	stats.trail_bridges = trail_bridges.map(func(e): return "%dm@(%d,%d)" % [e[1], e[4].x, e[4].y])
+
+func _on_bridge(p: Vector2, lateral := 3.5) -> int:  # index into trail_bridges, -1 if p is not on one
+	for i in trail_bridges.size():
+		var b: Array = trail_bridges[i]
+		var d: Vector2 = p - b[4]
+		if absf(d.dot(b[5])) < b[1] / 2 + 0.5 and absf(d.dot(b[5].orthogonal())) < lateral:
+			return i
+	return -1
+
+# Ground-equivalent height of an SRT truss deck (a Unity Park bridge deck, the Springer St embankment) under xz (deck surface - Y.trail, like the draped trail), else -INF.
+# main.ground() takes the higher of this and the terrain, so NPCs and teleports cross on the deck.
+func deck_y(xz: Vector2, under := false) -> float:
+	var i := _on_bridge(xz, 2.1)
+	if i < 0:
+		if _berm_rect.has_point(xz):  # the Springer St embankment (under: a trail walker in the tunnel below it)
+			return berm_y(xz, under)
+		for sd: Array in span_decks:  # Unity Park bridges: 4 m deck, crown at the origin, ends 0.35 m lower (Codex deck-col)
+			var l: Vector3 = sd[0].affine_inverse() * Vector3(xz.x, 0.0, xz.y)
+			if absf(l.x) <= sd[1] and absf(l.z) < 1.9:
+				return sd[0].origin.y - 0.35 * pow(l.x / sd[1], 2.0) - Y.trail
+		return -INF
+	var b: Array = trail_bridges[i]
+	var u := clampf((xz - b[4]).dot(b[5]) / b[1] + 0.5, 0.0, 1.0)
+	return lerpf(b[2], b[3], u) - Y.trail
+
+# Point and segment direction d m along a polyline from `from` on segment i (d < 0: backwards), clamped at the ends.
+func _walk(line: Array, i: int, from: Vector2, d: float) -> Array:
+	var p := from
+	var j := i
+	var left := absf(d)
+	while true:
+		var nxt := _v2(line[j + 1]) if d > 0 else _v2(line[j])
+		var L := p.distance_to(nxt)
+		var dir := (_v2(line[j + 1]) - _v2(line[j])).normalized()
+		if L >= left or (d > 0 and j + 2 >= line.size()) or (d <= 0 and j <= 0):
+			return [p.move_toward(nxt, left), dir]
+		left -= L
+		p = nxt
+		j += 1 if d > 0 else -1
+	return [p, Vector2.RIGHT]
+
+# Bollard gates on both approaches where the SRT crosses a road (just clear of the road edge, following the trail):
+# the gate spans the 4 m trail, its closed side gates and posts collide, the 1.156 m centre passage stays open.
+func _gates(line: Array, i: int, hit: Vector2, road: Array):
+	if not _has("res://assets/v2/props/trail_gate_bollards.glb"):
+		return
+	var sn := absf((_v2(line[i + 1]) - _v2(line[i])).normalized().cross((road[1] - road[0]).normalized()))
+	var d: float = road[2] / maxf(sn, 0.5) + 2.5
+	for sgn in [-1.0, 1.0]:
+		var gp: Array = _walk(line, i, hit, d * sgn)
+		var g: Vector2 = gp[0]
+		if _in_falls(g) or _on_bridge(g) >= 0 or _under_landmark(g) or g.distance_to(landmarks_xz.get("springer_street_tunnel", Vector2.INF)) < 30.0:
+			continue
+		var on_road := false
+		for sg in seg_grid.get(_cell(g), []):
+			on_road = on_road or (not sg[3] and g.distance_to(Geometry2D.get_closest_point_to_segment(g, sg[0], sg[1])) < sg[2] + 1.0)
+		if on_road:
+			continue  # another road right there: leave the approach open
+		var xf := _facing_xf(g, gp[1])
+		_prop("trail_gate_bollards", xf)
+		for x in [-1.73 - GATE_OPEN, 1.73 + GATE_OPEN]:  # side gates (inner edges at +-0.58 in the glb) moved out with the halves
+			var bs := BoxShape3D.new()
+			bs.size = Vector3(2.3, 1.16, 0.14)
+			_collide(bs, xf * Transform3D(Basis(), Vector3(x, 0.58, 0)))
+		trail_gates.get_or_add(Vector2i(floori(g.x / 32.0), floori(g.y / 32.0)), []).append(g)
+
+# Codex's trail_gate_bollards is one joined mesh with a 1.156 m centre passage (no face crosses x = 0): split it
+# there into left/right halves (same vertices, filtered indices, the glb material) that _gates' props place
+# GATE_OPEN m further out each, so the posts keep their shape and the passage is 1.6 m.
+const GATE_OPEN = 0.222
+func _gate_halves(path: String) -> Array:
+	var src: Node3D = load(path).instantiate()
+	var mi: MeshInstance3D = src.find_child("trail_gate_bollards", true, false)
+	var a: Array = mi.mesh.surface_get_arrays(0)
+	var mat: Material = mi.get_active_material(0)
+	src.free()
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var out := []
+	for side in [["l", -GATE_OPEN], ["r", GATE_OPEN]]:
+		var keep := PackedInt32Array()
+		for i in range(0, idx.size(), 3):
+			if signf(v[idx[i]].x + v[idx[i + 1]].x + v[idx[i + 2]].x) == signf(side[1]):
+				keep.append_array([idx[i], idx[i + 1], idx[i + 2]])
+		var b := a.duplicate()
+		b[Mesh.ARRAY_INDEX] = keep
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+		out.append([side[0], side[1], m, mat])
+	return out
+
+func gate_dist(p: Vector2) -> float:  # metres to the nearest trail gate (INF beyond ~32 m)
+	var k := Vector2i(floori(p.x / 32.0), floori(p.y / 32.0))
+	var d := INF
+	for x in 3:
+		for y in 3:
+			for g: Vector2 in trail_gates.get(k + Vector2i(x - 1, y - 1), []):
+				d = minf(d, p.distance_to(g))
+	return d
+
+# A trailhead kiosk beside the SRT at each real trailhead, on the trailhead's side, map board facing the trail.
+# F at its read point opens the map centred there (main.gd).
+func _kiosks(w: Dictionary):
+	if not _has("res://assets/v2/props/trailhead_kiosk.glb"):
+		return
+	for th in TRAILHEADS:
+		var c: Vector2 = landmarks_xz.get(th[0], Vector2.INF)
+		for pk in parks_zones:
+			if th[0] == "park:" + pk.name:
+				c = Vector2(pk.c[0], pk.c[1])
+		if c == Vector2.INF:
+			continue
+		var best := 400.0
+		var at := Vector2.INF
+		var dir := Vector2.RIGHT
+		for idx in w.get("srt", []):
+			var line: Array = w.trail[idx]
+			for i in line.size() - 1:
+				var a := _v2(line[i])
+				var b := _v2(line[i + 1])
+				var q := Geometry2D.get_closest_point_to_segment(c, a, b)
+				if q.distance_to(c) < best and not _in_falls(q) and _on_bridge(q) < 0:
+					best = q.distance_to(c)
+					at = q
+					dir = (b - a).normalized()
+		if at == Vector2.INF:
+			continue
+		var side := dir.orthogonal()
+		if side.dot(c - at) < 0:
+			side = -side
+		var k := _free_near(at + side * 4.5, 2.0)
+		var xf := _facing_xf(k, -side)
+		_prop("trailhead_kiosk", xf, Vector3(2.0, 2.7, 0.18))
+		kiosks.append([xf * Vector3(0, 0, -1.2), k, th[1]])
+	stats.kiosks = kiosks.map(func(e): return e[2])
+
+func near_kiosk(pos: Vector3, r := 2.5) -> Array:  # [read point, kiosk xz, trailhead] within r of the read point, else []
+	for e in kiosks:
+		if Vector2(pos.x, pos.z).distance_to(Vector2(e[0].x, e[0].z)) < r:
+			return e
+	return []
+
+# A trail feature glb as a named node: dressed like a landmark (anchors, light empties, ranges), colliders from its
+# own -colonly meshes, and the Codex _lod1 beyond FEATURE_NEAR (its colliders dropped: LOD0 keeps them).
+func _feature(label: String, path: String, xf: Transform3D) -> Node3D:
+	if server or not _has(path):
+		return null
+	var node := Node3D.new()
+	node.name = label
+	node.transform = xf
+	add_child(node)
+	var inst: Node3D = load(path).instantiate()
+	node.add_child(inst)
+	_dress(label, xf, inst, path)
+	var l1 := path.get_basename() + "_lod1.glb"
+	if _has(l1):
+		var i1: Node3D = load(l1).instantiate()
+		for b in i1.find_children("*", "CollisionObject3D", true, false):
+			b.get_parent().remove_child(b)
+			b.free()
+		node.add_child(i1)
+		for m: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+			m.visibility_range_end = FEATURE_NEAR
+		for m: MeshInstance3D in i1.find_children("*", "MeshInstance3D", true, false):
+			m.visibility_range_begin = FEATURE_NEAR
+			m.visibility_range_end = RANGE.landmarks * (0.6 if density < 1.0 else 1.0)
+	return node
+
+func _trail_features(w: Dictionary):
+	for i in trail_bridges.size():
+		var b: Array = trail_bridges[i]
+		var id := "srt_bridge_%d" % i  # "bridge" in the id: Audio's under-deck reverb
+		var node := _feature(id, LANDMARK_V2 % ("srt_truss_bridge_%dm" % int(b[1])), b[0])
+		if node == null:
+			continue
+		landmarks[id] = node
+		var body := StaticBody3D.new()  # thin rails along both deck edges (the glb collides the deck only)
+		body.name = "rails"
+		for z in [-2.15, 2.15]:
+			var cs := CollisionShape3D.new()
+			cs.shape = BoxShape3D.new()
+			cs.shape.size = Vector3(float(b[1]), 1.1, 0.08)
+			cs.position = Vector3(0, 0.75, z)
+			body.add_child(cs)
+		node.add_child(body)
+	_pavilion(w)
+
+# Adaptive sports pavilion by the Roger C. Peace center: between the centre and the trail point where main.gd's
+# trishaw passenger waits, open front (accessible entry, -Z) to the trail, a spare trishaw in each of its three bays.
+func _pavilion(w: Dictionary):
+	var pc: Vector2 = landmarks_xz.get("roger_c_peace_center", Vector2.INF)
+	if pc == Vector2.INF:
+		return
+	var tp := Vector2.INF
+	for line in w.trail:
+		for q in line:
+			if tp == Vector2.INF or _v2(q).distance_to(pc) < tp.distance_to(pc):
+				tp = _v2(q)
+	var dir := (tp - pc).normalized()
+	var at := _free_near(tp - dir * 9.0, 6.0)
+	var node := _feature("adaptive_sports_pavilion", LANDMARK_V2 % "adaptive_sports_pavilion", _facing_xf(at, dir))
+	if node == null:
+		return
+	landmarks["adaptive_sports_pavilion"] = node
+	var inst: Node3D = node.get_child(0)
+	var parked := 0
+	for bay in ["trishaw_bay_0", "trishaw_bay_3", "trishaw_bay_5"]:
+		var mk: Node3D = inst.find_child(bay, true, false)
+		if mk and _has(TRISHAW):
+			var t: Node3D = load(TRISHAW).instantiate()
+			t.name = "spare_" + bay
+			t.position = mk.position
+			for m: GeometryInstance3D in t.find_children("*", "GeometryInstance3D", true, false):
+				m.visibility_range_end = RANGE.props
+			node.add_child(t)
+			parked += 1
+	stats.pavilion = "at (%d, %d), %d m from the trail, %d spare trishaws" % [at.x, at.y, at.distance_to(tp), parked]

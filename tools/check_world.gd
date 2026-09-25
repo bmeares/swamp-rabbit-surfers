@@ -286,7 +286,7 @@ func _initialize():
 	var sp: Dictionary = w.stats.get("species", {})
 	for k in ["willow_oak", "loblolly_pine", "southern_magnolia", "crepe_myrtle", "red_maple", "grass_cluster_1", "fern_cluster", "wildflowers_coneflower", "river_cane"]:
 		bad += int(sp.get(k, 0) == 0)
-	var wm := geo.filter(func(g): return g.name.begins_with("nature_") and g is MultiMeshInstance3D and g.material_override is ShaderMaterial and g.material_override.shader.resource_path.ends_with("foliage_wind.gdshader")).size()
+	var wm := geo.filter(func(g): return g.name.begins_with("nature_") and g is MultiMeshInstance3D and g.material_override is ShaderMaterial and g.material_override.shader.resource_path.get_file() in ["foliage_wind.gdshader", "foliage_wind_disturb.gdshader"]).size()  # interact/ wind + disturbance
 	print("foliage multimeshes with the wind shader: %d" % wm)
 	bad += int(wm == 0)
 	for k in ["trail", "trail_edge", "mulch", "riverbank", "main_st", "sidewalk"]:
@@ -310,6 +310,67 @@ func _initialize():
 	var mains := str(w.stats.get("mill_modules", "")).contains("mill_main") and str(w.stats.get("mill_modules", "")).contains("mill_tower")
 	bad += int(mills_v2 and not mains)
 	bad += int(not lglb) + int(Vector2(fwd.x, fwd.z).dot(to_road) < 0.7) + int(w.mill_done.size() < 6) + int(str(w.stats.get("houses", "")).length() < 10)
+	# trail group 3 (codex-0110): truss bridges at SRT water crossings (deck carries the ground, rails collide), bollard
+	# gates at road crossings, trailhead kiosks, the adaptive sports pavilion with its spare trishaws, the Springer glb
+	var tb: Array = w.trail_bridges
+	var decks_ok := tb.size() >= 6 and tb.all(func(b): return w.landmarks.has("srt_bridge_%d" % tb.find(b)) and w.deck_y(b[4]) > -INF \
+		and w.landmarks["srt_bridge_%d" % tb.find(b)].find_child("rails", false, false) != null)
+	var gates: int = w.props.get("trail_gate_bollards", []).size()
+	var pav: Node3D = w.landmarks.get("adaptive_sports_pavilion")
+	var spares: int = pav.get_children().filter(func(c): return c.name.begins_with("spare_trishaw_bay")).size() if pav else 0
+	var sp_t: Node3D = w.landmarks.springer_street_tunnel
+	var tunnel_ok: bool = sp_t.get_node_or_null("pickup") != null and sp_t.find_child("entrance_north", true, false) != null \
+		and not sp_t.find_child("mural", true, false).visible
+	print("trail features: bridges %s decks+rails=%s; gates %d; kiosks %s; pavilion %s; springer glb+coin=%s" % [w.stats.get("trail_bridges"), decks_ok, gates,
+		w.stats.get("kiosks"), w.stats.get("pavilion"), tunnel_ok])
+	# Unity Park's own bridges (Auro, Spinx): deck_y follows the Codex deck collider (crown at the origin, ends -0.35 m)
+	var ud := []
+	for id in ["unity_park_bridge", "unity_park_bridge_west"]:
+		var ux: Transform3D = w.landmarks[id].transform
+		var c2 := Vector2(ux.origin.x, ux.origin.z)
+		var e3: Vector3 = ux * Vector3(w.span_decks[ud.size()][1] - 0.01, 0, 0)
+		ud.append([id, w.deck_y(c2) + w.Y.trail - ux.origin.y, w.deck_y(Vector2(e3.x, e3.z)) + w.Y.trail - ux.origin.y, w.terrain.height(c2.x, c2.y) - ux.origin.y])
+	print("unity park decks (centre, end, terrain under the centre, m from the deck origin): %s" % [ud.map(func(u): return "%s %.2f %.2f %.2f" % u)])
+	bad += int(w.span_decks.size() != 2 or not ud.all(func(u): return absf(u[1]) < 0.001 and absf(u[2] + 0.35) < 0.01))
+	# trail gates: two half-gate MultiMeshes GATE_OPEN m out each side; posts unscaled; passage >= 1.6 m for the 1.4 m trishaw
+	var gx := {}
+	for h in ["l", "r"]:
+		var gm: Array = geo.filter(func(g): return g is MultiMeshInstance3D and g.name.begins_with("props_trail_gate_bollards_%s_" % h))
+		var xs := [INF, -INF]
+		for v in (gm[0].multimesh.mesh.get_faces() if gm else PackedVector3Array()):
+			xs = [minf(xs[0], v.x), maxf(xs[1], v.x)]
+		gx[h] = [gm.size(), xs[0] + (-1 if h == "l" else 1) * w.GATE_OPEN, xs[1] + (-1 if h == "l" else 1) * w.GATE_OPEN]
+	var g_vis: float = gx.r[1] - gx.l[2]
+	var g_col: float = 2.0 * (1.73 + w.GATE_OPEN - 2.3 / 2.0)
+	print("trail gate halves l/r cells %d/%d, width %.2f m, visual gap between posts %.3f m, collider passage %.3f m (trishaw 1.4 m)" % [gx.l[0], gx.r[0], gx.r[2] - gx.l[1], g_vis, g_col])
+	bad += int(gx.l[0] == 0 or gx.l[0] != gx.r[0] or g_vis < 1.5 or absf(g_col - 1.604) > 0.001 or absf(gx.r[2] - gx.l[1] - (5.82 + 2 * w.GATE_OPEN)) > 0.01)
+	bad += int(not decks_ok) + int(gates < 20) + int(w.kiosks.size() < 8) + int(spares != 3) + int(not tunnel_ok)
+	# Springer St tunnel (round N): S Church St on the embankment over the lintel, the ground cut to the floor inside,
+	# the SRT connector through it (trail ribbon clipped: the tunnel floor is the path), grass clusters on the slopes
+	var tx: Transform3D = w.berm.get("xf", Transform3D())
+	var tc := Vector2(tx.origin.x, tx.origin.z)
+	var roof_at := func(z: float) -> float: return tx.origin.y + w.berm.get("slope", 0.0) * z + 3.76
+	var crest: Vector3 = tx * Vector3(0, 0, 6.5)
+	var over: float = w.berm_y(Vector2(crest.x, crest.z)) - roof_at.call(6.5)
+	var floor_err: float = absf(w.terrain.height(tc.x, tc.y) - (tx.origin.y - 0.05))
+	var road_min := INF
+	var trail_in := 0
+	for g in geo.filter(func(g): return g is MeshInstance3D and (g.name.begins_with("roads_primary_") or g.name.begins_with("trail_")) and g.mesh):
+		for v in g.mesh.get_faces():
+			var l: Vector3 = tx.affine_inverse() * Vector3(v.x, tx.origin.y, v.z)
+			if absf(l.x) < 7.0 and absf(l.z) < 12.0 and g.name.begins_with("roads_primary_"):
+				road_min = minf(road_min, v.y - roof_at.call(l.z))
+			if absf(l.x) < 3.0 and absf(l.z) < 19.5 and g.name.begins_with("trail_"):
+				trail_in += 1
+	var conn := 0
+	for sgs in w.seg_grid.values():
+		for sg in sgs:
+			conn += int(sg[3] and w.in_tunnel((sg[0] + sg[1]) / 2.0))
+	var bm: Array = geo.filter(func(g): return g.name.begins_with("berm_springer"))
+	print("springer embankment: %s; crest over the roof %.2f m, S Church St ribbon over the roof min %.2f m, ground in the tunnel %.3f m off the floor, trail vertices inside %d, connector segments through %d, berm meshes %d, grass clusters %d" % [
+		w.stats.get("berm", "-"), over, road_min, floor_err, trail_in, conn, bm.size(), w.stats.get("berm_grass", 0)])
+	bad += int(w.berm.is_empty() or over < 0.4 or road_min < 0.5 or road_min == INF or floor_err > 0.1 or trail_in != 0 or conn == 0 or bm.size() != 2 or w.stats.get("berm_grass", 0) < 20 \
+		or w.berm_y(tc, true) != -INF)
 	# ribbons sit on the terrain: every vertex of the roads/trail/runway meshes near the origin and KGMU is its
 	# offset above terrain.height(); building walls start at or under the terrain
 	for k in ["roads_residential", "roads_primary", "trail", "runway", "buildings"]:
@@ -318,7 +379,7 @@ func _initialize():
 		for g in geo.filter(func(g): return g is MeshInstance3D and g.name.begins_with(k + "_") and g.name.trim_prefix(k + "_").split("_").size() == 2).slice(0, 40):
 			var f: PackedVector3Array = g.mesh.get_faces()
 			for v in f:
-				var d: float = v.y - w.terrain.height(v.x, v.z)
+				var d: float = v.y - (w.terrain.height(v.x, v.z) if k == "buildings" else w.surface_y(Vector2(v.x, v.z), k == "trail"))  # Springer embankment
 				if k == "buildings":
 					worst = maxf(worst, 0.0 if d > 0.5 else maxf(0.0, d + 0.3))  # base verts: d in [-0.3 - slope, 0]
 				else:
@@ -349,12 +410,14 @@ func _initialize():
 				near_kind[k] = near_kind.get(k, 0) + tris(g)
 	var deck: Vector3 = w.landmarks.liberty_bridge.global_position + Vector3.UP * 1.7
 	var full := [0, 0]
+	var fol := {}
 	for id in w.nature:
 		full[0] += lods(w.FOLIAGE % id)[0][1] * w.nature[id].size()
 	for q in [["High", w.TIERS.High, 4.0, 1920.0, 1 if w.density == 1.0 else 1], ["Low", w.TIERS.Low, 8.0, 1280.0, 2 if w.density == 1.0 else 1]]:
 		var e := foliage_estimate(w, deck, q[1], q[2], q[3], q[4])
 		print("foliage tris drawn from the bridge deck, %-4s (thr %d px @ %d px wide, tiers %s): per-instance LOD %.2fM, per-MultiMesh-cell LOD %.2fM, cards %d" % [q[0], q[2], q[3], q[1], e[0] / 1e6, e[1] / 1e6, e[2]])
 		bad += int(e[1] > (4e6 if q[0] == "High" else 1.5e6))
+		fol[q[0]] = e[1]
 	# night: lamps near the deck get pool lights at 23:00, none at noon; windows overlay only while dark
 	var deck_n: Vector3 = w.landmarks.liberty_bridge.global_position + Vector3.UP * 1.7
 	w.apply_night(1.0, deck_n)
@@ -399,6 +462,8 @@ func _initialize():
 	var top_o := kinds.keys()
 	top_o.sort_custom(func(x, y): return kinds[x] > kinds[y])
 	print("non-foliage tris in range of the deck: %.2fM at LOD0, %.2fM with importer LODs (High, 4 px); largest %s" % [other / 1e6, other_lod / 1e6, top_o.slice(0, 5).map(func(k): return "%s=%.2fM" % [k, kinds[k] / 1e6])])
+	print("combined High estimate near the Liberty Bridge: foliage %.2fM + non-foliage %.2fM = %.2fM tris (budget 4.00M)" % [fol.High / 1e6, other_lod / 1e6, (fol.High + other_lod) / 1e6])
+	bad += int(fol.High + other_lod > 4e6)
 	print("tris drawn from Liberty Bridge (visibility ranges, no frustum culling): within 500 m=%d, all in range=%d, world total=%d" % [vis, in_range, geo.reduce(func(a, g): return a + tris(g), 0)])
 	var top := near_kind.keys()
 	top.sort_custom(func(a, b): return near_kind[a] > near_kind[b])

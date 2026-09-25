@@ -14,6 +14,7 @@ uniform float alpha_cut = 0.5;
 uniform vec3 season_tint : source_color = vec3(1.0);
 uniform float tint_mix = 0.0;
 uniform float desat = 0.0;
+global uniform float weather_snow;          // weather/: same dusting as foliage_wind
 varying vec2 frame;
 varying mat3 local_to_view;
 
@@ -41,5 +42,6 @@ void fragment() {
 	ALBEDO = mix(c, vec3(lum), desat);
 	vec3 n = texture(normal_tex, uv).rgb * 2.0 - 1.0;
 	NORMAL = normalize(local_to_view * n);
+	ALBEDO = mix(ALBEDO, vec3(0.9, 0.92, 0.96), weather_snow * smoothstep(0.2, 0.7, n.y) * 0.75);
 	ROUGHNESS = 0.9;
 }

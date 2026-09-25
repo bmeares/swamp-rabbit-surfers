@@ -108,6 +108,14 @@ photo={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":80), Object(InputEventJoypadButton,"button_index":8)]
 }
+chat={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":84)]
+}
+call_taxi={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":67), Object(InputEventJoypadButton,"button_index":12)]
+}
 
 [editor_plugins]
 

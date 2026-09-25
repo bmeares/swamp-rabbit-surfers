@@ -1,7 +1,8 @@
 # One peer of tools/check_net.sh: --role=host|c1|c2 --dir=<shared tmp dir>. The host hosts from the title
 # screen, writes its join code, jumps the calendar into Fall for Greenville and waits for two riders, a
 # client's bike ride and a quick phrase; clients join by code, check time sync (< 1 s), the replicated event
-# banner, then c1 rides + sends phrase 1 and c2 waits to hear it. Prints "NET ok|FAIL <what>".
+# banner, then c1 rides + sends phrase 1 and c2 waits to hear it; c1 then picks up the Unity Park trishaw
+# passenger and the host and c2 must see the passenger NPC seated on c1's trishaw. Prints "NET ok|FAIL <what>".
 # Run: godot --headless --path game -s res://net/net_check.gd -- --role=host --dir=/tmp/x
 extends SceneTree
 
@@ -62,6 +63,7 @@ func _host():
 		return false
 	ok("ride_visible", await until(ride, 90), "players=%s modes=%s" % [main.players.get_children().map(func(p): return p.name), main.players.get_children().map(func(p): return p.mode)])
 	ok("phrase_host", await until(func(): return net.chat.any(func(c): return c[2] == net.PHRASES[0]), 60), str(net.chat))
+	await _passenger_seen()
 	FileAccess.open(dir + "/host.ok", FileAccess.WRITE).store_string("ok")
 	await until(func(): return FileAccess.file_exists(dir + "/c1.done") and FileAccess.file_exists(dir + "/c2.done"), 90)
 
@@ -87,7 +89,37 @@ func _client():
 			await process_frame
 		net.phrase(0)
 		ok("phrase_sent", true, net.PHRASES[0])
+		p.mode = "trishaw"
+		for i in 30:  # stand at the waiting passenger (server checks the synced position), then F
+			p.position = main.passenger + Vector3.UP * 0.3
+			p.velocity = Vector3.ZERO
+			await process_frame
+		for k in 5:  # F; again if the host hasn't seen the trishaw yet (mode syncs on its own channel), like a player would
+			main.use_action.rpc_id(1)
+			if await until(func(): return main.ride_host == main.multiplayer.get_unique_id(), 4):
+				break
+		ok("ride_started", main.ride_host == main.multiplayer.get_unique_id(), "ride_host=%d, host says \"%s\"; %.1f m from the passenger, trial checkpoint 0 %.1f m" % [
+			main.ride_host, main.msg, main._flat(p.global_position, main.passenger), main._flat(p.global_position, main.checkpoints[0])])
+		for i in 60:
+			p.position = main.passenger + Vector3(12.0, 0.3, 0.0)  # pedal away: the passenger rides along
+			await process_frame
+		ok("passenger_seated_c1", main.ride_npc.global_position.distance_to(p.global_position) < 2.5 and not main.ride_tag.visible,
+			"npc %.2f m from my trishaw" % main.ride_npc.global_position.distance_to(p.global_position))
 	else:
 		ok("phrase_heard", await until(func(): return net.chat.any(func(c): return c[2] == net.PHRASES[0] and c[1] == "Rider_c1"), 60), str(net.chat))
+		await _passenger_seen()
 	await until(func(): return FileAccess.file_exists(dir + "/host.ok"), 120)
 	FileAccess.open(dir + "/%s.done" % role, FileAccess.WRITE).store_string("ok")
+
+# Host and c2: the passenger NPC sits on c1's trishaw (its replicated seat), away from the waiting spot.
+func _passenger_seen():
+	var c1 := func() -> Node3D:
+		for q in main.players.get_children():
+			if q.name != "1" and q.name != str(main.multiplayer.get_unique_id()) and q.mode == "trishaw":
+				return q
+		return null
+	var seated := func() -> bool:
+		var q: Node3D = c1.call()
+		return q != null and main.ride_host == q.name.to_int() and main.ride_npc.global_position.distance_to(q.global_position) < 2.5 \
+			and main.ride_npc.global_position.distance_to(main.passenger) > 6.0 and not main.ride_tag.visible
+	ok("passenger_seen", await until(seated, 90), "ride_host=%d npc=%s passenger=%s" % [main.ride_host, main.ride_npc.global_position.snappedf(0.1), main.passenger.snappedf(0.1)])
