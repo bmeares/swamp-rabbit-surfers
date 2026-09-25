@@ -269,9 +269,9 @@ func _parked_marker(mode: String, at: Vector3) -> Node3D:
 		n.add_child(load(path).instantiate())
 	var l := Label3D.new()
 	l.text = "Your %s" % mode
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.position.y = 1.6
-	l.pixel_size = 0.006
+	l.visibility_range_end = 60.0
+	preload("res://content/content.gd").style_tag(l)  # the menus' small caps on a warm backing card
 	n.add_child(l)
 	ix.world.add_child(n)
 	n.global_position = at

@@ -1,0 +1,205 @@
+# Sit and watch. F on a bench, picnic table, park or porch swing, a landmark `seat*` empty, the Cafe patio or in a
+# hammock (content.gd seats the rider and sets seat_kind): the camera eases to a low, wide view over the rider's
+# shoulder toward what they face (a hammock looks up past the canopy); after 3 s without input the day runs at 60x
+# (the sun, shadows, sky, lamps and windows follow env.gd; env is frozen and advanced here, calendar day included),
+# ambience and music duck 5 dB, and a small small-caps caption sits bottom right: "SITTING AT FALLS PARK, 6:42 PM".
+# Any key, button or stick push stands the rider up (content.stand_up) and hands the clock back as it was.
+# F stands up through content.gd; Esc pauses and P opens photo mode without getting up (the watch ends).
+extends Node
+
+const MENUS = preload("res://ui/menus.gd")
+const IDLE_S := 3.0
+const RATE := 60.0
+const DUCK_DB := -5.0
+const GRACE_S := 0.6          # the F that sat you down, a stick still settling
+const BLEND_S := 1.6
+const FOV := 64.0
+const STAND := ["move_forward", "move_back", "move_left", "move_right", "jump", "sprint", "cycle_mode", "interact", "map",
+	"quest_log", "chat", "call_taxi", "route_toggle", "bell", "throttle_up", "throttle_down", "pitch_up", "pitch_down", "gear"]
+
+var ex: Node
+var seated := false
+var watching := false
+var idle := 0.0
+var cam: Camera3D
+var caption: Label
+var stands := 0               # stood up by input (checks)
+var watched_h := 0.0          # game hours run at 60x this sit
+var rate := 1.0               # the clock multiple while watching
+var _grace := 0.0
+var _blend := 0.0
+var _from := Transform3D()
+var _was_frozen := false
+var _duck := 0.0
+var _last_real := 0
+var _kind := ""
+
+func _ready():
+	caption = Label.new()
+	caption.name = "SitCaption"
+	caption.theme = ex.theme
+	caption.theme_type_variation = "SmallCaps"
+	caption.add_theme_font_size_override("font_size", 14)
+	caption.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.9))
+	caption.add_theme_constant_override("shadow_outline_size", 6)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	caption.anchor_left = 1.0
+	caption.anchor_right = 1.0
+	caption.anchor_top = 1.0
+	caption.anchor_bottom = 1.0
+	caption.offset_left = -560
+	caption.offset_right = -40
+	caption.offset_top = -58
+	caption.offset_bottom = -34
+	caption.modulate.a = 0.0
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ex.ui.add_child(caption)
+
+func _is_seated() -> bool:
+	var p: Node3D = ex.rider()
+	var c: Node = ex.main.content if ex.main else null
+	return p != null and c != null and p.parked and c.get("seat_kind") != "" and not ex.photo.active
+
+func _process(dt):
+	if not ex.bind():
+		return
+	var now := _is_seated()
+	if now and not seated:
+		_sit()
+	elif not now and seated:
+		_unsit(ex.photo.active)
+	if not seated:
+		_duck_to(0.0, dt)
+		caption.modulate.a = move_toward(caption.modulate.a, 0.0, dt * 2.0)
+		return
+	var p: Node3D = ex.rider()
+	_grace -= dt
+	if _grace <= 0.0 and _polled_input():
+		stand_up()
+		return
+	idle += dt
+	if not watching and idle >= IDLE_S:
+		_watch(true)
+	if watching:
+		_run_clock(dt)
+	_duck_to(DUCK_DB if watching else 0.0, dt)
+	_blend = minf(_blend + dt / BLEND_S, 1.0)
+	var u := _blend * _blend * (3.0 - 2.0 * _blend)
+	var want := _view(p)
+	cam.global_transform = _from.interpolate_with(want, u)
+	var where: String = ex.place_name(p.global_position)
+	caption.text = ("%s at %s, %s" % ["Resting" if _kind == "hammock" else "Sitting", where, ex.clock_text(ex.main.env.hour)]).to_upper()
+	caption.modulate.a = move_toward(caption.modulate.a, 1.0, dt * 1.5)
+
+func _input(e: InputEvent):
+	if not seated or _grace > 0.0:
+		return
+	var press: bool = (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventJoypadButton and e.pressed) \
+		or (e is InputEventMouseButton and e.pressed) or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.6)
+	if not press:
+		return
+	if e.is_action("use"):
+		return  # content.gd stands up on F (main.gd routes it there)
+	if e.is_action("pause") or e.is_action("photo"):
+		_watch(false)  # the pause menu / photo mode over the seat; still sitting
+		idle = 0.0
+		return
+	stand_up()
+
+# Checks drive input with Input.action_press (no InputEvent): the same actions, polled.
+func _polled_input() -> bool:
+	for a in STAND:
+		if InputMap.has_action(a) and Input.is_action_just_pressed(a):
+			return true
+	return false
+
+func stand_up():
+	var p: Node3D = ex.rider()
+	var c: Node = ex.main.content
+	if p and c:
+		c.stand_up(p)
+	stands += 1
+	_unsit(false)
+
+func _sit():
+	var p: Node3D = ex.rider()
+	seated = true
+	watching = false
+	idle = 0.0
+	watched_h = 0.0
+	_grace = GRACE_S
+	_blend = 0.0
+	_kind = ex.main.content.seat_kind
+	var from := get_viewport().get_camera_3d()
+	_from = from.global_transform if from else _view(p).translated(Vector3.UP * 2.0)
+	cam = Camera3D.new()
+	cam.name = "SitCam"
+	cam.far = 4000.0
+	cam.fov = FOV
+	ex.main.add_child(cam)
+	cam.global_transform = _from
+	cam.make_current()
+	_last_real = Time.get_ticks_usec()
+
+func _unsit(keep_view: bool):
+	_watch(false)
+	seated = false
+	var p: Node3D = ex.rider()
+	if cam and is_instance_valid(cam):
+		if not keep_view and p and p.cam:
+			p.cam.global_transform = cam.global_transform  # the follow camera eases on from here
+			p.cam.make_current()
+		cam.queue_free()
+	cam = null
+
+# The watch: env frozen here and advanced at 60x of its own pace (env.secs_per_hour per band), or handed back.
+func _watch(on: bool):
+	if on == watching:
+		return
+	var e: Node3D = ex.main.env
+	watching = on
+	if on:
+		_was_frozen = e.frozen
+		e.frozen = true
+		rate = RATE
+	else:
+		e.frozen = _was_frozen
+		rate = 1.0
+
+func _run_clock(dt: float):
+	var e: Node3D = ex.main.env
+	var dh: float = dt * RATE / e.secs_per_hour(e.hour)
+	var q := int(e.hour * 4)
+	var h: float = e.hour + dh
+	if h >= 24.0:
+		e.day += 1
+	e.hour = fposmod(h, 24.0)
+	e._update()
+	watched_h += dh
+	if int(e.hour * 4) != q:
+		e.changed.emit()  # quarter-hourly, like env.gd: NPC slots, season tint
+
+# Low and wide over the shoulder: 1 m up, 2.6 m behind, 1.1 m to the side, looking 30 m out and a little up; in a
+# hammock, beside it looking up past the canopy.
+func _view(p: Node3D) -> Transform3D:
+	var fwd := -p.global_basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+	var side := fwd.cross(Vector3.UP)
+	var at: Vector3 = p.global_position + Vector3.UP * 1.0 - fwd * 2.6 + side * 1.1
+	var look: Vector3 = p.global_position + fwd * 30.0 + Vector3.UP * 4.0
+	if _kind == "hammock":
+		at = p.global_position + Vector3.UP * 0.9 - fwd * 3.0 + side * 0.6
+		look = p.global_position + fwd * 20.0 + Vector3.UP * 9.0
+	at.y = maxf(at.y, ex.world.terrain.height(at.x, at.z) + 0.5)
+	return Transform3D(Basis.looking_at(look - at, Vector3.UP), at)
+
+func _duck_to(target: float, dt: float):
+	var n := move_toward(_duck, target, 6.0 * dt)
+	if n == _duck:
+		return
+	for bus in ["Ambience", "Music"]:
+		var i := AudioServer.get_bus_index(bus)
+		if i >= 0:
+			AudioServer.set_bus_volume_db(i, AudioServer.get_bus_volume_db(i) + (n - _duck))
+	_duck = n

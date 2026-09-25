@@ -6,11 +6,11 @@
   },
   {
    "id": "tip_srt_rail",
-   "text": "The Swamp Rabbit Trail follows an old railroad bed; the train was nicknamed the Swamp Rabbit."
+   "text": "The Swamp Rabbit Trail follows the old Greenville & Northern railway, a line everyone called the Swamp Rabbit."
   },
   {
    "id": "tip_srt_length",
-   "text": "The Prisma Health Swamp Rabbit Trail links Travelers Rest, Furman and downtown Greenville."
+   "text": "The Prisma Health Swamp Rabbit Trail links Travelers Rest, Furman, downtown Greenville and Unity Park."
   },
   {
    "id": "tip_srt_2009",
@@ -18,19 +18,19 @@
   },
   {
    "id": "tip_liberty_bridge",
-   "text": "The Liberty Bridge is a curved suspension bridge held up by cables on one side only."
+   "text": "The Liberty Bridge, opened in 2004, is a 355-foot curved suspension footbridge hung from cables on one side only."
   },
   {
-   "id": "tip_liberty_2004",
-   "text": "The Liberty Bridge opened over the Reedy River in 2004."
+   "id": "tip_village_west_greenville",
+   "text": "The Village of West Greenville, today's arts district, began as its own mill village before the city annexed it."
   },
   {
    "id": "tip_camperdown",
-   "text": "A four-lane highway bridge once hid the falls. It came down in 2002 to make way for Falls Park."
+   "text": "The Camperdown Bridge hid the Reedy River falls until it came down; Falls Park opened around them in 2004."
   },
   {
    "id": "tip_city_falls",
-   "text": "Greenville grew up around the Reedy River Falls, which powered early mills."
+   "text": "Greenville grew up around the Reedy River falls, whose water turned its first grist and cotton mills."
   },
   {
    "id": "tip_reedy_name",
@@ -70,7 +70,7 @@
   },
   {
    "id": "tip_poinsett",
-   "text": "The poinsettia is named after Joel Roberts Poinsett, who brought it to the U.S. from Mexico."
+   "text": "The Poinsett Hotel on Main Street is named for Joel Roberts Poinsett, who brought the poinsettia to the U.S. from Mexico."
   },
   {
    "id": "tip_heller",
@@ -90,7 +90,7 @@
   },
   {
    "id": "tip_honor_tower",
-   "text": "Climb Honor Tower at Unity Park for a view over the Reedy and downtown."
+   "text": "Honor Tower at Unity Park looks out over the Reedy, the meadows and the downtown skyline."
   },
   {
    "id": "tip_paris_ccc",
@@ -106,7 +106,7 @@
   },
   {
    "id": "tip_furman_tower",
-   "text": "Furman's bell tower on the lake is a replica of the tower from its old downtown campus."
+   "text": "Furman's bell tower beside the lake is a replica of the 1854 tower on its old downtown campus."
   },
   {
    "id": "tip_furman_paladins",
@@ -138,7 +138,7 @@
   },
   {
    "id": "tip_greenlink",
-   "text": "Greenlink is Greenville's public bus system; each route has its own color."
+   "text": "Greenlink is Greenville's city bus, and the downtown trolley is free to ride."
   },
   {
    "id": "tip_bcycle",
@@ -158,7 +158,7 @@
   },
   {
    "id": "tip_cycling_without_age",
-   "text": "Cycling Without Age volunteers give trishaw rides to older adults so they can feel the breeze again."
+   "text": "In 2025, volunteers donated a Cycling Without Age trishaw to the Prisma Health Roger C. Peace Adaptive Sports Center."
   }
  ]
 }

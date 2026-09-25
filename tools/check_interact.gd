@@ -2,7 +2,12 @@
 # decays; entering the Reedy at a reach switches to swim (wheels parked, returned), the swimmer climbs out
 # at a bank; in the Falls Park lower pool the swimmer can't pass the lip; a glide launched from the Honor
 # Tower deck lands within 90 s under 3 m/s down (map fast travel blocked meanwhile); the Three Parks Loop
-# checkpoints pay only in order; a tree shake drops a nut once per game day. Backs up user://save.json.
+# checkpoints pay only in order; a tree shake drops a nut once per game day. Then explore (docs/CHECKPOINT-explore.md):
+# photo mode eases time to 0 and saves a postcard's metadata (headless: no capture), sitting on a bench runs the day
+# at 60x after 3 s idle and a key hands it back, 1.5 s looking at a mallard within 8 m stamps "first seen" (a squirrel
+# behind and a slider 12 m out do not), the Honor Tower top spot is found once from the deck (not the base) with its
+# title card and frame, the Springer tunnel spot from the floor (not the road above), and the pause pages show it all.
+# Backs up user://save.json.
 # Run: godot --headless --path game -s ../tools/check_interact.gd
 extends SceneTree
 
@@ -182,6 +187,8 @@ func _initialize():
 	await press("use")
 	var next_day: int = t.drops - d0
 	ok("shake", t.shakes >= 3 and first == 1 and again == 1 and next_day == 2, "tree %d (%s): shakes %d, nut drops day1 %d, repeat %d, next day %d" % [ti, w.tree_species[ti], t.shakes, first, again, next_day])
+	# 7-11: explore (interact/explore.gd): photo mode, sit and watch, the wildlife journal, hidden spots, the pause pages
+	await _explore(w)
 	print("clips: swim->%s tread->%s climb_out->%s dive->%s glide->%s" % [ix.clip("swim", "walk"), ix.clip("tread", "idle"), ix.clip("climb_out", "-"), ix.clip("dive", "swim/walk"), ix.clip("glide", "fly")])
 	if backup != "":
 		var f := FileAccess.open("user://save.json", FileAccess.WRITE)
@@ -190,3 +197,227 @@ func _initialize():
 		DirAccess.remove_absolute("user://save.json")
 	print("FAIL %d" % bad if bad else "PASS")
 	quit(1 if bad else 0)
+
+func real(secs: float):  # real seconds of process frames (photo mode stops physics frames)
+	var t := Time.get_ticks_msec() + int(secs * 1000.0)
+	while Time.get_ticks_msec() < t:
+		await process_frame
+
+func tap(a: String):  # an action for two process frames (works with Engine.time_scale 0)
+	Input.action_press(a)
+	await process_frame
+	await process_frame
+	Input.action_release(a)
+	await process_frame
+
+func disk_journal() -> Dictionary:
+	var d = JSON.parse_string(FileAccess.get_file_as_string("user://save.json"))
+	return d.get("journal", {}) if d is Dictionary else {}
+
+func _explore(w: Node3D):
+	var ex: Node = ix.explore
+	var c: Node = main.content
+	var ev: Node = root.get_node("Events")
+	var ph: Node = ex.photo
+	var j: Dictionary = ex.journal()
+	# 7. photo mode on the Liberty Bridge deck: HUD off, time eased to 0 (clock, NPCs), zoom + grade, a postcard saved
+	await put(main.lm.liberty_bridge + Vector3.UP * 0.3)
+	main.env.frozen = false
+	main.env.set_hour(17.5)
+	await frames(3)  # content respawns the residents on the hour change
+	var npc: Node3D = c.npcs.values()[0]
+	var entered: bool = ph.enter()
+	await process_frame
+	var hud_off: bool = not main.hud.get_parent().visible and ph.layer.visible and root.get_camera_3d() == ph.cam and c.photo_cam == ph.cam
+	var h0: float = main.env.hour
+	await real(0.9)  # the 0.7 s ease down
+	var ts := Engine.time_scale
+	var n_at := npc.global_position
+	var clock0: float = main.clock
+	await real(0.6)
+	var still: bool = main.env.hour == h0 and main.env.frozen and npc.global_position == n_at and main.clock == clock0 and p.parked
+	var fov50: float = ph.cam.fov
+	Input.action_press("photo_zoom_in")
+	await real(0.5)
+	Input.action_release("photo_zoom_in")
+	await tap("photo_grade")
+	await tap("photo_grid")
+	var zoomed: bool = ph.focal > 55.0 and ph.focal <= ph.MM_MAX and absf(ph.cam.fov - ph.fov_for(ph.focal)) < 0.01 and absf(fov50 - 26.99) < 0.05
+	var n0: int = j.postcards.size()
+	var photos0: int = c.photos
+	var meta: Dictionary = await ph.save_postcard()
+	var dj := disk_journal()
+	var want_date: String = "%s, %s %d" % [ex.DAYS[ev.date().weekday], ex.MONTHS[ev.date().month - 1], ev.date().day]
+	var meta_ok: bool = j.postcards.size() == n0 + 1 and meta.place == "Liberty Bridge" and meta.file == "" and meta.date == want_date \
+		and meta.short == ev.date_text() and meta.season == main.env.season and meta.clock == ex.clock_text(h0) and meta.grade == "Warm film" \
+		and meta.frame == "postcard_cream" and meta.focal_mm == int(round(ph.focal)) and c.photos == photos0 + 1 \
+		and dj.get("postcards", []).size() == n0 + 1 and dj.postcards[-1].place == "Liberty Bridge" and not DirAccess.dir_exists_absolute("user://postcards")
+	ph.exit()
+	await real(0.7)
+	var back: bool = Engine.time_scale == 1.0 and main.hud.get_parent().visible and not main.env.frozen and not p.parked and not ph.layer.visible and c.photo_cam == null
+	ok("photo", entered and hud_off and ts == 0.0 and still and zoomed and ph.grade == 1 and ph.grid and meta_ok and back,
+		"entered=%s HUD off=%s; after 0.9 s time_scale %.2f, clock %.2f h held=%s (npc still, parked); 50 mm fov %.2f -> %d mm fov %.2f, grade %s, grid %s; postcard %s; out: time_scale %.2f, HUD %s, clock running %s" % [
+		entered, hud_off, ts, h0, still, fov50, int(round(ph.focal)), ph.cam.fov if ph.cam else ph.fov_for(ph.focal), ph.GRADES[ph.grade], ph.grid,
+		{"place": meta.get("place"), "date": meta.get("date"), "season": meta.get("season"), "clock": meta.get("clock"), "file": meta.get("file"), "saved": dj.get("postcards", []).size()},
+		Engine.time_scale, main.hud.get_parent().visible, not main.env.frozen])
+	# 8. sit and watch: a park bench at 11:00; 3 s idle -> 60x (the day band), audio ducked, caption; a key stands up
+	var sit: Node = ex.sit
+	var seat: Array = []
+	for st in c.seats():
+		if st[2] == "bench" and ix.swim.water_at(ix.xz(st[0])).depth == 0.0 and Vector2(st[0].x, st[0].z).distance_to(ix.xz(main.lm.unity_park)) < 900.0:
+			seat = st
+			break
+	if seat.is_empty():
+		seat = c.seats()[0]
+	main.env.set_hour(11.0)
+	await put(seat[0] + Vector3(0.3, -0.5, 0.3))
+	await press("use")
+	await process_frame
+	await process_frame
+	var sat: bool = c.seat_kind == "bench" and sit.seated and p.parked and p.hold_clip == "sit" and root.get_camera_3d() == sit.cam
+	var mi := AudioServer.get_bus_index("Music")
+	var b0: float = AudioServer.get_bus_volume_db(mi) if mi >= 0 else 0.0
+	await real(2.0)
+	var early: bool = not sit.watching and not main.env.frozen
+	await real(1.6)
+	var hw0: float = main.env.hour
+	var gs := 0.0  # game seconds of process frames (under load Godot slows the game clock below wall time)
+	var tw0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - tw0 < 1500:
+		await process_frame
+		gs += main.get_process_delta_time()
+	var hw1: float = main.env.hour
+	var rate: float = (hw1 - hw0) * main.env.secs_per_hour(hw0) / gs
+	var ducked: float = (AudioServer.get_bus_volume_db(mi) - b0) if mi >= 0 else sit.DUCK_DB
+	var cap: String = sit.caption.text
+	var watch_ok: bool = sit.watching and main.env.frozen and sit.rate == 60.0 and rate > 50.0 and rate < 70.0 and absf(ducked - sit.DUCK_DB) < 0.3 \
+		and cap.begins_with("SITTING AT ") and cap.ends_with(ex.clock_text(main.env.hour).to_upper()) and sit.caption.modulate.a > 0.9
+	await press("move_forward")
+	await process_frame
+	var hs0: float = main.env.hour
+	var gs1 := 0.0
+	var ts0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - ts0 < 1200:
+		await process_frame
+		gs1 += main.get_process_delta_time()
+	var rate1: float = (main.env.hour - hs0) * main.env.secs_per_hour(hs0) / gs1
+	var up: bool = c.seat_kind == "" and not c.sitting and not sit.seated and not sit.watching and not p.parked and p.hold_clip == "" and not main.env.frozen \
+		and sit.stands == 1 and rate1 > 0.5 and rate1 < 1.5 and (mi < 0 or absf(AudioServer.get_bus_volume_db(mi) - b0) < 0.3)
+	# the hammock counts too: "Resting at"
+	var hx: Vector2 = ix.xz(p.global_position) + Vector2(3, 0)
+	c.hang(p, hx - Vector2(2.2, 0), hx + Vector2(2.2, 0), "")
+	await process_frame
+	await process_frame
+	var hammock_ok: bool = sit.seated and c.seat_kind == "hammock"
+	await real(0.8)
+	var hcap: String = sit.caption.text
+	await press("jump")
+	await process_frame
+	hammock_ok = hammock_ok and hcap.begins_with("RESTING AT ") and c.hammock.is_empty() and not sit.seated and not p.parked
+	ok("sit", sat and early and watch_ok and up and hammock_ok,
+		"bench at %s (%d seats incl. %d landmark seat empties): seated=%s, no rush for 3 s=%s; watching: clock x%.1f (sit.rate %.0f), music %+.1f dB, \"%s\"; key -> up=%s, clock x%.2f; hammock \"%s\" ok=%s" % [
+		Vector2(seat[0].x, seat[0].z).round(), c.seats().size(), c.seats().filter(func(x): return x[2] != "bench").size(), sat, early, rate, sit.rate if sit.watching else 60.0,
+		ducked, cap, up, rate1, hcap, hammock_ok])
+	# 9. wildlife journal: a mallard 6 m ahead on the Reedy for 1.6 s is stamped; a squirrel 7.5 m behind and a slider 12 m ahead are not
+	var wl: Node = main.wildlife
+	var rp: Array = []
+	for q in wl.river_pts:
+		if q[0].distance_to(ix.xz(main.lm.unity_park)) < 500.0:
+			rp = q
+			break
+	var bank: Vector2 = rp[0] + rp[1].orthogonal() * 10.0
+	await put(main.ground(bank) + Vector3.UP * 0.2)
+	face(rp[0] - bank)
+	await frames(3)
+	var fw := Vector2(-p.global_basis.z.x, -p.global_basis.z.z).normalized()
+	var here: Vector2 = ix.xz(p.global_position)
+	var duck: Dictionary = wl.ducks[0]
+	duck.merge({"state": "on", "pos": here + fw * 6.0, "dir": Vector2.ZERO, "y": w.terrain.height(rp[0].x, rp[0].y) + 0.185}, true)
+	duck.node.visible = true
+	var sq: Dictionary = wl.squirrels[0]
+	sq.merge({"state": "sit", "pos": here - fw * 7.5}, true)
+	sq.node.global_position = main.ground(sq.pos)
+	sq.node.visible = true
+	var tu: Dictionary = wl.turtles[0]
+	tu.state = "on"
+	tu.node.global_position = Vector3(here.x + fw.x * 12.0, w.terrain.height(rp[0].x, rp[0].y) + 0.1, here.y + fw.y * 12.0)
+	tu.node.visible = true
+	var cam := Camera3D.new()  # the player's view from the rider's eyes, on the duck
+	main.add_child(cam)
+	cam.global_position = p.global_position + Vector3.UP * 1.6
+	cam.look_at(Vector3(duck.pos.x, duck.y, duck.pos.y))
+	cam.make_current()
+	var s0: int = j.species.size()
+	await real(1.0)
+	var early_j: bool = not j.species.has("mallard")
+	await real(0.9)
+	dj = disk_journal()
+	var m: Dictionary = j.species.get("mallard", {})
+	cam.queue_free()
+	var jr_ok: bool = early_j and not m.is_empty() and m.place != "" and m.short == ev.date_text() and m.season == main.env.season and not j.species.has("grey_squirrel") \
+		and not j.species.has("turtle") and dj.get("species", {}).has("mallard") and ex.toast.visible and ex.toast.get_node("Title").text == "Mallard" \
+		and wl.SPECIES.size() == 11 and wl.sightable().any(func(e): return e[0] == "mallard") and wl.rabbits.size() == wl.RABBIT_POOL \
+		and wl.rabbits[0].node.get_child(0).get_child_count() >= 9
+	ok("journal", jr_ok, "mallard 6 m ahead: not yet at 1.0 s=%s, stamped by 1.9 s: %s; squirrel behind %s, slider 12 m %s; species %d -> %d of %d; toast \"%s\"; %d swamp rabbits (%d parts)" % [
+		early_j, m, j.species.has("grey_squirrel"), j.species.has("turtle"), s0, j.species.size(), wl.SPECIES.size(), ex.toast.get_node("Title").text,
+		wl.rabbits.size(), wl.rabbits[0].node.get_child(0).get_child_count()])
+	# 10. hidden spots: Honor Tower top from the deck (not at its base), the Springer tunnel from its floor (not the road)
+	var sp: Node = ex.spots
+	var tower: Dictionary = sp.list.filter(func(x): return x.id == "honor_tower_top")[0]
+	var by_glide: bool = j.spots.has("honor_tower_top")  # step 4 stood on the deck before launching
+	j.spots.clear()  # a fresh look at it from here
+	j.frames.clear()
+	sp.shown = 0
+	var tun: Dictionary = sp.list.filter(func(x): return x.id == "springer_tunnel")[0]
+	await put(main.ground(Vector2(tower.x + 3.0, tower.z)) + Vector3.UP * 0.2)
+	await real(0.6)
+	var base_no: bool = not j.spots.has("honor_tower_top")
+	await put(w.elevators[0][1] + Vector3.UP * 0.2)
+	await real(0.8)
+	var card_up: bool = sp.card.visible and sp.card.get_node("Box/Title").text == "Top of Honor Tower" and sp.card.get_node("Box/Kicker").text == "HIDDEN SPOT  ·  1 OF 8" \
+		and sp.card.get_node("Box/Lore").text == tower.lore and sp.card.get_node("Box/Reward").text == "POSTCARD FRAME UNLOCKED  ·  UNITY MEADOW" \
+		and sp.card.get_node("Box/Title").get_theme_font("font").base_font.resource_path == main.menus.FRAUNCES
+	await real(3.2)
+	var card_gone: bool = not sp.card.visible
+	await put(main.ground(Vector2(tower.x + 40.0, tower.z)) + Vector3.UP * 0.2)
+	await put(w.elevators[0][1] + Vector3.UP * 0.2)
+	await real(0.6)
+	var once: bool = sp.shown == 1 and j.spots.size() == 1
+	await put(main.ground(Vector2(tun.x, tun.z)) + Vector3.UP * 0.2)  # the road embankment over the tunnel
+	await real(0.6)
+	var road_no: bool = not j.spots.has("springer_tunnel")
+	await put(main.ground(Vector2(tun.x, tun.z), true) + Vector3.UP * 0.2)  # the tunnel floor
+	await real(0.6)
+	dj = disk_journal()
+	var sp_ok: bool = base_no and card_up and card_gone and once and road_no and j.spots.has("springer_tunnel") and j.frames == ["unity_meadow", "tunnel_lamp"] \
+		and dj.get("spots", {}).has("honor_tower_top") and dj.get("frames", []) == ["unity_meadow", "tunnel_lamp"] and ph.frames().size() == 3 \
+		and j.spots.honor_tower_top.short == ev.date_text() and sp.card.get_node("Box/Kicker").text == "HIDDEN SPOT  ·  2 OF 8" \
+		and not main.save.get("found", []).any(func(f): return str(f).begins_with("spot"))
+	ok("spots", sp_ok and by_glide, "found on the glide deck earlier=%s; tower base found=%s; deck: card \"%s\" / \"%s\" in Fraunces=%s, gone after 4 s=%s; again -> shown %d; tunnel road found=%s, floor found=%s; frames %s, on disk %s" % [
+		by_glide, not base_no, sp.card.get_node("Box/Kicker").text, sp.card.get_node("Box/Title").text, card_up, card_gone, sp.shown, not road_no, j.spots.has("springer_tunnel"), j.frames, dj.get("frames")])
+	# 11. the pause pages: JOURNAL / POSTCARDS links (LinkButtons: the column's Buttons stay as menus.gd builds them)
+	main.menus.open_pause()
+	await process_frame
+	await process_frame
+	var pu: Control = main.menus.pause_ui
+	var links: Array = pu.find_child("ExploreLinks", true, false).get_children().filter(func(n): return n is LinkButton).map(func(n): return n.text) if pu.find_child("ExploreLinks", true, false) else []
+	var jp: Control = ex.open_page("Journal")
+	await process_frame
+	var jprog: String = jp.progress.text
+	var mcard: Node = jp.find_child("mallard", true, false)
+	var stamp: String = mcard.get_node("VBoxContainer/Stamp").text if mcard and mcard.has_node("VBoxContainer/Stamp") else (mcard.find_child("Stamp", true, false).text if mcard and mcard.find_child("Stamp", true, false) else "")
+	var other: String = wl.SPECIES.filter(func(x): return not j.species.has(x.id))[0].id
+	var unseen: String = jp.find_child(other, true, false).find_child("Fact", true, false).text
+	var sprog: String = jp.spots_progress.text
+	var pp: Control = ex.open_page("Postcards")
+	await process_frame
+	var cards: int = pp.grid.get_child_count()
+	var painted: bool = pp.grid.get_child(0).find_child("Painted", true, false) != null
+	var pplace: String = pp.grid.get_child(0).find_child("Place", true, false).text
+	var jp_gone: bool = not is_instance_valid(jp) or jp.is_queued_for_deletion()
+	main.menus.close_pause()
+	await process_frame
+	var nsp: int = j.species.size()  # the mallard, plus anything the rider happened to watch on the way
+	ok("pages", links == ["JOURNAL  %d / 11" % nsp, "POSTCARDS  1"] and jprog == "%d / 11" % nsp and stamp == ("First seen at %s, %s" % [m.get("place", ""), ev.date_text()]).to_upper()
+		and unseen == "Not seen yet." and sprog == "FOUND 2 / 8" and cards == 1 and painted and pplace == "Liberty Bridge" and jp_gone,
+		"links %s; Journal \"%s\", mallard \"%s\", unseen \"%s\", spots \"%s\"; Postcards %d card(s), painted (no capture headless)=%s \"%s\"" % [links, jprog, stamp, unseen, sprog, cards, painted, pplace])

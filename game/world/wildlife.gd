@@ -1,12 +1,41 @@
 # Ambient life (Codex game/assets/v2/wildlife/, small fixed pools around the player, re-targeted once a second):
 #  birds (blue jay, cardinal, mockingbird): up to 24 perched in willow oaks / red maples within 60 m, short
-#    hops between trees, most at dawn, none at night; the 4 nearest perched birds carry Audio's bird bed;
+#    hops between trees, most at dawn, none at night; Audio plays single calls from the nearest perched birds;
 #  mallards: floating on the Reedy (drifting downstream) and Furman lake;
 #  great blue herons: one per 400 m of river in the shallows, take off when the player comes within 8 m;
 #  grey squirrels: in parks, run up the nearest tree when approached;
 #  dog walkers: 10% of walking NPCs (by id) get a dog on a leash that trots to keep up and sits with them;
-#  butterflies: over wildflowers in spring and summer by day.
+#  butterflies: over wildflowers in spring and summer by day;
+#  swamp rabbits: a small procedural rabbit (no Codex glb yet) on the grass above the Reedy's banks at dawn, dusk and
+#    night, nibbling, hopping off when the player comes within 6 m;
+#  sliders: Codex turtle_on_log basking at the Reedy's edge and on Furman lake on warm days.
+# SPECIES is the wildlife journal's page (ui/journal.gd); sightable() feeds interact/sightings.gd.
 extends Node3D
+
+const SPECIES := [
+	{"id": "cardinal", "name": "Northern Cardinal", "seen": "All year in the willow oaks and maples; busiest at dawn",
+		"fact": "Both the male and the female sing, and a pair will trade phrases back and forth across a yard."},
+	{"id": "blue_jay", "name": "Blue Jay", "seen": "All year in the willow oaks and maples; busiest at dawn",
+		"fact": "Jays bury acorns by the thousand and forget plenty of them, which is how a lot of oaks get planted."},
+	{"id": "mockingbird", "name": "Northern Mockingbird", "seen": "All year in the trees; loudest at dawn",
+		"fact": "A mockingbird can learn the songs of dozens of other birds and string them together for minutes."},
+	{"id": "mallard", "name": "Mallard", "seen": "All year, drifting on the Reedy and Furman Lake",
+		"fact": "Only the hen gives the loud classic quack; the green-headed drakes talk in a soft, raspy murmur."},
+	{"id": "great_blue_heron", "name": "Great Blue Heron", "seen": "All year, one to a stretch of the Reedy's shallows",
+		"fact": "It can stand motionless in the shallows for minutes, then strike faster than you can blink."},
+	{"id": "grey_squirrel", "name": "Eastern Gray Squirrel", "seen": "All year in the parks, by day",
+		"fact": "It buries each nut in its own spot and finds most of them again by memory and smell."},
+	{"id": "butterfly_monarch", "name": "Monarch", "seen": "Spring and summer days, over the wildflowers",
+		"fact": "Monarchs passing through the Upstate in the fall are bound for the mountains of central Mexico."},
+	{"id": "butterfly_swallowtail", "name": "Eastern Tiger Swallowtail", "seen": "Spring and summer days, over the wildflowers",
+		"fact": "It has been South Carolina's state butterfly since 1994."},
+	{"id": "dog", "name": "Trail Dog", "seen": "All year, out walking with their people",
+		"fact": "Dogs are welcome on the Swamp Rabbit Trail on a leash, and plenty of them know every water bowl on it."},
+	{"id": "swamp_rabbit", "name": "Swamp Rabbit", "seen": "Dawn, dusk and night, on the grass above the Reedy",
+		"fact": "The largest cottontail in North America, it swims well and takes to the water to get away."},
+	{"id": "turtle", "name": "Yellow-bellied Slider", "seen": "Warm days, basking on logs in the Reedy and Furman Lake",
+		"fact": "Sliders haul out on logs to warm up in the sun and slip into the water at the first footstep."},
+]
 
 const W = "res://assets/v2/wildlife/%s.glb"
 const BIRDS = ["blue_jay", "cardinal", "mockingbird"]
@@ -16,6 +45,8 @@ const DUCK_POOL = 10
 const HERON_EVERY = 400.0
 const SQUIRREL_POOL = 6
 const BUTTERFLY_POOL = 16
+const RABBIT_POOL = 4
+const TURTLE_POOL = 4
 
 var main: Node
 var world: Node3D
@@ -25,6 +56,8 @@ var herons := []     # {node, anim, home, state, t}
 var squirrels := []  # {node, anim, pos, state, t, tree}
 var butterflies := []
 var dogs := {}       # npc id -> {node, anim, leash}
+var rabbits := []    # {node, pos, state, t, away, hops}
+var turtles := []    # {node, state}
 var _t := 0.0
 var perch_trees := PackedInt32Array()  # tree_spots indices of willow oaks and red maples
 var river_pts := []  # [pos Vector2, flow dir Vector2]
@@ -76,6 +109,90 @@ func _ready():
 		squirrels.append(_spawn("grey_squirrel", {"state": "off", "t": 0.0}))
 	for i in BUTTERFLY_POOL:
 		butterflies.append(_spawn("butterfly_monarch" if i % 2 == 0 else "butterfly_swallowtail", {"state": "off", "t": randf() * 10.0}))
+	for i in RABBIT_POOL:
+		var r := {"node": rabbit_visual(), "state": "off", "t": 0.0, "kind": "swamp_rabbit", "anim": null, "hops": 0}
+		r.node.visible = false
+		add_child(r.node)
+		rabbits.append(r)
+	for i in TURTLE_POOL:
+		turtles.append(_spawn("turtle_on_log", {"state": "off"}))
+
+static func species(id: String) -> Dictionary:
+	for s in SPECIES:
+		if s.id == id:
+			return s
+	return {}
+
+# [journal species id, node] for every animal showing now (interact/sightings.gd).
+func sightable() -> Array:
+	var out := []
+	for e in birds:
+		if e.state != "off": out.append([e.kind, e.node])
+	for e in ducks:
+		if e.state == "on": out.append(["mallard", e.node])
+	for e in herons:
+		if e.node != null and is_instance_valid(e.node): out.append(["great_blue_heron", e.node])
+	for e in squirrels:
+		if e.state != "off": out.append(["grey_squirrel", e.node])
+	for e in butterflies:
+		if e.state == "on": out.append([e.kind, e.node])
+	for id in dogs:
+		out.append(["dog", dogs[id].node])
+	for e in rabbits:
+		if e.state != "off": out.append(["swamp_rabbit", e.node])
+	for e in turtles:
+		if e.state == "on": out.append(["turtle", e.node])
+	return out
+
+# A swamp rabbit, ~0.45 m long, from primitives: brown body and haunch, head, long ears, dark eyes, the pale tail.
+# Faces -Z like the Codex wildlife. ponytail: a Codex swamp_rabbit.glb (sit / nibble / hop) would replace it.
+static func rabbit_visual() -> Node3D:
+	var root := Node3D.new()
+	root.name = "swamp_rabbit"
+	var fur := StandardMaterial3D.new()
+	fur.albedo_color = Color("#6E5238")
+	fur.roughness = 1.0
+	var belly := StandardMaterial3D.new()
+	belly.albedo_color = Color("#B79B78")
+	belly.roughness = 1.0
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("#1A120C")
+	var tail := StandardMaterial3D.new()
+	tail.albedo_color = Color("#EFE7DA")
+	tail.roughness = 1.0
+	var body := Node3D.new()
+	body.name = "body"
+	root.add_child(body)
+	for part in [["torso", Vector3(0, 0.14, 0.02), Vector3(0.15, 0.13, 0.22), fur], ["haunch", Vector3(0, 0.12, 0.11), Vector3(0.17, 0.12, 0.13), fur],
+			["chest", Vector3(0, 0.12, -0.1), Vector3(0.1, 0.09, 0.08), belly], ["head", Vector3(0, 0.23, -0.15), Vector3(0.085, 0.08, 0.1), fur],
+			["tail", Vector3(0, 0.16, 0.2), Vector3(0.045, 0.045, 0.04), tail], ["eye_l", Vector3(-0.042, 0.25, -0.18), Vector3(0.014, 0.014, 0.014), dark],
+			["eye_r", Vector3(0.042, 0.25, -0.18), Vector3(0.014, 0.014, 0.014), dark]]:
+		var m := MeshInstance3D.new()
+		m.name = part[0]
+		m.mesh = SphereMesh.new()
+		m.mesh.radius = 1.0
+		m.mesh.height = 2.0
+		m.mesh.radial_segments = 12
+		m.mesh.rings = 6
+		m.position = part[1]
+		m.scale = part[2]
+		m.material_override = part[3]
+		m.visibility_range_end = 80.0
+		body.add_child(m)
+	for sx in [-1.0, 1.0]:
+		var ear := MeshInstance3D.new()
+		ear.name = "ear"
+		ear.mesh = CapsuleMesh.new()
+		ear.mesh.radius = 0.022
+		ear.mesh.height = 0.12
+		ear.mesh.radial_segments = 8
+		ear.mesh.rings = 2
+		ear.position = Vector3(0.025 * sx, 0.31, -0.12)
+		ear.rotation = Vector3(0.45, 0, 0.18 * sx)
+		ear.material_override = fur
+		ear.visibility_range_end = 80.0
+		body.add_child(ear)
+	return root
 
 func _spawn(kind: String, e: Dictionary) -> Dictionary:
 	var n: Node3D = load(W % kind).instantiate() if ResourceLoader.exists(W % kind) else Node3D.new()
@@ -121,6 +238,8 @@ func _physics_process(dt):
 		_heron_tick(e, here, dt)
 	for e in squirrels:
 		_squirrel_tick(e, here, dt)
+	for e in rabbits:
+		_rabbit_tick(e, here, dt)
 	for e in butterflies:
 		if e.state == "on":
 			e.t += dt
@@ -151,7 +270,6 @@ func _retarget(here: Vector3):
 		elif e.state != "off":
 			e.state = "off"
 			e.node.visible = false
-	_bird_audio(here)
 	# mallards: river points within 250 m (daytime and night: they sleep on the water), Furman lake if near
 	var spots := []
 	for rp in river_pts:
@@ -214,6 +332,91 @@ func _retarget(here: Vector3):
 		if e.state == "on":
 			e.center = fl[k]
 			_clip(e, "flutter")
+	_retarget_rabbits(h2)
+	_retarget_turtles(h2)
+
+# Swamp rabbits: dawn, dusk and night (sun under 12 deg, or before 9:00), on dry grass 11-14 m off the river centreline
+# (outside the 14 m river ribbon) within 120 m. Once one has run off it stays gone until the player moves on (300 m).
+func _retarget_rabbits(h2: Vector2):
+	var el: float = main.env.sun_elevation() if main.env else 20.0
+	var want: bool = el < 12.0 or main.hour < 9.0
+	var spots := []
+	if want:
+		for i in range(0, river_pts.size(), 3):
+			var rp: Array = river_pts[i]
+			if rp[0].distance_to(h2) < 120.0:
+				spots.append(rp[0] + rp[1].orthogonal() * (12.5 if i % 2 == 0 else -12.5))
+	for k in rabbits.size():
+		var e: Dictionary = rabbits[k]
+		if e.state == "gone":
+			if e.pos.distance_to(h2) > 300.0: e.state = "off"
+			continue
+		if k < spots.size() and e.state == "off":
+			e.pos = spots[(k * 5) % spots.size()]
+			e.state = "sit"
+			e.t = randf() * 3.0
+			e.node.global_position = main.ground(e.pos)
+			e.node.rotation.y = randf() * TAU
+			e.node.visible = true
+		elif (k >= spots.size() or not want) and e.state in ["sit", "hop"]:
+			e.state = "off"
+			e.node.visible = false
+
+func _rabbit_tick(e: Dictionary, here: Vector3, dt: float):
+	if e.state == "off" or e.state == "gone":
+		return
+	e.t += dt
+	var body: Node3D = e.node.get_child(0)
+	if e.state == "sit":  # nibbling: the head dips, the ears twitch
+		body.rotation.x = -0.12 * maxf(0.0, sin(e.t * 2.6))
+		if e.node.global_position.distance_to(here) < 6.0:
+			var away := Vector2(e.node.global_position.x - here.x, e.node.global_position.z - here.z)
+			e.away = away.normalized() if away.length() > 0.01 else Vector2.RIGHT
+			e.state = "hop"
+			e.hops = 0
+			e.t = 0.0
+			e.node.rotation.y = atan2(-e.away.x, -e.away.y)
+			body.rotation.x = 0.0
+	elif e.state == "hop":  # 0.32 s hops of 1.1 m, eight of them, then into the cover
+		var u: float = e.t / 0.32
+		if u >= 1.0:
+			e.t -= 0.32
+			e.hops += 1
+			e.pos += e.away * 1.1
+			u = e.t / 0.32
+			if e.hops >= 8:
+				e.state = "gone"
+				e.node.visible = false
+				rabbits_fled += 1
+				return
+		var xz: Vector2 = e.pos + e.away * 1.1 * u
+		e.node.global_position = main.ground(xz) + Vector3.UP * sin(u * PI) * 0.28
+		body.rotation.x = lerpf(0.35, -0.3, u)
+var rabbits_fled := 0
+
+# Sliders: warm seasons by day, on logs at the river's edge (6 m off the centreline) and on Furman lake, within 150 m.
+func _retarget_turtles(h2: Vector2):
+	var warm: bool = main.env != null and main.env.season != "winter" and main.env.sun_elevation() > 8.0
+	var spots := []
+	if warm:
+		for i in range(1, river_pts.size(), 5):
+			var rp: Array = river_pts[i]
+			if rp[0].distance_to(h2) < 150.0:
+				spots.append([rp[0] + rp[1].orthogonal() * (6.0 if i % 2 == 0 else -6.0), world.terrain.height(rp[0].x, rp[0].y) + 0.1, rp[1]])
+		for lp in lake_pts:
+			if lp[0].distance_to(h2) < 150.0:
+				spots.append([lp[0], lp[1], Vector2.RIGHT])
+	for k in turtles.size():
+		var e: Dictionary = turtles[k]
+		if k < spots.size() and e.state == "off":
+			var s: Array = spots[(k * 3) % spots.size()]
+			e.state = "on"
+			e.node.global_position = Vector3(s[0].x, s[1], s[0].y)
+			e.node.rotation.y = atan2(-s[2].x, -s[2].y)
+			e.node.visible = true
+		elif k >= spots.size() and e.state == "on":
+			e.state = "off"
+			e.node.visible = false
 
 func _perch(i: int) -> Vector3:
 	var tp: Vector2 = world.tree_spots[i]
@@ -250,33 +453,6 @@ func _bird_tick(e: Dictionary, dt: float):
 			e.state = "perch"
 			e.t = randf_range(5.0, 15.0)
 			_clip(e, "perch")
-
-var _bird_calls: Array[AudioStreamPlayer3D] = []
-func _bird_audio(here: Vector3):  # the 4 nearest perched birds carry the bird bed at their own position
-	var audio := get_node_or_null("/root/Audio")
-	if audio == null or not audio.has_method("stream"):
-		return
-	if _bird_calls.is_empty():
-		for i in 4:
-			var pl := AudioStreamPlayer3D.new()
-			pl.unit_size = 6.0
-			pl.volume_db = -14.0
-			pl.bus = "Ambience" if AudioServer.get_bus_index("Ambience") >= 0 else "Master"
-			add_child(pl)
-			_bird_calls.append(pl)
-	var perched := birds.filter(func(b): return b.state == "perch")
-	perched.sort_custom(func(a, b): return a.node.global_position.distance_squared_to(here) < b.node.global_position.distance_squared_to(here))
-	var bed: String = "birds_dawn" if main.hour < 9.5 else "birds_day"
-	for i in _bird_calls.size():
-		var pl := _bird_calls[i]
-		if i < perched.size():
-			pl.global_position = perched[i].node.global_position
-			if not pl.playing:
-				pl.stream = audio.stream(bed)
-				if pl.stream:
-					pl.play(randf() * 5.0)
-		elif pl.playing:
-			pl.stop()
 
 func _heron_tick(e: Dictionary, here: Vector3, dt: float):
 	if e.node == null:
@@ -383,7 +559,8 @@ func _dogs(dt: float):
 func counts() -> Dictionary:
 	var c := {"birds": birds.filter(func(b): return b.state != "off").size(), "mallard": ducks.filter(func(d): return d.state == "on").size(),
 		"heron": herons.filter(func(h): return h.node != null).size(), "squirrel": squirrels.filter(func(s): return s.state != "off").size(),
-		"butterfly": butterflies.filter(func(b): return b.state == "on").size(), "dog": dogs.size()}
+		"butterfly": butterflies.filter(func(b): return b.state == "on").size(), "dog": dogs.size(),
+		"swamp_rabbit": rabbits.filter(func(r): return r.state in ["sit", "hop"]).size(), "turtle": turtles.filter(func(t): return t.state == "on").size()}
 	for k in BIRDS:
 		c[k] = birds.filter(func(b): return b.state != "off" and b.kind == k).size()
 	return c

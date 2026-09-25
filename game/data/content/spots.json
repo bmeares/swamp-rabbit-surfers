@@ -1,0 +1,205 @@
+{
+ "about": "Hidden spots (docs/CHECKPOINT-explore.md): x/z are the TM projection of lat/lon (data/geo/frame.json), validated by tools/check_content.py. above_ground_m bounds the rider height over the terrain (the tower top, the tunnel floor). Reaching one shows a title card once and unlocks its postcard frame.",
+ "default_frame": {
+  "kind": "frame",
+  "id": "postcard_cream",
+  "name": "Postcard Cream",
+  "border": "#F4EAD5",
+  "rule": "#B89A6A",
+  "ink": "#3A2A1A"
+ },
+ "spots": [
+  {
+   "id": "leap_of_faith",
+   "name": "Leap of Faith Overlook",
+   "place": "Cancer Survivors Park",
+   "lat": 34.8407695,
+   "lon": -82.3981698,
+   "x": 270.8,
+   "z": 519.2,
+   "radius_m": 12,
+   "above_ground_m": [
+    -1.5,
+    6.0
+   ],
+   "hint": "A boardwalk over the Reedy, east of Church Street.",
+   "lore": "The boardwalk reaches out over the Reedy here, in a park made for people living with cancer and the ones who sit beside them. The water keeps going, and so do we.",
+   "reward": {
+    "kind": "frame",
+    "id": "survivors_gold",
+    "name": "Survivor's Gold",
+    "border": "#F3E9D2",
+    "rule": "#C99A4B",
+    "ink": "#3A2A1A"
+   }
+  },
+  {
+   "id": "wyche_pavilion",
+   "name": "The Reedy at the Wyche Pavilion",
+   "place": "Falls Park on the Reedy",
+   "lat": 34.8467378,
+   "lon": -82.4018014,
+   "x": -61.4,
+   "z": -142.9,
+   "radius_m": 14,
+   "above_ground_m": [
+    -1.5,
+    6.0
+   ],
+   "hint": "Old brick by the river, upstream of the falls.",
+   "lore": "These brick walls were the Markley carriage works, built beside the river when water still meant work. Now the Reedy just talks to itself below the terrace.",
+   "reward": {
+    "kind": "frame",
+    "id": "carriage_brick",
+    "name": "Carriage Brick",
+    "border": "#8E3B2C",
+    "rule": "#F1DDBF",
+    "ink": "#F6E9D4"
+   }
+  },
+  {
+   "id": "furman_peninsula",
+   "name": "Furman Lake Peninsula",
+   "place": "Furman University",
+   "lat": 34.92782,
+   "lon": -82.439893,
+   "x": -3541.7,
+   "z": -9138.7,
+   "radius_m": 12,
+   "above_ground_m": [
+    -1.5,
+    6.0
+   ],
+   "hint": "Where a tower meets still water, up at Furman.",
+   "lore": "The bell tower stands on a finger of land in Furman Lake, a replica of the 1854 tower from the old downtown campus. At dusk its reflection is steadier than the tower.",
+   "reward": {
+    "kind": "frame",
+    "id": "paladin_purple",
+    "name": "Paladin Purple",
+    "border": "#4B2E6B",
+    "rule": "#E8D9B5",
+    "ink": "#F3EAD8"
+   }
+  },
+  {
+   "id": "paris_summit",
+   "name": "Paris Mountain Summit",
+   "place": "Paris Mountain",
+   "lat": 34.950107,
+   "lon": -82.369349,
+   "x": 2903.0,
+   "z": -11611.0,
+   "radius_m": 40,
+   "above_ground_m": [
+    -1.5,
+    8.0
+   ],
+   "hint": "The highest ground north of the city.",
+   "lore": "From up here the whole city lies folded in the haze, and Main Street turns into a thread of light at dusk. Behind you the Blue Ridge fades out one pale ridge at a time.",
+   "reward": {
+    "kind": "frame",
+    "id": "blue_ridge_haze",
+    "name": "Blue Ridge Haze",
+    "border": "#6F87A6",
+    "rule": "#E9EEF2",
+    "ink": "#F4F6F8"
+   }
+  },
+  {
+   "id": "honor_tower_top",
+   "name": "Top of Honor Tower",
+   "place": "Unity Park",
+   "lat": 34.850921,
+   "lon": -82.413528,
+   "x": -1133.8,
+   "z": -607.0,
+   "radius_m": 9,
+   "above_ground_m": [
+    20.0,
+    60.0
+   ],
+   "hint": "Up high at Unity Park.",
+   "lore": "Unity Park joined the land of two parks that were once kept apart, Meadowbrook and Mayberry. From the top of the tower the meadows, the river and the city read as one place.",
+   "reward": {
+    "kind": "frame",
+    "id": "unity_meadow",
+    "name": "Unity Meadow",
+    "border": "#6E8B4E",
+    "rule": "#F4EBD0",
+    "ink": "#F7F1DE"
+   }
+  },
+  {
+   "id": "springer_tunnel",
+   "name": "Springer Street Tunnel",
+   "place": "Springer Street Tunnel",
+   "lat": 34.838048,
+   "lon": -82.400658,
+   "x": 43.2,
+   "z": 821.2,
+   "radius_m": 7,
+   "above_ground_m": [
+    -1.5,
+    3.2
+   ],
+   "hint": "Beneath a road, south of downtown.",
+   "lore": "Under South Church Street the trail goes quiet, just your footsteps and the hum of the lamps. The cars overhead never know you are here.",
+   "reward": {
+    "kind": "frame",
+    "id": "tunnel_lamp",
+    "name": "Tunnel Lamp",
+    "border": "#2B2420",
+    "rule": "#E7B45A",
+    "ink": "#F1D9A8"
+   }
+  },
+  {
+   "id": "falls_lawn",
+   "name": "The Lawn Under the Bridge",
+   "place": "Falls Park on the Reedy",
+   "lat": 34.845594,
+   "lon": -82.400846,
+   "x": 26.0,
+   "z": -16.0,
+   "radius_m": 9,
+   "above_ground_m": [
+    -1.5,
+    3.0
+   ],
+   "hint": "Look up from the grass in Falls Park.",
+   "lore": "Lie back on the grass and the Liberty Bridge becomes a pale curve across the sky, hung from one side only. The falls do all the talking.",
+   "reward": {
+    "kind": "frame",
+    "id": "reedy_falls",
+    "name": "Reedy Falls",
+    "border": "#3F6D6A",
+    "rule": "#F2E7D0",
+    "ink": "#F5EEDD"
+   }
+  },
+  {
+   "id": "cafe_patio",
+   "name": "Swamp Rabbit Cafe Patio",
+   "place": "Swamp Rabbit Cafe and Grocery",
+   "lat": 34.869673,
+   "lon": -82.421836,
+   "x": -1893.2,
+   "z": -2687.4,
+   "radius_m": 5,
+   "above_ground_m": [
+    -1.5,
+    4.0
+   ],
+   "hint": "Where the trail stops for coffee.",
+   "lore": "The patio fills with riders coming off the trail, helmets on the tables and a bike against every post. Coffee tastes better after a few miles.",
+   "reward": {
+    "kind": "frame",
+    "id": "rabbit_cream",
+    "name": "Rabbit Cream",
+    "border": "#EFE3C8",
+    "rule": "#8A5A3B",
+    "ink": "#3B2717"
+   }
+  }
+ ]
+}

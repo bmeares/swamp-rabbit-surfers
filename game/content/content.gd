@@ -1,6 +1,7 @@
 # v2 content from res://data/content/*.json (docs/CONTENT.md, copied there by tools/osm/osm_to_world.py) and
 # res://data/places.json (Godot x/z for everything with lat/lon): NPCs + dialogue, quests + log (J),
-# restaurants, hammocks, Greenlink buses, BCycle, photo mode (P).
+# restaurants, hammocks, Greenlink buses, BCycle, seats (sit and watch: interact/sit.gd); photo mode is
+# ui/photo_mode.gd (toggle_photo stays as its compat entry).
 # ponytail: runs on the peer that is also the server (offline / host) and edits main.econ for that peer;
 # remote clients get none of this until v2 multiplayer is revived (DESIGN.md: single-player first).
 extends Node3D
@@ -61,6 +62,9 @@ var buff_until := 0.0
 var rental_until := 0.0
 var rented_bike: Node3D
 var sitting := false
+var seat_kind := ""       # "bench" / "patio" / "hammock" while seated (interact/sit.gd watches from it)
+var seat_name := ""       # what the rider sits on, for the sit-and-watch caption
+var _seats := []          # world.seats + landmark `seat*` empties, [position, yaw, what]
 var hammock := {}         # {cloth, near} while resting
 var tree_a = null         # first tree picked for a hammock
 var buses := []           # {node, route, s, pause, next, len}
@@ -657,12 +661,69 @@ func _sign(q: Array, text: String, c: Color, range_m: float):
 # floating_tag) stay out of the view until the player is close and looking at them: alpha = near (full inside
 # 60% of the range, 0 at the range) x facing (0 beyond ~35 deg off the view axis, full within ~18 deg), eased
 # every 0.1 s. Invisible with no player (title vista, loading, stills without a rider in front of a sign).
+# style_tag dresses any Label3D like the menus (ui/menus.gd): Source Sans 3 semibold small caps, cream with a soft
+# warm-brown outline, on a rounded warm-brown backing card (tag_backing.gdshader: billboarded, sized to the text,
+# a thin gold inner edge) that fades with the text. Other systems' labels can call CONTENT.style_tag(l) too.
 const TAG_GROUP := "floating_tag"
+const TAG_SIZE := 40          # font px; world height = px * TAG_PX (0.17 m caps, the old default size, crisper)
+const TAG_PX := 0.0042
+const TAG_PAD := Vector2(0.2, 0.11)   # backing card padding around the text, m
+const MENUS = preload("res://ui/menus.gd")
+const TAG_BACK = preload("res://content/tag_backing.gdshader")
+static var _tag_font: FontVariation
+static var _tag_mat: ShaderMaterial
+static var _tag_quad: QuadMesh
 var _tag_t := 0.0
+
+static func tag_font() -> Font:
+	if _tag_font == null:
+		_tag_font = MENUS._face(MENUS.SOURCE_SANS, {"wght": 620}, 2, {"smcp": 1, "c2sc": 1})  # all small caps, text unchanged
+	return _tag_font
+
+# The theme look for a Label3D (billboarded; cream text, INK outline, backing card). a: starting alpha.
+static func style_tag(l: Label3D, a := 1.0, backing := true, size := TAG_SIZE) -> Label3D:
+	l.font = tag_font()
+	l.font_size = size
+	l.pixel_size = TAG_PX
+	l.outline_size = 9
+	l.modulate = Color(MENUS.TEXT, a)
+	l.outline_modulate = Color(MENUS.INK, a * 0.85)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.line_spacing = 2.0
+	l.render_priority = 2
+	l.outline_render_priority = 1
+	l.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_OFF
+	var old := l.get_node_or_null("Backing")
+	if old:
+		old.free()
+	if backing and l.text.strip_edges() != "":
+		if _tag_mat == null:
+			_tag_mat = ShaderMaterial.new()
+			_tag_mat.shader = TAG_BACK
+			_tag_quad = QuadMesh.new()  # unit quad, sized per instance in the shader
+		var sz := tag_font().get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, -1, size) * TAG_PX
+		var q := MeshInstance3D.new()
+		q.name = "Backing"
+		q.mesh = _tag_quad
+		q.material_override = _tag_mat
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.set_instance_shader_parameter("size", sz + TAG_PAD * 2.0)
+		q.set_instance_shader_parameter("fade", a)
+		q.visibility_range_end = l.visibility_range_end
+		q.extra_cull_margin = 1.0
+		l.add_child(q)
+	return l
+
+static func tag_alpha(l: Label3D, a: float):
+	l.modulate.a = a
+	l.outline_modulate.a = a * 0.85
+	var b := l.get_node_or_null("Backing") as GeometryInstance3D
+	if b:
+		b.set_instance_shader_parameter("fade", a)
+
 static func floating_tag(l: Label3D, r: float) -> Label3D:
 	l.visibility_range_end = r
-	l.modulate.a = 0.0
-	l.outline_modulate.a = 0.0
+	style_tag(l, 0.0)
 	l.no_depth_test = false
 	l.set_meta("tag_r", r)
 	l.add_to_group(TAG_GROUP)
@@ -690,9 +751,7 @@ func _fade_tags(dt: float):
 			want = (1.0 - smoothstep(r * 0.6, r, d)) * smoothstep(0.82, 0.95, fw.dot(to / d))
 		if want == 0.0 and l.modulate.a == 0.0:
 			continue
-		var a := move_toward(l.modulate.a, want, 0.34)
-		l.modulate.a = a
-		l.outline_modulate.a = a
+		tag_alpha(l, move_toward(l.modulate.a, want, 0.34))
 
 func near_restaurant(pos: Vector3) -> String:
 	for rid in places.restaurants:
@@ -802,6 +861,31 @@ func tree_use(p: Node3D) -> bool:
 		tree_a = t
 	return true
 
+# Everything sittable: world.seats (benches, picnic tables, park and porch swings: world_builder SEAT_MARKS) plus the
+# `seat*` empties of placed landmarks (world.anchors, e.g. Sirrine Stadium's home and away seats). Trailhead kiosks
+# carry only a read_point (no bench) in the Codex catalog.
+func seats() -> Array:
+	var wb: Node3D = main.get_node("World")
+	if _seats.size() < wb.seats.size():
+		_seats.clear()
+		for seat in wb.seats:
+			_seats.append([seat[0], seat[1], "bench"])
+		for id in wb.anchors:
+			for k in wb.anchors[id]:
+				if String(k).begins_with("seat"):
+					var yaw: float = main.lmx[id].basis.get_euler().y if main.lmx.has(id) else 0.0
+					_seats.append([wb.anchors[id][k], yaw, _name(id)])
+	return _seats
+
+# Up from any seat (bench, patio, hammock): interact/sit.gd calls this on any key; F comes here through use().
+func stand_up(p: Node3D):
+	if not hammock.is_empty():
+		get_up(p)
+	sitting = false
+	seat_kind = ""
+	p.parked = false
+	p.hold_clip = ""
+
 func hang(p: Node3D, a: Vector2, b: Vector2, text: String):
 	# Codex hammock.glb: spans local X, attach_a/b at (-+2, 1.1, 0), origin = lowest cloth point. Root 0.65 m up
 	# (anchors at 1.75 m on the trunks), X scaled to the pair distance / 4, rider root at local (0, -0.29, 0)
@@ -828,6 +912,8 @@ func hang(p: Node3D, a: Vector2, b: Vector2, text: String):
 	p.hold_clip = "lie"
 	p.stamina = 1.0
 	hammock = {"cloth": cloth}
+	seat_kind = "hammock"
+	seat_name = "hammock"
 	if main.env: main.env.advance(1.0)  # content respawns NPCs on the hour change; past midnight it is tomorrow
 	else: main.hour = fmod(main.hour + 1.0, 24.0)
 	var t := tip()
@@ -837,6 +923,7 @@ func hang(p: Node3D, a: Vector2, b: Vector2, text: String):
 func get_up(p: Node3D):
 	hammock.cloth.queue_free()
 	hammock = {}
+	seat_kind = ""
 	p.parked = false
 	p.hold_clip = ""
 	p.global_position += Vector3(1.5, 0.8, 0)
@@ -984,24 +1071,23 @@ func alight(p: Node3D):
 	riding = null
 	main.msg = "Off the bus."
 
-# --- photo mode ------------------------------------------------------------------------------
+# --- photo mode (ui/photo_mode.gd; this is the compat entry events / checks use) ----------------------------
 
-func toggle_photo(p: Node3D):
-	if photo_cam == null:
-		photo_cam = Camera3D.new()
-		add_child(photo_cam)
-		photo_cam.global_position = p.global_position + Vector3(0, 2.0, 6.0)
-		photo_cam.look_at(p.global_position + Vector3.UP)
-		photo_cam.make_current()
-		p.parked = true
-		_hud(false)
+func _photo() -> Node:
+	var ix := get_node_or_null("/root/Interact")
+	return ix.explore.photo if ix and ix.get("explore") and ix.explore.photo else null
+
+# First call: into photo mode. Second: a legacy snapshot to user://photos (quests, events and the shutter sound count
+# `photos`), then out with the HUD back at once. The P key goes straight to photo mode, where Enter saves a postcard.
+func toggle_photo(_p: Node3D):
+	var ph := _photo()
+	if ph == null:
+		return
+	if not ph.active:
+		ph.enter()
 	else:
 		await snap()
-		photo_cam.queue_free()
-		photo_cam = null
-		p.parked = false
-		if p.cam: p.cam.make_current()
-		_hud(true)
+		ph.exit(true)
 
 func _hud(on: bool):
 	for c in main.get_children():
@@ -1052,6 +1138,8 @@ func _slide_tick(p: Node3D, dt: float):
 func use(p: Node3D) -> bool:
 	if talk.visible or menu.visible:
 		return true
+	if _photo() and _photo().active:
+		return true  # F does nothing in photo mode
 	if riding:
 		if riding.pause > 0.0: alight(p)
 		else:
@@ -1075,19 +1163,20 @@ func use(p: Node3D) -> bool:
 				main.msg = "%s: %s" % [wb.counters[i][0], line]
 			return true
 	if sitting:  # get up from a bench / picnic seat
-		sitting = false
-		p.parked = false
-		p.hold_clip = ""
+		stand_up(p)
 		return true
-	for seat in wb.seats:
+	for seat in seats():
 		if seat[0].distance_to(p.global_position) < 1.3:
 			sitting = true
+			seat_kind = "bench"
+			seat_name = seat[2]
 			p.parked = true
 			p.hold_clip = "sit"
+			p.velocity = Vector3.ZERO
 			p.global_position = seat[0] + Vector3.DOWN * 0.58  # rider hip on the seat marker
 			p.rotation.y = seat[1]
 			p.regen_mult = maxf(p.regen_mult, 2.0)
-			main.msg = "Sitting. F to get up."
+			main.msg = "Sitting. Stay a while; any key to get up."
 			return true
 	for id in VISITS:  # museum visits / library book return: once per game day each
 		var at: Vector3 = main.anchor(id, VISITS[id][0], Vector3.INF)
@@ -1122,13 +1211,14 @@ func use(p: Node3D) -> bool:
 	var patio: Vector3 = main.anchor("swamp_rabbit_cafe", "patio", Vector3.INF)
 	if patio != Vector3.INF and p.global_position.distance_to(patio) < 2.5 or p.hold_clip == "sit" and not riding:
 		if p.hold_clip == "sit":
-			p.parked = false
-			p.hold_clip = ""
+			stand_up(p)
 		else:
 			p.parked = true
 			p.hold_clip = "sit"
+			seat_kind = "patio"
+			seat_name = "patio"
 			p.regen_mult = maxf(p.regen_mult, 3.0)
-			main.msg = "Resting on the Cafe patio. F to get up."
+			main.msg = "Resting on the Cafe patio. Any key to get up."
 		return true
 	var rid := near_restaurant(p.global_position)
 	if rid != "":
@@ -1156,13 +1246,10 @@ func _physics_process(dt):
 	if int(main.hour) != _slot_hour:  # schedules change on the hour
 		_slot_hour = int(main.hour)
 		spawn_npcs()
-		if _slot_hour == 12 and main.me():  # noon bells from the nearby churches' `bell` empties
-			var audio := get_node_or_null("/root/Audio")
+		if _slot_hour == 12 and main.me():  # noon: the bells within 800 m are counted; audio.gd rings the nearest church itself
 			for b in main.get_node("World").bells:
 				if b.distance_to(main.me().global_position) < 800.0:
 					bells_rung += 1
-					if audio:
-						audio.play_event("church_bell_noon", b)
 	var p: Node3D = main.me()
 	if p == null:
 		return
@@ -1179,13 +1266,6 @@ func _physics_process(dt):
 		var o: Vector3 = hammock.cloth.global_position
 		p.cam.global_position = o + Vector3(sin(main.clock * 0.1) * 6, 3, cos(main.clock * 0.1) * 6)
 		p.cam.look_at(o)
-	if photo_cam:
-		var orbit: float = Input.get_axis("move_left", "move_right") * dt
-		var zoom: float = Input.get_axis("move_forward", "move_back") * 4.0 * dt
-		var off := photo_cam.global_position - p.global_position
-		off = off.rotated(Vector3.UP, orbit) * (1.0 + zoom * 0.2)
-		photo_cam.global_position = p.global_position + off.limit_length(15.0)
-		photo_cam.look_at(p.global_position + Vector3.UP)
 	if buff_until > 0.0 and main.clock > buff_until:
 		p.speed_mult = 1.0
 		p.regen_mult = 1.0
@@ -1308,5 +1388,3 @@ func _process(_dt):
 		log_panel.visible = not log_panel.visible
 	if log_panel.visible:
 		log_panel.text = quest_log()
-	if Input.is_action_just_pressed("photo"):
-		toggle_photo(p)

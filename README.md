@@ -25,7 +25,10 @@ along the Swamp Rabbit Trail, earn Rabbit Bucks in mini-games at real landmarks,
 | Map: click anywhere or search a landmark to fast travel (not during mini-games) | M | Back | Map button |
 | Plane at the KGMU apron: F to get in/out; throttle W/S, pitch Up/Down, roll A/D, yaw Q/E, gear G | | RT/LT, right stick, left stick, LB/RB, B | |
 | Talk to an NPC, restaurant menu, board / leave a bus, rent a BCycle, hammock (F at two trees 3-6 m apart or a hammock spot) | F | X / Square | Use button |
-| Quest log (J) / photo mode (P: HUD off, orbit with A/D, W/S zoom; P again saves to user://photos/) | J / P | D-pad up / R3 | - |
+| Quest log | J | D-pad up | - |
+| Photo mode: the world eases to a stop and the HUD hides; orbit A/D, tilt W/S, Shift + W/S dolly, zoom Z/X or wheel (40-70 mm), grade V (Natural / Warm film / Dusk), frame N, thirds grid H, Enter saves a captioned postcard to user://postcards/, P leaves | P, then keys shown on screen | R3; left stick, LB/RB, D-pad right/left, Y, RT | - |
+| Sit and watch: F on a bench, picnic table, swing, porch swing, landmark seat or the Cafe patio (or rest in a hammock); after 3 s the day runs at 60x; any key stands up | F | X / Square | Use button |
+| Journal (wildlife seen, hidden spots found) and Postcards: links under "Paused" | Esc | Start | - |
 | Debug: advance the clock one hour (default 18:30, or `-- --hour=H`) | F2 | - | - |
 | Switch wheels (owned only; all in debug builds; `jetpack` once in save.owned) | Tab | Y / Triangle | Mode button |
 | Use: statue photo, trishaw passenger, fast travel at a trail sign or landmark | F | X / Square | Use button |
@@ -49,6 +52,8 @@ Look at these in order; each is about a minute.
 7. **A bus ride.** Wait at a Greenlink stop (colored signs), F when the bus stops, F again to get off at the next stop.
 
 Also worth a look: talk to residents (F), the quest log (J), a Cafe meal, a hammock between two trees, photo mode (P), a museum visit (F at the entrance, 25 bucks a day), the library book return (10 bucks a day), Fluor Field at night from the Main St gate pin, and the KGMU hangars (a spare plane waits in one).
+
+**Small rewards for looking (about five minutes).** *Photo mode:* press P on the Liberty Bridge at golden hour: the falls and the crowd slow to a stop, the HUD goes; orbit, zoom to 70 mm, try Warm film and Dusk (V), turn on the thirds grid (H) and press Enter: the frame, the Fraunces caption ("Liberty Bridge", the date, season and time) and the postmark print into the PNG for one frame (user://postcards/). *Sit and watch:* F on a Falls Park bench and let go of the keys: after 3 s the camera sits low over your shoulder, the sun runs down at 60x, shadows swing, the lamps and windows come on, the music and ambience dip, "Sitting at Falls Park, 6:42 pm" in the corner; touch any key to get up. *Journal:* stand by the Reedy and watch a mallard, a heron or a squirrel for a moment (within 8 m, 1.5 s): "New in your journal" and a stamp in Esc -> Journal (11 species, including dusk swamp rabbits above the banks and sliders basking on logs). *Hidden spots:* the Leap of Faith Overlook in Cancer Survivors Park, the Reedy at the Wyche Pavilion, the Furman Lake peninsula, the Paris Mountain summit, the top of Honor Tower, the Springer St tunnel floor, the lawn under the Liberty Bridge and the Swamp Rabbit Cafe patio each show a quiet title card once and unlock a postcard frame; the Journal counts them ("found 3 / 8") and Postcards shows your saved cards.
 
 **Living city, water, air, the calendar and friends (about ten minutes).** *Crowds:* ride the trail from Unity Park toward Falls Park on a weekend morning or at golden hour (Esc -> time): walkers, joggers, skaters, dog walkers, strollers and trishaws share the trail, cyclists ring and call "On your left!", everyone files through the bollard gates at road crossings and waits at the curb; downtown has sidewalk pedestrians, patio diners and the free Greenlink trolley (F at a stop), and C (D-pad down) or the map's "Call a Bike Taxi" button brings a pedicab (you ride seated on its bench). At night the trail empties. *Trail features:* the SRT truss bridges over the Reedy and its creeks, the trailhead kiosks (F opens the map zoomed on "You are here"), the adaptive sports pavilion by the Roger C. Peace center with three spare trishaws in its bays, and the flat-lintel Springer St tunnel under South Church St's grassy road embankment, on a trail spur from the SRT at Church St (lit inside, a stash in the middle; walkers use it too). *Swimming:* walk into the Falls Park lower pool, a Reedy reach, Furman Lake or Lake Placid: strokes, a stamina bar, climb out at a bank; the current pushes you back from the lip of the falls. *Gliding:* jump from the Honor Tower deck, the Liberty Bridge mast base or the Paris Mountain summit (or press G falling more than 6 m) and soar over downtown: A/D bank, W dives, S brakes, thermals over parks lift you. *Events:* the calendar runs on real dates: Tuesday-Sunday evenings April-September are Greenville Drive game nights at Fluor Field (Fly Ball, fireworks from the Liberty Bridge on Fridays), Saturday mornings May-October close Main St for the Saturday Market, then Artisphere (May), Jazz Fest (June), Fall for Greenville (October), Ice on Main, the Christmas parade and the Liberty Bridge lights (December); each pays for showing up and has its own small activities. *Weather:* rain darkens and glosses the roads, fog rolls in on some mornings, winter can bring a light snow dusting on trees and grass. *Co-op:* title -> Co-op -> Host co-op (up to 8 riders) shows a six-letter join code; a friend types it (or your IP) and Joins. Time, season, weather, crowds and events are the host's; T types a chat line, 1-5 send quick phrases, F next to a friend's trishaw hops into its passenger seat, and quick phrase 3 starts a race; a Unity Park trishaw ride's passenger sits on the driver's trishaw for everyone.
 
@@ -84,21 +89,39 @@ Also worth a look: talk to residents (F), the quest log (J), a Cafe meal, a hamm
 
 ## Audio
 
-Effects and ambience are synthesized in-repo; the music is played offline on real CC0 sampled instruments
-(nylon guitar, upright piano, ukulele, glockenspiel, organ/bowed-vibes pad: `tools/audio/sampler.py`, sources in
-docs/ATTRIBUTION.md, fetched by `tools/audio/fetch_samples.sh`). `tools/audio/render_all.sh` runs `tools/audio/synth.py`
-(seeded numpy synthesis -> 59 OGG files in `game/assets/v2/audio/`, 48 kHz, beds stereo, point sources mono,
-peaks -3 dBFS, ~2 min) and `tools/audio/check_audio.py` (existence, duration, peak, seamless loop table).
-`python3 tools/audio/synth.py birds_dawn` re-renders one sound.
+The soundscape is meant to be quiet (Bennett, 2026-09-25: "peaceful and nature-focused", Firewatch as the
+reference): wind in the leaves is the default bed (about -34 LUFS), water only near the Reedy (60 m) and the falls
+(150 m), birds as occasional single calls, no traffic, horns or engines. The water beds and the default wind are CC0
+field recordings (`tools/audio/fetch_field.sh`, credits in docs/ATTRIBUTION.md); the other beds and all effects are
+synthesized (`tools/audio/synth.py`, seeded numpy, 48 kHz OGG in `game/assets/v2/audio/`); the music is played
+offline on CC0 sampled instruments (`tools/audio/music_synth.py`, `fetch_samples.sh`). Levels come from targets in
+`tools/audio/mix.json`: each tool measures its file and writes `gain_db` into `game/assets/v2/audio/manifest.json`,
+which audio.gd applies. `tools/audio/render_all.sh` rebuilds everything; `python3 tools/audio/synth.py crickets_night`
+re-renders one sound; `tools/audio/check_audio.py` checks loudness, peaks, loop seams, ringing tones and crackle.
 
-- Autoload `Audio` (`game/audio/audio.gd`), buses from `game/audio/default_bus_layout.tres`: Master > Ambience,
-  SFX, Vehicle, UI, Music (empty until a music direction is chosen), plus Tunnel (reverb): SFX and Vehicle
-  send to it inside the Springer St tunnel and under bridge decks.
-- Ambience crossfades (~4 s) by time and season: dawn 05:30-08:00 birds; day birds + light wind; dusk
-  cicadas (summer), leaves (fall); night crickets, spring peepers (spring). By place: the Reedy falls (near/far
-  by distance), river reaches, the downtown city hum (day/night), wind above 450 m on Paris Mountain. Point
-  sources at the Unity Park playground and splash pad, the splash pad jets, the Saturday Market, the Greenlink
-  buses (engine, doors), and church bells at 12:00 from the nearest churches and bell towers.
+**Your own recordings.** Record 1-3 minutes holding the phone still (no talking, no wind on the mic; airplane mode),
+copy the file over and run `python3 tools/audio/import_field.py <file> --as <bed>`, then
+`godot --headless --path game --import`. It drops the first and last second, trims silence, high-passes rumble,
+picks the steadiest 60 s (skipping a passing car or a voice), crossfades it into a seamless loop, normalises the
+loudness, writes the OGG, its manifest entry (so it plays at the mix level) and your credit in docs/ATTRIBUTION.md.
+Beds that fit: the falls from the Liberty Bridge or the rocks below it -> `river_falls_near`; the trail at dusk ->
+`trail_dusk` (plays at dusk away from downtown); a trolley stop on Main St -> `trolley_stop` (within 40 m of each
+stop); downtown at noon -> `city_hum_day`; the river bank -> `river_reach`; a breeze under trees -> `wind_light`.
+Several files of the same place (`import_field.py a.m4a b.m4a --as river_falls_near`) are layered for a fuller bed;
+`--start 12` picks the window yourself; synth.py and fetch_field.sh never overwrite your recording.
+
+- Autoload `Audio` (`game/audio/audio.gd`), buses from `game/audio/default_bus_layout.tres`: Master (hard limiter
+  at -1 dB) > Tunnel (reverb: SFX and Vehicle send to it inside the Springer St tunnel and under bridge decks),
+  Ambience > Water (low-pass that closes with distance from the water), SFX, Vehicle, UI, Music.
+- Ambience crossfades (~4 s), at most 5 beds at once: wind in the leaves all day (quieter downtown); dusk cicadas
+  (summer), dry leaves (fall); night crickets (summer, fall), spring peepers (spring); the falls (plunge pool
+  inside 70 m, the far roar to 150 m), the river within 60 m of its banks, a faint downtown air (day/night), wind
+  above 450 m on Paris Mountain, light rain. Birds: single calls from the nearest perched birds (wildlife.gd:
+  cardinal, blue jay, mockingbird; plus wren, robin, chickadee, titmouse, dove), each every 15-30 s by day and
+  10-20 s in the dawn chorus 05:30-07:30, at most 3 birds and 3 calls per 10 s, none at night. Point sources at
+  the Unity Park playground and splash pad, the fountain jets and the Saturday Market (only within earshot);
+  Greenlink buses and the trolley roll softly when moving within 80 m (electric: quiet at the stops), the
+  trolley rings its bell as it pulls away; one noon peal from the nearest church or bell tower.
 - Rider: pedal/chain pitched by cadence, freehub clicks when coasting, tires by surface (boards on bridges
   and decks, brick on Main St, mulch/grass off-road, else asphalt), breathing that goes hard when sprinting or
   low on stamina, footsteps by surface, jetpack thrust, propeller pitched by throttle, touchdown thump.

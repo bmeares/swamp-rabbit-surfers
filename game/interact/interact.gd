@@ -5,6 +5,8 @@
 #   glide.gd   paraglider launch / glide / land
 #   loop.gd    Three Parks Loop wayfinding (Unity -> Falls -> Cleveland), route line, HUD, signs
 #   touch.gd   F on a tree trunk shakes it (leaves/blossoms, squirrel, acorn/pecan once a day)
+# and explore.gd (photo mode, sit and watch, the wildlife journal, hidden spots), which runs headless too and binds
+# itself (it is not gated by `enabled`).
 # It never edits player.gd / main.gd: it drives the rider through `parked` + `hold_clip` (the hammock
 # contract), adds its own nodes under the rider/world, and swaps the foliage shader on world.foliage_mats.
 # Check: tools/check_interact.gd
@@ -20,6 +22,7 @@ var swim: Node
 var glide: Node
 var loop: Node
 var touch: Node
+var explore: Node
 var hud := Label.new()
 var _ui := CanvasLayer.new()
 
@@ -37,6 +40,8 @@ func _ready():
 		n.set("ix", self)
 		set(k, n)
 		add_child(n)
+	explore = load("res://interact/explore.gd").new()
+	add_child(explore)
 	field.register_globals()  # before any foliage material using foliage_wind_disturb compiles
 	_ui.layer = 5
 	add_child(_ui)

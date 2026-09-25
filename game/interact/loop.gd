@@ -184,9 +184,11 @@ func _sign(at: Vector2, front: Vector2, text: String) -> Node3D:
 	l.position = Vector3(0, 1.79, -0.2)  # Codex trail_sign `front` empty
 	l.rotation.y = PI                     # Label3D reads along +Z; face -Z
 	l.pixel_size = 0.0035
+	l.font = preload("res://content/content.gd").tag_font()  # printed on the sign face: small caps, no backing card
 	l.font_size = 48
-	l.outline_size = 8
-	l.modulate = Color(1.0, 0.97, 0.88)
+	l.outline_size = 6
+	l.modulate = Color(0.97, 0.92, 0.83)
+	l.outline_modulate = Color(0.07, 0.045, 0.03, 0.8)
 	l.visibility_range_end = 60.0
 	n.add_child(l)
 	return n

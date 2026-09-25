@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate data/npc, data/activities (incl. parks) and data/neighborhoods JSON. Prints problems, then ALL OK or N PROBLEMS (exit 1)."""
+"""Validate data/npc, data/activities (incl. parks), data/neighborhoods and game/data/content/spots.json. Prints problems, then ALL OK or N PROBLEMS (exit 1)."""
 import json, re, sys
 from pathlib import Path
 
@@ -176,7 +176,40 @@ for d in rides["pedicab"]["drivers"]:
     if d["npc"] not in N or len(d["pickup"]) != 3 or len(d["dropoff"]) != 3: bad(f"rides: driver {d['npc']}")
 if rides["trolley"]["npc"] not in N or not all(rides["trolley"][k] for k in ("boarding", "stop_calls", "alighting")): bad("rides: trolley")
 
-counts = dict(npcs=len(N), dialogue=len(dlg), quests=len(Q), restaurants=len(RS), hammocks=len(H), tips=len(T), neighborhoods=len(hoods), parks=len(pk["parks"]), lore=len(lore["cards"]), events=len(ev))
+# hidden spots (game/data/content/spots.json, interact/spots.gd): 8 real places, x/z = the TM projection of lat/lon
+# (data/geo/frame.json), a radius, a height band, a hint, two sentences of lore, a postcard frame reward.
+spots = J("game/data/content/spots.json")
+HEX = re.compile(r"#[0-9A-Fa-f]{6}")
+def frame_ok(f, w):
+    if f.get("kind") != "frame" or not re.fullmatch(r"[a-z0-9_]+", f.get("id", "")) or not f.get("name"): bad(f"{w}: frame kind/id/name")
+    for k in ("border", "rule", "ink"):
+        if not HEX.fullmatch(str(f.get(k, ""))): bad(f"{w}: frame {k} {f.get(k)} not #rrggbb")
+frame_ok(spots["default_frame"], "spots default_frame")
+try:
+    from pyproj import Transformer
+    fr = J("data/geo/frame.json")
+    _tm = Transformer.from_crs("EPSG:4326", fr["projection"], always_xy=True)
+    proj, tol = (lambda lat, lon: (lambda e, n: (e, -n))(*_tm.transform(lon, lat))), 1.0
+except ImportError:  # the approx formula from frame.json: up to ~54 m off at the corners, a few m downtown
+    import math
+    proj, tol = (lambda lat, lon: ((lon + 82.40113) * 111320 * math.cos(math.radians(34.84545)), -(lat - 34.84545) * 110574)), 60.0
+SI = ids(spots["spots"], "spot")
+if len(SI) != 8: bad(f"spots: {len(SI)} (want 8)")
+if len({s["reward"]["id"] for s in spots["spots"]} | {spots["default_frame"]["id"]}) != 9: bad("spots: frame ids must be unique")
+for s in spots["spots"]:
+    w = f"spot {s['id']}"
+    if not (34.78 <= s["lat"] <= 34.98 and -82.50 <= s["lon"] <= -82.30): bad(f"{w}: {s['lat']},{s['lon']} outside bounds")
+    x, z = proj(s["lat"], s["lon"])
+    if abs(x - s["x"]) > tol or abs(z - s["z"]) > tol: bad(f"{w}: x/z {s['x']},{s['z']} != projected {x:.1f},{z:.1f}")
+    if not 3 <= s["radius_m"] <= 60: bad(f"{w}: radius_m {s['radius_m']}")
+    lo, hi = s["above_ground_m"]
+    if not (-5 <= lo < hi <= 80): bad(f"{w}: above_ground_m {s['above_ground_m']}")
+    if not s["name"] or not s["place"] or not s["hint"]: bad(f"{w}: name/place/hint")
+    if len(re.findall(r"[.!?](?:\s|$)", s["lore"].strip())) != 2: bad(f"{w}: lore must be two sentences")
+    if len(s["lore"].split()) > 50: bad(f"{w}: lore over 50 words")
+    frame_ok(s["reward"], w)
+
+counts = dict(npcs=len(N), dialogue=len(dlg), quests=len(Q), restaurants=len(RS), hammocks=len(H), tips=len(T), neighborhoods=len(hoods), parks=len(pk["parks"]), lore=len(lore["cards"]), events=len(ev), spots=len(SI))
 for k, want in dict(npcs=47, quests=26, hammocks=12, tips=40).items():  # 47: 40 residents + 6 pedicab + trolley; 26: + q_pocket_parks (Park Finder)
     if counts[k] != want: bad(f"{k}: {counts[k]} (want {want})")
 print(*BAD, sep="\n") if BAD else None
