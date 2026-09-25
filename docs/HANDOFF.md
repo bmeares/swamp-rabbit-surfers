@@ -31,7 +31,7 @@ Mailbox topic `game-v2-unreal` (agents `fable`, `codex`), 115 Codex messages, my
 ## Rules that bit us
 - Never resume a huge-context agent for a small task (the core agent at ~950k tokens burned 5% of a session per short round). Spawn fresh with a checkpoint.
 - Don't run `tools/check_all.sh` while an agent edits `game/`; spurious timeouts.
-- Every headless Godot run needs its own user data dir (`XDG_DATA_HOME=$(mktemp -d /tmp/srs-data.XXXXXX)`), otherwise concurrent agents overwrite each other's `save.json` in the shared app_userdata folder. check_all.sh sets it for a suite run; agents running single checks must set it themselves. The orchestrator gives each concurrent agent an explicit file ownership list and a distinct data dir.
+- Every headless Godot run needs its own user data dir (`XDG_DATA_HOME=$(mktemp -d /tmp/srs-data.XXXXXX)`), otherwise concurrent agents overwrite each other's `save.json` in the shared app_userdata folder. check_all.sh sets it for a suite run; agents running single checks must set it themselves. The orchestrator gives each concurrent agent an explicit file ownership list and a distinct data dir. Agents sharing the checkout must keep it parseable between saves (`godot --headless --path game --quit` with 0 script errors), because one broken file aborts every other agent's checks; long refactors happen in a copy and land whole. The Mac Mini is a shared render box behind `mkdir /tmp/srs-mac.lock`; only one Godot process fits in its 8 GB.
 - Acceptance bar: complete and convincing; send thin work back with a concrete list (Bennett: nothing is "sparse but acceptable").
 - Reference beats my notes (Springer tunnel is flat-lintel; Paris Mountain fire tower is a ruin; Rusty is corten).
 
