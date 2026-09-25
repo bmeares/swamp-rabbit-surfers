@@ -231,14 +231,19 @@ func _scrim() -> TextureRect:
 	return r
 
 func _version() -> Label:
-	var l := _label("Version %s" % ProjectSettings.get_setting("application/config/version", "2"))
+	var ver: String = ProjectSettings.get_setting("application/config/version", "")  # built-in setting: "" when unset, never the fallback
+	var l := _label("Version %s" % (ver if ver else "2"))
 	l.name = "Version"
 	l.add_theme_font_size_override("font_size", 12)
 	l.add_theme_color_override("font_color", Color(TEXT, 0.6))
-	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT  # a fixed right-aligned strip: sized before the theme applies, a
+	l.anchor_left = 1.0                                    # grown-from-preset label cut the number off
+	l.anchor_right = 1.0
+	l.anchor_top = 1.0
+	l.anchor_bottom = 1.0
+	l.offset_left = -360
 	l.offset_right = -32
+	l.offset_top = -44
 	l.offset_bottom = -22
 	return l
 
@@ -541,6 +546,14 @@ func show_loading() -> Control:
 	tip.theme_type_variation = "Tip"
 	c.add_child(tip)
 	add_child(c)
+	# main.gd shows this for two frames and then builds the world with the main thread blocked (~30 s). On a
+	# fullscreen launch the window is still resizing in those frames and every resize clears the back buffer,
+	# so the screen stayed black for the whole build. Present a frame at the current size on every
+	# process_frame while this is up: connected before main.gd awaits, it runs just before the build starts.
+	if DisplayServer.get_name() != "headless":
+		var present := func(): if is_instance_valid(c) and c.is_inside_tree(): RenderingServer.force_draw(true)
+		get_tree().process_frame.connect(present)
+		c.tree_exiting.connect(func(): get_tree().process_frame.disconnect(present))
 	return c
 
 func _process(dt):
