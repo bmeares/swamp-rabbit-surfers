@@ -3,6 +3,9 @@
 # economy/flyball run with --fixed-fps 60: game time (physics clock) runs uncapped, ~100x real time.
 # Summary: one "== name: PASS/FAIL" line per check.
 cd "$(dirname "$0")/.." || exit 1
+# One user data dir per suite run (saves, co-op files): concurrent runs must not share user://. Every godot process
+# the checks spawn (check_net's server / clients, first_five's co-op friend) inherits it.
+export XDG_DATA_HOME="${SRS_DATA_HOME:-$(mktemp -d /tmp/srs-data.XXXXXX)}"
 run() {
 	name=$1; shift
 	out=$("$@" 2>&1); rc=$?
@@ -21,6 +24,7 @@ run env g -s ../tools/check_env.gd
 run terrain g -s ../tools/check_terrain.gd
 run assets tools/check_assets.sh
 run world g -s ../tools/check_world.gd
+run world_mobile g -s ../tools/check_world.gd -- --mobile  # the mobile tier's memory budget (docs/CHECKPOINT-memory.md)
 run player g -s ../tools/check_player.gd
 run movement g --fixed-fps 60 -s ../tools/check_movement.gd
 run rider g -s ../tools/check_rider.gd

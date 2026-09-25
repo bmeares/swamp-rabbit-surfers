@@ -38,8 +38,16 @@ const CELLS = {"buildings": 256.0, "mills": 256.0, "houses": 256.0, "trees": 128
 #   8-12 m keep full detail inside ~1.4 km at 4 px).
 # With Codex's _lod1.glb + _impostor files (round D): LOD0 to `full`, LOD1 to `young`, impostor beyond.
 # Round N: High LOD1 -> impostor at 190 m (was 220): foliage 2.18M -> 1.88M, combined with the rest under 4M.
-const TIERS = {"High": {"full": 80.0, "young": 190.0, "fade": 450.0, "margin": 100.0, "ground": 100.0, "gmargin": 30.0},
-	"Low": {"full": 50.0, "young": 130.0, "fade": 250.0, "margin": 50.0, "ground": 60.0, "gmargin": 20.0}}
+# Streaming (memory, docs/CHECKPOINT-memory.md): tiles whose square is within `stream` m of the camera are built,
+# freed beyond stream + `hyst`; `terrain` = Terrain3D region radius (coarse far field beyond; High covers the title
+# camera's 4 km far plane); glb nodes (landmarks, KGMU, churches, signs, markers) load within the farthest draw
+# distance of their meshes + `hyst`. High's 1200 m covers every tile-content range (900 m); Low / mobile keeps
+# 600 m of city (its buildings / props already end at 540 m) and draws textures at <= 1024 px (_mob).
+const TIERS = {"High": {"full": 80.0, "young": 190.0, "fade": 450.0, "margin": 100.0, "ground": 100.0, "gmargin": 30.0,
+		"stream": 1200.0, "hyst": 200.0, "terrain": 4000.0},
+	"Low": {"full": 50.0, "young": 130.0, "fade": 250.0, "margin": 50.0, "ground": 60.0, "gmargin": 20.0,
+		"stream": 600.0, "hyst": 150.0, "terrain": 1600.0}}
+const STREAM_NEAR := 300.0  # tiles this close build at once (teleports); farther ones a few per frame
 # Seasonal foliage tint until Codex's seasonal variants: [tint, mix, desaturate, thin] per species.
 const DECIDUOUS = ["red_maple", "willow_oak", "crepe_myrtle", "dogwood"]
 const SEASON_TINT = {
@@ -117,8 +125,29 @@ var bld_grid := {}   # Vector2i -> [PackedVector2Array] building footprints
 var bld_spots := PackedVector2Array()  # one point 2 m outside each footprint (delivery targets)
 var rng := RandomNumberGenerator.new()
 var sts := {}          # "kind|x|y" -> [SurfaceTool, Color, vcol, kind, tile]
-var tiles := {}        # Vector2i -> Node3D
+var tiles := {}        # Vector2i -> Node3D (built tiles only)
 var tile_bodies := {}  # Vector2i -> StaticBody3D; in the tree only near a rider
+var _later := {}       # Vector2i -> Array[Callable]: everything a tile's nodes are (re)built from
+var _built := {}       # Vector2i -> true while the tile's nodes exist
+var force_quality := ""  # checks: "Low" = the mobile tier (tools/check_world.gd -- --mobile)
+var stream_focus := Vector2.ZERO  # first build around here (the title vista at the Liberty Bridge); then the camera
+var _stream_t := 0.0
+var _passes := []      # ribbon / polygon passes: [kind, lines or polys, width, up, color, shift] (replayed per tile)
+var _bspecs := {}      # Vector2i -> [PackedVector2Array footprint, height, wall color, window seed] boxes of that tile
+var _bcol := {}        # Vector2i -> the tile's current wall color (SurfaceTool.set_color semantics)
+var _cols := {}        # Vector2i -> [shape, Transform3D, ...] colliders of that tile
+var _specs := []       # _multimesh calls: [name, glb, category, vis, card, card material, customs, pick, transforms]
+var _mms := {}         # Vector2i -> [spec index, cell, PackedInt32Array instance indices, ...] MultiMeshes of that tile
+var _shapes := {}      # shared BoxShape3D / CylinderShape3D by size
+var _mm_src := {}      # "path|pick|card" -> [mesh, mesh transform, wind material or null]
+var _mm_use := {}      # _mm_src key / emissive prefix -> live MultiMeshes using it (kit / prop assets drop at 0)
+var _em_rules := []    # [MultiMesh name prefix, emissive png] (_mmi_emissive), applied as MultiMeshes are built
+var _em_mats := {}     # prefix -> its emissive material (null: the mesh has no material)
+var _seasoned := {}    # foliage_mats key -> season its uniforms were set for
+var _glbs := []        # [node, its glb instance nodes (empty = unloaded), loader Callable -> Array, radius]: landmark,
+                       # KGMU, church / sign / marker glbs, loaded within radius of the camera (_stream_glbs)
+var _reloading := false  # a glb streaming back in: visuals only (anchors, colliders, lights, lists were kept)
+var _half := {}        # Low / mobile: texture path -> WeakRef of its half-size copy (_mob)
 var _collide_t := 1.0
 var lm_rects := []   # [Transform3D, Rect2 local xz] of landmark glbs; OSM boxes under them are dropped
 var mills := []      # mill landmark positions (Vector2)
@@ -147,25 +176,22 @@ func build():
 	lamp_grid.clear(); lamp_pool.clear(); cobra_grid.clear(); cobra_pool.clear(); seats.clear(); food_trucks.clear(); market_tents.clear(); bcycle_docks.clear(); counters.clear(); leaf_cells.clear(); porch_grid.clear(); porch_pool.clear(); house_porch.clear(); house_counts.clear(); _house_spots.clear(); _emissive.clear(); night_on = false; slides.clear(); elevators.clear(); trail_bridges.clear(); span_decks.clear(); berm = {}; _berm_rect = Rect2(); _berm_grass.clear(); trail_gates.clear(); kiosks.clear(); jets.clear(); path_lights = 0; windsocks.clear(); anchors.clear()
 	nature.clear(); props.clear(); bld_spots.clear(); kit.clear(); seg_grid.clear(); bld_grid.clear(); stats.clear()
 	sts.clear(); tiles.clear(); tile_bodies.clear(); lm_rects.clear(); mills.clear(); mill_done.clear(); kits.clear()
-	var q: String = load("res://world/env.gd").load_quality()
-	density = 0.5 if q == "Low" or RenderingServer.get_current_rendering_method() != "forward_plus" else 1.0
+	_later.clear(); _built.clear(); _passes.clear(); _specs.clear(); _mms.clear(); _mm_src.clear(); _mm_use.clear(); _bspecs.clear(); _bcol.clear(); _cols.clear(); _em_rules.clear(); _em_mats.clear(); _seasoned.clear()
+	var q: String = force_quality if force_quality != "" else load("res://world/env.gd").load_quality()
+	density = 0.5 if q == "Low" or RenderingServer.get_current_rendering_method() != "forward_plus" or OS.has_feature("mobile") else 1.0
 	tier = TIERS.Low if density < 1.0 else TIERS.High
 	stats.quality = "%s renderer=%s" % [q, RenderingServer.get_current_rendering_method()]
 	tree_spots.clear()
 	tree_species.clear()
 	stats.ms = {"_t": Time.get_ticks_msec()}  # stage timings for check_world
-	var lap := func(k): stats.ms[k] = Time.get_ticks_msec() - stats.ms._t; stats.ms._t = Time.get_ticks_msec()
+	stats.mem = {}  # stage -> [static MB, resident MB (Linux /proc; -1 elsewhere)] after it (check_world memory budget)
+	var lap := func(k): stats.ms[k] = Time.get_ticks_msec() - stats.ms._t; stats.ms._t = Time.get_ticks_msec(); stats.mem[k] = [OS.get_static_memory_usage() / 1000000, rss_mb()]
 	terrain = load("res://world/terrain.gd").new()
 	terrain.server = server
+	terrain.radius = tier.terrain
+	terrain.focus0 = stream_focus
 	add_child(terrain)
-	var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
-	var pj = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json")) if FileAccess.file_exists("res://data/places.json") else {}
-	nb_polys = pj.get("neighborhoods", [])
-	parks_zones = pj.get("parks", [])
-	counter_sites = pj.get("trail_counters", [])
-	profiles = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/profiles.json")) if FileAccess.file_exists("res://data/content/profiles.json") else {}
-	patios = 0
-	nb_house_counts.clear(); nb_signs = 0; churches = 0; bells.clear(); church_types.clear(); schools = 0; markers = 0; fence_runs = 0
+	lap.call("terrain")
 	var lms: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json"))
 	for lm in lms:
 		landmarks_xz[lm.id] = Vector2(lm.x, lm.z)
@@ -193,8 +219,21 @@ func build():
 		var r: Rect2 = e[1]
 		_index_poly(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)].map(
 			func(v): var w3: Vector3 = e[0] * Vector3(v.x, 0, v.y); return Vector2(w3.x, w3.z))))
+	# the data after the landmark glbs (loaded one at a time for their footprints above): its many small blocks then
+	# fill the heap those textures passed through instead of growing it (resident memory, docs/CHECKPOINT-memory.md)
+	lap.call("landmark_rects")
+	var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
+	w.buildings = _footprints()
+	var pj = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json")) if FileAccess.file_exists("res://data/places.json") else {}
+	nb_polys = pj.get("neighborhoods", [])
+	parks_zones = pj.get("parks", [])
+	counter_sites = pj.get("trail_counters", [])
+	profiles = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/profiles.json")) if FileAccess.file_exists("res://data/content/profiles.json") else {}
+	patios = 0
+	nb_house_counts.clear(); nb_signs = 0; churches = 0; bells.clear(); church_types.clear(); schools = 0; markers = 0; fence_runs = 0
+	lap.call("json")
 	_kgmu(w)
-	lap.call("terrain+json")
+	lap.call("kgmu")
 	if falls != null:
 		terrain.hole(falls, FALLS_HALF)  # falls_park.glb brings its own gorge terrain
 	var is_main := func(r): return r.get("name", "") in MAIN and (_v2(r.pts[0]).distance_to(landmarks_xz.get("main_street", Vector2.ZERO)) < 1500 \
@@ -236,6 +275,8 @@ func build():
 	blds = _mills(blds, lms)
 	lap.call("b_mills")
 	_buildings(blds, w.roads)
+	blds.clear()
+	w.erase("buildings")  # the footprints are boxes / kits / grids now (~136 MB as Dictionaries)
 	lap.call("buildings")
 	_commit()
 	lap.call("commit")
@@ -260,10 +301,48 @@ func build():
 	_furniture(w)
 	lap.call("furniture")
 	_landmarks()
+	lap.call("landmarks")
 	_trail_features(w)
+	lap.call("trail_features")
+	w.clear()  # world.json + footprints: everything is data or deferred tile content now
+	bld_grid.clear()  # placement-only grids (_free_spot, _house): ~60 MB
+	_house_spots.clear()
+	stream([stream_focus], -1)  # the tiles around the start, all at once
+	for c in get_children():  # Low / mobile: half-size maps on the glbs that are not streamed (props, trail features)
+		if not tiles.values().has(c):
+			_mob_node(c)
+	lap.call("stream")
 	stats.ms.erase("_t")
 
+# Resident set size (VmRSS, or VmHWM = its peak) in MB from /proc/self/status; -1 where there is none.
+static func rss_mb(key := "VmRSS") -> int:
+	var f := FileAccess.open("/proc/self/status", FileAccess.READ) if FileAccess.file_exists("/proc/self/status") else null
+	while f and not f.eof_reached():
+		var l := f.get_line()
+		if l.begins_with(key + ":"):
+			return int(l.split(":")[1].strip_edges().split(" ")[0]) / 1000
+	return -1
+
 # --- tiles ------------------------------------------------------------------------------
+
+# buildings.json (tools/osm): one footprint per line; pts become Vector2s (what _v2 made of them anyway), h0 keeps
+# hash() of the original first point (the per-building style seed), keys and string values are shared between
+# footprints. ~136 MB while the city is built, instead of ~290 MB as one parsed JSON tree (189 MB unshared).
+func _footprints() -> Array:
+	var out := []
+	var intern := {}
+	var f := FileAccess.open("res://data/buildings.json", FileAccess.READ)
+	while f and not f.eof_reached():
+		var line := f.get_line()
+		if line.is_empty():
+			continue
+		var b: Dictionary = JSON.parse_string(line)
+		var d := {"pts": b.pts.map(func(q): return Vector2(q[0], q[1])), "h0": hash(b.pts[0])}
+		for k in b:
+			if k != "pts":
+				d[intern.get_or_add(k, k)] = intern.get_or_add(b[k], b[k]) if b[k] is String else b[k]
+		out.append(d)
+	return out
 
 func _tkey(p: Vector2, size := TILE) -> Vector2i:
 	return Vector2i(floori(p.x / size), floori(p.y / size))
@@ -283,11 +362,162 @@ func _body(p: Vector3) -> StaticBody3D:
 		tile_bodies[k].name = "colliders"
 	return tile_bodies[k]
 
+# Colliders are data until their tile builds; box and cylinder shapes are shared by size.
 func _collide(shape: Shape3D, xf: Transform3D):
-	var cs := CollisionShape3D.new()
-	cs.shape = shape
-	cs.transform = xf
-	_body(xf.origin).add_child(cs)
+	var key := []  # exact sizes (Dictionary keys compare arrays by value)
+	if shape is BoxShape3D:
+		key = ["b", shape.size]
+	elif shape is CylinderShape3D:
+		key = ["c", shape.radius, shape.height]
+	if key:
+		shape = _shapes.get_or_add(key, shape)
+	var k := _tkey(Vector2(xf.origin.x, xf.origin.z))
+	if not _cols.has(k):
+		_cols[k] = []
+		_defer(k, _cols_emit.bind(k))
+	_cols[k].append(shape)
+	_cols[k].append(xf)
+
+func _cols_emit(k: Vector2i):
+	var c: Array = _cols[k]
+	for i in range(0, c.size(), 2):
+		var cs := CollisionShape3D.new()
+		cs.shape = c[i]
+		cs.transform = c[i + 1]
+		_body(c[i + 1].origin).add_child(cs)
+
+func _defer(k: Vector2i, f: Callable):
+	_later.get_or_add(k, []).append(f)
+
+# --- streaming --------------------------------------------------------------------------
+
+# Build the tiles within tier.stream of any focus point (nearest first; beyond STREAM_NEAR only while under
+# budget_ms, < 0 = no budget) and free the built ones beyond stream + hyst.
+func stream(focus: Array, budget_ms := 8):
+	var r: float = tier.stream
+	var want := []
+	for k: Vector2i in _later:
+		var rect := Rect2(Vector2(k) * TILE, Vector2.ONE * TILE)
+		var d := INF
+		for p: Vector2 in focus:
+			d = minf(d, p.distance_to(p.clamp(rect.position, rect.end)))
+		if _built.has(k):
+			if d > r + tier.hyst:
+				_free_tile(k)
+		elif d < r:
+			want.append([d, k])
+	want.sort_custom(func(a, b): return a[0] < b[0])
+	var t0 := Time.get_ticks_msec()
+	for e in want:
+		if budget_ms >= 0 and e[0] > STREAM_NEAR and Time.get_ticks_msec() - t0 > budget_ms:
+			break
+		_build_tile(e[1])
+	stats.tiles_built = _built.size()
+	_stream_glbs(focus)
+
+func _build_tile(k: Vector2i):
+	_built[k] = true
+	for f: Callable in _later[k]:
+		f.call()
+	_commit()
+	var t: Node3D = tiles.get(k)
+	if t == null or server:
+		return
+	_mob_node(t)
+	for g in t.get_children():  # the state apply_night / apply_season gave everything already built
+		if g.is_in_group("night_only"):
+			g.visible = night_on
+		elif g.is_in_group("fall_only"):
+			g.visible = season == "fall"
+		if night_on and g is GeometryInstance3D and _win_ok(g):
+			g.material_overlay = _win_mat
+		if season != "" and g is MultiMeshInstance3D and g.name.begins_with("nature_"):
+			_season_mmi(g, season)
+	if season != "":
+		for key in foliage_mats:
+			if _seasoned.get(key, "") != season:
+				_season_key(key, season)
+
+func _free_tile(k: Vector2i):
+	_built.erase(k)
+	var b: StaticBody3D = tile_bodies.get(k)
+	tile_bodies.erase(k)
+	if b and b.get_parent() == null:
+		b.free()
+	if not tiles.has(k):
+		return
+	for g in tiles[k].get_children():  # kit / prop meshes, materials and maps no MultiMesh uses any more are dropped
+		for m in ["src", "em"]:
+			var key: String = g.get_meta(m, "")
+			if key != "":
+				_mm_use[key] -= 1
+				if _mm_use[key] <= 0 and not key.begins_with("res://assets/v2/foliage/"):  # foliage: few, shared atlases
+					_mm_use.erase(key)
+					if m == "src":
+						_mm_src.erase(key)
+					else:
+						_emissive.erase(_em_mats[key])
+						_em_mats.erase(key)
+	tiles[k].free()
+	tiles.erase(k)
+
+# Low / mobile tier: every VRAM texture of 1024 px or more is drawn from its first mip level of at most MOB_MAX px (2K:
+# half size, 4K: quarter), cut out of the imported mip chain (no recompression) and shared through _half. Applied to
+# the materials of each tile, glb and MultiMesh source as it is built, so the full-size maps are freed as we go.
+const MOB_MAX := 1024  # px: 4K maps drop two mip levels, 2K ones one
+const MOB_TEX = ["albedo_texture", "normal_texture", "orm_texture", "roughness_texture", "metallic_texture", "emission_texture", "ao_texture"]
+func _mob(t: Texture2D) -> Texture2D:
+	var key := t.resource_path if t.resource_path != "" else str(t.get_instance_id())
+	var wr: WeakRef = _half.get(key)
+	var h: Texture2D = wr.get_ref() if wr else null
+	if h:
+		return h
+	var img := t.get_image()
+	if img == null or not img.has_mipmaps() or img.get_width() < 1024 or img.get_height() < 1024:
+		return t
+	var lv := 1
+	while (img.get_width() >> lv) > MOB_MAX or (img.get_height() >> lv) > MOB_MAX:
+		lv += 1
+	var small := Image.create_from_data(img.get_width() >> lv, img.get_height() >> lv, true, img.get_format(), img.get_data().slice(img.get_mipmap_offset(lv)))
+	h = ImageTexture.create_from_image(small)
+	_half[key] = weakref(h)
+	return h
+
+func _mob_mat(m: Material):
+	if density >= 1.0 or server or m == null:
+		return
+	if m is BaseMaterial3D:
+		for p in MOB_TEX:
+			var t = m.get(p)
+			if t is CompressedTexture2D:
+				m.set(p, _mob(t))
+	elif m is ShaderMaterial and m.shader:
+		for u in m.shader.get_shader_uniform_list():
+			var t = m.get_shader_parameter(u.name)
+			if t is CompressedTexture2D:
+				m.set_shader_parameter(u.name, _mob(t))
+
+func _mob_node(n: Node):
+	if density >= 1.0 or server:
+		return
+	for g: GeometryInstance3D in ([n] if n is GeometryInstance3D else []) + n.find_children("*", "GeometryInstance3D", true, false):
+		_mob_mat(g.material_override)
+		var mesh: Mesh = g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else (g.mesh if g is MeshInstance3D else null)
+		if mesh:
+			for i in mesh.get_surface_count():
+				_mob_mat(mesh.surface_get_material(i))
+		if g is MeshInstance3D:
+			for i in g.get_surface_override_material_count():
+				_mob_mat(g.get_surface_override_material(i))
+
+# Camera (title vista, player, free-fly), else the local rider, else stream_focus; a dedicated server: every rider.
+func _focus() -> Array:
+	var f := get_tree().get_nodes_in_group("collide_focus")
+	if server:
+		return f.map(func(n): return Vector2(n.global_position.x, n.global_position.z)) if f else [stream_focus]
+	var cam := get_viewport().get_camera_3d()
+	var p: Vector3 = cam.global_position if cam else (f[0].global_position if f else Vector3(stream_focus.x, 0, stream_focus.y))
+	return [Vector2(p.x, p.z)]
 
 func _st(kind: String, p: Vector2, c: Color, vcol := false) -> SurfaceTool:
 	var k := _tkey(p)
@@ -543,7 +773,7 @@ func _house(bld: Dictionary, pts: PackedVector2Array, fronts: Array, alt: bool) 
 		var short := minf(front_w, depth)
 		var want := "craftsman"
 		if not prof.is_empty():  # neighborhood profile: architecture_mix by weight, seeded per building
-			want = _profile_style(prof, hash(bld.pts[0]))
+			want = _profile_style(prof, bld.h0)
 			if want == "mill_cottage" and front_w >= 11.0 and house_catalog.has("house_mill_duplex"):
 				want = "mill_duplex"
 			var key: String = nb_polys[int(bld.nb)].key
@@ -557,7 +787,7 @@ func _house(bld: Dictionary, pts: PackedVector2Array, fronts: Array, alt: bool) 
 					if tid == "mixed_use_3f":  # three shop signs, cells differ from each other and the neighbours
 						var cells := []
 						for k2 in 3:
-							cells.append(_sf_cell_pick(c + fdir.orthogonal() * (k2 * 6 - 6), hash(bld.pts[0]) + k2)[0])
+							cells.append(_sf_cell_pick(c + fdir.orthogonal() * (k2 * 6 - 6), bld.h0 + k2)[0])
 						sel_cells.get_or_add(tid, []).append(cells)
 					else:
 						var doors := []
@@ -581,12 +811,12 @@ func _house(bld: Dictionary, pts: PackedVector2Array, fronts: Array, alt: bool) 
 							if not sg[3]:
 								segs.append([sg[0], sg[1]])
 				_sf_floors = clampi(int(bld.levels) if bld.levels else (int(round(bld.height / 3.3)) if bld.height else 2), 2, 5)
-				_sf_building = hash(bld.pts[0])
+				_sf_building = bld.h0
 				var n0 := _kit_count()
 				var rest: Array = _front(pts, segs, segs, "")
 				if _kit_count() > n0:
-					var bst := _st("buildings", c, Color.WHITE, true)
-					bst.set_color(WALLS[rng.randi() % WALLS.size()])
+					var bst := _tkey(c)
+					_bcol[bst] = WALLS[rng.randi() % WALLS.size()]
 					for poly in rest:
 						_extrude(bst, poly, bld.height if bld.height else _sf_floors * 3.3)
 					house_counts["storefront_tiled"] = house_counts.get("storefront_tiled", 0) + 1
@@ -883,9 +1113,13 @@ func _historic_marker(xf: Transform3D, title: String, line: String):
 	var node := Node3D.new()
 	node.transform = xf
 	add_child(node)
-	var inst: Node3D = load("res://assets/v2/props/historic_marker.glb").instantiate()
-	node.add_child(inst)
-	_dress("historic_marker", xf, inst, "res://assets/v2/props/historic_marker.glb")
+	var hm := func() -> Array:
+		var inst: Node3D = load("res://assets/v2/props/historic_marker.glb").instantiate()
+		node.add_child(inst)
+		node.move_child(inst, 0)
+		_dress("historic_marker", xf, inst, "res://assets/v2/props/historic_marker.glb")
+		return [inst]
+	_glb_track(node, hm.call(), hm)
 	var l := Label3D.new()
 	l.text = title.to_upper() + ("\n" + line if line else "")
 	l.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0, 2.04, -0.125))
@@ -905,24 +1139,11 @@ func _placeholder(module: String, xf: Transform3D, size: Vector3, col: Color, te
 	add_child(node)
 	for path in ["res://assets/v2/props/%s.glb" % module, "res://assets/v2/landmarks/%s.glb" % module, "res://assets/v2/buildings/%s.glb" % module]:
 		if _has(path):
-			var inst: Node3D = load(path).instantiate()
-			node.add_child(inst)
-			_dress(module, xf, inst, path)
-			_name_cell(inst, path, cell_key)
-			var l1: String = path.get_basename() + "_lod1.glb"
-			if _has(l1):  # LOD0 to 80 m, LOD1 beyond
-				var far: Node3D = load(l1).instantiate()
-				node.add_child(far)
-				for m: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
-					m.visibility_range_end = KIT_NEAR
-				for m: MeshInstance3D in far.find_children("*", "MeshInstance3D", true, false):
-					m.visibility_range_begin = KIT_NEAR
-					m.visibility_range_end = RANGE.mills
-				for b in far.find_children("*", "StaticBody3D", true, false):
-					b.queue_free()  # colliders from LOD0 only
-			for b in inst.find_children("bell", "Node3D", true, false):
+			var kids := _ph_load(node, module, xf, path, cell_key)
+			for b in kids[0].find_children("bell", "Node3D", true, false):
 				bells.append(xf * b.position)
 			node.set_meta("module", module)
+			_glb_track(node, kids, _ph_load.bind(node, module, xf, path, cell_key))
 			return node
 	if node.get_child_count() == 0:
 		var box := MeshInstance3D.new()
@@ -939,6 +1160,28 @@ func _placeholder(module: String, xf: Transform3D, size: Vector3, col: Color, te
 	l.visibility_range_end = 150.0
 	node.add_child(l)
 	return node
+
+func _ph_load(node: Node3D, module: String, xf: Transform3D, path: String, cell_key: String) -> Array:
+	var inst: Node3D = load(path).instantiate()
+	node.add_child(inst)
+	node.move_child(inst, 0)
+	_dress(module, xf, inst, path)
+	_name_cell(inst, path, cell_key)
+	var l1: String = path.get_basename() + "_lod1.glb"
+	if not _has(l1):
+		return [inst]
+	var far: Node3D = load(l1).instantiate()  # LOD0 to 80 m, LOD1 beyond
+	node.add_child(far)
+	node.move_child(far, 1)
+	for m: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+		m.visibility_range_end = KIT_NEAR
+	for m: MeshInstance3D in far.find_children("*", "MeshInstance3D", true, false):
+		m.visibility_range_begin = KIT_NEAR
+		m.visibility_range_end = RANGE.mills
+	for b in far.find_children("*", "StaticBody3D", true, false):
+		b.get_parent().remove_child(b)  # colliders from LOD0 only
+		b.free()
+	return [inst, far]
 
 func _nearest(pts: Array, c: Vector2) -> Vector2:
 	var best := Vector2.INF
@@ -999,9 +1242,10 @@ func _index_line(line: Array, clear: float, is_trail := false):
 		var b := _v2(line[i + 1])
 		var lo := _cell(Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * clear)
 		var hi := _cell(Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * clear)
+		var e := [a, b, clear, is_trail]  # one entry shared by every cell it covers (read-only)
 		for x in range(lo.x, hi.x + 1):
 			for y in range(lo.y, hi.y + 1):
-				seg_grid.get_or_add(Vector2i(x, y), []).append([a, b, clear, is_trail])
+				seg_grid.get_or_add(Vector2i(x, y), []).append(e)
 
 func _index_poly(pts: PackedVector2Array):
 	var r := Rect2(pts[0], Vector2.ZERO)
@@ -1188,8 +1432,8 @@ func _scatter(parks: Array, w: Dictionary):
 				_multimesh("nature_" + id + "_mid", FOLIAGE % id, nature[id], "trees", [t.full, t.young, 0.0])
 			var imp := _impostor(id)
 			_multimesh("nature_" + id + "_card", FOLIAGE % id, nature[id], "trees", [t.young, t.fade, t.margin], imp[0] if imp else _card(id), imp[1] if imp else null)
-			for cm in find_children("nature_" + id + "_card_*", "MultiMeshInstance3D", true, false):
-				cm.set_meta("card", true)
+	for m in foliage_mats.values():  # the impostors (every species, loaded above): half size on Low / mobile
+		_mob_mat(m)
 
 # Codex impostor: a unit quad (the shader billboards and sizes it from the JSON framing) + its material.
 func _impostor(id: String) -> Array:
@@ -1679,53 +1923,103 @@ func set_market(open: bool):
 func _multimesh(n: String, path: String, ts: Array, cat: String, vis := [], card: Mesh = null, card_mat: Material = null, customs := [], pick := ""):
 	if server or ts.is_empty():
 		return
-	var src: Node3D = load(path).instantiate()
-	var mi: MeshInstance3D = src.find_child(pick, true, false) if pick else null
-	for m: MeshInstance3D in ([] if pick else src.find_children("*", "MeshInstance3D", true, false)):  # the visual mesh: most faces, never `trunk`
-		if not m.name.begins_with("trunk") and (mi == null or m.mesh.get_faces().size() > mi.mesh.get_faces().size()):
-			mi = m
-	if card:
-		mi = MeshInstance3D.new()  # ponytail: throwaway holder so the loop below stays one code path
-		mi.mesh = card
-		src.add_child(mi)
-	var groups := {}
-	var gidx := {}
+	var si := _specs.size()
+	_specs.append([n, path, cat, vis, card, card_mat, customs, pick, ts])
+	var groups := {}  # cell -> indices into ts
 	for i in ts.size():
 		var t: Transform3D = ts[i]
-		var gk := _tkey(Vector2(t.origin.x, t.origin.z), CELLS[cat])
-		groups.get_or_add(gk, []).append(t)
-		gidx.get_or_add(gk, []).append(i)
+		groups.get_or_add(_tkey(Vector2(t.origin.x, t.origin.z), CELLS[cat]), PackedInt32Array()).append(i)
 	for k: Vector2i in groups:
-		var g: Array = groups[k]
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = "%s_%d_%d" % [n, k.x, k.y]
-		mmi.multimesh = MultiMesh.new()
-		mmi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		mmi.multimesh.use_custom_data = not customs.is_empty()
-		mmi.multimesh.mesh = mi.mesh
-		if path.begins_with("res://assets/v2/foliage/") and card == null:
-			mmi.material_override = _wind_mat(mi, path)
-		elif card_mat:
-			mmi.material_override = card_mat
-		mmi.multimesh.instance_count = g.size()
-		for i in g.size():
-			mmi.multimesh.set_instance_transform(i, g[i] * mi.transform)
-			if customs:
-				mmi.multimesh.set_instance_custom_data(i, customs[gidx[k][i]])
-		var lo := 0.6 if density < 1.0 and cat in ["buildings", "houses", "mills", "props"] else 1.0  # Low / mobile: shorter
-		mmi.visibility_range_end = RANGE[cat] * lo
-		if vis:
-			mmi.visibility_range_begin = vis[0] * lo
-			mmi.visibility_range_end = vis[1] * lo
-			mmi.visibility_range_end_margin = vis[2]
-			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF if vis[2] > 0 else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-		mmi.set_meta("path", path)  # checks: LOD triangle counts per mesh
-		var c := Vector3.ZERO
-		for x: Transform3D in g:
-			c += x.origin
-		mmi.set_meta("center", c / g.size())  # for checks: headless MultiMesh AABBs/transforms read back empty
-		_tile(_tkey((Vector2(k) + Vector2.ONE * 0.5) * CELLS[cat])).add_child(mmi)
+		var tk := _tkey((Vector2(k) + Vector2.ONE * 0.5) * CELLS[cat])
+		if not _mms.has(tk):
+			_mms[tk] = []
+			_defer(tk, _mms_emit.bind(tk))
+		_mms[tk].append_array([si, k, groups[k]])
+
+func _mms_emit(tk: Vector2i):  # the tile's MultiMesh cells: [spec, cell, instance indices, ...]
+	var e: Array = _mms[tk]
+	for i in range(0, e.size(), 3):
+		_mm_build(_specs[e[i]], e[i + 1], e[i + 2])
+
+# The glb's visual mesh (most faces, never `trunk`; or the `pick` node; or the card), its transform and, for v2
+# foliage, the wind material. Cached: MultiMeshes of every tile share one mesh + material per asset.
+func _mm_key(path: String, pick: String, card: Mesh) -> String:
+	return "%s|%s|%d" % [path, pick, card.get_instance_id() if card else 0]
+
+func _mm_source(path: String, pick: String, card: Mesh) -> Array:
+	var key := _mm_key(path, pick, card)
+	if _mm_src.has(key):
+		return _mm_src[key]
+	var src: Node3D = load(path).instantiate()
+	var mi: MeshInstance3D = src.find_child(pick, true, false) if pick else null
+	for m: MeshInstance3D in ([] if pick else src.find_children("*", "MeshInstance3D", true, false)):
+		if not m.name.begins_with("trunk") and (mi == null or _nfaces(m.mesh) > _nfaces(mi.mesh)):
+			mi = m
+	var e := [card, Transform3D(), null] if card else [mi.mesh, mi.transform, _wind_mat(mi, path) if path.begins_with("res://assets/v2/foliage/") else null]
 	src.free()
+	_mob_mat(e[2])
+	for i in e[0].get_surface_count():
+		_mob_mat(e[0].surface_get_material(i))
+	_mm_src[key] = e
+	return e
+
+# Triangle-vertex count = Mesh.get_faces().size(), without get_faces()' cached TriangleMesh + BVH on every mesh.
+static func _nfaces(mesh: Mesh) -> int:
+	if not mesh is ArrayMesh:
+		return mesh.get_faces().size()  # primitive meshes: tiny
+	var n := 0
+	for i in mesh.get_surface_count():
+		if mesh is ArrayMesh and mesh.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var ix: int = mesh.surface_get_array_index_len(i)
+		n += ix if ix > 0 else int(mesh.surface_get_array_len(i))
+	return n
+
+func _mm_build(spec: Array, k: Vector2i, idx: PackedInt32Array):
+	var n: String = spec[0]
+	var path: String = spec[1]
+	var cat: String = spec[2]
+	var vis: Array = spec[3]
+	var card: Mesh = spec[4]
+	var card_mat: Material = spec[5]
+	var customs: Array = spec[6]
+	var ts: Array = spec[8]
+	var sm := _mm_source(path, spec[7], card)
+	var mmi := MultiMeshInstance3D.new()
+	var key := _mm_key(path, spec[7], card)
+	mmi.set_meta("src", key)
+	_mm_use[key] = _mm_use.get(key, 0) + 1
+	mmi.name = "%s_%d_%d" % [n, k.x, k.y]
+	mmi.multimesh = MultiMesh.new()
+	mmi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	mmi.multimesh.use_custom_data = not customs.is_empty()
+	mmi.multimesh.mesh = sm[0]
+	if sm[2]:
+		mmi.material_override = sm[2]
+	elif card_mat:
+		mmi.material_override = card_mat
+	mmi.multimesh.instance_count = idx.size()
+	var c := Vector3.ZERO
+	for i in idx.size():
+		var t: Transform3D = ts[idx[i]]
+		mmi.multimesh.set_instance_transform(i, t * sm[1])
+		if customs:
+			mmi.multimesh.set_instance_custom_data(i, customs[idx[i]])
+		c += t.origin
+	var lo := 0.6 if density < 1.0 and cat in ["buildings", "houses", "mills", "props"] else 1.0  # Low / mobile: shorter
+	mmi.visibility_range_end = RANGE[cat] * lo
+	if vis:
+		mmi.visibility_range_begin = vis[0] * lo
+		mmi.visibility_range_end = vis[1] * lo
+		mmi.visibility_range_end_margin = vis[2]
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF if vis[2] > 0 else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	mmi.set_meta("path", path)  # checks: LOD triangle counts per mesh
+	mmi.set_meta("center", c / idx.size())  # for checks: headless MultiMesh AABBs/transforms read back empty
+	if n.begins_with("nature_") and n.ends_with("_card"):
+		mmi.set_meta("card", true)
+	for rule in _em_rules:
+		_emissive_on(mmi, rule[0], rule[1])
+	_tile(_tkey((Vector2(k) + Vector2.ONE * 0.5) * CELLS[cat])).add_child(mmi)
 
 # Codex v2 foliage: the wind shader reads COLOR.r as sway weight and takes color from the glb's maps,
 # so the importer's vertex_color_use_as_albedo (set because COLOR_0 exists) can't tint trunks black.
@@ -1788,19 +2082,7 @@ func _lamp_setup():
 	for h in heads:
 		groups.get_or_add(_tkey(Vector2(h.x, h.z), 128.0), []).append(h)
 	for k: Vector2i in groups:
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = "lamp_heads_%d_%d" % [k.x, k.y]
-		mmi.multimesh = MultiMesh.new()
-		mmi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		mmi.multimesh.mesh = sphere
-		mmi.multimesh.instance_count = groups[k].size()
-		for i in groups[k].size():
-			mmi.multimesh.set_instance_transform(i, Transform3D(Basis(), groups[k][i]))
-		mmi.visibility_range_end = 600.0
-		mmi.visible = false
-		mmi.add_to_group("night_only")
-		mmi.set_meta("center", groups[k][0])
-		_tile(_tkey((Vector2(k) + Vector2.ONE * 0.5) * 128.0)).add_child(mmi)
+		_defer(_tkey((Vector2(k) + Vector2.ONE * 0.5) * 128.0), _lamp_heads.bind(k, groups[k], sphere))
 	var pool: Array = POOL.Low if density < 1.0 else POOL.High
 	for i in pool[0]:
 		var l := OmniLight3D.new()
@@ -1829,6 +2111,21 @@ func _lamp_setup():
 	_win_mat = ShaderMaterial.new()
 	_win_mat.shader = load("res://world/windows.gdshader")
 
+func _lamp_heads(k: Vector2i, hs: Array, sphere: Mesh):
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "lamp_heads_%d_%d" % [k.x, k.y]
+	mmi.multimesh = MultiMesh.new()
+	mmi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	mmi.multimesh.mesh = sphere
+	mmi.multimesh.instance_count = hs.size()
+	for i in hs.size():
+		mmi.multimesh.set_instance_transform(i, Transform3D(Basis(), hs[i]))
+	mmi.visibility_range_end = 600.0
+	mmi.visible = false
+	mmi.add_to_group("night_only")
+	mmi.set_meta("center", hs[0])
+	_tile(_tkey((Vector2(k) + Vector2.ONE * 0.5) * 128.0)).add_child(mmi)
+
 # Called every frame by main with env.night (0 day .. 1 night) and the camera position.
 func apply_night(nt: float, cam: Vector3):
 	if server:
@@ -1839,7 +2136,7 @@ func apply_night(nt: float, cam: Vector3):
 		for n in get_tree().get_nodes_in_group("night_only"):
 			n.visible = on
 		for g in find_children("*", "GeometryInstance3D", true, false):  # windows: only while dark
-			if (g.name.begins_with("buildings_") or g.name.begins_with("storefront_") or g.name.begins_with("house") or g.name.begins_with("mill_")) and not g.has_meta("emissive"):
+			if _win_ok(g):
 				g.material_overlay = _win_mat if on else null
 	if _head_mat:
 		_head_mat.albedo_color = LAMP_COLOR * (1.0 + 3.0 * nt)
@@ -1864,6 +2161,9 @@ func apply_night(nt: float, cam: Vector3):
 	lit_cobras = _retarget(_near(cobra_grid, cam, pool[1]) if on else [], cobra_pool, 2.0 * nt)
 	var pp: Array = PORCH_POOL.Low if density < 1.0 else PORCH_POOL.High
 	lit_porches = _retarget(_near(porch_grid, cam, pp[1]) if on else [], porch_pool, 0.5 * nt)
+
+func _win_ok(g: Node) -> bool:
+	return (g.name.begins_with("buildings_") or g.name.begins_with("storefront_") or g.name.begins_with("house") or g.name.begins_with("mill_")) and not g.has_meta("emissive")
 
 func _near(grid: Dictionary, cam: Vector3, radius: float) -> Array:
 	var out := []
@@ -1890,66 +2190,14 @@ func _retarget(near: Array, pool: Array[Light3D], energy: float) -> int:
 # Codex seasonal glbs (<species>_<age>_<season>.glb) replace the mesh of every matching MultiMesh when present.
 func apply_season(s: String):
 	season = s
-	var table: Dictionary = SEASON_TINT[s]
 	_seasonal_load()
 	# 1) mesh tiers: a nature MultiMesh whose glb has a seasonal twin in seasonal_catalog.json swaps mesh +
 	#    material (instance transforms untouched, nothing pops); otherwise it returns to its base mesh.
 	for mmi in find_children("nature_*", "MultiMeshInstance3D", true, false):
-		var p: String = mmi.get_meta("path", "")
-		if p == "" or mmi.has_meta("card"):
-			continue
-		if not mmi.has_meta("base_mesh"):
-			mmi.set_meta("base_mesh", mmi.multimesh.mesh)
-			mmi.set_meta("base_mat", mmi.material_override)
-		var base := p.get_file().get_basename()
-		var name: String = (base.trim_suffix("_lod1") + "_" + s + "_lod1") if base.ends_with("_lod1") else base + "_" + s
-		var sv := "res://assets/v2/foliage/%s.glb" % name
-		if seasonal.has(name) and _has(sv):
-			var src: Node3D = load(sv).instantiate()
-			var vis: MeshInstance3D = null
-			for m: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false):
-				if not m.name.begins_with("trunk") and (vis == null or m.mesh.get_faces().size() > vis.mesh.get_faces().size()):
-					vis = m
-			mmi.multimesh.mesh = vis.mesh
-			mmi.material_override = _wind_mat(vis, sv)
-			src.free()
-			seasonal_swaps += 1
-		else:
-			mmi.multimesh.mesh = mmi.get_meta("base_mesh")
-			mmi.material_override = mmi.get_meta("base_mat")
-	# 2) tint uniforms: neutral on seasonal materials, the SEASON_TINT fallback on base ones
+		_season_mmi(mmi, s)
+	# 2) tint uniforms, 3) impostor atlases (per material; tiles streamed in later get the same in _build_tile)
 	for key in foliage_mats:
-		var id: String = key.trim_prefix("impostor:").get_file().get_basename().trim_suffix("_lod1")
-		var seasonal_file := false
-		for ss in ["spring", "summer", "fall", "winter"]:
-			if id.ends_with("_" + ss):
-				seasonal_file = true
-		var sp := id
-		for a in ["_young", "_medium", "_mature"]:
-			sp = sp.trim_suffix(a)
-		var tree := sp != id
-		var v: Array = table.get(sp, table.get("_deciduous", []) if tree and sp in DECIDUOUS else table.get("_all" if tree else "_ground", table.get("_all", [])))
-		if v.is_empty() or seasonal_file or (key.begins_with("impostor:") and foliage_mats[key].get_meta("seasonal", false)):
-			v = [Color.WHITE, 0.0, 0.0, 0.0]
-		var m: ShaderMaterial = foliage_mats[key]
-		m.set_shader_parameter("season_tint", v[0])
-		m.set_shader_parameter("tint_mix", v[1])
-		m.set_shader_parameter("desat", v[2])
-		m.set_shader_parameter("thin", v[3])
-	# 3) impostor atlases + framing from the seasonal sidecar (winter frames differ), else the base set
-	for key in foliage_mats:
-		if key.begins_with("impostor:"):
-			var iid: String = key.trim_prefix("impostor:")
-			var js := "res://assets/v2/foliage/%s_%s_impostor.json" % [iid, s]
-			var seas := FileAccess.file_exists(js) and _has(js.get_basename() + ".png")
-			if not seas:
-				js = "res://assets/v2/foliage/%s_impostor.json" % iid
-			_bind_impostor(foliage_mats[key], js)
-			foliage_mats[key].set_meta("seasonal", seas)
-	for key in foliage_mats:  # tints may have been set before the seasonal flag was known
-		if key.begins_with("impostor:") and foliage_mats[key].get_meta("seasonal", false):
-			foliage_mats[key].set_shader_parameter("tint_mix", 0.0)
-			foliage_mats[key].set_shader_parameter("desat", 0.0)
+		_season_key(key, s)
 	for n in get_tree().get_nodes_in_group("fall_only"):  # leaf litter
 		n.visible = s == "fall"
 	if _water:
@@ -1959,6 +2207,60 @@ func apply_season(s: String):
 	if terrain.t3d and terrain.t3d.assets:
 		_season_grass = SEASON_GRASS[s]
 		_terrain_snow(maxf(_snow_last, 0.0))  # grass texture tint (+ weather snow dusting)
+
+func _season_mmi(mmi: MultiMeshInstance3D, s: String):
+	var p: String = mmi.get_meta("path", "")
+	if p == "" or mmi.has_meta("card"):
+		return
+	if not mmi.has_meta("base_mesh"):
+		mmi.set_meta("base_mesh", mmi.multimesh.mesh)
+		mmi.set_meta("base_mat", mmi.material_override)
+	var base := p.get_file().get_basename()
+	var name: String = (base.trim_suffix("_lod1") + "_" + s + "_lod1") if base.ends_with("_lod1") else base + "_" + s
+	var sv := "res://assets/v2/foliage/%s.glb" % name
+	if seasonal.has(name) and _has(sv):
+		var sm := _mm_source(sv, "", null)
+		mmi.multimesh.mesh = sm[0]
+		mmi.material_override = sm[2]
+		seasonal_swaps += 1
+	else:
+		mmi.multimesh.mesh = mmi.get_meta("base_mesh")
+		mmi.material_override = mmi.get_meta("base_mat")
+
+# Tint uniforms: neutral on seasonal materials, the SEASON_TINT fallback on base ones; impostor atlases + framing
+# from the seasonal sidecar (winter frames differ), else the base set.
+func _season_key(key: String, s: String):
+	_seasoned[key] = s
+	var table: Dictionary = SEASON_TINT[s]
+	var id: String = key.trim_prefix("impostor:").get_file().get_basename().trim_suffix("_lod1")
+	var seasonal_file := false
+	for ss in ["spring", "summer", "fall", "winter"]:
+		if id.ends_with("_" + ss):
+			seasonal_file = true
+	var sp := id
+	for a in ["_young", "_medium", "_mature"]:
+		sp = sp.trim_suffix(a)
+	var tree := sp != id
+	var v: Array = table.get(sp, table.get("_deciduous", []) if tree and sp in DECIDUOUS else table.get("_all" if tree else "_ground", table.get("_all", [])))
+	if v.is_empty() or seasonal_file or (key.begins_with("impostor:") and foliage_mats[key].get_meta("seasonal", false)):
+		v = [Color.WHITE, 0.0, 0.0, 0.0]
+	var m: ShaderMaterial = foliage_mats[key]
+	m.set_shader_parameter("season_tint", v[0])
+	m.set_shader_parameter("tint_mix", v[1])
+	m.set_shader_parameter("desat", v[2])
+	m.set_shader_parameter("thin", v[3])
+	if key.begins_with("impostor:"):
+		var iid: String = key.trim_prefix("impostor:")
+		var js := "res://assets/v2/foliage/%s_%s_impostor.json" % [iid, s]
+		var seas := FileAccess.file_exists(js) and _has(js.get_basename() + ".png")
+		if not seas:
+			js = "res://assets/v2/foliage/%s_impostor.json" % iid
+		_bind_impostor(m, js)
+		_mob_mat(m)
+		m.set_meta("seasonal", seas)
+		if seas:  # tints may have been set before the seasonal flag was known
+			m.set_shader_parameter("tint_mix", 0.0)
+			m.set_shader_parameter("desat", 0.0)
 
 # Fall leaf litter (Codex roads/leaf_litter_atlas.json): 2 m alpha-scissor quads, one MultiMesh per atlas
 # cell; on both trail shoulders every 5 m (mixed) and under half the deciduous trees (the tree's species,
@@ -2003,21 +2305,24 @@ func _leaf_litter(w: Dictionary):
 		for xf: Transform3D in place[idx]:
 			groups.get_or_add(_tkey(Vector2(xf.origin.x, xf.origin.z), 128.0), []).append(xf)
 		for k: Vector2i in groups:
-			var mmi := MultiMeshInstance3D.new()
-			mmi.name = "leaf_litter_%d_%d_%d" % [idx, k.x, k.y]
-			mmi.multimesh = MultiMesh.new()
-			mmi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			mmi.multimesh.mesh = quad
-			mmi.multimesh.instance_count = groups[k].size()
-			for j in groups[k].size():
-				mmi.multimesh.set_instance_transform(j, groups[k][j])
-			mmi.material_override = m
-			mmi.visibility_range_end = 150.0
-			mmi.visible = false
-			mmi.add_to_group("fall_only")
-			mmi.set_meta("center", groups[k][0].origin)
-			_tile(_tkey((Vector2(k) + Vector2.ONE * 0.5) * 128.0)).add_child(mmi)
+			_defer(_tkey((Vector2(k) + Vector2.ONE * 0.5) * 128.0), _litter.bind(idx, k, groups[k], quad, m))
 		leaf_cells[c.species + "_" + c.density] = place[idx].size()
+
+func _litter(idx: int, k: Vector2i, xfs: Array, quad: Mesh, m: Material):
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "leaf_litter_%d_%d_%d" % [idx, k.x, k.y]
+	mmi.multimesh = MultiMesh.new()
+	mmi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	mmi.multimesh.mesh = quad
+	mmi.multimesh.instance_count = xfs.size()
+	for j in xfs.size():
+		mmi.multimesh.set_instance_transform(j, xfs[j])
+	mmi.material_override = m
+	mmi.visibility_range_end = 150.0
+	mmi.visible = false
+	mmi.add_to_group("fall_only")
+	mmi.set_meta("center", xfs[0].origin)
+	_tile(_tkey((Vector2(k) + Vector2.ONE * 0.5) * 128.0)).add_child(mmi)
 
 # Codex seasonal_catalog.json: name -> entry (the lookup key; no name probing)
 var seasonal := {}
@@ -2055,19 +2360,50 @@ func _mat(c: Color, vcol := false) -> StandardMaterial3D:
 # UV: U = meters along the line (continuous across segments), V = 0..1 across (trail shader relies on it).
 # Joints overlap instead of mitering. ponytail: fine until Codex's road kit.
 func _ribbons(kind: String, lines: Array, width: float, up: float, c: Color, skip_falls := false, shift := 0.0):
+	var pi := _passes.size()
+	var pl := lines.map(func(l): return l if l is PackedVector2Array else PackedVector2Array(l.map(_v2)))
+	_passes.append([kind, pl, width, up, c, shift])
+	var per := {}  # tile -> [line, segment, line, segment, ...] of the segments whose midpoint is in it
+	for li in pl.size():
+		var line: PackedVector2Array = pl[li]
+		for i in line.size() - 1:
+			var a := line[i]
+			var b := line[i + 1]
+			if a.distance_to(b) < 0.01 or skip_falls and _in_falls((a + b) / 2):
+				continue
+			var k := _tkey((a + b) / 2)
+			if not per.has(k):
+				per[k] = []
+				_defer(k, _ribbon_emit.bind(pi, per[k]))
+			per[k].append(li)
+			per[k].append(i)
+
+# One tile's pieces of a ribbon pass; u (metres along) summed from the start of each line as before.
+func _ribbon_emit(pi: int, recs: Array):
+	var kind: String = _passes[pi][0]
+	var lines: Array = _passes[pi][1]
+	var width: float = _passes[pi][2]
+	var up: float = _passes[pi][3]
+	var c: Color = _passes[pi][4]
+	var shift: float = _passes[pi][5]
 	var under := kind in ["trail", "trail_edge", "mulch"]  # through the Springer St tunnel, not over its embankment
 	var clip := under and not trail_bridges.is_empty()  # the truss deck carries the trail there
-	for line in lines:
+	var j := 0
+	while j < recs.size():
+		var li: int = recs[j]
+		var line: PackedVector2Array = lines[li]
 		var u := 0.0
-		for i in line.size() - 1:
-			var a := _v2(line[i])
-			var b := _v2(line[i + 1])
+		var seg := 0
+		while j < recs.size() and recs[j] == li:
+			var i: int = recs[j + 1]
+			while seg < i:
+				var L0 := line[seg].distance_to(line[seg + 1])
+				if L0 >= 0.01:
+					u += L0
+				seg += 1
+			var a := line[i]
+			var b := line[i + 1]
 			var L := a.distance_to(b)
-			if L < 0.01:
-				continue
-			if skip_falls and _in_falls((a + b) / 2):
-				u += L
-				continue
 			var st := _st(kind, (a + b) / 2, c)
 			var nrm := (b - a).orthogonal().normalized()
 			var side := nrm * width * 0.5
@@ -2086,15 +2422,30 @@ func _ribbons(kind: String, lines: Array, width: float, up: float, c: Color, ski
 					st.set_uv(Vector2(v[1], v[2]))
 					st.add_vertex(_at(v[0], up, under))
 			u += L
+			seg = i + 1
+			j += 2
 
 # Polygons draped on the terrain: triangulated, then split until no edge is longer than DRAPE.
 func _polys(kind: String, polys: Array, up: float, c: Color):
-	for p in polys:
-		var pts := PackedVector2Array(p.map(_v2))
-		var st := _st(kind, _centroid(p), c)
+	var pi := _passes.size()
+	var pp := polys.map(func(p): return PackedVector2Array(p.map(_v2)))
+	_passes.append([kind, pp, 0.0, up, c, 0.0])
+	var per := {}
+	for i in pp.size():
+		var k := _tkey(_centroid(polys[i]))
+		if not per.has(k):
+			per[k] = []
+			_defer(k, _polys_emit.bind(pi, per[k]))
+		per[k].append(i)
+
+func _polys_emit(pi: int, idxs: Array):
+	var P: Array = _passes[pi]
+	for i: int in idxs:
+		var pts: PackedVector2Array = P[1][i]
+		var st := _st(P[0], _centroid(Array(pts)), P[4])
 		var idx := Geometry2D.triangulate_polygon(pts)
-		for i in range(0, idx.size(), 3):
-			_drape(st, pts[idx[i]], pts[idx[i + 1]], pts[idx[i + 2]], up, 10)
+		for t in range(0, idx.size(), 3):
+			_drape(st, pts[idx[t]], pts[idx[t + 1]], pts[idx[t + 2]], P[3], 10)
 
 func _drape(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, up: float, depth: int):
 	var ab := a.distance_squared_to(b)
@@ -2114,6 +2465,9 @@ func _drape(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, up: float, dept
 # Lakes/ponds: one flat plane per polygon at its lowest shore point + Y.water (a lake is level; draping
 # it on the contour-interpolated terrain would tilt it).
 func _water_plane(pts: PackedVector2Array):
+	_defer(_tkey(_centroid(Array(pts))), _water_emit.bind(pts))
+
+func _water_emit(pts: PackedVector2Array):
 	var lo := INF
 	for q in pts:
 		lo = minf(lo, terrain.height(q.x, q.y))
@@ -2233,15 +2587,15 @@ func _buildings(list: Array, roads: Array):
 			_collide(bs, node.transform * Transform3D(Basis(), Vector3(0, 4.5, 0)))
 			churches += 1
 			continue
-		var st := _st("buildings", _centroid(bld.pts), Color.WHITE, true)
+		var st := _tkey(_centroid(bld.pts))  # the tile's "buildings" mesh (boxes are data until the tile builds)
 		var floors := rng.randi_range(1, 3)
 		var h: float = bld.height if bld.height else (bld.levels * FLOOR_H if bld.levels else floors * FLOOR_H)
-		st.set_color(WALLS[rng.randi() % WALLS.size()])
+		_bcol[st] = WALLS[rng.randi() % WALLS.size()]
 		var tall: bool = (bld.levels and bld.levels >= 3) or rng.randf() < 0.4
 		var alt: bool = rng.randf() < 0.5 and _has(KIT % "1w_alt")
 		var polys := [pts]
 		var n0 := _kit_count()
-		_sf_building = hash(bld.pts[0])  # one seed per building (its modules, both corner faces)
+		_sf_building = bld.h0  # one seed per building (its modules, both corner faces)
 		_sf_floors = clampi(int(bld.levels) if bld.levels else (int(round(bld.height / 3.3)) if bld.height else rng.randi_range(2, 4)), 2, 5)
 		if main and pts[0].y > DOWNTOWN_Z and reach.has_point(pts[0]):
 			polys = _front(pts, main, cross, "_3f" if tall else ("_alt" if alt else ""))
@@ -2277,9 +2631,22 @@ func _kit_count() -> int:
 		n += kit[id].size()
 	return n
 
-# Box from 0.3 m under the lowest terrain point of the footprint up to h above the highest one.
-func _extrude(st: SurfaceTool, pts: PackedVector2Array, h: float):
-	st.set_uv(Vector2(rng.randf(), 0))  # per-building window seed (windows.gdshader)
+# Box from 0.3 m under the lowest terrain point of the footprint up to h above the highest one, in tile k's
+# "buildings" mesh with the tile's current wall color; recorded here, emitted when the tile builds.
+func _extrude(k: Vector2i, pts: PackedVector2Array, h: float):
+	if not _bspecs.has(k):
+		_bspecs[k] = []
+		_defer(k, _boxes_emit.bind(k))
+	_bspecs[k].append([pts, h, _bcol.get(k, Color.WHITE), rng.randf()])  # rng: per-building window seed (windows.gdshader)
+
+func _boxes_emit(k: Vector2i):
+	var st := _st("buildings", (Vector2(k) + Vector2.ONE * 0.5) * TILE, Color.WHITE, true)
+	for e in _bspecs[k]:
+		st.set_color(e[2])
+		_box(st, e[0], e[1], e[3])
+
+func _box(st: SurfaceTool, pts: PackedVector2Array, h: float, seed: float):
+	st.set_uv(Vector2(seed, 0))
 	var lo := INF
 	var hi := -INF
 	for q in pts:
@@ -2495,25 +2862,32 @@ func _bld(id: String) -> String:  # Codex v2 mill/house kit under the v1 names w
 	return v2 if _has(v2) else BLD % id
 
 func _mmi_emissive(prefix: String, em: String):
-	if not _has(em):
+	if _has(em):
+		_em_rules.append([prefix, em])
+
+func _emissive_on(mmi: MultiMeshInstance3D, prefix: String, em: String):
+	if not mmi.name.begins_with(prefix):
 		return
-	var mat: BaseMaterial3D = null
-	for mmi in find_children(prefix + "*", "MultiMeshInstance3D", true, false):
-		var rest: PackedStringArray = mmi.name.trim_prefix(prefix).split("_")
-		if rest.size() != 2 or not rest[0].lstrip("-").is_valid_int():  # exact module: not house_x_alt_* for house_x
-			continue
-		if mat == null:
-			var src := mmi.multimesh.mesh.surface_get_material(0) as BaseMaterial3D
-			if src == null:
-				return
+	var rest: PackedStringArray = mmi.name.trim_prefix(prefix).split("_")
+	if rest.size() != 2 or not rest[0].lstrip("-").is_valid_int():  # exact module: not house_x_alt_* for house_x
+		return
+	if not _em_mats.has(prefix):
+		var src := mmi.multimesh.mesh.surface_get_material(0) as BaseMaterial3D
+		var mat: BaseMaterial3D = null
+		if src:
 			mat = src.duplicate()
 			mat.set_meta("base_e", src.emission_energy_multiplier if src.emission_enabled else 2.0)  # keep KHR_materials_emissive_strength
 			mat.emission_enabled = true
 			mat.emission_texture = load(em)
 			mat.emission_energy_multiplier = 0.0
 			_emissive.append(mat)
-		mmi.material_override = mat
-		mmi.set_meta("emissive", true)  # its own night windows: no procedural window overlay
+		_em_mats[prefix] = mat
+	if _em_mats[prefix] == null:
+		return
+	mmi.set_meta("em", prefix)
+	_mm_use[prefix] = _mm_use.get(prefix, 0) + 1
+	mmi.material_override = _em_mats[prefix]
+	mmi.set_meta("emissive", true)  # its own night windows: no procedural window overlay
 
 # One MultiMesh per module + one shell-box collider per module (awning excluded, per Codex).
 func _storefronts():
@@ -2580,6 +2954,7 @@ func _landmarks():
 				_span(inst, lm.span_m)
 			for m: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
 				top = max(top, m.get_aabb().end.y)
+			_glb_track(node, [inst] + _lm_lod1(node, inst, lm.model), _lm_load.bind(lm, node))
 		elif not mill_done.has(lm.id) and lm.get("placeholder", true):  # mills with a kit / retired entries: none
 			var box := MeshInstance3D.new()
 			box.mesh = BoxMesh.new()
@@ -2597,6 +2972,88 @@ func _landmarks():
 		label.font_size = 48
 		label.no_depth_test = true
 		node.add_child(label)
+
+# A landmark glb streaming back in: the visual setup of _landmarks (its data was kept when it streamed out).
+func _lm_load(lm: Dictionary, node: Node3D) -> Array:
+	var inst: Node3D = load(lm.model).instantiate()
+	node.add_child(inst)
+	node.move_child(inst, 0)
+	_dress(lm.id, node.transform, inst, lm.model)
+	if lm.id == "falls_park":
+		_falls_setup(inst)
+	if lm.id == "rusty_the_rabbit":
+		_rusty_setup(inst)
+	if lm.id == "unity_park_splash_pad":
+		_jets(inst)
+	if lm.id == "springer_street_tunnel" and inst.find_child("mural", true, false):
+		inst.find_child("mural", true, false).visible = false
+	if lm.has("span_m"):
+		_span(inst, lm.span_m)
+	return [inst] + _lm_lod1(node, inst, lm.model)
+
+# A v2 landmark with Codex's <id>_lod1.glb (Hyatt, Sirrine, the Lanneau house): LOD0 to FEATURE_NEAR, LOD1 beyond to
+# the landmark range, colliders from LOD0 only (as the trail features).
+func _lm_lod1(node: Node3D, inst: Node3D, path: String) -> Array:
+	var l1 := path.get_basename() + "_lod1.glb"
+	if not path.begins_with("res://assets/v2/") or not _has(l1):
+		return []
+	var i1: Node3D = load(l1).instantiate()
+	for b in i1.find_children("*", "CollisionObject3D", true, false):
+		b.get_parent().remove_child(b)
+		b.free()
+	node.add_child(i1)
+	node.move_child(i1, 1)
+	for h in inst.find_children("*", "Node3D", true, false):  # what LOD0 hides (the Springer tunnel's mural) LOD1 hides
+		if not h.visible and i1.find_child(h.name, true, false):
+			i1.find_child(h.name, true, false).visible = false
+	var far: float = RANGE.landmarks * (0.6 if density < 1.0 else 1.0)
+	for m: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+		m.visibility_range_end = FEATURE_NEAR
+	for m: MeshInstance3D in i1.find_children("*", "MeshInstance3D", true, false):
+		m.visibility_range_begin = FEATURE_NEAR
+		m.visibility_range_end = far
+	return [i1]
+
+# Stream a glb node: tracked with its instance(s); unloaded at once if the build focus is already too far.
+func _glb_track(node: Node3D, kids: Array, loader: Callable):
+	var r := 0.0  # the farthest its meshes draw (landmarks 1.5 km, props 250 m, x0.6 on Low)
+	for k: Node in kids:
+		_mob_node(k)
+		for g: GeometryInstance3D in k.find_children("*", "GeometryInstance3D", true, false):
+			r = maxf(r, g.visibility_range_end if g.visibility_range_end > 0.0 else RANGE.landmarks)
+	_glbs.append([node, kids, loader, r + tier.hyst])
+	_stream_glbs([stream_focus], _glbs.size() - 1, 0.0)
+
+# Load the tracked glbs within their radius (e[3]) of a focus point, free the instances of those beyond it + hyst
+# (their emissive materials leave the night list; jets, mists and windsocks drop freed nodes). only: one entry.
+func _stream_glbs(focus: Array, only := -1, hyst := -1.0):
+	if hyst < 0.0:
+		hyst = tier.hyst
+	var dirty := false
+	for i in (range(_glbs.size()) if only < 0 else [only]):
+		var e: Array = _glbs[i]
+		var c: Vector3 = e[0].global_position if e[0].is_inside_tree() else e[0].position
+		var d := INF
+		for p: Vector2 in focus:
+			d = minf(d, p.distance_to(Vector2(c.x, c.z)))
+		if e[1].is_empty() and d < e[3]:
+			_reloading = true
+			e[1] = e[2].call()
+			_reloading = false
+			for k: Node in e[1]:
+				_mob_node(k)  # apply_night (every frame) sets the new emissive materials' energy
+		elif not e[1].is_empty() and d > e[3] + hyst:
+			for k: Node in e[1]:
+				for g: GeometryInstance3D in k.find_children("*", "GeometryInstance3D", true, false):
+					_emissive.erase(g.material_override)
+				k.free()
+			e[1] = []
+			dirty = true
+	if dirty:
+		jets = jets.filter(func(j): return is_instance_valid(j))
+		mists = mists.filter(func(j): return is_instance_valid(j))
+		windsocks = windsocks.filter(func(j): return is_instance_valid(j))
+	stats.glbs_loaded = _glbs.filter(func(e): return not e[1].is_empty()).size()
 
 # A Codex landmark's v2 glb (res://assets/v2/landmarks/<id>.glb) wins over landmarks.json "model".
 func _model(lm: Dictionary) -> String:
@@ -2626,7 +3083,7 @@ func _dress(id: String, xf: Transform3D, inst: Node3D, path: String):
 				mat.emission_energy_multiplier = 0.0
 				m.material_override = mat
 				_emissive.append(mat)
-	for e in inst.get_children():
+	for e in ([] if _reloading else inst.get_children()):
 		if e.get_class() != "Node3D":
 			continue
 		var at: Vector3 = xf * e.position
@@ -2757,6 +3214,13 @@ func _kgmu(w: Dictionary):
 		var pp: Node3D = inst.find_child("plane_parking", true, false)
 		if pp:
 			hangar_parking.append(node.transform * Transform3D(Basis(), pp.position))
+		_glb_track(node, [inst], func():
+			var i2: Node3D = load(path).instantiate()
+			node.add_child(i2)
+			_dress(node.name, node.transform, i2, path)
+			if kind == "windsock":
+				windsocks.append(i2)
+			return [i2])
 	if aprons:  # nearest hangar to the apron first (the spare plane goes there)
 		var ac2 := _centroid(aprons[0])
 		hangar_parking.sort_custom(func(x, y): return Vector2(x.origin.x, x.origin.z).distance_to(ac2) < Vector2(y.origin.x, y.origin.z).distance_to(ac2))
@@ -2777,7 +3241,8 @@ func _span(inst: Node3D, span: float):
 	for m: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
 		r = r.merge(m.get_aabb()) if r.size != Vector3.ZERO else m.get_aabb()
 	var sx := span / r.size.x
-	stats.get_or_add("spans", []).append("%s x%.3f" % [inst.name, sx])
+	if not _reloading:
+		stats.get_or_add("spans", []).append("%s x%.3f" % [inst.name, sx])
 	for m: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
 		m.scale.x *= sx
 		m.position.x *= sx
@@ -2803,6 +3268,7 @@ func _falls_setup(inst: Node3D):
 		if _has(foam):
 			wm.set_shader_parameter("foam_tex", load(foam))
 			wm.set_shader_parameter("use_foam", true)
+		_emissive.erase(water.material_override)  # _dress's night copy: replaced here, not drawn
 		water.material_override = wm
 		var uvs: PackedVector2Array = water.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
 		stats.falls_foam_verts = Array(uvs).filter(func(u): return floori(u.x * 4.0) == 0 and floori(u.y * 4.0) == 3).size()
@@ -2816,6 +3282,7 @@ func _falls_setup(inst: Node3D):
 			m.set_shader_parameter("albedo_tex", src.albedo_texture)
 			m.set_shader_parameter("normal_tex", src.normal_texture)
 			m.set_shader_parameter("orm_tex", src.roughness_texture)
+		_emissive.erase(ww.material_override)
 		ww.material_override = m
 	stats.falls_whitewater = ww != null
 	mists.clear()
@@ -2893,6 +3360,10 @@ func _jets(inst: Node3D):
 func _process(dt):
 	if Engine.is_editor_hint():
 		return
+	_stream_t -= dt
+	if _stream_t <= 0.0:
+		_stream_t = 0.25
+		stream(_focus())
 	# windsock (Codex re-export): the sock hangs under `wind_axis`, which swivels on its local Y toward a wind
 	# direction that wanders ~0.1 rad/s; the pole stays put. Older exports without children: the whole model.
 	wind_dir += sin(Time.get_ticks_msec() * 0.00007) * 0.1 * dt
@@ -3153,18 +3624,21 @@ func _berm(lm: Dictionary):
 	if server:
 		return
 	for e in [[st, grass, "berm_springer"], [wall, null, "berm_springer_walls"]]:
-		var m := MeshInstance3D.new()
-		m.name = e[2]
-		m.mesh = e[0].commit()
+		var mesh: Mesh = e[0].commit()
 		var wm: Material = e[1]
 		if wm == null:
 			wm = (_surf("sidewalk") as Material).duplicate() if SURF.has("sidewalk") else _mat(COL.road)
 			if wm is BaseMaterial3D:
 				wm.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.material_override = wm
-		m.position = o
-		m.visibility_range_end = RANGE.roads
-		_tile(_tkey(Vector2(o.x, o.z))).add_child(m)
+		var nm: String = e[2]
+		_defer(_tkey(Vector2(o.x, o.z)), func():
+			var m := MeshInstance3D.new()
+			m.name = nm
+			m.mesh = mesh
+			m.material_override = wm
+			m.position = o
+			m.visibility_range_end = RANGE.roads
+			_tile(_tkey(Vector2(o.x, o.z))).add_child(m))
 
 func _tunnel_coin(node: Node3D):
 	var coin := MeshInstance3D.new()

@@ -8,6 +8,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "cache", "overpass.json")
 MILL_CACHE = os.path.join(HERE, "cache", "mills.json")  # footprints around mill landmarks outside the hubs
 OUT = os.path.join(HERE, "..", "..", "game", "data", "world.json")
+BLD_OUT = os.path.join(os.path.dirname(OUT), "buildings.json")  # footprints: only world_builder reads them (at build)
+
+
+def write_world(world):
+    """world.json without the 108k footprints (26 MB of the 30: main, weather and events parse world.json and main
+    keeps it for the map) + buildings.json, one footprint object per line (JSON lines, so the builder parses one at
+    a time instead of holding the whole tree); `churches` = centroids of church footprints (Audio bells)."""
+    rest = {k: v for k, v in world.items() if k != "buildings"}
+    rest["churches"] = [[sum(q[0] for q in b["pts"]) / len(b["pts"]), sum(q[1] for q in b["pts"]) / len(b["pts"])]
+                        for b in world.get("buildings", []) if b.get("type", "") == "church"]
+    json.dump(rest, open(OUT, "w"), separators=(",", ":"))
+    with open(BLD_OUT, "w") as f:
+        for b in world.get("buildings", []):
+            f.write(json.dumps(b, separators=(",", ":")) + "\n")
 FIXTURE = os.path.join(HERE, "fixture_world.json")
 
 LAT0, LON0 = 34.84545, -82.40113          # Liberty Bridge (DESIGN.md)
@@ -458,7 +472,7 @@ def places(world):
                                   "heading": f["properties"].get("heading") or 0.0, "daily_avg": f["properties"].get("daily_avg"),
                                   "install_date": f["properties"].get("install_date", "")} for f in tc]
     json.dump(out, open(os.path.join(os.path.dirname(OUT), "places.json"), "w"), separators=(",", ":"))
-    json.dump(world, open(OUT, "w"), separators=(",", ":"))  # buildings / roads now carry "nb", churches flagged
+    write_world(world)  # buildings / roads now carry "nb", churches flagged
     return {k: len(v) for k, v in out.items()}
 
 
@@ -754,7 +768,7 @@ if __name__ == "__main__":
             lm.pop("heading_auto", None)
     if SCALE_1TO1:
         print("springer tunnel trail connector m", springer(world, lms))
-    json.dump(world, open(OUT, "w"), separators=(",", ":"))
+    write_world(world)
     json.dump(lms, open(lm_path, "w"), indent=1)
     if SCALE_1TO1:
         try:

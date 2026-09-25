@@ -3,10 +3,38 @@
 # Run: godot --headless --path game -s ../tools/check_world.gd
 extends SceneTree
 
+# Mesh.get_faces() caches a TriangleMesh + BVH in every mesh it is called on (hundreds of MB over the world), so the
+# check counts index lengths (_nfaces) and expands the surface arrays itself (_faces): the same triangles.
 func tris(g: GeometryInstance3D) -> int:
 	if g is MultiMeshInstance3D:
-		return g.multimesh.mesh.get_faces().size() / 3 * g.multimesh.instance_count
-	return g.mesh.get_faces().size() / 3 if g is MeshInstance3D and g.mesh else 0
+		return _nf(g.multimesh.mesh) / 3 * g.multimesh.instance_count
+	return _nf(g.mesh) / 3 if g is MeshInstance3D and g.mesh else 0
+
+func _nf(mesh: Mesh) -> int:
+	if not mesh is ArrayMesh:
+		return mesh.get_faces().size()  # primitive meshes: tiny
+	var n := 0
+	for i in mesh.get_surface_count():
+		if mesh is ArrayMesh and mesh.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var ix: int = mesh.surface_get_array_index_len(i)
+		n += ix if ix > 0 else int(mesh.surface_get_array_len(i))
+	return n
+
+func _faces(mesh: Mesh) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in mesh.get_surface_count():
+		if mesh is ArrayMesh and mesh.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var a := mesh.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ix = a[Mesh.ARRAY_INDEX]
+		if ix is PackedInt32Array and not ix.is_empty():
+			for j in ix:
+				out.append(v[j])
+		else:
+			out.append_array(v)
+	return out
 
 # Headless (dummy renderer) MultiMesh AABBs and transforms read back empty; the builder tags each with its center.
 func center(g: GeometryInstance3D) -> Vector3:
@@ -23,7 +51,7 @@ func lods(path: String) -> Array:
 	var src: Node3D = load(path).instantiate()
 	var mi: MeshInstance3D = null
 	for m: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false):
-		if not m.name.begins_with("trunk") and (mi == null or m.mesh.get_faces().size() > mi.mesh.get_faces().size()):
+		if not m.name.begins_with("trunk") and (mi == null or _nf(m.mesh) > _nf(mi.mesh)):
 			mi = m
 	var d := RenderingServer.mesh_get_surface(mi.mesh.get_rid(), 0)
 	var ib := 2 if int(d.vertex_count) <= 65535 else 4
@@ -92,6 +120,51 @@ func foliage_estimate(w: Node3D, cam: Vector3, t: Dictionary, thr_px: float, wid
 		per_cell += (card_tris if key[0] == "card" else lod_tris(lods(key[0]), cells[key][0], key[1], thr_px, width_px)) * cells[key][1]
 	return [per_inst, per_cell, cards]
 
+# Ribbon / box vertices of one kind (first 40 meshes) against terrain.height() + the kind's offset; 1 if bad.
+func _on_terrain(w: Node3D, geo: Array, k: String) -> int:
+	var worst := 0.0
+	var n := 0
+	for g in geo.filter(func(g): return g is MeshInstance3D and g.name.begins_with(k + "_") and g.name.trim_prefix(k + "_").split("_").size() == 2).slice(0, 40):
+		var f: PackedVector3Array = _faces(g.mesh)
+		for v in f:
+			var d: float = v.y - (w.terrain.height(v.x, v.z) if k == "buildings" else w.surface_y(Vector2(v.x, v.z), k == "trail"))  # Springer embankment
+			if k == "buildings":
+				worst = maxf(worst, 0.0 if d > 0.5 else maxf(0.0, d + 0.3))  # base verts: d in [-0.3 - slope, 0]
+			else:
+				worst = maxf(worst, absf(d - w.Y[k.split("_")[0]]))
+			n += 1
+	print("%-17s %d verts on terrain, worst offset error %.3f m" % [k, n, worst])
+	return int(n == 0 or worst > (0.31 if k == "buildings" else 0.01))
+
+# Memory (docs/CHECKPOINT-memory.md): static peak (Godot's allocator) and resident peak (VmHWM, Linux) after the
+# build, within the tier's budget. 1 if over.
+const MEM_BUDGET = {"High": {"static": 2500, "rss": 3000}, "Low": {"static": 950, "rss": 1200}}  # MB
+func _memory(w: Node3D, tier: String) -> int:
+	var sp := int(OS.get_static_memory_peak_usage() / 1000000)
+	var hwm: int = w.rss_mb("VmHWM")
+	var b: Dictionary = MEM_BUDGET[tier]
+	print("memory (%s tier): static peak %d MB (budget %d), resident peak %s (budget %d MB); tiles built %d, glbs loaded %d of %d; stages [static, resident] MB %s" % [
+		tier, sp, b.static, "%d MB" % hwm if hwm >= 0 else "n/a", b.rss, w.stats.get("tiles_built", 0), w.stats.get("glbs_loaded", 0), w._glbs.size(), w.stats.get("mem")])
+	return int(sp > b.static or hwm > b.rss)
+
+# The mobile tier (-- --mobile): the Low / mobile build at the bridge within its memory budget, the scene around the
+# title vista there (tiles, the bridge + falls glbs, the foliage budget); every other assertion runs on High.
+func _mobile(w: Node3D) -> int:
+	var bad := _memory(w, "Low")
+	var lb: Node3D = w.landmarks.liberty_bridge
+	var fp: Node3D = w.landmarks.falls_park
+	var e := foliage_estimate(w, lb.global_position + Vector3.UP * 1.7, w.TIERS.Low, 8.0, 1280.0, 1)
+	var geo: Array = w.find_children("*", "GeometryInstance3D", true, false)
+	var kinds := {}
+	for g in geo:
+		if g.get_parent().name.begins_with("tile_"):
+			kinds[g.name.rsplit("_", true, 2)[0]] = true
+	var want := ["buildings", "roads_residential", "trail", "river", "sidewalk", "main_st"]
+	print("mobile: quality %s, tiles %d, glb bridge=%s falls=%s, tile kinds present %s, foliage tris from the deck %.2fM (budget 1.5M), half-size textures %d" % [
+		w.stats.quality, w.tiles.size(), lb.get_child_count() > 0 and not lb.get_child(0) is MeshInstance3D, fp.get_child_count() > 0, want.filter(func(k): return kinds.has(k)), e[1] / 1e6, w._half.size()])
+	bad += int(w.density != 0.5 or w.tiles.is_empty() or lb.get_child_count() == 0 or fp.get_child_count() == 0 or want.any(func(k): return not kinds.has(k)) or e[1] > 1.5e6 or w._half.is_empty())
+	return bad
+
 func _alike(w: Node3D) -> int:  # murals within 6 m of each other sharing a cell
 	var ts: Array = w.props.get("mural_panel", [])
 	var cs: Array = w.sel_cells.get("mural_panel", [])
@@ -114,12 +187,41 @@ func _porch_test(w: Node3D) -> int:
 	return n
 
 func _initialize():
+	# footprint heights straight from the data (parsed and dropped before the build: the memory peak is the world's)
+	var mst: Vector2 = Vector2.ZERO
+	for lm in JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")):
+		if lm.id == "main_street":
+			mst = Vector2(lm.x, lm.z)
+	var ch: Array = []
+	var dt: Array = []
+	var n_bld := 0
+	var bf := FileAccess.open("res://data/buildings.json", FileAccess.READ)  # one footprint per line (tools/osm)
+	while not bf.eof_reached():
+		var line := bf.get_line()
+		if line.is_empty():
+			continue
+		var b: Dictionary = JSON.parse_string(line)
+		n_bld += 1
+		if b.get("src") == "county" and b.height:
+			ch.append(b.height)
+		if b.height and _v(b.pts[0]).distance_to(mst) < 1500:
+			dt.append(b.height)
+	ch.sort()
+	dt.sort()
 	var t := Time.get_ticks_msec()
 	var w: Node3D = load("res://world/world_builder.gd").new()
+	var mobile := "--mobile" in OS.get_cmdline_user_args()
+	if mobile:
+		w.force_quality = "Low"  # the mobile tier: what a phone's Mobile renderer / OS.has_feature("mobile") selects
 	root.add_child(w)  # _ready builds
 	await process_frame
 	var build_ms := Time.get_ticks_msec() - t
-	var bad := 0
+	if mobile:
+		var mb := _mobile(w)
+		print("PASS" if mb == 0 else "FAIL")
+		quit(mb)
+		return
+	var bad := _memory(w, "High")
 	var by_kind := {}
 	var geo: Array = w.find_children("*", "GeometryInstance3D", true, false)
 	for g in geo:
@@ -148,7 +250,7 @@ func _initialize():
 	var holes := [Vector3(0, 0, 0), Vector3(55, 0, 35), Vector3(-55, 0, -35)].map(func(v): return t3d.data.get_control_hole(fx * v) if t3d else false)
 	var inside := 0
 	for g in geo.filter(func(g): return g is MeshInstance3D and g.name.begins_with("buildings_")):
-		for v in g.mesh.get_faces():
+		for v in _faces(g.mesh):
 			var l: Vector3 = fx.affine_inverse() * v
 			inside += int(absf(l.x) < w.FALLS_HALF.x - 1 and absf(l.z) < w.FALLS_HALF.y - 1)
 	var col: CollisionShape3D = fp.find_child("terrain", true, false).get_child(0) if fp.find_child("terrain", true, false) else null
@@ -184,6 +286,7 @@ func _initialize():
 	bad += int(placed.size() != 5 or w.elevators.is_empty() or hit.is_empty() or w.jets.size() != 42 or w.slides.size() != 3)
 	# round G: KGMU pieces, Fluor Field v2, Peace Center, library, museums, v2 storefronts
 	var ids := ["fluor_field", "peace_center", "hughes_main_library", "childrens_museum_upstate", "upcountry_history_museum", "greenville_county_museum_of_art", "sigal_music_museum", "swamp_rabbit_cafe"]
+	w._stream_glbs([Vector2.ZERO, w.landmarks_xz.swamp_rabbit_cafe])  # glbs stream by distance: visit the cafe (3.3 km) too
 	var v2ok := ids.filter(func(id): var n: Node3D = w.landmarks[id]; return n.get_child_count() > 0 and n.get_child(0).scene_file_path.contains("/v2/") and n.find_children("*", "Label3D", true, false).is_empty())
 	var ff: Node3D = w.landmarks.fluor_field
 	var ffcol := ["field", "stands", "field_barrier"].filter(func(c): return ff.find_child(c, true, false) is StaticBody3D)
@@ -214,15 +317,11 @@ func _initialize():
 		or w.kgmu_counts.get("windsock", 0) != 1 or w.kgmu_counts.get("edge_lights", 0) < 20 or kg.get_child_count() > 0 or w.hangar_parking.is_empty() or ents.size() != 6 or furn != 15
 		or w.kit.keys().any(func(k): return not k.begins_with("storefront_")))
 	# round H: heights (county feet -> m at export), houses v2, porch pool, terminal footprint, windsock, tower collider
-	var wj = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
-	var ch: Array = wj.buildings.filter(func(b): return b.get("src") == "county" and b.height).map(func(b): return b.height)
-	ch.sort()
-	var mst: Vector2 = w.landmarks_xz.main_street
-	var dt: Array = wj.buildings.filter(func(b): return b.height and _v(b.pts[0]).distance_to(mst) < 1500).map(func(b): return b.height)
-	dt.sort()
 	print("county building heights: median %.1f m, max %.1f m (n=%d); downtown median %.1f m (n=%d)" % [ch[ch.size() / 2], ch[-1], ch.size(), dt[dt.size() / 2], dt.size()])
 	bad += int(ch[-1] > 120.0 or dt[dt.size() / 2] >= 15.0)
 	print("houses %s; porch lights indexed %d, lit near the Unity Park houses at night %d" % [w.house_counts, w.house_porch.size(), _porch_test(w)])
+	for ws in w.find_children("kgmu_windsock_*", "Node3D", false, false):  # KGMU (5 km): visit the windsock
+		w._stream_glbs([Vector2.ZERO, Vector2(ws.position.x, ws.position.z)])
 	print("kgmu terminal on county footprint %s m2; windsocks animated %d; mill_tower colliders from catalog %s" % [w.kgmu_counts.get("terminal_footprint_m2", "none (apron edge)"), w.windsocks.size(), w.kit_bounds.get("mill_tower", []).map(func(b): return snappedf(b[1][1], 0.01))])
 	bad += int(w.house_counts.keys().filter(func(k): return k.begins_with("house_")).is_empty() or w.windsocks.is_empty() or not w.kgmu_counts.has("terminal_footprint_m2") or w.house_porch.is_empty())
 	# round I: foam cell, lamps, street props, large hangars, landmark light empties, seasons, dogwood, leaf litter
@@ -275,7 +374,7 @@ func _initialize():
 		w.house_counts.keys().filter(func(k): return k.begins_with("townhouse") or k.begins_with("mixed_use") or "brick_ranch_stone" in k or "contemporary" in k).map(func(k): return "%s=%d" % [k, w.house_counts[k]])])
 	bad += int(w.park_signs != 85 or w.park_counts.get("park_swing_set", 0) == 0 or w.park_counts.get("gazebo", 0) == 0 or w.park_counts.get("dog_park_fence", 0) == 0 or w.park_counts.get("little_free_library", 0) + w.park_counts.get("garden_bed", 0) == 0)
 	var hm2: Dictionary = w.terrain.meta
-	print("bounds: heightmap %dx%d, tiles %d, lamps %d, buildings in world.json %d" % [hm2.cols, hm2.rows, w.tiles.size(), w.props.get("lamp_post_cobra", []).size() + w.props.get("lamp_post_main_st", []).size(), wj.buildings.size()])
+	print("bounds: heightmap %dx%d, tiles %d, lamps %d, buildings in world.json %d" % [hm2.cols, hm2.rows, w.tiles.size(), w.props.get("lamp_post_cobra", []).size() + w.props.get("lamp_post_main_st", []).size(), n_bld])
 	bad += int(unresolved.size() > 0 or w.nb_signs != want_signs or w.churches == 0 or w.pocket_signs != 24 or w.counters.size() != w.counter_sites.size() and w.counter_sites.size() > 0 or hm2.cols != 4578)
 	var fg = JSON.parse_string(FileAccess.get_file_as_string("res://../data/elevation/falls_park_footprint.json")) if FileAccess.file_exists("res://../data/elevation/falls_park_footprint.json") else null
 	print("data/elevation/falls_park_footprint.json: %s model_y=%s (game %.3f) corners=%s" % ["%dx%d" % [fg.nx, fg.nz] if fg else "missing", fg.model_y_m if fg else "-", fx.origin.y, fg.corners if fg else "-"])
@@ -337,7 +436,7 @@ func _initialize():
 	for h in ["l", "r"]:
 		var gm: Array = geo.filter(func(g): return g is MultiMeshInstance3D and g.name.begins_with("props_trail_gate_bollards_%s_" % h))
 		var xs := [INF, -INF]
-		for v in (gm[0].multimesh.mesh.get_faces() if gm else PackedVector3Array()):
+		for v in (_faces(gm[0].multimesh.mesh) if gm else PackedVector3Array()):
 			xs = [minf(xs[0], v.x), maxf(xs[1], v.x)]
 		gx[h] = [gm.size(), xs[0] + (-1 if h == "l" else 1) * w.GATE_OPEN, xs[1] + (-1 if h == "l" else 1) * w.GATE_OPEN]
 	var g_vis: float = gx.r[1] - gx.l[2]
@@ -356,7 +455,7 @@ func _initialize():
 	var road_min := INF
 	var trail_in := 0
 	for g in geo.filter(func(g): return g is MeshInstance3D and (g.name.begins_with("roads_primary_") or g.name.begins_with("trail_")) and g.mesh):
-		for v in g.mesh.get_faces():
+		for v in _faces(g.mesh):
 			var l: Vector3 = tx.affine_inverse() * Vector3(v.x, tx.origin.y, v.z)
 			if absf(l.x) < 7.0 and absf(l.z) < 12.0 and g.name.begins_with("roads_primary_"):
 				road_min = minf(road_min, v.y - roof_at.call(l.z))
@@ -373,20 +472,8 @@ func _initialize():
 		or w.berm_y(tc, true) != -INF)
 	# ribbons sit on the terrain: every vertex of the roads/trail/runway meshes near the origin and KGMU is its
 	# offset above terrain.height(); building walls start at or under the terrain
-	for k in ["roads_residential", "roads_primary", "trail", "runway", "buildings"]:
-		var worst := 0.0
-		var n := 0
-		for g in geo.filter(func(g): return g is MeshInstance3D and g.name.begins_with(k + "_") and g.name.trim_prefix(k + "_").split("_").size() == 2).slice(0, 40):
-			var f: PackedVector3Array = g.mesh.get_faces()
-			for v in f:
-				var d: float = v.y - (w.terrain.height(v.x, v.z) if k == "buildings" else w.surface_y(Vector2(v.x, v.z), k == "trail"))  # Springer embankment
-				if k == "buildings":
-					worst = maxf(worst, 0.0 if d > 0.5 else maxf(0.0, d + 0.3))  # base verts: d in [-0.3 - slope, 0]
-				else:
-					worst = maxf(worst, absf(d - w.Y[k.split("_")[0]]))
-				n += 1
-		print("%-17s %d verts on terrain, worst offset error %.3f m" % [k, n, worst])
-		bad += int(n == 0 or worst > (0.31 if k == "buildings" else 0.01))
+	for k in ["roads_residential", "roads_primary", "trail", "buildings"]:  # runway: at KGMU, the end of the check
+		bad += _on_terrain(w, geo, k)
 	w.update_colliders([Vector3.ZERO])
 	print("collider tiles active with a rider at the bridge: %d of %d" % [w.stats.collider_tiles_on, w.tile_bodies.size()])
 	var near_on: int = w.stats.collider_tiles_on
@@ -469,5 +556,9 @@ func _initialize():
 	top.sort_custom(func(a, b): return near_kind[a] > near_kind[b])
 	print("  largest within 500 m: %s" % [str(top.slice(0, 6).map(func(k): return "%s=%d" % [k, near_kind[k]]))])
 	bad += int(not same) + int(w.stats.get("nature", 0) == 0) + int(not w.stats.get("falls_water_found", false)) + int(mmis.is_empty())
+	# the runway ribbon at KGMU: stream the tiles there (the bridge's stream out)
+	var kg2: Vector2 = w.landmarks_xz.kgmu_downtown_airport
+	w.stream([kg2], -1)
+	bad += _on_terrain(w, w.find_children("runway_*", "MeshInstance3D", true, false), "runway")
 	print("PASS" if bad == 0 else "FAIL")
 	quit(bad)

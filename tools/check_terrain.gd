@@ -1,6 +1,7 @@
 # Terrain from res://data/heightmap_4m.*: absolute height (y + ground_m) at the Liberty Bridge, Main St
 # and the Paris Mountain summit within 10 m of the tools/bwg values; Terrain3D's own height and a
 # physics ray agree with the sampler; the chunked fallback terrain collides at the same heights.
+# Terrain3D regions stream around its proxy camera (terrain.gd radius), so each probe moves it there first.
 # Run: godot --headless --path game -s ../tools/check_terrain.gd
 extends SceneTree
 
@@ -38,7 +39,11 @@ func _initialize():
 			print("  %-22s y=%7.2f abs=%6.1f m (want %.1f) terrain3d=%s ray=%.2f" % [k, h, h + ground, PROBES[k][1], "%.2f" % t3h if tr.t3d else "-", ray])
 			bad += int(absf(h + ground - PROBES[k][1]) > 10.0 or absf(ray - h0) > 0.5 or absf(t3h - h0) > 0.05)
 		if tr.t3d:  # splat: grass at the bridge lawn, forest floor on the summit, dirt on the trail at Unity Park
-			var ids := [Vector2(0, 0), Vector2(-929, -10678), Vector2(-1088, -736)].map(func(v): return tr.t3d.data.get_control_base_id(Vector3(v.x, 0, v.y)))
+			var ids := []
+			for v in [Vector2(0, 0), Vector2(-929, -10678), Vector2(-1088, -736)]:  # regions stream around the proxy camera
+				tr.cam.global_position = Vector3(v.x, 0, v.y)
+				await physics_frame
+				ids.append(tr.t3d.data.get_control_base_id(Vector3(v.x, 0, v.y)))
 			print("  textures=%d %s splat base ids bridge/summit/unity trail=%s (want [0, 1, 2])" % [tr.t3d.assets.get_texture_count(),
 				range(tr.t3d.assets.get_texture_count()).map(func(i): return tr.t3d.assets.get_texture(i).name), ids])
 			bad += int(tr.t3d.assets.get_texture_count() != 3 or ids != [0, 1, 2])

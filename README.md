@@ -122,16 +122,19 @@ peaks -3 dBFS, ~2 min) and `tools/audio/check_audio.py` (existence, duration, pe
 
 `tools/check_all.sh` runs every headless check in order and stops at the first failure (about 45 minutes here):
 OSM conversion, content data, project load, export presets (static), environment, terrain, asset hash lock + import,
-world build (layers, trail features, the Springer embankment, triangle budget), player, movement, rider, economy + mini-games,
+world build (layers, trail features, the Springer embankment, triangle budget, memory budget on High and, with
+`-- --mobile`, on the mobile tier; docs/CHECKPOINT-memory.md), player, movement, rider, economy + mini-games,
 Fly Ball, map, activities, UI (every title and pause item), wildlife, the first five minutes (a fresh save through glide,
 swim, a game night, a Bike Taxi ride, the Cafe, a hammock and a co-op host + join with a second process), audio,
 interactivity, events, co-op (server + client, listen host + two clients, the trishaw ride passenger), weather, crowds.
-Each check can also run alone; its header comment has the command.
+Each check can also run alone; its header comment has the command. The suite gives itself a fresh user data dir
+(`XDG_DATA_HOME`, or `SRS_DATA_HOME` to choose one) so concurrent runs never share `user://save.json`.
 
 ## Regenerate the world
 
 `python3 tools/osm/osm_to_world.py` (v2 default `--scale-1to1`; `--v1` for the old corridor map) rebuilds
-`game/data/world.json` + `game/data/heightmap_4m.{bin,json}` (from `data/elevation/`), writes
+`game/data/world.json` (everything but the footprints) + `game/data/buildings.json` (one footprint per line) +
+`game/data/heightmap_4m.{bin,json}` (from `data/elevation/`), writes
 `data/geo/restaurants.geojson`, and fills landmark x/z/headings in
 `game/data/landmarks.json`. It uses `tools/osm/cache/overpass.json` if present; delete that file to refetch
 from Overpass. Map projection and trail compression are explained in `tools/osm/README.md`. A hand-set

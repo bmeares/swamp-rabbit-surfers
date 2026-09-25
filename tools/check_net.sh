@@ -6,7 +6,7 @@
 cd "$(dirname "$0")/.." || exit 1
 sh tools/check_multiplayer.sh | tail -2 | grep -q PASS || { echo "FAIL check_multiplayer.sh"; exit 1; }
 echo "check_multiplayer: PASS"
-U="$HOME/.local/share/godot/app_userdata/Swamp Rabbit Surfers"
+U="${XDG_DATA_HOME:-$HOME/.local/share}/godot/app_userdata/Swamp Rabbit Surfers"  # check_all.sh: one XDG_DATA_HOME per suite run
 L=$(mktemp -d)
 for f in save.json calendar.json events_shared.json; do [ -f "$U/$f" ] && cp "$U/$f" "$L/$f.bak"; done
 rm -f "$U/save.json"

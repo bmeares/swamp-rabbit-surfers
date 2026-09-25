@@ -437,13 +437,9 @@ func _bells(m: Node, env, pos: Vector3):  # noon peal from the nearest church / 
 		for id in lm:
 			if "church" in id or "bell" in id:
 				at.append(lm[id])
-		for b in (m.wj.get("buildings", []) if m.get("wj") is Dictionary else []):
-			if b.get("type", "") == "church":
-				var c := Vector2.ZERO
-				for q in b.pts:
-					c += Vector2(q[0], q[1])
-				c /= b.pts.size()
-				at.append(m.ground(c) + Vector3.UP * 20.0 if m.has_method("ground") else Vector3(c.x, 20.0, c.y))
+		for q in (m.wj.get("churches", []) if m.get("wj") is Dictionary else []):  # church footprint centroids (tools/osm)
+			var c := Vector2(q[0], q[1])
+			at.append(m.ground(c) + Vector3.UP * 20.0 if m.has_method("ground") else Vector3(c.x, 20.0, c.y))
 		_last.bells = at
 	var near: Array = _last.bells.filter(func(q): return q.distance_to(pos) < 3000.0)
 	near.sort_custom(func(a, b): return a.distance_to(pos) < b.distance_to(pos))
