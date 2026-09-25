@@ -8,6 +8,7 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)"
 WT="${SRS_BUILD_DIR:-$SRC/../srs-build}"
 KS="${SRS_KEYSTORE_PROPS:-$HOME/projects/trail-counter/app-native/keystore.properties}"
 export XDG_DATA_HOME="$(mktemp -d /tmp/srs-data.XXXXXX)"
+mkdir -p "$XDG_DATA_HOME/godot" && ln -s "$HOME/.local/share/godot/export_templates" "$XDG_DATA_HOME/godot/export_templates"  # templates live in the real data home
 
 if [ ! -d "$WT/.git" ] && [ ! -f "$WT/.git" ]; then git -C "$SRC" worktree add --detach "$WT" HEAD; fi
 git -C "$WT" checkout --detach -q "$(git -C "$SRC" rev-parse HEAD)"
@@ -30,12 +31,12 @@ grep -c "ERROR" /tmp/srs-build-import.log || true
 echo "== script errors: $(godot --headless --path . --quit 2>&1 | grep -c 'SCRIPT ERROR')"
 mkdir -p ../build/linux ../build/android
 if [ "$what" = all ] || [ "$what" = linux ]; then
-  echo "== linux ($(date +%H:%M))"; godot --headless --path . --export-release Linux ../build/linux/swamp_rabbit_surfers.x86_64 >/tmp/srs-build-linux.log 2>&1; echo "linux rc=$?"
+  echo "== linux ($(date +%H:%M))"; godot --headless --path . --export-release Linux ../build/linux/swamp_rabbit_surfers.x86_64 >/tmp/srs-build-linux.log 2>&1 || echo "linux FAILED (see /tmp/srs-build-linux.log)"; echo "linux done"
 fi
 if [ "$what" = all ] || [ "$what" = android ]; then
   # shellcheck disable=SC1090
   . <(sed 's/^/KS_/' "$KS")
   export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$(dirname "$KS")/$(basename "$KS_STORE_FILE")" GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KS_KEY_ALIAS" GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KS_KEY_PASSWORD"
-  echo "== android ($(date +%H:%M))"; godot --headless --path . --export-release Android ../build/android/swamp_rabbit_surfers_release.apk >/tmp/srs-build-android.log 2>&1; echo "android rc=$?"
+  echo "== android ($(date +%H:%M))"; godot --headless --path . --export-release Android ../build/android/swamp_rabbit_surfers_release.apk >/tmp/srs-build-android.log 2>&1 || echo "android FAILED (see /tmp/srs-build-android.log)"; echo "android done"
 fi
 echo "== done ($(date +%H:%M)) commit $(git -C "$WT" rev-parse --short HEAD)"; ls -la ../build/linux ../build/android 2>/dev/null | grep -vE '^total|^d'
