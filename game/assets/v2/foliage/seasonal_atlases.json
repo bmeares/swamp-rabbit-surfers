@@ -1,0 +1,58 @@
+[
+  {
+    "stem": "foliage_atlas_spring",
+    "season": "spring",
+    "uv_layout": "Existing 4x4 botanical cells",
+    "bark": "Accepted bark/smooth_bark bytes unchanged",
+    "alpha": "Existing silhouette except blossom cell remapped after spring; original dogwood cards"
+  },
+  {
+    "stem": "dogwood_atlas_spring",
+    "season": "spring",
+    "uv_layout": "Existing 4x4 botanical cells",
+    "bark": "Accepted bark/smooth_bark bytes unchanged",
+    "alpha": "Existing silhouette except blossom cell remapped after spring; original dogwood cards"
+  },
+  {
+    "stem": "foliage_atlas_summer",
+    "season": "summer",
+    "uv_layout": "Existing 4x4 botanical cells",
+    "bark": "Accepted bark/smooth_bark bytes unchanged",
+    "alpha": "Existing silhouette except blossom cell remapped after spring; original dogwood cards"
+  },
+  {
+    "stem": "dogwood_atlas_summer",
+    "season": "summer",
+    "uv_layout": "Existing 4x4 botanical cells",
+    "bark": "Accepted bark/smooth_bark bytes unchanged",
+    "alpha": "Existing silhouette except blossom cell remapped after spring; original dogwood cards"
+  },
+  {
+    "stem": "foliage_atlas_fall",
+    "season": "fall",
+    "uv_layout": "Existing 4x4 botanical cells",
+    "bark": "Accepted bark/smooth_bark bytes unchanged",
+    "alpha": "Existing silhouette except blossom cell remapped after spring; original dogwood cards"
+  },
+  {
+    "stem": "dogwood_atlas_fall",
+    "season": "fall",
+    "uv_layout": "Existing 4x4 botanical cells",
+    "bark": "Accepted bark/smooth_bark bytes unchanged",
+    "alpha": "Existing silhouette except blossom cell remapped after spring; original dogwood cards"
+  },
+  {
+    "stem": "foliage_atlas_winter",
+    "season": "winter",
+    "uv_layout": "Existing 4x4 botanical cells",
+    "bark": "Accepted bark/smooth_bark bytes unchanged",
+    "alpha": "Existing silhouette except blossom cell remapped after spring; original dogwood cards"
+  },
+  {
+    "stem": "dogwood_atlas_winter",
+    "season": "winter",
+    "uv_layout": "Existing 4x4 botanical cells",
+    "bark": "Accepted bark/smooth_bark bytes unchanged",
+    "alpha": "Existing silhouette except blossom cell remapped after spring; original dogwood cards"
+  }
+]

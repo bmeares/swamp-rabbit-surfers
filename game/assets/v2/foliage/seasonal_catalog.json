@@ -1,0 +1,4479 @@
+{
+  "schema_version": 1,
+  "lod_pattern": "<species>_<age>_<season>_lod1",
+  "neutral_tint_required": true,
+  "modules": [
+    {
+      "name": "willow_oak_young_spring",
+      "source": "willow_oak_young",
+      "season": "spring",
+      "species": "willow_oak",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "057801c4188491bd3c38e42bfd15fdcce3205ca4e511e5037385047c2d309696",
+      "triangles": 13744,
+      "bounds_godot_m": [
+        [
+          -2.322770118713379,
+          0.0,
+          -2.446568727493286
+        ],
+        [
+          2.2865729331970215,
+          7.599999904632568,
+          2.521768093109131
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_young_summer",
+      "source": "willow_oak_young",
+      "season": "summer",
+      "species": "willow_oak",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "62ec0ff9d0cf20135ebc50e063c7ce3ebb4ba493afcf5908c896210ff1ca7c6f",
+      "triangles": 13744,
+      "bounds_godot_m": [
+        [
+          -2.322770118713379,
+          0.0,
+          -2.446568727493286
+        ],
+        [
+          2.2865729331970215,
+          7.599999904632568,
+          2.521768093109131
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_young_fall",
+      "source": "willow_oak_young",
+      "season": "fall",
+      "species": "willow_oak",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "bcafb0cdac5e0505fad3e44ad335cbf0b32f4d90c6a6e781c3c939dc44393691",
+      "triangles": 13744,
+      "bounds_godot_m": [
+        [
+          -2.322770118713379,
+          0.0,
+          -2.446568727493286
+        ],
+        [
+          2.2865729331970215,
+          7.599999904632568,
+          2.521768093109131
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_young_winter",
+      "source": "willow_oak_young",
+      "season": "winter",
+      "species": "willow_oak",
+      "lod": 0,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "d78ff8d5fd0a3c0697ae0fe8a17807c1eda5098ab4b695fa5eb8b01580732154",
+      "triangles": 5360,
+      "bounds_godot_m": [
+        [
+          -2.2360317707061768,
+          0.0,
+          -2.1803336143493652
+        ],
+        [
+          2.1998345851898193,
+          7.599999904632568,
+          2.25553297996521
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "willow_oak_young_spring_lod1",
+      "source": "willow_oak_young_lod1",
+      "season": "spring",
+      "species": "willow_oak",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "cd6eeea15823fd24e1e0328d81a63f1ec3c5a6ce53c9b44a22b249752fa826a8",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -2.4295194149017334,
+          0.0,
+          -2.5019078254699707
+        ],
+        [
+          2.3545665740966797,
+          7.599999904632568,
+          2.435507297515869
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_young_summer_lod1",
+      "source": "willow_oak_young_lod1",
+      "season": "summer",
+      "species": "willow_oak",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "98add70a23443f17686408ece797201f66a1cd476eec59ee0dd74487d7ff2b36",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -2.4295194149017334,
+          0.0,
+          -2.5019078254699707
+        ],
+        [
+          2.3545665740966797,
+          7.599999904632568,
+          2.435507297515869
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_young_fall_lod1",
+      "source": "willow_oak_young_lod1",
+      "season": "fall",
+      "species": "willow_oak",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "d34612bd316b3835b2fe8f39526d72850852deb5f75c01038f2ada39d45bfe44",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -2.4295194149017334,
+          0.0,
+          -2.5019078254699707
+        ],
+        [
+          2.3545665740966797,
+          7.599999904632568,
+          2.435507297515869
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_young_winter_lod1",
+      "source": "willow_oak_young_lod1",
+      "season": "winter",
+      "species": "willow_oak",
+      "lod": 1,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "efc7a4cf15df3972b16831b7764a44ab012beeefc6d05e6c0927c525e1ab7030",
+      "triangles": 1428,
+      "bounds_godot_m": [
+        [
+          -2.3394927978515625,
+          0.0,
+          -2.335216760635376
+        ],
+        [
+          2.264539957046509,
+          7.599999904632568,
+          2.2688162326812744
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "willow_oak_medium_spring",
+      "source": "willow_oak_medium",
+      "season": "spring",
+      "species": "willow_oak",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "bab7ee35ff5de48b3b75d010c4e3d9f791682cf1e3e271a846a3fafd3d8620c8",
+      "triangles": 16544,
+      "bounds_godot_m": [
+        [
+          -4.5087690353393555,
+          0.0,
+          -4.701115131378174
+        ],
+        [
+          4.578344345092773,
+          13.600000381469727,
+          4.696667671203613
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_medium_summer",
+      "source": "willow_oak_medium",
+      "season": "summer",
+      "species": "willow_oak",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "e25b572a29e64c660e685c6b504e85e41f3d9453d765fa81dfdcf4a679800016",
+      "triangles": 16544,
+      "bounds_godot_m": [
+        [
+          -4.5087690353393555,
+          0.0,
+          -4.701115131378174
+        ],
+        [
+          4.578344345092773,
+          13.600000381469727,
+          4.696667671203613
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_medium_fall",
+      "source": "willow_oak_medium",
+      "season": "fall",
+      "species": "willow_oak",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "1bb695af2223c2d4f62d835e2e6522a49a53123d13f8fbac0280c74264290aaa",
+      "triangles": 16544,
+      "bounds_godot_m": [
+        [
+          -4.5087690353393555,
+          0.0,
+          -4.701115131378174
+        ],
+        [
+          4.578344345092773,
+          13.600000381469727,
+          4.696667671203613
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_medium_winter",
+      "source": "willow_oak_medium",
+      "season": "winter",
+      "species": "willow_oak",
+      "lod": 0,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "df5c035bd4d762d736a7c50aadd9374d1aacd93277a4a8faea1caf84439437a2",
+      "triangles": 5360,
+      "bounds_godot_m": [
+        [
+          -4.3377685546875,
+          0.0,
+          -4.37477970123291
+        ],
+        [
+          4.407343864440918,
+          13.600000381469727,
+          4.37033224105835
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "willow_oak_medium_spring_lod1",
+      "source": "willow_oak_medium_lod1",
+      "season": "spring",
+      "species": "willow_oak",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "e23e99368fa0c396068645800c8e5b0ca2e15bd4ed8f04837c441079685b7644",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -4.518716335296631,
+          0.0,
+          -4.901220798492432
+        ],
+        [
+          4.699110507965088,
+          13.600000381469727,
+          4.607390880584717
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_medium_summer_lod1",
+      "source": "willow_oak_medium_lod1",
+      "season": "summer",
+      "species": "willow_oak",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "9bd245a64a2ccbac366a42925212fd8048d76065771912e5d5ec29c2d74280fa",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -4.518716335296631,
+          0.0,
+          -4.901220798492432
+        ],
+        [
+          4.699110507965088,
+          13.600000381469727,
+          4.607390880584717
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_medium_fall_lod1",
+      "source": "willow_oak_medium_lod1",
+      "season": "fall",
+      "species": "willow_oak",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "a12a26889fa548235aff561359b1c69db2e0cecedc387b9bc7dbf30bd39f0072",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -4.518716335296631,
+          0.0,
+          -4.901220798492432
+        ],
+        [
+          4.699110507965088,
+          13.600000381469727,
+          4.607390880584717
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_medium_winter_lod1",
+      "source": "willow_oak_medium_lod1",
+      "season": "winter",
+      "species": "willow_oak",
+      "lod": 1,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "4512bb38ec6728fef86cb9f0a3120604bb0ac1c0279f288645e062dee6b39c80",
+      "triangles": 1428,
+      "bounds_godot_m": [
+        [
+          -4.3452558517456055,
+          0.0,
+          -4.582367897033691
+        ],
+        [
+          4.5256500244140625,
+          13.600000381469727,
+          4.288537979125977
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "willow_oak_mature_spring",
+      "source": "willow_oak_mature",
+      "season": "spring",
+      "species": "willow_oak",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "71342e4c7e807a945d3e327dcc27d55979ee6dedb646eaad26122e6336e2af03",
+      "triangles": 18944,
+      "bounds_godot_m": [
+        [
+          -7.4349775314331055,
+          0.0,
+          -6.311432838439941
+        ],
+        [
+          5.569242000579834,
+          20.0,
+          5.803250789642334
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_mature_summer",
+      "source": "willow_oak_mature",
+      "season": "summer",
+      "species": "willow_oak",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "fb0334872392bbcf62955539d40584044508092deed98abc80e7d1f4d2eec228",
+      "triangles": 18944,
+      "bounds_godot_m": [
+        [
+          -7.4349775314331055,
+          0.0,
+          -6.311432838439941
+        ],
+        [
+          5.569242000579834,
+          20.0,
+          5.803250789642334
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_mature_fall",
+      "source": "willow_oak_mature",
+      "season": "fall",
+      "species": "willow_oak",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "b40194b5d5f9bb58b1fc9740ae2c076b5925ae32e6630a207c21282521341712",
+      "triangles": 18944,
+      "bounds_godot_m": [
+        [
+          -7.4349775314331055,
+          0.0,
+          -6.311432838439941
+        ],
+        [
+          5.569242000579834,
+          20.0,
+          5.803250789642334
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_mature_winter",
+      "source": "willow_oak_mature",
+      "season": "winter",
+      "species": "willow_oak",
+      "lod": 0,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "8d39ee5e4a70afc824111b962233490fa9b19a59ab7a4aaaa2db55a95ac6fe43",
+      "triangles": 5360,
+      "bounds_godot_m": [
+        [
+          -6.762236595153809,
+          0.0,
+          -6.083459854125977
+        ],
+        [
+          4.896501064300537,
+          20.0,
+          5.575277805328369
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "willow_oak_mature_spring_lod1",
+      "source": "willow_oak_mature_lod1",
+      "season": "spring",
+      "species": "willow_oak",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "6425f302626371d7ca3358718814e0c20fdef1eb3dd760f0921c1514738b9f28",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -6.818084239959717,
+          0.0,
+          -5.987304210662842
+        ],
+        [
+          5.891044616699219,
+          20.0,
+          5.837388038635254
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_mature_summer_lod1",
+      "source": "willow_oak_mature_lod1",
+      "season": "summer",
+      "species": "willow_oak",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "0a791ba6f19aa7fd82d365f7bb7161e66ee8445b592eaeffe3b55cd724caf981",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -6.818084239959717,
+          0.0,
+          -5.987304210662842
+        ],
+        [
+          5.891044616699219,
+          20.0,
+          5.837388038635254
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_mature_fall_lod1",
+      "source": "willow_oak_mature_lod1",
+      "season": "fall",
+      "species": "willow_oak",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "39692c2d4abe0e9bc52fd8d1519ef18f30c811489affdf0acdf4178768212592",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -6.818084239959717,
+          0.0,
+          -5.987304210662842
+        ],
+        [
+          5.891044616699219,
+          20.0,
+          5.837388038635254
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "willow_oak_mature_winter_lod1",
+      "source": "willow_oak_mature_lod1",
+      "season": "winter",
+      "species": "willow_oak",
+      "lod": 1,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "4d0029a5e556e15aa27d5fc6f153b79cb372f645571a761092a09be29f580047",
+      "triangles": 1428,
+      "bounds_godot_m": [
+        [
+          -6.153349876403809,
+          0.0,
+          -5.7647881507873535
+        ],
+        [
+          5.2263102531433105,
+          20.0,
+          5.614871978759766
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "southern_magnolia_young_spring",
+      "source": "southern_magnolia_young",
+      "season": "spring",
+      "species": "southern_magnolia",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "f444511bf17c801b61bc4478085bc30d8df49fa7458ad65f05d843229a917cbc",
+      "triangles": 14500,
+      "bounds_godot_m": [
+        [
+          -2.50036358833313,
+          0.0,
+          -2.8100216388702393
+        ],
+        [
+          2.9428818225860596,
+          4.940000057220459,
+          3.096771717071533
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_young_summer",
+      "source": "southern_magnolia_young",
+      "season": "summer",
+      "species": "southern_magnolia",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "939853c07514b4f21c53a3686aa911313a08291d29f3477b70b1682e4a6f8b34",
+      "triangles": 14500,
+      "bounds_godot_m": [
+        [
+          -2.50036358833313,
+          0.0,
+          -2.8100216388702393
+        ],
+        [
+          2.9428818225860596,
+          4.940000057220459,
+          3.096771717071533
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_young_fall",
+      "source": "southern_magnolia_young",
+      "season": "fall",
+      "species": "southern_magnolia",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "0e8b167db3675f3f04cb4a3b87a1f8e1e83cf1c5faae9f357590043dfcd431d9",
+      "triangles": 14500,
+      "bounds_godot_m": [
+        [
+          -2.50036358833313,
+          0.0,
+          -2.8100216388702393
+        ],
+        [
+          2.9428818225860596,
+          4.940000057220459,
+          3.096771717071533
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_young_winter",
+      "source": "southern_magnolia_young",
+      "season": "winter",
+      "species": "southern_magnolia",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "c3f71bedbaab9af7cf8108682d0900d6420d012a193d69b475efb56f99539d5c",
+      "triangles": 14500,
+      "bounds_godot_m": [
+        [
+          -2.50036358833313,
+          0.0,
+          -2.8100216388702393
+        ],
+        [
+          2.9428818225860596,
+          4.940000057220459,
+          3.096771717071533
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_young_spring_lod1",
+      "source": "southern_magnolia_young_lod1",
+      "season": "spring",
+      "species": "southern_magnolia",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "69d24588da4863488fcd626f4049b1cdfc9d45e1fe29a2203d4fa51eba6a884a",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -2.480027437210083,
+          0.0,
+          -2.762988328933716
+        ],
+        [
+          3.1669301986694336,
+          4.940000057220459,
+          3.337672233581543
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_young_summer_lod1",
+      "source": "southern_magnolia_young_lod1",
+      "season": "summer",
+      "species": "southern_magnolia",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "a567541950d25664a8b9492fb9306bb4bf7d7f6d6dcb2e5d39f66d7d15709776",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -2.480027437210083,
+          0.0,
+          -2.762988328933716
+        ],
+        [
+          3.1669301986694336,
+          4.940000057220459,
+          3.337672233581543
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_young_fall_lod1",
+      "source": "southern_magnolia_young_lod1",
+      "season": "fall",
+      "species": "southern_magnolia",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "d6771335cb816a8f332a5bf9492c3d72a272c9edfe40bb1cbe5557f19620201a",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -2.480027437210083,
+          0.0,
+          -2.762988328933716
+        ],
+        [
+          3.1669301986694336,
+          4.940000057220459,
+          3.337672233581543
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_young_winter_lod1",
+      "source": "southern_magnolia_young_lod1",
+      "season": "winter",
+      "species": "southern_magnolia",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "3594dde8e637ee3fdca589d11cc5d69df926e855d1cef38bb7b93a387a9b2ac1",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -2.480027437210083,
+          0.0,
+          -2.762988328933716
+        ],
+        [
+          3.1669301986694336,
+          4.940000057220459,
+          3.337672233581543
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_medium_spring",
+      "source": "southern_magnolia_medium",
+      "season": "spring",
+      "species": "southern_magnolia",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "1aba6ee3ace7a076efcdd7f9f38a27db9c7ee21079774ecc9017ee12dc35cb62",
+      "triangles": 17300,
+      "bounds_godot_m": [
+        [
+          -4.465000152587891,
+          0.0,
+          -4.659604549407959
+        ],
+        [
+          4.805746555328369,
+          8.84000015258789,
+          4.5609517097473145
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_medium_summer",
+      "source": "southern_magnolia_medium",
+      "season": "summer",
+      "species": "southern_magnolia",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "17afb3bfac504d895fa37d0f73fa709e563040028ae35639d1c9c9f074146137",
+      "triangles": 17300,
+      "bounds_godot_m": [
+        [
+          -4.465000152587891,
+          0.0,
+          -4.659604549407959
+        ],
+        [
+          4.805746555328369,
+          8.84000015258789,
+          4.5609517097473145
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_medium_fall",
+      "source": "southern_magnolia_medium",
+      "season": "fall",
+      "species": "southern_magnolia",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "d017553c1d32957eb90044799a9b5d2b5af948917a2a016fdaf7b115fd18df84",
+      "triangles": 17300,
+      "bounds_godot_m": [
+        [
+          -4.465000152587891,
+          0.0,
+          -4.659604549407959
+        ],
+        [
+          4.805746555328369,
+          8.84000015258789,
+          4.5609517097473145
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_medium_winter",
+      "source": "southern_magnolia_medium",
+      "season": "winter",
+      "species": "southern_magnolia",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "cef587930193e0b64a3b4f17856702bc526b30e553a7e4b13f45bdc86ba3ad90",
+      "triangles": 17300,
+      "bounds_godot_m": [
+        [
+          -4.465000152587891,
+          0.0,
+          -4.659604549407959
+        ],
+        [
+          4.805746555328369,
+          8.84000015258789,
+          4.5609517097473145
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_medium_spring_lod1",
+      "source": "southern_magnolia_medium_lod1",
+      "season": "spring",
+      "species": "southern_magnolia",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "50959eb1c13225684a6ee3615da69659489e3779486e20446c9f3b4de37e799d",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -4.724337577819824,
+          0.0,
+          -5.088466167449951
+        ],
+        [
+          5.007946014404297,
+          8.84000015258789,
+          4.4257917404174805
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_medium_summer_lod1",
+      "source": "southern_magnolia_medium_lod1",
+      "season": "summer",
+      "species": "southern_magnolia",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "9cc86c8079697b286593b4ac166c4ce92034b2dc961cec6892e5320cae88b7cf",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -4.724337577819824,
+          0.0,
+          -5.088466167449951
+        ],
+        [
+          5.007946014404297,
+          8.84000015258789,
+          4.4257917404174805
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_medium_fall_lod1",
+      "source": "southern_magnolia_medium_lod1",
+      "season": "fall",
+      "species": "southern_magnolia",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "ba497a6efd39fe28d4c59299d91e821aa35f8faebc9a311a7f93d47e1ceff8ce",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -4.724337577819824,
+          0.0,
+          -5.088466167449951
+        ],
+        [
+          5.007946014404297,
+          8.84000015258789,
+          4.4257917404174805
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_medium_winter_lod1",
+      "source": "southern_magnolia_medium_lod1",
+      "season": "winter",
+      "species": "southern_magnolia",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "7355e49be296d7882a756847214a2e12cd08c2b7d1dd23673c6cd6efce19be3a",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -4.724337577819824,
+          0.0,
+          -5.088466167449951
+        ],
+        [
+          5.007946014404297,
+          8.84000015258789,
+          4.4257917404174805
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_mature_spring",
+      "source": "southern_magnolia_mature",
+      "season": "spring",
+      "species": "southern_magnolia",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "dd4d6c8739b40c67822c7cb9e530970f47b8c4c9999c550e3aa382f0b7960f15",
+      "triangles": 19700,
+      "bounds_godot_m": [
+        [
+          -6.852028846740723,
+          0.0,
+          -6.7404255867004395
+        ],
+        [
+          7.117071628570557,
+          13.0,
+          6.817068576812744
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_mature_summer",
+      "source": "southern_magnolia_mature",
+      "season": "summer",
+      "species": "southern_magnolia",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "7da3ab47a6d6bda16b5dba08404f170ffbe6c7464337a883b8495d2c7ad849cb",
+      "triangles": 19700,
+      "bounds_godot_m": [
+        [
+          -6.852028846740723,
+          0.0,
+          -6.7404255867004395
+        ],
+        [
+          7.117071628570557,
+          13.0,
+          6.817068576812744
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_mature_fall",
+      "source": "southern_magnolia_mature",
+      "season": "fall",
+      "species": "southern_magnolia",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "0d1d023f5386a8fe028afc4e7fd0e4a9bbe833617fb44b10a4b644b27459d15b",
+      "triangles": 19700,
+      "bounds_godot_m": [
+        [
+          -6.852028846740723,
+          0.0,
+          -6.7404255867004395
+        ],
+        [
+          7.117071628570557,
+          13.0,
+          6.817068576812744
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_mature_winter",
+      "source": "southern_magnolia_mature",
+      "season": "winter",
+      "species": "southern_magnolia",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "d4d8490adef81ea6c0cc56a5e613d5961a8d3e1855457819c069e8aee800350d",
+      "triangles": 19700,
+      "bounds_godot_m": [
+        [
+          -6.852028846740723,
+          0.0,
+          -6.7404255867004395
+        ],
+        [
+          7.117071628570557,
+          13.0,
+          6.817068576812744
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_mature_spring_lod1",
+      "source": "southern_magnolia_mature_lod1",
+      "season": "spring",
+      "species": "southern_magnolia",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "348af67c03ca813bc1033285f6e745837622990e765de1a54f7a8ad92677806e",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -7.024675369262695,
+          0.0,
+          -6.291040897369385
+        ],
+        [
+          7.644251823425293,
+          13.0,
+          6.7298431396484375
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_mature_summer_lod1",
+      "source": "southern_magnolia_mature_lod1",
+      "season": "summer",
+      "species": "southern_magnolia",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "c0693b90b75c734db9d04c5a5291e62d4d4bca4cd664d4672dc7f958f5949823",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -7.024675369262695,
+          0.0,
+          -6.291040897369385
+        ],
+        [
+          7.644251823425293,
+          13.0,
+          6.7298431396484375
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_mature_fall_lod1",
+      "source": "southern_magnolia_mature_lod1",
+      "season": "fall",
+      "species": "southern_magnolia",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "5140d56a05375c2cfdbb505389cf9609a2249767856f247c77190bcee66cf4f4",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -7.024675369262695,
+          0.0,
+          -6.291040897369385
+        ],
+        [
+          7.644251823425293,
+          13.0,
+          6.7298431396484375
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "southern_magnolia_mature_winter_lod1",
+      "source": "southern_magnolia_mature_lod1",
+      "season": "winter",
+      "species": "southern_magnolia",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "7f87b8660023583417998cf6d806155b5f4bf67bcc59c859a726c252ace58b8a",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -7.024675369262695,
+          0.0,
+          -6.291040897369385
+        ],
+        [
+          7.644251823425293,
+          13.0,
+          6.7298431396484375
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_young_spring",
+      "source": "loblolly_pine_young",
+      "season": "spring",
+      "species": "loblolly_pine",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "42b7e558f85c082522ef9bdb8f0d890b59c87f8b9685f9107b34ea2b39b893f5",
+      "triangles": 11284,
+      "bounds_godot_m": [
+        [
+          -2.526177406311035,
+          0.0,
+          -2.5091552734375
+        ],
+        [
+          2.691035270690918,
+          10.640000343322754,
+          2.3554391860961914
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_young_summer",
+      "source": "loblolly_pine_young",
+      "season": "summer",
+      "species": "loblolly_pine",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "bb3e84f98f519f9a17069d93a1b94318fe02934ebf950b03d7f5baa845a44789",
+      "triangles": 11284,
+      "bounds_godot_m": [
+        [
+          -2.526177406311035,
+          0.0,
+          -2.5091552734375
+        ],
+        [
+          2.691035270690918,
+          10.640000343322754,
+          2.3554391860961914
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_young_fall",
+      "source": "loblolly_pine_young",
+      "season": "fall",
+      "species": "loblolly_pine",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "5cccef5084bc3064e481057e9794962bbfdd54f2c2f565b7eb467b4b38289475",
+      "triangles": 11284,
+      "bounds_godot_m": [
+        [
+          -2.526177406311035,
+          0.0,
+          -2.5091552734375
+        ],
+        [
+          2.691035270690918,
+          10.640000343322754,
+          2.3554391860961914
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_young_winter",
+      "source": "loblolly_pine_young",
+      "season": "winter",
+      "species": "loblolly_pine",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "219fcbe9d437e8353cbd7f110d03cfb4731b6e1648aaabf940c87caefe05a452",
+      "triangles": 11284,
+      "bounds_godot_m": [
+        [
+          -2.526177406311035,
+          0.0,
+          -2.5091552734375
+        ],
+        [
+          2.691035270690918,
+          10.640000343322754,
+          2.3554391860961914
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_young_spring_lod1",
+      "source": "loblolly_pine_young_lod1",
+      "season": "spring",
+      "species": "loblolly_pine",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "55dca37cbcb23a75c0ddab60714c473f4c270b50392d421f7e6df851d6b6278b",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -2.550678253173828,
+          0.0,
+          -2.539994478225708
+        ],
+        [
+          2.7082982063293457,
+          10.640000343322754,
+          2.383643865585327
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_young_summer_lod1",
+      "source": "loblolly_pine_young_lod1",
+      "season": "summer",
+      "species": "loblolly_pine",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "dfa4e7458899bb95b20e4b8cbe6e2582201046456b5d1b7de7beb5d6e45fa6cd",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -2.550678253173828,
+          0.0,
+          -2.539994478225708
+        ],
+        [
+          2.7082982063293457,
+          10.640000343322754,
+          2.383643865585327
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_young_fall_lod1",
+      "source": "loblolly_pine_young_lod1",
+      "season": "fall",
+      "species": "loblolly_pine",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "17b679919262c33194c5bce2a48f9d290b80ae2b36d8cc1a0d9b3ef28a1f1b6f",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -2.550678253173828,
+          0.0,
+          -2.539994478225708
+        ],
+        [
+          2.7082982063293457,
+          10.640000343322754,
+          2.383643865585327
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_young_winter_lod1",
+      "source": "loblolly_pine_young_lod1",
+      "season": "winter",
+      "species": "loblolly_pine",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "b1d705ab31061e7e04fc91ab560fddce9130f610639c2d9fc233f8ea973c39da",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -2.550678253173828,
+          0.0,
+          -2.539994478225708
+        ],
+        [
+          2.7082982063293457,
+          10.640000343322754,
+          2.383643865585327
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_medium_spring",
+      "source": "loblolly_pine_medium",
+      "season": "spring",
+      "species": "loblolly_pine",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "c6ec8ecec47c7be76c936c1b09a52766e279d65020dc33bc78052188a8a9191e",
+      "triangles": 13284,
+      "bounds_godot_m": [
+        [
+          -4.227308750152588,
+          0.0,
+          -4.0101847648620605
+        ],
+        [
+          4.185834884643555,
+          19.040000915527344,
+          4.085708141326904
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_medium_summer",
+      "source": "loblolly_pine_medium",
+      "season": "summer",
+      "species": "loblolly_pine",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "c95eb3e60e3558cae274e0e038aa0a2da070d68c16ae757623bf8b86189657d8",
+      "triangles": 13284,
+      "bounds_godot_m": [
+        [
+          -4.227308750152588,
+          0.0,
+          -4.0101847648620605
+        ],
+        [
+          4.185834884643555,
+          19.040000915527344,
+          4.085708141326904
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_medium_fall",
+      "source": "loblolly_pine_medium",
+      "season": "fall",
+      "species": "loblolly_pine",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "1ed1cc318b0f32b8b0b9c63bc001c72e5a940e73bb3a8834f63d8fefb2cc4f90",
+      "triangles": 13284,
+      "bounds_godot_m": [
+        [
+          -4.227308750152588,
+          0.0,
+          -4.0101847648620605
+        ],
+        [
+          4.185834884643555,
+          19.040000915527344,
+          4.085708141326904
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_medium_winter",
+      "source": "loblolly_pine_medium",
+      "season": "winter",
+      "species": "loblolly_pine",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "2105444fd6757cf6c1509f0632f5f34cf51826032b496417a27808ffa6adffba",
+      "triangles": 13284,
+      "bounds_godot_m": [
+        [
+          -4.227308750152588,
+          0.0,
+          -4.0101847648620605
+        ],
+        [
+          4.185834884643555,
+          19.040000915527344,
+          4.085708141326904
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_medium_spring_lod1",
+      "source": "loblolly_pine_medium_lod1",
+      "season": "spring",
+      "species": "loblolly_pine",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "80177c51efd157f0610206659e53e568f4f0ce7068502afb000d04402c7a9a03",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -4.2599663734436035,
+          0.0,
+          -3.9225103855133057
+        ],
+        [
+          4.213199138641357,
+          19.040000915527344,
+          4.135611057281494
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_medium_summer_lod1",
+      "source": "loblolly_pine_medium_lod1",
+      "season": "summer",
+      "species": "loblolly_pine",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "e9a2679b379cc00f750854870d12b090ac9c40ab5bd68d9d78c400b76bbffa11",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -4.2599663734436035,
+          0.0,
+          -3.9225103855133057
+        ],
+        [
+          4.213199138641357,
+          19.040000915527344,
+          4.135611057281494
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_medium_fall_lod1",
+      "source": "loblolly_pine_medium_lod1",
+      "season": "fall",
+      "species": "loblolly_pine",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "36b9394ccd7173e450dd49cf4606f2bf954fd41c3ac95332d7471528245dee51",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -4.2599663734436035,
+          0.0,
+          -3.9225103855133057
+        ],
+        [
+          4.213199138641357,
+          19.040000915527344,
+          4.135611057281494
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_medium_winter_lod1",
+      "source": "loblolly_pine_medium_lod1",
+      "season": "winter",
+      "species": "loblolly_pine",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "dba91abc6a02ea69c464b4138d96fec039bc79f5eb37f82237282fc110b8f581",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -4.2599663734436035,
+          0.0,
+          -3.9225103855133057
+        ],
+        [
+          4.213199138641357,
+          19.040000915527344,
+          4.135611057281494
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_mature_spring",
+      "source": "loblolly_pine_mature",
+      "season": "spring",
+      "species": "loblolly_pine",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "a485678d555582ffa121adcfdb2c9e4ab43aa5938a9effa87efc13c396b5922a",
+      "triangles": 15284,
+      "bounds_godot_m": [
+        [
+          -6.279721736907959,
+          0.0,
+          -5.160166263580322
+        ],
+        [
+          6.497992038726807,
+          28.0,
+          5.877211093902588
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_mature_summer",
+      "source": "loblolly_pine_mature",
+      "season": "summer",
+      "species": "loblolly_pine",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "d6d00acc8d6c179ecf42be30deccacd1a5f7e750911f5a8d669e34e7ca5e1122",
+      "triangles": 15284,
+      "bounds_godot_m": [
+        [
+          -6.279721736907959,
+          0.0,
+          -5.160166263580322
+        ],
+        [
+          6.497992038726807,
+          28.0,
+          5.877211093902588
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_mature_fall",
+      "source": "loblolly_pine_mature",
+      "season": "fall",
+      "species": "loblolly_pine",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "71d196d459df4c95637cda2744a24209ad95f1839bd877f39246531ff909f4d8",
+      "triangles": 15284,
+      "bounds_godot_m": [
+        [
+          -6.279721736907959,
+          0.0,
+          -5.160166263580322
+        ],
+        [
+          6.497992038726807,
+          28.0,
+          5.877211093902588
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_mature_winter",
+      "source": "loblolly_pine_mature",
+      "season": "winter",
+      "species": "loblolly_pine",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "fef766b411b4e0f35a0daf66dbf55ffb33524c1bf428c8cba73d4a3c33848019",
+      "triangles": 15284,
+      "bounds_godot_m": [
+        [
+          -6.279721736907959,
+          0.0,
+          -5.160166263580322
+        ],
+        [
+          6.497992038726807,
+          28.0,
+          5.877211093902588
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_mature_spring_lod1",
+      "source": "loblolly_pine_mature_lod1",
+      "season": "spring",
+      "species": "loblolly_pine",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "ca42752c3c2a7bd15327f5b97cb87b4a5822b860ec63d01b0ad76ebfa98f89fd",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -6.4021172523498535,
+          0.0,
+          -5.1354079246521
+        ],
+        [
+          6.542194843292236,
+          28.0,
+          6.012309551239014
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_mature_summer_lod1",
+      "source": "loblolly_pine_mature_lod1",
+      "season": "summer",
+      "species": "loblolly_pine",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "88a84c5eb7594debd6dff26a2e9682a92aea7234133d0e4beecec70103106bae",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -6.4021172523498535,
+          0.0,
+          -5.1354079246521
+        ],
+        [
+          6.542194843292236,
+          28.0,
+          6.012309551239014
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_mature_fall_lod1",
+      "source": "loblolly_pine_mature_lod1",
+      "season": "fall",
+      "species": "loblolly_pine",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "2b6023cd9622c82b5a094c7c0484e000fdbc76ae8e964a2d8331e61b0f134110",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -6.4021172523498535,
+          0.0,
+          -5.1354079246521
+        ],
+        [
+          6.542194843292236,
+          28.0,
+          6.012309551239014
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "loblolly_pine_mature_winter_lod1",
+      "source": "loblolly_pine_mature_lod1",
+      "season": "winter",
+      "species": "loblolly_pine",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "d9c810c47b4442011f20a8131a5443e46a3802ff11acc48f6a62278ada7d1284",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -6.4021172523498535,
+          0.0,
+          -5.1354079246521
+        ],
+        [
+          6.542194843292236,
+          28.0,
+          6.012309551239014
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_young_spring",
+      "source": "crepe_myrtle_young",
+      "season": "spring",
+      "species": "crepe_myrtle",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "fe481f15a8306ab626244a3f1a7599ec95bcea6dd4d092e0ea8591afc8e22e8a",
+      "triangles": 13800,
+      "bounds_godot_m": [
+        [
+          -2.071103811264038,
+          0.0,
+          -1.995084285736084
+        ],
+        [
+          2.198700428009033,
+          2.3559999465942383,
+          2.5308737754821777
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_young_summer",
+      "source": "crepe_myrtle_young",
+      "season": "summer",
+      "species": "crepe_myrtle",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "2d3c8486482962f26182d3a35ea763ef292361931a0c21249fa2f33a5a05fbe8",
+      "triangles": 13800,
+      "bounds_godot_m": [
+        [
+          -2.071103811264038,
+          0.0,
+          -1.995084285736084
+        ],
+        [
+          2.198700428009033,
+          2.3559999465942383,
+          2.5308737754821777
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_young_fall",
+      "source": "crepe_myrtle_young",
+      "season": "fall",
+      "species": "crepe_myrtle",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "780c84618ace1e5e4e33c7eb06aa9aff731fb6d823eda1f91a3c5b5955d235b8",
+      "triangles": 13800,
+      "bounds_godot_m": [
+        [
+          -2.071103811264038,
+          0.0,
+          -1.995084285736084
+        ],
+        [
+          2.198700428009033,
+          2.3559999465942383,
+          2.5308737754821777
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_young_winter",
+      "source": "crepe_myrtle_young",
+      "season": "winter",
+      "species": "crepe_myrtle",
+      "lod": 0,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "6811361f3e1c9b35541bc7e61b33f5f73c8920375636dd8c7c9bbbe64de499c7",
+      "triangles": 5416,
+      "bounds_godot_m": [
+        [
+          -1.9907549619674683,
+          0.0,
+          -1.786658525466919
+        ],
+        [
+          2.118351459503174,
+          2.3559999465942383,
+          2.3224480152130127
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "crepe_myrtle_young_spring_lod1",
+      "source": "crepe_myrtle_young_lod1",
+      "season": "spring",
+      "species": "crepe_myrtle",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "7d78a534658a427a99d53b9c92cece277f44cb246910d1c5d1fff23a47adf5d7",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -2.1902260780334473,
+          0.0,
+          -2.1048622131347656
+        ],
+        [
+          2.2992961406707764,
+          2.3559999465942383,
+          2.658849000930786
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_young_summer_lod1",
+      "source": "crepe_myrtle_young_lod1",
+      "season": "summer",
+      "species": "crepe_myrtle",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "f495e80e901d78c334b2ccf8fa005e682460c86dc50044efa48cc48c15fc3c63",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -2.1902260780334473,
+          0.0,
+          -2.1048622131347656
+        ],
+        [
+          2.2992961406707764,
+          2.3559999465942383,
+          2.658849000930786
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_young_fall_lod1",
+      "source": "crepe_myrtle_young_lod1",
+      "season": "fall",
+      "species": "crepe_myrtle",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "007d3491b3d1c9af6b33dfbc558ea5b97a2cf275f2634e36193c77b6b80e9d6c",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -2.1902260780334473,
+          0.0,
+          -2.1048622131347656
+        ],
+        [
+          2.2992961406707764,
+          2.3559999465942383,
+          2.658849000930786
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_young_winter_lod1",
+      "source": "crepe_myrtle_young_lod1",
+      "season": "winter",
+      "species": "crepe_myrtle",
+      "lod": 1,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "50b42b59294c6d6fba99353c4a2f0b277f058e3767ddbb8b3250816ce504b62d",
+      "triangles": 1572,
+      "bounds_godot_m": [
+        [
+          -2.1057426929473877,
+          0.0,
+          -1.8832842111587524
+        ],
+        [
+          2.214812755584717,
+          2.3559999465942383,
+          2.4372711181640625
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "crepe_myrtle_medium_spring",
+      "source": "crepe_myrtle_medium",
+      "season": "spring",
+      "species": "crepe_myrtle",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "76a54c460c51dfdefe3594dcff005dda704f94ba07d295c80c07ab8f529d6a62",
+      "triangles": 16200,
+      "bounds_godot_m": [
+        [
+          -3.40226674079895,
+          0.0,
+          -3.3886189460754395
+        ],
+        [
+          3.9915611743927,
+          4.216000080108643,
+          4.372062683105469
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_medium_summer",
+      "source": "crepe_myrtle_medium",
+      "season": "summer",
+      "species": "crepe_myrtle",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "f03e2fdfa658c3e3287d104c28f17c2f13075bddc1f17d3fb826ecbf092e76e0",
+      "triangles": 16200,
+      "bounds_godot_m": [
+        [
+          -3.40226674079895,
+          0.0,
+          -3.3886189460754395
+        ],
+        [
+          3.9915611743927,
+          4.216000080108643,
+          4.372062683105469
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_medium_fall",
+      "source": "crepe_myrtle_medium",
+      "season": "fall",
+      "species": "crepe_myrtle",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "5fc0618b28949bd7855d881f79070c18647f2abe69aac9a077d252b72a84d99f",
+      "triangles": 16200,
+      "bounds_godot_m": [
+        [
+          -3.40226674079895,
+          0.0,
+          -3.3886189460754395
+        ],
+        [
+          3.9915611743927,
+          4.216000080108643,
+          4.372062683105469
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_medium_winter",
+      "source": "crepe_myrtle_medium",
+      "season": "winter",
+      "species": "crepe_myrtle",
+      "lod": 0,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "291c1d384d512daaec6760d11aabbf8ac09f5c4549a13f4fdbf2619cc8b8ff28",
+      "triangles": 5416,
+      "bounds_godot_m": [
+        [
+          -3.2631301879882812,
+          0.0,
+          -3.0660555362701416
+        ],
+        [
+          3.8524246215820312,
+          4.216000080108643,
+          4.04949951171875
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "crepe_myrtle_medium_spring_lod1",
+      "source": "crepe_myrtle_medium_lod1",
+      "season": "spring",
+      "species": "crepe_myrtle",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "c8c814c3e36848174b6b03bd90035ae9fc101c477b708c5d4b6cc88b1f33c1a2",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -3.540039300918579,
+          0.0,
+          -3.3873391151428223
+        ],
+        [
+          3.9905872344970703,
+          4.216000080108643,
+          4.6496477127075195
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_medium_summer_lod1",
+      "source": "crepe_myrtle_medium_lod1",
+      "season": "summer",
+      "species": "crepe_myrtle",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "320d889e52ad97d696a96318744aa466583f41cdcd52545309afa95b0a939687",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -3.540039300918579,
+          0.0,
+          -3.3873391151428223
+        ],
+        [
+          3.9905872344970703,
+          4.216000080108643,
+          4.6496477127075195
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_medium_fall_lod1",
+      "source": "crepe_myrtle_medium_lod1",
+      "season": "fall",
+      "species": "crepe_myrtle",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "9e3cceb4c010283ea782e32f4d67ef40de2be42a4d880093a2e8d7a1b0bc435b",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -3.540039300918579,
+          0.0,
+          -3.3873391151428223
+        ],
+        [
+          3.9905872344970703,
+          4.216000080108643,
+          4.6496477127075195
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_medium_winter_lod1",
+      "source": "crepe_myrtle_medium_lod1",
+      "season": "winter",
+      "species": "crepe_myrtle",
+      "lod": 1,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "da5c69c4645b17786cb98e6b1691c2522c056920c15439a1250d112d4ab2332f",
+      "triangles": 1572,
+      "bounds_godot_m": [
+        [
+          -3.3983285427093506,
+          0.0,
+          -2.992448091506958
+        ],
+        [
+          3.848876476287842,
+          4.216000080108643,
+          4.254756927490234
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "crepe_myrtle_mature_spring",
+      "source": "crepe_myrtle_mature",
+      "season": "spring",
+      "species": "crepe_myrtle",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "8ae99d05e5e91916e25ebde71b90235bee027072fb3e1c7da8c1bd939ce544e7",
+      "triangles": 18600,
+      "bounds_godot_m": [
+        [
+          -6.362066268920898,
+          0.0,
+          -4.905701637268066
+        ],
+        [
+          6.706189155578613,
+          6.199999809265137,
+          6.832548141479492
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_mature_summer",
+      "source": "crepe_myrtle_mature",
+      "season": "summer",
+      "species": "crepe_myrtle",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "03f8563c59bfa9ad59dd67b0fadcdca47a9fb52a4bd0e3ecbe5cc0439bcdd6ca",
+      "triangles": 18600,
+      "bounds_godot_m": [
+        [
+          -6.362066268920898,
+          0.0,
+          -4.905701637268066
+        ],
+        [
+          6.706189155578613,
+          6.199999809265137,
+          6.832548141479492
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_mature_fall",
+      "source": "crepe_myrtle_mature",
+      "season": "fall",
+      "species": "crepe_myrtle",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "53af5c436232650e4f3cf43be82e8f7b421e665a1ec28ac311405e311d284f66",
+      "triangles": 18600,
+      "bounds_godot_m": [
+        [
+          -6.362066268920898,
+          0.0,
+          -4.905701637268066
+        ],
+        [
+          6.706189155578613,
+          6.199999809265137,
+          6.832548141479492
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_mature_winter",
+      "source": "crepe_myrtle_mature",
+      "season": "winter",
+      "species": "crepe_myrtle",
+      "lod": 0,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "29fdf360d87c725c8807d753e692dd4d984e40ac45d6de81bc7945d5e7a57525",
+      "triangles": 5416,
+      "bounds_godot_m": [
+        [
+          -5.4761738777160645,
+          0.0,
+          -4.684812068939209
+        ],
+        [
+          5.820296764373779,
+          6.199999809265137,
+          6.611658573150635
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "crepe_myrtle_mature_spring_lod1",
+      "source": "crepe_myrtle_mature_lod1",
+      "season": "spring",
+      "species": "crepe_myrtle",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "77c0901b405caf77119793bb26f3e838a8383411411dcecea83ed84ca0b4b45b",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -5.926146507263184,
+          0.0,
+          -5.288852214813232
+        ],
+        [
+          6.249268054962158,
+          6.199999809265137,
+          6.4272003173828125
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_mature_summer_lod1",
+      "source": "crepe_myrtle_mature_lod1",
+      "season": "summer",
+      "species": "crepe_myrtle",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "6ad05d97a5b82510b31f17244f7c4b279a7682b95b98761e9ec6def840298299",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -5.926146507263184,
+          0.0,
+          -5.288852214813232
+        ],
+        [
+          6.249268054962158,
+          6.199999809265137,
+          6.4272003173828125
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_mature_fall_lod1",
+      "source": "crepe_myrtle_mature_lod1",
+      "season": "fall",
+      "species": "crepe_myrtle",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "fafa8303b3ab6a052a8e07ec79dcd8712bec05328e8d67120a4c08ac0f11c84c",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -5.926146507263184,
+          0.0,
+          -5.288852214813232
+        ],
+        [
+          6.249268054962158,
+          6.199999809265137,
+          6.4272003173828125
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "crepe_myrtle_mature_winter_lod1",
+      "source": "crepe_myrtle_mature_lod1",
+      "season": "winter",
+      "species": "crepe_myrtle",
+      "lod": 1,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "aa1fa35afff82d1ac7590c8878153b4d64b1927e4dba3438bc220787840ebfc4",
+      "triangles": 1572,
+      "bounds_godot_m": [
+        [
+          -5.475993633270264,
+          0.0,
+          -5.068380355834961
+        ],
+        [
+          5.799115180969238,
+          6.199999809265137,
+          6.206728458404541
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "red_maple_young_spring",
+      "source": "red_maple_young",
+      "season": "spring",
+      "species": "red_maple",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "c905d8b5f62147b65d2a112dc7081e7cb742c9437575bc12b47de28ed587c5db",
+      "triangles": 13996,
+      "bounds_godot_m": [
+        [
+          -3.481693744659424,
+          0.0,
+          -3.8798935413360596
+        ],
+        [
+          3.450438976287842,
+          6.079999923706055,
+          3.3853824138641357
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_young_summer",
+      "source": "red_maple_young",
+      "season": "summer",
+      "species": "red_maple",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "5250683a31c8a4ccd051d3b23ecdb3bbf4abc59c454f17d6e0e93386931ae581",
+      "triangles": 13996,
+      "bounds_godot_m": [
+        [
+          -3.481693744659424,
+          0.0,
+          -3.8798935413360596
+        ],
+        [
+          3.450438976287842,
+          6.079999923706055,
+          3.3853824138641357
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_young_fall",
+      "source": "red_maple_young",
+      "season": "fall",
+      "species": "red_maple",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "b20218d091728a6fa7d89e54e9967fcaa1b1bb0f3e3da9fdcd2d3fb5a4d6fd3d",
+      "triangles": 13996,
+      "bounds_godot_m": [
+        [
+          -3.481693744659424,
+          0.0,
+          -3.8798935413360596
+        ],
+        [
+          3.450438976287842,
+          6.079999923706055,
+          3.3853824138641357
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_young_winter",
+      "source": "red_maple_young",
+      "season": "winter",
+      "species": "red_maple",
+      "lod": 0,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "73fb9f3d8ef2f842718669e79dc1aeac80bb78725a0d028787409f05460f1f9c",
+      "triangles": 5612,
+      "bounds_godot_m": [
+        [
+          -3.351245403289795,
+          0.0,
+          -3.582873582839966
+        ],
+        [
+          3.319990634918213,
+          6.079999923706055,
+          3.088362455368042
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "red_maple_young_spring_lod1",
+      "source": "red_maple_young_lod1",
+      "season": "spring",
+      "species": "red_maple",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "acd3bb5e17b7f059db61d29e02ab77e66c1f9d668d9ae4cf55249460b569517a",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -3.543482542037964,
+          0.0,
+          -3.7699966430664062
+        ],
+        [
+          3.5696468353271484,
+          6.079999923706055,
+          3.5142247676849365
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_young_summer_lod1",
+      "source": "red_maple_young_lod1",
+      "season": "summer",
+      "species": "red_maple",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "0429b1701a57e1e583863f726f3a11d844376ea8921649282eba0f7e15e6423b",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -3.543482542037964,
+          0.0,
+          -3.7699966430664062
+        ],
+        [
+          3.5696468353271484,
+          6.079999923706055,
+          3.5142247676849365
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_young_fall_lod1",
+      "source": "red_maple_young_lod1",
+      "season": "fall",
+      "species": "red_maple",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "6c5975533a4e4974bacd066dfcec9e1ee57e3c258298cd1354ccc456ea4304a3",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -3.543482542037964,
+          0.0,
+          -3.7699966430664062
+        ],
+        [
+          3.5696468353271484,
+          6.079999923706055,
+          3.5142247676849365
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_young_winter_lod1",
+      "source": "red_maple_young_lod1",
+      "season": "winter",
+      "species": "red_maple",
+      "lod": 1,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "2c6c896fb8ae476cf2ddeb25cb9c50632cb190baa3c489f3913015c3e851dbc2",
+      "triangles": 1494,
+      "bounds_godot_m": [
+        [
+          -3.40962815284729,
+          0.0,
+          -3.550596237182617
+        ],
+        [
+          3.4357924461364746,
+          6.079999923706055,
+          3.2948243618011475
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "red_maple_medium_spring",
+      "source": "red_maple_medium",
+      "season": "spring",
+      "species": "red_maple",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "3ea0525c47accabcf77f46f1448e9c08a1d9900d0b4addb6c4584acdda209fb5",
+      "triangles": 16796,
+      "bounds_godot_m": [
+        [
+          -6.192534923553467,
+          0.0,
+          -6.416333198547363
+        ],
+        [
+          6.292608261108398,
+          10.880000114440918,
+          5.810415267944336
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_medium_summer",
+      "source": "red_maple_medium",
+      "season": "summer",
+      "species": "red_maple",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "3ab188268090d37dba0430ddbc07491d41751a5ec8e4fff4b04387ac0dd092f3",
+      "triangles": 16796,
+      "bounds_godot_m": [
+        [
+          -6.192534923553467,
+          0.0,
+          -6.416333198547363
+        ],
+        [
+          6.292608261108398,
+          10.880000114440918,
+          5.810415267944336
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_medium_fall",
+      "source": "red_maple_medium",
+      "season": "fall",
+      "species": "red_maple",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "b955f63ce488aa93ff449caa71dfe894ba2597470ba0a7a98e867bea4e7e2714",
+      "triangles": 16796,
+      "bounds_godot_m": [
+        [
+          -6.192534923553467,
+          0.0,
+          -6.416333198547363
+        ],
+        [
+          6.292608261108398,
+          10.880000114440918,
+          5.810415267944336
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_medium_winter",
+      "source": "red_maple_medium",
+      "season": "winter",
+      "species": "red_maple",
+      "lod": 0,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "5e3db3b51677b0375f4302849dfd09dfe044f002205081503023c37dd9074b2e",
+      "triangles": 5612,
+      "bounds_godot_m": [
+        [
+          -5.833255767822266,
+          0.0,
+          -6.186251163482666
+        ],
+        [
+          5.933329105377197,
+          10.880000114440918,
+          5.580333232879639
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "red_maple_medium_spring_lod1",
+      "source": "red_maple_medium_lod1",
+      "season": "spring",
+      "species": "red_maple",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "afc3767617020270623dfdfdf41721be82b716ad428161f03e3d49d3d7c5d4be",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -5.763454437255859,
+          0.0,
+          -6.701979160308838
+        ],
+        [
+          6.141539573669434,
+          10.880000114440918,
+          5.629766464233398
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_medium_summer_lod1",
+      "source": "red_maple_medium_lod1",
+      "season": "summer",
+      "species": "red_maple",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "2cafd0a8724d43d9b0fdb6df6111559226a76debf3798b0a536c5ea677b36cf3",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -5.763454437255859,
+          0.0,
+          -6.701979160308838
+        ],
+        [
+          6.141539573669434,
+          10.880000114440918,
+          5.629766464233398
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_medium_fall_lod1",
+      "source": "red_maple_medium_lod1",
+      "season": "fall",
+      "species": "red_maple",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "7d8088fc8e2248038dab97a57f0648df442d55c5ead349a97a38a7a2234293f3",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -5.763454437255859,
+          0.0,
+          -6.701979160308838
+        ],
+        [
+          6.141539573669434,
+          10.880000114440918,
+          5.629766464233398
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_medium_winter_lod1",
+      "source": "red_maple_medium_lod1",
+      "season": "winter",
+      "species": "red_maple",
+      "lod": 1,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "968e22939ddf5754aecb344155e3863d85c5b6d2772641a0ff07950728c728d9",
+      "triangles": 1494,
+      "bounds_godot_m": [
+        [
+          -5.539427280426025,
+          0.0,
+          -6.264575958251953
+        ],
+        [
+          5.9175124168396,
+          10.880000114440918,
+          5.192363262176514
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "red_maple_mature_spring",
+      "source": "red_maple_mature",
+      "season": "spring",
+      "species": "red_maple",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "5b83ea42eeadc21128db8c0e58829f7038a6e2970454f6a9d7eeb9919b6b9339",
+      "triangles": 19196,
+      "bounds_godot_m": [
+        [
+          -9.184459686279297,
+          0.0,
+          -8.187234878540039
+        ],
+        [
+          8.515947341918945,
+          16.0,
+          8.675406455993652
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_mature_summer",
+      "source": "red_maple_mature",
+      "season": "summer",
+      "species": "red_maple",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "68ffd9ece6672afc012ea835702932729f6792f38231827f66f6f7103fe8567c",
+      "triangles": 19196,
+      "bounds_godot_m": [
+        [
+          -9.184459686279297,
+          0.0,
+          -8.187234878540039
+        ],
+        [
+          8.515947341918945,
+          16.0,
+          8.675406455993652
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_mature_fall",
+      "source": "red_maple_mature",
+      "season": "fall",
+      "species": "red_maple",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "478dc90b15668e94d04ff3ecab72588641943896918338b791d49a97039260f3",
+      "triangles": 19196,
+      "bounds_godot_m": [
+        [
+          -9.184459686279297,
+          0.0,
+          -8.187234878540039
+        ],
+        [
+          8.515947341918945,
+          16.0,
+          8.675406455993652
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_mature_winter",
+      "source": "red_maple_mature",
+      "season": "winter",
+      "species": "red_maple",
+      "lod": 0,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "4e4424ba3b97439a5810c81615fb49d50515644612dff31f957d5385ba439337",
+      "triangles": 5612,
+      "bounds_godot_m": [
+        [
+          -8.448256492614746,
+          0.0,
+          -7.869915008544922
+        ],
+        [
+          7.779744625091553,
+          16.0,
+          8.358086585998535
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "red_maple_mature_spring_lod1",
+      "source": "red_maple_mature_lod1",
+      "season": "spring",
+      "species": "red_maple",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "a5b34035bf8ded51635a7b1f4846a6ac5204ece453a2bd888ab44cee0ba363f8",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -9.40510368347168,
+          0.0,
+          -8.486490249633789
+        ],
+        [
+          8.927490234375,
+          16.0,
+          8.713788032531738
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_mature_summer_lod1",
+      "source": "red_maple_mature_lod1",
+      "season": "summer",
+      "species": "red_maple",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "4a0240576438c9fdf0bf5e572d90d0a64cba633a613975bbb2f81dd4be5d6e1d",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -9.40510368347168,
+          0.0,
+          -8.486490249633789
+        ],
+        [
+          8.927490234375,
+          16.0,
+          8.713788032531738
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_mature_fall_lod1",
+      "source": "red_maple_mature_lod1",
+      "season": "fall",
+      "species": "red_maple",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "f38bbe828bc4964180dcea7c9af8ba0ac901023c2217072628f13286a9f7f080",
+      "triangles": 3900,
+      "bounds_godot_m": [
+        [
+          -9.40510368347168,
+          0.0,
+          -8.486490249633789
+        ],
+        [
+          8.927490234375,
+          16.0,
+          8.713788032531738
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "red_maple_mature_winter_lod1",
+      "source": "red_maple_mature_lod1",
+      "season": "winter",
+      "species": "red_maple",
+      "lod": 1,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "69cc438790c6d0a478a802fbdf6f878116f6845b6553412b65496d7b274264a9",
+      "triangles": 1494,
+      "bounds_godot_m": [
+        [
+          -8.51527214050293,
+          0.0,
+          -8.162817001342773
+        ],
+        [
+          8.03765869140625,
+          16.0,
+          8.390114784240723
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "dogwood_young_spring",
+      "source": "dogwood_young",
+      "season": "spring",
+      "species": "dogwood",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "2e7ee3e46a6728384e004a2dd3169702cf05373d1cf36dcc57eea88bb712728f",
+      "triangles": 13076,
+      "bounds_godot_m": [
+        [
+          -2.1390087604522705,
+          0.0,
+          -2.1168477535247803
+        ],
+        [
+          2.141091823577881,
+          3.0,
+          2.161010980606079
+        ]
+      ],
+      "atlas": "dogwood_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_young_summer",
+      "source": "dogwood_young",
+      "season": "summer",
+      "species": "dogwood",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "24086c1e91a796436c009b09f9e5dbc79574caff774851db964e80333a6bb941",
+      "triangles": 13076,
+      "bounds_godot_m": [
+        [
+          -2.1390087604522705,
+          0.0,
+          -2.1168477535247803
+        ],
+        [
+          2.141091823577881,
+          3.0,
+          2.161010980606079
+        ]
+      ],
+      "atlas": "dogwood_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_young_fall",
+      "source": "dogwood_young",
+      "season": "fall",
+      "species": "dogwood",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "3981991d7ca50f5ec2d8f4168d59c3613fc85626405da6ccc74dc8563349a619",
+      "triangles": 13076,
+      "bounds_godot_m": [
+        [
+          -2.1390087604522705,
+          0.0,
+          -2.1168477535247803
+        ],
+        [
+          2.141091823577881,
+          3.0,
+          2.161010980606079
+        ]
+      ],
+      "atlas": "dogwood_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_young_winter",
+      "source": "dogwood_young",
+      "season": "winter",
+      "species": "dogwood",
+      "lod": 0,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "c6135f45ad9445cbfa41eb733e015ced6a77a3cb057d61051f4d27880ad8c613",
+      "triangles": 5892,
+      "bounds_godot_m": [
+        [
+          -2.057387351989746,
+          0.0,
+          -2.0363473892211914
+        ],
+        [
+          2.0594704151153564,
+          3.0,
+          2.0805106163024902
+        ]
+      ],
+      "atlas": "dogwood_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "dogwood_young_spring_lod1",
+      "source": "dogwood_young_lod1",
+      "season": "spring",
+      "species": "dogwood",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "572dde752f38b2ec91a3c0eee6a96745b6a598cce8088d0358255fa9938605b2",
+      "triangles": 3942,
+      "bounds_godot_m": [
+        [
+          -2.3080878257751465,
+          0.0,
+          -2.3134398460388184
+        ],
+        [
+          2.2573938369750977,
+          3.0,
+          2.430682420730591
+        ]
+      ],
+      "atlas": "dogwood_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_young_summer_lod1",
+      "source": "dogwood_young_lod1",
+      "season": "summer",
+      "species": "dogwood",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "9f5bb1f7f25834122c997b82bc4b99a79f09293fe30cf7964d0717c2566dbf62",
+      "triangles": 3942,
+      "bounds_godot_m": [
+        [
+          -2.3080878257751465,
+          0.0,
+          -2.3134398460388184
+        ],
+        [
+          2.2573938369750977,
+          3.0,
+          2.430682420730591
+        ]
+      ],
+      "atlas": "dogwood_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_young_fall_lod1",
+      "source": "dogwood_young_lod1",
+      "season": "fall",
+      "species": "dogwood",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "2b38e1467e4c0e342bc773131d5a3cacfdfb7262743e46d381c0046af3914627",
+      "triangles": 3942,
+      "bounds_godot_m": [
+        [
+          -2.3080878257751465,
+          0.0,
+          -2.3134398460388184
+        ],
+        [
+          2.2573938369750977,
+          3.0,
+          2.430682420730591
+        ]
+      ],
+      "atlas": "dogwood_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_young_winter_lod1",
+      "source": "dogwood_young_lod1",
+      "season": "winter",
+      "species": "dogwood",
+      "lod": 1,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "102932a2bb378797f83598201d6118c06d35a2996b731099c769dfae4d118f35",
+      "triangles": 2598,
+      "bounds_godot_m": [
+        [
+          -2.222174882888794,
+          0.0,
+          -2.138206720352173
+        ],
+        [
+          2.171480894088745,
+          3.0,
+          2.2554492950439453
+        ]
+      ],
+      "atlas": "dogwood_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "dogwood_medium_spring",
+      "source": "dogwood_medium",
+      "season": "spring",
+      "species": "dogwood",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "e9048b93daed344bab26ddef5b29f28cae7d219c9dbdfff20627c7ee9c31f6d9",
+      "triangles": 15076,
+      "bounds_godot_m": [
+        [
+          -3.6166396141052246,
+          0.0,
+          -3.732496500015259
+        ],
+        [
+          3.59132719039917,
+          5.25,
+          3.5535714626312256
+        ]
+      ],
+      "atlas": "dogwood_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_medium_summer",
+      "source": "dogwood_medium",
+      "season": "summer",
+      "species": "dogwood",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "187e1f9adff994e596cccf36c168a06aa53fc7452d0a57a9c97eefe64aceda8c",
+      "triangles": 15076,
+      "bounds_godot_m": [
+        [
+          -3.6166396141052246,
+          0.0,
+          -3.732496500015259
+        ],
+        [
+          3.59132719039917,
+          5.25,
+          3.5535714626312256
+        ]
+      ],
+      "atlas": "dogwood_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_medium_fall",
+      "source": "dogwood_medium",
+      "season": "fall",
+      "species": "dogwood",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "b6921294d3491f074e1cdca365e8c4a4ab2fb789038530b2aa0b9e3400239bb0",
+      "triangles": 15076,
+      "bounds_godot_m": [
+        [
+          -3.6166396141052246,
+          0.0,
+          -3.732496500015259
+        ],
+        [
+          3.59132719039917,
+          5.25,
+          3.5535714626312256
+        ]
+      ],
+      "atlas": "dogwood_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_medium_winter",
+      "source": "dogwood_medium",
+      "season": "winter",
+      "species": "dogwood",
+      "lod": 0,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "2b6fdd491ffad6f2d82b987b3f0227d8d6cfb5daeb292148e1dda6f7f8a9efa7",
+      "triangles": 5892,
+      "bounds_godot_m": [
+        [
+          -3.4810006618499756,
+          0.0,
+          -3.557806968688965
+        ],
+        [
+          3.455688238143921,
+          5.25,
+          3.3788819313049316
+        ]
+      ],
+      "atlas": "dogwood_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "dogwood_medium_spring_lod1",
+      "source": "dogwood_medium_lod1",
+      "season": "spring",
+      "species": "dogwood",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "438eb00265b39071492145d7ce41b8cd343cea64c28992cb86207626d33f4496",
+      "triangles": 3942,
+      "bounds_godot_m": [
+        [
+          -3.892747402191162,
+          0.0,
+          -3.7258076667785645
+        ],
+        [
+          3.9108173847198486,
+          5.25,
+          3.8573222160339355
+        ]
+      ],
+      "atlas": "dogwood_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_medium_summer_lod1",
+      "source": "dogwood_medium_lod1",
+      "season": "summer",
+      "species": "dogwood",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "7e751e746b6b29a0896229c638e7bd9e06fbf82814d7d77dfcf996368dac6cff",
+      "triangles": 3942,
+      "bounds_godot_m": [
+        [
+          -3.892747402191162,
+          0.0,
+          -3.7258076667785645
+        ],
+        [
+          3.9108173847198486,
+          5.25,
+          3.8573222160339355
+        ]
+      ],
+      "atlas": "dogwood_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_medium_fall_lod1",
+      "source": "dogwood_medium_lod1",
+      "season": "fall",
+      "species": "dogwood",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "983e8d4cbff4dd18ed88f2a4a3254b92cbdb3ebf3411bc7920dac2adc6a51d60",
+      "triangles": 3942,
+      "bounds_godot_m": [
+        [
+          -3.892747402191162,
+          0.0,
+          -3.7258076667785645
+        ],
+        [
+          3.9108173847198486,
+          5.25,
+          3.8573222160339355
+        ]
+      ],
+      "atlas": "dogwood_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_medium_winter_lod1",
+      "source": "dogwood_medium_lod1",
+      "season": "winter",
+      "species": "dogwood",
+      "lod": 1,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "cf293dc873ed1288285644665c5e732d38dcce5f3cc07f1d555b29763d2347f8",
+      "triangles": 2598,
+      "bounds_godot_m": [
+        [
+          -3.639831066131592,
+          0.0,
+          -3.583108901977539
+        ],
+        [
+          3.6579010486602783,
+          5.25,
+          3.71462345123291
+        ]
+      ],
+      "atlas": "dogwood_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "dogwood_mature_spring",
+      "source": "dogwood_mature",
+      "season": "spring",
+      "species": "dogwood",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "09dbe356617a8954063427d9c7f4f7ca6607a4aeb6b2964716767e408059649b",
+      "triangles": 17076,
+      "bounds_godot_m": [
+        [
+          -4.980387210845947,
+          0.0,
+          -5.184046268463135
+        ],
+        [
+          5.112968444824219,
+          7.5,
+          5.06460428237915
+        ]
+      ],
+      "atlas": "dogwood_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_mature_summer",
+      "source": "dogwood_mature",
+      "season": "summer",
+      "species": "dogwood",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "2328e20f18a828ae201dfb0b08d9f4d378619c96c5361e0d1bb4cea4f22ceab9",
+      "triangles": 17076,
+      "bounds_godot_m": [
+        [
+          -4.980387210845947,
+          0.0,
+          -5.184046268463135
+        ],
+        [
+          5.112968444824219,
+          7.5,
+          5.06460428237915
+        ]
+      ],
+      "atlas": "dogwood_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_mature_fall",
+      "source": "dogwood_mature",
+      "season": "fall",
+      "species": "dogwood",
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "c71b9d6ebc54a4fdf77a731394d37a3fbd5d1356a703e0cb5ec307617b7ddee0",
+      "triangles": 17076,
+      "bounds_godot_m": [
+        [
+          -4.980387210845947,
+          0.0,
+          -5.184046268463135
+        ],
+        [
+          5.112968444824219,
+          7.5,
+          5.06460428237915
+        ]
+      ],
+      "atlas": "dogwood_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_mature_winter",
+      "source": "dogwood_mature",
+      "season": "winter",
+      "species": "dogwood",
+      "lod": 0,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "95a79a1503b98a8907518702db6a866dfcb6755e984094df3f8c1860a907f254",
+      "triangles": 5892,
+      "bounds_godot_m": [
+        [
+          -4.7904510498046875,
+          0.0,
+          -4.9164628982543945
+        ],
+        [
+          4.923032283782959,
+          7.5,
+          4.79702091217041
+        ]
+      ],
+      "atlas": "dogwood_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "dogwood_mature_spring_lod1",
+      "source": "dogwood_mature_lod1",
+      "season": "spring",
+      "species": "dogwood",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "d9e70ced78bbbec98d7473b057a376b2d5cba3334918ca627529f6f1907831f6",
+      "triangles": 3942,
+      "bounds_godot_m": [
+        [
+          -4.950466632843018,
+          0.0,
+          -5.330055236816406
+        ],
+        [
+          5.362947940826416,
+          7.5,
+          5.292928218841553
+        ]
+      ],
+      "atlas": "dogwood_atlas_spring",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_mature_summer_lod1",
+      "source": "dogwood_mature_lod1",
+      "season": "summer",
+      "species": "dogwood",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "7e2d96c902c72965d62fa6afa74d3eccfa3082793a8dacb782283bb209c1c0cc",
+      "triangles": 3942,
+      "bounds_godot_m": [
+        [
+          -4.950466632843018,
+          0.0,
+          -5.330055236816406
+        ],
+        [
+          5.362947940826416,
+          7.5,
+          5.292928218841553
+        ]
+      ],
+      "atlas": "dogwood_atlas_summer",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_mature_fall_lod1",
+      "source": "dogwood_mature_lod1",
+      "season": "fall",
+      "species": "dogwood",
+      "lod": 1,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "c43a053f4fc851204508508bb65eff18e99bed37f36dcf427d21747e1967f2ac",
+      "triangles": 3942,
+      "bounds_godot_m": [
+        [
+          -4.950466632843018,
+          0.0,
+          -5.330055236816406
+        ],
+        [
+          5.362947940826416,
+          7.5,
+          5.292928218841553
+        ]
+      ],
+      "atlas": "dogwood_atlas_fall",
+      "colliders": 1
+    },
+    {
+      "name": "dogwood_mature_winter_lod1",
+      "source": "dogwood_mature_lod1",
+      "season": "winter",
+      "species": "dogwood",
+      "lod": 1,
+      "bare": true,
+      "geometry_bin_identical": false,
+      "sha256": "7102a79ee749023247ae7f46347e35209b842be8acd46c01803fa08a47242de8",
+      "triangles": 2598,
+      "bounds_godot_m": [
+        [
+          -4.756389617919922,
+          0.0,
+          -4.981193542480469
+        ],
+        [
+          5.16887092590332,
+          7.5,
+          4.944066524505615
+        ]
+      ],
+      "atlas": "dogwood_atlas_winter",
+      "colliders": 1,
+      "winter_revision": "b",
+      "twig_cards": 8,
+      "twig_triangles": 16
+    },
+    {
+      "name": "grass_cluster_1_spring",
+      "source": "grass_cluster_1",
+      "season": "spring",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "b38361dc292512e0a087b23295b3c64eee94b03047740c8b988bd18fa9a3e2b1",
+      "triangles": 96,
+      "bounds_godot_m": [
+        [
+          -0.35379254817962646,
+          0.0,
+          -0.4582321345806122
+        ],
+        [
+          0.48486843705177307,
+          0.601984977722168,
+          0.3670617938041687
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 0
+    },
+    {
+      "name": "grass_cluster_1_summer",
+      "source": "grass_cluster_1",
+      "season": "summer",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "b86ae022b868d9a2b23d0f66423a7b13e0e3b105b14b54e326e0e05db3a930d8",
+      "triangles": 96,
+      "bounds_godot_m": [
+        [
+          -0.35379254817962646,
+          0.0,
+          -0.4582321345806122
+        ],
+        [
+          0.48486843705177307,
+          0.601984977722168,
+          0.3670617938041687
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 0
+    },
+    {
+      "name": "grass_cluster_1_fall",
+      "source": "grass_cluster_1",
+      "season": "fall",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "acb20f704baac6a74383ea0eaad518cca1063704afd1b855a05d618809df238d",
+      "triangles": 96,
+      "bounds_godot_m": [
+        [
+          -0.35379254817962646,
+          0.0,
+          -0.4582321345806122
+        ],
+        [
+          0.48486843705177307,
+          0.601984977722168,
+          0.3670617938041687
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 0
+    },
+    {
+      "name": "grass_cluster_1_winter",
+      "source": "grass_cluster_1",
+      "season": "winter",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "f35ed0c1624af27e3c73d1eb0dd64c768759e18256c8c77c19ca7278e1468101",
+      "triangles": 96,
+      "bounds_godot_m": [
+        [
+          -0.35379254817962646,
+          0.0,
+          -0.4582321345806122
+        ],
+        [
+          0.48486843705177307,
+          0.601984977722168,
+          0.3670617938041687
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 0
+    },
+    {
+      "name": "grass_cluster_2_spring",
+      "source": "grass_cluster_2",
+      "season": "spring",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "505f35d1ff37111fa7c93419a618a3707c783df23c41a1e50bc5f1f38b3ea30b",
+      "triangles": 224,
+      "bounds_godot_m": [
+        [
+          -0.5519450902938843,
+          0.0,
+          -0.5525434017181396
+        ],
+        [
+          0.47994181513786316,
+          0.6399412751197815,
+          0.5191721320152283
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 0
+    },
+    {
+      "name": "grass_cluster_2_summer",
+      "source": "grass_cluster_2",
+      "season": "summer",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "04064882f43f9df139070f602be42038f590cfb26016ca54b4c3f774b2fbb89e",
+      "triangles": 224,
+      "bounds_godot_m": [
+        [
+          -0.5519450902938843,
+          0.0,
+          -0.5525434017181396
+        ],
+        [
+          0.47994181513786316,
+          0.6399412751197815,
+          0.5191721320152283
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 0
+    },
+    {
+      "name": "grass_cluster_2_fall",
+      "source": "grass_cluster_2",
+      "season": "fall",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "c0647c641b459ced8fdbfadec8a46209be75a315374fbf44af4acacfe4e737bb",
+      "triangles": 224,
+      "bounds_godot_m": [
+        [
+          -0.5519450902938843,
+          0.0,
+          -0.5525434017181396
+        ],
+        [
+          0.47994181513786316,
+          0.6399412751197815,
+          0.5191721320152283
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 0
+    },
+    {
+      "name": "grass_cluster_2_winter",
+      "source": "grass_cluster_2",
+      "season": "winter",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "7bc0e876ac8161f4529f04a30d08ca95566346d9e81e82536da29298a4e5c9d6",
+      "triangles": 224,
+      "bounds_godot_m": [
+        [
+          -0.5519450902938843,
+          0.0,
+          -0.5525434017181396
+        ],
+        [
+          0.47994181513786316,
+          0.6399412751197815,
+          0.5191721320152283
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 0
+    },
+    {
+      "name": "grass_cluster_3_spring",
+      "source": "grass_cluster_3",
+      "season": "spring",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "8485d089edfe82556e5da94461c960b86d34ca2d296d9d0da50115d7f9ea675f",
+      "triangles": 416,
+      "bounds_godot_m": [
+        [
+          -0.5569032430648804,
+          0.0,
+          -0.5093182921409607
+        ],
+        [
+          0.5754504799842834,
+          0.6478075385093689,
+          0.5376362204551697
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 0
+    },
+    {
+      "name": "grass_cluster_3_summer",
+      "source": "grass_cluster_3",
+      "season": "summer",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "4d825084033c8ec455876ac47aa5f71dfb6f7860e79154e1eaa71bb180269cdf",
+      "triangles": 416,
+      "bounds_godot_m": [
+        [
+          -0.5569032430648804,
+          0.0,
+          -0.5093182921409607
+        ],
+        [
+          0.5754504799842834,
+          0.6478075385093689,
+          0.5376362204551697
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 0
+    },
+    {
+      "name": "grass_cluster_3_fall",
+      "source": "grass_cluster_3",
+      "season": "fall",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "7895f64808e6673ecc08be478f139750cc5dad455386f429d85d468b979c9d95",
+      "triangles": 416,
+      "bounds_godot_m": [
+        [
+          -0.5569032430648804,
+          0.0,
+          -0.5093182921409607
+        ],
+        [
+          0.5754504799842834,
+          0.6478075385093689,
+          0.5376362204551697
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 0
+    },
+    {
+      "name": "grass_cluster_3_winter",
+      "source": "grass_cluster_3",
+      "season": "winter",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "b7726aa9bd75ddaeb8a23da2318e89698e692f4727648eb9b59d3301f374e258",
+      "triangles": 416,
+      "bounds_godot_m": [
+        [
+          -0.5569032430648804,
+          0.0,
+          -0.5093182921409607
+        ],
+        [
+          0.5754504799842834,
+          0.6478075385093689,
+          0.5376362204551697
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 0
+    },
+    {
+      "name": "wildflowers_black_eyed_susan_spring",
+      "source": "wildflowers_black_eyed_susan",
+      "season": "spring",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "1e69b1e6f4c2ebbe8c23f99f7666046a69d698f738d0e93a7b584e55543dc5f3",
+      "triangles": 192,
+      "bounds_godot_m": [
+        [
+          -0.6417970657348633,
+          0.0,
+          -0.8058856725692749
+        ],
+        [
+          0.5155689120292664,
+          0.9305574893951416,
+          0.6851094365119934
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 0
+    },
+    {
+      "name": "wildflowers_black_eyed_susan_summer",
+      "source": "wildflowers_black_eyed_susan",
+      "season": "summer",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "50493a80505fbeb6f4793f6ba9b9e8fb40e0b8abe6cb89c9acbb07f1bb5a2965",
+      "triangles": 192,
+      "bounds_godot_m": [
+        [
+          -0.6417970657348633,
+          0.0,
+          -0.8058856725692749
+        ],
+        [
+          0.5155689120292664,
+          0.9305574893951416,
+          0.6851094365119934
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 0
+    },
+    {
+      "name": "wildflowers_black_eyed_susan_fall",
+      "source": "wildflowers_black_eyed_susan",
+      "season": "fall",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "f6e22d37288b06597db52fc1b007016d24c62b2b63c38868e00fd9185a1801a8",
+      "triangles": 192,
+      "bounds_godot_m": [
+        [
+          -0.6417970657348633,
+          0.0,
+          -0.8058856725692749
+        ],
+        [
+          0.5155689120292664,
+          0.9305574893951416,
+          0.6851094365119934
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 0
+    },
+    {
+      "name": "wildflowers_black_eyed_susan_winter",
+      "source": "wildflowers_black_eyed_susan",
+      "season": "winter",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "ad4ec5cd50fa198912fc903c51220a67e2d586c4298b8df80b395ae1dfe3ac56",
+      "triangles": 192,
+      "bounds_godot_m": [
+        [
+          -0.6417970657348633,
+          0.0,
+          -0.8058856725692749
+        ],
+        [
+          0.5155689120292664,
+          0.9305574893951416,
+          0.6851094365119934
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 0
+    },
+    {
+      "name": "wildflowers_coneflower_spring",
+      "source": "wildflowers_coneflower",
+      "season": "spring",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "29ccc7eea90a2b05d6f5b2e3feb6fb2cec2ea23de2b74a56a11e8142de89fbd2",
+      "triangles": 192,
+      "bounds_godot_m": [
+        [
+          -0.7838637232780457,
+          0.0,
+          -0.756449818611145
+        ],
+        [
+          0.5982118844985962,
+          0.9434918165206909,
+          0.7247926592826843
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 0
+    },
+    {
+      "name": "wildflowers_coneflower_summer",
+      "source": "wildflowers_coneflower",
+      "season": "summer",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "aece413172cb75e499b6a253cb14ac8e2f7417483e785cb998593c688b3dfe8c",
+      "triangles": 192,
+      "bounds_godot_m": [
+        [
+          -0.7838637232780457,
+          0.0,
+          -0.756449818611145
+        ],
+        [
+          0.5982118844985962,
+          0.9434918165206909,
+          0.7247926592826843
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 0
+    },
+    {
+      "name": "wildflowers_coneflower_fall",
+      "source": "wildflowers_coneflower",
+      "season": "fall",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "fc5257cb231764970e2718461f395a95b22186172b806a2cd562d03fef2448f6",
+      "triangles": 192,
+      "bounds_godot_m": [
+        [
+          -0.7838637232780457,
+          0.0,
+          -0.756449818611145
+        ],
+        [
+          0.5982118844985962,
+          0.9434918165206909,
+          0.7247926592826843
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 0
+    },
+    {
+      "name": "wildflowers_coneflower_winter",
+      "source": "wildflowers_coneflower",
+      "season": "winter",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "a3e5d2e3432ddaaf925366fc029bbd52ca04069ea53200b487e38acac2399d9f",
+      "triangles": 192,
+      "bounds_godot_m": [
+        [
+          -0.7838637232780457,
+          0.0,
+          -0.756449818611145
+        ],
+        [
+          0.5982118844985962,
+          0.9434918165206909,
+          0.7247926592826843
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 0
+    },
+    {
+      "name": "fern_cluster_spring",
+      "source": "fern_cluster",
+      "season": "spring",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "5beca8b4913ac4b757d3898fa474fc1304087747de217ee447f09e46e160a1f0",
+      "triangles": 288,
+      "bounds_godot_m": [
+        [
+          -0.4643561840057373,
+          0.0,
+          -0.42223936319351196
+        ],
+        [
+          0.4084634482860565,
+          0.6407879590988159,
+          0.4714358150959015
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 0
+    },
+    {
+      "name": "fern_cluster_summer",
+      "source": "fern_cluster",
+      "season": "summer",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "6fdacfe16cb82e7f54040eeb522db40f08e5d52a91e0fa04a39623ff274deec5",
+      "triangles": 288,
+      "bounds_godot_m": [
+        [
+          -0.4643561840057373,
+          0.0,
+          -0.42223936319351196
+        ],
+        [
+          0.4084634482860565,
+          0.6407879590988159,
+          0.4714358150959015
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 0
+    },
+    {
+      "name": "fern_cluster_fall",
+      "source": "fern_cluster",
+      "season": "fall",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "27f23afb549e07a2b4d370f0a4e8d9bc1b8267a44c8a26b181dcdc4897cf2417",
+      "triangles": 288,
+      "bounds_godot_m": [
+        [
+          -0.4643561840057373,
+          0.0,
+          -0.42223936319351196
+        ],
+        [
+          0.4084634482860565,
+          0.6407879590988159,
+          0.4714358150959015
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 0
+    },
+    {
+      "name": "fern_cluster_winter",
+      "source": "fern_cluster",
+      "season": "winter",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "dce20ea108c2950d5a49aa0a6e86003120e35cbb3386fd251daa2e4160763df5",
+      "triangles": 288,
+      "bounds_godot_m": [
+        [
+          -0.4643561840057373,
+          0.0,
+          -0.42223936319351196
+        ],
+        [
+          0.4084634482860565,
+          0.6407879590988159,
+          0.4714358150959015
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 0
+    },
+    {
+      "name": "kudzu_drape_spring",
+      "source": "kudzu_drape",
+      "season": "spring",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "cba3bc9ad85ba3a56487e54c003c06902a8a40a252a12390d28248b74f57ebed",
+      "triangles": 480,
+      "bounds_godot_m": [
+        [
+          -1.2805999517440796,
+          0.0,
+          -0.34365665912628174
+        ],
+        [
+          1.3396552801132202,
+          2.0072779655456543,
+          0.3045806884765625
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 0
+    },
+    {
+      "name": "kudzu_drape_summer",
+      "source": "kudzu_drape",
+      "season": "summer",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "8f631b57599308cb32aa3629159c9867fc831d094fd643944f33381d1af8e098",
+      "triangles": 480,
+      "bounds_godot_m": [
+        [
+          -1.2805999517440796,
+          0.0,
+          -0.34365665912628174
+        ],
+        [
+          1.3396552801132202,
+          2.0072779655456543,
+          0.3045806884765625
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 0
+    },
+    {
+      "name": "kudzu_drape_fall",
+      "source": "kudzu_drape",
+      "season": "fall",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "9b1756ed1a7644194adac7b8b36ed46366cf8242312849066fb1498d342398d8",
+      "triangles": 480,
+      "bounds_godot_m": [
+        [
+          -1.2805999517440796,
+          0.0,
+          -0.34365665912628174
+        ],
+        [
+          1.3396552801132202,
+          2.0072779655456543,
+          0.3045806884765625
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 0
+    },
+    {
+      "name": "kudzu_drape_winter",
+      "source": "kudzu_drape",
+      "season": "winter",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "c598a88cb0c7d38c5b1bb734f65295265e11aec1872be4debf643130c130988b",
+      "triangles": 480,
+      "bounds_godot_m": [
+        [
+          -1.2805999517440796,
+          0.0,
+          -0.34365665912628174
+        ],
+        [
+          1.3396552801132202,
+          2.0072779655456543,
+          0.3045806884765625
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 0
+    },
+    {
+      "name": "river_cane_spring",
+      "source": "river_cane",
+      "season": "spring",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "8d6b5585713c3c546591a7d5b8290927a4886f6f20bc539b2ffedc5cc6440314",
+      "triangles": 360,
+      "bounds_godot_m": [
+        [
+          -0.8667489290237427,
+          0.0,
+          -0.6927980780601501
+        ],
+        [
+          0.5953495502471924,
+          2.309360980987549,
+          0.6512735486030579
+        ]
+      ],
+      "atlas": "foliage_atlas_spring",
+      "colliders": 0
+    },
+    {
+      "name": "river_cane_summer",
+      "source": "river_cane",
+      "season": "summer",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "92dcf816169c21aa9110956b702a817aec85421c27290604b0a46d2601828b0e",
+      "triangles": 360,
+      "bounds_godot_m": [
+        [
+          -0.8667489290237427,
+          0.0,
+          -0.6927980780601501
+        ],
+        [
+          0.5953495502471924,
+          2.309360980987549,
+          0.6512735486030579
+        ]
+      ],
+      "atlas": "foliage_atlas_summer",
+      "colliders": 0
+    },
+    {
+      "name": "river_cane_fall",
+      "source": "river_cane",
+      "season": "fall",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "5e19fd3d626b25b9be5d92d5d435f4c21f6947da145651d8942d1fa451c003ea",
+      "triangles": 360,
+      "bounds_godot_m": [
+        [
+          -0.8667489290237427,
+          0.0,
+          -0.6927980780601501
+        ],
+        [
+          0.5953495502471924,
+          2.309360980987549,
+          0.6512735486030579
+        ]
+      ],
+      "atlas": "foliage_atlas_fall",
+      "colliders": 0
+    },
+    {
+      "name": "river_cane_winter",
+      "source": "river_cane",
+      "season": "winter",
+      "species": null,
+      "lod": 0,
+      "bare": false,
+      "geometry_bin_identical": true,
+      "sha256": "98424b7815f9b9965dbd5f450c37eb6dd01695045a16df295c895160fe6dbbeb",
+      "triangles": 360,
+      "bounds_godot_m": [
+        [
+          -0.8667489290237427,
+          0.0,
+          -0.6927980780601501
+        ],
+        [
+          0.5953495502471924,
+          2.309360980987549,
+          0.6512735486030579
+        ]
+      ],
+      "atlas": "foliage_atlas_winter",
+      "colliders": 0
+    }
+  ]
+}

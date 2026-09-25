@@ -10,6 +10,7 @@ func _initialize():
 	root.add_child(main)
 	await process_frame
 	main._offline()
+	main.content.zones_enabled = false  # Park Finder / neighborhood banners pay out on their own (check_activities)
 	await process_frame
 	var p: Node3D = main.me()
 	var log := []

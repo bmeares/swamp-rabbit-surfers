@@ -1,0 +1,13 @@
+{
+ "min_m": 234.086,
+ "max_m": 623.011,
+ "px_m": 4.0,
+ "width": 4578,
+ "height": 5549,
+ "origin_lat": 34.980006,
+ "origin_lon": -82.5002644,
+ "vertical_scale_m": 388.925,
+ "top_left_x_m": -9052.0,
+ "top_left_z_m": -14932.0,
+ "crs_note": "Grid is the game frame (data/geo/frame.json: TM at the Liberty Bridge, meters), north up. origin_lat/lon = NW corner of the NW pixel. Pixel (col,row) center = Godot X = top_left_x_m + (col+0.5)*px_m, Z = top_left_z_m + (row+0.5)*px_m. height_m = min_m + v/65535*vertical_scale_m. Terrain3D imports the PNG16 directly: use height range [min_m, max_m] (or subtract origin_ground_m to put the bridge at Y=0) and place the image top-left at (top_left_x_m, top_left_z_m). Source: county TOP_CONTOUR 4 ft contours + TOP_SPOT_X, scipy griddata linear, nearest fill; flat terraces on hilltops."
+}

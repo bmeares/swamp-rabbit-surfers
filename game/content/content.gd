@@ -1,0 +1,1272 @@
+# v2 content from res://data/content/*.json (docs/CONTENT.md, copied there by tools/osm/osm_to_world.py) and
+# res://data/places.json (Godot x/z for everything with lat/lon): NPCs + dialogue, quests + log (J),
+# restaurants, hammocks, Greenlink buses, BCycle, photo mode (P).
+# ponytail: runs on the peer that is also the server (offline / host) and edits main.econ for that peer;
+# remote clients get none of this until v2 multiplayer is revived (DESIGN.md: single-player first).
+extends Node3D
+
+const WANDER = {"srt_downtown": "falls_park", "downtown": "main_street", "reedy_river": "falls_park",
+	"srt_north": "trailblazer_park", "srt_furman": "furman_bell_tower", "west_end": "fluor_field",
+	"mill_villages": "judson_mill", "east_side": "cultural_corridor", "village_of_west_greenville": "brandon_mill",
+	"greenlink_routes": "hughes_main_library"}  # wander:<area> -> anchor landmark (ponytail: no area polygons yet)
+const NPC_MESH = "res://assets/v2/npc/%s.glb"
+const NPC_SHADER = preload("res://content/npc_tint.gdshader")
+const TALK_R = 3.0
+const USE_R = 6.0
+const BUFF_S = 180.0      # restaurant buffs last 3 game minutes (coordinator; data "minutes" not used yet)
+const RENTAL_S = 300.0    # BCycle rental
+const BUS_V = 10.0
+const BUS_PAUSE = 5.0
+const RING_R = 6.0
+const VISITS = {  # landmark id -> [marker empty, bucks, message, repeat message]
+	"childrens_museum_upstate": ["entrance", 25, "Visited the Children's Museum of the Upstate!", "Come back tomorrow for another visit."],
+	"upcountry_history_museum": ["entrance", 25, "Visited the Upcountry History Museum!", "Come back tomorrow for another visit."],
+	"greenville_county_museum_of_art": ["entrance", 25, "Visited the Greenville County Museum of Art!", "Come back tomorrow for another visit."],
+	"sigal_music_museum": ["entrance", 25, "Visited the Sigal Music Museum!", "Come back tomorrow for another visit."],
+	"hughes_main_library": ["book_return", 10, "Returned a library book.", "The book return is full until tomorrow."]}
+const TRUCK_MENU = [
+	[{"item": "Brisket taco", "price": 7, "buff": {"stat": "stamina", "amount": 30, "minutes": 10}}, {"item": "Horchata", "price": 4, "buff": {"stat": "speed", "amount": 4, "minutes": 10}}, {"item": "Elote", "price": 5, "buff": {"stat": "stamina", "amount": 20, "minutes": 10}}],
+	[{"item": "Pimento cheese dog", "price": 6, "buff": {"stat": "stamina", "amount": 25, "minutes": 10}}, {"item": "Lemonade", "price": 3, "buff": {"stat": "speed", "amount": 3, "minutes": 10}}, {"item": "Fries", "price": 4, "buff": {"stat": "stamina", "amount": 15, "minutes": 10}}],
+	[{"item": "Peach ice cream", "price": 5, "buff": {"stat": "speed", "amount": 5, "minutes": 10}}, {"item": "Waffle cone", "price": 6, "buff": {"stat": "stamina", "amount": 20, "minutes": 10}}, {"item": "Milkshake", "price": 6, "buff": {"stat": "stamina", "amount": 25, "minutes": 10}}],
+	[{"item": "Ham crepe", "price": 7, "buff": {"stat": "stamina", "amount": 30, "minutes": 10}}, {"item": "Nutella crepe", "price": 6, "buff": {"stat": "speed", "amount": 4, "minutes": 10}}, {"item": "Iced coffee", "price": 4, "buff": {"stat": "speed", "amount": 5, "minutes": 10}}]]
+const MARKET_STALLS = ["Blue Ridge Peaches", "Upstate Honey", "Reedy Greens", "Paris Mountain Bakery", "Travelers Rest Pickles", "Mill Village Flowers", "Foothills Cheese", "Swamp Rabbit Jams"]
+var market := {}          # market tent id -> counter xz
+const HAMMOCK = "res://assets/v2/props/hammock.glb"
+const BUS = "res://assets/v2/vehicles/greenlink_bus.glb"
+const BUS_WHEEL_R = 0.48  # Codex greenlink_bus
+const BUS_BOARD = Vector3(1.9, 0.1, -4.7)  # board_point socket (curb side, front door)
+static var BUS_LAMP := _glow(Color(1.0, 0.95, 0.85), 4.0)
+static var BUS_CABIN := _glow(Color(1.0, 0.85, 0.6), 0.6)
+
+static func _glow(c: Color, e: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = e
+	return m
+
+var main: Node
+var data := {}            # npcs, dialogue, quests (id -> quest), restaurants (id -> r), hammock_spots, tips
+var places := {}
+var npcs := {}            # id -> Node3D (spawned for the current hour)
+var ui := CanvasLayer.new()
+var talk := VBoxContainer.new()
+var talk_npc := ""
+var menu := VBoxContainer.new()   # restaurant menu
+var log_panel := Label.new()
+var rings := []           # [Node3D, quest id]
+var last_pos = null
+var buff_until := 0.0
+var rental_until := 0.0
+var rented_bike: Node3D
+var sitting := false
+var hammock := {}         # {cloth, near} while resting
+var tree_a = null         # first tree picked for a hammock
+var buses := []           # {node, route, s, pause, next, len}
+var riding = null         # bus dict while aboard
+var alight_next := false
+var photo_cam: Camera3D
+var photos := 0
+
+func _ready():
+	name = "Content"
+	for n in ["npcs", "dialogue", "quests", "restaurants", "hammock_spots", "tips", "profiles", "parks"]:
+		data[n] = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/%s.json" % n))
+	data.quests = _by_id(data.quests.quests)
+	data.restaurants = _by_id(data.restaurants.restaurants)
+	data.hammock_spots = _by_id(data.hammock_spots.hammock_spots)
+	data.tips = data.tips.tips
+	places = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
+	for rid in places.restaurants:  # a restaurant with its own v2 landmark serves at the glb's `counter` empty
+		var ctr: Vector3 = main.anchor(rid, "counter", Vector3.INF)
+		if ctr != Vector3.INF:
+			places.restaurants[rid] = [ctr.x, ctr.z]
+	var w: Node3D = main.get_node("World")
+	for i in w.food_trucks.size():  # food trucks: fictional vendors with their own small menus
+		var ft: Array = w.food_trucks[i]
+		var rid := "food_truck_%d" % i
+		places.restaurants[rid] = [ft[2].x, ft[2].z]
+		data.restaurants[rid] = {"id": rid, "name": ft[0], "cuisine": "food truck", "menu": TRUCK_MENU[i % TRUCK_MENU.size()]}
+	for i in w.market_tents.size():  # Saturday Market stalls: only while the tents are up
+		var c3: Vector3 = w.anchors.get("market_tent_%d" % i, {}).get("counter", w.market_tents[i].global_position)
+		market[("market_tent_%d" % i)] = [c3.x, c3.z]
+		data.restaurants["market_tent_%d" % i] = {"id": "market_tent_%d" % i, "name": MARKET_STALLS[i % MARKET_STALLS.size()], "cuisine": "Saturday Market",
+			"menu": [{"item": "Peaches", "price": 3, "buff": {"stat": "stamina", "amount": 15, "minutes": 10}}, {"item": "Boiled peanuts", "price": 4, "buff": {"stat": "stamina", "amount": 20, "minutes": 10}}, {"item": "Sweet tea", "price": 2, "buff": {"stat": "speed", "amount": 3, "minutes": 10}}]}
+	add_child(ui)
+	for c in [talk, menu]:
+		c.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		c.position.y -= 220
+		c.custom_minimum_size.x = 560
+		c.visible = false
+		ui.add_child(c)
+	log_panel.position = Vector2(860, 16)
+	banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	banner.position += Vector2(-300, 90)
+	banner.custom_minimum_size = Vector2(600, 0)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.autowrap_mode = TextServer.AUTOWRAP_WORD
+	banner.add_theme_font_size_override("font_size", 26)
+	banner.visible = false
+	ui.add_child(banner)
+	log_panel.visible = false
+	ui.add_child(log_panel)
+	_slot_hour = int(main.hour)
+	spawn_npcs()
+	_markers()
+	_buses()
+
+static func _by_id(rows: Array) -> Dictionary:
+	var d := {}
+	for r in rows:
+		d[r.id] = r
+	return d
+
+func st() -> Dictionary:
+	var s: Dictionary = main.econ.get(multiplayer.get_unique_id(), main.save)
+	for k in ["flags", "done", "tips"]:
+		if not s.has(k): s[k] = []
+	if not s.has("quests"): s.quests = {}
+	return s
+
+func commit(text: String):
+	if multiplayer.is_server():
+		main.set_save.rpc_id(multiplayer.get_unique_id(), st(), text)
+	else:  # co-op client (net/): hand the state to the server, show the text locally
+		main.hello.rpc_id(1, st())
+		main.msg = text
+
+func xz(v: Vector3) -> Vector2:
+	return Vector2(v.x, v.z)
+
+# Place id (docs/CONTENT.md) -> ground point, or null for neighborhood:<x>.
+func place(id: String):
+	if id.begins_with("wander:"):
+		id = WANDER.get(id.trim_prefix("wander:"), "main_street")
+	if main.lm.has(id):
+		return main.lm[id]
+	for k in ["hammock_spots", "restaurants"]:
+		if places[k].has(id):
+			return main.ground(Vector2(places[k][id][0], places[k][id][1]))
+	var nid := norm(id.trim_prefix("park:"))
+	for pk in places.get("parks", []):  # parks count as places (go_to steps, fast travel)
+		if norm(pk.name) == nid or norm(pk.display) == nid:
+			return main.ground(Vector2(pk.c[0], pk.c[1]))
+	if id.begins_with("neighborhood:"):  # a random point inside the neighborhood polygon
+		var np = neighborhood(id.trim_prefix("neighborhood:"))
+		if np != null:
+			return main.ground(_point_in(np))
+	return null
+
+static func norm(s: String) -> String:
+	var out := ""
+	for ch in s.to_upper():
+		if (ch >= "A" and ch <= "Z") or (ch >= "0" and ch <= "9"):
+			out += ch
+	return out
+
+# neighborhood:<snake_name> -> profile polygon by profile key / aka / display name, else a plat by name
+func neighborhood(name: String):
+	var n := norm(name)
+	var alias: String = {"EASTSIDE": "EASTSIDE", "FURMANAREA": "FURMAN", "NORTHERNCOUNTY": "TRAVELERSREST"}.get(n, n)
+	for np in places.get("neighborhoods", []):
+		var prof: Dictionary = data.profiles.get(np.key, {})
+		if norm(np.key) == alias or norm(np.name) == alias or prof.get("aka", []).any(func(a): return norm(a) == alias):
+			return np
+	for pl in places.get("plats", []):
+		if norm(pl.name) == alias:
+			return {"name": pl.name, "rings": [], "c": pl.c}
+	return null
+
+func _point_in(np: Dictionary) -> Vector2:
+	if np.rings.is_empty():
+		return Vector2(np.c[0], np.c[1])
+	var ring := PackedVector2Array(np.rings[0].map(func(q): return Vector2(q[0], q[1])))
+	var r := Rect2(ring[0], Vector2.ZERO)
+	for q in ring:
+		r = r.expand(q)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(np.name) + int(main.hour)
+	for i in 30:
+		var q := r.position + Vector2(rng.randf(), rng.randf()) * r.size
+		if Geometry2D.is_point_in_polygon(q, ring):
+			return q
+	return Vector2(np.c[0], np.c[1])
+
+# --- NPCs ----------------------------------------------------------------------------------
+
+func slot(n: Dictionary) -> String:
+	for s in n.schedule:
+		if main.hour >= s.start_hour and main.hour < s.end_hour:
+			return s.place
+	return n.home
+
+func spawn_npcs():
+	for k in npcs:
+		npcs[k].queue_free()
+	npcs.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(main.hour * 10)
+	var taken := {}
+	for n in data.npcs.npcs:
+		if n.id.begins_with("cab_") or n.id == "trolley_driver":
+			continue  # crowd/ drives these
+		var at = place(slot(n))
+		if at == null:
+			continue  # at home in a neighborhood: off the map
+		var node := Node3D.new()
+		node.name = "npc_" + n.id
+		var body := npc_body(n)
+		node.add_child(body)
+		if body.has_meta("lod1"):
+			node.add_child(body.get_meta("lod1"))
+		var l := Label3D.new()
+		l.text = n.name
+		l.position.y = 2.2
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.visibility_range_end = 60.0
+		node.add_child(l)
+		node.position = main.ground(xz(at) + Vector2(rng.randf_range(-6, 6), rng.randf_range(-6, 6)))
+		node.set_meta("anchor", node.position)
+		node.set_meta("goal", node.position)
+		node.set_meta("sit", places.restaurants.has(slot(n)))  # at a restaurant: seated on a stool
+		var patio: Vector3 = main.anchor(slot(n), "patio", Vector3.INF)
+		if node.get_meta("sit") and patio != Vector3.INF:  # the Cafe patio: sit around the picnic tables
+			node.position = patio + Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-3, 3))
+			node.set_meta("anchor", node.position)
+		if not node.get_meta("sit") and rng.randf() < 0.35:  # some residents take a nearby bench / picnic seat
+			for seat in main.get_node("World").seats:
+				if seat[0].distance_to(node.position) < 12.0 and not taken.has(seat[0]):
+					taken[seat[0]] = true
+					node.position = seat[0] + Vector3.DOWN * 0.58
+					node.rotation.y = seat[1]
+					node.set_meta("sit", true)
+					node.set_meta("bench", true)
+					break
+		if node.get_meta("sit") and not node.get_meta("bench", false):
+			var stool := MeshInstance3D.new()
+			stool.mesh = CylinderMesh.new()
+			stool.mesh.top_radius = 0.22
+			stool.mesh.bottom_radius = 0.18
+			stool.mesh.height = 0.46
+			stool.position = Vector3(0, 0.23, 0.05)
+			node.add_child(stool)
+		add_child(node)
+		npcs[n.id] = node
+
+# Codex NPC glbs. v2b (re-delivery): <body_type>_<sex>.glb, child.glb (age_band child), elder.glb (senior),
+# each with one `body` plus face_*/hair_*/outfit_* meshes (exactly one of each shown; npc field or seeded
+# from the id) and COLOR_0 RGB masks (R outfit, G skin, B hair). v2a (current): <body_type>.glb, body
+# only, R outfit mask. Fallback: a tinted capsule.
+const SKIN = [Color("#F3D5BD"), Color("#E3B690"), Color("#C99064"), Color("#A06C46"), Color("#7A4A2C"), Color("#4F2F1D")]
+const HAIR = [Color("#2A1D15"), Color("#4B3223"), Color("#7C5A3A"), Color("#B8925E"), Color("#B9B6B0")]
+const NPC_CLIPS = ["idle", "walk", "talk", "sit", "wave"]
+const WALK_V = {"child": 1.0, "senior": 0.85}  # m/s to match child.glb / elder.glb gait; adults 1.2
+
+static func npc_glb(n: Dictionary) -> String:
+	var ab: String = n.get("age_band", "adult")
+	for p in [NPC_MESH % ("child" if ab == "child" else ("elder" if ab == "senior" else "%s_%s" % [n.body_type, n.get("sex", "female")])),
+			NPC_MESH % n.body_type]:
+		if ResourceLoader.exists(p):
+			return p
+	return ""
+
+static func npc_body(n: Dictionary) -> Node3D:
+	var col := Color.from_hsv(float(hash(n.get("outfit", n.id)) % 1000) / 1000.0, 0.55, 0.85)
+	var path := npc_glb(n)
+	if path == "":
+		var m := MeshInstance3D.new()
+		m.mesh = CapsuleMesh.new()
+		m.position.y = 0.9
+		m.material_override = StandardMaterial3D.new()
+		m.material_override.albedo_color = col
+		return m
+	var lod1 := path.get_basename() + "_lod1.glb"  # Codex ~8k-tri version, drawn beyond 40 m
+	var g := _dress(path, n, col, [0.0, 40.0 if ResourceLoader.exists(lod1) else 120.0])
+	if ResourceLoader.exists(lod1):
+		g.set_meta("lod1", _dress(lod1, n, col, [40.0, 120.0]))  # spawn_npcs parents it beside g
+	return g
+
+# One NPC glb: pick parts (same seed -> same choices for LOD0 and LOD1), tint, visibility range, idle.
+static func _dress(path: String, n: Dictionary, col: Color, vis: Array) -> Node3D:
+	var g: Node3D = load(path).instantiate()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(n.id)
+	var rgb := false
+	for part in ["face", "hair", "outfit"]:
+		var opts := g.find_children(part + "_*", "MeshInstance3D", true, false)
+		if opts.is_empty():
+			continue
+		rgb = true
+		var want: String = part + "_" + str(n.get("outfit_style" if part == "outfit" else part, ""))
+		var pick: Node = opts.filter(func(o): return o.name == want).front() if opts.any(func(o): return o.name == want) else opts[rng.randi() % opts.size()]
+		for o in opts:
+			o.visible = o == pick
+	var side = JSON.parse_string(FileAccess.get_file_as_string(path.get_basename() + ".json")) if FileAccess.file_exists(path.get_basename() + ".json") else {}
+	var skins: Array = side.get("skin_palette_srgb", []).map(func(h): return Color(h)) if side is Dictionary else []
+	var hairs: Array = side.get("hair_palette_srgb", []).map(func(h): return Color(h)) if side is Dictionary else []
+	if skins.is_empty(): skins = SKIN
+	if hairs.is_empty(): hairs = HAIR
+	var skin: Color = skins[rng.randi() % skins.size()]
+	var hair: Color = hairs[-1] if n.get("age_band") == "senior" and rng.randf() < 0.7 else hairs[rng.randi() % maxi(1, hairs.size() - 1)]
+	for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+		var src := mi.get_active_material(0) as BaseMaterial3D
+		var mat := ShaderMaterial.new()
+		mat.shader = NPC_SHADER
+		if src:
+			mat.set_shader_parameter("albedo_tex", src.albedo_texture)
+			mat.set_shader_parameter("normal_tex", src.normal_texture)
+			mat.set_shader_parameter("orm_tex", src.roughness_texture)
+		mat.set_shader_parameter("outfit_tint", col)
+		mat.set_shader_parameter("skin_tint", skin if rgb else Color.WHITE)
+		mat.set_shader_parameter("hair_tint", hair if rgb else Color.WHITE)
+		mi.material_override = mat
+		mi.visibility_range_begin = vis[0]
+		mi.visibility_range_end = vis[1]  # ~36k visible tris each at LOD0: only nearby residents draw
+	var ap: AnimationPlayer = g.find_children("*", "AnimationPlayer", true, false).front() if g.find_children("*", "AnimationPlayer", true, false) else null
+	if ap:
+		for c in ap.get_animation_list():
+			ap.get_animation(c).loop_mode = Animation.LOOP_LINEAR
+		ap.play("idle")
+	g.set_meta("anim", ap)
+	return g
+
+func _clip(node: Node3D, c: String):
+	for ch in node.get_children():
+		var ap: AnimationPlayer = ch.get_meta("anim") if ch.has_meta("anim") else null  # get_meta(k, null) errors when missing
+		if ap and ap.has_animation(c) and ap.current_animation != c:
+			ap.play(c, 0.3)
+
+# A greeting: the resident's own three plus their neighborhood's resident_lines (profiles.json).
+func greeting(n: Dictionary) -> String:
+	var lines: Array = n.get("greetings", []).duplicate()
+	var home: String = n.get("home", "")
+	if home.begins_with("neighborhood:"):
+		var np = neighborhood(home.trim_prefix("neighborhood:"))
+		if np != null and np.has("key"):
+			lines += data.profiles.get(np.key, {}).get("resident_lines", [])
+	return lines.pick_random() if lines else "Hi!"
+
+func npc(id: String) -> Dictionary:
+	for n in data.npcs.npcs:
+		if n.id == id:
+			return n
+	return {}
+
+# Clips by state: talk in dialogue, sit at restaurants, wave at a player within 6 m, walk while
+# wandering (15 m around the anchor), idle for a few seconds at each goal.
+func _wander(dt: float):
+	var me_pos: Vector3 = main.me().global_position if main.me() else Vector3.INF
+	for id in npcs:
+		var node: Node3D = npcs[id]
+		if node.get_meta("talking", false):
+			_clip(node, "talk")
+			continue
+		if node.get_meta("sit", false):
+			_clip(node, "sit")
+			continue
+		if node.position.distance_to(me_pos) < 6.0:
+			var to := me_pos - node.position
+			node.rotation.y = atan2(-to.x, -to.z)
+			_clip(node, "wave")
+			if not node.get_meta("greeted", false):
+				node.set_meta("greeted", true)
+				main.msg = "%s: %s" % [npc(id).name, greeting(npc(id))]
+			continue
+		node.set_meta("greeted", false)
+		var wait: float = node.get_meta("wait", 0.0)
+		if wait > 0.0:
+			node.set_meta("wait", wait - dt)
+			_clip(node, "idle")
+			continue
+		var goal: Vector3 = node.get_meta("goal")
+		if xz(node.position).distance_to(xz(goal)) < 0.5:
+			var a: Vector3 = node.get_meta("anchor")
+			node.set_meta("goal", main.ground(xz(a) + Vector2.from_angle(randf() * TAU) * randf() * 15.0))
+			node.set_meta("wait", randf_range(2.0, 6.0))
+		else:
+			var d: Vector2 = xz(goal - node.position).normalized() * WALK_V.get(npc(id).get("age_band", "adult"), 1.2) * dt
+			node.position = main.ground(xz(node.position) + d)
+			node.rotation.y = atan2(-d.x, -d.y)
+			_clip(node, "walk")
+
+# --- dialogue ------------------------------------------------------------------------------
+
+func open_talk(id: String):
+	var n := npc(id)
+	talk_npc = id
+	npcs[id].set_meta("talking", true)
+	event("talk_to", id)
+	show_node(data.dialogue[n.dialogue_id].start)
+
+func show_node(node_id):
+	for c in talk.get_children():  # called from a child button's signal: detach, free later
+		talk.remove_child(c)
+		c.queue_free()
+	var n := npc(talk_npc)
+	if node_id == null or not data.dialogue[n.dialogue_id].nodes.has(node_id):
+		close_talk()
+		return
+	var node: Dictionary = data.dialogue[n.dialogue_id].nodes[node_id]
+	for e in node.effects:
+		effect(e)
+	var l := Label.new()
+	l.text = "%s: %s" % [n.name, node.text]
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	talk.add_child(l)
+	var shown := choices(node)
+	for c in shown:
+		var b := Button.new()
+		b.text = c.text
+		b.pressed.connect(show_node.bind(c.get("next")))
+		talk.add_child(b)
+	if shown.is_empty():
+		var b := Button.new()
+		b.text = "Bye"
+		b.pressed.connect(close_talk)
+		talk.add_child(b)
+	talk.visible = true
+	talk.get_child(1).grab_focus()
+
+func choices(node: Dictionary) -> Array:
+	return node.choices.filter(func(c): return not c.has("if") or c["if"].trim_prefix("unlocked:") in main.save.get("owned", []))
+
+func choose(i: int):  # checks and keyboard: pick the i-th visible choice
+	(talk.get_child(i + 1) as Button).pressed.emit()
+
+func close_talk():
+	talk.visible = false
+	if npcs.has(talk_npc):
+		npcs[talk_npc].set_meta("talking", false)
+	talk_npc = ""
+
+func effect(e: String):
+	var s := st()
+	var k := e.get_slice(":", 0)
+	var v := e.substr(k.length() + 1)
+	match k:
+		"give_quest": start_quest(v)
+		"give_bucks":
+			s.bucks += int(v)
+			commit("+%s Rabbit Bucks" % v)
+		"set_flag":
+			if v not in s.flags: s.flags.append(v)
+		"unlock": unlock(v)
+		"teach":
+			if v not in s.tips: s.tips.append(v)
+			main.msg = "Tip: " + tip(v)
+
+func unlock(thing: String):
+	var s := st()
+	if thing not in s.owned:
+		s.owned.append(thing)
+	commit("Unlocked: " + thing.replace("_", " "))
+
+func tip(id := "") -> String:
+	for t in data.tips:
+		if t.id == id:
+			return t.text
+	return data.tips.pick_random().text
+
+# --- quests --------------------------------------------------------------------------------
+
+func start_quest(id: String):
+	var s := st()
+	var q: Dictionary = data.quests.get(id, {})
+	if q.is_empty() or id in s.done or s.quests.has(id):
+		return
+	if q.requires and q.requires not in s.done:
+		main.msg = "Finish \"%s\" first." % data.quests[q.requires].title
+		return
+	s.quests[id] = {"step": 0, "n": 0.0}
+	_step_begin(id)
+	commit("New quest: %s (J for the log)" % q.title)
+
+func step(id: String) -> Dictionary:
+	return data.quests[id].steps[int(st().quests[id].step)]
+
+func _step_begin(id: String):
+	var sp := step(id)
+	var qs: Dictionary = st().quests[id]
+	if sp.type == "fly_through":
+		var c: Vector3 = place(sp.near)
+		for i in int(sp.rings):
+			var a: float = TAU * i / sp.rings
+			var r := MeshInstance3D.new()
+			r.mesh = TorusMesh.new()
+			r.mesh.inner_radius = RING_R - 0.6
+			r.mesh.outer_radius = RING_R
+			var at: Vector3 = main.ground(xz(c) + Vector2.from_angle(a) * (80.0 + 20.0 * (i % 3)))
+			r.position = at + Vector3.UP * (25.0 + 5.0 * (i % 4))
+			r.rotation = Vector3(PI / 2, -a, 0)  # ring faces along the circle
+			r.material_override = StandardMaterial3D.new()
+			r.material_override.albedo_color = Color("#DFA63D")
+			r.material_override.emission_enabled = true
+			r.material_override.emission = Color("#DFA63D")
+			add_child(r)
+			rings.append([r, id])
+	if sp.type == "land_at":
+		qs.l0 = main.me().landings if main.me() else 0
+
+func advance(id: String):
+	var s := st()
+	var qs: Dictionary = s.quests[id]
+	qs.step += 1
+	qs.n = 0.0
+	var q: Dictionary = data.quests[id]
+	if qs.step < q.steps.size():
+		_step_begin(id)
+		main.msg = "%s: next, %s" % [q.title, describe(q.steps[qs.step])]
+		return
+	s.quests.erase(id)
+	s.done.append(id)
+	s.bucks += int(q.reward_bucks)
+	if q.unlock and q.unlock not in s.owned:
+		s.owned.append(q.unlock)
+	commit("Quest complete: %s! +%d Rabbit Bucks%s" % [q.title, q.reward_bucks, (", unlocked " + q.unlock) if q.unlock else ""])
+
+# Event-driven steps: talk_to npc, photo place, eat_at restaurant, hang_hammock near.
+func event(type: String, what: String):
+	var ev := get_node_or_null("/root/Events")
+	if ev:
+		ev.step(type, what)
+	for id in st().quests.keys():
+		var sp := step(id)
+		if sp.type != type:
+			continue
+		var key: String = {"talk_to": "npc", "eat_at": "business", "photo": "place", "hang_hammock": "near"}[type]
+		var ok: bool = sp[key] == what
+		if type in ["photo", "hang_hammock"]:  # `what` is unused; the rider must be near the place
+			var at = place(sp[key])
+			ok = at != null and xz(main.me().global_position).distance_to(xz(at)) < (60.0 if type == "photo" else 400.0)
+		if ok:
+			advance(id)
+
+func describe(sp: Dictionary) -> String:
+	match sp.type:
+		"go_to": return "go to " + _name(sp.place)
+		"talk_to": return "talk to " + npc(sp.npc).get("name", sp.npc)
+		"photo": return "photograph " + _name(sp.place) + " (P)"
+		"ride_mode_distance": return "%s %d m" % [sp.mode if sp.mode != "bus" else "ride the bus", sp.meters]
+		"deliver": return "take the %s from %s to %s" % [sp.item.replace("_", " "), _name(sp.from), _name(sp.to)]
+		"eat_at": return "eat at " + _name(sp.business)
+		"hang_hammock": return "hang a hammock near " + _name(sp.near)
+		"fly_through": return "fly through %d rings near %s" % [sp.rings, _name(sp.near)]
+		"land_at": return "land at " + _name(sp.place)
+	return sp.type
+
+func _name(id: String) -> String:
+	for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")):
+		if l.id == id:
+			return l.name
+	for k in ["restaurants", "hammock_spots"]:
+		if data[k].has(id):
+			return data[k][id].name
+	return id.replace("_", " ")
+
+func _quest_tick(p: Node3D, dt: float):
+	var here := xz(p.global_position)
+	var moved := 0.0 if last_pos == null else minf(here.distance_to(last_pos), 60.0 * dt)  # teleports don't count
+	last_pos = here
+	var mode: String = "bus" if riding else p.mode
+	for id in st().quests.keys():
+		var sp := step(id)
+		var qs: Dictionary = st().quests[id]
+		match sp.type:
+			"go_to":
+				var pk = park(sp.place)
+				if pk != null and in_rings(pk.rings, here) or pk == null and place(sp.place) != null and here.distance_to(xz(place(sp.place))) < 20.0: advance(id)
+			"ride_mode_distance":
+				if mode == sp.mode:
+					qs.n += moved
+					if qs.n >= sp.meters: advance(id)
+			"deliver":
+				var target: String = sp.from if qs.n == 0.0 else sp.to
+				if here.distance_to(xz(place(target))) < 12.0:
+					if qs.n == 0.0:
+						qs.n = 1.0
+						main.msg = "Picked up the %s. Deliver it to %s." % [sp.item.replace("_", " "), _name(sp.to)]
+					else:
+						advance(id)
+			"land_at":
+				if p.landings > qs.get("l0", 0) and here.distance_to(xz(place(sp.place))) < 1500.0: advance(id)
+	for r in rings.duplicate():
+		if r[0].global_position.distance_to(p.global_position) < RING_R and st().quests.has(r[1]):
+			r[0].queue_free()
+			rings.erase(r)
+			var qs: Dictionary = st().quests[r[1]]
+			qs.n += 1
+			main.msg = "Ring %d/%d" % [qs.n, step(r[1]).rings]
+			if qs.n >= step(r[1]).rings: advance(r[1])
+
+# SRA counter read: the 30-day daily average scaled by the fraction of the game day gone, +-10% daily jitter.
+func counter_text(ctr: Array) -> String:
+	if ctr.size() < 3 or ctr[2] == null:
+		return "Counter installed %s, no data yet." % (ctr[3] if ctr.size() > 3 and ctr[3] else "recently")
+	var day: int = main.env.day if main.env else 0
+	var jitter := 0.9 + 0.2 * float(absi(hash("%s:%d" % [ctr[0], day])) % 1000) / 1000.0
+	return "Today so far: %d trail users." % int(round(float(ctr[2]) * main.hour / 24.0 * jitter))
+
+func quest_log() -> String:
+	var s := st()
+	var out := "QUESTS (J)\n"
+	var pf := parks_found()
+	out += "Parks found %d / %d (pocket %d / %d)%s\n" % [pf[0], places.parks.size(), pf[1], places.parks.filter(func(k): return k["class"] == "pocket").size(), "  Pocket Park Hunter!" if "achievement:pocket_park_hunter" in s.flags else ""]
+	for id in s.quests:
+		out += "- %s: %s\n" % [data.quests[id].title, describe(step(id))]
+	var avail: Array = data.quests.values().filter(func(q): return q.id not in s.done and not s.quests.has(q.id) and (q.requires == null or q.requires in s.done))
+	for q in avail.slice(0, 5):
+		out += "  available: %s (ask %s)\n" % [q.title, npc(q.giver).get("name", q.giver)]
+	return out + "done: %d / %d" % [s.done.size(), data.quests.size()]
+
+# --- restaurants, BCycle, hammock markers ---------------------------------------------------
+
+func _markers():
+	for rid in places.restaurants:
+		_sign(places.restaurants[rid], data.restaurants[rid].name + " (F: menu)", Color("#C8553D"), 80.0)
+	var named := {}
+	for rid in data.restaurants:
+		named[norm(str(data.restaurants[rid].name))] = true
+	for f in places.ambient_food:  # OSM food places not already in restaurants.json (now the same source): no doubles
+		if not named.has(norm(str(f.name))):
+			_sign(f.xz, f.name, Color(0, 0, 0, 0), 40.0)
+	for b in places.bcycle:
+		_sign(b.xz, "BCycle: " + b.name + " (F: rent)", Color("#2E86C1"), 80.0)
+	for hid in places.hammock_spots:
+		_sign(places.hammock_spots[hid], data.hammock_spots[hid].name + " (F: hammock)", Color("#7DAA4D"), 60.0)
+
+func _sign(q: Array, text: String, c: Color, range_m: float):
+	var at: Vector3 = main.ground(Vector2(q[0], q[1]))
+	if c.a > 0:
+		var m := MeshInstance3D.new()
+		m.mesh = CylinderMesh.new()
+		m.mesh.top_radius = 0.08
+		m.mesh.bottom_radius = 0.08
+		m.mesh.height = 2.2
+		m.position = at + Vector3.UP * 1.1
+		m.material_override = StandardMaterial3D.new()
+		m.material_override.albedo_color = c
+		m.visibility_range_end = range_m
+		add_child(m)
+	var l := Label3D.new()
+	l.text = text
+	l.position = at + Vector3.UP * 2.6
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.visibility_range_end = range_m
+	add_child(l)
+
+func near_restaurant(pos: Vector3) -> String:
+	for rid in places.restaurants:
+		if xz(pos).distance_to(Vector2(places.restaurants[rid][0], places.restaurants[rid][1])) < USE_R:
+			return rid
+	if main.get_node("World").market_tents.any(func(t): return t.visible):
+		for rid in market:
+			if xz(pos).distance_to(Vector2(market[rid][0], market[rid][1])) < 3.0:
+				return rid
+	return ""
+
+# Saturday Market: Saturdays (game day % 7 == 5) 8:00-12:00
+func market_open() -> bool:  # Events autoload owns the calendar (saturday_market)
+	var ev := get_node_or_null("/root/Events")
+	return ev.is_active("saturday_market") if ev else (main.env != null and main.env.day % 7 == 5 and main.hour >= 8.0 and main.hour < 12.0)
+
+func open_menu(rid: String):
+	for c in menu.get_children():
+		menu.remove_child(c)
+		c.queue_free()
+	var r: Dictionary = data.restaurants[rid]
+	var l := Label.new()
+	l.text = "%s (%s)" % [r.name, r.cuisine]
+	menu.add_child(l)
+	for i in r.menu.size():
+		var it: Dictionary = r.menu[i]
+		var b := Button.new()
+		b.text = "%s  %d bucks  (+%d %s)" % [it.item, it.price, it.buff.amount, it.buff.stat]
+		b.pressed.connect(func(): buy(rid, i); menu.visible = false)
+		menu.add_child(b)
+	var x := Button.new()
+	x.text = "Leave"
+	x.pressed.connect(func(): menu.visible = false)
+	menu.add_child(x)
+	menu.visible = true
+	menu.get_child(1).grab_focus()
+
+# stamina: restore amount points (of 100) now + double regen; speed: +amount% top speed; both BUFF_S.
+func buy(rid: String, i: int) -> bool:
+	var s := st()
+	var it: Dictionary = data.restaurants[rid].menu[i]
+	var p: Node3D = main.me()
+	if s.bucks < it.price:
+		main.msg = "Need %d Rabbit Bucks." % it.price
+		return false
+	s.bucks -= int(it.price)
+	if it.buff.stat == "speed":
+		p.speed_mult = 1.0 + it.buff.amount / 100.0
+	else:
+		p.stamina = minf(1.0, p.stamina + it.buff.amount / 100.0)
+		p.regen_mult = 2.0
+	buff_until = main.clock + BUFF_S
+	commit("%s! %s buff for 3 minutes." % [it.item, it.buff.stat])
+	event("eat_at", rid)
+	return true
+
+func near_bcycle(pos: Vector3) -> String:
+	for b in places.bcycle:
+		if xz(pos).distance_to(Vector2(b.xz[0], b.xz[1])) < USE_R:
+			return b.name
+	return ""
+
+func rent(p: Node3D):
+	rental_until = main.clock + RENTAL_S
+	var best = null
+	for d in main.get_node("World").bcycle_docks:  # hide one docked bike at this station while it is out
+		if d[0].distance_to(xz(p.global_position)) < USE_R + 2.0 and d[1].any(func(b): return b.visible):
+			best = d[1].filter(func(b): return b.visible)[0]
+	if best:
+		best.visible = false
+		rented_bike = best
+	if "bike" not in p.allowed:
+		p.allowed.append("bike")
+	p.mode = "bike"
+	main.msg = "BCycle rented for 5 minutes. Return it anywhere."
+
+# --- hammock -------------------------------------------------------------------------------
+
+func nearest_tree(pos: Vector3, r: float):
+	var best = null
+	for t in main.get_node("World").tree_spots:
+		if t.distance_to(xz(pos)) < r and (best == null or t.distance_to(xz(pos)) < best.distance_to(xz(pos))):
+			best = t
+	return best
+
+func near_spot(pos: Vector3) -> String:
+	for hid in places.hammock_spots:
+		if xz(pos).distance_to(Vector2(places.hammock_spots[hid][0], places.hammock_spots[hid][1])) < 10.0:
+			return hid
+	return ""
+
+func tree_use(p: Node3D) -> bool:
+	var t = nearest_tree(p.global_position, 2.5)
+	if t == null:
+		return false
+	var ia := get_node_or_null("/root/Interact")
+	if ia and ia.touch and tree_a == null:  # interact/: shake the tree (leaves, squirrel, a nut once a day)
+		ia.touch.shake(main.get_node("World").tree_spots.find(t))
+	if tree_a == null or tree_a == t:
+		tree_a = t
+		main.msg = "Hammock: now F at a second tree 3 to 6 m away."
+	elif tree_a.distance_to(t) >= 3.0 and tree_a.distance_to(t) <= 6.0:
+		hang(p, tree_a, t, "")
+		tree_a = null
+	else:
+		main.msg = "Those trees are %.1f m apart; the hammock needs 3 to 6 m." % tree_a.distance_to(t)
+		tree_a = t
+	return true
+
+func hang(p: Node3D, a: Vector2, b: Vector2, text: String):
+	# Codex hammock.glb: spans local X, attach_a/b at (-+2, 1.1, 0), origin = lowest cloth point. Root 0.65 m up
+	# (anchors at 1.75 m on the trunks), X scaled to the pair distance / 4, rider root at local (0, -0.29, 0)
+	# yawed +90 deg. Fallback: a cloth box.
+	var mid: Vector3 = main.ground((a + b) / 2)
+	var yaw := -(b - a).angle()
+	var cloth: Node3D
+	if ResourceLoader.exists(HAMMOCK):
+		cloth = load(HAMMOCK).instantiate()
+		cloth.scale.x = a.distance_to(b) / 4.0  # ponytail: cloth-colonly scales with it (non-uniform physics scale)
+	else:
+		cloth = MeshInstance3D.new()
+		cloth.mesh = BoxMesh.new()
+		cloth.mesh.size = Vector3(a.distance_to(b), 0.05, 1.0)
+		cloth.material_override = StandardMaterial3D.new()
+		cloth.material_override.albedo_color = Color("#D9B78C")
+	cloth.position = mid + Vector3.UP * 0.65
+	cloth.rotation.y = yaw
+	add_child(cloth)
+	p.parked = true
+	p.velocity = Vector3.ZERO
+	p.global_position = cloth.position + Vector3.DOWN * 0.29
+	p.rotation.y = yaw + PI / 2
+	p.hold_clip = "lie"
+	p.stamina = 1.0
+	hammock = {"cloth": cloth}
+	main.hour = fmod(main.hour + 1.0, 24.0)  # content respawns NPCs on the hour change
+	var t := tip()
+	main.msg = "%s\nTip: %s\n(one hour passes; F to get up)" % [text, t] if text else "Resting. Tip: %s\n(one hour passes; F to get up)" % t
+	event("hang_hammock", "")
+
+func get_up(p: Node3D):
+	hammock.cloth.queue_free()
+	hammock = {}
+	p.parked = false
+	p.hold_clip = ""
+	p.global_position += Vector3(1.5, 0.8, 0)
+
+# --- buses ---------------------------------------------------------------------------------
+
+func _buses():
+	for r in places.routes:
+		var pts := PackedVector2Array(r.pts.map(func(q): return Vector2(q[0], q[1])))
+		var cum := PackedFloat32Array([0.0])
+		for i in pts.size() - 1:
+			cum.append(cum[i] + pts[i].distance_to(pts[i + 1]))
+		var node := Node3D.new()
+		node.name = "bus_" + r.id
+		var skel: Skeleton3D = null
+		if ResourceLoader.exists(BUS):  # Codex greenlink_bus.glb: wheel_*/steer_front_*/door_* bones
+			var g: Node3D = load(BUS).instantiate()
+			node.add_child(g)
+			var sk := g.find_children("*", "Skeleton3D", true, false)
+			skel = sk.front() if sk else null
+		else:
+			var m := MeshInstance3D.new()  # box bus fallback
+			m.mesh = BoxMesh.new()
+			m.mesh.size = Vector3(2.6, 3.2, 12.0)
+			m.position.y = 1.7
+			m.material_override = StandardMaterial3D.new()
+			m.material_override.albedo_color = Color(r.color)
+			node.add_child(m)
+		var l := Label3D.new()
+		l.text = "Greenlink %s %s" % [r.id, r.name]
+		l.position.y = 4.0
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.visibility_range_end = 150.0
+		node.add_child(l)
+		add_child(node)
+		for s in r.stops:
+			_sign(_pt(pts, cum, s[0]), "Bus %s: %s" % [r.id, s[1]], Color(r.color), 60.0)
+		var lights := Node3D.new()  # headlights + cabin glow, night only (emissive placeholders until Codex's map)
+		lights.name = "night_lights"
+		lights.visible = false
+		for x in [-0.9, 0.9]:
+			var hl := MeshInstance3D.new()
+			hl.mesh = SphereMesh.new()
+			hl.mesh.radius = 0.14
+			hl.mesh.height = 0.28
+			hl.position = Vector3(x, 0.85, -6.6)
+			hl.material_override = BUS_LAMP
+			lights.add_child(hl)
+		var cabin := MeshInstance3D.new()
+		cabin.mesh = BoxMesh.new()
+		cabin.mesh.size = Vector3(2.3, 0.9, 10.5)
+		cabin.position = Vector3(0, 2.0, -0.4)
+		cabin.material_override = BUS_CABIN
+		lights.add_child(cabin)
+		node.add_child(lights)
+		var em := []  # Codex bus emissive (head/tail lights, destination sign): driven by env.night
+		if skel and ResourceLoader.exists(BUS.get_basename() + "_emissive.png"):
+			for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+				var src := mi.get_active_material(0) as BaseMaterial3D
+				if src and mi.get_parent() != lights:
+					var m: BaseMaterial3D = src.duplicate()
+					m.set_meta("base_e", src.emission_energy_multiplier if src.emission_enabled else 2.0)
+					m.emission_enabled = true
+					m.emission_texture = load(BUS.get_basename() + "_emissive.png")
+					m.emission_energy_multiplier = 0.0
+					mi.material_override = m
+					em.append(m)
+			lights.queue_free()  # no placeholder spheres
+			lights = Node3D.new()
+			node.add_child(lights)
+		buses.append({"node": node, "route": r, "pts": pts, "cum": cum, "s": 0.0, "pause": 0.0, "next": 0, "skel": skel, "steer": 0.0, "lights": lights, "em": em})
+
+func _pt(pts: PackedVector2Array, cum: PackedFloat32Array, s: float) -> Array:
+	var i := clampi(cum.bsearch(s) - 1, 0, pts.size() - 2)
+	var u := clampf((s - cum[i]) / maxf(cum[i + 1] - cum[i], 0.001), 0, 1)
+	var v := pts[i].lerp(pts[i + 1], u)
+	return [v.x, v.y]
+
+func _bus_tick(dt: float):
+	for b in buses:
+		var stops: Array = b.route.stops
+		if b.pause > 0.0:
+			b.pause -= dt
+		else:
+			b.s += BUS_V * dt
+			if b.next < stops.size() and b.s >= stops[b.next][0]:
+				b.s = stops[b.next][0]
+				b.pause = BUS_PAUSE
+				b.next += 1
+			if b.s >= b.cum[-1]:  # ponytail: end of line -> back to the first stop
+				b.s = 0.0
+				b.next = 0
+		b.steer = steer_angle(b)
+		if b.skel:
+			_bus_pose(b)
+		b.lights.visible = main.env != null and main.env.night > 0.2
+		var q := _pt(b.pts, b.cum, b.s)
+		var ahead := _pt(b.pts, b.cum, minf(b.s + 3.0, b.cum[-1]))
+		var at: Vector3 = main.ground(Vector2(q[0], q[1]))
+		b.node.position = at
+		if Vector2(ahead[0] - q[0], ahead[1] - q[1]).length() > 0.1:
+			b.node.rotation.y = atan2(-(ahead[0] - q[0]), -(ahead[1] - q[1]))
+
+# Wheels spin on local Y by -distance / radius; doors (local Y hinge, + opens outward) open while stopped.
+func _bus_pose(b: Dictionary):
+	var sk: Skeleton3D = b.skel
+	var pose := func(bone: String, axis: Vector3, ang: float):
+		var i := sk.find_bone(bone)
+		if i >= 0:
+			sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(axis, ang))
+	for w in ["wheel_front_L", "wheel_front_R", "wheel_rear_L", "wheel_rear_R"]:
+		pose.call(w, Vector3.UP, -b.s / BUS_WHEEL_R)
+	for st in ["steer_front_L", "steer_front_R"]:
+		pose.call(st, Vector3.UP, b.steer)
+	for d in ["door_front", "door_rear"]:
+		pose.call(d, Vector3.UP, 1.1 if b.pause > 0.5 else 0.0)  # closed for the last 0.5 s before departure
+
+# Front-wheel angle from path curvature: heading change over the next 8 m, bicycle model with a 6 m
+# wheelbase, clamped to 35 degrees. Positive = left (local Y).
+func steer_angle(b: Dictionary) -> float:
+	var q0 := _pt(b.pts, b.cum, b.s)
+	var q1 := _pt(b.pts, b.cum, minf(b.s + 4.0, b.cum[-1]))
+	var q2 := _pt(b.pts, b.cum, minf(b.s + 8.0, b.cum[-1]))
+	var h1 := atan2(q1[0] - q0[0], -(q1[1] - q0[1]))
+	var h2 := atan2(q2[0] - q1[0], -(q2[1] - q1[1]))
+	var k := wrapf(h1 - h2, -PI, PI) / 4.0  # rad per m, positive turning left (heading measured clockwise)
+	return clampf(atan(6.0 * k), -deg_to_rad(35.0), deg_to_rad(35.0))
+
+func bus_at(pos: Vector3):
+	for b in buses:
+		if b.pause > 0.0 and xz(b.node.position).distance_to(xz(pos)) < 12.0:
+			return b
+	return null
+
+func board(p: Node3D, b: Dictionary):
+	riding = b
+	alight_next = false
+	p.parked = true
+	p.visual.visible = false
+	main.msg = "Aboard Greenlink %s %s. F to get off at the next stop." % [b.route.id, b.route.name]
+
+func alight(p: Node3D):
+	p.global_position = riding.node.global_transform * (BUS_BOARD + Vector3(0.8, 0.9, 0))
+	p.parked = false
+	p.visual.visible = true
+	riding = null
+	main.msg = "Off the bus."
+
+# --- photo mode ------------------------------------------------------------------------------
+
+func toggle_photo(p: Node3D):
+	if photo_cam == null:
+		photo_cam = Camera3D.new()
+		add_child(photo_cam)
+		photo_cam.global_position = p.global_position + Vector3(0, 2.0, 6.0)
+		photo_cam.look_at(p.global_position + Vector3.UP)
+		photo_cam.make_current()
+		p.parked = true
+		_hud(false)
+	else:
+		await snap()
+		photo_cam.queue_free()
+		photo_cam = null
+		p.parked = false
+		if p.cam: p.cam.make_current()
+		_hud(true)
+
+func _hud(on: bool):
+	for c in main.get_children():
+		if c is CanvasLayer:
+			c.visible = on
+
+# Saves user://photos/photo_<timestamp>.png; headless has no framebuffer, so a 64x36 placeholder there.
+func snap() -> String:
+	await get_tree().process_frame  # not frame_post_draw: it never fires on the headless dummy renderer
+	var img: Image = get_viewport().get_texture().get_image() if DisplayServer.get_name() != "headless" else null
+	if img == null or img.is_empty():
+		img = Image.create_empty(64, 36, false, Image.FORMAT_RGB8)
+		img.fill(Color("#E0A030"))
+	DirAccess.make_dir_recursive_absolute("user://photos")
+	var path := "user://photos/photo_%s_%03d.png" % [Time.get_datetime_string_from_system().replace(":", ""), Time.get_ticks_msec() % 1000]
+	img.save_png(path)
+	photos += 1
+	main.msg = "Photo saved: " + path
+	event("photo", "")
+	return path
+
+# --- playground slides: step onto a slide top marker and ride down to its bottom marker ---------
+
+var sliding := {}  # {from, to, t}
+
+func _slide_tick(p: Node3D, dt: float):
+	if sliding.is_empty():
+		for sl in main.get_node("World").slides:
+			if p.global_position.distance_to(sl[0]) < 1.2 and p.mode == "walk":
+				sliding = {"from": sl[0], "to": sl[1], "t": 0.0}
+				p.parked = true
+				p.hold_clip = "sit"
+				p.rotation.y = atan2(-(sl[1].x - sl[0].x), -(sl[1].z - sl[0].z))
+				main.msg = "Wheee!"
+		return
+	sliding.t += dt / 1.6  # 1.6 s ride
+	var u := minf(sliding.t, 1.0)
+	p.global_position = sliding.from.lerp(sliding.to, u * u * (3.0 - 2.0 * u)) + Vector3.UP * 0.1
+	if sliding.t >= 1.0:
+		p.global_position = sliding.to + (sliding.to - sliding.from).normalized() * 1.5 * Vector3(1, 0, 1) + Vector3.UP * 0.3
+		p.parked = false
+		p.hold_clip = ""
+		sliding = {}
+
+# --- per frame -------------------------------------------------------------------------------
+
+# F: returns true when content handled it (main falls back to the v1 uses otherwise).
+func use(p: Node3D) -> bool:
+	if talk.visible or menu.visible:
+		return true
+	if riding:
+		if riding.pause > 0.0: alight(p)
+		else:
+			alight_next = true
+			main.msg = "Getting off at the next stop."
+		return true
+	if not hammock.is_empty():
+		get_up(p)
+		return true
+	var wb: Node3D = main.get_node("World")
+	for i in wb.counters.size():  # trail counters: today's count as a fun fact; first read is a collectible
+		if xz(p.global_position).distance_to(xz(wb.counters[i][1])) < 2.0:
+			var line := counter_text(wb.counters[i])
+			var s0 := st()
+			var key := "counter:%d" % i
+			if key not in s0.found:
+				s0.found.append(key)
+				s0.bucks += 20
+				commit("%s: %s Collectible %d/%d found, +20 Rabbit Bucks" % [wb.counters[i][0], line, s0.found.filter(func(f): return f.begins_with("counter:")).size(), wb.counters.size()])
+			else:
+				main.msg = "%s: %s" % [wb.counters[i][0], line]
+			return true
+	if sitting:  # get up from a bench / picnic seat
+		sitting = false
+		p.parked = false
+		p.hold_clip = ""
+		return true
+	for seat in wb.seats:
+		if seat[0].distance_to(p.global_position) < 1.3:
+			sitting = true
+			p.parked = true
+			p.hold_clip = "sit"
+			p.global_position = seat[0] + Vector3.DOWN * 0.58  # rider hip on the seat marker
+			p.rotation.y = seat[1]
+			p.regen_mult = maxf(p.regen_mult, 2.0)
+			main.msg = "Sitting. F to get up."
+			return true
+	for id in VISITS:  # museum visits / library book return: once per game day each
+		var at: Vector3 = main.anchor(id, VISITS[id][0], Vector3.INF)
+		if at != Vector3.INF and p.global_position.distance_to(at) < 3.0:
+			var s := st()
+			var key := "%s:%d" % [id, main.env.day if main.env else 0]
+			if key in s.flags:
+				main.msg = VISITS[id][3]
+			else:
+				s.flags.append(key)
+				s.bucks += int(VISITS[id][1])
+				commit("%s +%d Rabbit Bucks" % [VISITS[id][2], VISITS[id][1]])
+			for qid in st().quests.keys():  # a visit counts for go_to that place
+				if step(qid).type == "go_to" and step(qid).place == id:
+					advance(qid)
+			return true
+	for e in main.get_node("World").elevators:  # Honor Tower: "take the elevator" both ways
+		if p.global_position.distance_to(e[1]) < 8.0:
+			p.global_position = e[0] + Vector3(0, 0.5, 4.0)
+			p.velocity = Vector3.ZERO
+			main.msg = "Elevator down to the plaza."
+			return true
+		if xz(p.global_position).distance_to(xz(e[0])) < 6.0 and p.global_position.y < e[0].y + 3.0:
+			p.global_position = e[1] + Vector3.UP * 0.2
+			p.velocity = Vector3.ZERO
+			main.msg = "Honor Tower: 30 m up over the Reedy. F to ride down."
+			return true
+	for id in npcs:
+		if npcs[id].global_position.distance_to(p.global_position) < TALK_R:
+			open_talk(id)
+			return true
+	var patio: Vector3 = main.anchor("swamp_rabbit_cafe", "patio", Vector3.INF)
+	if patio != Vector3.INF and p.global_position.distance_to(patio) < 2.5 or p.hold_clip == "sit" and not riding:
+		if p.hold_clip == "sit":
+			p.parked = false
+			p.hold_clip = ""
+		else:
+			p.parked = true
+			p.hold_clip = "sit"
+			p.regen_mult = maxf(p.regen_mult, 3.0)
+			main.msg = "Resting on the Cafe patio. F to get up."
+		return true
+	var rid := near_restaurant(p.global_position)
+	if rid != "":
+		open_menu(rid)
+		return true
+	var b = bus_at(p.global_position)
+	if b:
+		board(p, b)
+		return true
+	if near_bcycle(p.global_position) != "":
+		rent(p)
+		return true
+	var hid := near_spot(p.global_position)
+	if hid != "":
+		var c := Vector2(places.hammock_spots[hid][0], places.hammock_spots[hid][1])
+		hang(p, c - Vector2(2.2, 0), c + Vector2(2.2, 0), data.hammock_spots[hid].rest_text)
+		return true
+	return false
+
+var _slot_hour := -1
+var _market_was := false
+var bells_rung := 0
+
+func _physics_process(dt):
+	if int(main.hour) != _slot_hour:  # schedules change on the hour
+		_slot_hour = int(main.hour)
+		spawn_npcs()
+		if _slot_hour == 12 and main.me():  # noon bells from the nearby churches' `bell` empties
+			var audio := get_node_or_null("/root/Audio")
+			for b in main.get_node("World").bells:
+				if b.distance_to(main.me().global_position) < 800.0:
+					bells_rung += 1
+					if audio:
+						audio.play_event("church_bell_noon", b)
+	var p: Node3D = main.me()
+	if p == null:
+		return
+	_wander(dt)
+	_bus_tick(dt)
+	if riding:
+		p.global_position = riding.node.global_position + Vector3.UP * 1.5
+		if alight_next and riding.pause > 0.0:
+			alight(p)
+		elif p.cam:
+			p.cam.global_position = p.cam.global_position.lerp(riding.node.global_transform * Vector3(0, 8, 22), clampf(dt * 3, 0, 1))
+			p.cam.look_at(riding.node.global_position + Vector3.UP * 2)
+	if not hammock.is_empty() and p.cam:  # camera drifts around the hammock
+		var o: Vector3 = hammock.cloth.global_position
+		p.cam.global_position = o + Vector3(sin(main.clock * 0.1) * 6, 3, cos(main.clock * 0.1) * 6)
+		p.cam.look_at(o)
+	if photo_cam:
+		var orbit: float = Input.get_axis("move_left", "move_right") * dt
+		var zoom: float = Input.get_axis("move_forward", "move_back") * 4.0 * dt
+		var off := photo_cam.global_position - p.global_position
+		off = off.rotated(Vector3.UP, orbit) * (1.0 + zoom * 0.2)
+		photo_cam.global_position = p.global_position + off.limit_length(15.0)
+		photo_cam.look_at(p.global_position + Vector3.UP)
+	if buff_until > 0.0 and main.clock > buff_until:
+		p.speed_mult = 1.0
+		p.regen_mult = 1.0
+		buff_until = 0.0
+		main.msg = "Buff wore off."
+	if rental_until > 0.0 and main.clock > rental_until:
+		rental_until = 0.0
+		if "bike" not in main.save.get("owned", []):
+			p.allowed.erase("bike")
+			if p.mode == "bike": p.mode = "walk"
+		if rented_bike:
+			rented_bike.visible = true  # back in its dock
+			rented_bike = null
+		main.msg = "BCycle returned."
+	_slide_tick(p, dt)
+	var open := market_open()
+	if open != _market_was:
+		_market_was = open
+		main.get_node("World").set_market(open)
+	for b in buses:
+		for m: BaseMaterial3D in b.get("em", []):
+			m.emission_energy_multiplier = float(m.get_meta("base_e", 1.0)) * (main.env.night if main.env else 0.0)
+	_quest_tick(p, dt)
+
+var _zone_t := 0.0
+var zones_enabled := true  # checks with exact bucks ledgers turn the discovery zones off
+var seen_nb := {}       # neighborhoods entered this session
+var banner := Label.new()
+var _banner_until := 0.0
+const PARK_BUCKS = {"pocket": 150, "neighborhood": 100, "community": 60, "regional": 40}
+
+func park(id: String):
+	var nid := norm(id.trim_prefix("park:"))
+	for pk in places.get("parks", []):
+		if norm(pk.name) == nid or norm(pk.display) == nid:
+			return pk
+	return null
+
+func show_banner(title: String, line: String):
+	banner.text = "%s\n%s" % [title, line]
+	banner.visible = true
+	_banner_until = main.clock + 6.0
+
+static func in_rings(rings: Array, p: Vector2) -> bool:
+	for ring in rings:
+		if Geometry2D.is_point_in_polygon(p, PackedVector2Array(ring.map(func(q): return Vector2(q[0], q[1])))):
+			return true
+	return false
+
+func parks_found() -> Array:
+	var f: Array = st().get("found", []).filter(func(x): return x.begins_with("park:"))
+	var pocket: int = places.parks.filter(func(k): return k["class"] == "pocket" and ("park:" + k.name) in f).size()
+	return [f.size(), pocket]
+
+# Once a second: "Now entering" per neighborhood per session; Park Finder per park per save.
+func zones(p: Node3D):
+	var here := xz(p.global_position)
+	for np in places.get("neighborhoods", []):
+		if not seen_nb.has(np.name) and in_rings(np.rings, here):
+			seen_nb[np.name] = true
+			var b: Array = data.profiles.get(np.key, {}).get("banner", ["Now entering " + np.name, ""])
+			show_banner(b[0], b[1] if b.size() > 1 else "")
+			break
+	var s := st()
+	for pk in places.get("parks", []):
+		if ("park:" + pk.name) in s.found or not in_rings(pk.rings, here):
+			continue
+		s.found.append("park:" + pk.name)
+		var bucks: int = PARK_BUCKS.get(pk["class"], 60)
+		s.bucks += bucks
+		var pf := parks_found()
+		show_banner(pk.display, pk.blurb)
+		var audio := get_node_or_null("/root/Audio")
+		if audio:
+			audio.play_event("park_discovered")
+		else:
+			_fanfare()
+		var total_pocket: int = places.parks.filter(func(k): return k["class"] == "pocket").size()
+		if pf[1] == total_pocket and "achievement:pocket_park_hunter" not in s.flags:
+			s.flags.append("achievement:pocket_park_hunter")
+			commit("Park found: %s +%d Rabbit Bucks. Achievement: Pocket Park Hunter! (%d/%d parks)" % [pk.display, bucks, pf[0], places.parks.size()])
+		else:
+			commit("Park found: %s +%d Rabbit Bucks (%d/%d parks)" % [pk.display, bucks, pf[0], places.parks.size()])
+		event("go_to_park", pk.name)
+		break
+
+# A short rising chime (generated, no audio asset). ponytail: Codex / audio pass may replace it.
+var _chime: AudioStreamPlayer
+func _fanfare():
+	if _chime == null:
+		var wav := AudioStreamWAV.new()
+		wav.format = AudioStreamWAV.FORMAT_16_BITS
+		wav.mix_rate = 22050
+		var data_b := PackedByteArray()
+		for note in [523.25, 659.25, 783.99]:
+			for i in 4410:
+				var v := sin(TAU * note * i / 22050.0) * 0.25 * (1.0 - i / 4410.0)
+				data_b.append_array(PackedByteArray([0, 0]))
+				data_b.encode_s16(data_b.size() - 2, int(v * 32767))
+		wav.data = data_b
+		_chime = AudioStreamPlayer.new()
+		_chime.stream = wav
+		add_child(_chime)
+	_chime.play()
+	fanfares += 1
+var fanfares := 0
+
+func _process(_dt):
+	var p: Node3D = main.me()
+	if p == null:
+		return
+	_zone_t -= _dt
+	if _zone_t <= 0.0 and zones_enabled:
+		_zone_t = 1.0
+		zones(p)
+	if banner.visible and main.clock > _banner_until:
+		banner.visible = false
+	if Input.is_action_just_pressed("quest_log"):
+		log_panel.visible = not log_panel.visible
+	if log_panel.visible:
+		log_panel.text = quest_log()
+	if Input.is_action_just_pressed("photo"):
+		toggle_photo(p)

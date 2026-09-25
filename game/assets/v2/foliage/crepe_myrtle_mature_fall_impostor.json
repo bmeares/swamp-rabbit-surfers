@@ -1,0 +1,61 @@
+{
+  "source_glb": "game/assets/v2/foliage/crepe_myrtle_mature_fall.glb",
+  "tree_height_m": 6.199999809265137,
+  "frame_width_m": 14.599850030120963,
+  "frame_height_m": 29.199700060241927,
+  "center_height_m": 3.0999999046325684,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "crepe_myrtle_mature_fall_impostor.png",
+      "sha256": "4dc2a2b5e0e923180ae29f0a1e1d4433a991159a1cc6ab72b168e7b6695676db",
+      "capture_source": "crepe_myrtle_mature_fall",
+      "byte_shared": false
+    },
+    "normal": {
+      "file": "crepe_myrtle_mature_fall_impostor_normal.png",
+      "sha256": "22a66be88815f21e48fee3f135b1549d41a470e78ab7127f608e4b400437d354",
+      "capture_source": "crepe_myrtle_mature_summer",
+      "byte_shared": true
+    }
+  },
+  "season": "fall",
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; linear/non-color. Rotate by instance transform and normalize.",
+  "quad_center_local": [
+    0,
+    3.0999999046325684,
+    0
+  ],
+  "root_pixel_y": [
+    310.3567210586863,
+    303.0743013032469
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2, top-left image origin. Clamp frame interior.",
+  "runtime": "Alpha scissor .5, neutral seasonal tint (already authored color). Wind on near/LOD1 geometry only."
+}

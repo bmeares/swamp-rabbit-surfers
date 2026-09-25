@@ -1,0 +1,20 @@
+{
+ "origin": {
+  "name": "Liberty Bridge",
+  "lat": 34.84545,
+  "lon": -82.40113,
+  "ground_m": 275.5
+ },
+ "projection": "+proj=tmerc +lat_0=34.84545 +lon_0=-82.40113 +k=1 +x_0=0 +y_0=0 +ellps=WGS84 +units=m +no_defs",
+ "units": "meters, 1:1 scale",
+ "axes": "Godot 4: X = east, Y = up, Z = south",
+ "formula": "e, n = pyproj.Transformer.from_crs(\"EPSG:4326\", projection, always_xy=True).transform(lon, lat); godot = Vector3(e, elevation_m - origin.ground_m, -n)",
+ "approx_formula": "e = (lon - lon0) * 111320 * cos(radians(lat0)); n = (lat - lat0) * 110574 (up to 54 m off at the world corners; use the TM for placement)",
+ "bounds_wgs84": {
+  "south": 34.78,
+  "north": 34.98,
+  "west": -82.5,
+  "east": -82.3
+ },
+ "heightmap": "data/elevation/heightmap_4m.json (same TM frame)"
+}

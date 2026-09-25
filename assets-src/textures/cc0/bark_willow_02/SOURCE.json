@@ -1,0 +1,25 @@
+{
+  "asset": "Bark Willow 02",
+  "author": "Charlotte Baglioni",
+  "source": "https://polyhaven.com/a/bark_willow_02",
+  "license": "CC0",
+  "license_url": "https://polyhaven.com/license",
+  "files": [
+    {
+      "file": "assets-src/textures/cc0/bark_willow_02/bark_willow_02_diff_2k.png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/bark_willow_02/bark_willow_02_diff_2k.png",
+      "sha256": "983f41b05126abc35bafc1fb90a2c42a38f3a83e41f55415eee47995151fb756"
+    },
+    {
+      "file": "assets-src/textures/cc0/bark_willow_02/bark_willow_02_nor_gl_2k.png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/bark_willow_02/bark_willow_02_nor_gl_2k.png",
+      "sha256": "d8bb42ffd6e161b60d9958bc5eae548ecc7575a1fa68bb8aa600bf5c4b877aa4"
+    },
+    {
+      "file": "assets-src/textures/cc0/bark_willow_02/bark_willow_02_arm_2k.png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/bark_willow_02/bark_willow_02_arm_2k.png",
+      "sha256": "64a64befb93096c45d8e22f1d0f6e0d2dd31a77f78340c0146e3140393d01f9e"
+    }
+  ],
+  "usage": "Shared botanical atlas bark region; generic fissured bark approximation, not a species scan claim"
+}

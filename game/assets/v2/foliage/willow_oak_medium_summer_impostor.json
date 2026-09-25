@@ -1,0 +1,61 @@
+{
+  "source_glb": "game/assets/v2/foliage/willow_oak_medium_summer.glb",
+  "tree_height_m": 13.600000381469727,
+  "frame_width_m": 10.709999863078504,
+  "frame_height_m": 21.41999972615701,
+  "center_height_m": 6.800000190734863,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "willow_oak_medium_summer_impostor.png",
+      "sha256": "2186872bc9f1a043e57a998c271008852102c564de82435e524024fb1b747384",
+      "capture_source": "willow_oak_medium",
+      "byte_shared": true
+    },
+    "normal": {
+      "file": "willow_oak_medium_summer_impostor_normal.png",
+      "sha256": "35fcf76c0cdc8c2cc7e7e4bb6d0f78bb86d8ac7c4b0a85740fbaeee28e1c5521",
+      "capture_source": "willow_oak_medium",
+      "byte_shared": true
+    }
+  },
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; linear/non-color. Rotate by instance transform and normalize.",
+  "quad_center_local": [
+    0,
+    6.800000190734863,
+    0
+  ],
+  "root_pixel_y": [
+    418.5396891767789,
+    396.76349995031717
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2, top-left image origin. Clamp frame interior.",
+  "runtime": "Alpha scissor .5, neutral seasonal tint (already authored color). Wind on near/LOD1 geometry only.",
+  "season": "summer"
+}

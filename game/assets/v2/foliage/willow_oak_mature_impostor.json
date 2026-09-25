@@ -1,0 +1,56 @@
+{
+  "source_glb": "game/assets/v2/foliage/willow_oak_mature.glb",
+  "tree_height_m": 20.0,
+  "frame_width_m": 15.74999999319435,
+  "frame_height_m": 31.4999999863887,
+  "center_height_m": 10.0,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "willow_oak_mature_impostor.png",
+      "sha256": "24a2a616c8bc486a66ed46021668bb9bfbab3781b05b340ebe102fb883b4f452"
+    },
+    "normal": {
+      "file": "willow_oak_mature_impostor_normal.png",
+      "sha256": "b142d33a0e4fac60056191f345b8fc6e30153b9b009f33c7f61eb185f5ae2bec"
+    }
+  },
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; load as linear/non-color, not sRGB. Rotate by tree instance transform, then normalize. Two-sided leaf normals face the sampled view.",
+  "quad_center_local": [
+    0,
+    10.0,
+    0
+  ],
+  "root_pixel_y": [
+    418.53968260991667,
+    396.7634942632476
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2 with top-left image origin; clamp to frame interior to prevent neighboring-angle bleed",
+  "runtime": "Alpha scissor .5. Disable sRGB on normal texture. Choose/blend nearest azimuth and elevation frames; preserve quad center and meter dimensions. Wind only on near/LOD1 geometry."
+}

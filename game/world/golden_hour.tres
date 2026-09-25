@@ -1,0 +1,59 @@
+[gd_resource type="Environment" load_steps=4 format=3]
+
+[sub_resource type="PhysicalSkyMaterial" id="sky_mat"]
+rayleigh_coefficient = 2.4
+rayleigh_color = Color(0.3, 0.405, 0.6, 1)
+mie_coefficient = 0.008
+mie_eccentricity = 0.85
+mie_color = Color(0.9, 0.62, 0.38, 1)
+turbidity = 12.0
+sun_disk_scale = 1.6
+ground_color = Color(0.32, 0.27, 0.2, 1)
+energy_multiplier = 1.2
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Gradient" id="grade"]
+colors = PackedColorArray(0.02, 0.015, 0.03, 1, 1, 0.95, 0.86, 1)
+
+[sub_resource type="GradientTexture1D" id="grade_tex"]
+gradient = SubResource("grade")
+
+[resource]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_sky_contribution = 0.9
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_exposure = 1.0
+tonemap_white = 6.0
+ssr_enabled = true
+ssr_max_steps = 48
+ssao_enabled = true
+ssao_radius = 1.5
+ssao_intensity = 1.6
+sdfgi_enabled = true
+sdfgi_use_occlusion = true
+sdfgi_cascades = 6
+sdfgi_min_cell_size = 0.4
+sdfgi_energy = 1.1
+glow_enabled = true
+glow_intensity = 0.7
+glow_strength = 1.1
+glow_bloom = 0.08
+glow_blend_mode = 1
+glow_hdr_threshold = 1.2
+fog_enabled = false
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.006
+volumetric_fog_albedo = Color(1, 0.86, 0.7, 1)
+volumetric_fog_emission = Color(0.05, 0.035, 0.02, 1)
+volumetric_fog_anisotropy = 0.6
+volumetric_fog_length = 400.0
+volumetric_fog_sky_affect = 0.3
+adjustment_enabled = true
+adjustment_saturation = 1.06
+adjustment_contrast = 1.04
+adjustment_color_correction = SubResource("grade_tex")

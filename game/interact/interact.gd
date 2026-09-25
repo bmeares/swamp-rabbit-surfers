@@ -1,0 +1,146 @@
+# Interact autoload (DESIGN.md "Interactivity"): the world answers the player. Owns five small pieces,
+# each a child node ticked here once per physics frame against the local rider:
+#   field.gd   foliage disturbance field + gusting season wind (global shader params) + rustle events
+#   swim.gd    water volumes (Reedy reaches, Falls Park lower pool, lakes) and the swim state
+#   glide.gd   paraglider launch / glide / land
+#   loop.gd    Three Parks Loop wayfinding (Unity -> Falls -> Cleveland), route line, HUD, signs
+#   touch.gd   F on a tree trunk shakes it (leaves/blossoms, squirrel, acorn/pecan once a day)
+# It never edits player.gd / main.gd: it drives the rider through `parked` + `hold_clip` (the hammock
+# contract), adds its own nodes under the rider/world, and swaps the foliage shader on world.foliage_mats.
+# Check: tools/check_interact.gd
+extends Node
+
+# ponytail: inert under --headless (dedicated server and every other check) unless a check sets it
+var enabled := DisplayServer.get_name() != "headless"
+var main: Node
+var world: Node3D
+var p: CharacterBody3D
+var field: Node
+var swim: Node
+var glide: Node
+var loop: Node
+var touch: Node
+var hud := Label.new()
+var _ui := CanvasLayer.new()
+
+func _ready():
+	process_priority = 100  # after main.gd: closes the map it just opened while gliding
+	for a in [["dive", KEY_CTRL], ["route_toggle", KEY_R]]:  # runtime actions (project.godot is not ours)
+		if not InputMap.has_action(a[0]):
+			InputMap.add_action(a[0])
+			var e := InputEventKey.new()
+			e.physical_keycode = a[1]
+			InputMap.action_add_event(a[0], e)
+	for k in ["field", "swim", "glide", "loop", "touch"]:
+		var n: Node = load("res://interact/%s.gd" % k).new()
+		n.name = k
+		n.set("ix", self)
+		set(k, n)
+		add_child(n)
+	field.register_globals()  # before any foliage material using foliage_wind_disturb compiles
+	_ui.layer = 5
+	add_child(_ui)
+	hud.position = Vector2(16, 110)
+	hud.add_theme_font_size_override("font_size", 15)
+	hud.add_theme_color_override("font_outline_color", Color.BLACK)
+	hud.add_theme_constant_override("outline_size", 4)
+	_ui.add_child(hud)
+
+# Finds Main / World / the local rider; (re)binds every piece when the world is rebuilt.
+func _bind() -> bool:
+	if main == null or not is_instance_valid(main):
+		main = null
+		for n in get_tree().root.get_children():
+			if n.has_method("me") and n.has_method("ground"):
+				main = n
+		if main == null:
+			return false
+	var w: Node3D = main.get_node_or_null("World")
+	if w == null or w.terrain == null:
+		return false
+	if w != world:
+		world = w
+		for n in [field, swim, glide, loop, touch]:
+			n.bind()
+	p = main.me()
+	return p != null
+
+func _physics_process(dt):
+	if not enabled or not _bind():
+		hud.text = ""
+		return
+	field.tick(dt)
+	swim.tick(dt)
+	glide.tick(dt)
+	loop.tick(dt)
+	touch.tick(dt)
+
+func _process(_dt):
+	if enabled and glide and glide.active and main:  # fast travel is blocked while gliding
+		if main.map and main.map.visible:
+			main.map.visible = false
+			main.msg = "No fast travel while gliding."
+		if main.travel and main.travel.visible:
+			main.travel.visible = false
+
+# --- shared helpers ------------------------------------------------------------------------------
+
+func xz(v: Vector3) -> Vector2:
+	return Vector2(v.x, v.z)
+
+func day() -> int:
+	return main.env.day if main and main.env else 0
+
+func st() -> Dictionary:  # this peer's authoritative save (server / offline), else the local copy
+	return main.econ.get(multiplayer.get_unique_id(), main.save)
+
+func award(bucks: int, text: String):
+	var s := st()
+	if main.econ.has(multiplayer.get_unique_id()):
+		s.bucks = int(s.get("bucks", 0)) + bucks
+		main.set_save.rpc_id(multiplayer.get_unique_id(), s, text)
+	else:  # ponytail: a joined client can't award itself; needs a server rpc (see report hooks)
+		main.msg = text
+
+# Rider clip if the glb has it, else the fallback (Codex is adding swim / tread / climb_out / dive / glide).
+func clip(want: String, fallback: String) -> String:
+	return want if p and p.rider_anim and p.rider_anim.has_animation(want) else fallback
+
+# Ground under a point: physics ray (decks, banks, buildings) or the terrain, whichever is higher.
+func ground_y(at: Vector2, from_y: float) -> float:
+	var g: float = world.terrain.height(at.x, at.y)
+	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, from_y, at.y), Vector3(at.x, from_y - 200.0, at.y))
+	q.exclude = [p.get_rid()]
+	var hit := p.get_world_3d().direct_space_state.intersect_ray(q)
+	return maxf(g, hit.position.y) if hit else g
+
+func play(ev: String, at: Vector3) -> bool:  # false when the Audio autoload has no stream by that name
+	var a := get_node_or_null("/root/Audio")
+	return a != null and a.play_event(ev, at) != null
+
+static func particles(color: Color, amount: int, life: float, size: float, gravity: Vector3, spread: float, speed: Vector2, box := Vector3.ZERO) -> GPUParticles3D:
+	var gp := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3.UP
+	pm.spread = spread
+	pm.initial_velocity_min = speed.x
+	pm.initial_velocity_max = speed.y
+	pm.gravity = gravity
+	if box != Vector3.ZERO:
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		pm.emission_box_extents = box
+	pm.angular_velocity_min = -180.0
+	pm.angular_velocity_max = 180.0
+	gp.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if color.a < 1.0 else BaseMaterial3D.TRANSPARENCY_DISABLED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	q.material = m
+	gp.draw_pass_1 = q
+	gp.amount = amount
+	gp.lifetime = life
+	return gp

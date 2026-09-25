@@ -1,0 +1,387 @@
+{
+ "downtown_Am_1": {
+  "mood": "downtown",
+  "key": "Am",
+  "bpm": 92,
+  "bars": 8,
+  "end_chord": 0,
+  "name": "downtown_Am_1",
+  "secs": 20.8696
+ },
+ "downtown_Am_2": {
+  "mood": "downtown",
+  "key": "Am",
+  "bpm": 96,
+  "bars": 16,
+  "end_chord": 0,
+  "name": "downtown_Am_2",
+  "secs": 40.0
+ },
+ "downtown_Am_3": {
+  "mood": "downtown",
+  "key": "Am",
+  "bpm": 84,
+  "bars": 8,
+  "end_chord": 0,
+  "name": "downtown_Am_3",
+  "secs": 22.8571
+ },
+ "downtown_Am_4": {
+  "mood": "downtown",
+  "key": "Am",
+  "bpm": 84,
+  "bars": 16,
+  "end_chord": 0,
+  "name": "downtown_Am_4",
+  "secs": 45.7143
+ },
+ "downtown_D_1": {
+  "mood": "downtown",
+  "key": "D",
+  "bpm": 88,
+  "bars": 8,
+  "end_chord": 0,
+  "name": "downtown_D_1",
+  "secs": 21.8182
+ },
+ "downtown_D_2": {
+  "mood": "downtown",
+  "key": "D",
+  "bpm": 96,
+  "bars": 16,
+  "end_chord": 0,
+  "name": "downtown_D_2",
+  "secs": 40.0
+ },
+ "downtown_D_3": {
+  "mood": "downtown",
+  "key": "D",
+  "bpm": 84,
+  "bars": 8,
+  "end_chord": 0,
+  "name": "downtown_D_3",
+  "secs": 22.8571
+ },
+ "downtown_D_4": {
+  "mood": "downtown",
+  "key": "D",
+  "bpm": 84,
+  "bars": 16,
+  "end_chord": 0,
+  "name": "downtown_D_4",
+  "secs": 45.7143
+ },
+ "downtown_G_1": {
+  "mood": "downtown",
+  "key": "G",
+  "bpm": 88,
+  "bars": 8,
+  "end_chord": 0,
+  "name": "downtown_G_1",
+  "secs": 21.8182
+ },
+ "downtown_G_2": {
+  "mood": "downtown",
+  "key": "G",
+  "bpm": 96,
+  "bars": 16,
+  "end_chord": 0,
+  "name": "downtown_G_2",
+  "secs": 40.0
+ },
+ "downtown_G_3": {
+  "mood": "downtown",
+  "key": "G",
+  "bpm": 96,
+  "bars": 8,
+  "end_chord": 0,
+  "name": "downtown_G_3",
+  "secs": 20.0
+ },
+ "downtown_G_4": {
+  "mood": "downtown",
+  "key": "G",
+  "bpm": 84,
+  "bars": 16,
+  "end_chord": 0,
+  "name": "downtown_G_4",
+  "secs": 45.7143
+ },
+ "layer_brushes": {
+  "bpm": 84,
+  "bars": 4,
+  "name": "layer_brushes",
+  "secs": 11.4286
+ },
+ "layer_music_box": {
+  "bpm": 72,
+  "bars": 8,
+  "end_chord": 0,
+  "name": "layer_music_box",
+  "secs": 26.6667
+ },
+ "night_Am_1": {
+  "mood": "night",
+  "key": "Am",
+  "bpm": 72,
+  "bars": 8,
+  "end_chord": 0,
+  "name": "night_Am_1",
+  "secs": 26.6667
+ },
+ "night_Am_2": {
+  "mood": "night",
+  "key": "Am",
+  "bpm": 72,
+  "bars": 16,
+  "end_chord": 0,
+  "name": "night_Am_2",
+  "secs": 53.3333
+ },
+ "night_Am_3": {
+  "mood": "night",
+  "key": "Am",
+  "bpm": 72,
+  "bars": 8,
+  "end_chord": 0,
+  "name": "night_Am_3",
+  "secs": 26.6667
+ },
+ "night_Am_4": {
+  "mood": "night",
+  "key": "Am",
+  "bpm": 72,
+  "bars": 16,
+  "end_chord": 0,
+  "name": "night_Am_4",
+  "secs": 53.3333
+ },
+ "night_D_1": {
+  "mood": "night",
+  "key": "D",
+  "bpm": 72,
+  "bars": 8,
+  "end_chord": 0,
+  "name": "night_D_1",
+  "secs": 26.6667
+ },
+ "night_D_2": {
+  "mood": "night",
+  "key": "D",
+  "bpm": 76,
+  "bars": 16,
+  "end_chord": 0,
+  "name": "night_D_2",
+  "secs": 50.5263
+ },
+ "night_D_3": {
+  "mood": "night",
+  "key": "D",
+  "bpm": 76,
+  "bars": 8,
+  "end_chord": 0,
+  "name": "night_D_3",
+  "secs": 25.2632
+ },
+ "night_D_4": {
+  "mood": "night",
+  "key": "D",
+  "bpm": 76,
+  "bars": 16,
+  "end_chord": 0,
+  "name": "night_D_4",
+  "secs": 50.5263
+ },
+ "night_G_1": {
+  "mood": "night",
+  "key": "G",
+  "bpm": 76,
+  "bars": 8,
+  "end_chord": 0,
+  "name": "night_G_1",
+  "secs": 25.2632
+ },
+ "night_G_2": {
+  "mood": "night",
+  "key": "G",
+  "bpm": 76,
+  "bars": 16,
+  "end_chord": 0,
+  "name": "night_G_2",
+  "secs": 50.5263
+ },
+ "night_G_3": {
+  "mood": "night",
+  "key": "G",
+  "bpm": 72,
+  "bars": 8,
+  "end_chord": 0,
+  "name": "night_G_3",
+  "secs": 26.6667
+ },
+ "night_G_4": {
+  "mood": "night",
+  "key": "G",
+  "bpm": 72,
+  "bars": 16,
+  "end_chord": 0,
+  "name": "night_G_4",
+  "secs": 53.3333
+ },
+ "trail_Am_1": {
+  "mood": "trail",
+  "key": "Am",
+  "bpm": 80,
+  "bars": 8,
+  "end_chord": 0,
+  "stems": [
+   "pad",
+   "plucks"
+  ],
+  "name": "trail_Am_1",
+  "secs": 24.0
+ },
+ "trail_Am_2": {
+  "mood": "trail",
+  "key": "Am",
+  "bpm": 88,
+  "bars": 16,
+  "end_chord": 0,
+  "stems": [
+   "pad",
+   "plucks"
+  ],
+  "name": "trail_Am_2",
+  "secs": 43.6364
+ },
+ "trail_Am_3": {
+  "mood": "trail",
+  "key": "Am",
+  "bpm": 80,
+  "bars": 8,
+  "end_chord": 0,
+  "stems": [
+   "pad",
+   "plucks"
+  ],
+  "name": "trail_Am_3",
+  "secs": 24.0
+ },
+ "trail_Am_4": {
+  "mood": "trail",
+  "key": "Am",
+  "bpm": 80,
+  "bars": 16,
+  "end_chord": 0,
+  "stems": [
+   "pad",
+   "plucks"
+  ],
+  "name": "trail_Am_4",
+  "secs": 48.0
+ },
+ "trail_D_1": {
+  "mood": "trail",
+  "key": "D",
+  "bpm": 88,
+  "bars": 8,
+  "end_chord": 0,
+  "stems": [
+   "pad",
+   "plucks"
+  ],
+  "name": "trail_D_1",
+  "secs": 21.8182
+ },
+ "trail_D_2": {
+  "mood": "trail",
+  "key": "D",
+  "bpm": 76,
+  "bars": 16,
+  "end_chord": 0,
+  "stems": [
+   "pad",
+   "plucks"
+  ],
+  "name": "trail_D_2",
+  "secs": 50.5263
+ },
+ "trail_D_3": {
+  "mood": "trail",
+  "key": "D",
+  "bpm": 88,
+  "bars": 8,
+  "end_chord": 0,
+  "stems": [
+   "pad",
+   "plucks"
+  ],
+  "name": "trail_D_3",
+  "secs": 21.8182
+ },
+ "trail_D_4": {
+  "mood": "trail",
+  "key": "D",
+  "bpm": 76,
+  "bars": 16,
+  "end_chord": 0,
+  "stems": [
+   "pad",
+   "plucks"
+  ],
+  "name": "trail_D_4",
+  "secs": 50.5263
+ },
+ "trail_G_1": {
+  "mood": "trail",
+  "key": "G",
+  "bpm": 84,
+  "bars": 8,
+  "end_chord": 0,
+  "stems": [
+   "pad",
+   "plucks"
+  ],
+  "name": "trail_G_1",
+  "secs": 22.8571
+ },
+ "trail_G_2": {
+  "mood": "trail",
+  "key": "G",
+  "bpm": 84,
+  "bars": 16,
+  "end_chord": 0,
+  "stems": [
+   "pad",
+   "plucks"
+  ],
+  "name": "trail_G_2",
+  "secs": 45.7143
+ },
+ "trail_G_3": {
+  "mood": "trail",
+  "key": "G",
+  "bpm": 88,
+  "bars": 8,
+  "end_chord": 0,
+  "stems": [
+   "pad",
+   "plucks"
+  ],
+  "name": "trail_G_3",
+  "secs": 21.8182
+ },
+ "trail_G_4": {
+  "mood": "trail",
+  "key": "G",
+  "bpm": 84,
+  "bars": 16,
+  "end_chord": 0,
+  "stems": [
+   "pad",
+   "plucks"
+  ],
+  "name": "trail_G_4",
+  "secs": 45.7143
+ }
+}

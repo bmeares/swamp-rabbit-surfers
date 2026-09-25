@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Validate data/npc, data/activities (incl. parks) and data/neighborhoods JSON. Prints problems, then ALL OK or N PROBLEMS (exit 1)."""
+import json, re, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+J = lambda p: json.loads((ROOT / p).read_text())
+# Real local/public figures who must never appear as NPC names (statues and tips may mention historical ones).
+DENY = ["max heller", "knox white", "joe jackson", "charles townes", "joel poinsett", "vardry mcbee",
+        "richard pearis", "jesse jackson", "lena bell", "benjamin perry"]
+BAD = []
+bad = BAD.append
+
+npcs = J("data/npc/npcs.json"); dlg = J("data/npc/dialogue.json")
+quests = J("data/activities/quests.json")["quests"]; rest = J("data/activities/restaurants.json")["restaurants"]
+hams = J("data/activities/hammock_spots.json")["hammock_spots"]; tips = J("data/activities/tips.json")["tips"]
+lm = {l["id"] for l in J("game/data/landmarks.json")}
+
+def ids(rows, what):
+    s = [r["id"] for r in rows]
+    for d in {x for x in s if s.count(x) > 1}: bad(f"{what}: duplicate id {d}")
+    return set(s)
+
+N, Q, RS, H, T = ids(npcs["npcs"], "npc"), ids(quests, "quest"), ids(rest, "restaurant"), ids(hams, "hammock"), ids(tips, "tip")
+PARKS = {"park:" + f["properties"]["name"] for f in J("data/geo/parks.geojson")["features"]}  # Park Finder zones
+PLACES = lm | H | RS | PARKS
+
+def place(p, where):
+    if p is None or p.startswith(("wander:", "neighborhood:")): return
+    if p not in PLACES: bad(f"{where}: unknown place {p}")
+
+# Optional NPC look fields (else seeded from the id in game/content/content.gd); Codex NPC glb components.
+FACES = ("oval", "round", "angular")
+HAIRS = ("crop", "curls", "ponytail", "bob", "long", "bald", "cap")
+OUTFITS = ("casual", "cycling", "hoodie", "business", "sundress", "uniform")
+
+
+def coord(r, where):
+    if not (34.78 <= r["lat"] <= 34.98 and -82.50 <= r["lon"] <= -82.30): bad(f"{where}: {r['lat']},{r['lon']} outside bounds")
+    if not isinstance(r.get("approx"), bool): bad(f"{where}: approx must be true/false")
+
+for n in npcs["npcs"]:
+    w = f"npc {n['id']}"
+    if any(d in n["name"].lower() for d in DENY): bad(f"{w}: denylisted real name {n['name']}")
+    if n["body_type"] not in npcs["body_types"]: bad(f"{w}: body_type {n['body_type']}")
+    if n.get("sex") not in ("male", "female"): bad(f"{w}: sex must be male or female (picks the body glb)")
+    for k, opts in (("face", FACES), ("hair", HAIRS), ("outfit_style", OUTFITS)):
+        if k in n and n[k] not in opts: bad(f"{w}: {k} {n[k]} not in {opts}")
+    if len(n["greetings"]) != 3: bad(f"{w}: needs 3 greetings")
+    if n["dialogue_id"] not in dlg: bad(f"{w}: missing dialogue {n['dialogue_id']}")
+    place(n["home"], w)
+    for s in n["schedule"]:
+        if not 0 <= s["start_hour"] < s["end_hour"] <= 24: bad(f"{w}: bad hours {s}")
+        place(s["place"], w)
+
+EFF = {"give_quest": Q, "teach": T, "give_bucks": None, "set_flag": None, "unlock": None}
+for k, t in dlg.items():
+    w, nodes = f"dialogue {k}", t["nodes"]
+    if not 4 <= len(nodes) <= 8: bad(f"{w}: {len(nodes)} nodes (want 4..8)")
+    if t["start"] not in nodes: bad(f"{w}: start {t['start']} missing")
+    seen, todo = set(), [t["start"]]
+    while todo:
+        i = todo.pop()
+        if i in seen or i not in nodes: continue
+        seen.add(i); todo += [c["next"] for c in nodes[i]["choices"] if c["next"]]
+    for i, nd in nodes.items():
+        if len(nd["choices"]) > 3: bad(f"{w}.{i}: >3 choices")
+        if i not in seen: bad(f"{w}.{i}: unreachable")
+        for c in nd["choices"]:
+            if c["next"] and c["next"] not in nodes: bad(f"{w}.{i}: next {c['next']} missing")
+        for e in nd["effects"]:
+            kind, _, arg = e.partition(":")
+            if kind not in EFF or not arg: bad(f"{w}.{i}: bad effect {e}")
+            elif EFF[kind] is not None and arg not in EFF[kind]: bad(f"{w}.{i}: {e} does not resolve")
+            elif kind == "give_bucks" and not arg.isdigit(): bad(f"{w}.{i}: {e} not an int")
+
+given = {e.split(":", 1)[1] for t in dlg.values() for nd in t["nodes"].values() for e in nd["effects"] if e.startswith("give_quest:")}
+for q in quests:
+    w = f"quest {q['id']}"
+    if q["giver"] not in N: bad(f"{w}: giver {q['giver']} unknown")
+    if q["id"] not in given: bad(f"{w}: no dialogue gives it")
+    if q["requires"] and q["requires"] not in Q: bad(f"{w}: requires {q['requires']} unknown")
+    for s in q["steps"]:
+        ty = s["type"]
+        for k in ("place", "near", "from", "to"):
+            if k in s: place(s[k], w)
+        if ty == "talk_to" and s["npc"] not in N: bad(f"{w}: npc {s['npc']} unknown")
+        if ty == "eat_at" and s["business"] not in RS: bad(f"{w}: business {s['business']} unknown")
+        if ty == "land_at" and s["place"] != "kgmu_downtown_airport": bad(f"{w}: land_at must be KGMU")
+        if ty not in {"go_to", "talk_to", "photo", "ride_mode_distance", "deliver", "eat_at", "hang_hammock", "fly_through", "land_at"}:
+            bad(f"{w}: step type {ty}")
+arc = [q["unlock"] for q in quests if q["unlock"] in ("bike", "ebike", "jetpack", "plane")]
+if arc != ["bike", "ebike", "jetpack", "plane"]: bad(f"main arc unlocks out of order: {arc}")
+
+for r in rest:
+    coord(r, f"restaurant {r['id']}")
+    if len(r["menu"]) != 3 or r["price_tier"] not in (1, 2, 3): bad(f"restaurant {r['id']}: menu/tier")
+    if not isinstance(r.get("generic"), bool) or not (r.get("blurb") is None or isinstance(r["blurb"], str)): bad(f"restaurant {r['id']}: blurb/generic")
+    for m in r["menu"]:
+        if m["buff"]["stat"] not in ("stamina", "speed"): bad(f"restaurant {r['id']}: buff {m['buff']}")
+        if not 2 <= m["price"] <= 32: bad(f"restaurant {r['id']}: price {m['price']}")
+osm = {r.get("osm") for r in rest}
+for f in J("data/geo/restaurants.geojson")["features"]:
+    if f["properties"].get("osm") not in osm: bad(f"restaurant {f['properties']['name']}: no entry (run tools/content/build_restaurants.py)")
+for h in hams:
+    coord(h, f"hammock {h['id']}"); place(h["near"], f"hammock {h['id']}")
+
+ARCH = {"craftsman", "shotgun", "ranch", "victorian", "foursquare", "tudor_cottage", "colonial", "cape_cod", "split_level",
+        "mill_cottage", "brick_warehouse", "storefront", "townhouse_row", "mixed_use"}
+TREE = {"willow_oak", "red_maple", "southern_magnolia", "loblolly_pine", "crepe_myrtle", "dogwood"}
+hoods = J("data/neighborhoods/profiles.json")
+geo = {f["properties"]["name"].upper() for f in J("data/geo/boundaries.geojson")["features"] if f["properties"]["kind"] == "neighborhood"}
+ICONIC = {"HAMPTON-PINCKNEY", "NORTH MAIN", "OVERBROOK", "AUGUSTA ROAD", "ALTA VISTA", "PETTIGRU", "EARLE STREET", "SANS SOUCI",
+          "DUNEAN", "JUDSON", "WOODSIDE", "BRANDON", "POE MILL", "MONAGHAN", "VILLAGE OF WEST GREENVILLE", "DOWNTOWN",
+          "TRAVELERS REST", "FURMAN", "PARIS MOUNTAIN", "CLEVELAND FOREST", "CLEVELAND PARK", "VERDAE",
+          "HOLLINGSWORTH PARK", "BOTANY WOODS", "GOWER ESTATES", "PARKINS MILL", "CHANTICLEER", "EASTOVER", "PARK AVENUE",
+          "CROFTSTONE", "MONTEBELLO", "CHERRYDALE", "GREEN VALLEY", "BEREA", "WELCOME", "MILLS MILL", "AMERICAN SPINNING"}
+NK = lambda n: re.sub(r"[^A-Z0-9]", "", n.upper())  # profile lookup: key or any aka, upper case, punctuation-insensitive
+known = {NK(k) for k in hoods} | {NK(a) for h in hoods.values() for a in h.get("aka", [])}
+want = geo | ICONIC | {f["properties"]["iconic"] for f in J("data/geo/neighborhoods.geojson")["features"] if f["properties"].get("iconic")}
+want |= {f["properties"]["name"] for f in J("data/geo/neighborhoods_manual.geojson")["features"]}
+for k in sorted(n for n in want if NK(n) not in known): bad(f"neighborhood {k}: missing profile")
+def weights(d, allowed, w):
+    if set(d) - allowed: bad(f"{w}: unknown keys {set(d) - allowed}")
+    if abs(sum(d.values()) - 1) > 0.001 or min(d.values()) < 0: bad(f"{w}: weights sum {sum(d.values()):.3f}")
+for k, h in hoods.items():
+    w = f"neighborhood {k}"
+    if k != k.upper(): bad(f"{w}: key must be upper case")
+    weights(h["architecture_mix"], ARCH, w + " architecture_mix"); weights(h["canopy"]["species"], TREE, w + " canopy")
+    if h["canopy"]["density"] not in ("low", "medium", "high") or h["canopy"]["age"] not in ("young", "medium", "mature"): bad(f"{w}: canopy enum")
+    if h["sidewalks"] not in ("both", "one", "none") or h["lamp"] not in ("main_st", "cobra", "none"): bad(f"{w}: sidewalks/lamp enum")
+    if not isinstance(h["street_trees_in_verge"], bool) or not isinstance(h["entry_sign"], bool): bad(f"{w}: bool fields")
+    if h["church_count_hint"] not in (0, 1, 2, 3): bad(f"{w}: church_count_hint")
+    if not (0 <= h["lot_setback_m"] <= 50 and 3 <= h["typical_lot_width_m"] <= 60): bad(f"{w}: lot dims")
+    if len(h["banner"]) != 2 or len(h["resident_lines"]) != 3: bad(f"{w}: banner 2 lines, resident_lines 3")
+    for p in h["notable_places"]:  # snake_case means an id and must resolve; anything else is a free-text name
+        if re.fullmatch(r"[a-z0-9_]+", p): place(p, w)
+
+pk = J("data/activities/parks.json"); pnames = [f["properties"].get("name") for f in J("data/geo/parks.geojson")["features"]]
+missing = sorted({n for n in pnames if n} - pk["parks"].keys())
+if len(pk["templates"]) < 12 or any("{name}" not in t for t in pk["templates"]): bad("parks: need 12 templates with {name}")
+for n in missing: bad(f"park {n}: no entry (run tools/content/build_parks.py)")
+for n, e in pk["parks"].items():
+    if e["reward_hint"] not in (None, "pocket", "neighborhood", "community", "regional"): bad(f"park {n}: reward_hint")
+    if not e["display_name"]: bad(f"park {n}: display_name")
+for b in [e["blurb"] for e in pk["parks"].values() if e["blurb"]] + [t.replace("{name}", "Some Park") for t in pk["templates"]]:
+    if len(b.split()) > 30: bad(f"parks: blurb over 30 words: {b[:50]}")
+
+# lore cards, events, pedicab/trolley lines
+lore = J("data/activities/lore.json"); LK = {"landmark": lm, "neighborhood": set(hoods), "park": set(pk["parks"])}
+ids(lore["cards"], "lore")
+if not 60 <= len(lore["cards"]) <= 100: bad(f"lore: {len(lore['cards'])} cards (want 60..100)")
+for c in lore["cards"]:
+    w = f"lore {c['id']}"
+    if c["kind"] not in LK or c["key"] not in LK[c["kind"]]: bad(f"{w}: key {c['kind']}:{c['key']} does not resolve")
+    if len(c["detail"].split()) > 60: bad(f"{w}: detail over 60 words")
+    if c["source_note"] not in lore["source_notes"]: bad(f"{w}: source_note {c['source_note']}")
+    if not c["title"] or not c["one_liner"]: bad(f"{w}: title/one_liner")
+ev = J("data/events/events_content.json")["events"]; ids(ev, "event")
+for e_id in ("saturday_market", "artisphere", "jazz_fest", "drive_game_night", "fall_for_greenville", "ice_on_main", "christmas_parade", "holiday_lights", "new_year_fireworks"):
+    if e_id not in {e["id"] for e in ev}: bad(f"event {e_id}: missing")
+for e in ev:
+    w = f"event {e['id']}"
+    if not e["when"]["months"] or not all(1 <= m <= 12 for m in e["when"]["months"]) or not e["when"].get("rule"): bad(f"{w}: when")
+    if len(e["blurb"].split()) > 30: bad(f"{w}: blurb over 30 words")
+    if len(e["npc_lines"]) != 3 or len(e["activities"]) != 2: bad(f"{w}: 3 npc_lines and 2 activities")
+    place(e["place"], w)
+    for a in e["activities"]:
+        if not isinstance(a.get("reward_bucks"), int): bad(f"{w}: activity reward")
+        for k in ("place", "from", "to"):
+            if k in a: place(a[k], w)
+        if "business" in a and a["business"] not in RS: bad(f"{w}: business {a['business']} unknown")
+rides = J("data/npc/rides.json")
+if len(rides["pedicab"]["drivers"]) != 6: bad("rides: want 6 pedicab drivers")
+for d in rides["pedicab"]["drivers"]:
+    if d["npc"] not in N or len(d["pickup"]) != 3 or len(d["dropoff"]) != 3: bad(f"rides: driver {d['npc']}")
+if rides["trolley"]["npc"] not in N or not all(rides["trolley"][k] for k in ("boarding", "stop_calls", "alighting")): bad("rides: trolley")
+
+counts = dict(npcs=len(N), dialogue=len(dlg), quests=len(Q), restaurants=len(RS), hammocks=len(H), tips=len(T), neighborhoods=len(hoods), parks=len(pk["parks"]), lore=len(lore["cards"]), events=len(ev))
+for k, want in dict(npcs=47, quests=26, hammocks=12, tips=40).items():  # 47: 40 residents + 6 pedicab + trolley; 26: + q_pocket_parks (Park Finder)
+    if counts[k] != want: bad(f"{k}: {counts[k]} (want {want})")
+print(*BAD, sep="\n") if BAD else None
+print(counts)
+print("ALL OK" if not BAD else f"{len(BAD)} PROBLEMS")
+sys.exit(1 if BAD else 0)

@@ -1,0 +1,1450 @@
+{
+  "schema_version": 2,
+  "units": "metres",
+  "up": "Y",
+  "snap_grid_m": 1,
+  "origin": "shell footprint center at ground",
+  "placement_note": "Place shell edges using footprint, align fronts at -depth/2. Awnings and balconies project toward front; cornices project 0.17m. Corner second face is +X. Ground floor counts toward total_floors.",
+  "material_note": "Shells reference three shared four-map atlases, one per style. Separate sign/awning meshes use storefront_signs_atlas with independent UV offsets; sign node retains the former marker transform. Per-module NAME maps are byte-identical aliases for compatibility; prefer catalog canonical texture paths when overriding materials.",
+  "modules": [
+    {
+      "name": "storefront_brick_2f",
+      "path": "game/assets/v2/buildings/storefront_brick_2f.glb",
+      "sha256": "927b23335e40ffe4aed5c93056454d4cd0e8f07fe32b03b493983ecc9b24a7cc",
+      "triangles": 9870,
+      "footprint_m": [
+        8,
+        10
+      ],
+      "total_floors": 2,
+      "roof_height_m": 6.4,
+      "style": "brick",
+      "variant": "row",
+      "front_godot": "-Z",
+      "second_front_godot": null,
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -2.559999942779541,
+          0,
+          -5.400000095367432
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -5.670000076293945
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -5.309999942779541
+        ]
+      },
+      "colliders": 1,
+      "balcony_surfaces": 0,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_brick_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_brick_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_brick_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_brick_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -4.170000076293945,
+          0.0,
+          -6.179999828338623
+        ],
+        [
+          4.170000076293945,
+          7.435000419616699,
+          5.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_brick_2f_lod1.glb",
+        "sha256": "828a2f486261713bacde4bad8eab1ac13614e389518267631424abafcbdbe165",
+        "triangles": 2999,
+        "visual_bounds_godot_m": [
+          [
+            -4.170000076293945,
+            -0.22500000894069672,
+            -6.179999828338623
+          ],
+          [
+            4.170000076293945,
+            7.435000419616699,
+            5.119999885559082
+          ]
+        ]
+      }
+    },
+    {
+      "name": "storefront_brick_3f",
+      "path": "game/assets/v2/buildings/storefront_brick_3f.glb",
+      "sha256": "fcd00a070719a7130b290dfae8197f6d77d59a4040316b7a6a7160b704532885",
+      "triangles": 12636,
+      "footprint_m": [
+        8,
+        10
+      ],
+      "total_floors": 3,
+      "roof_height_m": 9.5,
+      "style": "brick",
+      "variant": "row",
+      "front_godot": "-Z",
+      "second_front_godot": null,
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -2.559999942779541,
+          0,
+          -5.400000095367432
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -5.670000076293945
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -5.309999942779541
+        ]
+      },
+      "colliders": 1,
+      "balcony_surfaces": 0,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_brick_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_brick_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_brick_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_brick_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -4.170000076293945,
+          0.0,
+          -6.179999828338623
+        ],
+        [
+          4.170000076293945,
+          10.53499984741211,
+          5.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_brick_3f_lod1.glb",
+        "sha256": "b71a6f8c5a94048aad2da6900bdf5b1f63e3a319828470ee6009ccbb0c604a59",
+        "triangles": 4000,
+        "visual_bounds_godot_m": [
+          [
+            -4.170000076293945,
+            -0.22500000894069672,
+            -6.179999828338623
+          ],
+          [
+            4.170000076293945,
+            10.53499984741211,
+            5.119999885559082
+          ]
+        ]
+      }
+    },
+    {
+      "name": "storefront_brick_4f",
+      "path": "game/assets/v2/buildings/storefront_brick_4f.glb",
+      "sha256": "3c4a468466d06ff049550f7f001e1fbc327f44eaa150c22f4328527dd8208f6e",
+      "triangles": 16398,
+      "footprint_m": [
+        8,
+        10
+      ],
+      "total_floors": 4,
+      "roof_height_m": 12.600000000000001,
+      "style": "brick",
+      "variant": "row",
+      "front_godot": "-Z",
+      "second_front_godot": null,
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -2.559999942779541,
+          0,
+          -5.400000095367432
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -5.670000076293945
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -5.309999942779541
+        ]
+      },
+      "colliders": 2,
+      "balcony_surfaces": 1,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_brick_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_brick_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_brick_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_brick_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -4.170000076293945,
+          0.0,
+          -6.210000038146973
+        ],
+        [
+          4.170000076293945,
+          13.635000228881836,
+          5.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_brick_4f_lod1.glb",
+        "sha256": "0275d98b5921821f7729fc57df7cb1d8da88c51442c7b4e39e4870a3da8aea20",
+        "triangles": 5000,
+        "visual_bounds_godot_m": [
+          [
+            -4.170000076293945,
+            -0.22500000894069672,
+            -6.212793350219727
+          ],
+          [
+            4.170000076293945,
+            13.635000228881836,
+            5.119999885559082
+          ]
+        ]
+      }
+    },
+    {
+      "name": "storefront_brick_5f",
+      "path": "game/assets/v2/buildings/storefront_brick_5f.glb",
+      "sha256": "eba077bc37736e672906058875514764f1ac8710ff3976e654e7d9368d4b2bb3",
+      "triangles": 19164,
+      "footprint_m": [
+        8,
+        10
+      ],
+      "total_floors": 5,
+      "roof_height_m": 15.7,
+      "style": "brick",
+      "variant": "row",
+      "front_godot": "-Z",
+      "second_front_godot": null,
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -2.559999942779541,
+          0,
+          -5.400000095367432
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -5.670000076293945
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -5.309999942779541
+        ]
+      },
+      "colliders": 2,
+      "balcony_surfaces": 1,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_brick_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_brick_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_brick_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_brick_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -4.170000076293945,
+          0.0,
+          -6.210000038146973
+        ],
+        [
+          4.170000076293945,
+          16.735000610351562,
+          5.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_brick_5f_lod1.glb",
+        "sha256": "1e36efe86376f7fd9e98a932a1c8c97fb8771263f0e3514df9ae9da4f9e66cfd",
+        "triangles": 5000,
+        "visual_bounds_godot_m": [
+          [
+            -4.170000076293945,
+            -0.22500000894069672,
+            -6.210000038146973
+          ],
+          [
+            4.170000076293945,
+            16.735000610351562,
+            5.119999885559082
+          ]
+        ]
+      }
+    },
+    {
+      "name": "storefront_stone_2f",
+      "path": "game/assets/v2/buildings/storefront_stone_2f.glb",
+      "sha256": "4250fe9e955de8bc66a71e1d0aac7c6632198269667b32154aaced6df23a5cdc",
+      "triangles": 6754,
+      "footprint_m": [
+        8,
+        10
+      ],
+      "total_floors": 2,
+      "roof_height_m": 6.4,
+      "style": "stone",
+      "variant": "row",
+      "front_godot": "-Z",
+      "second_front_godot": null,
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -2.559999942779541,
+          0,
+          -5.400000095367432
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -5.670000076293945
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -5.309999942779541
+        ]
+      },
+      "colliders": 1,
+      "balcony_surfaces": 0,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_stone_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_stone_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_stone_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_stone_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -4.170000076293945,
+          0.0,
+          -6.179999828338623
+        ],
+        [
+          4.170000076293945,
+          7.435000419616699,
+          5.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_stone_2f_lod1.glb",
+        "sha256": "47ef1dbc09948c7e5efc29cffa2a480dc7a5ab5c4088cc24fdd1d8bf7e05b937",
+        "triangles": 3000,
+        "visual_bounds_godot_m": [
+          [
+            -4.170000076293945,
+            -0.22500000894069672,
+            -6.179999828338623
+          ],
+          [
+            4.170000076293945,
+            7.435000419616699,
+            5.119999885559082
+          ]
+        ]
+      }
+    },
+    {
+      "name": "storefront_stone_3f",
+      "path": "game/assets/v2/buildings/storefront_stone_3f.glb",
+      "sha256": "c892d16e8c5adf93d6b4d89ea38c3fcf4e84943deffe3ebec0eeaba705a47076",
+      "triangles": 8332,
+      "footprint_m": [
+        8,
+        10
+      ],
+      "total_floors": 3,
+      "roof_height_m": 9.5,
+      "style": "stone",
+      "variant": "row",
+      "front_godot": "-Z",
+      "second_front_godot": null,
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -2.559999942779541,
+          0,
+          -5.400000095367432
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -5.670000076293945
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -5.309999942779541
+        ]
+      },
+      "colliders": 1,
+      "balcony_surfaces": 0,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_stone_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_stone_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_stone_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_stone_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -4.170000076293945,
+          0.0,
+          -6.179999828338623
+        ],
+        [
+          4.170000076293945,
+          10.53499984741211,
+          5.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_stone_3f_lod1.glb",
+        "sha256": "f9ea45ffd16a6f1d98f24e39f8afb51390abd096c221706d820df5d2f1841860",
+        "triangles": 4000,
+        "visual_bounds_godot_m": [
+          [
+            -4.170000076293945,
+            -0.22500000894069672,
+            -6.179999828338623
+          ],
+          [
+            4.170000076293945,
+            10.53499984741211,
+            5.119999885559082
+          ]
+        ]
+      }
+    },
+    {
+      "name": "storefront_stone_4f",
+      "path": "game/assets/v2/buildings/storefront_stone_4f.glb",
+      "sha256": "5789bfe1b3ba33efec871267ef115ff288a9232e7110ca5156e67ba223d4419d",
+      "triangles": 10906,
+      "footprint_m": [
+        8,
+        10
+      ],
+      "total_floors": 4,
+      "roof_height_m": 12.600000000000001,
+      "style": "stone",
+      "variant": "row",
+      "front_godot": "-Z",
+      "second_front_godot": null,
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -2.559999942779541,
+          0,
+          -5.400000095367432
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -5.670000076293945
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -5.309999942779541
+        ]
+      },
+      "colliders": 2,
+      "balcony_surfaces": 1,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_stone_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_stone_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_stone_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_stone_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -4.170000076293945,
+          0.0,
+          -6.210000038146973
+        ],
+        [
+          4.170000076293945,
+          13.635000228881836,
+          5.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_stone_4f_lod1.glb",
+        "sha256": "949fe64a96022f5ea47987efdd4b30bfd7b485b9e0d7220decd6e988564e728c",
+        "triangles": 5000,
+        "visual_bounds_godot_m": [
+          [
+            -4.170000076293945,
+            -0.22500000894069672,
+            -6.210000038146973
+          ],
+          [
+            4.170000076293945,
+            13.635000228881836,
+            5.119999885559082
+          ]
+        ]
+      }
+    },
+    {
+      "name": "storefront_stone_5f",
+      "path": "game/assets/v2/buildings/storefront_stone_5f.glb",
+      "sha256": "4f6b29b0dc00799e06d15a228611efbe1bc9f743c2b5c28f9aaa50f0d0722cb5",
+      "triangles": 12484,
+      "footprint_m": [
+        8,
+        10
+      ],
+      "total_floors": 5,
+      "roof_height_m": 15.7,
+      "style": "stone",
+      "variant": "row",
+      "front_godot": "-Z",
+      "second_front_godot": null,
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -2.559999942779541,
+          0,
+          -5.400000095367432
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -5.670000076293945
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -5.309999942779541
+        ]
+      },
+      "colliders": 2,
+      "balcony_surfaces": 1,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_stone_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_stone_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_stone_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_stone_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -4.170000076293945,
+          0.0,
+          -6.210000038146973
+        ],
+        [
+          4.170000076293945,
+          16.735000610351562,
+          5.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_stone_5f_lod1.glb",
+        "sha256": "a4e6799ed43398b14d8401d9fc3641fdf46277823f519dd3d6fac8dabb45f14d",
+        "triangles": 5000,
+        "visual_bounds_godot_m": [
+          [
+            -4.170000076293945,
+            -0.22500000894069672,
+            -6.210000038146973
+          ],
+          [
+            4.170000076293945,
+            16.735000610351562,
+            5.119999885559082
+          ]
+        ]
+      }
+    },
+    {
+      "name": "storefront_painted_2f",
+      "path": "game/assets/v2/buildings/storefront_painted_2f.glb",
+      "sha256": "3191d44008b95097d04ad465bd9238bbeef3a5fb4df55d3c1d1a0d330fb1b756",
+      "triangles": 7530,
+      "footprint_m": [
+        8,
+        10
+      ],
+      "total_floors": 2,
+      "roof_height_m": 6.4,
+      "style": "painted",
+      "variant": "row",
+      "front_godot": "-Z",
+      "second_front_godot": null,
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -2.559999942779541,
+          0,
+          -5.400000095367432
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -5.670000076293945
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -5.309999942779541
+        ]
+      },
+      "colliders": 2,
+      "balcony_surfaces": 1,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_painted_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_painted_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_painted_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_painted_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -4.170000076293945,
+          0.0,
+          -6.210000038146973
+        ],
+        [
+          4.170000076293945,
+          7.435000419616699,
+          5.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_painted_2f_lod1.glb",
+        "sha256": "058717e8e698157d44125d1bebfb0dbc2cb251600d09b5fd6efc7461225efbf9",
+        "triangles": 3000,
+        "visual_bounds_godot_m": [
+          [
+            -4.170000076293945,
+            -0.22500000894069672,
+            -6.210000038146973
+          ],
+          [
+            4.170000076293945,
+            7.435000419616699,
+            5.119999885559082
+          ]
+        ]
+      }
+    },
+    {
+      "name": "storefront_painted_3f",
+      "path": "game/assets/v2/buildings/storefront_painted_3f.glb",
+      "sha256": "5fa06180829ebe989f3bb1f56a99f2cafa1cd56c5d0e03efd636a8f34b476ed2",
+      "triangles": 8976,
+      "footprint_m": [
+        8,
+        10
+      ],
+      "total_floors": 3,
+      "roof_height_m": 9.5,
+      "style": "painted",
+      "variant": "row",
+      "front_godot": "-Z",
+      "second_front_godot": null,
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -2.559999942779541,
+          0,
+          -5.400000095367432
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -5.670000076293945
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -5.309999942779541
+        ]
+      },
+      "colliders": 2,
+      "balcony_surfaces": 1,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_painted_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_painted_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_painted_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_painted_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -4.170000076293945,
+          0.0,
+          -6.210000038146973
+        ],
+        [
+          4.170000076293945,
+          10.53499984741211,
+          5.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_painted_3f_lod1.glb",
+        "sha256": "c4f2b55283027e66e96e97f6e9f90e4333efc104318f9b850669697050ef2745",
+        "triangles": 4000,
+        "visual_bounds_godot_m": [
+          [
+            -4.170000076293945,
+            -0.22500000894069672,
+            -6.210000038146973
+          ],
+          [
+            4.170000076293945,
+            10.53499984741211,
+            5.119999885559082
+          ]
+        ]
+      }
+    },
+    {
+      "name": "storefront_painted_4f",
+      "path": "game/assets/v2/buildings/storefront_painted_4f.glb",
+      "sha256": "367c40fc6d359b17ad743805d2436c7b5f63a46862d1c671c98b880c8c6fc6d5",
+      "triangles": 10422,
+      "footprint_m": [
+        8,
+        10
+      ],
+      "total_floors": 4,
+      "roof_height_m": 12.600000000000001,
+      "style": "painted",
+      "variant": "row",
+      "front_godot": "-Z",
+      "second_front_godot": null,
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -2.559999942779541,
+          0,
+          -5.400000095367432
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -5.670000076293945
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -5.309999942779541
+        ]
+      },
+      "colliders": 2,
+      "balcony_surfaces": 1,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_painted_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_painted_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_painted_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_painted_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -4.170000076293945,
+          0.0,
+          -6.210000038146973
+        ],
+        [
+          4.170000076293945,
+          13.635000228881836,
+          5.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_painted_4f_lod1.glb",
+        "sha256": "2ebd8d5ecc863e54bc582676344ac9064743e7e33a497109d8d503ed1537f81a",
+        "triangles": 5000,
+        "visual_bounds_godot_m": [
+          [
+            -4.170000076293945,
+            -0.22500000894069672,
+            -6.210000038146973
+          ],
+          [
+            4.170000076293945,
+            13.635000228881836,
+            5.119999885559082
+          ]
+        ]
+      }
+    },
+    {
+      "name": "storefront_painted_5f",
+      "path": "game/assets/v2/buildings/storefront_painted_5f.glb",
+      "sha256": "22d48d99623906b27365e067a41b65af454fa06c8b11da5267dff72439634c5a",
+      "triangles": 11868,
+      "footprint_m": [
+        8,
+        10
+      ],
+      "total_floors": 5,
+      "roof_height_m": 15.7,
+      "style": "painted",
+      "variant": "row",
+      "front_godot": "-Z",
+      "second_front_godot": null,
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -2.559999942779541,
+          0,
+          -5.400000095367432
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -5.670000076293945
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -5.309999942779541
+        ]
+      },
+      "colliders": 2,
+      "balcony_surfaces": 1,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_painted_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_painted_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_painted_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_painted_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -4.170000076293945,
+          0.0,
+          -6.210000038146973
+        ],
+        [
+          4.170000076293945,
+          16.735000610351562,
+          5.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_painted_5f_lod1.glb",
+        "sha256": "c5a206a38fc8ac7160a41afb91bfdd09a3084bfab0ab3c31bdbd92feafef2fad",
+        "triangles": 5000,
+        "visual_bounds_godot_m": [
+          [
+            -4.170000076293945,
+            -0.22500000894069672,
+            -6.210000038146973
+          ],
+          [
+            4.170000076293945,
+            16.735000610351562,
+            5.119999885559082
+          ]
+        ]
+      }
+    },
+    {
+      "name": "storefront_brick_2f_narrow",
+      "path": "game/assets/v2/buildings/storefront_brick_2f_narrow.glb",
+      "sha256": "b63283bf8a1868211a3bdbefd8c731aea0290a2700dc6b1ec0fba8fe272ee45c",
+      "triangles": 6882,
+      "footprint_m": [
+        4,
+        10
+      ],
+      "total_floors": 2,
+      "roof_height_m": 6.4,
+      "style": "brick",
+      "variant": "narrow",
+      "front_godot": "-Z",
+      "second_front_godot": null,
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -1.2799999713897705,
+          0,
+          -5.400000095367432
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -5.670000076293945
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -5.309999942779541
+        ]
+      },
+      "colliders": 1,
+      "balcony_surfaces": 0,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_brick_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_brick_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_brick_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_brick_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -2.1700000762939453,
+          0.0,
+          -6.179999828338623
+        ],
+        [
+          2.1700000762939453,
+          7.435000419616699,
+          5.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_brick_2f_narrow_lod1.glb",
+        "sha256": "6ecb3ad715215507fa7a50e607eeda9afdfd67887710966815f8a219b0c40254",
+        "triangles": 3000,
+        "visual_bounds_godot_m": [
+          [
+            -2.1700000762939453,
+            -0.22500000894069672,
+            -6.179999828338623
+          ],
+          [
+            2.1700000762939453,
+            7.435000419616699,
+            5.119999885559082
+          ]
+        ]
+      }
+    },
+    {
+      "name": "storefront_painted_3f_narrow",
+      "path": "game/assets/v2/buildings/storefront_painted_3f_narrow.glb",
+      "sha256": "49714da7588c9c1e5395ca7b56a3d486bad78f03470b2fe0245c8fe172eef4bb",
+      "triangles": 6832,
+      "footprint_m": [
+        4,
+        10
+      ],
+      "total_floors": 3,
+      "roof_height_m": 9.5,
+      "style": "painted",
+      "variant": "narrow",
+      "front_godot": "-Z",
+      "second_front_godot": null,
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -1.2799999713897705,
+          0,
+          -5.400000095367432
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -5.670000076293945
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -5.309999942779541
+        ]
+      },
+      "colliders": 2,
+      "balcony_surfaces": 1,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_painted_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_painted_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_painted_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_painted_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -2.1700000762939453,
+          0.0,
+          -6.210000038146973
+        ],
+        [
+          2.1700000762939453,
+          10.53499984741211,
+          5.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_painted_3f_narrow_lod1.glb",
+        "sha256": "55fec4cbd5266a686b249a0f15b9a37416e35aade7e163e8749d80f6487066b8",
+        "triangles": 4000,
+        "visual_bounds_godot_m": [
+          [
+            -2.1700000762939453,
+            -0.22500000894069672,
+            -6.210000038146973
+          ],
+          [
+            2.1700000762939453,
+            10.53499984741211,
+            5.119999885559082
+          ]
+        ]
+      }
+    },
+    {
+      "name": "storefront_brick_3f_corner",
+      "path": "game/assets/v2/buildings/storefront_brick_3f_corner.glb",
+      "sha256": "059290aa31d10a28d865dbc9b05a25d21454c9455fe770888d1454efea72f26d",
+      "triangles": 22434,
+      "footprint_m": [
+        8,
+        8
+      ],
+      "total_floors": 3,
+      "roof_height_m": 9.5,
+      "style": "brick",
+      "variant": "corner",
+      "front_godot": "-Z",
+      "second_front_godot": "+X",
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -2.559999942779541,
+          0,
+          -4.400000095367432
+        ],
+        "entrance_side": [
+          4.400000095367432,
+          0,
+          -2.559999942779541
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -4.670000076293945
+        ],
+        "light_side": [
+          4.670000076293945,
+          3.369999885559082,
+          0
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -4.309999942779541
+        ],
+        "sign_side": [
+          4.309999942779541,
+          2.990000009536743,
+          0
+        ]
+      },
+      "colliders": 1,
+      "balcony_surfaces": 0,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_brick_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_brick_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_brick_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_brick_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -4.170000076293945,
+          0.0,
+          -5.179999828338623
+        ],
+        [
+          5.179999828338623,
+          10.53499984741211,
+          4.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_brick_3f_corner_lod1.glb",
+        "sha256": "7c7ec4b61b1ed63bbaa3d56782e0aa8979385448428be76f8c997fdc277801c9",
+        "triangles": 4000,
+        "visual_bounds_godot_m": [
+          [
+            -4.170000076293945,
+            -0.22500000894069672,
+            -5.179999828338623
+          ],
+          [
+            5.179999828338623,
+            10.53499984741211,
+            8.079999923706055
+          ]
+        ]
+      }
+    },
+    {
+      "name": "storefront_stone_4f_corner",
+      "path": "game/assets/v2/buildings/storefront_stone_4f_corner.glb",
+      "sha256": "90105d80c73a7622ced195966ccc06ee7bf91a404b96440a9bfeeb8c5b3b7ad1",
+      "triangles": 18942,
+      "footprint_m": [
+        8,
+        8
+      ],
+      "total_floors": 4,
+      "roof_height_m": 12.600000000000001,
+      "style": "stone",
+      "variant": "corner",
+      "front_godot": "-Z",
+      "second_front_godot": "+X",
+      "cornice_projection_m": 0.17,
+      "facade_projection_m": 1.19,
+      "markers_godot_m": {
+        "entrance": [
+          -2.559999942779541,
+          0,
+          -4.400000095367432
+        ],
+        "entrance_side": [
+          4.400000095367432,
+          0,
+          -2.559999942779541
+        ],
+        "light": [
+          0,
+          3.369999885559082,
+          -4.670000076293945
+        ],
+        "light_side": [
+          4.670000076293945,
+          3.369999885559082,
+          0
+        ],
+        "sign": [
+          0,
+          2.990000009536743,
+          -4.309999942779541
+        ],
+        "sign_side": [
+          4.309999942779541,
+          2.990000009536743,
+          0
+        ]
+      },
+      "colliders": 2,
+      "balcony_surfaces": 2,
+      "textures": {
+        "albedo": "game/assets/v2/buildings/storefront_stone_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/storefront_stone_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/storefront_stone_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/storefront_stone_atlas_emissive.png"
+      },
+      "texture_size": [
+        2048,
+        2048
+      ],
+      "visual_bounds_m": [
+        [
+          -4.170000076293945,
+          0.0,
+          -5.210000038146973
+        ],
+        [
+          5.210000038146973,
+          13.635000228881836,
+          4.119999885559082
+        ]
+      ],
+      "revision": "b",
+      "selectable_meshes": {
+        "sign": {
+          "node": "sign",
+          "default_cell": 0
+        },
+        "awning": {
+          "node": "awning",
+          "default_cell": 24
+        }
+      },
+      "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
+      "lod1": {
+        "path": "game/assets/v2/buildings/storefront_stone_4f_corner_lod1.glb",
+        "sha256": "f1efeb442a04bf3905233e4383419c52402226f17b0569f278d1f8bc0e6a91ae",
+        "triangles": 5000,
+        "visual_bounds_godot_m": [
+          [
+            -4.170000076293945,
+            -0.22500000894069672,
+            -5.210000038146973
+          ],
+          [
+            5.212793350219727,
+            13.635000228881836,
+            8.079999923706055
+          ]
+        ]
+      }
+    }
+  ],
+  "lod1_note": "Static shell simplification; same pivots and marker/collider records. Engine may use LOD0 colliders. Storefront sign and awning geometry/material/UVs remain exact."
+}

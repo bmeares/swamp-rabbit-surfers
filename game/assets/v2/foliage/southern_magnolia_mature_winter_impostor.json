@@ -1,0 +1,61 @@
+{
+  "source_glb": "game/assets/v2/foliage/southern_magnolia_mature_winter.glb",
+  "tree_height_m": 13.0,
+  "frame_width_m": 15.010190797244308,
+  "frame_height_m": 30.020381594488615,
+  "center_height_m": 6.5,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "southern_magnolia_mature_winter_impostor.png",
+      "sha256": "a0fcc4cc2a9f50bb02d05f60f617d4ce21ad170c7a55ec1e5433d7430ea9a67a",
+      "capture_source": "southern_magnolia_mature",
+      "byte_shared": true
+    },
+    "normal": {
+      "file": "southern_magnolia_mature_winter_impostor_normal.png",
+      "sha256": "83491a8afb91eaa3174c07c6d979eec3c74ec48ac8b4b7c9fd9ae246d0142b2f",
+      "capture_source": "southern_magnolia_mature",
+      "byte_shared": true
+    }
+  },
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; linear/non-color. Rotate by instance transform and normalize.",
+  "quad_center_local": [
+    0,
+    6.5,
+    0
+  ],
+  "root_pixel_y": [
+    366.8580178944488,
+    352.00585970978256
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2, top-left image origin. Clamp frame interior.",
+  "runtime": "Alpha scissor .5, neutral seasonal tint (already authored color). Wind on near/LOD1 geometry only.",
+  "season": "winter"
+}

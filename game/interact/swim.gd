@@ -1,0 +1,308 @@
+# Swimming. Water volumes: the Reedy reaches (world.json river centerlines, 14 m ribbon, 2 m deep in the
+# middle shoaling to the banks), the Falls Park lower pool (falls_park.glb water, local |x| < 18,
+# z < 10, surface y -8.44), lakes (world.json water polygons + Furman Lake from lakes.json, 3 m deep,
+# shelving 0.5 m per m from shore). No-swim: the cascade and the reach above the falls ("never above a
+# drop"); swimming at the lip meets a pushback current stronger than a sprint stroke.
+# Deeper than 1.2 m at or below the surface -> swim: buoyant at the surface, stroke 1.6 m/s (Shift 2.4,
+# drains stamina), tread when idle, Ctrl dives briefly, climb out where the bank is under 1 m above the
+# surface. Wheels wait at the bank (a parked marker) and come back on exit; 5 s of drips after.
+extends Node
+
+const RIVER_HALF := 7.0
+const RIVER_DEPTH := 2.0
+const RIVER_FLOW := 0.3        # m/s, gentle downstream drift
+const LAKE_DEPTH := 3.0
+const POOL_DEPTH := 2.5
+const POOL_SURF := -8.44       # falls_park.glb water, lower pool, local y
+const POOL_HALF_X := 18.0
+const LIP_Z := 10.0            # local z where the cascade starts; above it is a drop
+const PUSH_FROM_Z := 2.0       # pushback current ramps up from here to the lip
+const PUSH_V := 3.2            # > sprint stroke 2.4
+const SWIM_DEPTH := 1.2
+const STROKE := 1.6
+const SPRINT := 2.4
+const DRAIN := 1.0 / 8.0
+const TURN := 120.0
+const SUBMERGE := 1.25         # fallback (walk/idle clips): rider origin this far below the surface
+# Codex's swim / tread / dive / climb_out clips are authored with the water plane at rider Y 0.
+const DIVE_S := 1.4
+const DIVE_M := 1.2
+const BANK_MAX := 1.0
+const DRIP_S := 5.0
+const GRID := 64.0
+
+var ix: Node
+var swimming := false
+var surface := 0.0
+var entries := 0
+var exits := 0
+var last_dry := Vector3.ZERO
+var saved_mode := ""
+var marker: Node3D
+var splash_missing := false
+var _segs := []                # [a, b, surf_a, surf_b]
+var _seg_grid := {}            # Vector2i -> Array[int]
+var _lakes := []               # [PackedVector2Array, Rect2, surface]
+var _falls := Transform3D()
+var _has_falls := false
+var _dive_t := 0.0
+var _clip_t := 0.0
+var _ledge := Vector3.ZERO
+
+func bind():
+	var w: Node3D = ix.world
+	_segs.clear(); _seg_grid.clear(); _lakes.clear()
+	_has_falls = w.falls != null or w.landmarks.has("falls_park")
+	_falls = w.falls if w.falls != null else (w.landmarks.falls_park.transform if w.landmarks.has("falls_park") else Transform3D())
+	for line in ix.main.wj.river:
+		for i in line.size() - 1:
+			var a := Vector2(line[i][0], line[i][1])
+			var b := Vector2(line[i + 1][0], line[i + 1][1])
+			if _drop(a) or _drop(b) or _in_falls(a) or _in_falls(b):  # the pool is its own volume
+				continue
+			_segs.append([a, b, w.terrain.height(a.x, a.y) + w.Y.river, w.terrain.height(b.x, b.y) + w.Y.river])
+			var r := Rect2(a, Vector2.ZERO).expand(b).grow(RIVER_HALF)
+			for gx in range(floori(r.position.x / GRID), floori(r.end.x / GRID) + 1):
+				for gz in range(floori(r.position.y / GRID), floori(r.end.y / GRID) + 1):
+					_seg_grid.get_or_add(Vector2i(gx, gz), []).append(_segs.size() - 1)
+	var polys: Array = ix.main.wj.water.map(func(p): return PackedVector2Array(p.map(func(q): return Vector2(q[0], q[1]))))
+	var extra: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://interact/lakes.json"))
+	for l in extra.lakes:  # Furman Lake: not in world.json (OSM); drawn here with the world's water material
+		var pts := PackedVector2Array(l.pts.map(func(q): return Vector2(q[0], q[1])))
+		polys.append(pts)
+		_lake_mesh(pts)
+	for pts: PackedVector2Array in polys:
+		if pts.size() < 3 or _in_falls(pts[0]):
+			continue
+		var lo := INF
+		var r := Rect2(pts[0], Vector2.ZERO)
+		for q in pts:
+			lo = minf(lo, w.terrain.height(q.x, q.y))
+			r = r.expand(q)
+		_lakes.append([pts, r, lo + w.Y.water])
+
+func _lake_mesh(pts: PackedVector2Array):
+	var lo := INF
+	for q in pts:
+		lo = minf(lo, ix.world.terrain.height(q.x, q.y))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for i in Geometry2D.triangulate_polygon(pts):
+		st.add_vertex(Vector3(pts[i].x, lo + ix.world.Y.water, pts[i].y))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = ix.world._water_mat()
+	mi.name = "interact_lake"
+	ix.world.add_child(mi)
+
+func _local(at: Vector2) -> Vector3:
+	return _falls.affine_inverse() * Vector3(at.x, _falls.origin.y, at.y)
+
+func _in_falls(at: Vector2) -> bool:
+	var l := _local(at)
+	return _has_falls and absf(l.x) < 62.0 and absf(l.z) < 40.0
+
+# The cascade and the reach just above it (falls-local +Z is upstream).
+func _drop(at: Vector2) -> bool:
+	var l := _local(at)
+	return _has_falls and absf(l.x) < 60.0 and l.z > LIP_Z and l.z < 160.0
+
+# {depth, surface, current (Vector2 m/s), kind: none|river|lake|pool|drop}
+func water_at(at: Vector2) -> Dictionary:
+	var none := {"depth": 0.0, "surface": -INF, "current": Vector2.ZERO, "kind": "none"}
+	if _has_falls:
+		var l := _local(at)
+		if absf(l.x) < POOL_HALF_X and l.z > -40.0 and l.z < 40.0:
+			if l.z >= LIP_Z:
+				none.kind = "drop"
+				return none
+			var down := _falls.basis * Vector3.FORWARD  # -Z local = downstream
+			var push := clampf((l.z - PUSH_FROM_Z) / (LIP_Z - PUSH_FROM_Z), 0.0, 1.0) * PUSH_V
+			return {"depth": POOL_DEPTH * clampf((POOL_HALF_X - absf(l.x)) / 3.0, 0.0, 1.0), "surface": (_falls * Vector3(0, POOL_SURF, 0)).y,
+				"current": Vector2(down.x, down.z).normalized() * push, "kind": "pool"}
+		if _drop(at):
+			none.kind = "drop"
+			return none
+	var best := RIVER_HALF
+	var hit := {}
+	for i in _seg_grid.get(Vector2i((at / GRID).floor()), []):
+		var s: Array = _segs[i]
+		var q := Geometry2D.get_closest_point_to_segment(at, s[0], s[1])
+		var d := q.distance_to(at)
+		if d < best:
+			best = d
+			var u := q.distance_to(s[0]) / maxf(s[0].distance_to(s[1]), 0.01)
+			var dir: Vector2 = (s[1] - s[0]).normalized() * (1.0 if s[2] >= s[3] else -1.0)
+			hit = {"depth": RIVER_DEPTH * (1.0 - pow(d / RIVER_HALF, 2.0)), "surface": lerpf(s[2], s[3], u), "current": dir * RIVER_FLOW, "kind": "river"}
+	if hit:
+		return hit
+	for lk in _lakes:
+		if lk[1].has_point(at) and Geometry2D.is_point_in_polygon(at, lk[0]):
+			var edge := INF
+			var pts: PackedVector2Array = lk[0]
+			for i in pts.size():
+				edge = minf(edge, Geometry2D.get_closest_point_to_segment(at, pts[i], pts[(i + 1) % pts.size()]).distance_to(at))
+			return {"depth": minf(LAKE_DEPTH, edge * 0.5), "surface": lk[2], "current": Vector2.ZERO, "kind": "lake"}
+	return none
+
+# Clip length (non-looping transitions) or the fallback when the rider has no such clip.
+func _len(c: String, fallback: float) -> float:
+	var p: CharacterBody3D = ix.p
+	if ix.clip(c, "") == "":
+		return fallback
+	var a: Animation = p.rider_anim.get_animation(c)
+	a.loop_mode = Animation.LOOP_NONE  # player.gd loops every clip but `jump`; climb_out / dive play once
+	return a.length
+
+func tick(dt: float):
+	var p: CharacterBody3D = ix.p
+	if _clip_t > 0.0:  # climbing out: the clip lifts the pelvis to the ledge, then the root steps onto it
+		_clip_t -= dt
+		if _clip_t <= 0.0:
+			p.global_position = _ledge
+			p.hold_clip = ""
+			p.parked = false
+			_wheels_back()
+		return
+	if not swimming:
+		if p.parked or p.mode == "plane" or ix.glide.active:
+			return
+		var q := water_at(ix.xz(p.global_position))
+		if q.depth > SWIM_DEPTH and p.global_position.y < q.surface + 0.4:
+			_enter(q)
+		elif p.is_on_floor():
+			last_dry = p.global_position
+		return
+	var here: Vector2 = ix.xz(p.global_position)
+	var q := water_at(here)
+	if q.kind in ["none", "drop"]:  # teleported / map travel out of the water
+		_exit(p.global_position, false)
+		return
+	surface = q.surface
+	var throttle := Input.get_axis("move_back", "move_forward")
+	var steer := Input.get_axis("move_right", "move_left")
+	var sprint: bool = Input.is_action_pressed("sprint") and throttle > 0.1 and p.stamina > 0.0
+	p.sprinting = sprint
+	p.stamina = clampf(p.stamina + (-DRAIN if sprint else p.STAMINA_REGEN * 0.5 * p.regen_mult) * dt, 0.0, 1.0)
+	p.speed = move_toward(p.speed, throttle * (SPRINT if sprint else STROKE) * (1.0 if throttle >= 0.0 else 0.5), 3.0 * dt)
+	p.rotation.y += deg_to_rad(TURN) * steer * dt
+	if Input.is_action_just_pressed("dive") and _dive_t <= 0.0:
+		_dive_t = _len("dive", DIVE_S)
+	_dive_t = maxf(0.0, _dive_t - dt)
+	var fwd := -p.global_transform.basis.z
+	var next: Vector2 = here + (Vector2(fwd.x, fwd.z) * p.speed + q.current) * dt
+	var qn := water_at(next)
+	if qn.depth < SWIM_DEPTH:
+		if qn.kind == "drop":
+			next = here + q.current * dt  # the lip: only the current moves you, back downstream
+			p.speed = 0.0
+		else:
+			var g: float = ix.ground_y(next + Vector2(fwd.x, fwd.z) * 0.4, q.surface + 3.0)
+			if throttle > 0.1 and g - q.surface < BANK_MAX:
+				_exit(Vector3(next.x, g + 0.05, next.y), true)
+				return
+			next = here  # bank too high (or backing into the shallows): hold on
+	var bob := sin(Time.get_ticks_msec() * 0.003) * 0.04
+	var dive := sin(PI * (1.0 - _dive_t / DIVE_S)) * DIVE_M if _dive_t > 0.0 else 0.0
+	var sub := 0.0 if ix.clip("swim", "") != "" else SUBMERGE
+	if ix.clip("dive", "") != "":
+		dive = 0.0  # the clip carries the dive motion
+	p.global_position = Vector3(next.x, q.surface - sub + bob - dive, next.y)
+	p.velocity = Vector3(next.x - here.x, 0.0, next.y - here.y) / maxf(dt, 1e-4)
+	p.hold_clip = ix.clip("dive", ix.clip("swim", "walk")) if _dive_t > 0.0 else (ix.clip("swim", "walk") if absf(p.speed) > 0.2 else ix.clip("tread", "idle"))
+	p._follow_cam(dt, Vector3(0, 2.5, 6.5))
+
+func _enter(q: Dictionary):
+	var p: CharacterBody3D = ix.p
+	swimming = true
+	entries += 1
+	surface = q.surface
+	p.parked = true
+	p.sprinting = false
+	if p.mode != "walk":  # wheels stay at the bank
+		saved_mode = p.mode
+		marker = _parked_marker(p.mode, last_dry if last_dry != Vector3.ZERO else p.global_position)
+		p.mode = "walk"
+	p.speed = minf(absf(p.speed), STROKE)
+	_dive_t = DIVE_S * 0.6 if p.velocity.y < -6.0 else 0.0  # jumped in from height: go under briefly
+	var at := Vector3(p.global_position.x, q.surface + 0.02, p.global_position.z)
+	_splash(at)
+	if not ix.play("splash", at):
+		splash_missing = true
+
+func _exit(at: Vector3, climb: bool):
+	var p: CharacterBody3D = ix.p
+	swimming = false
+	exits += 1
+	p.velocity = Vector3.ZERO
+	p.speed = 0.0
+	p.hold_clip = ""
+	p.parked = false
+	p.global_position = at
+	if climb and ix.clip("climb_out", "") != "":  # hold at the water edge while the clip climbs the ledge
+		_clip_t = _len("climb_out", 0.0)
+		_ledge = at
+		p.global_position = Vector3(at.x, surface, at.z) - Vector3(-p.global_transform.basis.z.x, 0, -p.global_transform.basis.z.z) * 0.4
+		p.parked = true
+		p.hold_clip = "climb_out"
+	else:
+		_wheels_back()
+	var drip: GPUParticles3D = ix.particles(Color(0.75, 0.85, 0.95, 0.6), 24, 0.6, 0.04, Vector3(0, -9.8, 0), 20.0, Vector2(0.0, 0.3), Vector3(0.25, 0.6, 0.15))
+	drip.name = "interact_drip"
+	drip.position = Vector3(0, 1.0, 0)
+	p.add_child(drip)
+	get_tree().create_timer(DRIP_S).timeout.connect(func(): if is_instance_valid(drip): drip.queue_free())
+
+func _wheels_back():
+	if saved_mode != "":
+		ix.p.mode = saved_mode  # ponytail: wheels come back wherever you climb out
+		saved_mode = ""
+	if is_instance_valid(marker):
+		marker.queue_free()
+
+func _parked_marker(mode: String, at: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.name = "interact_parked_" + mode
+	var path: String = ix.p.VEHICLE % mode if ResourceLoader.exists(ix.p.VEHICLE % mode) else ix.p.VEHICLE_V1 % mode
+	if ResourceLoader.exists(path):
+		n.add_child(load(path).instantiate())
+	var l := Label3D.new()
+	l.text = "Your %s" % mode
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.position.y = 1.6
+	l.pixel_size = 0.006
+	n.add_child(l)
+	ix.world.add_child(n)
+	n.global_position = at
+	return n
+
+# Splash burst + an expanding ring decal on the water.
+func _splash(at: Vector3):
+	var sp: GPUParticles3D = ix.particles(Color(0.9, 0.95, 1.0, 0.7), 40, 0.9, 0.12, Vector3(0, -9.8, 0), 35.0, Vector2(2.0, 4.5))
+	sp.one_shot = true
+	sp.explosiveness = 0.9
+	ix.world.add_child(sp)
+	sp.global_position = at
+	var ring := Decal.new()
+	ring.texture_albedo = _ring_tex()
+	ring.size = Vector3(1.0, 1.0, 1.0)
+	ring.modulate = Color(1, 1, 1, 0.8)
+	ix.world.add_child(ring)
+	ring.global_position = at
+	var tw := ring.create_tween().set_parallel()
+	tw.tween_property(ring, "size", Vector3(5.0, 1.0, 5.0), 1.6)
+	tw.tween_property(ring, "modulate:a", 0.0, 1.6)
+	tw.chain().tween_callback(ring.queue_free)
+	get_tree().create_timer(2.0).timeout.connect(sp.queue_free)
+
+static var _ring: ImageTexture
+static func _ring_tex() -> ImageTexture:
+	if _ring == null:
+		var im := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var r := Vector2(x - 31.5, y - 31.5).length() / 31.5
+				im.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - absf(r - 0.85) * 12.0, 0.0, 1.0)))
+		_ring = ImageTexture.create_from_image(im)
+	return _ring

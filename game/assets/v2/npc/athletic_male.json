@@ -1,0 +1,67 @@
+{
+  "defaults": {
+    "face": "face_oval",
+    "hair": "hair_crop",
+    "outfit": "outfit_casual"
+  },
+  "face_variants": [
+    "face_oval",
+    "face_round",
+    "face_angular"
+  ],
+  "hair_variants": [
+    "hair_crop",
+    "hair_curls",
+    "hair_ponytail",
+    "hair_bob",
+    "hair_long",
+    "hair_bald",
+    "hair_cap"
+  ],
+  "outfit_variants": [
+    "outfit_casual",
+    "outfit_cycling",
+    "outfit_hoodie",
+    "outfit_business",
+    "outfit_sundress",
+    "outfit_uniform"
+  ],
+  "stored_triangles": 153499,
+  "height_m": 1.8389891386032104,
+  "skin_palette_srgb": [
+    "#F0C4A4",
+    "#DDAA82",
+    "#B57D55",
+    "#8D5B3A",
+    "#59351F"
+  ],
+  "hair_palette_srgb": [
+    "#211810",
+    "#56341E",
+    "#A57740",
+    "#D8C391",
+    "#A9A49A"
+  ],
+  "tint_shader": "ALBEDO *= mix(vec3(1), outfit_tint, COLOR.r) * mix(vec3(1), skin_tint, COLOR.g) * mix(vec3(1), hair_tint, COLOR.b);",
+  "component_triangles": {
+    "body": 7952,
+    "face_angular": 7215,
+    "face_oval": 7215,
+    "face_round": 7215,
+    "hair_bald": 1,
+    "hair_bob": 1664,
+    "hair_cap": 1408,
+    "hair_crop": 896,
+    "hair_curls": 3776,
+    "hair_long": 1664,
+    "hair_ponytail": 1468,
+    "outfit_business": 17833,
+    "outfit_casual": 17827,
+    "outfit_cycling": 20499,
+    "outfit_hoodie": 17302,
+    "outfit_sundress": 20499,
+    "outfit_uniform": 19065
+  },
+  "max_visible_triangles": 39442,
+  "default_visible_triangles": 33890
+}

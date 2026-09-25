@@ -1,4 +1,4 @@
-# Spawns a player on flat ground, drives each mode forward for 2 s, asserts it moved, reports top speed.
+# Spawns a player on flat ground, drives each ground mode forward for 2 s, asserts it moved, reports top speed.
 # Run: godot --headless --path game -s ../tools/check_player.gd
 extends SceneTree
 
@@ -16,6 +16,8 @@ func _initialize():
 	var axis := Vector3.ZERO
 	Input.action_press("move_forward")
 	for m in p.MODES:
+		if m == "plane":
+			continue  # throttle-driven: tools/check_movement.gd flies it
 		p.mode = m
 		p.speed = 0
 		var start := p.global_position

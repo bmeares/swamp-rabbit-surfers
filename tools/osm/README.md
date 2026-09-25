@@ -1,5 +1,13 @@
 # tools/osm
 
+v2 (default, `--scale-1to1`): 1:1 over 34.80..34.98 N, -82.50..-82.33 W in the TM frame of `data/geo/frame.json`
+(pyproj), buildings everywhere + aeroway runways/aprons (KGMU 01/19; a 1525 x 30 m strip at 10 deg if OSM has none),
+cache `cache/overpass_v2.json`. County layers from tools/bwg win where present: `buildings.geojson` (OSM only where no
+county footprint covers the OSM centroid), `srt_official.geojson` as the trail, `duke_lighting.geojson` as lamp posts.
+Also converts `data/elevation/heightmap_4m.png` to `game/data/heightmap_4m.bin` (zlib float16, meters above the
+Liberty Bridge ground; Godot's PNG loader is 8-bit) and fetches `data/geo/restaurants.geojson`.
+
+v1 (`--v1`):
 `python3 tools/osm/osm_to_world.py` fetches one Overpass extract (bbox 34.83..34.98 N, -82.46..-82.38 E), caches it in `cache/overpass.json` (delete to refetch), writes `game/data/world.json`. Offline with no cache it copies `fixture_world.json`.
 
 Compression (true z in meters, north negative, origin Liberty Bridge, X east / Z south; X is never compressed):

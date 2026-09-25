@@ -1,0 +1,366 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "up": "Y",
+  "front": "-Z",
+  "modules": [
+    {
+      "name": "paraglider",
+      "path": "game/assets/v2/vehicles/paraglider.glb",
+      "sha256": "fb4d72193a0b2e0b553026c3ab875cfae90f577e5c0a7609d554587a3fe7ce6d",
+      "triangles": 21754,
+      "visual_bounds_godot_m": [
+        [
+          -5.005000114440918,
+          0.0,
+          -1.3269221782684326
+        ],
+        [
+          5.005000114440918,
+          6.927999973297119,
+          1.2259193658828735
+        ]
+      ],
+      "markers_godot_m": {
+        "seat": [
+          0,
+          0.5900000333786011,
+          -0.019999999552965164
+        ]
+      },
+      "colliders": 0,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/vehicles/paraglider_albedo.png",
+          "sha256": "ec5ba36c711653d636f1349d7be212ad5f30c62efb4a10b08a96c696792408f8",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/vehicles/paraglider_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/vehicles/paraglider_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "animations": [],
+        "cells": 25,
+        "collision": "Runtime flight controller",
+        "double_sided": true,
+        "livery": "purple/white",
+        "origin": "lowest harness point",
+        "original_design": true,
+        "pilot_mount_offset_godot_m": [
+          0,
+          0.12,
+          0
+        ],
+        "rig": "wing_root, brake_L, brake_R; outer trailing-edge skin weights respond to brakes",
+        "seat_godot_m": [
+          0,
+          0.5900000333786011,
+          -0.02
+        ],
+        "span_m": 10
+      },
+      "lod1": {
+        "path": "game/assets/v2/vehicles/paraglider_lod1.glb",
+        "sha256": "f97520577af4e151df12dbd2dfd899fbca7cc6703918fd8e562dc0e386e6a4f7",
+        "triangles": 5000
+      }
+    },
+    {
+      "name": "paraglider_swamp_rabbit",
+      "path": "game/assets/v2/vehicles/paraglider_swamp_rabbit.glb",
+      "sha256": "e70028575ca4b2cf3ead8a6fe0cc3726bf2151ba2a371aace153c5b1738cdccb",
+      "triangles": 22286,
+      "visual_bounds_godot_m": [
+        [
+          -5.005000114440918,
+          0.0,
+          -1.3269221782684326
+        ],
+        [
+          5.005000114440918,
+          6.927999973297119,
+          1.2259193658828735
+        ]
+      ],
+      "markers_godot_m": {
+        "seat": [
+          0,
+          0.5900000333786011,
+          -0.019999999552965164
+        ]
+      },
+      "colliders": 0,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/vehicles/paraglider_swamp_rabbit_albedo.png",
+          "sha256": "b5ce18ae0b5fc96ead2820b72c211d972917f5f60202cc02f84a0d34b1145af2",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/vehicles/paraglider_swamp_rabbit_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/vehicles/paraglider_swamp_rabbit_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "animations": [],
+        "cells": 25,
+        "collision": "Runtime flight controller",
+        "double_sided": true,
+        "livery": "Swamp Rabbit green/cream",
+        "origin": "lowest harness point",
+        "original_design": true,
+        "pilot_mount_offset_godot_m": [
+          0,
+          0.12,
+          0
+        ],
+        "rig": "wing_root, brake_L, brake_R; outer trailing-edge skin weights respond to brakes",
+        "seat_godot_m": [
+          0,
+          0.5900000333786011,
+          -0.02
+        ],
+        "span_m": 10
+      },
+      "lod1": {
+        "path": "game/assets/v2/vehicles/paraglider_swamp_rabbit_lod1.glb",
+        "sha256": "6d5af034d6fdd272f2854ea71ac60b5dc04e5decf99a209d3698dde2be7026bd",
+        "triangles": 4970
+      }
+    },
+    {
+      "name": "road_bike",
+      "path": "game/assets/v2/vehicles/road_bike.glb",
+      "sha256": "c1a3e2431772605769e61912369df9f839c38ea74907736b7bac177b0702d13e",
+      "triangles": 34728,
+      "visual_bounds_godot_m": [
+        [
+          -0.2590000033378601,
+          0.0,
+          -1.01125168800354
+        ],
+        [
+          0.2590000033378601,
+          1.1215274333953857,
+          1.0212516784667969
+        ]
+      ],
+      "markers_godot_m": {},
+      "colliders": 0,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/vehicles/vehicle_atlas_albedo.png",
+          "sha256": "e250fc663f979e371b638ec16baf07b04e535518979161c858b470a9b954f933",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/vehicles/vehicle_atlas_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/vehicles/vehicle_atlas_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "crank_phase": "local Y = -2*pi*pedal_clip_time; coast -pi/2",
+        "front_wheel_radius_m": 0.34,
+        "hand_targets_godot_m": [
+          [
+            0.235,
+            1.085,
+            -0.57
+          ],
+          [
+            -0.235,
+            1.085,
+            -0.57
+          ]
+        ],
+        "pedal_radius_m": 0.165,
+        "rider_offset_godot_m": [
+          0,
+          0,
+          0
+        ],
+        "variant": "Narrow road tires and wrapped drop bars; original accepted frame/crank/wheel/steering contract",
+        "wheel_radius_m": 0.34,
+        "wheel_spin_axis": "bone-local Y, skeleton X"
+      },
+      "lod1": {
+        "path": "game/assets/v2/vehicles/road_bike_lod1.glb",
+        "sha256": "4454038ff47f4461929f814a6594349c47d9a2dc38cf00d2e2022734d7920fd4",
+        "triangles": 5758
+      }
+    },
+    {
+      "name": "bike",
+      "path": "game/assets/v2/vehicles/bike.glb",
+      "sha256": "651f845b1429364c48449c6b42cf2218633b1725c269d3de9c9932c296b84701",
+      "triangles": 34124,
+      "visual_bounds_godot_m": [
+        [
+          -0.2984512150287628,
+          0.0,
+          -1.01125168800354
+        ],
+        [
+          0.2984512150287628,
+          1.1380000114440918,
+          1.0212516784667969
+        ]
+      ],
+      "markers_godot_m": {},
+      "colliders": 0,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/vehicles/vehicle_atlas_albedo.png",
+          "sha256": "e250fc663f979e371b638ec16baf07b04e535518979161c858b470a9b954f933",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/vehicles/vehicle_atlas_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/vehicles/vehicle_atlas_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "crank_phase": "local Y = -2*pi*pedal_clip_time; coast -pi/2",
+        "front_wheel_radius_m": 0.34,
+        "pedal_radius_m": 0.165,
+        "rider_offset_godot_m": [
+          0,
+          0,
+          0
+        ],
+        "wheel_radius_m": 0.34,
+        "wheel_spin_axis": "bone-local Y, skeleton X"
+      },
+      "lod1": {
+        "path": "game/assets/v2/vehicles/bike_lod1.glb",
+        "sha256": "ada0dd49a6b6ffaaf327eaecdb3e43bd61cb88a595ccefc8322fd11fb3012794",
+        "triangles": 6132
+      }
+    },
+    {
+      "name": "ebike",
+      "path": "game/assets/v2/vehicles/ebike.glb",
+      "sha256": "9c2c7fe3586f645e45ec0edf2988c56907bb0eb1f26f41082da02b8f9f8a029c",
+      "triangles": 35524,
+      "visual_bounds_godot_m": [
+        [
+          -0.2984512150287628,
+          0.0,
+          -1.01125168800354
+        ],
+        [
+          0.2984512150287628,
+          1.159500002861023,
+          1.0212516784667969
+        ]
+      ],
+      "markers_godot_m": {},
+      "colliders": 0,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/vehicles/vehicle_atlas_albedo.png",
+          "sha256": "e250fc663f979e371b638ec16baf07b04e535518979161c858b470a9b954f933",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/vehicles/vehicle_atlas_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/vehicles/vehicle_atlas_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "crank_phase": "local Y = -2*pi*pedal_clip_time; coast -pi/2",
+        "front_wheel_radius_m": 0.34,
+        "pedal_radius_m": 0.165,
+        "rider_offset_godot_m": [
+          0,
+          0,
+          0
+        ],
+        "wheel_radius_m": 0.34,
+        "wheel_spin_axis": "bone-local Y, skeleton X"
+      },
+      "lod1": {
+        "path": "game/assets/v2/vehicles/ebike_lod1.glb",
+        "sha256": "9a09a276e4aa4d89e21ec3a38ea9af578c625ceceb26b6aa6112cd665e7ea5d3",
+        "triangles": 6124
+      }
+    }
+  ]
+}

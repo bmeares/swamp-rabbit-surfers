@@ -1,0 +1,154 @@
+{
+  "revision": "3b",
+  "whitewater_contract": "Own RGBA/normal/ORM; MASK cutoff .12, double sided. Atlas U0..0.5=fall sheets/current lines; U0.5..1=pool foam. For sheets GLTF V increases downstream; scroll source UV.y -= speed*TIME. Clamp/wrap within the half-tile. Pool UVs centered on each raft. Runtime mist emitters use mist_N.drop_index,15total.",
+  "mist": [
+    {
+      "name": "mist_0",
+      "drop_index": 0,
+      "position_godot_m": [
+        -6.2075000000000005,
+        -0.7334617548845033,
+        30.35022890738341
+      ]
+    },
+    {
+      "name": "mist_1",
+      "drop_index": 0,
+      "position_godot_m": [
+        0.0,
+        -0.7483762237629734,
+        30.1
+      ]
+    },
+    {
+      "name": "mist_2",
+      "drop_index": 0,
+      "position_godot_m": [
+        6.2075000000000005,
+        -0.7298428288553238,
+        29.84977109261659
+      ]
+    },
+    {
+      "name": "mist_3",
+      "drop_index": 1,
+      "position_godot_m": [
+        -6.2075000000000005,
+        -3.440234963348842,
+        24.59681698765068
+      ]
+    },
+    {
+      "name": "mist_4",
+      "drop_index": 1,
+      "position_godot_m": [
+        0.0,
+        -3.4411734763592037,
+        23.947186664753442
+      ]
+    },
+    {
+      "name": "mist_5",
+      "drop_index": 1,
+      "position_godot_m": [
+        6.2075000000000005,
+        -3.454785915193707,
+        25.979792649723716
+      ]
+    },
+    {
+      "name": "mist_6",
+      "drop_index": 2,
+      "position_godot_m": [
+        -6.727500000000001,
+        -4.223764847216644,
+        18.529485321384197
+      ]
+    },
+    {
+      "name": "mist_7",
+      "drop_index": 2,
+      "position_godot_m": [
+        0.0,
+        -4.255425326496004,
+        19.79636361553649
+      ]
+    },
+    {
+      "name": "mist_8",
+      "drop_index": 2,
+      "position_godot_m": [
+        6.727500000000001,
+        -4.222543272935677,
+        19.665802541174397
+      ]
+    },
+    {
+      "name": "mist_9",
+      "drop_index": 3,
+      "position_godot_m": [
+        -7.594166666666667,
+        -7.130662229458391,
+        14.103504911780966
+      ]
+    },
+    {
+      "name": "mist_10",
+      "drop_index": 3,
+      "position_godot_m": [
+        0.0,
+        -7.143316309170564,
+        14.374677482314368
+      ]
+    },
+    {
+      "name": "mist_11",
+      "drop_index": 3,
+      "position_godot_m": [
+        7.594166666666667,
+        -7.144269867651468,
+        12.956189398204973
+      ]
+    },
+    {
+      "name": "mist_12",
+      "drop_index": 4,
+      "position_godot_m": [
+        -8.634166666666667,
+        -8.144998598997438,
+        8.581520197065277
+      ]
+    },
+    {
+      "name": "mist_13",
+      "drop_index": 4,
+      "position_godot_m": [
+        0.0,
+        -8.138987382304625,
+        7.57886723107348
+      ]
+    },
+    {
+      "name": "mist_14",
+      "drop_index": 4,
+      "position_godot_m": [
+        8.634166666666667,
+        -8.150195223118716,
+        9.4038605475586
+      ]
+    }
+  ],
+  "maps": {
+    "falls_park_albedo.png": "22fd62024a7278f72b03c24515476408ffcf079db8aa9eaf3be2004e591e9b9f",
+    "falls_park_normal.png": "6f6114342d9ed47d1b9c3e5fc2b1009a810eb85a5a0ec3fe5724a1c64a6394d9",
+    "falls_park_orm.png": "7d3d3d69bd4ec9422996e97afc705910a7cdfd697fbe41fb4bd70bf438c6bffe",
+    "falls_park_emissive.png": "ce60e1015f51aef96813c3409d3da5140a0b5196c27a5e14b42333a1b9cfd147",
+    "falls_park_whitewater_normal.png": "c7eba80a51d8c9bccc4c9311fc09d12adb52fde01d0a9673efaf861761189409",
+    "falls_park_whitewater_orm.png": "04e08850976fb2cf03282c9ce346d135a847159eb8713692599391cd2ef14517",
+    "falls_park_granite_normal.png": "ab961b35306866db71abff62d6eb73f7abc5a69e1ec9d0736c0b694a983472d3",
+    "falls_park_granite_orm.png": "9f2471e5ebf168470a57ae158525b1181890d8eb6ce34acce7e076249a50f89b",
+    "falls_park_foam.png": "ef9b46fcd7d831a7f9508f191302a586973ba6659f7e77c9fc4a4a51d0ca0b28",
+    "falls_park_granite_albedo.png": "bd390c04389fccad50a001aea71e4dd5c74136951c6d4855a30ac2da53612c2d",
+    "falls_park_whitewater_albedo.png": "98ed832087f205904de4d81ba9d534ef808e2fb1633c25015154bc89f5cfe245"
+  }
+}

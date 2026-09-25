@@ -1,0 +1,61 @@
+{
+  "source_glb": "game/assets/v2/foliage/southern_magnolia_young_spring.glb",
+  "tree_height_m": 4.940000057220459,
+  "frame_width_m": 6.5359974594524815,
+  "frame_height_m": 13.071994918904963,
+  "center_height_m": 2.4700000286102295,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "southern_magnolia_young_spring_impostor.png",
+      "sha256": "4b893f6c1241940a22b39614537805a30c807afc177e90d9ca25efa07650bfe6",
+      "capture_source": "southern_magnolia_young_spring",
+      "byte_shared": false
+    },
+    "normal": {
+      "file": "southern_magnolia_young_spring_impostor_normal.png",
+      "sha256": "f19d4aa7eb005f7811f09b5aff3ffe9e78e0bdc8e6076369bf95fd02231a251b",
+      "capture_source": "southern_magnolia_young",
+      "byte_shared": true
+    }
+  },
+  "season": "spring",
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; linear/non-color. Rotate by instance transform and normalize.",
+  "quad_center_local": [
+    0,
+    2.4700000286102295,
+    0
+  ],
+  "root_pixel_y": [
+    352.7442247716522,
+    339.7829563216826
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2, top-left image origin. Clamp frame interior.",
+  "runtime": "Alpha scissor .5, neutral seasonal tint (already authored color). Wind on near/LOD1 geometry only."
+}

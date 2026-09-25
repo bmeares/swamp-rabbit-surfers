@@ -1,0 +1,284 @@
+# Greenville Bike Taxi: 3 pedicabs roam Main St; T (or Crowd.open_phone() from the map's call button)
+# opens the phone menu, pick a landmark, the nearest cab rides to you within 60 s, F boards, it pedals you
+# along roads and the trail (AStar over world.json roads + trail chains) and charges bucks by distance
+# (20 minimum) at drop-off. Drivers, names and lines: data/npc/rides.json + npcs.json (cab_*).
+# ponytail: trishaw.glb + the cycling rider stand in for the pedicab and driver (the NPC library has no
+# pedal clip); a cab further than REACH along the route starts REACH m out of sight so it arrives in time.
+extends Node3D
+
+const GEO = preload("res://crowd/geo.gd")
+const PLAYER = preload("res://player/player.gd")
+const TRISHAW = "res://assets/v2/vehicles/trishaw.glb"
+const V_ROAM := 3.5
+const V_RUN := 4.5
+const REACH := 230.0          # m: 230 / 4.5 = 51 s < 60 s
+const MIN_FARE := 20
+const PER_KM := 20.0          # bucks
+const LANE := 1.5
+const SEAT := Vector3(0, 0.75, -0.75)
+const RADIUS := 7000.0        # routing graph around the Liberty Bridge
+
+signal state_changed(state: String)
+
+var crowd: Node
+var cabs: Array[Dictionary] = []   # {node, driver, name, lines, state, line, s, v, dir, xz}
+var job := {}                      # {cab, dest, dest_name, state: dispatch|wait|ride, t}
+var astar: AStar2D
+var names := {}                    # landmark id -> name
+var phone: CanvasLayer
+var rides_done := 0
+var last_fare := 0
+
+func setup():
+	for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")):
+		names[l.id] = l.name
+	var drivers: Array = crowd.rides.get("pedicab", {}).get("drivers", [])
+	var loop: Dictionary = crowd.trolley.line
+	for i in 3:
+		var d: Dictionary = drivers[i] if i < drivers.size() else {"npc": "", "pickup": ["Hop in!"], "dropoff": ["Here we are!"]}
+		var node := Node3D.new()
+		var rider: Node3D = crowd._rider("cycling")
+		rider.position = PLAYER.MODES.trishaw.offset
+		node.add_child(rider)
+		if ResourceLoader.exists(TRISHAW):
+			var v: Node3D = load(TRISHAW).instantiate()
+			crowd._ranges(v, 0.0, 250.0)
+			node.add_child(v)
+			var sk := v.find_children("*", "Skeleton3D", true, false)
+			if sk: node.set_meta("vskel", sk[0])
+		var nm: String = crowd.npc_by_id.get(d.npc, {}).get("name", "Bike Taxi")
+		var lbl := Label3D.new()
+		lbl.text = "%s\nGreenville Bike Taxi" % nm
+		lbl.position.y = 2.4
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.visibility_range_end = 40.0
+		node.add_child(lbl)
+		add_child(node)
+		var cab := {"node": node, "name": nm, "lines": d, "state": "roam", "line": loop, "s": (i + 0.5) * loop.get("len", 0.0) / 3.0,
+			"v": V_ROAM, "dir": 1, "xz": Vector2.ZERO, "wheel": 0.0, "lane": 3.2}
+		cabs.append(cab)
+
+func _graph():  # lazily: roads + trail chains within RADIUS, vertex keys shared like traffic.gd
+	astar = AStar2D.new()
+	var ids := {}
+	var add := func(p: Vector2) -> int:
+		var k := Vector2i(roundi(p.x * 10.0), roundi(p.y * 10.0))
+		if not ids.has(k):
+			ids[k] = ids.size()
+			astar.add_point(ids[k], p)
+		return ids[k]
+	for r in crowd.main.wj.roads:
+		if r["class"] in ["motorway", "trunk"] or Vector2(r.pts[0][0], r.pts[0][1]).length() > RADIUS: continue
+		var prev := -1
+		for q in r.pts:
+			var id: int = add.call(Vector2(q[0], q[1]))
+			if prev >= 0 and prev != id: astar.connect_points(prev, id)
+			prev = id
+	var ends := []
+	for l in crowd.lines.trail:
+		if l.pts[0].length() < RADIUS:  # tie chain ends to the nearest road vertex (before trail points exist)
+			ends.append([l.pts[0], astar.get_closest_point(l.pts[0])])
+			ends.append([l.pts[-1], astar.get_closest_point(l.pts[-1])])
+	for l in crowd.lines.trail:
+		if l.pts[0].length() > RADIUS: continue
+		var prev := -1
+		for p in l.pts:
+			var id: int = add.call(p)
+			if prev >= 0 and prev != id: astar.connect_points(prev, id)
+			prev = id
+	for e in ends:
+		if e[0].distance_to(astar.get_point_position(e[1])) < 40.0:
+			astar.connect_points(add.call(e[0]), e[1])
+
+func route(a: Vector2, b: Vector2) -> Dictionary:
+	if astar == null: _graph()
+	var pts := astar.get_point_path(astar.get_closest_point(a), astar.get_closest_point(b))
+	var p := PackedVector2Array([a])
+	p.append_array(pts)
+	p.append(b)
+	return GEO.line(p)
+
+func bucks() -> int:
+	var e: Dictionary = crowd.main.econ.get(crowd.multiplayer.get_unique_id(), {})
+	return int(e.get("bucks", -1))
+
+# Phone call: returns "" when a cab is on its way, else why not.
+func call_cab(dest: String) -> String:
+	var p: Node3D = crowd.player
+	if p == null or not crowd.main.lm.has(dest): return "No such place."
+	if not job.is_empty(): return "A Bike Taxi is already on its way."
+	if bucks() >= 0 and bucks() < MIN_FARE: return "A Bike Taxi ride is at least %d Rabbit Bucks." % MIN_FARE
+	var at: Vector2 = crowd.player_xz()
+	var free := cabs.filter(func(c): return c.state == "roam")
+	if free.is_empty(): return "All Bike Taxis are busy."
+	free.sort_custom(func(a, b): return a.xz.distance_to(at) < b.xz.distance_to(at))
+	var cab: Dictionary = free[0]
+	var r := route(cab.xz, at)
+	if r.len > REACH:  # start out of sight, REACH m before the pickup
+		r = GEO.line(_tail(r, REACH))
+	cab.state = "dispatch"
+	cab.line = r
+	cab.s = 0.0
+	cab.dir = 1
+	cab.v = V_RUN
+	cab.lane = LANE
+	job = {"cab": cab, "dest": dest, "dest_name": names.get(dest, dest), "state": "dispatch", "t": 0.0}
+	crowd.main.msg = "%s from Greenville Bike Taxi is on the way (about %d s)." % [cab.name, ceili(r.len / V_RUN)]
+	state_changed.emit("dispatch")
+	return ""
+
+static func _tail(l: Dictionary, keep: float) -> PackedVector2Array:
+	var out := PackedVector2Array([GEO.at(l, l.len - keep)])
+	for i in l.pts.size():
+		if l.cum[i] > l.len - keep: out.append(l.pts[i])
+	return out
+
+func use(p: Node3D) -> bool:
+	if job.get("state") != "wait" or crowd.player_xz().distance_to(job.cab.xz) > 6.0:
+		return false
+	var cab: Dictionary = job.cab
+	p.parked = true
+	if p.get("visual"): p.visual.visible = false
+	cab.line = route(cab.xz, Vector2(crowd.main.lm[job.dest].x, crowd.main.lm[job.dest].z))
+	cab.s = 0.0
+	cab.dir = 1
+	job.fare = maxi(MIN_FARE, roundi(cab.line.len / 1000.0 * PER_KM))
+	job.state = "ride"
+	cab.state = "ride"
+	cab.v = V_RUN
+	job.t = 0.0
+	crowd.main.msg = "Riding to %s with %s (%d Rabbit Bucks)." % [job.dest_name, cab.name, job.fare]
+	state_changed.emit("ride")
+	return true
+
+func _say(cab: Dictionary, kind: String):
+	var ls: Array = cab.lines.get(kind, [])
+	if ls.is_empty(): return
+	var text: String = ls[crowd.rng.randi() % ls.size()]
+	crowd.say(null, text, Vector3(cab.xz.x, crowd.main.ground(cab.xz).y + 2.6, cab.xz.y))
+	crowd.main.msg = "%s: %s" % [cab.name, text]
+
+func tick(dt: float, ppos: Vector2):
+	for cab in cabs:
+		var l: Dictionary = cab.line
+		if l.is_empty(): continue
+		var moving := true
+		if cab.state == "roam":
+			cab.s = fposmod(cab.s + V_ROAM * dt, l.len)
+		elif cab.state in ["dispatch", "ride", "return"]:
+			cab.s = minf(cab.s + cab.v * dt, l.len)
+			if cab.s >= l.len: _arrive(cab)
+		else:
+			moving = false
+		var f := GEO.tangent(cab.line, cab.s)
+		cab.xz = GEO.at(cab.line, cab.s) + GEO.right(f) * cab.lane
+		var n: Node3D = cab.node
+		n.position = Vector3(cab.xz.x, crowd.main.ground(cab.xz).y + 0.15, cab.xz.y)
+		n.rotation.y = GEO.yaw(f)
+		if cab.xz.distance_to(ppos) < 150.0:
+			for ch in n.get_children():
+				var ap = ch.find_children("*", "AnimationPlayer", true, false)
+				for a: AnimationPlayer in ap:
+					if a.has_animation("pedal") and a.current_animation != ("pedal" if moving else "idle"): a.play("pedal" if moving else "idle", 0.3)
+			if n.has_meta("vskel"):
+				var sk: Skeleton3D = n.get_meta("vskel")
+				cab.wheel += (cab.v if moving else 0.0) * dt
+				for b in ["wheel_L", "wheel_R", "wheel_rear"]:
+					var i := sk.find_bone(b)
+					if i >= 0: sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -cab.wheel / PLAYER.WHEEL_R.get(b, 0.34)))
+	if job.is_empty(): return
+	job.t += dt
+	var p: Node3D = crowd.player
+	if job.state == "ride" and p:
+		p.global_position = job.cab.node.global_transform * SEAT
+		if p.get("cam"):
+			p.cam.global_position = p.cam.global_position.lerp(job.cab.node.global_transform * Vector3(0, 4, 8), clampf(dt * 3, 0, 1))
+			p.cam.look_at(job.cab.node.global_position + Vector3.UP * 1.5)
+	elif job.state == "wait" and job.t > 90.0:  # no-show: back to roaming
+		crowd.main.msg = "The Bike Taxi couldn't wait any longer."
+		_home(job.cab)
+		job = {}
+
+func _arrive(cab: Dictionary):
+	if cab.state == "return":
+		var loop: Dictionary = crowd.trolley.line
+		cab.state = "roam"
+		cab.line = loop
+		cab.lane = 3.2
+		cab.v = V_ROAM
+		var best := 0.0
+		var bd := INF
+		for i in loop.pts.size():
+			if loop.pts[i].distance_to(cab.xz) < bd:
+				bd = loop.pts[i].distance_to(cab.xz)
+				best = loop.cum[i]
+		cab.s = best
+		return
+	if job.is_empty() or not is_same(job.cab, cab): return
+	if job.state == "dispatch":
+		cab.state = "wait"
+		job.state = "wait"
+		job.t = 0.0
+		_say(cab, "pickup")
+		crowd.main.msg += "  (F to board, to %s)" % job.dest_name
+		state_changed.emit("wait")
+	elif job.state == "ride":
+		var p: Node3D = crowd.player
+		var fare: int = job.fare
+		var e: Dictionary = crowd.main.econ.get(crowd.multiplayer.get_unique_id(), {})
+		if not e.is_empty():  # ponytail: host/offline only, like content.gd (remote clients ride free)
+			fare = mini(fare, int(e.bucks))
+			e.bucks -= fare
+			crowd.main.set_save.rpc_id(crowd.multiplayer.get_unique_id(), e, "Bike Taxi to %s: -%d Rabbit Bucks" % [job.dest_name, fare])
+		last_fare = fare
+		rides_done += 1
+		if p:
+			p.parked = false
+			if p.get("visual"): p.visual.visible = true
+			p.global_position = cab.node.global_transform * Vector3(1.4, 0.5, -0.5)
+		_say(cab, "dropoff")
+		state_changed.emit("done")
+		job = {}
+		_home(cab)
+
+func _home(cab: Dictionary):  # head back to Main St, then roam
+	var loop: Dictionary = crowd.trolley.line
+	cab.state = "return"
+	cab.line = route(cab.xz, GEO.at(loop, loop.len * 0.25))
+	cab.s = 0.0
+	cab.v = V_RUN
+
+# --- phone menu -----------------------------------------------------------------------------------
+
+func toggle_phone():
+	if phone:
+		phone.queue_free()
+		phone = null
+		return
+	phone = CanvasLayer.new()
+	phone.layer = 6
+	var box := VBoxContainer.new()
+	box.position = Vector2(40, 120)
+	box.custom_minimum_size = Vector2(340, 0)
+	phone.add_child(box)
+	var title := Label.new()
+	title.text = "Greenville Bike Taxi: where to?"
+	box.add_child(title)
+	var at: Vector2 = crowd.player_xz()
+	var ids: Array = crowd.main.lm.keys().filter(func(id): var d := Vector2(crowd.main.lm[id].x, crowd.main.lm[id].z).distance_to(at); return d > 150.0 and d < 5000.0 and names.has(id))
+	ids.sort_custom(func(a, b): return Vector2(crowd.main.lm[a].x, crowd.main.lm[a].z).distance_to(at) < Vector2(crowd.main.lm[b].x, crowd.main.lm[b].z).distance_to(at))
+	for id in ids.slice(0, 10):
+		var b := Button.new()
+		var r: float = Vector2(crowd.main.lm[id].x, crowd.main.lm[id].z).distance_to(at)
+		b.text = "%s  (~%d bucks)" % [names[id], maxi(MIN_FARE, roundi(r * 1.3 / 1000.0 * PER_KM))]
+		b.pressed.connect(func():
+			var why := call_cab(id)
+			if why != "": crowd.main.msg = why
+			toggle_phone())
+		box.add_child(b)
+	var close := Button.new()
+	close.text = "Close"
+	close.pressed.connect(toggle_phone)
+	box.add_child(close)
+	add_child(phone)
+	if box.get_child_count() > 1: box.get_child(1).grab_focus()

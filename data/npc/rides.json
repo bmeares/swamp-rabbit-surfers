@@ -1,0 +1,104 @@
+{
+ "pedicab": {
+  "operator": "Greenville Bike Taxi",
+  "drivers": [
+   {
+    "npc": "cab_darius",
+    "pickup": [
+     "Hop in! Where to?",
+     "Hold on to your hat, we're rolling.",
+     "Main Street's my racetrack. Kidding. Mostly."
+    ],
+    "dropoff": [
+     "Here we are. Tips appreciated, legs are tired.",
+     "Enjoy! Wave if you need me again.",
+     "That's a wrap. Mind the curb stepping out."
+    ]
+   },
+   {
+    "npc": "cab_hannah",
+    "pickup": [
+     "Evening! Sit back, I've got the pedaling.",
+     "First pedicab ride? You'll love it.",
+     "Tell me where, I'll tell you the shortcut."
+    ],
+    "dropoff": [
+     "Door-to-door, well, curb-to-curb.",
+     "Thanks for riding, have a great night!",
+     "You're here. Don't forget your bag."
+    ]
+   },
+   {
+    "npc": "cab_pete",
+    "pickup": [
+     "Climb aboard, plenty of room.",
+     "Where's the party tonight?",
+     "I know every pothole downtown by name."
+    ],
+    "dropoff": [
+     "End of the line, friend.",
+     "Thanks! I'll be circling Main if you need a ride back.",
+     "Careful stepping down, the step's a little high."
+    ]
+   },
+   {
+    "npc": "cab_marisol",
+    "pickup": [
+     "Hi! Need a lift down Main?",
+     "Blanket's under the seat if you get chilly.",
+     "Falls Park, the Peace Center, anywhere downtown."
+    ],
+    "dropoff": [
+     "Here you go. Enjoy the view!",
+     "Thanks for riding with Greenville Bike Taxi!",
+     "Have fun, and hydrate."
+    ]
+   },
+   {
+    "npc": "cab_jonah",
+    "pickup": [
+     "Game's letting out, hop in before the rush!",
+     "Fluor Field to anywhere downtown.",
+     "Did the Drive win? Tell me everything."
+    ],
+    "dropoff": [
+     "Made it! Faster than walking, right?",
+     "Thanks, catch you after the next game.",
+     "Watch the traffic when you step out."
+    ]
+   },
+   {
+    "npc": "cab_tess",
+    "pickup": [
+     "Hi there, want a ride along the river?",
+     "Best seat in the house for the Liberty Bridge lights.",
+     "Relax, I'll take it slow past the falls."
+    ],
+    "dropoff": [
+     "Here we are. Take your time getting out.",
+     "Thanks! Enjoy Falls Park.",
+     "Come find me by the bridge anytime."
+    ]
+   }
+  ]
+ },
+ "trolley": {
+  "operator": "Greenlink downtown trolley",
+  "npc": "trolley_driver",
+  "boarding": [
+   "All aboard! It's free, come on in.",
+   "Grab a seat or hold the pole.",
+   "Welcome to the trolley, where you headed?"
+  ],
+  "stop_calls": [
+   "Next stop, Main Street.",
+   "Next stop, the West End and Fluor Field.",
+   "Next stop, Falls Park."
+  ],
+  "alighting": [
+   "Watch your step going down.",
+   "Enjoy downtown!",
+   "See you on the way back."
+  ]
+ }
+}

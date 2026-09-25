@@ -1,0 +1,351 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "front": "-Z",
+  "modules": [
+    {
+      "name": "sedan",
+      "path": "game/assets/v2/vehicles/sedan.glb",
+      "sha256": "5733a45013bdfed2bd69baae33856511e1f7481a72311af5df03ca08d5041c4a",
+      "triangles": 14000,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_albedo.png",
+          "sha256": "eabc8c2002ec37d141ccaa4bd18e37e5f85cce00a23ad8ab10e6d21841179703",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "emissive": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_emissive.png",
+          "sha256": "cb5735dc1f8061ebbe0534a0a0130d00620229ca92efba71e09aa1da6ade1ff5",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "paint_mask": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_paint_mask.png",
+          "sha256": "abbf0704a86a0d42f2696a2f4bd44d0c521c09850e09c521e421283eb477c54f",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "collision": "Engine vehicle/controller collision",
+        "double_sided": true,
+        "emission_strength": 2.0,
+        "kind": "original civilian ambient vehicle",
+        "paint_default_srgb": [
+          190,
+          196,
+          202
+        ],
+        "paint_formula": "albedo *= mix(vec3(1), srgb_to_linear(selected)/srgb_to_linear(default), mask.r); mask is linear",
+        "paint_mask": "ambient_vehicle_paint_mask.png",
+        "paint_variants_srgb": {
+          "slate_blue": [
+            65,
+            96,
+            137
+          ],
+          "warm_red": [
+            145,
+            58,
+            43
+          ]
+        },
+        "rig": "chassis; steer_front_L/R parents wheel_front_L/R; wheel_rear_L/R",
+        "size_m": [
+          1.82,
+          4.65,
+          1.46
+        ],
+        "wheel_axes": "Wheels local Y=world X, spin -distance/radius forward Godot-Z. steer_front_L/R localY up.",
+        "wheel_radius_m": 0.32
+      },
+      "lod1": {
+        "asset": "game/assets/v2/vehicles/sedan_lod1.glb",
+        "sha256": "deee6558beee91d97908f60947ab1ed0ed09c94ebd9a9a058c483b4b2d5b8be8",
+        "triangles": 3824
+      }
+    },
+    {
+      "name": "small_suv",
+      "path": "game/assets/v2/vehicles/small_suv.glb",
+      "sha256": "fcdc84e3aeeef9701184e0ab7317d557a61e00d1500a861dc3637e8cbcc30e74",
+      "triangles": 14000,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_albedo.png",
+          "sha256": "eabc8c2002ec37d141ccaa4bd18e37e5f85cce00a23ad8ab10e6d21841179703",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "emissive": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_emissive.png",
+          "sha256": "cb5735dc1f8061ebbe0534a0a0130d00620229ca92efba71e09aa1da6ade1ff5",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "paint_mask": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_paint_mask.png",
+          "sha256": "abbf0704a86a0d42f2696a2f4bd44d0c521c09850e09c521e421283eb477c54f",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "collision": "Engine vehicle/controller collision",
+        "double_sided": true,
+        "emission_strength": 2.0,
+        "kind": "original civilian ambient vehicle",
+        "paint_default_srgb": [
+          190,
+          196,
+          202
+        ],
+        "paint_formula": "albedo *= mix(vec3(1), srgb_to_linear(selected)/srgb_to_linear(default), mask.r); mask is linear",
+        "paint_mask": "ambient_vehicle_paint_mask.png",
+        "paint_variants_srgb": {
+          "slate_blue": [
+            65,
+            96,
+            137
+          ],
+          "warm_red": [
+            145,
+            58,
+            43
+          ]
+        },
+        "rig": "chassis; steer_front_L/R parents wheel_front_L/R; wheel_rear_L/R",
+        "size_m": [
+          1.86,
+          4.35,
+          1.72
+        ],
+        "wheel_axes": "Wheels local Y=world X, spin -distance/radius forward Godot-Z. steer_front_L/R localY up.",
+        "wheel_radius_m": 0.36
+      },
+      "lod1": {
+        "asset": "game/assets/v2/vehicles/small_suv_lod1.glb",
+        "sha256": "fdb309285be15cc2348e11db2857e45c1474215c0637f1379fe16083605906b9",
+        "triangles": 3824
+      }
+    },
+    {
+      "name": "pickup",
+      "path": "game/assets/v2/vehicles/pickup.glb",
+      "sha256": "fd4a7f9001e53ed962c5beb43ad84514b7d73c586bc82f47b912c0c95dc228a6",
+      "triangles": 14000,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_albedo.png",
+          "sha256": "eabc8c2002ec37d141ccaa4bd18e37e5f85cce00a23ad8ab10e6d21841179703",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "emissive": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_emissive.png",
+          "sha256": "cb5735dc1f8061ebbe0534a0a0130d00620229ca92efba71e09aa1da6ade1ff5",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "paint_mask": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_paint_mask.png",
+          "sha256": "abbf0704a86a0d42f2696a2f4bd44d0c521c09850e09c521e421283eb477c54f",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "collision": "Engine vehicle/controller collision",
+        "double_sided": true,
+        "emission_strength": 2.0,
+        "kind": "original civilian ambient vehicle",
+        "paint_default_srgb": [
+          190,
+          196,
+          202
+        ],
+        "paint_formula": "albedo *= mix(vec3(1), srgb_to_linear(selected)/srgb_to_linear(default), mask.r); mask is linear",
+        "paint_mask": "ambient_vehicle_paint_mask.png",
+        "paint_variants_srgb": {
+          "slate_blue": [
+            65,
+            96,
+            137
+          ],
+          "warm_red": [
+            145,
+            58,
+            43
+          ]
+        },
+        "rig": "chassis; steer_front_L/R parents wheel_front_L/R; wheel_rear_L/R",
+        "size_m": [
+          1.98,
+          5.28,
+          1.8
+        ],
+        "wheel_axes": "Wheels local Y=world X, spin -distance/radius forward Godot-Z. steer_front_L/R localY up.",
+        "wheel_radius_m": 0.39
+      },
+      "lod1": {
+        "asset": "game/assets/v2/vehicles/pickup_lod1.glb",
+        "sha256": "a09f4b929374d682674750876532f3ad8800b2164c4b8d17c804b7f5a35f5465",
+        "triangles": 3819
+      }
+    },
+    {
+      "name": "delivery_van",
+      "path": "game/assets/v2/vehicles/delivery_van.glb",
+      "sha256": "ee8cb5b7827c17f217006f29762fd727dbf40ca4af1ccb076457ea4898e66eb4",
+      "triangles": 14000,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_albedo.png",
+          "sha256": "eabc8c2002ec37d141ccaa4bd18e37e5f85cce00a23ad8ab10e6d21841179703",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "emissive": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_emissive.png",
+          "sha256": "cb5735dc1f8061ebbe0534a0a0130d00620229ca92efba71e09aa1da6ade1ff5",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "paint_mask": {
+          "file": "game/assets/v2/vehicles/ambient_vehicle_paint_mask.png",
+          "sha256": "abbf0704a86a0d42f2696a2f4bd44d0c521c09850e09c521e421283eb477c54f",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "collision": "Engine vehicle/controller collision",
+        "double_sided": true,
+        "emission_strength": 2.0,
+        "kind": "original civilian ambient vehicle",
+        "paint_default_srgb": [
+          190,
+          196,
+          202
+        ],
+        "paint_formula": "albedo *= mix(vec3(1), srgb_to_linear(selected)/srgb_to_linear(default), mask.r); mask is linear",
+        "paint_mask": "ambient_vehicle_paint_mask.png",
+        "paint_variants_srgb": {
+          "slate_blue": [
+            65,
+            96,
+            137
+          ],
+          "warm_red": [
+            145,
+            58,
+            43
+          ]
+        },
+        "rig": "chassis; steer_front_L/R parents wheel_front_L/R; wheel_rear_L/R",
+        "size_m": [
+          1.94,
+          5.0,
+          2.35
+        ],
+        "wheel_axes": "Wheels local Y=world X, spin -distance/radius forward Godot-Z. steer_front_L/R localY up.",
+        "wheel_radius_m": 0.36
+      },
+      "lod1": {
+        "asset": "game/assets/v2/vehicles/delivery_van_lod1.glb",
+        "sha256": "45e96357e9ac6333bbe4c1ad80025c9a5ee668cd648d28863305c872c1ed9235",
+        "triangles": 3819
+      }
+    }
+  ]
+}

@@ -27,6 +27,12 @@ const HARD_TURN = 120.0    # deg/s
 const TRAVEL_RADIUS = 5.0
 const TUNNEL_BUCKS = 250  # hidden pickup in the Springer St tunnel, once per save
 const PLAYER = preload("res://player/player.gd")
+const ENV = preload("res://world/env.gd")
+const MAP = preload("res://ui/map_screen.gd")
+const CONTENT = preload("res://content/content.gd")
+const MENUS = preload("res://ui/menus.gd")
+const STARTER_BUCKS = 20  # new game: enough for a first coffee
+const PLANE_RADIUS = 8.0  # F within this of a parked plane gets in
 
 var args := OS.get_cmdline_user_args()
 var check := "--check" in args        # headless test mode: see tools/check_multiplayer.sh
@@ -56,14 +62,32 @@ var hud: Label
 var shop: VBoxContainer
 var menu: Control
 var msg := ""
+var env: Node3D                         # world/env.gd (sun + WorldEnvironment + quality)
+var map: Control                        # ui/map_screen.gd
+var planes: Array[Node3D] = []          # parked planes on the KGMU apron (client-side props)
+var apron := Transform3D()              # plane spawn: KGMU apron, nose along the runway
+var bars := {}                          # HUD ProgressBars: stamina, fuel
+var wj := {}                            # world.json (map screen)
+var content: Node3D                     # content/content.gd: NPCs, quests, restaurants, hammock, buses, photo
+var menus: CanvasLayer                  # ui/menus.gd: title, loading, pause
+var wildlife: Node3D                    # world/wildlife.gd
+var hour_arg := -1.0                    # debug: --hour=H
+var _save_t := 0.0
+var hour: float:                        # game clock (env.gd owns it); debug: --hour=H, F2 +1 h
+	get: return env.hour if env else 18.5
+	set(v):
+		if env: env.set_hour(v)
 
 func _ready():
+	for a in args:
+		if a.begins_with("--hour="):
+			hour_arg = float(a.trim_prefix("--hour="))
 	for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")):
 		lm[l.id] = Vector3(l.x, 0, l.z)
 		lmx[l.id] = Transform3D(Basis(Vector3.UP, deg_to_rad(-l.heading_deg)), lm[l.id])
 		if l.get("statue"):
 			statues.append(l.id)
-	var wj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
+	wj = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
 	checkpoints = _trial_points(wj)
 	_ride_setup(wj)
 	players.name = "Players"
@@ -79,52 +103,109 @@ func _ready():
 	elif "--join" in args:
 		_join(args[args.find("--join") + 1])
 	else:
-		_menu()
+		_title()
 
 # --- session -------------------------------------------------------------------
 
-func _menu():
-	menu = VBoxContainer.new()
-	menu.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	var title := Label.new()
-	title.text = "Swamp Rabbit Surfers"
-	var ip := LineEdit.new()
-	ip.text = "127.0.0.1"
-	ip.custom_minimum_size.x = 260
-	menu.add_child(title)
-	for b in [["Offline", func(): _offline()], ["Host", func(): _host(true)], ["Join", func(): _join(ip.text)]]:
-		var btn := Button.new()
-		btn.text = b[0]
-		btn.pressed.connect(b[1])
-		menu.add_child(btn)
-		if b[0] == "Join":
-			menu.add_child(ip)
-	var ui := CanvasLayer.new()
-	ui.add_child(menu)
-	add_child(ui)
+# First launch / quit to title: loading screen with a tip, build the world, then the title over the
+# live world. Checks that call _offline() straight away find the world built and get no title.
+func _title():
+	menus = MENUS.new()
+	menus.main = self
+	add_child(menus)
+	var l: Control = menus.show_loading()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_start()
+	l.queue_free()
+	if me() == null:
+		env.load_state({"season": "fall", "hour": 18.5, "frozen": true})  # title: Codex's vista, 18:30 in fall
+		menus.show_title()
+
+func begin(new_game: bool):
+	var l: Control = menus.show_loading()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if new_game:
+		save = {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": save.get("outfit", "casual")}
+		env.load_state({})  # fall, 18:30 (DESIGN.md default)
+		FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(save))
+	else:
+		env.load_state(save.get("time", {}))
+	menus.hide_title()
+	if me() == null:
+		_offline()
+	await get_tree().create_timer(1.0).timeout
+	l.queue_free()
+
+func to_title():
+	save_time()
+	var p := me()
+	if p:
+		p.free()
+	menus.show_title()
+	env.frozen = true
+
+# The clock and season live in save.json ("time"), written on pause, title, quit and every 30 s.
+func save_time():
+	if env == null:
+		return
+	save.time = env.state()
+	if econ.has(multiplayer.get_unique_id()):
+		econ[multiplayer.get_unique_id()].time = save.time
+	FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(save))
+
+func set_season(s: String):
+	env.set_season(s)
+	save_time()
+
+func set_outfit(o: String):
+	save.outfit = o
+	if me():
+		wear.rpc_id(1, o)
+	else:
+		FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(save))
+
+func _notification(what):
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_time()
+
+static func loading_tip() -> String:
+	var t: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/tips.json")).tips
+	return t.pick_random().text
 
 func _start():
-	if menu:
-		menu.get_parent().queue_free()
+	if has_node("World"):
+		return  # already built (title screen, then Continue / a check's _offline)
 	var t := Time.get_ticks_msec()
 	var world: Node3D = load("res://world/world_builder.gd").new()
 	world.name = "World"
 	world.server = dedicated
 	add_child(world)
+	_ground_points(world.terrain)
 	if dedicated:
 		print("SERVER world built in %d ms, storefront colliders=%d" % [Time.get_ticks_msec() - t, world.stats.get("storefronts", 0)])
 		return
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, 30, 0)
-	sun.shadow_enabled = true
-	add_child(sun)
-	var env := WorldEnvironment.new()
-	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color("#84BCD7")
-	env.environment.ambient_light_color = Color.WHITE
-	env.environment.ambient_light_energy = 0.5
+	env = ENV.new()
 	add_child(env)
+	env.load_state(save.get("time", {}))
+	if hour_arg >= 0.0:
+		env.set_hour(hour_arg)
+	env.changed.connect(func(): if world.season != env.season: world.apply_season(env.season))
+	world.apply_season(env.season)
+	if menus == null:
+		menus = MENUS.new()
+		menus.main = self
+		add_child(menus)
+	_planes(world)
+	if multiplayer.is_server() or multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		content = CONTENT.new()
+		content.main = self
+		add_child(content)
+	if not dedicated:  # ambient life (world/wildlife.gd), client-side
+		wildlife = load("res://world/wildlife.gd").new()
+		wildlife.main = self
+		add_child(wildlife)
 	for p in checkpoints:
 		var ring := MeshInstance3D.new()
 		ring.mesh = CylinderMesh.new()
@@ -138,6 +219,86 @@ func _start():
 		ring.position = p + Vector3.UP * 0.2
 		add_child(ring)
 	_hud()
+
+# Everything placed from landmarks.json / world.json x,z gets its y from the terrain.
+func _ground_points(t: Node3D):
+	var w := get_node("World")
+	for id in lm:
+		lm[id].y = w.landmarks[id].position.y if w.landmarks.has(id) else t.height(lm[id].x, lm[id].z)  # bridge: deck height
+		lmx[id].origin.y = lm[id].y
+	for a in [checkpoints, ride_points]:
+		for i in a.size():
+			a[i].y = t.height(a[i].x, a[i].z)
+	passenger.y = t.height(passenger.x, passenger.z)
+
+func ground(xz: Vector2) -> Vector3:
+	var w := get_node_or_null("World")
+	return Vector3(xz.x, w.terrain.height(xz.x, xz.y) if w else 0.0, xz.y)
+
+# KGMU: planes park on the apron nearest the airport landmark (else 120 m east of it), nose along the runway.
+func _planes(world: Node3D):
+	var at := Vector2(lm.kgmu_downtown_airport.x + 120, lm.kgmu_downtown_airport.z)
+	var best := 1500.0
+	for a in wj.get("aprons", []):
+		var c := Vector2.ZERO
+		for q in a:
+			c += Vector2(q[0], q[1]) / a.size()
+		if c.distance_to(Vector2(lm.kgmu_downtown_airport.x, lm.kgmu_downtown_airport.z)) < best:
+			best = c.distance_to(Vector2(lm.kgmu_downtown_airport.x, lm.kgmu_downtown_airport.z))
+			at = c
+	apron = Transform3D(lmx.kgmu_downtown_airport.basis, ground(at) + Vector3.UP * 0.5)
+	for i in 2:
+		var pl: Node3D = PLAYER.plane_visual()
+		pl.name = "plane_%d" % i
+		pl.transform = apron.translated_local(Vector3(i * 16.0, -0.5, 0))
+		add_child(pl)
+		planes.append(pl)
+	if world.hangar_parking:  # a spare plane in the hangar nearest the apron (Codex plane_parking)
+		var pl: Node3D = PLAYER.plane_visual()
+		pl.name = "plane_hangar"
+		pl.transform = world.hangar_parking[0]
+		add_child(pl)
+		planes.append(pl)
+
+# F: into the nearest parked plane, or out of the plane once stopped on the ground.
+func _plane_use(p: Node3D) -> bool:
+	if p.mode == "plane":
+		if p.is_on_floor() and absf(p.speed) < 3.0:
+			var pl := planes.filter(func(x): return not x.visible).front() as Node3D
+			if pl:
+				pl.global_transform = Transform3D(Basis(Vector3.UP, p.rotation.y), p.global_position + Vector3.DOWN * 0.0)
+				pl.visible = true
+			p.mode = "walk"
+			p.rotation = Vector3(0, p.rotation.y, 0)
+			p.global_position += Basis(Vector3.UP, p.rotation.y) * Vector3(-6, 1, 0)
+			msg = "Out of the plane."
+		else:
+			msg = "Land and stop before getting out."
+		return true
+	for pl in planes:
+		if pl.visible and _flat(pl.global_position, p.global_position) < PLANE_RADIUS:
+			if "plane" not in save.owned and not OS.is_debug_build():  # ponytail: debug builds fly without the licence
+				msg = "You need a pilot licence (quest from Lena at KGMU)."
+				return true
+			pl.visible = false
+			p.mode = "plane"
+			p.global_transform = Transform3D(pl.global_basis, pl.global_position + Vector3.UP * 0.5)
+			p.speed = 0.0
+			p.thr = 0.0
+			p.gear_down = true
+			msg = "Throttle W/S, pitch Up/Down, roll A/D, yaw Q/E, gear G. F to get out when stopped."
+			return true
+	return false
+
+func _on_crash():
+	var p := me()
+	var audio := get_node_or_null("/root/Audio")
+	if audio:
+		audio.play_event("plane_touchdown", null, 4.0)
+	if p:
+		p.global_transform = apron
+		p.velocity = Vector3.ZERO
+		msg = "Crashed! Towed back to KGMU. Touch down under 3 m/s with the gear down."
 
 func _offline():
 	_start()
@@ -172,7 +333,8 @@ func _join(ip: String):
 func _spawn_player(id) -> Node:
 	var p: CharacterBody3D = PLAYER.new()
 	p.name = str(id)
-	p.position = lm.get("unity_park", Vector3.ZERO) + Vector3(8 + (int(id) % 7) * 2, 1, 0)
+	p.position = ground(Vector2(lm.unity_park.x + 8 + (int(id) % 7) * 2, lm.unity_park.z)) + Vector3.UP
+	p.crashed.connect(_on_crash)
 	return p
 
 func _on_left(id):
@@ -194,7 +356,10 @@ func me() -> Node:
 @rpc("any_peer", "call_local", "reliable")
 func hello(client_save: Dictionary):
 	var id := multiplayer.get_remote_sender_id()
-	econ[id] = {"bucks": int(client_save.get("bucks", 0)), "owned": client_save.get("owned", []), "found": client_save.get("found", [])}
+	econ[id] = client_save.duplicate(true)  # v2 adds outfit, flags, quests, done, tips (content.gd)
+	econ[id].bucks = int(client_save.get("bucks", 0))
+	for k in ["owned", "found"]:
+		econ[id][k] = client_save.get(k, [])
 	if dedicated or check:
 		print("SERVER hello from %d peers=%d" % [id, multiplayer.get_peers().size() + 1])
 	set_save.rpc_id(id, econ[id], "Welcome! Ride the trail at Unity Park for Rabbit Bucks.")
@@ -219,6 +384,13 @@ func buy(item: String):
 		why = "Bought %s! Tab / Y / Mode to switch." % item
 	set_save.rpc_id(id, e, why)
 
+@rpc("any_peer", "call_local", "reliable")
+func wear(o: String):
+	var id := multiplayer.get_remote_sender_id()
+	if econ.has(id) and o in PLAYER.OUTFITS:
+		econ[id].outfit = o
+		set_save.rpc_id(id, econ[id], "Wearing: " + o)
+
 @rpc("authority", "call_local", "reliable")
 func set_save(s: Dictionary, text: String):
 	save = s
@@ -227,12 +399,18 @@ func set_save(s: Dictionary, text: String):
 	f.store_string(JSON.stringify(save))
 	if me():
 		me().allowed = ["walk"] + save.owned
+		me().outfit = save.get("outfit", "casual")
 
+# Cafe points: the v2 glb's `counter` / `entrance` empties when placed, else v1's local offsets.
 func counter() -> Vector3:
-	return lmx.swamp_rabbit_cafe * COUNTER
+	return anchor("swamp_rabbit_cafe", "counter", lmx.swamp_rabbit_cafe * COUNTER)
 
 func door() -> Vector3:
-	return lmx.swamp_rabbit_cafe * DOOR
+	return anchor("swamp_rabbit_cafe", "entrance", lmx.swamp_rabbit_cafe * DOOR)
+
+func anchor(id: String, n: String, fallback: Vector3) -> Vector3:
+	var w := get_node_or_null("World")
+	return w.anchors[id][n] if w and w.anchors.has(id) and w.anchors[id].has(n) else fallback
 
 func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
@@ -351,26 +529,48 @@ func _delivery_targets() -> Array:
 			out.append(v)
 	return out
 
+# Custom deliveries (events/events_content.json): start at `from`, then visit `to` points in order.
+var pending_dlv := {}  # peer -> {from: Vector3, to: Array[Vector3]}
+func custom_delivery(id: int, from: Vector3, to: Array):
+	pending_dlv[id] = {"from": from, "to": to}
+
+func _net(fn: String, id: int, kind: String):
+	var net := get_node_or_null("/root/Net")
+	if net and net.has_method(fn):
+		net.call(fn, id, kind)
+
 func _dlv_tick(id: int, p: Node3D, now: float):
 	var d: Dictionary = dlv.get(id, {})
 	if d.is_empty():
-		if _flat(p.global_position, door()) < 2.5:
+		var pd: Dictionary = pending_dlv.get(id, {})
+		if pd and _flat(p.global_position, pd.from) < 4.0 and pd.to.size() > 0:
+			pending_dlv.erase(id)
+			dlv[id] = {"n": 0, "pool": pd.to, "t0": now, "target": pd.to[0], "seq": true, "total": pd.to.size()}
+			deliver_to.rpc_id(id, dlv[id].target, DELIVERY_TIME)
+			_notify(id, "Delivery 1/%d: follow the arrow, %d s" % [pd.to.size(), DELIVERY_TIME])
+			_net("race_started", id, "delivery")
+		elif _flat(p.global_position, door()) < 2.5:
 			var pool := _delivery_targets()
 			if pool.size() < 3:
 				return
-			dlv[id] = {"n": 0, "pool": pool, "t0": now, "target": pool.pick_random()}
+			var net := get_node_or_null("/root/Net")
+			var r := RandomNumberGenerator.new()
+			r.seed = int(net.crowd_seed) if net else randi()  # racers share the same targets
+			dlv[id] = {"n": 0, "pool": pool, "t0": now, "target": pool[r.randi() % pool.size()], "rng": r, "total": 3}
 			deliver_to.rpc_id(id, dlv[id].target, DELIVERY_TIME)
 			_notify(id, "Delivery 1/3: follow the arrow, %d s" % DELIVERY_TIME)
+			_net("race_started", id, "delivery")
 		return
 	if _flat(p.global_position, d.target) < 4.0:
 		d.n += 1
-		_award(id, DELIVERY_BUCKS, "Delivered %d/3! +%d Rabbit Bucks" % [d.n, DELIVERY_BUCKS])
-		if d.n >= 3:
+		_award(id, DELIVERY_BUCKS, "Delivered %d/%d! +%d Rabbit Bucks" % [d.n, d.total, DELIVERY_BUCKS])
+		if d.n >= d.total:
 			dlv.erase(id)
 			deliver_to.rpc_id(id, Vector3.ZERO, -1.0)
+			_net("race_finished", id, "delivery")
 			return
 		d.t0 = now
-		d.target = d.pool.pick_random()
+		d.target = d.pool[d.n] if d.get("seq") else (d.pool[d.rng.randi() % d.pool.size()] if d.has("rng") else d.pool.pick_random())
 		deliver_to.rpc_id(id, d.target, DELIVERY_TIME)
 	elif now - d.t0 > DELIVERY_TIME:
 		dlv.erase(id)
@@ -462,7 +662,8 @@ func hubs() -> Array:
 		["Paris Mountain State Park", lmx.paris_mountain_state_park * Vector3(0, 1, -10)]]
 
 func busy(id: int) -> bool:
-	return trial.get(id, {"next": 0}).next > 0 or (fly.has(id) and not fly[id].get("done")) or dlv.has(id) or ride.has(id)
+	return trial.get(id, {"next": 0}).next > 0 or (fly.has(id) and not fly[id].get("done")) or dlv.has(id) or ride.has(id) \
+		or (has_node("/root/Interact") and get_node("/root/Interact").glide.active)  # no fast travel mid-glide
 
 func near_travel_point(pos: Vector3) -> bool:
 	var world := get_node_or_null("World")
@@ -490,12 +691,27 @@ func fast_travel(hub: int):
 		note.rpc_id(id, "Welcome to %s" % hubs()[hub][0])
 
 @rpc("authority", "call_local", "reliable")
-func teleport(pos: Vector3):
+func teleport(pos: Vector3, exact := false):
 	var p := me()
 	if p:
-		p.global_position = pos
+		p.global_position = pos if exact else ground(Vector2(pos.x, pos.z)) + Vector3.UP  # onto the terrain unless exact
 		p.speed = 0.0
 		p.velocity = Vector3.ZERO
+
+# Map (M) fast travel: anywhere, any time, except during a mini-game.
+@rpc("any_peer", "call_local", "reliable")
+func map_travel(xz: Vector2):
+	var id := multiplayer.get_remote_sender_id()
+	if players.get_node_or_null(str(id)) == null:
+		return
+	if busy(id):
+		note.rpc_id(id, "No fast travel during a mini-game.")
+	elif get_node("World").elevators.any(func(e): return Vector2(e[1].x, e[1].z).distance_to(xz) < 0.5):  # the Honor Tower top pin
+		teleport.rpc_id(id, get_node("World").elevators.filter(func(e): return Vector2(e[1].x, e[1].z).distance_to(xz) < 0.5)[0][1] + Vector3.UP * 0.2, true)
+		note.rpc_id(id, "Honor Tower, observation deck")
+	else:
+		teleport.rpc_id(id, Vector3(xz.x, 0, xz.y))
+		note.rpc_id(id, "Fast travel: %d, %d" % [xz.x, xz.y])
 
 func _travel_menu():
 	travel.visible = not travel.visible
@@ -505,6 +721,9 @@ func _travel_menu():
 # --- debug free-fly camera (F1, debug builds) ----------------------------------------------
 
 func _unhandled_input(e):
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F2 and OS.is_debug_build() and content:
+		hour = fmod(hour + 1.0, 24.0)  # debug: advance the clock an hour, NPCs move to their new slots
+		msg = "Hour %.1f" % hour
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F1 and OS.is_debug_build() and hud:
 		if freecam:
 			freecam.queue_free()
@@ -568,6 +787,7 @@ func _physics_process(dt):
 		if t.next == 0:
 			t.t0 = now
 			_notify(id, "Time trial started! Checkpoint 1/3")
+			_net("race_started", id, "time trial")
 		elif t.next < 2:
 			_notify(id, "Checkpoint %d/3  %.1fs" % [t.next + 1, now - t.t0])
 		t.next += 1
@@ -576,6 +796,7 @@ func _physics_process(dt):
 			var award := clampi(int(400 - secs * 2), 50, 400)
 			econ[id].bucks += award
 			set_save.rpc_id(id, econ[id], "Finished in %.1fs: +%d Rabbit Bucks" % [secs, award])
+			_net("race_finished", id, "time trial")
 			t.next = 0
 		trial[id] = t
 
@@ -603,6 +824,12 @@ func _hud():
 		b.text = "%s  %d" % [item, PRICES[item]]
 		b.pressed.connect(func(): buy.rpc_id(1, item))
 		shop.add_child(b)
+	for o in PLAYER.OUTFITS:  # Cafe wardrobe
+		var b := Button.new()
+		b.name = "wear_" + o
+		b.text = "Wear: " + o
+		b.pressed.connect(func(): wear.rpc_id(1, o))
+		shop.add_child(b)
 	ui.add_child(shop)
 	travel = VBoxContainer.new()
 	travel.position = Vector2(480, 200)
@@ -617,6 +844,24 @@ func _hud():
 	close.pressed.connect(func(): travel.visible = false)
 	travel.add_child(close)
 	ui.add_child(travel)
+	for b in ["stamina", "fuel"]:
+		bars[b] = ProgressBar.new()
+		bars[b].max_value = 1.0
+		bars[b].show_percentage = false
+		bars[b].custom_minimum_size = Vector2(200, 12)
+		bars[b].position = Vector2(16, 96 if b == "stamina" else 112)
+		bars[b].modulate = Color("#E8C547") if b == "stamina" else Color("#5FB3E0")
+		ui.add_child(bars[b])
+	map = MAP.new()
+	map.visible = false
+	var hm = get_node("World").terrain.meta
+	map.setup(wj, Rect2(hm.top_left_x_m, hm.top_left_z_m, hm.cols * hm.px_m, hm.rows * hm.px_m),
+		JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")).reduce(func(d, l): d[l.id] = l; return d, {}),
+		get_node("World").elevators.map(func(e): return ["Honor Tower (top)", Vector2(e[1].x, e[1].z)]) +
+		([["Fluor Field (Main St gate)", Vector2(anchor("fluor_field", "main_st_gate", Vector3.ZERO).x, anchor("fluor_field", "main_st_gate", Vector3.ZERO).z)]] if get_node("World").anchors.get("fluor_field", {}).has("main_st_gate") else []),
+		content.places if content else {}, func(n): return content != null and ("park:" + n) in save.get("found", []))
+	map.travel.connect(func(xz): map_travel.rpc_id(1, xz); map.visible = false)
+	ui.add_child(map)
 	var pm := MeshInstance3D.new()  # waiting trishaw passenger
 	pm.mesh = CapsuleMesh.new()
 	pm.position = passenger + Vector3.UP
@@ -642,6 +887,15 @@ func _hud():
 		ph.button_down.connect(func(): Input.action_press("use"))
 		ph.button_up.connect(func(): Input.action_release("use"))
 		ui.add_child(ph)
+		for t in [["Sprint", "sprint", Vector2(-300, -300)], ["Jump", "jump", Vector2(-160, -300)], ["Map", "map", Vector2(-160, -440)]]:
+			var tb := Button.new()
+			tb.text = t[0]
+			tb.custom_minimum_size = Vector2(120, 120)
+			tb.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+			tb.position += t[2]
+			tb.button_down.connect(func(): Input.action_press(t[1]))
+			tb.button_up.connect(func(): Input.action_release(t[1]))
+			ui.add_child(tb)
 		var stick := Stick.new()
 		stick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 		stick.position += Vector2(40, -260)
@@ -667,17 +921,46 @@ func _process(_dt: float):
 		return
 	var p := me()
 	var extra := ""
-	if p and Input.is_action_just_pressed("use"):
+	var world := get_node("World")
+	var cam: Camera3D = p.cam if p and p.cam else (menus.title_cam if menus.title_cam else null)
+	world.apply_night(env.night, cam.global_position if cam else (p.global_position if p else lm.liberty_bridge))
+	_save_t += _dt
+	if _save_t > 30.0 and p:
+		_save_t = 0.0
+		save_time()
+	if Input.is_action_just_pressed("pause"):
+		menus.toggle_pause()
+	hud.get_parent().visible = p != null and menus.title_ui == null
+	if Input.is_action_just_pressed("map"):
+		map.visible = not map.visible
+	if p and Input.is_action_just_pressed("use") and _plane_use(p):
+		pass
+	elif p and Input.is_action_just_pressed("use") and has_node("/root/Crowd") and get_node("/root/Crowd").use(p):
+		pass  # trolley / Bike Taxi (crowd/)
+	elif p and Input.is_action_just_pressed("use") and content and content.use(p):
+		pass
+	elif p and Input.is_action_just_pressed("use"):
 		if near_statue(p.global_position) != "" or _flat(p.global_position, passenger) < 4.0:
 			use_action.rpc_id(1)
 		elif near_travel_point(p.global_position):
 			_travel_menu()
+		elif content:
+			content.tree_use(p)
 	if p and near_statue(p.global_position) != "" and "photo:" + near_statue(p.global_position) not in save.get("found", []):
 		extra = "\nPhoto op! Press F / X / Use"
 	elif p and _flat(p.global_position, passenger) < 4.0:
 		extra = "\nPassenger waiting: F to pick up (trishaw only)"
 	elif p and near_travel_point(p.global_position):
 		extra = "\nF: fast travel"
+	elif p and p.mode != "plane" and planes.any(func(pl): return pl.visible and _flat(pl.global_position, p.global_position) < PLANE_RADIUS):
+		extra = "\nF: fly the plane"
+	if p and p.mode == "plane":
+		extra += "\nPlane: %d km/h  throttle %d%%  alt %d m  gear %s" % [p.speed * 3.6, p.thr * 100, p.global_position.y - ground(Vector2(p.global_position.x, p.global_position.z)).y, "down" if p.gear_down else "up"]
+	bars.stamina.visible = p != null and p.mode == "walk"
+	bars.fuel.visible = p != null and p.mode == "jetpack"
+	if p:
+		bars.stamina.value = p.stamina
+		bars.fuel.value = p.fuel
 	arrow.visible = p != null and target != null
 	if arrow.visible:
 		var local: Vector3 = p.global_transform.basis.inverse() * (target - p.global_position)

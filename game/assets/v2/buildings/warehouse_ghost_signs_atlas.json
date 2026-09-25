@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "atlas": "warehouse_ghost_signs_atlas.png",
+  "size_px": [
+    2048,
+    2048
+  ],
+  "grid": [
+    2,
+    4
+  ],
+  "cell_uv_size": [
+    0.5,
+    0.25
+  ],
+  "uv_origin": "top-left glTF/Godot",
+  "selection": "UV_selected = UV_default + selected.uv_offset - default.uv_offset; mesh default cell0, padded by 2px on each edge.",
+  "original_art": true,
+  "cells": [
+    {
+      "id": 0,
+      "uv_offset": [
+        0.0,
+        0.0
+      ],
+      "uv_scale": [
+        0.5,
+        0.25
+      ],
+      "label": "REEDY TEXTILE WORKS",
+      "fictional": true
+    },
+    {
+      "id": 1,
+      "uv_offset": [
+        0.5,
+        0.0
+      ],
+      "uv_scale": [
+        0.5,
+        0.25
+      ],
+      "label": "WEST END STORAGE",
+      "fictional": true
+    },
+    {
+      "id": 2,
+      "uv_offset": [
+        0.0,
+        0.25
+      ],
+      "uv_scale": [
+        0.5,
+        0.25
+      ],
+      "label": "PIEDMONT COTTON",
+      "fictional": true
+    },
+    {
+      "id": 3,
+      "uv_offset": [
+        0.5,
+        0.25
+      ],
+      "uv_scale": [
+        0.5,
+        0.25
+      ],
+      "label": "RIVER CITY SUPPLY",
+      "fictional": true
+    },
+    {
+      "id": 4,
+      "uv_offset": [
+        0.0,
+        0.5
+      ],
+      "uv_scale": [
+        0.5,
+        0.25
+      ],
+      "label": "VILLAGE MACHINE CO.",
+      "fictional": true
+    },
+    {
+      "id": 5,
+      "uv_offset": [
+        0.5,
+        0.5
+      ],
+      "uv_scale": [
+        0.5,
+        0.25
+      ],
+      "label": "RAILSIDE WAREHOUSE",
+      "fictional": true
+    },
+    {
+      "id": 6,
+      "uv_offset": [
+        0.0,
+        0.75
+      ],
+      "uv_scale": [
+        0.5,
+        0.25
+      ],
+      "label": "CAROLINA FEED & SEED",
+      "fictional": true
+    },
+    {
+      "id": 7,
+      "uv_offset": [
+        0.5,
+        0.75
+      ],
+      "uv_scale": [
+        0.5,
+        0.25
+      ],
+      "label": "SWAMP RABBIT WORKS",
+      "fictional": true
+    }
+  ]
+}

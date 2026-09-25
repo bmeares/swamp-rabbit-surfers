@@ -1,0 +1,783 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "up": "Y",
+  "front": "-Z",
+  "snap_grid_m": 1,
+  "origin": "main footprint centre at ground",
+  "modules": [
+    {
+      "name": "mill_wing_12m",
+      "path": "game/assets/v2/buildings/mill_wing_12m.glb",
+      "sha256": "7b263e077e58490e572955d9cb0dc402469acee10fdde8738da69e5a8666116c",
+      "triangles": 13592,
+      "footprint_m": [
+        12,
+        12
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -6.210000038146973,
+          0.0,
+          -6.34499979019165
+        ],
+        [
+          6.210000038146973,
+          8.039999961853027,
+          6.34499979019165
+        ]
+      ],
+      "collision_bounds_godot_m": {
+        "roof-colonly": [
+          [
+            -6.0,
+            6.0,
+            -6.0
+          ],
+          [
+            6.0,
+            8.0,
+            6.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -6.0,
+            0.0,
+            -6.0
+          ],
+          [
+            6.0,
+            6.0,
+            6.0
+          ]
+        ]
+      },
+      "markers_godot_m": {
+        "entrance": [
+          6.5,
+          0,
+          0
+        ],
+        "light": [
+          6.320000171661377,
+          3.5999999046325684,
+          0
+        ],
+        "snap_left": [
+          -6,
+          0,
+          0
+        ],
+        "snap_right": [
+          6,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "albedo": "game/assets/v2/buildings/mill_brick_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/mill_brick_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/mill_brick_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/mill_brick_atlas_emissive.png"
+      },
+      "metadata": {
+        "snap_grid_m": 1,
+        "origin": "footprint centre at ground",
+        "texture_stem": "mill_brick_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          12,
+          12
+        ],
+        "wall_height_m": 6,
+        "roof_height_m": 8.04,
+        "sawtooth_pitch_m": 4,
+        "collision": "Separate closed wall shell and closed sawtooth roof prisms; no interior.",
+        "emission": "Northlight/window panes and end-door fixture; light marker."
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/mill_wing_12m_lod1.glb",
+        "sha256": "7a7f2d21bfca8a5bd33e6e6d614d3214eb1d1c80dcd1c92b4272ba98690cdc84",
+        "triangles": 3000,
+        "visual_bounds_godot_m": [
+          [
+            -6.208856582641602,
+            0.0,
+            -6.34499979019165
+          ],
+          [
+            6.208856582641602,
+            8.03600025177002,
+            6.34499979019165
+          ]
+        ]
+      }
+    },
+    {
+      "name": "mill_wing_24m",
+      "path": "game/assets/v2/buildings/mill_wing_24m.glb",
+      "sha256": "abcbda2482444f2304d1ffa9747702a245a70768c4ac8de04e848b20285152b3",
+      "triangles": 26172,
+      "footprint_m": [
+        24,
+        12
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -12.210000038146973,
+          0.0,
+          -6.34499979019165
+        ],
+        [
+          12.210000038146973,
+          8.039999961853027,
+          6.34499979019165
+        ]
+      ],
+      "collision_bounds_godot_m": {
+        "roof-colonly": [
+          [
+            -12.0,
+            6.0,
+            -6.0
+          ],
+          [
+            12.0,
+            8.0,
+            6.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -12.0,
+            0.0,
+            -6.0
+          ],
+          [
+            12.0,
+            6.0,
+            6.0
+          ]
+        ]
+      },
+      "markers_godot_m": {
+        "entrance": [
+          12.5,
+          0,
+          0
+        ],
+        "light": [
+          12.319999694824219,
+          3.5999999046325684,
+          0
+        ],
+        "snap_left": [
+          -12,
+          0,
+          0
+        ],
+        "snap_right": [
+          12,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "albedo": "game/assets/v2/buildings/mill_brick_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/mill_brick_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/mill_brick_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/mill_brick_atlas_emissive.png"
+      },
+      "metadata": {
+        "snap_grid_m": 1,
+        "origin": "footprint centre at ground",
+        "texture_stem": "mill_brick_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          24,
+          12
+        ],
+        "wall_height_m": 6,
+        "roof_height_m": 8.04,
+        "sawtooth_pitch_m": 4,
+        "collision": "Separate closed wall shell and closed sawtooth roof prisms; no interior.",
+        "emission": "Northlight/window panes and end-door fixture; light marker."
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/mill_wing_24m_lod1.glb",
+        "sha256": "e1f19c6d75b451be4ffbed92e704d572252a70e6ee441e358b79edb155bdc32c",
+        "triangles": 3000,
+        "visual_bounds_godot_m": [
+          [
+            -12.201444625854492,
+            0.0,
+            -6.34499979019165
+          ],
+          [
+            12.201444625854492,
+            8.03600025177002,
+            6.34499979019165
+          ]
+        ]
+      }
+    },
+    {
+      "name": "mill_water_tower",
+      "path": "game/assets/v2/buildings/mill_water_tower.glb",
+      "sha256": "b39dcaef9c64515ccf1862eb725fb92ade3e70278630146c8f0f61b6b2ce56a3",
+      "triangles": 20736,
+      "footprint_m": [
+        7.1,
+        7.84
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -3.555000066757202,
+          0.0,
+          -3.9355885982513428
+        ],
+        [
+          3.555000066757202,
+          18.739999771118164,
+          3.5516505241394043
+        ]
+      ],
+      "collision_bounds_godot_m": {
+        "structure-colonly": [
+          [
+            -3.5,
+            -0.013123681768774986,
+            -3.5
+          ],
+          [
+            3.5,
+            18.299999237060547,
+            3.5
+          ]
+        ]
+      },
+      "markers_godot_m": {
+        "ladder_base": [
+          0,
+          0,
+          -3.799999952316284
+        ],
+        "light": [
+          0,
+          18.68000030517578,
+          0
+        ]
+      },
+      "textures": {
+        "albedo": "game/assets/v2/buildings/mill_metal_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/mill_metal_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/mill_metal_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/mill_metal_atlas_emissive.png"
+      },
+      "metadata": {
+        "snap_grid_m": 1,
+        "origin": "footprint centre at ground",
+        "texture_stem": "mill_metal_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          7.1,
+          7.84
+        ],
+        "height_m": 18.74,
+        "collision": "Tank/roof and four separate leg solids in one structure mesh; ladder/catwalk visual.",
+        "emission": "Small mast fixture at light marker; no lit steel."
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/mill_water_tower_lod1.glb",
+        "sha256": "203078798d9c3bb39ba300a8d280f43061113031941e91e1ebaa718f3b51ea6a",
+        "triangles": 1524,
+        "visual_bounds_godot_m": [
+          [
+            -3.555000066757202,
+            0.0,
+            -3.9355885982513428
+          ],
+          [
+            3.5513839721679688,
+            18.739999771118164,
+            3.5513839721679688
+          ]
+        ]
+      }
+    },
+    {
+      "name": "mill_smokestack",
+      "path": "game/assets/v2/buildings/mill_smokestack.glb",
+      "sha256": "cd7c32a7e6309c5e83810cf21131cab63f3b1685139eedc8df542ba4345a228a",
+      "triangles": 21244,
+      "footprint_m": [
+        4,
+        4
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -2.075000047683716,
+          0.0,
+          -2.075000047683716
+        ],
+        [
+          2.075000047683716,
+          28.0,
+          2.075000047683716
+        ]
+      ],
+      "collision_bounds_godot_m": {
+        "structure-colonly": [
+          [
+            -2.0,
+            0.0,
+            -2.0
+          ],
+          [
+            2.0,
+            28.0,
+            2.0
+          ]
+        ]
+      },
+      "markers_godot_m": {
+        "base": [
+          0,
+          0,
+          -2.299999952316284
+        ]
+      },
+      "textures": {
+        "albedo": "game/assets/v2/buildings/mill_brick_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/mill_brick_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/mill_brick_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/mill_brick_atlas_emissive.png"
+      },
+      "metadata": {
+        "snap_grid_m": 1,
+        "origin": "footprint centre at ground",
+        "texture_stem": "mill_brick_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          4,
+          4
+        ],
+        "height_m": 28,
+        "collision": "Closed base and tapered solid shaft; flue is visual only.",
+        "emission": "Dedicated compatible emissive atlas; masonry has zero emission."
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/mill_smokestack_lod1.glb",
+        "sha256": "5af0487ea825c61152abc023fed71d2d19846594736a64050ea91a776933c4d6",
+        "triangles": 1668,
+        "visual_bounds_godot_m": [
+          [
+            -2.075000047683716,
+            0.0,
+            -2.075000047683716
+          ],
+          [
+            2.075000047683716,
+            28.0,
+            2.075000047683716
+          ]
+        ]
+      }
+    },
+    {
+      "name": "mill_main_3f",
+      "path": "game/assets/v2/buildings/mill_main_3f.glb",
+      "sha256": "0e029381004a36ab982a0383d9b5e2319cca4a3d8c27d569a56b4f60c1bc0e6c",
+      "triangles": 23608,
+      "footprint_m": [
+        24,
+        16
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -12.395000457763672,
+          0.0,
+          -8.769999504089355
+        ],
+        [
+          12.395000457763672,
+          15.369999885559082,
+          8.395000457763672
+        ]
+      ],
+      "collision_bounds_godot_m": {
+        "roof-colonly": [
+          [
+            -12.0,
+            12.600000381469727,
+            -8.0
+          ],
+          [
+            12.0,
+            15.369999885559082,
+            8.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -12.0,
+            0.0,
+            -8.0
+          ],
+          [
+            12.0,
+            12.600000381469727,
+            8.0
+          ]
+        ]
+      },
+      "markers_godot_m": {
+        "corner_left_front": [
+          -12,
+          0,
+          -8
+        ],
+        "corner_left_rear": [
+          -12,
+          0,
+          8
+        ],
+        "corner_right_front": [
+          12,
+          0,
+          -8
+        ],
+        "corner_right_rear": [
+          12,
+          0,
+          8
+        ],
+        "entrance": [
+          -6,
+          0,
+          -8.649999618530273
+        ],
+        "light": [
+          -6,
+          3.799999952316284,
+          -8.699999809265137
+        ],
+        "light_right": [
+          6,
+          3.799999952316284,
+          -8.699999809265137
+        ],
+        "snap_left": [
+          -12,
+          0,
+          0
+        ],
+        "snap_right": [
+          12,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "albedo": "game/assets/v2/buildings/mill_brick_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/mill_brick_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/mill_brick_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/mill_brick_atlas_emissive.png"
+      },
+      "metadata": {
+        "snap_grid_m": 1,
+        "origin": "footprint centre at ground",
+        "texture_stem": "mill_brick_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          24,
+          16
+        ],
+        "total_floors": 3,
+        "storey_height_m": 4.2,
+        "wall_height_m": 12.600000000000001,
+        "roof_height_m": 15.370000000000001,
+        "collision": "Closed main shell plus closed low-pitch roof/monitor solids; no interior.",
+        "emission": "Window and monitor panes plus two entrance fixtures; named light markers.",
+        "snap": "X ends at +/-12m; four corner anchors at X+/-12 and GodotZ+/-8."
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/mill_main_3f_lod1.glb",
+        "sha256": "add13e24696fa6b33ab300fa99f8d3fe0278ae1737a0422698af9826e39c48e2",
+        "triangles": 4000,
+        "visual_bounds_godot_m": [
+          [
+            -12.395000457763672,
+            0.0,
+            -8.660228729248047
+          ],
+          [
+            12.395000457763672,
+            15.369999885559082,
+            8.395000457763672
+          ]
+        ]
+      }
+    },
+    {
+      "name": "mill_main_4f",
+      "path": "game/assets/v2/buildings/mill_main_4f.glb",
+      "sha256": "faaa6ec00693873348caa07153f3222c4fb714c22f60186ac6d334cca1786099",
+      "triangles": 29356,
+      "footprint_m": [
+        24,
+        16
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -12.395000457763672,
+          0.0,
+          -8.769999504089355
+        ],
+        [
+          12.395000457763672,
+          19.56999969482422,
+          8.395000457763672
+        ]
+      ],
+      "collision_bounds_godot_m": {
+        "roof-colonly": [
+          [
+            -12.0,
+            16.799999237060547,
+            -8.0
+          ],
+          [
+            12.0,
+            19.56999969482422,
+            8.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -12.0,
+            0.0,
+            -8.0
+          ],
+          [
+            12.0,
+            16.799999237060547,
+            8.0
+          ]
+        ]
+      },
+      "markers_godot_m": {
+        "corner_left_front": [
+          -12,
+          0,
+          -8
+        ],
+        "corner_left_rear": [
+          -12,
+          0,
+          8
+        ],
+        "corner_right_front": [
+          12,
+          0,
+          -8
+        ],
+        "corner_right_rear": [
+          12,
+          0,
+          8
+        ],
+        "entrance": [
+          -6,
+          0,
+          -8.649999618530273
+        ],
+        "light": [
+          -6,
+          3.799999952316284,
+          -8.699999809265137
+        ],
+        "light_right": [
+          6,
+          3.799999952316284,
+          -8.699999809265137
+        ],
+        "snap_left": [
+          -12,
+          0,
+          0
+        ],
+        "snap_right": [
+          12,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "albedo": "game/assets/v2/buildings/mill_brick_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/mill_brick_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/mill_brick_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/mill_brick_atlas_emissive.png"
+      },
+      "metadata": {
+        "snap_grid_m": 1,
+        "origin": "footprint centre at ground",
+        "texture_stem": "mill_brick_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          24,
+          16
+        ],
+        "total_floors": 4,
+        "storey_height_m": 4.2,
+        "wall_height_m": 16.8,
+        "roof_height_m": 19.57,
+        "collision": "Closed main shell plus closed low-pitch roof/monitor solids; no interior.",
+        "emission": "Window and monitor panes plus two entrance fixtures; named light markers.",
+        "snap": "X ends at +/-12m; four corner anchors at X+/-12 and GodotZ+/-8."
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/mill_main_4f_lod1.glb",
+        "sha256": "b92180cdb1a51011a217139a5308bf299e11ac22ce1f10759f4f78ee8ae95876",
+        "triangles": 4000,
+        "visual_bounds_godot_m": [
+          [
+            -12.395000457763672,
+            0.0,
+            -8.660228729248047
+          ],
+          [
+            12.395000457763672,
+            19.56999969482422,
+            8.395000457763672
+          ]
+        ]
+      }
+    },
+    {
+      "name": "mill_tower",
+      "path": "game/assets/v2/buildings/mill_tower.glb",
+      "sha256": "dc94917c558f2f3590a3fd640037a0a4e16125adc7f22ee6727ec166fa8362ca",
+      "triangles": 17258,
+      "footprint_m": [
+        6,
+        6
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -3.5850000381469727,
+          0.0,
+          -3.5850000381469727
+        ],
+        [
+          3.5850000381469727,
+          26.75,
+          3.5850000381469727
+        ]
+      ],
+      "collision_bounds_godot_m": {
+        "roof-colonly": [
+          [
+            -3.549999952316284,
+            21.280000686645508,
+            -3.549999952316284
+          ],
+          [
+            3.549999952316284,
+            26.079999923706055,
+            3.549999952316284
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -3.0,
+            0.0,
+            -3.0
+          ],
+          [
+            3.0,
+            21.0,
+            3.0
+          ]
+        ]
+      },
+      "markers_godot_m": {
+        "corner_left_front": [
+          -3,
+          0,
+          -3
+        ],
+        "corner_left_rear": [
+          -3,
+          0,
+          3
+        ],
+        "corner_right_front": [
+          3,
+          0,
+          -3
+        ],
+        "corner_right_rear": [
+          3,
+          0,
+          3
+        ],
+        "entrance": [
+          0,
+          0,
+          -3.6500000953674316
+        ],
+        "light": [
+          0,
+          3.1500000953674316,
+          -3.450000047683716
+        ]
+      },
+      "textures": {
+        "albedo": "game/assets/v2/buildings/mill_brick_atlas_albedo.png",
+        "normal": "game/assets/v2/buildings/mill_brick_atlas_normal.png",
+        "orm": "game/assets/v2/buildings/mill_brick_atlas_orm.png",
+        "emissive": "game/assets/v2/buildings/mill_brick_atlas_emissive.png"
+      },
+      "metadata": {
+        "snap_grid_m": 1,
+        "origin": "footprint centre at ground",
+        "texture_stem": "mill_brick_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          6,
+          6
+        ],
+        "total_floors": 5,
+        "storey_height_m": 4.2,
+        "wall_height_m": 21,
+        "roof_height_m": 26.75,
+        "roof_cap_height_m": 4.8,
+        "revision": "c",
+        "collision": "Closed stair-tower shell unchanged; closed taller pyramidal roof; no accessible stairs/interior.",
+        "emission": "Arched stair-window panes and entrance fixture.",
+        "clock": "Static decorative clock hands, no time animation.",
+        "snap": "Four corner markers X/GodotZ +/-3; align a tower corner with the selected main corner."
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/mill_tower_lod1.glb",
+        "sha256": "51619d9fc90beab9c64726ac71f08113e721e37420163c199b4b50a9dcc80f67",
+        "triangles": 2500,
+        "visual_bounds_godot_m": [
+          [
+            -3.569999933242798,
+            0.0,
+            -3.569999933242798
+          ],
+          [
+            3.569999933242798,
+            26.661046981811523,
+            3.569999933242798
+          ]
+        ]
+      }
+    }
+  ],
+  "lod1_note": "Static shell simplification; same pivots and marker/collider records. Engine may use LOD0 colliders. Storefront sign and awning geometry/material/UVs remain exact."
+}

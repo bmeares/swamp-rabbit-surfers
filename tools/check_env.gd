@@ -1,0 +1,68 @@
+# Sky and time: golden_hour.tres loads; sun elevation at 06:00 / 12:00 / 18:30 / 23:00 (fall), winter noon
+# lower than summer noon; one game day ~1200 real s with the evening golden hour + dusk ~300 s and night
+# ~240 s; stars only once the sun is below -6 deg; moon light on at night only; night sky shader swapped
+# in after dark; Low (and mobile) drop SDFGI/SSR/volumetric fog; LOD threshold per quality; settings
+# round trip; env state round trip.
+# Run: godot --headless --path game -s ../tools/check_env.gd
+extends SceneTree
+
+func _initialize():
+	var bad := 0
+	var res: Environment = load("res://world/golden_hour.tres")
+	print("golden_hour.tres loaded=%s sky=%s tonemap=%d renderer=%s" % [res != null, res.sky.sky_material.get_class() if res else "-", res.tonemap_mode if res else -1, RenderingServer.get_current_rendering_method()])
+	bad += int(res == null or not res.sky.sky_material is PhysicalSkyMaterial or res.tonemap_mode not in [Environment.TONE_MAPPER_ACES, Environment.TONE_MAPPER_AGX])
+	var env: Node3D = load("res://world/env.gd").new()
+	root.add_child(env)
+	var want := {6.0: [-30.0, -5.0], 12.0: [40.0, 55.0], 18.5: [2.0, 12.0], 23.0: [-60.0, -20.0]}
+	for h in want:
+		env.set_hour(h)
+		var e: float = env.sun_elevation()
+		var stars: float = env.stars_alpha()
+		var sky: String = env.world_env.environment.sky.sky_material.get_class()
+		print("%05.2f sun elev=%6.1f az=%5.1f stars=%.2f moon_light=%s (%.3f) night=%.2f sky=%s" % [h, e, env.solar(h).y, stars, env.moon.visible, env.moon.light_energy, env.night, sky])
+		bad += int(e < want[h][0] or e > want[h][1] or (stars > 0.0) != (e < -6.0) or env.moon.visible != (e < -2.0))
+	bad += int(not env.moon.visible or env.moon.light_energy <= 0.0)  # still 23:00
+	var md: MeshInstance3D = env.moon_disk
+	print("moon disk: mesh=%s visible at 23:00=%s phase=%.2f; star panorama in the night sky=%s" % [md.mesh != null, md.visible, md.material_override.get_shader_parameter("phase") if md.mesh else -1.0, env.night_sky.get_shader_parameter("use_tex")])
+	bad += int(ResourceLoader.exists("res://assets/v2/sky/moon.glb") and (md.mesh == null or not md.visible)) + int(ResourceLoader.exists("res://assets/v2/sky/stars.png") and not env.night_sky.get_shader_parameter("use_tex"))
+	env.set_season("summer")
+	var su: float = env.solar(13.45).x
+	env.set_season("winter")
+	var wi: float = env.solar(12.45).x
+	print("noon elevation summer=%.1f winter=%.1f" % [su, wi])
+	bad += int(wi >= su - 30.0)
+	env.set_season("fall")
+	var total := 0.0
+	var dusk := 0.0
+	var nite := 0.0
+	for i in 2400:
+		var h := i * 0.01
+		var s: float = env.secs_per_hour(h) * 0.01
+		total += s
+		if env.band(h) == "dusk": dusk += s
+		if env.band(h) == "night": nite += s
+	print("real seconds per game day=%.0f evening golden hour+dusk (15..-2 deg)=%.0f night=%.0f" % [total, dusk, nite])
+	bad += int(absf(total - 1200) > 30 or absf(dusk - 300) > 15 or absf(nite - 240) > 15)
+	for c in [["Low", "forward_plus"], ["Medium", "forward_plus"], ["High", "forward_plus"], ["Ultra", "forward_plus"], ["Ultra", "mobile"]]:
+		env.apply(c[0], c[1])
+		var e: Environment = env.world_env.environment
+		var heavy := [e.sdfgi_enabled, e.ssr_enabled, e.volumetric_fog_enabled]
+		print("%-6s %-12s sdfgi=%s ssr=%s volfog=%s ssao=%s glow=%s dof=%s lod_px=%.0f" % [c[0], c[1], heavy[0], heavy[1], heavy[2], e.ssao_enabled, e.glow_enabled, env.world_env.camera_attributes.dof_blur_far_enabled, env.lod_px])
+		bad += int((c[0] == "Low" or c[1] == "mobile") != (heavy == [false, false, false]))
+		bad += int(env.lod_px != (8.0 if c[0] == "Low" or c[1] == "mobile" else {"Medium": 6.0, "High": 4.0, "Ultra": 2.0}[c[0]]))
+	var old := FileAccess.get_file_as_string(env.SETTINGS) if FileAccess.file_exists(env.SETTINGS) else ""
+	env.save_quality("Low")
+	var back: String = env.load_quality()
+	if old: FileAccess.open(env.SETTINGS, FileAccess.WRITE).store_string(old)
+	else: DirAccess.remove_absolute(env.SETTINGS)
+	env.set_season("winter")
+	env.set_hour(7.25)
+	env.frozen = true
+	var st = JSON.parse_string(JSON.stringify(env.state()))
+	var env2: Node3D = load("res://world/env.gd").new()
+	env2.load_state(st)
+	print("settings.json round trip: %s; state round trip %s -> season=%s hour=%.2f frozen=%s" % [back, st, env2.season, env2.hour, env2.frozen])
+	bad += int(back != "Low" or env2.season != "winter" or absf(env2.hour - 7.25) > 0.01 or not env2.frozen)
+	env2.free()
+	print("PASS" if bad == 0 else "FAIL")
+	quit(bad)

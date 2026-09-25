@@ -1,0 +1,61 @@
+{
+  "source_glb": "game/assets/v2/foliage/red_maple_young_winter.glb",
+  "tree_height_m": 6.079999923706055,
+  "frame_width_m": 7.6379706728499075,
+  "frame_height_m": 15.275941345699815,
+  "center_height_m": 3.0399999618530273,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "red_maple_young_winter_impostor.png",
+      "sha256": "ee2af4c03b6d196c44315e33b128566244e4d6e2407f110f4bbd0d0e63bfcf5b",
+      "capture_source": "red_maple_young_winter",
+      "byte_shared": false
+    },
+    "normal": {
+      "file": "red_maple_young_winter_impostor_normal.png",
+      "sha256": "77d0eca5a992ffec1d9cfddddf46cf42511cc720cb5631dfabeead7cab134044",
+      "capture_source": "red_maple_young_winter",
+      "byte_shared": false
+    }
+  },
+  "season": "winter",
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; linear/non-color. Rotate by instance transform and normalize.",
+  "quad_center_local": [
+    0,
+    3.0399999618530273,
+    0
+  ],
+  "root_pixel_y": [
+    357.89093720937205,
+    344.2401400387213
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2, top-left image origin. Clamp frame interior.",
+  "runtime": "Alpha scissor .5, neutral seasonal tint (already authored color). Wind on near/LOD1 geometry only."
+}

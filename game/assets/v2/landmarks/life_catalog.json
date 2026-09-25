@@ -1,0 +1,521 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "up": "Y",
+  "front": "-Z",
+  "modules": [
+    {
+      "name": "srt_truss_bridge_30m",
+      "path": "game/assets/v2/landmarks/srt_truss_bridge_30m.glb",
+      "sha256": "3476815595e7804b0bf66622c36e5b81fa266f3c3af97224399d011206af107c",
+      "triangles": 18940,
+      "visual_bounds_godot_m": [
+        [
+          -15.229999542236328,
+          0.0,
+          -2.305000066757202
+        ],
+        [
+          15.229999542236328,
+          3.700000047683716,
+          2.305000066757202
+        ]
+      ],
+      "markers_godot_m": {
+        "end": [
+          15,
+          0.20000000298023224,
+          0
+        ],
+        "start": [
+          -15,
+          0.20000000298023224,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/landmarks/trail_atlas_albedo.png",
+          "sha256": "d592be544b3c0f96c89b2b07b59aba06a67cd03c7d9f4fcf2bd352c7c0edae2c",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "emissive": {
+          "file": "game/assets/v2/landmarks/trail_atlas_emissive.png",
+          "sha256": "9d4654ff74ed73499551b5e6207bb8eb90132bdda403d22c74ce3992ee006fbf",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/landmarks/trail_atlas_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/landmarks/trail_atlas_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "clear_deck_width_m": 4.2,
+        "collision": "deck-colonly; engine retains safe traversal bounds",
+        "deck_surface_y_m": 0.2,
+        "double_sided": true,
+        "family": "trail features",
+        "lod1_target_triangles": 11000,
+        "reference_accuracy": "Authored game dimensions; not survey or engineering drawings",
+        "representation": "Original SRT-inspired through-truss bridge module; no claim of a specific surveyed bridge",
+        "span_axis": "X",
+        "span_m": 30
+      },
+      "lod1": {
+        "path": "game/assets/v2/landmarks/srt_truss_bridge_30m_lod1.glb",
+        "sha256": "f34162790db2e1b77006aacf8b01d8279d685a3f9b79b3c3aa7370248740bd3f",
+        "triangles": 11000
+      }
+    },
+    {
+      "name": "srt_truss_bridge_60m",
+      "path": "game/assets/v2/landmarks/srt_truss_bridge_60m.glb",
+      "sha256": "964dbfd9c632947c2e7082f0ae1f462458fe3685bc21cd3cb6a2549ad00d3bb6",
+      "triangles": 36172,
+      "visual_bounds_godot_m": [
+        [
+          -30.229999542236328,
+          0.0,
+          -2.305000066757202
+        ],
+        [
+          30.229999542236328,
+          3.700000047683716,
+          2.305000066757202
+        ]
+      ],
+      "markers_godot_m": {
+        "end": [
+          30,
+          0.20000000298023224,
+          0
+        ],
+        "start": [
+          -30,
+          0.20000000298023224,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/landmarks/trail_atlas_albedo.png",
+          "sha256": "d592be544b3c0f96c89b2b07b59aba06a67cd03c7d9f4fcf2bd352c7c0edae2c",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "emissive": {
+          "file": "game/assets/v2/landmarks/trail_atlas_emissive.png",
+          "sha256": "9d4654ff74ed73499551b5e6207bb8eb90132bdda403d22c74ce3992ee006fbf",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/landmarks/trail_atlas_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/landmarks/trail_atlas_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "clear_deck_width_m": 4.2,
+        "collision": "deck-colonly; engine retains safe traversal bounds",
+        "deck_surface_y_m": 0.2,
+        "double_sided": true,
+        "family": "trail features",
+        "lod1_target_triangles": 28000,
+        "reference_accuracy": "Authored game dimensions; not survey or engineering drawings",
+        "representation": "Original SRT-inspired through-truss bridge module; no claim of a specific surveyed bridge",
+        "span_axis": "X",
+        "span_m": 60
+      },
+      "lod1": {
+        "path": "game/assets/v2/landmarks/srt_truss_bridge_60m_lod1.glb",
+        "sha256": "383dbe14599e99581686b3622300dfaa27807ca2589b8985decdf8ddd82a5b7b",
+        "triangles": 28000
+      }
+    },
+    {
+      "name": "springer_street_tunnel",
+      "path": "game/assets/v2/landmarks/springer_street_tunnel.glb",
+      "sha256": "8de037249326c2adfdf16422712af0009b766c74bc35d426d87c3956eb958566",
+      "triangles": 7608,
+      "visual_bounds_godot_m": [
+        [
+          -6.450000286102295,
+          0.0,
+          -20.299999237060547
+        ],
+        [
+          6.450000286102295,
+          4.360000133514404,
+          20.299999237060547
+        ]
+      ],
+      "markers_godot_m": {
+        "entrance_north": [
+          0,
+          0.1599999964237213,
+          -20
+        ],
+        "entrance_south": [
+          0,
+          0.1599999964237213,
+          20
+        ],
+        "light_0": [
+          0,
+          3.200000047683716,
+          18
+        ],
+        "light_4": [
+          0,
+          3.200000047683716,
+          14
+        ],
+        "light_8": [
+          0,
+          3.200000047683716,
+          10
+        ],
+        "light_12": [
+          0,
+          3.200000047683716,
+          6
+        ],
+        "light_16": [
+          0,
+          3.200000047683716,
+          2
+        ],
+        "light_20": [
+          0,
+          3.200000047683716,
+          -2
+        ],
+        "light_24": [
+          0,
+          3.200000047683716,
+          -6
+        ],
+        "light_28": [
+          0,
+          3.200000047683716,
+          -10
+        ],
+        "light_32": [
+          0,
+          3.200000047683716,
+          -14
+        ],
+        "light_36": [
+          0,
+          3.200000047683716,
+          -18
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/landmarks/trail_atlas_albedo.png",
+          "sha256": "d592be544b3c0f96c89b2b07b59aba06a67cd03c7d9f4fcf2bd352c7c0edae2c",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "emissive": {
+          "file": "game/assets/v2/landmarks/trail_atlas_emissive.png",
+          "sha256": "9d4654ff74ed73499551b5e6207bb8eb90132bdda403d22c74ce3992ee006fbf",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "mural_atlas": {
+          "file": "game/assets/v2/landmarks/neighborhood_murals_atlas.png",
+          "sha256": "b4351c23360e991a4585c244d84dd49bbc39dc9c255d200955e439988e94ecdb",
+          "size": [
+            4096,
+            3072
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/landmarks/trail_atlas_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/landmarks/trail_atlas_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "clear_height_m": 3.19,
+        "clear_width_m": 6,
+        "default_appearance": "Plain concrete; optional mural transparent by default",
+        "double_sided": true,
+        "family": "trail features",
+        "length_axis": "Z",
+        "length_m": 40,
+        "lod1_target_triangles": 3500,
+        "modeled": "Interior dimensions, fixture spacing and mural variant are game-authored; no interior survey",
+        "reference": "https://haynie-sirrine.community/content/files/2025/04/2024-Haynie-Sirrine-Neighborhood-Plan.pdf page47 actual top photo only",
+        "reference_accuracy": "Authored game dimensions; not survey or engineering drawings",
+        "reference_confirmed": "Flat concrete lintel, central yellow bollard, green roadside railing; corrected by fable0095",
+        "selectable_meshes": {
+          "mural": {
+            "atlas": "neighborhood_murals_atlas.png",
+            "default_cell": "multiple original cells",
+            "default_hidden": true,
+            "enable": "Set material baseColorFactor alpha to1 for community art variant"
+          }
+        }
+      },
+      "lod1": {
+        "path": "game/assets/v2/landmarks/springer_street_tunnel_lod1.glb",
+        "sha256": "45dee327e00bd50b2bdef26743a0b6f59f3dfcfacb1d66dd099f0f9c82e76df7",
+        "triangles": 3500
+      }
+    },
+    {
+      "name": "adaptive_sports_pavilion",
+      "path": "game/assets/v2/landmarks/adaptive_sports_pavilion.glb",
+      "sha256": "3ab31ce31af3538b32ceadcc05377da05a35bf616f78ebb16eafcd5bc83d0420",
+      "triangles": 4040,
+      "visual_bounds_godot_m": [
+        [
+          -4.5,
+          0.0,
+          -3.450000047683716
+        ],
+        [
+          4.5,
+          4.181079864501953,
+          3.450000047683716
+        ]
+      ],
+      "markers_godot_m": {
+        "accessible_entry": [
+          0,
+          0.20000000298023224,
+          -3.299999952316284
+        ],
+        "light_0": [
+          -2.200000047683716,
+          3.299999952316284,
+          0
+        ],
+        "light_1": [
+          2.200000047683716,
+          3.299999952316284,
+          0
+        ],
+        "trishaw_bay_0": [
+          -2.5,
+          0.20000000298023224,
+          0
+        ],
+        "trishaw_bay_3": [
+          0,
+          0.20000000298023224,
+          0
+        ],
+        "trishaw_bay_5": [
+          2.5,
+          0.20000000298023224,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/landmarks/trail_atlas_albedo.png",
+          "sha256": "d592be544b3c0f96c89b2b07b59aba06a67cd03c7d9f4fcf2bd352c7c0edae2c",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "emissive": {
+          "file": "game/assets/v2/landmarks/trail_atlas_emissive.png",
+          "sha256": "9d4654ff74ed73499551b5e6207bb8eb90132bdda403d22c74ce3992ee006fbf",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/landmarks/trail_atlas_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/landmarks/trail_atlas_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "collision": "Slab and columns, unobstructed wide bays; roof above traversal",
+        "dimensions_m": [
+          9,
+          6.9,
+          4.19
+        ],
+        "double_sided": true,
+        "family": "trail features",
+        "location_context": "Roger C. Peace Adaptive Sports and Wellness Center,157WelbornStSuiteB101,TheCommons",
+        "lod1_target_triangles": 3000,
+        "reference": "https://service.greenvillemed.sc.edu/need/detail/?need_id=1158741",
+        "reference_accuracy": "Authored game dimensions; not survey or engineering drawings",
+        "representation": "Modeled open adaptive-cycling shelter; not a verified replica of the actual Commons facility"
+      },
+      "lod1": {
+        "path": "game/assets/v2/landmarks/adaptive_sports_pavilion_lod1.glb",
+        "sha256": "7e7ee1ef58981026cb16cfcccc8ae7e3aa3c923c70fbfa7584322beacb7a4017",
+        "triangles": 3000
+      }
+    },
+    {
+      "name": "lanneau_norwood_funderburk_house",
+      "path": "game/assets/v2/landmarks/lanneau_norwood_funderburk_house.glb",
+      "sha256": "9c0b4f5b4f33088fab20befde836a00ba09ebdf2503f430bd765a5dcdb8f7b43",
+      "triangles": 126591,
+      "visual_bounds_godot_m": [
+        [
+          -10.555000305175781,
+          0.0,
+          -9.84999942779541
+        ],
+        [
+          9.645000457763672,
+          15.880000114440918,
+          8.074999809265137
+        ]
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0,
+          -9.930000305175781
+        ],
+        "porch": [
+          0,
+          1.0499999523162842,
+          -6.099999904632568
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/landmarks/sigal_music_museum_albedo.png",
+          "sha256": "532606814990593304c5fc5896527ca1e69dd264723739dfa7f2dcbd1499b207",
+          "size": [
+            4096,
+            4096
+          ]
+        },
+        "emissive": {
+          "file": "game/assets/v2/landmarks/sigal_music_museum_emissive.png",
+          "sha256": "ef0d13539ff03533254888c90119a2dc930cf4bed7f66acfb9f1a9f598138150",
+          "size": [
+            4096,
+            4096
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/landmarks/sigal_music_museum_normal.png",
+          "sha256": "748842d955b3837f45f1b3f98fa9c354d58f2dd4b9590e7d11e931a52547543d",
+          "size": [
+            4096,
+            4096
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/landmarks/sigal_music_museum_orm.png",
+          "sha256": "eb3b519cc7a16b4a57ab34932e6c29c3cb75406fc6cbc6e6ece9943713e64015",
+          "size": [
+            4096,
+            4096
+          ]
+        }
+      },
+      "metadata": {
+        "confirmed": "Two-and-a-half-story brick house; projecting corner pavilions; octagonal central tower; arched windows; full-width porch, scroll posts and roof balustrade.",
+        "family": "remaining hero landmarks",
+        "front_godot": "-Z",
+        "lod1_target_triangles": 18000,
+        "modeled": "Approximate exterior dimensions within v1 footprint, 15.88 m maximum modeled finial. Closed exterior, no accessible interior. NPS archive photograph used as shape reference only.",
+        "reference": [
+          "https://npgallery.nps.gov/GetAsset/b9cf77ea-9956-407f-af0f-0065d3502e16",
+          "https://npgallery.nps.gov/GetAsset/1e563204-afce-4298-9dd7-bce5ecc135b9/proxy/lores"
+        ]
+      },
+      "lod1": {
+        "path": "game/assets/v2/landmarks/lanneau_norwood_funderburk_house_lod1.glb",
+        "sha256": "54d1f2e2cb8bff353a72666ae79632b8da0156c9082fc13adfd7cefe388a569e",
+        "triangles": 18000,
+        "visual_bounds_godot_m": [
+          [
+            -10.555000305175781,
+            0.0,
+            -9.84999942779541
+          ],
+          [
+            9.645000457763672,
+            15.880908966064453,
+            8.074999809265137
+          ]
+        ]
+      }
+    }
+  ],
+  "lod1_note": "Static shell simplification; same pivots and marker/collider records. Engine may use LOD0 colliders. Storefront sign and awning geometry/material/UVs remain exact."
+}

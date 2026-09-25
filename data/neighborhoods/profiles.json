@@ -1,0 +1,2046 @@
+{
+ "BRUTONTOWN": {
+  "display_name": "Brutontown",
+  "era": "early-to-mid 20th century",
+  "character": "A historic Black neighborhood north of downtown with modest houses and deep community roots.",
+  "architecture_mix": {
+   "craftsman": 0.3,
+   "shotgun": 0.2,
+   "ranch": 0.3,
+   "cape_cod": 0.2
+  },
+  "lot_setback_m": 6,
+  "typical_lot_width_m": 15,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "loblolly_pine": 0.3,
+    "crepe_myrtle": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "neighborhood churches"
+  ],
+  "church_count_hint": 3,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Brutontown",
+   "Old roots, front porches, and neighbors who wave."
+  ],
+  "resident_lines": [
+   "My grandmother's pound cake recipe is older than this street.",
+   "Church lets out at noon. Plan your ride around it.",
+   "Everybody knows everybody here. That's the point."
+  ],
+  "aka": []
+ },
+ "GREENLINE-SPARTANBURG": {
+  "display_name": "Greenline-Spartanburg",
+  "era": "early-to-mid 20th century",
+  "character": "A historic Black neighborhood east of downtown along Spartanburg Street, close enough to hear Main Street on a quiet night.",
+  "architecture_mix": {
+   "craftsman": 0.3,
+   "shotgun": 0.3,
+   "ranch": 0.2,
+   "cape_cod": 0.2
+  },
+  "lot_setback_m": 5,
+  "typical_lot_width_m": 14,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.3,
+    "loblolly_pine": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "Spartanburg St"
+  ],
+  "church_count_hint": 3,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Greenline-Spartanburg",
+   "A few blocks from downtown, a world of its own."
+  ],
+  "resident_lines": [
+   "Downtown's close, but this is home.",
+   "We watched the skyline grow from this porch.",
+   "Say good morning. It's the rule."
+  ],
+  "aka": []
+ },
+ "SOUTHERNSIDE": {
+  "display_name": "Southernside",
+  "era": "early-to-mid 20th century",
+  "character": "A historic Black neighborhood southwest of downtown, now next door to Unity Park and the Reedy.",
+  "architecture_mix": {
+   "craftsman": 0.3,
+   "shotgun": 0.3,
+   "ranch": 0.2,
+   "cape_cod": 0.2
+  },
+  "lot_setback_m": 5,
+  "typical_lot_width_m": 14,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "red_maple": 0.2,
+    "crepe_myrtle": 0.3,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "unity_park",
+   "unity_park_observation_tower"
+  ],
+  "church_count_hint": 3,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Southernside",
+   "Unity Park is the new neighbor; the churches were here first."
+  ],
+  "resident_lines": [
+   "The park's beautiful. Just remember who lived here before it.",
+   "Kids run to the splash pad every day in July.",
+   "Sunday dinner smells travel a long way on this street."
+  ],
+  "aka": []
+ },
+ "VIOLA STREET": {
+  "display_name": "Viola Street",
+  "era": "mid 20th century",
+  "character": "A small, tight-knit residential pocket of modest single-story houses.",
+  "architecture_mix": {
+   "ranch": 0.4,
+   "cape_cod": 0.3,
+   "craftsman": 0.3
+  },
+  "lot_setback_m": 6,
+  "typical_lot_width_m": 15,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.3,
+    "loblolly_pine": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "medium"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "Viola St"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Viola Street",
+   "Small street, big hearts."
+  ],
+  "resident_lines": [
+   "It's quiet here. We like it that way.",
+   "Slow down, there are kids on bikes.",
+   "My tomatoes beat anything at the market."
+  ],
+  "aka": []
+ },
+ "ARCADIA HILLS": {
+  "display_name": "Arcadia Hills",
+  "era": "mid 20th century",
+  "character": "A residential neighborhood of modest mid-century houses on rolling streets.",
+  "architecture_mix": {
+   "ranch": 0.5,
+   "cape_cod": 0.3,
+   "split_level": 0.2
+  },
+  "lot_setback_m": 8,
+  "typical_lot_width_m": 18,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "loblolly_pine": 0.3,
+    "red_maple": 0.2,
+    "crepe_myrtle": 0.2
+   },
+   "density": "medium",
+   "age": "medium"
+  },
+  "sidewalks": "none",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "neighborhood park"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Arcadia Hills",
+   "Rolling streets and mid-century porches."
+  ],
+  "resident_lines": [
+   "These hills make a good workout on a bike.",
+   "Carport and a porch. That's the dream.",
+   "We've got the best dogwoods in April."
+  ],
+  "aka": []
+ },
+ "NICHOLTOWN": {
+  "display_name": "Nicholtown",
+  "era": "early-to-mid 20th century",
+  "character": "A historic Black neighborhood east of downtown known for its churches and long-standing families.",
+  "architecture_mix": {
+   "craftsman": 0.3,
+   "ranch": 0.3,
+   "shotgun": 0.2,
+   "cape_cod": 0.2
+  },
+  "lot_setback_m": 6,
+  "typical_lot_width_m": 15,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "loblolly_pine": 0.2,
+    "crepe_myrtle": 0.3,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "neighborhood churches",
+   "community center"
+  ],
+  "church_count_hint": 3,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Nicholtown",
+   "Churches on the corners, family on every porch."
+  ],
+  "resident_lines": [
+   "Three generations of my family on this block.",
+   "You'll hear the choir before you see the church.",
+   "Cleveland Park's just over that way."
+  ],
+  "aka": []
+ },
+ "WEST END": {
+  "display_name": "West End",
+  "era": "1880s-1920s commercial district, revived 2000s",
+  "character": "Brick warehouses and storefronts around Field Street and Fluor Field, where downtown meets the ballpark.",
+  "architecture_mix": {
+   "brick_warehouse": 0.5,
+   "storefront": 0.4,
+   "victorian": 0.1
+  },
+  "lot_setback_m": 0,
+  "typical_lot_width_m": 10,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.4,
+    "red_maple": 0.3,
+    "crepe_myrtle": 0.3
+   },
+   "density": "low",
+   "age": "young"
+  },
+  "sidewalks": "both",
+  "lamp": "main_st",
+  "street_trees_in_verge": true,
+  "notable_places": [
+   "fluor_field",
+   "shoeless_joe_statue",
+   "Field St"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering the West End",
+   "Old brick, new life, and a ballpark with a green wall."
+  ],
+  "resident_lines": [
+   "Game night traffic? Take the trail.",
+   "These warehouses have seen a century of Greenville.",
+   "Grab a hot dog before first pitch."
+  ],
+  "aka": []
+ },
+ "HAYNIE-SIRRINE": {
+  "display_name": "Haynie-Sirrine",
+  "era": "early 20th century mill-era",
+  "character": "Small cottages on small lots near Sirrine Stadium, a working-class neighborhood with mill-era bones.",
+  "architecture_mix": {
+   "mill_cottage": 0.5,
+   "shotgun": 0.2,
+   "craftsman": 0.2,
+   "ranch": 0.1
+  },
+  "lot_setback_m": 4,
+  "typical_lot_width_m": 12,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.3,
+    "loblolly_pine": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "sirrine_stadium",
+   "springer_street_tunnel"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Haynie-Sirrine",
+   "Small houses, Friday night lights."
+  ],
+  "resident_lines": [
+   "You can hear the band from Sirrine on game nights.",
+   "These little houses were built for workers.",
+   "The tunnel's a shortcut if you know where to look."
+  ],
+  "aka": []
+ },
+ "GREATER SULLIVAN": {
+  "display_name": "Greater Sullivan",
+  "era": "early-to-mid 20th century",
+  "character": "A west-side residential neighborhood of modest cottages and ranches.",
+  "architecture_mix": {
+   "mill_cottage": 0.3,
+   "craftsman": 0.3,
+   "ranch": 0.3,
+   "shotgun": 0.1
+  },
+  "lot_setback_m": 5,
+  "typical_lot_width_m": 14,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "loblolly_pine": 0.3,
+    "crepe_myrtle": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "Sullivan St"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Greater Sullivan",
+   "West-side streets with front-porch manners."
+  ],
+  "resident_lines": [
+   "Been on this street forty years.",
+   "Watch the potholes after a storm.",
+   "Everybody's got a garden back here."
+  ],
+  "aka": []
+ },
+ "PLEASANT VALLEY": {
+  "display_name": "Pleasant Valley",
+  "era": "mid 20th century",
+  "character": "A south-side residential neighborhood of mid-century ranch houses and yards.",
+  "architecture_mix": {
+   "ranch": 0.6,
+   "cape_cod": 0.2,
+   "split_level": 0.2
+  },
+  "lot_setback_m": 8,
+  "typical_lot_width_m": 18,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "loblolly_pine": 0.3,
+    "crepe_myrtle": 0.2,
+    "red_maple": 0.2
+   },
+   "density": "medium",
+   "age": "medium"
+  },
+  "sidewalks": "none",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "neighborhood churches"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Pleasant Valley",
+   "Ranch houses, big yards, cookouts."
+  ],
+  "resident_lines": [
+   "Every Fourth of July, the whole street cooks out.",
+   "Name says it all.",
+   "Kids still ride bikes till the streetlights come on."
+  ],
+  "aka": []
+ },
+ "STERLING": {
+  "display_name": "Sterling",
+  "era": "early-to-mid 20th century",
+  "character": "A historic Black neighborhood around the original site of Sterling High School.",
+  "architecture_mix": {
+   "craftsman": 0.3,
+   "shotgun": 0.3,
+   "ranch": 0.2,
+   "cape_cod": 0.2
+  },
+  "lot_setback_m": 5,
+  "typical_lot_width_m": 14,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.3,
+    "loblolly_pine": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "Sterling High School site",
+   "community center"
+  ],
+  "church_count_hint": 3,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Sterling",
+   "A neighborhood that remembers its school."
+  ],
+  "resident_lines": [
+   "My uncle went to Sterling High.",
+   "History here isn't in a book. It's on the porch.",
+   "Stop by the community center, they'll feed you."
+  ],
+  "aka": []
+ },
+ "GREEN AVE": {
+  "display_name": "Green Avenue",
+  "era": "early-to-mid 20th century",
+  "character": "A historic Black neighborhood close to downtown with small houses and strong churches.",
+  "architecture_mix": {
+   "craftsman": 0.3,
+   "shotgun": 0.3,
+   "ranch": 0.2,
+   "cape_cod": 0.2
+  },
+  "lot_setback_m": 5,
+  "typical_lot_width_m": 13,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.3,
+    "dogwood": 0.2,
+    "loblolly_pine": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "Green Ave"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Green Avenue",
+   "Close to downtown, closer to each other."
+  ],
+  "resident_lines": [
+   "Downtown's right there, but we're our own place.",
+   "Sunday is for church and fried chicken.",
+   "Mind the kids playing ball."
+  ],
+  "aka": []
+ },
+ "WEST GREENVILLE": {
+  "display_name": "West Greenville",
+  "era": "early 20th century mill-adjacent",
+  "character": "The west side along Pendleton Street, mill-era houses around a revived arts village.",
+  "architecture_mix": {
+   "mill_cottage": 0.4,
+   "craftsman": 0.3,
+   "storefront": 0.2,
+   "shotgun": 0.1
+  },
+  "lot_setback_m": 5,
+  "typical_lot_width_m": 13,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.3,
+    "red_maple": 0.2,
+    "loblolly_pine": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "Pendleton St",
+   "brandon_mill"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering West Greenville",
+   "Mill-era streets with paint on the walls."
+  ],
+  "resident_lines": [
+   "The murals keep changing. The people don't.",
+   "Brandon Mill's just up the road.",
+   "Pendleton gets busy on first Fridays."
+  ],
+  "aka": []
+ },
+ "HAMPTON-PINCKNEY": {
+  "display_name": "Hampton-Pinckney",
+  "era": "1880s-1920s",
+  "character": "Victorians and bungalows under big oaks, one of the city's oldest residential neighborhoods, a short walk from the trail.",
+  "architecture_mix": {
+   "victorian": 0.5,
+   "craftsman": 0.4,
+   "foursquare": 0.1
+  },
+  "lot_setback_m": 7,
+  "typical_lot_width_m": 16,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.6,
+    "southern_magnolia": 0.2,
+    "dogwood": 0.1,
+    "red_maple": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "both",
+  "lamp": "cobra",
+  "street_trees_in_verge": true,
+  "notable_places": [
+   "Hampton Ave",
+   "Swamp Rabbit Trail"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Hampton-Pinckney",
+   "Gingerbread trim and oaks older than the porches."
+  ],
+  "resident_lines": [
+   "That oak dropped a limb on my porch in '09. I forgave it.",
+   "Walk to the trail, walk to Main. Best of both.",
+   "Every house here has a paint color story."
+  ],
+  "aka": []
+ },
+ "NORTH MAIN": {
+  "display_name": "North Main",
+  "era": "1910s-1930s",
+  "character": "1920s bungalows and foursquares under mature oaks, with sidewalks and porch-sitting culture.",
+  "architecture_mix": {
+   "craftsman": 0.5,
+   "foursquare": 0.3,
+   "tudor_cottage": 0.1,
+   "colonial": 0.1
+  },
+  "lot_setback_m": 8,
+  "typical_lot_width_m": 18,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.6,
+    "southern_magnolia": 0.1,
+    "dogwood": 0.2,
+    "red_maple": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "both",
+  "lamp": "cobra",
+  "street_trees_in_verge": true,
+  "notable_places": [
+   "McPherson Park",
+   "N Main St"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering North Main",
+   "Bungalows, big oaks, and a front porch for everyone."
+  ],
+  "resident_lines": [
+   "Leaf season is a contact sport around here.",
+   "McPherson Park has the tiny golf course. Try it.",
+   "We walk to Main for coffee every Sunday."
+  ],
+  "aka": []
+ },
+ "OVERBROOK": {
+  "display_name": "Overbrook",
+  "era": "1920s-1950s",
+  "character": "A residential neighborhood east of downtown with brick houses at the edge of Cleveland Park.",
+  "architecture_mix": {
+   "craftsman": 0.3,
+   "ranch": 0.3,
+   "tudor_cottage": 0.2,
+   "cape_cod": 0.2
+  },
+  "lot_setback_m": 8,
+  "typical_lot_width_m": 18,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.5,
+    "dogwood": 0.2,
+    "red_maple": 0.2,
+    "crepe_myrtle": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "both",
+  "lamp": "cobra",
+  "street_trees_in_verge": true,
+  "notable_places": [
+   "Cleveland Park",
+   "cleveland_park_lawn"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Overbrook",
+   "Brick houses at the edge of Cleveland Park."
+  ],
+  "resident_lines": [
+   "We hear the zoo in the mornings. You get used to it.",
+   "Trail's right down the hill.",
+   "Brick lasts. Just ask my grandmother's house."
+  ],
+  "aka": []
+ },
+ "AUGUSTA ROAD": {
+  "display_name": "Augusta Road",
+  "era": "1930s-1950s",
+  "character": "Shops along Augusta Street with brick 1930s-50s houses on the leafy side streets.",
+  "architecture_mix": {
+   "tudor_cottage": 0.3,
+   "colonial": 0.3,
+   "cape_cod": 0.2,
+   "storefront": 0.2
+  },
+  "lot_setback_m": 10,
+  "typical_lot_width_m": 20,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.5,
+    "southern_magnolia": 0.2,
+    "dogwood": 0.2,
+    "crepe_myrtle": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "both",
+  "lamp": "cobra",
+  "street_trees_in_verge": true,
+  "notable_places": [
+   "Augusta St shops",
+   "little_pigs_bbq"
+  ],
+  "church_count_hint": 3,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Augusta Road",
+   "Shopfronts up front, brick cottages out back."
+  ],
+  "resident_lines": [
+   "Saturday errands on Augusta take all morning. Worth it.",
+   "My street has more dogwoods than houses.",
+   "Park once, walk everywhere."
+  ],
+  "aka": []
+ },
+ "ALTA VISTA": {
+  "display_name": "Alta Vista",
+  "era": "1920s-1950s",
+  "character": "Winding streets of brick houses on large wooded lots near Cleveland Park and the Reedy.",
+  "architecture_mix": {
+   "tudor_cottage": 0.3,
+   "colonial": 0.3,
+   "ranch": 0.2,
+   "cape_cod": 0.2
+  },
+  "lot_setback_m": 12,
+  "typical_lot_width_m": 24,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.5,
+    "southern_magnolia": 0.2,
+    "dogwood": 0.2,
+    "loblolly_pine": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "Cleveland Park"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Alta Vista",
+   "Winding lanes, deep lawns, and a lot of shade."
+  ],
+  "resident_lines": [
+   "These streets curve on purpose. Slows everyone down.",
+   "My magnolia's taller than the house.",
+   "The river's just past the trees."
+  ],
+  "aka": []
+ },
+ "PETTIGRU": {
+  "display_name": "Pettigru",
+  "era": "1890s-1930s",
+  "character": "A historic district of Victorians, foursquares and bungalows just east of downtown.",
+  "architecture_mix": {
+   "victorian": 0.4,
+   "craftsman": 0.3,
+   "foursquare": 0.3
+  },
+  "lot_setback_m": 6,
+  "typical_lot_width_m": 15,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.5,
+    "southern_magnolia": 0.2,
+    "dogwood": 0.2,
+    "crepe_myrtle": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "both",
+  "lamp": "cobra",
+  "street_trees_in_verge": true,
+  "notable_places": [
+   "E Washington St"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Pettigru",
+   "Historic homes a few blocks from Main."
+  ],
+  "resident_lines": [
+   "Five minutes to Main Street on foot.",
+   "The old houses creak. It's how they talk.",
+   "Porch season is most of the year here."
+  ],
+  "aka": []
+ },
+ "EARLE STREET": {
+  "display_name": "Earle Street",
+  "era": "1900s-1930s",
+  "character": "A historic district of large early-20th-century houses on broad, shady lots north of downtown.",
+  "architecture_mix": {
+   "colonial": 0.4,
+   "craftsman": 0.2,
+   "tudor_cottage": 0.2,
+   "foursquare": 0.2
+  },
+  "lot_setback_m": 12,
+  "typical_lot_width_m": 24,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.6,
+    "southern_magnolia": 0.2,
+    "dogwood": 0.1,
+    "red_maple": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "both",
+  "lamp": "cobra",
+  "street_trees_in_verge": true,
+  "notable_places": [
+   "Earle St"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Earle Street",
+   "Big porches, bigger oaks."
+  ],
+  "resident_lines": [
+   "These houses have seen a lot of Christmases.",
+   "Shade all summer. It's the oaks.",
+   "Walk slow. The sidewalks buckle over the roots."
+  ],
+  "aka": []
+ },
+ "SANS SOUCI": {
+  "display_name": "Sans Souci",
+  "era": "mid 20th century",
+  "character": "A trail-side neighborhood of modest houses near the Swamp Rabbit Cafe and the northern mills.",
+  "architecture_mix": {
+   "ranch": 0.4,
+   "craftsman": 0.3,
+   "mill_cottage": 0.2,
+   "cape_cod": 0.1
+  },
+  "lot_setback_m": 7,
+  "typical_lot_width_m": 16,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "loblolly_pine": 0.3,
+    "red_maple": 0.2,
+    "crepe_myrtle": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "swamp_rabbit_cafe",
+   "cafe_trail_rest"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Sans Souci",
+   "The trail is our main street."
+  ],
+  "resident_lines": [
+   "I bike to the Cafe for breakfast every day.",
+   "Trail traffic picks up at eight.",
+   "It means 'without worry.' Fits."
+  ],
+  "aka": []
+ },
+ "DUNEAN": {
+  "display_name": "Dunean",
+  "era": "1910s mill village",
+  "character": "Mill cottages lined up on small lots around Dunean Mill.",
+  "architecture_mix": {
+   "mill_cottage": 0.8,
+   "craftsman": 0.1,
+   "ranch": 0.1
+  },
+  "lot_setback_m": 4,
+  "typical_lot_width_m": 12,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.3,
+    "loblolly_pine": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "dunean_mill"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Dunean",
+   "Mill cottages in neat rows."
+  ],
+  "resident_lines": [
+   "My daddy walked to the mill every morning.",
+   "Houses all alike, gardens all different.",
+   "The mill's quiet now, but the village isn't."
+  ],
+  "aka": []
+ },
+ "JUDSON": {
+  "display_name": "Judson",
+  "era": "1910s mill village",
+  "character": "A mill village of cottages on small lots around the restored Judson Mill.",
+  "architecture_mix": {
+   "mill_cottage": 0.8,
+   "craftsman": 0.1,
+   "ranch": 0.1
+  },
+  "lot_setback_m": 4,
+  "typical_lot_width_m": 12,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.3,
+    "loblolly_pine": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "judson_mill"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Judson",
+   "The looms are gone; the neighbors stayed."
+  ],
+  "resident_lines": [
+   "The mill's got new tenants, same old brick.",
+   "Every porch here faces the street for a reason.",
+   "Mill ball games used to fill Saturdays."
+  ],
+  "aka": []
+ },
+ "WOODSIDE": {
+  "display_name": "Woodside",
+  "era": "1900s-1910s mill village",
+  "character": "Rows of mill cottages near Woodside Mill on the west side.",
+  "architecture_mix": {
+   "mill_cottage": 0.8,
+   "craftsman": 0.1,
+   "shotgun": 0.1
+  },
+  "lot_setback_m": 4,
+  "typical_lot_width_m": 12,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.3,
+    "loblolly_pine": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "woodside_mill"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Woodside",
+   "Mill cottages and front-yard gardens."
+  ],
+  "resident_lines": [
+   "That mill was the whole world once.",
+   "Tomatoes in the front yard, no shame.",
+   "Come by the church supper."
+  ],
+  "aka": []
+ },
+ "BRANDON": {
+  "display_name": "Brandon",
+  "era": "1900s mill village",
+  "character": "The Brandon Mill village, where cottages cluster around a restored mill building.",
+  "architecture_mix": {
+   "mill_cottage": 0.8,
+   "craftsman": 0.1,
+   "ranch": 0.1
+  },
+  "lot_setback_m": 4,
+  "typical_lot_width_m": 12,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.3,
+    "loblolly_pine": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "brandon_mill",
+   "shoeless_joe_statue"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Brandon",
+   "Mill village, ball-field history."
+  ],
+  "resident_lines": [
+   "Shoeless Joe grew up in this village. Folks still talk about it.",
+   "The mill's lofts now, but the brick's the same.",
+   "Kids still play ball in the lot."
+  ],
+  "aka": []
+ },
+ "POE MILL": {
+  "display_name": "Poe Mill",
+  "era": "1890s-1900s mill village",
+  "character": "A mill village of small cottages along the trail near the old Poe Mill site.",
+  "architecture_mix": {
+   "mill_cottage": 0.8,
+   "shotgun": 0.1,
+   "craftsman": 0.1
+  },
+  "lot_setback_m": 4,
+  "typical_lot_width_m": 12,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.3,
+    "loblolly_pine": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "poe_mill",
+   "american_spinning_mill"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Poe Mill",
+   "Mill cottages and the trail next door."
+  ],
+  "resident_lines": [
+   "The whistle used to tell us when to eat.",
+   "Trail riders wave. I wave back.",
+   "Come back when the figs are in."
+  ],
+  "aka": [
+   "Poe"
+  ]
+ },
+ "MONAGHAN": {
+  "display_name": "Monaghan",
+  "era": "1900s mill village",
+  "character": "Mill cottages around Monaghan Mill, near the trail's northern stretch.",
+  "architecture_mix": {
+   "mill_cottage": 0.8,
+   "craftsman": 0.1,
+   "ranch": 0.1
+  },
+  "lot_setback_m": 4,
+  "typical_lot_width_m": 12,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.3,
+    "loblolly_pine": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "monaghan_mill"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Monaghan",
+   "Old mill, new neighbors, same porches."
+  ],
+  "resident_lines": [
+   "The mill's apartments now. Nice ones.",
+   "We've got the best porch swings on the west side.",
+   "Mind the dog, he's friendly."
+  ],
+  "aka": []
+ },
+ "VILLAGE OF WEST GREENVILLE": {
+  "display_name": "Village of West Greenville",
+  "era": "1910s-1930s, revived 2000s arts village",
+  "character": "Pendleton Street storefronts turned into galleries, studios and cafes, with murals on the brick.",
+  "architecture_mix": {
+   "storefront": 0.5,
+   "brick_warehouse": 0.2,
+   "mill_cottage": 0.2,
+   "craftsman": 0.1
+  },
+  "lot_setback_m": 1,
+  "typical_lot_width_m": 10,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.4,
+    "red_maple": 0.3
+   },
+   "density": "low",
+   "age": "young"
+  },
+  "sidewalks": "both",
+  "lamp": "main_st",
+  "street_trees_in_verge": true,
+  "notable_places": [
+   "Pendleton St murals",
+   "Pendleton St galleries"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering the Village of West Greenville",
+   "Galleries, murals, and paint that's still drying."
+  ],
+  "resident_lines": [
+   "Every wall's a canvas here.",
+   "First Fridays the studios open up. Come.",
+   "Grab a coffee and look up. The murals are everywhere."
+  ],
+  "aka": []
+ },
+ "DOWNTOWN": {
+  "display_name": "Downtown",
+  "era": "1870s-1920s commercial core, revitalized from the 1970s",
+  "character": "Tree-lined Main Street storefronts running down to Falls Park and the Liberty Bridge.",
+  "architecture_mix": {
+   "storefront": 0.8,
+   "brick_warehouse": 0.2
+  },
+  "lot_setback_m": 0,
+  "typical_lot_width_m": 8,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.5,
+    "red_maple": 0.2,
+    "crepe_myrtle": 0.2,
+    "southern_magnolia": 0.1
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "both",
+  "lamp": "main_st",
+  "street_trees_in_verge": true,
+  "notable_places": [
+   "main_street",
+   "falls_park",
+   "liberty_bridge",
+   "peace_center"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Downtown Greenville",
+   "Main Street, the falls, and a bridge held from one side."
+  ],
+  "resident_lines": [
+   "Park once. Walk everywhere.",
+   "Find all the bronze mice yet?",
+   "Saturday Market mornings are the best mornings."
+  ],
+  "aka": []
+ },
+ "TRAVELERS REST": {
+  "display_name": "Travelers Rest",
+  "era": "early 20th century town center, trail boom 2010s",
+  "character": "A small town with a walkable Main Street, cottages on the side streets, and trailheads right alongside the Swamp Rabbit Trail.",
+  "architecture_mix": {
+   "storefront": 0.4,
+   "craftsman": 0.3,
+   "ranch": 0.2,
+   "brick_warehouse": 0.1
+  },
+  "lot_setback_m": 2,
+  "typical_lot_width_m": 12,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "red_maple": 0.3,
+    "crepe_myrtle": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "medium"
+  },
+  "sidewalks": "both",
+  "lamp": "main_st",
+  "street_trees_in_verge": true,
+  "notable_places": [
+   "travelers_rest_main_st",
+   "trailblazer_park"
+  ],
+  "church_count_hint": 3,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Travelers Rest",
+   "Trail town. Park the bike, stay a while."
+  ],
+  "resident_lines": [
+   "Half of Main Street arrived by bike.",
+   "The mountains are right there. You can feel it.",
+   "Ice cream first, then the ride home."
+  ],
+  "aka": []
+ },
+ "FURMAN": {
+  "display_name": "Furman University",
+  "era": "1950s-60s campus, built after leaving downtown",
+  "character": "The campus edge: brick buildings around Furman Lake and the bell tower, with the trail running along the boundary.",
+  "architecture_mix": {
+   "colonial": 0.9,
+   "craftsman": 0.1
+  },
+  "lot_setback_m": 20,
+  "typical_lot_width_m": 40,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.5,
+    "southern_magnolia": 0.2,
+    "loblolly_pine": 0.2,
+    "dogwood": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "both",
+  "lamp": "cobra",
+  "street_trees_in_verge": true,
+  "notable_places": [
+   "furman_bell_tower",
+   "furman_lake"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Furman University",
+   "Home of the Paladins and the bell tower on the lake."
+  ],
+  "resident_lines": [
+   "Go Paladins!",
+   "The lake loop is the best loop.",
+   "The bell tower looks best at sunset."
+  ],
+  "aka": []
+ },
+ "PARIS MOUNTAIN": {
+  "display_name": "Paris Mountain",
+  "era": "1930s state park, mid-century hillside homes",
+  "character": "Pine and hardwood forest over 2,000 feet up, with a state park and scattered hillside houses.",
+  "architecture_mix": {
+   "ranch": 0.5,
+   "cape_cod": 0.3,
+   "split_level": 0.2
+  },
+  "lot_setback_m": 20,
+  "typical_lot_width_m": 40,
+  "canopy": {
+   "species": {
+    "loblolly_pine": 0.5,
+    "willow_oak": 0.2,
+    "red_maple": 0.2,
+    "dogwood": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "none",
+  "lamp": "none",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "paris_mountain_state_park",
+   "paris_mountain_ridge"
+  ],
+  "church_count_hint": 0,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Paris Mountain",
+   "Pines, switchbacks, and a lake at the top."
+  ],
+  "resident_lines": [
+   "Stay on the blazes.",
+   "Hear the owls last night?",
+   "The city's down there somewhere."
+  ],
+  "aka": []
+ },
+ "CLEVELAND FOREST": {
+  "display_name": "Cleveland Forest",
+  "era": "1920s-1950s",
+  "character": "Brick and stone homes under mature hardwoods beside Cleveland Park.",
+  "architecture_mix": {
+   "tudor_cottage": 0.4,
+   "colonial": 0.3,
+   "craftsman": 0.2,
+   "cape_cod": 0.1
+  },
+  "lot_setback_m": 12,
+  "typical_lot_width_m": 24,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.6,
+    "southern_magnolia": 0.2,
+    "dogwood": 0.1,
+    "red_maple": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "Cleveland Park",
+   "cleveland_park_lawn"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Cleveland Forest",
+   "Brick, stone, and big hardwoods by the park."
+  ],
+  "resident_lines": [
+   "The park is our backyard.",
+   "These oaks were here before any of us.",
+   "Stone walls, brick porches, lots of shade."
+  ],
+  "aka": []
+ },
+ "CLEVELAND PARK": {
+  "display_name": "Cleveland Park",
+  "era": "city park, landscaped from the 1920s",
+  "character": "The big green along the Reedy with the zoo, the trail, and picnic lawns.",
+  "architecture_mix": {
+   "ranch": 1.0
+  },
+  "lot_setback_m": 30,
+  "typical_lot_width_m": 60,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.5,
+    "red_maple": 0.2,
+    "southern_magnolia": 0.1,
+    "dogwood": 0.2
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "Greenville Zoo",
+   "cleveland_park_lawn",
+   "Swamp Rabbit Trail"
+  ],
+  "church_count_hint": 0,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Cleveland Park",
+   "Picnic lawns, the zoo, and the trail along the Reedy."
+  ],
+  "resident_lines": [
+   "Picnic tables fill up early on Sundays.",
+   "You can hear the zoo from the trail.",
+   "Best dog walks in town."
+  ],
+  "aka": []
+ },
+ "VERDAE": {
+  "display_name": "Verdae",
+  "era": "2000s planned community",
+  "character": "A new-urbanist planned community of townhouse rows and mixed-use streets on the east side.",
+  "architecture_mix": {
+   "townhouse_row": 0.4,
+   "mixed_use": 0.2,
+   "colonial": 0.2,
+   "cape_cod": 0.2
+  },
+  "lot_setback_m": 3,
+  "typical_lot_width_m": 8,
+  "canopy": {
+   "species": {
+    "red_maple": 0.4,
+    "crepe_myrtle": 0.3,
+    "willow_oak": 0.2,
+    "dogwood": 0.1
+   },
+   "density": "low",
+   "age": "young"
+  },
+  "sidewalks": "both",
+  "lamp": "cobra",
+  "street_trees_in_verge": true,
+  "notable_places": [
+   "neighborhood pond"
+  ],
+  "church_count_hint": 0,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Verdae",
+   "Townhouses, a pond, and young trees."
+  ],
+  "resident_lines": [
+   "Everything's walkable. That was the idea.",
+   "The trees are young, but they're growing.",
+   "Coffee downstairs, home upstairs."
+  ],
+  "aka": []
+ },
+ "HOLLINGSWORTH PARK": {
+  "display_name": "Hollingsworth Park",
+  "era": "2000s new-urbanist development",
+  "character": "Townhouse rows and mixed-use blocks around a central park and pond, with young street trees.",
+  "architecture_mix": {
+   "townhouse_row": 0.5,
+   "mixed_use": 0.3,
+   "colonial": 0.2
+  },
+  "lot_setback_m": 3,
+  "typical_lot_width_m": 8,
+  "canopy": {
+   "species": {
+    "red_maple": 0.4,
+    "crepe_myrtle": 0.3,
+    "willow_oak": 0.2,
+    "dogwood": 0.1
+   },
+   "density": "low",
+   "age": "young"
+  },
+  "sidewalks": "both",
+  "lamp": "cobra",
+  "street_trees_in_verge": true,
+  "notable_places": [
+   "central park and pond"
+  ],
+  "church_count_hint": 0,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Hollingsworth Park",
+   "Townhouse rows around a park and a pond."
+  ],
+  "resident_lines": [
+   "Walk the pond loop after dinner.",
+   "The street trees get bigger every year.",
+   "Shops at the corner, porch on the park."
+  ],
+  "aka": []
+ },
+ "BOTANY WOODS": {
+  "display_name": "Botany Woods",
+  "era": "1960s-1970s",
+  "character": "Ranches and split-levels tucked onto wooded lots.",
+  "architecture_mix": {
+   "ranch": 0.5,
+   "split_level": 0.4,
+   "colonial": 0.1
+  },
+  "lot_setback_m": 12,
+  "typical_lot_width_m": 26,
+  "canopy": {
+   "species": {
+    "loblolly_pine": 0.4,
+    "willow_oak": 0.3,
+    "dogwood": 0.2,
+    "red_maple": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "none",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "wooded streets"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Botany Woods",
+   "Ranches and split-levels in the woods."
+  ],
+  "resident_lines": [
+   "Deer in the yard most mornings.",
+   "Split-level, carport, rake. The holy trinity.",
+   "Leaves everywhere in November."
+  ],
+  "aka": []
+ },
+ "GOWER ESTATES": {
+  "display_name": "Gower Estates",
+  "era": "1950s-1960s",
+  "character": "Streets of brick ranch houses with carports and wide lawns.",
+  "architecture_mix": {
+   "ranch": 0.8,
+   "split_level": 0.1,
+   "cape_cod": 0.1
+  },
+  "lot_setback_m": 10,
+  "typical_lot_width_m": 22,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.4,
+    "loblolly_pine": 0.2,
+    "crepe_myrtle": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "none",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "neighborhood pool"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Gower Estates",
+   "Brick ranches and wide lawns."
+  ],
+  "resident_lines": [
+   "Brick ranch, big lawn, good neighbors.",
+   "Summer means the pool.",
+   "These houses were built to last."
+  ],
+  "aka": []
+ },
+ "PARKINS MILL": {
+  "display_name": "Parkins Mill",
+  "era": "mid 20th century",
+  "character": "Mid-century houses on large lots along winding roads.",
+  "architecture_mix": {
+   "ranch": 0.5,
+   "colonial": 0.3,
+   "split_level": 0.2
+  },
+  "lot_setback_m": 15,
+  "typical_lot_width_m": 35,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.4,
+    "loblolly_pine": 0.3,
+    "dogwood": 0.2,
+    "red_maple": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "none",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "Parkins Mill Rd"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Parkins Mill",
+   "Big lots and mid-century calm."
+  ],
+  "resident_lines": [
+   "The lots out here are huge.",
+   "Quiet roads, big trees.",
+   "Bring a bike, the hills are real."
+  ],
+  "aka": []
+ },
+ "CHANTICLEER": {
+  "display_name": "Chanticleer",
+  "era": "1970s",
+  "character": "A wooded 1970s neighborhood of houses set back among the trees.",
+  "architecture_mix": {
+   "colonial": 0.4,
+   "ranch": 0.3,
+   "split_level": 0.3
+  },
+  "lot_setback_m": 15,
+  "typical_lot_width_m": 30,
+  "canopy": {
+   "species": {
+    "loblolly_pine": 0.4,
+    "willow_oak": 0.3,
+    "dogwood": 0.2,
+    "red_maple": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "none",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "wooded streets"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Chanticleer",
+   "Houses among the trees."
+  ],
+  "resident_lines": [
+   "You barely see the neighbors for the trees.",
+   "Woodpeckers wake me up. I don't mind.",
+   "Every drive curves."
+  ],
+  "aka": []
+ },
+ "EASTOVER": {
+  "display_name": "Eastover",
+  "era": "mid 20th century",
+  "character": "A quiet east-side residential neighborhood of modest mid-century houses.",
+  "architecture_mix": {
+   "ranch": 0.5,
+   "cape_cod": 0.3,
+   "craftsman": 0.2
+  },
+  "lot_setback_m": 8,
+  "typical_lot_width_m": 18,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.4,
+    "crepe_myrtle": 0.2,
+    "dogwood": 0.2,
+    "loblolly_pine": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "none",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "neighborhood streets"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Eastover",
+   "Quiet east-side streets."
+  ],
+  "resident_lines": [
+   "It's quiet over here.",
+   "Walk the dog, wave at everyone.",
+   "My azaleas are the best on the block."
+  ],
+  "aka": []
+ },
+ "PARK AVENUE": {
+  "display_name": "Park Avenue",
+  "era": "early 20th century",
+  "character": "An older in-town neighborhood of bungalows and cottages close to North Main.",
+  "architecture_mix": {
+   "craftsman": 0.5,
+   "foursquare": 0.2,
+   "cape_cod": 0.2,
+   "victorian": 0.1
+  },
+  "lot_setback_m": 7,
+  "typical_lot_width_m": 15,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.5,
+    "southern_magnolia": 0.2,
+    "dogwood": 0.2,
+    "red_maple": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "both",
+  "lamp": "cobra",
+  "street_trees_in_verge": true,
+  "notable_places": [
+   "Park Ave"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Park Avenue",
+   "Bungalows a short walk from Main."
+  ],
+  "resident_lines": [
+   "Walk to Main, walk home.",
+   "Old houses, good bones.",
+   "Porch swings are mandatory."
+  ],
+  "aka": []
+ },
+ "CROFTSTONE": {
+  "display_name": "Croftstone",
+  "era": "mid 20th century",
+  "character": "A residential neighborhood of mid-century houses on tree-lined streets.",
+  "architecture_mix": {
+   "ranch": 0.5,
+   "cape_cod": 0.3,
+   "split_level": 0.2
+  },
+  "lot_setback_m": 10,
+  "typical_lot_width_m": 20,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.4,
+    "loblolly_pine": 0.2,
+    "red_maple": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "none",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "neighborhood streets"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Croftstone",
+   "Tree-lined mid-century streets."
+  ],
+  "resident_lines": [
+   "Mid-century and proud of it.",
+   "The kids all go to the same bus stop.",
+   "Nice place to walk at dusk."
+  ],
+  "aka": []
+ },
+ "MONTEBELLO": {
+  "display_name": "Montebello",
+  "era": "mid-to-late 20th century hillside",
+  "character": "Homes stepped up the slope of Paris Mountain, with long views and steep driveways.",
+  "architecture_mix": {
+   "ranch": 0.4,
+   "colonial": 0.3,
+   "split_level": 0.3
+  },
+  "lot_setback_m": 18,
+  "typical_lot_width_m": 35,
+  "canopy": {
+   "species": {
+    "loblolly_pine": 0.5,
+    "willow_oak": 0.2,
+    "dogwood": 0.2,
+    "red_maple": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "none",
+  "lamp": "none",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "paris_mountain_state_park"
+  ],
+  "church_count_hint": 0,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Montebello",
+   "Homes up the slope of Paris Mountain."
+  ],
+  "resident_lines": [
+   "The view from the deck is worth the driveway.",
+   "Brakes. Check your brakes.",
+   "Fog sits in the valley below us in the morning."
+  ],
+  "aka": []
+ },
+ "CHERRYDALE": {
+  "display_name": "Cherrydale",
+  "era": "mid 20th century",
+  "character": "A north-side area of mid-century houses near busy shopping corridors.",
+  "architecture_mix": {
+   "ranch": 0.6,
+   "cape_cod": 0.2,
+   "split_level": 0.1,
+   "storefront": 0.1
+  },
+  "lot_setback_m": 9,
+  "typical_lot_width_m": 20,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "loblolly_pine": 0.3,
+    "crepe_myrtle": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "none",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "Poinsett Hwy"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Cherrydale",
+   "North-side homes near the shops."
+  ],
+  "resident_lines": [
+   "Everything you need is five minutes away.",
+   "Traffic on Poinsett, calm on my street.",
+   "Been here since the sixties."
+  ],
+  "aka": []
+ },
+ "GREEN VALLEY": {
+  "display_name": "Green Valley",
+  "era": "mid-to-late 20th century",
+  "character": "A suburban neighborhood of larger houses around a golf course.",
+  "architecture_mix": {
+   "colonial": 0.5,
+   "ranch": 0.3,
+   "split_level": 0.2
+  },
+  "lot_setback_m": 15,
+  "typical_lot_width_m": 30,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.4,
+    "loblolly_pine": 0.3,
+    "dogwood": 0.2,
+    "red_maple": 0.1
+   },
+   "density": "high",
+   "age": "mature"
+  },
+  "sidewalks": "none",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "golf course"
+  ],
+  "church_count_hint": 1,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Green Valley",
+   "Big houses around the fairways."
+  ],
+  "resident_lines": [
+   "Tee time's at eight.",
+   "Keep your bike off the fairway.",
+   "Spring here is all azaleas."
+  ],
+  "aka": []
+ },
+ "BEREA": {
+  "display_name": "Berea",
+  "era": "mid 20th century suburban",
+  "character": "A suburban community northwest of the city with ranch houses and local shops.",
+  "architecture_mix": {
+   "ranch": 0.6,
+   "cape_cod": 0.2,
+   "split_level": 0.1,
+   "storefront": 0.1
+  },
+  "lot_setback_m": 10,
+  "typical_lot_width_m": 22,
+  "canopy": {
+   "species": {
+    "loblolly_pine": 0.4,
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.2,
+    "dogwood": 0.1
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "none",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "local shops"
+  ],
+  "church_count_hint": 3,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Berea",
+   "Northwest suburbs, small-town manners."
+  ],
+  "resident_lines": [
+   "Berea's its own place.",
+   "Church, school, grocery. What else do you need?",
+   "Friday night football is big out here."
+  ],
+  "aka": []
+ },
+ "WELCOME": {
+  "display_name": "Welcome",
+  "era": "mid 20th century suburban",
+  "character": "A suburban community southwest of the city with modest ranches and churches.",
+  "architecture_mix": {
+   "ranch": 0.6,
+   "cape_cod": 0.2,
+   "mill_cottage": 0.1,
+   "craftsman": 0.1
+  },
+  "lot_setback_m": 10,
+  "typical_lot_width_m": 22,
+  "canopy": {
+   "species": {
+    "loblolly_pine": 0.4,
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.2,
+    "dogwood": 0.1
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "none",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "local churches"
+  ],
+  "church_count_hint": 3,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Welcome",
+   "Southwest yards and friendly faces."
+  ],
+  "resident_lines": [
+   "The name says it. You're welcome here.",
+   "Churches on every other corner.",
+   "Good folks, big yards."
+  ],
+  "aka": []
+ },
+ "MILLS MILL": {
+  "display_name": "Mills Mill",
+  "era": "1890s-1910s mill village",
+  "character": "A mill village of cottages on small lots around the Mills Mill building.",
+  "architecture_mix": {
+   "mill_cottage": 0.8,
+   "craftsman": 0.1,
+   "shotgun": 0.1
+  },
+  "lot_setback_m": 4,
+  "typical_lot_width_m": 12,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.3,
+    "loblolly_pine": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "mills_mill"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering Mills Mill",
+   "Mill cottages in neat rows."
+  ],
+  "resident_lines": [
+   "The mill whistle ran the day once.",
+   "Houses all alike, gardens all different.",
+   "The old mill is lofts now."
+  ],
+  "aka": []
+ },
+ "AMERICAN SPINNING": {
+  "display_name": "American Spinning",
+  "era": "1890s-1910s mill village",
+  "character": "A mill village of cottages on small lots near the American Spinning mill.",
+  "architecture_mix": {
+   "mill_cottage": 0.8,
+   "craftsman": 0.1,
+   "shotgun": 0.1
+  },
+  "lot_setback_m": 4,
+  "typical_lot_width_m": 12,
+  "canopy": {
+   "species": {
+    "willow_oak": 0.3,
+    "crepe_myrtle": 0.3,
+    "loblolly_pine": 0.2,
+    "dogwood": 0.2
+   },
+   "density": "medium",
+   "age": "mature"
+  },
+  "sidewalks": "one",
+  "lamp": "cobra",
+  "street_trees_in_verge": false,
+  "notable_places": [
+   "american_spinning_mill",
+   "poe_mill"
+  ],
+  "church_count_hint": 2,
+  "entry_sign": true,
+  "banner": [
+   "Now entering American Spinning",
+   "Mill cottages by the old spinning mill."
+  ],
+  "resident_lines": [
+   "That mill spun cotton for generations.",
+   "Trail's close, the mill's closer.",
+   "Front porches face the street for a reason."
+  ],
+  "aka": []
+ }
+}

@@ -1,12 +1,11 @@
-# Asset spec (Blender → Godot 4.7)
+# Asset spec v2 (Blender -> Godot 4.7, high fidelity)
 
-- Format: glTF binary (`.glb`), one file per asset, textures embedded. Export with Blender's glTF exporter, `+Y up`, apply modifiers, include only the asset's collection.
-- Units: meters. 1 Blender unit = 1 m. Godot imports glb at 1:1.
-- Origin: at ground level, centered on the footprint. Front of the asset faces +Y in Blender; the glTF exporter maps Blender +Y to glTF/Godot -Z, which is Godot forward. The glb is the contract: forward is -Z in the glb.
-- Style: low-poly, flat shading (no smooth normals except on rounded hero parts), no PBR maps. Color via a single 256x256 palette atlas `game/assets/models/palette.png` shared by every asset; UVs point at palette cells. Vertex colors are acceptable as a fallback.
-- Budgets (triangles): props ≤ 500, houses/facade modules ≤ 1,500, landmark hero ≤ 15,000, rider+vehicle ≤ 4,000. Whole downtown must run on a mid-range phone.
-- Naming: `snake_case`, matches the `id` in `game/data/landmarks.json`. Files go in `game/assets/models/<category>/<id>.glb` with categories `rider`, `vehicles`, `landmarks`, `buildings`, `props`, `nature`.
-- Modular kits (storefronts, houses, mill wings, trail furniture) as separate glb pieces on a 1 m grid so they snap.
-- Rigs: rider has bones `hips, spine, head, upper_arm.L/R, forearm.L/R, thigh.L/R, shin.L/R, foot.L/R`. Vehicles have bones `wheel_front, wheel_rear, crank, handlebar` (trishaw: `wheel_L, wheel_R, wheel_rear`). Animations in the same glb: `idle, walk, run, pedal, coast, skate`.
-- Collision: Godot generates it. Name a node `-col` suffix for a custom simplified collider when the visual mesh is too dense.
-- Do not commit `.blend1` backups. Keep `.blend` sources in `blender/`.
+- Format: glTF binary `.glb` with textures as SEPARATE PNGs beside it (not embedded), so atlases are shared: `game/assets/v2/<category>/<name>.glb` + `<name>_albedo.png`, `<name>_normal.png`, `<name>_orm.png` (occlusion R, roughness G, metallic B), optional `<name>_opacity.png` merged into albedo alpha for foliage cards. Export with Blender's glTF exporter, `+Y up`, apply modifiers, only the asset's collection.
+- Units and axes: meters, Y up, front faces -Z in the glb (model facing +Y in Blender, as v1). Origin at ground, centered on the footprint (bridges: deck center).
+- Fidelity: mid-to-high poly with LOD in mind (Godot generates LODs on import; keep silhouettes clean so decimation survives). Budgets: hero landmarks 50k to 150k triangles, buildings 5k to 30k, props 1k to 10k, trees 8k to 20k (three age variants per species), grass and flower clusters under 600, vehicles 20k to 60k, rider 25k to 40k.
+- Materials: PBR, as few material slots as possible (one per asset, one shared botanical atlas for all foliage). 2K textures for props, 4K for hero landmarks, foliage atlas 4K. CC0 texture sources allowed (Poly Haven, ambientCG); Codex sends source and license for each and Fable records it in `docs/ATTRIBUTION.md`. Procedural Blender materials are baked to the maps above.
+- Style: realistic proportions and materials, painterly warmth; everything reads in golden-hour light. Preview every delivery with a Cycles CPU render at a 12 degree warm sun.
+- Foliage: single joined mesh per tree, pivot at base, vertex color red channel = wind weight (0 trunk, 1 outer leaves). Leaf cards double-sided with alpha scissor. No collider except a trunk mesh named `trunk-col`.
+- Rigs: rider keeps the v1 bone names (`hips, spine, head, upper_arm.L/R, forearm.L/R, thigh.L/R, shin.L/R, foot.L/R`) plus `neck, hand.L/R, toe.L/R`; clips `idle, walk, run, sprint, jump, pedal, coast, skate, fly` (jetpack), `sit`, `lie` (hammock). Vehicles: `wheel_front, wheel_rear, crank, handlebar` (trishaw `wheel_L, wheel_R, wheel_rear`); airplane `prop, gear_nose, gear_L, gear_R, aileron_L, aileron_R, elevator, rudder, flap_L, flap_R`.
+- Collision: nodes with the `-col` suffix become colliders (Godot convention); rideable surfaces must be a continuous `-col` mesh. Foliage and decals: none.
+- Naming: `snake_case`, categories `foliage`, `rider`, `vehicles`, `landmarks`, `buildings`, `props`, `roads`, `nature`, `npc`. Sources in `assets-src/<category>/<name>.blend`. No `.blend1`.

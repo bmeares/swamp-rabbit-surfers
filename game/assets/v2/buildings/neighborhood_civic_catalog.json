@@ -1,0 +1,978 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "up": "Y",
+  "front": "-Z",
+  "origin": "main footprint centre at ground",
+  "modules": [
+    {
+      "name": "church_brick_gothic",
+      "path": "game/assets/v2/buildings/church_brick_gothic.glb",
+      "sha256": "f391eb99aa5b67dcc818c61290b6524a270cc0297adf024d86f2356a9f3cf5e7",
+      "triangles": 10368,
+      "visual_bounds_godot_m": [
+        [
+          -7.045000076293945,
+          0.0,
+          -13.600000381469727
+        ],
+        [
+          6.9019999504089355,
+          20.200000762939453,
+          11.555000305175781
+        ]
+      ],
+      "markers_godot_m": {
+        "bell": [
+          -4.349999904632568,
+          12.920000076293945,
+          -10.100000381469727
+        ],
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -11.550000190734863
+        ],
+        "light": [
+          1.600000023841858,
+          2.9000000953674316,
+          -11.5
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -13.600000381469727
+        ]
+      },
+      "colliders": 3,
+      "textures": [
+        {
+          "file": "game/assets/v2/buildings/church_brick_gothic_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "ee5e2c41db0adf92fa0a9743530ed228236a25a2e6b9d32b2560e8468a78f8a4"
+        },
+        {
+          "file": "game/assets/v2/buildings/church_brick_gothic_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "3972032f56006aed15a427139c358a67c03f9d399906b6134edf335bf9195ff9"
+        },
+        {
+          "file": "game/assets/v2/buildings/church_brick_gothic_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "330535f406fd66afa6fcf18ee74f033bf04b23fb5dea3ace5cdc5a14bc29165e"
+        },
+        {
+          "file": "game/assets/v2/buildings/church_brick_gothic_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "b29b881e790e6ce848978a4a69210b5f68d8fb4e8fc07969c9f9bd5508332233"
+        }
+      ],
+      "metadata": {
+        "footprint_m": [
+          12,
+          22
+        ],
+        "total_floors": 2,
+        "style": "brick Gothic",
+        "entrance_height_m": 0.45,
+        "entry_depth_m": 2.6,
+        "features": "Stained-glass windows, open belfry and bell marker; distinct roof/tower silhouettes",
+        "double_sided": true,
+        "neighborhood_group": 3,
+        "collision": "Closed exterior body/tower and roof volumes; upward platform/stair walking surfaces. No interior."
+      },
+      "footprint_m": [
+        12,
+        22
+      ],
+      "total_floors": 2,
+      "lod1": {
+        "path": "game/assets/v2/buildings/church_brick_gothic_lod1.glb",
+        "sha256": "11fccc504480ba7a6e7695a82cac79a5ea52104d9733d0a2bae5f569c5f89d75",
+        "triangles": 3000,
+        "visual_bounds_godot_m": [
+          [
+            -7.045000076293945,
+            0.0,
+            -13.600000381469727
+          ],
+          [
+            6.9019999504089355,
+            20.200000762939453,
+            11.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "church_white_clapboard",
+      "path": "game/assets/v2/buildings/church_white_clapboard.glb",
+      "sha256": "ce7c5439995bb04c56582d27ec4c7c2dc2d39c66c931dbdbcae71737a39378c0",
+      "triangles": 11574,
+      "visual_bounds_godot_m": [
+        [
+          -4.525750637054443,
+          0.0,
+          -10.600000381469727
+        ],
+        [
+          4.525750637054443,
+          16.299999237060547,
+          8.555000305175781
+        ]
+      ],
+      "markers_godot_m": {
+        "bell": [
+          0,
+          9.020000457763672,
+          -6.650000095367432
+        ],
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -8.550000190734863
+        ],
+        "light": [
+          1.600000023841858,
+          2.9000000953674316,
+          -8.5
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -10.600000381469727
+        ]
+      },
+      "colliders": 3,
+      "textures": [
+        {
+          "file": "game/assets/v2/buildings/church_white_clapboard_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "a249b7e825facf78397fe23bf009c17521cd87acbd7553086febaa0ad6ba1535"
+        },
+        {
+          "file": "game/assets/v2/buildings/church_white_clapboard_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "3972032f56006aed15a427139c358a67c03f9d399906b6134edf335bf9195ff9"
+        },
+        {
+          "file": "game/assets/v2/buildings/church_white_clapboard_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "330535f406fd66afa6fcf18ee74f033bf04b23fb5dea3ace5cdc5a14bc29165e"
+        },
+        {
+          "file": "game/assets/v2/buildings/church_white_clapboard_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "b29b881e790e6ce848978a4a69210b5f68d8fb4e8fc07969c9f9bd5508332233"
+        }
+      ],
+      "metadata": {
+        "footprint_m": [
+          8,
+          16
+        ],
+        "total_floors": 2,
+        "style": "Southern clapboard",
+        "entrance_height_m": 0.45,
+        "entry_depth_m": 2.6,
+        "features": "Stained-glass windows, open belfry and bell marker; distinct roof/tower silhouettes",
+        "double_sided": true,
+        "neighborhood_group": 3,
+        "collision": "Closed exterior body/tower and roof volumes; upward platform/stair walking surfaces. No interior."
+      },
+      "footprint_m": [
+        8,
+        16
+      ],
+      "total_floors": 2,
+      "lod1": {
+        "path": "game/assets/v2/buildings/church_white_clapboard_lod1.glb",
+        "sha256": "892c5bea455264f0ad8386184609180187ce1972b7590f9d3965cb9532cefbdc",
+        "triangles": 3000,
+        "visual_bounds_godot_m": [
+          [
+            -4.5,
+            0.0,
+            -10.600000381469727
+          ],
+          [
+            4.5,
+            16.299999237060547,
+            8.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "church_stone",
+      "path": "game/assets/v2/buildings/church_stone.glb",
+      "sha256": "42e257c201e9fad497c44468ef6ceef59b1d78ace31b843ddb2906fc6668bcb0",
+      "triangles": 12905,
+      "visual_bounds_godot_m": [
+        [
+          -7.9019999504089355,
+          0.0,
+          -14.600000381469727
+        ],
+        [
+          7.9019999504089355,
+          16.100000381469727,
+          13.07699966430664
+        ]
+      ],
+      "markers_godot_m": {
+        "bell": [
+          -5.349999904632568,
+          11.920000076293945,
+          -11.100000381469727
+        ],
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -12.550000190734863
+        ],
+        "light": [
+          1.600000023841858,
+          2.9000000953674316,
+          -12.5
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -14.600000381469727
+        ]
+      },
+      "colliders": 3,
+      "textures": [
+        {
+          "file": "game/assets/v2/buildings/church_stone_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "332e8a2ecaa0fabd1625a972ca4b9da0d4edcc709fa27e568ab42824950b5d9b"
+        },
+        {
+          "file": "game/assets/v2/buildings/church_stone_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "2a89a9b297383a897d0e7b6e65b7e36da7390242a1593729d6970db92113fcc7"
+        },
+        {
+          "file": "game/assets/v2/buildings/church_stone_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "330535f406fd66afa6fcf18ee74f033bf04b23fb5dea3ace5cdc5a14bc29165e"
+        },
+        {
+          "file": "game/assets/v2/buildings/church_stone_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "b29b881e790e6ce848978a4a69210b5f68d8fb4e8fc07969c9f9bd5508332233"
+        }
+      ],
+      "metadata": {
+        "footprint_m": [
+          14,
+          24
+        ],
+        "total_floors": 2,
+        "style": "Romanesque stone",
+        "entrance_height_m": 0.45,
+        "entry_depth_m": 2.6,
+        "features": "Stained-glass windows, open belfry and bell marker; distinct roof/tower silhouettes",
+        "double_sided": true,
+        "neighborhood_group": 3,
+        "collision": "Closed exterior body/tower and roof volumes; upward platform/stair walking surfaces. No interior."
+      },
+      "footprint_m": [
+        14,
+        24
+      ],
+      "total_floors": 2,
+      "lod1": {
+        "path": "game/assets/v2/buildings/church_stone_lod1.glb",
+        "sha256": "897720840e3c77b9da6873688f0a31f0de891944a38bbf20f5935d90c4ba988e",
+        "triangles": 3000,
+        "visual_bounds_godot_m": [
+          [
+            -7.9019999504089355,
+            0.0,
+            -14.600000381469727
+          ],
+          [
+            7.9019999504089355,
+            16.100000381469727,
+            13.07699966430664
+          ]
+        ]
+      }
+    },
+    {
+      "name": "school_1920s",
+      "path": "game/assets/v2/buildings/school_1920s.glb",
+      "sha256": "6ab4703ba9feb2078d9d56e2ce6fcfb8f1aa919a5e2cd2fdb6cfd8a103c4690d",
+      "triangles": 26046,
+      "visual_bounds_godot_m": [
+        [
+          -14.380000114440918,
+          0.0,
+          -11.600000381469727
+        ],
+        [
+          14.380000114440918,
+          10.547930717468262,
+          9.380000114440918
+        ]
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -9.550000190734863
+        ],
+        "light": [
+          1.600000023841858,
+          2.9000000953674316,
+          -9.5
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -11.600000381469727
+        ]
+      },
+      "colliders": 2,
+      "textures": [
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "65514833421def37c6b9cb8c9af418d0def3e349d3cd7986a1cb1e020c82ea69"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "3972032f56006aed15a427139c358a67c03f9d399906b6134edf335bf9195ff9"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "7036995b8caa3051eea63d43887e9053435bc26df62ad1c9997b171a34a6e9fa"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "ee98704499afbbbe0c84ff9a6a4589ce01df824f5006806219ecfaee879f9845"
+        }
+      ],
+      "metadata": {
+        "footprint_m": [
+          28,
+          18
+        ],
+        "total_floors": 2,
+        "entrance_height_m": 0.45,
+        "entry_depth_m": 2.6,
+        "style": "1920s brick neighborhood school, regional archetype",
+        "double_sided": true,
+        "neighborhood_group": 4,
+        "collision": "Closed exterior shell plus supported entry platform and three steps; no interior."
+      },
+      "footprint_m": [
+        28,
+        18
+      ],
+      "total_floors": 2,
+      "lod1": {
+        "path": "game/assets/v2/buildings/school_1920s_lod1.glb",
+        "sha256": "0713aac0caebf046a9a5071805a3b19926d8ad425f1a942edd4e0217b37e2382",
+        "triangles": 3000,
+        "visual_bounds_godot_m": [
+          [
+            -14.380000114440918,
+            0.0,
+            -11.600000381469727
+          ],
+          [
+            14.380000114440918,
+            10.547930717468262,
+            9.380000114440918
+          ]
+        ]
+      }
+    },
+    {
+      "name": "townhouse_row_3",
+      "path": "game/assets/v2/buildings/townhouse_row_3.glb",
+      "sha256": "a79480ad3961b80d0f2af8a855ee0c5116050caeff22a23de242009ff3a6aa63",
+      "triangles": 9972,
+      "visual_bounds_godot_m": [
+        [
+          -9.354999542236328,
+          0.0,
+          -8.199999809265137
+        ],
+        [
+          9.354999542236328,
+          10.09000015258789,
+          6.355000019073486
+        ]
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          -7.300000190734863,
+          0.44999998807907104,
+          -6.449999809265137
+        ],
+        "entrance_2": [
+          -1.2999999523162842,
+          0.44999998807907104,
+          -6.449999809265137
+        ],
+        "entrance_3": [
+          4.699999809265137,
+          0.44999998807907104,
+          -6.449999809265137
+        ],
+        "light": [
+          -8.199999809265137,
+          2.75,
+          -6.5
+        ],
+        "light_2": [
+          -2.200000047683716,
+          2.75,
+          -6.5
+        ],
+        "light_3": [
+          3.799999952316284,
+          2.75,
+          -6.5
+        ],
+        "stairs_entry": [
+          -7.300000190734863,
+          0,
+          -8.199999809265137
+        ],
+        "stairs_entry_2": [
+          -1.2999999523162842,
+          0,
+          -8.199999809265137
+        ],
+        "stairs_entry_3": [
+          4.699999809265137,
+          0,
+          -8.199999809265137
+        ]
+      },
+      "colliders": 2,
+      "textures": [
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "65514833421def37c6b9cb8c9af418d0def3e349d3cd7986a1cb1e020c82ea69"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "3972032f56006aed15a427139c358a67c03f9d399906b6134edf335bf9195ff9"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "7036995b8caa3051eea63d43887e9053435bc26df62ad1c9997b171a34a6e9fa"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "ee98704499afbbbe0c84ff9a6a4589ce01df824f5006806219ecfaee879f9845"
+        }
+      ],
+      "metadata": {
+        "footprint_m": [
+          18,
+          12
+        ],
+        "total_floors": 3,
+        "unit_count": 3,
+        "unit_width_m": 6,
+        "entrance_x_m": [
+          -7.3,
+          -1.3,
+          4.7
+        ],
+        "entrance_height_m": 0.45,
+        "stairs_projection_m": 2.2,
+        "double_sided": true,
+        "neighborhood_group": 6,
+        "lod1_target_triangles": 4500,
+        "door_color_mask": {
+          "file": "townhouse_door_mask.png",
+          "channel": "R",
+          "linear": true,
+          "meshes": [
+            "door_1",
+            "door_2",
+            "door_3"
+          ],
+          "formula": "albedo = mix(base_albedo, selected_color * base_albedo / default_color, mask.r); assign independent material per door mesh",
+          "default_color_srgb": [
+            0.12941176470588237,
+            0.27450980392156865,
+            0.23529411764705882
+          ]
+        },
+        "auxiliary_textures": {
+          "door_color_mask": "townhouse_door_mask.png"
+        },
+        "collision": "Closed main exterior shell; upward independent stoop and step surfaces; no interior."
+      },
+      "footprint_m": [
+        18,
+        12
+      ],
+      "total_floors": 3,
+      "lod1": {
+        "path": "game/assets/v2/buildings/townhouse_row_3_lod1.glb",
+        "sha256": "1529b1deabcd1dd94f5669c54b66a739dc25eb288e3dfa6f3c33ba3ac43ee9e2",
+        "triangles": 4500,
+        "visual_bounds_godot_m": [
+          [
+            -9.354999542236328,
+            0.0,
+            -8.199999809265137
+          ],
+          [
+            9.354999542236328,
+            10.09000015258789,
+            6.355000019073486
+          ]
+        ]
+      }
+    },
+    {
+      "name": "townhouse_row_5",
+      "path": "game/assets/v2/buildings/townhouse_row_5.glb",
+      "sha256": "8f7123ef68605bfbcca869fdfa5cc3676e562ca5a3a0260b053c2bd621069f04",
+      "triangles": 15236,
+      "visual_bounds_godot_m": [
+        [
+          -15.354999542236328,
+          0.0,
+          -8.199999809265137
+        ],
+        [
+          15.354999542236328,
+          10.09000015258789,
+          6.355000019073486
+        ]
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          -13.300000190734863,
+          0.44999998807907104,
+          -6.449999809265137
+        ],
+        "entrance_2": [
+          -7.300000190734863,
+          0.44999998807907104,
+          -6.449999809265137
+        ],
+        "entrance_3": [
+          -1.2999999523162842,
+          0.44999998807907104,
+          -6.449999809265137
+        ],
+        "entrance_4": [
+          4.699999809265137,
+          0.44999998807907104,
+          -6.449999809265137
+        ],
+        "entrance_5": [
+          10.699999809265137,
+          0.44999998807907104,
+          -6.449999809265137
+        ],
+        "light": [
+          -14.199999809265137,
+          2.75,
+          -6.5
+        ],
+        "light_2": [
+          -8.199999809265137,
+          2.75,
+          -6.5
+        ],
+        "light_3": [
+          -2.200000047683716,
+          2.75,
+          -6.5
+        ],
+        "light_4": [
+          3.799999952316284,
+          2.75,
+          -6.5
+        ],
+        "light_5": [
+          9.800000190734863,
+          2.75,
+          -6.5
+        ],
+        "stairs_entry": [
+          -13.300000190734863,
+          0,
+          -8.199999809265137
+        ],
+        "stairs_entry_2": [
+          -7.300000190734863,
+          0,
+          -8.199999809265137
+        ],
+        "stairs_entry_3": [
+          -1.2999999523162842,
+          0,
+          -8.199999809265137
+        ],
+        "stairs_entry_4": [
+          4.699999809265137,
+          0,
+          -8.199999809265137
+        ],
+        "stairs_entry_5": [
+          10.699999809265137,
+          0,
+          -8.199999809265137
+        ]
+      },
+      "colliders": 2,
+      "textures": [
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "65514833421def37c6b9cb8c9af418d0def3e349d3cd7986a1cb1e020c82ea69"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "3972032f56006aed15a427139c358a67c03f9d399906b6134edf335bf9195ff9"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "7036995b8caa3051eea63d43887e9053435bc26df62ad1c9997b171a34a6e9fa"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "ee98704499afbbbe0c84ff9a6a4589ce01df824f5006806219ecfaee879f9845"
+        }
+      ],
+      "metadata": {
+        "footprint_m": [
+          30,
+          12
+        ],
+        "total_floors": 3,
+        "unit_count": 5,
+        "unit_width_m": 6,
+        "entrance_x_m": [
+          -13.3,
+          -7.3,
+          -1.3,
+          4.7,
+          10.7
+        ],
+        "entrance_height_m": 0.45,
+        "stairs_projection_m": 2.2,
+        "double_sided": true,
+        "neighborhood_group": 6,
+        "lod1_target_triangles": 6000,
+        "door_color_mask": {
+          "file": "townhouse_door_mask.png",
+          "channel": "R",
+          "linear": true,
+          "meshes": [
+            "door_1",
+            "door_2",
+            "door_3",
+            "door_4",
+            "door_5"
+          ],
+          "formula": "albedo = mix(base_albedo, selected_color * base_albedo / default_color, mask.r); assign independent material per door mesh",
+          "default_color_srgb": [
+            0.12941176470588237,
+            0.27450980392156865,
+            0.23529411764705882
+          ]
+        },
+        "auxiliary_textures": {
+          "door_color_mask": "townhouse_door_mask.png"
+        },
+        "collision": "Closed main exterior shell; upward independent stoop and step surfaces; no interior."
+      },
+      "footprint_m": [
+        30,
+        12
+      ],
+      "total_floors": 3,
+      "lod1": {
+        "path": "game/assets/v2/buildings/townhouse_row_5_lod1.glb",
+        "sha256": "b9fd0102314382015c4fdfc62ae4ca4a6c4860182e1ec01d05761819cc2abac9",
+        "triangles": 6000,
+        "visual_bounds_godot_m": [
+          [
+            -15.354999542236328,
+            0.0,
+            -8.199999809265137
+          ],
+          [
+            15.354999542236328,
+            10.09000015258789,
+            6.355000019073486
+          ]
+        ]
+      }
+    },
+    {
+      "name": "mixed_use_3f",
+      "path": "game/assets/v2/buildings/mixed_use_3f.glb",
+      "sha256": "4964d0ea8bac4504a72e1696a303da89998b447874c429c9b9ec6fa9d0fa6e7b",
+      "triangles": 7704,
+      "visual_bounds_godot_m": [
+        [
+          -9.354999542236328,
+          0.0,
+          -6.404999732971191
+        ],
+        [
+          9.354999542236328,
+          11.170000076293945,
+          6.355000019073486
+        ]
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          -7.75,
+          0,
+          -6.5
+        ],
+        "entrance_2": [
+          -1.75,
+          0,
+          -6.5
+        ],
+        "entrance_3": [
+          4.25,
+          0,
+          -6.5
+        ],
+        "light": [
+          -6,
+          3.9600000381469727,
+          -6.5
+        ],
+        "light_2": [
+          0,
+          3.9600000381469727,
+          -6.5
+        ],
+        "light_3": [
+          6,
+          3.9600000381469727,
+          -6.5
+        ],
+        "sign": [
+          -6,
+          0,
+          0
+        ],
+        "sign_2": [
+          0,
+          0,
+          0
+        ],
+        "sign_3": [
+          6,
+          0,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/buildings/storefront_brick_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "30bc1043cdb44e7f97a313f1a00b941458af4eb17e3b80ab72a9c08f834474ed"
+        },
+        {
+          "file": "game/assets/v2/buildings/storefront_brick_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "3972032f56006aed15a427139c358a67c03f9d399906b6134edf335bf9195ff9"
+        },
+        {
+          "file": "game/assets/v2/buildings/storefront_brick_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "7036995b8caa3051eea63d43887e9053435bc26df62ad1c9997b171a34a6e9fa"
+        },
+        {
+          "file": "game/assets/v2/buildings/storefront_brick_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "ee98704499afbbbe0c84ff9a6a4589ce01df824f5006806219ecfaee879f9845"
+        },
+        {
+          "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d"
+        },
+        {
+          "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d"
+        },
+        {
+          "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d"
+        }
+      ],
+      "metadata": {
+        "footprint_m": [
+          18,
+          12
+        ],
+        "total_floors": 3,
+        "shop_count": 3,
+        "double_sided": true,
+        "neighborhood_group": 6,
+        "collision": "Closed exterior shell; shop entrances at grade; upper flats exterior only.",
+        "selectable_meshes": {
+          "sign": {
+            "atlas": "storefront_signs_atlas.png",
+            "catalog": "storefront_signs_atlas.json",
+            "default_cell": 0
+          },
+          "sign_2": {
+            "atlas": "storefront_signs_atlas.png",
+            "catalog": "storefront_signs_atlas.json",
+            "default_cell": 2
+          },
+          "sign_3": {
+            "atlas": "storefront_signs_atlas.png",
+            "catalog": "storefront_signs_atlas.json",
+            "default_cell": 14
+          }
+        }
+      },
+      "footprint_m": [
+        18,
+        12
+      ],
+      "total_floors": 3,
+      "lod1": {
+        "path": "game/assets/v2/buildings/mixed_use_3f_lod1.glb",
+        "sha256": "8e5aa7d655d825d5297596184e0e0ec6658ba028024faedf4d508370e6c195ae",
+        "triangles": 4000,
+        "visual_bounds_godot_m": [
+          [
+            -9.354999542236328,
+            0.0,
+            -6.382580280303955
+          ],
+          [
+            9.354999542236328,
+            11.170000076293945,
+            6.355000019073486
+          ]
+        ]
+      }
+    }
+  ],
+  "lod1_note": "Static shell simplification; same pivots and marker/collider records. Engine may use LOD0 colliders. Storefront sign and awning geometry/material/UVs remain exact."
+}

@@ -1,0 +1,616 @@
+{
+ "source_notes": [
+  "city site",
+  "county site",
+  "state park site",
+  "museum",
+  "plaque",
+  "university",
+  "widely known"
+ ],
+ "cards": [
+  {
+   "id": "lore_liberty_bridge",
+   "key": "liberty_bridge",
+   "kind": "landmark",
+   "title": "A Bridge Held From One Side",
+   "one_liner": "The Liberty Bridge opened in 2004.",
+   "detail": "The Liberty Bridge is a curved pedestrian suspension bridge over the Reedy River. It opened in 2004 and is held up by cables on one side only, so the deck seems to float over the falls.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_liberty_length",
+   "key": "liberty_bridge",
+   "kind": "landmark",
+   "title": "355 Feet of Curve",
+   "one_liner": "The bridge is about 355 feet long.",
+   "detail": "The Liberty Bridge runs about 355 feet across the Falls Park gorge. Its curve follows the shape of the falls below, giving walkers a view straight down the river.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_camperdown",
+   "key": "falls_park",
+   "kind": "landmark",
+   "title": "The Bridge That Hid the Falls",
+   "one_liner": "A highway bridge once covered the view of the falls.",
+   "detail": "For decades the four-lane Camperdown Bridge crossed right over the Reedy River Falls and blocked the view from downtown. The city removed it in 2002 and built Falls Park and the Liberty Bridge in its place.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_camperdown_built",
+   "key": "falls_park",
+   "kind": "landmark",
+   "title": "Camperdown Bridge, 1960",
+   "one_liner": "The Camperdown Bridge was built in 1960.",
+   "detail": "The Camperdown Bridge carried traffic over the falls from 1960. Its removal in 2002 was the turning point that reconnected downtown with its river.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_falls_birthplace",
+   "key": "reedy_river_falls",
+   "kind": "landmark",
+   "title": "Where the City Began",
+   "one_liner": "Greenville grew up around these falls.",
+   "detail": "Early settlers were drawn to the Reedy River Falls for water power. Mills built beside the falls turned the spot into the center of the village that became Greenville.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_pearis",
+   "key": "reedy_river_falls",
+   "kind": "landmark",
+   "title": "Richard Pearis",
+   "one_liner": "A trader set up near the falls in the 1770s.",
+   "detail": "Richard Pearis, an Irish-born trader, established a plantation and mill near the Reedy River Falls in the years before the American Revolution. He is often named as the first European settler of what became Greenville.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_mcbee",
+   "key": "main_street",
+   "kind": "landmark",
+   "title": "Father of Greenville",
+   "one_liner": "Vardry McBee shaped the early village.",
+   "detail": "Vardry McBee bought much of the land that became downtown Greenville in the early 1800s. He donated land for churches and schools and built mills on the Reedy, earning the title father of Greenville.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_reedy_name",
+   "key": "falls_park",
+   "kind": "landmark",
+   "title": "Why Reedy?",
+   "one_liner": "The river is named for river cane.",
+   "detail": "The Reedy River takes its name from the river cane, or reeds, that once grew thickly along its banks.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_reedy_spill",
+   "key": "unity_park",
+   "kind": "landmark",
+   "title": "The River Came Back",
+   "one_liner": "In 1996 a pipeline spill hit the Reedy.",
+   "detail": "In 1996 a ruptured pipeline spilled close to a million gallons of diesel fuel into the Reedy River downstream of the city. The river has since recovered, and today herons and kingfishers hunt along its banks through town.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_textile_center",
+   "key": "judson_mill",
+   "kind": "landmark",
+   "title": "Textile Center of the World",
+   "one_liner": "Greenville once called itself the textile capital of the world.",
+   "detail": "In the early and mid 20th century, textile mills ringed Greenville, and the city promoted itself as the Textile Center of the World. Mill work shaped the west side's neighborhoods, schools, churches and ball teams.",
+   "source_note": "museum"
+  },
+  {
+   "id": "lore_mill_villages",
+   "key": "poe_mill",
+   "kind": "landmark",
+   "title": "Mill Villages",
+   "one_liner": "Mills built whole villages for their workers.",
+   "detail": "Textile companies built rows of small cottages next to each mill, often with a company store, church and ball field. Villages like Poe, Monaghan, Judson, Brandon and Dunean still keep that pattern of small houses on small lots.",
+   "source_note": "museum"
+  },
+  {
+   "id": "lore_judson",
+   "key": "judson_mill",
+   "kind": "landmark",
+   "title": "Judson Mill Today",
+   "one_liner": "The old mill has new tenants.",
+   "detail": "Judson Mill, a textile mill on the west side, has been redeveloped into space for offices, shops and events while keeping its long brick walls and big windows.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_brandon",
+   "key": "brandon_mill",
+   "kind": "landmark",
+   "title": "Brandon Mill",
+   "one_liner": "Shoeless Joe grew up in this mill village.",
+   "detail": "Joe Jackson worked in the Brandon Mill as a boy and played on the mill's baseball team before reaching the major leagues. The mill building has since been converted to lofts.",
+   "source_note": "museum"
+  },
+  {
+   "id": "lore_monaghan",
+   "key": "monaghan_mill",
+   "kind": "landmark",
+   "title": "Monaghan Mill",
+   "one_liner": "From looms to apartments.",
+   "detail": "Monaghan Mill, one of the west side's textile mills, now houses apartments. The mill village cottages around it still line the nearby streets.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_union_bleachery",
+   "key": "union_bleachery",
+   "kind": "landmark",
+   "title": "Union Bleachery",
+   "one_liner": "A bleachery finished cloth, not spun it.",
+   "detail": "Union Bleachery bleached, dyed and finished cloth woven in other mills. It had its own village of workers' houses north of the city.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_huguenot",
+   "key": "huguenot_mill",
+   "kind": "landmark",
+   "title": "Huguenot Mill",
+   "one_liner": "A mill beside the falls, now part of the Peace Center campus.",
+   "detail": "The brick Huguenot Mill stands on the Reedy next to the Peace Center and is now part of its riverfront campus, a reminder that mills once lined the river downtown.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_poe",
+   "key": "poe_mill",
+   "kind": "landmark",
+   "title": "Poe Mill",
+   "one_liner": "A mill from the 1890s.",
+   "detail": "Poe Mill was built in the 1890s north of downtown, and its village of cottages grew up around it. The Swamp Rabbit Trail now passes nearby.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_shoeless",
+   "key": "shoeless_joe_statue",
+   "kind": "landmark",
+   "title": "Shoeless Joe",
+   "one_liner": "One of baseball's greatest hitters came from Greenville.",
+   "detail": "Joe Jackson grew up in Greenville's mill villages and became one of baseball's best hitters, with a career average around .356. He was banned from baseball after the 1919 World Series scandal. His statue stands near Fluor Field.",
+   "source_note": "museum"
+  },
+  {
+   "id": "lore_shoeless_name",
+   "key": "shoeless_joe_statue",
+   "kind": "landmark",
+   "title": "Why Shoeless?",
+   "one_liner": "He once played a game in his socks.",
+   "detail": "As the story goes, new cleats gave Jackson blisters during a mill-league game, so he played in his socks. A heckler called him Shoeless Joe and the name stuck.",
+   "source_note": "museum"
+  },
+  {
+   "id": "lore_shoeless_museum",
+   "key": "fluor_field",
+   "kind": "landmark",
+   "title": "His House Moved Across the Street",
+   "one_liner": "Shoeless Joe's home is now a museum by the ballpark.",
+   "detail": "The house where Joe Jackson lived was moved to a spot across from Fluor Field and opened as the Shoeless Joe Jackson Museum.",
+   "source_note": "museum"
+  },
+  {
+   "id": "lore_fluor",
+   "key": "fluor_field",
+   "kind": "landmark",
+   "title": "A Little Fenway",
+   "one_liner": "Fluor Field opened in 2006.",
+   "detail": "Fluor Field at the West End opened in 2006 as home of the Greenville Drive, a Boston Red Sox affiliate. Its field copies Fenway Park's dimensions, including a Green Monster wall in left field.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_heller",
+   "key": "max_heller_statue",
+   "kind": "landmark",
+   "title": "Max Heller",
+   "one_liner": "A refugee who became mayor and remade Main Street.",
+   "detail": "Max Heller fled Nazi-occupied Austria in 1938 and settled in Greenville. As mayor in the 1970s he narrowed Main Street to two lanes, added trees and wide sidewalks, and started downtown's revival.",
+   "source_note": "plaque"
+  },
+  {
+   "id": "lore_main_trees",
+   "key": "main_street",
+   "kind": "landmark",
+   "title": "Two Lanes and a Canopy",
+   "one_liner": "Main Street was narrowed in the 1970s.",
+   "detail": "Main Street once carried four lanes of traffic. The 1970s streetscape cut it to two lanes with angled parking, planted trees and widened sidewalks, creating the shaded walking street of today.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_mice",
+   "key": "main_street",
+   "kind": "landmark",
+   "title": "Mice on Main",
+   "one_liner": "Nine bronze mice hide along Main Street.",
+   "detail": "Mice on Main is a scavenger hunt of nine small bronze mice tucked along Main Street, inspired by the children's book Goodnight Moon. Families still hunt for all nine.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_hyatt",
+   "key": "hyatt_regency",
+   "kind": "landmark",
+   "title": "Anchor of the North End",
+   "one_liner": "The Hyatt opened in 1982.",
+   "detail": "The Hyatt Regency opened on Main Street in 1982, one of the first big investments in the revived downtown, with a plaza that became a gathering place.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_townes",
+   "key": "charles_townes_statue",
+   "kind": "landmark",
+   "title": "The Laser Man",
+   "one_liner": "A Greenville native shared the 1964 Nobel Prize.",
+   "detail": "Charles Townes was born in Greenville and graduated from Furman. His work on the maser and laser earned a share of the 1964 Nobel Prize in Physics. His statue sits on a bench on Main Street.",
+   "source_note": "plaque"
+  },
+  {
+   "id": "lore_poinsett",
+   "key": "joel_poinsett_statue",
+   "kind": "landmark",
+   "title": "The Poinsettia's Namesake",
+   "one_liner": "Joel Poinsett brought the poinsettia to the U.S.",
+   "detail": "Joel Roberts Poinsett was the first U.S. minister to Mexico and later Secretary of War. He brought the plant now called the poinsettia back from Mexico.",
+   "source_note": "plaque"
+  },
+  {
+   "id": "lore_sterling_statue",
+   "key": "sterling_high_statue",
+   "kind": "landmark",
+   "title": "Sterling High",
+   "one_liner": "Greenville's high school for Black students.",
+   "detail": "Sterling High School served Black students in Greenville during segregation. Its building burned in 1967, and the school closed as the city's schools desegregated. Its memory is honored downtown and in the Sterling neighborhood.",
+   "source_note": "plaque"
+  },
+  {
+   "id": "lore_peace_center",
+   "key": "peace_center",
+   "kind": "landmark",
+   "title": "Peace Center",
+   "one_liner": "Opened in 1990 on the Reedy.",
+   "detail": "The Peace Center performing arts complex opened in 1990 on the banks of the Reedy River, bringing touring shows and concerts to downtown.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_heritage_green",
+   "key": "cultural_corridor",
+   "kind": "landmark",
+   "title": "Heritage Green",
+   "one_liner": "Library, museums and theater on one campus.",
+   "detail": "Heritage Green groups the Hughes Main Library, the Greenville County Museum of Art, the Upcountry History Museum, the Children's Museum and Greenville Little Theatre in one walkable cultural campus.",
+   "source_note": "county site"
+  },
+  {
+   "id": "lore_gcma",
+   "key": "greenville_county_museum_of_art",
+   "kind": "landmark",
+   "title": "Wyeth Watercolors",
+   "one_liner": "A famous collection of Andrew Wyeth.",
+   "detail": "The Greenville County Museum of Art holds one of the largest public collections of Andrew Wyeth watercolors anywhere.",
+   "source_note": "museum"
+  },
+  {
+   "id": "lore_upcountry",
+   "key": "upcountry_history_museum",
+   "kind": "landmark",
+   "title": "Upcountry History",
+   "one_liner": "A museum of the region's story.",
+   "detail": "The Upcountry History Museum, affiliated with Furman University, tells the story of the South Carolina Upcountry, from settlement and textiles to the modern city.",
+   "source_note": "museum"
+  },
+  {
+   "id": "lore_sigal",
+   "key": "sigal_music_museum",
+   "kind": "landmark",
+   "title": "Sigal Music Museum",
+   "one_liner": "Historic instruments downtown.",
+   "detail": "The Sigal Music Museum displays a large collection of historic musical instruments, from early keyboards to brass and strings.",
+   "source_note": "museum"
+  },
+  {
+   "id": "lore_childrens",
+   "key": "childrens_museum_upstate",
+   "kind": "landmark",
+   "title": "Children's Museum",
+   "one_liner": "Hands-on exhibits for kids.",
+   "detail": "The Children's Museum of the Upstate at Heritage Green is full of hands-on exhibits built for play and learning.",
+   "source_note": "museum"
+  },
+  {
+   "id": "lore_srt_rail",
+   "key": "swamp_rabbit_cafe",
+   "kind": "landmark",
+   "title": "The Swamp Rabbit Line",
+   "one_liner": "The trail follows an old railroad.",
+   "detail": "The Swamp Rabbit Trail is built on the old bed of the Greenville and Northern Railway, whose trains were nicknamed the Swamp Rabbit. The trail kept the name.",
+   "source_note": "county site"
+  },
+  {
+   "id": "lore_srt_opening",
+   "key": "travelers_rest_main_st",
+   "kind": "landmark",
+   "title": "Trail Town",
+   "one_liner": "The first stretch opened in 2009.",
+   "detail": "The first section of the Swamp Rabbit Trail opened in 2009. Travelers Rest rebuilt its Main Street around the trail, and riders now roll right past its shops and cafes.",
+   "source_note": "county site"
+  },
+  {
+   "id": "lore_srt_length",
+   "key": "trailblazer_park",
+   "kind": "landmark",
+   "title": "About 22 Miles",
+   "one_liner": "The trail links Travelers Rest to Conestee.",
+   "detail": "The Prisma Health Swamp Rabbit Trail runs about 22 miles, linking Travelers Rest, Furman, downtown Greenville and Lake Conestee Nature Park.",
+   "source_note": "county site"
+  },
+  {
+   "id": "lore_cafe",
+   "key": "swamp_rabbit_cafe",
+   "kind": "landmark",
+   "title": "Trailside Grocery",
+   "one_liner": "A cafe built for trail riders.",
+   "detail": "The Swamp Rabbit Cafe and Grocery sits beside the trail, selling coffee, baked goods and produce from Upstate farms to riders and neighbors.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_unity",
+   "key": "unity_park",
+   "kind": "landmark",
+   "title": "Unity Park",
+   "one_liner": "Two segregated parks became one.",
+   "detail": "Unity Park opened in 2022 on land that once held Meadowbrook Park, for white residents, and Mayberry Park, for Black residents. The name marks the joining of the two.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_mayberry",
+   "key": "Mayberry Park",
+   "kind": "park",
+   "title": "Mayberry Park",
+   "one_liner": "A park for Black residents during segregation.",
+   "detail": "Mayberry Park in Southernside served Greenville's Black residents during segregation. Its ball fields are now part of the Unity Park area.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_unity_bridges",
+   "key": "unity_park_bridge",
+   "kind": "landmark",
+   "title": "New Bridges on the Reedy",
+   "one_liner": "Unity Park added bridges across the river.",
+   "detail": "Unity Park added new pedestrian bridges over the Reedy River so the park's two halves connect across the water.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_furman_move",
+   "key": "furman_bell_tower",
+   "kind": "landmark",
+   "title": "Furman Leaves Downtown",
+   "one_liner": "Furman moved to its current campus in the 1950s.",
+   "detail": "Furman University was once downtown, on the Reedy. In the 1950s it began moving to a new campus north of the city, a move completed by the early 1960s.",
+   "source_note": "university"
+  },
+  {
+   "id": "lore_bell_tower",
+   "key": "furman_bell_tower",
+   "kind": "landmark",
+   "title": "A Tower Brought Along",
+   "one_liner": "The bell tower copies the old campus tower.",
+   "detail": "The bell tower on Furman Lake is a replica of the tower of the old Main building on Furman's downtown campus, carrying the old campus's look to the new one.",
+   "source_note": "university"
+  },
+  {
+   "id": "lore_furman_founding",
+   "key": "furman_lake",
+   "kind": "landmark",
+   "title": "Founded in 1826",
+   "one_liner": "Furman came to Greenville in 1851.",
+   "detail": "Furman was founded in 1826 elsewhere in South Carolina and moved to Greenville in 1851. Its teams are the Paladins.",
+   "source_note": "university"
+  },
+  {
+   "id": "lore_sirrine",
+   "key": "sirrine_stadium",
+   "kind": "landmark",
+   "title": "Sirrine Stadium",
+   "one_liner": "Furman football's old home.",
+   "detail": "Sirrine Stadium was Furman's football home until Paladin Stadium opened on the new campus in 1981. High school football still fills it on Friday nights.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_paris_water",
+   "key": "paris_mountain_state_park",
+   "kind": "landmark",
+   "title": "The City's First Water",
+   "one_liner": "Paris Mountain once supplied Greenville's water.",
+   "detail": "Before the larger mountain reservoirs were built, lakes on Paris Mountain supplied the city of Greenville with its drinking water.",
+   "source_note": "state park site"
+  },
+  {
+   "id": "lore_paris_ccc",
+   "key": "paris_mountain_state_park",
+   "kind": "landmark",
+   "title": "Built by the CCC",
+   "one_liner": "The park opened in the 1930s.",
+   "detail": "Paris Mountain State Park was developed in the 1930s by the Civilian Conservation Corps, whose crews built the stone shelters and buildings around Lake Placid that visitors still use.",
+   "source_note": "state park site"
+  },
+  {
+   "id": "lore_paris_name",
+   "key": "paris_mountain_state_park",
+   "kind": "landmark",
+   "title": "Why Paris?",
+   "one_liner": "Named for Richard Pearis.",
+   "detail": "Paris Mountain takes its name from Richard Pearis, the early trader who settled near the Reedy River Falls.",
+   "source_note": "state park site"
+  },
+  {
+   "id": "lore_kgmu",
+   "key": "kgmu_downtown_airport",
+   "kind": "landmark",
+   "title": "Downtown Airport",
+   "one_liner": "A busy general aviation field.",
+   "detail": "Greenville Downtown Airport, code GMU, is one of the busiest general aviation airports in South Carolina, busy with private planes, flight training and corporate jets.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_trailblazer",
+   "key": "trailblazer_park",
+   "kind": "landmark",
+   "title": "Trailblazer Park",
+   "one_liner": "Travelers Rest's green on the trail.",
+   "detail": "Trailblazer Park in Travelers Rest sits right on the Swamp Rabbit Trail and hosts the town's farmers market and outdoor concerts.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_tr_name",
+   "key": "TRAVELERS REST",
+   "kind": "neighborhood",
+   "title": "A Place to Rest",
+   "one_liner": "The town's name is literal.",
+   "detail": "Travelers Rest was a stopping place for travelers and drovers heading to and from the mountains, and the name stuck.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_cleveland_park",
+   "key": "Cleveland Park",
+   "kind": "park",
+   "title": "Cleveland Park",
+   "one_liner": "The city's big riverside park.",
+   "detail": "Cleveland Park stretches along the Reedy River east of downtown with ball fields, picnic shelters, the Greenville Zoo and a long stretch of the Swamp Rabbit Trail.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_zoo",
+   "key": "Greenville Zoo",
+   "kind": "park",
+   "title": "Greenville Zoo",
+   "one_liner": "The zoo lives inside Cleveland Park.",
+   "detail": "The Greenville Zoo sits inside Cleveland Park, right beside the Swamp Rabbit Trail, so riders sometimes hear the animals as they pass.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_conestee",
+   "key": "Lake Conestee Nature Park",
+   "kind": "park",
+   "title": "A Lake That Filled In",
+   "one_liner": "Sediment turned a mill pond into wetlands.",
+   "detail": "Lake Conestee formed behind a mill dam on the Reedy. Over many decades river sediment filled most of it, and the land is now a nature preserve of wetlands and woods with boardwalks and trails.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_mcpherson",
+   "key": "McPherson Park",
+   "kind": "park",
+   "title": "McPherson Park",
+   "one_liner": "A neighborhood park with mini golf.",
+   "detail": "McPherson Park near North Main has tennis courts, a playground and a small public miniature golf course.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_hampton_pinckney",
+   "key": "HAMPTON-PINCKNEY",
+   "kind": "neighborhood",
+   "title": "Hampton-Pinckney",
+   "one_liner": "One of the city's oldest neighborhoods.",
+   "detail": "Hampton-Pinckney is one of Greenville's oldest residential neighborhoods and a historic district, known for its Victorian houses and bungalows under big oaks.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_pettigru",
+   "key": "PETTIGRU",
+   "kind": "neighborhood",
+   "title": "Pettigru Historic District",
+   "one_liner": "Historic homes a few blocks from Main.",
+   "detail": "The Pettigru neighborhood just east of downtown is a historic district of late 19th and early 20th century houses.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_earle",
+   "key": "EARLE STREET",
+   "kind": "neighborhood",
+   "title": "Earle Street",
+   "one_liner": "A historic district north of downtown.",
+   "detail": "The Earle Street historic district is known for its large early 20th century houses on broad, shady lots.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_vwg",
+   "key": "VILLAGE OF WEST GREENVILLE",
+   "kind": "neighborhood",
+   "title": "Village of West Greenville",
+   "one_liner": "An arts district on Pendleton Street.",
+   "detail": "The Village of West Greenville grew up next to the west side mills. Its Pendleton Street storefronts are now full of artists' studios, galleries, cafes and murals.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_west_end",
+   "key": "WEST END",
+   "kind": "neighborhood",
+   "title": "West End",
+   "one_liner": "Main Street across the river.",
+   "detail": "The West End, across the Reedy from the center of downtown, is a district of brick commercial buildings that came back to life around Falls Park and Fluor Field.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_sterling_hood",
+   "key": "STERLING",
+   "kind": "neighborhood",
+   "title": "The Sterling Neighborhood",
+   "one_liner": "Named for its high school.",
+   "detail": "The Sterling neighborhood is a historic Black community that grew up around Sterling High School and carries its name.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_southernside",
+   "key": "SOUTHERNSIDE",
+   "kind": "neighborhood",
+   "title": "Southernside",
+   "one_liner": "A historic Black neighborhood beside Unity Park.",
+   "detail": "Southernside is a historic Black neighborhood southwest of downtown, home to Mayberry Park and now next door to Unity Park.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_nicholtown",
+   "key": "NICHOLTOWN",
+   "kind": "neighborhood",
+   "title": "Nicholtown",
+   "one_liner": "A historic Black neighborhood on the east side.",
+   "detail": "Nicholtown is one of Greenville's historic Black neighborhoods, east of downtown, with deep-rooted churches and families.",
+   "source_note": "city site"
+  },
+  {
+   "id": "lore_augusta_road",
+   "key": "AUGUSTA ROAD",
+   "kind": "neighborhood",
+   "title": "The Road to Augusta",
+   "one_liner": "Named for where it leads.",
+   "detail": "Augusta Road follows the old route south toward Augusta, Georgia. Its neighborhood mixes a small shopping strip with leafy streets of 1930s to 1950s houses.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_sans_souci",
+   "key": "SANS SOUCI",
+   "kind": "neighborhood",
+   "title": "Without Worry",
+   "one_liner": "Sans Souci is French for without worry.",
+   "detail": "The Sans Souci neighborhood north of downtown takes its name from the French phrase for without worry. The Swamp Rabbit Trail runs through it.",
+   "source_note": "widely known"
+  },
+  {
+   "id": "lore_brandon_hood",
+   "key": "BRANDON",
+   "kind": "neighborhood",
+   "title": "Brandon Village",
+   "one_liner": "Shoeless Joe's home turf.",
+   "detail": "The Brandon mill village is where Joe Jackson grew up and learned to play ball on the mill team.",
+   "source_note": "museum"
+  },
+  {
+   "id": "lore_haynie",
+   "key": "HAYNIE-SIRRINE",
+   "kind": "neighborhood",
+   "title": "Haynie-Sirrine",
+   "one_liner": "Small houses by the stadium.",
+   "detail": "Haynie-Sirrine is a neighborhood of small houses near Sirrine Stadium, just south of downtown.",
+   "source_note": "city site"
+  }
+ ]
+}

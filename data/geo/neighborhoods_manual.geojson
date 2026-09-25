@@ -1,0 +1,511 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.4095,
+       34.8585
+      ],
+      [
+       -82.4045,
+       34.86
+      ],
+      [
+       -82.401,
+       34.8575
+      ],
+      [
+       -82.402,
+       34.854
+      ],
+      [
+       -82.407,
+       34.8535
+      ],
+      [
+       -82.41,
+       34.8555
+      ],
+      [
+       -82.4095,
+       34.8585
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "name": "Hampton-Pinckney",
+    "iconic": "Hampton-Pinckney",
+    "kind": "historic_district",
+    "source": "hand-drawn (approx)",
+    "approx": true,
+    "note": "Hampton Ave / Pinckney St / Atwood St, NW of Heritage Green"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.404,
+       34.861
+      ],
+      [
+       -82.393,
+       34.859
+      ],
+      [
+       -82.385,
+       34.865
+      ],
+      [
+       -82.387,
+       34.88
+      ],
+      [
+       -82.396,
+       34.883
+      ],
+      [
+       -82.405,
+       34.872
+      ],
+      [
+       -82.404,
+       34.861
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "name": "North Main",
+    "iconic": "North Main",
+    "kind": "neighborhood",
+    "source": "hand-drawn (approx)",
+    "approx": true,
+    "note": "N Main St corridor from Stone Ave north to Summit Dr, Rutherford St to Wade Hampton Blvd"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.4045,
+       34.8622
+      ],
+      [
+       -82.4,
+       34.8645
+      ],
+      [
+       -82.394,
+       34.8645
+      ],
+      [
+       -82.389,
+       34.863
+      ],
+      [
+       -82.39,
+       34.8603
+      ],
+      [
+       -82.404,
+       34.8612
+      ],
+      [
+       -82.4045,
+       34.8622
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "name": "Earle Street",
+    "iconic": "Earle Street",
+    "kind": "historic_district",
+    "source": "hand-drawn (approx)",
+    "approx": true,
+    "note": "E and W Earle St from Rutherford St east past N Main St"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.3945,
+       34.8505
+      ],
+      [
+       -82.39,
+       34.8515
+      ],
+      [
+       -82.386,
+       34.8495
+      ],
+      [
+       -82.387,
+       34.8465
+      ],
+      [
+       -82.3915,
+       34.8455
+      ],
+      [
+       -82.395,
+       34.8475
+      ],
+      [
+       -82.3945,
+       34.8505
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "name": "Pettigru",
+    "iconic": "Pettigru",
+    "kind": "historic_district",
+    "source": "hand-drawn (approx)",
+    "approx": true,
+    "note": "Pettigru St / Toy St / Broadus Ave / E Washington St, east of downtown"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.409,
+       34.84
+      ],
+      [
+       -82.399,
+       34.842
+      ],
+      [
+       -82.385,
+       34.823
+      ],
+      [
+       -82.375,
+       34.808
+      ],
+      [
+       -82.385,
+       34.806
+      ],
+      [
+       -82.399,
+       34.82
+      ],
+      [
+       -82.409,
+       34.84
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "name": "Augusta Road",
+    "iconic": "Augusta Road",
+    "kind": "neighborhood",
+    "source": "hand-drawn (approx)",
+    "approx": true,
+    "note": "Augusta St (Augusta Rd) corridor from downtown SE toward I-185/I-85"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.434,
+       34.85
+      ],
+      [
+       -82.425,
+       34.849
+      ],
+      [
+       -82.4235,
+       34.857
+      ],
+      [
+       -82.425,
+       34.8645
+      ],
+      [
+       -82.433,
+       34.8645
+      ],
+      [
+       -82.435,
+       34.857
+      ],
+      [
+       -82.434,
+       34.85
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "name": "Woodside",
+    "iconic": "Woodside",
+    "kind": "neighborhood",
+    "source": "hand-drawn (approx)",
+    "approx": true,
+    "note": "Woodside Mill village along Woodside Ave"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.401,
+       34.86
+      ],
+      [
+       -82.3955,
+       34.8605
+      ],
+      [
+       -82.385,
+       34.8595
+      ],
+      [
+       -82.3845,
+       34.8545
+      ],
+      [
+       -82.3955,
+       34.857
+      ],
+      [
+       -82.401,
+       34.8575
+      ],
+      [
+       -82.401,
+       34.86
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "name": "Park Avenue",
+    "iconic": "Park Avenue",
+    "kind": "historic_district",
+    "source": "hand-drawn (approx)",
+    "approx": true,
+    "note": "E and W Park Ave between N Main St area and Wade Hampton Blvd"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.4145,
+       34.879
+      ],
+      [
+       -82.41,
+       34.8825
+      ],
+      [
+       -82.4045,
+       34.881
+      ],
+      [
+       -82.404,
+       34.876
+      ],
+      [
+       -82.409,
+       34.874
+      ],
+      [
+       -82.414,
+       34.8755
+      ],
+      [
+       -82.4145,
+       34.879
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "name": "American Spinning",
+    "iconic": "American Spinning",
+    "kind": "neighborhood",
+    "source": "hand-drawn (approx)",
+    "approx": true,
+    "note": "American Spinning mill village around American Ct, off Poinsett Hwy (low confidence)"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.448,
+       34.932
+      ],
+      [
+       -82.437,
+       34.9345
+      ],
+      [
+       -82.43,
+       34.928
+      ],
+      [
+       -82.432,
+       34.918
+      ],
+      [
+       -82.442,
+       34.916
+      ],
+      [
+       -82.449,
+       34.923
+      ],
+      [
+       -82.448,
+       34.932
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "name": "Furman",
+    "iconic": "Furman",
+    "kind": "campus",
+    "source": "hand-drawn (approx)",
+    "approx": true,
+    "note": "Furman University campus west of Poinsett Hwy (low confidence outline)"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.48,
+       34.89
+      ],
+      [
+       -82.46,
+       34.905
+      ],
+      [
+       -82.435,
+       34.9
+      ],
+      [
+       -82.43,
+       34.875
+      ],
+      [
+       -82.45,
+       34.862
+      ],
+      [
+       -82.475,
+       34.868
+      ],
+      [
+       -82.48,
+       34.89
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "name": "Berea",
+    "iconic": "Berea",
+    "kind": "neighborhood",
+    "source": "hand-drawn (approx)",
+    "approx": true,
+    "note": "Berea community (census CDP, no polygon in DB); county plats Berea Forest/Berea Heights inside"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.465,
+       34.83
+      ],
+      [
+       -82.445,
+       34.835
+      ],
+      [
+       -82.43,
+       34.825
+      ],
+      [
+       -82.435,
+       34.81
+      ],
+      [
+       -82.455,
+       34.805
+      ],
+      [
+       -82.468,
+       34.815
+      ],
+      [
+       -82.465,
+       34.83
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "name": "Welcome",
+    "iconic": "Welcome",
+    "kind": "neighborhood",
+    "source": "hand-drawn (approx)",
+    "approx": true,
+    "note": "Welcome community (census CDP, no polygon in DB); county plats Welcome Acres/Plaza/View inside"
+   }
+  }
+ ]
+}

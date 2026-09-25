@@ -1,0 +1,56 @@
+{
+  "source_glb": "game/assets/v2/foliage/crepe_myrtle_medium.glb",
+  "tree_height_m": 4.216000080108643,
+  "frame_width_m": 9.204885791168808,
+  "frame_height_m": 18.409771582337616,
+  "center_height_m": 2.1080000400543213,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "crepe_myrtle_medium_impostor.png",
+      "sha256": "12bac3bf7fa92385e2063d44f57d17ac227d0b60214a0d62d9130c018c9e04f7"
+    },
+    "normal": {
+      "file": "crepe_myrtle_medium_impostor_normal.png",
+      "sha256": "807ea42887686e858178065b229745af3ce3edb3b3a85f9e57b9213fe3435d2a"
+    }
+  },
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; load as linear/non-color, not sRGB. Rotate by tree instance transform, then normalize. Two-sided leaf normals face the sampled view.",
+  "quad_center_local": [
+    0,
+    2.1080000400543213,
+    0
+  ],
+  "root_pixel_y": [
+    314.6262581086716,
+    306.77182885093305
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2 with top-left image origin; clamp to frame interior to prevent neighboring-angle bleed",
+  "runtime": "Alpha scissor .5. Disable sRGB on normal texture. Choose/blend nearest azimuth and elevation frames; preserve quad center and meter dimensions. Wind only on near/LOD1 geometry."
+}

@@ -17,10 +17,46 @@ along the Swamp Rabbit Trail, earn Rabbit Bucks in mini-games at real landmarks,
 |---|---|---|---|
 | Pedal / brake | W / S or Up / Down | left stick up/down, RT / LT | left joystick |
 | Steer | A / D or Left / Right | left stick left/right | left joystick |
-| Switch wheels (owned only; all in debug builds) | Tab | Y / Triangle | Mode button |
+| Sprint (walk, stamina bar) / jump (wheels: bunny hop; jetpack: hold to thrust) | Shift / Space | L3 / A | Sprint / Jump buttons |
+| Pause menu: time of day (slider, sunrise / noon / sunset / midnight, freeze), season, wardrobe, quality, controls, quit to title | Esc | Start | - |
+| Map: click anywhere or search a landmark to fast travel (not during mini-games) | M | Back | Map button |
+| Plane at the KGMU apron: F to get in/out; throttle W/S, pitch Up/Down, roll A/D, yaw Q/E, gear G | | RT/LT, right stick, left stick, LB/RB, B | |
+| Talk to an NPC, restaurant menu, board / leave a bus, rent a BCycle, hammock (F at two trees 3-6 m apart or a hammock spot) | F | X / Square | Use button |
+| Quest log (J) / photo mode (P: HUD off, orbit with A/D, W/S zoom; P again saves to user://photos/) | J / P | D-pad up / R3 | - |
+| Debug: advance the clock one hour (default 18:30, or `-- --hour=H`) | F2 | - | - |
+| Switch wheels (owned only; all in debug builds; `jetpack` once in save.owned) | Tab | Y / Triangle | Mode button |
 | Use: statue photo, trishaw passenger, fast travel at a trail sign or landmark | F | X / Square | Use button |
-| Focus the cafe shop (then A / click to buy) | E | A / Cross | tap a shop button |
+| Focus the cafe shop (then A / click to buy); the shop also holds the wardrobe (Wear: casual / cycling / furman) | E | A / Cross | tap a shop button |
+| Title screen (live view from the Liberty Bridge): Continue, New Game, Wardrobe, Settings (season, quality), Quit; the clock, season and outfit are saved in save.json. A game day is 20 real minutes (first launch: fall, 6:30 pm) | - | - | - |
 | Debug free-fly camera (debug builds) | F1, then WASD, Q/E down/up, Shift fast, right-drag look | - | - |
+
+## Playtest guide (GPU desktop, High quality)
+
+Look at these in order; each is about a minute.
+
+1. **Title vista.** The title screen is the live world from the Liberty Bridge deck toward the falls at 6:30 pm in fall, drifting slowly. Check the sky, fog warmth, the falls water and the gardens.
+2. **Falls Park from the bridge.** New Game, press M, click the bridge, walk the deck and look down the cascade and at the banks where the park meets the terrain.
+3. **Main St at dusk.** Map to Main St, walk north past the storefronts and crepe myrtles as the sun drops: lamp heads, pool lights and windows switch on around sun elevation +2 deg.
+4. **Night at Unity Park.** Esc -> Midnight preset (or rest in a hammock): stars, Milky Way, moon disk and cool moonlight, lamps on the trail. By day: the Auro and Spinks bridges, the splash pad jets, the playground slides, and F at the Honor Tower base for the elevator (map pin "Honor Tower (top)").
+5. **Each season.** Esc -> Season: spring, summer, fall (red maples, bronze oaks, leaf litter on the trail shoulders), winter (bare-ish deciduous crowns, dry grass, low sun).
+6. **A flight from KGMU.** Map to the Downtown Airport, F at a parked plane, throttle W, rotate with Down arrow near 30 m/s, land on the runway (or any grass) under 3 m/s sink with the gear down.
+7. **A bus ride.** Wait at a Greenlink stop (colored signs), F when the bus stops, F again to get off at the next stop.
+
+Also worth a look: talk to residents (F), the quest log (J), a Cafe meal, a hammock between two trees, photo mode (P), a museum visit (F at the entrance, 25 bucks a day), the library book return (10 bucks a day), Fluor Field at night from the Main St gate pin, and the KGMU hangars (a spare plane waits in one).
+
+## Known gaps awaiting Codex
+
+- Neighborhood kit still missing for some profile types: townhouse_row / mixed_use / storefront use v2 storefront_2f modules, brick_ranch_stone / contemporary map to ranch, churches are labeled steeple boxes (placed on OSM church footprints or the largest corner lots), entry signs and pocket-park signs are labeled posts until `neighborhood_sign` / `park_sign` (+ names atlases) land. Fences, porch swings, mailboxes, planters and the school_1920s are not placed yet.
+- Downtown and Paris Mountain have no neighborhood polygon in the data: a 700 m disc around Main Street and the state park polygon stand in (approx).
+- NPC `neighborhood:` homes like east_side / northern_county resolve by name or a small alias table; unmatched ones stay off the map.
+- Seasonal foliage variants (`<species>_<age>_<season>.glb`); until then seasons are shader tints.
+- Emissive night maps for landmarks (`<name>_emissive.png`), the bus (headlights / cabin) and buildings; windows are a procedural grid today.
+- Lamp post models: the 20k Duke lights use the v1 lamp post with a glowing sphere head.
+- Night sky panorama (`game/assets/v2/sky/stars.png`, 4K) and a moon texture; stars and moon are procedural.
+- Remaining landmarks: statues, Main St, Hyatt Regency, Sirrine Stadium, Cultural Corridor, Hampton Station, the mills' own landmark buildings, Travelers Rest, Trailblazer Park, Furman, Paris Mountain, the Lanneau house still use v1 models or gold placeholders.
+- Triangle budget (estimate from the Liberty Bridge deck, LOD1 kits at 80 m): High about 4.0M (foliage 2.2M + the rest 1.8M, right at the 4M target), Low/mobile about 1.2M.
+- Food truck vendors, menus and Saturday Market stalls are fictional.
+- Unity Park playground and splash pad positions are approximate (no OSM playground in the cache: park centroid, splash pad 40 m east).
 
 ## Mini-games (server awards the Rabbit Bucks)
 
@@ -34,17 +70,53 @@ along the Swamp Rabbit Trail, earn Rabbit Bucks in mini-games at real landmarks,
 - Host and play: start screen -> Host. Others: start screen -> type the host IP -> Join. Open UDP 7777 on the host.
 - Clients own their rider position; the server owns bucks and mini-game results. Saves are local (`user://save.json`).
 
+## Audio
+
+All sound is synthesized in-repo (no samples): `tools/audio/render_all.sh` runs `tools/audio/synth.py`
+(seeded numpy synthesis -> 59 OGG files in `game/assets/v2/audio/`, 48 kHz, beds stereo, point sources mono,
+peaks -3 dBFS, ~2 min) and `tools/audio/check_audio.py` (existence, duration, peak, seamless loop table).
+`python3 tools/audio/synth.py birds_dawn` re-renders one sound.
+
+- Autoload `Audio` (`game/audio/audio.gd`), buses from `game/audio/default_bus_layout.tres`: Master > Ambience,
+  SFX, Vehicle, UI, Music (empty until a music direction is chosen), plus Tunnel (reverb): SFX and Vehicle
+  send to it inside the Springer St tunnel and under bridge decks.
+- Ambience crossfades (~4 s) by time and season: dawn 05:30-08:00 birds; day birds + light wind; dusk
+  cicadas (summer), leaves (fall); night crickets, spring peepers (spring). By place: the Reedy falls (near/far
+  by distance), river reaches, the downtown city hum (day/night), wind above 450 m on Paris Mountain. Point
+  sources at the Unity Park playground and splash pad, the splash pad jets, the Saturday Market, the Greenlink
+  buses (engine, doors), and church bells at 12:00 from the nearest churches and bell towers.
+- Rider: pedal/chain pitched by cadence, freehub clicks when coasting, tires by surface (boards on bridges
+  and decks, brick on Main St, mulch/grass off-road, else asphalt), breathing that goes hard when sprinting or
+  low on stamina, footsteps by surface, jetpack thrust, propeller pitched by throttle, touchdown thump.
+  **B** rings the bicycle bell. Events: coins, quest complete, new find, photo shutter, hammock creak, UI clicks;
+  code can call `Audio.play_event("coin_pickup")` (optionally with a Vector3 position). Also
+  `fireworks_burst` (3 variants, positional, heard to 3 km), `thunder_distant` (3 variants), and a Fluor Field
+  crowd bed (murmur, cheers, organ) near the ballpark on spring/summer evenings 18:30-22:30 (`Audio.ballgames`).
+- Music (`game/audio/music.gd`, the Audio child "Music"): a generative ambient score, warm acoustic, from
+  `tools/audio/music_synth.py` (36 fragments of 8 or 16 bars at 72-96 bpm in D, G and A minor, plus brushes
+  and a music-box motif; `game/assets/v2/audio/music/manifest.json`). One phrase, then 20-90 s of silence;
+  mood by place and time (downtown mood only inside the downtown outline, or at a festival on Main St:
+  fuller, with piano; trail, parks, water, mountain: plucks + pad, rebalanced at 18:00-21:30 to pad +2 dB /
+  plucks -2 dB via pad and pluck stems; night: quiet pads), key by season (spring D, summer/fall G, winter and Paris Mountain A minor), 4 s
+  crossfades. Ducks under dialogue and fanfares, swells at the title and after a park discovery, silent in a
+  hammock. `Audio.music.festival = true` brightens it (D, brushes); `Audio.music.december = true` plays
+  the music box.
+- Volume sliders (Settings / pause menu): Master, Ambience, Effects, Vehicles, Music, Interface, saved as
+  `vol_master`, `vol_ambience`, `vol_sfx`, `vol_vehicle`, `vol_music`, `vol_ui` (0..1) in `user://settings.json`.
+
 ## Checks
 
 `tools/check_all.sh` runs every headless check in order and stops at the first failure:
 OSM conversion, project load, export presets, asset hash lock (`blender/V1_SHA256SUMS`) + import
 (fails on any drift or import warning), world build,
-player modes, economy + mini-games, Fly Ball, and a server + client multiplayer session.
+player modes, economy + mini-games, Fly Ball, audio (buses, streams, ambience and rider rules, settings), and a server + client multiplayer session.
 Each check can also run alone; its header comment has the command.
 
 ## Regenerate the world
 
-`python3 tools/osm/osm_to_world.py` rebuilds `game/data/world.json` and fills landmark x/z/headings in
+`python3 tools/osm/osm_to_world.py` (v2 default `--scale-1to1`; `--v1` for the old corridor map) rebuilds
+`game/data/world.json` + `game/data/heightmap_4m.{bin,json}` (from `data/elevation/`), writes
+`data/geo/restaurants.geojson`, and fills landmark x/z/headings in
 `game/data/landmarks.json`. It uses `tools/osm/cache/overpass.json` if present; delete that file to refetch
 from Overpass. Map projection and trail compression are explained in `tools/osm/README.md`. A hand-set
 `heading_deg` (non-zero, no `heading_auto`) in landmarks.json is kept on rerun.

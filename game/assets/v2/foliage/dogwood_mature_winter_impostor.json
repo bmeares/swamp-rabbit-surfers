@@ -1,0 +1,61 @@
+{
+  "source_glb": "game/assets/v2/foliage/dogwood_mature_winter.glb",
+  "tree_height_m": 7.5,
+  "frame_width_m": 10.571687535409282,
+  "frame_height_m": 21.143375070818564,
+  "center_height_m": 3.75,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "dogwood_mature_winter_impostor.png",
+      "sha256": "74198c31872fdf702f3b62f54656530422fec6e289c875fb0a3b818a3b6f3e95",
+      "capture_source": "dogwood_mature_winter",
+      "byte_shared": false
+    },
+    "normal": {
+      "file": "dogwood_mature_winter_impostor_normal.png",
+      "sha256": "ca523900561082ae686c94b7bdd9b0d5d8f076228e2bf9ac0bbe239fda631a99",
+      "capture_source": "dogwood_mature_winter",
+      "byte_shared": false
+    }
+  },
+  "season": "winter",
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; linear/non-color. Rotate by instance transform and normalize.",
+  "quad_center_local": [
+    0,
+    3.75,
+    0
+  ],
+  "root_pixel_y": [
+    346.808586309852,
+    334.6425426260836
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2, top-left image origin. Clamp frame interior.",
+  "runtime": "Alpha scissor .5, neutral seasonal tint (already authored color). Wind on near/LOD1 geometry only."
+}

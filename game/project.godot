@@ -24,6 +24,7 @@ renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
 rendering_device/fallback_to_opengl3=true
 textures/vram_compression/import_etc2_astc=true
+mesh_lod/lod_change/threshold_pixels=4.0
 
 [input]
 
@@ -55,3 +56,99 @@ use={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":70), Object(InputEventJoypadButton,"button_index":2)]
 }
+sprint={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":4194325), Object(InputEventJoypadButton,"button_index":7)]
+}
+jump={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":32), Object(InputEventJoypadButton,"button_index":0)]
+}
+map={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":77), Object(InputEventJoypadButton,"button_index":4)]
+}
+throttle_up={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":87), Object(InputEventJoypadMotion,"axis":5,"axis_value":1.0)]
+}
+throttle_down={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":83), Object(InputEventJoypadMotion,"axis":4,"axis_value":1.0)]
+}
+pitch_up={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":4194322), Object(InputEventJoypadMotion,"axis":3,"axis_value":1.0)]
+}
+pitch_down={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":4194320), Object(InputEventJoypadMotion,"axis":3,"axis_value":-1.0)]
+}
+yaw_left={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":81), Object(InputEventJoypadButton,"button_index":9)]
+}
+yaw_right={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":69), Object(InputEventJoypadButton,"button_index":10)]
+}
+gear={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":71), Object(InputEventJoypadButton,"button_index":1)]
+}
+quest_log={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":74), Object(InputEventJoypadButton,"button_index":11)]
+}
+pause={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":4194305), Object(InputEventJoypadButton,"button_index":6)]
+}
+photo={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":80), Object(InputEventJoypadButton,"button_index":8)]
+}
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/terrain_3d/plugin.cfg")
+
+[shader_globals]
+
+weather_snow={
+"type": "float",
+"value": 0.0
+}
+
+weather_overcast={
+"type": "float",
+"value": 0.0
+}
+
+weather_fog={
+"type": "float",
+"value": 0.0
+}
+
+weather_wetness={
+"type": "float",
+"value": 0.0
+}
+
+night={
+"type": "float",
+"value": 0.0
+}
+
+[autoload]
+
+Audio="*res://audio/audio.gd"
+Interact="*res://interact/interact.gd"
+Crowd="*res://crowd/crowd.gd"
+Weather="*res://weather/weather.gd"
+Events="*res://events/events.gd"
+Net="*res://net/net.gd"
+
+[audio]
+
+buses/default_bus_layout="res://audio/default_bus_layout.tres"

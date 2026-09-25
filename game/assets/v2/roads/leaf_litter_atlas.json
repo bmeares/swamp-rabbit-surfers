@@ -1,0 +1,157 @@
+{
+  "size_px": [
+    2048,
+    1024
+  ],
+  "alpha_cutoff": 0.5,
+  "origin": "top-left image UV",
+  "surface_offset_m": 0.008,
+  "collision": "none",
+  "cells": [
+    {
+      "index": 0,
+      "species": "maple",
+      "density": "sparse",
+      "leaf_count": 30,
+      "uv_top_left": [
+        0.0,
+        0.0
+      ],
+      "uv_size": [
+        0.25,
+        0.5
+      ],
+      "decal_size_m": [
+        2,
+        2
+      ]
+    },
+    {
+      "index": 1,
+      "species": "willow",
+      "density": "sparse",
+      "leaf_count": 30,
+      "uv_top_left": [
+        0.25,
+        0.0
+      ],
+      "uv_size": [
+        0.25,
+        0.5
+      ],
+      "decal_size_m": [
+        2,
+        2
+      ]
+    },
+    {
+      "index": 2,
+      "species": "myrtle",
+      "density": "sparse",
+      "leaf_count": 30,
+      "uv_top_left": [
+        0.5,
+        0.0
+      ],
+      "uv_size": [
+        0.25,
+        0.5
+      ],
+      "decal_size_m": [
+        2,
+        2
+      ]
+    },
+    {
+      "index": 3,
+      "species": "mixed",
+      "density": "sparse",
+      "leaf_count": 30,
+      "uv_top_left": [
+        0.75,
+        0.0
+      ],
+      "uv_size": [
+        0.25,
+        0.5
+      ],
+      "decal_size_m": [
+        2,
+        2
+      ]
+    },
+    {
+      "index": 4,
+      "species": "maple",
+      "density": "dense",
+      "leaf_count": 85,
+      "uv_top_left": [
+        0.0,
+        0.5
+      ],
+      "uv_size": [
+        0.25,
+        0.5
+      ],
+      "decal_size_m": [
+        2,
+        2
+      ]
+    },
+    {
+      "index": 5,
+      "species": "willow",
+      "density": "dense",
+      "leaf_count": 85,
+      "uv_top_left": [
+        0.25,
+        0.5
+      ],
+      "uv_size": [
+        0.25,
+        0.5
+      ],
+      "decal_size_m": [
+        2,
+        2
+      ]
+    },
+    {
+      "index": 6,
+      "species": "myrtle",
+      "density": "dense",
+      "leaf_count": 85,
+      "uv_top_left": [
+        0.5,
+        0.5
+      ],
+      "uv_size": [
+        0.25,
+        0.5
+      ],
+      "decal_size_m": [
+        2,
+        2
+      ]
+    },
+    {
+      "index": 7,
+      "species": "mixed",
+      "density": "dense",
+      "leaf_count": 85,
+      "uv_top_left": [
+        0.75,
+        0.5
+      ],
+      "uv_size": [
+        0.25,
+        0.5
+      ],
+      "decal_size_m": [
+        2,
+        2
+      ]
+    }
+  ],
+  "content": "Original procedurally drawn leaf silhouettes/veins; no photographs"
+}

@@ -1,0 +1,1218 @@
+{
+  "schema_version": 1,
+  "atlas": "park_names_atlas.png",
+  "variants": {
+    "city": "park_names_atlas.png",
+    "county": "park_names_county_atlas.png"
+  },
+  "size_px": [
+    4096,
+    4096
+  ],
+  "grid": [
+    8,
+    16
+  ],
+  "cell_uv_size": [
+    0.125,
+    0.0625
+  ],
+  "uv_origin": "top-left glTF/Godot",
+  "source": "data/geo/parks.geojson",
+  "source_sha256": "ce21a3c84e28bf220555a746a12597ecb6fbb7ce4dfd9e2dea71ceafdca2e981",
+  "cells": [
+    {
+      "id": 0,
+      "label": "Paris Mountain State Park",
+      "owner": "state",
+      "uv_offset": [
+        0.0,
+        0.0
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 1,
+      "label": "Lake Conestee Nature Park",
+      "owner": "city",
+      "uv_offset": [
+        0.125,
+        0.0
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 2,
+      "label": "Northwest Park",
+      "owner": "county",
+      "uv_offset": [
+        0.25,
+        0.0
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 3,
+      "label": "Cleveland Park",
+      "owner": "city",
+      "uv_offset": [
+        0.375,
+        0.0
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 4,
+      "label": "Lake Conestee Nature Park (North Area)",
+      "owner": "city",
+      "uv_offset": [
+        0.5,
+        0.0
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 5,
+      "label": "Riverbend Equestrian Park",
+      "owner": "county",
+      "uv_offset": [
+        0.625,
+        0.0
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 6,
+      "label": "Unity Park",
+      "owner": "city",
+      "uv_offset": [
+        0.75,
+        0.0
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 7,
+      "label": "Westside Park and Aquatic Center",
+      "owner": "county",
+      "uv_offset": [
+        0.875,
+        0.0
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 8,
+      "label": "Northside Park",
+      "owner": "county",
+      "uv_offset": [
+        0.0,
+        0.0625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 9,
+      "label": "Conestee Park",
+      "owner": "county",
+      "uv_offset": [
+        0.125,
+        0.0625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 10,
+      "label": "Wenwood Soccer Complex",
+      "owner": "city",
+      "uv_offset": [
+        0.25,
+        0.0625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 11,
+      "label": "Pavilion Recreation Complex",
+      "owner": "county",
+      "uv_offset": [
+        0.375,
+        0.0625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 12,
+      "label": "Timmons Park",
+      "owner": "city",
+      "uv_offset": [
+        0.5,
+        0.0625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 13,
+      "label": "Chico Bolin Athletic Complex at Trailblazer Park",
+      "owner": "county",
+      "uv_offset": [
+        0.625,
+        0.0625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 14,
+      "label": "Gower Estates Park",
+      "owner": "city",
+      "uv_offset": [
+        0.75,
+        0.0625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 15,
+      "label": "Herdklotz Park",
+      "owner": "county",
+      "uv_offset": [
+        0.875,
+        0.0625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 16,
+      "label": "Brushy Creek Soccer Complex",
+      "owner": "county",
+      "uv_offset": [
+        0.0,
+        0.125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 17,
+      "label": "Legacy Park",
+      "owner": "city",
+      "uv_offset": [
+        0.125,
+        0.125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 18,
+      "label": "Falls Park",
+      "owner": "city",
+      "uv_offset": [
+        0.25,
+        0.125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 19,
+      "label": "Springfield Park",
+      "owner": "other",
+      "uv_offset": [
+        0.375,
+        0.125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 20,
+      "label": "Gateway Park",
+      "owner": "county",
+      "uv_offset": [
+        0.5,
+        0.125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 21,
+      "label": "Mauldin Cultural and Sports Center",
+      "owner": "other",
+      "uv_offset": [
+        0.625,
+        0.125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 22,
+      "label": "Trailblazer Park",
+      "owner": "other",
+      "uv_offset": [
+        0.75,
+        0.125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 23,
+      "label": "McPherson Park",
+      "owner": "city",
+      "uv_offset": [
+        0.875,
+        0.125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 24,
+      "label": "Lincoln Park",
+      "owner": "county",
+      "uv_offset": [
+        0.0,
+        0.1875
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 25,
+      "label": "Butler Springs Park",
+      "owner": "county",
+      "uv_offset": [
+        0.125,
+        0.1875
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 26,
+      "label": "Staunton Bridge Community Center",
+      "owner": "county",
+      "uv_offset": [
+        0.25,
+        0.1875
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 27,
+      "label": "Greenville Zoo",
+      "owner": "city",
+      "uv_offset": [
+        0.375,
+        0.1875
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 28,
+      "label": "Holmes Park",
+      "owner": "city",
+      "uv_offset": [
+        0.5,
+        0.1875
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 29,
+      "label": "Piney Mountain Park",
+      "owner": "county",
+      "uv_offset": [
+        0.625,
+        0.1875
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 30,
+      "label": "Shoeless Joe Jackson Memorial Park",
+      "owner": "county",
+      "uv_offset": [
+        0.75,
+        0.1875
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 31,
+      "label": "Cancer Survivors Park",
+      "owner": "city",
+      "uv_offset": [
+        0.875,
+        0.1875
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 32,
+      "label": "Sterling Athletic Field",
+      "owner": "county",
+      "uv_offset": [
+        0.0,
+        0.25
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 33,
+      "label": "North Main Rotary Park",
+      "owner": "city",
+      "uv_offset": [
+        0.125,
+        0.25
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 34,
+      "label": "West Greenville Community Center Park",
+      "owner": "city",
+      "uv_offset": [
+        0.25,
+        0.25
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 35,
+      "label": "University Park",
+      "owner": "city",
+      "uv_offset": [
+        0.375,
+        0.25
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 36,
+      "label": "Welcome Park",
+      "owner": "county",
+      "uv_offset": [
+        0.5,
+        0.25
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 37,
+      "label": "Mayberry Park",
+      "owner": "city",
+      "uv_offset": [
+        0.625,
+        0.25
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 38,
+      "label": "Poinsett Park",
+      "owner": "county",
+      "uv_offset": [
+        0.75,
+        0.25
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 39,
+      "label": "Freetown Community Center",
+      "owner": "county",
+      "uv_offset": [
+        0.875,
+        0.25
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 40,
+      "label": "Phillis Wheatley Community Center",
+      "owner": "county",
+      "uv_offset": [
+        0.0,
+        0.3125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 41,
+      "label": "Monaghan Park",
+      "owner": "county",
+      "uv_offset": [
+        0.125,
+        0.3125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 42,
+      "label": "Sarah Collins Park",
+      "owner": "city",
+      "uv_offset": [
+        0.25,
+        0.3125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 43,
+      "label": "Sterling Community Center",
+      "owner": "county",
+      "uv_offset": [
+        0.375,
+        0.3125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 44,
+      "label": "Kiwanis Park",
+      "owner": "city",
+      "uv_offset": [
+        0.5,
+        0.3125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 45,
+      "label": "Brutontown Community Center",
+      "owner": "county",
+      "uv_offset": [
+        0.625,
+        0.3125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 46,
+      "label": "David Hellams Community Center Park",
+      "owner": "city",
+      "uv_offset": [
+        0.75,
+        0.3125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 47,
+      "label": "Pineforest Park",
+      "owner": "other",
+      "uv_offset": [
+        0.875,
+        0.3125
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 48,
+      "label": "Nicholtown Community Center Park",
+      "owner": "city",
+      "uv_offset": [
+        0.0,
+        0.375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 49,
+      "label": "Viola / Thompson Gardner Park",
+      "owner": "city",
+      "uv_offset": [
+        0.125,
+        0.375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 50,
+      "label": "Juanita Butler Community Center Park",
+      "owner": "city",
+      "uv_offset": [
+        0.25,
+        0.375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 51,
+      "label": "McDaniel Green Garden @ Cleveland Park",
+      "owner": "city",
+      "uv_offset": [
+        0.375,
+        0.375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 52,
+      "label": "Croftstone Park",
+      "owner": "city",
+      "uv_offset": [
+        0.5,
+        0.375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 53,
+      "label": "Linky Stone Park",
+      "owner": "city",
+      "uv_offset": [
+        0.625,
+        0.375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 54,
+      "label": "Green Avenue Memorial Park",
+      "owner": "city",
+      "uv_offset": [
+        0.75,
+        0.375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 55,
+      "label": "Hessie T. Morrah Park",
+      "owner": "city",
+      "uv_offset": [
+        0.875,
+        0.375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 56,
+      "label": "Croft Park",
+      "owner": "city",
+      "uv_offset": [
+        0.0,
+        0.4375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 57,
+      "label": "Otter Creek Waterpark",
+      "owner": "county",
+      "uv_offset": [
+        0.125,
+        0.4375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 58,
+      "label": "Rock Quarry Garden @ Cleveland Park",
+      "owner": "city",
+      "uv_offset": [
+        0.25,
+        0.4375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 59,
+      "label": "Berea Community Center",
+      "owner": "county",
+      "uv_offset": [
+        0.375,
+        0.4375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 60,
+      "label": "Rockwood Park",
+      "owner": "city",
+      "uv_offset": [
+        0.5,
+        0.4375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 61,
+      "label": "Augusta Circle Park",
+      "owner": "city",
+      "uv_offset": [
+        0.625,
+        0.4375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 62,
+      "label": "Sliding Rock Creek Park",
+      "owner": "city",
+      "uv_offset": [
+        0.75,
+        0.4375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 63,
+      "label": "Sue Simpson Garden Park",
+      "owner": "city",
+      "uv_offset": [
+        0.875,
+        0.4375
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 64,
+      "label": "East North Street Park",
+      "owner": "city",
+      "uv_offset": [
+        0.0,
+        0.5
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 65,
+      "label": "Summit Drive Park",
+      "owner": "city",
+      "uv_offset": [
+        0.125,
+        0.5
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 66,
+      "label": "Athens Park",
+      "owner": "other",
+      "uv_offset": [
+        0.25,
+        0.5
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 67,
+      "label": "Gatlin Park",
+      "owner": "city",
+      "uv_offset": [
+        0.375,
+        0.5
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 68,
+      "label": "West Washington Park",
+      "owner": "city",
+      "uv_offset": [
+        0.5,
+        0.5
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 69,
+      "label": "Railroad Mini-Park",
+      "owner": "city",
+      "uv_offset": [
+        0.625,
+        0.5
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 70,
+      "label": "Henry Bacon McKoy Park",
+      "owner": "city",
+      "uv_offset": [
+        0.75,
+        0.5
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 71,
+      "label": "Newtown Park",
+      "owner": "city",
+      "uv_offset": [
+        0.875,
+        0.5
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 72,
+      "label": "Loxley Park",
+      "owner": "city",
+      "uv_offset": [
+        0.0,
+        0.5625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 73,
+      "label": "Alameda Park",
+      "owner": "city",
+      "uv_offset": [
+        0.125,
+        0.5625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 74,
+      "label": "Bobby Pearse Center",
+      "owner": "city",
+      "uv_offset": [
+        0.25,
+        0.5625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 75,
+      "label": "Skyland Park",
+      "owner": "city",
+      "uv_offset": [
+        0.375,
+        0.5625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 76,
+      "label": "Watts Park",
+      "owner": "city",
+      "uv_offset": [
+        0.5,
+        0.5625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 77,
+      "label": "Park Avenue Gym",
+      "owner": "city",
+      "uv_offset": [
+        0.625,
+        0.5625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 78,
+      "label": "Shaw (Rose) Garden Park",
+      "owner": "city",
+      "uv_offset": [
+        0.75,
+        0.5625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 79,
+      "label": "Pedricks Garden @ Falls Park",
+      "owner": "city",
+      "uv_offset": [
+        0.875,
+        0.5625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 80,
+      "label": "Ella Mae Logan Park",
+      "owner": "city",
+      "uv_offset": [
+        0.0,
+        0.625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 81,
+      "label": "Pinckney-Fludd Park",
+      "owner": "city",
+      "uv_offset": [
+        0.125,
+        0.625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 82,
+      "label": "Walker Park",
+      "owner": "city",
+      "uv_offset": [
+        0.25,
+        0.625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 83,
+      "label": "Twin Oaks Park",
+      "owner": "city",
+      "uv_offset": [
+        0.375,
+        0.625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    },
+    {
+      "id": 84,
+      "label": "Sears Shelter and Log Cabin",
+      "owner": "city",
+      "uv_offset": [
+        0.5,
+        0.625
+      ],
+      "uv_scale": [
+        0.125,
+        0.0625
+      ]
+    }
+  ],
+  "name_to_cell": {
+    "Paris Mountain State Park": 0,
+    "Lake Conestee Nature Park": 1,
+    "Northwest Park": 2,
+    "Cleveland Park": 3,
+    "Lake Conestee Nature Park (North Area)": 4,
+    "Riverbend Equestrian Park": 5,
+    "Unity Park": 6,
+    "Westside Park and Aquatic Center": 7,
+    "Northside Park": 8,
+    "Conestee Park": 9,
+    "Wenwood Soccer Complex": 10,
+    "Pavilion Recreation Complex": 11,
+    "Timmons Park": 12,
+    "Chico Bolin Athletic Complex at Trailblazer Park": 13,
+    "Gower Estates Park": 14,
+    "Herdklotz Park": 15,
+    "Brushy Creek Soccer Complex": 16,
+    "Legacy Park": 17,
+    "Falls Park": 18,
+    "Springfield Park": 19,
+    "Gateway Park": 20,
+    "Mauldin Cultural and Sports Center": 21,
+    "Trailblazer Park": 22,
+    "McPherson Park": 23,
+    "Lincoln Park": 24,
+    "Butler Springs Park": 25,
+    "Staunton Bridge Community Center": 26,
+    "Greenville Zoo": 27,
+    "Holmes Park": 28,
+    "Piney Mountain Park": 29,
+    "Shoeless Joe Jackson Memorial Park": 30,
+    "Cancer Survivors Park": 31,
+    "Sterling Athletic Field": 32,
+    "North Main Rotary Park": 33,
+    "West Greenville Community Center Park": 34,
+    "University Park": 35,
+    "Welcome Park": 36,
+    "Mayberry Park": 37,
+    "Poinsett Park": 38,
+    "Freetown Community Center": 39,
+    "Phillis Wheatley Community Center": 40,
+    "Monaghan Park": 41,
+    "Sarah Collins Park": 42,
+    "Sterling Community Center": 43,
+    "Kiwanis Park": 44,
+    "Brutontown Community Center": 45,
+    "David Hellams Community Center Park": 46,
+    "Pineforest Park": 47,
+    "Nicholtown Community Center Park": 48,
+    "Viola / Thompson Gardner Park": 49,
+    "Juanita Butler Community Center Park": 50,
+    "McDaniel Green Garden @ Cleveland Park": 51,
+    "Croftstone Park": 52,
+    "Linky Stone Park": 53,
+    "Green Avenue Memorial Park": 54,
+    "Hessie T. Morrah Park": 55,
+    "Croft Park": 56,
+    "Otter Creek Waterpark": 57,
+    "Rock Quarry Garden @ Cleveland Park": 58,
+    "Berea Community Center": 59,
+    "Rockwood Park": 60,
+    "Augusta Circle Park": 61,
+    "Sliding Rock Creek Park": 62,
+    "Sue Simpson Garden Park": 63,
+    "East North Street Park": 64,
+    "Summit Drive Park": 65,
+    "Athens Park": 66,
+    "Gatlin Park": 67,
+    "West Washington Park": 68,
+    "Railroad Mini-Park": 69,
+    "Henry Bacon McKoy Park": 70,
+    "Newtown Park": 71,
+    "Loxley Park": 72,
+    "Alameda Park": 73,
+    "Bobby Pearse Center": 74,
+    "Skyland Park": 75,
+    "Watts Park": 76,
+    "Park Avenue Gym": 77,
+    "Shaw (Rose) Garden Park": 78,
+    "Pedricks Garden @ Falls Park": 79,
+    "Ella Mae Logan Park": 80,
+    "Pinckney-Fludd Park": 81,
+    "Walker Park": 82,
+    "Twin Oaks Park": 83,
+    "Sears Shelter and Log Cabin": 84
+  },
+  "selection": "UV_selected = UV_default + selected.uv_offset - default.uv_offset. 2px cell-edge inset in mesh. City/county atlases have identical cell layout. Owner hint is copied from source; choose branding in the engine."
+}

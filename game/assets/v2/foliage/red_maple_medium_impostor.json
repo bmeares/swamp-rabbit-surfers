@@ -1,0 +1,56 @@
+{
+  "source_glb": "game/assets/v2/foliage/red_maple_medium.glb",
+  "tree_height_m": 10.880000114440918,
+  "frame_width_m": 14.418803348272743,
+  "frame_height_m": 28.837606696545485,
+  "center_height_m": 5.440000057220459,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "red_maple_medium_impostor.png",
+      "sha256": "5780670f81718c702fb25aca9c639dfb8d99bf8114937f57cf518024dc4209df"
+    },
+    "normal": {
+      "file": "red_maple_medium_impostor_normal.png",
+      "sha256": "91f749042014a319ff1e8aa690fd280f122de8d50e49c78e941748eeecb24f98"
+    }
+  },
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; load as linear/non-color, not sRGB. Rotate by tree instance transform, then normalize. Two-sided leaf normals face the sampled view.",
+  "quad_center_local": [
+    0,
+    5.440000057220459,
+    0
+  ],
+  "root_pixel_y": [
+    352.58499259685544,
+    339.64505721320876
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2 with top-left image origin; clamp to frame interior to prevent neighboring-angle bleed",
+  "runtime": "Alpha scissor .5. Disable sRGB on normal texture. Choose/blend nearest azimuth and elevation frames; preserve quad center and meter dimensions. Wind only on near/LOD1 geometry."
+}

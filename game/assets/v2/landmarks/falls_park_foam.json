@@ -1,0 +1,14 @@
+{
+  "file": "falls_park_foam.png",
+  "size_px": [
+    1024,
+    1024
+  ],
+  "sha256": "ef9b46fcd7d831a7f9508f191302a586973ba6659f7e77c9fc4a4a51d0ca0b28",
+  "content": "Original multiscale translucent broken foam, sRGB RGB / linear alpha; soft eroded borders and varying opacity.",
+  "node": "water",
+  "existing_mesh_unchanged": true,
+  "uv_contract": "Existing top-left GLTF UV cell (column0,row3) of the 4x4 atlas is foam/leather. Gate floor(UV.x*4)==0 && floor(UV.y*4)==3. Remap tileUV=(UV-vec2(0.0025,0.7525))/0.245. Clamp and sample this image. All other cells use normal water shading.",
+  "shader": "Foam polygon alpha = texture alpha. White cool albedo, roughness .40, metallic0. Water polygons remain opaque/glossy. Blend or alpha-hash foam so underlying water shows through. This supplemental texture intentionally does not alter the accepted shared atlas/material records.",
+  "preview": "The Cycles reference assigns the supplemental material only to existing foam-region polygons; no geometry, UV, collider or node edits."
+}

@@ -1,0 +1,2961 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "up": "Y",
+  "front": "-Z",
+  "origin": "ground-centred prop base",
+  "material_note": "Shared street_prop_atlas 2K four-map set; Cobra lamps use dedicated cooler emissive map and strength 4; per-name copies are compatibility aliases. Prefer canonical paths.",
+  "modules": [
+    {
+      "name": "lamp_post_main_st",
+      "path": "game/assets/v2/props/lamp_post_main_st.glb",
+      "sha256": "4e42d168bd7260654a4e3cedd259dff1ea6520521d97176a9c22d41df1a0a657",
+      "triangles": 8452,
+      "visual_bounds_godot_m": [
+        [
+          -0.3199999928474426,
+          0.0,
+          -0.3328850269317627
+        ],
+        [
+          1.0965386629104614,
+          5.595000267028809,
+          0.41409504413604736
+        ]
+      ],
+      "markers_godot_m": {
+        "basket": [
+          0.699999988079071,
+          2.759999990463257,
+          0
+        ],
+        "light": [
+          0,
+          4.869999885559082,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
+        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
+        "emissive": "game/assets/v2/props/street_prop_atlas_emissive.png"
+      },
+      "metadata": {
+        "texture_stem": "street_prop_atlas",
+        "double_sided": true,
+        "family": "lamp_post_main_st",
+        "lod": 0,
+        "height_m": 5.595,
+        "light_godot_m": [
+          0,
+          4.87,
+          0
+        ],
+        "collision": "Closed base and shaft; decorative lantern/basket excluded. Identical collision in both LODs.",
+        "emission": "Warm lantern panes only; fixture light anchor retained in LOD1."
+      },
+      "light_type_hint": "omni",
+      "light_direction_godot": [
+        0,
+        -1,
+        0
+      ],
+      "lod_suggested_distance_m": 40
+    },
+    {
+      "name": "lamp_post_main_st_lod1",
+      "path": "game/assets/v2/props/lamp_post_main_st_lod1.glb",
+      "sha256": "2a7bf65d23a9e01d0037d35791e46909e029cc796a0ea52318214cf45587e86d",
+      "triangles": 336,
+      "visual_bounds_godot_m": [
+        [
+          -0.3199999928474426,
+          0.0,
+          -0.3199999928474426
+        ],
+        [
+          1.0550711154937744,
+          5.595000267028809,
+          0.3199999928474426
+        ]
+      ],
+      "markers_godot_m": {
+        "basket": [
+          0.699999988079071,
+          2.759999990463257,
+          0
+        ],
+        "light": [
+          0,
+          4.869999885559082,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
+        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
+        "emissive": "game/assets/v2/props/street_prop_atlas_emissive.png"
+      },
+      "metadata": {
+        "texture_stem": "street_prop_atlas",
+        "double_sided": true,
+        "family": "lamp_post_main_st",
+        "lod": 1,
+        "height_m": 5.595,
+        "light_godot_m": [
+          0,
+          4.87,
+          0
+        ],
+        "collision": "Closed base and shaft; decorative lantern/basket excluded. Identical collision in both LODs.",
+        "emission": "Warm lantern panes only; fixture light anchor retained in LOD1."
+      },
+      "light_type_hint": "omni",
+      "light_direction_godot": [
+        0,
+        -1,
+        0
+      ],
+      "lod_suggested_distance_m": 40
+    },
+    {
+      "name": "lamp_post_cobra",
+      "path": "game/assets/v2/props/lamp_post_cobra.glb",
+      "sha256": "9724200c62d36dc772436f6e778482266ea8667b1f890943a90778ce01be2f32",
+      "triangles": 3068,
+      "visual_bounds_godot_m": [
+        [
+          -0.23999999463558197,
+          0.0,
+          -2.9650001525878906
+        ],
+        [
+          0.23999999463558197,
+          9.277059555053711,
+          0.23999999463558197
+        ]
+      ],
+      "markers_godot_m": {
+        "light": [
+          0,
+          9.015000343322754,
+          -2.450000047683716
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
+        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
+        "emissive": "game/assets/v2/props/cobra_emissive.png"
+      },
+      "metadata": {
+        "texture_stem": "street_prop_atlas",
+        "double_sided": true,
+        "family": "lamp_post_cobra",
+        "lod": 0,
+        "height_m": 9.27,
+        "light_godot_m": [
+          0,
+          9.015,
+          -2.45
+        ],
+        "collision": "Closed base and shaft only; identical in both LODs.",
+        "emission": "Downward LED lens patches; fixture marker offset in front direction -Z.",
+        "emission_texture": "cobra_emissive.png",
+        "emission_strength": 4,
+        "emission_kelvin_approx": 5000
+      },
+      "light_type_hint": "spot_down",
+      "light_direction_godot": [
+        0,
+        -1,
+        0
+      ],
+      "lod_suggested_distance_m": 40
+    },
+    {
+      "name": "lamp_post_cobra_lod1",
+      "path": "game/assets/v2/props/lamp_post_cobra_lod1.glb",
+      "sha256": "42c2fe63e1a642e579a27250aaa75ce234ff5a1b679a705e6ac3077e9bf61b27",
+      "triangles": 120,
+      "visual_bounds_godot_m": [
+        [
+          -0.23999999463558197,
+          0.0,
+          -2.9649999141693115
+        ],
+        [
+          0.23999999463558197,
+          9.269414901733398,
+          0.23999999463558197
+        ]
+      ],
+      "markers_godot_m": {
+        "light": [
+          0,
+          9.015000343322754,
+          -2.450000047683716
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
+        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
+        "emissive": "game/assets/v2/props/cobra_emissive.png"
+      },
+      "metadata": {
+        "texture_stem": "street_prop_atlas",
+        "double_sided": true,
+        "family": "lamp_post_cobra",
+        "lod": 1,
+        "height_m": 9.27,
+        "light_godot_m": [
+          0,
+          9.015,
+          -2.45
+        ],
+        "collision": "Closed base and shaft only; identical in both LODs.",
+        "emission": "Downward LED lens patches; fixture marker offset in front direction -Z.",
+        "emission_texture": "cobra_emissive.png",
+        "emission_strength": 4,
+        "emission_kelvin_approx": 5000
+      },
+      "light_type_hint": "spot_down",
+      "light_direction_godot": [
+        0,
+        -1,
+        0
+      ],
+      "lod_suggested_distance_m": 40
+    },
+    {
+      "name": "bench",
+      "path": "game/assets/v2/props/bench.glb",
+      "sha256": "9fd6f47bf1a325a20bbda571e2a412420bf06c4c2a884dde4916c531c5d03704",
+      "triangles": 2676,
+      "visual_bounds_godot_m": [
+        [
+          -0.9750000238418579,
+          0.0,
+          -0.32999998331069946
+        ],
+        [
+          0.9750000238418579,
+          1.127238154411316,
+          0.4673042893409729
+        ]
+      ],
+      "markers_godot_m": {
+        "interact": [
+          0,
+          0,
+          -1
+        ],
+        "seat_0": [
+          -0.47999998927116394,
+          0.5299999713897705,
+          0
+        ],
+        "seat_1": [
+          0.47999998927116394,
+          0.5299999713897705,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
+        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
+        "emissive": "game/assets/v2/props/street_prop_atlas_emissive.png"
+      },
+      "metadata": {
+        "texture_stem": "street_prop_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          2,
+          0.82
+        ],
+        "seats": 2,
+        "collision": "Coarse seat/back solids; decorative legs/arms included in silhouette only."
+      }
+    },
+    {
+      "name": "bike_rack",
+      "path": "game/assets/v2/props/bike_rack.glb",
+      "sha256": "565ae1d9b35c71f4dccda20e1d0d01cf9a6a49ced10c61e2728b23a4901bb42f",
+      "triangles": 1924,
+      "visual_bounds_godot_m": [
+        [
+          -0.4699999988079071,
+          0.0,
+          -0.10999999940395355
+        ],
+        [
+          0.4699999988079071,
+          1.0110000371932983,
+          0.10999999940395355
+        ]
+      ],
+      "markers_godot_m": {
+        "bike_left": [
+          -0.3199999928474426,
+          0,
+          -0.7200000286102295
+        ],
+        "bike_right": [
+          0.3199999928474426,
+          0,
+          0.7200000286102295
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
+        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
+        "emissive": "game/assets/v2/props/street_prop_atlas_emissive.png"
+      },
+      "metadata": {
+        "texture_stem": "street_prop_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          0.94,
+          0.22
+        ],
+        "collision": "Low-sided closed tube matching the open inverted-U silhouette."
+      }
+    },
+    {
+      "name": "trail_sign",
+      "path": "game/assets/v2/props/trail_sign.glb",
+      "sha256": "64ca9b0ff4eb409c1a1b066ce64ce8a6cf6f4c18d4f2c3c010a21b3ed3dafa4e",
+      "triangles": 2564,
+      "visual_bounds_godot_m": [
+        [
+          -0.5400000214576721,
+          0.0,
+          -0.13230000436306
+        ],
+        [
+          0.5400000214576721,
+          2.184999942779541,
+          0.06499999761581421
+        ]
+      ],
+      "markers_godot_m": {
+        "front": [
+          0,
+          1.7899999618530273,
+          -0.18000000715255737
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
+        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
+        "emissive": "game/assets/v2/props/street_prop_atlas_emissive.png"
+      },
+      "metadata": {
+        "texture_stem": "street_prop_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          1.08,
+          0.14
+        ],
+        "collision": "Closed post/panel.",
+        "display": "Raised trail name and original geometric rabbit emblem."
+      }
+    },
+    {
+      "name": "mile_marker",
+      "path": "game/assets/v2/props/mile_marker.glb",
+      "sha256": "c7176a37d9d4e7be859492df1e72feaa723558e4d3e67729990e49bb566566b1",
+      "triangles": 2468,
+      "visual_bounds_godot_m": [
+        [
+          -0.27000001072883606,
+          0.0,
+          -0.12099999934434891
+        ],
+        [
+          0.27000001072883606,
+          1.5699999332427979,
+          0.06499999761581421
+        ]
+      ],
+      "markers_godot_m": {
+        "front": [
+          0,
+          1.1399999856948853,
+          -0.18000000715255737
+        ],
+        "mile_number": [
+          0,
+          0.9100000262260437,
+          -0.11900000274181366
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
+        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
+        "emissive": "game/assets/v2/props/street_prop_atlas_emissive.png"
+      },
+      "metadata": {
+        "texture_stem": "street_prop_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          0.54,
+          0.14
+        ],
+        "collision": "Closed post/panel.",
+        "display": "Mile number deliberately blank; engine attaches actual route distance at mile_number."
+      }
+    },
+    {
+      "name": "picnic_table",
+      "path": "game/assets/v2/props/picnic_table.glb",
+      "sha256": "109de227e61916504aff5fff6be9450e8276e938de721771fed201d6754407b7",
+      "triangles": 2388,
+      "visual_bounds_godot_m": [
+        [
+          -1.125,
+          0.0,
+          -0.8650000095367432
+        ],
+        [
+          1.125,
+          0.8299999833106995,
+          0.8650000095367432
+        ]
+      ],
+      "markers_godot_m": {
+        "seat_back": [
+          0,
+          0.49000000953674316,
+          0.7300000190734863
+        ],
+        "seat_front": [
+          0,
+          0.49000000953674316,
+          -0.7300000190734863
+        ],
+        "table_top": [
+          0,
+          0.8320000171661377,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
+        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
+        "emissive": "game/assets/v2/props/street_prop_atlas_emissive.png"
+      },
+      "metadata": {
+        "texture_stem": "street_prop_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          2.25,
+          1.73
+        ],
+        "collision": "Single coarse whole-furniture box. Seat markers face inward; tabletop marker at0.832m."
+      }
+    },
+    {
+      "name": "food_truck",
+      "path": "game/assets/v2/props/food_truck.glb",
+      "sha256": "b52992c1433bf6a967663590c9c7777e7df715c3ec175c723a27ddcf73f77325",
+      "triangles": 6378,
+      "visual_bounds_godot_m": [
+        [
+          -1.4299999475479126,
+          0.0,
+          -3.125
+        ],
+        [
+          2.0199999809265137,
+          3.265000104904175,
+          3.055000066757202
+        ]
+      ],
+      "markers_godot_m": {
+        "counter": [
+          1.649999976158142,
+          1.399999976158142,
+          0.550000011920929
+        ],
+        "light": [
+          1.7999999523162842,
+          2.3499999046325684,
+          0.550000011920929
+        ],
+        "service": [
+          2.299999952316284,
+          0,
+          0.550000011920929
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
+        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
+        "emissive": "game/assets/v2/props/street_prop_atlas_emissive.png"
+      },
+      "metadata": {
+        "texture_stem": "street_prop_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          2.25,
+          6.1
+        ],
+        "service_projection_m": 0.9,
+        "collision": "Coarse closed truck body; shelf/hatch visual. Static prop, wheels not animated.",
+        "sign": "Fictional RIVER BITES food business."
+      }
+    },
+    {
+      "name": "market_tent",
+      "path": "game/assets/v2/props/market_tent.glb",
+      "sha256": "6ca8253f7434bf3256ebfbb83d28daaf486d46f35630a0d9a6416746e7bd279a",
+      "triangles": 2768,
+      "visual_bounds_godot_m": [
+        [
+          -1.5499999523162842,
+          0.0,
+          -1.558000087738037
+        ],
+        [
+          1.5499999523162842,
+          3.180000066757202,
+          1.5499999523162842
+        ]
+      ],
+      "markers_godot_m": {
+        "counter": [
+          0,
+          0.8799999952316284,
+          0.44999998807907104
+        ],
+        "service": [
+          0,
+          0,
+          -2.049999952316284
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
+        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
+        "emissive": "game/assets/v2/props/street_prop_atlas_emissive.png"
+      },
+      "metadata": {
+        "texture_stem": "street_prop_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          3.1,
+          3.1
+        ],
+        "collision": "Four closed legs plus table in one collider; open aisle and canopy overhead.",
+        "sign": "Fictional REEDY GROWERS market stall."
+      }
+    },
+    {
+      "name": "bcycle_station",
+      "path": "game/assets/v2/props/bcycle_station.glb",
+      "sha256": "070a3f658060a14f4a1693a1a39687e5f919d28e40d52684c481d91fb04ed043",
+      "triangles": 3712,
+      "visual_bounds_godot_m": [
+        [
+          -3.674999952316284,
+          0.0,
+          -0.6499999761581421
+        ],
+        [
+          2.9750001430511475,
+          1.7200000286102295,
+          0.21000000834465027
+        ]
+      ],
+      "markers_godot_m": {
+        "display": [
+          -3.1700000762939453,
+          1.340000033378601,
+          -0.3370000123977661
+        ],
+        "dock_0": [
+          -2,
+          0,
+          0.7200000286102295
+        ],
+        "dock_1": [
+          -1,
+          0,
+          0.7200000286102295
+        ],
+        "dock_2": [
+          0,
+          0,
+          0.7200000286102295
+        ],
+        "dock_3": [
+          1,
+          0,
+          0.7200000286102295
+        ],
+        "dock_4": [
+          2,
+          0,
+          0.7200000286102295
+        ],
+        "interact": [
+          -3.1700000762939453,
+          0,
+          -0.8999999761581421
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
+        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
+        "emissive": "game/assets/v2/props/street_prop_atlas_emissive.png"
+      },
+      "metadata": {
+        "texture_stem": "street_prop_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          6.65,
+          0.86
+        ],
+        "dock_count": 5,
+        "dock_contract": "Place bcycle_bike origin at dock_N with matching rotation; frontwheel centre lies0.72m toward localfront, atdockrail. DockY=0keepsboth tires grounded; baseplates avoid the tire corridor.",
+        "display_size_m": [
+          0.31,
+          0.41
+        ],
+        "collision": "Rear plinth, offset baseplates, five posts and kiosk; wheel slots stay open."
+      }
+    },
+    {
+      "name": "bcycle_bike",
+      "path": "game/assets/v2/props/bcycle_bike.glb",
+      "sha256": "d2036f95b0dc690d80b472122e5bfff223225a51821c12aa1faf87612942a465",
+      "triangles": 5592,
+      "visual_bounds_godot_m": [
+        [
+          -0.335999995470047,
+          0.0,
+          -1.0843602418899536
+        ],
+        [
+          0.335999995470047,
+          1.191999912261963,
+          1.0843602418899536
+        ]
+      ],
+      "markers_godot_m": {
+        "dock_mount": [
+          0,
+          0.3400000035762787,
+          -0.7200000286102295
+        ],
+        "saddle": [
+          0,
+          1.0399999618530273,
+          0.3100000023841858
+        ],
+        "wheel_front": [
+          0,
+          0.3400000035762787,
+          -0.7200000286102295
+        ],
+        "wheel_rear": [
+          0,
+          0.3400000035762787,
+          0.7200000286102295
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
+        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
+        "emissive": "game/assets/v2/props/street_prop_atlas_emissive.png"
+      },
+      "metadata": {
+        "texture_stem": "street_prop_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          0.66,
+          2.12
+        ],
+        "collision": "Single coarse display-bike envelope. Static prop; use accepted rideable bike for simulation.",
+        "dock_contract": "Frontwheel0.72m towardlocalfront; placeoriginatstationdock_N.",
+        "emission": "None on bike geometry; shared atlas emission regions unused."
+      }
+    },
+    {
+      "name": "trail_counter",
+      "path": "game/assets/v2/props/trail_counter.glb",
+      "sha256": "6efbb7366b7169da22a34f8e4ad4bd82f7b2f76c450f1a2c178a3cd1b3c823d4",
+      "triangles": 2972,
+      "visual_bounds_godot_m": [
+        [
+          -0.3400000035762787,
+          0.0,
+          -0.3199999928474426
+        ],
+        [
+          0.3400000035762787,
+          1.9900000095367432,
+          0.3199999928474426
+        ]
+      ],
+      "markers_godot_m": {
+        "display": [
+          0,
+          1.340000033378601,
+          -0.2619999945163727
+        ],
+        "interact": [
+          0,
+          0,
+          -0.699999988079071
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
+        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
+        "emissive": "game/assets/v2/props/street_prop_atlas_emissive.png"
+      },
+      "metadata": {
+        "texture_stem": "street_prop_atlas",
+        "double_sided": true,
+        "footprint_m": [
+          0.68,
+          0.64
+        ],
+        "display_size_m": [
+          0.335,
+          0.49
+        ],
+        "display": "Blank screen; runtime counters supplied by engine, no synthetic totals. Display marker faces Godot-Z.",
+        "collision": "Closed main post."
+      }
+    },
+    {
+      "name": "mural_panel",
+      "path": "game/assets/v2/props/mural_panel.glb",
+      "sha256": "3f8484cb4957b71a6c8526e58afc3e4e47bf0f58978592f64e3f34c477591e35",
+      "triangles": 14,
+      "visual_bounds_godot_m": [
+        [
+          -2.0,
+          0.0,
+          -0.03099999949336052
+        ],
+        [
+          2.0,
+          4.0,
+          0.02500000037252903
+        ]
+      ],
+      "markers_godot_m": {
+        "mural": [
+          0,
+          0,
+          0
+        ],
+        "wall_mount": [
+          0,
+          2,
+          0.02500000037252903
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        },
+        {
+          "file": "game/assets/v2/props/neighborhood_murals_atlas.png",
+          "size": [
+            4096,
+            3072
+          ],
+          "sha256": "b4351c23360e991a4585c244d84dd49bbc39dc9c255d200955e439988e94ecdb"
+        }
+      ],
+      "metadata": {
+        "footprint_m": [
+          4,
+          0.05
+        ],
+        "origin": "ground-centred base / mural bottom centre",
+        "double_sided": true,
+        "neighborhood_group": 2,
+        "collision": "Closed thin panel and/or iron post; wall-mounted panel can disable collision in runtime.",
+        "selectable_meshes": {
+          "mural": {
+            "atlas": "neighborhood_murals_atlas.png",
+            "catalog": "neighborhood_murals_atlas.json",
+            "default_cell": 0
+          }
+        }
+      },
+      "footprint_m": [
+        4,
+        0.05
+      ]
+    },
+    {
+      "name": "gallery_sign",
+      "path": "game/assets/v2/props/gallery_sign.glb",
+      "sha256": "318678d3a154578a58f2e3cb91ef42a57d0a2ce85cbc5a121a6ab85b3b81989d",
+      "triangles": 1436,
+      "visual_bounds_godot_m": [
+        [
+          -0.7899999618530273,
+          0.0,
+          -0.14000000059604645
+        ],
+        [
+          0.6700000166893005,
+          2.805000066757202,
+          0.14000000059604645
+        ]
+      ],
+      "markers_godot_m": {
+        "sign": [
+          0,
+          2.049999952316284,
+          -0.10000000149011612
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "footprint_m": [
+          1.4,
+          0.28
+        ],
+        "origin": "ground-centred base / mural bottom centre",
+        "double_sided": true,
+        "neighborhood_group": 2,
+        "collision": "Closed thin panel and/or iron post; wall-mounted panel can disable collision in runtime."
+      },
+      "footprint_m": [
+        1.4,
+        0.28
+      ]
+    },
+    {
+      "name": "neighborhood_sign",
+      "path": "game/assets/v2/props/neighborhood_sign.glb",
+      "sha256": "883dfcd947cbb6980c37c8db4e211f1449e45f8fad80ac6a6a0c4b83f69e9373",
+      "triangles": 286,
+      "visual_bounds_godot_m": [
+        [
+          -2.119999885559082,
+          0.0,
+          -0.5699999928474426
+        ],
+        [
+          2.119999885559082,
+          1.6800000667572021,
+          0.5100000500679016
+        ]
+      ],
+      "markers_godot_m": {
+        "sign": [
+          0,
+          0,
+          0
+        ],
+        "sign_center": [
+          0,
+          0.9100000262260437,
+          -0.46000000834465027
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/neighborhood_masonry_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "65514833421def37c6b9cb8c9af418d0def3e349d3cd7986a1cb1e020c82ea69"
+        },
+        {
+          "file": "game/assets/v2/props/neighborhood_masonry_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "3972032f56006aed15a427139c358a67c03f9d399906b6134edf335bf9195ff9"
+        },
+        {
+          "file": "game/assets/v2/props/neighborhood_masonry_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "7036995b8caa3051eea63d43887e9053435bc26df62ad1c9997b171a34a6e9fa"
+        },
+        {
+          "file": "game/assets/v2/props/neighborhood_masonry_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "ee98704499afbbbe0c84ff9a6a4589ce01df824f5006806219ecfaee879f9845"
+        },
+        {
+          "file": "game/assets/v2/props/neighborhood_names_atlas.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "df26872098352e088f54c89166428311e133fe619456fccfe2fc2871ac6edaac"
+        }
+      ],
+      "metadata": {
+        "footprint_m": [
+          4,
+          1
+        ],
+        "double_sided": true,
+        "neighborhood_group": 4,
+        "collision": "Closed monument base",
+        "labels_source": "data/neighborhoods/profiles.json display_name mapped by original profile key; Cleveland Park omitted per Fable.",
+        "selectable_meshes": {
+          "sign": {
+            "atlas": "neighborhood_names_atlas.png",
+            "catalog": "neighborhood_names_atlas.json",
+            "default_cell": 0
+          }
+        }
+      },
+      "footprint_m": [
+        4,
+        1
+      ]
+    },
+    {
+      "name": "historic_marker",
+      "path": "game/assets/v2/props/historic_marker.glb",
+      "sha256": "4d3cd2d545ac8f068a5c53225503b246cd9c587cd873279c4d7169b395018231",
+      "triangles": 1374,
+      "visual_bounds_godot_m": [
+        [
+          -0.6600000262260437,
+          0.0,
+          -0.17212435603141785
+        ],
+        [
+          0.6600000262260437,
+          2.940000057220459,
+          0.15000000596046448
+        ]
+      ],
+      "markers_godot_m": {
+        "marker_text": [
+          0,
+          2.0399999618530273,
+          -0.11999999731779099
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "footprint_m": [
+          1.4,
+          0.3
+        ],
+        "double_sided": true,
+        "neighborhood_group": 4,
+        "runtime_text": {
+          "mesh": "text_plate",
+          "marker": "marker_text",
+          "area_m": [
+            1.04,
+            0.52
+          ],
+          "front": "-Z",
+          "blank": true
+        },
+        "collision": "Closed metal post and plaque; original stylized SC-type marker, no historical claim supplied."
+      },
+      "footprint_m": [
+        1.4,
+        0.3
+      ]
+    },
+    {
+      "name": "sidewalk_planter",
+      "path": "game/assets/v2/props/sidewalk_planter.glb",
+      "sha256": "b90933fed8a29ee57d3505a6238dc86db165f516bea52f2221105124617f409e",
+      "triangles": 2600,
+      "visual_bounds_godot_m": [
+        [
+          -1.100000023841858,
+          0.0,
+          -0.6499999761581421
+        ],
+        [
+          1.100000023841858,
+          1.5880165100097656,
+          0.6499999761581421
+        ]
+      ],
+      "markers_godot_m": {
+        "planting_center": [
+          0,
+          1.100000023841858,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 5,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed simple structural volumes; decorative foliage/wires/chains excluded.",
+        "footprint_m": [
+          2,
+          1
+        ]
+      },
+      "footprint_m": [
+        2,
+        1
+      ]
+    },
+    {
+      "name": "mailbox_post",
+      "path": "game/assets/v2/props/mailbox_post.glb",
+      "sha256": "4f3ef71338f37a7927e9d08cdabce42489f6408cf5239366af994cc43954556f",
+      "triangles": 256,
+      "visual_bounds_godot_m": [
+        [
+          -0.1899999976158142,
+          0.0,
+          -0.48000001907348633
+        ],
+        [
+          0.23749999701976776,
+          1.659999966621399,
+          0.2800000011920929
+        ]
+      ],
+      "markers_godot_m": {
+        "mail_slot": [
+          0,
+          1.2699999809265137,
+          -0.3700000047683716
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 5,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed simple structural volumes; decorative foliage/wires/chains excluded.",
+        "footprint_m": [
+          0.5,
+          0.8
+        ]
+      },
+      "footprint_m": [
+        0.5,
+        0.8
+      ]
+    },
+    {
+      "name": "garden_fence_picket",
+      "path": "game/assets/v2/props/garden_fence_picket.glb",
+      "sha256": "1e425f0507c9bca768081b309fcf8bd82438062c699d82339cda4dcde89b2ebe",
+      "triangles": 276,
+      "visual_bounds_godot_m": [
+        [
+          -1.100000023841858,
+          0.0,
+          -0.10000000149011612
+        ],
+        [
+          1.100000023841858,
+          1.3700000047683716,
+          0.10000000149011612
+        ]
+      ],
+      "markers_godot_m": {
+        "snap_left": [
+          -1,
+          0,
+          0
+        ],
+        "snap_right": [
+          1,
+          0,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 5,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed simple structural volumes; decorative foliage/wires/chains excluded.",
+        "footprint_m": [
+          2,
+          0.2
+        ],
+        "module_length_m": 2
+      },
+      "footprint_m": [
+        2,
+        0.2
+      ]
+    },
+    {
+      "name": "garden_fence_chain_link",
+      "path": "game/assets/v2/props/garden_fence_chain_link.glb",
+      "sha256": "691f27aa1be1366c429992c5b8f87f8ab99757f263c1c44af98d28f0fe650373",
+      "triangles": 936,
+      "visual_bounds_godot_m": [
+        [
+          -1.0475528240203857,
+          0.0,
+          -0.04522545263171196
+        ],
+        [
+          1.0475528240203857,
+          1.6200000047683716,
+          0.04522545263171196
+        ]
+      ],
+      "markers_godot_m": {
+        "snap_left": [
+          -1,
+          0,
+          0
+        ],
+        "snap_right": [
+          1,
+          0,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 5,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed simple structural volumes; decorative foliage/wires/chains excluded.",
+        "footprint_m": [
+          2,
+          0.12
+        ],
+        "module_length_m": 2
+      },
+      "footprint_m": [
+        2,
+        0.12
+      ]
+    },
+    {
+      "name": "garden_fence_brick_wall",
+      "path": "game/assets/v2/props/garden_fence_brick_wall.glb",
+      "sha256": "748bc02e0da5f06020bf3284f6221372ee1742960db24176ab58cc845a022002",
+      "triangles": 1604,
+      "visual_bounds_godot_m": [
+        [
+          -1.0299999713897705,
+          0.0,
+          -0.2150000035762787
+        ],
+        [
+          1.0299999713897705,
+          1.1100000143051147,
+          0.2150000035762787
+        ]
+      ],
+      "markers_godot_m": {
+        "snap_left": [
+          -1,
+          0,
+          0
+        ],
+        "snap_right": [
+          1,
+          0,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/neighborhood_masonry_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "65514833421def37c6b9cb8c9af418d0def3e349d3cd7986a1cb1e020c82ea69"
+        },
+        {
+          "file": "game/assets/v2/props/neighborhood_masonry_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "3972032f56006aed15a427139c358a67c03f9d399906b6134edf335bf9195ff9"
+        },
+        {
+          "file": "game/assets/v2/props/neighborhood_masonry_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "7036995b8caa3051eea63d43887e9053435bc26df62ad1c9997b171a34a6e9fa"
+        },
+        {
+          "file": "game/assets/v2/props/neighborhood_masonry_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "ee98704499afbbbe0c84ff9a6a4589ce01df824f5006806219ecfaee879f9845"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 5,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed simple structural volumes; decorative foliage/wires/chains excluded.",
+        "footprint_m": [
+          2,
+          0.5
+        ],
+        "module_length_m": 2
+      },
+      "footprint_m": [
+        2,
+        0.5
+      ]
+    },
+    {
+      "name": "porch_swing",
+      "path": "game/assets/v2/props/porch_swing.glb",
+      "sha256": "0830079544649b393fa32f40b478a087c2e0d7c7fd89ea2a4e469d80d1e9363d",
+      "triangles": 5560,
+      "visual_bounds_godot_m": [
+        [
+          -0.9049999713897705,
+          0.4675000011920929,
+          -0.38499999046325684
+        ],
+        [
+          0.9049999713897705,
+          2.198000192642212,
+          0.4300000071525574
+        ]
+      ],
+      "markers_godot_m": {
+        "attach_left": [
+          -0.8299999833106995,
+          2.2200000286102295,
+          0
+        ],
+        "attach_right": [
+          0.8299999833106995,
+          2.2200000286102295,
+          0
+        ],
+        "seat": [
+          0,
+          0.550000011920929,
+          -0.019999999552965164
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 5,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed simple structural volumes; decorative foliage/wires/chains excluded.",
+        "footprint_m": [
+          2,
+          1
+        ],
+        "ground_clearance_m": 0.4675,
+        "collision_clearance_m": 0.43,
+        "placement_note": "Origin at porch ground. Seat atY0.55; suspension attach markers atY2.22; chains decorative."
+      },
+      "footprint_m": [
+        2,
+        1
+      ],
+      "lod1": {
+        "path": "game/assets/v2/props/porch_swing_lod1.glb",
+        "sha256": "902930388092d77e4934d881512f434ca0e0ed1c1372e7af57412b799f94b93c",
+        "triangles": 1032,
+        "visual_bounds_godot_m": [
+          [
+            -0.9049999713897705,
+            0.4675000011920929,
+            -0.38499999046325684
+          ],
+          [
+            0.9049999713897705,
+            2.197999954223633,
+            0.4300000071525574
+          ]
+        ]
+      }
+    },
+    {
+      "name": "park_sign",
+      "path": "game/assets/v2/props/park_sign.glb",
+      "sha256": "d3e1cb12bcf8d6939c2d7ea066d7d26c1ffc597a024886aca0caf2c8904d9eec",
+      "triangles": 422,
+      "visual_bounds_godot_m": [
+        [
+          -1.28000009059906,
+          0.0,
+          -0.07999999821186066
+        ],
+        [
+          1.28000009059906,
+          2.4800000190734863,
+          0.07999999821186066
+        ]
+      ],
+      "markers_godot_m": {
+        "sign": [
+          0,
+          0,
+          0
+        ],
+        "sign_center": [
+          0,
+          1.600000023841858,
+          -0.09000000357627869
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        },
+        {
+          "file": "game/assets/v2/props/park_names_atlas.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "cd6a8140190222850fd88a3162c0c35d4f5208299fc2dbafb2827ef1eca104cf"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 8,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed structural volumes; decorative foliage, wire, chains and fixtures excluded.",
+        "footprint_m": [
+          2.5,
+          0.2
+        ],
+        "branding": "city",
+        "park_names": 85,
+        "selectable_meshes": {
+          "sign": {
+            "atlas": "park_names_atlas.png",
+            "catalog": "park_names_atlas.json",
+            "default_cell": 80
+          }
+        }
+      },
+      "footprint_m": [
+        2.5,
+        0.2
+      ]
+    },
+    {
+      "name": "park_sign_county",
+      "path": "game/assets/v2/props/park_sign_county.glb",
+      "sha256": "31f73f1c5fed66e4e8ffd103871bd3277191d9726db1e1d43b432e5e2a9ebf2d",
+      "triangles": 422,
+      "visual_bounds_godot_m": [
+        [
+          -1.28000009059906,
+          0.0,
+          -0.07999999821186066
+        ],
+        [
+          1.28000009059906,
+          2.4800000190734863,
+          0.07999999821186066
+        ]
+      ],
+      "markers_godot_m": {
+        "sign": [
+          0,
+          0,
+          0
+        ],
+        "sign_center": [
+          0,
+          1.600000023841858,
+          -0.09000000357627869
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        },
+        {
+          "file": "game/assets/v2/props/park_names_county_atlas.png",
+          "size": [
+            4096,
+            4096
+          ],
+          "sha256": "df3641f1b8cd45f3589da01b43f07185f7c0d107b63755164b8cce35aa837957"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 8,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed structural volumes; decorative foliage, wire, chains and fixtures excluded.",
+        "footprint_m": [
+          2.5,
+          0.2
+        ],
+        "branding": "county",
+        "park_names": 85,
+        "selectable_meshes": {
+          "sign": {
+            "atlas": "park_names_county_atlas.png",
+            "catalog": "park_names_atlas.json",
+            "default_cell": 2
+          }
+        }
+      },
+      "footprint_m": [
+        2.5,
+        0.2
+      ]
+    },
+    {
+      "name": "little_free_library",
+      "path": "game/assets/v2/props/little_free_library.glb",
+      "sha256": "76ef4587cb108cf80581ae1c36aabacb4983e1f664cd855ee52f7425e3921bb4",
+      "triangles": 878,
+      "visual_bounds_godot_m": [
+        [
+          -0.4699999988079071,
+          0.0,
+          -0.34128114581108093
+        ],
+        [
+          0.4699999988079071,
+          2.2799999713897705,
+          0.3199999928474426
+        ]
+      ],
+      "markers_godot_m": {
+        "interaction": [
+          0,
+          1.5,
+          -0.550000011920929
+        ]
+      },
+      "colliders": 2,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 8,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed structural volumes; decorative foliage, wire, chains and fixtures excluded.",
+        "footprint_m": [
+          1,
+          0.8
+        ]
+      },
+      "footprint_m": [
+        1,
+        0.8
+      ]
+    },
+    {
+      "name": "gazebo",
+      "path": "game/assets/v2/props/gazebo.glb",
+      "sha256": "e316b6cb2d9cb7669cce307657d20583e5c7337870a532a7ae97450020f178c0",
+      "triangles": 1416,
+      "visual_bounds_godot_m": [
+        [
+          -2.319999933242798,
+          0.0,
+          -2.319999933242798
+        ],
+        [
+          2.319999933242798,
+          4.03000020980835,
+          2.319999933242798
+        ]
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0,
+          -2.299999952316284
+        ],
+        "light": [
+          0,
+          2.5799999237060547,
+          0
+        ]
+      },
+      "colliders": 2,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 8,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed structural volumes; decorative foliage, wire, chains and fixtures excluded.",
+        "footprint_m": [
+          4,
+          4
+        ],
+        "diameter_m": 4,
+        "roof_diameter_m": 4.64,
+        "walk_floor_height_m": 0.15,
+        "lod1_target_triangles": 1200
+      },
+      "footprint_m": [
+        4,
+        4
+      ]
+    },
+    {
+      "name": "picnic_shelter",
+      "path": "game/assets/v2/props/picnic_shelter.glb",
+      "sha256": "b90a7e347a98c5f9d404b2d7c086199b6a87761215f56a47bd8d77ede05a26c1",
+      "triangles": 1132,
+      "visual_bounds_godot_m": [
+        [
+          -3.01947283744812,
+          0.0,
+          -5.055000305175781
+        ],
+        [
+          3.01947283744812,
+          4.300000190734863,
+          5.055000305175781
+        ]
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0,
+          -5.300000190734863
+        ],
+        "light": [
+          0,
+          2.5999999046325684,
+          3.5
+        ],
+        "light_2": [
+          0,
+          2.5999999046325684,
+          -3.5
+        ]
+      },
+      "colliders": 2,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 8,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed structural volumes; decorative foliage, wire, chains and fixtures excluded.",
+        "footprint_m": [
+          6,
+          10
+        ],
+        "roof_size_m": [
+          6,
+          10
+        ],
+        "walk_floor_height_m": 0.12
+      },
+      "footprint_m": [
+        6,
+        10
+      ]
+    },
+    {
+      "name": "drinking_fountain",
+      "path": "game/assets/v2/props/drinking_fountain.glb",
+      "sha256": "e01aa01def08237b46e83592087e93cc59bf1e5e7194f18e5bcf7f2489ea8c5c",
+      "triangles": 1996,
+      "visual_bounds_godot_m": [
+        [
+          -0.23999999463558197,
+          0.0,
+          -0.23999999463558197
+        ],
+        [
+          0.6579999923706055,
+          1.0880000591278076,
+          0.23999999463558197
+        ]
+      ],
+      "markers_godot_m": {
+        "water": [
+          0,
+          1.0299999713897705,
+          -0.03999999910593033
+        ],
+        "water_lower": [
+          0.41999998688697815,
+          0.7900000214576721,
+          -0.03999999910593033
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 8,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed structural volumes; decorative foliage, wire, chains and fixtures excluded.",
+        "footprint_m": [
+          1,
+          0.6
+        ]
+      },
+      "footprint_m": [
+        1,
+        0.6
+      ]
+    },
+    {
+      "name": "garden_bed",
+      "path": "game/assets/v2/props/garden_bed.glb",
+      "sha256": "439420cfd4c29d24a3e93ef75e10f29a6d2e6afd5fee785897fcaf28a93fd418",
+      "triangles": 1268,
+      "visual_bounds_godot_m": [
+        [
+          -0.5,
+          0.0,
+          -1.5
+        ],
+        [
+          0.5,
+          0.9195030331611633,
+          1.5
+        ]
+      ],
+      "markers_godot_m": {
+        "planting_center": [
+          0,
+          0.4000000059604645,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 8,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed structural volumes; decorative foliage, wire, chains and fixtures excluded.",
+        "footprint_m": [
+          1,
+          3
+        ]
+      },
+      "footprint_m": [
+        1,
+        3
+      ]
+    },
+    {
+      "name": "park_swing_set",
+      "path": "game/assets/v2/props/park_swing_set.glb",
+      "sha256": "042283f9264fa593052a33b49205a3536a6068d94f6687c16465fbcf0b3c90a5",
+      "triangles": 2588,
+      "visual_bounds_godot_m": [
+        [
+          -2.1600000858306885,
+          0.0,
+          -1.399999976158142
+        ],
+        [
+          2.1600000858306885,
+          2.875,
+          1.399999976158142
+        ]
+      ],
+      "markers_godot_m": {
+        "seat_1": [
+          -0.800000011920929,
+          0.5299999713897705,
+          0
+        ],
+        "seat_2": [
+          0.800000011920929,
+          0.5299999713897705,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 8,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed structural volumes; decorative foliage, wire, chains and fixtures excluded.",
+        "footprint_m": [
+          4.5,
+          3
+        ],
+        "lod1_target_triangles": 1200
+      },
+      "footprint_m": [
+        4.5,
+        3
+      ]
+    },
+    {
+      "name": "dog_park_fence",
+      "path": "game/assets/v2/props/dog_park_fence.glb",
+      "sha256": "df37ca1ec2776812edf9a3dcdd1b01688e4442a841bfe20535e25d8fd2e71377",
+      "triangles": 1032,
+      "visual_bounds_godot_m": [
+        [
+          -1.0475528240203857,
+          0.0,
+          -0.04522545263171196
+        ],
+        [
+          1.0475528240203857,
+          1.9299999475479126,
+          0.04522545263171196
+        ]
+      ],
+      "markers_godot_m": {
+        "snap_left": [
+          -1,
+          0,
+          0
+        ],
+        "snap_right": [
+          1,
+          0,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 8,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed structural volumes; decorative foliage, wire, chains and fixtures excluded.",
+        "footprint_m": [
+          2,
+          0.12
+        ],
+        "module_length_m": 2
+      },
+      "footprint_m": [
+        2,
+        0.12
+      ]
+    },
+    {
+      "name": "flower_bed_edging",
+      "path": "game/assets/v2/props/flower_bed_edging.glb",
+      "sha256": "7638159ba655d97f808db5f5ef9a012ec535c35d9744761abef3489d3f6d8eca",
+      "triangles": 616,
+      "visual_bounds_godot_m": [
+        [
+          -0.975624144077301,
+          0.0,
+          -0.06048955023288727
+        ],
+        [
+          0.975624144077301,
+          0.23999999463558197,
+          0.28797832131385803
+        ]
+      ],
+      "markers_godot_m": {
+        "snap_left": [
+          -0.9588510990142822,
+          0,
+          0.24483487010002136
+        ],
+        "snap_right": [
+          0.9588510990142822,
+          0,
+          0.24483487010002136
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "neighborhood_group": 8,
+        "double_sided": true,
+        "origin": "base centre at ground",
+        "collision": "Closed structural volumes; decorative foliage, wire, chains and fixtures excluded.",
+        "footprint_m": [
+          2,
+          0.4
+        ],
+        "arc_length_m": 2,
+        "curve_radius_m": 2,
+        "curve_angle_radians": 1,
+        "snap_yaw_radians": {
+          "snap_left": 0.5,
+          "snap_right": -0.5
+        }
+      },
+      "footprint_m": [
+        2,
+        0.4
+      ]
+    },
+    {
+      "name": "bus_stop_shelter",
+      "path": "game/assets/v2/props/bus_stop_shelter.glb",
+      "sha256": "59b099f5c671daaeaf71c8d48ff9243046f35bb72e6b2f8236166a5d1a0bbb79",
+      "triangles": 4974,
+      "visual_bounds_godot_m": [
+        [
+          -2.1592612266540527,
+          0.0,
+          -0.9570000171661377
+        ],
+        [
+          2.1592612266540527,
+          2.756999969482422,
+          0.9570000171661377
+        ]
+      ],
+      "markers_godot_m": {
+        "board_point": [
+          0,
+          0,
+          -1.149999976158142
+        ],
+        "light": [
+          0,
+          2.4000000953674316,
+          0
+        ],
+        "seat_1": [
+          -1.1200000047683716,
+          0.5099999904632568,
+          0.3499999940395355
+        ],
+        "seat_2": [
+          -0.5099999904632568,
+          0.5099999904632568,
+          0.3499999940395355
+        ],
+        "seat_3": [
+          0.07999999821186066,
+          0.5099999904632568,
+          0.3499999940395355
+        ],
+        "wheelchair_space": [
+          1.159999966621399,
+          0,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        "normal": {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        "orm": {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        "emissive": {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        },
+        "glass_back_atlas": {
+          "file": "game/assets/v2/props/shelter_glass.png",
+          "size": [
+            16,
+            16
+          ],
+          "sha256": "71f9f840b41c622b1f0e12b2e97df88ff1b6294e8e5fd6e825b5371492e2021b"
+        },
+        "glass_left_atlas": {
+          "file": "game/assets/v2/props/shelter_glass.png",
+          "size": [
+            16,
+            16
+          ],
+          "sha256": "71f9f840b41c622b1f0e12b2e97df88ff1b6294e8e5fd6e825b5371492e2021b"
+        },
+        "glass_right_atlas": {
+          "file": "game/assets/v2/props/shelter_glass.png",
+          "size": [
+            16,
+            16
+          ],
+          "sha256": "71f9f840b41c622b1f0e12b2e97df88ff1b6294e8e5fd6e825b5371492e2021b"
+        },
+        "sign_atlas": {
+          "file": "game/assets/v2/props/greenlink_shelter_sign.png",
+          "size": [
+            2048,
+            256
+          ],
+          "sha256": "fcd7ba440bc97639fb5aa225c5c030d431e381ffeb36a2808f3c691ffdfccd11"
+        },
+        "map_board_atlas": {
+          "file": "game/assets/v2/props/greenlink_information_board.png",
+          "size": [
+            512,
+            768
+          ],
+          "sha256": "df078ea4a228708901b3d7dbf7bdc0738d9d93972891e79c5f68b144d9c46b07"
+        }
+      },
+      "metadata": {
+        "family": "ambient vehicles group2",
+        "dimensions_m": [
+          4.3,
+          1.84,
+          2.72
+        ],
+        "collision": "Closed posts, bench and wind screens; front open",
+        "double_sided": true,
+        "light_type_hint": "omni",
+        "lod1_target_triangles": 1800,
+        "branding": "Original Greenlink text sign and information board; not an official route map or fleet shelter CAD",
+        "reference": "https://www.greenvillesc.gov/rider-information",
+        "selectable_meshes": {
+          "glass_back": {
+            "atlas": "shelter_glass.png",
+            "alpha": true
+          },
+          "glass_left": {
+            "atlas": "shelter_glass.png",
+            "alpha": true
+          },
+          "glass_right": {
+            "atlas": "shelter_glass.png",
+            "alpha": true
+          },
+          "sign": {
+            "atlas": "greenlink_shelter_sign.png",
+            "default_cell": 0
+          },
+          "map_board": {
+            "atlas": "greenlink_information_board.png",
+            "default_cell": 0
+          }
+        }
+      },
+      "lod1": {
+        "path": "game/assets/v2/props/bus_stop_shelter_lod1.glb",
+        "sha256": "ddb7320f1225fff46e9903fbf1b06b78362a99054ca21e8fd8cec6d5e46ef43d",
+        "triangles": 1800,
+        "visual_bounds_godot_m": [
+          [
+            -2.1592612266540527,
+            0.0,
+            -0.9570000171661377
+          ],
+          [
+            2.1592612266540527,
+            2.7580559253692627,
+            0.9572232365608215
+          ]
+        ]
+      }
+    },
+    {
+      "name": "stroller",
+      "path": "game/assets/v2/props/stroller.glb",
+      "sha256": "5016b8b960fd5229702fbaeb80498cef0633ef492bde181f62ca81f5a2762571",
+      "triangles": 3964,
+      "visual_bounds_godot_m": [
+        [
+          -0.31299999356269836,
+          0.0,
+          -0.45499998331069946
+        ],
+        [
+          0.3230000138282776,
+          1.1000200510025024,
+          0.5343731641769409
+        ]
+      ],
+      "markers_godot_m": {
+        "child_seat": [
+          0,
+          0.49000000953674316,
+          -0.029999999329447746
+        ],
+        "push_handle": [
+          0,
+          1.0499999523162842,
+          0.5099999904632568
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "emissive": {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "collision": "Seat/frame closed volumes; runtime push controller can replace collision",
+        "dimensions_m": [
+          0.65,
+          0.99,
+          1.1
+        ],
+        "double_sided": true,
+        "family": "life additions",
+        "lod1_target_triangles": 1800,
+        "push_handle_godot_m": [
+          0,
+          1.05,
+          0.51
+        ]
+      },
+      "lod1": {
+        "path": "game/assets/v2/props/stroller_lod1.glb",
+        "sha256": "931c4705c20716013a8e964b216fec0cd254a1c9add537fc5594bd09b0133d15",
+        "triangles": 1800,
+        "visual_bounds_godot_m": [
+          [
+            -0.31299999356269836,
+            0.0003202604129910469,
+            -0.4547383785247803
+          ],
+          [
+            0.3230000138282776,
+            1.1015527248382568,
+            0.5377751588821411
+          ]
+        ]
+      }
+    },
+    {
+      "name": "patio_table_set",
+      "path": "game/assets/v2/props/patio_table_set.glb",
+      "sha256": "52174d7260977a41b7b9a468e6ec940b7b0ade87ba3e9f7833387767ff78c911",
+      "triangles": 4664,
+      "visual_bounds_godot_m": [
+        [
+          -1.1730446815490723,
+          0.0,
+          -0.38999998569488525
+        ],
+        [
+          1.1730446815490723,
+          0.9226682782173157,
+          0.38999998569488525
+        ]
+      ],
+      "markers_godot_m": {
+        "seat_1": [
+          -0.8600000143051147,
+          0.47999998927116394,
+          0
+        ],
+        "seat_2": [
+          0.8600000143051147,
+          0.47999998927116394,
+          0
+        ],
+        "tabletop": [
+          0,
+          0.75,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "emissive": {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "collision": "Closed table top/pedestal and chair seats/backs/legs",
+        "dimensions_m": [
+          2.2,
+          0.8,
+          0.94
+        ],
+        "double_sided": true,
+        "family": "life additions",
+        "lod1_target_triangles": 1800,
+        "seat_height_m": 0.48
+      },
+      "lod1": {
+        "path": "game/assets/v2/props/patio_table_set_lod1.glb",
+        "sha256": "1da9ef39a18677f905814d0bc79a66161c90a6b791d0d72673a88113acc9d29a",
+        "triangles": 1800,
+        "visual_bounds_godot_m": [
+          [
+            -1.1730446815490723,
+            -0.0,
+            -0.38999998569488525
+          ],
+          [
+            1.1730446815490723,
+            0.9230026602745056,
+            0.38999998569488525
+          ]
+        ]
+      }
+    },
+    {
+      "name": "trailhead_kiosk",
+      "path": "game/assets/v2/props/trailhead_kiosk.glb",
+      "sha256": "a2bd557bba91e1b74f2a0c34c0d2bbb184887b49e56e001939361a0ae49b0790",
+      "triangles": 1258,
+      "visual_bounds_godot_m": [
+        [
+          -1.1799999475479126,
+          0.0,
+          -0.7700000405311584
+        ],
+        [
+          1.1799999475479126,
+          3.0113847255706787,
+          0.7700000405311584
+        ]
+      ],
+      "markers_godot_m": {
+        "read_point": [
+          0,
+          0,
+          -1.2000000476837158
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/props/trail_atlas_albedo.png",
+          "sha256": "d592be544b3c0f96c89b2b07b59aba06a67cd03c7d9f4fcf2bd352c7c0edae2c",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "emissive": {
+          "file": "game/assets/v2/props/trail_atlas_emissive.png",
+          "sha256": "9d4654ff74ed73499551b5e6207bb8eb90132bdda403d22c74ce3992ee006fbf",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "map_board_atlas": {
+          "file": "game/assets/v2/props/trailhead_map.png",
+          "sha256": "71a22e9fb4bc87bc184ab8b669bc3fe5841ab945a0aa6d6f53d9c02be9bb9037",
+          "size": [
+            1024,
+            1536
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/props/trail_atlas_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/props/trail_atlas_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "double_sided": true,
+        "family": "trail features",
+        "lod1_target_triangles": 1500,
+        "map": "Original schematic trail orientation, not official navigation",
+        "reference_accuracy": "Authored game dimensions; not survey or engineering drawings",
+        "selectable_meshes": {
+          "map_board": {
+            "atlas": "trailhead_map.png",
+            "default_cell": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "trail_gate_bollards",
+      "path": "game/assets/v2/props/trail_gate_bollards.glb",
+      "sha256": "fd3586eb45000bbed07da789eb0a3071f7e1a049efac9172b5a40183665476ab",
+      "triangles": 2872,
+      "visual_bounds_godot_m": [
+        [
+          -2.9099998474121094,
+          0.0,
+          -0.10999999940395355
+        ],
+        [
+          2.9099998474121094,
+          1.159999966621399,
+          0.10999999940395355
+        ]
+      ],
+      "markers_godot_m": {
+        "clear_passage": [
+          0,
+          0,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/props/trail_atlas_albedo.png",
+          "sha256": "d592be544b3c0f96c89b2b07b59aba06a67cd03c7d9f4fcf2bd352c7c0edae2c",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "emissive": {
+          "file": "game/assets/v2/props/trail_atlas_emissive.png",
+          "sha256": "9d4654ff74ed73499551b5e6207bb8eb90132bdda403d22c74ce3992ee006fbf",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/props/trail_atlas_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/props/trail_atlas_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "clear_passage_m": 1.156,
+        "collision": "Closed bollards and side gates; central accessible passage",
+        "double_sided": true,
+        "family": "trail features",
+        "lod1_target_triangles": 1800,
+        "reference_accuracy": "Authored game dimensions; not survey or engineering drawings"
+      }
+    }
+  ],
+  "lod1_note": "Static shell simplification; same pivots and marker/collider records. Engine may use LOD0 colliders. Storefront sign and awning geometry/material/UVs remain exact."
+}

@@ -11,9 +11,34 @@ const MODES = {
 	"ebike":   {"speed": 13.0, "accel": 6.0,  "turn": 100.0, "offset": Vector3.ZERO,             "anims": ["pedal", "coast", "idle"]},
 	"skates":  {"speed": 7.0,  "accel": 5.0,  "turn": 150.0, "offset": Vector3(0, 0.08, 0),      "anims": ["skate", "skate", "idle"]},
 	"trishaw": {"speed": 6.0,  "accel": 1.8,  "turn": 70.0,  "offset": Vector3(0, 0, 0.22),      "anims": ["pedal", "coast", "idle"]},
+	"jetpack": {"speed": 7.0,  "accel": 10.0, "turn": 180.0, "offset": Vector3.ZERO,             "anims": ["walk", "run", "idle"]},
+	"plane":   {"speed": 70.0, "accel": 6.0,  "turn": 0.0,   "offset": Vector3.ZERO,             "anims": ["sit", "sit", "sit"]},
 }
-const RIDER = "res://assets/models/rider/rider.glb"
-const VEHICLE = "res://assets/models/vehicles/%s.glb"
+const SPRINT = 1.8          # x walk speed while stamina lasts
+const STAMINA_DRAIN = 1.0 / 6.0   # per s sprinting (6 s from full)
+const STAMINA_REGEN = 0.25
+const JUMP_H = 1.2          # m on foot; wheels get a bunny hop
+const HOP_H = 0.35
+const JET_ACCEL = 15.0      # m/s^2 up while thrusting (gravity 9.8), plus forward push
+const JET_FWD = 6.0
+const JET_BURN = 0.2        # fuel per s (5 s from full), refuel 0.5 / s on the ground
+const JET_REFUEL = 0.5
+# Arcade plane: throttle 0..1 -> airspeed up to MODES.plane.speed; lift proportional to speed reaches
+# gravity at LIFT_V (no stall: slow = sink, never spin). Touchdown faster than LAND_VY down = crash.
+const LIFT_V = 30.0
+const LAND_VY = 3.0
+const PITCH_RATE = 40.0     # deg/s
+const ROLL_RATE = 80.0
+const YAW_RATE = 25.0
+const PLANE_MESH = "res://assets/v2/vehicles/airplane.glb"
+signal crashed  # plane touchdown too hard; main respawns at KGMU
+const RIDER = "res://assets/v2/rider/rider_%s.glb"      # Codex v2 outfits; v1 rider as fallback
+const RIDER_V1 = "res://assets/models/rider/rider.glb"
+const OUTFITS = ["casual", "cycling", "furman"]
+const VEHICLE = "res://assets/v2/vehicles/%s.glb"
+const VEHICLE_V1 = "res://assets/models/vehicles/%s.glb"
+const CLIPS = ["idle", "walk", "run", "sprint", "jump", "pedal", "coast", "skate", "fly", "sit", "lie"]
+const JETPACK_ROOT = Vector3(0, 1.12, 0.20)  # Codex: jetpack root in rider rest space, behind the torso
 const WHEEL_R = {"wheel_front": 0.34, "wheel_rear": 0.34, "wheel_L": 0.30, "wheel_R": 0.30}  # radius m (Codex)
 const GRAVITY = 9.8
 
@@ -22,6 +47,15 @@ var mode := "walk":
 		mode = v
 		if is_inside_tree():
 			_build_visual()
+var outfit := "casual":
+	set(v):
+		if v != outfit and v in OUTFITS:
+			outfit = v
+			if is_inside_tree():
+				_build_visual()
+var hold_clip := ""          # activity pose (sit / lie) overriding locomotion; "" = none
+var speed_mult := 1.0        # restaurant speed buff
+var regen_mult := 1.0        # restaurant stamina buff
 var speed := 0.0            # synced so remote riders animate
 var throttle := 0.0         # synced: pedal vs coast
 var allowed: Array = ["walk"]  # set by main from the save; debug builds may cycle everything
@@ -30,7 +64,19 @@ var visual: Node3D
 var rider_anim: AnimationPlayer
 var rider_skel: Skeleton3D
 var veh_skel: Skeleton3D
+var rider_lod1: Node3D
 var wheel_angle := 0.0
+var stamina := 1.0
+var fuel := 1.0
+var sprinting := false
+var thr := 0.0              # plane throttle 0..1
+var sink := 0.0             # plane: m/s down from missing lift
+var gear_down := true
+var airborne := false       # plane left the ground since the last touchdown
+var last_vy := 0.0
+var landings := 0
+var crashes := 0
+var plane_skel: Skeleton3D
 
 func _init():
 	var col := CollisionShape3D.new()
@@ -42,9 +88,9 @@ func _init():
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
-	for p in [".:position", ".:rotation", ".:mode", ".:speed", ".:throttle"]:
+	for p in [".:position", ".:rotation", ".:mode", ".:speed", ".:throttle", ".:outfit", ".:hold_clip"]:
 		cfg.add_property(p)
-		cfg.property_set_replication_mode(p, SceneReplicationConfig.REPLICATION_MODE_ALWAYS if p != ".:mode" else SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+		cfg.property_set_replication_mode(p, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE if p in [".:mode", ".:outfit"] else SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
 	sync.replication_config = cfg
 	add_child(sync)
 
@@ -70,57 +116,197 @@ func _build_visual():
 	rider_skel = null
 	veh_skel = null
 	var rider: Node3D
-	if ResourceLoader.exists(RIDER):
-		rider = load(RIDER).instantiate()
+	if mode == "plane":  # rider hidden inside the plane until Codex's airplane.glb has a seat
+		_build_plane()
+		return
+	var rpath: String = RIDER % outfit if ResourceLoader.exists(RIDER % outfit) else RIDER_V1
+	if ResourceLoader.exists(rpath):
+		rider = load(rpath).instantiate()
 		rider_anim = rider.find_children("*", "AnimationPlayer", true, false).front() if rider.find_children("*", "AnimationPlayer", true, false) else null
 		var sk := rider.find_children("*", "Skeleton3D", true, false)
 		rider_skel = sk.front() if sk else null
 		if rider_anim:
-			for a in rider_anim.get_animation_list():
-				rider_anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR  # glTF has no loop flag
+			for a in rider_anim.get_animation_list():  # glTF has no loop flag; jump plays once (Codex)
+				rider_anim.get_animation(a).loop_mode = Animation.LOOP_NONE if a == "jump" else Animation.LOOP_LINEAR
 	else:
 		rider = MeshInstance3D.new()
 		rider.mesh = CapsuleMesh.new()
 		rider.position.y = 0.9
 	rider.position += MODES[mode].offset
 	visual.add_child(rider)
-	var vpath := VEHICLE % mode
-	if mode != "walk" and ResourceLoader.exists(vpath):
+	rider_lod1 = null
+	var l1: String = RIDER % (outfit + "_lod1")
+	if rpath.contains("/v2/") and ResourceLoader.exists(l1):  # Codex ~7.8k-tri rider beyond 40 m
+		rider_lod1 = load(l1).instantiate()
+		rider_lod1.position = rider.position
+		visual.add_child(rider_lod1)
+		for m: MeshInstance3D in rider.find_children("*", "MeshInstance3D", true, false):
+			m.visibility_range_end = 40.0
+		for m: MeshInstance3D in rider_lod1.find_children("*", "MeshInstance3D", true, false):
+			m.visibility_range_begin = 40.0
+			m.visibility_range_end = 400.0
+	var vpath: String = VEHICLE % mode if ResourceLoader.exists(VEHICLE % mode) else VEHICLE_V1 % mode
+	if mode == "jetpack" and ResourceLoader.exists(vpath) and rider_skel:
+		# worn on the back: BoneAttachment3D on `spine`, offset = spine rest^-1 * Codex's rest-space root
+		var ba := BoneAttachment3D.new()
+		ba.bone_name = "spine"
+		rider_skel.add_child(ba)
+		var jp: Node3D = load(vpath).instantiate()
+		jp.name = "jetpack"
+		# ponytail: assumes the rig and skeleton sit at the rider origin (true for Codex's v2 riders; check_rider asserts it)
+		jp.transform = rider_skel.get_bone_global_rest(rider_skel.find_bone("spine")).affine_inverse() * Transform3D(Basis(), JETPACK_ROOT)
+		ba.add_child(jp)
+	elif mode != "walk" and ResourceLoader.exists(vpath):
 		var veh: Node3D = load(vpath).instantiate()
 		var sk := veh.find_children("*", "Skeleton3D", true, false)
 		veh_skel = sk.front() if sk else null
 		visual.add_child(veh)
 
+func _build_plane():
+	var pl := plane_visual()
+	var sk := pl.find_children("*", "Skeleton3D", true, false)
+	plane_skel = sk.front() if sk else null
+	visual.add_child(pl)
+	var seat: Node3D = pl.find_child("seat", true, false)
+	if seat and ResourceLoader.exists(RIDER % outfit):  # Codex: seat = pilot hip target; rider root 0.58 m below
+		var r: Node3D = load(RIDER % outfit).instantiate()
+		r.position = seat.position + Vector3.DOWN * 0.58
+		visual.add_child(r)
+		rider_anim = r.find_children("*", "AnimationPlayer", true, false).front()
+		rider_anim.get_animation("sit").loop_mode = Animation.LOOP_LINEAR
+		rider_anim.play("sit")
+
+# Codex's airplane.glb when present (bones per ASSET_SPEC.md), else a placeholder box plane:
+# fuselage along -Z, wings on X, tail fin. Also used for the planes parked at KGMU.
+static func plane_visual() -> Node3D:
+	if ResourceLoader.exists(PLANE_MESH):
+		return load(PLANE_MESH).instantiate()
+	var root := Node3D.new()
+	for part in [[Vector3(1.2, 1.2, 8), Vector3(0, 1.2, 0)], [Vector3(10, 0.15, 1.6), Vector3(0, 1.4, -0.5)],
+			[Vector3(3.4, 0.12, 1.0), Vector3(0, 1.5, 3.6)], [Vector3(0.12, 1.4, 1.0), Vector3(0, 2.2, 3.6)]]:
+		var m := MeshInstance3D.new()
+		m.mesh = BoxMesh.new()
+		m.mesh.size = part[0]
+		m.position = part[1]
+		root.add_child(m)
+	return root
+
+var parked := false  # hammock, bus, photo mode: no driving, animation keeps running
+
 func _physics_process(dt):
-	if is_multiplayer_authority():
+	if is_multiplayer_authority() and not parked:
 		_drive(dt)
 	_animate(dt)
 
 func _drive(dt):
 	var m: Dictionary = MODES[mode]
+	if mode == "plane":
+		_fly(dt)
+		return
 	if Input.is_action_just_pressed("cycle_mode"):
-		var pool: Array = MODES.keys() if OS.is_debug_build() else allowed  # ponytail: debug cycles all modes for testing
+		var pool: Array = (MODES.keys() if OS.is_debug_build() else allowed).filter(func(k): return k != "plane" and MODES.has(k))  # ponytail: debug cycles all modes
 		mode = pool[(pool.find(mode) + 1) % pool.size()]
 	throttle = Input.get_axis("move_back", "move_forward")
 	var steer := Input.get_axis("move_right", "move_left")
-	var target: float = throttle * m.speed * (1.0 if throttle >= 0 else 0.3)
+	sprinting = mode == "walk" and Input.is_action_pressed("sprint") and throttle > 0.1 and stamina > 0.0
+	stamina = clampf(stamina + (-STAMINA_DRAIN if sprinting else STAMINA_REGEN * regen_mult) * dt, 0.0, 1.0)
+	var top: float = m.speed * (SPRINT if sprinting else 1.0) * speed_mult
+	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3)
 	speed = move_toward(speed, target, m.accel * dt * (2.0 if absf(target) < absf(speed) else 1.0))
-	rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else clampf(absf(speed) / 2.0, 0.0, 1.0))
-	velocity = -transform.basis.z * speed + Vector3.UP * (velocity.y - GRAVITY * dt)
+	rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode in ["walk", "jetpack"] else clampf(absf(speed) / 2.0, 0.0, 1.0))
+	var vy: float = velocity.y - GRAVITY * dt
+	var floor := is_on_floor()
+	if floor and Input.is_action_just_pressed("jump"):
+		vy = sqrt(2.0 * GRAVITY * (JUMP_H if mode in ["walk", "jetpack"] else HOP_H))
+	var push := Vector3.ZERO
+	if mode == "jetpack":
+		if Input.is_action_pressed("jump") and fuel > 0.0 and not (floor and Input.is_action_just_pressed("jump")):
+			vy += JET_ACCEL * dt
+			push = -transform.basis.z * JET_FWD
+			fuel = maxf(0.0, fuel - JET_BURN * dt)
+		elif floor:
+			fuel = minf(1.0, fuel + JET_REFUEL * dt)
+	velocity = -transform.basis.z * speed + push + Vector3.UP * vy
 	move_and_slide()
-	if is_on_floor():
+	if is_on_floor() and velocity.y < 0:
 		velocity.y = 0
+	_follow_cam(dt, Vector3(0, 3.0, 7.0))
+
+func _follow_cam(dt: float, off: Vector3):
 	if cam:
-		var want := global_position + transform.basis * Vector3(0, 3.0, 7.0)
+		var want := global_position + Basis(Vector3.UP, rotation.y) * off
 		cam.global_position = cam.global_position.lerp(want, clampf(dt * 5.0, 0, 1))
 		cam.look_at(global_position + Vector3.UP * 1.2)
 
+# Arcade flight. Throttle W/S (RT/LT), pitch Up/Down arrows (right stick), roll A/D (left stick),
+# yaw Q/E (LB/RB), gear G (B). Bank turns the plane; on the ground it taxis with roll/pitch held level.
+func _fly(dt):
+	var m: Dictionary = MODES.plane
+	var on_ground := is_on_floor()
+	thr = clampf(thr + Input.get_axis("throttle_down", "throttle_up") * 0.5 * dt, 0.0, 1.0)
+	var brake := on_ground and Input.is_action_pressed("throttle_down") and thr == 0.0
+	speed = move_toward(speed, thr * m.speed, (10.0 if brake else m.accel) * dt)
+	var pitch_in := Input.get_axis("pitch_down", "pitch_up")
+	var roll_in := Input.get_axis("move_right", "move_left")
+	var yaw_in := Input.get_axis("yaw_right", "yaw_left")
+	if Input.is_action_just_pressed("gear"):
+		gear_down = not gear_down
+	rotation.x = clampf(rotation.x + deg_to_rad(PITCH_RATE) * pitch_in * dt, deg_to_rad(-35), deg_to_rad(35))
+	if on_ground:
+		rotation.x = maxf(rotation.x if speed > LIFT_V * 0.8 else 0.0, 0.0)  # nose up only once fast enough to rotate
+		rotation.z = move_toward(rotation.z, 0.0, dt)
+		rotation.y += deg_to_rad(YAW_RATE * 1.5) * (yaw_in + roll_in) * dt * clampf(speed / 5.0, 0.0, 1.0)  # taxi steering
+	else:
+		rotation.z = clampf(rotation.z + deg_to_rad(ROLL_RATE) * roll_in * dt, deg_to_rad(-60), deg_to_rad(60))
+		if roll_in == 0.0:
+			rotation.z = move_toward(rotation.z, 0.0, 0.5 * dt)  # arcade: wings self-level
+		rotation.y += (deg_to_rad(YAW_RATE) * yaw_in + sin(rotation.z) * 0.6) * dt
+	var lift := clampf(speed / LIFT_V, 0.0, 1.0)
+	sink = move_toward(sink, (1.0 - lift) * 15.0, GRAVITY * dt)  # no stall: slow just sinks
+	var fwd := Basis.from_euler(Vector3(rotation.x, rotation.y, 0)) * Vector3.FORWARD
+	velocity = fwd * speed + Vector3.DOWN * sink
+	if on_ground and velocity.y < 0:
+		velocity.y = -0.5  # stay glued while taxiing
+	last_vy = velocity.y
+	move_and_slide()
+	if airborne and is_on_floor():
+		airborne = false
+		if last_vy < -LAND_VY or not gear_down:
+			crashes += 1
+			speed = 0.0
+			thr = 0.0
+			crashed.emit()
+		else:
+			landings += 1
+	elif not is_on_floor() and global_position.y > floor_y + 3.0:
+		airborne = true
+	if is_on_floor():
+		floor_y = global_position.y
+	_follow_cam(dt, Vector3(0, 6.0, 18.0))
+
+var floor_y := 0.0  # plane: height of the last ground contact, for the "airborne" test
+
 func _animate(dt):
 	var anims: Array = MODES[mode].anims
-	var slow: bool = speed < 3.5 if mode == "walk" else throttle > 0.1
+	var slow: bool = speed < 3.5 if mode in ["walk", "jetpack"] else throttle > 0.1
 	var clip: String = anims[2] if absf(speed) < 0.3 else (anims[0] if slow else anims[1])
-	if rider_anim and rider_anim.has_animation(clip) and rider_anim.current_animation != clip:
+	if sprinting:
+		clip = "sprint" if rider_anim and rider_anim.has_animation("sprint") else "run"
+	if mode == "jetpack" and not is_on_floor():
+		clip = "fly"
+	elif hold_clip != "":
+		clip = hold_clip
+	elif not is_on_floor() and velocity.y > 0.5 and mode == "walk":
+		clip = "jump"
+	if mode == "plane":
+		_animate_plane(dt)
+		return
+	if rider_anim and rider_anim.has_animation(clip) and rider_anim.current_animation != clip and not (clip == "jump" and rider_anim.assigned_animation == "jump"):
 		rider_anim.play(clip, 0.2)
+		var la: AnimationPlayer = rider_lod1.find_children("*", "AnimationPlayer", true, false).front() if rider_lod1 and rider_lod1.find_children("*", "AnimationPlayer", true, false) else null
+		if la and la.has_animation(clip):
+			la.get_animation(clip).loop_mode = rider_anim.get_animation(clip).loop_mode
+			la.play(clip, 0.2)
 	if veh_skel == null:
 		return
 	wheel_angle += speed * dt
@@ -139,3 +325,25 @@ func _animate(dt):
 			var ri := rider_skel.find_bone(f)
 			if vi >= 0 and ri >= 0:
 				veh_skel.set_bone_global_pose(vi, veh_skel.global_transform.affine_inverse() * rider_skel.global_transform * rider_skel.get_bone_global_pose(ri))
+
+# airplane.glb bones (ASSET_SPEC.md): prop spins with throttle, control surfaces follow the stick,
+# gear retracts. Rotation axes are bone-local X (hinges) and Y (prop), to confirm with Codex.
+func _animate_plane(dt):
+	if plane_skel == null:
+		return
+	wheel_angle += thr * 60.0 * dt
+	var pose := func(b: String, q: Quaternion):
+		var i := plane_skel.find_bone(b)
+		if i >= 0:
+			plane_skel.set_bone_pose_rotation(i, plane_skel.get_bone_rest(i).basis.get_rotation_quaternion() * q)
+	pose.call("prop", Quaternion(Vector3.UP, wheel_angle))
+	var roll_in := Input.get_axis("move_right", "move_left")
+	pose.call("aileron_L", Quaternion(Vector3.RIGHT, 0.35 * roll_in))
+	pose.call("aileron_R", Quaternion(Vector3.RIGHT, -0.35 * roll_in))
+	pose.call("elevator", Quaternion(Vector3.RIGHT, 0.35 * Input.get_axis("pitch_down", "pitch_up")))
+	pose.call("rudder", Quaternion(Vector3.UP, 0.35 * Input.get_axis("yaw_right", "yaw_left")))
+	var flap := 0.35 if gear_down and speed < LIFT_V * 1.3 else 0.0  # flaps out for take-off / landing
+	pose.call("flap_L", Quaternion(Vector3.RIGHT, flap))
+	pose.call("flap_R", Quaternion(Vector3.RIGHT, flap))
+	for g in ["gear_nose", "gear_L", "gear_R"]:
+		pose.call(g, Quaternion(Vector3.RIGHT, 0.0 if gear_down else PI / 2))

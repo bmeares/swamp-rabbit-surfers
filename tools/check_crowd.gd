@@ -1,0 +1,207 @@
+# Crowd autoload (game/crowd/): ambient mix near Unity Park at 09:00 on a spring Saturday, an overtaking
+# cyclist's bell, bell-waves, sidewalk pedestrians on the real sidewalks layer downtown at 18:30, cars on
+# Main St at 18:00 / none at 03:00 / none in the trail corridor, a Bike Taxi call -> pickup < 60 s -> ride ->
+# fare deducted, the trolley reaching its next stop, and the per-frame crowd logic cost.
+# ponytail: runs against a small stand-in for main.gd (real world.json, terrain sampler and player script,
+# no world build: that takes ~2 min headless); the members Crowd uses are asserted on the real scripts.
+# Run: godot --headless --path game --fixed-fps 60 -s ../tools/check_crowd.gd
+extends SceneTree
+
+const GEO = preload("res://crowd/geo.gd")
+
+class Stub extends Node3D:
+	var wj := {}
+	var lm := {}
+	var econ := {1: {"bucks": 500}}
+	var save := {}
+	var msg := ""
+	var env = null
+	var content = null
+	var dedicated := false
+	var terrain: Node3D
+	var p: Node3D
+	func me(): return p
+	func ground(xz: Vector2) -> Vector3: return Vector3(xz.x, terrain.height(xz.x, xz.y), xz.y)
+	func anchor(_id: String, _n: String, fb: Vector3) -> Vector3: return fb
+	@rpc("any_peer", "call_local", "reliable")
+	func set_save(s: Dictionary, text: String):
+		save = s
+		msg = text
+
+class StubContent extends Node:  # content.gd's Greenlink boarding surface
+	var riding = null
+	func board(_p: Node3D, b: Dictionary): riding = b
+
+var bad := 0
+var main: Stub
+var crowd: Node
+var p: Node3D
+
+func ok(name: String, pass_: bool, info: String):
+	print("%-10s %s  %s" % [name, "ok  " if pass_ else "FAIL", info])
+	bad += int(not pass_)
+
+func frames(n: int):
+	for i in n:
+		await physics_frame
+
+func at(id: String) -> Vector3:
+	return main.ground(Vector2(main.lm[id].x, main.lm[id].z)) + Vector3.UP * 0.2
+
+func _initialize():
+	var t0 := Time.get_ticks_msec()
+	var need := {"main": [load("res://main.gd"), ["me", "ground", "anchor", "set_save"], ["wj", "lm", "econ", "env", "content", "msg", "dedicated"]],
+		"content": [load("res://content/content.gd"), ["board", "use", "npc_body"], ["riding", "buses"]]}
+	for k in need:
+		var s: Script = need[k][0]
+		var ms := s.get_script_method_list().map(func(m): return m.name)
+		var ps := s.get_script_property_list().map(func(m): return m.name)
+		var miss: Array = need[k][1].filter(func(m): return m not in ms) + need[k][2].filter(func(m): return m not in ps)
+		ok("contract", miss.is_empty(), "%s.gd has what Crowd reads%s" % [k, "" if miss.is_empty() else " MISSING " + str(miss)])
+	await process_frame  # autoloads join the tree after _initialize starts
+	crowd = root.get_node_or_null("Crowd")
+	ok("autoload", crowd != null, "Crowd autoload registered")
+	if crowd == null:
+		quit(1)
+		return
+	for c in root.get_children():  # other autoloads (Events, Net, ...) poll main; the stand-in lacks their members
+		if c != crowd and c.name != "Audio": c.process_mode = Node.PROCESS_MODE_DISABLED
+	main = Stub.new()
+	main.name = "Main"
+	main.wj = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
+	for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")):
+		main.lm[l.id] = Vector3(l.x, 0, l.z)
+	main.terrain = load("res://world/terrain.gd").new()
+	main.terrain.server = true
+	main.add_child(main.terrain)
+	main.content = StubContent.new()
+	main.add_child(main.content)
+	p = load("res://player/player.gd").new()
+	p.name = "1"
+	p.parked = true
+	main.p = p
+	main.add_child(p)
+	root.add_child(main)
+	crowd.fixed = {"hour": 9.0, "day": 5, "season": "spring"}  # game Saturday
+	p.global_position = at("unity_park")
+	await frames(2)
+	ok("load", crowd.main == main, "data + grids in %d ms: trail %d chains, sidewalks %d real segments, bike lanes %d, roads %d, quality %s budget %d" % [
+		Time.get_ticks_msec() - t0, crowd.lines.trail.size(), crowd.lines.sidewalk.size(), crowd.lines.bike.size(), crowd.lines.road.size(), crowd.quality, crowd.budget()])
+	# 1. Unity Park, 09:00 spring Saturday: mix by type
+	crowd.census(true)
+	crowd.traffic.census(true, crowd.player_xz())
+	await frames(240)
+	var c: Dictionary = crowd.counts()
+	var trail: Array = crowd.agents.filter(func(a): return a.cat == "trail")
+	var n := float(maxi(1, trail.size()))
+	var share := func(types: Array) -> float: return trail.filter(func(a): return a.type in types).size() / n
+	ok("mix", trail.size() >= 15 and crowd.agents.size() <= crowd.budget() and share.call(["walker"]) > 0.25 and share.call(["walker"]) < 0.45 \
+		and share.call(["jogger"]) > 0.12 and share.call(["jogger"]) < 0.28 and share.call(["cyclist", "ebike"]) > 0.17 and share.call(["cyclist", "ebike"]) < 0.33 \
+		and share.call(["skater", "dog"]) > 0.05 and share.call(["stroller", "trishaw"]) <= 0.1,
+		"%d agents (trail %d) %s" % [crowd.agents.size(), trail.size(), c])
+	ok("families", c.get("parent", 0) >= 1 and c.get("kid", 0) >= c.get("parent", 0), "Unity Park: %d parents, %d kids" % [c.get("parent", 0), c.get("kid", 0)])
+	var near: int = crowd.agents.filter(func(a): return a.node != null).size()
+	ok("tiers", near > 0 and crowd.cards.multimesh.visible_instance_count > 0, "%d pooled nodes (<120 m), %d MultiMesh cards, %d glb visuals built, instancing %.1f ms total" % [
+		near, crowd.cards.multimesh.visible_instance_count, crowd.stats.built, crowd.stats.inst_us / 1000.0])
+	var ms: Vector2 = crowd.logic_ms()
+	ok("perf", ms.x < 2.0, "crowd logic %.2f ms/frame avg, %.2f max (last 240 frames; %d agents + %d cars + trolley + 3 cabs)" % [ms.x, ms.y, crowd.agents.size(), crowd.traffic.cars.size()])
+	# 2. an overtaking cyclist rings and says "On your left!"
+	var pos: Vector2 = crowd.player_xz()
+	var li := -1
+	var best := INF
+	for i in crowd.lines.trail.size():  # nearest trail chain with room to overtake
+		var d: float = GEO.dist(crowd.lines.trail[i], pos)
+		if crowd.lines.trail[i].len > 200 and d < best:
+			best = d
+			li = i
+	var l0: Dictionary = crowd.lines.trail[li]
+	var s0 := 0.0  # start near the player's closest vertex so the ring keeps them
+	for i in l0.pts.size():
+		if l0.pts[i].distance_to(pos) < GEO.at(l0, s0).distance_to(pos): s0 = l0.cum[i]
+	s0 = clampf(s0, 10.0, l0.len - 120.0)
+	var mk := func(type: String, s: float, v: float) -> Dictionary:
+		var a: Dictionary = crowd._agent(type, "test", GEO.at(crowd.lines.trail[li], s))
+		a.kind = "trail"; a.li = li; a.s = s; a.dir = 1; a.v0 = v; a.v = v; a.lane = 1.2 if type == "walker" else 0.7
+		return a
+	var slow: Dictionary = mk.call("walker", s0 + 20.0, 1.3)
+	var fast: Dictionary = mk.call("cyclist", s0, 6.0)
+	var rang := []
+	var said := []
+	crowd.bell.connect(func(a): rang.append(a.id))
+	crowd.said.connect(func(t, _at): said.append(t))
+	for i in 600:
+		await physics_frame
+		if fast.id in rang: break
+	ok("bell", fast.id in rang and "On your left!" in said, "cyclist %.1f m/s behind a walker: bell=%s, bubble=%s, passing shift %.1f m" % [fast.v0, fast.id in rang, "On your left!" in said, fast.shift])
+	p.mode = "bike"
+	p.global_position = main.ground(slow.xz) + Vector3.UP * 0.2
+	var w0: int = crowd.stats.bell_waves
+	crowd.bell_heard()
+	ok("bell_wave", crowd.stats.bell_waves > w0, "player's bell (B): %d agents within 15 m waved / stepped aside" % (crowd.stats.bell_waves - w0))
+	crowd.despawn(slow)
+	crowd.despawn(fast)
+	p.mode = "walk"
+	# 3. downtown 18:30 weekday: sidewalk pedestrians on real sidewalk geometry; cars on Main St at 18:00
+	crowd.fixed = {"hour": 18.5, "day": 2, "season": "spring"}
+	p.global_position = at("main_street")
+	await frames(2)
+	crowd.census(true)
+	await frames(60)
+	var peds: Array = crowd.agents.filter(func(a): return a.type == "ped")
+	var off := peds.filter(func(a): return GEO.dist(crowd.lines.sidewalk[a.li], a.xz) > a.lane + absf(a.shift) + 0.2)
+	ok("sidewalks", peds.size() >= 5 and off.is_empty(), "18:30 Main St: %d pedestrians, all within their lane of a real sidewalk segment (off: %d); %s" % [peds.size(), off.size(), crowd.counts()])
+	crowd.fixed.hour = 18.0
+	crowd.traffic.census(true, crowd.player_xz())
+	await frames(120)
+	var tr: Node = crowd.traffic
+	var on_main: Array = tr.cars.filter(func(k): return tr.on_main(k))
+	var in_corridor: Array = tr.cars.filter(func(k):
+		var d := INF
+		var e: PackedInt32Array = crowd.grid.trail.get(crowd._cell(k.xz), PackedInt32Array())
+		for j in range(0, e.size(), 2):
+			d = minf(d, GEO.dist(crowd.lines.trail[e[j]], k.xz))
+		return d < 2.5 and not Array(tr.tcross(k.ri)).any(func(sx): return absf(sx - k.s) < 8.0))
+	ok("cars_1800", on_main.size() >= 1 and tr.cars.size() >= 5 and in_corridor.is_empty(), "18:00 downtown: %d cars, %d on Main St (crawl %.1f m/s max), %d in the trail corridor" % [
+		tr.cars.size(), on_main.size(), on_main.map(func(k): return k.v0).max() if on_main else 0.0, in_corridor.size()])
+	crowd.fixed.hour = 3.0
+	crowd.census(true)
+	tr.census(true, crowd.player_xz())
+	await frames(30)
+	ok("night", tr.cars.is_empty() and crowd.agents.size() <= 4, "03:00: %d cars, %d crowd agents" % [tr.cars.size(), crowd.agents.size()])
+	# 4. Bike Taxi: call from Main St to Falls Park, arrive < 60 s, board, ride, fare deducted
+	crowd.fixed.hour = 19.0
+	crowd.census(true)
+	var cab: Node = crowd.pedicab
+	var b0: int = main.econ[1].bucks
+	var why: String = cab.call_cab("falls_park")
+	var t_call: float = 0.0
+	while why == "" and cab.job.get("state") == "dispatch" and t_call < 70.0:
+		await physics_frame
+		t_call += 1.0 / 60.0
+	ok("cab_call", why == "" and cab.job.get("state") == "wait" and t_call <= 60.0, "%s arrived in %.1f s %s" % [cab.job.get("cab", {}).get("name", "?"), t_call, why])
+	var boarded: bool = crowd.use(p)
+	var t_ride := 0.0
+	var fare: int = cab.job.get("fare", 0)
+	while cab.job.get("state") == "ride" and t_ride < 900.0:
+		await physics_frame
+		t_ride += 1.0 / 60.0
+	var dfp: float = crowd.player_xz().distance_to(Vector2(main.lm.falls_park.x, main.lm.falls_park.z))
+	ok("cab_ride", boarded and cab.job.is_empty() and cab.rides_done == 1 and fare >= 20 and main.econ[1].bucks == b0 - fare and dfp < 40.0 and not p.parked,
+		"boarded=%s, ride %.0f s, fare %d, bucks %d -> %d, dropped %.0f m from Falls Park, msg \"%s\"" % [boarded, t_ride, fare, b0, main.econ[1].bucks, dfp, main.msg])
+	p.parked = true
+	# 5. trolley reaches its next stop (and boards through content's API while stopped)
+	var tl: Node = crowd.trolley
+	var want: int = tl.t.next
+	var hit := []
+	tl.stopped.connect(func(i, nm): hit.append([i, nm]))
+	var t_tr := 0.0
+	while hit.is_empty() and t_tr < 120.0:
+		await physics_frame
+		t_tr += 1.0 / 60.0
+	p.global_position = main.ground(tl.t.xz) + Vector3.UP * 0.2
+	var on: bool = crowd.use(p)
+	ok("trolley", not hit.is_empty() and hit[0][0] == want and on and main.content.riding == tl.t, "loop %.0f m, %d stops; reached stop %d \"%s\" after %.1f s; boarded=%s" % [
+		tl.line.len, tl.stops.size(), want, hit[0][1] if hit else "-", t_tr, on])
+	print("counts at end: crowd %s, cars %d, honks %d, waves %d, bells %d, chats %d" % [crowd.counts(), tr.cars.size(), tr.honks, crowd.stats.waves, crowd.stats.bells, crowd.stats.chats])
+	print("ALL OK" if bad == 0 else "FAIL: %d" % bad)
+	quit(0 if bad == 0 else 1)

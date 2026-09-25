@@ -1,0 +1,56 @@
+{
+  "source_glb": "game/assets/v2/foliage/southern_magnolia_medium.glb",
+  "tree_height_m": 8.84000015258789,
+  "frame_width_m": 10.26434910451658,
+  "frame_height_m": 20.52869820903316,
+  "center_height_m": 4.420000076293945,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "southern_magnolia_medium_impostor.png",
+      "sha256": "7992e02357bcbefb09d8f73e3863f5aa5ab79f76899456a3f132992e1e3e5902"
+    },
+    "normal": {
+      "file": "southern_magnolia_medium_impostor_normal.png",
+      "sha256": "9ad96ae20159b83e21cdcfe8a309db4a4ab466dc528257535ec4a0ac226795f6"
+    }
+  },
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; load as linear/non-color, not sRGB. Rotate by tree instance transform, then normalize. Two-sided leaf normals face the sampled view.",
+  "quad_center_local": [
+    0,
+    4.420000076293945,
+    0
+  ],
+  "root_pixel_y": [
+    366.2378736351974,
+    351.4687990272597
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2 with top-left image origin; clamp to frame interior to prevent neighboring-angle bleed",
+  "runtime": "Alpha scissor .5. Disable sRGB on normal texture. Choose/blend nearest azimuth and elevation frames; preserve quad center and meter dimensions. Wind only on near/LOD1 geometry."
+}

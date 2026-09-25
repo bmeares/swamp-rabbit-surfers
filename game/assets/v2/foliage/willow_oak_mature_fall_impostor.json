@@ -1,0 +1,61 @@
+{
+  "source_glb": "game/assets/v2/foliage/willow_oak_mature_fall.glb",
+  "tree_height_m": 20.0,
+  "frame_width_m": 15.74999999319435,
+  "frame_height_m": 31.4999999863887,
+  "center_height_m": 10.0,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "willow_oak_mature_fall_impostor.png",
+      "sha256": "ff659713ff412de4e2bd6273a887ae9ce56b7888d55dff59df36f3674385c418",
+      "capture_source": "willow_oak_mature_fall",
+      "byte_shared": false
+    },
+    "normal": {
+      "file": "willow_oak_mature_fall_impostor_normal.png",
+      "sha256": "b142d33a0e4fac60056191f345b8fc6e30153b9b009f33c7f61eb185f5ae2bec",
+      "capture_source": "willow_oak_mature",
+      "byte_shared": true
+    }
+  },
+  "season": "fall",
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; linear/non-color. Rotate by instance transform and normalize.",
+  "quad_center_local": [
+    0,
+    10.0,
+    0
+  ],
+  "root_pixel_y": [
+    418.53968260991667,
+    396.7634942632476
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2, top-left image origin. Clamp frame interior.",
+  "runtime": "Alpha scissor .5, neutral seasonal tint (already authored color). Wind on near/LOD1 geometry only."
+}

@@ -1,0 +1,3705 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "up": "Y",
+  "front": "-Z",
+  "origin": "main body footprint centre at ground",
+  "placement_note": "Use body_footprint for building placement and visual_bounds/lot_clearance for porches, stairs and roof projections. Entrances atY0.45; stairs_entry at ground. Palettes share exact geometry.",
+  "modules": [
+    {
+      "name": "house_craftsman",
+      "path": "game/assets/v2/buildings/house_craftsman.glb",
+      "sha256": "dc7ed72b63f308e27ada480348da6a1edcf6c29a9985b2042cdac707cb54b8e2",
+      "triangles": 8550,
+      "style": "craftsman",
+      "palette": "primary",
+      "body_footprint_m": [
+        8,
+        10
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -4.59499979019165,
+          0.0,
+          -8.399999618530273
+        ],
+        [
+          4.59499979019165,
+          6.420000076293945,
+          5.555000305175781
+        ]
+      ],
+      "lot_clearance_size_m": [
+        9.1899995803833,
+        13.954999923706055
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -5.400000095367432
+        ],
+        "light": [
+          0.8999999761581421,
+          2.700000047683716,
+          -5.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -6.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -8.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -4.0,
+            0.15000000596046448,
+            -8.399999618530273
+          ],
+          [
+            4.0,
+            0.44999998807907104,
+            -4.960000038146973
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -4.0,
+            3.140000104904175,
+            -7.204999923706055
+          ],
+          [
+            4.0,
+            6.420000076293945,
+            5.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -4.0,
+            0.0,
+            -5.0
+          ],
+          [
+            4.0,
+            5.699999809265137,
+            5.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "c3028913f5011ff746d7295f4b57468ee87abfe66249bbb164e7a155ba46e406",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_craftsman_albedo.png",
+        "normal": "game/assets/v2/buildings/house_craftsman_normal.png",
+        "orm": "game/assets/v2/buildings/house_craftsman_orm.png",
+        "emissive": "game/assets/v2/buildings/house_craftsman_emissive.png"
+      },
+      "metadata": {
+        "style": "craftsman",
+        "palette": "primary",
+        "footprint_m": [
+          8,
+          10
+        ],
+        "body_wall_height_m": 4.05,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "collision": "Closed body/chimney/bay, closed roof volumes, upward porch/step walking surfaces. Decorative posts and rails have no collision. No interiors.",
+        "emission": "Window panes and porch fixture, light empty.",
+        "double_sided": true
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_craftsman_lod1.glb",
+        "sha256": "127adb257e56a629b58cbb710157314ff3692411c7f3b5225de0a117d23f3124",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -4.595000267028809,
+            0.0,
+            -8.399999618530273
+          ],
+          [
+            4.59499979019165,
+            6.420000076293945,
+            5.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_craftsman_alt",
+      "path": "game/assets/v2/buildings/house_craftsman_alt.glb",
+      "sha256": "386d0c383f41917b79dd40dd486762283f4e18c596d12391209682fcd494c5e8",
+      "triangles": 8550,
+      "style": "craftsman",
+      "palette": "alternate",
+      "body_footprint_m": [
+        8,
+        10
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -4.59499979019165,
+          0.0,
+          -8.399999618530273
+        ],
+        [
+          4.59499979019165,
+          6.420000076293945,
+          5.555000305175781
+        ]
+      ],
+      "lot_clearance_size_m": [
+        9.1899995803833,
+        13.954999923706055
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -5.400000095367432
+        ],
+        "light": [
+          0.8999999761581421,
+          2.700000047683716,
+          -5.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -6.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -8.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -4.0,
+            0.15000000596046448,
+            -8.399999618530273
+          ],
+          [
+            4.0,
+            0.44999998807907104,
+            -4.960000038146973
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -4.0,
+            3.140000104904175,
+            -7.204999923706055
+          ],
+          [
+            4.0,
+            6.420000076293945,
+            5.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -4.0,
+            0.0,
+            -5.0
+          ],
+          [
+            4.0,
+            5.699999809265137,
+            5.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "c3028913f5011ff746d7295f4b57468ee87abfe66249bbb164e7a155ba46e406",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_craftsman_alt_albedo.png",
+        "normal": "game/assets/v2/buildings/house_craftsman_alt_normal.png",
+        "orm": "game/assets/v2/buildings/house_craftsman_alt_orm.png",
+        "emissive": "game/assets/v2/buildings/house_craftsman_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "craftsman",
+        "palette": "alternate",
+        "footprint_m": [
+          8,
+          10
+        ],
+        "body_wall_height_m": 4.05,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "collision": "Closed body/chimney/bay, closed roof volumes, upward porch/step walking surfaces. Decorative posts and rails have no collision. No interiors.",
+        "emission": "Window panes and porch fixture, light empty.",
+        "double_sided": true
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_craftsman_alt_lod1.glb",
+        "sha256": "91a99d38609c6b8bc0e95dcff0bf186a02f5d183287285adf544a92ed53a3c6a",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -4.595000267028809,
+            0.0,
+            -8.399999618530273
+          ],
+          [
+            4.59499979019165,
+            6.420000076293945,
+            5.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_shotgun",
+      "path": "game/assets/v2/buildings/house_shotgun.glb",
+      "sha256": "da9b5096905fe7d126fc78c0ea50e80622e71e98c7a889af57510dd239c14cfe",
+      "triangles": 11902,
+      "style": "shotgun",
+      "palette": "primary",
+      "body_footprint_m": [
+        5,
+        14
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -3.0950000286102295,
+          0.0,
+          -10.399999618530273
+        ],
+        [
+          3.0950000286102295,
+          5.760000228881836,
+          7.555000305175781
+        ]
+      ],
+      "lot_clearance_size_m": [
+        6.190000057220459,
+        17.954999923706055
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          -0.800000011920929,
+          0.44999998807907104,
+          -7.400000095367432
+        ],
+        "light": [
+          0.10000000149011612,
+          2.700000047683716,
+          -7.449999809265137
+        ],
+        "porch": [
+          -0.800000011920929,
+          0.44999998807907104,
+          -8.300000190734863
+        ],
+        "stairs_entry": [
+          -0.800000011920929,
+          0,
+          -10.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -2.5,
+            0.15000000596046448,
+            -10.399999618530273
+          ],
+          [
+            2.5,
+            0.44999998807907104,
+            -6.960000038146973
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -2.5,
+            3.140000104904175,
+            -9.204999923706055
+          ],
+          [
+            2.5,
+            5.71999979019165,
+            7.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -2.5,
+            0.0,
+            -7.0
+          ],
+          [
+            2.5,
+            5.599999904632568,
+            7.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "3cecc6e808f77ba78cab73cf707165205697085ecef40bd09378285293badde7",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_shotgun_albedo.png",
+        "normal": "game/assets/v2/buildings/house_shotgun_normal.png",
+        "orm": "game/assets/v2/buildings/house_shotgun_orm.png",
+        "emissive": "game/assets/v2/buildings/house_shotgun_emissive.png"
+      },
+      "metadata": {
+        "style": "shotgun",
+        "palette": "primary",
+        "footprint_m": [
+          5,
+          14
+        ],
+        "body_wall_height_m": 3.95,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "collision": "Closed body/chimney/bay, closed roof volumes, upward porch/step walking surfaces. Decorative posts and rails have no collision. No interiors.",
+        "emission": "Window panes and porch fixture, light empty.",
+        "double_sided": true
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_shotgun_lod1.glb",
+        "sha256": "33085dd8afed19f464c10bf271b94f3d7f1e353874c8d692d76730f9603360f5",
+        "triangles": 1999,
+        "visual_bounds_godot_m": [
+          [
+            -3.0950000286102295,
+            0.0,
+            -10.399999618530273
+          ],
+          [
+            3.0950000286102295,
+            5.760000228881836,
+            7.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_shotgun_alt",
+      "path": "game/assets/v2/buildings/house_shotgun_alt.glb",
+      "sha256": "4b74e2397a5ef20820cc35483742ee2a0f64ada1ae42c5f14224e8840eaf7b99",
+      "triangles": 11902,
+      "style": "shotgun",
+      "palette": "alternate",
+      "body_footprint_m": [
+        5,
+        14
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -3.0950000286102295,
+          0.0,
+          -10.399999618530273
+        ],
+        [
+          3.0950000286102295,
+          5.760000228881836,
+          7.555000305175781
+        ]
+      ],
+      "lot_clearance_size_m": [
+        6.190000057220459,
+        17.954999923706055
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          -0.800000011920929,
+          0.44999998807907104,
+          -7.400000095367432
+        ],
+        "light": [
+          0.10000000149011612,
+          2.700000047683716,
+          -7.449999809265137
+        ],
+        "porch": [
+          -0.800000011920929,
+          0.44999998807907104,
+          -8.300000190734863
+        ],
+        "stairs_entry": [
+          -0.800000011920929,
+          0,
+          -10.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -2.5,
+            0.15000000596046448,
+            -10.399999618530273
+          ],
+          [
+            2.5,
+            0.44999998807907104,
+            -6.960000038146973
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -2.5,
+            3.140000104904175,
+            -9.204999923706055
+          ],
+          [
+            2.5,
+            5.71999979019165,
+            7.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -2.5,
+            0.0,
+            -7.0
+          ],
+          [
+            2.5,
+            5.599999904632568,
+            7.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "3cecc6e808f77ba78cab73cf707165205697085ecef40bd09378285293badde7",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_shotgun_alt_albedo.png",
+        "normal": "game/assets/v2/buildings/house_shotgun_alt_normal.png",
+        "orm": "game/assets/v2/buildings/house_shotgun_alt_orm.png",
+        "emissive": "game/assets/v2/buildings/house_shotgun_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "shotgun",
+        "palette": "alternate",
+        "footprint_m": [
+          5,
+          14
+        ],
+        "body_wall_height_m": 3.95,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "collision": "Closed body/chimney/bay, closed roof volumes, upward porch/step walking surfaces. Decorative posts and rails have no collision. No interiors.",
+        "emission": "Window panes and porch fixture, light empty.",
+        "double_sided": true
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_shotgun_alt_lod1.glb",
+        "sha256": "5d126e1ac0422c767558e6c76b7d5076cb325b69e786f6668b13f0357d1b662a",
+        "triangles": 1999,
+        "visual_bounds_godot_m": [
+          [
+            -3.0950000286102295,
+            0.0,
+            -10.399999618530273
+          ],
+          [
+            3.0950000286102295,
+            5.760000228881836,
+            7.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_ranch",
+      "path": "game/assets/v2/buildings/house_ranch.glb",
+      "sha256": "7c3063d50423e9bd0c8a5ff20b6ee580908367fb1c7f194f7ca80d70261debc5",
+      "triangles": 7358,
+      "style": "ranch",
+      "palette": "primary",
+      "body_footprint_m": [
+        16,
+        9
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -8.595000267028809,
+          0.0,
+          -7.900000095367432
+        ],
+        [
+          8.595000267028809,
+          5.769999980926514,
+          5.084596633911133
+        ]
+      ],
+      "lot_clearance_size_m": [
+        17.190000534057617,
+        12.984596729278564
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          -3.799999952316284,
+          0.44999998807907104,
+          -4.900000095367432
+        ],
+        "light": [
+          -2.9000000953674316,
+          2.700000047683716,
+          -4.949999809265137
+        ],
+        "porch": [
+          -3.799999952316284,
+          0.44999998807907104,
+          -5.800000190734863
+        ],
+        "stairs_entry": [
+          -3.799999952316284,
+          0,
+          -7.900000095367432
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -5.900000095367432,
+            0.15000000596046448,
+            -7.900000095367432
+          ],
+          [
+            -1.7000000476837158,
+            0.44999998807907104,
+            -4.460000038146973
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -8.550000190734863,
+            2.950000047683716,
+            -7.0
+          ],
+          [
+            8.550000190734863,
+            5.71999979019165,
+            5.050000190734863
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -8.0,
+            0.0,
+            -4.5
+          ],
+          [
+            8.0,
+            5.599999904632568,
+            4.5
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "0c8eb16b4e2fc3b9f5a4e2fa48b69813a630b2ae8576a694e7a3b55c6b43df72",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_ranch_albedo.png",
+        "normal": "game/assets/v2/buildings/house_ranch_normal.png",
+        "orm": "game/assets/v2/buildings/house_ranch_orm.png",
+        "emissive": "game/assets/v2/buildings/house_ranch_emissive.png"
+      },
+      "metadata": {
+        "style": "ranch",
+        "palette": "primary",
+        "footprint_m": [
+          16,
+          9
+        ],
+        "body_wall_height_m": 3.95,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "collision": "Closed body/chimney/bay, closed roof volumes, upward porch/step walking surfaces. Decorative posts and rails have no collision. No interiors.",
+        "emission": "Window panes and porch fixture, light empty.",
+        "double_sided": true
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_ranch_lod1.glb",
+        "sha256": "5c0fea6e23cec649ec23dc9c9bf70cc867258a6950ec4cf9b8bc87f5959b371e",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -8.595000267028809,
+            0.0,
+            -7.900000095367432
+          ],
+          [
+            8.595000267028809,
+            5.7706122398376465,
+            5.083608627319336
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_ranch_alt",
+      "path": "game/assets/v2/buildings/house_ranch_alt.glb",
+      "sha256": "305901120246ecb025f3144807a9e4e5a5a7a6081a0f29752a593d3c90153f42",
+      "triangles": 7358,
+      "style": "ranch",
+      "palette": "alternate",
+      "body_footprint_m": [
+        16,
+        9
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -8.595000267028809,
+          0.0,
+          -7.900000095367432
+        ],
+        [
+          8.595000267028809,
+          5.769999980926514,
+          5.084596633911133
+        ]
+      ],
+      "lot_clearance_size_m": [
+        17.190000534057617,
+        12.984596729278564
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          -3.799999952316284,
+          0.44999998807907104,
+          -4.900000095367432
+        ],
+        "light": [
+          -2.9000000953674316,
+          2.700000047683716,
+          -4.949999809265137
+        ],
+        "porch": [
+          -3.799999952316284,
+          0.44999998807907104,
+          -5.800000190734863
+        ],
+        "stairs_entry": [
+          -3.799999952316284,
+          0,
+          -7.900000095367432
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -5.900000095367432,
+            0.15000000596046448,
+            -7.900000095367432
+          ],
+          [
+            -1.7000000476837158,
+            0.44999998807907104,
+            -4.460000038146973
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -8.550000190734863,
+            2.950000047683716,
+            -7.0
+          ],
+          [
+            8.550000190734863,
+            5.71999979019165,
+            5.050000190734863
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -8.0,
+            0.0,
+            -4.5
+          ],
+          [
+            8.0,
+            5.599999904632568,
+            4.5
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "0c8eb16b4e2fc3b9f5a4e2fa48b69813a630b2ae8576a694e7a3b55c6b43df72",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_ranch_alt_albedo.png",
+        "normal": "game/assets/v2/buildings/house_ranch_alt_normal.png",
+        "orm": "game/assets/v2/buildings/house_ranch_alt_orm.png",
+        "emissive": "game/assets/v2/buildings/house_ranch_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "ranch",
+        "palette": "alternate",
+        "footprint_m": [
+          16,
+          9
+        ],
+        "body_wall_height_m": 3.95,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "collision": "Closed body/chimney/bay, closed roof volumes, upward porch/step walking surfaces. Decorative posts and rails have no collision. No interiors.",
+        "emission": "Window panes and porch fixture, light empty.",
+        "double_sided": true
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_ranch_alt_lod1.glb",
+        "sha256": "9f5181f7ea8cbe3921330e0f57e1e820bbde757349c9496c22fb45a9499fc0f0",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -8.595000267028809,
+            0.0,
+            -7.900000095367432
+          ],
+          [
+            8.595000267028809,
+            5.7706122398376465,
+            5.083608627319336
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_victorian",
+      "path": "game/assets/v2/buildings/house_victorian.glb",
+      "sha256": "47f6f12c2ac355707dc810a06495d5c2b4d6289761a5b33489b17df291bb9e9e",
+      "triangles": 28752,
+      "style": "victorian",
+      "palette": "primary",
+      "body_footprint_m": [
+        10,
+        12
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -5.59499979019165,
+          0.0,
+          -9.399999618530273
+        ],
+        [
+          5.59499979019165,
+          10.369999885559082,
+          6.555000305175781
+        ]
+      ],
+      "lot_clearance_size_m": [
+        11.1899995803833,
+        15.954999923706055
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -6.400000095367432
+        ],
+        "light": [
+          0.8999999761581421,
+          2.700000047683716,
+          -6.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -7.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -9.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -5.0,
+            0.15000000596046448,
+            -9.399999618530273
+          ],
+          [
+            5.0,
+            0.44999998807907104,
+            -5.960000038146973
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -5.300000190734863,
+            2.950000047683716,
+            -8.5
+          ],
+          [
+            5.300000190734863,
+            10.369999885559082,
+            6.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -5.0,
+            0.0,
+            -7.070000171661377
+          ],
+          [
+            5.0,
+            8.899999618530273,
+            6.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "4beb430501fb5180f8c87b97bc674cf70e0eb59b498250707761de56628ca529",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_victorian_albedo.png",
+        "normal": "game/assets/v2/buildings/house_victorian_normal.png",
+        "orm": "game/assets/v2/buildings/house_victorian_orm.png",
+        "emissive": "game/assets/v2/buildings/house_victorian_emissive.png"
+      },
+      "metadata": {
+        "style": "victorian",
+        "palette": "primary",
+        "footprint_m": [
+          10,
+          12
+        ],
+        "body_wall_height_m": 7.25,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "collision": "Closed body/chimney/bay, closed roof volumes, upward porch/step walking surfaces. Decorative posts and rails have no collision. No interiors.",
+        "emission": "Window panes and porch fixture, light empty.",
+        "double_sided": true
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_victorian_lod1.glb",
+        "sha256": "b5e6fbf6c1a26b62ec9a33c274cca4497e840e53778db36665dfdc7eec69b586",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -5.59499979019165,
+            0.0,
+            -9.399999618530273
+          ],
+          [
+            5.59499979019165,
+            10.369999885559082,
+            6.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_victorian_alt",
+      "path": "game/assets/v2/buildings/house_victorian_alt.glb",
+      "sha256": "bd07e519922858d44b6d301bad8627e7b908a5ed8a4da19e33367d8a5b23d2c6",
+      "triangles": 28752,
+      "style": "victorian",
+      "palette": "alternate",
+      "body_footprint_m": [
+        10,
+        12
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -5.59499979019165,
+          0.0,
+          -9.399999618530273
+        ],
+        [
+          5.59499979019165,
+          10.369999885559082,
+          6.555000305175781
+        ]
+      ],
+      "lot_clearance_size_m": [
+        11.1899995803833,
+        15.954999923706055
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -6.400000095367432
+        ],
+        "light": [
+          0.8999999761581421,
+          2.700000047683716,
+          -6.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -7.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -9.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -5.0,
+            0.15000000596046448,
+            -9.399999618530273
+          ],
+          [
+            5.0,
+            0.44999998807907104,
+            -5.960000038146973
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -5.300000190734863,
+            2.950000047683716,
+            -8.5
+          ],
+          [
+            5.300000190734863,
+            10.369999885559082,
+            6.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -5.0,
+            0.0,
+            -7.070000171661377
+          ],
+          [
+            5.0,
+            8.899999618530273,
+            6.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "4beb430501fb5180f8c87b97bc674cf70e0eb59b498250707761de56628ca529",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_victorian_alt_albedo.png",
+        "normal": "game/assets/v2/buildings/house_victorian_alt_normal.png",
+        "orm": "game/assets/v2/buildings/house_victorian_alt_orm.png",
+        "emissive": "game/assets/v2/buildings/house_victorian_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "victorian",
+        "palette": "alternate",
+        "footprint_m": [
+          10,
+          12
+        ],
+        "body_wall_height_m": 7.25,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "collision": "Closed body/chimney/bay, closed roof volumes, upward porch/step walking surfaces. Decorative posts and rails have no collision. No interiors.",
+        "emission": "Window panes and porch fixture, light empty.",
+        "double_sided": true
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_victorian_alt_lod1.glb",
+        "sha256": "042f9d099c241435d548c134058a582ee915e4f71bf89848c3c313552976a61d",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -5.59499979019165,
+            0.0,
+            -9.399999618530273
+          ],
+          [
+            5.59499979019165,
+            10.369999885559082,
+            6.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_queen_anne",
+      "path": "game/assets/v2/buildings/house_queen_anne.glb",
+      "sha256": "8675c78443945aa224635996714ce5727f022c9fbcdb7ba083b9eec37cbd9e7b",
+      "triangles": 29728,
+      "style": "queen_anne",
+      "palette": "primary",
+      "body_footprint_m": [
+        10,
+        12
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -7.400000095367432,
+          0.0,
+          -9.399999618530273
+        ],
+        [
+          6.430000305175781,
+          12.119999885559082,
+          6.555000305175781
+        ]
+      ],
+      "lot_clearance_size_m": [
+        13.830000400543213,
+        15.954999923706055
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -6.400000095367432
+        ],
+        "light": [
+          0.8799999952316284,
+          2.7200000286102295,
+          -6.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -7.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -9.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -7.099999904632568,
+            0.15000000596046448,
+            -9.399999618530273
+          ],
+          [
+            5.0,
+            0.44999998807907104,
+            2.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -7.400000095367432,
+            3.0199999809265137,
+            -8.5
+          ],
+          [
+            6.430000305175781,
+            11.600000381469727,
+            6.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -5.0,
+            0.0,
+            -7.150000095367432
+          ],
+          [
+            6.150000095367432,
+            9.25,
+            6.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "fe45f3cd1e801d0240d8624e55f1c84689d634e5d5fddeb59ff9288601b3d453",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_queen_anne_albedo.png",
+        "normal": "game/assets/v2/buildings/house_queen_anne_normal.png",
+        "orm": "game/assets/v2/buildings/house_queen_anne_orm.png",
+        "emissive": "game/assets/v2/buildings/house_queen_anne_emissive.png"
+      },
+      "metadata": {
+        "style": "queen_anne",
+        "palette": "primary",
+        "footprint_m": [
+          10,
+          12
+        ],
+        "body_wall_height_m": 7.45,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "Corner octagonal turret, wraparound porch, fish-scale front gable, turned columns",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_queen_anne_lod1.glb",
+        "sha256": "21d7c8102237ff514d588a2e8aba3d189cab886a90127afabd7433d068aee7c0",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -7.400000095367432,
+            0.0,
+            -9.399999618530273
+          ],
+          [
+            6.430000305175781,
+            12.01008129119873,
+            6.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_queen_anne_alt",
+      "path": "game/assets/v2/buildings/house_queen_anne_alt.glb",
+      "sha256": "7c4260662a1d84f04509e3484128c77b71a622b30fecae7f127edbf5611dcddb",
+      "triangles": 29728,
+      "style": "queen_anne",
+      "palette": "alternate",
+      "body_footprint_m": [
+        10,
+        12
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -7.400000095367432,
+          0.0,
+          -9.399999618530273
+        ],
+        [
+          6.430000305175781,
+          12.119999885559082,
+          6.555000305175781
+        ]
+      ],
+      "lot_clearance_size_m": [
+        13.830000400543213,
+        15.954999923706055
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -6.400000095367432
+        ],
+        "light": [
+          0.8799999952316284,
+          2.7200000286102295,
+          -6.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -7.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -9.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -7.099999904632568,
+            0.15000000596046448,
+            -9.399999618530273
+          ],
+          [
+            5.0,
+            0.44999998807907104,
+            2.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -7.400000095367432,
+            3.0199999809265137,
+            -8.5
+          ],
+          [
+            6.430000305175781,
+            11.600000381469727,
+            6.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -5.0,
+            0.0,
+            -7.150000095367432
+          ],
+          [
+            6.150000095367432,
+            9.25,
+            6.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "fe45f3cd1e801d0240d8624e55f1c84689d634e5d5fddeb59ff9288601b3d453",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_queen_anne_alt_albedo.png",
+        "normal": "game/assets/v2/buildings/house_queen_anne_alt_normal.png",
+        "orm": "game/assets/v2/buildings/house_queen_anne_alt_orm.png",
+        "emissive": "game/assets/v2/buildings/house_queen_anne_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "queen_anne",
+        "palette": "alternate",
+        "footprint_m": [
+          10,
+          12
+        ],
+        "body_wall_height_m": 7.45,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "Corner octagonal turret, wraparound porch, fish-scale front gable, turned columns",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_queen_anne_alt_lod1.glb",
+        "sha256": "d50a225c68cbcf306c398dc216d005056d743074784786853dd2d9966d451ee9",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -7.400000095367432,
+            0.0,
+            -9.399999618530273
+          ],
+          [
+            6.430000305175781,
+            12.01008129119873,
+            6.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_foursquare",
+      "path": "game/assets/v2/buildings/house_foursquare.glb",
+      "sha256": "2180cbb0a403421d774ff8df6b6ab3069036f9e4ce1e95b102624cd77b62d3d3",
+      "triangles": 16682,
+      "style": "foursquare",
+      "palette": "primary",
+      "body_footprint_m": [
+        10,
+        10
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -5.594095230102539,
+          0.0,
+          -8.399999618530273
+        ],
+        [
+          5.594095230102539,
+          9.770000457763672,
+          5.577459812164307
+        ]
+      ],
+      "lot_clearance_size_m": [
+        11.188190460205078,
+        13.97745943069458
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -5.400000095367432
+        ],
+        "light": [
+          0.8799999952316284,
+          2.7200000286102295,
+          -5.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -6.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -8.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -5.0,
+            0.15000000596046448,
+            -8.399999618530273
+          ],
+          [
+            5.0,
+            0.44999998807907104,
+            -5.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -5.550000190734863,
+            3.0199999809265137,
+            -7.5
+          ],
+          [
+            5.550000190734863,
+            9.770000457763672,
+            5.550000190734863
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -5.0,
+            0.0,
+            -5.0
+          ],
+          [
+            5.0,
+            8.850000381469727,
+            5.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "0143ab5e90677dfd344fc5dc2b8ed3f385c1fb168cd726118043d20de2bb6f24",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_foursquare_albedo.png",
+        "normal": "game/assets/v2/buildings/house_foursquare_normal.png",
+        "orm": "game/assets/v2/buildings/house_foursquare_orm.png",
+        "emissive": "game/assets/v2/buildings/house_foursquare_emissive.png"
+      },
+      "metadata": {
+        "style": "foursquare",
+        "palette": "primary",
+        "footprint_m": [
+          10,
+          10
+        ],
+        "body_wall_height_m": 7.05,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "Two-storey box, hipped roof, front dormer and full-width porch",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_foursquare_lod1.glb",
+        "sha256": "471713eeff82b6054447f0507f8d318696608400b81698321ab710faa95247aa",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -5.550000190734863,
+            0.0,
+            -8.399999618530273
+          ],
+          [
+            5.550000190734863,
+            9.770000457763672,
+            5.550000190734863
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_foursquare_alt",
+      "path": "game/assets/v2/buildings/house_foursquare_alt.glb",
+      "sha256": "0d72cca29eb2323c743e185f272cfb923d4f31af6c01cfae3b911f32c6b95359",
+      "triangles": 16682,
+      "style": "foursquare",
+      "palette": "alternate",
+      "body_footprint_m": [
+        10,
+        10
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -5.594095230102539,
+          0.0,
+          -8.399999618530273
+        ],
+        [
+          5.594095230102539,
+          9.770000457763672,
+          5.577459812164307
+        ]
+      ],
+      "lot_clearance_size_m": [
+        11.188190460205078,
+        13.97745943069458
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -5.400000095367432
+        ],
+        "light": [
+          0.8799999952316284,
+          2.7200000286102295,
+          -5.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -6.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -8.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -5.0,
+            0.15000000596046448,
+            -8.399999618530273
+          ],
+          [
+            5.0,
+            0.44999998807907104,
+            -5.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -5.550000190734863,
+            3.0199999809265137,
+            -7.5
+          ],
+          [
+            5.550000190734863,
+            9.770000457763672,
+            5.550000190734863
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -5.0,
+            0.0,
+            -5.0
+          ],
+          [
+            5.0,
+            8.850000381469727,
+            5.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "0143ab5e90677dfd344fc5dc2b8ed3f385c1fb168cd726118043d20de2bb6f24",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_foursquare_alt_albedo.png",
+        "normal": "game/assets/v2/buildings/house_foursquare_alt_normal.png",
+        "orm": "game/assets/v2/buildings/house_foursquare_alt_orm.png",
+        "emissive": "game/assets/v2/buildings/house_foursquare_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "foursquare",
+        "palette": "alternate",
+        "footprint_m": [
+          10,
+          10
+        ],
+        "body_wall_height_m": 7.05,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "Two-storey box, hipped roof, front dormer and full-width porch",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_foursquare_alt_lod1.glb",
+        "sha256": "37516fd127cded96df8577c9259eb78303cd197781a9ad712e436e8bd45baae0",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -5.550000190734863,
+            0.0,
+            -8.399999618530273
+          ],
+          [
+            5.550000190734863,
+            9.770000457763672,
+            5.550000190734863
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_tudor_cottage",
+      "path": "game/assets/v2/buildings/house_tudor_cottage.glb",
+      "sha256": "642bf2838fa56ca679949e90b937529717d32ffe0dbadd9b7a3bf58467066f24",
+      "triangles": 8105,
+      "style": "tudor_cottage",
+      "palette": "primary",
+      "body_footprint_m": [
+        10,
+        9
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -5.527474403381348,
+          0.0,
+          -7.900000095367432
+        ],
+        [
+          5.527474403381348,
+          8.270000457763672,
+          5.055000305175781
+        ]
+      ],
+      "lot_clearance_size_m": [
+        11.054948806762695,
+        12.955000400543213
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -4.900000095367432
+        ],
+        "light": [
+          0.8799999952316284,
+          2.7200000286102295,
+          -4.949999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -5.800000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -7.900000095367432
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -1.7999999523162842,
+            0.15000000596046448,
+            -7.900000095367432
+          ],
+          [
+            1.7999999523162842,
+            0.44999998807907104,
+            -4.5
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -5.0,
+            3.8299999237060547,
+            -5.050000190734863
+          ],
+          [
+            5.0,
+            8.270000457763672,
+            4.5
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -5.0,
+            0.0,
+            -4.5
+          ],
+          [
+            5.0,
+            7.599999904632568,
+            4.5
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "7939b6328770e1e4b7459abf7be203fbabeab10a7cfeb0ee37343837cd0056ba",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_tudor_cottage_albedo.png",
+        "normal": "game/assets/v2/buildings/house_tudor_cottage_normal.png",
+        "orm": "game/assets/v2/buildings/house_tudor_cottage_orm.png",
+        "emissive": "game/assets/v2/buildings/house_tudor_cottage_emissive.png"
+      },
+      "metadata": {
+        "style": "tudor_cottage",
+        "palette": "primary",
+        "footprint_m": [
+          10,
+          9
+        ],
+        "body_wall_height_m": 3.95,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "Steep intersecting gables, dark half timber, arched plank door",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_tudor_cottage_lod1.glb",
+        "sha256": "eb29677f17ef0c95c15f54a89347c75560f7de6f104ba04a47a2339a9d307ef1",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -5.5,
+            0.0,
+            -7.900000095367432
+          ],
+          [
+            5.5,
+            8.270000457763672,
+            5.0
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_tudor_cottage_alt",
+      "path": "game/assets/v2/buildings/house_tudor_cottage_alt.glb",
+      "sha256": "9390c99b7a3d3b7c0ba7b08335f72d9405c278e7b9fcf80841b1bf1e13f313d3",
+      "triangles": 8105,
+      "style": "tudor_cottage",
+      "palette": "alternate",
+      "body_footprint_m": [
+        10,
+        9
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -5.527474403381348,
+          0.0,
+          -7.900000095367432
+        ],
+        [
+          5.527474403381348,
+          8.270000457763672,
+          5.055000305175781
+        ]
+      ],
+      "lot_clearance_size_m": [
+        11.054948806762695,
+        12.955000400543213
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -4.900000095367432
+        ],
+        "light": [
+          0.8799999952316284,
+          2.7200000286102295,
+          -4.949999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -5.800000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -7.900000095367432
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -1.7999999523162842,
+            0.15000000596046448,
+            -7.900000095367432
+          ],
+          [
+            1.7999999523162842,
+            0.44999998807907104,
+            -4.5
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -5.0,
+            3.8299999237060547,
+            -5.050000190734863
+          ],
+          [
+            5.0,
+            8.270000457763672,
+            4.5
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -5.0,
+            0.0,
+            -4.5
+          ],
+          [
+            5.0,
+            7.599999904632568,
+            4.5
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "7939b6328770e1e4b7459abf7be203fbabeab10a7cfeb0ee37343837cd0056ba",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_tudor_cottage_alt_albedo.png",
+        "normal": "game/assets/v2/buildings/house_tudor_cottage_alt_normal.png",
+        "orm": "game/assets/v2/buildings/house_tudor_cottage_alt_orm.png",
+        "emissive": "game/assets/v2/buildings/house_tudor_cottage_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "tudor_cottage",
+        "palette": "alternate",
+        "footprint_m": [
+          10,
+          9
+        ],
+        "body_wall_height_m": 3.95,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "Steep intersecting gables, dark half timber, arched plank door",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_tudor_cottage_alt_lod1.glb",
+        "sha256": "24137cd579e0883c439e23b42af911add146d1b256356d073fe91dcfdd1f4918",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -5.5,
+            0.0,
+            -7.900000095367432
+          ],
+          [
+            5.5,
+            8.270000457763672,
+            5.0
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_colonial",
+      "path": "game/assets/v2/buildings/house_colonial.glb",
+      "sha256": "11f12056ba57cb4f37c2b8ceb8eff60e695ccde8c854848b3d4ba6a19076024c",
+      "triangles": 23868,
+      "style": "colonial",
+      "palette": "primary",
+      "body_footprint_m": [
+        12,
+        10
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -6.555000305175781,
+          0.0,
+          -8.399999618530273
+        ],
+        [
+          9.399999618530273,
+          9.670000076293945,
+          5.518867015838623
+        ]
+      ],
+      "lot_clearance_size_m": [
+        15.954999923706055,
+        13.918866634368896
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -5.400000095367432
+        ],
+        "light": [
+          0.8799999952316284,
+          2.7200000286102295,
+          -5.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -6.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -8.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -1.7999999523162842,
+            0.15000000596046448,
+            -8.399999618530273
+          ],
+          [
+            9.399999618530273,
+            0.44999998807907104,
+            2.5
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -6.0,
+            3.0199999809265137,
+            -7.5
+          ],
+          [
+            8.5,
+            9.670000076293945,
+            5.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -6.0,
+            0.0,
+            -5.0
+          ],
+          [
+            6.0,
+            8.850000381469727,
+            5.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "4c6906370fc71b8a3e3bcc53b8ccdad670ed3b8eff3a58e853342a5587c3fd9e",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_colonial_albedo.png",
+        "normal": "game/assets/v2/buildings/house_colonial_normal.png",
+        "orm": "game/assets/v2/buildings/house_colonial_orm.png",
+        "emissive": "game/assets/v2/buildings/house_colonial_emissive.png"
+      },
+      "metadata": {
+        "style": "colonial",
+        "palette": "primary",
+        "footprint_m": [
+          12,
+          10
+        ],
+        "body_wall_height_m": 7.05,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "Symmetrical five-bay facade, brick first floor, side-gabled roof and side porch",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_colonial_lod1.glb",
+        "sha256": "1d0e96bdb3faa82961d76e2376f04d54aa50cb6dcc0064c35dfa2ed0b84b389e",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -6.5,
+            0.0,
+            -8.399999618530273
+          ],
+          [
+            9.399999618530273,
+            9.670000076293945,
+            5.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_colonial_alt",
+      "path": "game/assets/v2/buildings/house_colonial_alt.glb",
+      "sha256": "3639bcda39bce4be77574fcc420b83976ebb096a3afe391478c19d10c6cce0d4",
+      "triangles": 23868,
+      "style": "colonial",
+      "palette": "alternate",
+      "body_footprint_m": [
+        12,
+        10
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -6.555000305175781,
+          0.0,
+          -8.399999618530273
+        ],
+        [
+          9.399999618530273,
+          9.670000076293945,
+          5.518867015838623
+        ]
+      ],
+      "lot_clearance_size_m": [
+        15.954999923706055,
+        13.918866634368896
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -5.400000095367432
+        ],
+        "light": [
+          0.8799999952316284,
+          2.7200000286102295,
+          -5.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -6.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -8.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -1.7999999523162842,
+            0.15000000596046448,
+            -8.399999618530273
+          ],
+          [
+            9.399999618530273,
+            0.44999998807907104,
+            2.5
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -6.0,
+            3.0199999809265137,
+            -7.5
+          ],
+          [
+            8.5,
+            9.670000076293945,
+            5.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -6.0,
+            0.0,
+            -5.0
+          ],
+          [
+            6.0,
+            8.850000381469727,
+            5.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "4c6906370fc71b8a3e3bcc53b8ccdad670ed3b8eff3a58e853342a5587c3fd9e",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_colonial_alt_albedo.png",
+        "normal": "game/assets/v2/buildings/house_colonial_alt_normal.png",
+        "orm": "game/assets/v2/buildings/house_colonial_alt_orm.png",
+        "emissive": "game/assets/v2/buildings/house_colonial_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "colonial",
+        "palette": "alternate",
+        "footprint_m": [
+          12,
+          10
+        ],
+        "body_wall_height_m": 7.05,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "Symmetrical five-bay facade, brick first floor, side-gabled roof and side porch",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_colonial_alt_lod1.glb",
+        "sha256": "35af55da381917a64c726dfc0c9fde72da890c545447df9dd99f3801045bf1e6",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -6.5,
+            0.0,
+            -8.399999618530273
+          ],
+          [
+            9.399999618530273,
+            9.670000076293945,
+            5.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_cape_cod",
+      "path": "game/assets/v2/buildings/house_cape_cod.glb",
+      "sha256": "e0986acd0d5d48771a59f6e390fe185da022090abd4a353f2dd90021c4b4b7e8",
+      "triangles": 12560,
+      "style": "cape_cod",
+      "palette": "primary",
+      "body_footprint_m": [
+        10,
+        8
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -5.555000305175781,
+          0.0,
+          -7.400000095367432
+        ],
+        [
+          5.555000305175781,
+          7.269999980926514,
+          4.527329444885254
+        ]
+      ],
+      "lot_clearance_size_m": [
+        11.110000610351562,
+        11.927329540252686
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -4.400000095367432
+        ],
+        "light": [
+          0.8799999952316284,
+          2.7200000286102295,
+          -4.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -5.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -7.400000095367432
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -1.7999999523162842,
+            0.15000000596046448,
+            -7.400000095367432
+          ],
+          [
+            1.7999999523162842,
+            0.44999998807907104,
+            -4.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -5.0,
+            3.869999885559082,
+            -4.0
+          ],
+          [
+            5.0,
+            7.269999980926514,
+            4.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -5.0,
+            0.0,
+            -4.0
+          ],
+          [
+            5.0,
+            5.550000190734863,
+            4.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "01157c861036a5c4ebd0dd3f2f708a0fb7127dec11567cfd8112aec22c425718",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_cape_cod_albedo.png",
+        "normal": "game/assets/v2/buildings/house_cape_cod_normal.png",
+        "orm": "game/assets/v2/buildings/house_cape_cod_orm.png",
+        "emissive": "game/assets/v2/buildings/house_cape_cod_emissive.png"
+      },
+      "metadata": {
+        "style": "cape_cod",
+        "palette": "primary",
+        "footprint_m": [
+          10,
+          8
+        ],
+        "body_wall_height_m": 3.75,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "Compact side-gabled one-and-a-half storey house, twin dormers",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_cape_cod_lod1.glb",
+        "sha256": "986541c1a02416dc489c904cb89de3d13e0cfd7e9ee3683dee63d23830dbf976",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -5.5,
+            0.0,
+            -7.400000095367432
+          ],
+          [
+            5.5,
+            7.269999980926514,
+            4.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_cape_cod_alt",
+      "path": "game/assets/v2/buildings/house_cape_cod_alt.glb",
+      "sha256": "d6dc1dcfe82a63ef6c1920d26fd00167dacb0d2165220e232571c05e2433a8fd",
+      "triangles": 12560,
+      "style": "cape_cod",
+      "palette": "alternate",
+      "body_footprint_m": [
+        10,
+        8
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -5.555000305175781,
+          0.0,
+          -7.400000095367432
+        ],
+        [
+          5.555000305175781,
+          7.269999980926514,
+          4.527329444885254
+        ]
+      ],
+      "lot_clearance_size_m": [
+        11.110000610351562,
+        11.927329540252686
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -4.400000095367432
+        ],
+        "light": [
+          0.8799999952316284,
+          2.7200000286102295,
+          -4.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -5.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -7.400000095367432
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -1.7999999523162842,
+            0.15000000596046448,
+            -7.400000095367432
+          ],
+          [
+            1.7999999523162842,
+            0.44999998807907104,
+            -4.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -5.0,
+            3.869999885559082,
+            -4.0
+          ],
+          [
+            5.0,
+            7.269999980926514,
+            4.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -5.0,
+            0.0,
+            -4.0
+          ],
+          [
+            5.0,
+            5.550000190734863,
+            4.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "01157c861036a5c4ebd0dd3f2f708a0fb7127dec11567cfd8112aec22c425718",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_cape_cod_alt_albedo.png",
+        "normal": "game/assets/v2/buildings/house_cape_cod_alt_normal.png",
+        "orm": "game/assets/v2/buildings/house_cape_cod_alt_orm.png",
+        "emissive": "game/assets/v2/buildings/house_cape_cod_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "cape_cod",
+        "palette": "alternate",
+        "footprint_m": [
+          10,
+          8
+        ],
+        "body_wall_height_m": 3.75,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "Compact side-gabled one-and-a-half storey house, twin dormers",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_cape_cod_alt_lod1.glb",
+        "sha256": "8bf6d28fc1ce1d904b82e0343c4f358082e9fe7eedfa72d0b4eb63c16a9ad401",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -5.5,
+            0.0,
+            -7.400000095367432
+          ],
+          [
+            5.5,
+            7.269999980926514,
+            4.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_split_level",
+      "path": "game/assets/v2/buildings/house_split_level.glb",
+      "sha256": "03f74ffc4e744a2ff7c4d8c68a3f19ea4047df9faee6639e5a2eb80d49368986",
+      "triangles": 14138,
+      "style": "split_level",
+      "palette": "primary",
+      "body_footprint_m": [
+        16,
+        10
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -8.555000305175781,
+          0.0,
+          -8.399999618530273
+        ],
+        [
+          8.555000305175781,
+          6.787499904632568,
+          5.50951623916626
+        ]
+      ],
+      "lot_clearance_size_m": [
+        17.110000610351562,
+        13.909515857696533
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -5.400000095367432
+        ],
+        "light": [
+          0.8799999952316284,
+          2.7200000286102295,
+          -5.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -6.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -8.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -1.7999999523162842,
+            0.15000000596046448,
+            -8.399999618530273
+          ],
+          [
+            1.7999999523162842,
+            0.44999998807907104,
+            -5.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -8.0,
+            3.0199999809265137,
+            -7.5
+          ],
+          [
+            8.0,
+            6.420000076293945,
+            5.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -8.0,
+            0.0,
+            -5.0
+          ],
+          [
+            8.0,
+            6.650000095367432,
+            5.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "21b59b7a7bb669e3e8e0f53f429c8dd064e984240eacb025fd9c09525e8ce429",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_split_level_albedo.png",
+        "normal": "game/assets/v2/buildings/house_split_level_normal.png",
+        "orm": "game/assets/v2/buildings/house_split_level_orm.png",
+        "emissive": "game/assets/v2/buildings/house_split_level_emissive.png"
+      },
+      "metadata": {
+        "style": "split_level",
+        "palette": "primary",
+        "footprint_m": [
+          16,
+          10
+        ],
+        "body_wall_height_m": 3.85,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "Offset floor heights, broad low roof, brick lower storey and picture window",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_split_level_lod1.glb",
+        "sha256": "6527335c43a6ea3837607dafeae7aa07bcac7e0ae81d44242d9178cc89294523",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -8.5,
+            0.0,
+            -8.399999618530273
+          ],
+          [
+            8.5,
+            6.787499904632568,
+            5.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_split_level_alt",
+      "path": "game/assets/v2/buildings/house_split_level_alt.glb",
+      "sha256": "cc162735e646bc1a191eb1eaedeb595e62f88d63956773c12499ff10d1d338c5",
+      "triangles": 14138,
+      "style": "split_level",
+      "palette": "alternate",
+      "body_footprint_m": [
+        16,
+        10
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -8.555000305175781,
+          0.0,
+          -8.399999618530273
+        ],
+        [
+          8.555000305175781,
+          6.787499904632568,
+          5.50951623916626
+        ]
+      ],
+      "lot_clearance_size_m": [
+        17.110000610351562,
+        13.909515857696533
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -5.400000095367432
+        ],
+        "light": [
+          0.8799999952316284,
+          2.7200000286102295,
+          -5.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -6.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -8.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -1.7999999523162842,
+            0.15000000596046448,
+            -8.399999618530273
+          ],
+          [
+            1.7999999523162842,
+            0.44999998807907104,
+            -5.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -8.0,
+            3.0199999809265137,
+            -7.5
+          ],
+          [
+            8.0,
+            6.420000076293945,
+            5.0
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -8.0,
+            0.0,
+            -5.0
+          ],
+          [
+            8.0,
+            6.650000095367432,
+            5.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "21b59b7a7bb669e3e8e0f53f429c8dd064e984240eacb025fd9c09525e8ce429",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_split_level_alt_albedo.png",
+        "normal": "game/assets/v2/buildings/house_split_level_alt_normal.png",
+        "orm": "game/assets/v2/buildings/house_split_level_alt_orm.png",
+        "emissive": "game/assets/v2/buildings/house_split_level_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "split_level",
+        "palette": "alternate",
+        "footprint_m": [
+          16,
+          10
+        ],
+        "body_wall_height_m": 3.85,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "Offset floor heights, broad low roof, brick lower storey and picture window",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_split_level_alt_lod1.glb",
+        "sha256": "0f68ebda91a580f726ca68ee7e76471d105648318889a0ed66ced5630c513cf4",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -8.5,
+            0.0,
+            -8.399999618530273
+          ],
+          [
+            8.5,
+            6.787499904632568,
+            5.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_mill_cottage",
+      "path": "game/assets/v2/buildings/house_mill_cottage.glb",
+      "sha256": "66f48c08ea96b11c3859e4b348642b059894efefe5403c69bd46a0d4076313bf",
+      "triangles": 7710,
+      "style": "mill_cottage",
+      "palette": "primary",
+      "body_footprint_m": [
+        8,
+        8
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -4.593895435333252,
+          0.0,
+          -7.400000095367432
+        ],
+        [
+          4.593895435333252,
+          5.6875,
+          4.577760219573975
+        ]
+      ],
+      "lot_clearance_size_m": [
+        9.187790870666504,
+        11.977760314941406
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -4.400000095367432
+        ],
+        "light": [
+          0.8799999952316284,
+          2.7200000286102295,
+          -4.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -5.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -7.400000095367432
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -4.0,
+            0.15000000596046448,
+            -7.400000095367432
+          ],
+          [
+            4.0,
+            0.44999998807907104,
+            -4.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -4.550000190734863,
+            3.0199999809265137,
+            -6.5
+          ],
+          [
+            4.550000190734863,
+            5.519999980926514,
+            4.550000190734863
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -4.0,
+            0.0,
+            -4.0
+          ],
+          [
+            4.0,
+            5.550000190734863,
+            4.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "ff7d212ee9f6da63a15946c84644a9b9ec571994f97eff6ef747991b12ac5d6c",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_mill_cottage_albedo.png",
+        "normal": "game/assets/v2/buildings/house_mill_cottage_normal.png",
+        "orm": "game/assets/v2/buildings/house_mill_cottage_orm.png",
+        "emissive": "game/assets/v2/buildings/house_mill_cottage_emissive.png"
+      },
+      "metadata": {
+        "style": "mill_cottage",
+        "palette": "primary",
+        "footprint_m": [
+          8,
+          8
+        ],
+        "body_wall_height_m": 3.75,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "Modest hip-roof single-storey mill cottage with deep full porch",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_mill_cottage_lod1.glb",
+        "sha256": "2c57bbd362f7a0a7b03ad8a04e1583e52c8f7260855ffb1021710751c59d17d5",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -4.594845771789551,
+            0.0,
+            -7.400000095367432
+          ],
+          [
+            4.594844341278076,
+            5.6875,
+            4.576965808868408
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_mill_cottage_alt",
+      "path": "game/assets/v2/buildings/house_mill_cottage_alt.glb",
+      "sha256": "aa14f2160b5b6071a71fafce893259cbef14649b588be5fb95816d9e768faf77",
+      "triangles": 7710,
+      "style": "mill_cottage",
+      "palette": "alternate",
+      "body_footprint_m": [
+        8,
+        8
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -4.593895435333252,
+          0.0,
+          -7.400000095367432
+        ],
+        [
+          4.593895435333252,
+          5.6875,
+          4.577760219573975
+        ]
+      ],
+      "lot_clearance_size_m": [
+        9.187790870666504,
+        11.977760314941406
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -4.400000095367432
+        ],
+        "light": [
+          0.8799999952316284,
+          2.7200000286102295,
+          -4.449999809265137
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -5.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -7.400000095367432
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -4.0,
+            0.15000000596046448,
+            -7.400000095367432
+          ],
+          [
+            4.0,
+            0.44999998807907104,
+            -4.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -4.550000190734863,
+            3.0199999809265137,
+            -6.5
+          ],
+          [
+            4.550000190734863,
+            5.519999980926514,
+            4.550000190734863
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -4.0,
+            0.0,
+            -4.0
+          ],
+          [
+            4.0,
+            5.550000190734863,
+            4.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "ff7d212ee9f6da63a15946c84644a9b9ec571994f97eff6ef747991b12ac5d6c",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_mill_cottage_alt_albedo.png",
+        "normal": "game/assets/v2/buildings/house_mill_cottage_alt_normal.png",
+        "orm": "game/assets/v2/buildings/house_mill_cottage_alt_orm.png",
+        "emissive": "game/assets/v2/buildings/house_mill_cottage_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "mill_cottage",
+        "palette": "alternate",
+        "footprint_m": [
+          8,
+          8
+        ],
+        "body_wall_height_m": 3.75,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "Modest hip-roof single-storey mill cottage with deep full porch",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_mill_cottage_alt_lod1.glb",
+        "sha256": "fd7dfe20611bc40f7aa87a7da26e8f44d3aeff8e3df92047f61885174e8fa33b",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -4.594845771789551,
+            0.0,
+            -7.400000095367432
+          ],
+          [
+            4.594844341278076,
+            5.6875,
+            4.576965808868408
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_mill_duplex",
+      "path": "game/assets/v2/buildings/house_mill_duplex.glb",
+      "sha256": "0463c3b3e14ccde85bac4a6d3568d0bd9ffb8bbaee49fd1095a1382a31960556",
+      "triangles": 9896,
+      "style": "mill_duplex",
+      "palette": "primary",
+      "body_footprint_m": [
+        12,
+        8
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -6.589205741882324,
+          0.0,
+          -7.400000095367432
+        ],
+        [
+          6.589205741882324,
+          5.6875,
+          4.582610130310059
+        ]
+      ],
+      "lot_clearance_size_m": [
+        13.178411483764648,
+        11.98261022567749
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          -3,
+          0.44999998807907104,
+          -4.400000095367432
+        ],
+        "entrance_2": [
+          3,
+          0.44999998807907104,
+          -4.400000095367432
+        ],
+        "light": [
+          -2.119999885559082,
+          2.7200000286102295,
+          -4.449999809265137
+        ],
+        "light_2": [
+          3.880000114440918,
+          2.7200000286102295,
+          -4.449999809265137
+        ],
+        "porch": [
+          -3,
+          0.44999998807907104,
+          -5.300000190734863
+        ],
+        "porch_2": [
+          3,
+          0.44999998807907104,
+          -5.300000190734863
+        ],
+        "stairs_entry": [
+          -3,
+          0,
+          -7.400000095367432
+        ],
+        "stairs_entry_2": [
+          3,
+          0,
+          -7.400000095367432
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -6.0,
+            0.15000000596046448,
+            -7.400000095367432
+          ],
+          [
+            6.0,
+            0.44999998807907104,
+            -4.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -6.550000190734863,
+            3.0199999809265137,
+            -6.5
+          ],
+          [
+            6.550000190734863,
+            5.519999980926514,
+            4.550000190734863
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -6.0,
+            0.0,
+            -4.0
+          ],
+          [
+            6.0,
+            5.550000190734863,
+            4.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "0f9576f07a93f8bc6d2a7557492033c2b3c4d874c3deffa783df14aedb3976f7",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_mill_duplex_albedo.png",
+        "normal": "game/assets/v2/buildings/house_mill_duplex_normal.png",
+        "orm": "game/assets/v2/buildings/house_mill_duplex_orm.png",
+        "emissive": "game/assets/v2/buildings/house_mill_duplex_emissive.png"
+      },
+      "metadata": {
+        "style": "mill_duplex",
+        "palette": "primary",
+        "footprint_m": [
+          12,
+          8
+        ],
+        "body_wall_height_m": 3.75,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          -3,
+          3
+        ],
+        "features": "Hip-roof mill duplex with paired independent entrances and stairs",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_mill_duplex_lod1.glb",
+        "sha256": "673f0dd566e18ffa19d9a65fcf9444729a5f8a58c9865e11f4d4cfcc2fb30e1e",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -6.5843024253845215,
+            0.0,
+            -7.400000095367432
+          ],
+          [
+            6.5843024253845215,
+            5.6875,
+            4.581679344177246
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_mill_duplex_alt",
+      "path": "game/assets/v2/buildings/house_mill_duplex_alt.glb",
+      "sha256": "181f13f44578b4987f0aee3136e0414801af4e0dc9f109f54fbf0afb1097d681",
+      "triangles": 9896,
+      "style": "mill_duplex",
+      "palette": "alternate",
+      "body_footprint_m": [
+        12,
+        8
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -6.589205741882324,
+          0.0,
+          -7.400000095367432
+        ],
+        [
+          6.589205741882324,
+          5.6875,
+          4.582610130310059
+        ]
+      ],
+      "lot_clearance_size_m": [
+        13.178411483764648,
+        11.98261022567749
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          -3,
+          0.44999998807907104,
+          -4.400000095367432
+        ],
+        "entrance_2": [
+          3,
+          0.44999998807907104,
+          -4.400000095367432
+        ],
+        "light": [
+          -2.119999885559082,
+          2.7200000286102295,
+          -4.449999809265137
+        ],
+        "light_2": [
+          3.880000114440918,
+          2.7200000286102295,
+          -4.449999809265137
+        ],
+        "porch": [
+          -3,
+          0.44999998807907104,
+          -5.300000190734863
+        ],
+        "porch_2": [
+          3,
+          0.44999998807907104,
+          -5.300000190734863
+        ],
+        "stairs_entry": [
+          -3,
+          0,
+          -7.400000095367432
+        ],
+        "stairs_entry_2": [
+          3,
+          0,
+          -7.400000095367432
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -6.0,
+            0.15000000596046448,
+            -7.400000095367432
+          ],
+          [
+            6.0,
+            0.44999998807907104,
+            -4.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -6.550000190734863,
+            3.0199999809265137,
+            -6.5
+          ],
+          [
+            6.550000190734863,
+            5.519999980926514,
+            4.550000190734863
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -6.0,
+            0.0,
+            -4.0
+          ],
+          [
+            6.0,
+            5.550000190734863,
+            4.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "0f9576f07a93f8bc6d2a7557492033c2b3c4d874c3deffa783df14aedb3976f7",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_mill_duplex_alt_albedo.png",
+        "normal": "game/assets/v2/buildings/house_mill_duplex_alt_normal.png",
+        "orm": "game/assets/v2/buildings/house_mill_duplex_alt_orm.png",
+        "emissive": "game/assets/v2/buildings/house_mill_duplex_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "mill_duplex",
+        "palette": "alternate",
+        "footprint_m": [
+          12,
+          8
+        ],
+        "body_wall_height_m": 3.75,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          -3,
+          3
+        ],
+        "features": "Hip-roof mill duplex with paired independent entrances and stairs",
+        "collision": "Closed body/roof, upward porch and step walking surfaces; exterior only. Decorative posts/rails excluded.",
+        "emission": "Warm window panes and porch fixtures, light empty per entrance.",
+        "double_sided": true,
+        "neighborhood_group": 1
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_mill_duplex_alt_lod1.glb",
+        "sha256": "f7cfd9d74c05137d30a757910e26ee20cf4e427e79419a913667ec72f637b5f8",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -6.5843024253845215,
+            0.0,
+            -7.400000095367432
+          ],
+          [
+            6.5843024253845215,
+            5.6875,
+            4.581679344177246
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_brick_ranch_stone",
+      "path": "game/assets/v2/buildings/house_brick_ranch_stone.glb",
+      "sha256": "259d12dfc5e47a106d4ec7d3c9a11411b067d80d2134e1721dfa1c734a01fe1b",
+      "triangles": 10700,
+      "style": "brick_ranch_stone",
+      "palette": "primary",
+      "body_footprint_m": [
+        20,
+        10
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -10.25,
+          0.0,
+          -8.399999618530273
+        ],
+        [
+          10.588445663452148,
+          6.519999980926514,
+          5.58070707321167
+        ]
+      ],
+      "lot_clearance_size_m": [
+        20.83844566345215,
+        13.980706691741943
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -5.449999809265137
+        ],
+        "light": [
+          0.8999999761581421,
+          2.75,
+          -5.5
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -6.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -8.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -1.7999999523162842,
+            0.15000000596046448,
+            -8.399999618530273
+          ],
+          [
+            1.7999999523162842,
+            0.44999998807907104,
+            -5.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -10.25,
+            3.0199999809265137,
+            -7.5
+          ],
+          [
+            10.550000190734863,
+            5.369999885559082,
+            5.550000190734863
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -9.680000305175781,
+            0.0,
+            -5.0
+          ],
+          [
+            10.0,
+            6.349999904632568,
+            5.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "9b2529fa5369b5da325e70c37374b696b2489a513c6df20d8b1c1a5fdbfa34f2",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_brick_ranch_stone_albedo.png",
+        "normal": "game/assets/v2/buildings/house_brick_ranch_stone_normal.png",
+        "orm": "game/assets/v2/buildings/house_brick_ranch_stone_orm.png",
+        "emissive": "game/assets/v2/buildings/house_brick_ranch_stone_emissive.png"
+      },
+      "metadata": {
+        "style": "brick_ranch_stone",
+        "palette": "primary",
+        "footprint_m": [
+          20,
+          10
+        ],
+        "body_wall_height_m": 3.75,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "1950s low hipped brick ranch, fieldstone entry/chimney accents, open six-metre carport",
+        "collision": "Closed exterior shell and roof; carport columns included but bay open; upward supported porch/step surfaces. No interior.",
+        "double_sided": true,
+        "neighborhood_group": 7
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_brick_ranch_stone_lod1.glb",
+        "sha256": "6b7d24c1fa91bb9de54e252dceb623fdfd677e12a5e0a489abbf7bcc61bcb1b2",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -10.25,
+            0.0,
+            -8.399999618530273
+          ],
+          [
+            10.592939376831055,
+            6.519999980926514,
+            5.579827785491943
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_brick_ranch_stone_alt",
+      "path": "game/assets/v2/buildings/house_brick_ranch_stone_alt.glb",
+      "sha256": "f3033cecf589b689660f0334ca1451e188c8cb87caf232828e30418e03d514c9",
+      "triangles": 10700,
+      "style": "brick_ranch_stone",
+      "palette": "alternate",
+      "body_footprint_m": [
+        20,
+        10
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -10.25,
+          0.0,
+          -8.399999618530273
+        ],
+        [
+          10.588445663452148,
+          6.519999980926514,
+          5.58070707321167
+        ]
+      ],
+      "lot_clearance_size_m": [
+        20.83844566345215,
+        13.980706691741943
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.44999998807907104,
+          -5.449999809265137
+        ],
+        "light": [
+          0.8999999761581421,
+          2.75,
+          -5.5
+        ],
+        "porch": [
+          0,
+          0.44999998807907104,
+          -6.300000190734863
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -8.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -1.7999999523162842,
+            0.15000000596046448,
+            -8.399999618530273
+          ],
+          [
+            1.7999999523162842,
+            0.44999998807907104,
+            -5.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -10.25,
+            3.0199999809265137,
+            -7.5
+          ],
+          [
+            10.550000190734863,
+            5.369999885559082,
+            5.550000190734863
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -9.680000305175781,
+            0.0,
+            -5.0
+          ],
+          [
+            10.0,
+            6.349999904632568,
+            5.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "9b2529fa5369b5da325e70c37374b696b2489a513c6df20d8b1c1a5fdbfa34f2",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_brick_ranch_stone_alt_albedo.png",
+        "normal": "game/assets/v2/buildings/house_brick_ranch_stone_alt_normal.png",
+        "orm": "game/assets/v2/buildings/house_brick_ranch_stone_alt_orm.png",
+        "emissive": "game/assets/v2/buildings/house_brick_ranch_stone_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "brick_ranch_stone",
+        "palette": "alternate",
+        "footprint_m": [
+          20,
+          10
+        ],
+        "body_wall_height_m": 3.75,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          0
+        ],
+        "features": "1950s low hipped brick ranch, fieldstone entry/chimney accents, open six-metre carport",
+        "collision": "Closed exterior shell and roof; carport columns included but bay open; upward supported porch/step surfaces. No interior.",
+        "double_sided": true,
+        "neighborhood_group": 7
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_brick_ranch_stone_alt_lod1.glb",
+        "sha256": "cb320b58791eafbec9c0eb6d5e1b692acb3eaacc5e2a0320a68c12570f32090f",
+        "triangles": 2000,
+        "visual_bounds_godot_m": [
+          [
+            -10.25,
+            0.0,
+            -8.399999618530273
+          ],
+          [
+            10.592939376831055,
+            6.519999980926514,
+            5.579827785491943
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_contemporary_1970s",
+      "path": "game/assets/v2/buildings/house_contemporary_1970s.glb",
+      "sha256": "a97e6cffa2d47451ca27d11999c3651448abfe52ae73b43cbadf1908a803f679",
+      "triangles": 5566,
+      "style": "contemporary_1970s",
+      "palette": "primary",
+      "body_footprint_m": [
+        16,
+        12
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -8.600000381469727,
+          0.0,
+          -9.399999618530273
+        ],
+        [
+          8.600000381469727,
+          6.4375,
+          6.684999942779541
+        ]
+      ],
+      "lot_clearance_size_m": [
+        17.200000762939453,
+        16.084999561309814
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          -3,
+          0.44999998807907104,
+          -6.449999809265137
+        ],
+        "light": [
+          -2.0999999046325684,
+          2.75,
+          -6.5
+        ],
+        "porch": [
+          -3,
+          0.44999998807907104,
+          -7.300000190734863
+        ],
+        "stairs_entry": [
+          -3,
+          0,
+          -9.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -4.800000190734863,
+            0.15000000596046448,
+            -9.399999618530273
+          ],
+          [
+            -1.2000000476837158,
+            0.44999998807907104,
+            -6.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -8.600000381469727,
+            3.0199999809265137,
+            -8.5
+          ],
+          [
+            8.600000381469727,
+            5.489999771118164,
+            6.599999904632568
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -8.0,
+            0.0,
+            -6.0
+          ],
+          [
+            8.0,
+            6.300000190734863,
+            6.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "20170cbc073888ef038dc4df412b6dc4b11fb576261f5eb19cab11a678865663",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_contemporary_1970s_albedo.png",
+        "normal": "game/assets/v2/buildings/house_contemporary_1970s_normal.png",
+        "orm": "game/assets/v2/buildings/house_contemporary_1970s_orm.png",
+        "emissive": "game/assets/v2/buildings/house_contemporary_1970s_emissive.png"
+      },
+      "metadata": {
+        "style": "contemporary_1970s",
+        "palette": "primary",
+        "footprint_m": [
+          16,
+          12
+        ],
+        "body_wall_height_m": 4.05,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          -3
+        ],
+        "features": "1970s vertical wood siding, low shed roof, wide glazing and rear clerestory; wooded lot supplied by engine",
+        "collision": "Closed exterior shell and roof; carport columns included but bay open; upward supported porch/step surfaces. No interior.",
+        "double_sided": true,
+        "neighborhood_group": 7
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_contemporary_1970s_lod1.glb",
+        "sha256": "0788f54295e01aeeadc80260699dc0d22fe68f2a6d3156807723b073480a7e3e",
+        "triangles": 1999,
+        "visual_bounds_godot_m": [
+          [
+            -8.600000381469727,
+            0.0,
+            -9.399999618530273
+          ],
+          [
+            8.600000381469727,
+            6.4375,
+            6.684999942779541
+          ]
+        ]
+      }
+    },
+    {
+      "name": "house_contemporary_1970s_alt",
+      "path": "game/assets/v2/buildings/house_contemporary_1970s_alt.glb",
+      "sha256": "17fa559c2787ba7ac3da19c7460a35e9d1c8580f54e4515137e2048f411cf053",
+      "triangles": 5566,
+      "style": "contemporary_1970s",
+      "palette": "alternate",
+      "body_footprint_m": [
+        16,
+        12
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -8.600000381469727,
+          0.0,
+          -9.399999618530273
+        ],
+        [
+          8.600000381469727,
+          6.4375,
+          6.684999942779541
+        ]
+      ],
+      "lot_clearance_size_m": [
+        17.200000762939453,
+        16.084999561309814
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          -3,
+          0.44999998807907104,
+          -6.449999809265137
+        ],
+        "light": [
+          -2.0999999046325684,
+          2.75,
+          -6.5
+        ],
+        "porch": [
+          -3,
+          0.44999998807907104,
+          -7.300000190734863
+        ],
+        "stairs_entry": [
+          -3,
+          0,
+          -9.399999618530273
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "porch-colonly": [
+          [
+            -4.800000190734863,
+            0.15000000596046448,
+            -9.399999618530273
+          ],
+          [
+            -1.2000000476837158,
+            0.44999998807907104,
+            -6.0
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -8.600000381469727,
+            3.0199999809265137,
+            -8.5
+          ],
+          [
+            8.600000381469727,
+            5.489999771118164,
+            6.599999904632568
+          ]
+        ],
+        "shell-colonly": [
+          [
+            -8.0,
+            0.0,
+            -6.0
+          ],
+          [
+            8.0,
+            6.300000190734863,
+            6.0
+          ]
+        ]
+      },
+      "geometry_binary_sha256": "20170cbc073888ef038dc4df412b6dc4b11fb576261f5eb19cab11a678865663",
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_contemporary_1970s_alt_albedo.png",
+        "normal": "game/assets/v2/buildings/house_contemporary_1970s_alt_normal.png",
+        "orm": "game/assets/v2/buildings/house_contemporary_1970s_alt_orm.png",
+        "emissive": "game/assets/v2/buildings/house_contemporary_1970s_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "contemporary_1970s",
+        "palette": "alternate",
+        "footprint_m": [
+          16,
+          12
+        ],
+        "body_wall_height_m": 4.05,
+        "entrance_height_m": 0.45,
+        "porch_projection_m": 2.2,
+        "stairs_projection_m": 3.4,
+        "entrance_x_m": [
+          -3
+        ],
+        "features": "1970s vertical wood siding, low shed roof, wide glazing and rear clerestory; wooded lot supplied by engine",
+        "collision": "Closed exterior shell and roof; carport columns included but bay open; upward supported porch/step surfaces. No interior.",
+        "double_sided": true,
+        "neighborhood_group": 7
+      },
+      "lod1": {
+        "path": "game/assets/v2/buildings/house_contemporary_1970s_alt_lod1.glb",
+        "sha256": "0e874314e0d929cf4c0db01a98afc60da343845ed4366eb8381c89a1d86b5318",
+        "triangles": 1999,
+        "visual_bounds_godot_m": [
+          [
+            -8.600000381469727,
+            0.0,
+            -9.399999618530273
+          ],
+          [
+            8.600000381469727,
+            6.4375,
+            6.684999942779541
+          ]
+        ]
+      }
+    }
+  ],
+  "lod1_note": "Static shell simplification; same pivots and marker/collider records. Engine may use LOD0 colliders. Storefront sign and awning geometry/material/UVs remain exact."
+}

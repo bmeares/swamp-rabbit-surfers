@@ -13,12 +13,27 @@ run() {
 }
 g() { (cd game && timeout 300 godot --headless --path . "$@"); }
 run osm python3 tools/osm/osm_to_world.py
+run content python3 tools/check_content.py
 run quit g --quit
 run presets g -s ../tools/check_presets.gd
+run env g -s ../tools/check_env.gd
+run terrain g -s ../tools/check_terrain.gd
 run assets tools/check_assets.sh
 run world g -s ../tools/check_world.gd
 run player g -s ../tools/check_player.gd
+run movement g --fixed-fps 60 -s ../tools/check_movement.gd
+run rider g -s ../tools/check_rider.gd
 run economy g --fixed-fps 60 -s ../tools/check_economy.gd
 run flyball g --fixed-fps 60 -s ../tools/check_flyball.gd
-run multiplayer tools/check_multiplayer.sh
+run map g --fixed-fps 60 -s ../tools/check_map.gd
+run activities g --fixed-fps 60 -s ../tools/check_activities.gd
+run ui g --fixed-fps 60 -s ../tools/check_ui.gd
+run wildlife g --fixed-fps 60 -s ../tools/check_wildlife.gd
+run first_five g --fixed-fps 60 -s ../tools/check_first_five.gd
+run audio g -s ../tools/check_audio.gd
+run interact g -s ../tools/check_interact.gd
+run events g -s ../tools/check_events.gd
+run net tools/check_net.sh
+run weather g -s ../tools/check_weather.gd
+run crowd g --fixed-fps 60 -s ../tools/check_crowd.gd
 echo "ALL PASS"

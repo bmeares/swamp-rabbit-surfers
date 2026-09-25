@@ -1,0 +1,440 @@
+{
+  "schema_version": 1,
+  "atlas": "storefront_signs_atlas.png",
+  "emissive": "storefront_signs_atlas_emissive.png",
+  "size_px": [
+    4096,
+    4096
+  ],
+  "cell_size_px": [
+    1024,
+    512
+  ],
+  "uv_origin": "top-left (glTF/Godot imported UV convention)",
+  "cell_uv_size": [
+    0.25,
+    0.125
+  ],
+  "mesh_default_cells": {
+    "sign": 0,
+    "awning": 24
+  },
+  "selection": "UV_selected = UV_default + selected.uv_offset - default.uv_offset. Use independent uniforms on sign and awning. No scale change; half-texel padding is built into mesh UVs.",
+  "fictional": true,
+  "cells": [
+    {
+      "id": 0,
+      "kind": "sign",
+      "category": "bike",
+      "label": "SWAMP SPOKE",
+      "uv_offset": [
+        0.0,
+        0.0
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 1,
+      "kind": "sign",
+      "category": "bakery",
+      "label": "REEDY BREAD",
+      "uv_offset": [
+        0.25,
+        0.0
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 2,
+      "kind": "sign",
+      "category": "books",
+      "label": "RIVER BOOKS",
+      "uv_offset": [
+        0.5,
+        0.0
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 3,
+      "kind": "sign",
+      "category": "brewery",
+      "label": "RAILSIDE TAP",
+      "uv_offset": [
+        0.75,
+        0.0
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 4,
+      "kind": "sign",
+      "category": "barber",
+      "label": "RABBIT BARBER",
+      "uv_offset": [
+        0.0,
+        0.125
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 5,
+      "kind": "sign",
+      "category": "boutique",
+      "label": "PARK & THREAD",
+      "uv_offset": [
+        0.25,
+        0.125
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 6,
+      "kind": "sign",
+      "category": "ice_cream",
+      "label": "SWEET FALLS",
+      "uv_offset": [
+        0.5,
+        0.125
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 7,
+      "kind": "sign",
+      "category": "pharmacy",
+      "label": "TRAIL PHARMACY",
+      "uv_offset": [
+        0.75,
+        0.125
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 8,
+      "kind": "sign",
+      "category": "records",
+      "label": "REEDY RECORDS",
+      "uv_offset": [
+        0.0,
+        0.25
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 9,
+      "kind": "sign",
+      "category": "outfitter",
+      "label": "SWAMP OUTFITTER",
+      "uv_offset": [
+        0.25,
+        0.25
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 10,
+      "kind": "sign",
+      "category": "coffee",
+      "label": "BUNNY BREW",
+      "uv_offset": [
+        0.5,
+        0.25
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 11,
+      "kind": "sign",
+      "category": "tacos",
+      "label": "TRAIL TACOS",
+      "uv_offset": [
+        0.75,
+        0.25
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 12,
+      "kind": "sign",
+      "category": "pizza",
+      "label": "RIVER SLICE",
+      "uv_offset": [
+        0.0,
+        0.375
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 13,
+      "kind": "sign",
+      "category": "florist",
+      "label": "FALLS FLOWERS",
+      "uv_offset": [
+        0.25,
+        0.375
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 14,
+      "kind": "sign",
+      "category": "gallery",
+      "label": "MILL GALLERY",
+      "uv_offset": [
+        0.5,
+        0.375
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 15,
+      "kind": "sign",
+      "category": "yoga",
+      "label": "REEDY YOGA",
+      "uv_offset": [
+        0.75,
+        0.375
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 16,
+      "kind": "sign",
+      "category": "hardware",
+      "label": "RABBIT HARDWARE",
+      "uv_offset": [
+        0.0,
+        0.5
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 17,
+      "kind": "sign",
+      "category": "jeweler",
+      "label": "PARK JEWELERS",
+      "uv_offset": [
+        0.25,
+        0.5
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 18,
+      "kind": "sign",
+      "category": "thrift",
+      "label": "SECOND SPIN",
+      "uv_offset": [
+        0.5,
+        0.5
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 19,
+      "kind": "sign",
+      "category": "pet",
+      "label": "TRAIL TAILS",
+      "uv_offset": [
+        0.75,
+        0.5
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 20,
+      "kind": "sign",
+      "category": "toy",
+      "label": "RABBIT TOYS",
+      "uv_offset": [
+        0.0,
+        0.625
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 21,
+      "kind": "sign",
+      "category": "bank",
+      "label": "REEDY BANK",
+      "uv_offset": [
+        0.25,
+        0.625
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 22,
+      "kind": "sign",
+      "category": "dentist",
+      "label": "PARK SMILES",
+      "uv_offset": [
+        0.5,
+        0.625
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 23,
+      "kind": "sign",
+      "category": "law",
+      "label": "MILL STREET LAW",
+      "uv_offset": [
+        0.75,
+        0.625
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 24,
+      "kind": "awning",
+      "color": "forest",
+      "uv_offset": [
+        0.0,
+        0.75
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 25,
+      "kind": "awning",
+      "color": "navy",
+      "uv_offset": [
+        0.25,
+        0.75
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 26,
+      "kind": "awning",
+      "color": "wine",
+      "uv_offset": [
+        0.5,
+        0.75
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 27,
+      "kind": "awning",
+      "color": "ochre",
+      "uv_offset": [
+        0.75,
+        0.75
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 28,
+      "kind": "awning",
+      "color": "teal",
+      "uv_offset": [
+        0.0,
+        0.875
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    },
+    {
+      "id": 29,
+      "kind": "awning",
+      "color": "charcoal",
+      "uv_offset": [
+        0.25,
+        0.875
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ]
+    }
+  ]
+}

@@ -1,0 +1,373 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "up": "Y",
+  "front": "-Z",
+  "origin": "main footprint centre at ground",
+  "modules": [
+    {
+      "name": "warehouse_brick_2f",
+      "path": "game/assets/v2/buildings/warehouse_brick_2f.glb",
+      "sha256": "ee66c78d3a31d3d7f4d7945ac8f8acdaee5b9c4b8496a87faeb5e9561eee42bd",
+      "triangles": 15457,
+      "visual_bounds_godot_m": [
+        [
+          -9.280000686645508,
+          0.0,
+          -9.055000305175781
+        ],
+        [
+          9.280000686645508,
+          9.630000114440918,
+          8.319999694824219
+        ]
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          7.900000095367432,
+          0,
+          -8.600000381469727
+        ],
+        "light": [
+          7.900000095367432,
+          3.299999952316284,
+          -8.600000381469727
+        ],
+        "sign": [
+          0,
+          0,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "65514833421def37c6b9cb8c9af418d0def3e349d3cd7986a1cb1e020c82ea69"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "3972032f56006aed15a427139c358a67c03f9d399906b6134edf335bf9195ff9"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "7036995b8caa3051eea63d43887e9053435bc26df62ad1c9997b171a34a6e9fa"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "ee98704499afbbbe0c84ff9a6a4589ce01df824f5006806219ecfaee879f9845"
+        },
+        {
+          "file": "game/assets/v2/buildings/warehouse_ghost_signs_atlas.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "696344a0cd983af6654208341d38ed29dfdccd58f8ad9e9df1c79588ce6c69e0"
+        }
+      ],
+      "metadata": {
+        "footprint_m": [
+          18,
+          16
+        ],
+        "total_floors": 2,
+        "snap_grid_m": 1,
+        "origin": "main footprint centre at ground",
+        "features": "Arched industrial windows, loading shutters/dock, parapet corbels, faded selectable fictional ghost signs",
+        "collision": "Closed exterior shell and dock; no accessible interior",
+        "double_sided": true,
+        "neighborhood_group": 2,
+        "selectable_meshes": {
+          "sign": {
+            "atlas": "warehouse_ghost_signs_atlas.png",
+            "catalog": "warehouse_ghost_signs_atlas.json",
+            "default_cell": 0,
+            "alpha": true
+          }
+        }
+      },
+      "footprint_m": [
+        18,
+        16
+      ],
+      "total_floors": 2,
+      "lod1": {
+        "path": "game/assets/v2/buildings/warehouse_brick_2f_lod1.glb",
+        "sha256": "93f112feb5ff69c444097c1fa394e862b2361b6ed599bf3ff6eacf12ceaf2dae",
+        "triangles": 3000,
+        "visual_bounds_godot_m": [
+          [
+            -9.270000457763672,
+            0.0,
+            -9.055000305175781
+          ],
+          [
+            9.270000457763672,
+            9.630000114440918,
+            8.319999694824219
+          ]
+        ]
+      }
+    },
+    {
+      "name": "warehouse_brick_3f",
+      "path": "game/assets/v2/buildings/warehouse_brick_3f.glb",
+      "sha256": "c33cd37aa94241fc2eedf59fac8f02bd3150cd0b45a9dbdc432d0307a4b9fa2b",
+      "triangles": 21649,
+      "visual_bounds_godot_m": [
+        [
+          -9.280000686645508,
+          0.0,
+          -9.055000305175781
+        ],
+        [
+          9.280000686645508,
+          13.430000305175781,
+          8.319999694824219
+        ]
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          7.900000095367432,
+          0,
+          -8.600000381469727
+        ],
+        "light": [
+          7.900000095367432,
+          3.299999952316284,
+          -8.600000381469727
+        ],
+        "sign": [
+          0,
+          0,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "65514833421def37c6b9cb8c9af418d0def3e349d3cd7986a1cb1e020c82ea69"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "3972032f56006aed15a427139c358a67c03f9d399906b6134edf335bf9195ff9"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "7036995b8caa3051eea63d43887e9053435bc26df62ad1c9997b171a34a6e9fa"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "ee98704499afbbbe0c84ff9a6a4589ce01df824f5006806219ecfaee879f9845"
+        },
+        {
+          "file": "game/assets/v2/buildings/warehouse_ghost_signs_atlas.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "696344a0cd983af6654208341d38ed29dfdccd58f8ad9e9df1c79588ce6c69e0"
+        }
+      ],
+      "metadata": {
+        "footprint_m": [
+          18,
+          16
+        ],
+        "total_floors": 3,
+        "snap_grid_m": 1,
+        "origin": "main footprint centre at ground",
+        "features": "Arched industrial windows, loading shutters/dock, parapet corbels, faded selectable fictional ghost signs",
+        "collision": "Closed exterior shell and dock; no accessible interior",
+        "double_sided": true,
+        "neighborhood_group": 2,
+        "selectable_meshes": {
+          "sign": {
+            "atlas": "warehouse_ghost_signs_atlas.png",
+            "catalog": "warehouse_ghost_signs_atlas.json",
+            "default_cell": 0,
+            "alpha": true
+          }
+        }
+      },
+      "footprint_m": [
+        18,
+        16
+      ],
+      "total_floors": 3,
+      "lod1": {
+        "path": "game/assets/v2/buildings/warehouse_brick_3f_lod1.glb",
+        "sha256": "1374ee8a0d4519fb5c42409bc6c5e702b9dc60f9e806d266e586a184fd976a09",
+        "triangles": 4000,
+        "visual_bounds_godot_m": [
+          [
+            -9.270000457763672,
+            0.0,
+            -9.055000305175781
+          ],
+          [
+            9.270000457763672,
+            13.430000305175781,
+            8.319999694824219
+          ]
+        ]
+      }
+    },
+    {
+      "name": "warehouse_brick_4f",
+      "path": "game/assets/v2/buildings/warehouse_brick_4f.glb",
+      "sha256": "a7526fe96f0ff2f4abf535753c82990f5034c0ea46494b8529783931e7407087",
+      "triangles": 27841,
+      "visual_bounds_godot_m": [
+        [
+          -9.280000686645508,
+          0.0,
+          -9.055000305175781
+        ],
+        [
+          9.280000686645508,
+          17.229999542236328,
+          8.319999694824219
+        ]
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          7.900000095367432,
+          0,
+          -8.600000381469727
+        ],
+        "light": [
+          7.900000095367432,
+          3.299999952316284,
+          -8.600000381469727
+        ],
+        "sign": [
+          0,
+          0,
+          0
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "65514833421def37c6b9cb8c9af418d0def3e349d3cd7986a1cb1e020c82ea69"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "3972032f56006aed15a427139c358a67c03f9d399906b6134edf335bf9195ff9"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "7036995b8caa3051eea63d43887e9053435bc26df62ad1c9997b171a34a6e9fa"
+        },
+        {
+          "file": "game/assets/v2/buildings/mill_brick_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "ee98704499afbbbe0c84ff9a6a4589ce01df824f5006806219ecfaee879f9845"
+        },
+        {
+          "file": "game/assets/v2/buildings/warehouse_ghost_signs_atlas.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "696344a0cd983af6654208341d38ed29dfdccd58f8ad9e9df1c79588ce6c69e0"
+        }
+      ],
+      "metadata": {
+        "footprint_m": [
+          18,
+          16
+        ],
+        "total_floors": 4,
+        "snap_grid_m": 1,
+        "origin": "main footprint centre at ground",
+        "features": "Arched industrial windows, loading shutters/dock, parapet corbels, faded selectable fictional ghost signs",
+        "collision": "Closed exterior shell and dock; no accessible interior",
+        "double_sided": true,
+        "neighborhood_group": 2,
+        "selectable_meshes": {
+          "sign": {
+            "atlas": "warehouse_ghost_signs_atlas.png",
+            "catalog": "warehouse_ghost_signs_atlas.json",
+            "default_cell": 0,
+            "alpha": true
+          }
+        }
+      },
+      "footprint_m": [
+        18,
+        16
+      ],
+      "total_floors": 4,
+      "lod1": {
+        "path": "game/assets/v2/buildings/warehouse_brick_4f_lod1.glb",
+        "sha256": "68b506d2c2525e0f4574d56d3c6535003aa8f1dfdaf3dad6e74128cde39de83d",
+        "triangles": 5000,
+        "visual_bounds_godot_m": [
+          [
+            -9.270000457763672,
+            0.0,
+            -9.055000305175781
+          ],
+          [
+            9.270000457763672,
+            17.229999542236328,
+            8.319999694824219
+          ]
+        ]
+      }
+    }
+  ],
+  "lod1_note": "Static shell simplification; same pivots and marker/collider records. Engine may use LOD0 colliders. Storefront sign and awning geometry/material/UVs remain exact."
+}

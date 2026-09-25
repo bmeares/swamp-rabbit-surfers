@@ -1,0 +1,565 @@
+{
+  "version": 1,
+  "coordinate_system": "Godot right-handed Y-up; all coordinates relative to shared Liberty Bridge/Falls Park local origin and heading. Apply the same world parent transform to camera and instances.",
+  "camera": {
+    "position_m": [
+      -7,
+      1.75,
+      1.0
+    ],
+    "look_at_m": [
+      0,
+      -3.8,
+      25
+    ],
+    "up": [
+      0,
+      1,
+      0
+    ],
+    "vertical_fov_degrees": 38,
+    "aspect_ratio": "16:9",
+    "clip_near_m": 0.1,
+    "clip_far_m": 500
+  },
+  "time_of_day": "18:30",
+  "season": "fall",
+  "lighting": {
+    "sun_elevation_degrees": 12,
+    "sun_direction_godot": [
+      -0.5610424280166626,
+      0.2079116851091385,
+      -0.8012515902519226
+    ],
+    "sun_color_linear": [
+      1,
+      0.7,
+      0.44
+    ],
+    "sun_energy_blender": 4.5,
+    "sky": "Multiple-scattering atmosphere without sun disk; strength .08. Authored golden-hour reference, not astronomical clock calibration."
+  },
+  "instances": [
+    {
+      "asset": "assets/v2/landmarks/falls_park.glb",
+      "position_m": [
+        0,
+        0,
+        0
+      ],
+      "rotation_y_degrees": 0,
+      "sha256": "57b29da167b081cf6bb7ab231d4fc20efe9bb284d5801a5a2a9ecbbfa5491cd1"
+    },
+    {
+      "asset": "assets/v2/landmarks/liberty_bridge.glb",
+      "position_m": [
+        0,
+        0,
+        0
+      ],
+      "rotation_y_degrees": 0,
+      "sha256": "928a63a290760e990a62a8212fb7322d3bd765d831b64b26100a612e7a728d78"
+    },
+    {
+      "asset": "assets/v2/foliage/willow_oak_mature_fall.glb",
+      "position_m": [
+        -26.142093684000994,
+        -0.1701070686188902,
+        11.908186380045587
+      ],
+      "rotation_y_degrees": 138.38643755640706,
+      "sha256": "b40194b5d5f9bb58b1fc9740ae2c076b5925ae32e6630a207c21282521341712"
+    },
+    {
+      "asset": "assets/v2/foliage/red_maple_mature_fall.glb",
+      "position_m": [
+        -33.962388515361845,
+        -0.06234171666888245,
+        12.359984545209192
+      ],
+      "rotation_y_degrees": 279.43362583345356,
+      "sha256": "478dc90b15668e94d04ff3ecab72588641943896918338b791d49a97039260f3"
+    },
+    {
+      "asset": "assets/v2/foliage/southern_magnolia_mature_fall.glb",
+      "position_m": [
+        -41.1890772656198,
+        -0.0004949094910956242,
+        13.363813093294008
+      ],
+      "rotation_y_degrees": 325.065079144356,
+      "sha256": "0d1d023f5386a8fe028afc4e7fd0e4a9bbe833617fb44b10a4b644b27459d15b"
+    },
+    {
+      "asset": "assets/v2/foliage/willow_oak_mature_fall.glb",
+      "position_m": [
+        -26.195423930441567,
+        -0.11771662804367963,
+        22.086421108964778
+      ],
+      "rotation_y_degrees": 43.07868522985214,
+      "sha256": "b40194b5d5f9bb58b1fc9740ae2c076b5925ae32e6630a207c21282521341712"
+    },
+    {
+      "asset": "assets/v2/foliage/red_maple_mature_fall.glb",
+      "position_m": [
+        -35.36928529434574,
+        0.018644391853607202,
+        22.999896359716338
+      ],
+      "rotation_y_degrees": 242.3522190532151,
+      "sha256": "478dc90b15668e94d04ff3ecab72588641943896918338b791d49a97039260f3"
+    },
+    {
+      "asset": "assets/v2/foliage/southern_magnolia_mature_fall.glb",
+      "position_m": [
+        -42.8899679390756,
+        0.08185993504127108,
+        24.755297996639616
+      ],
+      "rotation_y_degrees": 62.73493465884015,
+      "sha256": "0d1d023f5386a8fe028afc4e7fd0e4a9bbe833617fb44b10a4b644b27459d15b"
+    },
+    {
+      "asset": "assets/v2/foliage/willow_oak_mature_fall.glb",
+      "position_m": [
+        -26.19393478823528,
+        -1.3790161565520496,
+        33.64789768733503
+      ],
+      "rotation_y_degrees": 19.383321065384482,
+      "sha256": "b40194b5d5f9bb58b1fc9740ae2c076b5925ae32e6630a207c21282521341712"
+    },
+    {
+      "asset": "assets/v2/foliage/red_maple_mature_fall.glb",
+      "position_m": [
+        -34.8968214479174,
+        -0.8973300763950529,
+        32.85936452947106
+      ],
+      "rotation_y_degrees": 169.77055575121489,
+      "sha256": "478dc90b15668e94d04ff3ecab72588641943896918338b791d49a97039260f3"
+    },
+    {
+      "asset": "assets/v2/foliage/southern_magnolia_mature_fall.glb",
+      "position_m": [
+        -41.602100861557034,
+        -0.5183385543302443,
+        32.06784644701801
+      ],
+      "rotation_y_degrees": 52.40027598338618,
+      "sha256": "0d1d023f5386a8fe028afc4e7fd0e4a9bbe833617fb44b10a4b644b27459d15b"
+    },
+    {
+      "asset": "assets/v2/foliage/dogwood_medium_fall.glb",
+      "position_m": [
+        -22,
+        -1.3411490416851999,
+        8
+      ],
+      "rotation_y_degrees": 234.49863710283032,
+      "sha256": "b6921294d3491f074e1cdca365e8c4a4ab2fb789038530b2aa0b9e3400239bb0"
+    },
+    {
+      "asset": "assets/v2/foliage/dogwood_medium_fall.glb",
+      "position_m": [
+        -25,
+        -0.17124880082929406,
+        17
+      ],
+      "rotation_y_degrees": 264.28036424906,
+      "sha256": "b6921294d3491f074e1cdca365e8c4a4ab2fb789038530b2aa0b9e3400239bb0"
+    },
+    {
+      "asset": "assets/v2/foliage/dogwood_medium_fall.glb",
+      "position_m": [
+        -28,
+        -0.051185179706679546,
+        26
+      ],
+      "rotation_y_degrees": 5.276432404649398,
+      "sha256": "b6921294d3491f074e1cdca365e8c4a4ab2fb789038530b2aa0b9e3400239bb0"
+    },
+    {
+      "asset": "assets/v2/foliage/willow_oak_mature_fall.glb",
+      "position_m": [
+        26.10543311931759,
+        -0.1710125146177484,
+        12.269761082640557
+      ],
+      "rotation_y_degrees": 246.2759641085379,
+      "sha256": "b40194b5d5f9bb58b1fc9740ae2c076b5925ae32e6630a207c21282521341712"
+    },
+    {
+      "asset": "assets/v2/foliage/red_maple_mature_fall.glb",
+      "position_m": [
+        33.97696135532786,
+        -0.06239755576826704,
+        12.673529886602319
+      ],
+      "rotation_y_degrees": 81.25088420539053,
+      "sha256": "478dc90b15668e94d04ff3ecab72588641943896918338b791d49a97039260f3"
+    },
+    {
+      "asset": "assets/v2/foliage/southern_magnolia_mature_fall.glb",
+      "position_m": [
+        42.20562935713802,
+        0.0017975840261675452,
+        11.458145854889054
+      ],
+      "rotation_y_degrees": 344.1700642969164,
+      "sha256": "0d1d023f5386a8fe028afc4e7fd0e4a9bbe833617fb44b10a4b644b27459d15b"
+    },
+    {
+      "asset": "assets/v2/foliage/willow_oak_mature_fall.glb",
+      "position_m": [
+        26.910095618569645,
+        -0.09637755893350913,
+        23.304947645536203
+      ],
+      "rotation_y_degrees": 232.81865146167434,
+      "sha256": "b40194b5d5f9bb58b1fc9740ae2c076b5925ae32e6630a207c21282521341712"
+    },
+    {
+      "asset": "assets/v2/foliage/red_maple_mature_fall.glb",
+      "position_m": [
+        35.250193703220134,
+        0.03556556590402909,
+        24.601376198295103
+      ],
+      "rotation_y_degrees": 143.46538288605777,
+      "sha256": "478dc90b15668e94d04ff3ecab72588641943896918338b791d49a97039260f3"
+    },
+    {
+      "asset": "assets/v2/foliage/southern_magnolia_mature_fall.glb",
+      "position_m": [
+        41.18061416012348,
+        0.07868991508089049,
+        24.438302103934262
+      ],
+      "rotation_y_degrees": 167.6005462781796,
+      "sha256": "0d1d023f5386a8fe028afc4e7fd0e4a9bbe833617fb44b10a4b644b27459d15b"
+    },
+    {
+      "asset": "assets/v2/foliage/willow_oak_mature_fall.glb",
+      "position_m": [
+        24.587366411994402,
+        0.2613679412346554,
+        32.31329721012243
+      ],
+      "rotation_y_degrees": 130.99352668402065,
+      "sha256": "b40194b5d5f9bb58b1fc9740ae2c076b5925ae32e6630a207c21282521341712"
+    },
+    {
+      "asset": "assets/v2/foliage/red_maple_mature_fall.glb",
+      "position_m": [
+        35.13292676438665,
+        2.415914029217366,
+        35.501245032945796
+      ],
+      "rotation_y_degrees": 339.77571123668014,
+      "sha256": "478dc90b15668e94d04ff3ecab72588641943896918338b791d49a97039260f3"
+    },
+    {
+      "asset": "assets/v2/foliage/southern_magnolia_mature_fall.glb",
+      "position_m": [
+        41.827267443215604,
+        1.5674869642762408,
+        33.24530909441038
+      ],
+      "rotation_y_degrees": 221.40601769886644,
+      "sha256": "0d1d023f5386a8fe028afc4e7fd0e4a9bbe833617fb44b10a4b644b27459d15b"
+    },
+    {
+      "asset": "assets/v2/foliage/dogwood_medium_fall.glb",
+      "position_m": [
+        22,
+        -1.3087045038435812,
+        8
+      ],
+      "rotation_y_degrees": 250.21725921845203,
+      "sha256": "b6921294d3491f074e1cdca365e8c4a4ab2fb789038530b2aa0b9e3400239bb0"
+    },
+    {
+      "asset": "assets/v2/foliage/dogwood_medium_fall.glb",
+      "position_m": [
+        25,
+        -0.17124880082929406,
+        17
+      ],
+      "rotation_y_degrees": 299.31136643769463,
+      "sha256": "b6921294d3491f074e1cdca365e8c4a4ab2fb789038530b2aa0b9e3400239bb0"
+    },
+    {
+      "asset": "assets/v2/foliage/dogwood_medium_fall.glb",
+      "position_m": [
+        28,
+        -0.051185179706679546,
+        26
+      ],
+      "rotation_y_degrees": 62.56113038350397,
+      "sha256": "b6921294d3491f074e1cdca365e8c4a4ab2fb789038530b2aa0b9e3400239bb0"
+    },
+    {
+      "asset": "assets/v2/foliage/willow_oak_mature_fall.glb",
+      "position_m": [
+        -40,
+        -2.1707512478623,
+        38
+      ],
+      "rotation_y_degrees": 101.3870160107232,
+      "sha256": "b40194b5d5f9bb58b1fc9740ae2c076b5925ae32e6630a207c21282521341712"
+    },
+    {
+      "asset": "assets/v2/foliage/red_maple_mature_fall.glb",
+      "position_m": [
+        -30,
+        -2.5590547003517905,
+        38
+      ],
+      "rotation_y_degrees": 113.97454362000828,
+      "sha256": "478dc90b15668e94d04ff3ecab72588641943896918338b791d49a97039260f3"
+    },
+    {
+      "asset": "assets/v2/foliage/willow_oak_mature_fall.glb",
+      "position_m": [
+        -20,
+        -3.129641342553047,
+        38
+      ],
+      "rotation_y_degrees": 183.72248089641113,
+      "sha256": "b40194b5d5f9bb58b1fc9740ae2c076b5925ae32e6630a207c21282521341712"
+    },
+    {
+      "asset": "assets/v2/foliage/willow_oak_mature_fall.glb",
+      "position_m": [
+        20,
+        1.6388771759654719,
+        38
+      ],
+      "rotation_y_degrees": 294.1088708985762,
+      "sha256": "b40194b5d5f9bb58b1fc9740ae2c076b5925ae32e6630a207c21282521341712"
+    },
+    {
+      "asset": "assets/v2/foliage/red_maple_mature_fall.glb",
+      "position_m": [
+        30,
+        2.95020455890747,
+        38
+      ],
+      "rotation_y_degrees": 99.34021676731433,
+      "sha256": "478dc90b15668e94d04ff3ecab72588641943896918338b791d49a97039260f3"
+    },
+    {
+      "asset": "assets/v2/foliage/willow_oak_mature_fall.glb",
+      "position_m": [
+        40,
+        3.2598043076932557,
+        38
+      ],
+      "rotation_y_degrees": 186.99976656796193,
+      "sha256": "b40194b5d5f9bb58b1fc9740ae2c076b5925ae32e6630a207c21282521341712"
+    },
+    {
+      "asset": "assets/v2/foliage/red_maple_medium_fall.glb",
+      "position_m": [
+        -55,
+        0.1952342228748707,
+        46
+      ],
+      "rotation_y_degrees": 234.68296438950446,
+      "sha256": "b955f63ce488aa93ff449caa71dfe894ba2597470ba0a7a98e867bea4e7e2714"
+    },
+    {
+      "asset": "assets/v2/foliage/willow_oak_medium_fall.glb",
+      "position_m": [
+        -45,
+        0.30144301573247123,
+        58
+      ],
+      "rotation_y_degrees": 323.89040863891074,
+      "sha256": "1bb695af2223c2d4f62d835e2e6522a49a53123d13f8fbac0280c74264290aaa"
+    },
+    {
+      "asset": "assets/v2/foliage/red_maple_medium_fall.glb",
+      "position_m": [
+        -35,
+        -2.394545068960629,
+        46
+      ],
+      "rotation_y_degrees": 150.59402914244973,
+      "sha256": "b955f63ce488aa93ff449caa71dfe894ba2597470ba0a7a98e867bea4e7e2714"
+    },
+    {
+      "asset": "assets/v2/foliage/willow_oak_medium_fall.glb",
+      "position_m": [
+        -25,
+        -2.508433806642321,
+        58
+      ],
+      "rotation_y_degrees": 348.05374171678574,
+      "sha256": "1bb695af2223c2d4f62d835e2e6522a49a53123d13f8fbac0280c74264290aaa"
+    },
+    {
+      "asset": "assets/v2/foliage/red_maple_medium_fall.glb",
+      "position_m": [
+        -15,
+        -3.7563996769670833,
+        46
+      ],
+      "rotation_y_degrees": 45.65444044185551,
+      "sha256": "b955f63ce488aa93ff449caa71dfe894ba2597470ba0a7a98e867bea4e7e2714"
+    },
+    {
+      "asset": "assets/v2/foliage/willow_oak_medium_fall.glb",
+      "position_m": [
+        15,
+        -2.4586149335951375,
+        58
+      ],
+      "rotation_y_degrees": 324.6346998591748,
+      "sha256": "1bb695af2223c2d4f62d835e2e6522a49a53123d13f8fbac0280c74264290aaa"
+    },
+    {
+      "asset": "assets/v2/foliage/red_maple_medium_fall.glb",
+      "position_m": [
+        25,
+        1.53605461135649,
+        46
+      ],
+      "rotation_y_degrees": 187.1808360053059,
+      "sha256": "b955f63ce488aa93ff449caa71dfe894ba2597470ba0a7a98e867bea4e7e2714"
+    },
+    {
+      "asset": "assets/v2/foliage/willow_oak_medium_fall.glb",
+      "position_m": [
+        35,
+        0.525786877644161,
+        58
+      ],
+      "rotation_y_degrees": 264.31844628575095,
+      "sha256": "1bb695af2223c2d4f62d835e2e6522a49a53123d13f8fbac0280c74264290aaa"
+    },
+    {
+      "asset": "assets/v2/foliage/red_maple_medium_fall.glb",
+      "position_m": [
+        45,
+        3.4710551148896895,
+        46
+      ],
+      "rotation_y_degrees": 126.76958461061899,
+      "sha256": "b955f63ce488aa93ff449caa71dfe894ba2597470ba0a7a98e867bea4e7e2714"
+    },
+    {
+      "asset": "assets/v2/foliage/willow_oak_medium_fall.glb",
+      "position_m": [
+        55,
+        3.5521646249319376,
+        58
+      ],
+      "rotation_y_degrees": 209.41103305378206,
+      "sha256": "1bb695af2223c2d4f62d835e2e6522a49a53123d13f8fbac0280c74264290aaa"
+    },
+    {
+      "asset": "assets/v2/foliage/red_maple_young_fall.glb",
+      "position_m": [
+        -19,
+        -0.32960220108290034,
+        30
+      ],
+      "rotation_y_degrees": 240.85113044019954,
+      "sha256": "b20218d091728a6fa7d89e54e9967fcaa1b1bb0f3e3da9fdcd2d3fb5a4d6fd3d"
+    },
+    {
+      "asset": "assets/v2/foliage/dogwood_young_fall.glb",
+      "position_m": [
+        -22,
+        -0.1818863230687548,
+        18
+      ],
+      "rotation_y_degrees": 32.48484331451148,
+      "sha256": "3981991d7ca50f5ec2d8f4168d59c3613fc85626405da6ccc74dc8563349a619"
+    },
+    {
+      "asset": "assets/v2/foliage/crepe_myrtle_medium_fall.glb",
+      "position_m": [
+        -16,
+        -1.8225816008318612,
+        37
+      ],
+      "rotation_y_degrees": 274.39768554339497,
+      "sha256": "5fc0618b28949bd7855d881f79070c18647f2abe69aac9a077d252b72a84d99f"
+    },
+    {
+      "asset": "assets/v2/foliage/red_maple_young_fall.glb",
+      "position_m": [
+        19,
+        -0.23620304020327065,
+        30
+      ],
+      "rotation_y_degrees": 291.28628373655164,
+      "sha256": "b20218d091728a6fa7d89e54e9967fcaa1b1bb0f3e3da9fdcd2d3fb5a4d6fd3d"
+    },
+    {
+      "asset": "assets/v2/foliage/dogwood_young_fall.glb",
+      "position_m": [
+        22,
+        -0.1818863230687548,
+        18
+      ],
+      "rotation_y_degrees": 177.94165691747747,
+      "sha256": "3981991d7ca50f5ec2d8f4168d59c3613fc85626405da6ccc74dc8563349a619"
+    },
+    {
+      "asset": "assets/v2/foliage/crepe_myrtle_medium_fall.glb",
+      "position_m": [
+        16,
+        0.213492617918139,
+        37
+      ],
+      "rotation_y_degrees": 184.66647313485757,
+      "sha256": "5fc0618b28949bd7855d881f79070c18647f2abe69aac9a077d252b72a84d99f"
+    }
+  ],
+  "texture_dependencies_sha256": {
+    "assets/v2/landmarks/falls_park_albedo.png": "22fd62024a7278f72b03c24515476408ffcf079db8aa9eaf3be2004e591e9b9f",
+    "assets/v2/landmarks/falls_park_normal.png": "6f6114342d9ed47d1b9c3e5fc2b1009a810eb85a5a0ec3fe5724a1c64a6394d9",
+    "assets/v2/landmarks/falls_park_orm.png": "7d3d3d69bd4ec9422996e97afc705910a7cdfd697fbe41fb4bd70bf438c6bffe",
+    "assets/v2/landmarks/falls_park_emissive.png": "ce60e1015f51aef96813c3409d3da5140a0b5196c27a5e14b42333a1b9cfd147",
+    "assets/v2/landmarks/falls_park_granite_albedo.png": "bd390c04389fccad50a001aea71e4dd5c74136951c6d4855a30ac2da53612c2d",
+    "assets/v2/landmarks/falls_park_granite_normal.png": "ab961b35306866db71abff62d6eb73f7abc5a69e1ec9d0736c0b694a983472d3",
+    "assets/v2/landmarks/falls_park_granite_orm.png": "9f2471e5ebf168470a57ae158525b1181890d8eb6ce34acce7e076249a50f89b",
+    "assets/v2/landmarks/falls_park_whitewater_albedo.png": "98ed832087f205904de4d81ba9d534ef808e2fb1633c25015154bc89f5cfe245",
+    "assets/v2/landmarks/falls_park_whitewater_normal.png": "c7eba80a51d8c9bccc4c9311fc09d12adb52fde01d0a9673efaf861761189409",
+    "assets/v2/landmarks/falls_park_whitewater_orm.png": "04e08850976fb2cf03282c9ce346d135a847159eb8713692599391cd2ef14517",
+    "assets/v2/landmarks/liberty_bridge_albedo.png": "0e9095d870964881712b0183aa943a1b487336a68c6f0ddc23a675b1855eee3d",
+    "assets/v2/landmarks/liberty_bridge_normal.png": "49f56d34a576ed50761fe67912e3fa1a773fd559f090e44e6097ccc2b0bff148",
+    "assets/v2/landmarks/liberty_bridge_orm.png": "d7ad83567b0db6f47c6034e067a0b8bb24c067d2e35fd88a25ce7d45e60973d0",
+    "assets/v2/landmarks/liberty_bridge_emissive.png": "0250a1bfb95b34ed694f66825234c1ebf90b772087f85db5152a709620525cf2",
+    "assets/v2/landmarks/falls_park_foam.png": "ef9b46fcd7d831a7f9508f191302a586973ba6659f7e77c9fc4a4a51d0ca0b28",
+    "assets/v2/foliage/foliage_atlas_fall_albedo.png": "cc5ce82423e15f0d10b40f4b0207601540bcf9e53d8894b9a3a5b01a2480eafd",
+    "assets/v2/foliage/foliage_atlas_fall_normal.png": "add7aee4d03b71345534149cafbe62fb2d29efe30645a5fdb09a52ccdb2e8a51",
+    "assets/v2/foliage/foliage_atlas_fall_orm.png": "d4da96dd66de873ee0d72a1fbe71334568f35a8832352fe0a3085e470d1d17f7",
+    "assets/v2/foliage/dogwood_atlas_fall_albedo.png": "1acaf6e9423a130b2cba0d73e0ac700da3b0f957a6839344db92ff2c7594c90b",
+    "assets/v2/foliage/dogwood_atlas_fall_normal.png": "b95b487f0800e30c872f9a2501f4fc84eab74a085bc9b3a6f456867b0f53e28c",
+    "assets/v2/foliage/dogwood_atlas_fall_orm.png": "5804179c5fd4a6b18e4e937e9b44bc78da73944f36fce00358a2f87ad6ceba02"
+  },
+  "terrain_context": {
+    "source": "game/data/heightmap_4m.bin",
+    "sha256": "8582503c461877bea6503af9635eb2f22ef6889e59e90b06b134c0f802e4706e",
+    "metadata": "game/data/heightmap_4m.json",
+    "sampling": "4m bilinear, same world frame and minus shared model Y4.547; +/-200m cropped context, hole for accepted Falls mesh. Preview only: the engine already supplies this terrain.",
+    "surface": "Simple neutral grass reference material; engine land-use/OSM scenery supplies final surroundings."
+  },
+  "reference": {
+    "image": "menu_vista.png",
+    "renderer": "Blender Cycles CPU, 32 samples, denoised, Standard view transform, exposure +0.35",
+    "resolution": [
+      1600,
+      900
+    ],
+    "source": "assets-src/vista/menu_vista.blend",
+    "water_reference": "Existing water node uses a glossy static approximation (.08 roughness) and existing foam polygons sample supplemental falls_park_foam.png with blended alpha. See its JSON UV contract.",
+    "limits": "Static imported asset materials except documented water swap. Engine animated water, wind, fog, exposure and UI compositing will differ; preserve camera/projection and placement first."
+  }
+}

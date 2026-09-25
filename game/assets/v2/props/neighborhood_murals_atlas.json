@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "atlas": "neighborhood_murals_atlas.png",
+  "size_px": [
+    4096,
+    3072
+  ],
+  "grid": [
+    4,
+    3
+  ],
+  "cell_uv_size": [
+    0.25,
+    0.3333333333333333
+  ],
+  "uv_origin": "top-left glTF/Godot",
+  "selection": "UV_selected = UV_default + selected.uv_offset - default.uv_offset; mesh default cell0, padded by 2px on each edge.",
+  "original_art": true,
+  "cells": [
+    {
+      "id": 0,
+      "uv_offset": [
+        0.0,
+        0.0
+      ],
+      "uv_scale": [
+        0.25,
+        0.3333333333333333
+      ],
+      "title": "Reedy currents",
+      "motif": "Reedy currents"
+    },
+    {
+      "id": 1,
+      "uv_offset": [
+        0.25,
+        0.0
+      ],
+      "uv_scale": [
+        0.25,
+        0.3333333333333333
+      ],
+      "title": "Bridge rhythm",
+      "motif": "Bridge rhythm"
+    },
+    {
+      "id": 2,
+      "uv_offset": [
+        0.5,
+        0.0
+      ],
+      "uv_scale": [
+        0.25,
+        0.3333333333333333
+      ],
+      "title": "Textile mosaic",
+      "motif": "Textile mosaic"
+    },
+    {
+      "id": 3,
+      "uv_offset": [
+        0.75,
+        0.0
+      ],
+      "uv_scale": [
+        0.25,
+        0.3333333333333333
+      ],
+      "title": "Blue Ridge sunrise",
+      "motif": "Blue Ridge sunrise"
+    },
+    {
+      "id": 4,
+      "uv_offset": [
+        0.0,
+        0.3333333333333333
+      ],
+      "uv_scale": [
+        0.25,
+        0.3333333333333333
+      ],
+      "title": "Rabbit in clover",
+      "motif": "Rabbit in clover"
+    },
+    {
+      "id": 5,
+      "uv_offset": [
+        0.25,
+        0.3333333333333333
+      ],
+      "uv_scale": [
+        0.25,
+        0.3333333333333333
+      ],
+      "title": "Bicycle circles",
+      "motif": "Bicycle circles"
+    },
+    {
+      "id": 6,
+      "uv_offset": [
+        0.5,
+        0.3333333333333333
+      ],
+      "uv_scale": [
+        0.25,
+        0.3333333333333333
+      ],
+      "title": "Heron at the falls",
+      "motif": "Heron at the falls"
+    },
+    {
+      "id": 7,
+      "uv_offset": [
+        0.75,
+        0.3333333333333333
+      ],
+      "uv_scale": [
+        0.25,
+        0.3333333333333333
+      ],
+      "title": "Community garden",
+      "motif": "Community garden"
+    },
+    {
+      "id": 8,
+      "uv_offset": [
+        0.0,
+        0.6666666666666666
+      ],
+      "uv_scale": [
+        0.25,
+        0.3333333333333333
+      ],
+      "title": "Mill thread",
+      "motif": "Mill thread"
+    },
+    {
+      "id": 9,
+      "uv_offset": [
+        0.25,
+        0.6666666666666666
+      ],
+      "uv_scale": [
+        0.25,
+        0.3333333333333333
+      ],
+      "title": "Dogwood canopy",
+      "motif": "Dogwood canopy"
+    },
+    {
+      "id": 10,
+      "uv_offset": [
+        0.5,
+        0.6666666666666666
+      ],
+      "uv_scale": [
+        0.25,
+        0.3333333333333333
+      ],
+      "title": "River stones",
+      "motif": "River stones"
+    },
+    {
+      "id": 11,
+      "uv_offset": [
+        0.75,
+        0.6666666666666666
+      ],
+      "uv_scale": [
+        0.25,
+        0.3333333333333333
+      ],
+      "title": "Village color blocks",
+      "motif": "Village color blocks"
+    }
+  ]
+}

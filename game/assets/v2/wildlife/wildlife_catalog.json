@@ -1,0 +1,551 @@
+{
+  "schema_version": 1,
+  "coordinate_system": "metres; Godot +Y up, -Z front",
+  "assets": {
+    "blue_jay": {
+      "asset": "game/assets/v2/wildlife/blue_jay.glb",
+      "bytes": 291288,
+      "collision_triangles": 0,
+      "metadata": {
+        "animations": [
+          "perch",
+          "fly"
+        ],
+        "authorship": "Original procedural modeled wildlife",
+        "collision": "Engine-managed animal avoidance; no baked rigid collider.",
+        "double_sided": true,
+        "front": "Godot -Z",
+        "kind": "bird",
+        "looping": {
+          "fly": true,
+          "perch": true
+        },
+        "rest_pose": "Wings spread; select perch/idle/stand for grounded placement.",
+        "root_motion": "takeoff rises 0.4 m; other clips in place",
+        "scale": "metres",
+        "waterline_m": null
+      },
+      "sha256": "715c821c37bc8347e02edf5613b6b800b5fcc77a9305ea884bce0e11eec5d549",
+      "source": "assets-src/wildlife/blue_jay.blend",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/wildlife/bird_atlas_albedo.png",
+          "sha256": "ec1c04d0648d4dc3734f2c03cc558197cbf9c435d2842bb8244deb10e932ea50",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/wildlife/bird_atlas_normal.png",
+          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/wildlife/bird_atlas_orm.png",
+          "sha256": "a5cb065ad31e6a8e4487ef08dc40f6bbc8f82ca5a36a4ba51da7149b52643dee",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "triangles": 4464,
+      "lod1": {
+        "asset": "game/assets/v2/wildlife/blue_jay_lod1.glb",
+        "triangles": 2400,
+        "sha256": "e03bfc86ba296b4865d5f56518d8ca730a174cfc77f924464c8d969578d1440a"
+      }
+    },
+    "butterfly_monarch": {
+      "asset": "game/assets/v2/wildlife/butterfly_monarch.glb",
+      "bytes": 5824,
+      "collision_triangles": 0,
+      "metadata": {
+        "animations": [
+          "flutter"
+        ],
+        "authorship": "Original procedural modeled wildlife",
+        "collision": "Engine-managed animal avoidance; no baked rigid collider.",
+        "double_sided": true,
+        "front": "Godot -Z",
+        "kind": "butterfly card",
+        "looping": {
+          "flutter": true
+        },
+        "scale": "metres",
+        "wingspan_m": 0.1
+      },
+      "sha256": "6c682c54003607211e308c1371d2ddf4513d8a373061749e11dd17ae076f8f71",
+      "source": "assets-src/wildlife/butterfly_monarch.blend",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/wildlife/butterfly_monarch_albedo.png",
+          "sha256": "78cd1cb81dcdeb29b5370261143efd9151ce7d5cbd283d7b4d021aa4f0bdb682",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/wildlife/butterfly_monarch_normal.png",
+          "sha256": "86993e9276b669289b91c2563b704bd0116c0c59af1949f08c79bfc2e2e8ff9b",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/wildlife/butterfly_monarch_orm.png",
+          "sha256": "2e2760e022eb037eba3d3521a632628e5d228c80df3a8c24caa33224f1d8ca1a",
+          "size": [
+            1024,
+            1024
+          ]
+        }
+      },
+      "triangles": 4
+    },
+    "butterfly_swallowtail": {
+      "asset": "game/assets/v2/wildlife/butterfly_swallowtail.glb",
+      "bytes": 5848,
+      "collision_triangles": 0,
+      "metadata": {
+        "animations": [
+          "flutter"
+        ],
+        "authorship": "Original procedural modeled wildlife",
+        "collision": "Engine-managed animal avoidance; no baked rigid collider.",
+        "double_sided": true,
+        "front": "Godot -Z",
+        "kind": "butterfly card",
+        "looping": {
+          "flutter": true
+        },
+        "scale": "metres",
+        "wingspan_m": 0.12
+      },
+      "sha256": "7ab515409a50d1e1fc056d27e6943d1653260f8a5cb5eed84d44e9d7ce93bc3d",
+      "source": "assets-src/wildlife/butterfly_swallowtail.blend",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/wildlife/butterfly_swallowtail_albedo.png",
+          "sha256": "74321f5a867ceca68661594491c07a03fff9807b3c7d515602e9d84f4d12ab60",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/wildlife/butterfly_swallowtail_normal.png",
+          "sha256": "86993e9276b669289b91c2563b704bd0116c0c59af1949f08c79bfc2e2e8ff9b",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/wildlife/butterfly_swallowtail_orm.png",
+          "sha256": "2e2760e022eb037eba3d3521a632628e5d228c80df3a8c24caa33224f1d8ca1a",
+          "size": [
+            1024,
+            1024
+          ]
+        }
+      },
+      "triangles": 4
+    },
+    "cardinal": {
+      "asset": "game/assets/v2/wildlife/cardinal.glb",
+      "bytes": 267540,
+      "collision_triangles": 0,
+      "metadata": {
+        "animations": [
+          "perch",
+          "fly"
+        ],
+        "authorship": "Original procedural modeled wildlife",
+        "collision": "Engine-managed animal avoidance; no baked rigid collider.",
+        "double_sided": true,
+        "front": "Godot -Z",
+        "kind": "bird",
+        "looping": {
+          "fly": true,
+          "perch": true
+        },
+        "rest_pose": "Wings spread; select perch/idle/stand for grounded placement.",
+        "root_motion": "takeoff rises 0.4 m; other clips in place",
+        "scale": "metres",
+        "waterline_m": null
+      },
+      "sha256": "2c0d595693270f2f93d751341ca3db64b9bd7d22c7ab126cf86e3f48ae257bc7",
+      "source": "assets-src/wildlife/cardinal.blend",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/wildlife/bird_atlas_albedo.png",
+          "sha256": "ec1c04d0648d4dc3734f2c03cc558197cbf9c435d2842bb8244deb10e932ea50",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/wildlife/bird_atlas_normal.png",
+          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/wildlife/bird_atlas_orm.png",
+          "sha256": "a5cb065ad31e6a8e4487ef08dc40f6bbc8f82ca5a36a4ba51da7149b52643dee",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "triangles": 4064,
+      "lod1": {
+        "asset": "game/assets/v2/wildlife/cardinal_lod1.glb",
+        "triangles": 2400,
+        "sha256": "c89c4413c1d23a8ffe891ce28081ed5b788efe27210b38dfc73e7752baffa6b5"
+      }
+    },
+    "dog": {
+      "asset": "game/assets/v2/wildlife/dog.glb",
+      "bytes": 351804,
+      "collision_triangles": 0,
+      "metadata": {
+        "anatomy": "Continuous deep chest/tucked abdomen/rising neck, elbow and hock contours, pasterns, four toes per paw, curved weighted tail, swinging floppy ears, collar buckle/tag",
+        "animations": [
+          "walk",
+          "sit",
+          "trot"
+        ],
+        "authorship": "Original procedural modeled wildlife",
+        "collision": "Engine-managed animal avoidance; no baked rigid collider.",
+        "front": "Godot -Z",
+        "kind": "medium brown-and-white mixed breed",
+        "leash_marker": "leash_attach follows head/collar; existing rig joint names retained, ear.L/R added",
+        "looping": {
+          "sit": true,
+          "trot": true,
+          "walk": true
+        },
+        "revision": "dog-b",
+        "root_motion": "in place",
+        "scale": "metres"
+      },
+      "sha256": "73ee3d689b1b521288abe12ea615939bb6423bbd32c51ce2315ab8f68826cd61",
+      "source": "assets-src/wildlife/dog.blend",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/wildlife/dog_b_albedo.png",
+          "sha256": "b0b84efe3ca194dce6a1e283d86f8328fe4c24419e4608dd71ac85b9afddfd98",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/wildlife/dog_b_normal.png",
+          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/wildlife/dog_b_orm.png",
+          "sha256": "78568849fb73170f5b15702cf109e0ca3051e644a4e70bae151bc493de2efa69",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "triangles": 5750,
+      "lod1": {
+        "asset": "game/assets/v2/wildlife/dog_lod1.glb",
+        "triangles": 2399,
+        "sha256": "86c0f828214f687f00c19b1bee424af648d81332d35b45140e21a2e24cbef63a"
+      }
+    },
+    "great_blue_heron": {
+      "asset": "game/assets/v2/wildlife/great_blue_heron.glb",
+      "bytes": 266492,
+      "collision_triangles": 0,
+      "metadata": {
+        "animations": [
+          "stand",
+          "fish",
+          "takeoff"
+        ],
+        "authorship": "Original procedural modeled wildlife",
+        "collision": "Engine-managed animal avoidance; no baked rigid collider.",
+        "double_sided": true,
+        "front": "Godot -Z",
+        "kind": "bird",
+        "looping": {
+          "fish": true,
+          "stand": true,
+          "takeoff": false
+        },
+        "rest_pose": "Wings spread; select perch/idle/stand for grounded placement.",
+        "root_motion": "takeoff rises 0.4 m; other clips in place",
+        "scale": "metres",
+        "waterline_m": null
+      },
+      "sha256": "8f16e16e3a798181f2587512c151c6f8e9be8cd48cfacbe19b299cf1eb2926ba",
+      "source": "assets-src/wildlife/great_blue_heron.blend",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/wildlife/bird_atlas_albedo.png",
+          "sha256": "ec1c04d0648d4dc3734f2c03cc558197cbf9c435d2842bb8244deb10e932ea50",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/wildlife/bird_atlas_normal.png",
+          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/wildlife/bird_atlas_orm.png",
+          "sha256": "a5cb065ad31e6a8e4487ef08dc40f6bbc8f82ca5a36a4ba51da7149b52643dee",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "triangles": 3952,
+      "lod1": {
+        "asset": "game/assets/v2/wildlife/great_blue_heron_lod1.glb",
+        "triangles": 2400,
+        "sha256": "1a4cb1b532a82620eb55f77d92be16e246e89b781628f2462484401828b463ca"
+      }
+    },
+    "grey_squirrel": {
+      "asset": "game/assets/v2/wildlife/grey_squirrel.glb",
+      "bytes": 180984,
+      "collision_triangles": 0,
+      "metadata": {
+        "animations": [
+          "run",
+          "sit"
+        ],
+        "authorship": "Original procedural modeled wildlife",
+        "collision": "Engine-managed animal avoidance; no baked rigid collider.",
+        "front": "Godot -Z",
+        "kind": "mammal",
+        "leash_marker": null,
+        "looping": {
+          "run": true,
+          "sit": true
+        },
+        "root_motion": "in place",
+        "scale": "metres"
+      },
+      "sha256": "79946ab8ea62e3c041cee7d49a4edeeadb7eb238406e1629967064d83194280a",
+      "source": "assets-src/wildlife/grey_squirrel.blend",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/wildlife/bird_atlas_albedo.png",
+          "sha256": "ec1c04d0648d4dc3734f2c03cc558197cbf9c435d2842bb8244deb10e932ea50",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/wildlife/bird_atlas_normal.png",
+          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/wildlife/bird_atlas_orm.png",
+          "sha256": "a5cb065ad31e6a8e4487ef08dc40f6bbc8f82ca5a36a4ba51da7149b52643dee",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "triangles": 2896
+    },
+    "mallard": {
+      "asset": "game/assets/v2/wildlife/mallard.glb",
+      "bytes": 277152,
+      "collision_triangles": 0,
+      "metadata": {
+        "animations": [
+          "float",
+          "idle",
+          "preen"
+        ],
+        "authorship": "Original procedural modeled wildlife",
+        "collision": "Engine-managed animal avoidance; no baked rigid collider.",
+        "double_sided": true,
+        "front": "Godot -Z",
+        "kind": "bird",
+        "looping": {
+          "float": true,
+          "idle": true,
+          "preen": true
+        },
+        "rest_pose": "Wings spread; select perch/idle/stand for grounded placement.",
+        "root_motion": "takeoff rises 0.4 m; other clips in place",
+        "scale": "metres",
+        "waterline_m": 0.085
+      },
+      "sha256": "5edd0de8c748e9edbe85726e17d8927106b7f096bff90c8933c7093f727fe35d",
+      "source": "assets-src/wildlife/mallard.blend",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/wildlife/bird_atlas_albedo.png",
+          "sha256": "ec1c04d0648d4dc3734f2c03cc558197cbf9c435d2842bb8244deb10e932ea50",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/wildlife/bird_atlas_normal.png",
+          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/wildlife/bird_atlas_orm.png",
+          "sha256": "a5cb065ad31e6a8e4487ef08dc40f6bbc8f82ca5a36a4ba51da7149b52643dee",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "triangles": 4258,
+      "lod1": {
+        "asset": "game/assets/v2/wildlife/mallard_lod1.glb",
+        "triangles": 2400,
+        "sha256": "f7fb5b432ad125e429e617358f81d69ff0cfc305f334486a896f0325d7811693"
+      }
+    },
+    "mockingbird": {
+      "asset": "game/assets/v2/wildlife/mockingbird.glb",
+      "bytes": 272300,
+      "collision_triangles": 0,
+      "metadata": {
+        "animations": [
+          "perch",
+          "fly"
+        ],
+        "authorship": "Original procedural modeled wildlife",
+        "collision": "Engine-managed animal avoidance; no baked rigid collider.",
+        "double_sided": true,
+        "front": "Godot -Z",
+        "kind": "bird",
+        "looping": {
+          "fly": true,
+          "perch": true
+        },
+        "rest_pose": "Wings spread; select perch/idle/stand for grounded placement.",
+        "root_motion": "takeoff rises 0.4 m; other clips in place",
+        "scale": "metres",
+        "waterline_m": null
+      },
+      "sha256": "e9a4653d69ed1899e0f465f3aa719ae9f0dedd0198b40a69b71f6fd2e457d1a2",
+      "source": "assets-src/wildlife/mockingbird.blend",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/wildlife/bird_atlas_albedo.png",
+          "sha256": "ec1c04d0648d4dc3734f2c03cc558197cbf9c435d2842bb8244deb10e932ea50",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/wildlife/bird_atlas_normal.png",
+          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/wildlife/bird_atlas_orm.png",
+          "sha256": "a5cb065ad31e6a8e4487ef08dc40f6bbc8f82ca5a36a4ba51da7149b52643dee",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "triangles": 4176,
+      "lod1": {
+        "asset": "game/assets/v2/wildlife/mockingbird_lod1.glb",
+        "triangles": 2400,
+        "sha256": "01cacca17ed1660cdf9a2dd750f6a94e1d744bba33032bf5ba0e50134362c307"
+      }
+    },
+    "turtle_on_log": {
+      "asset": "game/assets/v2/wildlife/turtle_on_log.glb",
+      "bytes": 72940,
+      "collision_triangles": 28,
+      "metadata": {
+        "animations": [],
+        "authorship": "Original procedural modeled wildlife",
+        "collision": "log only",
+        "front": "Godot -Z",
+        "kind": "static turtle/log",
+        "scale": "metres"
+      },
+      "sha256": "c1291eedd8cef96ae91372c661c137a164d6866f53a2f912393bcfbf50cd1baa",
+      "source": "assets-src/wildlife/turtle_on_log.blend",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/wildlife/bird_atlas_albedo.png",
+          "sha256": "ec1c04d0648d4dc3734f2c03cc558197cbf9c435d2842bb8244deb10e932ea50",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/wildlife/bird_atlas_normal.png",
+          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/wildlife/bird_atlas_orm.png",
+          "sha256": "a5cb065ad31e6a8e4487ef08dc40f6bbc8f82ca5a36a4ba51da7149b52643dee",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "triangles": 1676
+    }
+  }
+}

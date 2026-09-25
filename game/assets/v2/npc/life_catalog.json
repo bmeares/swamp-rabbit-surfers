@@ -1,0 +1,360 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "up": "Y",
+  "front": "-Z",
+  "modules": [
+    {
+      "name": "slim",
+      "path": "game/assets/v2/npc/slim.glb",
+      "sha256": "31e862f3647f8da744de08947615eed55666ef13b5f884f07c5cf88d7647d021",
+      "triangles": 35072,
+      "visual_bounds_godot_m": [
+        [
+          -0.32841378450393677,
+          0.0,
+          -0.2058749943971634
+        ],
+        [
+          0.328476220369339,
+          1.8079999685287476,
+          0.10305096209049225
+        ]
+      ],
+      "markers_godot_m": {},
+      "colliders": 0,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/npc/npc_atlas_albedo.png",
+          "sha256": "eae626dff2a6e3eba3cae5237c676d9be0d2cb9b5e82021b656ef6670533ac2d",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/npc/npc_atlas_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/npc/npc_atlas_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "animations": [
+          "climb_out",
+          "dive",
+          "idle",
+          "sit",
+          "swim",
+          "talk",
+          "tread",
+          "walk",
+          "wave"
+        ],
+        "base_outfit": "casual",
+        "body_type": "slim",
+        "depth_factor": 0.85,
+        "geometry_preserved_from_sha256": "36350433be1328834df37b19edb1d97ff45ea7c9a2c73b580f7409cc8ac6e9f2",
+        "life_animation_extensions": {
+          "climb_out": {
+            "fps": 24,
+            "loop": false,
+            "root_motion": true
+          },
+          "dive": {
+            "fps": 24,
+            "loop": false,
+            "root_motion": true
+          },
+          "swim": {
+            "fps": 24,
+            "loop": true,
+            "root_motion": false
+          },
+          "tread": {
+            "fps": 24,
+            "loop": true,
+            "root_motion": false
+          }
+        },
+        "surface": "Accepted continuous rider topology, weighted-rest-center physique morph, preserved blended weights and 18-bone rest rig",
+        "tint": "body mesh, npc_atlas material, COLOR_0.R cloth/pants mask; shader albedo *= mix(vec3(1), outfit_tint, COLOR.r); disable vertex-color-as-albedo",
+        "width_factor": 0.78
+      }
+    },
+    {
+      "name": "average",
+      "path": "game/assets/v2/npc/average.glb",
+      "sha256": "09662e2dd0b46a893dbaa9d40d98b8f9919575eb870407efc5e6e157248dc6cf",
+      "triangles": 35072,
+      "visual_bounds_godot_m": [
+        [
+          -0.338684618473053,
+          0.0,
+          -0.2175000011920929
+        ],
+        [
+          0.3388223946094513,
+          1.8079999685287476,
+          0.12123642861843109
+        ]
+      ],
+      "markers_godot_m": {},
+      "colliders": 0,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/npc/npc_atlas_albedo.png",
+          "sha256": "eae626dff2a6e3eba3cae5237c676d9be0d2cb9b5e82021b656ef6670533ac2d",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/npc/npc_atlas_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/npc/npc_atlas_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "animations": [
+          "climb_out",
+          "dive",
+          "idle",
+          "sit",
+          "swim",
+          "talk",
+          "tread",
+          "walk",
+          "wave"
+        ],
+        "base_outfit": "casual",
+        "body_type": "average",
+        "depth_factor": 1.0,
+        "geometry_preserved_from_sha256": "9ea3b14ee361ac02438a765a14c8b42b1f131d7f4ed3c532690cd99cdbacaaf9",
+        "life_animation_extensions": {
+          "climb_out": {
+            "fps": 24,
+            "loop": false,
+            "root_motion": true
+          },
+          "dive": {
+            "fps": 24,
+            "loop": false,
+            "root_motion": true
+          },
+          "swim": {
+            "fps": 24,
+            "loop": true,
+            "root_motion": false
+          },
+          "tread": {
+            "fps": 24,
+            "loop": true,
+            "root_motion": false
+          }
+        },
+        "surface": "Accepted continuous rider topology, weighted-rest-center physique morph, preserved blended weights and 18-bone rest rig",
+        "tint": "body mesh, npc_atlas material, COLOR_0.R cloth/pants mask; shader albedo *= mix(vec3(1), outfit_tint, COLOR.r); disable vertex-color-as-albedo",
+        "width_factor": 1.0
+      }
+    },
+    {
+      "name": "athletic",
+      "path": "game/assets/v2/npc/athletic.glb",
+      "sha256": "599a4816c7d7d1561cb86912d127a2ac4cec90c1b155cf86fb6c0737a4a90acb",
+      "triangles": 39200,
+      "visual_bounds_godot_m": [
+        [
+          -0.3462163805961609,
+          0.0,
+          -0.22292500734329224
+        ],
+        [
+          0.3463468849658966,
+          1.8079999685287476,
+          0.1500985026359558
+        ]
+      ],
+      "markers_godot_m": {},
+      "colliders": 0,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/npc/npc_atlas_albedo.png",
+          "sha256": "eae626dff2a6e3eba3cae5237c676d9be0d2cb9b5e82021b656ef6670533ac2d",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/npc/npc_atlas_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/npc/npc_atlas_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "animations": [
+          "climb_out",
+          "dive",
+          "idle",
+          "sit",
+          "swim",
+          "talk",
+          "tread",
+          "walk",
+          "wave"
+        ],
+        "base_outfit": "cycling",
+        "body_type": "athletic",
+        "depth_factor": 1.07,
+        "geometry_preserved_from_sha256": "cf6755c04a1109f9eb61e9b869b4a95d81a3ace69f7dfa34db0835d827def57b",
+        "life_animation_extensions": {
+          "climb_out": {
+            "fps": 24,
+            "loop": false,
+            "root_motion": true
+          },
+          "dive": {
+            "fps": 24,
+            "loop": false,
+            "root_motion": true
+          },
+          "swim": {
+            "fps": 24,
+            "loop": true,
+            "root_motion": false
+          },
+          "tread": {
+            "fps": 24,
+            "loop": true,
+            "root_motion": false
+          }
+        },
+        "surface": "Accepted continuous rider topology, weighted-rest-center physique morph, preserved blended weights and 18-bone rest rig",
+        "tint": "body mesh, npc_atlas material, COLOR_0.R cloth/pants mask; shader albedo *= mix(vec3(1), outfit_tint, COLOR.r); disable vertex-color-as-albedo",
+        "width_factor": 1.16
+      }
+    },
+    {
+      "name": "sturdy",
+      "path": "game/assets/v2/npc/sturdy.glb",
+      "sha256": "7705fe689596bbb44526c96016bc5d4d6b51aa74133c7840dc8a1bed15af60ee",
+      "triangles": 39180,
+      "visual_bounds_godot_m": [
+        [
+          -0.3519081473350525,
+          0.0,
+          -0.2368749976158142
+        ],
+        [
+          0.35196080803871155,
+          1.8139402866363525,
+          0.17749997973442078
+        ]
+      ],
+      "markers_godot_m": {},
+      "colliders": 0,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/npc/npc_atlas_albedo.png",
+          "sha256": "eae626dff2a6e3eba3cae5237c676d9be0d2cb9b5e82021b656ef6670533ac2d",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "normal": {
+          "file": "game/assets/v2/npc/npc_atlas_normal.png",
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+          "size": [
+            2048,
+            2048
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/npc/npc_atlas_orm.png",
+          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "size": [
+            2048,
+            2048
+          ]
+        }
+      },
+      "metadata": {
+        "animations": [
+          "climb_out",
+          "dive",
+          "idle",
+          "sit",
+          "swim",
+          "talk",
+          "tread",
+          "walk",
+          "wave"
+        ],
+        "base_outfit": "furman",
+        "body_type": "sturdy",
+        "depth_factor": 1.25,
+        "geometry_preserved_from_sha256": "e2c200e0267f44de37c8c266cf79bdbc4548149c56b4e93259715081957ad26f",
+        "life_animation_extensions": {
+          "climb_out": {
+            "fps": 24,
+            "loop": false,
+            "root_motion": true
+          },
+          "dive": {
+            "fps": 24,
+            "loop": false,
+            "root_motion": true
+          },
+          "swim": {
+            "fps": 24,
+            "loop": true,
+            "root_motion": false
+          },
+          "tread": {
+            "fps": 24,
+            "loop": true,
+            "root_motion": false
+          }
+        },
+        "surface": "Accepted continuous rider topology, weighted-rest-center physique morph, preserved blended weights and 18-bone rest rig",
+        "tint": "body mesh, npc_atlas material, COLOR_0.R cloth/pants mask; shader albedo *= mix(vec3(1), outfit_tint, COLOR.r); disable vertex-color-as-albedo",
+        "width_factor": 1.28
+      }
+    }
+  ]
+}

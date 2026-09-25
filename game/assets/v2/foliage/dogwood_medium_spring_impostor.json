@@ -1,0 +1,61 @@
+{
+  "source_glb": "game/assets/v2/foliage/dogwood_medium_spring.glb",
+  "tree_height_m": 5.25,
+  "frame_width_m": 7.909728221639018,
+  "frame_height_m": 15.819456443278035,
+  "center_height_m": 2.625,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "dogwood_medium_spring_impostor.png",
+      "sha256": "1fb8406f61b309d76691c6e5604d3fc3d47616e782c01e319637604f63d29f5a",
+      "capture_source": "dogwood_medium_spring",
+      "byte_shared": false
+    },
+    "normal": {
+      "file": "dogwood_medium_spring_impostor_normal.png",
+      "sha256": "17d1ae9c3275c14cf6d1ccc7cddccec680efa3f6358e5df6acb5d0bcbf1eb5d1",
+      "capture_source": "dogwood_medium_spring",
+      "byte_shared": false
+    }
+  },
+  "season": "spring",
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; linear/non-color. Rotate by instance transform and normalize.",
+  "quad_center_local": [
+    0,
+    2.625,
+    0
+  ],
+  "root_pixel_y": [
+    340.9586712931018,
+    329.5763676115979
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2, top-left image origin. Clamp frame interior.",
+  "runtime": "Alpha scissor .5, neutral seasonal tint (already authored color). Wind on near/LOD1 geometry only."
+}

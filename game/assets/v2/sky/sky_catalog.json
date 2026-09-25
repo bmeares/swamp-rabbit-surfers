@@ -1,0 +1,46 @@
+{
+  "stars": {
+    "size_px": [
+      4096,
+      2048
+    ],
+    "projection": "equirectangular RGB sRGB",
+    "direction_formula": "lon=2*pi*(u-.5), lat=pi*(.5-v); Godot direction=(sin(lon)*cos(lat),sin(lat),-cos(lon)*cos(lat))",
+    "orientation": "Image top=zenith/+Y; bottom=-Y. Centre u=.5,v=.5 looks north/-Z; u=.75 looks east/+X. No horizon, sun, moon or foreground baked. Rotate azimuth in engine as desired.",
+    "brightness": "8-bit sRGB artistic night map. Radiance composed in linear space then sRGB encoded; decode sRGB once and start emission multiplier1. No HDR calibration.",
+    "content": "Original seeded magnitude-distributed solid-angle stars, colored soft halos, variable-width galactic band, bright bulge, multiscale clouds and cutting dust lanes; artistic dark-sky photograph interpretation.",
+    "revision": "b",
+    "star_count": 12000,
+    "crop_evidence": {
+      "file": "codex-sky-b-90deg.png",
+      "size_px": [
+        1024,
+        1024
+      ],
+      "longitude_degrees": 90,
+      "latitude_degrees": 90,
+      "centre_uv": [
+        0.14208984375,
+        0.552734375
+      ],
+      "resampled": false
+    }
+  },
+  "moon": {
+    "size_px": [
+      2048,
+      2048
+    ],
+    "content": "Original grayscale maria/crater interpretation; not a scientific lunar map or photo.",
+    "albedo": "sRGB RGBA, unlit/no baked terminator; alpha masks disk.",
+    "normal": "linear RGB tangent-space hemisphere plus crater relief. Decode normalize(rgb*2-1). +X right,+Y up,+Z toward viewer.",
+    "phase": "Multiply albedo by max(dot(decoded_normal, sun_direction_in_disk_tangent_space),0). Sun=(0,0,1) full; (1,0,0) half; (0,0,-1) new. Optional faint earthshine belongs to engine.",
+    "mesh": "Unit-radius disk centred at origin, front Godot -Z, vertical +Y. Diameter2m; billboard/scale at celestial distance. 128 triangles, no collision. Approximate angular diameter .5 degrees: radius=distance*tan(.25deg)."
+  },
+  "hashes": {
+    "stars.png": "9a6690a3d58c3f2a0ac62e0d4260294fc2a1160606a3ec74895acbc9b7975551",
+    "moon_albedo.png": "3105ed1dda9bf0fa7e35b0723f32904de83f5f32947a9bc2a1c29eca48126c2f",
+    "moon_normal.png": "2562fffe77ef574bafad1c2dafe4c1205316ee79d5d8ff1995fd1f8e64729524",
+    "moon_orm.png": "551bc0e15c2edadbadf722d05fe284f64ed4baff011bca2d3344763f2c4eeaf8"
+  }
+}

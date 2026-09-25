@@ -1,0 +1,63 @@
+// game/world/foliage_wind.gdshader + the Interact disturbance field and gusting global wind.
+// Same uniforms as the original (world_builder._wind_mat / apply_season set them unchanged), plus
+// `flatten` (0 trees and bushes: bend away from the push; 1 groundcover: lay down and spring back as
+// the field decays). The globals are registered by the Interact autoload (game/interact/field.gd).
+shader_type spatial;
+render_mode cull_disabled;
+
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
+uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap;
+uniform float alpha_cut = 0.5;
+uniform float sway_m = 0.25;          // outer-leaf displacement at weight 1
+uniform vec2 wind_dir = vec2(0.8, 0.6);
+uniform float gust_hz = 0.35;
+uniform vec3 season_tint : source_color = vec3(1.0);
+uniform float tint_mix = 0.0;
+uniform float desat = 0.0;
+uniform float thin = 0.0;
+uniform float flatten = 0.0;
+uniform float bend_m = 0.6;           // tree/bush tip displacement at a full-strength push
+global uniform sampler2D interact_disturb;       // RG = push XZ (-1..1), 64 x 64 over 48 m
+global uniform vec2 interact_disturb_origin;     // world XZ of texel (0, 0)
+global uniform float interact_disturb_size;
+global uniform vec2 interact_wind;               // XZ, length = strength (1 = the old fixed sway)
+varying float leaf;
+
+void vertex() {
+	float w = COLOR.r;
+	leaf = smoothstep(0.25, 0.45, w);
+	vec3 base = MODEL_MATRIX[3].xyz;
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float t = TIME * gust_hz * 6.2831853 + dot(base.xz, vec2(0.13, 0.07));
+	float s = sin(t) * 0.7 + sin(t * 2.7 + VERTEX.y) * 0.3;
+	float ws = length(interact_wind);
+	vec2 wd = ws > 0.001 ? interact_wind / ws : normalize(wind_dir);
+	float amp = ws > 0.001 ? ws : 1.0;
+	// sway scales with the gust; strong gusts also add a steady lean downwind
+	vec3 push = vec3(wd.x, 0.0, wd.y) * (s * amp + max(amp - 1.0, 0.0) * 0.6) * sway_m * mix(w, 1.0, flatten * 0.5);
+	vec2 uv = (wp.xz - interact_disturb_origin) / max(interact_disturb_size, 0.001);
+	vec2 d = vec2(0.0);
+	if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
+		d = textureLod(interact_disturb, uv, 0.0).rg;
+	}
+	float h = max(wp.y - base.y, 0.0);                  // height above the instance root
+	float tip = mix(w * bend_m, min(h, 0.9), flatten);   // trees: by wind weight; grass: by height
+	push += vec3(d.x, 0.0, d.y) * tip;
+	push.y -= flatten * length(d) * h * 0.75;           // grass lies down under feet and wheels
+	VERTEX += (inverse(MODEL_MATRIX) * vec4(push, 0.0)).xyz;
+}
+
+void fragment() {
+	vec4 a = texture(albedo_tex, UV);
+	if (a.a < alpha_cut) { discard; }
+	if (thin > 0.0 && leaf > 0.5 && fract(sin(dot(floor(UV * 256.0), vec2(12.9898, 78.233))) * 43758.5453) < thin) { discard; }
+	float lum = dot(a.rgb, vec3(0.3, 0.59, 0.11));
+	vec3 c = mix(a.rgb, season_tint * lum * 2.2, tint_mix * leaf);
+	ALBEDO = mix(c, vec3(lum), desat * leaf);
+	vec3 orm = texture(orm_tex, UV).rgb;
+	AO = orm.r;
+	ROUGHNESS = orm.g;
+	METALLIC = orm.b;
+	NORMAL_MAP = texture(normal_tex, UV).rgb;
+}
