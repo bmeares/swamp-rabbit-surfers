@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "modules": [
+    {
+      "name": "furman_bell_tower",
+      "path": "game/assets/v2/landmarks/furman_bell_tower.glb",
+      "sha256": "3ebb6c3ff232a52016323c8df62f7496f55211870dc83cc30842320da4864bb3",
+      "triangles": 39905,
+      "lod1": {
+        "path": "game/assets/v2/landmarks/furman_bell_tower_lod1.glb",
+        "sha256": "98e5dffcca68e10aabdd8c41f4f5b94321d708fcb12a738b7842158c16fa6277",
+        "triangles": 6331
+      },
+      "layout": "game/assets/v2/landmarks/furman_bell_tower_layout.json",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/landmarks/furman_bell_tower_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "339fe368b3525c5a7444a99ceac29c35894b4c2a43abf0c7bed91eecad1f488c"
+        },
+        "normal": {
+          "file": "game/assets/v2/landmarks/furman_bell_tower_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "3e9be6c57824d33893042d0dc391940d0fc54465209575a7cac9c47965c954aa"
+        },
+        "orm": {
+          "file": "game/assets/v2/landmarks/furman_bell_tower_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f67c68451bbfefb0114a65e2a02a249503956a7dd0880e6deba5245515cacd08"
+        },
+        "emissive": {
+          "file": "game/assets/v2/landmarks/furman_bell_tower_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "a6c71c5a4ae47632891388240cb48ce2cf252ec82b5d591a02d92b86bc14ce26"
+        }
+      },
+      "metadata": {
+        "family": "furman_bell_tower",
+        "lod": 0,
+        "footprint_m": [
+          89,
+          84
+        ],
+        "tower_height_m": 26.82,
+        "origin": "Tower ground centre (landmark lat/lon); footprint is offset toward the shore (-Z front is the peninsula tip).",
+        "entrance_godot_m": [
+          0,
+          0,
+          28.3
+        ],
+        "bell_godot_m": [
+          0,
+          19.6,
+          0
+        ],
+        "nodes": [
+          "tower",
+          "amphitheater",
+          "walk"
+        ],
+        "double_sided": false,
+        "reference_status": "Reference-informed stylisation. Height follows the published 88 ft (26.8 m) replica of the 1854 Jones and Lee Florentine tower; colonnade, window rhythm, amphitheater form and walk layout are modelled interpretations, not surveyed.",
+        "references": [
+          "https://greenville360.com/history/furmanbelltower/",
+          "https://www.scpictureproject.org/greenville-county/furman-bell-tower.html",
+          "https://www.furman.edu/news/history-of-the-bell-tower/",
+          "https://www.furman.edu/academics/music/facilities/lakeside-amphitheater/"
+        ],
+        "collision": "Solid tower and plinth boxes, stage block, continuous lake wall. Loggia, colonnade and seat walls visual.",
+        "emission": "Warm uplight wash painted on the tower walls and trim (strongest at the base, eight cones), lit belfry interior, loggia ceiling, lamp lanterns and uplight lenses. Scale emission 0 by day to 1 at night; optional SpotLights at light_* markers (aimed at the tower via marker basis -Z).",
+        "layout": "game/assets/v2/landmarks/furman_bell_tower_layout.json"
+      }
+    },
+    {
+      "name": "paris_mountain_fire_tower_ruin",
+      "path": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin.glb",
+      "sha256": "66595d7078f7fe3fb088936fae16f34c478143e54c3719a1f9d04877adb1e5b8",
+      "triangles": 4602,
+      "lod1": {
+        "path": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_lod1.glb",
+        "sha256": "9278d9658c2bc5c9410035ac89c008d2ee0d168a2a1ecee5ca0ff78853e26990",
+        "triangles": 768
+      },
+      "layout": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_layout.json",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "aeeac00de48047ef1f1334faca7f5fd68db9999e22a0d001a736de36f43584e3"
+        },
+        "normal": {
+          "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "0c93d02f482594288e8b6c64be9731253ed570958555b791cf05f543d5fe455c"
+        },
+        "orm": {
+          "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "0f6ec73a3274b8f138b27f4aaeff5f2e4be64a86ca47d14575e0aac291c71ef7"
+        }
+      },
+      "metadata": {
+        "family": "paris_mountain_fire_tower_ruin",
+        "lod": 0,
+        "footprint_m": [
+          22,
+          23
+        ],
+        "origin": "Centre of the four footings at grade.",
+        "entrance_godot_m": [
+          0,
+          0,
+          9.6
+        ],
+        "viewpoint_godot_m": [
+          0.4,
+          2.4,
+          -8.4
+        ],
+        "viewpoint_facing": "marker basis -Z (asset front). Rotate the asset so -Z points to bearing 186.8 deg (downtown).",
+        "double_sided": false,
+        "reference_status": "Per codex-0115: the Fire Tower Trail ends at remains of the former lookout, not a standing tower. Footing spacing, leg members, fallen section, sign and bench are modelled interpretations.",
+        "references": [
+          "https://www.randomconnections.com/fire-towers-paris-mountain-and-cleveland/",
+          "https://southcarolinaparks.com/paris-mountain/trails"
+        ],
+        "collision": "Four footing boxes, overlook slab, bench. Steel remnants and small rocks visual only.",
+        "emission": "None (unlit ruin).",
+        "nodes": [
+          "clearing",
+          "footings",
+          "leg_stubs",
+          "fallen_section",
+          "outcrop",
+          "shrubs",
+          "interpretive_sign",
+          "bench"
+        ],
+        "layout": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_layout.json"
+      }
+    }
+  ]
+}

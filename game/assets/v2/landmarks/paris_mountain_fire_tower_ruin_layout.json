@@ -1,0 +1,259 @@
+{
+  "name": "paris_mountain_fire_tower_ruin",
+  "units": "metres, Godot axes (Y up, -Z front); origin = centre of the four footings",
+  "size": 2048,
+  "regions": {
+    "concrete": {
+      "rect_px": [
+        0,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 2.0,
+      "mode": "box"
+    },
+    "concrete_moss": {
+      "rect_px": [
+        256,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 2.0,
+      "mode": "box"
+    },
+    "rust": {
+      "rect_px": [
+        512,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "rust_dark": {
+      "rect_px": [
+        768,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "granite": {
+      "rect_px": [
+        1024,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 3.0,
+      "mode": "box"
+    },
+    "granite_top": {
+      "rect_px": [
+        1280,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 3.0,
+      "mode": "box"
+    },
+    "sign_panel": {
+      "rect_px": [
+        1536,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "fit"
+    },
+    "sign_wood": {
+      "rect_px": [
+        1792,
+        0,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "bench_wood": {
+      "rect_px": [
+        0,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "bench_stone": {
+      "rect_px": [
+        256,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.5,
+      "mode": "box"
+    },
+    "ground": {
+      "rect_px": [
+        512,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 6.0,
+      "mode": "box"
+    },
+    "bolt": {
+      "rect_px": [
+        768,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 0.3,
+      "mode": "box"
+    },
+    "rubble": {
+      "rect_px": [
+        1024,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "litter": {
+      "rect_px": [
+        1280,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 3.0,
+      "mode": "box"
+    },
+    "sign_back": {
+      "rect_px": [
+        1536,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    },
+    "laurel": {
+      "rect_px": [
+        1792,
+        256,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.5,
+      "mode": "box"
+    },
+    "moss": {
+      "rect_px": [
+        0,
+        512,
+        256,
+        256
+      ],
+      "metres_per_cell": 1.0,
+      "mode": "box"
+    }
+  },
+  "origin": "top-left",
+  "site": {
+    "lat_lon_approx": [
+      34.942,
+      -82.387
+    ],
+    "godot_world_m_approx": [
+      1285.7,
+      null,
+      -10717.1
+    ],
+    "note": "Approximate former lookout site on the Fire Tower Trail; not in game/data/landmarks.json. Verify against trail GIS before placement."
+  },
+  "placement": {
+    "heading_note": "Rotate so asset -Z faces downtown Greenville.",
+    "bearing_to_downtown_deg": 186.8,
+    "distance_to_downtown_m": 10794
+  },
+  "entrance": {
+    "godot_m": [
+      0,
+      0,
+      9.6
+    ],
+    "note": "Fire Tower Trail arrival; sign faces this way."
+  },
+  "viewpoint": {
+    "godot_m": [
+      0.4,
+      2.4,
+      -8.4
+    ],
+    "eye_height_m": 1.6,
+    "stand_on": "overlook_slab-colonly",
+    "facing": "marker -Z = asset front = downtown",
+    "use": "Paris Mountain vista camera"
+  },
+  "terrain_flat_pad_godot_m": {
+    "shape": "circle",
+    "centre": [
+      0,
+      0,
+      0
+    ],
+    "radius": 10.5,
+    "y": 0,
+    "blend_m": 6,
+    "note": "Summit clearing; let terrain fall away beyond the outcrop (-Z) for the overlook."
+  },
+  "clearing_radius_m": 9,
+  "markers": {
+    "entrance": [
+      0.0,
+      0.0,
+      9.6
+    ],
+    "seat": [
+      -1.4,
+      0.47,
+      -5.3
+    ],
+    "sign": [
+      3.6,
+      0.98,
+      5.18
+    ],
+    "tower_centre": [
+      0.0,
+      0.0,
+      -0.0
+    ],
+    "viewpoint": [
+      0.4,
+      2.4,
+      -8.4
+    ]
+  },
+  "lod1": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_lod1.glb",
+  "triangles": {
+    "lod0": 4602,
+    "lod1": 768
+  }
+}

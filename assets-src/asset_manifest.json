@@ -17498,7 +17498,7 @@
   },
   "landmarks/furman_bell_tower": {
     "asset": "game/assets/v2/landmarks/furman_bell_tower.glb",
-    "bytes": 4269920,
+    "bytes": 4269904,
     "collision_triangles": 1548,
     "metadata": {
       "bell_godot_m": [
@@ -17536,7 +17536,7 @@
       ],
       "tower_height_m": 26.82
     },
-    "sha256": "27efab3279385f8f881f517c8dd572657c5c37cee248c02f405b816b67a1547d",
+    "sha256": "3ebb6c3ff232a52016323c8df62f7496f55211870dc83cc30842320da4864bb3",
     "source": "assets-src/landmarks/furman_bell_tower.blend",
     "textures": {
       "albedo": {
@@ -17576,7 +17576,7 @@
   },
   "landmarks/furman_bell_tower_lod1": {
     "asset": "game/assets/v2/landmarks/furman_bell_tower_lod1.glb",
-    "bytes": 693072,
+    "bytes": 693052,
     "collision_triangles": 780,
     "metadata": {
       "bell_godot_m": [
@@ -17614,7 +17614,7 @@
       ],
       "tower_height_m": 26.82
     },
-    "sha256": "31878b8817ec61a0f02eac255ceab6d7f542addd0c8534361d4764bd98394130",
+    "sha256": "98e5dffcca68e10aabdd8c41f4f5b94321d708fcb12a738b7842158c16fa6277",
     "source": "assets-src/landmarks/furman_bell_tower_lod1.blend",
     "textures": {
       "albedo": {
@@ -18374,7 +18374,7 @@
   },
   "landmarks/paris_mountain_fire_tower_ruin": {
     "asset": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin.glb",
-    "bytes": 278840,
+    "bytes": 588364,
     "collision_triangles": 72,
     "metadata": {
       "collision": "Four footing boxes, overlook slab, bench. Steel remnants and small rocks visual only.",
@@ -18398,6 +18398,7 @@
         "leg_stubs",
         "fallen_section",
         "outcrop",
+        "shrubs",
         "interpretive_sign",
         "bench"
       ],
@@ -18410,16 +18411,16 @@
       "viewpoint_facing": "marker basis -Z (asset front). Rotate the asset so -Z points to bearing 186.8 deg (downtown).",
       "viewpoint_godot_m": [
         0.4,
-        2.62,
-        -8.2
+        2.4,
+        -8.4
       ]
     },
-    "sha256": "6b4fb3381d9e7a1d52201136147535f3ee1274c32ef789d67f4f4200943a549d",
+    "sha256": "66595d7078f7fe3fb088936fae16f34c478143e54c3719a1f9d04877adb1e5b8",
     "source": "assets-src/landmarks/paris_mountain_fire_tower_ruin.blend",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_albedo.png",
-        "sha256": "d9e4a39cfc763ffb97a4e6037e4f88510d86905aa2c32a0cb7195f12199528ca",
+        "sha256": "aeeac00de48047ef1f1334faca7f5fd68db9999e22a0d001a736de36f43584e3",
         "size": [
           2048,
           2048
@@ -18427,7 +18428,7 @@
       },
       "normal": {
         "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_normal.png",
-        "sha256": "ec0a00c6b10d46b5b31d67c97d8f025754b370bcd6c2e608df570460740216ae",
+        "sha256": "0c93d02f482594288e8b6c64be9731253ed570958555b791cf05f543d5fe455c",
         "size": [
           2048,
           2048
@@ -18435,18 +18436,18 @@
       },
       "orm": {
         "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_orm.png",
-        "sha256": "6c7591dd8b55f87ee182966f3874c168fd5b4092babdbe362c31a5ddc6606233",
+        "sha256": "0f6ec73a3274b8f138b27f4aaeff5f2e4be64a86ca47d14575e0aac291c71ef7",
         "size": [
           2048,
           2048
         ]
       }
     },
-    "triangles": 2361
+    "triangles": 4602
   },
   "landmarks/paris_mountain_fire_tower_ruin_lod1": {
     "asset": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_lod1.glb",
-    "bytes": 56420,
+    "bytes": 114660,
     "collision_triangles": 72,
     "metadata": {
       "collision": "Four footing boxes, overlook slab, bench. Steel remnants and small rocks visual only.",
@@ -18470,6 +18471,7 @@
         "leg_stubs",
         "fallen_section",
         "outcrop",
+        "shrubs",
         "interpretive_sign",
         "bench"
       ],
@@ -18482,16 +18484,16 @@
       "viewpoint_facing": "marker basis -Z (asset front). Rotate the asset so -Z points to bearing 186.8 deg (downtown).",
       "viewpoint_godot_m": [
         0.4,
-        2.62,
-        -8.2
+        2.4,
+        -8.4
       ]
     },
-    "sha256": "1857353d944f7f568b270e97e8ecae2ea504454980d1ed8000183dfb795d10f0",
+    "sha256": "9278d9658c2bc5c9410035ac89c008d2ee0d168a2a1ecee5ca0ff78853e26990",
     "source": "assets-src/landmarks/paris_mountain_fire_tower_ruin_lod1.blend",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_albedo.png",
-        "sha256": "d9e4a39cfc763ffb97a4e6037e4f88510d86905aa2c32a0cb7195f12199528ca",
+        "sha256": "aeeac00de48047ef1f1334faca7f5fd68db9999e22a0d001a736de36f43584e3",
         "size": [
           2048,
           2048
@@ -18499,7 +18501,7 @@
       },
       "normal": {
         "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_normal.png",
-        "sha256": "ec0a00c6b10d46b5b31d67c97d8f025754b370bcd6c2e608df570460740216ae",
+        "sha256": "0c93d02f482594288e8b6c64be9731253ed570958555b791cf05f543d5fe455c",
         "size": [
           2048,
           2048
@@ -18507,14 +18509,14 @@
       },
       "orm": {
         "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_orm.png",
-        "sha256": "6c7591dd8b55f87ee182966f3874c168fd5b4092babdbe362c31a5ddc6606233",
+        "sha256": "0f6ec73a3274b8f138b27f4aaeff5f2e4be64a86ca47d14575e0aac291c71ef7",
         "size": [
           2048,
           2048
         ]
       }
     },
-    "triangles": 379
+    "triangles": 768
   },
   "landmarks/peace_center": {
     "asset": "game/assets/v2/landmarks/peace_center.glb",
