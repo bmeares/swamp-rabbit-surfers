@@ -1,70 +1,820 @@
 {
-  "size": 2048,
-  "regions": {
-    "paint": [
-      0,
-      0
-    ],
-    "dark_paint": [
-      1,
-      0
-    ],
-    "rubber": [
-      2,
-      0
-    ],
-    "steel": [
-      3,
-      0
-    ],
-    "chrome": [
-      0,
-      1
-    ],
-    "skin": [
-      1,
-      1
-    ],
-    "hair": [
-      2,
-      1
-    ],
-    "white": [
-      3,
-      1
-    ],
-    "cloth": [
-      0,
-      2
-    ],
-    "pants": [
-      1,
-      2
-    ],
-    "gold": [
-      2,
-      2
-    ],
-    "glass": [
-      3,
-      2
-    ],
-    "leather": [
-      0,
-      3
-    ],
-    "red": [
-      1,
-      3
-    ],
-    "wood": [
-      2,
-      3
-    ],
-    "black": [
-      3,
-      3
-    ]
+ "size": 1024,
+ "grid": 16,
+ "cell_px": 64,
+ "origin": "top-left",
+ "halves": "left = base colour, right = the one soft shade step (skin / hair loops facing down)",
+ "swatches": [
+  {
+   "index": 0,
+   "cell": [
+    0,
+    0
+   ],
+   "hex": "#FFFFFF",
+   "kind": "skin"
   },
-  "origin": "top-left"
+  {
+   "index": 1,
+   "cell": [
+    1,
+    0
+   ],
+   "hex": "#2A201D",
+   "kind": "flat"
+  },
+  {
+   "index": 2,
+   "cell": [
+    2,
+    0
+   ],
+   "hex": "#FFFFFF",
+   "kind": "flat"
+  },
+  {
+   "index": 3,
+   "cell": [
+    3,
+    0
+   ],
+   "hex": "#8C8C8C",
+   "kind": "hair"
+  },
+  {
+   "index": 4,
+   "cell": [
+    4,
+    0
+   ],
+   "hex": "#FFC2B4",
+   "kind": "skin"
+  },
+  {
+   "index": 5,
+   "cell": [
+    5,
+    0
+   ],
+   "hex": "#6E3530",
+   "kind": "flat"
+  },
+  {
+   "index": 6,
+   "cell": [
+    6,
+    0
+   ],
+   "hex": "#3A2E2A",
+   "kind": "flat"
+  },
+  {
+   "index": 7,
+   "cell": [
+    7,
+    0
+   ],
+   "hex": "#FFFFFF",
+   "kind": "hair"
+  },
+  {
+   "index": 8,
+   "cell": [
+    8,
+    0
+   ],
+   "hex": "#D2525A",
+   "kind": "cloth"
+  },
+  {
+   "index": 9,
+   "cell": [
+    9,
+    0
+   ],
+   "hex": "#F2F1EE",
+   "kind": "cloth"
+  },
+  {
+   "index": 10,
+   "cell": [
+    10,
+    0
+   ],
+   "hex": "#2F3A4A",
+   "kind": "cloth"
+  },
+  {
+   "index": 11,
+   "cell": [
+    11,
+    0
+   ],
+   "hex": "#F4EFE6",
+   "kind": "cloth"
+  },
+  {
+   "index": 12,
+   "cell": [
+    12,
+    0
+   ],
+   "hex": "#3E5C86",
+   "kind": "cloth"
+  },
+  {
+   "index": 13,
+   "cell": [
+    13,
+    0
+   ],
+   "hex": "#6F8DB5",
+   "kind": "cloth"
+  },
+  {
+   "index": 14,
+   "cell": [
+    14,
+    0
+   ],
+   "hex": "#6B4A33",
+   "kind": "cloth"
+  },
+  {
+   "index": 15,
+   "cell": [
+    15,
+    0
+   ],
+   "hex": "#C9A45C",
+   "kind": "cloth"
+  },
+  {
+   "index": 16,
+   "cell": [
+    0,
+    1
+   ],
+   "hex": "#F5F2EA",
+   "kind": "cloth"
+  },
+  {
+   "index": 17,
+   "cell": [
+    1,
+    1
+   ],
+   "hex": "#D86A4A",
+   "kind": "cloth"
+  },
+  {
+   "index": 18,
+   "cell": [
+    2,
+    1
+   ],
+   "hex": "#2B2F36",
+   "kind": "cloth"
+  },
+  {
+   "index": 19,
+   "cell": [
+    3,
+    1
+   ],
+   "hex": "#FFFFFF",
+   "kind": "cloth"
+  },
+  {
+   "index": 20,
+   "cell": [
+    4,
+    1
+   ],
+   "hex": "#24272D",
+   "kind": "cloth"
+  },
+  {
+   "index": 21,
+   "cell": [
+    5,
+    1
+   ],
+   "hex": "#E2E24A",
+   "kind": "cloth"
+  },
+  {
+   "index": 22,
+   "cell": [
+    6,
+    1
+   ],
+   "hex": "#E9E4DA",
+   "kind": "cloth"
+  },
+  {
+   "index": 23,
+   "cell": [
+    7,
+    1
+   ],
+   "hex": "#6B6F78",
+   "kind": "cloth"
+  },
+  {
+   "index": 24,
+   "cell": [
+    8,
+    1
+   ],
+   "hex": "#4F535C",
+   "kind": "cloth"
+  },
+  {
+   "index": 25,
+   "cell": [
+    9,
+    1
+   ],
+   "hex": "#E4E0D8",
+   "kind": "cloth"
+  },
+  {
+   "index": 26,
+   "cell": [
+    10,
+    1
+   ],
+   "hex": "#8C4F3E",
+   "kind": "cloth"
+  },
+  {
+   "index": 27,
+   "cell": [
+    11,
+    1
+   ],
+   "hex": "#33415C",
+   "kind": "cloth"
+  },
+  {
+   "index": 28,
+   "cell": [
+    12,
+    1
+   ],
+   "hex": "#26324A",
+   "kind": "cloth"
+  },
+  {
+   "index": 29,
+   "cell": [
+    13,
+    1
+   ],
+   "hex": "#B8433F",
+   "kind": "cloth"
+  },
+  {
+   "index": 30,
+   "cell": [
+    14,
+    1
+   ],
+   "hex": "#2F3440",
+   "kind": "cloth"
+  },
+  {
+   "index": 31,
+   "cell": [
+    15,
+    1
+   ],
+   "hex": "#5A3A28",
+   "kind": "cloth"
+  },
+  {
+   "index": 32,
+   "cell": [
+    0,
+    2
+   ],
+   "hex": "#2C211B",
+   "kind": "cloth"
+  },
+  {
+   "index": 33,
+   "cell": [
+    1,
+    2
+   ],
+   "hex": "#FFF8EC",
+   "kind": "cloth"
+  },
+  {
+   "index": 34,
+   "cell": [
+    2,
+    2
+   ],
+   "hex": "#C99A6B",
+   "kind": "cloth"
+  },
+  {
+   "index": 35,
+   "cell": [
+    3,
+    2
+   ],
+   "hex": "#8A5E3C",
+   "kind": "cloth"
+  },
+  {
+   "index": 36,
+   "cell": [
+    4,
+    2
+   ],
+   "hex": "#7E9C7A",
+   "kind": "cloth"
+  },
+  {
+   "index": 37,
+   "cell": [
+    5,
+    2
+   ],
+   "hex": "#E9E4D6",
+   "kind": "cloth"
+  },
+  {
+   "index": 38,
+   "cell": [
+    6,
+    2
+   ],
+   "hex": "#667F62",
+   "kind": "cloth"
+  },
+  {
+   "index": 39,
+   "cell": [
+    7,
+    2
+   ],
+   "hex": "#E7C35A",
+   "kind": "cloth"
+  },
+  {
+   "index": 40,
+   "cell": [
+    8,
+    2
+   ],
+   "hex": "#C8B48A",
+   "kind": "cloth"
+  },
+  {
+   "index": 41,
+   "cell": [
+    9,
+    2
+   ],
+   "hex": "#B19C73",
+   "kind": "cloth"
+  },
+  {
+   "index": 42,
+   "cell": [
+    10,
+    2
+   ],
+   "hex": "#3A2C22",
+   "kind": "cloth"
+  },
+  {
+   "index": 43,
+   "cell": [
+    11,
+    2
+   ],
+   "hex": "#4A3A2E",
+   "kind": "cloth"
+  },
+  {
+   "index": 44,
+   "cell": [
+    12,
+    2
+   ],
+   "hex": "#2A221C",
+   "kind": "cloth"
+  },
+  {
+   "index": 45,
+   "cell": [
+    13,
+    2
+   ],
+   "hex": "#5B3A8E",
+   "kind": "cloth"
+  },
+  {
+   "index": 46,
+   "cell": [
+    14,
+    2
+   ],
+   "hex": "#472C72",
+   "kind": "cloth"
+  },
+  {
+   "index": 47,
+   "cell": [
+    15,
+    2
+   ],
+   "hex": "#C9B98F",
+   "kind": "cloth"
+  },
+  {
+   "index": 48,
+   "cell": [
+    0,
+    3
+   ],
+   "hex": "#B3A37A",
+   "kind": "cloth"
+  },
+  {
+   "index": 49,
+   "cell": [
+    1,
+    3
+   ],
+   "hex": "#34495E",
+   "kind": "cloth"
+  },
+  {
+   "index": 50,
+   "cell": [
+    2,
+    3
+   ],
+   "hex": "#22303F",
+   "kind": "cloth"
+  },
+  {
+   "index": 51,
+   "cell": [
+    3,
+    3
+   ],
+   "hex": "#F1E8D8",
+   "kind": "cloth"
+  },
+  {
+   "index": 52,
+   "cell": [
+    4,
+    3
+   ],
+   "hex": "#DDD1BC",
+   "kind": "cloth"
+  },
+  {
+   "index": 53,
+   "cell": [
+    5,
+    3
+   ],
+   "hex": "#2C2C30",
+   "kind": "cloth"
+  },
+  {
+   "index": 54,
+   "cell": [
+    6,
+    3
+   ],
+   "hex": "#3E6B4A",
+   "kind": "cloth"
+  },
+  {
+   "index": 55,
+   "cell": [
+    7,
+    3
+   ],
+   "hex": "#2F553A",
+   "kind": "cloth"
+  },
+  {
+   "index": 56,
+   "cell": [
+    8,
+    3
+   ],
+   "hex": "#1C1C1E",
+   "kind": "cloth"
+  },
+  {
+   "index": 57,
+   "cell": [
+    9,
+    3
+   ],
+   "hex": "#6F9A5B",
+   "kind": "cloth"
+  },
+  {
+   "index": 58,
+   "cell": [
+    10,
+    3
+   ],
+   "hex": "#5C8249",
+   "kind": "cloth"
+  },
+  {
+   "index": 59,
+   "cell": [
+    11,
+    3
+   ],
+   "hex": "#8A6844",
+   "kind": "cloth"
+  },
+  {
+   "index": 60,
+   "cell": [
+    12,
+    3
+   ],
+   "hex": "#6F5236",
+   "kind": "cloth"
+  },
+  {
+   "index": 61,
+   "cell": [
+    13,
+    3
+   ],
+   "hex": "#D8B56A",
+   "kind": "cloth"
+  },
+  {
+   "index": 62,
+   "cell": [
+    14,
+    3
+   ],
+   "hex": "#4F6B3F",
+   "kind": "cloth"
+  },
+  {
+   "index": 63,
+   "cell": [
+    15,
+    3
+   ],
+   "hex": "#33452A",
+   "kind": "cloth"
+  },
+  {
+   "index": 64,
+   "cell": [
+    0,
+    4
+   ],
+   "hex": "#F6F4EE",
+   "kind": "cloth"
+  },
+  {
+   "index": 65,
+   "cell": [
+    1,
+    4
+   ],
+   "hex": "#E4E0D6",
+   "kind": "cloth"
+  },
+  {
+   "index": 66,
+   "cell": [
+    2,
+    4
+   ],
+   "hex": "#B9352F",
+   "kind": "cloth"
+  },
+  {
+   "index": 67,
+   "cell": [
+    3,
+    4
+   ],
+   "hex": "#23304D",
+   "kind": "cloth"
+  },
+  {
+   "index": 68,
+   "cell": [
+    4,
+    4
+   ],
+   "hex": "#1F1F24",
+   "kind": "cloth"
+  },
+  {
+   "index": 69,
+   "cell": [
+    5,
+    4
+   ],
+   "hex": "#111114",
+   "kind": "cloth"
+  },
+  {
+   "index": 70,
+   "cell": [
+    6,
+    4
+   ],
+   "hex": "#B4D234",
+   "kind": "cloth"
+  },
+  {
+   "index": 71,
+   "cell": [
+    7,
+    4
+   ],
+   "hex": "#1E2226",
+   "kind": "cloth"
+  },
+  {
+   "index": 72,
+   "cell": [
+    8,
+    4
+   ],
+   "hex": "#2E3440",
+   "kind": "cloth"
+  },
+  {
+   "index": 73,
+   "cell": [
+    9,
+    4
+   ],
+   "hex": "#FF7A59",
+   "kind": "cloth"
+  },
+  {
+   "index": 74,
+   "cell": [
+    10,
+    4
+   ],
+   "hex": "#4A3F5E",
+   "kind": "cloth"
+  },
+  {
+   "index": 75,
+   "cell": [
+    11,
+    4
+   ],
+   "hex": "#3A3050",
+   "kind": "cloth"
+  },
+  {
+   "index": 76,
+   "cell": [
+    12,
+    4
+   ],
+   "hex": "#3B3347",
+   "kind": "cloth"
+  },
+  {
+   "index": 77,
+   "cell": [
+    13,
+    4
+   ],
+   "hex": "#EDC3A2",
+   "kind": "skin"
+  },
+  {
+   "index": 78,
+   "cell": [
+    14,
+    4
+   ],
+   "hex": "#5D2E19",
+   "kind": "hair"
+  },
+  {
+   "index": 79,
+   "cell": [
+    15,
+    4
+   ],
+   "hex": "#ED9C7E",
+   "kind": "skin"
+  },
+  {
+   "index": 80,
+   "cell": [
+    0,
+    5
+   ],
+   "hex": "#9C4E2B",
+   "kind": "hair"
+  },
+  {
+   "index": 81,
+   "cell": [
+    1,
+    5
+   ],
+   "hex": "#94603D",
+   "kind": "skin"
+  },
+  {
+   "index": 82,
+   "cell": [
+    2,
+    5
+   ],
+   "hex": "#120D0A",
+   "kind": "hair"
+  },
+  {
+   "index": 83,
+   "cell": [
+    3,
+    5
+   ],
+   "hex": "#944C2F",
+   "kind": "skin"
+  },
+  {
+   "index": 84,
+   "cell": [
+    4,
+    5
+   ],
+   "hex": "#1F1712",
+   "kind": "hair"
+  },
+  {
+   "index": 85,
+   "cell": [
+    5,
+    5
+   ],
+   "hex": "#BC7F55",
+   "kind": "skin"
+  },
+  {
+   "index": 86,
+   "cell": [
+    6,
+    5
+   ],
+   "hex": "#251911",
+   "kind": "hair"
+  },
+  {
+   "index": 87,
+   "cell": [
+    7,
+    5
+   ],
+   "hex": "#3F2A1D",
+   "kind": "hair"
+  },
+  {
+   "index": 88,
+   "cell": [
+    8,
+    5
+   ],
+   "hex": "#6E4128",
+   "kind": "skin"
+  },
+  {
+   "index": 89,
+   "cell": [
+    9,
+    5
+   ],
+   "hex": "#6E341F",
+   "kind": "skin"
+  }
+ ],
+ "masks": "COLOR_0 R outfit tint, G skin tint, B hair tint; tinted swatches are near-white so the tint is the colour"
 }

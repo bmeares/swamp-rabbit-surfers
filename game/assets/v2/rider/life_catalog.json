@@ -7,18 +7,18 @@
     {
       "name": "rider_casual",
       "path": "game/assets/v2/rider/rider_casual.glb",
-      "sha256": "7dea1298519a10a9359b42f45c4320363d43743c4f10025db987dedd873fc45b",
-      "triangles": 34520,
+      "sha256": "d111bb6ff28fcaa1a8566566d150593595757527c4f43ad09592f94633732121",
+      "triangles": 14496,
       "visual_bounds_godot_m": [
         [
-          -0.3386845886707306,
-          0.0,
-          -0.2175000011920929
+          -0.3308051824569702,
+          0.0010000001639127731,
+          -0.3081548810005188
         ],
         [
-          0.33881959319114685,
-          1.8079999685287476,
-          0.1211712434887886
+          0.3308051824569702,
+          1.7657198905944824,
+          0.13915617763996124
         ]
       ],
       "markers_godot_m": {},
@@ -26,26 +26,18 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/rider/rider_casual_albedo.png",
-          "sha256": "f69d835a94aa4773c505da23883c8e4ffd4e2408647790b6e597ad7fd8b0b2df",
+          "sha256": "ebe099934b59ee6f229f1939ceb33cb5e2d6cd2106044847e91f455fc8484a98",
           "size": [
-            2048,
-            2048
-          ]
-        },
-        "normal": {
-          "file": "game/assets/v2/rider/rider_casual_normal.png",
-          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
-          "size": [
-            2048,
-            2048
+            1024,
+            1024
           ]
         },
         "orm": {
           "file": "game/assets/v2/rider/rider_casual_orm.png",
-          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "sha256": "8622c4f7fe876c61556af331ed9968026b949040dc870709672ab1dc612b1071",
           "size": [
-            2048,
-            2048
+            64,
+            64
           ]
         }
       },
@@ -69,8 +61,7 @@
           "tread",
           "walk"
         ],
-        "geometry_preserved_from_sha256": "8ee09d58fa1a5c13d61214025eb2eab38629c9987c637b8775ac7d2390968561",
-        "height_m": 1.812,
+        "height_m": 1.766,
         "life_animation_extensions": {
           "climb_out": {
             "fps": 24,
@@ -105,7 +96,8 @@
         ],
         "outfit": "casual",
         "rig": "18 bones; compatible existing names and clips",
-        "surface": "Continuous voxel-unioned anatomy with blended skin weights; sculpted face, five-finger hands and distinct hair"
+        "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged",
+        "revision": "stylised-2026-09-25"
       },
       "lod1": {
         "path": "game/assets/v2/rider/rider_casual_lod1.glb",
@@ -116,18 +108,18 @@
     {
       "name": "rider_cycling",
       "path": "game/assets/v2/rider/rider_cycling.glb",
-      "sha256": "0280c79100adf580d39ce914d3d39f95f134d0a5f7b79943260270edd67dd280",
-      "triangles": 38648,
+      "sha256": "541a88bc8fd6daeaf0eb04f2890e521f6f3222a4f4dcb7e66e71d356ddf1eba4",
+      "triangles": 17472,
       "visual_bounds_godot_m": [
         [
-          -0.3386845886707306,
-          0.0,
-          -0.2175000011920929
+          -0.3308051824569702,
+          0.0010000001639127731,
+          -0.3081548810005188
         ],
         [
-          0.33881959319114685,
-          1.8079999685287476,
-          0.14853884279727936
+          0.3308051824569702,
+          1.7877198457717896,
+          0.14629629254341125
         ]
       ],
       "markers_godot_m": {},
@@ -135,26 +127,18 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/rider/rider_cycling_albedo.png",
-          "sha256": "ec72e6a3acfffc3ef8267784a19de334328e120286f7271891c778331b493a1d",
+          "sha256": "5d414fa8cafc0c7501a922ce60cf17b898e2cb391c5947da989a3214507009ef",
           "size": [
-            2048,
-            2048
-          ]
-        },
-        "normal": {
-          "file": "game/assets/v2/rider/rider_cycling_normal.png",
-          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
-          "size": [
-            2048,
-            2048
+            1024,
+            1024
           ]
         },
         "orm": {
           "file": "game/assets/v2/rider/rider_cycling_orm.png",
-          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "sha256": "8622c4f7fe876c61556af331ed9968026b949040dc870709672ab1dc612b1071",
           "size": [
-            2048,
-            2048
+            64,
+            64
           ]
         }
       },
@@ -178,8 +162,7 @@
           "tread",
           "walk"
         ],
-        "geometry_preserved_from_sha256": "a2f593eba1bcce4b8fea7495ccc494ca79361e50e7c1392f41c3bb94a2a91cf3",
-        "height_m": 1.812,
+        "height_m": 1.788,
         "life_animation_extensions": {
           "climb_out": {
             "fps": 24,
@@ -214,7 +197,8 @@
         ],
         "outfit": "cycling",
         "rig": "18 bones; compatible existing names and clips",
-        "surface": "Continuous voxel-unioned anatomy with blended skin weights; sculpted face, five-finger hands and distinct hair"
+        "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged",
+        "revision": "stylised-2026-09-25"
       },
       "lod1": {
         "path": "game/assets/v2/rider/rider_cycling_lod1.glb",
@@ -225,18 +209,18 @@
     {
       "name": "rider_furman",
       "path": "game/assets/v2/rider/rider_furman.glb",
-      "sha256": "df606185f8f435ae592edb3efd3ced7cb086d9c51c3144b55a476f80bbfc0853",
-      "triangles": 38628,
+      "sha256": "17d7ca3074475141af19866b8057a0a41c7507f17d4053703624730ee8e1bb33",
+      "triangles": 17432,
       "visual_bounds_godot_m": [
         [
-          -0.3386072814464569,
-          0.0,
-          -0.2175000011920929
+          -0.339755654335022,
+          0.0010000001639127731,
+          -0.3081548810005188
         ],
         [
-          0.3388223946094513,
-          1.8139402866363525,
-          0.1419999897480011
+          0.339755654335022,
+          1.7657198905944824,
+          0.26690617203712463
         ]
       ],
       "markers_godot_m": {},
@@ -244,26 +228,18 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/rider/rider_furman_albedo.png",
-          "sha256": "5ee1507f036887ae100b6a88325300ff6a07e22384dae288cd4a81188af1b50e",
+          "sha256": "b16035f6a56276345212a02f80db1f1c817fcd1f25f11d0c981c31537f9f7d89",
           "size": [
-            2048,
-            2048
-          ]
-        },
-        "normal": {
-          "file": "game/assets/v2/rider/rider_furman_normal.png",
-          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
-          "size": [
-            2048,
-            2048
+            1024,
+            1024
           ]
         },
         "orm": {
           "file": "game/assets/v2/rider/rider_furman_orm.png",
-          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "sha256": "8622c4f7fe876c61556af331ed9968026b949040dc870709672ab1dc612b1071",
           "size": [
-            2048,
-            2048
+            64,
+            64
           ]
         }
       },
@@ -287,8 +263,7 @@
           "tread",
           "walk"
         ],
-        "geometry_preserved_from_sha256": "03153c9ff5d4f249ac76b8a91138f385ef9de17b7fbbfe7b74f9f62a555a1bbf",
-        "height_m": 1.812,
+        "height_m": 1.766,
         "life_animation_extensions": {
           "climb_out": {
             "fps": 24,
@@ -323,7 +298,8 @@
         ],
         "outfit": "furman",
         "rig": "18 bones; compatible existing names and clips",
-        "surface": "Continuous voxel-unioned anatomy with blended skin weights; sculpted face, five-finger hands and distinct hair"
+        "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged",
+        "revision": "stylised-2026-09-25"
       },
       "lod1": {
         "path": "game/assets/v2/rider/rider_furman_lod1.glb",
@@ -334,18 +310,18 @@
     {
       "name": "rider_jogger",
       "path": "game/assets/v2/rider/rider_jogger.glb",
-      "sha256": "925c2d776a35e4a201f5e46e7ff5eea431f9caea19440023fce2705f6ab6ef6e",
-      "triangles": 37906,
+      "sha256": "036a720d693de82cc7055520f7414210cc11458ac8721fc8f8a486a725c81386",
+      "triangles": 15886,
       "visual_bounds_godot_m": [
         [
-          -0.3386070430278778,
-          0.0,
-          -0.2175000011920929
+          -0.3308051824569702,
+          0.0010000001639127731,
+          -0.3081548810005188
         ],
         [
-          0.33877062797546387,
-          1.8429999351501465,
-          0.14853884279727936
+          0.3308051824569702,
+          1.7747198343276978,
+          0.14800000190734863
         ]
       ],
       "markers_godot_m": {},
@@ -353,26 +329,18 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/rider/rider_jogger_albedo.png",
-          "sha256": "2f0d24b501890441a91518c2826d0464f4c63836ce26fcff7d9bd784586a30cf",
+          "sha256": "0a292a83da8e8ca694eb3cc3b6e3469665120d322a38e8578af331a6922d1a11",
           "size": [
-            2048,
-            2048
-          ]
-        },
-        "normal": {
-          "file": "game/assets/v2/rider/rider_jogger_normal.png",
-          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
-          "size": [
-            2048,
-            2048
+            1024,
+            1024
           ]
         },
         "orm": {
           "file": "game/assets/v2/rider/rider_jogger_orm.png",
-          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "sha256": "8622c4f7fe876c61556af331ed9968026b949040dc870709672ab1dc612b1071",
           "size": [
-            2048,
-            2048
+            64,
+            64
           ]
         }
       },
@@ -419,7 +387,10 @@
           }
         },
         "outfit": "jogger shorts/tank/cap",
-        "rig": "Accepted18bone rider contract"
+        "rig": "Accepted18bone rider contract",
+        "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged",
+        "revision": "stylised-2026-09-25",
+        "height_m": 1.775
       },
       "lod1": {
         "path": "game/assets/v2/rider/rider_jogger_lod1.glb",
@@ -430,18 +401,18 @@
     {
       "name": "rider_skater",
       "path": "game/assets/v2/rider/rider_skater.glb",
-      "sha256": "e7cba196545613cc803e1394c1b629bd0a4b195de4b5946e077f2074a9988741",
-      "triangles": 35034,
+      "sha256": "88fd28a5ef73659be04e86c334a3e2824f834659f011af59f5bd0628da433b90",
+      "triangles": 20088,
       "visual_bounds_godot_m": [
         [
-          -0.3490000069141388,
-          0.0,
-          -0.2175000011920929
+          -0.35111066699028015,
+          0.0010000001639127731,
+          -0.3081548810005188
         ],
         [
-          0.3490000069141388,
-          1.8648375272750854,
-          0.14853884279727936
+          0.35111066699028015,
+          1.7877198457717896,
+          0.14989204704761505
         ]
       ],
       "markers_godot_m": {},
@@ -449,26 +420,18 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/rider/rider_skater_albedo.png",
-          "sha256": "7f8fae0b646a39ef41907e0b8022a83bf33b078b0c18c38f47f5aaf48786df25",
+          "sha256": "a252c43f665f42d5d675c770d7ad2a7b530aede141d38e4aac13ed767d252a35",
           "size": [
-            2048,
-            2048
-          ]
-        },
-        "normal": {
-          "file": "game/assets/v2/rider/rider_skater_normal.png",
-          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
-          "size": [
-            2048,
-            2048
+            1024,
+            1024
           ]
         },
         "orm": {
           "file": "game/assets/v2/rider/rider_skater_orm.png",
-          "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+          "sha256": "8622c4f7fe876c61556af331ed9968026b949040dc870709672ab1dc612b1071",
           "size": [
-            2048,
-            2048
+            64,
+            64
           ]
         }
       },
@@ -515,7 +478,10 @@
           }
         },
         "outfit": "inline-skater jersey/shorts/helmet/protective pads",
-        "rig": "Accepted18bone rider contract"
+        "rig": "Accepted18bone rider contract",
+        "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged",
+        "revision": "stylised-2026-09-25",
+        "height_m": 1.788
       },
       "lod1": {
         "path": "game/assets/v2/rider/rider_skater_lod1.glb",
