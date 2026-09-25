@@ -1,5 +1,5 @@
 # Title screen (live world from the Liberty Bridge deck toward the falls, drifting), loading screen
-# (a vignetted still of that view + a tips.json tip), pause menu (Esc). One warm, restrained theme:
+# (a bundled vignetted still of Greenville, ui/loading/, + a tips.json tip), pause menu (Esc). One warm, restrained theme:
 # serif title, small-caps labels, dark translucent panels. Works headless (no title camera there).
 extends CanvasLayer
 
@@ -92,13 +92,20 @@ func _button(text: String, f: Callable) -> Button:
 	b.pressed.connect(f)
 	return b
 
+# Code first, then the material: in 4.7.2, setting .code on a Shader already on a material never takes
+# effect (the ColorRect then draws plain white over the whole screen).
+static func _shader(code: String) -> ShaderMaterial:
+	var s := Shader.new()
+	s.code = code
+	var m := ShaderMaterial.new()
+	m.shader = s
+	return m
+
 func _vignette() -> ColorRect:
 	var r := ColorRect.new()
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.material = ShaderMaterial.new()
-	r.material.shader = Shader.new()
-	r.material.shader.code = "shader_type canvas_item;\nvoid fragment() { float d = distance(UV, vec2(0.5)); COLOR = vec4(0.05, 0.03, 0.02, smoothstep(0.35, 0.85, d) * 0.85); }"
+	r.material = _shader("shader_type canvas_item;\nvoid fragment() { float d = distance(UV, vec2(0.5)); COLOR = vec4(0.05, 0.03, 0.02, smoothstep(0.35, 0.85, d) * 0.85); }")
 	return r
 
 # --- title --------------------------------------------------------------------------------------
@@ -269,7 +276,10 @@ func close_pause():
 
 # --- loading ---------------------------------------------------------------------------------------
 
-# A still of the current view (the title camera) in a warm vignette, plus a tip. No GPU: tip only.
+# A bundled still (ui/loading/, rendered with tools/render_stills.gd) in a warm photo tone and vignette,
+# a dark scrim along the bottom so the tip always reads, plus a tip. No live viewport grab: on first launch
+# the viewport is blank, and from the title it would catch the menu.
+const STILLS := ["unity_reedy_spring", "trail_tunnel_summer", "falls_park_lawn"]
 func show_loading() -> Control:
 	var c := Control.new()
 	c.name = "Loading"
@@ -279,16 +289,28 @@ func show_loading() -> Control:
 	bg.color = Color(0.1, 0.075, 0.06)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	c.add_child(bg)
-	var img: Image = get_viewport().get_texture().get_image() if DisplayServer.get_name() != "headless" else null
-	if img and not img.is_empty():
+	var still := "res://ui/loading/%s.png" % STILLS.pick_random()
+	if ResourceLoader.exists(still):
 		var tr := TextureRect.new()
-		tr.texture = ImageTexture.create_from_image(img)
+		tr.texture = load(still)
 		tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		tr.material = ShaderMaterial.new()  # photo-style: warm tone, soft contrast
-		tr.material.shader = Shader.new()
-		tr.material.shader.code = "shader_type canvas_item;\nvoid fragment() { vec3 c = texture(TEXTURE, UV).rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)); COLOR = vec4(mix(c, vec3(l) * vec3(1.08, 0.97, 0.82), 0.35) * 0.92 + 0.03, 1.0); }"
+		tr.material = _shader("shader_type canvas_item;\nvoid fragment() { vec3 c = texture(TEXTURE, UV).rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)); COLOR = vec4(mix(c, vec3(l) * vec3(1.08, 0.97, 0.82), 0.35) * 0.92 + 0.03, 1.0); }")  # photo-style: warm tone, soft contrast
 		c.add_child(tr)
+	var scrim := TextureRect.new()  # bottom 45%: clear -> near-black warm brown
+	scrim.texture = GradientTexture2D.new()
+	scrim.texture.fill_from = Vector2(0, 0)
+	scrim.texture.fill_to = Vector2(0, 1)
+	scrim.texture.gradient = Gradient.new()
+	scrim.texture.gradient.set_color(0, Color(0.05, 0.035, 0.025, 0.0))
+	scrim.texture.gradient.set_color(1, Color(0.05, 0.035, 0.025, 0.88))
+	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.anchor_top = 0.55
+	c.add_child(scrim)
 	c.add_child(_vignette())
 	var tip := Label.new()
 	tip.name = "Tip"
@@ -298,6 +320,7 @@ func show_loading() -> Control:
 	tip.custom_minimum_size = Vector2(720, 120)
 	tip.position += Vector2(-360, -170)
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	c.add_child(tip)
 	add_child(c)
 	return c
