@@ -31,8 +31,21 @@ func _initialize():
 	root.add_child(main)
 	await process_frame
 	var tips: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/tips.json")).tips.map(func(t): return t.text)
-	var load_tip: String = main.menus.get_node("Loading/Tip").text.get_slice("\n\n", 1) if main.menus.has_node("Loading/Tip") else ""
-	ok("loading", tips.has(load_tip), "tip: " + load_tip.left(60))
+	# one status line ("Loading Greenville" + three animated dots) and ONE unwrapped fact line that fits 1280 wide;
+	# several distinct facts stacked for the cross-fade (only their alpha animates during the blocking build)
+	var ld: Control = main.menus.get_node_or_null("Loading")
+	var facts: Array = ld.get_children().filter(func(n): return n is Label and (n.name == "Tip" or String(n.name).begins_with("Fact"))) if ld else []
+	var load_tip: String = main.menus.get_node("Loading/Tip").text if main.menus.has_node("Loading/Tip") else ""
+	var fits := true
+	for l in facts:
+		fits = fits and l.autowrap_mode == TextServer.AUTOWRAP_OFF and not "\n" in l.text and tips.has(l.text) \
+			and l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x <= main.menus.FACT_W
+	var status: String = main.menus.get_node("Loading/Status/Text").text if main.menus.has_node("Loading/Status/Text") else ""
+	var uniq := {}
+	for l in facts: uniq[l.text] = true
+	ok("loading", tips.has(load_tip) and fits and facts.size() >= 2 and uniq.size() == facts.size() and status == "LOADING GREENVILLE"
+		and main.menus.get_node("Loading/Status").get_child_count() == 4 and main.menus.get_node("Loading/Tip").modulate.a == 1.0,
+		"\"%s\" + dots; %d one-line facts (all fit %d px: %s), first: %s" % [status, facts.size(), main.menus.FACT_W, fits, load_tip.left(60)])
 	var t := 0
 	while main.menus.title_ui == null and t < 600:
 		await process_frame
@@ -112,6 +125,28 @@ func _initialize():
 		and main.menus.CONTROLS.contains("Bike Taxi C / D-pad down") and main.menus.CONTROLS.contains("Co-op chat T") and main.menus.freeze.text == "Freeze the clock"
 		and main.menus.slider.value == snappedf(main.env.hour, 0.25) and pu.get_viewport().gui_get_focus_owner() != null and pu.get_viewport().gui_get_focus_owner().text == "Resume",
 		"paused=%s items %s, Controls label shown %d, slider at %.2f h (clock %.3f h, 0.25 h steps), focus %s" % [paused, pitems, ctl.size(), main.menus.slider.value, main.env.hour, pu.get_viewport().gui_get_focus_owner().text if pu.get_viewport().gui_get_focus_owner() else "-"])
+	# explore (docs/CHECKPOINT-explore.md): JOURNAL / POSTCARDS small-caps links above Resume open their pages beside the
+	# column in the menus' fonts; each photo mode key is bound once
+	await process_frame
+	var erow: Node = pu.find_child("ExploreLinks", true, false)
+	var elinks: Array = erow.get_children().filter(func(n): return n is LinkButton) if erow else []
+	var ex: Node = root.get_node("Interact").explore
+	var jpage: Control = ex.open_page("Journal") if elinks.size() == 2 else null
+	await process_frame
+	var jhead: Array = jpage.find_children("*", "Label", true, false).filter(func(l): return l.theme_type_variation == "Heading" and l.text == "Journal") if jpage else []
+	var jok: bool = jpage != null and jpage.get_parent() == pu and jhead.size() == 1 and jhead[0].get_theme_font("font").base_font.resource_path == main.menus.FRAUNCES \
+		and jpage.find_child("Progress", true, false).text.ends_with(" / 11") and jpage.find_child("SpotsProgress", true, false).text.ends_with(" / 8")
+	ex.open_page("Journal")  # the link again closes it
+	var ppage: Control = ex.open_page("Postcards") if elinks.size() == 2 else null
+	await process_frame
+	var pok: bool = ppage != null and ppage.find_child("Grid", true, false) is GridContainer and ppage.find_child("Frames", true, false).text.begins_with("FRAMES ")
+	ex.open_page("Postcards")
+	ok("explore", elinks.size() == 2 and elinks[0].text.begins_with("JOURNAL") and elinks[1].text.begins_with("POSTCARDS") and erow.get_index() < pu.find_child("Resume", true, false).get_index()
+		and elinks[0].get_theme_font("font").base_font.resource_path == main.menus.SOURCE_SANS and jok and pok
+		and keys.get(KEY_P, []) == ["photo"] and keys.get(KEY_ENTER, []) == ["photo_save"] and keys.get(KEY_V, []) == ["photo_grade"] and keys.get(KEY_N, []) == ["photo_frame"]
+		and keys.get(KEY_H, []) == ["photo_grid"] and keys.get(KEY_X, []) == ["photo_zoom_in"] and keys.get(KEY_Z, []) == ["photo_zoom_out"],
+		"links %s above Resume; Journal page in Fraunces=%s; Postcards page=%s; P %s, Enter %s, V %s, N %s, H %s, X %s, Z %s" % [elinks.map(func(b): return b.text), jok, pok,
+		keys.get(KEY_P, []), keys.get(KEY_ENTER, []), keys.get(KEY_V, []), keys.get(KEY_N, []), keys.get(KEY_H, []), keys.get(KEY_X, []), keys.get(KEY_Z, [])])
 	main.menus.pause_ui.find_child("Midnight", true, false).pressed.emit()
 	main.menus.freeze.button_pressed = true
 	var h0: float = main.env.hour

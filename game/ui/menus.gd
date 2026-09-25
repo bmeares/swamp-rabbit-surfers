@@ -22,6 +22,7 @@ var t := 0.0
 var vista := {}
 var _base_exposure := 0.0
 const VISTA = "res://assets/v2/vista/menu_vista.json"
+const DISPLAY = preload("res://ui/display_prefs.gd")
 
 # Codex menu_vista.json: camera position / look-at in the Liberty Bridge + Falls Park frame (fallback:
 # the deck looking over the cascade).
@@ -421,6 +422,23 @@ func _settings(with_time: bool) -> VBoxContainer:
 	q.selected = main.ENV.LEVELS.find(main.ENV.load_quality())
 	q.item_selected.connect(func(i): main.ENV.save_quality(main.ENV.LEVELS[i]); if main.env: main.env.apply(main.ENV.LEVELS[i]))
 	v.add_child(q)
+	# display: borderless fullscreen (desktop; F11 anywhere) and the frame-rate pill (ui/display_prefs.gd)
+	v.add_child(_label("Display"))
+	if DISPLAY.desktop():
+		var fs := CheckButton.new()
+		fs.name = "Fullscreen"
+		fs.text = "Fullscreen (F11)"
+		fs.button_pressed = DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+		fs.toggled.connect(func(on): DISPLAY.set_fullscreen(on))
+		v.add_child(fs)
+	var fps := CheckButton.new()
+	fps.name = "FrameRate"
+	fps.text = "Frame rate"
+	fps.button_pressed = DISPLAY.show_fps()
+	fps.toggled.connect(func(on):
+		DISPLAY.write("show_fps", on)
+		if has_node("DisplayPrefs"): get_node("DisplayPrefs").set_fps(on))
+	v.add_child(fps)
 	var audio := get_node_or_null("/root/Audio")
 	if audio:
 		v.add_child(_label("Volume"))
@@ -500,10 +518,32 @@ func close_pause():
 # --- loading ---------------------------------------------------------------------------------------
 
 # A bundled still (ui/loading/, rendered with tools/render_stills.gd) in a warm photo tone and vignette,
-# a dark scrim along the bottom so the tip always reads, plus a tip. No live viewport grab: on first launch
-# the viewport is blank, and from the title it would catch the menu.
+# a dark scrim along the bottom, a one-line "Loading Greenville" with a slow ellipsis, and under it ONE fact
+# (main.loading_tip(), never wrapped: shrunk to fit, or skipped for a shorter one) that cross-fades to the
+# next every FACT_S seconds. No live viewport grab: on first launch the viewport is blank, and from the title
+# it would catch the menu.
+# The world build blocks the main thread (~30 s) with no frames in between, so nothing here may depend on
+# _process or on a CanvasItem redraw: every fact and dot is a Label laid out and drawn before the build, and
+# the animation only changes their modulate (applied straight to the RenderingServer). _loading_tick runs
+# from process_frame and, during the build, from SceneTree.node_added (every node the builder adds), at most
+# 30 times a second, and presents a frame with RenderingServer.force_draw.
 const STILLS := ["unity_reedy_spring", "trail_tunnel_summer", "falls_park_lawn"]
+const FACT_S := 5.0      # seconds per fact
+const FADE_S := 0.8      # cross-fade
+const FACT_W := 1100.0   # one line in the 1280 design canvas
+const FACTS := 6
+var _load: Control
+var _load_t0 := 0
+var _load_last := 0
+var _facts: Array[Label] = []
+var _dots: Array[Label] = []
+var _fact_i := -1
+var load_draws := 0      # frames presented during the loading screen (checks, render stills)
+var load_changes := 0    # fact changes shown
+
 func show_loading() -> Control:
+	if not has_node("DisplayPrefs"):
+		add_child(DISPLAY.new())
 	var c := Control.new()
 	c.name = "Loading"
 	c.theme = make_theme()
@@ -522,12 +562,7 @@ func show_loading() -> Control:
 		tr.material = _shader("shader_type canvas_item;\nvoid fragment() { vec3 c = texture(TEXTURE, UV).rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)); COLOR = vec4(mix(c, vec3(l) * vec3(1.08, 0.97, 0.82), 0.35) * 0.92 + 0.03, 1.0); }")  # photo-style: warm tone, soft contrast
 		c.add_child(tr)
 	var scrim := TextureRect.new()  # bottom 45%: clear -> near-black warm brown
-	scrim.texture = GradientTexture2D.new()
-	scrim.texture.fill_from = Vector2(0, 0)
-	scrim.texture.fill_to = Vector2(0, 1)
-	scrim.texture.gradient = Gradient.new()
-	scrim.texture.gradient.set_color(0, Color(0.05, 0.035, 0.025, 0.0))
-	scrim.texture.gradient.set_color(1, Color(0.05, 0.035, 0.025, 0.88))
+	scrim.texture = _gradient(Vector2(0, 1), [[0.0, Color(0.05, 0.035, 0.025, 0.0)], [1.0, Color(0.05, 0.035, 0.025, 0.9)]])
 	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	scrim.stretch_mode = TextureRect.STRETCH_SCALE
 	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -535,26 +570,125 @@ func show_loading() -> Control:
 	scrim.anchor_top = 0.55
 	c.add_child(scrim)
 	c.add_child(_vignette())
-	var tip := Label.new()
-	tip.name = "Tip"
-	tip.text = "Loading Greenville...\n\n" + main.loading_tip()
-	tip.autowrap_mode = TextServer.AUTOWRAP_WORD
-	tip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	tip.custom_minimum_size = Vector2(760, 120)
-	tip.position += Vector2(-380, -170)
-	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tip.theme_type_variation = "Tip"
-	c.add_child(tip)
+	# status: small caps + three dots that breathe in turn
+	var status := HBoxContainer.new()
+	status.name = "Status"
+	status.alignment = BoxContainer.ALIGNMENT_CENTER
+	status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	status.offset_left = -300
+	status.offset_right = 300
+	status.offset_top = -150
+	status.offset_bottom = -124
+	status.add_theme_constant_override("separation", 1)
+	var st := _label("Loading Greenville")
+	st.name = "Text"
+	st.add_theme_font_size_override("font_size", 17)
+	status.add_child(st)
+	_dots.clear()
+	for i in 3:
+		var d := _label(".")
+		d.add_theme_font_size_override("font_size", 17)
+		d.modulate.a = 0.25
+		status.add_child(d)
+		_dots.append(d)
+	c.add_child(status)
+	var rule := _rule(180)
+	rule.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	rule.offset_left = -90
+	rule.offset_right = 90
+	rule.offset_top = -118
+	rule.offset_bottom = -117
+	rule.texture = _gradient(Vector2(1, 0), [[0.0, Color(ACCENT, 0.0)], [0.5, Color(ACCENT, 0.8)], [1.0, Color(ACCENT, 0.0)]])
+	c.add_child(rule)
+	# the facts: one line each, stacked in the same place; only their alpha animates
+	_facts.clear()
+	var font: Font = c.theme.get_font("font", "Label")
+	var seen := {}
+	for n in 40:
+		if _facts.size() >= FACTS:
+			break
+		var f: String = main.loading_tip().strip_edges().get_slice("\n", 0).strip_edges()  # the first line only: never a fragment
+		if f == "" or seen.has(f):
+			continue
+		seen[f] = true
+		var sz := 19
+		while sz > 14 and font.get_string_size(f, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > FACT_W:
+			sz -= 1
+		if font.get_string_size(f, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > FACT_W:
+			continue  # too long for one line even at 14 px: pick another
+		var l := Label.new()
+		l.name = "Tip" if _facts.is_empty() else "Fact%d" % _facts.size()
+		l.theme_type_variation = "Tip"
+		l.text = f
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.clip_text = false
+		l.add_theme_font_size_override("font_size", sz)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		l.offset_left = -FACT_W / 2 - 40
+		l.offset_right = FACT_W / 2 + 40
+		l.offset_top = -108
+		l.offset_bottom = -76
+		l.modulate.a = 0.0
+		c.add_child(l)
+		_facts.append(l)
 	add_child(c)
+	_load = c
+	add_to_group("loading_tick")
+	_load_t0 = Time.get_ticks_msec()
+	_load_last = 0
+	_fact_i = -1
+	load_draws = 0
+	load_changes = 0
+	_loading_tick(true)
 	# main.gd shows this for two frames and then builds the world with the main thread blocked (~30 s). On a
 	# fullscreen launch the window is still resizing in those frames and every resize clears the back buffer,
-	# so the screen stayed black for the whole build. Present a frame at the current size on every
-	# process_frame while this is up: connected before main.gd awaits, it runs just before the build starts.
+	# so the screen stayed black for the whole build: present a frame on every process_frame and, during the
+	# build, from node_added (throttled in _loading_tick).
+	var tick := func(_n = null): _loading_tick(false)
+	get_tree().process_frame.connect(tick)
 	if DisplayServer.get_name() != "headless":
-		var present := func(): if is_instance_valid(c) and c.is_inside_tree(): RenderingServer.force_draw(true)
-		get_tree().process_frame.connect(present)
-		c.tree_exiting.connect(func(): get_tree().process_frame.disconnect(present))
+		get_tree().node_added.connect(tick)
+	c.tree_exiting.connect(func():
+		get_tree().process_frame.disconnect(tick)
+		if get_tree().node_added.is_connected(tick): get_tree().node_added.disconnect(tick)
+		_load = null)
 	return c
+
+# For long build steps that add no nodes (the world builder's terrain / foliage passes): any code may call
+# get_tree().call_group("loading_tick", "loading_tick") inside its loops; throttled to 30 draws a second.
+func loading_tick():
+	_loading_tick(false)
+
+# Elapsed-time animation of the loading screen: fact cross-fade, ellipsis; presents a frame when drawing.
+func _loading_tick(first: bool):
+	if _load == null or not is_instance_valid(_load) or not _load.is_inside_tree():
+		return
+	var now := Time.get_ticks_msec()
+	if not first and now - _load_last < 33:
+		return
+	_load_last = now
+	var t := (now - _load_t0) / 1000.0
+	if not _facts.is_empty():
+		var i := int(t / FACT_S) % _facts.size()
+		var u := fmod(t, FACT_S)
+		for k in _facts.size():
+			var a := 0.0
+			if k == i:
+				a = 1.0 if t < FACT_S else clampf(u / FADE_S, 0.0, 1.0)  # the first fact is up from frame one
+			elif k == (i - 1 + _facts.size()) % _facts.size() and t >= FACT_S:
+				a = clampf(1.0 - u / FADE_S, 0.0, 1.0)
+			if _facts[k].modulate.a != a:
+				_facts[k].modulate.a = a
+		if i != _fact_i:
+			if _fact_i >= 0:
+				load_changes += 1
+			_fact_i = i
+	for k in _dots.size():  # a slow wave across the three dots
+		_dots[k].modulate.a = 0.25 + 0.75 * clampf(sin(t * 3.2 - k * 0.9) * 0.5 + 0.5, 0.0, 1.0)
+	if DisplayServer.get_name() != "headless" and not first:
+		RenderingServer.force_draw(true)
+		load_draws += 1
 
 func _process(dt):
 	t += dt

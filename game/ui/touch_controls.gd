@@ -1,0 +1,250 @@
+# On-screen controls for phones and tablets (only when a touch screen is present, the mobile export, or
+# `-- --touch`): a floating left joystick (move), a right-half drag area (camera look), and round thumb
+# buttons laid out inside the display safe area: Use / Jump / Sprint / Wheels in an arc at the bottom right,
+# Map / Photo / Pause as small chips at the top right. Every control presses the same InputMap actions the
+# keyboard does (move_forward / move_back / move_left / move_right with the stick's strength, use, jump, sprint,
+# cycle_mode, map, photo, pause), so game code is unchanged. Look drags accumulate in `look` (design px) for
+# the rider camera (player.gd takes it with take_look() and clamps the pitch).
+#
+# Real multitouch: InputEventScreenTouch / ScreenDrag indices, read in _unhandled_input so GUI controls
+# (dialogue choices, shop buttons, the map) always win a touch over the stick / look area.
+#
+# Sign convention (the one the keyboard uses): screen up = stick y < 0 = move_forward, screen down = move_back,
+# left = move_left, right = move_right. player.gd: throttle = get_axis("move_back", "move_forward").
+extends Control
+
+const MENUS = preload("res://ui/menus.gd")
+const HUD_SCRIPT = "res://ui/hud.gd"
+const STICK_R := 64.0        # joystick travel radius (design px, 1280x720 canvas)
+const KNOB_R := 27.0
+const DEAD := 0.14           # stick dead zone (fraction of STICK_R)
+const LOOK_GAIN := 1.0
+
+static var look := Vector2.ZERO   # accumulated look drag, design px; the camera consumes it
+static var present := false       # touch controls are up (the camera ignores emulated mouse drags then)
+
+static func take_look() -> Vector2:
+	var l := look
+	look = Vector2.ZERO
+	return l
+
+# Wanted on this device: a touch screen, the mobile export, or forced (--touch, render stills).
+static func wanted() -> bool:
+	return DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
+
+var stick_touch := -1
+var stick_home := Vector2.ZERO    # resting centre (bottom left of the safe area)
+var stick_c := Vector2.ZERO       # current centre (floats to where the thumb lands)
+var stick_v := Vector2.ZERO       # -1..1, y down
+var look_touch := -1
+var look_last := Vector2.ZERO
+var buttons := []                 # [{name, action, icon, c: Vector2, r, touch, t}]
+var insets := [0.0, 0.0, 0.0, 0.0]  # safe-area left, top, right, bottom (design px)
+
+func _init():
+	name = "TouchControls"
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for b in [["use", "use", "tap", 44.0], ["jump", "jump", "jump", 36.0], ["sprint", "sprint", "sprint", 36.0],
+			["mode", "cycle_mode", "wheels", 29.0], ["map", "map", "map", 25.0], ["photo", "photo", "photo", 25.0], ["pause", "pause", "pause", 25.0]]:
+		buttons.append({"name": b[0], "action": b[1], "icon": b[2], "r": b[3], "c": Vector2.ZERO, "touch": -1, "t": 0.0})
+
+func _ready():
+	present = true
+	_layout()
+	get_viewport().size_changed.connect(_layout)
+
+func _exit_tree():
+	present = false
+	_release_all()
+
+func button(n: String) -> Dictionary:
+	for b in buttons:
+		if b.name == n:
+			return b
+	return {}
+
+func _layout():
+	insets = load(HUD_SCRIPT).safe_insets(get_viewport())
+	var s := get_viewport_rect().size
+	var l: float = insets[0] + 24.0
+	var r: float = s.x - insets[2] - 24.0
+	var t: float = insets[1] + 18.0
+	var b: float = s.y - insets[3] - 22.0
+	stick_home = Vector2(l + STICK_R + 30.0, b - STICK_R - 26.0)
+	if stick_touch < 0:
+		stick_c = stick_home
+	# bottom-right thumb arc around Use
+	var use := Vector2(r - 58.0, b - 60.0)
+	button("use").c = use
+	button("jump").c = use + Vector2(-104.0, 14.0)
+	button("sprint").c = use + Vector2(-82.0, -84.0)
+	button("mode").c = use + Vector2(4.0, -106.0)
+	# top-right chips: map, photo, pause (pause in the corner)
+	button("pause").c = Vector2(r - 26.0, t + 26.0)
+	button("photo").c = Vector2(r - 26.0 - 62.0, t + 26.0)
+	button("map").c = Vector2(r - 26.0 - 124.0, t + 26.0)
+	queue_redraw()
+
+func _hit(p: Vector2) -> Dictionary:
+	for b in buttons:
+		if p.distance_to(b.c) <= b.r + 12.0:  # a forgiving thumb margin
+			return b
+	return {}
+
+func _unhandled_input(e: InputEvent):
+	if not is_visible_in_tree():
+		return
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			var b := _hit(e.position)
+			if not b.is_empty():
+				b.touch = e.index
+				b.t = 0.0
+				Input.action_press(b.action)
+			elif e.position.x < get_viewport_rect().size.x * 0.42 and e.position.y > get_viewport_rect().size.y * 0.3 and stick_touch < 0:
+				stick_touch = e.index
+				stick_c = e.position if e.position.distance_to(stick_home) > STICK_R * 0.5 else stick_home
+				_stick(e.position)
+			elif look_touch < 0:
+				look_touch = e.index
+				look_last = e.position
+			else:
+				return
+		else:
+			for b in buttons:
+				if b.touch == e.index:
+					b.touch = -1
+					Input.action_release(b.action)
+			if e.index == stick_touch:
+				stick_touch = -1
+				stick_c = stick_home
+				_stick(stick_home)
+			if e.index == look_touch:
+				look_touch = -1
+		get_viewport().set_input_as_handled()
+		queue_redraw()
+	elif e is InputEventScreenDrag:
+		if e.index == stick_touch:
+			_stick(e.position)
+		elif e.index == look_touch:
+			look += (e.position - look_last) * LOOK_GAIN
+			look_last = e.position
+		else:
+			return
+		get_viewport().set_input_as_handled()
+		queue_redraw()
+
+# Stick vector from the thumb position -> the four move actions with analogue strength.
+func _stick(p: Vector2):
+	var d := (p - stick_c) / STICK_R
+	stick_v = d.limit_length(1.0)
+	var m := stick_v.length()
+	var v := stick_v * (clampf((m - DEAD) / (1.0 - DEAD), 0.0, 1.0) / m if m > 0.0 else 0.0)
+	set_stick(v)
+
+# v: x right, y down (screen), each -1..1. Public so checks can drive the real mapping.
+func set_stick(v: Vector2):
+	stick_v = v
+	for a in [["move_forward", -v.y], ["move_back", v.y], ["move_left", -v.x], ["move_right", v.x]]:
+		if a[1] > 0.01:
+			Input.action_press(a[0], a[1])
+		else:
+			Input.action_release(a[0])
+
+func _release_all():
+	for b in buttons:
+		if b.touch >= 0:
+			Input.action_release(b.action)
+			b.touch = -1
+	if stick_touch >= 0 or stick_v != Vector2.ZERO:
+		stick_touch = -1
+		set_stick(Vector2.ZERO)
+	look_touch = -1
+
+func _notification(what):
+	if (what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree()) or what == NOTIFICATION_PAUSED:
+		_release_all()  # a release that lands while hidden / paused would never reach us
+		queue_redraw()
+
+func _process(dt):
+	for b in buttons:
+		b.t += dt
+	if stick_touch >= 0 or buttons.any(func(b): return b.touch >= 0):
+		queue_redraw()
+
+# --- drawing: warm translucent discs, 1.5 px cream rim, gold when held, soft drop shadow ----------------
+
+const INK := MENUS.INK
+const TEXT := MENUS.TEXT
+const ACCENT := MENUS.ACCENT
+
+func _disc(c: Vector2, r: float, held: bool):
+	for i in 4:  # soft shadow
+		draw_circle(c + Vector2(0, 2.0), r + 5.0 - i * 1.2, Color(INK, 0.06))
+	draw_circle(c, r, Color(ACCENT, 0.42) if held else Color(INK, 0.38))
+	draw_arc(c, r, 0, TAU, 48, Color(ACCENT, 0.95) if held else Color(TEXT, 0.5), 1.5, true)
+	draw_arc(c, r - 3.5, PI * 1.1, PI * 1.9, 24, Color(TEXT, 0.12), 1.2, true)  # a faint top highlight
+
+func _draw():
+	# joystick: resting ring (always), knob follows the thumb
+	var active := stick_touch >= 0
+	for i in 4:
+		draw_circle(stick_c + Vector2(0, 2), STICK_R + 14.0 - i * 1.5, Color(INK, 0.05))
+	draw_circle(stick_c, STICK_R + 8.0, Color(INK, 0.22 if active else 0.16))
+	draw_arc(stick_c, STICK_R + 8.0, 0, TAU, 64, Color(TEXT, 0.42 if active else 0.3), 1.5, true)
+	for k in 4:  # four small direction ticks
+		var a := k * PI / 2.0
+		var d := Vector2(cos(a), sin(a))
+		draw_line(stick_c + d * (STICK_R - 4.0), stick_c + d * (STICK_R + 2.0), Color(TEXT, 0.35), 1.5, true)
+	var kc := stick_c + stick_v * STICK_R
+	draw_circle(kc + Vector2(0, 2), KNOB_R + 2.0, Color(INK, 0.25))
+	draw_circle(kc, KNOB_R, Color(TEXT, 0.78 if active else 0.5))
+	draw_arc(kc, KNOB_R, 0, TAU, 40, Color(ACCENT, 1.0) if active else Color(ACCENT, 0.6), 2.0, true)
+	for b in buttons:
+		var held: bool = b.touch >= 0
+		_disc(b.c, b.r, held)
+		icon(self, b.icon, b.c, b.r * 0.5, Color(INK, 0.95) if held else Color(TEXT, 0.92))
+
+# Vector glyphs in a unit of `s` (about half the disc radius). Shared with the HUD's prompt pill ("tap").
+static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color):
+	var w := maxf(1.6, s * 0.16)
+	match kind:
+		"tap":  # a fingertip with two ripples
+			ci.draw_circle(c + Vector2(0, s * 0.25), s * 0.3, col)
+			ci.draw_line(c + Vector2(0, s * 0.25), c + Vector2(0, s * 1.05), col, s * 0.42, true)
+			ci.draw_arc(c + Vector2(0, s * 0.25), s * 0.62, PI * 1.05, PI * 1.95, 16, col, w, true)
+			ci.draw_arc(c + Vector2(0, s * 0.25), s * 0.95, PI * 1.12, PI * 1.88, 18, Color(col, col.a * 0.6), w, true)
+		"jump":  # an up chevron over a ground line
+			ci.draw_polyline(PackedVector2Array([c + Vector2(-s * 0.7, s * 0.15), c + Vector2(0, -s * 0.6), c + Vector2(s * 0.7, s * 0.15)]), col, w * 1.4, true)
+			ci.draw_line(c + Vector2(-s * 0.75, s * 0.7), c + Vector2(s * 0.75, s * 0.7), col, w, true)
+		"sprint":  # double forward chevrons (up)
+			for k in 2:
+				var o := Vector2(0, s * (0.35 - k * 0.6))
+				ci.draw_polyline(PackedVector2Array([c + o + Vector2(-s * 0.62, s * 0.3), c + o + Vector2(0, -s * 0.28), c + o + Vector2(s * 0.62, s * 0.3)]), col, w * 1.3, true)
+		"wheels":  # a small bicycle
+			var r := s * 0.42
+			var a := c + Vector2(-s * 0.58, s * 0.28)
+			var bb := c + Vector2(s * 0.58, s * 0.28)
+			ci.draw_arc(a, r, 0, TAU, 20, col, w, true)
+			ci.draw_arc(bb, r, 0, TAU, 20, col, w, true)
+			var seat := c + Vector2(-s * 0.18, -s * 0.42)
+			var bar := c + Vector2(s * 0.36, -s * 0.5)
+			ci.draw_polyline(PackedVector2Array([a, seat, c + Vector2(s * 0.12, s * 0.28), a]), col, w, true)
+			ci.draw_polyline(PackedVector2Array([seat, bar, bb]), col, w, true)
+		"map":  # a folded map
+			var pts := PackedVector2Array([c + Vector2(-s * 0.8, -s * 0.55), c + Vector2(-s * 0.27, -s * 0.75), c + Vector2(s * 0.27, -s * 0.55),
+				c + Vector2(s * 0.8, -s * 0.75), c + Vector2(s * 0.8, s * 0.55), c + Vector2(s * 0.27, s * 0.75), c + Vector2(-s * 0.27, s * 0.55), c + Vector2(-s * 0.8, s * 0.75)])
+			pts.append(pts[0])
+			ci.draw_polyline(pts, col, w, true)
+			ci.draw_line(c + Vector2(-s * 0.27, -s * 0.75), c + Vector2(-s * 0.27, s * 0.55), col, w * 0.8, true)
+			ci.draw_line(c + Vector2(s * 0.27, -s * 0.55), c + Vector2(s * 0.27, s * 0.75), col, w * 0.8, true)
+		"photo":  # a camera body, lens and viewfinder bump
+			var body := Rect2(c + Vector2(-s * 0.85, -s * 0.45), Vector2(s * 1.7, s * 1.15))
+			ci.draw_polyline(PackedVector2Array([body.position, Vector2(body.position.x + s * 0.45, body.position.y), Vector2(body.position.x + s * 0.62, body.position.y - s * 0.28),
+				Vector2(body.position.x + s * 1.08, body.position.y - s * 0.28), Vector2(body.position.x + s * 1.25, body.position.y), Vector2(body.end.x, body.position.y),
+				body.end, Vector2(body.position.x, body.end.y), body.position]), col, w, true)
+			ci.draw_arc(c + Vector2(0, s * 0.12), s * 0.36, 0, TAU, 20, col, w, true)
+		"pause":
+			ci.draw_line(c + Vector2(-s * 0.3, -s * 0.55), c + Vector2(-s * 0.3, s * 0.55), col, s * 0.3, true)
+			ci.draw_line(c + Vector2(s * 0.3, -s * 0.55), c + Vector2(s * 0.3, s * 0.55), col, s * 0.3, true)

@@ -1,74 +1,1018 @@
-# M: top-down map drawn at runtime from world.json (parks, river, roads, trail) plus landmark pins.
-# Click / tap anywhere -> travel(world XZ); pick a landmark in the search list -> travel there.
-# main.gd owns the rules (blocked during mini-games) and the terrain-height teleport.
+# M: the map of Greenville, drawn at runtime from world.json and the heightmap in the art direction (a warm
+# paper map: hill-shaded relief with 25 m contours, water in the sky teal, parks soft green, roads thin cream,
+# the Swamp Rabbit Trail as the gold hero line) with labels in Source Sans small caps and a soft dark halo.
+#
+# Labels by zoom band (BANDS): wide = neighbourhood names + the six TOP landmarks; mid adds parks and the other
+# landmarks; close adds restaurants, trailhead kiosks and stops (BCycle, Greenlink). Placed greedily by
+# priority in screen space: a point label that would overlap one already placed joins it as a cluster, drawn
+# as a pill with the count (tap / click it to zoom into its members); neighbourhood names only fill the space
+# left. No two visible labels overlap (tools/check_map.gd asserts <= 20%).
+#
+# Pan: drag (mouse or one finger). Zoom: wheel, pinch, trackpad pinch, the + / - buttons, a cluster tap.
+# Tap / click a place -> a pin with "Fast travel"; double-click travels at once. The search box and the parks
+# checklist centre the map on their pick. "You are here" marks the rider with its heading. main.gd owns the
+# travel rules (blocked during mini-games) and the terrain-height teleport; open_at() is the trailhead kiosk's
+# close-up. Performance: the base map (polylines, polygons, relief) is drawn once per zoom step into a
+# retained canvas item that pans / scales by transform; labels re-layout only when the view moves.
 extends Control
 
 signal travel(xz: Vector2)
+signal view_changed
+
+const MENUS = preload("res://ui/menus.gd")
+const HUD = preload("res://ui/hud.gd")
+const INK := MENUS.INK
+const TEXT := MENUS.TEXT
+const ACCENT := MENUS.ACCENT
+const GOLD := MENUS.GOLD
+# palette (art direction: Firewatch / Sable / A Short Hike, a painted paper map)
+const PAPER_LO := Color("#EADFC3")
+const PAPER_HI := Color("#D9C49B")
+const PAPER_OUT := Color("#B9A27C")
+const WATER := Color("#86BFC3")
+const WATER_EDGE := Color("#5F9CA4")
+const PARK := Color("#B7CB8E")
+const PARK_EDGE := Color("#93AE6B")
+const ROAD := Color("#FBF5E6")
+const ROAD_CASE := Color("#B79D72")
+const TRAIL := Color("#E0AD6B")
+const TRAIL_CASE := Color("#6B4222")
+const AIR := Color("#CDBB98")
+const KIND_COL := {"top": GOLD, "landmark": TEXT, "park": Color("#A9D08A"), "food": Color("#F0AE88"), "kiosk": ACCENT, "stop": Color("#8CC6DF")}
+const TOP := ["falls_park", "unity_park", "fluor_field", "swamp_rabbit_cafe", "furman_bell_tower", "paris_mountain_state_park"]
+const TOP_NAME := {"falls_park": "Falls Park", "furman_bell_tower": "Furman", "paris_mountain_state_park": "Paris Mountain"}
+const BANDS := [2.6, 7.0]      # zoom < 2.6 wide, < 7 mid, else close
+const ZOOM_MAX := 40.0
+const PAD := 2.0               # px kept clear around a label
+const STREET_ZOOM := 11.0      # restaurants and Greenlink stops join the close band from here
 
 var w: Dictionary
 var world_rect: Rect2          # world XZ covered (the heightmap extent)
-var pins := []                 # [name, Vector2 xz]
+var pins := []                 # [name, Vector2 xz]: the search list
 var search := LineEdit.new()
 var list := ItemList.new()
 var shown := []                # pins currently in the list
-var areas := []                # [name, xz] iconic neighborhoods (labels on the map)
+var areas := []                # [name, xz] neighbourhoods
 var park_list := []            # places.json parks
 var park_found := Callable()   # name -> bool (content.gd save state)
 var park_filter := OptionButton.new()
 var park_items := ItemList.new()
 var park_count := Label.new()
-var zoom := 1.0                # open_at(): trailhead kiosks show a close-up centred on the kiosk
-var focus := Vector2.INF       # world XZ at the view centre ("You are here"); INF = whole map
-var canvas := Control.new()    # clipped to map_rect() so a zoomed map stays out of the side panel
+var zoom := 1.0                # 1 = the whole heightmap fits the screen
+var focus := Vector2.INF       # world XZ at the view centre; INF = the heightmap centre
+var canvas := Control.new()    # the map area (clipped): relief, base, labels, marker
+var hoods := {}                # places.json
+var items := []                # label candidates: {text, xz, kind, pri, band, w, h, size}
+var placed := []               # visible labels: {r: Rect2, at, item, members}
+var pending := Vector2.INF     # tapped place awaiting "Fast travel"
+var pending_name := ""
 
-func setup(world: Dictionary, rect: Rect2, lms: Dictionary, extra := [], hoods := {}, found := Callable()):
+var relief := Node2D.new()
+var base := Node2D.new()
+var labels := Control.new()
+var marker := Control.new()
+var panel := PanelContainer.new()
+var legend := PanelContainer.new()
+var pin_card := PanelContainer.new()
+var pin_label := Label.new()
+var zoom_box := VBoxContainer.new()
+var close_x := Button.new()
+var panel_toggle := Button.new()
+var _drawn_k := 0.0            # px per metre the base was last drawn at
+var _lines := []               # [PackedVector2Array world, kind]
+var _polys := []               # [PackedVector2Array world, kind]
+var _ready_data := false
+var _fonts := {}
+var _drag := {}                # mouse drag state
+var _touches := {}             # index -> position (pinch)
+var _pinch := 0.0
+var _gesture := false
+var _last_click := 0
+var _tween: Tween
+var _mobile := false
+var _main: Node
+
+func setup(world: Dictionary, rect: Rect2, lms: Dictionary, extra := [], places := {}, found := Callable()):
 	w = world
 	world_rect = rect
 	park_found = found
-	for np in hoods.get("neighborhoods", []):
+	hoods = places
+	for np in places.get("neighborhoods", []):
 		areas.append([np.name, Vector2(np.c[0], np.c[1])])
-	park_list = hoods.get("parks", [])
-	extra = extra + areas.map(func(a): return [a[0] + " (neighborhood)", a[1]]) + hoods.get("plats", []).map(func(pl): return [pl.name, Vector2(pl.c[0], pl.c[1])]) \
+	park_list = places.get("parks", [])
+	var ex: Array = extra + areas.map(func(a): return [a[0] + " (neighborhood)", a[1]]) + places.get("plats", []).map(func(pl): return [pl.name, Vector2(pl.c[0], pl.c[1])]) \
 		+ park_list.map(func(pk): return [pk.display + " (park)", Vector2(pk.c[0], pk.c[1])])
-	pins = lms.keys().map(func(k): return [lms[k].name, Vector2(lms[k].x, lms[k].z)]) + extra  # extra: [name, xz] (tower top)
+	pins = lms.keys().map(func(k): return [lms[k].name, Vector2(lms[k].x, lms[k].z)]) + ex  # extra: [name, xz] (tower top)
 	pins.sort_custom(func(a, b): return a[0] < b[0])
+	_lms = lms
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var side := VBoxContainer.new()
-	side.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
-	side.offset_left = -300
-	search.placeholder_text = "Search landmarks"
+	_mobile = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or "--touch" in OS.get_cmdline_user_args()
+	theme = MENUS.make_theme()
+	HUD._extend(theme)
+	# map area: everything drawn in it is clipped
+	canvas.name = "Canvas"
+	canvas.clip_contents = true
+	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.draw.connect(func(): canvas.draw_rect(Rect2(Vector2.ZERO, canvas.size), PAPER_OUT))
+	add_child(canvas)
+	relief.name = "Relief"
+	relief.draw.connect(_draw_relief)
+	canvas.add_child(relief)
+	base.name = "Base"
+	base.draw.connect(_draw_base)
+	canvas.add_child(base)
+	var vig := ColorRect.new()  # soft paper vignette
+	vig.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vig.material = MENUS._shader("shader_type canvas_item;\nvoid fragment() { vec2 d = (UV - 0.5) * vec2(1.0, 0.8); COLOR = vec4(0.18, 0.11, 0.05, smoothstep(0.3, 0.75, length(d)) * 0.42); }")
+	canvas.add_child(vig)
+	for c in [labels, marker]:
+		c.set_anchors_preset(Control.PRESET_FULL_RECT)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		canvas.add_child(c)
+	labels.name = "Labels"
+	labels.draw.connect(_draw_labels)
+	marker.name = "Marker"
+	marker.draw.connect(_draw_marker)
+	_build_panel()
+	_build_legend()
+	_build_pin()
+	_build_controls()
+	child_entered_tree.connect(_foreign)
+	_filter()
+
+var _lms := {}
+var _weather: Label
+var layer: CanvasLayer          # the map's own layer (8): over every HUD / prompt layer, under the menus (10)
+
+func _enter_tree():
+	if layer == null:
+		_own_layer.call_deferred()
+
+func _own_layer():
+	var host := get_parent()
+	if host == null or layer != null:
+		return
+	layer = CanvasLayer.new()
+	layer.name = "MapLayer"
+	layer.layer = 8
+	(host.get_parent() if host is CanvasLayer and host.get_parent() else host).add_child(layer)
+	reparent(layer, false)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+# --- side panel, legend, pin card, buttons (all in the menus theme) --------------------------------------
+
+func _caps(t: String, size := 13, col := ACCENT) -> Label:
+	var l := Label.new()
+	l.theme_type_variation = "SmallCaps"
+	l.text = t.to_upper()
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	return l
+
+func _card_box(r := 12, a := 0.84) -> StyleBoxFlat:
+	var sb := MENUS._box(Color(INK, a), Color(ACCENT, 0.35), 1, r, 16, 14)
+	sb.shadow_color = Color(0, 0, 0, 0.3)
+	sb.shadow_size = 14
+	sb.shadow_offset = Vector2(0, 3)
+	return sb
+
+func _build_panel():
+	panel.name = "Panel"
+	panel.add_theme_stylebox_override("panel", _card_box())
+	var v := VBoxContainer.new()
+	v.name = "Side"
+	v.add_theme_constant_override("separation", 8)
+	var title := Label.new()
+	title.theme_type_variation = "Heading"
+	title.text = "Greenville"
+	title.add_theme_font_size_override("font_size", 30)
+	v.add_child(title)
+	var sub := _caps("Swamp Rabbit Trail map", 12)
+	sub.name = "Sub"
+	v.add_child(sub)
+	var wx := Control.new()  # the weather line (weather.gd) sits here
+	wx.name = "WeatherSlot"
+	wx.custom_minimum_size.y = 16
+	wx.item_rect_changed.connect(_place_weather)
+	v.add_child(wx)
+	search.placeholder_text = "Search places"
+	search.clear_button_enabled = true
 	search.text_changed.connect(func(_t): _filter())
+	v.add_child(search)
+	list.name = "Results"
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	list.item_activated.connect(func(i): travel.emit(shown[i][1]))
-	list.item_clicked.connect(func(i, _p, _b): travel.emit(shown[i][1]))
-	var close := Button.new()
-	close.text = "Close (M)"
-	close.pressed.connect(func(): visible = false)
+	list.custom_minimum_size.y = 120
+	list.auto_height = false
+	list.item_activated.connect(func(i): _pick(shown[i][1], shown[i][0]))
+	list.item_clicked.connect(func(i, _p, _b): _pick(shown[i][1], shown[i][0]))
+	v.add_child(list)
+	var rule := ColorRect.new()
+	rule.color = Color(ACCENT, 0.3)
+	rule.custom_minimum_size.y = 1
+	v.add_child(rule)
+	park_count.theme_type_variation = "SmallCaps"
+	park_count.add_theme_font_size_override("font_size", 13)
+	v.add_child(park_count)
 	for cl in ["all", "pocket", "neighborhood", "community", "regional"]:
 		park_filter.add_item("Parks: " + cl)
 	park_filter.item_selected.connect(func(_i): refresh_parks())
-	park_items.custom_minimum_size.y = 180
-	park_items.item_activated.connect(func(i): travel.emit(_park_shown[i]))
+	v.add_child(park_filter)
+	park_items.custom_minimum_size.y = 150
+	park_items.item_activated.connect(func(i): _pick(_park_shown[i], park_items.get_item_text(i).substr(3)))
+	park_items.item_clicked.connect(func(i, _p, _b): _pick(_park_shown[i], park_items.get_item_text(i).substr(3)))
+	v.add_child(park_items)
 	var phone := Button.new()  # crowd/: call a Bike Taxi
 	phone.text = "Call a Bike Taxi"
+	phone.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	phone.pressed.connect(func(): if has_node("/root/Crowd"): get_node("/root/Crowd").open_phone())
-	for c in [search, list, park_count, park_filter, park_items, phone, close]:
-		side.add_child(c)
-	canvas.clip_contents = true
-	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	canvas.draw.connect(_draw_map)
-	add_child(canvas)
-	add_child(side)
-	_filter()
+	v.add_child(phone)
+	var close := Button.new()
+	close.name = "Close"
+	close.text = "Close (M)"
+	close.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	close.pressed.connect(func(): visible = false)
+	v.add_child(close)
+	panel.add_child(v)
+	add_child(panel)
 
-# Trailhead kiosk (F): the map opens zoomed 6x on the kiosk; M or Close resets to the whole map.
-func open_at(xz: Vector2, z := 6.0):
+func _swatch(kind: String) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(26, 16)
+	c.draw.connect(_draw_swatch.bind(c, kind))
+	return c
+
+func _draw_swatch(c: Control, kind: String):
+		var m := c.size / 2
+		match kind:
+			"trail":
+				c.draw_line(Vector2(1, m.y), Vector2(c.size.x - 1, m.y), TRAIL_CASE, 5.0, true)
+				c.draw_line(Vector2(1, m.y), Vector2(c.size.x - 1, m.y), TRAIL, 3.0, true)
+			"road":
+				c.draw_line(Vector2(1, m.y), Vector2(c.size.x - 1, m.y), ROAD_CASE, 3.4, true)
+				c.draw_line(Vector2(1, m.y), Vector2(c.size.x - 1, m.y), ROAD, 2.0, true)
+			"water", "park":
+				var sb := MENUS._box(WATER if kind == "water" else PARK, WATER_EDGE if kind == "water" else PARK_EDGE, 1, 4, 0, 0)
+				c.draw_style_box(sb, Rect2(Vector2(2, 2), c.size - Vector2(4, 4)))
+			"you":
+				_you(c, m, -PI / 4, 0.75)
+			"cluster":
+				c.draw_style_box(_pill_box(), Rect2(Vector2(0, 1), Vector2(26, 14)))
+				var f := _font("pill")
+				c.draw_string(f, Vector2(8, 12), "3", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GOLD)
+
+func _build_legend():
+	legend.name = "Legend"
+	legend.add_theme_stylebox_override("panel", _card_box(12, 0.72))
+	legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var g := GridContainer.new()
+	g.columns = 6 if _mobile else 2
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 3)
+	for e in [["trail", "Swamp Rabbit Trail"], ["road", "Roads"], ["water", "Water"], ["park", "Parks"], ["you", "You are here"], ["cluster", "Places (tap)"]]:
+		g.add_child(_swatch(e[0]))
+		var l := _caps(e[1], 12, Color(TEXT, 0.85))
+		g.add_child(l)
+		if _mobile and e[0] in ["road", "park"]:
+			pass
+	legend.add_child(g)
+	add_child(legend)
+
+func _build_pin():
+	pin_card.name = "PinCard"
+	pin_card.add_theme_stylebox_override("panel", _card_box(14, 0.9))
+	pin_card.visible = false
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	pin_label.theme_type_variation = "SmallCaps"
+	pin_label.add_theme_font_size_override("font_size", 14)
+	pin_label.add_theme_color_override("font_color", TEXT)
+	pin_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(pin_label)
+	var go := Button.new()
+	go.name = "Travel"
+	go.text = "Fast travel"
+	go.theme_type_variation = "ChipButton"
+	go.pressed.connect(func(): if pending != Vector2.INF: travel.emit(pending))
+	h.add_child(go)
+	pin_card.add_child(h)
+	add_child(pin_card)
+
+func _round_button(t: String, f: Callable, n: String) -> Button:
+	var b := Button.new()
+	b.name = n
+	b.text = t
+	b.custom_minimum_size = Vector2(44, 44) if _mobile else Vector2(38, 38)
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		var sb: StyleBoxFlat = theme.get_stylebox(st, "Button").duplicate()
+		sb.set_corner_radius_all(22)
+		sb.content_margin_left = 0
+		sb.content_margin_right = 0
+		sb.content_margin_top = 0
+		sb.content_margin_bottom = 2
+		if st == "normal":
+			sb.bg_color = Color(INK, 0.78)
+			sb.border_color = Color(ACCENT, 0.45)
+			sb.set_border_width_all(1)
+			sb.shadow_color = Color(0, 0, 0, 0.3)
+			sb.shadow_size = 8
+		b.add_theme_stylebox_override(st, sb)
+	b.add_theme_font_size_override("font_size", 24)
+	b.pressed.connect(f)
+	return b
+
+func _build_controls():
+	zoom_box.name = "Zoom"
+	zoom_box.add_theme_constant_override("separation", 8)
+	zoom_box.add_child(_round_button("+", func(): zoom_by(1.8, _view_px_center()), "ZoomIn"))
+	zoom_box.add_child(_round_button("−", func(): zoom_by(1.0 / 1.8, _view_px_center()), "ZoomOut"))
+	zoom_box.add_child(_round_button("◎", func(): _center_on_me(), "Me"))
+	add_child(zoom_box)
+	close_x = _round_button("×", func(): visible = false, "CloseX")
+	add_child(close_x)
+	panel_toggle = _round_button("⌕", func(): panel.visible = not panel.visible; _relayout(), "Search")
+	panel_toggle.add_theme_font_size_override("font_size", 22)
+	add_child(panel_toggle)
+	panel.visible = not _mobile
+
+# Other systems add overlays to the map (event markers, co-op friends, the loop route, the weather line):
+# keep them over the map but under the panels, and the weather line inside the side panel.
+func _foreign(n: Node):
+	if n in [canvas, panel, legend, pin_card, zoom_box, close_x, panel_toggle]:
+		return
+	if n.name == "WeatherLine" and n is Label:
+		_weather = n
+		n.theme_type_variation = "SmallCaps"
+		n.add_theme_font_size_override("font_size", 12)
+		n.add_theme_color_override("font_color", Color(TEXT, 0.78))
+		n.clip_text = true
+		(func(): if is_instance_valid(n): move_child(n, get_child_count() - 1); _relayout()).call_deferred()
+	elif n is CanvasItem:
+		(func(): if is_instance_valid(n) and n.get_parent() == self: move_child(n, canvas.get_index() + 1)).call_deferred()
+
+# --- geometry ------------------------------------------------------------------------------------------
+
+func map_rect() -> Rect2:  # the map area (whole control; the panels float over it)
+	return Rect2(Vector2.ZERO, size)
+
+func _panel_w() -> float:
+	return panel.size.x + 32.0 if panel.visible and not _mobile else 0.0
+
+func _view_px_center() -> Vector2:
+	return Vector2((size.x - _panel_w()) / 2.0, size.y / 2.0)
+
+func _k() -> float:  # px per metre
+	var avail := Vector2(maxf(size.x - _panel_w() - 40.0, 100.0), maxf(size.y - 40.0, 100.0))
+	return minf(avail.x / world_rect.size.x, avail.y / world_rect.size.y) * zoom
+
+func center() -> Vector2:
+	var c := world_rect.get_center() if focus == Vector2.INF else focus
+	return c.clamp(world_rect.position, world_rect.end)
+
+func view_rect() -> Rect2:  # world XZ on screen
+	return Rect2(to_world(Vector2.ZERO), size / _k())
+
+func to_map(xz: Vector2) -> Vector2:
+	return _view_px_center() + (xz - center()) * _k()
+
+func to_world(p: Vector2) -> Vector2:
+	return center() + (p - _view_px_center()) / _k()
+
+func band() -> int:
+	return 0 if zoom < BANDS[0] else (1 if zoom < BANDS[1] else 2)
+
+# --- open / view ---------------------------------------------------------------------------------------
+
+# Trailhead kiosk (F): the map opens on the kiosk at close zoom; M or Close resets to the whole map.
+func open_at(xz: Vector2, z := 8.0):
 	zoom = z
 	focus = xz
 	visible = true
-	queue_redraw()
-	canvas.queue_redraw()
+	_view()
+
+func _center_on_me():
+	var p := _player()
+	if p:
+		_animate_to(Vector2(p.global_position.x, p.global_position.z), maxf(zoom, 4.0))
+
+func zoom_by(f: float, about: Vector2):
+	var before := to_world(about)
+	zoom = clampf(zoom * f, 1.0, ZOOM_MAX)
+	var after := to_world(about)
+	focus = center() + (before - after)
+	_view()
+
+func _animate_to(xz: Vector2, z: float):
+	if _tween:
+		_tween.kill()
+	var c0 := center()
+	var z0 := zoom
+	z = clampf(z, 1.0, ZOOM_MAX)
+	_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_tween.tween_method(func(u: float):
+		zoom = exp(lerpf(log(z0), log(z), u))
+		focus = c0.lerp(xz, u)
+		_gesture = u < 1.0
+		_view(), 0.0, 1.0, 0.35)
+
+func _pick(xz: Vector2, name_: String):
+	_animate_to(xz, maxf(zoom, 9.0))
+	_set_pending(xz, name_)
+	if _mobile:
+		panel.visible = false
+		_relayout()
+
+func _set_pending(xz: Vector2, name_: String):
+	pending = xz
+	pending_name = name_
+	pin_label.text = (name_ if name_ != "" else "This spot").to_upper()
+	pin_card.visible = xz != Vector2.INF
+	_place_pin()
+	marker.queue_redraw()
+
+func _place_pin():
+	if pending == Vector2.INF:
+		return
+	pin_card.reset_size()
+	var at := to_map(pending)
+	var s := pin_card.size
+	pin_card.position = (at + Vector2(-s.x / 2, -s.y - 26)).clamp(Vector2(8, 8), size - s - Vector2(8, 8))
+
+# Anything that moves the view: base transform (redraw only on a zoom step), labels, overlays.
+func _view():
+	if not world_rect.has_area() or not visible:
+		return
+	_prepare()
+	var k := _k()
+	var r := k / _drawn_k if _drawn_k > 0.0 else 0.0
+	if _drawn_k <= 0.0 or (not _gesture and absf(r - 1.0) > 0.02) or r > 1.6 or r < 0.62:
+		_drawn_k = k
+		r = 1.0
+		base.queue_redraw()
+		relief.queue_redraw()
+	for n in [base, relief]:
+		n.scale = Vector2(r, r)
+		n.position = _view_px_center() - center() * k
+	_layout_labels()
+	marker.queue_redraw()
+	_place_pin()
+	for c in get_children():  # foreign overlays that paint with to_map()
+		if c is CanvasItem and not c in [canvas, panel, legend, pin_card, zoom_box, close_x, panel_toggle]:
+			c.queue_redraw()
+	view_changed.emit()
+
+func _place_weather():
+	if is_instance_valid(_weather) and panel.has_node("Side/WeatherSlot"):
+		var slot: Control = panel.get_node("Side/WeatherSlot")
+		_weather.visible = panel.visible
+		_weather.position = slot.get_global_rect().position - get_global_rect().position
+		_weather.size = Vector2(slot.size.x, 16)
+
+func _relayout():
+	if not world_rect.has_area():
+		return
+	var ins := HUD.safe_insets(get_viewport())
+	canvas.position = Vector2.ZERO
+	canvas.size = size
+	var m := 16.0
+	panel.position = Vector2(size.x - ins[2] - 300 - m, ins[1] + m)
+	panel.size = Vector2(300, size.y - ins[1] - ins[3] - 2 * m)
+	close_x.position = Vector2(size.x - ins[2] - close_x.custom_minimum_size.x - m, ins[1] + m) if not panel.visible or _mobile else Vector2(-100, -100)
+	panel_toggle.visible = _mobile
+	panel_toggle.position = close_x.position - Vector2(panel_toggle.custom_minimum_size.x + 10, 0)
+	if _mobile and panel.visible:
+		close_x.position = Vector2(panel.position.x - close_x.custom_minimum_size.x - 10, ins[1] + m)
+		panel_toggle.position = close_x.position + Vector2(0, close_x.custom_minimum_size.y + 10)
+	close_x.visible = _mobile or not panel.visible
+	_place_weather()
+	legend.reset_size()
+	legend.position = Vector2(ins[0] + m, size.y - ins[3] - legend.size.y - m)
+	zoom_box.reset_size()
+	zoom_box.position = Vector2(size.x - ins[2] - _panel_w() - zoom_box.size.x - m, size.y - ins[3] - zoom_box.size.y - m)
+	_view()
+
+func _notification(what):
+	if what == NOTIFICATION_RESIZED:
+		_relayout()
+	elif what == NOTIFICATION_VISIBILITY_CHANGED:
+		if not visible:
+			zoom = 1.0
+			focus = Vector2.INF
+			_set_pending(Vector2.INF, "")
+			_touches.clear()
+			_drag = {}
+		elif world_rect.has_area():
+			refresh_parks()
+			_relayout.call_deferred()
+
+# --- input: drag / wheel / pinch / tap ------------------------------------------------------------------
+
+func _gui_input(e: InputEvent):
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			_touches[e.index] = e.position
+		else:
+			_touches.erase(e.index)
+		_pinch = 0.0
+		if _touches.size() >= 2:
+			_drag = {}
+			_gesture = true
+		elif _touches.is_empty() and _gesture:
+			_gesture = false
+			_view()
+		accept_event()
+	elif e is InputEventScreenDrag:
+		_touches[e.index] = e.position
+		if _touches.size() >= 2:
+			var k: Array = _touches.keys()
+			var a: Vector2 = _touches[k[0]]
+			var b: Vector2 = _touches[k[1]]
+			var d := a.distance_to(b)
+			var mid := (a + b) / 2.0
+			if _pinch > 0.0:
+				zoom_by(d / _pinch, mid)
+				focus = center() - (mid - _pinch_mid) / _k()
+				_view()
+			_pinch = d
+			_pinch_mid = mid
+		accept_event()
+	elif e is InputEventMagnifyGesture:
+		_gesture = true
+		zoom_by(e.factor, e.position)
+		_gesture = false
+		accept_event()
+	elif e is InputEventPanGesture:
+		focus = center() + e.delta * 12.0 / _k()
+		_view()
+		accept_event()
+	elif e is InputEventMouseButton:
+		if e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and e.pressed:
+			zoom_by(1.2 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.2, e.position)
+			accept_event()
+		elif e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				_drag = {"at": e.position, "c": center(), "moved": false}
+				if e.double_click:
+					travel.emit(to_world(e.position))  # double-click / double-tap: go now
+					_drag = {}
+			elif not _drag.is_empty():
+				if not _drag.moved and _touches.size() < 2:
+					_tap(e.position)
+				elif _drag.moved:
+					_gesture = false
+					_view()
+				_drag = {}
+			accept_event()
+	elif e is InputEventMouseMotion and not _drag.is_empty() and _touches.size() < 2:
+		if _drag.moved or e.position.distance_to(_drag.at) > 7.0:
+			_drag.moved = true
+			_gesture = true
+			focus = _drag.c - (e.position - _drag.at) / _k()
+			_view()
+		accept_event()
+
+var _pinch_mid := Vector2.ZERO
+
+func _tap(p: Vector2):
+	for i in range(placed.size() - 1, -1, -1):
+		var e: Dictionary = placed[i]
+		if e.r.grow(6.0).has_point(p):
+			if e.members.size() > 1:
+				expand(e)
+			else:
+				_set_pending(e.item.xz, e.item.text)
+			return
+	_set_pending(to_world(p), "")
+
+# A cluster: zoom so its members spread out (at the closest zoom: list them in the side panel).
+func expand(e: Dictionary):
+	var bb := Rect2(e.members[0].xz, Vector2.ZERO)
+	for m in e.members:
+		bb = bb.expand(m.xz)
+	if zoom >= ZOOM_MAX * 0.95:
+		shown = e.members.map(func(m): return [m.text, m.xz])
+		list.clear()
+		for s in shown:
+			list.add_item(s[0])
+		panel.visible = true
+		_relayout()
+		return
+	var fit := minf(size.x * 0.35 / maxf(bb.size.x * _k() / zoom, 1e-3), size.y * 0.35 / maxf(bb.size.y * _k() / zoom, 1e-3))
+	_animate_to(bb.get_center(), clampf(maxf(fit, zoom * 2.2), zoom * 1.5, ZOOM_MAX))
+
+# --- data ----------------------------------------------------------------------------------------------
+
+func _player() -> Node3D:
+	if _main == null:
+		var n := get_parent()
+		while n and not n.has_method("me"):
+			n = n.get_parent()
+		_main = n
+	return _main.me() if _main else null
+
+static func _ring_area(ring: Array) -> float:
+	var a := 0.0
+	for i in ring.size():
+		var p: Array = ring[i]
+		var q: Array = ring[(i + 1) % ring.size()]
+		a += p[0] * q[1] - q[0] * p[1]
+	return absf(a) / 2.0
+
+func _font(role: String) -> Font:
+	if not _fonts.has(role):
+		match role:
+			"poi": _fonts[role] = MENUS._face(MENUS.SOURCE_SANS, {"wght": 600}, 0, {"smcp": 1})
+			"top": _fonts[role] = MENUS._face(MENUS.SOURCE_SANS, {"wght": 700}, 1, {"smcp": 1})
+			"hood": _fonts[role] = MENUS._face(MENUS.SOURCE_SANS, {"wght": 560}, 3, {"c2sc": 1})
+			"pill": _fonts[role] = MENUS._face(MENUS.SOURCE_SANS, {"wght": 700})
+	return _fonts[role]
+
+func _add(text: String, xz: Vector2, kind: String, pri: float, band_: int, min_zoom := 0.0):
+	var role := "top" if kind == "top" else ("hood" if kind == "hood" else "poi")
+	var fs := 15 if kind == "top" else (12 if kind == "hood" else 13)
+	var t := text.to_upper() if kind == "hood" else text
+	var f := _font(role)
+	var sz := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	items.append({"text": t, "name": text, "xz": xz, "kind": kind, "pri": pri, "band": band_, "w": sz.x, "h": f.get_height(fs), "size": fs, "font": f, "z": min_zoom})
+
+# Label candidates, once: landmarks, parks, neighbourhoods, restaurants, kiosks, BCycle and Greenlink stops.
+func _prepare():
+	if _ready_data:
+		return
+	_ready_data = true
+	for id in _lms:
+		var l: Dictionary = _lms[id]
+		var xz := Vector2(l.x, l.z)
+		if id in TOP:
+			_add(TOP_NAME.get(id, l.name), xz, "top", 100.0 - TOP.find(id), 0)
+		elif id.begins_with("unity_park_") or l.get("statue") or id in ["reedy_river_falls", "liberty_bridge", "main_street"]:
+			_add(l.name, xz, "landmark", 70.0, 2)
+		else:
+			_add(l.name, xz, "landmark", 80.0, 1)
+	var rank := {"regional": 72.0, "community": 62.0, "neighborhood": 56.0, "pocket": 52.0}
+	for pk in park_list:
+		if pk.name in ["Paris Mountain State Park", "Falls Park", "Unity Park"]:
+			continue  # already a top landmark
+		_add(pk.display, Vector2(pk.c[0], pk.c[1]), "park", rank.get(pk["class"], 50.0) + minf(pk.get("area_ha", 0.0), 200.0) / 100.0, 1)
+	for np in hoods.get("neighborhoods", []):
+		var a := 0.0
+		for ring in np.get("rings", []):
+			a += _ring_area(ring)
+		_add(np.name, Vector2(np.c[0], np.c[1]), "hood", a, 0)
+	var names := {}
+	if FileAccess.file_exists("res://data/content/restaurants.json"):
+		var rj = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/restaurants.json"))
+		for r in (rj.get("restaurants", []) if rj is Dictionary else []):
+			names[r.id] = r.name
+	var rs: Dictionary = hoods.get("restaurants", {})
+	for id in rs:
+		_add(names.get(id, String(id).capitalize()), Vector2(rs[id][0], rs[id][1]), "food", 30.0, 2, STREET_ZOOM)
+	_player()
+	var world: Node = _main.get_node_or_null("World") if _main else null
+	if world and world.get("kiosks") is Array:
+		for k in world.kiosks:
+			_add("%s trail map" % k[2], k[1], "kiosk", 46.0, 2)
+	for b in hoods.get("bcycle", []):
+		_add("BCycle " + b.name, Vector2(b.xz[0], b.xz[1]), "stop", 42.0, 2)
+	var seen := {}
+	for rt in hoods.get("routes", []):
+		var pts: Array = rt.get("pts", [])
+		var acc := 0.0
+		var i := 0
+		for st in rt.get("stops", []):
+			var s: float = st[0]
+			while i < pts.size() - 2 and acc + Vector2(pts[i][0], pts[i][1]).distance_to(Vector2(pts[i + 1][0], pts[i + 1][1])) < s:
+				acc += Vector2(pts[i][0], pts[i][1]).distance_to(Vector2(pts[i + 1][0], pts[i + 1][1]))
+				i += 1
+			if pts.size() < 2:
+				break
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var at := a.lerp(b, clampf((s - acc) / maxf(a.distance_to(b), 0.01), 0.0, 1.0))
+			var nm: String = String(st[1]).trim_suffix(" (IB)").trim_suffix(" (OB)").trim_suffix(" IB").trim_suffix(" OB").trim_suffix(" (Northbound)").trim_suffix(" (Southbound)")
+			if seen.has(nm):
+				continue
+			seen[nm] = true
+			_add(nm, at, "stop", 38.0, 2, STREET_ZOOM)  # Greenlink: street level only
+	items.sort_custom(func(a, b): return a.pri > b.pri)
+	# base geometry, once, in world metres
+	for p in w.get("parks", []):
+		var pts := PackedVector2Array(p.map(func(q): return Vector2(q[0], q[1])))
+		if pts.size() >= 3 and not Geometry2D.triangulate_polygon(pts).is_empty():
+			_polys.append([pts, "park"])
+	for p in w.get("water", []):
+		var pts := PackedVector2Array(p.map(func(q): return Vector2(q[0], q[1])))
+		if pts.size() >= 3 and not Geometry2D.triangulate_polygon(pts).is_empty():
+			_polys.append([pts, "water"])
+	for p in w.get("aprons", []):
+		var pts := PackedVector2Array(p.map(func(q): return Vector2(q[0], q[1])))
+		if pts.size() >= 3 and not Geometry2D.triangulate_polygon(pts).is_empty():
+			_polys.append([pts, "air"])
+	for r in w.get("roads", []):
+		if r.pts.size() >= 2:
+			var cl: String = r["class"]
+			_lines.append([PackedVector2Array(r.pts.map(func(q): return Vector2(q[0], q[1]))), cl if cl in ["motorway", "trunk", "primary", "secondary", "tertiary"] else "minor"])
+	for l in w.get("taxiways", []):
+		if l.size() >= 2:
+			_lines.append([PackedVector2Array(l.map(func(q): return Vector2(q[0], q[1]))), "taxi"])
+	for l in w.get("runways", []):
+		_lines.append([PackedVector2Array(l.pts.map(func(q): return Vector2(q[0], q[1]))), "runway"])
+	for l in w.get("river", []):
+		if l.size() >= 2:
+			_lines.append([PackedVector2Array(l.map(func(q): return Vector2(q[0], q[1]))), "river"])
+	for l in w.get("trail", []):
+		if l.size() >= 2:
+			_lines.append([PackedVector2Array(l.map(func(q): return Vector2(q[0], q[1]))), "trail"])
+	_make_relief()
+
+# --- relief: the heightmap (every 10th pixel, ~40 m) as a half-float texture, hill-shaded in a shader -------
+
+var _relief_tex: Texture2D
+const RELIEF_SHADER := """shader_type canvas_item;
+uniform vec2 texel;          // 1 / texture size
+uniform float step_m = 40.0; // metres per texel
+uniform vec4 lo : source_color;
+uniform vec4 hi : source_color;
+void fragment() {
+	float h = texture(TEXTURE, UV).r;
+	float hx = (texture(TEXTURE, UV + vec2(texel.x, 0.0)).r - texture(TEXTURE, UV - vec2(texel.x, 0.0)).r) / (2.0 * step_m);
+	float hy = (texture(TEXTURE, UV + vec2(0.0, texel.y)).r - texture(TEXTURE, UV - vec2(0.0, texel.y)).r) / (2.0 * step_m);
+	vec3 n = normalize(vec3(-hx * 3.0, -hy * 3.0, 1.0));
+	float d = dot(n, normalize(vec3(-0.55, -0.65, 0.6)));
+	vec3 col = mix(lo.rgb, hi.rgb, smoothstep(-20.0, 300.0, h));
+	col *= mix(0.8, 1.05, clamp(d / 0.72, 0.0, 1.0));
+	float c = h / 25.0;
+	float line = 1.0 - clamp(abs(fract(c - 0.5) - 0.5) / max(fwidth(c), 1e-4), 0.0, 1.0);
+	float major = 1.0 - clamp(abs(fract(c / 4.0 - 0.5) - 0.5) / max(fwidth(c / 4.0), 1e-4), 0.0, 1.0);
+	col = mix(col, col * vec3(0.84, 0.8, 0.74), max(line * 0.35, major * 0.55));
+	COLOR = vec4(col, 1.0);
+}
+"""
+
+func _make_relief():
+	var world: Node = _main.get_node_or_null("World") if _main else null
+	var t = world.get("terrain") if world else null
+	if t == null or t.get("img") == null:
+		return
+	var img: Image = t.img
+	var stride := 10
+	var cw := img.get_width() / stride
+	var ch := img.get_height() / stride
+	var data := PackedFloat32Array()
+	data.resize(cw * ch)
+	for j in ch:
+		for i in cw:
+			data[j * cw + i] = img.get_pixel(i * stride, j * stride).r
+	var small := Image.create_from_data(cw, ch, false, Image.FORMAT_RF, data.to_byte_array())
+	small.convert(Image.FORMAT_RH)
+	_relief_tex = ImageTexture.create_from_image(small)
+	var m := MENUS._shader(RELIEF_SHADER)
+	m.set_shader_parameter("texel", Vector2(1.0 / cw, 1.0 / ch))
+	m.set_shader_parameter("step_m", t.px * stride)
+	m.set_shader_parameter("lo", PAPER_LO)
+	m.set_shader_parameter("hi", PAPER_HI)
+	relief.material = m
+	relief.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+
+func _draw_relief():
+	var k := _drawn_k
+	var r := Rect2(world_rect.position * k, world_rect.size * k)
+	if _relief_tex:
+		relief.draw_texture_rect(_relief_tex, r, false)
+	else:
+		relief.draw_rect(r, PAPER_LO)
+
+# --- base map: drawn at _drawn_k px/m (points pre-scaled so line widths and anti-aliasing are in pixels) ----
+
+func _draw_base():
+	var k := _drawn_k
+	if k <= 0.0 or not visible:
+		return
+	var xf := Transform2D(0.0, Vector2(k, k), 0.0, Vector2.ZERO)
+	var b := band()
+	var near := k > 0.4  # close zoom: everything a touch bolder
+	for e in _polys:
+		var pts: PackedVector2Array = xf * e[0]
+		var col: Color = {"park": PARK, "water": WATER, "air": AIR}[e[1]]
+		base.draw_colored_polygon(pts, col)
+		if e[1] != "air":
+			pts.append(pts[0])
+			base.draw_polyline(pts, PARK_EDGE if e[1] == "park" else WATER_EDGE, 1.0 if near else -1.0, near)
+	var minor_a: float = [0.45, 0.8, 1.0][b]
+	var widths := {"motorway": 3.4, "trunk": 3.0, "primary": 2.5, "secondary": 2.0, "tertiary": 1.4}
+	# minor roads as 1 px hairlines, then casings, then fills (so junctions read clean)
+	for e in _lines:
+		if e[1] == "minor":
+			base.draw_polyline(xf * e[0], Color(ROAD, minor_a), 1.0 if b == 2 else -1.0, b == 2)
+		elif e[1] == "taxi":
+			base.draw_polyline(xf * e[0], Color(ROAD, 0.6), -1.0)
+	for e in _lines:
+		if e[1] == "river":
+			base.draw_polyline(xf * e[0], WATER_EDGE, maxf(3.4, 22.0 * k) + 1.4, true)
+		elif e[1] == "runway":
+			base.draw_polyline(xf * e[0], ROAD_CASE, maxf(3.0, 30.0 * k) + 1.2, true)
+		elif widths.has(e[1]) and (b > 0 or e[1] != "tertiary"):
+			base.draw_polyline(xf * e[0], Color(ROAD_CASE, 0.9), widths[e[1]] * (1.3 if near else 1.0) + 1.3, true)
+	for e in _lines:
+		if e[1] == "river":
+			base.draw_polyline(xf * e[0], WATER, maxf(2.2, 22.0 * k), true)
+		elif e[1] == "runway":
+			base.draw_polyline(xf * e[0], Color("#E9DDC5"), maxf(1.8, 30.0 * k), true)
+		elif widths.has(e[1]) and (b > 0 or e[1] != "tertiary"):
+			base.draw_polyline(xf * e[0], ROAD, widths[e[1]] * (1.3 if near else 1.0), true)
+		elif e[1] == "tertiary":
+			base.draw_polyline(xf * e[0], Color(ROAD, 0.85), -1.0)
+	var tw := 3.2 if b == 0 else (4.0 if b == 1 else 5.0)
+	for e in _lines:  # the hero line: a dark umber casing and the gold core
+		if e[1] == "trail":
+			base.draw_polyline(xf * e[0], Color(TRAIL_CASE, 0.75), tw + 2.6, true)
+	for e in _lines:
+		if e[1] == "trail":
+			base.draw_polyline(xf * e[0], TRAIL, tw, true)
+
+# --- labels ----------------------------------------------------------------------------------------------
+
+# Label box for a point in one of four positions around its dot (0 right, 1 left, 2 above, 3 below); the box
+# includes the dot, is at least 20 px tall and 50 px wide (room for a cluster pill inside it).
+func _poi_rect(it: Dictionary, at: Vector2, pos := 0) -> Rect2:
+	var h := maxf(it.h, 20.0)
+	var wd := maxf(it.w + 16.0, 50.0)
+	match pos:
+		1: return Rect2(at.x + 7.0 - wd, at.y - h / 2.0, wd, h)
+		2: return Rect2(at.x - wd / 2.0, at.y - h - 2.0, wd, h + 8.0)
+		3: return Rect2(at.x - wd / 2.0, at.y - 6.0, wd, h + 8.0)
+	return Rect2(at.x - 7.0, at.y - h / 2.0, wd, h)
+
+func _layout_labels():
+	placed.clear()
+	if not visible:
+		return
+	var bd := band()
+	var vis := Rect2(Vector2(-30, -30), size + Vector2(60, 60))
+	var me := _player()
+	var reserved := []
+	if me:  # keep the "You are here" marker and its caption clear
+		var at := to_map(Vector2(me.global_position.x, me.global_position.z))
+		reserved.append(Rect2(at - Vector2(40, 18), Vector2(80, 58)))
+	for it in items:  # points by priority: try four spots around the dot; clusters form where all collide
+		if it.kind == "hood" or it.band > bd or zoom < it.z:
+			continue
+		var at := to_map(it.xz)
+		if not vis.has_point(at):
+			continue
+		var hit := -1
+		var done := false
+		for j in placed.size():  # near an existing cluster: join it rather than crowd it
+			if placed[j].members.size() > 1 and placed[j].r.grow(16.0).has_point(at):
+				hit = j
+				break
+		if hit >= 0:
+			placed[hit].members.append(it)
+			continue
+		for pos in 4:
+			var r := _poi_rect(it, at, pos)
+			var clash := -1
+			if it.kind != "top" and reserved.any(func(q): return q.intersects(r)):
+				continue
+			for j in placed.size():
+				if placed[j].r.grow(PAD).intersects(r):
+					clash = j
+					break
+			if clash < 0:
+				placed.append({"r": r, "at": at, "item": it, "members": [it], "pos": pos})
+				done = true
+				break
+			if hit < 0:
+				hit = clash
+		if not done and hit >= 0:
+			placed[hit].members.append(it)
+	for it in items:  # neighbourhood names fill what is left, largest first
+		if it.kind != "hood":
+			continue
+		var at := to_map(it.xz)
+		if not vis.has_point(at):
+			continue
+		var r := Rect2(at.x - it.w / 2.0 - 4.0, at.y - it.h / 2.0, it.w + 8.0, it.h)
+		var free := not reserved.any(func(q): return q.intersects(r))
+		for e in placed:
+			if e.r.grow(4.0).intersects(r):
+				free = false
+				break
+		if free:
+			placed.append({"r": r, "at": at, "item": it, "members": [it], "pos": -1})
+	labels.queue_redraw()
+
+# Counts and overlaps for checks: {band, labels, clusters, kinds: {kind: n}, worst_overlap}.
+func label_stats() -> Dictionary:
+	var kinds := {}
+	var clusters := 0
+	for e in placed:
+		if e.members.size() > 1:
+			clusters += 1
+			kinds["cluster"] = kinds.get("cluster", 0) + 1
+		else:
+			kinds[e.item.kind] = kinds.get(e.item.kind, 0) + 1
+	var worst := 0.0
+	var on := placed.filter(func(e): return Rect2(Vector2.ZERO, size).intersects(e.r))
+	for i in on.size():
+		for j in range(i + 1, on.size()):
+			var a: Rect2 = on[i].r
+			var b: Rect2 = on[j].r
+			if a.intersects(b):
+				worst = maxf(worst, a.intersection(b).get_area() / minf(a.get_area(), b.get_area()))
+	return {"band": band(), "labels": on.size(), "clusters": clusters, "kinds": kinds, "worst_overlap": worst}
+
+var _pill_sb: StyleBoxFlat
+func _pill_box() -> StyleBoxFlat:
+	if _pill_sb == null:
+		_pill_sb = MENUS._box(Color(INK, 0.82), Color(ACCENT, 0.85), 1, 10, 0, 0)
+		_pill_sb.shadow_color = Color(0, 0, 0, 0.25)
+		_pill_sb.shadow_size = 4
+	return _pill_sb
+
+func _draw_labels():
+	var halo := Color(INK, 0.42)
+	for e in placed:
+		var it: Dictionary = e.item
+		var at: Vector2 = e.at
+		if e.members.size() > 1:  # cluster pill, inside the lead's label box
+			var n := str(e.members.size())
+			var f := _font("pill")
+			var tw := f.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			var pw := maxf(tw + 26.0, 30.0)
+			var r: Rect2 = e.r
+			var pr := Rect2(r.position.x, r.get_center().y - 10.0, pw, 20.0)
+			match e.pos:
+				1: pr.position.x = r.end.x - pw
+				2: pr.position = Vector2(at.x - pw / 2.0, r.end.y - 20.0)
+				3: pr.position = Vector2(at.x - pw / 2.0, r.position.y)
+			labels.draw_style_box(_pill_box(), pr)
+			for d in 3:  # a little stack of dots: "several places"
+				labels.draw_circle(pr.position + Vector2(8.0 + d * 1.5, 10.0 - d * 2.2 + 2.0), 2.4, Color(KIND_COL.get(e.members[d % e.members.size()].kind, TEXT), 1.0))
+			labels.draw_string(f, Vector2(pr.position.x + 16.0, pr.position.y + 14.5), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, GOLD)
+			continue
+		var f: Font = it.font
+		var fs: int = it.size
+		if it.kind == "hood":
+			var p := Vector2(at.x - it.w / 2.0, at.y + f.get_ascent(fs) * 0.5 - 1.0)
+			labels.draw_string_outline(f, p, it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(INK, 0.4))
+			labels.draw_string(f, p, it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(TEXT, 0.82))
+			continue
+		var col: Color = KIND_COL.get(it.kind, TEXT)
+		var dr := 5.0 if it.kind == "top" else 3.6
+		labels.draw_circle(at + Vector2(0, 1), dr + 1.6, Color(INK, 0.45))
+		labels.draw_circle(at, dr + 1.2, Color(INK, 0.85))
+		labels.draw_circle(at, dr, col)
+		var p := Vector2(at.x + dr + 5.0, at.y + f.get_ascent(fs) * 0.5 - 1.5)
+		match e.pos:
+			1: p.x = at.x - dr - 5.0 - it.w
+			2: p = Vector2(at.x - it.w / 2.0, at.y - dr - 4.0 - f.get_descent(fs))
+			3: p = Vector2(at.x - it.w / 2.0, at.y + dr + 3.0 + f.get_ascent(fs))
+		labels.draw_string_outline(f, p, it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, halo)
+		labels.draw_string(f, p, it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD if it.kind == "top" else TEXT)
+
+# --- you are here + the pending pin ---------------------------------------------------------------------
+
+func _you(ci: CanvasItem, at: Vector2, yaw: float, k := 1.0):
+	var f := Vector2(-sin(yaw), -cos(yaw))  # rider forward (-Z) on the north-up map
+	var r := Vector2(f.y, -f.x)
+	ci.draw_circle(at, 17.0 * k, Color(TEXT, 0.18))
+	ci.draw_arc(at, 17.0 * k, 0, TAU, 40, Color(TEXT, 0.5), 1.2, true)
+	ci.draw_colored_polygon(PackedVector2Array([at + f * 14.0 * k, at - f * 7.0 * k + r * 9.0 * k, at - f * 3.0 * k, at - f * 7.0 * k - r * 9.0 * k]), Color(INK, 0.7))
+	ci.draw_colored_polygon(PackedVector2Array([at + f * 12.0 * k, at - f * 6.0 * k + r * 7.5 * k, at - f * 2.5 * k, at - f * 6.0 * k - r * 7.5 * k]), GOLD)
+
+func _draw_marker():
+	if pending != Vector2.INF:
+		var at := to_map(pending)
+		marker.draw_line(at, at + Vector2(0, -20), Color(INK, 0.8), 2.0, true)
+		marker.draw_circle(at, 3.0, Color(INK, 0.8))
+		marker.draw_circle(at + Vector2(0, -24), 7.0, Color(INK, 0.85))
+		marker.draw_circle(at + Vector2(0, -24), 5.5, Color("#D9694A"))
+	var p := _player()
+	if p:
+		var at := to_map(Vector2(p.global_position.x, p.global_position.z))
+		_you(marker, at, p.rotation.y)
+		var f := _font("pill")
+		var t := "YOU ARE HERE"
+		var ps := at + Vector2(-f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x / 2, 32)
+		marker.draw_string_outline(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 5, Color(INK, 0.6))
+		marker.draw_string(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GOLD)
+
+var _me_at := Vector2.INF
+func _process(_dt):
+	if not visible:
+		return
+	var p := _player()
+	if p:  # redraw the marker only when the rider moves (the map is usually opened standing still)
+		var xz := Vector2(p.global_position.x, p.global_position.z)
+		if xz.distance_to(_me_at) > 0.5:
+			_me_at = xz
+			marker.queue_redraw()
+
+# --- lists -----------------------------------------------------------------------------------------------
 
 var _park_shown := []
 # Parks checklist: found / total for the chosen class, found ones ticked
@@ -81,7 +1025,9 @@ func refresh_parks():
 	for pk in sel:
 		var got: bool = park_found.is_valid() and park_found.call(pk.name)
 		n += int(got)
-		park_items.add_item(("[x] " if got else "[ ] ") + pk.display)
+		park_items.add_item(("✓  " if got else "○  ") + pk.display)
+		if got:
+			park_items.set_item_custom_fg_color(park_items.item_count - 1, GOLD)
 		_park_shown.append(Vector2(pk.c[0], pk.c[1]))
 	park_count.text = "Parks found %d / %d" % [n, sel.size()]
 
@@ -90,83 +1036,3 @@ func _filter():
 	shown = pins.filter(func(p): return search.text == "" or search.text.to_lower() in p[0].to_lower())
 	for p in shown:
 		list.add_item(p[0])
-
-# Map area: the largest world_rect-shaped box left of the side panel.
-func map_rect() -> Rect2:
-	var avail := Vector2(maxf(size.x - 320, 100), maxf(size.y - 20, 100))
-	var s := minf(avail.x / world_rect.size.x, avail.y / world_rect.size.y)
-	return Rect2(Vector2(10, 10), world_rect.size * s)
-
-# World XZ shown: the whole heightmap, or a 1/zoom window around focus kept inside it.
-func view_rect() -> Rect2:
-	if zoom <= 1.0 or focus == Vector2.INF:
-		return world_rect
-	var s := world_rect.size / zoom
-	var o := (focus - s / 2).clamp(world_rect.position, world_rect.end - s)
-	return Rect2(o, s)
-
-func to_world(p: Vector2) -> Vector2:
-	var r := map_rect()
-	var v := view_rect()
-	return v.position + (p - r.position) / r.size * v.size
-
-func to_map(xz: Vector2) -> Vector2:
-	var r := map_rect()
-	var v := view_rect()
-	return r.position + (xz - v.position) / v.size * r.size
-
-func _gui_input(e):
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and map_rect().has_point(e.position):
-		travel.emit(to_world(e.position))
-		accept_event()
-
-func _notification(what):
-	if what == NOTIFICATION_RESIZED or what == NOTIFICATION_VISIBILITY_CHANGED:
-		if what == NOTIFICATION_VISIBILITY_CHANGED and not visible:
-			zoom = 1.0
-			focus = Vector2.INF
-		if world_rect.has_area():  # setup() done
-			var r := map_rect()
-			canvas.position = r.position
-			canvas.size = r.size
-		queue_redraw()
-		canvas.queue_redraw()
-		if visible:
-			refresh_parks()
-
-# ponytail: canvas items retain these commands, so the ~7k polylines cost only when resized/opened.
-func _draw():
-	if w.is_empty() or not visible:
-		return
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.6))
-
-func _draw_map():  # on the clipped canvas, in this control's coordinates
-	if w.is_empty() or not visible:
-		return
-	var c := canvas
-	c.draw_set_transform(-canvas.position)
-	c.draw_rect(map_rect(), Color("#A3BC64"))
-	var k := sqrt(zoom)  # a zoomed map draws the roads and trail a little bolder
-	for p in w.parks:
-		var pts := PackedVector2Array(p.map(func(q): return to_map(Vector2(q[0], q[1]))))
-		if pts.size() >= 3 and not Geometry2D.triangulate_polygon(pts).is_empty():
-			c.draw_colored_polygon(pts, Color("#659751"))
-	for layer in [[w.river, Color("#43868A"), 3.0], [w.roads.map(func(r): return r.pts), Color("#343D44"), 1.0],
-			[w.get("runways", []).map(func(r): return r.pts), Color("#2B3136"), 3.0], [w.trail, Color("#E0A030"), 2.0]]:
-		for line in layer[0]:
-			if line.size() >= 2:
-				c.draw_polyline(PackedVector2Array(line.map(func(q): return to_map(Vector2(q[0], q[1])))), layer[1], layer[2] * k)
-	var font := get_theme_default_font()
-	for a in areas:  # neighborhood names
-		c.draw_string(font, to_map(a[1]) - Vector2(30, 0), a[0].to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.55))
-	for pk in park_list:
-		c.draw_circle(to_map(Vector2(pk.c[0], pk.c[1])), 2.5 * k, Color("#9BE07A") if park_found.is_valid() and park_found.call(pk.name) else Color("#3E6B2E"))
-	for p in pins:
-		var at := to_map(p[1])
-		c.draw_circle(at, 4, Color("#DFA63D"))
-		c.draw_string(font, at + Vector2(6, 4), p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
-	if focus != Vector2.INF and zoom > 1.0:
-		var at := to_map(focus)
-		c.draw_circle(at, 7, Color("#FFFFFF"))
-		c.draw_circle(at, 5, Color("#C8412E"))
-		c.draw_string(font, at + Vector2(10, -8), "You are here", HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
