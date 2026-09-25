@@ -1,18 +1,22 @@
 # Greenlink downtown trolley (DESIGN.md "Greenville feel"): one free ambient trolley running Main St out and
 # back (right-hand lane both ways) with a stop every 300 m, a bell and a stop call at each stop, and F to
 # board through content.gd's Greenlink API (content.board / riding / alight read t.node and t.pause).
-# ponytail: greenlink_bus.glb at 0.85 scale tinted cream/green until Codex's trolley model arrives; the
-# bell is the bicycle bell pitched down until a trolley bell sound exists.
+# Model: trolley.glb (LOD0 to 150 m) + trolley_lod1.glb (to 500 m), red over navy heritage livery (opus_catalog.json):
+# wheel_fl/fr/rl/rr spin on local X, door_front swings open on local Y at stops, bell swings when it rings.
+# ponytail: the bell is the bicycle bell pitched down until a trolley bell sound exists.
 extends Node3D
 
 const GEO = preload("res://crowd/geo.gd")
-const BUS = "res://assets/v2/vehicles/greenlink_bus.glb"
+const MODEL = "res://assets/v2/vehicles/trolley%s.glb"
+const LOD_AT := 150.0       # m: LOD0 below, LOD1 to 500 m
+const DOOR_OPEN := 1.1      # rad about door_front's local Y (positive swings outward, curb side)
 const V := 5.0
 const PAUSE := 8.0
 const EVERY := 300.0
 const LANE := 1.8
 const REACH := 1300.0       # m of Main St each side of the main_street landmark
-const WHEEL_R := 0.48 * 0.85
+const WHEEL_R := 0.5
+const WHEELS := ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"]
 
 signal stopped(i: int, name: String)
 
@@ -20,7 +24,9 @@ var crowd: Node
 var line := {}
 var stops := []             # [s, name]
 var t := {}                 # content-compatible bus dict: node, route {id, name}, pause (+ s, next, v, xz)
-var skel: Skeleton3D
+var parts := {}             # wheel / door / bell name -> [Node3D per LOD]
+var door := 0.0
+var bell_t := 9.0           # s since the bell last rang
 var _was_riding := false
 
 func setup():
@@ -59,25 +65,15 @@ func setup():
 		s += EVERY
 	var node := Node3D.new()
 	node.name = "Trolley"
-	if ResourceLoader.exists(BUS):
-		var g: Node3D = load(BUS).instantiate()
-		g.scale = Vector3.ONE * 0.85
+	for suf in ["", "_lod1"]:
+		if not ResourceLoader.exists(MODEL % suf): continue
+		var g: Node3D = load(MODEL % suf).instantiate()
+		g.name = "trolley" + suf
+		crowd._ranges(g, 0.0 if suf == "" else LOD_AT, LOD_AT if suf == "" else 500.0)
 		node.add_child(g)
-		for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
-			var src := mi.get_active_material(0) as BaseMaterial3D
-			if src:
-				var m: BaseMaterial3D = src.duplicate()
-				m.albedo_color = Color("#F3E7C6")  # cream over the green/white livery
-				mi.material_override = m
-			mi.visibility_range_end = 500.0
-		var sk := g.find_children("*", "Skeleton3D", true, false)
-		skel = sk.front() if sk else null
-	var lbl := Label3D.new()
-	lbl.text = "Greenlink Trolley (free)"
-	lbl.position.y = 3.6
-	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lbl.visibility_range_end = 120.0
-	node.add_child(lbl)
+		for pn in WHEELS + ["door_front", "bell"]:
+			var pnode: Node3D = g.find_child(pn, true, false)
+			if pnode: parts.get_or_add(pn, []).append(pnode)
 	add_child(node)
 	t = {"node": node, "route": {"id": "Trolley", "name": "Downtown Loop", "stops": []}, "pause": 0.0, "s": 0.0, "next": 0, "v": V, "xz": GEO.at(line, 0.0), "rang": false}
 
@@ -94,7 +90,7 @@ func tick(dt: float, ppos: Vector2):
 			target = 0.0
 			if not t.rang:
 				t.rang = true
-				crowd._audio("bicycle_bell", _pos() + Vector3.UP * 3.0, 0.55)
+				_ring()
 		else:
 			t.rang = false
 		t.v = move_toward(t.v, target, dt * 2.0)
@@ -103,7 +99,7 @@ func tick(dt: float, ppos: Vector2):
 		if t.s < ns and t.s + ds >= ns:
 			t.s = ns
 			t.pause = PAUSE
-			crowd._audio("bicycle_bell", _pos() + Vector3.UP * 3.0, 0.55)
+			_ring()
 			var nxt: String = stops[(t.next + 1) % stops.size()][1]
 			var call := "Next stop, %s." % nxt  # rides.json stop call when it names the next stop
 			for c in crowd.rides.get("trolley", {}).get("stop_calls", []):
@@ -120,17 +116,32 @@ func tick(dt: float, ppos: Vector2):
 	var n: Node3D = t.node
 	n.position = _pos()
 	n.rotation.y = GEO.yaw(f)
-	if skel and t.xz.distance_to(ppos) < 200.0:
-		for b in ["wheel_front_L", "wheel_front_R", "wheel_rear_L", "wheel_rear_R"]:
-			var i := skel.find_bone(b)
-			if i >= 0: skel.set_bone_pose_rotation(i, skel.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -t.s / WHEEL_R))
-		for dname in ["door_front", "door_rear"]:
-			var i := skel.find_bone(dname)
-			if i >= 0: skel.set_bone_pose_rotation(i, skel.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, 1.1 if t.pause > 0.5 else 0.0))
+	door = move_toward(door, DOOR_OPEN if t.pause > 0.5 else 0.0, dt * 2.5)  # opens on arrival, closes before departure
+	bell_t += dt
+	if t.xz.distance_to(ppos) < 200.0:
+		for w in WHEELS:
+			for wn: Node3D in parts.get(w, []): wn.rotation.x = -t.s / WHEEL_R
+		for dn: Node3D in parts.get("door_front", []): dn.rotation.y = door
+		for bn: Node3D in parts.get("bell", []): bn.rotation.z = 0.45 * sin(bell_t * 18.0) * exp(-bell_t * 3.0) if bell_t < 1.5 else 0.0
 	var riding := riding_me()
 	if _was_riding and not riding:
 		_line("alighting")
 	_was_riding = riding
+
+const KERB := 5.0           # m right of the Main St centreline: lane 1.8 + half body 1.25 + ~2 m of sidewalk
+
+# One entry per stop for trolley_stop.glb placement (TROLLEY_INTEGRATION.md): [kerb xz, road forward, stop name].
+# The out and back legs pass the same stops, so both kerbs get a sign.
+func stop_points() -> Array:
+	var out := []
+	for st in stops:
+		var f := GEO.tangent(line, st[0])
+		out.append([GEO.at(line, st[0]) + GEO.right(f) * KERB, f, st[1]])
+	return out
+
+func _ring():
+	crowd._audio("bicycle_bell", _pos() + Vector3.UP * 3.0, 0.55)
+	bell_t = 0.0
 
 func riding_me() -> bool:
 	return crowd.main.get("content") != null and crowd.main.content.riding is Dictionary and crowd.main.content.riding.get("node") == t.node

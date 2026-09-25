@@ -202,6 +202,22 @@ func _initialize():
 	var on: bool = crowd.use(p)
 	ok("trolley", not hit.is_empty() and hit[0][0] == want and on and main.content.riding == tl.t, "loop %.0f m, %d stops; reached stop %d \"%s\" after %.1f s; boarded=%s" % [
 		tl.line.len, tl.stops.size(), want, hit[0][1] if hit else "-", t_tr, on])
+	# 5b. trolley model (opus_catalog.json): LOD0 + LOD1, no stand-in leftovers; door opens at the stop, bell swings, wheels roll
+	for _i in 60:
+		await physics_frame
+	var tn: Node3D = tl.t.node
+	var tl0: Node3D = tn.get_node_or_null("trolley")
+	var tl1: Node3D = tn.get_node_or_null("trolley_lod1")
+	var tmis: Array = tn.find_children("*", "MeshInstance3D", true, false)
+	var ranges_ok: bool = tl0 != null and tl1 != null and tmis.all(func(m): return (m.visibility_range_end == 150.0 and m.visibility_range_begin == 0.0) if tl0.is_ancestor_of(m) else (m.visibility_range_begin == 150.0 and m.visibility_range_end == 500.0))
+	var parts_ok: bool = ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "door_front", "bell"].all(func(k): return tl.parts.get(k, []).size() == 2)
+	var wheel: float = tl.parts.wheel_fl[0].rotation.x if parts_ok else 0.0
+	var door_y: float = tl.parts.door_front[0].rotation.y if parts_ok else 0.0
+	var bell_z: float = tl.parts.bell[1].rotation.z if parts_ok else 0.0
+	var clean: bool = tn.find_children("*", "Label3D", true, false).is_empty() and tl0 != null and tl0.scale == Vector3.ONE and tmis.all(func(m): return m.material_override == null)
+	ok("trolley_model", ranges_ok and parts_ok and clean and tl.t.pause > 0.0 and absf(wheel + tl.t.s / 0.5) < 1e-4 and absf(door_y - 1.1) < 1e-4 and tl.bell_t < 1.5 and bell_z != 0.0,
+		"%d meshes (LOD0 <150 m, LOD1 150-500 m), parts=%s, clean=%s, wheel_fl.x %.3f vs -s/0.5 %.3f, door_front.y %.3f, bell %.2f s ago z %.3f" % [
+		tmis.size(), parts_ok, clean, wheel, -tl.t.s / 0.5, door_y, tl.bell_t, bell_z])
 	print("counts at end: crowd %s, cars %d, honks %d, waves %d, bells %d, chats %d" % [crowd.counts(), tr.cars.size(), tr.honks, crowd.stats.waves, crowd.stats.bells, crowd.stats.chats])
 	print("ALL OK" if bad == 0 else "FAIL: %d" % bad)
 	quit(0 if bad == 0 else 1)
