@@ -1,0 +1,10 @@
+{
+ "target": "butterfly_monarch",
+ "parts": {
+  "wings": 72
+ },
+ "palette": [],
+ "triangles": 72,
+ "sha256": "d80dae51fdebe57c380f231f7c1095f87dd60e82fa5b7a44b17b5b196e207022",
+ "bytes": 8456
+}

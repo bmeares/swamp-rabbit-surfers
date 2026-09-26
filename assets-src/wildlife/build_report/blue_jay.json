@@ -1,0 +1,25 @@
+{
+ "target": "blue_jay",
+ "parts": {
+  "body": 1396
+ },
+ "palette": [
+  "#5286C8",
+  "#3F6EB0",
+  "#EEEDE8",
+  "#5A8ED0",
+  "#3F7ACB",
+  "#1C1F26",
+  "#4A82CC",
+  "#1E1F24",
+  "#3A3B40",
+  "#F7F7F3",
+  "#F2F1EC",
+  "#1A1B20",
+  "#17120F",
+  "#FFFFFF"
+ ],
+ "triangles": 1396,
+ "sha256": "aa264af6d44c2d7e37e09e782bd62d91ea15df9187d8155a4b49d3bf51206da6",
+ "bytes": 116224
+}

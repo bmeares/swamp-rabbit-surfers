@@ -1,0 +1,22 @@
+{
+ "target": "turtle_on_log",
+ "parts": {
+  "turtle_and_log": 2292
+ },
+ "palette": [
+  "#6B4E36",
+  "#523B28",
+  "#BD9A6C",
+  "#8E6D49",
+  "#6F8A3A",
+  "#445030",
+  "#DCC23C",
+  "#D8C06A",
+  "#3B4526",
+  "#17120F",
+  "#FFFFFF"
+ ],
+ "triangles": 2292,
+ "sha256": "f2f8994eee68585efc4ec55fa4c99990629a21aebff084d6fde67c59a7858afa",
+ "bytes": 123308
+}

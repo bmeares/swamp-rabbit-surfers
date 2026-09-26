@@ -1,0 +1,29 @@
+{
+ "target": "great_blue_heron_lod1",
+ "parts": {
+  "body": 1060
+ },
+ "palette": [
+  "#6F869B",
+  "#4E6073",
+  "#58697C",
+  "#23272E",
+  "#A59C94",
+  "#E9E4DA",
+  "#F4F1EA",
+  "#D9A12E",
+  "#EDC048",
+  "#6F6A48",
+  "#94593A",
+  "#8499AD",
+  "#55677B",
+  "#2B3039",
+  "#6A7B8D",
+  "#E9C646",
+  "#17120F",
+  "#FFFFFF"
+ ],
+ "triangles": 1060,
+ "sha256": "3c3ec15eaf060c3f7ef02cd54491de9d22ab5ae56f309d83a131c003060f58a9",
+ "bytes": 108560
+}

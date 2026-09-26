@@ -1,0 +1,23 @@
+{
+ "zoom": 18,
+ "tiles_x": [
+  71050,
+  71082
+ ],
+ "tiles_y": [
+  103953,
+  103982
+ ],
+ "tiles_requested": 990,
+ "fetch": {
+  "cache": 990
+ },
+ "mosaic": {
+  "sc": 990,
+  "usgs": 0,
+  "none": 0
+ },
+ "src_ground_m_per_px": 0.49,
+ "supersample": 4,
+ "valid_pct": 100.0
+}

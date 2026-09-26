@@ -1,0 +1,23 @@
+{
+ "target": "mockingbird_lod1",
+ "parts": {
+  "body": 474
+ },
+ "palette": [
+  "#8E9295",
+  "#7A7E82",
+  "#E7E4DD",
+  "#90949A",
+  "#44474C",
+  "#2F3136",
+  "#393B40",
+  "#1E1F22",
+  "#3A3B3F",
+  "#F4F3EF",
+  "#17120F",
+  "#FFFFFF"
+ ],
+ "triangles": 474,
+ "sha256": "deb8788de23bc8fa518285fcdfc766f533736c96b51f2d4939a096500a163234",
+ "bytes": 78212
+}

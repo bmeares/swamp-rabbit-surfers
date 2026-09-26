@@ -1,0 +1,23 @@
+{
+ "target": "swamp_rabbit",
+ "parts": {
+  "body": 1568
+ },
+ "palette": [
+  "#7C624A",
+  "#654E3A",
+  "#94653F",
+  "#CDBDA5",
+  "#C4B093",
+  "#F0EADF",
+  "#A97F69",
+  "#3E3026",
+  "#7E4F43",
+  "#CDB592",
+  "#17120F",
+  "#FFFFFF"
+ ],
+ "triangles": 1568,
+ "sha256": "f072c1c0ecd718b72fbef96c0ffb2f3a71e9d203deef9cbbee155b59f01bcd1d",
+ "bytes": 165588
+}

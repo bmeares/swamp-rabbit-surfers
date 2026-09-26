@@ -1,0 +1,25 @@
+{
+ "target": "blue_jay_lod1",
+ "parts": {
+  "body": 510
+ },
+ "palette": [
+  "#5286C8",
+  "#3F6EB0",
+  "#EEEDE8",
+  "#5A8ED0",
+  "#3F7ACB",
+  "#1C1F26",
+  "#4A82CC",
+  "#1E1F24",
+  "#3A3B40",
+  "#F7F7F3",
+  "#F2F1EC",
+  "#1A1B20",
+  "#17120F",
+  "#FFFFFF"
+ ],
+ "triangles": 510,
+ "sha256": "811f94ae502f339d0f86b609a766373d94ed72eb4f7afa268285ac9a63c79d64",
+ "bytes": 80168
+}

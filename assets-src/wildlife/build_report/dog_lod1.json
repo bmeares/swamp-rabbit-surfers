@@ -1,0 +1,21 @@
+{
+ "target": "dog_lod1",
+ "parts": {
+  "body": 852
+ },
+ "palette": [
+  "#A2653A",
+  "#7D4A2A",
+  "#F2EDE3",
+  "#1F1A17",
+  "#6A3D23",
+  "#2F6FB0",
+  "#E3B73C",
+  "#3A2A22",
+  "#17120F",
+  "#FFFFFF"
+ ],
+ "triangles": 852,
+ "sha256": "2290345236f7bf2239f84fdbb754e06f5f0f1aacaa52489364899d01e5e8ae49",
+ "bytes": 159120
+}

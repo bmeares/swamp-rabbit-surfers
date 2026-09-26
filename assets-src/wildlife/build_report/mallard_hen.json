@@ -1,0 +1,36 @@
+{
+ "target": "mallard_hen",
+ "parts": {
+  "body": 1528
+ },
+ "palette": [
+  "#1F6B49",
+  "#F4F1EA",
+  "#7A3E2A",
+  "#CBC8BF",
+  "#72685C",
+  "#1D1D21",
+  "#EEEBE5",
+  "#E4C44A",
+  "#E8893A",
+  "#3257B2",
+  "#DAD6CC",
+  "#8A7F71",
+  "#5B544B",
+  "#A07B52",
+  "#C2A57E",
+  "#5A4028",
+  "#4A3522",
+  "#C8A97F",
+  "#D38A3B",
+  "#4E3E2E",
+  "#8C6D4C",
+  "#5E4A36",
+  "#8E6C48",
+  "#17120F",
+  "#FFFFFF"
+ ],
+ "triangles": 1528,
+ "sha256": "1136ec420315ffea780ee86fe2b0d7a6b9e70bca151c148dcf5928cf7e8bf52e",
+ "bytes": 114948
+}

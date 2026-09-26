@@ -1,0 +1,23 @@
+{
+ "target": "cardinal_lod1",
+ "parts": {
+  "body": 510
+ },
+ "palette": [
+  "#C62A2E",
+  "#A61F26",
+  "#D23A38",
+  "#CC2C30",
+  "#A3222A",
+  "#861A22",
+  "#9E2028",
+  "#EE6A2E",
+  "#B88A7A",
+  "#17130F",
+  "#17120F",
+  "#FFFFFF"
+ ],
+ "triangles": 510,
+ "sha256": "42db0055497cfd9c44491b1c14963ceb19603dd18b688956b9139708009bef1c",
+ "bytes": 78608
+}

@@ -1,0 +1,21 @@
+{
+ "target": "dog",
+ "parts": {
+  "body": 2018
+ },
+ "palette": [
+  "#A2653A",
+  "#7D4A2A",
+  "#F2EDE3",
+  "#1F1A17",
+  "#6A3D23",
+  "#2F6FB0",
+  "#E3B73C",
+  "#3A2A22",
+  "#17120F",
+  "#FFFFFF"
+ ],
+ "triangles": 2018,
+ "sha256": "5f002e3ad7412d2635d7759c3651b8c726be78c4327dbc18083fca0112acee94",
+ "bytes": 201696
+}

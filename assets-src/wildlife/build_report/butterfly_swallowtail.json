@@ -1,0 +1,10 @@
+{
+ "target": "butterfly_swallowtail",
+ "parts": {
+  "wings": 72
+ },
+ "palette": [],
+ "triangles": 72,
+ "sha256": "3c8e1f836c532f60558bf1ad14be3e47cb33e8918023386ea017d12f9b306108",
+ "bytes": 8484
+}

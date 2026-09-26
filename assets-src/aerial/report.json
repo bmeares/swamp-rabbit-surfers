@@ -1,0 +1,153 @@
+{
+ "selftest": {
+  "merc_formula_vs_epsg3857_z16_m": 2.3283064365386963e-09,
+  "merc_formula_vs_epsg3857_z18_m": 2.3283064365386963e-09,
+  "spline_vs_exact_world_z16_max_m": 1.1104863748449256e-08,
+  "spline_vs_exact_core_z18_max_m": 1.4718686345847746e-08,
+  "roundtrip_world_max_m": 7.081553121679462e-10,
+  "roundtrip_core_max_m": 7.081553121679462e-10,
+  "intersections": [
+   {
+    "name": "MULBERRY ST & PINCKNEY ST",
+    "lon": -82.408851,
+    "lat": 34.860082,
+    "x": -706.03,
+    "z": -1623.27
+   },
+   {
+    "name": "BEECH ST & COOK ST",
+    "lon": -82.412909,
+    "lat": 34.860709,
+    "x": -1077.1,
+    "z": -1692.86
+   },
+   {
+    "name": "BRIAR ST & WAKEFIELD ST",
+    "lon": -82.398562,
+    "lat": 34.838682,
+    "x": 234.89,
+    "z": 750.82
+   },
+   {
+    "name": "DUNBAR ST & GREEN AVE",
+    "lon": -82.41172,
+    "lat": 34.837948,
+    "x": -968.64,
+    "z": 832.2
+   },
+   {
+    "name": "KING ST & PINE ST",
+    "lon": -82.41222,
+    "lat": 34.860071,
+    "x": -1014.11,
+    "z": -1622.08
+   }
+  ]
+ },
+ "aerial_8m": {
+  "png_bytes": 19704608,
+  "raw_png_bytes": 23640439,
+  "size": [
+   3063,
+   3562
+  ],
+  "zoom": 16,
+  "tiles_x": [
+   17741,
+   17792
+  ],
+  "tiles_y": [
+   25956,
+   26015
+  ],
+  "tiles_requested": 3120,
+  "fetch": {
+   "cache": 3120
+  },
+  "mosaic": {
+   "sc": 3120,
+   "usgs": 0,
+   "none": 0
+  },
+  "src_ground_m_per_px": 1.96,
+  "supersample": 4,
+  "valid_pct": 100.0
+ },
+ "aerial_2m_core": {
+  "png_bytes": 5218460,
+  "raw_png_bytes": 6670497,
+  "size": [
+   1832,
+   1668
+  ],
+  "zoom": 18,
+  "tiles_x": [
+   71050,
+   71082
+  ],
+  "tiles_y": [
+   103953,
+   103982
+  ],
+  "tiles_requested": 990,
+  "fetch": {
+   "cache": 990
+  },
+  "mosaic": {
+   "sc": 990,
+   "usgs": 0,
+   "none": 0
+  },
+  "src_ground_m_per_px": 0.49,
+  "supersample": 4,
+  "valid_pct": 100.0
+ },
+ "registration": [
+  {
+   "name": "MULBERRY ST & PINCKNEY ST",
+   "lon": -82.408851,
+   "lat": 34.860082,
+   "x": -706.0,
+   "z": -1623.3,
+   "crop": "assets-src/aerial/crops/verify_1.png",
+   "offset_by_eye_m": 1.5
+  },
+  {
+   "name": "BEECH ST & COOK ST",
+   "lon": -82.412909,
+   "lat": 34.860709,
+   "x": -1077.1,
+   "z": -1692.9,
+   "crop": "assets-src/aerial/crops/verify_2.png",
+   "offset_by_eye_m": 1.0
+  },
+  {
+   "name": "BRIAR ST & WAKEFIELD ST",
+   "lon": -82.398562,
+   "lat": 34.838682,
+   "x": 234.9,
+   "z": 750.8,
+   "crop": "assets-src/aerial/crops/verify_3.png",
+   "offset_by_eye_m": 1.0
+  },
+  {
+   "name": "DUNBAR ST & GREEN AVE",
+   "lon": -82.41172,
+   "lat": 34.837948,
+   "x": -968.6,
+   "z": 832.2,
+   "crop": "assets-src/aerial/crops/verify_4.png",
+   "offset_by_eye_m": 1.0
+  },
+  {
+   "name": "KING ST & PINE ST",
+   "lon": -82.41222,
+   "lat": 34.860071,
+   "x": -1014.1,
+   "z": -1622.1,
+   "crop": "assets-src/aerial/crops/verify_5.png",
+   "offset_by_eye_m": 1.0
+  }
+ ],
+ "total_png_bytes": 24923068
+}

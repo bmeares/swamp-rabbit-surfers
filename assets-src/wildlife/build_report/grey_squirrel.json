@@ -1,0 +1,21 @@
+{
+ "target": "grey_squirrel",
+ "parts": {
+  "body": 1816
+ },
+ "palette": [
+  "#8F8C87",
+  "#77736D",
+  "#A5835F",
+  "#F1EDE4",
+  "#86827B",
+  "#DCD7CD",
+  "#C49A86",
+  "#3A2E2A",
+  "#17120F",
+  "#FFFFFF"
+ ],
+ "triangles": 1816,
+ "sha256": "4f2764d1fcd357f505f2ebefac40675898d997558391f5b3e216d3fb9ed98849",
+ "bytes": 137392
+}

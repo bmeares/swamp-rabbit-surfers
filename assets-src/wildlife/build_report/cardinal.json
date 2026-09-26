@@ -1,0 +1,23 @@
+{
+ "target": "cardinal",
+ "parts": {
+  "body": 1396
+ },
+ "palette": [
+  "#C62A2E",
+  "#A61F26",
+  "#D23A38",
+  "#CC2C30",
+  "#A3222A",
+  "#861A22",
+  "#9E2028",
+  "#EE6A2E",
+  "#B88A7A",
+  "#17130F",
+  "#17120F",
+  "#FFFFFF"
+ ],
+ "triangles": 1396,
+ "sha256": "75ceebe31b198e7148985b650524e81233f83ab7b1cdba931cc5c5ab2e2e1013",
+ "bytes": 108836
+}
