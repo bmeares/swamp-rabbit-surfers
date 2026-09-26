@@ -465,3 +465,196 @@ Replace its first loop with:
 - The river channel keeps road crossings level (bridge fills) and ramps into them over 25 m; the water ribbon rises
   a little onto each fill. Trail bridges span the carved channel (their ends land on the natural banks).
 - The far-field mesh (beyond the 4 km Terrain3D radius) is still not season-tinted.
+
+## Tree inventory (TreePlotter, 2026-09-25, round 2)
+
+**Endpoint** (discovered from the app bundle `https://cem.pg-cloud.com/js/index.js`: axios base `${VUE_APP_BASE_URL}/customers`):
+- `https://cem.pg-cloud.com/customers/GreenvilleSC/tree_map_config.json`: fields and code -> name lookups (species_common
+  246 values, landuse, status, dbh classes), aggregate count 24,598.
+- `https://cem.pg-cloud.com/customers/GreenvilleSC/trees/{z}/{x}/{y}.pbf`: Mapbox vector tiles (gzip protobuf, layer
+  `trees`, maxzoom 15) with species_common, landuse, status, dbh (class) and i-Tree benefits per point. No height,
+  condition, scientific name or feature id.
+- Canopy map: `canopy_map_config.json` + `.../canopy/{z}/{x}/{y}.pbf` are 2023 canopy percentages per council
+  district / neighborhood (29.9..41.0 %), coarser than NLCD, so canopy_8m is unchanged.
+- **Terms**: none published (page, configs and bundle carry no license or terms of use). The site says it gives
+  "real-time access to our city's tree data". We use it to place trees only; confirm with the City of Greenville's
+  urban forestry staff before redistributing `tree_inventory.geojson` (it is under data/geo, not in git).
+
+**Counts**: 750 z15 tiles over the road extent, 24,584 points after deduping tile buffers (14 short of the config's
+24,598); Alive 21,382, Proposed Site 2,889 (S 2,468 / M 248 / L 173), Dead 157, Stump 78, Removed 77, unset 1. 240
+species among the living trees. By model: willow_oak 7,316, dogwood 4,086, crepe_myrtle 3,381, red_maple 3,264,
+loblolly_pine 1,873, southern_magnolia 1,462.
+
+**Files** (new only; world.json and the other .bin files were not regenerated):
+- `tools/bwg/export_trees.py` -> `data/geo/tree_inventory.geojson` (+ `tree_inventory_config.json`), ~5 min first run.
+- `tools/osm/osm_to_world.py` `tree_species_map()` / `trees_inventory()`, run alone with `--trees-only` (the full run
+  also calls it when the geojson exists) -> `data/geo/tree_species_map.json` and `game/data/trees_inventory.bin/.json`:
+  21,382 records x 12 bytes (`<ffBBBB`: x, z, model, age, scale x 100, form), sorted by 256 m tile, `tiles` =
+  {"tx,tz": [first, count]} (736 tiles), 257 KB.
+- Size rule (DBH class -> age, scale): 0-3 in young 0.7; 3-6 young 0.9; 6-12 medium 0.9; 12-18 medium 1.05; 18-24
+  mature 1.0; 24-30 mature 1.1; 30-36 mature 1.2; 36+ mature 1.3; ornamentals capped at medium x 1.1.
+- Species -> model: first keyword match in `TREE_RULES` (crepe -> crepe_myrtle; southern / sweetbay magnolia, hollies,
+  laurelcherry, privet, camellia, palms -> southern_magnolia; small flowering trees (dogwoods, redbuds, cherries, pears,
+  Japanese / trident maples, hornbeams, fringe trees, star / saucer magnolias) -> dogwood; every conifer -> loblolly_pine;
+  maples, sweetgum, blackgum, tulip tree, pistache, ginkgo -> red_maple (fall colour); oaks (live oak too), elms,
+  zelkova, sycamore, birch, beech, hickory, pecan, ash, linden and the rest -> willow_oak; blank / unmatched ->
+  willow_oak). Top 30:
+
+| # | inventory species | alive | form | model |
+|---|---|---|---|---|
+| 1 | Crepe Myrtle | 3381 | ornamental | crepe_myrtle |
+| 2 | Water oak | 1844 | broadleaf large | willow_oak |
+| 3 | Flowering dogwood | 1410 | ornamental | dogwood |
+| 4 | Red maple | 1344 | broadleaf large | red_maple |
+| 5 | Willow oak | 1168 | broadleaf large | willow_oak |
+| 6 | Chinese elm | 730 | broadleaf large | willow_oak |
+| 7 | Tulip tree | 631 | broadleaf large | red_maple |
+| 8 | Sweetgum | 528 | broadleaf large | red_maple |
+| 9 | Eastern redbud | 498 | ornamental | dogwood |
+| 10 | Leyland cypress | 404 | conifer | loblolly_pine |
+| 11 | Japanese zelkova | 340 | broadleaf large | willow_oak |
+| 12 | Overcup oak | 326 | broadleaf large | willow_oak |
+| 13 | Southern red oak | 308 | broadleaf large | willow_oak |
+| 14 | Blackgum | 305 | broadleaf large | red_maple |
+| 15 | American holly | 265 | broadleaf evergreen | southern_magnolia |
+| 16 | Southern magnolia | 262 | broadleaf evergreen | southern_magnolia |
+| 17 | Chinese Holly | 239 | broadleaf evergreen | southern_magnolia |
+| 18 | Japanese maple | 231 | ornamental | dogwood |
+| 19 | White oak | 231 | broadleaf large | willow_oak |
+| 20 | Trident maple | 217 | ornamental | dogwood |
+| 21 | Live oak | 213 | broadleaf evergreen | willow_oak |
+| 22 | Eastern red cedar | 205 | conifer | loblolly_pine |
+| 23 | Pecan | 196 | broadleaf large | willow_oak |
+| 24 | Nuttall oak | 186 | broadleaf large | willow_oak |
+| 25 | Yoshino flowering cherry | 186 | ornamental | dogwood |
+| 26 | Baldcypress | 184 | conifer | loblolly_pine |
+| 27 | Eastern hemlock | 184 | conifer | loblolly_pine |
+| 28 | River birch | 176 | broadleaf large | willow_oak |
+| 29 | Shumard oak | 169 | broadleaf large | willow_oak |
+| 30 | Loblolly pine | 166 | conifer | loblolly_pine |
+
+Realism gaps: no sycamore, river birch, tulip poplar, cypress / cedar, holly or cherry models, so those species take
+the nearest form's model; the dbh class is all the size data there is.
+
+**Hand-off (world_builder.gd, owner)**: the owner has already applied the canopy hand-off (lazy per-tile forest,
+`_forest_gen`). The inventory edits sit on top of that version:
+`python3 tools/bwg/handoff_world_builder.py game/world/world_builder.gd --inventory` (6 asserted edits). They:
+1. `_inventory_trees()` runs first in `_scatter` (after `rng.seed = 7`): every Alive inventory tree at its exact position,
+   model `<model>_<age>`, scale from the record, random yaw; tree_spots / tree_species (hammocks, wildlife); trunk
+   colliders for medium / mature; skipped inside the Falls Park footprint. Not counted against TREE_CAP.
+2. `_near_inv(p)`: 8 m cell hash of the inventory trunks; `_tree()` (parks, streets, yards, trail rows) and
+   `_forest_gen()` skip any spot within `INV_CLEAR` = 6 m of an inventory tree, so real trees are not doubled and the
+   canopy forest (species by land cover, as now) fills only the gaps.
+
+Diff against the current world_builder.gd:
+
+```diff
+--- wb_a.gd	2026-09-25 21:46:43.765609745 -0400
++++ wb_b.gd	2026-09-25 21:46:43.831458709 -0400
+@@ -37,6 +37,11 @@
+ 	"willow_oak_mature", "red_maple_young", "red_maple_medium", "red_maple_mature", "dogwood_young", "dogwood_medium", "dogwood_mature",
+ 	"southern_magnolia_young", "southern_magnolia_medium", "southern_magnolia_mature"]
+ var _imps := {}   # id -> _impostor(id), built once (its material is the one apply_season tints)
++# City tree inventory (tools/osm trees_inventory(): 21,382 living street / park trees, exact positions, species -> model,
++# DBH -> age + scale). Placed first; every synthetic tree (_tree: parks, streets, yards, trail rows) and the canopy
++# forest skip spots within INV_CLEAR m of one, so the real trees are not doubled.
++const INV_CLEAR = 6.0
++var _inv_cells := {}  # Vector2i (8 m cell) -> PackedVector2Array of inventory trunks
+ const GROUND_CAP = 80000
+ const PROPS = "res://assets/models/props/%s.glb"
+ const CELL = 32.0                   # spatial hash cell, m
+@@ -196,7 +201,7 @@
+ 	for c in get_children():
+ 		c.free()
+ 	lamp_grid.clear(); lamp_pool.clear(); cobra_grid.clear(); cobra_pool.clear(); seats.clear(); food_trucks.clear(); market_tents.clear(); bcycle_docks.clear(); counters.clear(); leaf_cells.clear(); porch_grid.clear(); porch_pool.clear(); house_porch.clear(); house_counts.clear(); _house_spots.clear(); _emissive.clear(); night_on = false; slides.clear(); elevators.clear(); trail_bridges.clear(); span_decks.clear(); berm = {}; _berm_rect = Rect2(); _berm_grass.clear(); trail_gates.clear(); kiosks.clear(); jets.clear(); path_lights = 0; windsocks.clear(); anchors.clear()
+-	nature.clear(); forest.clear(); _imps.clear(); props.clear(); bld_spots.clear(); kit.clear(); seg_grid.clear(); bld_grid.clear(); stats.clear()
++	nature.clear(); forest.clear(); _imps.clear(); _inv_cells.clear(); props.clear(); bld_spots.clear(); kit.clear(); seg_grid.clear(); bld_grid.clear(); stats.clear()
+ 	sts.clear(); tiles.clear(); tile_bodies.clear(); lm_rects.clear(); mills.clear(); mill_done.clear(); kits.clear()
+ 	hero_lights.clear(); _hero_n.clear(); _dropped.clear(); trolley_stops.clear()
+ 	_canopy = {}; _forest_seen.clear(); _forest_n = 0; _card_ids.clear(); _imp_h.clear()
+@@ -1723,7 +1728,7 @@
+ # One tree: species by place, pine above PINE_M, 20% red maple mixed in everywhere else; medium and
+ # mature trunks collide (0.3 m cylinder).
+ func _tree(p: Vector2, species: String) -> bool:
+-	if nature.get("_trees", 0) >= TREE_CAP or not _free_spot(p):
++	if nature.get("_trees", 0) >= TREE_CAP or _near_inv(p) or not _free_spot(p):
+ 		return false
+ 	if terrain.height(p.x, p.y) + terrain.meta.ground_m > PINE_M:
+ 		species = "loblolly_pine"
+@@ -1773,6 +1778,7 @@
+ 		return
+ 	rng.seed = 7
+ 	var d := density
++	_inventory_trees()
+ 	for g in gardens:  # Falls Park planting beds: one crepe myrtle or magnolia each, never swapped for pine/maple
+ 		var sp := "crepe_myrtle" if gardens.find(g) % 2 == 0 else "southern_magnolia"
+ 		var age := _age()
+@@ -1922,6 +1928,39 @@
+ 				e[1].append(x.scaled_local(Vector3.ONE * k))
+ 	return out
+ 
++func _near_inv(p: Vector2) -> bool:
++	var c := Vector2i((p / 8.0).floor())
++	for dx in range(-1, 2):
++		for dz in range(-1, 2):
++			for q: Vector2 in _inv_cells.get(c + Vector2i(dx, dz), PackedVector2Array()):
++				if q.distance_squared_to(p) < INV_CLEAR * INV_CLEAR:
++					return true
++	return false
++
++func _inventory_trees():
++	var js := "res://data/trees_inventory.json"
++	if not FileAccess.file_exists(js):
++		return
++	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(js))
++	var b := FileAccess.get_file_as_bytes(meta.file)
++	var trunk := CylinderShape3D.new()
++	trunk.radius = 0.3
++	trunk.height = 4.0
++	var n := 0
++	for o in range(0, b.size(), 12):  # <ffBBBB: x, z, model, age, scale * 100, form
++		var p := Vector2(b.decode_float(o), b.decode_float(o + 4))
++		if _in_falls(p):
++			continue  # falls_park.glb's own planting beds
++		var id: String = "%s_%s" % [meta.models[b[o + 8]], meta.ages[b[o + 9]]]
++		nature.get_or_add(id, []).append(_yaw(p, b[o + 10] / 100.0))
++		tree_spots.append(p)
++		tree_species.append(id)
++		_inv_cells.get_or_add(Vector2i((p / 8.0).floor()), PackedVector2Array()).append(p)
++		if b[o + 9] > 0:
++			_collide(trunk, Transform3D(Basis(), _at(p, 2.0)))
++		n += 1
++	stats.inventory_trees = n
++
+ func _impostor_once(id: String) -> Array:
+ 	if not _imps.has(id):
+ 		_imps[id] = _impostor(id)
+@@ -2003,7 +2042,7 @@
+ 			if cov < 25.0:
+ 				continue
+ 			var cls := roundi(v.g * 255.0)
+-			if u >= smoothstep(25.0, 80.0, cov) * (0.6 if cls >= 21 and cls <= 24 else 1.0) or n >= tcap or not _free_spot(p):
++			if u >= smoothstep(25.0, 80.0, cov) * (0.6 if cls >= 21 and cls <= 24 else 1.0) or n >= tcap or _near_inv(p) or not _free_spot(p):
+ 				continue
+ 			n += 1
+ 			var sp := _forest_species(cls, r.randf())
+```
+
+**Measured** (scratch copy of the current tree + the inventory edits, this box at load average ~16 from other agents):
+
+| check_world | without inventory (scratch) | with inventory |
+|---|---|---|
+| High memory | - | static 1226 MB, RSS 1452 MB (budget 2500 / 3000) |
+| bridge tris | 3.06M | 3.45M (budget 4.00M) |
+| frame proxy (script time mean, want < 4 ms) | 3.89 ms, PASS | 4.50 ms and 7.35 ms in two runs: **FAIL** |
+| mobile | - | PASS: static 705 MB, RSS 1044 MB |
+
+The frame-time failure is the one open item. Downtown now builds ~21k more tree instances into the streamed nature
+cells, and the extra ~0.6 ms per frame of streaming work tips the proxy over 4 ms. The machine was heavily loaded, so
+the perf agent should rerun it on a quiet box before landing this. If it still fails, the options are to spread the
+inventory trees' MultiMesh cells over more stream frames, or to drop the young (0-6 in) inventory trees to the
+impostor tier sooner.
+
+**Checks** (fresh XDG_DATA_HOME each): check_terrain PASS; `python3 tools/osm/osm_to_world.py --trees-only` exit 0
+(the full osm step would rewrite world.json and the bins, which the perf agent is using, so it was not run this
+round); `py_compile` of the pipeline OK; Godot read-back of trees_inventory.bin OK (21,382 x 12 bytes, tile index resolves).

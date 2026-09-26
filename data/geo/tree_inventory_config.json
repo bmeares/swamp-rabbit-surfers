@@ -1,0 +1,1321 @@
+{
+"fields": [
+{
+"name": "species_common",
+"alias": "Species",
+"legendItem": true,
+"topFive": [
+{
+"value": 125,
+"count": 3385,
+"alias": "Crepe Myrtle"
+},
+{
+"value": 365,
+"count": 2358,
+"alias": "Proposed Site - Small"
+},
+{
+"value": 232,
+"count": 1881,
+"alias": "Water oak"
+},
+{
+"value": 80,
+"count": 1496,
+"alias": "Flowering dogwood"
+},
+{
+"value": 14,
+"count": 1371,
+"alias": "Red maple"
+}
+],
+"values": [
+{
+"value": 161,
+"alias": "Alberta spruce"
+},
+{
+"value": 305,
+"alias": "Alee Elm"
+},
+{
+"value": 27,
+"alias": "Allegheny serviceberry"
+},
+{
+"value": 79,
+"alias": "Alternateleaf dogwood"
+},
+{
+"value": 73,
+"alias": "American Fringe tree"
+},
+{
+"value": 321,
+"alias": "American Hophornbeam"
+},
+{
+"value": 276,
+"alias": "American basswood"
+},
+{
+"value": 97,
+"alias": "American beech"
+},
+{
+"value": 57,
+"alias": "American chestnut"
+},
+{
+"value": 282,
+"alias": "American elm"
+},
+{
+"value": 116,
+"alias": "American holly"
+},
+{
+"value": 50,
+"alias": "American hornbeam"
+},
+{
+"value": 387,
+"alias": "American plum"
+},
+{
+"value": 265,
+"alias": "American snowbell"
+},
+{
+"value": 182,
+"alias": "American sycamore"
+},
+{
+"value": 6,
+"alias": "Amur maple"
+},
+{
+"value": 320,
+"alias": "Anise"
+},
+{
+"value": 138,
+"alias": "Apple"
+},
+{
+"value": 275,
+"alias": "Arborvitae"
+},
+{
+"value": 354,
+"alias": "Arizona Cypress"
+},
+{
+"value": 70,
+"alias": "Atlantic white cedar"
+},
+{
+"value": 19,
+"alias": "Autumn Blaze maple"
+},
+{
+"value": 204,
+"alias": "Autumnalis cherry"
+},
+{
+"value": 272,
+"alias": "Baldcypress"
+},
+{
+"value": 392,
+"alias": "Bamboo Leaf Oak"
+},
+{
+"value": 362,
+"alias": "Bigleaf Magnolia"
+},
+{
+"value": 51,
+"alias": "Bitternut hickory"
+},
+{
+"value": 32,
+"alias": "Black birch"
+},
+{
+"value": 199,
+"alias": "Black cherry"
+},
+{
+"value": 290,
+"alias": "Black haw"
+},
+{
+"value": 250,
+"alias": "Black locust"
+},
+{
+"value": 245,
+"alias": "Black oak"
+},
+{
+"value": 119,
+"alias": "Black walnut"
+},
+{
+"value": 255,
+"alias": "Black willow"
+},
+{
+"value": 147,
+"alias": "Blackgum"
+},
+{
+"value": 229,
+"alias": "Blackjack oak"
+},
+{
+"value": 391,
+"alias": "Blue Atlas cedar"
+},
+{
+"value": 89,
+"alias": "Blue Chinese fir"
+},
+{
+"value": 162,
+"alias": "Blue spruce"
+},
+{
+"value": 10,
+"alias": "Boxelder"
+},
+{
+"value": 215,
+"alias": "Bradford pear"
+},
+{
+"value": 228,
+"alias": "Bur oak"
+},
+{
+"value": 374,
+"alias": "Buttonbush"
+},
+{
+"value": 214,
+"alias": "Callery pear"
+},
+{
+"value": 327,
+"alias": "Camelia sasanqua"
+},
+{
+"value": 48,
+"alias": "Camellia japonica"
+},
+{
+"value": 356,
+"alias": "Carolina Ash"
+},
+{
+"value": 110,
+"alias": "Carolina Silverbell"
+},
+{
+"value": 193,
+"alias": "Carolina laurelcherry"
+},
+{
+"value": 292,
+"alias": "Chaste tree"
+},
+{
+"value": 313,
+"alias": "Cherokee Princess Dogwood"
+},
+{
+"value": 201,
+"alias": "Cherry"
+},
+{
+"value": 194,
+"alias": "Cherry plum"
+},
+{
+"value": 322,
+"alias": "Cherrybark Oak"
+},
+{
+"value": 236,
+"alias": "Chestnut oak"
+},
+{
+"value": 141,
+"alias": "Chinaberry"
+},
+{
+"value": 344,
+"alias": "Chinese Fringe-Flower"
+},
+{
+"value": 115,
+"alias": "Chinese Holly"
+},
+{
+"value": 284,
+"alias": "Chinese elm"
+},
+{
+"value": 72,
+"alias": "Chinese fringe tree"
+},
+{
+"value": 364,
+"alias": "Chinese juniper"
+},
+{
+"value": 136,
+"alias": "Chinese magnolia; Saucer magnolia"
+},
+{
+"value": 156,
+"alias": "Chinese photinia"
+},
+{
+"value": 179,
+"alias": "Chinese pistache"
+},
+{
+"value": 231,
+"alias": "Chinkapin oak"
+},
+{
+"value": 99,
+"alias": "Common fig"
+},
+{
+"value": 216,
+"alias": "Common pear"
+},
+{
+"value": 93,
+"alias": "Common persimmon"
+},
+{
+"value": 310,
+"alias": "Covey redbud"
+},
+{
+"value": 140,
+"alias": "Crabapple"
+},
+{
+"value": 125,
+"alias": "Crepe Myrtle"
+},
+{
+"value": 131,
+"alias": "Cucumber tree"
+},
+{
+"value": 114,
+"alias": "Dahoon"
+},
+{
+"value": 224,
+"alias": "Darlington oak"
+},
+{
+"value": 142,
+"alias": "Dawn redwood"
+},
+{
+"value": 61,
+"alias": "Deodar cedar"
+},
+{
+"value": 83,
+"alias": "Dogwood"
+},
+{
+"value": 26,
+"alias": "Downy serviceberry"
+},
+{
+"value": 279,
+"alias": "Eastern hemlock"
+},
+{
+"value": 148,
+"alias": "Eastern hophornbeam"
+},
+{
+"value": 123,
+"alias": "Eastern red cedar"
+},
+{
+"value": 66,
+"alias": "Eastern redbud"
+},
+{
+"value": 174,
+"alias": "Eastern white pine"
+},
+{
+"value": 287,
+"alias": "Elm"
+},
+{
+"value": 237,
+"alias": "English oak"
+},
+{
+"value": 49,
+"alias": "European hornbeam"
+},
+{
+"value": 35,
+"alias": "European white birch"
+},
+{
+"value": 278,
+"alias": "Florida torreya"
+},
+{
+"value": 80,
+"alias": "Flowering dogwood"
+},
+{
+"value": 329,
+"alias": "Forest pansy redbud"
+},
+{
+"value": 118,
+"alias": "Foster holly"
+},
+{
+"value": 158,
+"alias": "Fraser photinia"
+},
+{
+"value": 363,
+"alias": "Freeman Maple"
+},
+{
+"value": 288,
+"alias": "Fronter elm"
+},
+{
+"value": 382,
+"alias": "Fuzzy Deutzia"
+},
+{
+"value": 106,
+"alias": "Ginkgo"
+},
+{
+"value": 124,
+"alias": "Goldenrain tree"
+},
+{
+"value": 353,
+"alias": "Green Giant Arborvitae"
+},
+{
+"value": 104,
+"alias": "Green ash"
+},
+{
+"value": 64,
+"alias": "Hackberry"
+},
+{
+"value": 75,
+"alias": "Harlequin glorybower"
+},
+{
+"value": 86,
+"alias": "Hawthorn"
+},
+{
+"value": 379,
+"alias": "Hazel"
+},
+{
+"value": 55,
+"alias": "Hickory"
+},
+{
+"value": 203,
+"alias": "Higan cherry"
+},
+{
+"value": 357,
+"alias": "Hinoki cypress"
+},
+{
+"value": 117,
+"alias": "Holly"
+},
+{
+"value": 107,
+"alias": "Honeylocust"
+},
+{
+"value": 21,
+"alias": "Horsechestnut"
+},
+{
+"value": 383,
+"alias": "Jane Magnolia"
+},
+{
+"value": 177,
+"alias": "Japanese black pine"
+},
+{
+"value": 12,
+"alias": "Japanese maple"
+},
+{
+"value": 359,
+"alias": "Japanese privet"
+},
+{
+"value": 88,
+"alias": "Japanese red cedar"
+},
+{
+"value": 266,
+"alias": "Japanese snowbell"
+},
+{
+"value": 339,
+"alias": "Japanese stewartia"
+},
+{
+"value": 388,
+"alias": "Japanese yew"
+},
+{
+"value": 298,
+"alias": "Japanese zelkova"
+},
+{
+"value": 65,
+"alias": "Katsura tree"
+},
+{
+"value": 108,
+"alias": "Kentucky coffeetree"
+},
+{
+"value": 81,
+"alias": "Kousa dogwood"
+},
+{
+"value": 200,
+"alias": "Kwanzan cherry"
+},
+{
+"value": 355,
+"alias": "Laurel oak"
+},
+{
+"value": 137,
+"alias": "Leatherleaf mahonia"
+},
+{
+"value": 296,
+"alias": "Leyland cypress"
+},
+{
+"value": 384,
+"alias": "Lily Magnolia"
+},
+{
+"value": 277,
+"alias": "Littleleaf linden"
+},
+{
+"value": 246,
+"alias": "Live oak"
+},
+{
+"value": 176,
+"alias": "Loblolly pine"
+},
+{
+"value": 180,
+"alias": "London planetree"
+},
+{
+"value": 170,
+"alias": "Longleaf pine"
+},
+{
+"value": 386,
+"alias": "Loquat"
+},
+{
+"value": 328,
+"alias": "Lusterleaf Holly"
+},
+{
+"value": 133,
+"alias": "Magnolia"
+},
+{
+"value": 341,
+"alias": "Mary Nell holly"
+},
+{
+"value": 181,
+"alias": "Mexican sycamore"
+},
+{
+"value": 25,
+"alias": "Mimosa"
+},
+{
+"value": 56,
+"alias": "Mockernut hickory"
+},
+{
+"value": 145,
+"alias": "Mulberry"
+},
+{
+"value": 59,
+"alias": "Northern catalpa"
+},
+{
+"value": 63,
+"alias": "Northern hackberry"
+},
+{
+"value": 238,
+"alias": "Northern red oak"
+},
+{
+"value": 273,
+"alias": "Northern white cedar"
+},
+{
+"value": 13,
+"alias": "Norway maple"
+},
+{
+"value": 159,
+"alias": "Norway spruce"
+},
+{
+"value": 243,
+"alias": "Nuttall oak"
+},
+{
+"value": 241,
+"alias": "Oak"
+},
+{
+"value": 20,
+"alias": "Ohio buckeye"
+},
+{
+"value": 208,
+"alias": "Okame cherry"
+},
+{
+"value": 377,
+"alias": "Oriental Spruce"
+},
+{
+"value": 183,
+"alias": "Oriental arborvitae"
+},
+{
+"value": 130,
+"alias": "Osage orange"
+},
+{
+"value": 227,
+"alias": "Overcup oak"
+},
+{
+"value": 150,
+"alias": "Palm Evergreen Medium"
+},
+{
+"value": 381,
+"alias": "Panicle Hydrangea"
+},
+{
+"value": 45,
+"alias": "Paper mulberry"
+},
+{
+"value": 8,
+"alias": "Paperbark maple"
+},
+{
+"value": 30,
+"alias": "Pawpaw"
+},
+{
+"value": 198,
+"alias": "Peach"
+},
+{
+"value": 217,
+"alias": "Pear"
+},
+{
+"value": 53,
+"alias": "Pecan"
+},
+{
+"value": 152,
+"alias": "Persian ironwood"
+},
+{
+"value": 52,
+"alias": "Pignut hickory"
+},
+{
+"value": 233,
+"alias": "Pin oak"
+},
+{
+"value": 173,
+"alias": "Pine"
+},
+{
+"value": 376,
+"alias": "Pinkster bloom azalea"
+},
+{
+"value": 303,
+"alias": "Pioneer elm"
+},
+{
+"value": 202,
+"alias": "Plum"
+},
+{
+"value": 242,
+"alias": "Post oak"
+},
+{
+"value": 348,
+"alias": "Princeton Elm"
+},
+{
+"value": 127,
+"alias": "Privet"
+},
+{
+"value": 367,
+"alias": "Proposed Site - Large"
+},
+{
+"value": 366,
+"alias": "Proposed Site - Medium"
+},
+{
+"value": 365,
+"alias": "Proposed Site - Small"
+},
+{
+"value": 334,
+"alias": "Red Maple October Glory"
+},
+{
+"value": 23,
+"alias": "Red buckeye"
+},
+{
+"value": 338,
+"alias": "Red hickory"
+},
+{
+"value": 14,
+"alias": "Red maple"
+},
+{
+"value": 144,
+"alias": "Red mulberry"
+},
+{
+"value": 33,
+"alias": "River birch"
+},
+{
+"value": 112,
+"alias": "Rose-of-sharon"
+},
+{
+"value": 153,
+"alias": "Royal paulownia"
+},
+{
+"value": 358,
+"alias": "Sand hickory"
+},
+{
+"value": 260,
+"alias": "Sassafras"
+},
+{
+"value": 352,
+"alias": "Savannah holly"
+},
+{
+"value": 69,
+"alias": "Sawara false cypress"
+},
+{
+"value": 218,
+"alias": "Sawtooth oak"
+},
+{
+"value": 221,
+"alias": "Scarlet oak"
+},
+{
+"value": 28,
+"alias": "Serviceberry"
+},
+{
+"value": 54,
+"alias": "Shagbark hickory"
+},
+{
+"value": 167,
+"alias": "Shortleaf pine"
+},
+{
+"value": 239,
+"alias": "Shumard oak"
+},
+{
+"value": 285,
+"alias": "Siberian elm"
+},
+{
+"value": 331,
+"alias": "Silky Dogwood"
+},
+{
+"value": 378,
+"alias": "Silver Dollar Eucalyptus"
+},
+{
+"value": 345,
+"alias": "Silver linden"
+},
+{
+"value": 15,
+"alias": "Silver maple"
+},
+{
+"value": 286,
+"alias": "Slippery elm"
+},
+{
+"value": 84,
+"alias": "Smoke tree"
+},
+{
+"value": 343,
+"alias": "Smooth Alder"
+},
+{
+"value": 207,
+"alias": "Snowgoose cherry"
+},
+{
+"value": 312,
+"alias": "Sourwood"
+},
+{
+"value": 146,
+"alias": "Southern bayberry"
+},
+{
+"value": 132,
+"alias": "Southern magnolia"
+},
+{
+"value": 223,
+"alias": "Southern red oak"
+},
+{
+"value": 361,
+"alias": "Southern sugar maple"
+},
+{
+"value": 134,
+"alias": "Star magnolia"
+},
+{
+"value": 16,
+"alias": "Sugar maple"
+},
+{
+"value": 62,
+"alias": "Sugarberry"
+},
+{
+"value": 330,
+"alias": "Sun Valley Maple"
+},
+{
+"value": 230,
+"alias": "Swamp chestnut oak"
+},
+{
+"value": 220,
+"alias": "Swamp white oak"
+},
+{
+"value": 347,
+"alias": "Sweet Osmanthus"
+},
+{
+"value": 191,
+"alias": "Sweet cherry"
+},
+{
+"value": 389,
+"alias": "Sweet viburnum"
+},
+{
+"value": 135,
+"alias": "Sweetbay magnolia"
+},
+{
+"value": 128,
+"alias": "Sweetgum"
+},
+{
+"value": 314,
+"alias": "Taylor Juniper"
+},
+{
+"value": 302,
+"alias": "Tea Olive Fortune"
+},
+{
+"value": 332,
+"alias": "Titi Tree 'Mississippi Queen'"
+},
+{
+"value": 24,
+"alias": "Tree of heaven"
+},
+{
+"value": 4,
+"alias": "Trident maple"
+},
+{
+"value": 129,
+"alias": "Tulip tree"
+},
+{
+"value": 368,
+"alias": "Unknown"
+},
+{
+"value": 291,
+"alias": "Viburnum"
+},
+{
+"value": 178,
+"alias": "Virginia pine"
+},
+{
+"value": 293,
+"alias": "Vitex"
+},
+{
+"value": 85,
+"alias": "Washington hawthorn"
+},
+{
+"value": 232,
+"alias": "Water oak"
+},
+{
+"value": 349,
+"alias": "Wayfaring Tree"
+},
+{
+"value": 385,
+"alias": "Weeping blue atlas cedar"
+},
+{
+"value": 197,
+"alias": "Weeping cherry"
+},
+{
+"value": 258,
+"alias": "Weeping willow"
+},
+{
+"value": 337,
+"alias": "Weeping yaupon holly"
+},
+{
+"value": 274,
+"alias": "Western red cedar"
+},
+{
+"value": 102,
+"alias": "White ash"
+},
+{
+"value": 143,
+"alias": "White mulberry"
+},
+{
+"value": 219,
+"alias": "White oak"
+},
+{
+"value": 184,
+"alias": "White poplar"
+},
+{
+"value": 234,
+"alias": "Willow oak"
+},
+{
+"value": 373,
+"alias": "Windmill Palm"
+},
+{
+"value": 281,
+"alias": "Winged elm"
+},
+{
+"value": 111,
+"alias": "Witch hazel"
+},
+{
+"value": 340,
+"alias": "Yaupon holly"
+},
+{
+"value": 74,
+"alias": "Yellowwood"
+},
+{
+"value": 209,
+"alias": "Yoshino flowering cherry"
+}
+]
+},
+{
+"name": "landuse",
+"legendItem": true,
+"alias": "Land Use",
+"topFive": [
+{
+"value": 1,
+"count": 10629,
+"alias": "Single Family"
+},
+{
+"value": 5,
+"count": 6623,
+"alias": "Park/ Vacant/ Other"
+},
+{
+"value": 3,
+"count": 1819,
+"alias": "Small Commercial"
+},
+{
+"value": 2,
+"count": 1288,
+"alias": "Multi Family"
+},
+{
+"value": 4,
+"count": 660,
+"alias": "Industrial/ Large Commercial"
+}
+],
+"values": [
+{
+"value": 4,
+"alias": "Industrial/ Large Commercial"
+},
+{
+"value": 2,
+"alias": "Multi Family"
+},
+{
+"value": 5,
+"alias": "Park/ Vacant/ Other"
+},
+{
+"value": 1,
+"alias": "Single Family"
+},
+{
+"value": 3,
+"alias": "Small Commercial"
+}
+]
+},
+{
+"name": "status",
+"legendItem": true,
+"alias": "Status",
+"topFive": [
+{
+"value": 0,
+"count": 21396,
+"alias": "Alive"
+},
+{
+"value": 6,
+"count": 2468,
+"alias": "Proposed Site - Small"
+},
+{
+"value": 5,
+"count": 248,
+"alias": "Proposed Site - Medium"
+},
+{
+"value": 4,
+"count": 173,
+"alias": "Proposed Site - Large"
+},
+{
+"value": 1,
+"count": 157,
+"alias": "Dead"
+}
+],
+"values": [
+{
+"value": 0,
+"alias": "Alive"
+},
+{
+"value": 1,
+"alias": "Dead"
+},
+{
+"value": 4,
+"alias": "Proposed Site - Large"
+},
+{
+"value": 5,
+"alias": "Proposed Site - Medium"
+},
+{
+"value": 6,
+"alias": "Proposed Site - Small"
+},
+{
+"value": 2,
+"alias": "Removed"
+},
+{
+"value": 3,
+"alias": "Stump"
+}
+]
+},
+{
+"name": "dbh",
+"alias": "Diameter",
+"sort_by": "value",
+"legendItem": true,
+"topFive": [
+{
+"value": 3,
+"count": 6149,
+"alias": "6-12in"
+},
+{
+"value": 2,
+"count": 4471,
+"alias": "3-6in"
+},
+{
+"value": 8,
+"count": 3882,
+"alias": "N/A"
+},
+{
+"value": 4,
+"count": 3773,
+"alias": "12-18in"
+},
+{
+"value": 1,
+"count": 2153,
+"alias": "0-3in"
+}
+],
+"values": [
+{
+"value": 1,
+"alias": "0-3in"
+},
+{
+"value": 2,
+"alias": "3-6in"
+},
+{
+"value": 3,
+"alias": "6-12in"
+},
+{
+"value": 4,
+"alias": "12-18in"
+},
+{
+"value": 5,
+"alias": "18-24in"
+},
+{
+"value": 6,
+"alias": "24-30in"
+},
+{
+"value": 7,
+"alias": ">30in"
+},
+{
+"value": 8,
+"alias": "N/A"
+}
+]
+},
+{
+"name": "overall_value_usd",
+"legendItem": false
+},
+{
+"name": "overall_pollution_value_usd",
+"legendItem": false
+},
+{
+"name": "overall_carbon_value_usd",
+"legendItem": false
+},
+{
+"name": "overall_pollution_lbs",
+"legendItem": false
+},
+{
+"name": "hydro_runoff_avoided_cubic_feet",
+"legendItem": false
+},
+{
+"name": "hydro_runoff_avoided_value_usd",
+"legendItem": false
+},
+{
+"name": "hydro_interception_cubic_feet",
+"legendItem": false
+},
+{
+"name": "hydro_potential_evaporation_cubic_feet",
+"legendItem": false
+},
+{
+"name": "hydro_potential_evapotranspiration_cubic_feet",
+"legendItem": false
+},
+{
+"name": "hydro_evaporation_cubic_feet",
+"legendItem": false
+},
+{
+"name": "hydro_transpiration_cubic_feet",
+"legendItem": false
+},
+{
+"name": "pollution_removed_co_lbs",
+"legendItem": false
+},
+{
+"name": "pollution_removed_co_value_usd",
+"legendItem": false
+},
+{
+"name": "pollution_removed_no2_lbs",
+"legendItem": false
+},
+{
+"name": "pollution_removed_no2_value_usd",
+"legendItem": false
+},
+{
+"name": "pollution_removed_so2_lbs",
+"legendItem": false
+},
+{
+"name": "pollution_removed_so2_value_usd",
+"legendItem": false
+},
+{
+"name": "pollution_removed_o3_lbs",
+"legendItem": false
+},
+{
+"name": "pollution_removed_o3_value_usd",
+"legendItem": false
+},
+{
+"name": "pollution_removed_pm25_lbs",
+"legendItem": false
+},
+{
+"name": "pollution_removed_pm25_value_usd",
+"legendItem": false
+},
+{
+"name": "carbon_co2_sequestered_lbs",
+"legendItem": false
+},
+{
+"name": "carbon_co2_sequestered_value_usd",
+"legendItem": false
+},
+{
+"name": "carbon_storage_lbs",
+"legendItem": false
+},
+{
+"name": "carbon_dioxide_storage_lbs",
+"legendItem": false
+},
+{
+"name": "carbon_dioxide_storage_value_usd",
+"legendItem": false
+},
+{
+"name": "carbon_dry_weight_lbs",
+"legendItem": false
+}
+],
+"map": {
+"defaultZoom": 12,
+"defaultCenter": [
+-82.35323,
+34.84823
+],
+"geocoderCountries": "US"
+}
+}

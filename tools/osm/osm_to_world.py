@@ -22,6 +22,48 @@ def write_world(world):
     with open(BLD_OUT, "w") as f:
         for b in world.get("buildings", []):
             f.write(json.dumps(b, separators=(",", ":")) + "\n")
+    write_buildings_bin(world.get("buildings", []))
+
+
+def write_buildings_bin(blds):
+    """game/data/buildings.bin (perf round, docs/CHECKPOINT-perf.md): the same footprints as buildings.json in packed
+    little-endian arrays, read by world_builder._footprints() in one pass without JSON (the json stage was ~4.5 s and
+    ~136 MB of Dictionaries). Layout: b"SRB1", u32 n, u32 total points, u32 string count, strings (u16 length + utf-8),
+    u32 point offsets[n + 1], u16 type index[n], u16 src index[n] (0xFFFF = no src), u8 flags[n] (1 hub, 2 church,
+    4 height null, 8 levels null), f32 height[n], f32 levels[n], i32 nb[n], f64 x/z pairs[total points]."""
+    import struct
+    strings, sidx = [], {}
+
+    def si(v):
+        if v not in sidx:
+            sidx[v] = len(strings)
+            strings.append(v)
+        return sidx[v]
+    offs, types, srcs, flags, hs, lvs, nbs, xy = [0], [], [], [], [], [], [], []
+    for b in blds:
+        pts = b["pts"]
+        for q in pts:
+            xy.extend((float(q[0]), float(q[1])))
+        offs.append(offs[-1] + len(pts))
+        types.append(si(str(b.get("type", ""))))
+        srcs.append(si(str(b["src"])) if "src" in b and b["src"] is not None else 0xFFFF)
+        fl = (1 if b.get("hub") else 0) | (2 if b.get("church") else 0)
+        fl |= 4 if b.get("height") is None else 0
+        fl |= 8 if b.get("levels") is None else 0
+        flags.append(fl)
+        hs.append(float(b.get("height") or 0.0))
+        lvs.append(float(b.get("levels") or 0.0))
+        nbs.append(int(b.get("nb", -1)))
+    n = len(blds)
+    out = bytearray(b"SRB1") + struct.pack("<III", n, offs[-1], len(strings))
+    for st in strings:
+        e = st.encode("utf-8")
+        out += struct.pack("<H", len(e)) + e
+    out += struct.pack("<%dI" % (n + 1), *offs)
+    out += struct.pack("<%dH" % n, *types) + struct.pack("<%dH" % n, *srcs) + struct.pack("<%dB" % n, *flags)
+    out += struct.pack("<%df" % n, *hs) + struct.pack("<%df" % n, *lvs) + struct.pack("<%di" % n, *nbs)
+    out += struct.pack("<%dd" % len(xy), *xy)
+    open(os.path.splitext(BLD_OUT)[0] + ".bin", "wb").write(bytes(out))
 FIXTURE = os.path.join(HERE, "fixture_world.json")
 
 LAT0, LON0 = 34.84545, -82.40113          # Liberty Bridge (DESIGN.md)
@@ -1017,6 +1059,17 @@ def river_carve(rel, meta, world, lms):
                 else:  # upstream: never below the falls' crest water (it flows into it), always under the ground
                     wl = np.where(side & (dist < 400.0), np.minimum(np.maximum(wl, pin), hs - 0.3), wl)
         wl = np.maximum(wl, hs - RIVER_MAX_CUT)
+        # perf/polish round: the running minimum is a staircase (flat reaches, then a drop where the ground dips): a
+        # 40 m moving average, kept non-increasing downstream and under the ground, gives a smooth fall of the water
+        fin = np.isfinite(wl)
+        if fin.sum() > 25:
+            k = 20
+            wf = np.where(fin, wl, np.nan)
+            idx = np.flatnonzero(fin)
+            wf = np.interp(np.arange(len(wf)), idx, wf[idx])
+            sm = np.convolve(np.pad(wf, k, mode="edge"), np.ones(2 * k + 1) / (2 * k + 1), mode="valid")
+            sm = np.minimum.accumulate(np.minimum(sm, hs - 0.6))
+            wl = np.where(fin, np.maximum(np.minimum(sm, wl + 0.8), hs - RIVER_MAX_CUT), wl)
         seeds += [(x, z, w_) for x, z, w_, o in zip(xs, zs, wl, ok) if o and np.isfinite(w_)]
     if not seeds:
         return {}
@@ -1032,6 +1085,8 @@ def river_carve(rel, meta, world, lms):
     seed = np.isfinite(lvl)
     dc, (nj, ni) = distance_transform_edt(~seed, return_indices=True)
     wl = lvl[nj, ni]
+    from scipy.ndimage import gaussian_filter
+    wl = gaussian_filter(wl, sigma=6.0 / px)  # the nearest-seed level jumps across bends: smoothed laterally
     # channel: 7 m buffer + mapped water areas along the river (<= 35 m from its line)
     rl = unary_union([LineString(l) for l in lines])
     areas, _ = water_geoms(world)
@@ -1039,7 +1094,11 @@ def river_carve(rel, meta, world, lms):
     grid = (tlx + i0 * px - px / 2, tlz + j0 * px - px / 2, px, i1 - i0, j1 - j0)  # vertex-centred: pixel (i, j) centre at the heightmap sample
     chan = _rast([rl.buffer(RIVER_HALF)] + [g for g in near if not g.is_empty], grid)
     dout = distance_transform_edt(~chan) * px  # m from the water's edge (0 inside)
-    target = np.where(chan, wl, wl + 0.35 + BANK_SLOPE * dout)
+    # banks: a rounded profile (cosine toe at the water, then BANK_SLOPE) meeting the natural ground in a smooth
+    # minimum (no crease / terrace where the bank plane cuts the 4 m heightmap)
+    toe = 3.0
+    rise = np.where(dout < toe, 0.35 + BANK_SLOPE * dout * dout / (2.0 * toe), 0.35 + BANK_SLOPE * (dout - toe * 0.5))
+    target = np.where(chan, wl, wl + rise)
     # keep: the falls footprint, road crossings (feathered)
     J, I = np.mgrid[j0:j1, i0:i1]
     X, Z = tlx + I * px, tlz + J * px
@@ -1062,7 +1121,12 @@ def river_carve(rel, meta, world, lms):
         d = np.hypot(X - cx, Z - cz)
         keep = np.maximum(keep, 1.0 - _smoothstep(r0, r0 + 25.0, d))
     active = dc * px < 60.0
-    new = np.where(active, np.minimum(sub, target), sub)
+    kk = 1.2  # m: smooth-min radius (polynomial smin)
+    hh = np.clip(0.5 + 0.5 * (target - sub) / kk, 0.0, 1.0)
+    smin = target * (1 - hh) + sub * hh - kk * hh * (1 - hh)
+    new = np.where(active, np.where(chan, np.minimum(sub, target), np.minimum(sub, smin)), sub)
+    cut0 = gaussian_filter(sub - new, sigma=1.0)  # soften the 4 m facets of the cut (the water stays level: chan re-pinned)
+    new = np.where(chan, new, sub - np.maximum(cut0, 0.0))
     new = sub * keep + new * (1 - keep)
     cut = sub - new
     rel[j0:j1, i0:i1] = new
@@ -1175,7 +1239,52 @@ def control_map(world, hm, lc):
     blend = np.clip(np.rint(255 * w2 / np.maximum(w1 + w2, 1e-6)), 0, 255).astype(np.uint32)
     ctl = ((base << 27) | (over << 22) | (blend << 14)).astype("<u4")
     open(os.path.join(os.path.dirname(OUT), "control_4m.bin"), "wb").write(zlib.compress(ctl.tobytes(), 6))
+    write_control_regions(ctl, hm)
     return {n: int((base == i).sum()) for i, n in enumerate(TEX)}
+
+
+REGION_PX = 256  # Terrain3D region size (terrain.gd checks it against t3d.get_region_size())
+FAR_STEP_PX = 16  # terrain.gd FAR_STEP
+
+
+def write_control_regions(ctl, hm):
+    """game/data/control_4m_regions.bin (perf round): the control map pre-cut into Terrain3D regions, each zlib'd, plus
+    the far-field grid's base texture ids per region, so terrain.gd reads blobs instead of decompressing the whole map
+    (~100 MB) and cutting / deflating ~440 regions at every launch. Layout: b"SRC1", u32 region px, u32 far step px,
+    u32 count, then per region: i32 loc x, i32 loc z, u32 blob length, blob (zlib of float32-bitcast uint32 rs x rs),
+    (rs / step + 1)^2 u8 base ids. Region grid as terrain.gd: corner = floor(origin / region m) * region m, the heightmap
+    starting `pad` px into it."""
+    import struct
+    import zlib
+    import numpy as np
+    rows, cols, px = ctl.shape[0], ctl.shape[1], hm["px_m"]
+    rs, fs = REGION_PX, FAR_STEP_PX
+    reg_m = rs * px
+    ox, oz = hm["top_left_x_m"], hm["top_left_z_m"]
+    cx, cz = math.floor(ox / reg_m) * reg_m, math.floor(oz / reg_m) * reg_m
+    padx, padz = int(round((ox - cx) / px)), int(round((oz - cz) / px))
+    nx, nz = math.ceil((cols + padx) / rs), math.ceil((rows + padz) / rs)
+    c0x, c0z = int(round(cx / reg_m)), int(round(cz / reg_m))
+    k = rs // fs + 1
+    out = bytearray(b"SRC1") + struct.pack("<III", rs, fs, nx * nz)
+    for j in range(nz):
+        for i in range(nx):
+            ax, az = i * rs - padx, j * rs - padz  # heightmap pixel of the region's (0, 0)
+            reg = np.zeros((rs, rs), "<u4")
+            x0, x1, z0, z1 = max(ax, 0), min(ax + rs, cols), max(az, 0), min(az + rs, rows)
+            if x1 > x0 and z1 > z0:
+                reg[z0 - az:z1 - az, x0 - ax:x1 - ax] = ctl[z0:z1, x0:x1]
+            blob = zlib.compress(reg.tobytes(), 6)
+            ids = np.zeros((k, k), np.uint8)
+            for jj in range(k):
+                for ii in range(k):
+                    wx = (c0x + i) * reg_m + ii * fs * px
+                    wz = (c0z + j) * reg_m + jj * fs * px
+                    qx = min(max(int(round((wx - ox) / px)), 0), cols - 1)
+                    qz = min(max(int(round((wz - oz) / px)), 0), rows - 1)
+                    ids[jj, ii] = min(int(ctl[qz, qx]) >> 27 & 0x1F, 5)
+            out += struct.pack("<iiI", c0x + i, c0z + j, len(blob)) + blob + ids.tobytes()
+    open(os.path.join(os.path.dirname(OUT), "control_4m_regions.bin"), "wb").write(bytes(out))
 
 
 # --- Painted terrain textures (DESIGN.md art direction: Firewatch / Sable / A Short Hike) ----------------------------
@@ -1376,6 +1485,117 @@ def terrain_textures():
     return {"bytes_zlib": os.path.getsize(TEX_OUT + ".bin"), "raw": len(blob)}
 
 
+# --- Tree inventory (City of Greenville TreePlotter, tools/bwg/export_trees.py) --------------------------------------
+TREE_INV = os.path.join(GEO, "tree_inventory.geojson")
+TREE_MAP = os.path.join(GEO, "tree_species_map.json")
+TREES_OUT = os.path.join(os.path.dirname(OUT), "trees_inventory")
+TREE_MODELS = ["willow_oak", "red_maple", "southern_magnolia", "crepe_myrtle", "loblolly_pine", "dogwood"]  # v2 foliage tree glbs
+# (keyword in the common name, lower case) -> (form, model); first match wins, so specific names come first.
+TREE_RULES = [
+    ("cherrybark", "broadleaf large", "willow_oak"), ("crepe", "ornamental", "crepe_myrtle"), ("myrtle", "ornamental", "crepe_myrtle"),
+    ("southern magnolia", "broadleaf evergreen", "southern_magnolia"), ("sweetbay", "broadleaf evergreen", "southern_magnolia"),
+    ("bigleaf magnolia", "broadleaf evergreen", "southern_magnolia"),
+    ("magnolia", "ornamental", "dogwood"),  # star / saucer / lily / Jane: small flowering
+    ("dogwood", "ornamental", "dogwood"), ("redbud", "ornamental", "dogwood"), ("cherry", "ornamental", "dogwood"),
+    ("pear", "ornamental", "dogwood"), ("plum", "ornamental", "dogwood"), ("peach", "ornamental", "dogwood"),
+    ("apple", "ornamental", "dogwood"), ("serviceberry", "ornamental", "dogwood"), ("fringe", "ornamental", "dogwood"),
+    ("hawthorn", "ornamental", "dogwood"), ("mimosa", "ornamental", "dogwood"), ("japanese maple", "ornamental", "dogwood"),
+    ("trident maple", "ornamental", "dogwood"), ("paperbark maple", "ornamental", "dogwood"), ("amur maple", "ornamental", "dogwood"),
+    ("hornbeam", "ornamental", "dogwood"), ("hophornbeam", "ornamental", "dogwood"), ("silverbell", "ornamental", "dogwood"),
+    ("snowbell", "ornamental", "dogwood"), ("stewartia", "ornamental", "dogwood"), ("smoke tree", "ornamental", "dogwood"),
+    ("chaste", "ornamental", "dogwood"), ("viburnum", "ornamental", "dogwood"), ("wayfaring", "ornamental", "dogwood"),
+    ("black haw", "ornamental", "dogwood"), ("buckeye", "ornamental", "dogwood"), ("witch hazel", "ornamental", "dogwood"),
+    ("hazel", "ornamental", "dogwood"), ("sourwood", "ornamental", "dogwood"), ("pawpaw", "ornamental", "dogwood"),
+    ("rose-of-sharon", "ornamental", "dogwood"), ("hydrangea", "ornamental", "dogwood"), ("goldenrain", "ornamental", "dogwood"),
+    ("glorybower", "ornamental", "dogwood"), ("persimmon", "ornamental", "dogwood"), ("fig", "ornamental", "dogwood"),
+    ("buttonbush", "ornamental", "dogwood"), ("azalea", "ornamental", "dogwood"), ("deutzia", "ornamental", "dogwood"),
+    ("fringe-flower", "ornamental", "dogwood"), ("ironwood", "ornamental", "dogwood"), ("katsura", "ornamental", "dogwood"),
+    ("holly", "broadleaf evergreen", "southern_magnolia"), ("dahoon", "broadleaf evergreen", "southern_magnolia"),
+    ("laurelcherry", "broadleaf evergreen", "southern_magnolia"), ("privet", "broadleaf evergreen", "southern_magnolia"),
+    ("olive", "broadleaf evergreen", "southern_magnolia"), ("osmanthus", "broadleaf evergreen", "southern_magnolia"),
+    ("camellia", "broadleaf evergreen", "southern_magnolia"), ("camelia", "broadleaf evergreen", "southern_magnolia"),
+    ("photinia", "broadleaf evergreen", "southern_magnolia"), ("bayberry", "broadleaf evergreen", "southern_magnolia"),
+    ("loquat", "broadleaf evergreen", "southern_magnolia"), ("anise", "broadleaf evergreen", "southern_magnolia"),
+    ("mahonia", "broadleaf evergreen", "southern_magnolia"), ("palm", "broadleaf evergreen", "southern_magnolia"),
+    ("eucalyptus", "broadleaf evergreen", "southern_magnolia"), ("live oak", "broadleaf evergreen", "willow_oak"),
+    ("pine", "conifer", "loblolly_pine"), ("cedar", "conifer", "loblolly_pine"), ("cypress", "conifer", "loblolly_pine"),
+    ("hemlock", "conifer", "loblolly_pine"), ("arborvitae", "conifer", "loblolly_pine"), ("juniper", "conifer", "loblolly_pine"),
+    ("spruce", "conifer", "loblolly_pine"), ("redwood", "conifer", "loblolly_pine"), ("yew", "conifer", "loblolly_pine"),
+    ("fir", "conifer", "loblolly_pine"), ("torreya", "conifer", "loblolly_pine"),
+    ("maple", "broadleaf large", "red_maple"), ("boxelder", "broadleaf large", "red_maple"), ("sweetgum", "broadleaf large", "red_maple"),
+    ("blackgum", "broadleaf large", "red_maple"), ("pistache", "broadleaf large", "red_maple"), ("sassafras", "broadleaf large", "red_maple"),
+    ("ginkgo", "broadleaf large", "red_maple"), ("tulip", "broadleaf large", "red_maple"), ("yellowwood", "broadleaf large", "red_maple"),
+    ("oak", "broadleaf large", "willow_oak"), ("elm", "broadleaf large", "willow_oak"), ("zelkova", "broadleaf large", "willow_oak"),
+    ("sycamore", "broadleaf large", "willow_oak"), ("planetree", "broadleaf large", "willow_oak"), ("birch", "broadleaf large", "willow_oak"),
+    ("beech", "broadleaf large", "willow_oak"), ("hickory", "broadleaf large", "willow_oak"), ("pecan", "broadleaf large", "willow_oak"),
+    ("walnut", "broadleaf large", "willow_oak"), ("ash", "broadleaf large", "willow_oak"), ("hackberry", "broadleaf large", "willow_oak"),
+    ("sugarberry", "broadleaf large", "willow_oak"), ("linden", "broadleaf large", "willow_oak"), ("basswood", "broadleaf large", "willow_oak"),
+    ("willow", "broadleaf large", "willow_oak"), ("poplar", "broadleaf large", "willow_oak"), ("locust", "broadleaf large", "willow_oak"),
+    ("mulberry", "broadleaf large", "willow_oak"), ("catalpa", "broadleaf large", "willow_oak"), ("paulownia", "broadleaf large", "willow_oak"),
+    ("tree of heaven", "broadleaf large", "willow_oak"), ("chinaberry", "broadleaf large", "willow_oak"), ("osage", "broadleaf large", "willow_oak"),
+    ("coffeetree", "broadleaf large", "willow_oak"), ("chestnut", "broadleaf large", "willow_oak"), ("horsechestnut", "broadleaf large", "willow_oak"),
+    ("alder", "broadleaf large", "willow_oak"),
+]
+# DBH class (1 = 0-3 in .. 8 = 36+ in) -> [age variant, scale]; ornamentals top out at medium x 1.1 (they stay small).
+TREE_SIZE = {1: ["young", 0.7], 2: ["young", 0.9], 3: ["medium", 0.9], 4: ["medium", 1.05], 5: ["mature", 1.0], 6: ["mature", 1.1],
+             7: ["mature", 1.2], 8: ["mature", 1.3]}
+
+
+def tree_species_map():
+    """data/geo/tree_species_map.json: every inventory species -> form, model (TREE_RULES; blank / unmatched ->
+    broadleaf large willow_oak), plus the DBH size rule. Returns (map, counts of alive trees per species)."""
+    import collections
+    feats = json.load(open(TREE_INV))["features"]
+    alive = collections.Counter(f["properties"]["species"] for f in feats if f["properties"]["status"] == "Alive")
+    table = {}
+    for sp in sorted(set(f["properties"]["species"] for f in feats)):
+        low = (sp or "").lower()
+        form, model = next(((f, m) for k, f, m in TREE_RULES if k in low), ("broadleaf large", "willow_oak"))
+        table[sp or "(blank)"] = {"model": model, "form": form, "alive": alive.get(sp, 0)}
+    out = {"models": TREE_MODELS, "size_rule": {"dbh_class -> [age, scale]": TREE_SIZE, "ornamental": "age capped at medium, scale <= 1.1"},
+           "note": "No sycamore / river birch / tulip poplar / conifer-specific assets yet: they map to the nearest form "
+                   "(willow_oak broadleaf large, red_maple broadleaf with fall colour, loblolly_pine every conifer, dogwood "
+                   "small flowering, southern_magnolia broadleaf evergreen). Regenerate: python3 tools/osm/osm_to_world.py --trees-only",
+           "species": table}
+    json.dump(out, open(TREE_MAP, "w"), indent=1)
+    return table, alive
+
+
+def trees_inventory():
+    """game/data/trees_inventory.bin (+ .json): every Alive inventory tree as a 12-byte record, sorted by 256 m tile:
+    float32 x, float32 z (Godot, the TM frame), uint8 model (TREE_MODELS index), uint8 age (0 young, 1 medium,
+    2 mature), uint8 scale x 100, uint8 form (0 broadleaf large, 1 ornamental, 2 broadleaf evergreen, 3 conifer);
+    .json `tiles` = {"tx,tz": [first record, count]} with tile = floor(x / 256), floor(z / 256) (world_builder TILE)."""
+    import struct
+    table, alive = tree_species_map()
+    forms = ["broadleaf large", "ornamental", "broadleaf evergreen", "conifer"]
+    recs = []
+    for f in json.load(open(TREE_INV))["features"]:
+        p = f["properties"]
+        if p["status"] != "Alive":
+            continue
+        e = table[p["species"] or "(blank)"]
+        age, sc = TREE_SIZE.get(p["dbh_class"] or 3, ["medium", 1.0])
+        if e["form"] == "ornamental" and age == "mature":
+            age, sc = "medium", min(sc, 1.1)
+        lon, lat = f["geometry"]["coordinates"]
+        x, z = project(lat, lon)
+        recs.append((math.floor(x / 256.0), math.floor(z / 256.0), x, z, TREE_MODELS.index(e["model"]), ["young", "medium", "mature"].index(age),
+                     int(round(sc * 100)), forms.index(e["form"])))
+    recs.sort()
+    tiles, blob = {}, bytearray()
+    for i, r in enumerate(recs):
+        k = f"{r[0]},{r[1]}"
+        tiles.setdefault(k, [i, 0])[1] += 1
+        blob += struct.pack("<ffBBBB", r[2], r[3], r[4], r[5], r[6], r[7])
+    open(TREES_OUT + ".bin", "wb").write(bytes(blob))
+    json.dump({"file": "res://data/trees_inventory.bin", "record": "<ffBBBB: x, z, model, age, scale*100, form (12 bytes)",
+               "models": TREE_MODELS, "ages": ["young", "medium", "mature"], "forms": forms, "count": len(recs), "tile_m": 256.0,
+               "source": "City of Greenville TreePlotter inventory (cem.pg-cloud.com/GreenvilleSC), Alive trees; data/geo/tree_inventory.geojson",
+               "tiles": tiles}, open(TREES_OUT + ".json", "w"), separators=(",", ":"))
+    return {"trees": len(recs), "tiles": len(tiles), "bytes": len(blob)}
+
+
 FALLS_GRID = os.path.join(ELEV, "falls_park_footprint.json")
 
 
@@ -1439,7 +1659,12 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--scale-1to1", dest="one", action="store_true", default=True, help="v2 default: no corridor compression")
     ap.add_argument("--v1", dest="one", action="store_false", help="v1 corridor compression + hub-only buildings")
-    SCALE_1TO1 = ap.parse_args().one
+    ap.add_argument("--trees-only", action="store_true", help="only data/geo/tree_species_map.json + game/data/trees_inventory.*")
+    args = ap.parse_args()
+    SCALE_1TO1 = args.one
+    if args.trees_only:
+        print("tree inventory", trees_inventory())
+        sys.exit(0)
     lm_path = os.path.join(os.path.dirname(OUT), "landmarks.json")
     try:
         osm = fetch(CACHE_V2 if SCALE_1TO1 else CACHE)
@@ -1481,6 +1706,8 @@ if __name__ == "__main__":
         print("canopy raster", canopy_raster(world, lc))
         print("control map px", control_map(world, hm, lc))
         print("terrain textures", terrain_textures())
+        if os.path.exists(TREE_INV):
+            print("tree inventory", trees_inventory())
         write_world(world)  # + "canopy" grid
         print("falls grid corners, model y", falls_grid(lms, hm))
         print("places", places(world))

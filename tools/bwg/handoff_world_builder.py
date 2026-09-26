@@ -3,7 +3,7 @@
 "Hand-off edits"). Applies the canopy forest scatter, the terrain season API and the park-lawn change as exact text
 replacements to the given file (default: a scratch copy, never the shared checkout unless its owner runs it):
 
-    python3 tools/bwg/handoff_world_builder.py path/to/world_builder.gd [path/to/check_world.gd]
+    python3 tools/bwg/handoff_world_builder.py path/to/world_builder.gd [path/to/check_world.gd] [--inventory]
 
 Every edit asserts its anchor text exists exactly once, so a stale anchor fails loudly instead of patching blind."""
 import sys
@@ -134,6 +134,62 @@ func _impostor(id: String) -> Array:"""),
      """	grass.albedo_color = terrain.tint(0, season if season != "" else "fall")"""),
 ]
 
+# --- tree inventory (City of Greenville TreePlotter, game/data/trees_inventory.*): applied with --inventory ---
+EDITS_INV = [
+    # state
+    ("var _imps := {}   # id -> _impostor(id), built once (its material is the one apply_season tints)\n",
+     """var _imps := {}   # id -> _impostor(id), built once (its material is the one apply_season tints)
+# City tree inventory (tools/osm trees_inventory(): 21,382 living street / park trees, exact positions, species -> model,
+# DBH -> age + scale). Placed first; every synthetic tree (_tree: parks, streets, yards, trail rows) and the canopy
+# forest skip spots within INV_CLEAR m of one, so the real trees are not doubled.
+const INV_CLEAR = 6.0
+var _inv_cells := {}  # Vector2i (8 m cell) -> PackedVector2Array of inventory trunks
+"""),
+    ("\tnature.clear(); forest.clear(); _imps.clear();", "\tnature.clear(); forest.clear(); _imps.clear(); _inv_cells.clear();"),
+    # synthetic trees yield to inventoried ones
+    ('\tif nature.get("_trees", 0) >= TREE_CAP or not _free_spot(p):',
+     '\tif nature.get("_trees", 0) >= TREE_CAP or _near_inv(p) or not _free_spot(p):'),
+    # the forest too
+    ("or n >= tcap or not _free_spot(p):", "or n >= tcap or _near_inv(p) or not _free_spot(p):"),
+    # placed first in _scatter
+    ("\trng.seed = 7\n\tvar d := density\n", "\trng.seed = 7\n\tvar d := density\n\t_inventory_trees()\n"),
+    ("func _impostor_once(id: String) -> Array:",
+     """func _near_inv(p: Vector2) -> bool:
+	var c := Vector2i((p / 8.0).floor())
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for q: Vector2 in _inv_cells.get(c + Vector2i(dx, dz), PackedVector2Array()):
+				if q.distance_squared_to(p) < INV_CLEAR * INV_CLEAR:
+					return true
+	return false
+
+func _inventory_trees():
+	var js := "res://data/trees_inventory.json"
+	if not FileAccess.file_exists(js):
+		return
+	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(js))
+	var b := FileAccess.get_file_as_bytes(meta.file)
+	var trunk := CylinderShape3D.new()
+	trunk.radius = 0.3
+	trunk.height = 4.0
+	var n := 0
+	for o in range(0, b.size(), 12):  # <ffBBBB: x, z, model, age, scale * 100, form
+		var p := Vector2(b.decode_float(o), b.decode_float(o + 4))
+		if _in_falls(p):
+			continue  # falls_park.glb's own planting beds
+		var id: String = "%s_%s" % [meta.models[b[o + 8]], meta.ages[b[o + 9]]]
+		nature.get_or_add(id, []).append(_yaw(p, b[o + 10] / 100.0))
+		tree_spots.append(p)
+		tree_species.append(id)
+		_inv_cells.get_or_add(Vector2i((p / 8.0).floor()), PackedVector2Array()).append(p)
+		if b[o + 9] > 0:
+			_collide(trunk, Transform3D(Basis(), _at(p, 2.0)))
+		n += 1
+	stats.inventory_trees = n
+
+func _impostor_once(id: String) -> Array:"""),
+]
+
 
 def _cw_estimate(s):
     """check_world foliage_estimate: count the forest MultiMeshes too, with FOREST_TIERS."""
@@ -168,7 +224,15 @@ EDITS_CW = [
 ]
 
 
-def main(path, cw=None):
+def main(path, cw=None, inventory=False):
+    if inventory and "func _forest(" in open(path).read():  # the canopy hand-off already landed: inventory edits only
+        s = open(path).read()
+        for old, new in EDITS_INV:
+            assert s.count(old) == 1, f"inventory anchor: {old[:80]!r}"
+            s = s.replace(old, new)
+        open(path, "w").write(s)
+        print(f"applied {len(EDITS_INV)} inventory edits to {path}")
+        return
     if cw:
         s = open(cw).read()
         import re  # park lawns are Terrain3D now (no flat polygon mesh): drop "parks" from the tile-kind tris list
@@ -184,7 +248,7 @@ def main(path, cw=None):
     import re  # 4. the old elevation rule (pine above 350 m on a 32 m grid, run after TREE_CAP was spent) goes
     s, k = re.subn(r"\tvar hm: Dictionary = terrain\.meta\n\tvar g := 32\.0 / sqrt\(d\)\n.*?\n\t\tx \+= g\n", "", s, count=1, flags=re.S)
     assert k == 1, "pine grid loop"
-    for old, new in EDITS:
+    for old, new in EDITS + (EDITS_INV if inventory else []):
         n = s.count(old)
         assert n == 1, f"anchor found {n} times: {old[:80]!r}"
         s = s.replace(old, new)
@@ -193,4 +257,5 @@ def main(path, cw=None):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
+    a = [x for x in sys.argv[1:] if not x.startswith("--")]
+    main(a[0], a[1] if len(a) > 1 else None, "--inventory" in sys.argv)

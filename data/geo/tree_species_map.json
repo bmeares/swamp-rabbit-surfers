@@ -1,0 +1,1285 @@
+{
+ "models": [
+  "willow_oak",
+  "red_maple",
+  "southern_magnolia",
+  "crepe_myrtle",
+  "loblolly_pine",
+  "dogwood"
+ ],
+ "size_rule": {
+  "dbh_class -> [age, scale]": {
+   "1": [
+    "young",
+    0.7
+   ],
+   "2": [
+    "young",
+    0.9
+   ],
+   "3": [
+    "medium",
+    0.9
+   ],
+   "4": [
+    "medium",
+    1.05
+   ],
+   "5": [
+    "mature",
+    1.0
+   ],
+   "6": [
+    "mature",
+    1.1
+   ],
+   "7": [
+    "mature",
+    1.2
+   ],
+   "8": [
+    "mature",
+    1.3
+   ]
+  },
+  "ornamental": "age capped at medium, scale <= 1.1"
+ },
+ "note": "No sycamore / river birch / tulip poplar / conifer-specific assets yet: they map to the nearest form (willow_oak broadleaf large, red_maple broadleaf with fall colour, loblolly_pine every conifer, dogwood small flowering, southern_magnolia broadleaf evergreen). Regenerate: python3 tools/osm/osm_to_world.py --trees-only",
+ "species": {
+  "(blank)": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 96
+  },
+  "Alberta spruce": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 5
+  },
+  "Alee Elm": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 4
+  },
+  "Allegheny serviceberry": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 2
+  },
+  "Alternateleaf dogwood": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 6
+  },
+  "American Fringe tree": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 57
+  },
+  "American Hophornbeam": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 3
+  },
+  "American basswood": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 17
+  },
+  "American beech": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 91
+  },
+  "American chestnut": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 1
+  },
+  "American elm": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 82
+  },
+  "American holly": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 265
+  },
+  "American hornbeam": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 124
+  },
+  "American plum": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 1
+  },
+  "American snowbell": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 1
+  },
+  "American sycamore": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 90
+  },
+  "Amur maple": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 1
+  },
+  "Anise": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 2
+  },
+  "Apple": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 7
+  },
+  "Arborvitae": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 91
+  },
+  "Arizona Cypress": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 9
+  },
+  "Atlantic white cedar": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 4
+  },
+  "Autumn Blaze maple": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 56
+  },
+  "Autumnalis cherry": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 34
+  },
+  "Baldcypress": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 184
+  },
+  "Bamboo Leaf Oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 3
+  },
+  "Bigleaf Magnolia": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 4
+  },
+  "Bitternut hickory": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 2
+  },
+  "Black birch": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 1
+  },
+  "Black cherry": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 162
+  },
+  "Black haw": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 1
+  },
+  "Black locust": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 22
+  },
+  "Black oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 5
+  },
+  "Black walnut": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 21
+  },
+  "Black willow": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 16
+  },
+  "Blackgum": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 305
+  },
+  "Blackjack oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 2
+  },
+  "Blue Atlas cedar": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 2
+  },
+  "Blue Chinese fir": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 2
+  },
+  "Blue spruce": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 2
+  },
+  "Boxelder": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 83
+  },
+  "Bradford pear": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 18
+  },
+  "Bur oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 4
+  },
+  "Buttonbush": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 5
+  },
+  "Callery pear": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 35
+  },
+  "Camelia sasanqua": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 3
+  },
+  "Camellia japonica": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 19
+  },
+  "Carolina Ash": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 6
+  },
+  "Carolina Silverbell": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 14
+  },
+  "Carolina laurelcherry": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 112
+  },
+  "Chaste tree": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 8
+  },
+  "Cherokee Princess Dogwood": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 20
+  },
+  "Cherry": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 19
+  },
+  "Cherry plum": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 8
+  },
+  "Cherrybark Oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 1
+  },
+  "Chestnut oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 1
+  },
+  "Chinaberry": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 7
+  },
+  "Chinese Fringe-Flower": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 19
+  },
+  "Chinese Holly": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 239
+  },
+  "Chinese elm": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 730
+  },
+  "Chinese fringe tree": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 18
+  },
+  "Chinese juniper": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 59
+  },
+  "Chinese magnolia; Saucer magnolia": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 35
+  },
+  "Chinese photinia": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 1
+  },
+  "Chinese pistache": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 58
+  },
+  "Chinkapin oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 7
+  },
+  "Common fig": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 7
+  },
+  "Common pear": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 5
+  },
+  "Common persimmon": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 28
+  },
+  "Covey redbud": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 16
+  },
+  "Crabapple": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 3
+  },
+  "Crepe Myrtle": {
+   "model": "crepe_myrtle",
+   "form": "ornamental",
+   "alive": 3381
+  },
+  "Cucumber tree": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 0
+  },
+  "Dahoon": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 23
+  },
+  "Darlington oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 5
+  },
+  "Dawn redwood": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 10
+  },
+  "Deodar cedar": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 36
+  },
+  "Dogwood": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 32
+  },
+  "Downy serviceberry": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 6
+  },
+  "Eastern hemlock": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 184
+  },
+  "Eastern hophornbeam": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 19
+  },
+  "Eastern red cedar": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 205
+  },
+  "Eastern redbud": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 498
+  },
+  "Eastern white pine": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 86
+  },
+  "Elm": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 4
+  },
+  "English oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 3
+  },
+  "European hornbeam": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 62
+  },
+  "European white birch": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 1
+  },
+  "Florida torreya": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 1
+  },
+  "Flowering dogwood": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 1410
+  },
+  "Forest pansy redbud": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 44
+  },
+  "Foster holly": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 28
+  },
+  "Fraser photinia": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 18
+  },
+  "Freeman Maple": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 42
+  },
+  "Fronter elm": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 2
+  },
+  "Fuzzy Deutzia": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 1
+  },
+  "Ginkgo": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 40
+  },
+  "Goldenrain tree": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 10
+  },
+  "Green Giant Arborvitae": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 61
+  },
+  "Green ash": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 31
+  },
+  "Hackberry": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 34
+  },
+  "Harlequin glorybower": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 1
+  },
+  "Hawthorn": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 4
+  },
+  "Hazel": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 3
+  },
+  "Hickory": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 3
+  },
+  "Higan cherry": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 15
+  },
+  "Hinoki cypress": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 13
+  },
+  "Holly": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 165
+  },
+  "Honeylocust": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 13
+  },
+  "Horsechestnut": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 1
+  },
+  "Jane Magnolia": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 1
+  },
+  "Japanese black pine": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 4
+  },
+  "Japanese maple": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 231
+  },
+  "Japanese privet": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 45
+  },
+  "Japanese red cedar": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 42
+  },
+  "Japanese snowbell": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 3
+  },
+  "Japanese stewartia": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 3
+  },
+  "Japanese yew": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 5
+  },
+  "Japanese zelkova": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 340
+  },
+  "Katsura tree": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 3
+  },
+  "Kentucky coffeetree": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 5
+  },
+  "Kousa dogwood": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 150
+  },
+  "Kwanzan cherry": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 67
+  },
+  "Laurel oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 6
+  },
+  "Leatherleaf mahonia": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 1
+  },
+  "Leyland cypress": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 404
+  },
+  "Lily Magnolia": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 1
+  },
+  "Littleleaf linden": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 5
+  },
+  "Live oak": {
+   "model": "willow_oak",
+   "form": "broadleaf evergreen",
+   "alive": 213
+  },
+  "Loblolly pine": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 166
+  },
+  "London planetree": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 8
+  },
+  "Longleaf pine": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 11
+  },
+  "Loquat": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 1
+  },
+  "Lusterleaf Holly": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 32
+  },
+  "Magnolia": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 7
+  },
+  "Mary Nell holly": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 18
+  },
+  "Mexican sycamore": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 1
+  },
+  "Mimosa": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 33
+  },
+  "Mockernut hickory": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 43
+  },
+  "Mulberry": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 3
+  },
+  "Northern catalpa": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 10
+  },
+  "Northern hackberry": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 45
+  },
+  "Northern red oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 29
+  },
+  "Northern white cedar": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 46
+  },
+  "Norway maple": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 2
+  },
+  "Norway spruce": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 7
+  },
+  "Nuttall oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 186
+  },
+  "Oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 7
+  },
+  "Ohio buckeye": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 15
+  },
+  "Okame cherry": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 11
+  },
+  "Oriental Spruce": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 1
+  },
+  "Oriental arborvitae": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 10
+  },
+  "Osage orange": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 13
+  },
+  "Overcup oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 326
+  },
+  "Palm Evergreen Medium": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 1
+  },
+  "Panicle Hydrangea": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 3
+  },
+  "Paper mulberry": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 3
+  },
+  "Paperbark maple": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 3
+  },
+  "Pawpaw": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 18
+  },
+  "Peach": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 8
+  },
+  "Pear": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 1
+  },
+  "Pecan": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 196
+  },
+  "Persian ironwood": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 4
+  },
+  "Pignut hickory": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 16
+  },
+  "Pin oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 112
+  },
+  "Pine": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 13
+  },
+  "Pinkster bloom azalea": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 1
+  },
+  "Pioneer elm": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 1
+  },
+  "Plum": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 1
+  },
+  "Post oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 33
+  },
+  "Princeton Elm": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 17
+  },
+  "Privet": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 108
+  },
+  "Proposed Site - Large": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 0
+  },
+  "Proposed Site - Medium": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 0
+  },
+  "Proposed Site - Small": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 0
+  },
+  "Red Maple October Glory": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 4
+  },
+  "Red buckeye": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 28
+  },
+  "Red hickory": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 16
+  },
+  "Red maple": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 1344
+  },
+  "Red mulberry": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 8
+  },
+  "River birch": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 176
+  },
+  "Rose-of-sharon": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 4
+  },
+  "Royal paulownia": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 13
+  },
+  "Sand hickory": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 4
+  },
+  "Sassafras": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 5
+  },
+  "Savannah holly": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 17
+  },
+  "Sawara false cypress": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 12
+  },
+  "Sawtooth oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 14
+  },
+  "Scarlet oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 56
+  },
+  "Serviceberry": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 107
+  },
+  "Shagbark hickory": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 2
+  },
+  "Shortleaf pine": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 90
+  },
+  "Shumard oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 169
+  },
+  "Siberian elm": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 2
+  },
+  "Silky Dogwood": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 2
+  },
+  "Silver Dollar Eucalyptus": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 1
+  },
+  "Silver linden": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 8
+  },
+  "Silver maple": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 34
+  },
+  "Slippery elm": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 2
+  },
+  "Smoke tree": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 9
+  },
+  "Smooth Alder": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 1
+  },
+  "Snowgoose cherry": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 2
+  },
+  "Sourwood": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 17
+  },
+  "Southern bayberry": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 14
+  },
+  "Southern magnolia": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 262
+  },
+  "Southern red oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 308
+  },
+  "Southern sugar maple": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 2
+  },
+  "Star magnolia": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 21
+  },
+  "Sugar maple": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 105
+  },
+  "Sugarberry": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 28
+  },
+  "Sun Valley Maple": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 4
+  },
+  "Swamp chestnut oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 6
+  },
+  "Swamp white oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 117
+  },
+  "Sweet Osmanthus": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 19
+  },
+  "Sweet cherry": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 17
+  },
+  "Sweet viburnum": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 2
+  },
+  "Sweetbay magnolia": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 88
+  },
+  "Sweetgum": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 528
+  },
+  "Taylor Juniper": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 5
+  },
+  "Tea Olive Fortune": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 40
+  },
+  "Titi Tree 'Mississippi Queen'": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 0
+  },
+  "Tree of heaven": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 103
+  },
+  "Trident maple": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 217
+  },
+  "Tulip tree": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 631
+  },
+  "Unknown": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 0
+  },
+  "Viburnum": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 8
+  },
+  "Virginia pine": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 97
+  },
+  "Vitex": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 0
+  },
+  "Washington hawthorn": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 12
+  },
+  "Water oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 1844
+  },
+  "Wayfaring Tree": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 7
+  },
+  "Weeping blue atlas cedar": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 1
+  },
+  "Weeping cherry": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 6
+  },
+  "Weeping willow": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 5
+  },
+  "Weeping yaupon holly": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 2
+  },
+  "Western red cedar": {
+   "model": "loblolly_pine",
+   "form": "conifer",
+   "alive": 5
+  },
+  "White ash": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 15
+  },
+  "White mulberry": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 70
+  },
+  "White oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 231
+  },
+  "White poplar": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 2
+  },
+  "Willow oak": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 1168
+  },
+  "Windmill Palm": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 7
+  },
+  "Winged elm": {
+   "model": "willow_oak",
+   "form": "broadleaf large",
+   "alive": 25
+  },
+  "Witch hazel": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 2
+  },
+  "Yaupon holly": {
+   "model": "southern_magnolia",
+   "form": "broadleaf evergreen",
+   "alive": 39
+  },
+  "Yellowwood": {
+   "model": "red_maple",
+   "form": "broadleaf large",
+   "alive": 21
+  },
+  "Yoshino flowering cherry": {
+   "model": "dogwood",
+   "form": "ornamental",
+   "alive": 186
+  }
+ }
+}
