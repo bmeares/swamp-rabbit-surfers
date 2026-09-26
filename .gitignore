@@ -77,3 +77,6 @@ assets-src/external/**
 
 # Codex original wildlife deliveries kept as rig/clip source
 assets-src/wildlife/codex_original/
+
+# external pack clones (fetched by tools/external/fetch.py)
+assets-src/external/kaykit_city_builder_bits/
