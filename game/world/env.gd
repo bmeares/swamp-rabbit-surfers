@@ -153,22 +153,28 @@ static func save_quality(q: String):  # keep the other settings (Audio's volume 
 static func _desktop() -> bool:
 	return not OS.has_feature("mobile") and not OS.has_feature("web") and DisplayServer.get_name() != "headless"
 
-# Desktop Low runs the Mobile renderer from the next launch (the engine reads RENDERER_CFG at startup, before the
-# renderer exists); High / Ultra remove the override. Not on phones (always Mobile) nor headless (checks share user://).
+# World-content round (decision taken): desktop Low and High run the Mobile renderer (project.godot's default, so a
+# first launch needs no restart), Ultra runs Forward+ from the next launch (the engine reads RENDERER_CFG at startup,
+# before the renderer exists: application/config/project_settings_override). Not on phones (always Mobile) nor headless
+# (checks share user://).
 static func renderer_for(q: String):
 	if not _desktop():
 		return
-	if q == "Low":
+	if q == "Ultra":
 		var f := FileAccess.open(RENDERER_CFG, FileAccess.WRITE)
 		if f:
-			f.store_string("; written by world/env.gd: the Low tier on desktop uses the Mobile renderer\n[rendering]\n\nrenderer/rendering_method=\"mobile\"\n")
+			f.store_string("; written by world/env.gd: the Ultra tier on desktop uses the Forward+ renderer\n[rendering]\n\nrenderer/rendering_method=\"forward_plus\"\n")
 	elif FileAccess.file_exists(RENDERER_CFG):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(RENDERER_CFG))
 
+# The renderer a tier wants on desktop.
+static func renderer_of(q: String) -> String:
+	return "forward_plus" if q == "Ultra" else "mobile"
+
 # First launch on desktop, before the world is built (main._ready): an integrated GPU that is not Apple silicon (Intel
-# Iris Xe / UHD, AMD APUs: Bennett's Lemur Pro) gets Low at once, and true when the process must restart onto the
-# Mobile renderer (the caller quits with restart_on_exit: an engine boot, no world build). Apple M-series report
-# integrated too but hold High (the M1 reference); the others are left to auto_quality's frame-time probe.
+# Iris Xe / UHD, AMD APUs: Bennett's Lemur Pro) gets Low at once; others are left to auto_quality's frame-time probe
+# (High or Low). Both are the Mobile renderer, the default: true only when a restart is needed (a launch forced onto
+# Forward+ from the command line).
 static func first_launch_tier() -> bool:
 	if not _desktop() or has_quality():
 		return false
@@ -178,15 +184,14 @@ static func first_launch_tier() -> bool:
 		return false
 	print("QUALITY first launch on %s (integrated): Low" % name)
 	save_quality("Low")
-	return RenderingServer.get_current_rendering_method() == "forward_plus"
+	return false
 
-# true when this launch runs on a renderer other than the one its saved tier wants (Low on Forward+, or High / Ultra
-# on the desktop Mobile renderer): the Settings menu says "applies after a restart"
+# true when this launch runs on a renderer other than the one its saved tier wants (Ultra on the Mobile renderer, or
+# Low / High on Forward+): the Settings menu says "applies after a restart"
 static func restart_pending() -> bool:
 	if not _desktop():
 		return false
-	var mob := RenderingServer.get_current_rendering_method() != "forward_plus"
-	return (load_quality() == "Low") != mob
+	return RenderingServer.get_current_rendering_method() != renderer_of(load_quality())
 
 # --- solar path --------------------------------------------------------------------------------
 
@@ -368,21 +373,18 @@ func _update():
 		for k in ["weather_wetness", "weather_fog", "weather_overcast", "weather_snow"]:
 			RenderingServer.global_shader_parameter_set(k, float(wx.get(k.trim_prefix("weather_").replace("fog", "fog_density"))))
 
-# renderer: "forward_plus" (desktop), "mobile" or "gl_compatibility" (phones, old GPUs).
-# Desktop tiers (perf round, docs/CHECKPOINT-perf.md; reference boxes: the M1 Mac Mini for High, an Intel Iris Xe laptop
-# (System76 Lemur Pro) for Low; DESIGN.md "Art direction": 60 fps):
-#   Ultra  SDFGI, SSR, full-res SSAO, volumetric fog (64^3), 4 shadow cascades to 500 m, 4096 shadow atlas, MSAA 2x,
-#          far DOF: the look of the earlier rounds (30-40 fps on the M1 in the city).
-#   High   (default) no SDFGI (ambient x NO_GI_FILL and a larger sky share stand in for its bounce), no SSR, no SSAO
-#          (even half-res at its lowest quality it cost the M1 3-3.5 ms a frame: its normal-roughness prepass over the
-#          foliage), cheap volumetric fog (48 x 48 x 32 froxels, 180 m: the golden-hour shafts), one orthogonal shadow map over 80 m
-#          (~4 cm a texel; 2 cascades cost the M1 ~16 % on Main St), 2048 atlas, FXAA, 3D at 75 % with FSR 1 at 1080p. Foliage casts from its LOD0 tier only (30 m), through its LOD1
-#          mesh; the terrain does not cast (Ultra only).
-#   Low    the mobile-tier world (world_builder density 0.5, impostors from 90 m), every Forward+ effect off, one
-#          orthogonal shadow to 60 m, 1024 atlas, FXAA, 3D at 80 % with FSR on desktop; on desktop it also switches the
-#          next launch to the Mobile renderer (RENDERER_CFG, project setting application/config/project_settings_override),
-#          which held 90-120 fps on the M1 where Forward+ High held 55-70.
-# The Mobile renderer ignores the Forward+-only effects whatever the tier.
+# renderer: "mobile" (desktop Low / High, phones), "forward_plus" (desktop Ultra) or "gl_compatibility" (old GPUs).
+# Desktop tiers (world-content round: High moved to the Mobile renderer, docs/CHECKPOINT-world.md; reference boxes: the
+# M1 Mac Mini for High, an Intel Iris Xe laptop (System76 Lemur Pro) for Low; DESIGN.md "Art direction": 60 fps):
+#   Ultra  Forward+ (from the next launch): SDFGI, SSR, full-res SSAO, volumetric fog (64^3), 4 shadow cascades to
+#          500 m, 4096 shadow atlas, MSAA 2x, far DOF, the lamp pool lighting the trees: the look of the earlier rounds.
+#   High   (default) the Mobile renderer with the full world (density 1): no SDFGI / SSR / SSAO / volumetric fog (the
+#          renderer has none; ambient x NO_GI_FILL and a larger sky share stand in), one orthogonal shadow map over 80 m,
+#          native 3D resolution; street and trail meshes cut into 64 m pieces (world_builder SPLIT_M) so each sees its
+#          own 8 lamps at night. Measured 60-100 fps at 1080p on the M1 where Forward+ High held 47-76.
+#   Low    the Mobile renderer with the mobile-tier world (world_builder density 0.5, impostors from 90 m), one
+#          orthogonal shadow to 60 m, 3D at 80 % with FSR on desktop (phones, the Iris Xe laptop class).
+# The Forward+-only settings below apply only when the renderer is Forward+.
 const TIER_FX := {
 	"Low": {"sdfgi": false, "ssr": false, "vol": false, "ssao": false, "cascades": 1, "shadow_m": 60.0, "atlas": 1024, "vol_size": [32, 24], "vol_len": 120.0, "aa": "fxaa"},
 	"High": {"sdfgi": false, "ssr": false, "vol": true, "ssao": false, "cascades": 1, "shadow_m": 80.0, "atlas": 2048, "vol_size": [48, 32], "vol_len": 180.0, "aa": "fxaa"},
@@ -463,19 +465,19 @@ static func scale_3d(q: String, renderer: String, out_h: float) -> float:
 	if q == "Low":
 		return 0.8
 	if q == "High" and renderer == "forward_plus" and out_h >= 1000.0:
-		return 0.75
+		return 0.75  # High forced onto Forward+ (command line): as the perf round
 	return 1.0
 
-# First launch (no quality in user://settings.json), Forward+ only: pick the tier from a 2 s frame-time probe on High
-# once the title's world has streamed in (or after 12 s). High under ~6 ms a frame -> Ultra, under 17.5 ms -> High,
-# else Low (Low's world density and the Mobile renderer apply from the next launch). Saved like a menu choice.
+# First launch (no quality in user://settings.json), desktop: pick the tier from a 2 s frame-time probe on High once the
+# title's world has streamed in (or after 12 s): under 17.5 ms a frame High, else Low (its world density applies from
+# the next launch; both run the Mobile renderer). Saved like a menu choice.
 var probe := {}  # the last probe: {avg_ms, picked}
 static func has_quality() -> bool:
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else null
 	return s is Dictionary and s.get("quality") in LEVELS
 
 func auto_quality(world: Node = null) -> void:
-	if RenderingServer.get_current_rendering_method() != "forward_plus" or has_quality() or DisplayServer.get_name() == "headless":
+	if has_quality() or not _desktop():
 		return
 	apply("High")
 	var t0 := Time.get_ticks_msec()
@@ -489,7 +491,7 @@ func auto_quality(world: Node = null) -> void:
 		await get_tree().process_frame
 		n += 1
 	var avg := (Time.get_ticks_usec() - t1) / 1000.0 / maxf(1.0, n)
-	var q := "Ultra" if avg < 6.0 else ("High" if avg < 17.5 else "Low")
+	var q := "High" if avg < 17.5 else "Low"  # both on the Mobile renderer (no restart); Ultra (Forward+) is chosen by hand
 	probe = {"avg_ms": snappedf(avg, 0.01), "picked": q}
 	print("QUALITY probe: %.2f ms a frame on High -> %s" % [avg, q])
 	save_quality(q)

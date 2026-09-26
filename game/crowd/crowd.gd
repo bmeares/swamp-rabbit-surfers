@@ -326,8 +326,8 @@ func _physics_process(dt: float):
 		# frame); trail: through the Springer tunnel
 		if a.xz.distance_squared_to(a.get("gxz", Vector2.INF)) > 0.5625:
 			a.gxz = a.xz
-			a.gy = main.ground(a.xz, a.kind == "trail").y
-		var y: float = a.gy + SURF_Y[a.kind] + a.get("lift", 0.0)
+			a.gy = main.ground(a.xz, a.kind == "trail", a.kind == "").y + SURF_Y[a.kind]  # on a line: its own ribbon's lift (cheaper than a surface search)
+		var y: float = a.gy + a.get("lift", 0.0)  # a.gy: the drawn surface under the agent (ribbon lift incl.)
 		if a.node:
 			a.node.position = Vector3(a.xz.x, y, a.xz.y)
 			a.node.rotation.y = a.yaw
@@ -616,16 +616,17 @@ func greet(a: Dictionary):
 	else:
 		say(a, GREET[0] if clock().hour < 12 else GREET[1 + rng.randi() % 3])
 
-func _unhandled_input(e: InputEvent):  # the player's bell (Audio rings it): nearby agents wave and make room
-	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_B and player and player.get("mode") in ["bike", "ebike", "skates", "trishaw"]:
+func _unhandled_input(e: InputEvent):  # the player's bell (Audio rings it): the agents ahead wave and make room
+	if e.is_action_pressed("bell") and not e.is_echo() and player and player.get("mode") in ["bike", "ebike", "skates", "trishaw"]:
 		bell_heard()
 	elif e.is_action_pressed("call_taxi") and not e.is_echo() and player and pedicab:  # C / D-pad down (T is co-op chat)
 		pedicab.toggle_phone()
 
 func bell_heard():
 	var ppos := Vector2(player.global_position.x, player.global_position.z)
+	var fwd := Vector2(-player.global_basis.z.x, -player.global_basis.z.z).normalized()  # sound round 2: only NPCs within 6 m ahead
 	for a in agents:
-		if a.xz.distance_to(ppos) < 15.0:
+		if a.xz.distance_to(ppos) < 6.0 and (a.xz - ppos).dot(fwd) > 0.0:
 			a.aside = 1.0
 			stats.bell_waves += 1
 			greet(a)
@@ -905,6 +906,54 @@ func use(p: Node3D) -> bool:
 
 func open_phone():  # map screen's Bike Taxi call button
 	if pedicab: pedicab.toggle_phone()
+
+# World-content round ("collision with NPCs and cars broken"): how far a rider circle (xz, radius r) must move to clear
+# the crowd agents near it (a 0.3 m person, 0.45 m on wheels / a dog 0.3 m), the cars (their 4.6 x 1.9 m box), the
+# trolley (10 x 2.6 m) and the Bike Taxis (2.2 x 1.2 m). player.gd applies it after its move each physics frame.
+const CAR_HALF := Vector2(0.95, 2.3)
+const TROLLEY_HALF := Vector2(1.3, 5.0)
+const CAB_HALF := Vector2(0.6, 1.1)
+func push_out(xz: Vector2, r: float, y := 0.0) -> Vector2:
+	var out := Vector2.ZERO
+	for a in agents:
+		if a.type == "table":
+			continue
+		var ar: float = 0.45 if a.type in WHEELED else 0.3
+		var d: Vector2 = xz + out - a.xz
+		var L := d.length()
+		if L < r + ar and L > 1e-4:
+			out += d / L * (r + ar - L)
+	if traffic:
+		for car in traffic.cars:
+			out += _box_out(xz + out, r, car.xz, car.yaw, CAR_HALF)
+	if trolley and trolley.get("t") is Dictionary and trolley.t.has("xz"):
+		var tn = trolley.t.get("node")
+		if tn is Node3D and is_instance_valid(tn):
+			out += _box_out(xz + out, r, trolley.t.xz, tn.rotation.y, TROLLEY_HALF)
+	if pedicab:
+		for cab in pedicab.cabs:
+			var cn = cab.get("node")
+			if cn is Node3D and is_instance_valid(cn) and cab.has("xz"):
+				out += _box_out(xz + out, r, cab.xz, cn.rotation.y, CAB_HALF)
+	return out
+
+# The push that takes a circle out of an oriented box (yaw: GEO.yaw convention, its forward along local +Y of half).
+static func _box_out(p: Vector2, r: float, c: Vector2, yaw: float, half: Vector2) -> Vector2:
+	var d := p - c
+	if d.length_squared() > (half.length() + r) * (half.length() + r):
+		return Vector2.ZERO
+	var fw := Vector2(-sin(yaw), -cos(yaw))  # GEO.yaw(f) = atan2(-f.x, -f.y)
+	var rt := Vector2(-fw.y, fw.x)
+	var l := Vector2(d.dot(rt), d.dot(fw))
+	var q := Vector2(clampf(l.x, -half.x, half.x), clampf(l.y, -half.y, half.y))
+	var e := l - q
+	if e.length_squared() > 1e-8:
+		var L := e.length()
+		return (rt * e.x + fw * e.y) / L * maxf(0.0, r - L) if L < r else Vector2.ZERO
+	# centre inside the box: out through the nearest side
+	var px := half.x - absf(l.x) + r
+	var py := half.y - absf(l.y) + r
+	return rt * signf(l.x if l.x != 0.0 else 1.0) * px if px < py else fw * signf(l.y if l.y != 0.0 else 1.0) * py
 
 func player_xz() -> Vector2:
 	return Vector2(player.global_position.x, player.global_position.z) if player else Vector2.INF

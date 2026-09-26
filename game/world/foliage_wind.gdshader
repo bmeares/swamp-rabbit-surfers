@@ -8,6 +8,15 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap;
 uniform float alpha_cut = 0.5;
+// Coverage at distance (the crowns thinned to twigs at 90-130 m and popped to the full impostor): the mips average the
+// leaf alpha down, so the cut rises with the mip level instead (alpha x (1 + mip x mip_scale), Golus' mip-scaled
+// alpha test). 0 turns it off.
+uniform float mip_scale = 0.25;
+float _mip_level(vec2 uv, vec2 size) {
+	vec2 dx = dFdx(uv * size);
+	vec2 dy = dFdy(uv * size);
+	return max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
+}
 uniform float sway_m = 0.25;          // outer-leaf displacement at weight 1
 uniform vec2 wind_dir = vec2(0.8, 0.6);
 uniform float gust_hz = 0.35;
@@ -32,7 +41,7 @@ void vertex() {
 
 void fragment() {
 	vec4 a = texture(albedo_tex, UV);
-	if (a.a < alpha_cut) { discard; }
+	if (a.a * (1.0 + _mip_level(UV, vec2(textureSize(albedo_tex, 0))) * mip_scale) < alpha_cut) { discard; }
 	if (thin > 0.0 && leaf > 0.5 && fract(sin(dot(floor(UV * 256.0), vec2(12.9898, 78.233))) * 43758.5453) < thin) { discard; }
 	float lum = dot(a.rgb, vec3(0.3, 0.59, 0.11));
 	vec3 c = mix(a.rgb, season_tint * lum * 2.2, tint_mix * leaf);

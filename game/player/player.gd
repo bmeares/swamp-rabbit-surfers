@@ -15,6 +15,11 @@ const MODES = {
 	"plane":   {"speed": 70.0, "accel": 6.0,  "turn": 0.0,   "offset": Vector3.ZERO,             "anims": ["sit", "sit", "sit"]},
 }
 const SPRINT = 1.8          # x walk speed while stamina lasts
+const SPRINT_WHEELS = 1.35  # x the vehicle's speed (bike 9 -> 12 m/s) while stamina lasts
+const SPRINT_MODES = ["walk", "bike", "ebike", "skates", "trishaw"]
+var free_play := false      # Settings > Free play (main.gd): every vehicle; sprint never tires
+func free_play_boost() -> bool:
+	return free_play
 const STAMINA_DRAIN = 1.0 / 6.0   # per s sprinting (6 s from full)
 const STAMINA_REGEN = 0.25
 const JUMP_H = 1.2          # m on foot; wheels get a bunny hop
@@ -385,9 +390,12 @@ func _drive(dt):
 		mode = pool[(pool.find(mode) + 1) % pool.size()]
 	throttle = Input.get_axis("move_back", "move_forward")
 	var steer := Input.get_axis("move_right", "move_left")
-	sprinting = mode == "walk" and Input.is_action_pressed("sprint") and throttle > 0.1 and stamina > 0.0
-	stamina = clampf(stamina + (-STAMINA_DRAIN if sprinting else STAMINA_REGEN * regen_mult) * dt, 0.0, 1.0)
-	var top: float = m.speed * (SPRINT if sprinting else 1.0) * speed_mult
+	# world-content round (Bennett: "Shift = sprint on the bike too"): on foot and on wheels (bike, ebike, skates,
+	# trishaw) Shift / L3 gives extra speed while stamina lasts; wheels drain it a little slower
+	sprinting = mode in SPRINT_MODES and Input.is_action_pressed("sprint") and throttle > 0.1 and (stamina > 0.0 or free_play_boost())
+	var drain: float = STAMINA_DRAIN * (1.0 if mode == "walk" else 0.75) * (0.0 if free_play_boost() else 1.0)
+	stamina = clampf(stamina + (-drain if sprinting else STAMINA_REGEN * regen_mult) * dt, 0.0, 1.0)
+	var top: float = m.speed * ((SPRINT if mode == "walk" else SPRINT_WHEELS) if sprinting else 1.0) * speed_mult
 	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3)
 	speed = move_toward(speed, target, m.accel * dt * (2.0 if absf(target) < absf(speed) else 1.0))
 	rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode in ["walk", "jetpack"] else clampf(absf(speed) / 2.0, 0.0, 1.0))
@@ -407,7 +415,44 @@ func _drive(dt):
 	move_and_slide()
 	if is_on_floor() and velocity.y < 0:
 		velocity.y = 0
+	_push_out()
+	_ride_height(dt)
 	_follow_cam(dt)
+
+# World-content round ("bike wheels sink into the ground"): the trail / street / walk ribbons are drawn 12-20 cm over the
+# terrain collider the body stands on; on the ground the visual (rider, vehicle, wheels) rides on the ribbon's top
+# (world_builder.lift_at), eased so a kerb is a small step, not a pop. Off the terrain (a deck, a floor) no lift.
+# World-content round ("collision with NPCs and cars broken"): crowd agents, cars, the trolley and the Bike Taxis have no
+# physics bodies (they are hundreds of streamed visuals); Crowd.push_out gives the overlap of the rider's circle with
+# each (agents a soft circle, vehicles their footprint box) and the rider is moved out of it: walking into a person or
+# a parked car stops you at its surface, a moving car shoves you aside; speed into the obstacle is cut.
+func _push_out():
+	var cr := get_node_or_null("/root/Crowd")
+	if cr == null or not cr.has_method("push_out") or mode == "plane":
+		return
+	var r: float = 0.35 if mode in ["walk", "jetpack"] else (0.8 if mode == "trishaw" else 0.5)
+	var c: Vector2 = cr.push_out(Vector2(global_position.x, global_position.z), r, global_position.y)
+	if c == Vector2.ZERO:
+		return
+	global_position += Vector3(c.x, 0.0, c.y)
+	var fwd := -global_transform.basis.z
+	if Vector2(fwd.x, fwd.z).dot(c.normalized()) < -0.3 and speed > 0.0:  # moving into it
+		speed = minf(speed, 0.6)
+	elif Vector2(fwd.x, fwd.z).dot(c.normalized()) > 0.3 and speed < 0.0:
+		speed = maxf(speed, -0.6)
+
+var ground_lift := 0.0
+func _ride_height(dt: float):
+	if visual == null:
+		return
+	var want := 0.0
+	var w: Node = get_parent().get_parent().get_node_or_null("World") if get_parent() and get_parent().get_parent() else null
+	if w and w.has_method("lift_at") and is_on_floor() and mode != "plane":
+		var xz := Vector2(global_position.x, global_position.z)
+		if absf(global_position.y - w.surface_y(xz)) < 0.12:
+			want = w.lift_at(xz)
+	ground_lift = move_toward(ground_lift, want, dt * 1.5)
+	visual.position.y = ground_lift
 
 func _unhandled_input(e: InputEvent):
 	if not is_multiplayer_authority():
@@ -524,8 +569,10 @@ func _animate(dt):
 	var anims: Array = MODES[mode].anims
 	var slow: bool = speed < 3.5 if mode in ["walk", "jetpack"] else throttle > 0.1
 	var clip: String = anims[2] if absf(speed) < 0.3 else (anims[0] if slow else anims[1])
-	if sprinting:
+	if sprinting and mode == "walk":
 		clip = "sprint" if rider_anim and rider_anim.has_animation("sprint") else "run"
+	if rider_anim:
+		rider_anim.speed_scale = 1.35 if sprinting and mode != "walk" else 1.0  # a faster cadence on wheels
 	if mode == "jetpack" and not is_on_floor():
 		clip = "fly"
 	elif hold_clip != "":

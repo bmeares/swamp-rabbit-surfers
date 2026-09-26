@@ -98,6 +98,18 @@ func _initialize():
 		and vols == 6 and quit_wired,
 		"Co-op: Host shown=%s, labels %s, bad code -> \"%s\"; Settings season %s = %s, quality %s = %s, %d volume sliders; Quit wired=%s" % [
 		host_vis, coop_lbl, coop_st, seasons, seasons[opts[0].selected] if opts else "-", quals, quals[opts[1].selected] if quals else "-", vols, "%s (%d connection)" % [quit_wired, qb.pressed.get_connections().size()]])
+	# world-content round: Settings > Play > Free play: every vehicle unlocked, mirrored in settings.json and the save
+	var fpb: CheckButton = tu.find_child("FreePlay", true, false)
+	var fp_before: bool = main.free_play()
+	if fpb:
+		fpb.button_pressed = true
+	var st_fp = JSON.parse_string(FileAccess.get_file_as_string("user://settings.json")) if FileAccess.file_exists("user://settings.json") else {}
+	var sv_fp = JSON.parse_string(FileAccess.get_file_as_string(main.SAVE)) if FileAccess.file_exists(main.SAVE) else {}
+	var fp_on: bool = main.free_play() and st_fp is Dictionary and st_fp.get("free_play", false) and sv_fp is Dictionary and sv_fp.get("free_play", false)
+	if fpb:
+		fpb.button_pressed = false
+	ok("free_play", fpb != null and not fp_before and fp_on and not main.free_play(), "Settings FreePlay toggle %s: on -> settings.json + save.json free_play=%s, off again=%s" % [
+		fpb != null, fp_on, not main.free_play()])
 	# Wardrobe (ui/wardrobe.gd): the title's Wardrobe opens the screen: Fraunces heading, Build chips, 7 skin and 6 hair
 	# colour swatches, steppers over 9 hair styles, 4 faces per build and 12 outfits (display names), Randomise, Done.
 	# A chosen look -> Done -> save["appearance"] (+ "outfit") on disk and the settings mirror.
@@ -220,7 +232,7 @@ func _initialize():
 	await process_frame
 	var jhead: Array = jpage.find_children("*", "Label", true, false).filter(func(l): return l.theme_type_variation == "Heading" and l.text == "Journal") if jpage else []
 	var jok: bool = jpage != null and jpage.get_parent() == pu and jhead.size() == 1 and jhead[0].get_theme_font("font").base_font.resource_path == main.menus.FRAUNCES \
-		and jpage.find_child("Progress", true, false).text.ends_with(" / 11") and jpage.find_child("SpotsProgress", true, false).text.ends_with(" / 8")
+		and jpage.find_child("Progress", true, false).text.ends_with(" / %d" % load("res://world/wildlife.gd").SPECIES.size()) and jpage.find_child("SpotsProgress", true, false).text.ends_with(" / 8")
 	ex.open_page("Journal")  # the button again closes it
 	if elinks.size() == 2: elinks[1].pressed.emit()
 	var ppage: Control = ex.page if elinks.size() == 2 else null

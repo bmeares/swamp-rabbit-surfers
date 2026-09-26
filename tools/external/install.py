@@ -20,6 +20,9 @@ def glb(p, q):
 for f in sorted(src.glob(ext + '*')):
     if f.suffix == '.import' or not (f.stem == ext or f.stem.startswith(ext + '_')):
         continue
+    tok = f.stem[len(ext) + 1:].split('_')[0] if f.stem != ext else ''
+    if tok and tok != 'lod1' and (src / (ext + '_' + tok + '.glb')).exists():
+        continue  # a longer sibling id's file (usn_bush vs usn_bush_large)
     q = dst / f.name.replace(ext, ours, 1)
     if f.suffix == '.glb': glb(f, q)
     elif f.name.endswith('_impostor.json'):

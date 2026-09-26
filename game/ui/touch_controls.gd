@@ -46,7 +46,8 @@ func _init():
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for b in [["use", "use", "tap", 44.0], ["jump", "jump", "jump", 36.0], ["sprint", "sprint", "sprint", 36.0],
-			["mode", "cycle_mode", "wheels", 29.0], ["map", "map", "map", 25.0], ["photo", "photo", "photo", 25.0], ["pause", "pause", "pause", 25.0]]:
+			["mode", "cycle_mode", "wheels", 29.0], ["map", "map", "map", 25.0], ["photo", "photo", "photo", 25.0], ["pause", "pause", "pause", 25.0],
+			["bell", "bell", "bell", 29.0]]:  # world-content round: the bell, shown only on wheels (main.ring_bell_action)
 		buttons.append({"name": b[0], "action": b[1], "icon": b[2], "r": b[3], "c": Vector2.ZERO, "touch": -1, "t": 0.0})
 
 func _ready():
@@ -80,15 +81,25 @@ func _layout():
 	button("jump").c = use + Vector2(-104.0, 14.0)
 	button("sprint").c = use + Vector2(-82.0, -84.0)
 	button("mode").c = use + Vector2(4.0, -106.0)
+	button("bell").c = use + Vector2(-178.0, -34.0)
 	# top-right chips: map, photo, pause (pause in the corner)
 	button("pause").c = Vector2(r - 26.0, t + 26.0)
 	button("photo").c = Vector2(r - 26.0 - 62.0, t + 26.0)
 	button("map").c = Vector2(r - 26.0 - 124.0, t + 26.0)
 	queue_redraw()
 
+# The bell button is up only while the local rider is on wheels (bike, ebike, trishaw, skates).
+const WHEELS := ["bike", "ebike", "trishaw", "skates"]
+func _shown(b: Dictionary) -> bool:
+	if b.name != "bell":
+		return true
+	var m := get_node_or_null("/root/Main")
+	var p: Node = m.me() if m and m.has_method("me") else null
+	return p != null and p.get("mode") in WHEELS
+
 func _hit(p: Vector2) -> Dictionary:
 	for b in buttons:
-		if p.distance_to(b.c) <= b.r + 12.0:  # a forgiving thumb margin
+		if _shown(b) and p.distance_to(b.c) <= b.r + 12.0:  # a forgiving thumb margin
 			return b
 	return {}
 
@@ -102,6 +113,11 @@ func _unhandled_input(e: InputEvent):
 				b.touch = e.index
 				b.t = 0.0
 				Input.action_press(b.action)
+				if b.name == "bell":  # Audio's bell + the Crowd making way (the action alone reaches only player.gd)
+					var m := get_node_or_null("/root/Main")
+					if m and m.has_method("ring_bell_action"):
+						Input.action_release("bell")
+						m.ring_bell_action()
 			elif e.position.x < get_viewport_rect().size.x * 0.42 and e.position.y > get_viewport_rect().size.y * 0.3 and stick_touch < 0:
 				stick_touch = e.index
 				stick_c = e.position if e.position.distance_to(stick_home) > STICK_R * 0.5 else stick_home
@@ -167,9 +183,14 @@ func _notification(what):
 		_release_all()  # a release that lands while hidden / paused would never reach us
 		queue_redraw()
 
+var _bell_up := false
 func _process(dt):
 	for b in buttons:
 		b.t += dt
+	var bu := _shown(button("bell"))
+	if bu != _bell_up:  # on / off wheels: the bell button appears / goes
+		_bell_up = bu
+		queue_redraw()
 	if stick_touch >= 0 or buttons.any(func(b): return b.touch >= 0):
 		queue_redraw()
 
@@ -202,6 +223,8 @@ func _draw():
 	draw_circle(kc, KNOB_R, Color(TEXT, 0.78 if active else 0.5))
 	draw_arc(kc, KNOB_R, 0, TAU, 40, Color(ACCENT, 1.0) if active else Color(ACCENT, 0.6), 2.0, true)
 	for b in buttons:
+		if not _shown(b):
+			continue
 		var held: bool = b.touch >= 0
 		_disc(b.c, b.r, held)
 		icon(self, b.icon, b.c, b.r * 0.5, Color(INK, 0.95) if held else Color(TEXT, 0.92))
@@ -245,6 +268,12 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 				Vector2(body.position.x + s * 1.08, body.position.y - s * 0.28), Vector2(body.position.x + s * 1.25, body.position.y), Vector2(body.end.x, body.position.y),
 				body.end, Vector2(body.position.x, body.end.y), body.position]), col, w, true)
 			ci.draw_arc(c + Vector2(0, s * 0.12), s * 0.36, 0, TAU, 20, col, w, true)
+		"bell":  # a bicycle bell: dome, rim and a small striker
+			ci.draw_arc(c + Vector2(0, s * 0.2), s * 0.62, PI, TAU, 20, col, w * 1.3, true)
+			ci.draw_line(c + Vector2(-s * 0.78, s * 0.22), c + Vector2(s * 0.78, s * 0.22), col, w * 1.3, true)
+			ci.draw_circle(c + Vector2(0, -s * 0.55), s * 0.12, col)
+			ci.draw_line(c + Vector2(0, s * 0.22), c + Vector2(0, s * 0.62), col, w, true)
+			ci.draw_arc(c + Vector2(s * 0.55, -s * 0.2), s * 0.5, -PI * 0.25, PI * 0.15, 8, Color(col, col.a * 0.6), w, true)
 		"pause":
 			ci.draw_line(c + Vector2(-s * 0.3, -s * 0.55), c + Vector2(-s * 0.3, s * 0.55), col, s * 0.3, true)
 			ci.draw_line(c + Vector2(s * 0.3, -s * 0.55), c + Vector2(s * 0.3, s * 0.55), col, s * 0.3, true)

@@ -151,7 +151,7 @@ func begin(new_game: bool):
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if new_game:
-		save = {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": save.get("outfit", "casual")}
+		save = {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": save.get("outfit", "casual"), "free_play": free_play()}
 		if FileAccess.file_exists(SAVE):  # the wardrobe's look (docs/CHECKPOINT-wardrobe.md) carries over like the outfit
 			var old = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 			if old is Dictionary and old.get("appearance") is Dictionary:
@@ -224,6 +224,7 @@ func _start():
 	var t := Time.get_ticks_msec()
 	var world: Node3D = load("res://world/world_builder.gd").new()
 	world.name = "World"
+	world.world_json = wj  # one parse of world.json (the builder only reads it)
 	world.server = dedicated
 	add_child(world)
 	_ground_points(world.terrain)
@@ -278,11 +279,12 @@ func _ground_points(t: Node3D):
 			a[i].y = t.height(a[i].x, a[i].z)
 	passenger.y = t.height(passenger.x, passenger.z)
 
-# Terrain, or a deck / the Springer St embankment over it (world_builder.deck_y); under: a trail walker, who goes
+# Terrain (the falls glb's surface in its footprint), or a deck / the Springer St embankment over it, plus the ribbon drawn
+# there (world_builder.ground_y: trail, street, walk); under: a trail walker, who goes
 # through the Springer St tunnel instead of over the road embankment above it.
-func ground(xz: Vector2, under := false) -> Vector3:
+func ground(xz: Vector2, under := false, lift := true) -> Vector3:  # lift false: the terrain / deck under the ribbon (crowd, cars add their own)
 	var w := get_node_or_null("World")
-	return Vector3(xz.x, maxf(w.terrain.height(xz.x, xz.y), w.deck_y(xz, under)) if w else 0.0, xz.y)
+	return Vector3(xz.x, w.ground_y(xz, under, lift) if w else 0.0, xz.y)  # world-content round: the top of the drawn surface
 
 # KGMU: planes park on the apron nearest the airport landmark (else 120 m east of it), nose along the runway.
 func _planes(world: Node3D):
@@ -326,7 +328,7 @@ func _plane_use(p: Node3D) -> bool:
 		return true
 	for pl in planes:
 		if pl.visible and _flat(pl.global_position, p.global_position) < PLANE_RADIUS:
-			if "plane" not in save.owned and not OS.is_debug_build():  # ponytail: debug builds fly without the licence
+			if "plane" not in save.owned and not OS.is_debug_build() and not free_play():  # ponytail: debug builds fly without the licence
 				msg = "You need a pilot licence (quest from Lena at KGMU)."
 				return true
 			pl.visible = false
@@ -382,6 +384,8 @@ func _join(ip: String):
 func _spawn_player(id) -> Node:
 	var p: CharacterBody3D = PLAYER.new()
 	p.name = str(id)
+	if str(id) == str(multiplayer.get_unique_id()):
+		p.free_play = free_play()
 	p.position = ground(Vector2(lm.unity_park.x + 8 + (int(id) % 7) * 2, lm.unity_park.z)) + Vector3.UP
 	p.crashed.connect(_on_crash)
 	return p
@@ -454,8 +458,37 @@ func set_save(s: Dictionary, text: String):
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
 	f.store_string(JSON.stringify(save))
 	if me():
-		me().allowed = ["walk"] + save.owned
+		_apply_play(me())
 		me().outfit = save.get("outfit", "casual")
+
+# Free play / creative mode (world-content round, Bennett: "an exploration / creative mode vs the minigame mode"): Settings
+# toggle, mirrored in user://settings.json ("free_play") and the save ("free_play"): every vehicle (bike, ebike, skates,
+# trishaw, jetpack; the plane at KGMU without the licence) and every wardrobe look, sprint without tiring.
+const FREE_MODES := ["walk", "bike", "ebike", "skates", "trishaw", "jetpack"]
+func free_play() -> bool:
+	if save.has("free_play"):
+		return bool(save.free_play)
+	var st = JSON.parse_string(FileAccess.get_file_as_string(PLAYER.SETTINGS)) if FileAccess.file_exists(PLAYER.SETTINGS) else null
+	return st is Dictionary and bool(st.get("free_play", false))
+
+func set_free_play(on: bool):
+	save.free_play = on
+	if econ.has(multiplayer.get_unique_id()):
+		econ[multiplayer.get_unique_id()].free_play = on
+	var st = JSON.parse_string(FileAccess.get_file_as_string(PLAYER.SETTINGS)) if FileAccess.file_exists(PLAYER.SETTINGS) else {}
+	if not st is Dictionary:
+		st = {}
+	st.free_play = on
+	FileAccess.open(PLAYER.SETTINGS, FileAccess.WRITE).store_string(JSON.stringify(st))
+	FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(save))
+	if me():
+		_apply_play(me())
+	msg = "Free play: every vehicle and look unlocked." if on else "Free play off: vehicles as earned."
+
+func _apply_play(p: Node):
+	var fp := free_play()
+	p.free_play = fp
+	p.allowed = FREE_MODES.duplicate() if fp else ["walk"] + save.get("owned", [])
 
 # Cafe points: the v2 glb's `counter` / `entrance` empties when placed, else v1's local offsets.
 func counter() -> Vector3:
@@ -756,7 +789,9 @@ func fast_travel(hub: int):
 	elif not near_travel_point(p.global_position):
 		note.rpc_id(id, "Fast travel from a trail sign or landmark.")
 	else:
-		teleport.rpc_id(id, hubs()[hub][1])
+		var hp: Vector3 = hubs()[hub][1]
+		var sp: Vector2 = get_node("World").safe_spawn(Vector2(hp.x, hp.z)) if get_node("World").has_method("safe_spawn") else Vector2(hp.x, hp.z)
+		teleport.rpc_id(id, Vector3(sp.x, hp.y, sp.y))
 		note.rpc_id(id, "Welcome to %s" % hubs()[hub][0])
 
 @rpc("authority", "call_local", "reliable")
@@ -778,8 +813,9 @@ func map_travel(xz: Vector2):
 	elif get_node("World").elevators.any(func(e): return Vector2(e[1].x, e[1].z).distance_to(xz) < 0.5):  # the Honor Tower top pin
 		teleport.rpc_id(id, get_node("World").elevators.filter(func(e): return Vector2(e[1].x, e[1].z).distance_to(xz) < 0.5)[0][1] + Vector3.UP * 0.2, true)
 		note.rpc_id(id, "Honor Tower, observation deck")
-	else:
-		teleport.rpc_id(id, Vector3(xz.x, 0, xz.y))
+	else:  # world-content round: a business or any point inside a building lands outside its street door (never trapped)
+		var at: Vector2 = get_node("World").safe_spawn(xz) if get_node("World").has_method("safe_spawn") else xz
+		teleport.rpc_id(id, Vector3(at.x, 0, at.y))
 		note.rpc_id(id, "Fast travel: %d, %d" % [xz.x, xz.y])
 
 func _travel_menu():
@@ -788,6 +824,17 @@ func _travel_menu():
 		travel.get_child(0).grab_focus()
 
 # --- debug free-fly camera (F1, debug builds) ----------------------------------------------
+
+# The bell (player.gd on the `bell` action): Audio rings it, Crowd makes way. Also from the context-sensitive Use (gamepad
+# X shares Use and the bell: nothing usable -> bell) and the touch bell button (ui/touch_controls.gd).
+func ring_bell_action():
+	var p := me()
+	var au := get_node_or_null("/root/Audio")
+	if p == null or au == null or not au.has_method("ring_bell") or not au.ring_bell(p):
+		return
+	var cr := get_node_or_null("/root/Crowd")
+	if cr and cr.has_method("bell_heard") and cr.get("player") != null:
+		cr.bell_heard()
 
 func _unhandled_input(e):
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F2 and OS.is_debug_build() and content:
@@ -986,6 +1033,8 @@ func _process(_dt: float):
 			use_action.rpc_id(1)
 		elif near_travel_point(p.global_position):
 			_travel_menu()
+		elif p.mode in ["bike", "ebike", "skates", "trishaw"]:  # nothing to use on wheels: gamepad X / F rings the bell
+			ring_bell_action()
 		elif content:
 			content.tree_use(p)
 	if p and near_statue(p.global_position) != "" and "photo:" + near_statue(p.global_position) not in save.get("found", []):
@@ -1000,7 +1049,7 @@ func _process(_dt: float):
 		extra = "\nF: fly the plane"
 	if p and p.mode == "plane":
 		extra += "\nPlane: %d km/h  throttle %d%%  alt %d m  gear %s" % [p.speed * 3.6, p.thr * 100, p.global_position.y - ground(Vector2(p.global_position.x, p.global_position.z)).y, "down" if p.gear_down else "up"]
-	bars.stamina.visible = p != null and p.mode == "walk"
+	bars.stamina.visible = p != null and p.mode in PLAYER.SPRINT_MODES
 	bars.fuel.visible = p != null and p.mode == "jetpack"
 	if p:
 		bars.stamina.value = p.stamina

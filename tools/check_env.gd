@@ -61,6 +61,11 @@ func _initialize():
 		print("%-6s %-12s sdfgi=%s ssr=%s volfog=%s ssao=%s glow=%s dof=%s lod_px=%.0f" % [c[0], c[1], heavy[0], heavy[1], heavy[2], e.ssao_enabled, e.glow_enabled, env.world_env.camera_attributes.dof_blur_far_enabled, env.lod_px])
 		bad += int((c[0] == "Low" or c[1] == "mobile") != (heavy == [false, false, false]))
 		bad += int(env.lod_px != (8.0 if c[0] == "Low" or c[1] == "mobile" else {"High": 4.0, "Ultra": 2.0}[c[0]]))
+	# world-content round: desktop Low / High on the Mobile renderer (project default), Ultra on Forward+
+	var rmap := {"Low": env.renderer_of("Low"), "High": env.renderer_of("High"), "Ultra": env.renderer_of("Ultra")}
+	var pdef: String = ProjectSettings.get_setting("rendering/renderer/rendering_method", "")
+	print("renderers by tier %s, project default %s" % [rmap, pdef])
+	bad += int(rmap != {"Low": "mobile", "High": "mobile", "Ultra": "forward_plus"} or pdef != "mobile")
 	var old := FileAccess.get_file_as_string(env.SETTINGS) if FileAccess.file_exists(env.SETTINGS) else ""
 	env.save_quality("Low")
 	var back: String = env.load_quality()

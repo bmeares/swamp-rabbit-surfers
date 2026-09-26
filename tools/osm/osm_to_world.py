@@ -277,6 +277,7 @@ def heightmap(src=ELEV, lms=(), world=None):
     if world is not None and not meta.get("synthetic"):
         print("landmark pads", landmark_pads(rel, meta, lms))
         print("river carve", river_carve(rel, meta, world, lms))
+        print("railbed", railbed_grade(rel, meta, world, lms))
     rel = rel.astype("<f2")
     out = dict(meta, ground_m=round(ground, 3), rel_min=float(rel.min()), rel_max=float(rel.max()), rows=m.shape[0], cols=m.shape[1],
                top_left_x_m=meta.get("top_left_x_m", meta.get("offset_x_m", 0.0)), top_left_z_m=meta.get("top_left_z_m", meta.get("offset_z_m", 0.0)),
@@ -511,11 +512,7 @@ def places(world):
     out.update(neighborhoods(world, data["profiles"]))
     out["parks"] = parks(data["parks"])
     park_entries(out["parks"], world)
-    tc = feats("trail_counters")
-    if tc:  # real counter sites (tools/bwg); else world_builder spaces six along the SRT
-        out["trail_counters"] = [{"name": f["properties"]["name"], "xz": xz(f["properties"]["lat"], f["properties"]["lon"]),
-                                  "heading": f["properties"].get("heading") or 0.0, "daily_avg": f["properties"].get("daily_avg"),
-                                  "install_date": f["properties"].get("install_date", "")} for f in tc]
+    # trail counters: removed from the game everywhere (Bennett, world-content round); data/geo keeps the export
     json.dump(out, open(os.path.join(os.path.dirname(OUT), "places.json"), "w"), separators=(",", ":"))
     write_world(world)  # buildings / roads now carry "nb", churches flagged
     return {k: len(v) for k, v in out.items()}
@@ -617,6 +614,18 @@ def neighborhoods(world, profiles):
                 i = int(tree.query_nearest(Point(*pl["c"]))[0])
             pl["key"] = polys[i]["key"]
     # churches
+    park_geo = [Polygon(p) for p in world.get("parks", []) if len(p) >= 3]
+    park_geo = [g if g.is_valid else g.buffer(0) for g in park_geo]
+    ptree = STRtree(park_geo)
+    lm_pts = [Point(l["x"], l["z"]) for l in json.load(open(os.path.join(os.path.dirname(OUT), "landmarks.json"))) if "x" in l]
+    ltree = STRtree(lm_pts)
+
+    def no_church(pts):
+        g = Polygon(pts)
+        g = g if g.is_valid else g.buffer(0)
+        if any(park_geo[k].intersection(g).area > 0.3 * g.area for k in ptree.query(g)):
+            return True
+        return len(ltree.query(g.buffer(40.0))) > 0
     area = lambda pts: abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))) / 2
     by_nb = {}
     for i, b in enumerate(world["buildings"]):
@@ -630,8 +639,11 @@ def neighborhoods(world, profiles):
         osm = sorted((i for i in idx if world["buildings"][i].get("type") in ("church", "chapel", "cathedral")), key=lambda i: -area(world["buildings"][i]["pts"]))
         pick = osm[:max(want, 1)] if osm else []
         if not pick and want:
-            corner = [i for i in idx if 250 <= area(world["buildings"][i]["pts"]) <= 3000 and
-                      len(rtree.query(Point(*cent(world["buildings"][i]["pts"])).buffer(30.0))) >= 2]
+            # world-content round: never a park building (Unity Park's The Commons warehouse was one) or a lot holding /
+            # beside a landmark; a church-sized lot (<= 1500 m2, the 3000 m2 warehouses were picked first)
+            corner = [i for i in idx if 250 <= area(world["buildings"][i]["pts"]) <= 1500 and
+                      len(rtree.query(Point(*cent(world["buildings"][i]["pts"])).buffer(30.0))) >= 2 and
+                      not no_church(world["buildings"][i]["pts"])]
             pick = sorted(corner, key=lambda i: -area(world["buildings"][i]["pts"]))[:want]
         for i in pick:
             world["buildings"][i]["church"] = True
@@ -1130,6 +1142,36 @@ def river_carve(rel, meta, world, lms):
     for cx, cz, r0 in crossings:
         d = np.hypot(X - cx, Z - cz)
         keep = np.maximum(keep, 1.0 - _smoothstep(r0, r0 + 25.0, d))
+    # world-content round (the title vista: a Greenlink bus in the river under the Liberty Bridge, the trail diving into
+    # the gorge): every road and trail line running near the river keeps its ground outside the water itself (the
+    # carve never cuts under a street or the trail; a trail crossing the water is a bridge over the carved channel)
+    corr = []
+    for r in world["roads"]:
+        if len(r["pts"]) >= 2 and r["class"] in ROAD_HALF:
+            corr.append((LineString(r["pts"]), ROAD_HALF[r["class"]] * 0.5 + 2.0))
+    for l in world.get("trail", []):
+        if len(l) >= 2:
+            corr.append((LineString(l), 2.0 + 3.0))
+    zone = rl.buffer(80.0)
+    ctree = STRtree([c[0] for c in corr])
+    xs_all, zs_all = X.ravel(), Z.ravel()
+    outside = (dout > 0.5).ravel()
+    if falls is not None:  # round the falls the glb's gorge meets the carve as before (its own paths; the city's S Main deck)
+        LXf = (X - falls["x"]) * math.cos(-math.radians(falls["heading_deg"])) - (Z - falls["z"]) * math.sin(-math.radians(falls["heading_deg"]))
+        LZf = (X - falls["x"]) * math.sin(-math.radians(falls["heading_deg"])) + (Z - falls["z"]) * math.cos(-math.radians(falls["heading_deg"]))
+        outside &= ~((np.abs(LXf) <= FALLS_HALF_M[0] + 60) & (np.abs(LZf) <= FALLS_HALF_M[1] + 60)).ravel()
+    for k in ctree.query(zone):
+        ln, half = corr[k]
+        b0 = ln.intersection(zone).bounds if ln.intersects(zone) else None
+        if b0 is None or len(b0) < 4:
+            continue
+        m = (xs_all > b0[0] - half - 12) & (xs_all < b0[2] + half + 12) & (zs_all > b0[1] - half - 12) & (zs_all < b0[3] + half + 12) & outside
+        if not m.any():
+            continue
+        d = shapely.distance(ln, shapely.points(xs_all[m], zs_all[m]))
+        kv = keep.ravel()
+        kv[m] = np.maximum(kv[m], 1.0 - _smoothstep(half, half + 10.0, d))
+        keep = kv.reshape(keep.shape)
     active = dc * px < 60.0
     kk = 1.2  # m: smooth-min radius (polynomial smin)
     hh = np.clip(0.5 + 0.5 * (target - sub) / kk, 0.0, 1.0)
@@ -1142,6 +1184,160 @@ def river_carve(rel, meta, world, lms):
     rel[j0:j1, i0:i1] = new
     return {"lines": len(lines), "seeds": len(seeds), "crossings_kept": len(crossings), "max_cut_m": round(float(cut.max()), 2),
             "carved_px": int((cut > 0.05).sum()), "falls_model_y": round(model_y, 3)}
+
+
+# SRT railbed (Bennett: "the SRT is a railbed and rides flat except the incline approaching Willard St from the north and
+# the Paperclip switchbacks"). Per chained trail line (>= 200 m, not the Springer tunnel connector): the natural profile
+# every 2 m, low-passed over RAIL_LP m, then the grade-limited profile nearest to it (the midpoint of the lowest
+# RAIL_GRADE-Lipschitz majorant and the highest minorant: every stretch at most RAIL_GRADE), pinned to the natural ground
+# where a street crosses (the road stays level) and faded back to the natural ground in the RAIL_EXCEPT zones. The
+# terrain corridor then gets cut / filled to that bed: flat over the trail + shoulders (RAIL_FLAT m from the centre
+# line), banked at RAIL_BANK beyond; never inside the river's water, the falls footprint or the tunnel cut.
+RAIL_GRADE = 0.03
+RAIL_LP = 60.0
+RAIL_FLAT = 2.0 + 3.0
+RAIL_BANK = 0.6
+RAIL_EXCEPT = [((-1383.0, -1017.0), 420.0, "Willard St approach from the north", "north"),  # the incline to Willard St
+               ((1680.0, -625.0), 280.0, "the Paperclip switchbacks", "")]
+
+
+def rail_except_w(x, z):
+    """0 inside an exception zone (natural ground), 1 well outside it."""
+    w_ = 1.0
+    for (cx, cz), r, _, side in RAIL_EXCEPT:
+        d = math.hypot(x - cx, z - cz)
+        if side == "north" and z > cz + 20.0:
+            continue
+        w_ = min(w_, _smoothstep(r, r + 80.0, d))
+    return w_
+
+
+def railbed_grade(rel, meta, world, lms):
+    import numpy as np
+    import shapely
+    from shapely import LineString, Point, STRtree, unary_union
+    tlx, tlz, px = meta.get("top_left_x_m", 0.0), meta.get("top_left_z_m", 0.0), meta["px_m"]
+    H, W = rel.shape
+    h = _bilinear(rel, meta)
+    conn = set(world.get("connectors", []))
+    lines = [l for l in chain([l for i, l in enumerate(world.get("trail", [])) if i not in conn]) if len(l) >= 2]
+    falls = next((l for l in lms if l["id"] == "falls_park" and "x" in l), None)
+    f_w, f_l = _falls_frame(falls) if falls else (None, None)
+    tun = next((l for l in lms if l["id"] == "springer_street_tunnel"), None)
+    t_w, t_l = _tunnel_frame(tun) if tun else (None, None)
+    roads = [LineString(r["pts"]) for r in world["roads"] if len(r["pts"]) >= 2 and r["class"] in ROAD_HALF]
+    rtree = STRtree(roads)
+    rivers = [LineString(l) for l in chain(world.get("river", [])) if len(l) >= 2]
+    areas, _ = water_geoms(world)
+    wet = unary_union([r.buffer(RIVER_HALF + 3.0) for r in rivers] + [a.buffer(3.0) for a in areas])
+    shapely.prepare(wet)
+    beds = []  # (LineString, s samples, dev samples)
+    stats = {"lines": 0, "km": 0.0, "max_dev_m": 0.0}
+    for l in lines:
+        L = LineString(l)
+        if L.length < 200.0:
+            continue
+        n = int(L.length / 2.0) + 1
+        ds = L.length / (n - 1)
+        P = [L.interpolate(i * ds) for i in range(n)]
+        hs = np.array([h(p.x, p.y) for p in P])
+        k = int(RAIL_LP / 2.0 / ds)
+        lp = np.convolve(np.pad(hs, k, mode="edge"), np.ones(2 * k + 1) / (2 * k + 1), mode="valid")
+        pins = np.zeros(n, bool)
+        for ri in rtree.query(L.buffer(1.0)):
+            x = roads[ri].intersection(L)
+            for q in (x.geoms if hasattr(x, "geoms") else [x]):
+                if q.geom_type == "Point":
+                    s0 = L.project(q)
+                    pins[max(0, int((s0 - 6.0) / ds)):min(n, int((s0 + 6.0) / ds) + 1)] = True
+        # no bed inside the water (trail bridges span it), the falls footprint (the glb's own paths) or the tunnel cut: pins
+        forced = np.array([wet.contains(Point(p.x, p.y)) or (falls and abs(f_l(p.x, p.y)[0]) < FALLS_HALF_M[0] + 10 and abs(f_l(p.x, p.y)[1]) < FALLS_HALF_M[1] + 10)
+                           or (tun and abs(t_l(p.x, p.y)[0]) < TUNNEL_HALF[0] + 6 and abs(t_l(p.x, p.y)[1]) < TUNNEL_HALF[1] + 10) for p in P])
+        pins |= forced
+        pins[:4] = True  # chain ends (junctions with other chains, spurs): the natural ground, so the beds meet
+        pins[-4:] = True
+        ex = np.array([rail_except_w(p.x, p.y) for p in P])
+        y = lp.copy()
+        for _ in range(12):  # Lipschitz midpoint, then the pins back on the natural ground
+            A, B = y.copy(), y.copy()
+            for i in range(1, n):
+                A[i] = max(A[i], A[i - 1] - RAIL_GRADE * ds); B[i] = min(B[i], B[i - 1] + RAIL_GRADE * ds)
+            for i in range(n - 2, -1, -1):
+                A[i] = max(A[i], A[i + 1] - RAIL_GRADE * ds); B[i] = min(B[i], B[i + 1] + RAIL_GRADE * ds)
+            y = (A + B) / 2.0
+            y = np.where(pins, hs, y)
+        # the band every pin allows (a street crossing at its natural height, the grade cap from it): clipping the
+        # Lipschitz midpoint into it keeps both the cap and the pins, unless two pins are too steep for each other
+        S = np.arange(n) * ds
+        pi_ = np.flatnonzero(pins)
+        if len(pi_):
+            lo = np.max(hs[pi_][None, :] - RAIL_GRADE * np.abs(S[:, None] - S[pi_][None, :]), axis=1)
+            hi = np.min(hs[pi_][None, :] + RAIL_GRADE * np.abs(S[:, None] - S[pi_][None, :]), axis=1)
+            A, B = y.copy(), y.copy()
+            for i in range(1, n):
+                A[i] = max(A[i], A[i - 1] - RAIL_GRADE * ds); B[i] = min(B[i], B[i - 1] + RAIL_GRADE * ds)
+            for i in range(n - 2, -1, -1):
+                A[i] = max(A[i], A[i + 1] - RAIL_GRADE * ds); B[i] = min(B[i], B[i + 1] + RAIL_GRADE * ds)
+            mid = (A + B) / 2.0
+            y = np.where(lo <= hi, np.clip(mid, np.minimum(lo, hi), np.maximum(lo, hi)), y)
+        y = hs + (y - hs) * ex
+        dev = y - hs
+        # no bed inside the water (trail bridges span it), the falls footprint (the glb's own paths) or the tunnel cut
+        dev[forced] = 0.0  # pinned above (the bed meets the natural ground there within the grade)
+        beds.append((L, np.arange(n) * ds, dev))
+        stats["lines"] += 1
+        stats["km"] += L.length / 1000.0
+        stats["max_dev_m"] = max(stats["max_dev_m"], float(np.abs(dev).max()))
+    # the corridor: nearest bed wins; flat to RAIL_FLAT, banked beyond (width = |dev| / RAIL_BANK)
+    reach = RAIL_FLAT + 8.0 / RAIL_BANK + 2.0
+    best_d = np.full(rel.shape, np.inf, np.float32)
+    best_v = np.zeros(rel.shape, np.float32)
+    for L, s_, dev in beds:
+        if np.abs(dev).max() < 0.05:
+            continue
+        b = L.bounds
+        i0, i1 = max(0, int((b[0] - reach - tlx) / px)), min(W - 1, int((b[2] + reach - tlx) / px) + 1)
+        j0, j1 = max(0, int((b[1] - reach - tlz) / px)), min(H - 1, int((b[3] + reach - tlz) / px) + 1)
+        J, I = np.mgrid[j0:j1 + 1, i0:i1 + 1]
+        X, Z = tlx + I * px, tlz + J * px
+        pts = shapely.points(X.ravel(), Z.ravel())
+        d = shapely.distance(L, pts).reshape(X.shape)
+        m = d < reach
+        if not m.any():
+            continue
+        sl = shapely.line_locate_point(L, pts[m.ravel()])
+        dv = np.interp(sl, s_, dev)
+        wband = np.maximum(np.abs(dv) / RAIL_BANK, 2.0)
+        f = 1.0 - _smoothstep(0.0, 1.0, np.clip((d[m] - RAIL_FLAT) / wband, 0.0, 1.0))
+        val = dv * f
+        sub_d = best_d[j0:j1 + 1, i0:i1 + 1]
+        sub_v = best_v[j0:j1 + 1, i0:i1 + 1]
+        cur = sub_d[m]
+        take = d[m] < cur
+        vv = sub_v[m]
+        vv[take] = val[take]
+        cur[take] = d[m][take]
+        sub_v[m] = vv
+        sub_d[m] = cur
+    # never inside the water, the falls footprint or the tunnel (their own ground)
+    J, I = np.nonzero(np.abs(best_v) > 0.01)
+    X, Z = tlx + I * px, tlz + J * px
+    ok = ~shapely.contains_xy(wet, X, Z)
+    if falls:
+        LX, LZ = f_l(X, Z)
+        ok &= ~((np.abs(LX) < FALLS_HALF_M[0] + 8) & (np.abs(LZ) < FALLS_HALF_M[1] + 8))
+    if tun:
+        TX, TZ = t_l(X, Z)
+        ok &= ~((np.abs(TX) < TUNNEL_HALF[0] + 2) & (np.abs(TZ) < TUNNEL_HALF[1] + 4))
+    rel[J[ok], I[ok]] += best_v[J[ok], I[ok]]
+    stats["px"] = int(ok.sum())
+    stats["km"] = round(stats["km"], 1)
+    stats["max_dev_m"] = round(stats["max_dev_m"], 2)
+    json.dump({"grade": RAIL_GRADE, "lp_m": RAIL_LP, "flat_m": RAIL_FLAT, "bank": RAIL_BANK,
+               "except": [{"c": list(c), "r": r, "name": nm, "side": sd} for c, r, nm, sd in RAIL_EXCEPT],
+               "lines": [[[round(x, 1), round(z, 1)] for x, z in L.coords] for L, _, _ in beds]},
+              open(os.path.join(os.path.dirname(OUT), "railbed.json"), "w"), indent=1)
+    return stats
 
 
 ROAD_HALF = {"motorway": 12.0, "trunk": 10.0, "primary": 8.0, "secondary": 7.0, "tertiary": 6.0, "unclassified": 4.0,

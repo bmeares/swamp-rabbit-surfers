@@ -154,4 +154,42 @@ func _initialize():
 			ap.get_animation_list() if ap else [], "" if errs.is_empty() else " missing: " + ", ".join(errs)])
 		fails += int(not errs.is_empty())
 		root.free()
+	# downtown (docs/CHECKPOINT-downtown.md): every catalog building loads with LOD0 (one mesh, COLOR + UV2, the
+	# -colonly hull) and LOD1, triangle counts as catalogued, the tile LOD1s load, totals within the budgets
+	var dcp := "res://assets/v2/downtown/downtown_catalog.json"
+	var dc = JSON.parse_string(FileAccess.get_file_as_string(dcp)) if FileAccess.file_exists(dcp) else null
+	if not dc is Dictionary or dc.get("buildings", []).is_empty():
+		print("FAIL v2/downtown/downtown_catalog.json: not loadable"); fails += 1
+	else:
+		var dbad := 0
+		var t0 := 0
+		var t1 := 0
+		for b in dc.buildings:
+			var errs: Array[String] = []
+			for lod in [0, 1]:
+				var p: String = b.path if lod == 0 else b.lod1
+				var ps: PackedScene = load(p) if ResourceLoader.exists(p) else null
+				if ps == null:
+					errs.append(p.get_file() + " not loadable"); continue
+				var r := ps.instantiate()
+				var ms := r.find_children("*", "MeshInstance3D", true, false)
+				var tris := 0
+				for m: MeshInstance3D in ms:
+					var arr := m.mesh.surface_get_arrays(0)
+					tris += arr[Mesh.ARRAY_INDEX].size() / 3
+					if arr[Mesh.ARRAY_COLOR] == null or arr[Mesh.ARRAY_TEX_UV2] == null: errs.append(p.get_file() + " no COLOR/UV2")
+				if ms.size() != 1: errs.append("%s %d meshes" % [p.get_file(), ms.size()])
+				if tris != int(b.tris_lod0 if lod == 0 else b.tris_lod1): errs.append("%s tris %d != catalog" % [p.get_file(), tris])
+				if lod == 0 and r.find_children("*", "CollisionShape3D", true, false).is_empty(): errs.append("no -colonly hull")
+				if lod == 0: t0 += tris
+				else: t1 += tris
+				r.free()
+			if not errs.is_empty():
+				print("FAIL v2/downtown/%s: %s" % [b.slug, ", ".join(errs)]); dbad += 1
+		for t in dc.tiles:
+			if not ResourceLoader.exists(t.path) or load(t.path) == null:
+				print("FAIL %s: not loadable" % t.path); dbad += 1
+		var ok := dbad == 0 and t0 < 1500000 and t1 < 300000
+		print("%s v2/downtown: %d buildings (LOD0 %d tris, LOD1 %d tris), %d tile LOD1s" % ["OK  " if ok else "FAIL", dc.buildings.size(), t0, t1, dc.tiles.size()])
+		fails += int(not ok)
 	quit(1 if fails else 0)

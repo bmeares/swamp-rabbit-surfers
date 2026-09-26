@@ -76,6 +76,12 @@ func setup():
 			if pnode: parts.get_or_add(pn, []).append(pnode)
 	add_child(node)
 	t = {"node": node, "route": {"id": "Trolley", "name": "Downtown Loop", "stops": []}, "pause": 0.0, "s": 0.0, "next": 0, "v": V, "xz": GEO.at(line, 0.0), "rang": false}
+	# on its route from the start: tick() waits for a player, and the title vista showed it parked at the origin
+	# (under the Liberty Bridge, in the Reedy)
+	var f0 := GEO.tangent(line, 0.0)
+	t.xz = GEO.at(line, 0.0) + GEO.right(f0) * LANE
+	node.position = _pos()
+	node.rotation.y = GEO.yaw(f0)
 
 func tick(dt: float, ppos: Vector2):
 	if line.is_empty():
@@ -152,7 +158,7 @@ func riding_me() -> bool:
 	return crowd.main.get("content") != null and crowd.main.content.riding is Dictionary and crowd.main.content.riding.get("node") == t.node
 
 func _pos() -> Vector3:
-	return Vector3(t.xz.x, crowd.main.ground(t.xz).y + 0.15, t.xz.y)
+	return Vector3(t.xz.x, crowd.main.ground(t.xz).y, t.xz.y)
 
 func _line(kind: String):
 	var ls: Array = crowd.rides.get("trolley", {}).get(kind, [])

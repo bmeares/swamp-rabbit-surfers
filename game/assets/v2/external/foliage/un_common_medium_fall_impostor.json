@@ -1,0 +1,56 @@
+{
+  "source_glb": "game/assets/v2/external/foliage/un_common_medium_fall.glb",
+  "tree_height_m": 13.600000381469727,
+  "frame_width_m": 17.49431928744261,
+  "frame_height_m": 34.98863857488522,
+  "center_height_m": 6.800000190734863,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "un_common_medium_fall_impostor.png",
+      "sha256": "4b086c18955a0951182ad80fb3a94e49a7e841540774c75cb522c824acd1ecd4"
+    },
+    "normal": {
+      "file": "un_common_medium_fall_impostor_normal.png",
+      "sha256": "56570fe1459ea62ae920a62988b069b37c6e6219838204511f32b08ad372a9b8"
+    }
+  },
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; load as linear/non-color, not sRGB.",
+  "quad_center_local": [
+    0,
+    6.800000190734863,
+    0
+  ],
+  "root_pixel_y": [
+    355.50658955205347,
+    342.1752343960295
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2 with top-left image origin",
+  "runtime": "Alpha scissor .5 (as Codex impostors)"
+}

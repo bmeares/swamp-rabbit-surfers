@@ -145,7 +145,7 @@ func foliage_estimate(w: Node3D, cam: Vector3, t: Dictionary, thr_px: float, wid
 func _on_terrain(w: Node3D, geo: Array, k: String) -> int:
 	var worst := 0.0
 	var n := 0
-	for g in geo.filter(func(g): return g is MeshInstance3D and g.name.begins_with(k + "_") and g.name.trim_prefix(k + "_").split("_").size() == 2).slice(0, 40):
+	for g in geo.filter(func(g): return is_instance_valid(g) and g is MeshInstance3D and w.kind_of(g.name) == k and g.get_parent().name.begins_with("tile_")).slice(0, 40):
 		var f: PackedVector3Array = _faces(g.mesh)
 		for v in f:
 			var d: float = v.y - (w.terrain.height(v.x, v.z) if k == "buildings" else w.surface_y(Vector2(v.x, v.z), k == "trail"))  # Springer embankment
@@ -153,6 +153,8 @@ func _on_terrain(w: Node3D, geo: Array, k: String) -> int:
 				worst = maxf(worst, 0.0 if d > 0.5 else maxf(0.0, d + 0.3))  # base verts: d in [-0.3 - slope, 0]
 			elif k == "streets":  # every street kind at its own offset (fans 4 mm under): the nearest one
 				worst = maxf(worst, STREET_UP.map(func(o): return absf(d - o)).min())
+			elif k == "trail":  # the ribbon, or a trail junction patch 2 cm over it (world-content round)
+				worst = maxf(worst, minf(absf(d - w.Y.trail), absf(d - w.Y.trail - 0.02)))
 			else:
 				worst = maxf(worst, absf(d - w.Y[k.split("_")[0]]))
 			n += 1
@@ -180,13 +182,14 @@ func _mobile(w: Node3D) -> int:
 	var e := foliage_estimate(w, lb.global_position + Vector3.UP * 1.7, w.TIERS.Low, 8.0, 1280.0, 1)
 	var geo: Array = w.find_children("*", "GeometryInstance3D", true, false)
 	var kinds := {}
-	for g in geo:
+	for g in geo.filter(func(x): return is_instance_valid(x)):
 		if g.get_parent().name.begins_with("tile_"):
-			kinds[g.name.rsplit("_", true, 2)[0]] = true
+			kinds[w.kind_of(g.name)] = true
 	var want := ["buildings", "streets", "trail", "river"]
 	print("mobile: quality %s, tiles %d, glb bridge=%s falls=%s, tile kinds present %s, foliage tris from the deck %.2fM (budget 1.5M), half-size textures %d" % [
 		w.stats.quality, w.tiles.size(), lb.get_child_count() > 0 and not lb.get_child(0) is MeshInstance3D, fp.get_child_count() > 0, want.filter(func(k): return kinds.has(k)), e[1] / 1e6, w._half.size()])
 	bad += int(w.density != 0.5 or w.tiles.is_empty() or lb.get_child_count() == 0 or fp.get_child_count() == 0 or want.any(func(k): return not kinds.has(k)) or e[1] > 1.5e6 or w._half.is_empty())
+	_trace(bad, 189)
 	return bad
 
 func _alike(w: Node3D) -> int:  # murals within 6 m of each other sharing a cell
@@ -215,7 +218,7 @@ class ProxyMain extends Node3D:
 	var terrain: Node3D
 	var p: Node3D
 	func me(): return p
-	func ground(xz: Vector2, _under := false) -> Vector3: return Vector3(xz.x, terrain.height(xz.x, xz.y), xz.y)
+	func ground(xz: Vector2, _under := false, _lift := true) -> Vector3: return Vector3(xz.x, terrain.height(xz.x, xz.y), xz.y)
 	func anchor(_id: String, _n: String, fb: Vector3) -> Vector3: return fb
 	@rpc("any_peer", "call_local", "reliable")
 	func set_save(s: Dictionary, text: String):
@@ -362,10 +365,10 @@ func _joins(w: Node3D, geo: Array) -> int:
 	var down := 0
 	var degen := 0
 	var checked := 0
-	for g in geo:
+	for g in geo.filter(func(x): return is_instance_valid(x)):
 		if not g is MeshInstance3D or not g.get_parent().name.begins_with("tile_"):
 			continue
-		var k: String = g.name.rsplit("_", true, 2)[0]
+		var k: String = w.kind_of(g.name)
 		if k in ["streets", "trail", "shoulder", "trailmark"]:
 			if k == "streets":
 				for sk in w.STREET_KINDS:
@@ -475,6 +478,7 @@ func _initialize():
 	if mobile:
 		w.force_quality = "Low"  # the mobile tier: what a phone's Mobile renderer / OS.has_feature("mobile") selects
 	root.add_child(w)  # _ready builds
+	w._bc_late_step(1e9)  # a warm build-cache load defers far journal replays past the title: the checks count them all
 	await process_frame
 	var build_ms := Time.get_ticks_msec() - t
 	# perf round: the build ends with the first ring (STREAM_NEAR) built and the rest queued for _pump; the checks
@@ -497,12 +501,13 @@ func _initialize():
 	var bad := _memory(w, "High")
 	var by_kind := {}
 	var geo: Array = w.find_children("*", "GeometryInstance3D", true, false)
-	for g in geo:
-		var kind: String = g.name.rsplit("_", true, 2)[0] if g.get_parent().name.begins_with("tile_") else "other"
+	for g in geo.filter(func(x): return is_instance_valid(x)):
+		var kind: String = w.kind_of(g.name) if g.get_parent().name.begins_with("tile_") else "other"
 		by_kind[kind] = by_kind.get(kind, 0) + tris(g)
 	for k in ["streets", "trail", "river", "water", "buildings"]:  # parks: Terrain3D lawn (tools/osm control_map)
 		print("%-18s tris=%d" % [k, by_kind.get(k, 0)])
 		bad += int(by_kind.get(k, 0) == 0)
+		_trace(bad, 505)
 	var glb: int = w.landmarks.values().filter(func(l): return l.get_child_count() and not l.get_child(0) is MeshInstance3D).size()
 	var mmis := w.find_children("*", "MultiMeshInstance3D", true, false)
 	var meshes := w.find_children("*", "MeshInstance3D", true, false)
@@ -522,9 +527,17 @@ func _initialize():
 	var t3d = w.terrain.t3d
 	var holes := [Vector3(0, 0, 0), Vector3(55, 0, 35), Vector3(-55, 0, -35)].map(func(v): return t3d.data.get_control_hole(fx * v) if t3d else false)
 	var inside := 0
-	for g in geo.filter(func(g): return g is MeshInstance3D and g.name.begins_with("buildings_")):
+	for g in geo.filter(func(g): return is_instance_valid(g) and g is MeshInstance3D and g.name.begins_with("buildings_")):
+		var anc: Node = g
+		var on_deck := false
+		while anc:
+			on_deck = on_deck or String(anc.name).begins_with("deck_")
+			anc = anc.get_parent()
+		if on_deck:
+			continue  # the city's S Main St bridge deck over the falls (world-content round), not a building
+		var gx: Transform3D = g.global_transform  # the city model's buildings: vertices relative to their node
 		for v in _faces(g.mesh):
-			var l: Vector3 = fx.affine_inverse() * v
+			var l: Vector3 = fx.affine_inverse() * (gx * v)
 			inside += int(absf(l.x) < w.FALLS_HALF.x - 1 and absf(l.z) < w.FALLS_HALF.y - 1)
 	var col: CollisionShape3D = fp.find_child("terrain", true, false).get_child(0) if fp.find_child("terrain", true, false) else null
 	var seam := []
@@ -546,6 +559,7 @@ func _initialize():
 	var fpl: int = w.anchors.get("falls_park", {}).keys().filter(func(k): return k.begins_with("path_light")).size()
 	print("falls park: path lights in the lamp pool=%d, meshes with the night emissive map=%d" % [fpl, em])
 	bad += int(fpl != 20 or em == 0)
+	_trace(bad, 548)
 	# Unity Park set (Codex): five glbs placed, no placeholder box or label, elevator ends, deck walkable, 42 jets
 	var up := ["unity_park_bridge", "unity_park_bridge_west", "unity_park_observation_tower", "unity_park_playground", "unity_park_splash_pad"]
 	var placed := up.filter(func(id): var n: Node3D = w.landmarks[id]; return n.get_child_count() > 0 and not n.get_child(0) is MeshInstance3D and n.find_children("*", "Label3D", true, false).is_empty())
@@ -557,6 +571,7 @@ func _initialize():
 	print("unity park: placed %d/5 %s; elevator base %s -> deck %s, deck ray hit=%s; jets=%d; slides=%d; Auro deck ends above terrain %s" % [placed.size(), placed, w.elevators[0][0].snappedf(0.1) if w.elevators else null,
 		vp.snappedf(0.1), not hit.is_empty(), w.jets.size(), w.slides.size(), ends])
 	bad += int(placed.size() != 5 or w.elevators.is_empty() or hit.is_empty() or w.jets.size() != 42 or w.slides.size() != 3)
+	_trace(bad, 559)
 	# round G: KGMU pieces, Fluor Field v2, Peace Center, library, museums, v2 storefronts
 	var ids := ["fluor_field", "peace_center", "hughes_main_library", "childrens_museum_upstate", "upcountry_history_museum", "greenville_county_museum_of_art", "sigal_music_museum", "swamp_rabbit_cafe"]
 	w._stream_glbs([Vector2.ZERO, w.landmarks_xz.swamp_rabbit_cafe])  # glbs stream by distance: visit the cafe (3.3 km) too
@@ -581,26 +596,30 @@ func _initialize():
 			if mods[i][0].distance_to(mods[j][0]) < 9.0:  # side by side on a block (8 m modules, 4 m narrow)
 				pairs += 1
 				clash += int(mods[i][1] == mods[j][1])
-	var signs := geo.filter(func(g): return g.name.begins_with("sfsign_") and g is MultiMeshInstance3D and g.multimesh.use_custom_data)
-	var awnings := geo.filter(func(g): return g.name.begins_with("sfawning_"))
+	var signs := geo.filter(func(g): return is_instance_valid(g) and g.name.begins_with("sfsign_") and g is MultiMeshInstance3D and g.multimesh.use_custom_data)
+	var awnings := geo.filter(func(g): return is_instance_valid(g) and g.name.begins_with("sfawning_"))
 	print("storefront signs: %d sign / %d awning MultiMeshes with per-instance cells; adjacent module pairs %d, sharing a sign cell %d; cells used %d/24" % [
 		signs.size(), awnings.size(), pairs, clash, mods.map(func(m): return m[1]).reduce(func(d, c): d[c] = true; return d, {}).size()])
 	bad += int(signs.is_empty() or awnings.is_empty() or clash > 0 or pairs == 0)
+	_trace(bad, 588)
 	bad += int(v2ok.size() != ids.size() or ffcol.size() != 3 or w.stadium_lights.size() != 4 or w.kgmu_counts.get("hangar", 0) == 0 or w.kgmu_counts.get("terminal", 0) != 1
 		or w.kgmu_counts.get("windsock", 0) != 1 or w.kgmu_counts.get("edge_lights", 0) < 20 or kg.get_child_count() > 0 or w.hangar_parking.is_empty() or ents.size() != 6 or furn != 15
 		or w.kit.keys().any(func(k): return not k.begins_with("storefront_")))
+	_trace(bad, 589)
 	# round H: heights (county feet -> m at export), houses v2, porch pool, terminal footprint, windsock, tower collider
 	print("county building heights: median %.1f m, max %.1f m (n=%d); downtown median %.1f m (n=%d)" % [ch[ch.size() / 2], ch[-1], ch.size(), dt[dt.size() / 2], dt.size()])
 	bad += int(ch[-1] > 120.0 or dt[dt.size() / 2] >= 15.0)
+	_trace(bad, 594)
 	print("houses %s; porch lights indexed %d, lit near the Unity Park houses at night %d" % [w.house_counts, w.house_porch.size(), _porch_test(w)])
 	for ws in w.find_children("kgmu_windsock_*", "Node3D", false, false):  # KGMU (5 km): visit the windsock
 		w._stream_glbs([Vector2.ZERO, Vector2(ws.position.x, ws.position.z)])
 	print("kgmu terminal on county footprint %s m2; windsocks animated %d; mill_tower colliders from catalog %s" % [w.kgmu_counts.get("terminal_footprint_m2", "none (apron edge)"), w.windsocks.size(), w.kit_bounds.get("mill_tower", []).map(func(b): return snappedf(b[1][1], 0.01))])
 	bad += int(w.house_counts.keys().filter(func(k): return k.begins_with("house_")).is_empty() or w.windsocks.is_empty() or not w.kgmu_counts.has("terminal_footprint_m2") or w.house_porch.is_empty())
+	_trace(bad, 599)
 	# round I: foam cell, lamps, street props, large hangars, landmark light empties, seasons, dogwood, leaf litter
 	var lamps := {"main_st": w.props.get("lamp_post_main_st", []).size(), "cobra": w.props.get("lamp_post_cobra", []).size(), "v1": w.props.get("lamp_post", []).size()}
-	var lod1_props := geo.filter(func(g): return g.name.begins_with("propslod1_")).size()
-	var kit_lod1 := geo.filter(func(g): return g.name.begins_with("kitlod1_")).size()
+	var lod1_props := geo.filter(func(g): return is_instance_valid(g) and g.name.begins_with("propslod1_")).size()
+	var kit_lod1 := geo.filter(func(g): return is_instance_valid(g) and g.name.begins_with("kitlod1_")).size()
 	var plates := w.find_children("*", "Label3D", false, false).filter(func(l): return not l.billboard and l.text.is_valid_int()).size()
 	print("falls foam cell vertices on the water mesh=%d; lamps %s (LOD1 prop multimeshes %d, cobra spot pool %d); kit LOD1 multimeshes %d" % [w.stats.get("falls_foam_verts", 0), lamps, lod1_props, w.cobra_pool.size(), kit_lod1])
 	print("street props: seats %d, food trucks %s, market tents %d (span %.0f m), bcycle stations %d with %d docked bikes, trail counters %d, mile plates %d; kgmu %s; landmark lights pooled %d" % [
@@ -618,11 +637,15 @@ func _initialize():
 		w.stats.species.get("dogwood", 0), w.leaf_cells, litter_fall, litter_winter])
 	var win_files := FileAccess.file_exists("res://assets/v2/foliage/%s_winter_impostor.json" % card_id)
 	bad += int(w.stats.get("falls_foam_verts", 0) == 0 or lamps.main_st == 0 or lamps.cobra == 0 or lamps.v1 != 0 or lod1_props == 0 or kit_lod1 == 0 or plates == 0)
-	bad += int(w.seats.is_empty() or w.food_trucks.size() < 3 or w.market_tents.size() != 8 or w.bcycle_docks.size() != 14 or w.counters.size() < 6 or w.kgmu_counts.get("hangar_large", 0) == 0)
+	_trace(bad, 620)
+	bad += int(w.seats.is_empty() or w.food_trucks.size() < 3 or w.market_tents.size() != 8 or w.bcycle_docks.size() != 14 or w.counters.size() != 0 or w.kgmu_counts.get("hangar_large", 0) == 0)
+	_trace(bad, 621)
 	bad += int((win_files and not winter_atlas.contains("_winter")) or swaps == 0 or w.stats.species.get("dogwood", 0) == 0 or w.leaf_cells.is_empty() or not litter_fall or litter_winter)
+	_trace(bad, 622)
 	# rounds J+K: falls whitewater + mist, neighborhoods, pocket parks, counters, bounds
 	print("falls: whitewater=%s mist emitters=%d emitting=%s" % [w.stats.get("falls_whitewater", false), w.mists.size(), w.mists.all(func(m): return m.emitting)])
 	bad += int(not w.stats.get("falls_whitewater", false) or w.mists.size() != 15 or not w.mists.all(func(m): return m.emitting))
+	_trace(bad, 625)
 	var pkeys := {}
 	for np in w.nb_polys:
 		pkeys[np.key] = true
@@ -638,22 +661,28 @@ func _initialize():
 	print("  warehouses %s; murals %d (adjacent alike %d); gallery signs %d" % [w.house_counts.keys().filter(func(k): return k.begins_with("warehouse")).map(func(k): return "%s=%d" % [k, w.house_counts[k]]),
 		w.props.get("mural_panel", []).size(), _alike(w), w.props.get("gallery_sign", []).size()])
 	bad += int(w.props.get("mural_panel", []).is_empty() or _alike(w) > 0 or w.props.get("gallery_sign", []).is_empty() or not w.house_counts.keys().any(func(k): return k.begins_with("warehouse")))
+	_trace(bad, 640)
 	var signs_real := w.find_children("nb_sign_*", "Node3D", false, false).filter(func(n): return n.has_meta("module")).size()
 	print("  churches %s (bells %d), schools %d, historic markers %d, entry signs with the names atlas %d/%d; fences %d runs %s; mailboxes %d, porch swings %d, planters %d" % [
 		w.church_types, w.bells.size(), w.schools, w.markers, signs_real, w.nb_signs, w.fence_runs,
 		["garden_fence_picket", "garden_fence_brick_wall", "garden_fence_chain_link"].map(func(k): return "%s=%d" % [k.trim_prefix("garden_fence_"), w.props.get(k, []).size()]),
 		w.props.get("mailbox_post", []).size(), w.props.get("porch_swing", []).size(), w.props.get("sidewalk_planter", []).size()])
 	bad += int(w.church_types.has("placeholder") or w.bells.is_empty() or w.markers == 0 or signs_real != w.nb_signs or w.fence_runs == 0 or w.props.get("porch_swing", []).is_empty() or w.props.get("sidewalk_planter", []).is_empty())
+	_trace(bad, 646)
 	print("  restaurant patios %d; park furniture %s; park signs %d/85; townhouses/mixed/mid-century %s" % [w.patios, w.park_counts, w.park_signs,
 		w.house_counts.keys().filter(func(k): return k.begins_with("townhouse") or k.begins_with("mixed_use") or "brick_ranch_stone" in k or "contemporary" in k).map(func(k): return "%s=%d" % [k, w.house_counts[k]])])
 	bad += int(w.park_signs != 85 or w.park_counts.get("park_swing_set", 0) == 0 or w.park_counts.get("gazebo", 0) == 0 or w.park_counts.get("dog_park_fence", 0) == 0 or w.park_counts.get("little_free_library", 0) + w.park_counts.get("garden_bed", 0) == 0)
+	_trace(bad, 649)
 	var hm2: Dictionary = w.terrain.meta
 	print("bounds: heightmap %dx%d, tiles %d, lamps %d, buildings in world.json %d" % [hm2.cols, hm2.rows, w.tiles.size(), w.props.get("lamp_post_cobra", []).size() + w.props.get("lamp_post_main_st", []).size(), n_bld])
-	bad += int(unresolved.size() > 0 or w.nb_signs != want_signs or w.churches == 0 or w.pocket_signs != 24 or w.counters.size() != w.counter_sites.size() and w.counter_sites.size() > 0 or hm2.cols != 4578)
+	bad += int(unresolved.size() > 0 or w.nb_signs != want_signs or w.churches == 0 or w.pocket_signs != 24 or w.counters.size() != 0 or hm2.cols != 4578)
+	_trace(bad, 652)
 	var fg = JSON.parse_string(FileAccess.get_file_as_string("res://../data/elevation/falls_park_footprint.json")) if FileAccess.file_exists("res://../data/elevation/falls_park_footprint.json") else null
 	print("data/elevation/falls_park_footprint.json: %s model_y=%s (game %.3f) corners=%s" % ["%dx%d" % [fg.nx, fg.nz] if fg else "missing", fg.model_y_m if fg else "-", fx.origin.y, fg.corners if fg else "-"])
 	bad += int(fg == null or absf(fg.model_y_m - fx.origin.y) > 0.05 or fg.heights.size() != 20 or fg.heights[0].size() != 32)
+	_trace(bad, 655)
 	bad += int(holes.has(false) or inside > 0 or gtrees != 6 or rusty == null or col == null)
+	_trace(bad, 656)
 	print("nature instances=%d density=%.1f quality=%s props %s" % [w.stats.get("nature", 0), w.density, w.stats.get("quality"), w.stats.get("props")])
 	print("foliage per species %s" % [w.stats.get("species")])
 	var pm_n := 0
@@ -663,6 +692,7 @@ func _initialize():
 			pm_n += int(Vector2(x.origin.x + 929.0, x.origin.z + 10678.0).length() < 3000.0)
 	print("canopy forest (lazy, per tile): %d trees in the tiles built so far, %d within 3 km of the Paris Mountain summit (want >= 20000)" % [w.stats.get("forest", 0), pm_n])
 	bad += int(pm_n < 20000)
+	_trace(bad, 665)
 	# polish round: the nine Mice on Main at Main St storefront bases, Hampton's courtyard tree pits planted, the
 	# McBee statue on the Main St sidewalk, S Main's Reedy bridge without parking stalls
 	var mcb: Node3D = w.landmarks.get("statue_vardry_mcbee")
@@ -670,42 +700,51 @@ func _initialize():
 	print("polish: mice on Main %d, layout trees %d, McBee statue placed=%s at %s, Main St bridge ways without stalls %d" % [
 		w.mice.size(), w.layout_trees, mc_ok, mcb.global_position if mcb else Vector3.ZERO, w.road_stats.get("main_bridge", 0)])
 	bad += int(w.mice.size() != 9 or w.layout_trees < 4 or not mc_ok or w.road_stats.get("main_bridge", 0) < 1)
+	_trace(bad, 672)
 	var fcam := Vector3(-500.0, w.terrain.height(-500.0, -9800.0) + 1.7, -9800.0)  # inside the Paris Mountain forest
 	var fe_h := foliage_estimate(w, fcam, w.TIERS.High, 4.0, 1920.0, 1)
 	var fe_l := foliage_estimate(w, fcam, w.TIERS.Low, 8.0, 1280.0, 1)
 	print("foliage tris inside the Paris Mountain forest: High %.2fM (budget 3.0M), Low %.2fM (budget 1.2M), cards %d / %d" % [fe_h[1] / 1e6, fe_l[1] / 1e6, fe_h[2], fe_l[2]])
 	bad += int(fe_h[1] > 3e6 or fe_l[1] > 1.2e6)
+	_trace(bad, 677)
 	var sp: Dictionary = w.stats.get("species", {})
 	for k in ["willow_oak", "loblolly_pine", "southern_magnolia", "crepe_myrtle", "red_maple", "grass_cluster_1", "fern_cluster", "wildflowers_coneflower", "river_cane"]:
 		bad += int(sp.get(k, 0) == 0)
-	var wm := geo.filter(func(g): return g.name.begins_with("nature_") and g is MultiMeshInstance3D and g.material_override is ShaderMaterial and g.material_override.shader.resource_path.get_file() in ["foliage_wind.gdshader", "foliage_wind_disturb.gdshader"]).size()  # interact/ wind + disturbance
+		_trace(bad, 680)
+	var wm := geo.filter(func(g): return is_instance_valid(g) and g.name.begins_with("nature_") and g is MultiMeshInstance3D and g.material_override is ShaderMaterial and g.material_override.shader.resource_path.get_file() in ["foliage_wind.gdshader", "foliage_wind_disturb.gdshader"]).size()  # interact/ wind + disturbance
 	print("foliage multimeshes with the wind shader: %d" % wm)
 	bad += int(wm == 0)
+	_trace(bad, 683)
 	# street and trail surfaces (docs/CHECKPOINT-roads.md): stylised shaders per kind, Codex river rock on the banks
 	var shader_of := {"trail": "trail.gdshader", "shoulder": "trail.gdshader", "trailmark": "trail.gdshader", "riverbank": "", "streets": "road.gdshader"}
 	for k in shader_of:
-		var ms := geo.filter(func(g): return g is MeshInstance3D and g.name.begins_with(k + "_") and g.name.trim_prefix(k + "_").split("_").size() == 2)
+		var ms := geo.filter(func(g): return is_instance_valid(g) and g is MeshInstance3D and w.kind_of(g.name) == k and g.get_parent().name.begins_with("tile_"))
 		var mat = ms[0].material_override if ms else null
 		var ok: bool = mat is ORMMaterial3D if shader_of[k] == "" else (mat is ShaderMaterial and mat.shader.resource_path.get_file() == shader_of[k])
 		print("%-17s meshes=%d material=%s" % [k, ms.size(), mat.shader.resource_path.get_file() if mat is ShaderMaterial else mat])
 		bad += int(ms.is_empty() or not ok)
+		_trace(bad, 691)
 	# the street kinds in the built tiles' merged meshes (vertex colour alpha = the kind's index, _st)
 	var kinds_in := {}
-	for g in geo.filter(func(g): return g is MeshInstance3D and g.name.begins_with("streets_")):
+	for g in geo.filter(func(g): return is_instance_valid(g) and g is MeshInstance3D and g.name.begins_with("streets_") and g.mesh and g.mesh.get_surface_count() > 0):
 		var cs = g.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 		for i in range(0, cs.size(), 7):
 			kinds_in[w.STREET_KINDS[clampi(roundi(cs[i].a * 255.0), 0, w.STREET_KINDS.size() - 1)]] = true
 	var need := ["roads_residential", "roads_tertiary", "roads_primary", "main_st", "main_walk", "sidewalk", "junction", "crosswalk", "crosswalk_brick", "bulbout"]
 	print("street kinds in the merged meshes: %s (missing %s)" % [kinds_in.keys(), need.filter(func(k): return not kinds_in.has(k))])
 	bad += int(need.any(func(k): return not kinds_in.has(k)))
+	_trace(bad, 700)
 	var rs: Dictionary = w.road_stats
 	print("streets: %s" % [rs])
 	bad += int(rs.get("junctions", 0) < 1000 or rs.get("crosswalks", 0) < 50 or rs.get("brick_crosswalks", 0) < 20 or rs.get("curb_extensions", 0) < 20
 		or rs.get("trail_crossings", 0) < 20 or rs.get("painted_codes", 0) < 100 or rs.get("mile_signs", 0) < 10)
-	bad += _joins(w, geo)
-	var water := geo.filter(func(g): return (g.name.begins_with("water_") or g.name.begins_with("river_")) and g.get_parent().name.begins_with("tile_"))
+	_trace(bad, 703)
+	bad += _joins(w, geo.filter(func(g): return is_instance_valid(g)))
+	_trace(bad, 705)
+	var water := geo.filter(func(g): return is_instance_valid(g) and (g.name.begins_with("water_") or g.name.begins_with("river_")) and g.get_parent().name.begins_with("tile_"))
 	print("water meshes=%d all water shader=%s" % [water.size(), water.all(func(g): return g.material_override is ShaderMaterial)])
 	bad += int(water.is_empty() or not water.all(func(g): return g.material_override is ShaderMaterial))
+	_trace(bad, 708)
 	print("houses %s" % [str(w.stats.get("houses"))])
 	print("mill modules %s wings per mill %s" % [str(w.stats.get("mill_modules")), w.mill_done])
 	print("bridge spans %s build stages ms %s" % [str(w.stats.get("spans")), w.stats.get("ms")])
@@ -718,7 +757,9 @@ func _initialize():
 	var mills_v2: bool = ResourceLoader.exists("res://assets/v2/buildings/mill_main_3f.glb")
 	var mains := str(w.stats.get("mill_modules", "")).contains("mill_main") and str(w.stats.get("mill_modules", "")).contains("mill_tower")
 	bad += int(mills_v2 and not mains)
+	_trace(bad, 720)
 	bad += int(not lglb) + int(Vector2(fwd.x, fwd.z).dot(to_road) < 0.7) + int(w.mill_done.size() < 6) + int(str(w.stats.get("houses", "")).length() < 10)
+	_trace(bad, 721)
 	# trail group 3 (codex-0110): truss bridges at SRT water crossings (deck carries the ground, rails collide), bollard
 	# gates at road crossings, trailhead kiosks, the adaptive sports pavilion with its spare trishaws, the Springer glb
 	var tb: Array = w.trail_bridges
@@ -741,11 +782,14 @@ func _initialize():
 		ud.append([id, w.deck_y(c2) + w.Y.trail - ux.origin.y, w.deck_y(Vector2(e3.x, e3.z)) + w.Y.trail - ux.origin.y, w.terrain.height(c2.x, c2.y) - ux.origin.y])
 	print("unity park decks (centre, end, terrain under the centre, m from the deck origin): %s" % [ud.map(func(u): return "%s %.2f %.2f %.2f" % u)])
 	bad += int(w.span_decks.size() != 2 or not ud.all(func(u): return absf(u[1]) < 0.001 and absf(u[2] + 0.35) < 0.01))
+	_trace(bad, 743)
 	# no bollard gates on the SRT (Bennett: they do not exist on the real trail): none placed, no gate MultiMesh
-	var gate_mm := geo.filter(func(g): return g.name.begins_with("props_trail_gate_bollards")).size()
+	var gate_mm := geo.filter(func(g): return is_instance_valid(g) and g.name.begins_with("props_trail_gate_bollards")).size()
 	print("trail gates placed %d, gate multimeshes %d (both 0)" % [gates, gate_mm])
 	bad += int(gates != 0 or gate_mm != 0 or not w.trail_gates.is_empty())
+	_trace(bad, 747)
 	bad += int(not decks_ok) + int(w.kiosks.size() < 8) + int(spares != 3) + int(not tunnel_ok)
+	_trace(bad, 748)
 	# Springer St tunnel (round N): S Church St on the embankment over the lintel, the ground cut to the floor inside,
 	# the SRT connector through it (trail ribbon clipped: the tunnel floor is the path), grass clusters on the slopes
 	var tx: Transform3D = w.berm.get("xf", Transform3D())
@@ -756,7 +800,7 @@ func _initialize():
 	var floor_err: float = absf(w.terrain.height(tc.x, tc.y) - (tx.origin.y - 0.05))
 	var road_min := INF
 	var trail_in := 0
-	for g in geo.filter(func(g): return g is MeshInstance3D and (g.name.begins_with("streets_") or g.name.begins_with("trail_")) and g.mesh):
+	for g in geo.filter(func(g): return is_instance_valid(g) and g is MeshInstance3D and (g.name.begins_with("streets_") or g.name.begins_with("trail_")) and g.mesh):
 		for v in (_faces_kind(g.mesh, w.STREET_KINDS.find("roads_primary")) if g.name.begins_with("streets_") else _faces(g.mesh)):
 			var l: Vector3 = tx.affine_inverse() * Vector3(v.x, tx.origin.y, v.z)
 			if absf(l.x) < 7.0 and absf(l.z) < 12.0 and g.name.begins_with("streets_"):
@@ -766,26 +810,29 @@ func _initialize():
 	var conn := 0
 	for sg in w.seg_entries():  # the grid is packed after the build
 		conn += int(sg[3] and w.in_tunnel((sg[0] + sg[1]) / 2.0))
-	var bm: Array = geo.filter(func(g): return g.name.begins_with("berm_springer"))
+	var bm: Array = geo.filter(func(g): return is_instance_valid(g) and g.name.begins_with("berm_springer"))
 	print("springer embankment: %s; crest over the roof %.2f m, S Church St ribbon over the roof min %.2f m, ground in the tunnel %.3f m off the floor, trail vertices inside %d, connector segments through %d, berm meshes %d, grass clusters %d" % [
 		w.stats.get("berm", "-"), over, road_min, floor_err, trail_in, conn, bm.size(), w.stats.get("berm_grass", 0)])
 	bad += int(w.berm.is_empty() or over < 0.4 or road_min < 0.5 or road_min == INF or floor_err > 0.1 or trail_in != 0 or conn == 0 or bm.size() != 2 or w.stats.get("berm_grass", 0) < 20 \
 		or w.berm_y(tc, true) != -INF)
+	_trace(bad, 772)
 	# ribbons sit on the terrain: every vertex of the roads/trail/runway meshes near the origin and KGMU is its
 	# offset above terrain.height(); building walls start at or under the terrain
 	for k in ["streets", "trail", "buildings"]:  # runway: at KGMU, the end of the check
-		bad += _on_terrain(w, geo, k)
+		bad += _on_terrain(w, geo.filter(func(g): return is_instance_valid(g)), k)
+		_trace(bad, 777)
 	w.update_colliders([Vector3.ZERO])
 	print("collider tiles active with a rider at the bridge: %d of %d" % [w.stats.collider_tiles_on, w.tile_bodies.size()])
 	var near_on: int = w.stats.collider_tiles_on
 	w.update_colliders([])
 	bad += int(near_on == 0 or near_on > 16 or w.stats.collider_tiles_on != 0)
+	_trace(bad, 782)
 	# triangles drawn from a rider at the Liberty Bridge: within each node's visibility range and 500 m
 	var cam := Vector3(0, 1.7, 0)
 	var vis := 0
 	var in_range := 0
 	var near_kind := {}
-	for g in geo:
+	for g in geo.filter(func(x): return is_instance_valid(x)):
 		if not g.is_visible_in_tree():
 			continue
 		var d: float = cam.distance_to(center(g))
@@ -794,7 +841,7 @@ func _initialize():
 			in_range += tris(g)
 			if d <= 500:
 				vis += tris(g)
-				var k: String = g.name.rsplit("_", true, 2)[0] if g.get_parent().name.begins_with("tile_") else "landmark/other"
+				var k: String = w.kind_of(g.name) if g.get_parent().name.begins_with("tile_") else "landmark/other"
 				near_kind[k] = near_kind.get(k, 0) + tris(g)
 	var deck: Vector3 = w.landmarks.liberty_bridge.global_position + Vector3.UP * 1.7
 	var full := [0, 0]
@@ -805,18 +852,20 @@ func _initialize():
 		var e := foliage_estimate(w, deck, q[1], q[2], q[3], q[4])
 		print("foliage tris drawn from the bridge deck, %-4s (thr %d px @ %d px wide, tiers %s): per-instance LOD %.2fM, per-MultiMesh-cell LOD %.2fM, cards %d" % [q[0], q[2], q[3], q[1], e[0] / 1e6, e[1] / 1e6, e[2]])
 		bad += int(e[1] > (4e6 if q[0] == "High" else 1.5e6))
+		_trace(bad, 807)
 		fol[q[0]] = e[1]
 	# night: lamps near the deck get pool lights at 23:00, none at noon; windows overlay only while dark
 	var deck_n: Vector3 = w.landmarks.liberty_bridge.global_position + Vector3.UP * 1.7
 	w.apply_night(1.0, deck_n)
 	var lit_night: int = w.lit_lamps
-	var win_night := geo.filter(func(g): return g.name.begins_with("buildings_") and g.material_overlay != null).size()
+	var win_night := geo.filter(func(g): return is_instance_valid(g) and g.name.begins_with("buildings_") and g.material_overlay != null).size()
 	var heads: bool = w.get_tree().get_nodes_in_group("night_only").all(func(n): return n.visible)
 	w.apply_night(0.0, deck_n)
-	var win_day := geo.filter(func(g): return (g.name.begins_with("buildings_") or g.name.begins_with("storefront_")) and g.material_overlay != null).size()
+	var win_day := geo.filter(func(g): return is_instance_valid(g) and (g.name.begins_with("buildings_") or g.name.begins_with("storefront_")) and g.material_overlay != null).size()
 	print("night lamps: %d lamps indexed, pool %d, lit near the bridge at 23:00=%d at 12:00=%d; lamp heads on at night=%s; window overlays night=%d day=%d" % [
 		w.props.get("lamp_post", []).size(), w.lamp_pool.size(), lit_night, w.lit_lamps, heads, win_night, win_day])
 	bad += int(lit_night == 0 or w.lit_lamps != 0 or win_night == 0 or win_day != 0 or not heads)
+	_trace(bad, 819)
 	# seasons: fall tints red maple scarlet, winter thins deciduous crowns
 	w.apply_season("fall")
 	var rm: ShaderMaterial = w.foliage_mats.get(w.FOLIAGE % "red_maple_mature")
@@ -825,6 +874,7 @@ func _initialize():
 	print("season tint red_maple_mature fall mix=%.2f tint=%s -> winter thin=%.2f desat=%.2f; impostor materials=%d" % [fall_mix, "fall",
 		rm.get_shader_parameter("thin"), rm.get_shader_parameter("desat"), w.foliage_mats.keys().filter(func(k): return k.begins_with("impostor:")).size()])
 	bad += int(fall_mix < 0.5 or rm.get_shader_parameter("thin") <= 0.0)
+	_trace(bad, 827)
 	w.apply_season("fall")
 	var tabs := []
 	for id in ["willow_oak_mature", "willow_oak_mature_lod1", "willow_oak_young", "loblolly_pine_mature", "red_maple_mature", "southern_magnolia_mature", "crepe_myrtle_mature", "grass_cluster_1"]:
@@ -833,7 +883,7 @@ func _initialize():
 	var other := 0
 	var other_lod := 0
 	var kinds := {}
-	for g in geo:
+	for g in geo.filter(func(x): return is_instance_valid(x)):
 		if g.is_visible_in_tree() and not g.name.begins_with("nature_"):
 			var end: float = g.visibility_range_end if g.visibility_range_end > 0 else INF
 			var dd: float = deck.distance_to(center(g))
@@ -845,18 +895,20 @@ func _initialize():
 			if g is MultiMeshInstance3D and g.has_meta("path") and ResourceLoader.exists(g.get_meta("path")) and not g.name.begins_with("sf"):
 				lt = lod_tris(lods(g.get_meta("path")), maxf(dd - 128.0, 1.0), 1.0, 4.0, 1920.0) * g.multimesh.instance_count  # nearest point of the 256 m cell
 			other_lod += lt
-			var k: String = g.name.rsplit("_", true, 2)[0]
+			var k: String = w.kind_of(g.name)
 			kinds[k] = kinds.get(k, 0) + lt
 	var top_o := kinds.keys()
 	top_o.sort_custom(func(x, y): return kinds[x] > kinds[y])
 	print("non-foliage tris in range of the deck: %.2fM at LOD0, %.2fM with importer LODs (High, 4 px); largest %s" % [other / 1e6, other_lod / 1e6, top_o.slice(0, 5).map(func(k): return "%s=%.2fM" % [k, kinds[k] / 1e6])])
 	print("combined High estimate near the Liberty Bridge: foliage %.2fM + non-foliage %.2fM = %.2fM tris (budget 4.00M)" % [fol.High / 1e6, other_lod / 1e6, (fol.High + other_lod) / 1e6])
 	bad += int(fol.High + other_lod > 4e6)
-	print("tris drawn from Liberty Bridge (visibility ranges, no frustum culling): within 500 m=%d, all in range=%d, world total=%d" % [vis, in_range, geo.reduce(func(a, g): return a + tris(g), 0)])
+	_trace(bad, 854)
+	print("tris drawn from Liberty Bridge (visibility ranges, no frustum culling): within 500 m=%d, all in range=%d, world total=%d" % [vis, in_range, geo.filter(func(g): return is_instance_valid(g)).reduce(func(a, g): return a + tris(g), 0)])
 	var top := near_kind.keys()
 	top.sort_custom(func(a, b): return near_kind[a] > near_kind[b])
 	print("  largest within 500 m: %s" % [str(top.slice(0, 6).map(func(k): return "%s=%d" % [k, near_kind[k]]))])
 	bad += int(not same) + int(w.stats.get("nature", 0) == 0) + int(not w.stats.get("falls_water_found", false)) + int(mmis.is_empty())
+	_trace(bad, 859)
 	# Codex heroes (polish_catalog.json): engine lights at their markers (Hyatt canopy + atrium 6, Sirrine floodlights 4,
 	# Hampton festoon + dock lights 13), LOD1 beyond 150 m, Sirrine's floods only on a football Friday night,
 	# Hampton's relocated water tower kept clear of the rail corridor, Sirrine's entries as anchors
@@ -904,6 +956,7 @@ func _initialize():
 	hero_bad += int(not spots or not bell or rn == null or Vector2(rfw.x, rfw.z).dot(to_b) < 0.999 or not summit_ok or not w.anchors.get("paris_mountain_fire_tower_ruin", {}).has("viewpoint"))
 	hero_bad += int(not fl[0] or fl[1] or not hy_on or not off or s_ents.size() != 4 or not str(w.stats.get("hampton_water_tower", "")).begins_with("kept"))
 	bad += hero_bad
+	_trace(bad, 906)
 	# trolley stops (Codex vehicles/trolley_stop): world.place_trolley_stops(trolley) with a stand-in trolley whose one
 	# stop is 5 m right of downtown Main St's centre line (crowd/trolley.gd's kerb): the sign moves to Main St's kerb
 	# (half width + 0.6 m), faces the road, both LODs, a post collider, its lantern in the lamp pool
@@ -933,6 +986,7 @@ func _initialize():
 			and w.lamp_grid.values().reduce(func(a, v): return a + v.size(), 0) == pooled0 + 1
 		print("trolley stop: %s at %.2f m from Main St's centre line (kerb %.2f), faces the road, LODs %d, lantern pooled; ok=%s" % [tn.name, toff, mhw + 0.6, lods.size(), tok])
 	bad += int(not tok)
+	_trace(bad, 935)
 	for e in ts:
 		e[0].free()
 	w.trolley_stops.clear()
@@ -971,10 +1025,248 @@ func _initialize():
 	var codes_pc: Array = w.painted.filter(func(e): return e[0].distance_to(pc) < 400.0).map(func(e): return e[2])
 	print("paperclip at %s: trail climbs %.1f m within 400 m, %d ribbon triangles, worst centroid off the terrain %.3f m (at %s), painted codes %s" % [pc.snappedf(0.1), hi - lo, ntri, worst_pc, worst_at.snappedf(0.1), codes_pc])
 	bad += int(hi - lo < 20.0 or ntri < 100 or worst_pc > 0.5 or codes_pc.is_empty())
+	_trace(bad, 973)
+	# world-content round (docs/CHECKPOINT-world.md): downtown city model, Rusty, The Commons, trail junctions, BCycle,
+	# Duke lamps, the drawn surface, the railbed grade, the river never under a street, lobbies and safe spawns
+	bad += _world_content(w)
+	_trace(bad, 976)
 	# the runway ribbon at KGMU: stream the tiles there (the bridge's stream out)
 	var kg2: Vector2 = w.landmarks_xz.kgmu_downtown_airport
 	w.stream([kg2], -1)
 	bad += _on_terrain(w, w.find_children("runway_*", "MeshInstance3D", true, false), "runway")
+	_trace(bad, 980)
 	bad += await _frame_proxy(w)
+	_trace(bad, 981)
 	print("PASS" if bad == 0 else "FAIL")
 	quit(bad)
+
+# World-content round (docs/CHECKPOINT-world.md): one assertion group per task, each printed.
+func _world_content(w: Node3D) -> int:
+	var bad := 0
+	# external CC0 content (docs/CHECKPOINT-external.md): shrubs, riparian river birch, street props off the carriageways
+	var spc: Dictionary = w.stats.get("street_props", {})
+	var sp2: Dictionary = w.stats.get("species", {})
+	var on_road := 0
+	var n_chk := 0
+	for id in ["traffic_signal", "stop_sign", "fire_hydrant", "dumpster"]:
+		for xf: Transform3D in w.props.get(id, []).slice(0, 400):
+			n_chk += 1
+			on_road += int(w._on_street(Vector2(xf.origin.x, xf.origin.z)))
+	var shrubs: int = sp2.get("shrub_round", 0) + sp2.get("shrub_hedge", 0) + sp2.get("shrub_flowering", 0)
+	var birch_ok: bool = w._forest_species(90, 0.1) == "river_birch" and "river_birch_mature" in w.FOREST_IDS
+	print("external: street props %s, %d of %d sampled on a carriageway; shrubs %d; riparian river birch %s" % [spc, on_road, n_chk, shrubs, birch_ok])
+	bad += int(spc.get("traffic_signal", 0) == 0 or spc.get("stop_sign", 0) == 0 or spc.get("fire_hydrant", 0) == 0 or spc.get("dumpster", 0) == 0 \
+		or spc.get("traffic_cone", 0) == 0 or on_road > n_chk / 50 or shrubs == 0 or shrubs > 14000 or not birch_ok)
+	_trace(bad, 2000)
+	# A. downtown: 1,635 placeable city buildings, boxes suppressed, Main St storefront lots keep their modules; near
+	# tiles per-building (LOD0 + LOD1, the -colonly hulls), far tiles merged
+	var ms: Vector2 = w.landmarks_xz.get("main_street", Vector2(150, -470))
+	w.stream([ms], -1)
+	var near: Array = w.dt_shown.values().filter(func(e): return e[0] == "near")
+	var far: Array = w.dt_shown.values().filter(func(e): return e[0] == "far")
+	var hulls := 0
+	for e in near:
+		hulls += e[1].find_children("*", "CollisionShape3D", true, false).size()
+	var dmesh: Array = w.dt_root.find_children("*", "MeshInstance3D", true, false) if w.dt_root else []
+	var shader_ok := dmesh.all(func(m): return m.material_override is ShaderMaterial and m.material_override.shader.resource_path.ends_with("building.gdshader"))
+	print("downtown: %s, left out %d (%s), tiles near %d far %d, hulls %d, meshes %d on building.gdshader=%s" % [w.dt_stats, w.dt_skip.size(),
+		w.dt_skip.values().reduce(func(d, v): d[v] = d.get(v, 0) + 1; return d, {}), near.size(), far.size(), hulls, dmesh.size(), shader_ok])
+	bad += int(w.dt_stats.get("placeable", 0) < 1600 or w.dt_stats.get("suppressed", 0) < 1000 or w.dt_stats.get("storefront_lots", 0) == 0 or near.is_empty() or far.is_empty() or hulls == 0 or not shader_ok)
+	_trace(bad, 1001)
+	# C1. Rusty: no tree trunk within 2.5 m, the statue's keep-out indexed
+	var rz: Vector2 = w.landmarks_xz.rusty_the_rabbit
+	var rtrees := 0
+	for p in w.tree_spots:
+		rtrees += int(p.distance_to(rz) < 2.5)
+	var rkeep: bool = w._in_keep(rz)
+	print("rusty: trees within 2.5 m %d, keep-out %s (landmark keep-outs %d)" % [rtrees, rkeep, w.lm_keep.size()])
+	bad += int(rtrees > 0 or not rkeep)
+	_trace(bad, 1009)
+	# C2. The Commons: warehouse modules, no church and no bell within 80 m
+	var cp := Vector2(-1209.0, -884.3)
+	var cbells: Array = w.bells.filter(func(b): return Vector2(b.x, b.z).distance_to(cp) < 80.0)
+	var cchurch: Array = w.get_children().filter(func(n): return n.has_meta("module") and str(n.get_meta("module")).begins_with("church") and Vector2(n.position.x, n.position.z).distance_to(cp) < 80.0)
+	print("the commons: warehouse modules %s, churches within 80 m %d, bells %d" % [w.overrides_built, cchurch.size(), cbells.size()])
+	bad += int(w.overrides_built.get("the_commons", 0) < 3 or not cchurch.is_empty() or not cbells.is_empty())
+	_trace(bad, 1015)
+	# C3. trail junction patches (the perpendicular spur by Rusty among them)
+	var tj: PackedVector2Array = w.trail_junctions
+	var by_rusty := false
+	for q in tj:
+		by_rusty = by_rusty or q.distance_to(Vector2(-1287.0, -933.0)) < 4.0
+	print("trail junctions %d (the spur by Rusty patched=%s); sidewalk points dropped on the trail %d, paths on the trail %d" % [tj.size(), by_rusty,
+		w.road_stats.get("sidewalk_pts_on_trail", 0), w.road_stats.get("paths_on_trail", 0)])
+	bad += int(tj.size() < 20 or not by_rusty)
+	_trace(bad, 1023)
+	# C4. BCycle: every station within 12 m of its geojson point, its dock + bikes footprint off every ribbon, the Rusty
+	# station on the spur's side of the main trail (the geojson point's side)
+	var pj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
+	var bmax := 0.0
+	var bbad := 0
+	var rusty_ok := false
+	for i in w.bcycle_docks.size():
+		var at: Vector2 = w.bcycle_docks[i][0]
+		var src := Vector2(pj.bcycle[i].xz[0], pj.bcycle[i].xz[1])
+		bmax = maxf(bmax, at.distance_to(src))
+		var node: Node3D = w.get_node_or_null("bcycle_%d" % i)
+		if node == null:
+			continue
+		var fr := -Vector2(node.transform.basis.z.x, node.transform.basis.z.z)
+		for k in [Vector2(-3.4, 2.7), Vector2(3.4, 2.7), Vector2(-3.4, -0.35), Vector2(3.4, -0.35)]:
+			var pt: Vector2 = at + fr * k.y + fr.orthogonal() * k.x
+			bbad += int(w._path_near(pt)[0] < 0.2)
+		var on_tr := false
+		for sg in w._sg(w._cell(src)):
+			on_tr = on_tr or (sg[3] and src.distance_to(Geometry2D.get_closest_point_to_segment(src, sg[0], sg[1])) < 2.75)
+		if not on_tr:
+			bbad += int(not w._same_side(src, at))  # never across a path from its own point
+		elif str(pj.bcycle[i].name).contains("Rusty"):  # on the ribbon: moved to the curved spur's side (Bennett)
+			var spur := Vector2.INF
+			for dx in range(-1, 2):
+				for dz in range(-1, 2):
+					for sg in w._sg(w._cell(src) + Vector2i(dx, dz)):
+						var scp := Geometry2D.get_closest_point_to_segment(src, sg[0], sg[1])
+						if not sg[3] and (spur == Vector2.INF or scp.distance_to(src) < spur.distance_to(src)):
+							spur = scp
+			var sref: Vector2 = w.bcycle_refs.get(src, Vector2.INF)
+			var near_spur := INF
+			for dx2 in range(-1, 2):
+				for dz2 in range(-1, 2):
+					for sg in w._sg(w._cell(at) + Vector2i(dx2, dz2)):
+						if not sg[3]:
+							near_spur = minf(near_spur, at.distance_to(Geometry2D.get_closest_point_to_segment(at, sg[0], sg[1])))
+			rusty_ok = spur != Vector2.INF and sref != Vector2.INF and w._same_side(sref, at, true) and near_spur < 8.0
+			print("bcycle Unity Park - Rusty Rabbit: at %s, %.1f m from the curved spur, the spur's side of the trail=%s" % [at.snappedf(0.1), near_spur, rusty_ok])
+	print("bcycle: %d stations, max %.1f m from the geojson, footprint corners on a ribbon or across a path %d" % [w.bcycle_docks.size(), bmax, bbad])
+	bad += int(w.bcycle_docks.size() != 14 or bmax > 20.0 or bbad > 0 or not rusty_ok)  # (a point on the trail ribbon moves to the spur: 17 m)
+	_trace(bad, 1042)
+	# C7. Duke lamps: deduped, none in a carriageway, none on the trail
+	var inroad := 0
+	var ontrail := 0
+	for id in ["lamp_post_cobra", "lamp_post_main_st"]:
+		for t: Transform3D in w.props.get(id, []):
+			var q := Vector2(t.origin.x, t.origin.z)
+			for e in w._cws(w._gcell(q)):
+				if e[3] != "zone" and q.distance_to(Geometry2D.get_closest_point_to_segment(q, e[0], e[1])) < e[2]:
+					inroad += 1
+					break
+			for sg in w._sg(w._cell(q)):
+				if sg[3] and q.distance_to(Geometry2D.get_closest_point_to_segment(q, sg[0], sg[1])) < 2.8:
+					ontrail += 1
+					break
+	print("duke lamps: deduped %s, snapped to the kerb %s, off the trail %s, dropped %s; now in a carriageway %d, on the trail %d" % [w.stats.get("lamps_deduped"),
+		w.stats.get("lamps_snapped"), w.stats.get("lamps_off_trail"), w.stats.get("lamps_dropped"), inroad, ontrail])
+	bad += int(w.stats.get("lamps_deduped", 0) == 0 or inroad > 0 or ontrail > 0)
+	_trace(bad, 1059)
+	# C5. the drawn surface: ground_y on the trail / a street is the ribbon's top, not the terrain under it
+	var tl: PackedVector2Array = w._passes.filter(func(P): return P[0] == "trail").front()[1][0]
+	var tq: Vector2 = (tl[0] + tl[1]) / 2.0
+	var lift_t: float = w.ground_y(tq) - w.surface_y(tq)
+	print("surface: ground_y - terrain on the trail %.3f (Y.trail %.2f), lift_at on a street %.2f" % [lift_t, w.Y.trail, w.lift_at(ms)])
+	bad += int(absf(lift_t - w.Y.trail) > 0.01 and w._on_bridge(tq) < 0)
+	_trace(bad, 1065)
+	# C10. SRT railbed: 20 m-window grades along the trail outside the exceptions (Willard St approach, the Paperclip),
+	# water (+15 m, bridges), street crossings (+25 m, at grade) and the falls (170 m: the gorge and its paths, natural by design): p99 <= 4 %, max <= 20 %
+	var rb = JSON.parse_string(FileAccess.get_file_as_string("res://data/railbed.json")) if FileAccess.file_exists("res://data/railbed.json") else null
+	var gr := []
+	var worst := [0.0, Vector2.ZERO]
+	for rl0 in (rb.get("lines", []) if rb else []):  # the graded chains (tools/osm railbed_grade)
+		var line := PackedVector2Array(rl0.map(func(q): return Vector2(q[0], q[1])))
+		if true:
+			var pts := []
+			for i in line.size() - 1:
+				var a: Vector2 = line[i]
+				var b: Vector2 = line[i + 1]
+				var L := a.distance_to(b)
+				var t := 0.0
+				while t < L:
+					pts.append(a.lerp(b, t / L))
+					t += 2.0
+			for i in range(0, pts.size() - 10):
+				var a: Vector2 = pts[i]
+				var b: Vector2 = pts[i + 10]
+				if a.distance_to(b) < 15.0 or not _grade_ok(w, a, rb) or not _grade_ok(w, b, rb):
+					continue
+				var g := absf(w.terrain.height(b.x, b.y) - w.terrain.height(a.x, a.y)) / a.distance_to(b)
+				gr.append(g)
+				if g > worst[0]:
+					worst = [g, a]
+	gr.sort()
+	var p99: float = gr[int(gr.size() * 0.99)] if gr else 1.0
+	var p50: float = gr[gr.size() / 2] if gr else 1.0
+	print("railbed: %d trail windows (20 m), grade p50 %.2f %% p99 %.2f %% max %.1f %% at %s; exceptions %s" % [gr.size(), p50 * 100, p99 * 100, worst[0] * 100, worst[1].snappedf(1),
+		rb.except.map(func(e): return e.name) if rb else "railbed.json missing"])
+	bad += int(rb == null or gr.size() < 5000 or p99 > 0.04 or worst[0] > 0.2)
+	_trace(bad, 1097)
+	# C11. the carved river never under a street or the trail: every car path point and trail point within 25 m of the
+	# river stands above the water there (the river ribbon: terrain at the river line + Y.river)
+	var below := []
+	var nchk := 0
+	var rgrid := {}  # 32 m cell -> river segments
+	for rl: PackedVector2Array in w._river_lines:
+		for i in rl.size() - 1:
+			for c in [w._cell(rl[i]), w._cell(rl[i + 1]), w._cell((rl[i] + rl[i + 1]) / 2.0)]:
+				rgrid.get_or_add(c, []).append([rl[i], rl[i + 1]])
+	for r in w._passes.filter(func(P): return P[0].begins_with("roads_") or P[0] == "main_st" or P[0] == "trail"):
+		for line: PackedVector2Array in r[1]:
+			for q in line:
+				var best := INF
+				var wy := 0.0
+				for dx in range(-1, 2):
+					for dz in range(-1, 2):
+						for sg in rgrid.get(w._cell(q) + Vector2i(dx, dz), []):
+							var c := Geometry2D.get_closest_point_to_segment(q, sg[0], sg[1])
+							if c.distance_to(q) < best:
+								best = c.distance_to(q)
+								wy = w.terrain.height(c.x, c.y) + w.Y.river if not w._at_crossing(sg[0], sg[1]) else -INF  # a gap: under the street
+				if best > 25.0 or w._in_falls(q):
+					continue
+				nchk += 1
+				if w.ground_y(q, r[0] == "trail") < wy + 0.2 and w._on_bridge(q) < 0:
+					below.append(q.snappedf(0.1))
+	print("river: %d street / trail points within 25 m of the Reedy, below its water %d %s; river ribbon gaps under street crossings %d" % [nchk, below.size(), below.slice(0, 6), w.river_gaps])
+	bad += int(nchk < 50 or below.size() > 0 or w.river_gaps == 0)
+	_trace(bad, 1125)
+	# B. street and trail meshes in 64 m pieces below Ultra
+	var pieces := w.find_children("streets_s*", "MeshInstance3D", true, false).size()
+	print("split: %d street pieces (SPLIT_M %.0f m), quality %s" % [pieces, w.SPLIT_M, w.fx_quality])
+	bad += int(w.fx_quality != "Ultra" and pieces == 0)
+	_trace(bad, 1129)
+	# C15. lobbies behind storefront / warehouse doors; a point inside a footprint spawns outside it
+	var inside := Vector2.INF
+	for k in w.bld_grid:
+		for poly in w.bld_grid[k]:
+			if w._area(poly) > 200.0 and w._area(poly) < 2000.0:
+				inside = w._centroid(poly)
+				break
+		if inside != Vector2.INF:
+			break
+	var sp: Vector2 = w.safe_spawn(inside)
+	print("doors: %d lobbies; safe spawn from %s -> %s (in a footprint: %s)" % [w.lobbies.size(), inside.snappedf(0.1), sp.snappedf(0.1), not w._poly_at(sp).is_empty()])
+	bad += int(w.lobbies.size() < 100 or not w._poly_at(sp).is_empty())
+	_trace(bad, 1141)
+	return bad
+
+func _grade_ok(w: Node3D, p: Vector2, rb) -> bool:  # a railbed sample point outside the exceptions and the at-grade / bridge spots
+	if rb == null or w._on_bridge(p, 6.0) >= 0 or (w.falls != null and p.distance_to(Vector2(w.falls.origin.x, w.falls.origin.z)) < 170.0):
+		return false  # the falls: the gorge's own ground (glb, natural round it)
+	for e in rb.except:
+		var c := Vector2(e.c[0], e.c[1])
+		if p.distance_to(c) < e.r + 80.0 and not (e.side == "north" and p.y > c.y + 20.0):
+			return false
+	for rl: PackedVector2Array in w._river_lines:
+		for i in rl.size() - 1:
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, rl[i], rl[i + 1])) < 7.5 + 15.0:
+				return false
+	for e in w._cws(w._gcell(p)):
+		if e[3] != "zone" and p.distance_to(Geometry2D.get_closest_point_to_segment(p, e[0], e[1])) < e[2] + 25.0:
+			return false
+	return true
+
+
+var _last_bad := {}  # world-content round: which assertion group failed (a "BAD at line N" line per new failure)
+func _trace(b: int, line: int):
+	var k := str(get_stack()[1].function) if get_stack().size() > 1 else ""
+	if b > int(_last_bad.get(k, 0)):
+		print("BAD at check_world.gd:%d (%d so far in %s)" % [line, b, k])
+	_last_bad[k] = b

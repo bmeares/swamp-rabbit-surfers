@@ -113,7 +113,7 @@ func clip(want: String, fallback: String) -> String:
 
 # Ground under a point: physics ray (decks, banks, buildings) or the terrain, whichever is higher.
 func ground_y(at: Vector2, from_y: float) -> float:
-	var g: float = world.terrain.height(at.x, at.y)
+	var g: float = world.surface_y(at) if world.has_method("surface_y") else world.terrain.height(at.x, at.y)  # the falls glb's own ground in its footprint
 	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, from_y, at.y), Vector3(at.x, from_y - 200.0, at.y))
 	q.exclude = [p.get_rid()]
 	var hit := p.get_world_3d().direct_space_state.intersect_ray(q)

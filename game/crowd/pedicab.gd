@@ -55,6 +55,11 @@ func setup():
 		add_child(node)
 		var cab := {"node": node, "name": nm, "lines": d, "state": "roam", "line": loop, "s": (i + 0.5) * loop.get("len", 0.0) / 3.0,
 			"v": V_ROAM, "dir": 1, "xz": Vector2.ZERO, "wheel": 0.0, "lane": 3.2}
+		if not loop.is_empty():  # on the loop before the first tick (which waits for a player): not at the origin
+			var f0 := GEO.tangent(loop, cab.s)
+			cab.xz = GEO.at(loop, cab.s) + GEO.right(f0) * cab.lane  # as tick() does (the loop is out and back)
+			node.position = Vector3(cab.xz.x, crowd.main.ground(cab.xz).y, cab.xz.y)
+			node.rotation.y = GEO.yaw(f0)
 		cabs.append(cab)
 
 func _graph():  # lazily: roads + trail chains within RADIUS, vertex keys shared like traffic.gd
@@ -173,7 +178,7 @@ func tick(dt: float, ppos: Vector2):
 		var f := GEO.tangent(cab.line, cab.s)
 		cab.xz = GEO.at(cab.line, cab.s) + GEO.right(f) * cab.lane
 		var n: Node3D = cab.node
-		n.position = Vector3(cab.xz.x, crowd.main.ground(cab.xz).y + 0.15, cab.xz.y)
+		n.position = Vector3(cab.xz.x, crowd.main.ground(cab.xz).y, cab.xz.y)
 		n.rotation.y = GEO.yaw(f)
 		if cab.xz.distance_to(ppos) < 150.0:
 			for ch in n.get_children():

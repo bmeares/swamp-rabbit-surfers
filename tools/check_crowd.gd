@@ -21,7 +21,7 @@ class Stub extends Node3D:
 	var terrain: Node3D
 	var p: Node3D
 	func me(): return p
-	func ground(xz: Vector2, _under := false) -> Vector3: return Vector3(xz.x, terrain.height(xz.x, xz.y), xz.y)  # main.gd: under = through the Springer tunnel
+	func ground(xz: Vector2, _under := false, _lift := true) -> Vector3: return Vector3(xz.x, terrain.height(xz.x, xz.y), xz.y)  # main.gd: under = through the Springer tunnel
 	func anchor(_id: String, _n: String, fb: Vector3) -> Vector3: return fb
 	@rpc("any_peer", "call_local", "reliable")
 	func set_save(s: Dictionary, text: String):
@@ -134,10 +134,27 @@ func _initialize():
 		if fast.id in rang: break
 	ok("bell", fast.id in rang and "On your left!" in said, "cyclist %.1f m/s behind a walker: bell=%s, bubble=%s, passing shift %.1f m" % [fast.v0, fast.id in rang, "On your left!" in said, fast.shift])
 	p.mode = "bike"
-	p.global_position = main.ground(slow.xz) + Vector3.UP * 0.2
+	# world-content round: the bell makes way for the NPCs within 6 m ahead only (the walker 3 m ahead, not one 3 m behind)
+	var lf: Dictionary = crowd.lines[slow.kind][slow.li]
+	var tg: Vector2 = GEO.tangent(lf, slow.s) * slow.dir
+	var behind: Dictionary = mk.call("walker", slow.s + slow.dir * 6.0, 0.0)
+	await physics_frame
+	var pxz: Vector2 = slow.xz - tg * 3.0
+	behind.xz = pxz - tg * 3.0
+	p.global_position = main.ground(pxz) + Vector3.UP * 0.2
+	p.rotation = Vector3(0, GEO.yaw(tg), 0)
 	var w0: int = crowd.stats.bell_waves
+	var a0: float = slow.aside
+	var b0a: float = behind.aside
 	crowd.bell_heard()
-	ok("bell_wave", crowd.stats.bell_waves > w0, "player's bell (B): %d agents within 15 m waved / stepped aside" % (crowd.stats.bell_waves - w0))
+	ok("bell_wave", crowd.stats.bell_waves > w0 and slow.aside >= 1.0 and behind.aside == b0a, "player's bell (B / touch / X with nothing to use): %d agents within 6 m ahead made way (ahead aside %.1f -> %.1f, behind %.1f -> %.1f)" % [
+		crowd.stats.bell_waves - w0, a0, slow.aside, b0a, behind.aside])
+	# world-content round: rider vs NPC collision (Crowd.push_out): a person on the rider's spot pushes it out to both radii
+	var po: Vector2 = crowd.push_out(slow.xz + Vector2(0.1, 0.0), 0.35)
+	var pc: Vector2 = crowd.push_out(Vector2(1e6, 1e6), 0.35)
+	var bx: Vector2 = crowd._box_out(Vector2(0.5, 0.0), 0.4, Vector2.ZERO, 0.0, crowd.CAR_HALF)
+	ok("push_out", po.length() > 0.4 and pc == Vector2.ZERO and bx.length() > 0.8, "person overlap -> push %.2f m (radii 0.65), nobody near -> %s; inside a car box -> %.2f m out" % [po.length(), pc, bx.length()])
+	crowd.despawn(behind)
 	crowd.despawn(slow)
 	crowd.despawn(fast)
 	p.mode = "walk"
@@ -163,6 +180,34 @@ func _initialize():
 		return d < 2.5 and not Array(tr.tcross(k.ri)).any(func(sx): return absf(sx - k.s) < 8.0))
 	ok("cars_1800", on_main.size() >= 1 and tr.cars.size() >= 5 and in_corridor.is_empty(), "18:00 downtown: %d cars, %d on Main St (crawl %.1f m/s max), %d in the trail corridor" % [
 		tr.cars.size(), on_main.size(), on_main.map(func(k): return k.v0).max() if on_main else 0.0, in_corridor.size()])
+	# world-content round: the arterials (Augusta, Church, Academy, Laurens, Pleasantburg, Wade Hampton, Poinsett) carry
+	# 4-8x the cars per km of the other streets round them at 18:00; the nearest cars within 40 m are heard
+	var art_pos := Vector2.INF
+	for ri in tr.art_roads:
+		var al: Dictionary = tr.roads[ri].line
+		if al.len > 150.0 and al.pts[0].distance_to(crowd.player_xz()) < 1500.0:
+			art_pos = GEO.at(al, al.len / 2.0)
+			break
+	p.global_position = main.ground(art_pos) + Vector3.UP * 0.2
+	for car in tr.cars.duplicate():
+		tr._drop(car)
+	tr.census(true, crowd.player_xz())
+	await frames(60)
+	var km := [0.0, 0.0]
+	for ri in tr.roads.size():
+		var l2: Dictionary = tr.roads[ri].line
+		if tr.bad(ri):
+			continue
+		for i in l2.pts.size() - 1:
+			if ((l2.pts[i] + l2.pts[i + 1]) / 2.0).distance_to(crowd.player_xz()) < tr.RING:
+				km[int(tr.roads[ri].art)] += l2.pts[i].distance_to(l2.pts[i + 1]) / 1000.0
+	var n_art: int = tr.cars.filter(func(k): return tr.roads[k.ri].art).size()
+	var n_other: int = tr.cars.size() - n_art
+	var ratio: float = (n_art / maxf(km[1], 0.01)) / maxf(n_other / maxf(km[0], 0.01), 0.01)
+	var heard: int = tr._voices.filter(func(v): return v[0].playing).size() if not tr._voices.is_empty() else 0
+	ok("arterials", n_art >= 5 and ratio >= 4.0 and tr.honks == 0, "18:00 by an arterial: %d cars on %.1f km of arterial, %d on %.1f km of other streets: %.1fx the density; car voices playing %d, horns %d" % [
+		n_art, km[1], n_other, km[0], ratio, heard, tr.honks])
+	p.global_position = at("main_street")  # back downtown for the night / Bike Taxi / trolley steps
 	crowd.fixed.hour = 3.0
 	crowd.census(true)
 	tr.census(true, crowd.player_xz())

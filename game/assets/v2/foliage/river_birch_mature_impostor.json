@@ -1,0 +1,56 @@
+{
+  "source_glb": "game/assets/v2/foliage/river_birch_mature.glb",
+  "tree_height_m": 14.0,
+  "frame_width_m": 7.3500000000000005,
+  "frame_height_m": 14.700000000000001,
+  "center_height_m": 7.0,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "river_birch_mature_impostor.png",
+      "sha256": "fc81497be324a96ada2c85f798f14b2583844c4f3af613f2eb090c39a9738e5e"
+    },
+    "normal": {
+      "file": "river_birch_mature_impostor_normal.png",
+      "sha256": "3fe0bc553f937a22305e9f9188045231f27ea1dd6e8116d1cec593a40beef16b"
+    }
+  },
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; load as linear/non-color, not sRGB.",
+  "quad_center_local": [
+    0,
+    7.0,
+    0
+  ],
+  "root_pixel_y": [
+    499.8095238095238,
+    467.1452413036346
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2 with top-left image origin",
+  "runtime": "Alpha scissor .5 (as Codex impostors)"
+}

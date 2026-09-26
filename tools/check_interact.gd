@@ -10,6 +10,7 @@
 # Backs up user://save.json.
 # Run: godot --headless --path game -s ../tools/check_interact.gd
 extends SceneTree
+const NSPECIES = 13  # the wildlife journal (wildlife.gd SPECIES: 11 + white-tailed deer, red fox)
 
 var main: Node
 var p: CharacterBody3D
@@ -118,6 +119,20 @@ func _initialize():
 	ok("swim", in_swim and parked_ok and not s.swimming and s.exits >= 1 and p.mode == "bike" and s.water_at(ix.xz(p.global_position)).depth < 1.2,
 		"reach at %s: swim=%s bike parked=%s clip=%s; climbed out after %.1f s at %s, mode %s, drips %s%s" % [reach.round(), in_swim, parked_ok, ix.clip("swim", "walk"), n / 60.0,
 		ix.xz(p.global_position).round(), p.mode, p.has_node("interact_drip"), " (Audio has no \"splash\" stream)" if s.splash_missing else ""])
+	# world-content round (Bennett: "leave the water quickly and easily"): swimming 4 m from the channel's edge, Jump climbs
+	# out at the nearest dry spot within a couple of seconds
+	p.mode = "walk"
+	await put(main.ground(reach + bank * 4.2) + Vector3.UP * 0.15)
+	var jin: bool = s.swimming
+	Input.action_press("jump")
+	await frames(2)
+	Input.action_release("jump")
+	var nj := 0
+	while (s.swimming or s._clip_t > 0.0) and nj < 60 * 4:
+		await physics_frame
+		nj += 1
+	ok("swim_jump", jin and not s.swimming and s.water_at(ix.xz(p.global_position)).depth < 1.2, "swimming at %s: Jump -> out in %.2f s at %s (water depth there %.2f)" % [
+		(reach + bank * 4.2).round(), nj / 60.0, ix.xz(p.global_position).round(), s.water_at(ix.xz(p.global_position)).depth])
 	# 3. the falls lip: sprint upstream in the lower pool for 12 s
 	var fx: Transform3D = s._falls
 	p.mode = "walk"
@@ -255,6 +270,7 @@ func _explore(w: Node3D):
 	ph.exit()
 	await real(0.7)
 	var back: bool = Engine.time_scale == 1.0 and main.hud.get_parent().visible and not main.env.frozen and not p.parked and not ph.layer.visible and c.photo_cam == null
+	print("photo conditions: entered %s hud_off %s ts %s still %s zoomed %s grade %s grid %s meta %s back %s" % [entered, hud_off, ts, still, zoomed, ph.grade, ph.grid, meta_ok, back])
 	ok("photo", entered and hud_off and ts == 0.0 and still and zoomed and ph.grade == 1 and ph.grid and meta_ok and back,
 		"entered=%s HUD off=%s; after 0.9 s time_scale %.2f, clock %.2f h held=%s (npc still, parked); 50 mm fov %.2f -> %d mm fov %.2f, grade %s, grid %s; postcard %s; out: time_scale %.2f, HUD %s, clock running %s" % [
 		entered, hud_off, ts, h0, still, fov50, int(round(ph.focal)), ph.cam.fov if ph.cam else ph.fov_for(ph.focal), ph.GRADES[ph.grade], ph.grid,
@@ -358,11 +374,11 @@ func _explore(w: Node3D):
 	cam.queue_free()
 	var jr_ok: bool = early_j and not m.is_empty() and m.place != "" and m.short == ev.date_text() and m.season == main.env.season and not j.species.has("grey_squirrel") \
 		and not j.species.has("turtle") and dj.get("species", {}).has("mallard") and ex.toast.visible and ex.toast.get_node("Title").text == "Mallard" \
-		and wl.SPECIES.size() == 11 and wl.sightable().any(func(e): return e[0] == "mallard") and wl.rabbits.size() == wl.RABBIT_POOL \
-		and wl.rabbits[0].node.get_child(0).get_child_count() >= 9
-	ok("journal", jr_ok, "mallard 6 m ahead: not yet at 1.0 s=%s, stamped by 1.9 s: %s; squirrel behind %s, slider 12 m %s; species %d -> %d of %d; toast \"%s\"; %d swamp rabbits (%d parts)" % [
+		and wl.SPECIES.size() == NSPECIES and wl.sightable().any(func(e): return e[0] == "mallard") and wl.rabbits.size() == wl.RABBIT_POOL \
+		and (wl.rabbits[0].anim != null or wl.rabbits[0].node.get_child(0).get_child_count() >= 9)  # the rigged glb, or the primitive one
+	ok("journal", jr_ok, "mallard 6 m ahead: not yet at 1.0 s=%s, stamped by 1.9 s: %s; squirrel behind %s, slider 12 m %s; species %d -> %d of %d; toast \"%s\"; %d swamp rabbits (%d parts, -1 = the rigged glb)" % [
 		early_j, m, j.species.has("grey_squirrel"), j.species.has("turtle"), s0, j.species.size(), wl.SPECIES.size(), ex.toast.get_node("Title").text,
-		wl.rabbits.size(), wl.rabbits[0].node.get_child(0).get_child_count()])
+		wl.rabbits.size(), -1 if wl.rabbits[0].anim != null else wl.rabbits[0].node.get_child(0).get_child_count()])
 	# 10. hidden spots: Honor Tower top from the deck (not at its base), the Springer tunnel from its floor (not the road)
 	var sp: Node = ex.spots
 	var tower: Dictionary = sp.list.filter(func(x): return x.id == "honor_tower_top")[0]
@@ -420,6 +436,6 @@ func _explore(w: Node3D):
 	main.menus.close_pause()
 	await process_frame
 	var nsp: int = j.species.size()  # the mallard, plus anything the rider happened to watch on the way
-	ok("pages", links == ["Journal   %d / 11" % nsp, "Postcards   1"] and jprog == "%d / 11" % nsp and stamp == ("First seen at %s, %s" % [m.get("place", ""), ev.date_text()]).to_upper()
+	ok("pages", links == ["Journal   %d / %d" % [nsp, NSPECIES], "Postcards   1"] and jprog == "%d / %d" % [nsp, NSPECIES] and stamp == ("First seen at %s, %s" % [m.get("place", ""), ev.date_text()]).to_upper()
 		and unseen == "Not seen yet." and sprog == "FOUND 2 / 8" and cards == 1 and painted and pplace == "Liberty Bridge" and jp_gone,
 		"links %s; Journal \"%s\", mallard \"%s\", unseen \"%s\", spots \"%s\"; Postcards %d card(s), painted (no capture headless)=%s \"%s\"" % [links, jprog, stamp, unseen, sprog, cards, painted, pplace])

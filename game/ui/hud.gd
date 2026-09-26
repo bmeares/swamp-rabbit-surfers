@@ -491,7 +491,7 @@ func _process(dt: float):
 		glyph.queue_redraw()
 	# gauges: redraw while the stamina / fuel arc shows or fades, and when the compass heading moves
 	var v := -1.0
-	if p.mode == "walk":
+	if p.mode in ["walk", "bike", "ebike", "skates", "trishaw"]:  # sprint on wheels too (world-content round)
 		v = p.stamina
 	elif p.mode == "jetpack":
 		v = p.fuel
@@ -666,7 +666,7 @@ func _draw_gauges():
 		gauges.draw_string(_caps_font, at, _gain_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(GOLD, a))
 	# stamina (on foot) / fuel (jetpack): a thin gold arc to the right of the rider while not full
 	var v := -1.0
-	if p.mode == "walk":
+	if p.mode in ["walk", "bike", "ebike", "skates", "trishaw"]:  # sprint on wheels too (world-content round)
 		v = p.stamina
 	elif p.mode == "jetpack":
 		v = p.fuel

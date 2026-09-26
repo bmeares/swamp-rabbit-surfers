@@ -1,0 +1,56 @@
+{
+  "source_glb": "game/assets/v2/external/foliage/usn_oak_young.glb",
+  "tree_height_m": 7.599999904632568,
+  "frame_width_m": 8.688436852145577,
+  "frame_height_m": 17.376873704291153,
+  "center_height_m": 3.799999952316284,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "usn_oak_young_impostor.png",
+      "sha256": "632fa4210bb38d10356cdc25b04e52319f923cb0cafe0dfd2d78e226c94cd90b"
+    },
+    "normal": {
+      "file": "usn_oak_young_impostor_normal.png",
+      "sha256": "5873283c779f5a5f0df781415327addf5d98f766fa58de493e299c400dc6b6f4"
+    }
+  },
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; load as linear/non-color, not sRGB.",
+  "quad_center_local": [
+    0,
+    3.799999952316284,
+    0
+  ],
+  "root_pixel_y": [
+    367.96490281824856,
+    352.96445017285913
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2 with top-left image origin",
+  "runtime": "Alpha scissor .5 (as Codex impostors)"
+}

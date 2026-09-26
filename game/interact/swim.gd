@@ -192,17 +192,29 @@ func tick(dt: float):
 	_dive_t = maxf(0.0, _dive_t - dt)
 	var fwd := -p.global_transform.basis.z
 	var next: Vector2 = here + (Vector2(fwd.x, fwd.z) * p.speed + q.current) * dt
+	# world-content round (Bennett: "the player must be able to leave the water quickly and easily"): swimming toward
+	# any bank or wall, the first dry spot within EXIT_REACH ahead is taken: stepped onto when it is under BANK_MAX
+	# above the water, climbed onto (the climb_out clip, a ledge grab) up to LEDGE_MAX; Jump climbs out at the nearest
+	# dry spot round you at once. Higher walls hold you in the water (never through them).
+	if Input.is_action_just_pressed("jump"):
+		var ex := exit_spot(here, q.surface, Vector2.ZERO)
+		if ex != Vector3.INF:
+			_exit(ex, ex.y - q.surface > BANK_MAX * 0.5)
+			return
 	var qn := water_at(next)
-	if qn.depth < SWIM_DEPTH:
+	if qn.depth < SWIM_DEPTH or (throttle > 0.1 and _wall_ahead(here, Vector2(fwd.x, fwd.z), q.surface)):
 		if qn.kind == "drop":
 			next = here + q.current * dt  # the lip: only the current moves you, back downstream
 			p.speed = 0.0
 		else:
-			var g: float = ix.ground_y(next + Vector2(fwd.x, fwd.z) * 0.4, q.surface + 3.0)
-			if throttle > 0.1 and g - q.surface < BANK_MAX:
-				_exit(Vector3(next.x, g + 0.05, next.y), true)
+			var ex := exit_spot(here, q.surface, Vector2(fwd.x, fwd.z)) if throttle > 0.1 else Vector3.INF
+			if ex != Vector3.INF:
+				_exit(ex, ex.y - q.surface > BANK_MAX * 0.5)
 				return
-			next = here  # bank too high (or backing into the shallows): hold on
+			if qn.depth < SWIM_DEPTH * 0.5 and throttle > 0.1:
+				pass  # wading up a gentle shelf: keep going (the next frame's step leaves the water)
+			else:
+				next = here  # a wall higher than LEDGE_MAX (or backing into the shallows): hold on
 	var bob := sin(Time.get_ticks_msec() * 0.003) * 0.04
 	var dive := sin(PI * (1.0 - _dive_t / DIVE_S)) * DIVE_M if _dive_t > 0.0 else 0.0
 	var sub := 0.0 if ix.clip("swim", "") != "" else SUBMERGE
@@ -212,6 +224,53 @@ func tick(dt: float):
 	p.velocity = Vector3(next.x - here.x, 0.0, next.y - here.y) / maxf(dt, 1e-4)
 	p.hold_clip = ix.clip("dive", ix.clip("swim", "walk")) if _dive_t > 0.0 else (ix.clip("swim", "walk") if absf(p.speed) > 0.2 else ix.clip("tread", "idle"))
 	p._follow_cam(dt, Vector3(0, 2.5, 6.5))
+
+const LEDGE_MAX := 2.6   # m above the water a ledge grab still reaches
+const EXIT_REACH := 1.6  # m ahead (or round you, on Jump) searched for a dry spot
+
+# The first dry, walkable spot ahead (dir) or round you (dir ZERO) within EXIT_REACH: its ground (physics ray: the bank,
+# the falls model, a deck) at most LEDGE_MAX over the water, the spot not under water, clear to stand (a capsule test).
+# Vector3.INF when there is none.
+func exit_spot(here: Vector2, surf: float, dir: Vector2) -> Vector3:
+	var dirs: Array = [dir] if dir != Vector2.ZERO else range(16).map(func(k): return Vector2.from_angle(k * TAU / 16.0))
+	var best := Vector3.INF
+	for d: Vector2 in dirs:
+		for r in [0.5, 0.9, 1.3, EXIT_REACH]:
+			var at: Vector2 = here + d * r
+			var qa := water_at(at)
+			if qa.depth >= SWIM_DEPTH * 0.8 and qa.kind != "none":
+				continue
+			var g: float = ix.ground_y(at, surf + LEDGE_MAX + 1.5)
+			if g - surf > LEDGE_MAX or g < surf - 1.0:
+				break
+			var spot := Vector3(at.x, g + 0.05, at.y) + Vector3(d.x, 0, d.y) * 0.35
+			if not _clear(spot):
+				continue
+			if best == Vector3.INF or Vector2(spot.x, spot.z).distance_to(here) < Vector2(best.x, best.z).distance_to(here):
+				best = spot
+			break
+		if best != Vector3.INF and dir != Vector2.ZERO:
+			break
+	return best
+
+func _wall_ahead(here: Vector2, dir: Vector2, surf: float) -> bool:  # a wall / bank face within 0.8 m at the water line
+	var p: CharacterBody3D = ix.p
+	if dir.length_squared() < 0.01 or not is_finite(surf) or not is_finite(here.x) or not is_finite(here.y):
+		return false
+	var q := PhysicsRayQueryParameters3D.create(Vector3(here.x, surf + 0.3, here.y), Vector3(here.x + dir.x * 0.8, surf + 0.3, here.y + dir.y * 0.8))
+	q.exclude = [p.get_rid()]
+	return not p.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+func _clear(at: Vector3) -> bool:  # the rider's capsule fits standing there
+	var p: CharacterBody3D = ix.p
+	var sh := CapsuleShape3D.new()
+	sh.radius = 0.3
+	sh.height = 1.6
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = sh
+	q.transform = Transform3D(Basis(), at + Vector3.UP * 0.95)
+	q.exclude = [p.get_rid()]
+	return p.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 func _enter(q: Dictionary):
 	var p: CharacterBody3D = ix.p

@@ -168,7 +168,7 @@ func _initialize():
 	c.use(p)
 	await frames(2)
 	ok("visits", b2 - b1 == 25 and main.save.bucks - b2 == 10, "Sigal Music Museum twice -> +%d (once per day), book return -> +%d; %s" % [b2 - b1, main.save.bucks - b2, main.msg])
-	# street props: a food truck menu, a trail counter collectible, a bench seat, the Saturday Market
+	# street props: a food truck menu, no trail counters (removed), a bench seat, the Saturday Market
 	var wb: Node3D = main.get_node("World")
 	main.econ[1].bucks += 30
 	var ft: Array = wb.food_trucks[0]
@@ -179,11 +179,7 @@ func _initialize():
 	var paid: int = fb - c.st().bucks
 	await frames(2)
 	var truck_ok: bool = truck_rid.begins_with("food_truck") and bought and paid == int(c.data.restaurants[truck_rid].menu[0].price)
-	p.global_position = wb.counters[0][1] + Vector3(0, 0.3, 0)
-	var f0: int = main.save.get("found", []).size()
-	c.use(p)
-	await frames(2)
-	var counter_ok: bool = main.save.found.size() == f0 + 1 and "trail users" in main.msg
+	var counter_ok: bool = wb.counters.is_empty() and not c.has_method("counter_text")  # world-content round: trail counters removed everywhere
 	var seat: Array = wb.seats[0]
 	p.global_position = seat[0] + Vector3(0.3, 0, 0)
 	c.use(p)
@@ -234,8 +230,8 @@ func _initialize():
 	c.seen_nb.clear()
 	p.global_position = main.ground(c._point_in(nbp)) + Vector3.UP * 0.5
 	await frames(70)
-	ok("hoods", inside and c.banner.text.begins_with("Now entering"), "neighborhood:north_main -> %s (point inside=%s); banner '%s'; counter read: %s" % [
-		nbp.name if nbp else "-", inside, c.banner.text.replace("\n", " / ").left(80), c.counter_text(main.get_node("World").counters[0])])
+	ok("hoods", inside and c.banner.text.begins_with("Now entering"), "neighborhood:north_main -> %s (point inside=%s); banner '%s'" % [
+		nbp.name if nbp else "-", inside, c.banner.text.replace("\n", " / ").left(80)])
 	# BCycle
 	var st: Array = c.places.bcycle[0].xz
 	await goto(main.ground(Vector2(st[0], st[1])))

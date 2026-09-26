@@ -11,7 +11,7 @@ const INK := Color(0.07, 0.045, 0.03)       # warm near-black brown: scrims, pan
 const FRAUNCES := "res://ui/fonts/fraunces/Fraunces.ttf"          # OFL, variable: opsz wght SOFT WONK
 const SOURCE_SANS := "res://ui/fonts/sourcesans3/SourceSans3.ttf"  # OFL, variable: wght
 const TIME_PRESETS := ["Sunrise", "Noon", "Sunset", "Midnight"]
-const CONTROLS := "Move W A S D / left stick     Sprint Shift / L3     Jump Space / A\nUse F / X: talk, eat, bus, BCycle, hammock, elevator, planes\nMap M / Back     Quests J / D-pad up     Photo P / R3, Enter saves a postcard     Sit F on any seat, then wait     Journal and Postcards in this menu\nSwitch wheels Tab / Y     Bell B     Paraglider G (falling)     Three Parks Loop R\nBike Taxi C / D-pad down     Co-op chat T, quick phrases 1-5\nPause Esc / Start"
+const CONTROLS := "Move W A S D / left stick     Sprint Shift / L3 (on wheels too)     Jump Space / A (in the water: climb out)\nUse F / X: talk, eat, bus, BCycle, hammock, elevator, planes\nMap M / Back     Quests J / D-pad up     Photo P / R3, Enter saves a postcard     Sit F on any seat, then wait     Journal and Postcards in this menu\nSwitch wheels Tab / Y     Bell B, or X / F on wheels with nothing to use     Paraglider G (falling)     Three Parks Loop R\nBike Taxi C / D-pad down     Co-op chat T, quick phrases 1-5\nPause Esc / Start"
 
 var main: Node
 var title_ui: Control
@@ -450,6 +450,14 @@ func _settings(with_time: bool) -> VBoxContainer:
 	q.selected = main.ENV.LEVELS.find(main.ENV.load_quality())
 	q.item_selected.connect(func(i): main.ENV.save_quality(main.ENV.LEVELS[i]); if main.env: main.env.apply(main.ENV.LEVELS[i]))
 	v.add_child(q)
+	# play: free play / creative mode (main.set_free_play: settings.json + the save), world-content round
+	v.add_child(_label("Play"))
+	var fp := CheckButton.new()
+	fp.name = "FreePlay"
+	fp.text = "Free play (every vehicle and look)"
+	fp.button_pressed = main.free_play() if main and main.has_method("free_play") else false
+	fp.toggled.connect(func(on): if main and main.has_method("set_free_play"): main.set_free_play(on))
+	v.add_child(fp)
 	# display: borderless fullscreen (desktop; F11 anywhere) and the frame-rate pill (ui/display_prefs.gd)
 	v.add_child(_label("Display"))
 	if DISPLAY.desktop():

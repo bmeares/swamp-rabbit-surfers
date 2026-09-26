@@ -1163,7 +1163,7 @@
   "start": "start",
   "nodes": {
    "start": {
-    "text": "Did you know there are counters along the trail? They tally everyone who rolls by. You just counted!",
+    "text": "Did you know the trail has its mileage painted right on the asphalt? G for the Green Line, then the miles times ten.",
     "choices": [
      {
       "text": "Where are they?",
@@ -1187,7 +1187,7 @@
     "effects": []
    },
    "where": {
-    "text": "I'm checking the counters today. Travelers Rest, Furman, the Cafe, Unity Park. Want to do the rounds?",
+    "text": "I'm checking the painted mile codes today. Travelers Rest, Furman, the Cafe, Unity Park. Want to do the rounds?",
     "choices": [
      {
       "text": "Sure.",

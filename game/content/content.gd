@@ -208,7 +208,28 @@ func slot(n: Dictionary) -> String:
 			return s.place
 	return n.home
 
+var _npc_settle := false
+# Spawned standing residents stood on main.ground, which is the falls pool's surface under the Liberty Bridge deck (five of
+# them in the water in the title vista): once the colliders are queryable, each goes to its _walk_y footing.
+func _settle_npcs():
+	for id in npcs:
+		var node: Node3D = npcs[id]
+		if node.get_meta("sit", false) or node.has_meta("anchor_ok"):
+			continue
+		node.set_meta("anchor_ok", true)
+		var q := _walk_y(xz(node.position))
+		for k in 24:  # in the water: the nearest dry footing round it (rings of 2-12 m)
+			if _dry(q):
+				break
+			q = _walk_y(xz(node.position) + Vector2.from_angle(k * 2.4) * (2.0 + k * 0.45))
+		node.position = q
+		node.set_meta("anchor", q)
+		node.set_meta("goal", q)
+		node.set_meta("gxz", xz(q))
+		node.set_meta("gy", q.y)
+
 func spawn_npcs():
+	_npc_settle = true
 	for k in npcs:
 		npcs[k].queue_free()
 	npcs.clear()
@@ -337,6 +358,30 @@ static func _dress(path: String, n: Dictionary, col: Color, vis: Array) -> Node3
 	g.set_meta("anim", ap)
 	return g
 
+# World-content round (the M1's Mobile High frame was CPU bound on animation: residents all over the city and 16 buses
+# posed every frame, drawn only within ~60 m): every 0.5 s a resident's AnimationPlayer runs only within ANIM_R of the
+# camera, a bus's wheels / doors likewise; out of range they hold their pose (invisible at that distance anyway).
+const ANIM_R := 90.0
+var _anim_t := 0.0
+func _anim_cull(dt: float):
+	_anim_t -= dt
+	if _anim_t > 0.0:
+		return
+	_anim_t = 0.5
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var at := cam.global_position
+	for id in npcs:
+		var node: Node3D = npcs[id]
+		var on := node.global_position.distance_squared_to(at) < ANIM_R * ANIM_R
+		for ch in node.get_children():
+			var ap: AnimationPlayer = ch.get_meta("anim") if ch.has_meta("anim") else null
+			if ap and ap.active != on:
+				ap.active = on
+	for b in buses:
+		b.near = is_instance_valid(b.node) and b.node.global_position.distance_squared_to(at) < 150.0 * 150.0
+
 func _clip(node: Node3D, c: String):
 	for ch in node.get_children():
 		var ap: AnimationPlayer = ch.get_meta("anim") if ch.has_meta("anim") else null  # get_meta(k, null) errors when missing
@@ -361,6 +406,37 @@ func npc(id: String) -> Dictionary:
 
 # Clips by state: talk in dialogue, sit at restaurants, wave at a player within 6 m, walk while
 # wandering (15 m around the anchor), idle for a few seconds at each goal.
+# The drawn surface under a walker / bus, re-sampled once it has moved 0.6 m (world-content round: main.ground reads the
+# ribbon lift and the decks now; per frame for 16 buses and every walking resident it was ~2 ms of the M1's frame).
+func _ground_cached(node: Node3D, at: Vector2, walker := false) -> Vector3:
+	var last: Vector2 = node.get_meta("gxz", Vector2.INF)
+	if last.distance_squared_to(at) > 0.36:
+		node.set_meta("gxz", at)
+		node.set_meta("gy", _walk_y(at).y if walker else main.ground(at).y)
+	return Vector3(at.x, float(node.get_meta("gy")), at.y)
+
+# A resident's footing: main.ground, or a walkable collider above it within 12 m (the Liberty Bridge deck: residents
+# anchored there stood in the falls pool once main.ground followed the falls surface).
+func _walk_y(at: Vector2) -> Vector3:
+	var g: Vector3 = main.ground(at)
+	var ss: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state if main.is_inside_tree() else null
+	if ss:
+		var h: Dictionary = ss.intersect_ray(PhysicsRayQueryParameters3D.create(g + Vector3.UP * 12.0, g + Vector3.UP * 0.3))
+		if h and h.normal.y > 0.6 and not h.collider.is_class("Terrain3D"):  # Terrain3D's collider spans the falls hole
+			return h.position
+	return g
+
+# Not standing in the Reedy, the falls pool or a lake (a deck over them is fine).
+func _dry(q: Vector3) -> bool:
+	var w: Node = main.get_node_or_null("World")
+	if w and w._in_falls(xz(q)) and q.y < w.terrain.height(q.x, q.z) - 1.0:
+		return false  # in the falls glb's gorge (its pool and the reach under the Liberty Bridge: swim.gd has no volume there)
+	var ix := get_node_or_null("/root/Interact")
+	if ix == null or ix.get("swim") == null:
+		return true
+	var wa: Dictionary = ix.swim.water_at(xz(q))
+	return wa.depth < 0.2 or q.y > float(wa.surface) + 0.5
+
 func _wander(dt: float):
 	var me_pos: Vector3 = main.me().global_position if main.me() else Vector3.INF
 	for id in npcs:
@@ -387,12 +463,19 @@ func _wander(dt: float):
 			continue
 		var goal: Vector3 = node.get_meta("goal")
 		if xz(node.position).distance_to(xz(goal)) < 0.5:
+			if not node.has_meta("anchor_ok"):  # the spawn ran before the colliders were queryable: settle the anchor now
+				node.set_meta("anchor_ok", true)
+				node.set_meta("anchor", _walk_y(xz(node.get_meta("anchor"))))
 			var a: Vector3 = node.get_meta("anchor")
-			node.set_meta("goal", main.ground(xz(a) + Vector2.from_angle(randf() * TAU) * randf() * 15.0))
 			node.set_meta("wait", randf_range(2.0, 6.0))
+			for k in 4:  # a goal on the anchor's level (on a bridge deck: not over its rail into the water below)
+				var q := _walk_y(xz(a) + Vector2.from_angle(randf() * TAU) * randf() * 15.0)
+				if absf(q.y - a.y) < 1.5 and _dry(q):
+					node.set_meta("goal", q)
+					break
 		else:
 			var d: Vector2 = xz(goal - node.position).normalized() * WALK_V.get(npc(id).get("age_band", "adult"), 1.2) * dt
-			node.position = main.ground(xz(node.position) + d)
+			node.position = _ground_cached(node, xz(node.position) + d, true)
 			node.rotation.y = atan2(-d.x, -d.y)
 			_clip(node, "walk")
 
@@ -604,14 +687,6 @@ func _quest_tick(p: Node3D, dt: float):
 			qs.n += 1
 			main.msg = "Ring %d/%d" % [qs.n, step(r[1]).rings]
 			if qs.n >= step(r[1]).rings: advance(r[1])
-
-# SRA counter read: the 30-day daily average scaled by the fraction of the game day gone, +-10% daily jitter.
-func counter_text(ctr: Array) -> String:
-	if ctr.size() < 3 or ctr[2] == null:
-		return "Counter installed %s, no data yet." % (ctr[3] if ctr.size() > 3 and ctr[3] else "recently")
-	var day: int = main.env.day if main.env else 0
-	var jitter := 0.9 + 0.2 * float(absi(hash("%s:%d" % [ctr[0], day])) % 1000) / 1000.0
-	return "Today so far: %d trail users." % int(round(float(ctr[2]) * main.hour / 24.0 * jitter))
 
 func quest_log() -> String:
 	var s := st()
@@ -1021,12 +1096,12 @@ func _bus_tick(dt: float):
 				b.s = 0.0
 				b.next = 0
 		b.steer = steer_angle(b)
-		if b.skel:
+		if b.skel and b.get("near", true):  # wheels / doors only where someone can see them (_anim_cull)
 			_bus_pose(b)
 		b.lights.visible = main.env != null and main.env.night > 0.2
 		var q := _pt(b.pts, b.cum, b.s)
 		var ahead := _pt(b.pts, b.cum, minf(b.s + 3.0, b.cum[-1]))
-		var at: Vector3 = main.ground(Vector2(q[0], q[1]))
+		var at: Vector3 = _ground_cached(b.node, Vector2(q[0], q[1]))
 		b.node.position = at
 		if Vector2(ahead[0] - q[0], ahead[1] - q[1]).length() > 0.1:
 			b.node.rotation.y = atan2(-(ahead[0] - q[0]), -(ahead[1] - q[1]))
@@ -1155,18 +1230,6 @@ func use(p: Node3D) -> bool:
 		get_up(p)
 		return true
 	var wb: Node3D = main.get_node("World")
-	for i in wb.counters.size():  # trail counters: today's count as a fun fact; first read is a collectible
-		if xz(p.global_position).distance_to(xz(wb.counters[i][1])) < 2.0:
-			var line := counter_text(wb.counters[i])
-			var s0 := st()
-			var key := "counter:%d" % i
-			if key not in s0.found:
-				s0.found.append(key)
-				s0.bucks += 20
-				commit("%s: %s Collectible %d/%d found, +20 Rabbit Bucks" % [wb.counters[i][0], line, s0.found.filter(func(f): return f.begins_with("counter:")).size(), wb.counters.size()])
-			else:
-				main.msg = "%s: %s" % [wb.counters[i][0], line]
-			return true
 	if sitting:  # get up from a bench / picnic seat
 		stand_up(p)
 		return true
@@ -1255,11 +1318,14 @@ func _physics_process(dt):
 			for b in main.get_node("World").bells:
 				if b.distance_to(main.me().global_position) < 800.0:
 					bells_rung += 1
+	_bus_tick(dt)  # the buses run behind the title too (they waited at the origin: a bus in the falls pool in the title vista)
+	if _npc_settle:  # the physics frame after a spawn: residents onto the deck / ground under them (title included)
+		_npc_settle = false
+		_settle_npcs()
 	var p: Node3D = main.me()
 	if p == null:
 		return
 	_wander(dt)
-	_bus_tick(dt)
 	if riding:
 		p.global_position = riding.node.global_position + Vector3.UP * 1.5
 		if alight_next and riding.pause > 0.0:
@@ -1278,7 +1344,7 @@ func _physics_process(dt):
 		main.msg = "Buff wore off."
 	if rental_until > 0.0 and main.clock > rental_until:
 		rental_until = 0.0
-		if "bike" not in main.save.get("owned", []):
+		if "bike" not in main.save.get("owned", []) and not (main.has_method("free_play") and main.free_play()):
 			p.allowed.erase("bike")
 			if p.mode == "bike": p.mode = "walk"
 		if rented_bike:
@@ -1385,6 +1451,7 @@ func _process(_dt):
 	var p: Node3D = main.me()
 	if p == null:
 		return
+	_anim_cull(_dt)
 	_fade_tags(_dt)
 	_zone_t -= _dt
 	if _zone_t <= 0.0 and zones_enabled:

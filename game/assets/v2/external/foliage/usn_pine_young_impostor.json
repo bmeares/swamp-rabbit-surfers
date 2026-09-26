@@ -1,0 +1,56 @@
+{
+  "source_glb": "game/assets/v2/external/foliage/usn_pine_young.glb",
+  "tree_height_m": 10.59999942779541,
+  "frame_width_m": 13.18568822263807,
+  "frame_height_m": 26.37137644527614,
+  "center_height_m": 5.299999713897705,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "Cycles unlit base-color capture with transparent background; no baked sun/shadows; runtime lighting applies",
+  "textures": {
+    "albedo": {
+      "file": "usn_pine_young_impostor.png",
+      "sha256": "de2dfe0259573ef31ca129515a545f5b9e41b3668c49a8c7358844203b56070f"
+    },
+    "normal": {
+      "file": "usn_pine_young_impostor_normal.png",
+      "sha256": "d4019010abd3492953e305b52065794d1346b3134831cf9126f48b2f746e93d3"
+    }
+  },
+  "normal_space": "Tree-local Godot XYZ encoded RGB = normal*.5+.5; load as linear/non-color, not sRGB.",
+  "quad_center_local": [
+    0,
+    5.299999713897705,
+    0
+  ],
+  "root_pixel_y": [
+    358.8994394413458,
+    345.1135285913839
+  ],
+  "frame_uv": "u=(column+frame_u)/8; v=(row+frame_v)/2 with top-left image origin",
+  "runtime": "Alpha scissor .5 (as Codex impostors)"
+}

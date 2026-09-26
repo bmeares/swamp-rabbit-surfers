@@ -544,8 +544,8 @@
   {
    "id": "q_counter_census",
    "giver": "ted_albright",
-   "title": "Counter Rounds",
-   "description": "Check the trail counters from Travelers Rest to Unity Park.",
+   "title": "Mile Code Rounds",
+   "description": "Check the painted mile codes from Travelers Rest to Unity Park.",
    "steps": [
     {
      "type": "go_to",

@@ -8,7 +8,10 @@
 #  butterflies: over wildflowers in spring and summer by day;
 #  swamp rabbits: a small procedural rabbit (no Codex glb yet) on the grass above the Reedy's banks at dawn, dusk and
 #    night, nibbling, hopping off when the player comes within 6 m;
-#  sliders: Codex turtle_on_log basking at the Reedy's edge and on Furman lake on warm days.
+#  sliders: Codex turtle_on_log basking at the Reedy's edge and on Furman lake on warm days;
+#  white-tailed deer (does and a buck; external CC0, Quaternius Ultimate Animated Animals): dawn and dusk, grazing on
+#    open ground at a forest edge away from town (Paris Mountain, Furman, the upper trail), alert at 30 m, bound off at 18 m;
+#  red fox (same pack): at night, trotting the trail edge outside town, off into the brush at 15 m.
 # SPECIES is the wildlife journal's page (ui/journal.gd); sightable() feeds interact/sightings.gd.
 extends Node3D
 
@@ -35,6 +38,10 @@ const SPECIES := [
 		"fact": "The largest cottontail in North America, it swims well and takes to the water to get away."},
 	{"id": "turtle", "name": "Yellow-bellied Slider", "seen": "Warm days, basking on logs in the Reedy and Furman Lake",
 		"fact": "Sliders haul out on logs to warm up in the sun and slip into the water at the first footstep."},
+	{"id": "white_tailed_deer", "name": "White-tailed Deer", "seen": "Dawn and dusk at the forest edges, Paris Mountain and the upper trail",
+		"fact": "When a deer bolts it flips up its tail to flash the white underside, a signal the rest of the group follows."},
+	{"id": "red_fox", "name": "Red Fox", "seen": "At night along the trail edges outside town",
+		"fact": "A fox hears a mouse squeak from across a field and pounces on it through the grass, nose first."},
 ]
 
 const W = "res://assets/v2/wildlife/%s.glb"
@@ -47,6 +54,10 @@ const SQUIRREL_POOL = 6
 const BUTTERFLY_POOL = 16
 const RABBIT_POOL = 4
 const TURTLE_POOL = 4
+const DEER_POOL = 3
+const FOX_POOL = 1
+const DOG_KINDS = ["dog", "dog_shiba", "dog_husky"]  # dog walkers' breeds (shiba / husky: external CC0)
+const WILD_TOWN := 3000.0  # deer and foxes stay this far from Main St
 
 var main: Node
 var world: Node3D
@@ -58,6 +69,8 @@ var butterflies := []
 var dogs := {}       # npc id -> {node, anim, leash}
 var rabbits := []    # {node, pos, state, t, away, hops}
 var turtles := []    # {node, state}
+var deer := []       # {node, anim, kind, state (off / graze / alert / run / gone), t, pos, away}
+var foxes := []      # {node, anim, kind, state (off / walk / run / gone), t, pos, dir}
 var _t := 0.0
 var perch_trees := PackedInt32Array()  # tree_spots indices of willow oaks and red maples
 var river_pts := []  # [pos Vector2, flow dir Vector2]
@@ -104,19 +117,26 @@ func _ready():
 	for i in BIRD_POOL:
 		_todo.append(func(): birds.append(_spawn(BIRDS[i % 3], {"state": "off", "t": 0.0})))
 	for i in DUCK_POOL:
-		_todo.append(func(): ducks.append(_spawn("mallard", {"state": "off"})))
+		_todo.append(func(): ducks.append(_spawn("mallard_hen" if i % 2 else "mallard", {"state": "off"})))  # hens: every other
 	for i in SQUIRREL_POOL:
 		_todo.append(func(): squirrels.append(_spawn("grey_squirrel", {"state": "off", "t": 0.0})))
 	for i in BUTTERFLY_POOL:
 		_todo.append(func(): butterflies.append(_spawn("butterfly_monarch" if i % 2 == 0 else "butterfly_swallowtail", {"state": "off", "t": randf() * 10.0})))
 	for i in RABBIT_POOL:
 		_todo.append(func():
+			if ResourceLoader.exists(W % "swamp_rabbit"):  # the rigged glb (sit / nibble / hop / run)
+				rabbits.append(_spawn("swamp_rabbit", {"state": "off", "t": 0.0, "hops": 0}))
+				return
 			var r := {"node": rabbit_visual(), "state": "off", "t": 0.0, "kind": "swamp_rabbit", "anim": null, "hops": 0}
 			r.node.visible = false
 			add_child(r.node)
 			rabbits.append(r))
 	for i in TURTLE_POOL:
 		_todo.append(func(): turtles.append(_spawn("turtle_on_log", {"state": "off"})))
+	for i in DEER_POOL:
+		_todo.append(func(): deer.append(_spawn("white_tailed_deer" if i % 3 else "white_tailed_buck", {"state": "off", "t": 0.0, "pos": Vector2.ZERO})))
+	for i in FOX_POOL:
+		_todo.append(func(): foxes.append(_spawn("red_fox", {"state": "off", "t": 0.0, "pos": Vector2.ZERO, "dir": Vector2.RIGHT})))
 
 var _todo: Array[Callable] = []
 # Fill the pools: FILL_PER_FRAME spawns a physics frame; true when all are there (the animals start then).
@@ -157,6 +177,10 @@ func sightable() -> Array:
 		if e.state != "off": out.append(["swamp_rabbit", e.node])
 	for e in turtles:
 		if e.state == "on": out.append(["turtle", e.node])
+	for e in deer:
+		if e.state in ["graze", "alert", "run"]: out.append(["white_tailed_deer", e.node])
+	for e in foxes:
+		if e.state in ["walk", "run"]: out.append(["red_fox", e.node])
 	return out
 
 # A swamp rabbit, ~0.45 m long, from primitives: brown body and haunch, head, long ears, dark eyes, the pale tail.
@@ -219,7 +243,7 @@ func _spawn(kind: String, e: Dictionary) -> Dictionary:
 	e.kind = kind
 	if e.anim:
 		for c in e.anim.get_animation_list():
-			e.anim.get_animation(c).loop_mode = Animation.LOOP_NONE if c == "takeoff" else Animation.LOOP_LINEAR
+			e.anim.get_animation(c).loop_mode = Animation.LOOP_NONE if c in ["takeoff", "slide"] else Animation.LOOP_LINEAR
 	return e
 
 func _clip(e: Dictionary, c: String):
@@ -257,6 +281,10 @@ func _physics_process(dt):
 		_squirrel_tick(e, here, dt)
 	for e in rabbits:
 		_rabbit_tick(e, here, dt)
+	for e in deer:
+		_deer_tick(e, here, dt)
+	for e in foxes:
+		_fox_tick(e, here, dt)
 	for e in butterflies:
 		if e.state == "on":
 			e.t += dt
@@ -349,6 +377,8 @@ func _retarget(here: Vector3):
 			_clip(e, "flutter")
 	_retarget_rabbits(h2)
 	_retarget_turtles(h2)
+	_retarget_deer(h2)
+	_retarget_foxes(h2)
 
 # Swamp rabbits: dawn, dusk and night (sun under 12 deg, or before 9:00), on dry grass 11-14 m off the river centreline
 # (outside the 14 m river ribbon) within 120 m. Once one has run off it stays gone until the player moves on (300 m).
@@ -356,11 +386,17 @@ func _retarget_rabbits(h2: Vector2):
 	var el: float = main.env.sun_elevation() if main.env else 20.0
 	var want: bool = el < 12.0 or main.hour < 9.0
 	var spots := []
-	if want:
-		for i in range(0, river_pts.size(), 3):
-			var rp: Array = river_pts[i]
-			if rp[0].distance_to(h2) < 120.0:
-				spots.append(rp[0] + rp[1].orthogonal() * (12.5 if i % 2 == 0 else -12.5))
+	if want:  # on the river segments near the player (vertices alone missed long straight reaches: no rabbits at all)
+		for i in river_pts.size() - 1:
+			var a: Vector2 = river_pts[i][0]
+			var b: Vector2 = river_pts[i + 1][0]
+			if a.distance_to(b) > 400.0:
+				continue  # the next line
+			var d: Vector2 = river_pts[i][1]
+			for t in [-20.0, 0.0, 20.0]:
+				var c: Vector2 = Geometry2D.get_closest_point_to_segment(h2, a, b) + d * t
+				if c.distance_to(h2) < 120.0 and spots.size() < 16:
+					spots.append(c + d.orthogonal() * (12.5 if (i + int(t)) % 2 == 0 else -12.5))
 	for k in rabbits.size():
 		var e: Dictionary = rabbits[k]
 		if e.state == "gone":
@@ -381,9 +417,12 @@ func _rabbit_tick(e: Dictionary, here: Vector3, dt: float):
 	if e.state == "off" or e.state == "gone":
 		return
 	e.t += dt
-	var body: Node3D = e.node.get_child(0)
+	var body: Node3D = e.node.get_child(0) if e.anim == null else null  # the procedural fallback animates its body
 	if e.state == "sit":  # nibbling: the head dips, the ears twitch
-		body.rotation.x = -0.12 * maxf(0.0, sin(e.t * 2.6))
+		if body:
+			body.rotation.x = -0.12 * maxf(0.0, sin(e.t * 2.6))
+		else:
+			_clip(e, "nibble" if fmod(e.t, 5.0) < 3.0 else "sit")
 		if e.node.global_position.distance_to(here) < 6.0:
 			var away := Vector2(e.node.global_position.x - here.x, e.node.global_position.z - here.z)
 			e.away = away.normalized() if away.length() > 0.01 else Vector2.RIGHT
@@ -391,22 +430,27 @@ func _rabbit_tick(e: Dictionary, here: Vector3, dt: float):
 			e.hops = 0
 			e.t = 0.0
 			e.node.rotation.y = atan2(-e.away.x, -e.away.y)
-			body.rotation.x = 0.0
-	elif e.state == "hop":  # 0.32 s hops of 1.1 m, eight of them, then into the cover
-		var u: float = e.t / 0.32
+			if body:
+				body.rotation.x = 0.0
+			else:
+				_clip(e, "hop")
+	elif e.state == "hop":  # hops of 1.1 m (the glb's in-place hop cycle, 0.375 s), eight of them, then into the cover
+		var hop_s := 0.32 if body else 0.375
+		var u: float = e.t / hop_s
 		if u >= 1.0:
-			e.t -= 0.32
+			e.t -= hop_s
 			e.hops += 1
 			e.pos += e.away * 1.1
-			u = e.t / 0.32
+			u = e.t / hop_s
 			if e.hops >= 8:
 				e.state = "gone"
 				e.node.visible = false
 				rabbits_fled += 1
 				return
 		var xz: Vector2 = e.pos + e.away * 1.1 * u
-		e.node.global_position = main.ground(xz) + Vector3.UP * sin(u * PI) * 0.28
-		body.rotation.x = lerpf(0.35, -0.3, u)
+		e.node.global_position = main.ground(xz) + (Vector3.UP * sin(u * PI) * 0.28 if body else Vector3.ZERO)  # the clip has its own bound
+		if body:
+			body.rotation.x = lerpf(0.35, -0.3, u)
 var rabbits_fled := 0
 
 # Sliders: warm seasons by day, on logs at the river's edge (6 m off the centreline) and on Furman lake, within 150 m.
@@ -526,6 +570,143 @@ func _squirrel_tick(e: Dictionary, here: Vector3, dt: float):
 				squirrels_climbed += 1
 var squirrels_climbed := 0
 
+# Canopy % at p (the world's NLCD canopy raster), 0 without it.
+func _cover(p: Vector2) -> float:
+	var c: Dictionary = world.get("_canopy") if world.get("_canopy") != null else {}
+	if c.is_empty():
+		return 0.0
+	return (c.im as Image).get_pixelv(Vector2i(((p - c.o) / c.px).floor()).clamp(Vector2i.ZERO, c.top)).r * 255.0
+
+func _wild(p: Vector2) -> bool:  # far enough from Main St for deer and foxes
+	var ms: Vector3 = main.lm.get("main_street", Vector3.ZERO)
+	return p.distance_to(Vector2(ms.x, ms.z)) > WILD_TOWN
+
+# Deer: dawn and dusk (sun between -6 and 14 deg, morning or evening), open ground (canopy < 30 %) with forest (> 50 %)
+# 20 m to one side, 50-150 m from the player, off the roads and footprints. Gone once they bolt until the player moves 400 m.
+func _retarget_deer(h2: Vector2):
+	var el: float = main.env.sun_elevation() if main.env else 20.0
+	var want: bool = el > -6.0 and el < 14.0 and _wild(h2)
+	for e in deer:
+		if e.state == "gone":
+			if e.pos.distance_to(h2) > 400.0: e.state = "off"
+			continue
+		if not want and e.state != "off":
+			e.state = "off"
+			e.node.visible = false
+		elif want and e.state == "off" and randf() < 0.5:
+			var herd: Array = deer.filter(func(o): return o.state == "graze")
+			var at := Vector2.INF
+			if herd:  # near the others: a small group
+				var c: Vector2 = herd[0].pos + Vector2.from_angle(randf() * TAU) * randf_range(3.0, 8.0)
+				if world._free_spot(c):
+					at = c
+			else:
+				for k in 12:
+					var c := h2 + Vector2.from_angle(randf() * TAU) * randf_range(50.0, 150.0)
+					if _cover(c) >= 30.0 or not _wild(c) or not world._free_spot(c):
+						continue
+					var d := Vector2.from_angle(randf() * TAU)
+					if _cover(c + d * 20.0) > 50.0 or _cover(c - d * 20.0) > 50.0:
+						at = c
+						break
+			if at != Vector2.INF:
+				e.pos = at
+				e.state = "graze"
+				e.t = randf() * 4.0
+				e.node.global_position = main.ground(at)
+				e.node.rotation.y = randf() * TAU
+				e.node.visible = true
+				_clip(e, "graze")
+
+func _deer_tick(e: Dictionary, here: Vector3, dt: float):
+	if e.state in ["off", "gone"]:
+		return
+	e.t += dt
+	var to: Vector2 = Vector2(here.x, here.z) - e.pos
+	var d: float = to.length()
+	if e.state == "graze":
+		_clip(e, "graze" if fmod(e.t, 9.0) < 7.0 else "look")
+		if d < 30.0:
+			e.state = "alert"
+			e.node.rotation.y = atan2(-to.x, -to.y)
+			_clip(e, "alert")
+	elif e.state == "alert":
+		if d < 18.0:
+			e.state = "run"
+			e.t = 0.0
+			e.away = (-to).normalized() if d > 0.01 else Vector2.RIGHT
+			e.node.rotation.y = atan2(-e.away.x, -e.away.y)
+			_clip(e, "run")
+		elif d > 40.0:
+			e.state = "graze"
+	elif e.state == "run":  # 9 m/s for 5 s, into the trees
+		e.pos += e.away * 9.0 * dt
+		e.node.global_position = main.ground(e.pos)
+		if e.t > 5.0:
+			e.state = "gone"
+			e.node.visible = false
+			deer_fled += 1
+var deer_fled := 0
+
+# Foxes: at night (sun under -4 deg), 6 m off the trail outside town, 40-120 m from the player; they trot along the edge,
+# stop to look, and run off into the brush at 15 m.
+func _retarget_foxes(h2: Vector2):
+	var el: float = main.env.sun_elevation() if main.env else 20.0
+	var want: bool = el < -4.0 and _wild(h2)
+	for e in foxes:
+		if e.state == "gone":
+			if e.pos.distance_to(h2) > 400.0: e.state = "off"
+			continue
+		if not want and e.state != "off":
+			e.state = "off"
+			e.node.visible = false
+		elif want and e.state == "off":
+			for l in main.wj.trail:
+				var found := false
+				for i in range(0, l.size() - 1, 4):
+					var a := Vector2(l[i][0], l[i][1])
+					var b := Vector2(l[i + 1][0], l[i + 1][1])
+					var dd := a.distance_to(h2)
+					if dd < 40.0 or dd > 120.0 or a.distance_to(b) < 0.5:
+						continue
+					var dir := (b - a).normalized()
+					e.pos = a + dir.orthogonal() * (6.0 if randf() < 0.5 else -6.0)
+					e.dir = dir if randf() < 0.5 else -dir
+					if world._free_spot(e.pos):
+						e.state = "walk"
+						e.t = 0.0
+						e.node.global_position = main.ground(e.pos)
+						e.node.visible = true
+						found = true
+						break
+				if found:
+					break
+
+func _fox_tick(e: Dictionary, here: Vector3, dt: float):
+	if e.state in ["off", "gone"]:
+		return
+	e.t += dt
+	var to: Vector2 = Vector2(here.x, here.z) - e.pos
+	if e.state == "walk":
+		var pausing := fmod(e.t, 12.0) > 9.0
+		_clip(e, "look" if pausing else "walk")
+		if not pausing:
+			e.pos += e.dir * 1.2 * dt
+			e.node.global_position = main.ground(e.pos)
+		e.node.rotation.y = atan2(-e.dir.x, -e.dir.y)
+		if to.length() < 15.0:
+			e.state = "run"
+			e.t = 0.0
+			e.dir = (-to).normalized() if to.length() > 0.01 else e.dir
+			e.node.rotation.y = atan2(-e.dir.x, -e.dir.y)
+			_clip(e, "run")
+	elif e.state == "run":
+		e.pos += e.dir * 8.0 * dt
+		e.node.global_position = main.ground(e.pos)
+		if e.t > 3.0:
+			e.state = "gone"
+			e.node.visible = false
+
 # Dog walkers: NPC ids with hash % 10 == 0 while they are out walking (not seated).
 func _dogs(dt: float):
 	if main.content == null:
@@ -534,7 +715,8 @@ func _dogs(dt: float):
 		var npc: Node3D = main.content.npcs[id]
 		var has: bool = absi(hash(id)) % 10 == 0 and not npc.get_meta("sit", false)
 		if has and not dogs.has(id):
-			var e := _spawn("dog", {})
+			var kind: String = DOG_KINDS[(absi(hash(id)) / 10) % DOG_KINDS.size()]
+			var e := _spawn(kind if ResourceLoader.exists(W % kind) else "dog", {})
 			e.node.visible = true
 			e.node.global_position = npc.global_position + npc.global_basis * Vector3(0.9, 0, 0.6)
 			var leash := MeshInstance3D.new()
@@ -583,7 +765,8 @@ func counts() -> Dictionary:
 	var c := {"birds": birds.filter(func(b): return b.state != "off").size(), "mallard": ducks.filter(func(d): return d.state == "on").size(),
 		"heron": herons.filter(func(h): return h.node != null).size(), "squirrel": squirrels.filter(func(s): return s.state != "off").size(),
 		"butterfly": butterflies.filter(func(b): return b.state == "on").size(), "dog": dogs.size(),
-		"swamp_rabbit": rabbits.filter(func(r): return r.state in ["sit", "hop"]).size(), "turtle": turtles.filter(func(t): return t.state == "on").size()}
+		"swamp_rabbit": rabbits.filter(func(r): return r.state in ["sit", "hop"]).size(), "turtle": turtles.filter(func(t): return t.state == "on").size(),
+		"deer": deer.filter(func(d): return d.state in ["graze", "alert", "run"]).size(), "fox": foxes.filter(func(f): return f.state in ["walk", "run"]).size()}
 	for k in BIRDS:
 		c[k] = birds.filter(func(b): return b.state != "off" and b.kind == k).size()
 	return c

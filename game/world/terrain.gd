@@ -52,6 +52,269 @@ var _holes := []              # [Transform3D, Vector2 half]: re-cut when a regio
 var _stream_at := Vector2.INF
 var focus0 := Vector2.ZERO    # first streaming point (world_builder sets its stream focus)
 
+# ---- aerial colour (docs/CHECKPOINT-aerial.md) -------------------------------------------------------------------
+# res://data/aerial_8m + aerial_2m_core (tools/bwg/export_aerial.py): SC RFA orthoimagery, graded for the art direction.
+# Each region's Terrain3D colour map tints the painted layers toward the aerial colour: per vertex
+#   colour = lerp(1, aerial / layer_reference, AERIAL_K[layer]) / AERIAL_GAIN   (linear; the layers' albedo_color x GAIN)
+# so a lawn pixel's painted texture averages to lerp(its own colour, the real colour, k) and the brushwork stays.
+# Lazy: the load and every region's map run on WorkerThreadPool; a region shows the flat 1 / GAIN map (= untinted)
+# until its map lands (_aerial_poll, each physics frame). Waiting for the start ring cost the M1 +1 s of launch.
+# Worker code is static over `_ax` (a Dictionary the tasks capture), so a task never locks or outlives the node.
+const AERIAL = "res://data/aerial_8m"
+const AERIAL_CORE = "res://data/aerial_2m_core"
+const AERIAL_K := [0.45, 0.2, 0.4, 0.45, 0.3, 0.35]  # lawn, forest_floor (under trees: little), dirt, meadow, rock, gravel
+const AERIAL_GAIN := 1.6  # colour maps can only darken (<= 1): tints are / GAIN, apply_season() multiplies the layers by it
+const AERIAL_FAR_K := 0.6  # far-field vertex colours: FAR_COL.lerp(aerial, k)
+# _ax keys: aer, m (8 m Image RGB8 + sidecar), core, cm (2 m core or null: Low tier skips it), far (64 m copy),
+# col (region -> Image), mx (Mutex for col), reg_m, px, ref (per layer 1 / linear MATS colour).
+var _ax := {}
+var _aer_on := false     # an aerial file exists: the layers take the gain, regions start on the flat map
+var _aer_ready := false  # the load finished (main thread reads _ax.aer only after this)
+var _aer_task := -1      # WorkerThreadPool id of the load
+var _col_task := {}      # Vector2i region -> WorkerThreadPool task id
+var _col_wait := {}      # loaded region -> true while it shows the flat map
+var _flat: Image         # uniform 1 / GAIN (linear)
+var _far_redo := []      # far regions still coloured without the aerial
+static var _lin_lut := PackedFloat32Array()  # sRGB byte -> linear
+static var _srgb_lut := PackedByteArray()    # linear 0..1 in 4096 steps -> sRGB byte
+
+# The imported Image resource, else the PNG itself (a checkout that has not run --import yet), else null.
+static func _aer_img(base: String) -> Image:
+	if not FileAccess.file_exists(base + ".json"):
+		return null
+	var im: Image = null
+	if ResourceLoader.exists(base + ".png"):
+		im = ResourceLoader.load(base + ".png", "Image") as Image
+	if im == null and FileAccess.file_exists(base + ".png"):
+		im = Image.load_from_file(ProjectSettings.globalize_path(base + ".png"))
+	if im == null or im.is_empty():
+		return null
+	im.convert(Image.FORMAT_RGB8)
+	return im
+
+static func _aer_exists() -> bool:
+	return FileAccess.file_exists(AERIAL + ".json") and (ResourceLoader.exists(AERIAL + ".png") or FileAccess.file_exists(AERIAL + ".png"))
+
+static func _luts():
+	if _lin_lut.is_empty():
+		var lin := PackedFloat32Array()
+		lin.resize(256)
+		for i in 256:
+			var c := i / 255.0
+			lin[i] = c / 12.92 if c <= 0.04045 else pow((c + 0.055) / 1.055, 2.4)
+		var srgb := PackedByteArray()
+		srgb.resize(4096)
+		for i in 4096:
+			var t := i / 4095.0
+			srgb[i] = int(255.0 * (t * 12.92 if t <= 0.0031308 else 1.055 * pow(t, 1.0 / 2.4) - 0.055) + 0.5)
+		_srgb_lut = srgb
+		_lin_lut = lin
+
+# Worker: fill ax (aer, m, core, cm, far). Leaves ax.aer null when the file is missing or does not decode.
+static func _aerial_load(ax: Dictionary, core: bool):
+	_luts()
+	var a := _aer_img(AERIAL)
+	if a == null:
+		return
+	ax.m = JSON.parse_string(FileAccess.get_file_as_string(AERIAL + ".json"))
+	if not core:  # Low / phones: 16 m (8 MB instead of 33; the memory budget is 1 GB resident)
+		a.shrink_x2()
+		ax.m.px_m = float(ax.m.px_m) * 2.0
+		ax.m.cols = a.get_width()
+		ax.m.rows = a.get_height()
+	if core:
+		var c := _aer_img(AERIAL_CORE)
+		if c:
+			ax.cm = JSON.parse_string(FileAccess.get_file_as_string(AERIAL_CORE + ".json"))
+			ax.core = c
+	var f := a.duplicate()
+	var fpx := float(ax.m.px_m)
+	while fpx < 64.0:
+		f.shrink_x2()  # -> 64 m, box filter
+		fpx *= 2.0
+	ax.far = f
+	ax.aer = a
+
+# Aerial colour at world (x, z) from the 64 m copy (far field), sRGB.
+func aerial_far(x: float, z: float) -> Color:
+	if not _aer_ready:
+		return FAR_COL[0]
+	var m: Dictionary = _ax.m
+	var f: Image = _ax.far
+	var s := 64.0
+	var q := Vector2i(((Vector2(x, z) - Vector2(m.top_left_x_m, m.top_left_z_m)) / s).floor()).clamp(Vector2i.ZERO, f.get_size() - Vector2i.ONE)
+	return f.get_pixelv(q)
+
+# `img` (8 m or the 2 m core, meta m) resampled onto region `o`'s rs x rs vertices, RGBA8 (alpha 0 outside the raster).
+# Vertex i samples the aerial at o + i * px + 2 m: the same half-pixel convention as the heightmap (terrain.gd _init).
+static func _aerial_src(img: Image, m: Dictionary, o: Vector2, rs: int, vpx: float) -> Image:
+	var apx := float(m.px_m)
+	var u := (o.x + vpx * 0.5 - float(m.top_left_x_m)) / apx - 0.5  # aerial pixel coordinate of vertex 0 (+2 m)
+	var v := (o.y + vpx * 0.5 - float(m.top_left_z_m)) / apx - 0.5
+	var out: Image
+	if apx > vpx:  # 8 m (16 m on Low): bilinear x f = apx / vpx (Godot resizes centre-aligned: dst d <- src (d + 0.5) / f - 0.5,
+		var f := roundi(apx / vpx)  # so vertex i, at src u + i / f, is dst f (u - at) + (f - 1) / 2 + i)
+		var n := rs / f + 2
+		var at := Vector2i(floori(u), floori(v))
+		var sub := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+		var r := Rect2i(at, Vector2i(n, n)).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+		if r.has_area():
+			var c := img.get_region(r)
+			c.convert(Image.FORMAT_RGBA8)
+			sub.blit_rect(c, Rect2i(Vector2i.ZERO, r.size), r.position - at)
+		sub.resize(f * n, f * n, Image.INTERPOLATE_BILINEAR)
+		var d := Vector2i(((Vector2(u, v) - Vector2(at)) * float(f) + Vector2.ONE * (f - 1) * 0.5).round())
+		out = sub.get_region(Rect2i(d, Vector2i(rs, rs)))
+	else:  # 2 m core: vertex i sits between aerial pixels 2i, 2i + 1 (+ the 2 m): box-average pairs
+		var at := Vector2i(roundi(u - 0.5), roundi(v - 0.5))
+		var sub := Image.create_empty(2 * rs, 2 * rs, false, Image.FORMAT_RGBA8)
+		var r := Rect2i(at, Vector2i(2 * rs, 2 * rs)).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+		if r.has_area():
+			var c := img.get_region(r)
+			c.convert(Image.FORMAT_RGBA8)
+			sub.blit_rect(c, Rect2i(Vector2i.ZERO, r.size), r.position - at)
+		sub.shrink_x2()
+		out = sub
+	return out
+
+# Region `loc`'s colour map (Image RGBA8, rs x rs) from its control map bytes (RF). Worker only (static, reads ax).
+# Measured headless on the dev box: 70 ms for a core region (65,536 vertices), 18 ms elsewhere.
+static func aerial_color_map(ax: Dictionary, loc: Vector2i, ctl: PackedByteArray, rs: int) -> Image:
+	var vpx: float = ax.px
+	var o := Vector2(loc) * float(ax.reg_m)
+	var src := _aerial_src(ax.aer, ax.m, o, rs, vpx)
+	var step := 2  # outside the core the source is 8 m: tint every other vertex, then resize (4x less GDScript)
+	if ax.get("core"):
+		var cm: Dictionary = ax.cm
+		var cr := Rect2(Vector2(cm.top_left_x_m, cm.top_left_z_m), Vector2(cm.cols, cm.rows) * float(cm.px_m))
+		if cr.intersects(Rect2(o, Vector2.ONE * float(ax.reg_m))):
+			src.blend_rect(_aerial_src(ax.core, cm, o, rs, vpx), Rect2i(0, 0, rs, rs), Vector2i.ZERO)
+			step = 1
+	var n := rs / step
+	if step == 2:
+		src.shrink_x2()
+	var a := src.get_data()
+	var ref: PackedFloat32Array = ax.ref
+	var out := PackedByteArray()
+	out.resize(n * n * 4)
+	var g := 4095.0 / AERIAL_GAIN
+	var lin := _lin_lut
+	var srgb := _srgb_lut
+	var has_ctl := ctl.size() >= rs * rs * 4
+	for j in n:
+		for i in n:
+			var p := (j * n + i) * 4
+			var bits := ctl.decode_u32((j * step * rs + i * step) * 4) if has_ctl else 0
+			var b0 := mini(bits >> 27 & 0x1F, 5) * 3
+			var b1 := mini(bits >> 22 & 0x1F, 5) * 3
+			var bl := float(bits >> 14 & 0xFF) / 255.0
+			var k := lerpf(AERIAL_K[b0 / 3], AERIAL_K[b1 / 3], bl) * a[p + 3] / 255.0
+			out[p] = srgb[mini(int((1.0 + (lin[a[p]] * lerpf(ref[b0], ref[b1], bl) - 1.0) * k) * g), 4095)]
+			out[p + 1] = srgb[mini(int((1.0 + (lin[a[p + 1]] * lerpf(ref[b0 + 1], ref[b1 + 1], bl) - 1.0) * k) * g), 4095)]
+			out[p + 2] = srgb[mini(int((1.0 + (lin[a[p + 2]] * lerpf(ref[b0 + 2], ref[b1 + 2], bl) - 1.0) * k) * g), 4095)]
+			out[p + 3] = 128  # roughness neutral
+	var im := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, out)
+	if step == 2:
+		im.resize(rs, rs, Image.INTERPOLATE_BILINEAR)  # ponytail: +-2 m (a quarter aerial pixel) from the centre-aligned resize
+	return im
+
+static func _col_job(ax: Dictionary, loc: Vector2i, blob: PackedByteArray, rs: int) -> Callable:
+	return func():
+		var ctl := blob.decompress(rs * rs * 4, FileAccess.COMPRESSION_DEFLATE) if not blob.is_empty() else PackedByteArray()
+		var im := aerial_color_map(ax, loc, ctl, rs)
+		ax.mx.lock()
+		ax.col[loc] = im
+		ax.mx.unlock()
+
+static func _load_job(ax: Dictionary, core: bool) -> Callable:
+	return func(): _aerial_load(ax, core)
+
+func _aerial_start(core: bool):
+	var ref := PackedFloat32Array()
+	for c in MATS:
+		var l: Color = c[0].srgb_to_linear()
+		ref.append_array([1.0 / l.r, 1.0 / l.g, 1.0 / l.b])
+	_ax = {"aer": null, "core": null, "col": {}, "mx": Mutex.new(), "reg_m": _reg_m, "px": px, "ref": ref, "want_core": core}
+	_flat = Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
+	var f := Color(1.0 / AERIAL_GAIN, 1.0 / AERIAL_GAIN, 1.0 / AERIAL_GAIN).linear_to_srgb()
+	_flat.fill(Color(f.r, f.g, f.b, 128.0 / 255.0))
+
+# Start building region loc's colour map on a worker (stream() prefetches radius + REGION_HYST).
+func _aerial_prefetch(loc: Vector2i):
+	if not _aer_ready or _col_task.has(loc):
+		return
+	_ax.mx.lock()
+	var have: bool = _ax.col.has(loc)
+	_ax.mx.unlock()
+	if have:
+		return
+	var rs := int(_reg_m / px)
+	_col_task[loc] = WorkerThreadPool.add_task(_col_job(_ax, loc, _ctl_blob(loc), rs), true, "aerial colour map")
+
+func _aerial_drop(loc: Vector2i):
+	if _ax.has("mx"):
+		_ax.mx.lock()
+		_ax.col.erase(loc)
+		_ax.mx.unlock()
+	_col_wait.erase(loc)
+
+# Every WorkerThreadPool task must be waited on before the node goes (the suite checks exit codes).
+func _exit_tree():
+	if _aer_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_aer_task)
+		_aer_task = -1
+	for t in _col_task.values():
+		WorkerThreadPool.wait_for_task_completion(t)
+	_col_task.clear()
+
+# Each physics frame: finish the load, then swap in every waiting region's map whose worker is done. Never blocks.
+func _aerial_poll():
+	if not _aer_ready and _aer_task < 0 and not _ax.has("started"):  # first physics frame = after the (blocking)
+		_ax.started = true  # world build: loading alongside it cost the M1 ~0.5 s of launch
+		_aer_task = WorkerThreadPool.add_task(_load_job(_ax, _ax.want_core), false, "aerial load")
+		return
+	if _aer_task >= 0:
+		if not WorkerThreadPool.is_task_completed(_aer_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_aer_task)
+		_aer_task = -1
+		_aer_ready = _ax.aer != null
+		if not _aer_ready:
+			_col_wait.clear()  # missing or undecodable file: regions keep the flat (untinted) map
+			return
+		_far_redo = _far.keys()  # far meshes built before the load: recoloured one per frame (all at once hitched ~1 s)
+	if not _far_redo.is_empty():
+		var loc: Vector2i = _far_redo.pop_back()
+		var fm: MeshInstance3D = _far.get(loc)
+		if is_instance_valid(fm):
+			var nm := _far_mesh(loc)
+			fm.mesh = nm.mesh
+			nm.free()
+	if _col_wait.is_empty():
+		return
+	var done := false
+	for loc: Vector2i in _col_wait.keys():
+		_aerial_prefetch(loc)
+		if _col_task.has(loc):
+			if not WorkerThreadPool.is_task_completed(_col_task[loc]):
+				continue
+			WorkerThreadPool.wait_for_task_completion(_col_task[loc])
+			_col_task.erase(loc)
+		_ax.mx.lock()
+		var im: Image = _ax.col.get(loc)
+		_ax.mx.unlock()
+		var reg = t3d.data.get_region(loc)
+		if im and reg:
+			reg.set_color_map(im)
+			done = true
+		_col_wait.erase(loc)
+	if done:
+		t3d.data.update_maps(2, true, false)  # 2 = TYPE_COLOR
+
+# Regions still on the flat map, + 1 while loading (render_stills waits for 0).
+func aerial_pending() -> int:
+	return _col_wait.size() + _far_redo.size() + (1 if _aer_on and not _aer_ready and (_aer_task >= 0 or not _ax.has("started")) else 0)
+
 func _init():
 	meta = JSON.parse_string(FileAccess.get_file_as_string(HM + ".json"))
 	var raw := FileAccess.get_file_as_bytes(HM + ".bin").decompress(int(meta.bytes), FileAccess.COMPRESSION_DEFLATE)
@@ -96,6 +359,9 @@ func _terrain3d():
 	_reg_m = rs * px
 	_corner = (origin / _reg_m).floor() * _reg_m
 	_pad = Vector2i(((origin - _corner) / px).round())
+	_aer_on = _aer_exists()
+	if _aer_on:
+		_aerial_start(radius >= 2000.0)  # the Low tier skips the 9 MB core
 	var n := Vector2i(((Vector2(img.get_size() + _pad)) / rs).ceil())
 	var c0 := Vector2i((_corner / _reg_m).round())
 	_far_mat = StandardMaterial3D.new()
@@ -252,7 +518,8 @@ func _far_mesh(loc: Vector2i) -> MeshInstance3D:
 		for i in k:
 			var x := o.x + i * FAR_STEP * px
 			var z := o.y + j * FAR_STEP * px
-			st.set_color(cols[j * k + i] if cols.size() == k * k else FAR_COL[0])
+			var fc: Color = cols[j * k + i] if cols.size() == k * k else FAR_COL[0]
+			st.set_color(fc.lerp(aerial_far(x, z), AERIAL_FAR_K) if _aer_ready else fc)
 			st.add_vertex(Vector3(x, height(x, z) - 1.5, z))
 	for j in k - 1:
 		for i in k - 1:
@@ -274,6 +541,11 @@ func stream(p: Vector2):
 		return
 	_stream_at = p
 	var changed := false
+	if _aer_ready:
+		for loc: Vector2i in _locs:
+			var rr := Rect2(Vector2(loc) * _reg_m, Vector2.ONE * _reg_m)
+			if not t3d.data.has_region(loc) and p.distance_to(p.clamp(rr.position, rr.end)) < radius + REGION_HYST:
+				_aerial_prefetch(loc)
 	for loc: Vector2i in _locs:
 		var r := Rect2(Vector2(loc) * _reg_m, Vector2.ONE * _reg_m)
 		var d := p.distance_to(p.clamp(r.position, r.end))
@@ -303,12 +575,18 @@ func stream(p: Vector2):
 			var blob := _ctl_blob(loc)
 			if not blob.is_empty():
 				reg.set_control_map(Image.create_from_data(rs, rs, false, Image.FORMAT_RF, blob.decompress(rs * rs * 4, FileAccess.COMPRESSION_DEFLATE)))
+			if _aer_on:
+				if _flat.get_width() != rs:
+					_flat.resize(rs, rs, Image.INTERPOLATE_NEAREST)
+				reg.set_color_map(_flat)
+				_col_wait[loc] = true
 			reg.sanitize_maps()
 			reg.calc_height_range()
 			t3d.data.add_region(reg, false)
 			changed = true
 		elif d > radius + REGION_HYST and on:
 			t3d.data.remove_regionl(loc, false)
+			_aerial_drop(loc)
 			if d < FAR_END + REGION_HYST:
 				if fm == null:
 					fm = _far_mesh(loc)
@@ -322,6 +600,8 @@ func stream(p: Vector2):
 		t3d.data.update_maps(3, true, false)  # TYPE_MAX: height, control, color
 
 func _physics_process(_dt):
+	if _aer_on and t3d:
+		_aerial_poll()
 	if cam:
 		if cam.current:  # belt and braces: the proxy never renders
 			cam.clear_current(false)
@@ -389,7 +669,9 @@ func tint(i: int, season: String, snow := 0.0) -> Color:
 func apply_season(season: String, snow := 0.0):
 	if t3d and t3d.assets:
 		for i in mini(MATS.size(), t3d.assets.get_texture_count()):
-			t3d.assets.get_texture(i).albedo_color = tint(i, season, snow)
+			var tc := tint(i, season, snow)
+			var gn := AERIAL_GAIN if _aer_on else 1.0
+			t3d.assets.get_texture(i).albedo_color = Color(tc.r * gn, tc.g * gn, tc.b * gn, tc.a)
 
 # Layer `seed` (a MATS index) of res://data/terrain_tex.bin as [albedo, normal] ImageTextures with the painted mip
 # chains (Terrain3D wants RGBA8 + mipmaps: albedo.rgb + height in alpha, normal.rgb + roughness in alpha). Without the

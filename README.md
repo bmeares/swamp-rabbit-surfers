@@ -20,7 +20,7 @@ along the Swamp Rabbit Trail, earn Rabbit Bucks in mini-games at real landmarks,
 |---|---|---|---|
 | Pedal / brake | W / S or Up / Down | left stick up/down, RT / LT | left joystick |
 | Steer | A / D or Left / Right | left stick left/right | left joystick |
-| Sprint (walk, stamina bar) / jump (wheels: bunny hop; jetpack: hold to thrust) | Shift / Space | L3 / A | Sprint / Jump buttons |
+| Sprint (on foot and on wheels, stamina arc) / jump (wheels: bunny hop; jetpack: hold to thrust; swimming: climb out at the nearest bank) | Shift / Space | L3 / A | Sprint / Jump buttons |
 | Pause menu: time of day (slider, sunrise / noon / sunset / midnight, freeze), season, wardrobe, quality, controls, quit to title | Esc | Start | - |
 | Map: click anywhere or search a landmark to fast travel (not during mini-games) | M | Back | Map button |
 | Plane at the KGMU apron: F to get in/out; throttle W/S, pitch Up/Down, roll A/D, yaw Q/E, gear G | | RT/LT, right stick, left stick, LB/RB, B | |
@@ -33,10 +33,10 @@ along the Swamp Rabbit Trail, earn Rabbit Bucks in mini-games at real landmarks,
 | Switch wheels (owned only; all in debug builds; `jetpack` once in save.owned) | Tab | Y / Triangle | Mode button |
 | Use: statue photo, trishaw passenger, fast travel at a trail sign or landmark | F | X / Square | Use button |
 | Focus the cafe shop (then A / click to buy); the shop also holds the wardrobe (Wear: casual / cycling / furman) | E | A / Cross | tap a shop button |
-| Title screen (live view from the Liberty Bridge): Continue, New Game, Co-op (Host / Join by code), Wardrobe, Settings (season, quality, volume), Quit; the clock, season and outfit are saved in save.json. A game day is 20 real minutes (first launch: fall, 6:30 pm) | - | - | - |
+| Title screen (live view from the Liberty Bridge): Continue, New Game, Co-op (Host / Join by code), Wardrobe, Settings (season, quality Low / High / Ultra, free play, volume), Quit; the clock, season and outfit are saved in save.json. A game day is 20 real minutes (first launch: fall, 6:30 pm) | - | - | - |
 | Call a Greenville Bike Taxi (phone menu: pick a destination, F to board when it pulls up; also the map's "Call a Bike Taxi" button) | C | D-pad down | map button |
 | Co-op: type a chat line (Enter sends) / quick phrases | T / 1-5 | - | - |
-| Bicycle bell / paraglider (while falling more than 6 m) / Three Parks Loop route line | B / G / R | - | - |
+| Bicycle bell (people within 6 m ahead make way) / paraglider (while falling more than 6 m) / Three Parks Loop route line | B / G / R | X on wheels with nothing to use | Bell button (on wheels) |
 | Debug free-fly camera (debug builds) | F1, then WASD, Q/E down/up, Shift fast, right-drag look | - | - |
 
 ## Playtest guide (GPU desktop, High quality)
@@ -53,7 +53,7 @@ Look at these in order; each is about a minute.
 
 Also worth a look: talk to residents (F), the quest log (J), a Cafe meal, a hammock between two trees, photo mode (P), a museum visit (F at the entrance, 25 bucks a day), the library book return (10 bucks a day), Fluor Field at night from the Main St gate pin, and the KGMU hangars (a spare plane waits in one).
 
-**Small rewards for looking (about five minutes).** *Photo mode:* press P on the Liberty Bridge at golden hour: the falls and the crowd slow to a stop, the HUD goes; orbit, zoom to 70 mm, try Warm film and Dusk (V), turn on the thirds grid (H) and press Enter: the frame, the Fraunces caption ("Liberty Bridge", the date, season and time) and the postmark print into the PNG for one frame (user://postcards/). *Sit and watch:* F on a Falls Park bench and let go of the keys: after 3 s the camera sits low over your shoulder, the sun runs down at 60x, shadows swing, the lamps and windows come on, the music and ambience dip, "Sitting at Falls Park, 6:42 pm" in the corner; touch any key to get up. *Journal:* stand by the Reedy and watch a mallard, a heron or a squirrel for a moment (within 8 m, 1.5 s): "New in your journal" and a stamp in Esc -> Journal (11 species, including dusk swamp rabbits above the banks and sliders basking on logs). *Hidden spots:* the Leap of Faith Overlook in Cancer Survivors Park, the Reedy at the Wyche Pavilion, the Furman Lake peninsula, the Paris Mountain summit, the top of Honor Tower, the Springer St tunnel floor, the lawn under the Liberty Bridge and the Swamp Rabbit Cafe patio each show a quiet title card once and unlock a postcard frame; the Journal counts them ("found 3 / 8") and Postcards shows your saved cards.
+**Small rewards for looking (about five minutes).** *Photo mode:* press P on the Liberty Bridge at golden hour: the falls and the crowd slow to a stop, the HUD goes; orbit, zoom to 70 mm, try Warm film and Dusk (V), turn on the thirds grid (H) and press Enter: the frame, the Fraunces caption ("Liberty Bridge", the date, season and time) and the postmark print into the PNG for one frame (user://postcards/). *Sit and watch:* F on a Falls Park bench and let go of the keys: after 3 s the camera sits low over your shoulder, the sun runs down at 60x, shadows swing, the lamps and windows come on, the music and ambience dip, "Sitting at Falls Park, 6:42 pm" in the corner; touch any key to get up. *Journal:* stand by the Reedy and watch a mallard, a heron or a squirrel for a moment (within 8 m, 1.5 s): "New in your journal" and a stamp in Esc -> Journal (13 species, including dusk swamp rabbits above the banks, sliders basking on logs, white-tailed deer grazing the forest edges on Paris Mountain and the upper trail at dawn and dusk, and a red fox on the trail edges at night). *Hidden spots:* the Leap of Faith Overlook in Cancer Survivors Park, the Reedy at the Wyche Pavilion, the Furman Lake peninsula, the Paris Mountain summit, the top of Honor Tower, the Springer St tunnel floor, the lawn under the Liberty Bridge and the Swamp Rabbit Cafe patio each show a quiet title card once and unlock a postcard frame; the Journal counts them ("found 3 / 8") and Postcards shows your saved cards.
 
 **Living city, water, air, the calendar and friends (about ten minutes).** *Crowds:* ride the trail from Unity Park toward Falls Park on a weekend morning or at golden hour (Esc -> time): walkers, joggers, skaters, dog walkers, strollers and trishaws share the trail, cyclists ring and call "On your left!", everyone files through the bollard gates at road crossings and waits at the curb; downtown has sidewalk pedestrians, patio diners and the free Greenlink trolley (F at a stop), and C (D-pad down) or the map's "Call a Bike Taxi" button brings a pedicab (you ride seated on its bench). At night the trail empties. *Trail features:* the SRT truss bridges over the Reedy and its creeks, the trailhead kiosks (F opens the map zoomed on "You are here"), the adaptive sports pavilion by the Roger C. Peace center with three spare trishaws in its bays, and the flat-lintel Springer St tunnel under South Church St's grassy road embankment, on a trail spur from the SRT at Church St (lit inside, a stash in the middle; walkers use it too). *Swimming:* walk into the Falls Park lower pool, a Reedy reach, Furman Lake or Lake Placid: strokes, a stamina bar, climb out at a bank; the current pushes you back from the lip of the falls. *Gliding:* jump from the Honor Tower deck, the Liberty Bridge mast base or the Paris Mountain summit (or press G falling more than 6 m) and soar over downtown: A/D bank, W dives, S brakes, thermals over parks lift you. *Events:* the calendar runs on real dates: Tuesday-Sunday evenings April-September are Greenville Drive game nights at Fluor Field (Fly Ball, fireworks from the Liberty Bridge on Fridays), Saturday mornings May-October close Main St for the Saturday Market, then Artisphere (May), Jazz Fest (June), Fall for Greenville (October), Ice on Main, the Christmas parade and the Liberty Bridge lights (December); each pays for showing up and has its own small activities. *Weather:* rain darkens and glosses the roads, fog rolls in on some mornings, winter can bring a light snow dusting on trees and grass. *Co-op:* title -> Co-op -> Host co-op (up to 8 riders) shows a six-letter join code; a friend types it (or your IP) and Joins. Time, season, weather, crowds and events are the host's; T types a chat line, 1-5 send quick phrases, F next to a friend's trishaw hops into its passenger seat, and quick phrase 3 starts a race; a Unity Park trishaw ride's passenger sits on the driver's trishaw for everyone.
 
@@ -92,7 +92,7 @@ Also worth a look: talk to residents (F), the quest log (J), a Cafe meal, a hamm
 The soundscape is meant to be quiet (Bennett, 2026-09-25: "peaceful and nature-focused", Firewatch as the
 reference): wind in the leaves is the default bed (about -34 LUFS), water only near the Reedy (30 m) and the falls
 (100 m), birds as occasional single calls, a quiet layer of people (muted murmur, the odd laugh or dog bark near
-groups; nothing after 22:00), no traffic, horns or engines. **B** / gamepad X (the `bell` action) rings your bell on wheels. The water beds and the default wind are CC0
+groups; nothing after 22:00), the soft roll and low hum of the nearest cars within 40 m (no horns). **B** (the `bell` action), gamepad X on wheels when nothing is usable, or the touch Bell button rings your bell. The water beds and the default wind are CC0
 field recordings (`tools/audio/fetch_field.sh`, credits in docs/ATTRIBUTION.md); the other beds and all effects are
 synthesized (`tools/audio/synth.py`, seeded numpy, 48 kHz OGG in `game/assets/v2/audio/`); the music is played
 offline on CC0 sampled instruments (`tools/audio/music_synth.py`, `fetch_samples.sh`). Levels come from targets in
@@ -156,12 +156,31 @@ Each check can also run alone; its header comment has the command. The suite giv
 (`XDG_DATA_HOME`, or `SRS_DATA_HOME` to choose one) so concurrent runs never share `user://save.json`.
 
 **Frame-time gate (manual, needs the GPU box):** on the M1 Mac Mini, from the repo root, `bash tools/check_perf.sh`
-renders every `tools/render_stills.gd` pose on the High tier with both renderers (Forward+ and Mobile) and fails when
-any pose measures under 60 fps (DESIGN.md "Art direction" budget); it takes the shared `/tmp/srs-mac.lock`, writes
+renders every `tools/render_stills.gd` pose on the High tier (the Mobile renderer since the world-content round; Ultra is
+Forward+) and fails when any pose measures under 60 fps (DESIGN.md "Art direction" budget); it takes the shared `/tmp/srs-mac.lock`, writes
 the stills and `frametimes.json` to `build/perf/<renderer>/` and prints launch-to-title against its 8 s / 12 s targets.
 Run it before a release and after any change to world_builder.gd, the shaders, env.gd or the foliage. The headless
 suite carries a proxy (check_world's frame proxy: script time per frame of the streamed world with the crowd active,
-mean under 4 ms). Tiers and measurements: docs/CHECKPOINT-perf.md.
+mean under 4 ms). Tiers and measurements: docs/CHECKPOINT-perf.md, docs/CHECKPOINT-world.md.
+
+**Free play** (Settings > Play): every vehicle (bike, ebike, skates, trishaw, jetpack; the plane at KGMU without the
+licence) and every look, sprint without tiring; saved in `user://settings.json` and the save.
+
+**Caches:** the first launch writes the tile meshes (`user://cache/tiles/<hash>/`) and the global build's state
+(`user://cache/build/<hash>.bin`, ~150 MB: streets, footprints, houses, kits, trees); later launches load them. Any data
+or builder change gives a new hash. `-- --no-tile-cache` / `-- --no-build-cache` turn them off. A warm launch replays
+the placeholders, historic markers and mile plates within 700 m of the start and the rest over the first seconds.
+
+**Street furniture and planting** (external CC0 packs, docs/CHECKPOINT-external.md): traffic signals on downtown
+junctions of two through streets, stop signs where residential streets meet, hydrants on downtown kerbs, dumpsters
+behind the Main St storefronts, cones round construction sites; shrubs in front yards, park edges and along the trail;
+river birch in the riparian forest; shiba and husky breeds among the dog walkers.
+
+**Aerial ground colour:** `game/data/aerial_8m.png` + `aerial_2m_core.png` (SC RFA imagery, graded;
+docs/CHECKPOINT-aerial.md) tint each Terrain3D region's colour map toward the real ground hue (lawn 45 %, forest floor
+20 %, others 30-45 %; the layers carry a x1.6 gain) and the far field 60 %. Built on worker threads after the title is
+up: a region shows the untinted layers until its map lands (about 0.2 s). Without an imported PNG the loader reads
+the PNG directly; without the file the terrain is untinted.
 
 ## Regenerate the world
 

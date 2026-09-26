@@ -37,12 +37,12 @@ func settle(secs := SETTLE_S):
 	# seconds after a teleport (those are the frame proxy's and the hitch list's business)
 	var wb: Node = main.get_node_or_null("World") if main else null
 	var t2 := Time.get_ticks_msec() + 25000
-	while wb and wb.has_method("stream_pending") and (wb.stream_pending() > 0 or not wb._glb_req.is_empty()) and Time.get_ticks_msec() < t2:
+	while wb and wb.has_method("stream_pending") and (wb.stream_pending() > 0 or not wb._glb_req.is_empty() or not wb._save_q.is_empty() or not wb._dt_fill_q.is_empty() or (wb.terrain and wb.terrain.aerial_pending() > 0) or not wb._bc_late.is_empty()) and Time.get_ticks_msec() < t2:
 		if follow.is_valid():
 			follow.call()
 		await process_frame
 	if wb and wb.has_method("stream_pending"):
-		print("RENDER settled: %d tiles still queued, %d glbs loading" % [wb.stream_pending(), wb._glb_req.size()])
+		print("RENDER settled: %d tiles still queued, %d glbs loading, %d tile cache saves, %d downtown fills" % [wb.stream_pending(), wb._glb_req.size(), wb._save_q.size(), wb._dt_fill_q.size()])
 
 var hidden := {}  # CanvasLayer -> true: the layers _pre_draw hid (shown again when hide_ui goes false)
 func _pre_draw():  # hide every HUD/menu layer right before the frame draws (main._process re-shows the HUD)
@@ -165,6 +165,7 @@ func _apply_scale():  # after env.apply (Settings / probe) and before each measu
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if k < 1.0 or vp.get_meta("abl_fsr", false) else Viewport.SCALING_3D_MODE_BILINEAR
 		vp.scaling_3d_scale = scale3d * k
 var vista_try := []
+var looks := []
 func _hide_suffix(w3: Node, suffix: String, on: bool):  # nature MultiMeshes whose name (before _x_y) ends with suffix
 	for t in w3.tiles.values():
 		for g in t.get_children():
@@ -342,7 +343,12 @@ func g(xz: Vector2) -> Vector3:
 # Camera at `at` looking at `look`, the (hidden, parked) rider under it so the crowd, colliders and lamps
 # stream around the view like in play.
 func pose(at: Vector3, look: Vector3, fov := 70.0):
-	p.global_position = g(Vector2(at.x, at.z)) + Vector3.UP * 0.1
+	# the (hidden) rider stands 6 m right of the view, not under the camera: in a lane the trolley and the pedicabs
+	# pulled up to it and stopped with the bell in front of the lens (main_street_day / night)
+	var f := Vector2(look.x - at.x, look.z - at.z).normalized()
+	p.global_position = g(Vector2(at.x, at.z) + Vector2(-f.y, f.x) * 6.0) + Vector3.UP * 0.1
+	if p.visual:
+		p.visual.visible = false  # every pose: the rider's visual came back (teal helmet / handlebar in the eye-level stills)
 	p.velocity = Vector3.ZERO
 	cam.fov = fov
 	cam.global_transform = Transform3D(Basis.looking_at(look - at, Vector3.UP), at)
@@ -403,6 +409,8 @@ func _initialize():
 			exclusive = true
 		elif a.begins_with("--ablate="):
 			ablate = a.trim_prefix("--ablate=").split(",")
+		elif a.begins_with("--look="):  # debug views: name:x,y,z:lx,ly,lz[:fov[:season[:hour]]] ; separated (world xz, y above ground)
+			looks = a.trim_prefix("--look=").split(";")
 		elif a.begins_with("--quality="):  # the desktop tier to render at (user://settings.json, as the Settings menu writes it)
 			load("res://world/env.gd").save_quality(a.trim_prefix("--quality="))
 	DirAccess.make_dir_recursive_absolute(out)
@@ -486,6 +494,42 @@ func _initialize():
 	var vc0 := root.get_viewport().get_camera_3d()
 	print("RENDER current camera after spawn: %s at %s (rider at %s)" % [vc0.get_path() if vc0 else "none", vc0.global_position if vc0 else Vector3.ZERO, p.global_position])
 
+	for lk: String in looks:  # --look debug views (ground-relative heights)
+		var f := lk.split(":")
+		var a3 := Array(f[1].split(",")).map(func(x): return float(x))
+		var b3 := Array(f[2].split(",")).map(func(x): return float(x))
+		state(f[4] if f.size() > 4 else "summer", float(f[5]) if f.size() > 5 else 11.0)
+		var at: Vector3 = g(Vector2(a3[0], a3[2])) + Vector3.UP * a3[1]
+		pose(at, g(Vector2(b3[0], b3[2])) + Vector3.UP * b3[1], float(f[3]) if f.size() > 3 else 65.0)
+		var tl: OmniLight3D = null
+		if f.size() > 6 and f[6] == "lamp":  # debug: one plain omni light 10 m ahead, 4 m up
+			tl = OmniLight3D.new()
+			tl.omni_range = 25.0
+			tl.light_energy = 4.0
+			root.add_child(tl)
+			tl.global_position = at + (Vector3(b3[0], 0, b3[2]) - Vector3(a3[0], 0, a3[2])).normalized() * 10.0 + Vector3.UP * 2.0
+		var wl0: Node = main.get_node_or_null("World")
+		if f.size() > 6 and f[6] == "mask" and wl0:  # debug: the lamp pool lighting every layer
+			for l in wl0.lamp_pool: l.light_cull_mask = 0xFFFFFFFF
+		if f.size() > 6 and f[6].begins_with("pool") and wl0:  # debug: only the N nearest lamp-pool lights
+			var keep := int(f[6].trim_prefix("pool"))
+			for i in range(keep, wl0.lamp_pool.size()): wl0.lamp_pool[i].visible = false
+			wl0.lamp_pool.resize(keep)
+		if f.size() > 6 and f[6] == "energy" and wl0:  # debug: the lamp pool at 4x energy, 1.0 attenuation
+			for l in wl0.lamp_pool:
+				l.light_energy = 4.0
+				l.omni_attenuation = 1.0
+		await settle()
+		var wl: Node = main.get_node_or_null("World")
+		if wl:
+			print("RENDER look %s: lit lamps %d cobras %d porches %d night_on %s" % [f[0], wl.lit_lamps, wl.lit_cobras, wl.lit_porches, wl.night_on])
+		shot("look_" + f[0])
+		if tl:
+			tl.queue_free()
+	if not looks.is_empty() and "none" in only:
+		quit()
+		return
+
 	if want("falls_park_lawn"):  # east lawn, looking west-northwest at the cascade and the Liberty Bridge
 		state("fall", 16.5)
 		var at := g(Vector2(58, 62)) + Vector3.UP * 1.7
@@ -520,6 +564,60 @@ func _initialize():
 		await settle()
 		await measure("unity_park_paving")
 		shot("unity_park_paving")
+
+	if want("bcycle_rusty"):  # world-content round: the Unity Park - Rusty Rabbit BCycle station by the curved spur, off the trail
+		var rz: Vector2 = w.landmarks_xz.rusty_the_rabbit
+		var best := [INF, Vector2.ZERO]
+		for d in w.bcycle_docks:
+			if d[0].distance_to(rz) < best[0]:
+				best = [d[0].distance_to(rz), d[0]]
+		var sp: Vector2 = best[1]
+		var node: Node3D = w.get_node_or_null("bcycle_%d" % w.bcycle_docks.map(func(d): return d[0]).find(sp))
+		var fr := -Vector2(node.transform.basis.z.x, node.transform.basis.z.z) if node else Vector2(0, -1)
+		print("RENDER bcycle station by Rusty at %s (%.1f m from the statue)" % [sp, best[0]])
+		state("summer", 10.0)
+		var eye: Vector2 = sp + fr * 9.0 + fr.orthogonal() * 6.0
+		pose(g(eye) + Vector3.UP * 2.2, g(sp) + Vector3.UP * 0.8, 62.0)
+		await settle()
+		await measure("bcycle_rusty")
+		shot("bcycle_rusty")
+
+	if want("unity_commons"):  # world-content round: The Commons warehouse (was a gothic "church") and the Roger C. Peace Center, from the park
+		var cp := Vector2(-1209.0, -884.3)
+		var up: Vector2 = w.landmarks_xz.get("unity_park", Vector2(-1091, -734))
+		var eye: Vector2 = w.safe_spawn(cp + (up - cp).normalized() * 60.0)
+		state("fall", 16.0)
+		pose(g(eye) + Vector3.UP * 38.0, g(cp) + Vector3.UP * 3.0, 55.0)
+		await settle()
+		await measure("unity_commons")
+		shot("unity_commons")
+
+	if want("rider_bike_trail"):  # world-content round: the rider on the bike on the trail, wheels on the asphalt (not sunk into it)
+		var r0 := nearest_line_point(main.wj.trail, Vector2(main.lm.unity_park.x, main.lm.unity_park.z))
+		state("summer", 11.0)
+		var was := [p.mode, p.parked, p.visual.visible]
+		p.mode = "bike"
+		p.parked = false  # driven (no input): gravity settles it on the terrain collider, the lift eases in
+		p.global_position = g(r0[0]) + Vector3.UP * 0.5
+		p.rotation = Vector3(0, atan2(-r0[1].x, -r0[1].y), 0)
+		p.visual.visible = true
+		for i in 30:
+			await physics_frame
+		var side: Vector2 = r0[1].orthogonal()
+		pose(p.global_position + Vector3(side.x, 0, side.y) * 3.2 + Vector3.UP * 0.9, p.global_position + Vector3.UP * 0.45, 50.0)
+		p.visual.visible = true  # pose() hides it
+		p.global_position = g(r0[0]) + Vector3.UP * 0.05  # pose() moved the rider under the camera: back on the trail
+		for i in 30:
+			await physics_frame
+		await settle(3.0)
+		print("RENDER rider on the bike: lift %.2f m over the terrain collider (ribbon top %.2f)" % [p.ground_lift, w.lift_at(Vector2(p.global_position.x, p.global_position.z))])
+		shot("rider_bike_trail")
+		p.mode = was[0]  # the later eye-level poses stand the (hidden) rider under the camera: its head was in frame
+		p.parked = was[1]
+		p.visual.visible = was[2]
+		p.visual.visible = false
+		p.mode = "walk"
+		p.parked = true
 
 	if want("paperclip"):  # the Paperclip switchbacks (SRT Green Line) from the bottom, looking up them, summer 17:30
 		var pcx := Vector2(1640.0, -617.0)  # the hairpin legs (world.json trail line 34), 110 m west of the counter
@@ -577,7 +675,27 @@ func _initialize():
 				best = q
 		c = best if best != Vector2.INF else c
 		print("RENDER Main St junction at %s" % c)
-		pose(g(c + Vector2(12, 16)) + Vector3.UP * 16.0, g(c) + Vector3.UP * 0.2, 60.0)
+		# over Main St's centreline 22 m back, 18 m up: from the kerb band (12, 16) the eye sat inside a street tree's crown
+		var mains: Array = main.wj.roads.filter(func(r): return r.get("name", "") in ["North Main Street", "South Main Street"]).map(func(r): return r.pts)
+		var md: Array = nearest_line_point(mains, c)
+		var e2: Vector2 = c + md[1] * 22.0 if md[0] != Vector2.INF else c + Vector2(12, 16)
+		var eh := 18.0
+		var clear := 0.0  # the Main St oaks meet over the street: the eye with the most room from any tree
+		for k in 16:
+			for dd in [18.0, 24.0, 30.0]:
+				var q: Vector2 = c + Vector2.from_angle(k * TAU / 16.0) * dd
+				if not w._on_street(q):
+					continue  # over a carriageway: the sight line down to the junction runs between the kerb-band crowns
+				var room := INF
+				for tp: Vector2 in w.tree_spots:
+					if absf(tp.x - q.x) < 20.0 and absf(tp.y - q.y) < 20.0:
+						room = minf(room, tp.distance_to(q))
+				if room > clear:
+					clear = room
+					e2 = q
+					eh = 26.0 + dd * 0.3
+		print("RENDER crosswalk eye %s, %.1f m from the nearest tree" % [e2.snappedf(0.1), clear])
+		pose(g(e2) + Vector3.UP * eh, g(c) + Vector3.UP * 0.2, 50.0)
 		await settle()
 		await measure("main_street_crosswalk")
 		shot("main_street_crosswalk")
@@ -678,8 +796,9 @@ func _initialize():
 			follow = func():
 				var x: Vector2 = cr.trolley.t.xz
 				var fw: Vector2 = geo.tangent(cr.trolley.line, cr.trolley.t.s)
-				var eye := x + fw * 16.0 + geo.right(fw) * 5.0
+				var eye := x + fw * 16.0 + geo.right(fw) * 2.0  # over the lane edge (5 m out was inside a kerb tree's crown)
 				p.global_position = g(x + fw * 12.0) + Vector3.UP * 0.1
+				p.visual.visible = false
 				cam.fov = 60.0
 				cam.global_transform = Transform3D(Basis.looking_at(g(x) + Vector3.UP * 1.8 - (g(eye) + Vector3.UP * 1.7), Vector3.UP), g(eye) + Vector3.UP * 1.7)
 			follow.call()
@@ -784,4 +903,13 @@ func _ux_poses():
 			await settle(1.0)
 			print("RENDER map %s: %s" % [z[1], main.map.label_stats()])
 			shot("hud_map_" + z[1])
+		if main.map.aerial_available():  # the Aerial toggle on (docs/CHECKPOINT-aerial.md), mid and close over downtown
+			main.map.set_aerial(true, false)
+			for z in [[4.0, "aerial"], [12.0, "aerial_close"]]:
+				main.map.zoom = z[0]
+				main.map.focus = Vector2(120, -450)
+				main.map._view()
+				await settle(1.0)
+				shot("hud_map_" + z[1])
+			main.map.set_aerial(false, false)
 		main.map.visible = false

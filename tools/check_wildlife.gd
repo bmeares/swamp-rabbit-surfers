@@ -45,6 +45,51 @@ func _initialize():
 	var leash_ok := dogs.values().all(func(d): return d.leash.scale.y > 0.2 and d.leash.scale.y < 4.0)
 	print("dog walkers %d %s leash ok=%s" % [dogs.size(), dogs.keys(), leash_ok])
 	bad += int(not leash_ok)
+	print("dog breeds %s" % [dogs.values().map(func(d): return d.kind)])
+	bad += int(not dogs.values().all(func(d): return d.kind in wl.DOG_KINDS))
+	# swamp rabbits (the rigged glb) at night beside the Reedy by Unity Park; mallard hens in the duck pool
+	var up: Vector2 = Vector2(main.lm.unity_park.x, main.lm.unity_park.z)
+	var rp: Vector2 = wl.river_pts[0][0]
+	for q in wl.river_pts:
+		if q[0].distance_to(up) < rp.distance_to(up): rp = q[0]
+	p.global_position = main.ground(rp + Vector2(0, 30)) + Vector3.UP
+	main.env.set_hour(22.0)
+	for i in 240: await physics_frame
+	var rc: int = wl.counts().swamp_rabbit
+	var rig: bool = wl.rabbits.any(func(r): return r.anim != null)
+	var hens: int = wl.ducks.filter(func(d): return d.kind == "mallard_hen").size()
+	print("swamp rabbits at 22:00 by the Reedy (%s): %d showing, rigged=%s, states %s, fled %d, player %s; mallard hens in the pool %d" % [rp.snappedf(1), rc, rig, wl.rabbits.map(func(r): return r.state), wl.rabbits_fled, p.global_position.snappedf(1), hens])
+	bad += int(rc == 0 or not rig or hens == 0)
+	# white-tailed deer at dawn on Paris Mountain's edges, bolting when approached; a red fox at night on the upper trail
+	main.env.set_season("fall")
+	var pm: Vector3 = main.lm.paris_mountain_state_park
+	p.global_position = main.ground(Vector2(pm.x, pm.z)) + Vector3.UP
+	var hr := 5.0
+	while hr < 9.0:
+		main.env.set_hour(hr)
+		if main.env.sun_elevation() > 2.0: break
+		hr += 0.1
+	for i in 600: await physics_frame
+	var dc: int = wl.counts().deer
+	var dg: Array = wl.deer.filter(func(d): return d.state == "graze")
+	print("deer at %05.2f (sun %.1f deg) near Paris Mountain State Park: %d showing %s" % [hr, main.env.sun_elevation(), dc, wl.deer.map(func(d): return "%s:%s" % [d.kind, d.state])])
+	bad += int(dc == 0)
+	if dg:
+		p.global_position = main.ground(dg[0].pos + Vector2(10, 0)) + Vector3.UP
+		for i in 420: await physics_frame
+		print("deer bolted when approached=%d" % wl.deer_fled)
+		bad += int(wl.deer_fled == 0)
+	var fb: Vector3 = main.lm.furman_bell_tower
+	var tp := Vector2.INF
+	for l in main.wj.trail:
+		for q in l:
+			if Vector2(q[0], q[1]).distance_to(Vector2(fb.x, fb.z)) < tp.distance_to(Vector2(fb.x, fb.z)): tp = Vector2(q[0], q[1])
+	p.global_position = main.ground(tp) + Vector3.UP
+	main.env.set_hour(23.0)
+	for i in 600: await physics_frame
+	var fc: int = wl.counts().fox
+	print("red fox at 23:00 on the trail by Furman (%s): %d showing" % [tp.snappedf(1), fc])
+	bad += int(fc == 0)
 	if backup: FileAccess.open("user://save.json", FileAccess.WRITE).store_string(backup)
 	else: DirAccess.remove_absolute("user://save.json")
 	print("PASS" if bad == 0 else "FAIL")

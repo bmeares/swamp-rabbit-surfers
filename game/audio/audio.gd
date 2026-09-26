@@ -252,10 +252,7 @@ func ring_bell(p: Node = null) -> bool:
 		return false
 	if play_event("bicycle_bell", null, 0.0, 1.0) == null:
 		return false
-	var cr := get_node_or_null("/root/Crowd")
-	if cr and cr.has_method("bell_heard") and cr.get("player") != null and not Input.is_physical_key_pressed(KEY_B):
-		cr.bell_heard()
-	return true
+	return true  # world-content round: Crowd answers the `bell` action itself (the NPCs within 6 m ahead make way)
 
 # Every playing player Audio owns, by kind (beds, loops, points, events) and in total.
 func voices() -> Dictionary:
