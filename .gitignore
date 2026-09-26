@@ -74,3 +74,6 @@ assets-src/external/**
 !assets-src/external/**/
 !assets-src/external/SOURCES.json
 !assets-src/external/**/SOURCE.json
+
+# Codex original wildlife deliveries kept as rig/clip source
+assets-src/wildlife/codex_original/

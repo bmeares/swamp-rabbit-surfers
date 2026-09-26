@@ -1,74 +1,71 @@
 {
-  "schema_version": 1,
-  "coordinate_system": "metres; Godot +Y up, -Z front",
   "assets": {
     "blue_jay": {
       "asset": "game/assets/v2/wildlife/blue_jay.glb",
-      "bytes": 291288,
+      "bytes": 116224,
       "collision_triangles": 0,
+      "lod1": {
+        "asset": "game/assets/v2/wildlife/blue_jay_lod1.glb",
+        "sha256": "811f94ae502f339d0f86b609a766373d94ed72eb4f7afa268285ac9a63c79d64",
+        "triangles": 510
+      },
       "metadata": {
         "animations": [
-          "perch",
-          "fly"
+          "fly",
+          "perch"
         ],
-        "authorship": "Original procedural modeled wildlife",
+        "authorship": "Stylised rebuild (A Short Hike / Sable direction) on Codex's rig and clips; docs/CHECKPOINT-wildlife.md",
+        "clip_lengths_s": {
+          "fly": 1.0417,
+          "perch": 2.0417
+        },
         "collision": "Engine-managed animal avoidance; no baked rigid collider.",
-        "double_sided": true,
+        "double_sided": false,
         "front": "Godot -Z",
         "kind": "bird",
         "looping": {
           "fly": true,
           "perch": true
         },
-        "rest_pose": "Wings spread; select perch/idle/stand for grounded placement.",
+        "rest_pose": "Wings spread; the resting clips fold them along the flanks (re-keyed values, same key times).",
         "root_motion": "takeoff rises 0.4 m; other clips in place",
         "scale": "metres",
         "waterline_m": null
       },
-      "sha256": "715c821c37bc8347e02edf5613b6b800b5fcc77a9305ea884bce0e11eec5d549",
+      "sha256": "aa264af6d44c2d7e37e09e782bd62d91ea15df9187d8155a4b49d3bf51206da6",
       "source": "assets-src/wildlife/blue_jay.blend",
       "textures": {
         "albedo": {
-          "file": "game/assets/v2/wildlife/bird_atlas_albedo.png",
-          "sha256": "ec1c04d0648d4dc3734f2c03cc558197cbf9c435d2842bb8244deb10e932ea50",
+          "file": "game/assets/v2/wildlife/blue_jay_albedo.png",
+          "sha256": "91c7f092c09d2c18ae897c42374c45258935caab6f62a76bfb19f3c6c0cddd35",
           "size": [
-            2048,
-            2048
-          ]
-        },
-        "normal": {
-          "file": "game/assets/v2/wildlife/bird_atlas_normal.png",
-          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
-          "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         },
         "orm": {
-          "file": "game/assets/v2/wildlife/bird_atlas_orm.png",
-          "sha256": "a5cb065ad31e6a8e4487ef08dc40f6bbc8f82ca5a36a4ba51da7149b52643dee",
+          "file": "game/assets/v2/wildlife/blue_jay_orm.png",
+          "sha256": "d805928f17703d5fd6198a5edcea175123b88d6972ca98a70499054d2e4361ba",
           "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         }
       },
-      "triangles": 4464,
-      "lod1": {
-        "asset": "game/assets/v2/wildlife/blue_jay_lod1.glb",
-        "triangles": 2400,
-        "sha256": "e03bfc86ba296b4865d5f56518d8ca730a174cfc77f924464c8d969578d1440a"
-      }
+      "triangles": 1396
     },
     "butterfly_monarch": {
       "asset": "game/assets/v2/wildlife/butterfly_monarch.glb",
-      "bytes": 5824,
+      "bytes": 8456,
       "collision_triangles": 0,
       "metadata": {
         "animations": [
           "flutter"
         ],
-        "authorship": "Original procedural modeled wildlife",
+        "authorship": "Stylised rebuild (A Short Hike / Sable direction) on Codex's rig and clips; docs/CHECKPOINT-wildlife.md",
+        "clip_lengths_s": {
+          "flutter": 0.5417
+        },
         "collision": "Engine-managed animal avoidance; no baked rigid collider.",
         "double_sided": true,
         "front": "Godot -Z",
@@ -79,45 +76,40 @@
         "scale": "metres",
         "wingspan_m": 0.1
       },
-      "sha256": "6c682c54003607211e308c1371d2ddf4513d8a373061749e11dd17ae076f8f71",
+      "sha256": "d80dae51fdebe57c380f231f7c1095f87dd60e82fa5b7a44b17b5b196e207022",
       "source": "assets-src/wildlife/butterfly_monarch.blend",
       "textures": {
         "albedo": {
           "file": "game/assets/v2/wildlife/butterfly_monarch_albedo.png",
-          "sha256": "78cd1cb81dcdeb29b5370261143efd9151ce7d5cbd283d7b4d021aa4f0bdb682",
+          "sha256": "482d400eb3b47d553f554be124a6ecb4bb597bd63372a03e3b9039ef9f5b16ab",
           "size": [
-            1024,
-            1024
-          ]
-        },
-        "normal": {
-          "file": "game/assets/v2/wildlife/butterfly_monarch_normal.png",
-          "sha256": "86993e9276b669289b91c2563b704bd0116c0c59af1949f08c79bfc2e2e8ff9b",
-          "size": [
-            1024,
-            1024
+            512,
+            512
           ]
         },
         "orm": {
           "file": "game/assets/v2/wildlife/butterfly_monarch_orm.png",
-          "sha256": "2e2760e022eb037eba3d3521a632628e5d228c80df3a8c24caa33224f1d8ca1a",
+          "sha256": "5215ff714805b1b7477da343d15fe255bffa74f8afb367ca984b9d1809ff1a06",
           "size": [
-            1024,
-            1024
+            512,
+            512
           ]
         }
       },
-      "triangles": 4
+      "triangles": 72
     },
     "butterfly_swallowtail": {
       "asset": "game/assets/v2/wildlife/butterfly_swallowtail.glb",
-      "bytes": 5848,
+      "bytes": 8484,
       "collision_triangles": 0,
       "metadata": {
         "animations": [
           "flutter"
         ],
-        "authorship": "Original procedural modeled wildlife",
+        "authorship": "Stylised rebuild (A Short Hike / Sable direction) on Codex's rig and clips; docs/CHECKPOINT-wildlife.md",
+        "clip_lengths_s": {
+          "flutter": 0.5417
+        },
         "collision": "Engine-managed animal avoidance; no baked rigid collider.",
         "double_sided": true,
         "front": "Godot -Z",
@@ -128,107 +120,106 @@
         "scale": "metres",
         "wingspan_m": 0.12
       },
-      "sha256": "7ab515409a50d1e1fc056d27e6943d1653260f8a5cb5eed84d44e9d7ce93bc3d",
+      "sha256": "3c8e1f836c532f60558bf1ad14be3e47cb33e8918023386ea017d12f9b306108",
       "source": "assets-src/wildlife/butterfly_swallowtail.blend",
       "textures": {
         "albedo": {
           "file": "game/assets/v2/wildlife/butterfly_swallowtail_albedo.png",
-          "sha256": "74321f5a867ceca68661594491c07a03fff9807b3c7d515602e9d84f4d12ab60",
+          "sha256": "517d4e541378e457bd749b81c5dbb4894b4e22fca0c817023b64ec27c779306b",
           "size": [
-            1024,
-            1024
-          ]
-        },
-        "normal": {
-          "file": "game/assets/v2/wildlife/butterfly_swallowtail_normal.png",
-          "sha256": "86993e9276b669289b91c2563b704bd0116c0c59af1949f08c79bfc2e2e8ff9b",
-          "size": [
-            1024,
-            1024
+            512,
+            512
           ]
         },
         "orm": {
           "file": "game/assets/v2/wildlife/butterfly_swallowtail_orm.png",
-          "sha256": "2e2760e022eb037eba3d3521a632628e5d228c80df3a8c24caa33224f1d8ca1a",
+          "sha256": "5215ff714805b1b7477da343d15fe255bffa74f8afb367ca984b9d1809ff1a06",
           "size": [
-            1024,
-            1024
+            512,
+            512
           ]
         }
       },
-      "triangles": 4
+      "triangles": 72
     },
     "cardinal": {
       "asset": "game/assets/v2/wildlife/cardinal.glb",
-      "bytes": 267540,
+      "bytes": 108836,
       "collision_triangles": 0,
+      "lod1": {
+        "asset": "game/assets/v2/wildlife/cardinal_lod1.glb",
+        "sha256": "42db0055497cfd9c44491b1c14963ceb19603dd18b688956b9139708009bef1c",
+        "triangles": 510
+      },
       "metadata": {
         "animations": [
-          "perch",
-          "fly"
+          "fly",
+          "perch"
         ],
-        "authorship": "Original procedural modeled wildlife",
+        "authorship": "Stylised rebuild (A Short Hike / Sable direction) on Codex's rig and clips; docs/CHECKPOINT-wildlife.md",
+        "clip_lengths_s": {
+          "fly": 1.0417,
+          "perch": 2.0417
+        },
         "collision": "Engine-managed animal avoidance; no baked rigid collider.",
-        "double_sided": true,
+        "double_sided": false,
         "front": "Godot -Z",
         "kind": "bird",
         "looping": {
           "fly": true,
           "perch": true
         },
-        "rest_pose": "Wings spread; select perch/idle/stand for grounded placement.",
+        "rest_pose": "Wings spread; the resting clips fold them along the flanks (re-keyed values, same key times).",
         "root_motion": "takeoff rises 0.4 m; other clips in place",
         "scale": "metres",
         "waterline_m": null
       },
-      "sha256": "2c0d595693270f2f93d751341ca3db64b9bd7d22c7ab126cf86e3f48ae257bc7",
+      "sha256": "75ceebe31b198e7148985b650524e81233f83ab7b1cdba931cc5c5ab2e2e1013",
       "source": "assets-src/wildlife/cardinal.blend",
       "textures": {
         "albedo": {
-          "file": "game/assets/v2/wildlife/bird_atlas_albedo.png",
-          "sha256": "ec1c04d0648d4dc3734f2c03cc558197cbf9c435d2842bb8244deb10e932ea50",
+          "file": "game/assets/v2/wildlife/cardinal_albedo.png",
+          "sha256": "3b1cc20f6fdd05291c0c0bd7915b5728d664dc98f8652c1696a601b5393e429e",
           "size": [
-            2048,
-            2048
-          ]
-        },
-        "normal": {
-          "file": "game/assets/v2/wildlife/bird_atlas_normal.png",
-          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
-          "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         },
         "orm": {
-          "file": "game/assets/v2/wildlife/bird_atlas_orm.png",
-          "sha256": "a5cb065ad31e6a8e4487ef08dc40f6bbc8f82ca5a36a4ba51da7149b52643dee",
+          "file": "game/assets/v2/wildlife/cardinal_orm.png",
+          "sha256": "b5831e6af8ecca3062340627a6b15a8c1c022da448fb29a50edcfd5ae87035d2",
           "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         }
       },
-      "triangles": 4064,
-      "lod1": {
-        "asset": "game/assets/v2/wildlife/cardinal_lod1.glb",
-        "triangles": 2400,
-        "sha256": "c89c4413c1d23a8ffe891ce28081ed5b788efe27210b38dfc73e7752baffa6b5"
-      }
+      "triangles": 1396
     },
     "dog": {
       "asset": "game/assets/v2/wildlife/dog.glb",
-      "bytes": 351804,
+      "bytes": 201696,
       "collision_triangles": 0,
+      "lod1": {
+        "asset": "game/assets/v2/wildlife/dog_lod1.glb",
+        "sha256": "2290345236f7bf2239f84fdbb754e06f5f0f1aacaa52489364899d01e5e8ae49",
+        "triangles": 852
+      },
       "metadata": {
         "anatomy": "Continuous deep chest/tucked abdomen/rising neck, elbow and hock contours, pasterns, four toes per paw, curved weighted tail, swinging floppy ears, collar buckle/tag",
         "animations": [
-          "walk",
           "sit",
-          "trot"
+          "trot",
+          "walk"
         ],
-        "authorship": "Original procedural modeled wildlife",
+        "authorship": "Stylised rebuild (A Short Hike / Sable direction) on Codex's rig and clips; docs/CHECKPOINT-wildlife.md",
+        "clip_lengths_s": {
+          "sit": 2.0417,
+          "trot": 0.875,
+          "walk": 1.375
+        },
         "collision": "Engine-managed animal avoidance; no baked rigid collider.",
+        "double_sided": false,
         "front": "Godot -Z",
         "kind": "medium brown-and-white mixed breed",
         "leash_marker": "leash_attach follows head/collar; existing rig joint names retained, ear.L/R added",
@@ -241,54 +232,51 @@
         "root_motion": "in place",
         "scale": "metres"
       },
-      "sha256": "73ee3d689b1b521288abe12ea615939bb6423bbd32c51ce2315ab8f68826cd61",
+      "sha256": "5f002e3ad7412d2635d7759c3651b8c726be78c4327dbc18083fca0112acee94",
       "source": "assets-src/wildlife/dog.blend",
       "textures": {
         "albedo": {
-          "file": "game/assets/v2/wildlife/dog_b_albedo.png",
-          "sha256": "b0b84efe3ca194dce6a1e283d86f8328fe4c24419e4608dd71ac85b9afddfd98",
+          "file": "game/assets/v2/wildlife/dog_albedo.png",
+          "sha256": "ea4a534f74c26ebb0044d986612f11a9ce210e39d060ad9d15c59231714d054c",
           "size": [
-            2048,
-            2048
-          ]
-        },
-        "normal": {
-          "file": "game/assets/v2/wildlife/dog_b_normal.png",
-          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
-          "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         },
         "orm": {
-          "file": "game/assets/v2/wildlife/dog_b_orm.png",
-          "sha256": "78568849fb73170f5b15702cf109e0ca3051e644a4e70bae151bc493de2efa69",
+          "file": "game/assets/v2/wildlife/dog_orm.png",
+          "sha256": "1d60008fdccdecbb2533a69cb51f6808c82105622d179de2144326185da3d327",
           "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         }
       },
-      "triangles": 5750,
-      "lod1": {
-        "asset": "game/assets/v2/wildlife/dog_lod1.glb",
-        "triangles": 2399,
-        "sha256": "86c0f828214f687f00c19b1bee424af648d81332d35b45140e21a2e24cbef63a"
-      }
+      "triangles": 2018
     },
     "great_blue_heron": {
       "asset": "game/assets/v2/wildlife/great_blue_heron.glb",
-      "bytes": 266492,
+      "bytes": 157168,
       "collision_triangles": 0,
+      "lod1": {
+        "asset": "game/assets/v2/wildlife/great_blue_heron_lod1.glb",
+        "sha256": "3c3ec15eaf060c3f7ef02cd54491de9d22ab5ae56f309d83a131c003060f58a9",
+        "triangles": 1060
+      },
       "metadata": {
         "animations": [
-          "stand",
           "fish",
+          "stand",
           "takeoff"
         ],
-        "authorship": "Original procedural modeled wildlife",
+        "authorship": "Stylised rebuild (A Short Hike / Sable direction) on Codex's rig and clips; docs/CHECKPOINT-wildlife.md",
+        "clip_lengths_s": {
+          "fish": 2.0417,
+          "stand": 2.0417,
+          "takeoff": 1.0417
+        },
         "collision": "Engine-managed animal avoidance; no baked rigid collider.",
-        "double_sided": true,
+        "double_sided": false,
         "front": "Godot -Z",
         "kind": "bird",
         "looping": {
@@ -296,57 +284,49 @@
           "stand": true,
           "takeoff": false
         },
-        "rest_pose": "Wings spread; select perch/idle/stand for grounded placement.",
+        "rest_pose": "Wings spread; the resting clips fold them along the flanks (re-keyed values, same key times).",
         "root_motion": "takeoff rises 0.4 m; other clips in place",
         "scale": "metres",
         "waterline_m": null
       },
-      "sha256": "8f16e16e3a798181f2587512c151c6f8e9be8cd48cfacbe19b299cf1eb2926ba",
+      "sha256": "d9d7da32cadf19287b9e40531f1ec22040f1ba98806e2f8e9ef38bd375b69869",
       "source": "assets-src/wildlife/great_blue_heron.blend",
       "textures": {
         "albedo": {
-          "file": "game/assets/v2/wildlife/bird_atlas_albedo.png",
-          "sha256": "ec1c04d0648d4dc3734f2c03cc558197cbf9c435d2842bb8244deb10e932ea50",
+          "file": "game/assets/v2/wildlife/great_blue_heron_albedo.png",
+          "sha256": "2c78dcb3c25ccf271f1b7242b71afe96eef3f0ec2ed600d066c325a25de5b5a4",
           "size": [
-            2048,
-            2048
-          ]
-        },
-        "normal": {
-          "file": "game/assets/v2/wildlife/bird_atlas_normal.png",
-          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
-          "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         },
         "orm": {
-          "file": "game/assets/v2/wildlife/bird_atlas_orm.png",
-          "sha256": "a5cb065ad31e6a8e4487ef08dc40f6bbc8f82ca5a36a4ba51da7149b52643dee",
+          "file": "game/assets/v2/wildlife/great_blue_heron_orm.png",
+          "sha256": "6895abea86ca5fb73e5d8d67d130d091f8991abde0ada29ee9a8fca0f0c8db75",
           "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         }
       },
-      "triangles": 3952,
-      "lod1": {
-        "asset": "game/assets/v2/wildlife/great_blue_heron_lod1.glb",
-        "triangles": 2400,
-        "sha256": "1a4cb1b532a82620eb55f77d92be16e246e89b781628f2462484401828b463ca"
-      }
+      "triangles": 2424
     },
     "grey_squirrel": {
       "asset": "game/assets/v2/wildlife/grey_squirrel.glb",
-      "bytes": 180984,
+      "bytes": 137392,
       "collision_triangles": 0,
       "metadata": {
         "animations": [
           "run",
           "sit"
         ],
-        "authorship": "Original procedural modeled wildlife",
+        "authorship": "Stylised rebuild (A Short Hike / Sable direction) on Codex's rig and clips; docs/CHECKPOINT-wildlife.md",
+        "clip_lengths_s": {
+          "run": 0.7083,
+          "sit": 1.375
+        },
         "collision": "Engine-managed animal avoidance; no baked rigid collider.",
+        "double_sided": false,
         "front": "Godot -Z",
         "kind": "mammal",
         "leash_marker": null,
@@ -357,49 +337,51 @@
         "root_motion": "in place",
         "scale": "metres"
       },
-      "sha256": "79946ab8ea62e3c041cee7d49a4edeeadb7eb238406e1629967064d83194280a",
+      "sha256": "4f2764d1fcd357f505f2ebefac40675898d997558391f5b3e216d3fb9ed98849",
       "source": "assets-src/wildlife/grey_squirrel.blend",
       "textures": {
         "albedo": {
-          "file": "game/assets/v2/wildlife/bird_atlas_albedo.png",
-          "sha256": "ec1c04d0648d4dc3734f2c03cc558197cbf9c435d2842bb8244deb10e932ea50",
+          "file": "game/assets/v2/wildlife/grey_squirrel_albedo.png",
+          "sha256": "b40197b2a63106cb5ffde325b32549dd2d5a5f302d20ccf9b934c1c086dc13ee",
           "size": [
-            2048,
-            2048
-          ]
-        },
-        "normal": {
-          "file": "game/assets/v2/wildlife/bird_atlas_normal.png",
-          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
-          "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         },
         "orm": {
-          "file": "game/assets/v2/wildlife/bird_atlas_orm.png",
-          "sha256": "a5cb065ad31e6a8e4487ef08dc40f6bbc8f82ca5a36a4ba51da7149b52643dee",
+          "file": "game/assets/v2/wildlife/grey_squirrel_orm.png",
+          "sha256": "2f6117c30a79d9753b25a7d2d69b26181ae8c57acd470e722574e17de0b47da1",
           "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         }
       },
-      "triangles": 2896
+      "triangles": 1816
     },
     "mallard": {
       "asset": "game/assets/v2/wildlife/mallard.glb",
-      "bytes": 277152,
+      "bytes": 117472,
       "collision_triangles": 0,
+      "lod1": {
+        "asset": "game/assets/v2/wildlife/mallard_lod1.glb",
+        "sha256": "c874a685b9731019989b0b694644cd50db5c06fd89dea79b9831b5b992f8b81e",
+        "triangles": 538
+      },
       "metadata": {
         "animations": [
           "float",
           "idle",
           "preen"
         ],
-        "authorship": "Original procedural modeled wildlife",
+        "authorship": "Stylised rebuild (A Short Hike / Sable direction) on Codex's rig and clips; docs/CHECKPOINT-wildlife.md",
+        "clip_lengths_s": {
+          "float": 2.0417,
+          "idle": 2.0417,
+          "preen": 2.0417
+        },
         "collision": "Engine-managed animal avoidance; no baked rigid collider.",
-        "double_sided": true,
+        "double_sided": false,
         "front": "Godot -Z",
         "kind": "bird",
         "looping": {
@@ -407,145 +389,245 @@
           "idle": true,
           "preen": true
         },
-        "rest_pose": "Wings spread; select perch/idle/stand for grounded placement.",
+        "rest_pose": "Wings spread; the resting clips fold them along the flanks (re-keyed values, same key times).",
         "root_motion": "takeoff rises 0.4 m; other clips in place",
         "scale": "metres",
         "waterline_m": 0.085
       },
-      "sha256": "5edd0de8c748e9edbe85726e17d8927106b7f096bff90c8933c7093f727fe35d",
+      "sha256": "de9fb758d6854ef3e7a7d107040b01eea7001871a3fbb114c3a4e72ec701fb53",
       "source": "assets-src/wildlife/mallard.blend",
       "textures": {
         "albedo": {
-          "file": "game/assets/v2/wildlife/bird_atlas_albedo.png",
-          "sha256": "ec1c04d0648d4dc3734f2c03cc558197cbf9c435d2842bb8244deb10e932ea50",
+          "file": "game/assets/v2/wildlife/mallard_albedo.png",
+          "sha256": "a56b5911533f2ccf0cfc79b04dde3e09df5b3456249cd74ff80ab5891b8c7d83",
           "size": [
-            2048,
-            2048
-          ]
-        },
-        "normal": {
-          "file": "game/assets/v2/wildlife/bird_atlas_normal.png",
-          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
-          "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         },
         "orm": {
-          "file": "game/assets/v2/wildlife/bird_atlas_orm.png",
-          "sha256": "a5cb065ad31e6a8e4487ef08dc40f6bbc8f82ca5a36a4ba51da7149b52643dee",
+          "file": "game/assets/v2/wildlife/mallard_orm.png",
+          "sha256": "1ae07e251569f38f27736899efe8757cef444307ea53702c64aab7e6222c533f",
           "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         }
       },
-      "triangles": 4258,
+      "triangles": 1576
+    },
+    "mallard_hen": {
+      "asset": "game/assets/v2/wildlife/mallard_hen.glb",
+      "bytes": 114948,
+      "collision_triangles": 0,
       "lod1": {
-        "asset": "game/assets/v2/wildlife/mallard_lod1.glb",
-        "triangles": 2400,
-        "sha256": "f7fb5b432ad125e429e617358f81d69ff0cfc305f334486a896f0325d7811693"
-      }
+        "asset": "game/assets/v2/wildlife/mallard_hen_lod1.glb",
+        "sha256": "98d56e85fe5d785eac49ab96d9e748cc152d2fa271604d8991dac5b3e6c38b3f",
+        "triangles": 490
+      },
+      "metadata": {
+        "animations": [
+          "float",
+          "idle",
+          "preen"
+        ],
+        "authorship": "Stylised rebuild (A Short Hike / Sable direction) on Codex's rig and clips; docs/CHECKPOINT-wildlife.md",
+        "clip_lengths_s": {
+          "float": 2.0417,
+          "idle": 2.0417,
+          "preen": 2.0417
+        },
+        "collision": "Engine-managed animal avoidance; no baked rigid collider.",
+        "double_sided": false,
+        "front": "Godot -Z",
+        "kind": "bird (mallard hen)",
+        "looping": {
+          "float": true,
+          "idle": true,
+          "preen": true
+        },
+        "rest_pose": "Wings spread; the resting clips fold them along the flanks (re-keyed values, same key times).",
+        "root_motion": "takeoff rises 0.4 m; other clips in place",
+        "scale": "metres",
+        "waterline_m": 0.085
+      },
+      "sha256": "1136ec420315ffea780ee86fe2b0d7a6b9e70bca151c148dcf5928cf7e8bf52e",
+      "source": "assets-src/wildlife/mallard_hen.blend",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/wildlife/mallard_albedo.png",
+          "sha256": "a56b5911533f2ccf0cfc79b04dde3e09df5b3456249cd74ff80ab5891b8c7d83",
+          "size": [
+            512,
+            512
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/wildlife/mallard_orm.png",
+          "sha256": "1ae07e251569f38f27736899efe8757cef444307ea53702c64aab7e6222c533f",
+          "size": [
+            512,
+            512
+          ]
+        }
+      },
+      "triangles": 1528
     },
     "mockingbird": {
       "asset": "game/assets/v2/wildlife/mockingbird.glb",
-      "bytes": 272300,
+      "bytes": 110972,
       "collision_triangles": 0,
+      "lod1": {
+        "asset": "game/assets/v2/wildlife/mockingbird_lod1.glb",
+        "sha256": "deb8788de23bc8fa518285fcdfc766f533736c96b51f2d4939a096500a163234",
+        "triangles": 474
+      },
       "metadata": {
         "animations": [
-          "perch",
-          "fly"
+          "fly",
+          "perch"
         ],
-        "authorship": "Original procedural modeled wildlife",
+        "authorship": "Stylised rebuild (A Short Hike / Sable direction) on Codex's rig and clips; docs/CHECKPOINT-wildlife.md",
+        "clip_lengths_s": {
+          "fly": 1.0417,
+          "perch": 2.0417
+        },
         "collision": "Engine-managed animal avoidance; no baked rigid collider.",
-        "double_sided": true,
+        "double_sided": false,
         "front": "Godot -Z",
         "kind": "bird",
         "looping": {
           "fly": true,
           "perch": true
         },
-        "rest_pose": "Wings spread; select perch/idle/stand for grounded placement.",
+        "rest_pose": "Wings spread; the resting clips fold them along the flanks (re-keyed values, same key times).",
         "root_motion": "takeoff rises 0.4 m; other clips in place",
         "scale": "metres",
         "waterline_m": null
       },
-      "sha256": "e9a4653d69ed1899e0f465f3aa719ae9f0dedd0198b40a69b71f6fd2e457d1a2",
+      "sha256": "50b323e383d2f5fb3ca37bbc650389cd955d12d4290dd45aa657dccd58f6b47d",
       "source": "assets-src/wildlife/mockingbird.blend",
       "textures": {
         "albedo": {
-          "file": "game/assets/v2/wildlife/bird_atlas_albedo.png",
-          "sha256": "ec1c04d0648d4dc3734f2c03cc558197cbf9c435d2842bb8244deb10e932ea50",
+          "file": "game/assets/v2/wildlife/mockingbird_albedo.png",
+          "sha256": "d74c3e1cc6599a06165811706888a1b0236d2fbcaede2e2eb13ac4e0306154ca",
           "size": [
-            2048,
-            2048
-          ]
-        },
-        "normal": {
-          "file": "game/assets/v2/wildlife/bird_atlas_normal.png",
-          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
-          "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         },
         "orm": {
-          "file": "game/assets/v2/wildlife/bird_atlas_orm.png",
-          "sha256": "a5cb065ad31e6a8e4487ef08dc40f6bbc8f82ca5a36a4ba51da7149b52643dee",
+          "file": "game/assets/v2/wildlife/mockingbird_orm.png",
+          "sha256": "b5831e6af8ecca3062340627a6b15a8c1c022da448fb29a50edcfd5ae87035d2",
           "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         }
       },
-      "triangles": 4176,
-      "lod1": {
-        "asset": "game/assets/v2/wildlife/mockingbird_lod1.glb",
-        "triangles": 2400,
-        "sha256": "01cacca17ed1660cdf9a2dd750f6a94e1d744bba33032bf5ba0e50134362c307"
-      }
+      "triangles": 1348
+    },
+    "swamp_rabbit": {
+      "asset": "game/assets/v2/wildlife/swamp_rabbit.glb",
+      "bytes": 165588,
+      "collision_triangles": 0,
+      "metadata": {
+        "animations": [
+          "hop",
+          "nibble",
+          "run",
+          "sit"
+        ],
+        "authorship": "Stylised rebuild (A Short Hike / Sable direction) on Codex's rig and clips; docs/CHECKPOINT-wildlife.md",
+        "clip_lengths_s": {
+          "hop": 0.375,
+          "nibble": 1.5417,
+          "run": 0.5417,
+          "sit": 2.0417
+        },
+        "collision": "Engine-managed animal avoidance; no baked rigid collider.",
+        "double_sided": false,
+        "front": "Godot -Z",
+        "kind": "mammal (swamp rabbit)",
+        "leash_marker": null,
+        "looping": {
+          "hop": true,
+          "nibble": true,
+          "run": true,
+          "sit": true
+        },
+        "root_motion": "in place (hop 0.375 s, run 0.54 s cycles; the engine moves it)",
+        "scale": "metres"
+      },
+      "sha256": "f072c1c0ecd718b72fbef96c0ffb2f3a71e9d203deef9cbbee155b59f01bcd1d",
+      "source": "assets-src/wildlife/swamp_rabbit.blend",
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/wildlife/swamp_rabbit_albedo.png",
+          "sha256": "2d44f2c8108b5343fcf5ac652457785dc398b4a812b2db3ec874b9599472def5",
+          "size": [
+            512,
+            512
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/wildlife/swamp_rabbit_orm.png",
+          "sha256": "4883750821fafc1c12b9728450c05f4c1a22c08170a69b28ab35acf5a65442e5",
+          "size": [
+            512,
+            512
+          ]
+        }
+      },
+      "triangles": 1568
     },
     "turtle_on_log": {
       "asset": "game/assets/v2/wildlife/turtle_on_log.glb",
-      "bytes": 72940,
+      "bytes": 123308,
       "collision_triangles": 28,
       "metadata": {
-        "animations": [],
-        "authorship": "Original procedural modeled wildlife",
+        "animations": [
+          "bask",
+          "slide"
+        ],
+        "authorship": "Stylised rebuild (A Short Hike / Sable direction) on Codex's rig and clips; docs/CHECKPOINT-wildlife.md",
+        "clip_lengths_s": {
+          "bask": 4.0417,
+          "slide": 1.0417
+        },
         "collision": "log only",
+        "double_sided": false,
         "front": "Godot -Z",
-        "kind": "static turtle/log",
+        "kind": "two sliders on a log (skinned turtles, static log)",
+        "looping": {
+          "bask": true,
+          "slide": false
+        },
         "scale": "metres"
       },
-      "sha256": "c1291eedd8cef96ae91372c661c137a164d6866f53a2f912393bcfbf50cd1baa",
+      "sha256": "f2f8994eee68585efc4ec55fa4c99990629a21aebff084d6fde67c59a7858afa",
       "source": "assets-src/wildlife/turtle_on_log.blend",
       "textures": {
         "albedo": {
-          "file": "game/assets/v2/wildlife/bird_atlas_albedo.png",
-          "sha256": "ec1c04d0648d4dc3734f2c03cc558197cbf9c435d2842bb8244deb10e932ea50",
+          "file": "game/assets/v2/wildlife/turtle_on_log_albedo.png",
+          "sha256": "40d3513c6a788095f3be9d0ddc2c81a639354464cff3516c1f67d4300dbac30d",
           "size": [
-            2048,
-            2048
-          ]
-        },
-        "normal": {
-          "file": "game/assets/v2/wildlife/bird_atlas_normal.png",
-          "sha256": "e8a7c51e5513cb6989ebc7494110b2f6b9a92cf28d24767ea6ee564916d2b568",
-          "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         },
         "orm": {
-          "file": "game/assets/v2/wildlife/bird_atlas_orm.png",
-          "sha256": "a5cb065ad31e6a8e4487ef08dc40f6bbc8f82ca5a36a4ba51da7149b52643dee",
+          "file": "game/assets/v2/wildlife/turtle_on_log_orm.png",
+          "sha256": "e235cf894f42b561888a176ed2c7a85451f6597c2983416cc24962337b021667",
           "size": [
-            2048,
-            2048
+            512,
+            512
           ]
         }
       },
-      "triangles": 1676
+      "triangles": 2292
     }
-  }
+  },
+  "coordinate_system": "metres; Godot +Y up, -Z front",
+  "schema_version": 1
 }
