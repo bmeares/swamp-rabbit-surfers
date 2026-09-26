@@ -71,3 +71,16 @@ A harmless meerschaum `flet` traceback prints on stderr first. Needs numpy, scip
 - NLCD rasters are 30 m and 2021: new subdivisions cleared since then still read as forest, and 30 m cells soften
   edges (OSM woods sharpen them where mapped). The Terrain3D control map, river channel and landmark pads are made from
   these by `tools/osm/osm_to_world.py` (docs/CHECKPOINT-terrain.md), not stored here.
+
+## City of Greenville Downtown Design District model (added 2026-09-26)
+
+| source | file | what | used as |
+|---|---|---|---|
+| City of Greenville, Downtown Design District (Design Review Board base models, supplied by Bennett 2026-09-25) | `~/Downloads/downtown/3d/Downtown Design District - Comprehensive Model.skp` (77 MB) and `... - Base Model.skp` (19 MB), SketchUp 2025 (25.0.660), georeferenced (UTM 17N grid, origin 34.848536716 N, -82.406601906 W, Z = elevation m) | BUILDINGS massing group (140,022 visible tris, one white material, tags ExistingBuildings / Layer0), TOPOGRAPHY SURFACE, TREES, contours, DRB grid | `game/assets/v2/downtown/` (1,695 structures, 1,635 placed), via `assets-src/downtown` (docs/CHECKPOINT-downtown.md) |
+
+Terms: the accompanying PDFs ("Sketchup Modeling Instructions.pdf", "Revit Conversion Instructions - Standard Sites.pdf",
+"2024-04-08_GVL_Downtown_Map-1.pdf") are modelling / submission instructions and a district map; none states a licence
+or use restriction. The models are the city's public base files for design-review submissions ("Download the city's
+pre-geolocated SKP base file"); attribute "City of Greenville, SC" and ask the city before any redistribution of the
+.skp files themselves (not in the repo; only derived, restyled meshes are). Read with the SketchUp C API (SDK 2025 DLLs
+redistributed by RedHaloStudio/Sketchup_Importer 0.27.0, run under Wine); the DLLs are not committed.
