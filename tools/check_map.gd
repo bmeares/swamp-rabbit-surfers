@@ -130,6 +130,31 @@ func _initialize():
 	ok("gestures", pinch_ok and absf(panned - 100.0) < 2.0 and map.pending == Vector2.INF,
 		"pinch 100 -> 200 px: zoom 2.0 -> %.2f, point under the fingers moved %.1f px; drag 100 px -> panned %.1f px, pin=%s" % [
 		map.zoom, drift, panned, map.pending != Vector2.INF])
+	# Aerial: the toggle (in the zoom column) swaps the paper relief for the aerial rasters (8 m + 2 m core), shows the
+	# imagery credit and saves the choice in settings.json; labels still never overlap; off restores the relief. No PNGs
+	# (regenerable, gitignored): no toggle.
+	var abtn: Button = map.aerial_btn  # (the canvas also has a Node2D named "Aerial")
+	if map.aerial_available():
+		map.zoom = 4.0
+		map.focus = down
+		map._view()
+		abtn.pressed.emit()
+		await process_frame
+		var st_on = JSON.parse_string(FileAccess.get_file_as_string("user://settings.json"))
+		var ast: Dictionary = map.label_stats()
+		var credit: Label = map.get_node("AerialCredit")
+		var on_ok: bool = map.aerial_on and map.aerial.visible and not map.relief.visible and map._aer.size() == 2 and credit.visible \
+			and credit.text == map.AERIAL_CREDIT.to_upper() and Rect2(Vector2.ZERO, map.size).encloses(Rect2(credit.position, credit.size)) and not Rect2(credit.position, credit.size).intersects(Rect2(map.legend.position, map.legend.size)) \
+			and st_on is Dictionary and st_on.get("map_aerial") == true and ast.worst_overlap <= 0.2 and map.aerial.scale == map.base.scale and map.aerial.position == map.base.position
+		abtn.pressed.emit()
+		await process_frame
+		var st_off = JSON.parse_string(FileAccess.get_file_as_string("user://settings.json"))
+		ok("aerial", abtn.is_visible_in_tree() and on_ok and not map.aerial_on and map.relief.visible and not credit.visible and st_off.get("map_aerial") == false,
+			"toggle shown; on: %d rasters %s, relief hidden, credit \"%s\" at %s, settings map_aerial=%s, label overlap %.0f%%; off: relief back, credit hidden, saved %s" % [
+			map._aer.size(), map._aer.map(func(e): return e[0].get_size()), credit.text, credit.position.snappedf(1), st_on.get("map_aerial") if st_on is Dictionary else "-",
+			ast.worst_overlap * 100.0, st_off.get("map_aerial") if st_off is Dictionary else "-"])
+	else:
+		ok("aerial", abtn != null and not abtn.visible, "no aerial PNGs (tools/bwg/export_aerial.py): toggle hidden")
 	# you are here, and a kiosk opens on the kiosk
 	var me_at: Vector2 = map.to_map(Vector2(p.global_position.x, p.global_position.z))
 	var ks: Array = main.get_node("World").kiosks

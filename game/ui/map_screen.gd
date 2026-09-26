@@ -41,6 +41,13 @@ const AIR := Color("#CDBB98")
 const KIND_COL := {"top": GOLD, "landmark": TEXT, "park": Color("#A9D08A"), "food": Color("#F0AE88"), "kiosk": ACCENT, "stop": Color("#8CC6DF")}
 const TOP := ["falls_park", "unity_park", "fluor_field", "swamp_rabbit_cafe", "furman_bell_tower", "paris_mountain_state_park"]
 const TOP_NAME := {"falls_park": "Falls Park", "furman_bell_tower": "Furman", "paris_mountain_state_park": "Paris Mountain"}
+# Aerial (docs/CHECKPOINT-aerial.md): the graded SC RFA orthoimagery (8 m over the whole map, 2 m over the core; half
+# resolution on the mobile tier) in place of the paper relief; the main roads, the gold trail and the labels stay on
+# top, park / water / minor-road fills step aside. Saved as "map_aerial" in settings.json; no PNGs -> no toggle.
+const AERIAL = "res://data/aerial_8m"
+const AERIAL_CORE = "res://data/aerial_2m_core"
+const AERIAL_CREDIT := "Imagery: SC RFA via Swamp Rabbit Analytics"
+const SETTINGS := "user://settings.json"
 const BANDS := [2.6, 7.0]      # zoom < 2.6 wide, < 7 mid, else close
 const ZOOM_MAX := 40.0
 const PAD := 2.0               # px kept clear around a label
@@ -68,6 +75,11 @@ var pending := Vector2.INF     # tapped place awaiting "Fast travel"
 var pending_name := ""
 
 var relief := Node2D.new()
+var aerial := Node2D.new()     # the aerial rasters, over the relief and under the base map
+var aerial_on := false
+var aerial_btn: Button
+var _aer := []                 # [[ImageTexture, Rect2 world], ...]: 8 m first, the core on top
+var _aer_credit: Label
 var base := Node2D.new()
 var labels := Control.new()
 var marker := Control.new()
@@ -119,6 +131,11 @@ func setup(world: Dictionary, rect: Rect2, lms: Dictionary, extra := [], places 
 	relief.name = "Relief"
 	relief.draw.connect(_draw_relief)
 	canvas.add_child(relief)
+	aerial.name = "Aerial"
+	aerial.visible = false
+	aerial.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	aerial.draw.connect(_draw_aerial)
+	canvas.add_child(aerial)
 	base.name = "Base"
 	base.draw.connect(_draw_base)
 	canvas.add_child(base)
@@ -330,6 +347,19 @@ func _build_controls():
 	zoom_box.add_child(_round_button("+", func(): zoom_by(1.8, _view_px_center()), "ZoomIn"))
 	zoom_box.add_child(_round_button("−", func(): zoom_by(1.0 / 1.8, _view_px_center()), "ZoomOut"))
 	zoom_box.add_child(_round_button("◎", func(): _center_on_me(), "Me"))
+	aerial_btn = _round_button("\u25D0", func(): set_aerial(not aerial_on), "Aerial")
+	aerial_btn.tooltip_text = "Aerial view"
+	aerial_btn.visible = aerial_available()
+	zoom_box.add_child(aerial_btn)
+	_aer_credit = Label.new()
+	_aer_credit.name = "AerialCredit"
+	_aer_credit.theme_type_variation = "HudPillCaps"
+	_aer_credit.text = AERIAL_CREDIT.to_upper()
+	_aer_credit.add_theme_font_size_override("font_size", 11)
+	_aer_credit.add_theme_color_override("font_color", Color(TEXT, 0.85))
+	_aer_credit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_aer_credit.visible = false
+	add_child(_aer_credit)
 	add_child(zoom_box)
 	close_x = _round_button("×", func(): visible = false, "CloseX")
 	add_child(close_x)
@@ -341,7 +371,7 @@ func _build_controls():
 # Other systems add overlays to the map (event markers, co-op friends, the loop route, the weather line):
 # keep them over the map but under the panels, and the weather line inside the side panel.
 func _foreign(n: Node):
-	if n in [canvas, panel, legend, pin_card, zoom_box, close_x, panel_toggle]:
+	if n in [canvas, panel, legend, pin_card, zoom_box, close_x, panel_toggle, _aer_credit]:
 		return
 	if n.name == "WeatherLine" and n is Label:
 		_weather = n
@@ -453,14 +483,15 @@ func _view():
 		r = 1.0
 		base.queue_redraw()
 		relief.queue_redraw()
-	for n in [base, relief]:
+		aerial.queue_redraw()
+	for n in [base, relief, aerial]:
 		n.scale = Vector2(r, r)
 		n.position = _view_px_center() - center() * k
 	_layout_labels()
 	marker.queue_redraw()
 	_place_pin()
 	for c in get_children():  # foreign overlays that paint with to_map()
-		if c is CanvasItem and not c in [canvas, panel, legend, pin_card, zoom_box, close_x, panel_toggle]:
+		if c is CanvasItem and not c in [canvas, panel, legend, pin_card, zoom_box, close_x, panel_toggle, _aer_credit]:
 			c.queue_redraw()
 	view_changed.emit()
 
@@ -492,6 +523,10 @@ func _relayout():
 	legend.position = Vector2(ins[0] + m, size.y - ins[3] - legend.size.y - m)
 	zoom_box.reset_size()
 	zoom_box.position = Vector2(size.x - ins[2] - _panel_w() - zoom_box.size.x - m, size.y - ins[3] - zoom_box.size.y - m)
+	if _aer_credit:  # bottom centre of the map area, clear of the legend and the zoom buttons
+		_aer_credit.reset_size()
+		var cx := maxf((size.x - _panel_w() - _aer_credit.size.x) / 2.0, legend.position.x + legend.size.x + 12.0)  # right of the legend
+		_aer_credit.position = Vector2(cx, size.y - ins[3] - _aer_credit.size.y - 10)
 	_view()
 
 func _notification(what):
@@ -506,6 +541,8 @@ func _notification(what):
 			_drag = {}
 		elif world_rect.has_area():
 			refresh_parks()
+			if not aerial_on and aerial_available() and _settings().get("map_aerial", false):
+				set_aerial(true, false)  # the saved choice (loaded on first open, not at boot)
 			_relayout.call_deferred()
 
 # --- input: drag / wheel / pinch / tap ------------------------------------------------------------------
@@ -777,6 +814,52 @@ func _make_relief():
 	relief.material = m
 	relief.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
+static func aerial_available() -> bool:
+	return FileAccess.file_exists(AERIAL + ".png") or ResourceLoader.exists(AERIAL + ".png")
+
+static func _settings() -> Dictionary:
+	var st = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else null
+	return st if st is Dictionary else {}
+
+func set_aerial(on: bool, save := true):
+	if on and _aer.is_empty():
+		for p in [AERIAL, AERIAL_CORE]:
+			if not ((ResourceLoader.exists(p + ".png") or FileAccess.file_exists(p + ".png")) and FileAccess.file_exists(p + ".json")):
+				continue
+			var img = load(p + ".png")  # the Image importer (.png.import); not imported yet -> the file itself
+			if img is Texture2D:
+				img = img.get_image()
+			if not img is Image and FileAccess.file_exists(p + ".png"):
+				img = Image.load_from_file(ProjectSettings.globalize_path(p + ".png"))
+			if not img is Image:
+				continue
+			var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(p + ".json"))
+			if _mobile:
+				img.shrink_x2()  # 16 / 4 m: a quarter of the VRAM
+			img.generate_mipmaps()
+			_aer.append([ImageTexture.create_from_image(img), Rect2(Vector2(m.top_left_x_m, m.top_left_z_m), Vector2(m.cols, m.rows) * float(m.px_m))])
+	aerial_on = on and not _aer.is_empty()
+	aerial.visible = aerial_on
+	relief.visible = not aerial_on
+	_aer_credit.visible = aerial_on
+	if aerial_btn:  # on: the gold ring of a pressed control
+		var sb: StyleBoxFlat = aerial_btn.get_theme_stylebox("normal").duplicate()
+		sb.border_color = ACCENT if aerial_on else Color(ACCENT, 0.45)
+		sb.set_border_width_all(2 if aerial_on else 1)
+		aerial_btn.add_theme_stylebox_override("normal", sb)
+	if save:
+		var st := _settings()
+		st.map_aerial = aerial_on
+		FileAccess.open(SETTINGS, FileAccess.WRITE).store_string(JSON.stringify(st))
+	base.queue_redraw()
+	aerial.queue_redraw()
+	_relayout()
+
+func _draw_aerial():
+	var k := _drawn_k
+	for e in _aer:
+		aerial.draw_texture_rect(e[0], Rect2(e[1].position * k, e[1].size * k), false)
+
 func _draw_relief():
 	var k := _drawn_k
 	var r := Rect2(world_rect.position * k, world_rect.size * k)
@@ -795,6 +878,8 @@ func _draw_base():
 	var b := band()
 	var near := k > 0.4  # close zoom: everything a touch bolder
 	for e in _polys:
+		if aerial_on:
+			continue  # the photo shows parks, water and aprons itself
 		var pts: PackedVector2Array = xf * e[0]
 		var col: Color = {"park": PARK, "water": WATER, "air": AIR}[e[1]]
 		base.draw_colored_polygon(pts, col)
@@ -805,7 +890,7 @@ func _draw_base():
 	var widths := {"motorway": 3.4, "trunk": 3.0, "primary": 2.5, "secondary": 2.0, "tertiary": 1.4}
 	# minor roads as 1 px hairlines, then casings, then fills (so junctions read clean)
 	for e in _lines:
-		if e[1] == "minor":
+		if e[1] == "minor" and not aerial_on:
 			base.draw_polyline(xf * e[0], Color(ROAD, minor_a), 1.0 if b == 2 else -1.0, b == 2)
 		elif e[1] == "taxi":
 			base.draw_polyline(xf * e[0], Color(ROAD, 0.6), -1.0)
