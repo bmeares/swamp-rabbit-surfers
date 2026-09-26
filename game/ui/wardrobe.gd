@@ -8,7 +8,10 @@ extends Control
 
 const MENUS = preload("res://ui/menus.gd")
 const PLAYER = preload("res://player/player.gd")
-const TURN := 0.35   # rad/s
+const FACE := PI + deg_to_rad(28.0)   # rest pose: a front three-quarter view (the glbs face -Z, the camera sits on +Z)
+const SWAY := deg_to_rad(35.0)        # the turntable rocks +-35 deg around it, so the face and outfit front stay in view
+const SWAY_HZ := 0.07
+var _t := 0.0
 
 signal done(look: Dictionary)
 
@@ -277,12 +280,13 @@ func _build_preview():
 	box.add_child(preview)
 	add_child(box)
 	stage = Node3D.new()
+	stage.rotation.y = FACE
 	preview.add_child(stage)
 	var cam := Camera3D.new()
 	cam.fov = 26.0
-	cam.position = Vector3(0, 1.05, 5.2)
+	cam.position = Vector3(0, 1.0, 4.3)
 	preview.add_child(cam)
-	cam.look_at(Vector3(0, 0.92, 0))
+	cam.look_at(Vector3(0, 0.9, 0))
 	var sun := DirectionalLight3D.new()
 	sun.light_color = Color(1.0, 0.93, 0.82)
 	sun.light_energy = 1.6
@@ -335,4 +339,5 @@ func _update_preview():
 
 func _process(dt):
 	if stage:
-		stage.rotation.y += TURN * dt
+		_t += dt
+		stage.rotation.y = FACE + SWAY * sin(TAU * SWAY_HZ * _t)
