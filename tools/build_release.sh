@@ -11,8 +11,9 @@ export XDG_DATA_HOME="$(mktemp -d /tmp/srs-data.XXXXXX)"
 mkdir -p "$XDG_DATA_HOME/godot" && ln -s "$HOME/.local/share/godot/export_templates" "$XDG_DATA_HOME/godot/export_templates"  # templates live in the real data home
 
 if [ ! -d "$WT/.git" ] && [ ! -f "$WT/.git" ]; then git -C "$SRC" worktree add --detach "$WT" HEAD; fi
-git -C "$WT" checkout --detach -q "$(git -C "$SRC" rev-parse HEAD)"
-git -C "$WT" clean -fdq -e .godot -e build
+git -C "$WT" clean -fdq -e .godot -e build          # untracked files (old symlinks, .uid) must go before checkout
+find "$WT/game" -xtype l -delete 2>/dev/null || true   # dangling symlinks
+git -C "$WT" checkout --detach -q -f "$(git -C "$SRC" rev-parse HEAD)"
 
 link() { # link ignored files/dirs from SRC into WT when WT lacks them
   local rel="$1"; [ -e "$SRC/$rel" ] || return 0
