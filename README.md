@@ -132,7 +132,7 @@ Several files of the same place (`import_field.py a.m4a b.m4a --as river_falls_n
   `fireworks_burst` (3 variants, positional, heard to 3 km), `thunder_distant` (3 variants), and a Fluor Field
   crowd bed (murmur, cheers, organ) near the ballpark on spring/summer evenings 18:30-22:30 (`Audio.ballgames`).
 - Music (`game/audio/music.gd`, the Audio child "Music"): a generative ambient score, warm acoustic, from
-  `tools/audio/music_synth.py` (36 fragments of 8 or 16 bars at 72-96 bpm in D, G and A minor, plus brushes
+  `tools/audio/music_synth.py` (156 fragments in eight sets (trail, downtown, night, dawn, rain, night city, festival, winter) at 58-84 bpm in D, G and A minor, rotating lead instrument, progression and motif with a no-repeat memory of 12, plus brushes
   and a music-box motif; `game/assets/v2/audio/music/manifest.json`). One phrase, then 20-90 s of silence;
   mood by place and time (downtown mood only inside the downtown outline, or at a festival on Main St:
   fuller, with piano; trail, parks, water, mountain: fingerpicked guitar + pad, rebalanced at 18:00-21:30 to pad +2 dB /
