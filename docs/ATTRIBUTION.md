@@ -50,3 +50,9 @@ Downloads (freesound.org HQ previews), sha256s and the exact import commands: `t
 tools/audio/synth.py. Bennett's own recordings added with `tools/audio/import_field.py` get a row here automatically.
 The people layer (`people_murmur`, `laugh_1..6`, `chatter_1..6`, `dog_bark_1..4`) is cut from the CC0 recordings in
 the rows above by the same tool (`--oneshots`), low-passed so no speech is intelligible.
+
+Aerial imagery (terrain colour, map "Aerial" view): **Imagery: SC RFA via Swamp Rabbit Analytics** (South Carolina RFA
+orthoimagery through https://api.swamprabbitanalytics.com/tiles/sc; USGS imagery as a floor where SC has no tile).
+The game must show this line wherever the aerial is visible (the map's Aerial view, and the credits because the terrain
+is tinted by it). Interim layer until the City of Greenville's imagery arrives. `tools/bwg/export_aerial.py`,
+docs/CHECKPOINT-aerial.md.

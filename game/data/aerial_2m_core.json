@@ -1,0 +1,187 @@
+{
+ "file": "res://data/aerial_2m_core.png",
+ "format": "PNG RGB8 (sRGB), north row first; pixel (i, j) centre = top_left + (i + 0.5, j + 0.5) * px_m; Godot Image.FORMAT_RGB8",
+ "top_left_x_m": -2188.0,
+ "top_left_z_m": -2172.0,
+ "px_m": 2.0,
+ "cols": 1832,
+ "rows": 1668,
+ "bytes": 9167328,
+ "png_bytes": 5218460,
+ "source": "South Carolina RFA orthoimagery via https://api.swamprabbitanalytics.com/tiles/sc/{z}/{y}/{x} (Web Mercator, USGS floor at /tiles/usgs where SC has no tile); reprojected by tools/bwg/export_aerial.py",
+ "attribution": "Imagery: SC RFA via Swamp Rabbit Analytics",
+ "graded": true,
+ "ungraded": "assets-src/aerial/aerial_2m_core_raw.png",
+ "imagery": {
+  "zoom": 18,
+  "tiles_x": [
+   71050,
+   71082
+  ],
+  "tiles_y": [
+   103953,
+   103982
+  ],
+  "tiles_requested": 990,
+  "fetch": {
+   "cache": 990
+  },
+  "mosaic": {
+   "sc": 990,
+   "usgs": 0,
+   "none": 0
+  },
+  "src_ground_m_per_px": 0.49,
+  "supersample": 4,
+  "valid_pct": 100.0
+ },
+ "grading": {
+  "levels_pct": [
+   0.4,
+   99.8
+  ],
+  "levels_out": [
+   0.03,
+   0.96
+  ],
+  "gamma": 1.08,
+  "chroma_gain": 1.5,
+  "chroma_knee": 0.11,
+  "chroma_max": 0.2,
+  "green_gain": 1.2,
+  "green_hue_pull_deg": 10.0,
+  "summer": {
+   "canopy_edges": [
+    15,
+    70
+   ],
+   "deciduous": [
+    "#587F38",
+    0.8
+   ],
+   "evergreen": [
+    "#335A40",
+    0.8
+   ],
+   "mixed": [
+    "#4B7239",
+    0.8
+   ],
+   "shrub": [
+    "#728540",
+    0.55
+   ],
+   "pasture": [
+    "#9FA25A",
+    0.45
+   ],
+   "lawn": [
+    "#869C4C",
+    0.42
+   ],
+   "water": [
+    "#4E8C8E",
+    0.75
+   ],
+   "park_lawn": 0.6,
+   "crown_texture": [
+    0.015,
+    0.05
+   ],
+   "crown_floor": 0.35,
+   "L_keep": 0.3,
+   "protect_bright_L": [
+    0.66,
+    0.8
+   ]
+  },
+  "neutralise": 0.035,
+  "green_min_chroma": 0.035,
+  "warm_grey": [
+   0.005,
+   0.016
+  ],
+  "warm_grey_chroma": 0.035,
+  "shadow_lift": 0.16,
+  "contrast": 1.1,
+  "shoulder": 0.86,
+  "shadow_cool": [
+   -0.006,
+   -0.014
+  ],
+  "highlight_warm": [
+   0.002,
+   0.014
+  ],
+  "bilateral": {
+   "8": [
+    5,
+    0.06,
+    1.5
+   ],
+   "2": [
+    9,
+    0.06,
+    3.0
+   ]
+  },
+  "bilateral_passes": 2,
+  "meanshift": {
+   "8": null,
+   "2": [
+    3,
+    12
+   ]
+  },
+  "posterize_L": 24,
+  "posterize_ab": 0.016,
+  "posterize_mix": 0.45
+ },
+ "registration_vs_county_centrelines": [
+  {
+   "name": "MULBERRY ST & PINCKNEY ST",
+   "lon": -82.408851,
+   "lat": 34.860082,
+   "x": -706.0,
+   "z": -1623.3,
+   "crop": "assets-src/aerial/crops/verify_1.png",
+   "offset_by_eye_m": 1.5
+  },
+  {
+   "name": "BEECH ST & COOK ST",
+   "lon": -82.412909,
+   "lat": 34.860709,
+   "x": -1077.1,
+   "z": -1692.9,
+   "crop": "assets-src/aerial/crops/verify_2.png",
+   "offset_by_eye_m": 1.0
+  },
+  {
+   "name": "BRIAR ST & WAKEFIELD ST",
+   "lon": -82.398562,
+   "lat": 34.838682,
+   "x": 234.9,
+   "z": 750.8,
+   "crop": "assets-src/aerial/crops/verify_3.png",
+   "offset_by_eye_m": 1.0
+  },
+  {
+   "name": "DUNBAR ST & GREEN AVE",
+   "lon": -82.41172,
+   "lat": 34.837948,
+   "x": -968.6,
+   "z": 832.2,
+   "crop": "assets-src/aerial/crops/verify_4.png",
+   "offset_by_eye_m": 1.0
+  },
+  {
+   "name": "KING ST & PINE ST",
+   "lon": -82.41222,
+   "lat": 34.860071,
+   "x": -1014.1,
+   "z": -1622.1,
+   "crop": "assets-src/aerial/crops/verify_5.png",
+   "offset_by_eye_m": 1.0
+  }
+ ]
+}

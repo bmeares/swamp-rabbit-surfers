@@ -62,3 +62,9 @@ assets-src/npc/codex_original/
 
 # local list of Bennett's geotagged Greenville photos (absolute home paths, reference only)
 data/greenville_photo_refs.txt
+
+# aerial tile cache (tools/bwg/export_aerial.py)
+assets-src/aerial/tiles/
+
+# regenerable: python3 tools/bwg/export_aerial.py (SC RFA imagery, 25 MB)
+game/data/aerial_*.png

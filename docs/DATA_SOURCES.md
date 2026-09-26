@@ -84,3 +84,19 @@ or use restriction. The models are the city's public base files for design-revie
 pre-geolocated SKP base file"); attribute "City of Greenville, SC" and ask the city before any redistribution of the
 .skp files themselves (not in the repo; only derived, restyled meshes are). Read with the SketchUp C API (SDK 2025 DLLs
 redistributed by RedHaloStudio/Sketchup_Importer 0.27.0, run under Wine); the DLLs are not committed.
+
+## Aerial imagery, interim (added 2026-09-26)
+
+Bennett has asked the city for high-quality aerial imagery; until it arrives the satellite layer is the one the Bike
+Walk Greenville app uses. `tools/bwg/export_aerial.py` (docs/CHECKPOINT-aerial.md).
+
+| source | request | what | output |
+|---|---|---|---|
+| South Carolina RFA orthoimagery via Swamp Rabbit Analytics' tile cache | `https://api.swamprabbitanalytics.com/tiles/sc/{z}/{y}/{x}` (**y before x**; 256 px Web Mercator JPEG, maxzoom 20; 404 = no tile). Zoom 16 x 17741..17792, y 25956..26015 (3,120 tiles, the whole canopy_8m road extent); zoom 18 x 71050..71082, y 103953..103982 (990 tiles, the core: lat 34.835..34.865, lon -82.425..-82.385). At most 8 concurrent requests, retry with backoff | leaf-off (late-winter) colour ortho, ~0.5 m/px at z18 | `game/data/aerial_8m.png/.json` (3063 x 3562, 8 m, the canopy_8m grid), `game/data/aerial_2m_core.png/.json` (1832 x 1668, 2 m), both graded; ungraded copies `assets-src/aerial/*_raw.png` |
+| USGS floor via the same cache | `https://api.swamprabbitanalytics.com/tiles/usgs/{z}/{y}/{x}` (maxzoom 16) | used only where SC has no tile | none needed on 2026-09-26 (0 gaps) |
+
+Every tile is cached under `assets-src/aerial/tiles/{sc,usgs}/{z}/{y}/{x}.jpg` (gitignored, 104 MB, 4,110 tiles), so a
+rerun makes no requests. Attribution the game must show: **"Imagery: SC RFA via Swamp Rabbit Analytics"**.
+Gotchas: the flight is leaf-off (bare grey-brown woods, dormant tan lawns, blue haze), so the graded rasters paint the
+canopy summer green from canopy_8m and nudge dormant grass green; the raw copies are the unpainted truth. Tall
+downtown buildings lean (not a true ortho): register against low-rise streets only.
