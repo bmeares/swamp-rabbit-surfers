@@ -229,7 +229,7 @@ class Rig:
         W = {"slim": 0.84, "average": 1.0, "athletic": 1.08, "sturdy": 1.3}[body]
         D = {"slim": 0.88, "average": 1.0, "athletic": 1.02, "sturdy": 1.36}[body]
         self.W, self.D = W, D
-        self.limb = {"slim": 0.9, "average": 1.0, "athletic": 1.1, "sturdy": 1.26}[body]
+        self.limb = {"slim": 0.9, "average": 1.0, "athletic": 1.1, "sturdy": 1.26}[body] * (0.93 if sex == "female" else 1.0)
         # head: big and round (about 1:6.5 of height for adults, 1:5 child)
         hs = self.s ** 0.28 if self.child else self.s ** 0.6
         self.hs = hs
@@ -245,16 +245,17 @@ class Rig:
         W, D = self.W, self.D
         fem = self.sex == "female"
         belly = {"sturdy": 0.05, "average": 0.008, "athletic": -0.006, "slim": -0.004}[self.body]
-        chest = 0.012 if fem else 0.0
-        sh = {"slim": 0.0, "average": 0.0, "athletic": 0.03, "sturdy": 0.0}[self.body] - (0.012 if fem else 0.0)
-        hip = 0.012 if fem else 0.0
+        chest = 0.02 if fem else 0.0
+        sh = {"slim": 0.0, "average": 0.0, "athletic": 0.03, "sturdy": 0.0}[self.body] - (0.024 if fem else 0.0)
+        hip = 0.026 if fem else 0.0
+        waist = -0.014 if fem else 0.0
         k = [
             (-0.24, 0.07, 0.05, 0.05),
             (-0.20, 0.135 + hip, 0.085, 0.09),
             (-0.10, 0.180 + hip, 0.105, 0.115),
             (0.02, 0.188 + hip, 0.112, 0.118),
             (0.18, 0.176 + hip * 0.4, 0.112 + belly, 0.103),
-            (0.36, 0.170, 0.113 + belly * 1.1, 0.100),
+            (0.36, 0.170 + waist, 0.113 + belly * 1.1 + waist * 0.3, 0.100),
             (0.55, 0.178 + sh * 0.5, 0.114 + belly * 0.5 + chest, 0.102),
             (0.72, 0.188 + sh, 0.114 + chest, 0.104),
             (0.86, 0.212 + sh, 0.102, 0.098),
@@ -414,6 +415,12 @@ class Rig:
     def head_w(self, p):
         return {"head": 1.0}
 
+    def hair_w(self, p):
+        """hair below the skull base follows the neck, so tilting the head back does not push it into the collar"""
+        hb = self.b["head"][0].z
+        t = smooth(hb + 0.06 * self.hs, hb - 0.03 * self.hs, p.z) * 0.85
+        return {"head": 1 - t, "neck": t}
+
     def neck_w(self, p):
         z0 = self.b["neck"][0].z
         z1 = self.b["head"][0].z
@@ -440,12 +447,15 @@ class Builder:
         self.skin_hex = "#FFFFFF"
         self.hair_hex = "#FFFFFF"
         self.authored = None  # legacy / rider: {"skin": hex, "hair": hex}
+        self.tint_override = None  # wardrobe: garments that NPCs tint get this authored colour and no R mask
 
     # masks: (R outfit, G skin, B hair)
     def M(self, kind, r=1.0):
         if not self.masks:
             return (0.0, 0.0, 0.0)
         if self.authored and kind in ("skin", "hair", "brow", "blush"):
+            return (0.0, 0.0, 0.0)
+        if kind == "tint" and self.tint_override:
             return (0.0, 0.0, 0.0)
         return {"tint": (r, 0.0, 0.0), "skin": (0.0, 1.0, 0.0), "blush": (0.0, 1.0, 0.0), "hair": (0.0, 0.0, 1.0),
                 "brow": (0.0, 0.0, 1.0), "fixed": (0.0, 0.0, 0.0)}[kind]
@@ -467,7 +477,7 @@ class Builder:
                 return self.pal.sw("#%02X%02X%02X" % tuple(int(v * 255 * 0.6) for v in c), "hair")
             return self.pal.sw("#8C8C8C", "hair")
         if kind == "tint":
-            return self.pal.sw("#F2F1EE", "cloth")
+            return self.pal.sw(self.tint_override or "#F2F1EE", "cloth")
         return self.pal.sw(hexc, kind)
 
     # ---------------- body (skin)
@@ -520,20 +530,36 @@ class Builder:
         n = self.nt
         f1f = f1 if callable(f1) else (lambda th: f1)
         f0f = f0 if callable(f0) else (lambda th: f0)
-        rows = rows or max(8, int(22 * self.q))
-        us = sorted(set([i / rows for i in range(rows + 1)]))
-        # rows in "u" plus trims measured in f from the ends: ("top", w) / ("bot", w)
-        spec = [("u", u) for u in us]
+        df = 1.3 / max(8, int(30 * self.q))  # ONE global row grid in f, shared by skin and every garment
+        lo = max(f0f(th) for th in (0.0, math.pi / 2, math.pi, -math.pi / 2))
+        tw = max([w for end, w, _ in trims if end == "top"] or [0.0])
+        hi = min(f1f(th) for th in [2 * math.pi * i / 64 for i in range(64)]) - tw
+        grid = [k * df for k in range(int(-0.3 / df) - 1, int(1.2 / df) + 2) if lo + 1e-4 < k * df < hi - 0.02]
+        spec = [("u", 0.0)] + [("f", g) for g in grid]
+        top0 = grid[-1] if grid else None
+        nt = 3 if callable(f1) else 1
+        # rows from the last grid row up to (neckline - top trim) at EVERY angle, then the neckline itself: the
+        # trim row can never land above a filler row at the shoulders of a V / scoop neck (no folded faces)
+        if top0 is not None:
+            spec += [("t", i / nt) for i in range(1, nt + 1)] + [("u", 1.0)] if tw > 0 else [("t", i / nt) for i in range(1, nt + 1)]
+        else:
+            spec += [("u", 1.0)]
+        # bottom trims measured in f from the hem
         for end, w, _ in trims:
-            spec.append((end, w))
+            if end == "bot" or top0 is None:
+                spec.append((end, w))
 
         def fval(sp, th):
             a, b = f0f(th), f1f(th)
+            if sp[0] == "f":
+                return sp[1]
+            if sp[0] == "t":  # from the last grid row up to the neckline minus its trim band
+                return top0 + (b - tw - top0) * sp[1]
             if sp[0] == "u":
                 return a + (b - a) * sp[1]
             return b - sp[1] if sp[0] == "top" else a + sp[1]
 
-        # order specs by f at th=0
+        # order specs by f at th=0 (the "t"/"u" rows keep their order at every angle by construction)
         spec.sort(key=lambda sp: fval(sp, 0.0))
         ths = [2 * math.pi * i / n for i in range(n)] if arc is None else [arc[0] + (arc[1] - arc[0]) * i / (n - 1) for i in range(n)]
         pts = [[r.torso_point(fval(sp, th), th, off, e) for th in ths] for sp in spec]
@@ -567,14 +593,15 @@ class Builder:
             pole1 = Vector((0, r.torso_ring(f1f(0))[1], z + 0.01))
         grid_surface(P, pts, wfn or r.torso_w, mask, sw, closed=closed, pole0=pole0, pole1=pole1)
 
-    def limb_shell(self, P, side, arm, s0, s1, off, mask, swfn, cap0=False, cap1=False, inset=True, trims=(), rscale=1.0, flare=0.0):
+    def limb_shell(self, P, side, arm, s0, s1, off, mask, swfn, cap0=False, cap1=False, inset=True, trims=(), rscale=1.0, flare=0.0, rows_k=1.0):
         r = self.r
         l1, l2 = r.chain_len(side, arm)
         if s1 is None:
             s1 = l2
         n = self.nl
-        rows = max(6, int((26 if not arm else 20) * self.q))
-        ss = [s0 + (s1 - s0) * i / rows for i in range(rows + 1)]
+        # rows on ONE global grid along the chain (shared by skin and every garment), so layers deform identically
+        step = l2 / max(6, int((26 if not arm else 20) * self.q))
+        ss = [s0, s1] + [k * step for k in range(int(s0 / step) - 1, int(s1 / step) + 2) if s0 + 1e-4 < k * step < s1 - 1e-4]
         for end, w, _ in trims:
             ss.append(s1 - w if end == "top" else s0 + w)
         base = r.cap_base(arm)
@@ -785,7 +812,7 @@ class Builder:
         pole = r.head_point(0, math.pi / 2, thick(0, math.pi / 2) + lift, shape) if closed else None
         if not closed:  # also tuck the top edge
             rows.insert(0, [r.head_point(az, az_range[2](az) - 0.02, -0.006, shape) for az in azs])
-        grid_surface(P, rows, r.head_w, m, lambda a, b: s, closed=closed, pole0=pole)
+        grid_surface(P, rows, r.hair_w if mask == "hair" else r.head_w, m, lambda a, b: s, closed=closed, pole0=pole)
 
     def hair(self, style, shape):
         r = self.r
@@ -794,8 +821,8 @@ class Builder:
         if style == "bald":
             # a friendly horseshoe of short hair around the back
             band = lambda az: math.sin(max(0.0, min(1.0, (abs(math.pi - az)) / (math.pi * 0.62))) * math.pi) if False else max(0.0, math.cos((az - math.pi) * 0.78))
-            self.hair_shell(P, shape, lambda az: -0.42, lambda az, el: 0.0045 * hs * (0.3 + 0.7 * band(az)),
-                            az_range=(math.pi * 0.42, math.pi * 1.58, lambda az: -0.40 + 0.46 * band(az) ** 0.5), nv=4)
+            self.hair_shell(P, shape, lambda az: -0.26, lambda az, el: 0.0045 * hs * (0.3 + 0.7 * band(az)),
+                            az_range=(math.pi * 0.42, math.pi * 1.58, lambda az: -0.24 + 0.4 * band(az) ** 0.5), nv=4)
             return P
 
         def front_line(front, side, back, part=0.12, open_face=False):
@@ -825,17 +852,17 @@ class Builder:
                 rr = rnd.uniform(0.022, 0.03) * hs
                 ellipsoid(P, p, rr, rr, rr * 0.85, 8 if self.q > 0.6 else 6, 5, r.head_w, self.M("hair"), self.SW("hair"))
         elif style == "afro":
-            self.hair_shell(P, shape, front_line(0.46, -0.28, -0.62, 0.0), lambda az, el: (0.03 + 0.06 * max(0, math.sin(el + 0.9)) ** 0.9) * hs, nv=max(6, int(14 * self.q)))
+            self.hair_shell(P, shape, front_line(0.46, -0.24, -0.40, 0.0), lambda az, el: (0.03 + 0.06 * max(0, math.sin(el + 0.9)) ** 0.9) * hs, nv=max(6, int(14 * self.q)))
         elif style == "bob":
-            self.hair_shell(P, shape, front_line(0.36, -0.78, -0.86, 0.07, True), lambda az, el: (0.016 + 0.012 * max(0, math.sin(el)) + 0.008 * (1 - abs(math.sin(el)))) * hs)
+            self.hair_shell(P, shape, front_line(0.36, -0.66, -0.52, 0.07, True), lambda az, el: (0.016 + 0.012 * max(0, math.sin(el)) + 0.008 * (1 - abs(math.sin(el)))) * hs)
         elif style == "long":
-            self.hair_shell(P, shape, front_line(0.36, -0.82, -0.95, 0.07, True), lambda az, el: (0.016 + 0.012 * max(0, math.sin(el)) + 0.008 * (1 - abs(math.sin(el)))) * hs)
+            self.hair_shell(P, shape, front_line(0.36, -0.68, -0.56, 0.07, True), lambda az, el: (0.016 + 0.012 * max(0, math.sin(el)) + 0.008 * (1 - abs(math.sin(el)))) * hs)
             self.hair_curtain(P, shape)
         elif style == "ponytail":
-            self.hair_shell(P, shape, front_line(0.46, 0.05, -0.50), lambda az, el: (0.008 + 0.012 * max(0, math.sin(el))) * hs)
-            a = r.head_point(math.pi, 0.28, 0.01 * hs, shape)
-            path = [a, a + Vector((0, -0.035, -0.02)) * hs, a + Vector((0, -0.055, -0.08)) * hs, a + Vector((0, -0.05, -0.16)) * hs, a + Vector((0, -0.035, -0.22)) * hs]
-            tube(P, path, [0.022 * hs, 0.03 * hs, 0.028 * hs, 0.02 * hs, 0.008 * hs], 10 if self.q > 0.6 else 6, lambda p: {"head": 1.0}, self.M("hair"), self.SW("hair"))
+            self.hair_shell(P, shape, front_line(0.46, 0.05, -0.40), lambda az, el: (0.008 + 0.012 * max(0, math.sin(el))) * hs)
+            a = r.head_point(math.pi, 0.42, 0.01 * hs, shape)
+            path = [a, a + Vector((0, -0.04, -0.015)) * hs, a + Vector((0, -0.07, -0.06)) * hs, a + Vector((0, -0.08, -0.12)) * hs, a + Vector((0, -0.075, -0.16)) * hs]
+            tube(P, path, [0.022 * hs, 0.03 * hs, 0.027 * hs, 0.018 * hs, 0.007 * hs], 10 if self.q > 0.6 else 6, r.hair_w, self.M("hair"), self.SW("hair"))
             tie = self.pal.sw("#D2525A", "cloth")
             tube(P, [a + Vector((0, -0.016, -0.004)) * hs, a + Vector((0, -0.028, -0.01)) * hs], [0.021 * hs, 0.021 * hs], 10 if self.q > 0.6 else 6, r.head_w, self.M("fixed"), tie)
         elif style == "bun":
@@ -865,32 +892,31 @@ class Builder:
         return P
 
     def hair_curtain(self, P, shape):
+        """shoulder-length back hair: a rounded tapered lock from the nape to just above the shoulder blades, kept
+        clear of hoods, collars and backpacks (ends above them) and driven by the spine below the nape"""
         r = self.r
         hs = r.hs
-        top = r.head_point(math.pi, -0.2, 0.0, shape)
-        sp = r.b["spine"][1]
+        top = r.head_point(math.pi, -0.15, 0.0, shape)
+        z_end = r.H + 0.9 * (r.N - r.H)
+        nr = max(5, int(10 * self.q))
+        n = max(8, int(16 * self.q))
         pts = []
-        nr = max(4, int(8 * self.q))
-        n = max(8, int(14 * self.q))
         for j in range(nr + 1):
             t = j / nr
-            z = top.z - t * 0.24 * hs
-            yb = top.y - 0.02 * hs - 0.02 * t * hs
+            z = top.z + (z_end - top.z) * t
             f = (z - r.H) / (r.N - r.H)
-            if f < 1.05:  # stay behind the upper back
-                yb = min(yb, r.torso_point(f, math.pi, 0.02)[1])
-            w = (0.095 + 0.02 * t) * hs
-            d = (0.03 - 0.012 * t) * hs
-            ring = []
-            for i in range(n):
-                a = 2 * math.pi * i / n
-                ring.append(Vector((math.sin(a) * w, yb + math.cos(a) * d, z)))
-            pts.append(ring)
+            yb = top.y - 0.02 * hs - 0.015 * t
+            yb = min(yb, r.torso_point(min(f, 1.1), math.pi, 0.08)[1])
+            w = (0.1 + 0.03 * math.sin(t * math.pi * 0.8)) * hs * (1 - 0.35 * t ** 3)
+            d = (0.032 - 0.008 * t) * hs
+            pts.append([Vector((math.sin(2 * math.pi * i / n) * w, yb + math.cos(2 * math.pi * i / n) * d, z)) for i in range(n)])
 
-        def w(p):
-            t = smooth(r.head_c.z - 0.1 * hs, r.head_c.z - 0.26 * hs, p.z)
-            return {"head": 1 - t * 0.7, "spine": t * 0.7}
-        grid_surface(P, pts, w, self.M("hair"), lambda a, b: self.SW("hair"), pole1=pts[-1][0].lerp(pts[-1][n // 2], 0.5) + Vector((0, 0, -0.01)))
+        def w_(p):
+            w = r.hair_w(p)
+            t = smooth(r.b["head"][0].z - 0.02, r.b["neck"][0].z - 0.02, p.z) * 0.9
+            return {"head": w["head"] * (1 - t), "neck": w["neck"] * (1 - t), "spine": t}
+        tip = Vector((0, pts[-1][0].y * 0 + sum(q.y for q in pts[-1]) / n, z_end - 0.02 * hs))
+        grid_surface(P, pts, w_, self.M("hair"), lambda a, b: self.SW("hair"), pole1=tip)
 
     # ---------------- clothes
     def shoes(self, P, hexc, sole, style="sneaker", height=0.0):
@@ -958,7 +984,7 @@ class Builder:
     def pant_legs(self, P, s1, sw, mask, trim=None, off=0.01, cuff_w=0.022, flare=0.012):
         for side in ("L", "R"):
             trims = [("top", cuff_w * self.r.s, trim)] if trim is not None else []
-            self.limb_shell(P, side, False, -0.015, s1, off, mask, lambda s, th: sw, cap0=False, trims=trims, inset=True, flare=flare)
+            self.limb_shell(P, side, False, -0.11, s1, off, mask, lambda s, th: sw, cap0=True, trims=trims, inset=True, flare=flare, rows_k=1.6)
 
     def elbow_s(self, frac=1.0):
         l1, l2 = self.r.chain_len("L", True)
@@ -1131,9 +1157,9 @@ class Builder:
         for k in range(n + 1):
             a = -0.62 * math.pi + 1.24 * math.pi * k / n  # around the back of the neck
             th = math.pi + a
-            path.append(r.torso_point(1.0, th, 0.035 * s) + Vector((0, 0, 0.0)))
-        rad = [0.022 * s + 0.018 * s * math.cos((k / n - 0.5) * math.pi) for k in range(n + 1)]
-        tube(P, path, rad, 8, r.torso_w, mask, sw)
+            path.append(r.torso_point(0.95, th, 0.035 * s))
+        rad = [0.018 * s + 0.014 * s * math.cos((k / n - 0.5) * math.pi) for k in range(n + 1)]
+        tube(P, path, rad, 8, lambda p: {"spine": 1.0}, mask, sw, squash=0.7)
 
     def gloves(self, P, hexc):
         sw = self.pal.sw(hexc, "cloth")
@@ -1332,9 +1358,9 @@ def rider_outfit(bld, name):
         bld.shorts(P, c("#2E3440"), F, kn(0.95), trim=c("#F2C14E"), top=0.12, off=0.012)
         for side in ("L", "R"):
             l1, l2 = r.chain_len(side, False)
-            bld.limb_shell(P, side, False, l1 - 0.06, l1 + 0.07, 0.03, F, lambda s, th: c("#2A2D33"))
+            bld.limb_shell(P, side, False, l1 - 0.06, l1 + 0.07, 0.036, F, lambda s, th: c("#2A2D33"), rows_k=2.0)
             a1, a2 = r.chain_len(side, True)
-            bld.limb_shell(P, side, True, a1 - 0.04, a1 + 0.05, 0.022, F, lambda s, th: c("#2A2D33"))
+            bld.limb_shell(P, side, True, a1 - 0.04, a1 + 0.05, 0.03, F, lambda s, th: c("#2A2D33"), rows_k=2.0)
         bld.socks(P, "#FFFFFF", 0.09)
         bld.shoes(P, "#2A2D33", "#F2C14E")
     else:
@@ -1342,11 +1368,12 @@ def rider_outfit(bld, name):
     return P
 
 
-def helmet(bld, shape, hexc, stripe):
+def helmet(bld, shape, hexc, stripe, with_hair=True):
     P = Part()
     r = bld.r
     hs = r.hs
-    bld.hair_shell(P, shape, lambda az: 0.02, lambda az, el: 0.006 * hs)  # short hair under it
+    if with_hair:
+        bld.hair_shell(P, shape, lambda az: 0.02, lambda az, el: 0.006 * hs)  # short hair under it
     bld.hair_shell(P, shape, lambda az: 0.36 - 0.12 * max(0, -math.cos(az)) - 0.1 * (1 - abs(math.cos(az))), lambda az, el: (0.03 + 0.008 * max(0, math.sin(el))) * hs,
                    mask="fixed", sw=bld.pal.sw(hexc, "cloth"))
     n = 9
@@ -1456,6 +1483,102 @@ def make_material(name, albedo_img, orm_img, masks):
     return m
 
 
+SKATE_LIFT = 0.08  # player.gd MODES.skates offset: crowd.gd lifts rider_skater by this over a static vehicles/skates.glb
+
+
+def plant_feet_on_skates(arm, clips=("skate", "idle"), lift=SKATE_LIFT):
+    """crowd.gd shows rider_skater over vehicles/skates.glb whose foot bones stay at rest (only player.gd copies the
+    rider's feet onto the skates). Re-bake the listed clips so both feet sit exactly on those boots every frame: the
+    upper body keeps Codex's motion, the hips drop into a bent-knee skating stance, the legs are solved by two-bone IK
+    to the boot positions, the feet take the boots' rest orientation and the toes rest flat. Names/lengths unchanged."""
+    sc = bpy.context.scene
+    pbs = arm.pose.bones
+    bones = arm.data.bones
+    report = {}
+    for clip in clips:
+        act = next((a for a in bpy.data.actions if a.name == clip), None)
+        if act is None:
+            continue
+        f0, f1 = int(act.frame_range[0]), int(act.frame_range[1])
+        arm.animation_data_create()
+        arm.animation_data.action = act
+        if hasattr(arm.animation_data, "action_slot") and act.slots:
+            arm.animation_data.action_slot = act.slots[0]
+        cap = {}
+        for f in range(f0, f1 + 1):
+            sc.frame_set(f)
+            bpy.context.view_layer.update()
+            cap[f] = {pb.name: (pb.matrix_basis.copy(), pb.matrix.copy()) for pb in pbs}
+        # targets: boot foot heads (vehicles/skates foot.L/R rest) in rider armature space
+        tgt = {s: bones["foot." + s].matrix_local.copy() for s in ("L", "R")}
+        for s in tgt:
+            tgt[s].translation.z -= lift
+        L = {s: ((bones["thigh." + s].tail_local - bones["thigh." + s].head_local).length,
+                 (bones["shin." + s].tail_local - bones["shin." + s].head_local).length) for s in ("L", "R")}
+        need = 0.0
+        for f in cap:
+            for s in ("L", "R"):
+                h = cap[f]["thigh." + s][1].translation
+                t = tgt[s].translation
+                reach = 0.965 * (L[s][0] + L[s][1])
+                dxy = math.hypot(h.x - t.x, h.y - t.y)
+                dz_ok = math.sqrt(max(0.0, reach ** 2 - dxy ** 2))
+                need = max(need, (h.z - t.z) - dz_ok)
+        drop = max(need, 0.0) + 0.035  # a relaxed knee bend on top of what reaching the boots needs
+        old_name = act.name
+        act.name = old_name + "_codex"
+        new = bpy.data.actions.new(old_name)
+        arm.animation_data.action = new
+        worst = 0.0
+        for f in range(f0, f1 + 1):
+            sc.frame_set(f)
+            for pb in pbs:
+                pb.matrix_basis = cap[f][pb.name][0]
+            bpy.context.view_layer.update()
+            hm = cap[f]["hips"][1].copy()
+            hm.translation.z -= drop
+            pbs["hips"].matrix = hm
+            bpy.context.view_layer.update()
+            for s in ("L", "R"):
+                th, sh, ft, to = pbs["thigh." + s], pbs["shin." + s], pbs["foot." + s], pbs["toe." + s]
+                a, b = L[s]
+                h = th.matrix.translation.copy()
+                t = tgt[s].translation.copy()
+                dv = t - h
+                d = min(dv.length, (a + b) * 0.9999)
+                u = dv.normalized()
+                pole = Vector((0, 1, 0)) - u * u.y  # knees bend forward (+Y front)
+                pole.normalize()
+                ca = (a * a + d * d - b * b) / (2 * a * d)
+                sa = math.sqrt(max(0.0, 1 - ca * ca))
+                knee = h + (u * ca + pole * sa) * a
+
+                def aim(pb, head, tail):
+                    m = pb.matrix.copy()
+                    cur = (m.to_3x3() @ Vector((0, 1, 0))).normalized()
+                    q = cur.rotation_difference((tail - head).normalized())
+                    r = (q.to_matrix() @ m.to_3x3()).to_4x4()
+                    r.translation = head
+                    pb.matrix = r
+                    bpy.context.view_layer.update()
+                aim(th, h, knee)
+                aim(sh, knee, t)
+                ft.matrix = tgt[s]
+                bpy.context.view_layer.update()
+                to.matrix_basis = Matrix.Identity(4)
+                bpy.context.view_layer.update()
+                worst = max(worst, (ft.matrix.translation - t).length)
+            for pb in pbs:
+                pb.keyframe_insert("location", frame=f)
+                pb.keyframe_insert("rotation_quaternion", frame=f)
+                pb.keyframe_insert("scale", frame=f)
+        bpy.data.actions.remove(act)
+        report[old_name] = {"frames": [f0, f1], "hip_drop_m": round(drop, 4), "max_foot_error_m": round(worst, 5)}
+        print("PLANTED", old_name, report[old_name])
+    arm.animation_data.action = None
+    return report
+
+
 def load_rig(glb):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = 24
@@ -1542,7 +1665,126 @@ def sha(path):
     return hashlib.sha256(open(path, "rb").read()).hexdigest()
 
 
+# ----------------------------------------------------------------------------------------------
+# player wardrobe: rider_wardrobe_<build>.glb, same rider_rig + 16 clips, toggleable parts, runtime skin / hair tints
+WARDROBE_BUILDS = ["male", "female"]
+WARDROBE_OUTFITS = {  # node suffix: (display name, headwear)
+    "casual": ("Everyday tee and jeans", False), "cycling": ("Swamp Rabbit cycling kit", True),
+    "furman": ("Furman hoodie", False), "jogger": ("Trail runner", False), "skater": ("Skate jersey and pads", True),
+    "sundress": ("Sundress", False), "hoodie": ("Green hoodie", False), "business": ("Downtown suit", False),
+    "flannel": ("Flannel and jeans", False), "rainshell": ("Rain shell", False),
+    "volunteer": ("Trail volunteer vest", False), "wintercoat": ("Winter coat and scarf", False)}
+WARDROBE_HAIR = {"crop": "Short crop", "curls": "Curls", "ponytail": "Ponytail", "bob": "Bob", "long": "Long",
+                 "bald": "Bald", "cap": "Ball cap", "bun": "Top bun", "afro": "Afro"}
+WARDROBE_FACES = {"male": {"oval": "Classic", "round": "Round", "glasses": "Glasses", "beard": "Beard"},
+                  "female": {"oval": "Classic", "round": "Round", "glasses": "Glasses", "freckles": "Freckles"}}
+SKIN_NAMES = ["Porcelain", "Fair", "Light tan", "Tan", "Brown", "Deep brown", "Dark brown"]
+HAIR_NAMES = ["Black", "Dark brown", "Brown", "Auburn", "Blond", "Grey"]
+
+
+def wardrobe_outfit(bld, name, shape):
+    r = bld.r
+    c = lambda h: bld.pal.sw(h, "cloth")
+    F = bld.M("fixed")
+    el, kn, ank, wr = bld.elbow_s, bld.knee_s, bld.ankle_s(), bld.wrist_s()
+    fixed = {"casual": "casual_rider", "cycling": "cycling_rider", "jogger": "jogger_rider", "skater": "skater_rider"}
+    tints = {"sundress": "#E7B94A", "hoodie": "#6DB38A", "business": "#DCE8F2", "furman": None}
+    if name in fixed:
+        P = rider_outfit(bld, fixed[name])
+        if name == "cycling":
+            P.extend(helmet(bld, shape, "#F5F2EA", "#3F8F5A", with_hair=False))
+        if name == "skater":
+            P.extend(helmet(bld, shape, "#E0604A", "#2A2D33", with_hair=False))
+        return P
+    if name in tints:
+        bld.tint_override = tints[name]
+        P = bld.outfit(name)
+        bld.tint_override = None
+        return P
+    P = Part()
+    if name == "flannel":  # red flannel with dark check bands, rolled sleeves, jeans, boots
+        red, dk = c("#B8433F"), c("#7A2A28")
+        bld.top(P, red, F, neck="crew", hem=-0.07, sleeve=el(1.05), off=0.018, neck_trim=dk, cuff=dk, hem_trim=dk)
+        for f0 in (0.2, 0.45, 0.7):
+            bld.torso_shell(P, f0, f0 + 0.045, 0.021, F, lambda f, th: dk, rows=2, inset_top=True, inset_bot=True, flare=0.012)
+        for side in ("L", "R"):
+            l1, l2 = r.chain_len(side, True)
+            bld.limb_shell(P, side, True, l1 * 0.45, l1 * 0.45 + 0.035, 0.022, F, lambda s, th: dk)
+        bld.shorts(P, c("#3E5C86"), F, ank, top=0.16, trim=c("#6F8DB5"), off=0.012)
+        bld.shoes(P, "#6B4A33", "#3A2A20")
+    elif name == "rainshell":  # yellow shell, hood, zip line, dark trousers
+        yel = c("#F2C14E")
+        bld.top(P, yel, F, neck="hi", hem=-0.07, sleeve=wr, off=0.026, hem_trim=c("#D9A93A"), cuff=c("#D9A93A"), flare=0.018)
+        bld.hood(P, yel, F)
+        zp = [r.torso_point(f, 0.0, 0.03) for f in (0.99, 0.7, 0.4, 0.1, -0.06)]
+        tube(P, zp, [0.004] * 5, 5, r.torso_w, F, c("#3A3A40"), squash=0.5, hint=Vector((1, 0, 0)))
+        bld.shorts(P, c("#2E3440"), F, ank, top=0.14, off=0.012)
+        bld.shoes(P, "#3A3A40", "#1E1E22")
+    elif name == "volunteer":  # trail volunteer: blue tee, hi-vis vest with reflective bands, cargo shorts, boots
+        bld.top(P, c("#5E7FA8"), F, neck="crew", hem=0.06, sleeve=el(0.42), cuff=c("#4B6A91"), flare=0.0)
+        vest = c("#C8E03C")
+        bld.torso_shell(P, -0.06, lambda th: 0.98 - 0.26 * max(0.0, math.cos(th)) ** 4, 0.03, F, lambda f, th: vest, flare=0.008,
+                        trims=[("top", 0.03, c("#F28C28")), ("bot", 0.03, c("#F28C28"))])
+        bld.torso_shell(P, 0.36, 0.42, 0.034, F, lambda f, th: c("#E6E6E6"), rows=2)
+        bld.shorts(P, c("#B7A77F"), F, kn(0.9), trim=c("#9E8F69"), top=0.16, off=0.02)
+        bld.belt(P, 0.12, "#3A2C22", off=0.026)
+        bld.socks(P, "#E6E1D6", 0.09)
+        bld.shoes(P, "#7A5A3E", "#3A2A20")
+    elif name == "wintercoat":  # navy puffer with quilting bands, red scarf, charcoal trousers, boots
+        navy, band = c("#2F4466"), c("#3D5680")
+        bld.top(P, navy, F, neck="hi", hem=-0.07, sleeve=wr, off=0.04, hem_trim=band, cuff=band, flare=0.022)
+        for f0 in (0.12, 0.38, 0.64):
+            bld.torso_shell(P, f0, f0 + 0.04, 0.044, F, lambda f, th: band, rows=2, flare=0.02)
+        n = 14
+        sc = [r.torso_point(0.97, 2 * math.pi * k / n, 0.046) for k in range(n + 1)]
+        tube(P, sc, [0.022] * (n + 1), 8, r.torso_w, F, c("#C0443C"), caps=(False, False))
+        tail = [r.torso_point(0.98, 0.35, 0.07), r.torso_point(0.8, 0.4, 0.072), r.torso_point(0.62, 0.42, 0.07)]
+        tube(P, tail, [0.018, 0.018, 0.016], 6, r.torso_w, F, c("#C0443C"), squash=0.45, hint=Vector((1, 0, 0)))
+        bld.shorts(P, c("#3A3D45"), F, ank, top=0.14, off=0.014)
+        bld.shoes(P, "#4A3A2E", "#2A221C")
+    return P
+
+
+def build_wardrobe(target, pal_state):
+    lod = target.endswith("_lod1")
+    build = target.replace("rider_wardrobe_", "").replace("_lod1", "")
+    q = 0.42 if lod else 1.0
+    arm, front = load_rig(os.path.join(ORIG, "rider", "rider_casual" + ("_lod1" if lod else "") + ".glb"))
+    arm.name = "rider_rig"
+    arm.data.name = "rider_rig"
+    rig = Rig(arm, "adult", "average", build)
+    pal = Palette()
+    for k in pal_state.get("family_keys", []):
+        pal.sw(*k)
+    info = {"target": target, "components": {}}
+    bld = Builder(rig, pal, q, masks=True)
+    bld.tint_override = "#D2525A"  # the ball cap is authored in the wardrobe
+    parts = {"body": bld.body()}
+    for fn in WARDROBE_FACES[build]:
+        shape, feats = FACES[fn]
+        fe = dict(feats)
+        if build == "female":
+            fe["lashes"] = True
+        parts["face_" + fn] = bld.face(fn, shape, fe)
+    hshape = FACES["oval"][0]
+    for h in WARDROBE_HAIR:
+        parts["hair_" + h] = bld.hair(h, hshape)
+    P = Part()  # short tucked hair shown instead of the chosen style under helmets
+    bld.hair_shell(P, hshape, lambda az: 0.02, lambda az, el: 0.006 * rig.hs)
+    parts["hair_tucked"] = P
+    bld.tint_override = None
+    for o in WARDROBE_OUTFITS:
+        parts["outfit_" + o] = wardrobe_outfit(bld, o, hshape)
+    alb = os.path.join(RIDER_DIR, "rider_wardrobe_albedo.png")
+    orm = os.path.join(RIDER_DIR, "rider_wardrobe_orm.png")
+    info["palette_keys"] = list(pal.keys)
+    glb = os.path.join(RIDER_DIR, target + ".glb")
+    return rig, arm, front, parts, pal, alb, orm, "rider_wardrobe", True, glb, info
+
+
 def build_target(target, pal_state):
+    if target.startswith("rider_wardrobe_"):
+        return build_wardrobe(target, pal_state)
     lod = target.endswith("_lod1")
     base = target[:-5] if lod else target
     q = 0.42 if lod else 1.0
@@ -1559,6 +1801,11 @@ def build_target(target, pal_state):
     else:
         kind = "adult"
         body, sex = base.split("_")
+    if base == "rider_skater":
+        bpy.context.scene.frame_set(1)
+        arm.data.pose_position = "POSE"
+        plant = plant_feet_on_skates(arm)
+        arm.data.pose_position = "REST"
     rig = Rig(arm, kind, body, sex)
     pal = Palette()
     for k in pal_state.get("family_keys", []):  # the NPC family shares ONE palette: indices agree across files
@@ -1656,11 +1903,25 @@ def main():
             keys = [list(k) for k in st[4].keys]
         fam_keys = keys
         json.dump(fam_keys, open(os.path.join(SRC_NPC, "palette_keys.json"), "w"), indent=0)
+    wk_p = os.path.join(SRC_NPC, "palette_keys_wardrobe.json")
+    ward_keys = json.load(open(wk_p)) if os.path.exists(wk_p) and "--repalette" not in argv else None
+    if ward_keys is None and any(t.startswith("rider_wardrobe_") for t in targets):
+        keys = []
+        for b in WARDROBE_BUILDS:
+            st = build_target("rider_wardrobe_" + b, {"family_keys": keys})
+            keys = [list(k) for k in st[4].keys]
+        ward_keys = keys
+        json.dump(ward_keys, open(wk_p, "w"), indent=0)
     wrote_npc_img = "--no-images" in argv
     wrote_rider = set()
+    if "--no-images" in argv:
+        wrote_rider.add(os.path.join(RIDER_DIR, "rider_wardrobe_albedo.png"))
     for t in targets:
         is_rider = t.startswith("rider_")
-        st = build_target(t, {"family_keys": [] if is_rider else [tuple(k) for k in fam_keys]})
+        ward = t.startswith("rider_wardrobe_")
+        st = build_target(t, {"family_keys": [tuple(k) for k in ward_keys] if ward else [] if is_rider else [tuple(k) for k in fam_keys]})
+        if ward:
+            assert [list(k) for k in st[4].keys] == [list(k) for k in ward_keys], "wardrobe palette drift in %s: rerun with --repalette" % t
         rig, arm, front, parts, pal, alb, orm, matname, masks, glb, info = st
         if not is_rider:
             assert [list(k) for k in pal.keys] == [list(k) for k in fam_keys], "palette drift in %s: rerun with --repalette" % t
@@ -1680,10 +1941,10 @@ def main():
             del info["palette_keys"]
         report[t] = info
         print("BUILT", t, sum(info["components"].values()), "tris stored")
-    rp = os.path.join(SRC_NPC, "build_report.json")
-    old = json.load(open(rp)) if os.path.exists(rp) else {}
-    old.update(report)
-    json.dump(old, open(rp, "w"), indent=1, sort_keys=True)
+    d = os.path.join(SRC_NPC, "build_report")  # one file per target: parallel builds never race on a shared report
+    os.makedirs(d, exist_ok=True)
+    for t, info in report.items():
+        json.dump(info, open(os.path.join(d, t + ".json"), "w"), indent=1, sort_keys=True)
 
 
 if __name__ == "__main__":

@@ -47,8 +47,49 @@ def tex(files):
     return out
 
 
+def wardrobe_contract():
+    import importlib.util
+    B = "build_npc_stylised"
+    src = open(os.path.join(os.path.dirname(__file__), B + ".py")).read()
+    ns = {}
+    # the tables are plain literals near the top of the wardrobe section: evaluate just those assignments
+    for name in ("WARDROBE_BUILDS", "WARDROBE_OUTFITS", "WARDROBE_HAIR", "WARDROBE_FACES", "SKIN_NAMES", "HAIR_NAMES"):
+        i = src.index("\n" + name + " = ") + 1
+        j = src.index("\n\n", i) if name != "WARDROBE_FACES" else src.index("\n", src.index("female", i))
+        exec(src[i:j], {}, ns)
+    helmets = [o for o, (_, hw) in ns["WARDROBE_OUTFITS"].items() if hw]
+    return {
+        "schema": 1,
+        "summary": "Player look = build + outfit + hair + face + skin tone + hair colour. One glb per build holds every part as a "
+                   "named MeshInstance3D; show exactly one of each group, hide the rest. Colours are shader parameters, no new meshes.",
+        "builds": [{"id": b, "display": {"male": "Masculine build", "female": "Feminine build"}[b],
+                    "glb": "res://assets/v2/rider/rider_wardrobe_%s.glb" % b,
+                    "lod1": "res://assets/v2/rider/rider_wardrobe_%s_lod1.glb" % b} for b in ns["WARDROBE_BUILDS"]],
+        "always_visible": ["body"],
+        "outfits": [{"id": o, "node": "outfit_" + o, "display": dn, "helmet": hw} for o, (dn, hw) in ns["WARDROBE_OUTFITS"].items()],
+        "hair": [{"id": h, "node": "hair_" + h, "display": dn} for h, dn in ns["WARDROBE_HAIR"].items()],
+        "hair_under_helmet": {"node": "hair_tucked", "rule": "when the outfit has helmet=true, show hair_tucked instead of the chosen hair_* "
+                              "(the helmet is part of that outfit mesh); restore the chosen hair when the outfit changes"},
+        "faces": {b: [{"id": f, "node": "face_" + f, "display": dn} for f, dn in fs.items()] for b, fs in ns["WARDROBE_FACES"].items()},
+        "skin_tones": [{"index": i, "display": n, "srgb": h} for i, (n, h) in enumerate(zip(ns["SKIN_NAMES"], SKIN))],
+        "hair_colours": [{"index": i, "display": n, "srgb": h} for i, (n, h) in enumerate(zip(ns["HAIR_NAMES"], HAIR))],
+        "material": {"shader": "res://content/npc_tint.gdshader",
+                     "apply": "for every MeshInstance3D: ShaderMaterial(npc_tint.gdshader) with albedo_tex/orm_tex from the imported "
+                              "material (albedo_texture, roughness_texture), outfit_tint = Color.WHITE, skin_tint = skin_tones[i].srgb, "
+                              "hair_tint = hair_colours[j].srgb (same as content.gd _dress does for NPCs)",
+                     "masks": "COLOR_0.G = skin (tinted by skin_tint), COLOR_0.B = hair and brows (hair_tint), COLOR_0.R = 0 (clothes authored)",
+                     "without_shader": "the imported StandardMaterial3D shows white skin/hair: always apply the shader for wardrobe riders"},
+        "lod": "instantiate the _lod1 glb beside LOD0 with the same selections, visibility ranges 0-40 m / 40 m+ as player.gd does",
+        "animations": "same 16 clips as rider_<outfit>.glb on the same rider_rig; loop every clip except jump (player.gd rule)",
+        "defaults": {"build": "male", "outfit": "casual", "hair": "crop", "face": "oval", "skin_tone": 3, "hair_colour": 1},
+        "legacy": "rider_<outfit>.glb (casual, cycling, furman, jogger, skater) stay as fixed looks for the current player.gd and crowd.gd",
+        "helmet_outfits": helmets,
+    }
+
+
 def main():
-    rep = json.load(open(os.path.join(REPO, "assets-src/npc/build_report.json")))
+    d = os.path.join(REPO, "assets-src/npc/build_report")
+    rep = {f[:-5]: json.load(open(os.path.join(d, f))) for f in sorted(os.listdir(d)) if f.endswith(".json")}
     man_p = os.path.join(REPO, "assets-src/asset_manifest.json")
     man = json.load(open(man_p))
     npc_dir = os.path.join(REPO, "game/assets/v2/npc")
@@ -63,7 +104,10 @@ def main():
         stored = sum(comp.values())
         lod = t.endswith("_lod1")
         base = t[:-5] if lod else t
-        if rider:
+        ward = base.startswith("rider_wardrobe_")
+        if ward:
+            tx = tex({"albedo": os.path.join(d, "rider_wardrobe_albedo.png"), "orm": os.path.join(d, "rider_wardrobe_orm.png")})
+        elif rider:
             o = base[len("rider_"):]
             tx = tex({"albedo": os.path.join(d, "rider_%s_albedo.png" % o), "orm": os.path.join(d, "rider_%s_orm.png" % o)})
         else:
@@ -93,6 +137,7 @@ def main():
                     "skin_palette_srgb": SKIN, "hair_palette_srgb": HAIR, "tint_shader": TINT,
                     "component_triangles": dict(sorted(comp.items())), "max_visible_triangles": max_vis,
                     "default_visible_triangles": dvis, "revision": REV,
+                    **({"wardrobe": "player rider build %s: see life_catalog.json 'wardrobe' for the selection contract" % base.split("_")[2]} if ward else {}),
                     "role_outfits": {"outfit_furman": "Furman student: purple hoodie, white band, backpack",
                                      "outfit_barista": "Swamp Rabbit Cafe barista: cream tee, green apron",
                                      "outfit_gardener": "Falls Park gardener: green tee, canvas overalls, gloves, boots",
@@ -112,7 +157,12 @@ def main():
                     "textures": tx, "triangles": stored})
         ent["max_visible_triangles"] = max_vis
         man[key] = ent
-        if rider and not lod and "palette_keys" in info:
+        if ward:
+            md["palette_masks"] = "COLOR_0.G skin, B hair; clothing authored (R 0); use game/content/npc_tint.gdshader with outfit_tint white"
+            md["wardrobe_build"] = base.split("_")[2]
+            ent["metadata"] = md
+            man[key] = ent
+        if rider and not lod and not ward and "palette_keys" in info:
             o = base[len("rider_"):]
             lay = {"size": 1024, "grid": 16, "cell_px": 64, "origin": "top-left",
                    "halves": "left = base colour, right = soft shade step (skin / hair loops facing down)",
@@ -121,6 +171,13 @@ def main():
         # life catalogs (legacy npc bodies, rider bases)
         cat_p = os.path.join(d, "life_catalog.json")
         cat = json.load(open(cat_p))
+        if ward and not any(m["name"] == t for m in cat["modules"]):
+            cat["modules"].append({"name": t, "path": rel(glb), "sha256": "", "triangles": 0, "visual_bounds_godot_m": [], "markers_godot_m": {},
+                                   "colliders": 0, "textures": {}, "metadata": {"animation_fps": 24, "animations": gi["animations"],
+                                   "rig": "rider_rig, 18 bones, identical to rider_<outfit>.glb", "wardrobe_build": base.split("_")[2],
+                                   **({"lod": 1, "intended_switch_m": 40} if lod else {})}})
+        if ward:
+            cat["wardrobe"] = wardrobe_contract()
         for m in cat["modules"]:
             if m["name"] == t:
                 m["sha256"] = ent["sha256"]

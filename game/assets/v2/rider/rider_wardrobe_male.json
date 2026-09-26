@@ -1,0 +1,102 @@
+{
+  "defaults": {
+    "face": "face_oval",
+    "hair": "hair_crop",
+    "outfit": "outfit_casual"
+  },
+  "face_variants": [
+    "face_beard",
+    "face_glasses",
+    "face_oval",
+    "face_round"
+  ],
+  "hair_variants": [
+    "hair_afro",
+    "hair_bald",
+    "hair_bob",
+    "hair_bun",
+    "hair_cap",
+    "hair_crop",
+    "hair_curls",
+    "hair_long",
+    "hair_ponytail",
+    "hair_tucked"
+  ],
+  "outfit_variants": [
+    "outfit_business",
+    "outfit_casual",
+    "outfit_cycling",
+    "outfit_flannel",
+    "outfit_furman",
+    "outfit_hoodie",
+    "outfit_jogger",
+    "outfit_rainshell",
+    "outfit_skater",
+    "outfit_sundress",
+    "outfit_volunteer",
+    "outfit_wintercoat"
+  ],
+  "stored_triangles": 104218,
+  "height_m": 1.8228,
+  "skin_palette_srgb": [
+    "#F7D9C4",
+    "#EDC3A2",
+    "#D9A377",
+    "#BC7F55",
+    "#94603D",
+    "#6E4128",
+    "#4C2B1A"
+  ],
+  "hair_palette_srgb": [
+    "#1F1712",
+    "#3F2A1D",
+    "#6E4527",
+    "#9C4E2B",
+    "#D9B66E",
+    "#BAB6B0"
+  ],
+  "tint_shader": "ALBEDO *= mix(vec3(1), outfit_tint, COLOR.r) * mix(vec3(1), skin_tint, COLOR.g) * mix(vec3(1), hair_tint, COLOR.b);",
+  "component_triangles": {
+    "body": 5696,
+    "face_beard": 2490,
+    "face_glasses": 2540,
+    "face_oval": 2188,
+    "face_round": 2188,
+    "hair_afro": 992,
+    "hair_bald": 372,
+    "hair_bob": 864,
+    "hair_bun": 1032,
+    "hair_cap": 1830,
+    "hair_crop": 864,
+    "hair_curls": 3040,
+    "hair_long": 1200,
+    "hair_ponytail": 1004,
+    "hair_tucked": 864,
+    "outfit_business": 8956,
+    "outfit_casual": 5988,
+    "outfit_cycling": 6532,
+    "outfit_flannel": 6956,
+    "outfit_furman": 7036,
+    "outfit_hoodie": 7148,
+    "outfit_jogger": 3676,
+    "outfit_rainshell": 6910,
+    "outfit_skater": 7020,
+    "outfit_sundress": 2804,
+    "outfit_volunteer": 6636,
+    "outfit_wintercoat": 7392
+  },
+  "max_visible_triangles": 20232,
+  "default_visible_triangles": 14736,
+  "revision": "stylised-2026-09-25",
+  "wardrobe": "player rider build male: see life_catalog.json 'wardrobe' for the selection contract",
+  "role_outfits": {
+    "outfit_furman": "Furman student: purple hoodie, white band, backpack",
+    "outfit_barista": "Swamp Rabbit Cafe barista: cream tee, green apron",
+    "outfit_gardener": "Falls Park gardener: green tee, canvas overalls, gloves, boots",
+    "outfit_trolley": "Greenville trolley driver: white shirt, trolley-red vest, navy tie/trousers",
+    "outfit_biketaxi": "Greenville Bike Taxi driver: lime jersey, black panels, gloves",
+    "outfit_uniform": "park / transit uniform: sage polo, khakis",
+    "outfit_runner": "runner: tinted tank, short shorts, bright shoes",
+    "outfit_cycling": "cyclist: tinted jersey, bib shorts, gloves"
+  }
+}

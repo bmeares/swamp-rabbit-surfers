@@ -1,0 +1,337 @@
+{
+ "bytes": 4581268,
+ "components": {
+  "body": 5696,
+  "face_beard": 2490,
+  "face_glasses": 2540,
+  "face_oval": 2188,
+  "face_round": 2188,
+  "hair_afro": 992,
+  "hair_bald": 372,
+  "hair_bob": 864,
+  "hair_bun": 1032,
+  "hair_cap": 1830,
+  "hair_crop": 864,
+  "hair_curls": 3040,
+  "hair_long": 1200,
+  "hair_ponytail": 1004,
+  "hair_tucked": 864,
+  "outfit_business": 8956,
+  "outfit_casual": 5988,
+  "outfit_cycling": 6532,
+  "outfit_flannel": 6956,
+  "outfit_furman": 7036,
+  "outfit_hoodie": 7148,
+  "outfit_jogger": 3676,
+  "outfit_rainshell": 6910,
+  "outfit_skater": 7020,
+  "outfit_sundress": 2804,
+  "outfit_volunteer": 6636,
+  "outfit_wintercoat": 7392
+ },
+ "height_m": 1.7657198905944824,
+ "palette_keys": [
+  [
+   "#FFFFFF",
+   "skin"
+  ],
+  [
+   "#2A201D",
+   "flat"
+  ],
+  [
+   "#FFFFFF",
+   "flat"
+  ],
+  [
+   "#8C8C8C",
+   "hair"
+  ],
+  [
+   "#FFC2B4",
+   "skin"
+  ],
+  [
+   "#6E3530",
+   "flat"
+  ],
+  [
+   "#3A2E2A",
+   "flat"
+  ],
+  [
+   "#FFFFFF",
+   "hair"
+  ],
+  [
+   "#D2525A",
+   "cloth"
+  ],
+  [
+   "#2F3A4A",
+   "cloth"
+  ],
+  [
+   "#2F8C8C",
+   "cloth"
+  ],
+  [
+   "#F4EFE6",
+   "cloth"
+  ],
+  [
+   "#F2C14E",
+   "cloth"
+  ],
+  [
+   "#3E5C86",
+   "cloth"
+  ],
+  [
+   "#6F8DB5",
+   "cloth"
+  ],
+  [
+   "#6B4A33",
+   "cloth"
+  ],
+  [
+   "#C9A45C",
+   "cloth"
+  ],
+  [
+   "#F5F2EA",
+   "cloth"
+  ],
+  [
+   "#D86A4A",
+   "cloth"
+  ],
+  [
+   "#3F8F5A",
+   "cloth"
+  ],
+  [
+   "#F2E6C8",
+   "cloth"
+  ],
+  [
+   "#24272D",
+   "cloth"
+  ],
+  [
+   "#FFFFFF",
+   "cloth"
+  ],
+  [
+   "#F2F1EE",
+   "cloth"
+  ],
+  [
+   "#5B3A8E",
+   "cloth"
+  ],
+  [
+   "#472C72",
+   "cloth"
+  ],
+  [
+   "#C9B98F",
+   "cloth"
+  ],
+  [
+   "#B3A37A",
+   "cloth"
+  ],
+  [
+   "#34495E",
+   "cloth"
+  ],
+  [
+   "#22303F",
+   "cloth"
+  ],
+  [
+   "#E0604A",
+   "cloth"
+  ],
+  [
+   "#2E3440",
+   "cloth"
+  ],
+  [
+   "#3C6FB6",
+   "cloth"
+  ],
+  [
+   "#2A2D33",
+   "cloth"
+  ],
+  [
+   "#E7B94A",
+   "cloth"
+  ],
+  [
+   "#FFF8EC",
+   "cloth"
+  ],
+  [
+   "#C99A6B",
+   "cloth"
+  ],
+  [
+   "#8A5E3C",
+   "cloth"
+  ],
+  [
+   "#6DB38A",
+   "cloth"
+  ],
+  [
+   "#E9E4DA",
+   "cloth"
+  ],
+  [
+   "#6B6F78",
+   "cloth"
+  ],
+  [
+   "#4F535C",
+   "cloth"
+  ],
+  [
+   "#E4E0D8",
+   "cloth"
+  ],
+  [
+   "#8C4F3E",
+   "cloth"
+  ],
+  [
+   "#DCE8F2",
+   "cloth"
+  ],
+  [
+   "#33415C",
+   "cloth"
+  ],
+  [
+   "#26324A",
+   "cloth"
+  ],
+  [
+   "#B8433F",
+   "cloth"
+  ],
+  [
+   "#2F3440",
+   "cloth"
+  ],
+  [
+   "#5A3A28",
+   "cloth"
+  ],
+  [
+   "#2C211B",
+   "cloth"
+  ],
+  [
+   "#7A2A28",
+   "cloth"
+  ],
+  [
+   "#3A2A20",
+   "cloth"
+  ],
+  [
+   "#D9A93A",
+   "cloth"
+  ],
+  [
+   "#3A3A40",
+   "cloth"
+  ],
+  [
+   "#1E1E22",
+   "cloth"
+  ],
+  [
+   "#5E7FA8",
+   "cloth"
+  ],
+  [
+   "#4B6A91",
+   "cloth"
+  ],
+  [
+   "#C8E03C",
+   "cloth"
+  ],
+  [
+   "#F28C28",
+   "cloth"
+  ],
+  [
+   "#E6E6E6",
+   "cloth"
+  ],
+  [
+   "#B7A77F",
+   "cloth"
+  ],
+  [
+   "#9E8F69",
+   "cloth"
+  ],
+  [
+   "#3A2C22",
+   "cloth"
+  ],
+  [
+   "#E6E1D6",
+   "cloth"
+  ],
+  [
+   "#7A5A3E",
+   "cloth"
+  ],
+  [
+   "#2F4466",
+   "cloth"
+  ],
+  [
+   "#3D5680",
+   "cloth"
+  ],
+  [
+   "#C0443C",
+   "cloth"
+  ],
+  [
+   "#3A3D45",
+   "cloth"
+  ],
+  [
+   "#4A3A2E",
+   "cloth"
+  ],
+  [
+   "#2A221C",
+   "cloth"
+  ],
+  [
+   "#4A3F5E",
+   "cloth"
+  ],
+  [
+   "#3A3050",
+   "cloth"
+  ],
+  [
+   "#3B3347",
+   "cloth"
+  ]
+ ],
+ "sha256": "8eb00c160d77340c85dcbd97c810c9ca9ed58e5805250eb27352d00ce8a3d37c",
+ "target": "rider_wardrobe_male"
+}

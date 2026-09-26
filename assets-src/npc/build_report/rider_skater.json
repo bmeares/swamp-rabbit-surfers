@@ -1,0 +1,63 @@
+{
+ "bytes": 1127392,
+ "components": {
+  "rider_skater": 15768
+ },
+ "height_m": 1.7877198457717896,
+ "palette_keys": [
+  [
+   "#D9A377",
+   "skin"
+  ],
+  [
+   "#2A201D",
+   "flat"
+  ],
+  [
+   "#FFFFFF",
+   "flat"
+  ],
+  [
+   "#251911",
+   "hair"
+  ],
+  [
+   "#D9825C",
+   "skin"
+  ],
+  [
+   "#6E3530",
+   "flat"
+  ],
+  [
+   "#3F2A1D",
+   "hair"
+  ],
+  [
+   "#E0604A",
+   "cloth"
+  ],
+  [
+   "#2A2D33",
+   "cloth"
+  ],
+  [
+   "#3C6FB6",
+   "cloth"
+  ],
+  [
+   "#F2C14E",
+   "cloth"
+  ],
+  [
+   "#2E3440",
+   "cloth"
+  ],
+  [
+   "#FFFFFF",
+   "cloth"
+  ]
+ ],
+ "sha256": "753f3dda7ef4aa688247dfb50d82685826a4f1174f0549f2310e2f970473ecd3",
+ "target": "rider_skater"
+}

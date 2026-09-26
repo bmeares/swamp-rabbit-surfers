@@ -1,0 +1,63 @@
+{
+ "bytes": 1044572,
+ "components": {
+  "rider_jogger": 13390
+ },
+ "height_m": 1.7747198343276978,
+ "palette_keys": [
+  [
+   "#D9A377",
+   "skin"
+  ],
+  [
+   "#2A201D",
+   "flat"
+  ],
+  [
+   "#FFFFFF",
+   "flat"
+  ],
+  [
+   "#251911",
+   "hair"
+  ],
+  [
+   "#D9825C",
+   "skin"
+  ],
+  [
+   "#6E3530",
+   "flat"
+  ],
+  [
+   "#3F2A1D",
+   "hair"
+  ],
+  [
+   "#F2F1EE",
+   "cloth"
+  ],
+  [
+   "#2F3A4A",
+   "cloth"
+  ],
+  [
+   "#E0604A",
+   "cloth"
+  ],
+  [
+   "#FFFFFF",
+   "cloth"
+  ],
+  [
+   "#2E3440",
+   "cloth"
+  ],
+  [
+   "#F5F2EA",
+   "cloth"
+  ]
+ ],
+ "sha256": "7824396c4a4310521142d6774b452df9b38329e2dbd3fc28c64d0e737926e84e",
+ "target": "rider_jogger"
+}

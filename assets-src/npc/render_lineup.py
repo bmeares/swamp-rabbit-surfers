@@ -121,6 +121,17 @@ for i, p in enumerate(people):
                 o.data.materials.append(tint_material(src, p.get("tint"), "%d_%s" % (i, base_name)))
     root = arm or new[0]
     root.location.x += xs[i]
+    root.location.z += p.get("z", 0.0)
+    for at in p.get("attach", []):  # extra glbs at the person's origin (e.g. vehicles/skates.glb as crowd.gd adds it)
+        b2 = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=at["glb"])
+        for o in [o for o in bpy.data.objects if o not in b2]:
+            if o.type == "MESH" and o.parent is None and not o.vertex_groups:
+                bpy.data.objects.remove(o)
+                continue
+            if o.parent is None:
+                o.location.x += xs[i]
+                o.location.z += at.get("z", 0.0)
     rot = p.get("rot", 0.0)
     root.rotation_euler.z += math.radians(rot)
     if arm and p.get("clip"):
@@ -128,7 +139,17 @@ for i, p in enumerate(people):
         # actions imported per file get suffixes; pick the one made by this import
         cands = [a for a in bpy.data.actions if a.name.split(".")[0] == p["clip"]]
         act = cands[-1] if cands else None
-        if act:
+        if act and p.get("frame") is not None:  # per-person frame through an offset NLA strip
+            arm.animation_data_create()
+            arm.animation_data.action = None
+            for tr in list(arm.animation_data.nla_tracks):
+                arm.animation_data.nla_tracks.remove(tr)
+            tr = arm.animation_data.nla_tracks.new()
+            st = tr.strips.new(act.name, int(act.frame_range[0]), act)
+            st.frame_start_ui = spec.get("frame", 1) - (p["frame"] - act.frame_range[0])
+            if hasattr(st, "action_slot") and act.slots:
+                st.action_slot = act.slots[0]
+        elif act:
             arm.animation_data_create()
             arm.animation_data.action = act
             if hasattr(arm.animation_data, "action_slot") and act.slots:

@@ -7,18 +7,18 @@
     {
       "name": "rider_casual",
       "path": "game/assets/v2/rider/rider_casual.glb",
-      "sha256": "d111bb6ff28fcaa1a8566566d150593595757527c4f43ad09592f94633732121",
-      "triangles": 14496,
+      "sha256": "ef6e78f5dd8e27232bdd3aa6247d3ecce07bcc0957d329c84f98ff673a0a5973",
+      "triangles": 14736,
       "visual_bounds_godot_m": [
         [
-          -0.3308051824569702,
+          -0.33077314496040344,
           0.0010000001639127731,
           -0.3081548810005188
         ],
         [
-          0.3308051824569702,
+          0.33077314496040344,
           1.7657198905944824,
-          0.13915617763996124
+          0.1389227956533432
         ]
       ],
       "markers_godot_m": {},
@@ -108,18 +108,18 @@
     {
       "name": "rider_cycling",
       "path": "game/assets/v2/rider/rider_cycling.glb",
-      "sha256": "541a88bc8fd6daeaf0eb04f2890e521f6f3222a4f4dcb7e66e71d356ddf1eba4",
-      "triangles": 17472,
+      "sha256": "2c72564ccad2ec471014110cd069cd5c976e02c85a113a42818d87400ec55062",
+      "triangles": 15280,
       "visual_bounds_godot_m": [
         [
-          -0.3308051824569702,
+          -0.33077314496040344,
           0.0010000001639127731,
           -0.3081548810005188
         ],
         [
-          0.3308051824569702,
+          0.33077314496040344,
           1.7877198457717896,
-          0.14629629254341125
+          0.14668668806552887
         ]
       ],
       "markers_godot_m": {},
@@ -209,16 +209,16 @@
     {
       "name": "rider_furman",
       "path": "game/assets/v2/rider/rider_furman.glb",
-      "sha256": "17d7ca3074475141af19866b8057a0a41c7507f17d4053703624730ee8e1bb33",
-      "triangles": 17432,
+      "sha256": "5eec21654af751133a36628df46097fc5d639fa0f25afa56e010f76ad999f5d1",
+      "triangles": 15784,
       "visual_bounds_godot_m": [
         [
-          -0.339755654335022,
+          -0.3397690951824188,
           0.0010000001639127731,
           -0.3081548810005188
         ],
         [
-          0.339755654335022,
+          0.3397690951824188,
           1.7657198905944824,
           0.26690617203712463
         ]
@@ -310,16 +310,16 @@
     {
       "name": "rider_jogger",
       "path": "game/assets/v2/rider/rider_jogger.glb",
-      "sha256": "036a720d693de82cc7055520f7414210cc11458ac8721fc8f8a486a725c81386",
-      "triangles": 15886,
+      "sha256": "7824396c4a4310521142d6774b452df9b38329e2dbd3fc28c64d0e737926e84e",
+      "triangles": 13390,
       "visual_bounds_godot_m": [
         [
-          -0.3308051824569702,
+          -0.33077314496040344,
           0.0010000001639127731,
           -0.3081548810005188
         ],
         [
-          0.3308051824569702,
+          0.33077314496040344,
           1.7747198343276978,
           0.14800000190734863
         ]
@@ -401,18 +401,18 @@
     {
       "name": "rider_skater",
       "path": "game/assets/v2/rider/rider_skater.glb",
-      "sha256": "88fd28a5ef73659be04e86c334a3e2824f834659f011af59f5bd0628da433b90",
-      "triangles": 20088,
+      "sha256": "753f3dda7ef4aa688247dfb50d82685826a4f1174f0549f2310e2f970473ecd3",
+      "triangles": 15768,
       "visual_bounds_godot_m": [
         [
-          -0.35111066699028015,
+          -0.3591070771217346,
           0.0010000001639127731,
           -0.3081548810005188
         ],
         [
-          0.35111066699028015,
+          0.3591070771217346,
           1.7877198457717896,
-          0.14989204704761505
+          0.15033969283103943
         ]
       ],
       "markers_godot_m": {},
@@ -488,6 +488,548 @@
         "sha256": "33bceef8db3a631e6be9c5cdaa43f762e342dafc1151c1001b62b8650cafad7a",
         "triangles": 7998
       }
+    },
+    {
+      "name": "rider_wardrobe_female",
+      "path": "game/assets/v2/rider/rider_wardrobe_female.glb",
+      "sha256": "df706601e358626e2f37f614de9e3ff339d6d18c63dd7ec449edbc149db1fc6e",
+      "triangles": 104308,
+      "visual_bounds_godot_m": [
+        [
+          -0.3564737141132355,
+          0.0010000001639127731,
+          -0.3081548810005188
+        ],
+        [
+          0.3564737141132355,
+          1.822835922241211,
+          0.26690617203712463
+        ]
+      ],
+      "markers_godot_m": {},
+      "colliders": 0,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/rider/rider_wardrobe_albedo.png",
+          "sha256": "d1c82e669b8a55beedc86bc15b5fc16e43a3a79170b43a5ef8f2b3dc04c09224",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/rider/rider_wardrobe_orm.png",
+          "sha256": "8622c4f7fe876c61556af331ed9968026b949040dc870709672ab1dc612b1071",
+          "size": [
+            64,
+            64
+          ]
+        }
+      },
+      "metadata": {
+        "animation_fps": 24,
+        "animations": [
+          "climb_out",
+          "coast",
+          "dive",
+          "fly",
+          "glide",
+          "idle",
+          "jump",
+          "lie",
+          "pedal",
+          "run",
+          "sit",
+          "skate",
+          "sprint",
+          "swim",
+          "tread",
+          "walk"
+        ],
+        "rig": "rider_rig, 18 bones, identical to rider_<outfit>.glb",
+        "wardrobe_build": "female",
+        "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged",
+        "revision": "stylised-2026-09-25",
+        "height_m": 1.823
+      }
+    },
+    {
+      "name": "rider_wardrobe_female_lod1",
+      "path": "game/assets/v2/rider/rider_wardrobe_female_lod1.glb",
+      "sha256": "d1495322065d588e4d600641fda0d64cceefe365ee0d45e7499e34e54a86b0bf",
+      "triangles": 31302,
+      "visual_bounds_godot_m": [
+        [
+          -0.3564737141132355,
+          0.0010000001639127731,
+          -0.3081548810005188
+        ],
+        [
+          0.3564737141132355,
+          1.822557806968689,
+          0.26690617203712463
+        ]
+      ],
+      "markers_godot_m": {},
+      "colliders": 0,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/rider/rider_wardrobe_albedo.png",
+          "sha256": "d1c82e669b8a55beedc86bc15b5fc16e43a3a79170b43a5ef8f2b3dc04c09224",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/rider/rider_wardrobe_orm.png",
+          "sha256": "8622c4f7fe876c61556af331ed9968026b949040dc870709672ab1dc612b1071",
+          "size": [
+            64,
+            64
+          ]
+        }
+      },
+      "metadata": {
+        "animation_fps": 24,
+        "animations": [
+          "climb_out",
+          "coast",
+          "dive",
+          "fly",
+          "glide",
+          "idle",
+          "jump",
+          "lie",
+          "pedal",
+          "run",
+          "sit",
+          "skate",
+          "sprint",
+          "swim",
+          "tread",
+          "walk"
+        ],
+        "rig": "rider_rig, 18 bones, identical to rider_<outfit>.glb",
+        "wardrobe_build": "female",
+        "lod": 1,
+        "intended_switch_m": 40,
+        "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged",
+        "revision": "stylised-2026-09-25",
+        "height_m": 1.823
+      }
+    },
+    {
+      "name": "rider_wardrobe_male",
+      "path": "game/assets/v2/rider/rider_wardrobe_male.glb",
+      "sha256": "8eb00c160d77340c85dcbd97c810c9ca9ed58e5805250eb27352d00ce8a3d37c",
+      "triangles": 104218,
+      "visual_bounds_godot_m": [
+        [
+          -0.3591070771217346,
+          0.0010000001639127731,
+          -0.3081548810005188
+        ],
+        [
+          0.3591070771217346,
+          1.822835922241211,
+          0.26690617203712463
+        ]
+      ],
+      "markers_godot_m": {},
+      "colliders": 0,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/rider/rider_wardrobe_albedo.png",
+          "sha256": "d1c82e669b8a55beedc86bc15b5fc16e43a3a79170b43a5ef8f2b3dc04c09224",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/rider/rider_wardrobe_orm.png",
+          "sha256": "8622c4f7fe876c61556af331ed9968026b949040dc870709672ab1dc612b1071",
+          "size": [
+            64,
+            64
+          ]
+        }
+      },
+      "metadata": {
+        "animation_fps": 24,
+        "animations": [
+          "climb_out",
+          "coast",
+          "dive",
+          "fly",
+          "glide",
+          "idle",
+          "jump",
+          "lie",
+          "pedal",
+          "run",
+          "sit",
+          "skate",
+          "sprint",
+          "swim",
+          "tread",
+          "walk"
+        ],
+        "rig": "rider_rig, 18 bones, identical to rider_<outfit>.glb",
+        "wardrobe_build": "male",
+        "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged",
+        "revision": "stylised-2026-09-25",
+        "height_m": 1.823
+      }
+    },
+    {
+      "name": "rider_wardrobe_male_lod1",
+      "path": "game/assets/v2/rider/rider_wardrobe_male_lod1.glb",
+      "sha256": "b360e327da7669856e01fe62faf53de7f1b3bea86bd7f33c63dae94c30b142e0",
+      "triangles": 30988,
+      "visual_bounds_godot_m": [
+        [
+          -0.3591070771217346,
+          0.0010000001639127731,
+          -0.3081548810005188
+        ],
+        [
+          0.3591070771217346,
+          1.822557806968689,
+          0.26690617203712463
+        ]
+      ],
+      "markers_godot_m": {},
+      "colliders": 0,
+      "textures": {
+        "albedo": {
+          "file": "game/assets/v2/rider/rider_wardrobe_albedo.png",
+          "sha256": "d1c82e669b8a55beedc86bc15b5fc16e43a3a79170b43a5ef8f2b3dc04c09224",
+          "size": [
+            1024,
+            1024
+          ]
+        },
+        "orm": {
+          "file": "game/assets/v2/rider/rider_wardrobe_orm.png",
+          "sha256": "8622c4f7fe876c61556af331ed9968026b949040dc870709672ab1dc612b1071",
+          "size": [
+            64,
+            64
+          ]
+        }
+      },
+      "metadata": {
+        "animation_fps": 24,
+        "animations": [
+          "climb_out",
+          "coast",
+          "dive",
+          "fly",
+          "glide",
+          "idle",
+          "jump",
+          "lie",
+          "pedal",
+          "run",
+          "sit",
+          "skate",
+          "sprint",
+          "swim",
+          "tread",
+          "walk"
+        ],
+        "rig": "rider_rig, 18 bones, identical to rider_<outfit>.glb",
+        "wardrobe_build": "male",
+        "lod": 1,
+        "intended_switch_m": 40,
+        "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged",
+        "revision": "stylised-2026-09-25",
+        "height_m": 1.823
+      }
     }
-  ]
+  ],
+  "wardrobe": {
+    "schema": 1,
+    "summary": "Player look = build + outfit + hair + face + skin tone + hair colour. One glb per build holds every part as a named MeshInstance3D; show exactly one of each group, hide the rest. Colours are shader parameters, no new meshes.",
+    "builds": [
+      {
+        "id": "male",
+        "display": "Masculine build",
+        "glb": "res://assets/v2/rider/rider_wardrobe_male.glb",
+        "lod1": "res://assets/v2/rider/rider_wardrobe_male_lod1.glb"
+      },
+      {
+        "id": "female",
+        "display": "Feminine build",
+        "glb": "res://assets/v2/rider/rider_wardrobe_female.glb",
+        "lod1": "res://assets/v2/rider/rider_wardrobe_female_lod1.glb"
+      }
+    ],
+    "always_visible": [
+      "body"
+    ],
+    "outfits": [
+      {
+        "id": "casual",
+        "node": "outfit_casual",
+        "display": "Everyday tee and jeans",
+        "helmet": false
+      },
+      {
+        "id": "cycling",
+        "node": "outfit_cycling",
+        "display": "Swamp Rabbit cycling kit",
+        "helmet": true
+      },
+      {
+        "id": "furman",
+        "node": "outfit_furman",
+        "display": "Furman hoodie",
+        "helmet": false
+      },
+      {
+        "id": "jogger",
+        "node": "outfit_jogger",
+        "display": "Trail runner",
+        "helmet": false
+      },
+      {
+        "id": "skater",
+        "node": "outfit_skater",
+        "display": "Skate jersey and pads",
+        "helmet": true
+      },
+      {
+        "id": "sundress",
+        "node": "outfit_sundress",
+        "display": "Sundress",
+        "helmet": false
+      },
+      {
+        "id": "hoodie",
+        "node": "outfit_hoodie",
+        "display": "Green hoodie",
+        "helmet": false
+      },
+      {
+        "id": "business",
+        "node": "outfit_business",
+        "display": "Downtown suit",
+        "helmet": false
+      },
+      {
+        "id": "flannel",
+        "node": "outfit_flannel",
+        "display": "Flannel and jeans",
+        "helmet": false
+      },
+      {
+        "id": "rainshell",
+        "node": "outfit_rainshell",
+        "display": "Rain shell",
+        "helmet": false
+      },
+      {
+        "id": "volunteer",
+        "node": "outfit_volunteer",
+        "display": "Trail volunteer vest",
+        "helmet": false
+      },
+      {
+        "id": "wintercoat",
+        "node": "outfit_wintercoat",
+        "display": "Winter coat and scarf",
+        "helmet": false
+      }
+    ],
+    "hair": [
+      {
+        "id": "crop",
+        "node": "hair_crop",
+        "display": "Short crop"
+      },
+      {
+        "id": "curls",
+        "node": "hair_curls",
+        "display": "Curls"
+      },
+      {
+        "id": "ponytail",
+        "node": "hair_ponytail",
+        "display": "Ponytail"
+      },
+      {
+        "id": "bob",
+        "node": "hair_bob",
+        "display": "Bob"
+      },
+      {
+        "id": "long",
+        "node": "hair_long",
+        "display": "Long"
+      },
+      {
+        "id": "bald",
+        "node": "hair_bald",
+        "display": "Bald"
+      },
+      {
+        "id": "cap",
+        "node": "hair_cap",
+        "display": "Ball cap"
+      },
+      {
+        "id": "bun",
+        "node": "hair_bun",
+        "display": "Top bun"
+      },
+      {
+        "id": "afro",
+        "node": "hair_afro",
+        "display": "Afro"
+      }
+    ],
+    "hair_under_helmet": {
+      "node": "hair_tucked",
+      "rule": "when the outfit has helmet=true, show hair_tucked instead of the chosen hair_* (the helmet is part of that outfit mesh); restore the chosen hair when the outfit changes"
+    },
+    "faces": {
+      "male": [
+        {
+          "id": "oval",
+          "node": "face_oval",
+          "display": "Classic"
+        },
+        {
+          "id": "round",
+          "node": "face_round",
+          "display": "Round"
+        },
+        {
+          "id": "glasses",
+          "node": "face_glasses",
+          "display": "Glasses"
+        },
+        {
+          "id": "beard",
+          "node": "face_beard",
+          "display": "Beard"
+        }
+      ],
+      "female": [
+        {
+          "id": "oval",
+          "node": "face_oval",
+          "display": "Classic"
+        },
+        {
+          "id": "round",
+          "node": "face_round",
+          "display": "Round"
+        },
+        {
+          "id": "glasses",
+          "node": "face_glasses",
+          "display": "Glasses"
+        },
+        {
+          "id": "freckles",
+          "node": "face_freckles",
+          "display": "Freckles"
+        }
+      ]
+    },
+    "skin_tones": [
+      {
+        "index": 0,
+        "display": "Porcelain",
+        "srgb": "#F7D9C4"
+      },
+      {
+        "index": 1,
+        "display": "Fair",
+        "srgb": "#EDC3A2"
+      },
+      {
+        "index": 2,
+        "display": "Light tan",
+        "srgb": "#D9A377"
+      },
+      {
+        "index": 3,
+        "display": "Tan",
+        "srgb": "#BC7F55"
+      },
+      {
+        "index": 4,
+        "display": "Brown",
+        "srgb": "#94603D"
+      },
+      {
+        "index": 5,
+        "display": "Deep brown",
+        "srgb": "#6E4128"
+      },
+      {
+        "index": 6,
+        "display": "Dark brown",
+        "srgb": "#4C2B1A"
+      }
+    ],
+    "hair_colours": [
+      {
+        "index": 0,
+        "display": "Black",
+        "srgb": "#1F1712"
+      },
+      {
+        "index": 1,
+        "display": "Dark brown",
+        "srgb": "#3F2A1D"
+      },
+      {
+        "index": 2,
+        "display": "Brown",
+        "srgb": "#6E4527"
+      },
+      {
+        "index": 3,
+        "display": "Auburn",
+        "srgb": "#9C4E2B"
+      },
+      {
+        "index": 4,
+        "display": "Blond",
+        "srgb": "#D9B66E"
+      },
+      {
+        "index": 5,
+        "display": "Grey",
+        "srgb": "#BAB6B0"
+      }
+    ],
+    "material": {
+      "shader": "res://content/npc_tint.gdshader",
+      "apply": "for every MeshInstance3D: ShaderMaterial(npc_tint.gdshader) with albedo_tex/orm_tex from the imported material (albedo_texture, roughness_texture), outfit_tint = Color.WHITE, skin_tint = skin_tones[i].srgb, hair_tint = hair_colours[j].srgb (same as content.gd _dress does for NPCs)",
+      "masks": "COLOR_0.G = skin (tinted by skin_tint), COLOR_0.B = hair and brows (hair_tint), COLOR_0.R = 0 (clothes authored)",
+      "without_shader": "the imported StandardMaterial3D shows white skin/hair: always apply the shader for wardrobe riders"
+    },
+    "lod": "instantiate the _lod1 glb beside LOD0 with the same selections, visibility ranges 0-40 m / 40 m+ as player.gd does",
+    "animations": "same 16 clips as rider_<outfit>.glb on the same rider_rig; loop every clip except jump (player.gd rule)",
+    "defaults": {
+      "build": "male",
+      "outfit": "casual",
+      "hair": "crop",
+      "face": "oval",
+      "skin_tone": 3,
+      "hair_colour": 1
+    },
+    "legacy": "rider_<outfit>.glb (casual, cycling, furman, jogger, skater) stay as fixed looks for the current player.gd and crowd.gd",
+    "helmet_outfits": [
+      "cycling",
+      "skater"
+    ]
+  }
 }

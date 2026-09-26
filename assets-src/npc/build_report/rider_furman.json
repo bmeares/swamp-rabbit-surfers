@@ -1,0 +1,71 @@
+{
+ "bytes": 1124352,
+ "components": {
+  "rider_furman": 15784
+ },
+ "height_m": 1.7657198905944824,
+ "palette_keys": [
+  [
+   "#D9A377",
+   "skin"
+  ],
+  [
+   "#2A201D",
+   "flat"
+  ],
+  [
+   "#FFFFFF",
+   "flat"
+  ],
+  [
+   "#251911",
+   "hair"
+  ],
+  [
+   "#D9825C",
+   "skin"
+  ],
+  [
+   "#6E3530",
+   "flat"
+  ],
+  [
+   "#3F2A1D",
+   "hair"
+  ],
+  [
+   "#F2F1EE",
+   "cloth"
+  ],
+  [
+   "#5B3A8E",
+   "cloth"
+  ],
+  [
+   "#472C72",
+   "cloth"
+  ],
+  [
+   "#FFFFFF",
+   "cloth"
+  ],
+  [
+   "#C9B98F",
+   "cloth"
+  ],
+  [
+   "#B3A37A",
+   "cloth"
+  ],
+  [
+   "#34495E",
+   "cloth"
+  ],
+  [
+   "#22303F",
+   "cloth"
+  ]
+ ],
+ "sha256": "5eec21654af751133a36628df46097fc5d639fa0f25afa56e010f76ad999f5d1",
+ "target": "rider_furman"
+}

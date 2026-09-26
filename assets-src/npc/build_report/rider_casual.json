@@ -1,0 +1,75 @@
+{
+ "bytes": 1088736,
+ "components": {
+  "rider_casual": 14736
+ },
+ "height_m": 1.7657198905944824,
+ "palette_keys": [
+  [
+   "#D9A377",
+   "skin"
+  ],
+  [
+   "#2A201D",
+   "flat"
+  ],
+  [
+   "#FFFFFF",
+   "flat"
+  ],
+  [
+   "#251911",
+   "hair"
+  ],
+  [
+   "#D9825C",
+   "skin"
+  ],
+  [
+   "#6E3530",
+   "flat"
+  ],
+  [
+   "#3F2A1D",
+   "hair"
+  ],
+  [
+   "#2F8C8C",
+   "cloth"
+  ],
+  [
+   "#F4EFE6",
+   "cloth"
+  ],
+  [
+   "#F2C14E",
+   "cloth"
+  ],
+  [
+   "#3E5C86",
+   "cloth"
+  ],
+  [
+   "#6F8DB5",
+   "cloth"
+  ],
+  [
+   "#6B4A33",
+   "cloth"
+  ],
+  [
+   "#C9A45C",
+   "cloth"
+  ],
+  [
+   "#F5F2EA",
+   "cloth"
+  ],
+  [
+   "#D86A4A",
+   "cloth"
+  ]
+ ],
+ "sha256": "ef6e78f5dd8e27232bdd3aa6247d3ecce07bcc0957d329c84f98ff673a0a5973",
+ "target": "rider_casual"
+}

@@ -19781,9 +19781,9 @@
   },
   "npc/athletic": {
     "asset": "game/assets/v2/npc/athletic.glb",
-    "bytes": 978824,
+    "bytes": 899068,
     "collision_triangles": 0,
-    "max_visible_triangles": 16584,
+    "max_visible_triangles": 14392,
     "metadata": {
       "animations": [
         "climb_out",
@@ -19827,7 +19827,7 @@
       "tint": "body mesh, npc_atlas material, COLOR_0.R cloth/pants mask; shader albedo *= mix(vec3(1), outfit_tint, COLOR.r); disable vertex-color-as-albedo",
       "width_factor": 1.16
     },
-    "sha256": "168adf2a3403187e22803b375cac174613cca71203958a67de40806a758d5ffb",
+    "sha256": "61c08463bddb3c9faccc61ce23db4c858220c418b10958b2a4a233fb70192044",
     "source": "assets-src/npc/athletic.blend",
     "textures": {
       "albedo": {
@@ -19847,13 +19847,13 @@
         ]
       }
     },
-    "triangles": 16584
+    "triangles": 14392
   },
   "npc/athletic_female": {
     "asset": "game/assets/v2/npc/athletic_female.glb",
-    "bytes": 4602796,
+    "bytes": 4035392,
     "collision_triangles": 0,
-    "max_visible_triangles": 19956,
+    "max_visible_triangles": 20244,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -19878,7 +19878,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "bdb095c911018f9b6b707cda8aa5ff104e1e7e4d5c14ec278b89a4853168250e",
+    "sha256": "283db5f472c1f87bbe31e402d1ed7816a36a40d5eab2a74e44e00f784932d8a4",
     "source": "assets-src/npc/athletic_female.blend",
     "textures": {
       "albedo": {
@@ -19898,13 +19898,13 @@
         ]
       }
     },
-    "triangles": 117056
+    "triangles": 101714
   },
   "npc/athletic_female_lod1": {
     "asset": "game/assets/v2/npc/athletic_female_lod1.glb",
-    "bytes": 1447428,
+    "bytes": 1417536,
     "collision_triangles": 0,
-    "max_visible_triangles": 5867,
+    "max_visible_triangles": 5945,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -19933,7 +19933,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "21c6a00490d4426af7a8ab7a35442ab8b23ad79eb31f4c213c92c47e0738be51",
+    "sha256": "07cc62b199453675950580b17c3c6b38ce8c0baceaf181e4b5501fa648c3fc28",
     "source": "assets-src/npc/athletic_female_lod1.blend",
     "textures": {
       "albedo": {
@@ -19953,13 +19953,13 @@
         ]
       }
     },
-    "triangles": 32077
+    "triangles": 31357
   },
   "npc/athletic_male": {
     "asset": "game/assets/v2/npc/athletic_male.glb",
-    "bytes": 4588224,
+    "bytes": 4030036,
     "collision_triangles": 0,
-    "max_visible_triangles": 19960,
+    "max_visible_triangles": 20232,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -19984,7 +19984,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "f350bc4f1671729a2de0ada6548116f30f6ac204b0581c0cc36e884758fa9fdd",
+    "sha256": "473071f3165e6a43c947e3f93197a0298b98875ef4a6875efb08b7f612e4ab67",
     "source": "assets-src/npc/athletic_male.blend",
     "textures": {
       "albedo": {
@@ -20004,13 +20004,13 @@
         ]
       }
     },
-    "triangles": 116714
+    "triangles": 101628
   },
   "npc/athletic_male_lod1": {
     "asset": "game/assets/v2/npc/athletic_male_lod1.glb",
-    "bytes": 1430736,
+    "bytes": 1400856,
     "collision_triangles": 0,
-    "max_visible_triangles": 5807,
+    "max_visible_triangles": 5933,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -20039,7 +20039,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "7422d88e91facd012202fb62f9b49f61063b0bccc4ee53d62151b551ec4d0f80",
+    "sha256": "9644ba561902015b84000d64d94a904fdc598f328ff663050a54e444f91406ee",
     "source": "assets-src/npc/athletic_male_lod1.blend",
     "textures": {
       "albedo": {
@@ -20059,13 +20059,13 @@
         ]
       }
     },
-    "triangles": 31703
+    "triangles": 30983
   },
   "npc/average": {
     "asset": "game/assets/v2/npc/average.glb",
-    "bytes": 973208,
+    "bytes": 981012,
     "collision_triangles": 0,
-    "max_visible_triangles": 16488,
+    "max_visible_triangles": 16728,
     "metadata": {
       "animations": [
         "climb_out",
@@ -20109,7 +20109,7 @@
       "tint": "body mesh, npc_atlas material, COLOR_0.R cloth/pants mask; shader albedo *= mix(vec3(1), outfit_tint, COLOR.r); disable vertex-color-as-albedo",
       "width_factor": 1.0
     },
-    "sha256": "a04a015077f68d30197a8c33ffd54073a3de9c9c9c05cb934e6bac25d701ed1a",
+    "sha256": "c7e898b1571da10e44cf6e1dd439f91ac25d0940ce5af690d2d7a7a25af60551",
     "source": "assets-src/npc/average.blend",
     "textures": {
       "albedo": {
@@ -20129,13 +20129,13 @@
         ]
       }
     },
-    "triangles": 16488
+    "triangles": 16728
   },
   "npc/average_female": {
     "asset": "game/assets/v2/npc/average_female.glb",
-    "bytes": 4602788,
+    "bytes": 4035396,
     "collision_triangles": 0,
-    "max_visible_triangles": 19956,
+    "max_visible_triangles": 20244,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -20160,7 +20160,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "c8e2b5706831158ba3fff53c863027636a52cb9ce0717aeaf0b0f22445342044",
+    "sha256": "253e106de0a3d4b97f70d3345650bbb5516e9e1c32076c02d8de380a92b9c85c",
     "source": "assets-src/npc/average_female.blend",
     "textures": {
       "albedo": {
@@ -20180,13 +20180,13 @@
         ]
       }
     },
-    "triangles": 117056
+    "triangles": 101714
   },
   "npc/average_female_lod1": {
     "asset": "game/assets/v2/npc/average_female_lod1.glb",
-    "bytes": 1447416,
+    "bytes": 1417544,
     "collision_triangles": 0,
-    "max_visible_triangles": 5867,
+    "max_visible_triangles": 5945,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -20215,7 +20215,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "a529bf3b8272b735de46398b469d3582765fb626cd624f03bfcc1ecc05549cbf",
+    "sha256": "4f0efd53ea5fc7e6de0a3ab2fdabce848ca5c73fa6e78100ad3fb8ef2445416b",
     "source": "assets-src/npc/average_female_lod1.blend",
     "textures": {
       "albedo": {
@@ -20235,13 +20235,13 @@
         ]
       }
     },
-    "triangles": 32077
+    "triangles": 31357
   },
   "npc/average_male": {
     "asset": "game/assets/v2/npc/average_male.glb",
-    "bytes": 4588224,
+    "bytes": 4030040,
     "collision_triangles": 0,
-    "max_visible_triangles": 19960,
+    "max_visible_triangles": 20232,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -20266,7 +20266,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "ef8c34bb09eda46c824fbb78bda4e8560c44c14720486ec41d9a59db6dc57f2d",
+    "sha256": "a6e33dbba3943ca07be404d5c757a8bab84f01989d3e889fdf724e281e174b84",
     "source": "assets-src/npc/average_male.blend",
     "textures": {
       "albedo": {
@@ -20286,13 +20286,13 @@
         ]
       }
     },
-    "triangles": 116714
+    "triangles": 101628
   },
   "npc/average_male_lod1": {
     "asset": "game/assets/v2/npc/average_male_lod1.glb",
-    "bytes": 1430736,
+    "bytes": 1400864,
     "collision_triangles": 0,
-    "max_visible_triangles": 5807,
+    "max_visible_triangles": 5933,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -20321,7 +20321,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "c4cb504ac47dd961ce06db2d3d13d0b1d96bfd22b4e32ad82296c6ad56c494fe",
+    "sha256": "79a05f24fa7ef16a150a64edbf91d79d19c69c87b0187837298ddabdbbcbb71a",
     "source": "assets-src/npc/average_male_lod1.blend",
     "textures": {
       "albedo": {
@@ -20341,13 +20341,13 @@
         ]
       }
     },
-    "triangles": 31703
+    "triangles": 30983
   },
   "npc/child": {
     "asset": "game/assets/v2/npc/child.glb",
-    "bytes": 4561764,
+    "bytes": 4038124,
     "collision_triangles": 0,
-    "max_visible_triangles": 19704,
+    "max_visible_triangles": 20184,
     "metadata": {
       "age": "child",
       "animations": [
@@ -20372,7 +20372,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "cb3899601a336055476ab9df0e9e5d883f3f900a96f08004df700acbfa8d0777",
+    "sha256": "5a2df1d1d7a4bbd22e117da99e668845195ca511a051ca1962fa0f9d11014a8d",
     "source": "assets-src/npc/child.blend",
     "textures": {
       "albedo": {
@@ -20392,13 +20392,13 @@
         ]
       }
     },
-    "triangles": 115476
+    "triangles": 101350
   },
   "npc/child_lod1": {
     "asset": "game/assets/v2/npc/child_lod1.glb",
-    "bytes": 1445560,
+    "bytes": 1424880,
     "collision_triangles": 0,
-    "max_visible_triangles": 5807,
+    "max_visible_triangles": 5885,
     "metadata": {
       "age": "child",
       "animations": [
@@ -20427,7 +20427,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "6069fbd477369f395b5012b35205d56cb2fab798052a61f1df5264935fbc5d19",
+    "sha256": "1d1a678b2ed5b9ddda7d0dcf8908f0206cb44d0ac189830cd77d2525282d34b9",
     "source": "assets-src/npc/child_lod1.blend",
     "textures": {
       "albedo": {
@@ -20447,13 +20447,13 @@
         ]
       }
     },
-    "triangles": 31585
+    "triangles": 31121
   },
   "npc/elder": {
     "asset": "game/assets/v2/npc/elder.glb",
-    "bytes": 4539508,
+    "bytes": 3983612,
     "collision_triangles": 0,
-    "max_visible_triangles": 19896,
+    "max_visible_triangles": 20232,
     "metadata": {
       "age": "elder",
       "animations": [
@@ -20478,7 +20478,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "8b1cf0584854c87b360d832930740aeaf6e5546a47821fb2d34b627121028df1",
+    "sha256": "3018440f55229fe71302612c38199b436ccea3af919b33ff99b4122eea3c94b9",
     "source": "assets-src/npc/elder.blend",
     "textures": {
       "albedo": {
@@ -20498,13 +20498,13 @@
         ]
       }
     },
-    "triangles": 114160
+    "triangles": 99138
   },
   "npc/elder_lod1": {
     "asset": "game/assets/v2/npc/elder_lod1.glb",
-    "bytes": 1444944,
+    "bytes": 1415060,
     "collision_triangles": 0,
-    "max_visible_triangles": 5807,
+    "max_visible_triangles": 5933,
     "metadata": {
       "age": "elder",
       "animations": [
@@ -20533,7 +20533,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "1b92a7bbddf181cc7f5a00f23fc3522fbc22708a4d2ad09eb0ae8ec4869e761a",
+    "sha256": "755367f1b846082f03b66b95dc124285b96b8eabcdd5f5ead5fddef0668ca93d",
     "source": "assets-src/npc/elder_lod1.blend",
     "textures": {
       "albedo": {
@@ -20553,13 +20553,13 @@
         ]
       }
     },
-    "triangles": 30863
+    "triangles": 30143
   },
   "npc/slim": {
     "asset": "game/assets/v2/npc/slim.glb",
-    "bytes": 890792,
+    "bytes": 898592,
     "collision_triangles": 0,
-    "max_visible_triangles": 14312,
+    "max_visible_triangles": 14552,
     "metadata": {
       "animations": [
         "climb_out",
@@ -20603,7 +20603,7 @@
       "tint": "body mesh, npc_atlas material, COLOR_0.R cloth/pants mask; shader albedo *= mix(vec3(1), outfit_tint, COLOR.r); disable vertex-color-as-albedo",
       "width_factor": 0.78
     },
-    "sha256": "1acd353da5d093a0533f44f7a84bb04bf84893f623ac586aba099ce9f0f907f1",
+    "sha256": "45bd7d26171e27b8c904f839980fc6feaf5d1c43b59e9026a0b6100632f65e45",
     "source": "assets-src/npc/slim.blend",
     "textures": {
       "albedo": {
@@ -20623,13 +20623,13 @@
         ]
       }
     },
-    "triangles": 14312
+    "triangles": 14552
   },
   "npc/slim_female": {
     "asset": "game/assets/v2/npc/slim_female.glb",
-    "bytes": 4602800,
+    "bytes": 4035396,
     "collision_triangles": 0,
-    "max_visible_triangles": 19956,
+    "max_visible_triangles": 20244,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -20654,7 +20654,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "bc4773376b35a98f79296dd5670231997f8c45c92cc78be2ae4014ca87e71f76",
+    "sha256": "786b04647afa2902df0b526b50d3cc6e4a34b08e9da67675375fc34d5a530a8a",
     "source": "assets-src/npc/slim_female.blend",
     "textures": {
       "albedo": {
@@ -20674,13 +20674,13 @@
         ]
       }
     },
-    "triangles": 117056
+    "triangles": 101714
   },
   "npc/slim_female_lod1": {
     "asset": "game/assets/v2/npc/slim_female_lod1.glb",
-    "bytes": 1447432,
+    "bytes": 1417548,
     "collision_triangles": 0,
-    "max_visible_triangles": 5867,
+    "max_visible_triangles": 5945,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -20709,7 +20709,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "d483c71c7133b635264f8fc0012b1d7e804c0771d87e901be35aa092fadf0b8a",
+    "sha256": "672059b06d19aac9b41a21971d45ec87a9d62e96a5855fe1d11cc676717e8497",
     "source": "assets-src/npc/slim_female_lod1.blend",
     "textures": {
       "albedo": {
@@ -20729,13 +20729,13 @@
         ]
       }
     },
-    "triangles": 32077
+    "triangles": 31357
   },
   "npc/slim_male": {
     "asset": "game/assets/v2/npc/slim_male.glb",
-    "bytes": 4588240,
+    "bytes": 4030048,
     "collision_triangles": 0,
-    "max_visible_triangles": 19960,
+    "max_visible_triangles": 20232,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -20760,7 +20760,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "809b2f3c21666d54a1430168dcd83cec70ab8a289a2a00ad17f7a0efe2927ced",
+    "sha256": "5897144d2e0d56e32495f8a029c9435c2a0e70b3a68174cda920500773431a7c",
     "source": "assets-src/npc/slim_male.blend",
     "textures": {
       "albedo": {
@@ -20780,13 +20780,13 @@
         ]
       }
     },
-    "triangles": 116714
+    "triangles": 101628
   },
   "npc/slim_male_lod1": {
     "asset": "game/assets/v2/npc/slim_male_lod1.glb",
-    "bytes": 1430752,
+    "bytes": 1400868,
     "collision_triangles": 0,
-    "max_visible_triangles": 5807,
+    "max_visible_triangles": 5933,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -20815,7 +20815,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "43461d166d3b1d965f90f6f86b68849a363a81d24b810270fb16278a35a19473",
+    "sha256": "8202cc3976ab869acacd793a881caa5c15237d65f462df4c5a95f1ae3f51b008",
     "source": "assets-src/npc/slim_male_lod1.blend",
     "textures": {
       "albedo": {
@@ -20835,13 +20835,13 @@
         ]
       }
     },
-    "triangles": 31703
+    "triangles": 30983
   },
   "npc/sturdy": {
     "asset": "game/assets/v2/npc/sturdy.glb",
-    "bytes": 1021248,
+    "bytes": 961080,
     "collision_triangles": 0,
-    "max_visible_triangles": 17784,
+    "max_visible_triangles": 16136,
     "metadata": {
       "animations": [
         "climb_out",
@@ -20885,7 +20885,7 @@
       "tint": "body mesh, npc_atlas material, COLOR_0.R cloth/pants mask; shader albedo *= mix(vec3(1), outfit_tint, COLOR.r); disable vertex-color-as-albedo",
       "width_factor": 1.28
     },
-    "sha256": "44ba3ddad48aa5b5e8b83a3f5be48ad23972ee04e411a3179d60b33a81605f4e",
+    "sha256": "cf4ffe00d17dfaed8906a258e5ead075269472fae41b0971a9071467b3d313ab",
     "source": "assets-src/npc/sturdy.blend",
     "textures": {
       "albedo": {
@@ -20905,13 +20905,13 @@
         ]
       }
     },
-    "triangles": 17784
+    "triangles": 16136
   },
   "npc/sturdy_female": {
     "asset": "game/assets/v2/npc/sturdy_female.glb",
-    "bytes": 4602780,
+    "bytes": 4035376,
     "collision_triangles": 0,
-    "max_visible_triangles": 19956,
+    "max_visible_triangles": 20244,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -20936,7 +20936,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "e4b300869f553e12364f94ea743eec8a4b098ef30795edb657970906e2b1f32e",
+    "sha256": "6d1ffe991406c68ce70df0f93217621c84307f7f4c53b62b73fe660ddb2e9957",
     "source": "assets-src/npc/sturdy_female.blend",
     "textures": {
       "albedo": {
@@ -20956,13 +20956,13 @@
         ]
       }
     },
-    "triangles": 117056
+    "triangles": 101714
   },
   "npc/sturdy_female_lod1": {
     "asset": "game/assets/v2/npc/sturdy_female_lod1.glb",
-    "bytes": 1447416,
+    "bytes": 1417528,
     "collision_triangles": 0,
-    "max_visible_triangles": 5867,
+    "max_visible_triangles": 5945,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -20991,7 +20991,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "d460d05066b7445bd5f979dda8631b2eaeb7dc1a59794d57ec6c6936616a49cd",
+    "sha256": "3eebb8ccf323174f49e789f7e104f433cd5145bb1a835635eb4a83e31511690f",
     "source": "assets-src/npc/sturdy_female_lod1.blend",
     "textures": {
       "albedo": {
@@ -21011,13 +21011,13 @@
         ]
       }
     },
-    "triangles": 32077
+    "triangles": 31357
   },
   "npc/sturdy_male": {
     "asset": "game/assets/v2/npc/sturdy_male.glb",
-    "bytes": 4588248,
+    "bytes": 4030064,
     "collision_triangles": 0,
-    "max_visible_triangles": 19960,
+    "max_visible_triangles": 20232,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -21042,7 +21042,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "a83a99f38a33aab3efbca2cf486288b8b116880e48b4176c8945df535682b431",
+    "sha256": "c087267fa18aab41b39150d3c38163956a51600e027347a90259cb4ab1022e2c",
     "source": "assets-src/npc/sturdy_male.blend",
     "textures": {
       "albedo": {
@@ -21062,13 +21062,13 @@
         ]
       }
     },
-    "triangles": 116714
+    "triangles": 101628
   },
   "npc/sturdy_male_lod1": {
     "asset": "game/assets/v2/npc/sturdy_male_lod1.glb",
-    "bytes": 1430756,
+    "bytes": 1400876,
     "collision_triangles": 0,
-    "max_visible_triangles": 5807,
+    "max_visible_triangles": 5933,
     "metadata": {
       "age": "adult",
       "animations": [
@@ -21097,7 +21097,7 @@
       "variant_library": true,
       "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display"
     },
-    "sha256": "851d5e9346c4560fb65d9de0f9a8f401087cc175f67a3bf3ce2759c62f591091",
+    "sha256": "7abc6c7677d348cca8f1a90a80b37f880128d67ba39c43ee721ef38527b7d2b2",
     "source": "assets-src/npc/sturdy_male_lod1.blend",
     "textures": {
       "albedo": {
@@ -21117,7 +21117,7 @@
         ]
       }
     },
-    "triangles": 31703
+    "triangles": 30983
   },
   "pipeline/axis_probe": {
     "asset": "game/assets/v2/pipeline/axis_probe.glb",
@@ -24071,9 +24071,9 @@
   },
   "rider/rider_casual": {
     "asset": "game/assets/v2/rider/rider_casual.glb",
-    "bytes": 1081784,
+    "bytes": 1088736,
     "collision_triangles": 0,
-    "max_visible_triangles": 14496,
+    "max_visible_triangles": 14736,
     "metadata": {
       "animation_fps": 24,
       "animations": [
@@ -24133,7 +24133,7 @@
       "rig": "18 bones; compatible existing names and clips",
       "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged"
     },
-    "sha256": "d111bb6ff28fcaa1a8566566d150593595757527c4f43ad09592f94633732121",
+    "sha256": "ef6e78f5dd8e27232bdd3aa6247d3ecce07bcc0957d329c84f98ff673a0a5973",
     "source": "assets-src/rider/rider_casual.blend",
     "textures": {
       "albedo": {
@@ -24153,13 +24153,13 @@
         ]
       }
     },
-    "triangles": 14496
+    "triangles": 14736
   },
   "rider/rider_casual_lod1": {
     "asset": "game/assets/v2/rider/rider_casual_lod1.glb",
-    "bytes": 738888,
+    "bytes": 747540,
     "collision_triangles": 0,
-    "max_visible_triangles": 4035,
+    "max_visible_triangles": 4315,
     "metadata": {
       "animation_fps": 24,
       "animations": [
@@ -24223,7 +24223,7 @@
       "source_sha256": "7dea1298519a10a9359b42f45c4320363d43743c4f10025db987dedd873fc45b",
       "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged"
     },
-    "sha256": "448d2354d11530f15088635fd31cc96e73b3c0db63bdbc821d0ec260e98efee2",
+    "sha256": "e24f8f25b3244808705ca8fd8f892215348264c03309587fe1120157179c5325",
     "source": "assets-src/rider/rider_casual_lod1.blend",
     "textures": {
       "albedo": {
@@ -24243,13 +24243,13 @@
         ]
       }
     },
-    "triangles": 4035
+    "triangles": 4315
   },
   "rider/rider_cycling": {
     "asset": "game/assets/v2/rider/rider_cycling.glb",
-    "bytes": 1180508,
+    "bytes": 1109636,
     "collision_triangles": 0,
-    "max_visible_triangles": 17472,
+    "max_visible_triangles": 15280,
     "metadata": {
       "animation_fps": 24,
       "animations": [
@@ -24309,7 +24309,7 @@
       "rig": "18 bones; compatible existing names and clips",
       "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged"
     },
-    "sha256": "541a88bc8fd6daeaf0eb04f2890e521f6f3222a4f4dcb7e66e71d356ddf1eba4",
+    "sha256": "2c72564ccad2ec471014110cd069cd5c976e02c85a113a42818d87400ec55062",
     "source": "assets-src/rider/rider_cycling.blend",
     "textures": {
       "albedo": {
@@ -24329,13 +24329,13 @@
         ]
       }
     },
-    "triangles": 17472
+    "triangles": 15280
   },
   "rider/rider_cycling_lod1": {
     "asset": "game/assets/v2/rider/rider_cycling_lod1.glb",
-    "bytes": 767068,
+    "bytes": 762024,
     "collision_triangles": 0,
-    "max_visible_triangles": 4848,
+    "max_visible_triangles": 4700,
     "metadata": {
       "animation_fps": 24,
       "animations": [
@@ -24399,7 +24399,7 @@
       "source_sha256": "0280c79100adf580d39ce914d3d39f95f134d0a5f7b79943260270edd67dd280",
       "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged"
     },
-    "sha256": "358aebf25f372e0d02069f4a18116b33162c93cb6090255773e4ea23d8c07425",
+    "sha256": "6425e2ffaacd82e4ea11b9bf17ba2c1fbe5cd051e399c37ddd97487b8dfa263d",
     "source": "assets-src/rider/rider_cycling_lod1.blend",
     "textures": {
       "albedo": {
@@ -24419,13 +24419,13 @@
         ]
       }
     },
-    "triangles": 4848
+    "triangles": 4700
   },
   "rider/rider_furman": {
     "asset": "game/assets/v2/rider/rider_furman.glb",
-    "bytes": 1177816,
+    "bytes": 1124352,
     "collision_triangles": 0,
-    "max_visible_triangles": 17432,
+    "max_visible_triangles": 15784,
     "metadata": {
       "animation_fps": 24,
       "animations": [
@@ -24485,7 +24485,7 @@
       "rig": "18 bones; compatible existing names and clips",
       "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged"
     },
-    "sha256": "17d7ca3074475141af19866b8057a0a41c7507f17d4053703624730ee8e1bb33",
+    "sha256": "5eec21654af751133a36628df46097fc5d639fa0f25afa56e010f76ad999f5d1",
     "source": "assets-src/rider/rider_furman.blend",
     "textures": {
       "albedo": {
@@ -24505,13 +24505,13 @@
         ]
       }
     },
-    "triangles": 17432
+    "triangles": 15784
   },
   "rider/rider_furman_lod1": {
     "asset": "game/assets/v2/rider/rider_furman_lod1.glb",
-    "bytes": 767144,
+    "bytes": 764148,
     "collision_triangles": 0,
-    "max_visible_triangles": 4879,
+    "max_visible_triangles": 4795,
     "metadata": {
       "animation_fps": 24,
       "animations": [
@@ -24575,7 +24575,7 @@
       "source_sha256": "df606185f8f435ae592edb3efd3ced7cb086d9c51c3144b55a476f80bbfc0853",
       "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged"
     },
-    "sha256": "71c4dd622881dd54e146ede932a7a03137d3de753ff38dbb1da4286d975364bd",
+    "sha256": "ee1fcb8b2019dda118fef1b1b3e3dbb7de3241e724c35272ed9d8b7bad707253",
     "source": "assets-src/rider/rider_furman_lod1.blend",
     "textures": {
       "albedo": {
@@ -24595,13 +24595,13 @@
         ]
       }
     },
-    "triangles": 4879
+    "triangles": 4795
   },
   "rider/rider_jogger": {
     "asset": "game/assets/v2/rider/rider_jogger.glb",
-    "bytes": 1125172,
+    "bytes": 1044572,
     "collision_triangles": 0,
-    "max_visible_triangles": 15886,
+    "max_visible_triangles": 13390,
     "metadata": {
       "animation_fps": 24,
       "animations": [
@@ -24650,7 +24650,7 @@
       "rig": "Accepted18bone rider contract",
       "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged"
     },
-    "sha256": "036a720d693de82cc7055520f7414210cc11458ac8721fc8f8a486a725c81386",
+    "sha256": "7824396c4a4310521142d6774b452df9b38329e2dbd3fc28c64d0e737926e84e",
     "source": "assets-src/rider/rider_jogger.blend",
     "textures": {
       "albedo": {
@@ -24670,13 +24670,13 @@
         ]
       }
     },
-    "triangles": 15886
+    "triangles": 13390
   },
   "rider/rider_jogger_lod1": {
     "asset": "game/assets/v2/rider/rider_jogger_lod1.glb",
-    "bytes": 741992,
+    "bytes": 734644,
     "collision_triangles": 0,
-    "max_visible_triangles": 4154,
+    "max_visible_triangles": 3934,
     "metadata": {
       "animation_fps": 24,
       "animations": [
@@ -24729,7 +24729,7 @@
       "source_sha256": "925c2d776a35e4a201f5e46e7ff5eea431f9caea19440023fce2705f6ab6ef6e",
       "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged"
     },
-    "sha256": "dd13a1ebad4a7664d60fa6d08162711c8b21bac285a1913b1712544393fb26ef",
+    "sha256": "415287b2ab9bf3de56c308eae334932b9f2f5aeeb241fa1a10dcb564c177d484",
     "source": "assets-src/rider/rider_jogger_lod1.blend",
     "textures": {
       "albedo": {
@@ -24749,13 +24749,13 @@
         ]
       }
     },
-    "triangles": 4154
+    "triangles": 3934
   },
   "rider/rider_skater": {
     "asset": "game/assets/v2/rider/rider_skater.glb",
-    "bytes": 1265452,
+    "bytes": 1127392,
     "collision_triangles": 0,
-    "max_visible_triangles": 20088,
+    "max_visible_triangles": 15768,
     "metadata": {
       "animation_fps": 24,
       "animations": [
@@ -24804,7 +24804,7 @@
       "rig": "Accepted18bone rider contract",
       "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged"
     },
-    "sha256": "88fd28a5ef73659be04e86c334a3e2824f834659f011af59f5bd0628da433b90",
+    "sha256": "753f3dda7ef4aa688247dfb50d82685826a4f1174f0549f2310e2f970473ecd3",
     "source": "assets-src/rider/rider_skater.blend",
     "textures": {
       "albedo": {
@@ -24824,13 +24824,13 @@
         ]
       }
     },
-    "triangles": 20088
+    "triangles": 15768
   },
   "rider/rider_skater_lod1": {
     "asset": "game/assets/v2/rider/rider_skater_lod1.glb",
-    "bytes": 778548,
+    "bytes": 761628,
     "collision_triangles": 0,
-    "max_visible_triangles": 5202,
+    "max_visible_triangles": 4650,
     "metadata": {
       "animation_fps": 24,
       "animations": [
@@ -24883,7 +24883,7 @@
       "source_sha256": "e7cba196545613cc803e1394c1b629bd0a4b195de4b5946e077f2074a9988741",
       "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged"
     },
-    "sha256": "28b2c4d7ad2d862092be006c95419a90cb7e2f2102931079bd41008e29901818",
+    "sha256": "b2b96e54bb1ac95873d972d42455078b0074a5e6e3855d34da0391bb8cd4a857",
     "source": "assets-src/rider/rider_skater_lod1.blend",
     "textures": {
       "albedo": {
@@ -24903,7 +24903,239 @@
         ]
       }
     },
-    "triangles": 5202
+    "triangles": 4650
+  },
+  "rider/rider_wardrobe_female": {
+    "asset": "game/assets/v2/rider/rider_wardrobe_female.glb",
+    "bytes": 4584444,
+    "collision_triangles": 0,
+    "max_visible_triangles": 20244,
+    "metadata": {
+      "animations": [
+        "climb_out",
+        "coast",
+        "dive",
+        "fly",
+        "glide",
+        "idle",
+        "jump",
+        "lie",
+        "pedal",
+        "run",
+        "sit",
+        "skate",
+        "sprint",
+        "swim",
+        "tread",
+        "walk"
+      ],
+      "defaults": {
+        "face": "face_oval",
+        "hair": "hair_bob",
+        "outfit": "outfit_casual"
+      },
+      "normal_map": "none (flat style); ORM flat: AO 1, roughness 0.86, metallic 0",
+      "palette_masks": "COLOR_0.G skin, B hair; clothing authored (R 0); use game/content/npc_tint.gdshader with outfit_tint white",
+      "revision": "stylised-2026-09-25",
+      "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged",
+      "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display",
+      "wardrobe_build": "female"
+    },
+    "sha256": "df706601e358626e2f37f614de9e3ff339d6d18c63dd7ec449edbc149db1fc6e",
+    "source": "assets-src/rider/rider_wardrobe_female.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/rider/rider_wardrobe_albedo.png",
+        "sha256": "d1c82e669b8a55beedc86bc15b5fc16e43a3a79170b43a5ef8f2b3dc04c09224",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/rider/rider_wardrobe_orm.png",
+        "sha256": "8622c4f7fe876c61556af331ed9968026b949040dc870709672ab1dc612b1071",
+        "size": [
+          64,
+          64
+        ]
+      }
+    },
+    "triangles": 104308
+  },
+  "rider/rider_wardrobe_female_lod1": {
+    "asset": "game/assets/v2/rider/rider_wardrobe_female_lod1.glb",
+    "bytes": 1870352,
+    "collision_triangles": 0,
+    "max_visible_triangles": 5945,
+    "metadata": {
+      "animations": [
+        "climb_out",
+        "coast",
+        "dive",
+        "fly",
+        "glide",
+        "idle",
+        "jump",
+        "lie",
+        "pedal",
+        "run",
+        "sit",
+        "skate",
+        "sprint",
+        "swim",
+        "tread",
+        "walk"
+      ],
+      "defaults": {
+        "face": "face_oval",
+        "hair": "hair_bob",
+        "outfit": "outfit_casual"
+      },
+      "normal_map": "none (flat style); ORM flat: AO 1, roughness 0.86, metallic 0",
+      "palette_masks": "COLOR_0.G skin, B hair; clothing authored (R 0); use game/content/npc_tint.gdshader with outfit_tint white",
+      "revision": "stylised-2026-09-25",
+      "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged",
+      "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display",
+      "wardrobe_build": "female"
+    },
+    "sha256": "d1495322065d588e4d600641fda0d64cceefe365ee0d45e7499e34e54a86b0bf",
+    "source": "assets-src/rider/rider_wardrobe_female_lod1.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/rider/rider_wardrobe_albedo.png",
+        "sha256": "d1c82e669b8a55beedc86bc15b5fc16e43a3a79170b43a5ef8f2b3dc04c09224",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/rider/rider_wardrobe_orm.png",
+        "sha256": "8622c4f7fe876c61556af331ed9968026b949040dc870709672ab1dc612b1071",
+        "size": [
+          64,
+          64
+        ]
+      }
+    },
+    "triangles": 31302
+  },
+  "rider/rider_wardrobe_male": {
+    "asset": "game/assets/v2/rider/rider_wardrobe_male.glb",
+    "bytes": 4581268,
+    "collision_triangles": 0,
+    "max_visible_triangles": 20232,
+    "metadata": {
+      "animations": [
+        "climb_out",
+        "coast",
+        "dive",
+        "fly",
+        "glide",
+        "idle",
+        "jump",
+        "lie",
+        "pedal",
+        "run",
+        "sit",
+        "skate",
+        "sprint",
+        "swim",
+        "tread",
+        "walk"
+      ],
+      "defaults": {
+        "face": "face_oval",
+        "hair": "hair_crop",
+        "outfit": "outfit_casual"
+      },
+      "normal_map": "none (flat style); ORM flat: AO 1, roughness 0.86, metallic 0",
+      "palette_masks": "COLOR_0.G skin, B hair; clothing authored (R 0); use game/content/npc_tint.gdshader with outfit_tint white",
+      "revision": "stylised-2026-09-25",
+      "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged",
+      "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display",
+      "wardrobe_build": "male"
+    },
+    "sha256": "8eb00c160d77340c85dcbd97c810c9ca9ed58e5805250eb27352d00ce8a3d37c",
+    "source": "assets-src/rider/rider_wardrobe_male.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/rider/rider_wardrobe_albedo.png",
+        "sha256": "d1c82e669b8a55beedc86bc15b5fc16e43a3a79170b43a5ef8f2b3dc04c09224",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/rider/rider_wardrobe_orm.png",
+        "sha256": "8622c4f7fe876c61556af331ed9968026b949040dc870709672ab1dc612b1071",
+        "size": [
+          64,
+          64
+        ]
+      }
+    },
+    "triangles": 104218
+  },
+  "rider/rider_wardrobe_male_lod1": {
+    "asset": "game/assets/v2/rider/rider_wardrobe_male_lod1.glb",
+    "bytes": 1858152,
+    "collision_triangles": 0,
+    "max_visible_triangles": 5933,
+    "metadata": {
+      "animations": [
+        "climb_out",
+        "coast",
+        "dive",
+        "fly",
+        "glide",
+        "idle",
+        "jump",
+        "lie",
+        "pedal",
+        "run",
+        "sit",
+        "skate",
+        "sprint",
+        "swim",
+        "tread",
+        "walk"
+      ],
+      "defaults": {
+        "face": "face_oval",
+        "hair": "hair_crop",
+        "outfit": "outfit_casual"
+      },
+      "normal_map": "none (flat style); ORM flat: AO 1, roughness 0.86, metallic 0",
+      "palette_masks": "COLOR_0.G skin, B hair; clothing authored (R 0); use game/content/npc_tint.gdshader with outfit_tint white",
+      "revision": "stylised-2026-09-25",
+      "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged",
+      "visible_components": "body plus exactly one face_*, hair_*, outfit_*; hide all alternatives before display",
+      "wardrobe_build": "male"
+    },
+    "sha256": "b360e327da7669856e01fe62faf53de7f1b3bea86bd7f33c63dae94c30b142e0",
+    "source": "assets-src/rider/rider_wardrobe_male_lod1.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/rider/rider_wardrobe_albedo.png",
+        "sha256": "d1c82e669b8a55beedc86bc15b5fc16e43a3a79170b43a5ef8f2b3dc04c09224",
+        "size": [
+          1024,
+          1024
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/rider/rider_wardrobe_orm.png",
+        "sha256": "8622c4f7fe876c61556af331ed9968026b949040dc870709672ab1dc612b1071",
+        "size": [
+          64,
+          64
+        ]
+      }
+    },
+    "triangles": 30988
   },
   "roads/concrete_sidewalk": {
     "asset": "game/assets/v2/roads/concrete_sidewalk.glb",
