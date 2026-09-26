@@ -1058,6 +1058,21 @@ func _world_content(w: Node3D) -> int:
 	bad += int(spc.get("traffic_signal", 0) == 0 or spc.get("stop_sign", 0) == 0 or spc.get("fire_hydrant", 0) == 0 or spc.get("dumpster", 0) == 0 \
 		or spc.get("traffic_cone", 0) == 0 or on_road > n_chk / 50 or shrubs == 0 or shrubs > 14000 or not birch_ok)
 	_trace(bad, 2000)
+	# pack round: signals from data (OSM traffic_signals snapped to junctions) + every arterial x arterial junction; stop
+	# signs only at residential / tertiary junctions; no signal or stop sign on a carriageway or the trail
+	var ss: Dictionary = w.sign_stats
+	var s_road := 0
+	var s_trail := 0
+	var s_n := 0
+	for id in ["traffic_signal", "stop_sign"]:
+		for xf: Transform3D in w.props.get(id, []):
+			var q := Vector2(xf.origin.x, xf.origin.z)
+			s_n += 1
+			s_road += int(w._on_street(q))
+			s_trail += int(w._on_trail(q))
+	print("signs: %s; traffic_signal %d, stop_sign %d; of %d, %d on a carriageway, %d on the trail" % [ss, spc.get("traffic_signal", 0), spc.get("stop_sign", 0), s_n, s_road, s_trail])
+	bad += int(ss.get("signals_osm", 0) < 100 or ss.get("signals_arterial", 0) == 0 or ss.get("stop_junctions", 0) == 0 or s_road > 0 or s_trail > 0)
+	_trace(bad, 2005)
 	# A. downtown: 1,635 placeable city buildings, boxes suppressed, Main St storefront lots keep their modules; near
 	# tiles per-building (LOD0 + LOD1, the -colonly hulls), far tiles merged
 	var ms: Vector2 = w.landmarks_xz.get("main_street", Vector2(150, -470))

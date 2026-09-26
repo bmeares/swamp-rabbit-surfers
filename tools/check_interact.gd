@@ -41,6 +41,28 @@ func put(v: Vector3):
 	p.speed = 0.0
 	await frames(8)
 
+# Colliders over the Falls Park lower pool (the glb's water: local |x| < 18, -40 < z < 10): any hit 0.2-5 m above the
+# pool surface that is not the falls glb's own bank terrain (the water narrows to 15 m by the falls). The pack round
+# found Terrain3D's dynamic collision kept the uncut heightmap over the falls hole (2-4.5 m over the water) until
+# the camera crossed a shape cell. Returns [count, first few].
+func pool_blockers(w: Node3D, s: Node) -> Array:
+	var fx: Transform3D = w.falls
+	var surf: float = (fx * Vector3(0, s.POOL_SURF, 0)).y
+	var space := w.get_world_3d().direct_space_state
+	var fp: Node = w.get_node_or_null("falls_park")
+	var out := []
+	for zi in range(-39, 10):
+		for xi in range(-17, 18):
+			var at: Vector3 = fx * Vector3(xi, 0, zi)
+			var rq := PhysicsRayQueryParameters3D.create(Vector3(at.x, surf + 5.0, at.z), Vector3(at.x, surf + 0.2, at.z))
+			if p:
+				rq.exclude = [p.get_rid()]
+			var hit: Dictionary = space.intersect_ray(rq)
+			if hit.is_empty() or (fp and fp.is_ancestor_of(hit.collider)):
+				continue
+			out.append("%s %.1f m %s" % [Vector2i(xi, zi), hit.position.y - surf, hit.collider.name])
+	return [out.size(), out.slice(0, 4)]
+
 func bucks() -> int:
 	return int(main.econ[main.multiplayer.get_unique_id()].bucks)
 
@@ -50,6 +72,15 @@ func _initialize():
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
+	var nt := 0  # the title first, as a player sees it: the build's collision round the title camera (the falls)
+	while (main.menus == null or main.menus.title_ui == null) and nt < 600:
+		await process_frame
+		nt += 1
+	for i in 10:
+		await physics_frame
+	var pb0 := pool_blockers(main.get_node("World"), root.get_node("Interact").swim) if main.get_node("World").falls != null else [-1, ["no falls"]]
+	if main.menus and main.menus.title_ui:
+		main.menus.hide_title()  # photo mode (and the pause pages) refuse to open over the title: it was up or not by timing
 	main._offline()
 	await process_frame
 	ix = root.get_node("Interact")
@@ -149,6 +180,23 @@ func _initialize():
 	Input.action_release("move_forward")
 	Input.action_release("sprint")
 	ok("lip", pool_in and s.swimming and top < s.LIP_Z, "lower pool swim=%s; 12 s sprinting upstream reached local z %.1f (lip %.0f), still swimming=%s" % [pool_in, top, s.LIP_Z, s.swimming])
+	# the plunge pool below the falls and the reach under the Liberty Bridge: dropped in from 3 m (under the deck, 8.4 m
+	# up), the rider must fall into the water and swim; nothing may hold it up over the pool
+	var drops := []
+	for lz in [6.0, 0.0, -12.0]:
+		await put(fx * Vector3(0, 30, -80))  # dry, off the pool
+		await frames(20)
+		p.global_position = fx * Vector3(-4, s.POOL_SURF + 3.0, lz)
+		p.velocity = Vector3.ZERO
+		var t := 0
+		while not s.swimming and t < 120:
+			await physics_frame
+			t += 1
+		drops.append("z%.0f %s after %.1f s (y %.1f over the pool)" % [lz, "swim" if s.swimming else "NO SWIM", t / 60.0, p.global_position.y - (fx * Vector3(0, s.POOL_SURF, 0)).y])
+	var pb1 := pool_blockers(w, s)
+	ok("falls_pool", drops.all(func(d): return "NO SWIM" not in d) and pb0[0] == 0 and pb1[0] == 0,
+		"dropped in 3 m over the pool: %s; colliders 0.2-5 m over the pool water (not the falls banks): %d at the title (before a rider), %d at the pool %s" % [
+		", ".join(drops), pb0[0], pb1[0], pb0[1] + pb1[1]])
 	await put(fx * Vector3(0, 2, -80))  # out of the water (teleport exit)
 	# 4. glide from the Honor Tower deck
 	var g: Node = ix.glide
@@ -218,6 +266,15 @@ func real(secs: float):  # real seconds of process frames (photo mode stops phys
 	while Time.get_ticks_msec() < t:
 		await process_frame
 
+func eased(ph: Node, to: float):  # photo mode's time-scale ease has landed on `to` (its signal; 10 s real cap)
+	var done := [not ph.easing() and Engine.time_scale == to]
+	var cb := func(v: float): done[0] = done[0] or v == to
+	ph.eased.connect(cb)
+	var t := Time.get_ticks_msec() + 10000
+	while not done[0] and Time.get_ticks_msec() < t:
+		await process_frame
+	ph.eased.disconnect(cb)
+
 func tap(a: String):  # an action for two process frames (works with Engine.time_scale 0)
 	Input.action_press(a)
 	await process_frame
@@ -245,19 +302,19 @@ func _explore(w: Node3D):
 	await process_frame
 	var hud_off: bool = not main.hud.get_parent().visible and ph.layer.visible and root.get_camera_3d() == ph.cam and c.photo_cam == ph.cam
 	var h0: float = main.env.hour
-	await real(0.9)  # the 0.7 s ease down
+	await eased(ph, 0.0)  # the 0.7 s ease down: waited on (a real-time tween; a fixed 0.9 s read 0.74 under box load)
 	var ts := Engine.time_scale
 	var n_at := npc.global_position
 	var clock0: float = main.clock
 	await real(0.6)
 	var still: bool = main.env.hour == h0 and main.env.frozen and npc.global_position == n_at and main.clock == clock0 and p.parked
-	var fov50: float = ph.cam.fov
+	var fov50: float = ph.cam.fov if ph.cam else 0.0  # not entered: a FAIL line below, not a script error
 	Input.action_press("photo_zoom_in")
 	await real(0.5)
 	Input.action_release("photo_zoom_in")
 	await tap("photo_grade")
 	await tap("photo_grid")
-	var zoomed: bool = ph.focal > 55.0 and ph.focal <= ph.MM_MAX and absf(ph.cam.fov - ph.fov_for(ph.focal)) < 0.01 and absf(fov50 - 26.99) < 0.05
+	var zoomed: bool = ph.focal > 55.0 and ph.focal <= ph.MM_MAX and ph.cam != null and absf(ph.cam.fov - ph.fov_for(ph.focal)) < 0.01 and absf(fov50 - 26.99) < 0.05
 	var n0: int = j.postcards.size()
 	var photos0: int = c.photos
 	var meta: Dictionary = await ph.save_postcard()
@@ -268,11 +325,12 @@ func _explore(w: Node3D):
 		and meta.frame == "postcard_cream" and meta.focal_mm == int(round(ph.focal)) and c.photos == photos0 + 1 \
 		and dj.get("postcards", []).size() == n0 + 1 and dj.postcards[-1].place == "Liberty Bridge" and not DirAccess.dir_exists_absolute("user://postcards")
 	ph.exit()
-	await real(0.7)
+	await eased(ph, 1.0)
+	await process_frame
 	var back: bool = Engine.time_scale == 1.0 and main.hud.get_parent().visible and not main.env.frozen and not p.parked and not ph.layer.visible and c.photo_cam == null
 	print("photo conditions: entered %s hud_off %s ts %s still %s zoomed %s grade %s grid %s meta %s back %s" % [entered, hud_off, ts, still, zoomed, ph.grade, ph.grid, meta_ok, back])
 	ok("photo", entered and hud_off and ts == 0.0 and still and zoomed and ph.grade == 1 and ph.grid and meta_ok and back,
-		"entered=%s HUD off=%s; after 0.9 s time_scale %.2f, clock %.2f h held=%s (npc still, parked); 50 mm fov %.2f -> %d mm fov %.2f, grade %s, grid %s; postcard %s; out: time_scale %.2f, HUD %s, clock running %s" % [
+		"entered=%s HUD off=%s; eased: time_scale %.2f, clock %.2f h held=%s (npc still, parked); 50 mm fov %.2f -> %d mm fov %.2f, grade %s, grid %s; postcard %s; out: time_scale %.2f, HUD %s, clock running %s" % [
 		entered, hud_off, ts, h0, still, fov50, int(round(ph.focal)), ph.cam.fov if ph.cam else ph.fov_for(ph.focal), ph.GRADES[ph.grade], ph.grid,
 		{"place": meta.get("place"), "date": meta.get("date"), "season": meta.get("season"), "clock": meta.get("clock"), "file": meta.get("file"), "saved": dj.get("postcards", []).size()},
 		Engine.time_scale, main.hud.get_parent().visible, not main.env.frozen])

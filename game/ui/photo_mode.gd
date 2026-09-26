@@ -10,6 +10,9 @@
 # P again (or Esc, which opens the pause menu) leaves; time eases back up.
 extends Node
 
+signal eased(to: float)              # the time-scale ease finished (see easing())
+signal postcard_saved(meta: Dictionary)
+
 const MENUS = preload("res://ui/menus.gd")
 const GRADES := ["Natural", "Warm film", "Dusk"]
 const MM_MIN := 40.0
@@ -187,6 +190,12 @@ func _ease(to: float, secs: float):
 	if _tw: _tw.kill()
 	_tw = create_tween().set_ignore_time_scale(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	_tw.tween_method(func(v: float): Engine.time_scale = v, Engine.time_scale, to, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_tw.finished.connect(func(): eased.emit(to))
+
+# Engine.time_scale has reached `to` (the ease in on enter, out on exit). tools/check_interact waits on it: the ease is a
+# real-time tween, and a fixed wait read 0.74 under box load.
+func easing() -> bool:
+	return _tw != null and _tw.is_valid() and _tw.is_running()
 
 func _hide_layers():
 	for l: CanvasLayer in get_tree().root.find_children("*", "CanvasLayer", true, false):
@@ -315,6 +324,7 @@ func save_postcard() -> Dictionary:
 	ex.commit()
 	saved += 1
 	last = meta
+	postcard_saved.emit(meta)
 	var c: Node = ex.main.content
 	if c:
 		c.photos += 1  # Audio's shutter, Events' photo activities

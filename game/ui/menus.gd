@@ -450,6 +450,14 @@ func _settings(with_time: bool) -> VBoxContainer:
 	q.selected = main.ENV.LEVELS.find(main.ENV.load_quality())
 	q.item_selected.connect(func(i): main.ENV.save_quality(main.ENV.LEVELS[i]); if main.env: main.env.apply(main.ENV.LEVELS[i]))
 	v.add_child(q)
+	var unote: String = main.ENV.ultra_note()  # pack round: Ultra needs 12 GB of RAM (env.gd ULTRA_MIN_GB)
+	if unote != "":
+		q.set_item_disabled(main.ENV.LEVELS.find("Ultra"), true)
+		var ul := _label(unote, "")
+		ul.name = "UltraNote"
+		ul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ul.modulate.a = 0.75
+		v.add_child(ul)
 	# play: free play / creative mode (main.set_free_play: settings.json + the save), world-content round
 	v.add_child(_label("Play"))
 	var fp := CheckButton.new()
@@ -586,6 +594,8 @@ var _facts: Array[Label] = []
 var _dots: Array[Label] = []
 var _fact_i := -1
 var load_draws := 0      # frames presented during the loading screen (checks, render stills)
+var _loop_ms := 0        # the last process frame while the loading screen is up (a live main loop draws itself)
+var _draw_ms := 0        # the last force_draw's cost: the throttle never lets drawing take over the loading
 const BAR_W := 240.0     # loading progress bar, design px
 var _bar: ColorRect
 var load_frac := 0.0     # the bar's value (checks): main's World load_progress, never going back
@@ -714,13 +724,18 @@ func show_loading() -> Control:
 	# fullscreen launch the window is still resizing in those frames and every resize clears the back buffer,
 	# so the screen stayed black for the whole build: present a frame on every process_frame and, during the
 	# build, from node_added (throttled in _loading_tick).
-	var tick := func(_n = null): _loading_tick(false)
+	# Pack round (Ultra on 8 GB): only while the main loop is blocked. On Continue the loop runs and streaming adds
+	# thousands of nodes a frame; each node_added force_draw was a full 3D frame (0.6 s on Forward+ Ultra on the M1),
+	# so one process frame took up to 110 s and Continue 350 s. _loop_ms marks the last live process frame.
+	_loop_ms = 0
+	var tick := func(): _loop_ms = Time.get_ticks_msec(); _loading_tick(false)
+	var tick_node := func(_n): _loading_tick(false)
 	get_tree().process_frame.connect(tick)
 	if DisplayServer.get_name() != "headless":
-		get_tree().node_added.connect(tick)
+		get_tree().node_added.connect(tick_node)
 	c.tree_exiting.connect(func():
 		get_tree().process_frame.disconnect(tick)
-		if get_tree().node_added.is_connected(tick): get_tree().node_added.disconnect(tick)
+		if get_tree().node_added.is_connected(tick_node): get_tree().node_added.disconnect(tick_node)
 		_load = null)
 	return c
 
@@ -734,7 +749,7 @@ func _loading_tick(first: bool):
 	if _load == null or not is_instance_valid(_load) or not _load.is_inside_tree():
 		return
 	var now := Time.get_ticks_msec()
-	if not first and now - _load_last < 33:
+	if not first and now - _load_last < maxi(33, _draw_ms):  # at most every 33 ms, and never more than half the time drawing
 		return
 	_load_last = now
 	var t := (now - _load_t0) / 1000.0
@@ -762,9 +777,14 @@ func _loading_tick(first: bool):
 		_bar.size = Vector2(BAR_W * load_frac, 2)
 	for k in _dots.size():  # a slow wave across the three dots
 		_dots[k].modulate.a = 0.25 + 0.75 * clampf(sin(t * 3.2 - k * 0.9) * 0.5 + 0.5, 0.0, 1.0)
-	if DisplayServer.get_name() != "headless" and not first:
+	# present a frame ourselves only in the first 0.5 s (the fullscreen resize clears the back buffer) or while the main
+	# loop is blocked (the world build: no process frame for 150 ms); a live loop draws its own frames
+	var blocked := now - _loop_ms > 150 or now - _load_t0 < 500
+	if DisplayServer.get_name() != "headless" and not first and blocked:
 		RenderingServer.force_draw(true)
 		load_draws += 1
+		_draw_ms = Time.get_ticks_msec() - now
+		_load_last = Time.get_ticks_msec()
 
 func _process(dt):
 	t += dt

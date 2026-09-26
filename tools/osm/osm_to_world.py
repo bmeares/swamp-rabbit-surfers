@@ -425,6 +425,12 @@ def geo_layers(w):
     lamps = load("duke_lighting")
     if lamps:
         w["lamps"] = [project(f["geometry"]["coordinates"][1], f["geometry"]["coordinates"][0]) for f in lamps]
+    paths = load("osm_paths")
+    if paths:  # OSM highway=traffic_signals nodes (tools/bwg osm_paths keeps them as 2-point stubs): the real signals.
+        # world_builder snaps each to its junction (docs/CHECKPOINT-pack.md); fire-station (emergency) signals are left out.
+        w["signals"] = [project(f["geometry"]["coordinates"][0][1], f["geometry"]["coordinates"][0][0]) for f in paths
+                        if str(f["properties"].get("way_id", "")).startswith("node-") and "traffic_signals" in str(f["properties"].get("highway"))
+                        and (f["properties"].get("tags") or {}).get("traffic_signals") != "emergency" and f["geometry"]]
     return w
 
 

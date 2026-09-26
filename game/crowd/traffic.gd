@@ -382,8 +382,8 @@ func _build(model: String) -> Node3D:
 				m.set_shader_parameter("albedo_tex", src.albedo_texture)
 				m.set_shader_parameter("normal_tex", src.normal_texture)
 				m.set_shader_parameter("orm_tex", src.roughness_texture)
-			m.set_shader_parameter("emission_tex", load("res://assets/v2/vehicles/ambient_vehicle_emissive.png"))
-			m.set_shader_parameter("paint_mask", load("res://assets/v2/vehicles/ambient_vehicle_paint_mask.png"))
+			m.set_shader_parameter("emission_tex", TexAlias.tex("res://assets/v2/vehicles/ambient_vehicle_emissive.png"))
+			m.set_shader_parameter("paint_mask", TexAlias.tex("res://assets/v2/vehicles/ambient_vehicle_paint_mask.png"))
 			m.set_shader_parameter("paint_default", md[3])
 			mi.material_override = m
 			mats.append(m)

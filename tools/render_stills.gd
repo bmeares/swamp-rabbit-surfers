@@ -70,6 +70,30 @@ func shot(name: String):
 # Note: Performance.TIME_PROCESS / TIME_PHYSICS_PROCESS are the MAX over the last second (Godot main.cpp), not a
 # frame's time: `cpu_ms` of the earlier rounds summed those maxima (hitches), `proc_ms` / `phys_ms` here are means.
 var frametimes := {}
+# Continue profile (pack round, Ultra on 8 GB): frame count, worst frames and a 5 s trace of streaming + memory
+var _cont_on := false
+var _cont_stats := {}
+func _cont_sample(tc: int):
+	var n := 0
+	var worst: Array = []
+	var last := Time.get_ticks_usec()
+	var next_print := tc + 5000
+	while _cont_on:
+		await process_frame
+		var now := Time.get_ticks_usec()
+		var ms := (now - last) / 1000.0
+		last = now
+		n += 1
+		worst.append(snappedf(ms, 0.1))
+		if Time.get_ticks_msec() >= next_print:
+			next_print += 5000
+			var wd: Node = root.get_node_or_null("Main/World")
+			print("CONT t=%.1f s frames=%d last_ms=%.0f pending=%s rss=%d MB vram=%d MB" % [(Time.get_ticks_msec() - tc) / 1000.0, n, ms,
+				wd.stream_pending() if wd and wd.has_method("stream_pending") else -1, OS.get_static_memory_usage() / 1048576,
+				Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576])
+	worst.sort()
+	_cont_stats = {"frames": n, "p50_ms": worst[worst.size() / 2] if worst.size() else 0.0, "worst_ms": worst.slice(maxi(0, worst.size() - 8))}
+	print("CONT done frames=%d p50=%s worst=%s" % [n, _cont_stats.p50_ms, _cont_stats.worst_ms])
 var _mk := {}  # marker -> ticks (usec) of this frame
 class Mark extends Node:
 	var tag := ""
@@ -480,8 +504,12 @@ func _initialize():
 	# Continue from the title (main.begin: loading screen until the place round the rider has streamed in), timed
 	hide_ui = false
 	var tc := Time.get_ticks_msec()
+	_cont_on = true
+	_cont_sample(tc)
 	await main.begin(false)
+	_cont_on = false
 	frametimes["continue_to_play_ms"] = Time.get_ticks_msec() - tc
+	frametimes["continue_frames"] = _cont_stats
 	print("CONTINUE to play %d ms" % (Time.get_ticks_msec() - tc))
 	hide_ui = true
 	await frames(5)

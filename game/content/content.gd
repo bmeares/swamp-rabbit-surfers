@@ -292,8 +292,9 @@ const WALK_V = {"child": 1.0, "senior": 0.85}  # m/s to match child.glb / elder.
 
 static func npc_glb(n: Dictionary) -> String:
 	var ab: String = n.get("age_band", "adult")
-	for p in [NPC_MESH % ("child" if ab == "child" else ("elder" if ab == "senior" else "%s_%s" % [n.body_type, n.get("sex", "female")])),
-			NPC_MESH % n.body_type]:
+	var full: String = NPC_MESH % ("child" if ab == "child" else ("elder" if ab == "senior" else "%s_%s" % [n.body_type, n.get("sex", "female")]))
+	# the Android pack drops some libraries' LOD0 (export_presets.cfg, docs/CHECKPOINT-pack.md): their LOD1 draws near too
+	for p in [full, full.get_basename() + "_lod1.glb", NPC_MESH % n.body_type]:
 		if ResourceLoader.exists(p):
 			return p
 	return ""
@@ -308,9 +309,9 @@ static func npc_body(n: Dictionary) -> Node3D:
 		m.material_override = StandardMaterial3D.new()
 		m.material_override.albedo_color = col
 		return m
-	var lod1 := path.get_basename() + "_lod1.glb"  # Codex ~8k-tri version, drawn beyond 40 m
-	var g := _dress(path, n, col, [0.0, 40.0 if ResourceLoader.exists(lod1) else 120.0])
-	if ResourceLoader.exists(lod1):
+	var lod1 := "" if path.ends_with("_lod1.glb") else path.get_basename() + "_lod1.glb"  # Codex ~8k-tri version, drawn beyond 40 m
+	var g := _dress(path, n, col, [0.0, 40.0 if lod1 != "" and ResourceLoader.exists(lod1) else 120.0])
+	if lod1 != "" and ResourceLoader.exists(lod1):
 		g.set_meta("lod1", _dress(lod1, n, col, [40.0, 120.0]))  # spawn_npcs parents it beside g
 	return g
 
@@ -1059,14 +1060,14 @@ func _buses():
 		lights.add_child(cabin)
 		node.add_child(lights)
 		var em := []  # Codex bus emissive (head/tail lights, destination sign): driven by env.night
-		if skel and ResourceLoader.exists(BUS.get_basename() + "_emissive.png"):
+		if skel and TexAlias.exists(BUS.get_basename() + "_emissive.png"):
 			for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 				var src := mi.get_active_material(0) as BaseMaterial3D
 				if src and mi.get_parent() != lights:
 					var m: BaseMaterial3D = src.duplicate()
 					m.set_meta("base_e", src.emission_energy_multiplier if src.emission_enabled else 2.0)
 					m.emission_enabled = true
-					m.emission_texture = load(BUS.get_basename() + "_emissive.png")
+					m.emission_texture = TexAlias.tex(BUS.get_basename() + "_emissive.png")
 					m.emission_energy_multiplier = 0.0
 					mi.material_override = m
 					em.append(m)

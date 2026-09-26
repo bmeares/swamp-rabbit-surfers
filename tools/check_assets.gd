@@ -113,7 +113,7 @@ func _initialize():
 	print("%s v2/landmarks/polish_catalog.json modules %s" % ["OK  " if pn.has("hyatt_regency") and pn.has("sirrine_stadium") and pn.has("hampton_station") else "FAIL", pn])
 	fails += int(not (pn.has("hyatt_regency") and pn.has("sirrine_stadium") and pn.has("hampton_station")))
 	for t in TEXTURES:
-		var tex: Texture2D = load("res://assets/v2/%s.png" % t) if ResourceLoader.exists("res://assets/v2/%s.png" % t) else null
+		var tex: Texture2D = TexAlias.tex("res://assets/v2/%s.png" % t) if TexAlias.exists("res://assets/v2/%s.png" % t) else null
 		print("%s v2/%s.png %s" % ["OK  " if tex else "FAIL", t, tex.get_size() if tex else "not loadable"])
 		fails += int(tex == null)
 	for a in ASSETS:

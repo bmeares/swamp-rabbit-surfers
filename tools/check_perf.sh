@@ -28,7 +28,7 @@ for r in $RENDERERS; do
 	[ "$r" = mobile ] && extra=(--rendering-method mobile) && q=High
 	echo "== $r: rendering (a few minutes) ..."
 	(cd game && "$GODOT" --audio-driver Dummy --path . --rendering-driver metal "${extra[@]}" --fullscreen \
-		-s ../tools/render_stills.gd -- --out="$OUT/$r" --quality=$q --target-height=1080) > "$OUT/$r/run.log" 2>&1
+		-s ../tools/render_stills.gd -- --out="$OUT/$r" --quality=$q --target-height=1080 --ultra-any-ram) > "$OUT/$r/run.log" 2>&1
 	python3 - "$OUT/$r/frametimes.json" "$MIN_FPS" "$r" <<'EOF' || { [ "$r" = mobile ] && rc=1; }
 import json, sys
 path, lim, r = sys.argv[1], float(sys.argv[2]), sys.argv[3]

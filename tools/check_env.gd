@@ -66,6 +66,11 @@ func _initialize():
 	var pdef: String = ProjectSettings.get_setting("rendering/renderer/rendering_method", "")
 	print("renderers by tier %s, project default %s" % [rmap, pdef])
 	bad += int(rmap != {"Low": "mobile", "High": "mobile", "Ultra": "forward_plus"} or pdef != "mobile")
+	# pack round: Ultra needs 12 GB of RAM (8 GB M1: 4.3 GB footprint, memory compression, 13-15 fps); below it runs High
+	var gate := [env.effective_quality("Ultra", 8.0), env.effective_quality("Ultra", 11.6), env.effective_quality("Ultra", 16.0),
+		env.effective_quality("High", 8.0), env.effective_quality("Low", 4.0)]
+	print("ultra gate (8 / 11.6 / 16 GB, High 8, Low 4) %s, note at 8 GB \"%s\", this machine %.1f GB" % [gate, env.ultra_note(8.0), env.ram_gb()])
+	bad += int(gate != ["High", "Ultra", "Ultra", "High", "Low"] or env.ultra_note(8.0) == "" or env.ultra_note(16.0) != "")
 	var old := FileAccess.get_file_as_string(env.SETTINGS) if FileAccess.file_exists(env.SETTINGS) else ""
 	env.save_quality("Low")
 	var back: String = env.load_quality()

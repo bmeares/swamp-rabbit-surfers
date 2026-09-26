@@ -236,6 +236,8 @@ static func rabbit_visual() -> Node3D:
 func _spawn(kind: String, e: Dictionary) -> Dictionary:
 	var n: Node3D = load(W % kind).instantiate() if ResourceLoader.exists(W % kind) else Node3D.new()
 	n.visible = false
+	for b in n.find_children("*", "CollisionObject3D", true, false):
+		b.free()  # a hidden spawn waits at the world origin (under the Liberty Bridge): its log's collider stood 4 m over the pool
 	add_child(n)
 	var aps := n.find_children("*", "AnimationPlayer", true, false)
 	e.node = n
@@ -460,7 +462,7 @@ func _retarget_turtles(h2: Vector2):
 	if warm:
 		for i in range(1, river_pts.size(), 5):
 			var rp: Array = river_pts[i]
-			if rp[0].distance_to(h2) < 150.0:
+			if rp[0].distance_to(h2) < 150.0 and not world._in_falls(rp[0]):  # the falls: the heightmap is uncut there (a log 4 m over the pool)
 				spots.append([rp[0] + rp[1].orthogonal() * (6.0 if i % 2 == 0 else -6.0), world.terrain.height(rp[0].x, rp[0].y) + 0.1, rp[1]])
 		for lp in lake_pts:
 			if lp[0].distance_to(h2) < 150.0:

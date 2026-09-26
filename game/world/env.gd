@@ -140,7 +140,26 @@ static func cloud_texture() -> NoiseTexture2D:
 
 static func load_quality() -> String:
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else null
-	return s.quality if s is Dictionary and s.get("quality") in LEVELS else "High"
+	return effective_quality(s.quality if s is Dictionary and s.get("quality") in LEVELS else "High")
+
+# Pack round (docs/CHECKPOINT-pack.md "Ultra findings"): Ultra (Forward+: SDFGI, SSR, SSAO, 4 cascades) peaks at a
+# 4.3 GB footprint on the 8 GB M1 against 3.5 GB for High, leaves the system 16-20 % free with the process mostly
+# compressed (RSS 0.4-0.7 GB) and swapping out, and draws 13-15 fps there. Below ULTRA_MIN_GB of RAM a saved or
+# chosen Ultra runs High (Settings says why). `--ultra-any-ram` (user arg) lifts it for measurement runs.
+const ULTRA_MIN_GB := 12.0
+static func ram_gb() -> float:
+	return float(OS.get_memory_info().get("physical", -1)) / 1073741824.0
+# gb < 0: this machine's physical RAM; unknown (0 or less reported) allows Ultra
+static func ultra_ok(gb := -1.0) -> bool:
+	if OS.get_cmdline_user_args().has("--ultra-any-ram"):
+		return true
+	var g := ram_gb() if gb < 0.0 else gb
+	return g <= 0.0 or g >= ULTRA_MIN_GB - 1.0  # a "12 GB" PC reports ~11.6 GiB after reserved memory
+static func effective_quality(q: String, gb := -1.0) -> String:
+	return "High" if q == "Ultra" and not ultra_ok(gb) else q
+static func ultra_note(gb := -1.0) -> String:  # the Settings line under Quality ("" when Ultra is available)
+	var g := ram_gb() if gb < 0.0 else gb
+	return "" if ultra_ok(gb) else "Ultra needs %d GB of memory; this machine has %d GB, so it runs High." % [int(ULTRA_MIN_GB), roundi(g)]
 
 static func save_quality(q: String):  # keep the other settings (Audio's volume sliders)
 	var cur = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else {}
@@ -160,7 +179,7 @@ static func _desktop() -> bool:
 static func renderer_for(q: String):
 	if not _desktop():
 		return
-	if q == "Ultra":
+	if effective_quality(q) == "Ultra":
 		var f := FileAccess.open(RENDERER_CFG, FileAccess.WRITE)
 		if f:
 			f.store_string("; written by world/env.gd: the Ultra tier on desktop uses the Forward+ renderer\n[rendering]\n\nrenderer/rendering_method=\"forward_plus\"\n")
@@ -393,7 +412,7 @@ const TIER_FX := {
 const RENDERER_CFG := "user://renderer_override.cfg"
 var quality := "High"
 func apply(q: String, renderer := RenderingServer.get_current_rendering_method()):
-	var i := maxi(0, LEVELS.find(q))
+	var i := maxi(0, LEVELS.find(effective_quality(q)))
 	quality = LEVELS[i]
 	var fx: Dictionary = TIER_FX[quality]
 	var env := world_env.environment

@@ -598,6 +598,8 @@ func stream(p: Vector2):
 		for e in _holes:
 			_cut(e[0], e[1])
 		t3d.data.update_maps(3, true, false)  # TYPE_MAX: height, control, color
+		if not _holes.is_empty():
+			_collide_rebuild()
 
 func _physics_process(_dt):
 	if _aer_on and t3d:
@@ -652,6 +654,16 @@ func hole(xf: Transform3D, half: Vector2):
 	_holes.append([xf, half])
 	_cut(xf, half)
 	t3d.data.update_maps(1, true, false)  # 1 = TYPE_CONTROL
+	_collide_rebuild()
+
+# Terrain3D's dynamic collision builds its shapes round the camera on the frames after a region loads and does not
+# rebuild them for a control-map change: shapes made before a hole() (the falls: the build yields to the loading bar
+# after the start ring loads) kept the uncut heightmap, an invisible floor 2-4.5 m over the falls pool until the
+# camera crossed a shape cell (the title camera never does). Rebuild after every cut.
+func _collide_rebuild():
+	var c = t3d.get_collision() if t3d else null
+	if c and c.is_enabled():
+		c.update(true)
 
 func _cut(xf: Transform3D, half: Vector2):  # in loaded regions only (stream() re-cuts on load)
 	for x in range(-half.x, half.x + 1, px):

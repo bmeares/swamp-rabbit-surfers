@@ -226,6 +226,7 @@ func build():
 	tier = TIERS.Low if density < 1.0 else (TIERS.Ultra if q == "Ultra" else TIERS.High)
 	stats.quality = "%s renderer=%s" % [q, RenderingServer.get_current_rendering_method()]
 	_cache_open(q)
+	_bc_start(q)  # the build cache's signature (md5 of the data) and its read + unpack, on a worker from here
 	tree_spots.clear()
 	tree_species.clear()
 	_tree_grid.clear()
@@ -335,6 +336,7 @@ func build():
 		_bc_rec = true
 		_cached_span(w, lms, parks, lap)
 		_bc_rec = false
+		_pack_grids()  # pack round: before the save, so the cache holds the packed tables (39 -> ~6 MB of Variants to unpack)
 		_bc_save()
 	_bc_journal.clear()
 	_furniture(w)
@@ -470,24 +472,65 @@ const BC_SKIP := ["terrain", "landmarks", "_glbs", "anchors", "bells", "_emissiv
 	"force_quality", "density", "tier", "fx_quality", "_mrd", "_drape_v", "rng", "_fb", "_litter_quad", "_litter_mats",
 	"_head_mat", "_win_mat", "_sf_mats", "_reloading", "_stream_t", "_collide_t", "_lamp_t", "_jet_t", "_wet_t", "_wet_last",
 	"_snow_last", "load_progress", "slow_steps", "_bc_rec", "_bc_journal", "_bc_path", "bc_stats", "season", "night_on",
-	"_seasoned", "_falls_h", "_falls_inv", "_kind_re", "pump_budget_ms", "_forest_trunk", "_packed", "_tdup", "_dt_ready_c",
-	"_bc_objs", "_bc_oid", "_bc_fail", "_bc_dec_objs", "world_json", "dt_decks", "_dt_fill_q", "_river_x", "_ways", "_bc_late"]
+	"_seasoned", "_falls_h", "_falls_inv", "_kind_re", "pump_budget_ms", "_forest_trunk", "_tdup", "_dt_ready_c",
+	"_bc_objs", "_bc_oid", "_bc_fail", "_bc_dec_objs", "_bc_io", "_bc_tasks", "_sig_grid", "_trail_segs", "world_json", "dt_decks", "_dt_fill_q", "_river_x", "_ways", "_bc_late"]
 var _bc_path := ""
 var _bc_rec := false
 var _bc_journal := []   # [method, args, node] node-making calls made during the cached span
 var bc_stats := {}
 
-func _bc_open(q: String):
-	_bc_path = ""
+# Pack round (docs/CHECKPOINT-pack.md): the cache is read off the main thread. build() starts _bc_start at its top:
+# task 1 hashes the data files (~70 MB of md5, was on the main thread in _bc_open) while the terrain loads; _bc_open
+# waits for it (the landmark stage needs the path for its side file) and starts task 2, the read + zstd unpack +
+# bytes_to_var of the 162 MB state, which runs under the landmark glbs, world.json and the KGMU stage; _bc_load
+# waits for that (bc_stats.loaded: "wait" is what the main thread still paid).
+var _bc_io := {}          # the workers' results: path, data, ms
+var _bc_tasks := [-1, -1]
+func _bc_start(q: String):
+	for t in _bc_tasks:  # a rebuild while the last launch's reader ran
+		if t >= 0:
+			WorkerThreadPool.wait_for_task_completion(t)
+	_bc_io = {}
+	_bc_tasks = [-1, -1]
 	var args := OS.get_cmdline_user_args()
 	if server or OS.has_feature("mobile") or "--no-build-cache" in args or (DisplayServer.get_name() == "headless" and "--build-cache" not in args):
 		return
 	var sig := "%s|%s|%s|%s|%.2f" % [BC_VER, CACHE_VER, ProjectSettings.get_setting("application/config/version", ""), q, density]
-	for f in CACHE_DATA + ["res://assets/v2/downtown/downtown_catalog.json", "res://data/content/profiles.json", "res://data/railbed.json"]:
+	var files: Array = CACHE_DATA + ["res://assets/v2/downtown/downtown_catalog.json", "res://data/content/profiles.json", "res://data/railbed.json"]
+	_bc_tasks[0] = WorkerThreadPool.add_task(_bc_sig_worker.bind(sig, files, _bc_io), false, "build cache signature")
+
+static func _bc_sig_worker(sig: String, files: Array, io: Dictionary):
+	var t0 := Time.get_ticks_usec()
+	for f in files:
 		sig += "|" + (FileAccess.get_md5(f) if FileAccess.file_exists(f) else "-")
+	io.path = "user://cache/build".path_join(sig.md5_text() + ".bin")
+	io.sig_ms = (Time.get_ticks_usec() - t0) / 1000
+
+static func _bc_read_worker(path: String, io: Dictionary):
+	var t0 := Time.get_ticks_usec()
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return
+	var n := f.get_32()
+	var raw := f.get_buffer(f.get_length() - 4)
+	var t1 := Time.get_ticks_usec()
+	var data = bytes_to_var(raw.decompress(n, FileAccess.COMPRESSION_ZSTD)) if raw.size() > 0 else null
+	io.data = data
+	io.read_ms = [(t1 - t0) / 1000, (Time.get_ticks_usec() - t1) / 1000]
+
+func _bc_open(_q: String):
+	_bc_path = ""
+	if _bc_tasks[0] < 0:
+		return
+	var tw := Time.get_ticks_usec()
+	WorkerThreadPool.wait_for_task_completion(_bc_tasks[0])
+	_bc_tasks[0] = -1
+	_bc_io.sig_wait_ms = (Time.get_ticks_usec() - tw) / 1000
 	var dir := "user://cache/build"
 	DirAccess.make_dir_recursive_absolute(dir)
-	_bc_path = dir.path_join(sig.md5_text() + ".bin")
+	_bc_path = _bc_io.path
+	if FileAccess.file_exists(_bc_path):
+		_bc_tasks[1] = WorkerThreadPool.add_task(_bc_read_worker.bind(_bc_path, _bc_io), false, "build cache read")
 	var d := DirAccess.open(dir)
 	for f in (d.get_files() if d else PackedStringArray()):  # stale caches (other data, code, tier)
 		if f.get_basename() != _bc_path.get_file().get_basename():
@@ -689,15 +732,13 @@ func _bc_save():
 
 # Restores the span's state; false (the span runs) when there is no usable cache.
 func _bc_load() -> bool:
-	if _bc_path == "" or not FileAccess.file_exists(_bc_path):
+	if _bc_path == "" or _bc_tasks[1] < 0:
 		return false
 	var t0 := Time.get_ticks_msec()
-	var f := FileAccess.open(_bc_path, FileAccess.READ)
-	if f == null:
-		return false
-	var n := f.get_32()
-	var raw := f.get_buffer(f.get_length() - 4)
-	var data = bytes_to_var(raw.decompress(n, FileAccess.COMPRESSION_ZSTD)) if raw.size() > 0 else null
+	WorkerThreadPool.wait_for_task_completion(_bc_tasks[1])  # the read + unpack started in _bc_open
+	_bc_tasks[1] = -1
+	var data = _bc_io.get("data")
+	_bc_io.erase("data")
 	if not data is Dictionary or data.get("ver") != BC_VER:
 		return false
 	var t1 := Time.get_ticks_msec()
@@ -732,8 +773,10 @@ func _bc_load() -> bool:
 			node.name = e[2]
 	markers = keep_markers
 	_bc_dec_objs = []
-	bc_stats.loaded = "%d vars, %d replays, %d ms (read + unpack %d, decode %d, replay %d)" % [data.state.size(), data.journal.size(), Time.get_ticks_msec() - t0,
-		t1 - t0, t2 - t1, Time.get_ticks_msec() - t2]
+	var rm: Array = _bc_io.get("read_ms", [0, 0])
+	bc_stats.loaded = "%d vars, %d replays, %d ms on the main thread (wait for the reader %d, decode %d, replay %d); off it: md5 %d ms (waited %d), read %d + unpack %d ms" % [
+		data.state.size(), data.journal.size(), Time.get_ticks_msec() - t0, t1 - t0, t2 - t1, Time.get_ticks_msec() - t2,
+		_bc_io.get("sig_ms", 0), _bc_io.get("sig_wait_ms", 0), rm[0], rm[1]]
 	print("BUILD CACHE loaded: %s; %d replays deferred past %d m" % [bc_stats.loaded, _bc_late.size(), BC_LATE_R])
 	return true
 
@@ -1938,7 +1981,11 @@ func _neighborhood_dressing(w: Dictionary):
 	for lm_id in landmarks_xz:  # historic markers at the hero landmarks
 		var mp := "res://assets/v2/landmarks/%s.glb" % lm_id
 		if _has(mp) and not lm_id.begins_with("kgmu") and not lm_id.begins_with("unity_park_"):
-			var mq := _free_near(landmarks_xz[lm_id] + Vector2(18, 0), 15.0)
+			var m0: Vector2 = landmarks_xz[lm_id] + Vector2(18, 0)
+			if lm_id in FALLS_IDS and falls != null:  # 18 m east of the shared origin is the plunge pool: the bank-top lawns
+				var b: Vector3 = falls * Vector3(34.0 if lm_id == "falls_park" else -34.0, 0, -12.0)
+				m0 = Vector2(b.x, b.z)
+			var mq := _free_near(m0, 15.0)
 			_historic_marker(_facing_xf(mq, _road_dir(mq)), _lm_name(lm_id), "")
 	for i in nb_polys.size():
 		var np: Dictionary = nb_polys[i]
@@ -2937,8 +2984,8 @@ func _impostor(id: String) -> Array:
 	var q := QuadMesh.new()  # x, y in [-0.5, 0.5]; UV v = 0 at the top, as the atlas
 	var m := ShaderMaterial.new()
 	m.shader = load("res://world/impostor.gdshader")
-	m.set_shader_parameter("albedo_tex", load(js.get_basename() + ".png"))
-	m.set_shader_parameter("normal_tex", load(js.get_basename() + "_normal.png"))
+	m.set_shader_parameter("albedo_tex", TexAlias.tex(js.get_basename() + ".png"))
+	m.set_shader_parameter("normal_tex", TexAlias.tex(js.get_basename() + "_normal.png"))
 	m.set_shader_parameter("frame_w", meta.frame_width_m)
 	m.set_shader_parameter("frame_h", meta.frame_height_m)
 	m.set_shader_parameter("center_h", meta.center_height_m)
@@ -3996,10 +4043,10 @@ func _litter_mat(idx: int) -> Material:
 		var atlas: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/v2/roads/leaf_litter_atlas.json"))
 		var c: Dictionary = atlas.cells[idx]
 		var m := ORMMaterial3D.new()
-		m.albedo_texture = load("res://assets/v2/roads/leaf_litter_albedo.png")
+		m.albedo_texture = TexAlias.tex("res://assets/v2/roads/leaf_litter_albedo.png")
 		m.normal_enabled = true
-		m.normal_texture = load("res://assets/v2/roads/leaf_litter_normal.png")
-		m.orm_texture = load("res://assets/v2/roads/leaf_litter_orm.png")
+		m.normal_texture = TexAlias.tex("res://assets/v2/roads/leaf_litter_normal.png")
+		m.orm_texture = TexAlias.tex("res://assets/v2/roads/leaf_litter_orm.png")
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.alpha_scissor_threshold = float(atlas.get("alpha_cutoff", 0.5))
 		m.uv1_scale = Vector3(c.uv_size[0], c.uv_size[1], 1)
@@ -4041,8 +4088,8 @@ func _bind_impostor(m: ShaderMaterial, js: String):
 		return
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(js))
 	var png := js.get_basename() + ".png"
-	m.set_shader_parameter("albedo_tex", load(png))
-	m.set_shader_parameter("normal_tex", load(js.get_basename() + "_normal.png"))
+	m.set_shader_parameter("albedo_tex", TexAlias.tex(png))
+	m.set_shader_parameter("normal_tex", TexAlias.tex(js.get_basename() + "_normal.png"))
 	m.set_shader_parameter("frame_w", meta.frame_width_m)
 	m.set_shader_parameter("frame_h", meta.frame_height_m)
 	m.set_shader_parameter("center_h", meta.center_height_m)
@@ -4451,6 +4498,22 @@ func _road_net(w: Dictionary):
 	_cw.clear()
 	_tdup.clear()
 	road_stats = {}
+	sign_stats = {}
+	_sig_grid = {}
+	for s in w.get("signals", []):
+		var sp := _v2(s)
+		_sig_grid.get_or_add(_cell(sp), []).append(sp)
+	sign_stats.osm_signal_nodes = w.get("signals", []).size()
+	_trail_segs = {}
+	for l in w.trail:
+		for i in l.size() - 1:
+			var a := _v2(l[i])
+			var b := _v2(l[i + 1])
+			var lo := _cell(Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * 3.0)
+			var hi := _cell(Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * 3.0)
+			for x in range(lo.x, hi.x + 1):
+				for y in range(lo.y, hi.y + 1):
+					_trail_segs.get_or_add(Vector2i(x, y), []).append([a, b])
 	_river_lines = w.river.map(func(l): return PackedVector2Array(l.map(_v2)))
 	var mst: Vector2 = landmarks_xz.get("main_street", Vector2.ZERO)
 	var ways := []  # [points, half width, kind, marking code]
@@ -4500,6 +4563,15 @@ func _road_net(w: Dictionary):
 # street, all arms of a residential 4-way, the stem of a residential T. All batched props with a box collider.
 const SIGNAL_KINDS = ["main_st", "roads_primary", "roads_secondary", "roads_tertiary", "roads_trunk"]
 const STOP_KINDS = ["roads_residential", "roads_unclassified", "roads_living_street"]
+# Pack round (docs/CHECKPOINT-pack.md): signals from data first: world.json "signals" (OSM highway=traffic_signals, 462
+# nodes in the bounds) mark a junction within SIGNAL_SNAP; every junction of two arterials citywide gets them too (OSM
+# misses some); downtown keeps its two-through-streets rule. Stop signs only where the junction is residential /
+# tertiary (no arterial arm, no signal), on the residential arms. Nothing on a carriageway or the trail.
+const ARTERIAL_KINDS = ["main_st", "roads_primary", "roads_secondary", "roads_trunk"]
+const SIGNAL_SNAP := 22.0
+var _sig_grid := {}        # 32 m cell -> OSM signal points (world.json "signals")
+var _trail_segs := {}      # 32 m cell -> [a, b] trail segments (the prop keep-off; seg_grid has no trail yet here)
+var sign_stats := {}       # check_world: signal junctions by source, stop-sign junctions, props dropped off the trail
 var _ways := []            # _road_net's ways, until _kerb_props has run
 var _works := []           # construction footprints, until _kerb_props has run
 var _jgrid := {}           # 32 m cell -> junction points (hydrant spacing)
@@ -4511,23 +4583,39 @@ func _junction_props(p: Vector2, arms: Array, ways: Array, downtown: bool):
 		return
 	_jgrid.get_or_add(_cell(p), []).append(p)
 	var major := drive.filter(func(a): return a[5] in SIGNAL_KINDS).size()
+	var art_arms := drive.filter(func(a): return a[5] in ARTERIAL_KINDS)
+	var arterial := art_arms.size()
+	# two arterials meet: 3+ arterial arms, or 2 that are not one road running straight through (a side street's T)
+	var art_x: bool = arterial >= 3 or (arterial == 2 and art_arms[0][3].dot(art_arms[1][3]) > -0.7)
 	var place := func(id: String, a: Array, along: float, side_in: float, box: Vector3):
 		var at: Array = _walk_pts(ways[a[0]][0], a[1], a[2], along)
 		var q: Vector2 = at[0] + at[1].orthogonal() * (a[4] + side_in)  # right of the traffic driving in (GEO.right)
 		if _in_falls(q) or _in_keep(q) or _on_street(q):
 			return
+		if _on_trail(q):
+			sign_stats.off_trail = sign_stats.get("off_trail", 0) + 1
+			return
 		_prop(id, _facing_xf(q, at[1]), box)
 		street_props[id] = street_props.get(id, 0) + 1
-	if downtown and major >= 2:
+	var src := ""
+	if _signal_near(p):
+		src = "osm"
+	elif art_x:
+		src = "arterial"
+	elif downtown and major >= 2:
+		src = "downtown"
+	if src != "":
+		sign_stats["signals_" + src] = sign_stats.get("signals_" + src, 0) + 1
 		if _has("res://assets/v2/props/traffic_signal.glb"):
 			for a in drive:
 				place.call("traffic_signal", a, a[7] + CROSSWALK_W + 0.8, 0.15 + 0.7, Vector3(0.35, 4.5, 0.35))
 		return
-	if not _has("res://assets/v2/props/stop_sign.glb"):
+	if not _has("res://assets/v2/props/stop_sign.glb") or arterial > 0:
 		return
 	var minor := drive.filter(func(a): return a[5] in STOP_KINDS)
 	if minor.is_empty():
 		return
+	sign_stats.stop_junctions = sign_stats.get("stop_junctions", 0) + 1
 	var signs := minor
 	if minor.size() == drive.size() and drive.size() == 3:  # residential T: the stem (the arm not in line with another)
 		var best := -2.0
@@ -4682,6 +4770,21 @@ func _walk_pts(pts: PackedVector2Array, i: int, stp: int, d: float) -> Array:
 		p = nxt
 		j += stp
 	return [p, dir]
+
+func _signal_near(p: Vector2) -> bool:
+	var c := _cell(p)
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for q: Vector2 in _sig_grid.get(c + Vector2i(dx, dz), []):
+				if q.distance_to(p) < SIGNAL_SNAP:
+					return true
+	return false
+
+func _on_trail(q: Vector2) -> bool:  # within the 4 m asphalt + 0.6 m
+	for sg in _trail_segs.get(_cell(q), []):
+		if q.distance_to(Geometry2D.get_closest_point_to_segment(q, sg[0], sg[1])) < 2.6:
+			return true
+	return false
 
 func _junctions(ways: Array):
 	_jgrid.clear()
@@ -5047,13 +5150,13 @@ func _surf(kind: String) -> Material:
 	elif kind == "streets":  # one material: each kind's look is in the vertex colour (_street_col)
 		m = ShaderMaterial.new()
 		m.shader = load("res://world/road.gdshader")
-	elif SURF.has(kind) and ResourceLoader.exists(ROADS_V2 % [SURF[kind][0], "albedo"]):
+	elif SURF.has(kind) and TexAlias.exists(ROADS_V2 % [SURF[kind][0], "albedo"]):
 		var n: String = SURF[kind][0]
 		var om := ORMMaterial3D.new()
-		om.albedo_texture = load(ROADS_V2 % [n, "albedo"])
+		om.albedo_texture = TexAlias.tex(ROADS_V2 % [n, "albedo"])
 		om.normal_enabled = true
-		om.normal_texture = load(ROADS_V2 % [n, "normal"])  # OpenGL convention = Godot's
-		om.orm_texture = load(ROADS_V2 % [n, "orm"])
+		om.normal_texture = TexAlias.tex(ROADS_V2 % [n, "normal"])  # OpenGL convention = Godot's
+		om.orm_texture = TexAlias.tex(ROADS_V2 % [n, "orm"])
 		om.uv1_scale = Vector3(SURF[kind][1].x, SURF[kind][1].y, 1)
 		om.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		m = om
@@ -5191,7 +5294,7 @@ var counter_sites := [] # places.json trail_counters (real SRA sites)
 var _exists := {}
 func _has(path: String) -> bool:  # ResourceLoader.exists is a filesystem hit; called per building
 	if not _exists.has(path):
-		_exists[path] = ResourceLoader.exists(path)
+		_exists[path] = ResourceLoader.exists(TexAlias.of(path))  # a deduped texture resolves to its canonical png
 	return _exists[path]
 
 var _kit_n := 0  # storefront modules placed (_place): was a sum over every kit id per footprint
@@ -5398,8 +5501,8 @@ func _sf_parts(id: String, path: String, ts: Array):
 		if not _sf_mats.has(part):
 			var m := ShaderMaterial.new()
 			m.shader = load("res://world/storefront_sign.gdshader")
-			m.set_shader_parameter("atlas", load("res://assets/v2/buildings/storefront_signs_atlas.png"))
-			m.set_shader_parameter("emissive", load("res://assets/v2/buildings/storefront_signs_atlas_emissive.png"))
+			m.set_shader_parameter("atlas", TexAlias.tex("res://assets/v2/buildings/storefront_signs_atlas.png"))
+			m.set_shader_parameter("emissive", TexAlias.tex("res://assets/v2/buildings/storefront_signs_atlas_emissive.png"))
 			m.set_shader_parameter("is_sign", part == "sign")
 			_sf_mats[part] = m
 		_multimesh("sf%s_%s" % [part, id], path, ts, "buildings", [0.0, 250.0, 0.0], null, _sf_mats[part], customs, str(sel[part].node))
@@ -5421,9 +5524,9 @@ func _selectable(n: String, path: String, ts: Array, node: String, atlas_json: S
 	var customs := cells.map(func(ci): var o: Vector2 = off.get(int(ci), Vector2.ZERO) - off.get(default_cell, Vector2.ZERO); return Color(o.x, o.y, o.x, o.y))
 	var m := ShaderMaterial.new()
 	m.shader = load("res://world/storefront_sign.gdshader")
-	m.set_shader_parameter("atlas", load(atlas_json.get_base_dir() + "/" + str(aj.atlas)))
+	m.set_shader_parameter("atlas", TexAlias.tex(atlas_json.get_base_dir() + "/" + str(aj.atlas)))
 	if aj.has("emissive"):
-		m.set_shader_parameter("emissive", load(atlas_json.get_base_dir() + "/" + str(aj.emissive)))
+		m.set_shader_parameter("emissive", TexAlias.tex(atlas_json.get_base_dir() + "/" + str(aj.emissive)))
 	m.set_shader_parameter("is_sign", sign)
 	_multimesh(n, path, ts, cat, [0.0, 200.0, 0.0], null, m, customs, node)
 
@@ -5443,7 +5546,7 @@ func _doors(id: String, colors: Array):
 		m.shader = load("res://world/door_tint.gdshader")
 		m.set_shader_parameter("albedo_tex", bm.albedo_texture if bm else null)
 		m.set_shader_parameter("normal_tex", bm.normal_texture if bm else null)
-		m.set_shader_parameter("mask_tex", load(mask))
+		m.set_shader_parameter("mask_tex", TexAlias.tex(mask))
 		var customs := colors.map(func(cs): var sel: Color = cs[k].srgb_to_linear(); return Color(sel.r / def.r, sel.g / def.g, sel.b / def.b))
 		_multimesh("door%d_%s" % [k, id], _bld(id), kits[id], "mills", [0.0, 150.0, 0.0], null, m, customs, "door_%d" % (k + 1))
 	src.free()
@@ -5481,7 +5584,7 @@ func _emissive_on(mmi: MultiMeshInstance3D, prefix: String, em: String):
 			mat = src.duplicate()
 			mat.set_meta("base_e", src.emission_energy_multiplier if src.emission_enabled else 2.0)  # keep KHR_materials_emissive_strength
 			mat.emission_enabled = true
-			mat.emission_texture = load(em)
+			mat.emission_texture = TexAlias.tex(em)
 			mat.emission_energy_multiplier = 0.0
 			_emissive.append(mat)
 		_em_mats[prefix] = mat
@@ -6349,7 +6452,7 @@ func _night_map(inst: Node3D, em: String):
 			mat = mat.duplicate()
 			mat.set_meta("base_e", mat.emission_energy_multiplier if mat.emission_enabled else 2.0)  # keep KHR_materials_emissive_strength
 			mat.emission_enabled = true
-			mat.emission_texture = load(em)
+			mat.emission_texture = TexAlias.tex(em)
 			mat.emission_energy_multiplier = 0.0
 			m.material_override = mat
 			_emissive.append(mat)
@@ -6661,7 +6764,7 @@ func _falls_setup(inst: Node3D):
 		wm.set_shader_parameter("flow_dir", (falls.basis * Vector3.FORWARD) if falls != null else Vector3.FORWARD)
 		var foam := "res://assets/v2/landmarks/falls_park_foam.png"
 		if _has(foam):
-			wm.set_shader_parameter("foam_tex", load(foam))
+			wm.set_shader_parameter("foam_tex", TexAlias.tex(foam))
 			wm.set_shader_parameter("use_foam", true)
 		_emissive.erase(water.material_override)  # _dress's night copy: replaced here, not drawn
 		water.material_override = wm
