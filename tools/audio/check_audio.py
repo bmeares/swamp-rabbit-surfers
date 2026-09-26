@@ -11,7 +11,7 @@ rhythmic by design and allowed 80). Retired sounds (horns, the diesel bus, the b
 tonal = sustained peak dB @ Hz, crk = crackle per mille, heard = LUFS as heard (beds, loops) or peak (events).
 Music (music/manifest.json, stems summed): >= 30 fragments, peaks <= -6 dBFS, true peak < -3 dBTP, no clipping,
 integrated loudness -19.5 LUFS or quieter (BS.1770, sampler.lufs), DC offset < 1e-3, no silent hole > 2 s inside
-a fragment (50 ms windows 40 dB under its loudness), seamless, length = bars x 4 beats at 72-96 bpm, ending on the
+a fragment (50 ms windows 40 dB under its loudness), seamless, length = bars x 4 beats at 58-84 bpm (fragments 40-110 s), ending on the
 tonic; spectral centroid printed against the oscillator score (tools/audio/music_baseline.json).
 Run: python3 tools/audio/check_audio.py
 """
@@ -97,7 +97,8 @@ for name, m in man.items():
     hole = ((edges[1::2] - edges[::2]).max() * 0.05) if len(edges) else 0.0
     want = m["bars"] * 4 * 60 / m["bpm"]
     ok = (peak <= -6.0 and tp < -3.0 and np.abs(x).max() < 0.99 and dc < 1e-3 and hole <= 2.0 and jump <= step * 1.5 + 2e-3
-          and abs(len(x) / SR - want) < 0.01 and m.get("end_chord", 0) == 0 and m["bpm"] in range(72, 97)
+          and abs(len(x) / SR - want) < 0.01 and m.get("end_chord", 0) == 0 and m["bpm"] in range(58, 85)
+          and ("mood" not in m or 40.0 <= len(x) / SR <= 110.0)
           and lu <= -19.5)
     bad += not ok
     b0 = base.get(name, {}).get("centroid_hz")

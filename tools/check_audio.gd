@@ -7,7 +7,8 @@
 # the fixed voice pools; the rider state machine picks tire_boards on a "bridge"/"deck" node,
 # breath_hard when sprinting, pedal/freehub/footsteps by mode; the Tunnel send switches; volume settings
 # round-trip through user://settings.json without dropping other fields; music: fragments load, mood/key per
-# place, time and season, festival, dawn accents stem, silence gaps 20-90 s; then a runtime smoke run (incl. a phrase + hammock).
+# place, time and season, festival, dawn accents stem, silence gaps 30-120 s, the pool from the manifest (sets,
+# counts, tempo / length ranges), rotation (12-fragment memory, lead / progression change), sets by weather; then a runtime smoke run (incl. a phrase + hammock).
 # Needs imported audio (tools/check_assets.sh imports; alone: godot --headless --path game --import).
 # Run: godot --headless --path game -s ../tools/check_audio.gd
 extends SceneTree
@@ -302,13 +303,50 @@ func _checks():  # on the first frame: the autoloads are in the tree and ready
 	var gaps := []
 	for i in 1000:
 		gaps.append(MU.next_gap(r))
-	ok(gaps.min() >= 20.0 and gaps.max() <= 90.0 and gaps.max() - gaps.min() > 60.0, "music: 1000 silence gaps in %.1f .. %.1f s" % [gaps.min(), gaps.max()])
-	var seen := {}
+	ok(gaps.min() >= 30.0 and gaps.max() <= 120.0 and gaps.max() - gaps.min() > 80.0, "music: 1000 silence gaps in %.1f .. %.1f s" % [gaps.min(), gaps.max()])
+	# the pool, read from the manifest: every set, fragments per set and key, tempo and length ranges
+	var per := {}
+	var bad_rng := []
+	for n in frags:
+		var e: Dictionary = mu.man[n]
+		var sk := "%s_%s" % [e.mood, e.key]
+		per[sk] = per.get(sk, 0) + 1
+		if e.bpm < 58 or e.bpm > 84 or e.secs < 40.0 or e.secs > 110.0 or not e.has("lead") or not e.has("prog"):
+			bad_rng.append(n)
+	var sets := {}
+	for sk in per:
+		sets[sk.rsplit("_", true, 1)[0]] = true
+	var legacy_ok := ["trail", "downtown", "night"].all(func(md): return ["D", "G", "Am"].all(func(k): return per.get("%s_%s" % [md, k], 0) >= 12))
+	ok(frags.size() >= 120 and sets.size() == 8 and legacy_ok and bad_rng.is_empty(), "music: pool %d fragments in %d sets %s, >= 12 per trail / downtown / night key, all 58-84 bpm and 40-110 s with lead + prog (off: %s)" % [frags.size(), sets.size(), sets.keys(), bad_rng])
+	# rotation as music.gd runs it: 12-fragment memory, and consecutive fragments never share lead or progression
+	var hist := []
+	var recent := []
 	var prev := ""
-	for i in 50:
-		prev = MU.pick(mu.man, "trail", "G", prev, r)
-		seen[prev] = true
-	ok(seen.size() == 4, "music: picks rotate over all 4 trail_G fragments, never the same twice in a row")
+	var clash := 0
+	var either := 0
+	for i in 60:
+		var nx: String = MU.pick(mu.man, "trail", "G", prev, r, recent, mu.man.get(prev, {}))
+		if prev != "":
+			clash += int(mu.man[nx].lead == mu.man[prev].lead and mu.man[nx].prog == mu.man[prev].prog)
+			either += int(mu.man[nx].lead == mu.man[prev].lead or mu.man[nx].prog == mu.man[prev].prog)
+		hist.append(nx)
+		recent.append(nx)
+		if recent.size() > MU.RECENT:
+			recent.pop_front()
+		prev = nx
+	var repeats := 0
+	for i in hist.size():
+		for j in range(maxi(0, i - MU.RECENT + 1), i):  # any RECENT picks in a row are all different
+			repeats += int(hist[i] == hist[j])
+	var seen := {}
+	for n in hist:
+		seen[n] = true
+	ok(repeats == 0 and clash == 0 and either <= 6 and seen.size() == per.get("trail_G", 0), "music: 60 picks over all %d trail_G fragments, any %d in a row all different, never lead + progression back to back (%d shared one of them)" % [seen.size(), MU.RECENT, either])
+	var sf := [["trail", "trail", 14.0, "clear", "fall", false, "trail"], ["trail", "trail", 6.5, "clear", "spring", false, "dawn"], ["trail", "park", 14.0, "rain", "summer", false, "rain"],
+		["night", "downtown", 23.0, "clear", "fall", false, "night_city"], ["night", "trail", 23.0, "rain", "fall", false, "night"], ["downtown", "downtown", 14.0, "clear", "fall", true, "festival"],
+		["trail", "mountain", 14.0, "clear", "winter", false, "winter"], ["downtown", "downtown", 14.0, "overcast", "fall", false, "rain"]]
+	ok(sf.all(func(c): return MU.set_for(c[0], c[1], c[2], c[3], c[4], c[5]) == c[6] and MU.has_set(mu.man, c[6], MU.key_for(c[1], c[4], c[5]))),
+		"music: sets by place / hour / weather / season: trail, dawn, rain, night_city, night, festival, winter all present in their keys")
 	_smoke_setup(A)
 
 # Runtime smoke: a stand-in main (me(), env, lm, wj, save, content, World) around the real player.gd and

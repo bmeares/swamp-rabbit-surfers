@@ -280,6 +280,9 @@ def warm(x, shelf_hz=3800, shelf_db=-4.5, top_hz=12000, hp_hz=35):
                           signal.butter(1, top_hz, "low", fs=SR, output="sos")])
     return signal.sosfilt(sos, x, axis=0)
 
+def highpass(x, hz, order=2):
+    return signal.sosfilt(signal.butter(order, hz, "high", fs=SR, output="sos"), x, axis=0)
+
 def lowpass(x, hz, order=2):
     return signal.sosfilt(signal.butter(order, hz, "low", fs=SR, output="sos"), x, axis=0)
 
