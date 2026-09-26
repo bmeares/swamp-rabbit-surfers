@@ -22,6 +22,30 @@ func _initialize():
 		print("outfit %-8s glb=%s clips played %d/%d loops: jump=%d walk=%d" % [o, path.get_file(), ok.count(true), p.CLIPS.size(),
 			p.rider_anim.get_animation("jump").loop_mode, p.rider_anim.get_animation("walk").loop_mode])
 		bad += int(ok.count(true) != p.CLIPS.size() or not path.contains("/v2/") or p.rider_anim.get_animation("jump").loop_mode != Animation.LOOP_NONE)
+	# Wardrobe contract (life_catalog.json "wardrobe"): both builds x 12 outfits: the build's glb + LOD1, exactly one
+	# outfit / hair / face (hair_tucked under the cycling and skater helmets), the same parts on LOD1, npc_tint on every
+	# mesh, 16 clips; a face the build lacks falls back to Classic; the look replicates through Sync (".:appearance").
+	var W: Dictionary = p.wardrobe()
+	var wbad := []
+	for b in ["male", "female"]:
+		for o in p.ids("outfits"):
+			p.appearance = {"build": b, "outfit": o, "hair": "ponytail", "face": "glasses", "skin_tone": 5, "hair_colour": 3}
+			var l0: Node = p.visual.find_child("wardrobe_" + b, false, false)
+			var l1: Node = p.visual.find_child("wardrobe_%s_lod1" % b, false, false)
+			var vis := func(n: Node) -> Array:
+				var a: Array = n.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.visible).map(func(m): return String(m.name)) if n else []
+				a.sort()
+				return a
+			var want := ["body", "face_glasses", "hair_tucked" if o in W.helmet_outfits else "hair_ponytail", "outfit_" + o]
+			want.sort()
+			var mats: bool = l0 != null and l0.find_children("*", "MeshInstance3D", true, false).all(func(m): return m.material_override is ShaderMaterial and m.material_override.shader == p.TINT)
+			if vis.call(l0) != want or vis.call(l1) != want or not mats or p.rider_anim == null or p.rider_anim.get_animation_list().size() != 16:
+				wbad.append("%s/%s: %s lod1 %s" % [b, o, vis.call(l0), vis.call(l1)])
+	p.appearance = {"build": "male", "face": "freckles"}
+	var fallback: String = p.appearance.face
+	var synced: bool = p.get_node("Sync").replication_config.has_property(^".:appearance")
+	print("wardrobe: 2 builds x %d outfits, bad %s; male + freckles -> face %s; Sync has .:appearance=%s" % [p.ids("outfits").size(), wbad, fallback, synced])
+	bad += int(not wbad.is_empty() or fallback != "oval" or not synced or p.ids("outfits").size() != 12 or p.ids("hair").size() != 9)
 	p.outfit = "cycling"
 	for m in ["bike", "ebike", "skates", "trishaw", "jetpack"]:
 		p.mode = m

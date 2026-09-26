@@ -258,6 +258,25 @@ func say(text: String):
 func phrase(i: int):
 	say(PHRASES[i])
 
+# Wardrobe (docs/CHECKPOINT-wardrobe.md): the host keeps each rider's look in its econ copy so set_save never
+# brings back an old one; peers see the rider change through player.gd's Sync (".:appearance").
+func send_appearance(a: Dictionary):
+	var m := main()
+	if m == null or multiplayer.multiplayer_peer == null:
+		return
+	appearance_up.rpc_id(1, a)
+
+@rpc("any_peer", "call_local", "reliable")
+func appearance_up(a: Dictionary):
+	if not multiplayer.is_server():
+		return
+	var m := main()
+	var id := multiplayer.get_remote_sender_id()
+	if m and m.econ.has(id):
+		var look: Dictionary = m.PLAYER.normalize(a)
+		m.econ[id].appearance = look
+		m.econ[id].outfit = look.outfit
+
 @rpc("any_peer", "call_local", "reliable")
 func chat_up(text: String):
 	var who := multiplayer.get_remote_sender_id()

@@ -70,10 +70,11 @@ func _initialize():
 		tfont.get_file(), tl.get_theme_font_size("font_size"), bfont.get_file(), fo.get_theme_font_size("font_size") if fo else 0, fo.text if fo else "-", fsb.border_width_top if fsb else 0,
 		fsb.border_width_left if fsb else 0, hsb.bg_color.a if hsb else 0.0, fo.get_theme_stylebox("normal").bg_color.a if fo else 0.0, main.menus.title_ui.get_node("Version").text])
 	var vfr: Transform3D = main.get_node("World").landmarks.liberty_bridge.global_transform
-	var want_at: Vector3 = vfr * Vector3(-7, 1.75, 1)
+	var tc: Dictionary = main.TITLE_CAM if "TITLE_CAM" in main else {"position_m": [-7, 1.75, 1], "vertical_fov_degrees": 38}  # main.gd's pose over menu_vista.json (perf/polish round)
+	var want_at: Vector3 = vfr * Vector3(tc.position_m[0], tc.position_m[1], tc.position_m[2])
 	var exp_up: float = main.env.world_env.environment.tonemap_exposure
-	ok("vista", main.menus.cam_base.origin.distance_to(want_at) < 0.01 and main.menus.vista.get("camera", {}).get("vertical_fov_degrees") == 38 and main.menus._base_exposure > 0.0 and exp_up > main.menus._base_exposure and main.env.season == "fall",
-		"title pose from menu_vista.json at %s (want %s), FOV 38, exposure %.2f -> %.2f, %s %.1f h" % [main.menus.cam_base.origin.snappedf(0.01), want_at.snappedf(0.01), main.menus._base_exposure, exp_up, main.env.season, main.env.hour])
+	ok("vista", main.menus.cam_base.origin.distance_to(want_at) < 0.01 and main.menus.vista.get("camera", {}).get("vertical_fov_degrees") == tc.vertical_fov_degrees and main.menus._base_exposure > 0.0 and exp_up > main.menus._base_exposure and main.env.season == "fall",
+		"title pose (menu_vista.json + main.TITLE_CAM) at %s (want %s), FOV %s, exposure %.2f -> %.2f, %s %.1f h" % [main.menus.cam_base.origin.snappedf(0.01), want_at.snappedf(0.01), tc.vertical_fov_degrees, main.menus._base_exposure, exp_up, main.env.season, main.env.hour])
 	# every title item, headless: Co-op (Host / Join, a bad code's exact message), Wardrobe, Settings, Quit wired
 	var tu: Control = main.menus.title_ui
 	tu.find_child("Co-op", true, false).pressed.emit()
@@ -84,22 +85,67 @@ func _initialize():
 	var coop_lbl: Array = tu.find_child("CoopStatus", true, false).get_parent().get_children().filter(func(n): return n is Label and n.name != "CoopStatus").map(func(n): return n.text)
 	var host_vis: bool = buttons.filter(func(b): return b.text.begins_with("Host co-op"))[0].is_visible_in_tree()
 	tu.find_child("Co-op", true, false).pressed.emit()
-	tu.find_child("Wardrobe", true, false).pressed.emit()
-	var ward: OptionButton = tu.find_children("*", "OptionButton", true, false).filter(func(o): return o.get_item_text(0).begins_with("Outfit"))[0]
-	var outfits: Array = range(ward.item_count).map(func(i): return ward.get_item_text(i))
 	tu.find_child("Settings", true, false).pressed.emit()
-	var opts: Array = tu.find_children("*", "OptionButton", true, false).filter(func(o): return o.is_visible_in_tree() and o != ward)
+	var opts: Array = tu.find_children("*", "OptionButton", true, false).filter(func(o): return o.is_visible_in_tree())
 	var seasons: Array = range(opts[0].item_count).map(func(i): return opts[0].get_item_text(i)) if opts else []
 	var quals: Array = range(opts[1].item_count).map(func(i): return opts[1].get_item_text(i)) if opts.size() > 1 else []
 	var vols: int = tu.find_children("vol_*", "HSlider", true, false).filter(func(x): return x.is_visible_in_tree()).size()
 	var qb: Button = buttons.filter(func(b): return b.text == "Quit")[0]
 	var quit_wired: bool = qb.pressed.get_connections().size() == (2 if root.has_node("Audio") else 1)  # its action + Audio's click
 	ok("items", coop_st == "That code does not look right (6 letters/digits, or an IP)." and not root.get_node("Net").online() and host_vis
-		and coop_lbl == ["HOST: FRIENDS JOIN WITH YOUR CODE", "JOIN A FRIEND"] and outfits == ["Outfit: Casual", "Outfit: Cycling", "Outfit: Furman"] and ward.selected == 0 and ward.is_visible_in_tree()
-		and seasons == ["Spring", "Summer", "Fall", "Winter"] and opts[0].selected == 2 and quals == ["Low", "Medium", "High", "Ultra"] and opts[1].selected == quals.find(main.ENV.load_quality())
+		and coop_lbl == ["HOST: FRIENDS JOIN WITH YOUR CODE", "JOIN A FRIEND"]
+		and seasons == ["Spring", "Summer", "Fall", "Winter"] and opts[0].selected == 2 and quals == ["Low", "High", "Ultra"] and opts[1].selected == quals.find(main.ENV.load_quality())
 		and vols == 6 and quit_wired,
-		"Co-op: Host shown=%s, labels %s, bad code -> \"%s\"; Wardrobe %s (selected %d); Settings season %s = %s, quality %s = %s, %d volume sliders; Quit wired=%s" % [
-		host_vis, coop_lbl, coop_st, outfits, ward.selected, seasons, seasons[opts[0].selected] if opts else "-", quals, quals[opts[1].selected] if quals else "-", vols, "%s (%d connection)" % [quit_wired, qb.pressed.get_connections().size()]])
+		"Co-op: Host shown=%s, labels %s, bad code -> \"%s\"; Settings season %s = %s, quality %s = %s, %d volume sliders; Quit wired=%s" % [
+		host_vis, coop_lbl, coop_st, seasons, seasons[opts[0].selected] if opts else "-", quals, quals[opts[1].selected] if quals else "-", vols, "%s (%d connection)" % [quit_wired, qb.pressed.get_connections().size()]])
+	# Wardrobe (ui/wardrobe.gd): the title's Wardrobe opens the screen: Fraunces heading, Build chips, 7 skin and 6 hair
+	# colour swatches, steppers over 9 hair styles, 4 faces per build and 12 outfits (display names), Randomise, Done.
+	# A chosen look -> Done -> save["appearance"] (+ "outfit") on disk and the settings mirror.
+	tu.find_child("Settings", true, false).pressed.emit()  # close the settings panel again
+	tu.find_child("Wardrobe", true, false).pressed.emit()
+	await process_frame
+	var wd: Control = main.menus.wardrobe_ui
+	var W: Dictionary = main.PLAYER.wardrobe()
+	var walk_names := func(key: String, n: int) -> Array:
+		var out := []
+		for i in n:
+			out.append(wd.rows[key].name.text)
+			wd.step(key, 1)
+		return out
+	var hair_names: Array = walk_names.call("hair", 9) if wd else []
+	var outfit_names: Array = walk_names.call("outfit", 12) if wd else []
+	var face_names: Array = walk_names.call("face", 4) if wd else []
+	var wheading: Array = wd.find_children("*", "Label", true, false).filter(func(l): return l.theme_type_variation == "Heading" and l.text == "Wardrobe") if wd else []
+	var wparts := {"screen": wd != null, "heading": wheading.size() == 1 and wheading[0].get_theme_font("font").base_font.resource_path == main.menus.FRAUNCES,
+		"builds": wd != null and wd.rows.build.buttons.map(func(b): return b.text) == ["Masculine", "Feminine"],
+		"swatches": wd != null and wd.rows.skin_tone.buttons.size() == 7 and wd.rows.hair_colour.buttons.size() == 6,
+		"hair": hair_names == W.hair.map(func(e): return e.display), "outfits": outfit_names == W.outfits.map(func(e): return e.display),
+		"faces": face_names == ["Classic", "Round", "Glasses", "Beard"],
+		"buttons": wd != null and wd.find_child("Randomise", true, false) is Button and wd.find_child("Done", true, false) is Button,
+		"caps": wd != null and wd.rows.build.label.theme_type_variation == "SmallCaps", "no_viewport": wd != null and wd.find_child("Preview", true, false) == null}  # headless: no viewport
+	var wok: bool = wparts.values().all(func(x): return x)
+	if wd:
+		wd.rows.build.buttons[1].pressed.emit()        # Feminine
+		wd.rows.skin_tone.buttons[6].pressed.emit()    # Dark brown
+		wd.rows.hair_colour.buttons[4].pressed.emit()  # Blond
+		wd.set_value("hair", "afro")
+		wd.set_value("outfit", "cycling")
+		wd.set_value("face", "oval")
+		var fem_faces: Array = walk_names.call("face", 4)
+		wd.set_value("face", "freckles")
+		wparts.fem_faces = fem_faces == ["Classic", "Round", "Glasses", "Freckles"]
+		wparts.tucked = wd.rows.hair.value.text == "\u00B7  TUCKED UNDER THE HELMET" and not main.menus.title_ui.visible
+		wok = wok and wparts.fem_faces and wparts.tucked
+		wd.find_child("Done", true, false).pressed.emit()
+	await process_frame
+	var want_look := {"build": "female", "skin_tone": 6, "hair_colour": 4, "hair": "afro", "face": "freckles", "outfit": "cycling"}
+	var disk = JSON.parse_string(FileAccess.get_file_as_string("user://save.json"))
+	var mirror = JSON.parse_string(FileAccess.get_file_as_string("user://settings.json"))
+	var saved_ok: bool = main.save.get("appearance") == want_look and main.save.get("outfit") == "cycling" and disk is Dictionary \
+		and main.PLAYER.normalize(disk.get("appearance")) == want_look and disk.get("outfit") == "cycling" and mirror is Dictionary and main.PLAYER.normalize(mirror.get("appearance")) == want_look
+	ok("wardrobe", wok and saved_ok and not is_instance_valid(wd) and main.menus.title_ui.visible,
+		"failed %s; heading Fraunces, builds %s, %d skin / %d hair colour swatches, hair %s, faces %s, outfits %s; Done -> save %s (disk + settings mirror %s)" % [
+		wparts.keys().filter(func(k): return not wparts[k]), ["Masculine", "Feminine"], 7, 6, hair_names, face_names, outfit_names, main.save.get("appearance"), saved_ok])
 	# one clear binding each: T = co-op chat, C / D-pad down = Bike Taxi (no other action on T or C)
 	var keys := {}
 	for a in InputMap.get_actions():
@@ -116,6 +162,24 @@ func _initialize():
 	await frames(70)
 	var p: Node3D = main.me()
 	ok("continue", p != null and main.menus.title_ui == null and not main.menus.has_node("Loading"), "rider spawned=%s title gone=%s" % [p != null, main.menus.title_ui == null])
+	# the look on the rider: the female wardrobe glb + LOD1, exactly one outfit / hair / face each, the helmet outfit's
+	# hair_tucked instead of the afro, tints on npc_tint, 16 clips (jump once)
+	var look_of := func(n: Node) -> Array:
+		return n.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.visible).map(func(m): return String(m.name))
+	var l0: Node = p.visual.find_child("wardrobe_female", false, false) if p else null
+	var l1: Node = p.visual.find_child("wardrobe_female_lod1", false, false) if p else null
+	var body: MeshInstance3D = l0.find_child("body", true, false) if l0 else null
+	var tint = body.material_override if body else null
+	var shown: Array = look_of.call(l0) if l0 else []
+	shown.sort()
+	var shown1: Array = look_of.call(l1) if l1 else []
+	shown1.sort()
+	ok("look", l0 != null and shown == ["body", "face_freckles", "hair_tucked", "outfit_cycling"] and shown1 == shown and p.appearance == want_look and p.outfit == "cycling"
+		and tint is ShaderMaterial and tint.shader.resource_path == "res://content/npc_tint.gdshader" and tint.get_shader_parameter("skin_tint").is_equal_approx(Color("#4C2B1A"))
+		and tint.get_shader_parameter("hair_tint").is_equal_approx(Color("#D9B66E")) and p.rider_anim.get_animation_list().size() == 16 and p.rider_anim.get_animation("jump").loop_mode == Animation.LOOP_NONE
+		and body.visibility_range_end == 40.0 and l1.find_child("body", true, false).visibility_range_begin == 40.0,
+		"rider %s shows %s, LOD1 %s; skin %s hair %s; %d clips" % [l0.name if l0 else "-", shown, shown1, tint.get_shader_parameter("skin_tint") if tint is ShaderMaterial else "-",
+		tint.get_shader_parameter("hair_tint") if tint is ShaderMaterial else "-", p.rider_anim.get_animation_list().size() if p and p.rider_anim else 0])
 	# HUD (ui/hud.gd): themed card with the bucks, place, a toast for msg, rounded 1 px bordered pills; the menus
 	# theme merged into the default theme (an unthemed Button draws the house style); the legacy label hidden
 	var hud: CanvasLayer = main.get_node_or_null("HUD")
@@ -140,7 +204,7 @@ func _initialize():
 	pu.find_child("Controls", true, false).pressed.emit()
 	var ctl: Array = pu.find_children("*", "Label", true, false).filter(func(l): return l.text == main.menus.CONTROLS and l.is_visible_in_tree())
 	var pnames: Array = pitems.map(func(t): return t.get_slice("   ", 0))  # "Journal   0 / 11" -> "Journal"
-	ok("pause", paused and pu != null and pnames == ["Resume", "Journal", "Postcards", "Sunrise", "Noon", "Sunset", "Midnight", "Controls", "Quit to title"] and ctl.size() == 1
+	ok("pause", paused and pu != null and pnames == ["Resume", "Journal", "Postcards", "Sunrise", "Noon", "Sunset", "Midnight", "Wardrobe", "Controls", "Quit to title"] and ctl.size() == 1
 		and main.menus.CONTROLS.contains("Photo P / R3, Enter saves a postcard") and main.menus.CONTROLS.contains("Sit F on any seat")
 		and main.menus.CONTROLS.contains("Bike Taxi C / D-pad down") and main.menus.CONTROLS.contains("Co-op chat T") and main.menus.freeze.text == "Freeze the clock"
 		and main.menus.slider.value == snappedf(main.env.hour, 0.25) and pu.get_viewport().gui_get_focus_owner() != null and pu.get_viewport().gui_get_focus_owner().text == "Resume",
@@ -170,6 +234,23 @@ func _initialize():
 		and keys.get(KEY_H, []) == ["photo_grid"] and keys.get(KEY_X, []) == ["photo_zoom_in"] and keys.get(KEY_Z, []) == ["photo_zoom_out"],
 		"buttons %s under Resume (link row gone=%s); Journal page in Fraunces=%s; Postcards page=%s; P %s, Enter %s, V %s, N %s, H %s, X %s, Z %s" % [elinks.map(func(b): return b.text), erow == null, jok, pok,
 		keys.get(KEY_P, []), keys.get(KEY_ENTER, []), keys.get(KEY_V, []), keys.get(KEY_N, []), keys.get(KEY_H, []), keys.get(KEY_X, []), keys.get(KEY_Z, [])])
+	# the pause menu's Wardrobe: a new outfit shows on the rider at once (the afro back from under the helmet), saved
+	pu.find_child("Wardrobe", true, false).pressed.emit()
+	await process_frame
+	var wd2: Control = main.menus.wardrobe_ui
+	var start2: Dictionary = wd2.look.duplicate() if wd2 else {}
+	if wd2:
+		wd2.set_value("outfit", "sundress")
+		wd2.find_child("Done", true, false).pressed.emit()
+	await process_frame
+	var l2: Node = p.visual.find_child("wardrobe_female", false, false)
+	var shown2: Array = look_of.call(l2) if l2 else []
+	shown2.sort()
+	var disk2 = JSON.parse_string(FileAccess.get_file_as_string("user://save.json"))
+	var reloaded: Dictionary = main.PLAYER.saved_look(disk2 if disk2 is Dictionary else {})
+	ok("wardrobe2", start2 == want_look and shown2 == ["body", "face_freckles", "hair_afro", "outfit_sundress"] and reloaded.outfit == "sundress" and reloaded.build == "female"
+		and main.econ[1].get("appearance", {}).get("outfit") == "sundress" and paused,
+		"pause Wardrobe opened on %s; sundress -> rider shows %s; save.json reloads %s; host copy outfit %s" % [start2, shown2, reloaded, main.econ[1].get("appearance", {}).get("outfit")])
 	main.menus.pause_ui.find_child("Midnight", true, false).pressed.emit()
 	main.menus.freeze.button_pressed = true
 	var h0: float = main.env.hour

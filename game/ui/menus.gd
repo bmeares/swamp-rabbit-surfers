@@ -23,6 +23,7 @@ var vista := {}
 var _base_exposure := 0.0
 const VISTA = "res://assets/v2/vista/menu_vista.json"
 const DISPLAY = preload("res://ui/display_prefs.gd")
+const WARDROBE = preload("res://ui/wardrobe.gd")
 
 # Codex menu_vista.json: camera position / look-at in the Liberty Bridge + Falls Park frame (fallback:
 # the deck looking over the cascade).
@@ -300,10 +301,7 @@ func show_title():
 	cont.disabled = not has_save
 	box.add_child(cont)
 	box.add_child(_button("New Game", func(): main.begin(true)))
-	var ward := _outfits()
-	ward.visible = false
-	box.add_child(_button("Wardrobe", func(): ward.visible = not ward.visible))
-	box.add_child(ward)
+	box.add_child(_button("Wardrobe", open_wardrobe))
 	# Settings opens beside the column (its season / quality / six volume rows would push the column off
 	# the bottom of the screen), scrolling if the window is short.
 	var sets := PanelContainer.new()
@@ -331,7 +329,7 @@ func show_title():
 	# net.gd folds its Co-op panel (host / join fields) in under the button; lift it out beside the column
 	# like Settings, so opening it never pushes the menu off the bottom of the screen
 	box.child_entered_tree.connect(func(n): if n is VBoxContainer: _side_coop.call_deferred(n, sets))
-	box.add_child(_button("Quit", func(): main.save_time(); get_tree().quit()))
+	box.add_child(_button("Quit", func(): main.quit_now() if main.has_method("quit_now") else get_tree().quit()))  # saves, exits at once
 	title_ui.add_child(box)
 	title_ui.add_child(sets)
 	title_ui.add_child(_version())
@@ -374,13 +372,42 @@ func hide_title():
 		title_cam.queue_free()
 		title_cam = null
 
-func _outfits() -> OptionButton:
-	var o := OptionButton.new()
-	for w in main.PLAYER.OUTFITS:
-		o.add_item("Outfit: " + w.capitalize())
-	o.selected = maxi(0, main.PLAYER.OUTFITS.find(main.save.get("outfit", "casual")))
-	o.item_selected.connect(func(i): main.set_outfit(main.PLAYER.OUTFITS[i]))
-	return o
+# --- wardrobe (ui/wardrobe.gd; docs/CHECKPOINT-wardrobe.md) ---------------------------------------------------
+
+var wardrobe_ui: Control
+
+func open_wardrobe():
+	if wardrobe_ui and is_instance_valid(wardrobe_ui):
+		return
+	var fo := get_viewport().gui_get_focus_owner()
+	var back: WeakRef = weakref(fo) if fo else null  # focus returns to the Wardrobe button (a weak ref: the menu may be gone)
+	wardrobe_ui = WARDROBE.new(self, main.PLAYER.saved_look(main.save))
+	var under: Array = [title_ui, pause_ui].filter(func(c): return c != null and c.visible)  # the screen replaces its menu
+	for c in under: c.visible = false
+	wardrobe_ui.done.connect(func(a):
+		for c in under: if is_instance_valid(c): c.visible = true
+		commit_look(a)
+		var b: Control = back.get_ref() if back else null
+		if b and b.is_inside_tree(): b.grab_focus.call_deferred())
+	add_child(wardrobe_ui)
+
+# The look everywhere it lives: save["appearance"] (+ the legacy "outfit" for main.gd / the Cafe), the settings
+# mirror (a New Game keeps it), the local rider (its Sync shows co-op peers) and the host's copy of our save.
+func commit_look(a: Dictionary):
+	var look: Dictionary = main.PLAYER.normalize(a)
+	main.save.appearance = look
+	main.save.outfit = look.outfit
+	FileAccess.open(main.SAVE, FileAccess.WRITE).store_string(JSON.stringify(main.save))
+	var st = JSON.parse_string(FileAccess.get_file_as_string(main.PLAYER.SETTINGS)) if FileAccess.file_exists(main.PLAYER.SETTINGS) else {}
+	if not st is Dictionary:
+		st = {}
+	st.appearance = look
+	FileAccess.open(main.PLAYER.SETTINGS, FileAccess.WRITE).store_string(JSON.stringify(st))
+	if main.me():
+		main.me().appearance = look
+	var net := get_node_or_null("/root/Net")
+	if net and net.has_method("send_appearance") and main.me():
+		net.send_appearance(look)
 
 func _settings(with_time: bool) -> VBoxContainer:
 	var v := VBoxContainer.new()
@@ -504,8 +531,7 @@ func open_pause():
 			v.add_child(b)
 		v.child_entered_tree.connect(func(n): if n.name == "ExploreLinks": n.queue_free())
 	v.add_child(_settings(true))
-	v.add_child(_label("Wardrobe"))
-	v.add_child(_outfits())
+	v.add_child(_button("Wardrobe", open_wardrobe))
 	var ctl := _label(CONTROLS, "")
 	ctl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ctl.add_theme_font_size_override("font_size", 12)
@@ -552,6 +578,10 @@ var _facts: Array[Label] = []
 var _dots: Array[Label] = []
 var _fact_i := -1
 var load_draws := 0      # frames presented during the loading screen (checks, render stills)
+const BAR_W := 240.0     # loading progress bar, design px
+var _bar: ColorRect
+var load_frac := 0.0     # the bar's value (checks): main's World load_progress, never going back
+var progress_src := Callable()  # when set (main.begin), the bar reads it instead of the world build
 var load_changes := 0    # fact changes shown
 
 func show_loading() -> Control:
@@ -613,6 +643,24 @@ func show_loading() -> Control:
 	rule.offset_bottom = -117
 	rule.texture = _gradient(Vector2(1, 0), [[0.0, Color(ACCENT, 0.0)], [0.5, Color(ACCENT, 0.8)], [1.0, Color(ACCENT, 0.0)]])
 	c.add_child(rule)
+	# the real build progress (world_builder.load_progress, 0..1): a thin accent bar over a faint track above the rule
+	var track := ColorRect.new()
+	track.name = "Progress"
+	track.color = Color(ACCENT, 0.18)
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	track.offset_left = -BAR_W / 2
+	track.offset_right = BAR_W / 2
+	track.offset_top = -123
+	track.offset_bottom = -121
+	_bar = ColorRect.new()
+	_bar.name = "Fill"
+	_bar.color = Color(ACCENT, 0.9)
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar.size = Vector2(0, 2)
+	track.add_child(_bar)
+	c.add_child(track)
+	load_frac = 0.0
 	# the facts: one line each, stacked in the same place; only their alpha animates
 	_facts.clear()
 	var font: Font = c.theme.get_font("font", "Label")
@@ -697,6 +745,13 @@ func _loading_tick(first: bool):
 			if _fact_i >= 0:
 				load_changes += 1
 			_fact_i = i
+	var w: Node = main.get_node_or_null("World") if main else null
+	if progress_src.is_valid():  # Continue / New game: the place round the rider streaming in (main.begin)
+		load_frac = maxf(load_frac, float(progress_src.call()))
+	elif w and "load_progress" in w:
+		load_frac = maxf(load_frac, float(w.load_progress))
+	if _bar and is_instance_valid(_bar):
+		_bar.size = Vector2(BAR_W * load_frac, 2)
 	for k in _dots.size():  # a slow wave across the three dots
 		_dots[k].modulate.a = 0.25 + 0.75 * clampf(sin(t * 3.2 - k * 0.9) * 0.5 + 0.5, 0.0, 1.0)
 	if DisplayServer.get_name() != "headless" and not first:

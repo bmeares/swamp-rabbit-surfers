@@ -34,7 +34,96 @@ const PLANE_MESH = "res://assets/v2/vehicles/airplane.glb"
 signal crashed  # plane touchdown too hard; main respawns at KGMU
 const RIDER = "res://assets/v2/rider/rider_%s.glb"      # Codex v2 outfits; v1 rider as fallback
 const RIDER_V1 = "res://assets/models/rider/rider.glb"
-const OUTFITS = ["casual", "cycling", "furman"]
+const OUTFITS = ["casual", "cycling", "furman"]  # legacy fixed looks (crowd.gd riders, main.gd's Cafe buttons)
+# Player look (docs/CHECKPOINT-wardrobe.md): build + outfit + hair + face + skin tone + hair colour, from the
+# "wardrobe" contract in life_catalog.json: one glb per build with every part as a named mesh, colours on
+# npc_tint.gdshader. Saved as save["appearance"], synced to co-op peers through Sync (".:appearance").
+const CATALOG = "res://assets/v2/rider/life_catalog.json"
+const TINT = preload("res://content/npc_tint.gdshader")
+const SETTINGS = "user://settings.json"   # a mirror of the last look (a New Game keeps it, like the outfit)
+static var _wardrobe := {}
+
+static func wardrobe() -> Dictionary:
+	if _wardrobe.is_empty() and FileAccess.file_exists(CATALOG):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(CATALOG))
+		_wardrobe = d.get("wardrobe", {}) if d is Dictionary else {}
+	return _wardrobe
+
+static func ids(group: String, build := "male") -> Array:
+	var w := wardrobe()
+	var src: Array = w.get("faces", {}).get(build, []) if group == "faces" else w.get(group, [])
+	return src.map(func(e): return e.id)
+
+# Every key present and valid; the old single "outfit" value (save.json before the wardrobe) migrates in.
+static func normalize(a, legacy_outfit := "") -> Dictionary:
+	var w := wardrobe()
+	var d: Dictionary = w.get("defaults", {"build": "male", "outfit": "casual", "hair": "crop", "face": "oval", "skin_tone": 3, "hair_colour": 1})
+	var src: Dictionary = a if a is Dictionary else {}
+	var out := {}
+	out.build = src.get("build", d.build) if src.get("build", "") in ["male", "female"] else d.build
+	var outfit: String = src.get("outfit", legacy_outfit if legacy_outfit != "" else d.outfit)
+	out.outfit = outfit if outfit in ids("outfits") else d.outfit
+	out.hair = src.get("hair", d.hair) if src.get("hair", "") in ids("hair") else d.hair
+	out.face = src.get("face", d.face) if src.get("face", "") in ids("faces", out.build) else d.face
+	out.skin_tone = clampi(int(src.get("skin_tone", d.skin_tone)), 0, maxi(0, w.get("skin_tones", []).size() - 1))
+	out.hair_colour = clampi(int(src.get("hair_colour", d.hair_colour)), 0, maxi(0, w.get("hair_colours", []).size() - 1))
+	return out
+
+static func helmet(outfit_id: String) -> bool:
+	return outfit_id in wardrobe().get("helmet_outfits", ["cycling", "skater"])
+
+# The build's glb (or its LOD1) with the look applied; null when the wardrobe assets are missing.
+static func wardrobe_rider(a: Dictionary, lod1 := false) -> Node3D:
+	var b: Dictionary = {}
+	for e in wardrobe().get("builds", []):
+		if e.id == a.get("build", "male"):
+			b = e
+	var path: String = b.get("lod1" if lod1 else "glb", "")
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	var r: Node3D = load(path).instantiate()
+	r.name = "wardrobe_" + a.build + ("_lod1" if lod1 else "")
+	apply_look(r, a)
+	return r
+
+# Show exactly one outfit / hair / face (hair_tucked under a helmet outfit), tint skin and hair on the shared
+# npc_tint material. Also used live by the Wardrobe preview (no reload unless the build changes).
+static func apply_look(r: Node3D, a: Dictionary):
+	var w := wardrobe()
+	var hair_node: String = "hair_tucked" if helmet(a.outfit) else "hair_" + a.hair
+	var want := {"outfit_" + a.outfit: true, hair_node: true, "face_" + a.face: true, "body": true}
+	var skin := Color(w.skin_tones[a.skin_tone].srgb) if w.get("skin_tones", []).size() > a.skin_tone else Color.WHITE
+	var hair := Color(w.hair_colours[a.hair_colour].srgb) if w.get("hair_colours", []).size() > a.hair_colour else Color.WHITE
+	var mat: ShaderMaterial = r.get_meta("tint") if r.has_meta("tint") else null
+	for mi: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):
+		var n := String(mi.name)
+		if n.begins_with("outfit_") or n.begins_with("hair_") or n.begins_with("face_") or n == "body":
+			mi.visible = want.has(n)
+		if mat == null:
+			var src := mi.get_active_material(0) as BaseMaterial3D
+			mat = ShaderMaterial.new()
+			mat.shader = TINT
+			if src:
+				mat.set_shader_parameter("albedo_tex", src.albedo_texture)
+				mat.set_shader_parameter("orm_tex", src.roughness_texture)
+			mat.set_shader_parameter("outfit_tint", Color.WHITE)
+			r.set_meta("tint", mat)
+		mi.material_override = mat
+	if mat:
+		mat.set_shader_parameter("skin_tint", skin)
+		mat.set_shader_parameter("hair_tint", hair)
+
+# This rider's look from the save (the host's copy via set_save), else the settings mirror, else the old outfit.
+static func saved_look(save: Dictionary) -> Dictionary:
+	if save.get("appearance") is Dictionary:  # the legacy "outfit" writers (main.wear, the Cafe) win for the outfit
+		var a := normalize(save.appearance)
+		if save.get("outfit", "") in ids("outfits"):
+			a.outfit = save.outfit
+		return a
+	var st = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else null
+	if st is Dictionary and st.get("appearance") is Dictionary:
+		return normalize(st.appearance, save.get("outfit", ""))
+	return normalize({}, save.get("outfit", ""))
 const VEHICLE = "res://assets/v2/vehicles/%s.glb"
 const VEHICLE_V1 = "res://assets/models/vehicles/%s.glb"
 const CLIPS = ["idle", "walk", "run", "sprint", "jump", "pedal", "coast", "skate", "fly", "sit", "lie"]
@@ -71,10 +160,20 @@ var mode := "walk":
 		mode = v
 		if is_node_ready():  # before _ready (a replicated spawn sets it on entering the tree) _ready builds it
 			_build_visual()
-var outfit := "casual":
+var outfit: String:  # legacy view of appearance.outfit: main.gd sets it from the save on every set_save
+	get:
+		return appearance.get("outfit", "casual")
 	set(v):
-		if v != outfit and v in OUTFITS:
-			outfit = v
+		_pull_look()
+		if v in ids("outfits") and v != appearance.get("outfit", ""):
+			var a := appearance.duplicate()
+			a.outfit = v
+			appearance = a
+var appearance := {}:  # the wardrobe look (normalize()); replicated ON_CHANGE, a change rebuilds the rider
+	set(v):
+		var n := normalize(v)
+		if n != appearance:
+			appearance = n
 			if is_node_ready():
 				_build_visual()
 var hold_clip := ""          # activity pose (sit / lie) overriding locomotion; "" = none
@@ -127,16 +226,29 @@ func _init():
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
-	for p in [".:position", ".:rotation", ".:mode", ".:speed", ".:throttle", ".:outfit", ".:hold_clip"]:
+	for p in [".:position", ".:rotation", ".:mode", ".:speed", ".:throttle", ".:appearance", ".:hold_clip"]:  # the look carries the outfit
 		cfg.add_property(p)
-		cfg.property_set_replication_mode(p, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE if p in [".:mode", ".:outfit"] else SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
+		cfg.property_set_replication_mode(p, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE if p in [".:mode", ".:outfit", ".:appearance"] else SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
 	sync.replication_config = cfg
 	add_child(sync)
 
 func _enter_tree():
 	set_multiplayer_authority(name.to_int())  # ponytail: client-authoritative movement (DESIGN.md)
 
+# The local rider takes its look from main's save (set_save brings the host's copy; hello sent ours).
+func _pull_look():
+	if not is_inside_tree() or not is_multiplayer_authority():
+		return
+	var m := get_parent().get_parent() if get_parent() else null
+	if m and m.get("save") is Dictionary:
+		var a := saved_look(m.save)
+		if a != appearance:
+			appearance = a
+
 func _ready():
+	if appearance.is_empty():
+		appearance = normalize({})
+	_pull_look()
 	_build_visual()
 	if is_multiplayer_authority() or multiplayer.is_server():
 		add_to_group("collide_focus")  # world streams tile colliders around these
@@ -165,8 +277,11 @@ func _build_visual():
 		_build_plane()
 		return
 	var rpath: String = RIDER % outfit if ResourceLoader.exists(RIDER % outfit) else RIDER_V1
-	if ResourceLoader.exists(rpath):
-		rider = load(rpath).instantiate()
+	var look: Node3D = wardrobe_rider(appearance) if not appearance.is_empty() else null
+	if look:
+		rpath = "res://assets/v2/rider/wardrobe"  # v2: the LOD1 below comes from the same contract
+	if look or ResourceLoader.exists(rpath):
+		rider = look if look else load(rpath).instantiate()
 		rider_anim = rider.find_children("*", "AnimationPlayer", true, false).front() if rider.find_children("*", "AnimationPlayer", true, false) else null
 		var sk := rider.find_children("*", "Skeleton3D", true, false)
 		rider_skel = sk.front() if sk else null
@@ -181,8 +296,9 @@ func _build_visual():
 	visual.add_child(rider)
 	rider_lod1 = null
 	var l1: String = RIDER % (outfit + "_lod1")
-	if rpath.contains("/v2/") and ResourceLoader.exists(l1):  # Codex ~7.8k-tri rider beyond 40 m
-		rider_lod1 = load(l1).instantiate()
+	var look1: Node3D = wardrobe_rider(appearance, true) if look else null
+	if look1 or (rpath.contains("/v2/") and ResourceLoader.exists(l1)):  # Codex ~7.8k-tri rider beyond 40 m
+		rider_lod1 = look1 if look1 else load(l1).instantiate()
 		rider_lod1.position = rider.position
 		visual.add_child(rider_lod1)
 		for m: MeshInstance3D in rider.find_children("*", "MeshInstance3D", true, false):
@@ -224,8 +340,9 @@ func _build_plane():
 	plane_skel = sk.front() if sk else null
 	visual.add_child(pl)
 	var seat: Node3D = pl.find_child("seat", true, false)
-	if seat and ResourceLoader.exists(RIDER % outfit):  # Codex: seat = pilot hip target; rider root 0.58 m below
-		var r: Node3D = load(RIDER % outfit).instantiate()
+	var pilot: Node3D = wardrobe_rider(appearance) if seat and not appearance.is_empty() else null
+	if seat and (pilot or ResourceLoader.exists(RIDER % outfit)):  # Codex: seat = pilot hip target; rider root 0.58 m below
+		var r: Node3D = pilot if pilot else load(RIDER % outfit).instantiate()
 		r.position = seat.position + Vector3.DOWN * 0.58
 		visual.add_child(r)
 		rider_anim = r.find_children("*", "AnimationPlayer", true, false).front()
