@@ -1,0 +1,917 @@
+[
+ {
+  "id": "usn_maple_young",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 6.1
+  },
+  "replaces": "red_maple_young",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "MapleTree_4"
+  ]
+ },
+ {
+  "id": "usn_maple_medium",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 10.9
+  },
+  "replaces": "red_maple_medium",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "MapleTree_1"
+  ]
+ },
+ {
+  "id": "usn_maple_mature",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 16.0
+  },
+  "replaces": "red_maple_mature",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "MapleTree_3"
+  ]
+ },
+ {
+  "id": "usn_oak_young",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 7.6
+  },
+  "replaces": "willow_oak_young",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "NormalTree_5"
+  ]
+ },
+ {
+  "id": "usn_oak_medium",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 13.6
+  },
+  "replaces": "willow_oak_medium",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "NormalTree_2"
+  ]
+ },
+ {
+  "id": "usn_oak_mature",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 20.0
+  },
+  "replaces": "willow_oak_mature",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "NormalTree_1"
+  ]
+ },
+ {
+  "id": "usn_pine_young",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 10.6
+  },
+  "replaces": "loblolly_pine_young",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "PineTree_4"
+  ]
+ },
+ {
+  "id": "usn_pine_medium",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 19.0
+  },
+  "replaces": "loblolly_pine_medium",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "PineTree_2"
+  ]
+ },
+ {
+  "id": "usn_birch_medium",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 10.0
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "BirchTree_3"
+  ]
+ },
+ {
+  "id": "usn_birch_mature",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 14.0
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "BirchTree_2"
+  ]
+ },
+ {
+  "id": "usn_bush",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 1.1
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "Bush"
+  ]
+ },
+ {
+  "id": "usn_bush_large",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 1.6
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "Bush_Large"
+  ]
+ },
+ {
+  "id": "usn_bush_flowers",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 1.6
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "Bush_Large_Flowers"
+  ]
+ },
+ {
+  "id": "usn_grass_large",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 0.55
+  },
+  "replaces": "grass_cluster_1",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "Grass_Large"
+  ]
+ },
+ {
+  "id": "usn_grass_small",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 0.4
+  },
+  "replaces": "grass_cluster_2",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "Grass_Small"
+  ]
+ },
+ {
+  "id": "usn_flowers_a",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 0.5
+  },
+  "replaces": "wildflowers_black_eyed_susan",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "Flower_3_Clump"
+  ]
+ },
+ {
+  "id": "usn_flowers_b",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_stylized_nature",
+  "src": "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend",
+  "target": {
+   "height": 0.6
+  },
+  "replaces": "wildflowers_coneflower",
+  "source_url": "https://quaternius.com/packs/ultimatestylizednature.html",
+  "licence": "CC0 1.0",
+  "objects": [
+   "Flower_4_Clump"
+  ]
+ },
+ {
+  "id": "un_common_medium",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_nature",
+  "src": "assets-src/external/quaternius_ultimate_nature/Blends/CommonTree_1.blend",
+  "target": {
+   "height": 13.6
+  },
+  "replaces": "willow_oak_medium",
+  "source_url": "https://quaternius.com/packs/ultimatenature.html",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "un_common_medium_fall",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_nature",
+  "src": "assets-src/external/quaternius_ultimate_nature/Blends/CommonTree_Autumn_1.blend",
+  "target": {
+   "height": 13.6
+  },
+  "replaces": "willow_oak_medium_fall",
+  "source_url": "https://quaternius.com/packs/ultimatenature.html",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "un_pine_medium",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_nature",
+  "src": "assets-src/external/quaternius_ultimate_nature/Blends/PineTree_2.blend",
+  "target": {
+   "height": 19.0
+  },
+  "replaces": "loblolly_pine_medium",
+  "source_url": "https://quaternius.com/packs/ultimatenature.html",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "un_willow_medium",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_nature",
+  "src": "assets-src/external/quaternius_ultimate_nature/Blends/Willow_1.blend",
+  "target": {
+   "height": 12.0
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/ultimatenature.html",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "un_birch_medium",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_nature",
+  "src": "assets-src/external/quaternius_ultimate_nature/Blends/BirchTree_1.blend",
+  "target": {
+   "height": 10.0
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/ultimatenature.html",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "un_bush",
+  "category": "foliage",
+  "pack": "quaternius_ultimate_nature",
+  "src": "assets-src/external/quaternius_ultimate_nature/Blends/Bush_1.blend",
+  "target": {
+   "height": 1.3
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/ultimatenature.html",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "kn_oak_medium",
+  "category": "foliage",
+  "pack": "kenney_nature-kit",
+  "src": "assets-src/external/kenney_nature-kit/Models/GLTF format/tree_oak.glb",
+  "target": {
+   "height": 13.6
+  },
+  "replaces": "willow_oak_medium",
+  "source_url": "https://kenney.nl/assets/nature-kit",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "kn_detailed_medium",
+  "category": "foliage",
+  "pack": "kenney_nature-kit",
+  "src": "assets-src/external/kenney_nature-kit/Models/GLTF format/tree_detailed.glb",
+  "target": {
+   "height": 10.9
+  },
+  "replaces": "red_maple_medium",
+  "source_url": "https://kenney.nl/assets/nature-kit",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "kn_pine_medium",
+  "category": "foliage",
+  "pack": "kenney_nature-kit",
+  "src": "assets-src/external/kenney_nature-kit/Models/GLTF format/tree_pineTallA_detailed.glb",
+  "target": {
+   "height": 19.0
+  },
+  "replaces": "loblolly_pine_medium",
+  "source_url": "https://kenney.nl/assets/nature-kit",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "uaa_deer",
+  "category": "wildlife",
+  "pack": "quaternius_ultimate_animated_animals",
+  "src": "assets-src/external/quaternius_ultimate_animated_animals/glTF/Deer.gltf",
+  "target": {
+   "height": 1.45
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+  "licence": "CC0 1.0",
+  "clips": {
+   "idle": "Idle",
+   "look": "Idle_2",
+   "graze": "Eating",
+   "walk": "Walk",
+   "run": "Gallop",
+   "jump": "Gallop_Jump",
+   "alert": "Idle_Headlow"
+  },
+  "kind": "white-tailed deer (doe)"
+ },
+ {
+  "id": "uaa_stag",
+  "category": "wildlife",
+  "pack": "quaternius_ultimate_animated_animals",
+  "src": "assets-src/external/quaternius_ultimate_animated_animals/glTF/Stag.gltf",
+  "target": {
+   "height": 1.9
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+  "licence": "CC0 1.0",
+  "clips": {
+   "idle": "Idle",
+   "look": "Idle_2",
+   "graze": "Eating",
+   "walk": "Walk",
+   "run": "Gallop",
+   "jump": "Gallop_Jump",
+   "alert": "Idle_Headlow"
+  },
+  "kind": "white-tailed deer (buck)"
+ },
+ {
+  "id": "uaa_fox",
+  "category": "wildlife",
+  "pack": "quaternius_ultimate_animated_animals",
+  "src": "assets-src/external/quaternius_ultimate_animated_animals/glTF/Fox.gltf",
+  "target": {
+   "height": 0.6
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+  "licence": "CC0 1.0",
+  "clips": {
+   "idle": "Idle",
+   "look": "Idle_2_HeadLow",
+   "graze": "Eating",
+   "walk": "Walk",
+   "run": "Gallop",
+   "jump": "Gallop_Jump"
+  },
+  "kind": "red fox"
+ },
+ {
+  "id": "uaa_husky",
+  "category": "wildlife",
+  "pack": "quaternius_ultimate_animated_animals",
+  "src": "assets-src/external/quaternius_ultimate_animated_animals/glTF/Husky.gltf",
+  "target": {
+   "height": 0.75
+  },
+  "replaces": "dog",
+  "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+  "licence": "CC0 1.0",
+  "clips": {
+   "walk": "Walk",
+   "trot": "Gallop",
+   "sit": "Idle_2_HeadLow",
+   "idle": "Idle",
+   "eat": "Eating"
+  },
+  "kind": "dog (husky)"
+ },
+ {
+  "id": "uaa_shiba",
+  "category": "wildlife",
+  "pack": "quaternius_ultimate_animated_animals",
+  "src": "assets-src/external/quaternius_ultimate_animated_animals/glTF/ShibaInu.gltf",
+  "target": {
+   "height": 0.6
+  },
+  "replaces": "dog",
+  "source_url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+  "licence": "CC0 1.0",
+  "clips": {
+   "walk": "Walk",
+   "trot": "Gallop",
+   "sit": "Idle_2_HeadLow",
+   "idle": "Idle",
+   "eat": "Eating"
+  },
+  "kind": "dog (shiba inu)"
+ },
+ {
+  "id": "pp_dog",
+  "category": "wildlife",
+  "pack": "polypizza_quaternius",
+  "src": "assets-src/external/polypizza_quaternius/Dog.glb",
+  "target": {
+   "height": 0.7
+  },
+  "replaces": "dog",
+  "source_url": "https://poly.pizza/m/2kUk0QqpCg",
+  "licence": "CC0 1.0",
+  "yaw": 180.0,
+  "clips": {
+   "walk": "Walk",
+   "trot": "Run",
+   "sit": "Idle",
+   "idle": "Idle",
+   "eat": "Idle_Eating"
+  },
+  "kind": "dog"
+ },
+ {
+  "id": "pp_raccoon",
+  "category": "wildlife",
+  "pack": "polypizza_quaternius",
+  "src": "assets-src/external/polypizza_quaternius/Raccoon.glb",
+  "target": {
+   "height": 0.45
+  },
+  "replaces": "",
+  "source_url": "https://poly.pizza/m/xMmx6VQP3r",
+  "licence": "CC0 1.0",
+  "clips": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "run": "Run",
+   "eat": "Idle_Eating"
+  },
+  "kind": "raccoon"
+ },
+ {
+  "id": "pp_bunny",
+  "category": "wildlife",
+  "pack": "polypizza_quaternius",
+  "src": "assets-src/external/polypizza_quaternius/Bunny.glb",
+  "target": {
+   "height": 0.45
+  },
+  "replaces": "swamp_rabbit (procedural)",
+  "source_url": "https://poly.pizza/m/irZjWFARyl",
+  "licence": "CC0 1.0",
+  "clips": {
+   "sit": "Idle",
+   "hop": "Jump",
+   "run": "Run",
+   "walk": "Walk"
+  },
+  "kind": "cartoon rabbit character",
+  "yaw": 0.0
+ },
+ {
+  "id": "pp_bird",
+  "category": "wildlife",
+  "pack": "polypizza_quaternius",
+  "src": "assets-src/external/polypizza_quaternius/Bird.glb",
+  "target": {
+   "length": 0.25
+  },
+  "replaces": "cardinal / blue_jay / mockingbird",
+  "source_url": "https://poly.pizza/m/gYYC0gYMnw",
+  "licence": "CC0 1.0",
+  "static": true,
+  "kind": "static bird (no rig)"
+ },
+ {
+  "id": "q_sedan",
+  "category": "vehicles",
+  "pack": "quaternius_cars",
+  "src": "assets-src/external/quaternius_cars/Blends/NormalCar1.blend",
+  "target": {
+   "width": 1.82
+  },
+  "replaces": "sedan",
+  "source_url": "https://quaternius.com/packs/cars.html",
+  "licence": "CC0 1.0",
+  "yaw": 180.0
+ },
+ {
+  "id": "q_compact",
+  "category": "vehicles",
+  "pack": "quaternius_cars",
+  "src": "assets-src/external/quaternius_cars/Blends/NormalCar2.blend",
+  "target": {
+   "width": 1.82
+  },
+  "replaces": "sedan",
+  "source_url": "https://quaternius.com/packs/cars.html",
+  "licence": "CC0 1.0",
+  "yaw": 180.0
+ },
+ {
+  "id": "q_suv",
+  "category": "vehicles",
+  "pack": "quaternius_cars",
+  "src": "assets-src/external/quaternius_cars/Blends/SUV.blend",
+  "target": {
+   "width": 1.82
+  },
+  "replaces": "small_suv",
+  "source_url": "https://quaternius.com/packs/cars.html",
+  "licence": "CC0 1.0",
+  "yaw": 180.0
+ },
+ {
+  "id": "q_taxi",
+  "category": "vehicles",
+  "pack": "quaternius_cars",
+  "src": "assets-src/external/quaternius_cars/Blends/Taxi.blend",
+  "target": {
+   "width": 1.82
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/cars.html",
+  "licence": "CC0 1.0",
+  "yaw": 180.0
+ },
+ {
+  "id": "q_bus",
+  "category": "vehicles",
+  "pack": "quaternius_public_transport",
+  "src": "assets-src/external/quaternius_public_transport/Blends/Bus.blend",
+  "target": {
+   "max": 12.2
+  },
+  "replaces": "greenlink_bus",
+  "source_url": "https://quaternius.com/packs/publictransport.html",
+  "licence": "CC0 1.0",
+  "yaw": 90.0
+ },
+ {
+  "id": "q_schoolbus",
+  "category": "vehicles",
+  "pack": "quaternius_public_transport",
+  "src": "assets-src/external/quaternius_public_transport/Blends/SchoolBus.blend",
+  "target": {
+   "max": 11.0
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/publictransport.html",
+  "licence": "CC0 1.0",
+  "yaw": 90.0
+ },
+ {
+  "id": "k_sedan",
+  "category": "vehicles",
+  "pack": "kenney_car-kit",
+  "src": "assets-src/external/kenney_car-kit/Models/GLB format/sedan.glb",
+  "target": {
+   "width": 1.82
+  },
+  "replaces": "sedan",
+  "source_url": "https://kenney.nl/assets/car-kit",
+  "licence": "CC0 1.0",
+  "yaw": 180.0
+ },
+ {
+  "id": "k_suv",
+  "category": "vehicles",
+  "pack": "kenney_car-kit",
+  "src": "assets-src/external/kenney_car-kit/Models/GLB format/suv.glb",
+  "target": {
+   "width": 1.82
+  },
+  "replaces": "small_suv",
+  "source_url": "https://kenney.nl/assets/car-kit",
+  "licence": "CC0 1.0",
+  "yaw": 180.0
+ },
+ {
+  "id": "k_van",
+  "category": "vehicles",
+  "pack": "kenney_car-kit",
+  "src": "assets-src/external/kenney_car-kit/Models/GLB format/van.glb",
+  "target": {
+   "width": 1.82
+  },
+  "replaces": "delivery_van",
+  "source_url": "https://kenney.nl/assets/car-kit",
+  "licence": "CC0 1.0",
+  "yaw": 180.0
+ },
+ {
+  "id": "k_pickup",
+  "category": "vehicles",
+  "pack": "kenney_car-kit",
+  "src": "assets-src/external/kenney_car-kit/Models/GLB format/truck.glb",
+  "target": {
+   "width": 1.82
+  },
+  "replaces": "pickup",
+  "source_url": "https://kenney.nl/assets/car-kit",
+  "licence": "CC0 1.0",
+  "yaw": 180.0
+ },
+ {
+  "id": "k_delivery",
+  "category": "vehicles",
+  "pack": "kenney_car-kit",
+  "src": "assets-src/external/kenney_car-kit/Models/GLB format/delivery.glb",
+  "target": {
+   "width": 1.82
+  },
+  "replaces": "delivery_van",
+  "source_url": "https://kenney.nl/assets/car-kit",
+  "licence": "CC0 1.0",
+  "yaw": 180.0
+ },
+ {
+  "id": "kk_sedan",
+  "category": "vehicles",
+  "pack": "kaykit_city_builder_bits",
+  "src": "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/car_sedan.gltf",
+  "target": {
+   "width": 1.82
+  },
+  "replaces": "sedan",
+  "source_url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+  "licence": "CC0 1.0",
+  "yaw": 180.0
+ },
+ {
+  "id": "kk_wagon",
+  "category": "vehicles",
+  "pack": "kaykit_city_builder_bits",
+  "src": "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/car_stationwagon.gltf",
+  "target": {
+   "width": 1.82
+  },
+  "replaces": "small_suv",
+  "source_url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+  "licence": "CC0 1.0",
+  "yaw": 180.0
+ },
+ {
+  "id": "kk_bench",
+  "category": "props",
+  "pack": "kaykit_city_builder_bits",
+  "src": "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/bench.gltf",
+  "target": {
+   "max": 1.8
+  },
+  "replaces": "bench",
+  "source_url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "kk_hydrant",
+  "category": "props",
+  "pack": "kaykit_city_builder_bits",
+  "src": "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/firehydrant.gltf",
+  "target": {
+   "height": 0.8
+  },
+  "replaces": "",
+  "source_url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "kk_dumpster",
+  "category": "props",
+  "pack": "kaykit_city_builder_bits",
+  "src": "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/dumpster.gltf",
+  "target": {
+   "max": 1.9
+  },
+  "replaces": "",
+  "source_url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "kk_streetlight",
+  "category": "props",
+  "pack": "kaykit_city_builder_bits",
+  "src": "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/streetlight.gltf",
+  "target": {
+   "height": 7.0
+  },
+  "replaces": "lamp_post_cobra",
+  "source_url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "kk_traffic_light",
+  "category": "props",
+  "pack": "kaykit_city_builder_bits",
+  "src": "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/trafficlight_A.gltf",
+  "target": {
+   "height": 5.5
+  },
+  "replaces": "",
+  "source_url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "q_stop_sign",
+  "category": "props",
+  "pack": "quaternius_modular_streets",
+  "src": "assets-src/external/quaternius_modular_streets/Blends/Sign_Stop.blend",
+  "target": {
+   "height": 2.4
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/modularstreets.html",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "q_streetlight",
+  "category": "props",
+  "pack": "quaternius_modular_streets",
+  "src": "assets-src/external/quaternius_modular_streets/Blends/Streetlight_Single.blend",
+  "target": {
+   "height": 7.0
+  },
+  "replaces": "lamp_post_cobra",
+  "source_url": "https://quaternius.com/packs/modularstreets.html",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "q_traffic_light",
+  "category": "props",
+  "pack": "quaternius_modular_streets",
+  "src": "assets-src/external/quaternius_modular_streets/Blends/TrafficLight.blend",
+  "target": {
+   "height": 4.5
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/modularstreets.html",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "qt_cone",
+  "category": "props",
+  "pack": "quaternius_public_transport",
+  "src": "assets-src/external/quaternius_public_transport/Blends/TrafficCone.blend",
+  "target": {
+   "height": 0.7
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/publictransport.html",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "qt_traffic_light",
+  "category": "props",
+  "pack": "quaternius_public_transport",
+  "src": "assets-src/external/quaternius_public_transport/Blends/TrafficLight.blend",
+  "target": {
+   "height": 4.5
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/publictransport.html",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "qt_sign",
+  "category": "props",
+  "pack": "quaternius_public_transport",
+  "src": "assets-src/external/quaternius_public_transport/Blends/TrafficSign1.blend",
+  "target": {
+   "height": 2.4
+  },
+  "replaces": "",
+  "source_url": "https://quaternius.com/packs/publictransport.html",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "k_cone",
+  "category": "props",
+  "pack": "kenney_city-kit-roads",
+  "src": "assets-src/external/kenney_city-kit-roads/Models/GLB format/construction-cone.glb",
+  "target": {
+   "height": 0.7
+  },
+  "replaces": "",
+  "source_url": "https://kenney.nl/assets/city-kit-roads",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "k_stop_sign",
+  "category": "props",
+  "pack": "kenney_city-kit-roads",
+  "src": "assets-src/external/kenney_city-kit-roads/Models/GLB format/road-sign-stop.glb",
+  "target": {
+   "height": 2.4
+  },
+  "replaces": "",
+  "source_url": "https://kenney.nl/assets/city-kit-roads",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "k_traffic_light",
+  "category": "props",
+  "pack": "kenney_city-kit-roads",
+  "src": "assets-src/external/kenney_city-kit-roads/Models/GLB format/traffic-light.glb",
+  "target": {
+   "height": 4.5
+  },
+  "replaces": "",
+  "source_url": "https://kenney.nl/assets/city-kit-roads",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "k_streetlight",
+  "category": "props",
+  "pack": "kenney_city-kit-roads",
+  "src": "assets-src/external/kenney_city-kit-roads/Models/GLB format/light-square.glb",
+  "target": {
+   "height": 7.0
+  },
+  "replaces": "lamp_post_cobra",
+  "source_url": "https://kenney.nl/assets/city-kit-roads",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "k_dumpster",
+  "category": "props",
+  "pack": "kenney_city-kit-roads",
+  "src": "assets-src/external/kenney_city-kit-roads/Models/GLB format/dumpster.glb",
+  "target": {
+   "max": 1.9
+  },
+  "replaces": "",
+  "source_url": "https://kenney.nl/assets/city-kit-roads",
+  "licence": "CC0 1.0"
+ },
+ {
+  "id": "ks_planter",
+  "category": "props",
+  "pack": "kenney_city-kit-suburban_20",
+  "src": "assets-src/external/kenney_city-kit-suburban_20/Models/GLB format/planter.glb",
+  "target": {
+   "max": 1.2
+  },
+  "replaces": "sidewalk_planter",
+  "source_url": "https://kenney.nl/assets/city-kit-suburban",
+  "licence": "CC0 1.0"
+ }
+]

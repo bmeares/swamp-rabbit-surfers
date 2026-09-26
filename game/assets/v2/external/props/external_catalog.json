@@ -1,0 +1,841 @@
+{
+ "schema_version": 1,
+ "units": "metres",
+ "up": "+Y",
+ "front": "-Z",
+ "origin": "ground centre",
+ "note": "CC0 external packs converted by tools/external/convert.py; evaluation in docs/CHECKPOINT-external.md",
+ "modules": [
+  {
+   "name": "k_cone",
+   "path": "game/assets/v2/external/props/k_cone.glb",
+   "sha256": "7fc43d7c21f20c90c542aa37e5f202ae570912d5086088fe3ccff613b8258aa0",
+   "triangles": 66,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/k_cone_albedo.png",
+     "sha256": "b194ac2c8889bca1ac703d2aaaed00ddd183fb7eb33ce50b4dddc3c9d57b314c",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/k_cone_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/k_cone_orm.png",
+     "sha256": "85ac7083f0e4456a2425d7dc6cb2512de1fb08097cffc5f85657fb6d4d3f269b",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kenney_city-kit-roads",
+   "source": {
+    "pack": "City Kit (Roads)",
+    "url": "https://kenney.nl/assets/city-kit-roads",
+    "file": "assets-src/external/kenney_city-kit-roads/Models/GLB format/construction-cone.glb"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     0.56,
+     0.7,
+     0.56
+    ],
+    "kind": ""
+   }
+  },
+  {
+   "name": "k_dumpster",
+   "path": "game/assets/v2/external/props/k_dumpster.glb",
+   "sha256": "573a27c1546da2ccb369fcf63b38a2cf22651ccfff3cfa5cf0363aa099aaea4e",
+   "triangles": 234,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/k_dumpster_albedo.png",
+     "sha256": "fdd62e7d2bd31c1254d8593a5ac1ecd8eb577cdc9e78c6fedebdd9cdb6fd0585",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/k_dumpster_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/k_dumpster_orm.png",
+     "sha256": "ca104b99e6f6d9a1a7efe8f026d2e56488917960f50efed4ab05629c798c566a",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kenney_city-kit-roads",
+   "source": {
+    "pack": "City Kit (Roads)",
+    "url": "https://kenney.nl/assets/city-kit-roads",
+    "file": "assets-src/external/kenney_city-kit-roads/Models/GLB format/dumpster.glb"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     1.412,
+     1.076,
+     1.9
+    ],
+    "kind": ""
+   }
+  },
+  {
+   "name": "k_stop_sign",
+   "path": "game/assets/v2/external/props/k_stop_sign.glb",
+   "sha256": "b7a30d13f8d82ac5d9421e21bf644c2faf2712963765f4cc2f9ae7ddd1a94c64",
+   "triangles": 104,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/k_stop_sign_albedo.png",
+     "sha256": "4c98af9838d9ecdd7afda2183055c74efd6611151e9f9ab89d6a70dcca0ab81e",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/k_stop_sign_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/k_stop_sign_orm.png",
+     "sha256": "fb9f0571b84322538d947c78982861be301bedfa9a6ab3ad64a2d9a942ef13ab",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kenney_city-kit-roads",
+   "source": {
+    "pack": "City Kit (Roads)",
+    "url": "https://kenney.nl/assets/city-kit-roads",
+    "file": "assets-src/external/kenney_city-kit-roads/Models/GLB format/road-sign-stop.glb"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     0.376,
+     2.4,
+     0.671
+    ],
+    "kind": ""
+   }
+  },
+  {
+   "name": "k_streetlight",
+   "path": "game/assets/v2/external/props/k_streetlight.glb",
+   "sha256": "457c7390a3432c910399a46f92b40558dd28dc6f3039913d676ff6be8e9583ea",
+   "triangles": 60,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/k_streetlight_albedo.png",
+     "sha256": "9f3e608d83e602f4dc66b54124be30315804b1984ee6185ebf08055ec9547ef1",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/k_streetlight_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/k_streetlight_orm.png",
+     "sha256": "c4e574454eb0ae9646f110c1a6e0ea316d297d239371ffddb0707525003e2670",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kenney_city-kit-roads",
+   "source": {
+    "pack": "City Kit (Roads)",
+    "url": "https://kenney.nl/assets/city-kit-roads",
+    "file": "assets-src/external/kenney_city-kit-roads/Models/GLB format/light-square.glb"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "lamp_post_cobra",
+   "metadata": {
+    "size_m": [
+     0.583,
+     7.0,
+     2.771
+    ],
+    "kind": ""
+   }
+  },
+  {
+   "name": "k_traffic_light",
+   "path": "game/assets/v2/external/props/k_traffic_light.glb",
+   "sha256": "9470975e108fd0e3db621bc272f162d3b8d2031494320b0cb83eddedf2631b1e",
+   "triangles": 212,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/k_traffic_light_albedo.png",
+     "sha256": "e658d2ef1a7b9f2be679f3aae87418c68540739a6fb8295d8ea3395bc49c4bf7",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/k_traffic_light_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/k_traffic_light_orm.png",
+     "sha256": "00fb1fbd213b9594f147ac16dc54b7e34e45a148368f7d38f7c384e79c805b52",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kenney_city-kit-roads",
+   "source": {
+    "pack": "City Kit (Roads)",
+    "url": "https://kenney.nl/assets/city-kit-roads",
+    "file": "assets-src/external/kenney_city-kit-roads/Models/GLB format/traffic-light.glb"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     1.028,
+     4.5,
+     0.786
+    ],
+    "kind": ""
+   }
+  },
+  {
+   "name": "kk_bench",
+   "path": "game/assets/v2/external/props/kk_bench.glb",
+   "sha256": "360c0aee77d1209c0f6a98173a55eb20a5a016787ca6a3111e53e284a9841aa9",
+   "triangles": 44,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/kk_bench_albedo.png",
+     "sha256": "85537cb95dc8b6258fdeba64850a535286a7b5386bc9377e5974e63fa1c1e54e",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/kk_bench_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/kk_bench_orm.png",
+     "sha256": "612d9e2fc3a7cdc41e0135f14740e219c2588884aec0ec3f8af712cfcccff28c",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kaykit_city_builder_bits",
+   "source": {
+    "pack": "KayKit City Builder Bits 1.0",
+    "url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "file": "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/bench.gltf"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "bench",
+   "metadata": {
+    "size_m": [
+     1.8,
+     0.45,
+     0.675
+    ],
+    "kind": ""
+   }
+  },
+  {
+   "name": "kk_dumpster",
+   "path": "game/assets/v2/external/props/kk_dumpster.glb",
+   "sha256": "a3d9e16e60d0058d4cc1eba68d4eaa205a9625325866f7634fc2b8be4035a326",
+   "triangles": 126,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/kk_dumpster_albedo.png",
+     "sha256": "30349cb943e72698a886dcf0578a180cc0bea9fb85fd13f263ec9a64bb7e364d",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/kk_dumpster_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/kk_dumpster_orm.png",
+     "sha256": "16845c6f6f132b602cddb6b983750411065a39b745a1d0d929f6e519d8b1c863",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kaykit_city_builder_bits",
+   "source": {
+    "pack": "KayKit City Builder Bits 1.0",
+    "url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "file": "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/dumpster.gltf"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     1.9,
+     1.065,
+     1.184
+    ],
+    "kind": ""
+   }
+  },
+  {
+   "name": "kk_hydrant",
+   "path": "game/assets/v2/external/props/kk_hydrant.glb",
+   "sha256": "fa9d5b365e3dcd66785b564867bf7c874fba59b2dce6af66cc363fcc743438d1",
+   "triangles": 180,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/kk_hydrant_albedo.png",
+     "sha256": "29545674949d1fc980d13a4d98af0a41320ade749e141db7cdc1345cc580a686",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/kk_hydrant_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/kk_hydrant_orm.png",
+     "sha256": "739575f47ee563c55929312a5fe1997c1fb666f9fa144ffc39bfc534a8dca1ca",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kaykit_city_builder_bits",
+   "source": {
+    "pack": "KayKit City Builder Bits 1.0",
+    "url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "file": "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/firehydrant.gltf"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     0.483,
+     0.8,
+     0.468
+    ],
+    "kind": ""
+   }
+  },
+  {
+   "name": "kk_streetlight",
+   "path": "game/assets/v2/external/props/kk_streetlight.glb",
+   "sha256": "4e12891d7daac16aea72fa9f63430a212571aef4ef71e52ecedce7eff9ad9882",
+   "triangles": 176,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/kk_streetlight_albedo.png",
+     "sha256": "d7ee1be86633617e6c18fb8484e3e41d5573a724e75e35f65706e22c86574a47",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/kk_streetlight_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/kk_streetlight_orm.png",
+     "sha256": "16845c6f6f132b602cddb6b983750411065a39b745a1d0d929f6e519d8b1c863",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kaykit_city_builder_bits",
+   "source": {
+    "pack": "KayKit City Builder Bits 1.0",
+    "url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "file": "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/streetlight.gltf"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "lamp_post_cobra",
+   "metadata": {
+    "size_m": [
+     1.964,
+     7.0,
+     0.503
+    ],
+    "kind": ""
+   }
+  },
+  {
+   "name": "kk_traffic_light",
+   "path": "game/assets/v2/external/props/kk_traffic_light.glb",
+   "sha256": "744e642ded27b1c6b71f9c5bdb22b24541c8a7820ff8d809ffdeffe007ea9cbe",
+   "triangles": 508,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/kk_traffic_light_albedo.png",
+     "sha256": "bf090a974345bac8058c3ab291c497883d39c4aa8bdf07be33a2afbfbfd5f694",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/kk_traffic_light_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/kk_traffic_light_orm.png",
+     "sha256": "2244339cc5a4147d48af14a3c2d0994f33db95c19193ddfa4952bf5df9ce0340",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kaykit_city_builder_bits",
+   "source": {
+    "pack": "KayKit City Builder Bits 1.0",
+    "url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "file": "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/trafficlight_A.gltf"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     1.315,
+     5.5,
+     1.135
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/props/kk_traffic_light_lod1.glb",
+    "sha256": "a47a399cc8d78ce273e2c5923cb542e141c2934e9e8fa1c80ded9d770c7c19d8",
+    "triangles": 163
+   }
+  },
+  {
+   "name": "ks_planter",
+   "path": "game/assets/v2/external/props/ks_planter.glb",
+   "sha256": "ce12a1e501697d55f90d7e48e09bbd3508e988b293f92af12ee3729c457249d4",
+   "triangles": 204,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/ks_planter_albedo.png",
+     "sha256": "1b3e191c09a22b98a26ef455ed065fb6bf9fb449b6651362013e1b23da937f4f",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/ks_planter_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/ks_planter_orm.png",
+     "sha256": "a073c26d2a6505cfec4e50d9eb5abef0a457e1d8ba40b132ec44cb6df7851ae1",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kenney_city-kit-suburban_20",
+   "source": {
+    "pack": "City Kit (Suburban) 2.0",
+    "url": "https://kenney.nl/assets/city-kit-suburban",
+    "file": "assets-src/external/kenney_city-kit-suburban_20/Models/GLB format/planter.glb"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "sidewalk_planter",
+   "metadata": {
+    "size_m": [
+     1.2,
+     0.531,
+     0.9
+    ],
+    "kind": ""
+   }
+  },
+  {
+   "name": "q_stop_sign",
+   "path": "game/assets/v2/external/props/q_stop_sign.glb",
+   "sha256": "9aba8c8eea6ca4d44a3e24f3793bb0f1d6e387150eaddc2eecd9a37160f13d43",
+   "triangles": 300,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/q_stop_sign_albedo.png",
+     "sha256": "09c9026002ce4bc5355030c4552544e413fa579bb21c743d17bba859429a4e76",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/q_stop_sign_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/q_stop_sign_orm.png",
+     "sha256": "cf015959ddd7c76490746d7b549d6eddb0fa44aef0f0b7db14a2ce4a4f0d80c9",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_modular_streets",
+   "source": {
+    "pack": "Modular Streets (Street Pack)",
+    "url": "https://quaternius.com/packs/modularstreets.html",
+    "file": "assets-src/external/quaternius_modular_streets/Blends/Sign_Stop.blend"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     0.104,
+     2.4,
+     0.618
+    ],
+    "kind": ""
+   }
+  },
+  {
+   "name": "q_streetlight",
+   "path": "game/assets/v2/external/props/q_streetlight.glb",
+   "sha256": "ff586f5963e7295bcff7ea5f85a8ef8d92f9664f03ac2d9187af66999f3cfafc",
+   "triangles": 1028,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/q_streetlight_albedo.png",
+     "sha256": "2c87a08d2d6dfb400a705395d7e43e97680164689078ddb70d69f7eb0efc317f",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/q_streetlight_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/q_streetlight_orm.png",
+     "sha256": "cf015959ddd7c76490746d7b549d6eddb0fa44aef0f0b7db14a2ce4a4f0d80c9",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_modular_streets",
+   "source": {
+    "pack": "Modular Streets (Street Pack)",
+    "url": "https://quaternius.com/packs/modularstreets.html",
+    "file": "assets-src/external/quaternius_modular_streets/Blends/Streetlight_Single.blend"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "lamp_post_cobra",
+   "metadata": {
+    "size_m": [
+     0.846,
+     7.0,
+     0.846
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/props/q_streetlight_lod1.glb",
+    "sha256": "4b75fa2523fb4c6930ac0212a05e2946fde0459f24b31c6c7303d7a448d16d1d",
+    "triangles": 330
+   }
+  },
+  {
+   "name": "q_traffic_light",
+   "path": "game/assets/v2/external/props/q_traffic_light.glb",
+   "sha256": "a74190d10ae97404d02fae455da1e12e9f09908d0ae3a6bfe3bb0deeb963d959",
+   "triangles": 352,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/q_traffic_light_albedo.png",
+     "sha256": "076c5d44892ea61bea83ffc6e0c7bc501ca3cc20a81f678891f1f7fc8eab9d9c",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/q_traffic_light_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/q_traffic_light_orm.png",
+     "sha256": "a650b965eb2f288ed0cd1e9d0e5e961f7638b66ae792ef5ec3d020ca5a89bd41",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_modular_streets",
+   "source": {
+    "pack": "Modular Streets (Street Pack)",
+    "url": "https://quaternius.com/packs/modularstreets.html",
+    "file": "assets-src/external/quaternius_modular_streets/Blends/TrafficLight.blend"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     0.635,
+     4.5,
+     0.463
+    ],
+    "kind": ""
+   }
+  },
+  {
+   "name": "qt_cone",
+   "path": "game/assets/v2/external/props/qt_cone.glb",
+   "sha256": "101b1590a9867c8af9534ef9ea74a872a4f077fb642d9890705b62107c1ec195",
+   "triangles": 140,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/qt_cone_albedo.png",
+     "sha256": "4f0d2ca78c6d9ae0f507dc3c10de040b0efb41d4ab5565bec61f2735a9ee0442",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/qt_cone_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/qt_cone_orm.png",
+     "sha256": "c14c6429b4713bdc2af0396d441b610f1ab762601706a6ff9090333f5342929c",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_public_transport",
+   "source": {
+    "pack": "Public Transport",
+    "url": "https://quaternius.com/packs/publictransport.html",
+    "file": "assets-src/external/quaternius_public_transport/Blends/TrafficCone.blend"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     0.554,
+     0.7,
+     0.554
+    ],
+    "kind": ""
+   }
+  },
+  {
+   "name": "qt_sign",
+   "path": "game/assets/v2/external/props/qt_sign.glb",
+   "sha256": "1a77b106ef8216e47344220011c1e1fc4d9b64641aa322371fbf464d83d9834a",
+   "triangles": 104,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/qt_sign_albedo.png",
+     "sha256": "2cd39f78064fd85d5633f801c7f08546f380ba78826776073b799781b3d31ad5",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/qt_sign_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/qt_sign_orm.png",
+     "sha256": "c14c6429b4713bdc2af0396d441b610f1ab762601706a6ff9090333f5342929c",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_public_transport",
+   "source": {
+    "pack": "Public Transport",
+    "url": "https://quaternius.com/packs/publictransport.html",
+    "file": "assets-src/external/quaternius_public_transport/Blends/TrafficSign1.blend"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     0.168,
+     2.4,
+     0.737
+    ],
+    "kind": ""
+   }
+  },
+  {
+   "name": "qt_traffic_light",
+   "path": "game/assets/v2/external/props/qt_traffic_light.glb",
+   "sha256": "6b062ce794001042765049d627892f69e56685eb826bac172ae8b4a7556fb6cf",
+   "triangles": 842,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/props/qt_traffic_light_albedo.png",
+     "sha256": "2a78ef0c8fb07a935996b40cc7ffb9d68a502f2c9f45afbb956dd5e184a11611",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/props/qt_traffic_light_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/props/qt_traffic_light_orm.png",
+     "sha256": "6356214aaeab89504dd0fa2f9c119b0c8dc6ea2126461c0916e89340d09987e5",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_public_transport",
+   "source": {
+    "pack": "Public Transport",
+    "url": "https://quaternius.com/packs/publictransport.html",
+    "file": "assets-src/external/quaternius_public_transport/Blends/TrafficLight.blend"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     0.5,
+     4.5,
+     0.35
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/props/qt_traffic_light_lod1.glb",
+    "sha256": "cec183ca2600d233b5325a1b6951268ee4d5ec4d608f9127c4a8c5ad5f0fb93a",
+    "triangles": 270
+   }
+  }
+ ]
+}

@@ -1,0 +1,1376 @@
+{
+ "schema_version": 1,
+ "units": "metres",
+ "up": "+Y",
+ "front": "-Z",
+ "origin": "ground centre",
+ "note": "CC0 external packs converted by tools/external/convert.py; evaluation in docs/CHECKPOINT-external.md",
+ "modules": [
+  {
+   "name": "k_delivery",
+   "path": "game/assets/v2/external/vehicles/k_delivery.glb",
+   "sha256": "90645c8b130cb03efa7c7ab5816b66b96a72cfdafd78962bfd78e9680f9bda9e",
+   "triangles": 2476,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/vehicles/k_delivery_albedo.png",
+     "sha256": "bdf2a7d7aef8c114a0e391d641b8e60a0bbc2109bfcb6ae5f84dd2d4691c56c6",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/vehicles/k_delivery_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/vehicles/k_delivery_orm.png",
+     "sha256": "dd984838088bbf4e7d4506095fa15705c1d5add706a285be9e6ef8ca645576ab",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "emissive": {
+     "file": "game/assets/v2/external/vehicles/k_delivery_emissive.png",
+     "sha256": "55855b58670e49af455244ec3427150a8ae201d45311a0a26bf06504723c52a8",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "paint_mask": {
+     "file": "game/assets/v2/external/vehicles/k_delivery_paint_mask.png",
+     "sha256": "919cdba6133f742b3ed3653958235a6311fdd94628869fc435fa630200d21798",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kenney_car-kit",
+   "source": {
+    "pack": "Car Kit",
+    "url": "https://kenney.nl/assets/car-kit",
+    "file": "assets-src/external/kenney_car-kit/Models/GLB format/delivery.glb"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "delivery_van",
+   "metadata": {
+    "rig": "car_rig: chassis; wheel_front_L/R, wheel_rear_L/R (skinned, rigid)",
+    "wheel_axes": "Wheel bones local Y = +X (axle), spin -distance/radius about local Y (traffic.gd)",
+    "wheel_radius_m": 0.364,
+    "wheel_centres_m": {
+     "front_R": [
+      0.546,
+      0.364,
+      -1.256
+     ],
+     "front_L": [
+      -0.546,
+      0.364,
+      -1.256
+     ],
+     "rear_R": [
+      0.546,
+      0.364,
+      0.71
+     ],
+     "rear_L": [
+      -0.546,
+      0.364,
+      0.71
+     ]
+    },
+    "paint_default_srgb": [
+     76,
+     172,
+     121
+    ],
+    "paint_mask": "k_delivery_paint_mask.png",
+    "emissive": "",
+    "size_m": [
+     1.82,
+     2.002,
+     3.943
+    ],
+    "paint_source": [
+     0.32,
+     0.7,
+     0.48
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/vehicles/k_delivery_lod1.glb",
+    "sha256": "4f47df5b2954a5f26be9b6232ddbdd33f514f05a459a973ce4cb2546e22c8b85",
+    "triangles": 1200
+   }
+  },
+  {
+   "name": "k_pickup",
+   "path": "game/assets/v2/external/vehicles/k_pickup.glb",
+   "sha256": "06b2a8986d4b9d830c2f50504d20749d53c85f022b07fba2a24e99a1b899a24d",
+   "triangles": 2082,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/vehicles/k_pickup_albedo.png",
+     "sha256": "0b311e1206cbbf6f0ac2b789ceec710558bd48bd4dc07a0b3bb1722686eb6d16",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/vehicles/k_pickup_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/vehicles/k_pickup_orm.png",
+     "sha256": "d15f14880c27e2a3cd2ab9ab158a9668201972d5461abe6f170be04243e67dcd",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "emissive": {
+     "file": "game/assets/v2/external/vehicles/k_pickup_emissive.png",
+     "sha256": "55855b58670e49af455244ec3427150a8ae201d45311a0a26bf06504723c52a8",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "paint_mask": {
+     "file": "game/assets/v2/external/vehicles/k_pickup_paint_mask.png",
+     "sha256": "3c71664aa1b1358452ad2e6f35979ff526194043f5d1cfb5ed1d720b5f37780e",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kenney_car-kit",
+   "source": {
+    "pack": "Car Kit",
+    "url": "https://kenney.nl/assets/car-kit",
+    "file": "assets-src/external/kenney_car-kit/Models/GLB format/truck.glb"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "pickup",
+   "metadata": {
+    "rig": "car_rig: chassis; wheel_front_L/R, wheel_rear_L/R (skinned, rigid)",
+    "wheel_axes": "Wheel bones local Y = +X (axle), spin -distance/radius about local Y (traffic.gd)",
+    "wheel_radius_m": 0.364,
+    "wheel_centres_m": {
+     "front_R": [
+      0.516,
+      0.364,
+      -1.074
+     ],
+     "front_L": [
+      -0.516,
+      0.364,
+      -1.074
+     ],
+     "rear_R": [
+      0.516,
+      0.364,
+      0.892
+     ],
+     "rear_L": [
+      -0.516,
+      0.364,
+      0.892
+     ]
+    },
+    "paint_default_srgb": [
+     55,
+     150,
+     110
+    ],
+    "paint_mask": "k_pickup_paint_mask.png",
+    "emissive": "",
+    "size_m": [
+     1.82,
+     1.577,
+     3.579
+    ],
+    "paint_source": [
+     0.22,
+     0.59,
+     0.43
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/vehicles/k_pickup_lod1.glb",
+    "sha256": "3fe7788afa4fb112f4955a03bc0c7019956afac397d35695c7e1f75e0f96d54b",
+    "triangles": 1009
+   }
+  },
+  {
+   "name": "k_sedan",
+   "path": "game/assets/v2/external/vehicles/k_sedan.glb",
+   "sha256": "2e4ff567e6aa8b13d33bd87ac9b420117dfee5d0acdf36cbcf35dfe86ce0a0a7",
+   "triangles": 2032,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/vehicles/k_sedan_albedo.png",
+     "sha256": "084ca1c03255b84a15e602e4a217d3b7479708bffcda4f07bb712cf13f173bd7",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/vehicles/k_sedan_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/vehicles/k_sedan_orm.png",
+     "sha256": "3bbf7d9b0caae0133d5d39f72b63365c625bbc1619e905b6495cf1ce63c074a4",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "emissive": {
+     "file": "game/assets/v2/external/vehicles/k_sedan_emissive.png",
+     "sha256": "55855b58670e49af455244ec3427150a8ae201d45311a0a26bf06504723c52a8",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "paint_mask": {
+     "file": "game/assets/v2/external/vehicles/k_sedan_paint_mask.png",
+     "sha256": "aedebc6b0414bb2cd897ad86ba5bbda95e7b51665604f12cb36ab57417461e6b",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kenney_car-kit",
+   "source": {
+    "pack": "Car Kit",
+    "url": "https://kenney.nl/assets/car-kit",
+    "file": "assets-src/external/kenney_car-kit/Models/GLB format/sedan.glb"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "sedan",
+   "metadata": {
+    "rig": "car_rig: chassis; wheel_front_L/R, wheel_rear_L/R (skinned, rigid)",
+    "wheel_axes": "Wheel bones local Y = +X (axle), spin -distance/radius about local Y (traffic.gd)",
+    "wheel_radius_m": 0.364,
+    "wheel_centres_m": {
+     "front_R": [
+      0.516,
+      0.364,
+      -0.831
+     ],
+     "rear_L": [
+      -0.516,
+      0.364,
+      0.77
+     ],
+     "rear_R": [
+      0.516,
+      0.364,
+      0.77
+     ],
+     "front_L": [
+      -0.516,
+      0.364,
+      -0.831
+     ]
+    },
+    "paint_default_srgb": [
+     209,
+     87,
+     64
+    ],
+    "paint_mask": "k_sedan_paint_mask.png",
+    "emissive": "",
+    "size_m": [
+     1.82,
+     1.577,
+     3.094
+    ],
+    "paint_source": [
+     0.82,
+     0.34,
+     0.25
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/vehicles/k_sedan_lod1.glb",
+    "sha256": "62deed33c736d2b1dd74d0713d6697b52f705c88392f5f97403c7ee86863fb29",
+    "triangles": 985
+   }
+  },
+  {
+   "name": "k_suv",
+   "path": "game/assets/v2/external/vehicles/k_suv.glb",
+   "sha256": "97d760d40886b3e52efe4c1c4cb2bd375bc459dab0462f40a96dba34e2076512",
+   "triangles": 2474,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/vehicles/k_suv_albedo.png",
+     "sha256": "3e4ffc1f6a6ba378f0b99ad39631e3367801fb4286b5a67377a7930ad0a02488",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/vehicles/k_suv_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/vehicles/k_suv_orm.png",
+     "sha256": "c783dfcd9c13739d2af2d3fbfb020c2b02657cc0cc10427f2a4ba7ad594ffa24",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "emissive": {
+     "file": "game/assets/v2/external/vehicles/k_suv_emissive.png",
+     "sha256": "55855b58670e49af455244ec3427150a8ae201d45311a0a26bf06504723c52a8",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "paint_mask": {
+     "file": "game/assets/v2/external/vehicles/k_suv_paint_mask.png",
+     "sha256": "ddb8efb5c1c496edda98a143cc684cb8a3da9c3d788573bcdc9074476d7351e7",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kenney_car-kit",
+   "source": {
+    "pack": "Car Kit",
+    "url": "https://kenney.nl/assets/car-kit",
+    "file": "assets-src/external/kenney_car-kit/Models/GLB format/suv.glb"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "small_suv",
+   "metadata": {
+    "rig": "car_rig: chassis; wheel_front_L/R, wheel_rear_L/R (skinned, rigid)",
+    "wheel_axes": "Wheel bones local Y = +X (axle), spin -distance/radius about local Y (traffic.gd)",
+    "wheel_radius_m": 0.485,
+    "wheel_centres_m": {
+     "rear_R": [
+      0.364,
+      0.607,
+      0.977
+     ],
+     "rear_L": [
+      -0.209,
+      0.607,
+      0.977
+     ],
+     "front_L": [
+      -0.516,
+      0.364,
+      -0.922
+     ],
+     "front_R": [
+      0.516,
+      0.364,
+      -0.922
+     ]
+    },
+    "paint_default_srgb": [
+     58,
+     154,
+     111
+    ],
+    "paint_mask": "k_suv_paint_mask.png",
+    "emissive": "",
+    "size_m": [
+     1.82,
+     1.577,
+     3.276
+    ],
+    "paint_source": [
+     0.24,
+     0.61,
+     0.44
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/vehicles/k_suv_lod1.glb",
+    "sha256": "7e7e3337714644269a7c26137857151c2b336f42f9c6999d56e683d46a0b1202",
+    "triangles": 1199
+   }
+  },
+  {
+   "name": "k_van",
+   "path": "game/assets/v2/external/vehicles/k_van.glb",
+   "sha256": "0fd620764b0335ce5b2af045f3ba21a72797ce77e31daef0fd5810efea45b27f",
+   "triangles": 2082,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/vehicles/k_van_albedo.png",
+     "sha256": "74fc93a4529cd793df631dbf80ef570de06fabc2ba06617aa05d482bfacf1f9d",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/vehicles/k_van_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/vehicles/k_van_orm.png",
+     "sha256": "4876e300a1d038cbfa98b603d7018709784998ff3e3c48dbc306b6572a6f6205",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "emissive": {
+     "file": "game/assets/v2/external/vehicles/k_van_emissive.png",
+     "sha256": "55855b58670e49af455244ec3427150a8ae201d45311a0a26bf06504723c52a8",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "paint_mask": {
+     "file": "game/assets/v2/external/vehicles/k_van_paint_mask.png",
+     "sha256": "e6bd8312206a7ded95377108df63f6322e51578c3462028228f640e2c1fe4b23",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kenney_car-kit",
+   "source": {
+    "pack": "Car Kit",
+    "url": "https://kenney.nl/assets/car-kit",
+    "file": "assets-src/external/kenney_car-kit/Models/GLB format/van.glb"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "delivery_van",
+   "metadata": {
+    "rig": "car_rig: chassis; wheel_front_L/R, wheel_rear_L/R (skinned, rigid)",
+    "wheel_axes": "Wheel bones local Y = +X (axle), spin -distance/radius about local Y (traffic.gd)",
+    "wheel_radius_m": 0.364,
+    "wheel_centres_m": {
+     "front_R": [
+      0.516,
+      0.364,
+      -0.952
+     ],
+     "front_L": [
+      -0.516,
+      0.364,
+      -0.952
+     ],
+     "rear_R": [
+      0.516,
+      0.364,
+      0.892
+     ],
+     "rear_L": [
+      -0.516,
+      0.364,
+      0.892
+     ]
+    },
+    "paint_default_srgb": [
+     92,
+     126,
+     193
+    ],
+    "paint_mask": "k_van_paint_mask.png",
+    "emissive": "",
+    "size_m": [
+     1.82,
+     1.638,
+     3.337
+    ],
+    "paint_source": [
+     0.36,
+     0.5,
+     0.76
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/vehicles/k_van_lod1.glb",
+    "sha256": "688f725009f95dd38bfde11fba3823babd14b123ecebf05f601bb28a3dac84fe",
+    "triangles": 1009
+   }
+  },
+  {
+   "name": "kk_sedan",
+   "path": "game/assets/v2/external/vehicles/kk_sedan.glb",
+   "sha256": "bfaac037bb3d70c6c1646c777e18e85ddadf9c32b6b79e26cf6efc74a81c3fb8",
+   "triangles": 1222,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/vehicles/kk_sedan_albedo.png",
+     "sha256": "c61a33c8aaf3fe0be715c741d33a2e2be65dc7b70dd9e450813c8626dacbf8da",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/vehicles/kk_sedan_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/vehicles/kk_sedan_orm.png",
+     "sha256": "aef1f912ab23333481f28d89e11ad65d58a2ba42f308f8575bfc930ce3229159",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "emissive": {
+     "file": "game/assets/v2/external/vehicles/kk_sedan_emissive.png",
+     "sha256": "55855b58670e49af455244ec3427150a8ae201d45311a0a26bf06504723c52a8",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "paint_mask": {
+     "file": "game/assets/v2/external/vehicles/kk_sedan_paint_mask.png",
+     "sha256": "968a200e6f59e351fa471ec6cbcd41e1e5a1a730edbc6369e52a9c833b9f363d",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kaykit_city_builder_bits",
+   "source": {
+    "pack": "KayKit City Builder Bits 1.0",
+    "url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "file": "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/car_sedan.gltf"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "sedan",
+   "metadata": {
+    "rig": "car_rig: chassis; wheel_front_L/R, wheel_rear_L/R (skinned, rigid)",
+    "wheel_axes": "Wheel bones local Y = +X (axle), spin -distance/radius about local Y (traffic.gd)",
+    "wheel_radius_m": 0.314,
+    "wheel_centres_m": {
+     "front_L": [
+      -0.764,
+      0.314,
+      -1.08
+     ],
+     "front_R": [
+      0.765,
+      0.314,
+      -1.08
+     ],
+     "rear_L": [
+      -0.764,
+      0.314,
+      1.099
+     ],
+     "rear_R": [
+      0.765,
+      0.314,
+      1.099
+     ]
+    },
+    "paint_default_srgb": [
+     63,
+     90,
+     108
+    ],
+    "paint_mask": "kk_sedan_paint_mask.png",
+    "emissive": "",
+    "size_m": [
+     1.82,
+     1.602,
+     4.075
+    ],
+    "paint_source": [
+     0.25,
+     0.35,
+     0.42
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/vehicles/kk_sedan_lod1.glb",
+    "sha256": "504742b868b80fdc7a5143783fc16a73e7fda69df2d58593e2fb68de6ca1e524",
+    "triangles": 592
+   }
+  },
+  {
+   "name": "kk_wagon",
+   "path": "game/assets/v2/external/vehicles/kk_wagon.glb",
+   "sha256": "e174454a475fe761cbe85a23742968cad9469099f2440b573b69fc29d8f83275",
+   "triangles": 1234,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/vehicles/kk_wagon_albedo.png",
+     "sha256": "89d7f3e0e57b4cf7856f3f4e8b722f26e95cb7295cee94a2abfc71fb23f96979",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/vehicles/kk_wagon_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/vehicles/kk_wagon_orm.png",
+     "sha256": "eb2a37ac27f3405409e40bd48a112decd811f95225f281064ce4e0b5392e20a2",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "emissive": {
+     "file": "game/assets/v2/external/vehicles/kk_wagon_emissive.png",
+     "sha256": "55855b58670e49af455244ec3427150a8ae201d45311a0a26bf06504723c52a8",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "paint_mask": {
+     "file": "game/assets/v2/external/vehicles/kk_wagon_paint_mask.png",
+     "sha256": "29081dbd25dc79e3d0a2511515d34a1c2ed44eda99637179e693becc4842d409",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "kaykit_city_builder_bits",
+   "source": {
+    "pack": "KayKit City Builder Bits 1.0",
+    "url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "file": "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/car_stationwagon.gltf"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "small_suv",
+   "metadata": {
+    "rig": "car_rig: chassis; wheel_front_L/R, wheel_rear_L/R (skinned, rigid)",
+    "wheel_axes": "Wheel bones local Y = +X (axle), spin -distance/radius about local Y (traffic.gd)",
+    "wheel_radius_m": 0.314,
+    "wheel_centres_m": {
+     "front_L": [
+      -0.764,
+      0.314,
+      -1.08
+     ],
+     "front_R": [
+      0.765,
+      0.314,
+      -1.08
+     ],
+     "rear_L": [
+      -0.764,
+      0.314,
+      1.099
+     ],
+     "rear_R": [
+      0.765,
+      0.314,
+      1.099
+     ]
+    },
+    "paint_default_srgb": [
+     0,
+     155,
+     84
+    ],
+    "paint_mask": "kk_wagon_paint_mask.png",
+    "emissive": "",
+    "size_m": [
+     1.82,
+     1.602,
+     4.075
+    ],
+    "paint_source": [
+     0.0,
+     0.61,
+     0.33
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/vehicles/kk_wagon_lod1.glb",
+    "sha256": "f8ff2c3bdfb00883d034a15cd864d7c2df75d1e12c076dda11f216b46a459b4a",
+    "triangles": 597
+   }
+  },
+  {
+   "name": "q_bus",
+   "path": "game/assets/v2/external/vehicles/q_bus.glb",
+   "sha256": "48e850da1978e651bfa8290fcace5c73e7973467ec4297e432d0261cb5149edd",
+   "triangles": 1530,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/vehicles/q_bus_albedo.png",
+     "sha256": "dfe9a089e870ce5333314daedc35fb6f5927f19928c2233879b1d67c5c7b9c98",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/vehicles/q_bus_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/vehicles/q_bus_orm.png",
+     "sha256": "5629a5634fcb51f4261abb3a585fbbbe0d697b1a986b2e523897c22cb38ed795",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "emissive": {
+     "file": "game/assets/v2/external/vehicles/q_bus_emissive.png",
+     "sha256": "04f303e78d8c463e1cccb0bb8ce0ee0ad5a7c68c09b0ce8c576b471272e7431d",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "paint_mask": {
+     "file": "game/assets/v2/external/vehicles/q_bus_paint_mask.png",
+     "sha256": "0978c38315c4954ff76a8b86fd8221844c1043e010f1e8913e8e8710d1301b7a",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_public_transport",
+   "source": {
+    "pack": "Public Transport",
+    "url": "https://quaternius.com/packs/publictransport.html",
+    "file": "assets-src/external/quaternius_public_transport/Blends/Bus.blend"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "greenlink_bus",
+   "metadata": {
+    "rig": "car_rig: chassis; wheel_front_L/R, wheel_rear_L/R (skinned, rigid)",
+    "wheel_axes": "Wheel bones local Y = +X (axle), spin -distance/radius about local Y (traffic.gd)",
+    "wheel_radius_m": 0.491,
+    "wheel_centres_m": {
+     "front_L": [
+      -2.094,
+      0.491,
+      -4.25
+     ],
+     "front_R": [
+      2.103,
+      0.491,
+      -4.25
+     ],
+     "rear_L": [
+      -2.246,
+      0.491,
+      4.253
+     ],
+     "rear_R": [
+      2.248,
+      0.491,
+      4.253
+     ]
+    },
+    "paint_default_srgb": [
+     83,
+     131,
+     182
+    ],
+    "paint_mask": "q_bus_paint_mask.png",
+    "emissive": "q_bus_emissive.png",
+    "size_m": [
+     5.209,
+     5.004,
+     12.2
+    ],
+    "paint_source": [
+     "Top"
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/vehicles/q_bus_lod1.glb",
+    "sha256": "9e159244cb0c061892fbc79c01705792afbfddb00dc9918008b9543a55557fe9",
+    "triangles": 742
+   }
+  },
+  {
+   "name": "q_compact",
+   "path": "game/assets/v2/external/vehicles/q_compact.glb",
+   "sha256": "c4620fb269dd230a47c17da7e7d3b3872b14dea6f3a884d3139e433b2f162d02",
+   "triangles": 3124,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/vehicles/q_compact_albedo.png",
+     "sha256": "47a53c8adbda6408cf4d1ac9c8aca25d1f3f52fee771b6728aba57e1c4823278",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/vehicles/q_compact_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/vehicles/q_compact_orm.png",
+     "sha256": "459ec233bd3f28158d486a1687af8731a8b24cebec1dd279af6d4fa263d2734e",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "emissive": {
+     "file": "game/assets/v2/external/vehicles/q_compact_emissive.png",
+     "sha256": "530f2e8ba201198eee9c38252da1d530e5cdb211e79b5686e2cfab1c50788dcb",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "paint_mask": {
+     "file": "game/assets/v2/external/vehicles/q_compact_paint_mask.png",
+     "sha256": "982400a010ca7c29656e6bb61c00115ad2a3361b1e56354f565e9c341d16c80f",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_cars",
+   "source": {
+    "pack": "Cars",
+    "url": "https://quaternius.com/packs/cars.html",
+    "file": "assets-src/external/quaternius_cars/Blends/NormalCar2.blend"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "sedan",
+   "metadata": {
+    "rig": "car_rig: chassis; wheel_front_L/R, wheel_rear_L/R (skinned, rigid)",
+    "wheel_axes": "Wheel bones local Y = +X (axle), spin -distance/radius about local Y (traffic.gd)",
+    "wheel_radius_m": 0.275,
+    "wheel_centres_m": {
+     "rear_L": [
+      -0.732,
+      0.275,
+      1.067
+     ],
+     "rear_R": [
+      0.731,
+      0.275,
+      1.067
+     ],
+     "front_L": [
+      -0.732,
+      0.275,
+      -1.149
+     ],
+     "front_R": [
+      0.731,
+      0.275,
+      -1.149
+     ]
+    },
+    "paint_default_srgb": [
+     124,
+     124,
+     124
+    ],
+    "paint_mask": "q_compact_paint_mask.png",
+    "emissive": "q_compact_emissive.png",
+    "size_m": [
+     1.82,
+     1.273,
+     3.676
+    ],
+    "paint_source": [
+     "Material.007"
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/vehicles/q_compact_lod1.glb",
+    "sha256": "7829a6d15545fa45d8abe38fe35c368c5dc45822666be867676d5bf907190de7",
+    "triangles": 1514
+   }
+  },
+  {
+   "name": "q_schoolbus",
+   "path": "game/assets/v2/external/vehicles/q_schoolbus.glb",
+   "sha256": "55567c9f673aa680f8fee3cebb7335165c8e0404548776bd05208e0d45d7a283",
+   "triangles": 1782,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/vehicles/q_schoolbus_albedo.png",
+     "sha256": "9673b6c15e202b72c714356fbd60f96260b610b2a2222f43e9f750f89b813a01",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/vehicles/q_schoolbus_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/vehicles/q_schoolbus_orm.png",
+     "sha256": "7d2d0e7e56c2f4c5de72f559ae0fcb7fe9d1d6fa97a9585fbeb3a20495d5a725",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "emissive": {
+     "file": "game/assets/v2/external/vehicles/q_schoolbus_emissive.png",
+     "sha256": "1b8a2b1758b933f56af49f1c32414b6a0e28b42449eb5d3de976841700189f43",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "paint_mask": {
+     "file": "game/assets/v2/external/vehicles/q_schoolbus_paint_mask.png",
+     "sha256": "0978c38315c4954ff76a8b86fd8221844c1043e010f1e8913e8e8710d1301b7a",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_public_transport",
+   "source": {
+    "pack": "Public Transport",
+    "url": "https://quaternius.com/packs/publictransport.html",
+    "file": "assets-src/external/quaternius_public_transport/Blends/SchoolBus.blend"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "rig": "car_rig: chassis; wheel_front_L/R, wheel_rear_L/R (skinned, rigid)",
+    "wheel_axes": "Wheel bones local Y = +X (axle), spin -distance/radius about local Y (traffic.gd)",
+    "wheel_radius_m": 0.393,
+    "wheel_centres_m": {
+     "front_L": [
+      -1.674,
+      0.393,
+      -4.02
+     ],
+     "front_R": [
+      1.682,
+      0.393,
+      -4.02
+     ],
+     "rear_L": [
+      -1.796,
+      0.393,
+      4.482
+     ],
+     "rear_R": [
+      1.797,
+      0.393,
+      4.482
+     ]
+    },
+    "paint_default_srgb": [
+     231,
+     201,
+     103
+    ],
+    "paint_mask": "q_schoolbus_paint_mask.png",
+    "emissive": "q_schoolbus_emissive.png",
+    "size_m": [
+     4.485,
+     5.234,
+     11.0
+    ],
+    "paint_source": [
+     "Yellow"
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/vehicles/q_schoolbus_lod1.glb",
+    "sha256": "1dce1e7e6da59dee7d62519b436fc5c4c0dcacc12c760d3f045afaa6437af07f",
+    "triangles": 864
+   }
+  },
+  {
+   "name": "q_sedan",
+   "path": "game/assets/v2/external/vehicles/q_sedan.glb",
+   "sha256": "f48462ed9f960119f4f0bcfa30f067dc1180347cdda9f01b8ec2e1e3ffb9e10b",
+   "triangles": 2954,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/vehicles/q_sedan_albedo.png",
+     "sha256": "8f2ecc2a41eb7dabb52e3656db6f951a0421b25a587387bf2ee426db4574a565",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/vehicles/q_sedan_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/vehicles/q_sedan_orm.png",
+     "sha256": "24ae79aaf6bea2ad428a69db03b4c722f4081841ee0014cf56e558b879a6542a",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "emissive": {
+     "file": "game/assets/v2/external/vehicles/q_sedan_emissive.png",
+     "sha256": "501ad80ddca2674c57bd611e5775e7398b1842b33ec2cefbc6397fa3a8daf54d",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "paint_mask": {
+     "file": "game/assets/v2/external/vehicles/q_sedan_paint_mask.png",
+     "sha256": "0978c38315c4954ff76a8b86fd8221844c1043e010f1e8913e8e8710d1301b7a",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_cars",
+   "source": {
+    "pack": "Cars",
+    "url": "https://quaternius.com/packs/cars.html",
+    "file": "assets-src/external/quaternius_cars/Blends/NormalCar1.blend"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "sedan",
+   "metadata": {
+    "rig": "car_rig: chassis; wheel_front_L/R, wheel_rear_L/R (skinned, rigid)",
+    "wheel_axes": "Wheel bones local Y = +X (axle), spin -distance/radius about local Y (traffic.gd)",
+    "wheel_radius_m": 0.264,
+    "wheel_centres_m": {
+     "rear_L": [
+      -0.694,
+      0.264,
+      1.255
+     ],
+     "rear_R": [
+      0.692,
+      0.264,
+      1.255
+     ],
+     "front_L": [
+      -0.695,
+      0.264,
+      -1.201
+     ],
+     "front_R": [
+      0.694,
+      0.264,
+      -1.201
+     ]
+    },
+    "paint_default_srgb": [
+     126,
+     175,
+     187
+    ],
+    "paint_mask": "q_sedan_paint_mask.png",
+    "emissive": "q_sedan_emissive.png",
+    "size_m": [
+     1.82,
+     1.185,
+     4.25
+    ],
+    "paint_source": [
+     "Blue"
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/vehicles/q_sedan_lod1.glb",
+    "sha256": "19daf1aa2eb4f119379c24abc018f13c0d277091582f6d0291fdc3e23bedbd78",
+    "triangles": 1432
+   }
+  },
+  {
+   "name": "q_suv",
+   "path": "game/assets/v2/external/vehicles/q_suv.glb",
+   "sha256": "a4156e3caa950d280c1b2c4cf1ff65c8d8447bc7c7cff15234c2fa59681508a1",
+   "triangles": 3294,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/vehicles/q_suv_albedo.png",
+     "sha256": "7b46e6df57e6ef60bfdb33e7ea0023671b7ec975cae0a854946109f6b548b477",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/vehicles/q_suv_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/vehicles/q_suv_orm.png",
+     "sha256": "24ae79aaf6bea2ad428a69db03b4c722f4081841ee0014cf56e558b879a6542a",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "emissive": {
+     "file": "game/assets/v2/external/vehicles/q_suv_emissive.png",
+     "sha256": "6e2378b0aa29942a13c471784d059bffe9fd7e3a58309ca3e613452ca5675ba2",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "paint_mask": {
+     "file": "game/assets/v2/external/vehicles/q_suv_paint_mask.png",
+     "sha256": "0978c38315c4954ff76a8b86fd8221844c1043e010f1e8913e8e8710d1301b7a",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_cars",
+   "source": {
+    "pack": "Cars",
+    "url": "https://quaternius.com/packs/cars.html",
+    "file": "assets-src/external/quaternius_cars/Blends/SUV.blend"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "small_suv",
+   "metadata": {
+    "rig": "car_rig: chassis; wheel_front_L/R, wheel_rear_L/R (skinned, rigid)",
+    "wheel_axes": "Wheel bones local Y = +X (axle), spin -distance/radius about local Y (traffic.gd)",
+    "wheel_radius_m": 0.282,
+    "wheel_centres_m": {
+     "rear_L": [
+      -0.689,
+      0.282,
+      1.078
+     ],
+     "rear_R": [
+      0.68,
+      0.282,
+      1.078
+     ],
+     "front_L": [
+      -0.666,
+      0.282,
+      -1.136
+     ],
+     "front_R": [
+      0.657,
+      0.282,
+      -1.136
+     ]
+    },
+    "paint_default_srgb": [
+     149,
+     145,
+     143
+    ],
+    "paint_mask": "q_suv_paint_mask.png",
+    "emissive": "q_suv_emissive.png",
+    "size_m": [
+     1.82,
+     1.317,
+     3.629
+    ],
+    "paint_source": [
+     "White"
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/vehicles/q_suv_lod1.glb",
+    "sha256": "4581dceb9a085d50d0c7e163f2dcb7970d5be114b2d76565ffd3fbae3c91687d",
+    "triangles": 1596
+   }
+  },
+  {
+   "name": "q_taxi",
+   "path": "game/assets/v2/external/vehicles/q_taxi.glb",
+   "sha256": "e5408ae5f2bb3f2843b652852acdd5e8c7dc1255047c37926f1bbd4e4d6e9096",
+   "triangles": 3278,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/vehicles/q_taxi_albedo.png",
+     "sha256": "86bdacc947aec9862a200564b46d17c7c053602075603008863bbf1834954b44",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/vehicles/q_taxi_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/vehicles/q_taxi_orm.png",
+     "sha256": "24ae79aaf6bea2ad428a69db03b4c722f4081841ee0014cf56e558b879a6542a",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "emissive": {
+     "file": "game/assets/v2/external/vehicles/q_taxi_emissive.png",
+     "sha256": "501ad80ddca2674c57bd611e5775e7398b1842b33ec2cefbc6397fa3a8daf54d",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "paint_mask": {
+     "file": "game/assets/v2/external/vehicles/q_taxi_paint_mask.png",
+     "sha256": "0978c38315c4954ff76a8b86fd8221844c1043e010f1e8913e8e8710d1301b7a",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_cars",
+   "source": {
+    "pack": "Cars",
+    "url": "https://quaternius.com/packs/cars.html",
+    "file": "assets-src/external/quaternius_cars/Blends/Taxi.blend"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "rig": "car_rig: chassis; wheel_front_L/R, wheel_rear_L/R (skinned, rigid)",
+    "wheel_axes": "Wheel bones local Y = +X (axle), spin -distance/radius about local Y (traffic.gd)",
+    "wheel_radius_m": 0.264,
+    "wheel_centres_m": {
+     "rear_L": [
+      -0.693,
+      0.264,
+      1.255
+     ],
+     "rear_R": [
+      0.693,
+      0.264,
+      1.255
+     ],
+     "front_L": [
+      -0.695,
+      0.264,
+      -1.201
+     ],
+     "front_R": [
+      0.695,
+      0.264,
+      -1.201
+     ]
+    },
+    "paint_default_srgb": [
+     187,
+     169,
+     63
+    ],
+    "paint_mask": "q_taxi_paint_mask.png",
+    "emissive": "q_taxi_emissive.png",
+    "size_m": [
+     1.82,
+     1.32,
+     4.25
+    ],
+    "paint_source": [
+     "Yellow"
+    ],
+    "kind": ""
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/vehicles/q_taxi_lod1.glb",
+    "sha256": "c8c34ddaeb0cd59daeecd21bf89d1cf2fed345dd0eb2277ebbb030bb8f58d436",
+    "triangles": 1588
+   }
+  }
+ ]
+}

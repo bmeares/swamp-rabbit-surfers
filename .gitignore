@@ -68,3 +68,9 @@ assets-src/aerial/tiles/
 
 # regenerable: python3 tools/bwg/export_aerial.py (SC RFA imagery, 25 MB)
 game/data/aerial_*.png
+
+# CC0 external packs (tools/external/fetch_packs.sh; docs/CHECKPOINT-external.md): downloads stay local, the manifest is tracked
+assets-src/external/**
+!assets-src/external/**/
+!assets-src/external/SOURCES.json
+!assets-src/external/**/SOURCE.json

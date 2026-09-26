@@ -1,0 +1,616 @@
+{
+ "schema_version": 1,
+ "units": "metres",
+ "up": "+Y",
+ "front": "-Z",
+ "origin": "ground centre",
+ "note": "CC0 external packs converted by tools/external/convert.py; evaluation in docs/CHECKPOINT-external.md",
+ "modules": [
+  {
+   "name": "pp_bird",
+   "path": "game/assets/v2/external/wildlife/pp_bird.glb",
+   "sha256": "0041191b3d5e080d3cbf8d2a3a16f1133a828fc4b71c3101ec50355bdfe99f34",
+   "triangles": 1204,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/wildlife/pp_bird_albedo.png",
+     "sha256": "0d5fc5bb8397d18dc4f497e1369604bd09ed29c3bdc25254ae02c768aa7f27c4",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/wildlife/pp_bird_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/wildlife/pp_bird_orm.png",
+     "sha256": "85ac7083f0e4456a2425d7dc6cb2512de1fb08097cffc5f85657fb6d4d3f269b",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "polypizza_quaternius",
+   "source": {
+    "pack": "Quaternius models via Poly Pizza (Dog, Raccoon, Bunny, Bird)",
+    "url": "https://poly.pizza/m/gYYC0gYMnw",
+    "file": "assets-src/external/polypizza_quaternius/Bird.glb"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "cardinal / blue_jay / mockingbird",
+   "metadata": {
+    "size_m": [
+     0.301,
+     0.152,
+     0.25
+    ],
+    "kind": "static bird (no rig)",
+    "animations": [],
+    "clip_map": {},
+    "clips_missing": []
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/wildlife/pp_bird_lod1.glb",
+    "sha256": "134ef1342e436584c692bad093f11ad46bfad401ca2c14d60ca7b43b91ed5ae5",
+    "triangles": 388
+   }
+  },
+  {
+   "name": "pp_bunny",
+   "path": "game/assets/v2/external/wildlife/pp_bunny.glb",
+   "sha256": "04d6307aee06a3f9f3baaaca2ee689aec36ca0c715195899b46f93d970db5265",
+   "triangles": 3879,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/wildlife/pp_bunny_albedo.png",
+     "sha256": "da7923a30ff73a336031eca76da6fa3436b3d5840eb328c035ebebfbaba7658e",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/wildlife/pp_bunny_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/wildlife/pp_bunny_orm.png",
+     "sha256": "0627e7f8763ba29c8c188c4846df05b9eb4d4e062ebad73e31cf377bb102808e",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "polypizza_quaternius",
+   "source": {
+    "pack": "Quaternius models via Poly Pizza (Dog, Raccoon, Bunny, Bird)",
+    "url": "https://poly.pizza/m/irZjWFARyl",
+    "file": "assets-src/external/polypizza_quaternius/Bunny.glb"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "swamp_rabbit (procedural)",
+   "metadata": {
+    "size_m": [
+     0.626,
+     0.45,
+     0.236
+    ],
+    "kind": "cartoon rabbit character",
+    "animations": [
+     "hop",
+     "run",
+     "sit",
+     "walk"
+    ],
+    "clip_map": {
+     "sit": "Idle",
+     "hop": "Jump",
+     "run": "Run",
+     "walk": "Walk"
+    },
+    "clips_missing": []
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/wildlife/pp_bunny_lod1.glb",
+    "sha256": "8bd67b99504a345e74e8d5db3544d238b2068765eae87572aef9e6e689bf30dc",
+    "triangles": 1880
+   }
+  },
+  {
+   "name": "pp_dog",
+   "path": "game/assets/v2/external/wildlife/pp_dog.glb",
+   "sha256": "972fe9421afe9a0a1a4c70f599cfee952472addfcd02ed0ab7a965ad59dc3217",
+   "triangles": 3604,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/wildlife/pp_dog_albedo.png",
+     "sha256": "7bd8afb4304032b2940816d988fb22597b28f1e92cf42ec3911b0b3f27cb8c5e",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/wildlife/pp_dog_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/wildlife/pp_dog_orm.png",
+     "sha256": "de097d28eb56e8793344a66ed7a9cc7fa0b6e8546fb52c9abf2e19925dae0378",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "polypizza_quaternius",
+   "source": {
+    "pack": "Quaternius models via Poly Pizza (Dog, Raccoon, Bunny, Bird)",
+    "url": "https://poly.pizza/m/2kUk0QqpCg",
+    "file": "assets-src/external/polypizza_quaternius/Dog.glb"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "dog",
+   "metadata": {
+    "size_m": [
+     0.35,
+     0.7,
+     0.774
+    ],
+    "kind": "dog",
+    "animations": [
+     "eat",
+     "idle",
+     "sit",
+     "trot",
+     "walk"
+    ],
+    "clip_map": {
+     "walk": "Walk",
+     "trot": "Run",
+     "sit": "Idle",
+     "idle": "Idle",
+     "eat": "Idle_Eating"
+    },
+    "clips_missing": []
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/wildlife/pp_dog_lod1.glb",
+    "sha256": "f95690e1f94fb5d5f9fa64939048644dd753e6e594d6d3365a1e9ad341127000",
+    "triangles": 1746
+   }
+  },
+  {
+   "name": "pp_raccoon",
+   "path": "game/assets/v2/external/wildlife/pp_raccoon.glb",
+   "sha256": "43c2b9c5d442541af1770f837e3603d21884bed8e6b8de12af4b59e1dee9137a",
+   "triangles": 2876,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/wildlife/pp_raccoon_albedo.png",
+     "sha256": "f9ba3fbafd5ea76428b5f603c4e06a0ede4b84ea0cc3c85bdea5876a9dfca168",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/wildlife/pp_raccoon_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/wildlife/pp_raccoon_orm.png",
+     "sha256": "b926cfb7303859688f25a492998992c18bba95595b7a48de100a121d0d08471c",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "polypizza_quaternius",
+   "source": {
+    "pack": "Quaternius models via Poly Pizza (Dog, Raccoon, Bunny, Bird)",
+    "url": "https://poly.pizza/m/xMmx6VQP3r",
+    "file": "assets-src/external/polypizza_quaternius/Raccoon.glb"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     0.457,
+     0.45,
+     1.04
+    ],
+    "kind": "raccoon",
+    "animations": [
+     "eat",
+     "idle",
+     "run",
+     "walk"
+    ],
+    "clip_map": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "eat": "Idle_Eating"
+    },
+    "clips_missing": []
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/wildlife/pp_raccoon_lod1.glb",
+    "sha256": "fc9bbe93f2a5e569d0b30979cff7cb3dd0888259134023faf4c01752d0d613c8",
+    "triangles": 1393
+   }
+  },
+  {
+   "name": "uaa_deer",
+   "path": "game/assets/v2/external/wildlife/uaa_deer.glb",
+   "sha256": "a8b270f002b663e68d17c2d3242b08dec79afa9ca713dc98fdcd730449677276",
+   "triangles": 2098,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/wildlife/uaa_deer_albedo.png",
+     "sha256": "c43301cbc6eaa314765178e9bb6f7941309dba1c54293706bc43ee118a515e3b",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/wildlife/uaa_deer_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/wildlife/uaa_deer_orm.png",
+     "sha256": "14deb62e02d1cf3cdf3c954ab8e51bb14f8426e1681d161ba9d6b325c50abfa6",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_ultimate_animated_animals",
+   "source": {
+    "pack": "Ultimate Animated Animals",
+    "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+    "file": "assets-src/external/quaternius_ultimate_animated_animals/glTF/Deer.gltf"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     0.495,
+     1.45,
+     1.492
+    ],
+    "kind": "white-tailed deer (doe)",
+    "animations": [
+     "alert",
+     "graze",
+     "idle",
+     "jump",
+     "look",
+     "run",
+     "walk"
+    ],
+    "clip_map": {
+     "idle": "Idle",
+     "look": "Idle_2",
+     "graze": "Eating",
+     "walk": "Walk",
+     "run": "Gallop",
+     "jump": "Gallop_Jump",
+     "alert": "Idle_Headlow"
+    },
+    "clips_missing": []
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/wildlife/uaa_deer_lod1.glb",
+    "sha256": "567c6e7bd6b938bb9ab247a82b760b4ffe4462ed4c595f5a738e323e6eab2c00",
+    "triangles": 1017
+   }
+  },
+  {
+   "name": "uaa_fox",
+   "path": "game/assets/v2/external/wildlife/uaa_fox.glb",
+   "sha256": "a45865d008a150a544bee5efc9c895848a7e80c0629eefa45fe9f76ce0800c70",
+   "triangles": 1848,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/wildlife/uaa_fox_albedo.png",
+     "sha256": "2f851e5538078495aaf2a3d85424a2e83c871da3b8e52c1b10aa65c88a4f82cd",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/wildlife/uaa_fox_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/wildlife/uaa_fox_orm.png",
+     "sha256": "9fc55e6561fb5c5e7e081be1849783cefbbc9d07d034cbb6fe108cd4462ad1d2",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_ultimate_animated_animals",
+   "source": {
+    "pack": "Ultimate Animated Animals",
+    "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+    "file": "assets-src/external/quaternius_ultimate_animated_animals/glTF/Fox.gltf"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     0.238,
+     0.6,
+     1.319
+    ],
+    "kind": "red fox",
+    "animations": [
+     "graze",
+     "idle",
+     "jump",
+     "look",
+     "run",
+     "walk"
+    ],
+    "clip_map": {
+     "idle": "Idle",
+     "look": "Idle_2_HeadLow",
+     "graze": "Eating",
+     "walk": "Walk",
+     "run": "Gallop",
+     "jump": "Gallop_Jump"
+    },
+    "clips_missing": []
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/wildlife/uaa_fox_lod1.glb",
+    "sha256": "8f5c7560758ca8e063330b6e279cf0266727171ef38b8395ea428dc6f55dc78f",
+    "triangles": 896
+   }
+  },
+  {
+   "name": "uaa_husky",
+   "path": "game/assets/v2/external/wildlife/uaa_husky.glb",
+   "sha256": "74349643fbeca0f409d78a8d086d5408c91f3e7d426db404ff62d79afaf3dec3",
+   "triangles": 1920,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/wildlife/uaa_husky_albedo.png",
+     "sha256": "722444b001b2f8c87ab2e6f1367359735433e31781403423a124532eb059cb09",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/wildlife/uaa_husky_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/wildlife/uaa_husky_orm.png",
+     "sha256": "a650b965eb2f288ed0cd1e9d0e5e961f7638b66ae792ef5ec3d020ca5a89bd41",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_ultimate_animated_animals",
+   "source": {
+    "pack": "Ultimate Animated Animals",
+    "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+    "file": "assets-src/external/quaternius_ultimate_animated_animals/glTF/Husky.gltf"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "dog",
+   "metadata": {
+    "size_m": [
+     0.233,
+     0.75,
+     0.914
+    ],
+    "kind": "dog (husky)",
+    "animations": [
+     "eat",
+     "idle",
+     "sit",
+     "trot",
+     "walk"
+    ],
+    "clip_map": {
+     "walk": "Walk",
+     "trot": "Gallop",
+     "sit": "Idle_2_HeadLow",
+     "idle": "Idle",
+     "eat": "Eating"
+    },
+    "clips_missing": []
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/wildlife/uaa_husky_lod1.glb",
+    "sha256": "e7450a86bcbee00e8b5d90d471ad5143891a2cc0b9ab6ae6bd585b88408cd97a",
+    "triangles": 931
+   }
+  },
+  {
+   "name": "uaa_shiba",
+   "path": "game/assets/v2/external/wildlife/uaa_shiba.glb",
+   "sha256": "41cac93be458be9a3fa010b5dd1fa1f69c019abbd5a61576a078f15643df2e69",
+   "triangles": 1950,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/wildlife/uaa_shiba_albedo.png",
+     "sha256": "9fc887fc4741eeb638a6aa050abe0c22453da232b220b782acf32681d0e05d0e",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/wildlife/uaa_shiba_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/wildlife/uaa_shiba_orm.png",
+     "sha256": "3d56e5d6dae290bbb2a3e2d99879729b70b2eb1241b5909e781500fe92f8f195",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_ultimate_animated_animals",
+   "source": {
+    "pack": "Ultimate Animated Animals",
+    "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+    "file": "assets-src/external/quaternius_ultimate_animated_animals/glTF/ShibaInu.gltf"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "dog",
+   "metadata": {
+    "size_m": [
+     0.208,
+     0.6,
+     0.765
+    ],
+    "kind": "dog (shiba inu)",
+    "animations": [
+     "eat",
+     "idle",
+     "sit",
+     "trot",
+     "walk"
+    ],
+    "clip_map": {
+     "walk": "Walk",
+     "trot": "Gallop",
+     "sit": "Idle_2_HeadLow",
+     "idle": "Idle",
+     "eat": "Eating"
+    },
+    "clips_missing": []
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/wildlife/uaa_shiba_lod1.glb",
+    "sha256": "2d1fbacfc1a16478b33fc0fd64c2f078b7d41f7187169196c558bc40fb171db5",
+    "triangles": 945
+   }
+  },
+  {
+   "name": "uaa_stag",
+   "path": "game/assets/v2/external/wildlife/uaa_stag.glb",
+   "sha256": "b55711ce026e51174d156389ee1dc89c1e587753dd09ec150d5332416230653e",
+   "triangles": 3670,
+   "textures": {
+    "albedo": {
+     "file": "game/assets/v2/external/wildlife/uaa_stag_albedo.png",
+     "sha256": "b42cc9fbe3adb76946891db81201b4ef1700d6df6df48a3f0e3b012224bcb108",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "normal": {
+     "file": "game/assets/v2/external/wildlife/uaa_stag_normal.png",
+     "sha256": "d49ad57bb2507044831cb59ae2d8932d5bab8b03bcececc03bf2faa68bf2b811",
+     "size": [
+      512,
+      512
+     ]
+    },
+    "orm": {
+     "file": "game/assets/v2/external/wildlife/uaa_stag_orm.png",
+     "sha256": "a650b965eb2f288ed0cd1e9d0e5e961f7638b66ae792ef5ec3d020ca5a89bd41",
+     "size": [
+      512,
+      512
+     ]
+    }
+   },
+   "pack": "quaternius_ultimate_animated_animals",
+   "source": {
+    "pack": "Ultimate Animated Animals",
+    "url": "https://quaternius.com/packs/ultimateanimatedanimals.html",
+    "file": "assets-src/external/quaternius_ultimate_animated_animals/glTF/Stag.gltf"
+   },
+   "licence": "CC0 1.0",
+   "replaces": "",
+   "metadata": {
+    "size_m": [
+     0.896,
+     1.9,
+     1.709
+    ],
+    "kind": "white-tailed deer (buck)",
+    "animations": [
+     "alert",
+     "graze",
+     "idle",
+     "jump",
+     "look",
+     "run",
+     "walk"
+    ],
+    "clip_map": {
+     "idle": "Idle",
+     "look": "Idle_2",
+     "graze": "Eating",
+     "walk": "Walk",
+     "run": "Gallop",
+     "jump": "Gallop_Jump",
+     "alert": "Idle_Headlow"
+    },
+    "clips_missing": []
+   },
+   "lod1": {
+    "asset": "game/assets/v2/external/wildlife/uaa_stag_lod1.glb",
+    "sha256": "3da5fc58550858a928d8628acf1465d64b56b6079f311fc368e96a4eec51fdcd",
+    "triangles": 1779
+   }
+  }
+ ]
+}

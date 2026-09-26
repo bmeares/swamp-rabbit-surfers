@@ -56,3 +56,28 @@ orthoimagery through https://api.swamprabbitanalytics.com/tiles/sc; USGS imagery
 The game must show this line wherever the aerial is visible (the map's Aerial view, and the credits because the terrain
 is tinted by it). Interim layer until the City of Greenville's imagery arrives. `tools/bwg/export_aerial.py`,
 docs/CHECKPOINT-aerial.md.
+
+## External CC0 model packs (evaluation round, 2026-09-26; docs/CHECKPOINT-external.md)
+
+Converted to our contract by `tools/external/convert.py` into `game/assets/v2/external/<category>/` (catalogs:
+`external_catalog.json`). Downloads are local only (`assets-src/external/`, gitignored); per-file sha256 of every source
+file used, the licence evidence file and its sha256 are in `assets-src/external/SOURCES.json` (tracked). Only the rows
+that the checkpoint recommends ("replace" / "mix") would ship; the rest are evaluation copies.
+
+| Pack | Author | Source | License (evidence) | Converted |
+|---|---|---|---|---|
+| Ultimate Stylized Nature Pack | Quaternius | https://quaternius.com/packs/ultimatestylizednature.html | CC0 1.0 (pack `License.txt`) | 17 foliage (`usn_*`) |
+| Ultimate Nature Pack | Quaternius | https://quaternius.com/packs/ultimatenature.html | CC0 1.0 (pack `License.txt`) | 6 foliage (`un_*`) |
+| Ultimate Animated Animals | Quaternius | https://quaternius.com/packs/ultimateanimatedanimals.html | CC0 1.0 (pack `License.txt`) | deer, stag, fox, husky, shiba (`uaa_*`) |
+| Dog, Raccoon, Bunny, Bird | Quaternius (via Poly Pizza) | https://poly.pizza/m/2kUk0QqpCg, /m/xMmx6VQP3r, /m/irZjWFARyl, /m/gYYC0gYMnw | CC0 1.0 (model pages, "Licence":"CC0 1.0") | `pp_*` |
+| Cars | Quaternius | https://quaternius.com/packs/cars.html | CC0 1.0 (pack `License.txt`) | `q_sedan`, `q_compact`, `q_suv`, `q_taxi` |
+| Public Transport | Quaternius | https://quaternius.com/packs/publictransport.html | CC0 1.0 (pack page; no licence file in the Drive folder) | `q_bus`, `q_schoolbus`, `qt_*` |
+| Modular Streets | Quaternius | https://quaternius.com/packs/modularstreets.html | CC0 1.0 (pack `License.txt`) | `q_stop_sign`, `q_streetlight`, `q_traffic_light` |
+| Nature Kit | Kenney | https://kenney.nl/assets/nature-kit | CC0 1.0 (`License.txt`) | `kn_*` |
+| Car Kit | Kenney | https://kenney.nl/assets/car-kit | CC0 1.0 (`License.txt`) | `k_sedan`, `k_suv`, `k_van`, `k_pickup`, `k_delivery` |
+| City Kit (Roads) | Kenney | https://kenney.nl/assets/city-kit-roads | CC0 1.0 (`License.txt`) | `k_cone`, `k_stop_sign`, `k_traffic_light`, `k_streetlight`, `k_dumpster` |
+| City Kit (Suburban) 2.0 | Kenney | https://kenney.nl/assets/city-kit-suburban | CC0 1.0 (`License.txt`) | `ks_planter` |
+| KayKit City Builder Bits 1.0 | Kay Lousberg (KayKit) | https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0 | CC0 1.0 (`LICENSE.txt`) | `kk_*` |
+
+Poly Haven models were inventoried and not converted (photoscanned, 0.3M to 7.8M triangles per tree, photo PBR that
+the art direction rules out). Poly Pizza "Poly by Google" animals are CC-BY 3.0, not CC0, and were excluded.

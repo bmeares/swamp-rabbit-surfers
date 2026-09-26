@@ -1,0 +1,183 @@
+{
+ "quaternius_ultimate_stylized_nature": {
+  "title": "Ultimate Stylized Nature Pack",
+  "author": "Quaternius",
+  "url": "https://quaternius.com/packs/ultimatestylizednature.html (Google Drive folder 1IV3bXHzkNvuNWFHPi4KPx-G4ghuxIuT-)",
+  "licence": "CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "licence_evidence": "assets-src/external/quaternius_ultimate_stylized_nature/License.txt",
+  "licence_evidence_sha256": "de990ef6fc68cffd7fd1ae342c4d0c823b541b8848d8f76bca5d3339f4de6f6e",
+  "downloaded": "2026-09-26",
+  "files": {
+   "assets-src/external/quaternius_ultimate_stylized_nature/AllModels.blend": "6dbd16ccc5bbbf5f59306c4e49fa875552d35fd95a7bfc84f521af8fb35a60cd"
+  }
+ },
+ "quaternius_ultimate_nature": {
+  "title": "Ultimate Nature Pack",
+  "author": "Quaternius",
+  "url": "https://quaternius.com/packs/ultimatenature.html (Drive 1-Kl0L_Jg8awbh0S5T-z3zxh4mVlnxTpa)",
+  "licence": "CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "licence_evidence": "assets-src/external/quaternius_ultimate_nature/License.txt",
+  "licence_evidence_sha256": "83d8959f9fc56353ed571fbe2dc52e4bcd64508e2399501cd45ac2ce3df0bf8c",
+  "downloaded": "2026-09-26",
+  "files": {
+   "assets-src/external/quaternius_ultimate_nature/Blends/BirchTree_1.blend": "b3305802cd2211a2ff44320af9d8ac67d02618a79bd07992d8769d17ba6cb703",
+   "assets-src/external/quaternius_ultimate_nature/Blends/Bush_1.blend": "4179897eb88b2b1520fb339262833901375ab8764e79a423f0c9f3ba1d0d0b39",
+   "assets-src/external/quaternius_ultimate_nature/Blends/CommonTree_1.blend": "8aefc720ef688a30b995437538acf4466e1481062fa92ba05b58acbeea6147d2",
+   "assets-src/external/quaternius_ultimate_nature/Blends/CommonTree_Autumn_1.blend": "5445329269826a7606ee8f83e7fcfc0b26fc6a2ec0af2097cb34992fd59118b9",
+   "assets-src/external/quaternius_ultimate_nature/Blends/PineTree_2.blend": "ca2ced36adf3e3362dd9a5e6a0997c86a6fa690c6aee7f61337f1d1cc85c528c",
+   "assets-src/external/quaternius_ultimate_nature/Blends/Willow_1.blend": "576cd238b328a6cd651c34b68a19e458d754ceb0d97dfa4f097d34d862b87bdb"
+  }
+ },
+ "quaternius_ultimate_animated_animals": {
+  "title": "Ultimate Animated Animals",
+  "author": "Quaternius",
+  "url": "https://quaternius.com/packs/ultimateanimatedanimals.html (Drive 1uJ3N5HfB7jKTseJUNQr3N4YaN0UuEtHk)",
+  "licence": "CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "licence_evidence": "assets-src/external/quaternius_ultimate_animated_animals/License.txt",
+  "licence_evidence_sha256": "83d8959f9fc56353ed571fbe2dc52e4bcd64508e2399501cd45ac2ce3df0bf8c",
+  "downloaded": "2026-09-26",
+  "files": {
+   "assets-src/external/quaternius_ultimate_animated_animals/glTF/Deer.gltf": "b8afd0647e7a74332ce802c8326dfefe1a2b76da67ab925a631aaddb5ae9bdd4",
+   "assets-src/external/quaternius_ultimate_animated_animals/glTF/Fox.gltf": "2f36e3c9c75ecddda85c5f9944e98ee1e88e7c679a546534aff1cea8ecde64c7",
+   "assets-src/external/quaternius_ultimate_animated_animals/glTF/Husky.gltf": "0cfd85ddfcc5c07caf1bdeb296b21017b0da4c8558a92086daf4a172e0bf8d97",
+   "assets-src/external/quaternius_ultimate_animated_animals/glTF/ShibaInu.gltf": "3236979b94a840eb72d9ce091b1361da327a96f5ce068e666680297480f30f6b",
+   "assets-src/external/quaternius_ultimate_animated_animals/glTF/Stag.gltf": "170b964909d16d1ab4d428b1d714f25016913d32481acd9c3d62923192583be6"
+  }
+ },
+ "quaternius_cars": {
+  "title": "Cars",
+  "author": "Quaternius",
+  "url": "https://quaternius.com/packs/cars.html (Drive 1fKlbDry77iY8KlEoxzUxIAZQL_XhzWlA)",
+  "licence": "CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "licence_evidence": "assets-src/external/quaternius_cars/License.txt",
+  "licence_evidence_sha256": "83d8959f9fc56353ed571fbe2dc52e4bcd64508e2399501cd45ac2ce3df0bf8c",
+  "downloaded": "2026-09-26",
+  "files": {
+   "assets-src/external/quaternius_cars/Blends/NormalCar1.blend": "6cf8f748d407378821e6e7754ff79ef40d763aaec4063571177e478eddcf074e",
+   "assets-src/external/quaternius_cars/Blends/NormalCar2.blend": "bdccc82faaa42f35d726c1d0f7c96bef3ae778258c9020ccf35beeb09180a9df",
+   "assets-src/external/quaternius_cars/Blends/SUV.blend": "b7e91d2479c95082be2df133c98a0d2c9c46c08ab4c177c0cf000560ad87cdb8",
+   "assets-src/external/quaternius_cars/Blends/Taxi.blend": "0c3eca1432465c85efa5c0ad2a6127ad0a9141e030e442cff5f00cfdad4fd409"
+  }
+ },
+ "quaternius_public_transport": {
+  "title": "Public Transport",
+  "author": "Quaternius",
+  "url": "https://quaternius.com/packs/publictransport.html (Drive 1GUIE138uPVNraiQEf33dIx9wENhttZ15)",
+  "licence": "CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "licence_evidence": "assets-src/external/quaternius_page_publictransport.html",
+  "licence_evidence_sha256": "fd72fcdefb37a8a848b36ccbb5489e986bf195a6bebd5bf933c74abbcc35ef16",
+  "downloaded": "2026-09-26",
+  "files": {
+   "assets-src/external/quaternius_public_transport/Blends/Bus.blend": "b6603f556b73b0e9f4aa92d02f11d2a197fc8d55139c960788f0db36a679bbd8",
+   "assets-src/external/quaternius_public_transport/Blends/SchoolBus.blend": "c51a071f872f2234dfb5ee8d94087428b0be0df51e0564e22e005bef9b16e7b8",
+   "assets-src/external/quaternius_public_transport/Blends/TrafficCone.blend": "de76855ea70a7cb56898a31006f9e2a0d33e1ac35548e5acb47b8bbcae2826d9",
+   "assets-src/external/quaternius_public_transport/Blends/TrafficLight.blend": "f0f3cc0d301db70a4c191d5160a8ae60240ea857e1e917987bca7ad2323857c2",
+   "assets-src/external/quaternius_public_transport/Blends/TrafficSign1.blend": "9a82595cf686f6a4b013dbef712b1c817be8f58528964ca62da07a72e08f7e74"
+  }
+ },
+ "quaternius_modular_streets": {
+  "title": "Modular Streets (Street Pack)",
+  "author": "Quaternius",
+  "url": "https://quaternius.com/packs/modularstreets.html (Drive 1-YvMpLDYBIy-0Ms7ZlFmUpChTbHku8IJ)",
+  "licence": "CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "licence_evidence": "assets-src/external/quaternius_modular_streets/License.txt",
+  "licence_evidence_sha256": "488f9a2238221d040110700a63b11dfb39cc3561b261143965b2617c516feb37",
+  "downloaded": "2026-09-26",
+  "files": {
+   "assets-src/external/quaternius_modular_streets/Blends/Sign_Stop.blend": "a92322b73a72ec38455ba027ee7d2208c27a5e9658de47dab3c1323703f2ac43",
+   "assets-src/external/quaternius_modular_streets/Blends/Streetlight_Single.blend": "1fd26c55ba51c40d313126df60124b3982dfb9b40b12b5fab2db5e3e4677b7f2",
+   "assets-src/external/quaternius_modular_streets/Blends/TrafficLight.blend": "306f9273b1e780c41e94d9261e5d3ca5189f45f9ec8a2dd87684d849a393d683"
+  }
+ },
+ "polypizza_quaternius": {
+  "title": "Quaternius models via Poly Pizza (Dog, Raccoon, Bunny, Bird)",
+  "author": "Quaternius",
+  "url": "https://poly.pizza/m/2kUk0QqpCg https://poly.pizza/m/xMmx6VQP3r https://poly.pizza/m/irZjWFARyl https://poly.pizza/m/gYYC0gYMnw",
+  "licence": "CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "licence_evidence": "assets-src/external/polypizza_quaternius/Dog_page.html",
+  "licence_evidence_sha256": "a3efdd77f38c60959812e1600d0cbbe42657b3f17bc92e20848ef455a0a0fe54",
+  "downloaded": "2026-09-26",
+  "files": {
+   "assets-src/external/polypizza_quaternius/Bird.glb": "d0d08da2e47307301cfcff1d9d8bf713f92af67cd329e7a165af7854dade33f6",
+   "assets-src/external/polypizza_quaternius/Bunny.glb": "4a71eb8a80a573560fd93b39cd3c547c978d54ddd288b63000667df757dd50a2",
+   "assets-src/external/polypizza_quaternius/Dog.glb": "4beaff05eca771dab58479316e410a721e5c04660169e5b6e231839855bbec2d",
+   "assets-src/external/polypizza_quaternius/Raccoon.glb": "4844072432a3e474ef32426d3d74be895fe9e203d643d26670e5a23da6d7fc5a"
+  }
+ },
+ "kenney_nature-kit": {
+  "title": "Nature Kit",
+  "author": "Kenney",
+  "url": "https://kenney.nl/assets/nature-kit",
+  "licence": "CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "licence_evidence": "assets-src/external/kenney_nature-kit/License.txt",
+  "licence_evidence_sha256": "cb96b75e3560ac78d7a53ce6f083f4cdb5c53faea6141b62d63458dcfe1e4b9d",
+  "downloaded": "2026-09-26",
+  "files": {
+   "assets-src/external/kenney_nature-kit/Models/GLTF format/tree_detailed.glb": "c041daf2f0fb1d49e4325227cbcd58667adbe51e9b55e8c1f0a94b74cc521b3b",
+   "assets-src/external/kenney_nature-kit/Models/GLTF format/tree_oak.glb": "d7fd8773674928c50c11b66d12c636d49bdcc15a8b1c7fbb98e6f63a3439a3f3",
+   "assets-src/external/kenney_nature-kit/Models/GLTF format/tree_pineTallA_detailed.glb": "9ba6337460e718b8baf165b23c02f39455e3d5757b1911505410c46bc88a86b5"
+  }
+ },
+ "kenney_car-kit": {
+  "title": "Car Kit",
+  "author": "Kenney",
+  "url": "https://kenney.nl/assets/car-kit",
+  "licence": "CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "licence_evidence": "assets-src/external/kenney_car-kit/License.txt",
+  "licence_evidence_sha256": "c33b7f6453d134deae7b1b8493717d9ccfa754c25ab97f6de89b88f8fda19b00",
+  "downloaded": "2026-09-26",
+  "files": {
+   "assets-src/external/kenney_car-kit/Models/GLB format/delivery.glb": "426a3e3a2c242c05c889b1445ba02ef95b2c8b7cd6f597e1275ef736a826014b",
+   "assets-src/external/kenney_car-kit/Models/GLB format/sedan.glb": "b532ea7d2c59f7f6b22b138cf1955218a2c1898f1cea932af4d3fd563c3959b7",
+   "assets-src/external/kenney_car-kit/Models/GLB format/suv.glb": "9df31f6e89e927a8176fc792aa125f0b19dc1ba29d2025bfef7c4f4d6ab1778a",
+   "assets-src/external/kenney_car-kit/Models/GLB format/truck.glb": "5e1bc66c343501dd7d5734b57e672dd949bf95d7abdce680c6508cef99d374f8",
+   "assets-src/external/kenney_car-kit/Models/GLB format/van.glb": "ed4ed56e8e5ed98db050af09ed2062b3b6bb7b93eab1e563cb6774b387b233a1"
+  }
+ },
+ "kenney_city-kit-roads": {
+  "title": "City Kit (Roads)",
+  "author": "Kenney",
+  "url": "https://kenney.nl/assets/city-kit-roads",
+  "licence": "CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "licence_evidence": "assets-src/external/kenney_city-kit-roads/License.txt",
+  "licence_evidence_sha256": "87b9404aef5dff6162ae1e53a27bc6427fe1cdd2e2dd5ec05fdd25f17da10498",
+  "downloaded": "2026-09-26",
+  "files": {
+   "assets-src/external/kenney_city-kit-roads/Models/GLB format/construction-cone.glb": "50ceae45cd1d71f738a8f7c40f8b6b46f360063c2754bf717aae54013d6f2ee4",
+   "assets-src/external/kenney_city-kit-roads/Models/GLB format/dumpster.glb": "c60ebecc23487c38b5e0750856a3b50744d2ea12b3c83ad03d537e5a4670777a",
+   "assets-src/external/kenney_city-kit-roads/Models/GLB format/light-square.glb": "6230d136c8883d7f9bc1b86f0309077e452e26e5e1e587ef1b77abef3c5f047c",
+   "assets-src/external/kenney_city-kit-roads/Models/GLB format/road-sign-stop.glb": "0991181f37171daf8d2501e436a688e46ea2bcebb5e27aa451640fcbaab107ef",
+   "assets-src/external/kenney_city-kit-roads/Models/GLB format/traffic-light.glb": "6c9ee253b7370e1043168493b2e662b349484a0cdd02100cff04d9d8d1bd9abb"
+  }
+ },
+ "kenney_city-kit-suburban_20": {
+  "title": "City Kit (Suburban) 2.0",
+  "author": "Kenney",
+  "url": "https://kenney.nl/assets/city-kit-suburban",
+  "licence": "CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "licence_evidence": "assets-src/external/kenney_city-kit-suburban_20/License.txt",
+  "licence_evidence_sha256": "d778fa769a89a7d9f167bc337fdf8fc2144e47d9abb0c35eb6ad897c0ee24d0a",
+  "downloaded": "2026-09-26",
+  "files": {
+   "assets-src/external/kenney_city-kit-suburban_20/Models/GLB format/planter.glb": "a876e87d908f0397dcaf94b7705835447825c4c5b39195319535415386542c17"
+  }
+ },
+ "kaykit_city_builder_bits": {
+  "title": "KayKit City Builder Bits 1.0",
+  "author": "Kay Lousberg (KayKit)",
+  "url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+  "licence": "CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "licence_evidence": "assets-src/external/kaykit_city_builder_bits/LICENSE.txt",
+  "licence_evidence_sha256": "b076d86beec660e1550e00796ca24a8b70d7b2187d79954b2e29722b666dce93",
+  "downloaded": "2026-09-26",
+  "files": {
+   "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/bench.gltf": "f3b731470c30ed21d7e03f15d28f1937b3e4881efcca57a48e4c82ae582e51e1",
+   "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/car_sedan.gltf": "96c9d38e682bc2c77470af09d1a7450208559ca652bf2cf6fd2bc20b8646ef59",
+   "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/car_stationwagon.gltf": "49f7e2bdb70183214a3e8d8576e420ebb69520b21db81dddfc6a04e1ed8994fd",
+   "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/dumpster.gltf": "56353a02aa70f61ea0f94f5806c66f489b2949b64db0611b5ccf2b500c815cb9",
+   "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/firehydrant.gltf": "0a3f9fb95e8b4805602ad26050ee552408553682b41f3e54981a69dfa92a7f3b",
+   "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/streetlight.gltf": "4399e9023844319e0f74311779a2c0ebecacec16f5dfd8123b6141a3af903c6a",
+   "assets-src/external/kaykit_city_builder_bits/addons/kaykit_city_builder_bits/Assets/gltf/trafficlight_A.gltf": "4a22f6fc11fcafd61b2272e675a20437d3c69003ae63002980a903a215941b15"
+  }
+ }
+}
