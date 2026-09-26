@@ -1,13 +1,13 @@
 {
- "_doc": "Mix targets (Bennett 2026-09-25: peaceful, subtle, Firewatch-quiet). beds, loops: integrated loudness in LUFS as heard at full gain (the bed's ambience weight 1, a loop at its nominal level); events: true peak as heard in dBFS (all <= -6). synth.py and import_field.py measure each file and write manifest.json gain_db = target - measured; audio.gd applies gain_db. A '_' suffix is a prefix match.",
+ "_doc": "Mix targets (Bennett 2026-09-25: peaceful, subtle, Firewatch-quiet). beds, loops: integrated loudness in LUFS as heard at full gain (the bed's ambience weight 1, a loop at its nominal level); events: true peak as heard in dBFS (all <= -6). synth.py and import_field.py measure each file and write manifest.json gain_db = target - measured; audio.gd applies gain_db. A '_' suffix is a prefix match. people: loudness as heard within 5 m (unit_size) of the source, all <= -28 (Bennett 2026-09-25).",
  "beds": {
   "wind_light": -34,
   "wind_mountain": -32,
   "leaves_rustle_fall": -38,
   "rain_light": -33,
-  "river_falls_near": -22,
-  "river_falls_far": -33,
-  "river_reach": -31,
+  "river_falls_near": -26,
+  "river_falls_far": -37,
+  "river_reach": -34,
   "city_hum_day": -42,
   "city_hum_night": -45,
   "cicadas_summer_evening": -37,
@@ -18,12 +18,11 @@
   "trolley_stop": -34
  },
  "loops": {
-  "tire_asphalt": -31,
-  "tire_brick": -31,
-  "tire_mulch": -32,
-  "tire_boards": -31,
-  "chain_pedal_loop": -35,
-  "freehub_click_loop": -38,
+  "tire_asphalt": -24,
+  "tire_brick": -25,
+  "tire_boards": -25,
+  "chain_pedal_loop": -37,
+  "freehub_click_loop": -40,
   "breath_normal_loop": -40,
   "breath_hard_loop": -34,
   "jetpack_thrust_loop": -30,
@@ -32,7 +31,9 @@
   "fountain_jets": -31,
   "splash_pad": -32,
   "playground_kids_distant": -34,
-  "market_crowd_distant": -34
+  "market_crowd_distant": -34,
+  "tire_grass": -25,
+  "tire_gravel": -25
  },
  "events": {
   "ui_click": -20,
@@ -53,6 +54,12 @@
   "bus_door": -24,
   "freehub_click": -26,
   "step_": -24,
-  "bird_": -18
+  "bird_": -24
+ },
+ "people": {
+  "people_murmur": -32,
+  "laugh_": -30,
+  "chatter_": -32,
+  "dog_bark_": -30
  }
 }

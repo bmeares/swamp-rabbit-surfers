@@ -1,13 +1,15 @@
 # Audio autoload `Audio` (DESIGN.md "Sound"): volume settings per bus (user://settings.json, vol_* fields),
 # ambience beds crossfaded by time of day, season and place, point sources at world nodes, rider audio
 # (pedal cadence, freehub, tires by surface, breathing, footsteps, bell, jetpack, plane prop, touchdown),
-# single bird calls from nearby perched birds, the soft roll of Greenlink buses and the trolley (its bell as
+# single bird calls from nearby perched birds, a quiet "trail life" layer of people (muted murmur near groups,
+# the Cafe patio, the market and the Falls Park lawn; the odd laugh, snippet of talk, dog bark), the soft roll of Greenlink buses and the trolley (its bell as
 # it pulls away), event one-shots (play_event) and the noon church bells. Reverb: SFX and Vehicle send to the
 # "Tunnel" bus inside the Springer St tunnel and under bridge decks. Music: child audio/music.gd.
 # Restraint (Bennett 2026-09-25: "peaceful and nature-focused", "WAY too many bird and water noises", the
-# Firewatch reference): wind in the leaves is the quiet default; water only near the river (60 m) and the falls
-# (150 m) on its own low-passed "Water" bus; birds as occasional single calls (at most 3 per 10 s, none at
-# night); no traffic, horns or engines; at most MAX_BEDS beds and a fixed pool of event voices (no player is
+# Firewatch reference; round 2: "too heavy on water and birds", "needs people sounds"): wind in the leaves is the
+# quiet default; water only near the river (30 m) and the falls (100 m) on its own low-passed "Water" bus; birds
+# as occasional single calls (each at most once per 20 s, at most 2 per 10 s, none at night); people at most
+# -28 LUFS within 5 m, none 22:00-07:00; no traffic, horns or engines; at most MAX_BEDS beds and a fixed pool of event voices (no player is
 # created per event). Levels: game/assets/v2/audio/manifest.json gain_db (tools/audio/mix.json targets).
 # ponytail: it polls main (me(), env, content, save, wj, wildlife, World) instead of needing signals, so the
 # game scripts only need the hook lines in README "Audio". Streams: tools/audio/synth.py, import_field.py.
@@ -23,21 +25,29 @@ const BEDS := ["wind_light", "wind_mountain", "river_reach", "river_falls_near",
 const OPTIONAL := ["trail_dusk", "trolley_stop"]  # beds that exist only as Bennett's own recordings (tools/audio/import_field.py)
 const WATER := ["river_reach", "river_falls_near", "river_falls_far"]  # on the "Water" bus (low-passed with distance)
 const MAX_BEDS := 5
-const LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_brick", "tire_mulch", "tire_boards", "breath_normal_loop",
-	"breath_hard_loop", "jetpack_thrust_loop", "prop_engine_loop", "bus_roll_loop", "fountain_jets", "splash_pad",
-	"playground_kids_distant", "market_crowd_distant"]
+const RIDER_LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_brick", "tire_grass", "tire_gravel", "tire_boards",
+	"breath_normal_loop", "breath_hard_loop", "jetpack_thrust_loop", "prop_engine_loop"]
+const LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_brick", "tire_grass", "tire_gravel", "tire_boards",
+	"breath_normal_loop", "breath_hard_loop", "jetpack_thrust_loop", "prop_engine_loop", "bus_roll_loop", "fountain_jets", "splash_pad",
+	"playground_kids_distant", "market_crowd_distant", "people_murmur"]
 const EVENTS := ["freehub_click", "bus_door", "church_bell", "church_bell_noon", "ui_click", "ui_confirm", "ui_back", "coin_pickup",
 	"quest_complete", "park_discovered", "photo_shutter", "hammock_creak", "plane_touchdown", "bicycle_bell", "fireworks_burst",
 	"thunder_distant", "trolley_bell"]
 const BIRD_SPECIES := ["cardinal", "blue_jay", "mockingbird", "wren", "robin", "chickadee", "titmouse", "dove"]
-const VARIANTS := {"fireworks_burst": 3, "thunder_distant": 3, "trolley_bell": 2}  # play_event picks <name>_1..N at random (and bird_<species>: 3)
+const VARIANTS := {"fireworks_burst": 3, "thunder_distant": 3, "trolley_bell": 2, "laugh": 6, "chatter": 6, "dog_bark": 4}  # play_event picks <name>_1..N at random (and bird_<species>: 3)
 const MUTED := ["horn"]  # traffic.gd honks at a blocking player: retired with the other traffic sounds (Bennett 2026-09-25)
-const COOLDOWN := {"church_bell_noon": 50.0, "church_bell": 4.0, "bicycle_bell@": 6.0, "trolley_bell": 4.0, "bus_door": 3.0, "thunder_distant": 6.0}
+const COOLDOWN := {"church_bell_noon": 50.0, "church_bell": 4.0, "bicycle_bell@": 10.0, "bicycle_bell": 0.4, "trolley_bell": 4.0, "bus_door": 3.0, "thunder_distant": 6.0}
 const FAR := ["church", "fireworks", "thunder"]   # positional events heard across town
 const POOL_2D := 4
 const POOL_3D := 6
 const MAX_VOICES := 18                            # every playing player Audio owns (beds, loops, points, pools): check_audio.gd
-const BIRD_CAP := 3                               # bird calls per 10 s, anywhere
+const BIRD_CAP := 2                               # bird calls per 10 s, anywhere
+const PEOPLE := ["laugh", "chatter", "dog_bark"]  # people one-shots (tools/audio/fetch_field.sh -> import_field.py --oneshots)
+const PEOPLE_CAP := 2                             # people one-shots per 10 s
+const QUIET_H := Vector2(22.0, 7.0)               # no people sounds from 22:00 to 07:00
+const PEOPLE_R := 30.0                            # m: groups, pairs and dogs farther away stay quiet
+const PEOPLE_BUS_DB := -10.0                      # the "People" bus level: players sit 10 dB hotter so max_db (>= -24) can stop
+                                                  # the inverse-distance boost inside 5 m (people never exceed their level)
 const BIRD_R := 45.0                              # m: perched birds farther away stay quiet
 const SURFACES := ["grass", "asphalt", "boards", "gravel"]
 const DAWN := Vector2(5.5, 7.5)
@@ -49,7 +59,9 @@ const DOWNTOWN := [Vector2(250, -1650), Vector2(850, -1650), Vector2(650, -900),
 # name fragment (collider or any ancestor, lowercase) -> surface
 const SURFACE_KEYS := [["bridge", "boards"], ["deck", "boards"], ["boardwalk", "boards"], ["brick", "brick"], ["paver", "brick"],
 	["main_st", "brick"], ["mulch", "mulch"], ["gravel", "gravel"], ["grass", "grass"], ["park", "grass"]]
-const TIRE := {"boards": "tire_boards", "brick": "tire_brick", "mulch": "tire_mulch", "grass": "tire_mulch", "gravel": "tire_mulch", "asphalt": "tire_asphalt"}
+const TIRE := {"boards": "tire_boards", "brick": "tire_brick", "mulch": "tire_gravel", "grass": "tire_grass", "gravel": "tire_gravel", "asphalt": "tire_asphalt"}
+const TIRE_FULL := 8.0     # m/s where the tyre reaches its mix level (-24 LUFS); walking pace sits ~10 dB under it
+const XFADE := 0.3         # s: rider loops crossfade (surface changes, pedal <-> freehub)
 const STEP := {"boards": "boards", "grass": "grass", "mulch": "grass", "gravel": "gravel", "brick": "asphalt", "asphalt": "asphalt"}
 const WHEELS := ["bike", "ebike", "trishaw"]
 const GEAR := {"bike": 2.8, "ebike": 3.6, "trishaw": 1.8}  # wheel turns per crank turn; 2.1 m wheel circumference
@@ -65,7 +77,11 @@ var beds := {}             # bed -> AudioStreamPlayer
 var gains := {}            # bed -> current linear gain
 var target := {}           # bed -> target linear gain (updated at 4 Hz)
 var loops := {}            # rider loop -> AudioStreamPlayer
-var loop_db := {}          # rider loop -> target dB
+var loop_db := {}          # rider loop -> level (dB) while on
+var loop_w := {}           # rider loop -> crossfade weight 0..1
+var people_log: Array[float] = []  # times of the recent people one-shots (PEOPLE_CAP per 10 s)
+var _people_next := {}     # "laugh" / "chatter" / "dog_bark" -> earliest next time
+var murmur_w := 0.0        # murmur target weight (0..1, by group size)
 var surface := "asphalt"   # under the local rider, from the 10 Hz raycast
 var reverb := false
 var water_db := -80.0      # Water bus volume (the loudest water bed's gain)
@@ -94,7 +110,7 @@ func _init():
 	add_child(music)
 	var j = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST)) if FileAccess.file_exists(MANIFEST) else null
 	man = j if j is Dictionary else {}
-	for n in LOOPS.slice(0, 10):
+	for n in RIDER_LOOPS:
 		var p := AudioStreamPlayer.new()
 		p.stream = stream(n)
 		p.bus = "SFX" if n.begins_with("breath") else "Vehicle"
@@ -102,6 +118,7 @@ func _init():
 		add_child(p)
 		loops[n] = p
 		loop_db[n] = -80.0
+		loop_w[n] = 0.0
 	for i in POOL_2D:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -143,6 +160,10 @@ func all_streams() -> Array:
 				a.append("%s_%d" % [k, i + 1])
 		else:
 			a.append(k)
+	for k in PEOPLE:
+		for i in VARIANTS[k]:
+			if ResourceLoader.exists(DIR % ("%s_%d" % [k, i + 1])):
+				a.append("%s_%d" % [k, i + 1])
 	for sp in BIRD_SPECIES:
 		for i in 3:
 			a.append("bird_%s_%d" % [sp, i + 1])
@@ -206,9 +227,13 @@ func play_event(n: String, at = null, db := 0.0, pitch := 1.0) -> Node:
 		p.global_position = at
 		var far := FAR.any(func(f): return n.begins_with(f))
 		var bird := n.begins_with("bird_")
-		p.unit_size = 80.0 if far else (5.0 if bird else 8.0)
-		p.max_distance = 3000.0 if far else (BIRD_R + 10.0 if bird else 150.0)
-		p.max_db = p.volume_db  # no boost when closer than unit_size
+		var person := PEOPLE.any(func(f): return n.begins_with(f)) or key == "bicycle_bell@"
+		if person and AudioServer.get_bus_index("People") >= 0:
+			p.bus = "People"
+			p.volume_db -= PEOPLE_BUS_DB
+		p.unit_size = 80.0 if far else (5.0 if bird or person else 8.0)  # people: their mix level holds out to 5 m, never louder
+		p.max_distance = 3000.0 if far else (BIRD_R + 10.0 if bird else (PEOPLE_R + 15.0 if person else 150.0))
+		p.max_db = clampf(p.volume_db, -24.0, 6.0)  # no boost when closer than unit_size (max_db floor: -24)
 	p.play()
 	return p
 
@@ -218,11 +243,19 @@ func _on_node_added(n: Node):  # every button in the game clicks; Back/Resume/Cl
 			var t: String = n.text.to_lower() if "text" in n else ""
 			play_event("ui_back" if t in ["resume", "back", "close", "close (m)", "quit to title", "cancel"] else ("ui_confirm" if t.begins_with("buy") or t.begins_with("host co-op") or t in ["continue", "new game", "wear", "join", "offline"] else "ui_click")))
 
-func _unhandled_input(e: InputEvent):
-	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_B:
-		var p := _me()
-		if p and p.mode in WHEELS + ["skates"]:
-			play_event("bicycle_bell", null, 0.0, randf_range(0.98, 1.02))
+# The player's bell (player.gd, the "bell" action: B, gamepad X/Square; a touch button calls it too): on
+# wheels only, pitch 1.0, 0.4 s cooldown (COOLDOWN). Crowd.bell_heard() makes nearby NPCs wave and step aside;
+# crowd.gd still answers the B key itself, so it is only called here for the other inputs.
+func ring_bell(p: Node = null) -> bool:
+	p = p if p else _me()
+	if p == null or not ("mode" in p) or p.mode not in WHEELS + ["skates"]:
+		return false
+	if play_event("bicycle_bell", null, 0.0, 1.0) == null:
+		return false
+	var cr := get_node_or_null("/root/Crowd")
+	if cr and cr.has_method("bell_heard") and cr.get("player") != null and not Input.is_physical_key_pressed(KEY_B):
+		cr.bell_heard()
+	return true
 
 # Every playing player Audio owns, by kind (beds, loops, points, events) and in total.
 func voices() -> Dictionary:
@@ -316,16 +349,17 @@ static func time_beds(h: float, season: String) -> Dictionary:
 		"spring_peepers_night": (night + 0.5 * dusk) * float(season == "spring"),
 		"trail_dusk": dusk}
 
-# Water: the falls within 150 m (the plunge pool bed inside 70 m), the river within 60 m, steep curves, silent beyond.
+# Water: the falls within 100 m (the plunge pool bed inside 50 m, full inside 10 m), the river within 30 m of
+# its banks, steep curves, silent beyond.
 static func water(c: Dictionary) -> Dictionary:
-	var near := pow(_ramp(c.falls_m, 70.0, 12.0), 1.5)
-	return {"river_falls_near": near, "river_falls_far": pow(_ramp(c.falls_m, 150.0, 35.0), 2.0) * (1.0 - near),
-		"river_reach": pow(_ramp(c.get("river_m", 1e9), 60.0, 6.0), 2.0) * (1.0 - near)}
+	var near := pow(_ramp(c.falls_m, 50.0, 10.0), 1.5)
+	return {"river_falls_near": near, "river_falls_far": pow(_ramp(c.falls_m, 100.0, 25.0), 2.0) * (1.0 - near),
+		"river_reach": pow(_ramp(c.get("river_m", 1e9), 30.0, 5.0), 2.0) * (1.0 - near)}
 
-# Water bus low-pass: open within 30 m of the water, then darker with distance (5 kHz at 60 m, 1.3 kHz at 150 m).
+# Water bus low-pass: open within 20 m of the water, then darker with distance (4.4 kHz at 50 m, 1.9 kHz at 100 m).
 static func water_cutoff(c: Dictionary) -> float:
 	var d := minf(c.falls_m, c.get("river_m", 1e9))
-	return 16000.0 if d <= 30.0 else clampf(16000.0 * pow(30.0 / d, 1.6), 400.0, 16000.0)
+	return 16000.0 if d <= 20.0 else clampf(16000.0 * pow(20.0 / d, 1.4), 400.0, 16000.0)
 
 # c: falls_m, river_m (to the nearest river line), downtown_m (0 inside), elev_m (above sea level), fluor_m,
 # ballgame, stop_m (nearest trolley stop)
@@ -350,15 +384,15 @@ static func bird_window(h: float, season: String) -> Dictionary:
 	var dk: Vector2 = DUSK.get(season, DUSK.fall)
 	var slow := 1.6 if season == "winter" else 1.0
 	if _win(h, DAWN.x, DAWN.y, 0.0) > 0.5:  # the dawn chorus, still sparse
-		return {"period": Vector2(10.0, 20.0) * slow, "max": 3, "species": ["robin", "cardinal", "wren", "mockingbird", "titmouse"]}
+		return {"period": Vector2(20.0, 35.0) * slow, "max": 2, "species": ["robin", "cardinal", "wren", "mockingbird", "titmouse"]}
 	if _win(h, DAWN.y, dk.x, 0.0) > 0.5:
-		return {"period": Vector2(15.0, 30.0) * slow, "max": 2, "species": ["cardinal", "blue_jay", "chickadee", "titmouse", "wren", "mockingbird", "dove"]}
+		return {"period": Vector2(25.0, 45.0) * slow, "max": 2, "species": ["cardinal", "blue_jay", "chickadee", "titmouse", "wren", "mockingbird", "dove"]}
 	if _win(h, dk.x, dk.x + 1.0, 0.0) > 0.5:  # first hour of dusk: a last robin or cardinal
-		return {"period": Vector2(20.0, 40.0) * slow, "max": 2, "species": ["robin", "cardinal", "wren"]}
+		return {"period": Vector2(30.0, 50.0) * slow, "max": 1, "species": ["robin", "cardinal", "wren"]}
 	return {}
 
 # One scheduling step for bird calls. spots: [[key, Vector3, species or ""]] nearest first (perched birds).
-# Returns the calls started [[bird_species, Vector3]]; dry = do not play (checks). Global cap: BIRD_CAP per 10 s.
+# Returns the calls started [[bird_species, Vector3, key]]; dry = do not play (checks). Global cap: BIRD_CAP per 10 s.
 func bird_tick(now: float, h: float, season: String, spots: Array, dry := false) -> Array:
 	var w := bird_window(h, season)
 	var out := []
@@ -373,16 +407,52 @@ func bird_tick(now: float, h: float, season: String, spots: Array, dry := false)
 		live[k] = true
 		if not _bird_next.has(k):
 			_bird_next[k] = now + randf_range(0.2, 1.0) * w.period.y
-		elif now >= _bird_next[k] and bird_log.size() < BIRD_CAP and (bird_log.is_empty() or now - bird_log[-1] > 1.5):
+		elif now >= _bird_next[k] and bird_log.size() < BIRD_CAP and (bird_log.is_empty() or now - bird_log[-1] > 3.0):
 			var species: String = sp[2] if sp[2] in BIRD_SPECIES and randf() < 0.7 else w.species[randi() % w.species.size()]
 			bird_log.append(now)
 			_bird_next[k] = now + randf_range(w.period.x, w.period.y)
-			out.append(["bird_" + species, sp[1]])
+			out.append(["bird_" + species, sp[1], k])
 			if not dry:
 				play_event("bird_" + species, sp[1], 0.0, randf_range(0.97, 1.03))
 	for k in _bird_next.keys():
 		if not live.has(k):
 			_bird_next.erase(k)
+	return out
+
+# --- people ("trail life"): pure scheduling (tools/check_audio.gd) -----------------------------------
+
+static func people_hours(h: float) -> bool:
+	return h >= QUIET_H.y and h < QUIET_H.x
+
+# groups: [[Vector3 centre, size]] of 3+ people within PEOPLE_R (nearest first); pairs: [Vector3] of two people
+# talking; dogs: [Vector3]. Returns the one-shots started [[name, Vector3]]; dry = do not play.
+func people_tick(now: float, h: float, groups: Array, pairs: Array, dogs: Array, dry := false) -> Array:
+	var out := []
+	while people_log.size() and now - people_log[0] > 10.0:
+		people_log.remove_at(0)
+	if not people_hours(h) or rain > 0.4:
+		return out
+	var want := []
+	if groups.size():
+		want.append(["laugh", groups[0][0], Vector2(40.0, 90.0) / clampf(groups[0][1] / 4.0, 1.0, 1.5)])
+		want.append(["chatter", groups[0][0], Vector2(20.0, 45.0)])
+	elif pairs.size():
+		want.append(["chatter", pairs[0], Vector2(30.0, 60.0)])
+	if dogs.size():
+		want.append(["dog_bark", dogs[0], Vector2(40.0, 90.0)])
+	for w in want:
+		if not _people_next.has(w[0]):
+			_people_next[w[0]] = now + randf_range(0.3, 1.0) * w[2].x
+		elif now >= _people_next[w[0]] and people_log.size() < PEOPLE_CAP and (people_log.is_empty() or now - people_log[-1] > 2.0):
+			_people_next[w[0]] = now + randf_range(w[2].x, w[2].y)
+			people_log.append(now)
+			var at: Vector3 = w[1] + Vector3(randf_range(-1.5, 1.5), 0.0, randf_range(-1.5, 1.5))
+			out.append([w[0], at])
+			if not dry:
+				play_event(w[0], at, 0.0, randf_range(0.97, 1.03))
+	for k in _people_next.keys():
+		if not want.any(func(w): return w[0] == k):
+			_people_next.erase(k)
 	return out
 
 # --- rider: pure state machine (tools/check_audio.gd) ----------------------------------------------
@@ -401,6 +471,9 @@ static func surface_of(n) -> String:  # "" = unknown, "terrain" = terrain collid
 	return ""
 
 # s: mode, speed, top, throttle, sprinting, stamina, floor, surface, thrust (bool), thr (plane 0..1)
+static func tire_gain(v: float) -> float:  # linear, 1 = the tyre's mix level (-24 LUFS) at TIRE_FULL m/s and up
+	return pow(clampf(absf(v) / TIRE_FULL, 0.1, 1.0), 0.75)
+
 static func rider_state(s: Dictionary) -> Dictionary:
 	var mode: String = s.mode
 	var v: float = absf(s.speed)
@@ -413,7 +486,7 @@ static func rider_state(s: Dictionary) -> Dictionary:
 	if mode in WHEELS or mode == "skates":
 		if s.floor and v > 0.3:
 			o.tire = TIRE[surf]
-			o.tire_gain = clampf(v / 8.0, 0.08, 1.0)
+			o.tire_gain = tire_gain(v)
 		if mode in WHEELS and v > 0.3:
 			if s.throttle > 0.1:
 				o.pedal = true
@@ -466,6 +539,7 @@ func _process(dt: float):
 		_bells(m, env, pos)
 		_buses(m, pos)
 		_birds(m, env, pos)
+		_people(m, env, pos)
 		set_reverb(in_reverb(pos))
 	_fade_beds(dt)
 	_poll_events(m, p)
@@ -475,13 +549,17 @@ func _process(dt: float):
 		_rider_off()
 	_loops(dt)
 
-func _loops(dt: float):
+func _loops(dt: float):  # equal-length XFADE crossfades in gain: a surface change swaps tyres without a gap or a bump
 	for n in loops:
 		var pl: AudioStreamPlayer = loops[n]
-		pl.volume_db = move_toward(pl.volume_db, loop_db[n], 60.0 * dt)
-		if pl.volume_db > -60.0 and not pl.playing and pl.stream:
+		var on: bool = loop_db[n] > -79.0
+		if on:
+			_last["lvl_" + n] = loop_db[n]
+		loop_w[n] = move_toward(loop_w[n], 1.0 if on else 0.0, dt / XFADE)
+		pl.volume_db = float(_last.get("lvl_" + n, -80.0)) + linear_to_db(maxf(sin(loop_w[n] * PI / 2.0), 0.0001))
+		if loop_w[n] > 0.0 and not pl.playing and pl.stream:
 			pl.play(randf() * pl.stream.get_length())
-		elif pl.volume_db <= -79.0 and pl.playing:
+		elif loop_w[n] <= 0.0 and pl.playing:
 			pl.stop()
 
 # Crossfade the beds toward `target` (~4 s), at most MAX_BEDS at once (the loudest), and set the Water bus:
@@ -604,7 +682,7 @@ func _point(parent: Node, nm: String, spec: Array) -> AudioStreamPlayer3D:
 
 func _gate(pl: AudioStreamPlayer3D, on: bool, db: float):  # ponytail: 4 Hz steps of 6 dB are a ~2 s fade
 	pl.volume_db = move_toward(pl.volume_db, db if on else -80.0, 6.0)
-	pl.max_db = maxf(db, -24.0)  # no boost when closer than unit_size
+	pl.max_db = clampf(db, -24.0, 6.0)  # no boost when closer than unit_size (as far as max_db's -24 floor allows)
 	if pl.volume_db > -79.0 and not pl.playing and pl.stream:
 		pl.play(randf() * pl.stream.get_length())
 	elif pl.volume_db <= -79.0 and pl.playing:
@@ -648,6 +726,79 @@ func _birds(m: Node, env, pos: Vector3):  # single calls from the nearest perche
 	if place.downtown_m <= 0.0:
 		spots = spots.slice(0, 1)  # Main St: the odd bird, not a chorus
 	bird_tick(_now, env.hour, env.season, spots)
+
+# People near the listener (Crowd.agents on foot, wildlife.gd dogs) and the social places (Cafe patio,
+# restaurant patios, the market, the Falls Park lawn): a muted murmur at the nearest group of 3+, plus
+# people_tick's one-shots. Nothing at night (22:00-07:00).
+func _people(m: Node, env, pos: Vector3):
+	var xz := Vector2(pos.x, pos.z)
+	var on_foot := []
+	var dogs := []
+	var cr := get_node_or_null("/root/Crowd")
+	if cr and cr.get("agents") is Array:
+		for a in cr.agents:
+			var q: Vector2 = a.get("xz", Vector2.INF)
+			if q.distance_to(xz) > PEOPLE_R:
+				continue
+			if a.get("type", "") == "dog":
+				dogs.append(Vector3(q.x, pos.y + 0.5, q.y))
+			elif a.get("type", "") not in ["cyclist", "ebike", "trishaw", "skater", "jogger", "table"]:
+				on_foot.append(q)
+	var wl = m.get("wildlife")
+	if wl is Node and is_instance_valid(wl) and wl.get("dogs") is Dictionary:
+		for id in wl.dogs:
+			var d = wl.dogs[id]
+			if d is Dictionary and d.get("node") is Node3D and is_instance_valid(d.node) and d.node.global_position.distance_to(pos) < PEOPLE_R:
+				dogs.append(d.node.global_position)
+	var groups := []
+	for q in on_foot:  # a group: 3+ people within 6 m of someone
+		var near: Array = on_foot.filter(func(o): return o.distance_to(q) < 6.0)
+		if near.size() >= 3:
+			var c := Vector2.ZERO
+			for o in near:
+				c += o
+			c /= near.size()
+			groups.append([Vector3(c.x, pos.y + 1.2, c.y), near.size()])
+	var lm: Dictionary = m.get("lm") if m.get("lm") is Dictionary else {}
+	var spots := []  # social places count as a group while people are about
+	for id in ["swamp_rabbit_cafe", "falls_park"]:
+		if lm.has(id) and not (id == "falls_park" and (env.hour < 9.0 or env.hour > 20.0)):
+			spots.append(lm[id])
+	if cr and cr.get("patios") is Array:
+		for pt in cr.patios:
+			if pt is Array and pt.size() and pt[0] is Vector2 and pt[0].distance_to(xz) < PEOPLE_R:
+				spots.append(Vector3(pt[0].x, pos.y, pt[0].y))
+	var tents: Array = _world.get("market_tents") if _world.get("market_tents") is Array else []
+	if tents.size() and is_instance_valid(tents[0]) and tents[0].visible:
+		spots.append(tents[tents.size() / 2].global_position)
+	for q in spots:
+		if Vector2(q.x, q.z).distance_to(xz) < PEOPLE_R:
+			groups.append([Vector3(q.x, pos.y + 1.2, q.z), 4])
+	groups.sort_custom(func(a, b): return a[0].distance_to(pos) < b[0].distance_to(pos))
+	var pairs := []
+	if groups.is_empty():
+		for q in on_foot:
+			if on_foot.any(func(o): return o != q and o.distance_to(q) < 3.0):
+				pairs.append(Vector3(q.x, pos.y + 1.2, q.y))
+				break
+	var quiet := not people_hours(env.hour)
+	var pl: AudioStreamPlayer3D = get_node_or_null("audio_people")
+	if pl == null and stream("people_murmur"):
+		pl = AudioStreamPlayer3D.new()
+		pl.name = "audio_people"
+		pl.stream = stream("people_murmur")
+		pl.bus = "People" if AudioServer.get_bus_index("People") >= 0 else "Ambience"
+		pl.unit_size = 5.0
+		pl.max_distance = PEOPLE_R + 10.0
+		pl.volume_db = -80.0
+		add_child(pl)
+		_pts.append(pl)
+	if pl:
+		murmur_w = 0.0 if quiet or groups.is_empty() else clampf(groups[0][1] / 6.0, 0.5, 1.0)
+		if murmur_w > 0.0:
+			pl.global_position = groups[0][0]
+		_gate(pl, murmur_w > 0.0, gain("people_murmur") + linear_to_db(maxf(murmur_w, 0.0001)) - (PEOPLE_BUS_DB if pl.bus == "People" else 0.0))
+	people_tick(_now, env.hour, groups, pairs, dogs)
 
 func _poll_events(m: Node, p):
 	var save: Dictionary = m.get("save") if m.get("save") is Dictionary else {}
@@ -713,13 +864,13 @@ func _rider(p: Node3D, dt: float):
 		loop_db[n] = -80.0
 	if st.tire:
 		loop_db[st.tire] = gain(st.tire) + linear_to_db(st.tire_gain)
-		loops[st.tire].pitch_scale = clampf(0.7 + v / 15.0, 0.7, 1.4) * (1.3 if p.mode == "skates" else 1.0)
+		loops[st.tire].pitch_scale = clampf(0.8 + v / 20.0, 0.8, 1.3) * (1.15 if p.mode == "skates" else 1.0)
 	if st.pedal:
 		loop_db.chain_pedal_loop = gain("chain_pedal_loop")
 		loops.chain_pedal_loop.pitch_scale = clampf(st.cadence / CADENCE_REF, 0.5, 1.5)
 	if st.freehub:
 		loop_db.freehub_click_loop = gain("freehub_click_loop")
-		loops.freehub_click_loop.pitch_scale = clampf(v / 3.0, 0.5, 2.0)
+		loops.freehub_click_loop.pitch_scale = clampf(v / 3.0, 0.6, 1.3)
 	if st.breath:  # rider_state: hard -12..-1 dB, normal -14 dB; relative to the loop's mix level
 		loop_db[st.breath] = gain(st.breath) + st.breath_db + (6.0 if st.breath == "breath_hard_loop" else 14.0)
 	if st.jet:
@@ -737,6 +888,8 @@ func _rider_off():
 		loop_db[n] = -80.0
 
 func _on_road(pos: Vector3) -> bool:  # world_builder seg_grid: 32 m cells of [a, b, clearance, is_trail]
+	if _world.has_method("on_road"):  # the world's own test (its grid is packed after the build)
+		return _world.on_road(Vector2(pos.x, pos.z))
 	var grid = _world.get("seg_grid")
 	if not grid is Dictionary:
 		return true

@@ -2,6 +2,7 @@
 """Procedural audio for Swamp Rabbit Surfers (DESIGN.md "Sound"): numpy synthesis -> Vorbis OGG.
 
 python3 tools/audio/synth.py [--force] [name ...]   # all sounds, or just the named ones
+python3 tools/audio/synth.py --remix                # re-apply tools/audio/mix.json targets to manifest.json
 Writes game/assets/v2/audio/<name>.ogg, 48 kHz; beds stereo, point sources mono; peaks -3 dBFS; and its entry in
 game/assets/v2/audio/manifest.json (measured LUFS / true peak, and gain_db = the mix target in tools/audio/mix.json
 minus the measurement, which audio.gd applies). A bed whose manifest entry says "source": "field" (a recording
@@ -301,47 +302,62 @@ def leaves_rustle_fall(r, n):  # dry leaves: soft skitters in the gusts (smooth 
 
 # --- point loops (mono) ----------------------------------------------------------------------------
 
-def freehub_click_loop(r, n):  # 40 clicks/s at pitch 1.0 (about 3 m/s); the game scales pitch by speed
+# Rider loops (Bennett 2026-09-25: "biking on asphalt or grass sounds unpleasant"): no fixed-rate impulses that
+# turn into a buzz when the game raises the pitch with speed, everything low-passed under 5 kHz so pitch 1.4
+# stays under 7 kHz (no aliasing, no hiss), slow random texture instead of fast modulation.
+
+def freehub_click_loop(r, n):  # 24 soft pawl ticks/s at pitch 1.0 (about 3 m/s coasting), irregular spacing
     x = np.zeros(n)
-    click = freehub_click(r, T(0.02))
-    for i in range(40):
-        put(x, click, i / 40 + r.uniform(-0.002, 0.002), r.uniform(0.75, 1.0))
-    return cfilt(x, lp(6000))
+    k = 24
+    for i in range(k):
+        put(x, freehub_click(r, T(0.02)), (i + r.uniform(-0.15, 0.15)) / k, r.uniform(0.5, 1.0))
+    return cfilt(x, lp(4500))
 
 def freehub_click(r, n=None):  # a soft pawl tick: one damped partial, a little body
-    c = ring(2900 * r.uniform(0.97, 1.03), 0.0012, 0.02) * adsr(T(0.02), 0.0005, 0.01) + ring(900, 0.002, 0.02, 0.4)
+    c = ring(2600 * r.uniform(0.95, 1.05), 0.0012, 0.02) * adsr(T(0.02), 0.0005, 0.01) + ring(800, 0.002, 0.02, 0.5)
     return c[:n] if n else pad(c, 0.03)
 
-def chain_pedal_loop(r, n):  # 1.5 s = two crank turns at 80 rpm: a soft whirr that follows the stroke
+def chain_pedal_loop(r, n):  # 1.5 s = two crank turns at 80 rpm: a quiet low whirr that swells with each stroke
     tt = np.arange(n) / SR
-    stroke = 0.7 + 0.3 * np.cos(2 * np.pi * 4 / (n / SR) * tt) ** 2
-    x = spec(n, r, mul(band(700, 3500), lp(4000))) * turb(n, r, 60, 0.3) * stroke * 0.4
-    x += spec(n, r, mul(pink, band(120, 600))) * stroke * 0.3
-    return x
+    stroke = 0.75 + 0.25 * np.cos(2 * np.pi * 4 / (n / SR) * tt) ** 2
+    x = spec(n, r, mul(pink, band(150, 1200), lp(2500))) * stroke * turb(n, r, 3, 0.1)
+    for i in range(4):  # the faintest link tick per stroke
+        put(x, ring(1800, 0.0015, 0.02) * adsr(T(0.02), 0.0005, 0.01), i * 0.375 + r.uniform(0, 0.03), 0.15)
+    return cfilt(x, lp(4000))
 
-def _tire(r, n, lo, hi):
-    return spec(n, r, mul(pink, band(lo, hi))) * turb(n, r, 20, 0.12)
+def tire_asphalt(r, n):  # smooth low hum of the tyre on tarmac, a faint fine grain on top
+    hum = spec(n, r, mul(pink, band(70, 600), lp(900))) * turb(n, r, 1.5, 0.08)
+    grit = texture(n, r, mul(band(1200, 4000), lp(4500)), 2500, 0.004, 0.012, (0.3, 1.0)) * 0.04
+    air = spec(n, r, mul(band(1500, 4000), lp(4500))) * 0.015  # a faint continuous floor under the grain
+    return cfilt(hum + grit + air, lp(4500))
 
-def tire_asphalt(r, n):
-    return _tire(r, n, 120, 2000)
+def tire_brick(r, n):  # pavers: the asphalt hum, rougher, with soft irregular joint thumps
+    x = tire_asphalt(r, n) * 0.8
+    thump = ring(85, 0.02, 0.12) * adsr(T(0.12), 0.004, 0.08) + ring(240, 0.008, 0.12, 0.3) * adsr(T(0.12), 0.004, 0.05)
+    t = 0.0
+    while t < n / SR:
+        put(x, thump, t, r.uniform(0.15, 0.35))
+        t += r.uniform(0.08, 0.2)
+    return cfilt(x, lp(4000))
 
-def tire_brick(r, n):
-    x = _tire(r, n, 120, 1600) * 0.6
-    bump = ring(95, 0.018, 0.1) * adsr(T(0.1), 0.002, 0.05) + ring(310, 0.008, 0.1, 0.4)
-    for i in range(int(n / SR * 30)):  # paver joints: soft thumps
-        put(x, bump, i / 30 + r.uniform(-0.004, 0.004), r.uniform(0.4, 0.8))
-    return x
+def tire_grass(r, n):  # a soft swish of blades against the tyre, swelling and easing
+    x = spec(n, r, mul(pink, band(400, 3500), lp(4000))) * turb(n, r, 2.5, 0.35)
+    return x + spec(n, r, mul(pink, band(60, 300))) * 0.25
 
-def tire_mulch(r, n):  # soft crunch: smooth grains, no crackle
-    x = spec(n, r, mul(pink, band(60, 400))) * 0.6
-    return x + texture(n, r, band(400, 2800), 400 * slow(n, r, 6, 0.5, 1.0), 0.008, 0.025) * 0.4
+def tire_gravel(r, n):  # light crunch: soft smooth grains over a low roll (also mulch)
+    x = spec(n, r, mul(pink, band(60, 400))) * 0.35
+    x += texture(n, r, mul(band(500, 3000), lp(3500)), 160 * slow(n, r, 1.5, 0.6, 1.0), 0.012, 0.035, (0.3, 1.0)) * 0.45
+    x += spec(n, r, mul(band(1500, 3500), lp(4000))) * 0.03
+    return cfilt(x, lp(4500))
 
-def tire_boards(r, n):
-    x = spec(n, r, mul(pink, band(80, 700))) * 0.4
-    knock = (ring(145, 0.04, 0.25) + ring(420, 0.02, 0.25, 0.5)) * adsr(T(0.25), 0.002, 0.1)
-    for i in range(int(n / SR * 16)):  # deck board gaps, hollow under the wheel
-        put(x, knock, i / 16 + r.uniform(-0.005, 0.005), r.uniform(0.5, 0.9) * 0.7)
-    return x
+def tire_boards(r, n):  # hollow ticks of the deck boards (every other gap heard), over a wooden rumble
+    x = spec(n, r, mul(pink, band(80, 500))) * 0.3
+    tick = (ring(180, 0.03, 0.2) + ring(520, 0.012, 0.2, 0.35)) * adsr(T(0.2), 0.002, 0.1)
+    t = 0.0
+    while t < n / SR:
+        put(x, tick, t, r.uniform(0.3, 0.7))
+        t += r.uniform(0.09, 0.16)
+    return cfilt(x, lp(3500))
 
 def _breath(r, n, cycle, inh, exh, lo, hi, g):
     x = np.zeros(n)
@@ -734,8 +750,8 @@ for nm, s in [("wind_light", 50), ("wind_mountain", 50), ("river_reach", 45), ("
               ("city_hum_day", 45), ("city_hum_night", 45), ("cicadas_summer_evening", 60), ("crickets_night", 50),
               ("spring_peepers_night", 45), ("rain_light", 40), ("leaves_rustle_fall", 42), ("crowd_stadium", 60)]:
     SOUNDS[nm] = (globals()[nm], s, 2, True)
-for nm, s in [("freehub_click_loop", 1.0), ("chain_pedal_loop", 1.5), ("tire_asphalt", 2.0), ("tire_brick", 2.0), ("tire_mulch", 2.0),
-              ("tire_boards", 2.0), ("breath_normal_loop", 9.6), ("breath_hard_loop", 5.2), ("jetpack_thrust_loop", 3.0),
+for nm, s in [("freehub_click_loop", 1.0), ("chain_pedal_loop", 1.5), ("tire_asphalt", 4.0), ("tire_brick", 4.0), ("tire_grass", 4.0),
+              ("tire_gravel", 4.0), ("tire_boards", 4.0), ("breath_normal_loop", 9.6), ("breath_hard_loop", 5.2), ("jetpack_thrust_loop", 3.0),
               ("prop_engine_loop", 2.0), ("bus_roll_loop", 4.0), ("fountain_jets", 8.0), ("splash_pad", 30.0),
               ("playground_kids_distant", 32.0), ("market_crowd_distant", 36.0)]:
     SOUNDS[nm] = (globals()[nm], s, 1, True)
@@ -754,14 +770,14 @@ for surf in ["grass", "asphalt", "boards", "gravel"]:
         SOUNDS["step_%s_%d" % (surf, i)] = ((lambda s: lambda r, n: _step(r, s))(surf), None, 1, False)
 # Retired 2026-09-25 (Bennett: "too much construction noise", "trucks are NOT pleasant", "a strange ringing"):
 # deleted from game/assets/v2/audio by render_all / --prune.
-RETIRED = ["horn_1", "horn_2", "bus_engine_loop", "birds_dawn", "birds_day"]
+RETIRED = ["horn_1", "horn_2", "bus_engine_loop", "birds_dawn", "birds_day", "tire_mulch"]
 
 MAN = os.path.join(OUT, "manifest.json")
 MIX = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mix.json")))
 
 def target(name):
-    """(kind, dB): kind "lufs" (beds, loops: loudness as heard at full gain) or "peak" (one-shots: peak as heard)."""
-    for kind, tab in (("lufs", MIX["beds"]), ("lufs", MIX["loops"]), ("peak", MIX["events"])):
+    """(kind, dB): kind "lufs" (beds, loops, people: loudness as heard at full gain / at 5 m) or "peak" (one-shots: peak as heard)."""
+    for kind, tab in (("lufs", MIX["beds"]), ("lufs", MIX["loops"]), ("lufs", MIX.get("people", {})), ("peak", MIX["events"])):
         if name in tab:
             return kind, tab[name]
         for k, v in tab.items():
@@ -824,10 +840,26 @@ def render(name, man=None):
         man[name] = measure_entry(y, name, "synth")
     return path
 
+def remix(man):
+    """Re-apply tools/audio/mix.json to every manifest entry (after editing a target) without re-rendering."""
+    for nm, e in man.items():
+        try:
+            kind, want = target(nm)
+        except KeyError:
+            continue
+        g = want - (e["lufs"] if kind == "lufs" else e["tp"])
+        e["gain_db"] = round(min(g, -6.0 - e["tp"]), 2)
+        e["target"] = {kind: want}
+
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     force = "--force" in sys.argv
     man = load_manifest()
+    if "--remix" in sys.argv:  # python3 tools/audio/synth.py --remix
+        remix(man)
+        save_manifest(man)
+        print("remixed %d entries from tools/audio/mix.json" % len(man))
+        sys.exit(0)
     for nm in args or SOUNDS:
         if man.get(nm, {}).get("source") == "field" and not force:
             print("keep", nm, "(field recording: %s)" % man[nm].get("from", "?"))

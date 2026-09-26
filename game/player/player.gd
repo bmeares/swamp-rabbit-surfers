@@ -259,6 +259,10 @@ func _drive(dt):
 	if mode == "plane":
 		_fly(dt)
 		return
+	if Input.is_action_just_pressed("bell") and mode in ["bike", "ebike", "trishaw", "skates"]:  # Audio.ring_bell: 0.4 s cooldown, NPCs make way
+		var au := get_node_or_null("/root/Audio")
+		if au and au.has_method("ring_bell"):
+			au.ring_bell(self)
 	if Input.is_action_just_pressed("cycle_mode"):
 		var pool: Array = (MODES.keys() if OS.is_debug_build() else allowed).filter(func(k): return k != "plane" and MODES.has(k))  # ponytail: debug cycles all modes
 		mode = pool[(pool.find(mode) + 1) % pool.size()]

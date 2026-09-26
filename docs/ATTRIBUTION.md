@@ -38,9 +38,15 @@ variable-font names, contents unmodified.
 | fs458711.mp3, fs165108.mp3 | Fabrizio84; LXX.70 (freesound.org) | https://freesound.org/people/Fabrizio84/sounds/458711/ https://freesound.org/people/LXX.70/sounds/165108/ | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) | `river_falls_far` (tools/audio/import_field.py, 2026-09-25) |
 | fs446019.mp3 | BurghRecords (freesound.org) | https://freesound.org/people/BurghRecords/sounds/446019/ | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) | `river_reach` (tools/audio/import_field.py, 2026-09-25) |
 | fs523389.mp3, fs403051.mp3 | Anya_Media; teadrinker (freesound.org) | https://freesound.org/people/Anya_Media/sounds/523389/ https://freesound.org/people/teadrinker/sounds/403051/ | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) | `wind_light` (tools/audio/import_field.py, 2026-09-25) |
+| fs482990.mp3, fs160494.mp3 | priesjensen; Bansemer (freesound.org) | https://freesound.org/people/priesjensen/sounds/482990/ https://freesound.org/people/Bansemer/sounds/160494/ | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) | `people_murmur` (tools/audio/import_field.py, 2026-09-25) |
+| fs76693.mp3, fs324894.mp3, fs242244.mp3 | moxobna; deleted_user_2104797; ehohnke (freesound.org) | https://freesound.org/people/moxobna/sounds/76693/ https://freesound.org/s/324894/ https://freesound.org/people/ehohnke/sounds/242244/ | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) | `laugh_1..6` (tools/audio/import_field.py, 2026-09-25) |
+| fs482990.mp3 | priesjensen (freesound.org) | https://freesound.org/people/priesjensen/sounds/482990/ | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) | `chatter_1..6` (tools/audio/import_field.py, 2026-09-25) |
+| fs635877.mp3, fs54545.mp3 | Wax_vibe; Heigh-hoo (freesound.org) | https://freesound.org/people/Wax_vibe/sounds/635877/ https://freesound.org/people/Heigh-hoo/sounds/54545/ | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) | `dog_bark_1..4` (tools/audio/import_field.py, 2026-09-25) |
 
 Since 2026-09-25 the water beds (`river_falls_near`, `river_falls_far`, `river_reach`) and the default wind bed
 (`wind_light`) are these CC0 field recordings, not synthesis (the sentence under "Audio" above predates them).
 Downloads (freesound.org HQ previews), sha256s and the exact import commands: `tools/audio/fetch_field.sh` and
 `assets-src/audio/field/SHA256SUMS.txt`. Every other ambience bed and effect is still synthesized by
 tools/audio/synth.py. Bennett's own recordings added with `tools/audio/import_field.py` get a row here automatically.
+The people layer (`people_murmur`, `laugh_1..6`, `chatter_1..6`, `dog_bark_1..4`) is cut from the CC0 recordings in
+the rows above by the same tool (`--oneshots`), low-passed so no speech is intelligible.

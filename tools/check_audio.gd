@@ -81,25 +81,27 @@ func _checks():  # on the first frame: the autoloads are in the tree and ready
 	var falls: Dictionary = A.mix(14.0, "fall", {"falls_m": 10.0, "river_m": 5.0, "downtown_m": 0.0, "elev_m": 280.0})
 	ok(falls.river_falls_near > 0.99 and falls.river_reach < 0.01 and falls.city_hum_day == 1.0 and falls.wind_mountain == 0.0, "Falls Park plunge pool at 14:00: falls_near %.2f far %.2f reach %.2f city_day %.2f" % [falls.river_falls_near, falls.river_falls_far, falls.river_reach, falls.city_hum_day])
 	var curve := []
-	for d in [10.0, 30.0, 60.0, 100.0, 150.0, 300.0]:
+	for d in [10.0, 20.0, 50.0, 75.0, 100.0, 300.0]:
 		var w: Dictionary = A.water({"falls_m": d, "river_m": 1e9})
 		curve.append("%d m %.2f/%.2f (%.0f Hz)" % [d, w.river_falls_near, w.river_falls_far, A.water_cutoff({"falls_m": d, "river_m": 1e9})])
-	var w150: Dictionary = A.water({"falls_m": 150.0, "river_m": 1e9})
-	var r60: Dictionary = A.water({"falls_m": 1e9, "river_m": 60.0})
-	var r20: Dictionary = A.water({"falls_m": 1e9, "river_m": 20.0})
-	ok(w150.values().max() == 0.0 and r60.values().max() == 0.0 and r20.river_reach > 0.3 and A.water_cutoff({"falls_m": 25.0, "river_m": 1e9}) >= 16000.0 and A.water_cutoff({"falls_m": 150.0, "river_m": 1e9}) < 2000.0,
-		"water curve (falls near/far, low-pass): %s; river 20 m %.2f, 60 m %.2f" % [", ".join(curve), r20.river_reach, r60.river_reach])
+	var w100: Dictionary = A.water({"falls_m": 100.0, "river_m": 1e9})
+	var r30: Dictionary = A.water({"falls_m": 1e9, "river_m": 30.0})
+	var r10: Dictionary = A.water({"falls_m": 1e9, "river_m": 10.0})
+	ok(w100.values().max() == 0.0 and r30.values().max() == 0.0 and r10.river_reach > 0.3 and A.water_cutoff({"falls_m": 15.0, "river_m": 1e9}) >= 16000.0 and A.water_cutoff({"falls_m": 100.0, "river_m": 1e9}) < 2500.0,
+		"water curve (falls near/far, low-pass): %s; river 10 m %.2f, 30 m %.2f (silent from 100 m / 30 m)" % [", ".join(curve), r10.river_reach, r30.river_reach])
+	var rh: float = A.gain("river_reach") + float(A.man.get("river_reach", {}).get("lufs", -99.0))
+	ok(absf(rh + 34.0) < 1.5, "river bank bed heard %.1f LUFS (target -34)" % rh)
 	A.target = A.mix(14.0, "summer", {"falls_m": 300.0, "river_m": 300.0, "downtown_m": 900.0, "elev_m": 290.0})
 	for i in 30:
 		A._fade_beds(0.5)
 	var wdb := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Water"))
 	ok(wdb <= -60.0 and A.voices().beds <= A.MAX_BEDS, "trail point 300 m from the river and the falls: Water bus %.0f dB, beds playing %s" % [wdb, A.beds.keys().filter(func(k): return A.beds[k].playing)])
-	A.target = A.mix(14.0, "summer", {"falls_m": 12.0, "river_m": 8.0, "downtown_m": 0.0, "elev_m": 280.0})
+	A.target = A.mix(14.0, "summer", {"falls_m": 8.0, "river_m": 8.0, "downtown_m": 0.0, "elev_m": 280.0})
 	for i in 30:
 		A._fade_beds(0.5)
 	wdb = AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Water"))
 	var heard: float = A.gain("river_falls_near") + float(A.man.get("river_falls_near", {}).get("lufs", -99.0))
-	ok(wdb > -1.0 and A.beds.has("river_falls_near") and A.beds.river_falls_near.playing and absf(heard + 22.0) < 1.5, "at the falls (12 m): Water bus %.1f dB, river_falls_near playing, heard %.1f LUFS (target -22)" % [wdb, heard])
+	ok(wdb > -1.0 and A.beds.has("river_falls_near") and A.beds.river_falls_near.playing and absf(heard + 26.0) < 1.5, "at the plunge pool (8 m): Water bus %.1f dB, river_falls_near playing, heard %.1f LUFS (target -26)" % [wdb, heard])
 	A.target = {}
 	for i in 30:
 		A._fade_beds(0.5)
@@ -109,18 +111,78 @@ func _checks():  # on the first frame: the autoloads are in the tree and ready
 		spots.append([i, Vector3(i * 3.0, 6.0, 0.0), ["cardinal", "blue_jay", "mockingbird"][i % 3]])
 	for c in [[6.5, "spring", "dawn chorus"], [12.0, "summer", "midday"], [2.0, "summer", "night"]]:
 		var times := []
+		var per := {}
+		var gap := 1e9
 		A.bird_log.clear()
 		A._bird_next.clear()
 		var t := 0.0
-		while t < 180.0:
+		while t < 300.0:
 			for call in A.bird_tick(t, c[0], c[1], spots, true):
 				times.append(t)
+				if per.has(call[2]):
+					gap = minf(gap, t - per[call[2]])
+				per[call[2]] = t
 			t += 0.25
 		var worst := 0
 		for t0 in times:
 			worst = maxi(worst, times.filter(func(x): return x >= t0 and x < t0 + 10.0).size())
 		var night: bool = c[2] == "night"
-		ok(worst <= 3 and (times.size() == 0 if night else times.size() >= 4), "birds, %s (12 perched birds, 180 s): %d calls, at most %d per 10 s" % [c[2], times.size(), worst])
+		ok(worst <= 2 and gap >= 20.0 and per.size() <= 2 and (times.size() == 0 if night else times.size() >= 4),
+			"birds, %s (12 perched birds, 300 s): %d calls from %d birds, at most %d per 10 s, one bird at most every %.0f s" % [c[2], times.size(), per.size(), worst, gap if gap < 1e8 else 0.0])
+	var bg: float = A.man.bird_cardinal_1.lufs + A.gain("bird_cardinal_1")
+	ok(A.man.bird_cardinal_1.tp + A.gain("bird_cardinal_1") <= -24.0 + 0.05, "bird calls 6 dB softer: cardinal peak %.1f dBFS (%.1f LUFS)" % [A.man.bird_cardinal_1.tp + A.gain("bird_cardinal_1"), bg])
+	# people ("trail life")
+	var pi := AudioServer.get_bus_index("People")
+	ok(pi > AudioServer.get_bus_index("Ambience") and AudioServer.get_bus_send(pi) == "Ambience" and is_equal_approx(AudioServer.get_bus_volume_db(pi), A.PEOPLE_BUS_DB), "People bus > Ambience at %.0f dB" % AudioServer.get_bus_volume_db(pi))
+	var ploud := []
+	var pmax := -99.0
+	for k in A.man:
+		if k == "people_murmur" or A.PEOPLE.any(func(f): return k.begins_with(f + "_")):
+			var hl: float = A.man[k].lufs + A.gain(k)
+			pmax = maxf(pmax, hl)
+			if hl > -28.0 or A.man[k].tp + A.gain(k) > -6.0:
+				ploud.append(k)
+	var nppl: int = A.man.keys().filter(func(k): return A.PEOPLE.any(func(f): return k.begins_with(f + "_"))).size()
+	ok(nppl >= 12 and A.man.has("people_murmur") and ploud.is_empty(), "people: %d one-shots + murmur, loudest %.1f LUFS within 5 m (limit -28); too loud: %s" % [nppl, pmax, ploud])
+	var lp: Node = A.play_event("laugh", Vector3(3, 1, 3))
+	ok(lp is AudioStreamPlayer3D and lp.bus == "People" and lp.unit_size == 5.0 and is_equal_approx(lp.max_db, lp.volume_db), "laugh (positional) -> %s on People, unit 5 m, max_db = volume (no boost inside 5 m)" % [lp.stream.resource_path.get_file() if lp else "-"])
+	if lp:
+		lp.stop()
+	var grp := [[Vector3(10, 1, 0), 4]]
+	for c in [[10.0, "day, a group + a dog", grp, [Vector3(20, 0.5, 0)]], [23.0, "23:00", grp, [Vector3(20, 0.5, 0)]], [10.0, "nobody near", [], []]]:
+		A.people_log.clear()
+		A._people_next.clear()
+		var pt := []
+		var kinds := {}
+		var t := 0.0
+		while t < 300.0:
+			for call in A.people_tick(t, c[0], c[2], [], c[3], true):
+				pt.append(t)
+				kinds[call[0]] = kinds.get(call[0], 0) + 1
+			t += 0.25
+		var worst := 0
+		for t0 in pt:
+			worst = maxi(worst, pt.filter(func(x): return x >= t0 and x < t0 + 10.0).size())
+		var want_none: bool = c[1] != "day, a group + a dog"
+		ok(worst <= A.PEOPLE_CAP and (pt.is_empty() if want_none else (kinds.has("laugh") and kinds.has("chatter") and kinds.has("dog_bark") and pt.size() <= 40)),
+			"people, %s (300 s): %s, at most %d per 10 s" % [c[1], kinds, worst])
+	A.people_log.clear()
+	A._people_next.clear()
+	# tyres: surface -> loop, loudness by speed
+	var tmap := {}
+	for sf in ["asphalt", "grass", "gravel", "mulch", "boards", "brick"]:
+		tmap[sf] = A.rider_state({"mode": "bike", "speed": 5.0, "top": 9.0, "throttle": 1.0, "sprinting": false, "stamina": 1.0, "floor": true, "surface": sf}).tire
+	ok(tmap.asphalt == "tire_asphalt" and tmap.grass == "tire_grass" and tmap.gravel == "tire_gravel" and tmap.mulch == "tire_gravel" and tmap.boards == "tire_boards" and tmap.brick == "tire_brick", "tyres by surface: %s" % tmap)
+	var tl := []
+	var tbad := []
+	for tn in ["tire_asphalt", "tire_brick", "tire_grass", "tire_gravel", "tire_boards"]:
+		var base: float = A.man[tn].lufs + A.gain(tn)
+		var walk: float = base + linear_to_db(A.tire_gain(1.4))
+		var fast: float = base + linear_to_db(A.tire_gain(12.0))
+		tl.append("%s %.1f / %.1f" % [tn.trim_prefix("tire_"), walk, fast])
+		if walk > -30.0 or fast > -24.0 + 0.05:
+			tbad.append(tn)
+	ok(tbad.is_empty(), "tyre loudness at walking pace (1.4 m/s) / sprint (limit -30 / -24 LUFS): %s" % ", ".join(tl))
 	A.bird_log.clear()
 	A._bird_next.clear()
 	var ball: Dictionary = A.mix(20.0, "summer", {"falls_m": 900.0, "river_m": 500.0, "downtown_m": 0.0, "elev_m": 280.0, "fluor_m": 90.0, "ballgame": true})
@@ -142,9 +204,9 @@ func _checks():  # on the first frame: the autoloads are in the tree and ready
 	ok(tm != null and tm.stream.resource_path.get_file().begins_with("trolley_bell_") and is_equal_approx(tm.pitch_scale, 1.0), "trolley.gd's bicycle_bell at pitch 0.55 -> %s" % [tm.stream.resource_path.get_file() if tm else "-"])
 	var b1: Node = A.play_event("bicycle_bell", Vector3(20, 1, 5))
 	var b2: Node = A.play_event("bicycle_bell", Vector3(22, 1, 5))
-	A._now += 7.0
+	A._now += 11.0
 	var b3: Node = A.play_event("bicycle_bell", Vector3(22, 1, 5))
-	ok(b1 != null and b2 == null and b3 != null, "NPC cyclist bells: at most one per 6 s")
+	ok(b1 != null and b2 == null and b3 != null and b1.bus == "People" and b1.max_distance <= 50.0, "NPC cyclist bells: at most one per 10 s, on People, heard to %.0f m" % (b1.max_distance if b1 else 0.0))
 	var loud: Node = A.play_event("church_bell_noon", null, 30.0)
 	ok(loud != null and loud.volume_db + float(A.man.church_bell_noon.tp) <= -6.0 + 0.01, "event peak clamp: church_bell_noon +30 dB -> %.1f dB (peak %.1f dBFS)" % [loud.volume_db, loud.volume_db + float(A.man.church_bell_noon.tp)])
 	var kids := A.get_child_count()
@@ -335,6 +397,20 @@ func _process(_dt: float) -> bool:
 		return false
 	var pedal: AudioStreamPlayer = A.loops.chain_pedal_loop
 	ok(A.surface == "boards" and pedal.playing and pedal.volume_db > -60.0 and absf(pedal.pitch_scale - 71.4 / 80.0) < 0.02, "runtime: surface %s, chain_pedal_loop playing=%s %.0f dB pitch %.2f" % [A.surface, pedal.playing, pedal.volume_db, pedal.pitch_scale])
+	ok(not A.loops.freehub_click_loop.playing and pedal.playing, "runtime: pedalling -> no freehub clicks (playing: %s)" % [A.loops.keys().filter(func(k): return A.loops[k].playing)])
+	var coast: Dictionary = A.rider_state({"mode": "bike", "speed": 6.0, "top": 9.0, "throttle": 0.0, "sprinting": false, "stamina": 1.0, "floor": true, "surface": "grass"})
+	ok(coast.freehub and not coast.pedal and coast.tire == "tire_grass", "coasting on grass -> freehub + tire_grass, no pedal")
+	A._recent.erase("bicycle_bell")
+	var r1: bool = A.ring_bell(P)
+	var bl: Node = A._pool2d.filter(func(q): return q.playing and q.stream and q.stream.resource_path.get_file() == "bicycle_bell.ogg").front() if r1 else null
+	var r2: bool = A.ring_bell(P)
+	A._now += 0.45
+	var r3: bool = A.ring_bell(P)
+	P.mode = "walk"
+	var r4: bool = A.ring_bell(P)
+	P.mode = "bike"
+	ok(r1 and bl != null and is_equal_approx(bl.pitch_scale, 1.0) and not r2 and r3 and not r4 and InputMap.has_action("bell"),
+		"player bell (\"bell\" action): rings at pitch 1.0, 0.4 s cooldown (again at once: %s, after 0.45 s: %s), not on foot: %s" % [r2, r3, r4])
 	ok(A.reverb and str(AudioServer.get_bus_send(AudioServer.get_bus_index("Vehicle"))) == "Tunnel", "runtime: in the tunnel -> Vehicle sends to Tunnel")
 	var eng: Node = M.content.buses[0].node.get_node_or_null("audio_roll")
 	ok(eng != null and eng.volume_db < -40.0, "runtime: bus stopped at the kerb -> roll fading (%.0f dB), no idling engine" % (eng.volume_db if eng else 0.0))

@@ -261,3 +261,144 @@ These files are changing under other agents, so the lines are given by their con
 3. **game/crowd/traffic.gd** (the blocked-car branch). Delete `crowd._audio("horn", Vector3(car.xz.x, crowd.main.ground(car.xz).y + 1.0, car.xz.y))  # ponytail: no horn sound yet`. The horn is muted in audio.gd; `honks` and `honk.emit(car)` can stay.
 4. **game/content/content.gd, `_physics_process`, the `_slot_hour == 12` noon bells.** audio.gd's `_bells` already rings the nearest church at noon. Replace the loop body's `if audio: audio.play_event("church_bell_noon", b)` with nothing: keep `bells_rung += 1`. Otherwise the 50 s cooldown in audio.gd drops the duplicates anyway.
 5. **Nothing is needed for the falls position:** audio.gd uses `main.lm.reedy_river_falls` and `main.wj.river`, which exist. If the landmark sits at the crest rather than the plunge pool, the 12 m "full" radius may want the pool's position instead.
+
+## Round 2 (2026-09-25, after the merged Linux build)
+
+Bennett, from the merged Linux build:
+- "too heavy on the water and bird sounds (needs to be subtler and have people sounds like bike bells and laughter and muted conversation)"
+- "when biking on asphalt or grass, the sound is unpleasant"
+- "I need ability to ring my bell"
+
+### 1. Water and birds, halved again
+
+| Sound | Before | After |
+|---|---|---|
+| Falls, at the plunge pool | -22 LUFS | -26 LUFS |
+| Falls, how far it is heard | 150 m | silent at 100 m |
+| Plunge-pool bed | full inside 12 m, heard to 70 m | full inside 10 m, heard to 50 m |
+| Far roar | -33 LUFS, 35-150 m | -37 LUFS, 25-100 m |
+| River | -31 LUFS, heard within 60 m | -34 LUFS, heard within 30 m |
+| Water bus low-pass | opens within 30 m | opens within 20 m; 4.4 kHz at 50 m, 1.7 kHz at 100 m |
+| Bird call level | -18 dBFS peak | -24 dBFS peak (6 dB softer) |
+| Each bird calls every | dawn 10-20 s, day 15-30 s | dawn 20-35 s, day 25-45 s, dusk 30-50 s |
+| Birds heard at once | at most 3 | at most 2 (dusk: 1) |
+| Calls per 10 s, anywhere | at most 3 | at most 2, at least 3 s apart |
+
+The wind bed is unchanged at -34 LUFS. In the check's 300 s simulation with 12 perched birds:
+- dawn: 21 calls, the same bird never twice within 21 s;
+- midday: 17 calls, never within 26 s;
+- night: none.
+
+### 2. People ("trail life", new)
+
+Four new sounds, all CC0 recordings from freesound.org, credited in docs/ATTRIBUTION.md and fetched by `tools/audio/fetch_field.sh`, which also checks their sha256s:
+- **`people_murmur`**: a 25 s mono loop layered from priesjensen 482990 (an outdoor cafe in Copenhagen) and Bansemer 160494 (a small crowd outdoors). It is low-passed at 1.6 kHz so no words come through.
+- **`laugh_1..6`**: from moxobna 76693, 324894 and ehohnke 242244. Each is a whole laugh of 1.3-3.2 s, found on a 0.3 s envelope.
+- **`chatter_1..6`**: from 482990. Each is the most speech-like 3 s of it, low-passed at 1.8 kHz, with 0.3 s fades in and 0.5 s fades out.
+- **`dog_bark_1..4`**: from Wax_vibe 635877 and Heigh-hoo 54545, both recorded at a distance, low-passed at 3.5 kHz.
+
+`import_field.py` gained `--oneshots N` (with `--smooth`, `--minlen` and `--windows`) to cut these, and `synth.py --remix` re-applies mix.json without re-rendering.
+
+How audio.gd drives them (`_people`, `people_tick`):
+- It looks at `Crowd.agents` within 30 m.
+- A group is 3 or more people on foot within 6 m of one another; a pair is two within 3 m.
+- The Cafe (`lm.swamp_rabbit_cafe`), the restaurant patios (`Crowd.patios`), the market tents while they are up, and the Falls Park lawn (`lm.falls_park`, 09:00-20:00) count as groups.
+- Dogs are `Crowd` agents of type "dog" plus `wildlife.dogs`.
+
+What plays:
+- The murmur sits at the nearest group, weighted by its size.
+- A laugh every 40-90 s near a group.
+- A snippet of talk every 20-45 s near a group, or every 30-60 s near a pair.
+- A dog bark every 40-90 s.
+
+Limits:
+- At most 2 people sounds per 10 s.
+- Nothing from 22:00 to 07:00 or in heavy rain.
+- In the 300 s check with a group and a dog: 8 laughs, 13 snippets of talk and 5 barks under the first cadence; the cadence was then halved.
+
+The ringing of cyclists passing (`crowd.gd`'s `bicycle_bell`) is now at most one per 10 s, heard to 45 m.
+
+**Nothing louder than -28 LUFS at 5 m.** People sounds play on a new "People" bus (-10 dB, sending into Ambience) with `unit_size` 5 and `max_db` equal to their volume. So within 5 m they stay at their mix level (-30 or -32 LUFS) and are never boosted, and beyond 5 m they fade with distance.
+
+The playground kids loop is unchanged at -34 LUFS.
+
+### 3. Tyres
+
+The rider loops are rebuilt as 4 s loops, all low-passed under 4.5 kHz, with no fixed-rate impulses that turn into a buzz when the pitch rises with speed:
+
+| Surface | New sound |
+|---|---|
+| asphalt | a smooth 70-600 Hz hum, a faint fine grain and an air floor |
+| grass (new, `tire_grass`) | a soft 0.4-3.5 kHz swish, swelling slowly |
+| gravel and mulch (`tire_gravel`, replacing `tire_mulch`, which is deleted) | a light, smooth crunch |
+| boards | a hollow tick every 0.09-0.16 s, irregular |
+| brick | the asphalt hum with soft irregular joint thumps |
+
+Other changes:
+- Tyre pitch runs 0.8-1.3 (was 0.7-1.4).
+- A surface change crossfades over 0.3 s in equal power; pedal and freehub crossfade the same way.
+- The chain is a quiet low whirr at -37 LUFS (the old version had a 60 Hz roughness).
+- The freehub is 24 soft irregular ticks at pitch 0.6-1.3, and plays only when coasting (asserted).
+
+Tyre loudness (`tire_gain` = (v/8)^0.75), asserted:
+- asphalt: -35.4 LUFS at walking pace (1.4 m/s), -24.0 at 8 m/s and up;
+- the others: -36.4 and -25.0.
+
+### 4. Player bell
+
+- **New input action `bell`:** the B key and gamepad X/Square (joypad button 2).
+- **player.gd `_drive`:** on wheels (bike, ebike, trishaw, skates), the `bell` action calls `Audio.ring_bell(self)`. That rings `bicycle_bell` at pitch 1.0, with a 0.4 s cooldown, and does nothing on foot. The old B-key handler in audio.gd is gone.
+- **Making way:** `ring_bell` calls the existing yield hook `Crowd.bell_heard()`, where agents within 15 m wave and step aside. It skips the call while B is physically held, because crowd.gd still answers the B key itself.
+- **Gamepad clash:** button X is also `use`. Every gamepad button is already bound, so pressing X on a bike near something usable also rings. The input owner may want a different button.
+
+### Round 2 measurements
+
+| Sound | Source | File LUFS | File peak dBTP | Mix gain dB | Heard | Ring dB | Crackle |
+|---|---|---|---|---|---|---|---|
+| river_falls_near | field | -18.3 | -3.9 | -7.7 | -26.0 LUFS | 3.2 | 0.6 |
+| river_falls_far | field | -18.1 | -4.1 | -18.9 | -37.0 LUFS | 3.8 | 0.0 |
+| river_reach | field | -18.4 | -3.1 | -15.6 | -34.0 LUFS | 5.4 | 3.1 |
+| wind_light | field | -18.3 | -3.7 | -15.7 | -34.0 LUFS | 3.2 | 0.2 |
+| tire_asphalt | synth | -15.2 | -3.5 | -8.8 | -24.0 LUFS | 4.2 | 0.2 |
+| tire_grass | synth | -15.3 | -4.1 | -9.7 | -25.0 LUFS | 4.0 | 0.0 |
+| tire_gravel | synth | -19.4 | -3.0 | -5.6 | -25.0 LUFS | 4.3 | 0.8 |
+| tire_boards | synth | -13.7 | -3.8 | -11.3 | -25.0 LUFS | 6.1 | 0.2 |
+| tire_brick | synth | -13.6 | -3.6 | -11.4 | -25.0 LUFS | 4.2 | 6.8 |
+| chain_pedal_loop | synth | -14.6 | -3.8 | -22.4 | -37.0 LUFS | 4.7 | 0.7 |
+| freehub_click_loop | synth | -22.2 | -4.1 | -17.8 | -40.0 LUFS | 9.4 | 43.1 |
+| people_murmur | field | -18.1 | -3.9 | -13.9 | -32.0 LUFS | 2.9 | 0.0 |
+| laugh_1 | field | -20.2 | -8.0 | -9.8 | -30.0 LUFS | 7.8 | 0.0 |
+| laugh_4 | field | -20.2 | -5.2 | -9.8 | -30.0 LUFS | 7.0 | 0.6 |
+| chatter_2 | field | -20.1 | -4.7 | -11.9 | -32.0 LUFS | 5.0 | 0.0 |
+| dog_bark_2 | field | -20.1 | -4.6 | -9.9 | -30.0 LUFS | 0.0 | 0.0 |
+| bicycle_bell | synth | -14.2 | -3.4 | -12.6 | -16.0 dBFS peak | 88.7 | 0.0 |
+| bird_cardinal_1 | synth | -7.2 | -3.6 | -20.4 | -24.0 dBFS peak | 23.0 | 0.0 |
+| bird_robin_1 | synth | -9.2 | -3.6 | -20.4 | -24.0 dBFS peak | 34.9 | 0.0 |
+
+Notes on the table:
+- **Heard:** loudness at full weight for beds and loops, and within 5 m for people sounds; peak as heard for events.
+- **Ringing:** the high readings on the bells and birds are their tones, which is expected. The ringing check applies to loops only.
+- **Crackle:** the freehub is rhythmic by design.
+
+### Round 2 verification
+
+Both checks were run headless the check_all way, with a fresh `XDG_DATA_HOME`:
+- **check_audio.gd:** every non-music assertion passes (90 ok). New ones: the water curve and cutoff, the river at -34, the plunge pool at -26, birds (at most 2 per 10 s, each bird no more often than every 20 s, 2 birds at most, 6 dB softer), the People bus, the people level limit, positional people with no boost, people scheduling (day / 23:00 / nobody near), tyres by surface, tyre loudness at walking pace and sprint, the NPC bell at one per 10 s, no freehub while pedalling, coasting on grass, and the player bell (pitch, cooldown, not on foot, the action exists).
+- **check_audio.py:** all 109 non-music sounds pass (loudness, peaks, loop seams, ringing, crackle; the people layer present and at or under -28).
+- **Remaining failures are all music, from another agent's uncommitted music rework.** `game/audio/music.gd`, `tools/audio/music_synth.py` and `music/manifest.json` are modified in the working tree: new rain, winter, dawn and night_city moods at 58-84 bpm, with fragments still rendering (`trail_G_4` missing; `IndexError` on a half-written file). check_audio.py's music rules (72-96 bpm, peak -6) and check_audio.gd's (trail stems, 20-90 s gaps) predate that rework. I left music alone; the music owner needs to update those rules when the render finishes.
+
+### Round 2 hand-off edits
+
+1. **game/crowd/crowd.gd, `_unhandled_input`:** make the bell follow the action and leave the ringing to Audio. Replace
+   `if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_B and player and player.get("mode") in ["bike", "ebike", "skates", "trishaw"]:`
+   with
+   `if e.is_action_pressed("bell") and not e.is_echo() and player and player.get("mode") in ["bike", "ebike", "skates", "trishaw"]:`
+   Once that lands, delete `and not Input.is_physical_key_pressed(KEY_B)` in audio.gd `ring_bell`, which is mine to change.
+2. **game/crowd/crowd.gd, `bell_heard`:** only NPCs within 6 m ahead should step aside. Replace
+   `if a.xz.distance_to(ppos) < 15.0:`
+   with
+   `var fwd := Vector2(-player.global_basis.z.x, -player.global_basis.z.z).normalized()`
+   (placed before the loop) and
+   `if a.xz.distance_to(ppos) < 6.0 and (a.xz - ppos).dot(fwd) > 0.0:`
+3. **Mobile HUD (game/ui/hud.gd or the touch-controls owner):** touch needs a bell button, shown only while on wheels (`p.mode in ["bike", "ebike", "trishaw", "skates"]`), whose `pressed` calls `get_node("/root/Audio").ring_bell()`. An `InputEventAction` "bell" works too, since player.gd reads the action.
+4. The round 1 hand-offs still apply: wildlife.gd `_bird_audio`, trolley.gd, traffic.gd, content.gd noon bells.

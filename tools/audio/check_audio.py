@@ -15,7 +15,7 @@ a fragment (50 ms windows 40 dB under its loudness), seamless, length = bars x 4
 tonic; spectral centroid printed against the oscillator score (tools/audio/music_baseline.json).
 Run: python3 tools/audio/check_audio.py
 """
-import os, subprocess, sys, json
+import os, re, subprocess, sys, json
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from synth import SOUNDS, OUT, SR, RETIRED, MIX, target
@@ -24,10 +24,11 @@ import measure
 RHYTHMIC = {"freehub_click_loop": 80.0, "tire_boards": 80.0, "tire_brick": 80.0}
 bad = 0
 mf = json.load(open(os.path.join(OUT, "manifest.json"))) if os.path.exists(os.path.join(OUT, "manifest.json")) else {}
-extra = [n for n, e in mf.items() if n not in SOUNDS and e.get("source") == "field"]  # optional beds (trail_dusk, trolley_stop)
+extra = [n for n, e in mf.items() if n not in SOUNDS and e.get("source") == "field"]  # optional beds, the people layer
+missing = [n for n in ["people_murmur"] + ["%s_%d" % (k, i) for k, c in (("laugh", 6), ("chatter", 6), ("dog_bark", 4)) for i in range(1, c + 1)] if n not in mf]
 print("%-26s %2s %6s %7s %6s %6s %6s %13s %6s %6s  %s" % ("name", "ch", "secs", "peak_dB", "lufs", "gain", "heard", "tonal", "crk", "src", "ok"))
 for name in list(SOUNDS) + extra:
-    _, secs, ch, loop = SOUNDS[name] if name in SOUNDS else (None, None, 2, True)
+    _, secs, ch, loop = SOUNDS[name] if name in SOUNDS else (None, None, mf[name].get("ch", 2), mf[name].get("loop", True))
     path = os.path.join(OUT, name + ".ogg")
     e = mf.get(name, {})
     field = e.get("source") == "field"
@@ -61,8 +62,14 @@ for name in list(SOUNDS) + extra:
     bad += bool(why)
     print("%-26s %2d %6.2f %7.2f %6.1f %6.1f %6.1f %13s %6s %6s  %s" % (name, ch, dur, peak, e.get("lufs", float("nan")), e.get("gain_db", float("nan")), heard,
           ("%.1f @ %5.0f" % (t, hz)) if loop else "-", ("%.1f" % crk) if loop else "-", "field" if field else "synth", "ok" if not why else "FAIL " + ", ".join(why)))
+for n in missing:
+    print("%-26s MISSING (tools/audio/fetch_field.sh)" % n); bad += 1
+people = [n for n in extra if re.match(r"(people_murmur|laugh_|chatter_|dog_bark_)", n)]
+loud = [n for n in people if mf[n]["lufs"] + mf[n]["gain_db"] > -28.0]
+print("people layer: %d sounds, loudest %.1f LUFS within 5 m (limit -28)%s" % (len(people), max([mf[n]["lufs"] + mf[n]["gain_db"] for n in people] or [-99]), "" if not loud else " FAIL too loud: %s" % loud))
+bad += len(loud)
 gone = [n for n in RETIRED if os.path.exists(os.path.join(OUT, n + ".ogg"))]
-print("retired (horns, diesel bus engine, bird beds): %s" % ("all removed" if not gone else "FAIL still present: %s" % gone))
+print("retired (horns, diesel bus engine, bird beds, mulch tyre): %s" % ("all removed" if not gone else "FAIL still present: %s" % gone))
 bad += len(gone)
 import sampler
 MUS = os.path.join(OUT, "music")

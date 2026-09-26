@@ -90,8 +90,9 @@ Also worth a look: talk to residents (F), the quest log (J), a Cafe meal, a hamm
 ## Audio
 
 The soundscape is meant to be quiet (Bennett, 2026-09-25: "peaceful and nature-focused", Firewatch as the
-reference): wind in the leaves is the default bed (about -34 LUFS), water only near the Reedy (60 m) and the falls
-(150 m), birds as occasional single calls, no traffic, horns or engines. The water beds and the default wind are CC0
+reference): wind in the leaves is the default bed (about -34 LUFS), water only near the Reedy (30 m) and the falls
+(100 m), birds as occasional single calls, a quiet layer of people (muted murmur, the odd laugh or dog bark near
+groups; nothing after 22:00), no traffic, horns or engines. **B** / gamepad X (the `bell` action) rings your bell on wheels. The water beds and the default wind are CC0
 field recordings (`tools/audio/fetch_field.sh`, credits in docs/ATTRIBUTION.md); the other beds and all effects are
 synthesized (`tools/audio/synth.py`, seeded numpy, 48 kHz OGG in `game/assets/v2/audio/`); the music is played
 offline on CC0 sampled instruments (`tools/audio/music_synth.py`, `fetch_samples.sh`). Levels come from targets in
@@ -115,10 +116,11 @@ Several files of the same place (`import_field.py a.m4a b.m4a --as river_falls_n
   Ambience > Water (low-pass that closes with distance from the water), SFX, Vehicle, UI, Music.
 - Ambience crossfades (~4 s), at most 5 beds at once: wind in the leaves all day (quieter downtown); dusk cicadas
   (summer), dry leaves (fall); night crickets (summer, fall), spring peepers (spring); the falls (plunge pool
-  inside 70 m, the far roar to 150 m), the river within 60 m of its banks, a faint downtown air (day/night), wind
+  inside 50 m, the far roar to 100 m), the river within 30 m of its banks, a faint downtown air (day/night), wind
   above 450 m on Paris Mountain, light rain. Birds: single calls from the nearest perched birds (wildlife.gd:
-  cardinal, blue jay, mockingbird; plus wren, robin, chickadee, titmouse, dove), each every 15-30 s by day and
-  10-20 s in the dawn chorus 05:30-07:30, at most 3 birds and 3 calls per 10 s, none at night. Point sources at
+  cardinal, blue jay, mockingbird; plus wren, robin, chickadee, titmouse, dove), each every 25-45 s by day and
+  20-35 s in the dawn chorus 05:30-07:30, at most 2 birds and 2 calls per 10 s, none at night. People: murmur, laughs,
+  talk and dog barks from nearby groups, patios, the market and the Falls Park lawn (People bus, <= -28 LUFS at 5 m). Point sources at
   the Unity Park playground and splash pad, the fountain jets and the Saturday Market (only within earshot);
   Greenlink buses and the trolley roll softly when moving within 80 m (electric: quiet at the stops), the
   trolley rings its bell as it pulls away; one noon peal from the nearest church or bell tower.
@@ -152,6 +154,14 @@ swim, a game night, a Bike Taxi ride, the Cafe, a hammock and a co-op host + joi
 interactivity, events, co-op (server + client, listen host + two clients, the trishaw ride passenger), weather, crowds.
 Each check can also run alone; its header comment has the command. The suite gives itself a fresh user data dir
 (`XDG_DATA_HOME`, or `SRS_DATA_HOME` to choose one) so concurrent runs never share `user://save.json`.
+
+**Frame-time gate (manual, needs the GPU box):** on the M1 Mac Mini, from the repo root, `bash tools/check_perf.sh`
+renders every `tools/render_stills.gd` pose on the High tier with both renderers (Forward+ and Mobile) and fails when
+any pose measures under 60 fps (DESIGN.md "Art direction" budget); it takes the shared `/tmp/srs-mac.lock`, writes
+the stills and `frametimes.json` to `build/perf/<renderer>/` and prints launch-to-title against its 8 s / 12 s targets.
+Run it before a release and after any change to world_builder.gd, the shaders, env.gd or the foliage. The headless
+suite carries a proxy (check_world's frame proxy: script time per frame of the streamed world with the crowd active,
+mean under 4 ms). Tiers and measurements: docs/CHECKPOINT-perf.md.
 
 ## Regenerate the world
 
