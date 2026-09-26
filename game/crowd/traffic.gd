@@ -206,7 +206,7 @@ func _drive(car: Dictionary, dt: float, obs: Array):
 		if car.blocked > 3.0 and not car.honked:
 			car.honked = true
 			honks += 1
-			crowd._audio("horn", Vector3(car.xz.x, crowd.main.ground(car.xz).y + 1.0, car.xz.y))  # ponytail: no horn sound yet
+			pass  # horn removed (sound round: no traffic noise)
 			honk.emit(car)
 		if _closed(car.xz + f * 10.0):
 			car.dir = -car.dir

@@ -9,7 +9,7 @@ extends SceneTree
 
 const WANT := {"Linux": ["Linux", "linux.%s.x86_64"], "Windows": ["Windows Desktop", "windows.%s.x86_64"], "macOS": ["macOS", "macos.%s"],
 	"Android": ["Android", "android.%s.arm64"], "iOS": ["iOS", "ios.%s"]}
-const FILTER := "*.json,*.bin"
+const FILTER := "*.json,*.bin,OFL.txt"
 
 func _files(dir: String, out: Array):
 	for f in DirAccess.get_files_at(dir):

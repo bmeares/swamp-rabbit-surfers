@@ -21,7 +21,19 @@ const GROUND = ["grass_cluster_1", "grass_cluster_2", "grass_cluster_3", "fern_c
 const FLOWERS = ["wildflowers_black_eyed_susan", "wildflowers_coneflower"]
 const BANK = ["river_cane", "fern_cluster"]
 const PINE_M = 350.0                 # absolute elevation above which trees are loblolly pine
-const TREE_CAP = 45000
+const TREE_CAP = 100000  # was 45000: parks + streets + yards spent it before the trail rows (~40 trees near Furman)
+# Canopy forest (docs/CHECKPOINT-terrain.md): res://data/canopy_8m.bin (tools/osm canopy_raster: NLCD 2021 tree canopy
+# cover + land cover, OSM woods) on a jittered FOREST_STEP grid (x 3.0 on Low / mobile: its 1.2 GB budget): a tree where
+# rand < smoothstep(25, 80, canopy %) (x 0.6 in developed classes, whose yards and streets already get trees),
+# species by land cover. Own draw tiers: LOD0 / LOD1 close, impostors far; the terrain's painted canopy mips carry
+# the forest beyond (terrain.gd, tools/osm terrain_textures).
+const FOREST_CAP = 1000000
+const FOREST_STEP = 13.0
+const FOREST_TILE_CAP = {"High": 400, "Low": 80}  # trees per 256 m tile (a full-canopy tile at 13 m holds ~390)
+const FOREST_TIERS = {"High": {"full": 40.0, "young": 95.0, "fade": 650.0, "margin": 80.0},
+	"Low": {"full": 30.0, "young": 70.0, "fade": 380.0, "margin": 50.0}}
+var forest := {}  # <species>_<age> -> Array[Transform3D]: canopy forest trees (FOREST_TIERS)
+var _imps := {}   # id -> _impostor(id), built once (its material is the one apply_season tints)
 const GROUND_CAP = 80000
 const PROPS = "res://assets/models/props/%s.glb"
 const CELL = 32.0                   # spatial hash cell, m
@@ -173,7 +185,7 @@ func build():
 	for c in get_children():
 		c.free()
 	lamp_grid.clear(); lamp_pool.clear(); cobra_grid.clear(); cobra_pool.clear(); seats.clear(); food_trucks.clear(); market_tents.clear(); bcycle_docks.clear(); counters.clear(); leaf_cells.clear(); porch_grid.clear(); porch_pool.clear(); house_porch.clear(); house_counts.clear(); _house_spots.clear(); _emissive.clear(); night_on = false; slides.clear(); elevators.clear(); trail_bridges.clear(); span_decks.clear(); berm = {}; _berm_rect = Rect2(); _berm_grass.clear(); trail_gates.clear(); kiosks.clear(); jets.clear(); path_lights = 0; windsocks.clear(); anchors.clear()
-	nature.clear(); props.clear(); bld_spots.clear(); kit.clear(); seg_grid.clear(); bld_grid.clear(); stats.clear()
+	nature.clear(); forest.clear(); _imps.clear(); props.clear(); bld_spots.clear(); kit.clear(); seg_grid.clear(); bld_grid.clear(); stats.clear()
 	sts.clear(); tiles.clear(); tile_bodies.clear(); lm_rects.clear(); mills.clear(); mill_done.clear(); kits.clear()
 	hero_lights.clear(); _hero_n.clear(); _dropped.clear(); trolley_stops.clear()
 	_later.clear(); _built.clear(); _passes.clear(); _specs.clear(); _mms.clear(); _mm_src.clear(); _mm_use.clear(); _bspecs.clear(); _bcol.clear(); _cols.clear(); _em_rules.clear(); _em_mats.clear(); _seasoned.clear()
@@ -257,7 +269,7 @@ func build():
 	_trail_marks(w)
 	_ribbons("river", w.river, 14.0, Y.river, COL.river, true)
 	var parks: Array = w.parks.filter(func(p): return not _in_falls(_centroid(p)))
-	_polys("parks", parks, Y.parks, COL.park)
+	# parks: Terrain3D paints their lawn (tools/osm control_map); `parks` still drives the park tree scatter
 	for p in w.water.filter(func(p): return not _in_falls(_centroid(p))):
 		_water_plane(PackedVector2Array(p.map(_v2)))
 	lap.call("ribbons+polys")
@@ -1422,7 +1434,7 @@ func _scatter(parks: Array, w: Dictionary):
 					_tree(Vector2(p.x, p.z), "dogwood" if rng.randf() < 0.4 and _has(FOLIAGE % "dogwood_mature") else "southern_magnolia")
 	_along(w.trail, 12.0 / d, func(p, n):
 		for side in [-1, 1]:
-			if rng.randf() >= 0.3:
+			if rng.randf() >= 0.3 and p.length() > 1200.0:
 				_tree(p + n * 5.0 * side, "willow_oak" if rng.randf() < 0.5 else "red_maple"))
 	_along(w.trail, 4.0 / d, func(p, n):
 		for side in [-1, 1]:
@@ -1432,21 +1444,10 @@ func _scatter(parks: Array, w: Dictionary):
 	_along(w.river, 6.0 / d, func(p, n):
 		for side in [-1, 1]:
 			_ground(BANK[rng.randi() % 2], p + n * rng.randf_range(8.0, 10.0) * side))
-	var hm: Dictionary = terrain.meta
-	var g := 32.0 / sqrt(d)
-	var x := float(hm.top_left_x_m)
-	while x < hm.top_left_x_m + hm.cols * hm.px_m:
-		loading_tick()
-		var z := float(hm.top_left_z_m)
-		while z < hm.top_left_z_m + hm.rows * hm.px_m:
-			var p := Vector2(x, z) + Vector2(rng.randf(), rng.randf()) * g
-			if terrain.height(p.x, p.y) + hm.ground_m > PINE_M and rng.randf() < 0.7:
-				_tree(p, "loblolly_pine")
-			z += g
-		x += g
 	_neighborhood_dressing(w)
 	_pocket_parks()
 	_leaf_litter(w)
+	_forest(w)
 	for e in _berm_grass:
 		nature.get_or_add(e[0], []).append(e[1])
 	_berm_grass.clear()
@@ -1474,10 +1475,80 @@ func _scatter(parks: Array, w: Dictionary):
 				_multimesh("nature_" + id + "_mid", FOLIAGE % young, nature[id].map(func(x): return x.scaled_local(Vector3.ONE * k)), "trees", [t.full, t.young, 0.0])
 			else:
 				_multimesh("nature_" + id + "_mid", FOLIAGE % id, nature[id], "trees", [t.full, t.young, 0.0])
-			var imp := _impostor(id)
+			var imp := _impostor_once(id)
 			_multimesh("nature_" + id + "_card", FOLIAGE % id, nature[id], "trees", [t.young, t.fade, t.margin], imp[0] if imp else _card(id), imp[1] if imp else null)
+	var ft: Dictionary = FOREST_TIERS.Low if density < 1.0 else FOREST_TIERS.High
+	for id in forest:
+		var lod1: String = FOLIAGE % (id + "_lod1")
+		_multimesh("nature_f_" + id, FOLIAGE % id, forest[id], "trees", [0.0, ft.full, 0.0])
+		_multimesh("nature_f_" + id + "_mid", lod1 if _has(lod1) else FOLIAGE % id, forest[id], "trees", [ft.full, ft.young, 0.0])
+		var fimp := _impostor_once(id)
+		_multimesh("nature_f_" + id + "_card", FOLIAGE % id, forest[id], "trees", [ft.young, ft.fade, ft.margin], fimp[0] if fimp else _card(id), fimp[1] if fimp else null)
 	for m in foliage_mats.values():  # the impostors (every species, loaded above): half size on Low / mobile
 		_mob_mat(m)
+
+func _impostor_once(id: String) -> Array:
+	if not _imps.has(id):
+		_imps[id] = _impostor(id)
+	return _imps[id]
+
+func _forest_species(cls: int, r: float) -> String:
+	match cls:
+		42:  # evergreen: loblolly / shortleaf pine stands
+			return "loblolly_pine" if r < 0.8 else ("willow_oak" if r < 0.9 else "red_maple")
+		43:  # mixed: Paris Mountain's pine-hardwood slopes
+			return "loblolly_pine" if r < 0.5 else ("willow_oak" if r < 0.75 else ("red_maple" if r < 0.93 else "dogwood"))
+		90:  # riparian (the Reedy and county streams): ponytail: no sycamore / river birch asset yet
+			return "red_maple" if r < 0.5 else ("willow_oak" if r < 0.9 else "loblolly_pine")
+		21, 22, 23, 24:  # town canopy: willow oak and red maple streets, magnolias
+			return "willow_oak" if r < 0.5 else ("red_maple" if r < 0.75 else ("southern_magnolia" if r < 0.87 else ("loblolly_pine" if r < 0.95 else "dogwood")))
+		_:  # 41 deciduous hardwoods, shrub, the rest
+			return "loblolly_pine" if r < 0.2 else ("willow_oak" if r < 0.55 else ("red_maple" if r < 0.88 else "dogwood"))
+
+func _forest(w: Dictionary):
+	var c: Dictionary = w.get("canopy", {})
+	if c.is_empty() or not FileAccess.file_exists(c.file):
+		return
+	var im := Image.create_from_data(int(c.cols), int(c.rows), false, Image.FORMAT_RG8,
+		FileAccess.get_file_as_bytes(c.file).decompress(int(c.bytes), FileAccess.COMPRESSION_DEFLATE))
+	var hm: Dictionary = terrain.meta
+	var o := Vector2(c.top_left_x_m, c.top_left_z_m)
+	var top := Vector2i(int(c.cols) - 1, int(c.rows) - 1)
+	var g := FOREST_STEP * (1.0 if density >= 1.0 else 3.0)
+	var trunk := CylinderShape3D.new()
+	trunk.radius = 0.3
+	trunk.height = 4.0
+	var n := 0
+	var per_tile := {}
+	var tcap: int = FOREST_TILE_CAP.High if density >= 1.0 else FOREST_TILE_CAP.Low
+	var x := float(hm.top_left_x_m)
+	while x < hm.top_left_x_m + hm.cols * hm.px_m and n < FOREST_CAP:
+		if has_method("loading_tick"):
+			call("loading_tick")  # the loading screen's progress / frame pump
+		var z := float(hm.top_left_z_m)
+		while z < hm.top_left_z_m + hm.rows * hm.px_m:
+			var p := Vector2(x, z) + Vector2(rng.randf(), rng.randf()) * g
+			var v := im.get_pixelv(Vector2i(((p - o) / c.px_m).floor()).clamp(Vector2i.ZERO, top))
+			var cov := v.r * 255.0
+			var cls := roundi(v.g * 255.0)
+			var tk := _tkey(p)
+			if cov >= 25.0 and rng.randf() < smoothstep(25.0, 80.0, cov) * (0.6 if cls >= 21 and cls <= 24 else 1.0) and per_tile.get(tk, 0) < tcap and _free_spot(p):
+				per_tile[tk] = per_tile.get(tk, 0) + 1
+				var sp := _forest_species(cls, rng.randf())
+				var age := _age()
+				forest.get_or_add(sp + "_" + age, []).append(_yaw(p, rng.randf_range(0.85, 1.2)))
+				tree_spots.append(p)
+				tree_species.append(sp + "_" + age)
+				if age != "young":
+					_collide(trunk, Transform3D(Basis(), _at(p, 2.0)))
+				n += 1
+			z += g
+		x += g
+	stats.forest = n
+	var per := {}
+	for id in forest:
+		per[id] = forest[id].size()
+	stats.forest_ids = per
 
 # Codex impostor: a unit quad (the shader billboards and sizes it from the JSON framing) + its material.
 func _impostor(id: String) -> Array:
@@ -4079,11 +4150,9 @@ var _snow_last := -1.0
 var _season_grass := Color("#6E8A3A")
 func _terrain_snow(snow: float):
 	if terrain and terrain.t3d and terrain.t3d.assets:
-		for i in terrain.MATS.size():
-			var base: Color = _season_grass if i == 0 else terrain.MATS[i][0]
-			terrain.t3d.assets.get_texture(i).albedo_color = base.lerp(Color(0.86, 0.88, 0.92), snow * 0.8) / terrain.MATS[i][0]
-	if _berm_mat:  # the embankment's grass follows the terrain's
-		_berm_mat.albedo_color = _season_grass.lerp(Color(0.86, 0.88, 0.92), snow * 0.8) / terrain.MATS[0][0]
+		terrain.apply_season(season if season != "" else "fall", snow)
+	if _berm_mat:  # the embankment's grass follows the terrain's lawn
+		_berm_mat.albedo_color = terrain.tint(0, season if season != "" else "fall", snow)
 
 func _wet(dt: float):
 	_wet_t -= dt
@@ -4225,7 +4294,7 @@ func _berm(lm: Dictionary):
 	grass.uv1_scale = Vector3.ONE * 0.1
 	grass.roughness = 0.95
 	grass.cull_mode = BaseMaterial3D.CULL_DISABLED
-	grass.albedo_color = _season_grass / terrain.MATS[0][0]
+	grass.albedo_color = terrain.tint(0, season if season != "" else "fall")
 	_berm_mat = grass
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

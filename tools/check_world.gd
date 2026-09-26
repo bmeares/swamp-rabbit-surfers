@@ -95,40 +95,46 @@ func foliage_estimate(w: Node3D, cam: Vector3, t: Dictionary, thr_px: float, wid
 	var cards := 0
 	var cells := {}
 	var heights := {}
-	for id in w.nature:
-		var age: String = id.get_slice("_", id.get_slice_count("_") - 1)
-		var tree := age in ["young", "medium", "mature"]
-		var ts: Array = w.nature[id]
-		for i in range(0, ts.size(), step):
-			var o: Vector3 = ts[i].origin
-			var d := cam.distance_to(o)
-			var path: String = w.FOLIAGE % id
-			var scale := 1.0
-			var card := false
-			if not tree:
-				if d > t.ground + t.gmargin: continue
-			elif d > t.fade + t.margin: continue
-			elif d >= t.young: card = true
-			elif d >= t.full and w._has(w.FOLIAGE % (id + "_lod1")):
-				path = w.FOLIAGE % (id + "_lod1")
-			elif age != "young" and d >= t.full:
-				var yp: String = w.FOLIAGE % (id.trim_suffix(age) + "young")
-				if not heights.has(id): heights[id] = w._height(path) / w._height(yp)
-				path = yp
-				scale = heights[id]
-			if card:
-				per_inst += 2 if w.foliage_mats.has("impostor:" + id) else 4
-				cards += 1
-				var ck := ["card", 1.0, Vector2i((Vector2(o.x, o.z) / w.CELLS.trees).floor())]
-				var cc: Array = cells.get_or_add(ck, [INF, 0])
-				cc[1] += 1
-				continue
-			var tab := lods(path)
-			per_inst += lod_tris(tab, d, scale, thr_px, width_px)
-			var key := [path, scale, Vector2i((Vector2(o.x, o.z) / w.CELLS["trees" if tree else "grass"]).floor())]
-			var c: Array = cells.get_or_add(key, [INF, 0])
-			c[0] = minf(c[0], Vector2(o.x - cam.x, o.z - cam.z).length())  # ~ nearest point of the cell box
-			c[1] += 1
+	var sets := [[w.nature, t]]  # + the canopy forest (world_builder FOREST_TIERS)
+	if "forest" in w:
+		sets.append([w.forest, t.merged(w.FOREST_TIERS.High if t.full >= 80.0 else w.FOREST_TIERS.Low, true)])
+	for st in sets:
+		var src: Dictionary = st[0]
+		var tt: Dictionary = st[1]
+		for id in src:
+			var age: String = id.get_slice("_", id.get_slice_count("_") - 1)
+			var tree := age in ["young", "medium", "mature"]
+			var ts: Array = src[id]
+			for i in range(0, ts.size(), step):
+				var o: Vector3 = ts[i].origin
+				var d := cam.distance_to(o)
+				var path: String = w.FOLIAGE % id
+				var scale := 1.0
+				var card := false
+				if not tree:
+					if d > tt.ground + tt.gmargin: continue
+				elif d > tt.fade + tt.margin: continue
+				elif d >= tt.young: card = true
+				elif d >= tt.full and w._has(w.FOLIAGE % (id + "_lod1")):
+					path = w.FOLIAGE % (id + "_lod1")
+				elif age != "young" and d >= tt.full:
+					var yp: String = w.FOLIAGE % (id.trim_suffix(age) + "young")
+					if not heights.has(id): heights[id] = w._height(path) / w._height(yp)
+					path = yp
+					scale = heights[id]
+				if card:
+					per_inst += 2 if w.foliage_mats.has("impostor:" + id) else 4
+					cards += 1
+					var ck := ["card", 1.0, Vector2i((Vector2(o.x, o.z) / w.CELLS.trees).floor())]
+					var cc: Array = cells.get_or_add(ck, [INF, 0])
+					cc[1] += 1
+					continue
+				var tab := lods(path)
+				per_inst += lod_tris(tab, d, scale, thr_px, width_px)
+				var key := [path, scale, Vector2i((Vector2(o.x, o.z) / w.CELLS["trees" if tree else "grass"]).floor())]
+				var c: Array = cells.get_or_add(key, [INF, 0])
+				c[0] = minf(c[0], Vector2(o.x - cam.x, o.z - cam.z).length())  # ~ nearest point of the cell box
+				c[1] += 1
 	var per_cell := 0
 	var card_tris := 2 if w.foliage_mats.keys().any(func(k): return k.begins_with("impostor:")) else 4
 	for key in cells:
@@ -376,7 +382,7 @@ func _initialize():
 	for g in geo:
 		var kind: String = g.name.rsplit("_", true, 2)[0] if g.get_parent().name.begins_with("tile_") else "other"
 		by_kind[kind] = by_kind.get(kind, 0) + tris(g)
-	for k in ["streets", "trail", "river", "parks", "water", "buildings"]:
+	for k in ["streets", "trail", "river", "water", "buildings"]:  # parks: Terrain3D lawn (tools/osm control_map)
 		print("%-18s tris=%d" % [k, by_kind.get(k, 0)])
 		bad += int(by_kind.get(k, 0) == 0)
 	var glb: int = w.landmarks.values().filter(func(l): return l.get_child_count() and not l.get_child(0) is MeshInstance3D).size()
@@ -531,6 +537,17 @@ func _initialize():
 	bad += int(holes.has(false) or inside > 0 or gtrees != 6 or rusty == null or col == null)
 	print("nature instances=%d density=%.1f quality=%s props %s" % [w.stats.get("nature", 0), w.density, w.stats.get("quality"), w.stats.get("props")])
 	print("foliage per species %s" % [w.stats.get("species")])
+	var pm_n := 0
+	for id in w.forest:
+		for x: Transform3D in w.forest[id]:
+			pm_n += int(Vector2(x.origin.x + 929.0, x.origin.z + 10678.0).length() < 3000.0)
+	print("canopy forest: %d trees (%s), %d within 3 km of the Paris Mountain summit (want >= 20000)" % [w.stats.get("forest", 0), w.stats.get("forest_ids", {}), pm_n])
+	bad += int(pm_n < 20000)
+	var fcam := Vector3(-500.0, w.terrain.height(-500.0, -9800.0) + 1.7, -9800.0)  # inside the Paris Mountain forest
+	var fe_h := foliage_estimate(w, fcam, w.TIERS.High, 4.0, 1920.0, 1)
+	var fe_l := foliage_estimate(w, fcam, w.TIERS.Low, 8.0, 1280.0, 1)
+	print("foliage tris inside the Paris Mountain forest: High %.2fM (budget 3.0M), Low %.2fM (budget 1.2M), cards %d / %d" % [fe_h[1] / 1e6, fe_l[1] / 1e6, fe_h[2], fe_l[2]])
+	bad += int(fe_h[1] > 3e6 or fe_l[1] > 1.2e6)
 	var sp: Dictionary = w.stats.get("species", {})
 	for k in ["willow_oak", "loblolly_pine", "southern_magnolia", "crepe_myrtle", "red_maple", "grass_cluster_1", "fern_cluster", "wildflowers_coneflower", "river_cane"]:
 		bad += int(sp.get(k, 0) == 0)

@@ -314,6 +314,8 @@ func _process(_dt: float) -> bool:
 		quit(1 if bad else 0)
 		return false
 	frame += 1
+	if frame == 1:
+		A._recent.clear()  # the static tests above played church_bell_noon/bus_door; cooldowns must not block the runtime run
 	P.speed = 7.0
 	P.throttle = 1.0
 	if frame == 20:

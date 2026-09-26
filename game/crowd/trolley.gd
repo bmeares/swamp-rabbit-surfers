@@ -140,7 +140,7 @@ func stop_points() -> Array:
 	return out
 
 func _ring():
-	crowd._audio("bicycle_bell", _pos() + Vector3.UP * 3.0, 0.55)
+	crowd._audio("trolley_bell", _pos() + Vector3.UP * 3.0, 1.0)
 	bell_t = 0.0
 
 func riding_me() -> bool:
