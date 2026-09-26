@@ -82,6 +82,7 @@
    "age_band": "young_adult",
    "body_type": "slim",
    "outfit": "Furman purple hoodie, backpack, earbuds",
+   "outfit_style": "furman",
    "home": "furman_bell_tower",
    "schedule": [
     {
@@ -121,6 +122,7 @@
    "age_band": "young_adult",
    "body_type": "average",
    "outfit": "Cafe apron, flour-dusted sleeves, bike helmet clipped to bag",
+   "outfit_style": "barista",
    "home": "neighborhood:stone_lake",
    "schedule": [
     {
@@ -940,6 +942,7 @@
    "age_band": "senior",
    "body_type": "average",
    "outfit": "garden gloves, housedress, wide straw hat",
+   "outfit_style": "gardener",
    "home": "poe_mill",
    "schedule": [
     {
@@ -1182,6 +1185,7 @@
    "age_band": "young_adult",
    "body_type": "athletic",
    "outfit": "Furman cross country singlet, split shorts",
+   "outfit_style": "furman",
    "home": "furman_lake",
    "schedule": [
     {
@@ -1279,6 +1283,7 @@
    "age_band": "young_adult",
    "body_type": "athletic",
    "outfit": "Greenville Bike Taxi jersey, cycling gloves, helmet",
+   "outfit_style": "biketaxi",
    "home": "neighborhood:downtown",
    "schedule": [
     {
@@ -1303,6 +1308,7 @@
    "age_band": "young_adult",
    "body_type": "athletic",
    "outfit": "Greenville Bike Taxi jersey, cycling gloves, helmet",
+   "outfit_style": "biketaxi",
    "home": "neighborhood:downtown",
    "schedule": [
     {
@@ -1327,6 +1333,7 @@
    "age_band": "adult",
    "body_type": "sturdy",
    "outfit": "Greenville Bike Taxi jersey, cycling gloves, helmet",
+   "outfit_style": "biketaxi",
    "home": "neighborhood:downtown",
    "schedule": [
     {
@@ -1351,6 +1358,7 @@
    "age_band": "adult",
    "body_type": "athletic",
    "outfit": "Greenville Bike Taxi jersey, cycling gloves, helmet",
+   "outfit_style": "biketaxi",
    "home": "neighborhood:downtown",
    "schedule": [
     {
@@ -1375,6 +1383,7 @@
    "age_band": "young_adult",
    "body_type": "slim",
    "outfit": "Greenville Bike Taxi jersey, cycling gloves, helmet",
+   "outfit_style": "biketaxi",
    "home": "neighborhood:downtown",
    "schedule": [
     {
@@ -1399,6 +1408,7 @@
    "age_band": "adult",
    "body_type": "average",
    "outfit": "Greenville Bike Taxi jersey, cycling gloves, helmet",
+   "outfit_style": "biketaxi",
    "home": "neighborhood:downtown",
    "schedule": [
     {
@@ -1423,6 +1433,7 @@
    "age_band": "adult",
    "body_type": "sturdy",
    "outfit": "Greenlink trolley driver uniform, cap",
+   "outfit_style": "trolley",
    "home": "neighborhood:downtown",
    "schedule": [
     {

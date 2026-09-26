@@ -218,6 +218,18 @@ func _initialize():
 	ok("trolley_model", ranges_ok and parts_ok and clean and tl.t.pause > 0.0 and absf(wheel + tl.t.s / 0.5) < 1e-4 and absf(door_y - 1.1) < 1e-4 and tl.bell_t < 1.5 and bell_z != 0.0,
 		"%d meshes (LOD0 <150 m, LOD1 150-500 m), parts=%s, clean=%s, wheel_fl.x %.3f vs -s/0.5 %.3f, door_front.y %.3f, bell %.2f s ago z %.3f" % [
 		tmis.size(), parts_ok, clean, wheel, -tl.t.s / 0.5, door_y, tl.bell_t, bell_z])
+	# 6. role outfits (npcs.json outfit_style, perf/polish round): the six Bike Taxi drivers, the trolley driver, the
+	# barista, the gardener and the Furman students carry their NPC-library outfit; cab riders wear the cycling kit
+	var want_st := {"biketaxi": ["cab_darius", "cab_hannah", "cab_pete", "cab_marisol", "cab_jonah", "cab_tess"], "trolley": ["trolley_driver"],
+		"barista": ["june_okafor"], "gardener": ["hattie_sims"], "furman": ["priya_natarajan", "quinn_delgado"]}
+	var miss_st := []
+	for st in want_st:
+		for id in want_st[st]:
+			if crowd.npc_by_id.get(id, {}).get("outfit_style", "") != st:
+				miss_st.append(id)
+	var cab_outfit: String = crowd.rider_outfit("cab_darius", "casual")
+	ok("outfits", miss_st.is_empty() and cab_outfit == "cycling", "role outfit_style on %d named NPCs (missing %s); Bike Taxi rider outfit %s" % [
+		want_st.values().reduce(func(a, v): return a + v.size(), 0), miss_st, cab_outfit])
 	print("counts at end: crowd %s, cars %d, honks %d, waves %d, bells %d, chats %d" % [crowd.counts(), tr.cars.size(), tr.honks, crowd.stats.waves, crowd.stats.bells, crowd.stats.chats])
 	print("ALL OK" if bad == 0 else "FAIL: %d" % bad)
 	quit(0 if bad == 0 else 1)

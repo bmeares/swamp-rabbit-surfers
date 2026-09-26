@@ -20,13 +20,7 @@ var _grid := {}   # Vector2i (8 m) -> PackedInt32Array tree indices
 var rng := RandomNumberGenerator.new()
 
 func bind():
-	_grid.clear()
-	var ts: PackedVector2Array = ix.world.tree_spots
-	for i in ts.size():
-		var k := Vector2i((ts[i] / 8.0).floor())
-		if not _grid.has(k):
-			_grid[k] = PackedInt32Array()
-		_grid[k].append(i)
+	_grid.clear()  # trees are found through world.trees_near (its 64 m grid also covers the lazily streamed forest)
 	added_seats = 0
 	for n in ix.world.get_children():
 		if n.get_meta("module", "") in ["gazebo", "picnic_shelter"]:
@@ -37,12 +31,9 @@ func bind():
 func nearest_tree(at: Vector2, r: float) -> int:
 	var best := -1
 	var ts: PackedVector2Array = ix.world.tree_spots
-	var k := Vector2i((at / 8.0).floor())
-	for dx in [-1, 0, 1]:
-		for dz in [-1, 0, 1]:
-			for i in _grid.get(k + Vector2i(dx, dz), PackedInt32Array()):
-				if ts[i].distance_to(at) < r and (best < 0 or ts[i].distance_to(at) < ts[best].distance_to(at)):
-					best = i
+	for i in ix.world.trees_near(at, r):
+		if best < 0 or ts[i].distance_to(at) < ts[best].distance_to(at):
+			best = i
 	return best
 
 func tick(_dt: float):

@@ -54,13 +54,13 @@ func _initialize():
 		if env.band(h) == "night": nite += s
 	print("real seconds per game day=%.0f evening golden hour+dusk (15..-2 deg)=%.0f night=%.0f" % [total, dusk, nite])
 	bad += int(absf(total - 1200) > 30 or absf(dusk - 300) > 15 or absf(nite - 240) > 15)
-	for c in [["Low", "forward_plus"], ["Medium", "forward_plus"], ["High", "forward_plus"], ["Ultra", "forward_plus"], ["Ultra", "mobile"]]:
+	for c in [["Low", "forward_plus"], ["High", "forward_plus"], ["Ultra", "forward_plus"], ["Ultra", "mobile"]]:  # perf round: Low / High / Ultra
 		env.apply(c[0], c[1])
 		var e: Environment = env.world_env.environment
 		var heavy := [e.sdfgi_enabled, e.ssr_enabled, e.volumetric_fog_enabled]
 		print("%-6s %-12s sdfgi=%s ssr=%s volfog=%s ssao=%s glow=%s dof=%s lod_px=%.0f" % [c[0], c[1], heavy[0], heavy[1], heavy[2], e.ssao_enabled, e.glow_enabled, env.world_env.camera_attributes.dof_blur_far_enabled, env.lod_px])
 		bad += int((c[0] == "Low" or c[1] == "mobile") != (heavy == [false, false, false]))
-		bad += int(env.lod_px != (8.0 if c[0] == "Low" or c[1] == "mobile" else {"Medium": 6.0, "High": 4.0, "Ultra": 2.0}[c[0]]))
+		bad += int(env.lod_px != (8.0 if c[0] == "Low" or c[1] == "mobile" else {"High": 4.0, "Ultra": 2.0}[c[0]]))
 	var old := FileAccess.get_file_as_string(env.SETTINGS) if FileAccess.file_exists(env.SETTINGS) else ""
 	env.save_quality("Low")
 	var back: String = env.load_quality()

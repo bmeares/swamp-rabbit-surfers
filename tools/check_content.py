@@ -32,7 +32,7 @@ def place(p, where):
 # Optional NPC look fields (else seeded from the id in game/content/content.gd); Codex NPC glb components.
 FACES = ("oval", "round", "angular")
 HAIRS = ("crop", "curls", "ponytail", "bob", "long", "bald", "cap")
-OUTFITS = ("casual", "cycling", "hoodie", "business", "sundress", "uniform")
+OUTFITS = ("casual", "cycling", "hoodie", "business", "sundress", "uniform", "furman", "barista", "gardener", "trolley", "biketaxi", "runner")  # the NPC library outfits (docs/CHECKPOINT-npc.md)
 
 
 def coord(r, where):

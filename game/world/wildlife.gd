@@ -67,10 +67,8 @@ var heron_homes := []
 func _ready():
 	name = "Wildlife"
 	world = main.get_node("World")
-	for i in world.tree_species.size():
-		var sp: String = world.tree_species[i]
-		if sp.begins_with("willow_oak") or sp.begins_with("red_maple"):
-			perch_trees.append(i)
+	# perch trees (willow oaks, red maples) are found near the player through world.trees_near (perf round: the scan
+	# of every tree index each second was a ~100 ms hitch once the canopy forest joined tree_spots)
 	var wj: Dictionary = main.wj
 	var dist := 0.0
 	for line in wj.river:
@@ -99,23 +97,40 @@ func _ready():
 				var p := r.position + Vector2(randf(), randf()) * r.size
 				if Geometry2D.is_point_in_polygon(p, pts):
 					lake_pts.append([p, lo + 0.12])
-	for i in BIRD_POOL:
-		birds.append(_spawn(BIRDS[i % 3], {"state": "off", "t": 0.0}))
-	for i in DUCK_POOL:
-		ducks.append(_spawn("mallard", {"state": "off"}))
 	for h in heron_homes:
 		herons.append({"home": h, "state": "off", "t": 0.0, "node": null, "anim": null})
+	# perf round (load time): the animal pools are filled lazily, a few glbs per physics frame
+	# (_fill, from the title's first frames on), not all 64 before the title
+	for i in BIRD_POOL:
+		_todo.append(func(): birds.append(_spawn(BIRDS[i % 3], {"state": "off", "t": 0.0})))
+	for i in DUCK_POOL:
+		_todo.append(func(): ducks.append(_spawn("mallard", {"state": "off"})))
 	for i in SQUIRREL_POOL:
-		squirrels.append(_spawn("grey_squirrel", {"state": "off", "t": 0.0}))
+		_todo.append(func(): squirrels.append(_spawn("grey_squirrel", {"state": "off", "t": 0.0})))
 	for i in BUTTERFLY_POOL:
-		butterflies.append(_spawn("butterfly_monarch" if i % 2 == 0 else "butterfly_swallowtail", {"state": "off", "t": randf() * 10.0}))
+		_todo.append(func(): butterflies.append(_spawn("butterfly_monarch" if i % 2 == 0 else "butterfly_swallowtail", {"state": "off", "t": randf() * 10.0})))
 	for i in RABBIT_POOL:
-		var r := {"node": rabbit_visual(), "state": "off", "t": 0.0, "kind": "swamp_rabbit", "anim": null, "hops": 0}
-		r.node.visible = false
-		add_child(r.node)
-		rabbits.append(r)
+		_todo.append(func():
+			var r := {"node": rabbit_visual(), "state": "off", "t": 0.0, "kind": "swamp_rabbit", "anim": null, "hops": 0}
+			r.node.visible = false
+			add_child(r.node)
+			rabbits.append(r))
 	for i in TURTLE_POOL:
-		turtles.append(_spawn("turtle_on_log", {"state": "off"}))
+		_todo.append(func(): turtles.append(_spawn("turtle_on_log", {"state": "off"})))
+
+var _todo: Array[Callable] = []
+# Fill the pools: FILL_PER_FRAME spawns a physics frame; true when all are there (the animals start then).
+const FILL_PER_FRAME := 3
+func _fill() -> bool:
+	for i in FILL_PER_FRAME:
+		if _todo.is_empty():
+			return true
+		_todo.pop_front().call()
+	return _todo.is_empty()
+
+func fill_now():  # checks: every pool at once
+	while not _todo.is_empty():
+		_todo.pop_front().call()
 
 static func species(id: String) -> Dictionary:
 	for s in SPECIES:
@@ -220,6 +235,8 @@ func bird_share() -> float:
 	return 1.0 if h < 9.5 else (0.6 if el > 10.0 else 0.35)
 
 func _physics_process(dt):
+	if not _todo.is_empty() and not _fill():  # filled over the title's first frames (~22 frames)
+		return
 	var p: Node3D = main.me()
 	if p == null:
 		return
@@ -252,10 +269,8 @@ func _retarget(here: Vector3):
 	# birds: the nearest perch trees within 60 m, as many as the time of day allows
 	var want := int(BIRD_POOL * bird_share())
 	var near := []
-	for i in perch_trees:
-		var tp: Vector2 = world.tree_spots[i]
-		if tp.distance_to(h2) < BIRD_R:
-			near.append(i)
+	for i in _perches(h2, BIRD_R):
+		near.append(i)
 	near.sort_custom(func(a, b): return world.tree_spots[a].distance_squared_to(h2) < world.tree_spots[b].distance_squared_to(h2))
 	for k in birds.size():
 		var e: Dictionary = birds[k]
@@ -418,6 +433,14 @@ func _retarget_turtles(h2: Vector2):
 			e.state = "off"
 			e.node.visible = false
 
+func _perches(at: Vector2, r: float) -> Array:  # willow oak / red maple tree_spots indices within r
+	var out := []
+	for i in world.trees_near(at, r):
+		var sp: String = world.tree_species[i]
+		if sp.begins_with("willow_oak") or sp.begins_with("red_maple"):
+			out.append(i)
+	return out
+
 func _perch(i: int) -> Vector3:
 	var tp: Vector2 = world.tree_spots[i]
 	var sp: String = world.tree_species[i]
@@ -432,8 +455,8 @@ func _bird_tick(e: Dictionary, dt: float):
 	if e.state == "perch" and e.t <= 0.0:  # hop to another perch tree within 25 m
 		var here: Vector2 = world.tree_spots[e.tree]
 		var cand := []
-		for i in perch_trees:
-			if i != e.tree and world.tree_spots[i].distance_to(here) < 25.0:
+		for i in _perches(here, 25.0):
+			if i != e.tree:
 				cand.append(i)
 		if cand:
 			e.from = e.node.global_position
@@ -476,8 +499,8 @@ var herons_flown := 0
 func _squirrel_tick(e: Dictionary, here: Vector3, dt: float):
 	if e.state == "sit" and e.node.global_position.distance_to(here) < 6.0:
 		var best := -1
-		for i in world.tree_spots.size():  # the nearest tree within 20 m
-			if world.tree_spots[i].distance_to(e.pos) < 20.0 and (best < 0 or world.tree_spots[i].distance_to(e.pos) < world.tree_spots[best].distance_to(e.pos)):
+		for i in world.trees_near(e.pos, 20.0):  # the nearest tree within 20 m
+			if best < 0 or world.tree_spots[i].distance_to(e.pos) < world.tree_spots[best].distance_to(e.pos):
 				best = i
 		if best >= 0:
 			e.tree = world.tree_spots[best]

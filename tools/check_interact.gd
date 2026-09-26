@@ -272,8 +272,10 @@ func _explore(w: Node3D):
 	main.env.set_hour(11.0)
 	await put(seat[0] + Vector3(0.3, -0.5, 0.3))
 	await press("use")
-	await process_frame
-	await process_frame
+	for _k in 10:  # perf round: the sit lands a frame or two after the press depending on streaming (was exactly 2 frames)
+		await process_frame
+		if sit.seated:
+			break
 	var sat: bool = c.seat_kind == "bench" and sit.seated and p.parked and p.hold_clip == "sit" and root.get_camera_3d() == sit.cam
 	var mi := AudioServer.get_bus_index("Music")
 	var b0: float = AudioServer.get_bus_volume_db(mi) if mi >= 0 else 0.0

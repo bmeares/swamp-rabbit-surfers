@@ -8,8 +8,8 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform float scroll = 0.25;
-uniform float whiten = 0.85;
-uniform float opacity = 0.9;
+uniform float whiten = 0.6;    // polish round: softer, thinner sheets (the falls read as ledges and pools)
+uniform float opacity = 0.55;
 
 void fragment() {
 	vec2 uv = UV + vec2(0.0, -TIME * scroll);
@@ -17,12 +17,12 @@ void fragment() {
 	vec4 a = texture(albedo_tex, uv);
 	vec4 b = texture(albedo_tex, uv2);
 	vec3 c = mix(a.rgb, b.rgb, 0.4);
-	ALBEDO = mix(c, vec3(0.93, 0.95, 0.96), whiten);  // (whiten 0.85: flat white, stylised)
+	ALBEDO = mix(c, vec3(0.86, 0.89, 0.9), whiten);
 
-	ALPHA = smoothstep(0.42, 0.52, max(a.a, b.a * 0.85)) * opacity;  // crisp-edged sheets
+	ALPHA = smoothstep(0.5, 0.6, max(a.a, b.a * 0.85)) * opacity;  // crisp-edged, sparser sheets
 	NORMAL_MAP = texture(normal_tex, uv).rgb;
 	vec3 orm = texture(orm_tex, uv).rgb;
 	ROUGHNESS = max(orm.g, 0.45);
 	AO = orm.r;
-	BACKLIGHT = vec3(0.35);
+	BACKLIGHT = vec3(0.2);
 }

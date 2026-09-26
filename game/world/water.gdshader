@@ -48,7 +48,7 @@ void fragment() {
 	vec2 g = w.xz * 2.6 + flow * TIME * 13.0;
 	vec2 cell = floor(g);
 	float hsh = h21(cell + floor(TIME * 1.5 + h21(cell) * 3.0));
-	float glint = step(0.982, hsh) * (1.0 - smoothstep(0.12, 0.22, length(fract(g) - 0.5)));
+	float glint = step(0.994, hsh) * (1.0 - smoothstep(0.12, 0.22, length(fract(g) - 0.5)));  // sparse: a few, not a starfield
 	ALBEDO = mix(col, foam_col, foam);
 	EMISSION = vec3(1.0, 0.97, 0.9) * glint * sparkle * (1.0 - night) * (1.0 - foam);
 	ROUGHNESS = mix(0.22, 0.6, foam);

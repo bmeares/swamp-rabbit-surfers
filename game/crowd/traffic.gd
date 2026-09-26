@@ -183,8 +183,12 @@ func tick(dt: float, pos: Vector2):
 	for car in cars: obs.append([car.xz, false])
 	for a in crowd.agents:
 		if a.kind == "sidewalk" or a.kind == "bike": obs.append([a.xz, false])
-	for car in cars:
-		_drive(car, dt, obs)
+	for car in cars:  # perf round: cars out of sight (no node, > 170 m) drive at a third of the rate, three steps at once
+		if car.node == null and car.xz.distance_squared_to(pos) > 28900.0:
+			if (_frame + int(car.id)) % 3 == 0:
+				_drive(car, dt * 3.0, obs)
+		else:
+			_drive(car, dt, obs)
 
 func _drive(car: Dictionary, dt: float, obs: Array):
 	var r: Dictionary = roads[car.ri]
@@ -261,13 +265,23 @@ func _visual(car: Dictionary, dt: float):
 		for m in car.node.get_meta("mats"):
 			m.set_shader_parameter("paint", car.paint)
 	var n: Node3D = car.node
-	n.position = Vector3(car.xz.x, crowd.main.ground(car.xz).y + 0.15, car.xz.y)
+	if car.xz.distance_squared_to(car.get("gxz", Vector2.INF)) > 1.0:  # ground re-sampled every metre (perf round)
+		car.gxz = car.xz
+		car.gy = crowd.main.ground(car.xz).y
+	n.position = Vector3(car.xz.x, car.gy + 0.15, car.xz.y)
 	n.rotation.y = car.yaw
 	car.wheel += car.v * dt
 	var rad: float = models[car.model][2]
-	for sk: Skeleton3D in n.get_meta("skels"):
-		for b in ["wheel_front_L", "wheel_front_R", "wheel_rear_L", "wheel_rear_R"]:
-			var i := sk.find_bone(b)
+	var dp: float = car.xz.distance_to(crowd.player_xz())
+	if dp > 90.0:
+		return  # wheels: not visible spinning this far
+	var skels: Array = n.get_meta("skels")
+	if skels.size() > 1:  # the LOD the player sees (LOD0 < 60 m)
+		skels = [skels[0] if dp < 60.0 else skels[1]]
+	for sk: Skeleton3D in skels:
+		if not sk.has_meta("wheels"):  # bone indices, looked up once per skeleton
+			sk.set_meta("wheels", PackedInt32Array(["wheel_front_L", "wheel_front_R", "wheel_rear_L", "wheel_rear_R"].map(func(b): return sk.find_bone(b))))
+		for i: int in sk.get_meta("wheels"):
 			if i >= 0:
 				sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -car.wheel / rad))
 

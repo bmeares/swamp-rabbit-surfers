@@ -68,6 +68,7 @@ var _census_t := 0.0
 var _chat_t := 20.0
 var _hood_cache := {}
 var inst_per_frame := 2      # glb instantiations per physics frame (pool warms up over a few frames)
+var _tick := 0
 var stats := {"logic_us": [], "inst_us": 0, "built": 0, "bells": 0, "waves": 0, "bell_waves": 0, "chats": 0}
 var fixed := {}              # checks: {"hour", "day", "season"} override the clock
 
@@ -93,7 +94,7 @@ func _main() -> Node:
 
 func _load():
 	var w: Dictionary = main.wj
-	quality = "Low" if ENV.load_quality() == "Low" or RenderingServer.get_current_rendering_method() in ["mobile", "gl_compatibility"] else "High"
+	quality = "Low" if ENV.load_quality() == "Low" or OS.has_feature("mobile") or RenderingServer.get_current_rendering_method() == "gl_compatibility" else "High"  # as world_builder's density
 	places = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
 	profiles = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/profiles.json"))
 	for n in JSON.parse_string(FileAccess.get_file_as_string("res://data/content/npcs.json")).npcs:
@@ -291,42 +292,64 @@ func _physics_process(dt: float):
 	if _census_t <= 0.0:
 		_census_t = 0.5
 		census(false)
+	var t1 := Time.get_ticks_usec()
 	var pos := Vector2(player.global_position.x, player.global_position.z)
-	var by_line := {}
+	var by_line := {}  # line key (int) -> agents on it
 	for a in agents:
 		if a.kind != "":
-			var k: String = a.kind + str(a.li)
+			var k: int = _line_key(a)
 			if not by_line.has(k): by_line[k] = []
 			by_line[k].append(a)
 	var n_inst := inst_per_frame
 	var far := 0
+	_tick += 1
 	for a in agents:
-		if a.kind != "":
-			_move_line(a, by_line[a.kind + str(a.li)], dt, pos)
-		else:
-			_move_free(a, dt)
-		_social(a, dt, pos)
+		# perf round: agents drawn as cards (beyond NEAR) move at half rate, alternate ticks, twice the step
+		var far_a: bool = a.node == null and float(a.get("dp", 0.0)) > NEAR + 10.0
+		if not far_a or (_tick + int(a.id)) % 2 == 0:
+			var sdt: float = dt * 2.0 if far_a else dt
+			if a.kind != "":
+				_move_line(a, by_line[_line_key(a)], sdt, pos)
+			else:
+				_move_free(a, sdt)
+			if not far_a:
+				_social(a, sdt, pos)
 		var d: float = a.xz.distance_to(pos)
+		a.dp = d
 		if d < NEAR and a.node == null and (n_inst > 0 or not pool.get(a.type, []).is_empty()):
 			if pool.get(a.type, []).is_empty():
 				n_inst -= 1
 			_take(a)
 		elif d >= NEAR + 10.0 and a.node != null:
 			_give(a)
-		var y: float = main.ground(a.xz, a.kind == "trail").y + SURF_Y[a.kind] + a.get("lift", 0.0)  # trail: through the Springer tunnel
+		# the ground under the agent: re-sampled once it has moved 0.75 m (perf round: a terrain sample per agent per
+		# frame); trail: through the Springer tunnel
+		if a.xz.distance_squared_to(a.get("gxz", Vector2.INF)) > 0.5625:
+			a.gxz = a.xz
+			a.gy = main.ground(a.xz, a.kind == "trail").y
+		var y: float = a.gy + SURF_Y[a.kind] + a.get("lift", 0.0)
 		if a.node:
 			a.node.position = Vector3(a.xz.x, y, a.xz.y)
 			a.node.rotation.y = a.yaw
-			_pose(a, dt)
+			_pose(a, dt, d)
 		elif far < cards.multimesh.instance_count:
 			cards.multimesh.set_instance_transform(far, Transform3D(Basis.from_scale(Vector3(1.8 if a.type in WHEELED else 1.0, 0.7 if a.type == "kid" else 1.0, 1)), Vector3(a.xz.x, y, a.xz.y)))
 			cards.multimesh.set_instance_color(far, a.col)
 			far += 1
 	cards.multimesh.visible_instance_count = far
+	var t2 := Time.get_ticks_usec()
 	_bubble_tick(dt)
 	traffic.tick(dt, pos)
+	var t3 := Time.get_ticks_usec()
 	trolley.tick(dt, pos)
 	pedicab.tick(dt, pos)
+	var t4 := Time.get_ticks_usec()
+	var sc: Dictionary = stats.get_or_add("sect_us", {})  # per-section time (checks: check_world's frame proxy)
+	sc.census = sc.get("census", 0) + t1 - t0
+	sc.agents = sc.get("agents", 0) + t2 - t1 - (stats.inst_us - inst0)
+	sc.traffic = sc.get("traffic", 0) + t3 - t2
+	sc.trolley_cabs = sc.get("trolley_cabs", 0) + t4 - t3
+	sc.frames = sc.get("frames", 0) + 1
 	var us: int = Time.get_ticks_usec() - t0 - (stats.inst_us - inst0)
 	stats.logic_us.append(us)
 	if stats.logic_us.size() > 240:
@@ -347,7 +370,7 @@ func census(fill: bool):
 		for a in have:
 			if extra <= 0: break
 			if a.parent == null and (fill or a.xz.distance_to(pos) > NEAR * 0.6):
-				extra -= 1 + agents.filter(func(k): return k.parent == a).size()
+				extra -= 1 + agents.filter(func(k): return is_same(k.parent, a)).size()
 				despawn(a)
 		var tries := 60 if fill else 4
 		while agents.filter(func(a): return a.cat == cat).size() < int(want[cat]) and tries > 0:
@@ -475,9 +498,12 @@ func despawn(a: Dictionary):
 	if a.node:
 		_give(a)
 	for b in bubbles:
-		if b[1] == a: b[1] = null
-	agents.erase(a)
-	for k in agents.filter(func(k): return k.parent == a):
+		if is_same(b[1], a): b[1] = null
+	for i in agents.size():  # by identity (Array.erase compares Dictionaries field by field)
+		if is_same(agents[i], a):
+			agents.remove_at(i)
+			break
+	for k in agents.filter(func(k): return is_same(k.parent, a)):
 		despawn(k)
 
 func clear():
@@ -496,7 +522,7 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2):
 	var target: float = a.v0
 	var pass_ := 0.0
 	for b in mates:  # same line: overtake slower same-direction agents on their left, ring first on wheels
-		if b == a or b.dir != a.dir: continue
+		if is_same(b, a) or b.dir != a.dir: continue  # identity (== on Dictionaries compares every field: O(n^2) deep)
 		var ahead: float = (b.s - a.s) * a.dir
 		if ahead > 0.0 and ahead < 12.0 and b.v < a.v0 - 0.3:
 			pass_ = -1.4 - a.lane + b.lane - 0.4 if a.kind == "trail" else 0.0
@@ -521,7 +547,9 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2):
 	elif a.hold != "":
 		target = 0.0
 	else:  # road crossings: stop 1..3 s once per crossing
-		for sx in _crossings(a.kind, a.li):
+		if not a.has("cxs"):
+			a.cxs = _crossings(a.kind, a.li)
+		for sx in a.cxs:
 			var ahead: float = (sx - a.s) * a.dir
 			if ahead > 0.0 and ahead < 1.5 and absf(a.cross - sx) > 0.1:
 				a.cross = sx
@@ -696,6 +724,15 @@ func _rider(outfit: String) -> Node3D:  # rider base outfit (+ LOD1), clips loop
 	root.set_meta("aps", aps)
 	return root
 
+# Role NPCs (npcs.json outfit_style: biketaxi, trolley, barista, gardener, furman; content.gd dresses them in those NPC
+# library outfits): the rider outfit a crowd vehicle's named driver wears. Rider glbs: casual, cycling, furman, jogger,
+# skater; the Bike Taxi drivers ride in the cycling kit (no rider_biketaxi).
+const RIDER_FOR_STYLE := {"biketaxi": "cycling", "furman": "furman", "runner": "jogger", "cycling": "cycling"}
+func rider_outfit(npc_id: String, fallback := "casual") -> String:
+	var st: String = str(npc_by_id.get(npc_id, {}).get("outfit_style", ""))
+	var o: String = st if st != "" and ResourceLoader.exists(RIDER % st) else RIDER_FOR_STYLE.get(st, fallback)
+	return o if ResourceLoader.exists(RIDER % o) else fallback
+
 func npc_dict(style: String, age := "adult") -> Dictionary:
 	_uid += 1
 	return {"id": "crowd_%d" % _uid, "body_type": BODIES[rng.randi() % 4], "sex": "male" if rng.randf() < 0.5 else "female",
@@ -814,7 +851,13 @@ static func _box(size: Vector3, at: Vector3, c: Color, cyl := false) -> MeshInst
 	m.visibility_range_end = NEAR + 10.0
 	return m
 
-func _pose(a: Dictionary, dt: float):
+const KIND_ID := {"trail": 1, "sidewalk": 2, "bike": 3}
+static func _line_key(a: Dictionary) -> int:
+	return KIND_ID.get(a.kind, 0) << 24 | int(a.li)
+
+# d: the agent's distance to the player. Wheels, crank and bars are posed on the LOD the player sees (LOD0 < 40 m,
+# LOD1 beyond), not beyond 70 m (perf round: every bike's bones on both LODs each frame).
+func _pose(a: Dictionary, dt: float, d := 0.0):
 	var n: Node3D = a.node
 	var moving: bool = a.v > 0.25
 	var clip: String = n.get_meta("clip", "")
@@ -838,7 +881,12 @@ func _pose(a: Dictionary, dt: float):
 		a.bar = lerpf(a.get("bar", 0.0), clampf(atan2(1.05 * yr, maxf(a.v, 1.0)), -0.6, 0.6), clampf(dt * 8.0, 0.0, 1.0))
 		var ap: AnimationPlayer = n.get_meta("aps")[0] if not n.get_meta("aps").is_empty() else null
 		var ph: float = TAU * ap.current_animation_position if ap and ap.current_animation == "pedal" else PI / 2
-		for rig in n.get_meta("vrigs"):  # LOD0 and LOD1 alike
+		var rigs: Array = n.get_meta("vrigs")
+		if d > 70.0:
+			rigs = []
+		elif rigs.size() > 1:
+			rigs = [rigs[0] if d < 40.0 else rigs[1]]
+		for rig in rigs:
 			var sk: Skeleton3D = rig[0]
 			for w in rig[1]:
 				sk.set_bone_pose_rotation(w[0], sk.get_bone_rest(w[0]).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -a.wheel / w[1]))

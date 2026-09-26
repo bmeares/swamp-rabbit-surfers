@@ -32,6 +32,17 @@ func settle(secs := SETTLE_S):
 			follow.call()
 		await process_frame
 		n += 1
+	# perf round: then until the world round the pose has streamed in (tiles queued for the per-frame budget, glbs
+	# loading on threads), at most 25 s more: the pose is measured as a player standing there sees it, not the first
+	# seconds after a teleport (those are the frame proxy's and the hitch list's business)
+	var wb: Node = main.get_node_or_null("World") if main else null
+	var t2 := Time.get_ticks_msec() + 25000
+	while wb and wb.has_method("stream_pending") and (wb.stream_pending() > 0 or not wb._glb_req.is_empty()) and Time.get_ticks_msec() < t2:
+		if follow.is_valid():
+			follow.call()
+		await process_frame
+	if wb and wb.has_method("stream_pending"):
+		print("RENDER settled: %d tiles still queued, %d glbs loading" % [wb.stream_pending(), wb._glb_req.size()])
 
 var hidden := {}  # CanvasLayer -> true: the layers _pre_draw hid (shown again when hide_ui goes false)
 func _pre_draw():  # hide every HUD/menu layer right before the frame draws (main._process re-shows the HUD)
@@ -52,33 +63,275 @@ func shot(name: String):
 	print("RENDER %s %s -> %s" % [name, img.get_size(), out.path_join(name + ".png")])
 
 # Frame time at each pose (perf budget, DESIGN.md: 60 fps at 1080p on the M1, both renderers): after the settle, 120
-# frames of real delta, TIME_PROCESS + TIME_PHYSICS_PROCESS, draw calls and primitives of the last frame; one POSE line
+# frames of real delta; per frame the main thread's process and physics time (marker nodes at the lowest / highest
+# priority, so every node's _process / _physics_process lies between them), the viewport's measured render CPU / GPU
+# time (RenderingServer.viewport_set_measure_render_time), draw calls and primitives of the last frame. One POSE line
 # each and <out>/frametimes.json (rewritten after every pose, so a killed run keeps what it measured).
+# Note: Performance.TIME_PROCESS / TIME_PHYSICS_PROCESS are the MAX over the last second (Godot main.cpp), not a
+# frame's time: `cpu_ms` of the earlier rounds summed those maxima (hitches), `proc_ms` / `phys_ms` here are means.
 var frametimes := {}
-func measure(name: String):
+var _mk := {}  # marker -> ticks (usec) of this frame
+class Mark extends Node:
+	var tag := ""
+	var sink: Dictionary
+	func _process(_d): sink[tag] = Time.get_ticks_usec()
+	func _physics_process(_d):
+		sink[tag + "_p"] = Time.get_ticks_usec()
+		if tag == "b":  # physics end: accumulate this frame's physics time (0..n steps per frame)
+			sink["phys"] = sink.get("phys", 0) + (sink["b_p"] - sink.get("a_p", sink["b_p"]))
+func _markers():
+	for tg in ["a", "b"]:
+		var m := Mark.new()
+		m.tag = tg
+		m.sink = _mk
+		m.name = "PerfMark_" + tg
+		m.process_priority = -1000000 if tg == "a" else 1000000
+		m.process_physics_priority = -1000000 if tg == "a" else 1000000
+		m.process_mode = Node.PROCESS_MODE_ALWAYS
+		root.add_child.call_deferred(m)
+
+func _mean(a: Array) -> float:
+	return a.reduce(func(x, v): return x + v, 0.0) / maxf(1.0, a.size())
+
+func _pct(a: Array, q: float) -> float:
+	var s := a.duplicate()
+	s.sort()
+	return s[mini(s.size() - 1, int(s.size() * q))] if s.size() else 0.0
+
+func sample(frames_n := 120) -> Dictionary:
+	_apply_scale()
+	var vp := root.get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
 	var dts := []
-	var cpu := 0.0
+	var proc := []
+	var phys := []
+	var rcpu := []
+	var rgpu := []
 	var last := Time.get_ticks_usec()
-	for i in 120:
+	for i in frames_n:
 		if follow.is_valid():
 			follow.call()
+		_mk["phys"] = 0
 		await process_frame
 		var now := Time.get_ticks_usec()
 		dts.append((now - last) / 1000.0)
 		last = now
-		cpu += (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
-	var srt := dts.duplicate()
-	srt.sort()
-	var avg: float = dts.reduce(func(a, v): return a + v, 0.0) / dts.size()
-	var e := {"fps": snappedf(1000.0 / avg, 0.1), "avg_ms": snappedf(avg, 0.01), "p95_ms": snappedf(srt[int(srt.size() * 0.95)], 0.01),
-		"cpu_ms": snappedf(cpu / 120.0, 0.01), "draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		proc.append(maxf(0.0, (_mk.get("b", 0) - _mk.get("a", 0)) / 1000.0))
+		phys.append(_mk.get("phys", 0) / 1000.0)
+		rcpu.append(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu())
+		rgpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+	var avg := _mean(dts)
+	return {"fps": snappedf(1000.0 / avg, 0.1), "avg_ms": snappedf(avg, 0.01), "p95_ms": snappedf(_pct(dts, 0.95), 0.01),
+		"max_ms": snappedf(_pct(dts, 1.0), 0.01), "proc_ms": snappedf(_mean(proc), 0.01), "proc_max_ms": snappedf(_pct(proc, 1.0), 0.01),
+		"phys_ms": snappedf(_mean(phys), 0.01), "phys_max_ms": snappedf(_pct(phys, 1.0), 0.01),
+		"render_cpu_ms": snappedf(_mean(rcpu), 0.01), "gpu_ms": snappedf(_mean(rgpu), 0.01),
+		"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		"objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		"primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
-		"renderer": RenderingServer.get_current_rendering_method(), "size": root.get_viewport().get_visible_rect().size}
-	frametimes[name] = e
-	print("POSE %s fps=%.1f p95_ms=%.2f draw_calls=%d primitives=%d cpu_ms=%.2f" % [name, e.fps, e.p95_ms, e.draw_calls, e.primitives, e.cpu_ms])
+		"quality": main.ENV.load_quality() if main else "", "renderer": RenderingServer.get_current_rendering_method(),
+		"size": str(root.get_viewport().get_visible_rect().size)}
+
+func _save_json():
 	var f := FileAccess.open(out.path_join("frametimes.json"), FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(frametimes, "\t"))
+
+func measure(name: String):
+	var e := await sample()
+	frametimes[name] = e
+	print("POSE %s fps=%.1f p95_ms=%.2f max_ms=%.2f proc_ms=%.2f phys_ms=%.2f render_cpu_ms=%.2f gpu_ms=%.2f draw_calls=%d objects=%d primitives=%d quality=%s" % [
+		name, e.fps, e.p95_ms, e.max_ms, e.proc_ms, e.phys_ms, e.render_cpu_ms, e.gpu_ms, e.draw_calls, e.objects, e.primitives, e.quality])
+	_save_json()
+	var wb: Node = main.get_node_or_null("World") if main else null
+	if wb and "slow_steps" in wb and not wb.slow_steps.is_empty():
+		wb.slow_steps.sort_custom(func(a, b): return a[0] > b[0])
+		print("SLOW %s %s" % [name, wb.slow_steps.slice(0, 8).map(func(e): return "%s %.1f ms" % [e[1], e[0] / 1000.0])])
+		wb.slow_steps.clear()
+	if name in ablate:
+		await _ablate(name)
+
+# --ablate=pose,pose: after the pose's measurement, one feature at a time is switched off (then restored) and the pose
+# measured again for 60 frames: attributes the frame to GPU effects, shadows, content classes and script systems.
+var ablate := []
+var exclusive := false
+var scale3d := 1.0
+var target_h := 0.0
+func _apply_scale():  # after env.apply (Settings / probe) and before each measure
+	if scale3d != 1.0 and main and main.env:
+		var vp := root.get_viewport()
+		var q: String = main.env.quality
+		var tier_k: float = main.ENV.scale_3d(q, RenderingServer.get_current_rendering_method(), 720.0 * scale3d)  # as at the emulated output
+		var k: float = tier_k * float(vp.get_meta("abl_k", 1.0))
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if k < 1.0 or vp.get_meta("abl_fsr", false) else Viewport.SCALING_3D_MODE_BILINEAR
+		vp.scaling_3d_scale = scale3d * k
+var vista_try := []
+func _hide_suffix(w3: Node, suffix: String, on: bool):  # nature MultiMeshes whose name (before _x_y) ends with suffix
+	for t in w3.tiles.values():
+		for g in t.get_children():
+			if g is MultiMeshInstance3D and String(g.name).rsplit("_", true, 2)[0].ends_with(suffix):
+				if on: g.set_meta("abl_vis", g.visible); g.visible = false
+				else: g.visible = g.get_meta("abl_vis", true)
+
+func _lod0_shadow(w3: Node, cast: bool):
+	for t in w3.tiles.values():
+		for g in t.get_children():
+			var nm := String(g.name).rsplit("_", true, 2)[0]
+			if g is MultiMeshInstance3D and nm.begins_with("nature_") and (nm.ends_with("_young") or nm.ends_with("_medium") or nm.ends_with("_mature")):
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+var _win_keep := {}
+func _windows(w3: Node, off: bool):  # the night window overlay pass on buildings and kits
+	for g in w3.find_children("*", "GeometryInstance3D", true, false):
+		if off and g.material_overlay != null:
+			_win_keep[g] = g.material_overlay
+			g.material_overlay = null
+		elif not off and _win_keep.has(g):
+			g.material_overlay = _win_keep[g]
+	if not off:
+		_win_keep.clear()
+
+var _lit := []
+func _lights(off: bool):  # every omni / spot light (lamp pools, hero lights): their clustered cost
+	if off:
+		_lit = root.find_children("*", "Light3D", true, false).filter(func(l): return l.visible and not l is DirectionalLight3D)
+		print("ABLATE lights visible: %d" % _lit.size())
+	for l in _lit:
+		l.visible = not off
+
+func _terrain_light(w3: Node, on: bool):  # Terrain3D's extras/shaders/lightweight.gdshader as the material's override
+	var t3d = w3.terrain.t3d
+	if t3d == null:
+		return
+	if on:
+		t3d.material.shader_override = load("res://addons/terrain_3d/extras/shaders/lightweight.gdshader")
+	t3d.material.enable_shader_override(on)
+
+var _full_keep := {}
+func _full_at(w3: Node, m: float):  # the LOD0 / LOD1 tree switch at m (-1: back)
+	for t in w3.tiles.values():
+		for g in t.get_children():
+			if not g is MultiMeshInstance3D:
+				continue
+			var nm := String(g.name).rsplit("_", true, 2)[0]
+			if not nm.begins_with("nature_"):
+				continue
+			var lod0 := nm.ends_with("_young") or nm.ends_with("_medium") or nm.ends_with("_mature") or nm.ends_with("_shadow")
+			var mid := nm.ends_with("_mid")
+			if m < 0.0:
+				if _full_keep.has(g):
+					g.visibility_range_begin = _full_keep[g][0]
+					g.visibility_range_end = _full_keep[g][1]
+				continue
+			_full_keep[g] = [g.visibility_range_begin, g.visibility_range_end]
+			if lod0:
+				g.visibility_range_end = m
+			elif mid:
+				g.visibility_range_begin = m
+
+var _detile_keep := {}
+func _detile(w3: Node, on: bool):
+	var t3d = w3.terrain.t3d
+	if t3d == null or t3d.assets == null:
+		return
+	for i in 6:
+		var ta = t3d.assets.get_texture(i)
+		if ta == null:
+			continue
+		if not on:
+			_detile_keep[i] = [ta.detiling_rotation, ta.detiling_shift]
+			ta.detiling_rotation = 0.0
+			ta.detiling_shift = 0.0
+		elif _detile_keep.has(i):
+			ta.detiling_rotation = _detile_keep[i][0]
+			ta.detiling_shift = _detile_keep[i][1]
+
+func _hide_lod0(w3: Node, on: bool):  # the LOD0 tree tier (nature_<id>, nature_f_<id>)
+	for t in w3.tiles.values():
+		for g in t.get_children():
+			var nm := String(g.name).rsplit("_", true, 2)[0]
+			if g is MultiMeshInstance3D and nm.begins_with("nature_") and (nm.ends_with("_young") or nm.ends_with("_medium") or nm.ends_with("_mature")):
+				if on: g.set_meta("abl_vis", g.visible); g.visible = false
+				else: g.visible = g.get_meta("abl_vis", true)
+
+func _ablate(name: String):
+	var env: Environment = main.env.world_env.environment
+	var sun: DirectionalLight3D = main.env.sun
+	var w3 := w if w else main.get_node("World")
+	var hide_kind := func(prefixes: Array, on: bool):
+		for t in w3.tiles.values():
+			for g in t.get_children():
+				if g is GeometryInstance3D and prefixes.any(func(pf): return g.name.begins_with(pf)):
+					if on: g.set_meta("abl_vis", g.visible); g.visible = false
+					else: g.visible = g.get_meta("abl_vis", true)
+	var sys := ["Crowd", "Wildlife", "Interact", "Audio", "Events", "Weather", "Net"]
+	var sys_nodes := func(nm: String) -> Array:
+		var out := []
+		for n in [root.get_node_or_null(nm), main.get_node_or_null(nm)]:
+			if n: out.append(n)
+		if nm == "World": out = [w3]
+		if nm == "Content" and main.content: out = [main.content]
+		if nm == "Terrain" : out = [w3.terrain]
+		return out
+	var toggles := [
+		["no_sdfgi", func(on): env.sdfgi_enabled = not on if on else env.get_meta("abl_sdfgi", env.sdfgi_enabled)],
+		["no_ssr", func(on): env.ssr_enabled = not on if on else env.get_meta("abl_ssr", env.ssr_enabled)],
+		["no_volfog", func(on): env.volumetric_fog_enabled = not on if on else env.get_meta("abl_vf", env.volumetric_fog_enabled)],
+		["no_ssao", func(on): env.ssao_enabled = not on if on else env.get_meta("abl_ssao", env.ssao_enabled)],
+		["no_glow", func(on): env.glow_enabled = not on if on else env.get_meta("abl_glow", env.glow_enabled)],
+		["shadow_ortho", func(on): sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if on else sun.get_meta("abl_sm", sun.directional_shadow_mode)],
+		["no_fxaa", func(on): root.get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if on else root.get_viewport().get_meta("abl_aa", root.get_viewport().screen_space_aa)],
+		["lod_px8", func(on): root.get_viewport().mesh_lod_threshold = 8.0 if on else root.get_viewport().get_meta("abl_lod", 4.0)],
+		["no_terrain_vis", func(on): if w3.terrain.t3d: w3.terrain.t3d.visible = not on],
+		["no_cards", func(on): _hide_suffix(w3, "_card", on)],
+		["no_trees_lod0", func(on): _hide_lod0(w3, on)],
+		["lod0_no_shadow", func(on): _lod0_shadow(w3, not on)],
+		["terrain_no_detile", func(on): _detile(w3, not on)],
+		["terrain_light", func(on): _terrain_light(w3, on)],
+		["no_lights", func(on): _lights(on)],
+		["no_fog", func(on): env.fog_enabled = not on],
+		["no_adjust", func(on): env.adjustment_enabled = not on],
+		["half_res", func(on):
+			root.get_viewport().set_meta("abl_k", 0.5 if on else 1.0)
+			if scale3d == 1.0: root.get_viewport().scaling_3d_scale = 0.5 if on else 1.0],
+		["no_windows", func(on): _windows(w3, on)],
+		["trees_full30", func(on): _full_at(w3, 30.0 if on else -1.0)],
+		["fsr_075", func(on):
+			root.get_viewport().set_meta("abl_fsr", on)
+			root.get_viewport().set_meta("abl_k", 0.75 if on else 1.0)
+			if scale3d == 1.0:
+				root.get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if on else Viewport.SCALING_3D_MODE_BILINEAR
+				root.get_viewport().scaling_3d_scale = 0.75 if on else 1.0],
+		["fsr_08", func(on):
+			root.get_viewport().set_meta("abl_fsr", on)
+			root.get_viewport().set_meta("abl_k", 0.8 if on else 1.0)
+			if scale3d == 1.0:
+				root.get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if on else Viewport.SCALING_3D_MODE_BILINEAR
+				root.get_viewport().scaling_3d_scale = 0.8 if on else 1.0],
+		["no_shadows", func(on): sun.shadow_enabled = not on],
+		["no_foliage", func(on): hide_kind.call(["nature_", "litter"], on)],
+		["no_buildings", func(on): hide_kind.call(["buildings_", "storefront", "house", "mill_", "kit_", "warehouse", "townhouse", "mixed_use", "musign", "wsign", "sf_", "doors_"], on)],
+		["no_props", func(on): hide_kind.call(["props_", "prop_", "lamp", "fence", "mailbox"], on)],
+		["no_streets", func(on): hide_kind.call(["streets_", "trail_", "shoulder_", "river", "riverbank", "marks"], on)],
+	]
+	for nm in sys + ["World", "Content", "Terrain"]:
+		toggles.append(["no_" + nm.to_lower(), func(on):
+			for n in sys_nodes.call(nm):
+				n.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT])
+	root.get_viewport().set_meta("abl_aa", root.get_viewport().screen_space_aa); root.get_viewport().set_meta("abl_lod", root.get_viewport().mesh_lod_threshold)
+	env.set_meta("abl_sdfgi", env.sdfgi_enabled); env.set_meta("abl_ssr", env.ssr_enabled); env.set_meta("abl_vf", env.volumetric_fog_enabled)
+	env.set_meta("abl_ssao", env.ssao_enabled); env.set_meta("abl_glow", env.glow_enabled); sun.set_meta("abl_sm", sun.directional_shadow_mode)
+	var res := {}
+	for tg in toggles:
+		tg[1].call(true)
+		await frames(20)
+		var e := await sample(60)
+		tg[1].call(false)
+		await frames(10)
+		res[tg[0]] = e
+		print("ABLATE %s %s fps=%.1f proc_ms=%.2f phys_ms=%.2f render_cpu_ms=%.2f gpu_ms=%.2f draw_calls=%d objects=%d primitives=%d" % [
+			name, tg[0], e.fps, e.proc_ms, e.phys_ms, e.render_cpu_ms, e.gpu_ms, e.draw_calls, e.objects, e.primitives])
+	frametimes[name + "_ablate"] = res
+	_save_json()
 
 func want(name: String) -> bool:
 	return only.is_empty() or name in only
@@ -140,10 +393,25 @@ func _initialize():
 			out = a.trim_prefix("--out=")
 		elif a.begins_with("--only="):
 			only = a.trim_prefix("--only=").split(",")
+		elif a.begins_with("--vista_try="):  # x,y,z,lx,ly,lz,fov[;...] in the Liberty Bridge frame: title camera candidates
+			vista_try = a.trim_prefix("--vista_try=").split(";")
+		elif a.begins_with("--target-height="):  # the 3D resolution of this output height, whatever the window (1080 = 1080p)
+			target_h = float(a.trim_prefix("--target-height="))
+		elif a.begins_with("--scale3d="):  # 3D resolution over the window (the Mac's window stays 1280 x 720: 1.5 = 1080p)
+			scale3d = float(a.trim_prefix("--scale3d="))
+		elif a == "--exclusive":  # true 1080p on the Mac's 1920 x 1080 screen (a --fullscreen window stayed 1280 x 720)
+			exclusive = true
+		elif a.begins_with("--ablate="):
+			ablate = a.trim_prefix("--ablate=").split(",")
+		elif a.begins_with("--quality="):  # the desktop tier to render at (user://settings.json, as the Settings menu writes it)
+			load("res://world/env.gd").save_quality(a.trim_prefix("--quality="))
 	DirAccess.make_dir_recursive_absolute(out)
 	print("RENDER renderer=%s driver=%s adapter=%s" % [RenderingServer.get_current_rendering_method(),
 		RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_video_adapter_name()])
 	var t0 := Time.get_ticks_msec()
+	if exclusive:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+	_markers()
 	RenderingServer.frame_pre_draw.connect(_pre_draw)
 	if want("loading_mid"):  # mid-build captures: the fact cross-fade must run while the world build blocks
 		node_added.connect(_loading_capture)
@@ -157,6 +425,15 @@ func _initialize():
 		await process_frame
 		n += 1
 	print("RENDER world ready (title up) in %d ms" % (Time.get_ticks_msec() - t0))
+	if target_h > 0.0:
+		scale3d = target_h / float(DisplayServer.window_get_size().y)
+	_apply_scale()
+	print("RENDER display: window %s screen %s scale %.2f, viewport texture %s, 3D scale %.2f (3D %s)" % [DisplayServer.window_get_size(), DisplayServer.screen_get_size(),
+		DisplayServer.screen_get_scale(), root.get_viewport().get_texture().get_size(), root.get_viewport().scaling_3d_scale,
+		Vector2(root.get_viewport().get_texture().get_size()) * root.get_viewport().scaling_3d_scale])
+	# launch-to-title: engine start (Time ticks start with the process) to the title screen being up
+	frametimes["launch_to_title_ms"] = Time.get_ticks_msec()
+	print("LAUNCH to title %d ms (quality %s, renderer %s)" % [Time.get_ticks_msec(), main.ENV.load_quality(), RenderingServer.get_current_rendering_method()])
 	w = main.get_node("World")
 	root.get_node("Weather").force("clear")
 	await settle(8.0)
@@ -167,13 +444,38 @@ func _initialize():
 			if c.visible:
 				print("RENDER title layer %s (%s) layer=%d children=%s" % [c.get_path(), c.get_script().resource_path.get_file() if c.get_script() else "-", c.layer,
 					c.get_children().filter(func(x): return x is CanvasItem and x.visible).map(func(x): return "%s:%s" % [x.name, x.get_class()])])
+	if want("wardrobe"):  # the Wardrobe screen over the title vista, a feminine build mid-turntable (docs/CHECKPOINT-wardrobe.md)
+		main.menus.open_wardrobe()
+		await frames(2)
+		var wd: Control = main.menus.wardrobe_ui
+		for kv in [["build", "female"], ["skin_tone", 5], ["hair", "curls"], ["hair_colour", 0], ["face", "glasses"], ["outfit", "flannel"]]:
+			wd.set_value(kv[0], kv[1])
+		await settle(2.5)
+		shot("wardrobe")
+		wd.queue_free()  # not finish(): the still must not write the Mac's save
+		await frames(2)
 	hide_ui = true
 	await frames(3)
 	if want("title_vista"):
 		await measure("title_vista")
 		shot("title_vista")
-	main.menus.hide_title()
-	main._offline()
+	for i in vista_try.size():  # title camera candidates (polish: the falls vista)
+		var v: PackedFloat64Array = PackedFloat64Array(Array(vista_try[i].split(",")).map(func(x): return float(x)))
+		var fr: Transform3D = main.get_node("World").landmarks.liberty_bridge.global_transform
+		var at: Vector3 = fr * Vector3(v[0], v[1], v[2])
+		var look: Vector3 = fr * Vector3(v[3], v[4], v[5])
+		main.menus.cam_base = Transform3D(Basis.looking_at(look - at, Vector3.UP), at)
+		main.menus.title_cam.fov = v[6]
+		main.menus.title_cam.global_transform = main.menus.cam_base
+		await settle(2.5)
+		shot("title_vista_try%d" % i)
+	# Continue from the title (main.begin: loading screen until the place round the rider has streamed in), timed
+	hide_ui = false
+	var tc := Time.get_ticks_msec()
+	await main.begin(false)
+	frametimes["continue_to_play_ms"] = Time.get_ticks_msec() - tc
+	print("CONTINUE to play %d ms" % (Time.get_ticks_msec() - tc))
+	hide_ui = true
 	await frames(5)
 	p = main.me()
 	p.parked = true
@@ -392,6 +694,11 @@ func _initialize():
 	if want("hud_touch") or want("hud_prompt") or want("hud_map"):
 		await _ux_poses()
 
+	var wbc: Node = main.get_node_or_null("World")
+	if wbc and "cache_stats" in wbc:
+		print("RENDER tile cache %s: loaded %d tiles, saved %d" % [wbc.stats.get("tile_cache", "off"), wbc.cache_stats.loaded, wbc.cache_stats.saved])
+		frametimes["tile_cache"] = {"set": wbc.stats.get("tile_cache", "off"), "loaded": wbc.cache_stats.loaded, "saved": wbc.cache_stats.saved}
+		_save_json()
 	print("RENDER done in %d ms, static mem %.0f MB, video mem %.0f MB" % [Time.get_ticks_msec() - t0,
 		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	quit()

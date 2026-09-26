@@ -710,7 +710,7 @@ LC_KINDS = {  # OSM tag value -> land cover kind
     "pitch": "lawn", "bare_rock": "rock", "scree": "rock", "nature_reserve": None}
 TEX = ["lawn", "forest_floor", "dirt", "meadow", "rock", "gravel"]  # Terrain3D texture ids (game/world/terrain.gd MATS)
 RIVER_D = 2.2        # m: water surface below the smoothed natural river profile
-RIVER_HALF = 7.0     # m: minimum channel half width (world_builder's river ribbon is 14 m)
+RIVER_HALF = 7.5     # m: minimum channel half width (world_builder's river ribbon is 14 m: it never climbs the bank)
 BANK_SLOPE = 0.6     # rise per m from the water's edge (about 1:1.7, ~31 deg)
 RIVER_MAX_CUT = 6.0  # m below the original ground, at most (the gorge below the falls)
 
@@ -1092,8 +1092,18 @@ def river_carve(rel, meta, world, lms):
     areas, _ = water_geoms(world)
     near = [a.intersection(rl.buffer(35.0)) for a in areas if a.intersects(rl.buffer(20.0))]
     grid = (tlx + i0 * px - px / 2, tlz + j0 * px - px / 2, px, i1 - i0, j1 - j0)  # vertex-centred: pixel (i, j) centre at the heightmap sample
-    chan = _rast([rl.buffer(RIVER_HALF)] + [g for g in near if not g.is_empty], grid)
-    dout = distance_transform_edt(~chan) * px  # m from the water's edge (0 inside)
+    # m from the water's edge (0 inside): the exact distance of each pixel centre to the channel geometry (the river line
+    # buffered + the mapped water areas). An EDT of the rasterized channel was quantized to the 4 m grid, and the banks
+    # came out as a triangular sawtooth along every diagonal reach (title vista, falls_park_lawn)
+    import shapely
+    geo = unary_union([rl.buffer(RIVER_HALF)] + [g for g in near if not g.is_empty])
+    shapely.prepare(geo)
+    J0, I0 = np.mgrid[j0:j1, i0:i1]
+    near_px = (distance_transform_edt(~np.isfinite(lvl)) * px) < 80.0  # only round the river (the rest is untouched)
+    dout = np.full(sub.shape, 1e9, np.float64)
+    xs_, zs_ = (tlx + I0 * px)[near_px], (tlz + J0 * px)[near_px]
+    dout[near_px] = shapely.distance(shapely.points(xs_, zs_), geo)
+    chan = dout <= 0.0
     # banks: a rounded profile (cosine toe at the water, then BANK_SLOPE) meeting the natural ground in a smooth
     # minimum (no crease / terrace where the bank plane cuts the 4 m heightmap)
     toe = 3.0

@@ -132,11 +132,16 @@ const KERB := 5.0           # m right of the Main St centreline: lane 1.8 + half
 
 # One entry per stop for trolley_stop.glb placement (TROLLEY_INTEGRATION.md): [kerb xz, road forward, stop name].
 # The out and back legs pass the same stops, so both kerbs get a sign.
+# On downtown Main St's streetscape (17 m kerb to kerb) the stop stands on the real kerb, half width + 0.6 m
+# (world_builder.main_hw_at; docs/CHECKPOINT-roads.md hand-off), elsewhere KERB.
 func stop_points() -> Array:
 	var out := []
+	var w: Node = crowd.main.get_node_or_null("World") if crowd and crowd.main else null
 	for st in stops:
 		var f := GEO.tangent(line, st[0])
-		out.append([GEO.at(line, st[0]) + GEO.right(f) * KERB, f, st[1]])
+		var c := GEO.at(line, st[0])
+		var hw: float = w.main_hw_at(c) if w and w.has_method("main_hw_at") else 0.0
+		out.append([c + GEO.right(f) * (hw + 0.6 if hw > 0.0 else KERB), f, st[1]])
 	return out
 
 func _ring():

@@ -835,7 +835,9 @@ func rent(p: Node3D):
 
 func nearest_tree(pos: Vector3, r: float):
 	var best = null
-	for t in main.get_node("World").tree_spots:
+	var w := main.get_node("World")
+	for i in (w.trees_near(xz(pos), r) if w.has_method("trees_near") else range(w.tree_spots.size())):  # 64 m grid (perf round)
+		var t: Vector2 = w.tree_spots[i]
 		if t.distance_to(xz(pos)) < r and (best == null or t.distance_to(xz(pos)) < best.distance_to(xz(pos))):
 			best = t
 	return best

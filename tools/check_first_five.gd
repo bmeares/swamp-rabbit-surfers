@@ -378,6 +378,30 @@ func _initialize():
 			if a != b and trees[b].distance_to(trees[a]) >= 3.0 and trees[b].distance_to(trees[a]) <= 6.0 and trees[a].distance_to(here) < bestd:
 				pair = [trees[a], trees[b]]
 				bestd = trees[a].distance_to(here)
+	if pair.is_empty() or bestd > 200.0:  # perf round: the city tree inventory's trunks block the swept test near the Cafe
+		# (colliders exist only within 300 m of the rider, so the first "clear" pair lay beyond, out of lamp range): the
+		# nearest 3-6 m pair, and walk_to steps round what is in the way
+		# nearest 3-6 m pair within 200 m with a clear ray from the rider (a trunk beside the rider fails every sphere cast)
+		var w0: Node = main.get_node("World")
+		var ray_space := p.get_world_3d().direct_space_state
+		var cand := []
+		for a2 in trees.size():
+			if trees[a2].distance_to(here) <= 200.0:
+				cand.append(a2)
+		cand.sort_custom(func(x, y): return trees[x].distance_to(here) < trees[y].distance_to(here))
+		for a2 in cand:
+			var tq := PhysicsRayQueryParameters3D.create(p.global_position + Vector3.UP, main.ground(trees[a2] + Vector2(1.0, 0)) + Vector3.UP * 1.0, 0xFFFFFFFF, [p.get_rid()])
+			if not ray_space.intersect_ray(tq).is_empty():
+				continue
+			var partner := -1
+			for b3 in (w0.trees_near(trees[a2], 6.0) if w0.has_method("trees_near") else []):
+				if b3 != a2 and b3 < trees.size() and trees[b3].distance_to(trees[a2]) >= 3.0:
+					partner = b3
+					break
+			if partner >= 0:
+				pair = [trees[a2], trees[partner]]
+				bestd = trees[a2].distance_to(here)
+				break
 	for tr in pair:
 		await walk_to(main.ground(tr + Vector2(1.0, 0)), 0.5)
 		await press("use")

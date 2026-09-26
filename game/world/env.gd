@@ -6,13 +6,13 @@
 # twilight and night with moving clouds; its colours, the depth fog, the ambient light and the exposure come
 # from one table keyed by sun elevation (LOOK), identical on Forward+ and Mobile: no auto exposure (Mobile has
 # none, and on Forward+ it lit night foliage like noon). Stars once the sun is below -6. The moon is a second
-# DirectionalLight3D. Quality Low/Medium/High/Ultra lives in user://settings.json; Low, or any non-Forward+
-# renderer, drops SDFGI, SSR, SSAO and volumetric fog. Ultra adds a subtle far DOF.
+# DirectionalLight3D. Quality Low/High/Ultra lives in user://settings.json (TIER_FX below; picked by a frame-time
+# probe on first launch); any non-Forward+ renderer drops SDFGI, SSR, SSAO and volumetric fog. Ultra adds a far DOF.
 extends Node3D
 
 const ENV = "res://world/golden_hour.tres"
 const SETTINGS = "user://settings.json"
-const LEVELS = ["Low", "Medium", "High", "Ultra"]
+const LEVELS = ["Low", "High", "Ultra"]  # perf round: Medium dropped (Low is the Iris Xe / mobile-tier desktop tier)
 const SEASONS = ["spring", "summer", "fall", "winter"]
 const LAT = 34.85
 const DECL = {"spring": 8.0, "summer": 22.0, "fall": -8.0, "winter": -21.0}      # solar declination, deg
@@ -30,7 +30,7 @@ const MOON_RADIUS = 36.0  # ~1.4 deg at 3 km, readable on screen like the proced
 const SUN_WARM = Color(1.0, 0.79, 0.6)    # ~4000 K near the horizon
 const SUN_HIGH = Color(1.0, 0.97, 0.92)
 const MOON_COLOR = Color(0.62, 0.72, 1.0)
-const NO_GI_FILL := 1.35  # ambient boost without SDFGI (Mobile, Low/Medium): stands in for the bounce light
+const NO_GI_FILL := 1.35  # ambient boost without SDFGI (Mobile, Low, High): stands in for the bounce light
 # The look, by sun elevation (deg), interpolated between rows: a painted palette per hour (DESIGN.md "Art
 # direction": Firewatch / Sable / A Short Hike), graded for mood, not measured. Colours sRGB.
 #  zenith, band, horizon: the sky's three stops (the fog takes the horizon: distance melts into the sky);
@@ -148,6 +148,45 @@ static func save_quality(q: String):  # keep the other settings (Audio's volume 
 		cur = {}
 	cur.quality = q
 	FileAccess.open(SETTINGS, FileAccess.WRITE).store_string(JSON.stringify(cur))
+	renderer_for(q)
+
+static func _desktop() -> bool:
+	return not OS.has_feature("mobile") and not OS.has_feature("web") and DisplayServer.get_name() != "headless"
+
+# Desktop Low runs the Mobile renderer from the next launch (the engine reads RENDERER_CFG at startup, before the
+# renderer exists); High / Ultra remove the override. Not on phones (always Mobile) nor headless (checks share user://).
+static func renderer_for(q: String):
+	if not _desktop():
+		return
+	if q == "Low":
+		var f := FileAccess.open(RENDERER_CFG, FileAccess.WRITE)
+		if f:
+			f.store_string("; written by world/env.gd: the Low tier on desktop uses the Mobile renderer\n[rendering]\n\nrenderer/rendering_method=\"mobile\"\n")
+	elif FileAccess.file_exists(RENDERER_CFG):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(RENDERER_CFG))
+
+# First launch on desktop, before the world is built (main._ready): an integrated GPU that is not Apple silicon (Intel
+# Iris Xe / UHD, AMD APUs: Bennett's Lemur Pro) gets Low at once, and true when the process must restart onto the
+# Mobile renderer (the caller quits with restart_on_exit: an engine boot, no world build). Apple M-series report
+# integrated too but hold High (the M1 reference); the others are left to auto_quality's frame-time probe.
+static func first_launch_tier() -> bool:
+	if not _desktop() or has_quality():
+		return false
+	var integrated := RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
+	var name := RenderingServer.get_video_adapter_name() + " " + RenderingServer.get_video_adapter_vendor()
+	if not integrated or name.to_lower().contains("apple"):
+		return false
+	print("QUALITY first launch on %s (integrated): Low" % name)
+	save_quality("Low")
+	return RenderingServer.get_current_rendering_method() == "forward_plus"
+
+# true when this launch runs on a renderer other than the one its saved tier wants (Low on Forward+, or High / Ultra
+# on the desktop Mobile renderer): the Settings menu says "applies after a restart"
+static func restart_pending() -> bool:
+	if not _desktop():
+		return false
+	var mob := RenderingServer.get_current_rendering_method() != "forward_plus"
+	return (load_quality() == "Low") != mob
 
 # --- solar path --------------------------------------------------------------------------------
 
@@ -330,8 +369,31 @@ func _update():
 			RenderingServer.global_shader_parameter_set(k, float(wx.get(k.trim_prefix("weather_").replace("fog", "fog_density"))))
 
 # renderer: "forward_plus" (desktop), "mobile" or "gl_compatibility" (phones, old GPUs).
+# Desktop tiers (perf round, docs/CHECKPOINT-perf.md; reference boxes: the M1 Mac Mini for High, an Intel Iris Xe laptop
+# (System76 Lemur Pro) for Low; DESIGN.md "Art direction": 60 fps):
+#   Ultra  SDFGI, SSR, full-res SSAO, volumetric fog (64^3), 4 shadow cascades to 500 m, 4096 shadow atlas, MSAA 2x,
+#          far DOF: the look of the earlier rounds (30-40 fps on the M1 in the city).
+#   High   (default) no SDFGI (ambient x NO_GI_FILL and a larger sky share stand in for its bounce), no SSR, no SSAO
+#          (even half-res at its lowest quality it cost the M1 3-3.5 ms a frame: its normal-roughness prepass over the
+#          foliage), cheap volumetric fog (48 x 48 x 32 froxels, 180 m: the golden-hour shafts), one orthogonal shadow map over 80 m
+#          (~4 cm a texel; 2 cascades cost the M1 ~16 % on Main St), 2048 atlas, FXAA, 3D at 75 % with FSR 1 at 1080p. Foliage casts from its LOD0 tier only (30 m), through its LOD1
+#          mesh; the terrain does not cast (Ultra only).
+#   Low    the mobile-tier world (world_builder density 0.5, impostors from 90 m), every Forward+ effect off, one
+#          orthogonal shadow to 60 m, 1024 atlas, FXAA, 3D at 80 % with FSR on desktop; on desktop it also switches the
+#          next launch to the Mobile renderer (RENDERER_CFG, project setting application/config/project_settings_override),
+#          which held 90-120 fps on the M1 where Forward+ High held 55-70.
+# The Mobile renderer ignores the Forward+-only effects whatever the tier.
+const TIER_FX := {
+	"Low": {"sdfgi": false, "ssr": false, "vol": false, "ssao": false, "cascades": 1, "shadow_m": 60.0, "atlas": 1024, "vol_size": [32, 24], "vol_len": 120.0, "aa": "fxaa"},
+	"High": {"sdfgi": false, "ssr": false, "vol": true, "ssao": false, "cascades": 1, "shadow_m": 80.0, "atlas": 2048, "vol_size": [48, 32], "vol_len": 180.0, "aa": "fxaa"},
+	"Ultra": {"sdfgi": true, "ssr": true, "vol": true, "ssao": true, "cascades": 4, "shadow_m": 500.0, "atlas": 4096, "vol_size": [64, 64], "vol_len": 250.0, "aa": "msaa"},
+}
+const RENDERER_CFG := "user://renderer_override.cfg"
+var quality := "High"
 func apply(q: String, renderer := RenderingServer.get_current_rendering_method()):
 	var i := maxi(0, LEVELS.find(q))
+	quality = LEVELS[i]
+	var fx: Dictionary = TIER_FX[quality]
 	var env := world_env.environment
 	var heavy := renderer == "forward_plus"
 	if heavy:  # golden_hour.tres ships these off (Mobile warns at load otherwise); settings live here
@@ -343,26 +405,95 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 		env.ssao_radius = 1.5
 		env.ssao_intensity = 1.6
 		env.volumetric_fog_anisotropy = 0.7
-		env.volumetric_fog_length = 250.0
+		env.volumetric_fog_length = fx.vol_len
 		env.volumetric_fog_sky_affect = 0.0
+		RenderingServer.environment_set_volumetric_fog_volume_size(fx.vol_size[0], fx.vol_size[1])
+		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_HIGH if quality == "Ultra" else RenderingServer.ENV_SSAO_QUALITY_VERY_LOW,
+			quality != "Ultra", 0.5, 2 if quality == "Ultra" else 1, 50.0, 300.0)
 	if heavy or env.sdfgi_enabled:
-		env.sdfgi_enabled = heavy and i >= 2
+		env.sdfgi_enabled = heavy and fx.sdfgi
 	if heavy or env.ssr_enabled:
-		env.ssr_enabled = heavy and i >= 2
+		env.ssr_enabled = heavy and fx.ssr
 	if heavy or env.volumetric_fog_enabled:
-		env.volumetric_fog_enabled = heavy and i >= 1
+		env.volumetric_fog_enabled = heavy and fx.vol
 	if heavy or env.ssao_enabled:
-		env.ssao_enabled = heavy and i >= 1
+		env.ssao_enabled = heavy and fx.ssao
 	env.glow_enabled = _glow_ok()
 	env.fog_enabled = true  # the same depth fog on every renderer; volumetric fog only adds light shafts
-	world_env.camera_attributes.dof_blur_far_enabled = i >= 3
+	# the sky shader uses TIME (drifting clouds, twinkling stars), which made Godot re-render its radiance cubemap every
+	# frame; below Ultra it is refreshed incrementally over a few frames (reflections and ambient lag the clouds
+	# imperceptibly)
+	if env.sky:
+		env.sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC if quality == "Ultra" else Sky.PROCESS_MODE_INCREMENTAL
+	# without SDFGI the sky carries more of the ambient (the painted sky's colour in the shadows, a baked look)
+	env.ambient_light_sky_contribution = 0.35 if env.sdfgi_enabled else 0.5
+	world_env.camera_attributes.dof_blur_far_enabled = i >= 2
 	for l in [sun, moon]:
-		l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if i == 0 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-		l.directional_shadow_max_distance = [150.0, 250.0, 400.0, 600.0][i]
-	moon.shadow_enabled = i >= 2
-	lod_px = [8.0, 6.0, 4.0, 2.0][i] if heavy else 8.0  # mesh LOD change threshold, pixels
+		l.directional_shadow_mode = {1: DirectionalLight3D.SHADOW_ORTHOGONAL, 2: DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS}.get(fx.cascades, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
+		l.directional_shadow_max_distance = fx.shadow_m if heavy else [80.0, 140.0, 250.0][i]
+		l.directional_shadow_split_1 = 0.25 if fx.cascades == 2 else 0.1
+		l.directional_shadow_blend_splits = fx.cascades > 1
+		l.directional_shadow_fade_start = 0.8
+	moon.shadow_enabled = i >= 1
+	if heavy:
+		RenderingServer.directional_shadow_atlas_set_size(fx.atlas, true)
+		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if quality == "Ultra" else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	lod_px = [8.0, 4.0, 2.0][i] if heavy else 8.0  # mesh LOD change threshold, pixels
 	if is_inside_tree():
-		get_viewport().mesh_lod_threshold = lod_px
+		_apply_viewport()
+	var w := get_node_or_null("/root/Main/World") if is_inside_tree() else null
+	if w and w.has_method("set_quality"):
+		w.set_quality(quality)
+
+func _apply_viewport():
+	var vp := get_viewport()
+	vp.mesh_lod_threshold = lod_px
+	if _desktop():
+		var sc := scale_3d(quality, RenderingServer.get_current_rendering_method(), float(get_window().size.y))  # pixels (canvas_items stretch)
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if sc < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+		vp.scaling_3d_scale = sc
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		var aa: String = TIER_FX[quality].aa
+		vp.msaa_3d = Viewport.MSAA_2X if aa == "msaa" else Viewport.MSAA_DISABLED
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == "fxaa" else Viewport.SCREEN_SPACE_AA_DISABLED
+
+# 3D resolution scale (FSR 1 upscale below 1.0), desktop: Low 80 % (integrated GPUs); High on Forward+ 75 % at 1080p and
+# above (the M1 at 1080p: the city poses were pixel-bound, 31-55 fps native; docs/CHECKPOINT-perf.md); Ultra native.
+static func scale_3d(q: String, renderer: String, out_h: float) -> float:
+	if q == "Low":
+		return 0.8
+	if q == "High" and renderer == "forward_plus" and out_h >= 1000.0:
+		return 0.75
+	return 1.0
+
+# First launch (no quality in user://settings.json), Forward+ only: pick the tier from a 2 s frame-time probe on High
+# once the title's world has streamed in (or after 12 s). High under ~6 ms a frame -> Ultra, under 17.5 ms -> High,
+# else Low (Low's world density and the Mobile renderer apply from the next launch). Saved like a menu choice.
+var probe := {}  # the last probe: {avg_ms, picked}
+static func has_quality() -> bool:
+	var s = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else null
+	return s is Dictionary and s.get("quality") in LEVELS
+
+func auto_quality(world: Node = null) -> void:
+	if RenderingServer.get_current_rendering_method() != "forward_plus" or has_quality() or DisplayServer.get_name() == "headless":
+		return
+	apply("High")
+	var t0 := Time.get_ticks_msec()
+	while world and world.has_method("stream_pending") and world.stream_pending() > 0 and Time.get_ticks_msec() - t0 < 12000:
+		await get_tree().process_frame
+	for i in 30:
+		await get_tree().process_frame
+	var n := 0
+	var t1 := Time.get_ticks_usec()
+	while Time.get_ticks_usec() - t1 < 2000000:
+		await get_tree().process_frame
+		n += 1
+	var avg := (Time.get_ticks_usec() - t1) / 1000.0 / maxf(1.0, n)
+	var q := "Ultra" if avg < 6.0 else ("High" if avg < 17.5 else "Low")
+	probe = {"avg_ms": snappedf(avg, 0.01), "picked": q}
+	print("QUALITY probe: %.2f ms a frame on High -> %s" % [avg, q])
+	save_quality(q)
+	apply(q)
 
 func _ready():
-	get_viewport().mesh_lod_threshold = lod_px
+	_apply_viewport()

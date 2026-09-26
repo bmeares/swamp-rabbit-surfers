@@ -96,8 +96,8 @@ func foliage_estimate(w: Node3D, cam: Vector3, t: Dictionary, thr_px: float, wid
 	var cells := {}
 	var heights := {}
 	var sets := [[w.nature, t]]  # + the canopy forest (world_builder FOREST_TIERS)
-	if "forest" in w:
-		sets.append([w.forest, t.merged(w.FOREST_TIERS.High if t.full >= 80.0 else w.FOREST_TIERS.Low, true)])
+	if w.has_method("forest_data"):  # the lazy forest: generate the trees in draw range (impostors end at 730 m)
+		sets.append([w.forest_data(Vector2(cam.x, cam.z), 800.0), t.merged(w.FOREST_TIERS.High if t.full >= 60.0 else w.FOREST_TIERS.Low, true)])
 	for st in sets:
 		var src: Dictionary = st[0]
 		var tt: Dictionary = st[1]
@@ -123,7 +123,7 @@ func foliage_estimate(w: Node3D, cam: Vector3, t: Dictionary, thr_px: float, wid
 					path = yp
 					scale = heights[id]
 				if card:
-					per_inst += 2 if w.foliage_mats.has("impostor:" + id) else 4
+					per_inst += 2 if (w._imp_height(id) > 0.0 if w.has_method("_imp_height") else w.foliage_mats.has("impostor:" + id)) else 4
 					cards += 1
 					var ck := ["card", 1.0, Vector2i((Vector2(o.x, o.z) / w.CELLS.trees).floor())]
 					var cc: Array = cells.get_or_add(ck, [INF, 0])
@@ -162,7 +162,7 @@ func _on_terrain(w: Node3D, geo: Array, k: String) -> int:
 # Memory (docs/CHECKPOINT-memory.md): static peak (Godot's allocator) and resident peak (VmHWM, Linux) after the
 # build, within the tier's budget. 1 if over.
 const STREET_UP = [0.15, 0.155, 0.16, 0.17, 0.176, 0.24, 0.25, 0.225]  # roads, Main St, sidewalk, its walks, curb extensions, junction patches, crosswalks, trail crossings
-const MEM_BUDGET = {"High": {"static": 2500, "rss": 3000}, "Low": {"static": 950, "rss": 1200}}  # MB
+const MEM_BUDGET = {"High": {"static": 2500, "rss": 3000}, "Low": {"static": 800, "rss": 1000}}  # MB (Low tightened in the perf round: 1188 -> ~950 resident)
 func _memory(w: Node3D, tier: String) -> int:
 	var sp := int(OS.get_static_memory_peak_usage() / 1000000)
 	var hwm: int = w.rss_mb("VmHWM")
@@ -198,6 +198,112 @@ func _alike(w: Node3D) -> int:  # murals within 6 m of each other sharing a cell
 			if ts[i].origin.distance_to(ts[j].origin) < 6.0 and cs[i] == cs[j]:
 				n += 1
 	return n
+
+# Headless frame-time proxy (perf round, docs/CHECKPOINT-perf.md; the GPU gate is tools/check_perf.sh on the Mac): a
+# rider rides 8 m/s along S Main St through downtown and out along the trail for 900 frames with the Crowd autoload
+# active (a stand-in main as in check_crowd.gd), the world streaming round the camera; per frame the script time of
+# every node's _process + _physics_process (marker nodes at the lowest / highest priority). Want mean < 4 ms.
+class ProxyMain extends Node3D:
+	var wj := {}
+	var lm := {}
+	var econ := {1: {"bucks": 500}}
+	var save := {}
+	var msg := ""
+	var env = null
+	var content = null
+	var dedicated := false
+	var terrain: Node3D
+	var p: Node3D
+	func me(): return p
+	func ground(xz: Vector2, _under := false) -> Vector3: return Vector3(xz.x, terrain.height(xz.x, xz.y), xz.y)
+	func anchor(_id: String, _n: String, fb: Vector3) -> Vector3: return fb
+	@rpc("any_peer", "call_local", "reliable")
+	func set_save(s: Dictionary, text: String):
+		save = s
+		msg = text
+
+class ProxyMark extends Node:
+	var tag := ""
+	var sink: Dictionary
+	func _process(_d): sink[tag] = Time.get_ticks_usec()
+	func _physics_process(_d):
+		sink[tag + "_p"] = Time.get_ticks_usec()
+		if tag == "b":
+			sink["phys"] = sink.get("phys", 0) + sink["b_p"] - sink.get("a_p", sink["b_p"])
+
+func _frame_proxy(w: Node3D) -> int:
+	var crowd: Node = root.get_node_or_null("Crowd")
+	if crowd == null:
+		print("frame proxy: no Crowd autoload")
+		return 1
+	for c in root.get_children():  # the other autoloads poll main; the stand-in lacks their members (check_crowd.gd)
+		if c != crowd and c != w and c.name != "Audio" and not c is ProxyMain:
+			c.process_mode = Node.PROCESS_MODE_DISABLED
+	var m := ProxyMain.new()
+	m.name = "Main"
+	m.wj = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
+	for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")):
+		m.lm[l.id] = Vector3(l.x, 0, l.z)
+	m.terrain = w.terrain
+	var pl: Node3D = load("res://player/player.gd").new()
+	pl.name = "1"
+	pl.parked = true
+	m.p = pl
+	m.add_child(pl)
+	var cam := Camera3D.new()
+	m.add_child(cam)
+	root.add_child(m)
+	cam.make_current()
+	var mk := {}
+	for tg in ["a", "b"]:
+		var n := ProxyMark.new()
+		n.tag = tg
+		n.sink = mk
+		n.process_priority = -1000000 if tg == "a" else 1000000
+		n.process_physics_priority = -1000000 if tg == "a" else 1000000
+		root.add_child(n)
+	crowd.fixed = {"hour": 17.5, "day": 5, "season": "fall"}
+	var route := PackedVector2Array([Vector2(371, -861), Vector2(140, -494), Vector2(-10, -60), Vector2(-600, -300), Vector2(-1100, -560)])  # Hyatt, Main St, Falls Park, the trail west to Unity Park
+	var at := func(s: float) -> Vector2:
+		for i in route.size() - 1:
+			var L := route[i].distance_to(route[i + 1])
+			if s <= L:
+				return route[i].lerp(route[i + 1], s / L)
+			s -= L
+		return route[-1]
+	var s := 0.0
+	var xz: Vector2 = at.call(0.0)
+	pl.global_position = m.ground(xz) + Vector3.UP * 0.2
+	w.stream([xz], -1)  # arrive: the tiles round the start built, as after a fast travel
+	for i in 30:
+		await process_frame
+	crowd.census(true)
+	for i in 180:  # the crowd's pool warms up (its glbs instantiate 2 a frame)
+		await process_frame
+	w.slow_steps.clear()
+	crowd.stats.erase("sect_us")
+	var ts := []
+	for i in 1800:
+		s += 8.0 / 60.0
+		xz = at.call(s)
+		var g: Vector3 = m.ground(xz)
+		pl.global_position = g + Vector3.UP * 0.2
+		cam.global_position = g + Vector3.UP * 1.7
+		cam.look_at(m.ground(at.call(s + 20.0)) + Vector3.UP * 1.5, Vector3.UP)
+		mk["phys"] = 0
+		await process_frame
+		ts.append((maxi(0, mk.get("b", 0) - mk.get("a", 0)) + mk.get("phys", 0)) / 1000.0)
+	var srt := ts.duplicate()
+	srt.sort()
+	var mean: float = ts.reduce(func(x, v): return x + v, 0.0) / ts.size()
+	var cl: Vector2 = crowd.logic_ms()
+	w.slow_steps.sort_custom(func(a, b): return a[0] > b[0])
+	print("frame proxy (headless, this box): %d frames riding 8 m/s Main St -> Falls Park -> the trail, crowd %d agents + %d cars, tiles built %d: script time mean %.2f ms, p95 %.2f ms, max %.2f ms (want mean < 4 ms); crowd logic %.2f ms avg %.2f max, glb visuals %d built %.0f ms; slowest world steps %s" % [
+		ts.size(), crowd.agents.size(), crowd.traffic.cars.size(), w.stats.get("tiles_built", 0), mean, srt[int(srt.size() * 0.95)], srt[-1],
+		cl.x, cl.y, crowd.stats.built, crowd.stats.inst_us / 1000.0, w.slow_steps.slice(0, 6).map(func(e): return "%s %.1f" % [e[1], e[0] / 1000.0])])
+	var sc: Dictionary = crowd.stats.get("sect_us", {})
+	print("frame proxy: crowd per physics frame (ms) %s" % [sc.keys().filter(func(k): return k != "frames").map(func(k): return "%s %.2f" % [k, sc[k] / 1000.0 / maxf(1, sc.get("frames", 1))])])
+	return int(mean >= 4.0 or crowd.agents.is_empty())
 
 func _v(q) -> Vector2:
 	return Vector2(q[0], q[1])
@@ -371,6 +477,18 @@ func _initialize():
 	root.add_child(w)  # _ready builds
 	await process_frame
 	var build_ms := Time.get_ticks_msec() - t
+	# perf round: the build ends with the first ring (STREAM_NEAR) built and the rest queued for _pump; the checks
+	# below want the whole stream radius, as after a minute of play
+	var first: int = w.tiles.size()
+	var t2 := Time.get_ticks_msec()
+	w.stream([w.stream_focus], -1)
+	print("streaming: first ring %d tiles at the end of the build (%d ms); the full %d m radius %d tiles %d ms later; stages %s" % [
+		first, build_ms, w.tier.stream, w.tiles.size(), Time.get_ticks_msec() - t2, w.stats.ms])
+	if "--proxy" in OS.get_cmdline_user_args():  # -- --proxy: only the frame proxy (iterating on per-frame cost)
+		var pb := await _frame_proxy(w)
+		print("PASS" if pb == 0 else "FAIL")
+		quit(pb)
+		return
 	if mobile:
 		var mb := _mobile(w)
 		print("PASS" if mb == 0 else "FAIL")
@@ -488,7 +606,8 @@ func _initialize():
 	print("street props: seats %d, food trucks %s, market tents %d (span %.0f m), bcycle stations %d with %d docked bikes, trail counters %d, mile plates %d; kgmu %s; landmark lights pooled %d" % [
 		w.seats.size(), w.food_trucks.map(func(f): return f[0]), w.market_tents.size(), w.stats.get("market_span_m", 0.0), w.bcycle_docks.size(),
 		w.bcycle_docks.reduce(func(a, d): return a + d[1].size(), 0), w.counters.size(), plates, w.kgmu_counts, w.pooled_marks])
-	var imp: ShaderMaterial = w.foliage_mats.get("impostor:willow_oak_mature")
+	var card_id: String = w._card_id("willow_oak") if w.has_method("_card_id") else "willow_oak_mature"  # per-species cards (perf round)
+	var imp: ShaderMaterial = w.foliage_mats.get("impostor:" + card_id)
 	w.apply_season("winter")
 	var winter_atlas: String = imp.get_meta("atlas", "")
 	var litter_winter := w.get_tree().get_nodes_in_group("fall_only").any(func(n): return n.visible)
@@ -497,7 +616,7 @@ func _initialize():
 	var litter_fall := w.get_tree().get_nodes_in_group("fall_only").all(func(n): return n.visible)
 	print("seasons: winter impostor atlas %s, seasonal mesh swaps %d, catalog %d entries; dogwood %d; leaf litter %s visible fall=%s winter=%s" % [winter_atlas.get_file(), swaps, w.seasonal.size(),
 		w.stats.species.get("dogwood", 0), w.leaf_cells, litter_fall, litter_winter])
-	var win_files := FileAccess.file_exists("res://assets/v2/foliage/willow_oak_mature_winter_impostor.json")
+	var win_files := FileAccess.file_exists("res://assets/v2/foliage/%s_winter_impostor.json" % card_id)
 	bad += int(w.stats.get("falls_foam_verts", 0) == 0 or lamps.main_st == 0 or lamps.cobra == 0 or lamps.v1 != 0 or lod1_props == 0 or kit_lod1 == 0 or plates == 0)
 	bad += int(w.seats.is_empty() or w.food_trucks.size() < 3 or w.market_tents.size() != 8 or w.bcycle_docks.size() != 14 or w.counters.size() < 6 or w.kgmu_counts.get("hangar_large", 0) == 0)
 	bad += int((win_files and not winter_atlas.contains("_winter")) or swaps == 0 or w.stats.species.get("dogwood", 0) == 0 or w.leaf_cells.is_empty() or not litter_fall or litter_winter)
@@ -538,11 +657,19 @@ func _initialize():
 	print("nature instances=%d density=%.1f quality=%s props %s" % [w.stats.get("nature", 0), w.density, w.stats.get("quality"), w.stats.get("props")])
 	print("foliage per species %s" % [w.stats.get("species")])
 	var pm_n := 0
-	for id in w.forest:
-		for x: Transform3D in w.forest[id]:
+	var pmf: Dictionary = w.forest_data(Vector2(-929.0, -10678.0), 3000.0)
+	for id in pmf:
+		for x: Transform3D in pmf[id]:
 			pm_n += int(Vector2(x.origin.x + 929.0, x.origin.z + 10678.0).length() < 3000.0)
-	print("canopy forest: %d trees (%s), %d within 3 km of the Paris Mountain summit (want >= 20000)" % [w.stats.get("forest", 0), w.stats.get("forest_ids", {}), pm_n])
+	print("canopy forest (lazy, per tile): %d trees in the tiles built so far, %d within 3 km of the Paris Mountain summit (want >= 20000)" % [w.stats.get("forest", 0), pm_n])
 	bad += int(pm_n < 20000)
+	# polish round: the nine Mice on Main at Main St storefront bases, Hampton's courtyard tree pits planted, the
+	# McBee statue on the Main St sidewalk, S Main's Reedy bridge without parking stalls
+	var mcb: Node3D = w.landmarks.get("statue_vardry_mcbee")
+	var mc_ok: bool = mcb != null and mcb.get_child_count() > 0
+	print("polish: mice on Main %d, layout trees %d, McBee statue placed=%s at %s, Main St bridge ways without stalls %d" % [
+		w.mice.size(), w.layout_trees, mc_ok, mcb.global_position if mcb else Vector3.ZERO, w.road_stats.get("main_bridge", 0)])
+	bad += int(w.mice.size() != 9 or w.layout_trees < 4 or not mc_ok or w.road_stats.get("main_bridge", 0) < 1)
 	var fcam := Vector3(-500.0, w.terrain.height(-500.0, -9800.0) + 1.7, -9800.0)  # inside the Paris Mountain forest
 	var fe_h := foliage_estimate(w, fcam, w.TIERS.High, 4.0, 1920.0, 1)
 	var fe_l := foliage_estimate(w, fcam, w.TIERS.Low, 8.0, 1280.0, 1)
@@ -637,9 +764,8 @@ func _initialize():
 			if absf(l.x) < 3.0 and absf(l.z) < 19.5 and g.name.begins_with("trail_"):
 				trail_in += 1
 	var conn := 0
-	for sgs in w.seg_grid.values():
-		for sg in sgs:
-			conn += int(sg[3] and w.in_tunnel((sg[0] + sg[1]) / 2.0))
+	for sg in w.seg_entries():  # the grid is packed after the build
+		conn += int(sg[3] and w.in_tunnel((sg[0] + sg[1]) / 2.0))
 	var bm: Array = geo.filter(func(g): return g.name.begins_with("berm_springer"))
 	print("springer embankment: %s; crest over the roof %.2f m, S Church St ribbon over the roof min %.2f m, ground in the tunnel %.3f m off the floor, trail vertices inside %d, connector segments through %d, berm meshes %d, grass clusters %d" % [
 		w.stats.get("berm", "-"), over, road_min, floor_err, trail_in, conn, bm.size(), w.stats.get("berm_grass", 0)])
@@ -849,5 +975,6 @@ func _initialize():
 	var kg2: Vector2 = w.landmarks_xz.kgmu_downtown_airport
 	w.stream([kg2], -1)
 	bad += _on_terrain(w, w.find_children("runway_*", "MeshInstance3D", true, false), "runway")
+	bad += await _frame_proxy(w)
 	print("PASS" if bad == 0 else "FAIL")
 	quit(bad)

@@ -96,24 +96,33 @@ func _terrain3d():
 	_reg_m = rs * px
 	_corner = (origin / _reg_m).floor() * _reg_m
 	_pad = Vector2i(((origin - _corner) / px).round())
-	var ctl: Image = null
-	if FileAccess.file_exists(CTL):
-		var raw := FileAccess.get_file_as_bytes(CTL).decompress(img.get_width() * img.get_height() * 4, FileAccess.COMPRESSION_DEFLATE)
-		ctl = Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RF, raw)
 	var n := Vector2i(((Vector2(img.get_size() + _pad)) / rs).ceil())
 	var c0 := Vector2i((_corner / _reg_m).round())
-	var far_mat := StandardMaterial3D.new()
-	far_mat.vertex_color_use_as_albedo = true
-	far_mat.roughness = 1.0
+	_far_mat = StandardMaterial3D.new()
+	_far_mat.vertex_color_use_as_albedo = true
+	_far_mat.roughness = 1.0
+	_locs.clear()
 	for j in n.y:
 		for i in n.x:
-			var loc := c0 + Vector2i(i, j)
-			if ctl:
-				var c := Image.create_empty(rs, rs, false, Image.FORMAT_RF)
-				_blit(c, ctl, loc)
-				_ctl[loc] = c.get_data().compress(FileAccess.COMPRESSION_DEFLATE)
-			_far[loc] = _far_mesh(loc, ctl, far_mat)
-			add_child(_far[loc])
+			_locs.append(c0 + Vector2i(i, j))
+	var pre := _read_regions(rs)  # tools/osm's pre-cut regions: no whole-map decompress at launch
+	var ctl: Image = null
+	if not pre and FileAccess.file_exists(CTL):
+		var raw := FileAccess.get_file_as_bytes(CTL).decompress(img.get_width() * img.get_height() * 4, FileAccess.COMPRESSION_DEFLATE)
+		ctl = Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RF, raw)
+	# per region (perf round: was ~5.7 s on one thread): the control map cut + deflated, the far field's colours;
+	# on the worker threads. Far-field meshes are built lazily, only for unloaded regions within FAR_END (stream()).
+	if not pre:
+		var out_ctl := []
+		var out_col := []
+		out_ctl.resize(_locs.size())
+		out_col.resize(_locs.size())
+		var task := WorkerThreadPool.add_group_task(_region_prep.bind(ctl, rs, out_ctl, out_col), _locs.size(), -1, true, "terrain regions")
+		WorkerThreadPool.wait_for_group_task_completion(task)
+		for idx in _locs.size():
+			if out_ctl[idx] != null:
+				_ctl[_locs[idx]] = out_ctl[idx]
+			_far_col[_locs[idx]] = out_col[idx]
 	t3d.assets = ClassDB.instantiate("Terrain3DAssets")
 	if _half != (radius < 2000.0):
 		_half = radius < 2000.0
@@ -166,24 +175,84 @@ func _blit(dst: Image, src: Image, loc: Vector2i):
 	if r.has_area():
 		dst.blit_rect(src, r, r.position - at)
 
+var _locs: Array[Vector2i] = []  # every region of the map
+var _far_col := {}                # Vector2i region -> PackedColorArray: its far-field grid colours (_region_prep)
+var _far_mat: StandardMaterial3D
+
+# res://data/control_4m_regions.bin (tools/osm write_control_regions): per region its deflated control map and the
+# far-field grid's base texture ids. false (and the per-launch cut below) if missing or cut for another region size.
+const CTL_REGIONS = "res://data/control_4m_regions.bin"
+var _ctl_at := {}  # Vector2i region -> Vector2i(file offset, length) of its blob in CTL_REGIONS
+func _ctl_blob(loc: Vector2i) -> PackedByteArray:
+	if _ctl.has(loc):
+		return _ctl[loc]
+	if not _ctl_at.has(loc):
+		return PackedByteArray()
+	var f := FileAccess.open(CTL_REGIONS, FileAccess.READ)
+	f.seek(_ctl_at[loc].x)
+	return f.get_buffer(_ctl_at[loc].y)
+func _read_regions(rs: int) -> bool:
+	var f := FileAccess.open(CTL_REGIONS, FileAccess.READ) if FileAccess.file_exists(CTL_REGIONS) else null
+	if f == null or f.get_buffer(4).get_string_from_ascii() != "SRC1":
+		return false
+	var frs := f.get_32()
+	var fs := f.get_32()
+	var cnt := f.get_32()
+	if frs != rs or fs != FAR_STEP:
+		return false
+	var k := rs / FAR_STEP + 1
+	for i in cnt:
+		var loc := Vector2i(f.get_32(), f.get_32())
+		loc = Vector2i(loc.x - (1 << 32) if loc.x >= 1 << 31 else loc.x, loc.y - (1 << 32) if loc.y >= 1 << 31 else loc.y)
+		var ln := f.get_32()
+		_ctl_at[loc] = Vector2i(f.get_position(), ln)  # read when the region streams in (memory: ~17 MB of blobs otherwise)
+		f.seek(f.get_position() + ln)
+		var ids := f.get_buffer(k * k)
+		var cols := PackedColorArray()
+		cols.resize(k * k)
+		for q in k * k:
+			cols[q] = FAR_COL[mini(ids[q], FAR_COL.size() - 1)]
+		_far_col[loc] = cols
+	return not _ctl_at.is_empty()
+
+# Worker thread (WorkerThreadPool group task): region idx's control map (cut from the whole map, deflated) and the
+# base-texture colour of each far-field grid vertex. Reads img / ctl only.
+func _region_prep(idx: int, ctl: Image, rs: int, out_ctl: Array, out_col: Array):
+	var loc: Vector2i = _locs[idx]
+	if ctl:
+		var c := Image.create_empty(rs, rs, false, Image.FORMAT_RF)
+		_blit(c, ctl, loc)
+		out_ctl[idx] = c.get_data().compress(FileAccess.COMPRESSION_DEFLATE)
+	var k := rs / FAR_STEP + 1
+	var o := Vector2(loc) * _reg_m
+	var cols := PackedColorArray()
+	cols.resize(k * k)
+	for j in k:
+		for i in k:
+			var col: Color = FAR_COL[0]
+			if ctl:
+				var x := o.x + i * FAR_STEP * px
+				var z := o.y + j * FAR_STEP * px
+				var q := Vector2i(((Vector2(x, z) - origin) / px).round()).clamp(Vector2i.ZERO, ctl.get_size() - Vector2i.ONE)
+				var bits := PackedFloat32Array([ctl.get_pixelv(q).r]).to_byte_array().decode_u32(0)
+				col = FAR_COL[clampi(bits >> 27 & 0x1F, 0, MATS.size() - 1)]
+			cols[j * k + i] = col
+	out_col[idx] = cols
+
 # Coarse stand-in for an unloaded region: a FAR_STEP grid of height() samples, 1.5 m under the real surface,
 # coloured by the control map's base texture.
-func _far_mesh(loc: Vector2i, ctl: Image, mat: Material) -> MeshInstance3D:
+func _far_mesh(loc: Vector2i) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rs: int = t3d.get_region_size()
 	var k := rs / FAR_STEP + 1
 	var o := Vector2(loc) * _reg_m
+	var cols: PackedColorArray = _far_col.get(loc, PackedColorArray())
 	for j in k:
 		for i in k:
 			var x := o.x + i * FAR_STEP * px
 			var z := o.y + j * FAR_STEP * px
-			var col: Color = FAR_COL[0]
-			if ctl:
-				var q := Vector2i(((Vector2(x, z) - origin) / px).round()).clamp(Vector2i.ZERO, ctl.get_size() - Vector2i.ONE)
-				var bits := PackedFloat32Array([ctl.get_pixelv(q).r]).to_byte_array().decode_u32(0)
-				col = FAR_COL[clampi(bits >> 27 & 0x1F, 0, MATS.size() - 1)]
-			st.set_color(col)
+			st.set_color(cols[j * k + i] if cols.size() == k * k else FAR_COL[0])
 			st.add_vertex(Vector3(x, height(x, z) - 1.5, z))
 	for j in k - 1:
 		for i in k - 1:
@@ -194,8 +263,9 @@ func _far_mesh(loc: Vector2i, ctl: Image, mat: Material) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.name = "far_%d_%d" % [loc.x, loc.y]
 	m.mesh = st.commit()
-	m.material_override = mat
+	m.material_override = _far_mat
 	m.visibility_range_end = FAR_END
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # far haze: no shadow passes
 	return m
 
 # Load the regions within `radius` of p (rect distance), drop those beyond radius + REGION_HYST.
@@ -204,10 +274,22 @@ func stream(p: Vector2):
 		return
 	_stream_at = p
 	var changed := false
-	for loc: Vector2i in _far:
+	for loc: Vector2i in _locs:
 		var r := Rect2(Vector2(loc) * _reg_m, Vector2.ONE * _reg_m)
 		var d := p.distance_to(p.clamp(r.position, r.end))
 		var on: bool = t3d.data.has_region(loc)
+		var fm: MeshInstance3D = _far.get(loc)
+		if (on or d < radius) and fm:
+			fm.visible = false
+		elif not on and d < FAR_END + REGION_HYST and d >= radius:
+			if fm == null:
+				fm = _far_mesh(loc)
+				_far[loc] = fm
+				add_child(fm)
+			fm.visible = true
+		elif fm and d > FAR_END + 2.0 * REGION_HYST:
+			fm.queue_free()
+			_far.erase(loc)
 		if d < radius and not on:
 			var reg = ClassDB.instantiate("Terrain3DRegion")
 			var rs: int = t3d.get_region_size()
@@ -218,16 +300,21 @@ func stream(p: Vector2):
 			_blit(h, img, loc)
 			h.convert(Image.FORMAT_RF)
 			reg.set_height_map(h)
-			if _ctl.has(loc):
-				reg.set_control_map(Image.create_from_data(rs, rs, false, Image.FORMAT_RF, _ctl[loc].decompress(rs * rs * 4, FileAccess.COMPRESSION_DEFLATE)))
+			var blob := _ctl_blob(loc)
+			if not blob.is_empty():
+				reg.set_control_map(Image.create_from_data(rs, rs, false, Image.FORMAT_RF, blob.decompress(rs * rs * 4, FileAccess.COMPRESSION_DEFLATE)))
 			reg.sanitize_maps()
 			reg.calc_height_range()
 			t3d.data.add_region(reg, false)
-			_far[loc].visible = false
 			changed = true
 		elif d > radius + REGION_HYST and on:
 			t3d.data.remove_regionl(loc, false)
-			_far[loc].visible = true
+			if d < FAR_END + REGION_HYST:
+				if fm == null:
+					fm = _far_mesh(loc)
+					_far[loc] = fm
+					add_child(fm)
+				fm.visible = true
 			changed = true
 	if changed:
 		for e in _holes:

@@ -52,6 +52,12 @@ func _init():
 	var f := DIR + "manifest.json"
 	var j = JSON.parse_string(FileAccess.get_file_as_string(f)) if FileAccess.file_exists(f) else null
 	man = j if j is Dictionary else {}
+	# a pack without part of the pool (the Android export drops fragments 7-12 of each set: export_presets.cfg): the
+	# manifest keeps only the fragments whose file is there
+	for n in man.keys():
+		var probe: String = n + "_" + str(man[n].stems[0]) if man[n] is Dictionary and man[n].has("stems") else n
+		if not ResourceLoader.exists(DIR + probe + ".ogg"):
+			man.erase(n)
 
 func _ready():
 	rng.randomize()

@@ -18,9 +18,9 @@
   "secs": 1.228,
   "lufs": -9.16,
   "tp": -2.99,
-  "gain_db": -15.01,
+  "gain_db": -21.01,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 28.7,
   "crackle": 0.0
@@ -31,9 +31,9 @@
   "secs": 1.222,
   "lufs": -8.44,
   "tp": -3.27,
-  "gain_db": -14.73,
+  "gain_db": -20.73,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 22.5,
   "crackle": 0.0
@@ -44,9 +44,9 @@
   "secs": 0.919,
   "lufs": -10.42,
   "tp": -3.72,
-  "gain_db": -14.28,
+  "gain_db": -20.28,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 26.2,
   "crackle": 0.0
@@ -57,9 +57,9 @@
   "secs": 1.727,
   "lufs": -7.17,
   "tp": -3.6,
-  "gain_db": -14.4,
+  "gain_db": -20.4,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 23.0,
   "crackle": 0.0
@@ -70,9 +70,9 @@
   "secs": 1.662,
   "lufs": -7.96,
   "tp": -3.55,
-  "gain_db": -14.45,
+  "gain_db": -20.45,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 30.8,
   "crackle": 0.0
@@ -83,9 +83,9 @@
   "secs": 1.187,
   "lufs": -7.32,
   "tp": -3.32,
-  "gain_db": -14.68,
+  "gain_db": -20.68,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 31.0,
   "crackle": 0.0
@@ -96,9 +96,9 @@
   "secs": 1.239,
   "lufs": -5.3,
   "tp": -3.49,
-  "gain_db": -14.51,
+  "gain_db": -20.51,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 68.5,
   "crackle": 0.0
@@ -109,9 +109,9 @@
   "secs": 1.296,
   "lufs": -4.61,
   "tp": -3.49,
-  "gain_db": -14.51,
+  "gain_db": -20.51,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 63.7,
   "crackle": 0.0
@@ -122,9 +122,9 @@
   "secs": 1.348,
   "lufs": -5.71,
   "tp": -3.46,
-  "gain_db": -14.54,
+  "gain_db": -20.54,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 68.1,
   "crackle": 0.0
@@ -135,9 +135,9 @@
   "secs": 3.681,
   "lufs": -10.3,
   "tp": -3.51,
-  "gain_db": -14.49,
+  "gain_db": -20.49,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 27.5,
   "crackle": 0.0
@@ -148,9 +148,9 @@
   "secs": 3.67,
   "lufs": -9.78,
   "tp": -3.53,
-  "gain_db": -14.47,
+  "gain_db": -20.47,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 28.5,
   "crackle": 0.0
@@ -161,9 +161,9 @@
   "secs": 3.696,
   "lufs": -9.69,
   "tp": -3.52,
-  "gain_db": -14.48,
+  "gain_db": -20.48,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 27.1,
   "crackle": 0.0
@@ -174,9 +174,9 @@
   "secs": 2.924,
   "lufs": -7.99,
   "tp": -3.17,
-  "gain_db": -14.83,
+  "gain_db": -20.83,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 37.4,
   "crackle": 0.0
@@ -187,9 +187,9 @@
   "secs": 2.103,
   "lufs": -9.1,
   "tp": -3.46,
-  "gain_db": -14.54,
+  "gain_db": -20.54,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 29.0,
   "crackle": 0.0
@@ -200,9 +200,9 @@
   "secs": 3.706,
   "lufs": -7.36,
   "tp": -3.2,
-  "gain_db": -14.8,
+  "gain_db": -20.8,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 27.2,
   "crackle": 0.0
@@ -213,9 +213,9 @@
   "secs": 1.908,
   "lufs": -9.25,
   "tp": -3.62,
-  "gain_db": -14.38,
+  "gain_db": -20.38,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 34.9,
   "crackle": 0.0
@@ -226,9 +226,9 @@
   "secs": 2.78,
   "lufs": -9.05,
   "tp": -3.54,
-  "gain_db": -14.46,
+  "gain_db": -20.46,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 25.2,
   "crackle": 0.0
@@ -239,9 +239,9 @@
   "secs": 1.94,
   "lufs": -8.57,
   "tp": -3.83,
-  "gain_db": -14.17,
+  "gain_db": -20.17,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 26.6,
   "crackle": 0.0
@@ -252,9 +252,9 @@
   "secs": 1.417,
   "lufs": -7.78,
   "tp": -3.34,
-  "gain_db": -14.66,
+  "gain_db": -20.66,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 45.0,
   "crackle": 0.0
@@ -265,9 +265,9 @@
   "secs": 1.424,
   "lufs": -7.19,
   "tp": -3.4,
-  "gain_db": -14.6,
+  "gain_db": -20.6,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 48.8,
   "crackle": 0.0
@@ -278,9 +278,9 @@
   "secs": 1.695,
   "lufs": -7.34,
   "tp": -3.57,
-  "gain_db": -14.43,
+  "gain_db": -20.43,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 47.7,
   "crackle": 0.0
@@ -291,9 +291,9 @@
   "secs": 1.621,
   "lufs": -6.94,
   "tp": -3.31,
-  "gain_db": -14.69,
+  "gain_db": -20.69,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 32.7,
   "crackle": 0.0
@@ -304,9 +304,9 @@
   "secs": 1.352,
   "lufs": -7.02,
   "tp": -3.36,
-  "gain_db": -14.64,
+  "gain_db": -20.64,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 28.3,
   "crackle": 0.0
@@ -317,9 +317,9 @@
   "secs": 1.592,
   "lufs": -6.68,
   "tp": -3.31,
-  "gain_db": -14.69,
+  "gain_db": -20.69,
   "target": {
-   "peak": -18
+   "peak": -24
   },
   "tonal_db": 35.9,
   "crackle": 0.0
@@ -380,14 +380,134 @@
   "source": "synth",
   "ch": 1,
   "secs": 1.5,
-  "lufs": -13.26,
-  "tp": -4.02,
-  "gain_db": -21.74,
+  "lufs": -14.63,
+  "tp": -3.75,
+  "gain_db": -22.37,
   "target": {
-   "lufs": -35
+   "lufs": -37
   },
-  "tonal_db": 6.0,
-  "crackle": 0.0
+  "tonal_db": 4.7,
+  "crackle": 0.7
+ },
+ "chatter_1": {
+  "source": "field",
+  "ch": 1,
+  "secs": 3.0,
+  "lufs": -21.98,
+  "tp": -4.08,
+  "gain_db": -10.02,
+  "target": {
+   "lufs": -32
+  },
+  "tonal_db": 5.7,
+  "crackle": 0.0,
+  "from": [
+   "fs482990.mp3@5.75s"
+  ],
+  "author": "priesjensen (freesound.org)",
+  "url": "https://freesound.org/people/priesjensen/sounds/482990/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
+ },
+ "chatter_2": {
+  "source": "field",
+  "ch": 1,
+  "secs": 3.0,
+  "lufs": -20.07,
+  "tp": -4.74,
+  "gain_db": -11.93,
+  "target": {
+   "lufs": -32
+  },
+  "tonal_db": 5.0,
+  "crackle": 0.0,
+  "from": [
+   "fs482990.mp3@50.75s"
+  ],
+  "author": "priesjensen (freesound.org)",
+  "url": "https://freesound.org/people/priesjensen/sounds/482990/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
+ },
+ "chatter_3": {
+  "source": "field",
+  "ch": 1,
+  "secs": 3.0,
+  "lufs": -20.1,
+  "tp": -4.94,
+  "gain_db": -11.9,
+  "target": {
+   "lufs": -32
+  },
+  "tonal_db": 6.7,
+  "crackle": 0.0,
+  "from": [
+   "fs482990.mp3@73.75s"
+  ],
+  "author": "priesjensen (freesound.org)",
+  "url": "https://freesound.org/people/priesjensen/sounds/482990/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
+ },
+ "chatter_4": {
+  "source": "field",
+  "ch": 1,
+  "secs": 3.0,
+  "lufs": -20.06,
+  "tp": -7.18,
+  "gain_db": -11.94,
+  "target": {
+   "lufs": -32
+  },
+  "tonal_db": 5.3,
+  "crackle": 0.0,
+  "from": [
+   "fs482990.mp3@69.75s"
+  ],
+  "author": "priesjensen (freesound.org)",
+  "url": "https://freesound.org/people/priesjensen/sounds/482990/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
+ },
+ "chatter_5": {
+  "source": "field",
+  "ch": 1,
+  "secs": 3.0,
+  "lufs": -20.09,
+  "tp": -5.15,
+  "gain_db": -11.91,
+  "target": {
+   "lufs": -32
+  },
+  "tonal_db": 5.2,
+  "crackle": 0.0,
+  "from": [
+   "fs482990.mp3@59.25s"
+  ],
+  "author": "priesjensen (freesound.org)",
+  "url": "https://freesound.org/people/priesjensen/sounds/482990/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
+ },
+ "chatter_6": {
+  "source": "field",
+  "ch": 1,
+  "secs": 3.0,
+  "lufs": -20.06,
+  "tp": -6.66,
+  "gain_db": -11.94,
+  "target": {
+   "lufs": -32
+  },
+  "tonal_db": 6.2,
+  "crackle": 0.0,
+  "from": [
+   "fs482990.mp3@94.00s"
+  ],
+  "author": "priesjensen (freesound.org)",
+  "url": "https://freesound.org/people/priesjensen/sounds/482990/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
  },
  "church_bell": {
   "source": "synth",
@@ -493,6 +613,86 @@
   "tonal_db": 6.8,
   "crackle": 0.2
  },
+ "dog_bark_1": {
+  "source": "field",
+  "ch": 1,
+  "secs": 0.317,
+  "lufs": -19.99,
+  "tp": -7.6,
+  "gain_db": -10.01,
+  "target": {
+   "lufs": -30
+  },
+  "tonal_db": 0.0,
+  "crackle": 0.0,
+  "from": [
+   "fs635877.mp3@22.17s"
+  ],
+  "author": "Wax_vibe; Heigh-hoo (freesound.org)",
+  "url": "https://freesound.org/people/Wax_vibe/sounds/635877/ https://freesound.org/people/Heigh-hoo/sounds/54545/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
+ },
+ "dog_bark_2": {
+  "source": "field",
+  "ch": 1,
+  "secs": 0.402,
+  "lufs": -20.11,
+  "tp": -4.57,
+  "gain_db": -9.89,
+  "target": {
+   "lufs": -30
+  },
+  "tonal_db": 0.0,
+  "crackle": 0.0,
+  "from": [
+   "fs54545.mp3@0.65s"
+  ],
+  "author": "Wax_vibe; Heigh-hoo (freesound.org)",
+  "url": "https://freesound.org/people/Wax_vibe/sounds/635877/ https://freesound.org/people/Heigh-hoo/sounds/54545/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
+ },
+ "dog_bark_3": {
+  "source": "field",
+  "ch": 1,
+  "secs": 0.387,
+  "lufs": -20.04,
+  "tp": -5.83,
+  "gain_db": -9.96,
+  "target": {
+   "lufs": -30
+  },
+  "tonal_db": 0.0,
+  "crackle": 0.0,
+  "from": [
+   "fs54545.mp3@2.71s"
+  ],
+  "author": "Wax_vibe; Heigh-hoo (freesound.org)",
+  "url": "https://freesound.org/people/Wax_vibe/sounds/635877/ https://freesound.org/people/Heigh-hoo/sounds/54545/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
+ },
+ "dog_bark_4": {
+  "source": "field",
+  "ch": 1,
+  "secs": 0.397,
+  "lufs": -20.17,
+  "tp": -5.82,
+  "gain_db": -9.83,
+  "target": {
+   "lufs": -30
+  },
+  "tonal_db": 0.0,
+  "crackle": 0.0,
+  "from": [
+   "fs54545.mp3@4.60s"
+  ],
+  "author": "Wax_vibe; Heigh-hoo (freesound.org)",
+  "url": "https://freesound.org/people/Wax_vibe/sounds/635877/ https://freesound.org/people/Heigh-hoo/sounds/54545/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
+ },
  "fireworks_burst_1": {
   "source": "synth",
   "ch": 1,
@@ -548,10 +748,10 @@
  "freehub_click": {
   "source": "synth",
   "ch": 1,
-  "secs": 0.029,
-  "lufs": -29.05,
-  "tp": -3.75,
-  "gain_db": -22.25,
+  "secs": 0.03,
+  "lufs": -29.35,
+  "tp": -3.93,
+  "gain_db": -22.07,
   "target": {
    "peak": -26
   },
@@ -562,14 +762,14 @@
   "source": "synth",
   "ch": 1,
   "secs": 1.0,
-  "lufs": -18.33,
-  "tp": -3.79,
-  "gain_db": -19.67,
+  "lufs": -22.23,
+  "tp": -4.12,
+  "gain_db": -17.77,
   "target": {
-   "lufs": -38
+   "lufs": -40
   },
-  "tonal_db": 12.1,
-  "crackle": 43.0
+  "tonal_db": 9.4,
+  "crackle": 43.1
  },
  "hammock_creak": {
   "source": "synth",
@@ -596,6 +796,126 @@
   },
   "tonal_db": 4.8,
   "crackle": 0.0
+ },
+ "laugh_1": {
+  "source": "field",
+  "ch": 1,
+  "secs": 2.01,
+  "lufs": -20.16,
+  "tp": -8.04,
+  "gain_db": -9.84,
+  "target": {
+   "lufs": -30
+  },
+  "tonal_db": 7.8,
+  "crackle": 0.0,
+  "from": [
+   "fs324894.mp3@0.12s"
+  ],
+  "author": "moxobna; deleted_user_2104797; ehohnke (freesound.org)",
+  "url": "https://freesound.org/people/moxobna/sounds/76693/ https://freesound.org/s/324894/ https://freesound.org/people/ehohnke/sounds/242244/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
+ },
+ "laugh_2": {
+  "source": "field",
+  "ch": 1,
+  "secs": 1.27,
+  "lufs": -20.16,
+  "tp": -4.96,
+  "gain_db": -9.84,
+  "target": {
+   "lufs": -30
+  },
+  "tonal_db": 8.4,
+  "crackle": 3.7,
+  "from": [
+   "fs76693.mp3@37.43s"
+  ],
+  "author": "moxobna; deleted_user_2104797; ehohnke (freesound.org)",
+  "url": "https://freesound.org/people/moxobna/sounds/76693/ https://freesound.org/s/324894/ https://freesound.org/people/ehohnke/sounds/242244/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
+ },
+ "laugh_3": {
+  "source": "field",
+  "ch": 1,
+  "secs": 1.775,
+  "lufs": -21.29,
+  "tp": -3.88,
+  "gain_db": -8.71,
+  "target": {
+   "lufs": -30
+  },
+  "tonal_db": 7.4,
+  "crackle": 3.6,
+  "from": [
+   "fs76693.mp3@28.64s"
+  ],
+  "author": "moxobna; deleted_user_2104797; ehohnke (freesound.org)",
+  "url": "https://freesound.org/people/moxobna/sounds/76693/ https://freesound.org/s/324894/ https://freesound.org/people/ehohnke/sounds/242244/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
+ },
+ "laugh_4": {
+  "source": "field",
+  "ch": 1,
+  "secs": 3.21,
+  "lufs": -20.2,
+  "tp": -5.17,
+  "gain_db": -9.8,
+  "target": {
+   "lufs": -30
+  },
+  "tonal_db": 7.0,
+  "crackle": 0.6,
+  "from": [
+   "fs76693.mp3@0.18s"
+  ],
+  "author": "moxobna; deleted_user_2104797; ehohnke (freesound.org)",
+  "url": "https://freesound.org/people/moxobna/sounds/76693/ https://freesound.org/s/324894/ https://freesound.org/people/ehohnke/sounds/242244/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
+ },
+ "laugh_5": {
+  "source": "field",
+  "ch": 1,
+  "secs": 1.805,
+  "lufs": -20.79,
+  "tp": -4.17,
+  "gain_db": -9.21,
+  "target": {
+   "lufs": -30
+  },
+  "tonal_db": 7.6,
+  "crackle": 4.6,
+  "from": [
+   "fs76693.mp3@48.23s"
+  ],
+  "author": "moxobna; deleted_user_2104797; ehohnke (freesound.org)",
+  "url": "https://freesound.org/people/moxobna/sounds/76693/ https://freesound.org/s/324894/ https://freesound.org/people/ehohnke/sounds/242244/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
+ },
+ "laugh_6": {
+  "source": "field",
+  "ch": 1,
+  "secs": 2.675,
+  "lufs": -20.23,
+  "tp": -7.01,
+  "gain_db": -9.77,
+  "target": {
+   "lufs": -30
+  },
+  "tonal_db": 5.9,
+  "crackle": 1.9,
+  "from": [
+   "fs76693.mp3@8.03s"
+  ],
+  "author": "moxobna; deleted_user_2104797; ehohnke (freesound.org)",
+  "url": "https://freesound.org/people/moxobna/sounds/76693/ https://freesound.org/s/324894/ https://freesound.org/people/ehohnke/sounds/242244/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": false
  },
  "leaves_rustle_fall": {
   "source": "synth",
@@ -635,6 +955,27 @@
   },
   "tonal_db": 42.5,
   "crackle": 0.9
+ },
+ "people_murmur": {
+  "source": "field",
+  "ch": 1,
+  "secs": 24.698,
+  "lufs": -18.14,
+  "tp": -3.89,
+  "gain_db": -13.86,
+  "target": {
+   "lufs": -32
+  },
+  "tonal_db": 2.9,
+  "crackle": 0.0,
+  "from": [
+   "fs482990.mp3@103.0s",
+   "fs160494.mp3@0.0s"
+  ],
+  "author": "priesjensen; Bansemer (freesound.org)",
+  "url": "https://freesound.org/people/priesjensen/sounds/482990/ https://freesound.org/people/Bansemer/sounds/160494/",
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": true
  },
  "photo_shutter": {
   "source": "synth",
@@ -720,9 +1061,9 @@
   "secs": 46.539,
   "lufs": -18.1,
   "tp": -4.1,
-  "gain_db": -14.9,
+  "gain_db": -18.9,
   "target": {
-   "lufs": -33
+   "lufs": -37
   },
   "tonal_db": 3.8,
   "crackle": 0.0,
@@ -732,7 +1073,8 @@
   ],
   "author": "Fabrizio84; LXX.70 (freesound.org)",
   "url": "https://freesound.org/people/Fabrizio84/sounds/458711/ https://freesound.org/people/LXX.70/sounds/165108/",
-  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)"
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": true
  },
  "river_falls_near": {
   "source": "field",
@@ -740,9 +1082,9 @@
   "secs": 46.539,
   "lufs": -18.27,
   "tp": -3.92,
-  "gain_db": -3.73,
+  "gain_db": -7.73,
   "target": {
-   "lufs": -22
+   "lufs": -26
   },
   "tonal_db": 3.2,
   "crackle": 0.6,
@@ -753,7 +1095,8 @@
   ],
   "author": "nsmusic; Fabrizio84; LXX.70 (freesound.org)",
   "url": "https://freesound.org/people/nsmusic/sounds/321886/ https://freesound.org/people/Fabrizio84/sounds/458711/ https://freesound.org/people/LXX.70/sounds/165108/",
-  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)"
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": true
  },
  "river_reach": {
   "source": "field",
@@ -761,9 +1104,9 @@
   "secs": 55.0,
   "lufs": -18.45,
   "tp": -3.14,
-  "gain_db": -12.55,
+  "gain_db": -15.55,
   "target": {
-   "lufs": -31
+   "lufs": -34
   },
   "tonal_db": 5.4,
   "crackle": 3.1,
@@ -772,7 +1115,8 @@
   ],
   "author": "BurghRecords (freesound.org)",
   "url": "https://freesound.org/people/BurghRecords/sounds/446019/",
-  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)"
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": true
  },
  "splash_pad": {
   "source": "synth",
@@ -1050,54 +1394,67 @@
  "tire_asphalt": {
   "source": "synth",
   "ch": 1,
-  "secs": 2.0,
-  "lufs": -13.64,
-  "tp": -3.48,
-  "gain_db": -17.36,
+  "secs": 4.0,
+  "lufs": -15.19,
+  "tp": -3.53,
+  "gain_db": -8.81,
   "target": {
-   "lufs": -31
+   "lufs": -24
   },
-  "tonal_db": 4.8,
-  "crackle": 0.0
+  "tonal_db": 4.2,
+  "crackle": 0.2
  },
  "tire_boards": {
   "source": "synth",
   "ch": 1,
-  "secs": 2.0,
-  "lufs": -13.44,
-  "tp": -3.6,
-  "gain_db": -17.56,
+  "secs": 4.0,
+  "lufs": -13.73,
+  "tp": -3.83,
+  "gain_db": -11.27,
   "target": {
-   "lufs": -31
+   "lufs": -25
   },
-  "tonal_db": 4.7,
-  "crackle": 0.5
+  "tonal_db": 6.1,
+  "crackle": 0.2
  },
  "tire_brick": {
   "source": "synth",
   "ch": 1,
-  "secs": 2.0,
-  "lufs": -13.88,
-  "tp": -3.81,
-  "gain_db": -17.12,
+  "secs": 4.0,
+  "lufs": -13.58,
+  "tp": -3.6,
+  "gain_db": -11.42,
   "target": {
-   "lufs": -31
+   "lufs": -25
   },
-  "tonal_db": 4.4,
-  "crackle": 0.0
+  "tonal_db": 4.2,
+  "crackle": 6.8
  },
- "tire_mulch": {
+ "tire_grass": {
   "source": "synth",
   "ch": 1,
-  "secs": 2.0,
-  "lufs": -17.52,
-  "tp": -4.06,
-  "gain_db": -14.48,
+  "secs": 4.0,
+  "lufs": -15.32,
+  "tp": -4.13,
+  "gain_db": -9.68,
   "target": {
-   "lufs": -32
+   "lufs": -25
   },
-  "tonal_db": 5.7,
-  "crackle": 1.0
+  "tonal_db": 4.0,
+  "crackle": 0.0
+ },
+ "tire_gravel": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 4.0,
+  "lufs": -19.41,
+  "tp": -3.04,
+  "gain_db": -5.59,
+  "target": {
+   "lufs": -25
+  },
+  "tonal_db": 4.3,
+  "crackle": 0.8
  },
  "trolley_bell_1": {
   "source": "synth",
@@ -1182,7 +1539,8 @@
   ],
   "author": "Anya_Media; teadrinker (freesound.org)",
   "url": "https://freesound.org/people/Anya_Media/sounds/523389/ https://freesound.org/people/teadrinker/sounds/403051/",
-  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)"
+  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "loop": true
  },
  "wind_mountain": {
   "source": "synth",

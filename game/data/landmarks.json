@@ -591,5 +591,18 @@
   "x": -3860.9,
   "z": -12097.6,
   "heading_deg": 331.5
+ },
+ {
+  "id": "statue_vardry_mcbee",
+  "name": "Vardry McBee statue",
+  "lat": 34.849783,
+  "lon": -82.399269,
+  "heading_deg": 290.5,
+  "heading_auto": true,
+  "model": "res://assets/v2/props/statue_vardry_mcbee.glb",
+  "statue": true,
+  "x": 170.2,
+  "z": -480.7,
+  "note": "Main St sidewalk by the courthouse (asset manifest: ~34.8497 N, -82.3990 W), 13 m east of the S Main centre line (perf/polish round)"
  }
 ]

@@ -84,6 +84,11 @@ var hour: float:                        # game clock (env.gd owns it); debug: --
 		if env: env.set_hour(v)
 
 func _ready():
+	get_tree().auto_accept_quit = false  # the window's close button goes through quit_now (instant, saved)
+	if ENV.first_launch_tier():  # Iris Xe class laptop: Low on the Mobile renderer, from a quick restart
+		OS.set_restart_on_exit(true, OS.get_cmdline_args())
+		get_tree().quit()
+		return
 	for a in args:
 		if a.begins_with("--hour="):
 			hour_arg = float(a.trim_prefix("--hour="))
@@ -125,7 +130,21 @@ func _title():
 	l.queue_free()
 	if me() == null:
 		env.load_state({"season": "fall", "hour": 18.5, "frozen": true})  # title: Codex's vista, 18:30 in fall
+		_title_vista()
 		menus.show_title()
+		env.auto_quality(get_node("World"))  # first launch: the desktop tier from a frame-time probe (env.gd)
+
+# The title camera (polish round): Codex's deck pose (menu_vista.json: 1.75 m over the rail, 24 m from the crest) had the
+# white sheets fill the frame; now 66 m downstream and 20 m up over the gorge, looking up the Reedy: the pools, the
+# ledges and the cascade under the Liberty Bridge's masts and cables, the lawns either side, downtown and the river
+# beyond. In the Liberty Bridge / Falls Park frame, as menu_vista.json.
+const TITLE_CAM := {"position_m": [0.0, 20.0, -66.0], "look_at_m": [0.0, -4.0, 22.0], "vertical_fov_degrees": 45.0}
+func _title_vista():
+	if menus.vista.is_empty() and FileAccess.file_exists(menus.VISTA):
+		menus.vista = JSON.parse_string(FileAccess.get_file_as_string(menus.VISTA))
+	if menus.vista is Dictionary and menus.vista.has("camera"):
+		for k in TITLE_CAM:
+			menus.vista.camera[k] = TITLE_CAM[k]
 
 func begin(new_game: bool):
 	var l: Control = menus.show_loading()
@@ -133,6 +152,10 @@ func begin(new_game: bool):
 	await get_tree().process_frame
 	if new_game:
 		save = {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": save.get("outfit", "casual")}
+		if FileAccess.file_exists(SAVE):  # the wardrobe's look (docs/CHECKPOINT-wardrobe.md) carries over like the outfit
+			var old = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+			if old is Dictionary and old.get("appearance") is Dictionary:
+				save.appearance = old.appearance
 		env.load_state({})  # fall, 18:30 (DESIGN.md default)
 		FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(save))
 	else:
@@ -140,7 +163,21 @@ func begin(new_game: bool):
 	menus.hide_title()
 	if me() == null:
 		_offline()
-	await get_tree().create_timer(1.0).timeout
+	# perf round: the loading screen stays until the place round the rider has streamed in (its tiles within 450 m;
+	# landmark glbs keep loading on threads behind it), the world's per-frame build budget raised meanwhile; at least
+	# 1 s, at most 20 s of game time
+	var w: Node3D = get_node("World")
+	var at := Vector2(me().global_position.x, me().global_position.z) if me() else Vector2.ZERO
+	w.pump_budget_ms = 24.0
+	menus.progress_src = func(): return w.ring_progress(at, 450.0, false)
+	var t0 := Time.get_ticks_msec()
+	var min_t := get_tree().create_timer(1.0)
+	var max_t := get_tree().create_timer(20.0)
+	while min_t.time_left > 0.0 or (w.ring_progress(at, 450.0, false) < 1.0 and max_t.time_left > 0.0):
+		await get_tree().process_frame
+	print("CONTINUE ready in %d ms (place round the rider %.0f %%)" % [Time.get_ticks_msec() - t0, 100.0 * w.ring_progress(at, 450.0, false)])
+	w.pump_budget_ms = w.STREAM_BUDGET_MS
+	menus.progress_src = Callable()
 	l.queue_free()
 
 func to_title():
@@ -164,16 +201,18 @@ func set_season(s: String):
 	env.set_season(s)
 	save_time()
 
-func set_outfit(o: String):
-	save.outfit = o
-	if me():
-		wear.rpc_id(1, o)
-	else:
-		FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(save))
-
 func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		save_time()
+		quit_now()
+
+# Quit (menu, window close): save, then end the process at the OS level on desktop. A normal SceneTree quit frees
+# every node of the streamed world, its MultiMeshes and physics shapes first, which took Bennett's laptop a long
+# time. Phones, the web and headless checks quit the normal way.
+func quit_now():
+	save_time()
+	if not OS.has_feature("mobile") and not OS.has_feature("web") and DisplayServer.get_name() != "headless":
+		OS.kill(OS.get_process_id())
+	get_tree().quit()
 
 static func loading_tip() -> String:
 	var t: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/tips.json")).tips
@@ -203,6 +242,9 @@ func _start():
 		menus.main = self
 		add_child(menus)
 	_planes(world)
+	var crowd := get_node_or_null("/root/Crowd")  # its trolley's stops get their signs (docs/CHECKPOINT-roads.md hand-off)
+	if crowd and crowd.has_method("_main") and crowd._main() == self and crowd.trolley:
+		world.place_trolley_stops(crowd.trolley)
 	if multiplayer.is_server() or multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		content = CONTENT.new()
 		content.main = self
@@ -396,6 +438,8 @@ func buy(item: String):
 		why = "Bought %s! Tab / Y / Mode to switch." % item
 	set_save.rpc_id(id, e, why)
 
+# The outfit as a saved value (ui/wardrobe.gd writes save.appearance; the crowd's riders read save.outfit). The Cafe's
+# "Wear:" buttons are gone (the wardrobe replaced them); this setter stays for tools/check_activities.gd's wardrobe step.
 @rpc("any_peer", "call_local", "reliable")
 func wear(o: String):
 	var id := multiplayer.get_remote_sender_id()
@@ -848,12 +892,6 @@ func _hud():
 		b.name = item
 		b.text = "%s  %d" % [item, PRICES[item]]
 		b.pressed.connect(func(): buy.rpc_id(1, item))
-		shop.add_child(b)
-	for o in PLAYER.OUTFITS:  # Cafe wardrobe
-		var b := Button.new()
-		b.name = "wear_" + o
-		b.text = "Wear: " + o
-		b.pressed.connect(func(): wear.rpc_id(1, o))
 		shop.add_child(b)
 	ui.add_child(shop)
 	travel = VBoxContainer.new()

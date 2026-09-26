@@ -36,7 +36,7 @@ func setup():
 	for i in 3:
 		var d: Dictionary = drivers[i] if i < drivers.size() else {"npc": "", "pickup": ["Hop in!"], "dropoff": ["Here we are!"]}
 		var node := Node3D.new()
-		var rider: Node3D = crowd._rider("cycling")
+		var rider: Node3D = crowd._rider(crowd.rider_outfit(str(d.get("npc", "")), "cycling"))  # npcs.json outfit_style
 		rider.position = PLAYER.MODES.trishaw.offset
 		node.add_child(rider)
 		if ResourceLoader.exists(TRISHAW):
