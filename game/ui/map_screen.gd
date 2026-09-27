@@ -21,6 +21,7 @@ signal view_changed
 
 const MENUS = preload("res://ui/menus.gd")
 const HUD = preload("res://ui/hud.gd")
+const FOCUS = preload("res://world/focus.gd")
 const INK := MENUS.INK
 const TEXT := MENUS.TEXT
 const ACCENT := MENUS.ACCENT
@@ -91,6 +92,11 @@ var zoom_box := VBoxContainer.new()
 var close_x := Button.new()
 var panel_toggle := Button.new()
 var _drawn_k := 0.0            # px per metre the base was last drawn at
+var _label_center := Vector2.INF
+var _label_scale := 0.0
+var _base_view := Rect2()
+var _search_entries := []
+var _search_loaded := false
 var _lines := []               # [PackedVector2Array world, kind]
 var _polys := []               # [PackedVector2Array world, kind]
 var _ready_data := false
@@ -115,7 +121,10 @@ func setup(world: Dictionary, rect: Rect2, lms: Dictionary, extra := [], places 
 	var ex: Array = extra + areas.map(func(a): return [a[0] + " (neighborhood)", a[1]]) + places.get("plats", []).map(func(pl): return [pl.name, Vector2(pl.c[0], pl.c[1])]) \
 		+ park_list.map(func(pk): return [pk.display + " (park)", Vector2(pk.c[0], pk.c[1])])
 	pins = lms.keys().map(func(k): return [lms[k].name, Vector2(lms[k].x, lms[k].z)]) + ex  # extra: [name, xz] (tower top)
+	pins = pins.filter(func(p): return FOCUS.contains(p[1]))
 	pins.sort_custom(func(a, b): return a[0] < b[0])
+	for pin in pins:
+		_search_entries.append({"name": pin[0], "key": _search_key(pin[0]), "xz": pin[1], "kind": "place"})
 	_lms = lms
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -214,9 +223,15 @@ func _build_panel():
 	wx.custom_minimum_size.y = 16
 	wx.item_rect_changed.connect(_place_weather)
 	v.add_child(wx)
-	search.placeholder_text = "Search places"
+	search.name = "AddressSearch"
+	search.placeholder_text = "Address, business, street or place"
 	search.clear_button_enabled = true
 	search.text_changed.connect(func(_t): _filter())
+	search.text_submitted.connect(func(_text):
+		if not shown.is_empty():
+			var selected := list.get_selected_items()
+			var i: int = selected[0] if not selected.is_empty() else 0
+			if FOCUS.contains(shown[i][1]): travel.emit(shown[i][1]))
 	v.add_child(search)
 	list.name = "Results"
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -487,7 +502,21 @@ func _view():
 	for n in [base, relief, aerial]:
 		n.scale = Vector2(r, r)
 		n.position = _view_px_center() - center() * k
-	_layout_labels()
+	# A drag translates retained labels. Repack after a useful distance or on release,
+	# rather than doing the greedy overlap layout for every mouse-motion event.
+	var shift := (_label_center - center()) * k
+	if _gesture and is_equal_approx(k, _label_scale) and shift.length() < 96.0:
+		labels.position = shift
+	else:
+		labels.position = Vector2.ZERO
+		_label_center = center()
+		_label_scale = k
+		_layout_labels()
+	var draw_view := view_rect()
+	var expanded := draw_view.grow(draw_view.size.length() * 0.2)
+	if not _base_view.encloses(draw_view) or _base_view.get_area() > expanded.get_area() * 4.0:
+		_base_view = expanded
+		base.queue_redraw()
 	marker.queue_redraw()
 	_place_pin()
 	for c in get_children():  # foreign overlays that paint with to_map()
@@ -614,9 +643,10 @@ func _gui_input(e: InputEvent):
 var _pinch_mid := Vector2.ZERO
 
 func _tap(p: Vector2):
+	var label_point := p - labels.position
 	for i in range(placed.size() - 1, -1, -1):
 		var e: Dictionary = placed[i]
-		if e.r.grow(6.0).has_point(p):
+		if e.r.grow(6.0).has_point(label_point):
 			if e.members.size() > 1:
 				expand(e)
 			else:
@@ -668,6 +698,7 @@ func _font(role: String) -> Font:
 	return _fonts[role]
 
 func _add(text: String, xz: Vector2, kind: String, pri: float, band_: int, min_zoom := 0.0):
+	if not FOCUS.contains(xz): return
 	var role := "top" if kind == "top" else ("hood" if kind == "hood" else "poi")
 	var fs := 15 if kind == "top" else (12 if kind == "hood" else 13)
 	var t := text.to_upper() if kind == "hood" else text
@@ -763,6 +794,10 @@ func _prepare():
 	for l in w.get("trail", []):
 		if l.size() >= 2:
 			_lines.append([PackedVector2Array(l.map(func(q): return Vector2(q[0], q[1]))), "trail"])
+	for entry in _lines + _polys:
+		var bounds := Rect2(entry[0][0], Vector2.ZERO)
+		for point in entry[0]: bounds = bounds.expand(point)
+		entry.append(bounds.grow(1.0))
 	_make_relief()
 
 # --- relief: the heightmap (every 10th pixel, ~40 m) as a half-float texture, hill-shaded in a shader -------
@@ -876,8 +911,10 @@ func _draw_base():
 		return
 	var xf := Transform2D(0.0, Vector2(k, k), 0.0, Vector2.ZERO)
 	var b := band()
+	var lines := _lines.filter(func(e): return _base_view.intersects(e[2]))
+	var polys := _polys.filter(func(e): return _base_view.intersects(e[2]))
 	var near := k > 0.4  # close zoom: everything a touch bolder
-	for e in _polys:
+	for e in polys:
 		if aerial_on:
 			continue  # the photo shows parks, water and aprons itself
 		var pts: PackedVector2Array = xf * e[0]
@@ -889,19 +926,19 @@ func _draw_base():
 	var minor_a: float = [0.45, 0.8, 1.0][b]
 	var widths := {"motorway": 3.4, "trunk": 3.0, "primary": 2.5, "secondary": 2.0, "tertiary": 1.4}
 	# minor roads as 1 px hairlines, then casings, then fills (so junctions read clean)
-	for e in _lines:
+	for e in lines:
 		if e[1] == "minor" and not aerial_on:
 			base.draw_polyline(xf * e[0], Color(ROAD, minor_a), 1.0 if b == 2 else -1.0, b == 2)
 		elif e[1] == "taxi":
 			base.draw_polyline(xf * e[0], Color(ROAD, 0.6), -1.0)
-	for e in _lines:
+	for e in lines:
 		if e[1] == "river":
 			base.draw_polyline(xf * e[0], WATER_EDGE, maxf(3.4, 22.0 * k) + 1.4, true)
 		elif e[1] == "runway":
 			base.draw_polyline(xf * e[0], ROAD_CASE, maxf(3.0, 30.0 * k) + 1.2, true)
 		elif widths.has(e[1]) and (b > 0 or e[1] != "tertiary"):
 			base.draw_polyline(xf * e[0], Color(ROAD_CASE, 0.9), widths[e[1]] * (1.3 if near else 1.0) + 1.3, true)
-	for e in _lines:
+	for e in lines:
 		if e[1] == "river":
 			base.draw_polyline(xf * e[0], WATER, maxf(2.2, 22.0 * k), true)
 		elif e[1] == "runway":
@@ -911,10 +948,10 @@ func _draw_base():
 		elif e[1] == "tertiary":
 			base.draw_polyline(xf * e[0], Color(ROAD, 0.85), -1.0)
 	var tw := 3.2 if b == 0 else (4.0 if b == 1 else 5.0)
-	for e in _lines:  # the hero line: a dark umber casing and the gold core
+	for e in lines:  # the hero line: a dark umber casing and the gold core
 		if e[1] == "trail":
 			base.draw_polyline(xf * e[0], Color(TRAIL_CASE, 0.75), tw + 2.6, true)
-	for e in _lines:
+	for e in lines:
 		if e[1] == "trail":
 			base.draw_polyline(xf * e[0], TRAIL, tw, true)
 
@@ -1116,8 +1153,60 @@ func refresh_parks():
 		_park_shown.append(Vector2(pk.c[0], pk.c[1]))
 	park_count.text = "Parks found %d / %d" % [n, sel.size()]
 
+func _load_search():
+	if _search_loaded: return
+	_search_loaded = true
+	if FileAccess.file_exists("res://data/search_index.json"):
+		var index = JSON.parse_string(FileAccess.get_file_as_string("res://data/search_index.json"))
+		if index is Dictionary:
+			for entry in index.get("entries", []):
+				var at := Vector2(entry.xz[0], entry.xz[1])
+				if FOCUS.contains(at):
+					_search_entries.append({"name": entry.name, "key": _search_key(entry.name), "xz": at, "kind": entry.kind})
+
 func _filter():
 	list.clear()
-	shown = pins.filter(func(p): return search.text == "" or search.text.to_lower() in p[0].to_lower())
+	var query := _search_key(search.text)
+	if query.is_empty():
+		shown = pins.duplicate()
+	else:
+		_load_search()
+		var matches := []
+		var words := Array(query.split(" ", false))
+		var address_query: bool = words.any(func(word): return word.is_valid_int())
+		for entry in _search_entries:
+			if (entry.kind == "address") != address_query: continue
+			var key: String = entry.key
+			var score := 0.0
+			# A typed house number must match an actual address token.
+			if words.any(func(word): return word.is_valid_int() and word not in key.split(" ")):
+				continue
+			if query == key: score = 100.0
+			elif key.begins_with(query): score = 80.0
+			elif query in key: score = 60.0
+			elif words.all(func(word): return word in key): score = 50.0
+			elif query.length() >= 4:
+				var similar := query.similarity(key)
+				if similar >= 0.45: score = similar * 40.0
+			if score > 0.0:
+				matches.append([score, entry])
+		matches.sort_custom(func(a, b): return a[0] > b[0] if not is_equal_approx(a[0], b[0]) else a[1].name < b[1].name)
+		shown = []
+		var seen := {}
+		for match_ in matches:
+			var entry: Dictionary = match_[1]
+			if seen.has(entry.key): continue
+			seen[entry.key] = true
+			shown.append([entry.name, entry.xz])
+			if shown.size() >= 40: break
 	for p in shown:
 		list.add_item(p[0])
+
+static var _search_rx: RegEx
+static func _search_key(value: String) -> String:
+	if _search_rx == null:
+		_search_rx = RegEx.create_from_string("[^a-z0-9]+")
+	var words := _search_rx.sub(value.to_lower(), " ", true).strip_edges().split(" ", false)
+	var aliases := {"st": "street", "rd": "road", "ave": "avenue", "blvd": "boulevard", "n": "north", "s": "south", "e": "east", "w": "west"}
+	for i in words.size(): words[i] = aliases.get(words[i], words[i])
+	return " ".join(words)

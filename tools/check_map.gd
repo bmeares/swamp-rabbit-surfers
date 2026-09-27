@@ -59,6 +59,19 @@ func _initialize():
 	map.search.text = "kgmu"
 	map._filter()
 	ok("search", map.shown.size() == 1, "'kgmu' -> %s" % [map.shown.map(func(s): return s[0])])
+	map.search.text = "101 N Main St"
+	map._filter()
+	var address_ok: bool = map.shown.any(func(s): return s[0] == "101 North Main Street")
+	map.search.text = "99999 N Main St"
+	map._filter()
+	address_ok = address_ok and map.shown.is_empty()
+	map.search.text = "Swamp Rabit Cafe"
+	map._filter()
+	var fuzzy_ok: bool = map.shown.any(func(s): return s[0] == "Swamp Rabbit Cafe")
+	map.search.text = "Judson Mill"
+	map._filter()
+	var outside_ok: bool = not map.shown.any(func(s): return s[0] == "Judson Mill")
+	ok("lookup", address_ok and fuzzy_ok and outside_ok, "real 101 N Main St alias=%s, nonexistent number refused=%s, fuzzy cafe=%s, out-of-focus mill hidden=%s" % [address_ok, address_ok, fuzzy_ok, outside_ok])
 	map.search.text = ""
 	map._filter()
 	# zoom bands: whole map, mid and close over downtown
@@ -79,6 +92,25 @@ func _initialize():
 	ok("bands", wide_ok and mid_ok and close_ok and st[1.0].band == 0 and st[4.0].band == 1 and st[12.0].band == 2,
 		"wide %d labels %s | mid %d %s | close %d %s" % [st[1.0].labels, k1, st[4.0].labels, k2, st[12.0].labels, k3])
 	ok("overlap", worst <= 0.2, "worst overlap between two visible labels %.0f%% (limit 20%%)" % (worst * 100.0))
+	# A close pan should use the retained view and translated labels, while only
+	# nearby geometry is selected for drawing.
+	map.zoom = 12.0
+	map.focus = down
+	map._view()
+	var visible_lines: int = map._lines.filter(func(line): return map._base_view.intersects(line[2])).size()
+	var visible_polys: int = map._polys.filter(func(poly): return map._base_view.intersects(poly[2])).size()
+	var label_origin: Vector2 = map._label_center
+	map._gesture = true
+	var pan_started := Time.get_ticks_msec()
+	for i in 60:
+		map.focus += Vector2(1.0 / map._k(), 0)
+		map._view()
+	var pan_ms := Time.get_ticks_msec() - pan_started
+	var retained: bool = map._label_center == label_origin and map.labels.position.length() > 0.0
+	map._gesture = false
+	map._view()
+	ok("pan", visible_lines > 0 and visible_lines < map._lines.size() / 2 and visible_polys > 0 and visible_polys < map._polys.size() / 4 and retained and pan_ms < 1000,
+		"visible geometry %d/%d lines, %d/%d polys; 60 pan updates in %d ms, labels translated=%s" % [visible_lines, map._lines.size(), visible_polys, map._polys.size(), pan_ms, retained])
 	# a cluster tap zooms in on it
 	var cl: Array = map.placed.filter(func(e): return e.members.size() > 1 and Rect2(Vector2.ZERO, map.size).encloses(e.r))
 	var z0: float = map.zoom
