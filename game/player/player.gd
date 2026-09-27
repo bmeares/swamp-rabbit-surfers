@@ -37,6 +37,7 @@ const ROLL_RATE = 80.0
 const YAW_RATE = 25.0
 const PLANE_MESH = "res://assets/v2/vehicles/airplane.glb"
 signal crashed  # plane touchdown too hard; main respawns at KGMU
+signal plane_requested  # main.gd owns the free-play clear-run spawn
 const RIDER = "res://assets/v2/rider/rider_%s.glb"      # Codex v2 outfits; v1 rider as fallback
 const RIDER_V1 = "res://assets/models/rider/rider.glb"
 const OUTFITS = ["casual", "cycling", "furman"]  # legacy fixed looks (crowd.gd riders, main.gd's Cafe buttons)
@@ -78,7 +79,7 @@ static func helmet(outfit_id: String) -> bool:
 	return outfit_id in wardrobe().get("helmet_outfits", ["cycling", "skater"])
 
 # The build's glb (or its LOD1) with the look applied; null when the wardrobe assets are missing.
-static func wardrobe_rider(a: Dictionary, lod1 := false) -> Node3D:
+static func wardrobe_rider(a: Dictionary, lod1 := false, riding_helmet := false) -> Node3D:
 	var b: Dictionary = {}
 	for e in wardrobe().get("builds", []):
 		if e.id == a.get("build", "male"):
@@ -88,14 +89,14 @@ static func wardrobe_rider(a: Dictionary, lod1 := false) -> Node3D:
 		return null
 	var r: Node3D = load(path).instantiate()
 	r.name = "wardrobe_" + a.build + ("_lod1" if lod1 else "")
-	apply_look(r, a)
+	apply_look(r, a, riding_helmet)
 	return r
 
 # Show exactly one outfit / hair / face (hair_tucked under a helmet outfit), tint skin and hair on the shared
 # npc_tint material. Also used live by the Wardrobe preview (no reload unless the build changes).
-static func apply_look(r: Node3D, a: Dictionary):
+static func apply_look(r: Node3D, a: Dictionary, riding_helmet := false):
 	var w := wardrobe()
-	var hair_node: String = "hair_tucked" if helmet(a.outfit) else "hair_" + a.hair
+	var hair_node: String = "hair_tucked" if helmet(a.outfit) or riding_helmet else "hair_" + a.hair
 	var want := {"outfit_" + a.outfit: true, hair_node: true, "face_" + a.face: true, "body": true}
 	var skin := Color(w.skin_tones[a.skin_tone].srgb) if w.get("skin_tones", []).size() > a.skin_tone else Color.WHITE
 	var hair := Color(w.hair_colours[a.hair_colour].srgb) if w.get("hair_colours", []).size() > a.hair_colour else Color.WHITE
@@ -117,6 +118,30 @@ static func apply_look(r: Node3D, a: Dictionary):
 	if mat:
 		mat.set_shader_parameter("skin_tint", skin)
 		mat.set_shader_parameter("hair_tint", hair)
+	if riding_helmet and not helmet(a.outfit):
+		_add_riding_helmet(r)
+
+static func _add_riding_helmet(r: Node3D):
+	var sk: Skeleton3D = r.find_children("*", "Skeleton3D", true, false).front() if r.find_children("*", "Skeleton3D", true, false) else null
+	if sk == null or sk.find_bone("head") < 0:
+		return
+	var cap := BoneAttachment3D.new()
+	cap.name = "RidingHelmet"
+	cap.bone_name = "head"
+	sk.add_child(cap)
+	var shell := MeshInstance3D.new()
+	shell.name = "HelmetShell"
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.195
+	mesh.height = 0.24
+	shell.mesh = mesh
+	shell.position = Vector3(0, 0.13, 0)
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color("#D8A145")
+	paint.metallic = 0.15
+	paint.roughness = 0.48
+	shell.material_override = paint
+	cap.add_child(shell)
 
 # This rider's look from the save (the host's copy via set_save), else the settings mirror, else the old outfit.
 static func saved_look(save: Dictionary) -> Dictionary:
@@ -187,6 +212,11 @@ var regen_mult := 1.0        # restaurant stamina buff
 var speed := 0.0            # synced so remote riders animate
 var throttle := 0.0         # synced: pedal vs coast
 var allowed: Array = ["walk"]  # set by main from the save; debug builds may cycle everything
+var jet_strafe := 0.0
+var _jet_push := 0.0
+var _mode_hold := 0.0
+var _mode_armed := false
+var selector: CanvasLayer
 var cam: Camera3D
 var cam_xf := Transform3D()           # the camera pose, computed even headless (tools/check_camera.gd)
 var cam_pivot := Vector3.ZERO
@@ -267,6 +297,9 @@ func _ready():
 		# collision streaming) that sits AT the rider's feet, and it was the first camera in the tree. This camera
 		# was never made current, so once the title camera went away the viewport fell back to the proxy.
 		cam.make_current()
+	if is_multiplayer_authority() and DisplayServer.get_name() != "headless":
+		selector = load("res://ui/vehicle_selector.gd").new(self)
+		add_child(selector)
 
 func _build_visual():
 	if visual:
@@ -282,7 +315,8 @@ func _build_visual():
 		_build_plane()
 		return
 	var rpath: String = RIDER % outfit if ResourceLoader.exists(RIDER % outfit) else RIDER_V1
-	var look: Node3D = wardrobe_rider(appearance) if not appearance.is_empty() else null
+	var riding_helmet: bool = mode in ["bike", "ebike", "trishaw", "skates", "jetpack"]
+	var look: Node3D = wardrobe_rider(appearance, false, riding_helmet) if not appearance.is_empty() else null
 	if look:
 		rpath = "res://assets/v2/rider/wardrobe"  # v2: the LOD1 below comes from the same contract
 	if look or ResourceLoader.exists(rpath):
@@ -301,7 +335,7 @@ func _build_visual():
 	visual.add_child(rider)
 	rider_lod1 = null
 	var l1: String = RIDER % (outfit + "_lod1")
-	var look1: Node3D = wardrobe_rider(appearance, true) if look else null
+	var look1: Node3D = wardrobe_rider(appearance, true, riding_helmet) if look else null
 	if look1 or (rpath.contains("/v2/") and ResourceLoader.exists(l1)):  # Codex ~7.8k-tri rider beyond 40 m
 		rider_lod1 = look1 if look1 else load(l1).instantiate()
 		rider_lod1.position = rider.position
@@ -338,6 +372,59 @@ func _build_visual():
 			for m: MeshInstance3D in veh1.find_children("*", "MeshInstance3D", true, false):
 				m.visibility_range_begin = 40.0
 				m.visibility_range_end = 400.0
+	if mode in ["bike", "ebike"]:
+		_build_cycle_lights()
+
+func _build_cycle_lights():
+	var head := SpotLight3D.new()
+	head.name = "CycleHeadlight"
+	head.position = Vector3(0, 0.9, -0.75)
+	head.rotation.x = -0.18
+	head.spot_angle = 30.0
+	head.spot_range = 18.0
+	head.light_energy = 1.7
+	head.light_color = Color("#FFF2C8")
+	head.shadow_enabled = false
+	visual.add_child(head)
+	var tail := OmniLight3D.new()
+	tail.name = "CycleTaillight"
+	tail.position = Vector3(0, 0.72, 0.85)
+	tail.omni_range = 3.0
+	tail.light_energy = 0.35
+	tail.light_color = Color("#E93425")
+	tail.shadow_enabled = false
+	visual.add_child(tail)
+	for light in [head, tail]:
+		var lens := MeshInstance3D.new()
+		lens.name = "LampLens"
+		var shape := SphereMesh.new()
+		shape.radius = 0.045
+		shape.height = 0.09
+		lens.mesh = shape
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = light.light_color
+		mat.emission_enabled = true
+		mat.emission = light.light_color
+		mat.emission_energy_multiplier = 2.5
+		lens.material_override = mat
+		light.add_child(lens)
+	_update_cycle_lights()
+
+func _update_cycle_lights():
+	if visual == null or mode not in ["bike", "ebike"]:
+		return
+	var m := get_node_or_null("/root/Main")
+	var env = m.get("env") if m else null
+	set_cycle_lights(env.sun_elevation() if env != null and env.has_method("sun_elevation") else 90.0)
+
+func set_cycle_lights(sun_degrees: float):
+	if visual == null:
+		return
+	var on := sun_degrees <= 0.0
+	for n in ["CycleHeadlight", "CycleTaillight"]:
+		var lamp := visual.get_node_or_null(n)
+		if lamp:
+			lamp.visible = on
 
 func _build_plane():
 	var pl := plane_visual()
@@ -372,11 +459,81 @@ static func plane_visual() -> Node3D:
 var parked := false  # hammock, bus, photo mode: no driving, animation keeps running
 
 func _physics_process(dt):
-	if is_multiplayer_authority() and not parked:
-		_drive(dt)
+	if is_multiplayer_authority():
+		if parked:
+			_mode_input(dt)  # closes a held picker when a seat, bus or glide takes control
+		else:
+			_drive(dt)
 	_animate(dt)
 
+func can_select_vehicle() -> bool:
+	if parked or mode == "plane":
+		return false
+	var m := get_node_or_null("/root/Main")
+	if m:
+		var map_ui = m.get("map")
+		var menus = m.get("menus")
+		var other_menu = m.get("menu")
+		var travel_ui = m.get("travel")
+		var content_ui = m.get("content")
+		if (map_ui and map_ui.visible) or (menus and (menus.pause_ui or menus.title_ui)) or (other_menu and other_menu.visible) or (travel_ui and travel_ui.visible):
+			return false
+		if content_ui and ((content_ui.talk and content_ui.talk.is_visible_in_tree()) or (content_ui.menu and content_ui.menu.is_visible_in_tree()) or content_ui.photo_cam):
+			return false
+	var ix := get_node_or_null("/root/Interact")
+	if ix and ((ix.swim and ix.swim.swimming) or (ix.glide and ix.glide.active)):
+		return false
+	return true
+
+func vehicle_choices() -> Array:
+	var result := []
+	for id in ["walk", "bike", "ebike", "skates", "trishaw", "jetpack", "plane"]:
+		result.append({"id": id, "available": id in allowed or (id == "plane" and free_play), "current": id == mode})
+	return result
+
+func select_vehicle(id: String) -> bool:
+	if not can_select_vehicle() or not MODES.has(id):
+		return false
+	if id == "plane":
+		if not free_play:
+			return false
+		plane_requested.emit()
+		return true
+	if id not in allowed and not OS.is_debug_build():
+		return false
+	mode = id
+	return true
+
+func _mode_input(dt: float):
+	if not can_select_vehicle():
+		_mode_armed = false
+		_mode_hold = 0.0
+		if selector: selector.hide_selector()
+		return
+	if Input.is_action_just_pressed("cycle_mode"):
+		_mode_armed = true
+		_mode_hold = 0.0
+	if _mode_armed and Input.is_action_pressed("cycle_mode"):
+		_mode_hold += dt
+		if _mode_hold >= 0.25 and selector and not selector.is_open:
+			selector.open_selector(vehicle_choices())
+	if _mode_armed and Input.is_action_just_released("cycle_mode"):
+		if selector and selector.is_open:
+			var selected: String = selector.selected_id()
+			selector.hide_selector()
+			if selected != mode:
+				select_vehicle(selected)
+		else:
+			var pool: Array = allowed.filter(func(k): return k != "plane" and MODES.has(k))
+			if OS.is_debug_build():
+				pool = MODES.keys().filter(func(k): return k != "plane")
+			if not pool.is_empty():
+				select_vehicle(pool[(pool.find(mode) + 1) % pool.size()])
+		_mode_armed = false
+		_mode_hold = 0.0
+
 func _drive(dt):
+	_mode_input(dt)
 	var m: Dictionary = MODES[mode]
 	if mode == "plane":
 		_fly(dt)
@@ -385,9 +542,6 @@ func _drive(dt):
 		var au := get_node_or_null("/root/Audio")
 		if au and au.has_method("ring_bell"):
 			au.ring_bell(self)
-	if Input.is_action_just_pressed("cycle_mode"):
-		var pool: Array = (MODES.keys() if OS.is_debug_build() else allowed).filter(func(k): return k != "plane" and MODES.has(k))  # ponytail: debug cycles all modes
-		mode = pool[(pool.find(mode) + 1) % pool.size()]
 	throttle = Input.get_axis("move_back", "move_forward")
 	var steer := Input.get_axis("move_right", "move_left")
 	# world-content round (Bennett: "Shift = sprint on the bike too"): on foot and on wheels (bike, ebike, skates,
@@ -398,19 +552,26 @@ func _drive(dt):
 	var top: float = m.speed * ((SPRINT if mode == "walk" else SPRINT_WHEELS) if sprinting else 1.0) * speed_mult
 	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3)
 	speed = move_toward(speed, target, m.accel * dt * (2.0 if absf(target) < absf(speed) else 1.0))
-	rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode in ["walk", "jetpack"] else clampf(absf(speed) / 2.0, 0.0, 1.0))
+	rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.24 if mode == "jetpack" else clampf(absf(speed) / 2.0, 0.0, 1.0)))
 	var vy: float = velocity.y - GRAVITY * dt
 	var floor := is_on_floor()
 	if floor and Input.is_action_just_pressed("jump"):
 		vy = sqrt(2.0 * GRAVITY * (JUMP_H if mode in ["walk", "jetpack"] else HOP_H))
 	var push := Vector3.ZERO
 	if mode == "jetpack":
-		if Input.is_action_pressed("jump") and fuel > 0.0 and not (floor and Input.is_action_just_pressed("jump")):
+		jet_strafe = move_toward(jet_strafe, -steer * m.speed, m.accel * dt)
+		var thrusting: bool = Input.is_action_pressed("jump") and (fuel > 0.0 or free_play) and not (floor and Input.is_action_just_pressed("jump"))
+		_jet_push = move_toward(_jet_push, JET_FWD if thrusting else 0.0, m.accel * dt)
+		if thrusting:
 			vy += JET_ACCEL * dt
-			push = -transform.basis.z * JET_FWD
-			fuel = maxf(0.0, fuel - JET_BURN * dt)
+			if not free_play:
+				fuel = maxf(0.0, fuel - JET_BURN * dt)
 		elif floor:
 			fuel = minf(1.0, fuel + JET_REFUEL * dt)
+		push = transform.basis.x * jet_strafe - transform.basis.z * _jet_push
+	else:
+		jet_strafe = 0.0
+		_jet_push = 0.0
 	velocity = -transform.basis.z * speed + push + Vector3.UP * vy
 	move_and_slide()
 	if is_on_floor() and velocity.y < 0:
@@ -566,6 +727,12 @@ func _fly(dt):
 var floor_y := 0.0  # plane: height of the last ground contact, for the "airborne" test
 
 func _animate(dt):
+	_update_cycle_lights()
+	if visual:
+		var bank := -clampf(jet_strafe / 7.0, -1.0, 1.0) * 0.22 if mode == "jetpack" else 0.0
+		var pitch := -clampf(speed / 10.0, -1.0, 1.0) * 0.12 if mode == "jetpack" and not is_on_floor() else 0.0
+		visual.rotation.z = lerpf(visual.rotation.z, bank, clampf(dt * 5.0, 0.0, 1.0))
+		visual.rotation.x = lerpf(visual.rotation.x, pitch, clampf(dt * 5.0, 0.0, 1.0))
 	var anims: Array = MODES[mode].anims
 	var slow: bool = speed < 3.5 if mode in ["walk", "jetpack"] else throttle > 0.1
 	var clip: String = anims[2] if absf(speed) < 0.3 else (anims[0] if slow else anims[1])

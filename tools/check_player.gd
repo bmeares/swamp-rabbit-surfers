@@ -35,5 +35,55 @@ func _initialize():
 	Input.action_release("move_forward")
 	print("bike wheel_rear skeleton-space spin axis=%s (want +-X)" % axis.snappedf(0.001))
 	bad += int(absf(axis.x) < 0.99)
+	# A held selector includes locked rides, while a tap still cycles only through allowed ground modes.
+	p.allowed = ["walk", "bike"]
+	p.mode = "walk"
+	var picker: CanvasLayer = load("res://ui/vehicle_selector.gd").new(p)
+	root.add_child(picker)
+	await process_frame
+	p.selector = picker
+	picker.open_selector(p.vehicle_choices())
+	var listed: bool = picker.choices.size() == 7 and picker.selected_id() == "walk" and not picker.choices[6].available
+	picker.hide_selector()
+	Input.action_press("cycle_mode")
+	await physics_frame
+	await physics_frame
+	Input.action_release("cycle_mode")
+	await physics_frame
+	await physics_frame
+	var tapped: bool = p.mode == "bike"
+	p.allowed = ["walk", "bike", "jetpack"]
+	Input.action_press("cycle_mode")
+	for i in 20:
+		await physics_frame
+	var held: bool = picker.is_open
+	picker.selected = 5  # jetpack
+	Input.action_release("cycle_mode")
+	await physics_frame
+	await physics_frame
+	var released: bool = p.mode == "jetpack" and not picker.is_open
+	p.parked = true
+	var blocked: bool = not p.select_vehicle("walk")
+	p.parked = false
+	print("vehicle picker: seven entries=%s story plane locked=%s quick tap=%s held=%s release=%s parked blocked=%s" % [picker.choices.size() == 7, not picker.choices[6].available, tapped, held, released, blocked])
+	bad += int(not listed or not tapped or not held or not released or not blocked)
+	# Free play holds full fuel under continuous thrust and strafe moves the rider sideways.
+	p.free_play = true
+	var plane_requests := [0]
+	p.plane_requested.connect(func(): plane_requests[0] += 1)
+	var plane_select: bool = p.select_vehicle("plane") and plane_requests[0] == 1 and p.mode == "jetpack"
+	p.fuel = 0.3
+	var side0 := p.global_position
+	Input.action_press("move_right")
+	Input.action_press("jump")
+	for i in 90:
+		await physics_frame
+	var bank: float = p.visual.rotation.z
+	var strafe: float = p.jet_strafe
+	Input.action_release("jump")
+	Input.action_release("move_right")
+	var lateral := Vector2(p.global_position.x - side0.x, p.global_position.z - side0.z).length()
+	print("free jetpack: plane request=%s fuel=%.2f lateral flight=%.1f m strafe=%.2f bank=%.2f" % [plane_select, p.fuel, lateral, strafe, bank])
+	bad += int(not plane_select or absf(p.fuel - 0.3) > 0.01 or lateral < 3.0 or strafe < 3.0 or absf(bank) < 0.05)
 	print("PASS" if bad == 0 else "FAIL")
 	quit(bad)

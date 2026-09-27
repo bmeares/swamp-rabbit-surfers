@@ -71,6 +71,25 @@ func _initialize():
 		var want: Vector3 = p.MODES[m].offset
 		print("%-8s v2_glb=%s rider offset=%s (want %s) %s" % [m, p.veh_skel != null or m == "jetpack", rider.position if rider else null, want, extra])
 		bad += int(rider == null or not rider.position.is_equal_approx(want) or (p.veh_skel == null and m != "jetpack"))
+	# Riding safety gear overlays the chosen outfit without changing the saved appearance; both LODs match.
+	p.appearance = {"build": "female", "outfit": "casual", "hair": "ponytail", "face": "oval", "skin_tone": 3, "hair_colour": 1}
+	p.mode = "bike"
+	var helmet0: Node = p.visual.find_child("RidingHelmet", true, false)
+	var helmet1: Node = p.rider_lod1.find_child("RidingHelmet", true, false) if p.rider_lod1 else null
+	var helmets_present: bool = helmet0 != null and helmet1 != null
+	var tucked: Node = p.rider_skel.find_child("hair_tucked", true, false)
+	var hair_tucked: bool = tucked != null and tucked.visible
+	var head: SpotLight3D = p.visual.get_node_or_null("CycleHeadlight")
+	var tail: Node = p.visual.get_node_or_null("CycleTaillight")
+	p.set_cycle_lights(-3.0)
+	var dusk_lit: bool = head != null and tail != null and head.visible and tail.visible and head is SpotLight3D \
+		and head.spot_range >= 12.0 and head.spot_angle >= 20.0 and head.rotation.x < 0.0
+	p.set_cycle_lights(5.0)
+	var day_dark: bool = head != null and tail != null and not head.visible and not tail.visible
+	p.mode = "walk"
+	var on_foot: bool = p.visual.find_child("RidingHelmet", true, false) == null and p.appearance.outfit == "casual"
+	print("riding helmet: both LODs=%s tucked=%s saved casual=%s; cycle dusk=%s daylight off=%s" % [helmets_present, hair_tucked, on_foot, dusk_lit, day_dark])
+	bad += int(not helmets_present or not hair_tucked or not on_foot or not dusk_lit or not day_dark)
 	# NPC-b library (Codex): ten bodies load, exactly one face/hair/outfit shown, RGB mask tints set, five
 	# clips play; the 40 residents map to bodies by body_type + sex + age band; triangles for all on screen.
 	var C = load("res://content/content.gd")
