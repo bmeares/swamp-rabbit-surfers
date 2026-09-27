@@ -96,6 +96,8 @@ var _label_center := Vector2.INF
 var _label_scale := 0.0
 var _base_view := Rect2()
 var _search_entries := []
+var _search_addresses := {}
+var _search_other := []
 var _search_loaded := false
 var _lines := []               # [PackedVector2Array world, kind]
 var _polys := []               # [PackedVector2Array world, kind]
@@ -105,6 +107,7 @@ var _drag := {}                # mouse drag state
 var _touches := {}             # index -> position (pinch)
 var _pinch := 0.0
 var _gesture := false
+var _zoom_token := 0
 var _last_click := 0
 var _tween: Tween
 var _mobile := false
@@ -493,7 +496,7 @@ func _view():
 	_prepare()
 	var k := _k()
 	var r := k / _drawn_k if _drawn_k > 0.0 else 0.0
-	if _drawn_k <= 0.0 or (not _gesture and absf(r - 1.0) > 0.02) or r > 1.6 or r < 0.62:
+	if _drawn_k <= 0.0 or (not _gesture and absf(r - 1.0) > 0.02) or r > (4.0 if _gesture else 1.6) or r < (0.25 if _gesture else 0.62):
 		_drawn_k = k
 		r = 1.0
 		base.queue_redraw()
@@ -502,12 +505,15 @@ func _view():
 	for n in [base, relief, aerial]:
 		n.scale = Vector2(r, r)
 		n.position = _view_px_center() - center() * k
-	# A drag translates retained labels. Repack after a useful distance or on release,
-	# rather than doing the greedy overlap layout for every mouse-motion event.
-	var shift := (_label_center - center()) * k
-	if _gesture and is_equal_approx(k, _label_scale) and shift.length() < 96.0:
-		labels.position = shift
+	# Keep label positions as one canvas transform during a continuous drag or
+	# pinch. Repacking every zoom event forces font shaping and canvas redraws.
+	var label_ratio := k / _label_scale if _label_scale > 0.0 else 0.0
+	var label_shift := (_label_center - center()) * k
+	if _gesture and label_ratio >= 0.25 and label_ratio <= 4.0 and label_shift.length() < 128.0:
+		labels.scale = Vector2(label_ratio, label_ratio)
+		labels.position = _view_px_center() * (1.0 - label_ratio) + label_shift
 	else:
+		labels.scale = Vector2.ONE
 		labels.position = Vector2.ZERO
 		_label_center = center()
 		_label_scale = k
@@ -562,6 +568,11 @@ func _notification(what):
 	if what == NOTIFICATION_RESIZED:
 		_relayout()
 	elif what == NOTIFICATION_VISIBILITY_CHANGED:
+		# This is a full-screen map. Keep the 2D map and menus rendering, but
+		# suspend the 3D viewport until play resumes; otherwise every downtown
+		# building still submits draw calls behind the opaque paper canvas.
+		if is_inside_tree():
+			get_viewport().disable_3d = visible
 		if not visible:
 			zoom = 1.0
 			focus = Vector2.INF
@@ -573,6 +584,10 @@ func _notification(what):
 			if not aerial_on and aerial_available() and _settings().get("map_aerial", false):
 				set_aerial(true, false)  # the saved choice (loaded on first open, not at boot)
 			_relayout.call_deferred()
+
+func _exit_tree():
+	if visible:
+		get_viewport().disable_3d = false
 
 # --- input: drag / wheel / pinch / tap ------------------------------------------------------------------
 
@@ -606,9 +621,8 @@ func _gui_input(e: InputEvent):
 			_pinch_mid = mid
 		accept_event()
 	elif e is InputEventMagnifyGesture:
-		_gesture = true
+		_defer_zoom_finish()
 		zoom_by(e.factor, e.position)
-		_gesture = false
 		accept_event()
 	elif e is InputEventPanGesture:
 		focus = center() + e.delta * 12.0 / _k()
@@ -616,6 +630,7 @@ func _gui_input(e: InputEvent):
 		accept_event()
 	elif e is InputEventMouseButton:
 		if e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and e.pressed:
+			_defer_zoom_finish()
 			zoom_by(1.2 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.2, e.position)
 			accept_event()
 		elif e.button_index == MOUSE_BUTTON_LEFT:
@@ -641,6 +656,15 @@ func _gui_input(e: InputEvent):
 		accept_event()
 
 var _pinch_mid := Vector2.ZERO
+
+func _defer_zoom_finish():
+	_gesture = true
+	_zoom_token += 1
+	var token := _zoom_token
+	get_tree().create_timer(0.15).timeout.connect(func():
+		if token == _zoom_token and visible:
+			_gesture = false
+			_view())
 
 func _tap(p: Vector2):
 	var label_point := p - labels.position
@@ -905,6 +929,17 @@ func _draw_relief():
 
 # --- base map: drawn at _drawn_k px/m (points pre-scaled so line widths and anti-aliasing are in pixels) ----
 
+func _draw_line_batch(paths: Array, k: float, color: Color, width: float, aa := false):
+	if paths.is_empty():
+		return
+	var pairs := PackedVector2Array()
+	for path: PackedVector2Array in paths:
+		for i in range(path.size() - 1):
+			pairs.append(path[i] * k)
+			pairs.append(path[i + 1] * k)
+	if not pairs.is_empty():
+		base.draw_multiline(pairs, color, width, aa)
+
 func _draw_base():
 	var k := _drawn_k
 	if k <= 0.0 or not visible:
@@ -913,6 +948,9 @@ func _draw_base():
 	var b := band()
 	var lines := _lines.filter(func(e): return _base_view.intersects(e[2]))
 	var polys := _polys.filter(func(e): return _base_view.intersects(e[2]))
+	var groups := {}
+	for e in lines:
+		groups.get_or_add(e[1], []).append(e[0])
 	var near := k > 0.4  # close zoom: everything a touch bolder
 	for e in polys:
 		if aerial_on:
@@ -925,35 +963,25 @@ func _draw_base():
 			base.draw_polyline(pts, PARK_EDGE if e[1] == "park" else WATER_EDGE, 1.0 if near else -1.0, near)
 	var minor_a: float = [0.45, 0.8, 1.0][b]
 	var widths := {"motorway": 3.4, "trunk": 3.0, "primary": 2.5, "secondary": 2.0, "tertiary": 1.4}
-	# minor roads as 1 px hairlines, then casings, then fills (so junctions read clean)
-	for e in lines:
-		if e[1] == "minor" and not aerial_on:
-			base.draw_polyline(xf * e[0], Color(ROAD, minor_a), 1.0 if b == 2 else -1.0, b == 2)
-		elif e[1] == "taxi":
-			base.draw_polyline(xf * e[0], Color(ROAD, 0.6), -1.0)
-	for e in lines:
-		if e[1] == "river":
-			base.draw_polyline(xf * e[0], WATER_EDGE, maxf(3.4, 22.0 * k) + 1.4, true)
-		elif e[1] == "runway":
-			base.draw_polyline(xf * e[0], ROAD_CASE, maxf(3.0, 30.0 * k) + 1.2, true)
-		elif widths.has(e[1]) and (b > 0 or e[1] != "tertiary"):
-			base.draw_polyline(xf * e[0], Color(ROAD_CASE, 0.9), widths[e[1]] * (1.3 if near else 1.0) + 1.3, true)
-	for e in lines:
-		if e[1] == "river":
-			base.draw_polyline(xf * e[0], WATER, maxf(2.2, 22.0 * k), true)
-		elif e[1] == "runway":
-			base.draw_polyline(xf * e[0], Color("#E9DDC5"), maxf(1.8, 30.0 * k), true)
-		elif widths.has(e[1]) and (b > 0 or e[1] != "tertiary"):
-			base.draw_polyline(xf * e[0], ROAD, widths[e[1]] * (1.3 if near else 1.0), true)
-		elif e[1] == "tertiary":
-			base.draw_polyline(xf * e[0], Color(ROAD, 0.85), -1.0)
+	# Batch independent road segments by style. Thousands of individual
+	# draw_polyline submissions made continuous zoom stall on the M1.
+	if not aerial_on:
+		_draw_line_batch(groups.get("minor", []), k, Color(ROAD, minor_a), 1.0 if b == 2 else -1.0, b == 2)
+	_draw_line_batch(groups.get("taxi", []), k, Color(ROAD, 0.6), -1.0)
+	_draw_line_batch(groups.get("river", []), k, WATER_EDGE, maxf(3.4, 22.0 * k) + 1.4, true)
+	_draw_line_batch(groups.get("runway", []), k, ROAD_CASE, maxf(3.0, 30.0 * k) + 1.2, true)
+	for kind in widths:
+		if b > 0 or kind != "tertiary":
+			_draw_line_batch(groups.get(kind, []), k, Color(ROAD_CASE, 0.9), widths[kind] * (1.3 if near else 1.0) + 1.3, true)
+	_draw_line_batch(groups.get("river", []), k, WATER, maxf(2.2, 22.0 * k), true)
+	_draw_line_batch(groups.get("runway", []), k, Color("#E9DDC5"), maxf(1.8, 30.0 * k), true)
+	for kind in widths:
+		if b > 0 or kind != "tertiary":
+			_draw_line_batch(groups.get(kind, []), k, ROAD, widths[kind] * (1.3 if near else 1.0), true)
+	_draw_line_batch(groups.get("tertiary", []), k, Color(ROAD, 0.85), -1.0)
 	var tw := 3.2 if b == 0 else (4.0 if b == 1 else 5.0)
-	for e in lines:  # the hero line: a dark umber casing and the gold core
-		if e[1] == "trail":
-			base.draw_polyline(xf * e[0], Color(TRAIL_CASE, 0.75), tw + 2.6, true)
-	for e in lines:
-		if e[1] == "trail":
-			base.draw_polyline(xf * e[0], TRAIL, tw, true)
+	_draw_line_batch(groups.get("trail", []), k, Color(TRAIL_CASE, 0.75), tw + 2.6, true)
+	_draw_line_batch(groups.get("trail", []), k, TRAIL, tw, true)
 
 # --- labels ----------------------------------------------------------------------------------------------
 
@@ -1159,10 +1187,16 @@ func _load_search():
 	if FileAccess.file_exists("res://data/search_index.json"):
 		var index = JSON.parse_string(FileAccess.get_file_as_string("res://data/search_index.json"))
 		if index is Dictionary:
-			for entry in index.get("entries", []):
-				var at := Vector2(entry.xz[0], entry.xz[1])
-				if FOCUS.contains(at):
-					_search_entries.append({"name": entry.name, "key": _search_key(entry.name), "xz": at, "kind": entry.kind})
+			# The converter has already clipped these entries to FOCUS and written
+			# normalized keys. Keep its dictionaries instead of normalizing 25k
+			# names on the first typed character.
+			_search_entries = index.get("entries", [])
+			for entry in _search_entries:
+				if entry.kind == "address":
+					var number: String = entry.key.get_slice(" ", 0)
+					_search_addresses.get_or_add(number, []).append(entry)
+				else:
+					_search_other.append(entry)
 
 func _filter():
 	list.clear()
@@ -1174,18 +1208,21 @@ func _filter():
 		var matches := []
 		var words := Array(query.split(" ", false))
 		var address_query: bool = words.any(func(word): return word.is_valid_int())
-		for entry in _search_entries:
-			if (entry.kind == "address") != address_query: continue
+		var address_number := ""
+		if address_query:
+			for word in words:
+				if word.is_valid_int():
+					address_number = word
+					break
+		var candidates: Array = _search_addresses.get(address_number, []) if address_query else _search_other
+		for entry in candidates:
 			var key: String = entry.key
 			var score := 0.0
-			# A typed house number must match an actual address token.
-			if words.any(func(word): return word.is_valid_int() and word not in key.split(" ")):
-				continue
 			if query == key: score = 100.0
 			elif key.begins_with(query): score = 80.0
 			elif query in key: score = 60.0
 			elif words.all(func(word): return word in key): score = 50.0
-			elif query.length() >= 4:
+			elif query.length() >= 4 and key.begins_with(query.left(1)) and abs(key.length() - query.length()) < 18:
 				var similar := query.similarity(key)
 				if similar >= 0.45: score = similar * 40.0
 			if score > 0.0:
@@ -1197,7 +1234,7 @@ func _filter():
 			var entry: Dictionary = match_[1]
 			if seen.has(entry.key): continue
 			seen[entry.key] = true
-			shown.append([entry.name, entry.xz])
+			shown.append([entry.name, Vector2(entry.xz[0], entry.xz[1])])
 			if shown.size() >= 40: break
 	for p in shown:
 		list.add_item(p[0])
