@@ -21,6 +21,9 @@ assets-src/**
 game/assets/v2/**
 !game/assets/v2/**/
 !game/assets/v2/**/*.json
+game/assets/v3/**
+!game/assets/v3/**/
+!game/assets/v3/**/*.json
 game/assets/models/**
 !game/assets/models/**/
 !game/assets/models/*.import
