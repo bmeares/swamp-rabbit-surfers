@@ -39,6 +39,8 @@ Then read `.claude/mailbox/game-v3-build/checkpoint-fable.md` (accepted / open /
   - **WP11 heroes:** five skinned. The next five are in `evidence/refs-heroes2/NEXT5.md`, **plus the Westin skin recolour and its merged-massing split**.
   - **WP4 foundations**, **WP2**, **WP3**, **WP12 zoo** (in progress), **WP13**, **WP14**, **WP15**.
 
+- **Session close 2026-09-27 ~22:30 UTC: playtest build #2** from local branch `playtest/interim2-20260927` @ be34f54 (unaccepted WIP snapshot, not pushed). Linux in `../srs-build/build-interim2-20260927/linux/`, signed APK in `.../android/` (signer dc1a066e…4beb verified). Contents and known issues: `.claude/mailbox/game-v3-build/evidence/codex-interim2-build-20260927/README.md`. Codex is at ~30 % of its weekly limit; all workers are stopped. **Next session, first item:** Falls Park on foot drops to ~6 fps on rog. Then the S Main white-arch bridge approach step (~4.8 m), the overlook, the Paperclip walls, the zoo returns, and the WP11 heroes. **Direction:** "A Short Hike for Greenville". Relaxing, fun, easy to build; fix only what players notice; cheap global systems; polish goes to the four hero areas (SCOPE-v3 RESCOPE tiers).
+
 **Decisions already made (don't reopen):**
 - one pass for all packages; **RESCOPED 2026-09-27 into quality tiers: T1 hero (Falls Park, Downtown, Unity Park, Cleveland Park + zoo) meticulous; T2 (SRT corridor, 17 kept neighbourhoods, Furman, TR, KGMU) good; T3 rest of the focus polygon navigable and cheap; scenery beyond** (see SCOPE-v3 "RESCOPE")
 - the Falls district is built faithfully to V01..V12 and W01..W05
