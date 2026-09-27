@@ -661,9 +661,19 @@ func _fly_tick(id: int, p: Node3D, now: float):
 		f.at = now + BALL_GAP
 		if _flat(p.global_position, f.land) <= 2.0:
 			_award(id, CATCH_BUCKS, "Caught %d/%d! +%d Rabbit Bucks" % [f.n, BALLS, CATCH_BUCKS])
+			if id == multiplayer.get_unique_id():
+				minigame_fly_catch()
+			else:
+				minigame_fly_catch.rpc_id(id)
 		else:
 			_notify(id, "Missed %d/%d" % [f.n, BALLS])
 		f.done = f.n >= BALLS
+
+@rpc("authority", "call_local", "reliable")
+func minigame_fly_catch():
+	var ix := get_node_or_null("/root/Interact")
+	if ix and ix.get("explore") and ix.explore.get("minigames"):
+		ix.explore.minigames.notify_fly_catch()
 
 @rpc("authority", "call_local", "reliable")
 func ball(from: Vector3, to: Vector3, secs: float):

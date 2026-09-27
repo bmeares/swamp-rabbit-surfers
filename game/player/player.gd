@@ -132,16 +132,50 @@ static func _add_riding_helmet(r: Node3D):
 	var shell := MeshInstance3D.new()
 	shell.name = "HelmetShell"
 	var mesh := SphereMesh.new()
-	mesh.radius = 0.195
-	mesh.height = 0.24
+	mesh.radius = 0.205
+	mesh.height = 0.28
 	shell.mesh = mesh
-	shell.position = Vector3(0, 0.13, 0)
+	shell.position = Vector3(0, 0.145, 0)
 	var paint := StandardMaterial3D.new()
-	paint.albedo_color = Color("#D8A145")
-	paint.metallic = 0.15
-	paint.roughness = 0.48
+	paint.albedo_color = Color("#356B78")
+	paint.metallic = 0.08
+	paint.roughness = 0.54
 	shell.material_override = paint
 	cap.add_child(shell)
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("#1D3037")
+	dark.roughness = 0.78
+	var rim := MeshInstance3D.new()
+	rim.name = "HelmetRim"
+	var rim_mesh := TorusMesh.new()
+	rim_mesh.inner_radius = 0.183
+	rim_mesh.outer_radius = 0.211
+	rim.mesh = rim_mesh
+	rim.position.y = 0.065
+	rim.material_override = dark
+	cap.add_child(rim)
+	for x in [-0.095, 0.095]:
+		for z in [-0.085, 0.075]:
+			var vent := MeshInstance3D.new()
+			vent.name = "HelmetVent"
+			var vent_mesh := CapsuleMesh.new()
+			vent_mesh.radius = 0.018
+			vent_mesh.height = 0.095
+			vent.mesh = vent_mesh
+			vent.position = Vector3(x, 0.251, z)
+			vent.rotation.x = PI * 0.5
+			vent.material_override = dark
+			cap.add_child(vent)
+	for side in [-1.0, 1.0]:
+		var strap := MeshInstance3D.new()
+		strap.name = "HelmetChinStrap"
+		var band := BoxMesh.new()
+		band.size = Vector3(0.014, 0.23, 0.018)
+		strap.mesh = band
+		strap.position = Vector3(side * 0.155, -0.035, 0.005)
+		strap.rotation.z = side * -0.35
+		strap.material_override = dark
+		cap.add_child(strap)
 
 # This rider's look from the save (the host's copy via set_save), else the settings mirror, else the old outfit.
 static func saved_look(save: Dictionary) -> Dictionary:

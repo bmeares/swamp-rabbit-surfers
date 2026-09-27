@@ -51,6 +51,13 @@ func _ready():
 	title.add_child(close)
 	v.add_child(title)
 	v.add_child(_rule())
+	v.add_child(_section("Activities", "Choose one adventure. Progress is saved as you explore."))
+	var activities := VBoxContainer.new()
+	activities.name = "Activities"
+	activities.add_theme_constant_override("separation", 8)
+	v.add_child(activities)
+	_refresh_activities(activities)
+	v.add_child(_rule())
 	v.add_child(_section("Wildlife", "Stand near an animal and watch it for a moment: within eight metres, a second and a half."))
 	var grid := GridContainer.new()
 	grid.name = "Species"
@@ -78,6 +85,56 @@ func _ready():
 	sc.add_child(v)
 	add_child(sc)
 	close.grab_focus()
+
+func _refresh_activities(box: VBoxContainer):
+	for child in box.get_children(): child.queue_free()
+	for a in ex.minigames.entries():
+		var card := PanelContainer.new()
+		card.name = a.id
+		card.add_theme_stylebox_override("panel", card_box(a.done or a.selected))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var words := VBoxContainer.new()
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var title := Label.new()
+		title.text = a.name
+		title.theme_type_variation = "Heading"
+		title.add_theme_font_size_override("font_size", 19)
+		words.add_child(title)
+		var desc := Label.new()
+		desc.text = a.hint
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.add_theme_font_size_override("font_size", 14)
+		words.add_child(desc)
+		if a.kind == "architecture":
+			var facts: Dictionary = a.get("facts", {})
+			var found: Dictionary = ex.minigames.state().progress.get(a.id, {})
+			for key in found:
+				if facts.has(key):
+					var fact := Label.new()
+					fact.text = facts[key]
+					fact.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					fact.add_theme_font_size_override("font_size", 13)
+					words.add_child(fact)
+		row.add_child(words)
+		var action := Button.new()
+		action.name = "Select"
+		action.theme_type_variation = "ChipButton"
+		action.text = "DONE" if a.done else ("ACTIVE" if a.selected else ("UNLOCK LATER" if a.locked else "SELECT"))
+		action.disabled = a.done or a.selected or a.locked or a.total == 0
+		action.tooltip_text = "Zoo exhibits are being prepared." if a.total == 0 else ("Finish the story milestone first." if a.locked else "")
+		action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		action.pressed.connect(func():
+			ex.minigames.select(a.id)
+			_refresh_activities(box))
+		row.add_child(action)
+		var count := Label.new()
+		count.text = "%d / %d" % [a.found, a.total]
+		count.theme_type_variation = "SmallCaps"
+		count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(count)
+		card.add_child(row)
+		box.add_child(card)
 
 func _rule() -> TextureRect:
 	var r := TextureRect.new()

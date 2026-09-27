@@ -20,6 +20,7 @@ var photo: Node
 var sit: Node
 var sightings: Node
 var spots: Node
+var minigames: Node
 var ui := CanvasLayer.new()   # toasts, the hidden-spot title card, the sitting caption
 var theme: Theme
 var places := {}              # res://data/places.json (parks, neighborhoods); content has its own copy on the host
@@ -42,9 +43,9 @@ func _ready():
 	if FileAccess.file_exists("res://data/places.json"):
 		places = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
 	profiles = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/profiles.json"))
-	for k in ["photo", "sit", "sightings", "spots"]:
+	for k in ["photo", "sit", "sightings", "spots", "minigames"]:
 		var n: Node = load({"photo": "res://ui/photo_mode.gd", "sit": "res://interact/sit.gd", "sightings": "res://interact/sightings.gd",
-			"spots": "res://interact/spots.gd"}[k]).new()
+			"spots": "res://interact/spots.gd", "minigames": "res://interact/minigames.gd"}[k]).new()
 		n.name = k
 		n.set("ex", self)
 		n.process_mode = Node.PROCESS_MODE_PAUSABLE

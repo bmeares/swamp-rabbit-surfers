@@ -43,7 +43,7 @@ void vertex() {
 
 void fragment() {
 	vec3 fn = normalize(cross(dFdx(wpos), dFdy(wpos)));   // the face normal: no sawtooth where drops meet reaches
-	float steep = smoothstep(0.95, 0.55, abs(fn.y));      // 0 flat reach .. 1 on the drops
+	float steep = 1.0 - smoothstep(0.72, 0.99, abs(fn.y));      // 0 flat reach .. 1 on the drops
 	vec2 fd = normalize(flow_dir.xz);
 	vec2 fp = vec2(-fd.y, fd.x);
 	float spd = mix(reach_speed, drop_speed, steep);
@@ -67,7 +67,7 @@ void fragment() {
 	// polish round (title vista): the Reedy's falls are wide thin sheets over dark ledges, not a white wall: the
 	// drops ~35% white streaks with the tea-dark sheet between, the pools clear teal
 	float amount = clamp(steep * 0.62 + lace * 0.6 + (1.0 - steep) * smoothstep(0.66, 0.82, churn) * 0.2, 0.0, 1.0);
-	float t0 = mix(1.05, 0.5, amount);
+	float t0 = mix(0.86, 0.41, amount);
 	float foam = smoothstep(t0, t0 + 0.05, streak * 0.7 + fine * 0.3) * amount;  // crisp-edged streaks
 	foam = max(foam, lace);
 	ALBEDO = mix(water, foam_col * (0.76 + 0.12 * fine), foam);

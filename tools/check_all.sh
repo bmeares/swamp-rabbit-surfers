@@ -17,6 +17,7 @@ run() {
 g() { (cd game && timeout 300 godot --headless --path . "$@"); }
 g6() { (cd game && timeout 600 godot --headless --path . "$@"); }
 run osm python3 tools/osm/osm_to_world.py
+run focus python3 tools/check_focus.py
 run content python3 tools/check_content.py
 run quit g --quit
 run presets g -s ../tools/check_presets.gd
@@ -42,4 +43,5 @@ run events g -s ../tools/check_events.gd
 run net tools/check_net.sh
 run weather g -s ../tools/check_weather.gd
 run crowd g --fixed-fps 60 -s ../tools/check_crowd.gd
+run jank g6 -s ../tools/check_jank.gd
 echo "ALL PASS"

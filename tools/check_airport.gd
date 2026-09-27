@@ -24,8 +24,14 @@ func _initialize():
 	await process_frame
 	ok("runway 01/19", airport.runway.size() >= 8 and airport._threshold_a.distance_to(airport._threshold_b) > 1000.0,
 		"%d vertices; length %.0f m" % [airport.runway.size(), airport._threshold_a.distance_to(airport._threshold_b)])
-	ok("aircraft", airport.moving != null and airport.static_planes.size() == 3 and airport.airliners.size() == 2,
+	ok("aircraft", airport.moving != null and airport.static_planes.size() == 8 and airport.airliners.size() == 2,
 		"moving=%s ramp=%d approach=%d" % [airport.moving != null, airport.static_planes.size(), airport.airliners.size()])
+	var centre: Array = airport.find_children("RunwayCentreline_*", "MeshInstance3D", true, false)
+	var threshold: Array = airport.find_children("ThresholdBar_*", "MeshInstance3D", true, false)
+	var tie: Array = airport.find_children("TieDownMark_*", "MeshInstance3D", true, false)
+	var papi: Array = airport.find_children("PAPI_*", "MeshInstance3D", true, false)
+	ok("surface marks", centre.size() > 20 and threshold.size() == 16 and tie.size() == 8 and papi.size() == 8,
+		"centre=%d threshold=%d tie-down=%d PAPI=%d" % [centre.size(),threshold.size(),tie.size(),papi.size()])
 	var departures := ["taxi_out", "line_up", "takeoff", "climb"]
 	var valid := true
 	for s in departures:

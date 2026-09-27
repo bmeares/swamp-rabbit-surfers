@@ -57,6 +57,7 @@ func setup(main_node: Node3D, world_node: Node3D, world_data: Dictionary, apron_
 	_exit = _threshold_b + (_threshold_b - _threshold_a).normalized() * 690.0
 	_make_aircraft()
 	_make_threshold_lights()
+	_make_surface_markings()
 	_mark_fbo(world_data)
 	_place_moving(_at_ground(_taxi_start) + Vector3.UP * 0.4, taxi_route[1] - taxi_route[0])
 
@@ -252,13 +253,23 @@ func _make_aircraft():
 	moving = _aircraft("KGMU_Traffic")
 	# The player-accessible planes already occupy the main apron. These are set
 	# farther back, in front of the authored hangar row.
-	var parked_spots := [Vector2(4540.0, 18.0), Vector2(4600.0, -23.0), Vector2(4660.0, -64.0)]
+	var parked_spots := [Vector2(4540,-96), Vector2(4572,-96), Vector2(4604,-96), Vector2(4636,-96),
+		Vector2(4415,5), Vector2(4447,5), Vector2(4479,5), Vector2(4511,5)]
 	for i in parked_spots.size():
 		var p: Vector2 = parked_spots[i]
 		var n := _aircraft("KGMU_Ramp_%d" % i)
 		n.position = _at_ground(p) + Vector3.UP * 0.25
-		n.rotation.y = deg_to_rad(38.0 if i == 0 else 12.0)
+		n.rotation.y = deg_to_rad(18.0 if i < 4 else 198.0)
 		static_planes.append(n)
+		# Yellow T bars and nose stop marks make each stand readable from the ramp.
+		var bar := MeshInstance3D.new()
+		bar.name = "TieDownMark_%d" % i
+		var bm := BoxMesh.new()
+		bm.size = Vector3(12.0,0.025,0.12)
+		bar.mesh = bm
+		bar.position = _at_ground(p) + Vector3(0,0.22,7.5 if i < 4 else -7.5)
+		bar.material_override = _paint(Color("#D9B665"))
+		add_child(bar)
 	for i in 2:
 		var a := Node3D.new()
 		a.name = "GSP_Airliner_%d" % i
@@ -339,6 +350,70 @@ func _make_threshold_lights():
 				light.visible = false
 				add_child(light)
 				runway_lights.append(light)
+
+func _paint(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.86
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return m
+
+func _strip(name_: String, at: Vector2, length: float, width: float, angle: float, paint: Material):
+	var n := MeshInstance3D.new()
+	n.name = "%s_%d" % [name_, get_child_count()]
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(width, 0.025, length)
+	n.mesh = mesh
+	n.position = _at_ground(at) + Vector3.UP * 0.23
+	n.rotation.y = angle
+	n.material_override = paint
+	add_child(n)
+
+func _make_surface_markings():
+	var white := _paint(Color("#EAECE6"))
+	var yellow := _paint(Color("#D8AE4B"))
+	var red := _paint(Color("#D45C4D"))
+	var axis := (_threshold_b-_threshold_a).normalized()
+	var side := axis.orthogonal()
+	var yaw := atan2(-axis.x,-axis.y)
+	var length := _threshold_a.distance_to(_threshold_b)
+	for i in int(length / 45.0):
+		var q := _threshold_a + axis * (48.0 + i * 45.0)
+		if q.distance_to(_threshold_a) > length - 55.0: break
+		_strip("RunwayCentreline",q,24.0,0.9,yaw,white)
+	for at in [_threshold_a,_threshold_b]:
+		var inward := axis if at == _threshold_a else -axis
+		for s in [-1.0,1.0]:
+			for k in 4:
+				_strip("ThresholdBar",at + inward * 18.0 + side * s * (3.0+k*2.7),11.0,1.7,yaw,white)
+			_strip("RunwayAimingPoint",at + inward * 155.0 + side * s * 8.0,45.0,5.0,yaw,white)
+		# Surface numbers face arriving pilots, lying flat on the runway.
+		var number := Label3D.new()
+		number.name = "RunwayNumber_%d" % get_child_count()
+		number.text = "01" if at == _threshold_a else "19"
+		number.font_size = 150
+		number.pixel_size = 0.08
+		number.modulate = Color("#F1F2EC")
+		number.no_depth_test = false
+		number.position = _at_ground(at + inward * 46.0) + Vector3.UP * 0.28
+		number.rotation = Vector3(-PI/2.0,yaw + (0.0 if at == _threshold_a else PI),0)
+		add_child(number)
+		for k in 4:
+			var lamp := MeshInstance3D.new()
+			lamp.name = "PAPI_%d" % get_child_count()
+			var box := BoxMesh.new()
+			box.size = Vector3(0.9,0.34,0.5)
+			lamp.mesh = box
+			lamp.position = _at_ground(at + inward * 90.0 + side * (19.0 + 2.1*k)) + Vector3.UP * 0.4
+			lamp.material_override = red if k < 2 else white
+			add_child(lamp)
+	# Continuous apron taxiline follows the OSM connected route, not a shortcut over grass.
+	for i in range(1,taxi_route.size()):
+		var a: Vector2 = taxi_route[i-1]
+		var b: Vector2 = taxi_route[i]
+		var d := b-a
+		if d.length() < 0.2: continue
+		_strip("TaxiCentreline",(a+b)*0.5,d.length(),0.14,atan2(-d.x,-d.y),yellow)
 
 func _place_moving(pos: Vector3, direction: Vector2, bank := 0.0):
 	if moving == null:

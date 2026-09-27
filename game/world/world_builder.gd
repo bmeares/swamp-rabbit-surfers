@@ -2,6 +2,7 @@
 # Builds the city from res://data/world.json + landmarks.json at runtime (and in the editor for preview).
 # ponytail: rebuilds every launch (~seconds); bake to world.tscn with PackedScene.pack() if startup gets slow.
 extends Node3D
+const FOCUS = preload("res://world/focus.gd")
 
 const ROAD_W = {"motorway": 14.0, "trunk": 12.0, "primary": 10.0, "secondary": 9.0, "tertiary": 8.0,
 	"residential": 6.0, "unclassified": 6.0, "living_street": 5.0, "pedestrian": 4.0, "cycleway": 3.0}
@@ -244,6 +245,7 @@ func build():
 	var lms: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json"))
 	_extra_lms = _extra_landmarks(lms)
 	lms.append_array(_extra_lms)
+	lms = lms.filter(func(lm): return FOCUS.contains(Vector2(lm.x, lm.z)))
 	_bc_open(q)
 	var lmc := _bc_side_load("lm")  # the landmark glbs' footprints and the falls grid, from the last launch
 	var lmc_new := {}
@@ -343,6 +345,12 @@ func build():
 	_mice(w)
 	lap.call("furniture")
 	_landmarks()
+	if falls != null and ResourceLoader.exists("res://world/falls_district.gd"):
+		var falls_scene := FallsDistrict.new()
+		falls_scene.configure(self, falls, q)
+		add_child(falls_scene)
+		stats.falls_district = {"paths": falls_scene.plan.get("paths", []).size(), "features": falls_scene.plan.get("features", []).size(),
+			"colliders": falls_scene.collision_count}
 	lap.call("landmarks")
 	_trail_features(w)
 	_dt_decks_place()
@@ -2464,6 +2472,8 @@ func _index_poly(pts: PackedVector2Array):
 			bld_grid.get_or_add(Vector2i(x, y), []).append(pts)
 
 func _free_spot(p: Vector2, check_roads := true) -> bool:
+	if not FOCUS.contains(p):
+		return false
 	if _in_falls(p):
 		return false
 	var c := _cell(p)
@@ -5680,7 +5690,7 @@ func _landmarks():
 		landmarks[lm.id] = node
 		if lm.has("span_m"):  # data only, so the server's crowds cross on the deck too
 			span_decks.append([node.transform, lm.span_m / 2.0])
-		if server or lm.get("hidden"):
+		if server or lm.get("hidden") or not FOCUS.contains(Vector2(lm.x, lm.z)):
 			continue  # positions only (reedy_river_falls lives inside falls_park.glb)
 		var top := 8.0
 		if lm.id == "springer_street_tunnel" and not _has(_model(lm)):
@@ -6048,6 +6058,8 @@ func deck_top(p: Vector2) -> float:  # the city bridge deck's top at p, else NAN
 func _dt_decks_place():
 	for d in dt_decks:
 		var b: Dictionary = d[0]
+		if b.slug == "dt_m0025_m0046" and falls != null:
+			continue  # district scene supplies the white S Main bridge; retain this deck's sampled road height
 		var n := Node3D.new()
 		n.name = "deck_" + b.slug
 		n.position = Vector3(b.position[0], b.position[1], b.position[2])
@@ -6294,6 +6306,8 @@ func _stream_glbs(focus: Array, only := -1, hyst := -1.0, sync := true):
 
 # A Codex landmark's v2 glb (res://assets/v2/landmarks/<id>.glb) wins over landmarks.json "model".
 func _model(lm: Dictionary) -> String:
+	if lm.id == "falls_park" and _has("res://assets/v3/falls_core.glb"):
+		return "res://assets/v3/falls_core.glb"
 	var v2 := "res://assets/v2/landmarks/%s.glb" % lm.id
 	return v2 if _has(v2) else str(lm.get("model", ""))
 
@@ -6762,6 +6776,10 @@ func _falls_setup(inst: Node3D):
 		wm.shader = load("res://world/falls_water.gdshader")
 		wm.set_shader_parameter("ripples", _water_mat().get_shader_parameter("ripples"))
 		wm.set_shader_parameter("flow_dir", (falls.basis * Vector3.FORWARD) if falls != null else Vector3.FORWARD)
+		wm.set_shader_parameter("deep", Color(0.075, 0.17, 0.12))
+		wm.set_shader_parameter("shallow", Color(0.14, 0.25, 0.18))
+		wm.set_shader_parameter("sheet", Color(0.25, 0.27, 0.21))
+		wm.set_shader_parameter("foam_col", Color(0.88, 0.86, 0.77))
 		var foam := "res://assets/v2/landmarks/falls_park_foam.png"
 		if _has(foam):
 			wm.set_shader_parameter("foam_tex", TexAlias.tex(foam))

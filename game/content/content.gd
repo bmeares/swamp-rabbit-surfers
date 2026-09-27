@@ -944,6 +944,9 @@ func buy(rid: String, i: int) -> bool:
 	buff_until = main.clock + BUFF_S
 	commit("%s! %s buff for 3 minutes." % [it.item, it.buff.stat])
 	event("eat_at", rid)
+	var ix := get_node_or_null("/root/Interact")
+	if ix and ix.get("explore") and ix.explore.get("minigames"):
+		ix.explore.minigames.notify_purchase(rid, String(it.item))
 	return true
 
 func near_bcycle(pos: Vector3) -> String:
