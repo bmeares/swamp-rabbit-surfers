@@ -5,6 +5,7 @@
 # ponytail: runs on the peer that is also the server (offline / host) and edits main.econ for that peer;
 # remote clients get none of this until v2 multiplayer is revived (DESIGN.md: single-player first).
 extends Node3D
+const FOCUS = preload("res://world/focus.gd")
 
 const WANDER = {"srt_downtown": "falls_park", "downtown": "main_street", "reedy_river": "falls_park",
 	"srt_north": "trailblazer_park", "srt_furman": "furman_bell_tower", "west_end": "fluor_field",
@@ -50,6 +51,8 @@ static func _glow(c: Color, e: float) -> StandardMaterial3D:
 var main: Node
 var data := {}            # npcs, dialogue, quests (id -> quest), restaurants (id -> r), hammock_spots, tips
 var places := {}
+var _npc_access := {}      # static focus membership; never run polygon/ground scans each physics tick
+var _quest_access := {}
 var npcs := {}            # id -> Node3D (spawned for the current hour)
 var ui := CanvasLayer.new()
 var talk := VBoxContainer.new()
@@ -146,23 +149,30 @@ func commit(text: String):
 func xz(v: Vector3) -> Vector2:
 	return Vector2(v.x, v.z)
 
+func _inside(q: Vector2) -> bool:
+	return FOCUS.contains(q)
+
 # Place id (docs/CONTENT.md) -> ground point, or null for neighborhood:<x>.
 func place(id: String):
 	if id.begins_with("wander:"):
 		id = WANDER.get(id.trim_prefix("wander:"), "main_street")
 	if main.lm.has(id):
-		return main.lm[id]
+		var at: Vector3 = main.lm[id]
+		return at if _inside(xz(at)) else null
 	for k in ["hammock_spots", "restaurants"]:
 		if places[k].has(id):
-			return main.ground(Vector2(places[k][id][0], places[k][id][1]))
+			var q := Vector2(places[k][id][0], places[k][id][1])
+			return main.ground(q) if _inside(q) else null
 	var nid := norm(id.trim_prefix("park:"))
 	for pk in places.get("parks", []):  # parks count as places (go_to steps, fast travel)
 		if norm(pk.name) == nid or norm(pk.display) == nid:
-			return main.ground(Vector2(pk.c[0], pk.c[1]))
+			var q := Vector2(pk.c[0], pk.c[1])
+			return main.ground(q) if _inside(q) else null
 	if id.begins_with("neighborhood:"):  # a random point inside the neighborhood polygon
 		var np = neighborhood(id.trim_prefix("neighborhood:"))
 		if np != null:
-			return main.ground(_point_in(np))
+			var q: Vector2 = _point_in(np)
+			return main.ground(q) if _inside(q) else null
 	return null
 
 static func norm(s: String) -> String:
@@ -196,9 +206,10 @@ func _point_in(np: Dictionary) -> Vector2:
 	rng.seed = hash(np.name) + int(main.hour)
 	for i in 30:
 		var q := r.position + Vector2(rng.randf(), rng.randf()) * r.size
-		if Geometry2D.is_point_in_polygon(q, ring):
+		if Geometry2D.is_point_in_polygon(q, ring) and _inside(q):
 			return q
-	return Vector2(np.c[0], np.c[1])
+	var centre := Vector2(np.c[0], np.c[1])
+	return centre if _inside(centre) else Vector2.INF
 
 # --- NPCs ----------------------------------------------------------------------------------
 
@@ -263,13 +274,16 @@ func spawn_npcs():
 			node.set_meta("anchor", node.position)
 		if not node.get_meta("sit") and rng.randf() < 0.35:  # some residents take a nearby bench / picnic seat
 			for seat in main.get_node("World").seats:
-				if seat[0].distance_to(node.position) < 12.0 and not taken.has(seat[0]):
+				if seat[0].distance_to(node.position) < 12.0 and _inside(xz(seat[0])) and not taken.has(seat[0]):
 					taken[seat[0]] = true
 					node.position = seat[0] + Vector3.DOWN * 0.58
 					node.rotation.y = seat[1]
 					node.set_meta("sit", true)
 					node.set_meta("bench", true)
 					break
+		if not _inside(xz(node.position)):
+			node.free()
+			continue
 		if node.get_meta("sit") and not node.get_meta("bench", false):
 			var stool := MeshInstance3D.new()
 			stool.mesh = CylinderMesh.new()
@@ -560,10 +574,46 @@ func tip(id := "") -> String:
 
 # --- quests --------------------------------------------------------------------------------
 
+# A quest is offered only when every required destination exists in the playable
+# corridor. NPC schedules can change by hour, so any in-focus slot is reachable.
+func npc_reachable(id: String) -> bool:
+	if _npc_access.has(id):
+		return _npc_access[id]
+	var reachable := false
+	for n in data.npcs.npcs:
+		if n.id == id:
+			if place(n.home) != null:
+				reachable = true
+			for s in n.schedule:
+				if place(s.place) != null:
+					reachable = true
+			break
+	_npc_access[id] = reachable
+	return reachable
+
+func quest_reachable(q: Dictionary) -> bool:
+	if _quest_access.has(q.id):
+		return _quest_access[q.id]
+	var reachable := true
+	if not npc_reachable(q.giver):
+		reachable = false
+	if reachable:
+		for sp in q.steps:
+			for key in ["place", "near", "from", "to", "business"]:
+				if sp.has(key) and place(sp[key]) == null:
+					reachable = false
+			if sp.type == "talk_to" and not npc_reachable(sp.npc):
+				reachable = false
+	_quest_access[q.id] = reachable
+	return reachable
+
 func start_quest(id: String):
 	var s := st()
 	var q: Dictionary = data.quests.get(id, {})
 	if q.is_empty() or id in s.done or s.quests.has(id):
+		return
+	if not quest_reachable(q):
+		main.msg = "That quest travels beyond the current map."
 		return
 	if q.requires and q.requires not in s.done:
 		main.msg = "Finish \"%s\" first." % data.quests[q.requires].title
@@ -576,6 +626,8 @@ func step(id: String) -> Dictionary:
 	return data.quests[id].steps[int(st().quests[id].step)]
 
 func _step_begin(id: String):
+	if not data.quests.has(id) or not quest_reachable(data.quests[id]):
+		return  # legacy save with a newly out-of-focus destination
 	var sp := step(id)
 	var qs: Dictionary = st().quests[id]
 	if sp.type == "fly_through":
@@ -621,6 +673,8 @@ func event(type: String, what: String):
 	if ev:
 		ev.step(type, what)
 	for id in st().quests.keys():
+		if not data.quests.has(id) or not quest_reachable(data.quests[id]):
+			continue
 		var sp := step(id)
 		if sp.type != type:
 			continue
@@ -660,6 +714,8 @@ func _quest_tick(p: Node3D, dt: float):
 	last_pos = here
 	var mode: String = "bus" if riding else p.mode
 	for id in st().quests.keys():
+		if not data.quests.has(id) or not quest_reachable(data.quests[id]):
+			continue
 		var sp := step(id)
 		var qs: Dictionary = st().quests[id]
 		match sp.type:
@@ -672,14 +728,16 @@ func _quest_tick(p: Node3D, dt: float):
 					if qs.n >= sp.meters: advance(id)
 			"deliver":
 				var target: String = sp.from if qs.n == 0.0 else sp.to
-				if here.distance_to(xz(place(target))) < 12.0:
+				var dest = place(target)
+				if dest != null and here.distance_to(xz(dest)) < 12.0:
 					if qs.n == 0.0:
 						qs.n = 1.0
 						main.msg = "Picked up the %s. Deliver it to %s." % [sp.item.replace("_", " "), _name(sp.to)]
 					else:
 						advance(id)
 			"land_at":
-				if p.landings > qs.get("l0", 0) and here.distance_to(xz(place(sp.place))) < 1500.0: advance(id)
+				var dest = place(sp.place)
+				if dest != null and p.landings > qs.get("l0", 0) and here.distance_to(xz(dest)) < 1500.0: advance(id)
 	for r in rings.duplicate():
 		if r[0].global_position.distance_to(p.global_position) < RING_R and st().quests.has(r[1]):
 			r[0].queue_free()
@@ -695,8 +753,9 @@ func quest_log() -> String:
 	var pf := parks_found()
 	out += "Parks found %d / %d (pocket %d / %d)%s\n" % [pf[0], places.parks.size(), pf[1], places.parks.filter(func(k): return k["class"] == "pocket").size(), "  Pocket Park Hunter!" if "achievement:pocket_park_hunter" in s.flags else ""]
 	for id in s.quests:
-		out += "- %s: %s\n" % [data.quests[id].title, describe(step(id))]
-	var avail: Array = data.quests.values().filter(func(q): return q.id not in s.done and not s.quests.has(q.id) and (q.requires == null or q.requires in s.done))
+		if data.quests.has(id):
+			out += "- %s: %s\n" % [data.quests[id].title, describe(step(id)) if quest_reachable(data.quests[id]) else "destination beyond current map"]
+	var avail: Array = data.quests.values().filter(func(q): return q.id not in s.done and not s.quests.has(q.id) and (q.requires == null or q.requires in s.done) and quest_reachable(q))
 	for q in avail.slice(0, 5):
 		out += "  available: %s (ask %s)\n" % [q.title, npc(q.giver).get("name", q.giver)]
 	return out + "done: %d / %d" % [s.done.size(), data.quests.size()]

@@ -221,7 +221,9 @@ func _initialize():
 	main.map.visible = true
 	main.map.refresh_parks()
 	var total_file: int = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json")).parks.size()
-	ok("parks", got1 == 150 and got2 == 0 and pf1[0] == pf0[0] + 1 and c.places.parks.size() == total_file and total_file == 85 and "Ella Mae Logan" in banner_txt,
+	var focus_script = load("res://world/focus.gd")
+	var focused_parks: bool = c.places.parks.all(func(pk): return focus_script.contains(Vector2(pk.c[0], pk.c[1])))
+	ok("parks", got1 == 150 and got2 == 0 and pf1[0] == pf0[0] + 1 and c.places.parks.size() == total_file and total_file == 65 and focused_parks and c.park("Monaghan Park") == null and "Ella Mae Logan" in banner_txt,
 		"Ella Mae Logan Park +%d then +%d; found %d -> %d of %d; map checklist '%s'; banner '%s'" % [got1, got2, pf0[0], pf1[0], total_file, main.map.park_count.text, banner_txt.replace("\n", " / ").left(70)])
 	main.map.visible = false
 	# neighborhood banner on first entry this session, NPC neighborhood schedule points resolve inside polygons
@@ -254,6 +256,19 @@ func _initialize():
 	main.wear.rpc_id(1, "furman")
 	await frames(2)
 	ok("wardrobe", p.outfit == "furman" and main.save.outfit == "furman" and main.shop.visible, "shop visible=%s outfit=%s" % [main.shop.visible, p.outfit])
+	# Off-corridor legacy content remains in source JSON but cannot become a new or
+	# active travel target in the focused world. Keep the in-corridor main arc.
+	var focus_places: bool = ["judson_mill", "poe_mill", "union_bleachery", "dunean_mill"].all(func(id): return c.place(id) == null)
+	var off_quest: Dictionary = c.data.quests.q_barista_rush
+	var focused_arc: bool = c.quest_reachable(c.data.quests.q_first_wheels) and c.quest_reachable(c.data.quests.q_pilot_licence)
+	var quest_gate: bool = not c.quest_reachable(off_quest) and not c.quest_reachable(c.data.quests.q_sightseeing_flight)
+	c.start_quest(off_quest.id)
+	quest_gate = quest_gate and not c.st().quests.has(off_quest.id)
+	c.st().quests[off_quest.id] = {"step": 1, "n": 0.0}  # old save, already headed to Poe Mill
+	c._quest_tick(p, 0.016)
+	quest_gate = quest_gate and c.st().quests.has(off_quest.id) and c.st().quests[off_quest.id].step == 1
+	c.st().quests.erase(off_quest.id)
+	ok("focus", focus_places and focused_arc and quest_gate, "off-map landmarks blocked=%s, current arc=%s, unavailable and stale quests inert=%s" % [focus_places, focused_arc, quest_gate])
 	if backup: FileAccess.open("user://save.json", FileAccess.WRITE).store_string(backup)
 	else: DirAccess.remove_absolute("user://save.json")
 	print("PASS" if bad == 0 else "FAIL")
