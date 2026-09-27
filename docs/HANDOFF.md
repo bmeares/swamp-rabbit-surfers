@@ -1,4 +1,13 @@
-# Handoff for the next session (rewritten 2026-09-26 at wrap-up; HEAD 8c589d7)
+# Handoff for the next session (updated 2026-09-27 04:10 UTC, HEAD 801da87; round v3 in progress)
+
+## Round v3: "Greenville Simulator" (started 2026-09-26 from Bennett's playtest)
+- Contract: `docs/SCOPE-v3.md` (WP0..WP15 with acceptance criteria and evidence). Fable owns scope/acceptance/review; the codex identity on mailbox topic `game-v3-sim` (Astra 2026-09-26/27, then a GPT-6-Sol coordinator) owns implementation with three workers (world_audit, controls, art). Bennett authorized overnight autonomy and commits to main by both sides.
+- Resume: `python3 .claude/skills/agent-mailbox/mailbox.py resume game-v3-sim --as <fable|codex> --last 30`; read `checkpoint-fable.md` (accepted/returned/decisions) and `checkpoint-codex.md` (ownership/process). Evidence and reference packs under `.claude/mailbox/game-v3-sim/evidence/` (refs-falls, refs-downtown, refs-zoo, refs-heroes; reference only, never shipped).
+- Landed on main this round: 16c9dc6 vehicle picker/helmets/dusk lights; 2b764e9 + 3f03162 weather (overhead thunderstorm, snow cover), free-play festival override, festival props, minimap, Story/Free-play at title, FPS setting migration, KGMU airport activity, jetpack pitch; 65ca384 + af1be7b + 09e25bb focus polygon export/runtime/gating (111 km²: city limits, TR, Paris Mountain SP, SRT 500 m, Furman); aebb480 terrain hole reload fix (the Falls Park fall-through root cause); 65c659c map address search; e8d9f9d `tools/refs/immich_search.py` (CLIP search over Bennett's Immich; key from ~/immich/.env).
+- Accepted by Fable: WP1 export half; the vehicle picker still; the thunderstorm Main St still. Everything else open. WP0 (jank suite) still FAIL. The falls core rebuild does not yet match the references (fable-0012 list). Returned gallery items in fable-0014. Foundation rule for WP4 in fable-0015.
+- Facts fixed this round: Falls Tower is in Camperdown (east of Main), distinct from Bank of America Plaza at 101 N Main; Liberty Bridge has two inclined towers with one cable on the side away from the falls; no Jolt physics switch; drop test compares supported height at 0.05 m.
+- Baseline numbers (Low, Mobile renderer, M1, 1280x720 out / 1536x864 internal): title 113 fps, Falls lawn 88 fps, 742 MB static / 940 MB video; Launch 20.5 s, Continue 2.1 s. WP1's runtime half must cut Launch.
+
 
 Read in this order: this file, `docs/DESIGN.md` (decisions + Art direction + 60 fps budget), the latest checkpoints (`docs/CHECKPOINT-pack.md`, `-world.md`, `-perf.md`, then the others as needed), `README.md` (controls, playtest guide, checks). Standing rules live in the memory dir (no sparse acceptance, art direction, subagent isolation, first-build feedback, data sources).
 
