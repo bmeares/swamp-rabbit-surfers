@@ -230,6 +230,27 @@ Suite ALL PASS; perf gate on the M1 at High and Low; Fable's still review of eve
 the art direction; `bash tools/build_release.sh all` from the worktree with a correct pack report;
 HANDOFF.md and the checkpoints updated.
 
+## RESCOPE (Bennett, 2026-09-27 evening): detailed core and trail corridor, high detail over breadth
+
+Bennett: "Rescope to the detailed core and trail corridor. We would rather have a smaller scope with high detail and accurate geometry than a wide world with bland geometry." And: "keep neighborhoods like Hampton-Pinckney, Haynie-Sirrine, etc." **This supersedes the 111 km² focus polygon** (the city limits, the 500 m SRT buffer, the whole of Paris Mountain SP).
+
+**Detailed core (full street detail, colliders, NPCs, traffic, real businesses, polish), about 32 km²:**
+- **Downtown:** the City Downtown Design District model extent (the convex hull of `downtown_catalog.json` positions) + 100 m.
+- **Swamp Rabbit Trail corridor:** `srt_official.geojson` ± 150 m, Travelers Rest to downtown and on to Unity Park and Cleveland Park, including the Reedy corridor through Falls Park.
+- **Parks, whole polygons + 50 m:** Falls Park, Unity Park, Cleveland Park (with the Greenville Zoo), Cancer Survivors Park, Legacy Park, McPherson Park, Trailblazer Park.
+- **Destinations:** the Furman campus (`neighborhoods_manual` "Furman"); **Travelers Rest** downtown within 800 m of the trail; **KGMU** airport grounds (plane and licence quests); **Paris Mountain**: only the ruin and fire-tower site and Lake Placid shore as small destinations reachable by fast travel (the rest of the state park becomes scenery).
+- **Neighbourhoods (whole polygons):** Hampton-Pinckney, Haynie-Sirrine, Pettigru, Earle Street, Park Avenue, West End, Village of West Greenville, Southernside, Sterling, Overbrook, Greenline-Spartanburg, and the trail-side mill villages: Poe Mill, Victor-Monaghan, Judson Mills Village, American Spinning, Woodside, Brandon. North Main, Augusta Road and Nicholtown (another ~10 km²) are **not** included whole, only the parts inside the other core pieces, unless Bennett adds them.
+
+**Scenery (everything else, out to the horizon):** real terrain, a **dense canopy of cheap far representations** (NLCD-driven impostors/cluster canopy that never pops: P4), roof-cluster silhouettes, major roads as simple ribbons for context, no NPCs, no traffic, no enterable street detail. The existing WP1 boundary cue applies at the new core edge, and the colliders-near-the-edge rule (fable-0045) applies to the new polygon.
+
+**What changes downstream:**
+- **WP1:** regenerate `focus.json` from this recipe (with an area report per component). Cold load and memory are re-measured against the isolated historical baseline; the core should cut load and draws sharply.
+- **WP0/WP4:** the citywide sweeps become **core-wide**. Every house, road and sidewalk inside the core gets clean, with zero offenders.
+- **WP2/WP3/P4:** near trees in the core are detailed; the canopy beyond is cheap but rich.
+- **WP9/fast travel/quests:** all targets inside the core.
+- **WP14/P9:** crowds and traffic density are concentrated in the core.
+- **Accurate geometry is the priority:** every building, street and park inside the core is checked against references (drone video index, Immich, aerial, OSM/County).
+
 ## Bennett's interim playtest notes (2026-09-27, build `playtest/interim-20260927` @ 34ca388)
 
 Each note is a requirement on the WP named. Acceptance is Fable's, from named evidence, as for every WP. "Ref" is where to look first: Bennett's video index `evidence/refs-video/` (drone/phone, reference only), Immich, OSM cache, BWG/SRA databases.

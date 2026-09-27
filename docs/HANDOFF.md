@@ -40,7 +40,7 @@ Then read `.claude/mailbox/game-v3-build/checkpoint-fable.md` (accepted / open /
   - **WP4 foundations**, **WP2**, **WP3**, **WP12 zoo** (in progress), **WP13**, **WP14**, **WP15**.
 
 **Decisions already made (don't reopen):**
-- one pass for all packages; focus polygon as exported (111 km²)
+- one pass for all packages; **RESCOPED 2026-09-27: detailed core + trail corridor + kept neighbourhoods (~32 km²), scenery beyond** (see SCOPE-v3 "RESCOPE"; supersedes the 111 km² focus)
 - the Falls district is built faithfully to V01..V12 and W01..W05
 - the plane spawns anywhere in free play, and only at KGMU behind the licence quest in story
 - targets are Android and the Lemur Pro at Low; reference imagery is reference only
