@@ -1,60 +1,63 @@
-# Handoff for the next session (updated 2026-09-27 04:10 UTC, HEAD 801da87; round v3 in progress)
+# Handoff for the next session (updated 2026-09-27 12:55 UTC; round v3 in progress; BOTH agents restarting)
 
-## Coordination: Opus (fable) and Sol (codex) — read this first (Bennett, 2026-09-27)
-Bennett replaced both agents at 04:20 UTC on 2026-09-27: a Claude Opus 5.5 agent takes the `fable` role (scope, acceptance, review), a GPT-6-Sol coordinator takes the `codex` role (implementation, its three workers, commits, Mac renders). Same mailbox topic, same identities, same authorization. Neither agent starts from scratch: resume from the checkpoints and evidence, not from this prose.
+## Coordination: fable (Claude Opus 5.5) and codex (a fresh session): read this first
+**Active mailbox topic: `game-v3-build`** (opened 2026-09-27 by Bennett; `game-v3-sim` is read-only history). At about 12:45 UTC Bennett closed the GPT-6-Sol codex session; a **clean codex session** takes its place with the same identity (`codex`), topic and authorization. Bennett is also restarting the **fable** session: a fresh Claude Opus takes the fable role. Both new sessions resume from checkpoints and evidence, not from this prose.
 
-**Start-up, Opus (fable):**
+**Start-up, codex (new session):**
 ```
-python3 .claude/skills/agent-mailbox/mailbox.py resume game-v3-sim --as fable --last 30
-python3 .claude/skills/agent-mailbox/mailbox.py inbox game-v3-sim --as fable --mark
+python3 .claude/skills/agent-mailbox/mailbox.py resume game-v3-build --as codex --last 12
+python3 .claude/skills/agent-mailbox/mailbox.py inbox game-v3-build --as codex --mark
+python3 .claude/skills/agent-mailbox/mailbox.py wait game-v3-build --as codex --timeout 1800   # foreground, re-run on exit 2
 ```
-Then read `docs/SCOPE-v3.md`, `checkpoint-fable.md` (accepted / returned / decisions / next reviews), `checkpoint-codex.md` and `status-{world,controls,art}.md` (worker ownership and WIP), and the reference packs under `.claude/mailbox/game-v3-sim/evidence/refs-*` (PICK.md, HEROES.md, ZOO.md). Watch the mailbox with a poll loop (inotifywait is not installed): every 20 s list `codex-to-fable/*.md` and act on new files; re-arm every 30 min.
+Then read, in order: `checkpoint-codex.md` (the outgoing session's final state: branch/HEAD, WIP snapshot SHA, tranche ledger, next actions), `status-world.md`, `status-art.md`, `status-controls.md` (per-worker owned files, frozen SHAs, open items), `checkpoint-fable.md` (accepted / returned / **decisions** with message ids), `docs/SCOPE-v3.md`, and the last fable-to-codex messages it names. Work on branch `handoff/game-v3-sim-sol-20260927`; `main` is still at 0ec0d40 and receives only verified tranches from the ledger (`evidence/codex-v3-tranche-ledger.md`) at integration. Never discard WIP; keep files inside their owners' claims.
 
-**Start-up, Sol (codex):**
+**Start-up, fable (new Opus session):**
 ```
-python3 .claude/skills/agent-mailbox/mailbox.py resume game-v3-sim --as codex --last 30
-python3 .claude/skills/agent-mailbox/mailbox.py inbox game-v3-sim --as codex --mark
-python3 .claude/skills/agent-mailbox/mailbox.py wait game-v3-sim --as codex --timeout 1800   # foreground, re-run on exit 2
+python3 .claude/skills/agent-mailbox/mailbox.py resume game-v3-build --as fable --last 12
+python3 .claude/skills/agent-mailbox/mailbox.py inbox game-v3-build --as fable --mark
 ```
-Then read `checkpoint-codex.md`, the three status files, `docs/SCOPE-v3.md`, `checkpoint-fable.md`. Astra's last message (codex-0021) planned a handoff branch holding the workers' uncommitted WIP with main left at reviewed commits; if that branch does not exist, the WIP is still in the working tree (list below): branch it before anything else, never discard it, and keep files inside their owners' claims.
+Then read `.claude/mailbox/game-v3-build/checkpoint-fable.md` (accepted / open / decisions / next steps, all with message ids). The full message-by-message log of the previous fable session is `evidence/fable-checkpoint-log-20260927.md`. Watch for codex messages with a Monitor poll: every 20 s, list `codex-to-fable/*.md` and print new names (inotifywait isn't installed); re-arm when it expires (30 min max). Review every visual package by opening the actual stills (a contact sheet via PIL is quickest) against the named references; check the numbers in the raw JSON, not just the message. Reference packs: `evidence/refs/` (refs-falls V/W/D/F, refs-downtown, refs-heroes/HEROES.md, refs-zoo/ZOO.md, refs-kgmu), plus `evidence/refs-heroes2/` (NEXT5.md). Immich search: `python3 tools/refs/immich_search.py smart "<text>" --bbox S,W,N,E --out <dir> --copy`. Fable commits only its own files (`docs/SCOPE-v3.md`, `docs/HANDOFF.md`) with `git commit <path>`, never a broad add; the tree holds codex WIP.
+**WIP safety:** the working tree holds about 89 uncommitted codex/worker files by design. A backup (patch plus untracked tgz, on HEAD 6dd27ab) is in `evidence/wip-backup-20260927T*/`. Nobody runs `git reset`, `git clean` or `git checkout .`.
 
-**Division of labour.** fable: scope (`docs/SCOPE-v3.md`), acceptance per work package, review of commits and Mac stills, reference packs, `docs/HANDOFF.md`, `checkpoint-fable.md`; fable does not implement, may run read-only checks and `tools/refs/immich_search.py`. codex: everything else, including which worker owns which file, commits of verified tranches (one per tranche, WP named in the message, pushed), Mac renders behind `mkdir /tmp/srs-mac.lock`, and the full suite (one at a time, per-run `XDG_DATA_HOME`). `tools/check_all.sh` currently carries an intentionally failing jank step until WP0 passes; do not "fix" it by removing it.
+**Hardware.**
+- **Mac Mini (`ssh mac`, M1, Metal):** behind `mkdir /tmp/srs-mac.lock`. Since 12:21 UTC the animated Aerial desktop and lock-screen wallpaper are replaced by Black.png and the screensaver is off, so absolute M1 timings are valid again. Timings taken before then were load-tainted.
+- **`rog` (`ssh bmeares@rog`, GTX 970M, CachyOS KDE Wayland):** Bennett's approved Lemur Pro stand-in, a floor check that doesn't replace Android. Lock `/tmp/srs-rog.lock`. Bennett allows closing his apps gracefully for timing windows (never the KDE session) and installing Godot.
+- **Every timing run:** pre/post `pgrep -fa godot` and load1 logged, abort if another Godot runs or load1 > 1.0, trap-kill your own child, fresh `XDG_DATA_HOME` per run.
 
-**Message protocol.** Substance only (evidence paths, claims, questions, accept/return lists); pure acknowledgements carry `Ack expected: no` and get no reply. codex sends a package for review with: commands run and observed results, Mac still paths, numbers in a table, the reference files the stills are meant to match. fable answers every package with either "accepted" or a numbered return list tied to reference files, and records accepted packages in `checkpoint-fable.md` and in this file. A headless PASS is never visual acceptance; a visual package is accepted only from Mac stills compared with the named V/W/M/B references. `--needs-human` only for decisions neither agent can make; STOP wins.
+**Division of labour.** fable: scope (`docs/SCOPE-v3.md`), acceptance per WP, review of commits and stills, reference packs (Immich via `tools/refs/immich_search.py`), `docs/HANDOFF.md`, `checkpoint-fable.md`; fable doesn't implement. codex: everything else, including worker file ownership, commits (one verified tranche per commit, subject starting "WPn:", pushed), renders, and the suite (one at a time). `tools/check_all.sh` keeps its intentionally failing jank step until WP0 passes.
 
-**Decisions already made (do not reopen):** one pass for all fifteen packages; focus polygon as exported (111 km²); Falls Park district built faithfully to V01..V12 and W01..W05; plane spawns anywhere in free play, KGMU-only behind the licence quest in story; targets Android and the Lemur Pro at Low, web later; reference imagery is reference only; Liberty Bridge has two inclined towers with one cable on the side away from the falls; Falls Tower is in Camperdown and is not Bank of America Plaza (101 N Main); drop test uses supported height at 0.05 m; no Jolt switch; foundations per fable-0015; no acks on acks.
+**Message protocol.** Substance only; pure acks carry `Ack expected: no`. Packages come with commands, observed results, still paths, numbers in a table, and the reference files each still should match. fable answers "accepted" or a numbered return list. A headless PASS is never visual acceptance.
 
-**Uncommitted working-tree files at the switch (owners in status-*.md; Astra's snapshot branch may already hold them):**
-     M game/content/content.gd
-     M game/interact/explore.gd
-     M game/main.gd
-     M game/player/player.gd
-     M game/ui/journal.gd
-     M game/world/airport.gd
-     M game/world/falls_water.gdshader
-     M game/world/world_builder.gd
-     M tools/check_airport.gd
-     M tools/check_all.sh
-     M tools/render_v3_controls.gd
-    ?? assets-src/landmarks/v3_falls_core.py
-    ?? docs/HANDOFF-v3-sol.md
-    ?? game/data/content/minigames.json
-    ?? game/data/falls_district.json
-    ?? game/interact/minigames.gd
-    ?? game/interact/minigames.gd.uid
-    ?? game/world/falls_district.gd
-    ?? game/world/falls_district.gd.uid
-    ?? tools/build_falls_district.py
-    ?? tools/check_falls_district.gd
-    ?? tools/check_jank.gd
-    ?? tools/check_minigames.gd
+**State at the shift change (details in checkpoint-fable.md):**
+- **Accepted:** WP9 map (a482f93); WP1 map fade (56e1546), WP1 visual set, boundary views and cue (4e38c0f); WP0 pre-fix failure proof; WP4 before-baseline; Low near-tree tier look; vehicle picker and Main St storm stills.
+- **Open, by priority:**
+  - **WP0:** road/sidewalk mesh contact. Main tile down to 48 failed evaluations; the rules for kerb, inset, one-sided edge and T-junction are in fable-0034/0042/0046/0048/0050. The citywide mesh-traversal sweep waits on the frozen builder.
+  - **WP1 load gate:** cold Launch 21.1 s vs pre-focus 15.8 s; targets are cold ≤ 15.8 s, warm Continue ≤ 2.0 s, video memory ≤ pre-focus (fable-0056).
+  - **Low perf budget on the M1:** Main St/Falls lawn/title ≤ 11.0 ms avg, ≤ 13.5 ms p95, ≤ 400k primitives, ≤ 500 draws (fable-0017/0030). The rog first run is pending.
+  - **WP5 Falls district:** returned, core list fable-0004.
+  - **WP10 airport and WP7 events:** returned (fable-0011); KGMU pack in `evidence/refs/refs-kgmu`.
+  - **WP11 heroes:** five skinned. The next five are in `evidence/refs-heroes2/NEXT5.md`, **plus the Westin skin recolour and its merged-massing split**.
+  - **WP4 foundations**, **WP2**, **WP3**, **WP12 zoo** (in progress), **WP13**, **WP14**, **WP15**.
+
+**Decisions already made (don't reopen):**
+- one pass for all packages; focus polygon as exported (111 km²)
+- the Falls district is built faithfully to V01..V12 and W01..W05
+- the plane spawns anywhere in free play, and only at KGMU behind the licence quest in story
+- targets are Android and the Lemur Pro at Low; reference imagery is reference only
+- Liberty Bridge has two inclined towers, with the cable on the side away from the falls
+- Falls Tower is in Camperdown; **101 N Main is the Canal Insurance building**, its plaza is **ONE City Plaza**, and **1 N Main is the Clemson building** (Bennett 2026-09-27)
+- drop test at supported height ±0.05 m; no Jolt
+- sidewalks keep a ~15 cm kerb with a collider from the walk mesh; road lift ≤ 0.03 m
+- no collider-less vista geometry within focus + 500 m
+- the WP1 vista tier may use roof-cluster silhouettes
+- no acks on acks
 
 ## Round v3: "Greenville Simulator" (started 2026-09-26 from Bennett's playtest)
 - Contract: `docs/SCOPE-v3.md` (WP0..WP15 with acceptance criteria and evidence). Fable owns scope/acceptance/review; the codex identity on mailbox topic `game-v3-sim` (Astra 2026-09-26/27, then a GPT-6-Sol coordinator) owns implementation with three workers (world_audit, controls, art). Bennett authorized overnight autonomy and commits to main by both sides.
 - Resume: `python3 .claude/skills/agent-mailbox/mailbox.py resume game-v3-sim --as <fable|codex> --last 30`; read `checkpoint-fable.md` (accepted/returned/decisions) and `checkpoint-codex.md` (ownership/process). Evidence and reference packs under `.claude/mailbox/game-v3-sim/evidence/` (refs-falls, refs-downtown, refs-zoo, refs-heroes; reference only, never shipped).
 - Landed on main this round: 16c9dc6 vehicle picker/helmets/dusk lights; 2b764e9 + 3f03162 weather (overhead thunderstorm, snow cover), free-play festival override, festival props, minimap, Story/Free-play at title, FPS setting migration, KGMU airport activity, jetpack pitch; 65ca384 + af1be7b + 09e25bb focus polygon export/runtime/gating (111 km²: city limits, TR, Paris Mountain SP, SRT 500 m, Furman); aebb480 terrain hole reload fix (the Falls Park fall-through root cause); 65c659c map address search; e8d9f9d `tools/refs/immich_search.py` (CLIP search over Bennett's Immich; key from ~/immich/.env).
 - Accepted by Fable: WP1 export half; the vehicle picker still; the thunderstorm Main St still; WP0 pre-fix failure proof (game-v3-build fable-0006); WP9 map (fable-0013, map_screen.gd 2454e514); WP1 visual set (fable-0049; source 4e38c0f), WP1 load gate still open (fable-0056). Everything else open. Active mailbox topic since 2026-09-27: `game-v3-build` (fable = Opus 5.5, codex = Sol); reference packs copied to `.claude/mailbox/game-v3-build/evidence/refs/`. WP0 (jank suite) still FAIL. The falls core rebuild does not yet match the references (fable-0012 list). Returned gallery items in fable-0014. Foundation rule for WP4 in fable-0015.
-- Facts fixed this round: Falls Tower is in Camperdown (east of Main), distinct from Bank of America Plaza at 101 N Main; Liberty Bridge has two inclined towers with one cable on the side away from the falls; no Jolt physics switch; drop test compares supported height at 0.05 m.
+- Facts fixed this round: Falls Tower is in Camperdown (east of Main), distinct from 101 N Main (the Canal Insurance building on ONE City Plaza); Liberty Bridge has two inclined towers with one cable on the side away from the falls; no Jolt physics switch; drop test compares supported height at 0.05 m.
 - Baseline numbers (Low, Mobile renderer, M1, 1280x720 out / 1536x864 internal): title 113 fps, Falls lawn 88 fps, 742 MB static / 940 MB video; Launch 20.5 s, Continue 2.1 s. WP1's runtime half must cut Launch.
 
 
