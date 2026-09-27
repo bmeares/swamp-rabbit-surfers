@@ -49,6 +49,7 @@ var _pad := Vector2i.ZERO     # heightmap pixel (0, 0) in that padded grid
 var _ctl := {}                # Vector2i region -> zlib bytes of its RF control map
 var _far := {}                # Vector2i region -> far-field MeshInstance3D
 var _holes := []              # [Transform3D, Vector2 half]: re-cut when a region streams in
+var _active_regions := {}     # regions added by this streamer; has_regionp may still see removed data
 var _stream_at := Vector2.INF
 var focus0 := Vector2.ZERO    # first streaming point (world_builder sets its stream focus)
 
@@ -583,9 +584,11 @@ func stream(p: Vector2):
 			reg.sanitize_maps()
 			reg.calc_height_range()
 			t3d.data.add_region(reg, false)
+			_active_regions[loc] = true
 			changed = true
 		elif d > radius + REGION_HYST and on:
 			t3d.data.remove_regionl(loc, false)
+			_active_regions.erase(loc)
 			_aerial_drop(loc)
 			if d < FAR_END + REGION_HYST:
 				if fm == null:
@@ -595,10 +598,11 @@ func stream(p: Vector2):
 				fm.visible = true
 			changed = true
 	if changed:
+		t3d.data.update_maps(3, true, false)  # publish newly added region maps first; this rebuilds control maps
 		for e in _holes:
 			_cut(e[0], e[1])
-		t3d.data.update_maps(3, true, false)  # TYPE_MAX: height, control, color
 		if not _holes.is_empty():
+			t3d.data.update_maps(1, true, false)  # publish the cuts after the region map rebuild
 			_collide_rebuild()
 
 func _physics_process(_dt):
@@ -669,7 +673,8 @@ func _cut(xf: Transform3D, half: Vector2):  # in loaded regions only (stream() r
 	for x in range(-half.x, half.x + 1, px):
 		for z in range(-half.y, half.y + 1, px):
 			var p := xf * Vector3(x, 0, z)
-			if t3d.data.has_regionp(p):
+			var loc := Vector2i(floori(p.x / _reg_m), floori(p.z / _reg_m))
+			if _active_regions.has(loc) and t3d.data.has_region(loc):
 				t3d.data.set_control_hole(p, true)
 
 # Season tint of layer i (multiplier on its painted texture), with the weather's snow dusting (0..1).

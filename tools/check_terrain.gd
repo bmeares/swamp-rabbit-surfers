@@ -48,6 +48,19 @@ func _initialize():
 			var mips: bool = tr.t3d.assets.get_texture(1).albedo_texture.get_image().has_mipmaps()
 			print("  textures=%d %s painted mips=%s splat base ids main st/paris mtn/reedy bank=%s (want %s)" % [names.size(), names, mips, ids, SPLAT_WANT])
 			bad += int(names.size() != 6 or ids != SPLAT_WANT or not mips)
+			# A hole registered while its region is unloaded must cut the collider when the region returns.
+			# This also exercises the former _cut() attempt to write a removed Terrain3D region.
+			tr.cam.global_position = Vector3(PROBES.paris_mountain_summit[0].x, 0, PROBES.paris_mountain_summit[0].y)
+			tr.stream(PROBES.paris_mountain_summit[0])
+			tr.hole(Transform3D.IDENTITY, Vector2(8, 8))
+			tr.cam.global_position = Vector3.ZERO
+			tr.stream(Vector2.ZERO)
+			for frame in 4: await physics_frame
+			var hole_hit: Dictionary = root.get_world_3d().direct_space_state.intersect_ray(
+				PhysicsRayQueryParameters3D.create(Vector3(0, 20, 0), Vector3(0, -20, 0)))
+			var cut: bool = tr.t3d.data.get_control_hole(Vector3.ZERO)
+			print("  streamed hole at origin: loaded=%s control_hole=%s ray=%s" % [tr.t3d.data.has_regionp(Vector3.ZERO), cut, hole_hit.get("position", null)])
+			bad += int(not tr.t3d.data.has_regionp(Vector3.ZERO) or not cut or not hole_hit.is_empty())
 		tr.free()
 	bad += _channel_and_canopy()
 	print("PASS" if bad == 0 else "FAIL")
