@@ -7,9 +7,9 @@
 # (Net sends snapshot() in world_state; clients apply_remote()). Works without Main (tools/check_weather.gd).
 extends Node
 
-const STATES := ["clear", "hazy", "fog", "overcast", "rain", "storm", "snow"]
+const STATES := ["clear", "hazy", "fog", "overcast", "rain", "storm", "thunderstorm", "snow"]
 const LABEL := {"clear": "Clear", "hazy": "Hazy afternoon", "fog": "Morning river fog", "overcast": "Overcast", "rain": "Light rain",
-	"storm": "Distant thunderstorm", "snow": "Light snow"}
+	"storm": "Distant thunderstorm", "thunderstorm": "Overhead thunderstorm", "snow": "Light snow"}
 # state -> targets: fog (env fog multiplier), overcast 0..1, rain 0..1 (particles, ambience), snow 0..1, crowd multiplier
 const TARGET := {
 	"clear": {"fog": 1.0, "overcast": 0.0, "rain": 0.0, "snow": 0.0, "crowd": 1.0, "patch": 0.0},
@@ -18,6 +18,7 @@ const TARGET := {
 	"overcast": {"fog": 1.3, "overcast": 0.7, "rain": 0.0, "snow": 0.0, "crowd": 0.85, "patch": 0.0},
 	"rain": {"fog": 1.8, "overcast": 0.85, "rain": 1.0, "snow": 0.0, "crowd": 0.4, "patch": 0.0},
 	"storm": {"fog": 1.3, "overcast": 0.5, "rain": 0.0, "snow": 0.0, "crowd": 0.8, "patch": 0.0},
+	"thunderstorm": {"fog": 1.9, "overcast": 0.98, "rain": 1.0, "snow": 0.0, "crowd": 0.2, "patch": 0.0},
 	"snow": {"fog": 1.5, "overcast": 0.6, "rain": 0.0, "snow": 1.0, "crowd": 0.6, "patch": 0.0}}
 const FOG_HOURS := Vector3(5.5, 8.5, 9.0)  # fog on, starts lifting, gone
 const PATCH_R := 150.0                     # m from the river / 300 m from Furman Lake center
@@ -30,6 +31,7 @@ var wetness := 0.0
 var fog_density := 1.0
 var overcast := 0.0
 var snow := 0.0
+var snow_cover := 0.0            # gradual light dusting on roads, roofs and foliage
 var crowd_mult := 1.0
 var wx_seed := 20260925
 var forced = null          # state name, or null for the daily plan
@@ -47,6 +49,7 @@ var _lake := Vector2.INF
 var _plan_day := -99999
 var _plan := []
 var rain_fx: GPUParticles3D
+var storm_fx: GPUParticles3D
 var snow_fx: GPUParticles3D
 var rig := Node3D.new()
 var flash := DirectionalLight3D.new()
@@ -61,6 +64,7 @@ func _ready():
 	rig.name = "WeatherRig"
 	add_child(rig)
 	rain_fx = _fx(1400, 1.1, Vector3(0, -18, 0), Vector2(0.007, 0.5), Color(0.78, 0.82, 0.9, 0.3), 16.0, 10.0)
+	storm_fx = _fx(2600, 0.85, Vector3(0, -25, 0), Vector2(0.012, 0.75), Color(0.78, 0.85, 0.94, 0.48), 20.0, 13.0)
 	snow_fx = _fx(1400, 7.0, Vector3(0, -1.4, 0), Vector2(0.028, 0.065), Color(0.95, 0.97, 1.0, 0.85), 12.0, 8.0)
 	flash.light_energy = 0.0
 	flash.light_color = Color(0.8, 0.85, 1.0)
@@ -163,14 +167,19 @@ func planned(h: float) -> String:
 		if h >= e[0]: s = e[1]
 	return s
 
-func force(s, instant := true):  # a state name, or null to go back to the plan
+func force(s, instant := true) -> bool:  # a state name, or null to go back to the plan
+	if remote or not multiplayer.is_server() or (s != null and s not in STATES):
+		return false
 	forced = s
 	if s != null:
 		_retarget(s)
 		if instant:
 			cur = TARGET[s].duplicate()
-			wetness = 1.0 if s == "rain" else 0.0
+			wetness = 1.0 if s in ["rain", "thunderstorm"] else 0.0
+			if s == "snow": snow_cover = maxf(snow_cover, 0.15)
+			elif s == "clear": snow_cover = 0.0
 			_derive()
+	return true
 
 func _retarget(s: String):
 	if s != state:
@@ -213,12 +222,15 @@ func _process(dt: float):
 			wetness = minf(1.0, wetness + dt * cur.rain / 90.0)
 		else:
 			wetness = maxf(0.0, wetness - dt / DRY_S)
+		snow_cover = move_toward(snow_cover, 0.65 if cur.snow > 0.02 else 0.0, dt / (180.0 if cur.snow > 0.02 else 240.0))
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam:
 		rig.global_position = cam.global_position
 	_derive()
 	rain_fx.emitting = cur.rain > 0.02
 	rain_fx.amount_ratio = clampf(cur.rain, 0.0, 1.0)
+	storm_fx.emitting = state == "thunderstorm" and cur.rain > 0.02
+	storm_fx.amount_ratio = clampf(cur.rain, 0.0, 1.0)
 	snow_fx.emitting = cur.snow > 0.02
 	snow_fx.amount_ratio = clampf(cur.snow, 0.0, 1.0)
 	var audio := get_node_or_null("/root/Audio")
@@ -230,7 +242,7 @@ func _process(dt: float):
 func _derive():
 	fog_density = float(cur.fog) + PATCH_GAIN * fog_at(Vector2(rig.global_position.x, rig.global_position.z))
 	overcast = cur.overcast
-	snow = cur.snow
+	snow = snow_cover
 	crowd_mult = cur.crowd
 	_publish()
 
@@ -244,23 +256,26 @@ func _storm(dt: float, h: float):
 	if _flash_left > 0.0:
 		_flash_left -= dt
 		flash.visible = _flash_left > 0.0
-	if state != "storm" or h < 17.0:
+	var overhead := state == "thunderstorm"
+	if not overhead and (state != "storm" or h < 17.0):
 		return
 	_flash_t -= dt
 	if _flash_t <= 0.0:
-		_flash_t = randf_range(8.0, 20.0)
+		_flash_t = randf_range(4.0, 9.0) if overhead else randf_range(8.0, 20.0)
 		flashes += 1
-		flash.rotation = Vector3(deg_to_rad(-4.0), randf() * TAU, 0)  # low on the horizon: a glow, never a strike
-		flash.light_energy = randf_range(0.2, 0.5)
+		flash.rotation = Vector3(deg_to_rad(-70.0 if overhead else -4.0), randf() * TAU, 0)
+		flash.light_energy = randf_range(2.0, 3.5) if overhead else randf_range(0.2, 0.5)
 		flash.visible = true
-		_flash_left = 0.12
-		get_tree().create_timer(randf_range(3.0, 8.0)).timeout.connect(_thunder)
+		_flash_left = 0.18 if overhead else 0.12
+		get_tree().create_timer(randf_range(0.5, 2.0) if overhead else randf_range(3.0, 8.0)).timeout.connect(_thunder.bind(overhead))
 
-func _thunder():
+func _thunder(overhead := false):
+	if state != ("thunderstorm" if overhead else "storm"):
+		return
 	thunders += 1
 	var audio := get_node_or_null("/root/Audio")
-	if audio:  # thunder_distant_1..3 variants (audio.gd VARIANTS)
-		audio.play_event("thunder_distant", null, randf_range(-6.0, 0.0), randf_range(0.8, 1.0))
+	if audio:  # the same recorded thunder, louder and sooner when directly overhead
+		audio.play_event("thunder_distant", null, randf_range(1.0, 4.0) if overhead else randf_range(-6.0, 0.0), randf_range(0.9, 1.05) if overhead else randf_range(0.8, 1.0))
 
 # --- forecast, UI ----------------------------------------------------------------------------------------
 
@@ -305,7 +320,7 @@ func _attach():  # a weather line on the map (M) and the pause screen
 # --- co-op -----------------------------------------------------------------------------------------------
 
 func snapshot() -> Dictionary:
-	return {"state": state, "cur": cur, "wet": wetness, "wx_seed": wx_seed, "forced": forced}
+	return {"state": state, "cur": cur, "wet": wetness, "snow_cover": snow_cover, "wx_seed": wx_seed, "forced": forced}
 
 func apply_remote(s: Dictionary):
 	remote = true
@@ -315,4 +330,5 @@ func apply_remote(s: Dictionary):
 	for k in s.cur:  # ponytail: 1 Hz snapshots; the host already eased them
 		cur[k] = float(s.cur[k])
 	wetness = float(s.wet)
+	snow_cover = float(s.get("snow_cover", s.cur.get("snow", 0.0) * 0.65))
 	_derive()

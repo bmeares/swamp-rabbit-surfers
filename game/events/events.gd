@@ -9,6 +9,7 @@ extends Node
 
 const CAL := "user://calendar.json"
 const SHARED := "user://events_shared.json"
+const OVERRIDE := "user://event_override.json"
 const MAIN_ST := ["North Main Street", "South Main Street"]
 const USE_R := 3.5
 const FESTIVALS := ["artisphere", "jazz_fest", "fall_for_greenville", "christmas_parade"]  # Audio.music.festival
@@ -37,6 +38,7 @@ var defs := {}                      # id -> events.json def merged with events_c
 var order := []
 var active: Array = []
 var forced = null                   # client: the host's active ids (Net), else null
+var festival_override := ""        # host's saved free-play event; empty = live calendar
 var banner := ""
 var hour := 12.0                    # standalone clock (no Main / env)
 var day := 0
@@ -101,6 +103,9 @@ func _ready():
 		if f: f.store_string(JSON.stringify(epoch))
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SHARED)) if FileAccess.file_exists(SHARED) else null
 	shared = s if s is Dictionary else {}
+	var choice = JSON.parse_string(FileAccess.get_file_as_string(OVERRIDE)) if FileAccess.file_exists(OVERRIDE) else null
+	if choice is Dictionary and String(choice.get("id", "")) in defs:
+		festival_override = String(choice.id)
 	ui.layer = 4
 	add_child(ui)
 	hud.position = Vector2(18, 134)  # the top-left column under ui/hud.gd's card, in its pill (hidden while empty)
@@ -201,8 +206,37 @@ func match_when(w: Dictionary, d: int, h: float) -> bool:
 func is_active(id: String) -> bool:
 	return id in active
 
+func event_options() -> Array:
+	return order.map(func(id): return {"id": id, "name": defs[id].content.get("display_name", id.replace("_", " ").capitalize()), "selected": id == festival_override})
+
+# The pause menu calls this on either peer. The host validates and broadcasts through Net's world_state.
+func set_festival_override(id: String) -> bool:
+	if id != "" and not defs.has(id):
+		return false
+	var m := main()
+	if id != "" and m and m.has_method("free_play") and not m.free_play():
+		return false
+	if not multiplayer.is_server():
+		request_festival_override.rpc_id(1, id)
+		return true
+	festival_override = id
+	var f := FileAccess.open(OVERRIDE, FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify({"id": id}))
+	refresh()
+	return true
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_festival_override(id: String):
+	if multiplayer.is_server():
+		set_festival_override(id)
+
 func active_now() -> Array:
-	return forced if forced is Array else order.filter(func(id): return match_when(defs[id].when, now_day(), now_hour()))
+	if forced is Array:
+		return forced
+	var m := main()
+	if festival_override != "" and (m == null or not m.has_method("free_play") or m.free_play()):
+		return [festival_override]
+	return order.filter(func(id): return match_when(defs[id].when, now_day(), now_hour()))
 
 # --- activation, props ---------------------------------------------------------------------------
 
@@ -212,7 +246,11 @@ func refresh():
 		return
 	for id in active.filter(func(x): return x not in now):
 		for n in props.get(id, []):
+			_fw_t.erase(n.get_instance_id())
 			n.queue_free()
+		for burst in root3d.get_children():
+			if burst.get_meta("event_owner", "") == id:
+				burst.queue_free()
 		props.erase(id)
 		ended.emit(id)
 	var fresh: Array = now.filter(func(x): return x not in active)
@@ -561,7 +599,7 @@ func _process(dt: float):
 			n.visible = on
 			if n.get_meta("kind") == "fireworks" and on and _clock >= _fw_t.get(n.get_instance_id(), 0.0):
 				_fw_t[n.get_instance_id()] = _clock + randf_range(0.8, 2.2)
-				_burst(n.global_position + Vector3(randf_range(-40, 40), randf_range(-15, 25), randf_range(-40, 40)))
+				_burst(n.global_position + Vector3(randf_range(-40, 40), randf_range(-15, 25), randf_range(-40, 40)), id)
 	if big.visible and _clock > _big_until:
 		big.visible = false
 	_rider(dt)
@@ -570,7 +608,7 @@ func _process(dt: float):
 		overlay.painter = _paint_map
 		m.map.add_child(overlay)
 
-func _burst(at: Vector3):
+func _burst(at: Vector3, owner := ""):
 	fireworks += 1
 	var p := GPUParticles3D.new()
 	p.name = "burst"
@@ -609,6 +647,7 @@ func _burst(at: Vector3):
 	s.material = mat
 	p.draw_pass_1 = s
 	p.add_to_group("fireworks")
+	p.set_meta("event_owner", owner)
 	root3d.add_child(p)
 	p.global_position = at
 	p.emitting = true

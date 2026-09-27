@@ -31,7 +31,10 @@ func _initialize():
 	var audio := root.get_node_or_null("Audio")
 	ok("rain", wx.wetness > 0.99 and absf(wx.fog_density - 1.8) < 0.01 and wx.overcast > 0.8 and wx.rain_fx.emitting and (audio == null or audio.rain > 0.99), "wet %.2f fog %.2f overcast %.2f particles %s Audio.rain %s globals wet=%s" % [wx.wetness, wx.fog_density, wx.overcast, wx.rain_fx.emitting, audio.rain if audio else "-", g.call("weather_wetness")])
 	wx.force("snow"); await process_frame
-	ok("snow", wx.snow > 0.99 and wx.snow_fx.emitting and not wx.rain_fx.emitting, "snow tint %.2f, gentle particles %s" % [wx.snow, wx.snow_fx.emitting])
+	var initial_cover: float = wx.snow
+	wx._process(90.0)
+	ok("snow", initial_cover >= 0.15 and wx.snow > initial_cover and wx.snow <= 0.65 and wx.snow_fx.emitting and not wx.rain_fx.emitting,
+		"light dusting %.2f -> %.2f after 90 s, gentle particles %s" % [initial_cover, wx.snow, wx.snow_fx.emitting])
 	# fog: places and hours
 	wx.force("fog")
 	var river := Vector2(21, 116)      # reedy_river_falls
@@ -77,13 +80,30 @@ func _initialize():
 	ok("storm", wx.flashes == 1 and wx.flash.visible and wx.flash.rotation.x > deg_to_rad(-10), "flash low on the horizon (%.0f deg), thunder in 3..8 s" % rad_to_deg(wx.flash.rotation.x))
 	await create_timer(8.5).timeout
 	ok("thunder", wx.thunders == 1, "thunder rumbles=%d (sound: %s)" % [wx.thunders, audio.played.filter(func(x): return x.begins_with("thunder")) if audio else "-"])
+	# The pause-menu storm is a separate overhead state: dense rain, immediate wet roads, nearby flashes at any hour.
+	wx.hour = 12.0
+	wx.force("thunderstorm")
+	await process_frame
+	await process_frame
+	wx._flash_t = 0.0
+	wx._storm(0.1, 12.0)
+	var overhead: bool = wx.storm_fx.emitting and wx.wetness > 0.99 and wx.flash.visible and wx.flash.light_energy > 1.5 and wx.flash.rotation.x < deg_to_rad(-50)
+	await create_timer(2.5).timeout
+	ok("overhead", overhead and wx.thunders == 2, "dense rain=%s wet %.2f flash %.1f at %.0f deg thunder=%d" % [wx.storm_fx.emitting, wx.wetness, wx.flash.light_energy, rad_to_deg(wx.flash.rotation.x), wx.thunders])
+	var snap: Dictionary = wx.snapshot()
+	ok("snapshot", snap.state == "thunderstorm" and snap.has("snow_cover") and snap.forced == "thunderstorm", "host snapshot state=%s snow_cover=%.2f" % [snap.state, snap.snow_cover])
+	wx.remote = true
+	var denied: bool = not wx.force("clear") and wx.state == "thunderstorm"
+	wx.remote = false
+	ok("host_only", denied, "remote client cannot change forced weather")
 	# co-op: a client applies the host's snapshot from Net.world_state
-	var host_snap: Dictionary = wx.snapshot()
+	var host_snap: Dictionary = snap
 	wx.force("clear")
-	net.world_state({"hour": 20.0, "day": 0, "season": "summer", "frozen": false, "epoch": ev.epoch, "active": [], "banner": "", "weather": "storm",
+	net.world_state({"hour": 20.0, "day": 0, "season": "summer", "frozen": false, "epoch": ev.epoch, "active": [], "banner": "", "weather": "thunderstorm",
 		"seed": 1, "names": {}, "shared": {}, "wx": host_snap})
 	await process_frame
-	ok("client", wx.remote and wx.state == "storm" and absf(wx.overcast - 0.5) < 0.01, "client state %s overcast %.2f (host sent storm)" % [wx.state, wx.overcast])
+	ok("client", wx.remote and wx.state == "thunderstorm" and absf(wx.overcast - 0.98) < 0.01 and wx.wetness > 0.99,
+		"client state %s overcast %.2f wet %.2f (host sent overhead storm)" % [wx.state, wx.overcast, wx.wetness])
 	wx.remote = false
 	wx.forced = null
 	wx.hour = 10.0

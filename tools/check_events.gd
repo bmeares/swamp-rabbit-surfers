@@ -68,5 +68,34 @@ func _initialize():
 		if (r[3] in ev.active) != r[4]: print("   rule miss: %s %s -> %s" % [ev.date_text(), r[3], ev.active])
 	ok("rules", hits == rules.size(), "%d/%d (market May Sat / not March, Artisphere 2nd-weekend Sun, parade 1st Sun Dec 18:30, New Year 00:12 Jan 1, rink Jan / not Feb, Jazz Fest)" % [hits, rules.size()])
 	ok("season", ev.season_for(10) == "fall" and ev.season_for(12) == "winter" and ev.season_for(7) == "summer" and ev.season_for(4) == "spring", "month -> season")
+	# Free-play Events panel: every existing calendar event is selectable, with the normal world lifecycle.
+	await at(3, nth(year_for(3), 3, 3, 2), 12.0)
+	var options: Array = ev.event_options()
+	var starts := []
+	var ends := []
+	ev.started.connect(func(id): starts.append(id))
+	ev.ended.connect(func(id): ends.append(id))
+	var override_ok: bool = ev.set_festival_override("fall_for_greenville")
+	var first: bool = ev.active == ["fall_for_greenville"] and ev.props.get("fall_for_greenville", []).size() > 150 and ev.closed.size() > 0
+	var first_props: Array = ev.props.get("fall_for_greenville", []).duplicate()
+	ev.set_festival_override("artisphere")
+	await process_frame
+	var switched: bool = ev.active == ["artisphere"] and not ev.props.has("fall_for_greenville") and first_props.all(func(n): return not is_instance_valid(n))
+	ok("override", override_ok and options.size() == ev.defs.size() and first and switched and "fall_for_greenville" in starts and "fall_for_greenville" in ends,
+		"%d choices; Fall for Greenville -> Artisphere; prior props cleaned=%s road closures=%d" % [options.size(), switched, ev.closed.size()])
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(ev.OVERRIDE))
+	var replay: Node = load("res://events/events.gd").new()
+	replay.name = "EventsReload"
+	root.add_child(replay)
+	await process_frame
+	var reloaded: bool = replay.festival_override == "artisphere"
+	replay.queue_free()
+	await process_frame
+	ok("persist", saved is Dictionary and saved.get("id", "") == "artisphere" and reloaded, "saved override %s; new autoload reads it=%s" % [saved, reloaded])
+	var rejected: bool = not ev.set_festival_override("not_an_event") and ev.active == ["artisphere"]
+	ev.set_festival_override("")
+	await process_frame
+	ok("auto", rejected and ev.festival_override == "" and ev.active.is_empty() and ev.closed.is_empty() and ev.props.is_empty() and "artisphere" in ends,
+		"invalid id rejected=%s; Auto restored March calendar active=%s props=%d" % [rejected, ev.active, ev.props.size()])
 	print("EVENTS %s" % ("PASS" if bad == 0 else "FAIL (%d)" % bad))
 	quit(bad)
