@@ -230,26 +230,33 @@ Suite ALL PASS; perf gate on the M1 at High and Low; Fable's still review of eve
 the art direction; `bash tools/build_release.sh all` from the worktree with a correct pack report;
 HANDOFF.md and the checkpoints updated.
 
-## RESCOPE (Bennett, 2026-09-27 evening): detailed core and trail corridor, high detail over breadth
+## RESCOPE (Bennett, 2026-09-27 evening): quality tiers. The whole city stays navigable; the high-value areas are meticulous
 
-Bennett: "Rescope to the detailed core and trail corridor. We would rather have a smaller scope with high detail and accurate geometry than a wide world with bland geometry." And: "keep neighborhoods like Hampton-Pinckney, Haynie-Sirrine, etc." **This supersedes the 111 km² focus polygon** (the city limits, the 500 m SRT buffer, the whole of Paris Mountain SP).
+Bennett, in order:
+1. "rescope to the detailed core and trail corridor. We would rather have a smaller scope with high detail and accurate geometry than a wide world with bland geometry."
+2. "keep neighborhoods like Hampton Pinckney, Haynie-Sirrine, etc."
+3. **Refinement, which governs:** "We want the player to be able to ride down neighborhood streets and main roads, but the high-value areas (Falls Park, Downtown, Unity Park, Cleveland Park) need to stay high quality and meticulously crafted. The rest of the city can stay navigable but encourage the player by design to go to the good areas (they are free to explore their home address, for example, but the main areas are the real value of the game)."
 
-**Detailed core (full street detail, colliders, NPCs, traffic, real businesses, polish), about 32 km²:**
-- **Downtown:** the City Downtown Design District model extent (the convex hull of `downtown_catalog.json` positions) + 100 m.
-- **Swamp Rabbit Trail corridor:** `srt_official.geojson` ± 150 m, Travelers Rest to downtown and on to Unity Park and Cleveland Park, including the Reedy corridor through Falls Park.
-- **Parks, whole polygons + 50 m:** Falls Park, Unity Park, Cleveland Park (with the Greenville Zoo), Cancer Survivors Park, Legacy Park, McPherson Park, Trailblazer Park.
-- **Destinations:** the Furman campus (`neighborhoods_manual` "Furman"); **Travelers Rest** downtown within 800 m of the trail; **KGMU** airport grounds (plane and licence quests); **Paris Mountain**: only the ruin and fire-tower site and Lake Placid shore as small destinations reachable by fast travel (the rest of the state park becomes scenery).
-- **Neighbourhoods (whole polygons):** Hampton-Pinckney, Haynie-Sirrine, Pettigru, Earle Street, Park Avenue, West End, Village of West Greenville, Southernside, Sterling, Overbrook, Greenline-Spartanburg, and the trail-side mill villages: Poe Mill, Victor-Monaghan, Judson Mills Village, American Spinning, Woodside, Brandon. North Main, Augusta Road and Nicholtown (another ~10 km²) are **not** included whole, only the parts inside the other core pieces, unless Bennett adds them.
+So the **navigable extent stays the existing focus polygon** (city limits, the SRT corridor to TR, Furman, the Paris Mountain pieces; ~111 km²). **Quality and cost are tiered inside it:**
 
-**Scenery (everything else, out to the horizon):** real terrain, a **dense canopy of cheap far representations** (NLCD-driven impostors/cluster canopy that never pops: P4), roof-cluster silhouettes, major roads as simple ribbons for context, no NPCs, no traffic, no enterable street detail. The existing WP1 boundary cue applies at the new core edge, and the colliders-near-the-edge rule (fable-0045) applies to the new polygon.
+| Tier | Where | Standard |
+|---|---|---|
+| **T1 hero: meticulous** | **Falls Park** (the whole district per WP5), **Downtown** (DDD model extent + 100 m: Main St, Court Square, Camperdown, the heroes), **Unity Park**, **Cleveland Park** with the **Greenville Zoo** | Every building, path, plant, sign and prop checked against references (drone video index, Immich, aerial, OSM/County). Hero façades, real businesses, full crowds and traffic, festivals, dense near canopy. Zero WP0 offenders. This is where the art and time budget goes. |
+| **T2 good** | the **Swamp Rabbit Trail** ± 150 m (TR ↔ downtown ↔ Unity/Cleveland, the Reedy corridor), the **kept neighbourhoods** (Hampton-Pinckney, Haynie-Sirrine, Pettigru, Earle Street, Park Avenue, West End, Village of West Greenville, Southernside, Sterling, Overbrook, Greenline-Spartanburg, and the trail-side mill villages Poe Mill, Victor-Monaghan, Judson, American Spinning, Woodside, Brandon), **Furman**, **TR downtown**, **KGMU**, the other named parks | Correct geometry and each neighbourhood's own character (house styles by era and zoning, street trees, porches), real business signs, moderate NPCs and traffic. Zero WP0 offenders. |
+| **T3 navigable** | every other street and main road in the focus polygon (e.g. North Main, Augusta Road, Nicholtown, suburbs, the player's own address) | **Rideable and correct, but cheap:** the true road network with clean surfaces, kerbs and colliders (no fall-through, no stuck, no buildings in streets), County footprints as low-cost merged house massing per tile (correct footprint and height cap, simple residential style, no per-house kit detail), cheap street trees and canopy impostors, sparse ambient traffic and NPCs. Zero WP0 *physical* offenders (fall-through, stuck, blocking); the visual bar is "believable and calm", not hero. |
+| **Scenery** | outside the focus polygon | Terrain, a rich cheap canopy to the horizon that never pops (P4), silhouettes. Not enterable (the WP1 boundary cue). |
 
-**What changes downstream:**
-- **WP1:** regenerate `focus.json` from this recipe (with an area report per component). Cold load and memory are re-measured against the isolated historical baseline; the core should cut load and draws sharply.
-- **WP0/WP4:** the citywide sweeps become **core-wide**. Every house, road and sidewalk inside the core gets clean, with zero offenders.
-- **WP2/WP3/P4:** near trees in the core are detailed; the canopy beyond is cheap but rich.
-- **WP9/fast travel/quests:** all targets inside the core.
-- **WP14/P9:** crowds and traffic density are concentrated in the core.
-- **Accurate geometry is the priority:** every building, street and park inside the core is checked against references (drone video index, Immich, aerial, OSM/County).
+**Encourage by design:**
+- T1 and T2 hold the quests, events, festivals, collectibles, minigames, photo spots, hammock spots, rides and fast-travel hubs.
+- The map and minimap highlight them.
+- The SRT and the trolley lead there.
+- T3 has ambient life only.
+- The home-address search keeps working anywhere in the focus polygon.
+
+**Budget consequences:** cost is set by tier, not by distance alone.
+- T3 tiles build fast and draw little (merged meshes, instancing, no per-house kits), so load and perf targets must be met with T1 at full richness.
+- WP0/WP4 sweeps cover the whole focus polygon for physical correctness. The visual review weight goes to T1, then T2.
+- WP14 crowds and traffic: dense in T1, moderate in T2, sparse in T3.
 
 ## Bennett's interim playtest notes (2026-09-27, build `playtest/interim-20260927` @ 34ca388)
 
