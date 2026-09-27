@@ -101,6 +101,7 @@ var _search_other := []
 var _search_loaded := false
 var _lines := []               # [PackedVector2Array world, kind]
 var _polys := []               # [PackedVector2Array world, kind]
+var _focus_outlines := []      # shared focus polygon, shown softly on the wide paper map
 var _ready_data := false
 var _fonts := {}
 var _drag := {}                # mouse drag state
@@ -797,7 +798,7 @@ func _prepare():
 			_polys.append([pts, "park"])
 	for p in w.get("water", []):
 		var pts := PackedVector2Array(p.map(func(q): return Vector2(q[0], q[1])))
-		if pts.size() >= 3 and not Geometry2D.triangulate_polygon(pts).is_empty():
+		if pts.size() >= 3 and FOCUS.contains(pts[pts.size() / 2]) and not Geometry2D.triangulate_polygon(pts).is_empty():
 			_polys.append([pts, "water"])
 	for p in w.get("aprons", []):
 		var pts := PackedVector2Array(p.map(func(q): return Vector2(q[0], q[1])))
@@ -813,11 +814,20 @@ func _prepare():
 	for l in w.get("runways", []):
 		_lines.append([PackedVector2Array(l.pts.map(func(q): return Vector2(q[0], q[1]))), "runway"])
 	for l in w.get("river", []):
-		if l.size() >= 2:
+		if l.size() >= 2 and FOCUS.contains(Vector2(l[l.size() / 2][0], l[l.size() / 2][1])):
 			_lines.append([PackedVector2Array(l.map(func(q): return Vector2(q[0], q[1]))), "river"])
 	for l in w.get("trail", []):
 		if l.size() >= 2:
 			_lines.append([PackedVector2Array(l.map(func(q): return Vector2(q[0], q[1]))), "trail"])
+	if FileAccess.file_exists("res://data/focus.json"):
+		var focus_data = JSON.parse_string(FileAccess.get_file_as_string("res://data/focus.json"))
+		if focus_data is Dictionary:
+			for shape in focus_data.get("polygons", []):
+				for ring in [shape.outer] + shape.get("holes", []):
+					var outline := PackedVector2Array(ring.map(func(q): return Vector2(q[0], q[1])))
+					if outline.size() >= 3:
+						outline.append(outline[0])
+						_focus_outlines.append(outline)
 	for entry in _lines + _polys:
 		var bounds := Rect2(entry[0][0], Vector2.ZERO)
 		for point in entry[0]: bounds = bounds.expand(point)
@@ -832,6 +842,8 @@ uniform vec2 texel;          // 1 / texture size
 uniform float step_m = 40.0; // metres per texel
 uniform vec4 lo : source_color;
 uniform vec4 hi : source_color;
+uniform vec4 outside : source_color;
+uniform sampler2D focus_mask : filter_linear, repeat_disable;
 void fragment() {
 	float h = texture(TEXTURE, UV).r;
 	float hx = (texture(TEXTURE, UV + vec2(texel.x, 0.0)).r - texture(TEXTURE, UV - vec2(texel.x, 0.0)).r) / (2.0 * step_m);
@@ -844,7 +856,8 @@ void fragment() {
 	float line = 1.0 - clamp(abs(fract(c - 0.5) - 0.5) / max(fwidth(c), 1e-4), 0.0, 1.0);
 	float major = 1.0 - clamp(abs(fract(c / 4.0 - 0.5) - 0.5) / max(fwidth(c / 4.0), 1e-4), 0.0, 1.0);
 	col = mix(col, col * vec3(0.84, 0.8, 0.74), max(line * 0.35, major * 0.55));
-	COLOR = vec4(col, 1.0);
+	float feather = texture(focus_mask, UV).r;
+	COLOR = vec4(mix(outside.rgb, col, feather), 1.0);
 }
 """
 
@@ -870,6 +883,8 @@ func _make_relief():
 	m.set_shader_parameter("step_m", t.px * stride)
 	m.set_shader_parameter("lo", PAPER_LO)
 	m.set_shader_parameter("hi", PAPER_HI)
+	m.set_shader_parameter("outside", PAPER_OUT)
+	m.set_shader_parameter("focus_mask", load("res://data/map_focus_mask.png"))
 	relief.material = m
 	relief.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
@@ -982,6 +997,8 @@ func _draw_base():
 	var tw := 3.2 if b == 0 else (4.0 if b == 1 else 5.0)
 	_draw_line_batch(groups.get("trail", []), k, Color(TRAIL_CASE, 0.75), tw + 2.6, true)
 	_draw_line_batch(groups.get("trail", []), k, TRAIL, tw, true)
+	if b == 0:
+		_draw_line_batch(_focus_outlines, k, Color(TRAIL_CASE, 0.38), 1.9, true)
 
 # --- labels ----------------------------------------------------------------------------------------------
 
