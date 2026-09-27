@@ -3,6 +3,8 @@
 Run: python3 tools/osm/osm_to_world.py            (v2 default: --scale-1to1, full bounds, buildings everywhere)
      python3 tools/osm/osm_to_world.py --v1       (v1 corridor compression, hub buildings only)"""
 import argparse, json, math, os, sys, urllib.parse, urllib.request
+import focus
+import search_index
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "cache", "overpass.json")
@@ -462,12 +464,12 @@ CONTENT = [("npc", "npcs"), ("npc", "dialogue"), ("activities", "quests"), ("act
            ("events", "events"), ("events", "events_content"), ("activities", "lore"), ("npc", "rides")]
 
 
-def places(world):
+def places(world, focus_geom=None):
     """res:// can't reach ../data, and the TM projection lives here: copy docs/CONTENT.md data into
     game/data/content/ and write game/data/places.json with Godot x/z for everything that has lat/lon:
     restaurants, hammock spots, BCycle stations, ambient OSM restaurants, and one Greenlink bus route per
     route_id (longest shape, merged) with the arc length of every stop within 20 m of it."""
-    from shapely import LineString, Point, line_merge, MultiLineString
+    from shapely import LineString, Point, Polygon, line_merge, MultiLineString
     root = os.path.join(HERE, "..", "..", "data")
     dst = os.path.join(os.path.dirname(OUT), "content")
     os.makedirs(dst, exist_ok=True)
@@ -479,18 +481,21 @@ def places(world):
     def xz(lat, lon):
         return project(lat, lon)
 
+    def within(p):
+        return focus_geom is None or focus_geom.covers(Point(p))
+
     def feats(name):
         f = os.path.join(GEO, name + ".geojson")
         return json.load(open(f))["features"] if os.path.exists(f) else []
-    out = {"restaurants": {r["id"]: xz(r["lat"], r["lon"]) for r in data["restaurants"]["restaurants"]},
-           "hammock_spots": {h["id"]: xz(h["lat"], h["lon"]) for h in data["hammock_spots"]["hammock_spots"]},
-           "bcycle": [{"name": f["properties"]["name"], "xz": xz(f["geometry"]["coordinates"][1], f["geometry"]["coordinates"][0])} for f in feats("bcycle_stations")],
-           "ambient_food": [{"name": f["properties"]["name"], "xz": xz(f["properties"]["lat"], f["properties"]["lon"])} for f in feats("restaurants")],
+    out = {"restaurants": {r["id"]: xz(r["lat"], r["lon"]) for r in data["restaurants"]["restaurants"] if within(xz(r["lat"], r["lon"]))},
+           "hammock_spots": {h["id"]: xz(h["lat"], h["lon"]) for h in data["hammock_spots"]["hammock_spots"] if within(xz(h["lat"], h["lon"]))},
+           "bcycle": [{"name": f["properties"]["name"], "xz": xz(f["geometry"]["coordinates"][1], f["geometry"]["coordinates"][0])} for f in feats("bcycle_stations") if within(xz(f["geometry"]["coordinates"][1], f["geometry"]["coordinates"][0]))],
+           "ambient_food": [{"name": f["properties"]["name"], "xz": xz(f["properties"]["lat"], f["properties"]["lon"])} for f in feats("restaurants") if within(xz(f["properties"]["lat"], f["properties"]["lon"]))],
            "routes": []}
     # approx restaurants: snap to the nearest building centroid within 60 m (docs/CONTENT.md)
     cents = [(sum(q[0] for q in b["pts"]) / len(b["pts"]), sum(q[1] for q in b["pts"]) / len(b["pts"])) for b in world["buildings"]]
     for r in data["restaurants"]["restaurants"]:
-        if r.get("approx"):
+        if r.get("approx") and r["id"] in out["restaurants"] and cents:
             p = out["restaurants"][r["id"]]
             c = min(cents, key=lambda c: (c[0] - p[0]) ** 2 + (c[1] - p[1]) ** 2)
             if math.dist(c, p) < 60:
@@ -517,6 +522,34 @@ def places(world):
                          for c in ([f["geometry"]["coordinates"]] if f["geometry"]["type"] == "LineString" else f["geometry"]["coordinates"])]
     out.update(neighborhoods(world, data["profiles"]))
     out["parks"] = parks(data["parks"])
+    if focus_geom is not None:
+        # Clip visible outlines as well as their labels. Keep profile indices
+        # stable: buildings and roads refer to the original polygon slots.
+        def clipped_rings(rings):
+            pieces = []
+            for ring in rings:
+                g = Polygon(ring).buffer(0).intersection(focus_geom)
+                polys = [g] if g.geom_type == "Polygon" else list(getattr(g, "geoms", []))
+                pieces.extend([[list(q) for q in list(poly.exterior.coords)[:-1]] for poly in polys
+                               if poly.geom_type == "Polygon" and poly.area > 1])
+            return pieces
+        for key in ("neighborhoods", "parks"):
+            for entry in out[key]:
+                entry["rings"] = clipped_rings(entry["rings"])
+                if entry["rings"] and not within(entry["c"]):
+                    c = Polygon(max(entry["rings"], key=lambda r: Polygon(r).area)).representative_point()
+                    entry["c"] = [round(c.x, 1), round(c.y, 1)]
+            kept = [entry for entry in out[key] if entry["rings"]]
+            if key == "neighborhoods":
+                remap = {i: kept.index(entry) for i, entry in enumerate(out[key]) if entry["rings"]}
+                for item in world["buildings"] + world["roads"]:
+                    item["nb"] = remap.get(item.get("nb", -1), -1)
+            out[key] = kept
+        out["plats"] = [p for p in out["plats"] if within(p["c"])]
+        # The source copy is only for spawned authored restaurants. Keep source
+        # JSON under data/ untouched; quest gating owns dangling references.
+        data["restaurants"]["restaurants"] = [r for r in data["restaurants"]["restaurants"] if r["id"] in out["restaurants"]]
+        json.dump(data["restaurants"], open(os.path.join(dst, "restaurants.json"), "w"), separators=(",", ":"))
     park_entries(out["parks"], world)
     # trail counters: removed from the game everywhere (Bennett, world-content round); data/geo keeps the export
     json.dump(out, open(os.path.join(os.path.dirname(OUT), "places.json"), "w"), separators=(",", ":"))
@@ -1782,6 +1815,11 @@ def trees_inventory():
     table, alive = tree_species_map()
     forms = ["broadleaf large", "ornamental", "broadleaf evergreen", "conifer"]
     recs = []
+    from shapely.geometry import Polygon, MultiPolygon, Point
+    mask_data = json.load(open(os.path.join(os.path.dirname(OUT), "focus.json")))
+    mask = MultiPolygon([Polygon(p["outer"], p["holes"]) for p in mask_data["polygons"]])
+    from shapely.prepared import prep
+    covered = prep(mask)
     for f in json.load(open(TREE_INV))["features"]:
         p = f["properties"]
         if p["status"] != "Alive":
@@ -1792,6 +1830,8 @@ def trees_inventory():
             age, sc = "medium", min(sc, 1.1)
         lon, lat = f["geometry"]["coordinates"]
         x, z = project(lat, lon)
+        if not covered.covers(Point(x, z)):
+            continue
         recs.append((math.floor(x / 256.0), math.floor(z / 256.0), x, z, TREE_MODELS.index(e["model"]), ["young", "medium", "mature"].index(age),
                      int(round(sc * 100)), forms.index(e["form"])))
     recs.sort()
@@ -1903,6 +1943,10 @@ if __name__ == "__main__":
     if SCALE_1TO1:
         print("springer tunnel trail connector m", springer(world, lms))
         print("parks clipped (falls footprint, river) %d -> %d rings" % clip_parks(world, lms))
+        focus_geom, focus_data = focus.build()
+        before = {k: len(world.get(k, [])) for k in ("buildings", "roads", "sidewalks", "lamps", "trail", "signals")}
+        focus.apply(world, focus_geom, focus_data)
+        print("focus detail", before, {k: len(world.get(k, [])) for k in before})
     write_world(world)
     json.dump(lms, open(lm_path, "w"), indent=1)
     if SCALE_1TO1:
@@ -1922,7 +1966,8 @@ if __name__ == "__main__":
             print("tree inventory", trees_inventory())
         write_world(world)  # + "canopy" grid
         print("falls grid corners, model y", falls_grid(lms, hm))
-        print("places", places(world))
+        print("places", places(world, focus_geom))
+        print("search index", search_index.build(world, focus_geom, lms))
     print({k: len(v) for k, v in world.items() if isinstance(v, list)}, os.path.getsize(OUT), "bytes")
     if SCALE_1TO1:
         print("srt_official lines chained into %d trail ribbons" % len(world["trail"]))
