@@ -844,6 +844,7 @@ func _initialize():
 
 	if want("hud_touch") or want("hud_prompt") or want("hud_map"):
 		await _ux_poses()
+	await load("res://../tools/render_v3_controls.gd").run(self)
 
 	var wbc: Node = main.get_node_or_null("World")
 	if wbc and "cache_stats" in wbc:

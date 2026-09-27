@@ -17,6 +17,7 @@ extends CanvasLayer
 
 const MENUS = preload("res://ui/menus.gd")
 const TOUCH = preload("res://ui/touch_controls.gd")
+const MINIMAP = preload("res://ui/minimap.gd")
 const INK := MENUS.INK
 const TEXT := MENUS.TEXT
 const ACCENT := MENUS.ACCENT
@@ -41,6 +42,7 @@ var glyph: Control
 var gauges: Control
 var coin: Control
 var touch: Control            # ui/touch_controls.gd, or null
+var minimap: Control
 var device := "kb"            # last input: kb / pad / touch
 var place := ""
 var _place_t := 0.0
@@ -64,6 +66,14 @@ func _init(m: Node = null, force_touch := false):
 	_force_touch = force_touch
 
 var _force_touch := false
+
+func refresh_preferences():
+	if minimap:
+		var prefs: Dictionary = MENUS.DISPLAY.read()
+		minimap.enabled = bool(prefs.get("minimap", true))
+		minimap.visible = minimap.enabled
+		minimap.rotate_map = bool(prefs.get("minimap_rotate", false))
+		minimap.queue_redraw()
 
 static func theme_everything():
 	if _themed:
@@ -146,6 +156,15 @@ func _ready():
 	gauges.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gauges.draw.connect(_draw_gauges)
 	root.add_child(gauges)
+	minimap = MINIMAP.new(main)
+	root.add_child(minimap)
+	minimap.anchor_left = 1.0
+	minimap.anchor_right = 1.0
+	minimap.offset_left = -220
+	minimap.offset_right = -20
+	minimap.offset_top = 90
+	minimap.offset_bottom = 304
+	refresh_preferences()
 	_build_card()
 	_build_banner()
 	_build_bottom()
@@ -289,6 +308,8 @@ func _build_bottom():
 func _layout():
 	var ins := safe_insets(get_viewport())
 	var s := root.get_viewport_rect().size
+	if minimap:
+		minimap.position = Vector2(s.x - ins[2] - 218, ins[1] + (86.0 if touch else 24.0))
 	card.position = Vector2(ins[0] + 18, ins[1] + 16)
 	var top: float = ins[1] + (58.0 if touch else 22.0)
 	banner.position = Vector2(0, top)
@@ -493,7 +514,7 @@ func _process(dt: float):
 	var v := -1.0
 	if p.mode in ["walk", "bike", "ebike", "skates", "trishaw"]:  # sprint on wheels too (world-content round)
 		v = p.stamina
-	elif p.mode == "jetpack":
+	elif p.mode == "jetpack" and not p.free_play:
 		v = p.fuel
 	if v >= 0.0 and (v < 0.995 or p.get("sprinting")):
 		_stam_show = 0.0
@@ -668,7 +689,7 @@ func _draw_gauges():
 	var v := -1.0
 	if p.mode in ["walk", "bike", "ebike", "skates", "trishaw"]:  # sprint on wheels too (world-content round)
 		v = p.stamina
-	elif p.mode == "jetpack":
+	elif p.mode == "jetpack" and not p.free_play:
 		v = p.fuel
 	var ga := clampf(1.0 - (_stam_show - 0.8) / 0.6, 0.0, 1.0)
 	if v >= 0.0 and ga > 0.0:

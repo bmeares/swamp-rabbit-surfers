@@ -79,11 +79,15 @@ func _initialize():
 	for i in 90:
 		await physics_frame
 	var bank: float = p.visual.rotation.z
+	var pitch: float = p.visual.rotation.x
 	var strafe: float = p.jet_strafe
 	Input.action_release("jump")
 	Input.action_release("move_right")
+	for i in 5:
+		await physics_frame
+	var eased: float = p.jet_strafe
 	var lateral := Vector2(p.global_position.x - side0.x, p.global_position.z - side0.z).length()
-	print("free jetpack: plane request=%s fuel=%.2f lateral flight=%.1f m strafe=%.2f bank=%.2f" % [plane_select, p.fuel, lateral, strafe, bank])
-	bad += int(not plane_select or absf(p.fuel - 0.3) > 0.01 or lateral < 3.0 or strafe < 3.0 or absf(bank) < 0.05)
+	print("free jetpack: plane request=%s fuel=%.2f lateral flight=%.1f m strafe=%.2f eased=%.2f bank=%.2f pitch=%.2f" % [plane_select, p.fuel, lateral, strafe, eased, bank, pitch])
+	bad += int(not plane_select or absf(p.fuel - 0.3) > 0.01 or lateral < 3.0 or strafe < 3.0 or eased <= 0.0 or eased >= strafe or absf(bank) < 0.05 or pitch > -0.12)
 	print("PASS" if bad == 0 else "FAIL")
 	quit(bad)

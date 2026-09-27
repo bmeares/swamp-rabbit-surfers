@@ -4,7 +4,7 @@
 # data/events/events.json holds the rules, placement and props; data/events/events_content.json the names,
 # blurbs, NPC lines and two activities per event (merged by id). Host-authoritative: a client gets the host's
 # epoch and active list from Net (forced). Works without Main (tools/check_events.gd): hour/day live here.
-# Placeholders: labeled boxes until Codex's props land at res://assets/v2/props/events/<kind>.glb.
+# Festival meshes are shared, light scene nodes; authored GLBs override them when available.
 extends Node
 
 const CAL := "user://calendar.json"
@@ -14,6 +14,7 @@ const MAIN_ST := ["North Main Street", "South Main Street"]
 const USE_R := 3.5
 const FESTIVALS := ["artisphere", "jazz_fest", "fall_for_greenville", "christmas_parade"]  # Audio.music.festival
 const LORE := preload("res://events/lore.gd")
+const FESTIVAL_PROPS := preload("res://events/festival_props.gd")
 # kind -> [placeholder size, color, emissive energy (0 = none), label]
 const PROPS := {
 	"food_tent": [Vector3(3, 3, 3), Color("#C8553D"), 0.0, "Food tent"],
@@ -372,29 +373,19 @@ func _prop(kind: String, xf: Transform3D, label: bool, size_override := Vector3.
 	n.set_meta("kind", kind)
 	n.add_to_group("event_prop")
 	root3d.add_child(n)
+	var authored := false
 	for path in ["res://assets/v2/props/events/%s.glb" % kind, "res://assets/v2/props/%s.glb" % kind]:
 		if ResourceLoader.exists(path):
 			n.add_child(load(path).instantiate())
-			return n
+			authored = true
+			break
 	var spec: Array = PROPS[kind]
 	var size: Vector3 = size_override if size_override != Vector3.ZERO else spec[0]
-	if kind != "fireworks":
-		var m := MeshInstance3D.new()
-		m.mesh = BoxMesh.new()
-		m.mesh.size = size
-		m.position.y = size.y / 2
-		if not _mats.has(kind):
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = spec[1]
-			if spec[2] > 0.0:
-				mat.emission_enabled = true
-				mat.emission = spec[1]
-				mat.emission_energy_multiplier = spec[2]
-				mat.set_meta("base_e", spec[2])
-			_mats[kind] = mat
-		m.material_override = _mats[kind]
-		m.visibility_range_end = 900.0
-		n.add_child(m)
+	if not authored:
+		var art: Node3D = FESTIVAL_PROPS.build(kind, size)
+		if art:
+			n.add_child(art)
+			n.set_meta("festival_authored", true)
 	if kind == "stadium_lights":
 		var l := OmniLight3D.new()
 		l.name = "lamp"
@@ -403,14 +394,6 @@ func _prop(kind: String, xf: Transform3D, label: bool, size_override := Vector3.
 		l.light_energy = 4.0
 		l.light_color = Color(1.0, 0.97, 0.9)
 		n.add_child(l)
-	if label:
-		var t := Label3D.new()
-		t.text = spec[3] + " (placeholder)"
-		t.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		t.position.y = size.y + 1.0
-		t.visibility_range_end = 120.0
-		preload("res://content/content.gd").style_tag(t)
-		n.add_child(t)
 	props.get_or_add(xf_owner, []).append(n)
 	return n
 

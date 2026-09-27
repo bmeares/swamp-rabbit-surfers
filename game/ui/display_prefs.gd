@@ -18,6 +18,7 @@ static func read() -> Dictionary:
 
 static func write(key: String, v):  # keep the other settings
 	var cur := read()
+	if key == "show_fps": cur.display_version = 3
 	cur[key] = v
 	FileAccess.open(SETTINGS, FileAccess.WRITE).store_string(JSON.stringify(cur))
 
@@ -33,7 +34,15 @@ static func set_fullscreen(on: bool):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
 
 static func show_fps() -> bool:
-	return bool(read().get("show_fps", false))
+	var prefs := read()
+	return int(prefs.get("display_version", 0)) >= 3 and bool(prefs.get("show_fps", false))
+
+static func migrate():
+	var prefs := read()
+	if int(prefs.get("display_version", 0)) >= 3: return
+	prefs.show_fps = false
+	prefs.display_version = 3
+	FileAccess.open(SETTINGS, FileAccess.WRITE).store_string(JSON.stringify(prefs))
 
 func _init():
 	name = "DisplayPrefs"
@@ -41,6 +50,7 @@ func _init():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 func _ready():
+	migrate()
 	if desktop() and "--fullscreen" not in OS.get_cmdline_args() and "--windowed" not in OS.get_cmdline_args():
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen() else DisplayServer.WINDOW_MODE_WINDOWED
 		var cur := DisplayServer.window_get_mode()

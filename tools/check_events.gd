@@ -39,6 +39,10 @@ func _initialize():
 	var mid: Vector2 = ev.path_at(path, ev.path_len(path) / 2)[0]
 	ok("ffg", "fall_for_greenville" in ev.active and ev.banner == "This weekend: Fall for Greenville", "%s  active=%s  banner='%s'" % [ev.date_text(), ev.active, ev.banner])
 	ok("ffg_tents", tents.size() >= 150 and off < 8.0, "%d food tents along %d m of Main St (Hyatt to Fluor Field), max %.1f m off the centerline, %d stages" % [tents.size(), ev.path_len(path), off, ev.props.fall_for_greenville.filter(func(n): return n.get_meta("kind") == "stage").size()])
+	var tent_mesh: MeshInstance3D = tents[0].find_child("FestivalMesh", true, false) if tents else null
+	var twin_mesh: MeshInstance3D = tents[1].find_child("FestivalMesh", true, false) if tents.size() > 1 else null
+	ok("festival_art", tent_mesh != null and tent_mesh.mesh.get_surface_count() > 0 and twin_mesh != null and twin_mesh.mesh == tent_mesh.mesh and tents[0].find_children("*", "Label3D", true, false).is_empty(),
+		"authored canopy/counter geometry shared by tent row, no placeholder labels")
 	ok("ffg_road", ev.road_closed(mid) and ev.is_road_closed(mid) and not ev.is_road_closed(mid + Vector2(600, 0)) and ev.crowd_at(mid) == 1.0, "Main St closed to ambient traffic at %s, open 600 m east; crowd %.1f" % [mid.round(), ev.crowd_at(mid)])
 	# summer Friday fireworks at Fluor Field
 	await at(7, nth(year_for(7), 7, 5, 2), 21.5)

@@ -32,6 +32,8 @@ const MAP = preload("res://ui/map_screen.gd")
 const CONTENT = preload("res://content/content.gd")
 const MENUS = preload("res://ui/menus.gd")
 const HUD = preload("res://ui/hud.gd")    # themed HUD + touch controls (it reads save / msg / hud_prompt)
+const FOCUS = preload("res://world/focus.gd")
+const AIRPORT = preload("res://world/airport.gd")
 const STARTER_BUCKS = 20  # new game: enough for a first coffee
 const PLANE_RADIUS = 8.0  # F within this of a parked plane gets in
 
@@ -70,6 +72,7 @@ var hud_prompt := ""                    # this frame's prompt / status lines for
 var env: Node3D                         # world/env.gd (sun + WorldEnvironment + quality)
 var map: Control                        # ui/map_screen.gd
 var planes: Array[Node3D] = []          # parked planes on the KGMU apron (client-side props)
+var airport: Node3D                     # scheduled KGMU traffic and approach lighting
 var apron := Transform3D()              # plane spawn: KGMU apron, nose along the runway
 var bars := {}                          # HUD ProgressBars: stamina, fuel
 var wj := {}                            # world.json (map screen)
@@ -78,6 +81,9 @@ var menus: CanvasLayer                  # ui/menus.gd: title, loading, pause
 var wildlife: Node3D                    # world/wildlife.gd
 var hour_arg := -1.0                    # debug: --hour=H
 var _save_t := 0.0
+var _boundary_return := Vector2.INF
+var _boundary_notice := 0.0
+var _airport_lena: Node3D
 var hour: float:                        # game clock (env.gd owns it); debug: --hour=H, F2 +1 h
 	get: return env.hour if env else 18.5
 	set(v):
@@ -243,6 +249,10 @@ func _start():
 		menus.main = self
 		add_child(menus)
 	_planes(world)
+	airport = AIRPORT.new()
+	airport.name = "AirportTraffic"
+	add_child(airport)
+	airport.setup(self, world, wj, apron)
 	var crowd := get_node_or_null("/root/Crowd")  # its trolley's stops get their signs (docs/CHECKPOINT-roads.md hand-off)
 	if crowd and crowd.has_method("_main") and crowd._main() == self and crowd.trolley:
 		world.place_trolley_stops(crowd.trolley)
@@ -315,7 +325,8 @@ func _planes(world: Node3D):
 func _plane_use(p: Node3D) -> bool:
 	if p.mode == "plane":
 		if p.is_on_floor() and absf(p.speed) < 3.0:
-			var pl := planes.filter(func(x): return not x.visible).front() as Node3D
+			var parked_planes := planes.filter(func(x): return not x.visible)
+			var pl: Node3D = parked_planes.front() if not parked_planes.is_empty() else null
 			if pl:
 				pl.global_transform = Transform3D(Basis(Vector3.UP, p.rotation.y), p.global_position + Vector3.DOWN * 0.0)
 				pl.visible = true
@@ -328,7 +339,7 @@ func _plane_use(p: Node3D) -> bool:
 		return true
 	for pl in planes:
 		if pl.visible and _flat(pl.global_position, p.global_position) < PLANE_RADIUS:
-			if "plane" not in save.owned and not OS.is_debug_build() and not free_play():  # ponytail: debug builds fly without the licence
+			if "plane" not in save.owned and not free_play():
 				msg = "You need a pilot licence (quest from Lena at KGMU)."
 				return true
 			pl.visible = false
@@ -388,7 +399,83 @@ func _spawn_player(id) -> Node:
 		p.free_play = free_play()
 	p.position = ground(Vector2(lm.unity_park.x + 8 + (int(id) % 7) * 2, lm.unity_park.z)) + Vector3.UP
 	p.crashed.connect(_on_crash)
+	p.plane_requested.connect(_spawn_free_plane.bind(p))
 	return p
+
+func _spawn_free_plane(p: Node3D):
+	if p != me() or not free_play() or not p.can_select_vehicle(): return
+	var world := get_node("World")
+	var at := Vector2(p.global_position.x, p.global_position.z)
+	var candidates := []
+	# Prefer nearby roads with room for the wing span and a clear takeoff run.
+	for road in wj.get("roads", []):
+		for i in range(1, road.pts.size()):
+			var a := Vector2(road.pts[i - 1][0], road.pts[i - 1][1])
+			var b := Vector2(road.pts[i][0], road.pts[i][1])
+			var q := Geometry2D.get_closest_point_to_segment(at, a, b)
+			if q.distance_squared_to(at) < 90000.0 and a.distance_to(b) > 10.0:
+				candidates.append([q.distance_squared_to(at), q, (b - a).normalized()])
+	# Fields are also valid: sample a deterministic spiral with several headings.
+	for i in 64:
+		var q := at + Vector2.from_angle(i * 2.39996) * sqrt(float(i)) * 25.0
+		for angle in [0.0, PI / 4.0, PI / 2.0, PI * 0.75]:
+			candidates.append([q.distance_squared_to(at) + 25.0, q, Vector2.from_angle(angle)])
+	candidates.sort_custom(func(a, b): return a[0] < b[0])
+	for candidate in candidates:
+		var q: Vector2 = candidate[1]
+		var direction: Vector2 = candidate[2]
+		var base_y: float = world.ground_y(q)
+		var clear := is_finite(base_y)
+		for forward in [-8.0, 0.0, 10.0, 25.0, 45.0, 65.0, 85.0]:
+			for side in [-6.0, 0.0, 6.0]:
+				var sample_: Vector2 = q + direction * forward + direction.orthogonal() * side
+				if not FOCUS.contains(sample_) or not world._free_spot(sample_, false):
+					clear = false
+					break
+				var y: float = world.ground_y(sample_)
+				if not is_finite(y) or absf(y - base_y) > 0.35 + absf(forward) * 0.06:
+					clear = false
+					break
+				var interact := get_node_or_null("/root/Interact")
+				if interact and interact.swim:
+					var water: Dictionary = interact.swim.water_at(sample_)
+					if float(water.get("depth", 0.0)) > 0.2:
+						clear = false
+						break
+			if not clear: break
+		if not clear or not _plane_run_clear(world, q, direction): continue
+		world.stream([q], -1)
+		world.terrain.stream(q)
+		p.mode = "plane"
+		p.rotation = Vector3(0, atan2(-direction.x, -direction.y), 0)
+		p.global_position = Vector3(q.x, base_y + 0.7, q.y)
+		p.speed = 0.0
+		p.velocity = Vector3.ZERO
+		p.thr = 0.0
+		p.gear_down = true
+		msg = "Plane ready. W adds throttle; Down lifts the nose. F exits after landing."
+		return
+	msg = "No clear takeoff run nearby. Try an open field or a wider road."
+
+func _plane_run_clear(world: Node3D, start: Vector2, direction: Vector2) -> bool:
+	# The grade/building pass above covers the swept wing footprint. Check the
+	# streamed tree index and fixed roadside furniture along the full run too.
+	for along in range(-8, 91, 8):
+		for side in [-6.0, 0.0, 6.0]:
+			if not world.trees_near(start + direction * along + direction.orthogonal() * side, 3.2).is_empty():
+				return false
+	var a := start - direction * 8.0
+	var b := start + direction * 90.0
+	for kind in world.props:
+		if not ["lamp", "light", "sign", "bench", "kiosk", "stop", "bollard", "hydrant", "pole", "fence", "guardrail"].any(func(word): return String(kind).contains(word)):
+			continue
+		for xf: Transform3D in world.props[kind]:
+			var pos := Vector2(xf.origin.x, xf.origin.z)
+			if pos.distance_squared_to(start) > 11000.0:
+				continue
+			if pos.distance_to(Geometry2D.get_closest_point_to_segment(pos, a, b)) < 7.5:
+				return false
+	return true
 
 func _on_left(id):
 	econ.erase(id)
@@ -798,6 +885,9 @@ func fast_travel(hub: int):
 func teleport(pos: Vector3, exact := false):
 	var p := me()
 	if p:
+		if not FOCUS.contains(Vector2(pos.x, pos.z)):
+			msg = "Greenville ends here. Choose a place inside the map boundary."
+			return
 		p.global_position = pos if exact else ground(Vector2(pos.x, pos.z)) + Vector3.UP  # onto the terrain unless exact
 		p.speed = 0.0
 		p.velocity = Vector3.ZERO
@@ -808,7 +898,9 @@ func map_travel(xz: Vector2):
 	var id := multiplayer.get_remote_sender_id()
 	if players.get_node_or_null(str(id)) == null:
 		return
-	if busy(id):
+	if not FOCUS.contains(xz):
+		note.rpc_id(id, "Greenville ends here. Choose a place inside the map boundary.")
+	elif busy(id):
 		note.rpc_id(id, "No fast travel during a mini-game.")
 	elif get_node("World").elevators.any(func(e): return Vector2(e[1].x, e[1].z).distance_to(xz) < 0.5):  # the Honor Tower top pin
 		teleport.rpc_id(id, get_node("World").elevators.filter(func(e): return Vector2(e[1].x, e[1].z).distance_to(xz) < 0.5)[0][1] + Vector3.UP * 0.2, true)
@@ -882,6 +974,7 @@ func _trial_points(w: Dictionary) -> Array[Vector3]:
 
 func _physics_process(dt):
 	clock += dt
+	_keep_in_focus(dt)
 	if freecam:
 		_fly_cam(dt)
 	if not multiplayer.is_server():
@@ -915,6 +1008,39 @@ func _physics_process(dt):
 			_net("race_finished", id, "time trial")
 			t.next = 0
 		trial[id] = t
+
+func _keep_in_focus(dt: float):
+	var p := me()
+	if p == null or freecam: return
+	_boundary_notice = maxf(0.0, _boundary_notice - dt)
+	var at := Vector2(p.global_position.x, p.global_position.z)
+	if FOCUS.contains(at):
+		_boundary_return = Vector2.INF
+		return
+	if not _boundary_return.is_finite():
+		_boundary_return = FOCUS.nearest(at, 12.0)
+	if _boundary_notice <= 0.0:
+		msg = "Greenville ends here — heading back into town."
+		_boundary_notice = 5.0
+	var direction := (_boundary_return - at).normalized()
+	var heading := atan2(-direction.x, -direction.y)
+	if p.mode == "plane":
+		# A broad flight margin permits a banked turn without a wall in the sky.
+		p.rotation.y = lerp_angle(p.rotation.y, heading, minf(1.0, dt * 0.8))
+		p.rotation.z = lerp_angle(p.rotation.z, 0.0, minf(1.0, dt * 1.4))
+		if at.distance_to(_boundary_return) > 450.0:
+			p.global_position.x = _boundary_return.x
+			p.global_position.z = _boundary_return.y
+	else:
+		p.rotation.y = lerp_angle(p.rotation.y, heading, minf(1.0, dt * 8.0))
+		p.velocity.x = direction.x * maxf(3.0, absf(p.speed))
+		p.velocity.z = direction.y * maxf(3.0, absf(p.speed))
+		var back := at.move_toward(_boundary_return, maxf(4.0, absf(p.speed)) * dt)
+		if at.distance_to(_boundary_return) > 30.0:
+			back = _boundary_return
+		p.global_position.x = back.x
+		p.global_position.z = back.y
+		p.global_position.y = maxf(p.global_position.y, ground(back).y + 0.6)
 
 func _notify(id: int, text: String):
 	note.rpc_id(id, text)
@@ -993,7 +1119,22 @@ func _hud():
 	hud.visible = false  # ui/hud.gd draws the HUD (and the touch controls on phones)
 	add_child(HUD.new(self))
 
+func _station_lena():
+	if airport == null or content == null or not content.npcs.has("lena_sorensen"):
+		return
+	var lena: Node3D = content.npcs.lena_sorensen
+	if lena == _airport_lena or content.slot(content.npc("lena_sorensen")) != "kgmu_downtown_airport":
+		return
+	_airport_lena = lena
+	lena.position = airport.fbo
+	lena.set_meta("anchor_ok", true)
+	lena.set_meta("anchor", lena.position)
+	lena.set_meta("goal", lena.position)
+	lena.set_meta("gxz", Vector2(lena.position.x, lena.position.z))
+	lena.set_meta("gy", lena.position.y)
+
 func _process(_dt: float):
+	_station_lena()
 	if check and not dedicated and me() and multiplayer.get_peers().size() + 1 == 2 and "bucks" in save and msg != "":
 		print("CLIENT peers=2 own_player_spawned=true bucks=%d" % save.bucks)
 		multiplayer.multiplayer_peer.close()
@@ -1050,7 +1191,7 @@ func _process(_dt: float):
 	if p and p.mode == "plane":
 		extra += "\nPlane: %d km/h  throttle %d%%  alt %d m  gear %s" % [p.speed * 3.6, p.thr * 100, p.global_position.y - ground(Vector2(p.global_position.x, p.global_position.z)).y, "down" if p.gear_down else "up"]
 	bars.stamina.visible = p != null and p.mode in PLAYER.SPRINT_MODES
-	bars.fuel.visible = p != null and p.mode == "jetpack"
+	bars.fuel.visible = p != null and p.mode == "jetpack" and not p.free_play
 	if p:
 		bars.stamina.value = p.stamina
 		bars.fuel.value = p.fuel

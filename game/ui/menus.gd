@@ -300,7 +300,7 @@ func show_title():
 	var cont := _button("Continue", func(): main.begin(false))
 	cont.disabled = not has_save
 	box.add_child(cont)
-	box.add_child(_button("New Game", func(): main.begin(true)))
+	box.add_child(_button("New Game", show_mode_choice))
 	box.add_child(_button("Wardrobe", open_wardrobe))
 	# Settings opens beside the column (its season / quality / six volume rows would push the column off
 	# the bottom of the screen), scrolling if the window is short.
@@ -347,6 +347,36 @@ func show_title():
 		if main.env:  # Codex's vista: +0.35 EV at 18:30 fall
 			_base_exposure = main.env.world_env.environment.tonemap_exposure
 			main.env.world_env.environment.tonemap_exposure = _base_exposure * pow(2.0, float(vista.get("exposure_ev", 0.35)))
+
+func show_mode_choice():
+	if not title_ui or title_ui.has_node("ModeChoice"):
+		return
+	var shade := Control.new()
+	shade.name = "ModeChoice"
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(_scrim())
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = 430
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	panel.add_child(column)
+	column.add_child(_label("Your Greenville", "Heading"))
+	for choice in [["Story", false, "Explore, meet your neighbors and earn new rides."],
+		["Free play", true, "Every ride unlocked. Unlimited sprint and jetpack."]]:
+		var free: bool = choice[1]
+		column.add_child(_button(choice[0], func():
+			main.set_free_play(free)
+			main.begin(true)))
+		column.add_child(_label(choice[2], ""))
+	column.add_child(_button("Back", func():
+		shade.queue_free()
+		title_ui.get_node("Menu/NewGame").grab_focus()))
+	title_ui.add_child(shade)
+	column.get_node("Story").grab_focus()
 
 func _side_coop(coop: VBoxContainer, sets: Control):
 	if not is_instance_valid(coop) or title_ui == null or not title_ui.is_ancestor_of(coop):
@@ -415,6 +445,7 @@ func _settings(with_time: bool) -> VBoxContainer:
 	if with_time:
 		v.add_child(_label("Time of day"))
 		slider = HSlider.new()
+		slider.scrollable = false
 		slider.min_value = 0
 		slider.max_value = 24
 		slider.step = 0.25
@@ -483,10 +514,49 @@ func _settings(with_time: bool) -> VBoxContainer:
 		DISPLAY.write("show_fps", on)
 		if has_node("DisplayPrefs"): get_node("DisplayPrefs").set_fps(on))
 	v.add_child(fps)
+	for pref in [["minimap", "Minimap", true], ["minimap_rotate", "Rotate minimap with player", false]]:
+		var toggle := CheckButton.new()
+		var key: String = pref[0]
+		toggle.name = key
+		toggle.text = pref[1]
+		toggle.button_pressed = bool(DISPLAY.read().get(key, pref[2]))
+		toggle.toggled.connect(func(on):
+			DISPLAY.write(key, on)
+			if main and main.has_node("HUD"): main.get_node("HUD").refresh_preferences())
+		v.add_child(toggle)
+	if with_time:
+		var events := get_node_or_null("/root/Events")
+		if main.free_play() and events and events.has_method("event_options"):
+			v.add_child(_label("Events"))
+			var festivals := OptionButton.new()
+			festivals.name = "FestivalChoice"
+			festivals.add_item("Auto · follow the calendar")
+			var options: Array = events.event_options()
+			for event in options:
+				festivals.add_item(event.name)
+				if event.selected: festivals.selected = festivals.item_count - 1
+			festivals.item_selected.connect(func(i): events.set_festival_override("" if i == 0 else options[i - 1].id))
+			v.add_child(festivals)
+		var weather := get_node_or_null("/root/Weather")
+		if weather:
+			v.add_child(_label("Weather"))
+			var pick := OptionButton.new()
+			pick.name = "WeatherChoice"
+			pick.add_item("Auto")
+			for state in weather.STATES:
+				pick.add_item(weather.LABEL[state])
+			pick.selected = weather.STATES.find(weather.forced) + 1 if weather.forced != null else 0
+			pick.disabled = weather.remote
+			pick.tooltip_text = "The host chooses the weather." if weather.remote else "Choose weather or follow the calendar."
+			pick.item_selected.connect(func(i): weather.force(null if i == 0 else weather.STATES[i - 1]))
+			v.add_child(pick)
 	var audio := get_node_or_null("/root/Audio")
 	if audio:
 		v.add_child(_label("Volume"))
-		v.add_child(audio.sliders())  # six volume sliders (Audio autoload)
+		var volumes: Control = audio.sliders()
+		for volume in volumes.find_children("*", "Slider", true, false):
+			volume.scrollable = false
+		v.add_child(volumes)
 	return v
 
 func set_preset(p: String):

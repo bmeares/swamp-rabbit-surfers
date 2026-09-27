@@ -25,6 +25,17 @@ func tap(action: String):
 	await process_frame
 
 func _initialize():
+	var prefs_script = load("res://ui/display_prefs.gd")
+	var original_prefs: Dictionary = prefs_script.read()
+	FileAccess.open("user://settings.json", FileAccess.WRITE).store_string("{}")
+	ok("fps_fresh", not prefs_script.show_fps(), "fresh preferences hide frame rate")
+	FileAccess.open("user://settings.json", FileAccess.WRITE).store_string('{"show_fps":true,"quality":"Low"}')
+	prefs_script.migrate()
+	ok("fps_migrate", not prefs_script.show_fps() and prefs_script.read().get("quality") == "Low", "legacy true resets once and preserves quality")
+	prefs_script.write("show_fps", true)
+	prefs_script.migrate()
+	ok("fps_choice", prefs_script.show_fps(), "explicit v3 toggle survives subsequent migration")
+	FileAccess.open("user://settings.json", FileAccess.WRITE).store_string(JSON.stringify(original_prefs))
 	var backup := FileAccess.get_file_as_string("user://save.json") if FileAccess.file_exists("user://save.json") else ""
 	FileAccess.open("user://save.json", FileAccess.WRITE).store_string(JSON.stringify({"bucks": 5, "owned": [], "found": []}))
 	var main: Node = load("res://main.tscn").instantiate()
@@ -56,6 +67,12 @@ func _initialize():
 	ok("title", items == ["Continue", "New Game", "Co-op", "Wardrobe", "Settings", "Quit"] and coop.size() == 2 and coop[0].begins_with("Host co-op") and coop[1] == "Join" \
 		and main.me() == null and main.env.hour == 18.5,
 		"items %s over the built world, golden hour %.1f, title camera=%s (headless: none)" % [items, main.env.hour, main.menus.title_cam])
+	ok("airport", main.airport != null and main.airport.moving != null and main.airport.runway_lights.size() == 12,
+		"KGMU traffic scene attached with scheduled aircraft and 01/19 threshold lights")
+	var lena: Node3D = main.content.npcs.get("lena_sorensen") if main.content else null
+	var lena_at_fbo: bool = lena != null and (main.content.slot(main.content.npc("lena_sorensen")) != "kgmu_downtown_airport" or lena.position.distance_to(main.airport.fbo) < 0.1)
+	ok("flight_lessons", lena_at_fbo and main.airport.find_child("AirportRoadFlightLessonsSign", true, false) != null,
+		"Lena uses the FBO during duty hours; Airport Road lesson sign is present")
 	# the bundled fonts and the visible focus / hover states: the focused title item draws a gold frame, hover a warm fill
 	var tl: Label = main.menus.title_ui.find_children("*", "Label", true, false).filter(func(l): return l.theme_type_variation == "TitleLabel")[0]
 	var fo: Control = main.menus.title_ui.get_viewport().gui_get_focus_owner()
@@ -114,6 +131,12 @@ func _initialize():
 	# colour swatches, steppers over 9 hair styles, 4 faces per build and 12 outfits (display names), Randomise, Done.
 	# A chosen look -> Done -> save["appearance"] (+ "outfit") on disk and the settings mirror.
 	tu.find_child("Settings", true, false).pressed.emit()  # close the settings panel again
+	tu.find_child("NewGame", true, false).pressed.emit()
+	var modes := tu.get_node_or_null("ModeChoice")
+	ok("mode_choice", modes != null and modes.find_child("Story", true, false) != null and modes.find_child("Freeplay", true, false) != null,
+		"New Game offers Story and Free play before starting")
+	if modes: modes.find_child("Back", true, false).pressed.emit()
+	await process_frame
 	tu.find_child("Wardrobe", true, false).pressed.emit()
 	await process_frame
 	var wd: Control = main.menus.wardrobe_ui
@@ -227,6 +250,32 @@ func _initialize():
 	var erow: Node = pu.find_child("ExploreLinks", true, false)
 	var elinks: Array = [pu.find_child("JournalButton", true, false), pu.find_child("PostcardsButton", true, false)].filter(func(b): return b is Button)
 	var ex: Node = root.get_node("Interact").explore
+	var sliders := pu.find_children("*", "Slider", true, false)
+	ok("wheel_scroll", not sliders.is_empty() and sliders.all(func(s): return not s.scrollable), "wheel over every pause slider leaves its value unchanged")
+	var weather_choice: OptionButton = pu.find_child("WeatherChoice", true, false)
+	ok("weather_menu", weather_choice != null and weather_choice.item_count == root.get_node("Weather").STATES.size() + 1,
+		"pause exposes Auto and every supported weather state")
+	main.set_free_play(true)
+	var pause_freeze: CheckButton = main.menus.freeze
+	var pause_slider: HSlider = main.menus.slider
+	var pause_season: OptionButton = main.menus.season_pick
+	var festival_panel: VBoxContainer = main.menus._settings(true)
+	var festival_choice: OptionButton = festival_panel.find_child("FestivalChoice", true, false)
+	var festivals: Node = root.get_node("Events")
+	var festival_ok: bool = festival_choice != null and festival_choice.item_count == festivals.defs.size() + 1
+	if festival_choice:
+		festival_choice.item_selected.emit(1)
+		festival_ok = festival_ok and festivals.festival_override == festivals.event_options()[0].id
+		festival_choice.item_selected.emit(0)
+		festival_ok = festival_ok and festivals.festival_override == ""
+	ok("festival_menu", festival_ok, "Free play pause chooser includes every event plus Auto and applies host override")
+	festival_panel.free()
+	main.menus.freeze = pause_freeze
+	main.menus.slider = pause_slider
+	main.menus.season_pick = pause_season
+	main.set_free_play(false)
+	var minimap: Control = main.get_node("HUD").minimap
+	ok("minimap", minimap != null and not minimap.grid.is_empty() and minimap.enabled, "local roads indexed into circular minimap")
 	if elinks.size() == 2: elinks[0].pressed.emit()
 	var jpage: Control = ex.page if elinks.size() == 2 else null
 	await process_frame

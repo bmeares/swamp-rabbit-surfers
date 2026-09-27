@@ -559,7 +559,7 @@ func _drive(dt):
 		vy = sqrt(2.0 * GRAVITY * (JUMP_H if mode in ["walk", "jetpack"] else HOP_H))
 	var push := Vector3.ZERO
 	if mode == "jetpack":
-		jet_strafe = move_toward(jet_strafe, -steer * m.speed, m.accel * dt)
+		jet_strafe = lerpf(jet_strafe, -steer * m.speed, 1.0 - exp(-5.0 * dt))
 		var thrusting: bool = Input.is_action_pressed("jump") and (fuel > 0.0 or free_play) and not (floor and Input.is_action_just_pressed("jump"))
 		_jet_push = move_toward(_jet_push, JET_FWD if thrusting else 0.0, m.accel * dt)
 		if thrusting:
@@ -730,7 +730,7 @@ func _animate(dt):
 	_update_cycle_lights()
 	if visual:
 		var bank := -clampf(jet_strafe / 7.0, -1.0, 1.0) * 0.22 if mode == "jetpack" else 0.0
-		var pitch := -clampf(speed / 10.0, -1.0, 1.0) * 0.12 if mode == "jetpack" and not is_on_floor() else 0.0
+		var pitch := -clampf(_jet_push / JET_FWD, 0.0, 1.0) * 0.25 if mode == "jetpack" else 0.0
 		visual.rotation.z = lerpf(visual.rotation.z, bank, clampf(dt * 5.0, 0.0, 1.0))
 		visual.rotation.x = lerpf(visual.rotation.x, pitch, clampf(dt * 5.0, 0.0, 1.0))
 	var anims: Array = MODES[mode].anims
