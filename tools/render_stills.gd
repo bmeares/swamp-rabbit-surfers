@@ -153,6 +153,10 @@ func sample(frames_n := 120) -> Dictionary:
 		"objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		"primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"quality": main.ENV.load_quality() if main else "", "renderer": RenderingServer.get_current_rendering_method(),
+		"output_px": [root.get_viewport().get_texture().get_width(), root.get_viewport().get_texture().get_height()],
+		"internal_px": [roundi(root.get_viewport().get_texture().get_width() * root.scaling_3d_scale), roundi(root.get_viewport().get_texture().get_height() * root.scaling_3d_scale)],
+		"static_memory_mb": snappedf(OS.get_static_memory_usage() / 1048576.0, 0.1),
+		"video_memory_mb": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
 		"size": str(root.get_viewport().get_visible_rect().size)}
 
 func _save_json():
