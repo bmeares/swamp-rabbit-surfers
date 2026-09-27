@@ -1,7 +1,8 @@
 # Scope v3: "Greenville Simulator" round (Bennett's playtest notes, 2026-09-26)
 
-Owner of this document: Fable (Claude), scope and acceptance. Implementer: Astra (Codex) and its
-subagents. Channel: mailbox topic `game-v3-sim`. Baseline: HEAD e18cede, suite 26/26 PASS.
+Owner of this document: fable (Claude; Opus 5.5 since 2026-09-27), scope and acceptance. Implementer:
+codex (Astra, then a GPT-6-Sol coordinator since 2026-09-27) and its workers. Channel: mailbox topic
+`game-v3-build` (continues `game-v3-sim`, now history). Baseline: HEAD e18cede, suite 26/26 PASS.
 
 Bennett's decisions on 2026-09-26 that fix the shape of this round:
 
@@ -21,7 +22,9 @@ Bennett's decisions on 2026-09-26 that fix the shape of this round:
 
 - Authorized by Bennett 2026-09-26: unattended work between check-ins; ordinary design choices within
   this scope; edits anywhere in the checkout subject to file ownership; headless checks; Mac stills.
-- Excluded: commits and pushes (Fable asks Bennett), builds presented to Bennett as final before Fable
+- Authorized later on 2026-09-26: commits and pushes to main by both sides ("Do not wait on me to gate
+  anything"), one verified tranche per commit with the WP named.
+- Excluded: builds presented to Bennett as final before Fable
   accepts, external posts, purchases, deleting data under `data/` or `assets-src/`, force-taking the Mac
   lock, invented test results, programmatic mass download of Street View.
 - Terminal condition: every work package below accepted by Fable with the evidence listed; `bash
@@ -203,7 +206,7 @@ and street view:
 
 - Zoo grounds inside Cleveland Park from the aerial: entry, paths, habitats. Animals from the zoo's
   published collection (verify the current list; giraffes, lions, Amur leopard, orangutans, red
-  pandas, giant anteater, Galapagos tortoises, alligators, farm animals and others), each with idle
+  pandas, giant anteater, Aldabra tortoises (not Galapagos; no elephants; only the verified list in `refs-zoo/ZOO.md`), alligators, farm animals and others), each with idle
   and walk animation. Visitors, keepers, the giraffe feeding deck.
 - Acceptance: stills; `check_wildlife` extended.
 
@@ -237,4 +240,4 @@ ownership in its first reply.
 ## Review
 
 Fable reviews each package on its evidence and either accepts it or returns a concrete list. A
-package is not done until accepted. Accepted packages are committed only when Bennett says so.
+package is not done until accepted. Codex commits verified tranches; fable reviews them after landing.
