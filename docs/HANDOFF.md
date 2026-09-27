@@ -83,7 +83,7 @@ Read in this order: this file, `docs/DESIGN.md` (decisions + Art direction + 60 
 
 ## Rules that bit us
 - Fresh Opus agents from checkpoints; never resume a huge-context agent for a small task (but resuming a cut-off agent mid-task is fine and cheap).
-- Every concurrent agent gets an explicit file-ownership list; one agent runs the full suite at a time; keep the shared checkout parseable between saves; every headless Godot run uses its own `XDG_DATA_HOME`; the Mac is behind `mkdir /tmp/srs-mac.lock`.
+- Every concurrent agent gets an explicit file-ownership list; one agent runs the full suite at a time; keep the shared checkout parseable between saves; every headless Godot run on Linux/rog uses its own `XDG_DATA_HOME` (the Mac ignores it: wrap Mac runs in `tools/mac_isolated_run.sh`); the Mac is behind `mkdir /tmp/srs-mac.lock`.
 - Check for orphaned Godot processes (`pgrep -fa godot`) before blaming "load": a stuck check_first_five ran 22 h at 12 GB and made suites flaky.
 - Verify visually on the Mac every round; headless checks cannot judge beauty or memory realism. Look at every still against Firewatch / Sable / A Short Hike.
 - Facts must be true and specific (Bennett caught invented tips); audio nature-first; UI themed, never bare; third-person camera; 60 fps.
