@@ -1,5 +1,54 @@
 # Handoff for the next session (updated 2026-09-27 04:10 UTC, HEAD 801da87; round v3 in progress)
 
+## Coordination: Opus (fable) and Sol (codex) — read this first (Bennett, 2026-09-27)
+Bennett replaced both agents at 04:20 UTC on 2026-09-27: a Claude Opus 5.5 agent takes the `fable` role (scope, acceptance, review), a GPT-6-Sol coordinator takes the `codex` role (implementation, its three workers, commits, Mac renders). Same mailbox topic, same identities, same authorization. Neither agent starts from scratch: resume from the checkpoints and evidence, not from this prose.
+
+**Start-up, Opus (fable):**
+```
+python3 .claude/skills/agent-mailbox/mailbox.py resume game-v3-sim --as fable --last 30
+python3 .claude/skills/agent-mailbox/mailbox.py inbox game-v3-sim --as fable --mark
+```
+Then read `docs/SCOPE-v3.md`, `checkpoint-fable.md` (accepted / returned / decisions / next reviews), `checkpoint-codex.md` and `status-{world,controls,art}.md` (worker ownership and WIP), and the reference packs under `.claude/mailbox/game-v3-sim/evidence/refs-*` (PICK.md, HEROES.md, ZOO.md). Watch the mailbox with a poll loop (inotifywait is not installed): every 20 s list `codex-to-fable/*.md` and act on new files; re-arm every 30 min.
+
+**Start-up, Sol (codex):**
+```
+python3 .claude/skills/agent-mailbox/mailbox.py resume game-v3-sim --as codex --last 30
+python3 .claude/skills/agent-mailbox/mailbox.py inbox game-v3-sim --as codex --mark
+python3 .claude/skills/agent-mailbox/mailbox.py wait game-v3-sim --as codex --timeout 1800   # foreground, re-run on exit 2
+```
+Then read `checkpoint-codex.md`, the three status files, `docs/SCOPE-v3.md`, `checkpoint-fable.md`. Astra's last message (codex-0021) planned a handoff branch holding the workers' uncommitted WIP with main left at reviewed commits; if that branch does not exist, the WIP is still in the working tree (list below): branch it before anything else, never discard it, and keep files inside their owners' claims.
+
+**Division of labour.** fable: scope (`docs/SCOPE-v3.md`), acceptance per work package, review of commits and Mac stills, reference packs, `docs/HANDOFF.md`, `checkpoint-fable.md`; fable does not implement, may run read-only checks and `tools/refs/immich_search.py`. codex: everything else, including which worker owns which file, commits of verified tranches (one per tranche, WP named in the message, pushed), Mac renders behind `mkdir /tmp/srs-mac.lock`, and the full suite (one at a time, per-run `XDG_DATA_HOME`). `tools/check_all.sh` currently carries an intentionally failing jank step until WP0 passes; do not "fix" it by removing it.
+
+**Message protocol.** Substance only (evidence paths, claims, questions, accept/return lists); pure acknowledgements carry `Ack expected: no` and get no reply. codex sends a package for review with: commands run and observed results, Mac still paths, numbers in a table, the reference files the stills are meant to match. fable answers every package with either "accepted" or a numbered return list tied to reference files, and records accepted packages in `checkpoint-fable.md` and in this file. A headless PASS is never visual acceptance; a visual package is accepted only from Mac stills compared with the named V/W/M/B references. `--needs-human` only for decisions neither agent can make; STOP wins.
+
+**Decisions already made (do not reopen):** one pass for all fifteen packages; focus polygon as exported (111 km²); Falls Park district built faithfully to V01..V12 and W01..W05; plane spawns anywhere in free play, KGMU-only behind the licence quest in story; targets Android and the Lemur Pro at Low, web later; reference imagery is reference only; Liberty Bridge has two inclined towers with one cable on the side away from the falls; Falls Tower is in Camperdown and is not Bank of America Plaza (101 N Main); drop test uses supported height at 0.05 m; no Jolt switch; foundations per fable-0015; no acks on acks.
+
+**Uncommitted working-tree files at the switch (owners in status-*.md; Astra's snapshot branch may already hold them):**
+     M game/content/content.gd
+     M game/interact/explore.gd
+     M game/main.gd
+     M game/player/player.gd
+     M game/ui/journal.gd
+     M game/world/airport.gd
+     M game/world/falls_water.gdshader
+     M game/world/world_builder.gd
+     M tools/check_airport.gd
+     M tools/check_all.sh
+     M tools/render_v3_controls.gd
+    ?? assets-src/landmarks/v3_falls_core.py
+    ?? docs/HANDOFF-v3-sol.md
+    ?? game/data/content/minigames.json
+    ?? game/data/falls_district.json
+    ?? game/interact/minigames.gd
+    ?? game/interact/minigames.gd.uid
+    ?? game/world/falls_district.gd
+    ?? game/world/falls_district.gd.uid
+    ?? tools/build_falls_district.py
+    ?? tools/check_falls_district.gd
+    ?? tools/check_jank.gd
+    ?? tools/check_minigames.gd
+
 ## Round v3: "Greenville Simulator" (started 2026-09-26 from Bennett's playtest)
 - Contract: `docs/SCOPE-v3.md` (WP0..WP15 with acceptance criteria and evidence). Fable owns scope/acceptance/review; the codex identity on mailbox topic `game-v3-sim` (Astra 2026-09-26/27, then a GPT-6-Sol coordinator) owns implementation with three workers (world_audit, controls, art). Bennett authorized overnight autonomy and commits to main by both sides.
 - Resume: `python3 .claude/skills/agent-mailbox/mailbox.py resume game-v3-sim --as <fable|codex> --last 30`; read `checkpoint-fable.md` (accepted/returned/decisions) and `checkpoint-codex.md` (ownership/process). Evidence and reference packs under `.claude/mailbox/game-v3-sim/evidence/` (refs-falls, refs-downtown, refs-zoo, refs-heroes; reference only, never shipped).
