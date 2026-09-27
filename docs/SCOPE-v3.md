@@ -230,6 +230,38 @@ Suite ALL PASS; perf gate on the M1 at High and Low; Fable's still review of eve
 the art direction; `bash tools/build_release.sh all` from the worktree with a correct pack report;
 HANDOFF.md and the checkpoints updated.
 
+## Bennett's interim playtest notes (2026-09-27, build `playtest/interim-20260927` @ 34ca388)
+
+Each note is a requirement on the WP named. Acceptance is Fable's, from named evidence, as for every WP. "Ref" is where to look first: Bennett's video index `evidence/refs-video/` (drone/phone, reference only), Immich, OSM cache, BWG/SRA databases.
+
+**Broken first (bugs a player hits):**
+- **P13 (WP6/WP9):** fast travel to Furman traps the player inside the bell tower. Every fast-travel and spawn target must resolve to a verified open, walkable, collider-backed spot outside building hulls. Add a check over all fast-travel targets.
+- **P18 (WP6):** the player can't exit a Bike Taxi ride early and stays stuck standing in the seat. Exit at any time; the player is placed beside the vehicle on walkable ground.
+- **P16 (WP6, rides):** the Bike Taxi driver drives through houses. Rides follow the road/lane graph. **Model:** Greenville Bike Taxi is a tricycle with **two wheels at the back and the passenger seated at the back**, which is different from the trishaw (two wheels at the front, correct as is).
+- **P12 (WP10):** the player clips out of the airplane. Seat and camera have to stay inside the fuselage at all speeds and attitudes.
+- **P10 (WP7):** during Fall for Greenville the crowd stands still, models swap randomly as the player walks (a pooling/LOD identity bug), and vehicles glitch in and out of the street. **No vehicles on Main St during festivals** (closed-street event mode), and crowds that move (browse, queue at tents, walk the closed street).
+- **P15 (WP0):** crosswalks clip under the asphalt. Crosswalk markings sit on the carriageway surface with no z-fight, on every intersection.
+
+**Load and performance:**
+- **P1 (WP1):** the initial loading screen on first launch takes too long. This is the WP1 cold gate; target the isolated historical median (18.2 s working number) or better, and show progress on screen.
+- **P3 (WP15/Low):** performance is still too slow. The Low budget stands (≤ 500 draws, ≤ 400k primitives, 60 fps at Low on the Lemur Pro/Android class).
+
+**World richness:**
+- **P4 (WP2/WP3):** trees and foliage pop in, and the long view is a barren landscape. Greenville's rich canopy must read at distance (impostor/cluster canopy tiers out to the horizon, no visible pop). This comes ahead of cutting more tree cost; solve it with cheap far representations, not by drawing fewer trees.
+- **P9 (WP14):** downtown needs **far more NPCs** (crowds are normal, especially weekends and festivals) and **far more vehicles** on the roads. Density scales by time, weekday and event, within the Low budget (pooled and instanced).
+- **P17 (WP0/WP11):** draw the bike lanes from the BWG database layer (`data/geo/bike_lanes.geojson`, via `sql:bwg`), with correct markings.
+- **P7 (WP14):** bus stops sit at the side of the road (the kerb or sidewalk edge), never in the carriageway.
+
+**Places and names (facts must be true):**
+- **P6 (WP11/WP14):** use **real businesses, not invented ones.** Add **Reedy Rides** (bike rental; OSM way 45091932, 50 South Richardson Street, `shop=bicycle`, about game XZ (−42, −571)). Audit every in-game business name against OSM/County data, and replace the invented ones.
+- **P2 (WP5/WP11):** add the **Grand Bohemian Lodge** at Falls Park (OSM way 41373265, "Grand Bohemian Lodge - Greenville", 44 East Camperdown Way, `tourism=hotel`, about game XZ (107, 117), beside the Liberty Bridge's east landing; drone refs in the 2025-11-09 Falls Park DJI clips).
+- **P8 (WP11):** **Court Square is all brick paving, not asphalt.** Render **M. Judson Booksellers in the old County Courthouse** (130 S Main), the **Westin Poinsett**, the **Chamber of Commerce Building** and **City Hall**, per NEXT5.md.
+- **P11 (WP11):** the statues are rudimentary Lego-like figures. Each must resemble its real counterpart (pose, attire, plinth, bronze patina). Known cause from HANDOFF: the v2 statues are never loaded; fix that first, then raise their fidelity.
+
+**Controls and audio:**
+- **P5 (WP6):** jetpack. The player must be able to **pitch forward and fly fast at constant altitude**, without bobbing up and down; it should feel like Superman. Decouple thrust from pitch, add hold-altitude cruise, bank into turns, speed lines and FOV at speed.
+- **P14 (WP8):** the rain audio is scratchy. Use real storm recordings (CC0 or Bennett's field recordings via `tools/audio/import_field.py`), layered rain, drips and thunder, with no procedural hiss.
+
 ## Order
 
 WP0, then WP1 and WP3 (foundation for load and distance), then WP2 and WP4, then WP5 (the biggest
