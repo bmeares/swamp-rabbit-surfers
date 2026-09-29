@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Heightfield } from './heightfield.js';
 import { makeMaterials, U } from './materials.js';
-import { Sky } from './sky.js';
+import { Env } from './env/index.js';   // clock, calendar, sky, seasons, weather, night lamps (env/index.js)
 import { World } from './world.js';
 import { Player, MODES } from './player.js';
 import { Crowd } from './crowd.js';
@@ -12,6 +12,7 @@ import { setBase } from './models.js';
 import { Input } from './input.js';
 import { FollowCam } from './modes/camera.js';
 import { Bench } from './bench.js';
+import { Traffic } from './traffic/index.js';   // road traffic, parked cars, Main St signals, Greenlink buses + trolley, Bike Taxi (traffic/index.js)
 import { Interact } from './interact/index.js';   // swim / glide / sit / hammock / spots / loop (interact/index.js)
 import { createUI } from './ui/ui.js';   // title / pause / settings / HUD / touch controls / save (ui/ui.js)
 
@@ -49,7 +50,6 @@ splatTex.flipY = false; splatTex.colorSpace = THREE.NoColorSpace; splatTex.gener
 setLoad(0.3, 'Building the neighbourhood...');
 
 const mats = makeMaterials(splatTex, meta);
-const sky = new Sky(scene, renderer, U.uNight);
 const nWorkers = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2));
 const field = new InstField(scene);
 meta.treeH = TREE_HEIGHTS;
@@ -59,7 +59,8 @@ setLoad(0.4, 'Loading models...');
 setupTrees(field); setupProps(field);
 await Promise.all([world.init(nWorkers), player.loadRig('bike')]);
 const landmarks = new Landmarks(scene, meta, hf);
-const crowd = new Crowd(scene, world, U, q.has('nocrowd') ? 0 : 320, q.has('nocrowd') ? 0 : 110);
+const useTraffic = !q.has('notraffic');   // traffic/ supersedes the crowd's ambient cars
+const crowd = new Crowd(scene, world, U, q.has('nocrowd') ? 0 : 320, q.has('nocrowd') || useTraffic ? 0 : 110, { hf, meta, field, BASE });   // crowd.js: people, dogs, wildlife (life/), ambient cars
 world.onTile = (t, added) => crowd.onTile(t, added);
 const input = new Input(canvas);
 
@@ -74,8 +75,14 @@ camera.fov = fcam.fov; camera.updateProjectionMatrix();
 const camEnv = { ground: (x, z) => hf.at(x, z), blocked: (x, y, z) => world.inside(x, z, y) };
 let hour = parseFloat(q.get('hour') || (benchMode ? '12' : '10'));
 const fixedHour = benchMode || q.has('hour');
-const ix = new Interact({ scene, camera, renderer, world, hf, field, meta, player, input, canvas, save: ui.save, enabled: !benchMode && !q.has('nointeract'), getHour: () => hour, playing: () => ui.playing });
-world.onTile = (t, added) => { crowd.onTile(t, added); ix.onTile(t, added); };
+const env = new Env({ scene, renderer, camera, field, ui, save: ui.save, getHour: () => hour, setHour: (h) => { hour = h; }, q, benchMode });   // env/: owns the day / season / weather
+const sky = env.sky;
+const ix = new Interact({ scene, camera, renderer, world, hf, field, meta, player, input, canvas, save: ui.save, enabled: !benchMode && !q.has('nointeract'), getHour: () => hour, playing: () => ui.playing, nowildlife: !q.has('nocrowd') });   // wildlife: life/wildlife.js (crowd.wild) feeds the sightings journal
+if (ix.enabled && !q.has('nocrowd')) ix.wildlife = { update() {}, sightable: () => (crowd.wild ? crowd.wild.sightable() : []) };
+const bell0 = player.onBell; player.onBell = () => { if (bell0) bell0(); crowd.bell(player.pos.x, player.pos.z, player.heading); };   // life/: pedestrians step aside for the bell
+const traffic = new Traffic({ scene, world, hf, meta, player, input, save: ui.save, ui, BASE, env, event: q.get('event'), enabled: useTraffic, noCars: q.has('nocars'), getHour: () => hour, playing: () => ui.playing, busy: () => ix.busy, ixWantsF: () => ix.wantsF });
+traffic.load().catch(e => console.warn('traffic', e));
+world.onTile = (t, added) => { crowd.onTile(t, added); ix.onTile(t, added); traffic.onTile(t, added); };
 world.update(sx, sz, 0);
 player.place(sx, sz, sh);
 if (q.has('mode')) player.setMode(q.get('mode')); else player.setMode(benchMode ? 'ebike' : 'bike');   // bench route speed 24.3 m/s = ebike sprint
@@ -131,7 +138,7 @@ function frame(now) {
   let ixr = ix.neutral();
   if (!ui.playing) { input.edges.clear(); ui.mute(inp); }   // menus / title own the keyboard and touch
   if (ready) {
-    if (input.edge('KeyN')) hour = (hour + 1) % 24;
+    if (input.edge('KeyN')) env.advance(1);
   }
   // camera: look input + the game's follow camera
   const look = [inp.lookX * 0.0055, inp.lookY * 0.004];
@@ -141,22 +148,19 @@ function frame(now) {
     player.setPose(p.x, y, p.z, p.heading, bench.speed, dt);
   } else if (ready && ui.playing) {
     ixr = ix.update(dt, inp, { yaw: Math.atan2(fcam.pivot[0] - fcam.pos[0], -(fcam.pivot[2] - fcam.pos[2])) });
-    if (!(bench && bench.state === 'warm') && !ixr.drive) player.update(dt, inp);
+    if (!(bench && bench.state === 'warm') && !ixr.drive && !traffic.drive) player.update(dt, inp);
   }
   if (!ui.paused && ui.state !== 'title') fcam.update(dt, player.sim, look, camEnv, player.mode === 'plane' ? 0 : inp.orbit);
   camera.position.set(fcam.pos[0], fcam.pos[1], fcam.pos[2]);
   camera.lookAt(fcam.pivot[0], fcam.pivot[1], fcam.pivot[2]);
-  ix.postCamera(camera, dt, fcam);   // sit-and-watch camera, glider chase distance
+  if (!ix.postCamera(camera, dt, fcam)) traffic.postCamera(camera, dt, fcam);   // sit-and-watch camera, glider chase distance; riding a bus / Bike Taxi (traffic/)
   if (ui.state === 'title') ui.titleCam(camera, time); else if (ui.titleFov) ui.leaveTitleCam(camera);   // the menu vista drifts over the falls
   // time of day + sky
-  if (!fixedHour && !ui.clockFrozen) hour = (hour + dt / 60 * ixr.rate) % 24;   // a day lasts 24 minutes (interact/: 0 while the sit-and-watch clock runs)
-  if (ixr.dHour) hour = (hour + ixr.dHour + 24) % 24;   // hammock hour, sit-and-watch 60x
   const cx = Math.round(player.pos.x / 4) * 4, cz = Math.round(player.pos.z / 4) * 4;
-  sky.update(hour, new THREE.Vector3(cx, player.pos.y, cz));
-  sky.mesh.position.copy(camera.position);
+  env.update(dt, new THREE.Vector3(cx, player.pos.y, cz), camera, { rate: ixr.rate, frozen: fixedHour || ui.clockFrozen, dHour: ixr.dHour });   // clock (a day lasts 20 min, long dusk), sky, weather, seasons
   U.uTime.value = time;
   landmarks.update(player.pos.x, player.pos.z);
-  if (ready) { player.obst.begin(); crowd.update(dt, player.pos.x, player.pos.z, time); }
+  if (ready) { player.obst.begin(); traffic.update(dt); crowd.quality = ui.save.settings.quality; crowd.update(dt, player.pos.x, player.pos.z, time, hour); }
   const jsMs = performance.now() - t0;
   renderer.render(scene, camera);
   const cpu = performance.now() - t0;
@@ -190,5 +194,5 @@ function frame(now) {
 function gpuName() {
   try { const gl = renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; } catch { return 'unknown'; }
 }
-window.__srs = { interact: ix, ui, landmarks, field, renderer, scene, camera, world, player, crowd, sky, get ready() { return ready; }, setCam(y, p) { fcam.yaw = y - player.heading; fcam.heading = y; fcam.pitch = p; }, fcam, setHour(h) { hour = h; } };
+window.__srs = { traffic, interact: ix, ui, landmarks, field, renderer, scene, camera, world, player, crowd, sky, env, get ready() { return ready; }, setCam(y, p) { fcam.yaw = y - player.heading; fcam.heading = y; fcam.pitch = p; }, fcam, setHour(h) { hour = h; } };
 requestAnimationFrame(frame);

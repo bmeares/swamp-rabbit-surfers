@@ -1,7 +1,7 @@
 // Near-player obstacle boxes (people, cars, buses, trolley) for push-out, like game/player/player.gd _push_out / _bus_push.
 // The crowd calls add() for agents close to the rider each frame (crowd.obst = player.obst); sim.pushOut resolves them.
 export class Obstacles {
-  constructor(cap = 48) { this.a = new Float32Array(cap * 8); this.cap = cap; this.n = 0; }
+  constructor(cap = 96) { this.a = new Float32Array(cap * 8); this.cap = cap; this.n = 0; }
   begin() { this.n = 0; }
   // oriented box: centre (x,z), base height y, half sizes hx (across) hz (along), forward unit (fx,fz), top = height above y
   add(x, z, y, hx, hz, fx, fz, top = 1.8) {

@@ -26,7 +26,7 @@ const CSS = `
 #gauge i{display:block;height:100%;width:100%;background:#e8c547}
 #gauge.fuel i{background:#5fb3e0}
 #plane{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);display:none;background:#0008;padding:6px 14px;border-radius:12px;font:12px ui-monospace,monospace;color:#fff;white-space:pre;text-align:center;pointer-events:none}
-#toast{position:fixed;left:50%;top:14%;transform:translateX(-50%);background:#000b;color:#fff;padding:8px 16px;border-radius:14px;font:600 14px system-ui;opacity:0;transition:opacity .4s;pointer-events:none;z-index:41}`;
+#modetoast{position:fixed;left:50%;top:14%;transform:translateX(-50%);background:#000b;color:#fff;padding:8px 16px;border-radius:14px;font:600 14px system-ui;opacity:0;transition:opacity .4s;pointer-events:none;z-index:41}`;
 
 export class ModeUI {
   constructor(player) {
@@ -36,7 +36,7 @@ export class ModeUI {
     this.el = mk('vp'); this.el.innerHTML = '<div class="box"><h2>CHOOSE YOUR RIDE</h2><p>Release Tab to select &bull; arrows or click</p><div id="vprows"></div></div>';
     this.rows = this.el.querySelector('#vprows');
     this.gauge = mk('gauge'); this.gauge.innerHTML = '<i></i>'; this.bar = this.gauge.firstChild;
-    this.plane = mk('plane'); this.toastEl = mk('toast');
+    this.plane = mk('plane'); this.toastEl = mk("modetoast");
     const hint = document.getElementById('hint');
     if (hint) hint.innerHTML = 'WASD / arrows move &middot; drag mouse / Q,E look &middot; Space jump / power &middot; Shift sprint &middot; B bell &middot; Tab next ride (hold: picker) &middot; 1-7 pick ride &middot; N time of day &middot; F3 stats';
     this.el.addEventListener('pointerdown', (e) => { if (e.target === this.el) this.close(); });

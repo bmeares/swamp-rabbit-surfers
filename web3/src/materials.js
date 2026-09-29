@@ -1,8 +1,12 @@
 import * as THREE from 'three';
 import { PAL } from './kit.js';
 
-export const U = { uNight: { value: 0 }, uTime: { value: 0 } };
+export const U = { uNight: { value: 0 }, uTime: { value: 0 },
+  // env/ (weather + seasons): wetness 0..1 (roads darken, puddles, sheen), snow cover 0..1, the sky colour the wet ground reflects, wind 0..1.6
+  uWet: { value: 0 }, uSnow: { value: 0 }, uSkyRefl: { value: new THREE.Color(0.5, 0.6, 0.75) }, uWind: { value: 0.3 } };
 const col = (h) => new THREE.Color(h);
+// season-tinted ground colours; env/index.js eases these (materials read the same objects)
+export const GROUND = { grassA: { value: col(PAL.grassDark) }, grassB: { value: col(PAL.grassLight) }, mulch: { value: col(PAL.mulch) }, water: { value: new THREE.Color(1, 1, 1) } };
 
 const GLSL_NOISE = `
   float h21(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -18,7 +22,8 @@ export function kitMaterial(opts = {}) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', 'attribute float aMask; varying float vMask;\n#include <common>')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask;')
-      .replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace('vColor.xyz *= instanceColor.xyz;', 'vColor.xyz *= mix(vec3(1.0), (aMask > 1.5 && aMask < 2.5 ? instanceColor.zxy * 0.55 + 0.06 : instanceColor.xyz), aMask > 2.5 ? 0.0 : min(aMask, 1.0));'));
+      // (three r186 writes `vColor.rgb *= instanceColor.rgb;` where older releases wrote `.xyz`: match both, or the mask is ignored and the instance colour tints every part)
+      .replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace(/vColor\.(xyz|rgb) \*= instanceColor\.(xyz|rgb);/, 'vColor.rgb *= mix(vec3(1.0), (aMask > 1.5 && aMask < 2.5 ? instanceColor.zxy * 0.55 + 0.06 : instanceColor.rgb), aMask > 2.5 ? 0.0 : min(aMask, 1.0));'));
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', 'varying float vMask; uniform float uNight;\n#include <common>')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vMask > 2.5) totalEmissiveRadiance += vColor.rgb * (0.25 + 1.6 * uNight);');
@@ -75,12 +80,12 @@ export function makeMaterials(splatTex, meta) {
   terrain.onBeforeCompile = (sh) => {
     sh.uniforms.uSplat = { value: splatTex };
     sh.uniforms.uSpl = { value: new THREE.Vector4(sp.x0, sp.z0, 1 / (sp.w * sp.px), 1 / (sp.h * sp.px)) };
-    sh.uniforms.uNight = U.uNight;
-    sh.uniforms.uGrassA = { value: col(PAL.grassDark) }; sh.uniforms.uGrassB = { value: col(PAL.grassLight) }; sh.uniforms.uMulch = { value: col(PAL.mulch) };
+    sh.uniforms.uNight = U.uNight; sh.uniforms.uWet = U.uWet; sh.uniforms.uSnow = U.uSnow;
+    sh.uniforms.uGrassA = GROUND.grassA; sh.uniforms.uGrassB = GROUND.grassB; sh.uniforms.uMulch = GROUND.mulch;
     sh.uniforms.uDirt = { value: col(PAL.dirt) }; sh.uniforms.uPaved = { value: col(PAL.paved) }; sh.uniforms.uRock = { value: col('#8a8478') };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', 'varying vec3 vWP; varying vec3 vWN;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = transformed; vWN = normal;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `varying vec3 vWP; varying vec3 vWN; uniform sampler2D uSplat; uniform vec4 uSpl; uniform vec3 uGrassA, uGrassB, uMulch, uDirt, uPaved, uRock;
+      .replace('#include <common>', `varying vec3 vWP; varying vec3 vWN; uniform sampler2D uSplat; uniform vec4 uSpl; uniform vec3 uGrassA, uGrassB, uMulch, uDirt, uPaved, uRock; uniform float uWet, uSnow;
         ${GLSL_NOISE}
         #include <common>`)
       .replace('#include <map_fragment>', `
@@ -97,6 +102,8 @@ export function makeMaterials(splatTex, meta) {
         float rock = smoothstep(0.17, 0.36, slope);
         vec3 rockc = uRock * (0.85 + 0.25 * vnoise(wxz * vec2(0.5, 0.35)));
         gcol = mix(gcol, rockc, rock);
+        gcol *= 1.0 - 0.3 * uWet * (1.0 - spl.a);
+        gcol = mix(gcol, vec3(0.86, 0.9, 0.95), uSnow * smoothstep(0.55, 0.9, normalize(vWN).y) * (0.5 + 0.5 * (1.0 - spl.a)));
         diffuseColor.rgb *= gcol;`);
   };
 
@@ -104,13 +111,13 @@ export function makeMaterials(splatTex, meta) {
   const road = new THREE.MeshLambertMaterial({ color: 0xffffff });
   road.polygonOffset = true; road.polygonOffsetFactor = -1; road.polygonOffsetUnits = -1;
   road.onBeforeCompile = (sh) => {
-    sh.uniforms.uNight = U.uNight;
+    sh.uniforms.uNight = U.uNight; sh.uniforms.uWet = U.uWet; sh.uniforms.uSnow = U.uSnow; sh.uniforms.uSkyRefl = U.uSkyRefl;
     for (const [k, v] of Object.entries({ uAsph: PAL.asphalt, uAsphL: PAL.asphaltLight, uConc: PAL.concrete, uCurb: PAL.curb, uBrick: PAL.brick, uBrickD: PAL.brickDark, uTrail: '#b6a98f', uYellow: '#e9b84a', uWhite: '#f2efe6', uStone: '#d9d2c3' })) sh.uniforms[k] = { value: col(v) };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', 'attribute vec4 aSurf; varying vec4 vS; varying vec2 vR; varying vec3 vWP;\n#include <common>')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = aSurf; vR = uv; vWP = transformed;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `varying vec4 vS; varying vec2 vR; varying vec3 vWP; uniform vec3 uAsph, uAsphL, uConc, uCurb, uBrick, uBrickD, uTrail, uYellow, uWhite, uStone;
+      .replace('#include <common>', `varying vec4 vS; varying vec2 vR; varying vec3 vWP; uniform vec3 uAsph, uAsphL, uConc, uCurb, uBrick, uBrickD, uTrail, uYellow, uWhite, uStone, uSkyRefl; uniform float uWet, uSnow; float gPud;
         ${GLSL_NOISE}
         float band(float x, float a, float b){ float w = max(fwidth(x), 1e-4); return clamp(min(x - a, b - x) / w + 0.5, 0.0, 1.0) * clamp((b - a) / w, 0.0, 1.0); }
         #include <common>`)
@@ -154,7 +161,15 @@ export function makeMaterials(splatTex, meta) {
             float e = max(band(across, hw - 0.62, hw - 0.5), band(-across, hw - 0.62, hw - 0.5)); c = mix(c, uWhite, e * 0.85 * mfade);
           }
         } else { c = uStone * (0.96 + 0.06 * nz); }
-        diffuseColor.rgb *= c;`);
+        // weather: wet surfaces darken, puddles collect in noise hollows (dark, mirror-bright at grazing angles), snow dusts the flat top
+        float pud = uWet * smoothstep(0.56, 0.7, fbm2(wp * 0.23 + 7.0)) * (kind == 2 ? 0.5 : 1.0);
+        c *= 1.0 - 0.28 * uWet; c = mix(c, c * 0.5, pud);
+        c = mix(c, vec3(0.88, 0.91, 0.95) * (0.94 + 0.08 * nz), uSnow * 0.85);
+        gPud = pud;
+        diffuseColor.rgb *= c;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
+          totalEmissiveRadiance += uSkyRefl * (gPud * (0.18 + 0.75 * fr) + uWet * 0.05 * fr) * (1.0 - uSnow); }`);
   };
 
   // ---------------- buildings ----------------
@@ -225,9 +240,9 @@ export function makeMaterials(splatTex, meta) {
   };
 
   // ---------------- water: teal reaches, soft glints, white flow-stretched streaks where the surface tips over ----------------
-  const water = fogShader({ uTime: U.uTime, uNight: U.uNight },
+  const water = fogShader({ uTime: U.uTime, uNight: U.uNight, uWTint: GROUND.water },
     `varying vec3 vWP; void main(){ vWP = (modelMatrix * vec4(position, 1.0)).xyz; vec4 mvPosition = viewMatrix * vec4(vWP, 1.0); gl_Position = projectionMatrix * mvPosition; }`,
-    `varying vec3 vWP; uniform float uTime, uNight; ${GLSL_NOISE}
+    `varying vec3 vWP; uniform float uTime, uNight; uniform vec3 uWTint; ${GLSL_NOISE}
      void main(){
        vec3 fn = normalize(cross(dFdx(vWP), dFdy(vWP)));
        if (fn.y < 0.0) fn = -fn;
@@ -245,7 +260,7 @@ export function makeMaterials(splatTex, meta) {
        float glint = smoothstep(0.80, 0.95, vnoise(vWP.xz * 0.9 + vec2(uTime * 0.5, -uTime * 0.35))) * (1.0 - steep) * 0.22;
        float foam = clamp(streak * 1.0 + steep * 0.35 + glint, 0.0, 1.0);
        vec3 col = mix(water, vec3(0.92, 0.95, 0.97), foam);
-       col *= (1.0 - 0.7 * uNight);
+       col *= uWTint * (1.0 - 0.7 * uNight);
        gl_FragColor = vec4(col, 0.92);
        #include <colorspace_fragment>
      }`, { transparent: true, side: THREE.DoubleSide });

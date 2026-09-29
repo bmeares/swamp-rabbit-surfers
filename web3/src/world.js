@@ -122,7 +122,7 @@ export class World {
     if (m.water.count) { const g = this.geom(m.water, false); const me = new THREE.Mesh(g, this.mats.water); me.renderOrder = 2; grp.add(me); t.geoms.push(g); }
     // instanced vegetation + street furniture: registered with the distance-tiered field
     m.trees.forEach((tr, sp) => { if (tr.count) this.field.setItems('tree' + sp, k, tr.mat, tr.col); });
-    m.pcars.forEach((tr, t) => { if (tr.count) this.field.setItems('pcar' + t, k, tr.mat, tr.col); });
+    if (!this.noPcars) m.pcars.forEach((tr, t) => { if (tr.count) this.field.setItems('pcar' + t, k, tr.mat, tr.col); });   // traffic/parked.js owns parked cars when it is on (world.noPcars)
     if (m.lamps.length) {
       const n = m.lamps.length / 3, lm = new Float32Array(n * 16);
       for (let i = 0; i < n; i++) {
