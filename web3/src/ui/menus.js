@@ -4,6 +4,7 @@
 // ui.addSetting({tab, type, ...}) lets any module add rows (season, weather, events, wardrobe, co-op...).
 import { dragScroll } from './scroll.js';
 import { ICON } from './icons.js';
+import { solar, NOON } from '../env/solar.js';
 
 const TABS = ['Game', 'World', 'Display', 'Sound', 'Controls'];
 const VOL_LABEL = { master: 'Master volume', ambience: 'Ambience', sfx: 'Effects', vehicle: 'Vehicles', music: 'Music', ui: 'Interface' };
@@ -16,7 +17,17 @@ const TOUCH_HELP = [
   ['Move', 'the left thumb: a floating stick'], ['Look', 'drag anywhere on the right'], ['Use', 'the big round button (talk, eat, bus, hammock...)'], ['Jump', 'the arrow; on the jetpack it is the power button: hold to climb, release and gravity descends'],
   ['Sprint', 'the double chevron (hold)'], ['Wheels', 'the bicycle switches ride'], ['Map / Pause', 'the round chips, top right'],
 ];
-const TIME_PRESETS = [['Sunrise', 6.6], ['Noon', 12.5], ['Sunset', 18.6], ['Midnight', 0]];
+// the sun's real rising / setting hour for the current season (env solar path, the Godot env.gd solar()), so Sunrise is never dark in fall / winter
+function sunTimes(season) {
+  const n = NOON[season] ?? 13.4; let rise = 6.6, set = 18.6;
+  for (let t = 0; t <= n; t += 0.02) if (solar(t, season)[0] >= 0) { rise = t; break; }
+  for (let t = 24; t >= n; t -= 0.02) if (solar(t, season)[0] >= 0) { set = t; break; }
+  return { rise, set, noon: n };
+}
+const timePresets = () => {
+  const season = window.__srs?.env?.season || 'fall', t = sunTimes(season);
+  return [['Sunrise', Math.min(23.9, t.rise + 0.2)], ['Noon', t.noon], ['Sunset', Math.max(0, t.set - 0.45)], ['Midnight', 0]];
+};
 
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -38,7 +49,7 @@ export class Menus {
     D({ tab: 'Game', type: 'toggle', label: 'Free play (every ride, unlimited sprint and jetpack)', key: 'freePlay', where: 'both' });
     D({ tab: 'Game', type: 'action', label: 'Get unstuck', where: 'pause', fn: () => { U.resume(); U.ctx.unstuck?.(); } });
     D({ tab: 'Game', type: 'action', label: 'Save now', where: 'pause', fn: (e) => { U.saveNow(); const b = e.currentTarget; b.textContent = 'Saved'; setTimeout(() => { b.textContent = 'Save now'; }, 1200); } });
-    D({ tab: 'Game', type: 'action', label: 'Quit to title', where: 'pause', fn: () => U.toTitle() });
+    D({ tab: 'Game', type: 'action', label: 'Quit to title', where: 'pause', order: 99, fn: () => U.toTitle() });
     D({ tab: 'World', type: 'time', where: 'pause' });
     D({ tab: 'Display', type: 'seg', label: 'Quality', key: 'quality', options: [['Low', 'Low'], ['High', 'High']], where: 'both' });
     D({ tab: 'Display', type: 'seg', label: 'Render resolution', key: 'renderRes', options: [['Auto', 'Auto'], ['720p', '720p'], ['1080p', '1080p'], ['Native', 'Native']], where: 'both' });
@@ -56,7 +67,7 @@ export class Menus {
   buildPages(where) {
     const pages = {}; const U = this.ui;
     for (const t of TABS) pages[t] = h('div', 'page');
-    for (const d of this.defs) {
+    for (const d of this.defs.slice().sort((a, b) => (a.order || 0) - (b.order || 0))) {
       if (d.where && d.where !== 'both' && d.where !== where) continue;
       if (d.when && !d.when()) continue;
       const host = pages[d.tab] || (pages[d.tab] = h('div', 'page'));
@@ -121,7 +132,7 @@ export class Menus {
     i.addEventListener('input', () => { U.ctx.setHour(+i.value); paint(+i.value); });
     f.appendChild(r);
     const row = h('div', 'seg'); row.style.marginTop = '.4em';
-    for (const [n, hr] of TIME_PRESETS) { const b = h('button', 'btn', n); b.type = 'button'; b.addEventListener('click', () => { U.ctx.setHour(hr); paint(hr); }); row.appendChild(b); }
+    for (const [n] of timePresets()) { const b = h('button', 'btn', n); b.type = 'button'; b.addEventListener('click', () => { const hr = timePresets().find(p => p[0] === n)[1]; U.ctx.setHour(hr); paint(hr); }); row.appendChild(b); }
     f.appendChild(row);
     const fr = this.row({ type: 'toggle', label: 'Freeze the clock', get: () => U.frozen, set: v => { U.frozen = v; } });
     fr.style.marginTop = '.4em'; f.appendChild(fr);
@@ -150,6 +161,7 @@ export class Menus {
     const cont = mk('Continue', () => U.begin('continue')); cont.disabled = !has;
     mk('New Game', () => this.confirmNew(false));
     mk('Free Play', () => this.confirmNew(true));
+    mk('Wardrobe', () => U.wardrobe?.open('title'));
     const side = h('div', 'side hidden'); let sheet = null;
     mk('Settings', () => {
       if (!sheet) { const pages = this.buildPages('title'); for (const k of Object.keys(pages)) if (k === 'Game' && false) delete pages[k]; const foot = h('footer'); const back = h('button', 'btn', 'Back'); back.type = 'button'; back.addEventListener('click', () => side.classList.add('hidden')); foot.appendChild(back);
@@ -180,13 +192,4 @@ export class Menus {
   }
   refreshOpen() { if (this.ui.state === 'pause') this.showPause(); }
   hidePause() { const e = this.pauseEl; e.classList.remove('show'); setTimeout(() => { if (!e.classList.contains('show')) { e.classList.add('hidden'); e.innerHTML = ''; } }, 360); }
-  // ---- full map overlay ----------------------------------------------------------------------------
-  showMap(mv) {
-    const el = this.mapEl; el.innerHTML = '<div class="scrim"></div><div class="frame"><canvas></canvas><button class="btn x" aria-label="Close map"></button><div class="cap caps">Drag to pan &middot; pinch or wheel to zoom &middot; M to close</div></div>';
-    el.classList.remove('hidden'); requestAnimationFrame(() => el.classList.add('show'));
-    el.querySelector('.x').innerHTML = ICON.close.replace('<svg', '<svg style="width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-linecap:round"');
-    el.querySelector('.x').addEventListener('click', () => this.ui.toggleMap(false)); el.querySelector('.scrim').addEventListener('click', () => this.ui.toggleMap(false));
-    return el.querySelector('canvas');
-  }
-  hideMap() { const e = this.mapEl; e.classList.remove('show'); setTimeout(() => { if (!e.classList.contains('show')) { e.classList.add('hidden'); e.innerHTML = ''; } }, 360); }
 }

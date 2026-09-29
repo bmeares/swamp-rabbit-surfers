@@ -21,6 +21,7 @@ export class Hud {
       <div id="compass"><div class="strip"></div></div>
       <div id="minimap" class="off"><canvas></canvas></div>
       <div id="fps" class="pill caps off">-- FPS</div>
+      <div id="boundary" class="pill"><b class="caps">Greenville ends here</b><span class="caps"></span></div>
       <div id="toast" class="pill"></div>
       <div id="prompt" class="pill" style="display:none"><span class="kc">F</span><span class="t"></span></div>
       <div id="hint" class="pill"></div>`;
@@ -28,9 +29,9 @@ export class Hud {
     const $ = s => el.querySelector(s);
     this.e = { bucks: $('.bucks'), coin: $('.coin'), mode: $('.mode'), place: $('.place'), info: $('.info'), gain: $('.gain'), banner: $('#banner'), bannerT: $('#banner span'),
       compass: $('#compass'), strip: $('#compass .strip'), minimap: $('#minimap'), mmc: $('#minimap canvas'), fps: $('#fps'), toast: $('#toast'), prompt: $('#prompt'),
-      pkey: $('#prompt .kc'), ptxt: $('#prompt .t'), hint: $('#hint'), card: $('#card') };
+      pkey: $('#prompt .kc'), ptxt: $('#prompt .t'), hint: $('#hint'), card: $('#card'), bnd: $('#boundary'), bndT: $('#boundary span') };
     this.s = { bucks: -1, mode: '', place: '\u0001', info: '', prompt: '\u0001', heading: 1e9 };
-    this.toastT = 0; this.bannerT = 0; this.placeT = 0; this.mmT = 0; this.hintT = 0; this.acc = 0; this.nfr = 0; this.places = null; this.placeOverride = null;
+    this.toastT = 0; this.bnd = { a: 0, hold: 0, text: '', probe: 0, ahead: false }; this.bannerT = 0; this.placeT = 0; this.mmT = 0; this.hintT = 0; this.acc = 0; this.nfr = 0; this.places = null; this.placeOverride = null;
     this.buildCompass();
     addEventListener('srs:toast', e => this.toast(e.detail?.text));
     addEventListener('srs:prompt', e => this.prompt(e.detail?.text, e.detail?.key));
@@ -63,11 +64,11 @@ export class Hud {
     this.s.bucks = n; this.e.bucks.textContent = n;
   }
   setMode(m) { if (m === this.s.mode) return; this.s.mode = m; this.e.mode.textContent = (MODE_NAME[m] || m).toUpperCase(); }
-  toast(t) { const e = this.e.toast; if (!t) { e.classList.remove('show'); this.toastT = 0; return; } e.textContent = t.replace(/\n/g, '   '); e.classList.add('show'); this.toastT = 6.5; }
+  toast(t) { const e = this.e.toast; if (!t) { e.classList.remove('show'); this.el.classList.remove('toasting'); this.toastT = 0; return; } e.textContent = t.replace(/\n/g, '   '); e.classList.add('show'); this.el.classList.add('toasting'); this.toastT = 6.5; }
   banner(t) { if (!t) return; this.e.bannerT.textContent = t.toUpperCase(); this.e.banner.classList.add('show'); this.bannerT = 5.2; }
   prompt(t, key) {
     if ((t || '') === this.s.prompt && !key) return; this.s.prompt = t || '';
-    const p = this.e.prompt; p.style.display = t ? '' : 'none'; if (!t) return;
+    const p = this.e.prompt; p.style.display = t ? '' : 'none'; this.el.classList.toggle('prompting', !!t); if (!t) return;
     this.e.ptxt.textContent = t;
     const touch = document.body.classList.contains('touch');
     if (touch) this.e.pkey.innerHTML = ICON.tap.replace('<svg', '<svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"'); else this.e.pkey.textContent = key || 'F';
@@ -86,17 +87,37 @@ export class Hud {
     this.e.minimap.classList.toggle('off', !s.minimap || this.ui.mapOpen);
     this.e.fps.classList.toggle('off', !s.showFps);
   }
+  // The edge of the web map (Godot main.gd _keep_in_focus): a notice while the rider is outside or about to leave, and a soft return to the map edge.
+  boundary(dt) {
+    const p = this.ctx.player, bb = this.ctx.meta.bbox, B = this.bnd, plane = p.mode === 'plane';
+    if (this.ui.state !== 'play' || this.ui.paused) { if (B.a > 0) { B.a = 0; this.e.bnd.style.opacity = 0; } return; }
+    B.hold = Math.max(0, B.hold - dt);
+    const x = p.pos.x, z = p.pos.z, M = 3;
+    const inside = x > bb[0] + M && x < bb[2] - M && z > bb[1] + M && z < bb[3] - M;
+    if ((B.probe -= dt) <= 0) {
+      B.probe = 0.15; const sp = Math.abs(p.speed || 0), reach = plane ? Math.min(520, Math.max(300, sp * 4 + 180)) : Math.min(18, Math.max(7, sp * 0.8 + 5)), hd = p.heading;
+      const ax = x + Math.sin(hd) * reach, az = z - Math.cos(hd) * reach; B.ahead = !(ax > bb[0] && ax < bb[2] && az > bb[1] && az < bb[3]);
+    }
+    if (!inside || B.ahead) { B.hold = 3; const t = plane ? 'TURNING BACK TOWARD GREENVILLE' : 'FOLLOW THE TRAIL BACK INTO TOWN'; if (t !== B.text) { B.text = t; this.e.bndT.textContent = t; } }
+    const want = B.hold > 0 ? 1 : 0; B.a += Math.sign(want - B.a) * Math.min(Math.abs(want - B.a), dt * (want ? 3 : 1.3));
+    const o = B.a < 0.01 ? 0 : B.a; if (o !== B.o) { B.o = o; this.e.bnd.style.opacity = o; this.e.bnd.style.visibility = o ? 'visible' : 'hidden'; }
+    if (!inside) {   // back to the map edge: the world beyond has no terrain
+      const s = p.sim, nx = Math.max(bb[0] + M, Math.min(bb[2] - M, x)), nz = Math.max(bb[1] + M, Math.min(bb[3] - M, z));
+      s.x = nx; s.z = nz; p.pos.x = nx; p.pos.z = nz; s.speed *= 0.6;
+    }
+  }
   // per frame (rawDt seconds): cheap, text only on change
   frame(rawDt, dt, now, cam) {
     const ctx = this.ctx, p = ctx.player, S = this.ui.settings;
     this.setMode(p.mode); this.setBucks(this.ui.save.bucks());
-    if (this.toastT > 0 && (this.toastT -= dt) <= 0) this.e.toast.classList.remove('show');
+    if (this.toastT > 0 && (this.toastT -= dt) <= 0) { this.e.toast.classList.remove('show'); this.el.classList.remove('toasting'); }
     if (this.bannerT > 0 && (this.bannerT -= dt) <= 0) this.e.banner.classList.remove('show');
     if (this.hintT > 0 && (this.hintT -= dt) <= 0) this.e.hint.classList.remove('show');
     if ((this.placeT -= dt) <= 0) {
       this.placeT = 0.5; const np = this.placeAt(p.pos.x, p.pos.z);
       if (np !== this.s.place) { if (np && this.s.place !== '\u0001') this.banner(np); this.s.place = np; this.e.place.textContent = (np || 'Greenville').toUpperCase(); }
     }
+    this.boundary(rawDt);
     if (S.showFps) {
       this.acc += rawDt; this.nfr++;
       if (this.acc > 0.5) { this.e.fps.textContent = `${Math.round(this.nfr / this.acc)} FPS  ${(this.acc / this.nfr * 1000).toFixed(1)} MS`; this.acc = 0; this.nfr = 0; }
@@ -107,7 +128,7 @@ export class Hud {
       if (Math.abs(hd - this.s.heading) > 0.25) { this.s.heading = hd; this.e.strip.style.transform = `translateX(${-(hd + 360) * 2}px)`; }
     }
     if (S.minimap && !this.ui.mapOpen && (this.mmT -= dt) <= 0) {
-      this.mmT = 1 / 24; this.mm.draw(p.pos.x, p.pos.z, p.heading, 190, { rotate: S.minimapRotate, yaw: ctx.camYaw?.() ?? 0, loop: loopRoute() });
+      this.mmT = 1 / 24; this.mm.draw(p.pos.x, p.pos.z, p.heading, 190, { rotate: S.minimapRotate, yaw: ctx.camYaw?.() ?? 0, loop: loopRoute(), marks: window.__srs?.story?.marks?.() });
     }
   }
 }

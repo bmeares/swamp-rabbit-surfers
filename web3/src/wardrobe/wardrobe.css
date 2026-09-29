@@ -1,0 +1,38 @@
+/* Wardrobe screen (wardrobe/index.js): an ink panel on the left (bottom sheet on portrait phones) over the live turntable of the rider. */
+body.wardrobe #hudroot, body.wardrobe #touch { display: none !important; }
+.wr { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+.wr::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(var(--ink) / .62) 0%, rgb(var(--ink) / .3) 34%, transparent 62%); pointer-events: none; }
+.wr-hit { position: absolute; inset: 0; pointer-events: auto; touch-action: none; cursor: grab; }
+.wr-panel { position: absolute; left: calc(var(--sal) + max(14px, 4vw)); top: calc(var(--sat) + 22px); bottom: calc(var(--sab) + 22px); width: min(27em, 46vw); display: flex; flex-direction: column; padding: 0; pointer-events: auto; overflow: hidden; }
+.wr-panel header { flex: none; padding: 1em 1.3em 0; }
+.wr-panel h2 { margin: 0; font: 640 1.9em/1.05 var(--serif); font-variation-settings: 'opsz' 72, 'SOFT' 100, 'WONK' 1; text-shadow: 0 2px 8px rgb(var(--ink) / .5); }
+.wr-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: .1em 1.3em .8em; display: flex; flex-direction: column; gap: .95em; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: rgb(var(--accent) / .5) transparent; -webkit-overflow-scrolling: touch; }
+.wr-body::-webkit-scrollbar { width: 6px; } .wr-body::-webkit-scrollbar-thumb { background: rgb(var(--accent) / .45); border-radius: 3px; }
+.wr-body.drag { cursor: grabbing; }
+.wr-panel footer { flex: none; display: flex; gap: .6em; padding: .7em 1.3em 1em; border-top: 1px solid rgb(var(--accent) / .18); }
+.wr-panel footer .chip { flex: 1 1 0; width: auto; justify-content: center; text-align: center; min-height: 2.8em; font-size: 1.1em; }
+.wr-head { display: flex; justify-content: space-between; align-items: baseline; gap: .6em; margin-bottom: .35em; }
+.wr-head .caps { font-size: .72em; } .wr-head b { font: 600 .95em var(--font); color: var(--c-gold); text-align: right; }
+.wr-row .seg .btn { min-height: 2.6em; font-size: 1.02em; }
+.wr-sw { display: flex; flex-wrap: wrap; gap: .5em; }
+.wr-dot { appearance: none; width: 2.5em; height: 2.5em; border-radius: 50%; border: 2px solid rgb(var(--text) / .3); cursor: pointer; padding: 0; box-shadow: 0 2px 6px rgb(0 0 0 / .35), inset 0 -6px 10px rgb(0 0 0 / .18); transition: transform .1s, border-color .1s; }
+.wr-dot:hover { transform: scale(1.08); border-color: rgb(var(--text) / .7); }
+.wr-dot.on { border-color: var(--c-gold); box-shadow: 0 0 0 3px rgb(var(--accent) / .55), 0 2px 6px rgb(0 0 0 / .35); transform: scale(1.06); }
+.wr-step { display: flex; align-items: center; gap: .5em; }
+.wr-step button { appearance: none; flex: none; width: 2.8em; height: 2.6em; border-radius: 10px; border: 1px solid rgb(var(--accent) / .3); background: rgb(var(--ink) / .5); color: var(--c-text); font-size: 1.4em; line-height: 1; cursor: pointer; }
+.wr-step button:hover, .wr-step button:active { background: rgb(117 79 43 / .8); color: var(--c-gold); }
+.wr-name { flex: 1; text-align: center; font: 600 1.05em var(--serif); min-height: 1.4em; }
+.wr-hint { position: absolute; left: calc(var(--sal) + max(14px, 4vw) + min(27em, 46vw) + 3vw); right: 3vw; bottom: calc(var(--sab) + 26px); text-align: center; font-size: .72em; pointer-events: none; opacity: .8; text-shadow: 0 1px 6px rgb(var(--ink) / .8); }
+@media (max-width: 760px) and (orientation: portrait) {
+  .wr::before { background: linear-gradient(0deg, rgb(var(--ink) / .6) 0%, rgb(var(--ink) / .2) 50%, transparent 70%); }
+  .wr-panel { left: calc(var(--sal) + 10px); right: calc(var(--sar) + 10px); top: auto; bottom: calc(var(--sab) + 10px); width: auto; height: min(50vh, 27em); }
+  .wr-panel h2 { font-size: 1.45em; } .wr-panel header { padding: .7em 1em 0; } .wr-panel .rule { margin: .3em 0 .3em; }
+  .wr-body { padding: 0 1em .5em; gap: .8em; } .wr-panel footer { padding: .55em 1em .7em; }
+  .wr-hint { left: 0; right: 0; top: calc(var(--sat) + 14px); bottom: auto; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .wr-panel { top: calc(var(--sat) + 8px); bottom: calc(var(--sab) + 8px); width: min(22em, 46vw); }
+  .wr-panel header { padding: .6em 1.1em 0; } .wr-panel h2 { font-size: 1.4em; } .wr-panel .rule { margin: .25em 0 .3em; }
+  .wr-body { gap: .7em; padding-bottom: .4em; } .wr-panel footer { padding: .4em 1.1em .6em; }
+  .wr-hint { display: none; }
+}

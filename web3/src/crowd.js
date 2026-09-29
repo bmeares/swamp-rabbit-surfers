@@ -8,6 +8,7 @@ import { kitMaterial } from './materials.js';
 import { PeopleRender, POSE, FLAG, SHIRTS, SHAPES, SHAPE_HS } from './life/people.js';
 import { Dogs, BREEDS } from './life/dogs.js';
 import { Wildlife } from './life/wildlife.js';
+import { zoneCensus, stepZone, prepareZone, endZone } from './events/zone.js';   // festival crowds (events/zone.js): crowd.setZone / clearZone, agents with mode 'zone'
 
 const RING = 250, NEAR = 46, SPAWN_MIN = 130;
 const BUDGET = { High: 96, Low: 48 }, MAX_AGENTS = { High: 300, Low: 150 };
@@ -50,7 +51,7 @@ export class Crowd {
     this.segs = new Map(); this.nodes = new Map();
     this.tmpM = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(1, 1, 1); this.p = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0);
     this.rng = 12345; this.ready = false; this.dataReady = false;
-    this.cars = []; this.carAgents = []; this.obst = null;
+    this.cars = []; this.carAgents = []; this.obst = null; this.zones = new Map();
     this.stats = { pedFar: 0, pedNear: 0, cars: 0, dogs: 0, agents: 0, hidden: 0, doors: 0, tables: 0, bells: 0, bellReactions: 0, npcs: 0, shopVisits: 0, ms: 0 };
     this.time = 0; this.hour = 12; this.day = 0; this.season = 'summer'; this.weatherCrowd = 1; this.quality = 'High'; this.enabled = nPed > 0;
     // people
@@ -63,6 +64,9 @@ export class Crowd {
       window.addEventListener('srs:weather', e => { const d = e.detail || {}; if (d.crowd != null) this.weatherCrowd = d.crowd; });
     }
   }
+  // festival crowd hook (events/zone.js): an area where extra pedestrians gather while an event is on; see the header of events/zone.js for the zone fields
+  setZone(id, zone) { zone.id = id; zone.agents = new Set(); const old = this.zones.get(id); if (old) endZone(this, id); this.zones.set(id, prepareZone(zone)); return zone; }
+  clearZone(id) { endZone(this, id); }   // the zone's people wander off and are retired
   rand() { this.rng = (this.rng * 1664525 + 1013904223) >>> 0; return this.rng / 4294967296; }
   pick(a) { return a[(this.rand() * a.length) | 0]; }
 
@@ -394,6 +398,7 @@ export class Crowd {
         have += cat === 'trail' || cat === 'sidewalk' || cat === 'bike' ? this.spawnLineAgent(cat, px, pz, minD) : cat === 'patio' ? this.spawnPatio(px, pz, minD) : cat === 'park' ? this.spawnPark(px, pz, minD) : cat === 'shop' ? this.spawnShop(px, pz, minD) : this.spawnYard(px, pz, minD);
       }
     }
+    if (this.zones.size) zoneCensus(this, px, pz);   // events/zone.js
     if (this.agents.some(a => a.dead)) this.agents = this.agents.filter(a => !a.dead);
   }
 
@@ -596,7 +601,7 @@ export class Crowd {
     let far = 0, near = 0, hidden = 0;
     for (const ag of this.agents) {
       if (ag.dead) continue;
-      if (ag.mode === 'line') this.stepLine(ag, dt); else if (ag.mode === 'follow') this.stepFollow(ag, dt); else if (ag.mode === 'yard') { continue; } else this.stepFree(ag, dt, px, pz);
+      if (ag.mode === 'line') this.stepLine(ag, dt); else if (ag.mode === 'follow') this.stepFollow(ag, dt); else if (ag.mode === 'yard') { continue; } else if (ag.mode === 'zone') stepZone(this, ag, dt); else this.stepFree(ag, dt, px, pz);
       if (ag.dead) continue;
       if (ag.hidden) { hidden++; continue; }
       if (ag.npc) this.npcGreet(ag, px, pz, dt);

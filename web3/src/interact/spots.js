@@ -108,6 +108,7 @@ export class Explore {
     g.fillText(`${ix.placeName(ix.player.pos.x, ix.player.pos.z)}  -  ${ix.clockText(ix.hour)}`, c.width / 2, h + b + cap * 0.62);
     c.toBlob(bl => { if (!bl) return; const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = 'swamp-rabbit-postcard-' + Date.now() + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
     ix.ui.toast('Postcard saved.', 2.5); ix.event?.('photo');
+    window.dispatchEvent(new CustomEvent('srs:postcard', { detail: { canvas: c, place: ix.placeName(ix.player.pos.x, ix.player.pos.z), clock: ix.clockText(ix.hour), frame: fr.name || 'Cream' } }));   // story/ + ui/journal.js keep it in the Postcards page
     return c;
   }
   toggleJournal() {

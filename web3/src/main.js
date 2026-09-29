@@ -13,8 +13,10 @@ import { Input } from './input.js';
 import { FollowCam } from './modes/camera.js';
 import { Bench } from './bench.js';
 import { Traffic } from './traffic/index.js';   // road traffic, parked cars, Main St signals, Greenlink buses + trolley, Bike Taxi (traffic/index.js)
+import { Events } from './events/index.js';   // events calendar, festivals (props, crowds, fireworks, lights), group rides, park cards, time trial (events/index.js)
 import { Interact } from './interact/index.js';   // swim / glide / sit / hammock / spots / loop (interact/index.js)
-import { createUI } from './ui/ui.js';   // title / pause / settings / HUD / touch controls / save (ui/ui.js)
+import { createUI } from './ui/ui.js';
+import { Story } from './story/index.js';   // story/: NPC dialogue, quests, restaurants, lore markers, activities, journal (story/index.js)   // title / pause / settings / HUD / touch controls / save (ui/ui.js)
 
 const q = new URLSearchParams(location.search);
 const BASE = new URL(import.meta.env.BASE_URL, location.href).href;
@@ -82,6 +84,10 @@ if (ix.enabled && !q.has('nocrowd')) ix.wildlife = { update() {}, sightable: () 
 const bell0 = player.onBell; player.onBell = () => { if (bell0) bell0(); crowd.bell(player.pos.x, player.pos.z, player.heading); };   // life/: pedestrians step aside for the bell
 const traffic = new Traffic({ scene, world, hf, meta, player, input, save: ui.save, ui, BASE, env, event: q.get('event'), enabled: useTraffic, noCars: q.has('nocars'), getHour: () => hour, playing: () => ui.playing, busy: () => ix.busy, ixWantsF: () => ix.wantsF });
 traffic.load().catch(e => console.warn('traffic', e));
+const events = new Events({ scene, world, hf, meta, player, crowd, traffic, input, env, save: ui.save, ui, camera, renderer, BASE, event: q.get('event'), ride: q.get('ride'), enabled: !q.has('noevents'), getHour: () => hour, playing: () => ui.playing, busy: () => ix.busy, ixWantsF: () => ix.wantsF });   // events/
+events.load().catch(e => console.warn('events', e));
+const story = new Story({ scene, camera, world, hf, meta, player, input, crowd, ix, traffic, save: ui.save, ui, env, getHour: () => hour, BASE, enabled: (!benchMode || q.has('story')) && !q.has('nostory') });   // ?bench=1&story=1 keeps it on for the perf run   // story/: the F key for residents / menus / plaques (before ix.update), ix.ext shows its prompt
+ix.ext = story; story.load().catch(e => console.warn('story', e));
 world.onTile = (t, added) => { crowd.onTile(t, added); ix.onTile(t, added); traffic.onTile(t, added); };
 world.update(sx, sz, 0);
 player.place(sx, sz, sh);
@@ -146,7 +152,9 @@ function frame(now) {
     const p = bench.at(bench.d);
     const y = world.groundAt(p.x, p.z, 1e3);
     player.setPose(p.x, y, p.z, p.heading, bench.speed, dt);
+    if (story.ready) story.update(dt, inp);   // ?bench=1&story=1: the story layer's per-frame cost on the bench route
   } else if (ready && ui.playing) {
+    if (story.ready) story.update(dt, inp);
     ixr = ix.update(dt, inp, { yaw: Math.atan2(fcam.pivot[0] - fcam.pos[0], -(fcam.pivot[2] - fcam.pos[2])) });
     if (!(bench && bench.state === 'warm') && !ixr.drive && !traffic.drive) player.update(dt, inp);
   }
@@ -160,7 +168,7 @@ function frame(now) {
   env.update(dt, new THREE.Vector3(cx, player.pos.y, cz), camera, { rate: ixr.rate, frozen: fixedHour || ui.clockFrozen, dHour: ixr.dHour });   // clock (a day lasts 20 min, long dusk), sky, weather, seasons
   U.uTime.value = time;
   landmarks.update(player.pos.x, player.pos.z);
-  if (ready) { player.obst.begin(); traffic.update(dt); crowd.quality = ui.save.settings.quality; crowd.update(dt, player.pos.x, player.pos.z, time, hour); }
+  if (ready) { player.obst.begin(); traffic.update(dt); events.update(dt); crowd.quality = ui.save.settings.quality; crowd.update(dt, player.pos.x, player.pos.z, time, hour); }
   const jsMs = performance.now() - t0;
   renderer.render(scene, camera);
   const cpu = performance.now() - t0;
@@ -194,5 +202,5 @@ function frame(now) {
 function gpuName() {
   try { const gl = renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; } catch { return 'unknown'; }
 }
-window.__srs = { traffic, interact: ix, ui, landmarks, field, renderer, scene, camera, world, player, crowd, sky, env, get ready() { return ready; }, setCam(y, p) { fcam.yaw = y - player.heading; fcam.heading = y; fcam.pitch = p; }, fcam, setHour(h) { hour = h; } };
+window.__srs = { story, traffic, events, interact: ix, ui, landmarks, field, renderer, scene, camera, world, player, crowd, sky, env, get ready() { return ready; }, setCam(y, p) { fcam.yaw = y - player.heading; fcam.heading = y; fcam.pitch = p; }, fcam, setHour(h) { hour = h; } };
 requestAnimationFrame(frame);

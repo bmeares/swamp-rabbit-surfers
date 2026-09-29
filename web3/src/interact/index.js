@@ -127,7 +127,8 @@ export class Interact {
         }
       }
     }
-    this.ui.setPrompt(this.photo.active ? '' : ptxt, pkey);
+    const ext = this.ext && this.ext.prompt ? this.ext : null;   // story/: the F prompt of a resident / menu / plaque wins over the sit prompt
+    this.ui.setPrompt(this.photo.active ? '' : ext ? ext.prompt : ptxt, ext ? ext.promptKey : pkey);
     this.ui.setHammockNear(this.seats.seated ? false : hnear);
     // route line, HUD, spots, sightings, wildlife
     this.ui.setLoop(this.photo.active ? '' : this.loop.update(dt, p, p.mode));

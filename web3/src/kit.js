@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { makeCharRider } from './kit/character_rig.js';
+import { figureGeom } from './kit/character_people.js';
 
 export const PAL = {
   grass: '#6f9c4a', grassLight: '#8db85a', grassDark: '#557f3c', mulch: '#4c6b3a', dirt: '#b39a72', paved: '#bdb8ac',
@@ -124,23 +126,8 @@ export function signalGeom() {
 export function bollardGeom() { return cyl(.12, .12, .8, PAL.metal, { y: .4, seg: 6 }); }
 
 // ---------------- people ----------------
-// aPart: 0 torso/head, 1 left leg, 2 right leg, 3 left arm, 4 right arm. Hip at y = .92, shoulder at y = 1.45.
-export function personGeom() {
-  const cap = (r, h, hex, o) => xf(paint(new THREE.CapsuleGeometry(r, h, 3, 8), hex, o.mask || 0, o.part || 0), o.x || 0, o.y || 0, o.z || 0, o.rx || 0, o.ry || 0, o.rz || 0);
-  const skin = '#e0ac86';
-  const parts = [
-    cap(.19, .34, '#fff', { y: 1.2, mask: 1 }),                      // torso (shirt, tinted)
-    xf(paint(new THREE.SphereGeometry(.13, 10, 8), skin), 0, 1.66, 0), // head
-    xf(paint(new THREE.SphereGeometry(.14, 10, 6, 0, 6.3, 0, 1.7), '#3d2f28'), 0, 1.69, -.005), // hair cap
-    cyl(.08, .07, .1, skin, { y: 1.52, seg: 6 }),
-  ];
-  const leg = (x, part) => { const g = cap(.085, .58, '#fff', { x, y: .5, part, mask: 2 }); return g; };
-  parts.push(leg(-.09, 1), leg(.09, 2));
-  parts.push(xf(paint(new THREE.BoxGeometry(.1, .06, .22), '#2a2c30', 0, 1), -.09, .05, .05), xf(paint(new THREE.BoxGeometry(.1, .06, .22), '#2a2c30', 0, 2), .09, .05, .05));
-  const arm = (x, part) => cap(.06, .46, '#fff', { x, y: 1.22, part, mask: 1 });
-  parts.push(arm(-.27, 3), arm(.27, 4));
-  return merge(parts);
-}
+// pedestrians (instanced, shader skeleton) are built by kit/character_people.js; personGeom() is one near-LOD average figure for anything that wants a static person
+export const personGeom = () => figureGeom('average', 0);
 
 // ---------------- vehicles ----------------
 export const CAR_TYPES = [
@@ -195,24 +182,8 @@ export function trolleyGeom() {
 // ---------------- rider rigs (group of pivots) ----------------
 const mat = (hex, o = {}) => new THREE.MeshLambertMaterial({ color: new THREE.Color(hex), ...o });
 const mesh = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = true; return o; };
-export function makeRider() {
-  const root = new THREE.Group();
-  const shirt = mat('#e7734f'), pants = mat('#34456a'), skin = mat('#e0ac86'), hair = mat('#3d2f28'), helm = mat('#f2efe8'), shoe = mat('#2a2c30');
-  const hips = new THREE.Group(); hips.position.y = 0.98; root.add(hips);
-  const torso = new THREE.Group(); hips.add(torso);
-  const tmesh = mesh(new THREE.CapsuleGeometry(.2, .36, 4, 10), shirt); tmesh.position.y = .3; torso.add(tmesh);
-  const head = new THREE.Group(); head.position.y = .86; torso.add(head);
-  head.add(mesh(new THREE.SphereGeometry(.14, 12, 10), skin));
-  const hm = mesh(new THREE.SphereGeometry(.165, 12, 8, 0, 6.3, 0, 1.75), helm); hm.position.y = .03; head.add(hm);
-  const mkLimb = (len, r, m, x, y) => { const g = new THREE.Group(); g.position.set(x, y, 0); const c = mesh(new THREE.CapsuleGeometry(r, len, 3, 8), m); c.position.y = -len / 2 - r * .3; g.add(c); return g; };
-  const legL = mkLimb(.62, .095, pants, -.11, 0), legR = mkLimb(.62, .095, pants, .11, 0);
-  const shoeGeo = new THREE.BoxGeometry(.13, .08, .26);
-  for (const l of [legL, legR]) { const s = mesh(shoeGeo, shoe); s.position.set(0, -.78, .05); l.add(s); hips.add(l); }
-  const armL = mkLimb(.5, .065, shirt, -.28, .58), armR = mkLimb(.5, .065, shirt, .28, .58);
-  torso.add(armL, armR);
-  root.userData = { hips, torso, head, legL, legR, armL, armR };
-  return root;
-}
+// the rider rig (hips / torso / head / legL / legR / armL / armR pivots + auto-bending knees and elbows) comes from the character kit: kit/character_*.js
+export const makeRider = makeCharRider;
 export function makeBike(e = false) {
   const g = new THREE.Group();
   const frame = mat(e ? '#2f8f8c' : '#c9503f'), dark = mat('#2a2c30'), rim = mat('#dddad0');

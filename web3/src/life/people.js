@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { U } from '../materials.js';
+import { figureGeom } from '../kit/character_people.js';
 
 // roles: 0 fixed colour, 1 shirt, 2 pants, 3 hair, 4 skin, 5 shin (pants, or skin with the shorts flag), 6 forearm (shirt, or skin with short sleeves), 7 accessory (from the shirt colour)
 // parts: 0 body, 1 / 2 left / right thigh, 3 / 4 left / right arm, 5 / 6 left / right shin, 9 head, 10 bike frame, 11 / 12 bike front / rear wheel
@@ -50,60 +51,8 @@ const merge = (list) => { const g = mergeGeometries(list, false); g.computeBound
 
 export const SHAPES = ['slim', 'average', 'athletic', 'sturdy', 'child', 'elder'];
 export const SHAPE_HS = [1.02, 1, 1.03, 0.98, 0.62, 0.95];   // body scale of each shape (applied per instance so the shader's limb pivots stay put)
-const SHAPE = {
-  slim: { tr: 0.15, sw: 0.20, lr: 0.068, ar: 0.048, hs: 1.02, head: 1, stoop: 0 },
-  average: { tr: 0.185, sw: 0.235, lr: 0.083, ar: 0.058, hs: 1, head: 1, stoop: 0 },
-  athletic: { tr: 0.175, sw: 0.275, lr: 0.093, ar: 0.066, hs: 1.03, head: 1, stoop: 0 },
-  sturdy: { tr: 0.245, sw: 0.30, lr: 0.104, ar: 0.074, hs: 0.98, head: 1.02, stoop: 0 },
-  child: { tr: 0.16, sw: 0.20, lr: 0.075, ar: 0.052, hs: 0.62, head: 1.32, stoop: 0 },
-  elder: { tr: 0.19, sw: 0.225, lr: 0.078, ar: 0.055, hs: 0.95, head: 1, stoop: 0.2 },
-};
-
-// One figure. Hip pivot y = .92, shoulder pivot y = 1.42 (the shader rotates limbs about those). lod 0 = near, 1 = far.
-export function figureGeom(shapeName, lod = 0, opts = {}) {
-  const S = SHAPE[shapeName], f = lod === 0;
-  const seg = f ? [2, 7] : [1, 4], hseg = f ? [9, 7] : [5, 3], sph2 = f ? [6, 5] : [4, 3];
-  const L = [];
-  const shoes = '#2a2c30';
-  // lower body: pelvis, thighs, shins (+ shoes), skates
-  L.push(cap(S.tr * 0.98, 0.06, seg, { role: 2, y: 0.95, sx: 1, sz: 0.85 }));
-  for (const [x, pt] of [[-1, 1], [1, 2]]) {
-    const px = x * (S.tr * 0.5 + S.lr * 0.55);
-    L.push(cap(S.lr, 0.36, seg, { role: 2, part: pt, x: px, y: 0.72 }));
-    L.push(cap(S.lr * 0.86, 0.34, seg, { role: 5, part: pt + 4, x: px, y: 0.27 }));
-    L.push(rbox(S.lr * 2.1, 0.07, 0.25, 0.03, { plain: 1, hex: shoes, part: pt + 4, x: px, y: 0.04, z: 0.05 }));
-    if (f) L.push(rbox(S.lr * 2.3, 0.05, 0.32, 0.02, { plain: 1, hex: '#e9e6dd', part: pt + 4, x: px, y: 0.1, z: 0.08, feat: FLAG.SKATES }), sph(0.035, [4, 3], { hex: '#f4b53a', part: pt + 4, x: px, y: 0.03, z: 0.2, feat: FLAG.SKATES }), sph(0.035, [4, 3], { hex: '#f4b53a', part: pt + 4, x: px, y: 0.03, z: -0.06, feat: FLAG.SKATES }));
-  }
-  // upper body (stooped for the elder: rotated forward about the hip)
-  const up = [];
-  up.push(cap(S.tr, 0.2, seg, { role: 1, y: 1.15, sz: 0.82 }));                                       // waist / belly
-  up.push(part(new THREE.SphereGeometry(1, hseg[0], hseg[1]), { role: 1, y: 1.36, sx: S.sw, sy: 0.15, sz: S.tr * 0.9 }));   // chest / shoulders
-  if (f) up.push(cyl(0.05, 0.055, 0.1, 6, { role: 4, y: 1.52 }));                                    // neck
-  up.push(part(new THREE.SphereGeometry(1, hseg[0], hseg[1]), { role: 4, part: 9, y: 1.66, sx: 0.105 * S.head, sy: 0.125 * S.head, sz: 0.115 * S.head }));   // head
-  if (f) up.push(sph(0.022, [4, 3], { role: 4, part: 9, y: 1.65, z: 0.117 * S.head }));               // nose
-  // hair: short cap, long drape, hat
-  up.push(part(new THREE.SphereGeometry(1, hseg[0], hseg[1], 0, 6.3, 0, 1.85), { role: 3, part: 9, y: 1.675, z: -0.012, sx: 0.113 * S.head, sy: 0.125 * S.head, sz: 0.125 * S.head }));
-  if (f) up.push(cap(0.085 * S.head, 0.14, [1, 6], { role: 3, part: 9, y: 1.53, z: -0.075, sx: 1.05, sz: 0.75, feat: FLAG.LONGHAIR }));
-  else up.push(rbox(0.19, 0.24, 0.08, 0.03, { plain: 1, role: 3, part: 9, y: 1.55, z: -0.09, feat: FLAG.LONGHAIR }));
-  up.push(part(new THREE.SphereGeometry(1, hseg[0], Math.max(2, hseg[1] - 2), 0, 6.3, 0, 1.45), { role: 7, part: 9, y: 1.71, z: 0.005, sx: 0.125 * S.head, sy: 0.1 * S.head, sz: 0.135 * S.head, feat: FLAG.HAT }));
-  up.push(rbox(0.17 * S.head, 0.012, 0.09, 0.005, { plain: 1, role: 7, part: 9, y: 1.735 * 1, z: 0.13 * S.head, feat: FLAG.HAT }));   // cap brim
-  // jacket hem + skirt + backpack
-  up.push(cyl(S.tr * 1.02, S.tr * 1.18, 0.26, f ? 8 : 5, { role: 1, y: 0.94, feat: FLAG.JACKET }));
-  const sk = cyl(S.tr * 1.05, S.tr * 1.55, 0.3, f ? 8 : 5, { role: 2, y: 0.8, feat: FLAG.SKIRT });
-  up.push(rbox(0.3 * (S.sw / 0.235), 0.38, 0.15, 0.05, { plain: !f, role: 7, y: 1.27, z: -S.tr - 0.07, feat: FLAG.BAG }));
-  // arms: upper (shirt) + forearm (shirt / skin) + hand, hanging from the shoulder pivot
-  for (const [x, pt] of [[-1, 3], [1, 4]]) {
-    const ax = x * (S.sw + S.ar * 0.7);
-    up.push(cap(S.ar, 0.24, seg, { role: 1, part: pt, x: ax, y: 1.26 }));
-    up.push(cap(S.ar * 0.9, 0.22, seg, { role: 6, part: pt, x: ax, y: 1.0 }));
-    up.push(sph(S.ar * 0.95, sph2, { role: 4, part: pt, x: ax, y: 0.83 }));
-  }
-  if (S.stoop) for (const g of up) g.applyMatrix4(new THREE.Matrix4().makeTranslation(0, -0.92, 0).premultiply(new THREE.Matrix4().makeRotationX(S.stoop)).premultiply(new THREE.Matrix4().makeTranslation(0, 0.92, 0)));
-  L.push(...up, sk);
-  const g = merge(L);
-  g.userData.shape = shapeName; g.userData.hs = S.hs;
-  return g;
-}
+// One figure (kit/character_people.js): faces, hair styles, hands, shaped shoes. Hip pivot y = .92, shoulder pivot y = 1.42 (the shader rotates limbs about those). lod 0 = near, 1 = far.
+export { figureGeom };
 
 // bike: two wheels (parts 11 / 12 spin), frame (part 10) tinted by the rider's shirt colour, saddle, bars; the rider (seated pose) is merged in.
 export function cyclistGeom(lod = 0) {
@@ -122,7 +71,7 @@ export function cyclistGeom(lod = 0) {
   L.push(tube(0, 0.36, -0.55, 0, 0.62, -0.18), tube(0, 0.62, -0.18, 0, 0.82, 0.32), tube(0, 0.36, -0.55, 0, 0.36, 0.0), tube(0, 0.36, 0.0, 0, 0.82, 0.32), tube(0, 0.36, 0.55, 0, 0.8, 0.36), tube(0, 0.62, -0.18, 0, 0.36, 0.0));
   L.push(rbox(0.09, 0.03, 0.2, 0.012, { hex: '#25272b', part: 10, y: 0.75, z: -0.28 }));
   L.push(cyl(0.012, 0.012, 0.5, 4, { hex: '#25272b', part: 10, x: 0, y: 0.84, z: 0.35, rz: Math.PI / 2 }));
-  const rider = figureGeom('average', lod);
+  const rider = figureGeom('average', lod, { helmet: true }).toNonIndexed();
   const parts = [rider];
   const g = merge([...L, ...parts]);
   g.userData.bike = true;
@@ -138,7 +87,17 @@ vec3 rotY(vec3 p, vec3 pv, float a){ float c = cos(a), s = sin(a); float x = p.x
 vec3 rotZ(vec3 p, vec3 pv, float a){ float c = cos(a), s = sin(a); float x = p.x - pv.x, y = p.y - pv.y; return vec3(pv.x + x * c - y * s, pv.y + x * s + y * c, p.z); }
 vec3 poseVertex(vec3 p){
   float flags = aLook.w;
-  if (aFeat > 0.5 && mod(floor(flags / aFeat), 2.0) < 0.5) return vec3(0.0);
+  if (aFeat > 0.5) {
+    if (aFeat < 999.0) { if (mod(floor(flags / aFeat), 2.0) < 0.5) return vec3(0.0); }
+    else {
+      float ty = floor(aFeat / 1000.0), rest = aFeat - ty * 1000.0, g = floor(rest / 100.0), pp = rest - g * 100.0;
+      float hh = fract(sin((aAnim.x + g * 0.173 + 0.31) * 78.233) * 43758.5453);
+      bool longh = mod(floor(flags / 4.0), 2.0) > 0.5;
+      if (ty < 1.5) { if (hh * 100.0 >= pp) return vec3(0.0); }
+      else if (ty < 2.5) { float n = floor(pp / 10.0), i = pp - n * 10.0; if (floor(hh * n) != i || (g < 0.5 && longh)) return vec3(0.0); }
+      else if (hh * 100.0 >= pp || longh || mod(floor(flags / 8.0), 2.0) > 0.5) return vec3(0.0);
+    }
+  }
   float pose = aAnim.z, amp = aAnim.w, part = aPart;
   float ph = (uTime * aAnim.y + aAnim.x) * 6.2831853;
   bool isL = (part == 1.0 || part == 5.0 || part == 3.0), leg = (part == 1.0 || part == 2.0 || part == 5.0 || part == 6.0), shin = (part == 5.0 || part == 6.0), arm = (part == 3.0 || part == 4.0);
@@ -217,13 +176,14 @@ export function peopleMaterials() {
           else if (aRole < 2.5) rc = uPants[int(aLook.x + 0.5)] * color.x;
           else if (aRole < 3.5) rc = uHair[int(aLook.y + 0.5)] * color.x;
           else if (aRole < 4.5) rc = skin * color.x;
-          else if (aRole < 5.5) rc = (mod(floor(sflag / 32.0), 2.0) > 0.5 ? skin : uPants[int(aLook.x + 0.5)]) * color.x;
+          else if (aRole < 5.5) rc = ((mod(floor(sflag / 32.0), 2.0) > 0.5 || mod(floor(sflag / 8.0), 2.0) > 0.5) ? skin : uPants[int(aLook.x + 0.5)]) * color.x;
           else if (aRole < 6.5) rc = (mod(floor(sflag / 64.0), 2.0) > 0.5 ? skin : shirt) * color.x;
-          else rc = (shirt.zxy * 0.6 + 0.08) * color.x;
+          else if (aRole < 7.5) rc = (shirt.zxy * 0.6 + 0.08) * color.x;
+          else rc = mix(skin, vec3(0.86, 0.34, 0.32), 0.26) * color.x;
         }
         vColor = vec4(rc, 1.0);`);
   };
-  m.customProgramCacheKey = () => 'people2';
+  m.customProgramCacheKey = () => 'people3';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = U.uTime;
@@ -231,7 +191,7 @@ export function peopleMaterials() {
       .replace('#include <common>', GLSL_ANIM + '\n#include <common>')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = poseVertex(transformed);\n');
   };
-  depth.customProgramCacheKey = () => 'peopledepth2';
+  depth.customProgramCacheKey = () => 'peopledepth3';
   return { mat: m, depth };
 }
 

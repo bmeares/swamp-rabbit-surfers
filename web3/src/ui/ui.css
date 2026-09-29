@@ -139,10 +139,18 @@ input.text:focus { outline: none; border-color: var(--c-accent); }
 #banner span::before { right: 100%; background: linear-gradient(270deg, rgb(var(--accent) / .85), transparent); }
 #banner span::after { left: 100%; background: linear-gradient(90deg, rgb(var(--accent) / .85), transparent); }
 body.touch #banner { top: calc(var(--sat) + 64px); }
-#toast { position: absolute; left: 50%; bottom: calc(var(--sab) + 30px); transform: translateX(-50%); padding: .5em 1.2em; font-size: 1.1em; opacity: 0; transition: opacity .35s; text-align: center; max-width: 84vw; pointer-events: none; }
+#toast { position: absolute; left: 50%; bottom: calc(var(--sab) + 70px); transform: translateX(-50%); padding: .5em 1.2em; font-size: 1.1em; opacity: 0; transition: opacity .35s; text-align: center; max-width: 84vw; pointer-events: none; }
 #toast.show { opacity: 1; }
 #prompt { position: absolute; left: 50%; bottom: calc(var(--sab) + 30px); transform: translateX(-50%); display: flex; align-items: center; gap: .7em; padding: .35em 1.2em .35em .4em; border-color: rgb(var(--accent) / .75); background: rgb(var(--ink) / .8); font-weight: 580; font-size: 1.15em; letter-spacing: .03em; pointer-events: none; white-space: nowrap; }
 #prompt.up { bottom: calc(var(--sab) + 76px); }
+/* the toast sits above the controls hint and the interaction prompt; the hint steps aside while either is showing */
+#hudroot.prompting #toast { bottom: calc(var(--sab) + 122px); }
+#hudroot.toasting #hint.show, #hudroot.prompting #hint.show { opacity: 0; }
+#boundary { z-index: 3; position: absolute; left: 50%; top: calc(var(--sat) + max(76px, 26vh)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: .15em; padding: .5em 1.6em .55em; border-color: #d5a85f; background: rgb(var(--ink) / .86); opacity: 0; visibility: hidden; pointer-events: none; text-align: center; white-space: nowrap; max-width: 92vw; }
+#boundary b { font-size: 1.15em; letter-spacing: .18em; color: var(--c-text); }
+#boundary span { color: #e6c788; font-size: .82em; }
+body.touch #boundary { top: calc(var(--sat) + max(132px, 26vh)); }
+body.portrait #boundary { top: calc(var(--sat) + max(176px, 26vh)); }
 body.touch #prompt { bottom: calc(var(--sab) + 26px); left: 50%; }
 #prompt .kc { flex: none; min-width: 1.9em; height: 1.9em; display: grid; place-items: center; border-radius: .5em; background: rgb(var(--text) / .95); color: var(--c-ink); font-weight: 750; font-size: .95em; box-shadow: 0 2px 0 rgb(var(--accent) / .9); }
 #prompt .kc svg { width: 1.3em; height: 1.3em; }
@@ -209,7 +217,7 @@ body.portrait #stick { bottom: calc(var(--sab) + 60px); }
 body.portrait #tb-use { bottom: calc(var(--sab) + 58px); } body.portrait #tb-jump { bottom: calc(var(--sab) + 66px); } body.portrait #tb-sprint { bottom: calc(var(--sab) + 160px); } body.portrait #tb-mode { bottom: calc(var(--sab) + 166px); }
 body.portrait #tb-bell { bottom: calc(var(--sab) + 128px); } body.portrait #tb-hammock { bottom: calc(var(--sab) + 194px); }
 body.portrait #prompt { bottom: calc(var(--sab) + 214px); }
-body.portrait #toast { bottom: calc(var(--sab) + 268px); }
+body.portrait #toast, body.portrait #hudroot.prompting #toast { bottom: calc(var(--sab) + 268px); }
 
 /* ---------- debug stats (F3) restyled ---------- */
 #hud { font: 12px/1.4 ui-monospace, 'SF Mono', Menlo, monospace; background: rgb(var(--ink) / .6) !important; border: 1px solid rgb(var(--accent) / .3); border-radius: 10px !important; padding: 6px 10px !important; left: calc(var(--sal) + 8px) !important; top: auto !important; bottom: calc(var(--sab) + 8px); z-index: 19; color: var(--c-text); }

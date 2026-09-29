@@ -5,10 +5,14 @@
 import './ui.css';
 import { Save, isMobile } from '../save.js';
 import { typing } from './hotkeys.js';
-import { Hud, loopRoute } from './hud.js';
+import { Hud } from './hud.js';
 import { TouchControls } from './touch.js';
 import { Menus } from './menus.js';
-import { MapView } from './minimap.js';
+import { MapData } from './mapdata.js';
+import { MapScreen } from './mapscreen.js';
+import { fastTravel } from './travel.js';
+import { installPhoto } from '../photo/index.js';
+import { Wardrobe } from '../wardrobe/index.js';
 
 const TITLE_HOUR = 16.4;   // late-afternoon gold (Godot: 18:30 fall)
 const SKIP_PARAMS = ['at', 'mode', 'hour', 'shot', 'notitle', 'alt', 'pitch', 'bench'];
@@ -24,12 +28,16 @@ export function createUI({ q, benchMode, BASE }) {
   const ui = {
     save: Save, settings: Save.settings, mapData: {}, skipTitle,
     get state() { return state; }, set state(v) { state = v; document.body.dataset.ui = v; }, frozen: false, mapOpen: false, ctx: null,
-    get playing() { return this.state === 'play' && !this.mapOpen; },
-    get paused() { return this.state === 'pause' || this.mapOpen; },
+    overlay: null,   // { close() }: a full-screen tool that owns the keyboard and camera (photo mode, wardrobe); pauses the world like the map
+    get playing() { return this.state === 'play' && !this.mapOpen && !this.overlay; },
+    get paused() { return this.state === 'pause' || this.mapOpen || !!this.overlay; },
     get clockFrozen() { return this.frozen || this.state === 'title'; },
     get freePlay() { return !!Save.settings.freePlay; },
     features: { fullMap: false },
     addSetting(d) { menus.addSetting(d); },
+    markerSources: [],   // map markers: ui.addMapMarkers(() => [{ id, x, z, label, kind: 'quest' | 'event' }]); the story / events modules' mapMarkers() are probed too
+    addMapMarkers(fn) { this.markerSources.push(fn); },
+    travel(x, z, name) { return fastTravel(this, x, z, name); },
     setSetting(key, value) { Save.set(key, value); apply(key, value); },
   };
   const hud = ui.hud = new Hud(root, ui);
@@ -69,6 +77,7 @@ export function createUI({ q, benchMode, BASE }) {
   // ---- attach ----------------------------------------------------------------------------------------------
   ui.attach = (ctx) => {
     ui.ctx = ctx; ctx.BASE = BASE; ctx.getSettings = () => Save.settings;
+    ui.md = ui.mapData.md = new MapData(BASE, ctx.meta, ctx.hf); mapScreen = ui.mapScreen = new MapScreen(ui, menus.mapEl);
     hud.attach(ctx); touch.attach(ctx);
     ctx.start = ctx.meta.start; ctx.falls = (ctx.meta.landmarks || []).find(l => l.id === 'reedy_river_falls') || { x: 21, z: 76 };
     ctx.unstuck ||= () => { const p = ctx.player; p.place(p.pos.x, p.pos.z, p.heading); p.pos.y += 1.5; };
@@ -88,6 +97,7 @@ export function createUI({ q, benchMode, BASE }) {
 
   // ---- flow -----------------------------------------------------------------------------------------------
   ui.onReady = () => {
+    if (!ui.tools) { const sr = window.__srs; ui.tools = true; try { ui.photo = installPhoto(ui, sr); ui.wardrobe = new Wardrobe(ui, sr); } catch (e) { console.warn('photo / wardrobe', e); } }
     if (ui.veil) { ui.veil = false; loadEl.classList.remove('veil'); loadEl.style.opacity = 0; setTimeout(() => { loadEl.style.display = 'none'; }, 700); return; }
     if (!ui.loaded) { ui.loaded = true; loadEl.style.opacity = 0; setTimeout(() => { loadEl.style.display = 'none'; }, 700); clearInterval(tipTimer); }
     if (ui.state !== 'loading') return;                    // a teleport that needed no veil, or ?at= / ?bench (no title)
@@ -120,6 +130,7 @@ export function createUI({ q, benchMode, BASE }) {
   }
   // title vista: a slow drift on the Liberty Bridge deck over the falls (Godot menu_vista.json)
   ui.titleCam = (camera, t) => {
+    if (ui.overlay?.camera) return;   // the wardrobe turntable owns the camera
     const c = ui.ctx, st = c.start, f = c.falls;
     const dx = st[0] - f.x, dz = st[1] - f.z, d0 = Math.hypot(dx, dz), base = Math.atan2(dx, dz);
     const a = base + Math.sin(t * 0.07) * 0.42 + 0.35, r = d0 + 26 + Math.sin(t * 0.05) * 6;   // a slow arc behind the deck
@@ -133,26 +144,27 @@ export function createUI({ q, benchMode, BASE }) {
   // zero a polled input object (menus / title / pause own the keyboard and touch)
   ui.mute = (inp) => { for (const k in inp) { const v = inp[k]; if (typeof v === 'number') inp[k] = k === 'lastLook' ? v : 0; else if (typeof v === 'boolean') inp[k] = false; else if (v instanceof Set) v.clear(); } return inp; };
 
-  // ---- full map --------------------------------------------------------------------------------------------
-  let mv = null, mapC = null, mapR = 1100, mapCenter = null;
-  ui.toggleMap = (on) => {
+  // ---- full map (mapscreen.js) -------------------------------------------------------------------------------
+  let mapScreen = null;
+  ui.toggleMap = (on, at) => {
     if (ui.features.fullMap) { window.dispatchEvent(new CustomEvent('srs:map-toggle')); return; }
     if (ui.state !== 'play' && !ui.mapOpen) return;
+    if (ui.overlay && !ui.mapOpen) return;
     on = on ?? !ui.mapOpen; if (on === ui.mapOpen) return;
     ui.mapOpen = on; document.body.classList.toggle('map', on); touch.releaseAll(); hud.show(!on); hud.applyPrefs(Save.settings);
-    if (!on) { menus.hideMap(); mapC = null; return; }
-    mapC = menus.showMap(); mv = new MapView(mapC, ui.ctx.meta, ui.mapData); mapR = 1100; mapCenter = [ui.ctx.player.pos.x, ui.ctx.player.pos.z];
-    const ptrs = new Map(); let pd = 0;
-    const px = () => { const r = mapC.getBoundingClientRect(); return Math.min(r.width, r.height) / 2 / mapR; };
-    mapC.addEventListener('pointerdown', e => { mapC.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); pd = 0; });
-    mapC.addEventListener('pointermove', e => {
-      const p = ptrs.get(e.pointerId); if (!p) return;
-      if (ptrs.size === 1) { const s = px(); mapCenter[0] -= (e.clientX - p[0]) / s; mapCenter[1] -= (e.clientY - p[1]) / s; }
-      p[0] = e.clientX; p[1] = e.clientY;
-      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) mapR = Math.max(120, Math.min(6000, mapR * pd / d)); pd = d; }
-    });
-    const up = e => { ptrs.delete(e.pointerId); pd = 0; }; mapC.addEventListener('pointerup', up); mapC.addEventListener('pointercancel', up);
-    mapC.addEventListener('wheel', e => { e.preventDefault(); mapR = Math.max(120, Math.min(6000, mapR * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+    if (!on) { mapScreen.close(); return; }
+    mapScreen.open(at);
+  };
+  ui.openMapAt = (x, z, zoom = 8) => { if (!ui.mapOpen) ui.toggleMap(true, [x, z, zoom]); };   // a trailhead kiosk: the map opens on it
+  ui.mapMarkers = () => {
+    const out = [], sr = window.__srs || {};
+    for (const fn of ui.markerSources) { try { const l = fn(); if (l) out.push(...l); } catch { /* a bad source never breaks the map */ } }
+    for (const k of ['story', 'quests', 'events']) { try { const l = sr[k]?.mapMarkers?.(); if (l) out.push(...l); } catch { /* */ } }
+    try {   // festival closures (traffic/closures.js): each active event carries its events.json marker { at: landmark id, label }
+      const act = sr.traffic?.closures?.active || [], lms = ui.ctx?.meta.landmarks || [];
+      for (const e of act) { const l = e.marker && lms.find(o => o.id === e.marker.at); if (l && !out.some(m => m.id === 'ev:' + e.id)) out.push({ id: 'ev:' + e.id, x: l.x, z: l.z, label: e.marker.label || e.banner, kind: 'event' }); }
+    } catch { /* */ }
+    return out;
   };
 
   // ---- frame + events --------------------------------------------------------------------------------------
@@ -162,19 +174,21 @@ export function createUI({ q, benchMode, BASE }) {
     hud.frame(rawDt, dt, performance.now());
     touch.frame();
     if (ui.state === 'play') Save.tick(dt, capture);
-    if (ui.mapOpen && mv && mapC?.isConnected) { const p = ui.ctx.player; mv.draw(p.pos.x, p.pos.z, p.heading, mapR, { center: mapCenter, big: true, loop: loopRoute() }); }
+    if (ui.mapOpen && mapScreen) mapScreen.frame(performance.now());
+    ui.wardrobe?.frame(rawDt);
   };
   addEventListener('keydown', e => {
     if (e.code === 'F3') { e.preventDefault(); e.stopImmediatePropagation(); ui.setSetting('showFps', !Save.settings.showFps); const d = document.getElementById('hud'); if (d) d.style.display = Save.settings.showFps ? '' : 'none'; return; }
     if (e.code === 'Escape') {
       if (typing() && document.activeElement) { document.activeElement.blur(); return; }
+      if (ui.overlay) { ui.overlay.close(); return; }
       if (ui.mapOpen) ui.toggleMap(false); else if (ui.state === 'play') ui.pause(); else if (ui.state === 'pause') ui.resume();
       return;
     }
     if (typing()) return;
     if (e.code === 'KeyM' && !e.repeat && (ui.state === 'play' || ui.mapOpen)) ui.toggleMap();
   }, true);
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && ui.state === 'play' && !ui.mapOpen && !touch.on) ui.pause(); });
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && ui.state === 'play' && !ui.mapOpen && !ui.overlay && !touch.on) ui.pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { ui.saveNow(); if (touch.on && ui.state === 'play') ui.pause(); } });
   addEventListener('pagehide', () => ui.saveNow());
   addEventListener('resize', () => applyRender());
