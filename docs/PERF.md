@@ -79,3 +79,9 @@ Engine args go before `--`, game args after it:
 ```
 
 `--quality=` writes the tier for the run and puts the user's files back afterwards; it does not change the renderer by itself (Ultra normally runs Forward+ from `renderer_override.cfg`, so pass `--rendering-method` explicitly for a clean A/B). Compare the `header` of each JSON to be sure what ran. Weather and crowd randomness are not seeded, so compare runs by averages and hitch counts, not single frames.
+
+## Mobile (phones)
+
+A release APK has no readable user dir and the launcher activity drops intent extras, so args come from a system property: `adb shell setprop debug.srs.args "\"--bench --perf --bench-res=Auto --quality=Low\""` then `adb shell am start -n com.swamprabbitanalytics.surfers/com.godot.game.GodotAppLauncher` (`debug/user_args.gd` appends the property to the user args on Android). On Android PerfTelemetry also prints the `PERF`, `HEADER` and `CONFIG` lines to logcat (`adb logcat -G 16M` first; the default 256 KiB buffer overflows). `BENCH done` gives fps avg / 1 % low / hitch counts.
+
+Mobile-only tuning lives behind `OS.has_feature("mobile")`: `env.gd` (`MOBILE_*` consts: quality forced to Low, one 40 m shadow cascade in a 1024 atlas with the hard filter, moon shadow off, `max_fps` 60, sky radiance 32, mesh LOD threshold 12 px, fog x3.5, 3D height 600 px), `world_builder.gd` (`TIERS.Mobile`, `FOREST_TIERS.Mobile`, `FOREST_TILE_CAP.Mobile`, building / house / prop ranges x0.5), `crowd.gd` (`MOBILE_SCALE` 0.6 of Low's crowd, traffic). Device A/B flags: `--mob-noshadow`, `--mob-h=540`.

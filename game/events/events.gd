@@ -287,10 +287,7 @@ func refresh():
 				_place(id)
 				_place_festival_crowd(id)
 		started.emit(id)
-	closed = []
-	for id in active:
-		if defs.has(id) and defs[id].get("road_closed", false):
-			closed.append(main_st_path(defs[id].place.main_st))
+	_set_closures()
 	banner = ""
 	for id in order:
 		if id in active and defs[id].get("banner"):
@@ -884,8 +881,59 @@ func lights_on() -> bool:
 
 # --- queries for the crowd / traffic / audio implementers ----------------------------------------
 
-func is_road_closed(q: Vector2, margin := 10.0) -> bool:
-	return closed.any(func(p): return dist_to_path(p, q) < margin)
+# Street closures (closure API): while a street festival (defs[id].road_closed) is active, its footprint is closed to
+# every ambient vehicle: cars (traffic.gd), parked bays (world_builder _parked_*), Greenlink buses and the trolley.
+# The footprint is the Main St polyline between place.main_st's ends; without one, Main St from Falls Park up to North St.
+# closure_changed fires (after `changed`) whenever the set of closed polylines changes, including back to none.
+const CLOSE_MARGIN := 10.0           # m either side of the polyline that counts as the closed street
+const CLOSE_DEFAULT := ["falls_park", "North Street"]
+signal closure_changed(paths: Array)
+var closed_ids := []                 # festival ids that currently close a street
+var _closed_box := []                # Rect2 per closed path, grown by CLOSE_MARGIN + a little
+
+func _set_closures():
+	var paths := []
+	var ids := []
+	for id in active:
+		if defs.has(id) and defs[id].get("road_closed", false):
+			var pl: Dictionary = defs[id].get("place", {})
+			var p := main_st_path(pl.main_st if pl.has("main_st") else CLOSE_DEFAULT)
+			if p.size() >= 2:
+				paths.append(p)
+				ids.append(id)
+	var same: bool = ids == closed_ids and paths.size() == closed.size()
+	if same:
+		for i in paths.size():
+			if paths[i] != closed[i]:
+				same = false
+	if same:
+		return
+	closed = paths
+	closed_ids = ids
+	_closed_box = paths.map(func(p):
+		var r := Rect2(p[0], Vector2.ZERO)
+		for q in p: r = r.expand(q)
+		return r.grow(CLOSE_MARGIN + 30.0))
+	closure_changed.emit(closed)
+
+func closures() -> Array:  # closed polylines (PackedVector2Array of xz), [] when nothing is closed
+	return closed
+
+func closure_name(q: Vector2) -> String:  # display name of the festival closing the street at q, else ""
+	for i in closed.size():
+		if _closed_box[i].has_point(q) and dist_to_path(closed[i], q) < CLOSE_MARGIN:
+			return defs[closed_ids[i]].content.get("display_name", closed_ids[i].replace("_", " ").capitalize())
+	return ""
+
+func is_road_closed(q: Vector2, margin := CLOSE_MARGIN) -> bool:
+	for i in closed.size():
+		if _closed_box[i].has_point(q) and dist_to_path(closed[i], q) < margin:
+			return true
+	return false
+
+# True when the segment a-b (a road piece, a stretch of a bus route) touches a closure.
+func segment_closed(a: Vector2, b: Vector2, margin := CLOSE_MARGIN) -> bool:
+	return is_road_closed(a, margin) or is_road_closed(b, margin) or is_road_closed((a + b) * 0.5, margin)
 
 func road_closed(q: Vector2) -> bool:  # traffic (crowd implementer) alias
 	return is_road_closed(q)

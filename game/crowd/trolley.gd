@@ -83,10 +83,65 @@ func setup():
 	node.position = _pos()
 	node.rotation.y = GEO.yaw(f0)
 
+# Street closure (Events.closure_changed): the stretches of the loop inside a closed street are out of service. The trolley
+# skips their stops; unless the player can see it (or rides it) it is hidden while it crosses them at CLOSED_V, so it is
+# never on a closed street unseen-and-visible. Recomputed on the closure signal (line sampled every 4 m).
+const CLOSED_V := 25.0
+const SPAN_PAD := 7.0        # m: spans are sampled every 4 m and the trolley rides 1.8 m off the line, so pad them
+var _spans := []            # [[s0, s1]] of `line` inside a closure
+var _ev_hooked := false
+var hidden_by_closure := false
+
+func _events() -> Node:
+	return get_node_or_null("/root/Events")
+
+func _hook():
+	if _ev_hooked or line.is_empty():
+		return
+	var ev := _events()
+	if ev != null and ev.has_signal("closure_changed"):
+		_ev_hooked = true
+		ev.closure_changed.connect(func(_p): _recompute_spans())
+		_recompute_spans()
+
+func _recompute_spans():
+	_spans = []
+	var ev := _events()
+	if ev == null or not "closed" in ev or ev.closed.is_empty():
+		return
+	var s0 := -1.0
+	var s := 0.0
+	while s <= line.len + 4.0:
+		var shut: bool = ev.is_road_closed(GEO.at(line, minf(s, line.len)), ev.CLOSE_MARGIN + SPAN_PAD)
+		if shut and s0 < 0.0:
+			s0 = s
+		elif not shut and s0 >= 0.0:
+			_spans.append([s0, s])
+			s0 = -1.0
+		s += 4.0
+	if s0 >= 0.0:
+		_spans.append([s0, line.len + 1.0])
+
+func _in_span(s: float) -> bool:
+	for sp in _spans:
+		if s >= sp[0] and s <= sp[1]:
+			return true
+	return false
+
+func closed_now() -> bool:  # on a closed stretch right now (the check reads it with node.visible)
+	return _in_span(t.s)
+
 func tick(dt: float, ppos: Vector2):
 	if line.is_empty():
 		return
+	_hook()
 	var f := GEO.tangent(line, t.s)
+	var shut: bool = not _spans.is_empty() and _in_span(t.s) and not riding_me()
+	hidden_by_closure = shut and not crowd.traffic._seen(t.xz, ppos)
+	if shut:
+		t.pause = 0.0
+	if hidden_by_closure:
+		t.v = V
 	if t.pause > 0.0:
 		t.pause -= dt
 	else:
@@ -101,8 +156,11 @@ func tick(dt: float, ppos: Vector2):
 			t.rang = false
 		t.v = move_toward(t.v, target, dt * 2.0)
 		var ns: float = stops[t.next][0]
-		var ds: float = t.v * dt
-		if t.s < ns and t.s + ds >= ns:
+		var ds: float = (CLOSED_V if hidden_by_closure else t.v) * dt
+		if t.s < ns and t.s + ds >= ns and _in_span(ns) and not riding_me():
+			t.next = (t.next + 1) % stops.size()  # its stop is on a closed street: no service, no bell
+			t.s += ds
+		elif t.s < ns and t.s + ds >= ns:
 			t.s = ns
 			t.pause = PAUSE
 			_ring()
@@ -122,6 +180,7 @@ func tick(dt: float, ppos: Vector2):
 	var n: Node3D = t.node
 	n.position = _pos()
 	n.rotation.y = GEO.yaw(f)
+	n.visible = not hidden_by_closure
 	door = move_toward(door, DOOR_OPEN if t.pause > 0.5 else 0.0, dt * 2.5)  # opens on arrival, closes before departure
 	bell_t += dt
 	if t.xz.distance_to(ppos) < 200.0:

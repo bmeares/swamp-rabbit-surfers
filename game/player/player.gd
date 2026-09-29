@@ -27,7 +27,7 @@ const HOP_H = 0.5           # world-content round: ollie / bunny hop clears a ~0
 const JET_ACCEL = 15.0      # m/s^2 up while thrusting (gravity 9.8), plus forward push
 const JET_FWD = 6.0
 const PILOT_SCALE = 0.8    # pilot fitted to the airplane cabin (see _build_plane)
-const JET_CLIMB = 4.5       # m/s max climb while Space is held (altitude hold: release = hover)
+const JET_CLIMB = 4.5       # m/s max climb while Space (power) is held; releasing with no forward input = gravity
 const JET_DESCEND = 5.0     # m/s descent with jet_down
 const JET_HOVER_BURN = 0.04 # fuel per s while hovering
 const JET_BURN = 0.2        # fuel per s (5 s from full), refuel 0.5 / s on the ground
@@ -678,23 +678,23 @@ func _drive(dt):
 	if mode == "jetpack":
 		jet_strafe = lerpf(jet_strafe, -steer * m.speed, 1.0 - exp(-5.0 * dt))
 		var thrusting: bool = Input.is_action_pressed("jump") and (fuel > 0.0 or free_play) and not (floor and Input.is_action_just_pressed("jump"))
-		# Space controls lift. Forward flight requires the rider to lean into the jetpack with W;
-		# keeping these axes separate makes a vertical takeoff possible with Space alone.
-		var forward_thrusting: bool = thrusting and throttle > 0.1
-		_jet_push = move_toward(_jet_push, JET_FWD if forward_thrusting else 0.0, m.accel * dt)
-		# Altitude hold (Bennett): releasing Space hovers at the current height; Space climbs at a moderate rate,
-		# Ctrl / C (jet_down) descends. Forward and strafe flight never change height. Out of fuel = plain gravity.
-		var descend: bool = InputMap.has_action("jet_down") and Input.is_action_pressed("jet_down") and not floor
+		# Playtest rules: Space = power (climb). Forward input (W / stick forward) leans the rider into the jetpack and holds
+		# altitude (level flight). No forward and no climb input = no hover: gravity applies and the rider falls / lands.
+		# Ctrl / C (jet_down, optional) makes a controlled descent. Pitch comes only from forward input, never from climbing.
 		var can_fly: bool = fuel > 0.0 or free_play
+		var forward_input: bool = throttle > 0.1 and can_fly and not floor
+		_jet_push = move_toward(_jet_push, JET_FWD if forward_input else 0.0, m.accel * dt)
+		var descend: bool = InputMap.has_action("jet_down") and Input.is_action_pressed("jet_down") and not floor
 		if thrusting:
 			vy = move_toward(velocity.y, JET_CLIMB, JET_ACCEL * dt)
 			if not free_play:
 				fuel = maxf(0.0, fuel - JET_BURN * dt)
 		elif floor:
 			fuel = minf(1.0, fuel + JET_REFUEL * dt)
-		elif can_fly:
-			var target_vy: float = -JET_DESCEND if descend else 0.0
-			vy = move_toward(velocity.y, target_vy, JET_ACCEL * dt)
+		elif descend and can_fly:
+			vy = move_toward(velocity.y, -JET_DESCEND, JET_ACCEL * dt)
+		elif forward_input:
+			vy = move_toward(velocity.y, 0.0, JET_ACCEL * dt)  # level flight while moving forward
 			if not free_play:
 				fuel = maxf(0.0, fuel - JET_HOVER_BURN * dt)
 		push = transform.basis.x * jet_strafe - transform.basis.z * _jet_push

@@ -11,6 +11,7 @@ const ENABLE_FILE := "user://perf_on"
 const GLB_LOG_MS := 8.0
 
 var enabled := false
+var _android := OS.has_feature("android")
 # Bench hooks (debug/bench.gd): Callables run per frame (ms, spans_ms) / hitch (Dictionary) / second (Dictionary).
 var on_frame := Callable()
 var on_hitch := Callable()
@@ -41,7 +42,7 @@ var _prims_max := 0
 func _ready() -> void:
 	process_priority = -1000   # first _process of every frame
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var ua := OS.get_cmdline_user_args()
+	var ua := preload("res://debug/user_args.gd").get_args()
 	enabled = "--perf" in ua or "--bench" in ua or OS.get_environment("SRS_PERF") == "1"
 	for a in ua:
 		if a.begins_with("--bench="):
@@ -92,6 +93,8 @@ func _now() -> float:
 	return (Time.get_ticks_usec() - _t_start) / 1e6
 
 func _log(s: String) -> void:
+	if _android and (s.begins_with("PERF t=") or s.begins_with("HEADER") or s.begins_with("CONFIG")):
+		print(s)   # a release APK's user dir is unreadable: the per-second lines go to logcat too
 	if _f:
 		_f.store_line(s)
 		_f.flush()
@@ -163,8 +166,8 @@ func _process(delta: float) -> void:
 	_enable_poll += delta
 	if _enable_poll >= 2.0:
 		_enable_poll = 0.0
-		var on := OS.get_environment("SRS_PERF") == "1" or "--perf" in OS.get_cmdline_user_args() or FileAccess.file_exists(ENABLE_FILE) or "--bench" in OS.get_cmdline_user_args()
-		for a in OS.get_cmdline_user_args():
+		var on := OS.get_environment("SRS_PERF") == "1" or "--perf" in preload("res://debug/user_args.gd").get_args() or FileAccess.file_exists(ENABLE_FILE) or "--bench" in preload("res://debug/user_args.gd").get_args()
+		for a in preload("res://debug/user_args.gd").get_args():
 			on = on or a.begins_with("--bench=")
 		if on != enabled:
 			enabled = on

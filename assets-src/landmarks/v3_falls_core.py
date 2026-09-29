@@ -25,6 +25,35 @@ OUT = ROOT / "game/assets/v3/falls_core.glb"
 SOURCE = ROOT / "assets-src/landmarks/v3_falls_core.blend"
 RNG = random.Random(1005)
 
+# --- Falls Park tiers (build 3): terrain CUTS for the flat SRT bench, the two Liberty Bridge landings and their stairs ---
+# The design lives in game/data/falls_district.json "tiers" (tools/build_falls_district.py) in the core's local frame
+# (Godot x, z; Blender y = -z). Cut-only: ground is never raised (slabs and walls in falls_district.gd cover fills),
+# and it is lowered to the design line inside each corridor; walls + coping ledges built at runtime hide the 1 m grid alias.
+_TIERS = json.loads((ROOT / "game/data/falls_district.json").read_text()).get("tiers", {})
+_CARVES = []
+for _c in _TIERS.get("carve", []):
+    _pts = _c["pts"]
+    _CARVES.append((_pts, float(_c["hw"]), float(_c["drop"]), min(p[0] for p in _pts) - _c["hw"], max(p[0] for p in _pts) + _c["hw"],
+                    min(p[1] for p in _pts) - _c["hw"], max(p[1] for p in _pts) + _c["hw"]))
+
+
+def carve(x, y, z):
+    gz = -y
+    for pts, hw, drop, x0, x1, z0, z1 in _CARVES:
+        if x < x0 or x > x1 or gz < z0 or gz > z1:
+            continue
+        best = None
+        for a, b in zip(pts, pts[1:]):
+            dx, dz = b[0] - a[0], b[1] - a[1]
+            l2 = dx * dx + dz * dz
+            t = 0.0 if l2 < 1e-9 else max(0.0, min(1.0, ((x - a[0]) * dx + (gz - a[1]) * dz) / l2))
+            d = math.hypot(x - (a[0] + dx * t), gz - (a[1] + dz * t))
+            if best is None or d < best[0]:
+                best = (d, a[2] + (b[2] - a[2]) * t)
+        if best is not None and best[0] <= hw:
+            z = min(z, best[1] - drop)
+    return z
+
 
 def smooth(a, b, x):
     t = max(0.0, min(1.0, (x - a) / (b - a)))
@@ -151,7 +180,7 @@ def ground_z(x,y):
     z = river*(1-bank) + dem*bank
     perimeter = 1-smooth(0, 5, min(62-abs(x),40-abs(y)))
     z += (dem-z)*perimeter
-    return z
+    return carve(x, y, z)
 
 
 def terrain():
@@ -197,9 +226,48 @@ def add_strip(g, name, y0,y1, center_fn, width_fn, elevation_fn, slices=120, acr
                    [g.uv_at('glass',u,v) for u,v in ((i/across,j/slices),((i+1)/across,j/slices),((i+1)/across,(j+1)/slices),(i/across,(j+1)/slices))])
 
 
+def shoreline():
+    """Per slice (y) the outermost x each side where the ground is really under the water surface, eroded over +-2 slices and 0.2 m.
+    The water plane used to run to half_width-0.65, which is up to a metre INSIDE dry bank (the bed rises 1.5 m at the edge), and
+    swim.gd builds its pool volume from these extents: riders stood waist-deep in grass on the bank (Bennett/rog nb-shots r3)."""
+    n=320
+    left=[];right=[]
+    for j in range(n+1):
+        y=-40+80*j/n
+        c=center(y); w=half_width(y)+3.0
+        wet=[]
+        steps=int(2*w/0.25)
+        for i in range(steps+1):
+            x=c-w+i*0.25
+            if ground_z(x,y) < water_z(x,y)-0.06:
+                wet.append(x)
+        if wet:
+            left.append(min(wet)); right.append(max(wet))
+        else:
+            left.append(c-1.0); right.append(c+1.0)
+    L=[];R=[]
+    for j in range(n+1):
+        lo=max(0,j-2); hi=min(n,j+2)
+        L.append(max(left[lo:hi+1])+0.2)     # inward = larger x on the left edge
+        R.append(min(right[lo:hi+1])-0.2)
+    return L,R
+
+
 def water():
     g=Geometry()
-    add_strip(g,'river',-40,40,center,lambda y:half_width(y)-.65,water_z,320,40)
+    L,R=shoreline()
+    n=320; across=40
+    start=len(g.v)
+    for j in range(n+1):
+        y=-40+80*j/n
+        for i in range(across+1):
+            x=L[j]+(R[j]-L[j])*i/across
+            g.vert((x,y,water_z(x,y)))
+    for j in range(n):
+        for i in range(across):
+            a=start+j*(across+1)+i
+            g.face((a,a+1,a+across+2,a+across+1),
+                   [g.uv_at('glass',u,v) for u,v in ((i/across,j/n),((i+1)/across,j/n),((i+1)/across,(j+1)/n),(i/across,(j+1)/n))])
     g.object('water',P.material('falls_park',P.OUT/'landmarks'))
 
 

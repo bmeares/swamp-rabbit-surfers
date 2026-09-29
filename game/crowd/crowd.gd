@@ -26,6 +26,7 @@ const SPAWN_MIN := 130.0     # recycled agents reappear out of sight
 # was 72 / 30 with no hotspot factor).
 const BUDGET := {"High": 96, "Low": 48}
 const MAX_AGENTS := {"High": 300, "Low": 150}
+static var MOBILE_SCALE := 0.6 if OS.has_feature("mobile") else 1.0  # mobile pass: phones (Mali/Adreno) take 60 % of Low's crowd
 const NODE_CAP := {"High": 56, "Low": 28}   # pooled glb people at once; the rest are LOD instances
 const HOT_MULT := 3.6
 const HOT_ANCHORS := {"main_street": 380.0, "falls_park": 420.0, "peace_center": 300.0, "joel_poinsett_statue": 260.0, "unity_park": 480.0, "unity_park_playground": 260.0}
@@ -298,10 +299,10 @@ static func busy(cat: String, h: float, d: int, season: String, downtown := true
 	return v * {"winter": 0.55, "summer": 0.85}.get(season, 1.0)  # fewer in winter, most in spring/fall
 
 func budget() -> int:
-	return BUDGET[quality]
+	return roundi(BUDGET[quality] * MOBILE_SCALE)
 
 func max_agents() -> int:  # hard cap of agents alive at once (hotspot boost included)
-	return MAX_AGENTS[quality]
+	return roundi(MAX_AGENTS[quality] * MOBILE_SCALE)
 
 const FAR_DT := 0.4   # s: agents beyond NEAR + 20 m step at 2.5 Hz (the shader dead-reckons between steps)
 
@@ -492,7 +493,7 @@ func _step(a: Dictionary, sdt: float, dt: float, ctx: Array, far_a: bool):
 	var d: float = a.xz.distance_to(pos)
 	a.dp = d
 	var fine_radius: float = ctx[0]
-	if d < fine_radius and a.node == null and (ctx[1] > 0 or not pool.get(a.type, []).is_empty()) and (_nodes < NODE_CAP[quality] or d < 18.0):
+	if d < fine_radius and a.node == null and (ctx[1] > 0 or not pool.get(a.type, []).is_empty()) and (_nodes < roundi(NODE_CAP[quality] * MOBILE_SCALE) or d < 18.0):
 		if pool.get(a.type, []).is_empty():
 			ctx[1] -= 1
 		_take(a)

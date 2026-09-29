@@ -38,9 +38,10 @@ const TREE_CAP = 100000  # was 45000: parks + streets + yards spent it before th
 # the forest beyond (terrain.gd, tools/osm terrain_textures).
 const FOREST_CAP = 1000000
 const FOREST_STEP = 13.0
-const FOREST_TILE_CAP = {"High": 400, "Low": 80}  # trees per 256 m tile (a full-canopy tile at 13 m holds ~390)
+const FOREST_TILE_CAP = {"High": 400, "Low": 80, "Mobile": 56}  # trees per 256 m tile (a full-canopy tile at 13 m holds ~390)
 const FOREST_TIERS = {"High": {"full": 30.0, "young": 95.0, "fade": 650.0, "margin": 80.0},
-	"Low": {"full": 30.0, "young": 70.0, "fade": 380.0, "margin": 50.0}}
+	"Low": {"full": 30.0, "young": 70.0, "fade": 380.0, "margin": 50.0},
+	"Mobile": {"full": 22.0, "young": 50.0, "fade": 240.0, "margin": 40.0}}  # mobile pass: phones, impostor-only trees beyond 50 m
 var forest := {}  # unused since the lazy forest (forest_data() generates a region's trees for checks)
 # --- trees round (build3, trees and foliage) ---------------------------------------------------------------------
 # PS2-budget trees (assets-src/build_tree_ps2.py): <species>_<age>.glb ~300-750 triangles, _lod1 ~150-230, one shared 512 px
@@ -104,7 +105,10 @@ const TIERS = {"High": {"full": 30.0, "young": 110.0, "fade": 380.0, "margin": 8
 	"Ultra": {"full": 80.0, "young": 190.0, "fade": 450.0, "margin": 100.0, "ground": 100.0, "gmargin": 30.0,
 		"stream": 1200.0, "hyst": 200.0, "terrain": 4000.0},
 	"Low": {"full": 35.0, "young": 90.0, "fade": 250.0, "margin": 50.0, "ground": 50.0, "gmargin": 15.0,
-		"stream": 600.0, "hyst": 150.0, "terrain": 1600.0}}
+		"stream": 600.0, "hyst": 150.0, "terrain": 1600.0},
+	# mobile pass (phones, Mali-G7x / Adreno 6xx): trees full to 25 m, LOD1 to 60 m, cards beyond to 200 m; fog hides the edge
+	"Mobile": {"full": 25.0, "young": 60.0, "fade": 200.0, "margin": 35.0, "ground": 35.0, "gmargin": 12.0,
+		"stream": 450.0, "hyst": 120.0, "terrain": 1200.0}}
 const STREAM_NEAR := 300.0  # tiles this close build at once (teleports); farther ones a few per frame
 # Seasonal foliage tint until Codex's seasonal variants: [tint, mix, desaturate, thin] per species.
 const DECIDUOUS = ["red_maple", "willow_oak", "crepe_myrtle", "dogwood", "river_birch"]
@@ -262,6 +266,8 @@ func build():
 	# renderer alone, so a desktop High on the Mobile renderer keeps the full world (render_stills: --quality=Low for phones)
 	density = 0.5 if q == "Low" or OS.has_feature("mobile") or (RenderingServer.get_current_rendering_method() == "gl_compatibility") else 1.0
 	tier = TIERS.Low if density < 1.0 else (TIERS.Ultra if q == "Ultra" else TIERS.High)
+	if OS.has_feature("mobile"):
+		tier = TIERS.Mobile
 	stats.quality = "%s renderer=%s" % [q, RenderingServer.get_current_rendering_method()]
 	_cache_open(q)
 	_bc_start(q)  # the build cache's signature (md5 of the data) and its read + unpack, on a worker from here
@@ -3041,6 +3047,12 @@ const NB_HOME_ORDER = {  # style fall-backs, best first (each must be a house_ca
 	"HAYNIE-SIRRINE": ["mill_cottage", "craftsman", "shotgun", "mill_duplex", "ranch"],
 	"ALTA VISTA": ["colonial", "tudor_cottage", "cape_cod", "craftsman", "foursquare", "ranch"]}
 const NB_DRIVEWAY_P = {"HAYNIE-SIRRINE": 0.35, "ALTA VISTA": 0.75}
+# Bennett 2026-09-29: every house on McHan St and Seawright (Ln) is a two-storey Craftsman bungalow
+# (assets-src/build_craftsman_bungalows.py: house_craftsman_bungalow_{a,b,c}[_alt]). Street centre lines from world.json.
+const NB_CRAFT_STREETS = [
+	[Vector2(-203.8, 883.9), Vector2(-209.9, 884.9), Vector2(-355.1, 908.6), Vector2(-358.9, 908.9), Vector2(-365.4, 909.5)],  # McHan Street
+	[Vector2(-367.8, 896.8), Vector2(-365.4, 909.5), Vector2(-358.2, 950.7), Vector2(-357.1, 956.9)]]  # Seawright Lane
+const NB_CRAFT_REACH := 30.0  # m from the street line to a lot centre
 var nb_home_log := {}   # neighbourhood key -> {homes, sheds, reclaimed, extras, skipped}
 
 func _nb_log(key: String, what: String, n := 1):
@@ -3078,7 +3090,37 @@ func _nb_rect(pts: PackedVector2Array) -> Dictionary:
 
 # The catalog style for a lot: the profile's seeded style when it fits the rectangle, else the closest fit among the
 # neighbourhood's own styles (score = log ratios of body to lot width / depth; overshoot beyond the lot is not allowed).
-func _nb_style(key: String, prof: Dictionary, seed: int, front_w: float, depth: float, area: float, semi: bool) -> String:
+# McHan / Seawright: the lot's front street is one of the Craftsman streets (nearest road to c, within reach)?
+func _nb_craft_lot(c: Vector2) -> bool:
+	var best := INF
+	for line in NB_CRAFT_STREETS:
+		for i in line.size() - 1:
+			best = minf(best, c.distance_to(Geometry2D.get_closest_point_to_segment(c, line[i], line[i + 1])))
+	return best <= NB_CRAFT_REACH and best <= _road_dist(c) + 3.0
+
+# The Craftsman variant for a lot (a: front gable, b: side gable + dormer, c: narrow front gable), the seeded pick first,
+# else the best fit; a lot smaller than every variant still gets the narrowest one (the street is uniformly Craftsman).
+func _nb_craft_style(seed: int, front_w: float, depth: float, area: float) -> String:
+	var order: Array = [["a", "a", "b", "c"], ["b", "a", "c", "a"], ["c", "b", "a", "a"], ["a", "c", "a", "b"]][absi(seed) % 4]
+	var best := ""
+	var best_s := INF
+	for v: String in order:
+		var md: Dictionary = house_catalog.get("house_craftsman_bungalow_" + v, {})
+		if md.is_empty():
+			continue
+		var bw: float = md.body_footprint_m[0]
+		var bd: float = md.body_footprint_m[1]
+		var sc := absf(log(bw / maxf(front_w, 1.0))) + absf(log(bd / maxf(depth, 1.0)))
+		if area >= 0.5 * bw * bd and bw <= front_w * 1.3 + 1.0 and bd <= depth * 1.4 + 2.0:
+			return "craftsman_bungalow_" + v
+		if sc < best_s:
+			best_s = sc
+			best = v
+	return "" if best == "" else "craftsman_bungalow_" + ("c" if area < 0.5 * 7.4 * 9.2 else best)
+
+func _nb_style(key: String, prof: Dictionary, seed: int, front_w: float, depth: float, area: float, semi: bool, craft := "") -> String:
+	if craft != "":
+		return craft
 	var want := _profile_style(prof, seed)
 	if key == "HAYNIE-SIRRINE" and house_catalog.has("house_mill_duplex") and (semi or (want == "mill_cottage" and front_w >= 11.0)):
 		want = "mill_duplex"
@@ -3135,7 +3177,8 @@ func _nb_house(bld: Dictionary, pts: PackedVector2Array, prof: Dictionary, key: 
 			return true
 	var front_w: float = rc.b if along_face else rc.a
 	var depth: float = rc.a if along_face else rc.b
-	var style := _nb_style(key, prof, int(bld.h0), front_w, depth, a, t == "semidetached_house" or t == "terrace" or t == "apartments")
+	var craft := _nb_craft_style(int(bld.h0), front_w, depth, a) if key == "HAYNIE-SIRRINE" and _nb_craft_lot(c) else ""
+	var style := _nb_style(key, prof, int(bld.h0), front_w, depth, a, t == "semidetached_house" or t == "terrace" or t == "apartments", craft)
 	var md: Dictionary = house_catalog.get("house_" + style, {})
 	if md.is_empty():
 		return false
@@ -4282,6 +4325,7 @@ func _falls_bench_y(p: Vector2) -> float:  # bench surface y under p, else NAN
 	var cell: PackedInt32Array = _bench_grid.get(Vector2i(floori(p.x / BENCH_CELL), floori(p.y / BENCH_CELL)), PackedInt32Array())
 	var best := NAN
 	var best_d := INF
+	var best_core := false  # e[5]: a segment authored inside the core (the SRT slab, the stairs' paths): its level is the ground there
 	for i in cell:
 		var e: Array = _bench_segs[i]
 		var a: Vector2 = e[0]
@@ -4291,7 +4335,8 @@ func _falls_bench_y(p: Vector2) -> float:  # bench surface y under p, else NAN
 		if d <= float(e[4]) and d < best_d:
 			best_d = d
 			best = lerpf(float(e[2]), float(e[3]), t)
-	if not is_nan(best) and falls != null and _in_falls(p):
+			best_core = e.size() > 5 and bool(e[5])
+	if not is_nan(best) and falls != null and not best_core and _in_falls(p):
 		return NAN
 	return best
 
@@ -5139,7 +5184,7 @@ func _forest_gen(k: Vector2i) -> Array:
 	var top: Vector2i = _canopy.top
 	var cpx: float = _canopy.px
 	var g := FOREST_STEP * (1.0 if density >= 1.0 else 3.0)
-	var tcap: int = FOREST_TILE_CAP.High if density >= 1.0 else FOREST_TILE_CAP.Low
+	var tcap: int = FOREST_TILE_CAP.High if density >= 1.0 else (FOREST_TILE_CAP.Mobile if OS.has_feature("mobile") else FOREST_TILE_CAP.Low)
 	var t0 := Vector2(k) * TILE
 	var cells := ceili(TILE / g)
 	var n := 0
@@ -5410,7 +5455,7 @@ func _forest_finish(k: Vector2i, f: Array) -> Array:
 		stats.forest = _forest_n
 	if server:
 		return out
-	var ft: Dictionary = FOREST_TIERS.Low if density < 1.0 else FOREST_TIERS.High
+	var ft: Dictionary = (FOREST_TIERS.Mobile if OS.has_feature("mobile") else FOREST_TIERS.Low) if density < 1.0 else FOREST_TIERS.High
 	for b: Array in f[0]:
 		var tier_i: int = b[0]
 		var key: String = b[1]
@@ -6381,7 +6426,7 @@ func _mm_make(spec: Array, k: Vector2i, idx: PackedInt32Array, sm: Array, key: S
 		var cs := float(cell_size)
 		var my: float = c.y / idx.size()
 		mmi.multimesh.custom_aabb = AABB(Vector3(k.x * cs - 12.0, my - 30.0, k.y * cs - 12.0), Vector3(cs + 24.0, 70.0, cs + 24.0))  # +12 m: crowns / cards past the cell edge
-	var lo := 0.6 if density < 1.0 and cat in ["buildings", "houses", "mills", "props"] else 1.0  # Low / mobile: shorter
+	var lo := (0.5 if OS.has_feature("mobile") else 0.6) if density < 1.0 and cat in ["buildings", "houses", "mills", "props"] else 1.0  # Low / mobile: shorter
 	mmi.visibility_range_end = RANGE[cat] * lo
 	if vis:
 		mmi.visibility_range_begin = vis[0] * lo
@@ -7968,15 +8013,85 @@ func _parked_add(q: Vector2, nose: Vector2, kind: String, paint: Color, sc: Vect
 	var g: Array = _parked.get_or_add(tk, {}).get_or_add(cell, {}).get_or_add(kind, [[], []])
 	g[0].append(xf)
 	g[1].append(paint)
-	var box := BoxShape3D.new()
-	box.size = Vector3(1.9 * sc.x, 1.45, 4.5 * sc.z)
-	_collide(box, xf * Transform3D(Basis(), Vector3(0, 0.62, 0)))
+	# collider: own data (not _collide) so a street closure can disable it: [box size, transform, ...] per tile
+	if not _parked_col.has(tk):
+		_parked_col[tk] = []
+		_defer(tk, _parked_col_emit.bind(tk))
+	_parked_col[tk].append(Vector3(1.9 * sc.x, 1.45, 4.5 * sc.z))
+	_parked_col[tk].append(xf * Transform3D(Basis(), Vector3(0, 0.62, 0)))
 	return true
+
+# Street closure (Events.closure_changed, festivals): bays inside a closed street are empty while it lasts. The car's
+# MultiMesh instance is scaled to nothing and its collider disabled (_parked_apply, on the signal, over the built tiles);
+# tiles built during a closure start that way (_parked_emit, _parked_col_emit). The data is untouched, so reopening refills.
+const PARKED_CLOSE_M := 11.0   # m from a closed street's centre line (bay depth: an angled stall's car ends ~8.5 m out)
+var _parked_col := {}          # Vector2i(tile) -> [Vector3 box size, Transform3D, ...] parked-car colliders
+
+func _parked_events() -> Node:
+	var ml := Engine.get_main_loop()
+	return (ml as SceneTree).root.get_node_or_null("Events") if ml is SceneTree else null
+
+func _parked_shut(q: Vector2) -> bool:
+	var ev := _parked_events()
+	return ev != null and "closed" in ev and not ev.closed.is_empty() and ev.is_road_closed(q, PARKED_CLOSE_M)
+
+func _parked_hook():
+	var ev := _parked_events()
+	if ev != null and ev.has_signal("closure_changed") and not ev.closure_changed.is_connected(_parked_apply):
+		ev.closure_changed.connect(_parked_apply)
+
+func _parked_apply(_paths := []):
+	for tk: Vector2i in _parked:
+		var tile: Node3D = tiles.get(tk)
+		if tile == null:
+			continue
+		for cell: Vector2i in _parked[tk]:
+			for kind: String in _parked[tk][cell]:
+				var mi := tile.get_node_or_null("parked_%s_%d_%d" % [kind, cell.x, cell.y]) as MultiMeshInstance3D
+				if mi == null:
+					continue
+				var g: Array = _parked[tk][cell][kind]
+				var shut := PackedInt32Array()  # meta: the emptied stalls (the headless dummy renderer cannot read a MultiMesh back)
+				for i in g[0].size():
+					var xf: Transform3D = g[0][i]
+					var closed_bay := _parked_shut(Vector2(xf.origin.x, xf.origin.z))
+					mi.multimesh.set_instance_transform(i, _parked_hidden(xf) if closed_bay else xf)
+					if closed_bay: shut.append(i)
+				mi.set_meta("parked_shut", shut)
+		var body: StaticBody3D = tile_bodies.get(tk)
+		if body != null:
+			for cs in body.get_children():
+				if cs.has_meta("parked"):
+					cs.disabled = _parked_shut(Vector2(cs.transform.origin.x, cs.transform.origin.z))
+
+func _parked_hidden(xf: Transform3D) -> Transform3D:
+	return Transform3D(Basis().scaled(Vector3.ZERO), xf.origin)
+
+func _parked_col_emit(k: Vector2i, from := 0) -> Array:
+	var t_start := Time.get_ticks_usec()
+	var c: Array = _parked_col[k]
+	for i in range(from, c.size(), 2):
+		var key := ["b", c[i]]
+		var box: BoxShape3D = _shapes.get(key)
+		if box == null:
+			box = BoxShape3D.new()
+			box.size = c[i]
+			_shapes[key] = box
+		var cs := CollisionShape3D.new()
+		cs.shape = box
+		cs.transform = c[i + 1]
+		cs.set_meta("parked", true)
+		cs.disabled = _parked_shut(Vector2(cs.transform.origin.x, cs.transform.origin.z))
+		_body(c[i + 1].origin).add_child(cs)
+		if i + 2 < c.size() and Time.get_ticks_usec() - t_start > ITEM_US:
+			return [_parked_col_emit.bind(k, i + 2)]
+	return []
 
 func _parked_kind(h: float) -> String:
 	return "sedan" if h < 0.42 else ("suv" if h < 0.72 else ("pickup" if h < 0.90 else "van"))
 
 func _parked_emit(k: Vector2i):
+	_parked_hook()
 	var far := PARKED_R * (0.7 if density < 1.0 else 1.0)
 	var tile := _tile(k)
 	for cell: Vector2i in _parked.get(k, {}):
@@ -7988,10 +8103,15 @@ func _parked_emit(k: Vector2i):
 			mm.use_colors = true
 			mm.mesh = TRAFFIC_CARS.car_mesh(kind)
 			mm.instance_count = g[0].size()
+			var shut := PackedInt32Array()
 			for i in g[0].size():
-				mm.set_instance_transform(i, g[0][i])
+				var pxf: Transform3D = g[0][i]
+				var closed_bay := _parked_shut(Vector2(pxf.origin.x, pxf.origin.z))
+				mm.set_instance_transform(i, _parked_hidden(pxf) if closed_bay else pxf)
+				if closed_bay: shut.append(i)
 				mm.set_instance_color(i, g[1][i])
 			var mi := MultiMeshInstance3D.new()
+			mi.set_meta("parked_shut", shut)
 			mi.name = "parked_%s_%d_%d" % [kind, cell.x, cell.y]
 			mi.multimesh = mm
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -9876,14 +9996,26 @@ func _dt_add(k: Vector2i, n: Node3D, bi: int):
 			_dt_meshes(i0, b.slug, 0.0, DT_NEAR)
 			_dt_meshes(i1, b.slug + "_lod1", DT_NEAR, _dt_far_range())
 			_dt_hero_add(b, i0)
+		_dt_hero_add(b, i0, true)  # curtain-wall towers (Falls Tower): their skin is seen from across the falls, so it stays to the far range
 
-func _dt_hero_add(b: Dictionary, i0: Node3D):
+var _hero_glass: ShaderMaterial  # Falls Tower curtain-wall material, shared by its instances
+func _dt_hero_add(b: Dictionary, i0: Node3D, persistent := false):
 	if not dt_hero_skins.has(b.slug):
 		return
 	for hero: Dictionary in dt_hero_skins[b.slug]:
+		if (hero.style == "curtain") != persistent:  # persistent skins (whole tile range) and near skins (DT_NEAR) are added separately
+			continue
 		var skin: Node3D = _dt_scene(hero.model).instantiate()
 		skin.name = "hero_facade_" + hero.id
 		i0.add_child(skin)
+		if hero.style == "curtain":  # Falls Tower: procedural curtain wall + brick podium + fake sky reflection (hero_glass.gdshader)
+			if _hero_glass == null:
+				_hero_glass = ShaderMaterial.new()
+				_hero_glass.shader = load("res://world/hero_glass.gdshader")
+			for m: MeshInstance3D in skin.find_children("*", "MeshInstance3D", true, false):
+				m.material_override = _hero_glass
+				m.visibility_range_end = _dt_far_range()
+			continue
 		var finish := StandardMaterial3D.new()
 		finish.vertex_color_use_as_albedo = true
 		finish.metallic = 0.15 if hero.style == "glass" else 0.0

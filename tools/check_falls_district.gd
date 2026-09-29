@@ -79,7 +79,7 @@ func _check() -> void:
 	swim._load_pool_profile()
 	var swim_samples := 0
 	var water_vertices: PackedVector3Array = water.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	for k in range(0, water_vertices.size(), 59):
+	for k in range(0, water_vertices.size(), 17):  # the narrower shoreline-fitted strip has fewer interior vertices per stride
 		var wp: Vector3 = model.to_local(water.to_global(water_vertices[k]))
 		if wp.z < -35.0 or wp.z > -6.0:
 			continue

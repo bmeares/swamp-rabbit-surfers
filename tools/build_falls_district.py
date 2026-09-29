@@ -182,6 +182,166 @@ def trails():
     return paths
 
 
+
+# ---- Falls Park tiers (build 3, Bennett: flat concrete trail, Liberty Bridge on real paths, terraces + stairs) -------------
+# Everything below is authored in the falls core's LOCAL frame (x west+, z upstream/north+, y metres over falls.origin.y) and
+# is consumed by BOTH assets-src/landmarks/v3_falls_core.py (terrain cuts) and game/world/falls_district.gd (slabs, walls,
+# stairs, paths), so the mesh and the ground agree. Natural (pre-carve) core heights that fixed these numbers were sampled
+# from the v3 falls_core.glb: west bank shelf 6.2-8.3, SRT bank ~1.2-1.4 at the bridge, east plateau 3.3-4.2, deck top 0.0.
+ORIGIN_Y = -3.078578          # falls.origin.y at runtime (terrain DEM mean of the footprint corners); falls_district.gd warns on drift
+CX, SX = -0.990268, 0.139173  # cos/sin of the -188 deg landmark heading
+DECK_C, DECK_R, DECK_HW = (0.0, 90.0), 91.85, 1.85   # liberty_bridge.glb deck arc (local x,z), radius, half width; deck top y = 0
+SRT_HW, SRT_LIFT = 2.4, 0.23   # concrete slab half width; slab top over the design ground (the trail ribbon is 0.2 over falls_y)
+RISER = 0.163
+
+def to_local(X, Z):
+    dx, dz = X, Z - 95.6
+    return (CX * dx - SX * dz, SX * dx + CX * dz)
+
+def to_world(x, z):
+    return (CX * x + SX * z, 95.6 - SX * x + CX * z)
+
+def deck_z(x):
+    return DECK_C[1] - math.sqrt(DECK_R ** 2 - x * x)
+
+def densify(pts, step=1.0):
+    out = [tuple(pts[0])]
+    for a, b in zip(pts, pts[1:]):
+        n = max(1, int(math.ceil(math.dist(a, b) / step)))
+        for k in range(1, n + 1):
+            out.append((a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n))
+    return out
+
+def smooth_poly(pts, passes=3):
+    P = [list(p) for p in pts]
+    for _ in range(passes):
+        Q = [p[:] for p in P]
+        for k in range(1, len(P) - 1):
+            Q[k] = [P[k - 1][i] * .25 + P[k][i] * .5 + P[k + 1][i] * .25 for i in range(2)]
+        P = Q
+    return P
+
+def in_core_local(x, z, m=0.0):
+    return abs(x) <= 62.0 - m and abs(z) <= 40.0 - m
+
+def tiers(world):
+    t = world['trail'][28]                       # the SRT through Falls Park (world.json trail 28, vertices 18..38)
+    raw = [tuple(q) for q in t[18:39]]
+    dense = smooth_poly(densify(raw, 1.0), 3)
+    loc = [to_local(*q) for q in dense]
+    inside = [in_core_local(x, z, 0.02) for x, z in loc]
+    i0 = inside.index(True)
+    i1 = len(inside) - 1 - inside[::-1].index(True)
+    core = dense[i0:i1 + 1]
+    north_out = [tuple(round(v, 3) for v in q) for q in dense[:i0 + 1]]
+    south_out = [tuple(round(v, 3) for v in q) for q in dense[i1:]]
+    cl = loc[i0:i1 + 1]
+    # arc length along the in-core SRT and the crossing with the Liberty Bridge deck (west end)
+    cum = [0.0]
+    for a, b in zip(cl, cl[1:]):
+        cum.append(cum[-1] + math.dist(a, b))
+    cross = None
+    for k in range(len(cl) - 1):
+        r0 = math.dist(cl[k], DECK_C) - DECK_R
+        r1 = math.dist(cl[k + 1], DECK_C) - DECK_R
+        if r0 * r1 <= 0 and cl[k][0] > 0:
+            u = r0 / (r0 - r1) if r0 != r1 else 0
+            cross = cum[k] + u * (cum[k + 1] - cum[k])
+    assert cross is not None, 'SRT does not cross the Liberty Bridge arc'
+    Y_N, Y_C, Y_S = 1.55, -0.20, -0.40      # design ground: core north edge (DEM), bridge crossing (deck top - slab lift), core south edge
+    y = []
+    for s in cum:
+        y.append(Y_N + (Y_C - Y_N) * s / cross if s <= cross else Y_C + (Y_S - Y_C) * (s - cross) / (cum[-1] - cross))
+    core_pts = [[round(a[0], 3), round(a[1], 3), round(v, 3)] for a, v in zip(cl, y)]
+    srt = {'hw': SRT_HW, 'lift': SRT_LIFT, 'core_pts': core_pts, 'cross_s': round(cross, 2),
+           'north_out_world': [list(q) for q in north_out], 'south_out_world': [list(q) for q in south_out],
+           'north_pin_y': Y_N, 'south_pin_y': Y_S,
+           'source': 'world.json trail 28 (Swamp Rabbit Trail, Falls Park), vertices 18..38 densified to 1 m'}
+    def y_at_srt(zloc):
+        best = min(range(len(cl)), key=lambda k: abs(cl[k][1] - zloc))
+        return core_pts[best][2], cl[best], cl[min(best + 1, len(cl) - 1)]
+    # ---- West stairs: SRT slab edge -> west bank shelf (upper tier), two flights + a railed overlook landing ----
+    yb, pa, pb = y_at_srt(19.0)
+    tx, tz = pb[0] - pa[0], pb[1] - pa[1]
+    tl = math.hypot(tx, tz); tx, tz = tx / tl, tz / tl
+    nx, nz = (abs(tz), -tx * (1 if tz < 0 else -1)) if False else (1.0, 0.0)
+    west_start = (pa[0] + SRT_HW + 0.5, 19.0)              # first riser starts just past the slab edge
+    y_bot = yb + SRT_LIFT
+    d = (0.9994, 0.0349)                                    # stair axis, +x (west) with a slight rise in z toward the shelf paths
+    TREAD, LAND = 0.34, 2.4
+    best = None
+    for n in range(24, 52):
+        n1 = (n + 1) // 2; n2 = n - n1
+        L = n1 * TREAD + LAND + n2 * TREAD
+        px, pz = west_start[0] + d[0] * L, west_start[1] + d[1] * L
+        yt = y_bot + n * RISER
+        # natural shelf height at the top (sampled table, local core H): 6.2 @46 rising to 7.5 @50 along z=19
+        nat = 6.18 + (px - 46.0) * (7.45 - 6.18) / 4.0
+        err = abs(nat + 0.7 - yt)   # top a little over the natural shelf: the link path to gis_0_0 (8.3) then climbs gently
+        if best is None or err < best[0]:
+            best = (err, n, n1, n2, L, px, pz, yt)
+    _, n, n1, n2, L, px, pz, yt = best
+    a = west_start
+    m1 = (a[0] + d[0] * n1 * TREAD, a[1] + d[1] * n1 * TREAD)
+    m2 = (m1[0] + d[0] * LAND, m1[1] + d[1] * LAND)
+    b = (px, pz)
+    ym = y_bot + n1 * RISER
+    west = {'id': 'west_srt_to_shelf', 'width': 3.2, 'flights': [
+        {'a': list(a), 'b': list(m1), 'y0': round(y_bot, 3), 'y1': round(ym, 3), 'n': n1},
+        {'a': list(m1), 'b': list(m2), 'y0': round(ym, 3), 'y1': round(ym, 3), 'n': 0, 'landing': True},
+        {'a': list(m2), 'b': list(b), 'y0': round(ym, 3), 'y1': round(yt, 3), 'n': n2}],
+        'overlook_side': 'river'}
+    # ---- East stairs: from where the deck leaves the ground up to the plateau (curved along the deck arc) ----
+    x_start = -42.4
+    ang = lambda x: math.asin(x / DECK_R)
+    n = 20
+    n1 = 10; n2 = 10
+    def arc_pt(s_from_start):  # walk along the arc from x_start by arc length
+        th0 = ang(x_start)
+        th = th0 - s_from_start / DECK_R
+        return (DECK_R * math.sin(th), DECK_C[1] - DECK_R * math.cos(th))
+    L1, LL, L2 = n1 * 0.31, 2.0, n2 * 0.31
+    e0 = arc_pt(0); e1 = arc_pt(L1); e2 = arc_pt(L1 + LL); e3 = arc_pt(L1 + LL + L2)
+    ye1 = n1 * RISER; ye3 = n * RISER
+    east = {'id': 'east_deck_to_plateau', 'width': 3.7, 'flights': [
+        {'a': list(e0), 'b': list(e1), 'y0': 0.0, 'y1': round(ye1, 3), 'n': n1},
+        {'a': list(e1), 'b': list(e2), 'y0': round(ye1, 3), 'y1': round(ye1, 3), 'n': 0, 'landing': True},
+        {'a': list(e2), 'b': list(e3), 'y0': round(ye1, 3), 'y1': round(ye3, 3), 'n': n2}]}
+    paths = [
+        {'id': 'falls_west_shelf_link', 'width_m': 2.6, 'pts': [list(b), [55.0, 19.0], [60.0, 17.0], [64.1, 15.7]],
+         'from_stairs': 'west_srt_to_shelf', 'join_world': list(to_world(64.1, 15.7)),
+         'y_end_nat': 8.28, 'source': 'authored: stairs top to the west park path (gis_0_0 end)'},
+        {'id': 'falls_east_plateau_path', 'width_m': 3.1, 'pts': [list(e3), [-53.5, 16.0], [-56.5, 20.0], [-59.5, 26.0], [-62.0, 30.5]],
+         'from_stairs': 'east_deck_to_plateau', 'y_end_nat': 3.94, 'source': 'authored: east stairs top to the S Main sidewalk link'}]
+    # terrain cuts (cut-only, applied in falls_core.py): design ground line and the corridor half width
+    carve = [{'id': 'srt', 'pts': core_pts, 'hw': SRT_HW + 1.2, 'drop': 0.03}]
+    for st in (west, east):
+        pts = []
+        for f in st['flights']:
+            steps = max(1, f['n'])
+            for k in range(steps + 1):
+                u = k / steps
+                pts.append([f['a'][0] + (f['b'][0] - f['a'][0]) * u, f['a'][1] + (f['b'][1] - f['a'][1]) * u,
+                            f['y0'] + (f['y1'] - f['y0']) * u])
+        carve.append({'id': st['id'], 'pts': [[round(v, 3) for v in q] for q in pts], 'hw': st['width'] * 0.5 + 1.6, 'drop': 0.42})
+    stair_top = {st['id']: st['flights'][-1]['y1'] for st in (west, east)}
+    for pth in paths:   # authored shelf / plateau paths: cut-only line from the stairs' top to the natural end height (+ walk lift)
+        pts = [[q[0], q[1]] for q in pth['pts']]
+        dd = densify(pts, 1.0)
+        tot = sum(math.dist(a, b) for a, b in zip(dd, dd[1:])) or 1.0
+        acc = 0.0
+        line = []
+        for k, q in enumerate(dd):
+            if k:
+                acc += math.dist(dd[k - 1], q)
+            u = acc / tot
+            line.append([round(q[0], 3), round(q[1], 3), round(stair_top[pth['from_stairs']] + (pth['y_end_nat'] + 0.055 - stair_top[pth['from_stairs']]) * u, 3)])
+        carve.append({'id': pth['id'], 'pts': line, 'hw': pth['width_m'] * 0.5 + 0.9, 'drop': 0.06})
+    return {'origin_y': ORIGIN_Y, 'deck': {'center': list(DECK_C), 'radius': DECK_R, 'half_width': DECK_HW, 'top_y': 0.0},
+            'srt': srt, 'stairs': [west, east], 'paths': paths, 'carve': carve,
+            'source': 'build_falls_district.py tiers(): SRT at deck level where the Liberty Bridge lands on it (west), stairs to the shelf and plateau'}
+
+
 def river_line():
     world=json.loads((ROOT/'game/data/world.json').read_text())
     return world,[LineString(r) for r in world['river'] if len(r)>1]
@@ -258,7 +418,7 @@ def main():
                   'existing_bridge':'res://assets/v2/landmarks/liberty_bridge.glb',
                   'ground_node':'falls_park_terrain','collision_node':'terrain-colonly',
                   'water_node':'water','source':'Bennett V02/V04/V07/V09/V12 and W02/W05; fitted data/elevation/falls_park_footprint.json'},
-          'riverplace':riverplace(world),'paths':trails(),'features':features,'photo_poses':poses,
+          'riverplace':riverplace(world),'paths':trails(),'features':features,'photo_poses':poses,'tiers':tiers(world),
           'wildlife_anchors':[{'kind':'geese','xz':xz(34.84466,-82.40154),'count':4},
                               {'kind':'ducks','xz':xz(34.84434,-82.40113),'count':6}],
           'seasonal_flower_anchors':[f['xz'] for f in features if f['kind']=='garden']}

@@ -11,7 +11,7 @@ const INK := Color(0.07, 0.045, 0.03)       # warm near-black brown: scrims, pan
 const FRAUNCES := "res://ui/fonts/fraunces/Fraunces.ttf"          # OFL, variable: opsz wght SOFT WONK
 const SOURCE_SANS := "res://ui/fonts/sourcesans3/SourceSans3.ttf"  # OFL, variable: wght
 const TIME_PRESETS := ["Sunrise", "Noon", "Sunset", "Midnight"]
-const CONTROLS := "Move W A S D / left stick     Sprint Shift / L3 (on wheels too)     Jump Space / A (in the water: climb out)\nUse F / X: talk, eat, bus, BCycle, hammock, elevator, planes\nMap M / Back     Quests J / D-pad up     Photo P / R3, Enter saves a postcard     Sit F on any seat, then wait     Journal and Postcards in this menu\nSwitch wheels Tab / Y     Bell B, or X / F on wheels with nothing to use     Paraglider G (falling)     Three Parks Loop R\nHammock H / R1 (again to pack up)     Jetpack: Space climbs, release hovers, Ctrl / R3 descends\nBike Taxi C / D-pad down     Co-op chat T, quick phrases 1-5\nPause Esc / Start"
+const CONTROLS := "Move W A S D / left stick     Sprint Shift / L3 (on wheels too)     Jump Space / A (in the water: climb out)\nUse F / X: talk, eat, bus, BCycle, hammock, elevator, planes\nMap M / Back     Quests J / D-pad up     Photo P / R3, Enter saves a postcard     Sit F on any seat, then wait     Journal and Postcards in this menu\nSwitch wheels Tab / Y     Bell B, or X / F on wheels with nothing to use     Paraglider G (falling)     Three Parks Loop R\nHammock H / R1 beside two trees (again to pack up)     Jetpack: hold Space (power) to climb, W to fly level and forward, release and gravity takes over; Ctrl optional descent\nBike Taxi C / D-pad down     Co-op chat T, quick phrases 1-5\nPause Esc / Start"
 
 var main: Node
 var title_ui: Control
@@ -25,6 +25,7 @@ const VISTA = "res://assets/v2/vista/menu_vista.json"
 const DISPLAY = preload("res://ui/display_prefs.gd")
 const TOUCH = preload("res://ui/touch_controls.gd")
 const WARDROBE = preload("res://ui/wardrobe.gd")
+const TOUCH_SCROLL = preload("res://ui/touch_scroll.gd")
 
 # Codex menu_vista.json: camera position / look-at in the Liberty Bridge + Falls Park frame (fallback:
 # the deck looking over the cascade).
@@ -617,6 +618,9 @@ func toggle_pause():
 
 func open_pause():
 	get_tree().paused = true
+	if TOUCH.wanted():
+		_open_pause_touch()
+		return
 	pause_ui = Control.new()
 	pause_ui.name = "Pause"
 	pause_ui.theme = make_theme()
@@ -680,6 +684,237 @@ func open_pause():
 	pause_opened.emit(v)
 	add_child(pause_ui)
 	resume.grab_focus()
+	main.save_time()
+
+# --- pause, phone layout ---------------------------------------------------------------------------
+# Full-screen panel inside the safe area: a fixed header (Resume + tab chips that wrap in portrait) over ONE drag-scrolling
+# page (ui/touch_scroll.gd: inertia, no scrollbar, a drag never presses a button). Every control is >= 48 dp tall and the
+# fonts follow dp, so it reads on a 6 inch phone in portrait and landscape. Settings are split across tabs instead of one
+# long list: Game, World (time, season, weather), Display, Sound, Controls.
+const TOUCH_TABS := ["Game", "World", "Display", "Sound", "Controls"]
+const SETTING_GROUP := {"TIME OF DAY": "World", "SEASON": "World", "EVENTS": "World", "WEATHER": "World", "QUALITY": "Display",
+	"RENDER RESOLUTION": "Display", "DISPLAY": "Display", "PLAY": "Game", "TOUCH LOOK SENSITIVITY": "Controls", "VOLUME": "Sound"}
+
+func touch_theme(dp: float) -> Theme:
+	var th := make_theme()
+	var body := int(round(15.0 * dp))
+	th.default_font_size = body
+	for ty in ["Button", "OptionButton", "CheckButton", "CheckBox"]:
+		th.set_font_size("font_size", ty, int(round(17.0 * dp)))
+	th.set_font_size("font_size", "ChipButton", int(round(16.0 * dp)))
+	th.set_font_size("font_size", "Label", body)
+	th.set_font_size("font_size", "SmallCaps", int(round(13.0 * dp)))
+	th.set_font_size("font_size", "Heading", int(round(26.0 * dp)))
+	th.set_font_size("font_size", "PopupMenu", int(round(17.0 * dp)))
+	th.set_constant("v_separation", "PopupMenu", int(round(12.0 * dp)))
+	th.set_constant("h_separation", "CheckButton", int(round(8.0 * dp)))
+	# toggles: pill switches ~44x26 dp (accent + knob right = on, dim + knob left = off)
+	var sw := Vector2i(int(round(44.0 * dp)), int(round(26.0 * dp)))
+	for st in ["checked", "checked_mirrored"]:
+		th.set_icon(st, "CheckButton", _switch_icon(sw, true))
+	for st in ["unchecked", "unchecked_mirrored"]:
+		th.set_icon(st, "CheckButton", _switch_icon(sw, false))
+	th.set_icon("checked_disabled", "CheckButton", _switch_icon(sw, true, 0.4))
+	th.set_icon("unchecked_disabled", "CheckButton", _switch_icon(sw, false, 0.4))
+	# dropdowns: a ~18 dp chevron beside the current value
+	var cv := int(round(18.0 * dp))
+	th.set_icon("arrow", "OptionButton", _chevron_icon(cv))
+	th.set_constant("arrow_margin", "OptionButton", int(round(12.0 * dp)))
+	# sliders: thick track, >= 28 dp knob
+	var track := int(round(8.0 * dp))
+	var knob := int(round(30.0 * dp))
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(TEXT, 0.22)
+	bg.set_corner_radius_all(track)
+	bg.content_margin_top = track * 0.5
+	bg.content_margin_bottom = track * 0.5
+	var fill := bg.duplicate()
+	fill.bg_color = ACCENT
+	th.set_stylebox("slider", "HSlider", bg)
+	th.set_stylebox("grabber_area", "HSlider", fill)
+	th.set_stylebox("grabber_area_highlight", "HSlider", fill)
+	th.set_icon("grabber", "HSlider", _knob_icon(knob, Color(TEXT)))
+	th.set_icon("grabber_highlight", "HSlider", _knob_icon(knob, GOLD))
+	th.set_icon("grabber_disabled", "HSlider", _knob_icon(knob, Color(TEXT, 0.4)))
+	return th
+
+# Procedural icons for the phone theme (design-px sized; anti-aliased by distance to the shape edge).
+static func _icon_image(w: int, h: int, f: Callable) -> ImageTexture:
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			img.set_pixel(x, y, f.call(Vector2(x + 0.5, y + 0.5)))
+	return ImageTexture.create_from_image(img)
+
+static func _cov(d: float) -> float:  # signed distance (px, negative inside) -> coverage
+	return clampf(0.5 - d, 0.0, 1.0)
+
+static func _switch_icon(sz: Vector2i, on: bool, fade := 1.0) -> ImageTexture:
+	var r := sz.y * 0.5
+	var knob_c := Vector2(sz.x - r if on else r, r)
+	var track_col := Color(ACCENT, 0.95 * fade) if on else Color(TEXT, 0.22 * fade)
+	var knob_col := Color(1.0, 0.96, 0.88, fade) if on else Color(TEXT, 0.78 * fade)
+	return _icon_image(sz.x, sz.y, func(p: Vector2) -> Color:
+		var q := Vector2(clampf(p.x, r, sz.x - r), r)
+		var td := p.distance_to(q) - r
+		var c := Color(track_col, track_col.a * _cov(td))
+		var kd := p.distance_to(knob_c) - (r - 3.0)
+		var k := _cov(kd)
+		return Color(c.r * (1.0 - k) + knob_col.r * k, c.g * (1.0 - k) + knob_col.g * k, c.b * (1.0 - k) + knob_col.b * k, maxf(c.a, k * knob_col.a)))
+
+static func _chevron_icon(sz: int) -> ImageTexture:
+	var c := Vector2(sz * 0.5, sz * 0.42)
+	var half := sz * 0.32
+	var wd := maxf(2.0, sz * 0.12)
+	return _icon_image(sz, sz, func(p: Vector2) -> Color:
+		var a := Vector2(c.x - half, c.y - half * 0.5)
+		var m := Vector2(c.x, c.y + half * 0.5)
+		var b := Vector2(c.x + half, c.y - half * 0.5)
+		var d := minf(_seg(p, a, m), _seg(p, m, b)) - wd * 0.5
+		return Color(TEXT, 0.9 * _cov(d)))
+
+static func _seg(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+static func _knob_icon(sz: int, col: Color) -> ImageTexture:
+	var c := Vector2(sz * 0.5, sz * 0.5)
+	var r := sz * 0.5 - 1.0
+	return _icon_image(sz, sz, func(p: Vector2) -> Color:
+		var d := p.distance_to(c) - r
+		var ring := _cov(d)
+		var inner := _cov(d + 3.0)
+		var base := Color(INK, 0.9)
+		var rim := ring - inner
+		return Color(col.r * inner + base.r * rim, col.g * inner + base.g * rim, col.b * inner + base.b * rim, ring))
+
+func _touch_sized(n: Node, min_h: float) -> void:
+	for c in n.get_children():
+		if c is BaseButton or c is HSlider:
+			c.custom_minimum_size.y = maxf(c.custom_minimum_size.y, min_h)
+			if c is HSlider:
+				c.custom_minimum_size.x = 0
+				c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			elif c is CheckButton or c is OptionButton or c.get_parent() is VBoxContainer:
+				c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if c is Label:
+			c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_touch_sized(c, min_h)
+
+func _open_pause_touch() -> void:
+	var vp := get_viewport()
+	var dp: float = TOUCH_SCROLL.dp(vp)
+	var min_h: float = ceilf(52.0 * dp)  # >= 48 dp
+	pause_ui = Control.new()
+	pause_ui.name = "Pause"
+	pause_ui.theme = touch_theme(dp)
+	pause_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_ui.add_child(_scrim())
+	pause_ui.add_child(_vignette())
+	var margin := MarginContainer.new()
+	margin.name = "SafeArea"
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var ins: Array = load("res://ui/hud.gd").safe_insets(vp)
+	for k in 4:
+		margin.add_theme_constant_override(["margin_left", "margin_top", "margin_right", "margin_bottom"][k], int(ins[k] + 8.0 * dp))
+	pause_ui.add_child(margin)
+	var panel := PanelContainer.new()
+	margin.add_child(panel)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", int(8.0 * dp))
+	panel.add_child(layout)
+	var head := GridContainer.new()  # Resume + 5 tabs: 6 across in landscape, a clean 3 x 2 grid in portrait
+	head.name = "Header"
+	head.columns = 6 if vp.get_visible_rect().size.x > vp.get_visible_rect().size.y else 3
+	vp.size_changed.connect(func(): head.columns = 6 if vp.get_visible_rect().size.x > vp.get_visible_rect().size.y else 3)
+	head.add_theme_constant_override("h_separation", int(6.0 * dp))
+	head.add_theme_constant_override("v_separation", int(6.0 * dp))
+	var resume := _button("Resume", close_pause)
+	resume.name = "Resume"
+	resume.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	resume.custom_minimum_size = Vector2(0, min_h)
+	resume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(resume)
+	layout.add_child(head)
+	head.child_entered_tree.connect(func(n): if n.name == "ExploreLinks": n.queue_free())  # explore.gd decorates Resume's parent
+	var sc: ScrollContainer = TOUCH_SCROLL.new()
+	sc.name = "TouchScroll"
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var pages := {}
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(content)
+	for k in TOUCH_TABS:
+		var pv := VBoxContainer.new()
+		pv.name = k + "Page"
+		pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pv.add_theme_constant_override("separation", int(8.0 * dp))
+		content.add_child(pv)
+		pages[k] = pv
+	# Game page (the column pause_opened hooks: heading at 0, rule at 1 for weather's forecast line)
+	var v: VBoxContainer = pages["Game"]
+	v.add_child(_label("Paused", "Heading"))
+	v.add_child(_rule(260))
+	v.add_child(_button("Get unstuck", func():
+		close_pause()
+		if main and main.has_method("recover_stuck"):
+			main.recover_stuck()))
+	var ix := get_node_or_null("/root/Interact")
+	var ex = ix.get("explore") if ix else null
+	if ex is Node and ex.has_method("open_page"):
+		for k in ["Journal", "Postcards"]:
+			var b := _button(k, func(): ex.open_page(k))
+			b.name = k + "Button"
+			if ex.has_method("_count") and ex.main != null:
+				b.text = "%s   %s" % [k, ex._count(k)]
+			v.add_child(b)
+		v.child_entered_tree.connect(func(n): if n.name == "ExploreLinks": n.queue_free())
+	# settings, dealt onto the tabs by their section labels
+	var all := _settings(true)
+	var group := "World"
+	for c in all.get_children():
+		if c is Label:
+			group = SETTING_GROUP.get(String(c.text).to_upper(), group)
+		elif c.name == "UltraNote":
+			group = "Display"
+		all.remove_child(c)
+		pages[group].add_child(c)
+	all.free()
+	v.add_child(_button("Wardrobe", open_wardrobe))
+	v.add_child(_button("Quit to title", func(): close_pause(); main.to_title()))
+	var ctl := _label(CONTROLS.replace("     ", "\n"), "")
+	ctl.name = "ControlsText"
+	pages["Controls"].add_child(ctl)
+	for k in TOUCH_TABS:
+		if pages[k].get_child_count() == 0:
+			pages[k].add_child(_label("Nothing here yet", ""))
+		_touch_sized(pages[k], min_h)
+	# tab chips
+	var tabs := {}
+	var show_tab := func(name: String):
+		for k in TOUCH_TABS:
+			pages[k].visible = k == name
+			tabs[k].set_pressed_no_signal(k == name)
+		sc.scroll_vertical = 0
+	var group_btn := ButtonGroup.new()
+	for k in TOUCH_TABS:
+		var t := Button.new()
+		t.name = k + "Tab"
+		t.text = k
+		t.toggle_mode = true
+		t.button_group = group_btn
+		t.theme_type_variation = "ChipButton"
+		t.custom_minimum_size = Vector2(0, min_h)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t.pressed.connect(func(): show_tab.call(k))
+		head.add_child(t)
+		tabs[k] = t
+	show_tab.call("Game")
+	layout.add_child(sc)
+	pause_opened.emit(v)
+	add_child(pause_ui)
 	main.save_time()
 
 func close_pause():

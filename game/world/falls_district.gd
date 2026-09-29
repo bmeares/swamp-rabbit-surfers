@@ -38,7 +38,7 @@ func _ready() -> void:
 	_build_planting()
 
 func _make_materials() -> void:
-	mats.walk = _mat(Color("b8ad96"), 0.96)
+	mats.walk = _tex_mat("res://assets/v3/concrete_riverplace.png", Color(0.96, 0.97, 1.0), 0.96, false)  # Bennett: Falls Park walks are light-grey concrete
 	mats.stone = _mat(Color("918e80"), 0.98)
 	mats.grass = _mat(Color("667c49"), 1.0)
 	mats.brick = _mat(Color("9a6351"), 0.97)
@@ -304,51 +304,365 @@ func _build_upstream_join() -> void:
 	add_child(shore_body)
 	collision_count += 1
 
-func _build_bridge_landings() -> void:
-	# The suspension deck ends roughly 13–19 m short of the mapped park walks.
-	# Start from the actual Liberty Bridge deck endpoints in its registered frame;
-	# the opposite ends tie into the west park path and the lodge forecourt.
-	var deck_west: Vector3 = falls * Vector3(51.0169, 0.0, 13.6214)
-	var deck_east: Vector3 = falls * Vector3(-51.0169, 0.0, 13.6214)
-	var walk := SurfaceTool.new()
-	walk.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var west_end := Vector2(-61.3, 71.1)
-	var west_y := _bench_y_near(west_end, 3.0)
-	_bridge_landing_strip(walk, deck_west, west_end, (west_y if not is_nan(west_y) else _height(west_end) + 0.055))
-	_bridge_landing_strip(walk, deck_east, Vector2(62.3, 101.3), 4.5)
-	walk.generate_normals()
-	var mesh := walk.commit()
-	var mi := MeshInstance3D.new()
-	mi.name = "Liberty_Bridge_landing_connections"
-	mi.mesh = mesh
-	mi.material_override = mats.stone
-	add_child(mi)
-	var body := StaticBody3D.new()
-	body.name = "Liberty_Bridge_landing_collision"
-	var cs := CollisionShape3D.new()
-	cs.shape = mesh.create_trimesh_shape()
-	cs.shape.backface_collision = false
-	body.add_child(cs)
-	add_child(body)
-	collision_count += 1
+# ---- Falls Park tiers (build 3) ----------------------------------------------------------------------------------------
+# Bennett: the Falls Park trail must be light-grey concrete and FLAT beside the wall incline, and the Liberty Bridge must land
+# on real walking paths. Design (data/falls_district.json "tiers", tools/build_falls_district.py) is in the core's local
+# frame; assets-src/landmarks/v3_falls_core.py cuts the terrain to it. Here: the SRT as a level-across concrete slab with
+# retaining walls (west of it the bank is cut, east of it the river drop is filled), the west stairs from the SRT (which
+# meets the Liberty Bridge deck flush) up to the west shelf, the east stairs from the deck up to the plateau, and the
+# shelf/plateau paths. Every tread, riser, slab and wall is collidable; risers are <= 0.165 m.
+const TIER_UV := 0.25        # concrete joints every 4 m
+const TIER_PARAPET := 0.5    # stair cheek walls stand this far over the treads
+var tier_report := {}
+var tier_segs := []          # bench segments registered with the terrain for falls_y (SRT slabs + authored paths)
 
-func _bridge_landing_strip(st: SurfaceTool, deck: Vector3, end: Vector2, end_y: float) -> void:
-	var start := Vector2(deck.x, deck.z)
-	var toward := end - start
-	var side := toward.normalized().orthogonal() * 1.7
-	for i in 24:
-		var t0 := float(i) / 24.0
-		var t1 := float(i + 1) / 24.0
-		var p0 := start.lerp(end, t0)
-		var p1 := start.lerp(end, t1)
-		var y0 := lerpf(deck.y + 0.06, end_y, smoothstep(0.0, 1.0, t0))
-		var y1 := lerpf(deck.y + 0.06, end_y, smoothstep(0.0, 1.0, t1))
-		var a := Vector3(p0.x - side.x, y0, p0.y - side.y)
-		var b := Vector3(p0.x + side.x, y0, p0.y + side.y)
-		var c := Vector3(p1.x - side.x, y1, p1.y - side.y)
-		var d := Vector3(p1.x + side.x, y1, p1.y + side.y)
-		_add_walk_triangle(st, [a, b, c])
-		_add_walk_triangle(st, [b, d, c])
+func _lw(x: float, z: float) -> Vector2:  # core-local -> world xz
+	var w: Vector3 = falls * Vector3(x, 0.0, z)
+	return Vector2(w.x, w.z)
+
+func _build_bridge_landings() -> void:
+	var T: Dictionary = plan.get("tiers", {})
+	if T.is_empty() or not terrain.has_method("bridge_deck_top"):
+		return  # check stubs: only the real world builder has the glb ground the design was cut into
+	if absf(falls.origin.y - float(T.origin_y)) > 0.1:
+		push_warning("Falls tiers were designed for falls.origin.y=%.3f, runtime has %.3f: rerun tools/build_falls_district.py and the core builder" % [float(T.origin_y), falls.origin.y])
+	var walk := MB.new()
+	var walls := MB.new()
+	var rails := MB.new()
+	var stairs_top := {}
+	_trim_bridge_ends()
+	_tier_srt(T.srt, walk, walls, rails)
+	for st: Dictionary in T.stairs:
+		stairs_top[st.id] = _tier_stairs(st, walk, walls, rails)
+	for p: Dictionary in T.paths:
+		_tier_path(p, stairs_top, walk, walls, rails)
+	_emit(walk, "falls_tier_concrete", mats.concrete, true, false)
+	_emit(walls, "falls_tier_walls", mats.wallstone, true, true)
+	_emit(rails, "falls_tier_rails", mats.rail, false, false)
+	if terrain.has_method("falls_bench_register"):
+		terrain.falls_bench_register(bench_segs)
+	print("FALLS_TIERS srt_core_pts=", (T.srt.core_pts as Array).size(), " segs=", tier_segs.size(), " report=", tier_report)
+
+# The bridge glb's deck, rails and lights run on under the hill at both ends (the deck plane is 0-5 m under the banks). At the
+# west end the SRT slab lies over that buried deck, so its rails would stand across the trail; at the east end the stairs climb
+# over it. Drop the triangles of the buried deck (near the deck axis, below rail height, past the landing) from this instance's mesh.
+const BRIDGE_TRIM_W := 31.3   # local x: the SRT slab's east edge at the crossing
+const BRIDGE_TRIM_E := -42.6  # local x: where the deck leaves the ground on the east bank
+func _trim_bridge_ends() -> void:
+	var lm = terrain.landmarks.get("liberty_bridge") if "landmarks" in terrain else null
+	if lm == null:
+		return
+	var inv := falls.affine_inverse()
+	var trimmed := 0
+	for mi: MeshInstance3D in lm.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or not (mi.mesh is ArrayMesh) and not (mi.mesh is Mesh):
+			continue
+		var src: Mesh = mi.mesh
+		var out := ArrayMesh.new()
+		var xf: Transform3D = inv * mi.global_transform
+		var changed := false
+		for si in src.get_surface_count():
+			var arrays := src.surface_get_arrays(si)
+			var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var ix = arrays[Mesh.ARRAY_INDEX]
+			var idx: PackedInt32Array = ix if ix is PackedInt32Array and not ix.is_empty() else PackedInt32Array(range(v.size()))
+			var keep := PackedInt32Array()
+			var lv := PackedVector3Array()
+			lv.resize(v.size())
+			for i in v.size():
+				lv[i] = xf * v[i]
+			for t in range(0, idx.size() - 2, 3):
+				var buried := 0
+				for j in 3:
+					var q: Vector3 = lv[idx[t + j]]
+					var w := q.x >= BRIDGE_TRIM_W or q.x <= BRIDGE_TRIM_E
+					if w and q.y < 1.6 and absf(q.z - (90.0 - sqrt(91.85 * 91.85 - q.x * q.x))) < 3.2:
+						buried += 1
+				if buried == 3:
+					continue
+				keep.append(idx[t])
+				keep.append(idx[t + 1])
+				keep.append(idx[t + 2])
+			if keep.size() != idx.size():
+				changed = true
+			arrays[Mesh.ARRAY_INDEX] = keep
+			out.add_surface_from_arrays(src.surface_get_primitive_type(si), arrays)
+			out.surface_set_material(out.get_surface_count() - 1, src.surface_get_material(si))
+			trimmed += (idx.size() - keep.size()) / 3
+		if changed:
+			mi.mesh = out
+	tier_report["bridge_trimmed_tris"] = trimmed
+
+# One strip of level-across surface with edge walls. P/N: centre line + unit left normals (xz); ys: surface y per sample.
+func _tier_strip(P: PackedVector2Array, N: PackedVector2Array, ys: PackedFloat32Array, hw: float, walk: MB, walls: MB, rails: MB,
+		parapet := 0.0, uphill_cap := 3.8, stairs := false) -> void:
+	var n := P.size()
+	var arc := 0.0
+	var gin := PackedFloat32Array()
+	var gfar := PackedFloat32Array()
+	gin.resize(n * 2)
+	gfar.resize(n * 2)
+	for k in n:
+		for si in 2:
+			var s := -1.0 if si == 0 else 1.0
+			gin[k * 2 + si] = _height(P[k] + N[k] * s * (hw + 0.5))
+			gfar[k * 2 + si] = _height(P[k] + N[k] * s * (hw + 1.5))
+	for arr in [gin, gfar]:  # the 1 m ground grid alias would give the wall tops a saw tooth: smooth along the strip
+		for _pass in 3:
+			var q: PackedFloat32Array = (arr as PackedFloat32Array).duplicate()
+			for k in range(1, n - 1):
+				for si in 2:
+					q[k * 2 + si] = (arr[(k - 1) * 2 + si] + 2.0 * arr[k * 2 + si] + arr[(k + 1) * 2 + si]) * 0.25
+			for k in q.size():
+				arr[k] = q[k]
+	for k in n - 1:
+		var a := P[k]
+		var b := P[k + 1]
+		var seg := a.distance_to(b)
+		if seg < 0.01:
+			continue
+		if not stairs:
+			var la := _v(a - N[k] * hw, ys[k])
+			var ra := _v(a + N[k] * hw, ys[k])
+			var lb := _v(b - N[k + 1] * hw, ys[k + 1])
+			var rb := _v(b + N[k + 1] * hw, ys[k + 1])
+			walk.quad(la, ra, rb, lb, Vector3.UP, Vector2(la.x, la.z) * TIER_UV, Vector2(ra.x, ra.z) * TIER_UV, Vector2(rb.x, rb.z) * TIER_UV, Vector2(lb.x, lb.z) * TIER_UV)
+		for si in 2:
+			var s := -1.0 if si == 0 else 1.0
+			var e0 := a + N[k] * hw * s
+			var e1 := b + N[k + 1] * hw * s
+			var top := [0.0, 0.0]
+			var bot := [0.0, 0.0]
+			var cope := false
+			for j in 2:
+				var kk := k + j
+				var y: float = ys[kk]
+				var gf: float = gfar[kk * 2 + si]
+				var gi: float = gin[kk * 2 + si]
+				if gf > y + 0.2:  # the bank is above the slab: a retaining wall up to it, coping behind
+					top[j] = maxf(minf(gf + 0.15, y + uphill_cap), y + parapet)
+					bot[j] = y - 0.35
+					cope = true
+				elif gi < y - 0.25:  # the river side / a fill: a wall down to the lower ground
+					top[j] = y + parapet
+					bot[j] = minf(gi, gf) - 0.45
+				else:
+					top[j] = y + parapet
+					bot[j] = y - 0.3
+			var out := _v(N[k] * s, 0.0)
+			walls.quad(_v(e0, bot[0]), _v(e1, bot[1]), _v(e1, top[1]), _v(e0, top[0]), out,
+				Vector2(arc / 1.6, bot[0] / 1.6), Vector2((arc + seg) / 1.6, bot[1] / 1.6), Vector2((arc + seg) / 1.6, top[1] / 1.6), Vector2(arc / 1.6, top[0] / 1.6))
+			if cope:  # ledge over the hollow between the wall and the untouched bank (1.5 m)
+				var f0 := e0 + N[k] * s * 1.55
+				var f1 := e1 + N[k + 1] * s * 1.55
+				walls.quad(_v(e0, top[0]), _v(e1, top[1]), _v(f1, top[1]), _v(f0, top[0]), Vector3.UP,
+					Vector2(arc / 1.6, 0), Vector2((arc + seg) / 1.6, 0), Vector2((arc + seg) / 1.6, 1.0), Vector2(arc / 1.6, 1.0))
+			elif parapet > 0.0:  # cap on the cheek wall
+				var c0 := e0 + N[k] * s * 0.32
+				var c1 := e1 + N[k + 1] * s * 0.32
+				walls.quad(_v(e0, top[0]), _v(e1, top[1]), _v(c1, top[1]), _v(c0, top[0]), Vector3.UP,
+					Vector2(arc / 1.6, 0), Vector2((arc + seg) / 1.6, 0), Vector2((arc + seg) / 1.6, 0.2), Vector2(arc / 1.6, 0.2))
+		arc += seg
+	if not stairs:  # guard rail where the fill side drops more than a metre: posts every 2 m, one bar between them (visual only)
+		for si in 2:
+			var s := -1.0 if si == 0 else 1.0
+			var prev := -1
+			for k in range(0, n, 2):
+				var fill: bool = ys[k] - gin[k * 2 + si] > 1.1 and gfar[k * 2 + si] < ys[k] + 0.2
+				if not fill:
+					prev = -1
+					continue
+				var rp := P[k] + N[k] * (hw - 0.12) * s
+				rails.box(_v(rp, ys[k] + 0.5), Vector3(0.07, 1.0, 0.07))
+				if prev >= 0:
+					var rq := P[prev] + N[prev] * (hw - 0.12) * s
+					rails.beam(_v(rq, ys[prev] + 0.95), _v(rp, ys[k] + 0.95), 0.05, 0.06)
+					rails.beam(_v(rq, ys[prev] + 0.5), _v(rp, ys[k] + 0.5), 0.04, 0.04)
+				prev = k
+
+func _tier_profile(pts: Array, hw: float) -> Dictionary:  # densify to ~1 m, ends fixed, open the corners a little
+	var raw := PackedVector2Array()
+	for q in pts:
+		raw.append(Vector2(float(q[0]), float(q[1])))
+	var P := PackedVector2Array()
+	P.append(raw[0])
+	for i in raw.size() - 1:
+		var cnt := maxi(1, int(ceil(raw[i].distance_to(raw[i + 1]) / 1.0)))
+		for j in range(1, cnt + 1):
+			P.append(raw[i].lerp(raw[i + 1], float(j) / float(cnt)))
+	for _pass in 2:
+		var q := P.duplicate()
+		for k in range(1, P.size() - 1):
+			q[k] = P[k - 1] * 0.25 + P[k] * 0.5 + P[k + 1] * 0.25
+		P = q
+	var N := PackedVector2Array()
+	for k in P.size():
+		var d := P[mini(k + 1, P.size() - 1)] - P[maxi(k - 1, 0)]
+		d = d.normalized() if d.length() > 1e-6 else Vector2.RIGHT
+		N.append(Vector2(-d.y, d.x))
+	return {"P": P, "N": N}
+
+func _tier_register(P: PackedVector2Array, ys_ground: PackedFloat32Array, hw: float, core: bool) -> void:
+	for k in P.size() - 1:
+		var seg := [P[k], P[k + 1], ys_ground[k], ys_ground[k + 1], hw, core]
+		bench_segs.append(seg)
+		tier_segs.append(seg)
+
+func _tier_srt(S: Dictionary, walk: MB, walls: MB, rails: MB) -> void:
+	var hw := float(S.hw)
+	var lift := float(S.lift)
+	var oy := falls.origin.y
+	# in the core: the design ground line (the terrain was cut to it); slab surface is `lift` over it
+	var cp: Array = S.core_pts
+	var P := PackedVector2Array()
+	var g := PackedFloat32Array()
+	for q in cp:
+		P.append(_lw(float(q[0]), float(q[1])))
+		g.append(oy + float(q[2]))
+	var N := PackedVector2Array()
+	for k in P.size():
+		var d := P[mini(k + 1, P.size() - 1)] - P[maxi(k - 1, 0)]
+		N.append(Vector2(-d.y, d.x).normalized())
+	var ys := g.duplicate()
+	for k in ys.size():
+		ys[k] += lift
+	_tier_strip(P, N, ys, hw, walk, walls, rails, 0.0, 3.8)
+	_tier_register(P, g, hw, true)
+	# outside the core: bench over the raster's own (already graded) trail corridor, pinned to the design at the core edge
+	for side in ["north_out_world", "south_out_world"]:
+		var pts: Array = S[side]
+		var pin: float = oy + float(S.north_pin_y if side == "north_out_world" else S.south_pin_y)
+		var pr := _tier_profile(pts, hw)
+		var PO: PackedVector2Array = pr.P
+		var NO: PackedVector2Array = pr.N
+		var n := PO.size()
+		var env := PackedFloat32Array()
+		env.resize(n)
+		for k in n:
+			var e := _height(PO[k])
+			for off: float in [-hw * 0.5, hw * 0.5, -hw, hw]:
+				e = maxf(e, _height(PO[k] + NO[k] * off) - 0.06)
+			env[k] = e + 0.02
+		var pin_k := n - 1 if side == "north_out_world" else 0
+		var h := env.duplicate()
+		var fl := env.duplicate()
+		var pf := {"h": h, "env": env, "fl": fl, "ds": 1.0}
+		_bench_regrade(pf)
+		h = pf.h
+		# pin: blend the last 10 m to the design ground at the core edge
+		for j in 11:
+			var kk := pin_k - j if side == "north_out_world" else pin_k + j
+			if kk < 0 or kk >= n:
+				continue
+			var w := 1.0 - float(j) / 10.0
+			h[kk] = lerpf(h[kk], pin, w * w * (3.0 - 2.0 * w))
+		var yo := h.duplicate()
+		for k in n:
+			yo[k] += lift
+		_tier_strip(PO, NO, yo, hw, walk, walls, rails, 0.0, 3.8)
+		_tier_register(PO, h, hw, false)
+		tier_report[side] = {"pin": snappedf(pin, 0.01), "end_env": snappedf(env[pin_k], 0.01)}
+
+# One stair: flights of treads (n > 0) and landings (n == 0). Returns the world y of the last tread surface.
+func _tier_stairs(st: Dictionary, walk: MB, walls: MB, rails: MB) -> float:
+	var w := float(st.width)
+	var oy := falls.origin.y
+	var last_y := 0.0
+	var rise_max := 0.0
+	var steps_total := 0
+	for f: Dictionary in st.flights:
+		var a := _lw(float(f.a[0]), float(f.a[1]))
+		var b := _lw(float(f.b[0]), float(f.b[1]))
+		var n := int(f.n)
+		var y0: float = oy + float(f.y0)
+		var y1: float = oy + float(f.y1)
+		var d := (b - a).normalized()
+		var nrm := Vector2(-d.y, d.x)
+		var cnt := maxi(1, n)
+		var P := PackedVector2Array()
+		var N := PackedVector2Array()
+		var ys := PackedFloat32Array()
+		for k in cnt + 1:
+			var u := float(k) / float(cnt)
+			P.append(a.lerp(b, u))
+			N.append(nrm)
+			ys.append(lerpf(y0, y1, u) + (0.0 if n == 0 else 0.0))
+		if n == 0:
+			var la := _v(a - nrm * w * 0.5, y0)
+			var ra := _v(a + nrm * w * 0.5, y0)
+			var lb := _v(b - nrm * w * 0.5, y0)
+			var rb := _v(b + nrm * w * 0.5, y0)
+			walk.quad(la, ra, rb, lb, Vector3.UP, Vector2(la.x, la.z) * TIER_UV, Vector2(ra.x, ra.z) * TIER_UV, Vector2(rb.x, rb.z) * TIER_UV, Vector2(lb.x, lb.z) * TIER_UV)
+			var ysl := PackedFloat32Array([y0, y0])
+			_tier_strip(PackedVector2Array([a, b]), PackedVector2Array([nrm, nrm]), ysl, w * 0.5, MB.new(), walls, rails, TIER_PARAPET, 3.0, true)
+		else:
+			var riser := (y1 - y0) / float(n)
+			rise_max = maxf(rise_max, riser)
+			steps_total += n
+			for k in n:
+				var p0 := P[k]
+				var p1 := P[k + 1]
+				var yt := y0 + riser * float(k + 1)
+				var yp := y0 + riser * float(k)
+				var l0 := _v(p0 - nrm * w * 0.5, yt)
+				var r0 := _v(p0 + nrm * w * 0.5, yt)
+				var l1 := _v(p1 - nrm * w * 0.5, yt)
+				var r1 := _v(p1 + nrm * w * 0.5, yt)
+				walk.quad(l0, r0, r1, l1, Vector3.UP, Vector2(l0.x, l0.z) * TIER_UV, Vector2(r0.x, r0.z) * TIER_UV, Vector2(r1.x, r1.z) * TIER_UV, Vector2(l1.x, l1.z) * TIER_UV)
+				var lo_l := _v(p0 - nrm * w * 0.5, yp)
+				var lo_r := _v(p0 + nrm * w * 0.5, yp)
+				walk.quad(lo_l, lo_r, r0, l0, _v(-d, 0.0), Vector2(0, 0), Vector2(w * 0.5, 0), Vector2(w * 0.5, 0.3), Vector2(0, 0.3))
+			var ysw := PackedFloat32Array()
+			for k in cnt + 1:
+				ysw.append(y0 + riser * float(k))
+			_tier_strip(P, N, ysw, w * 0.5, MB.new(), walls, rails, TIER_PARAPET, 3.2, true)
+			# handrail posts every 4th step on both sides (top of the cheek wall), one bar between them
+			for si in 2:
+				var s := -1.0 if si == 0 else 1.0
+				var prev := Vector3.ZERO
+				for k in range(0, n + 1, 4):
+					var pp: Vector2 = P[k] + nrm * s * (w * 0.5 + 0.16)
+					var top: float = y0 + riser * float(k) + TIER_PARAPET
+					rails.box(_v(pp, top + 0.45), Vector3(0.06, 0.9, 0.06))
+					var bar := _v(pp, top + 0.9)
+					if k > 0:
+						rails.beam(prev, bar, 0.05, 0.05)
+					prev = bar
+		last_y = y1
+	tier_report[st.id] = {"steps": steps_total, "max_riser": snappedf(rise_max, 0.001), "top_y": snappedf(last_y, 0.01)}
+	return last_y
+
+# A short authored walk between stairs and a neighbouring path: linear grade, level across.
+func _tier_path(p: Dictionary, stairs_top: Dictionary, walk: MB, walls: MB, rails: MB) -> void:
+	var hw := float(p.width_m) * 0.5
+	var wpts: Array = []
+	for q in p.pts:  # authored in the core's local frame
+		var wq := _lw(float(q[0]), float(q[1]))
+		wpts.append([wq.x, wq.y])
+	var pr := _tier_profile(wpts, hw)
+	var P: PackedVector2Array = pr.P
+	var N: PackedVector2Array = pr.N
+	var n := P.size()
+	var y_a: float = float(stairs_top.get(p.from_stairs, falls.origin.y + float(p.y_end_nat)))
+	var y_b: float = falls.origin.y + float(p.y_end_nat) + FALLS_WALK_LIFT_T
+	if p.has("join_world"):
+		var jy := _bench_y_near(Vector2(float(p.join_world[0]), float(p.join_world[1])), 4.0)
+		if not is_nan(jy):
+			y_b = jy
+	var ys := PackedFloat32Array()
+	var tot := 0.0
+	for k in n - 1:
+		tot += P[k].distance_to(P[k + 1])
+	var acc := 0.0
+	for k in n:
+		if k > 0:
+			acc += P[k - 1].distance_to(P[k])
+		ys.append(lerpf(y_a, y_b, acc / maxf(tot, 0.01)))
+	_tier_strip(P, N, ys, hw, walk, walls, rails, 0.0, 3.0)
+	_tier_register(P, ys, hw, true)
+	tier_report[p.id] = {"y_a": snappedf(y_a, 0.01), "y_b": snappedf(y_b, 0.01), "len": snappedf(tot, 0.1), "grade": snappedf(absf(y_b - y_a) / maxf(tot, 0.01), 0.001)}
+
+const FALLS_WALK_LIFT_T := 0.055
 
 func _build_sidewalk_link(st: SurfaceTool, pts: Array, full_half_width: float) -> void:
 	var crossing := Vector2(65.563984,73.976398)
@@ -388,7 +702,7 @@ func _add_walk_triangle(st: SurfaceTool, triangle: Array) -> void:
 	if normal_y > 0.0:
 		triangle = [a,c,b]
 	for v: Vector3 in triangle:
-		st.set_uv(Vector2(v.x*.08,v.z*.08))
+		st.set_uv(Vector2(v.x,v.z)*TIER_UV)
 		st.add_vertex(v)
 
 func _emit_west_clipped_walk_triangle(st: SurfaceTool, vertices: Array) -> void:
@@ -1101,7 +1415,7 @@ func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
 				r0.y = yy
 				l1.y = yy
 				r1.y = yy
-				walk.quad(l0, r0, r1, l1, Vector3.UP, Vector2(l0.x * .08, l0.z * .08), Vector2(r0.x * .08, r0.z * .08), Vector2(r1.x * .08, r1.z * .08), Vector2(l1.x * .08, l1.z * .08))
+				walk.quad(l0, r0, r1, l1, Vector3.UP, Vector2(l0.x, l0.z) * TIER_UV, Vector2(r0.x, r0.z) * TIER_UV, Vector2(r1.x, r1.z) * TIER_UV, Vector2(l1.x, l1.z) * TIER_UV)
 				var lo_l := l0
 				var lo_r := r0
 				lo_l.y = prev_y
@@ -1111,7 +1425,7 @@ func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
 				walk.quad(lo_l, lo_r, r0, l0, facing, Vector2.ZERO, Vector2(1, 0), Vector2(1, 1), Vector2(0, 1))
 				prev_y = yy
 		else:
-			walk.quad(la, ra, rb, lb, Vector3.UP, Vector2(la.x * .08, la.z * .08), Vector2(ra.x * .08, ra.z * .08), Vector2(rb.x * .08, rb.z * .08), Vector2(lb.x * .08, lb.z * .08))
+			walk.quad(la, ra, rb, lb, Vector3.UP, Vector2(la.x, la.z) * TIER_UV, Vector2(ra.x, ra.z) * TIER_UV, Vector2(rb.x, rb.z) * TIER_UV, Vector2(lb.x, lb.z) * TIER_UV)
 			max_grade = maxf(max_grade, slope)
 		# edge walls: down to the bank below, or up to the bank above (double-sided, stone courses)
 		for side: float in [0, 1]:

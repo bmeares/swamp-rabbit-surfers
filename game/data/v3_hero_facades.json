@@ -6,7 +6,7 @@
       "id": "falls_tower",
       "massing_slug": "dt_p0051_m0087",
       "model": "res://assets/v3/heroes/falls_tower.glb",
-      "style": "glass",
+      "style": "curtain",
       "reference": "refs-falls/W05",
       "anchor_xz": [
         52.1,
@@ -21,8 +21,8 @@
       "area_m2": 2505.8,
       "anchor_in_footprint": true,
       "anchor_to_centroid_m": 1.32,
-      "triangles": 3028,
-      "bytes": 376972
+      "triangles": 490,
+      "bytes": 62244
     },
     {
       "id": "landmark_building",

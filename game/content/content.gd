@@ -1156,12 +1156,29 @@ func hammock_key(p: Node3D) -> bool:
 		_add_hammock_posts(hammock.cloth, ya - main.ground(c).y)
 	return true
 
-func _best_tree_pair(pos: Vector3) -> Array:
+# Playtest: hammock controls (touch button) show only next to trees: a valid pair within HAMMOCK_SHOW_R of the rider,
+# or a hammock already up (to pack it). H still works anywhere (free-standing fallback) but nothing prompts for it.
+# Cached 0.3 s so the touch layer can poll it every frame.
+const HAMMOCK_SHOW_R := 6.0
+var _hnear_t := -1.0
+var _hnear := false
+func hammock_near(p: Node3D) -> bool:
+	if not hammock.is_empty():
+		return true
+	if p == null or p.get("mode") != "walk" or sitting or riding or p.get("parked") or main == null:
+		return false
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _hnear_t > 0.3:
+		_hnear_t = now
+		_hnear = not _best_tree_pair(p.global_position, HAMMOCK_SHOW_R).is_empty()
+	return _hnear
+
+func _best_tree_pair(pos: Vector3, reach := HAMMOCK_R) -> Array:
 	var wb: Node3D = main.get_node("World")
 	var here := xz(pos)
 	var ids: Array = []
-	for i in (wb.trees_near(here, HAMMOCK_R) if wb.has_method("trees_near") else range(wb.tree_spots.size())):
-		if wb.tree_spots[i].distance_to(here) < HAMMOCK_R:
+	for i in (wb.trees_near(here, reach) if wb.has_method("trees_near") else range(wb.tree_spots.size())):
+		if wb.tree_spots[i].distance_to(here) < reach:
 			ids.append(wb.tree_spots[i])
 	var best := []
 	var best_d := INF
@@ -1340,13 +1357,82 @@ func _pt(pts: PackedVector2Array, cum: PackedFloat32Array, s: float) -> Array:
 	var v := pts[i].lerp(pts[i + 1], u)
 	return [v.x, v.y]
 
+# Street closure (Events.closure_changed): a route's stretches inside a closed street are out of service (detour: no
+# stops there). Unless the player can see it (or rides it) a bus is hidden while it crosses one, at BUS_CLOSED_V, and
+# rejoins at the far edge; a visible bus just drives through without stopping. Recomputed on the closure signal.
+const BUS_CLOSED_V := 30.0
+const BUS_SPAN_PAD := 7.0   # m: route sampled every 5 m, so pad the closed spans
+var _bus_ev_hooked := false
+
+func _bus_events() -> Node:  # by the main loop, so a stub content outside the tree (checks) finds it too
+	var ml := Engine.get_main_loop()
+	return (ml as SceneTree).root.get_node_or_null("Events") if ml is SceneTree else null
+
+func _bus_closure_hook():
+	if _bus_ev_hooked:
+		return
+	var ev := _bus_events()
+	if ev != null and ev.has_signal("closure_changed"):
+		_bus_ev_hooked = true
+		ev.closure_changed.connect(func(_p): _bus_recompute_closures())
+		_bus_recompute_closures()
+
+func _bus_recompute_closures():
+	var ev := _bus_events()
+	var shut: bool = ev != null and "closed" in ev and not ev.closed.is_empty()
+	for b in buses:
+		var spans := []
+		if shut:
+			var s0 := -1.0
+			var s := 0.0
+			var end: float = b.cum[-1]
+			while s <= end + 5.0:
+				var q := _pt(b.pts, b.cum, minf(s, end))
+				var now: bool = ev.is_road_closed(Vector2(q[0], q[1]), ev.CLOSE_MARGIN + BUS_SPAN_PAD)
+				if now and s0 < 0.0:
+					s0 = s
+				elif not now and s0 >= 0.0:
+					spans.append([s0, s])
+					s0 = -1.0
+				s += 5.0
+			if s0 >= 0.0:
+				spans.append([s0, end + 1.0])
+		b["spans"] = spans
+
+func bus_span_at(b: Dictionary, s: float) -> bool:
+	for sp in b.get("spans", []):
+		if s >= sp[0] and s <= sp[1]:
+			return true
+	return false
+
+func bus_stop_closed(b: Dictionary, stop_idx: int) -> bool:  # this stop is on a closed street: detour, no service
+	return bus_span_at(b, float(b.route.stops[stop_idx][0]))
+
+func _bus_seen(xz: Vector2) -> bool:
+	var pl: Node = main.me()
+	if pl != null and Vector2(pl.global_position.x, pl.global_position.z).distance_to(xz) < 45.0:
+		return true
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return cam != null and cam.global_position.distance_to(Vector3(xz.x, cam.global_position.y, xz.y)) < 220.0 \
+		and cam.is_position_in_frustum(main.ground(xz) + Vector3.UP)
+
 func _bus_tick(dt: float):
+	_bus_closure_hook()
 	for b in buses:
 		var stops: Array = b.route.stops
+		var shut: bool = riding != b and bus_span_at(b, b.s)
+		if shut:
+			b.pause = 0.0
+		var bq := _pt(b.pts, b.cum, b.s)
+		var gone: bool = shut and not _bus_seen(Vector2(bq[0], bq[1]))
+		if b.node.visible == gone:
+			b.node.visible = not gone
 		if b.pause > 0.0:
 			b.pause -= dt
 		else:
-			b.s += BUS_V * dt
+			b.s += (BUS_CLOSED_V if gone else BUS_V) * dt
+			while b.next < stops.size() and b.s >= stops[b.next][0] and riding != b and bus_stop_closed(b, b.next):
+				b.next += 1  # a closed stop: no service
 			if b.next < stops.size() and b.s >= stops[b.next][0]:
 				b.s = stops[b.next][0]
 				b.pause = BUS_PAUSE
@@ -1397,7 +1483,7 @@ func bus_at(pos: Vector3):
 	var best = null
 	var bd := BUS_BOARD_R
 	for b in buses:
-		if b.pause > 0.0:
+		if b.pause > 0.0 and b.node.visible:
 			var d := bus_dist(b, pos)
 			if d < bd:
 				bd = d
@@ -1416,7 +1502,7 @@ func bus_footprints(at: Vector2, r: float) -> Array:
 	for b in buses:
 		var n: Node3D = b.node
 		var c := Vector2(n.position.x, n.position.z)
-		if c.distance_to(at) < r + BUS_HALF.length():
+		if n.visible and c.distance_to(at) < r + BUS_HALF.length():
 			out.append([c, n.rotation.y, BUS_HALF])
 	return out
 
@@ -1452,6 +1538,11 @@ func bus_key(p: Node3D) -> bool:
 	if st.is_empty():
 		return false
 	var sb: Dictionary = st[0]
+	if bus_stop_closed(sb, st[1]):
+		var ev := _bus_events()
+		var what: String = ev.closure_name(st[2]) if ev != null and ev.has_method("closure_name") else ""
+		main.msg = "Greenlink %s stop. Detour: the street is closed%s, so buses skip this stop until it reopens." % [sb.route.id, (" for " + what) if what != "" else ""]
+		return true
 	var eta := INF  # seconds until the nearest bus of this route reaches the stop
 	var stop_s: float = float(sb.route.stops[st[1]][0])
 	for o in buses:

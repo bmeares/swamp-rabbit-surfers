@@ -73,7 +73,7 @@ var _res := "Auto"   # render resolution for the run (the tier's own scale); the
 
 func _ready() -> void:
 	_restore()   # a bench that was killed before it could put the user's files back
-	var ua := OS.get_cmdline_user_args()
+	var ua := preload("res://debug/user_args.gd").get_args()
 	for a in ua:
 		if a == "--bench" or a.begins_with("--bench="):
 			active = true

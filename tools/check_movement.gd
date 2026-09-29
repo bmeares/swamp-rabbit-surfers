@@ -66,16 +66,15 @@ func _initialize():
 	Input.action_release("jump")
 	var climbed := p.global_position.y - y0
 	var burnt: float = p.fuel
-	await frames(20)
-	var hover0 := p.global_position.y
+	await frames(50)  # climb momentum bleeds off under gravity
+	var idle0 := p.global_position.y
+	await frames(30)
+	var idle_fall := idle0 - p.global_position.y  # no forward, no climb = no hover: gravity applies
+	await frames(400)  # falls and lands (refuels)
+	var landed: bool = p.is_on_floor()
 	await frames(60)
-	var hover_drift := absf(p.global_position.y - hover0)  # Space released = hover (altitude hold)
-	Input.action_press("jet_down")  # descend with Ctrl to land and refuel
-	await frames(400)
-	Input.action_release("jet_down")
-	await frames(60)
-	print("jetpack 2 s thrust climbed=%.1f m fuel=%.2f hover drift=%.2f m -> after landing fuel=%.2f" % [climbed, burnt, hover_drift, p.fuel])
-	bad += int(climbed < 3.0 or burnt > 0.8 or p.fuel <= burnt or hover_drift > 0.3)
+	print("jetpack 2 s thrust climbed=%.1f m fuel=%.2f idle fall=%.1f m landed=%s -> after landing fuel=%.2f" % [climbed, burnt, idle_fall, landed, p.fuel])
+	bad += int(climbed < 3.0 or burnt > 0.8 or p.fuel <= burnt or idle_fall < 0.8 or not landed)
 	# plane
 	p.mode = "plane"
 	p.rotation = Vector3.ZERO

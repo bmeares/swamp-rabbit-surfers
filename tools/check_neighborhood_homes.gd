@@ -66,4 +66,25 @@ func _initialize():
 				if Vector2(xf.origin.x, xf.origin.z).distance_to(mc) < 6.0:
 					var fwd := -xf.basis.z
 					print("NBHOMES 4_McHan module=%s origin=(%.1f, %.1f, %.1f) front_dir=(%.2f, %.2f)" % [module, xf.origin.x, xf.origin.y, xf.origin.z, fwd.x, fwd.z])
+	# McHan St / Seawright Ln (Bennett 2026-09-29): every house whose front street is one of them is a Craftsman bungalow.
+	var craft_n := 0; var craft_bad := []; var craft_by := {}
+	for module: String in world.kits:
+		if not module.begins_with("house_"):
+			continue
+		for xf: Transform3D in world.kits[module]:
+			var q := Vector2(xf.origin.x, xf.origin.z)
+			var ahead := q + Vector2(-xf.basis.z.x, -xf.basis.z.z) * 12.0  # the street a house fronts is 8-14 m ahead of its origin
+			var near_line := false
+			for line in world.NB_CRAFT_STREETS:
+				for i in line.size() - 1:
+					if ahead.distance_to(Geometry2D.get_closest_point_to_segment(ahead, line[i], line[i + 1])) < 6.0:
+						near_line = true
+			if not near_line:
+				continue
+			craft_n += 1
+			craft_by[module] = craft_by.get(module, 0) + 1
+			if not module.begins_with("house_craftsman_bungalow_"):
+				craft_bad.append([module, snappedf(q.x, 0.1), snappedf(q.y, 0.1)])
+	print("NBHOMES craftsman_streets houses=%d by=%s not_craftsman=%s" % [craft_n, craft_by, craft_bad])
+	print("NBHOMES_CRAFTSMAN ", "PASS" if craft_n > 0 and craft_bad.is_empty() else "FAIL")
 	quit()

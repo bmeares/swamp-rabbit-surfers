@@ -14,8 +14,43 @@ import glob, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.join(HERE, "..", "game")
-DIRS = ["buildings", "foliage", "landmarks", "props", "roads", "vehicles", "npc", "rider", "wildlife"]  # not sky / vista / pipeline
-CAP = {"landmarks": 2048}  # hero landmarks; every other dir in DIRS: CAP_3D
+DIRS = ["buildings", "foliage", "foliage/ps2", "landmarks", "props", "roads", "vehicles", "npc", "rider", "wildlife"]  # not sky / vista / pipeline
+CAP = {"landmarks": 1024}  # build 4 (size pass): was 2048; the phones already drew landmarks from a 1024 mip
+# Build 4 size pass (assets-src/shrink/): per-role caps under the class cap, all platforms (Godot has one size_limit;
+# the Android package lowers them further: assets-src/shrink/android_variant.py).  PS2 direction: 128-512 px atlases.
+# Landmark albedo 512 (heroes 1024), landmark normal / orm 256, emissive 512; foliage kit albedo 512, normal / orm 256;
+# road normal / orm 512; kit normals 512; props albedo 512; every tree impostor atlas 256 except the ones the game draws
+# (ps2 <species>_medium cards of the 4 card species, the two north-vista sprites: 1024).
+ROLE_CARDS = {"loblolly_pine_medium", "willow_oak_medium", "red_maple_medium", "southern_magnolia_medium"}
+ROLE_VISTA = {"willow_oak_mature", "loblolly_pine_mature"}
+ROLE_HEROES = {"falls_park", "falls_park_granite", "falls_park_whitewater", "liberty_bridge", "peace_center", "unity_park_bridge",
+	"unity_park_playground", "unity_park_splash_pad", "swamp_rabbit_cafe", "fluor_field"}
+
+
+def role_cap(png, d):
+	base = os.path.basename(png)[:-4]
+	if base.endswith("_impostor") or base.endswith("_impostor_normal"):
+		b = base[:base.rindex("_impostor")]
+		return 1024 if (b in ROLE_CARDS if d == "foliage/ps2" else b in ROLE_VISTA) else 256
+	if d == "landmarks":
+		if base.endswith("_albedo"):
+			return 1024 if base[:-len("_albedo")] in ROLE_HEROES else 512
+		if base.endswith(("_orm", "_normal")):
+			return 256
+		if base.endswith("_emissive"):
+			return 512
+	if d in ("roads",) and base.endswith(("_normal", "_orm")):
+		return 512
+	if d == "foliage":
+		if base.endswith("_albedo"):
+			return 512
+		if base.endswith(("_normal", "_orm")):
+			return 256
+	if d in ("buildings", "props", "vehicles") and base.endswith("_normal") and not base.endswith("impostor_normal"):
+		return 512
+	if d == "props" and base.endswith("_albedo"):
+		return 512
+	return 1 << 30
 CAP_3D = 1024
 SKY = {"stars": 2048}  # sky pngs: size cap only; others CAP_3D
 

@@ -173,6 +173,8 @@ static func ultra_ok(gb := -1.0) -> bool:
 static func effective_quality(q: String, gb := -1.0) -> String:
 	if OS.has_feature("web"):
 		return "Low"  # web tier (game/web): Compatibility renderer, one quality level
+	if OS.has_feature("mobile"):
+		return "Low"  # phones: one tier (build 3 mobile pass: a saved Ultra/High from an earlier build ran 4 cascades on a Mali)
 	return "High" if q == "Ultra" and not ultra_ok(gb) else q
 static func ultra_note(gb := -1.0) -> String:  # the Settings line under Quality ("" when Ultra is available)
 	var g := ram_gb() if gb < 0.0 else gb
@@ -419,7 +421,7 @@ func _update():
 	# perspective), strong enough that far ridges stack in paler bands (Godot height fog is distance-independent: unused)
 	env.fog_light_color = hor.lerp(bnd, 0.15) * FOG_TINT[season]
 	env.fog_light_energy = 1.0
-	env.fog_density = HAZE[season] * fogm * lerpf(1.0, 1.6, oc)
+	env.fog_density = HAZE[season] * fogm * lerpf(1.0, 1.6, oc) * (MOBILE_FOG_MUL if OS.has_feature("mobile") else 1.0)
 	env.fog_sun_scatter = 0.12 * (1.0 - oc)
 	env.volumetric_fog_density = 0.0009 * fogm
 	env.volumetric_fog_albedo = Color(0.85, 0.88, 0.92).lerp(Color(1.0, 0.86, 0.72), clampf(1.0 - absf(e - 4.0) / 10.0, 0.0, 1.0))
@@ -448,6 +450,12 @@ const TIER_FX := {
 	"High": {"sdfgi": false, "ssr": false, "vol": true, "ssao": false, "cascades": 1, "shadow_m": 80.0, "atlas": 2048, "vol_size": [48, 32], "vol_len": 180.0, "aa": "fxaa"},
 	"Ultra": {"sdfgi": true, "ssr": true, "vol": true, "ssao": true, "cascades": 4, "shadow_m": 500.0, "atlas": 4096, "vol_size": [64, 64], "vol_len": 250.0, "aa": "msaa"},
 }
+# Mobile-only tuning (build 3 mobile pass; Pixel 8 Pro / Mali-G715 class, docs/PERF.md "Mobile"):
+const MOBILE_SHADOW_M := 40.0
+const MOBILE_SHADOW_ATLAS := 1024
+const MOBILE_LOD_PX := 12.0
+const MOBILE_FOG_MUL := 3.5  # phones: shorter draw ranges (buildings 450 m, tree cards 200 m), the haze hides the edge
+const MOBILE_RENDER_H := 600.0  # internal 3D height on phones (bilinear upscale; the UI stays native)
 const RENDERER_CFG := "user://renderer_override.cfg"
 var quality := "High"
 var render_resolution := "Auto"
@@ -501,10 +509,21 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 		l.directional_shadow_blend_splits = fx.cascades > 1
 		l.directional_shadow_fade_start = 0.8
 	moon.shadow_enabled = i >= 1
+	if OS.has_feature("mobile"):  # phones (tile-based GPUs): one small shadow map, hard filter, 60 fps cap, cheap sky radiance
+		for l in [sun, moon]:
+			l.directional_shadow_max_distance = MOBILE_SHADOW_M
+		moon.shadow_enabled = false
+		if "--mob-noshadow" in preload("res://debug/user_args.gd").get_args():  # A/B on a device: adb shell setprop debug.srs.args
+			sun.shadow_enabled = false
+		RenderingServer.directional_shadow_atlas_set_size(MOBILE_SHADOW_ATLAS, true)
+		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
+		Engine.max_fps = 60
+		if env.sky:
+			env.sky.radiance_size = Sky.RADIANCE_SIZE_32
 	if heavy:
 		RenderingServer.directional_shadow_atlas_set_size(fx.atlas, true)
 		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if quality == "Ultra" else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
-	lod_px = [8.0, 4.0, 2.0][i] if heavy else 8.0  # mesh LOD change threshold, pixels
+	lod_px = [8.0, 4.0, 2.0][i] if heavy else (MOBILE_LOD_PX if OS.has_feature("mobile") else 8.0)  # mesh LOD change threshold, pixels
 	if is_inside_tree():
 		_apply_viewport()
 	var w := get_node_or_null("/root/Main/World") if is_inside_tree() else null
@@ -544,7 +563,10 @@ static func render_resolution_scale(choice: String, q: String, renderer: String,
 			return scale_3d(q, renderer, out_h)
 		# Phones keep native-size UI, but cap only the 3D buffer. This bounds the
 		# leaf overdraw and lighting pixels on high-density Android displays.
-		return minf(1.0, (600.0 if q == "Low" else 900.0) / maxf(out_h, 1.0))
+		for a in preload("res://debug/user_args.gd").get_args():  # A/B on a device: --mob-h=540
+			if a.begins_with("--mob-h="):
+				return minf(1.0, float(a.get_slice("=", 1)) / maxf(out_h, 1.0))
+		return minf(1.0, MOBILE_RENDER_H / maxf(out_h, 1.0))
 	var target_h: float = {"1080p": 1080.0, "720p": 720.0, "480p": 480.0}.get(choice, out_h)
 	return clampf(target_h / maxf(out_h, 1.0), 0.25, 2.0)
 

@@ -90,27 +90,34 @@ func _initialize():
 	var lateral := Vector2(p.global_position.x - side0.x, p.global_position.z - side0.z).length()
 	print("free jetpack: plane request=%s fuel=%.2f lateral flight=%.1f m strafe=%.2f eased=%.2f bank=%.2f pitch=%.2f" % [plane_select, p.fuel, lateral, strafe, eased, bank, pitch])
 	bad += int(not plane_select or absf(p.fuel - 0.3) > 0.01 or lateral < 3.0 or strafe < 3.0 or eased <= 0.0 or eased >= strafe or absf(bank) < 0.05 or pitch > -0.12)
-	# Altitude hold: Space released + forward flight keeps the height (< 0.3 m drift over 2 s); Space climbs; jet_down descends.
+	# Jetpack rules (Bennett): forward input holds level flight and pitches; Space (power) climbs without pitching;
+	# idle (no forward, no climb) does NOT hover, gravity applies. jet_down is an optional controlled descent.
 	for i in 30:
 		await physics_frame
 	var y_hold0: float = p.global_position.y
+	var pitch_fwd: float = p.visual.rotation.x
 	for i in 120:
 		await physics_frame
 	var drift: float = absf(p.global_position.y - y_hold0)
+	pitch_fwd = minf(pitch_fwd, p.visual.rotation.x)
+	Input.action_release("move_forward")
 	var y_climb0: float = p.global_position.y
 	Input.action_press("jump")
 	for i in 60:
 		await physics_frame
+	var pitch_climb: float = p.visual.rotation.x
 	Input.action_release("jump")
 	var climbed: float = p.global_position.y - y_climb0
-	var y_desc0: float = p.global_position.y
-	Input.action_press("jet_down")
-	for i in 60:
+	for i in 50:  # the climb's momentum bleeds off under gravity (apex ~0.5 s)
 		await physics_frame
-	Input.action_release("jet_down")
-	var descended: float = y_desc0 - p.global_position.y
-	Input.action_release("move_forward")
-	print("jetpack altitude hold: height=%.1f drift=%.2f m over 2 s forward flight, climb=%.1f m, descend=%.1f m" % [y_hold0, drift, climbed, descended])
-	bad += int(y_hold0 < 1.0 or drift > 0.3 or climbed < 2.0 or descended < 2.0)
+	var y_idle0: float = p.global_position.y
+	for i in 30:
+		await physics_frame
+	var fell: float = y_idle0 - p.global_position.y
+	for i in 240:
+		await physics_frame
+	var landed: bool = p.is_on_floor()
+	print("jetpack: level drift=%.2f m over 2 s forward (pitch %.2f), climb=%.1f m (pitch %.2f), idle fell=%.1f m in 0.5 s, landed=%s" % [drift, pitch_fwd, climbed, pitch_climb, fell, landed])
+	bad += int(y_hold0 < 1.0 or drift > 0.3 or pitch_fwd > -0.12 or climbed < 2.0 or absf(pitch_climb) > 0.05 or fell < 0.8 or not landed)
 	print("PASS" if bad == 0 else "FAIL")
 	quit(bad)

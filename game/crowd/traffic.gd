@@ -233,12 +233,55 @@ func _closed(p: Vector2) -> bool:  # Events autoload (not written yet): road_clo
 	var ev := get_node_or_null("/root/Events")
 	return ev != null and ev.has_method("road_closed") and ev.road_closed(p)
 
+# Street closure (Events.closure_changed / Events.closed): no car spawns, plans a turn or drives into a closed street. A car
+# already inside when a closure starts is `leaving`: it drives on (no U-turn), is dropped as soon as the player cannot see
+# it (never seen: at the next census), and after LEAVE_S at the latest.
+const LEAVE_S := 30.0
+const SEE_NEAR := 45.0   # m: a car this close to the player counts as seen
+var _ev_hooked := false
+
+func _events() -> Node:
+	return get_node_or_null("/root/Events")
+
+func _closure_any() -> bool:
+	var ev := _events()
+	return ev != null and "closed" in ev and not ev.closed.is_empty()
+
+func _on_closure_changed(_paths: Array):
+	_census_t = 0.0  # sweep now: cars in a newly closed street go (or leave) at the next tick
+
+func _seen(xz: Vector2, pos: Vector2) -> bool:
+	var d := xz.distance_to(pos)
+	if d < SEE_NEAR:
+		return true
+	if d > 220.0 or not is_inside_tree():
+		return false
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return false
+	return cam.is_position_in_frustum(Vector3(xz.x, cam.global_position.y - 1.0 if d < 60.0 else crowd.main.ground(xz).y + 1.0, xz.y))
+
+func _closure_sweep(pos: Vector2):
+	if not _closure_any():
+		for car in cars:
+			car.erase("leave_t")
+		return
+	for car in cars.duplicate():
+		if not _closed(car.xz):
+			car.erase("leave_t")
+			continue
+		if not car.has("leave_t"):
+			car.leave_t = _now
+		if not _seen(car.xz, pos) or _now - car.leave_t > LEAVE_S:
+			_drop(car)
+
 func census(fill: bool, pos: Vector2):
+	_closure_sweep(pos)
 	var c: Dictionary = crowd.clock()
 	var ms: Vector3 = crowd.main.lm.get("main_street", Vector3.ZERO)
 	var downtown := pos.distance_to(Vector2(ms.x, ms.z)) < 1200.0
 	var area := 1.0 if downtown else (0.6 if not crowd.hood(pos).is_empty() else 0.8)
-	var want := roundi(BUDGET[crowd.quality] * busy(c.hour, downtown) * area)
+	var want := roundi(BUDGET[crowd.quality] * crowd.MOBILE_SCALE * busy(c.hour, downtown) * area)
 	# the arterials' own cars: their length inside the ring x ART_PER_KM x how busy the hour is
 	art_m = 0.0
 	var art_segs := []  # [road, s0, s1] of the arterial pieces inside the ring
@@ -249,7 +292,7 @@ func census(fill: bool, pos: Vector2):
 			if m.distance_squared_to(pos) < RING * RING:
 				art_m += l.pts[i].distance_to(l.pts[i + 1])
 				art_segs.append([ri, l.cum[i], l.cum[i + 1]])
-	var want_art := mini(ART_CAP[crowd.quality], roundi(art_m / 1000.0 * ART_PER_KM * busy(c.hour, true)))
+	var want_art := mini(roundi(ART_CAP[crowd.quality] * crowd.MOBILE_SCALE), roundi(art_m / 1000.0 * ART_PER_KM * busy(c.hour, true)))
 	var n_art := cars.filter(func(o): return roads[o.ri].art).size()
 	for car in cars.duplicate():
 		var is_art: bool = roads[car.ri].art
@@ -357,6 +400,11 @@ func _drop(car: Dictionary):
 func tick(dt: float, pos: Vector2):
 	_now += dt
 	_pos = pos
+	if not _ev_hooked:
+		var ev := _events()
+		if ev != null and ev.has_signal("closure_changed"):
+			_ev_hooked = true
+			ev.closure_changed.connect(_on_closure_changed)
 	_census_t -= dt
 	if _census_t <= 0.0:
 		_census_t = 1.0
@@ -394,7 +442,7 @@ func tick(dt: float, pos: Vector2):
 func _rebuild(pos: Vector2):
 	var obs := []  # [xz, is_player]
 	obs.append([pos, true])
-	if crowd.trolley and crowd.trolley.t.has("xz"): obs.append([crowd.trolley.t.xz, false])
+	if crowd.trolley and crowd.trolley.t.has("xz") and crowd.trolley.t.node.visible: obs.append([crowd.trolley.t.xz, false])
 	for cab in crowd.pedicab.cabs: obs.append([cab.xz, false])
 	for a in crowd.agents:
 		if a.kind == "sidewalk" or a.kind == "bike": obs.append([a.xz, false])
@@ -456,11 +504,15 @@ func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
 			honks += 1
 			pass  # horn removed (sound round: no traffic noise)
 			honk.emit(car)
-		if _closed(car.xz + f * 10.0) and _lane_clear(car.ri * 2 + (0 if dir > 0 else 1), car.s):
-			car.dir = -dir
-			dir = car.dir
-			sig = car.ri * 2 + (1 if dir > 0 else 0)
-			car.nxt = null
+		if not car.has("leave_t") and _closed(car.xz + f * 10.0):  # closed street ahead: turn back, or hold at its edge
+			if _lane_clear(car.ri * 2 + (0 if dir > 0 else 1), car.s):
+				car.dir = -dir
+				dir = car.dir
+				sig = car.ri * 2 + (1 if dir > 0 else 0)
+				car.nxt = null
+			else:
+				car.target = 0.0
+				car.obsb = true
 	var v: float = car.v
 	var s: float = car.s
 	var rem: float = (l.len - s) if dir > 0 else s
@@ -748,7 +800,7 @@ func _plan(car: Dictionary):
 	var l: Dictionary = roads[car.ri].line
 	var end: Vector2 = l.pts[-1] if car.dir > 0 else l.pts[0]
 	var opts: Array = adj.get(vkey(end), []).filter(func(x): return x[0] != car.ri and not bad(x[0]))
-	if opts.is_empty():
+	if opts.is_empty() or (not car.has("leave_t") and _closed(end)):  # (a junction inside a closed street is a dead end)
 		car.nxt = {"ri": -1}  # dead end: U-turn
 		return
 	var o: Array = opts[rng.randi() % opts.size()]

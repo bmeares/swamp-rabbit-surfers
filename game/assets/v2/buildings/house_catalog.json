@@ -3699,6 +3699,630 @@
           ]
         ]
       }
+    },
+    {
+      "name": "house_craftsman_bungalow_a",
+      "path": "game/assets/v2/buildings/house_craftsman_bungalow_a.glb",
+      "sha256": "771afdb02b6bcebb34b8b8791ff3d74d5921f689f2d4f619354d9537fae9f513",
+      "triangles": 1473,
+      "style": "craftsman_bungalow_a",
+      "palette": "primary",
+      "body_footprint_m": [
+        8.6,
+        9.6
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -4.96999979019165,
+          0.0,
+          -8.149999618530273
+        ],
+        [
+          4.96999979019165,
+          8.584233283996582,
+          6.25
+        ]
+      ],
+      "lot_clearance_size_m": [
+        9.9399995803833,
+        14.399999618530273
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.45,
+          -5.1499999999999995
+        ],
+        "light": [
+          0.95,
+          2.55,
+          -5.0
+        ],
+        "porch": [
+          0,
+          0.45,
+          -6.1
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -8.15
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "shell-colonly": [
+          [
+            -4.3,
+            0.0,
+            -4.8
+          ],
+          [
+            4.3,
+            5.720000000000001,
+            4.8
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -4.3,
+            5.720000000000001,
+            -4.8
+          ],
+          [
+            4.3,
+            7.614233678122594,
+            4.8
+          ]
+        ],
+        "porch-colonly": [
+          [
+            -4.3,
+            0.15,
+            -8.15
+          ],
+          [
+            4.3,
+            0.45,
+            -4.8
+          ]
+        ]
+      },
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_craftsman_bungalow_a_albedo.png",
+        "emissive": "game/assets/v2/buildings/house_craftsman_bungalow_a_emissive.png"
+      },
+      "metadata": {
+        "style": "craftsman_bungalow_a",
+        "footprint_m": [
+          8.6,
+          9.6
+        ],
+        "entrance_x_m": [
+          0
+        ],
+        "neighborhood_group": 1,
+        "features": "Two-storey Craftsman: low-pitch gable, wide eaves, rafter tails, knee braces, gabled porch on tapered columns over brick piers"
+      }
+    },
+    {
+      "name": "house_craftsman_bungalow_a_alt",
+      "path": "game/assets/v2/buildings/house_craftsman_bungalow_a_alt.glb",
+      "sha256": "f410a66c4cf07c464a7e5cd4ecbfa1957e96034c59ba8469260d81945b36f8ca",
+      "triangles": 1473,
+      "style": "craftsman_bungalow_a",
+      "palette": "alternate",
+      "body_footprint_m": [
+        8.6,
+        9.6
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -4.96999979019165,
+          0.0,
+          -8.149999618530273
+        ],
+        [
+          4.96999979019165,
+          8.584233283996582,
+          6.25
+        ]
+      ],
+      "lot_clearance_size_m": [
+        9.9399995803833,
+        14.399999618530273
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.45,
+          -5.1499999999999995
+        ],
+        "light": [
+          0.95,
+          2.55,
+          -5.0
+        ],
+        "porch": [
+          0,
+          0.45,
+          -6.1
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -8.15
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "shell-colonly": [
+          [
+            -4.3,
+            0.0,
+            -4.8
+          ],
+          [
+            4.3,
+            5.720000000000001,
+            4.8
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -4.3,
+            5.720000000000001,
+            -4.8
+          ],
+          [
+            4.3,
+            7.614233678122594,
+            4.8
+          ]
+        ],
+        "porch-colonly": [
+          [
+            -4.3,
+            0.15,
+            -8.15
+          ],
+          [
+            4.3,
+            0.45,
+            -4.8
+          ]
+        ]
+      },
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_craftsman_bungalow_a_alt_albedo.png",
+        "emissive": "game/assets/v2/buildings/house_craftsman_bungalow_a_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "craftsman_bungalow_a",
+        "footprint_m": [
+          8.6,
+          9.6
+        ],
+        "entrance_x_m": [
+          0
+        ],
+        "neighborhood_group": 1,
+        "features": "Two-storey Craftsman: low-pitch gable, wide eaves, rafter tails, knee braces, gabled porch on tapered columns over brick piers"
+      }
+    },
+    {
+      "name": "house_craftsman_bungalow_b",
+      "path": "game/assets/v2/buildings/house_craftsman_bungalow_b.glb",
+      "sha256": "564de28611f44e77c2c7a5484b3794abdb8f87ab721c8b6a1baf19fc8376ab85",
+      "triangles": 1348,
+      "style": "craftsman_bungalow_b",
+      "palette": "primary",
+      "body_footprint_m": [
+        10.8,
+        8.4
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -6.179999828338623,
+          0.0,
+          -7.550000190734863
+        ],
+        [
+          6.179999828338623,
+          7.462285995483398,
+          5.650000095367432
+        ]
+      ],
+      "lot_clearance_size_m": [
+        12.359999656677246,
+        13.200000762939453
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.45,
+          -4.55
+        ],
+        "light": [
+          0.95,
+          2.55,
+          -4.4
+        ],
+        "porch": [
+          0,
+          0.45,
+          -5.5
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -7.55
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "shell-colonly": [
+          [
+            -5.4,
+            0.0,
+            -4.2
+          ],
+          [
+            5.4,
+            3.9200000000000004,
+            4.2
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -5.4,
+            3.9200000000000004,
+            -4.2
+          ],
+          [
+            5.4,
+            6.492285882757252,
+            4.2
+          ]
+        ],
+        "porch-colonly": [
+          [
+            -5.4,
+            0.15,
+            -7.55
+          ],
+          [
+            5.4,
+            0.45,
+            -4.2
+          ]
+        ]
+      },
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_craftsman_bungalow_b_albedo.png",
+        "emissive": "game/assets/v2/buildings/house_craftsman_bungalow_b_emissive.png"
+      },
+      "metadata": {
+        "style": "craftsman_bungalow_b",
+        "footprint_m": [
+          10.8,
+          8.4
+        ],
+        "entrance_x_m": [
+          0
+        ],
+        "neighborhood_group": 1,
+        "features": "Two-storey Craftsman: low-pitch gable, wide eaves, rafter tails, knee braces, gabled porch on tapered columns over brick piers"
+      }
+    },
+    {
+      "name": "house_craftsman_bungalow_b_alt",
+      "path": "game/assets/v2/buildings/house_craftsman_bungalow_b_alt.glb",
+      "sha256": "120870a39344241c7279e86664fdef1c5c7dbf5044f8623ee9b84cda44821b08",
+      "triangles": 1348,
+      "style": "craftsman_bungalow_b",
+      "palette": "alternate",
+      "body_footprint_m": [
+        10.8,
+        8.4
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -6.179999828338623,
+          0.0,
+          -7.550000190734863
+        ],
+        [
+          6.179999828338623,
+          7.462285995483398,
+          5.650000095367432
+        ]
+      ],
+      "lot_clearance_size_m": [
+        12.359999656677246,
+        13.200000762939453
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.45,
+          -4.55
+        ],
+        "light": [
+          0.95,
+          2.55,
+          -4.4
+        ],
+        "porch": [
+          0,
+          0.45,
+          -5.5
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -7.55
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "shell-colonly": [
+          [
+            -5.4,
+            0.0,
+            -4.2
+          ],
+          [
+            5.4,
+            3.9200000000000004,
+            4.2
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -5.4,
+            3.9200000000000004,
+            -4.2
+          ],
+          [
+            5.4,
+            6.492285882757252,
+            4.2
+          ]
+        ],
+        "porch-colonly": [
+          [
+            -5.4,
+            0.15,
+            -7.55
+          ],
+          [
+            5.4,
+            0.45,
+            -4.2
+          ]
+        ]
+      },
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_craftsman_bungalow_b_alt_albedo.png",
+        "emissive": "game/assets/v2/buildings/house_craftsman_bungalow_b_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "craftsman_bungalow_b",
+        "footprint_m": [
+          10.8,
+          8.4
+        ],
+        "entrance_x_m": [
+          0
+        ],
+        "neighborhood_group": 1,
+        "features": "Two-storey Craftsman: low-pitch gable, wide eaves, rafter tails, knee braces, gabled porch on tapered columns over brick piers"
+      }
+    },
+    {
+      "name": "house_craftsman_bungalow_c",
+      "path": "game/assets/v2/buildings/house_craftsman_bungalow_c.glb",
+      "sha256": "697e40078a42a065199c636ea2ab4744073a659372d2de48fb2ad03f639e5391",
+      "triangles": 1445,
+      "style": "craftsman_bungalow_c",
+      "palette": "primary",
+      "body_footprint_m": [
+        7.4,
+        9.2
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -4.369999885559082,
+          0.0,
+          -7.949999809265137
+        ],
+        [
+          4.369999885559082,
+          8.304449081420898,
+          6.050000190734863
+        ]
+      ],
+      "lot_clearance_size_m": [
+        8.739999771118164,
+        14.0
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.45,
+          -4.949999999999999
+        ],
+        "light": [
+          0.95,
+          2.55,
+          -4.8
+        ],
+        "porch": [
+          0,
+          0.45,
+          -5.8999999999999995
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -7.949999999999999
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "shell-colonly": [
+          [
+            -3.7,
+            0.0,
+            -4.6
+          ],
+          [
+            3.7,
+            5.720000000000001,
+            4.6
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -3.7,
+            5.720000000000001,
+            -4.6
+          ],
+          [
+            3.7,
+            7.334449083229595,
+            4.6
+          ]
+        ],
+        "porch-colonly": [
+          [
+            -3.7,
+            0.15,
+            -7.949999999999999
+          ],
+          [
+            3.7,
+            0.45,
+            -4.6
+          ]
+        ]
+      },
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_craftsman_bungalow_c_albedo.png",
+        "emissive": "game/assets/v2/buildings/house_craftsman_bungalow_c_emissive.png"
+      },
+      "metadata": {
+        "style": "craftsman_bungalow_c",
+        "footprint_m": [
+          7.4,
+          9.2
+        ],
+        "entrance_x_m": [
+          0
+        ],
+        "neighborhood_group": 1,
+        "features": "Two-storey Craftsman: low-pitch gable, wide eaves, rafter tails, knee braces, gabled porch on tapered columns over brick piers"
+      }
+    },
+    {
+      "name": "house_craftsman_bungalow_c_alt",
+      "path": "game/assets/v2/buildings/house_craftsman_bungalow_c_alt.glb",
+      "sha256": "6cc7f952190cc92ce0b00885c0c238b249fb8a99c52ef8ede0dbb0cdfe84fd46",
+      "triangles": 1445,
+      "style": "craftsman_bungalow_c",
+      "palette": "alternate",
+      "body_footprint_m": [
+        7.4,
+        9.2
+      ],
+      "visual_bounds_godot_m": [
+        [
+          -4.369999885559082,
+          0.0,
+          -7.949999809265137
+        ],
+        [
+          4.369999885559082,
+          8.304449081420898,
+          6.050000190734863
+        ]
+      ],
+      "lot_clearance_size_m": [
+        8.739999771118164,
+        14.0
+      ],
+      "markers_godot_m": {
+        "entrance": [
+          0,
+          0.45,
+          -4.949999999999999
+        ],
+        "light": [
+          0.95,
+          2.55,
+          -4.8
+        ],
+        "porch": [
+          0,
+          0.45,
+          -5.8999999999999995
+        ],
+        "stairs_entry": [
+          0,
+          0,
+          -7.949999999999999
+        ]
+      },
+      "collision_bounds_godot_m": {
+        "shell-colonly": [
+          [
+            -3.7,
+            0.0,
+            -4.6
+          ],
+          [
+            3.7,
+            5.720000000000001,
+            4.6
+          ]
+        ],
+        "roof-colonly": [
+          [
+            -3.7,
+            5.720000000000001,
+            -4.6
+          ],
+          [
+            3.7,
+            7.334449083229595,
+            4.6
+          ]
+        ],
+        "porch-colonly": [
+          [
+            -3.7,
+            0.15,
+            -7.949999999999999
+          ],
+          [
+            3.7,
+            0.45,
+            -4.6
+          ]
+        ]
+      },
+      "textures": {
+        "albedo": "game/assets/v2/buildings/house_craftsman_bungalow_c_alt_albedo.png",
+        "emissive": "game/assets/v2/buildings/house_craftsman_bungalow_c_alt_emissive.png"
+      },
+      "metadata": {
+        "style": "craftsman_bungalow_c",
+        "footprint_m": [
+          7.4,
+          9.2
+        ],
+        "entrance_x_m": [
+          0
+        ],
+        "neighborhood_group": 1,
+        "features": "Two-storey Craftsman: low-pitch gable, wide eaves, rafter tails, knee braces, gabled porch on tapered columns over brick piers"
+      }
     }
   ],
   "lod1_note": "Static shell simplification; same pivots and marker/collider records. Engine may use LOD0 colliders. Storefront sign and awning geometry/material/UVs remain exact."

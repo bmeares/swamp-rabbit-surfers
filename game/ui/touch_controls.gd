@@ -63,7 +63,7 @@ func _init():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for b in [["use", "use", "tap", 44.0], ["jump", "jump", "jump", 36.0], ["sprint", "sprint", "sprint", 36.0],
 			["mode", "cycle_mode", "wheels", 29.0], ["map", "map", "map", 25.0], ["photo", "photo", "photo", 25.0], ["pause", "pause", "pause", 25.0],
-			["bell", "bell", "bell", 29.0], ["descend", "jet_down", "down", 36.0], ["hammock", "hammock", "hammock", 25.0]]:  # descent is separate from look and horizontal movement
+			["bell", "bell", "bell", 29.0], ["hammock", "hammock", "hammock", 25.0]]:  # descent is separate from look and horizontal movement
 		buttons.append({"name": b[0], "action": b[1], "icon": b[2], "r": b[3], "c": Vector2.ZERO, "touch": -1, "t": 0.0})
 
 func _ready():
@@ -98,7 +98,6 @@ func _layout():
 	button("sprint").c = use + Vector2(-82.0, -84.0)
 	button("mode").c = use + Vector2(4.0, -106.0)
 	button("bell").c = use + Vector2(-178.0, -34.0)
-	button("descend").c = use + Vector2(-178.0, 48.0)
 	button("hammock").c = use + Vector2(-140.0, -118.0)
 	# top-right chips: map, photo, pause (pause in the corner)
 	button("pause").c = Vector2(r - 26.0, t + 26.0)
@@ -109,14 +108,13 @@ func _layout():
 # The bell button is up only while the local rider is on wheels (bike, ebike, trishaw, skates).
 const WHEELS := ["bike", "ebike", "trishaw", "skates"]
 func _shown(b: Dictionary) -> bool:
-	if b.name == "descend":
-		var main := get_node_or_null("/root/Main")
-		var rider: Node = main.me() if main and main.has_method("me") else null
-		return rider != null and rider.get("mode") == "jetpack"
-	if b.name != "bell":
+	if b.name != "bell" and b.name != "hammock":
 		return true
 	var m := get_node_or_null("/root/Main")
 	var p: Node = m.me() if m and m.has_method("me") else null
+	if b.name == "hammock":  # only beside a valid tree pair (or to pack up a hammock that is out)
+		var c: Node = m.get("content") if m else null
+		return p != null and c != null and c.has_method("hammock_near") and c.hammock_near(p)
 	return p != null and p.get("mode") in WHEELS
 
 func _hit(p: Vector2) -> Dictionary:
@@ -211,12 +209,20 @@ func _notification(what):
 		queue_redraw()
 
 var _bell_up := false
+var _hammock_up := false
 func _process(dt):
 	for b in buttons:
 		b.t += dt
 	var bu := _shown(button("bell"))
-	if bu != _bell_up:  # on / off wheels: the bell button appears / goes
+	var hu := _shown(button("hammock"))
+	if bu != _bell_up or hu != _hammock_up:  # on / off wheels, beside / away from trees: those buttons appear / go
+		if not hu and _hammock_up:
+			var hb := button("hammock")
+			if hb.touch >= 0:
+				Input.action_release(hb.action)
+				hb.touch = -1
 		_bell_up = bu
+		_hammock_up = hu
 		queue_redraw()
 	if stick_touch >= 0 or buttons.any(func(b): return b.touch >= 0):
 		queue_redraw()
@@ -233,6 +239,11 @@ func _disc(c: Vector2, r: float, held: bool):
 	draw_circle(c, r, Color(ACCENT, 0.42) if held else Color(INK, 0.38))
 	draw_arc(c, r, 0, TAU, 48, Color(ACCENT, 0.95) if held else Color(TEXT, 0.5), 1.5, true)
 	draw_arc(c, r - 3.5, PI * 1.1, PI * 1.9, 24, Color(TEXT, 0.12), 1.2, true)  # a faint top highlight
+
+func _rider_mode() -> String:
+	var m := get_node_or_null("/root/Main")
+	var p: Node = m.me() if m and m.has_method("me") else null
+	return String(p.get("mode")) if p != null else ""
 
 func _draw():
 	# joystick: resting ring (always), knob follows the thumb
@@ -254,7 +265,10 @@ func _draw():
 			continue
 		var held: bool = b.touch >= 0
 		_disc(b.c, b.r, held)
-		icon(self, b.icon, b.c, b.r * 0.5, Color(INK, 0.95) if held else Color(TEXT, 0.92))
+		var ic: String = b.icon
+		if b.name == "jump" and _rider_mode() == "jetpack":
+			ic = "jet"  # the one power button: hold = climb (same as Space); release and gravity descends
+		icon(self, ic, b.c, b.r * 0.5, Color(INK, 0.95) if held else Color(TEXT, 0.92))
 
 # Vector glyphs in a unit of `s` (about half the disc radius). Shared with the HUD's prompt pill ("tap").
 static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color):
@@ -268,8 +282,9 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 		"jump":  # an up chevron over a ground line
 			ci.draw_polyline(PackedVector2Array([c + Vector2(-s * 0.7, s * 0.15), c + Vector2(0, -s * 0.6), c + Vector2(s * 0.7, s * 0.15)]), col, w * 1.4, true)
 			ci.draw_line(c + Vector2(-s * 0.75, s * 0.7), c + Vector2(s * 0.75, s * 0.7), col, w, true)
-		"down":
-			ci.draw_polyline(PackedVector2Array([c + Vector2(-s * 0.7, -s * 0.15), c + Vector2(0, s * 0.6), c + Vector2(s * 0.7, -s * 0.15)]), col, w * 1.4, true)
+		"jet":  # a flame under a chevron: hold to climb
+			ci.draw_polyline(PackedVector2Array([c + Vector2(-s * 0.6, -s * 0.2), c + Vector2(0, -s * 0.8), c + Vector2(s * 0.6, -s * 0.2)]), col, w * 1.4, true)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.3, s * 0.05), c + Vector2(s * 0.3, s * 0.05), c + Vector2(0, s * 0.85)]), col)
 		"sprint":  # double forward chevrons (up)
 			for k in 2:
 				var o := Vector2(0, s * (0.35 - k * 0.6))
