@@ -1,3 +1,50 @@
+# Round 4 (2026-09-29): characters (rider + pedestrians), `web3/src/kit/character*.js`
+
+Orchestrator review of the wardrobe screenshot: blank face, block feet, tube arms without hands, a beanie-like helmet blob, stiff proportions. Bennett's direction: beautiful and elegant,
+clean stylised (A Short Hike / Alba / Townscaper), not weird AI models. One procedural generator now builds the rider and the crowd (no glbs, no textures, vertex colours + the existing
+shared materials).
+
+## What changed
+- `character_geo.js`: smooth lofts (torso, limbs, head, shoes), partial-ellipsoid shells (hair, helmet, hoods), tubes (straps, ponytail, brows, mouth), vertex-colour shade gradient.
+- `character_body.js`: 8 builds (masculine / feminine for the wardrobe; slim / average / athletic / sturdy / child / elder for pedestrians), about 6 heads tall with a slightly large head,
+  mitten hands with a thumb (gloves for cycling / winter), shaped sneakers / dress shoes / boots with a separate sole, and clothing as separate smooth layers (skin is only built where no garment
+  covers it, so nothing clips): tee, jersey with bib shorts and socks, tank, hoodie (hood + pocket), suit (lapels, tie), flannel, rain shell, safety vest, winter coat + scarf, sundress, pads.
+- `character_head.js`: readable face at 3-5 m (eyes with white / iris / highlight, brows, nose, mouth, cheek blush, ears, lashes on the feminine build) with the wardrobe presets Classic, Round, Glasses,
+  Beard, Freckles; hair as smooth shapes (crop, curls, ponytail, bob, long, bald, ball cap, bun, afro, plus wave for pedestrians), tucked under the helmet; a real bike helmet (teardrop shell sitting on the
+  head, vents, rim stripe, visor lip, straps and chin buckle) in the wardrobe helmet colour.
+- `character_rig.js`: the rider rig with the same joint names / API (`hips torso head legL legR armL armR`, faces -z, +x swings a limb forward), so `modes/*`, `interact/rigpose.js`, `player.js` and the
+  Bike Taxi driver work unchanged, plus `kneeL/R` and `elbowL/R` joints that bend from the limb rotation (seated, pedalling and skating poses get bent knees and elbows for free). Skirts and the
+  winter coat skirt are half shells that ride on the legs. Built geometry is cached per look and shared by the riders of every travel mode.
+- `character_people.js` + the shader in `life/people.js`: pedestrians keep the instanced skeleton and per-instance attributes (`aLook`, flags), gain faces, hair styles, glasses, beards, skirts with bare
+  legs, shorts to mid-thigh, short sleeves to mid-arm; the variety comes from a hash of the instance phase in the same vertex shader, so `crowd.js` is untouched.
+- `wardrobe/rider.js` now calls `dressRider`; the wardrobe camera is a little closer.
+
+## Budget
+| | triangles |
+|---|---|
+| rider, casual look | about 2.4k (worst sampled look with helmet + long hair + glasses: 3.5k) |
+| pedestrian near LOD | 1.6k always on, about 1.9k typical instance; 3.3-3.5k in the file with every hidden variant slot (hair styles, hats, bags, jackets, skirts, skates, glasses, beards) |
+| pedestrian far LOD | 0.48k always on, 0.86k with the variant slots |
+Old figures (every variant slot included): rider 1.05k, pedestrian near 1.58k, far 0.45k. The pedestrian file is about 2x larger in total because it now carries faces and the hair / hat / glasses / beard variants; the vertex shader skips the hidden ones.
+
+## rog GTX 970M, Chromium 153, `?bench=1` 90 s, shadows on, same route, before (HEAD~ characters) vs after; 3 runs each where two numbers are shown as min-max
+| metric | before capped | after capped | before uncapped | after uncapped |
+|---|---|---|---|---|
+| fps avg | 99.9-100 | 99.9-100 | 183-185 | 175-197 |
+| fps 1% low | 92.6-95.1 | 87.1-94.5 | 87-90.6 | 85.8-89.5 |
+| hitches >= 50 ms | 0 | 0 | 0 | 0 |
+| triangles avg | 615-620k | 679-687k | 618-620k | 673-680k |
+Cost of the characters: about +65k triangles on that route (about +11 %), no measurable frame-time change beyond run-to-run noise; the 1 % low stays above the 85 fps gate.
+
+## Screenshots and tools
+`build/web-compare/characters/`: `gpu/` (rog GPU, `_new` / `_old` pairs: outfits from 4 angles, faces, hair, helmet, bike, pedestrians), `pairs/` (side by side before | after), `game/` (the live
+game on rog: pedestrians met at 3-5 m, the rider on a bike, wardrobe turntable looks), `ui_after/` + `ui_before/` (`check_ui3c.py`, wardrobe screenshot).
+Tools: `web3/tools/char_stage/` (contact-sheet harness: outfits, faces, hair, helmet, bike, poses, pedestrians), `char_build.sh`, `char_shot.py` (local swiftshader), `char_cdp.mjs` and
+`char_rog_game.mjs` (rog; NOTE: the windowed Wayland Chromium on rog currently returns blank WebGL canvases, so the character shots use `--headless=new --use-angle=gl-egl`, which is still the
+GTX 970M), `check_characters.mjs` (node: budgets, joint API, knee / elbow bend, every look builds finite geometry).
+
+---
+
 # Round 3 (2026-09-29): restyle for beauty, no Godot/AI glbs (supersedes the glb-based sections below)
 
 Bennett's verdict on the previous Three.js build: "good performance but geometry and assets are broken", then "needs remodeling of assets and geometry to be

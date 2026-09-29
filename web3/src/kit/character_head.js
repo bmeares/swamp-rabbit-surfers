@@ -26,7 +26,7 @@ function shell(hd, o) {
   return grid(nu, nv, (u, v) => {
     const a = u * PI2, ang = Math.min(a, PI2 - a), vv = Math.pow(v, o.vp || 1.3), low = o.line(ang), dy = lerp(top, low, vv);
     const th = o.thick(ang, vv, dy);
-    if (v === 0) return [0, top + th * 0.72 + 0.002, -0.01 + (o.zc || 0)];
+    if (v === 0) return [0, top + 0.016 + th * 0.72, -0.01 + (o.zc || 0)];
     let r = hd(dy); if (o.prof && dy < -0.12) { const p = o.prof(dy), t = smooth(-0.12, -0.15, dy); r = { rx: lerp(r.rx, p[0], t), rz: lerp(r.rz, p[1], t), cz: lerp(r.cz, p[2], t) }; }
     let z = r.cz + (r.rz + th) * Math.cos(a) - (o.back ? o.back(ang, vv) : 0) + (o.front && ang < 0.9 ? o.front(ang, vv) : 0);
     return [(r.rx + th) * Math.sin(a), dy + th * 0.6 * smooth(0, 0.17, dy), z];
@@ -35,47 +35,48 @@ function shell(hd, o) {
 const tab = (pts) => (x) => rows(pts.map(([k, v]) => [k, v]), x)[0];
 
 function baseParts(o = {}) {
-  const fem = !!o.fem, lod = o.lod || 0, k = HEAD_K * (o.k || 1), face = o.face || 'oval', P = [], low = lod > 0;
-  const hd = skull(face === 'round' ? ROUND : OVAL), seg = low ? 8 : 14;
+  const fem = !!o.fem, lod = o.lod || 0, k = HEAD_K * (o.k || 1), face = o.face || 'oval', P = [], q = o.q || (lod > 0 ? 'far' : 'rider'), low = q === 'far', nr = q === 'near';
+  const hd = skull(face === 'round' ? ROUND : OVAL), seg = low ? 6 : nr ? 8 : 10, NR = low ? 5 : nr ? 7 : 9;
   const add = (g, role, part = 9, opt = {}) => { P.push(mk(g, role, part, opt)); return g; };
   const skinCol = { tone: [0.94, 1.02] };
   // skull + neck stub
-  add(loft(Array.from({ length: low ? 8 : 12 }, (_, i) => { const dy = -0.172 + (0.172 * 2 + 0.002) * i / (low ? 7 : 11), r = hd(dy); return { y: dy, rx: r.rx, rz: r.rz, cz: r.cz }; }), { seg, capTop: 0.012, capBot: 0.004 }), 'skin', 9, skinCol);
+  const DY = low ? [-0.17, -0.09, 0, 0.09, 0.145, 0.173] : nr ? [-0.17, -0.14, -0.08, -0.02, 0.05, 0.11, 0.152, 0.173] : [-0.17, -0.14, -0.09, -0.03, 0.04, 0.1, 0.145, 0.173];
+  add(loft(DY.map(dy => { const r = hd(dy); return { y: dy, rx: r.rx, rz: r.rz, cz: r.cz }; }), { seg, capTop: 0.008, capBot: 0.004, caps: 2 }), 'skin', 9, skinCol);
   if (low) return { P, k, hd };
   // ears
-  for (const s of [-1, 1]) add(place(ellipsoid(0.010, 0.027, 0.017, { seg: 6, rings: 4 }), { x: s * (hd(-0.02).rx - 0.001), y: -0.02, z: hd(-0.02).cz - 0.006 }), 'skin', 9, { tone: [0.9, 0.98] });
+  for (const s of [-1, 1]) add(place(ellipsoid(0.010, 0.027, 0.017, { seg: 5, rings: 3 }), { x: s * (hd(-0.02).rx - 0.001), y: -0.02, z: hd(-0.02).cz - 0.006 }), 'skin', 9, { tone: [0.9, 0.98] });
   // eyes: white, iris, highlight
   const ex = 0.05, ey = -0.004, es = fem ? 1.07 : 1;
   for (const s of [-1, 1]) {
     const { p, n } = facePoint(hd, s * ex, ey, -0.0035);
-    add(onSurface(ellipsoid(0.0185 * es, 0.0215 * es, 0.0085, { seg: 8, rings: 4 }), p, n), 'fixed', 9, { hex: '#f7f3ea', tone: [1, 1] });
-    const q = facePoint(hd, s * ex + s * 0.001, ey - 0.002, 0.0038).p; const n2 = facePoint(hd, s * ex, ey, 0).n;
-    add(onSurface(ellipsoid(0.0128 * es, 0.0172 * es, 0.007, { seg: 8, rings: 4 }), q, n2), 'fixed', 9, { hex: face === 'glasses' ? '#2a2a34' : '#2b1c14', tone: [1, 1] });
-    const hq = facePoint(hd, s * ex + s * 0.0055 - 0.0, ey + 0.0065, 0.0092).p;
-    add(onSurface(ellipsoid(0.0044, 0.0048, 0.0035, { seg: 6, rings: 3 }), hq, n2), 'fixed', 9, { hex: '#ffffff', tone: [1, 1] });
-    if (fem) {   // lash flick
-      const a = facePoint(hd, s * (ex + 0.011), ey + 0.02, 0.0062).p, b = facePoint(hd, s * (ex + 0.023), ey + 0.026, 0.0062).p;
-      add(tube([[s * (ex - 0.02), ey + 0.018, facePoint(hd, s * (ex - 0.02), ey + 0.018, 0.0055).p.z], [a.x, a.y, a.z], [b.x, b.y, b.z]], [0.0026, 0.0034, 0.002], { seg: 3 }), 'fixed', 9, { hex: '#241812', tone: [1, 1] });
+    if (!nr) add(onSurface(ellipsoid(0.0185 * es, 0.0215 * es, 0.0085, { seg: 7, rings: 3 }), p, n), 'fixed', 9, { hex: '#f7f3ea', tone: [1, 1] });
+    const qq = facePoint(hd, s * ex + s * 0.001, ey - 0.002, nr ? 0.0033 : 0.0038).p; const n2 = facePoint(hd, s * ex, ey, 0).n;
+    add(onSurface(ellipsoid((nr ? 0.0158 : 0.0128) * es, (nr ? 0.0205 : 0.0172) * es, 0.007, { seg: nr ? 6 : 7, rings: 3 }), qq, n2), 'fixed', 9, { hex: face === 'glasses' ? '#2a2a34' : '#2b1c14', tone: [1, 1] });
+    const hq = facePoint(hd, s * ex + s * 0.0055 - 0.0, ey + 0.0065, nr ? 0.0086 : 0.0092).p;
+    add(onSurface(ellipsoid(0.0048, 0.0052, 0.0035, { seg: nr ? 4 : 5, rings: 2 }), hq, n2), 'fixed', 9, { hex: '#ffffff', tone: [1, 1] });
+    if (fem && !nr) {   // lash flick at the outer corner
+      const a = facePoint(hd, s * (ex + 0.012), ey + 0.016, 0.0062).p, b = facePoint(hd, s * (ex + 0.024), ey + 0.024, 0.0062).p, c0 = facePoint(hd, s * (ex + 0.004), ey + 0.02, 0.0062).p;
+      add(tube([[c0.x, c0.y, c0.z], [a.x, a.y, a.z], [b.x, b.y, b.z]], [0.0026, 0.0032, 0.0018], { seg: 3 }), 'fixed', 9, { hex: '#241812', tone: [1, 1] });
     }
   }
   // brows (hair colour): thicker and lower for men, a thin arch for women
   for (const s of [-1, 1]) {
     const w = fem ? 0.0042 : 0.0064, by = fem ? 0.043 : 0.038, path = [[0.022, by + 0.003], [0.040, by + 0.008], [0.060, by + 0.008], [0.078, by - 0.002]].map(([x, y]) => { const q = facePoint(hd, s * x, y, 0.0035).p; return [q.x, q.y, q.z]; });
-    add(tube(path, [w * 0.8, w, w, w * 0.6], { seg: 4, flat: 0.6 }), 'hair', 9, { tone: [1, 1] });
+    add(tube(path, [w * 0.8, w, w, w * 0.6], { seg: nr ? 3 : 4, flat: 0.6 }), 'hair', 9, { tone: [1, 1] });
   }
   // nose
-  { const { p, n } = facePoint(hd, 0, -0.046, 0.0065); add(onSurface(ellipsoid(0.0125, 0.0155, 0.0135, { seg: 8, rings: 4 }), p, n), 'skin', 9, { tone: [1.04, 1.04] });
-    const t = facePoint(hd, 0, -0.06, 0.003); add(onSurface(place(ellipsoid(0.011, 0.005, 0.006, { seg: 6, rings: 3 }), { z: 0.006 }), t.p, t.n), 'skin', 9, { tone: [0.76, 0.76] }); }
+  { const { p, n } = facePoint(hd, 0, -0.046, 0.0065); add(onSurface(ellipsoid(0.0125, 0.0155, 0.0135, { seg: nr ? 6 : 7, rings: 3 }), p, n), 'skin', 9, { tone: [1.04, 1.04] });
+    if (!nr) { const t = facePoint(hd, 0, -0.06, 0.003); add(onSurface(place(ellipsoid(0.011, 0.005, 0.006, { seg: 5, rings: 2 }), { z: 0.006 }), t.p, t.n), 'skin', 9, { tone: [0.76, 0.76] }); } }
   // mouth
   { const w = 0.024, path = [-1, -0.5, 0, 0.5, 1].map(t => { const q = facePoint(hd, t * w, -0.09 + t * t * 0.0075, 0.0022).p; return [q.x, q.y, q.z]; });
-    add(tube(path, [0.0022, 0.0034, 0.0036, 0.0034, 0.0022].map(r => r * (fem ? 1.12 : 1)), { seg: 4, flat: 0.55 }), 'fixed', 9, { hex: fem ? '#b9605e' : '#9a5148', tone: [1, 1] }); }
+    add(tube(path, [0.0022, 0.0034, 0.0036, 0.0034, 0.0022].map(r => r * (fem ? 1.12 : 1)), { seg: nr ? 3 : 4, flat: 0.55 }), 'fixed', 9, { hex: fem ? '#b9605e' : '#9a5148', tone: [1, 1] }); }
   // cheeks
-  for (const s of [-1, 1]) { const { p, n } = facePoint(hd, s * 0.074, -0.052, -0.001); add(onSurface(ellipsoid(0.02, 0.0135, 0.0045, { seg: 7, rings: 3 }), p, n), 'blush', 9, { tone: [1, 1] }); }
+  for (const s of [-1, 1]) { const { p, n } = facePoint(hd, s * 0.074, -0.052, -0.001); add(onSurface(ellipsoid(0.02, 0.0135, 0.0045, { seg: 6, rings: 2 }), p, n), 'blush', 9, { tone: [1, 1] }); }
   // face presets
   if (face === 'glasses') {
     for (const s of [-1, 1]) {
-      const c = facePoint(hd, s * 0.05, 0.0, 0.0), ring = Array.from({ length: 13 }, (_, i) => { const a = i / 12 * PI2; return [s * 0.05 + Math.sin(a) * 0.033, 0.0 + Math.cos(a) * 0.028, 0]; }).map(([x, y]) => { const q = facePoint(hd, x, y, 0.015).p; return [q.x, q.y, q.z]; });
-      add(tube(ring, 0.0038, { seg: 4 }), 'fixed', 9, { hex: '#2c2723', tone: [1, 1], tag: 'glasses' });
+      const c = facePoint(hd, s * 0.05, 0.0, 0.0), ring = Array.from({ length: nr ? 9 : 13 }, (_, i) => { const a = i / (nr ? 8 : 12) * PI2; return [s * 0.05 + Math.sin(a) * 0.033, 0.0 + Math.cos(a) * 0.028, 0]; }).map(([x, y]) => { const q = facePoint(hd, x, y, 0.015).p; return [q.x, q.y, q.z]; });
+      add(tube(ring, 0.0042, { seg: nr ? 3 : 4 }), 'fixed', 9, { hex: '#2c2723', tone: [1, 1], tag: 'glasses' });
       const a = facePoint(hd, s * 0.083, 0.0, 0.014).p, b = facePoint(hd, s * 0.116, 0.0, 0.0).p; add(tube([[a.x, a.y, a.z], [b.x * 1.0, b.y, b.z + 0.02], [b.x, b.y, b.z - 0.03]], 0.0032, { seg: 3 }), 'fixed', 9, { hex: '#2c2723', tone: [1, 1], tag: 'glasses' });
     }
     const a = facePoint(hd, -0.018, 0.006, 0.016).p, b = facePoint(hd, 0.018, 0.006, 0.016).p; add(tube([[a.x, a.y, a.z], [0, a.y + 0.006, a.z + 0.004], [b.x, b.y, b.z]], 0.0034, { seg: 3 }), 'fixed', 9, { hex: '#2c2723', tone: [1, 1], tag: 'glasses' });
@@ -83,7 +84,7 @@ function baseParts(o = {}) {
     const spots = [[0.05, -0.036], [0.065, -0.044], [0.08, -0.036], [0.058, -0.056], [0.03, -0.028], [0.075, -0.062], [0.016, -0.03]];
     for (const s of [-1, 1]) for (const [x, y] of spots) { const { p, n } = facePoint(hd, s * x, y, 0.0002); add(onSurface(ellipsoid(0.0034, 0.0034, 0.002, { seg: 4, rings: 2 }), p, n), 'skin', 9, { tone: [0.62, 0.62] }); }
   } else if (face === 'beard') {
-    const g = grid(15, 7, (u, v) => {
+    const g = grid(nr ? 11 : 15, nr ? 5 : 7, (u, v) => {
       const a = lerp(-1.85, 1.85, u), aa = Math.abs(a), top = lerp(-0.074, 0.005, smooth(0.3, 1.7, aa)) + (aa < 0.3 ? 0.0 : 0), dy = lerp(top, -0.176, v), r = hd(Math.max(dy, -0.168));
       const th = 0.010 + 0.012 * (1 - aa / 1.9) * smooth(-0.05, -0.16, dy) + 0.006 * (1 - Math.abs(v - 0.3));
       return [(r.rx + th) * Math.sin(a), dy - (v > 0.9 ? 0.006 : 0), r.cz + (r.rz + th) * Math.cos(a) + (v > 0.9 ? 0.012 : 0)];
@@ -107,11 +108,13 @@ export function wearParts(wear, o = {}) { const k = HEAD_K * (o.k || 1); return 
 
 // ---------------------------------------------------------------------------------------------------------------- hair
 function hair(hd, style, wear, o) {
-  const P = [], low = (o.lod || 0) > 0, helm = wear === 'helmet', cap = wear === 'cap', nu = low ? 10 : 16, nv = low ? 5 : 8;
+  const P = [], q = o.q || ((o.lod || 0) > 0 ? 'far' : 'rider'), low = q === 'far', nr = q === 'near', helm = wear === 'helmet', cap = wear === 'cap';
+  let nu = low ? 8 : nr ? 11 : 13, nv = low ? 4 : nr ? 6 : 7;
   const T = (pts) => (x) => tab(pts)(x);
   const add = (g, a, b, c) => { const role = typeof a === 'string' ? a : 'hair', opt = (typeof a === 'string' ? c : b) || { tone: [0.8, 1.06] }; P.push(mk(g, role, 9, opt)); return g; };
   if (style === 'bald' || wear === 'rainhood' || wear === 'hood') return P;
   const under = helm || cap;   // hair tucked away: thin shell (inside the helmet), only the nape / tails show below it
+  if (under && !nr && !low) { nu = 10; nv = 5; }
   const crop = (line, thick, extra = {}) => shell(hd, { nu, nv, line, thick, ...extra });
   const lineCrop = T([[0, 0.085], [0.55, 0.07], [1.15, 0.03], [1.65, -0.005], [2.35, -0.06], [Math.PI, -0.1]]);
   const thin = under ? 0.5 : 1;
@@ -120,20 +123,20 @@ function hair(hd, style, wear, o) {
       const th = (a, v) => (0.011 + 0.017 * Math.sin(Math.min(1, v * 1.15) * Math.PI) ** 0.8) * thin + (style === 'crop' && !under ? 0.006 * smooth(0.6, 0, a) * (1 - v) : 0);
       add(crop(lineCrop, th));
       if (style === 'curls' && !under) {
-        const nC = low ? 6 : 11;
+        const nC = low ? 5 : nr ? 4 : 8;
         for (let i = 0; i < nC; i++) {
           const a = (i / nC) * PI2 + 0.4, ring = i % 3, dy = [0.135, 0.09, 0.04][ring], r = hd(dy), rad = [0.05, 0.048, 0.042][ring];
           if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.5 && ring === 2) continue;
-          add(place(ellipsoid(rad, rad * 0.95, rad, { seg: 6, rings: 4 }), { x: Math.sin(a) * (r.rx + 0.006), y: dy + 0.012, z: r.cz + Math.cos(a) * (r.rz + 0.006) }));
+          add(place(ellipsoid(rad, rad * 0.95, rad, { seg: 5, rings: 3 }), { x: Math.sin(a) * (r.rx + 0.006), y: dy + 0.012, z: r.cz + Math.cos(a) * (r.rz + 0.006) }));
         }
         add(place(ellipsoid(0.062, 0.05, 0.06, { seg: 7, rings: 4 }), { y: 0.16, z: -0.012 }));
-      } else if (style === 'ponytail' && !low) {
+      } else if (style === 'ponytail' && !low && !nr) {
         const back = under ? -0.148 : -0.14, top = under ? 0.0 : 0.075;
         add(tube([[0, top, back], [0, top - 0.03, back - 0.03], [0, top - 0.09, back - 0.05], [0, top - 0.17, back - 0.045], [0, top - 0.235, back - 0.02]], [0.026, 0.027, 0.026, 0.02, 0.008], { seg: 6, ref: [1, 0, 0] }));
         add(tube([[0, top + 0.006, back + 0.004], [0, top - 0.012, back - 0.01]], 0.03, { seg: 6 }), 'accent', 9, { tone: [1, 1] });
       } else if (style === 'bun' && !under && !low) {
-        add(place(ellipsoid(0.056, 0.05, 0.056, { seg: 8, rings: 5 }), { y: 0.185, z: -0.045 }));
-        add(tube([[-0.045, 0.145, -0.045], [0, 0.155, -0.10], [0.045, 0.145, -0.045]], 0.004, { seg: 3 }), 'accent', 9, { tone: [1, 1] });
+        add(place(ellipsoid(0.056, 0.05, 0.056, { seg: nr ? 6 : 8, rings: nr ? 3 : 5 }), { y: 0.185, z: -0.045 }));
+        if (!nr) add(tube([[-0.045, 0.145, -0.045], [0, 0.155, -0.10], [0.045, 0.145, -0.045]], 0.004, { seg: 3 }), 'accent', 9, { tone: [1, 1] });
       } else if (style === 'bun' && under) {
         add(place(ellipsoid(0.048, 0.042, 0.05, { seg: 7, rings: 4 }), { y: -0.05, z: -0.15 }));
       }
@@ -151,11 +154,11 @@ function hair(hd, style, wear, o) {
     }
     case 'long': {
       const line = T([[0, 0.085], [0.5, 0.07], [0.9, -0.02], [1.3, -0.14], [1.75, -0.23], [2.3, -0.29], [Math.PI, -0.33]]);
-      add(crop(line, (a, v) => (0.013 + 0.02 * smooth(0.1, 0.9, v) + 0.006 * Math.sin(a * 3 + v * 5) * smooth(0.4, 1, v)) * (under ? 0.85 : 1) * (0.55 + 0.45 * smooth(0.4, 1.6, a)), { vp: 0.95, nu: nu + 2, nv: nv + 4, prof: (dy) => { const t = clamp((-0.12 - dy) / 0.2); return [lerp(0.105, 0.112, t), lerp(0.11, 0.075, t), lerp(-0.005, -0.06, t)]; } }));
+      add(crop(line, (a, v) => (0.013 + 0.02 * smooth(0.1, 0.9, v) + 0.006 * Math.sin(a * 3 + v * 5) * smooth(0.4, 1, v)) * (under ? 0.85 : 1) * (0.55 + 0.45 * smooth(0.4, 1.6, a)), { vp: 0.95, nu: nu + 1, nv: nv + 3, prof: (dy) => { const t = clamp((-0.12 - dy) / 0.2); return [lerp(0.105, 0.112, t), lerp(0.11, 0.075, t), lerp(-0.005, -0.06, t)]; } }));
       break;
     }
     case 'afro': {
-      if (under) { add(crop(lineCrop, 0.008)); break; }
+      if (under) { add(crop(lineCrop, () => 0.008)); break; }
       const line = T([[0, 0.066], [0.7, 0.03], [1.6, -0.03], [2.4, -0.08], [Math.PI, -0.1]]);
       add(crop(line, (a, v) => 0.03 + 0.05 * Math.sin(Math.min(1, v * 1.15) * Math.PI) ** 0.7 + 0.006 * Math.sin(a * 5 + v * 7), { lift: 0.03, nu: nu + 2, nv: nv + 2 }));
       break;
@@ -166,7 +169,7 @@ function hair(hd, style, wear, o) {
 
 // ---------------------------------------------------------------------------------------------------------------- head wear
 function headwear(hd, wear, o) {
-  const P = [], low = (o.lod || 0) > 0, nu = low ? 10 : 18, nv = low ? 5 : 9, T = (pts) => (x) => tab(pts)(x);
+  const P = [], q = o.q || ((o.lod || 0) > 0 ? 'far' : 'rider'), low = q === 'far' || q === 'near', nu = q === 'far' ? 8 : q === 'near' ? 11 : 16, nv = q === 'far' ? 4 : q === 'near' ? 6 : 8, T = (pts) => (x) => tab(pts)(x);
   const add = (g, role, opt = {}, part = 9) => { P.push(mk(g, role, part, { tone: [0.86, 1.04], ...opt })); return g; };
   if (wear === 'helmet') {
     const line = T([[0, 0.088], [0.5, 0.078], [1.0, 0.052], [1.55, 0.03], [2.1, -0.02], [2.7, -0.07], [Math.PI, -0.075]]);

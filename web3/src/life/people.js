@@ -95,7 +95,8 @@ vec3 poseVertex(vec3 p){
       bool longh = mod(floor(flags / 4.0), 2.0) > 0.5;
       if (ty < 1.5) { if (hh * 100.0 >= pp) return vec3(0.0); }
       else if (ty < 2.5) { float n = floor(pp / 10.0), i = pp - n * 10.0; if (floor(hh * n) != i || (g < 0.5 && longh)) return vec3(0.0); }
-      else if (hh * 100.0 >= pp || longh || mod(floor(flags / 8.0), 2.0) > 0.5) return vec3(0.0);
+      else if (ty < 3.5) { if (hh * 100.0 >= pp || longh || mod(floor(flags / 8.0), 2.0) > 0.5) return vec3(0.0); }
+      else if (mod(floor(flags / rest), 2.0) > 0.5) return vec3(0.0);   // 4xxx: shown unless that flag bit is set
     }
   }
   float pose = aAnim.z, amp = aAnim.w, part = aPart;

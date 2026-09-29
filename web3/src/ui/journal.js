@@ -30,6 +30,7 @@ export class Tracker {
     }
     const a = S.minigames.selected(); if (a) { const f = Object.keys(S.minigames.st.progress[a.id] || {}).length; out.push({ k: 'a', t: a.name, s: `${f} / ${a.targets.length}`, w: '' }); }
     const b = S.eat.buffLine(); if (b) out.push({ k: 'b', t: 'Buff', s: b, w: '' });
+    if (S.shops) out.push(...S.shops.rows());   // shops/: Cafe delivery run, BCycle rental clock
     return out;
   }
   update() {

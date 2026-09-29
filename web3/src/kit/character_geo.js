@@ -37,18 +37,19 @@ export function rows(tab, y) {
 // Loft along +y through sections {y, rx, rz, cx, cz}; optional hemispherical end caps (height capTop / capBot).
 export function loft(secs, o = {}) {
   let S = secs.map(s => ({ cx: 0, cz: 0, ...s })); if (S.length > 1 && S[0].y > S[S.length - 1].y) S.reverse();
-  const seg = o.seg || 10, K = [0.55, 0.88, 1.0];
+  const seg = o.seg || 10, K = o.caps === 2 ? [0.8, 1.0] : [0.55, 0.88, 1.0];
   const cap = (s, d, dir) => K.map((k, i) => { const th = (i + 1) / K.length * Math.PI / 2, r = i === K.length - 1 ? 0 : Math.cos(th); return { ...s, y: s.y + dir * d * Math.sin(th), rx: s.rx * r, rz: s.rz * r }; });
   if (o.capTop) S = S.concat(cap(S[S.length - 1], o.capTop, 1));
   if (o.capBot) S = cap(S[0], o.capBot, -1).reverse().concat(S);
   const n = S.length;
+  if (o.arc) return grid(seg + 1, n, (u, v) => { const s = S[Math.round(v * (n - 1))], a = o.arc[0] + (o.arc[1] - o.arc[0]) * u; return [s.cx + s.rx * Math.sin(a), s.y, s.cz + s.rz * Math.cos(a)]; }, false, !!o.flip);   // open half shell (skirt halves that follow the legs)
   return grid(seg, n, (u, v) => { const s = S[Math.round(v * (n - 1))], a = u * PI2 + (o.rot || 0); return [s.cx + s.rx * Math.sin(a), s.y, s.cz + s.rz * Math.cos(a)]; }, true, !!o.flip);
 }
 // Loft along +z through sections {z, rx (half width), ry (half height), cy}: shoes, visors.
 export function loftZ(secs0, o = {}) {
-  const seg = o.seg || 8, K = [0.62, 0.9, 1.0], n0 = secs0.length, f = secs0[0], l = secs0[n0 - 1];
-  const capF = K.map((k, i) => { const th = (i + 1) / K.length * Math.PI / 2; return { ...f, z: f.z - f.rx * 0.9 * Math.sin(th), rx: i === 2 ? 0 : f.rx * Math.cos(th), ry: i === 2 ? 0 : f.ry * Math.cos(th) }; }).reverse();
-  const capL = K.map((k, i) => { const th = (i + 1) / K.length * Math.PI / 2; return { ...l, z: l.z + l.rx * 1.0 * Math.sin(th), rx: i === 2 ? 0 : l.rx * Math.cos(th), ry: i === 2 ? 0 : l.ry * Math.cos(th) }; });
+  const seg = o.seg || 8, K = o.caps === 2 ? [0.8, 1.0] : [0.62, 0.9, 1.0], n0 = secs0.length, f = secs0[0], l = secs0[n0 - 1];
+  const capF = K.map((k, i) => { const th = (i + 1) / K.length * Math.PI / 2, e = i === K.length - 1; return { ...f, z: f.z - f.rx * 0.9 * Math.sin(th), rx: e ? 0 : f.rx * Math.cos(th), ry: e ? 0 : f.ry * Math.cos(th) }; }).reverse();
+  const capL = K.map((k, i) => { const th = (i + 1) / K.length * Math.PI / 2, e = i === K.length - 1; return { ...l, z: l.z + l.rx * 1.0 * Math.sin(th), rx: e ? 0 : l.rx * Math.cos(th), ry: e ? 0 : l.ry * Math.cos(th) }; });
   const secs = capF.concat(secs0, capL), n = secs.length;
   return grid(seg, n, (u, v) => { const s = secs[Math.round(v * (n - 1))], a = u * PI2; return [s.rx * Math.sin(a), s.cy + s.ry * Math.cos(a), s.z]; }, true, true);
 }

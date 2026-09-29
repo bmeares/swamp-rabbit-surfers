@@ -48,35 +48,41 @@ export function makeCharRider() {
 }
 
 const R = new THREE.Matrix4().makeRotationY(Math.PI);
-// merge (part, role) lists into meshes on the right pivot; geometry is turned to face -z and moved into pivot space
-function assemble(rider, list, pv, headOff) {
-  const U = rider.userData;
-  for (const [par, m] of U._meshes) { par.remove(m); m.geometry.dispose(); } U._meshes = [];
+// Merge (part, role) lists into geometry per pivot: geometry turned to face -z and moved into pivot space. The result is cached per look (riders of every travel mode share it).
+const CACHE = new Map();
+function bake(list, pv) {
   const H = pv.hipY, kneeRel = pv.kneeY - H, shRel = pv.shoulderY - H, elbowRel = -0.27 * pv.U;
-  // pivot positions for this build
-  U.legL.position.set(-pv.legX, 0, 0); U.legR.position.set(pv.legX, 0, 0); U.kneeL.position.y = U.kneeR.position.y = kneeRel;
-  U.armL.position.set(-pv.armX, shRel, 0); U.armR.position.set(pv.armX, shRel, 0); U.elbowL.position.y = U.elbowR.position.y = elbowRel;
-  U.head.position.y = headOff; U.head.userData.headY = headOff;
-  const dest = {
-    0: [U.hips], 7: [U.torso], 9: [U.head], 1: [U.legR], 2: [U.legL], 5: [U.kneeR], 6: [U.kneeL], 3: [U.armR], 4: [U.armL], 13: [U.elbowR], 14: [U.elbowL],
-  };
   const off = { 1: [pv.legX, 0], 2: [-pv.legX, 0], 5: [pv.legX, kneeRel], 6: [-pv.legX, kneeRel], 3: [pv.armX, shRel], 4: [-pv.armX, shRel], 13: [pv.armX, shRel + elbowRel], 14: [-pv.armX, shRel + elbowRel] };
   const buckets = new Map();
   for (const p of list) {
-    const g = p.geo, part = p.part, isHead = part === 9;
-    if (!isHead) g.translate(0, -H, 0);
+    const g = p.geo, part = p.part;
+    if (part !== 9) g.translate(0, -H, 0);
     g.applyMatrix4(R);
     const o = off[part]; if (o) g.translate(-o[0], -o[1], 0);
     const key = part + ':' + p.role; let b = buckets.get(key); if (!b) buckets.set(key, b = { part, role: p.role, geos: [] }); b.geos.push(g);
   }
-  let first = null;
+  const out = [];
   for (const b of buckets.values()) {
     const geos = b.geos.map(g => { g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; });
-    const merged = geos.length > 1 ? mergeGeometries(geos, false) : geos[0];
-    const mesh = new THREE.Mesh(merged, U.mats[b.role] || U.mats.fixed); mesh.castShadow = true; mesh.frustumCulled = false;
-    dest[b.part][0].add(mesh); U._meshes.push([dest[b.part][0], mesh]); if (b.part === 7 && !first) first = mesh;
+    out.push({ part: b.part, role: b.role, geo: geos.length > 1 ? mergeGeometries(geos, false) : geos[0] });
+  }
+  return { meshes: out, pv, headOff: pv.headY - pv.hipY };
+}
+function assemble(rider, E) {
+  const U = rider.userData, pv = E.pv, H = pv.hipY, kneeRel = pv.kneeY - H, shRel = pv.shoulderY - H, elbowRel = -0.27 * pv.U;
+  for (const [par, m] of U._meshes) par.remove(m);   // the geometry is shared through the cache: never disposed here
+  U._meshes = [];
+  U.legL.position.set(-pv.legX, 0, 0); U.legR.position.set(pv.legX, 0, 0); U.kneeL.position.y = U.kneeR.position.y = kneeRel;
+  U.armL.position.set(-pv.armX, shRel, 0); U.armR.position.set(pv.armX, shRel, 0); U.elbowL.position.y = U.elbowR.position.y = elbowRel;
+  U.head.position.y = E.headOff;
+  const dest = { 0: U.hips, 7: U.torso, 9: U.head, 1: U.legR, 2: U.legL, 5: U.kneeR, 6: U.kneeL, 3: U.armR, 4: U.armL, 13: U.elbowR, 14: U.elbowL };
+  let first = null;
+  for (const b of E.meshes) {
+    const mesh = new THREE.Mesh(b.geo, U.mats[b.role] || U.mats.fixed); mesh.castShadow = true; mesh.frustumCulled = false;
+    dest[b.part].add(mesh); U._meshes.push([dest[b.part], mesh]); if (b.part === 7 && !first) first = mesh;
   }
   if (first) first.onBeforeRender = U.bend;
+  U._extras = U._meshes;   // (older checks count the dressed layers)
 }
 
 const DEF = { build: 'male', outfit: 'casual', hair: 'crop', face: 'oval' };
@@ -90,16 +96,20 @@ export function dressRider(rider, look, wear = {}, c = DEFC) {
   const skin = new THREE.Color(c.skin || DEFC.skin), blush = skin.clone().lerp(new THREE.Color('#d8605c'), skin.getHSL({}).l > 0.4 ? 0.3 : 0.2);
   M.skin.color.copy(skin); M.blush.color.copy(blush); set('hair', c.hair || DEFC.hair); set('helmet', c.helm || DEFC.helm);
   set('top', c.shirt || DEFC.shirt); set('bottom', c.pants === 'skin' ? (c.skin || DEFC.skin) : (c.pants || DEFC.pants)); set('accent', st.accent); set('shoe', st.shoeCol);
+  const open = st.top === 'dress' || st.top === 'coat' || st.bottom === 'skirt';   // skirt halves are open shells: draw both sides
+  for (const r of ['top', 'bottom', 'accent']) { const side = open ? THREE.DoubleSide : THREE.FrontSide; if (M[r].side !== side) { M[r].side = side; M[r].needsUpdate = true; } }
   if (U._key === key) return false; U._key = key;
   const headwear = helmet ? 'helmet' : lk.hair === 'cap' ? 'cap' : st.headwear || 'none';
   const hairStyle = lk.hair === 'cap' ? 'crop' : lk.hair;
   const shape = fem ? 'female' : 'male';
   const outfit = { top: st.top, sleeve: st.sleeve, bottom: st.bottom, shoe: st.shoe, collar: st.collar, cuff: st.cuff, extras: st.extras, hemAccent: st.hemAccent, socks: st.socks, glove: st.glove, pads: st.pads };
-  const B = bodyParts({ shape, H: BODY_H, U: UPPER, q: 'rider', outfit });
-  const headOff = B.piv.headY - B.piv.hipY;
-  const Hd = headParts({ face: lk.face, fem, lod: 0, hair: hairStyle, headwear, k: 1.02 * (fem ? 0.98 : 1) * UPPER });
-  // the head group is scaled with the upper body already (k); the extras (headband over hair) need to sit above the hair
-  assemble(rider, [...B.parts, ...Hd], B.piv, headOff);
-  rider.userData._piv = B.piv;
+  let E = CACHE.get(key);
+  if (!E) {
+    const B = bodyParts({ shape, H: BODY_H, U: UPPER, q: 'rider', outfit });
+    const Hd = headParts({ face: lk.face, fem, lod: 0, hair: hairStyle, headwear, k: 1.02 * (fem ? 0.98 : 1) * UPPER });
+    E = bake([...B.parts, ...Hd], B.piv); CACHE.set(key, E); if (CACHE.size > 24) { const k0 = CACHE.keys().next().value; for (const m of CACHE.get(k0).meshes) m.geo.dispose(); CACHE.delete(k0); }
+  }
+  assemble(rider, E);
+  rider.userData._piv = E.pv;
   return true;
 }

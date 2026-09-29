@@ -57,8 +57,8 @@ export class Wardrobe {
     if (!this.opened) return false;
     const pl = this.ui.ctx.player, now = performance.now(), t = (now - this.t0) / 1000, p = pl.pos, hd = pl.heading;
     const idle = now - this.lastDrag > 3000, a = (idle ? Math.sin(t * Math.PI * 2 * 0.07) * 24 * Math.PI / 180 : 0) + 20 * Math.PI / 180 + this.user;
-    const W = innerWidth, H = innerHeight, portrait = H > W && W < 760, r = this.panelBox(), d = portrait ? 3.4 / Math.max(0.42, 1 - r.h / H) : 3.35;
-    camera.position.set(p.x + Math.sin(hd + a) * d, p.y + 1.18, p.z - Math.cos(hd + a) * d); camera.lookAt(p.x, p.y + 0.96, p.z);
+    const W = innerWidth, H = innerHeight, portrait = H > W && W < 760, r = this.panelBox(), d = portrait ? 3.1 / Math.max(0.42, 1 - r.h / H) : 2.85;
+    camera.position.set(p.x + Math.sin(hd + a) * d, p.y + 1.14, p.z - Math.cos(hd + a) * d); camera.lookAt(p.x, p.y + 0.93, p.z);
     if (camera.fov !== 38) { camera.fov = 38; }
     const ox = portrait ? 0 : -r.w / 2, oy = portrait ? r.h / 2 : 0, key = W + 'x' + H + ox + oy;
     if (key !== this._vo) { this._vo = key; camera.setViewOffset(W, H, ox, oy, W, H); camera.updateProjectionMatrix(); }

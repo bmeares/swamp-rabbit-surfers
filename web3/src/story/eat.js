@@ -59,6 +59,7 @@ export class Eat {
     this.meals++; S.st.meals = (S.st.meals | 0) + 1; (S.st.eaten ||= {})[rid] = (S.st.eaten[rid] | 0) + 1;
     S.commit(`${it.item}! ${it.buff.stat} buff for 3 minutes.`);
     S.quests.event('eat_at', rid); S.minigames.notifyPurchase(rid, it.item);
+    const ev = typeof window !== 'undefined' && window.__srs && window.__srs.events; if (ev && ev.step) ev.step('eat_at', rid);   // festival activities (events/index.js step): Tent tasting crawl, Market breakfast, ...
     emit('srs:eat', { rid, item: it.item, price: it.price });
     this.close(); return true;
   }

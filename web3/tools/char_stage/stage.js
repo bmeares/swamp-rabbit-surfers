@@ -29,9 +29,16 @@ function pose(r, kind) {
   const u = r.userData; r.rotation.set(0, 0, 0); r.scale.setScalar(0.93); u.torso.rotation.set(0, 0, 0); u.head.rotation.set(0, 0, 0); for (const k of ['legL', 'legR', 'armL', 'armR']) u[k].rotation.set(0, 0, 0);
   u.hips.position.y = 0.845;
   if (kind === 'walk') { u.legL.rotation.x = 0.45; u.legR.rotation.x = -0.4; u.armL.rotation.x = -0.4; u.armR.rotation.x = 0.4; }
+  if (kind === 'skate') { u.hips.position.y = 0.78; u.torso.rotation.x = -0.42; u.head.rotation.x = 0.3; u.legL.rotation.x = 0.5; u.legR.rotation.x = -0.2; u.armL.rotation.x = -0.4; u.armR.rotation.x = 0.4; u.legL.rotation.z = 0.06; u.legR.rotation.z = -0.06; }
+  if (kind === 'run') { u.hips.position.y = 0.845; u.torso.rotation.x = -0.2; u.legL.rotation.x = 0.95; u.legR.rotation.x = -0.9; u.armL.rotation.x = -0.75 + 0.6; u.armR.rotation.x = 0.75 + 0.6; }
   if (kind === 'sit') { u.hips.position.y = 0.62; u.legL.rotation.x = u.legR.rotation.x = 1.42; u.armL.rotation.x = u.armR.rotation.x = 0.75; }
 }
-const render2 = (fn) => { fn(); fn(); };
+let loopFn = null; const render2 = (fn) => { fn(); fn(); loopFn = fn; };
+let frames = 0;
+const grab = () => { const gl = renderer.getContext(), w = renderer.domElement.width, h = renderer.domElement.height, buf = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+  const c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const g2 = c2.getContext('2d'), img = g2.createImageData(w, h);
+  for (let y = 0; y < h; y++) img.data.set(buf.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); g2.putImageData(img, 0, 0); return c2.toDataURL('image/png'); };
+const tick = () => { if (loopFn) { loopFn(); window.__fr = ++frames; if (frames === 3) { const gl = renderer.getContext(), p = new Uint8Array(4); gl.readPixels(10, 10, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); window.__px2 = [...p]; window.__png = grab(); } } requestAnimationFrame(tick); }; requestAnimationFrame(tick);
 const look = (o) => normalize({ ...DEFAULT_LOOK, ...o });
 const angles = (q.get('angle') || 'q').split(',');
 
@@ -44,7 +51,7 @@ if (sheet === 'outfits') {   // every outfit, alternating builds, at the chosen 
 } else if (sheet === 'one') {   // one look, several angles, big
   const rider = makeRider(); scene.add(rider); const l = look({ outfit: q.get('outfit') || 'casual', build: q.get('build') || 'male', hair: q.get('hair') || 'crop', face: q.get('face') || 'oval', skin_tone: +(q.get('skin') || 3), hair_colour: +(q.get('hc') || 1), helmet_colour: +(q.get('helm') || 0) });
   const zoom = +(q.get('zoom') || 1), n = angles.length;
-  render2(() => angles.forEach((a, i) => { pose(rider, q.get('pose') || 'stand'); applyLook(rider, l, { helmet: q.get('helmet') === '1' }); frame(cell(i, n, n, 1), new THREE.Vector3(0, zoom > 1.5 ? 1.35 : 0.86, 0), 3.9 / zoom, ANG[a], 0.04, 30); }));
+  render2(() => angles.forEach((a, i) => { pose(rider, q.get('pose') || 'stand'); applyLook(rider, l, { helmet: q.get('helmet') === '1' }); frame(cell(i, n, n, 1), new THREE.Vector3(0, +(q.get('cy') || (zoom > 1.5 ? 1.35 : 0.86)), 0), 3.9 / zoom, ANG[a], 0.04, 30); }));
 } else if (sheet === 'faces') {   // close-ups: each face preset x build x skin
   const rider = makeRider(); scene.add(rider); const list = [];
   for (const b of ['male', 'female']) for (const f of FACES[b]) for (const s of [1, 5]) list.push([b, f[0], s]);
@@ -65,8 +72,8 @@ if (sheet === 'outfits') {   // every outfit, alternating builds, at the chosen 
     frame(cell(i, 4, 4, 1), new THREE.Vector3(0, 0.9, 0), 5.2, ANG[a], 0.05);
   }));
 } else if (sheet === 'poses') {
-  const rider = makeRider(); scene.add(rider); const list = ['stand', 'walk', 'sit'];
-  render2(() => list.forEach((k, i) => { pose(rider, k); applyLook(rider, look({ outfit: 'flannel', hair: 'curls', face: 'beard' }), {}); frame(cell(i, 3, 3, 1), new THREE.Vector3(0, 0.85, 0), 4.6, ANG[angles[0]], 0.06); }));
+  const rider = makeRider(); scene.add(rider); const list = ['stand', 'walk', 'run', 'sit', 'skate'], oo = (q.get('outfit') || 'flannel');
+  render2(() => list.forEach((k, i) => { pose(rider, k); applyLook(rider, look({ outfit: oo, hair: q.get('hair') || 'curls', face: q.get('face') || 'beard', build: q.get('build') || 'male' }), {}); frame(cell(i, 5, 5, 1), new THREE.Vector3(0, 0.85, 0), 4.6, ANG[angles[0]], 0.06); }));
 } else if (sheet === 'pone') {   // pedestrians: each shape at the given angle(s), close
   const R = new PeopleRender(scene, 60, 60), flags = +(q.get('flags') || 0), pose0 = +(q.get('pose') || 0), an = angles[0];
   const draw = () => { U.uTime.value = 1.3; R.begin(); SHAPES.forEach((_, i) => { R.set(i, true, false).add((i - 2.5) * 1.1, 0, 0, Math.PI + (ANG[an] || 0) * Math.PI / 180 * 0 , SHAPE_HS[i], shirtColor(i * 5 + 2), 0.13 + i * 0.17, 1.4, pose0, 1, i % 8, (i * 3) % 8, i % 6, flags); }); R.end(); };
@@ -84,4 +91,6 @@ if (sheet === 'outfits') {   // every outfit, alternating builds, at the chosen 
   };
   render2(() => { draw(1.3); frame(cell(0, 1, 1, 1), new THREE.Vector3(0, 1.0, 1.0), near ? 10 : 15, +(q.get('a') || 12), 0.12, 30); });
 }
+{ const gl = renderer.getContext(); const px = new Uint8Array(4), pts = []; for (const [x, y] of [[10, 10], [300, 200], [W / 2, H / 2], [200, 500]]) { gl.readPixels(x | 0, y | 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); pts.push([...px]); }
+  window.__dbg = { px: pts, err: gl.getError(), lost: gl.isContextLost(), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, gpu: (gl.getExtension('WEBGL_debug_renderer_info') ? gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) : '?') }; }
 window.__ready = true;

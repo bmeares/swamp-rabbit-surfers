@@ -7,6 +7,7 @@ import { buildRig } from './modes/vehicles.js';
 import { Obstacles } from './modes/obstacles.js';
 import { ModeUI } from './modes/ui.js';
 
+const hypot2 = Math.hypot;
 export const MODES = MODE_IDS.filter(m => m !== 'plane');
 export { MODE_IDS };
 const RAD = Math.PI / 180;
@@ -51,7 +52,7 @@ export class Player {
   setAllowed(list) { this.allowed = new Set(list); }
 
   loadRig(mode) {
-    if (mode === 'plane' && !this.rigs.plane && !this.freePlay) return Promise.resolve();
+    if (mode === 'plane' && !this.rigs.plane && !this.freePlay && !this.allowed.has('plane')) return Promise.resolve();
     if (!this.rigs[mode]) {
       const rig = this.rigs[mode] = buildRig(mode);
       rig.root.visible = this.sim.mode === mode; this.group.add(rig.root);
@@ -76,12 +77,12 @@ export class Player {
   cycleMode() { const p = this.pool(); if (p.length) this.selectVehicle(p[(p.indexOf(this.mode) + 1) % p.length]); }
   pool() { return MODES.filter(m => this.freePlay || this.allowed.has(m)); }
   canSelect() { return !this.parked && this.sim.mode !== 'plane' && !this.blocked(); }
-  choices() { return MODE_IDS.map(id => ({ id, available: id === 'plane' ? this.freePlay : (this.freePlay || this.allowed.has(id)), current: id === this.mode })); }
+  choices() { return MODE_IDS.map(id => ({ id, available: this.freePlay || this.allowed.has(id), current: id === this.mode })); }
   pickVehicle(id) { const ok = this.selectVehicle(id); this.armed = false; this.ui.close(); return ok; }
   selectVehicle(id) {
     if (!this.canSelect() || !SPEC[id]) return false;
-    if (id === 'plane') { if (!this.freePlay) { this.ui.toast('The plane is locked. Turn on free play (?free=1).'); return false; } return this.spawnPlane(); }
-    if (!this.freePlay && !this.allowed.has(id)) return false;
+    if (id === 'plane') { if (!this.freePlay && !this.allowed.has('plane')) { if (this.onLocked) this.onLocked('plane'); else this.ui.toast('The plane is locked. Turn on free play (?free=1).'); return false; } return this.spawnPlane(); }
+    if (!this.freePlay && !this.allowed.has(id)) { if (this.onLocked) this.onLocked(id); return false; }   // onLocked: story shops say where to get it
     this.setMode(id); return true;
   }
   // ---- plane: a clear takeoff run near the rider (player.gd plane_requested / main._spawn_free_plane) ----
@@ -96,6 +97,14 @@ export class Player {
   }
   spawnPlane() {
     const s = this.sim, ax = s.x, az = s.z; let best = null;
+    const ap = this.areas && this.areas.planeSpawn(ax, az);   // areas/airport.js: the real KGMU runway (or the apron stand when the rider is at the airport)
+    if (ap) {
+      if (this.onTeleport && hypot2(ap.x - ax, ap.z - az) > 250) this.onTeleport(ap.x, ap.z, ap.heading);
+      this.loadRig('plane'); s.x = ap.x; s.z = ap.z; s.y = this.world.groundAt(ap.x, ap.z, 1e3); s.heading = ap.heading; s.speed = 0; s.vy = 0; s.onFloor = true;
+      this.setMode('plane'); this.planeSpawn = [s.x, s.y, s.z, s.heading];
+      this.ui.toast(ap.where === 'runway' ? 'KGMU runway. Throttle W, then pull back (Down arrow) at 25 m/s. Land under 3 m/s, gear down (G).' : 'KGMU apron. Follow the yellow taxi lines to the runway, then throttle up.', 7);
+      this.syncPos(); return true;
+    }
     const hs = [s.heading, s.heading + Math.PI / 2, s.heading - Math.PI / 2, s.heading + Math.PI];
     for (let i = 0; i < 90 && !best; i++) {
       const r = i === 0 ? 0 : Math.sqrt(i) * 30, a = i * 2.39996, x = ax + Math.cos(a) * r, z = az + Math.sin(a) * r;

@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RING_R } from './quests.js';
 
 const labelTex = new Map();
-function labelSprite(text, tone) {
+export function labelSprite(text, tone) {
   let t = labelTex.get(text + tone);
   if (!t) {
     const c = document.createElement('canvas'); c.width = 512; c.height = 72; const g = c.getContext('2d');
@@ -18,7 +18,7 @@ function labelSprite(text, tone) {
   }
   return t;
 }
-function makeSprite() {
+export function makeSprite() {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false, opacity: 0 }));
   s.scale.set(6.4, 0.9, 1); s.renderOrder = 20; s.visible = false; s.frustumCulled = false; return s;
 }

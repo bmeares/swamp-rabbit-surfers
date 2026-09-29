@@ -13,6 +13,7 @@ import { Lore } from './lore.js';
 import { Minigames } from './minigames.js';
 import { Markers } from './markers.js';
 import { Journal } from '../ui/journal.js';
+import { Shops } from '../shops/index.js';
 import { toast, emit, norm, inRings, dist2 } from './util.js';
 
 export const TALK_R = 3.0, PARK_BUCKS = { pocket: 150, neighborhood: 100, community: 60, regional: 40 }, STATUE_BUCKS = 100, STATUE_R = 3.0;
@@ -26,14 +27,17 @@ export class Story {
     this.target = null; this._pt = -9;
   }
   async load() {
-    if (!this.enabled) return; const D = await StoryData.load(this.BASE); this.init(D);
+    if (!this.enabled) return; const D = await StoryData.load(this.BASE);
+    let sh = null; try { const r = await fetch(this.BASE + 'shops/shops.json'); if (r.ok) sh = await r.json(); } catch (e) { console.warn('shops', e); }
+    this.init(D, sh);
   }
-  init(D) {
+  init(D, shopData = null) {
     this.data = D; this.ensure();
     this.quests = new Quests(this); this.lore = new Lore(this); this.minigames = new Minigames(this);
     const dom = typeof document !== 'undefined';
     if (dom) { this.dialogue = new Dialogue(this); this.eat = new Eat(this); this.journal = new Journal(this); this.markers = new Markers(this); this.installUI(); }
     else { this.eat = new Eat(this); }
+    this.shops = shopData ? new Shops(this, shopData) : null;   // shops/: Cafe shop, BCycle, museum visits, vendors, deliveries, unlock gating, storefront signs
     for (const id of this.quests.active()) this.quests.begin(id);
     this.quests.track = this.quests.active()[0] || null;
     if (dom) {
@@ -46,7 +50,7 @@ export class Story {
   }
   // a new game / a Continue: transient state (rings, buffs, open cards) follows the save that was just loaded
   reset() {
-    const Q = this.quests; Q.rings.length = 0; Q.track = null; Q.lastPos = null; this.eat.buff = null; this.lore.next = {}; this.lore.hideT = 0; this.lore.el && this.lore.el.classList.remove('show');
+    const Q = this.quests; Q.rings.length = 0; Q.track = null; Q.lastPos = null; this.shops && this.shops.reset(); this.eat.buff = null; this.lore.next = {}; this.lore.hideT = 0; this.lore.el && this.lore.el.classList.remove('show');
     this.minigames.fly.reset(); this.minigames.dwell = {}; this.seenNb.clear(); this.ensure(); this.dialogue && this.dialogue.close(); this.eat.close();
     for (const id of Q.active()) Q.begin(id); Q.track = Q.active()[0] || null; this.markers && this.markers.ringsDirty(); this.computeGoals(); this.computeMarks(); this.journal && this.journal.tracker.update();
   }
@@ -83,6 +87,7 @@ export class Story {
       const g = Q.goals(id); if (!g.length) continue;
       if (Q.step(id).type === 'fly_through') { let b = g[0], bd = 1e18; for (const r of g) { const d = dist2(r.x, r.z, this.player.pos.x, this.player.pos.z); if (d < bd) { bd = d; b = r; } } out.push({ ...b, label: `Ring ${(Q.st.quests[id].n | 0) + 1}` }); } else out.push(...g);
     }
+    if (this.shops) out.push(...this.shops.goals());
     this._goals = out; return out;
   }
   goals() { return this._goals; }
@@ -120,6 +125,7 @@ export class Story {
     const px = p.pos.x, pz = p.pos.z; let t = null;
     const npcs = this.crowd && this.crowd.npcNear ? this.crowd.npcNear(px, pz, TALK_R) : [];
     if (npcs.length) { const n = npcs[0]; t = { kind: 'npc', id: n.id, text: 'Talk to ' + n.name }; }
+    if (!t && this.shops) t = this.shops.scan(p);
     if (!t) { const r = this.eat.nearest(px, pz); if (r) t = { kind: 'eat', id: r.id, text: 'Eat at ' + r.name }; }
     if (!t) { const found = this.save.data.progress.found; for (const s of this.data.statues) if (dist2(px, pz, s.x, s.z) < STATUE_R && !found.includes('photo:' + s.id)) { t = { kind: 'statue', s, text: `Photograph ${s.name}  (+${STATUE_BUCKS})` }; break; } }
     if (!t) { const c = this.lore.pending(px, pz); if (c) t = { kind: 'lore', c, text: this.lore.prompt(c) }; }
@@ -129,6 +135,7 @@ export class Story {
     switch (t.kind) {
       case 'npc': this.dialogue.open(t.id); break;
       case 'eat': this.eat.open(t.id); break;
+      case 'shop': this.shops.act(t); break;
       case 'lore': this.lore.read(); break;
       case 'statue': { const f = this.save.data.progress.found; f.push('photo:' + t.s.id); this.save.addBucks(STATUE_BUCKS); this.commit(); const n = f.filter(k => k.startsWith('photo:')).length; toast(`Photo! +${STATUE_BUCKS} Rabbit Bucks (${n}/${this.data.statues.length} statues)`); break; }
     }
@@ -160,7 +167,7 @@ export class Story {
     const hang = ix.seats && ix.seats.kind === 'hammock'; if (hang && !this.hammockWas) this.quests.event('hang_hammock', null); this.hammockWas = !!hang;
     if ((this.zoneT -= dt) <= 0) { this.zoneT = 1; this.zones(p); }
     if (this.markers) this.markers.update(dt, p.pos.x, p.pos.z, p.pos.y);
-    this.lore.update(dt, p.pos.x, p.pos.z);
+    this.lore.update(dt, p.pos.x, p.pos.z); if (this.shops) this.shops.update(dt, p);
     if ((this.uiT -= dt) <= 0) { this.uiT = 0.25; this.computeGoals(); this.computeMarks(); this.journal && this.journal.tracker.update(); }
     if (!blocked) {
       const t = this.scan(p); this.target = t;
@@ -172,6 +179,8 @@ export class Story {
     } else this.target = null;
     this.stat.ms += performance.now() - t0; this.stat.frames++;
   }
+  // main.js, right after player.obst.begin(): collision boxes of the permanent food trucks
+  obstacles(obst, px, pz) { if (this.shops) this.shops.obstacles(obst, px, pz); }
   // debug / tests
   status() { return { ready: this.ready, prompt: this.prompt, active: this.quests.active(), done: this.st.done, goals: this._goals.length, dialogue: this.dialogue && this.dialogue.isOpen, menu: this.eat.isOpen, lore: this.lore.percent() }; }
 }

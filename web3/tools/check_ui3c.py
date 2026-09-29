@@ -93,7 +93,7 @@ with sync_playwright() as p:
     pg.evaluate("document.querySelectorAll('.wr-row')[1].querySelectorAll('.wr-dot')[1].click()"); pg.wait_for_timeout(600)
     lk = pg.evaluate('__ui.wardrobe.draft'); ok('wardrobe edits the draft', lk['build'] == 'female' and lk['hair'] == 'curls' and lk['outfit'] == 'cycling' and lk['skin_tone'] == 1, lk)
     ok('the rider wears it (rig has the look)', pg.evaluate("(()=>{const r=__srs.player.rigs.walk.rider;return !!r.userData._look&&r.userData._look.includes('female')&&r.userData._extras.length>4})()"))
-    ok('turntable camera sees the rider\'s face (eyes nearer than the head centre)', pg.evaluate("(()=>{const r=__srs.player.rigs.walk.rider,hd=r.userData.head,eye=hd.children.find(c=>c.geometry&&c.geometry.parameters&&c.geometry.parameters.radius===0.014);const a=new (__srs.camera.position.constructor)(),b=a.clone();eye.getWorldPosition(a);hd.getWorldPosition(b);return __srs.camera.position.distanceTo(a)<__srs.camera.position.distanceTo(b)})()"))
+    ok('turntable camera sees the rider\'s face (the face looks toward the camera)', pg.evaluate("(()=>{const r=__srs.player.rigs.walk.rider,hd=r.userData.head,V=__srs.camera.position.constructor,a=new V(),f=new V(0,0,-1).transformDirection(hd.matrixWorld);hd.getWorldPosition(a);return __srs.camera.position.clone().sub(a).dot(f)>0})()"))
     shot(pg, 'desktop_wardrobe')
     pg.click('.wr-done'); pg.wait_for_timeout(600)
     ok('Done saves the appearance', pg.evaluate("__save.data.appearance.build")=='female' and pg.evaluate("JSON.parse(localStorage.getItem('srs.look.v1')).outfit")=='cycling')
