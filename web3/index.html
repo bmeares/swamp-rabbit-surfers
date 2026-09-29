@@ -1,31 +1,21 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#120b08">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>Swamp Rabbit Surfers (web / three.js)</title>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#87a6c4;font:13px/1.35 system-ui,sans-serif;color:#fff;touch-action:none;user-select:none}
+  /* base page; the game UI theme (fonts, HUD, menus, touch controls) lives in src/ui/ui.css */
+  html,body{margin:0;height:100%;overflow:hidden;background:#87a6c4;font:13px/1.35 system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
   canvas{display:block;width:100vw;height:100vh}
-  #hud{position:fixed;left:8px;top:8px;background:#0007;padding:4px 8px;border-radius:4px;font-family:ui-monospace,monospace;white-space:pre;pointer-events:none}
-  #hint{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);background:#0006;padding:5px 12px;border-radius:14px;pointer-events:none;text-align:center;transition:opacity 1s}
-  #mode{position:fixed;right:10px;top:8px;background:#0008;padding:5px 12px;border-radius:14px;pointer-events:none;font-weight:600}
-  #load{position:fixed;inset:0;background:linear-gradient(#5b86b0,#b6d3e6);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px;transition:opacity .6s;z-index:5}
-  #load h1{margin:0 0 6px;font-size:30px;letter-spacing:.5px}
-  #bar{width:260px;height:6px;background:#fff4;border-radius:3px;margin-top:14px}
-  #bar>i{display:block;height:100%;width:0;background:#fff;border-radius:3px}
+  #hud{position:fixed;left:8px;top:8px;padding:4px 8px;font-family:ui-monospace,monospace;white-space:pre;pointer-events:none}
   #benchout{position:fixed;left:8px;top:8px;right:8px;max-height:90vh;overflow:auto;background:#000c;padding:10px;font:12px ui-monospace,monospace;white-space:pre-wrap;display:none;z-index:9}
-  #touch{display:none}
-  #stick{position:fixed;left:22px;bottom:26px;width:130px;height:130px;border-radius:50%;background:#fff3;border:2px solid #fff6}
-  #knob{position:absolute;left:41px;top:41px;width:48px;height:48px;border-radius:50%;background:#fffa}
-  .tb{position:fixed;right:20px;width:64px;height:64px;border-radius:50%;background:#0006;border:2px solid #fff7;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
-  #b-up{bottom:110px}#b-down{bottom:34px}#b-run{bottom:34px;right:98px}#b-mode{bottom:110px;right:98px}
 </style></head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud"></div><div id="mode"></div>
-<div id="hint">WASD move &middot; drag mouse / Q,E look &middot; Space jump / climb &middot; Ctrl descend &middot; Shift sprint &middot; Tab walk/bike/skates/jetpack &middot; N time of day &middot; F3 stats</div>
-<div id="load"><h1>Swamp Rabbit Surfers</h1><div id="lmsg">Loading Greenville...</div><div id="bar"><i></i></div></div>
+<!-- game UI (HUD, touch controls, title, pause, map) is built by src/ui/ui.js into #ui; #hud is the F3 debug stats, #mode a hidden legacy label -->
+<div id="hud" style="display:none"></div><div id="mode"></div>
+<div id="load"><h1>Swamp Rabbit<br>Surfers</h1><span class="tag caps">Greenville, South Carolina</span><div id="lmsg">Loading Greenville...</div><div id="bar"><i></i></div><div class="fact"></div></div>
 <div id="benchout"></div>
-<div id="touch"><div id="stick"><div id="knob"></div></div>
-<div class="tb" id="b-up">UP</div><div class="tb" id="b-down">DOWN</div><div class="tb" id="b-run">RUN</div><div class="tb" id="b-mode">MODE</div></div>
 <script type="module" src="/src/main.js"></script>
 </body></html>

@@ -10,13 +10,17 @@ import { setupTrees, setupProps, TREE_HEIGHTS } from './content.js';
 import { Landmarks } from './landmarks.js';
 import { setBase } from './models.js';
 import { Input } from './input.js';
+import { FollowCam } from './modes/camera.js';
 import { Bench } from './bench.js';
+import { Interact } from './interact/index.js';   // swim / glide / sit / hammock / spots / loop (interact/index.js)
+import { createUI } from './ui/ui.js';   // title / pause / settings / HUD / touch controls / save (ui/ui.js)
 
 const q = new URLSearchParams(location.search);
 const BASE = new URL(import.meta.env.BASE_URL, location.href).href;
 const benchMode = q.has('bench');
 const $ = id => document.getElementById(id);
 const t00 = performance.now();
+const ui = createUI({ q, benchMode, BASE });
 
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: q.get('aa') !== '0', powerPreference: 'high-performance', preserveDrawingBuffer: q.has('shot') });
@@ -63,15 +67,21 @@ const input = new Input(canvas);
 const route = meta.route;
 let sx = meta.start[0], sz = meta.start[1], sh = Math.atan2(route[1][0] - sx, -(route[1][1] - sz));
 if (q.has('at')) { const a = q.get('at').split(',').map(Number); sx = a[0]; sz = a[1]; if (a.length > 2) sh = a[2] * Math.PI / 180; }
-let camYaw = sh, camPitch = q.has('pitch') ? +q.get('pitch') * Math.PI / 180 : 0.3, armLen = 7, tgt = new THREE.Vector3();
-const camOff = (parseFloat(q.get('camoff') || '0')) * Math.PI / 180, armFix = q.has('arm') ? parseFloat(q.get('arm')) : 0;
+const fcam = new FollowCam();   // modes/camera.js: player.gd _follow_cam (per-mode distance, pitch 12 deg, FOV 65, spring arm)
+if (q.has('pitch')) fcam.pitch = +q.get('pitch') * Math.PI / 180;
+if (q.has('camoff')) fcam.yaw = +q.get('camoff') * Math.PI / 180;
+camera.fov = fcam.fov; camera.updateProjectionMatrix();
+const camEnv = { ground: (x, z) => hf.at(x, z), blocked: (x, y, z) => world.inside(x, z, y) };
 let hour = parseFloat(q.get('hour') || (benchMode ? '12' : '10'));
 const fixedHour = benchMode || q.has('hour');
+const ix = new Interact({ scene, camera, renderer, world, hf, field, meta, player, input, canvas, save: ui.save, enabled: !benchMode && !q.has('nointeract'), getHour: () => hour, playing: () => ui.playing });
+world.onTile = (t, added) => { crowd.onTile(t, added); ix.onTile(t, added); };
 world.update(sx, sz, 0);
 player.place(sx, sz, sh);
-if (q.has('mode')) player.setMode(q.get('mode')); else player.setMode(benchMode ? 'bike' : 'bike');
+if (q.has('mode')) player.setMode(q.get('mode')); else player.setMode(benchMode ? 'ebike' : 'bike');   // bench route speed 24.3 m/s = ebike sprint
+crowd.obst = player.obst;
 if (q.has('alt')) { player.pos.y += +q.get('alt'); player.altTarget = player.pos.y; }
-tgt.copy(player.pos);
+fcam.snap();
 const bench = benchMode ? new Bench(route, parseFloat(q.get('secs') || '120')) : null;
 let benchResult = null;
 
@@ -94,67 +104,63 @@ function nearReady() {
   return true;
 }
 
+ui.attach({ player, world, hf, meta, camera, renderer, scene, input, canvas,
+  getHour: () => hour, setHour: (h) => { hour = h; },
+  camYaw: () => Math.atan2(fcam.pivot[0] - fcam.pos[0], -(fcam.pivot[2] - fcam.pos[2])), fov: () => fcam.fov,
+  // move the rider (Continue / title): streams the ring first when far, the loading veil covers it (returns true when it must wait)
+  teleport(x, z, hd) {
+    const far = Math.hypot(x - player.pos.x, z - player.pos.z) > 250;
+    sx = x; sz = z; if (hd != null) sh = hd;
+    world.update(x, z, 12); player.place(x, z, sh); fcam.snap(); fcam.heading = sh;
+    if (far && !nearReady()) ready = false;
+    return !ready;
+  } });
+
 function frame(now) {
   requestAnimationFrame(frame);
   const t0 = performance.now();
   const rawDt = (now - last) / 1000; last = now;
-  const dt = Math.min(rawDt, 0.1);
+  const dt = ui.paused ? 0 : Math.min(rawDt, 0.1);   // pause / map: the world stands still
   time += dt;
   world.update(player.pos.x, player.pos.z, ready ? 2.5 : 12);
   if (!ready) {
     setLoad(0.3 + 0.7 * Math.min(1, world.tiles.size / 9), 'Streaming tiles ' + world.tiles.size + '...');
-    if (nearReady()) { ready = true; player.place(sx, sz, sh); tgt.copy(player.pos); camYaw = sh; $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700); window.__loadMs = performance.now() - t00; setTimeout(() => { crowd.loadModels().catch(e => console.warn('crowd', e)); for (const m of ['walk', 'skates', 'jetpack']) player.loadRig(m); }, 400); }
+    if (nearReady()) { ready = true; player.place(sx, sz, sh); fcam.snap(); fcam.heading = sh; ui.onReady(); if (!window.__loadMs) window.__loadMs = performance.now() - t00; if (!window.__kicked) window.__kicked = setTimeout(() => { crowd.loadModels().catch(e => console.warn('crowd', e)); for (const m of ['walk', 'skates', 'jetpack']) player.loadRig(m); }, 400); }
   }
   const inp = input.poll();
+  let ixr = ix.neutral();
+  if (!ui.playing) { input.edges.clear(); ui.mute(inp); }   // menus / title own the keyboard and touch
   if (ready) {
-    if (input.edge('Tab')) player.cycleMode();
     if (input.edge('KeyN')) hour = (hour + 1) % 24;
-    if (input.edge('Digit1')) player.setMode('walk'); if (input.edge('Digit2')) player.setMode('bike');
-    if (input.edge('Digit3')) player.setMode('skates'); if (input.edge('Digit4')) player.setMode('jetpack');
   }
-  // camera look
-  camYaw += inp.lookX * 0.0055 + inp.orbit * 1.8 * dt; camPitch = THREE.MathUtils.clamp(camPitch + inp.lookY * 0.004, -0.15, 1.25);
-  const freeLook = performance.now() - inp.lastLook < 1800 || inp.orbit;
-  const steered = player.mode === 'bike' || player.mode === 'skates';
+  // camera: look input + the game's follow camera
+  const look = [inp.lookX * 0.0055, inp.lookY * 0.004];
   if (bench && bench.state === 'run') {
     const p = bench.at(bench.d);
     const y = world.groundAt(p.x, p.z, 1e3);
     player.setPose(p.x, y, p.z, p.heading, bench.speed, dt);
-    let dy = p.heading - camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
-    camYaw += dy * (1 - Math.exp(-3 * dt));
-  } else if (ready && !(bench && bench.state !== 'wait' && bench.state !== 'done' && false)) {
-    if (!(bench && bench.state === 'warm')) player.update(dt, inp, camYaw, time);
-    if (!freeLook && (steered) && player.speed > 1) {
-      let dy = player.heading - camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
-      camYaw += dy * (1 - Math.exp(-2.2 * dt));
-    }
+  } else if (ready && ui.playing) {
+    ixr = ix.update(dt, inp, { yaw: Math.atan2(fcam.pivot[0] - fcam.pos[0], -(fcam.pivot[2] - fcam.pos[2])) });
+    if (!(bench && bench.state === 'warm') && !ixr.drive) player.update(dt, inp);
   }
-  // spring-arm follow camera
-  const eye = player.mode === 'jetpack' ? 1.3 : 1.55;
-  tgt.x += (player.pos.x - tgt.x) * (1 - Math.exp(-14 * dt)); tgt.z += (player.pos.z - tgt.z) * (1 - Math.exp(-14 * dt));
-  tgt.y += (player.pos.y + eye - tgt.y) * (1 - Math.exp(-9 * dt));
-  const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
-  dirv.set(-Math.sin(camYaw + camOff) * cp, sp, Math.cos(camYaw + camOff) * cp);
-  const maxArm = { walk: 5.5, bike: 7, skates: 6.5, jetpack: 9 }[player.mode] + player.speed * 0.06;
-  let allowed = maxArm;
-  for (let i = 1; i <= 10; i++) {
-    const f = i / 10 * maxArm, x = tgt.x + dirv.x * f, y = tgt.y + dirv.y * f, z = tgt.z + dirv.z * f;
-    if (hf.at(x, z) + 0.45 > y || world.inside(x, z, y)) { allowed = Math.max(1.6, (i - 1) / 10 * maxArm); break; }
-  }
-  armLen = armFix || (allowed < armLen ? allowed : armLen + (allowed - armLen) * (1 - Math.exp(-3 * dt)));
-  camera.position.set(tgt.x + dirv.x * armLen, tgt.y + dirv.y * armLen, tgt.z + dirv.z * armLen);
-  camera.lookAt(tgt.x, tgt.y + 0.25, tgt.z);
+  if (!ui.paused && ui.state !== 'title') fcam.update(dt, player.sim, look, camEnv, player.mode === 'plane' ? 0 : inp.orbit);
+  camera.position.set(fcam.pos[0], fcam.pos[1], fcam.pos[2]);
+  camera.lookAt(fcam.pivot[0], fcam.pivot[1], fcam.pivot[2]);
+  ix.postCamera(camera, dt, fcam);   // sit-and-watch camera, glider chase distance
+  if (ui.state === 'title') ui.titleCam(camera, time); else if (ui.titleFov) ui.leaveTitleCam(camera);   // the menu vista drifts over the falls
   // time of day + sky
-  if (!fixedHour) hour = (hour + dt / 60) % 24;   // a day lasts 24 minutes
+  if (!fixedHour && !ui.clockFrozen) hour = (hour + dt / 60 * ixr.rate) % 24;   // a day lasts 24 minutes (interact/: 0 while the sit-and-watch clock runs)
+  if (ixr.dHour) hour = (hour + ixr.dHour + 24) % 24;   // hammock hour, sit-and-watch 60x
   const cx = Math.round(player.pos.x / 4) * 4, cz = Math.round(player.pos.z / 4) * 4;
   sky.update(hour, new THREE.Vector3(cx, player.pos.y, cz));
   sky.mesh.position.copy(camera.position);
   U.uTime.value = time;
   landmarks.update(player.pos.x, player.pos.z);
-  if (ready) crowd.update(dt, player.pos.x, player.pos.z, time);
+  if (ready) { player.obst.begin(); crowd.update(dt, player.pos.x, player.pos.z, time); }
   const jsMs = performance.now() - t0;
   renderer.render(scene, camera);
   const cpu = performance.now() - t0;
+  ui.frame(rawDt, dt);
   // hud
   acc += rawDt; nfr++;
   if (acc > 0.5) {
@@ -184,5 +190,5 @@ function frame(now) {
 function gpuName() {
   try { const gl = renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; } catch { return 'unknown'; }
 }
-window.__srs = { landmarks, field, renderer, scene, camera, world, player, crowd, sky, get ready() { return ready; }, setCam(y, p) { camYaw = y; camPitch = p; }, setHour(h) { hour = h; } };
+window.__srs = { interact: ix, ui, landmarks, field, renderer, scene, camera, world, player, crowd, sky, get ready() { return ready; }, setCam(y, p) { fcam.yaw = y - player.heading; fcam.heading = y; fcam.pitch = p; }, fcam, setHour(h) { hour = h; } };
 requestAnimationFrame(frame);

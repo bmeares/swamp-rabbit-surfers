@@ -1,17 +1,24 @@
-// Keyboard / mouse / touch input -> {mx,my (right,fwd), up, down, sprint, jump edge, tab edge, look dx,dy}
+// Keyboard / mouse / touch input. poll() -> {mx,my (right,fwd), thr (W/S only), pitch (plane), yaw (Q/E), up/jump, jumpPressed, down/jetDown, sprint,
+//  gearPressed, bellPressed, tabDown, edges (codes pressed this frame), orbit, lookX, lookY}. Tab is NOT an edge: the mode controller in
+//  player.js turns tap / hold / release into cycle vs picker (game/player/player.gd _mode_input).
+import { typing } from './ui/hotkeys.js';
+
 export class Input {
   constructor(canvas, hudEl) {
     this.keys = new Set(); this.edges = new Set();
     this.mx = 0; this.my = 0; this.lookX = 0; this.lookY = 0; this.lastLook = -99;
-    this.stick = { x: 0, y: 0 }; this.tbtn = { up: false, down: false, run: false };
+    this.stick = { x: 0, y: 0 }; this.tbtn = { up: false, down: false, run: false, mode: false };
+    this.tabKey = false; this.tabEv = []; this.tabState = false;
     this.touch = false;
     addEventListener('keydown', e => {
+      if (typing() && e.code !== 'Escape') return;          // hotkey gate while typing in a text field (ui/hotkeys.js)
       if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
+      if (e.code === 'Tab') { if (!e.repeat) this.tabEv.push(1); return; }
       if (!this.keys.has(e.code)) this.edges.add(e.code);
       this.keys.add(e.code);
     });
-    addEventListener('keyup', e => this.keys.delete(e.code));
-    addEventListener('blur', () => this.keys.clear());
+    addEventListener('keyup', e => { if (e.code === 'Tab') this.tabEv.push(0); this.keys.delete(e.code); });
+    addEventListener('blur', () => { this.keys.clear(); if (this.tabState) this.tabEv.push(0); });
     let drag = false;
     canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; drag = true; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener('pointerup', e => { drag = false; });
@@ -26,6 +33,7 @@ export class Input {
   setupTouch(canvas) {
     const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || /[?&]touch=1/.test(location.search);
     if (!isTouch) return;
+    if (!document.getElementById('b-up')) return;           // touch controls are built by ui/touch.js (same tbtn / stick / edges contract)
     this.touch = true;
     const ui = document.getElementById('touch'); ui.style.display = 'block';
     const stickEl = document.getElementById('stick'), knob = document.getElementById('knob');
@@ -45,19 +53,42 @@ export class Input {
     const bind = (id, on) => { const b = document.getElementById(id); b.addEventListener('pointerdown', e => { e.preventDefault(); on(true); }); b.addEventListener('pointerup', () => on(false)); b.addEventListener('pointercancel', () => on(false)); };
     bind('b-up', v => { this.tbtn.up = v; if (v) this.edges.add('Space'); });
     bind('b-down', v => this.tbtn.down = v);
-    bind('b-run', v => this.tbtn.run = v);
-    bind('b-mode', v => { if (v) this.edges.add('Tab'); });
+    bind('b-run', v => { this.tbtn.run = v; if (v) this.edges.add('TouchRun'); });
+    bind('b-mode', v => { this.tbtn.mode = v; if (v) this.edges.add('TouchMode'); });          // tap = next ride, hold = picker
   }
   edge(code) { const r = this.edges.has(code); this.edges.delete(code); return r; }
+  // relabel the touch buttons for the current ride (jetpack: one POWER button; plane: throttle up/down + gear)
+  setTouchLayout(mode) {
+    if (!this.touch) return;
+    const $ = (id) => document.getElementById(id), up = $('b-up'), dn = $('b-down'), run = $('b-run');
+    const L = { jetpack: ['POWER', null, 'RUN'], plane: ['THR +', 'THR -', 'GEAR'] }[mode] || ['JUMP', null, 'RUN'];
+    up.textContent = L[0]; dn.style.display = L[1] ? '' : 'none'; if (L[1]) dn.textContent = L[1]; run.textContent = L[2];
+    run.style.display = '';
+  }
   poll() {
-    const k = this.keys;
-    let x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
-    let y = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
-    x += this.stick.x; y += this.stick.y;
+    const k = this.keys, now = (c) => k.has(c) ? 1 : 0;
+    let x = now('KeyD') + now('ArrowRight') - now('KeyA') - now('ArrowLeft');
+    let y = now('KeyW') + now('ArrowUp') - now('KeyS') - now('ArrowDown');
+    const thrKeys = now('KeyW') - now('KeyS');
+    const pitchKeys = now('ArrowDown') - now('ArrowUp');          // Godot: Down = pitch up (pull back), Up = pitch down
+    const sx = this.stick.x, sy = this.stick.y;
+    x += sx; y += sy;
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-    const r = { mx: x, my: y, up: k.has('Space') || this.tbtn.up, down: k.has('ControlLeft') || k.has('ControlRight') || k.has('KeyC') || this.tbtn.down,
+    const clampv = (v) => v < -1 ? -1 : v > 1 ? 1 : v;
+    if (!!this.tbtn.mode !== !!this._tm) { this._tm = !!this.tbtn.mode; this.tabEv.push(this._tm ? 1 : 0); }   // touch MODE button (ui/touch.js sets tbtn.mode)
+    if (this.tabEv.length) this.tabState = this.tabEv.shift() === 1;   // one Tab transition per poll so a same-frame tap is still seen
+    const jump = k.has('Space') || this.tbtn.up;
+    // edges owned by the mode controller are consumed here (KeyN / F3 stay for main.js)
+    const edges = new Set();
+    for (const c of ['Space', 'KeyG', 'KeyB', 'TouchRun', 'TouchMode', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7']) if (this.edges.delete(c)) edges.add(c);
+    const jumpPressed = edges.has('Space');
+    const r = { mx: x, my: y, thr: clampv(thrKeys + (this.tbtn.up ? 1 : 0) - (this.tbtn.down ? 1 : 0)), pitch: clampv(pitchKeys - sy),
+      yaw: now('KeyQ') - now('KeyE'), up: jump, jump, jumpPressed,
+      down: k.has('ControlLeft') || k.has('ControlRight') || k.has('KeyC') || this.tbtn.down, jetDown: k.has('ControlLeft') || k.has('ControlRight') || k.has('KeyC'),
       sprint: k.has('ShiftLeft') || k.has('ShiftRight') || this.tbtn.run,
-      orbit: (k.has('KeyE') ? 1 : 0) - (k.has('KeyQ') ? 1 : 0), lookX: this.lookX, lookY: this.lookY, lastLook: this.lastLook };
+      gearPressed: edges.has('KeyG') || edges.has('TouchRun'), bellPressed: edges.has('KeyB'),
+      tabDown: this.tabState, edges, keyF: k.has('KeyF'), tapMode: edges.has('TouchMode'), layout: (m) => this.setTouchLayout(m),
+      orbit: now('KeyE') - now('KeyQ'), lookX: this.lookX, lookY: this.lookY, lastLook: this.lastLook, stickX: sx, stickY: sy };
     this.lookX = this.lookY = 0;
     return r;
   }

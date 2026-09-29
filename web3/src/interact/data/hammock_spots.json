@@ -1,0 +1,142 @@
+{
+"hammock_spots": [
+{
+"id": "falls_park_lawn",
+"name": "Falls Park Lawn",
+"x": -97.9,
+"z": 83.2,
+"rest_text": "The falls roar below the Liberty Bridge and the lawn is warm from the sun.",
+"inBounds": true
+},
+{
+"id": "unity_park_meadow",
+"name": "Unity Park Meadow",
+"x": -1158.7,
+"z": -671.2,
+"rest_text": "Kids shriek at the splash pad; the Reedy slides by under the Auro Bridge.",
+"inBounds": true
+},
+{
+"id": "unity_park_riverbank",
+"name": "Reedy Riverbank at Unity",
+"x": -994.1,
+"z": -804.4,
+"rest_text": "Sycamores lean over the water and a heron stands perfectly still.",
+"inBounds": true
+},
+{
+"id": "furman_lake_shore",
+"name": "Furman Lake Shore",
+"x": -3661.2,
+"z": -9047.8,
+"rest_text": "The bell tower's reflection wobbles on the lake while geese argue.",
+"inBounds": false
+},
+{
+"id": "furman_trail_rest",
+"name": "Furman Trail Rest Area",
+"x": -4054.2,
+"z": -8770.6,
+"rest_text": "Riders click past on the trail; somewhere a class bell rings.",
+"inBounds": false
+},
+{
+"id": "paris_mountain_lake_placid",
+"name": "Lake Placid Shore",
+"x": 2890.0,
+"z": -9202.8,
+"rest_text": "Old CCC stonework, pine shade, and the lake barely moving.",
+"inBounds": false
+},
+{
+"id": "paris_mountain_ridge",
+"name": "Paris Mountain Ridge",
+"x": 1016.8,
+"z": -10267.4,
+"rest_text": "Up here the city is a rumor and the wind smells like pine.",
+"inBounds": false
+},
+{
+"id": "cleveland_park_lawn",
+"name": "Cleveland Park Lawn",
+"x": 1475.2,
+"z": -172.1,
+"rest_text": "Dogs chase frisbees and the Reedy murmurs past the trail.",
+"inBounds": false
+},
+{
+"id": "paperclip_top",
+"name": "Top of the Paperclip",
+"x": 1621.5,
+"z": -604.8,
+"rest_text": "You earned this shade: the switchbacks drop away below you.",
+"inBounds": false
+},
+{
+"id": "trailblazer_park_grove",
+"name": "Trailblazer Park Grove",
+"x": -3824.4,
+"z": -12021.0,
+"rest_text": "Travelers Rest hums along Main Street just past the trees.",
+"inBounds": false
+},
+{
+"id": "cafe_trail_rest",
+"name": "Cafe Trailside Rest",
+"x": -1953.9,
+"z": -2723.7,
+"rest_text": "The smell of biscuits drifts over from the Cafe. Resistance is futile.",
+"inBounds": false
+},
+{
+"id": "hampton_station_rest",
+"name": "Hampton Station Rest Stop",
+"x": -1405.4,
+"z": -2224.4,
+"rest_text": "Old warehouse brick, a bike rack, and a breeze off the trail.",
+"inBounds": true
+}
+],
+"tips": [
+"Passing on the trail? Call out \"on your left\" before you go by.",
+"The Swamp Rabbit Trail follows the old Greenville & Northern railway, a line everyone called the Swamp Rabbit.",
+"The Prisma Health Swamp Rabbit Trail links Travelers Rest, Furman, downtown Greenville and Unity Park.",
+"The first section of the Swamp Rabbit Trail opened in 2009.",
+"The Liberty Bridge, opened in 2004, is a 355-foot curved suspension footbridge hung from cables on one side only.",
+"The Village of West Greenville, today's arts district, began as its own mill village before the city annexed it.",
+"The Camperdown Bridge hid the Reedy River falls until it came down; Falls Park opened around them in 2004.",
+"Greenville grew up around the Reedy River falls, whose water turned its first grist and cotton mills.",
+"The Reedy River is named for the river cane that once lined its banks.",
+"Greenville once called itself the Textile Center of the World.",
+"Mill villages like Poe, Monaghan and Judson were built so workers could live beside the mills.",
+"Shoeless Joe Jackson grew up in the Brandon Mill village and learned baseball on mill teams.",
+"The Shoeless Joe Jackson Museum is in his former home, moved to sit across from Fluor Field.",
+"Fluor Field's left-field wall is a Green Monster, modeled on Fenway Park's.",
+"Fluor Field opened in 2006 and is home of the Greenville Drive, a Boston Red Sox affiliate.",
+"The Greenville Drive's mascot is Reedy Rip'It.",
+"Physicist Charles Townes was born in Greenville, went to Furman, and shared the 1964 Nobel Prize for the maser and laser.",
+"The Poinsett Hotel on Main Street is named for Joel Roberts Poinsett, who brought the poinsettia to the U.S. from Mexico.",
+"In the 1970s Mayor Max Heller narrowed Main Street to two lanes and lined it with trees.",
+"Mice on Main: nine small bronze mice hide along Main Street, inspired by Goodnight Moon.",
+"Sterling High School was Greenville's high school for Black students; its building burned in 1967.",
+"Unity Park opened in 2022, joining the land of two formerly segregated parks, Meadowbrook and Mayberry.",
+"Honor Tower at Unity Park looks out over the Reedy, the meadows and the downtown skyline.",
+"Paris Mountain State Park's shelters and stonework were built by the Civilian Conservation Corps in the 1930s.",
+"Paris Mountain rises over 2,000 feet above sea level, just north of downtown.",
+"Lake Placid at Paris Mountain State Park has a swimming area and a trail loop around the shore.",
+"Furman's bell tower beside the lake is a replica of the 1854 tower on its old downtown campus.",
+"Furman University's teams are the Paladins.",
+"Sirrine Stadium was Furman's football home until Paladin Stadium opened in 1981.",
+"The Peace Center opened in 1990 on the banks of the Reedy.",
+"The Greenville County Museum of Art holds one of the largest public collections of Andrew Wyeth watercolors.",
+"The Greenville Zoo sits inside Cleveland Park, right beside the Swamp Rabbit Trail.",
+"Travelers Rest got its name as a stopping place for travelers heading into the mountains.",
+"Greenville Downtown Airport (GMU) is one of the busiest general aviation airports in South Carolina.",
+"Greenlink is Greenville's city bus, and the downtown trolley is free to ride.",
+"Greenville BCycle rents bikes from docking stations downtown and along the trail.",
+"The Saturday Market fills Main Street with local farmers and makers on Saturday mornings in season.",
+"Use wide tree straps, not rope, so your hammock doesn't damage the bark.",
+"Riding after dusk? Use a front and rear light on the trail.",
+"In 2025, volunteers donated a Cycling Without Age trishaw to the Prisma Health Roger C. Peace Adaptive Sports Center."
+]
+}

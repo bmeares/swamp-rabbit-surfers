@@ -10,7 +10,7 @@ export class Crowd {
     this.segs = new Map(); this.nodes = new Map(); this.agents = [];
     this.tmpM = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(1, 1, 1); this.p = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0);
     this.rng = 12345; this.ready = false;
-    this.cars = []; this.stats = { pedFar: 0, pedNear: 0, cars: 0 };
+    this.cars = []; this.obst = null; this.stats = { pedFar: 0, pedNear: 0, cars: 0 };
     this.time = 0;
   }
   rand() { this.rng = (this.rng * 1664525 + 1013904223) >>> 0; return this.rng / 4294967296; }
@@ -115,6 +115,7 @@ export class Crowd {
       const y = a[i + 1] + (a[i + 4] - a[i + 1]) * t;
       const ddx = x - px, ddz = z - pz, d2 = ddx * ddx + ddz * ddz;
       if (Math.abs(ddx) > 420 || Math.abs(ddz) > 420) { ag.active = false; continue; }
+      if (this.obst && d2 < 144) { if (ag.kind === 0) this.obst.add(x, z, y, ag.type >= 4 ? 1.3 : 0.95, ag.type >= 4 ? 6.2 : 2.2, fx, fz, ag.type >= 4 ? 3.4 : 1.6); else this.obst.add(x, z, y, 0.22, 0.22, fx, fz, 1.8); }   // rider push-out (modes/obstacles.js)
       if (ag.kind === 0) {
         if (d2 > 330 * 330) continue;
         this.q.setFromAxisAngle(this.up, Math.atan2(-fz, fx)); this.p.set(x, y, z); this.tmpM.compose(this.p, this.q, this.s);

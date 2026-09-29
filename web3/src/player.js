@@ -1,160 +1,251 @@
+// The rider: procedural rig per travel mode + the simulation in modes/physics.js (port of game/player/player.gd).
+// API used by main.js: pos, mode, speed, heading, place(), setMode(), cycleMode(), setPose(), update(dt, inp), loadRig().
+// New: sim (raw state), freePlay, obst (crowd.obst = player.obst), onCrash / onStuck / onBell, ui, selectVehicle(id).
 import * as THREE from 'three';
-import { makeRider, makeBike, makeSkates, makeJetpack } from './kit.js';
+import { createSim, step, setMode as simSetMode, MODES as SPEC, MODE_IDS, C, moveToward } from './modes/physics.js';
+import { buildRig } from './modes/vehicles.js';
+import { Obstacles } from './modes/obstacles.js';
+import { ModeUI } from './modes/ui.js';
 
-export const MODES = ['walk', 'bike', 'skates', 'jetpack'];
-const P = {
-  walk: { v: 4.2, sprint: 7.5, acc: 30, r: 0.45, jump: 5.5 },
-  bike: { v: 9.5, sprint: 16, acc: 5.5, brake: 14, turn: 1.9, r: 0.7, jump: 5.0 },
-  skates: { v: 8, sprint: 12.5, acc: 3.6, brake: 6, turn: 1.7, r: 0.5, jump: 4.5 },
-  jetpack: { v: 14, sprint: 28, acc: 14, r: 0.5, jump: 0 },
-};
-const fwd = (a) => [Math.sin(a), -Math.cos(a)];
-const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+export const MODES = MODE_IDS.filter(m => m !== 'plane');
+export { MODE_IDS };
+const RAD = Math.PI / 180;
 const lerp = (a, b, t) => a + (b - a) * t;
 
 export class Player {
   constructor(scene, world) {
     this.world = world;
-    this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.heading = 0; this.speed = 0;
-    this.mode = 'bike'; this.vy = 0; this.grounded = true; this.altTarget = 0; this.stepUp = 0;
-    this.group = new THREE.Group(); scene.add(this.group);
-    this.group.rotation.order = 'YXZ';
-    this.tmp = [0, 0];
-    this.rigs = {};            // mode -> {root, rider, wf, wr, crank}
-    this.throttle = 0; this.wheelRot = 0; this.phase = 0;
-    this.flame = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.5, 6), new THREE.MeshBasicMaterial({ color: 0xffb040 }));
-    this.flame.rotation.x = Math.PI; this.flame.position.set(0.12, 0.85, 0.27); this.flame.visible = false;
+    this.sim = createSim();
+    this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
+    this.group = new THREE.Group(); scene.add(this.group); this.group.rotation.order = 'YXZ';
+    this.rigs = {}; this.phase = 0; this.wheelSpin = 0;
+    this.obst = new Obstacles();
+    this.allowed = new Set(MODES);
+    this.blocked = () => false;               // other UI (map, menus, dialogs) can veto vehicle selection
+    this.onCrash = null; this.onStuck = null; this.onBell = null; this.onMode = null;
+    this.parked = false;
+    let fp = false; try { fp = /[?&]free=1/.test(location.search) || localStorage.getItem('srs.freeplay') === '1'; } catch { /* private mode */ }
+    this.setFreePlay(fp);
+    this.armed = false; this.hold = 0; this.prevTab = false; this.prevF = false;
+    this.lastSafe = [0, 0, 0, 0]; this.safeT = 0; this.planeSpawn = null; this.lean = 0; this.jetPower = false;
+    this.env = {
+      groundAt: (x, z, y) => this.world.groundAt(x, z, y),
+      collide: (x, z, r, y, out) => this.world.collide(x, z, r, y, out),
+      pushOut: (x, z, r, y, out) => this.obst.pushOut(x, z, r, y, out),
+    };
+    this.ui = new ModeUI(this);
+    this.tmpIn = { throttle: 0, steer: 0, jump: false, jumpPressed: false, sprint: false, jetDown: false, gearPressed: false, pitch: 0, yaw: 0 };
+    this.setMode('bike');
   }
-  // procedural rider + vehicle for one mode (idempotent, synchronous)
+  get mode() { return this.sim.mode; }
+  get speed() { return this.sim.speed; }
+  get heading() { return this.sim.heading; }
+  set heading(h) { this.sim.heading = h; }
+  get grounded() { return this.sim.onFloor; }
+  get stamina() { return this.sim.stamina; }
+  get fuel() { return this.sim.fuel; }
+  setFreePlay(on) {
+    this.freePlay = !!on; this.sim.freePlay = this.freePlay;
+    try { localStorage.setItem('srs.freeplay', on ? '1' : '0'); } catch { /* ignore */ }
+  }
+  setAllowed(list) { this.allowed = new Set(list); }
+
   loadRig(mode) {
-    if (this.rigs[mode]) return Promise.resolve();
-    const rig = this.rigs[mode] = { root: new THREE.Group(), rider: makeRider(), wf: null, wr: null, crank: null };
-    rig.root.visible = false; this.group.add(rig.root);
-    rig.rider.scale.setScalar(0.93);
-    rig.root.add(rig.rider);
-    if (mode === 'bike') { const b = makeBike(true); rig.root.add(b); rig.wf = b.userData.wf; rig.wr = b.userData.wr; rig.crank = b.userData.crank; rig.rider.position.set(0, 0, 0.3); }
-    else if (mode === 'skates') { rig.root.add(makeSkates()); rig.skates = true; }
-    else if (mode === 'jetpack') { const j = makeJetpack(); j.add(this.flame); rig.root.add(j); }
-    rig.root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; } });
-    if (this.mode === mode) this.setMode(mode);
+    if (mode === 'plane' && !this.rigs.plane && !this.freePlay) return Promise.resolve();
+    if (!this.rigs[mode]) {
+      const rig = this.rigs[mode] = buildRig(mode);
+      rig.root.visible = this.sim.mode === mode; this.group.add(rig.root);
+    }
+    if (!this._rest) { this._rest = true; ['walk', 'skates', 'ebike', 'trishaw', 'jetpack', 'plane'].forEach((m, i) => setTimeout(() => this.loadRig(m), 200 * (i + 1))); }
     return Promise.resolve();
   }
-  animate(dt, inp) {
-    const rig = this.rigs[this.mode]; if (!rig) return;
-    const sp = this.speed, m = this.mode, U = rig.rider.userData;
-    const hz = m === 'walk' ? (sp < 5.2 ? Math.max(0.6, sp / 1.7) : Math.min(2.6, sp / 2.6)) : m === 'bike' ? Math.max(0.3, sp / 7.6) : m === 'skates' ? Math.min(2, sp / 6) : 1;
-    this.phase += dt * hz * 2 * Math.PI * (m === 'walk' ? 0.6 : 0.5);
-    const s = Math.sin(this.phase);
-    const moving = sp > 0.4;
-    if (m === 'walk') {
-      const run = sp > 5.2, a = moving ? (run ? 0.95 : 0.6) : 0;
-      U.hips.position.y = 0.845 + (moving ? Math.abs(Math.cos(this.phase)) * (run ? 0.06 : 0.03) : 0);
-      U.legL.rotation.x = s * a; U.legR.rotation.x = -s * a;
-      U.armL.rotation.x = -s * a * 0.8 + (run ? 0.6 : 0); U.armR.rotation.x = s * a * 0.8 + (run ? 0.6 : 0);
-      U.torso.rotation.x = run ? -0.22 : -0.03; rig.rider.position.y = 0;
-      if (!this.grounded && this.vy > 1) { U.legL.rotation.x = 0.7; U.legR.rotation.x = -0.4; U.armL.rotation.x = 2.2; U.armR.rotation.x = 2.2; }
-    } else if (m === 'bike') {
-      const pedal = (inp && inp.my > 0.05) || sp > 12, sw = pedal ? s : 0.0;
-      U.hips.position.y = 1.03; U.torso.rotation.x = -0.72; U.head.rotation.x = 0.55;
-      U.legL.rotation.x = 0.34 + 0.5 * sw; U.legR.rotation.x = 0.34 - 0.5 * sw;
-      U.armL.rotation.x = 1.25; U.armR.rotation.x = 1.25;
-      if (rig.crank) rig.crank.rotation.x = -this.phase;
-      if (rig.wf) { const r = sp * dt / 0.36; this.wheelRot += r; rig.wf.rotation.x = -this.wheelRot; rig.wr.rotation.x = -this.wheelRot; }
-    } else if (m === 'skates') {
-      const a = moving ? 0.38 : 0;
-      U.hips.position.y = 0.78; U.torso.rotation.x = -0.42; U.head.rotation.x = 0.3;
-      U.legL.rotation.x = s * a + 0.12; U.legR.rotation.x = -s * a + 0.12; U.legL.rotation.z = 0.06; U.legR.rotation.z = -0.06;
-      U.armL.rotation.x = -s * a * 1.1; U.armR.rotation.x = s * a * 1.1;
-    } else {
-      U.hips.position.y = 0.9; U.torso.rotation.x = -0.12 - Math.min(0.5, sp / 40);
-      U.legL.rotation.x = 0.16 + s * 0.06; U.legR.rotation.x = 0.1 - s * 0.06; U.armL.rotation.x = -0.15; U.armR.rotation.x = -0.15;
-    }
-  }
   place(x, z, heading) {
-    this.pos.set(x, this.world.groundAt(x, z, 1e3), z); this.heading = heading; this.speed = 0; this.vy = 0; this.grounded = true;
+    const s = this.sim;
+    s.x = x; s.z = z; s.y = this.world.groundAt(x, z, 1e3); s.heading = heading; s.speed = 0; s.vy = 0; s.onFloor = true; s.stepSmooth = 0;
+    this.lastSafe = [x, s.y, z, heading]; this.syncPos(); this.applyTransform();
   }
   setMode(m) {
-    this.mode = m;
-    for (const k in this.rigs) this.rigs[k].root.visible = k === m;
+    const s = this.sim;
+    if (m === 'plane' && !this.rigs.plane) this.loadRig('plane');
     if (!this.rigs[m]) this.loadRig(m);
-    if (m === 'jetpack') { this.altTarget = this.pos.y + 2.5; this.grounded = false; this.vy = 0; }
-    if (m !== 'jetpack') this.grounded = false;
-    this.speed = Math.min(this.speed, P[m].v);
+    const was = s.mode; simSetMode(s, m);
+    for (const k in this.rigs) this.rigs[k].root.visible = k === m;
+    this.ui.toast && this.onMode && this.onMode(m, was);
+    this.phase = 0; this._tl = null;
   }
-  setPose(x, y, z, heading, speed, dt) {
-    this.pos.set(x, y, z); this.heading = heading; this.speed = speed; this.grounded = true;
-    this.group.position.copy(this.pos); this.group.rotation.y = -heading;
-    this.animate(dt, { my: 1 });
+  cycleMode() { const p = this.pool(); if (p.length) this.selectVehicle(p[(p.indexOf(this.mode) + 1) % p.length]); }
+  pool() { return MODES.filter(m => this.freePlay || this.allowed.has(m)); }
+  canSelect() { return !this.parked && this.sim.mode !== 'plane' && !this.blocked(); }
+  choices() { return MODE_IDS.map(id => ({ id, available: id === 'plane' ? this.freePlay : (this.freePlay || this.allowed.has(id)), current: id === this.mode })); }
+  pickVehicle(id) { const ok = this.selectVehicle(id); this.armed = false; this.ui.close(); return ok; }
+  selectVehicle(id) {
+    if (!this.canSelect() || !SPEC[id]) return false;
+    if (id === 'plane') { if (!this.freePlay) { this.ui.toast('The plane is locked. Turn on free play (?free=1).'); return false; } return this.spawnPlane(); }
+    if (!this.freePlay && !this.allowed.has(id)) return false;
+    this.setMode(id); return true;
   }
-  cycleMode() { this.setMode(MODES[(MODES.indexOf(this.mode) + 1) % 4]); }
-  update(dt, inp, camYaw, time) {
-    const p = P[this.mode], v = this.vel;
-    const sp = inp.sprint ? p.sprint : p.v;
-    let dx = 0, dz = 0;
-    if (this.mode === 'walk' || this.mode === 'jetpack') {
-      const f = fwd(camYaw), r = [Math.cos(camYaw), Math.sin(camYaw)];
-      const wx = f[0] * inp.my + r[0] * inp.mx, wz = f[1] * inp.my + r[1] * inp.mx;
-      const l = Math.hypot(wx, wz);
-      const tx = wx * sp, tz = wz * sp;
-      const a = 1 - Math.exp(-p.acc * dt / Math.max(sp, 1));
-      const k = this.mode === 'jetpack' ? 1 - Math.exp(-2.2 * dt) : a;
-      v.x += (tx - v.x) * k; v.z += (tz - v.z) * k;
-      if (l > 0.1) { const target = Math.atan2(wx, -wz); this.heading += wrap(target - this.heading) * (1 - Math.exp(-12 * dt)); }
-      this.speed = Math.hypot(v.x, v.z);
-    } else {
-      // steered: A/D turn, W accelerate, S brake
-      const turn = p.turn * inp.mx * Math.min(1, 0.35 + this.speed / 4) * dt;
-      this.heading += turn;
-      if (inp.my > 0.05) this.speed += (sp - this.speed) * (1 - Math.exp(-p.acc * inp.my * dt / 4));
-      else if (inp.my < -0.05) this.speed = Math.max(0, this.speed - p.brake * -inp.my * dt);
-      else this.speed *= Math.exp(-(this.mode === 'bike' ? 0.22 : 0.12) * dt);
-      if (this.speed > sp && !inp.sprint) this.speed = Math.max(sp, this.speed - 6 * dt);
-      const f = fwd(this.heading); v.x = f[0] * this.speed; v.z = f[1] * this.speed;
+  // ---- plane: a clear takeoff run near the rider (player.gd plane_requested / main._spawn_free_plane) ----
+  runClear(x, z, h, len = 260) {
+    const w = this.world, fx = Math.sin(h), fz = -Math.cos(h), g0 = w.groundAt(x, z, 1e3), o = [0, 0];
+    for (let d = -12; d <= len; d += 8) {
+      const px = x + fx * d, pz = z + fz * d, g = w.groundAt(px, pz, 1e3);
+      if (Math.abs(g - g0) > 2.5 + Math.max(0, d) * 0.03) return false;
+      for (const s of [-7, 0, 7]) { const qx = px - fz * s, qz = pz + fx * s; w.collide(qx, qz, 3, g + 4, o); if (o[0] !== qx || o[1] !== qz) return false; }
     }
-    // move + collide
-    let nx = this.pos.x + v.x * dt, nz = this.pos.z + v.z * dt;
-    const c = this.world.collide(nx, nz, p.r, this.pos.y + 0.3, this.tmp);
-    if (c[0] !== nx || c[1] !== nz) {
-      const px = c[0] - nx, pz = c[1] - nz;
-      // remove the velocity component into the wall
-      const l = Math.hypot(px, pz) || 1, ux = px / l, uz = pz / l, dn = v.x * ux + v.z * uz;
-      if (dn < 0) { v.x -= dn * ux; v.z -= dn * uz; this.speed *= 0.6; }
-      nx = c[0]; nz = c[1];
+    return true;
+  }
+  spawnPlane() {
+    const s = this.sim, ax = s.x, az = s.z; let best = null;
+    const hs = [s.heading, s.heading + Math.PI / 2, s.heading - Math.PI / 2, s.heading + Math.PI];
+    for (let i = 0; i < 90 && !best; i++) {
+      const r = i === 0 ? 0 : Math.sqrt(i) * 30, a = i * 2.39996, x = ax + Math.cos(a) * r, z = az + Math.sin(a) * r;
+      const cand = i === 0 ? hs : [0, 1, 2, 3, 4, 5, 6, 7].map(k => k * Math.PI / 4 + a);
+      for (const h of cand) if (this.runClear(x, z, h)) { best = [x, z, h]; break; }
     }
-    this.pos.x = nx; this.pos.z = nz;
-    // vertical
-    const g = this.world.groundAt(nx, nz, this.pos.y);
-    if (this.mode === 'jetpack') {
-      if (inp.up) this.altTarget += 9 * dt;
-      if (inp.down) this.altTarget -= 9 * dt;
-      this.altTarget = Math.max(this.altTarget, g + 0.6);
-      const want = THREE.MathUtils.clamp((this.altTarget - this.pos.y) * 4, -9, 9);
-      this.vy += (want - this.vy) * (1 - Math.exp(-8 * dt));
-      this.pos.y += this.vy * dt;
-      if (this.pos.y < g + 0.05) { this.pos.y = g + 0.05; this.vy = Math.max(0, this.vy); }
-      this.flame.visible = inp.up || Math.abs(this.vy) > 0.5;
-      this.flame.scale.y = 0.7 + Math.random() * 0.5;
-      this.grounded = false;
-    } else {
-      if (this.grounded) {
-        const d = g - this.pos.y;
-        if (d > 0) this.pos.y += Math.min(d, 14 * dt + 0.5 * Math.min(d, 0.55)) ; // curb step-up (steps up to ~0.6 m)
-        else if (d > -0.45) this.pos.y += d;   // stay glued on descents / curbs
-        else { this.grounded = false; this.vy = 0; }
-        if (inp.up && p.jump && this.grounded && this.canJump) { this.vy = p.jump; this.grounded = false; }
-      }
-      if (!this.grounded) {
-        this.vy -= 18 * dt; this.pos.y += this.vy * dt;
-        if (this.pos.y <= g && this.vy <= 0) { this.pos.y = g; this.vy = 0; this.grounded = true; }
-      }
-      this.canJump = !inp.up;
-      this.flame.visible = false;
+    if (!best) { this.ui.toast('No clear runway nearby. Move to open ground.'); return false; }
+    this.loadRig('plane');
+    s.x = best[0]; s.z = best[1]; s.y = this.world.groundAt(best[0], best[1], 1e3); s.heading = best[2]; s.speed = 0; s.vy = 0; s.onFloor = true;
+    this.setMode('plane'); this.planeSpawn = [s.x, s.y, s.z, s.heading];
+    this.ui.toast('Throttle W/S, pitch Up/Down arrows, roll A/D, yaw Q/E, gear G. F to get out when stopped.', 6);
+    this.syncPos(); return true;
+  }
+  exitPlane() {
+    const s = this.sim;
+    if (!(s.onFloor && Math.abs(s.speed) < 3)) { this.ui.toast('Land and stop before getting out.'); return; }
+    const h = s.heading;
+    s.x += -Math.cos(h) * 6; s.z += -Math.sin(h) * 6; s.y = this.world.groundAt(s.x, s.z, 1e3) + 0.2; s.onFloor = false; s.speed = 0; s.pitch = s.roll = 0;
+    this.setMode('walk');
+  }
+  // ---- Tab: tap = next ride, hold (>= 0.25 s) = picker; release selects (player.gd _mode_input) ----
+  modeInput(dt, inp) {
+    const ui = this.ui;
+    if (!this.canSelect()) { this.armed = false; this.hold = 0; if (ui.open) ui.close(); this.prevTab = inp.tabDown; return; }
+    const tab = inp.tabDown;
+    if (tab && !this.prevTab) { this.armed = true; this.hold = 0; }
+    if (this.armed && tab) { this.hold += dt; if (this.hold >= 0.25 && !ui.open) ui.openPicker(this.choices()); }
+    if (this.armed && !tab && this.prevTab) {
+      if (ui.open) { const id = ui.selectedId(); ui.close(); if (id && id !== this.mode) this.selectVehicle(id); }
+      else this.cycleMode();
+      this.armed = false; this.hold = 0;
     }
-    // visuals
-    this.group.position.copy(this.pos);
-    this.group.rotation.y = -this.heading;
+    this.prevTab = tab;
+    if (ui.open) {
+      const e = inp.edges;
+      if (e.has('ArrowDown') || e.has('ArrowRight')) ui.nav(1); else if (e.has('ArrowUp') || e.has('ArrowLeft')) ui.nav(-1);
+      if (e.has('Enter')) { this.pickVehicle(ui.selectedId()); }
+    } else for (let i = 0; i < MODE_IDS.length; i++) if (inp.edges.has('Digit' + (i + 1))) this.selectVehicle(MODE_IDS[i]);
+  }
+  syncPos() { const s = this.sim; this.pos.set(s.x, s.y, s.z); this.vel.set(s.vx, s.vy, s.vz); }
+  applyTransform() {
+    const s = this.sim, g = this.group;
+    g.position.set(s.x, s.y + s.stepSmooth, s.z);
+    g.rotation.y = -s.heading;
+    if (s.mode === 'plane') { g.rotation.x = s.pitch; g.rotation.z = s.roll; }
+    else if (s.mode === 'jetpack') { g.rotation.x = s.visPitch; g.rotation.z = s.visBank; }
+    else { g.rotation.x = 0; g.rotation.z = s.mode === 'walk' || s.mode === 'trishaw' ? 0 : this.lean; }
+  }
+  update(dt, inp) {
+    const s = this.sim;
+    // external teleports (main.js ?alt=, other systems moving pos)
+    if (this.pos.x !== s.x || this.pos.y !== s.y || this.pos.z !== s.z) { s.x = this.pos.x; s.y = this.pos.y; s.z = this.pos.z; }
+    if (this._tl !== s.mode) { this._tl = s.mode; if (inp.layout) inp.layout(s.mode); }
+    this.modeInput(dt, inp);
+    const pick = this.ui.open;
+    const I = this.tmpIn, plane = s.mode === 'plane';
+    I.throttle = pick ? 0 : plane ? inp.thr : inp.my; I.steer = pick ? 0 : inp.mx;
+    I.jump = inp.jump; I.sprint = inp.sprint; I.jetDown = inp.jetDown; I.pitch = pick ? 0 : inp.pitch; I.yaw = inp.yaw;
+    if (this.parked) { I.throttle = I.steer = 0; }
+    const n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      I.jumpPressed = i === 0 && inp.jumpPressed; I.gearPressed = i === 0 && inp.gearPressed;
+      step(s, I, h, this.env);
+      if (s.events.crash) this.crash();
+      if (s.events.stuck) this.unstick();
+    }
+    if (inp.bellPressed && s.mode !== 'walk' && s.mode !== 'jetpack' && s.mode !== 'plane') this.bell();
+    if (plane) { const f = inp.keyF; if (f && !this.prevF) this.exitPlane(); this.prevF = f; }
+    if (plane && inp.tapMode) this.exitPlane();
+    this.safeT += dt;
+    if (this.safeT > 0.5 && s.onFloor && s.blockedS === 0 && s.mode !== 'plane') { this.safeT = 0; this.lastSafe = [s.x, s.y, s.z, s.heading]; }
+    this.lean = lerp(this.lean, -inp.mx * Math.min(0.35, Math.abs(s.speed) / 25), Math.min(1, dt * 6));
+    this.syncPos(); this.applyTransform();
     this.animate(dt, inp);
-    this.group.rotation.z = this.mode === 'bike' || this.mode === 'skates' ? -inp.mx * Math.min(0.35, this.speed / 25) : 0;
-    this.group.rotation.x = this.mode === 'jetpack' ? -Math.min(0.5, this.speed / 40) : 0;
+    this.ui.update(dt, s);
+  }
+  crash() {
+    const s = this.sim, p = this.planeSpawn;
+    if (p) { s.x = p[0]; s.y = p[1]; s.z = p[2]; s.heading = p[3]; s.vy = 0; s.onFloor = true; s.pitch = s.roll = 0; s.airborne = false; s.floorY = p[1]; }
+    this.ui.toast('Crashed! Touch down under 3 m/s with the gear down.', 4);
+    if (this.onCrash) this.onCrash();
+  }
+  unstick() {
+    const s = this.sim, p = this.lastSafe;
+    s.x = p[0]; s.y = p[1]; s.z = p[2]; s.speed = 0; s.vy = 0; s.onFloor = true; s.stepSmooth = 0;
+    this.ui.toast('Back on the path.', 1.5); if (this.onStuck) this.onStuck();
+  }
+  bell() {
+    const now = performance.now(); if (now - (this._bell || 0) < 400) return; this._bell = now;
+    if (this.onBell) this.onBell();
+    try {
+      const A = this._ac || (this._ac = new (window.AudioContext || window.webkitAudioContext)()), t = A.currentTime;
+      for (const [f, d] of [[1760, 0], [2349, 0.09]]) { const o = A.createOscillator(), g = A.createGain(); o.frequency.value = f; o.connect(g); g.connect(A.destination); g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.16, t + d + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.5); o.start(t + d); o.stop(t + d + 0.55); }
+    } catch { /* no audio */ }
+  }
+  // bench / cinematic: put the rider on a path pose and animate it as if driving
+  setPose(x, y, z, heading, speed, dt) {
+    const s = this.sim;
+    s.x = x; s.y = y; s.z = z; s.heading = heading; s.speed = speed; s.onFloor = true; s.vx = Math.sin(heading) * speed; s.vz = -Math.cos(heading) * speed; s.throttle = 1; s.vy = 0;
+    this.syncPos(); this.applyTransform(); this.animate(dt, { mx: 0, my: 1, sprint: false });
+  }
+
+  // ---- cheap procedural animation: walk / run, pedalling, skating stride, jetpack flight, seated pilot ----
+  animate(dt, inp) {
+    const rig = this.rigs[this.sim.mode]; if (!rig) return;
+    const s = this.sim, m = s.mode, sp = Math.abs(s.speed), U = rig.rider.userData, spr = s.sprinting;
+    const moving = sp > 0.3;
+    if (m === 'plane') {
+      rig.prop.rotation.z += (0.3 + s.thr * 60) * dt;
+      if (rig.gear) for (const g of rig.gear) { g.visible = s.gearDown || g.rotation.x > -1.4; g.rotation.x = moveToward(g.rotation.x, s.gearDown ? 0 : -1.5, 4 * dt); }
+      return;
+    }
+    if (m === 'walk' || m === 'jetpack') {
+      const run = sp > 3.5;
+      const hz = m === 'jetpack' ? 1 : run ? Math.min(3.0, sp / 4.6) : Math.max(0.7, sp / 1.7);
+      this.phase += dt * hz * 2 * Math.PI * 0.6 * (spr ? 1.15 : 1);
+      const ph = this.phase, sn = Math.sin(ph);
+      if (m === 'walk') {
+        const a = moving ? (run ? 0.95 : 0.6) : 0;
+        U.hips.position.y = 0.98 - 0.135 + (moving ? Math.abs(Math.cos(ph)) * (run ? 0.06 : 0.03) : 0);
+        U.legL.rotation.x = sn * a; U.legR.rotation.x = -sn * a; U.legL.rotation.z = U.legR.rotation.z = 0;
+        U.armL.rotation.x = -sn * a * 0.8 + (run ? 0.6 : 0); U.armR.rotation.x = sn * a * 0.8 + (run ? 0.6 : 0);
+        U.torso.rotation.x = spr ? -0.3 : run ? -0.2 : -0.03; U.head.rotation.x = 0;
+        if (!s.onFloor && s.vy > 0.5) { U.legL.rotation.x = 0.7; U.legR.rotation.x = -0.4; U.armL.rotation.x = 2.2; U.armR.rotation.x = 2.2; }
+      } else {   // jetpack: upright, arms out; when flying forward the whole rig leans (group rotation)
+        U.hips.position.y = 0.9; U.torso.rotation.x = s.onFloor ? -0.05 : -0.12; U.head.rotation.x = s.onFloor ? 0 : 0.25;
+        U.legL.rotation.x = 0.16 + sn * 0.06; U.legR.rotation.x = 0.1 - sn * 0.06; U.armL.rotation.x = s.onFloor ? 0 : -0.15; U.armR.rotation.x = s.onFloor ? 0 : -0.15;
+        const power = !s.onFloor && ((inp.jump && (s.fuel > 0 || s.freePlay)) || s.jetPush > 0.5);
+        if (rig.flames) for (const f of rig.flames) { f.visible = power; f.scale.y = 0.7 + Math.random() * 0.6; f.position.y = 0.62 - f.scale.y * 0.05; }
+      }
+      return;
+    }
+    const pedalling = (m === 'bike' || m === 'ebike' || m === 'trishaw');
+    if (pedalling) {
+      const on = s.throttle > 0.1;
+      if (on) this.phase += dt * Math.min(2.4, 0.6 + sp / 7) * (spr ? 1.35 : 1) * 2 * Math.PI * 0.5;
+      const sw = on ? Math.sin(this.phase) : 0;
+      U.hips.position.y = 1.03; U.torso.rotation.x = -0.72; U.head.rotation.x = 0.55;
+      U.legL.rotation.x = 0.34 + 0.5 * sw; U.legR.rotation.x = 0.34 - 0.5 * sw; U.legL.rotation.z = U.legR.rotation.z = 0;
+      U.armL.rotation.x = 1.25; U.armR.rotation.x = 1.25;
+      if (rig.crank) rig.crank.rotation.x = -(on ? this.phase : Math.PI / 2);
+      this.wheelSpin += s.speed * dt;
+      for (let i = 0; i < rig.wheels.length; i++) rig.wheels[i].rotation.x = -this.wheelSpin / rig.wr[i];
+    } else if (m === 'skates') {
+      const a = moving ? 0.38 : 0;
+      if (moving) this.phase += dt * Math.min(1.6, sp / 5) * 2 * Math.PI * 0.5 * (spr ? 1.35 : 1);
+      const sn = Math.sin(this.phase);
+      U.hips.position.y = 0.78; U.torso.rotation.x = -0.42; U.head.rotation.x = 0.3;
+      U.legL.rotation.x = sn * a + 0.12; U.legR.rotation.x = -sn * a + 0.12; U.legL.rotation.z = 0.06; U.legR.rotation.z = -0.06;
+      U.armL.rotation.x = -sn * a * 1.1; U.armR.rotation.x = sn * a * 1.1;
+    }
   }
 }
