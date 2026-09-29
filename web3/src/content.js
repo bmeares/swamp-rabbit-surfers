@@ -14,7 +14,7 @@ export async function setupTrees(field, base, light) {
     const [g0, g1, tex] = await Promise.all([loadGLB('tree_' + sp + '_0'), loadGLB('tree_' + sp + '_1'), tl.loadAsync(base + 'models/imp_' + sp + '.webp')]);
     const p0 = flatParts(g0), p1 = flatParts(g1);
     const mat = p0[0].material;
-    mat.color = new THREE.Color(TINT[sp]).multiplyScalar(1.85); mat.side = THREE.DoubleSide;
+    mat.color = new THREE.Color(TINT[sp]).lerp(new THREE.Color(1, 1, 1), 0.72); mat.side = THREE.DoubleSide;
     for (const p of p1) p.material = mat;
     tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 4; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
     const quad = new THREE.PlaneGeometry(1, 1);
