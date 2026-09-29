@@ -318,6 +318,11 @@ func xz_of(place: String, off = null) -> Vector2:
 func ground(xz: Vector2, place := "") -> Vector3:
 	var m := main()
 	if m and place == "liberty_bridge" and m.lm.has(place):
+		var w: Node = m.get_node_or_null("World")
+		if w and w.landmarks.has(place):  # the deck is tilted (raised to the upper paths): its height at xz from the bridge's transform
+			var bx: Transform3D = w.landmarks[place].global_transform
+			var lp: Vector3 = bx.affine_inverse() * Vector3(xz.x, bx.origin.y, xz.y)
+			return Vector3(xz.x, (bx * Vector3(lp.x, 0.0, lp.z)).y, xz.y)
 		return Vector3(xz.x, m.lm[place].y, xz.y)  # deck height
 	if m and m.has_node("World"):
 		return m.ground(xz)

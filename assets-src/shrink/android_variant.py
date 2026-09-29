@@ -6,7 +6,7 @@ from this staged copy with lower caps (a phone already drew landmarks / props fr
   landmark albedo 512 (heroes 1024) | landmark normal / orm 128, emissive 256 | building kit albedo 512, emissive 256, orm 128,
   normal 256 | props / vehicles albedo 512, normal 256 | roads albedo 512, normal / orm 256 | foliage kit albedo 512, normal /
   orm 128 | tree impostor atlases that are drawn 512 | business signs 1024 (emissive 512) | stars 1024, moon maps 512
-  heightmap 5 bits, canopy step 10, loading art lossy, house-kit mesh flags + compaction
+  canopy step 10, loading art lossy, house-kit mesh flags + compaction
   music: fragments 1-3 only, re-encoded mono (32 kHz, ABR 24 kbps)
 
 Usage: python3 assets-src/shrink/android_variant.py [--stage DIR] [--src PROJECT] [--no-copy]
@@ -87,8 +87,7 @@ def main():
         open(imp, "w").write(re.sub(r"process/size_limit=\d+", "process/size_limit=%d" % want, t))
         n += 1
     print("android texture caps applied:", n)
-    # data: heightmap two more bits (9.7 MB, largest change 9.5 cm), canopy in steps of 10; loading art / menu vista as lossy WebP
-    subprocess.check_call([sys.executable, os.path.join(HERE, "quantize_heightmap.py"), "--bits", "5"], env=dict(os.environ, SRS_GAME=STAGE))
+    # data: canopy in steps of 10 (NOT the heightmap: rounding its low bits changed the built city, see the report); loading art / menu vista as lossy WebP
     subprocess.check_call([sys.executable, os.path.join(HERE, "quantize_canopy.py"), "--step", "10"], env=dict(os.environ, SRS_GAME=STAGE))
     for imp in glob.glob(STAGE + "/ui/loading/*.png.import") + glob.glob(STAGE + "/assets/v2/vista/*.png.import"):
         s = open(imp).read()

@@ -3706,6 +3706,8 @@ func _lm_xf(lm) -> Transform3D:
 		xf.origin.y = lo
 	elif lm.id in FALLS_IDS:  # bridge + falls: bank tops (Y 0 in the glb) at the mean terrain of the footprint corners
 		xf.origin.y = falls_corners(xf).reduce(func(a, c): return a + terrain.height(c.x, c.z), 0.0) / 4.0
+		if lm.id == "liberty_bridge":  # Falls area: the deck is raised + tilted to land flush on both upper paths (falls_district.gd)
+			xf = xf * FallsDistrict.deck_local_xf()
 	elif lm.id == "springer_street_tunnel" and _has(_model(lm)):  # Codex tunnel: floor tilted from portal to portal (40 m on Z)
 		var pn: Vector3 = xf * Vector3(0, 0, -20)
 		var ps: Vector3 = xf * Vector3(0, 0, 20)

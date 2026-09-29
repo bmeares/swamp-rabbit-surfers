@@ -119,6 +119,24 @@ func _check() -> void:
 		var hit := root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
 			Vector3(edge.x,3.0,edge.y),Vector3(edge.x,-3.0,edge.y)))
 		print("PERIMETER_PROBE ", edge, " collider=", hit.get("collider", null), " y=", hit.get("position", Vector3.ZERO).y)
+	# --- raised Liberty Bridge: the json's deck numbers, the runtime transform and the two flush landings agree ---
+	var tiers: Dictionary = district.plan.tiers
+	var dk: Dictionary = tiers.deck
+	assert(absf(float(dk.y_east) - FallsDistrict.DECK_Y_E) < 1e-6 and absf(float(dk.y_west) - FallsDistrict.DECK_Y_W) < 1e-6 and absf(float(dk.half_x) - FallsDistrict.DECK_HALF_X) < 1e-6,
+		"tiers.deck (build_falls_district.py) differs from FallsDistrict.DECK_Y_E/W/HALF_X: rerun the builder or edit the consts")
+	var bxf := FallsDistrict.deck_local_xf()
+	var ye := (bxf * Vector3(-FallsDistrict.DECK_HALF_X, 0, 0)).y
+	var yw := (bxf * Vector3(FallsDistrict.DECK_HALF_X, 0, 0)).y
+	assert(absf(ye - FallsDistrict.DECK_Y_E) < 0.05 and absf(yw - FallsDistrict.DECK_Y_W) < 0.05, "deck_local_xf does not land the deck ends at DECK_Y_E/W: %.3f %.3f" % [ye, yw])
+	var landings := 0
+	for pth: Dictionary in tiers.paths:
+		if pth.id in ["falls_west_deck_landing", "falls_east_plateau_path"]:
+			var sx: float = float(pth.pts[0][0])
+			assert(absf(float(pth.y_start) - FallsDistrict.deck_y_at(sx)) < 0.01, "%s does not start flush on the deck (y_start %.3f vs deck %.3f)" % [pth.id, float(pth.y_start), FallsDistrict.deck_y_at(sx)])
+			landings += 1
+	assert(landings == 2, "both Liberty Bridge landing paths must exist")
+	assert(tiers.stairs.size() == 1, "the east deck stair is gone (only the west SRT-to-shelf stair remains)")
+	print("FALLS_DECK y_east=%.2f y_west=%.2f slope=%.3f%%" % [ye, yw, (yw - ye) / (2.0 * FallsDistrict.DECK_HALF_X) * 100.0])
 	print("FALLS_CHECK PASS ground_vertices=", vs.size(), " worst_delta_m=", worst,
 		" district_colliders=", district.collision_count,
 		" paths=", district.plan.paths.size(), " features=", district.plan.features.size(),

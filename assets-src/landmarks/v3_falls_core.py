@@ -91,6 +91,7 @@ LANES = {'maj': dict(u0=-16.5, u1=-3.0, steps=[(-24.0, 2.2, 1.6), (-8.0, 2.35, 1
 # pool reach below the cascades keeps the v3 profile exactly (swim.gd builds its pool rows from `water`)
 POOL_PROFILE = [(-5,-10.10),(0,-10.15),(5,-10.40),(10,-10.55),(20,-10.80),(40,-10.94)]
 WATER_PROFILE = POOL_PROFILE  # legacy name
+POOL_DEEPEN = 1.15   # extra bed depth in the lower pool channel (swim.gd POOL_MIN_DEPTH = 0.5 m of water over the ground)
 
 
 def upstream(y):
@@ -170,6 +171,9 @@ def ground_z(x,y):
     for uc,yc,ru,ry,d in BOWLS:
         bed -= d*math.exp(-((u-uc)/ru)**2-((y-yc)/ry)**2)
     bed += ripple(x,y)*.18
+    # swim.gd only swims where the ground is >= 0.5 m under the water surface: the lower pool reach below the cascades
+    # (blender y -3..36) gets a real channel, 1.15 m more than the base bed (about 1.5 m deep), tapering into the banks
+    bed -= POOL_DEEPEN*smooth(-3,1,y)*(1-smooth(30,36,y))*(1-smooth(w-4.5,w-1.5,r))
     m1,t1,m2,t2 = buttress(u,y,x)
     inside = 1-smooth(w-1.0, w+.5, r)
     if -36 < y < 0.5 and inside > 0:

@@ -28,6 +28,14 @@ const DIVE_M := 1.2
 const BANK_MAX := 1.0
 const DRIP_S := 5.0
 const GRID := 64.0
+# Falls pool: a rider swims only where the ground / rock under them is at least this far below the water surface, so granite
+# ledges, boulders and shallows inside the pool volume stay walkable (probe_falls_pool_bank).
+const POOL_MIN_DEPTH := 0.5
+const PG_X0 := -62.0   # pool ground grids: the core's local frame, x -62..62, z -40..40
+const PG_Z0 := -40.0
+const PG_NX := 125     # terrain vertices, 1 m
+const PG_NZ := 81
+const PG_RS := 0.5     # granite (boulders) raster cell
 
 var ix: Node
 var swimming := false
@@ -44,6 +52,8 @@ var _lakes := []               # [PackedVector2Array, Rect2, surface]
 var _falls := Transform3D()
 var _has_falls := false
 var _pool_profile: Array[Vector4] = []  # each water slice: local z, y, left x, right x
+var _pg_terrain := PackedFloat32Array()  # core ground y on its 1 m vertex grid (local frame)
+var _pg_rock := PackedFloat32Array()     # top of the granite boulders on a 0.5 m raster (-INF: none)
 var _dive_t := 0.0
 var _clip_t := 0.0
 var _ledge := Vector3.ZERO
@@ -133,7 +143,81 @@ func _load_pool_profile() -> void:
 			rows[key] = row
 	_pool_profile.assign(rows.values())
 	_pool_profile.sort_custom(func(a: Vector4, b: Vector4): return a.x < b.x)
+	_load_pool_ground(model)
 	model.free()
+
+# The core's ground under the pool volume: the terrain mesh's vertex heights (1 m grid) and the granite boulders' tops.
+func _load_pool_ground(model: Node3D) -> void:
+	_pg_terrain = PackedFloat32Array()
+	_pg_terrain.resize(PG_NX * PG_NZ)
+	_pg_terrain.fill(-INF)
+	_pg_rock = PackedFloat32Array()
+	var terr: MeshInstance3D = model.find_child("falls_park_terrain", true, false)
+	if terr != null and terr.mesh != null:
+		for si in terr.mesh.get_surface_count():
+			for vertex: Vector3 in terr.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+				var p: Vector3 = terr.transform * vertex
+				var i := roundi(p.x - PG_X0)
+				var j := roundi(p.z - PG_Z0)
+				if i >= 0 and i < PG_NX and j >= 0 and j < PG_NZ:
+					_pg_terrain[j * PG_NX + i] = maxf(_pg_terrain[j * PG_NX + i], p.y)
+	var gran: MeshInstance3D = model.find_child("granite_ledges", true, false)
+	if gran != null and gran.mesh != null:
+		var rn := int(124.0 / PG_RS) + 1
+		var rm := int(80.0 / PG_RS) + 1
+		_pg_rock.resize(rn * rm)
+		_pg_rock.fill(-INF)
+		for si in gran.mesh.get_surface_count():
+			var arrays := gran.mesh.surface_get_arrays(si)
+			var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var ix_a = arrays[Mesh.ARRAY_INDEX]
+			var idx: PackedInt32Array = ix_a if ix_a is PackedInt32Array and not ix_a.is_empty() else PackedInt32Array(range(v.size()))
+			for t in range(0, idx.size() - 2, 3):
+				var a: Vector3 = gran.transform * v[idx[t]]
+				var b: Vector3 = gran.transform * v[idx[t + 1]]
+				var c: Vector3 = gran.transform * v[idx[t + 2]]
+				var den := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+				if absf(den) < 1e-6:
+					continue
+				var i0 := maxi(0, floori((minf(a.x, minf(b.x, c.x)) - PG_X0) / PG_RS))
+				var i1 := mini(rn - 1, ceili((maxf(a.x, maxf(b.x, c.x)) - PG_X0) / PG_RS))
+				var j0 := maxi(0, floori((minf(a.z, minf(b.z, c.z)) - PG_Z0) / PG_RS))
+				var j1 := mini(rm - 1, ceili((maxf(a.z, maxf(b.z, c.z)) - PG_Z0) / PG_RS))
+				for j in range(j0, j1 + 1):
+					for i in range(i0, i1 + 1):
+						var px := PG_X0 + (float(i) + 0.5) * PG_RS - PG_RS * 0.5
+						var pz := PG_Z0 + (float(j) + 0.5) * PG_RS - PG_RS * 0.5
+						var l1 := ((b.z - c.z) * (px - c.x) + (c.x - b.x) * (pz - c.z)) / den
+						var l2 := ((c.z - a.z) * (px - c.x) + (a.x - c.x) * (pz - c.z)) / den
+						var l3 := 1.0 - l1 - l2
+						if l1 < -0.02 or l2 < -0.02 or l3 < -0.02:
+							continue
+						_pg_rock[j * rn + i] = maxf(_pg_rock[j * rn + i], l1 * a.y + l2 * b.y + l3 * c.y)
+
+# Ground y under a core-local point (terrain, or a boulder top): -INF outside the core.
+func pool_ground_local(x: float, z: float) -> float:
+	if _pg_terrain.is_empty():
+		return -INF
+	var u := x - PG_X0
+	var w := z - PG_Z0
+	if u < 0.0 or w < 0.0 or u > PG_NX - 1 or w > PG_NZ - 1:
+		return -INF
+	var i := mini(int(u), PG_NX - 2)
+	var j := mini(int(w), PG_NZ - 2)
+	var fu := u - i
+	var fw := w - j
+	var q00 := _pg_terrain[j * PG_NX + i]
+	var q10 := _pg_terrain[j * PG_NX + i + 1]
+	var q01 := _pg_terrain[(j + 1) * PG_NX + i]
+	var q11 := _pg_terrain[(j + 1) * PG_NX + i + 1]
+	# the highest corner of the cell wins over the bilinear blend where a ledge edge cuts the cell (never call a ledge wet)
+	var g := maxf(lerpf(lerpf(q00, q10, fu), lerpf(q01, q11, fu), fw), maxf(maxf(q00, q10), maxf(q01, q11)) - 0.3)
+	if not _pg_rock.is_empty():
+		var rn := int(124.0 / PG_RS) + 1
+		var ri := clampi(roundi(u / PG_RS), 0, rn - 1)
+		var rj := clampi(roundi(w / PG_RS), 0, int(80.0 / PG_RS))
+		g = maxf(g, _pg_rock[rj * rn + ri])
+	return g
 
 func _pool_slice(local: Vector3) -> Vector4:
 	if _pool_profile.size() < 2 or local.z < _pool_profile[0].x or local.z > _pool_profile[-1].x:
@@ -164,6 +248,9 @@ func water_at(at: Vector2) -> Dictionary:
 			var down := _falls.basis * Vector3.FORWARD  # -Z local = downstream
 			var push := clampf((l.z - PUSH_FROM_Z) / (LIP_Z - PUSH_FROM_Z), 0.0, 1.0) * PUSH_V
 			var shore := minf(l.x - pool.z, pool.w - l.x)
+			var wet := pool.y - pool_ground_local(l.x, l.z)  # water over the ground / boulder under this spot (no grid: swim as before)
+			if wet < POOL_MIN_DEPTH:  # a granite ledge, boulder or shallow inside the pool volume: walkable, not swimmable
+				shore = 0.0
 			return {"depth": POOL_DEPTH * clampf(shore / 3.0, 0.0, 1.0), "surface": (_falls * Vector3(0, pool.y, 0)).y,
 				"current": Vector2(down.x, down.z).normalized() * push, "kind": "pool"}
 		if _drop(at):
@@ -225,6 +312,11 @@ func tick(dt: float):
 		_exit(p.global_position, false)
 		return
 	surface = q.surface
+	if q.kind == "pool" and q.depth < SWIM_DEPTH * 0.5:  # standing over a granite ledge / boulder / shallow (teleported, drifted): on foot
+		var gy: float = ix.ground_y(here, q.surface + LEDGE_MAX + 1.5)
+		if gy > q.surface - 1.0:
+			_exit(Vector3(here.x, gy + 0.05, here.y), false)
+			return
 	var throttle := Input.get_axis("move_back", "move_forward")
 	var steer := Input.get_axis("move_right", "move_left")
 	var sprint: bool = Input.is_action_pressed("sprint") and throttle > 0.1 and p.stamina > 0.0

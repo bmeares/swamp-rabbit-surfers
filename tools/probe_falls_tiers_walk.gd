@@ -1,10 +1,12 @@
 # Walks a rider capsule (r .35, h 1.8, step-up .35) from the west park path at Falls Park (Main St side) over the shelf,
-# down the west stairs to the SRT, along it to the Liberty Bridge, across the deck, up the east stairs and out along the
-# east plateau path to the S Main sidewalk link. Reports every place it is blocked or loses support.
+# over the west link to the Liberty Bridge's raised west deck end, ALL the way across the deck (tilted plane), then the east
+# plateau path to the S Main sidewalk link. --route=srt walks instead the old way: down the west stairs, along the SRT under
+# the deck (headroom check), and back up. Reports every place it is blocked or loses support.
 # Run: gd --headless --path game --script res://../tools/probe_falls_tiers_walk.gd -- --out=/path/report.json
 extends SceneTree
 
 var STEP := 0.25
+var ROUTE := "deck"
 const CLIMB := 0.35
 const HALF := 0.9
 
@@ -26,14 +28,15 @@ func _route(w: Node3D, plan: Dictionary) -> Array:
 	var link: Dictionary = T.paths[0]
 	var lp: Array = link.pts.duplicate()
 	lp.reverse()
-	for q in lp:
+	for q in (lp.slice(0, 3) if ROUTE != "srt" else lp):
 		pts.append(["west_link", _lw(w, float(q[0]), float(q[1]))])
 	var west: Dictionary = T.stairs[0]
+	# the SRT leg: west stairs down to the SRT and along it under the deck (its own segments; --only=west_stairs,srt)
+	var srt_pts: Array = []
 	for i in range(west.flights.size() - 1, -1, -1):
 		var f: Dictionary = west.flights[i]
-		pts.append(["west_stairs", _lw(w, float(f.b[0]), float(f.b[1]))])
-		pts.append(["west_stairs", _lw(w, float(f.a[0]), float(f.a[1]))])
-	# SRT: from the stairs foot (nearest core point) south to the bridge crossing, then the deck
+		srt_pts.append(["west_stairs", _lw(w, float(f.b[0]), float(f.b[1]))])
+		srt_pts.append(["west_stairs", _lw(w, float(f.a[0]), float(f.a[1]))])
 	var core: Array = T.srt.core_pts
 	var foot: Vector2 = _lw(w, float(west.flights[0].a[0]), float(west.flights[0].a[1]))
 	var best := 0
@@ -43,27 +46,20 @@ func _route(w: Node3D, plan: Dictionary) -> Array:
 		if d < bd:
 			bd = d
 			best = k
-	var cross := 0
-	var cd := INF
-	for k in core.size():
-		var q: Array = core[k]
-		var d := absf(Vector2(float(q[0]), float(q[1])).distance_to(Vector2(0, 90)) - 91.85)
-		if d < cd:
-			cd = d
-			cross = k
-	for k in range(best, cross + 1):
-		pts.append(["srt", _lw(w, float(core[k][0]), float(core[k][1]))])
-	var cq: Array = core[cross]
-	var x0 := float(cq[0]) - 1.0
-	var x := x0
+	for k in range(best, core.size()):
+		srt_pts.append(["srt", _lw(w, float(core[k][0]), float(core[k][1]))])
+	if ROUTE == "srt":
+		return pts.slice(0, 0) + srt_pts
+	# the deck: from the west landing path across the whole arc to the east landing path
+	var land: Array = T.paths[1].pts.duplicate()  # west deck landing path, from the shelf link down to the deck end
+	land.reverse()
+	for q in land:
+		pts.append(["west_landing", _lw(w, float(q[0]), float(q[1]))])
+	var x := 50.0
 	while x > -50.5:
 		pts.append(["deck", _lw(w, x, 90.0 - sqrt(91.85 * 91.85 - x * x))])
 		x -= 1.0
-	var east: Dictionary = T.stairs[1]
-	for f: Dictionary in east.flights:
-		pts.append(["east_stairs", _lw(w, float(f.a[0]), float(f.a[1]))])
-		pts.append(["east_stairs", _lw(w, float(f.b[0]), float(f.b[1]))])
-	for q in T.paths[1].pts:
+	for q in T.paths[2].pts:
 		pts.append(["east_path", _lw(w, float(q[0]), float(q[1]))])
 	return pts
 
@@ -76,6 +72,9 @@ func _run() -> void:
 	root.add_child(world)
 	await process_frame
 	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/falls_district.json"))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--route="):
+			ROUTE = a.trim_prefix("--route=")
 	var route := _route(world, plan)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--step="):

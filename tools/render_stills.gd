@@ -794,7 +794,11 @@ func _initialize():
 		var b3 := Array(f[2].split(",")).map(func(x): return float(x))
 		state(f[4] if f.size() > 4 else "summer", float(f[5]) if f.size() > 5 else 11.0)
 		var at: Vector3 = g(Vector2(a3[0], a3[2])) + Vector3.UP * a3[1]
-		pose(at, g(Vector2(b3[0], b3[2])) + Vector3.UP * b3[1], float(f[3]) if f.size() > 3 else 65.0)
+		var lk_look: Vector3 = g(Vector2(b3[0], b3[2])) + Vector3.UP * b3[1]
+		if f[0].begins_with("loc_") and w.falls != null:  # name loc_*: x,y,z in the Falls core's local frame (y over the core's origin; deck plane 3.6..7.8)
+			at = w.falls * Vector3(a3[0], a3[1], a3[2])
+			lk_look = w.falls * Vector3(b3[0], b3[1], b3[2])
+		pose(at, lk_look, float(f[3]) if f.size() > 3 else 65.0)
 		var tl: OmniLight3D = null
 		if f.size() > 6 and f[6] == "lamp":  # debug: one plain omni light 10 m ahead, 4 m up
 			tl = OmniLight3D.new()

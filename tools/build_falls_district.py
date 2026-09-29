@@ -190,7 +190,14 @@ def trails():
 # from the v3 falls_core.glb: west bank shelf 6.2-8.3, SRT bank ~1.2-1.4 at the bridge, east plateau 3.3-4.2, deck top 0.0.
 ORIGIN_Y = -3.078578          # falls.origin.y at runtime (terrain DEM mean of the footprint corners); falls_district.gd warns on drift
 CX, SX = -0.990268, 0.139173  # cos/sin of the -188 deg landmark heading
-DECK_C, DECK_R, DECK_HW = (0.0, 90.0), 91.85, 1.85   # liberty_bridge.glb deck arc (local x,z), radius, half width; deck top y = 0
+DECK_C, DECK_R, DECK_HW = (0.0, 90.0), 91.85, 1.85   # liberty_bridge.glb deck arc (local x,z), radius, half width
+# The Liberty Bridge deck is tilted about the arc's chord axis (world_builder._lm_xf) so its walking plane lands flush on the
+# upper park paths at both banks: DECK_Y_E at the east end (local x -DECK_HALF_X), DECK_Y_W at the west end. Natural bank tops
+# there (sampled from the v3 core before any carve): east 3.0-3.3 (plateau path 3.9 further on), west 7.7-8.2 (shelf 8.3).
+# The under-deck truss is ~2 m deep, so the SRT (ground ~0.6 at the west crossing) keeps > 4 m of headroom.
+DECK_Y_E, DECK_Y_W, DECK_HALF_X = 3.6, 7.8, 51.017   # MUST equal world_builder.FALLS_DECK_Y_E / _W
+def deck_y(x):
+    return DECK_Y_E + (x + DECK_HALF_X) / (2.0 * DECK_HALF_X) * (DECK_Y_W - DECK_Y_E)
 SRT_HW, SRT_LIFT = 2.4, 0.23   # concrete slab half width; slab top over the design ground (the trail ribbon is 0.2 over falls_y)
 RISER = 0.163
 
@@ -248,7 +255,7 @@ def tiers(world):
             u = r0 / (r0 - r1) if r0 != r1 else 0
             cross = cum[k] + u * (cum[k + 1] - cum[k])
     assert cross is not None, 'SRT does not cross the Liberty Bridge arc'
-    Y_N, Y_C, Y_S = 1.55, -0.20, -0.40      # design ground: core north edge (DEM), bridge crossing (deck top - slab lift), core south edge
+    Y_N, Y_C, Y_S = 1.55, 0.60, -0.40      # design ground: core north edge (DEM), under the raised bridge (natural bank), core south edge
     y = []
     for s in cum:
         y.append(Y_N + (Y_C - Y_N) * s / cross if s <= cross else Y_C + (Y_S - Y_C) * (s - cross) / (cum[-1] - cross))
@@ -291,31 +298,18 @@ def tiers(world):
         {'a': list(m1), 'b': list(m2), 'y0': round(ym, 3), 'y1': round(ym, 3), 'n': 0, 'landing': True},
         {'a': list(m2), 'b': list(b), 'y0': round(ym, 3), 'y1': round(yt, 3), 'n': n2}],
         'overlook_side': 'river'}
-    # ---- East stairs: from where the deck leaves the ground up to the plateau (curved along the deck arc) ----
-    x_start = -42.4
-    ang = lambda x: math.asin(x / DECK_R)
-    n = 20
-    n1 = 10; n2 = 10
-    def arc_pt(s_from_start):  # walk along the arc from x_start by arc length
-        th0 = ang(x_start)
-        th = th0 - s_from_start / DECK_R
-        return (DECK_R * math.sin(th), DECK_C[1] - DECK_R * math.cos(th))
-    L1, LL, L2 = n1 * 0.31, 2.0, n2 * 0.31
-    e0 = arc_pt(0); e1 = arc_pt(L1); e2 = arc_pt(L1 + LL); e3 = arc_pt(L1 + LL + L2)
-    ye1 = n1 * RISER; ye3 = n * RISER
-    east = {'id': 'east_deck_to_plateau', 'width': 3.7, 'flights': [
-        {'a': list(e0), 'b': list(e1), 'y0': 0.0, 'y1': round(ye1, 3), 'n': n1},
-        {'a': list(e1), 'b': list(e2), 'y0': round(ye1, 3), 'y1': round(ye1, 3), 'n': 0, 'landing': True},
-        {'a': list(e2), 'b': list(e3), 'y0': round(ye1, 3), 'y1': round(ye3, 3), 'n': n2}]}
     paths = [
         {'id': 'falls_west_shelf_link', 'width_m': 2.6, 'pts': [list(b), [55.0, 19.0], [60.0, 17.0], [64.1, 15.7]],
          'from_stairs': 'west_srt_to_shelf', 'join_world': list(to_world(64.1, 15.7)),
          'y_end_nat': 8.28, 'source': 'authored: stairs top to the west park path (gis_0_0 end)'},
-        {'id': 'falls_east_plateau_path', 'width_m': 3.1, 'pts': [list(e3), [-53.5, 16.0], [-56.5, 20.0], [-59.5, 26.0], [-62.0, 30.5]],
-         'from_stairs': 'east_deck_to_plateau', 'y_end_nat': 3.94, 'source': 'authored: east stairs top to the S Main sidewalk link'}]
+        {'id': 'falls_west_deck_landing', 'width_m': 3.7, 'pts': [[50.6, 13.4], [52.8, 15.8], [55.0, 19.0]],
+         'y_start': round(deck_y(50.6), 3), 'join_world': list(to_world(55.0, 19.0)), 'y_end_nat': 8.0,
+         'source': 'authored: Liberty Bridge west deck end (flush) to the shelf link'},
+        {'id': 'falls_east_plateau_path', 'width_m': 3.7, 'pts': [[-50.6, 13.3], [-53.5, 16.0], [-56.5, 20.0], [-59.5, 26.0], [-62.0, 30.5]],
+         'y_start': round(deck_y(-50.6), 3), 'y_end_nat': 3.94, 'source': 'authored: Liberty Bridge east deck end (flush) to the S Main sidewalk link'}]
     # terrain cuts (cut-only, applied in falls_core.py): design ground line and the corridor half width
     carve = [{'id': 'srt', 'pts': core_pts, 'hw': SRT_HW + 1.2, 'drop': 0.03}]
-    for st in (west, east):
+    for st in (west,):
         pts = []
         for f in st['flights']:
             steps = max(1, f['n'])
@@ -324,22 +318,23 @@ def tiers(world):
                 pts.append([f['a'][0] + (f['b'][0] - f['a'][0]) * u, f['a'][1] + (f['b'][1] - f['a'][1]) * u,
                             f['y0'] + (f['y1'] - f['y0']) * u])
         carve.append({'id': st['id'], 'pts': [[round(v, 3) for v in q] for q in pts], 'hw': st['width'] * 0.5 + 1.6, 'drop': 0.42})
-    stair_top = {st['id']: st['flights'][-1]['y1'] for st in (west, east)}
+    stair_top = {st['id']: st['flights'][-1]['y1'] for st in (west,)}
     for pth in paths:   # authored shelf / plateau paths: cut-only line from the stairs' top to the natural end height (+ walk lift)
         pts = [[q[0], q[1]] for q in pth['pts']]
         dd = densify(pts, 1.0)
         tot = sum(math.dist(a, b) for a, b in zip(dd, dd[1:])) or 1.0
         acc = 0.0
         line = []
+        y0p = pth['y_start'] if 'y_start' in pth else stair_top[pth['from_stairs']]
         for k, q in enumerate(dd):
             if k:
                 acc += math.dist(dd[k - 1], q)
             u = acc / tot
-            line.append([round(q[0], 3), round(q[1], 3), round(stair_top[pth['from_stairs']] + (pth['y_end_nat'] + 0.055 - stair_top[pth['from_stairs']]) * u, 3)])
+            line.append([round(q[0], 3), round(q[1], 3), round(y0p + (pth['y_end_nat'] + 0.055 - y0p) * u, 3)])
         carve.append({'id': pth['id'], 'pts': line, 'hw': pth['width_m'] * 0.5 + 0.9, 'drop': 0.06})
-    return {'origin_y': ORIGIN_Y, 'deck': {'center': list(DECK_C), 'radius': DECK_R, 'half_width': DECK_HW, 'top_y': 0.0},
-            'srt': srt, 'stairs': [west, east], 'paths': paths, 'carve': carve,
-            'source': 'build_falls_district.py tiers(): SRT at deck level where the Liberty Bridge lands on it (west), stairs to the shelf and plateau'}
+    return {'origin_y': ORIGIN_Y, 'deck': {'center': list(DECK_C), 'radius': DECK_R, 'half_width': DECK_HW, 'y_east': DECK_Y_E, 'y_west': DECK_Y_W, 'half_x': DECK_HALF_X},
+            'srt': srt, 'stairs': [west], 'paths': paths, 'carve': carve,
+            'source': 'build_falls_district.py tiers(): raised Liberty Bridge landing flush on both upper paths; SRT + west stairs to the shelf'}
 
 
 def river_line():

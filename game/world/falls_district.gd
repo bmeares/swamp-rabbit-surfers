@@ -308,9 +308,20 @@ func _build_upstream_join() -> void:
 # Bennett: the Falls Park trail must be light-grey concrete and FLAT beside the wall incline, and the Liberty Bridge must land
 # on real walking paths. Design (data/falls_district.json "tiers", tools/build_falls_district.py) is in the core's local
 # frame; assets-src/landmarks/v3_falls_core.py cuts the terrain to it. Here: the SRT as a level-across concrete slab with
-# retaining walls (west of it the bank is cut, east of it the river drop is filled), the west stairs from the SRT (which
-# meets the Liberty Bridge deck flush) up to the west shelf, the east stairs from the deck up to the plateau, and the
-# shelf/plateau paths. Every tread, riser, slab and wall is collidable; risers are <= 0.165 m.
+# retaining walls (west of it the bank is cut, east of it the river drop is filled), the west stairs from the SRT up to the
+# west shelf, the shelf/plateau paths, and the two flush landings of the RAISED Liberty Bridge (its deck plane is tilted
+# DECK_Y_E -> DECK_Y_W, see deck_local_xf()), with stone footings under its two masts. Every tread, riser, slab and wall is
+# collidable; risers are <= 0.165 m.
+# The Liberty Bridge deck plane (falls-local y at the two deck ends, x = -/+ DECK_HALF_X; +x is west). Mirrors
+# tools/build_falls_district.py DECK_Y_E/W; tiers.deck in the json carries the same numbers (check_falls_district compares).
+const DECK_Y_E := 3.6
+const DECK_Y_W := 7.8
+const DECK_HALF_X := 51.017
+static func deck_local_xf() -> Transform3D:  # the liberty_bridge glb's transform relative to falls_park's (same origin)
+	var th := atan2(DECK_Y_W - DECK_Y_E, 2.0 * DECK_HALF_X)
+	return Transform3D(Basis(Vector3(0, 0, 1), th), Vector3(0.0, (DECK_Y_E + DECK_Y_W) * 0.5, 0.0))
+static func deck_y_at(x: float) -> float:  # falls-local y of the deck top at local x
+	return DECK_Y_E + (x + DECK_HALF_X) / (2.0 * DECK_HALF_X) * (DECK_Y_W - DECK_Y_E)
 const TIER_UV := 0.25        # concrete joints every 4 m
 const TIER_PARAPET := 0.5    # stair cheek walls stand this far over the treads
 var tier_report := {}
@@ -330,7 +341,7 @@ func _build_bridge_landings() -> void:
 	var walls := MB.new()
 	var rails := MB.new()
 	var stairs_top := {}
-	_trim_bridge_ends()
+	_bridge_footings()
 	_tier_srt(T.srt, walk, walls, rails)
 	for st: Dictionary in T.stairs:
 		stairs_top[st.id] = _tier_stairs(st, walk, walls, rails)
@@ -343,55 +354,44 @@ func _build_bridge_landings() -> void:
 		terrain.falls_bench_register(bench_segs)
 	print("FALLS_TIERS srt_core_pts=", (T.srt.core_pts as Array).size(), " segs=", tier_segs.size(), " report=", tier_report)
 
-# The bridge glb's deck, rails and lights run on under the hill at both ends (the deck plane is 0-5 m under the banks). At the
-# west end the SRT slab lies over that buried deck, so its rails would stand across the trail; at the east end the stairs climb
-# over it. Drop the triangles of the buried deck (near the deck axis, below rail height, past the landing) from this instance's mesh.
-const BRIDGE_TRIM_W := 31.3   # local x: the SRT slab's east edge at the crossing
-const BRIDGE_TRIM_E := -42.6  # local x: where the deck leaves the ground on the east bank
-func _trim_bridge_ends() -> void:
-	var lm = terrain.landmarks.get("liberty_bridge") if "landmarks" in terrain else null
-	if lm == null:
-		return
-	var inv := falls.affine_inverse()
-	var trimmed := 0
-	for mi: MeshInstance3D in lm.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh == null or not (mi.mesh is ArrayMesh) and not (mi.mesh is Mesh):
+# The two masts' plinths (glb x +-30.5, z 0.56, base y -8.3, 1.5 m square) stood on the gorge ledges; with the deck raised
+# they would hang in the air. A stone footing shaft from each plinth down to the ground under it (the glb has no mast collider).
+const MAST_BASE_LOCAL := [Vector3(-30.5, -8.3, 0.56), Vector3(30.5, -8.3, 0.56)]
+func _bridge_footings() -> void:
+	var bx: Transform3D = falls * deck_local_xf()
+	for i in 2:
+		var top: Vector3 = bx * MAST_BASE_LOCAL[i]
+		var g := _height(Vector2(top.x, top.z))
+		for off: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			g = minf(g, _height(Vector2(top.x, top.z) + off * 1.0))
+		var bottom := g - 1.2
+		var h := top.y + 0.3 - bottom
+		if h < 0.4:
 			continue
-		var src: Mesh = mi.mesh
-		var out := ArrayMesh.new()
-		var xf: Transform3D = inv * mi.global_transform
-		var changed := false
-		for si in src.get_surface_count():
-			var arrays := src.surface_get_arrays(si)
-			var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var ix = arrays[Mesh.ARRAY_INDEX]
-			var idx: PackedInt32Array = ix if ix is PackedInt32Array and not ix.is_empty() else PackedInt32Array(range(v.size()))
-			var keep := PackedInt32Array()
-			var lv := PackedVector3Array()
-			lv.resize(v.size())
-			for i in v.size():
-				lv[i] = xf * v[i]
-			for t in range(0, idx.size() - 2, 3):
-				var buried := 0
-				for j in 3:
-					var q: Vector3 = lv[idx[t + j]]
-					var w := q.x >= BRIDGE_TRIM_W or q.x <= BRIDGE_TRIM_E
-					if w and q.y < 1.6 and absf(q.z - (90.0 - sqrt(91.85 * 91.85 - q.x * q.x))) < 3.2:
-						buried += 1
-				if buried == 3:
-					continue
-				keep.append(idx[t])
-				keep.append(idx[t + 1])
-				keep.append(idx[t + 2])
-			if keep.size() != idx.size():
-				changed = true
-			arrays[Mesh.ARRAY_INDEX] = keep
-			out.add_surface_from_arrays(src.surface_get_primitive_type(si), arrays)
-			out.surface_set_material(out.get_surface_count() - 1, src.surface_get_material(si))
-			trimmed += (idx.size() - keep.size()) / 3
-		if changed:
-			mi.mesh = out
-	tier_report["bridge_trimmed_tris"] = trimmed
+		var mi := MeshInstance3D.new()
+		mi.name = "Liberty_mast_footing_" + ("east" if i == 0 else "west")
+		var cm := CylinderMesh.new()
+		cm.top_radius = 1.0
+		cm.bottom_radius = 1.25
+		cm.height = h
+		cm.radial_segments = 8
+		cm.rings = 1
+		mi.mesh = cm
+		mi.material_override = mats.wallstone
+		mi.position = Vector3(top.x, bottom + h * 0.5, top.z)
+		add_child(mi)
+		var body := StaticBody3D.new()
+		body.name = mi.name + "_collision"
+		var cs := CollisionShape3D.new()
+		var sh := CylinderShape3D.new()
+		sh.radius = 1.1
+		sh.height = h
+		cs.shape = sh
+		body.position = mi.position
+		body.add_child(cs)
+		add_child(body)
+		collision_count += 1
+		tier_report["mast_footing_" + ("east" if i == 0 else "west")] = {"base_y": snappedf(top.y, 0.01), "ground": snappedf(g, 0.01), "h": snappedf(h, 0.01)}
 
 # One strip of level-across surface with edge walls. P/N: centre line + unit left normals (xz); ys: surface y per sample.
 func _tier_strip(P: PackedVector2Array, N: PackedVector2Array, ys: PackedFloat32Array, hw: float, walk: MB, walls: MB, rails: MB,
@@ -643,7 +643,7 @@ func _tier_path(p: Dictionary, stairs_top: Dictionary, walk: MB, walls: MB, rail
 	var P: PackedVector2Array = pr.P
 	var N: PackedVector2Array = pr.N
 	var n := P.size()
-	var y_a: float = float(stairs_top.get(p.from_stairs, falls.origin.y + float(p.y_end_nat)))
+	var y_a: float = falls.origin.y + float(p.y_start) if p.has("y_start") else float(stairs_top.get(p.get("from_stairs", ""), falls.origin.y + float(p.y_end_nat)))
 	var y_b: float = falls.origin.y + float(p.y_end_nat) + FALLS_WALK_LIFT_T
 	if p.has("join_world"):
 		var jy := _bench_y_near(Vector2(float(p.join_world[0]), float(p.join_world[1])), 4.0)
