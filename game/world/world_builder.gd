@@ -2426,7 +2426,7 @@ func _falls_sidewalk_park_end(a: Vector3, b: Vector3) -> bool:
 const CACHE_VER := "world1"
 const CACHED_EMIT := ["_ribbon_emit", "_polys_emit", "_boxes_emit", "_water_emit", "_marks_emit"]
 const CACHE_DATA := ["res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json", "res://data/places.json", "res://data/zoo_boundary.json",
-	"res://data/heightmap_4m.bin", "res://data/trees_inventory.bin", "res://data/content/profiles.json", "res://data/content/nb_footprints.json",
+	"res://data/heightmap_4m.bin", "res://data/heightmap_4m.rgba.bin", "res://data/control_4m_regions.webp.bin", "res://data/trees_inventory.bin", "res://data/content/profiles.json", "res://data/content/nb_footprints.json",
 	"res://data/path_grade.json", "res://data/parking_lots.json", "res://data/trees_aerial.bin",
 	"res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json"]
 var _cache_dir := ""   # "" = off
@@ -3554,7 +3554,7 @@ func _neighborhood_dressing(w: Dictionary):
 		return
 	for lm_id in landmarks_xz:  # historic markers at the hero landmarks
 		var mp := "res://assets/v2/landmarks/%s.glb" % lm_id
-		if _has(mp) and not lm_id.begins_with("kgmu") and not lm_id.begins_with("unity_park_"):
+		if (_has(mp) or (lm_id == "falls_park" and _has("res://assets/v3/falls_core.glb"))) and not lm_id.begins_with("kgmu") and not lm_id.begins_with("unity_park_"):  # falls_park.glb itself is not shipped (falls_core replaced it)
 			var m0: Vector2 = landmarks_xz[lm_id] + Vector2(18, 0)
 			if lm_id in FALLS_IDS and falls != null:  # 18 m east of the shared origin is the plunge pool: the bank-top lawns
 				var b: Vector3 = falls * Vector3(34.0 if lm_id == "falls_park" else -34.0, 0, -12.0)

@@ -371,7 +371,15 @@ func aerial_pending() -> int:
 
 func _init():
 	meta = JSON.parse_string(FileAccess.get_file_as_string(HM + ".json"))
-	var raw := FileAccess.get_file_as_bytes(HM + ".bin").decompress(int(meta.bytes), FileAccess.COMPRESSION_DEFLATE)
+	var raw := PackedByteArray()
+	if FileAccess.file_exists(HM + ".rgba.bin"):  # assets-src/shrink/heightmap_webp.py: the same bytes as a lossless WebP (2 samples per RGBA pixel), 18.6 MB instead of 33.3
+		var wp := Image.new()
+		if wp.load_webp_from_buffer(FileAccess.get_file_as_bytes(HM + ".rgba.bin")) == OK and wp.get_format() == Image.FORMAT_RGBA8:
+			raw = wp.get_data()
+		if raw.size() != int(meta.bytes):
+			raw = PackedByteArray()
+	if raw.is_empty():
+		raw = FileAccess.get_file_as_bytes(HM + ".bin").decompress(int(meta.bytes), FileAccess.COMPRESSION_DEFLATE)
 	img = Image.create_from_data(int(meta.cols), int(meta.rows), false, Image.FORMAT_RH, raw)
 	px = meta.px_m
 	# ponytail: pixel centers are really at top_left + px/2; Terrain3D vertices sit on multiples of px,
@@ -718,15 +726,23 @@ var _far_mat: StandardMaterial3D
 # res://data/control_4m_regions.bin (tools/osm write_control_regions): per region its deflated control map and the
 # far-field grid's base texture ids. false (and the per-launch cut below) if missing or cut for another region size.
 const CTL_REGIONS = "res://data/control_4m_regions.bin"
+const CTL_REGIONS_WEBP = "res://data/control_4m_regions.webp.bin"  # assets-src/shrink/control_regions_webp.py: the same regions, blobs as lossless WebP (9.4 MB instead of 16.4)
+var _ctl_path := CTL_REGIONS
 var _ctl_at := {}  # Vector2i region -> Vector2i(file offset, length) of its blob in CTL_REGIONS
 func _ctl_blob(loc: Vector2i) -> PackedByteArray:
 	if _ctl.has(loc):
 		return _ctl[loc]
 	if not _ctl_at.has(loc):
 		return PackedByteArray()
-	var f := FileAccess.open(CTL_REGIONS, FileAccess.READ)
+	var f := FileAccess.open(_ctl_path, FileAccess.READ)
 	f.seek(_ctl_at[loc].x)
-	return f.get_buffer(_ctl_at[loc].y)
+	var blob := f.get_buffer(_ctl_at[loc].y)
+	if blob.size() > 12 and blob[0] == 0x52 and blob[1] == 0x49 and blob[2] == 0x46 and blob[3] == 0x46:  # "RIFF": a WebP blob (SRW1), handed on as the deflated map the callers decompress
+		var wp := Image.new()
+		if wp.load_webp_from_buffer(blob) != OK or wp.get_format() != Image.FORMAT_RGBA8:
+			return PackedByteArray()
+		return wp.get_data().compress(FileAccess.COMPRESSION_DEFLATE)
+	return blob
 
 # Outside the source raster the pre-cut control maps contain lawn ID zero (or
 # no map at all). Ease into a forest-floor tint so the vista reads as canopy
@@ -788,8 +804,9 @@ func _vista_ctl_blob(loc: Vector2i) -> PackedByteArray:
 	_north_ctl[loc] = raw.compress(FileAccess.COMPRESSION_DEFLATE)
 	return _north_ctl[loc]
 func _read_regions(rs: int) -> bool:
-	var f := FileAccess.open(CTL_REGIONS, FileAccess.READ) if FileAccess.file_exists(CTL_REGIONS) else null
-	if f == null or f.get_buffer(4).get_string_from_ascii() != "SRC1":
+	_ctl_path = CTL_REGIONS_WEBP if FileAccess.file_exists(CTL_REGIONS_WEBP) else CTL_REGIONS
+	var f := FileAccess.open(_ctl_path, FileAccess.READ) if FileAccess.file_exists(_ctl_path) else null
+	if f == null or f.get_buffer(4).get_string_from_ascii() not in ["SRC1", "SRW1"]:
 		return false
 	var frs := f.get_32()
 	var fs := f.get_32()
