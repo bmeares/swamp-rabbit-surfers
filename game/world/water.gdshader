@@ -41,8 +41,11 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 0.35;
 	vec2 fp = w.xz * 0.09 - flow * TIME * 10.0;
 	float n = vnoise(fp) * 0.7 + vnoise(fp * 2.3 + 5.1) * 0.3;
+	// build 3 playtest: the crisp contour lines read as road paint. Now a soft, broken, translucent, drifting foam wisp.
 	float aa = fwidth(n) * 1.2 + 1e-4;
-	float foam = (1.0 - smoothstep(0.009, 0.009 + aa, abs(n - 0.5))) * 0.8;   // thin contour lines
+	float line = 1.0 - smoothstep(0.004, 0.03 + aa, abs(n - 0.5));
+	float brk = smoothstep(0.42, 0.7, vnoise(w.xz * 0.35 + flow * TIME * 25.0 + vec2(7.3, 1.9)) * 0.65 + vnoise(w.xz * 1.1 - flow * TIME * 30.0) * 0.35);
+	float foam = line * brk * 0.4;
 	vec3 base = max(mix(vec3(dot(deep, vec3(0.3, 0.59, 0.11))), deep, saturate), vec3(0.0)) * lift;
 	vec3 col = mix(base, base * 1.6 + 0.03, smoothstep(0.55, 0.75, n) * 0.6);  // painterly lighter patches (deep follows the season)
 	vec2 g = w.xz * 2.6 + flow * TIME * 13.0;

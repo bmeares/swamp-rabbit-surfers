@@ -7,6 +7,7 @@ extends Node
 # Main St -> the Swamp Rabbit Trail to Unity Park -> north up the trail. Writes user://logs/bench_<timestamp>.json.
 #   --bench=city   (default) about 120 s, to just past Unity Park
 #   --bench=north  the whole route north to Reedy River (4 km) and back to Unity Park
+#   --bench-shots  instead of the route, park the rider at SHOTS waypoints and save viewport PNGs to user://logs/shots/
 #   --bench-secs=N cap the run; --bench-speed=M m/s; --quality=Low|High|Ultra; --hour=H; --bench-warmup=S (default 8)
 
 const ROUTE: Array[Vector2] = [
@@ -26,6 +27,15 @@ const ROUTE: Array[Vector2] = [
 	Vector2(-1834, -1797), Vector2(-1834, -1831), Vector2(-1832, -1867), Vector2(-1817, -2054),
 	Vector2(-1812, -2109), Vector2(-1811, -2149), Vector2(-1813, -2193), Vector2(-1823, -2253),
 	Vector2(-1834, -2292)]
+# name, position, look-at point (the rider faces it; the follow camera sits behind). Poses 02/04/05/07/09/10 re-picked on rog
+# (build 3 playtest fix): the old ones put the camera inside a building; these stand on open street / trail / riverwalk.
+const SHOTS := [
+	["falls_lower_pool", Vector2(6, 109), Vector2(0, 80)], ["liberty_bridge", Vector2(0, 150), Vector2(0, 96)],
+	["riverplace_plaza", Vector2(-95, -140), Vector2(-125, -124)], ["s_main_underpass", Vector2(-38, -27), Vector2(-38, -80)],
+	["river_st_underpass", Vector2(-172, -306), Vector2(-186, -326)], ["main_st", Vector2(111.5, -360.8), Vector2(149.2, -461.6)],
+	["academy_viaduct", Vector2(-266, -368), Vector2(-240, -330)], ["auro_bridge", Vector2(-1008, -543), Vector2(-1036, -614)],
+	["residential_trees", Vector2(1000, 1000), Vector2(1050, 1050)], ["4_mchan_st", Vector2(-230, 888), Vector2(-330, 905)],
+	["ella_mae_logan_playground", Vector2(-262, 846), Vector2(-240, 841)], ["paris_mountain", Vector2(2438, -8558), Vector2(2000, -9000)]]
 const BACKUP := "user://bench_backup/"
 const FILES := ["settings.json", "save.json", "renderer_override.cfg"]
 const BUCKETS := [8.3, 11.1, 16.7, 22.2, 33.3, 50.0, 100.0]
@@ -36,7 +46,11 @@ var speed := 24.3   # ebike 18 m/s x sprint 1.35
 var secs := 120.0
 var warmup := 8.0
 var hour := 12.0
-var state := "wait"   # wait -> loading -> warmup -> run -> done
+var state := "wait"   # wait -> loading -> warmup -> run -> done   (shots: warmup -> shots)
+var shots := false
+var _shots: Array = []   # SHOTS, or user://shots.json ([[name, [x, z], [look_x, look_z]], ...]) to try poses without a new export
+var _shot_i := 0
+var _shot_t := 0.0
 var main: Node
 var player: Node3D
 var _pts: Array[Vector2] = []
@@ -55,6 +69,7 @@ var _span0 := {}
 var _frames0 := 0
 var _stamp := ""
 var _quality := ""
+var _res := "Auto"   # render resolution for the run (the tier's own scale); the user's setting is restored afterwards
 
 func _ready() -> void:
 	_restore()   # a bench that was killed before it could put the user's files back
@@ -64,6 +79,14 @@ func _ready() -> void:
 			active = true
 			if a.begins_with("--bench="):
 				route_name = a.get_slice("=", 1)
+		elif a == "--bench-shots":
+			active = true
+			shots = true
+			_shots = SHOTS
+			if FileAccess.file_exists("user://shots.json"):
+				var j = JSON.parse_string(FileAccess.get_file_as_string("user://shots.json"))
+				if j is Array and not j.is_empty():
+					_shots = j.map(func(e): return [e[0], Vector2(e[1][0], e[1][1]), Vector2(e[2][0], e[2][1])])
 		elif a.begins_with("--bench-secs="):
 			secs = float(a.get_slice("=", 1))
 		elif a.begins_with("--bench-speed="):
@@ -74,6 +97,8 @@ func _ready() -> void:
 			hour = float(a.get_slice("=", 1))
 		elif a.begins_with("--quality="):
 			_quality = a.get_slice("=", 1)
+		elif a.begins_with("--bench-res="):
+			_res = a.get_slice("=", 1)
 	if not active:
 		set_process(false)
 		set_physics_process(false)
@@ -95,6 +120,8 @@ func _ready() -> void:
 			load("res://world/env.gd").save_quality(_quality)   # backed up above, restored at the end
 		else:
 			push_warning("bench: unknown --quality=%s" % _quality)
+	if _res in load("res://world/env.gd").RENDER_RESOLUTIONS:
+		load("res://world/env.gd").save_render_resolution(_res)   # backed up above (settings.json), restored at the end
 	_stamp = Time.get_datetime_string_from_system().replace(":", "").replace("-", "")
 	PerfTelemetry.enabled = true
 	PerfTelemetry.on_frame = _on_frame
@@ -139,6 +166,8 @@ func _on_frame(ms: float, _spans: Dictionary) -> void:
 
 func _process(dt: float) -> void:
 	match state:
+		"shots":
+			_shots_step(dt)
 		"wait":   # the title is up once main has its world, env and menus and no rider yet
 			main = get_tree().current_scene
 			_wait_t += dt
@@ -161,6 +190,10 @@ func _process(dt: float) -> void:
 		"warmup":   # let the first tiles / glbs at the start pose stream in before measuring
 			_wait_t += dt
 			_place(0.0)
+			if _wait_t >= warmup and shots:
+				_wait_t = 0.0
+				state = "shots"
+				return
 			if _wait_t >= warmup:
 				_frames.clear()
 				_hitches.clear()
@@ -172,7 +205,43 @@ func _process(dt: float) -> void:
 				state = "run"
 				print("BENCH run")
 
+func _shot_pose() -> void:
+	var w: Array = _shots[_shot_i]
+	var dir: Vector2 = (w[2] - w[1]).normalized()
+	player.global_position = main.ground(w[1]) + Vector3.UP * 0.3
+	player.rotation.y = atan2(-dir.x, -dir.y)
+	player.velocity = Vector3.ZERO
+
+func _shots_step(dt: float) -> void:
+	if _shot_i >= _shots.size():
+		state = "done"
+		PerfTelemetry.log_line("BENCH shots done")
+		print("BENCH shots done")
+		_restore()
+		if DisplayServer.get_name() == "headless" or OS.has_feature("mobile"):
+			get_tree().quit()
+		else:
+			OS.kill(OS.get_process_id())
+		return
+	_shot_pose()
+	_shot_t += dt
+	if _shot_t >= (12.0 if _shot_i in [0, _shots.size() - 1] else 7.0) and not _shot_busy:
+		_shot_busy = true
+		await RenderingServer.frame_post_draw
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://logs/shots"))
+		var img := get_viewport().get_texture().get_image()
+		var path := "user://logs/shots/%02d_%s.png" % [_shot_i, _shots[_shot_i][0]]
+		img.save_png(path)
+		PerfTelemetry.log_line("SHOT %s pos=%s" % [path, str(_shots[_shot_i][1])])
+		_shot_i += 1
+		_shot_t = 0.0
+		_shot_busy = false
+
+var _shot_busy := false
+
 func _physics_process(dt: float) -> void:
+	if state == "shots" and is_instance_valid(player) and _shot_i < _shots.size():
+		_shot_pose()
 	if state != "run":
 		return
 	_game_t += dt

@@ -171,6 +171,8 @@ static func ultra_ok(gb := -1.0) -> bool:
 	var g := ram_gb() if gb < 0.0 else gb
 	return g <= 0.0 or g >= ULTRA_MIN_GB - 1.0  # a "12 GB" PC reports ~11.6 GiB after reserved memory
 static func effective_quality(q: String, gb := -1.0) -> String:
+	if OS.has_feature("web"):
+		return "Low"  # web tier (game/web): Compatibility renderer, one quality level
 	return "High" if q == "Ultra" and not ultra_ok(gb) else q
 static func ultra_note(gb := -1.0) -> String:  # the Settings line under Quality ("" when Ultra is available)
 	var g := ram_gb() if gb < 0.0 else gb

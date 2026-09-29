@@ -31,6 +31,7 @@ const ENV = preload("res://world/env.gd")
 const MAP = preload("res://ui/map_screen.gd")
 const CONTENT = preload("res://content/content.gd")
 const MENUS = preload("res://ui/menus.gd")
+const WARMUP = preload("res://world/pipeline_warmup.gd")
 const HUD = preload("res://ui/hud.gd")    # themed HUD + touch controls (it reads save / msg / hud_prompt)
 const FOCUS = preload("res://world/focus.gd")
 const GROUND_RAY = preload("res://world/ground_ray.gd")
@@ -158,6 +159,7 @@ func _title():
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_start()
+	await WARMUP.run(get_tree(), self)   # pipelines built behind the loading screen (world/pipeline_warmup.gd)
 	l.queue_free()
 	if me() == null:
 		env.load_state({"season": "fall", "hour": 18.5, "frozen": true})  # title: Codex's vista, 18:30 in fall
@@ -207,8 +209,12 @@ func begin(new_game: bool):
 	while min_t.time_left > 0.0 or (w.ring_progress(at, 450.0, false) < 1.0 and max_t.time_left > 0.0):
 		await get_tree().process_frame
 	print("CONTINUE ready in %d ms (place round the rider %.0f %%)" % [Time.get_ticks_msec() - t0, 100.0 * w.ring_progress(at, 450.0, false)])
-	w.pump_budget_ms = w.STREAM_BUDGET_MS
 	menus.progress_src = Callable()
+	var tg := Time.get_ticks_msec()   # the landmark glbs round the rider (the falls, the bridge) are on threads: give them up to 10 s, so the warm-up sees their meshes
+	while w.ring_progress(at, 450.0, true) < 1.0 and Time.get_ticks_msec() - tg < 10000:
+		await get_tree().process_frame
+	await WARMUP.run(get_tree(), self)   # what the rider's ring added since the title's warm-up
+	w.pump_budget_ms = w.STREAM_BUDGET_MS
 	l.queue_free()
 
 func to_title():

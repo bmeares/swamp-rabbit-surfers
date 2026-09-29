@@ -34,6 +34,8 @@ static var _tex_raw := PackedByteArray()  # the decompressed terrain_tex.bin whi
 var meta := {}
 var img: Image      # FORMAT_RH (the .bin is float16: RF would only double the memory)
 var t3d: Node3D     # Terrain3D, or null on the fallback path
+var _web_at := Vector2.ZERO
+var _web: Node3D    # web tier (game/web/web_terrain.gd): the heightmap as streamed meshes + HeightMapShape3D, no GDExtension
 var origin := Vector2.ZERO  # world XZ of pixel (0, 0)
 var px := 4.0
 var server := false  # no render meshes needed
@@ -158,6 +160,15 @@ static func _aerial_load(ax: Dictionary, core: bool):
 	ax.aer = a
 
 # Aerial colour at world (x, z) from the 64 m copy (far field), sRGB.
+# The same at the loaded aerial's own resolution (16 m on the Low tier); web terrain vertex colours.
+func aerial_far_fine(x: float, z: float) -> Color:
+	if not _aer_ready:
+		return FAR_COL[0]
+	var m: Dictionary = _ax.m
+	var a: Image = _ax.aer
+	var q := Vector2i(((Vector2(x, z) - Vector2(m.top_left_x_m, m.top_left_z_m)) / float(m.px_m)).floor()).clamp(Vector2i.ZERO, a.get_size() - Vector2i.ONE)
+	return a.get_pixelv(q)
+
 func aerial_far(x: float, z: float) -> Color:
 	if not _aer_ready:
 		return FAR_COL[0]
@@ -503,8 +514,23 @@ func _ready():
 		var vista := NorthVista.new()
 		vista.terrain = self
 		add_child(vista)
+	elif OS.has_feature("web") or "--web-terrain" in OS.get_cmdline_user_args():
+		_web_terrain()
 	else:
 		_fallback()
+
+# Web tier: Terrain3D's only web binary is single-threaded, the game needs the threaded template (see game/web).
+func _web_terrain():
+	_reg_m = 256.0 * px  # tools/osm REGION_PX: the control-map region grid
+	_aer_on = _aer_exists()
+	if _aer_on:
+		_aerial_start(false)
+	_read_regions(256)
+	_web = load("res://web/web_terrain.gd").new()
+	add_child(_web)
+	_web_at = focus0
+	_web.setup(self, focus0, radius)
+	_web.apply_season("fall", 0.0)
 
 # Match Terrain3D's fixed diagonal in each 4 m quad. Bilinear interpolation
 # can sit more than a metre above or below its rendered/physical triangle on
@@ -877,7 +903,11 @@ func _far_mesh_step():
 
 # Load the regions within `radius` of p (rect distance), drop those beyond radius + REGION_HYST.
 func stream(p: Vector2):
-	if t3d == null or p.distance_to(_stream_at) < 64.0:
+	if t3d == null:
+		if _web:
+			_web.stream_now(p)
+		return
+	if p.distance_to(_stream_at) < 64.0:
 		return
 	_stream_at = p
 	var changed := false
@@ -1053,8 +1083,13 @@ func _physics_process(_dt):
 	PerfTelemetry.add(&"terrain", Time.get_ticks_usec() - pt)
 
 func _terrain_tick():
-	if _aer_on and t3d:
+	if _aer_on and (t3d or _web):
 		_aerial_poll()
+	if _web:
+		var wf := get_tree().get_nodes_in_group("collide_focus")
+		if wf:
+			_web_at = Vector2(wf[0].global_position.x, wf[0].global_position.z)
+		_web.update(_web_at)
 	if cam:
 		if cam.current:  # belt and braces: the proxy never renders
 			cam.clear_current(false)
@@ -1102,6 +1137,8 @@ func _fallback():
 # ponytail: the fallback path keeps its ground there; the glb's own terrain sits on top.
 func hole(xf: Transform3D, half: Vector2):
 	if t3d == null:
+		if _web:
+			_web.add_hole(xf, half)
 		return
 	_holes.append([xf, half])
 	_cut(xf, half)
@@ -1132,6 +1169,8 @@ func tint(i: int, season: String, snow := 0.0) -> Color:
 	return mul.lerp(Color(SNOW.r / avg.r, SNOW.g / avg.g, SNOW.b / avg.b), clampf(snow, 0.0, 1.0) * (0.6 if i == 4 else 0.8))
 
 func apply_season(season: String, snow := 0.0):
+	if _web:
+		_web.apply_season(season, snow)
 	if t3d and t3d.assets:
 		for i in mini(MATS.size(), t3d.assets.get_texture_count()):
 			var tc := tint(i, season, snow)

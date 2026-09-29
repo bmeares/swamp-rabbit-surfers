@@ -101,7 +101,7 @@ def shade_sail(g):
                 tri=[(i+1,j),(i+1,j+1),(i,j+1)];g.face([g.vert(pt(*t)) for t in tri],[g.uv_at('paint',.5,.5)]*3)
 
 def surface(g):
-    g.box((0,0,-.15),(5,5,.36),'rubber')
+    g.box((0,0,-.57),(5,5,1.2),'rubber')   # 1.2 m deep skirt: world_builder seats the pad on the slope (buries the downhill side)
     quad(g,[(-2.5,-.4,.034),(2.5,-1.2,.034),(2.5,-.6,.034),(-2.5,.2,.034)],'paint')
     g.ellipsoid((1.3,1.3,.03),(.85,.85,.004),'cloth',segments=16,rings=3)
     g.ellipsoid((-1.4,-1.5,.03),(.6,.6,.004),'dark_paint',segments=14,rings=3)

@@ -890,7 +890,7 @@ static func style_tag(l: Label3D, a := 1.0, backing := true, size := TAG_SIZE) -
 	var old := l.get_node_or_null("Backing")
 	if old:
 		old.free()
-	if backing and l.text.strip_edges() != "":
+	if backing and l.text.strip_edges() != "" and not OS.has_feature("web"):  # web: instance uniforms are capped (4096) in Compatibility
 		if _tag_mat == null:
 			_tag_mat = ShaderMaterial.new()
 			_tag_mat.shader = TAG_BACK

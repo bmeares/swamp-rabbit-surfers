@@ -448,6 +448,8 @@ func _paint_party(o: Control):
 
 # Title screen: Co-op (Host / Join) under New Game.
 func _attach_title(menus: Node, t: Control):
+	if OS.has_feature("web"):
+		return  # web tier: no ENet in browsers, no co-op panel
 	t.set_meta("net", true)
 	var boxes := t.get_children().filter(func(c): return c is VBoxContainer)
 	if boxes.is_empty() or not boxes[0].has_node("NewGame"):

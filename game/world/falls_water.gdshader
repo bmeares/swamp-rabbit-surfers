@@ -65,12 +65,11 @@ void fragment() {
 	float v = along - TIME * spd;
 	float fine = fbm(vec2(across * 9.0 + 11.0, v * 0.7));
 	float churn = fbm(vec2(across * 0.7, along * 0.7) + TIME * vec2(0.13, -0.21));
-	// Broken broad froth follows each physical drop, while dark tea-water
-	// remains between its streaks. The noise has no hard repeated lip line.
-	float broken = smoothstep(0.33, 0.65,
-		0.55 * vnoise(vec2(across * 0.32, along * 0.18))
-		+ 0.45 * vnoise(vec2(across * 0.95, along * 0.65) + TIME * 0.1));
-	float foam = steep * (0.04 + 0.86 * broken) * (0.72 + 0.28 * churn);
+	// Falling water: narrow white streaks stretched along the fall line and racing downhill (v carries TIME), dark tea-water
+	// between; no broad low-frequency blobs (they read as grey-white camouflage).
+	float sn = 0.6 * vnoise(vec2(across * 3.2, v * 0.16)) + 0.4 * vnoise(vec2(across * 7.5 + 5.0, v * 0.30 - 2.0));
+	float broken = smoothstep(0.46, 0.68, sn);
+	float foam = steep * (0.05 + 0.85 * broken) * (0.8 + 0.2 * churn);
 	foam += (1.0 - steep) * smoothstep(0.70, 0.84, churn) * 0.08;
 	foam = clamp(foam, 0.0, 0.9);
 	ALBEDO = mix(water, foam_col * (0.76 + 0.12 * fine), foam);

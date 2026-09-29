@@ -245,7 +245,7 @@ def _rnd(i):
     return (math.sin(i*12.9898)*43758.5453)%1.0
 
 
-def add_rock(vg, idx, x, y, rx, ry, top, yaw=0.0, region='steel', seed=0):
+def add_rock(vg, idx, x, y, rx, ry, top, yaw=0.0, region='steel', seed=0, slab=False):
     """Low convex boulder with a flat-ish top at falls-local z `top`; buried 0.35 m below the lowest footprint sample."""
     segs=10
     ca,sa=math.cos(yaw),math.sin(yaw)
@@ -254,6 +254,8 @@ def add_rock(vg, idx, x, y, rx, ry, top, yaw=0.0, region='steel', seed=0):
     base=min(foot)-.35
     h=top-base
     profile=[(0.92,0.0),(1.0,0.30),(0.93,0.62),(0.64,1.0)]
+    if slab:  # flat granite slab: near-vertical edge, broad flat top
+        profile=[(0.95,0.0),(1.0,0.45),(0.97,0.85),(0.88,1.0)]
     jit=[1+.12*(_rnd(seed*31+k)-.5) for k in range(segs)]
     verts=[]
     for rf,hf in profile:
@@ -284,9 +286,18 @@ def granite():
     def pu(u,y): return center(y)+u
     # Route A: stepping stones across the lower pool, east bank -> west bank (y ~ +2.5..+5)
     xs=[(-11.0,3.0),(-8.5,4.4),(-5.9,3.2),(-3.2,4.6),(-0.5,3.4),(2.2,4.4),(4.8,3.3),(7.4,4.5),(10.0,3.6)]
+    # varied: some flat slabs (long axis across the route, low), some tall irregular blocks, random yaw, jittered spots
+    kinds=['slab','round','tall','slab','round','slab','tall','round','slab']
     for n,(u,y) in enumerate(xs):
-        top=water_z(pu(u,y),y)+.42+.16*_rnd(n+3)
-        add_rock(vg,idx,pu(u,y),y,1.15+.25*_rnd(n),1.1+.2*_rnd(n+9),top,yaw=n*.7,seed=n); idx+=1
+        k=kinds[n]
+        u+=.5*(_rnd(n+21)-.5)*2; y+=.45*(_rnd(n+33)-.5)*2
+        if k=='slab':
+            rx=1.5+.5*_rnd(n); ry=.8+.25*_rnd(n+9); top=water_z(pu(u,y),y)+.26+.08*_rnd(n+3)
+        elif k=='tall':
+            rx=.75+.2*_rnd(n); ry=.7+.2*_rnd(n+9); top=water_z(pu(u,y),y)+.62+.2*_rnd(n+3)
+        else:
+            rx=1.05+.3*_rnd(n); ry=.95+.3*_rnd(n+9); top=water_z(pu(u,y),y)+.4+.12*_rnd(n+3)
+        add_rock(vg,idx,pu(u,y),y,rx,ry,top,yaw=_rnd(n+50)*3.1,seed=n,slab=(k=='slab')); idx+=1
     # Route B: boulders that take the pool up to the first buttress ledge (both sides of the buttress)
     for (u,y,dz) in [(-5.0,-0.4,.30),(-3.6,-2.0,.55),(3.9,-1.0,.30),(3.4,-2.6,.55)]:
         add_rock(vg,idx,pu(u,y),y,1.2,1.1,water_z(pu(u,y),y)+dz+ .1,yaw=idx*.9,seed=idx); idx+=1

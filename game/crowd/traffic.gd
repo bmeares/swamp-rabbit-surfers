@@ -258,7 +258,7 @@ func census(fill: bool, pos: Vector2):
 			if is_art:
 				n_art -= 1
 			_drop(car)
-	var art_tries := 240 if fill else 30  # spawns keep SPAWN_GAP clear, so more tries fit the same count
+	var art_tries := 800 if fill else 30  # spawns keep SPAWN_GAP clear, so more tries fit the same count
 	var art_total := 0.0
 	for e in art_segs:
 		art_total += e[2] - e[1]

@@ -579,7 +579,7 @@ func _bc_start(q: String):
 	_bc_io = {}
 	_bc_tasks = [-1, -1]
 	var args := OS.get_cmdline_user_args()
-	if server or OS.has_feature("mobile") or "--no-build-cache" in args or (DisplayServer.get_name() == "headless" and "--build-cache" not in args):
+	if server or OS.has_feature("mobile") or OS.has_feature("web") or "--no-build-cache" in args or (DisplayServer.get_name() == "headless" and "--build-cache" not in args):
 		return
 	var sig := "%s|%s|%s|%s|%.2f" % [BC_VER, CACHE_VER, ProjectSettings.get_setting("application/config/version", ""), q, density]
 	# CACHE_DATA includes both builder and terrain scripts, so a grade/code
@@ -2431,7 +2431,7 @@ var cache_stats := {"loaded": 0, "saved": 0}
 func _cache_open(q: String):
 	_cache_dir = ""
 	_cache_man.clear(); _cache_new.clear(); _save_q.clear()
-	if server or (DisplayServer.get_name() == "headless" and not OS.has_environment("SRS_TILE_CACHE")) or "--no-tile-cache" in OS.get_cmdline_user_args():
+	if server or OS.has_feature("web") or (DisplayServer.get_name() == "headless" and not OS.has_environment("SRS_TILE_CACHE")) or "--no-tile-cache" in OS.get_cmdline_user_args():
 		return
 	var sig := "%s|%s|%s|%.2f" % [CACHE_VER, ProjectSettings.get_setting("application/config/version", ""), q, density]
 	for f in CACHE_DATA:
@@ -3269,20 +3269,23 @@ func _nb_playground():
 		if not _in_park(pk, q):
 			nb_home_log["playground"] = {"aborted": str(q)}
 			return
-	var ys := []
+	var ys := []  # ground under every pad: centre and the four corners (a pad is 5 m square)
 	for q: Vector2 in pads:
-		ys.append(_at(q).y)
+		for o in [Vector2.ZERO, Vector2(-2.5, -2.5), Vector2(2.5, -2.5), Vector2(-2.5, 2.5), Vector2(2.5, 2.5)]:
+			ys.append(_at(q + o).y)
 	var mean := 0.0
 	for y: float in ys:
 		mean += y
 	mean /= ys.size()
-	var gy := clampf(mean, ys.max() - 0.30, ys.min() + 0.30)  # the pad field is one flat level; its skirts hide the slope
+	# the pad field is one flat level: its top sits 3 cm over its high side (no grass through the rubber) and its 1.2 m
+	# skirt buries the low side (playtest: the old 0.36 m slab floated over the downhill grass)
+	var gy := clampf(mean, ys.max() - 0.03, ys.min() + 1.0)
 	var yaw := PI
 	for i in pads.size():
 		var q: Vector2 = pads[i]
 		var pxf := Transform3D(Basis(Vector3.UP, (i % 4) * PI / 2.0), Vector3(q.x, gy, q.y))
 		props.get_or_add("playground_surface", []).append(pxf)
-		_nb_box(pxf, Vector3(5, 0.36, 5), Vector3(0, -0.15, 0))
+		_nb_box(pxf, Vector3(5, 1.2, 5), Vector3(0, -0.57, 0))
 	var t := Transform3D(Basis(Vector3.UP, yaw), Vector3(tower_at.x, gy, tower_at.y))
 	props.get_or_add("playground_slide_tower", []).append(t)
 	for sx in [-1, 1]:  # posts, and the deck they carry (walkable: stairs up the +Y/-Z side)
@@ -7920,10 +7923,24 @@ const PARKED_LOT_FILL := 0.35
 const PARKED_LOT_CAP := 900
 var _parked := {}          # Vector2i(tile) -> {Vector2i(64 m cell) -> {kind: [transforms, colours]}}
 var parked_stats := {}     # check_world: cars on Main St, in lots
+var _parked_obb := {}  # parked cars: cell -> [[xz, forward, scale xz]], for an exact footprint overlap test
 var _parked_pos := {}      # 3 m cell -> [xz] of the cars placed (no two stalls of joined ways overlap)
 
 func _hash01(a: int, b: int, c := 0) -> float:  # deterministic per-place chance (no shared rng: build order must not matter)
 	return float(hash(Vector3i(a, b, c)) & 0xffffff) / float(0xffffff)
+
+# SAT test of two parked-car footprints ([xz, forward, scale xz]; 1.9 x 4.6 m at scale 1), a little stricter than tools/check_main_signals.gd
+func _car_boxes_overlap(a: Array, b: Array) -> bool:
+	var d: Vector2 = b[0] - a[0]
+	for c in [a, b]:
+		for ax: Vector2 in [c[1], Vector2(-c[1].y, c[1].x)]:
+			var r := 0.0
+			for k in [a, b]:
+				var rt := Vector2(-k[1].y, k[1].x)
+				r += absf(ax.dot(rt)) * 0.95 * k[2].x + absf(ax.dot(k[1])) * 2.3 * k[2].y
+			if absf(d.dot(ax)) >= r + 0.03:
+				return false
+	return true
 
 func _parked_add(q: Vector2, nose: Vector2, kind: String, paint: Color, sc: Vector3, min_d := 2.4) -> bool:
 	var pc := Vector2i(floori(q.x / 3.0), floori(q.y / 3.0))
@@ -7932,6 +7949,14 @@ func _parked_add(q: Vector2, nose: Vector2, kind: String, paint: Color, sc: Vect
 			for o: Vector2 in _parked_pos.get(pc + Vector2i(dx, dz), []):
 				if o.distance_to(q) < min_d:
 					return false
+	var fw := nose.normalized() if nose.length() > 0.001 else Vector2.DOWN
+	var me := [q, fw, Vector2(sc.x, sc.z)]
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for o: Array in _parked_obb.get(pc + Vector2i(dx, dz), []):
+				if _car_boxes_overlap(me, o):
+					return false
+	_parked_obb.get_or_add(pc, []).append(me)
 	_parked_pos.get_or_add(pc, []).append(q)
 	var xf := _facing_xf(q, nose)
 	xf.origin.y += 0.1
@@ -7985,6 +8010,7 @@ func _parked_cars(ways: Array):
 						return true
 		return false
 	_parked_pos.clear()
+	_parked_obb.clear()
 	var n_main := 0
 	var n_stalls := 0
 	var n_legal := 0
