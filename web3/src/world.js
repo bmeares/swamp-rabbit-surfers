@@ -29,7 +29,7 @@ export class World {
         if (m.type === 'tile') { this.inflight--; this.queue.push(m); }
       };
       ready.push(new Promise(r => { const prev = w.onmessage; w.onmessage = (e) => { if (e.data.type === 'ready') { w.onmessage = prev; r(); } else prev(e); }; }));
-      w.postMessage({ type: 'init', base: this.base, meta: this.meta });
+      w.postMessage({ type: "init", base: this.base, meta: this.meta, treeH: this.meta.treeH });
       this.workers.push(w);
     }
     await Promise.all(ready);
@@ -39,7 +39,7 @@ export class World {
     const [a, b] = this.meta.tx, [c, d] = this.meta.tz;
     const idx = gridIndex(16);
     for (let tx = a; tx <= b; tx++) for (let tz = c; tz <= d; tz++) {
-      const p = terrainPatch(this.hf, tx * T, tz * T, 16, 16, this.meta.aerial, 1.2);
+      const p = terrainPatch(this.hf, tx * T, tz * T, 16, 16, 1.2);
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(p.nor, 3));
       g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
@@ -97,7 +97,8 @@ export class World {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(b.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(b.nor, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(b.uv, 2));
-    if (withColor) { g.setAttribute('color', new THREE.BufferAttribute(b.col, 3)); g.setAttribute('aSurf', new THREE.BufferAttribute(b.surf, 3)); }
+    g.setAttribute('aSurf', new THREE.BufferAttribute(b.surf, 4));
+    if (withColor) { g.setAttribute('color', new THREE.BufferAttribute(b.col, 3)); g.setAttribute('aSurf', new THREE.BufferAttribute(b.surf, 4)); }
     g.computeBoundingSphere();
     return g;
   }
@@ -116,11 +117,12 @@ export class World {
     mg.setAttribute('uv', new THREE.BufferAttribute(m.terrainMid.uv, 2)); mg.setIndex(new THREE.BufferAttribute(gridIndex(32), 1));
     mg.computeBoundingSphere();
     const mm = new THREE.Mesh(mg, this.mats.terrain); mm.receiveShadow = true; grp.add(mm); t.geoms.push(mg); t.terrainMid = mm;
-    if (m.road.count) { const g = this.geom(m.road); const me = new THREE.Mesh(g, this.mats.atlas); me.receiveShadow = true; me.renderOrder = 1; grp.add(me); t.geoms.push(g); }
-    if (m.bld.count) { const g = this.geom(m.bld); const me = new THREE.Mesh(g, this.mats.atlas); me.castShadow = me.receiveShadow = true; grp.add(me); t.geoms.push(g); }
+    if (m.road.count) { const g = this.geom(m.road); const me = new THREE.Mesh(g, this.mats.road); me.receiveShadow = true; me.renderOrder = 1; grp.add(me); t.geoms.push(g); }
+    if (m.bld.count) { const g = this.geom(m.bld); const me = new THREE.Mesh(g, this.mats.bld); me.castShadow = me.receiveShadow = true; grp.add(me); t.geoms.push(g); }
     if (m.water.count) { const g = this.geom(m.water, false); const me = new THREE.Mesh(g, this.mats.water); me.renderOrder = 2; grp.add(me); t.geoms.push(g); }
     // instanced vegetation + street furniture: registered with the distance-tiered field
     m.trees.forEach((tr, sp) => { if (tr.count) this.field.setItems('tree' + sp, k, tr.mat, tr.col); });
+    m.pcars.forEach((tr, t) => { if (tr.count) this.field.setItems('pcar' + t, k, tr.mat, tr.col); });
     if (m.lamps.length) {
       const n = m.lamps.length / 3, lm = new Float32Array(n * 16);
       for (let i = 0; i < n; i++) {
@@ -128,6 +130,14 @@ export class World {
         lm[o] = c; lm[o + 2] = -sn; lm[o + 5] = 1; lm[o + 8] = sn; lm[o + 10] = c; lm[o + 12] = x; lm[o + 13] = y; lm[o + 14] = z; lm[o + 15] = 1;
       }
       this.field.setItems('lamp', k, lm, null);
+    }
+    if (m.signals.length) {
+      const n = m.signals.length / 3, sm = new Float32Array(n * 16);
+      for (let i = 0; i < n; i++) {
+        const x = m.signals[i * 3], y = m.signals[i * 3 + 1], z = m.signals[i * 3 + 2], a = Math.floor(Math.abs(x * 5.3 + z * 2.1) % 4) * 1.5708, c = Math.cos(a), sn = Math.sin(a), o = i * 16;
+        sm[o] = c; sm[o + 2] = -sn; sm[o + 5] = 1; sm[o + 8] = sn; sm[o + 10] = c; sm[o + 12] = x; sm[o + 13] = y; sm[o + 14] = z; sm[o + 15] = 1;
+      }
+      this.field.setItems('signal', k, sm, null);
     }
     if (m.props.length) {
       const per = {};

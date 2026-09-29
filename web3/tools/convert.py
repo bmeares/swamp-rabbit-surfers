@@ -3,11 +3,11 @@
 Frame: x east, z south (game frame, metres, origin at the Liberty Bridge); y = metres above ground_m.
 Tile (tx,tz) = floor(x/256), floor(z/256). Tile file (gzip of):
  'W3T1' then sections, each: u32 count then payload
-  roads   : per item  u8 cls, u8 flags(bit0 bridge), u16 npts, f32[2*npts]
+  roads   : per item  u8 cls, u8 flags(bit0 bridge line, bit1 explicit y), u16 npts, f32[2*npts], if bit1: f32[npts] y, u8[npts] bridge, pad to 4
   bldgs   : per item  u8 type, u8 rsvd, u16 npts, f32 height(<0 unknown), f32[2*npts]
   trees   : per item  u16 x, u16 z (1/256 m in tile), u8 attr   (aerial, STA1 record)
   itrees  : per item  f32 x, f32 z, u8 model, u8 scale*20   (city inventory)
-  water   : per item  u16 npts, f32[2*npts]
+  water   : per item  u16 npts, f32 level, f32[2*npts]
   lots    : per item  u16 npts, f32[2*npts]
   lamps   : per item  f32 x, f32 z
 """
@@ -28,12 +28,15 @@ tiles = {}
 def tile(tx, tz):
     k = (tx, tz)
     if k not in tiles:
-        tiles[k] = dict(roads=[], bldgs=[], trees=b'', itrees=[], water=[], lots=[], lamps=[])
+        tiles[k] = dict(roads=[], bldgs=[], trees=b'', itrees=[], water=[], lots=[], lamps=[], signals=[])
     return tiles[k]
 def inbb(x, z): return BB[0] <= x < BB[2] and BB[1] <= z < BB[3]
 def tk(x, z): return (math.floor(x / T), math.floor(z / T))
 
-# ---- terrain ----
+# ---- raw terrain sub-grid ----
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import terrain as TER
+from scipy.ndimage import gaussian_filter
 meta = json.load(open(f'{D}/heightmap_4m.json'))
 W, H = meta['cols'], meta['rows']
 hm = np.frombuffer(zlib.decompress(open(f'{D}/heightmap_4m.bin', 'rb').read()), dtype='<f2').reshape(H, W).astype(np.float32)
@@ -42,120 +45,39 @@ c0 = int((BB[0] - tlx) // 4); c1 = int((BB[2] - tlx) // 4) + 2
 r0 = int((BB[1] - tlz) // 4); r1 = int((BB[3] - tlz) // 4) + 2
 sub = hm[r0:r1, c0:c1]
 gx0 = tlx + c0 * 4.0 + 2.0; gz0 = tlz + r0 * 4.0 + 2.0     # world centre of grid[0,0]
-lo, hi = float(sub.min()), float(sub.max())
-q = np.round((sub - lo) / (hi - lo) * 65535).astype('<u2')
-tb = struct.pack('<4sIIffffff', b'W3H1', q.shape[1], q.shape[0], gx0, gz0, 4.0, lo, hi, 0.0) + q.tobytes()
-open(f'{OUT}/terrain.bin', 'wb').write(gzip.compress(tb, 9))
-print('terrain', q.shape, lo, hi)
 
-def hsample(x, z):
-    c = min(W - 1, max(0, int((x - tlx) // 4))); r = min(H - 1, max(0, int((z - tlz) // 4)))
-    return float(hm[r, c])
-
-# ---- aerial ----
+# ---- aerial (far-field colour reference only; the web build paints stylised ground) ----
 aj = json.load(open(f'{D}/aerial_2m_core.json'))
-im = Image.open(f'{D}/aerial_2m_core.png').convert('RGB')
-im.save(f'{OUT}/aerial.jpg', quality=78, optimize=True)
-aer = dict(x0=aj['top_left_x_m'], z0=aj['top_left_z_m'], px=aj['px_m'], w=im.size[0], h=im.size[1])
-# atlas
-Image.open(f"{ROOT}/game/assets/v3/textures/surface_atlas.png").convert('RGB').save(f'{OUT}/atlas.png', optimize=True)
+aer = dict(x0=aj['top_left_x_m'], z0=aj['top_left_z_m'], px=aj['px_m'], w=1, h=1)
 
-# land-cover splat (game control_4m.bin: Terrain3D base/overlay/blend bits) -> RGBA weights grass / mulch / dirt(+gravel) / rock, 4 m px
-ctl = np.frombuffer(zlib.decompress(open(f'{D}/control_4m.bin', 'rb').read()), dtype='<u4').reshape(H, W)[r0:r1, c0:c1]
-base_id = ((ctl >> 27) & 31).astype(np.int32); ov_id = ((ctl >> 22) & 31).astype(np.int32); bl = ((ctl >> 14) & 255).astype(np.float32) / 255.0
-cls_of = np.array([0, 1, 2, 0, 3, 2, 0, 0], dtype=np.int32)      # lawn, forest_floor, dirt, meadow, rock, gravel -> grass, mulch, dirt, rock
-spl = np.zeros(ctl.shape + (4,), np.float32)
-for cid in range(4):
-    spl[..., cid] = (cls_of[np.clip(base_id, 0, 7)] == cid) * (1 - bl) + (cls_of[np.clip(ov_id, 0, 7)] == cid) * bl
-Image.fromarray(np.clip(spl * 255 + 0.5, 0, 255).astype(np.uint8), 'RGBA').save(f'{OUT}/landcover.png', optimize=True)
-spl_meta = dict(x0=tlx + c0 * 4.0, z0=tlz + r0 * 4.0, px=4.0, w=int(ctl.shape[1]), h=int(ctl.shape[0]))
-
-# ground textures: the game's Terrain3D layers (lawn, forest_floor, dirt, meadow, rock, gravel) mip0 albedo -> webp
-_tt = zlib.decompress(open(f'{D}/terrain_tex.bin', 'rb').read()); _chain = sum((512 >> i) ** 2 * 4 for i in range(10))
-for _i, _n in enumerate(['lawn', 'forest_floor', 'dirt', 'meadow', 'rock', 'gravel']):
-    Image.frombuffer('RGBA', (512, 512), _tt[_i * _chain:_i * _chain + 512 * 512 * 4], 'raw', 'RGBA', 0, 1).convert('RGB').save(f'{OUT}/g_{_n}.webp', quality=82)
-
-# ---- roads / trail / sidewalks ----
+# ---- layout: lines ----
 world = json.load(open(f'{D}/world.json'))
 CLS = {'motorway': 1, 'trunk': 2, 'primary': 3, 'secondary': 4, 'tertiary': 5, 'unclassified': 6, 'residential': 7,
        'living_street': 8, 'pedestrian': 9, 'cycleway': 10}
 TRAIL, SIDEWALK = 11, 12
-def add_line(pts, cls, flags):
-    cur = []; ck = None
-    def flush():
-        if len(cur) >= 2:
-            tile(*ck)['roads'].append((cls, flags, list(cur)))
-    for p in pts:
-        if not (BB[0] - 100 <= p[0] < BB[2] + 100 and BB[1] - 100 <= p[1] < BB[3] + 100):
-            flush(); cur = []; ck = None; continue
-        k = tk(*p)
-        if ck is None: ck = k; cur = [p]
-        elif k != ck:
-            cur.append(p); flush()
-            ck = k; cur = [cur[-1], p] if False else [p]
-            # overlap: begin new chunk with the previous point
-        else: cur.append(p)
-    flush()
-def add_line2(pts, cls, flags, yy=None):   # chunk by tile of segment midpoint, sharing end points
-    if len(pts) < 2: return
-    cum = [0.0]
-    for i in range(1, len(pts)): cum.append(cum[-1] + math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
-    total = cum[-1] or 1.0
-    def yat(px, pz):   # explicit deck height by projected length of the nearest vertex
-        j = min(range(len(pts)), key=lambda i: (pts[i][0] - px) ** 2 + (pts[i][1] - pz) ** 2)
-        return yy[0] + (yy[1] - yy[0]) * cum[j] / total
-    runs = []; cur = [pts[0]]
-    def mk(a, b): return tk((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-    ck = mk(pts[0], pts[1])
-    for i in range(1, len(pts)):
-        a, b = pts[i - 1], pts[i]
-        k = mk(a, b)
-        if k != ck:
-            runs.append((ck, cur)); cur = [a]; ck = k
-        cur.append(b)
-    runs.append((ck, cur))
-    for k, r in runs:
-        if BB[0] - 50 <= r[0][0] < BB[2] + 50 and BB[1] - 50 <= r[0][1] < BB[3] + 50 and len(r) >= 2 \
-           and TX0 <= k[0] <= TX1 and TZ0 <= k[1] <= TZ1:
-            if yy is not None:
-                tile(*k)['roads'].append((cls, flags | 2, r, yat(*r[0]), yat(*r[-1])))
-            else:
-                tile(*k)['roads'].append((cls, flags, r, 0.0, 0.0))
-nroad = 0
+def near_bb(pts, m=60):
+    return any(BB[0] - m <= p[0] < BB[2] + m and BB[1] - m <= p[1] < BB[3] + m for p in pts)
+LINES = []   # (cls, pts, flagged bridge)
 for r in world['roads']:
-    if r.get('bridge'):
-        pts = r['pts']; ya = hsample(*pts[0]); yb = hsample(*pts[-1])
-        add_line2(pts, CLS.get(r['class'], 7), 1, (ya, yb))
-    else:
-        add_line2(r['pts'], CLS.get(r['class'], 7), 0)
-# Liberty Bridge: curved 106 m pedestrian deck (landmarks.json note: (-55,70)..(45,85)); the terrain there is the gorge
+    if near_bb(r['pts']): LINES.append((CLS.get(r['class'], 7), r['pts'], bool(r.get('bridge'))))
 A, Bp = (-55.0, 70.0), (45.0, 85.0)
 lib = []
 for i in range(0, 25):
     u = i / 24
-    x = A[0] + (Bp[0] - A[0]) * u; z = A[1] + (Bp[1] - A[1]) * u + 14.0 * math.sin(math.pi * u)
-    lib.append([x, z])
-ya, yb = max(hsample(*A), 0.0) + 0.6, max(hsample(*Bp), 0.0) + 0.6
-print('liberty bridge y', ya, yb)
-add_line2(lib, 9, 1, (ya, yb))
-for line in world['trail']:
-    add_line2(line, TRAIL, 0)
-for line in world['sidewalks']:
-    add_line2(line, SIDEWALK, 0)
-for p in world['lamps']:
-    if inbb(*p): tile(*tk(*p))['lamps'].append(p)
-for poly in world['water']:
-    if all(BB[0] <= p[0] < BB[2] and BB[1] <= p[1] < BB[3] for p in poly[:1]):
-        tile(*tk(*poly[0]))['water'].append(poly)
-river = [r for r in [world['river']] if r]
-# river as a polyline (flag 0x80 in cls)
+    lib.append([A[0] + (Bp[0] - A[0]) * u, A[1] + (Bp[1] - A[1]) * u + 14.0 * math.sin(math.pi * u)])
+LINES.append((9, lib, True)); LIB_IDX = len(LINES) - 1
+for l in world['trail']:
+    if near_bb(l): LINES.append((TRAIL, l, False))
+for l in world['sidewalks']:
+    if near_bb(l, 20) and len(l) >= 2: LINES.append((SIDEWALK, l, False))
+RIVERS = []
 rv = world['river']
-if isinstance(rv[0][0], list):
-    for line in rv: add_line2(line, 20, 0)
-else:
-    add_line2(rv, 20, 0)
+for line in (rv if isinstance(rv[0][0], list) else [rv]):
+    if near_bb(line): RIVERS.append(line)
+PONDS = [p for p in world['water'] if len(p) >= 3 and near_bb(p, 0)]
+print('lines', len(LINES), 'rivers', len(RIVERS), 'ponds', len(PONDS))
 
-# ---- buildings ----
+# ---- buildings (parsed early: terrain pads + land cover need the footprints) ----
 b = open(f'{D}/buildings.bin', 'rb').read()
 assert b[:4] == b'SRB1'
 n, npnt, ns = struct.unpack_from('<III', b, 4)
@@ -174,7 +96,7 @@ nb = np.frombuffer(b, '<i4', n, o); o += 4 * n
 xy = np.frombuffer(b, '<f8', 2 * npnt, o)
 TYPES = sorted(set(strs[t] for t in typ))
 print('types', TYPES)
-nb_in = 0
+BL = []
 for i in range(n):
     a, e = off[i], off[i + 1]
     pts = xy[2 * a:2 * e].reshape(-1, 2)
@@ -186,9 +108,109 @@ for i in range(n):
     ts = strs[typ[i]]
     if pts.shape[0] > 1 and (pts[0] == pts[-1]).all(): pts = pts[:-1]
     if pts.shape[0] < 3: continue
-    tile(*tk(cx, cz))['bldgs'].append((TYPES.index(ts), h, pts.astype('<f4')))
-    nb_in += 1
-print('buildings in scope', nb_in)
+    BL.append((TYPES.index(ts), h, pts.astype('<f4')))
+print('buildings in scope', len(BL))
+# drop stacked / duplicate footprints (building:part overlaps z-fight their coincident walls): a footprint whose centroid lies inside a
+# bigger one is dropped when it is not taller; equal-area near-duplicates keep the taller
+def _area(P): return 0.5 * abs(np.dot(P[:, 0], np.roll(P[:, 1], 1)) - np.dot(P[:, 1], np.roll(P[:, 0], 1)))
+def _pip(P, x, z):
+    ins = False
+    for i in range(len(P)):
+        a = P[i]; b = P[i - 1]
+        if (a[1] > z) != (b[1] > z) and x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]: ins = not ins
+    return ins
+_meta = [(_area(P), P.mean(axis=0), h if h > 0 else 6.0) for _, h, P in BL]
+_cells = {}
+for i, (A_, c_, h_) in enumerate(_meta): _cells.setdefault((int(c_[0] // 40), int(c_[1] // 40)), []).append(i)
+_drop = set()
+for i, (A_, c_, h_) in enumerate(_meta):
+    P_i = BL[i][2]
+    for dx in (-1, 0, 1):
+        for dz in (-1, 0, 1):
+            for j in _cells.get((int(c_[0] // 40) + dx, int(c_[1] // 40) + dz), []):
+                if j == i or j in _drop: continue
+                A2, c2, h2 = _meta[j]
+                if A2 < A_ * 0.999 or (abs(A2 - A_) < 0.5 and j > i): continue
+                if h_ > h2 + 0.5 and A2 > A_ * 1.05: continue      # a taller part inside a lower footprint stays
+                if _pip(BL[j][2], c_[0], c_[1]): _drop.add(i)
+BL = [b for k, b in enumerate(BL) if k not in _drop]
+print('dropped stacked footprints', len(_drop), 'kept', len(BL))
+
+# ---- smoothed / conformed terrain ----
+LOTS = [l['ring'] for l in json.load(open(f'{D}/parking_lots.json')) if l.get('ring') and inbb(*np.mean(l['ring'], axis=0))]
+TRN = TER.build(sub, gx0, gz0, LINES, RIVERS, PONDS, [p for _, _, p in BL], LOTS, log=lambda s: print('  terrain:', s, flush=True))
+Hs = TRN['H']
+lo, hi = float(Hs.min()), float(Hs.max())
+q = np.round((Hs - lo) / (hi - lo) * 65535).astype('<u2')
+tb = struct.pack('<4sIIffffff', b'W3H1', q.shape[1], q.shape[0], gx0, gz0, 4.0, lo, hi, 0.0) + q.tobytes()
+open(f'{OUT}/terrain.bin', 'wb').write(gzip.compress(tb, 9))
+print('terrain', q.shape, lo, hi, 'bytes', len(gzip.compress(tb, 9)))
+def hsample(x, z): return float(TER.Grid(Hs, gx0, gz0).at(x, z)[0])
+try:
+    from PIL import Image as _I
+    dz_, dx_ = np.gradient(Hs, 4.0); sl_ = np.arctan(np.hypot(dx_, dz_)); as_ = np.arctan2(-dz_, dx_)
+    hsd = np.clip(np.sin(.78) * np.cos(sl_) + np.cos(.78) * np.sin(sl_) * np.cos(5.5 - as_), 0, 1)
+    _I.fromarray((hsd[::2, ::2] * 255).astype(np.uint8)).save('/tmp/claude-1000/hs_new.png')
+except Exception as e: print(e)
+
+# ---- land-cover splat: R grass, G mulch/forest floor, B dirt/gravel, A paved (rock class, dense-building ground) ----
+ctl = np.frombuffer(zlib.decompress(open(f'{D}/control_4m.bin', 'rb').read()), dtype='<u4').reshape(H, W)[r0:r1, c0:c1]
+base_id = ((ctl >> 27) & 31).astype(np.int32); ov_id = ((ctl >> 22) & 31).astype(np.int32); bl_ = ((ctl >> 14) & 255).astype(np.float32) / 255.0
+cls_of = np.array([0, 1, 2, 0, 3, 2, 0, 0], dtype=np.int32)      # lawn, forest_floor, dirt, meadow, rock, gravel -> grass, mulch, dirt, paved(rock)
+spl = np.zeros(ctl.shape + (4,), np.float32)
+for cid in range(4):
+    spl[..., cid] = (cls_of[np.clip(base_id, 0, 7)] == cid) * (1 - bl_) + (cls_of[np.clip(ov_id, 0, 7)] == cid) * bl_
+ny_, nx_ = Hs.shape
+covr = np.zeros((ny_, nx_), np.float32)
+for ty_, h_, P in BL:
+    Ar = 0.5 * abs(np.dot(P[:, 0], np.roll(P[:, 1], 1)) - np.dot(P[:, 1], np.roll(P[:, 0], 1)))
+    ci = int((P[:, 0].mean() - gx0) / 4.0 + 0.5); cj = int((P[:, 1].mean() - gz0) / 4.0 + 0.5)
+    if 0 <= ci < nx_ and 0 <= cj < ny_: covr[cj, ci] += Ar / 16.0
+covr0 = covr.copy(); covr = gaussian_filter(covr, 2.2) * 1.0
+paved = TER.smoothstep(0.10, 0.34, covr).astype(np.float32)
+urban = TER.smoothstep(0.05, 0.18, gaussian_filter(covr0, 7.0)).astype(np.float32)
+roadside = TER.smoothstep(0.30, 0.75, TRN['cover']).astype(np.float32)
+paved = np.maximum(paved, urban * roadside)
+spl = spl * (1 - paved[..., None])
+spl[..., 3] = np.clip(spl[..., 3] + paved, 0, 1)
+Image.fromarray(np.clip(spl * 255 + 0.5, 0, 255).astype(np.uint8), 'RGBA').save(f'{OUT}/landcover.png', optimize=True)
+spl_meta = dict(x0=gx0 - 2.0, z0=gz0 - 2.0, px=4.0, w=int(ctl.shape[1]), h=int(ctl.shape[0]))
+
+# ---- write road / trail / sidewalk lines (explicit y where the line touches a bridge) ----
+def chunk_line(P, y, br, cls, flags):
+    """split a resampled line into runs by tile of segment midpoint; each run carries one ghost vertex on each open side so the
+    ribbon tangent at the shared vertex is identical in both tiles (no wedge gaps): flags bit2 = ghost first, bit3 = ghost last."""
+    n = len(P)
+    if n < 2: return
+    def mk(a, b): return tk((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    ck = mk(P[0], P[1]); s0 = 0
+    def out(ck, a, b):   # real points a..b-1 (inclusive a, exclusive b)
+        g0 = a > 0; g1 = b < n
+        lo, hi = (a - 1 if g0 else a), (b + 1 if g1 else b)
+        emit(ck, P[lo:hi], y[lo:hi], br[lo:hi], cls, flags | (4 if g0 else 0) | (8 if g1 else 0))
+    for i in range(1, n):
+        k = mk(P[i - 1], P[i])
+        if k != ck:
+            out(ck, s0, i); ck = k; s0 = i - 1
+    out(ck, s0, n)
+def emit(k, P, y, br, cls, flags):
+    if len(P) < 2 or not (TX0 <= k[0] <= TX1 and TZ0 <= k[1] <= TZ1): return
+    if not (BB[0] - 50 <= P[0][0] < BB[2] + 50 and BB[1] - 50 <= P[0][1] < BB[3] + 50): return
+    tile(*k)['roads'].append((cls, flags | (2 if (br.any() or cls == 20) else 0), P[:, :2].astype('<f4'), y.astype('<f4'), br.astype('u1')))
+for (cls, pts, flagged), r in zip(LINES, TRN['lines']):
+    if r is None: continue
+    chunk_line(r['pts'], r['y'], r['br'], cls, 0)
+for r in TRN['rivers']:
+    chunk_line(r['pts'], r['y'], np.round((r['hw'] + 0.8) * 10).astype(np.uint8), 20, 0)
+for R_, lvl in TRN['ponds']:
+    if BB[0] <= R_[0][0] < BB[2] and BB[1] <= R_[0][1] < BB[3]:
+        tile(*tk(*R_[0]))['water'].append((R_.astype('<f4'), float(lvl)))
+for p in world['lamps']:
+    if inbb(*p): tile(*tk(*p))['lamps'].append(p)
+for s_ in world['signals']:
+    if inbb(*s_[:2]): tile(*tk(*s_[:2]))['signals'].append(s_[:2])
+for ty_, h_, P in BL:
+    tile(*tk(P[:, 0].mean(), P[:, 1].mean()))['bldgs'].append((ty_, h_, P))
 
 # ---- parking lots ----
 for l in json.load(open(f'{D}/parking_lots.json')):
@@ -226,9 +248,10 @@ for (tx, tz), t in tiles.items():
     if not (TX0 <= tx <= TX1 and TZ0 <= tz <= TZ1): continue
     o = bytearray(b'W3T1')
     o += struct.pack('<I', len(t['roads']))
-    for cls, fl, pts, y0, y1 in t['roads']:
+    for cls, fl, pts, yv, brv in t['roads']:
         o += struct.pack('<BBH', cls, fl, len(pts)) + pf(pts)
-        if fl & 2: o += struct.pack('<ff', y0, y1)
+        if fl & 2:
+            o += pf(yv) + brv.tobytes() + b'\0' * ((-len(brv)) % 4)
     o += struct.pack('<I', len(t['bldgs']))
     for ty, h, pts in t['bldgs']:
         o += struct.pack('<BBHf', ty, 0, len(pts), h) + pf(pts)
@@ -236,31 +259,17 @@ for (tx, tz), t in tiles.items():
     o += struct.pack('<I', len(t['itrees']))
     for x, z, m, sc in t['itrees']: o += struct.pack('<ffBB', x, z, m, min(255, sc // 5))
     o += struct.pack('<I', len(t['water']))
-    for p in t['water']: o += struct.pack('<H', len(p)) + pf(p)
+    for p, lvl in t['water']: o += struct.pack('<Hf', len(p), lvl) + pf(p)
     o += struct.pack('<I', len(t['lots']))
     for p in t['lots']: o += struct.pack('<H', len(p)) + pf(p)
     o += struct.pack('<I', len(t['lamps'])) + pf(t['lamps'])
+    o += struct.pack('<I', len(t['signals'])) + pf(t['signals'])
     g = gzip.compress(bytes(o), 9)
     open(f'{OUT}/tiles/{tx}_{tz}.tile', 'wb').write(g)
     total += len(g); nt_out += 1
 print('tiles', nt_out, 'bytes', total)
 
-# ---- landmarks / heroes / statues that have an optimised glb in public/models ----
-MODELS = os.path.join(ROOT, 'web3', 'public', 'models')
-lms = []
-for l in json.load(open(f'{D}/landmarks.json')):
-    if not inbb(l['x'], l['z']) or l.get('hidden'): continue
-    gid = 'falls_core' if l['id'] == 'falls_park' else l['id']
-    f = None
-    for cand in (f'lm_{gid}', f'prop_{os.path.basename(l.get("model","")).replace(".glb","")}'):
-        if os.path.exists(f'{MODELS}/{cand}.glb'): f = cand; break
-    if f is None and l['id'] == 'shoeless_joe_statue': f = 'prop_statue_shoeless_joe'
-    if f: lms.append(dict(id=l['id'], glb=f, x=l['x'], z=l['z'], h=l['heading_deg']))
-heroes = []
-for e in json.load(open(f'{D}/v3_hero_facades.json'))['entries']:
-    if os.path.exists(f"{MODELS}/hero_{e['id']}.glb"):
-        heroes.append(dict(id=e['id'], glb='hero_' + e['id'], pos=e['position'], anchor=e['anchor_xz']))
-print('landmarks', [l['id'] for l in lms], 'heroes', [h['id'] for h in heroes])
+lms = []; heroes = []
 # ---- meta ----
 lm = json.load(open(f'{D}/landmarks.json'))
 route = []
@@ -269,7 +278,21 @@ import re
 for m in re.finditer(r'Vector2\((-?\d+), (-?\d+)\)', src_bench.split('const BACKUP')[0]):
     route.append([int(m.group(1)), int(m.group(2))])
 route[0] = [0, 92]
-json.dump(dict(start=[0, 92.1], bbox=BB, tile=T, tx=[TX0, TX1], tz=[TZ0, TZ1], lm_models=lms, heroes=heroes, types=TYPES, aerial=aer, splat=spl_meta, ground_m=meta['ground_m'],
+LIBY = TRN['lines'][LIB_IDX]['y']
+rng_ = np.random.RandomState(5); ROCKS = []
+_g = TER.Grid(Hs, gx0, gz0)
+for r_ in TRN['rivers']:
+    P_, hw_ = r_['pts'], r_['hw']
+    for i_ in range(1, len(P_) - 1, 2):
+        x_, z_ = P_[i_]
+        if not (-70 < x_ < 100 and 20 < z_ < 135): continue
+        tx_, tz_ = P_[i_ + 1] - P_[i_ - 1]; l_ = math.hypot(tx_, tz_) or 1; nx_, nz_ = -tz_ / l_, tx_ / l_
+        for k_ in range(rng_.randint(1, 4)):
+            off = (rng_.rand() * 2 - 1) * hw_[i_] * 1.1
+            px_, pz_ = x_ + nx_ * off, z_ + nz_ * off
+            ROCKS.append([round(px_, 2), round(pz_, 2), round(float(_g.at(px_, pz_)[0]), 2), round(0.5 + rng_.rand() ** 2 * 1.9, 2), round(rng_.rand() * 6.28, 2)])
+print('falls rocks', len(ROCKS))
+json.dump(dict(rocks=ROCKS, liberty=dict(y0=float(LIBY[0]), y1=float(LIBY[-1])), start=[0, 92.1], bbox=BB, tile=T, tx=[TX0, TX1], tz=[TZ0, TZ1], lm_models=lms, heroes=heroes, types=TYPES, aerial=aer, splat=spl_meta, ground_m=meta['ground_m'],
                route=route, landmarks=[dict(id=l['id'], name=l['name'], x=l['x'], z=l['z'], h=l.get('heading_deg', 0)) for l in lm
                                          if inbb(l['x'], l['z'])]),
           open(f'{OUT}/meta.json', 'w'))

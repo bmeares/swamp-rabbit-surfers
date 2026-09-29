@@ -1,3 +1,61 @@
+# Round 3 (2026-09-29): restyle for beauty, no Godot/AI glbs (supersedes the glb-based sections below)
+
+Bennett's verdict on the previous Three.js build: "good performance but geometry and assets are broken", then "needs remodeling of assets and geometry to be
+beautiful and elegant; real data has jagged terrain and ai-modeled assets look weird". The real data is now used for LAYOUT only.
+
+## What changed
+- Terrain (`web3/tools/terrain.py`, run by convert.py): raw 4 m DEM is Gaussian low-passed (sigma 36 m; 8 m near the falls), the Reedy River is a carved smooth channel with
+  clean banks and a stepped cascade profile at the falls (flat pools between shelves), building and parking-lot pads are levelled, roads / sidewalks / trail are benched flat
+  across (gentle along), bridges are straight decks between smoothed ends, and soft rolling noise is added only where nothing is built. One `terrain.bin` is the single height
+  source for terrain, roads, decks, props, trees, cars, people, the rider and the collision/ground query.
+- Assets: every glb is gone (models 6.9 MB -> 0). `web3/src/kit.js` builds everything procedurally in one style kit: 7 tree species + shrub (soft displaced blobs, 3 LODs),
+  lamps / benches / planters / hydrants / signals / bike racks, rounded-capsule pedestrians (instanced, shader walk cycle), 4 rounded cars at real scale (4.3-5.4 m) + bus + trolley,
+  procedural rider, bike, skates, jetpack, Liberty Bridge mast + cables, falls rocks. Palette is a small curated set (`PAL`).
+- Buildings: extrusions with cornice line, roof cap (gable for houses), window bands aligned to real storey height (3.1 m residential, 4 m glass, storefront ground floor),
+  wall colours by type / area (cream / brick / glass / stone / industrial), downtown brighter and taller; shader fades windows to an average colour at distance (no shimmer).
+  Duplicate stacked OSM footprints are dropped (they z-fought).
+- Roads: clean asphalt with double-yellow centre, white edge lines (faded with distance), concrete sidewalks with a curb edge, brick plazas, stone bridge slabs with parapets and piers,
+  tiles share ghost vertices so ribbons have no seams. Street trees, lamps, signals, parked cars (angled to the kerb, both sides, dense downtown) and lot cars.
+- Ground is a soft gradient/noise tint by land-cover class (grass / mulch / dirt / paved from control_4m.bin + building density), no stretched photo. Sky has soft clouds.
+- Water is a stylised teal shader with glints and white flow streaks where the surface tips over (the falls).
+
+## Defect list (from the previous review) and status
+1. Asset scale/orientation (toy cars, glb unit scale): FIXED by removing glbs; procedural cars 4.3-5.4 m, people 1.7 m, lamps 4.6 m, planters 0.9 m; all yaw follow travel direction.
+2. Floating/sunken placement (planters, props, cars, peds, falls_core, Liberty Bridge deck): FIXED; all seated on the shared smoothed height (bridge deck `y` per vertex written by
+   convert.py, rider `groundAt` uses the same decks); falls_core glb removed, procedural falls sit in the carved channel.
+3. Terrain / land cover (blue patches, jagged DEM, roads off terrain, river-valley spawns): FIXED for patches (aerial no longer painted; water only from real water polygons/river),
+   DEM smoothed and roads benched. Remaining: some spawn spots in the river valley (0,150) are still low but now smooth and on the trail.
+4. Buildings (grey extrusions, no hero glbs): PARTLY. Per-type colours, storey windows, cornices and roofs done; the Godot hero facades / SketchUp downtown glbs are deliberately NOT used
+   (Bennett: AI assets look weird). No business signs or photo facades.
+5. Missing street life (Main St trees, parked cars, stoplights, dark shard bushes): FIXED (street trees from the tree data, parked cars, 307 signals, smooth shrubs). Angled bays as in
+   world_builder are approximated by kerbside parking, not the exact stall layout.
+6. Near trees darker/flatter than far impostors: FIXED (impostors removed; all LODs share material, colour gradient and tint).
+Additional defects found in the round-3 shots and fixed: shadow acne stripes on ground, window-grid shimmer/moire, night window noise (hash precision), stacked building footprints z-fight,
+road-marking aliasing at distance, road ribbon wedge gaps at tile joins, bridge over-height parapets, pond/river bowl pits, cars too boxy (tapered cabin + rounded body).
+Remaining / known: the falls are a stylised stepped cascade, not the real rock shelves; no interiors or signage; pedestrians are simple capsule people; distant tile streaming radius 760 m.
+
+## Round-3 numbers (same route, rog GTX 970M, Chromium 153, ?bench=1, 120 s, noon, shadows on; `build/web-compare/v3/bench/`)
+| metric | capped (100 Hz) | uncapped |
+|---|---|---|
+| fps avg | 99.9 | 220 |
+| fps 1% low | 84.3 | 52 (one 92 ms hitch at start) |
+| frame ms p99 / max | 10.4 / 22 | 14.8 / 92 |
+| draw calls avg / max | 175 / 210 | 175 / 212 |
+| triangles avg / max | 715k / 865k | 709k / 878k |
+| JS per frame avg | 0.42 ms | 0.38 ms |
+| load to first frame | 0.55 s | 0.50 s |
+| download | about 5.0 MB raw (data 4.4 MB already gzip, code 190 KB gzip), was 7.2 MB gzip | |
+Previous build: 99.8 / 85.3 capped, 246 uncapped. Performance is at parity (capped) with a lower download; uncapped headroom is a bit lower (more instanced cars/props).
+
+## Screenshots
+`build/web-compare/v3/before/` (previous build), `after/` (this build), `pairs/` ([Godot native | before | after] per spot), `iter/` (last dev-loop shots, rider close-ups, falls,
+jetpack/aerial, night). Tools: `web3/tools/rog_shots.sh` (deploy + GPU shots on rog), `rog_bench.sh`, `pairs.py`, `terrain.py`. Rebuild: `cd web3 && python3 tools/convert.py && npx vite build`
+(convert.py now needs scipy).
+
+---
+
+(Older sections below describe the glb-based round and are superseded.)
+
 # Web versions compared: Three.js rewrite vs Godot web export
 
 Updated 2026-09-29 08:35 EDT. Both builds were measured on `rog` (GTX 970M, Wayland, Chromium 153 and Firefox 156, real GPU), served from

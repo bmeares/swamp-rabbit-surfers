@@ -33,12 +33,27 @@ export class Sky {
     this.sun.castShadow = true;
     const sc = this.sun.shadow.camera; sc.left = sc.bottom = -56; sc.right = sc.top = 56; sc.near = 1; sc.far = 400;
     this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.bias = -0.0003; this.sun.shadow.normalBias = 0.2;
+    this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.45;
     scene.add(this.sun); scene.add(this.sun.target);
     this.hemi = new THREE.HemisphereLight(0xbfd8ff, 0x6a6a50, 1.2);
     scene.add(this.hemi);
     scene.fog = new THREE.Fog(0xaec8e0, 120, 780);
     this.hour = 10;
+    // soft low-poly clouds on a big ring, lit by the sun
+    this.clouds = new THREE.Group(); this.clouds.frustumCulled = false;
+    const cm = new THREE.MeshLambertMaterial({ color: 0xffffff, fog: false, emissive: 0x556677, transparent: true, opacity: 0.94 });
+    this.cloudMat = cm;
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 22; i++) {
+      const a = rnd() * Math.PI * 2, r = 520 + rnd() * 380, y = 200 + rnd() * 140, g = new THREE.Group();
+      const nb = 3 + Math.floor(rnd() * 3);
+      for (let b = 0; b < nb; b++) {
+        const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), cm), sc = 34 + rnd() * 38;
+        m.scale.set(sc * 1.5, sc * 0.55, sc); m.position.set((b - nb / 2) * 42 + rnd() * 16, rnd() * 10, (rnd() - 0.5) * 26); g.add(m);
+      }
+      g.position.set(Math.cos(a) * r, y, Math.sin(a) * r); g.rotation.y = rnd() * 3; this.clouds.add(g);
+    }
+    scene.add(this.clouds);
   }
   update(hour, center) {
     this.hour = hour;
@@ -69,6 +84,9 @@ export class Sky {
     this.hemi.color.setRGB(...lerp3([0.25, 0.3, 0.5], [0.72, 0.84, 1.0], day));
     this.hemi.groundColor.setRGB(...lerp3([0.06, 0.06, 0.07], [0.42, 0.4, 0.3], day));
     this.mesh.position.copy(center);
+    this.clouds.position.set(center.x, 0, center.z); this.clouds.rotation.y = hour * 0.11;
+    this.cloudMat.emissive.setRGB(0.36 * day + 0.03, 0.4 * day + 0.04, 0.46 * day + 0.07);
+    this.cloudMat.color.setRGB(0.55 + 0.45 * day, 0.55 + 0.45 * day, 0.6 + 0.4 * day);
     return { day, e };
   }
 }

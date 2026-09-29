@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loadGLB, cloneSkinned } from './models.js';
+import { makeRider, makeBike, makeSkates, makeJetpack } from './kit.js';
 
 export const MODES = ['walk', 'bike', 'skates', 'jetpack'];
 const P = {
@@ -10,6 +10,7 @@ const P = {
 };
 const fwd = (a) => [Math.sin(a), -Math.cos(a)];
 const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const lerp = (a, b, t) => a + (b - a) * t;
 
 export class Player {
   constructor(scene, world) {
@@ -19,55 +20,66 @@ export class Player {
     this.group = new THREE.Group(); scene.add(this.group);
     this.group.rotation.order = 'YXZ';
     this.tmp = [0, 0];
-    this.rigs = {};            // mode -> {root, mixer, acts, cur, veh, wf, wr}
-    this.throttle = 0; this.wheelRot = 0;
+    this.rigs = {};            // mode -> {root, rider, wf, wr, crank}
+    this.throttle = 0; this.wheelRot = 0; this.phase = 0;
     this.flame = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.5, 6), new THREE.MeshBasicMaterial({ color: 0xffb040 }));
-    this.flame.rotation.x = Math.PI; this.flame.position.set(0, 0.42, 0.28); this.flame.visible = false;
+    this.flame.rotation.x = Math.PI; this.flame.position.set(0.12, 0.85, 0.27); this.flame.visible = false;
   }
-  // load the rider + vehicle glbs for one mode (idempotent); resolves when ready
+  // procedural rider + vehicle for one mode (idempotent, synchronous)
   loadRig(mode) {
-    if (this.rigs[mode]) return this.rigs[mode].ready;
-    const spec = { walk: ['rider_casual'], bike: ['rider_cycling', 'ebike'], skates: ['rider_skater', 'skates'], jetpack: ['rider_casual', 'jetpack'] }[mode];
-    const rig = this.rigs[mode] = { root: new THREE.Group(), mixer: null, acts: {}, cur: null, wf: null, wr: null, crank: null };
+    if (this.rigs[mode]) return Promise.resolve();
+    const rig = this.rigs[mode] = { root: new THREE.Group(), rider: makeRider(), wf: null, wr: null, crank: null };
     rig.root.visible = false; this.group.add(rig.root);
-    rig.ready = Promise.all(spec.map(loadGLB)).then(([rg, vg]) => {
-      const body = cloneSkinned(rg); rig.root.add(body);
-      if (vg) { const veh = cloneSkinned(vg); rig.root.add(veh); rig.wf = veh.getObjectByName('wheel_front'); rig.wr = veh.getObjectByName('wheel_rear'); rig.crank = veh.getObjectByName('crank'); if (mode === 'jetpack') veh.add(this.flame); }
-      body.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-      if (vg) rig.root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-      rig.mixer = new THREE.AnimationMixer(body);
-      for (const c of rg.animations) { const a = rig.mixer.clipAction(c); a.enabled = true; rig.acts[c.name] = a; }
-      if (this.mode === mode) this.setMode(mode);
-    });
-    return rig.ready;
-  }
-  play(name, ts = 1, fade = 0.22) {
-    const rig = this.rigs[this.mode]; if (!rig || !rig.mixer) return;
-    const a = rig.acts[name] || rig.acts.idle; if (!a) return;
-    if (rig.cur !== a) { a.reset().fadeIn(fade).play(); if (rig.cur) rig.cur.fadeOut(fade); rig.cur = a; if (name === 'jump') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } }
-    a.timeScale = ts;
+    rig.rider.scale.setScalar(0.93);
+    rig.root.add(rig.rider);
+    if (mode === 'bike') { const b = makeBike(true); rig.root.add(b); rig.wf = b.userData.wf; rig.wr = b.userData.wr; rig.crank = b.userData.crank; rig.rider.position.set(0, 0, 0.3); }
+    else if (mode === 'skates') { rig.root.add(makeSkates()); rig.skates = true; }
+    else if (mode === 'jetpack') { const j = makeJetpack(); j.add(this.flame); rig.root.add(j); }
+    rig.root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; } });
+    if (this.mode === mode) this.setMode(mode);
+    return Promise.resolve();
   }
   animate(dt, inp) {
-    const rig = this.rigs[this.mode]; if (!rig || !rig.mixer) return;
-    const sp = this.speed, m = this.mode;
-    if (m === 'walk') { if (!this.grounded && this.vy > 1) this.play('jump'); else if (sp < 0.4) this.play('idle'); else if (sp < 5.2) this.play('walk', Math.max(0.6, sp / 1.7)); else this.play('run', Math.min(1.8, sp / 4.6)); }
-    else if (m === 'bike') { const pedal = (inp && inp.my > 0.05) || sp > 12; if (sp < 0.3) this.play('idle'); else if (pedal) this.play('pedal', Math.max(0.3, sp / 7.6)); else this.play('coast'); }
-    else if (m === 'skates') { if (sp < 0.4) this.play('idle'); else this.play('skate', Math.min(2, sp / 5)); }
-    else this.play('fly');
-    rig.mixer.update(dt);
-    if (rig.wf) { const r = sp * dt / 0.33; this.wheelRot += r; rig.wf.rotation.x = -this.wheelRot; rig.wr.rotation.x = -this.wheelRot; }
+    const rig = this.rigs[this.mode]; if (!rig) return;
+    const sp = this.speed, m = this.mode, U = rig.rider.userData;
+    const hz = m === 'walk' ? (sp < 5.2 ? Math.max(0.6, sp / 1.7) : Math.min(2.6, sp / 2.6)) : m === 'bike' ? Math.max(0.3, sp / 7.6) : m === 'skates' ? Math.min(2, sp / 6) : 1;
+    this.phase += dt * hz * 2 * Math.PI * (m === 'walk' ? 0.6 : 0.5);
+    const s = Math.sin(this.phase);
+    const moving = sp > 0.4;
+    if (m === 'walk') {
+      const run = sp > 5.2, a = moving ? (run ? 0.95 : 0.6) : 0;
+      U.hips.position.y = 0.845 + (moving ? Math.abs(Math.cos(this.phase)) * (run ? 0.06 : 0.03) : 0);
+      U.legL.rotation.x = s * a; U.legR.rotation.x = -s * a;
+      U.armL.rotation.x = -s * a * 0.8 + (run ? 0.6 : 0); U.armR.rotation.x = s * a * 0.8 + (run ? 0.6 : 0);
+      U.torso.rotation.x = run ? -0.22 : -0.03; rig.rider.position.y = 0;
+      if (!this.grounded && this.vy > 1) { U.legL.rotation.x = 0.7; U.legR.rotation.x = -0.4; U.armL.rotation.x = 2.2; U.armR.rotation.x = 2.2; }
+    } else if (m === 'bike') {
+      const pedal = (inp && inp.my > 0.05) || sp > 12, sw = pedal ? s : 0.0;
+      U.hips.position.y = 1.03; U.torso.rotation.x = -0.72; U.head.rotation.x = 0.55;
+      U.legL.rotation.x = 0.34 + 0.5 * sw; U.legR.rotation.x = 0.34 - 0.5 * sw;
+      U.armL.rotation.x = 1.25; U.armR.rotation.x = 1.25;
+      if (rig.crank) rig.crank.rotation.x = -this.phase;
+      if (rig.wf) { const r = sp * dt / 0.36; this.wheelRot += r; rig.wf.rotation.x = -this.wheelRot; rig.wr.rotation.x = -this.wheelRot; }
+    } else if (m === 'skates') {
+      const a = moving ? 0.38 : 0;
+      U.hips.position.y = 0.78; U.torso.rotation.x = -0.42; U.head.rotation.x = 0.3;
+      U.legL.rotation.x = s * a + 0.12; U.legR.rotation.x = -s * a + 0.12; U.legL.rotation.z = 0.06; U.legR.rotation.z = -0.06;
+      U.armL.rotation.x = -s * a * 1.1; U.armR.rotation.x = s * a * 1.1;
+    } else {
+      U.hips.position.y = 0.9; U.torso.rotation.x = -0.12 - Math.min(0.5, sp / 40);
+      U.legL.rotation.x = 0.16 + s * 0.06; U.legR.rotation.x = 0.1 - s * 0.06; U.armL.rotation.x = -0.15; U.armR.rotation.x = -0.15;
+    }
   }
   place(x, z, heading) {
     this.pos.set(x, this.world.groundAt(x, z, 1e3), z); this.heading = heading; this.speed = 0; this.vy = 0; this.grounded = true;
   }
   setMode(m) {
     this.mode = m;
-    for (const k in this.rigs) this.rigs[k].root.visible = k === m && !!this.rigs[k].mixer;
+    for (const k in this.rigs) this.rigs[k].root.visible = k === m;
     if (!this.rigs[m]) this.loadRig(m);
     if (m === 'jetpack') { this.altTarget = this.pos.y + 2.5; this.grounded = false; this.vy = 0; }
     if (m !== 'jetpack') this.grounded = false;
     this.speed = Math.min(this.speed, P[m].v);
-    const rig = this.rigs[m]; if (rig) rig.cur = null;
   }
   setPose(x, y, z, heading, speed, dt) {
     this.pos.set(x, y, z); this.heading = heading; this.speed = speed; this.grounded = true;

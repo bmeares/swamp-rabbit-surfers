@@ -6,7 +6,7 @@ import { World } from './world.js';
 import { Player, MODES } from './player.js';
 import { Crowd } from './crowd.js';
 import { InstField } from './instfield.js';
-import { setupTrees, setupProps } from './content.js';
+import { setupTrees, setupProps, TREE_HEIGHTS } from './content.js';
 import { Landmarks } from './landmarks.js';
 import { setBase } from './models.js';
 import { Input } from './input.js';
@@ -26,7 +26,7 @@ renderer.shadowMap.enabled = q.get('shadows') !== '0';
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(62, 1, 0.4, 1600);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.5, 1800);
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
@@ -36,30 +36,24 @@ setLoad(0.05, 'Loading map data...');
 const loader = new THREE.TextureLoader();
 const loadTex = (u) => new Promise((res, rej) => loader.load(u, res, undefined, rej));
 setBase(BASE);
-const [meta, hf, atlasTex, aerialTex, splatTex] = await Promise.all([
+const [meta, hf, splatTex] = await Promise.all([
   fetch(BASE + 'data/meta.json').then(r => r.json()),
   Heightfield.load(BASE + 'data/terrain.bin'),
-  loadTex(BASE + 'data/atlas.png'), loadTex(BASE + 'data/aerial.jpg'), loadTex(BASE + 'data/landcover.png'),
+  loadTex(BASE + 'data/landcover.png'),
 ]);
-const gt = {};
-for (const [k, n] of [['lawn', 'lawn'], ['forest', 'forest_floor'], ['dirt', 'dirt'], ['rock', 'rock']]) { gt[k] = await loadTex(BASE + 'data/g_' + n + '.webp'); gt[k].colorSpace = THREE.SRGBColorSpace; gt[k].wrapS = gt[k].wrapT = THREE.RepeatWrapping; gt[k].flipY = false; gt[k].anisotropy = 8; gt[k].generateMipmaps = true; gt[k].minFilter = THREE.LinearMipmapLinearFilter; }
 splatTex.flipY = false; splatTex.colorSpace = THREE.NoColorSpace; splatTex.generateMipmaps = false; splatTex.minFilter = splatTex.magFilter = THREE.LinearFilter; splatTex.wrapS = splatTex.wrapT = THREE.ClampToEdgeWrapping;
-for (const t of [atlasTex, aerialTex]) { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; }
-aerialTex.wrapS = aerialTex.wrapT = THREE.ClampToEdgeWrapping;
-atlasTex.magFilter = THREE.LinearFilter;
 setLoad(0.3, 'Building the neighbourhood...');
 
-const mats = makeMaterials(atlasTex, aerialTex, splatTex, meta, gt);
+const mats = makeMaterials(splatTex, meta);
 const sky = new Sky(scene, renderer, U.uNight);
 const nWorkers = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2));
 const field = new InstField(scene);
-const treeLight = { value: new THREE.Vector3(0.9, 0.9, 0.9) };
-const treeInfo = await (await fetch(BASE + 'models/impostors.json')).json();
-meta.treeH = ['crepe_myrtle', 'dogwood', 'loblolly_pine', 'red_maple', 'river_birch', 'southern_magnolia', 'willow_oak'].map(s => treeInfo[s].h);
+meta.treeH = TREE_HEIGHTS;
 const world = new World(scene, meta, hf, mats, BASE, field, { workers: nWorkers, radius: parseFloat(q.get('radius') || '760') });
 const player = new Player(scene, world);
 setLoad(0.4, 'Loading models...');
-await Promise.all([world.init(nWorkers), setupTrees(field, BASE, treeLight), setupProps(field), player.loadRig('bike')]);
+setupTrees(field); setupProps(field);
+await Promise.all([world.init(nWorkers), player.loadRig('bike')]);
 const landmarks = new Landmarks(scene, meta, hf);
 const crowd = new Crowd(scene, world, U, q.has('nocrowd') ? 0 : 320, q.has('nocrowd') ? 0 : 110);
 world.onTile = (t, added) => crowd.onTile(t, added);
@@ -70,11 +64,13 @@ const route = meta.route;
 let sx = meta.start[0], sz = meta.start[1], sh = Math.atan2(route[1][0] - sx, -(route[1][1] - sz));
 if (q.has('at')) { const a = q.get('at').split(',').map(Number); sx = a[0]; sz = a[1]; if (a.length > 2) sh = a[2] * Math.PI / 180; }
 let camYaw = sh, camPitch = q.has('pitch') ? +q.get('pitch') * Math.PI / 180 : 0.3, armLen = 7, tgt = new THREE.Vector3();
+const camOff = (parseFloat(q.get('camoff') || '0')) * Math.PI / 180, armFix = q.has('arm') ? parseFloat(q.get('arm')) : 0;
 let hour = parseFloat(q.get('hour') || (benchMode ? '12' : '10'));
 const fixedHour = benchMode || q.has('hour');
 world.update(sx, sz, 0);
 player.place(sx, sz, sh);
 if (q.has('mode')) player.setMode(q.get('mode')); else player.setMode(benchMode ? 'bike' : 'bike');
+if (q.has('alt')) { player.pos.y += +q.get('alt'); player.altTarget = player.pos.y; }
 tgt.copy(player.pos);
 const bench = benchMode ? new Bench(route, parseFloat(q.get('secs') || '120')) : null;
 let benchResult = null;
@@ -138,14 +134,14 @@ function frame(now) {
   tgt.x += (player.pos.x - tgt.x) * (1 - Math.exp(-14 * dt)); tgt.z += (player.pos.z - tgt.z) * (1 - Math.exp(-14 * dt));
   tgt.y += (player.pos.y + eye - tgt.y) * (1 - Math.exp(-9 * dt));
   const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
-  dirv.set(-Math.sin(camYaw) * cp, sp, Math.cos(camYaw) * cp);
+  dirv.set(-Math.sin(camYaw + camOff) * cp, sp, Math.cos(camYaw + camOff) * cp);
   const maxArm = { walk: 5.5, bike: 7, skates: 6.5, jetpack: 9 }[player.mode] + player.speed * 0.06;
   let allowed = maxArm;
   for (let i = 1; i <= 10; i++) {
     const f = i / 10 * maxArm, x = tgt.x + dirv.x * f, y = tgt.y + dirv.y * f, z = tgt.z + dirv.z * f;
     if (hf.at(x, z) + 0.45 > y || world.inside(x, z, y)) { allowed = Math.max(1.6, (i - 1) / 10 * maxArm); break; }
   }
-  armLen = allowed < armLen ? allowed : armLen + (allowed - armLen) * (1 - Math.exp(-3 * dt));
+  armLen = armFix || (allowed < armLen ? allowed : armLen + (allowed - armLen) * (1 - Math.exp(-3 * dt)));
   camera.position.set(tgt.x + dirv.x * armLen, tgt.y + dirv.y * armLen, tgt.z + dirv.z * armLen);
   camera.lookAt(tgt.x, tgt.y + 0.25, tgt.z);
   // time of day + sky
@@ -156,7 +152,6 @@ function frame(now) {
   U.uTime.value = time;
   landmarks.update(player.pos.x, player.pos.z);
   if (ready) crowd.update(dt, player.pos.x, player.pos.z, time);
-  { const sun = sky.sun, hm = sky.hemi; treeLight.value.set((hm.color.r * hm.intensity + sun.color.r * sun.intensity * 0.55) / Math.PI, (hm.color.g * hm.intensity + sun.color.g * sun.intensity * 0.55) / Math.PI, (hm.color.b * hm.intensity + sun.color.b * sun.intensity * 0.55) / Math.PI); }
   const jsMs = performance.now() - t0;
   renderer.render(scene, camera);
   const cpu = performance.now() - t0;
