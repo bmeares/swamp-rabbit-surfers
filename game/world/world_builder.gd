@@ -10930,9 +10930,45 @@ func safe_spawn(xz: Vector2) -> Vector2:
 			p = cp + (cp - xz).normalized() * 1.5
 	for k in 60:  # still in a footprint (a neighbour): spiral out
 		var q := p + Vector2.from_angle(k * 2.39996) * (0.6 * sqrt(float(k)))
-		if _poly_at(q).is_empty() and not _in_falls(q):
+		if _poly_at(q).is_empty() and not _in_falls(q) and not _wet_at(q):
 			return q
+	if _wet_at(p):  # water (falls pool / cascade, Reedy, lake): the nearest dry, building-free ground, trail and sidewalk first
+		return _dry_near(p)
 	return p
+
+# Water the rider would swim in at xz (interact/swim.gd is the authority: falls pool, Reedy, lakes; its enter test is
+# depth > 1.2 m with the rider below the surface + 0.4 m). The cascade "drop" is not swimmable and stays open to walk.
+func _wet_at(xz: Vector2) -> bool:
+	if not (Engine.get_main_loop() is SceneTree):
+		return false
+	var ix = Engine.get_main_loop().root.get_node_or_null("Interact")
+	if ix == null or ix.swim == null:
+		return false
+	var q: Dictionary = ix.swim.water_at(xz)
+	return q.kind != "none" and q.kind != "drop" and q.depth > 1.2 and ground_y(xz) < q.surface + 0.4
+
+# Nearest dry point to p (rings out to 150 m, 24 directions, 1.5 m steps): free of footprints and water, its ground
+# finite and level enough to stand on; a trail point within +8 m of the nearest beats a plain lawn. Falls back to p.
+func _dry_near(p: Vector2) -> Vector2:
+	var best := p
+	var best_score := INF
+	for r in range(2, 151, 2):
+		if best_score < r:
+			break   # nothing further out can beat the best found
+		for d in 24:
+			var q := p + Vector2.from_angle(d * TAU / 24.0) * r
+			if _wet_at(q) or not _poly_at(q).is_empty():
+				continue
+			if _wet_at(q + (q - p).normalized() * 1.5):   # keep a stride off the water's edge
+				continue
+			var y := ground_y(q)
+			if not is_finite(y) or terrain.normal(q.x, q.y).y < 0.75:
+				continue
+			var score := float(r) - (8.0 if _on_trail(q) else 0.0)
+			if score < best_score:
+				best_score = score
+				best = q
+	return best
 
 func _poly_at(p: Vector2) -> PackedVector2Array:  # a building footprint at p (not a park-sized landmark area or a statue keep-out)
 	for poly in bld_grid.get(_gcell(p), []):

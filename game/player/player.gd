@@ -680,11 +680,12 @@ func _drive(dt):
 		var thrusting: bool = Input.is_action_pressed("jump") and (fuel > 0.0 or free_play) and not (floor and Input.is_action_just_pressed("jump"))
 		# Playtest rules: Space = power (climb). Forward input (W / stick forward) leans the rider into the jetpack and holds
 		# altitude (level flight). No forward and no climb input = no hover: gravity applies and the rider falls / lands.
-		# Ctrl / C (jet_down, optional) makes a controlled descent. Pitch comes only from forward input, never from climbing.
+		# Shift / Ctrl / C (sprint, jet_down) makes a controlled descent. Pitch comes only from forward input, never from climbing.
 		var can_fly: bool = fuel > 0.0 or free_play
 		var forward_input: bool = throttle > 0.1 and can_fly and not floor
 		_jet_push = move_toward(_jet_push, JET_FWD if forward_input else 0.0, m.accel * dt)
-		var descend: bool = InputMap.has_action("jet_down") and Input.is_action_pressed("jet_down") and not floor
+		# Shift / L3 (the sprint action) descends in the air, same rate as Ctrl (jet_down, kept as an alias); Space still wins
+		var descend: bool = (Input.is_action_pressed("sprint") or (InputMap.has_action("jet_down") and Input.is_action_pressed("jet_down"))) and not floor
 		if thrusting:
 			vy = move_toward(velocity.y, JET_CLIMB, JET_ACCEL * dt)
 			if not free_play:

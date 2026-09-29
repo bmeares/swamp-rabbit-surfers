@@ -119,5 +119,26 @@ func _initialize():
 	var landed: bool = p.is_on_floor()
 	print("jetpack: level drift=%.2f m over 2 s forward (pitch %.2f), climb=%.1f m (pitch %.2f), idle fell=%.1f m in 0.5 s, landed=%s" % [drift, pitch_fwd, climbed, pitch_climb, fell, landed])
 	bad += int(y_hold0 < 1.0 or drift > 0.3 or pitch_fwd > -0.12 or climbed < 2.0 or absf(pitch_climb) > 0.05 or fell < 0.8 or not landed)
+	# Shift descends the jetpack (the sprint action): a climb first, then Shift alone must lose >= 1.5 m in 1 s with no Space,
+	# and the jetpack never takes the sprint speed.
+	p.fuel = 1.0
+	Input.action_press("jump")
+	for i in 100:
+		await physics_frame
+	Input.action_release("jump")
+	Input.action_press("sprint")
+	Input.action_press("move_forward")
+	for i in 20:  # the climb's momentum turns into the descent
+		await physics_frame
+	var y_shift0: float = p.global_position.y
+	var sprint_speed := 0.0
+	for i in 60:
+		await physics_frame
+		sprint_speed = maxf(sprint_speed, absf(p.speed))
+	Input.action_release("sprint")
+	Input.action_release("move_forward")
+	var shift_drop: float = y_shift0 - p.global_position.y
+	print("jetpack: Shift held descended %.1f m in 1 s, sprinting=%s max speed %.1f" % [shift_drop, p.sprinting, sprint_speed])
+	bad += int(shift_drop < 1.5 or p.sprinting or sprint_speed > p.MODES.jetpack.speed * 1.02)
 	print("PASS" if bad == 0 else "FAIL")
 	quit(bad)

@@ -11,7 +11,8 @@ extends Node
 #   --bench-secs=N cap the run; --bench-speed=M m/s; --quality=Low|High|Ultra; --hour=H; --bench-warmup=S (default 8)
 
 const ROUTE: Array[Vector2] = [
-	Vector2(0, 96), Vector2(140, -495), Vector2(-166, -282), Vector2(-174, -312),
+	Vector2(-25, 66), Vector2(140, -495),   # start on the dry trail under the Liberty Bridge (0, 96 is the plunge pool)
+	 Vector2(-166, -282), Vector2(-174, -312),
 	Vector2(-192, -336), Vector2(-209, -364), Vector2(-248, -394), Vector2(-275, -355),
 	Vector2(-305, -337), Vector2(-339, -330), Vector2(-383, -315), Vector2(-412, -307),
 	Vector2(-448, -301), Vector2(-489, -303), Vector2(-528, -311), Vector2(-570, -325),

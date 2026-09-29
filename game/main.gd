@@ -910,7 +910,9 @@ func hubs() -> Array:
 	var world := get_node_or_null("World")
 	if world and world.landmarks.has("furman_bell_tower"):
 		furman = world.landmarks.furman_bell_tower.global_transform * Vector3(0, 1, 34)
-	return [["Downtown / Falls Park", lm.liberty_bridge + Vector3.UP],
+	# Falls Park hub: the trail under the Liberty Bridge's south side at world (-25, 66), on dry ground. The bridge's own
+	# origin (0, 96) is over the deepened lower pool now (b4 playtest: spawned in the waterfall).
+	return [["Downtown / Falls Park", Vector3(lm.liberty_bridge.x - 25.0, lm.liberty_bridge.y + 1.0, lm.liberty_bridge.z - 29.6)],
 		["Unity Park", lm.unity_park + Vector3(8, 1, 0)],
 		["Swamp Rabbit Cafe", door() + Vector3.UP],
 		["Travelers Rest", lmx.travelers_rest_main_st * Vector3(0, 1, -12)],
