@@ -127,7 +127,30 @@ export function bollardGeom() { return cyl(.12, .12, .8, PAL.metal, { y: .4, seg
 
 // ---------------- people ----------------
 // pedestrians (instanced, shader skeleton) are built by kit/character_people.js; personGeom() is one near-LOD average figure for anything that wants a static person
-export const personGeom = () => figureGeom('average', 0);
+// static festival / vendor figure in the kit material (color + aMask + aPart): the always-on parts plus the short-crop hair option, with the role colours baked (shirt = aMask 1, tinted by the instance colour)
+const ROLE_HEX = { 2: '#3b4a66', 3: '#3a2a20', 4: '#c58c66', 5: '#3b4a66', 6: '#c58c66', 7: '#e8e4d8', 8: '#c58c66' };
+let _person = null;
+export function personGeom() {
+  if (!_person) {
+    const src = figureGeom('average', 0), pos = src.attributes.position, col = src.attributes.color, role = src.attributes.aRole, feat = src.attributes.aFeat, ix = src.index, keep = [];
+    const use = new Uint8Array(pos.count); for (let i = 0; i < pos.count; i++) { const f = feat.getX(i); use[i] = (f === 0 || f === 2040) ? 1 : 0; }
+    for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); if (use[a] && use[b] && use[c]) keep.push(a, b, c); }
+    const remap = new Map(), P = [], C = [], N = [], M = []; const nor = src.attributes.normal, idx = [];
+    const lin3 = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };   // THREE.Color converts sRGB hex to linear, like kit lin()
+    for (const v of keep) {
+      let j = remap.get(v);
+      if (j === undefined) {
+        j = P.length / 3; remap.set(v, j); const r = role.getX(v), tone = col.getX(v), fixed = r === 0, base = fixed ? [1, 1, 1] : r === 1 ? [1, 1, 1] : lin3(ROLE_HEX[r] || '#888888');
+        P.push(pos.getX(v), pos.getY(v), pos.getZ(v)); N.push(nor.getX(v), nor.getY(v), nor.getZ(v));
+        C.push(fixed ? col.getX(v) : base[0] * tone, fixed ? col.getY(v) : base[1] * tone, fixed ? col.getZ(v) : base[2] * tone); M.push(r === 1 ? 1 : 0);
+      }
+      idx.push(j);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.setAttribute('aMask', new THREE.Float32BufferAttribute(M, 1)); g.setAttribute('aPart', new THREE.Float32BufferAttribute(new Float32Array(M.length), 1)); g.setIndex(idx); g.computeBoundingSphere(); g.computeBoundingBox(); _person = g;
+  }
+  return _person.clone();
+}
 
 // ---------------- vehicles ----------------
 export const CAR_TYPES = [

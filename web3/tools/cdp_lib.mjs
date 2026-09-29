@@ -1,10 +1,11 @@
 // Minimal headless-Chromium CDP driver for tests: const b = await launch(url); await b.ev('expr'); b.close()
 import { spawn } from 'child_process'; import fs from 'fs';
-export async function launch(url, { bin = process.env.CHROME || 'chromium-browser', size = '1280,720', gpu = false } = {}) {
+export async function launch(url, { bin = process.env.CHROME || 'chromium-browser', size = '1280,720', gpu = !!process.env.SRS_GPU } = {}) {
   const port = 9600 + Math.floor(Math.random() * 300), dir = '/tmp/cdp-ix-' + port;
   const args = ['--headless=new', '--no-sandbox', '--remote-debugging-port=' + port, '--user-data-dir=' + dir, '--no-first-run', '--window-size=' + size, '--ignore-gpu-blocklist',
-    ...(gpu ? [] : ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader']), url];
-  const ch = spawn(bin, args, { stdio: 'ignore' });
+    ...(gpu ? ['--use-angle=gl-egl', '--use-gl=angle'] : ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader']), url];
+  const ch = spawn(bin, args, { stdio: process.env.SRS_CHROME_LOG ? ['ignore', fs.openSync(process.env.SRS_CHROME_LOG, 'a'), fs.openSync(process.env.SRS_CHROME_LOG, 'a')] : 'ignore' });
+  ch.on('exit', (c, sg) => { if (process.env.SRS_CHROME_LOG) fs.appendFileSync(process.env.SRS_CHROME_LOG, `\nCHROME EXIT ${c} ${sg}\n`); });
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   let ws;
   for (let i = 0; i < 60 && !ws; i++) { try { const t = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); const p = t.find(x => x.type === 'page'); if (p) ws = new WebSocket(p.webSocketDebuggerUrl); } catch {} if (!ws) await sleep(500); }

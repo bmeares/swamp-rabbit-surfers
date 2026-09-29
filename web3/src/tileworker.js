@@ -69,6 +69,30 @@ function addCar(cars, x, z, yaw, r) {
   L.col.push(col[0] * j, col[1] * j, col[2] * j);
 }
 function buildRoads(list, R, decks, paths, tr, props, occ, cars) {
+  // bridge decks of this tile: a footpath / sidewalk ribbon that runs at ground level under a raised deck would poke through it (the pale wedge across Main St at the Reedy), so those segments are skipped
+  const DK = [];
+  for (const r of list) {
+    if (r.cls === 20 || !r.br || !r.y || r.cls > 8) continue;   // road bridges only
+    const w = (WID[r.cls] || 5) / 2 + 0.6, m = r.pts.length / 2;
+    for (let i = 1; i < m; i++) DK.push([r.pts[2 * i - 2], r.pts[2 * i - 1], r.pts[2 * i], r.pts[2 * i + 1], r.y[i - 1], r.y[i], w]);
+  }
+  // a sidewalk / path flagged as a bridge beside a road bridge takes the road deck's height (the source heights ramp 2 to 7 m along it and sliced through the road)
+  const deckY = (x, z, margin) => {
+    let best = null, bd = 1e9;
+    for (let k = 0; k < DK.length; k++) {
+      const d = DK[k], sx = d[2] - d[0], sz = d[3] - d[1], l2 = sx * sx + sz * sz || 1; let u = ((x - d[0]) * sx + (z - d[1]) * sz) / l2; if (u < -0.05 || u > 1.05) continue; u = Math.min(1, Math.max(0, u));
+      const px = d[0] + sx * u - x, pz = d[1] + sz * u - z, q = Math.hypot(px, pz); if (q > d[6] + margin || q >= bd) continue; bd = q; best = d[4] + (d[5] - d[4]) * u;
+    }
+    return best;
+  };
+  const underDeck = (x, z, yr) => {
+    for (let k = 0; k < DK.length; k++) {
+      const d = DK[k], sx = d[2] - d[0], sz = d[3] - d[1], l2 = sx * sx + sz * sz || 1; let u = ((x - d[0]) * sx + (z - d[1]) * sz) / l2; if (u < -0.05 || u > 1.05) continue; u = Math.min(1, Math.max(0, u));
+      const px = d[0] + sx * u - x, pz = d[1] + sz * u - z; if (px * px + pz * pz > d[6] * d[6]) continue;
+      if (yr > d[4] + (d[5] - d[4]) * u - 1.0) return true;
+    }
+    return false;
+  };
   for (const r of list) {
     const cls = r.cls, w = WID[cls] || 5, hw = cls === 20 ? 5.8 : w / 2, lift = LIFT[cls] ?? .1;
     const n = r.pts.length / 2;
@@ -91,12 +115,12 @@ function buildRoads(list, R, decks, paths, tr, props, occ, cars) {
       const lx = X[i] + nx * hwi, lz = Z[i] + nz * hwi, rx = X[i] - nx * hwi, rz = Z[i] - nz * hwi;
       const br = !river && !!(r.br && r.br[i]);
       let yc, yl, yr;
-      if (r.y && (br || river)) { yc = r.y[i]; yl = yr = yc + lift; }
+      if (r.y && (br || river)) { yc = r.y[i]; if (br && cls >= 9 && DK.length) { const dy = deckY(X[i], Z[i], 3.2); if (dy !== null) yc = dy; } yl = yr = yc + lift; }
       else { yc = hf.at(X[i], Z[i]); yl = hf.at(lx, lz) + lift; yr = hf.at(rx, rz) + lift; if (cls <= 11) { yl = yr = yc + lift; } }
       const L = [lx, yl, lz], Rr = [rx, yr, rz], C = [X[i], (yl + yr) / 2, Z[i]];
       const ghost = (g0 && i === 0) || (g1 && i === n - 1);
       const skipSeg = (g0 && i === 1) || (g1 && i === n - 1);
-      if (prevL && !skipSeg) {
+      if (prevL && !skipSeg && !(cls >= 9 && !br && DK.length && underDeck((X[i - 1] + X[i]) / 2, (Z[i - 1] + Z[i]) / 2, (prevC[1] + yc) / 2) && underDeck(X[i], Z[i], yc))) {
         const u0 = prevS, u1 = s;
         const segBr = br && prevBr;
         const k = segBr ? 5 : kind;

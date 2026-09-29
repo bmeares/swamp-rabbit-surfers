@@ -1,0 +1,106 @@
+[
+{
+"n": "b01_riverplace",
+"x": -100,
+"z": -70,
+"h": 270
+},
+{
+"n": "b06_festival",
+"x": 139,
+"z": -430,
+"h": 0,
+"hour": 13,
+"js": "__srs.traffic.closures.setForced(['fall_for_greenville'])",
+"wait": 22000
+},
+{
+"n": "b02_riverplace2",
+"x": -170,
+"z": -150,
+"h": 0
+},
+{
+"n": "b03_auro",
+"x": -1034,
+"z": -610,
+"h": 180,
+"mode": "bike"
+},
+{
+"n": "b04_playground",
+"x": -1074,
+"z": -745,
+"h": 0
+},
+{
+"n": "b05_zoo",
+"x": 1177,
+"z": -5,
+"h": 180
+},
+{
+"n": "b07_ped1",
+"x": 111,
+"z": -360,
+"h": 180,
+"js": "(()=>{const c=__srs.crowd,p=__srs.player.pos;const l=c.agents.filter(a=>!a.hidden&&!a.dead&&a.mode!=='sit'&&a.type!=='yarddog'&&!a.dog&&Math.hypot(a.x-p.x,a.z-p.z)<120).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z));const a=l[0];if(!a)return;\nconst fx=Math.sin(a.yaw),fz=Math.cos(a.yaw),sx=fz,sz=-fx,px=a.x+fx*3.2+sx*1.6,pz=a.z+fz*3.2+sz*1.6,h=Math.atan2(a.x-px,-(a.z-pz))*180/Math.PI;__srs.player.place(px,pz,h);__srs.fcam.snap&&__srs.fcam.snap();})()",
+"wait": 3000
+},
+{
+"n": "b08_ped2",
+"x": 111,
+"z": -360,
+"h": 180,
+"js": "(()=>{const c=__srs.crowd,p=__srs.player.pos;const l=c.agents.filter(a=>!a.hidden&&!a.dead&&a.mode!=='sit'&&a.type!=='yarddog'&&!a.dog&&Math.hypot(a.x-p.x,a.z-p.z)<120).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z));const a=l[2];if(!a)return;\nconst fx=Math.sin(a.yaw),fz=Math.cos(a.yaw),sx=fz,sz=-fx,px=a.x+fx*3.2+sx*1.6,pz=a.z+fz*3.2+sz*1.6,h=Math.atan2(a.x-px,-(a.z-pz))*180/Math.PI;__srs.player.place(px,pz,h);__srs.fcam.snap&&__srs.fcam.snap();})()",
+"wait": 3000
+},
+{
+"n": "b09_map",
+"x": 0,
+"z": 92,
+"h": 0,
+"js": "__ui.toggleMap(true)",
+"wait": 4000
+},
+{
+"n": "b10_ward_front",
+"x": 0,
+"z": 92,
+"h": 0,
+"js": "if(__ui.mapOpen)__ui.toggleMap(false);const W=__ui.wardrobe;if(!W.opened)W.open('pause');W.user=-0.349;W.lastDrag=performance.now()+1e9;W.refresh();",
+"wait": 2500
+},
+{
+"n": "b11_ward_q",
+"x": 0,
+"z": 92,
+"h": 0,
+"js": "if(__ui.mapOpen)__ui.toggleMap(false);const W=__ui.wardrobe;if(!W.opened)W.open('pause');W.user=0.314;W.lastDrag=performance.now()+1e9;W.refresh();",
+"wait": 2500
+},
+{
+"n": "b12_ward_side",
+"x": 0,
+"z": 92,
+"h": 0,
+"js": "if(__ui.mapOpen)__ui.toggleMap(false);const W=__ui.wardrobe;if(!W.opened)W.open('pause');W.user=1.22;W.lastDrag=performance.now()+1e9;W.refresh();",
+"wait": 2500
+},
+{
+"n": "b13_ward_f",
+"x": 0,
+"z": 92,
+"h": 0,
+"js": "if(__ui.mapOpen)__ui.toggleMap(false);const W=__ui.wardrobe;if(!W.opened)W.open('pause');W.draft=Object.assign({},W.draft,{build:'female',outfit:'sundress',hair:'long',face:'freckles',skin_tone:5,hair_colour:3});W.user=0.314;W.lastDrag=performance.now()+1e9;W.refresh();",
+"wait": 2500
+},
+{
+"n": "b14_ward_cyc",
+"x": 0,
+"z": 92,
+"h": 0,
+"js": "if(__ui.mapOpen)__ui.toggleMap(false);const W=__ui.wardrobe;if(!W.opened)W.open('pause');W.draft=Object.assign({},W.draft,{build:'female',outfit:'cycling',hair:'ponytail',face:'oval',skin_tone:2,hair_colour:2,helmet_colour:2});W.user=0.314;W.lastDrag=performance.now()+1e9;W.refresh();",
+"wait": 2500
+}
+]

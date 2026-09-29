@@ -197,7 +197,7 @@ export class Events {
   }
   activities(dt, px, pz, night) {
     this.nearTent = null;
-    const use = this.input.edges.has('KeyF') && !this.busy() && !this.ixWantsF();
+    const use = (this.input.edges.has('KeyF') && !this.busy() && !this.ixWantsF()) || this.tasteNow; this.tasteNow = false;   // tasteNow: story F on a festival food tent (the vendor menu) also counts the tent tasting
     const j = this.save.mod('journal'), photos = j.photos | 0, snapped = this.lastPhotos >= 0 && photos > this.lastPhotos; this.lastPhotos = photos;
     for (const id of this.cur) {
       const e = this.byId[id], a = e.attend, pl = this.placed.get(id); if (!pl) continue;

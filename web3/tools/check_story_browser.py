@@ -12,14 +12,16 @@ class H(http.server.SimpleHTTPRequestHandler):
 socketserver.TCPServer.allow_reuse_address = True
 srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), H); PORT = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+_E = __import__('os').environ   # SRS_GPU=1 CHROME=/usr/bin/chromium: real-GPU run (rog); default is software GL
+ARGS = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--no-sandbox'] if _E.get('SRS_GPU') else ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+LAUNCH = {'executable_path': _E['CHROME']} if _E.get('CHROME') else {}
 fails = 0
 def ok(name, cond, info=''):
     global fails
     if not cond: fails += 1
     print(('PASS ' if cond else 'FAIL ') + name + ('  ' + str(info)[:200] if info != '' else ''))
 with sync_playwright() as p:
-    b = p.chromium.launch(args=ARGS); ctx = b.new_context(viewport={'width': 1280, 'height': 720}); pg = ctx.new_page()
+    b = p.chromium.launch(args=ARGS, **LAUNCH); ctx = b.new_context(viewport={'width': 1280, 'height': 720}); pg = ctx.new_page()
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
     def shot(name):
         if OUT: pg.screenshot(path=os.path.join(OUT, name + '.png'))
@@ -89,8 +91,8 @@ with sync_playwright() as p:
     pg.wait_for_timeout(700); shot('08_after_meal')
 
     # ---- lore plaque at the falls
-    tp(0, 100); ok('prompt: Read a historic marker', until("/^Read:/.test(__srs.story.prompt)", 15000), ST()['prompt'])
-    b1 = pg.evaluate('__save.bucks()'); press('KeyF'); ok('F reads the plaque, +15 once', until('__srs.story.lore.readIds().length===1', 5000) and pg.evaluate('__save.bucks()') == b1 + 15)
+    tp(0, 100); pg.wait_for_timeout(2500); ok('prompt: Read a historic marker', until("/^Read:/.test(__srs.story.prompt)", 15000), ST()['prompt'])
+    b1 = pg.evaluate('__save.bucks()'); press('KeyF'); r1 = until('__srs.story.lore.readIds().length===1', 5000); pg.wait_for_timeout(300); ok('F reads the plaque, +15 once', r1 and pg.evaluate('__save.bucks()') == b1 + 15, (r1, b1, pg.evaluate('__save.bucks()'), pg.evaluate('__srs.story.lore.readIds()')))
     pg.wait_for_timeout(700); shot('09_lore_card')
     ok('plaque posts placed in the world', pg.evaluate('__srs.story.markers.loreN') >= 1, pg.evaluate('__srs.story.markers.loreN'))
 

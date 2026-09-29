@@ -33,7 +33,7 @@ await b.ev(`(() => { E.used = {}; E.save.data.progress.found = (E.save.data.prog
 const bucks0 = await b.ev('S.ui.save.bucks()');
 const tents = JSON.parse(await b.ev(`JSON.stringify(E.placed.get('fall_for_greenville').items.filter(i => i.kind === 'tent_food').slice(6, 12).map(i => [i.x, i.z, i.yaw]))`));
 let hits = 0;
-for (const t of tents.slice(0, 3)) { await b.ev(`tp(${t[0] + Math.sin(t[2]) * 3}, ${t[1] + Math.cos(t[2]) * 3}, 0)`); await b.sleep(1200); await b.ev(`edge('KeyF')`); await b.sleep(900); hits++; }
+for (const t of tents.slice(0, 3)) { await b.ev(`tp(${t[0] + Math.sin(t[2]) * 3}, ${t[1] + Math.cos(t[2]) * 3}, 0)`); await b.sleep(1200); await b.ev(`edge('KeyF')`); await b.sleep(900); await b.ev(`S.story && S.story.eat && S.story.eat.isOpen && S.story.eat.close()`); await b.sleep(300); hits++; }   // F on a festival food tent opens the vendor menu (story) and counts the tasting: close the menu again
 const used = await b.ev(`Object.values(E.used).reduce((n, s) => n + s.size, 0)`);
 ok(used === 3, `F at three tents counts them (${used}/3)`);
 ok(await b.ev('S.ui.save.bucks()') === bucks0 + 50, 'Tent tasting pays 50 Rabbit Bucks (' + bucks0 + ' -> ' + await b.ev('S.ui.save.bucks()') + ')');
@@ -48,8 +48,9 @@ await b.ev(`S.setHour(21)`); await b.ev(`tp(139, -480, 0)`); await b.sleep(4000)
 ok(await b.ev(`[...E.props.batches.values()].some(l => l.obj && l.obj.visible && l.obj.geometry.attributes.position.count > 300)`), 'night: string lights + lanterns are lit (' + await b.ev(`[...E.props.batches.values()].reduce((n, l) => n + (l.obj ? l.obj.geometry.attributes.position.count : 0), 0)`) + ' bulbs)');
 await shot('03_fall_night'); await b.ev(`S.setHour(14)`);
 // ---- end ----
+console.log('LOGS', JSON.stringify(b.logs.slice(0,6)));
 await b.ev(`force([])`);
-ok(await until(`!E.isActive('fall_for_greenville') && !E.placed.has('fall_for_greenville') && E.props.stat.drawn === 0`, 20000), 'when the event ends the props are gone');
+ok(await until(`!E.isActive('fall_for_greenville') && !E.placed.has('fall_for_greenville') && E.props.stat.drawn === 0`, 20000), 'when the event ends the props are gone ' + await b.ev(`JSON.stringify({act: E.active.map(a => a.id || a), placed: [...E.placed.keys()], st: E.props.stat, hour: S.env.hour, forced: E.C && E.C.forced, tf: S.traffic.closures.forced, same: E.C === S.traffic.closures, state: S.ui.state, err: window.__errs})`));
 await b.sleep(2500); await b.ev(`(() => { for (const a of S.crowd.agents) if (a.zone && a.zone.id) a.leaveT = 0; })()`); await b.sleep(1500);
 ok(await b.ev(`S.crowd.agents.filter(a => a.cat === 'fest' && !a.dead && a.zone && a.zone.kind === 'path').length === 0 || S.crowd.zones.size === 0`), 'the festival crowd leaves');
 // ---- events with a stage: jazz ----

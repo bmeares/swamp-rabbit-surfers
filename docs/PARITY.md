@@ -9,11 +9,7 @@ Owner tags: `UI-1c` = the title / pause / settings / HUD / touch / save work in 
 
 Phases: 1 core play, 2 city life, 3 content + UI, 4 special areas, 5 audio + co-op.
 
-> **ANNOUNCEMENT (2026-09-29 15:35, world agent, phase 4a): the web map grows from the 3.6 km inner box to the whole navigable world.** At the end of this run
-> I run `npm run build` ONCE (`python3 tools/convert.py && vite build`): it rewrites `web3/public/data/` (`terrain.bin`, new `hf/`, `tiles/`, `far/`, `meta.json`; `landcover.png` is retired)
-> and I re-run the derived bakers into `public/` (`traffic.json`, `ui/*`, `life/life.json`, `story/story.json`, `events.json`, `shops/shops.json`). Until my sync note lands (section
-> "Phase 4a" at the end of this file) please do not run `convert.py` / `roadnet.mjs` / the `*_data.py` bakers yourself, and do not rely on `meta.bbox` being the web box:
-> use `world.has(tx, tz)` (tile exists) and `focusOf(meta).inside(x, z)` (`src/focus.js`, the true world edge). `hf.at()` is unchanged for callers.
+> **Web map extent (b4):** phase 4a (the whole navigable world) was announced but never built (no `src/focus.js`, no `far/` blocks). The web map is still the inner-city box `x -2304..1536, z -2304..1024` (the east edge was grown from 1280 to 1536 in b4 so the Greenville Zoo is whole; `tools/convert.py BB`). `meta.bbox` is the true edge. KGMU, Furman, Paris Mountain and Travelers Rest lie outside it: their set pieces (`src/areas/`) are wired but stay dormant (they build by distance and nothing can reach them).
 
 ## Shared contracts (web3/src)
 
@@ -138,15 +134,15 @@ Sim is a pure module (`modes/physics.js`, port of player.gd `_drive` / `_fly` / 
 |---|---|---|---|
 | Falls Park district (tiers, stairs, walls, Liberty Bridge landing) | world/falls_district.gd | **stylised** (stepped cascade, procedural bridge) | |
 | Reedy River Falls water / cascade / spray shaders | world/falls_*.gdshader | **stylised** | |
-| Swimming (river reaches, pools, lakes, no-swim above drops) | interact/swim.gd | **done** (river ribbons + ponds from the tile water meshes; every water body of the whole world is baked since phase 4a (223 ponds / lakes that pass the carve test + 35 river reaches); Furman Lake is not in `world.json`, the Furman set piece owns it) | check_interact, test_interact |
+| Swimming (river reaches, pools, lakes, no-swim above drops) | interact/swim.gd | **done** (river ribbons + ponds from the tile water meshes; Furman Lake is outside the web map) | check_interact, test_interact |
 | Paraglider (launch points, thermals, ridge lift) | interact/glide.gd | **done** except ridge lift (no wind / Paris Mountain in the web map) | check_interact, test_interact |
-| Greenville Zoo | world/zoo.gd | todo | |
-| KGMU airport, aircraft schedule, arcade plane | world/airport.gd, player.gd plane | arcade plane **done** (Phase 1a); KGMU itself is outside the web map (x 4666 vs bbox to 1280), so the plane spawns on a clear 260 m run near the rider; airport + schedule todo | check_modes plane cases |
+| Greenville Zoo | world/zoo.gd | **done** (`areas/zoo.js`, built within 900 m of the gate at (1177, -21); whole inside the map since b4: entrance, paths, six habitats with the collection, feeding deck, Ektopia, gift shop, visitors) | rog shots `build/web-compare/v4/d/` |
+| KGMU airport, aircraft schedule, arcade plane | world/airport.gd, player.gd plane | arcade plane **done** (Phase 1a); KGMU itself is outside the web map (x 4666 vs bbox to 1536), so the plane spawns on a clear 260 m run near the rider; `areas/airport*.js` (runway, terminal, aircraft schedule) is built but dormant until the map reaches x 4666 | check_modes plane cases |
 | North vista countryside beyond Travelers Rest | world/north_vista.gd | todo | |
-| Paris Mountain, Furman, Travelers Rest extents | world_builder.gd | **done** (phase 4a: the whole focus polygon streams as 256 m tiles + 1 km far blocks; terrain, roads, trail, sidewalks, buildings, trees, water, lots, lamps, signals; the set pieces on top are the areas work) | check_world; screenshots `build/web-compare/world/` |
+| Paris Mountain, Furman, Travelers Rest extents | world_builder.gd | **todo** (phase 4a not built: outside the web map; their set pieces in `areas/` are dormant) | |
 | Hero landmarks and downtown hero facades | world_builder.gd, landmarks.json, v3_hero_facades.json | **stylised** | |
 | Springer St tunnel, bridge decks (reverb hooks) | world_builder.gd, audio.gd | partial (geometry) | |
-| Boundary focus polygon | world/focus.gd | **done** (phase 4a: `meta.focus` rings baked from `focus.json` clipped to the DEM, `src/focus.js`; HUD notice + push-back, map edge, fast travel, bakers) | check_world, check_ui3c (edge notice + push-back) |
+| Boundary focus polygon | world/focus.gd | **stylised**: the web edge is the map box (`meta.bbox`), see the Boundary notice row of Phase 1 | check_ui3c (edge notice + push-back) |
 | Story / compact Falls proving scene | compact_main.gd, ui/compact_menu.gd | n/a | |
 
 ## Phase 5: audio + co-op
@@ -282,5 +278,6 @@ Bennett: rider and pedestrians looked crude (blank face, block feet, tube arms, 
 | Clothing as separate smooth layers (skin only where no garment covers it): tee, jersey, tank, hoodie (hood, pocket), suit (lapels, tie), flannel, rain shell (hood up), vest, winter coat + scarf, sundress; all 12 wardrobe outfits | `character_body.js` + `OUTFIT_STYLE` in `character_rig.js` | **done** | outfits sheet |
 | Rider rig API unchanged (`hips torso head legL legR armL armR`, faces -z, +x swings forward) + `kneeL/R`, `elbowL/R` that bend from the limb rotation (`onBeforeRender` on one torso mesh, no pose code changed) | `character_rig.js` | **done** | bike sheet, check_modes |
 | Pedestrians: per-instance variety in the shader (hair style group, glasses 14 %, beards 20 %, long hair / hats / bags / jackets / skirts / skates flags kept); skirts now show bare legs, shorts end mid-thigh, short sleeves end mid-arm | `character_people.js`, `life/people.js` shader | **done** | street sheet |
+| Static festival / vendor figure (`kit.js personGeom()`): the pedestrian near mesh's always-on parts + the crop hair, role colours baked, shirt = `aMask 1` (tinted by the instance colour), in the kit material (`color`, `aMask`, `aPart`) | `kit.js` | **fixed in b4** (it returned the pedestrian geometry with `aRole` / `aFeat` and no `aMask`, so `mergeGeometries` in `events/festkit.js figureGeom` threw and the festival vendors / marchers / performers never built) | rog shot festival, test_events |
 | Budget | see WEB-COMPARE round 4 | rider about 2.4k tris casual (3.5k worst look), pedestrian near 1.6k always-on (about 1.9k typical, 3.4k file with every hidden variant slot), far 0.48k always-on | node script / bench |
 

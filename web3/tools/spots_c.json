@@ -1,0 +1,34 @@
+[
+{
+"n": "c01_zoo",
+"x": 1150,
+"z": -40,
+"h": 90,
+"js": "",
+"wait": 8000,
+"after": "({defs:__srs.areas.defs.map(d=>d.id),live:[...__srs.areas.live.keys()],stat:__srs.areas.stat})"
+},
+{
+"n": "c02_zoo_in",
+"x": 1240,
+"z": -130,
+"h": 45,
+"wait": 6000,
+"after": "[...__srs.areas.live.keys()]"
+},
+{
+"n": "c03_plane_airport",
+"x": 0,
+"z": 92,
+"h": 0,
+"js": "__srs.player.freePlay=true;__srs.player.setAllowed(['plane','walk','bike']);return __srs.player.selectVehicle('plane')",
+"wait": 14000,
+"after": "({pos:[__srs.player.pos.x,__srs.player.pos.z],live:[...__srs.areas.live.keys()]})"
+},
+{
+"n": "c04_airport_b",
+"js": "__srs.player.place(4700,-300,0);__srs.fcam.snap()",
+"wait": 10000,
+"after": "({pos:[__srs.player.pos.x,__srs.player.pos.z],mode:__srs.player.mode,live:[...__srs.areas.live.keys()]})"
+}
+]

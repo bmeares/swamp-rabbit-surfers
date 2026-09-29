@@ -31,15 +31,15 @@ export function bodyParts(spec) {
   const sk = { tone: [0.9, 1.02] };
   // ---------------------------------------------------------------- profiles
   const TORSO = [[-.09, sh.hw * 1.02, sh.zw * 1.3, 0], [0, sh.hw * 1.06, sh.zw * 1.34 + sh.belly * .4, sh.belly * .3], [.14, sh.wa, sh.zw + sh.belly, sh.belly * .5], [.27, (sh.wa + ch) / 2, (sh.zw + sh.zc) / 2 + sh.belly * .4, sh.bust * .3 + sh.belly * .3],
-    [.38, ch, sh.zc + sh.bust * .8, sh.bust * .6], [.45, ch * 1.0, sh.zc * .95, sh.bust * .2], [.5, ch * .9, sh.zc * .8, 0], [.535, ch * .55, sh.zc * .62, 0], [.565, sh.neck * 1.6, sh.neck * 1.5, 0]];
+    [.38, ch, sh.zc + sh.bust * .8, sh.bust * .6], [.45, ch * 1.0, sh.zc * .95, sh.bust * .2], [.5, ch * 1.0, sh.zc * .82, 0], [.535, ch * .72, sh.zc * .66, 0], [.565, sh.neck * 1.6, sh.neck * 1.5, 0]];
   // section keys: the table's own keys inside the range plus both ends (far LOD: ends + middle)
   const keys = (tab, d0, d1, sparse = false) => { if (Math.abs(d1 - d0) < 1e-4) return [d0]; const lo = Math.min(d0, d1), hi = Math.max(d0, d1); let k = tab.map(r => r[0]).filter(x => x > lo + 0.012 && x < hi - 0.012); if (far) k = k.filter((_, i) => i % 2 === 1); else if (sparse && nearQ) k = k.filter((_, i) => i % 2 === 0); const a = [lo, ...k, hi]; return d0 <= d1 ? a : a.reverse(); };
   // loose tops hang straight from the chest (men, pedestrians); fitted ones follow the waist (women, cycling kit)
   const torsoSecs = (d0, d1, infl = 0, loose = false) => keys(TORSO, d0, d1).map(dy => { const r = rows(TORSO, dy), l = loose && dy < .3 && dy > -.2; return { y: Y(dy), rx: (l ? Math.max(r[0], ch * .9) : r[0]) * U + infl, rz: (l ? Math.max(r[1], sh.zc * .86) * (1 + .2 * smooth(.1, -.03, dy)) : r[1]) * U + infl, cz: r[2] * U }; });
   const looseTop = !fem && !['jersey', 'tank', 'dress'].includes(top);
   const ar = sh.ar;
-  const ARM = [[-.02, ar * .98, ar * .98, 0], [.05, ar * 1.08, ar * 1.06, 0], [.16, ar * 1.0, ar * .98, 0], [.27, ar * .82, ar * .84, .004], [.34, ar * .86, ar * .86, .012], [.46, ar * .66, ar * .66, .03], [.53, ar * .56, ar * .58, .042]];
-  const shY = Y(.5), armX = sh.sw * U;
+  const ARM = [[-.02, ar * .98, ar * .98, 0], [.05, ar * 1.0, ar * 1.0, 0], [.16, ar * .9, ar * .9, 0], [.27, ar * .84, ar * .86, .004], [.34, ar * .84, ar * .84, .012], [.46, ar * .66, ar * .66, .03], [.53, ar * .56, ar * .58, .042]];
+  const shY = Y(.5), armX = sh.sw * U * .95;
   const armSecs = (d0, d1, infl = 0) => keys(ARM, d0, d1, true).map(d => { const r = rows(ARM, d); return { y: shY - d * U, rx: r[0] * U + infl, rz: r[1] * U + infl, cz: r[2] * U }; });
   const lr = sh.lr, legX = sh.hw * 0.52;
   const THIGH = [[-.42 * k, lr * .78, lr * .82, 0], [-.28 * k, lr * .92, lr * .95, 0], [-.1 * k, lr * 1.04, lr * 1.06, 0], [.03, lr * 1.02, lr * 1.04, 0]];
@@ -84,7 +84,7 @@ export function bodyParts(spec) {
       add(place(loft(armSecs(.14, .53, 0.007), { seg }), { x: ax }), 'forearm', s < 0 ? 3 : 4, { tone: [0.9, 1.04] });
     } else {
       const end = sleeve === 'none' ? -1 : sleeve === 'long' ? .5 : .19;
-      if (sleeve !== 'none') armLayer(s, 'top', -.02, end, 0.009, { tone: [0.86, 1.04] }, { capTop: cap });
+      if (sleeve !== 'none') armLayer(s, 'top', -.02, end, 0.006, { tone: [0.86, 1.04] }, { capTop: cap });
       armLayer(s, 'skin', sleeve === 'none' ? -.02 : end - .03, .53, 0, sk, sleeve === 'none' ? { capTop: cap } : {});
       if (O.cuff && sleeve === 'long') armLayer(s, O.cuff === 'accent' ? 'accent' : 'top', .46, .52, 0.012, { tone: [0.78, 0.95] });
       if (sleeve === 'short' && O.hemAccent) armLayer(s, 'accent', .16, .19, 0.0105, { tone: [0.9, 1] });

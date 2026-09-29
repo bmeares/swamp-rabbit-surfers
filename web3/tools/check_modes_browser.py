@@ -10,14 +10,16 @@ class H(http.server.SimpleHTTPRequestHandler):
 socketserver.TCPServer.allow_reuse_address = True
 srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), H); PORT = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+_E = __import__('os').environ   # SRS_GPU=1 CHROME=/usr/bin/chromium: real-GPU run (rog); default is software GL
+ARGS = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--no-sandbox'] if _E.get('SRS_GPU') else ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+LAUNCH = {'executable_path': _E['CHROME']} if _E.get('CHROME') else {}
 fails = 0
 def ok(name, cond, info=''):
     global fails
     if not cond: fails += 1
     print(('PASS ' if cond else 'FAIL ') + name + ('  ' + str(info) if info != '' else ''))
 with sync_playwright() as p:
-    b = p.chromium.launch(args=ARGS); pg = b.new_context(viewport={'width': 900, 'height': 520}).new_page()
+    b = p.chromium.launch(args=ARGS, **LAUNCH); pg = b.new_context(viewport={'width': 900, 'height': 520}).new_page()
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
     S = lambda: pg.evaluate("(()=>{const s=__srs.player.sim;return {m:s.mode,y:s.y,vy:s.vy,sp:s.speed,fuel:s.fuel,ground:s.onFloor,pitch:s.visPitch,thr:s.thr}})()")
     def load(q):

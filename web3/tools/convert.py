@@ -20,7 +20,7 @@ D = os.path.join(ROOT, 'game', 'data')
 OUT = os.path.join(ROOT, 'web3', 'public', 'data')
 os.makedirs(os.path.join(OUT, 'tiles'), exist_ok=True)
 T = 256.0
-BB = (-2304.0, -2304.0, 1280.0, 1024.0)   # x0 z0 x1 z1
+BB = (-2304.0, -2304.0, 1536.0, 1024.0)   # x0 z0 x1 z1
 TX0, TX1 = math.floor(BB[0] / T), math.ceil(BB[2] / T) - 1
 TZ0, TZ1 = math.floor(BB[1] / T), math.ceil(BB[3] / T) - 1
 

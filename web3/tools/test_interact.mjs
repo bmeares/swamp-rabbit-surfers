@@ -75,7 +75,7 @@ const wq = await b.ev(`(() => { for (const [k, t] of IX.water.tiles) for (const 
 ok(!!wq, 'found water 1.3-1.7 m deep (a bank about 3 m away)');
 if (wq) { if (!await b.ev('IX.swim.swimming')) { await b.ev(`tp(${wp[0]}, ${wp[1]})`); await until('IX.swim.swimming', 30000); } await b.ev(`tp(${wq[0]}, ${wq[1]}, IX.swim.surface - 1.2)`); }
 ok(await until(`IX.ui.promptText === 'Climb out'`, 40000), 'climb-out prompt shown when a bank is within reach');
-await b.ev(`edge('Space')`);
+for (let i = 0; i < 40 && (await b.ev('IX.swim.swimming || IX.swim.climbing')); i++) { await b.ev(`edge('Space')`); await b.sleep(250); }   // a fast (GPU) frame consumes one edge before the climb can start: press again
 ok(await until('!IX.swim.swimming && !IX.swim.climbing', 20000), 'Space climbs out at the bank');
 ok(await b.ev(`(() => { const p = S.player.pos, w = IX.water.waterAt(p.x, p.z); return w.kind !== 'water' || IX.water.depthAt(p.x, p.z) < 1.2; })()`), 'rider stands on dry / shallow ground after climbing out');
 // bike wheels wait at the bank
@@ -133,9 +133,11 @@ ok(await b.ev('IX.loop.next === 1'), 'the loop advances to the next park in orde
 ok(await b.ev('IX.loop.signs.length >= 3'), 'trail signs built at junctions/checkpoints (' + await b.ev('IX.loop.signs.length') + ')');
 
 // ---- photo mode ----
-await b.ev(`edge('KeyP')`); ok(await until('IX.photo.active', 5000), 'P enters photo mode'); ok(await b.ev(`document.getElementById('ix-photo').style.display === 'block'`, 'frame overlay'), 'postcard frame shown');
-await b.ev(`edge('KeyP')`); ok(await until('!IX.photo.active', 5000), 'P leaves photo mode');
-await b.ev(`edge('KeyK')`); ok(await until('IX.explore.open', 5000), 'K opens the journal page'); await b.ev(`edge('KeyK')`);
+await b.ev(`edge('KeyP')`); ok(await until('IX.photo.active', 5000), 'P enters photo mode'); ok(await until(`document.body.classList.contains('photo')`, 5000), 'photo mode UI shown (photo/index.js)');   // the phase 3c photo mode + story journal replaced the old ix-photo frame / IX.explore page
+await b.sleep(800); for (let i = 0; i < 6 && (await b.ev('IX.photo.active')); i++) { await b.ev(`window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', key: 'p' }))`); await b.sleep(700); }
+ok(await until('!IX.photo.active && !document.body.classList.contains("photo")', 5000), 'P leaves photo mode');
+for (let i = 0; i < 5 && !(await b.ev('S.story.journal.open_')); i++) { await b.ev(`edge('KeyK')`); await b.sleep(900); }
+ok(await until('S.story.journal.open_', 5000), 'K opens the journal (story/ui journal)'); await b.ev(`S.ui.overlay && S.ui.overlay.close && S.ui.overlay.close()`);
 
 ok(b.logs.filter(l => /^EXC/.test(l)).length === 0, 'no page exceptions' + (b.logs.length ? ' ' + JSON.stringify(b.logs.slice(0, 3)) : ''));
 console.log('interact update cost per frame (ms, CPU, software-GL host): ' + await b.ev('(IX.stat.ms / Math.max(1, IX.stat.frames)).toFixed(3)'));

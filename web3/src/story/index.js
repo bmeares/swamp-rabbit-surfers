@@ -161,7 +161,7 @@ export class Story {
     if (!this.ready) return; const t0 = performance.now(), p = this.player; this.time += dt;
     const ix = this.ix, tr = this.traffic;
     this.prompt = '';
-    const riding = !!(tr && (tr.ride || tr.drive)) , blocked = ix.busy || riding || ix.photo.active || (tr && tr.phone && tr.phone.open);
+    const riding = !!(tr && (tr.ride || tr.drive)) , blocked = ix.busy || riding || ix.photo.active || (tr && tr.phone && tr.phone.open) || !!(tr && tr.taxi && tr.taxi.waitingNear && tr.taxi.waitingNear());   // a waiting Bike Taxi owns F (board)
     const mode = tr && tr.ride && tr.ride.kind === 'bus' ? 'bus' : p.mode;
     this.quests.tick(dt, p, mode); this.minigames.update(dt, p); this.eat.update(dt);
     const hang = ix.seats && ix.seats.kind === 'hammock'; if (hang && !this.hammockWas) this.quests.event('hang_hammock', null); this.hammockWas = !!hang;

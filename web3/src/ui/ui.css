@@ -121,7 +121,7 @@ input.text:focus { outline: none; border-color: var(--c-accent); }
 #hudroot { position: absolute; inset: 0; transition: opacity .5s; }
 #hudroot.off { opacity: 0; visibility: hidden; }
 .pill { background: rgb(var(--ink) / .62); border: 1px solid rgb(var(--accent) / .3); border-radius: 14px; box-shadow: 0 4px 18px rgb(0 0 0 / .3); }
-#card { position: absolute; left: calc(var(--sal) + 14px); top: calc(var(--sat) + 12px); padding: .5em 1em .55em .8em; min-width: 9.5em; max-width: 60vw; }
+#card { position: absolute; left: calc(var(--sal) + 14px); top: calc(var(--sat) + 12px); padding: .5em 1em .55em .8em; min-width: 9.5em; max-width: min(60vw, max(17em, calc(50vw - 17.5em))); }
 #card .r1 { display: flex; align-items: center; gap: .55em; }
 #card .coin { width: 1.55em; height: 1.55em; flex: none; transition: transform .2s; }
 #card .coin.pulse { transform: scale(1.3); }

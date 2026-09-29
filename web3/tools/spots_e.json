@@ -1,0 +1,1 @@
+[{"n": "e01_wedge_a", "x": -38, "z": -27, "h": 0, "js": "__srs.setCam(0,0.75)", "wait": 5000}, {"n": "e02_wedge_b", "x": -38, "z": -27, "h": 180, "js": "__srs.setCam(Math.PI,0.75)", "wait": 4000}, {"n": "e03_wedge_c", "x": -20, "z": 0, "h": 0, "js": "__srs.setCam(0,1.1)", "wait": 4000}]

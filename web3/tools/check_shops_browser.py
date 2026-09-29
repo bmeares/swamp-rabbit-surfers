@@ -12,15 +12,17 @@ class H(http.server.SimpleHTTPRequestHandler):
 socketserver.TCPServer.allow_reuse_address = True
 srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), H); PORT = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+_E = __import__('os').environ   # SRS_GPU=1 CHROME=/usr/bin/chromium: real-GPU run (rog); default is software GL
+ARGS = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--no-sandbox'] if _E.get('SRS_GPU') else ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+LAUNCH = {'executable_path': _E['CHROME']} if _E.get('CHROME') else {}
 fails = 0
 def ok(name, cond, info=''):
     global fails
     if not cond: fails += 1
     print(('PASS ' if cond else 'FAIL ') + name + ('  ' + str(info)[:220] if info != '' else ''))
 with sync_playwright() as p:
-    b = p.chromium.launch(args=ARGS); pg = b.new_context(viewport={'width': 1280, 'height': 720}).new_page()
-    errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300])); pg.on('console', lambda m: errs.append('console: ' + m.text[:200]) if m.type == 'error' and 'shader' not in m.text.lower() else None)
+    b = p.chromium.launch(args=ARGS, **LAUNCH); pg = b.new_context(viewport={'width': 1280, 'height': 720}).new_page()
+    errs = []; pg.on('response', lambda r: errs.append('http %d %s' % (r.status, r.url[-80:])) if r.status >= 400 else None); pg.on('pageerror', lambda e: errs.append(str(e)[:300])); pg.on('console', lambda m: errs.append('console: ' + m.text[:200]) if m.type == 'error' and 'shader' not in m.text.lower() else None)
     def shot(name):
         if OUT: pg.screenshot(path=os.path.join(OUT, name + '.png'))
     pg.add_init_script('try { localStorage.clear(); } catch (e) {}')   # every load starts from a clean save
@@ -56,7 +58,12 @@ with sync_playwright() as p:
     ok('the bought bike can be picked', pg.evaluate("__srs.player.selectVehicle('bike')") is True and pg.evaluate("__srs.player.mode") == 'bike')
     ok('an unowned ride is still locked', pg.evaluate("__srs.player.selectVehicle('skates')") is False)
     # ---- Cafe deliveries
-    tp(-1766.5, -2242); pg.evaluate("__srs.interact.press('KeyF')"); until("__srs.story.shops.menu.isOpen", 4000); key('Digit5'); pg.wait_for_timeout(500)
+    tp(-1766.5, -2242); pg.wait_for_timeout(1500); print('  cafe: prompt', pg.evaluate('__srs.story.prompt'), 'mode', pg.evaluate('__srs.player.mode'), 'pos', pg.evaluate('[__srs.player.pos.x,__srs.player.pos.z]'))
+    for _try in range(5):   # a passing resident can take the F first (npc > shops): close whatever opened and press again
+        pg.evaluate("__srs.interact.press('KeyF')")
+        if until("__srs.story.shops.menu.isOpen", 4000): break
+        pg.evaluate("__srs.ui.overlay && __srs.ui.overlay.close && __srs.ui.overlay.close()"); pg.wait_for_timeout(800)
+    print('  menu open', pg.evaluate("__srs.story.shops.menu.isOpen"), pg.evaluate("document.querySelectorAll('#sh-menu .mn-item').length")); key('Digit5'); pg.wait_for_timeout(500)
     d = pg.evaluate("__srs.story.shops.delivery.line()"); ok('deliveries started', d is not None and d['t'] == 'Cafe delivery', d)
     ok('the goal shows on the beacon list', pg.evaluate("__srs.story.goals().some(g=>g.delivery)"))
     b0 = pg.evaluate("__srs.story.save.bucks()")
@@ -104,6 +111,6 @@ with sync_playwright() as p:
     look(it['x'], it['z'], 8, math.atan2(it['z'] - cz, it['x'] - cx) + 0.4, 0.16); shot('10_market_stall'); tp(cx, cz)
     pg.evaluate("__srs.interact.press('KeyF')"); ok('the stall menu opens (peaches, boiled peanuts, sweet tea)', until("__srs.story.eat.isOpen && document.querySelectorAll('#st-menu .mn-item').length===3", 4000)); shot('11_market_menu')
     key('Digit1'); pg.wait_for_timeout(400); ok('bought peaches: buff on', pg.evaluate("__srs.story.eat.buff && __srs.story.eat.buff.item") == 'Peaches')
-    ok('no page errors', not errs, errs[:3])
+    ok('no page errors', not errs, errs[:8])
     b.close()
 print('\nFAILED' if fails else '\nall passed'); sys.exit(1 if fails else 0)

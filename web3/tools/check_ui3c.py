@@ -12,7 +12,9 @@ class H(http.server.SimpleHTTPRequestHandler):
 socketserver.TCPServer.allow_reuse_address = True
 srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), H); PORT = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+_E = __import__('os').environ   # SRS_GPU=1 CHROME=/usr/bin/chromium: real-GPU run (rog); default is software GL
+ARGS = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--no-sandbox'] if _E.get('SRS_GPU') else ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+LAUNCH = {'executable_path': _E['CHROME']} if _E.get('CHROME') else {}
 fails = 0
 def ok(name, cond, info=''):
     global fails
@@ -22,7 +24,7 @@ def shot(pg, name):
     if OUT: pg.screenshot(path=os.path.join(OUT, name + '.png'))
 POS = "(()=>{const p=__srs.player.pos;return [p.x,p.z]})()"
 with sync_playwright() as p:
-    b = p.chromium.launch(args=ARGS)
+    b = p.chromium.launch(args=ARGS, **LAUNCH)
     def boot(w, h, touch=False, q='', at='0,92,0'):
         ctx = b.new_context(viewport={'width': w, 'height': h}, has_touch=touch, is_mobile=touch, device_scale_factor=2 if touch else 1, accept_downloads=True)
         pg = ctx.new_page(); pg.set_default_timeout(150000); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
@@ -51,11 +53,11 @@ with sync_playwright() as p:
     ok('fast travel lands near the Peace Center', d < 130, round(d))
     ok('landing is outside every building and off the water', pg.evaluate("(()=>{const p=__srs.player.pos;const o=[0,0];__srs.world.collide(p.x,p.z,0.4,p.y+1,o);return Math.hypot(o[0]-p.x,o[1]-p.z)<0.6})()"))
     # edge notice
-    pg.evaluate("__srs.player.place(1279,-300,Math.PI/2)"); pg.wait_for_timeout(3500)
+    pg.evaluate("__srs.player.place(__ui.ctx.meta.bbox[2]-1,-300,Math.PI/2)"); pg.wait_for_timeout(3500)
     ok('boundary notice at the map edge', pg.evaluate("parseFloat(getComputedStyle(document.getElementById('boundary')).opacity)>0.5"))
     shot(pg, 'desktop_boundary')
-    pg.evaluate("__srs.player.pos.x=1290;__srs.player.sim.x=1290"); pg.wait_for_timeout(500)
-    ok('rider is turned back inside the map', pg.evaluate("__srs.player.pos.x<1280"), pg.evaluate("__srs.player.pos.x"))
+    pg.evaluate("(()=>{const x=__ui.ctx.meta.bbox[2]+10;__srs.player.pos.x=x;__srs.player.sim.x=x})()"); pg.wait_for_timeout(500)
+    ok('rider is turned back inside the map', pg.evaluate("__srs.player.pos.x<__ui.ctx.meta.bbox[2]"), pg.evaluate("__srs.player.pos.x"))
     pg.evaluate("__ui.ctx.teleport(0,92)"); pg.wait_for_function('__srs.ready', timeout=120000); pg.wait_for_timeout(1200)
     # toast above the hint
     pg.evaluate("window.dispatchEvent(new CustomEvent('srs:hint',{detail:{text:'a hint',secs:9}}));window.dispatchEvent(new CustomEvent('srs:toast',{detail:{text:'A toast'}}))"); pg.wait_for_timeout(500)

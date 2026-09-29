@@ -86,7 +86,7 @@ export class Shops {
   }
   act(t) {
     switch (t.sub) {
-      case 'vendor': this.S.eat.open(t.id); break;
+      case 'vendor': this.S.eat.open(t.id); { const ev = this.vendors.events(); if (ev && ev.ready) ev.tasteNow = true; } break;   // F on a festival tent: the menu opens and the event's tent tasting counts
       case 'cafe': this.menu.open(() => this.shopCard()); break;
       case 'bcycle': this.rent(t.s); break;
       case 'visit': this.visits.visit(t.v); break;
