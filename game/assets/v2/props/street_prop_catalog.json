@@ -475,8 +475,8 @@
     {
       "name": "food_truck",
       "path": "game/assets/v2/props/food_truck.glb",
-      "sha256": "b52992c1433bf6a967663590c9c7777e7df715c3ec175c723a27ddcf73f77325",
-      "triangles": 6378,
+      "sha256": "3e31080cd9ded3611704ddd1ceed0e481f4d9b6078292921a89a799efca2d98d",
+      "triangles": 6094,
       "visual_bounds_godot_m": [
         [
           -1.4299999475479126,
@@ -522,14 +522,14 @@
         ],
         "service_projection_m": 0.9,
         "collision": "Coarse closed truck body; shelf/hatch visual. Static prop, wheels not animated.",
-        "sign": "Fictional RIVER BITES food business."
+        "sign": "Generic TACOS food descriptor."
       }
     },
     {
       "name": "market_tent",
       "path": "game/assets/v2/props/market_tent.glb",
-      "sha256": "6ca8253f7434bf3256ebfbb83d28daaf486d46f35630a0d9a6416746e7bd279a",
-      "triangles": 2768,
+      "sha256": "9a60bb992b73a96aa7bc825c05b809b7ea3ccc274379ad611e83aadcfbce8d26",
+      "triangles": 2384,
       "visual_bounds_godot_m": [
         [
           -1.5499999523162842,
@@ -569,7 +569,7 @@
           3.1
         ],
         "collision": "Four closed legs plus table in one collider; open aisle and canopy overhead.",
-        "sign": "Fictional REEDY GROWERS market stall."
+        "sign": "Generic PRODUCE market descriptor."
       }
     },
     {
@@ -850,80 +850,6 @@
       "footprint_m": [
         4,
         0.05
-      ]
-    },
-    {
-      "name": "gallery_sign",
-      "path": "game/assets/v2/props/gallery_sign.glb",
-      "sha256": "318678d3a154578a58f2e3cb91ef42a57d0a2ce85cbc5a121a6ab85b3b81989d",
-      "triangles": 1436,
-      "visual_bounds_godot_m": [
-        [
-          -0.7899999618530273,
-          0.0,
-          -0.14000000059604645
-        ],
-        [
-          0.6700000166893005,
-          2.805000066757202,
-          0.14000000059604645
-        ]
-      ],
-      "markers_godot_m": {
-        "sign": [
-          0,
-          2.049999952316284,
-          -0.10000000149011612
-        ]
-      },
-      "colliders": 1,
-      "textures": [
-        {
-          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
-          "size": [
-            2048,
-            2048
-          ],
-          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
-        },
-        {
-          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
-          "size": [
-            2048,
-            2048
-          ],
-          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
-        },
-        {
-          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
-          "size": [
-            2048,
-            2048
-          ],
-          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
-        },
-        {
-          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
-          "size": [
-            2048,
-            2048
-          ],
-          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
-        }
-      ],
-      "metadata": {
-        "footprint_m": [
-          1.4,
-          0.28
-        ],
-        "origin": "ground-centred base / mural bottom centre",
-        "double_sided": true,
-        "neighborhood_group": 2,
-        "collision": "Closed thin panel and/or iron post; wall-mounted panel can disable collision in runtime."
-      },
-      "footprint_m": [
-        1.4,
-        0.28
       ]
     },
     {
@@ -2955,6 +2881,80 @@
         "lod1_target_triangles": 1800,
         "reference_accuracy": "Authored game dimensions; not survey or engineering drawings"
       }
+    },
+    {
+      "name": "gallery_sign",
+      "path": "game/assets/v2/props/gallery_sign.glb",
+      "sha256": "bb314d847d123f737afde0df58500d00848b965b0df13281ede8de9d060806f5",
+      "triangles": 1024,
+      "visual_bounds_godot_m": [
+        [
+          -0.7899999618530273,
+          0.0,
+          -0.14000000059604645
+        ],
+        [
+          0.6700000166893005,
+          2.805000066757202,
+          0.14000000059604645
+        ]
+      ],
+      "markers_godot_m": {
+        "sign": [
+          0,
+          2.049999952316284,
+          -0.10000000149011612
+        ]
+      },
+      "colliders": 1,
+      "textures": [
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "26d3e0b30412ba3ab85de911be729c44ac0dea37ce7f64238d50bde457be8631"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_orm.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "f4d891877ad70d0e5638570071de8d647342c68d1f429fe2ba6cc8cbe91b94cb"
+        },
+        {
+          "file": "game/assets/v2/props/street_prop_atlas_emissive.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "sha256": "405bf322598ac2d8db85607f922e3fa60ded8be283e50b224d73fcd7400d614d"
+        }
+      ],
+      "metadata": {
+        "footprint_m": [
+          1.4,
+          0.28
+        ],
+        "origin": "ground-centred base / mural bottom centre",
+        "double_sided": true,
+        "neighborhood_group": 2,
+        "collision": "Closed thin panel and/or iron post; wall-mounted panel can disable collision in runtime."
+      },
+      "footprint_m": [
+        1.4,
+        0.28
+      ]
     }
   ],
   "lod1_note": "Static shell simplification; same pivots and marker/collider records. Engine may use LOD0 colliders. Storefront sign and awning geometry/material/UVs remain exact."

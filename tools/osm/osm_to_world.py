@@ -74,6 +74,10 @@ M_LON = M_LAT * math.cos(math.radians(LAT0))
 BBOX = (34.83, -82.46, 34.98, -82.38)     # s,w,n,e: Fluor Field/mills .. Travelers Rest (v1)
 BBOX_V2 = (34.78, -82.50, 34.98, -82.30)  # DESIGN.md v2 bounds (widened round K): Travelers Rest .. KGMU and the east/south
 CACHE_V2 = os.path.join(HERE, "cache", "overpass_v2.json")
+# The existing SRT at River St runs beneath the bridge's west slab overhang.
+# OSM tags the road span but omits the deck's full width; this local measure is
+# the narrowest slab that covers the trail and both shoulders.
+BRIDGE_DECK_WIDTH_M = {"45759467": 28.0}
 SCALE_1TO1 = True                         # set from argv in __main__
 # KGMU fallback when the cache has no aeroway=runway: runway 01/19, ~10 deg true, 1525 x 30 m
 KGMU = (34.8483, -82.3500, 10.0, 1525.0, 30.0)
@@ -229,7 +233,16 @@ def convert(osm):
             w["buildings"].append({"pts": project_shape(g), "type": t["building"], "hub": hub,
                                    "height": num(t.get("height")), "levels": num(t.get("building:levels"))})
         elif "highway" in t:
-            w["roads"].append({"class": t["highway"], "name": t.get("name", ""), "pts": pts})
+            # Keep the grade-separation tags: flattening a bridge into the DEM
+            # makes it driveable only where the terrain happens to be level.
+            road = {"class": t["highway"], "name": t.get("name", ""), "pts": pts}
+            if t.get("bridge"):
+                road["bridge"] = t["bridge"]
+            if str(el["id"]) in BRIDGE_DECK_WIDTH_M:
+                road["bridge_deck_width_m"] = BRIDGE_DECK_WIDTH_M[str(el["id"])]
+            if str(t.get("layer", "0")).lstrip("-").isdigit() and int(t.get("layer", "0")) != 0:
+                road["layer"] = int(t["layer"])
+            w["roads"].append(road)
         elif t.get("waterway") == "river":
             w["river"].append(pts)
         elif t.get("leisure") == "park" and pts[0] == pts[-1]:
@@ -1230,6 +1243,8 @@ def river_carve(rel, meta, world, lms):
 # every 2 m, low-passed over RAIL_LP m, then the grade-limited profile nearest to it (the midpoint of the lowest
 # RAIL_GRADE-Lipschitz majorant and the highest minorant: every stretch at most RAIL_GRADE), pinned to the natural ground
 # where a street crosses (the road stays level) and faded back to the natural ground in the RAIL_EXCEPT zones. The
+# Paperclip is the one exception to that exception: its two road-level crossings bound a constant-grade ramp,
+# sampled along the trail rather than across the 4 m DEM (which mixes the adjacent switchback legs).
 # terrain corridor then gets cut / filled to that bed: flat over the trail + shoulders (RAIL_FLAT m from the centre
 # line), banked at RAIL_BANK beyond; never inside the river's water, the falls footprint or the tunnel cut.
 RAIL_GRADE = 0.03
@@ -1238,6 +1253,8 @@ RAIL_FLAT = 2.0 + 3.0
 RAIL_BANK = 0.6
 RAIL_EXCEPT = [((-1383.0, -1017.0), 420.0, "Willard St approach from the north", "north"),  # the incline to Willard St
                ((1680.0, -625.0), 280.0, "the Paperclip switchbacks", "")]
+PAPERCLIP_C = (1680.0, -625.0)
+PAPERCLIP_ROADS = ("Richland Way", "Ebaugh Avenue")
 
 
 def rail_except_w(x, z):
@@ -1249,6 +1266,110 @@ def rail_except_w(x, z):
             continue
         w_ = min(w_, _smoothstep(r, r + 80.0, d))
     return w_
+
+
+def paperclip_profile(L, h, roads):
+    """Road-pinned SRT1860 climb, with wall records for the cut/fill at each paved edge.
+
+    The complete 280 m exception circle also meets Lakehurst, East Washington and Laurens;
+    a line across all five road levels would miss some crossings by over four metres. Richland
+    and Ebaugh bound the actual two-hairpin climb. Values are Liberty-ground-relative metres.
+    """
+    from shapely import Point, LineString
+    if L.distance(Point(PAPERCLIP_C)) > 20.0:
+        return None
+    ends = []
+    for name in PAPERCLIP_ROADS:
+        contacts = []
+        for road in roads:
+            if road.get("name") != name or len(road["pts"]) < 2:
+                continue
+            cut = L.intersection(LineString(road["pts"]))
+            for q in (cut.geoms if hasattr(cut, "geoms") else [cut]):
+                if q.geom_type == "Point" and q.distance(Point(PAPERCLIP_C)) < 280.0:
+                    contacts.append((L.project(q), q))
+        if len(contacts) != 1:
+            raise ValueError(f"Paperclip {name}: expected one road-level trail contact, got {len(contacts)}")
+        ends.append(contacts[0])
+    (s0, p0), (s1, p1) = sorted(ends)
+    if s1 - s0 < 250.0 or s1 - s0 > 450.0:
+        raise ValueError(f"Paperclip crossing span changed: {s1 - s0:.1f} m")
+    y0, y1 = h(p0.x, p0.y), h(p1.x, p1.y)
+    grade = (y1 - y0) / (s1 - s0)
+    if not 0.02 <= grade <= 0.08:
+        raise ValueError(f"Paperclip road-pinned climb changed: {grade:.3%}")
+    samples = []
+    walls = {"left": [], "right": []}
+    n = int(math.ceil((s1 - s0) / 2.0))
+    for i in range(n + 1):
+        s = s0 + (s1 - s0) * i / n
+        p = L.interpolate(s)
+        y = y0 + grade * (s - s0)
+        samples.append([round(p.x, 3), round(p.y, 3), round(y, 4)])
+        a = L.interpolate(max(0.0, s - 0.25))
+        b = L.interpolate(min(L.length, s + 0.25))
+        dx, dz = b.x - a.x, b.y - a.y
+        length = math.hypot(dx, dz)
+        for name, sign in (("left", 1.0), ("right", -1.0)):
+            # Trail pavement is 4 m wide. Place the retaining face just outside its edge.
+            x, z = p.x - sign * dz / length * 2.25, p.y + sign * dx / length * 2.25
+            natural = h(x, z)
+            delta = y - natural
+            walls[name].append([round(x, 3), round(z, 3), round(max(y, natural), 4),
+                                round(min(y, natural), 4), "fill" if delta > 0.6 else "cut" if delta < -0.6 else "none"])
+    spans = []
+    for side, rows in walls.items():
+        current = None
+        for row in rows + [[0, 0, 0, 0, "none"]]:
+            mode = row[4]
+            if current is not None and mode != current["mode"]:
+                if len(current["samples"]) >= 2:
+                    spans.append(current)
+                current = None
+            if mode != "none":
+                if current is None:
+                    current = {"side": side, "mode": mode, "samples": []}
+                current["samples"].append(row[:4])
+    return {"id": "srt1860_paperclip", "source": "SRT official trail chain, Richland Way to Ebaugh Avenue",
+            "entry_road": PAPERCLIP_ROADS[0], "exit_road": PAPERCLIP_ROADS[1],
+            "entry": [p0.x, p0.y, y0], "exit": [p1.x, p1.y, y1],
+            "s0_m": s0, "s1_m": s1, "grade": grade, "profile": samples,
+            "wall_spans": spans, "wall_threshold_m": 0.6}
+
+
+def paperclip_ribbon_clearance(rel, meta, L, ramp):
+    """Keep 4 m DEM interpolation below the authored trail's 20 cm-high paved top.
+
+    At the tight turns the raster interpolates neighbouring terrace legs and can poke
+    more than half a metre through the constant-grade ribbon. Lower only the four DEM
+    vertices of each sampled trail/edge contact, leaving the road crossing ends alone.
+    """
+    import numpy as np
+    tlx, tlz, px = meta["top_left_x_m"], meta["top_left_z_m"], meta["px_m"]
+    h = _bilinear(rel, meta)
+    s0, s1 = ramp["s0_m"], ramp["s1_m"]
+    touched = set()
+    max_extra = 0.0
+    for _ in range(3):
+        for s in np.arange(s0 + 8.0, s1 - 8.0, 0.5):
+            p = L.interpolate(float(s))
+            a = L.interpolate(float(s) - 0.25)
+            b = L.interpolate(float(s) + 0.25)
+            dx, dz = b.x - a.x, b.y - a.y
+            length = math.hypot(dx, dz)
+            y = ramp["entry"][2] + ramp["grade"] * (s - s0)
+            for across in (-2.05, -1.0, 0.0, 1.0, 2.05):
+                x, z = p.x - dz / length * across, p.y + dx / length * across
+                extra = h(x, z) - (y + 0.10)  # 10 cm below asphalt top (+0.20 m)
+                if extra <= 0.0:
+                    continue
+                max_extra = max(max_extra, extra)
+                i, j = int((x - tlx) / px), int((z - tlz) / px)
+                rel[j:j + 2, i:i + 2] -= extra
+                for jj in (j, j + 1):
+                    for ii in (i, i + 1):
+                        touched.add((jj, ii))
+    return {"clearance_px": len(touched), "max_extra_cut_m": round(float(max_extra), 3)}
 
 
 def railbed_grade(rel, meta, world, lms):
@@ -1271,6 +1392,8 @@ def railbed_grade(rel, meta, world, lms):
     wet = unary_union([r.buffer(RIVER_HALF + 3.0) for r in rivers] + [a.buffer(3.0) for a in areas])
     shapely.prepare(wet)
     beds = []  # (LineString, s samples, dev samples)
+    paperclip = None
+    paperclip_line = None
     stats = {"lines": 0, "km": 0.0, "max_dev_m": 0.0}
     for l in lines:
         L = LineString(l)
@@ -1280,6 +1403,7 @@ def railbed_grade(rel, meta, world, lms):
         ds = L.length / (n - 1)
         P = [L.interpolate(i * ds) for i in range(n)]
         hs = np.array([h(p.x, p.y) for p in P])
+        ramp = paperclip_profile(L, h, world["roads"])
         k = int(RAIL_LP / 2.0 / ds)
         lp = np.convolve(np.pad(hs, k, mode="edge"), np.ones(2 * k + 1) / (2 * k + 1), mode="valid")
         pins = np.zeros(n, bool)
@@ -1320,6 +1444,16 @@ def railbed_grade(rel, meta, world, lms):
             mid = (A + B) / 2.0
             y = np.where(lo <= hi, np.clip(mid, np.minimum(lo, hi), np.maximum(lo, hi)), y)
         y = hs + (y - hs) * ex
+        if ramp is not None:
+            if paperclip is not None:
+                raise ValueError("Paperclip matched multiple trail chains")
+            s0, s1 = ramp["s0_m"], ramp["s1_m"]
+            mask = (S >= s0) & (S <= s1)
+            if np.any(forced & mask):
+                raise ValueError("Paperclip ramp overlaps water, Falls or tunnel exclusion")
+            y[mask] = ramp["entry"][2] + ramp["grade"] * (S[mask] - s0)
+            paperclip = ramp
+            paperclip_line = L
         dev = y - hs
         # no bed inside the water (trail bridges span it), the falls footprint (the glb's own paths) or the tunnel cut
         dev[forced] = 0.0  # pinned above (the bed meets the natural ground there within the grade)
@@ -1369,14 +1503,78 @@ def railbed_grade(rel, meta, world, lms):
         TX, TZ = t_l(X, Z)
         ok &= ~((np.abs(TX) < TUNNEL_HALF[0] + 2) & (np.abs(TZ) < TUNNEL_HALF[1] + 4))
     rel[J[ok], I[ok]] += best_v[J[ok], I[ok]]
+    if paperclip is not None:
+        stats.update(paperclip_ribbon_clearance(rel, meta, paperclip_line, paperclip))
     stats["px"] = int(ok.sum())
     stats["km"] = round(stats["km"], 1)
     stats["max_dev_m"] = round(stats["max_dev_m"], 2)
+    if paperclip is None:
+        raise ValueError("Paperclip SRT chain was not found")
+    stats["paperclip_grade_pct"] = round(100.0 * paperclip["grade"], 3)
+    stats["paperclip_wall_spans"] = len(paperclip["wall_spans"])
     json.dump({"grade": RAIL_GRADE, "lp_m": RAIL_LP, "flat_m": RAIL_FLAT, "bank": RAIL_BANK,
                "except": [{"c": list(c), "r": r, "name": nm, "side": sd} for c, r, nm, sd in RAIL_EXCEPT],
+               "paperclip": paperclip,
                "lines": [[[round(x, 1), round(z, 1)] for x, z in L.coords] for L, _, _ in beds]},
               open(os.path.join(os.path.dirname(OUT), "railbed.json"), "w"), indent=1)
     return stats
+
+
+def paperclip_only(candidate_dir=None):
+    """Regenerate only the Paperclip raster cells and railbed profile from shipped data.
+
+    A full heightmap rebuild with today's source also changes older accepted Falls cells.
+    Keep every existing float16 sample outside the Paperclip's 350 m circle bit-for-bit.
+    The temporary full pipeline still supplies the same pad/river state as a normal run.
+    """
+    import tempfile, zlib
+    import numpy as np
+    from shutil import copyfile
+    current_dir = os.path.dirname(OUT)
+    meta = json.load(open(HM_OUT + ".json"))
+    baseline = np.frombuffer(zlib.decompress(open(HM_OUT + ".bin", "rb").read()), dtype="<f2").copy()
+    baseline = baseline.reshape(meta["rows"], meta["cols"])
+    world = json.load(open(OUT))
+    lms = json.load(open(os.path.join(current_dir, "landmarks.json")))
+    old_railbed = json.load(open(os.path.join(current_dir, "railbed.json")))
+    original_out, original_hm = OUT, HM_OUT
+    with tempfile.TemporaryDirectory(prefix="srs-paperclip-") as temp:
+        try:
+            globals()["OUT"] = os.path.join(temp, "world.json")
+            globals()["HM_OUT"] = os.path.join(temp, "heightmap_4m")
+            new_meta = heightmap(lms=lms, world=world)
+        finally:
+            globals()["OUT"], globals()["HM_OUT"] = original_out, original_hm
+        if new_meta != meta:
+            raise ValueError("Paperclip regeneration changed heightmap metadata")
+        trial = np.frombuffer(zlib.decompress(open(os.path.join(temp, "heightmap_4m.bin"), "rb").read()),
+                              dtype="<f2").reshape(meta["rows"], meta["cols"])
+        new_railbed = json.load(open(os.path.join(temp, "railbed.json")))
+        if {k: v for k, v in new_railbed.items() if k != "paperclip"} != \
+                {k: v for k, v in old_railbed.items() if k != "paperclip"}:
+            raise ValueError("Paperclip regeneration changed unrelated railbed metadata")
+        pc = new_railbed["paperclip"]
+        if not all(b[2] > a[2] for a, b in zip(pc["profile"], pc["profile"][1:])):
+            raise ValueError("Paperclip sampled profile is not strictly monotonic")
+        J, I = np.nonzero(baseline != trial)
+        X = meta["top_left_x_m"] + I * meta["px_m"]
+        Z = meta["top_left_z_m"] + J * meta["px_m"]
+        keep = np.hypot(X - PAPERCLIP_C[0], Z - PAPERCLIP_C[1]) <= 350.0
+        if not 100 <= int(keep.sum()) <= 2000:
+            raise ValueError(f"Paperclip raster change count unexpected: {int(keep.sum())}")
+        baseline[J[keep], I[keep]] = trial[J[keep], I[keep]]
+        dest = candidate_dir or current_dir
+        os.makedirs(dest, exist_ok=True)
+        binary = os.path.join(dest, "heightmap_4m.bin")
+        railbed = os.path.join(dest, "railbed.json")
+        with open(binary + ".tmp", "wb") as f:
+            f.write(zlib.compress(baseline.tobytes(), 6))
+        copyfile(os.path.join(temp, "railbed.json"), railbed + ".tmp")
+        os.replace(binary + ".tmp", binary)
+        os.replace(railbed + ".tmp", railbed)
+        return {"paperclip_changed_px": int(keep.sum()), "other_regen_px_rejected": int((~keep).sum()),
+                "grade_pct": round(100.0 * pc["grade"], 3), "wall_spans": len(pc["wall_spans"]),
+                "output_dir": dest}
 
 
 ROAD_HALF = {"motorway": 12.0, "trunk": 10.0, "primary": 8.0, "secondary": 7.0, "tertiary": 6.0, "unclassified": 4.0,
@@ -1912,8 +2110,13 @@ if __name__ == "__main__":
     ap.add_argument("--scale-1to1", dest="one", action="store_true", default=True, help="v2 default: no corridor compression")
     ap.add_argument("--v1", dest="one", action="store_false", help="v1 corridor compression + hub-only buildings")
     ap.add_argument("--trees-only", action="store_true", help="only data/geo/tree_species_map.json + game/data/trees_inventory.*")
+    ap.add_argument("--paperclip-only", action="store_true", help="regenerate only the Paperclip heightmap cells and railbed profile")
+    ap.add_argument("--paperclip-candidate-dir", help="with --paperclip-only, write candidate files here instead of game/data")
     args = ap.parse_args()
     SCALE_1TO1 = args.one
+    if args.paperclip_only:
+        print("paperclip", paperclip_only(args.paperclip_candidate_dir))
+        sys.exit(0)
     if args.trees_only:
         print("tree inventory", trees_inventory())
         sys.exit(0)

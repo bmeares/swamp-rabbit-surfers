@@ -55,7 +55,7 @@ def warehouse(floors):
  # Entry service door, fixture and authoritative front markers.
  window(g,7.9,d/2+.30,1.45,.75,2.4,'brick');marker('entrance',(7.9,d/2+.6,0));marker('light',(7.9,d/2+.60,3.3));g.ellipsoid((7.9,d/2+.43,3.3),(.13,.10,.08),'gold',segments=16,rings=8)
  P.mesh('shell-colonly',bc.v,bc.f);mat=P.material(name,P.OUT/'buildings',stem);o=g.object(name,mat);o.data.set_sharp_from_angle(angle=math.radians(38));selectable_quad('sign',8.0,2.50,d/2+.055,h-3.10,mat,(2,4),(2048,2048))
- finish('buildings',name,{'footprint_m':[w,d],'total_floors':floors,'snap_grid_m':1,'origin':'main footprint centre at ground','features':'Arched industrial windows, loading shutters/dock, parapet corbels, faded selectable fictional ghost signs','collision':'Closed exterior shell and dock; no accessible interior','double_sided':True,'neighborhood_group':2},stem,{'sign':{'atlas':'warehouse_ghost_signs_atlas.png','catalog':'warehouse_ghost_signs_atlas.json','default_cell':0,'alpha':True}})
+ finish('buildings',name,{'footprint_m':[w,d],'total_floors':floors,'snap_grid_m':1,'origin':'main footprint centre at ground','features':'Arched industrial windows, loading shutters/dock, parapet corbels and unlettered faded wall paint','collision':'Closed exterior shell and dock; no accessible interior','double_sided':True,'neighborhood_group':2},stem,{'sign':{'atlas':'warehouse_ghost_signs_atlas.png','catalog':'warehouse_ghost_signs_atlas.json','default_cell':0,'alpha':True}})
 
 def artprop(name):
  P.reset();g,col=Geometry(),Geometry();stem='street_prop_atlas';mat=P.material(name,P.OUT/'props',stem)
@@ -63,8 +63,8 @@ def artprop(name):
   # Four metre square thin wall panel, local bottom at grade; attach via wall_mount.
   box(g,(0,0,2),(4,.05,4),'white');box(col,(0,0,2),(4,.05,4));selectable_quad('mural',3.98,3.98,.031,.01,mat,(4,3),(4096,3072));marker('wall_mount',(0,-.025,2));selection={'mural':{'atlas':'neighborhood_murals_atlas.png','catalog':'neighborhood_murals_atlas.json','default_cell':0}};footprint=[4,.05]
  else:
-  # Freestanding iron gallery blade, inset timber panel, original raised lettering.
-  g.rod((-.65,0,0),(-.65,0,2.8),.055,'steel',sides=16);g.rod((-.65,0,2.75),(.67,0,2.75),.055,'steel',sides=16);box(col,(-.65,0,1.4),(.12,.12,2.8));bevel(g,(0,0,2.05),(1.15,.12,1.12),'wood',.04);box(col,(0,0,2.05),(1.15,.12,1.12));box(g,(0,.075,2.05),(1.03,.03,1.0),'cloth');text(g,'VILLAGE',(0,.095,2.29),.16,'white');text(g,'GALLERY',(0,.095,2.02),.15,'white');text(g,'ART / OPEN',(0,.095,1.76),.095,'white')
+  # Freestanding iron gallery blade with a generic art descriptor.
+  g.rod((-.65,0,0),(-.65,0,2.8),.055,'steel',sides=16);g.rod((-.65,0,2.75),(.67,0,2.75),.055,'steel',sides=16);box(col,(-.65,0,1.4),(.12,.12,2.8));bevel(g,(0,0,2.05),(1.15,.12,1.12),'wood',.04);box(col,(0,0,2.05),(1.15,.12,1.12));box(g,(0,.075,2.05),(1.03,.03,1.0),'cloth');text(g,'LOCAL',(0,.095,2.29),.16,'white');text(g,'ART',(0,.095,2.02),.15,'white');text(g,'OPEN',(0,.095,1.76),.095,'white')
   for x in [-.40,.40]:g.rod((x,0,2.62),(x,0,2.79),.02,'steel',sides=8)
   g.rod((-.65,0,0),(-.65,0,.10),.14,'steel',sides=16);marker('sign',(0,.10,2.05));selection=None;footprint=[1.4,.28]
  P.mesh('shell-colonly',col.v,col.f);o=g.object(name,mat);o.data.set_sharp_from_angle(angle=math.radians(38));finish('props',name,{'footprint_m':footprint,'origin':'ground-centred base / mural bottom centre','double_sided':True,'neighborhood_group':2,'collision':'Closed thin panel and/or iron post; wall-mounted panel can disable collision in runtime.'},stem,selection)

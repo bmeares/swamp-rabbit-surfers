@@ -16,6 +16,11 @@ const CROSS = ["primary", "secondary", "tertiary", "residential"]
 const FRONT_DIST = 16.0   # edge midpoint to Main St centerline, m
 const DOWNTOWN_Z = -3000.0
 const FALLS_HALF = Vector2(62, 40)  # falls_park.glb footprint 124 x 80 m (Codex manifest)
+const CROSSWALK_ROAD_LIFT := 0.03  # 3 cm above carriageway to prevent asphalt z-fighting
+const FALLS_SIDEWALK_JOIN := Vector2(65.563984,73.976398)  # OSM sidewalk 4090 at the core boundary
+const FALLS_SIDEWALK_IN := Vector2(59.8,73.4)
+const FALLS_SIDEWALK_OUT := Vector2(83.8,75.8)
+const FALLS_WALK_LIFT := 0.055  # matches FallsDistrict's authored walk top
 const FOLIAGE = "res://assets/v2/foliage/%s.glb"  # Codex v2: <species>_<age>.glb + groundcover
 const AGES = [["young", 30], ["medium", 45], ["mature", 25]]  # random weights
 const GROUND = ["grass_cluster_1", "grass_cluster_2", "grass_cluster_3", "fern_cluster"]
@@ -56,6 +61,7 @@ const RANGE = {"roads": 900.0, "buildings": 900.0, "mills": 600.0, "landmarks": 
 # MultiMesh cell per category: visibility range is measured to the cell's AABB center, so cells must be
 # small next to the range (grass 120 m needs 64 m cells, not 256 m tiles).
 const CELLS = {"buildings": 256.0, "mills": 256.0, "houses": 256.0, "trees": 128.0, "props": 128.0, "grass": 64.0}
+const TREE_NEAR_CELL := 64.0  # smaller range-check AABBs for LOD0/LOD1; far impostors keep the 128 m batch
 # Foliage draw tiers per quality (m), measured in check_world against the 4M (High) / 1.5M (Low) budget:
 #   [0, full) the real variant; [full, young) medium/mature swap to their young mesh scaled to the same height;
 #   [young, fade + margin) a 4-triangle crossed card, fading out over the margin; groundcover fades over
@@ -114,6 +120,10 @@ var _lamp_t := 0.0
 var _head_mat: StandardMaterial3D
 var _win_mat: ShaderMaterial
 var _emissive := []     # landmark materials with an _emissive.png
+var _night_level := 0.0
+var _night_emissive_last := -1.0
+var night_emissive_update_count := 0
+const NIGHT_EMISSIVE_STEP := 0.02
 var foliage_mats := {}   # glb path (or "impostor:" + id) -> ShaderMaterial, for apply_season
 # card tint per species. ponytail: hand-picked leaf colors; sample the atlas per species when Codex adds regions
 const CARD_TINT = {"willow_oak": Color("#58703A"), "red_maple": Color("#6A7436"), "southern_magnolia": Color("#3E5630"),
@@ -157,7 +167,12 @@ var bld_grid := {}   # Vector2i -> [PackedVector2Array] building footprints
 var bld_spots := PackedVector2Array()  # one point 2 m outside each footprint (delivery targets)
 var rng := RandomNumberGenerator.new()
 var sts := {}          # "kind|x|y" -> [SurfaceTool, Color, vcol, kind, tile]
+var _walk_weld := {}   # SurfaceTool instance -> 1 mm cells of canonical raised-walk vertices
 var tiles := {}        # Vector2i -> Node3D (built tiles only)
+var walk_tiles := {}   # Vector2i -> merged raised-walk collider and kerb face data
+var _walk_road_polys := []  # the exact source polygons shared by visual carriageway and raised-walk clipping
+var _walk_road_grid := {}  # 64 m cell -> road polygon indices
+var _walk_junction_clips := {}  # 64 m cell -> junction polygons to subtract from raised walks
 var tile_bodies := {}  # Vector2i -> StaticBody3D; in the tree only near a rider
 var _later := {}       # Vector2i -> Array[Callable]: everything a tile's nodes are (re)built from
 var _built := {}       # Vector2i -> true while the tile's nodes exist
@@ -171,6 +186,8 @@ var _bcol := {}        # Vector2i -> the tile's current wall color (SurfaceTool.
 var _cols := {}        # Vector2i -> [shape, Transform3D, ...] colliders of that tile
 var _specs := []       # _multimesh calls: [name, glb, category, vis, card, card material, customs, pick, transforms]
 var _mms := {}         # Vector2i -> [spec index, cell, PackedInt32Array instance indices, ...] MultiMeshes of that tile
+var _detail_mm_calls := {}  # tile -> fine visual emitters; colliders and LOD1 emitters stay in _later
+var _detail_mm_live := {}   # fine visual tiles currently materialized
 var _shapes := {}      # shared BoxShape3D / CylinderShape3D by size
 var _mm_src := {}      # "path|pick|card" -> [mesh, mesh transform, wind material or null]
 var _mm_use := {}      # _mm_src key / emissive prefix -> live MultiMeshes using it (kit / prop assets drop at 0)
@@ -193,7 +210,7 @@ var _tree_grid := {}    # Vector2i (64 m) -> Array of tree_spots indices (trees_
 var _tree_indexed := 0
 var tree_species := PackedStringArray() # parallel: <species>_<age>
 var terrain: Node3D  # world/terrain.gd; height() is the ground everything below sits on
-const Y = {"sidewalk": 0.16, "shoulder": 0.12, "main_walk": 0.17, "riverbank": 0.11, "roads": 0.15, "runway": 0.18, "trail": 0.2, "river": 0.1, "parks": 0.08, "water": 0.12, "aprons": 0.14}
+const Y = {"sidewalk": 0.16, "shoulder": 0.12, "main_walk": 0.17, "riverbank": 0.11, "roads": 0.025, "runway": 0.18, "trail": 0.2, "river": 0.1, "parks": 0.08, "water": 0.12, "aprons": 0.14}
 # Codex v2 surfaces (game/assets/v2/roads/<name>_{albedo,normal,orm}.png, 4 m period): kind -> [name, uv scale].
 # Ribbon UV is U = meters along, V = 0..1 across, so U scale 0.25 = one 4 m repeat; V scale = width / 4.
 # Streets, sidewalks and the trail are stylised shaders now (_surf); only the river banks keep Codex's surface.
@@ -207,18 +224,18 @@ func _ready():
 func build():
 	for c in get_children():
 		c.free()
-	lamp_grid.clear(); lamp_pool.clear(); cobra_grid.clear(); cobra_pool.clear(); seats.clear(); food_trucks.clear(); market_tents.clear(); bcycle_docks.clear(); bcycle_refs.clear(); counters.clear(); leaf_cells.clear(); porch_grid.clear(); porch_pool.clear(); house_porch.clear(); house_counts.clear(); _house_spots.clear(); _emissive.clear(); night_on = false; slides.clear(); elevators.clear(); trail_bridges.clear(); span_decks.clear(); berm = {}; _berm_rect = Rect2(); _berm_grass.clear(); trail_gates.clear(); kiosks.clear(); jets.clear(); path_lights = 0; windsocks.clear(); anchors.clear()
+	lamp_grid.clear(); lamp_pool.clear(); cobra_grid.clear(); cobra_pool.clear(); seats.clear(); food_trucks.clear(); market_tents.clear(); bcycle_docks.clear(); bcycle_refs.clear(); counters.clear(); leaf_cells.clear(); porch_grid.clear(); porch_pool.clear(); house_porch.clear(); house_counts.clear(); _house_spots.clear(); _emissive.clear(); night_on = false; _night_level = 0.0; _night_emissive_last = -1.0; night_emissive_update_count = 0; slides.clear(); elevators.clear(); trail_bridges.clear(); span_decks.clear(); berm = {}; _berm_rect = Rect2(); _berm_grass.clear(); trail_gates.clear(); kiosks.clear(); jets.clear(); path_lights = 0; windsocks.clear(); anchors.clear()
 	river_gaps = 0; _river_x.clear()
 	nature.clear(); forest.clear(); _imps.clear(); _inv_cells.clear(); props.clear(); bld_spots.clear(); kit.clear(); seg_grid.clear(); bld_grid.clear(); stats.clear()
-	dt_shown.clear(); _dt_fill_q.clear()
+	dt_shown.clear(); dt_detail_shown.clear(); _dt_fill_q.clear()
 	if is_instance_valid(dt_root): dt_root.free()
 	dt_root = null
-	sts.clear(); tiles.clear(); tile_bodies.clear(); lm_rects.clear(); mills.clear(); mill_done.clear(); kits.clear()
+	sts.clear(); _walk_weld.clear(); tiles.clear(); tile_bodies.clear(); lm_rects.clear(); mills.clear(); mill_done.clear(); kits.clear()
 	hero_lights.clear(); _hero_n.clear(); _dropped.clear(); trolley_stops.clear(); lm_keep.clear(); _keep_grid.clear(); lobbies.clear(); _lobby_grid.clear(); _lobby_pool.clear()
 	_canopy = {}; _forest_seen.clear(); _forest_n = 0; _card_ids.clear(); _imp_h.clear(); _heights.clear()
 	_lm_inv.clear(); _falls_inv = null; _falls_h = PackedFloat32Array(); _styles.clear(); _kit_n = 0; _style_order.clear(); _kit_boxes.clear()
 	_packed = false; _seg_tab = PackedFloat32Array(); _seg_trail = PackedByteArray(); _cw_tab = PackedFloat32Array(); _cw_ki = PackedByteArray(); _cw_kinds = PackedStringArray()
-	_later.clear(); _built.clear(); _passes.clear(); _specs.clear(); _mms.clear(); _mm_src.clear(); _mm_use.clear(); _bspecs.clear(); _bcol.clear(); _cols.clear(); _em_rules.clear(); _em_mats.clear(); _seasoned.clear()
+	_later.clear(); _built.clear(); _passes.clear(); _specs.clear(); _mms.clear(); _detail_mm_calls.clear(); _detail_mm_live.clear(); _mm_src.clear(); _mm_use.clear(); _bspecs.clear(); _bcol.clear(); _cols.clear(); _em_rules.clear(); _em_mats.clear(); _seasoned.clear()
 	var q: String = force_quality if force_quality != "" else load("res://world/env.gd").load_quality()
 	fx_quality = q
 	# the Low / mobile world: the Low tier (desktop Low runs the Mobile renderer too) or a phone; perf round: no longer the
@@ -373,8 +390,22 @@ func build():
 
 # The cached span of build() (_bc_save / _bc_load): streets and trail ribbons, footprint filter, mills, buildings, kits,
 # the scatter.
+func _one_city_plaza(_w: Dictionary):
+	# ONE City Plaza and the pedestrianized N Laurens corridor are paved, not lawn.
+	# The middle span is the former Bergamo/ONE plaza between the two mapped
+	# Laurens Street ends. Keep its wide forecourt and narrower approaches separate.
+	var south := PackedVector2Array([Vector2(109.2, -620.2), Vector2(113.1, -629.9), Vector2(140.5, -697.5)])
+	var plaza := PackedVector2Array([Vector2(140.5, -697.5), Vector2(155.4, -736.9)])
+	var north := PackedVector2Array([Vector2(155.4, -736.9), Vector2(179.4, -812.2)])
+	for e in [[south, 15.0], [plaza, 25.0], [north, 15.0]]:
+		_ribbons("plaza", [e[0]], e[1], Y.main_walk, COL.road)
+		for i in e[0].size() - 1:
+			_cw_add(e[0][i], e[0][i + 1], e[1] * 0.5, "zone")
+	road_stats.one_city_plaza_paved = true
+
 func _cached_span(w: Dictionary, lms: Array, parks: Array, lap: Callable):
 	_road_net(w)  # streets, Main St, sidewalks, junction patches, crosswalks, curb extensions (docs/CHECKPOINT-roads.md)
+	_one_city_plaza(w)
 	for r in w.get("runways", []):
 		_ribbons("runway", [r.pts], r.width, Y.runway, COL.runway)
 		_index_line(r.pts, r.width / 2 + 5)
@@ -395,11 +426,32 @@ func _cached_span(w: Dictionary, lms: Array, parks: Array, lap: Callable):
 	lap.call("ribbons+polys")
 	var blds := PackedInt32Array()  # footprint indices
 	_fb_h.clear()
+	var zoo_ring := PackedVector2Array()
+	var zoo_bounds := Rect2()
+	var zoo_data = JSON.parse_string(FileAccess.get_file_as_string("res://data/zoo_boundary.json"))
+	if zoo_data is Dictionary:
+		for point in zoo_data.get("ring", []):
+			zoo_ring.append(Vector2(float(point[0]),float(point[1])))
+	if not zoo_ring.is_empty():
+		zoo_bounds = Rect2(zoo_ring[0],Vector2.ZERO)
+		for point in zoo_ring:
+			zoo_bounds = zoo_bounds.expand(point)
 	var dt_main := _seg_index(_segments(w.roads, func(r): return r.get("name", "") in MAIN and r.pts[0][1] > DOWNTOWN_Z)) if not dt_polys.is_empty() else {}
 	_overrides_load()
 	_works.clear()
 	for bi in _fb_n():  # outside the falls footprint and the landmark glbs; indexed for scatter and lamps
 		var fp := _fb_pts(bi)
+		if not zoo_ring.is_empty():
+			var zoo_c := _centroid(fp)
+			if zoo_bounds.has_point(zoo_c) and Geometry2D.is_point_in_polygon(zoo_c,zoo_ring):
+				continue  # authored zoo structures replace generic county extrusions inside the city parcel
+			var zoo_vertex := false
+			for fq in fp:
+				if zoo_bounds.has_point(fq) and Geometry2D.is_point_in_polygon(fq,zoo_ring):
+					zoo_vertex = true
+					break
+			if zoo_vertex:
+				continue
 		if _fb_type(bi) == "construction":
 			_works.append(fp)  # _kerb_props: cones round the works (the footprint list is gone by then)
 		var inside := false
@@ -475,10 +527,14 @@ const BC_VER := "bc1"
 const BC_SKIP := ["terrain", "landmarks", "_glbs", "anchors", "bells", "_emissive", "foliage_mats", "_imps", "_cards", "_canopy",
 	"_mats", "_surfs", "_bmat", "_water", "_berm_mat", "dt_root", "dt_shown", "tiles", "tile_bodies", "sts", "_mm_src", "_mm_use",
 	"_em_mats", "_half", "jets", "mists", "windsocks", "market_tents", "lamp_pool", "cobra_pool", "porch_pool", "stadium_lights",
+	"_night_level", "_night_emissive_last", "night_emissive_update_count",
 	"hero_lights", "trolley_stops", "mice", "_lobby_pool", "_lobby_meshes", "_lobby_mat", "_lobby_t", "_cache_dir", "_cache_man",
 	"_cache_new", "_save_q", "cache_stats", "_glb_req", "_glb_ready", "_queue", "_cur", "_built", "stream_focus", "server",
+	"_stream_focus_key", "_stream_plan_radius", "_stream_plan_later_size", "stream_plan_metrics",
+	"dt_detail_shown", "detail_bubble_center", "detail_bubble_radius", "detail_bubble_active", "_detail_mm_calls", "_detail_mm_live",
+	"_detail_mm_prog", "_cache_pf", "_free_data", "_hurry_left", "_walk_q", "_walk_defer", "_mm_pf", "_in_pump", "_ring_built", "_pump_spent", "_zombies", "_cm_jobs", "_cm_orphans", "_cm_seq", "_cm_wait", "_cm_sync", "_glb_defer",
 	"force_quality", "density", "tier", "fx_quality", "_mrd", "_drape_v", "rng", "_fb", "_litter_quad", "_litter_mats",
-	"_head_mat", "_win_mat", "_sf_mats", "_reloading", "_stream_t", "_collide_t", "_lamp_t", "_jet_t", "_wet_t", "_wet_last",
+	"_head_mat", "_win_mat", "_sf_mats", "_sf_business_mats", "_reloading", "_stream_t", "_collide_t", "_lamp_t", "_jet_t", "_wet_t", "_wet_last",
 	"_snow_last", "load_progress", "slow_steps", "_bc_rec", "_bc_journal", "_bc_path", "bc_stats", "season", "night_on",
 	"_seasoned", "_falls_h", "_falls_inv", "_kind_re", "pump_budget_ms", "_forest_trunk", "_tdup", "_dt_ready_c",
 	"_bc_objs", "_bc_oid", "_bc_fail", "_bc_dec_objs", "_bc_io", "_bc_tasks", "_sig_grid", "_trail_segs", "world_json", "dt_decks", "_dt_fill_q", "_river_x", "_ways", "_bc_late"]
@@ -504,7 +560,9 @@ func _bc_start(q: String):
 	if server or OS.has_feature("mobile") or "--no-build-cache" in args or (DisplayServer.get_name() == "headless" and "--build-cache" not in args):
 		return
 	var sig := "%s|%s|%s|%s|%.2f" % [BC_VER, CACHE_VER, ProjectSettings.get_setting("application/config/version", ""), q, density]
-	var files: Array = CACHE_DATA + ["res://assets/v2/downtown/downtown_catalog.json", "res://data/content/profiles.json", "res://data/railbed.json"]
+	# CACHE_DATA includes both builder and terrain scripts, so a grade/code
+	# change cannot resurrect a stale trail arch from a prior build snapshot.
+	var files: Array = CACHE_DATA + ["res://assets/v2/downtown/downtown_catalog.json", "res://assets/v3/falls_core.glb", "res://data/content/profiles.json", "res://data/railbed.json"]
 	_bc_tasks[0] = WorkerThreadPool.add_task(_bc_sig_worker.bind(sig, files, _bc_io), false, "build cache signature")
 
 static func _bc_sig_worker(sig: String, files: Array, io: Dictionary):
@@ -970,43 +1028,80 @@ func _defer(k: Vector2i, f: Callable):
 # --- streaming --------------------------------------------------------------------------
 
 # Build the tiles within tier.stream of any focus point, nearest first, and free the built ones beyond stream + hyst.
-# Tiles within STREAM_NEAR are built at once (the first ring at launch, teleports); farther ones join a queue that
+# The first ring at launch is built under the loading screen. During play, newly reached tiles join the budgeted
+# queue too, so crossing a tile boundary cannot synchronously build several city blocks in one frame.
 # _pump() works through a few items at a time within STREAM_BUDGET_MS per frame (a tile's items: its deferred emitters,
 # every MultiMesh cell one item, then the commit). budget_ms < 0: everything in range at once (checks, servers).
-const STREAM_BUDGET_MS := 4.0
+const STREAM_BUDGET_MS := 2.0
+const STREAM_REPLAN_M := 128.0  # half tile: retain queue ordering between small camera movements
+var _stream_focus_key: Array[Vector2i] = []
+var _stream_plan_radius := -1.0
+var _stream_plan_later_size := -1
+var stream_plan_metrics := {"calls": 0, "replans": 0, "skips": 0, "candidate_checks": 0}
 var pump_budget_ms := STREAM_BUDGET_MS  # main raises it while a loading screen is up (Continue / New game)
 var _queue := []       # [distance, tile] waiting, nearest first
+const HURRY_MS := 8.0  # pump budget while the tiles round the rider (STREAM_NEAR) are still queued: after a teleport
+var _hurry_left := 0   # queued tiles within STREAM_NEAR of a focus point (the queue is nearest first)
+var _pump_spent := false  # the last _pump used its whole budget (_stream_glbs then leaves its instantiate to a calmer frame)
+var _ring_built := false  # the launch's synchronous first ring was built (a later teleport queues instead)
 var _cur := {}         # the tile being built across frames: {k, items: Array[Callable], i}
 func stream(focus: Array, budget_ms := STREAM_BUDGET_MS):
+	stream_plan_metrics.calls += 1
 	var r: float = tier.stream
-	for k: Vector2i in _built.keys():
-		if _tile_dist(k, focus) > r + tier.hyst:
-			_free_tile(k)
-	var want := []
-	var seen := {}
+	var focus_key: Array[Vector2i] = []
 	for p: Vector2 in focus:
-		var lo := _tkey(p - Vector2.ONE * r)
-		var hi := _tkey(p + Vector2.ONE * r)
-		for tx in range(lo.x, hi.x + 1):
-			for tz in range(lo.y, hi.y + 1):
-				var k := Vector2i(tx, tz)
-				if seen.has(k) or _built.has(k) or not _later.has(k):
-					continue
-				seen[k] = true
-				var d := _tile_dist(k, focus)
-				if d < r:
-					want.append([d, k])
-	want.sort_custom(func(a, b): return a[0] < b[0])
-	_queue.clear()
-	for e in want:
-		if budget_ms < 0 or e[0] <= STREAM_NEAR:
-			_build_tile(e[1])
-		else:
-			_queue.append(e[1])
+		focus_key.append(Vector2i(floori(p.x / STREAM_REPLAN_M), floori(p.y / STREAM_REPLAN_M)))
+	var replan := budget_ms < 0.0 or focus_key != _stream_focus_key or r != _stream_plan_radius or _later.size() != _stream_plan_later_size
+	if replan:
+		stream_plan_metrics.replans += 1
+		_stream_focus_key = focus_key
+		_stream_plan_radius = r
+		_stream_plan_later_size = _later.size()
+		PerfTelemetry.span_begin(&"plan_replan")
+		for k: Vector2i in _built.keys():
+			if _tile_dist(k, focus) > r + tier.hyst:
+				_free_tile(k, budget_ms < 0.0)
+		var want := []
+		var seen := {}
+		for p: Vector2 in focus:  # candidates of every focus point first: one sort, one queue
+			var lo := _tkey(p - Vector2.ONE * r)
+			var hi := _tkey(p + Vector2.ONE * r)
+			for tx in range(lo.x, hi.x + 1):
+				for tz in range(lo.y, hi.y + 1):
+					stream_plan_metrics.candidate_checks += 1
+					var k := Vector2i(tx, tz)
+					if seen.has(k) or _built.has(k) or not _later.has(k):
+						continue
+					seen[k] = true
+					var d := _tile_dist(k, focus)
+					if d < r:
+						want.append([d, k])
+		want.sort_custom(func(a, b): return a[0] < b[0])
+		_queue.clear()
+		_hurry_left = 0
+		# Only the loading screen builds a tile inside the replan: the launch's first ring, or a synchronous caller. A
+		# teleport in play queues its tiles instead; the nearest ring pumps in over the next frames.
+		var first_ring := not _ring_built and _built.is_empty() and _cur.is_empty()
+		for e in want:
+			if budget_ms < 0.0 or (first_ring and e[0] <= STREAM_NEAR):
+				_build_tile(e[1])
+				_ring_built = true
+			else:
+				_queue.append(e[1])
+				_hurry_left += int(e[0] <= STREAM_NEAR)
+		PerfTelemetry.span_end(&"plan_replan")
+	else:
+		stream_plan_metrics.skips += 1
 	stats.tiles_built = _built.size()
 	stats.tiles_queued = _queue.size() + int(not _cur.is_empty())
-	_stream_glbs(focus, -1, -1.0, budget_ms < 0)
+	if budget_ms < 0.0:
+		_stream_glbs(focus, -1, -1.0, true)
+	PerfTelemetry.span_begin(&"plan_dt_stream")
 	_dt_stream(focus, budget_ms < 0)
+	PerfTelemetry.span_end(&"plan_dt_stream")
+	PerfTelemetry.span_begin(&"plan_detail_mm")
+	_detail_mm_update(budget_ms < 0)
+	PerfTelemetry.span_end(&"plan_detail_mm")
 
 func _tile_dist(k: Vector2i, focus: Array) -> float:
 	var rect := Rect2(Vector2(k) * TILE, Vector2.ONE * TILE)
@@ -1042,24 +1137,41 @@ func ring_progress(xz: Vector2, r := 450.0, glbs := true) -> float:
 # Work through queued tiles for up to budget_ms (called every frame by _process).
 func _pump(budget_ms: float):
 	var t0 := Time.get_ticks_usec()
+	_pump_spent = false
+	_cm_reap()
+	if _hurry_left > 0:
+		budget_ms = maxf(budget_ms, HURRY_MS)
 	while Time.get_ticks_usec() - t0 < budget_ms * 1000.0:
 		if _cur.is_empty():
 			if _queue.is_empty():
 				return
 			var k: Vector2i = _queue.pop_front()
+			_hurry_left = maxi(_hurry_left - 1, 0)
 			if _built.has(k) or not _later.has(k):
 				continue
 			_built[k] = true
 			_cur = {"k": k, "items": _tile_items(k), "i": 0}
-		if not _step(_cur):
+			_mm_prefetch(k)
+			_cache_prefetch(k)
+			for qi in mini(2, _queue.size()):  # the next tiles' glbs and cached meshes load while this one builds
+				_mm_prefetch(_queue[qi])
+				_cache_prefetch(_queue[qi])
+		_in_pump = true
+		var more := _step(_cur)
+		_in_pump = false
+		if not more:
 			if not _cur.get("commits", false):  # the tile's meshes: one commit (normals + upload) per item
 				_cur.commits = true
 				for key in sts.keys():
 					if sts[key][4] == _cur.k:
-						_cur.items.append(_commit_key.bind(key))
+						_cur.items.append(_cm_item.bind(_cm_new(key)))
 				continue
 			_finish_tile(_cur.k)
 			_cur = {}
+		elif _cm_wait:  # the item waits on a worker: leave the frame to the others
+			_cm_wait = false
+			break
+	_pump_spent = Time.get_ticks_usec() - t0 >= budget_ms * 1000.0
 	stats.tiles_built = _built.size()
 
 # One item of a tile in progress; false when none is left. An item may return more items (a tile's MultiMesh cells,
@@ -1080,12 +1192,14 @@ func _step(c: Dictionary) -> bool:
 	return true
 
 func _build_tile(k: Vector2i):
+	_cm_sync = true  # a commit job of this tile (it was half built by the pump) is waited for, not yielded to
 	var c: Dictionary = _cur if not _cur.is_empty() and _cur.k == k else {"k": k, "items": _tile_items(k), "i": 0}
 	if c == _cur:
 		_cur = {}
 	_built[k] = true
 	while _step(c):
 		pass
+	_cm_sync = false
 	_finish_tile(k)
 
 # The slowest streaming steps since the last read (render_stills prints them after each pose): [usec, what].
@@ -1121,20 +1235,59 @@ func _finish_tile(k: Vector2i):
 			if _seasoned.get(key, "") != season:
 				_season_key(key, season)
 
-func _free_tile(k: Vector2i):
+# A tile out of range leaves the maps at once (nothing new can find it) and its node is renamed; the
+# node's children are freed over the next frames (no hide: it lies past stream + hyst, beyond every visibility range) (_free_step, FREE_STEP_MS a frame), so a big tile never costs a
+# frame of teardown. sync: everything now (checks, servers, the loading screen).
+const FREE_STEP_MS := 1.5
+var _free_data := []  # data of freed tiles, dropped one per _free_step
+var _zombies := []  # [tile node, its children (Array[Node]) still to free, next index]
+func _free_tile(k: Vector2i, sync := true):
+	var _pt := Time.get_ticks_usec()
+	_free_tile_body(k, sync)
+	PerfTelemetry.add(&"free_tile", Time.get_ticks_usec() - _pt)
+
+func _free_tile_body(k: Vector2i, sync := true):
 	_built.erase(k)
+	if not sync and walk_tiles.has(k):  # its face / edge tables are tens of thousands of small arrays: released a tile a frame
+		_free_data.append(walk_tiles[k])
+	walk_tiles.erase(k)
+	_detail_mm_calls.erase(k)
+	_detail_mm_live.erase(k)
+	if _detail_mm_prog.has(k):
+		_detail_mm_prog.erase(k)
+		_cm_drop_detail(k)
 	if not _cur.is_empty() and _cur.k == k:  # half built: drop the rest and its open SurfaceTools
 		_cur = {}
 		for key in sts.keys():
 			if sts[key][4] == k:
 				sts.erase(key)
+		_cm_drop(k)
 	var b: StaticBody3D = tile_bodies.get(k)
 	tile_bodies.erase(k)
-	if b and b.get_parent() == null:
-		b.free()
+	if b and b.get_parent() == null:  # out of the tree (no rider near): thousands of CollisionShape3D children to free
+		if sync:
+			b.free()
+		else:
+			_zombies.append([b, b.get_children(), 0])
 	if not tiles.has(k):
 		return
-	for g in tiles[k].get_children():  # kit / prop meshes, materials and maps no MultiMesh uses any more are dropped
+	var t: Node3D = tiles[k]
+	tiles.erase(k)
+	if sync:
+		_free_children(t, t.get_children(), 0, -1)
+		t.free()
+		return
+	t.name = "freed_%d_%d_%d" % [k.x, k.y, t.get_instance_id() % 100000]  # the tile may build again before this is gone
+	_zombies.append([t, t.get_children(), 0])
+
+# Free children[i..] of a tile: their kit / prop meshes, materials and maps no MultiMesh uses any more are dropped.
+# Returns the next index (children.size() when done); until_us >= 0: stop when Time.get_ticks_usec() passes it.
+func _free_children(t: Node3D, children: Array, i: int, until_us: int) -> int:
+	while i < children.size():
+		var g: Node = children[i]
+		i += 1
+		if not is_instance_valid(g):
+			continue
 		for m in ["src", "em"]:
 			var key: String = g.get_meta(m, "")
 			if key != "":
@@ -1146,8 +1299,28 @@ func _free_tile(k: Vector2i):
 					else:
 						_emissive.erase(_em_mats[key])
 						_em_mats.erase(key)
-	tiles[k].free()
-	tiles.erase(k)
+		var _tf := Time.get_ticks_usec()
+		var _gn := "free " + String(g.name)
+		g.free()
+		_slow(_gn, Time.get_ticks_usec() - _tf)
+		if until_us >= 0 and Time.get_ticks_usec() >= until_us:
+			break
+	return i
+
+func _free_step(budget_ms := FREE_STEP_MS):
+	if _zombies.is_empty() and _free_data.is_empty():
+		return
+	var _pt := Time.get_ticks_usec()
+	var until := _pt + int(budget_ms * 1000.0)
+	while not _free_data.is_empty() and Time.get_ticks_usec() < until:
+		_free_data.pop_back()
+	while not _zombies.is_empty() and Time.get_ticks_usec() < until:
+		var z: Array = _zombies[0]
+		z[2] = _free_children(z[0], z[1], z[2], until)
+		if z[2] >= z[1].size():
+			z[0].free()
+			_zombies.pop_front()
+	PerfTelemetry.add(&"free_tile", Time.get_ticks_usec() - _pt)
 
 # Low / mobile tier: every VRAM texture over 1024 px is drawn from its first mip level of at most MOB_MAX px (2K:
 # half size, 4K: quarter), cut out of the imported mip chain (no recompression) and shared through _half. Applied to
@@ -1208,14 +1381,26 @@ func _focus() -> Array:
 		return f.map(func(n): return Vector2(n.global_position.x, n.global_position.z)) if f else [stream_focus]
 	var cam := get_viewport().get_camera_3d()
 	var p: Vector3 = cam.global_position if cam else (f[0].global_position if f else Vector3(stream_focus.x, 0, stream_focus.y))
-	return [Vector2(p.x, p.z)]
+	var focus := [Vector2(p.x, p.z)]
+	# A fast bike, jetpack or plane should request the next tiles before its camera reaches them.
+	# Keep the current point too, so turning around never drops the ground under the rider.
+	if not f.is_empty() and f[0] is CharacterBody3D:
+		var rider: CharacterBody3D = f[0]
+		var velocity_2d := Vector2(rider.velocity.x, rider.velocity.z)
+		if velocity_2d.length_squared() > 144.0:
+			focus.append(Vector2(rider.global_position.x, rider.global_position.z) + velocity_2d.limit_length(80.0) * 2.0)
+		elif cam and str(rider.get("mode")) in ["jetpack", "plane"]:
+			var gaze := Vector2(-cam.global_basis.z.x, -cam.global_basis.z.z).normalized()
+			focus.append(Vector2(p.x, p.z) + gaze * 120.0)
+	return focus
 
 # Every road.gdshader kind of a tile (roads_<class>, Main St, its walks, sidewalks, junction patches, crosswalks, curb
 # extensions) shares one "streets" mesh and draw call per tile (perf budget): the kind's look travels in the vertex
 # colour (r mode, g centre line, b lanes + 4 x edge lines, a the kind's index in STREET_KINDS; 8-bit exact).
 const STREET_KINDS = ["roads_motorway", "roads_trunk", "roads_primary", "roads_secondary", "roads_tertiary", "roads_residential",
 	"roads_unclassified", "roads_living_street", "roads_pedestrian", "roads_cycleway", "main_st", "main_walk", "sidewalk",
-	"junction", "crosswalk", "crosswalk_brick", "bulbout"]
+	"junction", "crosswalk", "crosswalk_brick", "bulbout", "plaza"]
+
 func _street_col(kind: String) -> Color:
 	var look: Array = ROAD_LOOK.get(kind.trim_prefix("roads_"), [0, 1, false])
 	return Color(ROAD_MODE.get(kind, 0) / 255.0, look[0] / 255.0, (look[1] + (4 if look[2] else 0)) / 255.0, STREET_KINDS.find(kind) / 255.0)
@@ -1246,30 +1431,707 @@ func _commit_key(key: String):
 		_commit_entry(key, e)
 
 func _commit(only = null):
+	var by_tile := {}
 	for key in sts.keys():
 		var e: Array = sts[key]
 		if only != null and e[4] != only:
 			continue
-		_commit_entry(key, e)
+		by_tile.get_or_add(e[4], []).append(key)
+	for tile in by_tile:
+		var prepared := {}
+		for key in by_tile[tile]:
+			var e: Array = sts[key]
+			if not String(e[3]).begins_with("streets"):
+				continue
+			var st: SurfaceTool = e[0]
+			st.generate_normals()
+			prepared[key] = st.commit()
+		var partner_cells := _walk_foreign_partner_cells(prepared)
+		for key in by_tile[tile]:
+			_commit_entry(key, sts[key], prepared.get(key), partner_cells)
 
-func _commit_entry(key: String, e: Array):
+func _commit_entry(key: String, e: Array, prepared: Mesh = null, partner_cells: Dictionary = {}):
 	sts.erase(key)
 	var st: SurfaceTool = e[0]
-	st.generate_normals()
-	var mesh := st.commit()
+	var mesh: Mesh = prepared
+	if mesh == null:
+		st.generate_normals()
+		mesh = st.commit()
+	_commit_finish(key, e, mesh, partner_cells)
+
+func _commit_finish(key: String, e: Array, mesh: Mesh, partner_cells: Dictionary, conformed := false, walk_scan = 0):
+	_walk_weld.erase(e[0].get_instance_id())
 	if mesh.get_surface_count() == 0:
 		return  # nothing drawn in this piece (a split street cell whose pieces were all cut)
-	_mesh_node(e[3], e[4], mesh, e[1], e[2])
+	var _pt := Time.get_ticks_usec()
+	if String(e[3]).begins_with("streets") and not conformed:
+		mesh = _walk_conform_mesh(mesh, key, partner_cells)
+	var _pn := Time.get_ticks_usec()
+	PerfTelemetry.add(&"cm_conform", _pn - _pt)
+	var scan = _mesh_node(e[3], e[4], mesh, e[1], e[2], walk_scan)
+	PerfTelemetry.add(&"cm_node", Time.get_ticks_usec() - _pn)
+	if scan is Array and _cache_dir != "" and not _cache_man.has(e[4]):
+		mesh.set_meta("walk_tris", _scan_tris(scan))  # saved with the mesh (see _cache_mesh)
 	if _cache_dir != "" and not _cache_man.has(e[4]):  # the tile cache: saved a mesh per frame after the tile (_cache_step)
 		_cache_new.get_or_add(e[4], []).append([e[3], mesh, e[1], e[2]])
 
+# The pump's tile commits run on WorkerThreadPool (the normals + surface arrays of one merged kind, and for a street
+# piece the raised-walk conform: 100-400 ms of GDScript for a big tile). A job takes the key's SurfaceTool out of sts
+# (nothing on the main thread touches it again; a later _st() for the key opens a fresh one). Task A (worker):
+# generate_normals + commit_to_arrays, and for streets the xz list the conform needs heights for. Main: those heights
+# (surface_y reads the terrain, so it stays here). Task B (worker): _walk_conform_arrays on the arrays and heights. Main:
+# the ArrayMesh surface and the node (_commit_finish). A conform that asks for a height it was not given (the rare
+# centre fans) is redone on the main thread, so the meshes are the ones the synchronous path makes.
+const CM_MAX := 4  # tasks in flight
+var _cm_jobs := {}     # job id -> {key, e, k, task, out, stage, streets}
+var _cm_orphans := []  # started jobs of a tile that was freed meanwhile: reaped (_cm_reap) when their task is done
+var _cm_seq := 0
+var _cm_wait := false  # set by an item that is waiting for its worker
+var _cm_sync := false  # _build_tile: block on the task instead of yielding
+
+func _cm_work(st: SurfaceTool, out: Array, streets: bool):
+	st.generate_normals()
+	var arrays := st.commit_to_arrays()
+	out.append(arrays)
+	out.append(_walk_conform_need(arrays) if streets and arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array else PackedVector2Array())
+
+func _cm_conform_work(arrays: Array, key: String, hc: Dictionary, out: Array):
+	var res = _walk_conform_arrays(arrays, key, {}, hc)
+	out.append(res)
+	if hc[&"miss"].is_empty():  # the sidewalk state's string keys of the mesh the node will show
+		out.append(_walk_collect_scan(arrays if res == null else res))
+
+func _cm_inflight() -> int:
+	var n := 0
+	for j: Dictionary in _cm_jobs.values():
+		n += int(j.task >= 0)
+	return n + _cm_orphans.size()
+
+func _cm_start(j: Dictionary):
+	j.task = WorkerThreadPool.add_task(_cm_work.bind(j.e[0], j.out, j.streets), false, "tile mesh")
+
+func _cm_new(key: String) -> int:
+	var e: Array = sts[key]
+	sts.erase(key)
+	_cm_seq += 1
+	var j := {"key": key, "e": e, "k": e[4], "task": -1, "out": [], "stage": 0, "streets": String(e[3]).begins_with("streets")}
+	_cm_jobs[_cm_seq] = j
+	if _cm_inflight() < CM_MAX:
+		_cm_start(j)
+	return _cm_seq
+
+func _cm_conform_start(j: Dictionary, arrays: Array):
+	j.hc[&"miss"] = []
+	j.out2 = []
+	j.task = WorkerThreadPool.add_task(_cm_conform_work.bind(arrays, j.key, j.hc, j.out2), false, "tile street conform")
+
+func _cm_mesh(arrays: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	if not arrays.is_empty() and arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array and not arrays[Mesh.ARRAY_VERTEX].is_empty():
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+func _cm_item(id: int):
+	var j: Dictionary = _cm_jobs.get(id, {})
+	if j.is_empty():
+		return null
+	if j.task < 0:
+		if _cm_inflight() >= CM_MAX and not _cm_sync:
+			_cm_wait = true
+			return [_cm_item.bind(id)]
+		_cm_start(j)
+	if not _cm_sync and not WorkerThreadPool.is_task_completed(j.task):
+		_cm_wait = true
+		return [_cm_item.bind(id)]
+	WorkerThreadPool.wait_for_task_completion(j.task)
+	j.task = -1
+	var arrays: Array = j.out[0]
+	if j.stage == 0:
+		var need: PackedVector2Array = j.out[1]
+		if j.streets and not need.is_empty():  # the conform on a worker, given the heights it needs
+			var hc := {}
+			var _pt := Time.get_ticks_usec()
+			for xz in need:
+				hc[xz] = surface_y(xz)
+			PerfTelemetry.add(&"cm_heights", Time.get_ticks_usec() - _pt)
+			j.stage = 1
+			j.hc = hc
+			j.reruns = 0
+			_cm_conform_start(j, arrays)
+			_cm_wait = not _cm_sync
+			return [_cm_item.bind(id)]
+		_cm_jobs.erase(id)
+		_commit_finish(j.key, j.e, _cm_mesh(arrays), {})
+		return null
+	if not j.hc[&"miss"].is_empty():  # heights the conform asked for and was not given (centre fans): look them up, run again
+		if j.reruns < 3:
+			j.reruns += 1
+			var _pt := Time.get_ticks_usec()
+			for xz in j.hc[&"miss"]:
+				j.hc[xz] = surface_y(xz)
+			PerfTelemetry.add(&"cm_heights", Time.get_ticks_usec() - _pt)
+			_cm_conform_start(j, arrays)
+			_cm_wait = not _cm_sync
+			return [_cm_item.bind(id)]
+	_cm_jobs.erase(id)
+	if not j.hc[&"miss"].is_empty():  # still asking: the conform here, as the synchronous path does
+		_commit_finish(j.key, j.e, _cm_mesh(arrays), {})
+	else:
+		var res = j.out2[0]
+		_commit_finish(j.key, j.e, _cm_mesh(arrays if res == null else res), {}, true, j.out2[1])
+	return null
+
+func _cm_drop(k: Vector2i):  # tile k was freed half built: its jobs are not wanted
+	for id in _cm_jobs.keys():
+		var j: Dictionary = _cm_jobs[id]
+		if j.k != k:
+			continue
+		_cm_jobs.erase(id)
+		if j.task >= 0:
+			_cm_orphans.append(j)
+
+func _cm_drop_detail(k: Vector2i):  # the fine visuals of tile k stopped half built: their buffer jobs are not wanted
+	for id in _cm_jobs.keys():
+		var j: Dictionary = _cm_jobs[id]
+		if j.get("detail", false) and j.k == k:
+			_cm_jobs.erase(id)
+			if j.task >= 0:
+				_cm_orphans.append(j)
+
+func _cm_reap():
+	for i in range(_cm_orphans.size() - 1, -1, -1):
+		var t: int = _cm_orphans[i].task
+		if WorkerThreadPool.is_task_completed(t):
+			WorkerThreadPool.wait_for_task_completion(t)
+			_cm_orphans.remove_at(i)
+
 const SPLIT_M := 64.0
+
+# A street ribbon is assigned to a split group by its source point, so its
+# triangles can reach into a neighbouring 64 m group. Record only raised-walk
+# triangle edges here; each group's final mesh can then see collinear partner
+# vertices in another group of the same tile before render/collider derivation.
+func _walk_foreign_partner_cells(meshes: Dictionary) -> Dictionary:
+	var cells := {}
+	for key in meshes:
+		var mesh: Mesh = meshes[key]
+		if mesh.get_surface_count() == 0:
+			continue
+		var arrays: Array = mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		if colors.size() != vertices.size():
+			continue
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] is PackedInt32Array else PackedInt32Array()
+		var count := indices.size() if not indices.is_empty() else vertices.size()
+		var edge_faces := {}
+		for i in range(0, count-2, 3):
+			var ia: int = indices[i] if not indices.is_empty() else i
+			var kind_i := roundi(colors[ia].a*255.0)
+			if kind_i not in [STREET_KINDS.find("sidewalk"),STREET_KINDS.find("main_walk"),STREET_KINDS.find("bulbout")]:
+				continue
+			var points := []
+			for j in 3:
+				var vi: int = indices[i+j] if not indices.is_empty() else i+j
+				points.append(Vector2(vertices[vi].x,vertices[vi].z))
+			for j in 3:
+				var p: Vector2 = points[j]
+				var q: Vector2 = points[(j+1)%3]
+				var pa := _walk_vertex_key(vertices[indices[i+j] if not indices.is_empty() else i+j])
+				var qa := _walk_vertex_key(vertices[indices[i+(j+1)%3] if not indices.is_empty() else i+(j+1)%3])
+				var edge_key := pa+"|"+qa if pa < qa else qa+"|"+pa
+				edge_faces.get_or_add(edge_key, []).append([kind_i,p,q])
+		for edge_key in edge_faces:
+			var hits: Array = edge_faces[edge_key]
+			if hits.size() != 1:
+				continue
+			var edge: Array = hits[0]
+			for offset in 2:
+				var p: Vector2 = edge[1+offset]
+				var q: Vector2 = edge[2-offset]
+				var cell := Vector2i(floori(p.x*0.5),floori(p.y*0.5))
+				cells.get_or_add(cell, []).append([key,edge[0],p,q])
+	return cells
+
+# Road clipping, adaptive ribbon subdivision and selective terrain-grid clipping
+# can each introduce a vertex partway along a neighbouring raised-walk edge.
+# Complete those edges in the *render* mesh before the same mesh is collected
+# into the named walk collider and its exposed kerb sides. A 3D check keeps
+# nearby street levels from being joined across an intentional step.
+func _walk_conform_mesh(mesh: Mesh, group_key: String = "", foreign_cells: Dictionary = {}) -> Mesh:
+	var res = _walk_conform_arrays(mesh.surface_get_arrays(0), group_key, foreign_cells, null)
+	if res == null:
+		return mesh
+	var conformed := ArrayMesh.new()
+	conformed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, res)
+	return conformed
+
+# The surface heights a conform of these arrays asks for (the raised-walk vertices' xz), for _cm_item to look up on the
+# main thread before the conform runs on a worker (surface_y reads the terrain, decks and Falls data).
+func _walk_conform_need(src: Array) -> PackedVector2Array:
+	var need := {}
+	var verts: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = src[Mesh.ARRAY_COLOR] if src[Mesh.ARRAY_COLOR] is PackedColorArray else PackedColorArray()
+	if colors.size() != verts.size():
+		return PackedVector2Array()
+	var indices: PackedInt32Array = src[Mesh.ARRAY_INDEX] if src[Mesh.ARRAY_INDEX] is PackedInt32Array else PackedInt32Array()
+	var count := indices.size() if not indices.is_empty() else verts.size()
+	var walk := [STREET_KINDS.find("sidewalk"), STREET_KINDS.find("main_walk"), STREET_KINDS.find("bulbout")]
+	for i in range(0, count - 2, 3):
+		var a: int = indices[i] if not indices.is_empty() else i
+		if roundi(colors[a].a * 255.0) not in walk:
+			continue
+		for j in 3:
+			var vi: int = indices[i + j] if not indices.is_empty() else i + j
+			need[Vector2(verts[vi].x, verts[vi].z)] = true
+	return PackedVector2Array(need.keys())
+
+# hc: null = ask surface_y (main thread); else a Dictionary xz -> surface_y filled by the caller (a worker): a height it
+# does not hold is appended to hc[&"miss"] (an Array) and answered 0; the caller looks those up and runs the conform again.
+func _wc_y(p: Vector2, hc) -> float:
+	if hc == null:
+		return surface_y(p)
+	var y = hc.get(p)
+	if y == null:
+		hc[&"miss"].append(p)
+		return 0.0
+	return y
+
+# Conform result: the new surface arrays, or null when the mesh stays as it is.
+func _walk_conform_arrays(src: Array, group_key: String, foreign_cells: Dictionary, hc):
+	var verts: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = src[Mesh.ARRAY_COLOR] if src[Mesh.ARRAY_COLOR] is PackedColorArray else PackedColorArray()
+	if colors.size() != verts.size():
+		return null
+	var normals: PackedVector3Array = src[Mesh.ARRAY_NORMAL] if src[Mesh.ARRAY_NORMAL] is PackedVector3Array else PackedVector3Array()  # commit_to_arrays: nil when unused
+	var uvs: PackedVector2Array = src[Mesh.ARRAY_TEX_UV] if src[Mesh.ARRAY_TEX_UV] is PackedVector2Array else PackedVector2Array()
+	var uv2s: PackedVector2Array = src[Mesh.ARRAY_TEX_UV2] if src[Mesh.ARRAY_TEX_UV2] is PackedVector2Array else PackedVector2Array()
+	var indices: PackedInt32Array = src[Mesh.ARRAY_INDEX] if src[Mesh.ARRAY_INDEX] is PackedInt32Array else PackedInt32Array()
+	var count := indices.size() if not indices.is_empty() else verts.size()
+	var work_verts := verts.duplicate()
+	var raised := {}
+	var cells := {}
+	var edge_mates := {}
+	var canonical := {}
+	var height_cache := {}
+	var height_fixed := false
+	for i in range(0, count - 2, 3):
+		var a: int = indices[i] if not indices.is_empty() else i
+		var kind_i := roundi(colors[a].a * 255.0)
+		if kind_i not in [STREET_KINDS.find("sidewalk"), STREET_KINDS.find("main_walk"), STREET_KINDS.find("bulbout")]:
+			continue
+		var lift: float = Y.sidewalk if kind_i == STREET_KINDS.find("sidewalk") else (Y.main_walk+0.004 if kind_i == STREET_KINDS.find("bulbout") else Y.main_walk)
+		raised[i] = true
+		var tri_ids := []
+		for j in 3:
+			var vi: int = indices[i+j] if not indices.is_empty() else i+j
+			tri_ids.append(vi)
+			var p: Vector3 = work_verts[vi]
+			var xz := Vector2(p.x,p.z)
+			if not height_cache.has(xz):
+				height_cache[xz] = _wc_y(xz, hc)
+			p.y = float(height_cache[xz]) + (_falls_sidewalk_lift(xz) if kind_i == STREET_KINDS.find("sidewalk") else lift)
+			var mm := Vector2i(floori(p.x*1000.0),floori(p.z*1000.0))
+			var snapped := false
+			for dx in range(-1,2):
+				if snapped: break
+				for dz in range(-1,2):
+					for prior: Vector3 in canonical.get(Vector3i(kind_i,mm.x+dx,mm.y+dz), []):
+						if p.distance_squared_to(prior) <= 0.000001:
+							p = prior
+							snapped = true
+							break
+					if snapped: break
+			if not snapped:
+				canonical.get_or_add(Vector3i(kind_i,mm.x,mm.y), []).append(p)
+			if absf(p.y-work_verts[vi].y) > 0.00001:
+				height_fixed = true
+			if p.x != work_verts[vi].x or p.z != work_verts[vi].z:
+				height_fixed = true
+			work_verts[vi] = p
+			var cell := Vector2i(floori(p.x * 0.5), floori(p.z * 0.5))
+			cells.get_or_add(cell, []).append(vi)
+		for j in 3:
+			edge_mates.get_or_add(tri_ids[j], []).append(tri_ids[(j+1)%3])
+			edge_mates.get_or_add(tri_ids[j], []).append(tri_ids[(j+2)%3])
+	if raised.is_empty():
+		return null
+	var own_edge_faces := {}
+	for i in raised:
+		for j in 3:
+			var va: int = indices[i+j] if not indices.is_empty() else i+j
+			var vb: int = indices[i+(j+1)%3] if not indices.is_empty() else i+(j+1)%3
+			var ka := _walk_vertex_key(work_verts[va])
+			var kb := _walk_vertex_key(work_verts[vb])
+			var edge_key := ka+"|"+kb if ka < kb else kb+"|"+ka
+			own_edge_faces[edge_key] = int(own_edge_faces.get(edge_key,0))+1
+	var out_v := PackedVector3Array()
+	var out_n := PackedVector3Array()
+	var out_c := PackedColorArray()
+	var out_uv := PackedVector2Array()
+	var out_uv2 := PackedVector2Array()
+	var splits := 0
+	for i in range(0, count - 2, 3):
+		var tri := []
+		for j in 3:
+			var vi: int = indices[i+j] if not indices.is_empty() else i+j
+			tri.append([work_verts[vi], normals[vi], colors[vi], uvs[vi], uv2s[vi]])
+		if not raised.has(i):
+			for v in tri:
+				_walk_conform_append(out_v, out_n, out_c, out_uv, out_uv2, v)
+			continue
+		var border := []
+		var kind_i := roundi(tri[0][2].a * 255.0)
+		for j in 3:
+			var a: Array = tri[j]
+			var b: Array = tri[(j+1)%3]
+			border.append(a)
+			var pa: Vector3 = a[0]
+			var pb: Vector3 = b[0]
+			var ab := Vector2(pb.x-pa.x, pb.z-pa.z)
+			var length2 := ab.length_squared()
+			if length2 < 0.000004:
+				continue
+			var lo := Vector2i(floori((minf(pa.x,pb.x)-0.001)*0.5), floori((minf(pa.z,pb.z)-0.001)*0.5))
+			var hi := Vector2i(floori((maxf(pa.x,pb.x)+0.001)*0.5), floori((maxf(pa.z,pb.z)+0.001)*0.5))
+			var along := []
+			var seen := {}
+			for cx in range(lo.x, hi.x+1):
+				for cz in range(lo.y, hi.y+1):
+					for vi: int in cells.get(Vector2i(cx,cz), []):
+						if seen.has(vi):
+							continue
+						seen[vi] = true
+						if roundi(colors[vi].a * 255.0) != kind_i:
+							continue
+						var p: Vector3 = work_verts[vi]
+						var ap := Vector2(p.x-pa.x, p.z-pa.z)
+						var t := ap.dot(ab)/length2
+						if t <= 0.001/sqrt(length2) or t >= 1.0-0.001/sqrt(length2):
+							continue
+						if absf(ap.cross(ab))/sqrt(length2) > 0.001:
+							continue
+						if absf(p.y-lerpf(pa.y,pb.y,t)) > 0.04:
+							continue
+						var partner := false
+						for other_i: int in edge_mates.get(vi, []):
+							var q: Vector3 = work_verts[other_i]
+							var aq := Vector2(q.x-pa.x, q.z-pa.z)
+							if absf(aq.cross(ab))/sqrt(length2) <= 0.001 and absf(q.y-lerpf(pa.y,pb.y,aq.dot(ab)/length2)) <= 0.04 and q.distance_to(p) > 0.001:
+								partner = true
+								break
+						if not partner:
+							continue
+						var key := _walk_vertex_key(p)
+						if seen.has(key):
+							continue
+						seen[key] = true
+						along.append([t, [p, a[1], a[2], a[3].lerp(b[3],t), a[4].lerp(b[4],t)]])
+			var own_a := _walk_vertex_key(pa)
+			var own_b := _walk_vertex_key(pb)
+			var own_key := own_a+"|"+own_b if own_a < own_b else own_b+"|"+own_a
+			var foreign_on_edge: Dictionary = foreign_cells if int(own_edge_faces.get(own_key,0)) == 1 else {}
+			for cx in range(lo.x, hi.x+1):
+				for cz in range(lo.y, hi.y+1):
+					for record: Array in foreign_on_edge.get(Vector2i(cx,cz), []):
+						if record[0] == group_key or record[1] != kind_i:
+							continue
+						var foreign_p: Vector2 = record[2]
+						var foreign_q: Vector2 = record[3]
+						var ap: Vector2 = foreign_p-Vector2(pa.x,pa.z)
+						var t: float = ap.dot(ab)/length2
+						if t <= 0.001/sqrt(length2) or t >= 1.0-0.001/sqrt(length2):
+							continue
+						if absf(ap.cross(ab))/sqrt(length2) > 0.001:
+							continue
+						var aq: Vector2 = foreign_q-Vector2(pa.x,pa.z)
+						if foreign_q.distance_to(foreign_p) <= 0.001 or absf(aq.cross(ab))/sqrt(length2) > 0.001:
+							continue
+						var lift: float = Y.sidewalk if kind_i == STREET_KINDS.find("sidewalk") else (Y.main_walk+0.004 if kind_i == STREET_KINDS.find("bulbout") else Y.main_walk)
+						var py: float = _wc_y(foreign_p, hc)+(_falls_sidewalk_lift(foreign_p) if kind_i == STREET_KINDS.find("sidewalk") else lift)
+						var qy: float = _wc_y(foreign_q, hc)+(_falls_sidewalk_lift(foreign_q) if kind_i == STREET_KINDS.find("sidewalk") else lift)
+						if absf(py-lerpf(pa.y,pb.y,t)) > 0.04 or absf(qy-lerpf(pa.y,pb.y,aq.dot(ab)/length2)) > 0.04:
+							continue
+						var p := Vector3(foreign_p.x,py,foreign_p.y)
+						var foreign_key := _walk_vertex_key(p)
+						if seen.has(foreign_key):
+							continue
+						seen[foreign_key] = true
+						along.append([t, [p, a[1], a[2], a[3].lerp(b[3],t), a[4].lerp(b[4],t)]])
+			along.sort_custom(func(x, y): return x[0] < y[0])
+			for entry in along:
+				border.append(entry[1])
+		if border.size() == 3:
+			for v in tri:
+				_walk_conform_append(out_v, out_n, out_c, out_uv, out_uv2, v)
+			continue
+		splits += border.size()-3
+		# Keep collinear boundary points. Geometry2D.triangulate_polygon drops
+		# some of them, while a centre fan adds two unnecessary triangles.
+		var face_start := out_v.size()
+		var remaining := []
+		for bi in border.size():
+			remaining.append(bi)
+		# Convexity and ear containment need orientation only. Scaling their area
+		# tests by the original face area rejected small valid ears and forced a
+		# centre fan with two extra triangles.
+		var winding: float = signf((Vector2(tri[1][0].x,tri[1][0].z)-Vector2(tri[0][0].x,tri[0][0].z)).cross(Vector2(tri[2][0].x,tri[2][0].z)-Vector2(tri[0][0].x,tri[0][0].z)))
+		var ear_guard := border.size()*border.size()
+		while remaining.size() > 3 and ear_guard > 0:
+			ear_guard -= 1
+			var ear := -1
+			for ri in remaining.size():
+				var ia: int = remaining[(ri+remaining.size()-1)%remaining.size()]
+				var ib: int = remaining[ri]
+				var ic: int = remaining[(ri+1)%remaining.size()]
+				var a2 := Vector2(border[ia][0].x,border[ia][0].z)
+				var b2 := Vector2(border[ib][0].x,border[ib][0].z)
+				var c2 := Vector2(border[ic][0].x,border[ic][0].z)
+				if (b2-a2).cross(c2-a2)*winding <= 0.0002:
+					continue
+				if not _walk_conform_face_valid(a2,b2,c2):
+					continue
+				if remaining.size() == 4:
+					var last := []
+					for other_i in remaining:
+						if other_i != ib:
+							last.append(Vector2(border[other_i][0].x,border[other_i][0].z))
+					if not _walk_conform_face_valid(last[0],last[1],last[2]):
+						continue
+				var blocked := false
+				for other_i in remaining:
+					if other_i in [ia,ib,ic]: continue
+					if _walk_inside_ear(Vector2(border[other_i][0].x,border[other_i][0].z),a2,b2,c2,winding):
+						blocked = true
+						break
+				if not blocked:
+					ear = ri
+					break
+			if ear < 0:
+				break
+			var ia: int = remaining[(ear+remaining.size()-1)%remaining.size()]
+			var ib: int = remaining[ear]
+			var ic: int = remaining[(ear+1)%remaining.size()]
+			_walk_conform_emit(out_v,out_n,out_c,out_uv,out_uv2,border[ia],border[ib],border[ic],winding)
+			remaining.remove_at(ear)
+		if remaining.size() == 3:
+			_walk_conform_emit(out_v,out_n,out_c,out_uv,out_uv2,border[remaining[0]],border[remaining[1]],border[remaining[2]],winding)
+		else:
+			# A rare near-collinear remnant is fanned from its own centre so no
+			# accepted shared boundary point disappears.
+			var centre := Vector2.ZERO
+			for bi in remaining:
+				centre += Vector2(border[bi][0].x,border[bi][0].z)
+			centre /= float(remaining.size())
+			var lift: float = Y.sidewalk if kind_i == STREET_KINDS.find("sidewalk") else (Y.main_walk+0.004 if kind_i == STREET_KINDS.find("bulbout") else Y.main_walk)
+			var middle := [Vector3(centre.x,_wc_y(centre, hc)+lift,centre.y), tri[0][1], tri[0][2],
+				(tri[0][3]+tri[1][3]+tri[2][3])/3.0, (tri[0][4]+tri[1][4]+tri[2][4])/3.0]
+			for ri in remaining.size():
+				_walk_conform_emit(out_v,out_n,out_c,out_uv,out_uv2,middle,border[remaining[ri]],border[remaining[(ri+1)%remaining.size()]],winding)
+		var emitted_edges := {}
+		for oi in range(face_start,out_v.size(),3):
+			for side in 3:
+				var ka := _walk_vertex_key(out_v[oi+side])
+				var kb := _walk_vertex_key(out_v[oi+(side+1)%3])
+				emitted_edges[ka+"|"+kb if ka < kb else kb+"|"+ka] = true
+		var missing_border := false
+		for bi in border.size():
+			var ka := _walk_vertex_key(border[bi][0])
+			var kb := _walk_vertex_key(border[(bi+1)%border.size()][0])
+			if not emitted_edges.has(ka+"|"+kb if ka < kb else kb+"|"+ka):
+				missing_border = true
+				break
+		if missing_border:
+			out_v.resize(face_start)
+			out_n.resize(face_start)
+			out_c.resize(face_start)
+			out_uv.resize(face_start)
+			out_uv2.resize(face_start)
+			var centre := Vector2.ZERO
+			for v in tri:
+				centre += Vector2(v[0].x,v[0].z)
+			centre /= 3.0
+			var lift: float = Y.sidewalk if kind_i == STREET_KINDS.find("sidewalk") else (Y.main_walk+0.004 if kind_i == STREET_KINDS.find("bulbout") else Y.main_walk)
+			var middle := [Vector3(centre.x,_wc_y(centre, hc)+lift,centre.y), tri[0][1], tri[0][2],
+				(tri[0][3]+tri[1][3]+tri[2][3])/3.0, (tri[0][4]+tri[1][4]+tri[2][4])/3.0]
+			for bi in border.size():
+				_walk_conform_emit(out_v,out_n,out_c,out_uv,out_uv2,middle,border[bi],border[(bi+1)%border.size()],winding)
+	var flipped := _walk_flip_skinny_faces(out_v,out_n,out_c,out_uv,out_uv2)
+	if splits == 0 and not height_fixed and flipped == 0:
+		return null
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = out_v
+	arrays[Mesh.ARRAY_NORMAL] = out_n
+	arrays[Mesh.ARRAY_COLOR] = out_c
+	arrays[Mesh.ARRAY_TEX_UV] = out_uv
+	arrays[Mesh.ARRAY_TEX_UV2] = out_uv2
+	return arrays
+
+func _walk_conform_append(out_v: PackedVector3Array, out_n: PackedVector3Array, out_c: PackedColorArray,
+		out_uv: PackedVector2Array, out_uv2: PackedVector2Array, v: Array) -> void:
+	out_v.append(v[0])
+	out_n.append(v[1])
+	out_c.append(v[2])
+	out_uv.append(v[3])
+	out_uv2.append(v[4])
+
+func _walk_inside_ear(p: Vector2, a: Vector2, b: Vector2, c: Vector2, winding: float) -> bool:
+	return (b-a).cross(p-a)*winding > 0.000001 and (c-b).cross(p-b)*winding > 0.000001 and (a-c).cross(p-c)*winding > 0.000001
+
+func _walk_conform_face_valid(a: Vector2, b: Vector2, c: Vector2) -> bool:
+	var cr := (b-a).cross(c-a)
+	var longest := maxf((b-a).length(),maxf((c-b).length(),(a-c).length()))
+	return absf(cr) >= 0.0002 and longest > 0.0 and absf(cr)/longest >= 0.001
+
+func _walk_conform_emit(out_v: PackedVector3Array, out_n: PackedVector3Array, out_c: PackedColorArray,
+		out_uv: PackedVector2Array, out_uv2: PackedVector2Array, a: Array, b: Array, c: Array, winding: float) -> void:
+	var pa := Vector2(a[0].x,a[0].z)
+	var pb := Vector2(b[0].x,b[0].z)
+	var pc := Vector2(c[0].x,c[0].z)
+	var cr := (pb-pa).cross(pc-pa)
+	if not _walk_conform_face_valid(pa,pb,pc):
+		return
+	if cr*winding < 0.0:
+		var swap := b
+		b = c
+		c = swap
+	for v in [a,b,c]:
+		_walk_conform_append(out_v,out_n,out_c,out_uv,out_uv2,v)
+
+# A skinny boundary triangle can have a named top contact at 1 mm but no room
+# for the required 2 cm sole-face inset. Flip its internal diagonal with a
+# same-kind neighbour when the union and surface stay sound. Face count stays
+# constant, and both the render mesh and derived collider receive the result.
+func _walk_flip_skinny_faces(vs: PackedVector3Array, ns: PackedVector3Array, cs: PackedColorArray,
+		us: PackedVector2Array, u2s: PackedVector2Array) -> int:
+	var edges := {}
+	var walk_kind := {}
+	for start in range(0,vs.size()-2,3):
+		var kind_i := roundi(cs[start].a*255.0)
+		if kind_i not in [STREET_KINDS.find("sidewalk"),STREET_KINDS.find("main_walk"),STREET_KINDS.find("bulbout")]:
+			continue
+		walk_kind[start] = kind_i
+		for side in 3:
+			var ka := _walk_vertex_key(vs[start+side])
+			var kb := _walk_vertex_key(vs[start+(side+1)%3])
+			edges.get_or_add(ka+"|"+kb if ka < kb else kb+"|"+ka,[]).append([start,side])
+	var used := {}
+	var flipped := 0
+	for key in edges:
+		var hits: Array = edges[key]
+		if hits.size() != 1:
+			continue
+		var face_start: int = hits[0][0]
+		if used.has(face_start):
+			continue
+		var side: int = hits[0][1]
+		var ia := face_start+side
+		var ib := face_start+(side+1)%3
+		var ic := face_start+(side+2)%3
+		var a := _walk_record(vs,ns,cs,us,u2s,ia)
+		var b := _walk_record(vs,ns,cs,us,u2s,ib)
+		var c := _walk_record(vs,ns,cs,us,u2s,ic)
+		var pa := Vector2(a[0].x,a[0].z)
+		var pb := Vector2(b[0].x,b[0].z)
+		var pc := Vector2(c[0].x,c[0].z)
+		var ab := pb-pa
+		if ab.length_squared() < 0.000004:
+			continue
+		var inward := Vector2(-ab.y,ab.x).normalized()
+		if inward.dot(pc-(pa+pb)*0.5) < 0.0:
+			inward = -inward
+		var inset := (pa+pb)*0.5+inward*0.02
+		if _walk_in_triangle(inset,pa,pb,pc):
+			continue
+		for shared in [0,1]:
+			var e0: Array = a if shared == 0 else b
+			var e1: Array = c
+			var k0 := _walk_vertex_key(e0[0])
+			var k1 := _walk_vertex_key(e1[0])
+			var shared_key := k0+"|"+k1 if k0 < k1 else k1+"|"+k0
+			var mates: Array = edges.get(shared_key,[])
+			if mates.size() != 2:
+				continue
+			var other_start: int = mates[0][0] if mates[1][0] == face_start else mates[1][0]
+			if other_start == face_start or used.has(other_start) or walk_kind.get(other_start,-1) != walk_kind[face_start]:
+				continue
+			var other_side: int = mates[0][1] if mates[0][0] == other_start else mates[1][1]
+			var d := _walk_record(vs,ns,cs,us,u2s,other_start+(other_side+2)%3)
+			var pd := Vector2(d[0].x,d[0].z)
+			if not _walk_in_triangle(inset,pa,pb,pd):
+				continue
+			var pair1 := [a,b,d]
+			var pair2 := [b,c,d] if shared == 0 else [a,c,d]
+			var old_area := absf((pb-pa).cross(pc-pa))
+			var os: Array = [_walk_record(vs,ns,cs,us,u2s,other_start),
+				_walk_record(vs,ns,cs,us,u2s,other_start+1),_walk_record(vs,ns,cs,us,u2s,other_start+2)]
+			old_area += absf(_walk_cross(os[0],os[1],os[2]))
+			var new_area := absf(_walk_cross(pair1[0],pair1[1],pair1[2]))+absf(_walk_cross(pair2[0],pair2[1],pair2[2]))
+			if absf(new_area-old_area) > maxf(0.0002,old_area*0.0001):
+				continue
+			if not _walk_valid_triangle(pair1) or not _walk_valid_triangle(pair2):
+				continue
+			var lift: float = Y.sidewalk if walk_kind[face_start] == STREET_KINDS.find("sidewalk") else (Y.main_walk+0.004 if walk_kind[face_start] == STREET_KINDS.find("bulbout") else Y.main_walk)
+			var mid1 := (pa+pb+pd)/3.0
+			var mid2 := (Vector2(pair2[0][0].x,pair2[0][0].z)+Vector2(pair2[1][0].x,pair2[1][0].z)+Vector2(pair2[2][0].x,pair2[2][0].z))/3.0
+			if absf(_walk_plane_y(pair1,mid1)-(surface_y(mid1)+lift)) > 0.05 or absf(_walk_plane_y(pair2,mid2)-(surface_y(mid2)+lift)) > 0.05:
+				continue
+			_walk_write_triangle(vs,ns,cs,us,u2s,face_start,pair1)
+			_walk_write_triangle(vs,ns,cs,us,u2s,other_start,pair2)
+			used[face_start] = true
+			used[other_start] = true
+			flipped += 1
+			break
+	return flipped
+
+func _walk_record(vs: PackedVector3Array, ns: PackedVector3Array, cs: PackedColorArray,
+		us: PackedVector2Array, u2s: PackedVector2Array, i: int) -> Array:
+	return [vs[i],ns[i],cs[i],us[i],u2s[i]]
+
+func _walk_cross(a: Array, b: Array, c: Array) -> float:
+	return (Vector2(b[0].x,b[0].z)-Vector2(a[0].x,a[0].z)).cross(Vector2(c[0].x,c[0].z)-Vector2(a[0].x,a[0].z))
+
+func _walk_valid_triangle(tri: Array) -> bool:
+	var a := Vector2(tri[0][0].x,tri[0][0].z)
+	var b := Vector2(tri[1][0].x,tri[1][0].z)
+	var c := Vector2(tri[2][0].x,tri[2][0].z)
+	var cr := absf((b-a).cross(c-a))
+	var longest := maxf((b-a).length(),maxf((c-b).length(),(a-c).length()))
+	return cr >= 0.0002 and longest > 0.0 and cr/longest >= 0.001
+
+func _walk_in_triangle(p: Vector2, a: Vector2, b: Vector2, c: Vector2) -> bool:
+	var sign := signf((b-a).cross(c-a))
+	return sign*(b-a).cross(p-a) >= -0.000001 and sign*(c-b).cross(p-b) >= -0.000001 and sign*(a-c).cross(p-c) >= -0.000001
+
+func _walk_plane_y(tri: Array, p: Vector2) -> float:
+	var a := Vector2(tri[0][0].x,tri[0][0].z)
+	var b := Vector2(tri[1][0].x,tri[1][0].z)
+	var c := Vector2(tri[2][0].x,tri[2][0].z)
+	var cr := (b-a).cross(c-a)
+	if absf(cr) < 0.0000001:
+		return NAN
+	var wb := (p-a).cross(c-a)/cr
+	var wc := (b-a).cross(p-a)/cr
+	return tri[0][0].y*(1.0-wb-wc)+tri[1][0].y*wb+tri[2][0].y*wc
+
+func _walk_write_triangle(vs: PackedVector3Array, ns: PackedVector3Array, cs: PackedColorArray,
+		us: PackedVector2Array, u2s: PackedVector2Array, start: int, tri: Array) -> void:
+	var order := [0,1,2] if _walk_cross(tri[0],tri[1],tri[2]) > 0.0 else [0,2,1]
+	for i in 3:
+		var rec: Array = tri[order[i]]
+		vs[start+i] = rec[0]
+		ns[start+i] = rec[1]
+		cs[start+i] = rec[2]
+		us[start+i] = rec[3]
+		u2s[start+i] = rec[4]
+
 static var _kind_re: RegEx
 static func kind_of(n: String) -> String:  # a tile mesh's kind from its node name ("streets_s3x-8_0_-1" -> "streets")
 	if _kind_re == null:
 		_kind_re = RegEx.create_from_string("_s-?\\d+x-?\\d+$")
 	return _kind_re.sub(n.rsplit("_", true, 2)[0], "")
-func _mesh_node(kind_sub: String, k: Vector2i, mesh: Mesh, col: Color, vcol: bool):
+func _mesh_node(kind_sub: String, k: Vector2i, mesh: Mesh, col: Color, vcol: bool, walk_scan = 0):
 	var kind := kind_sub.get_slice("+", 0)
 	var m := MeshInstance3D.new()
 	# a split piece: "<kind>_s<sx>x<sz>_<x>_<y>" (checks: world_builder.kind_of(name) strips the piece)
@@ -1281,10 +2143,215 @@ func _mesh_node(kind_sub: String, k: Vector2i, mesh: Mesh, col: Color, vcol: boo
 	if kind != "buildings":  # flat ground ribbons and patches: no shadow-map passes (they only receive)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_tile(k).add_child(m)
+	var scan = null
+	if kind == "streets":
+		scan = _sidewalk_collect(m,k,walk_scan)
 	if kind == "buildings":  # the trimesh collider is made when the tile's body joins the tree (update_colliders)
 		var cs := CollisionShape3D.new()
 		cs.set_meta("trimesh", m.mesh)
 		_body(Vector3((k.x + 0.5) * TILE, 0, (k.y + 0.5) * TILE)).add_child(cs)
+	return scan
+
+# Sidewalk and Main walk tops are real raised kerbs. Street ribbons stay in one
+# render batch, but only the two raised walk kinds get a physics shape. Boundary
+# edges are extended to the carriageway height so the kerb has a visible face
+# and a collider; roads continue to use Terrain3D's collider.
+func _walk_vertex_key(v: Vector3) -> String:
+	return "%d:%d:%d" % [roundi(v.x*1000.0),roundi(v.y*1000.0),roundi(v.z*1000.0)]
+
+# The raised-walk triangles of a street mesh's arrays as [tri key, a, b, c, edge key 0..2] (the string keys are the cost;
+# pure, so a worker makes them: _cm_conform_work).
+func _walk_collect_scan(arrays: Array):  # null: colours and vertices differ (no walk state for this mesh)
+	var out := []
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] is PackedColorArray else PackedColorArray()
+	if colors.size() != verts.size():
+		return null
+	var raw_indices = arrays[Mesh.ARRAY_INDEX]
+	var indices: PackedInt32Array = raw_indices if raw_indices is PackedInt32Array else PackedInt32Array()
+	var count: int = indices.size() if not indices.is_empty() else verts.size()
+	for i in range(0,count-2,3):
+		var ia: int = indices[i] if not indices.is_empty() else i
+		var ib: int = indices[i+1] if not indices.is_empty() else i+1
+		var ic: int = indices[i+2] if not indices.is_empty() else i+2
+		var kind_i := roundi(colors[ia].a*255.0)
+		if kind_i != STREET_KINDS.find("sidewalk") and kind_i != STREET_KINDS.find("main_walk") and kind_i != STREET_KINDS.find("bulbout"):
+			continue
+		out.append(_walk_scan_row(verts[ia],verts[ib],verts[ic]))
+	return out
+
+func _walk_scan_row(a: Vector3, b: Vector3, c: Vector3) -> Array:
+	var vk: Array[String] = [_walk_vertex_key(a), _walk_vertex_key(b), _walk_vertex_key(c)]
+	var ordered := vk.duplicate()
+	ordered.sort()
+	var row := ["%s|%s|%s" % ordered, a, b, c]
+	for side in 3:
+		var ka := vk[side]
+		var kb := vk[(side+1)%3]
+		row.append(ka+"|"+kb if ka < kb else kb+"|"+ka)
+	return row
+
+# A scan as the plain triangles (stored with a cached street mesh: "walk_tris" meta), and back (a worker rebuilds the
+# rows, so a cached tile costs the main thread neither the readback of its arrays nor the string keys).
+func _scan_tris(scan: Array) -> PackedVector3Array:
+	var tris := PackedVector3Array()
+	for row: Array in scan:
+		tris.append(row[1])
+		tris.append(row[2])
+		tris.append(row[3])
+	return tris
+
+func _scan_from_tris(tris: PackedVector3Array, out: Array):
+	var rows := []
+	for i in range(0, tris.size() - 2, 3):
+		rows.append(_walk_scan_row(tris[i], tris[i + 1], tris[i + 2]))
+	out.append(rows)
+
+func _sidewalk_collect(street: MeshInstance3D, k: Vector2i, scan = 0):  # scan: a worker's _walk_collect_scan (0: not given); returns it
+	if street.mesh.get_surface_count() == 0:
+		return null
+	if scan is int:
+		scan = _walk_collect_scan(street.mesh.surface_get_arrays(0))
+	if scan == null:
+		return null
+	if not walk_tiles.has(k):
+		var tile: Node3D = _tile(k)
+		var body := StaticBody3D.new()
+		body.name = "walkable_sidewalk"
+		var cs := CollisionShape3D.new()
+		body.add_child(cs)
+		tile.add_child(body)
+		var side_mesh := MeshInstance3D.new()
+		side_mesh.name = "kerb_faces"
+		var side_mat := _mat(Color("99978c"))
+		side_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		side_mesh.material_override = side_mat
+		side_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tile.add_child(side_mesh)
+		walk_tiles[k] = {"faces": {}, "edges": {}, "body": body, "collision": cs, "sides": side_mesh, "scheduled": false}
+	var state: Dictionary = walk_tiles[k]
+	var changed := false
+	var faces: Dictionary = state.faces
+	var edges: Dictionary = state.edges
+	for row: Array in scan:
+		if faces.has(row[0]):
+			continue
+		var tri := [row[1],row[2],row[3]]
+		faces[row[0]] = tri
+		changed = true
+		for side in 3:
+			var key: String = row[4+side]
+			if edges.has(key):
+				edges[key][2] += 1
+			else:
+				edges[key] = [tri[side],tri[(side+1)%3],1]
+	if changed and not state.scheduled:
+		state.scheduled = true
+		call_deferred("_sidewalk_flush",k)
+	return scan
+
+# A tile's raised-walk collider and kerb faces, made after the tile's street meshes joined it. In play the work is
+# staged over frames (_walk_step, WALK_STEP_MS a frame): the face copy, the boundary edges (surface_y each), the
+# concave shape, the kerb mesh. Loading screens, checks and servers run the stages back to back.
+const WALK_STEP_MS := 3.0
+var _walk_defer := 0
+var _walk_q := []  # [{k, state, stage, ...}] flushes in progress, first first
+func _sidewalk_flush(k: Vector2i) -> void:
+	if not walk_tiles.has(k) or not tiles.has(k):
+		return
+	var state: Dictionary = walk_tiles[k]
+	state.scheduled = false
+	if pump_budget_ms > STREAM_BUDGET_MS * 2.0 or server or not is_inside_tree():
+		var f := {"k": k, "state": state, "stage": 0}
+		while _walk_stage(f):
+			pass
+		return
+	for f: Dictionary in _walk_q:
+		if f.k == k and f.stage == 0:
+			return  # not started: it copies the state as it is then
+	_walk_q.append({"k": k, "state": state, "stage": 0})
+
+func _walk_step(budget_ms := WALK_STEP_MS):
+	if _walk_q.is_empty():
+		return
+	var t0 := Time.get_ticks_usec()
+	while not _walk_q.is_empty():
+		if not _walk_stage(_walk_q[0]):
+			_walk_q.pop_front()
+		if Time.get_ticks_usec() - t0 >= budget_ms * 1000.0:
+			break
+	PerfTelemetry.add(&"walk_flush", Time.get_ticks_usec() - t0)
+
+# One stage of a flush; false when it is finished (or its tile is gone).
+func _walk_stage(f: Dictionary) -> bool:
+	var k: Vector2i = f.k
+	var state: Dictionary = f.state
+	if not is_same(walk_tiles.get(k), state) or not tiles.has(k):
+		return false
+	match f.stage:
+		0:
+			f.faces = PackedVector3Array()
+			for tri in state.faces.values():
+				for v in tri: f.faces.append(v)
+			f.edges = state.edges.values()
+			f.ei = 0
+			f.side_st = SurfaceTool.new()
+			f.side_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			f.side_count = 0
+			f.stage = 1
+		1:
+			var edges: Array = f.edges
+			var faces: PackedVector3Array = f.faces
+			var side_st: SurfaceTool = f.side_st
+			var t0 := Time.get_ticks_usec()
+			while f.ei < edges.size():
+				var edge: Array = edges[f.ei]
+				f.ei += 1
+				if edge[2] == 1:
+					var a: Vector3 = edge[0]
+					var b: Vector3 = edge[1]
+					if not _falls_sidewalk_park_end(a,b):  # else continuous with the flush authored Falls path, not a kerb across it
+						f.side_count += 1
+						var da := Vector3(a.x,minf(a.y-0.05,surface_y(Vector2(a.x,a.z))+Y.roads),a.z)
+						var db := Vector3(b.x,minf(b.y-0.05,surface_y(Vector2(b.x,b.z))+Y.roads),b.z)
+						for v in [a,db,b,a,da,db]:
+							faces.append(v)
+							side_st.add_vertex(v)
+				if pump_budget_ms <= STREAM_BUDGET_MS * 2.0 and Time.get_ticks_usec() - t0 > WALK_STEP_MS * 1000.0:
+					break
+			f.faces = faces
+			if f.ei >= edges.size():
+				f.stage = 2
+		2:
+			var _pe := Time.get_ticks_usec()
+			var shape := ConcavePolygonShape3D.new()
+			shape.set_faces(f.faces)
+			shape.backface_collision = true
+			state.collision.shape = shape
+			PerfTelemetry.add(&"walk_shape", Time.get_ticks_usec() - _pe)
+			f.stage = 3
+		_:
+			if f.side_count == 0:
+				state.sides.mesh = null
+			else:
+				f.side_st.generate_normals()
+				state.sides.mesh = f.side_st.commit()
+			return false
+	return true
+
+func _falls_sidewalk_park_end(a: Vector3, b: Vector3) -> bool:
+	if falls == null:
+		return false
+	var mid := Vector2((a.x+b.x)*0.5,(a.z+b.z)*0.5)
+	if mid.distance_squared_to(FALLS_SIDEWALK_JOIN) > 3.0*3.0:
+		return false
+	if _falls_inv == null:
+		_falls_inv = falls.affine_inverse()
+	var la: Vector3 = _falls_inv*Vector3(a.x,0.0,a.z)
+	var lb: Vector3 = _falls_inv*Vector3(b.x,0.0,b.z)
+	if absf(la.x+FALLS_HALF.x) > 0.015 or absf(lb.x+FALLS_HALF.x) > 0.015:
+		return false
+	return absf((a.y+b.y)*0.5-surface_y(mid)-FALLS_WALK_LIFT) < 0.025
 
 # --- tile mesh cache (perf round, Bennett: "later launches load instead of rebuild") ---------------------------------
 # The meshes a tile's geometry emitters make (streets, trail, shoulders, river, banks, water, box buildings, painted
@@ -1295,8 +2362,9 @@ func _mesh_node(kind_sub: String, k: Vector2i, mesh: Mesh, col: Color, vcol: boo
 # deleted. Off on servers, headless (the dummy renderer has no mesh data) and with -- --no-tile-cache.
 const CACHE_VER := "world1"
 const CACHED_EMIT := ["_ribbon_emit", "_polys_emit", "_boxes_emit", "_water_emit", "_marks_emit"]
-const CACHE_DATA := ["res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json", "res://data/places.json",
-	"res://data/heightmap_4m.bin", "res://data/trees_inventory.bin", "res://data/content/profiles.json", "res://world/world_builder.gd"]
+const CACHE_DATA := ["res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json", "res://data/places.json", "res://data/zoo_boundary.json",
+	"res://data/heightmap_4m.bin", "res://data/trees_inventory.bin", "res://data/content/profiles.json",
+	"res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json"]
 var _cache_dir := ""   # "" = off
 var _cache_man := {}   # Vector2i -> [[kind, color, vcol], ...] from the manifests on disk
 var _cache_new := {}   # Vector2i -> [[kind, mesh, color, vcol], ...] committed this build, not saved yet
@@ -1305,7 +2373,7 @@ var cache_stats := {"loaded": 0, "saved": 0}
 func _cache_open(q: String):
 	_cache_dir = ""
 	_cache_man.clear(); _cache_new.clear(); _save_q.clear()
-	if server or DisplayServer.get_name() == "headless" or "--no-tile-cache" in OS.get_cmdline_user_args():
+	if server or (DisplayServer.get_name() == "headless" and not OS.has_environment("SRS_TILE_CACHE")) or "--no-tile-cache" in OS.get_cmdline_user_args():
 		return
 	var sig := "%s|%s|%s|%.2f" % [CACHE_VER, ProjectSettings.get_setting("application/config/version", ""), q, density]
 	for f in CACHE_DATA:
@@ -1335,14 +2403,72 @@ func _cache_open(q: String):
 		_cache_man[Vector2i(int(xy[0]), int(xy[1]))] = lines
 	stats.tile_cache = "%s: %d tiles cached" % [dir.get_file(), _cache_man.size()]
 
+# A tile's cached meshes are loaded on a worker (threaded ResourceLoader requests, _cache_prefetch as the tile is next
+# in the queue); the pump only attaches them, one per item. A street mesh's raised-walk state comes with it (its
+# "walk_tris" meta: the triangles _sidewalk_collect would scan), rebuilt into rows on a worker. Loading screens and
+# checks (_cm_sync, or no pump) load synchronously as before.
+var _cache_pf := {}  # path -> true while requested and not yet taken
+func _cache_path(k: Vector2i, l: Array) -> String:
+	return _cache_dir.path_join("%d_%d_%s.res" % [k.x, k.y, l[0]])
+
+func _cache_prefetch(k: Vector2i):
+	if _cache_dir == "" or _cm_sync or not _cache_man.has(k):
+		return
+	for l: Array in _cache_man[k]:
+		var path := _cache_path(k, l)
+		if not _cache_pf.has(path):
+			_cache_pf[path] = true
+			ResourceLoader.load_threaded_request(path, "", false, ResourceLoader.CACHE_MODE_IGNORE)
+
 func _cache_load(k: Vector2i):
-	var t0 := Time.get_ticks_usec()
-	for l in _cache_man[k]:
-		var mesh: Mesh = ResourceLoader.load(_cache_dir.path_join("%d_%d_%s.res" % [k.x, k.y, l[0]]), "", ResourceLoader.CACHE_MODE_IGNORE)
-		if mesh:
-			_mesh_node(l[0], k, mesh, l[1], l[2])
+	var items := []
+	for i in _cache_man[k].size():
+		items.append(_cache_mesh.bind(k, i))
+	items.append(_cache_done)
+	return items
+
+func _cache_done():
 	cache_stats.loaded += 1
-	_slow("cache load", Time.get_ticks_usec() - t0)
+
+func _cache_mesh(k: Vector2i, i: int):
+	var t0 := Time.get_ticks_usec()
+	var l: Array = _cache_man[k][i]
+	var path := _cache_path(k, l)
+	var mesh: Mesh
+	if _in_pump and not _cm_sync:
+		if not _cache_pf.has(path):
+			_cache_pf[path] = true
+			ResourceLoader.load_threaded_request(path, "", false, ResourceLoader.CACHE_MODE_IGNORE)
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_cm_wait = true
+			return [_cache_mesh.bind(k, i)]
+		mesh = ResourceLoader.load_threaded_get(path) as Mesh
+		_cache_pf.erase(path)
+		if mesh == null:  # a failed request: the plain load, as ever
+			mesh = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+		if mesh and String(l[0]).begins_with("streets") and mesh.has_meta("walk_tris"):
+			_cm_seq += 1
+			var out := []
+			_cm_jobs[_cm_seq] = {"kind": "walk", "k": k, "out": out,
+				"task": WorkerThreadPool.add_task(_scan_from_tris.bind(mesh.get_meta("walk_tris"), out), false, "walk scan")}
+			_cm_wait = true
+			return [_cache_attach.bind(_cm_seq, k, l, mesh)]
+	else:
+		mesh = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	if mesh:
+		_mesh_node(l[0], k, mesh, l[1], l[2])
+	_slow("cache mesh", Time.get_ticks_usec() - t0)
+
+func _cache_attach(id: int, k: Vector2i, l: Array, mesh: Mesh):  # the street mesh, once its walk rows are made
+	var j: Dictionary = _cm_jobs.get(id, {})
+	if j.is_empty():
+		return null
+	if not _cm_sync and not WorkerThreadPool.is_task_completed(j.task):
+		_cm_wait = true
+		return [_cache_attach.bind(id, k, l, mesh)]
+	WorkerThreadPool.wait_for_task_completion(j.task)
+	_cm_jobs.erase(id)
+	_mesh_node(l[0], k, mesh, l[1], l[2], j.out[0])
 
 # A tile's items to run: its deferred emitters, the cached ones replaced by one load when its meshes are on disk.
 func _tile_items(k: Vector2i) -> Array:
@@ -1389,13 +2515,19 @@ func _physics_process(dt):
 	if Engine.is_editor_hint():
 		return
 	_collide_t += dt
-	if _collide_t < 1.0:
+	if _collide_t < 1.0 and not _collide_more:  # _collide_more: trimesh tiles still waiting, one more per tick
 		return
 	_collide_t = 0.0
-	update_colliders(get_tree().get_nodes_in_group("collide_focus").map(func(n): return n.global_position))
+	PerfTelemetry.span_begin(&"colliders")
+	update_colliders(get_tree().get_nodes_in_group("collide_focus").map(func(n): return n.global_position), true)
+	PerfTelemetry.span_end(&"colliders")
 
-func update_colliders(focus: Array):
+var _collide_more := false
+# spread: at most one tile's trimesh shapes are built per call (the physics tick), the rest on the next ticks
+func update_colliders(focus: Array, spread := false):
 	var on := 0
+	var built_trimesh := false
+	_collide_more = false
 	for k: Vector2i in tile_bodies:
 		var r := Rect2(Vector2(k) * TILE, Vector2.ONE * TILE)
 		var near := false
@@ -1404,9 +2536,21 @@ func update_colliders(focus: Array):
 			near = near or p.distance_to(p.clamp(r.position, r.end)) < COLLIDE_RANGE
 		var b: StaticBody3D = tile_bodies[k]
 		if near and b.get_parent() == null:
+			var need := false
+			for cs in b.get_children():
+				need = need or (cs.has_meta("trimesh") and cs.shape == null)
+			if need and spread:
+				if built_trimesh:
+					_collide_more = true
+					on += 1
+					continue
+				built_trimesh = true
+			var tt := Time.get_ticks_usec()
 			for cs in b.get_children():  # box buildings: their trimesh only while near a rider (memory, mobile tier)
 				if cs.has_meta("trimesh") and cs.shape == null:
 					cs.shape = cs.get_meta("trimesh").create_trimesh_shape()
+			if need:
+				PerfTelemetry.add(&"trimesh", Time.get_ticks_usec() - tt)
 			_tile(k).add_child(b)
 		elif not near and b.get_parent() != null:
 			b.get_parent().remove_child(b)
@@ -1417,6 +2561,11 @@ func update_colliders(focus: Array):
 	stats.collider_tiles_on = on
 
 func _exit_tree():
+	for j: Dictionary in _cm_jobs.values() + _cm_orphans:  # every WorkerThreadPool task is waited on before the node goes
+		if j.task >= 0:
+			WorkerThreadPool.wait_for_task_completion(j.task)
+	_cm_jobs.clear()
+	_cm_orphans.clear()
 	for b in tile_bodies.values():
 		if b.get_parent() == null:
 			b.free()
@@ -1582,7 +2731,9 @@ func _mills(blds: PackedInt32Array, lms: Array) -> PackedInt32Array:  # footprin
 		if best < 0:
 			continue
 		used[best] = true
-		mill_done[lm.id] = _mill_lot(_fb_pts(blds[best]))
+		# Huguenot Mill is beside RiverPlace; its generic mill-kit water tower
+		# appeared as an unrelated tower over the downtown riverfront.
+		mill_done[lm.id] = _mill_lot(_fb_pts(blds[best]), false, lm.id != "huguenot_mill")
 		for i in cand:  # the mill's other big footprints (>= 400 m2 within 150 m): wings only
 			if used.has(i) or _fb_first(blds[i]).distance_to(Vector2(lm.x, lm.z)) > 300 or _fb_type(blds[i]) in MILL_SKIP:
 				continue
@@ -1598,7 +2749,7 @@ func _mills(blds: PackedInt32Array, lms: Array) -> PackedInt32Array:  # footprin
 			keep.append(blds[i])
 	return keep
 
-func _mill_lot(pts: PackedVector2Array, wings_only := false) -> int:
+func _mill_lot(pts: PackedVector2Array, wings_only := false, add_water_tower := true) -> int:
 	var c := _centroid(Array(pts))
 	var e := Vector2.RIGHT
 	var longest := 0.0
@@ -1645,7 +2796,8 @@ func _mill_lot(pts: PackedVector2Array, wings_only := false) -> int:
 	if wings_only:
 		return wings
 	_kit("mill_smokestack", _front_xf(c + e * (u0 - 3.0) + n * (v0 - 3.0), n), MILL.mill_smokestack)
-	_kit("mill_water_tower", _front_xf(c + e * (u1 + 4.5) + n * (v0 - 4.5), n), MILL.mill_water_tower)
+	if add_water_tower:
+		_kit("mill_water_tower", _front_xf(c + e * (u1 + 4.5) + n * (v0 - 4.5), n), MILL.mill_water_tower)
 	return wings
 
 # Houses: residential-looking hub footprints away from Main St storefronts. Variant by area / mill
@@ -2161,6 +3313,13 @@ func _at(p: Vector2, up := 0.0, under := false) -> Vector3:
 	return Vector3(p.x, surface_y(p, under) + up, p.y)
 
 func surface_y(p: Vector2, under := false) -> float:
+	var grade: Vector2 = terrain.s_main_bridge_grade(p)
+	if grade.y >= 0.999:
+		return grade.x
+	var ordinary := _surface_y_ungraded(p, under)
+	return lerpf(ordinary, grade.x, grade.y) if grade.y > 0.0 else ordinary
+
+func _surface_y_ungraded(p: Vector2, under := false) -> float:
 	if not dt_decks.is_empty():
 		var dy := deck_top(p)
 		if not is_nan(dy):
@@ -2198,7 +3357,207 @@ func surface_y(p: Vector2, under := false) -> float:
 func ground_y(xz: Vector2, under := false, lift := true) -> float:
 	if under and _berm_rect.has_point(xz) and in_tunnel(xz):
 		lift = false  # the Springer tunnel's own floor: no ribbon there (the street's is above)
-	return maxf(surface_y(xz, under), deck_y(xz, under) + (Y.trail if _on_bridge(xz, 2.1) >= 0 and lift else 0.0)) + (lift_at(xz) if lift else 0.0)
+	var drawn := maxf(surface_y(xz, under), deck_y(xz, under)) + (lift_at(xz) if lift else 0.0)
+	var approach := _bridge8_approach_surface_y(xz)
+	if not is_inf(approach):
+		return approach  # physical top, even when nominal trail lift is higher
+	return _bridge8_trail_vertex_y(xz,drawn) if lift else drawn
+
+# Vehicle-only road surface: park walkers and trail riders keep ground_y(), so
+# an overpass never lifts someone standing beneath its deck.
+func bridge_road_y(xz: Vector2, lift := true) -> float:
+	var best := -INF
+	for bi: int in _osm_bridge_grid.get(_cell(xz), []):
+		var rec: Array = _osm_bridge_lines[bi]
+		var pts: PackedVector2Array = rec[0]
+		var cumulative: PackedFloat32Array = rec[2]
+		for si in pts.size() - 1:
+			var a: Vector2 = pts[si]
+			var d: Vector2 = pts[si + 1] - a
+			var t := clampf((xz - a).dot(d) / maxf(d.length_squared(), 0.0001), 0.0, 1.0)
+			var q := a + d * t
+			if xz.distance_to(q) > float(rec[1]) + 1.0:
+				continue
+			var u := float(cumulative[si]) + d.length() * t
+			var ramp := clampf(minf(u, float(rec[3]) - u) / float(rec[5]), 0.0, 1.0)
+			best = maxf(best, surface_y(xz) + (lift_at(xz) if lift else 0.0) + 4.5 * ramp)
+	return best
+
+func _osm_bridge_add(pts: PackedVector2Array, half_width: float, deck_half_width: float, ramp_m := 25.0):
+	var cumulative := PackedFloat32Array([0.0])
+	for i in pts.size() - 1:
+		cumulative.append(cumulative[-1] + pts[i].distance_to(pts[i + 1]))
+	var index := _osm_bridge_lines.size()
+	_osm_bridge_lines.append([pts, half_width, cumulative, cumulative[-1], deck_half_width, ramp_m])
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var lo := _cell(Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * (half_width + 2.0))
+		var hi := _cell(Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * (half_width + 2.0))
+		for x in range(lo.x, hi.x + 1):
+			for z in range(lo.y, hi.y + 1):
+				var bucket: Array = _osm_bridge_grid.get_or_add(Vector2i(x, z), [])
+				if not bucket.has(index):
+					bucket.append(index)
+	_bridge_structure_add(pts, deck_half_width, cumulative, ramp_m)
+
+func _bridge_box_add(st: SurfaceTool, centre: Vector3, direction: Vector3, size: Vector3):
+	var basis := Basis() if absf(direction.normalized().dot(Vector3.UP)) > .99 else Basis().looking_at(direction.normalized(),Vector3.UP)
+	var xf := Transform3D(basis, centre)
+	var h := size * 0.5
+	var v := [Vector3(-h.x,-h.y,-h.z),Vector3(h.x,-h.y,-h.z),Vector3(h.x,h.y,-h.z),Vector3(-h.x,h.y,-h.z),Vector3(-h.x,-h.y,h.z),Vector3(h.x,-h.y,h.z),Vector3(h.x,h.y,h.z),Vector3(-h.x,h.y,h.z)]
+	for tri in [[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]]:
+		for vi in tri:
+			st.add_vertex(xf * v[vi])
+
+# South Main's Reedy crossing has broad sidewalks; keep its restrained white
+# bridge rails at the outside edge so the pedestrian route remains unobstructed.
+# Geometry is accumulated in the existing per-tile bridge mesh (one draw call).
+func _main_bridge_rail_add(pts: PackedVector2Array, road_half_width: float) -> void:
+	var spacing := 3.0
+	var sidewalk_half_width := 7.5
+	var rail_offset := road_half_width + sidewalk_half_width + 0.35
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var d := b - a
+		var length := d.length()
+		if length < 0.01:
+			continue
+		var direction := Vector3(d.x, 0.0, d.y)
+		var side := Vector2(-d.y, d.x).normalized()
+		var count := maxi(1, ceili(length / spacing))
+		for j in count:
+			var t0 := float(j) / count
+			var t1 := float(j + 1) / count
+			var p0 := a.lerp(b, t0)
+			var p1 := a.lerp(b, t1)
+			var g0: Vector2 = terrain.s_main_bridge_grade(p0)
+			var g1: Vector2 = terrain.s_main_bridge_grade(p1)
+			# The deck grade is authored along the centerline; skip approach streets.
+			if g0.y < 0.7 or g1.y < 0.7:
+				continue
+			var deck_y0 := g0.x + Y.main_walk
+			var deck_y1 := g1.x + Y.main_walk
+			var seg := Vector3(p1.x - p0.x, deck_y1 - deck_y0, p1.y - p0.y)
+			var mid_xz := p0.lerp(p1, 0.5)
+			var mid_y := (deck_y0 + deck_y1) * 0.5
+			var key := _tkey(mid_xz)
+			var st: SurfaceTool = _main_bridge_rail_meshes.get(key)
+			if st == null:
+				st = SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				_main_bridge_rail_meshes[key] = st
+			var piece_len := seg.length() + 0.08
+			for sign in [-1.0, 1.0]:
+				var edge: Vector2 = mid_xz + side * rail_offset * sign
+				# Square posts and two continuous-height rails read as a simple
+				# painted steel balustrade at game scale.
+				_bridge_box_add(st, Vector3(edge.x, mid_y + 0.48, edge.y), seg, Vector3(0.13, 0.96, piece_len))
+				_bridge_box_add(st, Vector3(edge.x, mid_y + 0.91, edge.y), seg, Vector3(0.19, 0.13, piece_len))
+
+func _main_bridge_rail_emit(k: Vector2i) -> void:
+	var st: SurfaceTool = _main_bridge_rail_meshes.get(k)
+	if st == null:
+		return
+	st.generate_normals()
+	var mesh := st.commit()
+	if mesh.get_surface_count() == 0:
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "south_main_bridge_railings"
+	mi.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.88, 0.87, 0.82)
+	mat.roughness = 0.78
+	mi.material_override = mat
+	_tile(k).add_child(mi)
+
+func _bridge_structure_add(pts: PackedVector2Array, half_width: float, cumulative: PackedFloat32Array, ramp_m: float):
+	var total := float(cumulative[-1])
+	var supports_until := 25.0
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var length := a.distance_to(b)
+		if length < 0.01: continue
+		var count := maxi(1, ceili(length / 8.0))
+		for j in count:
+			var t0 := float(j) / count
+			var t1 := float(j + 1) / count
+			var p0 := a.lerp(b,t0)
+			var p1 := a.lerp(b,t1)
+			var u0 := float(cumulative[i])+length*t0
+			var u1 := float(cumulative[i])+length*t1
+			var y0 := surface_y(p0)+Y.roads+4.5*clampf(minf(u0,total-u0)/ramp_m,0.0,1.0)
+			var y1 := surface_y(p1)+Y.roads+4.5*clampf(minf(u1,total-u1)/ramp_m,0.0,1.0)
+			var direction := Vector3(p1.x-p0.x,y1-y0,p1.y-p0.y)
+			var mid := Vector3((p0.x+p1.x)*.5,(y0+y1)*.5,(p0.y+p1.y)*.5)
+			var deck := BoxShape3D.new()
+			deck.size=Vector3(half_width*2.0,.36,direction.length()+.12)
+			var deck_xf := Transform3D(Basis().looking_at(direction.normalized(),Vector3.UP),mid-Vector3.UP*.18)
+			_collide(deck,deck_xf)
+			var key := _tkey(Vector2(mid.x,mid.z))
+			var st: SurfaceTool
+			if _bridge_rail_meshes.has(key):
+				st = _bridge_rail_meshes[key]
+			else:
+				st=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES);_bridge_rail_meshes[key]=st
+			# A thin concrete deck projects beyond the carriageway; River St's
+			# surveyed bridge includes the Swamp Rabbit Trail under its west edge.
+			_bridge_box_add(st,mid-Vector3.UP*.195,direction,Vector3(half_width*2.0,.35,direction.length()+.12))
+			var side := Vector2(-(p1-p0).y,(p1-p0).x).normalized()*(half_width-.1)
+			for sign in [-1.0,1.0]:
+				var pos: Vector2 = Vector2(mid.x,mid.z)+side*sign
+				_bridge_box_add(st,Vector3(pos.x,mid.y+.56,pos.y),direction,Vector3(.22,1.12,direction.length()+.12))
+				var rail := BoxShape3D.new();rail.size=Vector3(.22,1.12,direction.length()+.12)
+				_collide(rail,Transform3D(Basis().looking_at(direction.normalized(),Vector3.UP),Vector3(pos.x,mid.y+.56,pos.y)))
+		if float(cumulative[i+1]) >= supports_until and i > 0:
+			var t := clampf((supports_until-float(cumulative[i]))/length,0.0,1.0)
+			var p := a.lerp(b,t)
+			var top := surface_y(p)+Y.roads+4.5*clampf(minf(supports_until,total-supports_until)/ramp_m,0.0,1.0)
+			var bottom: float = terrain.height(p.x,p.y)
+			if top-bottom > 1.5:
+				var direction := Vector3(0,1,0)
+				var mid_y: float = (top+bottom)*.5
+				var side := Vector2(-(b-a).y,(b-a).x).normalized()*(half_width-.8)
+				var key := _tkey(p)
+				var st: SurfaceTool
+				if _bridge_rail_meshes.has(key):
+					st = _bridge_rail_meshes[key]
+				else:
+					st=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES);_bridge_rail_meshes[key]=st
+				for sign in [-1.0,1.0]:
+					var q: Vector2 = p+side*sign
+					_bridge_box_add(st,Vector3(q.x,mid_y,q.y),direction,Vector3(.7,top-bottom,.7))
+			supports_until += 30.0
+
+func _bridge_structure_emit(k: Vector2i):
+	var st: SurfaceTool = _bridge_rail_meshes.get(k)
+	if st == null: return
+	st.generate_normals()
+	var mesh := st.commit()
+	if mesh.get_surface_count() == 0: return
+	var mi := MeshInstance3D.new();mi.name="overpass_parapets";mi.mesh=mesh
+	var mat := StandardMaterial3D.new();mat.albedo_color=Color(.52,.52,.49);mat.roughness=.92
+	mi.material_override=mat
+	_tile(k).add_child(mi)
+
+func _bridge8_approach_surface_y(xz: Vector2) -> float:
+	if trail_bridges.size() <= 8:
+		return -INF
+	var b: Array = trail_bridges[8]
+	if xz.distance_squared_to(b[4]) > 32.0*32.0:
+		return -INF
+	var ax := Vector2(b[0].basis.x.x,b[0].basis.x.z)
+	var az := Vector2(b[0].basis.z.x,b[0].basis.z.z)
+	var delta := xz-Vector2(b[0].origin.x,b[0].origin.z)
+	var local_x := delta.dot(ax)/ax.length_squared()
+	var local_z := delta.dot(az)/az.length_squared()
+	var distance := absf(local_x)-float(b[1])*0.5
+	if distance < 0.0 or distance > 13.0 or absf(local_z) > 2.0:
+		return -INF
+	return _bridge8_approach_top(b,signf(local_x),distance,local_z).y
 
 func lift_at(xz: Vector2) -> float:
 	var best := 0.0
@@ -2284,24 +3643,58 @@ func _falls_grid(fp: Node3D):
 						_falls_h[k] = y
 	stats.falls_grid = "%d x %d" % [nx, nz]
 
-# The glb's surface y (world) at p inside the footprint, else NAN.
+# The glb's surface y (world) on the closed footprint, else NAN. Rasterized
+# border vertices can be empty where the GLB triangle ends just inside the
+# nominal rectangle; use the nearest populated core sample at that edge.
 func falls_y(p: Vector2) -> float:
-	if _falls_h.is_empty() or not _in_falls(p):
+	if _falls_h.is_empty() or falls == null:
 		return NAN
+	if p.distance_squared_to(Vector2(falls.origin.x,falls.origin.z)) > 6400.0:
+		return NAN
+	if _falls_inv == null:
+		_falls_inv = falls.affine_inverse()
 	var l: Vector3 = _falls_inv * Vector3(p.x, 0, p.y)
+	# The inverse transform can put a world-transformed exact edge a fraction
+	# of a millimetre outside ±FALLS_HALF. Include that numerical margin, then
+	# clamp the actual grid lookup to the authored rectangle.
+	if absf(l.x) > FALLS_HALF.x + 0.001 or absf(l.z) > FALLS_HALF.y + 0.001:
+		return NAN
 	var nx := int(FALLS_HALF.x * 2 / FALLS_CELL) + 1
 	var nz := int(FALLS_HALF.y * 2 / FALLS_CELL) + 1
-	var u := clampf((l.x + FALLS_HALF.x) / FALLS_CELL, 0.0, nx - 1.001)
-	var v := clampf((l.z + FALLS_HALF.y) / FALLS_CELL, 0.0, nz - 1.001)
+	var u := clampf((clampf(l.x,-FALLS_HALF.x,FALLS_HALF.x) + FALLS_HALF.x) / FALLS_CELL, 0.0, nx - 1.001)
+	var v := clampf((clampf(l.z,-FALLS_HALF.y,FALLS_HALF.y) + FALLS_HALF.y) / FALLS_CELL, 0.0, nz - 1.001)
 	var i := int(u)
 	var j := int(v)
 	var q := [_falls_h[j * nx + i], _falls_h[j * nx + i + 1], _falls_h[(j + 1) * nx + i], _falls_h[(j + 1) * nx + i + 1]]
 	if q.any(func(h): return is_inf(h)):
 		var m: float = q.max()
-		return NAN if is_inf(m) else m + falls.origin.y
+		return _falls_nearest_grid_height(u,v,nx,nz) + falls.origin.y if is_inf(m) else m + falls.origin.y
 	var fu := u - i
 	var fv := v - j
 	return lerpf(lerpf(q[0], q[1], fu), lerpf(q[2], q[3], fu), fv) + falls.origin.y
+
+func _falls_nearest_grid_height(u: float, v: float, nx: int, nz: int) -> float:
+	var gx := clampi(roundi(u),0,nx-1)
+	var gz := clampi(roundi(v),0,nz-1)
+	for radius in range(maxi(nx,nz)):
+		var best := -INF
+		var best_distance := INF
+		for dx in range(-radius,radius+1):
+			for dz in range(-radius,radius+1):
+				if maxi(absi(dx),absi(dz)) != radius:
+					continue
+				var x := gx+dx
+				var z := gz+dz
+				if x < 0 or x >= nx or z < 0 or z >= nz:
+					continue
+				var h: float = _falls_h[z*nx+x]
+				var distance := (float(x)-u)*(float(x)-u)+(float(z)-v)*(float(z)-v)
+				if not is_inf(h) and distance < best_distance:
+					best = h
+					best_distance = distance
+		if not is_inf(best):
+			return best
+	return NAN  # no core surface at all: the focused closed-rectangle guard must fail
 
 func _centroid(pts) -> Vector2:  # Array of [x, z] / Vector2, or a PackedVector2Array
 	var c := Vector2.ZERO
@@ -2317,6 +3710,21 @@ func _pv(pts) -> PackedVector2Array:  # footprint points as a PackedVector2Array
 	return pts if pts is PackedVector2Array else PackedVector2Array(pts.map(_v2))
 
 var _falls_inv = null  # falls.affine_inverse(), cached (called per footprint point and per scatter candidate)
+var _falls_sidewalk_clip := PackedVector2Array()  # authored core's closed XZ footprint, for imported sidewalk tails
+
+# The City sidewalk that joins Falls Park Trail tapers from its 16 cm street
+# kerb to the authored path's 5.5 cm lift over the last 1.5 m outside the core.
+# All other sidewalk vertices keep the ordinary lift.
+func _falls_sidewalk_lift(p: Vector2) -> float:
+	if falls == null or p.distance_squared_to(FALLS_SIDEWALK_JOIN) > 16.0:
+		return Y.sidewalk
+	var along: float = (p-FALLS_SIDEWALK_JOIN).dot((FALLS_SIDEWALK_OUT-FALLS_SIDEWALK_JOIN).normalized())
+	if along < -1.8 or along > 1.5:
+		return Y.sidewalk
+	var closest := FALLS_SIDEWALK_JOIN + (FALLS_SIDEWALK_OUT-FALLS_SIDEWALK_JOIN).normalized()*maxf(along,0.0)
+	if p.distance_squared_to(closest) > 1.8*1.8:
+		return Y.sidewalk
+	return lerpf(FALLS_WALK_LIFT,Y.sidewalk,clampf(along/1.5,0.0,1.0))
 func _in_falls(p: Vector2) -> bool:
 	if falls == null:
 		return false
@@ -2326,6 +3734,14 @@ func _in_falls(p: Vector2) -> bool:
 		return false
 	var l: Vector3 = _falls_inv * Vector3(p.x, 0, p.y)
 	return absf(l.x) <= FALLS_HALF.x and absf(l.z) <= FALLS_HALF.y
+
+func _falls_upstream_bank(p: Vector2) -> bool:
+	if falls == null:
+		return false
+	if _falls_inv == null:
+		_falls_inv = falls.affine_inverse()
+	var l: Vector3 = _falls_inv * Vector3(p.x, 0, p.y)
+	return l.z >= FALLS_HALF.y and l.z <= FALLS_HALF.y + 20.0 and absf(l.x + 13.0) < 18.0
 
 # --- spatial hash for scatter rejection ---------------------------------------------
 
@@ -2534,6 +3950,12 @@ func _ground(id: String, p: Vector2):
 		nature.get_or_add(id, []).append(_yaw(p, rng.randf_range(0.8, 1.25)))
 		nature._ground = nature.get("_ground", 0) + 1
 
+# Use the hand-simplified near tree on the Low/mobile profile where one was authored.
+# A few external species intentionally keep their source mesh until a matching low asset exists.
+func _tree_near_mesh(id: String) -> String:
+	var low := FOLIAGE % (id + "_low")
+	return low if fx_quality == "Low" and _has(low) else FOLIAGE % id
+
 # Calls f(point, normal) every `step` m along each line (carrying the remainder across vertices).
 func _along(lines: Array, step: float, f: Callable):
 	for line in lines:
@@ -2559,9 +3981,13 @@ func _along(lines: Array, step: float, f: Callable):
 func _scatter(parks: Array, w: Dictionary):
 	if not ResourceLoader.exists(FOLIAGE % "willow_oak_mature"):
 		return
+	var scatter_at := Time.get_ticks_usec()
+	stats.scatter_stages_ms = {}
 	rng.seed = 7
 	var d := density
 	_inventory_trees()
+	stats.scatter_stages_ms["inventory_trees"] = (Time.get_ticks_usec() - scatter_at) / 1000.0
+	scatter_at = Time.get_ticks_usec()
 	for g in gardens:  # Falls Park planting beds: one crepe myrtle or magnolia each, never swapped for pine/maple
 		var sp := "crepe_myrtle" if gardens.find(g) % 2 == 0 else "southern_magnolia"
 		var age := _age()
@@ -2592,6 +4018,8 @@ func _scatter(parks: Array, w: Dictionary):
 					else:
 						_ground(GROUND[rng.randi() % GROUND.size()], p)
 				want -= 1
+	stats.scatter_stages_ms["park_planting"] = (Time.get_ticks_usec() - scatter_at) / 1000.0
+	scatter_at = Time.get_ticks_usec()
 	var dt: Vector2 = Vector2(landmarks_xz.get("main_street", Vector2.ZERO))
 	var tr: Vector2 = Vector2(landmarks_xz.get("travelers_rest_main_st", Vector2(1e9, 1e9)))
 	for rd in w.roads:
@@ -2611,6 +4039,8 @@ func _scatter(parks: Array, w: Dictionary):
 				if rng.randf() < 0.3 * d:
 					var p := xf * Vector3(rng.randf_range(5, 7) * (1 if rng.randf() < 0.5 else -1), 0, 5)
 					_tree(Vector2(p.x, p.z), "dogwood" if rng.randf() < 0.4 and _has(FOLIAGE % "dogwood_mature") else "southern_magnolia")
+	stats.scatter_stages_ms["street_and_house_trees"] = (Time.get_ticks_usec() - scatter_at) / 1000.0
+	scatter_at = Time.get_ticks_usec()
 	_along(w.trail, 12.0 / d, func(p, n):
 		for side in [-1, 1]:
 			if rng.randf() >= 0.3 and p.length() > 1200.0:
@@ -2627,10 +4057,18 @@ func _scatter(parks: Array, w: Dictionary):
 	_along(w.river, 6.0 / d, func(p, n):
 		for side in [-1, 1]:
 			_ground(BANK[rng.randi() % 2], p + n * rng.randf_range(8.0, 10.0) * side))
+	stats.scatter_stages_ms["trail_and_river"] = (Time.get_ticks_usec() - scatter_at) / 1000.0
+	scatter_at = Time.get_ticks_usec()
 	_neighborhood_dressing(w)
+	stats.scatter_stages_ms["neighborhood_dressing"] = (Time.get_ticks_usec() - scatter_at) / 1000.0
+	scatter_at = Time.get_ticks_usec()
 	_pocket_parks()
 	_leaf_litter(w)
+	stats.scatter_stages_ms["pockets_and_leaf_litter"] = (Time.get_ticks_usec() - scatter_at) / 1000.0
+	scatter_at = Time.get_ticks_usec()
 	_forest(w)
+	stats.scatter_stages_ms["forest"] = (Time.get_ticks_usec() - scatter_at) / 1000.0
+	scatter_at = Time.get_ticks_usec()
 	for e in _berm_grass:
 		nature.get_or_add(e[0], []).append(e[1])
 	_berm_grass.clear()
@@ -2651,7 +4089,8 @@ func _scatter(parks: Array, w: Dictionary):
 		else:
 			var young: String = id.trim_suffix(age) + "young"
 			var lod1: String = FOLIAGE % (id + "_lod1")
-			_multimesh("nature_" + id, FOLIAGE % id, nature[id], "trees", [0.0, t.full, 0.0])
+			var near_path: String = _tree_near_mesh(id)
+			_multimesh("nature_" + id, near_path, nature[id], "trees", [0.0, t.full, 0.0])
 			if _has(lod1):  # LOD1 mid tier + LOD0's shadow twin: merged per species below (draw calls)
 				pass
 			elif age != "young":  # fallback: the young mesh scaled up to this variant's height
@@ -2684,6 +4123,7 @@ func _scatter(parks: Array, w: Dictionary):
 			_height_c(FOLIAGE % id)  # the per-species LOD1 scale (_lod1_by_species) at stream time: no glb load then
 	for m in foliage_mats.values():  # the impostors (every species, loaded above): half size on Low / mobile
 		_mob_mat(m, MOB_SMALL)
+	stats.scatter_stages_ms["multimesh_and_materials"] = (Time.get_ticks_usec() - scatter_at) / 1000.0
 
 # Draw calls (perf round): one card MultiMesh per species and cell instead of one per species x age. Every age draws
 # the species' medium impostor (else mature / young), each instance scaled by its own impostor's height over the card's,
@@ -2948,14 +4388,15 @@ func _forest_emit(k: Vector2i) -> Array:
 		var ts: Array = ids[id]
 		var groups := {}
 		for i in ts.size():
-			groups.get_or_add(_tkey(Vector2(ts[i].origin.x, ts[i].origin.z), CELLS.trees), PackedInt32Array()).append(i)
+			groups.get_or_add(_tkey(Vector2(ts[i].origin.x, ts[i].origin.z), TREE_NEAR_CELL), PackedInt32Array()).append(i)
 		var lod1: String = FOLIAGE % (id + "_lod1")
-		var specs := [["nature_f_" + id, FOLIAGE % id, "trees", [0.0, ft.full, 0.0], null, null, [], "", ts]]
+		var near_path: String = _tree_near_mesh(id)
+		var specs := [["nature_f_" + id, near_path, "trees", [0.0, ft.full, 0.0], null, null, [], "", ts, TREE_NEAR_CELL]]
 		if not _has(lod1):
-			specs.append(["nature_f_" + id + "_mid", FOLIAGE % id, "trees", [ft.full, ft.young, 0.0], null, null, [], "", ts])
+			specs.append(["nature_f_" + id + "_mid", FOLIAGE % id, "trees", [ft.full, ft.young, 0.0], null, null, [], "", ts, TREE_NEAR_CELL])
 		for cell: Vector2i in groups:
 			for sp in specs:
-				out.append(_mm_build.bind(sp, cell, groups[cell]))
+				_detail_emit(k, sp, _mm_build.bind(sp, cell, groups[cell]), out)
 	var l1 := {}
 	for id in ids:
 		if _has(FOLIAGE % (id + "_lod1")):
@@ -2965,22 +4406,22 @@ func _forest_emit(k: Vector2i) -> Array:
 		var lts: Array = ls[sp][1]
 		var lg := {}
 		for i in lts.size():
-			lg.get_or_add(_tkey(Vector2(lts[i].origin.x, lts[i].origin.z), CELLS.trees), PackedInt32Array()).append(i)
-		for spec in [["nature_f_" + sp + "_mid", ls[sp][0], "trees", [ft.full, ft.young, 0.0], null, null, [], "", lts],
-				["nature_f_" + sp + "_shadow", ls[sp][0], "trees", [0.0, ft.full, 0.0], null, null, [], "", lts]]:
+			lg.get_or_add(_tkey(Vector2(lts[i].origin.x, lts[i].origin.z), TREE_NEAR_CELL), PackedInt32Array()).append(i)
+		for spec in [["nature_f_" + sp + "_mid", ls[sp][0], "trees", [ft.full, ft.young, 0.0], null, null, [], "", lts, TREE_NEAR_CELL],
+				["nature_f_" + sp + "_shadow", ls[sp][0], "trees", [0.0, ft.full, 0.0], null, null, [], "", lts, TREE_NEAR_CELL]]:
 			for cell: Vector2i in lg:
-				out.append(_mm_build.bind(spec, cell, lg[cell]))
+				_detail_emit(k, spec, _mm_build.bind(spec, cell, lg[cell]), out)
 	var cs := _cards_by_species(ids)  # impostor cards: one MultiMesh per species and cell
 	for sp in cs:
 		var cid: String = cs[sp][0]
 		var cts: Array = cs[sp][1]
 		var imp := _impostor_once(cid)
-		var spec := ["nature_f_" + sp + "_card", FOLIAGE % cid, "trees", [ft.young, ft.fade, ft.margin], imp[0] if imp else _card(cid), imp[1] if imp else null, [], "", cts]
+		var spec := ["nature_f_" + sp + "_card", FOLIAGE % cid, "trees", [ft.young, ft.fade, ft.margin], imp[0] if imp else _card(cid), imp[1] if imp else null, [], "", cts, CELLS.trees]
 		var cg := {}
 		for i in cts.size():
 			cg.get_or_add(_tkey(Vector2(cts[i].origin.x, cts[i].origin.z), CELLS.trees), PackedInt32Array()).append(i)
 		for cell: Vector2i in cg:
-			out.append(_mm_build.bind(spec, cell, cg[cell]))
+			_detail_emit(k, spec, _mm_build.bind(spec, cell, cg[cell]), out)
 	return out
 
 # Codex impostor: a unit quad (the shader billboards and sizes it from the JSON framing) + its material.
@@ -3203,6 +4644,8 @@ func _furniture(w: Dictionary):
 		if id.ends_with("edge_light"):  # their `light` points join the pool
 			for t: Transform3D in props[id]:
 				_pool_mark(t * Vector3(0, 0.56, 0))
+	for k: Vector2i in _main_signal_specs:
+		_defer(k, _main_signal_emit.bind(k))
 
 # The Duke Energy lamp points (tools/bwg), deduped, off the carriageways and the trail, facing the nearest road; else v1's
 # every 20 m both sides of Main St downtown (called at the end of the cached span: ~1.3 s of the build, pure data).
@@ -3579,14 +5022,18 @@ func set_market(open: bool):
 func _multimesh(n: String, path: String, ts: Array, cat: String, vis := [], card: Mesh = null, card_mat: Material = null, customs := [], pick := ""):
 	if server or ts.is_empty():
 		return
+	# Godot evaluates GeometryInstance3D visibility ranges at the MultiMesh AABB centre, not per tree.
+	# Species/age batches can be very uneven inside a 128 m foliage cell, making nearby crowns jump tiers.
+	# Keep near foliage batches to 64 m cells; the distant cards remain on the coarser batches for draw-call cost.
+	var cell_size: float = TREE_NEAR_CELL if cat == "trees" and not vis.is_empty() and float(vis[1]) <= tier.young else CELLS[cat]
 	var si := _specs.size()
-	_specs.append([n, path, cat, vis, card, card_mat, customs, pick, ts])
+	_specs.append([n, path, cat, vis, card, card_mat, customs, pick, ts, cell_size])
 	var groups := {}  # cell -> indices into ts
 	for i in ts.size():
 		var t: Transform3D = ts[i]
-		groups.get_or_add(_tkey(Vector2(t.origin.x, t.origin.z), CELLS[cat]), PackedInt32Array()).append(i)
+		groups.get_or_add(_tkey(Vector2(t.origin.x, t.origin.z), cell_size), PackedInt32Array()).append(i)
 	for k: Vector2i in groups:
-		var tk := _tkey((Vector2(k) + Vector2.ONE * 0.5) * CELLS[cat])
+		var tk := _tkey((Vector2(k) + Vector2.ONE * 0.5) * cell_size)
 		if not _mms.has(tk):
 			_mms[tk] = []
 			_defer(tk, _mms_emit.bind(tk))
@@ -3632,12 +5079,102 @@ func set_quality(q: String):  # env.apply: the tier changed in Settings (or the 
 				g.cast_shadow = _cast_mode(nm, cat)
 				g.layers = _tree_layers(nm)
 
+func _detail_mm_spec(spec: Array) -> bool:
+	var n: String = spec[0]
+	if n.begins_with("kitlod1_") or n.begins_with("propslod1_") or n.ends_with("_mid") or n.ends_with("_card") or n.ends_with("_shadow"):
+		return false
+	if n.begins_with("nature_") or n.begins_with("props_") or n.begins_with("sfsign_") or n.begins_with("sfbusiness_") or n.begins_with("sfawning_") or n.begins_with("door"):
+		return true
+	if n.begins_with("storefront_") and spec[1].contains("/v2/"):
+		return true
+	return false
+
+func _detail_mm_near(k: Vector2i, live := false) -> bool:
+	if detail_bubble_radius <= 0.0:
+		return false
+	return _tile_dist(k, [detail_bubble_center]) < detail_bubble_radius + (100.0 if live else 50.0)
+
+func _detail_emit(tk: Vector2i, spec: Array, emitter: Callable, out: Array):
+	if detail_bubble_active and _detail_mm_spec(spec):
+		_detail_mm_calls.get_or_add(tk, []).append(emitter)
+		if _detail_mm_near(tk):
+			out.append(emitter)
+			_detail_mm_live[tk] = true
+	else:
+		out.append(emitter)
+
 func _mms_emit(tk: Vector2i) -> Array:  # the tile's MultiMesh cells: [spec, cell, instance indices, ...], one item each
 	var e: Array = _mms[tk]
 	var out := []
 	for i in range(0, e.size(), 3):
-		out.append(_mm_build.bind(_specs[e[i]], e[i + 1], e[i + 2]))
+		var spec: Array = _specs[e[i]]
+		_detail_emit(tk, spec, _mm_build.bind(spec, e[i + 1], e[i + 2]), out)
 	return out
+
+const DETAIL_MM_MS := 3.0
+var _detail_mm_prog := {}  # tile -> [emitters, index of the next one] while its fine visuals are being built over frames
+func _detail_mm_update(sync := false):
+	if not detail_bubble_active:
+		return
+	var added := false
+	for k: Vector2i in _detail_mm_calls:
+		if not _built.has(k) or not tiles.has(k):
+			continue
+		if not _cur.is_empty() and _cur.k == k:
+			continue
+		var part := _detail_mm_prog.has(k)  # half emitted: counts as live (its children go if it is no longer wanted)
+		var live := _detail_mm_live.has(k) or part
+		var want := _detail_mm_near(k, live)
+		if want == live and not (want and part):
+			continue
+		if want:
+			if added and not sync:
+				continue
+			var calls: Array = _detail_mm_prog[k][0] if part else _detail_mm_calls[k].duplicate()  # a working copy: items may add items
+			var i: int = _detail_mm_prog[k][1] if part else 0
+			var t0 := Time.get_ticks_usec()
+			_in_pump = not sync  # like a pump item: a cell may hand itself back to wait for its glb or its buffer worker
+			_in_detail = not sync
+			while i < calls.size():  # a tile's cells over several frames: DETAIL_MM_MS a frame
+				var res = calls[i].call()
+				i += 1
+				if res is Array and not res.is_empty():
+					var rest := calls.slice(i)
+					calls.resize(i)
+					calls.append_array(res)
+					calls.append_array(rest)
+				if _cm_wait:
+					_cm_wait = false
+					break
+				if not sync and Time.get_ticks_usec() - t0 > DETAIL_MM_MS * 1000.0:
+					break
+			_in_pump = false
+			_in_detail = false
+			if i < calls.size():
+				_detail_mm_prog[k] = [calls, i]
+			else:
+				_detail_mm_prog.erase(k)
+				_detail_mm_live[k] = true
+			added = true
+		else:
+			_detail_mm_prog.erase(k)
+			_cm_drop_detail(k)
+			for child: Node in tiles[k].get_children():
+				if child.is_in_group("detail_bubble_visual"):
+					for kind in ["src", "em"]:
+						var key: String = child.get_meta(kind, "")
+						if key == "" or not _mm_use.has(key):
+							continue
+						_mm_use[key] -= 1
+						if _mm_use[key] <= 0:
+							_mm_use.erase(key)
+							if kind == "src":
+								_mm_src.erase(key)
+							elif _em_mats.has(key):
+								_emissive.erase(_em_mats[key])
+								_em_mats.erase(key)
+					child.free()
+			_detail_mm_live.erase(k)
 
 # The glb's visual mesh (most faces, never `trunk`; or the `pick` node; or the card), its transform and, for v2
 # foliage, the wind material. Cached: MultiMeshes of every tile share one mesh + material per asset.
@@ -3674,37 +5211,68 @@ static func _nfaces(mesh: Mesh) -> int:
 		n += ix if ix > 0 else int(mesh.surface_get_array_len(i))
 	return n
 
+# A MultiMesh source glb loads on a worker (threaded ResourceLoader request, its textures included) instead of inside the
+# pump: _mm_prefetch asks for a tile's glbs as the tile starts, _mm_ready is true once the glb is cached (or cannot be
+# waited for: a synchronous build, a path the loader does not know).
+var _mm_pf := {}  # path -> true once requested
+var _in_pump := false  # _pump is running an item: only then may a MultiMesh cell hand itself back to wait for its glb
+func _mm_prefetch(k: Vector2i):
+	var e = _mms.get(k)
+	if e == null or _cm_sync:
+		return
+	for i in range(0, e.size(), 3):
+		var path: String = _specs[e[i]][1]
+		if path != "" and not _mm_pf.has(path) and not ResourceLoader.has_cached(path) and ResourceLoader.exists(path):
+			_mm_pf[path] = true
+			ResourceLoader.load_threaded_request(path, "", false)
+
+func _mm_ready(path: String) -> bool:
+	if _cm_sync or path == "" or ResourceLoader.has_cached(path):
+		return true
+	if not _mm_pf.has(path):
+		if not ResourceLoader.exists(path):
+			return true
+		_mm_pf[path] = true
+		ResourceLoader.load_threaded_request(path, "", false)
+	match ResourceLoader.load_threaded_get_status(path):
+		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
+		ResourceLoader.THREAD_LOAD_LOADED:
+			ResourceLoader.load_threaded_get(path)  # into the cache; the load() in _mm_source is a hit
+	return true
+
 func _mm_build(spec: Array, k: Vector2i, idx: PackedInt32Array):
-	var n: String = spec[0]
 	var path: String = spec[1]
-	var cat: String = spec[2]
-	var vis: Array = spec[3]
 	var card: Mesh = spec[4]
-	var card_mat: Material = spec[5]
 	var customs: Array = spec[6]
 	var ts: Array = spec[8]
-	var sm := _mm_source(path, spec[7], card)
-	var mmi := MultiMeshInstance3D.new()
 	var key := _mm_key(path, spec[7], card)
-	mmi.set_meta("src", key)
-	_mm_use[key] = _mm_use.get(key, 0) + 1
-	mmi.name = "%s_%d_%d" % [n, k.x, k.y]
-	mmi.multimesh = MultiMesh.new()
-	mmi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	mmi.multimesh.use_custom_data = not customs.is_empty()
-	mmi.multimesh.mesh = sm[0]
-	if sm[2]:
-		mmi.material_override = sm[2]
-	elif card_mat:
-		mmi.material_override = card_mat
-	mmi.multimesh.instance_count = idx.size()
-	# the whole instance buffer at once (perf round: set_instance_transform per instance was most of a tile's build):
-	# per instance the 3 x 4 transform rows, then the custom data (MultiMesh buffer layout)
+	if _in_pump and not _mm_src.has(key) and not _mm_ready(path):
+		_cm_wait = not _cm_sync
+		return [_mm_build.bind(spec, k, idx)]  # its glb loads on a worker: this cell runs again next frame
+	var sm := _mm_source(path, spec[7], card)
+	if _in_pump and idx.size() >= MM_ASYNC_MIN:  # a big cell: its instance buffer is filled on a worker
+		_cm_seq += 1
+		var out := []
+		var tk := _tkey((Vector2(k) + Vector2.ONE * 0.5) * float(spec[9]))
+		var task := WorkerThreadPool.add_task(_mm_fill.bind(ts, idx, sm[1], customs, out), false, "multimesh buffer")
+		_cm_jobs[_cm_seq] = {"kind": "mm", "k": tk, "task": task, "out": out, "detail": _in_detail}
+		_cm_wait = not _cm_sync
+		return [_mm_item.bind(_cm_seq, spec, k, idx, sm, key)]
+	var res := _mm_fill(ts, idx, sm[1], customs, [])
+	_mm_make(spec, k, idx, sm, key, res[0], res[1])
+
+const MM_ASYNC_MIN := 300  # instances: a cell this big has its buffer filled by a worker (_mm_fill)
+var _in_detail := false  # _detail_mm_update is running emitters (they may hand themselves back like pump items)
+
+# The instance buffer of a MultiMesh cell: per instance the 3 x 4 transform rows, then the custom data (MultiMesh buffer
+# layout), and the sum of the origins. Pure: a worker runs it. out (worker use): gets [buffer, origin sum].
+func _mm_fill(ts: Array, idx: PackedInt32Array, mt: Transform3D, customs: Array, out: Array) -> Array:
+	# the whole instance buffer at once (perf round: set_instance_transform per instance was most of a tile's build)
 	var stride := 12 + (4 if customs else 0)
 	var buf := PackedFloat32Array()
 	buf.resize(idx.size() * stride)
 	var c := Vector3.ZERO
-	var mt: Transform3D = sm[1]
 	var o := 0
 	for i in idx.size():
 		var t: Transform3D = ts[idx[i]]
@@ -3718,6 +5286,44 @@ func _mm_build(spec: Array, k: Vector2i, idx: PackedInt32Array):
 			buf[o + 12] = cd.r; buf[o + 13] = cd.g; buf[o + 14] = cd.b; buf[o + 15] = cd.a
 		o += stride
 		c += t.origin
+	var res := [buf, c]
+	out.append_array(res)
+	return res
+
+func _mm_item(id: int, spec: Array, k: Vector2i, idx: PackedInt32Array, sm: Array, key: String):
+	var j: Dictionary = _cm_jobs.get(id, {})
+	if j.is_empty():
+		return null
+	if not _cm_sync and not WorkerThreadPool.is_task_completed(j.task):
+		_cm_wait = true
+		return [_mm_item.bind(id, spec, k, idx, sm, key)]
+	WorkerThreadPool.wait_for_task_completion(j.task)
+	_cm_jobs.erase(id)
+	_mm_make(spec, k, idx, sm, key, j.out[0], j.out[1])
+	return null
+
+func _mm_make(spec: Array, k: Vector2i, idx: PackedInt32Array, sm: Array, key: String, buf: PackedFloat32Array, c: Vector3):
+	var n: String = spec[0]
+	var path: String = spec[1]
+	var cat: String = spec[2]
+	var vis: Array = spec[3]
+	var card: Mesh = spec[4]
+	var card_mat: Material = spec[5]
+	var customs: Array = spec[6]
+	var cell_size: float = spec[9]
+	var mmi := MultiMeshInstance3D.new()
+	mmi.set_meta("src", key)
+	_mm_use[key] = _mm_use.get(key, 0) + 1
+	mmi.name = "%s_%d_%d" % [n, k.x, k.y]
+	mmi.multimesh = MultiMesh.new()
+	mmi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	mmi.multimesh.use_custom_data = not customs.is_empty()
+	mmi.multimesh.mesh = sm[0]
+	if sm[2]:
+		mmi.material_override = sm[2]
+	elif card_mat:
+		mmi.material_override = card_mat
+	mmi.multimesh.instance_count = idx.size()
 	mmi.multimesh.buffer = buf
 	var lo := 0.6 if density < 1.0 and cat in ["buildings", "houses", "mills", "props"] else 1.0  # Low / mobile: shorter
 	mmi.visibility_range_end = RANGE[cat] * lo
@@ -3725,16 +5331,25 @@ func _mm_build(spec: Array, k: Vector2i, idx: PackedInt32Array):
 		mmi.visibility_range_begin = vis[0] * lo
 		mmi.visibility_range_end = vis[1] * lo
 		mmi.visibility_range_end_margin = vis[2]
-		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF if vis[2] > 0 else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		# Self fade is Forward+ only; on Mobile/Compatibility Godot disables hysteresis for that mode,
+		# so impostor cards can hard-pop at the threshold. Keep the margin as hysteresis there.
+		var fade_supported := RenderingServer.get_current_rendering_method() == "forward_plus"
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF if vis[2] > 0 and fade_supported else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	mmi.cast_shadow = _cast_mode(n, cat)
+	# Far prop LODs and single-tier props do not cast long-distance shadow passes.
+	# The near prop mesh keeps its existing shadow inside its 40 m draw range.
+	if n.begins_with("propslod1_") or (n.begins_with("props_") and (vis.is_empty() or float(vis[1]) > 40.0)):
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.layers = _tree_layers(n)
 	mmi.set_meta("path", path)  # checks: LOD triangle counts per mesh
 	mmi.set_meta("center", c / idx.size())  # for checks: headless MultiMesh AABBs/transforms read back empty
+	if detail_bubble_active and _detail_mm_spec(spec):
+		mmi.add_to_group("detail_bubble_visual")
 	if n.begins_with("nature_") and n.ends_with("_card"):
 		mmi.set_meta("card", true)
 	for rule in _em_rules:
 		_emissive_on(mmi, rule[0], rule[1])
-	_tile(_tkey((Vector2(k) + Vector2.ONE * 0.5) * CELLS[cat])).add_child(mmi)
+	_tile(_tkey((Vector2(k) + Vector2.ONE * 0.5) * cell_size)).add_child(mmi)
 
 # Codex v2 foliage: the wind shader reads COLOR.r as sway weight and takes color from the glb's maps,
 # so the importer's vertex_color_use_as_albedo (set because COLOR_0 exists) can't tint trunks black.
@@ -3845,6 +5460,15 @@ func _lamp_heads(k: Vector2i, hs: Array, sphere: Mesh):
 	_tile(_tkey((Vector2(k) + Vector2.ONE * 0.5) * 128.0)).add_child(mmi)
 
 # Called every frame by main with env.night (0 day .. 1 night) and the camera position.
+func _apply_emissive_level(nt: float) -> void:
+	_night_level = nt
+	if _night_emissive_last >= 0.0 and absf(nt - _night_emissive_last) < NIGHT_EMISSIVE_STEP:
+		return
+	_night_emissive_last = nt
+	night_emissive_update_count += 1
+	for m: BaseMaterial3D in _emissive:
+		m.emission_energy_multiplier = float(m.get_meta("base_e", 2.0)) * nt
+
 func apply_night(nt: float, cam: Vector3):
 	if server:
 		return
@@ -3861,8 +5485,7 @@ func apply_night(nt: float, cam: Vector3):
 				g.material_overlay = _win_mat if on else null
 	if _head_mat:
 		_head_mat.albedo_color = LAMP_COLOR * (1.0 + 3.0 * nt)
-	for m: BaseMaterial3D in _emissive:  # imported strength (glTF KHR_materials_emissive_strength) x night
-		m.emission_energy_multiplier = float(m.get_meta("base_e", 2.0)) * nt
+	_apply_emissive_level(nt)  # avoid rewriting every emissive material on every render frame
 	_lamp_t -= get_process_delta_time()
 	if _lamp_t > 0.0 and on == (lit_lamps > 0):
 		return
@@ -3980,7 +5603,7 @@ func _season_mmi(mmi: MultiMeshInstance3D, s: String):
 func _season_key(key: String, s: String):
 	_seasoned[key] = s
 	var table: Dictionary = SEASON_TINT[s]
-	var id: String = key.trim_prefix("impostor:").get_file().get_basename().trim_suffix("_lod1")
+	var id: String = key.trim_prefix("impostor:").get_file().get_basename().trim_suffix("_lod1").trim_suffix("_low")
 	var seasonal_file := false
 	for ss in ["spring", "summer", "fall", "winter"]:
 		if id.ends_with("_" + ss):
@@ -4133,11 +5756,13 @@ func _mat(c: Color, vcol := false) -> StandardMaterial3D:
 # UV2 = (marking code, ribbon width m): road.gdshader / trail.gdshader.
 # width, shift and code may be one value for every line or an Array with one per line; shifted ribbons (sidewalks
 # along Main St, shoulders, river banks) are built on the mitred offset polyline.
-func _ribbons(kind: String, lines: Array, width, up: float, c: Color, skip_falls := false, shift = 0.0, code = 1.0):
+func _ribbons(kind: String, lines: Array, width, up: float, c: Color, skip_falls := false, shift = 0.0, code = 1.0, bridge_ramp = 25.0):
 	var pi := _passes.size()
 	var pl := []
 	var ws := PackedFloat32Array()
 	var cs := PackedFloat32Array()
+	var ramps := PackedFloat32Array()
+	var outlines := []  # segment carriageway polygons, reused verbatim by the visual emitter
 	for li in lines.size():
 		var pts := _clean(lines[li])
 		var s: float = shift[li] if shift is Array else float(shift)
@@ -4146,18 +5771,38 @@ func _ribbons(kind: String, lines: Array, width, up: float, c: Color, skip_falls
 		pl.append(pts)
 		ws.append(width[li] if width is Array else float(width))
 		cs.append(code[li] if code is Array else float(code))
-	_passes.append([kind, pl, ws, up, c, cs])
+		ramps.append(float(bridge_ramp[li]) if bridge_ramp is Array else float(bridge_ramp))
+		outlines.append([])
+	_passes.append([kind, pl, ws, up, c, cs, outlines, ramps])
+	var carriageway := kind == "main_st" or kind == "crosswalk" or kind == "crosswalk_brick" or kind.begins_with("roads_")
 	var per := {}  # tile -> [line, segment, line, segment, ...] of the segments whose midpoint is in it
 	for li in pl.size():
 		var line: PackedVector2Array = pl[li]
+		var line_outlines := []
+		line_outlines.resize(maxi(0,line.size()-1))
+		outlines[li] = line_outlines
 		for i in line.size() - 1:
 			var a := line[i]
 			var b := line[i + 1]
+			if kind in ["river", "riverbank"] and _falls_upstream_bank((a + b) / 2.0):
+				continue  # the authored Falls approach replaces these draped ribbons
 			if skip_falls and _in_falls((a + b) / 2) and (kind in ["river", "riverbank"] or (is_nan(deck_top((a + b) / 2)) and not _street_over_falls((a + b) / 2))):
 				continue  # (streets on the city's S Main St bridge deck are drawn)
 			if kind in ["river", "riverbank"] and _at_crossing(a, b, 0.0 if kind == "river" else 9.0):
 				river_gaps += 1
 				continue  # a street crosses here on its level fill: the water passes under it, not over the road
+			if carriageway:
+				var hw: float = ws[li] * 0.5
+				var ja := _join(line,i,hw)
+				var jb := _join(line,i+1,hw)
+				var road_poly := PackedVector2Array([ja[2],jb[0],jb[1],ja[3]])
+				line_outlines[i] = road_poly
+				_walk_register_road_poly(road_poly)
+				var n := 12 if hw > 2.0 else 8
+				if ja[4] and (i > 0 or kind not in NOCAP):
+					_walk_register_road_poly(_walk_round_poly(a,hw,n))
+				if i + 2 == line.size() and kind not in NOCAP:
+					_walk_register_road_poly(_walk_round_poly(b,hw,n))
 			var k := _tkey((a + b) / 2)
 			if not per.has(k):
 				per[k] = []
@@ -4165,6 +5810,12 @@ func _ribbons(kind: String, lines: Array, width, up: float, c: Color, skip_falls
 			per[k].append(i)
 	for k in per:  # packed (memory: a Variant per int before), bound once complete
 		_defer(k, _ribbon_emit.bind(pi, PackedInt32Array(per[k])))
+
+func _walk_round_poly(p: Vector2, radius: float, count: int) -> PackedVector2Array:
+	var poly := PackedVector2Array()
+	for k in count:
+		poly.append(p + Vector2.from_angle(TAU * k / count) * radius)
+	return poly
 
 # World-content round (the title vista: a Greenlink bus in the river under the Liberty Bridge): the carve keeps every
 # street crossing's ground (tools/osm river_carve), so the river ribbon is left out where a street crosses it (the street's
@@ -4235,19 +5886,223 @@ func _join(line: PackedVector2Array, i: int, hw: float) -> Array:
 	return [p + r0 * hw, p - r0 * hw, p + r1 * hw, p - r1 * hw, true]
 
 # One ribbon vertex: UV (metres along, 0..1 across), UV2 (marking code, width).
+func _weld_walk_vertex(st: SurfaceTool, vertex: Vector3) -> Vector3:
+	var cells: Dictionary = _walk_weld.get_or_add(st.get_instance_id(),{})
+	var cell := Vector2i(floori(vertex.x*1000.0),floori(vertex.z*1000.0))
+	for dx in range(-1,2):
+		for dz in range(-1,2):
+			for prior: Vector3 in cells.get(cell+Vector2i(dx,dz),[]):
+				if vertex.distance_squared_to(prior) <= 0.000001:
+					return prior
+	cells.get_or_add(cell,[]).append(vertex)
+	return vertex
+
 func _rv(st: SurfaceTool, q: Vector2, u: float, v: float, code: float, wd: float, up: float, under: bool):
 	st.set_uv(Vector2(u, v))
 	st.set_uv2(Vector2(code, wd))
-	st.add_vertex(_at(q, up, under))
+	var vertex_up := _falls_sidewalk_lift(q) if not under and absf(up-Y.sidewalk) < 0.0001 else up
+	var vertex := _at(q, vertex_up, under)
+	if not under and _bridge_ribbon_active:
+		# OSM marks only the deck way; taper its first/last 25 m to the
+		# terrain at shared endpoints so adjacent at-grade road joins.
+		var ramp := minf(u, _bridge_ribbon_length - u)
+		vertex.y += 4.5 * clampf(ramp / _bridge_ribbon_ramp, 0.0, 1.0)
+	if not under and up >= Y.sidewalk-0.005 and up <= Y.main_walk+0.01:
+		vertex = _weld_walk_vertex(st,vertex)
+	if under and absf(up-Y.trail) < 0.0001:
+		vertex.y = _bridge8_trail_vertex_y(q,vertex.y)
+	st.add_vertex(vertex)
 
-# A triangle turned to face up (+Y: cross of its xz edges > 0 in Godot's winding); degenerate ones are dropped.
+func _bridge8_trail_vertex_y(q: Vector2, ordinary_y: float) -> float:
+	if trail_bridges.size() <= 8:
+		return ordinary_y
+	var b: Array = trail_bridges[8]
+	if q.distance_squared_to(b[4]) > 40.0*40.0:
+		return ordinary_y
+	var ax := Vector2(b[0].basis.x.x,b[0].basis.x.z)
+	var az := Vector2(b[0].basis.z.x,b[0].basis.z.z)
+	var delta := q-Vector2(b[0].origin.x,b[0].origin.z)
+	var local_x := delta.dot(ax)/ax.length_squared()
+	var local_z := delta.dot(az)/az.length_squared()
+	if absf(local_z) > 2.0:
+		return ordinary_y
+	var distance := absf(local_x)-float(b[1])*0.5
+	if distance >= 0.0 and distance <= 13.0:
+		return _bridge8_approach_top(b,signf(local_x),distance,local_z).y
+	if distance > 13.0 and distance <= 21.0:
+		var lift := lerpf(.025,Y.trail,(distance-13.0)/8.0)
+		return surface_y(q,true)+lift
+	return ordinary_y
+
+# A triangle turned to face up (+Y: cross of its xz edges > 0 in Godot's winding).
+# Polygon clipping can leave near-collinear, sub-millimetre strips at kerb/grid
+# joins. They have no useful visible area and are too narrow for a stable
+# matching ray contact, so omit them from both the street mesh and its derived
+# sidewalk collider.
 func _tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool) -> bool:
 	var cr: float = (b[0] - a[0]).cross(c[0] - a[0])
-	if absf(cr) < 1e-5:
+	if absf(cr) < 0.0002:
 		return false
+	var longest := maxf((b[0]-a[0]).length(),maxf((c[0]-b[0]).length(),(a[0]-c[0]).length()))
+	if longest > 0.0 and absf(cr)/longest < 0.001:
+		return false  # 1 mm-wide clipped residue cannot carry a stable top/collider contact
 	for v in ([a, b, c] if cr > 0.0 else [a, c, b]):
 		_rv(st, v[0], v[1], v[2], v[3], v[4], up, under)
 	return true
+
+# Terrain3D collides with two planar triangles per 4 m height cell. A draped
+# ribbon triangle crossing a cell edge or its diagonal can disagree with that
+# collider even when all three vertices match exactly. Clip only those crossing
+# triangles to the grid planes; UVs follow the original ribbon edges.
+func _ribbon_mix(a: Array, b: Array, t: float) -> Array:
+	return [a[0].lerp(b[0], t), lerpf(a[1], b[1], t), lerpf(a[2], b[2], t), a[3], a[4]]
+
+func _ribbon_clip(poly: Array, axis: int, line: float, positive: bool) -> Array:
+	var out := []
+	if poly.is_empty():
+		return out
+	var prev: Array = poly[-1]
+	var pd: float = (prev[0].x if axis == 0 else prev[0].y if axis == 1 else prev[0].x-prev[0].y) - line
+	for now in poly:
+		var nd: float = (now[0].x if axis == 0 else now[0].y if axis == 1 else now[0].x-now[0].y) - line
+		var pi: bool = pd >= -0.00001 if positive else pd <= 0.00001
+		var ni: bool = nd >= -0.00001 if positive else nd <= 0.00001
+		if pi != ni and absf(pd-nd) > 0.0000001:
+			out.append(_ribbon_mix(prev, now, clampf(pd/(pd-nd), 0.0, 1.0)))
+		if ni:
+			out.append(now)
+		prev = now
+		pd = nd
+	return out
+
+func _tri_terrain_grid(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool) -> void:
+	var p0: Vector2 = a[0]
+	var p1: Vector2 = b[0]
+	var p2: Vector2 = c[0]
+	var h0 := surface_y(p0,under)
+	var h1 := surface_y(p1,under)
+	var h2 := surface_y(p2,under)
+	var error := absf(surface_y((p0+p1)*.5,under)-(h0+h1)*.5)
+	error = maxf(error,absf(surface_y((p1+p2)*.5,under)-(h1+h2)*.5))
+	error = maxf(error,absf(surface_y((p2+p0)*.5,under)-(h2+h0)*.5))
+	error = maxf(error,absf(surface_y((p0+p1+p2)/3.0,under)-(h0+h1+h2)/3.0))
+	if error <= .018:
+		_tri(st,a,b,c,up,under)
+		return
+	var low := Vector2(minf(p0.x,minf(p1.x,p2.x)),minf(p0.y,minf(p1.y,p2.y)))
+	var high := Vector2(maxf(p0.x,maxf(p1.x,p2.x)),maxf(p0.y,maxf(p1.y,p2.y)))
+	var origin: Vector2 = terrain.origin
+	var cell: float = terrain.px
+	var polys := [[a,b,c]]
+	for axis in 2:
+		var base: float = origin.x if axis == 0 else origin.y
+		var first := floori(((low.x if axis == 0 else low.y)-base)/cell)+1
+		var last := ceili(((high.x if axis == 0 else high.y)-base)/cell)-1
+		for grid_i in range(first,last+1):
+			var line := base+float(grid_i)*cell
+			var next := []
+			for poly in polys:
+				var lo := _ribbon_clip(poly,axis,line,false)
+				var hi := _ribbon_clip(poly,axis,line,true)
+				if lo.size() >= 3: next.append(lo)
+				if hi.size() >= 3: next.append(hi)
+			polys = next
+	for poly in polys:
+		var centre := Vector2.ZERO
+		for v in poly:
+			centre += v[0]
+		centre /= float(poly.size())
+		var ci := floori((centre.x-origin.x)/cell)
+		var cj := floori((centre.y-origin.y)/cell)
+		var diagonal := origin.x-origin.y+float(ci-cj)*cell
+		for half in [_ribbon_clip(poly,2,diagonal,false),_ribbon_clip(poly,2,diagonal,true)]:
+			for i in range(1,half.size()-1):
+				_tri(st,half[0],half[i],half[i+1],up,under)
+
+func _walk_tri_at(a: Array, b: Array, c: Array, p: Vector2) -> Array:
+	var ab: Vector2 = b[0]-a[0]
+	var ac: Vector2 = c[0]-a[0]
+	var area := ab.cross(ac)
+	if absf(area) < 0.000001:
+		return a
+	var wb: float = (p-a[0]).cross(ac)/area
+	var wc: float = ab.cross(p-a[0])/area
+	var wa: float = 1.0-wb-wc
+	return [p,wa*a[1]+wb*b[1]+wc*c[1],wa*a[2]+wb*b[2]+wc*c[2],a[3],a[4]]
+
+func _walk_register_road_poly(poly: PackedVector2Array) -> void:
+	if poly.size() < 3:
+		return
+	var bounds := Rect2(poly[0],Vector2.ZERO)
+	for p in poly:
+		bounds = bounds.expand(p)
+	var id := _walk_road_polys.size()
+	_walk_road_polys.append([poly,bounds])
+	var lo := _gcell(bounds.position)
+	var hi := _gcell(bounds.end)
+	for x in range(lo.x,hi.x+1):
+		for y in range(lo.y,hi.y+1):
+			_walk_road_grid.get_or_add(Vector2i(x,y),[]).append(id)
+
+func _walk_clips_for(bounds: Rect2) -> Array:
+	var clips := []
+	var seen := {}
+	var lo := _gcell(bounds.position)
+	var hi := _gcell(bounds.end)
+	for x in range(lo.x,hi.x+1):
+		for y in range(lo.y,hi.y+1):
+			var cell := Vector2i(x,y)
+			for i: int in _walk_road_grid.get(cell,[]):
+				if seen.has(i): continue
+				seen[i] = true
+				var rec: Array = _walk_road_polys[i]
+				if rec[1].intersects(bounds): clips.append(rec[0])
+			for poly in _walk_junction_clips.get(cell,[]):
+				var id := "j%d" % hash(poly)
+				if seen.has(id): continue
+				seen[id] = true
+				clips.append(poly)
+	return clips
+
+# Subtract carriageway and junction polygons before either rendering a raised
+# walk triangle or extracting it into the welded kerb collider.
+func _walk_clip_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool) -> void:
+	var pa: Vector2 = a[0]
+	var pb: Vector2 = b[0]
+	var pc: Vector2 = c[0]
+	var low := Vector2(minf(pa.x,minf(pb.x,pc.x)),minf(pa.y,minf(pb.y,pc.y)))
+	var high := Vector2(maxf(pa.x,maxf(pb.x,pc.x)),maxf(pa.y,maxf(pb.y,pc.y)))
+	var pieces := [PackedVector2Array([pa,pb,pc])]
+	var bounds := Rect2(low,high-low)
+	var clips := _walk_clips_for(bounds)
+	# Falls Park supplies its own paved core. A City sidewalk whose segment
+	# midpoint is outside the core can still reach several metres into it.
+	# Subtract only the inside portion, preserving the exterior approach and
+	# leaving the authored Main Street bridge walks to their own deck rule.
+	# Round sidewalk end caps are emitted 4 mm below the strip.
+	if falls != null and up >= Y.sidewalk-0.0041 and up <= Y.sidewalk+0.0001 and \
+			((low+high)*0.5-Vector2(falls.origin.x,falls.origin.z)).length_squared() < 10000.0:
+		if _falls_sidewalk_clip.is_empty():
+			for corner in falls_corners(falls):
+				_falls_sidewalk_clip.append(Vector2(corner.x,corner.z))
+		var core_bounds := Rect2(_falls_sidewalk_clip[0],Vector2.ZERO)
+		for corner in _falls_sidewalk_clip:
+			core_bounds = core_bounds.expand(corner)
+		if core_bounds.intersects(bounds):
+			clips.append(_falls_sidewalk_clip)
+	for clip in clips:
+		var next := []
+		for piece in pieces:
+			if piece.size() < 3: continue
+			for rem in Geometry2D.clip_polygons(piece,clip):
+				if rem.size() >= 3: next.append(rem)
+		pieces = next
+		if pieces.is_empty(): return
+	for piece in pieces:
+		var idx := Geometry2D.triangulate_polygon(piece)
+		for i in range(0,idx.size()-2,3):
+			_tri_terrain_grid(st,_walk_tri_at(a,b,c,piece[idx[i]]),_walk_tri_at(a,b,c,piece[idx[i+1]]),
+				_walk_tri_at(a,b,c,piece[idx[i+2]]),up,under)
 
 # Kinds whose pieces on a carriageway are left out (sidewalks crossing a street, the trail shoulders at a road);
 # kinds that end square (no round cap at the line ends).
@@ -4257,7 +6112,7 @@ const NOCAP = ["crosswalk", "crosswalk_brick", "runway"]
 # One tile's pieces of a ribbon pass; u (metres along) summed from the start of each line as before.
 # Returns the rest as a follow-up item once ITEM_US is spent (the streaming pump's per-frame budget: a tile's street
 # ribbons took up to ~100 ms in one piece).
-const ITEM_US := 2500
+const ITEM_US := 1000
 func _ribbon_emit(pi: int, recs: PackedInt32Array) -> Array:
 	var t_start := Time.get_ticks_usec()
 	var kind: String = _passes[pi][0]
@@ -4266,14 +6121,24 @@ func _ribbon_emit(pi: int, recs: PackedInt32Array) -> Array:
 	var up: float = _passes[pi][3]
 	var c: Color = _passes[pi][4]
 	var cs: PackedFloat32Array = _passes[pi][5]
+	var outlines: Array = _passes[pi][6]
+	var ramps: PackedFloat32Array = _passes[pi][7]
 	var under := kind in ["trail", "shoulder"]  # through the Springer St tunnel, not over its embankment
+	var walkable := kind == "trail" or kind == "shoulder" or kind == "main_walk" or kind == "sidewalk" or kind == "plaza" or kind == "main_st" or kind == "crosswalk" or kind == "crosswalk_brick" or kind.begins_with("roads_")
 	var clip := under and not trail_bridges.is_empty()  # the truss deck carries the trail there
-	var cut := kind in CUT
+	var raised := kind in ["sidewalk","main_walk","plaza"]
+	var cut := kind in CUT and not raised  # raised strips are clipped as polygons, never dropped by midpoint tests
 	var caps := kind not in NOCAP
 	var j := 0
 	while j < recs.size():
 		var li: int = recs[j]
 		var line: PackedVector2Array = lines[li]
+		_bridge_ribbon_active = kind.begins_with("roads_") and cs[li] < -0.5
+		_bridge_ribbon_length = 0.0
+		_bridge_ribbon_ramp = ramps[li]
+		if _bridge_ribbon_active:
+			for path_i in line.size() - 1:
+				_bridge_ribbon_length += line[path_i].distance_to(line[path_i + 1])
 		var wd: float = ws[li]
 		var hw := wd * 0.5
 		var code: float = cs[li]
@@ -4290,8 +6155,16 @@ func _ribbon_emit(pi: int, recs: PackedInt32Array) -> Array:
 			var st := _st(kind, (a + b) / 2, c)
 			var ja := _join(line, i, hw)
 			var jb := _join(line, i + 1, hw)
+			var shared_outline: PackedVector2Array = outlines[li][i] if outlines[li].size() > i and outlines[li][i] is PackedVector2Array else PackedVector2Array()
 			# wide streets and the trail (its switchbacks on steep ground, the Paperclip): 4 m pieces, one terrain pixel
-			var n := ceili(L / (4.0 if wd > 7.0 or under else DRAPE))
+			var step: float = 4.0 if wd > 7.0 or under else DRAPE
+			var bridge8_near := false
+			if kind == "trail" and trail_bridges.size() > 8:
+				var bridge8: Vector2 = trail_bridges[8][4]
+				if bridge8.distance_squared_to(Geometry2D.get_closest_point_to_segment(bridge8,a,b)) < 45.0*45.0:
+					bridge8_near = true
+					step = .5  # resolve the physical bridge8 ramp and its visual taper
+			var n := ceili(L / step)
 			var pieces := []  # [t0, t1]
 			for k in n:
 				var t0 := float(k) / n
@@ -4308,17 +6181,46 @@ func _ribbon_emit(pi: int, recs: PackedInt32Array) -> Array:
 								pieces.append([s0, s1])
 				else:
 					pieces.append([t0, t1])
-			var nx := maxi(1, ceili(wd / 6.0))  # wide ribbons: a vertex row every <= 6 m across, so they follow the terrain's crown
+			# Cut sidewalk pieces were coalesced to save build time, but a long
+			# retained run can cross several terrain cells as one skinny quad.
+			# Bound its length before adaptive triangulation so the emitted
+			# surface follows the physical terrain between cut decisions.
+			if walkable:
+				var bounded := []
+				for pc in pieces:
+					var count := maxi(1, ceili(L * (pc[1] - pc[0]) / 4.0))
+					for section in count:
+						bounded.append([lerpf(pc[0], pc[1], float(section) / count), lerpf(pc[0], pc[1], float(section + 1) / count)])
+				pieces = bounded
+			if kind == "sidewalk" and a.distance_to(FALLS_SIDEWALK_IN) < 0.25 and b.distance_to(FALLS_SIDEWALK_OUT) < 0.25:
+				# Give the park-boundary join and the 1.5 m ramp their own strip
+				# cross-sections, so the final drape has the authored grade endpoints.
+				var dir := (b-a)/L
+				for cut_point in [FALLS_SIDEWALK_JOIN,FALLS_SIDEWALK_JOIN+dir*1.5]:
+					var cut_t := clampf((cut_point-a).dot(b-a)/(L*L),0.0,1.0)
+					var split_pieces := []
+					for pc in pieces:
+						if cut_t > pc[0]+0.00001 and cut_t < pc[1]-0.00001:
+							split_pieces.append([pc[0],cut_t])
+							split_pieces.append([cut_t,pc[1]])
+						else:
+							split_pieces.append(pc)
+					pieces = split_pieces
+			var nx := maxi(1, ceili(wd / (0.5 if bridge8_near else 6.0)))  # match the bridge8 ramp across its full width
 			for pc in pieces:
 				var mid := a.lerp(b, (pc[0] + pc[1]) / 2)
 				if clip and _on_bridge(mid) >= 0 or under and in_tunnel(mid):
 					continue  # the tunnel's own floor is the trail inside it
 				var u0: float = u + L * pc[0]
 				var u1: float = u + L * pc[1]
-				var e0: Vector2 = ja[2].lerp(jb[0], pc[0])  # right edge (V 0) and left edge (V 1) at both ends of the piece
-				var e1: Vector2 = ja[2].lerp(jb[0], pc[1])
-				var f0: Vector2 = ja[3].lerp(jb[1], pc[0])
-				var f1: Vector2 = ja[3].lerp(jb[1], pc[1])
+				var right_start: Vector2 = shared_outline[0] if shared_outline.size() == 4 else ja[2]
+				var right_end: Vector2 = shared_outline[1] if shared_outline.size() == 4 else jb[0]
+				var left_start: Vector2 = shared_outline[3] if shared_outline.size() == 4 else ja[3]
+				var left_end: Vector2 = shared_outline[2] if shared_outline.size() == 4 else jb[1]
+				var e0: Vector2 = right_start.lerp(right_end, pc[0])  # shared outline also clips raised walks
+				var e1: Vector2 = right_start.lerp(right_end, pc[1])
+				var f0: Vector2 = left_start.lerp(left_end, pc[0])
+				var f1: Vector2 = left_start.lerp(left_end, pc[1])
 				for sx in nx:
 					var v0 := float(sx) / nx
 					var v1 := float(sx + 1) / nx
@@ -4326,11 +6228,11 @@ func _ribbon_emit(pi: int, recs: PackedInt32Array) -> Array:
 					var r1: Array = [e1.lerp(f1, v0), u1, v0, code, wd]
 					var l0: Array = [e0.lerp(f0, v1), u0, v1, code, wd]
 					var l1: Array = [e1.lerp(f1, v1), u1, v1, code, wd]
-					_quad(st, r0, r1, l1, l0, up, under, 2)
+					_quad(st, r0, r1, l1, l0, up, under, 0 if walkable else 2, walkable, raised)
 			if ja[4] and (i > 0 or caps) and not (cut and _cut(kind, a, 0.0)) and not (clip and _on_bridge(a) >= 0 or under and in_tunnel(a)):
-				_fan(st, a, (b - a) / L, hw, u, wd, up - 0.004, under)
+				_fan(st, a, (b - a) / L, hw, u, wd, up - 0.004, under, walkable, raised)
 			if i + 2 == line.size() and caps and not (cut and _cut(kind, b, 0.0)) and not (clip and _on_bridge(b) >= 0 or under and in_tunnel(b)):
-				_fan(st, b, (b - a) / L, hw, u + L, wd, up - 0.004, under)
+				_fan(st, b, (b - a) / L, hw, u + L, wd, up - 0.004, under, walkable, raised)
 			u += L
 			seg = i + 1
 			j += 2
@@ -4338,38 +6240,72 @@ func _ribbon_emit(pi: int, recs: PackedInt32Array) -> Array:
 				return [_ribbon_emit.bind(pi, recs.slice(j))]
 	return []
 
-# A ribbon quad (corners r0, r1, l1, l0: [xz, u, v, code, width]) as two up-facing triangles, split 2 x 2 (up to
-# `depth` times) where the terrain under its centre departs more than 12 cm from its corners' mean: steep, kinked
-# ground (the Paperclip's switchbacks) keeps the ribbon on the terrain instead of bridging or burying it.
-func _quad(st: SurfaceTool, r0: Array, r1: Array, l1: Array, l0: Array, up: float, under: bool, depth: int):
+# A ribbon quad (corners r0, r1, l1, l0: [xz, u, v, code, width]) as two up-facing triangles. Walkable
+# ribbons subdivide only where their actual triangle edges or centroids differ from the terrain's physical
+# surface by over 4.5 cm; the coarser nonwalkable ribbons keep the old 12 cm centre criterion.
+func _quad(st: SurfaceTool, r0: Array, r1: Array, l1: Array, l0: Array, up: float, under: bool, depth: int, walkable: bool, raised := false):
 	if depth > 0:
 		var c: Vector2 = (r0[0] + r1[0] + l1[0] + l0[0]) / 4.0
-		var mean := (surface_y(r0[0], under) + surface_y(r1[0], under) + surface_y(l1[0], under) + surface_y(l0[0], under)) / 4.0
-		if absf(surface_y(c, under) - mean) > 0.12:
+		var h0 := surface_y(r0[0],under)
+		var h1 := surface_y(r1[0],under)
+		var h2 := surface_y(l1[0],under)
+		var h3 := surface_y(l0[0],under)
+		var split := absf(surface_y(c,under)-(h0+h1+h2+h3)*.25) > (.045 if walkable else .12)
+		if walkable and not split:
+			# A terrain saddle can pass the quad-centre test while the diagonal
+			# or a long outer edge floats above the physical 4 m DEM triangles.
+			var corners := [r0[0],r1[0],l1[0],l0[0]]
+			var heights := [h0,h1,h2,h3]
+			for pair in [[0,1],[1,2],[2,3],[3,0],[0,2]]:
+				var edge: Vector2 = (corners[pair[0]]+corners[pair[1]])*.5
+				if absf(surface_y(edge,under)-(heights[pair[0]]+heights[pair[1]])*.5) > .045:
+					split = true
+					break
+			if not split:
+				for tri in [[0,2,1],[0,3,2]]:
+					var centroid: Vector2 = (corners[tri[0]]+corners[tri[1]]+corners[tri[2]])/3.0
+					var tri_height: float = (heights[tri[0]]+heights[tri[1]]+heights[tri[2]])/3.0
+					if absf(surface_y(centroid,under)-tri_height) > .045:
+						split = true
+						break
+		if split:
 			var mid := func(a: Array, b: Array) -> Array: return [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0, a[3], a[4]]
 			var rm: Array = mid.call(r0, r1)
 			var lm: Array = mid.call(l0, l1)
 			var m0: Array = mid.call(r0, l0)
 			var m1: Array = mid.call(r1, l1)
 			var cc: Array = mid.call(m0, m1)
-			_quad(st, r0, rm, cc, m0, up, under, depth - 1)
-			_quad(st, rm, r1, m1, cc, up, under, depth - 1)
-			_quad(st, m0, cc, lm, l0, up, under, depth - 1)
-			_quad(st, cc, m1, l1, lm, up, under, depth - 1)
+			_quad(st, r0, rm, cc, m0, up, under, depth - 1, walkable, raised)
+			_quad(st, rm, r1, m1, cc, up, under, depth - 1, walkable, raised)
+			_quad(st, m0, cc, lm, l0, up, under, depth - 1, walkable, raised)
+			_quad(st, cc, m1, l1, lm, up, under, depth - 1, walkable, raised)
 			return
-	_tri(st, r0, l1, r1, up, under)
-	_tri(st, r0, l0, l1, up, under)
+	if raised:
+		_walk_clip_tri(st,r0,l1,r1,up,under)
+		_walk_clip_tri(st,r0,l0,l1,up,under)
+	elif walkable:
+		_tri_terrain_grid(st, r0, l1, r1, up, under)
+		_tri_terrain_grid(st, r0, l0, l1, up, under)
+	else:
+		_tri(st, r0, l1, r1, up, under)
+		_tri(st, r0, l0, l1, up, under)
 
 # Round join / cap: a disc of radius hw at p (code 0: no markings), V measured across `dir`.
-func _fan(st: SurfaceTool, p: Vector2, dir: Vector2, hw: float, u: float, wd: float, up: float, under: bool):
+func _fan(st: SurfaceTool, p: Vector2, dir: Vector2, hw: float, u: float, wd: float, up: float, under: bool, walkable: bool, raised := false):
 	var n := 12 if hw > 2.0 else 8
 	var ctr := [p, u, 0.5, 0.0, wd]
 	var left := dir.orthogonal()
 	for k in n:
 		var q0 := p + Vector2.from_angle(TAU * k / n) * hw
 		var q1 := p + Vector2.from_angle(TAU * (k + 1) / n) * hw
-		_tri(st, ctr, [q0, u + (q0 - p).dot(dir), 0.5 + (q0 - p).dot(left) / (2.0 * hw), 0.0, wd],
-			[q1, u + (q1 - p).dot(dir), 0.5 + (q1 - p).dot(left) / (2.0 * hw), 0.0, wd], up, under)
+		var v0 := [q0, u + (q0 - p).dot(dir), 0.5 + (q0 - p).dot(left) / (2.0 * hw), 0.0, wd]
+		var v1 := [q1, u + (q1 - p).dot(dir), 0.5 + (q1 - p).dot(left) / (2.0 * hw), 0.0, wd]
+		if raised:
+			_walk_clip_tri(st,ctr,v0,v1,up,under)
+		elif walkable:
+			_tri_terrain_grid(st,ctr,v0,v1,up,under)
+		else:
+			_tri(st,ctr,v0,v1,up,under)
 
 # Is p on a carriageway for this kind? (sidewalks: inside a street's kerbs or under Main St's own walks; shoulders:
 # within a street + 0.35 m; Main St walks: on a crossing street). `grow` widens the test (a whole piece's reach).
@@ -4416,6 +6352,18 @@ func _polys(kind: String, polys: Array, up: float, c: Color):
 	var pi := _passes.size()
 	var pp := polys.map(func(p): return p if p is PackedVector2Array else PackedVector2Array(p.map(_v2)))
 	_passes.append([kind, pp, 0.0, up, c, 0.0])
+	if kind == "junction":
+		for poly: PackedVector2Array in pp:
+			if poly.size() < 3:
+				continue
+			var bounds := Rect2(poly[0],Vector2.ZERO)
+			for point in poly:
+				bounds = bounds.expand(point)
+			var lo := _gcell(bounds.position)
+			var hi := _gcell(bounds.end)
+			for x in range(lo.x,hi.x+1):
+				for y in range(lo.y,hi.y+1):
+					_walk_junction_clips.get_or_add(Vector2i(x,y), []).append(poly)
 	var per := {}
 	for i in pp.size():
 		var k := _tkey(_centroid(Array(pp[i])))
@@ -4435,14 +6383,14 @@ func _polys_emit(pi: int, idxs: Array, from := 0) -> Array:
 		var maxe := 3.0 if P[0] in ["junction", "bulbout", "trail"] else DRAPE  # street patches follow the terrain as closely as the ribbons
 		_drape_v = 0.78 if P[0] == "trail" else -1.0  # trail junction patches: the plain asphalt between centre and edge
 		for t in range(0, idx.size(), 3):
-			_drape(st, pts[idx[t]], pts[idx[t + 1]], pts[idx[t + 2]], P[3], 12, maxe)
+			_drape(st, pts[idx[t]], pts[idx[t + 1]], pts[idx[t + 2]], P[3], 12, maxe, P[0] in STREET_KINDS)
 		_drape_v = -1.0
 		if n + 1 < idxs.size() and Time.get_ticks_usec() - t_start > ITEM_US:
 			return [_polys_emit.bind(pi, idxs, n + 1)]
 	return []
 
 var _drape_v := -1.0
-func _drape(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, up: float, depth: int, maxe := DRAPE):
+func _drape(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, up: float, depth: int, maxe := DRAPE, grid_fit := false):
 	var ab := a.distance_squared_to(b)
 	var bc := b.distance_squared_to(c)
 	var ca := c.distance_squared_to(a)
@@ -4450,14 +6398,19 @@ func _drape(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, up: float, dept
 	if depth == 0 or m <= maxe * maxe:
 		if _drape_v >= 0.0:  # UV (x, fixed across), UV2 (no markings, 4 m wide): trail.gdshader's plain asphalt tone
 			_tri(st, [a, a.x, _drape_v, 0.0, 4.0], [b, b.x, _drape_v, 0.0, 4.0], [c, c.x, _drape_v, 0.0, 4.0], up, false)
+		elif grid_fit:
+			if absf(up-(Y.main_walk+0.004)) < 0.0001:
+				_walk_clip_tri(st, [a, a.x, a.y, 0.0, 0.0], [b, b.x, b.y, 0.0, 0.0], [c, c.x, c.y, 0.0, 0.0], up, false)
+			else:
+				_tri_terrain_grid(st, [a, a.x, a.y, 0.0, 0.0], [b, b.x, b.y, 0.0, 0.0], [c, c.x, c.y, 0.0, 0.0], up, false)
 		else:
 			_tri(st, [a, a.x, a.y, 0.0, 0.0], [b, b.x, b.y, 0.0, 0.0], [c, c.x, c.y, 0.0, 0.0], up, false)
 	elif m == ab:
-		_drape(st, a, (a + b) / 2, c, up, depth - 1, maxe); _drape(st, (a + b) / 2, b, c, up, depth - 1, maxe)
+		_drape(st, a, (a + b) / 2, c, up, depth - 1, maxe, grid_fit); _drape(st, (a + b) / 2, b, c, up, depth - 1, maxe, grid_fit)
 	elif m == bc:
-		_drape(st, a, b, (b + c) / 2, up, depth - 1, maxe); _drape(st, a, (b + c) / 2, c, up, depth - 1, maxe)
+		_drape(st, a, b, (b + c) / 2, up, depth - 1, maxe, grid_fit); _drape(st, a, (b + c) / 2, c, up, depth - 1, maxe, grid_fit)
 	else:
-		_drape(st, a, b, (c + a) / 2, up, depth - 1, maxe); _drape(st, (c + a) / 2, b, c, up, depth - 1, maxe)
+		_drape(st, a, b, (c + a) / 2, up, depth - 1, maxe, grid_fit); _drape(st, (c + a) / 2, b, c, up, depth - 1, maxe, grid_fit)
 
 # --- streets (docs/CHECKPOINT-roads.md) ---------------------------------------------------------------------------
 # Every OSM road of a drawn class is one ribbon line of its kind (roads_<class>, Main St's own kind); junctions (a
@@ -4488,6 +6441,13 @@ func _main_hw(r: Dictionary, pts: PackedVector2Array) -> float:
 
 # A way crossing the Reedy (any point within 30 m of its line): S Main St's bridge by Falls Park.
 var _river_lines := []
+var _bridge_ribbon_length := 0.0  # current deferred road line, for tapered OSM bridge approaches
+var _bridge_ribbon_active := false
+var _bridge_ribbon_ramp := 25.0
+var _osm_bridge_lines := []  # [points, half width, cumulative distances, total length]
+var _osm_bridge_grid := {}  # 32 m cell -> bridge line indices
+var _bridge_rail_meshes := {}  # tile -> combined parapets and pier visuals
+var _main_bridge_rail_meshes := {}  # South Main only: batched white railings per tile
 func _over_river(pts: PackedVector2Array) -> bool:
 	for q in pts:
 		for l in _river_lines:
@@ -4504,8 +6464,65 @@ func _cw_add(a: Vector2, b: Vector2, r: float, kind: String):
 		for y in range(lo.y, hi.y + 1):
 			_cw.get_or_add(Vector2i(x, y), []).append(e)
 
+# OSM splits a continuous Church St viaduct into three bridge ways at shared
+# nodes. Merge touching same-name bridge segments before ribbons and deck
+# profiles are built, so the profile is continuous at those nodes.
+func _merge_osm_bridge_roads(roads: Array) -> Array:
+	var out := []
+	var used := {}
+	for i in roads.size():
+		if used.has(i): continue
+		var base: Dictionary = roads[i]
+		if str(base.get("bridge","")) not in ["yes","viaduct","movable","covered"]:
+			out.append(base)
+			continue
+		var line := PackedVector2Array(base.pts.map(_v2))
+		used[i] = true
+		var changed := true
+		while changed:
+			changed = false
+			for j in roads.size():
+				if used.has(j): continue
+				var candidate: Dictionary = roads[j]
+				if candidate.get("name","") != base.get("name","") or candidate.get("class","") != base.get("class","") or candidate.get("layer",0) != base.get("layer",0) or str(candidate.get("bridge","")) not in ["yes","viaduct","movable","covered"]:
+					continue
+				var cp := PackedVector2Array(candidate.pts.map(_v2))
+				if cp.size() < 2: continue
+				if line[-1].distance_to(cp[0]) < 0.35:
+					for k in range(1,cp.size()): line.append(cp[k])
+				elif line[-1].distance_to(cp[-1]) < 0.35:
+					for k in range(cp.size()-2,-1,-1): line.append(cp[k])
+				elif line[0].distance_to(cp[-1]) < 0.35:
+					var joined := PackedVector2Array()
+					for k in range(cp.size()-1): joined.append(cp[k])
+					joined.append_array(line); line=joined
+				elif line[0].distance_to(cp[0]) < 0.35:
+					var joined := PackedVector2Array()
+					for k in range(cp.size()-1,0,-1): joined.append(cp[k])
+					joined.append_array(line); line=joined
+				else:
+					continue
+				used[j]=true
+				changed=true
+				break
+		var merged := base.duplicate(true)
+		merged.pts = Array(line)
+		if merged.get("name","") == "South Church Street" and line.size() >= 2:
+			var length := 0.0
+			for k in line.size()-1: length += line[k].distance_to(line[k+1])
+			if length < 60.0: merged["bridge_ramp_m"] = 10.0
+		out.append(merged)
+	return out
+
 func _road_net(w: Dictionary):
 	_cw.clear()
+	_osm_bridge_lines.clear()
+	_osm_bridge_grid.clear()
+	_bridge_rail_meshes.clear()
+	_main_bridge_rail_meshes.clear()
+	_walk_road_polys.clear()
+	_walk_road_grid.clear()
+	_walk_junction_clips.clear()
 	_tdup.clear()
 	road_stats = {}
 	sign_stats = {}
@@ -4526,8 +6543,9 @@ func _road_net(w: Dictionary):
 					_trail_segs.get_or_add(Vector2i(x, y), []).append([a, b])
 	_river_lines = w.river.map(func(l): return PackedVector2Array(l.map(_v2)))
 	var mst: Vector2 = landmarks_xz.get("main_street", Vector2.ZERO)
+	var road_records := _merge_osm_bridge_roads(w.roads)
 	var ways := []  # [points, half width, kind, marking code]
-	for r in w.roads:
+	for r in road_records:
 		if ways.size() % 1500 == 0:
 			loading_tick()
 		if not ROAD_W.has(r["class"]):
@@ -4535,6 +6553,18 @@ func _road_net(w: Dictionary):
 		var pts := _clean(r.pts)
 		if pts.size() < 2:
 			continue
+		if r["class"] == "pedestrian" and r.get("name", "") == "Paul B. Ellis, III Overlook":
+			var inside_falls := true
+			for p: Vector2 in pts:
+				if not _in_falls(p):
+					inside_falls = false
+					break
+			if inside_falls:
+				# OSM way 560583247 is an at-grade stone viewpoint on the Falls
+				# core. Its DEM-height City ribbon floats several metres over the
+				# authored bank; FallsDistrict supplies the terrace and approach.
+				road_stats.city_overlook_replaced = int(road_stats.get("city_overlook_replaced", 0)) + 1
+				continue
 		if r["class"] in ["pedestrian", "cycleway"] and _trail_dup(pts, w.trail):
 			road_stats.paths_on_trail = road_stats.get("paths_on_trail", 0) + 1
 			continue  # the trail again (OSM double-mapping): the trail ribbon is the path
@@ -4544,17 +6574,29 @@ func _road_net(w: Dictionary):
 		var hw: float = mh if mh > 0.0 else (8.5 if bridge else ROAD_W[r["class"]] / 2.0)
 		var down: bool = pts[pts.size() / 2].distance_to(mst) < DOWNTOWN_R and not r["class"] in ["pedestrian", "cycleway"]
 		var kind: String = "main_st" if mh > 0.0 else ("roads_primary" if bridge else "roads_" + r["class"])
-		ways.append([pts, hw, kind, 2.0 if down or mh > 0.0 else 1.0, bridge])
+		var osm_bridge: bool = str(r.get("bridge", "")) in ["yes", "viaduct", "movable", "covered"]
+		var bridge_ramp: float = float(r.get("bridge_ramp_m",25.0))
+		ways.append([pts, hw, kind, -1.0 if osm_bridge else (2.0 if down or mh > 0.0 else 1.0), bridge, bridge_ramp])
+		if bridge and r.get("name", "") == "South Main Street":
+			_main_bridge_rail_add(pts, hw)
+		if osm_bridge:
+			var bridge_deck_width: float = maxf(hw * 2.0, float(r.get("bridge_deck_width_m", 0.0)))
+			_osm_bridge_add(pts, hw, bridge_deck_width * 0.5, bridge_ramp)
+			road_stats.osm_bridge_ways = int(road_stats.get("osm_bridge_ways", 0)) + 1
 		road_stats.main_bridge = road_stats.get("main_bridge", 0) + int(bridge)
 		_index_line(pts, maxf(3.0, hw + 1.0))
 		for i in pts.size() - 1:
 			_cw_add(pts[i], pts[i + 1], hw, kind)
-	var by := {}  # kind -> [lines, widths, codes]
+	for bridge_tile: Vector2i in _bridge_rail_meshes:
+		_defer(bridge_tile, _bridge_structure_emit.bind(bridge_tile))
+	for bridge_tile: Vector2i in _main_bridge_rail_meshes:
+		_defer(bridge_tile, _main_bridge_rail_emit.bind(bridge_tile))
+	var by := {}  # kind -> [lines, widths, codes, bridge ramps]
 	for e in ways:
-		var g: Array = by.get_or_add(e[2], [[], [], []])
-		g[0].append(e[0]); g[1].append(e[1] * 2.0); g[2].append(e[3])
+		var g: Array = by.get_or_add(e[2], [[], [], [], []])
+		g[0].append(e[0]); g[1].append(e[1] * 2.0); g[2].append(e[3]); g[3].append(e[5])
 	for k in by:  # Falls Park: its glb has the paths
-		_ribbons(k, by[k][0], by[k][1], Y.roads + (0.005 if k == "main_st" else 0.0), COL.road, true, 0.0, by[k][2])
+		_ribbons(k, by[k][0], by[k][1], Y.roads + (0.005 if k == "main_st" else 0.0), COL.road, true, 0.0, by[k][2], by[k][3])
 	var mw := [[], [], [], []]  # Main St walks: lines, widths, shifts, codes (curb side)
 	for e in ways.filter(func(e): return e[2] == "main_st" or e[4]):
 		var sw := 7.5 if e[1] > 7.0 else 3.5
@@ -4586,6 +6628,9 @@ var _ways := []            # _road_net's ways, until _kerb_props has run
 var _works := []           # construction footprints, until _kerb_props has run
 var _jgrid := {}           # 32 m cell -> junction points (hydrant spacing)
 var street_props := {}     # check_world: placements per prop id
+var _main_signal_specs := {} # tile -> [transform, readable direction label]; built only as its tile streams in
+var _main_signal_mesh: ArrayMesh
+var _main_signal_material: StandardMaterial3D
 
 func _junction_props(p: Vector2, arms: Array, ways: Array, downtown: bool):
 	var drive := arms.filter(func(a): return not a[5] in ["roads_pedestrian", "roads_cycleway"])
@@ -4605,7 +6650,10 @@ func _junction_props(p: Vector2, arms: Array, ways: Array, downtown: bool):
 		if _on_trail(q):
 			sign_stats.off_trail = sign_stats.get("off_trail", 0) + 1
 			return
-		_prop(id, _facing_xf(q, at[1]), box)
+		if id == "traffic_signal" and a[5] == "main_st":
+			_main_signal_add(q, at[1])
+		else:
+			_prop(id, _facing_xf(q, at[1]), box)
 		street_props[id] = street_props.get(id, 0) + 1
 	var src := ""
 	if _signal_near(p):
@@ -4639,6 +6687,75 @@ func _junction_props(p: Vector2, arms: Array, ways: Array, downtown: bool):
 				signs = [a]
 	for a in signs:
 		place.call("stop_sign", a, a[7] + 0.6, 0.9, Vector3(0.12, 2.4, 0.12))
+
+# Main Street approaches use one shared, low-poly cantilever assembly. Its mast has one
+# coarse collider; the overhead beam, signal head and readable direction board are visual.
+func _main_signal_add(q: Vector2, facing: Vector2):
+	var xf := _facing_xf(q, facing)
+	var label := "N MAIN ST" if facing.y > 0.0 else "S MAIN ST"
+	var cell := _tkey(q)
+	_main_signal_specs.get_or_add(cell, []).append([xf, label])
+	var pole := BoxShape3D.new()
+	pole.size = Vector3(0.28, 4.8, 0.28)
+	_collide(pole, xf * Transform3D(Basis(), Vector3(0.0, 2.4, 0.0)))
+
+func _main_signal_box(st: SurfaceTool, center: Vector3, size: Vector3, color: Color):
+	var h := size * 0.5
+	var v := [Vector3(-h.x,-h.y,-h.z), Vector3(h.x,-h.y,-h.z), Vector3(h.x,h.y,-h.z), Vector3(-h.x,h.y,-h.z),
+		Vector3(-h.x,-h.y,h.z), Vector3(h.x,-h.y,h.z), Vector3(h.x,h.y,h.z), Vector3(-h.x,h.y,h.z)]
+	var faces := [[0,3,2,1], [4,5,6,7], [0,4,7,3], [1,2,6,5], [0,1,5,4], [3,7,6,2]]
+	for face in faces:
+		for i in [face[0], face[1], face[2], face[0], face[2], face[3]]:
+			st.set_color(color)
+			st.add_vertex(center + v[i])
+
+func _main_signal_get_mesh() -> ArrayMesh:
+	if _main_signal_mesh != null:
+		return _main_signal_mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steel := Color("#59646A")
+	var dark := Color("#202629")
+	_main_signal_box(st, Vector3(0,2.4,0), Vector3(0.24,4.8,0.24), steel)
+	_main_signal_box(st, Vector3(-2.75,4.55,0), Vector3(5.5,0.16,0.16), steel)
+	_main_signal_box(st, Vector3(-5.25,4.68,0), Vector3(1.9,0.6,0.12), Color("#08734F"))
+	_main_signal_box(st, Vector3(-5.45,3.45,0), Vector3(0.48,1.0,0.32), dark)
+	_main_signal_box(st, Vector3(-5.45,3.78,-0.18), Vector3(0.24,0.18,0.06), Color("#E44338"))
+	_main_signal_box(st, Vector3(-5.45,3.47,-0.18), Vector3(0.24,0.18,0.06), Color("#F4C542"))
+	_main_signal_box(st, Vector3(-5.45,3.16,-0.18), Vector3(0.24,0.18,0.06), Color("#42BC68"))
+	st.generate_normals()
+	_main_signal_mesh = st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.8
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_main_signal_mesh.surface_set_material(0, mat)
+	return _main_signal_mesh
+
+func _main_signal_emit(k: Vector2i):
+	var mesh := _main_signal_get_mesh()
+	var far := RANGE.props * (0.6 if density < 1.0 else 1.0)
+	for spec: Array in _main_signal_specs.get(k, []):
+		var root_node := Node3D.new()
+		root_node.name = "main_st_cantilever"
+		root_node.transform = spec[0]
+		var visual := MeshInstance3D.new()
+		visual.mesh = mesh
+		visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		visual.visibility_range_end = far
+		root_node.add_child(visual)
+		var label := Label3D.new()
+		label.text = spec[1]
+		label.position = Vector3(-5.25, 4.67, -0.075)
+		label.font_size = 32
+		label.pixel_size = 0.009
+		label.modulate = Color.WHITE
+		label.outline_size = 3
+		label.outline_modulate = Color("#12352B")
+		label.no_depth_test = false
+		label.visibility_range_end = far
+		root_node.add_child(label)
+		_tile(k).add_child(root_node)
 
 # Hydrants every ~90 m on downtown kerbs (0.6 m in, alternating sides, clear of junctions), dumpsters behind the Main St
 # storefront rows (the first free spot 22-40 m back from the walk), cones round the construction footprints' street side.
@@ -4799,6 +6916,7 @@ func _on_trail(q: Vector2) -> bool:  # within the 4 m asphalt + 0.6 m
 func _junctions(ways: Array):
 	_jgrid.clear()
 	street_props.clear()
+	_main_signal_specs.clear()
 	var inc := {}  # vertex (10 cm) -> [[way, vertex index], ...]
 	for wi in ways.size():
 		var pts: PackedVector2Array = ways[wi][0]
@@ -4881,10 +6999,10 @@ func _junctions(ways: Array):
 			var g: Array = cws["crosswalk_brick" if main else "crosswalk"]
 			g[0].append(PackedVector2Array([at[0] - nrm * half, at[0] + nrm * half]))
 			g[1].append(CROSSWALK_W)
-	_polys("junction", patches, Y.roads + 0.09, COL.road)
+	_polys("junction", patches, Y.roads + 0.004, COL.road)
 	for k in cws:
-		_ribbons(k, cws[k][0], cws[k][1], Y.roads + 0.1, COL.road, true, 0.0, 1.0)
-	_polys("bulbout", bulbs, Y.main_walk + 0.006, COL.road)
+		_ribbons(k, cws[k][0], cws[k][1], Y.roads + CROSSWALK_ROAD_LIFT, COL.road, true, 0.0, 1.0)
+	_polys("bulbout", bulbs, Y.main_walk + 0.004, COL.road)
 	road_stats.junctions = patches.size()
 	road_stats.crosswalks = cws.crosswalk[0].size()
 	road_stats.brick_crosswalks = cws.crosswalk_brick[0].size()
@@ -5143,7 +7261,7 @@ var _surfs := {}
 const ROAD_LOOK = {"motorway": [0, 2, true], "trunk": [2, 2, true], "primary": [2, 1, true], "secondary": [2, 1, false],
 	"tertiary": [1, 1, false], "residential": [0, 1, false], "unclassified": [0, 1, false], "living_street": [0, 1, false],
 	"cycleway": [0, 1, false]}
-const ROAD_MODE = {"main_st": 4, "crosswalk": 1, "crosswalk_brick": 2, "sidewalk": 3, "main_walk": 3, "bulbout": 3,
+const ROAD_MODE = {"main_st": 4, "crosswalk": 1, "crosswalk_brick": 2, "sidewalk": 3, "main_walk": 3, "bulbout": 3, "plaza": 5,
 	"roads_pedestrian": 3, "junction": 0}
 func _surf(kind: String) -> Material:
 	if _surfs.has(kind):
@@ -5440,19 +7558,38 @@ func _place(id: String, at: Vector2, front: Vector2, side: Vector2):
 # modules by style x floors, 4 x 10 m narrow ones, 8 x 8 m corners. Floors from building:levels or county
 # height / 3.3 m (2..5); styles alternate so neighbours differ; the nearest-floors narrow / corner module.
 const SF2 = "res://assets/v2/buildings/%s.glb"
+const SF_BUSINESS_CATALOG = "res://assets/v3/business_signs/business_signs.json"
 var sf_catalog := {}   # module name -> catalog entry
+var sf_business_assignments := {}  # exact module/origin key -> source-linked sign cell
+var sf_business_cells := {}        # OSM source id -> page/cell/UV
+var sf_business_pages := {}        # page index -> texture names
+var sf_business_stats := {}        # surfaced by the focused P6 guard
 var _sf_floors := 3
 var _sf_last := ""
 var _sf_building := 0
 
 func _sf_load():
 	sf_catalog.clear(); sf_cells.clear(); _sf_placed.clear()
+	sf_business_assignments.clear(); sf_business_cells.clear(); sf_business_pages.clear(); sf_business_stats = {"matched":0,"blank":0,"stale":false}
 	var f := "res://assets/v2/buildings/storefront_catalog.json"
 	if not FileAccess.file_exists(f):
 		return
 	for md in JSON.parse_string(FileAccess.get_file_as_string(f)).modules:
 		if _has(SF2 % md.name):
 			sf_catalog[md.name] = md
+	if not FileAccess.file_exists(SF_BUSINESS_CATALOG):
+		return
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SF_BUSINESS_CATALOG))
+	if int(data.get("schema_version",0)) != 2 or data.get("source_sha256",{}).get("search_index","") != FileAccess.get_sha256("res://data/search_index.json") or data.get("source_storefront_catalog_sha256","") != FileAccess.get_sha256(f):
+		sf_business_stats.stale = true
+		return  # a stale mapping must show the blank kit board, never a wrong business
+	for page in data.pages:
+		sf_business_pages[int(page.index)] = page
+	for cell in data.cells:
+		sf_business_cells[str(cell.source_id)] = cell
+	for assignment in data.assignments:
+		sf_business_assignments[str(assignment.frontage_key)] = assignment
+	sf_business_stats.catalog_assignments = sf_business_assignments.size()
 
 func _sf_pick(width: int, corner: bool) -> String:
 	var want := "corner" if corner else ("narrow" if width == 4 else "row")
@@ -5475,6 +7612,7 @@ var sf_atlas := {}       # cell id -> uv_offset
 var sf_cells := {}       # module id -> Array of [sign cell, awning cell], parallel to kit[id]
 var _sf_placed := []     # [Vector2 position, sign cell, awning cell] for the neighbour test
 var _sf_mats := {}
+var _sf_business_mats := {}
 
 func _sf_cell_pick(at: Vector2, building_seed: int) -> Array:
 	var r := RandomNumberGenerator.new()
@@ -5502,11 +7640,32 @@ func _sf_parts(id: String, path: String, ts: Array):
 	var sel: Dictionary = md.get("selectable_meshes", {})
 	if sel.is_empty():
 		return
-	var customs := []
-	for c in sf_cells.get(id, []):
+	var blank_ts := []
+	var blank_customs := []
+	var awning_customs := []
+	var page_ts := {}
+	var page_customs := {}
+	var picks: Array = sf_cells.get(id, [])
+	for i in ts.size():
+		var c: Array = picks[i]
 		var so: Vector2 = sf_atlas[c[0]] - sf_atlas[int(sel.sign.default_cell)]
 		var ao: Vector2 = sf_atlas[c[1]] - sf_atlas[int(sel.awning.default_cell)]
-		customs.append(Color(so.x, so.y, ao.x, ao.y))
+		awning_customs.append(Color(so.x, so.y, ao.x, ao.y))
+		var t: Transform3D = ts[i]
+		var key := "%s|%d|%d" % [id, roundi(t.origin.x * 100.0), roundi(t.origin.z * 100.0)]
+		var assignment: Dictionary = sf_business_assignments.get(key, {})
+		var cell: Dictionary = sf_business_cells.get(str(assignment.get("source_id", "")), {})
+		var page := int(cell.get("page", -1))
+		if cell.is_empty() or not sf_business_pages.has(page):
+			blank_ts.append(t)
+			blank_customs.append(Color(so.x, so.y, ao.x, ao.y))
+			sf_business_stats.blank += 1
+			continue
+		var uv: Array = cell.uv_offset
+		var off: Vector2 = Vector2(float(uv[0]), float(uv[1])) - sf_atlas[int(sel.sign.default_cell)]
+		page_ts.get_or_add(page, []).append(t)
+		page_customs.get_or_add(page, []).append(Color(off.x, off.y, ao.x, ao.y))
+		sf_business_stats.matched += 1
 	for part in ["sign", "awning"]:
 		if not _sf_mats.has(part):
 			var m := ShaderMaterial.new()
@@ -5515,7 +7674,20 @@ func _sf_parts(id: String, path: String, ts: Array):
 			m.set_shader_parameter("emissive", TexAlias.tex("res://assets/v2/buildings/storefront_signs_atlas_emissive.png"))
 			m.set_shader_parameter("is_sign", part == "sign")
 			_sf_mats[part] = m
-		_multimesh("sf%s_%s" % [part, id], path, ts, "buildings", [0.0, 250.0, 0.0], null, _sf_mats[part], customs, str(sel[part].node))
+		if part == "awning":
+			_multimesh("sf%s_%s" % [part, id], path, ts, "buildings", [0.0, 250.0, 0.0], null, _sf_mats[part], awning_customs, str(sel[part].node))
+		elif not blank_ts.is_empty():
+			_multimesh("sfsign_%s" % id, path, blank_ts, "buildings", [0.0, 250.0, 0.0], null, _sf_mats[part], blank_customs, str(sel[part].node))
+	for page in page_ts:
+		if not _sf_business_mats.has(page):
+			var info: Dictionary = sf_business_pages[page]
+			var m := ShaderMaterial.new()
+			m.shader = load("res://world/storefront_sign.gdshader")
+			m.set_shader_parameter("atlas", TexAlias.tex("res://assets/v3/business_signs/" + str(info.atlas)))
+			m.set_shader_parameter("emissive", TexAlias.tex("res://assets/v3/business_signs/" + str(info.emissive)))
+			m.set_shader_parameter("is_sign", true)
+			_sf_business_mats[page] = m
+		_multimesh("sfbusiness_%d_%s" % [page, id], path, page_ts[page], "buildings", [0.0, 250.0, 0.0], null, _sf_business_mats[page], page_customs[page], str(sel.sign.node))
 
 # Kit LOD tiers: Codex's <module>_lod1.glb (same pivot / materials) beyond KIT_NEAR m, LOD0 inside; LOD0
 # alone to the category range when there is no LOD1 file. Emissive on both tiers.
@@ -5595,7 +7767,7 @@ func _emissive_on(mmi: MultiMeshInstance3D, prefix: String, em: String):
 			mat.set_meta("base_e", src.emission_energy_multiplier if src.emission_enabled else 2.0)  # keep KHR_materials_emissive_strength
 			mat.emission_enabled = true
 			mat.emission_texture = TexAlias.tex(em)
-			mat.emission_energy_multiplier = 0.0
+			mat.emission_energy_multiplier = float(mat.get_meta("base_e", 2.0)) * _night_level
 			_emissive.append(mat)
 		_em_mats[prefix] = mat
 	if _em_mats[prefix] == null:
@@ -5789,6 +7961,7 @@ func _lm_lod1(node: Node3D, inst: Node3D, path: String) -> Array:
 # RANGE.buildings) the tile's merged LOD1 (one draw call; per-building LOD1s where a city building was left out);
 # per-building glbs are threaded-loaded one ring early.
 const DT_CAT := "res://assets/v2/downtown/downtown_catalog.json"
+const DT_HERO_FACADES := "res://data/v3_hero_facades.json"
 const DT_NEAR := 150.0          # LOD0 inside, LOD1 beyond (per building)
 const DT_PREFETCH := 200.0      # threaded loads start this much farther out
 const DT_CELL := 64.0
@@ -5798,18 +7971,37 @@ var dt_polys := []   # [PackedVector2Array, Rect2, building index] of every plac
 var dt_list := []    # catalog entries placed (index = dt_polys[i][2])
 var dt_grid := {}    # Vector2i (DT_CELL) -> PackedInt32Array into dt_polys
 var dt_shown := {}   # Vector2i -> ["near" | "far", Node3D]
+var dt_detail_shown := {}  # visual-only LOD0 node per near tile; collision and LOD1 remain in dt_shown
+var detail_bubble_center := Vector2.ZERO
+var detail_bubble_radius := INF
+var detail_bubble_active := false
 var dt_skip := {}    # slug -> reason: city buildings left out (Main St storefront modules win, BUILDING_OVERRIDES)
 var dt_root: Node3D
 var dt_stats := {}
+var dt_hero_skins := {}  # City-massing slug -> authored facade entries (some City masses merge buildings)
 
 func _dt_tile_near() -> float:  # per-building nodes (and their hulls) this close; the merged tile beyond (M1 CPU: instances)
 	return 160.0 if density < 1.0 else 220.0
+
+# Main owns rider mode and easing. A caller may set this before the world enters the tree,
+# so the first streamed tile already excludes fine visuals outside the bubble.
+func set_detail_bubble(center_xz: Vector2, radius_m: float):
+	detail_bubble_center = center_xz
+	detail_bubble_radius = maxf(radius_m, 0.0)
+	detail_bubble_active = true
 
 func _dt_far_range() -> float:
 	return RANGE.buildings * (0.6 if density < 1.0 else 1.0)
 
 func _dt_load():
 	dt_tiles.clear(); dt_polys.clear(); dt_grid.clear(); dt_list.clear(); dt_skip.clear()
+	dt_detail_shown.clear()
+	dt_hero_skins.clear()
+	if FileAccess.file_exists(DT_HERO_FACADES):
+		var hero_catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DT_HERO_FACADES))
+		for hero in hero_catalog.get("entries", []):
+			if hero.get("anchor_in_footprint", false) and ResourceLoader.exists(hero.get("model", "")):
+				dt_hero_skins.get_or_add(hero.massing_slug, []).append(hero)
 	if not FileAccess.file_exists(DT_CAT):
 		return
 	var cat: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DT_CAT))
@@ -5818,6 +8010,10 @@ func _dt_load():
 		far[Vector2i(t.tile[0], t.tile[1])] = t.path
 	dt_decks.clear()
 	for b in cat.buildings:
+		if b.slug == "dt_m0006_p0106" and falls != null:
+			continue  # obsolete downtown-model Liberty Bridge beam; the authored suspension bridge owns this span and collision
+		if b.slug == "dt_p0109_p0117" and falls != null:
+			continue  # Grand Bohemian Lodge is authored by FallsDistrict; do not draw the DDD massing over it
 		if b.kind == "bridge" and falls != null:  # a road bridge over the falls footprint (S Main St): the deck the street needs
 			var over := false
 			for ring in b.footprint:
@@ -6116,6 +8312,7 @@ func _dt_stream(focus: Array, sync := false):  # sync: checks / budget < 0, ever
 				continue
 		var keep: Node3D = null
 		if cur[1]:
+			dt_detail_shown.erase(k)  # a detail child goes away with its near parent
 			if want == "near" and cur[0] == "far" and not sync:
 				keep = cur[1]  # the far mesh stays until the near buildings are all in (_dt_fill)
 			else:
@@ -6128,6 +8325,51 @@ func _dt_stream(focus: Array, sync := false):  # sync: checks / budget < 0, ever
 			continue
 		dt_shown[k] = [want, _dt_near(k, keep, sync) if want == "near" else _dt_far(k)]
 		switched = switched or want == "near"  # at most one tile's per-building nodes a call (instantiate cost)
+	_dt_detail_update(sync)
+
+func _dt_detail_update(sync := false):
+	if not detail_bubble_active:
+		return
+	var added := false
+	for k: Vector2i in dt_shown:
+		var entry: Array = dt_shown[k]
+		if entry[0] != "near" or not is_instance_valid(entry[1]):
+			dt_detail_shown.erase(k)
+			continue
+		var d := _tile_dist(k, [detail_bubble_center])
+		var had := dt_detail_shown.has(k)
+		var want := detail_bubble_radius > 0.0 and d < detail_bubble_radius + (100.0 if had else 50.0)
+		if want == had:
+			continue
+		if want and added and not sync:
+			continue
+		for m: MeshInstance3D in entry[1].find_children("*", "MeshInstance3D", true, false):
+			if m.name.ends_with("_lod1"):
+				m.visibility_range_begin = DT_NEAR if want else 0.0
+		if want:
+			dt_detail_shown[k] = _dt_detail(k, entry[1])
+			added = true
+		else:
+			dt_detail_shown[k].free()
+			dt_detail_shown.erase(k)
+
+func _dt_detail(k: Vector2i, near_node: Node3D) -> Node3D:
+	var detail := Node3D.new()
+	detail.name = "detail_%d_%d" % [k.x, k.y]
+	detail.add_to_group("detail_bubble_visual")
+	near_node.add_child(detail)
+	for b: Dictionary in dt_tiles[k].b:
+		if dt_skip.has(b.slug):
+			continue
+		var i0: Node3D = _dt_scene(b.path).instantiate()
+		for body: CollisionObject3D in i0.find_children("*", "CollisionObject3D", true, false):
+			body.free()  # the separate near collider host remains unchanged
+		i0.position = Vector3(b.position[0], b.position[1], b.position[2])
+		detail.add_child(i0)
+		_dt_meshes(i0, b.slug, 0.0, DT_NEAR)
+		_dt_hero_add(b, i0)
+	_mob_node(detail)
+	return detail
 
 # Threaded glb loads only with a real renderer: the headless dummy renderer's mesh RIDs are not thread safe (checks
 # crashed in the scene cull after a threaded downtown load), so there every load is a plain one on demand.
@@ -6155,7 +8397,7 @@ func _dt_meshes(n: Node, name: String, begin: float, end: float):
 		if night_on:
 			m.material_overlay = _win_mat
 
-# A near tile's buildings are instantiated a few at a time (DT_FILL_MS a frame, _dt_fill) under the tile's far mesh,
+# A near tile's buildings are instantiated one per frame (up to DT_FILL_MS, _dt_fill) under the tile's far mesh,
 # which stays until the last one is in (no hitch of ~40 glbs in one frame, no gap while it fills); sync: all at once.
 const DT_FILL_MS := 2.0
 var _dt_fill_q := []  # [tile, near node, building index, far node to drop when done]
@@ -6180,8 +8422,15 @@ func _dt_fill(budget_ms: float):
 			continue
 		var bs: Array = dt_tiles[e[0]].b
 		if e[2] < bs.size():
+			var skipped: bool = dt_skip.has(bs[e[2]].slug)
+			var add_t0 := Time.get_ticks_usec()
 			_dt_add(e[0], e[1], e[2])
+			_slow("dt_add", Time.get_ticks_usec() - add_t0)
 			e[2] += 1
+			# A building instantiates two GLBs and collision; the time budget cannot
+			# interrupt that work, so spread completed buildings across frames.
+			if not skipped:
+				break
 			continue
 		_mob_node(e[1])
 		if e[3] and is_instance_valid(e[3]):
@@ -6203,8 +8452,31 @@ func _dt_add(k: Vector2i, n: Node3D, bi: int):
 		i1.position = at
 		n.add_child(i0)
 		n.add_child(i1)
-		_dt_meshes(i0, b.slug, 0.0, DT_NEAR)
-		_dt_meshes(i1, b.slug + "_lod1", DT_NEAR, _dt_far_range())
+		if detail_bubble_active:
+			# Keep the exact LOD0 collision hulls at the existing near radius.
+			# Fine meshes are instantiated separately only inside the visual bubble.
+			for m: MeshInstance3D in i0.find_children("*", "MeshInstance3D", true, false):
+				m.free()
+			_dt_meshes(i1, b.slug + "_lod1", DT_NEAR if dt_detail_shown.has(k) else 0.0, _dt_far_range())
+		else:
+			_dt_meshes(i0, b.slug, 0.0, DT_NEAR)
+			_dt_meshes(i1, b.slug + "_lod1", DT_NEAR, _dt_far_range())
+			_dt_hero_add(b, i0)
+
+func _dt_hero_add(b: Dictionary, i0: Node3D):
+	if not dt_hero_skins.has(b.slug):
+		return
+	for hero: Dictionary in dt_hero_skins[b.slug]:
+		var skin: Node3D = _dt_scene(hero.model).instantiate()
+		skin.name = "hero_facade_" + hero.id
+		i0.add_child(skin)
+		var finish := StandardMaterial3D.new()
+		finish.vertex_color_use_as_albedo = true
+		finish.metallic = 0.15 if hero.style == "glass" else 0.0
+		finish.roughness = 0.42 if hero.style == "glass" else 0.82
+		for m: MeshInstance3D in skin.find_children("*", "MeshInstance3D", true, false):
+			m.material_override = finish
+			m.visibility_range_end = DT_NEAR
 
 func _dt_far(k: Vector2i) -> Node3D:
 	var n := Node3D.new()
@@ -6250,10 +8522,15 @@ func _glb_track(node: Node3D, kids: Array, loader: Callable):
 # sync = false (play): a glb coming into range is first loaded on a worker thread (ResourceLoader threaded request,
 # its textures included) and instantiated on a later call once loaded, so streaming it costs the main thread only
 # the instantiate; at most GLB_PER_CALL instantiations per call.
-const GLB_PER_CALL := 2
+const GLB_PER_CALL := 1
+const GLB_PREFETCH_M := 220.0
+const GLB_DEFER_MAX := 20  # frames a busy pump may hold the instantiate back
+var _glb_defer := 0
+var glb_activation_metrics := {"calls": 0, "instantiations": 0, "max_per_call": 0, "max_inst_us": 0}
 var _glb_req := {}  # path -> true while a threaded load is in flight
 var _glb_ready := {}  # path -> its loaded PackedScene, held until its entry instantiates it
 func _stream_glbs(focus: Array, only := -1, hyst := -1.0, sync := true):
+	glb_activation_metrics.calls += 1
 	if hyst < 0.0:
 		hyst = tier.hyst
 	var dirty := false
@@ -6263,7 +8540,9 @@ func _stream_glbs(focus: Array, only := -1, hyst := -1.0, sync := true):
 		if st0 != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_glb_req.erase(path)
 			if st0 == ResourceLoader.THREAD_LOAD_LOADED:
+				var tget := Time.get_ticks_usec()
 				_glb_ready[path] = ResourceLoader.load_threaded_get(path)  # held until instantiated (a cache hit)
+				PerfTelemetry.note_glb(path.get_file(), path, Time.get_ticks_usec() - tget, "threaded_get")
 				if _glb_ready.size() > 12:
 					_glb_ready.erase(_glb_ready.keys()[0])
 	for i in (range(_glbs.size()) if only < 0 else [only]):
@@ -6272,21 +8551,35 @@ func _stream_glbs(focus: Array, only := -1, hyst := -1.0, sync := true):
 		var d := INF
 		for p: Vector2 in focus:
 			d = minf(d, p.distance_to(Vector2(c.x, c.z)))
+		if e[1].is_empty() and d < e[3] + GLB_PREFETCH_M and not sync:
+			var prefetch_path: String = e[4] if e.size() > 4 else ""
+			if prefetch_path != "" and not ResourceLoader.has_cached(prefetch_path) and not _glb_ready.has(prefetch_path) and not _glb_req.has(prefetch_path):
+				_glb_req[prefetch_path] = true
+				ResourceLoader.load_threaded_request(prefetch_path, "", false)
 		if e[1].is_empty() and d < e[3]:
 			var path: String = e[4] if e.size() > 4 else ""
 			if not sync and path != "" and not ResourceLoader.has_cached(path) and not _glb_ready.has(path):
 				if not _glb_req.has(path):
 					_glb_req[path] = true
-					ResourceLoader.load_threaded_request(path, "", true)
+					ResourceLoader.load_threaded_request(path, "", false)
 				continue  # loading on a worker thread; instantiated on a later call
 			if not sync:
 				if inst_left <= 0:
 					continue
+				if _pump_spent and pump_budget_ms <= STREAM_BUDGET_MS * 2.0 and _glb_defer < GLB_DEFER_MAX:
+					_glb_defer += 1  # the tile pump used its whole frame: instantiate on a calmer one
+					continue
+				_glb_defer = 0
 				inst_left -= 1
 			_reloading = true
 			var tg := Time.get_ticks_usec()
 			e[1] = e[2].call()
-			_slow("glb " + e[0].name, Time.get_ticks_usec() - tg)
+			var inst_us := Time.get_ticks_usec() - tg
+			PerfTelemetry.note_glb(e[0].name, path, inst_us)
+			glb_activation_metrics.instantiations += 1
+			glb_activation_metrics.max_per_call = maxi(glb_activation_metrics.max_per_call, GLB_PER_CALL - inst_left)
+			glb_activation_metrics.max_inst_us = maxi(glb_activation_metrics.max_inst_us, inst_us)
+			_slow("glb " + e[0].name, inst_us)
 			_reloading = false
 			_glb_ready.erase(path if e.size() > 4 else "")
 			for k: Node in e[1]:
@@ -6467,7 +8760,7 @@ func _night_map(inst: Node3D, em: String):
 			mat.set_meta("base_e", mat.emission_energy_multiplier if mat.emission_enabled else 2.0)  # keep KHR_materials_emissive_strength
 			mat.emission_enabled = true
 			mat.emission_texture = TexAlias.tex(em)
-			mat.emission_energy_multiplier = 0.0
+			mat.emission_energy_multiplier = float(mat.get_meta("base_e", 2.0)) * _night_level
 			m.material_override = mat
 			_emissive.append(mat)
 
@@ -6811,6 +9104,13 @@ func _falls_setup(inst: Node3D):
 		lm.rim_tint = 0.6
 		_emissive.erase(ledges.material_override)
 		ledges.material_override = lm
+	var snow := ShaderMaterial.new()
+	snow.shader = load("res://world/falls_snow.gdshader")
+	for name in ["falls_park_terrain", "granite_ledges"]:
+		var ground: MeshInstance3D = inst.find_child(name, true, false)
+		if ground:
+			_emissive.erase(ground.material_overlay)
+			ground.material_overlay = snow
 	mists.clear()
 	var pm := ParticleProcessMaterial.new()  # soft mist rising off the plunge (world/spray.gdshader puffs)
 	pm.direction = Vector3(0, 1, 0)
@@ -6881,18 +9181,37 @@ func _process(dt):
 	_stream_t -= dt
 	if _stream_t <= 0.0:
 		_stream_t = 0.25
+		PerfTelemetry.span_begin(&"stream_plan")
 		stream(_focus())
+		PerfTelemetry.span_end(&"stream_plan")
+	# Keep streamed scene activation spread across rendered frames instead of
+	# activating several GLBs on each slower tile-planner tick.
+	PerfTelemetry.span_begin(&"pump")
 	_pump(pump_budget_ms)
+	_free_step()
+	if not _pump_spent or _walk_defer >= GLB_DEFER_MAX:  # the tile pump used its whole frame: the walk collider waits
+		_walk_defer = 0
+		_walk_step()
+	else:
+		_walk_defer += 1
+	PerfTelemetry.span_end(&"pump")
+	PerfTelemetry.span_begin(&"stream_glbs")
+	_stream_glbs(_focus(), -1, -1.0, false)
+	PerfTelemetry.span_end(&"stream_glbs")
+	PerfTelemetry.span_begin(&"wb_late")
 	if not _bc_late.is_empty():
 		_bc_late_step(2.0)
 	_dt_fill(DT_FILL_MS)
 	_cache_step()
+	PerfTelemetry.span_end(&"wb_late")
 	_lobby_t -= dt
 	if _lobby_t <= 0.0:
 		_lobby_t = 0.3
 		var cam := get_viewport().get_camera_3d()
 		if cam:
+			PerfTelemetry.span_begin(&"lobbies")
 			_lobbies_tick(cam.global_position)
+			PerfTelemetry.span_end(&"lobbies")
 	# windsock (Codex re-export): the sock hangs under `wind_axis`, which swivels on its local Y toward a wind
 	# direction that wanders ~0.1 rad/s; the pole stays put. Older exports without children: the whole model.
 	wind_dir += sin(Time.get_ticks_msec() * 0.00007) * 0.1 * dt
@@ -7427,7 +9746,7 @@ func _on_bridge(p: Vector2, lateral := 3.5) -> int:  # index into trail_bridges,
 	for i in trail_bridges.size():
 		var b: Array = trail_bridges[i]
 		var d: Vector2 = p - b[4]
-		if absf(d.dot(b[5])) < b[1] / 2 + 0.5 and absf(d.dot(b[5].orthogonal())) < lateral:
+		if absf(d.dot(b[5])) < b[1] / 2 and absf(d.dot(b[5].orthogonal())) < lateral:
 			return i
 	return -1
 
@@ -7543,7 +9862,63 @@ func _trail_features(w: Dictionary):
 			cs.position = Vector3(0, 0.75, z)
 			body.add_child(cs)
 		node.add_child(body)
+		if i == 8:
+			_bridge8_approaches(node,b)
 	_pavilion(w)
+
+func _bridge8_approach_top(b: Array, side: float, distance: float, lateral: float) -> Vector3:
+	var span_half: float = float(b[1])*0.5
+	var local := Vector3(side*(span_half+distance),0.0,lateral)
+	var world: Vector3 = b[0]*local
+	var terminal: Vector3 = b[0]*Vector3(side*(span_half+9.0),0.0,lateral)
+	# b[2]/b[3] are the imported deck's physical top at each end.
+	var deck_edge_y: float = float(b[3]) if side > 0.0 else float(b[2])
+	var ground: float = terrain.height(world.x,world.z)
+	var y: float
+	if distance <= 9.0:
+		var grade := lerpf(deck_edge_y,terrain.height(terminal.x,terminal.z)+Y.trail,distance/9.0)
+		y = deck_edge_y if distance == 0.0 else maxf(grade,ground+.025)
+	else:
+		# Meet the rendered SRT ribbon at x24, then return physical support
+		# gradually to the terrain rather than leaving a 20 cm terminal step.
+		y = ground+lerpf(Y.trail,.025,(distance-9.0)/4.0)
+	return Vector3(world.x,y,world.z)
+
+func _bridge8_approaches(node: Node3D, b: Array) -> void:
+	# This truss deck ends over a 1.4 m side trough on its north approach.
+	# Carry its full walking width onto supported ground at both ends; every
+	# visible triangle is also in the top-facing collision mesh.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [-1.0,1.0]:
+		for j in 26:
+			var d0 := float(j)*.5
+			var d1 := float(j+1)*.5
+			for k in 8:
+				var z0 := -2.0+float(k)*.5
+				var z1 := z0+.5
+				var a := node.to_local(_bridge8_approach_top(b,side,d0,z0))
+				var c := node.to_local(_bridge8_approach_top(b,side,d1,z0))
+				var e := node.to_local(_bridge8_approach_top(b,side,d0,z1))
+				var f := node.to_local(_bridge8_approach_top(b,side,d1,z1))
+				var verts := [a,c,f,a,f,e] if (c-a).cross(e-a).y > 0.0 else [a,f,c,a,e,f]
+				for v in verts:
+					st.set_uv(Vector2(v.x*.12,v.z*.12))
+					st.add_vertex(v)
+	st.generate_normals()
+	var mesh := st.commit()
+	var visual := MeshInstance3D.new()
+	visual.name = "bridge8_supported_approaches"
+	visual.mesh = mesh
+	visual.material_override = _surf("trail")
+	node.add_child(visual)
+	var body := StaticBody3D.new()
+	body.name = "bridge8_approach_collision"
+	var cs := CollisionShape3D.new()
+	cs.shape = mesh.create_trimesh_shape()
+	cs.shape.backface_collision = true
+	body.add_child(cs)
+	node.add_child(body)
 
 # Adaptive sports pavilion by the Roger C. Peace center: between the centre and the trail point where main.gd's
 # trishaw passenger waits, open front (accessible entry, -Z) to the trail, a spare trishaw in each of its three bays.

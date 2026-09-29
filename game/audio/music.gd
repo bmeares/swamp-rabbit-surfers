@@ -179,6 +179,11 @@ func fanfare(n: String, secs: float):
 # --- runtime --------------------------------------------------------------------------------------------
 
 func _process(dt: float):
+	var _pt := Time.get_ticks_usec()
+	_process_body(dt)
+	PerfTelemetry.add(&"music", Time.get_ticks_usec() - _pt)
+
+func _process_body(dt: float):
 	var A := get_parent()
 	var m: Node = A._main() if A and A.has_method("_main") else null
 	var env = m.get("env") if m else null

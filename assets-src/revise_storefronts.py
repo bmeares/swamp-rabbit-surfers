@@ -16,7 +16,8 @@ def classify(d,b,name):
   else:groups['shell']+=tri
  expected=(168 if name.endswith('narrow') else 336)*(2 if name.endswith('corner') else 1)
  assert len(groups['awning'])//3==expected,(name,'awning selection',len(groups['awning'])//3,expected)
- assert len(groups['old_sign'])>0,(name,'no lettering found')
+ # New kits have blank boards. Older source GLBs may still contain baked letters;
+ # exclude those triangles when converting either form to selectable signs.
  return node,pr,v,groups,sides
 
 def revise(path,source=None):
@@ -51,7 +52,7 @@ def revise(path,source=None):
  d['extensionsUsed']=sorted(set(d.get('extensionsUsed',[])+['KHR_materials_unlit']));d.setdefault('extras',{})['storefront_revision']='b';d['buffers'][0]['byteLength']=len(buf);encoded=json.dumps(d,separators=(',',':')).encode();encoded+=b' '*((-len(encoded))%4);buf+=b'\0'*((-len(buf))%4)
  path.write_bytes(struct.pack('<4sII',b'glTF',2,28+len(encoded)+len(buf))+struct.pack('<I4s',len(encoded),b'JSON')+encoded+struct.pack('<I4s',len(buf),b'BIN\0')+buf)
  report_path=E/f'codex-{name}.json';report=json.loads(report_path.read_text());report['sha256']=hashlib.sha256(path.read_bytes()).hexdigest();report['bytes']=path.stat().st_size;report['triangles']=len(groups['shell'])//3+len(groups['awning'])//3+len(sidx)//3
- report['metadata'].update(storefront_revision='b',selectable_meshes=['sign','awning'],sign_atlas='storefront_signs_atlas.json',emission='Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.')
+ report['metadata'].update(storefront_revision='b',selectable_meshes=['sign','awning'],sign_atlas='storefront_signs_atlas.json',emission='Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.')
  for label,filename in [('sign_atlas','storefront_signs_atlas.png'),('sign_emission','storefront_signs_atlas_emissive.png')]:
   data=(OUT/filename).read_bytes();report['textures'][label]={'file':str((OUT/filename).relative_to(ROOT)),'size':list(struct.unpack('>II',data[16:24])),'sha256':hashlib.sha256(data).hexdigest()}
  report_path.write_text(json.dumps(report,indent=2)+'\n')

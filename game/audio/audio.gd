@@ -61,6 +61,8 @@ const SURFACE_KEYS := [["bridge", "boards"], ["deck", "boards"], ["boardwalk", "
 	["main_st", "brick"], ["mulch", "mulch"], ["gravel", "gravel"], ["grass", "grass"], ["park", "grass"]]
 const TIRE := {"boards": "tire_boards", "brick": "tire_brick", "mulch": "tire_gravel", "grass": "tire_grass", "gravel": "tire_gravel", "asphalt": "tire_asphalt"}
 const TIRE_FULL := 8.0     # m/s where the tyre reaches its mix level (-24 LUFS); walking pace sits ~10 dB under it
+const ASPHALT_TIRE_TRIM_DB := -10.0  # Bennett P20: the asphalt roll sits behind the outdoor soundscape
+const SURFACE_HYSTERESIS := 0.3       # seconds of stable ray samples before swapping a tyre loop
 const XFADE := 0.3         # s: rider loops crossfade (surface changes, pedal <-> freehub)
 const STEP := {"boards": "boards", "grass": "grass", "mulch": "grass", "gravel": "gravel", "brick": "asphalt", "asphalt": "asphalt"}
 const WHEELS := ["bike", "ebike", "trishaw"]
@@ -83,6 +85,13 @@ var people_log: Array[float] = []  # times of the recent people one-shots (PEOPL
 var _people_next := {}     # "laugh" / "chatter" / "dog_bark" -> earliest next time
 var murmur_w := 0.0        # murmur target weight (0..1, by group size)
 var surface := "asphalt"   # under the local rider, from the 10 Hz raycast
+var _surface_candidate := "asphalt"
+var _surface_candidate_s := 0.0
+var tyre_switch_count := 0   # focused P20 cadence evidence (all tyre surfaces)
+var tyre_start_offsets: Array[float] = []  # most recent 32 starts, seconds into the 4 s file
+var _tyre_pitch_drift := {}  # each surface switch varies the roll by at most 2 %
+var _surface_probe_bucket := -1
+var _surface_probe_count := 0  # focused Low-tier cadence guard
 var reverb := false
 var water_db := -80.0      # Water bus volume (the loudest water bed's gain)
 var water_hz := 16000.0    # Water bus low-pass cutoff (distance to the nearest water)
@@ -113,7 +122,7 @@ func _init():
 	for n in RIDER_LOOPS:
 		var p := AudioStreamPlayer.new()
 		p.stream = stream(n)
-		p.bus = "SFX" if n.begins_with("breath") else "Vehicle"
+		p.bus = "SFX" if n.begins_with("breath") else ("AsphaltTyre" if n == "tire_asphalt" else "Vehicle")
 		p.volume_db = -80.0
 		add_child(p)
 		loops[n] = p
@@ -512,6 +521,11 @@ func _me() -> Node:
 	return p if p is Node3D and "mode" in p else null
 
 func _process(dt: float):
+	var _pt := Time.get_ticks_usec()
+	_process_body(dt)
+	PerfTelemetry.add(&"audio", Time.get_ticks_usec() - _pt)
+
+func _process_body(dt: float):
 	if not get_tree().paused:
 		_now += dt
 	var m := _main()
@@ -555,7 +569,13 @@ func _loops(dt: float):  # equal-length XFADE crossfades in gain: a surface chan
 		loop_w[n] = move_toward(loop_w[n], 1.0 if on else 0.0, dt / XFADE)
 		pl.volume_db = float(_last.get("lvl_" + n, -80.0)) + linear_to_db(maxf(sin(loop_w[n] * PI / 2.0), 0.0001))
 		if loop_w[n] > 0.0 and not pl.playing and pl.stream:
-			pl.play(randf() * pl.stream.get_length())
+			var offset: float = randf() * pl.stream.get_length()
+			if n.begins_with("tire_"):
+				tyre_switch_count += 1
+				tyre_start_offsets.append(offset)
+				if tyre_start_offsets.size() > 32: tyre_start_offsets.pop_front()
+				_tyre_pitch_drift[n] = randf_range(0.98, 1.02)
+			pl.play(offset)
 		elif loop_w[n] <= 0.0 and pl.playing:
 			pl.stop()
 
@@ -845,13 +865,18 @@ func _buses(m: Node, pos: Vector3):
 				play_event("bus_door", node.global_position + node.global_basis * Vector3(1.9, 1.5, -4.7))
 
 func _rider(p: Node3D, dt: float):
-	if Engine.get_physics_frames() % 6 == 0:  # ~10 Hz surface probe
+	var probe_stride := maxi(1, roundi(float(Engine.physics_ticks_per_second) / 10.0))
+	var bucket := floori(float(Engine.get_physics_frames()) / float(probe_stride))
+	if bucket != _surface_probe_bucket:  # once per ~100 ms, even if two renders share a physics tick
+		_surface_probe_bucket = bucket
+		_surface_probe_count += 1
 		var q := PhysicsRayQueryParameters3D.create(p.global_position + Vector3.UP * 0.5, p.global_position + Vector3.DOWN * 1.5)
 		q.exclude = [p.get_rid()]
-		var hit := p.get_world_3d().direct_space_state.intersect_ray(q)
+		var hit: Dictionary = preload("res://world/ground_ray.gd").intersect(p.get_world_3d().direct_space_state, q)
 		if hit:
 			var s := surface_of(hit.collider)
-			surface = s if s not in ["", "terrain"] else ("asphalt" if s == "" or _on_road(p.global_position) else "grass")
+			var sampled: String = s if s not in ["", "terrain"] else ("asphalt" if s == "" or _on_road(p.global_position) else "grass")
+			_surface_sample(sampled, float(probe_stride) / float(Engine.physics_ticks_per_second))
 	var fuel: float = p.fuel
 	var st := rider_state({"mode": p.mode, "speed": p.speed, "top": p.MODES[p.mode].speed, "throttle": p.throttle, "sprinting": p.sprinting,
 		"stamina": p.stamina, "floor": p.is_on_floor(), "surface": surface, "thrust": p.mode == "jetpack" and fuel < _last.get("fuel", fuel), "thr": p.thr})
@@ -860,8 +885,8 @@ func _rider(p: Node3D, dt: float):
 	for n in loop_db:
 		loop_db[n] = -80.0
 	if st.tire:
-		loop_db[st.tire] = gain(st.tire) + linear_to_db(st.tire_gain)
-		loops[st.tire].pitch_scale = clampf(0.8 + v / 20.0, 0.8, 1.3) * (1.15 if p.mode == "skates" else 1.0)
+		loop_db[st.tire] = gain(st.tire) + linear_to_db(st.tire_gain) + (ASPHALT_TIRE_TRIM_DB if st.tire == "tire_asphalt" else 0.0)
+		loops[st.tire].pitch_scale = clampf(0.8 + v / 20.0, 0.8, 1.3) * (1.15 if p.mode == "skates" else 1.0) * float(_tyre_pitch_drift.get(st.tire, 1.0))
 	if st.pedal:
 		loop_db.chain_pedal_loop = gain("chain_pedal_loop")
 		loops.chain_pedal_loop.pitch_scale = clampf(st.cadence / CADENCE_REF, 0.5, 1.5)
@@ -879,6 +904,19 @@ func _rider(p: Node3D, dt: float):
 	if st.step and _step_t <= 0.0:
 		_step_t = clampf(0.95 - v * 0.07, 0.28, 0.6)
 		play_event("step_%s_%d" % [st.step, randi_range(1, 4)], null, 3.0 if p.sprinting else 0.0, randf_range(0.95, 1.05))
+
+func _surface_sample(sampled: String, sample_s: float) -> void:
+	if sampled == surface:
+		_surface_candidate = surface
+		_surface_candidate_s = 0.0
+	elif sampled != _surface_candidate:
+		_surface_candidate = sampled
+		_surface_candidate_s = 0.0
+	else:
+		_surface_candidate_s += sample_s
+		if _surface_candidate_s >= SURFACE_HYSTERESIS - 0.001:
+			surface = sampled
+			_surface_candidate_s = 0.0
 
 func _rider_off():
 	for n in loop_db:

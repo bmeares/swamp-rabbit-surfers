@@ -6,7 +6,8 @@
 //   UV2.y = ribbon width in m. Polygons (junction patches, curb extensions) carry world xz in UV and code 0.
 // mode 0 road (centre: 0 none, 1 dashed yellow, 2 double yellow; lanes per direction 1 / 2; edge: white edge lines),
 // mode 1 continental crosswalk (bars along the traffic, spaced along the walk), mode 2 brick crosswalk with white borders,
-// mode 3 concrete sidewalk (score joints every 1.5 m), mode 4 Main St (two lanes, double yellow, parking bands
+// mode 3 concrete sidewalk (score joints every 1.5 m), mode 5 gray ONE City Plaza paving,
+// mode 4 Main St (two lanes, double yellow, parking bands
 // with stall lines, curb band).
 shader_type spatial;
 render_mode cull_back;
@@ -75,8 +76,8 @@ void fragment() {
 	float patches = vnoise(world.xz * 0.09) * 0.6 + vnoise(world.xz * 0.31) * 0.4;
 	vec3 c;
 	float rough = 0.9;
-	if (mode == 3) {  // sidewalk
-		c = concrete * (0.95 + 0.08 * patches);
+	if (mode == 3 || mode == 5) {  // sidewalk or ONE City Plaza's gray paving
+		c = (mode == 5 ? vec3(0.54, 0.55, 0.56) : concrete) * (0.95 + 0.08 * patches);
 		if (code > 0.5) {
 			c = mix(c, c * 0.78, max(grid(UV.x, 1.5, 0.03), grid(across, max(w * 0.5, 1.5), 0.03) * step(3.0, w)));
 		}
@@ -150,7 +151,18 @@ void fragment() {
 		c = mix(c, pc * (0.9 + 0.1 * patches), paint * 0.92);
 	}
 	c = mix(c, c * 0.6, wet);
-	ALBEDO = mix(c, vec3(0.86, 0.88, 0.92), snow * 0.7);
+	// Sidewalks and gutters collect snow first; driven wheel paths keep their
+	// dark surface. A uniform grey blend hid the dusting on Main Street.
+	float snow_mask = 0.0;
+	if (mode == 3) {
+		snow_mask = 0.85 + 0.15 * patches;
+	} else if (mode == 2) {
+		snow_mask = 0.6 + 0.25 * patches;
+	} else {
+		float edge_snow = smoothstep(hw - 2.0, hw - 0.15, ax);
+		snow_mask = mix(0.12, 0.95, edge_snow) * (0.8 + 0.2 * patches);
+	}
+	ALBEDO = mix(c, vec3(0.92, 0.94, 0.97), clamp(snow * snow_mask * 1.25, 0.0, 1.0));
 	ROUGHNESS = mix(rough, 0.16, wet);
 	SPECULAR = mix(0.35, 0.6, wet);
 }

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "source": "refs-zoo/ZOO.md verified collection, 2026-09-27",
+  "animals": [
+    {"species_id": "masai_giraffe", "name": "Masai giraffe", "area": "africa"},
+    {"species_id": "amur_leopard", "name": "Amur leopard", "area": "asia"},
+    {"species_id": "orangutan", "name": "Orangutan", "area": "asia"},
+    {"species_id": "red_panda", "name": "Red panda", "area": "asia"},
+    {"species_id": "giant_anteater", "name": "Giant anteater", "area": "south_america"},
+    {"species_id": "american_alligator", "name": "American alligator", "area": "ektopia"},
+    {"species_id": "chilean_flamingo", "name": "Chilean flamingo", "area": "lagoon"},
+    {"species_id": "aldabra_tortoise", "name": "Aldabra tortoise", "area": "ektopia"},
+    {"species_id": "lion", "name": "Lion", "area": "africa"},
+    {"species_id": "gibbon", "name": "Gibbon", "area": "primates"}
+  ]
+}

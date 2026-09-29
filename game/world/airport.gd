@@ -3,6 +3,7 @@
 extends Node3D
 
 const PLANE := preload("res://assets/v2/vehicles/airplane.glb")
+const CONTENT := preload("res://content/content.gd")
 const STATE_TIMES := {"parked": 28.0, "taxi_out": 24.0, "line_up": 8.0,
 	"takeoff": 24.0, "climb": 36.0, "away": 55.0, "approach": 39.0,
 	"landing": 26.0, "taxi_in": 25.0}
@@ -22,6 +23,8 @@ var _clock := 0.0
 var _night := false
 var _threshold_a := Vector2.ZERO
 var _threshold_b := Vector2.ZERO
+var _runway_m := 0.0
+var _taxi_join_m := 0.0
 var _taxi_start := Vector2.ZERO
 var _taxi_end := Vector2.ZERO
 var taxi_route := PackedVector2Array()
@@ -53,12 +56,17 @@ func setup(main_node: Node3D, world_node: Node3D, world_data: Dictionary, apron_
 	taxi_route[0] = taxi_route[0].lerp(taxi_route[1], 0.75)
 	_taxi_start = taxi_route[0]
 	_taxi_end = taxi_route[-1]
+	_runway_m = _runway_length()
+	_taxi_join_m = _runway_nearest_m(_taxi_end)
 	_approach = _threshold_a - (_threshold_b - _threshold_a).normalized() * 540.0
 	_exit = _threshold_b + (_threshold_b - _threshold_a).normalized() * 690.0
 	_make_aircraft()
 	_make_threshold_lights()
 	_make_surface_markings()
 	_mark_fbo(world_data)
+	_dress_fbo_and_hangars()
+	_make_ground_service()
+	_make_perimeter()
 	_place_moving(_at_ground(_taxi_start) + Vector3.UP * 0.4, taxi_route[1] - taxi_route[0])
 
 func _taxi_path(lines: Array, from: Vector2) -> PackedVector2Array:
@@ -178,6 +186,7 @@ func _mark_fbo(world_data: Dictionary):
 	marker.modulate = Color("#F5EAD2")
 	marker.outline_modulate = Color("#24404A")
 	marker.position = Vector3(0,2.25,-0.1)
+	marker.rotation.y = PI  # the terminal walk approaches the sign from local -Z
 	marker.visibility_range_end = 160.0
 	fbo_sign.add_child(marker)
 	var best := INF
@@ -226,13 +235,64 @@ func _mark_fbo(world_data: Dictionary):
 	heading.pixel_size = 0.004
 	heading.modulate = Color("#F7E7C4")
 	heading.position = Vector3(0,2.58,-0.09)
+	heading.rotation.y = PI  # Label3D faces +Z; the Airport Road approach sees -Z.
 	sign.add_child(heading)
+	var heading_back := heading.duplicate() as Label3D
+	heading_back.name = "AirportRoadSignReverse"
+	heading_back.position.z = 0.09
+	heading_back.rotation.y = 0.0
+	sign.add_child(heading_back)
 	var cap := MeshInstance3D.new()
 	cap.mesh = BoxMesh.new()
 	cap.mesh.size = Vector3(4.0,0.1,0.2)
 	cap.position = Vector3(0,3.24,0)
 	cap.material_override = gold
 	sign.add_child(cap)
+
+func _dress_fbo_and_hangars():
+	# The authored buildings carry their own cladding and glass. These readable
+	# front signs and bay numbers identify the operating FBO at walking distance.
+	if world == null: return
+	var terminal: Node3D = world.find_child("kgmu_terminal_*",true,false)
+	if terminal:
+		var board := BoxMesh.new()
+		board.size = Vector3(9.8,0.9,0.12)
+		_airliner_part(terminal,board,Vector3(0,4.35,-9.12),Color("#284E5B"))
+		var title := Label3D.new()
+		title.name = "KGMU_FBO_Name"
+		title.text = "GREENVILLE DOWNTOWN AIRPORT"
+		title.font_size = 57
+		title.pixel_size = 0.006
+		title.modulate = Color("#FFF1D3")
+		title.position = Vector3(0,4.36,-9.20)
+		title.rotation.y = PI
+		terminal.add_child(title)
+		var lower := Label3D.new()
+		lower.name = "KGMU_FBO_Lessons"
+		lower.text = "FBO  ·  FLIGHT LESSONS"
+		lower.font_size = 48
+		lower.pixel_size = 0.0055
+		lower.modulate = Color("#245566")
+		lower.position = Vector3(0,3.48,-9.22)
+		lower.rotation.y = PI
+		terminal.add_child(lower)
+	var hangars := world.find_children("kgmu_hangar_*","Node3D",true,false)
+	for i in hangars.size():
+		var h: Node3D = hangars[i]
+		var large := h.name.begins_with("kgmu_hangar_large")
+		var front := -18.24 if large else -11.18
+		var height := 8.17 if large else 6.29
+		var panel := BoxMesh.new()
+		panel.size = Vector3(9.2,0.86,0.11)
+		_airliner_part(h,panel,Vector3(0,height,front),Color("#426470"))
+		var number := Label3D.new()
+		number.name = "KGMU_HangarNumber_%02d" % (i+1)
+		number.text = "HANGAR  %02d" % (i+1)
+		number.font_size = 56
+		number.pixel_size = 0.004
+		number.modulate = Color("#FFF4DC")
+		number.position = Vector3(0,height,front-0.075)
+		h.add_child(number)
 
 func _ground(p: Vector2) -> float:
 	if main and main.has_method("ground"):
@@ -276,6 +336,198 @@ func _make_aircraft():
 		add_child(a)
 		_build_airliner(a)
 		airliners.append(a)
+
+func _make_ground_service():
+	# The service row sits beside the tie-downs, so its cab, glass and hose are
+	# legible from pedestrian height instead of reading as an anonymous box.
+	var truck := Node3D.new()
+	truck.name = "KGMU_FuelTruck"
+	truck.position = _at_ground(Vector2(4594,-70))
+	add_child(truck)
+	var cab := BoxMesh.new()
+	cab.size = Vector3(2.6,1.95,2.4)
+	_airliner_part(truck,cab,Vector3(0,1.4,-2.4),Color("#2D6673"))
+	var glass := BoxMesh.new()
+	glass.size = Vector3(2.25,0.83,0.035)
+	_airliner_part(truck,glass,Vector3(0,1.85,-3.625),Color("#9BC7D2"))
+	var grill := BoxMesh.new()
+	grill.size = Vector3(1.35,0.48,0.045)
+	_airliner_part(truck,grill,Vector3(0,0.94,-3.65),Color("#BEC5BE"))
+	for x in [-0.98,0.98]:
+		var lamp := SphereMesh.new()
+		lamp.radius = 0.16
+		lamp.height = 0.32
+		_airliner_part(truck,lamp,Vector3(x,0.98,-3.68),Color("#FBE7A1"))
+		var window := BoxMesh.new()
+		window.size = Vector3(0.04,0.75,1.25)
+		_airliner_part(truck,window,Vector3(x*1.33,1.85,-2.35),Color("#98C5D1"))
+	var chassis := BoxMesh.new()
+	chassis.size = Vector3(2.5,0.4,7.2)
+	_airliner_part(truck,chassis,Vector3(0,0.7,0.5),Color("#38484D"))
+	var tank := CylinderMesh.new()
+	tank.top_radius = 1.0
+	tank.bottom_radius = 1.0
+	tank.height = 4.3
+	tank.radial_segments = 10
+	_airliner_part(truck,tank,Vector3(0,1.9,1.1),Color("#ECEAD9"),PI*0.5)
+	for z in [-0.6,2.8]:
+		var strap := BoxMesh.new()
+		strap.size = Vector3(2.1,0.15,0.13)
+		_airliner_part(truck,strap,Vector3(0,2.6,z),Color("#2D6673"))
+	var tire := CylinderMesh.new()
+	tire.top_radius = 0.55
+	tire.bottom_radius = 0.55
+	tire.height = 0.28
+	for x in [-1.35,1.35]:
+		for z in [-2.35,1.9]:
+			var wheel := MeshInstance3D.new()
+			wheel.mesh = tire
+			wheel.position = Vector3(x,0.58,z)
+			wheel.rotation.z = PI*0.5
+			wheel.material_override = _paint(Color("#22292B"))
+			truck.add_child(wheel)
+	var label := Label3D.new()
+	label.text = "KGMU  FUEL"
+	label.font_size = 48
+	label.pixel_size = 0.005
+	label.modulate = Color("#153C48")
+	label.position = Vector3(0,2.13,1.1)
+	truck.add_child(label)
+	var hose := BoxMesh.new()
+	hose.size = Vector3(0.11,0.8,0.11)
+	_airliner_part(truck,hose,Vector3(1.15,1.45,1.9),Color("#22272A"))
+	var tug := Node3D.new()
+	tug.name = "KGMU_RampTug"
+	tug.position = _at_ground(Vector2(4558,-67))
+	add_child(tug)
+	var tug_base := BoxMesh.new()
+	tug_base.size = Vector3(2.2,0.72,3.1)
+	_airliner_part(tug,tug_base,Vector3(0,0.72,0),Color("#D6A343"))
+	var tug_hood := BoxMesh.new()
+	tug_hood.size = Vector3(2.0,0.6,1.3)
+	_airliner_part(tug,tug_hood,Vector3(0,1.25,-0.75),Color("#E3B450"))
+	var seat := BoxMesh.new()
+	seat.size = Vector3(1.3,0.25,0.45)
+	_airliner_part(tug,seat,Vector3(0,1.25,0.8),Color("#304246"))
+	for x in [-1.15,1.15]:
+		for z in [-1.0,1.0]:
+			var tw := CylinderMesh.new()
+			tw.top_radius = 0.37
+			tw.bottom_radius = 0.37
+			tw.height = 0.19
+			tw.radial_segments = 10
+			_airliner_part(tug,tw,Vector3(x,0.38,z),Color("#252B2D"))
+			tug.get_child(tug.get_child_count()-1).rotation.z = PI*0.5
+	var towbar := BoxMesh.new()
+	towbar.size = Vector3(0.15,0.15,3.5)
+	_airliner_part(tug,towbar,Vector3(0,0.52,-3.25),Color("#D9A94E"))
+	for i in 4:
+		var crew := Node3D.new()
+		crew.name = "KGMU_RampCrew_%d" % i
+		crew.position = _at_ground([Vector2(4550,-71),Vector2(4590,-63),Vector2(4632,-67),Vector2(4524,-82)][i])
+		crew.rotation.y = float(i)*1.7
+		add_child(crew)
+		var body: Node3D = CONTENT.npc_body({"id":"kgmu_ramp_%d" % i,"body_type":"average" if i%2 == 0 else "athletic","sex":"male" if i%2 == 0 else "female","age_band":"adult","outfit_style":"work","outfit":"airport_ground_crew"})
+		crew.add_child(body)
+		if body.has_meta("lod1"):
+			crew.add_child(body.get_meta("lod1"))
+	var fence_mat := _paint(Color("#86979B"))
+	for i in 12:
+		var x := 4518.0 + i * 12.0
+		var post := MeshInstance3D.new()
+		post.name = "RampFencePost_%d" % i
+		var shape := BoxMesh.new()
+		shape.size = Vector3(0.11,2.25,0.11)
+		post.mesh = shape
+		post.position = _at_ground(Vector2(x,-128)) + Vector3.UP*1.12
+		post.material_override = fence_mat
+		add_child(post)
+		if i > 0:
+			for y in [0.9,1.95]:
+				var rail := MeshInstance3D.new()
+				rail.name = "RampFenceRail_%d" % i
+				var bar := BoxMesh.new()
+				bar.size = Vector3(12.0,0.06,0.06)
+				rail.mesh = bar
+				rail.position = _at_ground(Vector2(x-6.0,-128)) + Vector3.UP*y
+				rail.material_override = fence_mat
+				add_child(rail)
+
+func _make_perimeter():
+	# An airport perimeter and tree line give the 01/19 approaches a real edge.
+	# MultiMeshes keep these long runs to four draw calls rather than hundreds.
+	var posts := MultiMesh.new()
+	posts.transform_format = MultiMesh.TRANSFORM_3D
+	var post_mesh := BoxMesh.new()
+	post_mesh.size = Vector3(0.12,2.1,0.12)
+	post_mesh.material = _paint(Color("#839399"))
+	posts.mesh = post_mesh
+	var rails := MultiMesh.new()
+	rails.transform_format = MultiMesh.TRANSFORM_3D
+	var rail_mesh := BoxMesh.new()
+	rail_mesh.size = Vector3(0.08,0.08,24.0)
+	rail_mesh.material = _paint(Color("#9BA8A9"))
+	rails.mesh = rail_mesh
+	var trunk := MultiMesh.new()
+	trunk.transform_format = MultiMesh.TRANSFORM_3D
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.16
+	trunk_mesh.bottom_radius = 0.23
+	trunk_mesh.height = 3.8
+	trunk_mesh.radial_segments = 6
+	trunk_mesh.material = _paint(Color("#6A5A4A"))
+	trunk.mesh = trunk_mesh
+	var crowns := MultiMesh.new()
+	crowns.transform_format = MultiMesh.TRANSFORM_3D
+	crowns.use_colors = true
+	var crown_mesh := SphereMesh.new()
+	crown_mesh.radius = 3.4
+	crown_mesh.height = 6.4
+	crown_mesh.radial_segments = 8
+	crown_mesh.rings = 5
+	var foliage := _paint(Color.WHITE)
+	foliage.vertex_color_use_as_albedo = true
+	crown_mesh.material = foliage
+	crowns.mesh = crown_mesh
+	var fence_count := int(_runway_m/24.0)*2
+	posts.instance_count = fence_count
+	rails.instance_count = fence_count*2
+	var tree_count: int = maxi(0,int((_runway_m-350.0)/38.0))*2
+	trunk.instance_count = tree_count
+	crowns.instance_count = tree_count
+	var post_i := 0
+	var rail_i := 0
+	for j in int(_runway_m/24.0):
+		var m := j*24.0+12.0
+		var tangent := (_runway_at(m+2.0)-_runway_at(m-2.0)).normalized()
+		var lateral := tangent.orthogonal()
+		var rot := Basis(Vector3.UP,atan2(-tangent.x,-tangent.y))
+		for side in [-1.0,1.0]:
+			var q: Vector2 = _runway_at(m)+lateral*side*85.0
+			var at := _at_ground(q)
+			posts.set_instance_transform(post_i,Transform3D(rot,at+Vector3.UP*1.05))
+			post_i += 1
+			for height in [0.85,1.8]:
+				rails.set_instance_transform(rail_i,Transform3D(rot,at+Vector3.UP*height))
+				rail_i += 1
+	var tree_i := 0
+	for j in int((_runway_m-350.0)/38.0):
+		var m := 175.0+j*38.0
+		var tangent := (_runway_at(m+2.0)-_runway_at(m-2.0)).normalized()
+		var lateral := tangent.orthogonal()
+		for side in [-1.0,1.0]:
+			var q: Vector2 = _runway_at(m+float((j*17)%13)-6.0)+lateral*side*(153.0+float((j*7)%5)*5.0)
+			var at := _at_ground(q)
+			trunk.set_instance_transform(tree_i,Transform3D(Basis.IDENTITY,at+Vector3.UP*1.9))
+			var size := 0.83+float((j*11)%7)*0.065
+			crowns.set_instance_transform(tree_i,Transform3D(Basis.IDENTITY.scaled(Vector3(size,0.8+size*0.2,size)),at+Vector3.UP*(5.2+size*0.3)))
+			crowns.set_instance_color(tree_i,[Color("#526F4D"),Color("#60794F"),Color("#6D8558")][j%3])
+			tree_i += 1
+	for item in [["KGMU_PerimeterPosts",posts],["KGMU_PerimeterRails",rails],["KGMU_TreeTrunks",trunk],["KGMU_TreeCrowns",crowns]]:
+		var n := MultiMeshInstance3D.new()
+		n.name = item[0]
+		n.multimesh = item[1]
+		add_child(n)
 
 func _airliner_part(parent: Node3D, mesh: Mesh, at: Vector3, paint: Color, tilt := 0.0):
 	var m := MeshInstance3D.new()
@@ -358,46 +610,108 @@ func _paint(c: Color) -> StandardMaterial3D:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return m
 
-func _strip(name_: String, at: Vector2, length: float, width: float, angle: float, paint: Material):
+func _strip(name_: String, at: Vector2, length: float, width: float, angle: float, paint: Material, lift := 0.23):
 	var n := MeshInstance3D.new()
 	n.name = "%s_%d" % [name_, get_child_count()]
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(width, 0.025, length)
 	n.mesh = mesh
-	n.position = _at_ground(at) + Vector3.UP * 0.23
+	n.position = _at_ground(at) + Vector3.UP * lift
 	n.rotation.y = angle
 	n.material_override = paint
 	add_child(n)
+
+func _runway_ribbon(name_: String, lateral_m: float, width_m: float, paint: Material, lift: float):
+	# Draped 8 m quads share vertices along the source polyline. Long flat box
+	# strips stepped above the sloped south 01 end and hid its painted number.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in ceili(_runway_m/8.0):
+		var m0 := float(i)*8.0
+		var m1 := minf(_runway_m,float(i+1)*8.0)
+		var quad := []
+		for m in [m0,m1]:
+			var q := _runway_at(m)
+			var tangent := (_runway_at(minf(m+0.5,_runway_m))-_runway_at(maxf(m-0.5,0.0))).normalized()
+			var side := tangent.orthogonal()
+			for edge in [-1.0,1.0]:
+				var pt: Vector2 = q+side*(lateral_m+edge*width_m*0.5)
+				quad.append(_at_ground(pt)+Vector3.UP*lift)
+		for k in [0,1,2,1,3,2]: st.add_vertex(quad[k])
+	st.generate_normals()
+	var mesh := MeshInstance3D.new()
+	mesh.name = name_
+	mesh.mesh = st.commit()
+	mesh.material_override = paint
+	add_child(mesh)
+
+func _paint_runway_ref(at: Vector2, inward: Vector2, side: Vector2, ref: String, white: Material):
+	var yaw := atan2(-inward.x,-inward.y)
+	for digit_index in 2:
+		var digit := ref[digit_index]
+		# World side is screen-left from each threshold approach.
+		var x := 2.65 if digit_index == 0 else -2.65
+		var center := at+inward*46.0+side*x
+		var strokes := []
+		match digit:
+			"0": strokes = [[-1.15,0.0,8.0,0.68],[1.15,0.0,8.0,0.68],[0.0,-4.0,0.68,3.0],[0.0,4.0,0.68,3.0]]
+			"1": strokes = [[0.0,0.0,8.0,0.9],[-0.55,3.65,0.68,1.6],[0.0,-4.0,0.68,2.7]]
+			"9": strokes = [[-1.15,2.0,4.0,0.68],[1.15,0.0,8.0,0.68],[0.0,4.0,0.68,3.0],[0.0,0.2,0.68,3.0],[0.0,-4.0,0.68,3.0]]
+		for stroke in strokes:
+			_strip("PaintedRunwayNumber_%s" % ref,center+side*stroke[0]+inward*stroke[1],stroke[2],stroke[3],yaw,white,0.34)
 
 func _make_surface_markings():
 	var white := _paint(Color("#EAECE6"))
 	var yellow := _paint(Color("#D8AE4B"))
 	var red := _paint(Color("#D45C4D"))
+	var runway_paint := _paint(Color("#4D555B"))
+	var taxi_paint := _paint(Color("#414A50"))
 	var axis := (_threshold_b-_threshold_a).normalized()
 	var side := axis.orthogonal()
 	var yaw := atan2(-axis.x,-axis.y)
-	var length := _threshold_a.distance_to(_threshold_b)
-	for i in int(length / 45.0):
-		var q := _threshold_a + axis * (48.0 + i * 45.0)
-		if q.distance_to(_threshold_a) > length - 55.0: break
-		_strip("RunwayCentreline",q,24.0,0.9,yaw,white)
+	# A single draped surface per material keeps 01/19 grey and avoids a step
+	# between the long OSM source segments at the sloped south threshold.
+	_runway_ribbon("RunwayAsphaltSurface",0.0,30.0,runway_paint,0.19)
+	_runway_ribbon("RunwayEdgeLeftSurface",-14.2,0.25,white,0.25)
+	_runway_ribbon("RunwayEdgeRightSurface",14.2,0.25,white,0.25)
+	for i in range(1,taxi_route.size()):
+		var a: Vector2 = taxi_route[i-1]
+		var b: Vector2 = taxi_route[i]
+		if a.distance_to(b) < 0.3: continue
+		var angle := atan2(-(b-a).x,-(b-a).y)
+		_strip("TaxiwayA",(a+b)*0.5,a.distance_to(b)+0.3,12.0,angle,taxi_paint,0.20)
+		_strip("TaxiwayACentre",(a+b)*0.5,a.distance_to(b)+0.2,0.18,angle,yellow,0.24)
+	for i in int(_runway_m / 45.0):
+		var m := 48.0 + i * 45.0
+		if m > _runway_m-55.0: break
+		var q := _runway_at(m)
+		var d := (_runway_at(m+2.0)-_runway_at(m-2.0)).normalized()
+		_strip("RunwayCentreline",q,24.0,0.9,atan2(-d.x,-d.y),white)
 	for at in [_threshold_a,_threshold_b]:
 		var inward := axis if at == _threshold_a else -axis
 		for s in [-1.0,1.0]:
 			for k in 4:
 				_strip("ThresholdBar",at + inward * 18.0 + side * s * (3.0+k*2.7),11.0,1.7,yaw,white)
 			_strip("RunwayAimingPoint",at + inward * 155.0 + side * s * 8.0,45.0,5.0,yaw,white)
-		# Surface numbers face arriving pilots, lying flat on the runway.
+			for mark in [235.0,325.0,415.0]:
+				for lateral in [6.0,10.0]:
+					_strip("TouchdownZone",at + inward * mark + side * s * lateral,16.0,1.4,yaw,white)
+		# Source points run north/19 -> south/01. Paint each numeral from short
+		# terrain-following strokes; the text node stays hidden as a map/guard tag.
 		var number := Label3D.new()
 		number.name = "RunwayNumber_%d" % get_child_count()
-		number.text = "01" if at == _threshold_a else "19"
+		number.text = "19" if at == _threshold_a else "01"
+		number.set_meta("painted_ref","19" if at == _threshold_a else "01")
+		number.visible = false
 		number.font_size = 150
 		number.pixel_size = 0.08
 		number.modulate = Color("#F1F2EC")
 		number.no_depth_test = false
 		number.position = _at_ground(at + inward * 46.0) + Vector3.UP * 0.28
-		number.rotation = Vector3(-PI/2.0,yaw + (0.0 if at == _threshold_a else PI),0)
+		var right: Vector2 = side if at == _threshold_a else -side
+		number.basis = Basis(Vector3(right.x,0,right.y),Vector3(inward.x,0,inward.y),Vector3.UP)
 		add_child(number)
+		_paint_runway_ref(at,inward,right,number.text,white)
 		for k in 4:
 			var lamp := MeshInstance3D.new()
 			lamp.name = "PAPI_%d" % get_child_count()
@@ -414,6 +728,29 @@ func _make_surface_markings():
 		var d := b-a
 		if d.length() < 0.2: continue
 		_strip("TaxiCentreline",(a+b)*0.5,d.length(),0.14,atan2(-d.x,-d.y),yellow)
+	# FAA-style hold-short pair on the connected taxi route, with the mandatory
+	# runway sign beside it. Keep the bars back from the runway intersection.
+	var hold: Dictionary = _taxi_sample(0.91)
+	var hold_q: Vector2 = hold.point
+	var hold_dir: Vector2 = hold.heading
+	var hold_angle := atan2(-hold_dir.x,-hold_dir.y)
+	for offset in [-1.4,-0.7,0.7,1.4]:
+		_strip("TaxiHoldShort",hold_q+hold_dir*offset,0.16,10.2,hold_angle,yellow,0.26)
+	var hold_sign := Node3D.new()
+	hold_sign.name = "KGMU_HoldShortSign_01_19"
+	hold_sign.position = _at_ground(hold_q+hold_dir.orthogonal()*8.0)
+	hold_sign.rotation.y = hold_angle
+	add_child(hold_sign)
+	var sign_board := BoxMesh.new()
+	sign_board.size = Vector3(2.7,0.75,0.16)
+	_airliner_part(hold_sign,sign_board,Vector3(0,0.85,0),Color("#A53335"))
+	var sign_label := Label3D.new()
+	sign_label.text = "01 – 19"
+	sign_label.font_size = 60
+	sign_label.pixel_size = 0.005
+	sign_label.modulate = Color("#FFF5E6")
+	sign_label.position = Vector3(0,0.86,-0.09)
+	hold_sign.add_child(sign_label)
 
 func _place_moving(pos: Vector3, direction: Vector2, bank := 0.0):
 	if moving == null:
@@ -425,6 +762,36 @@ func _place_moving(pos: Vector3, direction: Vector2, bank := 0.0):
 
 func _lerp_ground(a: Vector2, b: Vector2, t: float) -> Vector3:
 	return _at_ground(a.lerp(b, t)) + Vector3.UP * 0.4
+
+func _runway_length() -> float:
+	var distance := 0.0
+	for i in range(1,runway.size()): distance += runway[i-1].distance_to(runway[i])
+	return distance
+
+func _runway_at(m: float) -> Vector2:
+	var remaining := clampf(m,0.0,_runway_m)
+	for i in range(1,runway.size()):
+		var segment := runway[i-1].distance_to(runway[i])
+		if remaining <= segment: return runway[i-1].lerp(runway[i],remaining/maxf(segment,0.001))
+		remaining -= segment
+	return runway[-1] if not runway.is_empty() else Vector2.ZERO
+
+func _runway_nearest_m(q: Vector2) -> float:
+	var best := INF
+	var best_m := 0.0
+	var walked := 0.0
+	for i in range(1,runway.size()):
+		var a: Vector2 = runway[i-1]
+		var b: Vector2 = runway[i]
+		var d := b-a
+		var segment := d.length()
+		var t := clampf((q-a).dot(d)/maxf(d.length_squared(),0.001),0.0,1.0)
+		var separation := q.distance_squared_to(a+d*t)
+		if separation < best:
+			best = separation
+			best_m = walked+segment*t
+		walked += segment
+	return best_m
 
 func _trajectory(phase: String, t: float) -> Dictionary:
 	var dir := (_threshold_b - _threshold_a).normalized()
@@ -440,10 +807,10 @@ func _trajectory(phase: String, t: float) -> Dictionary:
 			p = _at_ground(taxi.point) + Vector3.UP * 0.4
 			heading = taxi.heading
 		"line_up":
-			p = _lerp_ground(_taxi_end, _taxi_end, 0.0)
+			p = _lerp_ground(_taxi_end, _runway_at(_taxi_join_m), smoothstep(0.0,1.0,t))
 			heading = _taxi_sample(1.0).heading.lerp(dir, smoothstep(0.0,1.0,t)).normalized()
 		"takeoff":
-			var xz := _taxi_end.lerp(_threshold_b, t)
+			var xz := _runway_at(lerpf(_taxi_join_m,_runway_m,t))
 			p = _at_ground(xz) + Vector3.UP * (0.4 + pow(maxf(0.0, t - 0.38) / 0.62, 1.5) * 85.0)
 		"climb":
 			var xz := _threshold_b.lerp(_exit, t)
@@ -455,7 +822,8 @@ func _trajectory(phase: String, t: float) -> Dictionary:
 			var xz := _approach.lerp(_threshold_a, t)
 			p = _at_ground(xz) + Vector3.UP * lerpf(195.0, 22.0, t)
 		"landing":
-			var xz := _threshold_a.lerp(_taxi_end, t)
+			var xz := _runway_at(_taxi_join_m * minf(t / 0.95,1.0))
+			if t > 0.95: xz = xz.lerp(_taxi_end,(t-0.95)/0.05)
 			p = _at_ground(xz) + Vector3.UP * (22.0 * pow(1.0 - t, 4.0) + 0.4)
 		"taxi_in":
 			var taxi := _taxi_sample(1.0-smoothstep(0.0, 1.0, t))
@@ -464,6 +832,11 @@ func _trajectory(phase: String, t: float) -> Dictionary:
 	return {"position": p, "heading": heading, "bank": bank}
 
 func _process(dt: float):
+	var _pt := Time.get_ticks_usec()
+	_process_body(dt)
+	PerfTelemetry.add(&"airport", Time.get_ticks_usec() - _pt)
+
+func _process_body(dt: float):
 	if moving == null:
 		return
 	_clock += dt
@@ -479,7 +852,9 @@ func _process(dt: float):
 	for i in airliners.size():
 		var a := airliners[i]
 		var q := fposmod(_clock * (0.0035 + i * 0.0008) + float(i) * 0.52, 1.0)
-		a.position = Vector3(3700.0 + q * 4500.0, 900.0 - q * 160.0 + i * 110.0, -4200.0 + q * 3200.0)
+		# Airline traffic for nearby GSP crosses Greenville high above this GA
+		# field; the segment remains inside the streamed city from KGMU views.
+		a.position = Vector3(3200.0 + q * 4000.0, 330.0 - q * 90.0 + i * 110.0, -400.0 + q * 1000.0)
 		a.rotation.y = deg_to_rad(-54.0)
 	var nt := 0.0
 	if main and main.get("env"):

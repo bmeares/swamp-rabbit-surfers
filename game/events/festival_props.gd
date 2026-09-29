@@ -55,16 +55,19 @@ static func _cylinder(st: SurfaceTool, at: Vector3, radius: float, length: float
 		_tri(st,at-along*length*0.5,b0,a0,color.darkened(0.12))
 
 static func _round(st: SurfaceTool, at: Vector3, size: Vector3, color: Color):
-	# A deliberately faceted oval reads as a head or instrument at festival scale.
-	var top := at + Vector3.UP * size.y*0.5
-	var bottom := at - Vector3.UP * size.y*0.5
-	for i in 10:
-		var a := TAU*i/10.0
-		var b := TAU*(i+1)/10.0
-		var p := at + Vector3(cos(a)*size.x*0.5,0,sin(a)*size.z*0.5)
-		var q := at + Vector3(cos(b)*size.x*0.5,0,sin(b)*size.z*0.5)
-		_tri(st,top,p,q,color.lightened(0.06))
-		_tri(st,bottom,q,p,color.darkened(0.07))
+	# Two pointed cones made the seated crowd read as diamond heads close up.
+	# Four latitude bands keep the pooled mesh rounded without extra draw calls.
+	for band in 4:
+		var lo := -PI*0.5 + PI*float(band)/4.0
+		var hi := -PI*0.5 + PI*float(band+1)/4.0
+		for i in 10:
+			var a := TAU*float(i)/10.0
+			var b := TAU*float(i+1)/10.0
+			var p := at + Vector3(cos(lo)*cos(a)*size.x*0.5,sin(lo)*size.y*0.5,cos(lo)*sin(a)*size.z*0.5)
+			var q := at + Vector3(cos(lo)*cos(b)*size.x*0.5,sin(lo)*size.y*0.5,cos(lo)*sin(b)*size.z*0.5)
+			var r := at + Vector3(cos(hi)*cos(b)*size.x*0.5,sin(hi)*size.y*0.5,cos(hi)*sin(b)*size.z*0.5)
+			var s := at + Vector3(cos(hi)*cos(a)*size.x*0.5,sin(hi)*size.y*0.5,cos(hi)*sin(a)*size.z*0.5)
+			_quad(st,p,q,r,s,color.lightened(0.025*float(band)))
 
 static func _roof(st: SurfaceTool, width: float, depth: float, eave: float, peak: float, color: Color):
 	var a := Vector3(-width/2,eave,-depth/2)
@@ -92,6 +95,9 @@ static func _tent(st: SurfaceTool, kind: String):
 	if kind == "food_tent":
 		for i in 4:
 			_box(st, Vector3(-0.85+i*0.56,1.04,-0.95), Vector3(0.32,0.09,0.26), Color("#D39A55") if i%2==0 else Color("#A74B37"))
+		for i in 5:
+			_round(st, Vector3(-0.95+i*0.46,1.20,-0.96), Vector3(0.26,0.24,0.23),
+				Color("#E6AF59") if i%3==0 else (Color("#BA6040") if i%3==1 else Color("#8B9D56")))
 	else:
 		for i in 3:
 			_box(st, Vector3(-0.8+i*0.8,1.46,0.64), Vector3(0.56,0.74,0.045), [Color("#628B8D"),Color("#D8A04E"),Color("#B76C5A")][i])
@@ -116,6 +122,9 @@ static func _stage(st: SurfaceTool):
 	for x in [-3.3,3.2]:
 		_box(st, Vector3(x,2.5,-1.4), Vector3(0.05,2.6,0.05), steel)
 		_box(st, Vector3(x,3.8,-1.4), Vector3(0.2,0.08,0.1), Color("#24262B"))
+	# Dressed performer cast is added by Events at runtime, sharing the city's
+	# wardrobe rather than baking block figures into the stage mesh.
+	_cylinder(st,Vector3(3.0,1.88,-1.30),0.13,0.74,Vector3.FORWARD,Color("#D7B16F"),8)
 
 static func _marcher(st: SurfaceTool):
 	var jacket := Color("#B33E39")
@@ -131,6 +140,21 @@ static func _marcher(st: SurfaceTool):
 		_cylinder(st, Vector3(x,1.21,0), 0.065, 0.62, Vector3.UP, jacket, 7)
 	_cylinder(st, Vector3(0,1.09,-0.29), 0.3, 0.25, Vector3.FORWARD, Color("#D7BE82"), 12)
 	_cylinder(st, Vector3(0,1.09,-0.43), 0.27, 0.025, Vector3.FORWARD, Color("#EEE6D4"), 12)
+
+static func crowd_mesh() -> ArrayMesh:
+	if meshes.has("festival_crowd"): return meshes.festival_crowd
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_box(st,Vector3(0,1.08,0),Vector3(0.43,0.78,0.27),Color.WHITE)
+	_round(st,Vector3(0,1.64,0),Vector3(0.29,0.33,0.26),Color("#D8AE88"))
+	for side in [-1.0,1.0]:
+		_box(st,Vector3(side*0.12,0.4,0),Vector3(0.12,0.78,0.16),Color("#3D4650"))
+		_box(st,Vector3(side*0.28,1.08,0),Vector3(0.1,0.7,0.12),Color("#D8AE88"))
+	st.generate_normals()
+	var mesh := st.commit()
+	mesh.surface_set_material(0,_material())
+	meshes.festival_crowd = mesh
+	return mesh
 
 static func _float(st: SurfaceTool):
 	var berry := Color("#9C3941")
@@ -175,6 +199,26 @@ static func build(kind: String, size: Vector3) -> Node3D:
 		match kind:
 			"food_tent", "booth_tent": _tent(st,kind)
 			"stage": _stage(st)
+			"food_truck":
+				_box(st,Vector3(0,1.25,0),Vector3(5.7,2.1,2.5),Color("#D16A4B"))
+				_box(st,Vector3(-1.9,1.5,-1.3),Vector3(1.2,1.0,0.05),Color("#9DC4C6"))
+				_box(st,Vector3(1.05,1.55,-1.3),Vector3(2.3,0.85,0.06),Color("#32545A"))
+				_box(st,Vector3(1.05,2.07,-1.5),Vector3(2.8,0.12,0.85),Color("#F2DCA7"))
+				_box(st,Vector3(0,2.8,0),Vector3(6.0,0.16,2.7),Color("#F6E9D2"))
+				for x in [-2.0,2.0]:
+					for z in [-1.16,1.16]: _cylinder(st,Vector3(x,0.43,z),0.42,0.18,Vector3.FORWARD,Color("#29343B"),10)
+			"art_pedestal":
+				_box(st,Vector3(0,0.62,0),Vector3(1.7,1.2,1.7),Color("#E8E1D5"))
+				_box(st,Vector3(0,1.24,0),Vector3(1.92,0.14,1.92),Color("#B8C8C4"))
+				_cylinder(st,Vector3(0,1.98,0),0.52,1.2,Vector3.UP,Color("#4E8790"),10)
+				_box(st,Vector3(0.42,2.57,0),Vector3(0.22,0.95,0.22),Color("#D8A85B"))
+			"festival_banner":
+				for x in [-2.15,2.15]: _box(st,Vector3(x,1.9,0),Vector3(0.12,3.8,0.12),Color("#416274"))
+				_box(st,Vector3(0,2.65,0),Vector3(4.35,0.95,0.08),Color("#C35A4E"))
+				_box(st,Vector3(0,2.12,0),Vector3(4.3,0.12,0.12),Color("#EDC775"))
+			"trash_can":
+				_cylinder(st,Vector3(0,0.47,0),0.38,0.9,Vector3.UP,Color("#4F6667"),10)
+				_cylinder(st,Vector3(0,0.93,0),0.43,0.1,Vector3.UP,Color("#D6C89E"),10)
 			"barrier":
 				_box(st,Vector3(0,0.73,0),Vector3(2.5,0.67,0.12),Color("#E9E4D5"))
 				for x in [-0.9,0.0,0.9]: _box(st,Vector3(x,0.74,-0.07),Vector3(0.34,0.64,0.04),Color("#D9784E"))

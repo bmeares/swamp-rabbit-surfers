@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_18d16"]
+albedo_color = Color(0.7882353, 0.7254902, 0.58431375, 1)
+roughness = 0.96
+
+[sub_resource type="BoxMesh" id="BoxMesh_kodkd"]
+size = Vector3(128, 0.12, 5.5)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bsba8"]
+size = Vector3(128, 0.12, 5.5)
+
+[node name="Chunk_1_-1" type="Node3D" unique_id=2027162790]
+metadata/chunk_id = Vector2i(1, -1)
+
+[node name="Trail Connector" type="MeshInstance3D" parent="." unique_id=1012531506]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 192, 0.04, -64)
+material_override = SubResource("StandardMaterial3D_18d16")
+mesh = SubResource("BoxMesh_kodkd")
+
+[node name="Trail ConnectorCollision" type="StaticBody3D" parent="." unique_id=1684567563]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 192, 0.04, -64)
+
+[node name="@CollisionShape3D@113" type="CollisionShape3D" parent="Trail ConnectorCollision" unique_id=962738356]
+shape = SubResource("BoxShape3D_bsba8")

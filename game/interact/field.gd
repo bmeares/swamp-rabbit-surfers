@@ -35,6 +35,7 @@ var _swapped := 0
 var _swap_t := 0.0
 var _pulses := []                # [center Vector3, t_left]: tree shakes
 var shader: Shader
+var _globals_registered := false
 
 func _init():
 	data.resize(N * N)
@@ -44,13 +45,13 @@ func _init():
 	noise.frequency = 1.0
 
 func register_globals():
-	var have := RenderingServer.global_shader_parameter_get_list()
 	for g in [["interact_disturb", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, tex], ["interact_disturb_origin", RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2(-1e6, -1e6)],
 			["interact_disturb_size", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, SIZE], ["interact_wind", RenderingServer.GLOBAL_VAR_TYPE_VEC2, wind]]:
-		if g[0] in have:
+		if _globals_registered or ProjectSettings.has_setting("shader_globals/" + g[0]):
 			RenderingServer.global_shader_parameter_set(g[0], g[2])
 		else:
 			RenderingServer.global_shader_parameter_add(g[0], g[1], g[2])
+	_globals_registered = true
 
 func bind():
 	_ground.clear()

@@ -33,6 +33,7 @@ uniform float phase = 0.5;
 uniform bool use_tex = false;
 uniform bool draw_moon = true;
 uniform sampler2D star_tex : source_color, filter_linear_mipmap;
+uniform float north_vista = 0.0; // fades in as the camera reaches Travelers Rest
 
 float hash(vec3 p) {
 	p = fract(p * 0.1031);
@@ -112,6 +113,27 @@ void sky() {
 		float a = phase * 6.2831853;
 		float lit = max(dot(n, vec3(sin(a), 0.0, -cos(a))), 0.0);
 		c = mix(c, vec3(0.95, 0.95, 0.9) * (0.05 + 1.4 * lit), smoothstep(1.0, 0.92, length(q)) * (1.0 - dens));
+	}
+	// The Blue Ridge is tens of kilometres away: a camera-locked sky silhouette
+	// stays behind trees/terrain and never suffers the world-geometry far clip.
+	if (north_vista > 0.001 && !AT_CUBEMAP_PASS && d.z < -0.35 && d.y < 0.27 && d.y > -0.08) {
+		float az = atan(d.x, -d.z);
+		float span = 1.0 - smoothstep(0.55, 0.88, abs(az));
+		float table = 0.039 * (smoothstep(0.05, 0.09, az) - smoothstep(0.29, 0.34, az));
+		float caesars = 0.034 * (smoothstep(-0.46, -0.39, az) - smoothstep(-0.24, -0.17, az));
+		float glassy = 0.036 * exp(-pow((az + 0.06) / 0.058, 2.0));
+		float profile = table + caesars + glassy;
+		float peak = 0.007 * sin(az * 10.0) + 0.003 * sin(az * 34.0 + 1.3);
+		float daylight = clamp(sun_dir.y * 4.0 + 0.32, 0.11, 1.0);
+		float far_h = 0.187 + profile * 0.72 + peak * 0.65;
+		float mid_h = 0.151 + profile + peak;
+		float front_h = 0.101 + profile * 0.55 + peak * 0.75;
+		float far_a = (1.0 - smoothstep(far_h - 0.0015, far_h + 0.0015, d.y)) * span;
+		float mid_a = (1.0 - smoothstep(mid_h - 0.0015, mid_h + 0.0015, d.y)) * span;
+		float front_a = (1.0 - smoothstep(front_h - 0.0015, front_h + 0.0015, d.y)) * span;
+		c = mix(c, vec3(0.52, 0.63, 0.68) * daylight, far_a * north_vista);
+		c = mix(c, vec3(0.35, 0.49, 0.54) * daylight, mid_a * north_vista);
+		c = mix(c, vec3(0.25, 0.39, 0.38) * daylight, front_a * north_vista);
 	}
 	COLOR = c;
 }

@@ -15,6 +15,8 @@ const USE_R := 3.5
 const FESTIVALS := ["artisphere", "jazz_fest", "fall_for_greenville", "christmas_parade"]  # Audio.music.festival
 const LORE := preload("res://events/lore.gd")
 const FESTIVAL_PROPS := preload("res://events/festival_props.gd")
+const CONTENT := preload("res://content/content.gd")
+const NEAR_CAST_POOL := 48
 # kind -> [placeholder size, color, emissive energy (0 = none), label]
 const PROPS := {
 	"food_tent": [Vector3(3, 3, 3), Color("#C8553D"), 0.0, "Food tent"],
@@ -27,6 +29,10 @@ const PROPS := {
 	"string_lights": [Vector3(1, 0.06, 0.06), Color("#FFD27A"), 3.0, "String lights"],
 	"wreath": [Vector3(0.8, 0.8, 0.15), Color("#2E6B30"), 0.6, "Wreath"],
 	"stadium_lights": [Vector3(2, 30, 2), Color("#9A9A9A"), 0.0, "Stadium lights"],
+	"food_truck": [Vector3(6, 3, 2.6), Color("#C95B43"), 0.0, "Festival food truck"],
+	"art_pedestal": [Vector3(2, 3, 2), Color("#548195"), 0.0, "Art sculpture"],
+	"festival_banner": [Vector3(4, 2.4, 0.3), Color("#DBA853"), 0.0, "Festival banner"],
+	"trash_can": [Vector3(0.7, 1, 0.7), Color("#536668"), 0.0, "Festival bin"],
 	"fireworks": [Vector3(1, 1, 1), Color("#333333"), 0.0, "Fireworks launch"],
 }
 
@@ -44,6 +50,16 @@ var banner := ""
 var hour := 12.0                    # standalone clock (no Main / env)
 var day := 0
 var props := {}                     # id -> Array[Node3D]
+var festival_crowds := {}           # id -> one pooled MultiMeshInstance3D
+var festival_crowd_xforms := {}      # original transforms for near-cast replacement
+var festival_seat_xforms := {}       # Fluor Field terrace transforms for the same cast pool
+var festival_cast := {}             # id -> reusable, dressed cast nodes
+var festival_cast_indices := {}     # previous MultiMesh indices hidden by cast
+var _cast_t := 0.0
+# Diagnostic-only startup switches for matched scene profiling. They leave the
+# calendar active, but can remove its rendered population without editing data.
+var ablate_event_population := OS.get_environment("SRS_ABLATE_EVENT_POPULATION") == "1"
+var ablate_event_cast := OS.get_environment("SRS_ABLATE_EVENT_CAST") == "1"
 var closed := []                    # PackedVector2Array polylines closed to ambient traffic
 var shared := {}                    # host: activity key (no year) -> [rider names] (shared event progress)
 var awards := []                    # standalone: claimed keys
@@ -253,12 +269,23 @@ func refresh():
 			if burst.get_meta("event_owner", "") == id:
 				burst.queue_free()
 		props.erase(id)
+		if festival_crowds.has(id):
+			festival_crowds[id].queue_free()
+			festival_crowds.erase(id)
+		festival_crowd_xforms.erase(id)
+		festival_seat_xforms.erase(id)
+		festival_cast_indices.erase(id)
+		if festival_cast.has(id):
+			for cast: Node3D in festival_cast[id]: cast.queue_free()
+			festival_cast.erase(id)
 		ended.emit(id)
 	var fresh: Array = now.filter(func(x): return x not in active)
 	active = now.duplicate()
 	for id in fresh:
 		if defs.has(id):
-			_place(id)
+			if not ablate_event_population:
+				_place(id)
+				_place_festival_crowd(id)
 		started.emit(id)
 	closed = []
 	for id in active:
@@ -366,6 +393,32 @@ func _xf(xz: Vector2, dir: Vector2, place := "", up := 0.0) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.y)), at)  # -Z faces dir
 
 static var _mats := {}
+func _prune_cast_lod(node: Node):
+	# NPC GLBs carry every selectable face/hair/outfit even though _dress has
+	# chosen one of each. Remove the hidden variants from this static crowd LOD.
+	for child in node.get_children():
+		if child is MeshInstance3D and not child.visible:
+			child.free()
+		elif child is AnimationPlayer:
+			child.stop()
+			child.free()
+		else:
+			_prune_cast_lod(child)
+
+func _light_cast(data: Dictionary) -> Node3D:
+	# Wardrobe and silhouette match city residents while the 8k-triangle LOD
+	# keeps dozens of nearby festival bodies within the event frame budget.
+	var body: Node3D = CONTENT.npc_body(data)
+	if body.has_meta("lod1"):
+		var lite: Node3D = body.get_meta("lod1")
+		body.free()
+		body = lite
+		for mi: MeshInstance3D in body.find_children("*","MeshInstance3D",true,false):
+			mi.visibility_range_begin = 0.0
+			mi.visibility_range_end = 120.0
+	_prune_cast_lod(body)
+	return body
+
 func _prop(kind: String, xf: Transform3D, label: bool, size_override := Vector3.ZERO) -> Node3D:
 	var n := Node3D.new()
 	n.name = kind
@@ -386,6 +439,149 @@ func _prop(kind: String, xf: Transform3D, label: bool, size_override := Vector3.
 		if art:
 			n.add_child(art)
 			n.set_meta("festival_authored", true)
+		if kind == "marcher":
+			# Parade walkers use the same dressed cast as nearby city residents.
+			# The event transform advances them down Main Street each frame.
+			if art: art.visible = false
+			var band_i: int = props.get(xf_owner,[]).size()
+			var band_data := {"id":"parade_band_%d" % band_i,"body_type":"athletic" if band_i%3 == 0 else "average",
+				"sex":"female" if band_i%2 == 0 else "male","age_band":"adult","outfit_style":"formal","outfit":"parade_band_uniform"}
+			var band_body: Node3D = _light_cast(band_data)
+			band_body.name = "ParadeBandMember"
+			n.add_child(band_body)
+			var instrument := MeshInstance3D.new()
+			instrument.name = "ParadeInstrument"
+			var instrument_mesh := CylinderMesh.new()
+			instrument_mesh.top_radius = 0.16 if band_i%3 == 0 else 0.08
+			instrument_mesh.bottom_radius = 0.08 if band_i%3 == 0 else 0.16
+			instrument_mesh.height = 0.6
+			instrument_mesh.radial_segments = 10
+			instrument.mesh = instrument_mesh
+			instrument.position = Vector3(0.32,1.2,-0.36)
+			instrument.rotation.x = PI*0.5
+			var brass := StandardMaterial3D.new()
+			brass.albedo_color = Color("#D6B26A")
+			brass.metallic = 0.6
+			instrument.material_override = brass
+			n.add_child(instrument)
+		if kind == "stage":
+			if xf_owner == "jazz_fest":
+				var festival_ink := StandardMaterial3D.new()
+				festival_ink.albedo_color = Color("#B95F49")
+				for x in [-4.65,4.65]:
+					var banner_panel := MeshInstance3D.new()
+					banner_panel.name = "JazzSideBanner"
+					var panel_mesh := BoxMesh.new()
+					panel_mesh.size = Vector3(1.05,3.15,0.07)
+					banner_panel.mesh = panel_mesh
+					banner_panel.position = Vector3(x,3.45,2.88)
+					banner_panel.material_override = festival_ink
+					n.add_child(banner_panel)
+					var panel_words := Label3D.new()
+					panel_words.name = "JazzSideLettering"
+					panel_words.text = "JAZZ\nLIVE"
+					panel_words.font_size = 48
+					panel_words.pixel_size = 0.008
+					panel_words.modulate = Color("#F3D48A")
+					panel_words.position = Vector3(x,3.25,2.78)
+					panel_words.rotation.y = PI
+					n.add_child(panel_words)
+				var backdrop := Label3D.new()
+				backdrop.name = "JazzFestBackdrop"
+				backdrop.text = "JAZZ FEST\nGREENVILLE"
+				backdrop.font_size = 72
+				backdrop.pixel_size = 0.009
+				backdrop.modulate = Color("#F4D390")
+				backdrop.outline_modulate = Color("#193642")
+				backdrop.outline_size = 12
+				backdrop.position = Vector3(0,3.8,2.95)
+				backdrop.rotation.y = PI
+				n.add_child(backdrop)
+			for i in 3:
+				var performer := Node3D.new()
+				performer.name = "FestivalPerformer_%d" % i
+				performer.position = Vector3([-3.2,0.1,3.1][i],1.1,-0.9)
+				performer.rotation.y = 0.0 if xf_owner == "jazz_fest" else PI
+				n.add_child(performer)
+				performer.add_child(_light_cast({"id":"festival_stage_%s_%d" % [xf_owner,i],"body_type":"average","sex":"female" if i == 1 else "male","age_band":"adult","outfit_style":"formal" if xf_owner == "jazz_fest" else "casual","outfit":"festival_performer_%d" % i}))
+				if xf_owner == "jazz_fest" and i != 1:
+					var instrument := Node3D.new()
+					instrument.name = "Saxophone" if i == 0 else "Guitar"
+					instrument.position = Vector3(0.28,1.15,-0.35)
+					performer.add_child(instrument)
+					var finish := StandardMaterial3D.new()
+					finish.albedo_color = Color("#D7A946") if i == 0 else Color("#A55232")
+					finish.metallic = 0.55 if i == 0 else 0.08
+					if i == 0:
+						var sax_tube := MeshInstance3D.new()
+						var tube_mesh := CylinderMesh.new()
+						tube_mesh.top_radius = 0.045
+						tube_mesh.bottom_radius = 0.065
+						tube_mesh.height = 0.62
+						tube_mesh.radial_segments = 8
+						sax_tube.mesh = tube_mesh
+						sax_tube.rotation.z = -0.35
+						sax_tube.material_override = finish
+						instrument.add_child(sax_tube)
+						var sax_bell := MeshInstance3D.new()
+						var bell_mesh := CylinderMesh.new()
+						bell_mesh.top_radius = 0.06
+						bell_mesh.bottom_radius = 0.18
+						bell_mesh.height = 0.24
+						bell_mesh.radial_segments = 10
+						sax_bell.mesh = bell_mesh
+						sax_bell.position = Vector3(-0.12,-0.34,0)
+						sax_bell.rotation.z = -0.35
+						sax_bell.material_override = finish
+						instrument.add_child(sax_bell)
+					else:
+						var guitar_body := MeshInstance3D.new()
+						var guitar_disc := CylinderMesh.new()
+						guitar_disc.top_radius = 0.28
+						guitar_disc.bottom_radius = 0.28
+						guitar_disc.height = 0.09
+						guitar_disc.radial_segments = 12
+						guitar_body.mesh = guitar_disc
+						guitar_body.rotation.x = PI * 0.5
+						guitar_body.position = Vector3(0,-0.12,0)
+						guitar_body.material_override = finish
+						instrument.add_child(guitar_body)
+						var guitar_neck := MeshInstance3D.new()
+						var neck_mesh := BoxMesh.new()
+						neck_mesh.size = Vector3(0.09,0.68,0.06)
+						guitar_neck.mesh = neck_mesh
+						guitar_neck.position = Vector3(0.16,0.28,0)
+						guitar_neck.rotation.z = -0.35
+						guitar_neck.material_override = finish
+						instrument.add_child(guitar_neck)
+	if kind == "food_truck":
+		var truck_sign := Label3D.new()
+		truck_sign.name = "FallFoodTruckSign"
+		truck_sign.text = "FALL FOR GREENVILLE\nLOCAL FOOD"
+		truck_sign.font_size = 56
+		truck_sign.pixel_size = 0.005
+		truck_sign.modulate = Color("#FFF1D3")
+		truck_sign.outline_modulate = Color("#713C33")
+		truck_sign.outline_size = 10
+		truck_sign.position = Vector3(0.0,3.0,-1.48)
+		truck_sign.rotation.y = PI
+		n.add_child(truck_sign)
+	if label and kind in ["food_tent","booth_tent","stage","ice_rink","parade_float"]:
+		var words := {"food_tent":"FALL FOR GREENVILLE", "booth_tent":"ARTISPHERE",
+			"stage":"LIVE MUSIC", "ice_rink":"ICE ON MAIN", "parade_float":"POINSETTIA PARADE"}
+		if xf_owner == "saturday_market" and kind == "booth_tent": words.booth_tent = "SATURDAY MARKET"
+		var sign := Label3D.new()
+		sign.name = "EventSign"
+		sign.text = words[kind]
+		sign.font_size = 52
+		sign.pixel_size = 0.005
+		sign.modulate = Color("#F7EDDB")
+		sign.outline_modulate = Color("#32474B")
+		sign.outline_size = 9
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		# Keep the heading above the valance and in front of the cloth roof.
+		sign.position = Vector3(0,2.9,-1.84) if kind in ["food_tent","booth_tent"] else Vector3(0,size.y+0.7,0)
+		n.add_child(sign)
 	if kind == "stadium_lights":
 		var l := OmniLight3D.new()
 		l.name = "lamp"
@@ -424,7 +620,10 @@ func _place(id: String):
 					for k in [-1, 0, 1]:
 						nodes.append(_prop(kind, _xf(s[0] + s[1].orthogonal() * 2.8 * k, s[1]), k == 0))
 			"point":
-				var node := _prop(kind, _xf(c, Vector2(0, -1), place, float(pr.get("height_m", 0.0))), true)
+				# The Peace Center lawn is south of the terrace; face the Jazz
+				# stage toward it so the front rows do not sit under the raised deck.
+				var facing := Vector2(0, 1) if id == "jazz_fest" and kind == "stage" else Vector2(0, -1)
+				var node := _prop(kind, _xf(c, facing, place, float(pr.get("height_m", 0.0))), true)
 				nodes.append(node)
 				if kind == "ice_rink":
 					node.set_meta("rink", Rect2(c - Vector2(15, 7.5), Vector2(30, 15)))
@@ -485,6 +684,176 @@ func _place(id: String):
 					nodes.append(pn)
 		for n in nodes:
 			n.set_meta("def", pr)
+
+func _place_festival_crowd(id: String):
+	# One low-poly MultiMesh per active event makes the festival feel attended
+	# without adding hundreds of animated scene nodes to the city stream.
+	var e: Dictionary = defs[id]
+	var path := main_st_path(e.place.main_st) if e.place.has("main_st") else PackedVector2Array()
+	var count := 0
+	if path.size() > 1:
+		count = clampi(int(path_len(path) / 1.55),36,1200)
+	elif e.place.has("point"):
+		count = 60 if id == "drive_game_night" else (56 if id == "jazz_fest" else (38 if id == "new_year_fireworks" else 24))
+	if count == 0: return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = FESTIVAL_PROPS.crowd_mesh()
+	mm.instance_count = count
+	var node := MultiMeshInstance3D.new()
+	node.name = "EventCrowd_%s" % id
+	node.multimesh = mm
+	root3d.add_child(node)
+	festival_crowds[id] = node
+	var rng := RandomNumberGenerator.new()
+	rng.seed = absi(id.hash())
+	var palette := [Color("#C85B45"),Color("#D6A15E"),Color("#4F7B8E"),Color("#779762"),Color("#E8D6AE"),Color("#8A6B95")]
+	var length := path_len(path) if path.size() > 1 else 0.0
+	var bridge_xf: Transform3D = _lm_xf("liberty_bridge") if id == "new_year_fireworks" else Transform3D.IDENTITY
+	var jazz_stage: Node3D = props.get(id,[]).filter(func(n): return n.get_meta("kind") == "stage").front() if id == "jazz_fest" else null
+	var crowd_xforms := []
+	for i in count:
+		var q: Vector2
+		var facing: Vector2
+		var xf: Transform3D
+		if id == "new_year_fireworks":
+			# The attendance activity is on Liberty Bridge. Line its actual
+			# authored arc, facing the river launch site, for a grounded midnight
+			# crowd in both play and the fireworks view.
+			var deck_x := lerpf(-43.0,43.0,(float(i)+0.5)/float(count))
+			var deck_z := 90.0-sqrt(91.85*91.85-deck_x*deck_x)+rng.randf_range(-1.1,1.1)
+			xf = Transform3D(bridge_xf.basis,bridge_xf*Vector3(deck_x,1.13,deck_z))
+		elif id == "jazz_fest" and jazz_stage:
+			# Gather the audience in front of the music stage instead of
+			# scattering them in a ring behind the backdrop and buildings.
+			var ring := i / 14
+			var slot := i % 14
+			var angle := lerpf(-0.76,0.76,(float(slot)+0.5)/14.0)+rng.randf_range(-0.035,0.035)
+			var radius := 9.5+float(ring)*2.6+rng.randf_range(-0.55,0.55)
+			var local := Vector3(sin(angle)*radius,0.0,-cos(angle)*radius)
+			var world_at: Vector3 = jazz_stage.global_transform * local
+			q = Vector2(world_at.x,world_at.z)
+			facing = (Vector2(jazz_stage.global_position.x,jazz_stage.global_position.z)-q).normalized()
+			xf = _xf(q,facing)
+		elif path.size() > 1:
+			var sample: Array = path_at(path, (i+0.5) * length / count)
+			facing = sample[1]
+			var side := 1.0 if i % 2 == 0 else -1.0
+			q = sample[0] + facing.orthogonal() * side * rng.randf_range(1.4,5.0) + facing * rng.randf_range(-1.2,1.2)
+			xf = _xf(q,facing)
+		else:
+			var c := xz_of(e.place.point,e.place.get("offset"))
+			var angle := TAU * (i + rng.randf_range(-0.25,0.25)) / count
+			var radius := rng.randf_range(13.0,25.0) if id != "drive_game_night" else rng.randf_range(55.0,85.0)
+			q = c + Vector2.from_angle(angle) * radius
+			facing = (c-q).normalized()
+			xf = _xf(q,facing)
+		xf.basis = xf.basis.scaled(Vector3.ONE * rng.randf_range(0.88,1.12))
+		mm.set_instance_transform(i,xf)
+		crowd_xforms.append(xf)
+		mm.set_instance_color(i,palette[rng.randi_range(0,palette.size()-1)])
+	festival_crowd_xforms[id] = crowd_xforms
+	festival_cast_indices[id] = []
+	if id == "ice_on_main":
+		var rink := MultiMesh.new()
+		rink.transform_format = MultiMesh.TRANSFORM_3D
+		rink.use_colors = true
+		rink.mesh = mm.mesh
+		rink.instance_count = 14
+		var skaters := MultiMeshInstance3D.new()
+		skaters.name = "IceOnMainSkaters"
+		skaters.multimesh = rink
+		node.add_child(skaters)
+		var c := xz_of(e.place.point,e.place.get("offset"))
+		for i in rink.instance_count:
+			var q := c + Vector2(rng.randf_range(-11.0,11.0),rng.randf_range(-4.7,4.7))
+			var xf := _xf(q,Vector2.from_angle(TAU*i/rink.instance_count))
+			xf.origin.y += 0.06
+			rink.set_instance_transform(i,xf)
+			rink.set_instance_color(i,palette[i%palette.size()])
+	if id == "drive_game_night":
+		var seats := MultiMesh.new()
+		seats.transform_format = MultiMesh.TRANSFORM_3D
+		seats.use_colors = true
+		seats.mesh = mm.mesh
+		seats.instance_count = 576
+		var fans := MultiMeshInstance3D.new()
+		fans.name = "FluorFieldFans"
+		fans.multimesh = seats
+		node.add_child(fans)
+		var bx := _lm_xf("fluor_field")
+		var seat_xforms := []
+		for i in seats.instance_count:
+			var row := i / 72
+			var col := i % 72
+			# The authored terraces curve around home plate at local (0,43):
+			# r=24..40 m, angles 68..292 degrees, rising 0.62 m per row.
+			var a := deg_to_rad(70.0+float(col)*220.0/71.0)
+			var radius := 25.0+row*1.9
+			var local := Vector3(radius*sin(a),0.95+row*0.62,43.0-radius*cos(a))
+			var seat_xf := Transform3D(bx.basis,bx*local)
+			seats.set_instance_transform(i,seat_xf)
+			seat_xforms.append(seat_xf)
+			seats.set_instance_color(i,palette[(row+col)%palette.size()])
+		festival_seat_xforms[id] = seat_xforms
+		var positions := [Vector3(0,0,24),Vector3(2,0,43),Vector3(-2,0,41),
+			Vector3(18,0,24),Vector3(0,0,5),Vector3(-18,0,24),
+			Vector3(39,0,-22),Vector3(0,0,-53),Vector3(-39,0,-22)]
+		for i in positions.size():
+			var player := Node3D.new()
+			player.name = "DriveFieldPlayer_%02d" % i
+			node.add_child(player)
+			player.global_position = bx*positions[i]
+			player.rotation.y = (Vector2(0,43)-Vector2(positions[i].x,positions[i].z)).angle()+PI/2.0
+			var data := {"id":"drive_field_%d" % i,"body_type":"athletic","sex":"male","age_band":"adult","outfit_style":"sports","outfit":"Drive green baseball uniform"}
+			player.add_child(CONTENT.npc_body(data))
+
+func _sync_nearby_cast():
+	var camera := get_viewport().get_camera_3d()
+	if camera == null: return
+	var eye: Vector3 = camera.global_position
+	for id in festival_crowds:
+		var mm: MultiMesh = festival_crowds[id].multimesh
+		var source: Array = festival_crowd_xforms.get(id,[])
+		if id == "drive_game_night" and festival_seat_xforms.has(id):
+			var fans: MultiMeshInstance3D = festival_crowds[id].get_node_or_null("FluorFieldFans")
+			if fans:
+				mm = fans.multimesh
+				source = festival_seat_xforms[id]
+		if source.is_empty(): continue
+		for index in festival_cast_indices.get(id,[]):
+			mm.set_instance_transform(index,source[index])
+		var near := []
+		for i in source.size():
+			var q: Vector3 = source[i].origin
+			var d := eye.distance_squared_to(q)
+			if d < 30.0*30.0: near.append([d,i])
+		near.sort_custom(func(a,b): return a[0] < b[0])
+		if not near.is_empty() and not festival_cast.has(id):
+			var cast := []
+			for slot in NEAR_CAST_POOL:
+				var n := Node3D.new()
+				n.name = "EventCast_%s_%02d" % [id,slot]
+				var data := {"id":"event_cast_%s_%02d" % [id,slot], "body_type":["average","slim","athletic","sturdy"][slot%4],
+					"sex":"female" if slot%2 == 0 else "male", "age_band":"adult", "outfit_style":"casual", "outfit":"festival_%s_%d" % [id,slot]}
+				var body: Node3D = _light_cast(data)
+				n.add_child(body)
+				n.visible = false
+				root3d.add_child(n)
+				cast.append(n)
+			festival_cast[id] = cast
+		var selected := []
+		for slot in festival_cast.get(id,[]).size():
+			var n: Node3D = festival_cast[id][slot]
+			if slot < near.size():
+				var index: int = near[slot][1]
+				n.global_transform = source[index]
+				n.visible = true
+				mm.set_instance_transform(index,Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO),source[index].origin))
+				selected.append(index)
+			else: n.visible = false
+		festival_cast_indices[id] = selected
 
 func _lm_xf(place: String) -> Transform3D:  # the landmark glb's world transform (else landmarks.json pose)
 	var m := main()
@@ -550,7 +919,17 @@ func npc_line(id: String) -> String:
 # --- per-frame -------------------------------------------------------------------------------------
 
 func _process(dt: float):
+	var _pt := Time.get_ticks_usec()
+	_process_body(dt)
+	PerfTelemetry.add(&"events", Time.get_ticks_usec() - _pt)
+
+func _process_body(dt: float):
 	_clock += dt
+	_cast_t -= dt
+	if _cast_t <= 0.0:
+		_cast_t = 0.5
+		if not ablate_event_population and not ablate_event_cast:
+			_sync_nearby_cast()
 	_t -= dt
 	var m := main()
 	var e := env()
@@ -597,15 +976,15 @@ func _burst(at: Vector3, owner := ""):
 	p.name = "burst"
 	p.one_shot = true
 	p.explosiveness = 1.0
-	p.amount = 90
-	p.lifetime = 2.4
-	p.visibility_aabb = AABB(Vector3(-60, -60, -60), Vector3(120, 120, 120))
+	p.amount = 180
+	p.lifetime = 3.0
+	p.visibility_aabb = AABB(Vector3(-100, -100, -100), Vector3(200, 200, 200))
 	var pm := ParticleProcessMaterial.new()
 	pm.direction = Vector3.UP
 	pm.spread = 180.0
-	pm.initial_velocity_min = 16.0
-	pm.initial_velocity_max = 24.0
-	pm.gravity = Vector3(0, -4.0, 0)
+	pm.initial_velocity_min = 24.0
+	pm.initial_velocity_max = 39.0
+	pm.gravity = Vector3(0, -5.0, 0)
 	pm.damping_min = 3.0
 	pm.damping_max = 5.0
 	var g := Gradient.new()
@@ -616,8 +995,8 @@ func _burst(at: Vector3, owner := ""):
 	pm.color_ramp.gradient = g
 	p.process_material = pm
 	var s := SphereMesh.new()
-	s.radius = 0.4
-	s.height = 0.8
+	s.radius = 0.52
+	s.height = 1.04
 	s.radial_segments = 6
 	s.rings = 3
 	var mat := StandardMaterial3D.new()

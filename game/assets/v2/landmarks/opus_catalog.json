@@ -86,12 +86,12 @@
     {
       "name": "greenville_zoo_gate",
       "path": "game/assets/v2/landmarks/greenville_zoo_gate.glb",
-      "sha256": "91d8c53601b2269c2404c44c83d1b07ae0da5aff9d8e469f5818a9a3605476bb",
-      "triangles": 15212,
+      "sha256": "5bf9a725e9c54a99fc43a783fad05d72b9b82cb4fbb688f8980b3a1e8b92e0bb",
+      "triangles": 15224,
       "lod1": {
         "path": "game/assets/v2/landmarks/greenville_zoo_gate_lod1.glb",
-        "sha256": "5a629e333bcecc5ef2bf7d21642c33225adffc54ac4a8c3811bd054d1518c821",
-        "triangles": 1496
+        "sha256": "8c69915bde93b2373a1a789c02a9886e96eed8fdd245054b098c234d5db095b7",
+        "triangles": 1508
       },
       "layout": "game/assets/v2/landmarks/greenville_zoo_gate_layout.json",
       "textures": {
@@ -101,7 +101,7 @@
             2048,
             2048
           ],
-          "sha256": "5ee3777f2e30e446c13a76a24a39543b9284e523b23340e10e71711104ee37bb"
+          "sha256": "d841b5b393e8b530f2562321b8a8e31a50a7b88f48f18c296474592567353449"
         },
         "normal": {
           "file": "game/assets/v2/landmarks/greenville_zoo_gate_normal.png",
@@ -109,7 +109,7 @@
             2048,
             2048
           ],
-          "sha256": "a32aee29f1b51b2cc9c69b5d262b4724150cf46858f0e6fe4cde163ecf807775"
+          "sha256": "4b80d286c34cec22985c03ec552697e029b5996884532dbf3a75f4b1ae49449a"
         },
         "orm": {
           "file": "game/assets/v2/landmarks/greenville_zoo_gate_orm.png",
@@ -117,7 +117,7 @@
             2048,
             2048
           ],
-          "sha256": "d554ffdaef3c689bbb8ec83a030f664b5b623e95eb50b659edfe50029a175ca0"
+          "sha256": "548b1d613aa7622012609e7fdcf0f48609fad53e51559c16446abd437c497eb4"
         },
         "emissive": {
           "file": "game/assets/v2/landmarks/greenville_zoo_gate_emissive.png",
@@ -125,7 +125,7 @@
             2048,
             2048
           ],
-          "sha256": "edacbd20950c4d63acca95864a301a4131390fc1314277e976c2f5a197fda8bc"
+          "sha256": "8f3403a556f5ab0852e530db06a1a50fe4974868b0a02fe476574000c4df3473"
         }
       },
       "metadata": {

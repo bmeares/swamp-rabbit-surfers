@@ -8,6 +8,7 @@ extends Node3D
 
 const GEO = preload("res://crowd/geo.gd")
 const PLAYER = preload("res://player/player.gd")
+const FOCUS = preload("res://world/focus.gd")
 const TRISHAW = "res://assets/v2/vehicles/trishaw.glb"
 const V_ROAM := 3.5
 const V_RUN := 4.5
@@ -138,6 +139,9 @@ static func _tail(l: Dictionary, keep: float) -> PackedVector2Array:
 	return out
 
 func use(p: Node3D) -> bool:
+	if job.get("state") == "ride" and p == crowd.player:
+		_finish_ride(job.cab, true)
+		return true
 	if job.get("state") != "wait" or crowd.player_xz().distance_to(job.cab.xz) > 6.0:
 		return false
 	var cab: Dictionary = job.cab
@@ -228,24 +232,52 @@ func _arrive(cab: Dictionary):
 		crowd.main.msg += "  (F to board, to %s)" % job.dest_name
 		state_changed.emit("wait")
 	elif job.state == "ride":
-		var p: Node3D = crowd.player
-		var fare: int = job.fare
-		var e: Dictionary = crowd.main.econ.get(crowd.multiplayer.get_unique_id(), {})
-		if not e.is_empty():  # ponytail: host/offline only, like content.gd (remote clients ride free)
-			fare = mini(fare, int(e.bucks))
-			e.bucks -= fare
-			crowd.main.set_save.rpc_id(crowd.multiplayer.get_unique_id(), e, "Bike Taxi to %s: -%d Rabbit Bucks" % [job.dest_name, fare])
-		last_fare = fare
-		rides_done += 1
-		if p:
-			p.parked = false
-			p.hold_clip = ""
-			if p.get("visual"): p.visual.visible = true
-			p.global_position = cab.node.global_transform * Vector3(1.4, 0.5, -0.5)
-		_say(cab, "dropoff")
-		state_changed.emit("done")
-		job = {}
-		_home(cab)
+		_finish_ride(cab, false)
+
+func _exit_ground(cab: Dictionary) -> Vector3:
+	var side: Vector2 = GEO.right(GEO.tangent(cab.line, cab.s))
+	var world: Node3D = crowd.main.get_node_or_null("World")
+	if world == null:  # focused Crowd harness has a terrain sampler but no streamed world
+		return crowd.main.ground(cab.xz + side * 4.5) + Vector3.UP
+	# Search the nearest verge around a junction, not just three points on each
+	# side. A travel-safe spot can still lie in the carriageway, so check it here.
+	for radius in range(5, 41, 2):
+		for angle in 24:
+			var direction: Vector2 = side.rotated(float(angle) * TAU / 24.0)
+			var q: Vector2 = cab.xz + direction * float(radius)
+			if not FOCUS.contains(q) or not world._poly_at(q).is_empty() or world._under_landmark(q) or world._on_street(q):
+				continue
+			if not is_finite(world.ground_y(q)) or world.terrain.normal(q.x, q.y).y < 0.65:
+				continue
+			return crowd.main.ground(q) + Vector3.UP
+	return Vector3.INF
+
+func _finish_ride(cab: Dictionary, early: bool) -> void:
+	var p: Node3D = crowd.player
+	var exit_at: Vector3 = _exit_ground(cab)
+	if not exit_at.is_finite():
+		crowd.main.msg = "Bike Taxi needs a safe roadside stop before you can exit."
+		return
+	var fare: int = maxi(MIN_FARE, roundi(cab.s / 1000.0 * PER_KM)) if early else int(job.fare)
+	var e: Dictionary = crowd.main.econ.get(crowd.multiplayer.get_unique_id(), {})
+	if not e.is_empty():  # host/offline economy; remote clients ride free
+		fare = mini(fare, int(e.bucks))
+		e.bucks -= fare
+		crowd.main.set_save.rpc_id(crowd.multiplayer.get_unique_id(), e, "Bike Taxi to %s: -%d Rabbit Bucks" % [job.dest_name, fare])
+	last_fare = fare
+	rides_done += 1
+	if p:
+		p.global_position = exit_at
+		p.speed = 0.0
+		p.velocity = Vector3.ZERO
+		p.hold_clip = ""
+		if p.get("visual"): p.visual.visible = true
+		p.parked = false
+	_say(cab, "dropoff")
+	crowd.main.msg = "Exited Bike Taxi on foot beside the road." if early else "Arrived at %s." % job.dest_name
+	state_changed.emit("done")
+	job = {}
+	_home(cab)
 
 func _home(cab: Dictionary):  # head back to Main St, then roam
 	var loop: Dictionary = crowd.trolley.line

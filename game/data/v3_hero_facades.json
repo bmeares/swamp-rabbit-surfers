@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "source": "authored geometry over City downtown massing",
+  "entries": [
+    {
+      "id": "falls_tower",
+      "massing_slug": "dt_p0051_m0087",
+      "model": "res://assets/v3/heroes/falls_tower.glb",
+      "style": "glass",
+      "reference": "refs-falls/W05",
+      "anchor_xz": [
+        52.1,
+        -86.5
+      ],
+      "position": [
+        51.057,
+        2.922,
+        -87.309
+      ],
+      "height_m": 73.76,
+      "area_m2": 2505.8,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 1.32,
+      "triangles": 3028,
+      "bytes": 376972
+    },
+    {
+      "id": "landmark_building",
+      "massing_slug": "dt_p0283_m1028",
+      "model": "res://assets/v3/heroes/landmark_building.glb",
+      "style": "marble_fins",
+      "reference": "refs-downtown/B09",
+      "anchor_xz": [
+        286.3,
+        -1030.3
+      ],
+      "position": [
+        282.868,
+        17.869,
+        -1028.034
+      ],
+      "height_m": 99.71,
+      "area_m2": 6424.2,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 4.11,
+      "triangles": 7368,
+      "bytes": 915156
+    },
+    {
+      "id": "westin_poinsett",
+      "massing_slug": "dt_p0088_m0416",
+      "model": "res://assets/v3/heroes/westin_poinsett.glb",
+      "style": "hotel",
+      "reference": "refs-downtown/B01",
+      "anchor_xz": [
+        78.4,
+        -393.4
+      ],
+      "position": [
+        88.357,
+        14.795,
+        -416.13
+      ],
+      "height_m": 55.89,
+      "area_m2": 1516.3,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 24.82,
+      "triangles": 3462,
+      "bytes": 430792,
+      "osm_way_id": 45207679,
+      "split_status": "OSM building way clipped to City massing; shared way vertices"
+    },
+    {
+      "id": "main_st_block",
+      "massing_slug": "dt_p0088_m0416",
+      "model": "res://assets/v3/heroes/main_st_block.glb",
+      "style": "office",
+      "reference": "refs-heroes2/westin_poinsett_seam/aerial_z20_osm.png",
+      "anchor_xz": [
+        80.6,
+        -422.6
+      ],
+      "position": [
+        88.357,
+        14.795,
+        -416.13
+      ],
+      "height_m": 13.0,
+      "area_m2": 1834.6,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 10.1,
+      "triangles": 550,
+      "bytes": 69684,
+      "osm_way_id": 45091922,
+      "split_status": "OSM building way clipped to City massing; shared way vertices",
+      "height_status": "City GLB source north half is about 13-18 m; skin uses 13 m to match flat low roof"
+    },
+    {
+      "id": "ubs_mcbee",
+      "massing_slug": "dt_p0072_m0447",
+      "model": "res://assets/v3/heroes/ubs_mcbee.glb",
+      "style": "office",
+      "reference": "refs-heroes2/westin_poinsett_seam/aerial_z20_osm.png",
+      "anchor_xz": [
+        71.9,
+        -447.2
+      ],
+      "position": [
+        71.725,
+        14.5,
+        -447.163
+      ],
+      "height_m": 60.07,
+      "area_m2": 1743.0,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 0.18,
+      "triangles": 1808,
+      "bytes": 225688,
+      "osm_way_id": 45091921,
+      "split_status": "OSM building way clipped to City massing; shared way vertices"
+    },
+    {
+      "id": "city_hall",
+      "massing_slug": "dt_p0056_m0320",
+      "model": "res://assets/v3/heroes/city_hall.glb",
+      "style": "brown_brick",
+      "reference": "refs-heroes/city_hall",
+      "anchor_xz": [
+        54.7,
+        -324.2
+      ],
+      "position": [
+        55.869,
+        14.786,
+        -320.056
+      ],
+      "height_m": 47.43,
+      "area_m2": 769.9,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 4.31,
+      "triangles": 1120,
+      "bytes": 140376
+    },
+    {
+      "id": "one_insignia",
+      "massing_slug": "dt_p0467_m0934",
+      "model": "res://assets/v3/heroes/one_insignia.glb",
+      "style": "glass",
+      "reference": "refs-heroes/HEROES.md",
+      "anchor_xz": [
+        470.9,
+        -931.0
+      ],
+      "position": [
+        466.995,
+        14.301,
+        -933.951
+      ],
+      "height_m": 76.75,
+      "area_m2": 1592.3,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 4.89,
+      "triangles": 3996,
+      "bytes": 496996
+    }
+  ]
+}

@@ -16,8 +16,9 @@ import bpy
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "assets-src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pipeline as P
-import falls_bank_fit as BANK
+import v3_falls_bank as BANK
 from geometry import Geometry
 
 OUT = ROOT / "game/assets/v3/falls_core.glb"
@@ -31,9 +32,10 @@ def smooth(a, b, x):
 
 
 def center(y):
-    # Localized OSM Reedy centerline, south (low y) to north. The old near-zero
-    # center made a symmetric artificial chute 20-45 m off the surveyed river.
-    points=[(-55,-45.7),(-24.8,-38.0),(-9,-28.4),(12.2,2.3),(20.9,19.9),(32.3,43.1),(51.9,82.9)]
+    # OSM Reedy centerline in the corrected bridge frame (world origin 0,95).
+    # Blender +Y exports to Godot -Z, flowing south across the rock shelves.
+    points=[(-50,-13),(-46.4,-11.9),(-27.1,-11.3),(-11.6,-6.1),
+            (5,-6.2),(24.8,-6.5),(34.4,-7.0),(44,-8.6),(50,-12.3)]
     for (y0,x0),(y1,x1) in zip(points,points[1:]):
         if y<=y1:
             return x0+(x1-x0)*(y-y0)/(y1-y0)
@@ -41,20 +43,21 @@ def center(y):
 
 
 def half_width(y):
-    # The channel opens across a broad shelf then gathers into the lower pool.
-    # Banks meander at different frequencies so neither edge forms a chute.
-    s=-y
-    return (8.0 + 9.8 * smooth(-35, -18, s) - 7.3 * smooth(5, 22, s)
-            + 1.2 * math.sin(s*.12) + .55 * math.sin(s*.31))
+    # Upstream of the shelves the shaded Reedy is 12–18 m across (D07/W01).
+    # It fans across exposed granite at the falls, then gathers below them.
+    return (8.0 + 10.2 * smooth(-36, -25, y) - 10.5 * smooth(-8, 13, y)
+            + .7 * math.sin(y*.16) + .35 * math.sin(y*.39))
 
 
-def profile(y, side):
-    # Two channels reach the same lower pool by different routes. The east
-    # channel is a long inclined sheet; the west has short shelves and lips.
-    s=-y
-    if side > 0:
-        return -0.5 - 2.5 * smooth(-19, -13, s) - 3.2 * smooth(-11, -4, s) - 2.3 * smooth(-2, 4, s)
-    return -0.5 - 1.4 * smooth(-20, -16, s) - 3.0 * smooth(-13, -7, s) - 1.2 * smooth(-5, -1, s) - 2.4 * smooth(0, 6, s)
+WATER_PROFILE = [
+    # The DEM thalweg falls from -5.1 to -11.2 m along these 80 m. Three
+    # short granite lips condense that measured drop into visible cascades;
+    # the intervening reaches stay dark. Heights are relative to MODEL_Y.
+    (-40,-4.90), (-36,-5.30), (-33,-6.70), (-30,-7.05),
+    (-26,-7.35), (-23,-8.40), (-20,-8.72), (-14,-9.06),
+    (-11,-9.22), (-8,-9.90), (-5,-10.10), (0,-10.15),
+    (5,-10.40), (10,-10.55), (20,-10.80), (40,-10.94),
+]
 
 
 def ripple(x, y):
@@ -67,32 +70,39 @@ def ground_z(x, y):
     c = center(y)
     r = abs(x - c)
     w = half_width(y)
-    left = profile(y, -1)
-    right = profile(y, 1)
-    side_mix = smooth(-3, 3, x - c)
-    bed = left * (1-side_mix) + right * side_mix - .48
+    dem = BANK.sample(x, y)
     # The large granite middle shelf splits the water at low flow. Smaller
     # ledges step toward two deep pools; these are part of the terrain collider.
-    shelf = (1.65 * math.exp(-abs((x-c+4.0)/10.5)**4 - abs((y-7.5)/8.5)**4)
-             + 1.12 * math.exp(-abs((x-c+10)/5.5)**4 - abs((y-18)/5.2)**4)
-             + .86 * math.exp(-abs((x-c-7.5)/5.0)**4 - abs((y+1)/5.0)**4)
-             + .42 * math.exp(-((x-c+2)/15.0)**2 - ((y-5)/13.0)**2))
-    shelf *= 1+.10*math.sin(x*.45+y*.32)+.06*math.sin(x*.91-y*.28)
-    river = bed + shelf + ripple(x,y) * .55
-    bank = smooth(w-1, w+18, r)
-    # Bank tops use the actual surveyed outer frame; internal grade is broad.
-    garden_bank = .15 + .28*math.sin(y*.08) + .12*math.cos(x*.07)
-    z = river*(1-bank) + garden_bank*bank
-    # Match every outer edge to the calibrated terrain sample, rather than a
-    # hand-shaped vertical escarpment at the edge of the 124x80 terrain hole.
-    perimeter = 1-smooth(0, 9, min(62-abs(x),40-abs(y)))
-    z += (BANK.sample(x,y)-z)*perimeter
+    shelf = (1.05 * math.exp(-abs((x-c+4.0)/10.5)**4 - abs((y+22)/8.5)**4)
+             + .80 * math.exp(-abs((x-c+10)/5.5)**4 - abs((y+29)/5.2)**4)
+             + .60 * math.exp(-abs((x-c-7.5)/5.0)**4 - abs((y+13)/5.0)**4)
+             + .18 * math.exp(-((x-c+2)/15.0)**2 - ((y+22)/13.0)**2))
+    shelf *= .72*(1+.10*math.sin(x*.45+y*.32)+.06*math.sin(x*.91-y*.28))
+    # Keep the surveyed banks, but cut the water channel to the authored water
+    # grade wherever the 4 m DEM smears a rock bank across it. The short
+    # granite shelves rise through that broad sheet rather than replacing the
+    # river with dry gray slabs.
+    river = min(dem, water_z(x,y)-.38) + shelf + ripple(x,y) * .18
+    bank = smooth(w-.5, w+20, r)
+    z = river*(1-bank) + dem*bank
+    perimeter = 1-smooth(0, 5, min(62-abs(x),40-abs(y)))
+    z += (dem-z)*perimeter
     return z
 
 
 def water_z(x,y):
-    blend=smooth(-7,7,x-center(y))
-    return profile(y,-1)*(1-blend)+profile(y,1)*blend + .055
+    # The ledges are fractured granite, not three straight weirs. Bend each
+    # physical lip across the channel with two broad, smooth lateral waves.
+    # Terrain and swim support both sample this same function/mesh.
+    u = x-center(y)
+    bend = (2.7*math.sin(u*.19+.4) + 1.1*math.sin(u*.43-1.2)
+            + .45*math.sin(u*.77+.8))
+    bend *= smooth(-40,-34,y) * (1-smooth(-7,1,y))
+    y += bend
+    for (y0,z0),(y1,z1) in zip(WATER_PROFILE,WATER_PROFILE[1:]):
+        if y <= y1:
+            return z0 + (z1-z0)*((y-y0)/(y1-y0))
+    return WATER_PROFILE[-1][1]
 
 
 def terrain():
@@ -111,7 +121,7 @@ def terrain():
             f=(a,a+1,a+nx+2,a+nx+1)
             faces.append(f)
             x=-62+i+.5;y=-40+j+.5;r=abs(x-center(y));w=half_width(y)
-            rock = r < w+3 and -11 < y < 27
+            rock = r < w+9 and -36 < y < 0
             region=('black' if math.sin(x*.47+y*.19)>.15 else 'steel') if rock else 'dark_paint' if r<w+8 else 'paint'
             uv.append([g.uv_at(region,(verts[k][0]/5)%1,(verts[k][1]/5)%1) for k in f])
     # One visual and one exact matching concave collider. Godot's falls_y grid
@@ -152,8 +162,8 @@ def granite():
     # Sparse rounded ledge silhouettes lift above the baked shelf. The collider
     # remains the continuous sculpted surface underneath them.
     g=Geometry()
-    for x,y,rx,ry,h in [(center(14)-2,14,6,7,.42),(center(19)-11,19,4.5,3,.28),(center(14)+8,14,4,4,.26),
-                        (center(2)+2,2,5,3,.22),(center(-4)-5,-4,3,4,.25),(center(-11)+11,-11,3.4,2.4,.25)]:
+    for x,y,rx,ry,h in [(center(-19)-2,-19,6,7,.16),(center(-29)-11,-29,4.5,3,.12),(center(-19)+8,-19,4,4,.14),
+                        (center(-12)+2,-12,5,3,.12),(center(-7)-5,-7,3,4,.13),(center(1)+11,1,3.4,2.4,.12)]:
         z=ground_z(x,y)-.1
         g.ellipsoid((x,y,z),(rx,ry,h),'steel',None,24,8)
     g.object('granite_ledges',P.material('falls_park',P.OUT/'landmarks'))

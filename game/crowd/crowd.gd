@@ -20,7 +20,7 @@ signal waved(agent: Dictionary)
 const RING := 250.0
 const NEAR := 120.0          # pooled node inside, MultiMesh card beyond
 const SPAWN_MIN := 130.0     # recycled agents reappear out of sight
-const BUDGET := {"High": 60, "Low": 24}
+const BUDGET := {"High": 72, "Low": 30}
 const SHARE := {"trail": 0.45, "sidewalk": 0.25, "bike": 0.1, "patio": 0.1, "park": 0.1}
 const MIX := {"walker": 35, "jogger": 20, "cyclist": 17, "ebike": 8, "skater": 8, "dog": 7, "stroller": 3, "trishaw": 2}
 const SPEED := {"walker": [1.2, 1.45], "ped": [1.2, 1.45], "jogger": [2.6, 3.0], "cyclist": [5.0, 7.0], "ebike": [7.0, 7.0],
@@ -49,6 +49,7 @@ var lines := {}        # kind -> Array[line]   (trail, sidewalk, bike)
 var grid := {}         # kind -> {Vector2i: PackedInt32Array [line, vertex, ...]}
 var crossings := {}    # "kind:i" -> PackedFloat32Array of s where the line crosses a road
 var road_grid := {}    # Vector2i -> Array of [a, b] road segments (CROSS_CLASSES)
+var furniture_grid := {} # Vector2i -> Array of [XZ, half-width] for sidewalk clearance
 var places := {}
 var profiles := {}
 var rides := {}        # data/npc/rides.json
@@ -275,6 +276,9 @@ static func busy(cat: String, h: float, d: int, season: String, downtown := true
 func budget() -> int:
 	return BUDGET[quality]
 
+static func far_update_stride(ticks: int) -> int:
+	return maxi(1, roundi(float(ticks) / 30.0))
+
 # --- main loop ------------------------------------------------------------------------------------
 
 func _physics_process(dt: float):
@@ -301,13 +305,15 @@ func _physics_process(dt: float):
 			if not by_line.has(k): by_line[k] = []
 			by_line[k].append(a)
 	var n_inst := inst_per_frame
+	var fine_radius: float = minf(NEAR, maxf(0.0, float(main.detail_radius_m)))
 	var far := 0
 	_tick += 1
+	var far_stride := far_update_stride(Engine.physics_ticks_per_second)
 	for a in agents:
-		# perf round: agents drawn as cards (beyond NEAR) move at half rate, alternate ticks, twice the step
+		# Agents drawn as distant cards move at 30 Hz at both physics tiers.
 		var far_a: bool = a.node == null and float(a.get("dp", 0.0)) > NEAR + 10.0
-		if not far_a or (_tick + int(a.id)) % 2 == 0:
-			var sdt: float = dt * 2.0 if far_a else dt
+		if not far_a or (_tick + int(a.id)) % far_stride == 0:
+			var sdt: float = dt * far_stride if far_a else dt
 			if a.kind != "":
 				_move_line(a, by_line[_line_key(a)], sdt, pos)
 			else:
@@ -316,11 +322,11 @@ func _physics_process(dt: float):
 				_social(a, sdt, pos)
 		var d: float = a.xz.distance_to(pos)
 		a.dp = d
-		if d < NEAR and a.node == null and (n_inst > 0 or not pool.get(a.type, []).is_empty()):
+		if d < fine_radius and a.node == null and (n_inst > 0 or not pool.get(a.type, []).is_empty()):
 			if pool.get(a.type, []).is_empty():
 				n_inst -= 1
 			_take(a)
-		elif d >= NEAR + 10.0 and a.node != null:
+		elif (fine_radius < 1.0 or d >= fine_radius + 10.0) and a.node != null:
 			_give(a)
 		# the ground under the agent: re-sampled once it has moved 0.75 m (perf round: a terrain sample per agent per
 		# frame); trail: through the Springer tunnel
@@ -350,6 +356,11 @@ func _physics_process(dt: float):
 	sc.traffic = sc.get("traffic", 0) + t3 - t2
 	sc.trolley_cabs = sc.get("trolley_cabs", 0) + t4 - t3
 	sc.frames = sc.get("frames", 0) + 1
+	PerfTelemetry.add(&"crowd_census", t1 - t0)
+	PerfTelemetry.add(&"crowd_agents", t2 - t1 - (stats.inst_us - inst0))
+	PerfTelemetry.add(&"crowd_inst", stats.inst_us - inst0)
+	PerfTelemetry.add(&"traffic", t3 - t2)
+	PerfTelemetry.add(&"trolley_cabs", t4 - t3)
 	var us: int = Time.get_ticks_usec() - t0 - (stats.inst_us - inst0)
 	stats.logic_us.append(us)
 	if stats.logic_us.size() > 240:
@@ -389,8 +400,9 @@ func targets(pos: Vector2) -> Dictionary:
 	var tot := 0.0
 	for k in SHARE: tot += SHARE[k] * avail[k]
 	var out := {}
+	var local_activity := 1.15 if dt_near else (1.10 if avail.trail > 0.0 else 1.0)
 	for k in SHARE:
-		out[k] = roundi(budget() * SHARE[k] * avail[k] / maxf(tot, 0.01) * busy(k, c.hour, int(c.day), c.season, dt_near))
+		out[k] = roundi(budget() * SHARE[k] * avail[k] / maxf(tot, 0.01) * busy(k, c.hour, int(c.day), c.season, dt_near) * local_activity)
 	return out
 
 func _cells(kind: String, pos: Vector2, rmin: float) -> Array:
@@ -424,7 +436,9 @@ func _agent(type: String, cat: String, xz: Vector2) -> Dictionary:
 	var a := {"id": _uid, "type": type, "cat": cat, "kind": "", "li": -1, "s": 0.0, "dir": 1, "v0": rng.randf_range(sp[0], sp[1]), "v": 0.0,
 		"lane": 0.0, "shift": 0.0, "pause": 0.0, "cross": -1.0, "xz": xz, "yaw": rng.randf() * TAU, "node": null, "parent": null,
 		"col": Color.from_hsv(rng.randf(), 0.5, 0.8), "greeted": false, "rang": {}, "hold": "", "hold_t": 0.0, "coast": false, "t": rng.randf_range(2, 6),
-		"home": xz, "goal": xz, "wheel": 0.0, "aside": 0.0, "blocked": 0.0}
+		"home": xz, "goal": xz, "wheel": 0.0, "aside": 0.0, "blocked": 0.0,
+		"turn_left": 0.0, "turn_from": 0.0, "corner_left": 0.0,
+		"corner_from": xz, "furniture_off": 0.0}
 	a.v = a.v0
 	a.prof = hood(xz)
 	agents.append(a)
@@ -435,10 +449,14 @@ func spawn(cat: String, pos: Vector2, rmin: float):
 		var cells := _cells(cat, pos, rmin)
 		if cells.is_empty():
 			return
-		for i in 6:  # rejection sampling: sidewalk density by neighborhood profile
+		for i in (14 if cat == "sidewalk" else 6):  # rejection sampling: sidewalk density by neighborhood profile
 			var ent: PackedInt32Array = grid[cat][cells[rng.randi() % cells.size()]]
 			var k := (rng.randi() % (ent.size() / 2)) * 2
 			var l: Dictionary = lines[cat][ent[k]]
+			# Tiny two-point corner fragments make a pedestrian pace and snap-turn
+			# every few metres. Spawn on a route with a real walking destination.
+			if cat == "sidewalk" and l.len < 15.0:
+				continue
 			var s: float = l.cum[ent[k + 1]] + rng.randf() * (l.cum[ent[k + 1] + 1] - l.cum[ent[k + 1]])
 			var xz := GEO.at(l, s)
 			if xz.distance_to(pos) > RING or xz.distance_to(pos) < rmin:
@@ -514,10 +532,98 @@ func clear():
 # --- movement -------------------------------------------------------------------------------------
 
 var _world: Node3D  # main's World (trail gates), bound on first use
+
+func _ensure_furniture():
+	if not furniture_grid.is_empty() or _world == null or not "props" in _world or _world.props.is_empty():
+		return
+	# The builder keeps prop transforms even while their streamed meshes are
+	# absent. Index the fixed poles and planters once; a pedestrian only probes
+	# its neighbouring 64 m cells while walking.
+	var widths := {"lamp_post": 0.15, "lamp_post_main_st": 0.15, "lamp_post_cobra": 0.15,
+		"traffic_signal": 0.18, "stop_sign": 0.16, "gallery_sign": 0.3,
+		"sidewalk_planter": 0.55, "fire_hydrant": 0.23, "bike_rack": 0.6,
+		"trash_can": 0.35, "trail_sign": 0.25}
+	for id in widths:
+		for xf: Transform3D in _world.props.get(id, []):
+			var q := Vector2(xf.origin.x, xf.origin.z)
+			furniture_grid.get_or_add(_cell(q), []).append([q, widths[id]])
+	# Keep an empty-but-initialized sentinel if this map has no furniture.
+	if furniture_grid.is_empty(): furniture_grid[Vector2i(2147483647, 2147483647)] = []
+
+func _furniture_offset(a: Dictionary, at: Vector2, f: Vector2, off: float, dt: float) -> float:
+	_ensure_furniture()
+	var right := GEO.right(f)
+	var target := 0.0
+	var nearest := INF
+	var c := _cell(at)
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for entry in furniture_grid.get(c + Vector2i(dx, dz), []):
+				var rel: Vector2 = entry[0] - at
+				var ahead := rel.dot(f)
+				if ahead < -0.9 or ahead > 2.2: continue
+				var lateral := rel.dot(right)
+				var clear: float = float(entry[1]) + 0.6 # 0.4 m gap plus 0.2 m person radius
+				if absf(lateral - (a.lane + a.shift)) >= clear or absf(ahead) >= nearest: continue
+				var left := lateral - clear
+				var right_off := lateral + clear
+				var chosen := left if absf(left - off) <= absf(right_off - off) + 0.01 else right_off
+				target = clampf(chosen, -0.7, 0.7) - off
+				nearest = absf(ahead)
+	a.furniture_off = move_toward(float(a.furniture_off), target, dt * 1.8)
+	return a.furniture_off
+
+func _next_sidewalk(a: Dictionary, end: Vector2, incoming: Vector2) -> bool:
+	var seen := {}
+	var c := _cell(end)
+	var best := -INF
+	var next_li := -1
+	var next_dir := 1
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var entries: PackedInt32Array = grid.sidewalk.get(c + Vector2i(dx, dz), PackedInt32Array())
+			for i in range(0, entries.size(), 2):
+				var li: int = entries[i]
+				if li == a.li or seen.has(li): continue
+				seen[li] = true
+				var l: Dictionary = lines.sidewalk[li]
+				if l.len < 3.0: continue
+				for d in [1, -1]:
+					var s: float = 0.0 if d == 1 else l.len
+					var q: Vector2 = GEO.at(l, s)
+					if q.distance_to(end) > 0.22: continue
+					var out: Vector2 = GEO.tangent(l, s) * d
+					var alignment := incoming.dot(out)
+					if alignment < -0.15: continue # backtracking is the dead-end fallback
+					var score: float = alignment * 3.0 + minf(l.len, 50.0) / 50.0
+					if score > best:
+						best = score
+						next_li = li
+						next_dir = d
+	if next_li < 0: return false
+	a.li = next_li
+	a.dir = next_dir
+	a.s = 0.0 if next_dir == 1 else lines.sidewalk[next_li].len
+	a.corner_from = a.xz
+	a.corner_left = 0.4
+	a.erase("cxs") # road-crossing arclengths belong to the previous line
+	a.rang.clear()
+	return true
+
 func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2):
 	if _world == null or not is_instance_valid(_world):
 		_world = main.get_node_or_null("World")
 	var l: Dictionary = lines[a.kind][a.li]
+	if a.kind == "sidewalk" and a.turn_left > 0.0:
+		a.turn_left = maxf(0.0, float(a.turn_left) - dt)
+		a.yaw = lerp_angle(float(a.turn_from), float(a.turn_from) + PI, 1.0 - float(a.turn_left) / 0.4)
+		a.v = 0.0
+		if a.turn_left <= 0.0:
+			a.dir = -a.dir
+			a.lane = -a.lane # preserve the physical side of the walk on reversal
+			a.furniture_off = -a.furniture_off
+			a.rang.clear()
+		return
 	var f: Vector2 = GEO.tangent(l, a.s) * a.dir
 	var target: float = a.v0
 	var pass_ := 0.0
@@ -556,17 +662,35 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2):
 				a.pause = rng.randf_range(1.0, 3.0)
 	a.v = move_toward(a.v, target, dt * (2.5 if a.type in WHEELED else 3.0))
 	a.s += a.v * a.dir * dt
-	if a.s < 0.0 or a.s > l.len:  # chain end: U-turn (ponytail: no junction hand-off between chains)
-		a.dir = -a.dir
+	if a.s < 0.0 or a.s > l.len:
 		a.s = clampf(a.s, 0.0, l.len)
-		a.rang.clear()
+		if a.kind == "sidewalk":
+			var end: Vector2 = GEO.at(l, a.s)
+			var incoming: Vector2 = GEO.tangent(l, a.s) * a.dir
+			if _next_sidewalk(a, end, incoming):
+				l = lines.sidewalk[a.li]
+			else: # a genuine dead end: turn in place over 0.4 s, then walk back
+				a.turn_from = a.yaw
+				a.turn_left = 0.4
+				a.v = 0.0
+				return
+		else:
+			a.dir = -a.dir
+			a.rang.clear()
 	f = GEO.tangent(l, a.s) * a.dir
 	var at: Vector2 = GEO.at(l, a.s)
 	var off: float = a.lane + a.shift
 	if a.kind == "trail" and _world and "trail_gates" in _world and not _world.trail_gates.is_empty():
 		off *= clampf((_world.gate_dist(at) - 1.0) / 5.0, 0.0, 1.0)  # bollard gates at road crossings: single file through the passage
-	a.xz = at + GEO.right(f) * off
-	a.yaw = GEO.yaw(f)
+	if a.kind == "sidewalk":
+		off += _furniture_offset(a, at, f, off, dt)
+	var next_xz: Vector2 = at + GEO.right(f) * off
+	if a.kind == "sidewalk" and a.corner_left > 0.0:
+		a.corner_left = maxf(0.0, float(a.corner_left) - dt)
+		a.xz = a.corner_from.lerp(next_xz, 1.0 - float(a.corner_left) / 0.4)
+	else:
+		a.xz = next_xz
+	a.yaw = lerp_angle(a.yaw, GEO.yaw(f), clampf(dt / 0.4, 0.0, 1.0)) if a.kind == "sidewalk" else GEO.yaw(f)
 	a.t -= dt
 	if a.t < 0.0:  # cyclists alternate pedaling and coasting
 		a.t = rng.randf_range(2, 6)

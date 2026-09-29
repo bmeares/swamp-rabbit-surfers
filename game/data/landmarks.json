@@ -2,35 +2,35 @@
  {
   "id": "liberty_bridge",
   "name": "Liberty Bridge",
-  "lat": 34.84545,
+  "lat": 34.84459,
   "lon": -82.40113,
-  "heading_deg": 152.3,
+  "heading_deg": 188.0,
   "model": "res://assets/v2/landmarks/liberty_bridge.glb",
   "x": 0.0,
-  "z": -0.0,
-  "heading_note": "152.3 = Reedy River flow heading at the bridge (OSM waterway segment through the origin); span (local X) crosses it"
+  "z": 95.6,
+  "heading_note": "188 degrees aligns the authored 106 m curved deck's endpoints with city.Trails Liberty Bridge, world (-55,70)..(45,85)"
  },
  {
   "id": "falls_park",
   "name": "Falls Park on the Reedy",
-  "lat": 34.84526,
-  "lon": -82.40152,
-  "heading_deg": 152.3,
+  "lat": 34.84459,
+  "lon": -82.40113,
+  "heading_deg": 188.0,
   "model": "res://assets/v2/landmarks/falls_park.glb",
   "x": 0.0,
-  "z": -0.0,
+  "z": 95.6,
   "same_as": "liberty_bridge"
  },
  {
   "id": "reedy_river_falls",
   "name": "Reedy River Falls",
-  "lat": 34.8444,
+  "lat": 34.84477,
   "lon": -82.4009,
-  "heading_deg": 307.7,
+  "heading_deg": 259.2,
   "model": "res://assets/models/landmarks/reedy_river_falls.glb",
   "approx": true,
   "x": 21.0,
-  "z": 116.5,
+  "z": 75.6,
   "heading_auto": true,
   "hidden": true
  },
@@ -39,10 +39,10 @@
   "name": "Rusty the Rabbit statue",
   "lat": 34.85404,
   "lon": -82.41539,
-  "heading_deg": 35.7,
+  "heading_deg": 34.7,
   "model": "res://assets/v2/landmarks/rusty_the_rabbit.glb",
-  "x": -1304.1,
-  "z": -953.0,
+  "x": -1301.3,
+  "z": -955.2,
   "heading_auto": true
  },
  {
@@ -52,8 +52,8 @@
   "lon": -82.41306,
   "heading_deg": 42.2,
   "model": "res://assets/models/landmarks/unity_park.glb",
-  "x": -1091.0,
-  "z": -734.5,
+  "x": -1088.7,
+  "z": -736.1,
   "heading_auto": true
  },
  {
@@ -63,8 +63,8 @@
   "lon": -82.4218,
   "heading_deg": 207.3,
   "model": "res://assets/v2/landmarks/swamp_rabbit_cafe.glb",
-  "x": -1889.9,
-  "z": -2693.8,
+  "x": -1886.3,
+  "z": -2699.8,
   "heading_auto": true
  },
  {
@@ -72,11 +72,11 @@
   "name": "Main Street storefronts",
   "lat": 34.8499,
   "lon": -82.3996,
-  "heading_deg": 110.5,
+  "heading_deg": 110.4,
   "model": "res://assets/models/landmarks/main_street.glb",
   "approx": true,
-  "x": 139.9,
-  "z": -493.7,
+  "x": 139.6,
+  "z": -494.8,
   "heading_auto": true
  },
  {
@@ -86,8 +86,8 @@
   "lon": -82.40171,
   "heading_deg": 21.3,
   "model": "res://assets/models/landmarks/peace_center.glb",
-  "x": -53.0,
-  "z": -229.6,
+  "x": -52.9,
+  "z": -230.2,
   "heading_auto": true
  },
  {
@@ -95,10 +95,10 @@
   "name": "Hyatt Regency Greenville",
   "lat": 34.85321,
   "lon": -82.39707,
-  "heading_deg": 245.0,
+  "heading_deg": 244.8,
   "model": "res://assets/models/landmarks/hyatt_regency.glb",
-  "x": 371.3,
-  "z": -860.9,
+  "x": 370.5,
+  "z": -862.9,
   "heading_auto": true
  },
  {
@@ -106,11 +106,11 @@
   "name": "Max Heller statue",
   "lat": 34.85316,
   "lon": -82.39763,
-  "heading_deg": 49.6,
+  "heading_deg": 49.7,
   "model": "res://assets/models/props/statue_max_heller.glb",
   "approx": true,
-  "x": 320.1,
-  "z": -855.3,
+  "x": 319.4,
+  "z": -857.3,
   "heading_auto": true,
   "statue": true
  },
@@ -122,8 +122,8 @@
   "heading_deg": 221.6,
   "model": "res://assets/models/props/statue_bronze.glb",
   "approx": true,
-  "x": -273.5,
-  "z": 133.1,
+  "x": -272.9,
+  "z": 133.4,
   "heading_auto": true,
   "statue": true
  },
@@ -135,8 +135,8 @@
   "heading_deg": 200.2,
   "model": "res://assets/models/props/statue_bronze.glb",
   "approx": true,
-  "x": 98.8,
-  "z": -216.3,
+  "x": 98.6,
+  "z": -216.8,
   "heading_auto": true,
   "statue": true
  },
@@ -145,9 +145,9 @@
   "name": "Charles Townes statue",
   "lat": 34.84533,
   "lon": -82.40204,
-  "heading_deg": 127.9,
+  "heading_deg": 127.7,
   "model": "res://assets/models/props/statue_bronze.glb",
-  "x": -83.2,
+  "x": -83.0,
   "z": 13.3,
   "heading_auto": true,
   "statue": true
@@ -157,11 +157,11 @@
   "name": "Sterling High School statue",
   "lat": 34.85074,
   "lon": -82.39899,
-  "heading_deg": 20.2,
+  "heading_deg": 290.6,
   "model": "res://assets/models/props/statue_bronze.glb",
   "approx": true,
-  "x": 195.7,
-  "z": -586.9,
+  "x": 195.3,
+  "z": -588.2,
   "heading_auto": true,
   "statue": true
  },
@@ -172,8 +172,8 @@
   "lon": -82.40811,
   "heading_deg": 45.0,
   "model": "res://assets/models/landmarks/fluor_field.glb",
-  "x": -638.4,
-  "z": 348.3,
+  "x": -637.0,
+  "z": 349.2,
   "heading_note": "hand-set: center field (-Z) faces NE, home plate SW"
  },
  {
@@ -183,8 +183,8 @@
   "lon": -82.39766,
   "heading_deg": 270.8,
   "model": "res://assets/models/landmarks/sirrine_stadium.glb",
-  "x": 317.4,
-  "z": 806.5,
+  "x": 316.7,
+  "z": 808.4,
   "heading_auto": true
  },
  {
@@ -192,10 +192,10 @@
   "name": "Hughes Main Library",
   "lat": 34.85694,
   "lon": -82.40203,
-  "heading_deg": 289.9,
+  "heading_deg": 290.1,
   "model": "res://assets/models/landmarks/hughes_main_library.glb",
-  "x": -82.3,
-  "z": -1274.7,
+  "x": -82.1,
+  "z": -1277.6,
   "heading_auto": true
  },
  {
@@ -205,8 +205,8 @@
   "lon": -82.4004,
   "heading_deg": 16.4,
   "model": "res://assets/models/landmarks/childrens_museum_upstate.glb",
-  "x": 66.8,
-  "z": -1152.6,
+  "x": 66.6,
+  "z": -1155.3,
   "heading_auto": true
  },
  {
@@ -216,8 +216,8 @@
   "lon": -82.40293,
   "heading_deg": 133.1,
   "model": "res://assets/models/landmarks/upcountry_history_museum.glb",
-  "x": -164.6,
-  "z": -1295.8,
+  "x": -164.3,
+  "z": -1298.8,
   "heading_auto": true
  },
  {
@@ -225,10 +225,10 @@
   "name": "Greenville County Museum of Art",
   "lat": 34.85643,
   "lon": -82.40066,
-  "heading_deg": 119.0,
+  "heading_deg": 118.8,
   "model": "res://assets/models/landmarks/greenville_county_museum_of_art.glb",
-  "x": 43.0,
-  "z": -1218.1,
+  "x": 42.9,
+  "z": -1220.9,
   "heading_auto": true
  },
  {
@@ -236,10 +236,10 @@
   "name": "Sigal Music Museum",
   "lat": 34.8565,
   "lon": -82.40277,
-  "heading_deg": 224.4,
+  "heading_deg": 224.5,
   "model": "res://assets/models/landmarks/sigal_music_museum.glb",
-  "x": -150.0,
-  "z": -1225.9,
+  "x": -149.7,
+  "z": -1228.7,
   "heading_auto": true
  },
  {
@@ -247,10 +247,10 @@
   "name": "Cultural Corridor (Heritage Green)",
   "lat": 34.85661,
   "lon": -82.40181,
-  "heading_deg": 129.2,
+  "heading_deg": 128.8,
   "model": "res://assets/models/landmarks/cultural_corridor.glb",
-  "x": -62.2,
-  "z": -1238.1,
+  "x": -62.1,
+  "z": -1240.9,
   "heading_auto": true
  },
  {
@@ -261,8 +261,8 @@
   "heading_deg": 111.2,
   "model": "res://assets/models/landmarks/springer_street_tunnel.glb",
   "approx": true,
-  "x": 43.2,
-  "z": 821.2,
+  "x": 43.1,
+  "z": 823.1,
   "heading_note": "hand-set: square under both S Church St carriageways; centre on OSM Springer Street (the underpass) between them",
   "floor_m": [
    -0.405,
@@ -274,10 +274,10 @@
   "name": "Hampton Station",
   "lat": 34.86582,
   "lon": -82.41581,
-  "heading_deg": 220.8,
+  "heading_deg": 220.9,
   "model": "res://assets/models/landmarks/hampton_station.glb",
-  "x": -1342.3,
-  "z": -2259.9,
+  "x": -1339.7,
+  "z": -2265.0,
   "heading_auto": true
  },
  {
@@ -287,8 +287,8 @@
   "lon": -82.42701,
   "heading_deg": 177.9,
   "model": "res://assets/models/landmarks/judson_mill.glb",
-  "x": -2367.2,
-  "z": 1064.7,
+  "x": -2361.7,
+  "z": 1067.5,
   "heading_auto": true,
   "mill": true
  },
@@ -297,10 +297,10 @@
   "name": "Poe Mill",
   "lat": 34.87102,
   "lon": -82.41241,
-  "heading_deg": 139.0,
+  "heading_deg": 138.8,
   "model": "res://assets/models/landmarks/poe_mill.glb",
-  "x": -1031.3,
-  "z": -2836.7,
+  "x": -1029.4,
+  "z": -2843.3,
   "heading_auto": true,
   "mill": true
  },
@@ -309,11 +309,11 @@
   "name": "Union Bleachery",
   "lat": 34.88647,
   "lon": -82.42944,
-  "heading_deg": 206.2,
+  "heading_deg": 187.0,
   "model": "res://assets/models/landmarks/union_bleachery.glb",
   "approx": true,
-  "x": -2587.9,
-  "z": -4551.0,
+  "x": -2583.5,
+  "z": -3390.3,
   "heading_auto": true,
   "mill": true
  },
@@ -324,8 +324,8 @@
   "lon": -82.43139,
   "heading_deg": 60.0,
   "model": "res://assets/models/landmarks/brandon_mill.glb",
-  "x": -2767.6,
-  "z": 141.6,
+  "x": -2761.4,
+  "z": 142.3,
   "heading_auto": true,
   "mill": true
  },
@@ -334,10 +334,10 @@
   "name": "Woodside Mill",
   "lat": 34.85277,
   "lon": -82.42815,
-  "heading_deg": 214.3,
+  "heading_deg": 214.4,
   "model": "res://assets/models/landmarks/woodside_mill.glb",
-  "x": -2471.0,
-  "z": -812.4,
+  "x": -2465.8,
+  "z": -813.9,
   "heading_auto": true,
   "mill": true
  },
@@ -346,10 +346,10 @@
   "name": "Monaghan Mill",
   "lat": 34.86667,
   "lon": -82.42417,
-  "heading_deg": 190.8,
+  "heading_deg": 191.0,
   "model": "res://assets/models/landmarks/monaghan_mill.glb",
-  "x": -2106.7,
-  "z": -2354.3,
+  "x": -2102.6,
+  "z": -2359.6,
   "heading_auto": true,
   "mill": true
  },
@@ -358,10 +358,10 @@
   "name": "Dunean Mill",
   "lat": 34.82697,
   "lon": -82.4227,
-  "heading_deg": 144.5,
+  "heading_deg": 114.8,
   "model": "res://assets/models/landmarks/dunean_mill.glb",
-  "x": -1973.2,
-  "z": 2049.9,
+  "x": -1968.4,
+  "z": 2054.9,
   "heading_auto": true,
   "mill": true
  },
@@ -370,10 +370,10 @@
   "name": "Mills Mill",
   "lat": 34.8275,
   "lon": -82.41071,
-  "heading_deg": 119.6,
+  "heading_deg": 56.3,
   "model": "res://assets/models/landmarks/mills_mill.glb",
-  "x": -876.4,
-  "z": 1991.3,
+  "x": -874.2,
+  "z": 1995.9,
   "heading_auto": true,
   "mill": true
  },
@@ -382,10 +382,10 @@
   "name": "American Spinning Mill",
   "lat": 34.87455,
   "lon": -82.41114,
-  "heading_deg": 156.9,
+  "heading_deg": 162.4,
   "model": "res://assets/models/landmarks/american_spinning_mill.glb",
-  "x": -915.2,
-  "z": -3228.3,
+  "x": -913.5,
+  "z": -3058.9,
   "heading_auto": true,
   "mill": true
  },
@@ -394,10 +394,10 @@
   "name": "Huguenot Mill",
   "lat": 34.84798,
   "lon": -82.40241,
-  "heading_deg": 35.1,
+  "heading_deg": 35.2,
   "model": "res://assets/models/landmarks/huguenot_mill.glb",
-  "x": -117.1,
-  "z": -280.7,
+  "x": -116.8,
+  "z": -281.3,
   "heading_auto": true,
   "mill": true
  },
@@ -409,8 +409,8 @@
   "heading_deg": 221.9,
   "model": "res://assets/models/landmarks/travelers_rest_main_st.glb",
   "approx": true,
-  "x": -3841.1,
-  "z": -13529.8,
+  "x": -3838.3,
+  "z": -8160.2,
   "heading_auto": true
  },
  {
@@ -418,10 +418,10 @@
   "name": "Trailblazer Park",
   "lat": 34.95413,
   "lon": -82.4434,
-  "heading_deg": 331.5,
+  "heading_deg": 352.2,
   "model": "res://assets/models/landmarks/trailblazer_park.glb",
-  "x": -3860.9,
-  "z": -12057.6,
+  "x": -3857.4,
+  "z": -6921.2,
   "heading_auto": true
  },
  {
@@ -431,18 +431,18 @@
   "lon": -82.43998,
   "heading_deg": 255.9,
   "model": "res://assets/models/landmarks/furman_bell_tower.glb",
-  "x": -3549.7,
-  "z": -9138.7
+  "x": -3545.3,
+  "z": -5634.1
  },
  {
   "id": "furman_lake",
   "name": "Furman Lake",
   "lat": 34.9277,
   "lon": -82.44056,
-  "heading_deg": 152.0,
+  "heading_deg": 152.1,
   "model": "res://assets/models/landmarks/furman_lake.glb",
-  "x": -3602.7,
-  "z": -9125.4,
+  "x": -3598.3,
+  "z": -5620.8,
   "heading_auto": true
  },
  {
@@ -450,10 +450,10 @@
   "name": "Paris Mountain State Park (Lake Placid)",
   "lat": 34.92812,
   "lon": -82.36886,
-  "heading_deg": 46.9,
+  "heading_deg": 214.8,
   "model": "res://assets/models/landmarks/paris_mountain_state_park.glb",
-  "x": 2948.4,
-  "z": -9171.8,
+  "x": 2944.9,
+  "z": -5667.5,
   "heading_auto": true
  },
  {
@@ -463,8 +463,8 @@
   "lon": -82.39273,
   "heading_deg": 273.1,
   "model": "res://assets/models/landmarks/lanneau_norwood_funderburk_house.glb",
-  "x": 768.4,
-  "z": 1363.4,
+  "x": 766.6,
+  "z": 1366.6,
   "heading_auto": true
  },
  {
@@ -475,8 +475,8 @@
   "heading_deg": 331.2,
   "model": "res://assets/v2/landmarks/unity_park_bridge.glb",
   "heading_note": "hand-set: span (X) along OSM way 991793722, bearing 61.2",
-  "x": -1036.2,
-  "z": -643.5,
+  "x": -1033.9,
+  "z": -644.9,
   "span_m": 51.0,
   "span_note": "OSM way 991793722 length at 1:1"
  },
@@ -488,8 +488,8 @@
   "heading_deg": 310.4,
   "model": "res://assets/v2/landmarks/unity_park_bridge_west.glb",
   "heading_note": "hand-set: span (X) along OSM way 963245875, bearing 40.4",
-  "x": -1165.1,
-  "z": -784.4,
+  "x": -1162.6,
+  "z": -786.1,
   "span_m": 34.0,
   "span_note": "OSM way 963245875 not in the v2 cache; v1 hand-set 34 m kept (= model length)"
  },
@@ -498,10 +498,10 @@
   "name": "Honor Tower",
   "lat": 34.85091,
   "lon": -82.41351,
-  "heading_deg": 218.0,
+  "heading_deg": 218.3,
   "model": "res://assets/v2/landmarks/unity_park_observation_tower.glb",
-  "x": -1132.2,
-  "z": -605.8,
+  "x": -1129.8,
+  "z": -607.1,
   "heading_auto": true
  },
  {
@@ -509,10 +509,10 @@
   "name": "Roger C. Peace Adaptive Sports Center",
   "lat": 34.85342,
   "lon": -82.41435,
-  "heading_deg": 41.4,
+  "heading_deg": 41.5,
   "model": "res://assets/models/landmarks/roger_c_peace_center.glb",
-  "x": -1209.0,
-  "z": -884.3,
+  "x": -1206.4,
+  "z": -886.2,
   "heading_auto": true
  },
  {
@@ -523,8 +523,8 @@
   "heading_deg": 10.0,
   "runway": "01/19",
   "model": "",
-  "x": 4676.2,
-  "z": -317.4,
+  "x": 4666.0,
+  "z": -316.9,
   "placeholder": false,
   "model_note": "retired: world_builder places kgmu_terminal/kgmu_hangar/windsock/edge lights from OSM aeroway data"
  },
@@ -537,8 +537,8 @@
   "approx": true,
   "model": "res://assets/v2/landmarks/unity_park_playground.glb",
   "note": "approx: no OSM leisure=playground in the cache; Unity Park polygon centroid (+40 m east for the splash pad)",
-  "x": -1076.6,
-  "z": -767.2,
+  "x": -1074.3,
+  "z": -768.9,
   "heading_auto": true
  },
  {
@@ -550,8 +550,8 @@
   "approx": true,
   "model": "res://assets/v2/landmarks/unity_park_splash_pad.glb",
   "note": "approx: no OSM leisure=playground in the cache; Unity Park polygon centroid (+40 m east for the splash pad)",
-  "x": -1036.6,
-  "z": -767.2,
+  "x": -1034.4,
+  "z": -768.9,
   "heading_auto": true
  },
  {
@@ -560,8 +560,8 @@
   "lat": 34.94564,
   "lon": -82.39342,
   "heading_deg": 183.6,
-  "x": 704.3,
-  "z": -11115.0,
+  "x": 703.6,
+  "z": -6685.2,
   "placeholder": false,
   "summit": true,
   "model": "res://assets/v2/landmarks/paris_mountain_fire_tower_ruin.glb"
@@ -569,15 +569,15 @@
  {
   "id": "greenville_zoo_gate",
   "name": "Greenville Zoo",
-  "lat": 34.8446,
-  "lon": -82.3872,
+  "lat": 34.8456353,
+  "lon": -82.3882423,
   "heading_auto": true,
   "placeholder": false,
   "approx": true,
   "model": "res://assets/v2/landmarks/greenville_zoo_gate.glb",
-  "x": 1274.0,
-  "z": 94.2,
-  "heading_deg": 88.3
+  "x": 1176.1,
+  "z": -20.6,
+  "heading_deg": 76.3
  },
  {
   "id": "travelers_rest_depot",
@@ -588,21 +588,21 @@
   "placeholder": false,
   "approx": true,
   "model": "res://assets/v2/landmarks/travelers_rest_depot.glb",
-  "x": -3860.9,
-  "z": -12097.6,
-  "heading_deg": 331.5
+  "x": -3857.4,
+  "z": -6931.2,
+  "heading_deg": 352.2
  },
  {
   "id": "statue_vardry_mcbee",
   "name": "Vardry McBee statue",
   "lat": 34.849783,
   "lon": -82.399269,
-  "heading_deg": 290.5,
+  "heading_deg": 290.4,
   "heading_auto": true,
   "model": "res://assets/v2/props/statue_vardry_mcbee.glb",
   "statue": true,
-  "x": 170.2,
-  "z": -480.7,
+  "x": 169.8,
+  "z": -481.8,
   "note": "Main St sidewalk by the courthouse (asset manifest: ~34.8497 N, -82.3990 W), 13 m east of the S Main centre line (perf/polish round)"
  }
 ]

@@ -79,7 +79,7 @@
             2048,
             2048
           ],
-          "sha256": "696344a0cd983af6654208341d38ed29dfdccd58f8ad9e9df1c79588ce6c69e0"
+          "sha256": "88358fd58fc33bcf3c11951af4c5dd709596b1f20d817fa54010e923f8b261a8"
         }
       ],
       "metadata": {
@@ -90,7 +90,7 @@
         "total_floors": 2,
         "snap_grid_m": 1,
         "origin": "main footprint centre at ground",
-        "features": "Arched industrial windows, loading shutters/dock, parapet corbels, faded selectable fictional ghost signs",
+        "features": "Arched industrial windows, loading shutters/dock, parapet corbels and unlettered faded wall paint",
         "collision": "Closed exterior shell and dock; no accessible interior",
         "double_sided": true,
         "neighborhood_group": 2,
@@ -110,7 +110,7 @@
       "total_floors": 2,
       "lod1": {
         "path": "game/assets/v2/buildings/warehouse_brick_2f_lod1.glb",
-        "sha256": "93f112feb5ff69c444097c1fa394e862b2361b6ed599bf3ff6eacf12ceaf2dae",
+        "sha256": "1eb6b3bcc781c1600b46ecefa58327bfdf873acc599fa84bf834a477feb545fd",
         "triangles": 3000,
         "visual_bounds_godot_m": [
           [
@@ -200,7 +200,7 @@
             2048,
             2048
           ],
-          "sha256": "696344a0cd983af6654208341d38ed29dfdccd58f8ad9e9df1c79588ce6c69e0"
+          "sha256": "88358fd58fc33bcf3c11951af4c5dd709596b1f20d817fa54010e923f8b261a8"
         }
       ],
       "metadata": {
@@ -211,7 +211,7 @@
         "total_floors": 3,
         "snap_grid_m": 1,
         "origin": "main footprint centre at ground",
-        "features": "Arched industrial windows, loading shutters/dock, parapet corbels, faded selectable fictional ghost signs",
+        "features": "Arched industrial windows, loading shutters/dock, parapet corbels and unlettered faded wall paint",
         "collision": "Closed exterior shell and dock; no accessible interior",
         "double_sided": true,
         "neighborhood_group": 2,
@@ -231,7 +231,7 @@
       "total_floors": 3,
       "lod1": {
         "path": "game/assets/v2/buildings/warehouse_brick_3f_lod1.glb",
-        "sha256": "1374ee8a0d4519fb5c42409bc6c5e702b9dc60f9e806d266e586a184fd976a09",
+        "sha256": "5aa30621a852147b3715f2afce387e98eb46d94c38f2dd38b99c4d47f1dc102c",
         "triangles": 4000,
         "visual_bounds_godot_m": [
           [
@@ -321,7 +321,7 @@
             2048,
             2048
           ],
-          "sha256": "696344a0cd983af6654208341d38ed29dfdccd58f8ad9e9df1c79588ce6c69e0"
+          "sha256": "88358fd58fc33bcf3c11951af4c5dd709596b1f20d817fa54010e923f8b261a8"
         }
       ],
       "metadata": {
@@ -332,7 +332,7 @@
         "total_floors": 4,
         "snap_grid_m": 1,
         "origin": "main footprint centre at ground",
-        "features": "Arched industrial windows, loading shutters/dock, parapet corbels, faded selectable fictional ghost signs",
+        "features": "Arched industrial windows, loading shutters/dock, parapet corbels and unlettered faded wall paint",
         "collision": "Closed exterior shell and dock; no accessible interior",
         "double_sided": true,
         "neighborhood_group": 2,
@@ -352,7 +352,7 @@
       "total_floors": 4,
       "lod1": {
         "path": "game/assets/v2/buildings/warehouse_brick_4f_lod1.glb",
-        "sha256": "68b506d2c2525e0f4574d56d3c6535003aa8f1dfdaf3dad6e74128cde39de83d",
+        "sha256": "da2acb11d19980b4698a3a9688c796d01c1871770695b78038591d0032eb7912",
         "triangles": 5000,
         "visual_bounds_godot_m": [
           [

@@ -13,6 +13,7 @@ extends Node3D
 const ENV = "res://world/golden_hour.tres"
 const SETTINGS = "user://settings.json"
 const LEVELS = ["Low", "High", "Ultra"]  # perf round: Medium dropped (Low is the Iris Xe / mobile-tier desktop tier)
+const RENDER_RESOLUTIONS = ["Auto", "1080p", "720p", "480p"]
 const SEASONS = ["spring", "summer", "fall", "winter"]
 const LAT = 34.85
 const DECL = {"spring": 8.0, "summer": 22.0, "fall": -8.0, "winter": -21.0}      # solar declination, deg
@@ -116,7 +117,8 @@ func _init():
 		moon_disk.extra_cull_margin = 16384.0
 		src.free()
 		add_child(moon_disk)
-		sky_mat.set_shader_parameter("draw_moon", false)
+	sky_mat.set_shader_parameter("draw_moon", false)
+	render_resolution = load_render_resolution()
 	apply(load_quality())
 	set_season(season)
 
@@ -140,7 +142,20 @@ static func cloud_texture() -> NoiseTexture2D:
 
 static func load_quality() -> String:
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else null
-	return effective_quality(s.quality if s is Dictionary and s.get("quality") in LEVELS else "High")
+	# Move existing phones and integrated-GPU desktops to the lighter profile once. Later manual Settings
+	# choices persist through save_quality(), which records this migration marker.
+	var integrated_desktop := _desktop() and RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU \
+		and not RenderingServer.get_video_adapter_name().to_lower().contains("apple")
+	if (OS.has_feature("mobile") or integrated_desktop) and (not s is Dictionary or not s.get("perf_low_20260928", false)):
+		if not s is Dictionary:
+			s = {}
+		s.quality = "Low"
+		s.perf_low_20260928 = true
+		var file := FileAccess.open(SETTINGS, FileAccess.WRITE)
+		if file:
+			file.store_string(JSON.stringify(s))
+	# Phones begin in the cheaper tier; a saved Settings choice still takes precedence.
+	return effective_quality(s.quality if s is Dictionary and s.get("quality") in LEVELS else ("Low" if OS.has_feature("mobile") else "High"))
 
 # Pack round (docs/CHECKPOINT-pack.md "Ultra findings"): Ultra (Forward+: SDFGI, SSR, SSAO, 4 cascades) peaks at a
 # 4.3 GB footprint on the 8 GB M1 against 3.5 GB for High, leaves the system 16-20 % free with the process mostly
@@ -166,8 +181,21 @@ static func save_quality(q: String):  # keep the other settings (Audio's volume 
 	if not cur is Dictionary:
 		cur = {}
 	cur.quality = q
+	if OS.has_feature("mobile") or (_desktop() and RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU):
+		cur.perf_low_20260928 = true
 	FileAccess.open(SETTINGS, FileAccess.WRITE).store_string(JSON.stringify(cur))
 	renderer_for(q)
+
+static func load_render_resolution() -> String:
+	var settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else null
+	return settings.render_resolution if settings is Dictionary and settings.get("render_resolution") in RENDER_RESOLUTIONS else "Auto"
+
+static func save_render_resolution(choice: String) -> void:
+	if choice not in RENDER_RESOLUTIONS: return
+	var settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else {}
+	if not settings is Dictionary: settings = {}
+	settings.render_resolution = choice
+	FileAccess.open(SETTINGS, FileAccess.WRITE).store_string(JSON.stringify(settings))
 
 static func _desktop() -> bool:
 	return not OS.has_feature("mobile") and not OS.has_feature("web") and DisplayServer.get_name() != "headless"
@@ -286,9 +314,14 @@ func _glow_ok() -> bool:
 	if not is_inside_tree():
 		return false
 	var sz := get_viewport().get_visible_rect().size
-	return sz.x >= 256.0 and sz.y >= 256.0
+	return quality != "Low" and sz.x >= 256.0 and sz.y >= 256.0
 
 func _process(dt):
+	var _pt := Time.get_ticks_usec()
+	_process_body(dt)
+	PerfTelemetry.add(&"env", Time.get_ticks_usec() - _pt)
+
+func _process_body(dt):
 	if not world_env.environment.glow_enabled and _glow_ok():
 		world_env.environment.glow_enabled = true
 	if moon_disk.mesh and moon_disk.visible and is_inside_tree():
@@ -364,6 +397,10 @@ func _update():
 	sky_mat.set_shader_parameter("horizon", hor)
 	sky_mat.set_shader_parameter("band", bnd)
 	sky_mat.set_shader_parameter("ground", L.horizon.lerp(Color(0.3, 0.3, 0.28), 0.6))
+	var vp: Viewport = get_viewport() if is_inside_tree() else null
+	var view_cam: Camera3D = vp.get_camera_3d() if vp else null
+	var north_vista := clampf((-view_cam.global_position.z - 12500.0) / 1800.0, 0.0, 1.0) if view_cam else 0.0
+	sky_mat.set_shader_parameter("north_vista", north_vista)
 	sky_mat.set_shader_parameter("sky_energy", L.sky_e)
 	sky_mat.set_shader_parameter("haze_k", lerpf(5.5, 2.0, oc))
 	sky_mat.set_shader_parameter("sun_color", sun.light_color)
@@ -411,6 +448,12 @@ const TIER_FX := {
 }
 const RENDERER_CFG := "user://renderer_override.cfg"
 var quality := "High"
+var render_resolution := "Auto"
+func set_render_resolution(choice: String) -> void:
+	if choice not in RENDER_RESOLUTIONS: return
+	render_resolution = choice
+	save_render_resolution(choice)
+	_apply_viewport()
 func apply(q: String, renderer := RenderingServer.get_current_rendering_method()):
 	var i := maxi(0, LEVELS.find(effective_quality(q)))
 	quality = LEVELS[i]
@@ -451,7 +494,7 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 	world_env.camera_attributes.dof_blur_far_enabled = i >= 2
 	for l in [sun, moon]:
 		l.directional_shadow_mode = {1: DirectionalLight3D.SHADOW_ORTHOGONAL, 2: DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS}.get(fx.cascades, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
-		l.directional_shadow_max_distance = fx.shadow_m if heavy else [80.0, 140.0, 250.0][i]
+		l.directional_shadow_max_distance = fx.shadow_m if heavy else [50.0, 140.0, 250.0][i]
 		l.directional_shadow_split_1 = 0.25 if fx.cascades == 2 else 0.1
 		l.directional_shadow_blend_splits = fx.cascades > 1
 		l.directional_shadow_fade_start = 0.8
@@ -469,10 +512,16 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 func _apply_viewport():
 	var vp := get_viewport()
 	vp.mesh_lod_threshold = lod_px
-	if _desktop():
-		var sc := scale_3d(quality, RenderingServer.get_current_rendering_method(), float(get_window().size.y))  # pixels (canvas_items stretch)
-		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if sc < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
-		vp.scaling_3d_scale = sc
+	var output_h := maxf(1.0, float(get_window().size.y))
+	var renderer := RenderingServer.get_current_rendering_method()
+	var sc := render_resolution_scale(render_resolution, quality, renderer, output_h, _desktop())
+	# Godot's FSR 1 mode works only on Forward+; Mobile and Compatibility use
+	# bilinear for explicit sub-native resolutions and retain native UI pixels.
+	var fsr: bool = renderer == "forward_plus" and sc < 1.0
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if fsr else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = sc
+	print("RENDER_RESOLUTION choice=%s output_h=%.0f internal_h=%.0f scale=%.4f renderer=%s mode=%s" % [
+		render_resolution, output_h, output_h * sc, sc, renderer, "FSR1" if fsr else "bilinear"])
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		var aa: String = TIER_FX[quality].aa
 		vp.msaa_3d = Viewport.MSAA_2X if aa == "msaa" else Viewport.MSAA_DISABLED
@@ -482,10 +531,20 @@ func _apply_viewport():
 # above (the M1 at 1080p: the city poses were pixel-bound, 31-55 fps native; docs/CHECKPOINT-perf.md); Ultra native.
 static func scale_3d(q: String, renderer: String, out_h: float) -> float:
 	if q == "Low":
-		return 0.8
+		return 0.7
 	if q == "High" and renderer == "forward_plus" and out_h >= 1000.0:
 		return 0.75  # High forced onto Forward+ (command line): as the perf round
 	return 1.0
+
+static func render_resolution_scale(choice: String, q: String, renderer: String, out_h: float, desktop: bool) -> float:
+	if choice == "Auto":
+		if desktop:
+			return scale_3d(q, renderer, out_h)
+		# Phones keep native-size UI, but cap only the 3D buffer. This bounds the
+		# leaf overdraw and lighting pixels on high-density Android displays.
+		return minf(1.0, (600.0 if q == "Low" else 900.0) / maxf(out_h, 1.0))
+	var target_h: float = {"1080p": 1080.0, "720p": 720.0, "480p": 480.0}.get(choice, out_h)
+	return clampf(target_h / maxf(out_h, 1.0), 0.25, 2.0)
 
 # First launch (no quality in user://settings.json), desktop: pick the tier from a 2 s frame-time probe on High once the
 # title's world has streamed in (or after 12 s): under 17.5 ms a frame High, else Low (its world density applies from
@@ -517,4 +576,5 @@ func auto_quality(world: Node = null) -> void:
 	apply(q)
 
 func _ready():
+	get_window().size_changed.connect(_apply_viewport)
 	_apply_viewport()

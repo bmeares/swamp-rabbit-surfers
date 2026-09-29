@@ -19,14 +19,14 @@
     "sign": 0,
     "awning": 24
   },
-  "selection": "UV_selected = UV_default + selected.uv_offset - default.uv_offset. Use independent uniforms on sign and awning. No scale change; half-texel padding is built into mesh UVs.",
-  "fictional": true,
+  "selection": "UV_selected = UV_default + selected.uv_offset - default.uv_offset. Use independent uniforms on sign and awning. No scale change; sign slots are blank until assigned a source-linked real business.",
+  "fictional": false,
   "cells": [
     {
       "id": 0,
       "kind": "sign",
-      "category": "bike",
-      "label": "SWAMP SPOKE",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.0,
         0.0
@@ -39,8 +39,8 @@
     {
       "id": 1,
       "kind": "sign",
-      "category": "bakery",
-      "label": "REEDY BREAD",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.25,
         0.0
@@ -53,8 +53,8 @@
     {
       "id": 2,
       "kind": "sign",
-      "category": "books",
-      "label": "RIVER BOOKS",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.5,
         0.0
@@ -67,8 +67,8 @@
     {
       "id": 3,
       "kind": "sign",
-      "category": "brewery",
-      "label": "RAILSIDE TAP",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.75,
         0.0
@@ -81,8 +81,8 @@
     {
       "id": 4,
       "kind": "sign",
-      "category": "barber",
-      "label": "RABBIT BARBER",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.0,
         0.125
@@ -95,8 +95,8 @@
     {
       "id": 5,
       "kind": "sign",
-      "category": "boutique",
-      "label": "PARK & THREAD",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.25,
         0.125
@@ -109,8 +109,8 @@
     {
       "id": 6,
       "kind": "sign",
-      "category": "ice_cream",
-      "label": "SWEET FALLS",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.5,
         0.125
@@ -123,8 +123,8 @@
     {
       "id": 7,
       "kind": "sign",
-      "category": "pharmacy",
-      "label": "TRAIL PHARMACY",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.75,
         0.125
@@ -137,8 +137,8 @@
     {
       "id": 8,
       "kind": "sign",
-      "category": "records",
-      "label": "REEDY RECORDS",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.0,
         0.25
@@ -151,8 +151,8 @@
     {
       "id": 9,
       "kind": "sign",
-      "category": "outfitter",
-      "label": "SWAMP OUTFITTER",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.25,
         0.25
@@ -165,8 +165,8 @@
     {
       "id": 10,
       "kind": "sign",
-      "category": "coffee",
-      "label": "BUNNY BREW",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.5,
         0.25
@@ -179,8 +179,8 @@
     {
       "id": 11,
       "kind": "sign",
-      "category": "tacos",
-      "label": "TRAIL TACOS",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.75,
         0.25
@@ -193,8 +193,8 @@
     {
       "id": 12,
       "kind": "sign",
-      "category": "pizza",
-      "label": "RIVER SLICE",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.0,
         0.375
@@ -207,8 +207,8 @@
     {
       "id": 13,
       "kind": "sign",
-      "category": "florist",
-      "label": "FALLS FLOWERS",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.25,
         0.375
@@ -221,8 +221,8 @@
     {
       "id": 14,
       "kind": "sign",
-      "category": "gallery",
-      "label": "MILL GALLERY",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.5,
         0.375
@@ -235,8 +235,8 @@
     {
       "id": 15,
       "kind": "sign",
-      "category": "yoga",
-      "label": "REEDY YOGA",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.75,
         0.375
@@ -249,8 +249,8 @@
     {
       "id": 16,
       "kind": "sign",
-      "category": "hardware",
-      "label": "RABBIT HARDWARE",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.0,
         0.5
@@ -263,8 +263,8 @@
     {
       "id": 17,
       "kind": "sign",
-      "category": "jeweler",
-      "label": "PARK JEWELERS",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.25,
         0.5
@@ -277,8 +277,8 @@
     {
       "id": 18,
       "kind": "sign",
-      "category": "thrift",
-      "label": "SECOND SPIN",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.5,
         0.5
@@ -291,8 +291,8 @@
     {
       "id": 19,
       "kind": "sign",
-      "category": "pet",
-      "label": "TRAIL TAILS",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.75,
         0.5
@@ -305,8 +305,8 @@
     {
       "id": 20,
       "kind": "sign",
-      "category": "toy",
-      "label": "RABBIT TOYS",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.0,
         0.625
@@ -319,8 +319,8 @@
     {
       "id": 21,
       "kind": "sign",
-      "category": "bank",
-      "label": "REEDY BANK",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.25,
         0.625
@@ -333,8 +333,8 @@
     {
       "id": 22,
       "kind": "sign",
-      "category": "dentist",
-      "label": "PARK SMILES",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.5,
         0.625
@@ -347,8 +347,8 @@
     {
       "id": 23,
       "kind": "sign",
-      "category": "law",
-      "label": "MILL STREET LAW",
+      "label": "",
+      "source_id": null,
       "uv_offset": [
         0.75,
         0.625

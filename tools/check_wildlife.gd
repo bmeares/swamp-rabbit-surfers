@@ -90,6 +90,20 @@ func _initialize():
 	var fc: int = wl.counts().fox
 	print("red fox at 23:00 on the trail by Furman (%s): %d showing" % [tp.snappedf(1), fc])
 	bad += int(fc == 0)
+	# WP12: the real client lazily builds Greenville Zoo at the Cleveland Park gate;
+	# the WP13 journal discovers residents through zoo_animal/species_id.
+	p.global_position = main.ground(Vector2(1177.4,-20.6)) + Vector3.UP
+	for i in 120: await physics_frame
+	var zoo: Node3D = main.zoo
+	var zoo_data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/zoo.json"))
+	var expected: Array = zoo_data.animals.map(func(row): return row.species_id)
+	var present: Array = zoo.animals.keys()
+	expected.sort()
+	present.sort()
+	var zoo_ok: bool = zoo._built and present == expected and not present.has("elephant")
+	var meta_ok: bool = zoo.animals.values().all(func(a): return a.is_in_group("zoo_animal") and a.get_meta("species_id","") in expected)
+	print("Greenville Zoo: built=%s residents=%d verified=%s journal metadata=%s" % [zoo._built,present.size(),zoo_ok,meta_ok])
+	bad += int(not zoo_ok or not meta_ok)
 	if backup: FileAccess.open("user://save.json", FileAccess.WRITE).store_string(backup)
 	else: DirAccess.remove_absolute("user://save.json")
 	print("PASS" if bad == 0 else "FAIL")

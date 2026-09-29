@@ -10,7 +10,7 @@
     {
       "name": "storefront_brick_2f",
       "path": "game/assets/v2/buildings/storefront_brick_2f.glb",
-      "sha256": "927b23335e40ffe4aed5c93056454d4cd0e8f07fe32b03b493983ecc9b24a7cc",
+      "sha256": "5ca0a11d84d0fcc4080aca9bd401a44c5aa57b494dd321798a4f0c8e3fe90e32",
       "triangles": 9870,
       "footprint_m": [
         8,
@@ -79,7 +79,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_brick_2f_lod1.glb",
-        "sha256": "828a2f486261713bacde4bad8eab1ac13614e389518267631424abafcbdbe165",
+        "sha256": "3903e735f037184836c2a67826c281e76fd4cd1a2e2be300b451edb6725a5d42",
         "triangles": 2999,
         "visual_bounds_godot_m": [
           [
@@ -98,7 +98,7 @@
     {
       "name": "storefront_brick_3f",
       "path": "game/assets/v2/buildings/storefront_brick_3f.glb",
-      "sha256": "fcd00a070719a7130b290dfae8197f6d77d59a4040316b7a6a7160b704532885",
+      "sha256": "20384f32120169e36020f1b23b1017ccd6c09ccc1e3ed07ed2ced50cd3319961",
       "triangles": 12636,
       "footprint_m": [
         8,
@@ -167,7 +167,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_brick_3f_lod1.glb",
-        "sha256": "b71a6f8c5a94048aad2da6900bdf5b1f63e3a319828470ee6009ccbb0c604a59",
+        "sha256": "3740b40fe6307851a5e3503e44659485ad9b3a911a46fa98196813277c075161",
         "triangles": 4000,
         "visual_bounds_godot_m": [
           [
@@ -186,7 +186,7 @@
     {
       "name": "storefront_brick_4f",
       "path": "game/assets/v2/buildings/storefront_brick_4f.glb",
-      "sha256": "3c4a468466d06ff049550f7f001e1fbc327f44eaa150c22f4328527dd8208f6e",
+      "sha256": "9de1df547661540d3daa65f0cea29256162e6019c67eab567d4b46cd65cbb245",
       "triangles": 16398,
       "footprint_m": [
         8,
@@ -255,7 +255,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_brick_4f_lod1.glb",
-        "sha256": "0275d98b5921821f7729fc57df7cb1d8da88c51442c7b4e39e4870a3da8aea20",
+        "sha256": "b1146ed94c2df51d442d0fee2b737d3d9ff5d4b4f25fe9ac269a6e469f495192",
         "triangles": 5000,
         "visual_bounds_godot_m": [
           [
@@ -274,7 +274,7 @@
     {
       "name": "storefront_brick_5f",
       "path": "game/assets/v2/buildings/storefront_brick_5f.glb",
-      "sha256": "eba077bc37736e672906058875514764f1ac8710ff3976e654e7d9368d4b2bb3",
+      "sha256": "1809f8986732621e6e0164baacd88e0f0dbd2e8796ce06d2b0bfa601138412d6",
       "triangles": 19164,
       "footprint_m": [
         8,
@@ -343,7 +343,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_brick_5f_lod1.glb",
-        "sha256": "1e36efe86376f7fd9e98a932a1c8c97fb8771263f0e3514df9ae9da4f9e66cfd",
+        "sha256": "38340f6ecad4f4ef8b9e6a44ad75264a9c4c57c26abf9be135d84304e062661f",
         "triangles": 5000,
         "visual_bounds_godot_m": [
           [
@@ -362,7 +362,7 @@
     {
       "name": "storefront_stone_2f",
       "path": "game/assets/v2/buildings/storefront_stone_2f.glb",
-      "sha256": "4250fe9e955de8bc66a71e1d0aac7c6632198269667b32154aaced6df23a5cdc",
+      "sha256": "b065f4735c0f94d9258c8a56b0e4b00a090beb49b6b392b912a9da426da8de6a",
       "triangles": 6754,
       "footprint_m": [
         8,
@@ -431,7 +431,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_stone_2f_lod1.glb",
-        "sha256": "47ef1dbc09948c7e5efc29cffa2a480dc7a5ab5c4088cc24fdd1d8bf7e05b937",
+        "sha256": "954aaf509a4f1d7f761f8871b6c5204382ac93d42b4c25241de1f6b40ffb6700",
         "triangles": 3000,
         "visual_bounds_godot_m": [
           [
@@ -450,7 +450,7 @@
     {
       "name": "storefront_stone_3f",
       "path": "game/assets/v2/buildings/storefront_stone_3f.glb",
-      "sha256": "c892d16e8c5adf93d6b4d89ea38c3fcf4e84943deffe3ebec0eeaba705a47076",
+      "sha256": "000cfe0533ce51a450d3e7c38ae83b1c09520652b74787781df3a59fec0a6dc3",
       "triangles": 8332,
       "footprint_m": [
         8,
@@ -519,7 +519,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_stone_3f_lod1.glb",
-        "sha256": "f9ea45ffd16a6f1d98f24e39f8afb51390abd096c221706d820df5d2f1841860",
+        "sha256": "e8c51685a4e6c8573ff27b8fd2f56b35c0a019b7d58028d8c6308aa6f6397159",
         "triangles": 4000,
         "visual_bounds_godot_m": [
           [
@@ -538,7 +538,7 @@
     {
       "name": "storefront_stone_4f",
       "path": "game/assets/v2/buildings/storefront_stone_4f.glb",
-      "sha256": "5789bfe1b3ba33efec871267ef115ff288a9232e7110ca5156e67ba223d4419d",
+      "sha256": "5e068872d0bbffd0418f5c275694a5a0bc0f48c99cffb1168c97aa7eb1135d83",
       "triangles": 10906,
       "footprint_m": [
         8,
@@ -607,7 +607,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_stone_4f_lod1.glb",
-        "sha256": "949fe64a96022f5ea47987efdd4b30bfd7b485b9e0d7220decd6e988564e728c",
+        "sha256": "7468ca030bdbbe66b04394a235ee9feac304b3d88289527c250bf6be3b0ebe85",
         "triangles": 5000,
         "visual_bounds_godot_m": [
           [
@@ -626,7 +626,7 @@
     {
       "name": "storefront_stone_5f",
       "path": "game/assets/v2/buildings/storefront_stone_5f.glb",
-      "sha256": "4f6b29b0dc00799e06d15a228611efbe1bc9f743c2b5c28f9aaa50f0d0722cb5",
+      "sha256": "ed7f63749177a6b846b1482fc65c6ad70314cb7c84f141d6dd10e97382a62a04",
       "triangles": 12484,
       "footprint_m": [
         8,
@@ -695,7 +695,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_stone_5f_lod1.glb",
-        "sha256": "a4e6799ed43398b14d8401d9fc3641fdf46277823f519dd3d6fac8dabb45f14d",
+        "sha256": "06113849ab9af816ef00d2dd97bf54ea93f3ba2928aa91bbc47637953b212e29",
         "triangles": 5000,
         "visual_bounds_godot_m": [
           [
@@ -714,7 +714,7 @@
     {
       "name": "storefront_painted_2f",
       "path": "game/assets/v2/buildings/storefront_painted_2f.glb",
-      "sha256": "3191d44008b95097d04ad465bd9238bbeef3a5fb4df55d3c1d1a0d330fb1b756",
+      "sha256": "4c71445de8d75dd7c16bf988c7b30e863f6b0ed43977116e81eb8b0975e03baa",
       "triangles": 7530,
       "footprint_m": [
         8,
@@ -783,7 +783,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_painted_2f_lod1.glb",
-        "sha256": "058717e8e698157d44125d1bebfb0dbc2cb251600d09b5fd6efc7461225efbf9",
+        "sha256": "2e311945930868fe564f400ccc73c3a4ce6ead725e3a93776b8748edc0858cec",
         "triangles": 3000,
         "visual_bounds_godot_m": [
           [
@@ -802,7 +802,7 @@
     {
       "name": "storefront_painted_3f",
       "path": "game/assets/v2/buildings/storefront_painted_3f.glb",
-      "sha256": "5fa06180829ebe989f3bb1f56a99f2cafa1cd56c5d0e03efd636a8f34b476ed2",
+      "sha256": "5d132f36aa74506abd75b7b6650ebca84d36a2324b6606415c7f5b0cb91644eb",
       "triangles": 8976,
       "footprint_m": [
         8,
@@ -871,7 +871,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_painted_3f_lod1.glb",
-        "sha256": "c4f2b55283027e66e96e97f6e9f90e4333efc104318f9b850669697050ef2745",
+        "sha256": "12aea1cb6db99dcebf36f7241bb1be8d53c70414a7879bbb9245a53b74d85dd4",
         "triangles": 4000,
         "visual_bounds_godot_m": [
           [
@@ -890,7 +890,7 @@
     {
       "name": "storefront_painted_4f",
       "path": "game/assets/v2/buildings/storefront_painted_4f.glb",
-      "sha256": "367c40fc6d359b17ad743805d2436c7b5f63a46862d1c671c98b880c8c6fc6d5",
+      "sha256": "0de6e94aaeaf15af4b9e11dc81e3e2e52fb5fa0e327d6169a53255a50e4e5c03",
       "triangles": 10422,
       "footprint_m": [
         8,
@@ -959,7 +959,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_painted_4f_lod1.glb",
-        "sha256": "2ebd8d5ecc863e54bc582676344ac9064743e7e33a497109d8d503ed1537f81a",
+        "sha256": "78f49bff2345cf58d30f120f88a197aaca91ce6510189c129ea6396b0c7e6d9a",
         "triangles": 5000,
         "visual_bounds_godot_m": [
           [
@@ -978,7 +978,7 @@
     {
       "name": "storefront_painted_5f",
       "path": "game/assets/v2/buildings/storefront_painted_5f.glb",
-      "sha256": "22d48d99623906b27365e067a41b65af454fa06c8b11da5267dff72439634c5a",
+      "sha256": "ccd1b608463c2b6d7388395b4c80d122cb1f0140aadaabf39f7fc55eb2300721",
       "triangles": 11868,
       "footprint_m": [
         8,
@@ -1047,7 +1047,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_painted_5f_lod1.glb",
-        "sha256": "c5a206a38fc8ac7160a41afb91bfdd09a3084bfab0ab3c31bdbd92feafef2fad",
+        "sha256": "6450d2223fe3d26f7770c0d2aefecc575a4272677a57a1247bf92bd72f6b3edc",
         "triangles": 5000,
         "visual_bounds_godot_m": [
           [
@@ -1066,7 +1066,7 @@
     {
       "name": "storefront_brick_2f_narrow",
       "path": "game/assets/v2/buildings/storefront_brick_2f_narrow.glb",
-      "sha256": "b63283bf8a1868211a3bdbefd8c731aea0290a2700dc6b1ec0fba8fe272ee45c",
+      "sha256": "ed626c61da50c45bcf7b11ed86046bd3d0da43edb515a2e61840a19c8ae30a02",
       "triangles": 6882,
       "footprint_m": [
         4,
@@ -1135,7 +1135,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_brick_2f_narrow_lod1.glb",
-        "sha256": "6ecb3ad715215507fa7a50e607eeda9afdfd67887710966815f8a219b0c40254",
+        "sha256": "5b7c8afcdf1d002ef1e2aff0df2e00095647f583f01b4139e595ae5dfbf53cd6",
         "triangles": 3000,
         "visual_bounds_godot_m": [
           [
@@ -1154,7 +1154,7 @@
     {
       "name": "storefront_painted_3f_narrow",
       "path": "game/assets/v2/buildings/storefront_painted_3f_narrow.glb",
-      "sha256": "49714da7588c9c1e5395ca7b56a3d486bad78f03470b2fe0245c8fe172eef4bb",
+      "sha256": "043166ad4abee16a0e7cc0f672897ceaba5309fb7b47980f202b5ad31a7d09f3",
       "triangles": 6832,
       "footprint_m": [
         4,
@@ -1223,7 +1223,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_painted_3f_narrow_lod1.glb",
-        "sha256": "55fec4cbd5266a686b249a0f15b9a37416e35aade7e163e8749d80f6487066b8",
+        "sha256": "ea9468d9dba47590cc53766bd80a839d3155dafd0963922f8e213f53153fc922",
         "triangles": 4000,
         "visual_bounds_godot_m": [
           [
@@ -1242,7 +1242,7 @@
     {
       "name": "storefront_brick_3f_corner",
       "path": "game/assets/v2/buildings/storefront_brick_3f_corner.glb",
-      "sha256": "059290aa31d10a28d865dbc9b05a25d21454c9455fe770888d1454efea72f26d",
+      "sha256": "b9ec218f71b67b3f12a37ebcd767e5203edd6e725ac5a20d53a9a19f61ceb91c",
       "triangles": 22434,
       "footprint_m": [
         8,
@@ -1326,7 +1326,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_brick_3f_corner_lod1.glb",
-        "sha256": "7c7ec4b61b1ed63bbaa3d56782e0aa8979385448428be76f8c997fdc277801c9",
+        "sha256": "31fee2b9d75a1ded28831de733fd029ca2e96acf914e3c35f2c311ffb4445ce8",
         "triangles": 4000,
         "visual_bounds_godot_m": [
           [
@@ -1345,7 +1345,7 @@
     {
       "name": "storefront_stone_4f_corner",
       "path": "game/assets/v2/buildings/storefront_stone_4f_corner.glb",
-      "sha256": "90105d80c73a7622ced195966ccc06ee7bf91a404b96440a9bfeeb8c5b3b7ad1",
+      "sha256": "508423feab14ee5cbb40b389dbea686e7c71846d76cefa5a03c15ade727581a8",
       "triangles": 18942,
       "footprint_m": [
         8,
@@ -1429,7 +1429,7 @@
       "selectable_atlas": "game/assets/v2/buildings/storefront_signs_atlas.json",
       "lod1": {
         "path": "game/assets/v2/buildings/storefront_stone_4f_corner_lod1.glb",
-        "sha256": "f1efeb442a04bf3905233e4383419c52402226f17b0569f278d1f8bc0e6a91ae",
+        "sha256": "00b3a04534d1cef31a575cd1661e0b7eff25069a8ff56c4933484eaa79d95eb9",
         "triangles": 5000,
         "visual_bounds_godot_m": [
           [

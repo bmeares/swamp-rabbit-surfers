@@ -4,6 +4,10 @@ extends Node
 const DATA := "res://data/content/minigames.json"
 const ZOO := "res://data/content/zoo.json"
 const EVENTS = preload("res://events/events.gd")
+# VisitGreenvilleSC's Mice on Main hunt names the nine and bounds them from
+# Hyatt Regency to Westin Poinsett: https://www.visitgreenvillesc.com/mice-on-main/
+const MOUSE_NAMES := ["Father Marvin", "Mother Maggie", "Marvin Jr.", "Marcley", "Millie", "Mitch", "Melissa", "Aunt Mifflin", "Uncle Miles"]
+const WESTIN_XZ := Vector2(78.4,-393.4)  # Westin Poinsett hero anchor; official hunt ends here.
 var ex: Node
 var activities := []
 var by_id := {}
@@ -122,6 +126,7 @@ func notify_fly_catch():
 
 func _process(dt: float):
 	if not ex.bind(): return
+	_street_points()  # the public-art mice exist in the world before an activity is selected
 	var g := state()
 	var id: String = g.selected
 	if id == "" or g.completed.has(id) or not available(id): return
@@ -139,10 +144,24 @@ func _street_points():
 	if ev == null: return
 	var path: PackedVector2Array = ev.main_st_path(["hyatt_regency", "peace_center"])
 	if path.size() < 2: return
+	var westin_s := 0.0
+	var best := INF
+	var walked := 0.0
+	for i in range(1,path.size()):
+		var a: Vector2 = path[i-1]
+		var b: Vector2 = path[i]
+		var closest := Geometry2D.get_closest_point_to_segment(WESTIN_XZ,a,b)
+		var d := closest.distance_squared_to(WESTIN_XZ)
+		if d < best:
+			best = d
+			westin_s = walked + a.distance_to(closest)
+		walked += a.distance_to(b)
+	if westin_s < 100.0: return
 	for i in 9:
-		var at: Array = EVENTS.path_at(path, (i + 0.5) * EVENTS.path_len(path) / 9.0)
-		blocks.append(at[0])
-		mice.append(at[0] + Vector2(-at[1].y, at[1].x) * 5.5)
+		var block: Array = EVENTS.path_at(path, (i + 0.5) * walked / 9.0)
+		blocks.append(block[0])
+		var at: Array = EVENTS.path_at(path, (i + 0.5) * westin_s / 9.0)
+		mice.append(at[0] + Vector2(-at[1].y, at[1].x) * (5.5 if i % 2 == 0 else -5.5))
 	_make_mice()
 
 func _mouse_part(parent: Node3D, shape: Mesh, at: Vector3, mat: Material):
@@ -180,6 +199,7 @@ func _make_mice():
 		var q: Vector2 = mice[i]
 		var n := Node3D.new()
 		n.name = "Mouse_%d" % [i+1]
+		n.set_meta("mouse_name", MOUSE_NAMES[i])
 		n.position = ex.main.ground(q) + Vector3.UP * 0.19
 		n.rotation.y = i * 1.18
 		_mice_root.add_child(n)

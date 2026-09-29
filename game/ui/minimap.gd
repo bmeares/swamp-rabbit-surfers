@@ -65,6 +65,11 @@ func point(q: Vector2) -> Vector2:
 	return CENTER + ((q - _at).rotated(_yaw) if rotate_map else q - _at) * (RADIUS / RANGE)
 
 func _process(dt: float):
+	var _pt := Time.get_ticks_usec()
+	_process_body(dt)
+	PerfTelemetry.add(&"minimap", Time.get_ticks_usec() - _pt)
+
+func _process_body(dt: float):
 	if not enabled or not is_visible_in_tree() or main == null:
 		return
 	_tick += dt

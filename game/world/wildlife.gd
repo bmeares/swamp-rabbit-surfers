@@ -261,6 +261,11 @@ func bird_share() -> float:
 	return 1.0 if h < 9.5 else (0.6 if el > 10.0 else 0.35)
 
 func _physics_process(dt):
+	var pt := Time.get_ticks_usec()
+	_wild_tick(dt)
+	PerfTelemetry.add(&"wildlife", Time.get_ticks_usec() - pt)
+
+func _wild_tick(dt):
 	if not _todo.is_empty() and not _fill():  # filled over the title's first frames (~22 frames)
 		return
 	var p: Node3D = main.me()

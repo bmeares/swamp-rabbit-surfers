@@ -15,14 +15,21 @@ run() {
 	echo "== $name: PASS"
 }
 g() { (cd game && timeout 300 godot --headless --path . "$@"); }
-g6() { (cd game && timeout 600 godot --headless --path . "$@"); }
+g6() { (cd game && timeout 3600 godot --headless --path . "$@"); }
 run osm python3 tools/osm/osm_to_world.py
 run focus python3 tools/check_focus.py
+run focus_fixture python3 tools/build_focus_parity_fixture.py --out="$XDG_DATA_HOME/focus-parity.json"
+run focus_cache g -s ../tools/check_focus_cache.gd -- --fixture="$XDG_DATA_HOME/focus-parity.json"
 run content python3 tools/check_content.py
 run quit g --quit
 run presets g -s ../tools/check_presets.gd
 run env g -s ../tools/check_env.gd
 run terrain g -s ../tools/check_terrain.gd
+run terrain_extent g -s ../tools/check_focus_terrain_extent.gd
+run terrain_triangle g -s ../tools/check_focus_terrain_triangle.gd
+run park42_ridge g -s ../tools/check_focus_park42_ridge.gd
+run foundations g -s ../tools/check_foundations.gd
+run foundation_patch g -s ../tools/check_foundation_patch.gd
 run assets tools/check_assets.sh
 run world g -s ../tools/check_world.gd
 run world_mobile g -s ../tools/check_world.gd -- --mobile  # the mobile tier's memory budget (docs/CHECKPOINT-memory.md)

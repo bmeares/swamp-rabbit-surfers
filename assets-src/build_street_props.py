@@ -173,12 +173,12 @@ def food_truck():
  ps=[(1.19,-1.97,2.60),(1.19,.87,2.60),(2.02,.87,2.36),(2.02,-1.97,2.36)];slab(g,ps,.045,'paint')
  for y in [-1.83,.73]:g.rod((1.20,y,1.78),(1.95,y,2.34),.018,'chrome',sides=8)
  box(g,(1.90,-.55,2.33),(.04,2.35,.025),'gold')
- label=Geometry();prop_text(label,'RIVER BITES',(0,.01,2.74),.235);merge(g,label,(1.135,-.55,0),-math.pi/2)
+ label=Geometry();prop_text(label,'TACOS',(0,.01,2.74),.235);merge(g,label,(1.135,-.55,0),-math.pi/2)
  for x in [-.5,.5]:
   bevel(g,(x,-1.75,3.14),(.55,.75,.25),'steel',.025)
   for j in range(7):box(g,(x-.23+j*.075,-1.36,3.14),(.025,.025,.16),'black')
  box(col,(0,0,1.515),(2.25,6.10,3.03));marker('service',(2.3,-.55,0));marker('counter',(1.65,-.55,1.40));marker('light',(1.8,-.55,2.35))
- finish(g,col,'food_truck',{'footprint_m':[2.25,6.10],'service_projection_m':.90,'collision':'Coarse closed truck body; shelf/hatch visual. Static prop, wheels not animated.','sign':'Fictional RIVER BITES food business.'})
+ finish(g,col,'food_truck',{'footprint_m':[2.25,6.10],'service_projection_m':.90,'collision':'Coarse closed truck body; shelf/hatch visual. Static prop, wheels not animated.','sign':'Generic TACOS food descriptor.'})
 def market_tent():
  from build_house_kit import slab
  P.reset();g=Geometry();col=Geometry()
@@ -202,8 +202,8 @@ def market_tent():
   for j in range(3):
    box(g,(x,-.85,.90+j*.075),(.55,.45,.035),'wood')
    for dx in [-.26,.26]:box(g,(x+dx,-.85,.98),(.035,.48,.22),'wood')
- prop_text(g,'REEDY GROWERS',(0,1.556,2.15),.115,'paint')
- marker('service',(0,2.05,0));marker('counter',(0,-.45,.88));finish(g,col,'market_tent',{'footprint_m':[3.10,3.10],'collision':'Four closed legs plus table in one collider; open aisle and canopy overhead.','sign':'Fictional REEDY GROWERS market stall.'})
+ prop_text(g,'PRODUCE',(0,1.556,2.15),.115,'paint')
+ marker('service',(0,2.05,0));marker('counter',(0,-.45,.88));finish(g,col,'market_tent',{'footprint_m':[3.10,3.10],'collision':'Four closed legs plus table in one collider; open aisle and canopy overhead.','sign':'Generic PRODUCE market descriptor.'})
 def bcycle_station():
  P.reset();g=Geometry();col=Geometry();bevel(g,(-.35,.475,.04),(6.65,.35,.08),'skin',.02);box(col,(-.35,.475,.04),(6.65,.35,.08))
  for i,x in enumerate([-2,-1,0,1,2]):

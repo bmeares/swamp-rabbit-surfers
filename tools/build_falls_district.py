@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from pyproj import Transformer
+from shapely.affinity import translate
 from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.ops import transform
 
@@ -31,8 +32,8 @@ def geo(g):
 # Bank and civic-space placements by source GIS / reference image, with the
 # authored offsets disclosed. Orientations can be tuned against Mac stills.
 FEATURES=[
- ('falls_cottage','cottage',34.84528,-82.40188,'Bennett V01/V05/V06; bank placement approximate'),
  ('old_mill_garden','garden',34.84502,-82.40226,'Falls Park garden district; authored placement'),
+ ('west_terrace_garden','garden',34.84472,-82.40167,'Bennett V11 stone garden terrace and GPS'),
  ('harriet_wyche_garden','garden',34.84591,-82.40254,'Falls Park upper garden; authored placement'),
  ('great_lawn','lawn',34.84454,-82.40197,'Falls Park aerial X04; authored extent'),
  ('west_overlook','overlook',34.84474,-82.40172,'Bennett V02/W05; authored placement'),
@@ -51,10 +52,31 @@ FEATURES=[
 PHOTO_TARGETS={
  'V01':'liberty_bridge','V02':'falls_upper','V03':'falls_lower','V04':'falls_upper','V05':'liberty_bridge',
  'V06':'liberty_bridge','V07':'falls_upper','V08':'falls_lower','V09':'falls_upper','V10':'liberty_bridge',
- 'V11':'old_mill_garden','V12':'falls_upper'}
-TARGETS={'liberty_bridge':[0,0], 'falls_upper':xz(34.84486,-82.40112),
-         'falls_lower':xz(34.84442,-82.40100),
-         'old_mill_garden':xz(34.84502,-82.40226)}
+ 'V11':'west_terrace_garden','V12':'falls_upper'}
+TARGETS={'liberty_bridge':[0,95],
+         # The registered core puts the upper granite shelves around (8,70)
+         # and the lower pool just south of the Liberty Bridge.
+         'falls_upper':[8.0,70.0], 'falls_lower':[0.0,112.0],
+         'old_mill_garden':xz(34.84502,-82.40226),
+         'west_terrace_garden':xz(34.84472,-82.40167)}
+
+# Photo GPS is a useful source anchor, but tree cover, paths and the original
+# 100 m bridge-registration error made several exact geotags unusable camera
+# positions. These disclosed eye offsets place each shot on the appropriate
+# bank or deck while retaining the reference subject and direction.
+POSE_OVERRIDES={
+ 'V01':([35,75],[0,95],2.0,55,'east bank, bridge and river in foreground'),
+ 'V02':(None,[8,70],1.65,70,'east overlook, broad upper falls'),
+ 'V03':([-22,75],[8,70],2.0,60,'west lawn looking down to cataract'),
+ 'V04':([-15,84],[8,72],1.7,60,'west ledge below upper cascade'),
+ 'V05':([-15,115],[0,95],1.7,60,'lower path toward bridge and cottage'),
+ 'V06':([-10,122],[0,95],1.7,60,'lower pool toward bridge'),
+ 'V07':([-25,84],[8,73],2.0,60,'west bank rock ledges'),
+ 'V08':([-20,115],[0,108],2.1,60,'lower path rail and river wall'),
+ 'V09':(None,[8,70],1.65,60,'rocks looking upstream through falls'),
+ 'V11':([-55,84],TARGETS['west_terrace_garden'],1.65,55,'west-bank stone terrace and flowers'),
+ 'V12':(None,[8,70],1.65,70,'lower falls toward skyline'),
+}
 
 def camera_poses():
     shots=[]
@@ -63,10 +85,14 @@ def camera_poses():
         if len(parts)<6 or not parts[1].startswith('V') or parts[1][:3] not in PHOTO_TARGETS:
             continue
         key=parts[1][:3]
-        shots.append({'id':key,'photo':parts[1]+'.jpg','xz':xz(float(parts[2]),float(parts[3])),
-                      'target_xz':TARGETS[PHOTO_TARGETS[key]],'eye_height_m':1.65,
-                      'fov_deg':70 if key in ('V02','V10','V12') else 60,
-                      'source':'Bennett geotag / selected reference; aim authored from scene subject'})
+        geotag=xz(float(parts[2]),float(parts[3]))
+        eye,target,eye_height,fov,reason=POSE_OVERRIDES.get(key,(None,None,1.65,70 if key=='V10' else 60,'geotag'))
+        eye=eye or geotag
+        target=target or TARGETS[PHOTO_TARGETS[key]]
+        shots.append({'id':key,'photo':parts[1]+'.jpg','geotag_xz':geotag,
+                      'xz':eye,'target_xz':target,'eye_height_m':eye_height,
+                      'fov_deg':fov,'authored_offset_m':round(math.dist(eye,geotag),1),
+                      'source':'Bennett reference/geotag; '+reason})
     return shots
 
 def trails():
@@ -75,8 +101,9 @@ def trails():
     # GIS paths start at the fitted perimeter. Include the southward walk to
     # Cancer Survivors and Rock Quarry Garden.
     core=Polygon([(-62,-40),(62,-40),(62,40),(-62,40)])
-    angle=math.radians(152.3)
-    core=transform(lambda x,z:(x*math.cos(angle)-z*math.sin(angle),x*math.sin(angle)+z*math.cos(angle)),core).buffer(2)
+    angle=math.radians(188.0)
+    core=transform(lambda x,z:(x*math.cos(angle)-z*math.sin(angle),x*math.sin(angle)+z*math.cos(angle)),core)
+    core=translate(core, xoff=0.0, yoff=95.0).buffer(2)
     district=box(-400,-420,850,700)
     paths=[]
     for index,f in enumerate(source):
@@ -100,6 +127,57 @@ def trails():
                           'kind':'stone' if p.get('trail_type')=='NATURAL' else 'walk',
                           'width_m':2.4 if p.get('trail_type')=='NATURAL' else 3.1,
                           'pts':pts,'source':p.get('source','city.Trails')})
+    # Match the new connector's half-metre grade sampling through its last
+    # 0.6 m overlap with gis_22_0. Its old 1.93 m terminal quad cut a chord
+    # 1–3 cm below the terrain-following connector on this sloped bank.
+    old_join=next(p for p in paths if p['id']=='gis_22_0')
+    old_a,old_b=old_join['pts'][-2:]
+    old_steps=math.ceil(math.dist(old_a,old_b)/.5)
+    old_join['pts'][-1:]=[[round(old_a[i]+(old_b[i]-old_a[i])*t/old_steps,6)
+                          for i in range(2)] for t in range(1,old_steps+1)]
+    # Continue sidewalk 4090 from its exact Falls boundary crossing into the
+    # existing east-bank walk; the City emitter grades the exterior kerb join.
+    # Match the City's 1.5 m terminal across the exact core edge. A straight
+    # 1.5 m lead is perpendicular to that edge; a short cubic then turns into
+    # the 3.1 m park path without an acute shoulder projecting past the kerb.
+    crossing=[65.563984,73.976398]
+    city_out=[83.8,75.8]
+    out_len=math.dist(crossing,city_out)
+    parkward=[(crossing[i]-city_out[i])/out_len for i in range(2)]
+    outside=[crossing[i]-parkward[i]*1.5 for i in range(2)]
+    lead=[crossing[i]+parkward[i]*1.5 for i in range(2)]
+    bend=[62.5,67.0]
+    end=[58.6,60.8]
+    end_len=math.dist(bend,end)
+    endward=[(end[i]-bend[i])/end_len for i in range(2)]
+    control_a=[lead[i]+parkward[i]*.75 for i in range(2)]
+    control_b=[bend[i]-endward[i]*2.0 for i in range(2)]
+    link_waypoints=[outside,crossing,lead]
+    for sample in range(1,17):
+        t=sample/16.0
+        link_waypoints.append([(1-t)**3*lead[i]+3*(1-t)**2*t*control_a[i]
+                              +3*(1-t)*t*t*control_b[i]+t**3*bend[i]
+                              for i in range(2)])
+    link_waypoints.append(end)
+    # The old GIS trail also ends at this point. Continue 0.6 m into its
+    # final segment so both full-width ribbons overlap through the turn;
+    # two coincident mathematical end edges left an outer 0.2 m walk gap.
+    old_penultimate=[57.9,59.0]
+    old_last_len=math.dist(old_penultimate,end)
+    link_waypoints.append([end[i]+(old_penultimate[i]-end[i])*.6/old_last_len
+                           for i in range(2)])
+    link_pts=[link_waypoints[0]]
+    for a,b in zip(link_waypoints,link_waypoints[1:]):
+        # The terrain/collision grid bends over this slope. A single 7 m
+        # quad chord dipped below it; <=0.5 m ground samples follow the grade.
+        steps=math.ceil(math.dist(a,b)/.5)
+        for i in range(1,steps+1):
+            t=i/steps
+            link_pts.append([round(a[0]+(b[0]-a[0])*t,6),
+                             round(a[1]+(b[1]-a[1])*t,6)])
+    paths.append({'id':'sidewalk_4090_falls_link','name':'Falls Park Trail',
+                  'kind':'walk','width_m':3.1,'pts':link_pts,
+                  'source':'OSM sidewalk 4090; Fable #116 path connection'})
     paths.sort(key=lambda p:p['id'])
     return paths
 
@@ -119,14 +197,13 @@ def main():
         if f['id']=='main_st_arches':
             f['xz']=[round(crossings[0].x,1),round(crossings[0].y,1)]
             f['source']='OSM South Main Street and Reedy River centerline intersection; Bennett W01/D03 image composition'
+    poses=camera_poses()
     data={'version':1,'coordinate_system':'world_xz_m',
           'core':{'model':'res://assets/v3/falls_core.glb','footprint_local_m':[124,80],
                   'existing_bridge':'res://assets/v2/landmarks/liberty_bridge.glb',
                   'ground_node':'falls_park_terrain','collision_node':'terrain-colonly',
                   'water_node':'water','source':'Bennett V02/V04/V07/V09/V12 and W02/W05; fitted data/elevation/falls_park_footprint.json'},
-          'paths':trails(),'features':features,'photo_poses':camera_poses(),
-          'south_main_support':{'pts':[[-48.4,-12.8],[-54.0,-4.9],[-73.7,20.3],[-84.3,33.9]],
-                                'width_m':17.0,'source':'OSM South Main Street way centerline in game/data/world.json; road ribbon raised over Falls core'},
+          'paths':trails(),'features':features,'photo_poses':poses,
           'wildlife_anchors':[{'kind':'geese','xz':xz(34.84466,-82.40154),'count':4},
                               {'kind':'ducks','xz':xz(34.84434,-82.40113),'count':6}],
           'seasonal_flower_anchors':[f['xz'] for f in features if f['kind']=='garden']}

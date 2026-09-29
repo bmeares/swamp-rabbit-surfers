@@ -2896,7 +2896,7 @@
   },
   "buildings/storefront_brick_2f": {
     "asset": "game/assets/v2/buildings/storefront_brick_2f.glb",
-    "bytes": 1303912,
+    "bytes": 1253048,
     "collision_triangles": 12,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -2905,7 +2905,7 @@
       "corner_second_front_godot": null,
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         8,
@@ -2925,7 +2925,7 @@
       "texture_stem": "storefront_brick_atlas",
       "total_floors": 2
     },
-    "sha256": "927b23335e40ffe4aed5c93056454d4cd0e8f07fe32b03b493983ecc9b24a7cc",
+    "sha256": "5ca0a11d84d0fcc4080aca9bd401a44c5aa57b494dd321798a4f0c8e3fe90e32",
     "source": "assets-src/buildings/storefront_brick_2f.blend",
     "textures": {
       "albedo": {
@@ -2962,7 +2962,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -2970,7 +2970,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -2993,7 +2993,7 @@
   },
   "buildings/storefront_brick_2f_narrow": {
     "asset": "game/assets/v2/buildings/storefront_brick_2f_narrow.glb",
-    "bytes": 893640,
+    "bytes": 842776,
     "collision_triangles": 12,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -3002,7 +3002,7 @@
       "corner_second_front_godot": null,
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         4,
@@ -3022,7 +3022,7 @@
       "texture_stem": "storefront_brick_atlas",
       "total_floors": 2
     },
-    "sha256": "b63283bf8a1868211a3bdbefd8c731aea0290a2700dc6b1ec0fba8fe272ee45c",
+    "sha256": "ed626c61da50c45bcf7b11ed86046bd3d0da43edb515a2e61840a19c8ae30a02",
     "source": "assets-src/buildings/storefront_brick_2f_narrow.blend",
     "textures": {
       "albedo": {
@@ -3059,7 +3059,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -3067,7 +3067,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -3090,7 +3090,7 @@
   },
   "buildings/storefront_brick_3f": {
     "asset": "game/assets/v2/buildings/storefront_brick_3f.glb",
-    "bytes": 1668016,
+    "bytes": 1617152,
     "collision_triangles": 12,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -3099,7 +3099,7 @@
       "corner_second_front_godot": null,
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         8,
@@ -3119,7 +3119,7 @@
       "texture_stem": "storefront_brick_atlas",
       "total_floors": 3
     },
-    "sha256": "fcd00a070719a7130b290dfae8197f6d77d59a4040316b7a6a7160b704532885",
+    "sha256": "20384f32120169e36020f1b23b1017ccd6c09ccc1e3ed07ed2ced50cd3319961",
     "source": "assets-src/buildings/storefront_brick_3f.blend",
     "textures": {
       "albedo": {
@@ -3156,7 +3156,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -3164,7 +3164,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -3175,7 +3175,7 @@
   },
   "buildings/storefront_brick_3f_corner": {
     "asset": "game/assets/v2/buildings/storefront_brick_3f_corner.glb",
-    "bytes": 2995508,
+    "bytes": 2893780,
     "collision_triangles": 12,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -3184,7 +3184,7 @@
       "corner_second_front_godot": "+X",
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         8,
@@ -3204,7 +3204,7 @@
       "texture_stem": "storefront_brick_atlas",
       "total_floors": 3
     },
-    "sha256": "059290aa31d10a28d865dbc9b05a25d21454c9455fe770888d1454efea72f26d",
+    "sha256": "b9ec218f71b67b3f12a37ebcd767e5203edd6e725ac5a20d53a9a19f61ceb91c",
     "source": "assets-src/buildings/storefront_brick_3f_corner.blend",
     "textures": {
       "albedo": {
@@ -3241,7 +3241,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -3249,7 +3249,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -3284,7 +3284,7 @@
   },
   "buildings/storefront_brick_4f": {
     "asset": "game/assets/v2/buildings/storefront_brick_4f.glb",
-    "bytes": 2150628,
+    "bytes": 2099764,
     "collision_triangles": 14,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -3293,7 +3293,7 @@
       "corner_second_front_godot": null,
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         8,
@@ -3313,7 +3313,7 @@
       "texture_stem": "storefront_brick_atlas",
       "total_floors": 4
     },
-    "sha256": "3c4a468466d06ff049550f7f001e1fbc327f44eaa150c22f4328527dd8208f6e",
+    "sha256": "9de1df547661540d3daa65f0cea29256162e6019c67eab567d4b46cd65cbb245",
     "source": "assets-src/buildings/storefront_brick_4f.blend",
     "textures": {
       "albedo": {
@@ -3350,7 +3350,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -3358,7 +3358,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -3381,7 +3381,7 @@
   },
   "buildings/storefront_brick_5f": {
     "asset": "game/assets/v2/buildings/storefront_brick_5f.glb",
-    "bytes": 2512952,
+    "bytes": 2462088,
     "collision_triangles": 14,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -3390,7 +3390,7 @@
       "corner_second_front_godot": null,
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         8,
@@ -3410,7 +3410,7 @@
       "texture_stem": "storefront_brick_atlas",
       "total_floors": 5
     },
-    "sha256": "eba077bc37736e672906058875514764f1ac8710ff3976e654e7d9368d4b2bb3",
+    "sha256": "1809f8986732621e6e0164baacd88e0f0dbd2e8796ce06d2b0bfa601138412d6",
     "source": "assets-src/buildings/storefront_brick_5f.blend",
     "textures": {
       "albedo": {
@@ -3447,7 +3447,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -3455,7 +3455,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -3478,7 +3478,7 @@
   },
   "buildings/storefront_painted_2f": {
     "asset": "game/assets/v2/buildings/storefront_painted_2f.glb",
-    "bytes": 977004,
+    "bytes": 922284,
     "collision_triangles": 14,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -3487,7 +3487,7 @@
       "corner_second_front_godot": null,
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         8,
@@ -3507,7 +3507,7 @@
       "texture_stem": "storefront_painted_atlas",
       "total_floors": 2
     },
-    "sha256": "3191d44008b95097d04ad465bd9238bbeef3a5fb4df55d3c1d1a0d330fb1b756",
+    "sha256": "4c71445de8d75dd7c16bf988c7b30e863f6b0ed43977116e81eb8b0975e03baa",
     "source": "assets-src/buildings/storefront_painted_2f.blend",
     "textures": {
       "albedo": {
@@ -3544,7 +3544,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -3552,7 +3552,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -3575,7 +3575,7 @@
   },
   "buildings/storefront_painted_3f": {
     "asset": "game/assets/v2/buildings/storefront_painted_3f.glb",
-    "bytes": 1156076,
+    "bytes": 1101352,
     "collision_triangles": 14,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -3584,7 +3584,7 @@
       "corner_second_front_godot": null,
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         8,
@@ -3604,7 +3604,7 @@
       "texture_stem": "storefront_painted_atlas",
       "total_floors": 3
     },
-    "sha256": "5fa06180829ebe989f3bb1f56a99f2cafa1cd56c5d0e03efd636a8f34b476ed2",
+    "sha256": "5d132f36aa74506abd75b7b6650ebca84d36a2324b6606415c7f5b0cb91644eb",
     "source": "assets-src/buildings/storefront_painted_3f.blend",
     "textures": {
       "albedo": {
@@ -3641,7 +3641,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -3649,7 +3649,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -3672,7 +3672,7 @@
   },
   "buildings/storefront_painted_3f_narrow": {
     "asset": "game/assets/v2/buildings/storefront_painted_3f_narrow.glb",
-    "bytes": 857596,
+    "bytes": 802872,
     "collision_triangles": 14,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -3681,7 +3681,7 @@
       "corner_second_front_godot": null,
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         4,
@@ -3701,7 +3701,7 @@
       "texture_stem": "storefront_painted_atlas",
       "total_floors": 3
     },
-    "sha256": "49714da7588c9c1e5395ca7b56a3d486bad78f03470b2fe0245c8fe172eef4bb",
+    "sha256": "043166ad4abee16a0e7cc0f672897ceaba5309fb7b47980f202b5ad31a7d09f3",
     "source": "assets-src/buildings/storefront_painted_3f_narrow.blend",
     "textures": {
       "albedo": {
@@ -3738,7 +3738,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -3746,7 +3746,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -3769,7 +3769,7 @@
   },
   "buildings/storefront_painted_4f": {
     "asset": "game/assets/v2/buildings/storefront_painted_4f.glb",
-    "bytes": 1335504,
+    "bytes": 1280784,
     "collision_triangles": 14,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -3778,7 +3778,7 @@
       "corner_second_front_godot": null,
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         8,
@@ -3798,7 +3798,7 @@
       "texture_stem": "storefront_painted_atlas",
       "total_floors": 4
     },
-    "sha256": "367c40fc6d359b17ad743805d2436c7b5f63a46862d1c671c98b880c8c6fc6d5",
+    "sha256": "0de6e94aaeaf15af4b9e11dc81e3e2e52fb5fa0e327d6169a53255a50e4e5c03",
     "source": "assets-src/buildings/storefront_painted_4f.blend",
     "textures": {
       "albedo": {
@@ -3835,7 +3835,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -3843,7 +3843,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -3866,7 +3866,7 @@
   },
   "buildings/storefront_painted_5f": {
     "asset": "game/assets/v2/buildings/storefront_painted_5f.glb",
-    "bytes": 1512788,
+    "bytes": 1458068,
     "collision_triangles": 14,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -3875,7 +3875,7 @@
       "corner_second_front_godot": null,
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         8,
@@ -3895,7 +3895,7 @@
       "texture_stem": "storefront_painted_atlas",
       "total_floors": 5
     },
-    "sha256": "22d48d99623906b27365e067a41b65af454fa06c8b11da5267dff72439634c5a",
+    "sha256": "ccd1b608463c2b6d7388395b4c80d122cb1f0140aadaabf39f7fc55eb2300721",
     "source": "assets-src/buildings/storefront_painted_5f.blend",
     "textures": {
       "albedo": {
@@ -3932,7 +3932,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -3940,7 +3940,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -3963,7 +3963,7 @@
   },
   "buildings/storefront_stone_2f": {
     "asset": "game/assets/v2/buildings/storefront_stone_2f.glb",
-    "bytes": 896408,
+    "bytes": 834968,
     "collision_triangles": 12,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -3972,7 +3972,7 @@
       "corner_second_front_godot": null,
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         8,
@@ -3992,7 +3992,7 @@
       "texture_stem": "storefront_stone_atlas",
       "total_floors": 2
     },
-    "sha256": "4250fe9e955de8bc66a71e1d0aac7c6632198269667b32154aaced6df23a5cdc",
+    "sha256": "b065f4735c0f94d9258c8a56b0e4b00a090beb49b6b392b912a9da426da8de6a",
     "source": "assets-src/buildings/storefront_stone_2f.blend",
     "textures": {
       "albedo": {
@@ -4029,7 +4029,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -4037,7 +4037,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -4060,7 +4060,7 @@
   },
   "buildings/storefront_stone_3f": {
     "asset": "game/assets/v2/buildings/storefront_stone_3f.glb",
-    "bytes": 1093980,
+    "bytes": 1032540,
     "collision_triangles": 12,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -4069,7 +4069,7 @@
       "corner_second_front_godot": null,
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         8,
@@ -4089,7 +4089,7 @@
       "texture_stem": "storefront_stone_atlas",
       "total_floors": 3
     },
-    "sha256": "c892d16e8c5adf93d6b4d89ea38c3fcf4e84943deffe3ebec0eeaba705a47076",
+    "sha256": "000cfe0533ce51a450d3e7c38ae83b1c09520652b74787781df3a59fec0a6dc3",
     "source": "assets-src/buildings/storefront_stone_3f.blend",
     "textures": {
       "albedo": {
@@ -4126,7 +4126,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -4134,7 +4134,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -4157,7 +4157,7 @@
   },
   "buildings/storefront_stone_4f": {
     "asset": "game/assets/v2/buildings/storefront_stone_4f.glb",
-    "bytes": 1410056,
+    "bytes": 1348616,
     "collision_triangles": 14,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -4166,7 +4166,7 @@
       "corner_second_front_godot": null,
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         8,
@@ -4186,7 +4186,7 @@
       "texture_stem": "storefront_stone_atlas",
       "total_floors": 4
     },
-    "sha256": "5789bfe1b3ba33efec871267ef115ff288a9232e7110ca5156e67ba223d4419d",
+    "sha256": "5e068872d0bbffd0418f5c275694a5a0bc0f48c99cffb1168c97aa7eb1135d83",
     "source": "assets-src/buildings/storefront_stone_4f.blend",
     "textures": {
       "albedo": {
@@ -4223,7 +4223,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -4231,7 +4231,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -4242,7 +4242,7 @@
   },
   "buildings/storefront_stone_4f_corner": {
     "asset": "game/assets/v2/buildings/storefront_stone_4f_corner.glb",
-    "bytes": 2474820,
+    "bytes": 2351940,
     "collision_triangles": 16,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -4251,7 +4251,7 @@
       "corner_second_front_godot": "+X",
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         8,
@@ -4271,7 +4271,7 @@
       "texture_stem": "storefront_stone_atlas",
       "total_floors": 4
     },
-    "sha256": "90105d80c73a7622ced195966ccc06ee7bf91a404b96440a9bfeeb8c5b3b7ad1",
+    "sha256": "508423feab14ee5cbb40b389dbea686e7c71846d76cefa5a03c15ade727581a8",
     "source": "assets-src/buildings/storefront_stone_4f_corner.blend",
     "textures": {
       "albedo": {
@@ -4308,7 +4308,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -4316,7 +4316,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -4351,7 +4351,7 @@
   },
   "buildings/storefront_stone_5f": {
     "asset": "game/assets/v2/buildings/storefront_stone_5f.glb",
-    "bytes": 1605844,
+    "bytes": 1544404,
     "collision_triangles": 14,
     "metadata": {
       "awning_projection_m": 1.17,
@@ -4360,7 +4360,7 @@
       "corner_second_front_godot": null,
       "cornice_projection_m": 0.17,
       "double_sided": true,
-      "emission": "Original windows/fixtures plus selectable sign emission mask; sign marker is now also the sign mesh node.",
+      "emission": "Original windows/fixtures plus blank selectable sign board; sign marker is now also the sign mesh node.",
       "facade_projection_m": 1.19,
       "footprint_m": [
         8,
@@ -4380,7 +4380,7 @@
       "texture_stem": "storefront_stone_atlas",
       "total_floors": 5
     },
-    "sha256": "4f6b29b0dc00799e06d15a228611efbe1bc9f743c2b5c28f9aaa50f0d0722cb5",
+    "sha256": "ed7f63749177a6b846b1482fc65c6ad70314cb7c84f141d6dd10e97382a62a04",
     "source": "assets-src/buildings/storefront_stone_5f.blend",
     "textures": {
       "albedo": {
@@ -4417,7 +4417,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas.png",
-        "sha256": "608a47cf771612c6cf922cce6a8b19b1decebee9bc429d6541a302e6bc9aa09d",
+        "sha256": "517da5c97952f94780f59ebc3b7eb67f28bb30be5ce3fc6fbf8f096f274d116c",
         "size": [
           4096,
           4096
@@ -4425,7 +4425,7 @@
       },
       "sign_emission": {
         "file": "game/assets/v2/buildings/storefront_signs_atlas_emissive.png",
-        "sha256": "63b7e199ff27482e2791c28c66604e31de6abf51e709aea9f2f9dd4ebb52ad24",
+        "sha256": "762b0a6da544ac84210872d26da7899b4a1aedcc14629dd00c78b395ee4ebbdf",
         "size": [
           4096,
           4096
@@ -4659,7 +4659,7 @@
     "metadata": {
       "collision": "Closed exterior shell and dock; no accessible interior",
       "double_sided": true,
-      "features": "Arched industrial windows, loading shutters/dock, parapet corbels, faded selectable fictional ghost signs",
+      "features": "Arched industrial windows, loading shutters/dock, parapet corbels and unlettered faded wall paint",
       "footprint_m": [
         18,
         16
@@ -4714,7 +4714,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/warehouse_ghost_signs_atlas.png",
-        "sha256": "696344a0cd983af6654208341d38ed29dfdccd58f8ad9e9df1c79588ce6c69e0",
+        "sha256": "88358fd58fc33bcf3c11951af4c5dd709596b1f20d817fa54010e923f8b261a8",
         "size": [
           2048,
           2048
@@ -4742,7 +4742,7 @@
     "metadata": {
       "collision": "Closed exterior shell and dock; no accessible interior",
       "double_sided": true,
-      "features": "Arched industrial windows, loading shutters/dock, parapet corbels, faded selectable fictional ghost signs",
+      "features": "Arched industrial windows, loading shutters/dock, parapet corbels and unlettered faded wall paint",
       "footprint_m": [
         18,
         16
@@ -4797,7 +4797,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/warehouse_ghost_signs_atlas.png",
-        "sha256": "696344a0cd983af6654208341d38ed29dfdccd58f8ad9e9df1c79588ce6c69e0",
+        "sha256": "88358fd58fc33bcf3c11951af4c5dd709596b1f20d817fa54010e923f8b261a8",
         "size": [
           2048,
           2048
@@ -4825,7 +4825,7 @@
     "metadata": {
       "collision": "Closed exterior shell and dock; no accessible interior",
       "double_sided": true,
-      "features": "Arched industrial windows, loading shutters/dock, parapet corbels, faded selectable fictional ghost signs",
+      "features": "Arched industrial windows, loading shutters/dock, parapet corbels and unlettered faded wall paint",
       "footprint_m": [
         18,
         16
@@ -4880,7 +4880,7 @@
       },
       "sign_atlas": {
         "file": "game/assets/v2/buildings/warehouse_ghost_signs_atlas.png",
-        "sha256": "696344a0cd983af6654208341d38ed29dfdccd58f8ad9e9df1c79588ce6c69e0",
+        "sha256": "88358fd58fc33bcf3c11951af4c5dd709596b1f20d817fa54010e923f8b261a8",
         "size": [
           2048,
           2048
@@ -5110,6 +5110,54 @@
       }
     },
     "triangles": 3900
+  },
+  "foliage/crepe_myrtle_mature_low": {
+    "asset": "game/assets/v2/foliage/crepe_myrtle_mature_low.glb",
+    "bytes": 148916,
+    "collision_triangles": 16,
+    "metadata": {
+      "age": "mature",
+      "atlas": "Shared 4096x4096 botanical albedo/normal/ORM",
+      "geometry": "Single joined visual tree, real branch tubes and curved masked sprays; separate trunk-col",
+      "lod": "Low ~1500-triangle near tier",
+      "nominal_height_m": 6.2,
+      "references": [
+        "https://plants.ces.ncsu.edu/plants/lagerstroemia-indica/"
+      ],
+      "revision": "Hand Low tree: reduced branch tubes and stratified leaf cards",
+      "source_lod0": "crepe_myrtle_mature",
+      "species": "crepe_myrtle",
+      "wind": "COLOR_0.r; disable vertex_color_use_as_albedo in Godot"
+    },
+    "sha256": "e5e476130af9396ae2f3307a8c593e590878d73f5b2cf071057129815b41a79d",
+    "source": "assets-src/foliage/crepe_myrtle_mature_low.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/foliage/foliage_atlas_albedo.png",
+        "sha256": "6cb93b6f29331dcbee79416b039bd3c409e7c2084af870478e00c5b30163ecd7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/foliage/foliage_atlas_normal.png",
+        "sha256": "ac3f1e357dea411e443a0d92df15744dd02a6652c396d806f10b1a15434cbab7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/foliage/foliage_atlas_orm.png",
+        "sha256": "c157da259a6f72247a0cf60de38a912df562b3f157477ddb4830c606e7fd5ce8",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 1424
   },
   "foliage/crepe_myrtle_mature_spring": {
     "asset": "game/assets/v2/foliage/crepe_myrtle_mature_spring.glb",
@@ -5675,6 +5723,54 @@
     },
     "triangles": 3900
   },
+  "foliage/crepe_myrtle_medium_low": {
+    "asset": "game/assets/v2/foliage/crepe_myrtle_medium_low.glb",
+    "bytes": 148916,
+    "collision_triangles": 16,
+    "metadata": {
+      "age": "medium",
+      "atlas": "Shared 4096x4096 botanical albedo/normal/ORM",
+      "geometry": "Single joined visual tree, real branch tubes and curved masked sprays; separate trunk-col",
+      "lod": "Low ~1500-triangle near tier",
+      "nominal_height_m": 4.216,
+      "references": [
+        "https://plants.ces.ncsu.edu/plants/lagerstroemia-indica/"
+      ],
+      "revision": "Hand Low tree: reduced branch tubes and stratified leaf cards",
+      "source_lod0": "crepe_myrtle_medium",
+      "species": "crepe_myrtle",
+      "wind": "COLOR_0.r; disable vertex_color_use_as_albedo in Godot"
+    },
+    "sha256": "67fd4c115af7956231b099fbc437f7582288c414aa262f5809d51cca33cd5bd5",
+    "source": "assets-src/foliage/crepe_myrtle_medium_low.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/foliage/foliage_atlas_albedo.png",
+        "sha256": "6cb93b6f29331dcbee79416b039bd3c409e7c2084af870478e00c5b30163ecd7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/foliage/foliage_atlas_normal.png",
+        "sha256": "ac3f1e357dea411e443a0d92df15744dd02a6652c396d806f10b1a15434cbab7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/foliage/foliage_atlas_orm.png",
+        "sha256": "c157da259a6f72247a0cf60de38a912df562b3f157477ddb4830c606e7fd5ce8",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 1424
+  },
   "foliage/crepe_myrtle_medium_spring": {
     "asset": "game/assets/v2/foliage/crepe_myrtle_medium_spring.glb",
     "bytes": 943576,
@@ -6238,6 +6334,54 @@
       }
     },
     "triangles": 3900
+  },
+  "foliage/crepe_myrtle_young_low": {
+    "asset": "game/assets/v2/foliage/crepe_myrtle_young_low.glb",
+    "bytes": 148916,
+    "collision_triangles": 16,
+    "metadata": {
+      "age": "young",
+      "atlas": "Shared 4096x4096 botanical albedo/normal/ORM",
+      "geometry": "Single joined visual tree, real branch tubes and curved masked sprays; separate trunk-col",
+      "lod": "Low ~1500-triangle near tier",
+      "nominal_height_m": 2.3560000000000003,
+      "references": [
+        "https://plants.ces.ncsu.edu/plants/lagerstroemia-indica/"
+      ],
+      "revision": "Hand Low tree: reduced branch tubes and stratified leaf cards",
+      "source_lod0": "crepe_myrtle_young",
+      "species": "crepe_myrtle",
+      "wind": "COLOR_0.r; disable vertex_color_use_as_albedo in Godot"
+    },
+    "sha256": "715d17c1e99380f2ba3395bec10ba49f7f4a6782a492e5beeab7e1295163b203",
+    "source": "assets-src/foliage/crepe_myrtle_young_low.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/foliage/foliage_atlas_albedo.png",
+        "sha256": "6cb93b6f29331dcbee79416b039bd3c409e7c2084af870478e00c5b30163ecd7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/foliage/foliage_atlas_normal.png",
+        "sha256": "ac3f1e357dea411e443a0d92df15744dd02a6652c396d806f10b1a15434cbab7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/foliage/foliage_atlas_orm.png",
+        "sha256": "c157da259a6f72247a0cf60de38a912df562b3f157477ddb4830c606e7fd5ce8",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 1424
   },
   "foliage/crepe_myrtle_young_spring": {
     "asset": "game/assets/v2/foliage/crepe_myrtle_young_spring.glb",
@@ -9826,6 +9970,54 @@
     },
     "triangles": 3900
   },
+  "foliage/loblolly_pine_mature_low": {
+    "asset": "game/assets/v2/foliage/loblolly_pine_mature_low.glb",
+    "bytes": 130368,
+    "collision_triangles": 16,
+    "metadata": {
+      "age": "mature",
+      "atlas": "Shared 4096x4096 botanical albedo/normal/ORM",
+      "geometry": "Single joined visual tree, real branch tubes and curved masked sprays; separate trunk-col",
+      "lod": "Low ~1500-triangle near tier",
+      "nominal_height_m": 28,
+      "references": [
+        "https://plants.ces.ncsu.edu/plants/pinus-taeda/"
+      ],
+      "revision": "Hand Low tree: reduced branch tubes and stratified leaf cards",
+      "source_lod0": "loblolly_pine_mature",
+      "species": "loblolly_pine",
+      "wind": "COLOR_0.r; disable vertex_color_use_as_albedo in Godot"
+    },
+    "sha256": "3a241f8556c41259578d49211e35693e08a8041a8a543d9cafcd94dcfcfb520e",
+    "source": "assets-src/foliage/loblolly_pine_mature_low.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/foliage/foliage_atlas_albedo.png",
+        "sha256": "6cb93b6f29331dcbee79416b039bd3c409e7c2084af870478e00c5b30163ecd7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/foliage/foliage_atlas_normal.png",
+        "sha256": "ac3f1e357dea411e443a0d92df15744dd02a6652c396d806f10b1a15434cbab7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/foliage/foliage_atlas_orm.png",
+        "sha256": "c157da259a6f72247a0cf60de38a912df562b3f157477ddb4830c606e7fd5ce8",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 1200
+  },
   "foliage/loblolly_pine_mature_spring": {
     "asset": "game/assets/v2/foliage/loblolly_pine_mature_spring.glb",
     "bytes": 923504,
@@ -10383,6 +10575,54 @@
       }
     },
     "triangles": 3900
+  },
+  "foliage/loblolly_pine_medium_low": {
+    "asset": "game/assets/v2/foliage/loblolly_pine_medium_low.glb",
+    "bytes": 130380,
+    "collision_triangles": 16,
+    "metadata": {
+      "age": "medium",
+      "atlas": "Shared 4096x4096 botanical albedo/normal/ORM",
+      "geometry": "Single joined visual tree, real branch tubes and curved masked sprays; separate trunk-col",
+      "lod": "Low ~1500-triangle near tier",
+      "nominal_height_m": 19.040000000000003,
+      "references": [
+        "https://plants.ces.ncsu.edu/plants/pinus-taeda/"
+      ],
+      "revision": "Hand Low tree: reduced branch tubes and stratified leaf cards",
+      "source_lod0": "loblolly_pine_medium",
+      "species": "loblolly_pine",
+      "wind": "COLOR_0.r; disable vertex_color_use_as_albedo in Godot"
+    },
+    "sha256": "1ee1508cb0bb33fe034bf09d519fa86a679b21dc17c577cfda6e335378be1aea",
+    "source": "assets-src/foliage/loblolly_pine_medium_low.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/foliage/foliage_atlas_albedo.png",
+        "sha256": "6cb93b6f29331dcbee79416b039bd3c409e7c2084af870478e00c5b30163ecd7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/foliage/foliage_atlas_normal.png",
+        "sha256": "ac3f1e357dea411e443a0d92df15744dd02a6652c396d806f10b1a15434cbab7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/foliage/foliage_atlas_orm.png",
+        "sha256": "c157da259a6f72247a0cf60de38a912df562b3f157477ddb4830c606e7fd5ce8",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 1200
   },
   "foliage/loblolly_pine_medium_spring": {
     "asset": "game/assets/v2/foliage/loblolly_pine_medium_spring.glb",
@@ -10942,6 +11182,54 @@
     },
     "triangles": 3900
   },
+  "foliage/loblolly_pine_young_low": {
+    "asset": "game/assets/v2/foliage/loblolly_pine_young_low.glb",
+    "bytes": 130380,
+    "collision_triangles": 16,
+    "metadata": {
+      "age": "young",
+      "atlas": "Shared 4096x4096 botanical albedo/normal/ORM",
+      "geometry": "Single joined visual tree, real branch tubes and curved masked sprays; separate trunk-col",
+      "lod": "Low ~1500-triangle near tier",
+      "nominal_height_m": 10.64,
+      "references": [
+        "https://plants.ces.ncsu.edu/plants/pinus-taeda/"
+      ],
+      "revision": "Hand Low tree: reduced branch tubes and stratified leaf cards",
+      "source_lod0": "loblolly_pine_young",
+      "species": "loblolly_pine",
+      "wind": "COLOR_0.r; disable vertex_color_use_as_albedo in Godot"
+    },
+    "sha256": "4d954e0235c16817a1285004effda48931640f5d9d9d3e999d9f331a105c0ec4",
+    "source": "assets-src/foliage/loblolly_pine_young_low.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/foliage/foliage_atlas_albedo.png",
+        "sha256": "6cb93b6f29331dcbee79416b039bd3c409e7c2084af870478e00c5b30163ecd7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/foliage/foliage_atlas_normal.png",
+        "sha256": "ac3f1e357dea411e443a0d92df15744dd02a6652c396d806f10b1a15434cbab7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/foliage/foliage_atlas_orm.png",
+        "sha256": "c157da259a6f72247a0cf60de38a912df562b3f157477ddb4830c606e7fd5ce8",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 1200
+  },
   "foliage/loblolly_pine_young_spring": {
     "asset": "game/assets/v2/foliage/loblolly_pine_young_spring.glb",
     "bytes": 655316,
@@ -11499,6 +11787,54 @@
       }
     },
     "triangles": 3900
+  },
+  "foliage/red_maple_mature_low": {
+    "asset": "game/assets/v2/foliage/red_maple_mature_low.glb",
+    "bytes": 158496,
+    "collision_triangles": 16,
+    "metadata": {
+      "age": "mature",
+      "atlas": "Shared 4096x4096 botanical albedo/normal/ORM",
+      "geometry": "Single joined visual tree, real branch tubes and curved masked sprays; separate trunk-col",
+      "lod": "Low ~1500-triangle near tier",
+      "nominal_height_m": 16,
+      "references": [
+        "https://plants.ces.ncsu.edu/plants/acer-rubrum/"
+      ],
+      "revision": "Hand Low tree: reduced branch tubes and stratified leaf cards",
+      "source_lod0": "red_maple_mature",
+      "species": "red_maple",
+      "wind": "COLOR_0.r; disable vertex_color_use_as_albedo in Godot"
+    },
+    "sha256": "4d7842b8f103a777d9f421b20ad4d9ea4ad2f7dbb1afe966a61ed0d377ce2cb0",
+    "source": "assets-src/foliage/red_maple_mature_low.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/foliage/foliage_atlas_albedo.png",
+        "sha256": "6cb93b6f29331dcbee79416b039bd3c409e7c2084af870478e00c5b30163ecd7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/foliage/foliage_atlas_normal.png",
+        "sha256": "ac3f1e357dea411e443a0d92df15744dd02a6652c396d806f10b1a15434cbab7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/foliage/foliage_atlas_orm.png",
+        "sha256": "c157da259a6f72247a0cf60de38a912df562b3f157477ddb4830c606e7fd5ce8",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 1484
   },
   "foliage/red_maple_mature_spring": {
     "asset": "game/assets/v2/foliage/red_maple_mature_spring.glb",
@@ -12064,6 +12400,54 @@
     },
     "triangles": 3900
   },
+  "foliage/red_maple_medium_low": {
+    "asset": "game/assets/v2/foliage/red_maple_medium_low.glb",
+    "bytes": 158508,
+    "collision_triangles": 16,
+    "metadata": {
+      "age": "medium",
+      "atlas": "Shared 4096x4096 botanical albedo/normal/ORM",
+      "geometry": "Single joined visual tree, real branch tubes and curved masked sprays; separate trunk-col",
+      "lod": "Low ~1500-triangle near tier",
+      "nominal_height_m": 10.88,
+      "references": [
+        "https://plants.ces.ncsu.edu/plants/acer-rubrum/"
+      ],
+      "revision": "Hand Low tree: reduced branch tubes and stratified leaf cards",
+      "source_lod0": "red_maple_medium",
+      "species": "red_maple",
+      "wind": "COLOR_0.r; disable vertex_color_use_as_albedo in Godot"
+    },
+    "sha256": "4631c0cdfb2e4b90b75ba9582354ae8e7744db1231ebb1bd86e153ced4426402",
+    "source": "assets-src/foliage/red_maple_medium_low.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/foliage/foliage_atlas_albedo.png",
+        "sha256": "6cb93b6f29331dcbee79416b039bd3c409e7c2084af870478e00c5b30163ecd7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/foliage/foliage_atlas_normal.png",
+        "sha256": "ac3f1e357dea411e443a0d92df15744dd02a6652c396d806f10b1a15434cbab7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/foliage/foliage_atlas_orm.png",
+        "sha256": "c157da259a6f72247a0cf60de38a912df562b3f157477ddb4830c606e7fd5ce8",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 1484
+  },
   "foliage/red_maple_medium_spring": {
     "asset": "game/assets/v2/foliage/red_maple_medium_spring.glb",
     "bytes": 992340,
@@ -12627,6 +13011,54 @@
       }
     },
     "triangles": 3900
+  },
+  "foliage/red_maple_young_low": {
+    "asset": "game/assets/v2/foliage/red_maple_young_low.glb",
+    "bytes": 158508,
+    "collision_triangles": 16,
+    "metadata": {
+      "age": "young",
+      "atlas": "Shared 4096x4096 botanical albedo/normal/ORM",
+      "geometry": "Single joined visual tree, real branch tubes and curved masked sprays; separate trunk-col",
+      "lod": "Low ~1500-triangle near tier",
+      "nominal_height_m": 6.08,
+      "references": [
+        "https://plants.ces.ncsu.edu/plants/acer-rubrum/"
+      ],
+      "revision": "Hand Low tree: reduced branch tubes and stratified leaf cards",
+      "source_lod0": "red_maple_young",
+      "species": "red_maple",
+      "wind": "COLOR_0.r; disable vertex_color_use_as_albedo in Godot"
+    },
+    "sha256": "62b955bc50beb8c389b0f2a4ce7b03b0669723a4054928c2aa267ff72510cad2",
+    "source": "assets-src/foliage/red_maple_young_low.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/foliage/foliage_atlas_albedo.png",
+        "sha256": "6cb93b6f29331dcbee79416b039bd3c409e7c2084af870478e00c5b30163ecd7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/foliage/foliage_atlas_normal.png",
+        "sha256": "ac3f1e357dea411e443a0d92df15744dd02a6652c396d806f10b1a15434cbab7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/foliage/foliage_atlas_orm.png",
+        "sha256": "c157da259a6f72247a0cf60de38a912df562b3f157477ddb4830c606e7fd5ce8",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 1484
   },
   "foliage/red_maple_young_spring": {
     "asset": "game/assets/v2/foliage/red_maple_young_spring.glb",
@@ -13463,6 +13895,54 @@
     },
     "triangles": 3900
   },
+  "foliage/southern_magnolia_mature_low": {
+    "asset": "game/assets/v2/foliage/southern_magnolia_mature_low.glb",
+    "bytes": 168988,
+    "collision_triangles": 16,
+    "metadata": {
+      "age": "mature",
+      "atlas": "Shared 4096x4096 botanical albedo/normal/ORM",
+      "geometry": "Single joined visual tree, real branch tubes and curved masked sprays; separate trunk-col",
+      "lod": "Low ~1500-triangle near tier",
+      "nominal_height_m": 13,
+      "references": [
+        "https://plants.ces.ncsu.edu/plants/magnolia-grandiflora/"
+      ],
+      "revision": "Hand Low tree: reduced branch tubes and stratified leaf cards",
+      "source_lod0": "southern_magnolia_mature",
+      "species": "southern_magnolia",
+      "wind": "COLOR_0.r; disable vertex_color_use_as_albedo in Godot"
+    },
+    "sha256": "286dcd65df7c4b2fecf5c8878f816f28d2302e899293f717a2f51999c6e9aecf",
+    "source": "assets-src/foliage/southern_magnolia_mature_low.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/foliage/foliage_atlas_albedo.png",
+        "sha256": "6cb93b6f29331dcbee79416b039bd3c409e7c2084af870478e00c5b30163ecd7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/foliage/foliage_atlas_normal.png",
+        "sha256": "ac3f1e357dea411e443a0d92df15744dd02a6652c396d806f10b1a15434cbab7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/foliage/foliage_atlas_orm.png",
+        "sha256": "c157da259a6f72247a0cf60de38a912df562b3f157477ddb4830c606e7fd5ce8",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 1588
+  },
   "foliage/southern_magnolia_mature_spring": {
     "asset": "game/assets/v2/foliage/southern_magnolia_mature_spring.glb",
     "bytes": 1173548,
@@ -14021,6 +14501,54 @@
     },
     "triangles": 3900
   },
+  "foliage/southern_magnolia_medium_low": {
+    "asset": "game/assets/v2/foliage/southern_magnolia_medium_low.glb",
+    "bytes": 169004,
+    "collision_triangles": 16,
+    "metadata": {
+      "age": "medium",
+      "atlas": "Shared 4096x4096 botanical albedo/normal/ORM",
+      "geometry": "Single joined visual tree, real branch tubes and curved masked sprays; separate trunk-col",
+      "lod": "Low ~1500-triangle near tier",
+      "nominal_height_m": 8.84,
+      "references": [
+        "https://plants.ces.ncsu.edu/plants/magnolia-grandiflora/"
+      ],
+      "revision": "Hand Low tree: reduced branch tubes and stratified leaf cards",
+      "source_lod0": "southern_magnolia_medium",
+      "species": "southern_magnolia",
+      "wind": "COLOR_0.r; disable vertex_color_use_as_albedo in Godot"
+    },
+    "sha256": "642f61ee464a76e2fc142d484c3413694fd1b4c997b57cc5264b31e8660c104e",
+    "source": "assets-src/foliage/southern_magnolia_medium_low.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/foliage/foliage_atlas_albedo.png",
+        "sha256": "6cb93b6f29331dcbee79416b039bd3c409e7c2084af870478e00c5b30163ecd7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/foliage/foliage_atlas_normal.png",
+        "sha256": "ac3f1e357dea411e443a0d92df15744dd02a6652c396d806f10b1a15434cbab7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/foliage/foliage_atlas_orm.png",
+        "sha256": "c157da259a6f72247a0cf60de38a912df562b3f157477ddb4830c606e7fd5ce8",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 1588
+  },
   "foliage/southern_magnolia_medium_spring": {
     "asset": "game/assets/v2/foliage/southern_magnolia_medium_spring.glb",
     "bytes": 1010712,
@@ -14578,6 +15106,54 @@
       }
     },
     "triangles": 3900
+  },
+  "foliage/southern_magnolia_young_low": {
+    "asset": "game/assets/v2/foliage/southern_magnolia_young_low.glb",
+    "bytes": 169004,
+    "collision_triangles": 16,
+    "metadata": {
+      "age": "young",
+      "atlas": "Shared 4096x4096 botanical albedo/normal/ORM",
+      "geometry": "Single joined visual tree, real branch tubes and curved masked sprays; separate trunk-col",
+      "lod": "Low ~1500-triangle near tier",
+      "nominal_height_m": 4.94,
+      "references": [
+        "https://plants.ces.ncsu.edu/plants/magnolia-grandiflora/"
+      ],
+      "revision": "Hand Low tree: reduced branch tubes and stratified leaf cards",
+      "source_lod0": "southern_magnolia_young",
+      "species": "southern_magnolia",
+      "wind": "COLOR_0.r; disable vertex_color_use_as_albedo in Godot"
+    },
+    "sha256": "effc9ac97a763586c6e69c5ef6d8698adca91f161c35b18ab1af9e7bfc89f4f3",
+    "source": "assets-src/foliage/southern_magnolia_young_low.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/foliage/foliage_atlas_albedo.png",
+        "sha256": "6cb93b6f29331dcbee79416b039bd3c409e7c2084af870478e00c5b30163ecd7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/foliage/foliage_atlas_normal.png",
+        "sha256": "ac3f1e357dea411e443a0d92df15744dd02a6652c396d806f10b1a15434cbab7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/foliage/foliage_atlas_orm.png",
+        "sha256": "c157da259a6f72247a0cf60de38a912df562b3f157477ddb4830c606e7fd5ce8",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 1588
   },
   "foliage/southern_magnolia_young_spring": {
     "asset": "game/assets/v2/foliage/southern_magnolia_young_spring.glb",
@@ -15679,6 +16255,54 @@
     },
     "triangles": 3900
   },
+  "foliage/willow_oak_mature_low": {
+    "asset": "game/assets/v2/foliage/willow_oak_mature_low.glb",
+    "bytes": 153240,
+    "collision_triangles": 16,
+    "metadata": {
+      "age": "mature",
+      "atlas": "Shared 4096x4096 botanical albedo/normal/ORM",
+      "geometry": "Single joined visual tree, real branch tubes and curved masked sprays; separate trunk-col",
+      "lod": "Low ~1500-triangle near tier",
+      "nominal_height_m": 20,
+      "references": [
+        "https://plants.ces.ncsu.edu/plants/quercus-phellos/"
+      ],
+      "revision": "Hand Low tree: reduced branch tubes and stratified leaf cards",
+      "source_lod0": "willow_oak_mature",
+      "species": "willow_oak",
+      "wind": "COLOR_0.r; disable vertex_color_use_as_albedo in Godot"
+    },
+    "sha256": "5772f666e7123c33c24fa8a9dd208e7abdc9f6d3ce77a835322ba9b52a83bf3f",
+    "source": "assets-src/foliage/willow_oak_mature_low.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/foliage/foliage_atlas_albedo.png",
+        "sha256": "6cb93b6f29331dcbee79416b039bd3c409e7c2084af870478e00c5b30163ecd7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/foliage/foliage_atlas_normal.png",
+        "sha256": "ac3f1e357dea411e443a0d92df15744dd02a6652c396d806f10b1a15434cbab7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/foliage/foliage_atlas_orm.png",
+        "sha256": "c157da259a6f72247a0cf60de38a912df562b3f157477ddb4830c606e7fd5ce8",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 1432
+  },
   "foliage/willow_oak_mature_spring": {
     "asset": "game/assets/v2/foliage/willow_oak_mature_spring.glb",
     "bytes": 1149768,
@@ -16243,6 +16867,54 @@
     },
     "triangles": 3900
   },
+  "foliage/willow_oak_medium_low": {
+    "asset": "game/assets/v2/foliage/willow_oak_medium_low.glb",
+    "bytes": 153256,
+    "collision_triangles": 16,
+    "metadata": {
+      "age": "medium",
+      "atlas": "Shared 4096x4096 botanical albedo/normal/ORM",
+      "geometry": "Single joined visual tree, real branch tubes and curved masked sprays; separate trunk-col",
+      "lod": "Low ~1500-triangle near tier",
+      "nominal_height_m": 13.600000000000001,
+      "references": [
+        "https://plants.ces.ncsu.edu/plants/quercus-phellos/"
+      ],
+      "revision": "Hand Low tree: reduced branch tubes and stratified leaf cards",
+      "source_lod0": "willow_oak_medium",
+      "species": "willow_oak",
+      "wind": "COLOR_0.r; disable vertex_color_use_as_albedo in Godot"
+    },
+    "sha256": "402b566e184e47bc33a4162817a223b837bf653e50a9263383bec8e7a67f9a3f",
+    "source": "assets-src/foliage/willow_oak_medium_low.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/foliage/foliage_atlas_albedo.png",
+        "sha256": "6cb93b6f29331dcbee79416b039bd3c409e7c2084af870478e00c5b30163ecd7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/foliage/foliage_atlas_normal.png",
+        "sha256": "ac3f1e357dea411e443a0d92df15744dd02a6652c396d806f10b1a15434cbab7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/foliage/foliage_atlas_orm.png",
+        "sha256": "c157da259a6f72247a0cf60de38a912df562b3f157477ddb4830c606e7fd5ce8",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 1432
+  },
   "foliage/willow_oak_medium_spring": {
     "asset": "game/assets/v2/foliage/willow_oak_medium_spring.glb",
     "bytes": 983460,
@@ -16806,6 +17478,54 @@
       }
     },
     "triangles": 3900
+  },
+  "foliage/willow_oak_young_low": {
+    "asset": "game/assets/v2/foliage/willow_oak_young_low.glb",
+    "bytes": 153256,
+    "collision_triangles": 16,
+    "metadata": {
+      "age": "young",
+      "atlas": "Shared 4096x4096 botanical albedo/normal/ORM",
+      "geometry": "Single joined visual tree, real branch tubes and curved masked sprays; separate trunk-col",
+      "lod": "Low ~1500-triangle near tier",
+      "nominal_height_m": 7.6,
+      "references": [
+        "https://plants.ces.ncsu.edu/plants/quercus-phellos/"
+      ],
+      "revision": "Hand Low tree: reduced branch tubes and stratified leaf cards",
+      "source_lod0": "willow_oak_young",
+      "species": "willow_oak",
+      "wind": "COLOR_0.r; disable vertex_color_use_as_albedo in Godot"
+    },
+    "sha256": "f860076c4a4ea9048f65a89ff6726ff0a1ae85beeaba2a66c6861379333fb0f6",
+    "source": "assets-src/foliage/willow_oak_young_low.blend",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/foliage/foliage_atlas_albedo.png",
+        "sha256": "6cb93b6f29331dcbee79416b039bd3c409e7c2084af870478e00c5b30163ecd7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/foliage/foliage_atlas_normal.png",
+        "sha256": "ac3f1e357dea411e443a0d92df15744dd02a6652c396d806f10b1a15434cbab7",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/foliage/foliage_atlas_orm.png",
+        "sha256": "c157da259a6f72247a0cf60de38a912df562b3f157477ddb4830c606e7fd5ce8",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 1432
   },
   "foliage/willow_oak_young_spring": {
     "asset": "game/assets/v2/foliage/willow_oak_young_spring.glb",
@@ -17711,7 +18431,7 @@
   },
   "landmarks/greenville_zoo_gate": {
     "asset": "game/assets/v2/landmarks/greenville_zoo_gate.glb",
-    "bytes": 1582344,
+    "bytes": 1583264,
     "collision_triangles": 180,
     "metadata": {
       "collision": "platform-colonly ramped plaza hull (8 cm, rideable), piers, frieze walls, fence runs, planters, ticket building and a turnstile rail line (the zoo side is behind the rails).",
@@ -17751,12 +18471,12 @@
         -0.09
       ]
     },
-    "sha256": "91d8c53601b2269c2404c44c83d1b07ae0da5aff9d8e469f5818a9a3605476bb",
+    "sha256": "5bf9a725e9c54a99fc43a783fad05d72b9b82cb4fbb688f8980b3a1e8b92e0bb",
     "source": "assets-src/landmarks/greenville_zoo_gate.blend",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_albedo.png",
-        "sha256": "5ee3777f2e30e446c13a76a24a39543b9284e523b23340e10e71711104ee37bb",
+        "sha256": "d841b5b393e8b530f2562321b8a8e31a50a7b88f48f18c296474592567353449",
         "size": [
           2048,
           2048
@@ -17764,7 +18484,7 @@
       },
       "emissive": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_emissive.png",
-        "sha256": "edacbd20950c4d63acca95864a301a4131390fc1314277e976c2f5a197fda8bc",
+        "sha256": "8f3403a556f5ab0852e530db06a1a50fe4974868b0a02fe476574000c4df3473",
         "size": [
           2048,
           2048
@@ -17772,7 +18492,7 @@
       },
       "normal": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_normal.png",
-        "sha256": "a32aee29f1b51b2cc9c69b5d262b4724150cf46858f0e6fe4cde163ecf807775",
+        "sha256": "4b80d286c34cec22985c03ec552697e029b5996884532dbf3a75f4b1ae49449a",
         "size": [
           2048,
           2048
@@ -17780,18 +18500,18 @@
       },
       "orm": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_orm.png",
-        "sha256": "d554ffdaef3c689bbb8ec83a030f664b5b623e95eb50b659edfe50029a175ca0",
+        "sha256": "548b1d613aa7622012609e7fdcf0f48609fad53e51559c16446abd437c497eb4",
         "size": [
           2048,
           2048
         ]
       }
     },
-    "triangles": 15212
+    "triangles": 15224
   },
   "landmarks/greenville_zoo_gate_lod1": {
     "asset": "game/assets/v2/landmarks/greenville_zoo_gate_lod1.glb",
-    "bytes": 174056,
+    "bytes": 174976,
     "collision_triangles": 180,
     "metadata": {
       "collision": "platform-colonly ramped plaza hull (8 cm, rideable), piers, frieze walls, fence runs, planters, ticket building and a turnstile rail line (the zoo side is behind the rails).",
@@ -17831,12 +18551,12 @@
         -0.09
       ]
     },
-    "sha256": "5a629e333bcecc5ef2bf7d21642c33225adffc54ac4a8c3811bd054d1518c821",
+    "sha256": "8c69915bde93b2373a1a789c02a9886e96eed8fdd245054b098c234d5db095b7",
     "source": "assets-src/landmarks/greenville_zoo_gate_lod1.blend",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_albedo.png",
-        "sha256": "5ee3777f2e30e446c13a76a24a39543b9284e523b23340e10e71711104ee37bb",
+        "sha256": "d841b5b393e8b530f2562321b8a8e31a50a7b88f48f18c296474592567353449",
         "size": [
           2048,
           2048
@@ -17844,7 +18564,7 @@
       },
       "emissive": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_emissive.png",
-        "sha256": "edacbd20950c4d63acca95864a301a4131390fc1314277e976c2f5a197fda8bc",
+        "sha256": "8f3403a556f5ab0852e530db06a1a50fe4974868b0a02fe476574000c4df3473",
         "size": [
           2048,
           2048
@@ -17852,7 +18572,7 @@
       },
       "normal": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_normal.png",
-        "sha256": "a32aee29f1b51b2cc9c69b5d262b4724150cf46858f0e6fe4cde163ecf807775",
+        "sha256": "4b80d286c34cec22985c03ec552697e029b5996884532dbf3a75f4b1ae49449a",
         "size": [
           2048,
           2048
@@ -17860,14 +18580,14 @@
       },
       "orm": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_orm.png",
-        "sha256": "d554ffdaef3c689bbb8ec83a030f664b5b623e95eb50b659edfe50029a175ca0",
+        "sha256": "548b1d613aa7622012609e7fdcf0f48609fad53e51559c16446abd437c497eb4",
         "size": [
           2048,
           2048
         ]
       }
     },
-    "triangles": 1496
+    "triangles": 1508
   },
   "landmarks/hampton_station": {
     "asset": "game/assets/v2/landmarks/hampton_station.glb",
@@ -21724,7 +22444,7 @@
   },
   "props/food_truck": {
     "asset": "game/assets/v2/props/food_truck.glb",
-    "bytes": 359732,
+    "bytes": 339020,
     "collision_triangles": 12,
     "metadata": {
       "collision": "Coarse closed truck body; shelf/hatch visual. Static prop, wheels not animated.",
@@ -21734,10 +22454,10 @@
         6.1
       ],
       "service_projection_m": 0.9,
-      "sign": "Fictional RIVER BITES food business.",
+      "sign": "Generic TACOS food descriptor.",
       "texture_stem": "street_prop_atlas"
     },
-    "sha256": "b52992c1433bf6a967663590c9c7777e7df715c3ec175c723a27ddcf73f77325",
+    "sha256": "3e31080cd9ded3611704ddd1ceed0e481f4d9b6078292921a89a799efca2d98d",
     "source": "assets-src/props/food_truck.blend",
     "textures": {
       "albedo": {
@@ -21773,11 +22493,11 @@
         ]
       }
     },
-    "triangles": 6378
+    "triangles": 6094
   },
   "props/gallery_sign": {
     "asset": "game/assets/v2/props/gallery_sign.glb",
-    "bytes": 107060,
+    "bytes": 74248,
     "collision_triangles": 24,
     "metadata": {
       "collision": "Closed thin panel and/or iron post; wall-mounted panel can disable collision in runtime.",
@@ -21789,7 +22509,7 @@
       "neighborhood_group": 2,
       "origin": "ground-centred base / mural bottom centre"
     },
-    "sha256": "318678d3a154578a58f2e3cb91ef42a57d0a2ce85cbc5a121a6ab85b3b81989d",
+    "sha256": "bb314d847d123f737afde0df58500d00848b965b0df13281ede8de9d060806f5",
     "source": "assets-src/props/gallery_sign.blend",
     "textures": {
       "albedo": {
@@ -21825,7 +22545,7 @@
         ]
       }
     },
-    "triangles": 1436
+    "triangles": 1024
   },
   "props/garden_bed": {
     "asset": "game/assets/v2/props/garden_bed.glb",
@@ -22549,7 +23269,7 @@
   },
   "props/market_tent": {
     "asset": "game/assets/v2/props/market_tent.glb",
-    "bytes": 240044,
+    "bytes": 212396,
     "collision_triangles": 124,
     "metadata": {
       "collision": "Four closed legs plus table in one collider; open aisle and canopy overhead.",
@@ -22558,10 +23278,10 @@
         3.1,
         3.1
       ],
-      "sign": "Fictional REEDY GROWERS market stall.",
+      "sign": "Generic PRODUCE market descriptor.",
       "texture_stem": "street_prop_atlas"
     },
-    "sha256": "6ca8253f7434bf3256ebfbb83d28daaf486d46f35630a0d9a6416746e7bd279a",
+    "sha256": "9a60bb992b73a96aa7bc825c05b809b7ea3ccc274379ad611e83aadcfbce8d26",
     "source": "assets-src/props/market_tent.blend",
     "textures": {
       "albedo": {
@@ -22597,7 +23317,7 @@
         ]
       }
     },
-    "triangles": 2768
+    "triangles": 2384
   },
   "props/mice_on_main": {
     "asset": "game/assets/v2/props/mice_on_main.glb",
@@ -25820,7 +26540,7 @@
       ],
       "style": "Original high-wing 172-style trainer, Swamp Rabbit livery; not a certified aircraft model"
     },
-    "sha256": "7e0fcd4c9305f202d08725a4317c2240940fd3d8d5b46a1639fe534cb67c2b35",
+    "sha256": "83bcb28b45ecba75cc73ae1d54c35de1aacf0e7e9837ba0cee1063727e1d4e25",
     "source": "assets-src/vehicles/airplane.blend",
     "textures": {
       "albedo": {

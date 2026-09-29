@@ -1,0 +1,287 @@
+extends Node
+# Performance telemetry (autoload "PerfTelemetry"; docs/PERF.md). Always on: a HITCH line for every frame >= 50 ms in
+# user://logs/perf.log (previous run: perf.prev.log) and in godot.log. With --perf (user arg), SRS_PERF=1 or a
+# user://perf_on file (checked every 2 s: `touch` / `rm` it over SSH): one PERF line per second as well.
+# Subsystems time themselves with PerfTelemetry.span_begin(&"x") / span_end(&"x") or add(&"x", usec); the spans of a
+# frame are listed on its HITCH line, so a freeze says which system took the time.
+
+const HITCH_MS := 50.0
+const LOG := "user://logs/perf.log"
+const ENABLE_FILE := "user://perf_on"
+const GLB_LOG_MS := 8.0
+
+var enabled := false
+# Bench hooks (debug/bench.gd): Callables run per frame (ms, spans_ms) / hitch (Dictionary) / second (Dictionary).
+var on_frame := Callable()
+var on_hitch := Callable()
+var on_second := Callable()
+var run_span_us := {}   # name -> usec over the whole run
+var run_frames := 0
+
+var _f: FileAccess
+var _t_start := 0
+var _last_us := 0
+var _fr := {}           # this frame's spans: name -> usec
+var _t0 := {}           # open spans: name -> start usec
+var _sec_span := {}     # this second's spans: name -> usec
+var _ft := PackedFloat32Array()
+var _sec_t := 0.0
+var _slow := []         # world_builder.slow_steps drained this frame
+var _world: Node
+var _main: Node
+var _vp: RID
+var _measure := false
+var _enable_poll := 0.0
+var _prims_avg := 0.0
+var _pipe_seen := 0
+var _pipe_hitch := 0
+var _draws_max := 0
+var _prims_max := 0
+
+func _ready() -> void:
+	process_priority = -1000   # first _process of every frame
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var ua := OS.get_cmdline_user_args()
+	enabled = "--perf" in ua or "--bench" in ua or OS.get_environment("SRS_PERF") == "1"
+	for a in ua:
+		if a.begins_with("--bench="):
+			enabled = true
+	_t_start = Time.get_ticks_usec()
+	_last_us = _t_start
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://logs"))
+	var g := ProjectSettings.globalize_path(LOG)
+	if FileAccess.file_exists(LOG):
+		var prev := g.get_base_dir() + "/perf.prev.log"
+		if FileAccess.file_exists(prev):
+			DirAccess.remove_absolute(prev)
+		DirAccess.rename_absolute(g, prev)
+	_f = FileAccess.open(LOG, FileAccess.WRITE)
+	_vp = get_viewport().get_viewport_rid()
+	if DisplayServer.get_name() != "headless":
+		RenderingServer.viewport_set_measure_render_time(_vp, true)
+		_measure = true
+	_log("HEADER " + header())
+	if enabled:
+		_log("PERF logging on (per-second lines)")
+
+# --- span API (cheap enough for shipping code) ------------------------------------------------------------------------
+
+func span_begin(n: StringName) -> void:
+	_t0[n] = Time.get_ticks_usec()
+
+func span_end(n: StringName) -> void:
+	var t: int = _t0.get(n, 0)
+	if t > 0:
+		add(n, Time.get_ticks_usec() - t)
+
+func add(n: StringName, usec: int) -> void:
+	_fr[n] = _fr.get(n, 0) + usec
+
+# A threaded glb load that took long to reach the main thread, or an instantiate that stalled it.
+func note_glb(what: String, path: String, usec: int, kind := "instantiate") -> void:
+	add(&"glb", usec)
+	if usec >= int(GLB_LOG_MS * 1000.0):
+		_log("GLB t=%.2f %s ms=%.1f name=%s path=%s" % [_now(), kind, usec / 1000.0, what, path])
+
+func log_line(s: String) -> void:
+	_log(s)
+
+# --- log -------------------------------------------------------------------------------------------------------------
+
+func _now() -> float:
+	return (Time.get_ticks_usec() - _t_start) / 1e6
+
+func _log(s: String) -> void:
+	if _f:
+		_f.store_line(s)
+		_f.flush()
+
+func header() -> String:
+	var ws := DisplayServer.window_get_size()
+	var tm = ProjectSettings.get_setting("rendering/driver/threads/thread_model", 1)
+	var cl := " ".join(OS.get_cmdline_args())
+	var thread: String = ["single-unsafe", "safe", "separate"][clampi(int(tm), 0, 2)] if tm is int else str(tm)
+	if cl.contains("--render-thread"):
+		thread += (" (cmdline: " + cl.substr(cl.find("--render-thread"), 24).get_slice(" ", 1) + ")")
+	var quality := "?"
+	var scale := get_viewport().scaling_3d_scale
+	var w := _find_world()
+	if w and "fx_quality" in w:
+		quality = str(w.fx_quality)
+	var st := "?"
+	if w and "stats" in w and w.stats.has("quality"):
+		st = str(w.stats.quality)
+	return "engine=%s renderer=%s driver=%s gpu=\"%s\" vendor=\"%s\" api=%s thread_model=%s quality=%s (%s) res_scale=%.3f window=%dx%d vsync=%d physics_hz=%d max_fps=%d os=%s cores=%d cmdline=\"%s\"" % [
+		Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name(),
+		RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_vendor(), RenderingServer.get_video_adapter_api_version(),
+		thread, quality, st, scale, ws.x, ws.y, DisplayServer.window_get_vsync_mode(), Engine.physics_ticks_per_second, Engine.max_fps,
+		OS.get_name(), OS.get_processor_count(), cl]
+
+func _find_world() -> Node:
+	if is_instance_valid(_world):
+		return _world
+	_main = get_tree().current_scene
+	_world = _main.get_node_or_null("World") if _main else null
+	if _world:
+		_log("CONFIG t=%.2f %s" % [_now(), header()])
+	return _world
+
+# --- per frame ---------------------------------------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	var now := Time.get_ticks_usec()
+	var ms := (now - _last_us) / 1000.0   # previous frame start -> this one: the spans in _fr all fall inside it
+	_last_us = now
+	run_frames += 1
+	var spans_ms := {}
+	for k in _fr:
+		var us: int = _fr[k]
+		run_span_us[k] = run_span_us.get(k, 0) + us
+		if enabled:
+			_sec_span[k] = _sec_span.get(k, 0) + us
+		if us >= 50:
+			spans_ms[k] = us / 1000.0
+	_fr.clear()
+	var w := _find_world()
+	if w and "slow_steps" in w and not w.slow_steps.is_empty():
+		_slow.append_array(w.slow_steps)
+		w.slow_steps.clear()
+		if _slow.size() > 20:
+			_slow.sort_custom(func(a, b): return a[0] > b[0])
+			_slow.resize(10)
+	if on_frame.is_valid():
+		on_frame.call(ms, spans_ms)
+	if ms >= HITCH_MS:
+		_hitch(ms, spans_ms)
+	_slow.clear()
+	if enabled:
+		_ft.append(ms)
+		_sec_t += ms / 1000.0
+		_pipe_watch()
+		if _sec_t >= 1.0:
+			_second()
+	_enable_poll += delta
+	if _enable_poll >= 2.0:
+		_enable_poll = 0.0
+		var on := OS.get_environment("SRS_PERF") == "1" or "--perf" in OS.get_cmdline_user_args() or FileAccess.file_exists(ENABLE_FILE) or "--bench" in OS.get_cmdline_user_args()
+		for a in OS.get_cmdline_user_args():
+			on = on or a.begins_with("--bench=")
+		if on != enabled:
+			enabled = on
+			_ft.clear()
+			_sec_span.clear()
+			_sec_t = 0.0
+			_log("PERF logging %s t=%.2f" % ["on" if on else "off", _now()])
+
+func _cam_pos() -> String:
+	var cam := get_viewport().get_camera_3d()
+	var p := Vector3.ZERO
+	if cam:
+		p = cam.global_position
+	else:
+		var r := get_tree().get_first_node_in_group("collide_focus")
+		if r == null:
+			return "none"
+		p = r.global_position
+	return "%d,%d" % [roundi(p.x), roundi(p.z)]
+
+func _mon(m: Performance.Monitor) -> float:
+	return Performance.get_monitor(m)
+
+func _pipe_total() -> int:
+	var t := 0
+	for i in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH,
+			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW,
+			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		t += RenderingServer.get_rendering_info(i)
+	return t
+
+# Enabled mode: a shader / pipeline compile shows as a jump of the engine's compilation counters, a primitive jump as a spike.
+func _pipe_watch() -> void:
+	var pt := _pipe_total()
+	if pt > _pipe_seen:
+		if _pipe_seen > 0:
+			_log("PIPELINE t=%.2f compiled=%d total=%d pos=%s" % [_now(), pt - _pipe_seen, pt, _cam_pos()])
+		_pipe_seen = pt
+	var prims := _mon(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+	_draws_max = maxi(_draws_max, int(_mon(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+	_prims_max = maxi(_prims_max, int(prims))
+	if _prims_avg > 0.0 and prims > _prims_avg * 1.6 and prims - _prims_avg > 300000.0:
+		_log("PRIMJUMP t=%.2f prims=%d avg=%d draws=%d pos=%s" % [_now(), prims, _prims_avg, _mon(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), _cam_pos()])
+	_prims_avg = prims if _prims_avg == 0.0 else lerpf(_prims_avg, prims, 0.05)
+
+func _fmt_spans(d: Dictionary) -> String:
+	var keys := d.keys()
+	keys.sort_custom(func(a, b): return d[a] > d[b])
+	var parts := PackedStringArray()
+	for k in keys:
+		parts.append("%s:%.1f" % [k, d[k]])
+	return "{" + ",".join(parts) + "}"
+
+func _hitch(ms: float, spans_ms: Dictionary) -> void:
+	var proc := _mon(Performance.TIME_PROCESS) * 1000.0
+	var phys := _mon(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(_vp) if _measure else 0.0
+	var cpur := RenderingServer.viewport_get_measured_render_time_cpu(_vp) if _measure else 0.0
+	var pt := _pipe_total()
+	var slow := PackedStringArray()
+	for s in _slow:
+		slow.append("%s:%.1f" % [s[1], s[0] / 1000.0])
+	var sum := 0.0
+	for k in spans_ms:
+		sum += spans_ms[k]
+	# A guess at what stalled: the GPU, script + physics (top span named), or something outside both (a pipeline / shader
+	# compile, a driver or loader stall, GC, the OS).
+	var cause := "other(no span, cpu, gpu match: pipeline compile / driver / IO / scheduler?)"
+	if gpu >= ms * 0.7:
+		cause = "gpu"
+	elif cpur >= ms * 0.7:
+		cause = "render_cpu"
+	elif proc + phys >= ms * 0.6:
+		cause = "script" + ("(" + str(spans_ms.keys()[spans_ms.values().find(spans_ms.values().max())]) + ")" if not spans_ms.is_empty() else "")
+	elif pt > _pipe_hitch:
+		cause = "pipeline_compile"
+	var line := "HITCH t=%.2f frame_ms=%.1f process_ms=%.1f physics_ms=%.1f gpu_ms=%.1f cpu_render_ms=%.1f spans=%s span_sum_ms=%.1f slow_steps=[%s] pipe_new=%d draws=%d prims=%d cause=%s pos=%s" % [
+		_now(), ms, proc, phys, gpu, cpur, _fmt_spans(spans_ms), sum, ",".join(slow), pt - _pipe_hitch,
+		_mon(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), _mon(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), cause, _cam_pos()]
+	_pipe_hitch = pt
+	print(line)
+	_log(line)
+	if on_hitch.is_valid():
+		on_hitch.call({"t": snappedf(_now(), 0.01), "frame_ms": snappedf(ms, 0.1), "process_ms": snappedf(proc, 0.1), "physics_ms": snappedf(phys, 0.1),
+			"gpu_ms": snappedf(gpu, 0.1), "cpu_render_ms": snappedf(cpur, 0.1), "spans_ms": spans_ms.duplicate(), "slow_steps": _slow.duplicate(),
+			"cause": cause, "pos": _cam_pos()})
+
+func _second() -> void:
+	var n := _ft.size()
+	var sorted := _ft.duplicate()
+	sorted.sort()
+	var sum := 0.0
+	for v in _ft:
+		sum += v
+	var avg := sum / maxf(n, 1)
+	var p99: float = sorted[mini(n - 1, int(ceil(n * 0.99)) - 1)] if n > 0 else 0.0
+	var mx: float = sorted[n - 1] if n > 0 else 0.0
+	var sp := {}
+	for k in _sec_span:
+		sp[k] = _sec_span[k] / 1000.0
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(_vp) if _measure else 0.0
+	var cpur := RenderingServer.viewport_get_measured_render_time_cpu(_vp) if _measure else 0.0
+	var st := ""
+	var w := _find_world()
+	if w and "stats" in w:
+		var s: Dictionary = w.stats
+		st = " tiles_built=%d tiles_queued=%d glbs_loaded=%d collider_tiles_on=%d" % [s.get("tiles_built", 0), s.get("tiles_queued", 0), s.get("glbs_loaded", 0), s.get("collider_tiles_on", 0)]
+	var line := "PERF t=%.0f fps=%.1f frame_ms_avg=%.1f frame_ms_p99=%.1f frame_ms_max=%.1f process_ms=%.1f physics_ms=%.1f gpu_ms=%.1f cpu_render_ms=%.1f draws=%d prims=%d objs=%d vram_mb=%.0f nodes=%d orphans=%d mem_mb=%.0f phys_active=%d pipe_total=%d%s spans_ms=%s pos=%s" % [
+		_now(), n / maxf(_sec_t, 0.001), avg, p99, mx, _mon(Performance.TIME_PROCESS) * 1000.0, _mon(Performance.TIME_PHYSICS_PROCESS) * 1000.0, gpu, cpur,
+		_mon(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), _mon(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), _mon(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		_mon(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, _mon(Performance.OBJECT_NODE_COUNT), _mon(Performance.OBJECT_ORPHAN_NODE_COUNT),
+		_mon(Performance.MEMORY_STATIC) / 1048576.0, _mon(Performance.PHYSICS_3D_ACTIVE_OBJECTS), _pipe_seen, st, _fmt_spans(sp), _cam_pos()]
+	_log(line)
+	if on_second.is_valid():
+		on_second.call({"fps": n / maxf(_sec_t, 0.001), "avg": avg, "p99": p99, "max": mx, "draws_max": _draws_max, "prims_max": _prims_max})
+	_ft.clear()
+	_sec_span.clear()
+	_sec_t = 0.0
+	_draws_max = 0
+	_prims_max = 0

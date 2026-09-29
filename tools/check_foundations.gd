@@ -1,0 +1,35 @@
+extends SceneTree
+
+func _initialize():
+	var planner = load("res://world/foundations.gd")
+	var square := PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 10), Vector2(0, 10)])
+	var street := PackedVector2Array([Vector2(-10, -2), Vector2(20, -2)])
+	var low: Dictionary = planner.make(square, PackedFloat32Array([10, 10, 11, 11]), street)
+	assert(low.rule == "grade" and low.street_edge == 0 and is_equal_approx(low.pad_y, 10.0))
+	var mid: Dictionary = planner.make(square, PackedFloat32Array([10, 10, 13, 13]), street)
+	assert(mid.rule == "skirt" and is_equal_approx(mid.skirt_bottom_y, 9.7))
+	var high: Dictionary = planner.make(square, PackedFloat32Array([10, 10, 17, 17]), street)
+	assert(high.rule == "raised_small_pad" and is_equal_approx(high.entrance_y, 10.0))
+	var no_street: Dictionary = planner.make(square, PackedFloat32Array([10, 10, 14, 14]))
+	assert(no_street.street_edge == -1 and is_equal_approx(no_street.pad_y, 12.0))
+	var large := PackedVector2Array([Vector2(0, 0), Vector2(20, 0), Vector2(20, 20), Vector2(0, 20)])
+	var seven: Dictionary = planner.make(large, PackedFloat32Array([0, 0, 18.96, 18.96]), street)
+	var six: Dictionary = planner.make(large, PackedFloat32Array([0, 0, 15.93, 15.93]), street)
+	assert(seven.rule == "terrace" and seven.terrace_pads.size() == 8 and seven.retaining_wall_count == 7 and seven.max_step_m <= 2.7)
+	assert(six.rule == "terrace" and six.terrace_pads.size() == 6 and six.retaining_wall_count == 5 and six.max_step_m <= 3.0)
+	var sampled: Dictionary = planner.make_sampled(large,
+		func(x, z): return 8.0 if absf(x - 10.0) < 1.0 and absf(z - 10.0) < 1.0 else 0.0, street)
+	assert(sampled.interior_extrema_verified and sampled.interior_sample_count >= 400)
+	assert(sampled.rule == "terrace" and sampled.span_m == 8.0)
+	var concave := PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 4),
+		Vector2(4, 4), Vector2(4, 10), Vector2(0, 10)])
+	var narrow := PackedVector2Array([Vector2(0, 0), Vector2(2, 0), Vector2(2, 20), Vector2(0, 20)])
+	assert(planner.patch_geometry_issue(concave, 1.5) == "concave_corner")
+	assert(planner.patch_geometry_issue(narrow, 1.5) == "edge_shorter_than_two_aprons")
+	assert(planner.patch_geometry_issue(concave, 0.0).is_empty())
+	var zero_apron: Dictionary = planner.raised_patch(square, 12.0,
+		func(_x, _z): return 10.0, 0.0)
+	assert(zero_apron.surface_triangles == 2)
+	assert(zero_apron.walls.size() > 0)
+	print("FOUNDATIONS PASS")
+	quit(0)

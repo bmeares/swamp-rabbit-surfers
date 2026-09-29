@@ -33,6 +33,7 @@ const CONTENT = preload("res://content/content.gd")
 const MENUS = preload("res://ui/menus.gd")
 const HUD = preload("res://ui/hud.gd")    # themed HUD + touch controls (it reads save / msg / hud_prompt)
 const FOCUS = preload("res://world/focus.gd")
+const GROUND_RAY = preload("res://world/ground_ray.gd")
 const AIRPORT = preload("res://world/airport.gd")
 const STARTER_BUCKS = 20  # new game: enough for a first coffee
 const PLANE_RADIUS = 8.0  # F within this of a parked plane gets in
@@ -79,11 +80,20 @@ var wj := {}                            # world.json (map screen)
 var content: Node3D                     # content/content.gd: NPCs, quests, restaurants, hammock, buses, photo
 var menus: CanvasLayer                  # ui/menus.gd: title, loading, pause
 var wildlife: Node3D                    # world/wildlife.gd
+var zoo: Node3D                         # world/zoo.gd, builds only near Cleveland Park
 var hour_arg := -1.0                    # debug: --hour=H
 var _save_t := 0.0
+var _pause_escape_frame := -1  # menus.gd marks Esc consumed while the paused tree resumes
 var _boundary_return := Vector2.INF
-var _boundary_notice := 0.0
+var boundary_notice_alpha := 0.0
+var boundary_notice_text := ""
+var _boundary_hold := 0.0
+var _boundary_probe_t := 0.0
+var _boundary_ahead := false
 var _airport_lena: Node3D
+var _physics_tier := ""
+var detail_radius_m := 150.0       # current eased fine-detail radius, read by world and crowd
+var detail_radius_target_m := 150.0
 var hour: float:                        # game clock (env.gd owns it); debug: --hour=H, F2 +1 h
 	get: return env.hour if env else 18.5
 	set(v):
@@ -95,6 +105,7 @@ func _ready():
 		OS.set_restart_on_exit(true, OS.get_cmdline_args())
 		get_tree().quit()
 		return
+	_apply_physics_tier(ENV.load_quality())
 	for a in args:
 		if a.begins_with("--hour="):
 			hour_arg = float(a.trim_prefix("--hour="))
@@ -120,6 +131,20 @@ func _ready():
 		_join(args[args.find("--join") + 1])
 	else:
 		_title()
+
+# Low's reduced tick cost is paired with interpolation so visible motion still
+# updates on every rendered frame. Reapply when the Settings quality changes.
+func _apply_physics_tier(q: String):
+	var tier := ENV.effective_quality(q)
+	if tier == _physics_tier:
+		return
+	_physics_tier = tier
+	var low := tier == "Low"
+	Engine.physics_ticks_per_second = 30 if low else 60
+	Engine.max_physics_steps_per_frame = 3 if low else 8
+	get_tree().physics_interpolation = low
+	print("PHYSICS tier=%s ticks=%d max_steps=%d interpolation=%s" % [tier,
+		Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame, get_tree().physics_interpolation])
 
 # --- session -------------------------------------------------------------------
 
@@ -232,6 +257,8 @@ func _start():
 	world.name = "World"
 	world.world_json = wj  # one parse of world.json (the builder only reads it)
 	world.server = dedicated
+	if world.has_method("set_detail_bubble"):
+		world.set_detail_bubble(Vector2(lm.liberty_bridge.x, lm.liberty_bridge.z), detail_radius_m)
 	add_child(world)
 	_ground_points(world.terrain)
 	if dedicated:
@@ -264,6 +291,9 @@ func _start():
 		wildlife = load("res://world/wildlife.gd").new()
 		wildlife.main = self
 		add_child(wildlife)
+		zoo = load("res://world/zoo.gd").new()
+		zoo.main = self
+		add_child(zoo)
 	for p in checkpoints:
 		var ring := MeshInstance3D.new()
 		ring.mesh = CylinderMesh.new()
@@ -404,6 +434,7 @@ func _spawn_player(id) -> Node:
 
 func _spawn_free_plane(p: Node3D):
 	if p != me() or not free_play() or not p.can_select_vehicle(): return
+	var debug_start_ms := Time.get_ticks_msec()
 	var world := get_node("World")
 	var at := Vector2(p.global_position.x, p.global_position.z)
 	var candidates := []
@@ -413,14 +444,24 @@ func _spawn_free_plane(p: Node3D):
 			var a := Vector2(road.pts[i - 1][0], road.pts[i - 1][1])
 			var b := Vector2(road.pts[i][0], road.pts[i][1])
 			var q := Geometry2D.get_closest_point_to_segment(at, a, b)
-			if q.distance_squared_to(at) < 90000.0 and a.distance_to(b) > 10.0:
+			if q.distance_squared_to(at) < 250000.0 and a.distance_to(b) > 10.0:
 				candidates.append([q.distance_squared_to(at), q, (b - a).normalized()])
 	# Fields are also valid: sample a deterministic spiral with several headings.
-	for i in 64:
-		var q := at + Vector2.from_angle(i * 2.39996) * sqrt(float(i)) * 25.0
+	for i in 192:
+		var q := at + Vector2.from_angle(i * 2.39996) * sqrt(float(i)) * 35.0
 		for angle in [0.0, PI / 4.0, PI / 2.0, PI * 0.75]:
 			candidates.append([q.distance_squared_to(at) + 25.0, q, Vector2.from_angle(angle)])
 	candidates.sort_custom(func(a, b): return a[0] < b[0])
+	# One nearby-furniture pass for the search; scanning every city prop for each
+	# candidate made a selector action take several seconds in built-up places.
+	var blocking_props: Array[Vector2] = []
+	for kind in world.props:
+		if not ["lamp", "light", "sign", "bench", "kiosk", "stop", "bollard", "hydrant", "pole", "fence", "guardrail"].any(func(word): return String(kind).contains(word)):
+			continue
+		for xf: Transform3D in world.props[kind]:
+			var pos := Vector2(xf.origin.x, xf.origin.z)
+			if pos.distance_squared_to(at) < 400000.0:
+				blocking_props.append(pos)
 	for candidate in candidates:
 		var q: Vector2 = candidate[1]
 		var direction: Vector2 = candidate[2]
@@ -443,12 +484,21 @@ func _spawn_free_plane(p: Node3D):
 						clear = false
 						break
 			if not clear: break
-		if not clear or not _plane_run_clear(world, q, direction): continue
-		world.stream([q], -1)
+		if not clear or not _plane_run_clear(world, q, direction, blocking_props): continue
+		p.set_meta("plane_search_ms", Time.get_ticks_msec() - debug_start_ms)
+		world.stream([q])  # build the near ring now; queue the far ring as on normal teleports
 		world.terrain.stream(q)
+		p.set_meta("plane_stream_ms", Time.get_ticks_msec() - debug_start_ms - int(p.get_meta("plane_search_ms")))
 		p.mode = "plane"
 		p.rotation = Vector3(0, atan2(-direction.x, -direction.y), 0)
-		p.global_position = Vector3(q.x, base_y + 0.7, q.y)
+		# The authored airplane's three tire bottoms are at model y≈0.007,
+		# at local x=±1.12,z≈0 and x=0,z≈-2.75. Set the collider foot
+		# against the highest sampled tire contact so the plane taxis on its
+		# wheels instead of hovering above a clear but slightly sloped field.
+		var right: Vector2 = direction.orthogonal()
+		var gear_y: float = maxf(world.ground_y(q + direction * 2.75),
+			maxf(world.ground_y(q + right * 1.12),world.ground_y(q - right * 1.12)))
+		p.global_position = Vector3(q.x, gear_y + 0.02, q.y)
 		p.speed = 0.0
 		p.velocity = Vector3.ZERO
 		p.thr = 0.0
@@ -457,7 +507,7 @@ func _spawn_free_plane(p: Node3D):
 		return
 	msg = "No clear takeoff run nearby. Try an open field or a wider road."
 
-func _plane_run_clear(world: Node3D, start: Vector2, direction: Vector2) -> bool:
+func _plane_run_clear(world: Node3D, start: Vector2, direction: Vector2, blocking_props: Array[Vector2]) -> bool:
 	# The grade/building pass above covers the swept wing footprint. Check the
 	# streamed tree index and fixed roadside furniture along the full run too.
 	for along in range(-8, 91, 8):
@@ -466,15 +516,10 @@ func _plane_run_clear(world: Node3D, start: Vector2, direction: Vector2) -> bool
 				return false
 	var a := start - direction * 8.0
 	var b := start + direction * 90.0
-	for kind in world.props:
-		if not ["lamp", "light", "sign", "bench", "kiosk", "stop", "bollard", "hydrant", "pole", "fence", "guardrail"].any(func(word): return String(kind).contains(word)):
-			continue
-		for xf: Transform3D in world.props[kind]:
-			var pos := Vector2(xf.origin.x, xf.origin.z)
-			if pos.distance_squared_to(start) > 11000.0:
-				continue
-			if pos.distance_to(Geometry2D.get_closest_point_to_segment(pos, a, b)) < 7.5:
-				return false
+	for pos in blocking_props:
+		if pos.distance_squared_to(start) > 11000.0: continue
+		if pos.distance_to(Geometry2D.get_closest_point_to_segment(pos, a, b)) < 7.5:
+			return false
 	return true
 
 func _on_left(id):
@@ -853,12 +898,88 @@ func _ride_tick(id: int, p: Node3D, now: float):
 # --- fast travel ------------------------------------------------------------------------
 
 func hubs() -> Array:
+	# The Furman asset's entrance is on its local +Z shore lawn. A world-Z
+	# offset used to land on the peninsula behind the tower's enclosing model.
+	var furman: Vector3 = lmx.furman_bell_tower * Vector3(0, 1, 34)
+	var world := get_node_or_null("World")
+	if world and world.landmarks.has("furman_bell_tower"):
+		furman = world.landmarks.furman_bell_tower.global_transform * Vector3(0, 1, 34)
 	return [["Downtown / Falls Park", lm.liberty_bridge + Vector3.UP],
 		["Unity Park", lm.unity_park + Vector3(8, 1, 0)],
 		["Swamp Rabbit Cafe", door() + Vector3.UP],
 		["Travelers Rest", lmx.travelers_rest_main_st * Vector3(0, 1, -12)],
-		["Furman", lmx.furman_bell_tower * Vector3(0, 1, -15)],
+		["Furman", furman],
 		["Paris Mountain State Park", lmx.paris_mountain_state_park * Vector3(0, 1, -10)]]
+
+func _travel_open_xz(requested: Vector2) -> Vector2:
+	var world := get_node_or_null("World")
+	if world == null: return Vector2.INF
+	var q: Vector2 = world.safe_spawn(requested)
+	var furman: Node3D = world.landmarks.get("furman_bell_tower")
+	var furman_entry := Vector2.INF
+	if furman:
+		var entry: Vector3 = furman.global_transform * Vector3(0, 0, 34)
+		furman_entry = Vector2(entry.x, entry.z)
+		var local: Vector3 = furman.global_transform.affine_inverse() * Vector3(q.x, furman.global_position.y, q.y)
+		# The landmark rect includes its open peninsula and lawn. Pins in the
+		# tower/peninsula arrive at the authored entrance-side lawn instead.
+		if absf(local.x) < 55.0 and local.z > -60.0 and local.z < 67.0 and world._under_landmark(q):
+			q = world.safe_spawn(furman_entry)
+	var clear := func(at: Vector2) -> bool:
+		if not FOCUS.contains(at) or not world._poly_at(at).is_empty(): return false
+		if world._under_landmark(at) and at.distance_to(furman_entry) > 1.0: return false
+		var y: float = world.ground_y(at)
+		return is_finite(y) and world.terrain.normal(at.x, at.y).y > 0.65
+	if clear.call(q): return q
+	# For arbitrary map pins inside another landmark hull, find an open point
+	# beside it. A failed search refuses travel rather than placing the rider in
+	# geometry. OSM building interiors were already moved by safe_spawn().
+	for radius in range(4, 85, 4):
+		for direction in 16:
+			var candidate: Vector2 = world.safe_spawn(q + Vector2.from_angle(direction * TAU / 16.0) * radius)
+			if clear.call(candidate): return candidate
+	return Vector2.INF
+
+# Nearby physical escape point for P19. Keep this local to the rider: it
+# validates both a walkable collider beneath the spot and capsule clearance.
+func recover_stuck() -> bool:
+	var p := me()
+	var world := get_node_or_null("World")
+	if p == null or world == null or p.parked or p.mode == "plane":
+		return false
+	var from := Vector2(p.global_position.x, p.global_position.z)
+	var space := get_world_3d().direct_space_state
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.36
+	capsule.height = 1.8
+	var shape_query := PhysicsShapeQueryParameters3D.new()
+	shape_query.shape = capsule
+	shape_query.collision_mask = p.collision_mask
+	shape_query.exclude = [p.get_rid()]
+	for radius in range(2, 33, 2):
+		for angle in 16:
+			var q: Vector2 = from + Vector2.from_angle(float(angle) * TAU / 16.0) * float(radius)
+			if not FOCUS.contains(q) or not world._poly_at(q).is_empty() or world._under_landmark(q):
+				continue
+			var ground_y: float = world.ground_y(q)
+			if not is_finite(ground_y) or world.terrain.normal(q.x, q.y).y < 0.65:
+				continue
+			var ray := PhysicsRayQueryParameters3D.create(Vector3(q.x, ground_y + 8.0, q.y), Vector3(q.x, ground_y - 8.0, q.y))
+			ray.exclude = [p.get_rid()]
+			var hit: Dictionary = GROUND_RAY.intersect(space, ray)
+			if hit.is_empty() or hit.normal.y < 0.65 or absf(hit.position.y - ground_y) > 1.0:
+				continue
+			var landing: Vector3 = hit.position + Vector3.UP * 0.16
+			shape_query.transform = Transform3D(Basis(), landing + Vector3.UP * 0.9)
+			if not space.intersect_shape(shape_query, 1).is_empty():
+				continue
+			p.global_position = landing
+			p.speed = 0.0
+			p.velocity = Vector3.ZERO
+			msg = "Moved to clear ground nearby."
+			return true
+	msg = "No clear ground nearby. Try moving the camera or fast travel."
+	return false
 
 func busy(id: int) -> bool:
 	return trial.get(id, {"next": 0}).next > 0 or (fly.has(id) and not fly[id].get("done")) or dlv.has(id) or ride.has(id) \
@@ -887,9 +1008,12 @@ func fast_travel(hub: int):
 		note.rpc_id(id, "Fast travel from a trail sign or landmark.")
 	else:
 		var hp: Vector3 = hubs()[hub][1]
-		var sp: Vector2 = get_node("World").safe_spawn(Vector2(hp.x, hp.z)) if get_node("World").has_method("safe_spawn") else Vector2(hp.x, hp.z)
-		teleport.rpc_id(id, Vector3(sp.x, hp.y, sp.y))
-		note.rpc_id(id, "Welcome to %s" % hubs()[hub][0])
+		var sp: Vector2 = _travel_open_xz(Vector2(hp.x, hp.z))
+		if sp.is_finite():
+			teleport.rpc_id(id, Vector3(sp.x, hp.y, sp.y))
+			note.rpc_id(id, "Welcome to %s" % hubs()[hub][0])
+		else:
+			note.rpc_id(id, "No open landing near this destination.")
 
 @rpc("authority", "call_local", "reliable")
 func teleport(pos: Vector3, exact := false):
@@ -916,9 +1040,12 @@ func map_travel(xz: Vector2):
 		teleport.rpc_id(id, get_node("World").elevators.filter(func(e): return Vector2(e[1].x, e[1].z).distance_to(xz) < 0.5)[0][1] + Vector3.UP * 0.2, true)
 		note.rpc_id(id, "Honor Tower, observation deck")
 	else:  # world-content round: a business or any point inside a building lands outside its street door (never trapped)
-		var at: Vector2 = get_node("World").safe_spawn(xz) if get_node("World").has_method("safe_spawn") else xz
-		teleport.rpc_id(id, Vector3(at.x, 0, at.y))
-		note.rpc_id(id, "Fast travel: %d, %d" % [xz.x, xz.y])
+		var at: Vector2 = _travel_open_xz(xz)
+		if at.is_finite():
+			teleport.rpc_id(id, Vector3(at.x, 0, at.y))
+			note.rpc_id(id, "Fast travel: %d, %d" % [xz.x, xz.y])
+		else:
+			note.rpc_id(id, "No open landing near this map pin.")
 
 func _travel_menu():
 	travel.visible = not travel.visible
@@ -983,6 +1110,11 @@ func _trial_points(w: Dictionary) -> Array[Vector3]:
 	return [near[0], near[near.size() / 2], near[-1]]
 
 func _physics_process(dt):
+	var _pt := Time.get_ticks_usec()
+	_physics_process_body(dt)
+	PerfTelemetry.add(&"main_phys", Time.get_ticks_usec() - _pt)
+
+func _physics_process_body(dt):
 	clock += dt
 	_keep_in_focus(dt)
 	if freecam:
@@ -1021,17 +1153,38 @@ func _physics_process(dt):
 
 func _keep_in_focus(dt: float):
 	var p := me()
-	if p == null or freecam: return
-	_boundary_notice = maxf(0.0, _boundary_notice - dt)
+	if p == null or freecam:
+		boundary_notice_alpha = move_toward(boundary_notice_alpha, 0.0, dt * 2.0)
+		return
+	_boundary_hold = maxf(0.0, _boundary_hold - dt)
 	var at := Vector2(p.global_position.x, p.global_position.z)
-	if FOCUS.contains(at):
+	var inside: bool = FOCUS.contains(at)
+	_boundary_probe_t -= dt
+	if _boundary_probe_t <= 0.0:
+		_boundary_probe_t = 0.15
+		var forward := Vector2(p.velocity.x, p.velocity.z)
+		if forward.length_squared() < 0.25:
+			forward = Vector2(-sin(p.rotation.y), -cos(p.rotation.y))
+		else:
+			forward = forward.normalized()
+		var probe_m: float = clampf(absf(p.speed) * 4.0 + 180.0, 300.0, 520.0) if p.mode == "plane" else clampf(absf(p.speed) * 0.8 + 5.0, 7.0, 18.0)
+		_boundary_ahead = not FOCUS.contains(at + forward * probe_m)
+	var warn: bool = not inside or _boundary_ahead
+	if warn:
+		_boundary_hold = 3.0
+		boundary_notice_text = "TURNING BACK TOWARD GREENVILLE" if p.mode == "plane" else "FOLLOW THE TRAIL BACK INTO TOWN"
+	boundary_notice_alpha = move_toward(boundary_notice_alpha, 1.0 if _boundary_hold > 0.0 else 0.0, dt * (3.0 if _boundary_hold > 0.0 else 1.3))
+	if inside and (p.mode != "plane" or not _boundary_ahead):
 		_boundary_return = Vector2.INF
 		return
 	if not _boundary_return.is_finite():
-		_boundary_return = FOCUS.nearest(at, 12.0)
-	if _boundary_notice <= 0.0:
-		msg = "Greenville ends here — heading back into town."
-		_boundary_notice = 5.0
+		if inside:  # aircraft begin a gentle turn before reaching the map edge
+			var forward := Vector2(-sin(p.rotation.y), -cos(p.rotation.y))
+			_boundary_return = at - forward * 220.0
+			if not FOCUS.contains(_boundary_return):
+				_boundary_return = FOCUS.nearest(_boundary_return, 60.0)
+		else:
+			_boundary_return = FOCUS.nearest(at, 12.0)
 	var direction := (_boundary_return - at).normalized()
 	var heading := atan2(-direction.x, -direction.y)
 	if p.mode == "plane":
@@ -1143,8 +1296,39 @@ func _station_lena():
 	lena.set_meta("gxz", Vector2(lena.position.x, lena.position.z))
 	lena.set_meta("gy", lena.position.y)
 
+static func detail_target_for(mode: String, speed: float, riding_transit: bool) -> float:
+	if mode in ["plane", "jetpack"]: return 0.0
+	if riding_transit or (mode in ["bike", "ebike", "skates", "trishaw"] and absf(speed) >= 6.0): return 80.0
+	return 150.0
+
+func _update_detail_budget(dt: float) -> void:
+	var p := me()
+	detail_radius_target_m = 150.0
+	if p:
+		var riding_transit: bool = content != null and content.riding is Dictionary and not content.riding.is_empty()
+		var crowd := get_node_or_null("/root/Crowd")
+		if crowd and crowd.pedicab and crowd.pedicab.job.get("state") == "ride": riding_transit = true
+		detail_radius_target_m = detail_target_for(p.mode, p.speed, riding_transit)
+	# About 95% of the change settles within one second; a speed threshold
+	# cannot hard-pop the edge of the detail bubble.
+	detail_radius_m = lerpf(detail_radius_m, detail_radius_target_m, 1.0 - exp(-3.0 * maxf(dt, 0.0)))
+	if absf(detail_radius_m - detail_radius_target_m) < 0.1:
+		detail_radius_m = detail_radius_target_m
+	var world := get_node_or_null("World")
+	if world and world.has_method("set_detail_bubble"):
+		var center := Vector2(p.global_position.x, p.global_position.z) if p else Vector2(lm.liberty_bridge.x, lm.liberty_bridge.z)
+		world.set_detail_bubble(center, detail_radius_m)
+
 func _process(_dt: float):
+	var _pt := Time.get_ticks_usec()
+	_process_body(_dt)
+	PerfTelemetry.add(&"main", Time.get_ticks_usec() - _pt)
+
+func _process_body(_dt: float):
+	if env and env.quality != _physics_tier:
+		_apply_physics_tier(env.quality)
 	_station_lena()
+	_update_detail_budget(_dt)
 	if check and not dedicated and me() and multiplayer.get_peers().size() + 1 == 2 and "bucks" in save and msg != "":
 		print("CLIENT peers=2 own_player_spawned=true bucks=%d" % save.bucks)
 		multiplayer.multiplayer_peer.close()
@@ -1162,7 +1346,7 @@ func _process(_dt: float):
 	if _save_t > 30.0 and p:
 		_save_t = 0.0
 		save_time()
-	if Input.is_action_just_pressed("pause"):
+	if Input.is_action_just_pressed("pause") and _pause_escape_frame != Engine.get_process_frames():
 		menus.toggle_pause()
 	var ix := get_node_or_null("/root/Interact")
 	var photo: bool = ix != null and ix.get("explore") != null and ix.explore.photo != null and ix.explore.photo.active

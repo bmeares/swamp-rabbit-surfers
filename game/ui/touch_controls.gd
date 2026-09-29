@@ -19,9 +19,23 @@ const STICK_R := 64.0        # joystick travel radius (design px, 1280x720 canva
 const KNOB_R := 27.0
 const DEAD := 0.14           # stick dead zone (fraction of STICK_R)
 const LOOK_GAIN := 1.0
+const SETTINGS := "user://settings.json"
+const LOOK_DEFAULT := 0.5
 
 static var look := Vector2.ZERO   # accumulated look drag, design px; the camera consumes it
 static var present := false       # touch controls are up (the camera ignores emulated mouse drags then)
+
+static func look_sensitivity() -> float:
+	var data = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else {}
+	return clampf(float(data.get("touch_look_sensitivity", LOOK_DEFAULT)), 0.25, 2.0) if data is Dictionary else LOOK_DEFAULT
+
+static func set_look_sensitivity(value: float) -> void:
+	var data = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else {}
+	if not data is Dictionary:
+		data = {}
+	data.touch_look_sensitivity = clampf(value, 0.25, 2.0)
+	var file := FileAccess.open(SETTINGS, FileAccess.WRITE)
+	if file: file.store_string(JSON.stringify(data))
 
 static func take_look() -> Vector2:
 	var l := look
@@ -30,7 +44,7 @@ static func take_look() -> Vector2:
 
 # Wanted on this device: a touch screen, the mobile export, or forced (--touch, render stills).
 static func wanted() -> bool:
-	return DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
+	return OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
 
 var stick_touch := -1
 var stick_home := Vector2.ZERO    # resting centre (bottom left of the safe area)
@@ -43,11 +57,13 @@ var insets := [0.0, 0.0, 0.0, 0.0]  # safe-area left, top, right, bottom (design
 
 func _init():
 	name = "TouchControls"
+	if not InputMap.has_action("jet_down"):
+		InputMap.add_action("jet_down")
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for b in [["use", "use", "tap", 44.0], ["jump", "jump", "jump", 36.0], ["sprint", "sprint", "sprint", 36.0],
 			["mode", "cycle_mode", "wheels", 29.0], ["map", "map", "map", 25.0], ["photo", "photo", "photo", 25.0], ["pause", "pause", "pause", 25.0],
-			["bell", "bell", "bell", 29.0]]:  # world-content round: the bell, shown only on wheels (main.ring_bell_action)
+			["bell", "bell", "bell", 29.0], ["descend", "jet_down", "down", 36.0]]:  # descent is separate from look and horizontal movement
 		buttons.append({"name": b[0], "action": b[1], "icon": b[2], "r": b[3], "c": Vector2.ZERO, "touch": -1, "t": 0.0})
 
 func _ready():
@@ -82,6 +98,7 @@ func _layout():
 	button("sprint").c = use + Vector2(-82.0, -84.0)
 	button("mode").c = use + Vector2(4.0, -106.0)
 	button("bell").c = use + Vector2(-178.0, -34.0)
+	button("descend").c = use + Vector2(-178.0, 48.0)
 	# top-right chips: map, photo, pause (pause in the corner)
 	button("pause").c = Vector2(r - 26.0, t + 26.0)
 	button("photo").c = Vector2(r - 26.0 - 62.0, t + 26.0)
@@ -91,6 +108,10 @@ func _layout():
 # The bell button is up only while the local rider is on wheels (bike, ebike, trishaw, skates).
 const WHEELS := ["bike", "ebike", "trishaw", "skates"]
 func _shown(b: Dictionary) -> bool:
+	if b.name == "descend":
+		var main := get_node_or_null("/root/Main")
+		var rider: Node = main.me() if main and main.has_method("me") else null
+		return rider != null and rider.get("mode") == "jetpack"
 	if b.name != "bell":
 		return true
 	var m := get_node_or_null("/root/Main")
@@ -110,6 +131,8 @@ func _unhandled_input(e: InputEvent):
 		if e.pressed:
 			var b := _hit(e.position)
 			if not b.is_empty():
+				if b.touch >= 0:
+					return
 				b.touch = e.index
 				b.t = 0.0
 				Input.action_press(b.action)
@@ -144,7 +167,10 @@ func _unhandled_input(e: InputEvent):
 		if e.index == stick_touch:
 			_stick(e.position)
 		elif e.index == look_touch:
-			look += (e.position - look_last) * LOOK_GAIN
+			var viewport_size := get_viewport_rect().size
+			if viewport_size.x > 0.0 and viewport_size.y > 0.0:
+				look += Vector2((e.position.x - look_last.x) / viewport_size.x * 1280.0,
+					(e.position.y - look_last.y) / viewport_size.y * 720.0) * LOOK_GAIN
 			look_last = e.position
 		else:
 			return
@@ -241,6 +267,8 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 		"jump":  # an up chevron over a ground line
 			ci.draw_polyline(PackedVector2Array([c + Vector2(-s * 0.7, s * 0.15), c + Vector2(0, -s * 0.6), c + Vector2(s * 0.7, s * 0.15)]), col, w * 1.4, true)
 			ci.draw_line(c + Vector2(-s * 0.75, s * 0.7), c + Vector2(s * 0.75, s * 0.7), col, w, true)
+		"down":
+			ci.draw_polyline(PackedVector2Array([c + Vector2(-s * 0.7, -s * 0.15), c + Vector2(0, s * 0.6), c + Vector2(s * 0.7, -s * 0.15)]), col, w * 1.4, true)
 		"sprint":  # double forward chevrons (up)
 			for k in 2:
 				var o := Vector2(0, s * (0.35 - k * 0.6))

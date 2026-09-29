@@ -70,6 +70,11 @@ func _bind() -> bool:
 	return p != null
 
 func _physics_process(dt):
+	var _pt := Time.get_ticks_usec()
+	_physics_process_body(dt)
+	PerfTelemetry.add(&"interact_phys", Time.get_ticks_usec() - _pt)
+
+func _physics_process_body(dt):
 	if not enabled or not _bind():
 		hud.text = ""
 		return
@@ -81,6 +86,11 @@ func _physics_process(dt):
 	touch.tick(dt)
 
 func _process(_dt):
+	var _pt := Time.get_ticks_usec()
+	_process_body(_dt)
+	PerfTelemetry.add(&"interact", Time.get_ticks_usec() - _pt)
+
+func _process_body(_dt):
 	if enabled and glide and glide.active and main:  # fast travel is blocked while gliding
 		if main.map and main.map.visible:
 			main.map.visible = false
@@ -116,7 +126,7 @@ func ground_y(at: Vector2, from_y: float) -> float:
 	var g: float = world.surface_y(at) if world.has_method("surface_y") else world.terrain.height(at.x, at.y)  # the falls glb's own ground in its footprint
 	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, from_y, at.y), Vector3(at.x, from_y - 200.0, at.y))
 	q.exclude = [p.get_rid()]
-	var hit := p.get_world_3d().direct_space_state.intersect_ray(q)
+	var hit: Dictionary = preload("res://world/ground_ray.gd").intersect(p.get_world_3d().direct_space_state, q)
 	return maxf(g, hit.position.y) if hit else g
 
 func play(ev: String, at: Vector3) -> bool:  # false when the Audio autoload has no stream by that name

@@ -6,12 +6,12 @@ extends CharacterBody3D
 # anims [walk|pedal (throttle held), run|coast, idle]
 # trishaw accel 1.8: release braking is 2x accel = 3.6 m/s^2, under the ride's 4 m/s^2 "hard event" line
 const MODES = {
-	"walk":    {"speed": 5.0,  "accel": 14.0, "turn": 200.0, "offset": Vector3.ZERO,             "anims": ["walk", "run", "idle"]},
-	"bike":    {"speed": 9.0,  "accel": 4.0,  "turn": 110.0, "offset": Vector3.ZERO,             "anims": ["pedal", "coast", "idle"]},
-	"ebike":   {"speed": 13.0, "accel": 6.0,  "turn": 100.0, "offset": Vector3.ZERO,             "anims": ["pedal", "coast", "idle"]},
+	"walk":    {"speed": 8.0,  "accel": 20.0, "turn": 200.0, "offset": Vector3.ZERO,             "anims": ["walk", "run", "idle"]},
+	"bike":    {"speed": 14.0, "accel": 22.0, "turn": 110.0, "offset": Vector3.ZERO,             "anims": ["pedal", "coast", "idle"]},
+	"ebike":   {"speed": 18.0, "accel": 24.0, "turn": 100.0, "offset": Vector3.ZERO,             "anims": ["pedal", "coast", "idle"]},
 	"skates":  {"speed": 7.0,  "accel": 5.0,  "turn": 150.0, "offset": Vector3(0, 0.08, 0),      "anims": ["skate", "skate", "idle"]},
 	"trishaw": {"speed": 6.0,  "accel": 1.8,  "turn": 70.0,  "offset": Vector3(0, 0, 0.22),      "anims": ["pedal", "coast", "idle"]},
-	"jetpack": {"speed": 7.0,  "accel": 10.0, "turn": 180.0, "offset": Vector3.ZERO,             "anims": ["walk", "run", "idle"]},
+	"jetpack": {"speed": 21.0, "accel": 36.0, "turn": 180.0, "offset": Vector3.ZERO,             "anims": ["walk", "run", "idle"]},
 	"plane":   {"speed": 70.0, "accel": 6.0,  "turn": 0.0,   "offset": Vector3.ZERO,             "anims": ["sit", "sit", "sit"]},
 }
 const SPRINT = 1.8          # x walk speed while stamina lasts
@@ -23,7 +23,7 @@ func free_play_boost() -> bool:
 const STAMINA_DRAIN = 1.0 / 6.0   # per s sprinting (6 s from full)
 const STAMINA_REGEN = 0.25
 const JUMP_H = 1.2          # m on foot; wheels get a bunny hop
-const HOP_H = 0.35
+const HOP_H = 0.5           # world-content round: ollie / bunny hop clears a ~0.4 m sidewalk edge
 const JET_ACCEL = 15.0      # m/s^2 up while thrusting (gravity 9.8), plus forward push
 const JET_FWD = 6.0
 const JET_BURN = 0.2        # fuel per s (5 s from full), refuel 0.5 / s on the ground
@@ -32,6 +32,11 @@ const JET_REFUEL = 0.5
 # gravity at LIFT_V (no stall: slow = sink, never spin). Touchdown faster than LAND_VY down = crash.
 const LIFT_V = 30.0
 const LAND_VY = 3.0
+const CURB_STEP := 0.24 # streets/sidewalks in compact Greenville are 0.12-0.18 m above the road
+const STEP_FOOT := 0.35     # on foot / jetpack skimming the ground: legs step over low edges
+const STEP_WHEEL := 0.25    # skates, board, scooter, bikes, trishaw
+const STEP_COYOTE := 0.12   # s after leaving the floor that a blocked move may still step up (small bumps)
+const OBSTACLE_TOP := 2.2   # m above ground: feet higher than this clear cars/pedicabs (~1.6 m); the trolley (~3.2 m) is still pushed at lower heights
 const PITCH_RATE = 40.0     # deg/s
 const ROLL_RATE = 80.0
 const YAW_RATE = 25.0
@@ -491,10 +496,47 @@ static func plane_visual() -> Node3D:
 	return root
 
 var parked := false  # hammock, bus, photo mode: no driving, animation keeps running
+var _blocked_move_s := 0.0
+var _falls_hole_terrain_rid: RID
+
+# Terrain3D's HeightMapShape3D encodes Falls control holes as NaN heights.
+# GodotPhysics normalizes those nonfinite faces during move_and_slide(), even
+# while a named Falls walk/core collider is supporting the rider. Exclude only
+# that terrain body while the rider's capsule is over a hole; the authored
+# colliders remain in the mask. Restore the terrain body on ordinary ground.
+func _falls_hole_collision_exception() -> void:
+	if _terrain == null:
+		var main := get_node_or_null("/root/Main")
+		if main:
+			var world := main.get_node_or_null("World")
+			_terrain = world.get("terrain") if world else null
+	if _terrain == null or _terrain.t3d == null:
+		return
+	var collision = _terrain.t3d.get_collision()
+	if collision == null:
+		return
+	var rid: RID = collision.get_rid()
+	var p := global_position
+	var over_hole: bool = _terrain.t3d.data.get_control_hole(p)
+	if over_hole and rid.is_valid():
+		if _falls_hole_terrain_rid != rid:
+			if _falls_hole_terrain_rid.is_valid():
+				PhysicsServer3D.body_remove_collision_exception(get_rid(),_falls_hole_terrain_rid)
+			PhysicsServer3D.body_add_collision_exception(get_rid(),rid)
+			_falls_hole_terrain_rid = rid
+	elif _falls_hole_terrain_rid.is_valid():
+		PhysicsServer3D.body_remove_collision_exception(get_rid(),_falls_hole_terrain_rid)
+		_falls_hole_terrain_rid = RID()
 
 func _physics_process(dt):
+	var _pt := Time.get_ticks_usec()
+	_physics_process_body(dt)
+	PerfTelemetry.add(&"player_phys", Time.get_ticks_usec() - _pt)
+
+func _physics_process_body(dt):
 	if is_multiplayer_authority():
 		if parked:
+			_blocked_move_s = 0.0
 			_mode_input(dt)  # closes a held picker when a seat, bus or glide takes control
 		else:
 			_drive(dt)
@@ -586,7 +628,7 @@ func _drive(dt):
 	var top: float = m.speed * ((SPRINT if mode == "walk" else SPRINT_WHEELS) if sprinting else 1.0) * speed_mult
 	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3)
 	speed = move_toward(speed, target, m.accel * dt * (2.0 if absf(target) < absf(speed) else 1.0))
-	rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.24 if mode == "jetpack" else clampf(absf(speed) / 2.0, 0.0, 1.0)))
+	rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.7 if mode == "jetpack" else clampf(absf(speed) / 2.0, 0.0, 1.0)))
 	var vy: float = velocity.y - GRAVITY * dt
 	var floor := is_on_floor()
 	if floor and Input.is_action_just_pressed("jump"):
@@ -595,24 +637,98 @@ func _drive(dt):
 	if mode == "jetpack":
 		jet_strafe = lerpf(jet_strafe, -steer * m.speed, 1.0 - exp(-5.0 * dt))
 		var thrusting: bool = Input.is_action_pressed("jump") and (fuel > 0.0 or free_play) and not (floor and Input.is_action_just_pressed("jump"))
-		_jet_push = move_toward(_jet_push, JET_FWD if thrusting else 0.0, m.accel * dt)
+		# Space controls lift. Forward flight requires the rider to lean into the jetpack with W;
+		# keeping these axes separate makes a vertical takeoff possible with Space alone.
+		var forward_thrusting: bool = thrusting and throttle > 0.1
+		_jet_push = move_toward(_jet_push, JET_FWD if forward_thrusting else 0.0, m.accel * dt)
 		if thrusting:
 			vy += JET_ACCEL * dt
 			if not free_play:
 				fuel = maxf(0.0, fuel - JET_BURN * dt)
 		elif floor:
 			fuel = minf(1.0, fuel + JET_REFUEL * dt)
+		if InputMap.has_action("jet_down") and Input.is_action_pressed("jet_down"):
+			vy -= JET_ACCEL * dt
 		push = transform.basis.x * jet_strafe - transform.basis.z * _jet_push
 	else:
 		jet_strafe = 0.0
 		_jet_push = 0.0
+	var move_from: Vector3 = global_position
 	velocity = -transform.basis.z * speed + push + Vector3.UP * vy
-	move_and_slide()
+	_falls_hole_collision_exception()
+	_move_with_curb_step(dt, floor)
 	if is_on_floor() and velocity.y < 0:
 		velocity.y = 0
 	_push_out()
+	# Recover only a rider who keeps asking to move but makes almost no ground
+	# progress. Standing still, waiting at a stop, or pausing never arms it.
+	var moved_mps: float = Vector2(global_position.x - move_from.x, global_position.z - move_from.z).length() / maxf(dt, 0.001)
+	if mode != "jetpack" and absf(throttle) > 0.35 and absf(speed) > 0.5 and is_on_floor() and moved_mps < maxf(0.15, absf(speed) * 0.08):
+		_blocked_move_s += dt
+	else:
+		_blocked_move_s = 0.0
+	if _blocked_move_s >= 2.0:
+		_blocked_move_s = 0.0
+		var main := get_node_or_null("/root/Main")
+		if main and main.has_method("recover_stuck"):
+			main.recover_stuck()
 	_ride_height(dt)
 	_follow_cam(dt)
+
+# CharacterBody3D treats a vertical curb face as a wall. World-content round (Bennett: "only bikes pop curbs"): every ground
+# mode steps over the compact world's 12-18 cm sidewalk lips (feet 0.35 m, wheels 0.25 m): retry blocked horizontal travel
+# from a raised pose, then settle onto the top. A short coyote window keeps it working across a one-frame floor loss, and
+# the jetpack skimming the ground slides up edges too. _step_smooth eases the visual so the body's snap is not a pop.
+func _step_height() -> float:
+	return STEP_FOOT if mode in ["walk", "jetpack"] else STEP_WHEEL
+
+func _world_node() -> Node:
+	return get_parent().get_parent().get_node_or_null("World") if get_parent() and get_parent().get_parent() else null
+
+func _height_above_ground() -> float:
+	var w := _world_node()
+	if w and w.has_method("surface_y"):
+		return global_position.y - w.surface_y(Vector2(global_position.x, global_position.z))
+	return 0.0
+
+var _floor_grace := 0.0
+var _step_smooth := 0.0
+func _move_with_curb_step(dt: float, was_on_floor: bool) -> void:
+	var start := global_transform
+	var horizontal := Vector3(velocity.x, 0.0, velocity.z) * dt
+	var rising: bool = velocity.y > 1.5
+	_floor_grace = STEP_COYOTE if was_on_floor else maxf(0.0, _floor_grace - dt)
+	var grounded: bool = _floor_grace > 0.0
+	if mode == "jetpack" and not grounded and not rising:
+		grounded = _height_above_ground() < 0.5  # skimming just over the pavement
+	move_and_slide()
+	if not grounded or rising or get_slide_collision_count() == 0:
+		return
+	if horizontal.length_squared() < 0.0001:
+		return
+	var wall_hit := false
+	for i in get_slide_collision_count():
+		var normal: Vector3 = get_slide_collision(i).get_normal()
+		if normal.dot(horizontal.normalized()) < -0.15 and normal.y < 0.9:
+			wall_hit = true
+			break
+	if not wall_hit:
+		return
+	var h := _step_height()
+	var after := global_transform
+	global_transform = start
+	var raised := start
+	raised.origin += Vector3.UP * h
+	# The capsule's initial sweep would hit the curb side before it clears the top; probe the
+	# horizontal path from the raised pose instead. Taller walls still block this probe.
+	if test_move(raised, horizontal):
+		global_transform = after  # too tall: keep the normal slide result
+		return
+	global_transform = raised
+	move_and_collide(horizontal)
+	move_and_collide(Vector3.DOWN * (h + 0.05))
+	velocity.y = 0.0
+	_step_smooth = clampf(_step_smooth - (global_position.y - start.origin.y), -h, 0.0)
 
 # World-content round ("bike wheels sink into the ground"): the trail / street / walk ribbons are drawn 12-20 cm over the
 # terrain collider the body stands on; on the ground the visual (rider, vehicle, wheels) rides on the ribbon's top
@@ -624,6 +740,10 @@ func _drive(dt):
 func _push_out():
 	var cr := get_node_or_null("/root/Crowd")
 	if cr == null or not cr.has_method("push_out") or mode == "plane":
+		return
+	# Crowd.push_out ignores height: flying / hopping over a car would hit an invisible wall behind it. Feet above the
+	# obstacle tops skip the push (conservative single threshold; a low pass over the 3.2 m trolley can still be pushed).
+	if _height_above_ground() > OBSTACLE_TOP:
 		return
 	var r: float = 0.35 if mode in ["walk", "jetpack"] else (0.8 if mode == "trishaw" else 0.5)
 	var c: Vector2 = cr.push_out(Vector2(global_position.x, global_position.z), r, global_position.y)
@@ -641,13 +761,14 @@ func _ride_height(dt: float):
 	if visual == null:
 		return
 	var want := 0.0
-	var w: Node = get_parent().get_parent().get_node_or_null("World") if get_parent() and get_parent().get_parent() else null
+	var w: Node = _world_node()
 	if w and w.has_method("lift_at") and is_on_floor() and mode != "plane":
 		var xz := Vector2(global_position.x, global_position.z)
 		if absf(global_position.y - w.surface_y(xz)) < 0.12:
 			want = w.lift_at(xz)
 	ground_lift = move_toward(ground_lift, want, dt * 1.5)
-	visual.position.y = ground_lift
+	_step_smooth = move_toward(_step_smooth, 0.0, dt * 1.5)
+	visual.position.y = ground_lift + _step_smooth
 
 func _unhandled_input(e: InputEvent):
 	if not is_multiplayer_authority():
@@ -659,7 +780,7 @@ func _unhandled_input(e: InputEvent):
 # `off` (legacy callers: glide, swim) only sets the orbit distance; the rig is the same everywhere.
 func _follow_cam(dt: float, off := Vector3.ZERO):
 	var dist: float = CAM_DIST.get(mode, 4.5) if off == Vector3.ZERO else clampf(off.length() * 0.75, 3.5, 12.0)
-	var look := TOUCH.take_look() * Vector2(0.0055, 0.0045) + _mouse_look * Vector2(0.005, 0.004)
+	var look := TOUCH.take_look() * Vector2(0.0055, 0.0045) * TOUCH.look_sensitivity() + _mouse_look * Vector2(0.005, 0.004)
 	_mouse_look = Vector2.ZERO
 	if mode != "plane":  # the plane's pitch uses the right stick
 		look += Vector2(Input.get_axis("look_left", "look_right") * 2.4, Input.get_axis("look_up", "look_down") * 1.6) * dt
@@ -764,7 +885,8 @@ func _animate(dt):
 	_update_cycle_lights()
 	if visual:
 		var bank := -clampf(jet_strafe / 7.0, -1.0, 1.0) * 0.22 if mode == "jetpack" else 0.0
-		var pitch := -clampf(_jet_push / JET_FWD, 0.0, 1.0) * 0.25 if mode == "jetpack" else 0.0
+		# visual's -Z is forward; negative local X pitches the rider's head/chest into flight.
+		var pitch := -clampf(_jet_push / JET_FWD, 0.0, 1.0) * deg_to_rad(78.0) if mode == "jetpack" else 0.0
 		visual.rotation.z = lerpf(visual.rotation.z, bank, clampf(dt * 5.0, 0.0, 1.0))
 		visual.rotation.x = lerpf(visual.rotation.x, pitch, clampf(dt * 5.0, 0.0, 1.0))
 	var anims: Array = MODES[mode].anims

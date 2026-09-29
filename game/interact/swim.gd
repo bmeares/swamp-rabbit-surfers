@@ -1,6 +1,6 @@
 # Swimming. Water volumes: the Reedy reaches (world.json river centerlines, 14 m ribbon, 2 m deep in the
-# middle shoaling to the banks), the Falls Park lower pool (falls_park.glb water, local |x| < 18,
-# z < 10, surface y -8.44), lakes (world.json water polygons + Furman Lake from lakes.json, 3 m deep,
+# middle shoaling to the banks), the Falls Park lower pool (sampled from the
+# authored water mesh), lakes (world.json water polygons + Furman Lake from lakes.json, 3 m deep,
 # shelving 0.5 m per m from shore). No-swim: the cascade and the reach above the falls ("never above a
 # drop"); swimming at the lip meets a pushback current stronger than a sprint stroke.
 # Deeper than 1.2 m at or below the surface -> swim: buoyant at the surface, stroke 1.6 m/s (Shift 2.4,
@@ -13,10 +13,8 @@ const RIVER_DEPTH := 2.0
 const RIVER_FLOW := 0.3        # m/s, gentle downstream drift
 const LAKE_DEPTH := 3.0
 const POOL_DEPTH := 2.5
-const POOL_SURF := -8.44       # falls_park.glb water, lower pool, local y
-const POOL_HALF_X := 18.0
-const LIP_Z := 10.0            # local z where the cascade starts; above it is a drop
-const PUSH_FROM_Z := 2.0       # pushback current ramps up from here to the lip
+const LIP_Z := 5.0             # local z at the lower end of the cascade; above it is a drop
+const PUSH_FROM_Z := -4.0      # pushback current ramps up from here to the lip
 const PUSH_V := 3.2            # > sprint stroke 2.4
 const SWIM_DEPTH := 1.2
 const STROKE := 1.6
@@ -45,6 +43,7 @@ var _seg_grid := {}            # Vector2i -> Array[int]
 var _lakes := []               # [PackedVector2Array, Rect2, surface]
 var _falls := Transform3D()
 var _has_falls := false
+var _pool_profile: Array[Vector4] = []  # each water slice: local z, y, left x, right x
 var _dive_t := 0.0
 var _clip_t := 0.0
 var _ledge := Vector3.ZERO
@@ -54,6 +53,7 @@ func bind():
 	_segs.clear(); _seg_grid.clear(); _lakes.clear()
 	_has_falls = w.falls != null or w.landmarks.has("falls_park")
 	_falls = w.falls if w.falls != null else (w.landmarks.falls_park.transform if w.landmarks.has("falls_park") else Transform3D())
+	_load_pool_profile()
 	for line in ix.main.wj.river:
 		for i in line.size() - 1:
 			var a := Vector2(line[i][0], line[i][1])
@@ -108,18 +108,63 @@ func _drop(at: Vector2) -> bool:
 	var l := _local(at)
 	return _has_falls and absf(l.x) < 60.0 and l.z > LIP_Z and l.z < 160.0
 
+func _load_pool_profile() -> void:
+	_pool_profile.clear()
+	if not _has_falls:
+		return
+	var scene: PackedScene = load("res://assets/v3/falls_core.glb")
+	if scene == null:
+		return
+	var model: Node3D = scene.instantiate()
+	var water: MeshInstance3D = model.find_child("water", true, false)
+	if water == null or water.mesh == null:
+		model.free()
+		return
+	var rows := {}
+	for vertex: Vector3 in water.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		var p: Vector3 = water.transform * vertex  # water is a direct child of the imported core root
+		var key := roundi(p.z * 4.0)  # 0.25 m along the authored strip
+		if not rows.has(key):
+			rows[key] = Vector4(p.z, p.y, p.x, p.x)
+		else:
+			var row: Vector4 = rows[key]
+			row.z = minf(row.z, p.x)
+			row.w = maxf(row.w, p.x)
+			rows[key] = row
+	_pool_profile.assign(rows.values())
+	_pool_profile.sort_custom(func(a: Vector4, b: Vector4): return a.x < b.x)
+	model.free()
+
+func _pool_slice(local: Vector3) -> Vector4:
+	if _pool_profile.size() < 2 or local.z < _pool_profile[0].x or local.z > _pool_profile[-1].x:
+		return Vector4(INF, INF, INF, -INF)
+	var lo := 0
+	var hi := _pool_profile.size() - 1
+	while hi - lo > 1:
+		var mid := (lo + hi) / 2
+		if _pool_profile[mid].x <= local.z:
+			lo = mid
+		else:
+			hi = mid
+	var a: Vector4 = _pool_profile[lo]
+	var b: Vector4 = _pool_profile[hi]
+	var row := a.lerp(b, (local.z - a.x) / maxf(b.x - a.x, 0.00001))
+	return row if local.x >= row.z and local.x <= row.w else Vector4(INF, INF, INF, -INF)
+
 # {depth, surface, current (Vector2 m/s), kind: none|river|lake|pool|drop}
 func water_at(at: Vector2) -> Dictionary:
 	var none := {"depth": 0.0, "surface": -INF, "current": Vector2.ZERO, "kind": "none"}
 	if _has_falls:
 		var l := _local(at)
-		if absf(l.x) < POOL_HALF_X and l.z > -40.0 and l.z < 40.0:
+		var pool := _pool_slice(l)
+		if is_finite(pool.y):
 			if l.z >= LIP_Z:
 				none.kind = "drop"
 				return none
 			var down := _falls.basis * Vector3.FORWARD  # -Z local = downstream
 			var push := clampf((l.z - PUSH_FROM_Z) / (LIP_Z - PUSH_FROM_Z), 0.0, 1.0) * PUSH_V
-			return {"depth": POOL_DEPTH * clampf((POOL_HALF_X - absf(l.x)) / 3.0, 0.0, 1.0), "surface": (_falls * Vector3(0, POOL_SURF, 0)).y,
+			var shore := minf(l.x - pool.z, pool.w - l.x)
+			return {"depth": POOL_DEPTH * clampf(shore / 3.0, 0.0, 1.0), "surface": (_falls * Vector3(0, pool.y, 0)).y,
 				"current": Vector2(down.x, down.z).normalized() * push, "kind": "pool"}
 		if _drop(at):
 			none.kind = "drop"

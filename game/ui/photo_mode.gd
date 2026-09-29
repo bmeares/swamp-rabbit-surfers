@@ -75,6 +75,8 @@ var _was_map := false
 var _saving := false
 var _t_usec := 0
 var _drag := false
+var _touch_drag := -1
+var _touch_last := Vector2.ZERO
 
 func _ready():
 	layer.layer = 50
@@ -164,6 +166,7 @@ func exit(instant := false):
 	if not active:
 		return
 	active = false
+	_touch_drag = -1
 	var p: Node3D = ex.rider()
 	if instant:
 		if _tw: _tw.kill()
@@ -247,7 +250,18 @@ func _process(_dt):
 func _unhandled_input(e: InputEvent):
 	if not active:
 		return
-	if e is InputEventMouseButton:
+	if e is InputEventScreenTouch:
+		if e.pressed and _touch_drag < 0:
+			_touch_drag = e.index
+			_touch_last = e.position
+		elif not e.pressed and e.index == _touch_drag:
+			_touch_drag = -1
+	elif e is InputEventScreenDrag and e.index == _touch_drag:
+		var delta: Vector2 = e.position - _touch_last
+		_touch_last = e.position
+		yaw -= delta.x * 0.005
+		pitch = clampf(pitch + delta.y * 0.004, -0.15, 1.2)
+	elif e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
 			focal = clampf(focal + 2.5, MM_MIN, MM_MAX)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
@@ -403,6 +417,28 @@ func _make_chrome() -> Control:
 	keys.offset_top = -44
 	keys.offset_bottom = -22
 	c.add_child(keys)
+	if OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args():
+		var actions := HBoxContainer.new()
+		actions.name = "TouchActions"
+		actions.anchor_left = 1.0
+		actions.anchor_right = 1.0
+		actions.offset_left = -330.0
+		actions.offset_right = -24.0
+		actions.offset_top = 24.0
+		actions.offset_bottom = 78.0
+		actions.mouse_filter = Control.MOUSE_FILTER_STOP
+		actions.add_theme_constant_override("separation", 8)
+		for spec in [["Grade", "GRADE"], ["Save", "SAVE"], ["Leave", "DONE"]]:
+			var button := Button.new()
+			button.name = spec[0]
+			button.text = spec[1]
+			button.custom_minimum_size = Vector2(92, 54)
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			actions.add_child(button)
+		actions.get_node("Grade").pressed.connect(func(): grade = (grade + 1) % GRADES.size())
+		actions.get_node("Save").pressed.connect(func(): save_postcard())
+		actions.get_node("Leave").pressed.connect(func(): exit())
+		c.add_child(actions)
 	return c
 
 func _refresh_chrome():
@@ -410,7 +446,8 @@ func _refresh_chrome():
 	chrome.get_node("Box/Place").text = ex.place_name(p.global_position) if p else ""
 	chrome.get_node("Box/Meta").text = "%d MM  ·  %s  ·  %s FRAME" % [int(round(focal)), GRADES[grade].to_upper(), str(frame().name).to_upper()]
 	var pad := not Input.get_connected_joypads().is_empty()
-	chrome.get_node("Keys").text = ("LEFT STICK ORBIT · TILT     L3 + STICK DOLLY     LB RB ZOOM     D-PAD GRADE · FRAME     Y GRID     RT POSTCARD     R3 LEAVE" if pad
+	chrome.get_node("Keys").text = ("DRAG TO ORBIT · TILT     TAP DONE TO EXPLORE" if OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args() else
+		"LEFT STICK ORBIT · TILT     L3 + STICK DOLLY     LB RB ZOOM     D-PAD GRADE · FRAME     Y GRID     RT POSTCARD     R3 LEAVE" if pad
 		else "A D ORBIT     W S TILT     SHIFT DOLLY     Z X ZOOM     V GRADE     N FRAME     H GRID     ENTER POSTCARD     P LEAVE")
 
 # --- the postcard: frame border, inner rule, caption strip, postmark ---------------------------------------

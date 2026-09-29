@@ -207,6 +207,8 @@ night={
 
 [autoload]
 
+PerfTelemetry="*res://debug/perf_telemetry.gd"
+Bench="*res://debug/bench.gd"
 Audio="*res://audio/audio.gd"
 Interact="*res://interact/interact.gd"
 Crowd="*res://crowd/crowd.gd"

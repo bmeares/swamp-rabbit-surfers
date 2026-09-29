@@ -4,6 +4,9 @@
 # otherwise chunked MeshInstance3D + HeightMapShape3D. height() is the one sampler everything uses.
 extends Node3D
 
+const Foundation = preload("res://world/foundations.gd")
+const NorthVista = preload("res://world/north_vista.gd")
+
 const HM = "res://data/heightmap_4m"
 const CHUNK = 128  # fallback chunk, pixels (512 m)
 const CTL = "res://data/control_4m.bin"  # tools/osm control_map(): uint32 Terrain3D control bits per pixel
@@ -43,15 +46,33 @@ var radius := 3000.0
 const REGION_HYST := 512.0
 const FAR_STEP := 16  # px (64 m)
 const FAR_END := 4500.0  # past the cameras' far planes (player 3 km, title vista 4 km)
+const VISTA_REGION_RING := 1  # Terrain3D locations must stay in [-16, 15]; TR needs the north -16 row
 var _reg_m := 1024.0
 var _corner := Vector2.ZERO   # world XZ of Terrain3D pixel (0, 0) (a region corner at or before `origin`)
 var _pad := Vector2i.ZERO     # heightmap pixel (0, 0) in that padded grid
 var _ctl := {}                # Vector2i region -> zlib bytes of its RF control map
+var _north_ctl := {}          # the few north-edge control regions with a soft forest tint
 var _far := {}                # Vector2i region -> far-field MeshInstance3D
+var _far_build_q: Array[Vector2i] = []  # unloaded regions that need a far mesh; one mesh is committed per physics frame
+var _far_build_i := 0         # head index avoids Array.pop_front() shifting the pending queue
+var _far_build_pending := {}   # region -> queued (stale queue entries are harmless and skipped)
 var _holes := []              # [Transform3D, Vector2 half]: re-cut when a region streams in
 var _active_regions := {}     # regions added by this streamer; has_regionp may still see removed data
 var _stream_at := Vector2.INF
 var focus0 := Vector2.ZERO    # first streaming point (world_builder sets its stream focus)
+# Bounded foundation prototype: one mesh/collider per streamed 1024 m region,
+# not one Terrain3D hole or StaticBody per lot. Spatial cells make height()
+# agree with the topmost patch triangle without scanning every city lot.
+const FOUNDATION_CELL_M := 8.0
+const FOUNDATION_PROTOTYPE_LIMIT := 128
+var _foundation_specs := {}   # region -> compact footprint/pad/apron dictionaries, never triangles
+var _foundation_specs_cells := {}  # 8 m cell -> spec IDs (future protected-area/placement lookup)
+var _foundation_apron_rejections := {}  # spec ID -> geometric reason; vertical wall fallback
+var _foundation_faces := {}   # active region -> world-space triangles (top, apron, skirt)
+var _foundation_cells := {}   # active 8 m cell -> region -> surface triangles
+var _foundation_region_cells := {}  # active region -> 8 m keys for fast eviction
+var _foundation_nodes := {}   # active region -> Node3D containing one mesh and body
+var _foundation_material: StandardMaterial3D
 
 # ---- aerial colour (docs/CHECKPOINT-aerial.md) -------------------------------------------------------------------
 # res://data/aerial_8m + aerial_2m_core (tools/bwg/export_aerial.py): SC RFA orthoimagery, graded for the art direction.
@@ -203,6 +224,10 @@ static func aerial_color_map(ax: Dictionary, loc: Vector2i, ctl: PackedByteArray
 	var srgb := _srgb_lut
 	var has_ctl := ctl.size() >= rs * rs * 4
 	for j in n:
+		var north_share := clampf((float(ax.north_edge) - (o.y + float(j * step) * vpx)) / 180.0, 0.0, 1.0)
+		var wz := o.y + float(j * step) * vpx
+		var south_z := smoothstep(3600.0, 3800.0, wz) * (1.0 - smoothstep(4250.0, 4450.0, wz))
+		var cue_z := smoothstep(-11900.0, -11600.0, wz) * (1.0 - smoothstep(-11200.0, -10900.0, wz))
 		for i in n:
 			var p := (j * n + i) * 4
 			var bits := ctl.decode_u32((j * step * rs + i * step) * 4) if has_ctl else 0
@@ -213,6 +238,22 @@ static func aerial_color_map(ax: Dictionary, loc: Vector2i, ctl: PackedByteArray
 			out[p] = srgb[mini(int((1.0 + (lin[a[p]] * lerpf(ref[b0], ref[b1], bl) - 1.0) * k) * g), 4095)]
 			out[p + 1] = srgb[mini(int((1.0 + (lin[a[p + 1]] * lerpf(ref[b0 + 1], ref[b1 + 1], bl) - 1.0) * k) * g), 4095)]
 			out[p + 2] = srgb[mini(int((1.0 + (lin[a[p + 2]] * lerpf(ref[b0 + 2], ref[b1 + 2], bl) - 1.0) * k) * g), 4095)]
+			if north_share > 0.0:
+				out[p] = int(out[p] * lerpf(1.0, 0.55, north_share))
+				out[p + 1] = int(out[p + 1] * lerpf(1.0, 0.78, north_share))
+				out[p + 2] = int(out[p + 2] * lerpf(1.0, 0.62, north_share))
+			if south_z > 0.0 or cue_z > 0.0:
+				# Soften coarse sun-burnt aerial patches at the south and Furman
+				# boundary views. Their neutral map value keeps authored grass.
+				# The neutral map value keeps the authored grass layer while the
+				# broad feather preserves the surrounding aerial variation.
+				var wx := o.x + float(i * step) * vpx
+				var south_x := smoothstep(-1700.0, -1500.0, wx) * (1.0 - smoothstep(-600.0, -400.0, wx))
+				var cue_x := smoothstep(-5400.0, -5100.0, wx) * (1.0 - smoothstep(-4400.0, -4100.0, wx))
+				var soften := maxf(south_x * south_z, cue_x * cue_z) * 0.84
+				out[p] = int(lerpf(float(out[p]), 207.0, soften))
+				out[p + 1] = int(lerpf(float(out[p + 1]), 207.0, soften))
+				out[p + 2] = int(lerpf(float(out[p + 2]), 207.0, soften))
 			out[p + 3] = 128  # roughness neutral
 	var im := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, out)
 	if step == 2:
@@ -235,7 +276,8 @@ func _aerial_start(core: bool):
 	for c in MATS:
 		var l: Color = c[0].srgb_to_linear()
 		ref.append_array([1.0 / l.r, 1.0 / l.g, 1.0 / l.b])
-	_ax = {"aer": null, "core": null, "col": {}, "mx": Mutex.new(), "reg_m": _reg_m, "px": px, "ref": ref, "want_core": core}
+	_ax = {"aer": null, "core": null, "col": {}, "mx": Mutex.new(), "reg_m": _reg_m, "px": px, "ref": ref, "want_core": core,
+		"north_edge": origin.y}
 	_flat = Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
 	var f := Color(1.0 / AERIAL_GAIN, 1.0 / AERIAL_GAIN, 1.0 / AERIAL_GAIN).linear_to_srgb()
 	_flat.fill(Color(f.r, f.g, f.b, 128.0 / 255.0))
@@ -250,7 +292,7 @@ func _aerial_prefetch(loc: Vector2i):
 	if have:
 		return
 	var rs := int(_reg_m / px)
-	_col_task[loc] = WorkerThreadPool.add_task(_col_job(_ax, loc, _ctl_blob(loc), rs), true, "aerial colour map")
+	_col_task[loc] = WorkerThreadPool.add_task(_col_job(_ax, loc, _vista_ctl_blob(loc), rs), true, "aerial colour map")
 
 func _aerial_drop(loc: Vector2i):
 	if _ax.has("mx"):
@@ -324,6 +366,86 @@ func _init():
 	# ponytail: pixel centers are really at top_left + px/2; Terrain3D vertices sit on multiples of px,
 	# so the whole terrain is taken 2 m north-west of true (well under the 4 m contour interpolation noise).
 	origin = Vector2(meta.top_left_x_m, meta.top_left_z_m)
+	_smooth_park42_ridge()
+	_grade_s_main_bridge()
+
+# One longitudinal grade for both the terrain raster and the City road/walk
+# ribbons at the white S Main bridge. The authored deck top is 6.874 m; the
+# approaches join the undisturbed street near these two surveyed bank points.
+const S_MAIN_SOUTH := Vector2(34.0, -125.0)
+const S_MAIN_NORTH := Vector2(-79.0, 27.0)
+const S_MAIN_DECK_S := 86.0
+const S_MAIN_DECK_N := 104.0
+const S_MAIN_DECK_Y := 6.874
+
+static func s_main_bridge_grade(p: Vector2) -> Vector2:
+	# Returns (target height, weight); zero weight leaves the survey untouched.
+	if p.x < -107.0 or p.x > 62.0 or p.y < -153.0 or p.y > 55.0:
+		return Vector2.ZERO
+	var axis := S_MAIN_NORTH - S_MAIN_SOUTH
+	var length := axis.length()
+	var dir := axis / length
+	var rel := p - S_MAIN_SOUTH
+	var along := rel.dot(dir)
+	var across := absf(rel.cross(dir))
+	if along <= 0.0 or along >= length or across >= 28.0:
+		return Vector2.ZERO
+	var target := S_MAIN_DECK_Y
+	if along < S_MAIN_DECK_S:
+		target = lerpf(8.5, S_MAIN_DECK_Y, along / S_MAIN_DECK_S)
+	elif along > S_MAIN_DECK_N:
+		target = lerpf(S_MAIN_DECK_Y, 8.8, (along - S_MAIN_DECK_N) / (length - S_MAIN_DECK_N))
+	var lateral := 1.0 - smoothstep(16.0, 28.0, across)
+	var ends := smoothstep(0.0, 12.0, along) * smoothstep(0.0, 12.0, length - along)
+	return Vector2(target, lateral * ends)
+
+func _grade_s_main_bridge() -> void:
+	# Edit the loaded RH image before Terrain3D creates regions. height() and
+	# the rendered/physical heightmap then read these identical 4 m samples.
+	var lo := Vector2i(((Vector2(-107.0, -153.0) - origin) / px).floor())
+	var hi := Vector2i(((Vector2(62.0, 55.0) - origin) / px).ceil())
+	for j in range(maxi(lo.y, 0), mini(hi.y + 1, img.get_height())):
+		for i in range(maxi(lo.x, 0), mini(hi.x + 1, img.get_width())):
+			var p := origin + Vector2(i, j) * px
+			var grade := s_main_bridge_grade(p)
+			if grade.y <= 0.0:
+				continue
+			var old := img.get_pixel(i, j).r
+			img.set_pixel(i, j, Color(lerpf(old, grade.x, grade.y), 0.0, 0.0))
+
+# The contour interpolation left isolated 4 m spikes beside the SRT bridge west
+# of Unity Park. A bounded 5x5 median plus gentle Gaussian removes the jagged
+# pyramids in the park/road shoulder, feathering into the untouched raster by
+# 90 m. Both Terrain3D regions and height() read this same image. The bridge's
+# two deck anchors lie on smooth ground and move less than 0.05 m in the guard.
+func _smooth_park42_ridge():
+	var center := Vector2(-1380.0, -976.0)
+	var ij := Vector2i(((center - origin) / px).round())
+	var radius_cells := ceili(90.0 / px)
+	var kernel := PackedFloat32Array([0.00481503, 0.02871604, 0.10281858, 0.22102419,
+		0.28525234, 0.22102419, 0.10281858, 0.02871604, 0.00481503])
+	var median := {}
+	for dz in range(-radius_cells - 4, radius_cells + 5):
+		for dx in range(-radius_cells - 4, radius_cells + 5):
+			var samples: Array[float] = []
+			for kz in range(-2, 3):
+				for kx in range(-2, 3):
+					samples.append(img.get_pixel(ij.x + dx + kx, ij.y + dz + kz).r)
+			samples.sort()
+			median[Vector2i(dx, dz)] = samples[12]
+	for dz in range(-radius_cells, radius_cells + 1):
+		for dx in range(-radius_cells, radius_cells + 1):
+			var distance := Vector2(dx, dz).length() * px
+			if distance >= 90.0:
+				continue
+			var smooth := 0.0
+			for kz in range(-4, 5):
+				for kx in range(-4, 5):
+					smooth += float(median[Vector2i(dx + kx, dz + kz)]) * kernel[kx + 4] * kernel[kz + 4]
+			var weight := 1.0 if distance <= 55.0 else 0.5 + 0.5 * cos(PI * (distance - 55.0) / 35.0)
+			var at := ij + Vector2i(dx, dz)
+			var old: float = img.get_pixelv(at).r
+			img.set_pixelv(at, Color(lerpf(old, smooth, weight), 0.0, 0.0))
 
 func _ready():
 	name = "Terrain"
@@ -331,19 +453,74 @@ func _ready():
 		return  # dedicated server: height() only
 	if use_terrain3d:
 		_terrain3d()
+		var vista := NorthVista.new()
+		vista.terrain = self
+		add_child(vista)
 	else:
 		_fallback()
 
-# Bilinear, clamped at the edges.
+# Match Terrain3D's fixed diagonal in each 4 m quad. Bilinear interpolation
+# can sit more than a metre above or below its rendered/physical triangle on
+# contour saddles, leaving draped roads and park checks detached from ground.
 func height(x: float, z: float) -> float:
+	if _foundation_cells.is_empty():
+		return _base_height(x, z)
+	var result := _base_height(x, z)
+	var key := Vector2i(floori(x / FOUNDATION_CELL_M), floori(z / FOUNDATION_CELL_M))
+	for region_faces in _foundation_cells.get(key, {}).values():
+		for tri in region_faces:
+			var a: Vector3 = tri[0]
+			var b: Vector3 = tri[1]
+			var c: Vector3 = tri[2]
+			var a2 := Vector2(a.x, a.z)
+			var b2 := Vector2(b.x, b.z)
+			var c2 := Vector2(c.x, c.z)
+			var area := (b2 - a2).cross(c2 - a2)
+			if absf(area) < 1e-8:
+				continue
+			var wb := (Vector2(x, z) - a2).cross(c2 - a2) / area
+			var wc := (b2 - a2).cross(Vector2(x, z) - a2) / area
+			if wb >= -1e-5 and wc >= -1e-5 and wb + wc <= 1.00001:
+				result = maxf(result, a.y * (1.0 - wb - wc) + b.y * wb + c.y * wc)
+	return result
+
+func _base_height(x: float, z: float) -> float:
+	if z < origin.y:
+		return _north_vista_height(x, z)
+	return _grid_height(x, z)
+
+# The survey ends just south of the focus polygon's north edge. Extend its
+# actual boundary elevation into broad, deterministic foothills; both the
+# streamed Terrain3D height map and height() sample this same function.
+func _north_vista_height(x: float, z: float) -> float:
+	var d := origin.y - z
+	var edge := _grid_height(x, origin.y)
+	var inner := _grid_height(x, origin.y + 16.0)
+	var slope := clampf((edge - inner) / 16.0, -0.035, 0.035)
+	var lead := slope * minf(d, 160.0)
+	var wave := 8.0 + 4.0 * sin(x / 790.0 + 0.4) + 2.5 * sin(x / 360.0 - 0.7)
+	# Beyond the playable TR edge, the Piedmont rises in rolling wooded folds.
+	# Ease this in after the focus boundary so the surveyed street network and
+	# its collider remain untouched; the same function feeds Terrain3D and LOD.
+	var far := maxf(d - 550.0, 0.0)
+	var folds := smoothstep(0.0, 350.0, far) * (17.0 + 10.0 * sin(x / 310.0 + z / 280.0)
+		+ 6.0 * sin(x / 550.0 - z / 180.0))
+	return edge + lead + (1.0 - exp(-d / 450.0)) * wave + folds
+
+func _grid_height(x: float, z: float) -> float:
 	var u := clampf((x - origin.x) / px, 0, img.get_width() - 1.001)
 	var v := clampf((z - origin.y) / px, 0, img.get_height() - 1.001)
 	var i := int(u)
 	var j := int(v)
 	var fu := u - i
 	var fv := v - j
-	return lerpf(lerpf(img.get_pixel(i, j).r, img.get_pixel(i + 1, j).r, fu),
-		lerpf(img.get_pixel(i, j + 1).r, img.get_pixel(i + 1, j + 1).r, fu), fv)
+	var nw := img.get_pixel(i, j).r
+	var ne := img.get_pixel(i + 1, j).r
+	var sw := img.get_pixel(i, j + 1).r
+	var se := img.get_pixel(i + 1, j + 1).r
+	if fu >= fv:
+		return nw * (1.0 - fu) + ne * (fu - fv) + se * fv
+	return nw * (1.0 - fv) + sw * (fv - fu) + se * fu
 
 func normal(x: float, z: float) -> Vector3:
 	return Vector3(height(x - px, z) - height(x + px, z), 2 * px, height(x, z - px) - height(x, z + px)).normalized()
@@ -369,8 +546,11 @@ func _terrain3d():
 	_far_mat.vertex_color_use_as_albedo = true
 	_far_mat.roughness = 1.0
 	_locs.clear()
-	for j in n.y:
-		for i in n.x:
+	# The focus polygon reaches 495 m north of the surveyed grid at Travelers
+	# Rest and nearly touches its south/east edges. Continue the edge heights
+	# through a coarse vista ring instead of exposing Terrain3D's gray void.
+	for j in range(-VISTA_REGION_RING, n.y + VISTA_REGION_RING):
+		for i in range(-VISTA_REGION_RING, n.x + VISTA_REGION_RING):
 			_locs.append(c0 + Vector2i(i, j))
 	var pre := _read_regions(rs)  # tools/osm's pre-cut regions: no whole-map decompress at launch
 	var ctl: Image = null
@@ -434,13 +614,29 @@ func _terrain3d():
 	cam.position = Vector3(focus0.x, 0, focus0.y)
 	stream(focus0)
 
-# Copy region `loc` of `src` (a heightmap-sized image) into `dst` (region-sized, zero outside the data).
+# Copy region `loc` of `src` into `dst`. Height pixels north of the survey
+# sample the same vista continuation as height(); control pixels keep their
+# nearest surveyed value until a separate authored tint replaces them.
 func _blit(dst: Image, src: Image, loc: Vector2i):
 	var rs := dst.get_width()
 	var at := (loc - Vector2i((_corner / _reg_m).round())) * rs - _pad  # heightmap pixel of the region's (0, 0)
 	var r := Rect2i(at, Vector2i(rs, rs)).intersection(Rect2i(Vector2i.ZERO, src.get_size()))
 	if r.has_area():
 		dst.blit_rect(src, r, r.position - at)
+	if r.size == Vector2i(rs, rs):
+		return
+	var hi := src.get_size() - Vector2i.ONE
+	for y in rs:
+		var sy := clampi(at.y + y, 0, hi.y)
+		for x in rs:
+			var sx := clampi(at.x + x, 0, hi.x)
+			if sx != at.x + x or sy != at.y + y:
+				if src == img and at.y + y < 0:
+					var wx := origin.x + (at.x + x) * px
+					var wz := origin.y + (at.y + y) * px
+					dst.set_pixel(x, y, Color(_north_vista_height(wx, wz), 0.0, 0.0))
+				else:
+					dst.set_pixel(x, y, src.get_pixel(sx, sy))
 
 var _locs: Array[Vector2i] = []  # every region of the map
 var _far_col := {}                # Vector2i region -> PackedColorArray: its far-field grid colours (_region_prep)
@@ -458,6 +654,66 @@ func _ctl_blob(loc: Vector2i) -> PackedByteArray:
 	var f := FileAccess.open(CTL_REGIONS, FileAccess.READ)
 	f.seek(_ctl_at[loc].x)
 	return f.get_buffer(_ctl_at[loc].y)
+
+# Outside the source raster the pre-cut control maps contain lawn ID zero (or
+# no map at all). Ease into a forest-floor tint so the vista reads as canopy
+# from above without changing the authored survey pixels.
+func _vista_ctl_blob(loc: Vector2i) -> PackedByteArray:
+	var tile_corner := Vector2(loc) * _reg_m
+	var north_tile := tile_corner.y < origin.y
+	var south_tile := Rect2(tile_corner, Vector2.ONE * _reg_m).intersects(Rect2(-1700.0, 3600.0, 1300.0, 850.0))
+	var cue_tile := Rect2(tile_corner, Vector2.ONE * _reg_m).intersects(Rect2(-5400.0, -11900.0, 1300.0, 1000.0))
+	if not north_tile and not south_tile and not cue_tile:
+		return _ctl_blob(loc)
+	if _north_ctl.has(loc):
+		return _north_ctl[loc]
+	var rs := int(_reg_m / px)
+	var original := _ctl_blob(loc)
+	var raw := original.decompress(rs * rs * 4, FileAccess.COMPRESSION_DEFLATE) if not original.is_empty() else PackedByteArray()
+	if raw.is_empty():
+		raw.resize(rs * rs * 4)
+	for y in rs:
+		var wz := tile_corner.y + float(y) * px
+		var north_share := clampf((origin.y - wz) / 180.0, 0.0, 1.0) if north_tile else 0.0
+		var south_z := smoothstep(3600.0, 3800.0, wz) * (1.0 - smoothstep(4250.0, 4450.0, wz)) if south_tile else 0.0
+		var cue_z := smoothstep(-11900.0, -11600.0, wz) * (1.0 - smoothstep(-11200.0, -10900.0, wz)) if cue_tile else 0.0
+		if north_share <= 0.0 and south_z <= 0.0 and cue_z <= 0.0:
+			continue
+		for x in rs:
+			var byte_at := (y * rs + x) * 4
+			var old_bits := raw.decode_u32(byte_at)
+			var lawn_share := 0.0
+			if south_z > 0.0 or cue_z > 0.0:
+				var wx := tile_corner.x + float(x) * px
+				var south_x := smoothstep(-1700.0, -1500.0, wx) * (1.0 - smoothstep(-600.0, -400.0, wx))
+				var cue_x := smoothstep(-5400.0, -5100.0, wx) * (1.0 - smoothstep(-4400.0, -4100.0, wx))
+				lawn_share = maxf(south_z * south_x, cue_z * cue_x) * 0.94
+			if lawn_share > 0.0:
+				var base0 := old_bits >> 27 & 0x1F
+				var base1 := old_bits >> 22 & 0x1F
+				var blend := float(old_bits >> 14 & 0xFF) / 255.0
+				var kept := old_bits & 0x3FFF
+				var mixed: int
+				if base0 == 0:
+					mixed = (base1 << 22) | (roundi(blend * (1.0 - lawn_share) * 255.0) << 14)
+				elif base1 == 0:
+					mixed = (base0 << 27) | (roundi((1.0 - (1.0 - blend) * (1.0 - lawn_share)) * 255.0) << 14)
+				else:
+					var dominant := base0 if blend < 0.5 else base1
+					mixed = (dominant << 27) | (roundi(lawn_share * 255.0) << 14)
+				raw.encode_u32(byte_at, mixed | kept)
+				continue
+			if north_share <= 0.0:
+				continue
+			var old_base := old_bits >> 27 & 0x1F
+			var bits: int
+			if north_share <= 0.5:
+				bits = (old_base << 27) | (1 << 22) | (roundi(north_share * 255.0) << 14)
+			else:
+				bits = (1 << 27) | (old_base << 22) | (roundi((1.0 - north_share) * 255.0) << 14)
+			raw.encode_u32(byte_at, bits)
+	_north_ctl[loc] = raw.compress(FileAccess.COMPRESSION_DEFLATE)
+	return _north_ctl[loc]
 func _read_regions(rs: int) -> bool:
 	var f := FileAccess.open(CTL_REGIONS, FileAccess.READ) if FileAccess.file_exists(CTL_REGIONS) else null
 	if f == null or f.get_buffer(4).get_string_from_ascii() != "SRC1":
@@ -520,7 +776,10 @@ func _far_mesh(loc: Vector2i) -> MeshInstance3D:
 			var x := o.x + i * FAR_STEP * px
 			var z := o.y + j * FAR_STEP * px
 			var fc: Color = cols[j * k + i] if cols.size() == k * k else FAR_COL[0]
-			st.set_color(fc.lerp(aerial_far(x, z), AERIAL_FAR_K) if _aer_ready else fc)
+			var tint: Color = fc.lerp(aerial_far(x, z), AERIAL_FAR_K) if _aer_ready else fc
+			if z < origin.y:
+				tint = tint.lerp(FAR_COL[1], clampf((origin.y - z) / 180.0, 0.0, 1.0) * 0.85)
+			st.set_color(tint)
 			st.add_vertex(Vector3(x, height(x, z) - 1.5, z))
 	for j in k - 1:
 		for i in k - 1:
@@ -535,6 +794,39 @@ func _far_mesh(loc: Vector2i) -> MeshInstance3D:
 	m.visibility_range_end = FAR_END
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # far haze: no shadow passes
 	return m
+
+# Keep first-time far-field mesh generation out of the region-streaming burst. Recheck the
+# current focus when dequeuing: a region may have moved inside the resident radius, or out
+# past FAR_END, while its request waited. Existing far meshes remain resident and are only
+# hidden while Terrain3D owns that region.
+func _far_mesh_request(loc: Vector2i):
+	if not _far.has(loc) and not _far_build_pending.has(loc):
+		_far_build_pending[loc] = true
+		_far_build_q.append(loc)
+
+func _far_mesh_step():
+	while _far_build_i < _far_build_q.size():
+		var loc: Vector2i = _far_build_q[_far_build_i]
+		_far_build_i += 1
+		if not _far_build_pending.has(loc):
+			continue
+		_far_build_pending.erase(loc)
+		if _far.has(loc) or t3d == null or t3d.data.has_region(loc):
+			continue
+		var r := Rect2(Vector2(loc) * _reg_m, Vector2.ONE * _reg_m)
+		var d := _stream_at.distance_to(_stream_at.clamp(r.position, r.end))
+		if d < radius or d >= FAR_END + REGION_HYST:
+			continue
+		var fm := _far_mesh(loc)
+		_far[loc] = fm
+		add_child(fm)
+		fm.visible = true
+		if _far_build_i >= _far_build_q.size():
+			_far_build_q.clear()
+			_far_build_i = 0
+		return
+	_far_build_q.clear()
+	_far_build_i = 0
 
 # Load the regions within `radius` of p (rect distance), drop those beyond radius + REGION_HYST.
 func stream(p: Vector2):
@@ -556,10 +848,9 @@ func stream(p: Vector2):
 			fm.visible = false
 		elif not on and d < FAR_END + REGION_HYST and d >= radius:
 			if fm == null:
-				fm = _far_mesh(loc)
-				_far[loc] = fm
-				add_child(fm)
-			fm.visible = true
+				_far_mesh_request(loc)
+			else:
+				fm.visible = true
 		elif fm and d > FAR_END + 2.0 * REGION_HYST:
 			fm.queue_free()
 			_far.erase(loc)
@@ -573,7 +864,7 @@ func stream(p: Vector2):
 			_blit(h, img, loc)
 			h.convert(Image.FORMAT_RF)
 			reg.set_height_map(h)
-			var blob := _ctl_blob(loc)
+			var blob := _vista_ctl_blob(loc)
 			if not blob.is_empty():
 				reg.set_control_map(Image.create_from_data(rs, rs, false, Image.FORMAT_RF, blob.decompress(rs * rs * 4, FileAccess.COMPRESSION_DEFLATE)))
 			if _aer_on:
@@ -592,10 +883,9 @@ func stream(p: Vector2):
 			_aerial_drop(loc)
 			if d < FAR_END + REGION_HYST:
 				if fm == null:
-					fm = _far_mesh(loc)
-					_far[loc] = fm
-					add_child(fm)
-				fm.visible = true
+					_far_mesh_request(loc)
+				else:
+					fm.visible = true
 			changed = true
 	if changed:
 		t3d.data.update_maps(3, true, false)  # publish newly added region maps first; this rebuilds control maps
@@ -604,8 +894,118 @@ func stream(p: Vector2):
 		if not _holes.is_empty():
 			t3d.data.update_maps(1, true, false)  # publish the cuts after the region map rebuild
 			_collide_rebuild()
+	_foundation_stream(p)
+
+# Prototype only: call once with at most 128 isolated lots after all their plans
+# are approved. Retain only compact specs for distant regions; synthesize their
+# one mesh/collider and 8 m contact triangles when that region streams in. The
+# source heightfield remains untouched. The placement hook must separately
+# reject aprons that touch protected roads/trails/neighbours before registration.
+func install_foundation_patches(specs: Array):
+	assert(specs.size() <= FOUNDATION_PROTOTYPE_LIMIT)
+	assert(_foundation_specs.is_empty())
+	for id in specs.size():
+		var spec: Dictionary = specs[id]
+		var polygon: PackedVector2Array = spec.polygon
+		var apron: float = float(spec.get("apron_m", 1.5))
+		var issue: String = Foundation.patch_geometry_issue(polygon, apron)
+		if not issue.is_empty():
+			_foundation_apron_rejections[id] = issue
+			apron = 0.0
+		var centre := Vector2.ZERO
+		for q in polygon:
+			centre += q
+		centre /= polygon.size()
+		var loc := Vector2i(floori(centre.x / _reg_m), floori(centre.y / _reg_m))
+		_foundation_specs.get_or_add(loc, []).append({"id": id, "polygon": polygon,
+			"pad_y": float(spec.pad_y), "apron_m": apron})
+		var lo := Vector2.INF
+		var hi := -Vector2.INF
+		for q in polygon:
+			lo = lo.min(q)
+			hi = hi.max(q)
+		for xi in range(floori((lo.x - apron) / FOUNDATION_CELL_M), floori((hi.x + apron) / FOUNDATION_CELL_M) + 1):
+			for zi in range(floori((lo.y - apron) / FOUNDATION_CELL_M), floori((hi.y + apron) / FOUNDATION_CELL_M) + 1):
+				_foundation_specs_cells.get_or_add(Vector2i(xi, zi), []).append(id)
+	_foundation_stream(_stream_at if _stream_at.is_finite() else focus0)
+
+func _foundation_build_region(loc: Vector2i) -> PackedVector3Array:
+	var all_faces := PackedVector3Array()
+	var keys := {}
+	for spec in _foundation_specs[loc]:
+		var patch: Dictionary = Foundation.raised_patch(spec.polygon, spec.pad_y, _base_height,
+			float(spec.apron_m), 1.0)
+		all_faces.append_array(patch.surface)
+		all_faces.append_array(patch.walls)
+		for i in range(0, patch.surface.size(), 3):
+			var tri: Array = [patch.surface[i], patch.surface[i + 1], patch.surface[i + 2]]
+			var lo := Vector2(minf(tri[0].x, minf(tri[1].x, tri[2].x)), minf(tri[0].z, minf(tri[1].z, tri[2].z)))
+			var hi := Vector2(maxf(tri[0].x, maxf(tri[1].x, tri[2].x)), maxf(tri[0].z, maxf(tri[1].z, tri[2].z)))
+			for xi in range(floori(lo.x / FOUNDATION_CELL_M), floori(hi.x / FOUNDATION_CELL_M) + 1):
+				for zi in range(floori(lo.y / FOUNDATION_CELL_M), floori(hi.y / FOUNDATION_CELL_M) + 1):
+					var key := Vector2i(xi, zi)
+					_foundation_cells.get_or_add(key, {}).get_or_add(loc, []).append(tri)
+					keys[key] = true
+	_foundation_region_cells[loc] = keys.keys()
+	_foundation_faces[loc] = all_faces
+	return all_faces
+
+func _foundation_stream(p: Vector2):
+	for loc in _foundation_specs:
+		var r := Rect2(Vector2(loc) * _reg_m, Vector2.ONE * _reg_m)
+		var near := p.distance_to(p.clamp(r.position, r.end)) < radius + REGION_HYST
+		if near and not _foundation_nodes.has(loc):
+			var at := Vector3(loc.x * _reg_m, 0, loc.y * _reg_m)
+			var faces: PackedVector3Array = _foundation_build_region(loc)
+			var local_faces := PackedVector3Array()
+			local_faces.resize(faces.size())
+			for i in faces.size():
+				local_faces[i] = faces[i] - at
+			var holder := Node3D.new()
+			holder.name = "foundation_%d_%d" % [loc.x, loc.y]
+			holder.position = at
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for vertex in local_faces:
+				st.add_vertex(vertex)
+			st.generate_normals()
+			var mi := MeshInstance3D.new()
+			mi.mesh = st.commit()
+			if _foundation_material == null:
+				_foundation_material = StandardMaterial3D.new()
+				_foundation_material.albedo_color = Color("#8C8B86")
+				_foundation_material.roughness = 1.0
+				_foundation_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mi.material_override = _foundation_material
+			mi.name = "foundation_visual"
+			holder.add_child(mi)
+			var body := StaticBody3D.new()
+			body.name = "foundation_collision"
+			var cs := CollisionShape3D.new()
+			var shape := ConcavePolygonShape3D.new()
+			shape.set_faces(local_faces)
+			shape.backface_collision = true
+			cs.shape = shape
+			body.add_child(cs)
+			holder.add_child(body)
+			add_child(holder)
+			_foundation_nodes[loc] = holder
+		elif not near and _foundation_nodes.has(loc):
+			_foundation_nodes[loc].queue_free()
+			_foundation_nodes.erase(loc)
+			_foundation_faces.erase(loc)
+			for key in _foundation_region_cells.get(loc, []):
+				_foundation_cells[key].erase(loc)
+				if _foundation_cells[key].is_empty():
+					_foundation_cells.erase(key)
+			_foundation_region_cells.erase(loc)
 
 func _physics_process(_dt):
+	var pt := Time.get_ticks_usec()
+	_terrain_tick()
+	PerfTelemetry.add(&"terrain", Time.get_ticks_usec() - pt)
+
+func _terrain_tick():
 	if _aer_on and t3d:
 		_aerial_poll()
 	if cam:
@@ -615,6 +1015,7 @@ func _physics_process(_dt):
 		if f:
 			cam.global_position = f[0].global_position
 		stream(Vector2(cam.global_position.x, cam.global_position.z))
+	_far_mesh_step()
 
 # No Terrain3D (or --no-terrain3d): per 512 m chunk a HeightMapShape3D (heights stored /px, shape scaled
 # uniformly by px) and a coarse 32 m render grid. ponytail: no LOD or splat on this path.
@@ -709,8 +1110,9 @@ static func _noise_tex(c: Color, freq: float, rough: float, seed: int) -> Array[
 			if _tex_raw.is_empty():
 				_tex_raw = FileAccess.get_file_as_bytes(TEX + ".bin").decompress(per * 2 * info.layers.size(), FileAccess.COMPRESSION_DEFLATE)
 			var raw := _tex_raw
-			var m0 := n * n * 4 if _half else 0  # skip mip 0 on the Low tier
-			var sz := n / 2 if _half else n
+			var small := _half
+			var m0 := n * n * 4 if small else 0
+			var sz := n / 2 if small else n
 			var alb := Image.create_from_data(sz, sz, true, Image.FORMAT_RGBA8, raw.slice(per * 2 * k + m0, per * (2 * k + 1)))
 			var nrm := Image.create_from_data(sz, sz, true, Image.FORMAT_RGBA8, raw.slice(per * (2 * k + 1) + m0, per * (2 * k + 2)))
 			_tex_cache[seed] = [ImageTexture.create_from_image(alb), ImageTexture.create_from_image(nrm)] as Array[ImageTexture]

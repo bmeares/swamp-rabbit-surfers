@@ -23,6 +23,7 @@ var vista := {}
 var _base_exposure := 0.0
 const VISTA = "res://assets/v2/vista/menu_vista.json"
 const DISPLAY = preload("res://ui/display_prefs.gd")
+const TOUCH = preload("res://ui/touch_controls.gd")
 const WARDROBE = preload("res://ui/wardrobe.gd")
 
 # Codex menu_vista.json: camera position / look-at in the Liberty Bridge + Falls Park frame (fallback:
@@ -42,6 +43,15 @@ var season_pick: OptionButton
 func _init():
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+func _input(event: InputEvent) -> void:
+	# CanvasLayer remains live while the world is paused. Esc therefore needs to
+	# close the menu here, even though main.gd's normal input polling is paused.
+	if pause_ui and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		if main:
+			main._pause_escape_frame = Engine.get_process_frames()
+		close_pause()
+		get_viewport().set_input_as_handled()
 
 # Two bundled OFL families (docs/ATTRIBUTION.md): Fraunces, a soft "wonky" display serif, for the title and
 # headings; Source Sans 3, a humanist sans, for buttons and body. Both are variable fonts: each role is a
@@ -481,6 +491,20 @@ func _settings(with_time: bool) -> VBoxContainer:
 	q.selected = main.ENV.LEVELS.find(main.ENV.load_quality())
 	q.item_selected.connect(func(i): main.ENV.save_quality(main.ENV.LEVELS[i]); if main.env: main.env.apply(main.ENV.LEVELS[i]))
 	v.add_child(q)
+	v.add_child(_label("Touch look sensitivity"))
+	var touch_sensitivity := HSlider.new()
+	touch_sensitivity.name = "TouchLookSensitivity"
+	touch_sensitivity.min_value = 0.25
+	touch_sensitivity.max_value = 2.0
+	touch_sensitivity.step = 0.05
+	touch_sensitivity.scrollable = false
+	touch_sensitivity.custom_minimum_size.x = 280
+	touch_sensitivity.value = TOUCH.look_sensitivity()
+	touch_sensitivity.value_changed.connect(func(value): TOUCH.set_look_sensitivity(value))
+	v.add_child(touch_sensitivity)
+	v.add_child(_button("Reset touch sensitivity", func():
+		touch_sensitivity.value = TOUCH.LOOK_DEFAULT
+		TOUCH.set_look_sensitivity(TOUCH.LOOK_DEFAULT)))
 	var unote: String = main.ENV.ultra_note()  # pack round: Ultra needs 12 GB of RAM (env.gd ULTRA_MIN_GB)
 	if unote != "":
 		q.set_item_disabled(main.ENV.LEVELS.find("Ultra"), true)
@@ -499,6 +523,16 @@ func _settings(with_time: bool) -> VBoxContainer:
 	v.add_child(fp)
 	# display: borderless fullscreen (desktop; F11 anywhere) and the frame-rate pill (ui/display_prefs.gd)
 	v.add_child(_label("Display"))
+	v.add_child(_label("Render resolution"))
+	var resolution := OptionButton.new()
+	resolution.name = "RenderResolution"
+	for choice in main.ENV.RENDER_RESOLUTIONS:
+		resolution.add_item(choice)
+	resolution.selected = main.ENV.RENDER_RESOLUTIONS.find(main.ENV.load_render_resolution())
+	resolution.item_selected.connect(func(i):
+		if main.env: main.env.set_render_resolution(main.ENV.RENDER_RESOLUTIONS[i])
+		else: main.ENV.save_render_resolution(main.ENV.RENDER_RESOLUTIONS[i]))
+	v.add_child(resolution)
 	if DISPLAY.desktop():
 		var fs := CheckButton.new()
 		fs.name = "Fullscreen"
@@ -596,15 +630,29 @@ func open_pause():
 	panel.offset_right = 72 + 460
 	panel.offset_top = 36
 	panel.offset_bottom = -36
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 8)
+	var resume := _button("Resume", close_pause)
+	resume.name = "Resume"
+	# Keep the primary touch action in a fixed header while the longer settings
+	# list scrolls beneath it. This makes Resume reachable at every scroll offset.
+	resume.custom_minimum_size.y = 58
+	layout.add_child(resume)
+	# explore.gd decorates the Resume row's parent, now this fixed header.
+	layout.child_entered_tree.connect(func(n): if n.name == "ExploreLinks": n.queue_free())
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.follow_focus = true
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 8)
 	v.add_child(_label("Paused", "Heading"))  # weather.gd slots its forecast line in at index 1
 	v.add_child(_rule(260))
-	v.add_child(_button("Resume", close_pause))
+	v.add_child(_button("Get unstuck", func():
+		close_pause()
+		if main and main.has_method("recover_stuck"):
+			main.recover_stuck()))
 	# the exploration pages (interact/explore.gd): real themed buttons in the column; explore's own link row is dropped
 	var ix := get_node_or_null("/root/Interact")
 	var ex = ix.get("explore") if ix else null
@@ -626,11 +674,12 @@ func open_pause():
 	v.add_child(ctl)
 	v.add_child(_button("Quit to title", func(): close_pause(); main.to_title()))
 	sc.add_child(v)
-	panel.add_child(sc)
+	layout.add_child(sc)
+	panel.add_child(layout)
 	pause_ui.add_child(panel)
 	pause_opened.emit(v)
 	add_child(pause_ui)
-	v.get_node("Resume").grab_focus()
+	resume.grab_focus()
 	main.save_time()
 
 func close_pause():

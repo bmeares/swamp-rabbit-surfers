@@ -18,6 +18,7 @@ class Stub extends Node3D:
 	var env = null
 	var content = null
 	var dedicated := false
+	var detail_radius_m := 150.0
 	var terrain: Node3D
 	var p: Node3D
 	func me(): return p
@@ -30,6 +31,9 @@ class Stub extends Node3D:
 
 class StubContent extends Node:  # content.gd's Greenlink boarding surface
 	var riding = null
+	var talk = null
+	var menu = null
+	var photo_cam = null
 	func board(_p: Node3D, b: Dictionary): riding = b
 
 var bad := 0
@@ -42,13 +46,22 @@ func ok(name: String, pass_: bool, info: String):
 	bad += int(not pass_)
 
 func frames(n: int):
-	for i in n:
+	# n is the legacy 60 Hz frame count; keep the same elapsed time at Low's 30 Hz.
+	for i in maxi(2, roundi(float(n) * float(Engine.physics_ticks_per_second) / 60.0)):
 		await physics_frame
+
+func tick_seconds() -> float:
+	return 1.0 / float(Engine.physics_ticks_per_second)
 
 func at(id: String) -> Vector3:
 	return main.ground(Vector2(main.lm[id].x, main.lm[id].z)) + Vector3.UP * 0.2
 
 func _initialize():
+	var low: bool = load("res://world/env.gd").load_quality() == "Low"
+	Engine.physics_ticks_per_second = 30 if low else 60
+	Engine.max_physics_steps_per_frame = 3 if low else 8
+	physics_interpolation = low
+	print("CROWD tier=%s ticks=%d" % ["Low" if low else "High", Engine.physics_ticks_per_second])
 	var t0 := Time.get_ticks_msec()
 	var need := {"main": [load("res://main.gd"), ["me", "ground", "anchor", "set_save"], ["wj", "lm", "econ", "env", "content", "msg", "dedicated"]],
 		"content": [load("res://content/content.gd"), ["board", "use", "npc_body"], ["riding", "buses"]]}
@@ -95,10 +108,11 @@ func _initialize():
 	var trail: Array = crowd.agents.filter(func(a): return a.cat == "trail")
 	var n := float(maxi(1, trail.size()))
 	var share := func(types: Array) -> float: return trail.filter(func(a): return a.type in types).size() / n
-	ok("mix", trail.size() >= 15 and crowd.agents.size() <= crowd.budget() and share.call(["walker"]) > 0.25 and share.call(["walker"]) < 0.45 \
+	var trail_target: int = int(crowd.targets(crowd.player_xz()).get("trail", 0))
+	ok("mix", trail.size() >= maxi(1, trail_target - 2) and crowd.agents.size() <= crowd.budget() and share.call(["walker"]) > 0.25 and share.call(["walker"]) < 0.45 \
 		and share.call(["jogger"]) > 0.12 and share.call(["jogger"]) < 0.28 and share.call(["cyclist", "ebike"]) > 0.17 and share.call(["cyclist", "ebike"]) < 0.33 \
 		and share.call(["skater", "dog"]) > 0.05 and share.call(["stroller", "trishaw"]) <= 0.1,
-		"%d agents (trail %d) %s" % [crowd.agents.size(), trail.size(), c])
+		"%d agents (trail %d, tier target %d) %s" % [crowd.agents.size(), trail.size(), trail_target, c])
 	ok("families", c.get("parent", 0) >= 1 and c.get("kid", 0) >= c.get("parent", 0), "Unity Park: %d parents, %d kids" % [c.get("parent", 0), c.get("kid", 0)])
 	var near: int = crowd.agents.filter(func(a): return a.node != null).size()
 	ok("tiers", near > 0 and crowd.cards.multimesh.visible_instance_count > 0, "%d pooled nodes (<120 m), %d MultiMesh cards, %d glb visuals built, instancing %.1f ms total" % [
@@ -165,8 +179,10 @@ func _initialize():
 	crowd.census(true)
 	await frames(60)
 	var peds: Array = crowd.agents.filter(func(a): return a.type == "ped")
+	var downtown_bikes: Array = crowd.agents.filter(func(a): return a.cat == "bike")
 	var off := peds.filter(func(a): return GEO.dist(crowd.lines.sidewalk[a.li], a.xz) > a.lane + absf(a.shift) + 0.2)
-	ok("sidewalks", peds.size() >= 5 and off.is_empty(), "18:30 Main St: %d pedestrians, all within their lane of a real sidewalk segment (off: %d); %s" % [peds.size(), off.size(), crowd.counts()])
+	ok("sidewalks", peds.size() >= 6 and off.is_empty(), "18:30 Main St: %d pedestrians, all within their lane of a real sidewalk segment (off: %d); %s" % [peds.size(), off.size(), crowd.counts()])
+	ok("downtown_bikes", downtown_bikes.size() >= 1, "18:30 Main St: %d active bike-lane users" % downtown_bikes.size())
 	crowd.fixed.hour = 18.0
 	crowd.traffic.census(true, crowd.player_xz())
 	await frames(120)
@@ -222,14 +238,14 @@ func _initialize():
 	var t_call: float = 0.0
 	while why == "" and cab.job.get("state") == "dispatch" and t_call < 70.0:
 		await physics_frame
-		t_call += 1.0 / 60.0
+		t_call += tick_seconds()
 	ok("cab_call", why == "" and cab.job.get("state") == "wait" and t_call <= 60.0, "%s arrived in %.1f s %s" % [cab.job.get("cab", {}).get("name", "?"), t_call, why])
 	var boarded: bool = crowd.use(p)
 	var t_ride := 0.0
 	var fare: int = cab.job.get("fare", 0)
 	while cab.job.get("state") == "ride" and t_ride < 900.0:
 		await physics_frame
-		t_ride += 1.0 / 60.0
+		t_ride += tick_seconds()
 	var dfp: float = crowd.player_xz().distance_to(Vector2(main.lm.falls_park.x, main.lm.falls_park.z))
 	ok("cab_ride", boarded and cab.job.is_empty() and cab.rides_done == 1 and fare >= 20 and main.econ[1].bucks == b0 - fare and dfp < 40.0 and not p.parked,
 		"boarded=%s, ride %.0f s, fare %d, bucks %d -> %d, dropped %.0f m from Falls Park, msg \"%s\"" % [boarded, t_ride, fare, b0, main.econ[1].bucks, dfp, main.msg])
@@ -242,13 +258,14 @@ func _initialize():
 	var t_tr := 0.0
 	while hit.is_empty() and t_tr < 120.0:
 		await physics_frame
-		t_tr += 1.0 / 60.0
+		t_tr += tick_seconds()
 	p.global_position = main.ground(tl.t.xz) + Vector3.UP * 0.2
 	var on: bool = crowd.use(p)
 	ok("trolley", not hit.is_empty() and hit[0][0] == want and on and main.content.riding == tl.t, "loop %.0f m, %d stops; reached stop %d \"%s\" after %.1f s; boarded=%s" % [
 		tl.line.len, tl.stops.size(), want, hit[0][1] if hit else "-", t_tr, on])
 	# 5b. trolley model (opus_catalog.json): LOD0 + LOD1, no stand-in leftovers; door opens at the stop, bell swings, wheels roll
-	for _i in 60:
+	# The door needs about a second to finish opening; the bell decays after 1.5 s.
+	for _i in roundi(float(Engine.physics_ticks_per_second) * 1.0):
 		await physics_frame
 	var tn: Node3D = tl.t.node
 	var tl0: Node3D = tn.get_node_or_null("trolley")

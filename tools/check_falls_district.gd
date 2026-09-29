@@ -2,7 +2,12 @@ extends SceneTree
 
 class FlatTerrain:
 	extends Node
+	var terrain: Node
+	func _init() -> void:
+		terrain = self
 	func height(_x: float, _z: float) -> float:
+		return 0.0
+	func falls_y(_p: Vector2) -> float:
 		return 0.0
 
 func _initialize() -> void:
@@ -23,14 +28,72 @@ func _check() -> void:
 	var shape: ConcavePolygonShape3D = collider.get_child(0).shape
 	assert(vs.size() > 9000 and shape.get_faces().size() > 20000, "Ground grid too sparse")
 	var worst := 0.0
+	var collision_vertices := {}
+	for v in shape.get_faces():
+		var key := Vector3i(floori(v.x * 50.0), floori(v.y * 50.0), floori(v.z * 50.0))
+		collision_vertices.get_or_add(key, []).append(v)
+	var missing := 0
+	for v in vs:
+		var key := Vector3i(floori(v.x * 50.0), floori(v.y * 50.0), floori(v.z * 50.0))
+		var nearest := INF
+		for dx in range(-1,2):
+			for dy in range(-1,2):
+				for dz in range(-1,2):
+					for cv in collision_vertices.get(key + Vector3i(dx,dy,dz), []):
+						nearest = minf(nearest, v.distance_to(cv))
+		if nearest > 0.01:
+			missing += 1
+		else:
+			worst = maxf(worst, nearest)
+	assert(missing == 0, "%d visual ground vertices absent from collider" % missing)
+	var swim: Node = load("res://interact/swim.gd").new()
+	swim._has_falls = true
+	swim._falls = Transform3D.IDENTITY
+	swim._load_pool_profile()
+	var swim_samples := 0
+	var water_vertices: PackedVector3Array = water.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for k in range(0, water_vertices.size(), 59):
+		var wp: Vector3 = model.to_local(water.to_global(water_vertices[k]))
+		if wp.z < -35.0 or wp.z > -6.0:
+			continue
+		var slice: Vector4 = swim._pool_slice(wp)
+		if not is_finite(slice.y) or wp.x < slice.z + 2.0 or wp.x > slice.w - 2.0:
+			continue
+		var water_hit: Dictionary = swim.water_at(Vector2(wp.x, wp.z))
+		assert(water_hit.kind == "pool" and absf(water_hit.surface - wp.y) <= 0.05,
+			"Swim surface differs from rendered water at %s: %s vs %.3f" % [wp, water_hit, wp.y])
+		swim_samples += 1
+	assert(swim_samples >= 50, "Too few lower-pool swim samples")
+	swim.free()
 	var terrain := FlatTerrain.new()
 	root.add_child(terrain)
+	model.reparent(terrain)
 	var district := FallsDistrict.new()
 	district.configure(terrain, Transform3D.IDENTITY)
 	root.add_child(district)
+	assert(district.find_child("Reedy_upstream_join", true, false) != null,
+		"Authored upstream river connector missing")
+	assert(district.find_child("Reedy_upstream_bed", true, false) != null and
+		district.find_child("Reedy_upstream_bed_collision", true, false) != null,
+		"Upstream channel bed visual/collision pair missing")
+	assert(district.find_child("Reedy_upstream_shores", true, false) != null and
+		district.find_child("Reedy_upstream_shore_collision", true, false) != null,
+		"Upstream shoreline visual/collision pair missing")
 	assert(district.collision_count >= 20, "District lacks walk and structure collision")
 	assert(district.walk_meshes.has("walk"), "GIS walking paths missing")
+	await physics_frame
+	var terrace := district.find_child("west_stone_garden_terrace", true, false) as MeshInstance3D
+	assert(terrace != null, "West-bank stone terrace missing")
+	var terrace_hit := root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+		Vector3(-49.4, 2.0, 81.0), Vector3(-49.4, -1.0, 81.0)))
+	assert(not terrace_hit.is_empty() and absf(terrace_hit.position.y - 0.09) < 0.02,
+		"West-bank terrace must have top-facing visible/collision triangles")
+	for edge in [Vector2(6.0,-39.95), Vector2(6.0,-40.0), Vector2(6.0,-40.05), Vector2(62.0,0.0), Vector2(62.05,0.0)]:
+		var hit := root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+			Vector3(edge.x,3.0,edge.y),Vector3(edge.x,-3.0,edge.y)))
+		print("PERIMETER_PROBE ", edge, " collider=", hit.get("collider", null), " y=", hit.get("position", Vector3.ZERO).y)
 	print("FALLS_CHECK PASS ground_vertices=", vs.size(), " worst_delta_m=", worst,
 		" district_colliders=", district.collision_count,
-		" paths=", district.plan.paths.size(), " features=", district.plan.features.size())
+		" paths=", district.plan.paths.size(), " features=", district.plan.features.size(),
+		" swim_samples=", swim_samples)
 	quit()

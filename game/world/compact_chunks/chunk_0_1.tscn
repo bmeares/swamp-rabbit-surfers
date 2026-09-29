@@ -1,0 +1,4 @@
+[gd_scene format=3]
+
+[node name="Chunk_0_1" type="Node3D" unique_id=1965221925]
+metadata/chunk_id = Vector2i(0, 1)

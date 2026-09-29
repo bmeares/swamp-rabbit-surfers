@@ -1,0 +1,44 @@
+# Focused WP11 guard: each authored downtown skin attaches to its matched city massing.
+# Run: godot --headless --path game -s ../tools/check_v3_hero_facades.gd
+extends SceneTree
+
+func _initialize():
+	var world: Node3D = load("res://world/world_builder.gd").new()
+	world._dt_load()
+	var entries: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/v3_hero_facades.json")).entries
+	var failures := 0
+	for hero: Dictionary in entries:
+		var slug: String = hero.massing_slug
+		var key := Vector2i.ZERO
+		var index := -1
+		for tile_key: Vector2i in world.dt_tiles:
+			for i in world.dt_tiles[tile_key].b.size():
+				if world.dt_tiles[tile_key].b[i].slug == slug:
+					key = tile_key
+					index = i
+		if index < 0 or not world.dt_hero_skins.has(slug):
+			print("HERO_FACADE %s missing matched massing FAIL" % hero.id)
+			failures += 1
+			continue
+		var holder := Node3D.new()
+		world._dt_add(key, holder, index)
+		var skins: Array[Node] = holder.find_children("hero_facade_*", "Node3D", true, false)
+		var expected_ids := []
+		for catalog_hero: Dictionary in entries:
+			if catalog_hero.massing_slug == slug:
+				expected_ids.append(catalog_hero.id)
+		var actual_ids := []
+		var meshes: Array[Node] = []
+		for skin in skins:
+			actual_ids.append(skin.name.trim_prefix("hero_facade_"))
+			if skin.name == "hero_facade_" + hero.id:
+				meshes = skin.find_children("*", "MeshInstance3D", true, false)
+		expected_ids.sort()
+		actual_ids.sort()
+		var ok := actual_ids == expected_ids and not meshes.is_empty()
+		print("HERO_FACADE %s slug=%s meshes=%d %s" % [hero.id, slug, meshes.size(), "PASS" if ok else "FAIL"])
+		failures += int(not ok)
+		holder.free()
+	world.free()
+	print("HERO_FACADE count=%d failures=%d %s" % [entries.size(), failures, "PASS" if failures == 0 else "FAIL"])
+	quit(0 if failures == 0 else 1)

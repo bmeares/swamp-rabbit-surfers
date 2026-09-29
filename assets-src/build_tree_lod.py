@@ -7,10 +7,19 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import pipeline as P
 import build_foliage as F
 Original=F.Geometry
+LOW = '--low' in sys.argv
+TARGET_TRIS = 1200 if LOW else 3900  # exporter adds the preserved branch/trunk faces: ~1,450 visual faces
+SUFFIX = '_low' if LOW else '_lod1'
 class LowGeometry(Original):
     def __init__(self):super().__init__();self.cards=[]
     def tube(self,points,radii,sides=8,cell='bark',wind=0):
-        if len(points)==11: # trunk silhouette matters most
+        if LOW and len(points)==11: # preserve the trunk's bend with fewer rings
+            use=[0,4,10];sides=6
+        elif LOW and len(points)==6:
+            use=[0,5];sides=4
+        elif LOW and len(points)==2:
+            use=[0,1];sides=5
+        elif len(points)==11: # trunk silhouette matters most
             use=[0,2,4,6,8,10];sides=8
         elif len(points)==6:use=[0,2,5];sides=5
         elif len(points)==2:use=[0,1];sides=8
@@ -30,7 +39,7 @@ class LowGeometry(Original):
         self.v=BRANCHES
         centers=np.array([a[0] for a,k in self.cards],float);n=len(centers)
         # Stratify in physical space so peripheral sprays survive instead of random decimation.
-        count=min(n,max(600,(3900-sum(max(0,len(f)-2) for f in self.f))//2))
+        count=min(n,max(180,(TARGET_TRIS-sum(max(0,len(f)-2) for f in self.f))//2))
         mins=centers.min(0);span=np.maximum(centers.max(0)-mins,.01)
         # Morton-like spatial ordering yields an even sample throughout the crown.
         cells=np.floor((centers-mins)/span*20).astype(int);keys=cells[:,0]+cells[:,1]*21+cells[:,2]*441
@@ -56,9 +65,9 @@ def main(name):
     saved_export=P.export;saved_geometry=F.Geometry
     def export(category,base,metadata,**kw):
         obj=bpy.data.objects.get(base)
-        if obj:obj.name=name+'_lod1'
-        metadata.update(revision='Hand LOD1: reduced branch tubes and larger two-triangle cards',lod='Hand-authored lower-detail branch tubes and stratified larger leaf sprays',source_lod0=name)
-        return saved_export(category,name+'_lod1',metadata,**kw)
+        if obj:obj.name=name+SUFFIX
+        metadata.update(revision='Hand Low tree: reduced branch tubes and stratified leaf cards' if LOW else 'Hand LOD1: reduced branch tubes and larger two-triangle cards',lod='Low ~1500-triangle near tier' if LOW else 'Hand-authored lower-detail branch tubes and stratified larger leaf sprays',source_lod0=name)
+        return saved_export(category,name+SUFFIX,metadata,**kw)
     old_object=LowGeometry.object
     # A full geometry capture provides the exact branch positions before F.tree normalizes.
     class Capture(LowGeometry):
@@ -78,4 +87,4 @@ def main(name):
     try:F.tree(species,ai)
     finally:F.Geometry=saved_geometry;P.export=saved_export
 if __name__=='__main__':
-    for name in sys.argv[sys.argv.index('--')+1:]:main(name)
+    for name in [a for a in sys.argv[sys.argv.index('--')+1:] if a != '--low']:main(name)

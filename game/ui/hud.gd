@@ -34,6 +34,8 @@ var place_l: Label
 var info_l: Label
 var banner: Control
 var banner_l: Label
+var boundary_card: PanelContainer
+var boundary_detail: Label
 var toast: PanelContainer
 var toast_l: Label
 var prompt: PanelContainer
@@ -167,6 +169,7 @@ func _ready():
 	refresh_preferences()
 	_build_card()
 	_build_banner()
+	_build_boundary()
 	_build_bottom()
 	_build_card_title()
 	if _force_touch or TOUCH.wanted():
@@ -264,6 +267,27 @@ func _build_banner():
 				banner.draw_line(Vector2(a, y), Vector2(a + sgn * 6, y), Color(ACCENT, 0.8 * (1.0 - i / 12.0)), 1.0))
 	root.add_child(banner)
 
+func _build_boundary():
+	boundary_card = PanelContainer.new()
+	boundary_card.name = "GreenvilleBoundary"
+	boundary_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := _pill(14, 0.86)
+	sb.border_color = Color("#D5A85F")
+	boundary_card.add_theme_stylebox_override("panel", sb)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 2)
+	var title := _caps(22, TEXT)
+	title.text = "GREENVILLE ENDS HERE"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(title)
+	boundary_detail = _caps(15, Color("#E6C788"))
+	boundary_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(boundary_detail)
+	boundary_card.add_child(column)
+	boundary_card.modulate.a = 0.0
+	boundary_card.visible = false
+	root.add_child(boundary_card)
+
 func _build_bottom():
 	toast = PanelContainer.new()
 	toast.name = "Toast"
@@ -316,6 +340,8 @@ func _layout():
 	banner.size = Vector2(s.x, 40)
 	banner_l.position = Vector2(0, 0)
 	banner_l.size = Vector2(s.x, 32)
+	boundary_card.position = Vector2(maxf(ins[0] + 18.0, (s.x - 380.0) * 0.5), ins[1] + (178.0 if touch else 142.0))
+	boundary_card.size = Vector2(minf(380.0, s.x - ins[0] - ins[2] - 36.0), 0.0)
 	_bottom_y = s.y - ins[3] - (34.0 if touch else 30.0)
 	gauges.queue_redraw()
 
@@ -410,6 +436,11 @@ var _mode := ""
 var _heading := 999.0
 
 func _process(dt: float):
+	var _pt := Time.get_ticks_usec()
+	_process_body(dt)
+	PerfTelemetry.add(&"hud", Time.get_ticks_usec() - _pt)
+
+func _process_body(dt: float):
 	if main == null or not is_instance_valid(main):
 		return
 	var p: Node3D = main.me() if main.has_method("me") else null
@@ -426,10 +457,22 @@ func _process(dt: float):
 	var resting: bool = p.get("parked") == true or (ex != null and ex.sit != null and ex.sit.get("seated") == true) \
 		or (main.content != null and (main.content.get("sitting") == true or not main.content.get("hammock").is_empty()))
 	_idle += dt
-	var want := 0.0 if resting and _idle > IDLE_HIDE else 1.0
+	var want := 0.0 if resting and _idle > IDLE_HIDE and main.boundary_notice_alpha < 0.01 else 1.0
 	if _fade != want:
 		_fade = move_toward(_fade, want, dt * (1.2 if want < _fade else 4.0))
 		root.modulate.a = _fade
+	boundary_card.modulate.a = main.boundary_notice_alpha
+	boundary_card.visible = main.boundary_notice_alpha > 0.01
+	if boundary_card.visible and boundary_detail.text != main.boundary_notice_text:
+		boundary_detail.text = main.boundary_notice_text
+	if boundary_card.visible:
+		# The focus warning takes priority over a recently opened place card.
+		_card_t = 99.0
+		tcard.visible = false
+		tcard.modulate.a = 0.0
+		_banner_t = 99.0
+		banner.modulate.a = 0.0
+		_yield_column(1.0)
 	# bucks (text only on change), gain pulse
 	var b: int = int(main.save.get("bucks", 0))
 	if b != _bucks:
@@ -474,6 +517,9 @@ func _process(dt: float):
 		_msg = m
 		_msg_t = 0.0 if m != "" else 99.0
 		toast_l.text = m.replace("\n", "   ")
+		if m == "":
+			toast.visible = false
+			toast.modulate.a = 0.0
 		_place_bottom()
 	if _msg_t < 7.0:
 		_msg_t += dt
@@ -541,7 +587,7 @@ var tcard_line: Label
 var _card_t := 99.0
 
 func show_card(title: String, line := ""):
-	if tcard == null:
+	if tcard == null or main.boundary_notice_alpha > 0.01:
 		return
 	tcard_title.text = title
 	tcard_line.text = line.to_upper()

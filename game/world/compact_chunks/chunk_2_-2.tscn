@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0olow"]
+albedo_color = Color(0.46666667, 0.48235294, 0.4392157, 1)
+roughness = 0.96
+
+[sub_resource type="BoxMesh" id="BoxMesh_85gc7"]
+size = Vector3(18, 20, 20)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vli3y"]
+albedo_color = Color(0.46666667, 0.48235294, 0.4392157, 1)
+roughness = 0.96
+
+[sub_resource type="BoxMesh" id="BoxMesh_abq34"]
+size = Vector3(18, 25, 20)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_85gc7"]
+albedo_color = Color(0.46666667, 0.48235294, 0.4392157, 1)
+roughness = 0.96
+
+[sub_resource type="BoxMesh" id="BoxMesh_aotar"]
+size = Vector3(18, 20, 20)
+
+[node name="Chunk_2_-2" type="Node3D" unique_id=112839616]
+metadata/chunk_id = Vector2i(2, -2)
+
+[node name="@MeshInstance3D@148" type="MeshInstance3D" parent="." unique_id=918246832]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 300, 10, -270)
+material_override = SubResource("StandardMaterial3D_0olow")
+mesh = SubResource("BoxMesh_85gc7")
+
+[node name="Downtown Skyline" type="MeshInstance3D" parent="." unique_id=461812366]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 260, 12.5, -270)
+material_override = SubResource("StandardMaterial3D_vli3y")
+mesh = SubResource("BoxMesh_abq34")
+
+[node name="@MeshInstance3D@134" type="MeshInstance3D" parent="." unique_id=987029386]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 300, 10, -270)
+material_override = SubResource("StandardMaterial3D_85gc7")
+mesh = SubResource("BoxMesh_aotar")

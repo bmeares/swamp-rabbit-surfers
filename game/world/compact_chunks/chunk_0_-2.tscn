@@ -1,0 +1,82 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xc5cb"]
+albedo_color = Color(0.4, 0.42352942, 0.4, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_e05u6"]
+size = Vector3(8, 0.16, 42)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vlsxf"]
+albedo_color = Color(0.5411765, 0.50980395, 0.44705883, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_r544b"]
+size = Vector3(15, 36.44, 22)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lkddq"]
+albedo_color = Color(0.5411765, 0.50980395, 0.44705883, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_rkinb"]
+size = Vector3(15, 39.76, 22)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jg8ia"]
+albedo_color = Color(0.5411765, 0.50980395, 0.44705883, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_fffeh"]
+size = Vector3(15, 23.9, 22)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_xc5cb"]
+size = Vector3(8, 0.16, 42)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e05u6"]
+albedo_color = Color(0.4, 0.42352942, 0.4, 1)
+roughness = 0.96
+
+[sub_resource type="BoxMesh" id="BoxMesh_vlsxf"]
+size = Vector3(128, 0.16, 9)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_r544b"]
+size = Vector3(128, 0.16, 9)
+
+[node name="Chunk_0_-2" type="Node3D" unique_id=236787507]
+metadata/chunk_id = Vector2i(0, -2)
+
+[node name="connected road" type="MeshInstance3D" parent="." unique_id=1133727090]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 0.025, -158)
+material_override = SubResource("StandardMaterial3D_xc5cb")
+mesh = SubResource("BoxMesh_e05u6")
+
+[node name="downtown block" type="MeshInstance3D" parent="." unique_id=414789389]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 18.22, -210)
+material_override = SubResource("StandardMaterial3D_vlsxf")
+mesh = SubResource("BoxMesh_r544b")
+
+[node name="@MeshInstance3D@157" type="MeshInstance3D" parent="." unique_id=76887825]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48, 19.88, -210)
+material_override = SubResource("StandardMaterial3D_lkddq")
+mesh = SubResource("BoxMesh_rkinb")
+
+[node name="@MeshInstance3D@158" type="MeshInstance3D" parent="." unique_id=1462810815]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 70, 11.95, -210)
+material_override = SubResource("StandardMaterial3D_jg8ia")
+mesh = SubResource("BoxMesh_fffeh")
+
+[node name="connected roadCollision" type="StaticBody3D" parent="." unique_id=1725152606]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25, 0.025, -158)
+
+[node name="@CollisionShape3D@11" type="CollisionShape3D" parent="connected roadCollision" unique_id=2078476603]
+shape = SubResource("BoxShape3D_xc5cb")
+
+[node name="Downtown Avenue" type="MeshInstance3D" parent="." unique_id=337684473]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 64, 0.04, -192)
+material_override = SubResource("StandardMaterial3D_e05u6")
+mesh = SubResource("BoxMesh_vlsxf")
+
+[node name="Downtown AvenueCollision" type="StaticBody3D" parent="." unique_id=178636088]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 64, 0.04, -192)
+
+[node name="@CollisionShape3D@112" type="CollisionShape3D" parent="Downtown AvenueCollision" unique_id=188942883]
+shape = SubResource("BoxShape3D_r544b")

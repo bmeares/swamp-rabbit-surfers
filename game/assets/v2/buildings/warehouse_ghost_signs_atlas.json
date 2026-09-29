@@ -27,8 +27,8 @@
         0.5,
         0.25
       ],
-      "label": "REEDY TEXTILE WORKS",
-      "fictional": true
+      "label": "",
+      "verified_historic": false
     },
     {
       "id": 1,
@@ -40,8 +40,8 @@
         0.5,
         0.25
       ],
-      "label": "WEST END STORAGE",
-      "fictional": true
+      "label": "",
+      "verified_historic": false
     },
     {
       "id": 2,
@@ -53,8 +53,8 @@
         0.5,
         0.25
       ],
-      "label": "PIEDMONT COTTON",
-      "fictional": true
+      "label": "",
+      "verified_historic": false
     },
     {
       "id": 3,
@@ -66,8 +66,8 @@
         0.5,
         0.25
       ],
-      "label": "RIVER CITY SUPPLY",
-      "fictional": true
+      "label": "",
+      "verified_historic": false
     },
     {
       "id": 4,
@@ -79,8 +79,8 @@
         0.5,
         0.25
       ],
-      "label": "VILLAGE MACHINE CO.",
-      "fictional": true
+      "label": "",
+      "verified_historic": false
     },
     {
       "id": 5,
@@ -92,8 +92,8 @@
         0.5,
         0.25
       ],
-      "label": "RAILSIDE WAREHOUSE",
-      "fictional": true
+      "label": "",
+      "verified_historic": false
     },
     {
       "id": 6,
@@ -105,8 +105,8 @@
         0.5,
         0.25
       ],
-      "label": "CAROLINA FEED & SEED",
-      "fictional": true
+      "label": "",
+      "verified_historic": false
     },
     {
       "id": 7,
@@ -118,8 +118,8 @@
         0.5,
         0.25
       ],
-      "label": "SWAMP RABBIT WORKS",
-      "fictional": true
+      "label": "",
+      "verified_historic": false
     }
   ]
 }

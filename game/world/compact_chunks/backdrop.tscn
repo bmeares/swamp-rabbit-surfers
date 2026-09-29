@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_7smuv"]
+
+[sub_resource type="Sky" id="Sky_xrgt5"]
+sky_material = SubResource("ProceduralSkyMaterial_7smuv")
+
+[sub_resource type="Environment" id="Environment_vl2ax"]
+background_mode = 2
+sky = SubResource("Sky_xrgt5")
+ambient_light_source = 2
+ambient_light_color = Color(0.76862746, 0.79607844, 0.70980394, 1)
+ambient_light_energy = 0.75
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_oc2gd"]
+albedo_color = Color(0.40784314, 0.47843137, 0.3137255, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_o74nr"]
+size = Vector3(1600, 0.5, 1600)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_3mslr"]
+size = Vector3(1600, 0.5, 1600)
+
+[node name="CompactBackdrop" type="Node3D" unique_id=1455277856]
+
+[node name="@WorldEnvironment@34" type="WorldEnvironment" parent="." unique_id=158137361]
+environment = SubResource("Environment_vl2ax")
+
+[node name="@DirectionalLight3D@35" type="DirectionalLight3D" parent="." unique_id=363169501]
+transform = Transform3D(0.8480481, 0.3938068, -0.35458517, 0, 0.66913056, 0.74314487, 0.52991927, -0.63022256, 0.5674549, 0, 0, 0)
+light_energy = 1.15
+
+[node name="coarse ground" type="MeshInstance3D" parent="." unique_id=1890774668]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, -0.3, -20)
+material_override = SubResource("StandardMaterial3D_oc2gd")
+mesh = SubResource("BoxMesh_o74nr")
+
+[node name="Collision_coarse ground" type="StaticBody3D" parent="." unique_id=137364475]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, -0.3, -20)
+
+[node name="@CollisionShape3D@36" type="CollisionShape3D" parent="Collision_coarse ground" unique_id=1043522997]
+shape = SubResource("BoxShape3D_3mslr")

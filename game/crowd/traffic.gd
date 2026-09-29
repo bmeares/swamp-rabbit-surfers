@@ -4,6 +4,12 @@
 # Stop 2 s at intersections and before trail crossings, never on roads that run along the trail or through
 # parks, yield to the player / trolley / pedicabs / crowd agents ahead (stop within 6 m), honk once after
 # 3 s of a player standing in the lane. Density by time and place; closures from an `Events` autoload.
+# Traffic-flow round (Bennett: "cars need to keep moving and not clip through each other"): every car follows the car ahead
+# in its lane (same road and direction, or the lane of the road it will turn onto) with the Intelligent Driver Model plus a
+# hard no-overlap clamp; junctions are reserved (jl): cars of one road (either direction) share a junction, a car that turns
+# or crosses has it alone, waiting cars are served in turn (jq), a car is granted a junction only if there is room beyond it,
+# and nothing waits for ever (a waiter is dropped out of sight after JAM_MAX s, forced through after JAM_FORCE s; a car stopped
+# STALL_KILL s is dropped when 45 m from the player, at STALL_HARD s wherever it is). Spawns keep SPAWN_GAP m clear in their lane.
 # World-content round (Bennett: "busy roads need far more cars, and cars get sound"): the arterials (ARTERIALS: Augusta
 # St, Church St, Academy St, Laurens Rd, Pleasantburg Dr, Wade Hampton Blvd, Poinsett Hwy) get their own cars on top of
 # the ring budget, ART_PER_KM by the length of them inside the ring (4-8x the other streets' density, check_crowd);
@@ -14,16 +20,38 @@ extends Node3D
 
 const GEO = preload("res://crowd/geo.gd")
 const CATALOG = "res://assets/v2/vehicles/ambient_vehicle_catalog.json"
-const BUDGET := {"High": 20, "Low": 8}
+const BUDGET := {"High": 26, "Low": 10}
 const ARTERIALS := ["Augusta Street", "Augusta Road", "Church Street", "Academy Street", "Laurens Road", "Pleasantburg Drive", "Wade Hampton Boulevard", "Poinsett Highway"]
-const ART_PER_KM := 24.0         # cars per km of arterial (both directions) at the busiest hour (~5x the other streets)
-const ART_CAP := {"High": 32, "Low": 12}
+const ART_PER_KM := 27.0         # modestly busier arterials around downtown and the SRT
+const ART_CAP := {"High": 40, "Low": 16}
 const DT_STOP := 8.0             # m before a downtown junction: behind its crosswalk
 const DOWNTOWN := 1500.0
 const AUDIO_CARS := 6            # the nearest cars heard
 const AUDIO_R := 40.0
 const RING := 300.0
 const SPAWN_MIN := 150.0
+const PROX := true               # physical-proximity backstop (bins)
+const CAR_BIN := 8.0
+const CAR_LEN := 4.6              # bumper to bumper (2 x CAR_HALF.y)
+const IDM_A := 2.2                # max acceleration (m/s2)
+const IDM_B := 3.0                # comfortable braking
+const IDM_T := 1.2                # time headway (s)
+const IDM_S0 := 2.0               # standstill gap (m)
+const MIN_GAP := 0.3              # hard floor between bumpers, whatever the model says
+const LOOK := 70.0                # m before the end of a road: pick the next road, look for a leader on it
+const JOUT := 7.0                 # m past a junction centre: the box is clear again (cross lanes + half a car)
+const JAM_MAX := 6.0              # s waiting at a junction line before the waiter is dropped (out of sight)
+const JAM_FORCE := 12.0           # s before a waiter near the player is let through anyway
+const STALL_KILL := 10.0
+const STALL_HARD := 25.0
+const KEEP_R := 45.0              # m: cars nearer the player than this are not dropped for jams unless they hit STALL_HARD
+const SPAWN_GAP := 26.0           # m of clear lane both ways at a spawn
+const CLEAR_T := 1.8              # s: a waiter may take a box whose holders will be out of it in this time
+const EMPTY := []
+const NOJ := Vector2i(-2147483647, 0)
+const CLUSTER_R := 22.0          # m: junctions closer than this share one reservation (two boxes 12 m apart deadlock otherwise)
+const CAR_HALF := Vector2(0.95, 2.3)  # body half width/length (crowd.gd rider collision dimensions)
+const CAR_CLEARANCE := 0.55
 const V := {"residential": 11.0, "unclassified": 10.0, "living_street": 5.0, "tertiary": 13.0, "secondary": 13.0, "primary": 13.0, "trunk": 13.0}
 const ROAD_W := {"trunk": 12.0, "primary": 10.0, "secondary": 9.0, "tertiary": 8.0, "residential": 6.0, "unclassified": 6.0, "living_street": 5.0}  # world_builder.ROAD_W
 const MAIN := ["North Main Street", "South Main Street"]
@@ -35,7 +63,8 @@ signal honk(car: Dictionary)
 var crowd: Node
 var roads := []       # {line, cls, main}
 var adj := {}         # vertex key -> Array[[road, vertex]]
-var inter := {}       # road -> PackedFloat32Array: s of intersections (stop 2 s)
+var inter := {}       # road -> PackedFloat32Array: s of intersections (junction boxes; downtown stop lines)
+var inter_k := {}     # road -> Array[Vector2i]: vkey of each inter[] vertex
 var _bad := {}        # road -> true when it runs along the trail or through a park (lazy)
 var _tcross := {}     # road -> PackedFloat32Array: s where it crosses a trail (lazy)
 var models := {}      # name -> [glb, lod1, wheel radius, default paint]
@@ -50,6 +79,22 @@ var art_roads := PackedInt32Array()  # indices of the arterial roads
 var art_m := 0.0                    # arterial length inside the ring at the last census (m)
 var _voices := []                   # [roll, hum] AudioStreamPlayer3D pairs, moved onto the nearest cars
 var _audio_t := 0.0
+var _now := 0.0
+var _pos := Vector2.ZERO
+var lanes := {}       # ri * 2 + (dir > 0) -> Array of cars, rebuilt every tick (leader search)
+var by_id := {}
+var bins := {}        # CAR_BIN m cells -> cars, rebuilt every tick (the physical-proximity backstop)
+var jl := {}          # junction vkey -> {g: group, c: [car ids]} (reservation)
+var jq := {}          # junction vkey -> {g, id, t}: the longest waiting car, served next
+var _kill := []
+var stats := {"stall_kill": 0, "jam_kill": 0, "forced": 0, "holder_kill": 0, "spawn_refused": 0}
+
+static func far_due(frame: int, phase: int, ticks: int) -> bool:
+	var hz := float(maxi(1, ticks))
+	return floori(float(frame + phase) * 20.0 / hz) > floori(float(frame - 1 + phase) * 20.0 / hz)
+
+static func scan_stride(ticks: int) -> int:
+	return maxi(1, roundi(float(ticks) / 10.0))
 
 static func vkey(p: Vector2) -> Vector2i:
 	return Vector2i(roundi(p.x * 10.0), roundi(p.y * 10.0))
@@ -75,12 +120,16 @@ func setup():
 	for ri in roads.size():
 		var l: Dictionary = roads[ri].line
 		var out := PackedFloat32Array()
+		var keys := []
 		for vi in l.pts.size():
 			var e: Array = adj[vkey(l.pts[vi])]
 			var interior: bool = vi > 0 and vi < l.pts.size() - 1
 			if e.size() >= 3 or (e.size() == 2 and (interior or e.any(func(x): return x[1] > 0 and x[1] < roads[x[0]].line.pts.size() - 1))):
 				out.append(l.cum[vi])
+				keys.append(vkey(l.pts[vi]))
 		inter[ri] = out
+		inter_k[ri] = keys
+	_cluster()
 	crowd.lines.road = roads.map(func(r): return r.line)
 	crowd.grid.road = crowd._index(crowd.lines.road)
 	var cat = JSON.parse_string(FileAccess.get_file_as_string(CATALOG)) if FileAccess.file_exists(CATALOG) else {"modules": []}
@@ -89,6 +138,42 @@ func setup():
 		if ResourceLoader.exists(p):
 			var d: Array = m.metadata.get("paint_default_srgb", [190, 196, 202])
 			models[m.name] = [p, "res://" + m.get("lod1", {}).get("asset", "").trim_prefix("game/"), float(m.metadata.get("wheel_radius_m", 0.34)), Color8(d[0], d[1], d[2])]
+
+# Junction vertices within CLUSTER_R of each other (transitively) get one reservation key: inter_k holds the cluster's key.
+func _cluster():
+	var pts := {}  # vkey -> xz
+	for ri in roads.size():
+		var l: Dictionary = roads[ri].line
+		var ks: Array = inter_k[ri]
+		for i in ks.size():
+			if not pts.has(ks[i]):
+				pts[ks[i]] = GEO.at(l, inter[ri][i])
+	var grid := {}
+	for k in pts:
+		var c := Vector2i(floori(pts[k].x / CLUSTER_R), floori(pts[k].y / CLUSTER_R))
+		if grid.has(c): grid[c].append(k)
+		else: grid[c] = [k]
+	var parent := {}
+	for k in pts:
+		parent[k] = k
+	for k in pts:
+		var c := Vector2i(floori(pts[k].x / CLUSTER_R), floori(pts[k].y / CLUSTER_R))
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				for o in grid.get(c + Vector2i(dx, dz), []):
+					if o != k and pts[o].distance_squared_to(pts[k]) < CLUSTER_R * CLUSTER_R:
+						var a: Vector2i = k
+						while parent[a] != a: a = parent[a]
+						var b: Vector2i = o
+						while parent[b] != b: b = parent[b]
+						if a != b:
+							parent[a] = b
+	for ri in inter_k:
+		var ks: Array = inter_k[ri]
+		for i in ks.size():
+			var a: Vector2i = ks[i]
+			while parent[a] != a: a = parent[a]
+			ks[i] = a
 
 # Busy-ness of roads: mornings and evenings, downtown evenings, none 02:00..05:00.
 static func busy(h: float, downtown: bool) -> float:
@@ -164,7 +249,7 @@ func census(fill: bool, pos: Vector2):
 			if is_art:
 				n_art -= 1
 			_drop(car)
-	var art_tries := 60 if fill else 4
+	var art_tries := 240 if fill else 6  # spawns keep SPAWN_GAP clear, so more tries fit the same count
 	var art_total := 0.0
 	for e in art_segs:
 		art_total += e[2] - e[1]
@@ -186,11 +271,11 @@ func census(fill: bool, pos: Vector2):
 			continue
 		if cars.any(func(o): return o.xz.distance_to(xz) < 10.0) or Array(tcross(ri)).any(func(sx): return absf(sx - s) < 8.0):
 			continue
-		_spawn(ri, s, xz)
-		n_art += 1
+		if _spawn(ri, s, xz):
+			n_art += 1
 	var cells: Array = crowd._cells("road", pos, 0.0 if fill else SPAWN_MIN)
 	var main_cells := cells.filter(_has_main)
-	var tries := 80 if fill else 3
+	var tries := 240 if fill else 4
 	while cars.size() - n_art < want and tries > 0 and not cells.is_empty():
 		tries -= 1
 		var pick: Vector2i = main_cells[rng.randi() % main_cells.size()] if not main_cells.is_empty() and rng.randf() < 0.35 else cells[rng.randi() % cells.size()]
@@ -208,14 +293,32 @@ func census(fill: bool, pos: Vector2):
 			continue  # the arterials have their own budget above
 		_spawn(ri, s, xz)
 
-func _spawn(ri: int, s: float, xz: Vector2):
+# A spawn needs SPAWN_GAP m of clear lane both ways (same road and direction), room to the end of the road, and to be clear
+# of every junction box of its road. Returns false (no car made) when it does not fit.
+func _spawn(ri: int, s: float, xz: Vector2) -> bool:
+	var l: Dictionary = roads[ri].line
+	var dir := 1 if rng.randf() < 0.5 else -1
+	if ((l.len - s) if dir > 0 else s) < SPAWN_GAP:
+		stats.spawn_refused += 1
+		return false
+	for o in cars:
+		if o.ri == ri and o.dir == dir and absf(o.s - s) < SPAWN_GAP:
+			stats.spawn_refused += 1
+			return false
+	for sx in inter[ri]:
+		if absf(sx - s) < JOUT + 4.0:
+			stats.spawn_refused += 1
+			return false
 	var names := models.keys()
-	var car := {"ri": ri, "s": s, "dir": 1 if rng.randf() < 0.5 else -1, "v": 0.0, "stop": -1.0, "pause": 0.0, "xz": xz, "yaw": 0.0,
+	var car := {"ri": ri, "s": s, "dir": dir, "v": 0.0, "tstop": -1.0, "pause": 0.0, "xz": xz, "yaw": 0.0,
 		"model": names[rng.randi() % names.size()] if not names.is_empty() else "", "paint": PAINTS[rng.randi() % PAINTS.size()],
-		"node": null, "blocked": 0.0, "honked": false, "wheel": 0.0, "target": 0.0, "id": rng.randi()}
+		"node": null, "blocked": 0.0, "honked": false, "wheel": 0.0, "target": 0.0, "id": rng.randi(),
+		"jsig": -1, "ji": 0, "holds": [], "jdone": NOJ, "jwait": 0.0, "nxt": null,
+		"stall": 0.0, "obsb": false, "prox": null, "dead": false, "force": false}
 	_enter(car, ri)
 	car.v = car.v0
 	cars.append(car)
+	return true
 
 func _has_main(cl: Vector2i) -> bool:
 	var e: PackedInt32Array = crowd.grid.road[cl]
@@ -228,8 +331,10 @@ func _enter(car: Dictionary, ri: int):
 	car.ri = ri
 	car.v0 = rng.randf_range(3.0, 5.0) if r.main else minf(13.0, V[r.cls]) * rng.randf_range(0.85, 1.0)
 	car.lane = 1.8 if r.main else ROAD_W[r.cls] / 4.0
+	car.target = car.v0
 
 func _drop(car: Dictionary):
+	_release(car)
 	if car.node:
 		remove_child(car.node)
 		if not pool.has(car.model): pool[car.model] = []
@@ -237,32 +342,64 @@ func _drop(car: Dictionary):
 	cars.erase(car)
 
 func tick(dt: float, pos: Vector2):
+	_now += dt
+	_pos = pos
 	_census_t -= dt
 	if _census_t <= 0.0:
 		_census_t = 1.0
 		census(false, pos)
+		_purge()
 	_frame += 1
 	var obs := []  # [xz, is_player]
 	obs.append([pos, true])
 	if crowd.trolley and crowd.trolley.t.has("xz"): obs.append([crowd.trolley.t.xz, false])
 	for cab in crowd.pedicab.cabs: obs.append([cab.xz, false])
-	for car in cars: obs.append([car.xz, false])
 	for a in crowd.agents:
 		if a.kind == "sidewalk" or a.kind == "bike": obs.append([a.xz, false])
+	# lane lists for the leader search (a lane = one road in one direction), rebuilt every tick
+	lanes = {}
+	bins = {}
+	by_id.clear()
+	for c in cars:
+		var cell := Vector2i(floori(c.xz.x / CAR_BIN), floori(c.xz.y / CAR_BIN))
+		if bins.has(cell): bins[cell].append(c)
+		else: bins[cell] = [c]
+		var key: int = c.ri * 2 + (1 if c.dir > 0 else 0)
+		if lanes.has(key): lanes[key].append(c)
+		else: lanes[key] = [c]
+		by_id[c.id] = c
 	if not Engine.is_editor_hint():
 		_audio(dt, pos)
-	for car in cars:  # perf round: cars out of sight (no node, > 170 m) drive at a third of the rate, three steps at once
+	for car in cars:  # cars out of sight update at 20 Hz, accumulating their actual elapsed time
+		if car.dead:
+			continue
 		if car.node == null and car.xz.distance_squared_to(pos) > 28900.0:
-			if (_frame + int(car.id)) % 3 == 0:
-				_drive(car, dt * 3.0, obs)
+			car.far_dt = float(car.get("far_dt", 0.0)) + dt
+			var phase: int = int(car.id) % 3
+			if far_due(_frame, phase, Engine.physics_ticks_per_second):
+				_drive(car, car.far_dt, obs)
+				car.far_dt = 0.0
 		else:
+			car.far_dt = 0.0
 			_drive(car, dt, obs)
+	if not _kill.is_empty():
+		for c in _kill:
+			_drop(c)
+		_kill.clear()
+
+# Intelligent Driver Model braking term: A * (s* / gap)^2 with s* = s0 + v T + v dv / (2 sqrt(A B)).
+static func idm_int(v: float, gap: float, dv: float, s0: float, headway: float) -> float:
+	var ss := s0 + maxf(0.0, v * headway + v * dv / (2.0 * sqrt(IDM_A * IDM_B)))
+	var q := ss / maxf(gap, 0.1)
+	return IDM_A * q * q
 
 func _drive(car: Dictionary, dt: float, obs: Array):
 	var r: Dictionary = roads[car.ri]
 	var l: Dictionary = r.line
-	var f: Vector2 = GEO.tangent(l, car.s) * car.dir
-	if (_frame + car.id) % 6 == 0:  # obstacle scan at 10 Hz per car
+	var dir: int = car.dir
+	var sig: int = car.ri * 2 + (1 if dir > 0 else 0)
+	if (_frame + car.id) % scan_stride(Engine.physics_ticks_per_second) == 0:  # obstacle scan at 10 Hz per near car
+		var f: Vector2 = GEO.tangent(l, car.s) * dir
 		var target: float = car.v0
 		var by_player := false
 		for o in obs:
@@ -274,65 +411,332 @@ func _drive(car: Dictionary, dt: float, obs: Array):
 					target = lim
 					by_player = o[1]
 		car.target = target
+		car.prox = _proximity(car, f) if PROX else null
+		car.obsb = target < 0.5
 		car.blocked = car.blocked + dt * 6.0 if by_player and target == 0.0 else 0.0
 		if car.blocked > 3.0 and not car.honked:
 			car.honked = true
 			honks += 1
 			pass  # horn removed (sound round: no traffic noise)
 			honk.emit(car)
-		if _closed(car.xz + f * 10.0):
-			car.dir = -car.dir
-	var target: float = car.target
+		if _closed(car.xz + f * 10.0) and _lane_clear(car.ri * 2 + (0 if dir > 0 else 1), car.s):
+			car.dir = -dir
+			dir = car.dir
+			sig = car.ri * 2 + (1 if dir > 0 else 0)
+			car.nxt = null
+	var v: float = car.v
+	var s: float = car.s
+	var rem: float = (l.len - s) if dir > 0 else s
+	if car.nxt == null and rem < LOOK:
+		_plan(car)
+	# --- leader: nearest car ahead in this lane, else in the lane of the road we turn onto
+	var lead = null
+	var lead_d := INF  # centre to centre along the path
+	for o in lanes.get(sig, EMPTY):
+		if o.id == car.id:
+			continue
+		var d: float = (o.s - s) * dir
+		if (d > 0.0 or (d == 0.0 and o.id < car.id)) and d < lead_d:
+			lead_d = d
+			lead = o
+	var nx = car.nxt
+	if lead == null and nx != null and nx.ri >= 0 and rem < LOOK:
+		for o in lanes.get(nx.ri * 2 + (1 if nx.dir > 0 else 0), EMPTY):
+			var d: float = (o.s - nx.s0) * nx.dir
+			if d > -CAR_LEN * 0.5 and rem + maxf(d, 0.0) < lead_d:
+				lead_d = rem + maxf(d, 0.0)
+				lead = o
+	var px = car.prox  # the nearest car physically in front (any lane or road), found at 10 Hz: roads meeting at an angle, hairpins
+	if px != null and not px.dead:
+		var dd: Vector2 = px.xz - car.xz
+		var fwx: Vector2 = GEO.tangent(l, s) * dir
+		var pf := dd.dot(fwx)
+		if pf > 0.3 and pf < lead_d and pf < CAR_BIN + 2.0 and absf(dd.dot(GEO.right(fwx))) < 2.4:
+			lead_d = pf
+			lead = px
+	# --- junction reservation and stop lines
+	var stop_gap := INF  # centre distance to the point this car must stop at
+	var inter_r: PackedFloat32Array = inter[car.ri]
+	var n := inter_r.size()
+	if car.jsig != sig:
+		car.jsig = sig
+		car.ji = inter_r.bsearch(s - JOUT) if dir > 0 else inter_r.bsearch(s + JOUT, false) - 1
+	var ji: int = car.ji
+	if dir > 0:
+		while ji < n and inter_r[ji] < s - JOUT: ji += 1
+	else:
+		while ji >= 0 and inter_r[ji] > s + JOUT: ji -= 1
+	car.ji = ji
+	var waiting := false
+	var holds: Array = car.holds
+	for i in range(holds.size() - 1, -1, -1):  # release the boxes this car has cleared
+		var h: Dictionary = holds[i]
+		var past: bool = ((h.sx - s) * dir < -JOUT) if h.ri == car.ri else car.xz.distance_squared_to(h.xz) > JOUT * JOUT
+		if past:
+			_release(car, i)
+	var k := ji
+	while k >= 0 and k < n:  # boxes behind/at the car (hold them), then the first one ahead (stop line, reservation)
+		var sx: float = inter_r[k]
+		var ahead: float = (sx - s) * dir
+		var jk: Vector2i = inter_k[car.ri][k]
+		if _holds(car, jk):
+			if ahead > 0.0 and ahead < 30.0:  # a close neighbour in the same cluster: keep the reservation through it
+				for h in holds:
+					if h.k == jk:
+						h.ri = car.ri
+						h.sx = sx
+						h.xz = GEO.at(l, sx)
+			k += dir
+			continue
+		var group: int = car.ri  # through traffic of one road shares its junction, either way
+		if sx <= 0.05 or sx >= l.len - 0.05:  # the end of the road: straight on into the next way (and back) shares, a turn is alone
+			var ng = car.nxt
+			group = 1000000 + mini(car.ri, ng.ri) * 5000 + maxi(car.ri, ng.ri) if ng != null and ng.ri >= 0 and ng.straight else -1 - (int(car.id) & 0x3fffffff)
+		if ahead <= 0.0:  # behind or at the centre and not held: it has cleared this box (spawns keep out of them)
+			k += dir
+			continue
+		var line_gap := ahead - DT_STOP
+		var need_pause: bool = r.down and car.jdone != jk
+		if need_pause:  # downtown: a full stop behind the crosswalk, 2-4 s (more while people wait), then ask for the box
+			stop_gap = line_gap
+			if line_gap < 1.2 and v < 1.0 and car.pause <= 0.0:
+				car.jdone = jk
+				car.pause = rng.randf_range(2.0, 4.0) + (2.0 if _waiting(GEO.at(l, sx)) else 0.0)
+		elif ahead < DT_STOP + v * v / 10.0 + 1.5:  # decide while a firm stop (5 m/s2) is still possible
+			var exit_ok: bool = lead == null or lead.v > 3.0 or lead_d - CAR_LEN > ahead + JOUT + 1.0
+			if car.force or _try_lock(car, jk, group, exit_ok, l, sx):
+				car.jwait = 0.0
+			else:
+				stop_gap = line_gap
+				waiting = true
+				var jh = jl.get(jk)
+				if jh != null and _now - jh.t < JAM_MAX * 0.5:  # the box is still turning over: a queue, not a jam
+					car.jwait = 0.0
+				elif v < 0.5:
+					car.jwait += dt
+					if car.jwait > JAM_MAX:
+						_jam(car, jk)
+		break
+	if not waiting:
+		car.jwait = 0.0
+	# trail crossings: stop 6 m short of the corridor, 2 s, then go
+	var tc := tcross(car.ri)
+	if tc.size() > 0 and car.pause <= 0.0:
+		for sx in tc:
+			var ahead: float = (sx - s) * dir
+			if ahead > 0.0 and ahead < 60.0 and absf(car.tstop - sx) > 0.1:
+				var tg := ahead - 6.0
+				if tg < 1.2 and v < 1.0:
+					car.tstop = sx
+					car.pause = 2.0
+				elif tg < stop_gap:
+					stop_gap = tg
+	# --- longitudinal control (IDM), then the hard limits
+	var vt: float = car.target
+	if nx != null and nx.ri >= 0 and nx.slow and rem < 60.0:  # ease off for the turn
+		vt = minf(vt, sqrt(36.0 + 4.0 * maxf(0.0, rem - 2.0)))
+	var paused := false
+	var acc: float
 	if car.pause > 0.0:
 		car.pause -= dt
-		target = 0.0
+		paused = true
+		acc = -6.0 if v > 0.0 else 0.0
+	elif vt < 0.3:
+		acc = -6.0 if v > 0.0 else 0.0
 	else:
-		var down: bool = r.down
-		for sx in inter[car.ri]:
-			var ahead: float = (sx - car.s) * car.dir
-			if absf(car.stop - sx) <= 0.1:
-				continue
-			if down:  # behind the crosswalk: ease to a stop DT_STOP m short of the junction, then 2-4 s (more while people wait)
-				if ahead > DT_STOP - 0.5 and ahead < DT_STOP + 22.0:
-					target = minf(target, maxf(0.0, (ahead - DT_STOP) * 0.9))
-				elif ahead > 0.0 and ahead <= DT_STOP - 0.5 and car.v < 1.5:
-					car.stop = sx
-					car.pause = rng.randf_range(2.0, 4.0) + (2.0 if _waiting(GEO.at(l, sx)) else 0.0)
-					target = 0.0
-			elif ahead > 0.0 and ahead < 3.0:
-				car.stop = sx
-				car.pause = 2.0
-		for sx in tcross(car.ri):  # yield before the trail corridor
-			var ahead: float = (sx - car.s) * car.dir
-			if ahead > 4.0 and ahead < 7.0 and absf(car.stop - sx) > 0.1:
-				car.stop = sx
-				car.pause = 2.0
-	car.v = move_toward(car.v, target, dt * (6.0 if target < car.v else 2.5))
-	car.s += car.v * car.dir * dt
+		acc = maxf(-6.0, IDM_A * (1.0 - pow(v / vt, 4.0)))
+	var brake := 0.0
+	if lead != null:
+		brake = idm_int(v, lead_d - CAR_LEN, v - lead.v, IDM_S0, IDM_T)
+	if stop_gap < INF:
+		brake = maxf(brake, idm_int(v, stop_gap, v, 0.3, 0.0))
+	acc = clampf(acc - brake, -9.0, IDM_A)
+	var vn := maxf(0.0, v + acc * dt)
+	var ds := 0.5 * (v + vn) * dt
+	if lead != null:  # never closer than MIN_GAP bumper to bumper, whatever the model asked for
+		var room := maxf(0.0, lead_d - CAR_LEN - MIN_GAP)
+		if ds > room:
+			ds = room
+			vn = minf(vn, ds / dt)
+	if stop_gap < INF and ds > stop_gap + 1.5:
+		ds = maxf(0.0, stop_gap + 1.5)
+		vn = minf(vn, ds / dt)
+	car.v = vn
+	# --- stalled cars: never for ever
+	if vn < 0.3 and not paused and not car.obsb:
+		car.stall += dt
+		if car.stall > STALL_KILL and not car.dead and (car.stall > STALL_HARD or car.xz.distance_squared_to(_pos) > KEEP_R * KEEP_R):
+			car.dead = true
+			stats.stall_kill += 1
+			_kill.append(car)
+	else:
+		car.stall = 0.0
+	car.s += ds * dir
 	if car.s < 0.0 or car.s > l.len:
 		_next_road(car)
 		r = roads[car.ri]
 		l = r.line
-	f = GEO.tangent(l, car.s) * car.dir
-	car.xz = GEO.at(l, car.s) + GEO.right(f) * car.lane
-	car.yaw = GEO.yaw(f)
+	var f2: Vector2 = GEO.tangent(l, car.s) * car.dir
+	car.xz = GEO.at(l, car.s) + GEO.right(f2) * car.lane
+	car.yaw = GEO.yaw(f2)
 	if car.xz.distance_to(crowd.player_xz()) < 160.0 or car.node:
 		_visual(car, dt)
 
-func _next_road(car: Dictionary):
+func _proximity(car: Dictionary, f: Vector2):
+	var c := Vector2i(floori(car.xz.x / CAR_BIN), floori(car.xz.y / CAR_BIN))
+	var rt := GEO.right(f)
+	var best := CAR_BIN + 2.0
+	var hit = null
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for o in bins.get(c + Vector2i(dx, dz), EMPTY):
+				if o.id == car.id:
+					continue
+				var dd: Vector2 = o.xz - car.xz
+				var fwd := dd.dot(f)
+				if fwd > 0.3 and fwd < best and absf(dd.dot(rt)) < 2.4:
+					best = fwd
+					hit = o
+	return hit
+
+func _lane_clear(key: int, s: float) -> bool:
+	for o in lanes.get(key, EMPTY):
+		if absf(o.s - s) < 12.0:
+			return false
+	return true
+
+# The junction box at vertex jk (centre l at sx): may this car have it? Cars of one road (either way) share it, a car that
+# turns (or ends its road there) has it alone; the longest waiter is served before newcomers of another group.
+func _try_lock(car: Dictionary, jk: Vector2i, group: int, exit_ok: bool, l: Dictionary, sx: float) -> bool:
+	var q = jq.get(jk)
+	if not exit_ok:  # no room beyond the box: not a reason to make others wait
+		if q != null and q.id == car.id:
+			jq.erase(jk)
+		return false
+	var h = jl.get(jk)
+	var free: bool = h == null or h.c.is_empty() or (h.g == group and group >= 0)
+	if not free and h != null and _clearing(h, jk):  # the holders are leaving the box before this car could reach it
+		free = true
+		h.g = group
+	var conflict := not free
+	if free and q != null and q.id != car.id and q.g != group and _now - q.t > 1.5 and _now - q.t < 9.0 and by_id.has(q.id):
+		free = false
+	if free:
+		_grant(car, jk, group, l, sx)
+		if q != null and q.id == car.id:
+			jq.erase(jk)
+	elif conflict and (q == null or q.id == car.id or _now - q.t >= 9.0 or not by_id.has(q.id)):
+		jq[jk] = {"g": group, "id": car.id, "t": q.t if q != null and q.id == car.id else _now}
+	return free
+
+func _clearing(h: Dictionary, jk: Vector2i) -> bool:
+	for id in h.c:
+		var o = by_id.get(id)
+		if o == null:
+			continue
+		var rec = null
+		for x in o.holds:
+			if x.k == jk:
+				rec = x
+		if rec == null:
+			return false
+		var pastd: float = (o.s - rec.sx) * o.dir if rec.ri == o.ri else o.xz.distance_to(rec.xz)
+		if pastd < 1.0 or (JOUT - pastd) / maxf(o.v, 0.5) > CLEAR_T:
+			return false
+		var ir: PackedFloat32Array = inter[o.ri]  # about to cross another box of this cluster: not leaving
+		var ik: Array = inter_k[o.ri]
+		for i in ir.size():
+			if ik[i] == jk and (ir[i] - o.s) * o.dir > 0.5 and (ir[i] - o.s) * o.dir < 30.0:
+				return false
+	return true
+
+func _holds(car: Dictionary, jk: Vector2i) -> bool:
+	for h in car.holds:
+		if h.k == jk:
+			return true
+	return false
+
+func _grant(car: Dictionary, jk: Vector2i, group: int, l: Dictionary, sx: float):
+	var h = jl.get(jk)
+	if h == null:
+		h = {"g": group, "c": [], "t": _now}
+		jl[jk] = h
+	elif h.c.is_empty():
+		h.g = group
+	h.t = _now
+	h.c.append(car.id)
+	car.holds.append({"k": jk, "ri": car.ri, "sx": sx, "xz": GEO.at(l, sx)})
+
+# Give up one box (index i), or all of them.
+func _release(car: Dictionary, i := -1):
+	var hs: Array = car.holds
+	for j in range(hs.size() - 1, -1, -1):
+		if i < 0 or j == i:
+			var h = jl.get(hs[j].k)
+			if h != null:
+				h.c.erase(car.id)
+			hs.remove_at(j)
+
+# A car has waited JAM_MAX s at a junction line: out of sight it just goes away (and takes a long-stalled holder with it);
+# near the player it is let through after JAM_FORCE s.
+func _jam(car: Dictionary, jk: Vector2i):
+	var h = jl.get(jk)
+	if h != null:
+		for id in h.c.duplicate():
+			var o = by_id.get(id)
+			if o != null and not o.dead and o.v < 0.3 and o.stall > 3.0 and o.xz.distance_squared_to(_pos) > KEEP_R * KEEP_R:
+				o.dead = true
+				stats.holder_kill += 1
+				_kill.append(o)
+	if car.dead:
+		return
+	if car.xz.distance_squared_to(_pos) > KEEP_R * KEEP_R:
+		car.dead = true
+		stats.jam_kill += 1
+		_kill.append(car)
+	elif car.jwait > JAM_FORCE:
+		car.force = true
+		stats.forced += 1
+
+func _purge():
+	for k in jl.keys():
+		if jl[k].c.is_empty():
+			jl.erase(k)
+	for k in jq.keys():
+		if _now - jq[k].t > 9.0:
+			jq.erase(k)
+
+# Pick the road this car turns onto at the end of its own, ahead of time: its lane then has a leader across the joint.
+func _plan(car: Dictionary):
 	var l: Dictionary = roads[car.ri].line
-	var end: Vector2 = l.pts[-1] if car.s > l.len else l.pts[0]
+	var end: Vector2 = l.pts[-1] if car.dir > 0 else l.pts[0]
 	var opts: Array = adj.get(vkey(end), []).filter(func(x): return x[0] != car.ri and not bad(x[0]))
 	if opts.is_empty():
-		car.dir = -car.dir  # dead end: U-turn
-		car.s = clampf(car.s, 0.0, l.len)
+		car.nxt = {"ri": -1}  # dead end: U-turn
 		return
 	var o: Array = opts[rng.randi() % opts.size()]
 	var nl: Dictionary = roads[o[0]].line
-	_enter(car, o[0])
-	car.dir = 1 if o[1] == 0 else (-1 if o[1] == nl.pts.size() - 1 else (1 if rng.randf() < 0.5 else -1))
-	car.s = nl.cum[o[1]]
-	car.stop = car.s
+	var ndir: int = 1 if o[1] == 0 else (-1 if o[1] == nl.pts.size() - 1 else (1 if rng.randf() < 0.5 else -1))
+	var t_out: Vector2 = GEO.tangent(l, l.len if car.dir > 0 else 0.0) * car.dir
+	var t_in: Vector2 = GEO.tangent(nl, nl.cum[o[1]]) * ndir
+	car.nxt = {"ri": o[0], "dir": ndir, "s0": nl.cum[o[1]], "slow": t_out.dot(t_in) < 0.8, "straight": t_out.dot(t_in) > 0.94}
+
+func _next_road(car: Dictionary):
+	if car.nxt == null:
+		_plan(car)
+	var nx: Dictionary = car.nxt
+	car.nxt = null
+	if nx.ri < 0:
+		var l: Dictionary = roads[car.ri].line
+		car.dir = -car.dir  # dead end: U-turn
+		car.s = clampf(car.s, 0.0, l.len)
+		return
+	_enter(car, nx.ri)
+	car.dir = nx.dir
+	car.s = nx.s0
+	car.tstop = car.s
+	car.force = false
+	car.stall = 0.0
 
 func _visual(car: Dictionary, dt: float):
 	if car.node == null:
@@ -345,7 +749,10 @@ func _visual(car: Dictionary, dt: float):
 	var n: Node3D = car.node
 	if car.xz.distance_squared_to(car.get("gxz", Vector2.INF)) > 1.0:  # ground re-sampled every metre (perf round)
 		car.gxz = car.xz
-		car.gy = crowd.main.ground(car.xz, false, false).y + 0.15  # the street ribbon's lift (world_builder Y.roads)
+		var base_y: float = crowd.main.ground(car.xz, false, false).y
+		var world: Node = crowd.main.get_node_or_null("World")
+		var bridge_y: float = world.bridge_road_y(car.xz, false) if world else -INF
+		car.gy = maxf(base_y, bridge_y) + 0.15  # road lift; overpass height is vehicle-only
 	n.position = Vector3(car.xz.x, car.gy, car.xz.y)  # main.ground: the street surface (ribbon lift incl.)
 	n.rotation.y = car.yaw
 	car.wheel += car.v * dt

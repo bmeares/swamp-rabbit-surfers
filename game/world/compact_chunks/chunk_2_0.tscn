@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_olq7l"]
+albedo_color = Color(0.44313726, 0.3254902, 0.23529412, 1)
+roughness = 0.92
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_63kqv"]
+top_radius = 0.225
+bottom_radius = 0.378
+height = 3.06
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lbicq"]
+albedo_color = Color(0.27058825, 0.4, 0.23529412, 1)
+roughness = 0.92
+
+[sub_resource type="SphereMesh" id="SphereMesh_8eg4f"]
+radius = 1.98
+height = 3.87
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_54da2"]
+albedo_color = Color(0.62352943, 0.47058824, 0.39215687, 1)
+roughness = 0.96
+
+[sub_resource type="BoxMesh" id="BoxMesh_vgbki"]
+size = Vector3(12, 6.5, 10)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_63kqv"]
+albedo_color = Color(0.44313726, 0.3254902, 0.23529412, 1)
+roughness = 0.92
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_lbicq"]
+top_radius = 0.225
+bottom_radius = 0.378
+height = 3.06
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8eg4f"]
+albedo_color = Color(0.27058825, 0.4, 0.23529412, 1)
+roughness = 0.92
+
+[sub_resource type="SphereMesh" id="SphereMesh_qbebx"]
+radius = 1.98
+height = 3.87
+
+[node name="Chunk_2_0" type="Node3D" unique_id=1815705696]
+metadata/chunk_id = Vector2i(2, 0)
+
+[node name="@MeshInstance3D@154" type="MeshInstance3D" parent="." unique_id=509711056]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 297, 1.53, 70)
+material_override = SubResource("StandardMaterial3D_olq7l")
+mesh = SubResource("CylinderMesh_63kqv")
+
+[node name="@MeshInstance3D@155" type="MeshInstance3D" parent="." unique_id=2089672163]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 297, 3.6, 70)
+material_override = SubResource("StandardMaterial3D_lbicq")
+mesh = SubResource("SphereMesh_8eg4f")
+
+[node name="Neighborhood House" type="MeshInstance3D" parent="." unique_id=70807187]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 288, 3.25, 64)
+material_override = SubResource("StandardMaterial3D_54da2")
+mesh = SubResource("BoxMesh_vgbki")
+
+[node name="AuthoredTreeTrunk" type="MeshInstance3D" parent="." unique_id=1429804925]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 297, 1.53, 70)
+material_override = SubResource("StandardMaterial3D_63kqv")
+mesh = SubResource("CylinderMesh_lbicq")
+
+[node name="AuthoredTreeCrown" type="MeshInstance3D" parent="." unique_id=681289808]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 297, 3.6, 70)
+material_override = SubResource("StandardMaterial3D_8eg4f")
+mesh = SubResource("SphereMesh_qbebx")

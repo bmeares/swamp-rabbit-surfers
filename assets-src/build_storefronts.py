@@ -49,10 +49,8 @@ def facade(g,walk,width,depth,floors,style):
  window(g,doorx,y+.07,1.35,.98,2.20,style)
  for zz in [.95,1.55]:g.rod((doorx+.32,y+.23,zz),(doorx+.32,y+.32,zz),.022,'chrome',sides=8)
  g.rod((doorx+.32,y+.32,.95),(doorx+.32,y+.32,1.55),.024,'chrome',sides=12)
- # Flat sign face, raised emissive lettering and two small gooseneck fixtures.
+ # A blank sign board accepts a verified business sign at this frontage.
  bevel(g,(0,y+.15,2.99),(width-.32,.20,.50),'cloth',.035)
- label={'brick':'TRAIL SUPPLY','stone':'THE BOOKSHOP','painted':'RIVER MARKET'}[style]
- text(g,label,(0,y+.265,2.83),.34 if width>4 else .21)
  for xx in [-width*.30,width*.30]:
   g.tube([(xx,y+.18,3.18),(xx,y+.45,3.50),(xx,y+.67,3.40)], [.023]*3,'steel',sides=8)
   g.ellipsoid((xx,y+.67,3.36),(.11,.13,.035),'gold',segments=12,rings=6)
@@ -103,7 +101,7 @@ def build(name):
  marker('entrance',(-w*.32,d/2+.40,0));marker('sign',(0,d/2+.31,2.99));marker('light',(0,d/2+.67,3.37))
  if corner:marker('entrance_side',(d/2+.40,w*.32,0));marker('sign_side',(d/2+.31,0,2.99));marker('light_side',(d/2+.67,0,3.37))
  texture_stem=f'storefront_{style}_atlas';mat=P.material(name,P.OUT/'buildings',texture_stem);o=g.object(name,mat);o.data.set_sharp_from_angle(angle=math.radians(38))
- P.export('buildings',name,{'footprint_m':[w,d],'total_floors':floors,'roof_height_m':h,'style':style,'front_godot':'-Z','corner_second_front_godot':'+X' if corner else None,'snap_grid_m':1,'facade_projection_m':1.19,'cornice_projection_m':.17,'origin':'shell footprint center at ground','collision':'Closed shell including flat roof; separate balcony walking planes where present. Awnings/railings decorative, no accessible interiors.','emission':'Window atlas, raised fictional shop signs and two gooseneck fixtures; light/sign/entrance markers.','double_sided':True,'texture_stem':texture_stem,**details},texture_stem=texture_stem)
+ P.export('buildings',name,{'footprint_m':[w,d],'total_floors':floors,'roof_height_m':h,'style':style,'front_godot':'-Z','corner_second_front_godot':'+X' if corner else None,'snap_grid_m':1,'facade_projection_m':1.19,'cornice_projection_m':.17,'origin':'shell footprint center at ground','collision':'Closed shell including flat roof; separate balcony walking planes where present. Awnings/railings decorative, no accessible interiors.','emission':'Window atlas and two gooseneck fixtures; blank sign board and light/sign/entrance markers.','double_sided':True,'texture_stem':texture_stem,**details},texture_stem=texture_stem)
  from revise_storefronts import revise
  report=revise(P.OUT/'buildings'/(name+'.glb'))
  # Keep editable source scenes in sync with the final split-mesh GLBs.

@@ -34,6 +34,10 @@ float fpulse(float x, float w, float a, float b) {
 void fragment() {
 	vec3 fn = normalize(cross(dFdx(wpos), dFdy(wpos)));
 	vec3 base = COLOR.rgb;
+	// The City's untextured massing uses white for many lots. Keep a light
+	// limestone reading, but stop those walls from becoming blank white slabs.
+	float chalk = smoothstep(0.78, 0.96, min(base.r, min(base.g, base.b)));
+	base = mix(base, vec3(0.72, 0.66, 0.58), chalk * 0.48);
 	float seed = wall.x;
 	if (abs(fn.y) > 0.5) {  // roof: tar grey with a faint per-building shift and a lighter parapet line
 		ALBEDO = roof_col * (0.9 + 0.2 * seed);
@@ -62,10 +66,19 @@ void fragment() {
 		frame = mix(frame, 0.0, far);
 		float plinth = 1.0 - step(0.9, h);
 		float cap = step(H - 0.55, h);
+		float storey = fpulse(h / 3.2, fwidth(h / 3.2), 0.94, 1.0) * step(4.3, h) * (1.0 - cap);
+		float cornice_shadow = step(H - 0.9, h) * (1.0 - cap);
 		vec3 wallc = base * mix(1.0, 0.72, plinth);
+		wallc = mix(wallc, mix(base, trim_col, 0.23), storey * 0.65);
+		wallc *= 1.0 - 0.12 * cornice_shadow;
 		wallc = mix(wallc, mix(base, trim_col, 0.55), cap);
 		wallc = mix(wallc, base * 0.55, band);
 		vec3 glass = mix(glass_col, sky_col, 0.35 * fract(g.y));  // a sky sheen toward the top of each pane
+		// A dark upper/left reveal reads as a shallow recessed pane at street
+		// distance without adding thousands of tiny window meshes to each tile.
+		float reveal = (1.0 - smoothstep(0.27, 0.35, fract(g.x))) * 0.23
+			+ smoothstep(0.68, 0.76, fract(g.y)) * 0.20;
+		glass *= 1.0 - reveal;
 		vec3 c = mix(wallc, trim_col * 0.95, clamp(frame + sill, 0.0, 1.0));
 		c = mix(c, glass, clamp(win + sg, 0.0, 1.0));
 		ALBEDO = c;

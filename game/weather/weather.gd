@@ -209,6 +209,11 @@ func fog_at(q: Vector2) -> float:  # patch strength at a place, now
 # --- per frame -----------------------------------------------------------------------------------------
 
 func _process(dt: float):
+	var _pt := Time.get_ticks_usec()
+	_process_body(dt)
+	PerfTelemetry.add(&"weather", Time.get_ticks_usec() - _pt)
+
+func _process_body(dt: float):
 	var h := now_hour()
 	if not remote:
 		var s: String = forced if forced != null else planned(h)

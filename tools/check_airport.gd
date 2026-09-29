@@ -23,15 +23,40 @@ func _initialize():
 	airport.setup(main, main, data, ap)
 	await process_frame
 	ok("runway 01/19", airport.runway.size() >= 8 and airport._threshold_a.distance_to(airport._threshold_b) > 1000.0,
-		"%d vertices; length %.0f m" % [airport.runway.size(), airport._threshold_a.distance_to(airport._threshold_b)])
+		"%d vertices; length %.0f m, taxi join %.0f m" % [airport.runway.size(), airport._runway_m, airport._taxi_join_m])
 	ok("aircraft", airport.moving != null and airport.static_planes.size() == 8 and airport.airliners.size() == 2,
 		"moving=%s ramp=%d approach=%d" % [airport.moving != null, airport.static_planes.size(), airport.airliners.size()])
 	var centre: Array = airport.find_children("RunwayCentreline_*", "MeshInstance3D", true, false)
+	var asphalt: MeshInstance3D = airport.get_node_or_null("RunwayAsphaltSurface")
+	var edges: Array = airport.find_children("RunwayEdge*Surface", "MeshInstance3D", true, false)
+	var painted_numbers: Array = airport.find_children("PaintedRunwayNumber_*", "MeshInstance3D", true, false)
+	var taxi_asphalt: Array = airport.find_children("TaxiwayA_*", "MeshInstance3D", true, false)
+	var taxi_centre: Array = airport.find_children("TaxiwayACentre_*", "MeshInstance3D", true, false)
+	var touchdown: Array = airport.find_children("TouchdownZone_*", "MeshInstance3D", true, false)
 	var threshold: Array = airport.find_children("ThresholdBar_*", "MeshInstance3D", true, false)
 	var tie: Array = airport.find_children("TieDownMark_*", "MeshInstance3D", true, false)
 	var papi: Array = airport.find_children("PAPI_*", "MeshInstance3D", true, false)
-	ok("surface marks", centre.size() > 20 and threshold.size() == 16 and tie.size() == 8 and papi.size() == 8,
-		"centre=%d threshold=%d tie-down=%d PAPI=%d" % [centre.size(),threshold.size(),tie.size(),papi.size()])
+	var hold_bars: Array = airport.find_children("TaxiHoldShort_*", "MeshInstance3D", true, false)
+	var hold_sign: Node = airport.find_child("KGMU_HoldShortSign_01_19", true, false)
+	var numbers: Array = airport.find_children("RunwayNumber_*", "Label3D", true, false)
+	var number_axis: Vector2 = (airport._threshold_b-airport._threshold_a).normalized()
+	var numeral_facing := numbers.size() == 2
+	if numeral_facing:
+		numeral_facing = numbers[0].basis.y.dot(Vector3(number_axis.x,0,number_axis.y)) > 0.99 and numbers[0].basis.z.dot(Vector3.UP) > 0.99
+		numeral_facing = numeral_facing and numbers[1].basis.y.dot(Vector3(-number_axis.x,0,-number_axis.y)) > 0.99 and numbers[1].basis.z.dot(Vector3.UP) > 0.99
+		numeral_facing = numeral_facing and numbers[0].get_meta("painted_ref") == "19" and numbers[1].get_meta("painted_ref") == "01"
+	var posts: Array = airport.find_children("RampFencePost_*", "MeshInstance3D", true, false)
+	var fuel: Node = airport.find_child("KGMU_FuelTruck", true, false)
+	var tug: Node = airport.find_child("KGMU_RampTug", true, false)
+	var crew: Array = airport.find_children("KGMU_RampCrew_*", "Node3D", true, false)
+	ok("surface marks", asphalt != null and asphalt.mesh.get_faces().size() >= 900 and edges.size() == 2 and painted_numbers.size() >= 14 and taxi_asphalt.size() > 20 and taxi_centre.size() == taxi_asphalt.size() and centre.size() > 20 and threshold.size() == 16 and touchdown.size() == 24 and tie.size() == 8 and papi.size() == 8 and hold_bars.size() == 4 and hold_sign != null,
+		"draped faces=%d edges=%d painted strokes=%d taxiway A=%d centre=%d threshold=%d TDZ=%d tie-down=%d PAPI=%d hold=%d" % [asphalt.mesh.get_faces().size() if asphalt else 0,edges.size(),painted_numbers.size(),taxi_asphalt.size(),centre.size(),threshold.size(),touchdown.size(),tie.size(),papi.size(),hold_bars.size()])
+	ok("ramp context", numeral_facing and posts.size() == 12 and fuel != null and tug != null and crew.size() == 4 and crew.all(func(n): return n.get_child_count() > 0),
+		"runway numbers=%d fence posts=%d fuel truck=%s tug=%s crew=%d" % [numbers.size(),posts.size(),fuel != null,tug != null,crew.size()])
+	var perimeter: MultiMeshInstance3D = airport.get_node_or_null("KGMU_PerimeterPosts")
+	var trees: MultiMeshInstance3D = airport.get_node_or_null("KGMU_TreeCrowns")
+	ok("airport edge",perimeter != null and perimeter.multimesh.instance_count >= 120 and trees != null and trees.multimesh.instance_count >= 60,
+		"perimeter posts=%d tree-line crowns=%d" % [perimeter.multimesh.instance_count if perimeter else 0,trees.multimesh.instance_count if trees else 0])
 	var departures := ["taxi_out", "line_up", "takeoff", "climb"]
 	var valid := true
 	for s in departures:
@@ -41,6 +66,21 @@ func _initialize():
 	var landing: Dictionary = airport._trajectory("landing", 0.95)
 	ok("flight path", valid and liftoff.position.y > 40.0 and landing.position.y < 10.0,
 		"takeoff y=%.1f landing y=%.1f" % [liftoff.position.y, landing.position.y])
+	var max_lateral := 0.0
+	for phase in ["takeoff","landing"]:
+		for step in range(1,10):
+			var pose: Dictionary = airport._trajectory(phase,step/10.0)
+			var q := Vector2(pose.position.x,pose.position.z)
+			var lateral := INF
+			for i in range(1,airport.runway.size()):
+				lateral = minf(lateral,q.distance_to(Geometry2D.get_closest_point_to_segment(q,airport.runway[i-1],airport.runway[i])))
+			max_lateral = maxf(max_lateral,lateral)
+	var line_end: Dictionary = airport._trajectory("line_up",1.0)
+	var takeoff_start: Dictionary = airport._trajectory("takeoff",0.0)
+	var landing_end: Dictionary = airport._trajectory("landing",1.0)
+	var taxi_in_start: Dictionary = airport._trajectory("taxi_in",0.0)
+	ok("runway alignment",max_lateral < 0.1 and line_end.position.distance_to(takeoff_start.position) < 0.1 and landing_end.position.distance_to(taxi_in_start.position) < 0.1,
+		"max lateral %.2f m; joins %.2f / %.2f m" % [max_lateral,line_end.position.distance_to(takeoff_start.position),landing_end.position.distance_to(taxi_in_start.position)])
 	var starts_at_apron: bool = airport._trajectory("taxi_out", 0.0).position.distance_to(airport._at_ground(airport._taxi_start)) < 1.0
 	var ends_near_runway: bool = airport._taxi_end.distance_to(airport._threshold_a) < 1000.0
 	var supported: bool = airport.taxi_route.size() > 12

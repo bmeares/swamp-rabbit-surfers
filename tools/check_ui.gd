@@ -236,13 +236,16 @@ func _initialize():
 	await tap("pause")
 	var pu: Control = main.menus.pause_ui
 	var pitems: Array = pu.find_children("*", "Button", true, false).filter(func(b): return b.get_class() == "Button").map(func(b): return b.text) if pu else []
+	var resume_btn: Button = pu.find_child("Resume", true, false) as Button
+	var pause_scroll: ScrollContainer = pu.find_child("ScrollContainer", true, false) as ScrollContainer
 	pu.find_child("Controls", true, false).pressed.emit()
 	var ctl: Array = pu.find_children("*", "Label", true, false).filter(func(l): return l.text == main.menus.CONTROLS and l.is_visible_in_tree())
-	var pnames: Array = pitems.map(func(t): return t.get_slice("   ", 0))  # "Journal   0 / 11" -> "Journal"
+	var pnames: Array = pitems.map(func(t): return t.get_slice("   ", 0)).filter(func(t): return t not in ["Get unstuck", "Reset touch sensitivity"])
 	ok("pause", paused and pu != null and pnames == ["Resume", "Journal", "Postcards", "Sunrise", "Noon", "Sunset", "Midnight", "Wardrobe", "Controls", "Quit to title"] and ctl.size() == 1
 		and main.menus.CONTROLS.contains("Photo P / R3, Enter saves a postcard") and main.menus.CONTROLS.contains("Sit F on any seat")
 		and main.menus.CONTROLS.contains("Bike Taxi C / D-pad down") and main.menus.CONTROLS.contains("Co-op chat T") and main.menus.freeze.text == "Freeze the clock"
-		and main.menus.slider.value == snappedf(main.env.hour, 0.25) and pu.get_viewport().gui_get_focus_owner() != null and pu.get_viewport().gui_get_focus_owner().text == "Resume",
+		and main.menus.slider.value == snappedf(main.env.hour, 0.25) and pu.get_viewport().gui_get_focus_owner() != null and pu.get_viewport().gui_get_focus_owner().text == "Resume"
+		and resume_btn != null and resume_btn.get_parent() != pause_scroll and resume_btn.custom_minimum_size.y >= 50,
 		"paused=%s items %s, Controls label shown %d, slider at %.2f h (clock %.3f h, 0.25 h steps), focus %s" % [paused, pitems, ctl.size(), main.menus.slider.value, main.env.hour, pu.get_viewport().gui_get_focus_owner().text if pu.get_viewport().gui_get_focus_owner() else "-"])
 	# explore (docs/CHECKPOINT-explore.md): Journal / Postcards are themed Buttons in the pause column under Resume (menus.gd;
 	# explore's old link row is dropped) and open their pages beside the column; each photo mode key is bound once
@@ -289,7 +292,7 @@ func _initialize():
 	var pok: bool = ppage != null and ppage.find_child("Grid", true, false) is GridContainer and ppage.find_child("Frames", true, false).text.begins_with("FRAMES ")
 	ex.open_page("Postcards")
 	ok("explore", elinks.size() == 2 and elinks[0].text.begins_with("Journal") and elinks[1].text.begins_with("Postcards") and erow == null
-		and elinks[0].get_index() == pu.find_child("Resume", true, false).get_index() + 1 and elinks[0].get_theme_stylebox("focus").border_width_left == 3
+		and elinks[0].get_parent() != pu.find_child("Resume", true, false).get_parent() and elinks[0].get_theme_stylebox("focus").border_width_left == 3
 		and elinks[0].get_theme_font("font").base_font.resource_path == main.menus.SOURCE_SANS and jok and pok
 		and keys.get(KEY_P, []) == ["photo"] and keys.get(KEY_ENTER, []) == ["photo_save"] and keys.get(KEY_V, []) == ["photo_grade"] and keys.get(KEY_N, []) == ["photo_frame"]
 		and keys.get(KEY_H, []) == ["photo_grid"] and keys.get(KEY_X, []) == ["photo_zoom_in"] and keys.get(KEY_Z, []) == ["photo_zoom_out"],
@@ -328,7 +331,12 @@ func _initialize():
 	ok("season", main.env.season == "winter" and rm.get_shader_parameter("thin") > 0.0 and env2.season == "winter" and env2.frozen,
 		"winter: red maple thin=%.2f; save.json time=%s -> reloaded season=%s" % [rm.get_shader_parameter("thin"), saved.get("time"), env2.season])
 	env2.free()
-	main.menus.close_pause()
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	main.menus._input(esc)
+	await process_frame
+	ok("pause_esc", main.menus.pause_ui == null and not main.get_tree().paused, "Esc resumes directly from the pause menu")
 	# night lighting around the rider on the Liberty Bridge
 	p.global_position = main.lm.liberty_bridge + Vector3.UP
 	var w: Node3D = main.get_node("World")

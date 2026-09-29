@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "reviewed_exceptions": [],
+  "entry_contract": "Each approved entry names a real street, exact checker segment_ids, measured_max_grade_pct, and evidence. Unlisted grades above 12 percent remain offenders."
+}

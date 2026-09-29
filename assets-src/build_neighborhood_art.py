@@ -1,4 +1,4 @@
-"""Original code-native mural compositions and fictional faded mill signs."""
+"""Original code-native mural compositions and unlettered faded wall paint."""
 from pathlib import Path
 import json,math,random
 import numpy as np
@@ -10,9 +10,9 @@ def lettering(im,label,box,color):
 def save_atlas(im,folder,stem,cols,rows,cells):
  path=OUT/folder/(stem+'.png');im.save(path);spec={'schema_version':1,'atlas':path.name,'size_px':list(im.size),'grid':[cols,rows],'cell_uv_size':[1/cols,1/rows],'uv_origin':'top-left glTF/Godot','selection':'UV_selected = UV_default + selected.uv_offset - default.uv_offset; mesh default cell0, padded by 2px on each edge.','original_art':True,'cells':[dict(id=i,uv_offset=[(i%cols)/cols,(i//cols)/rows],uv_scale=[1/cols,1/rows],**cell) for i,cell in enumerate(cells)]};(path.with_suffix('.json')).write_text(json.dumps(spec,indent=2)+'\n')
 def ghosts():
- im=Image.new('RGBA',(2048,2048),0);labels=['REEDY TEXTILE WORKS','WEST END STORAGE','PIEDMONT COTTON','RIVER CITY SUPPLY','VILLAGE MACHINE CO.','RAILSIDE WAREHOUSE','CAROLINA FEED & SEED','SWAMP RABBIT WORKS'];cells=[]
- for i,label in enumerate(labels):
-  tile=Image.new('RGBA',(1024,512),(142,121,87,20));d=ImageDraw.Draw(tile);d.rectangle((25,25,999,486),outline=(225,212,168,175),width=8);words=label.rsplit(' ',1);lettering(tile,words[0],(45,60,934,180),(223,207,163,215));lettering(tile,words[-1],(65,260,894,150),(223,207,163,200));a=np.array(tile);rng=np.random.default_rng(328+i);noise=np.asarray(Image.fromarray(rng.integers(0,255,(64,128),dtype='uint8')).resize((1024,512),Image.Resampling.BICUBIC));a[:,:,3]=np.uint8(a[:,:,3].astype(float)*np.clip((noise.astype(float)-38)/170,0,1));im.paste(Image.fromarray(a),(i%2*1024,i//2*512));cells.append({'label':label,'fictional':True})
+ im=Image.new('RGBA',(2048,2048),0);cells=[]
+ for i in range(8):
+  tile=Image.new('RGBA',(1024,512),(142,121,87,20));d=ImageDraw.Draw(tile);d.rectangle((25,25,999,486),outline=(225,212,168,110),width=8);a=np.array(tile);rng=np.random.default_rng(328+i);noise=np.asarray(Image.fromarray(rng.integers(0,255,(64,128),dtype='uint8')).resize((1024,512),Image.Resampling.BICUBIC));a[:,:,3]=np.uint8(a[:,:,3].astype(float)*np.clip((noise.astype(float)-38)/170,0,1));im.paste(Image.fromarray(a),(i%2*1024,i//2*512));cells.append({'label':'','verified_historic':False})
  save_atlas(im,'buildings','warehouse_ghost_signs_atlas',2,4,cells)
 def murals():
  im=Image.new('RGB',(4096,3072));cells=[];labels=['Reedy currents','Bridge rhythm','Textile mosaic','Blue Ridge sunrise','Rabbit in clover','Bicycle circles','Heron at the falls','Community garden','Mill thread','Dogwood canopy','River stones','Village color blocks'];pal=[(25,72,81),(233,182,72),(200,90,66),(229,216,178),(65,131,126),(54,65,104)]

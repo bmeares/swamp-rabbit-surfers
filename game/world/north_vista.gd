@@ -29,7 +29,8 @@ func _ready():
 	_canopy()
 	_near_ground_detail()
 	_farms()
-	_load_ring()
+	if "--no-vista-ring" not in OS.get_cmdline_user_args():  # WP1 launch-cost ablation; normal play loads the ring
+		_load_ring()
 	_load_road_fades()
 
 func _load_ring():
@@ -101,6 +102,11 @@ func _load_road_fades():
 	print("VISTA_RING road_fades=%d" % count)
 
 func _process(_delta: float):
+	var _pt := Time.get_ticks_usec()
+	_process_body(_delta)
+	PerfTelemetry.add(&"north_vista", Time.get_ticks_usec() - _pt)
+
+func _process_body(_delta: float):
 	if _ring_points.is_empty():
 		return
 	var cam := get_viewport().get_camera_3d()

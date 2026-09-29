@@ -6,6 +6,18 @@
 # remote clients get none of this until v2 multiplayer is revived (DESIGN.md: single-player first).
 extends Node3D
 const FOCUS = preload("res://world/focus.gd")
+var _ground_diag_count := 0
+
+func _ground_diagnostic(stage: String, at: Vector2, drawn: Vector3, terrain_y: float) -> void:
+	if "--profile-ground" not in OS.get_cmdline_user_args() or _ground_diag_count >= 64:
+		return
+	_ground_diag_count += 1
+	var camera := get_viewport().get_camera_3d()
+	var t3d: Node3D = main.get_node("World").terrain.t3d
+	var collision = t3d.get_collision() if t3d else null
+	print("NPC_GROUND_NONFINITE stage=%s xz=%s drawn=%s terrain_y=%s inside_focus=%s camera=%s collision_radius=%s collision_shape_size=%s" % [
+		stage, at, drawn, terrain_y, FOCUS.contains(at), camera.global_position if camera else Vector3.INF,
+		collision.get_radius() if collision else -1, collision.get_shape_size() if collision else -1])
 
 const WANDER = {"srt_downtown": "falls_park", "downtown": "main_street", "reedy_river": "falls_park",
 	"srt_north": "trailblazer_park", "srt_furman": "furman_bell_tower", "west_end": "fluor_field",
@@ -71,6 +83,8 @@ var _seats := []          # world.seats + landmark `seat*` empties, [position, y
 var hammock := {}         # {cloth, near} while resting
 var tree_a = null         # first tree picked for a hammock
 var buses := []           # {node, route, s, pause, next, len}
+var stop_signs: Array[Node3D] = []
+var _stop_quality := ""
 var riding = null         # bus dict while aboard
 var alight_next := false
 var photo_cam: Camera3D
@@ -125,6 +139,7 @@ func _ready():
 	spawn_npcs()
 	_markers()
 	_buses()
+	_sync_stop_quality()
 
 static func _by_id(rows: Array) -> Dictionary:
 	var d := {}
@@ -229,10 +244,16 @@ func _settle_npcs():
 			continue
 		node.set_meta("anchor_ok", true)
 		var q := _walk_y(xz(node.position))
+		if not q.is_finite():
+			continue  # retain the finite spawn point when this ground query is unavailable
 		for k in 24:  # in the water: the nearest dry footing round it (rings of 2-12 m)
 			if _dry(q):
 				break
 			q = _walk_y(xz(node.position) + Vector2.from_angle(k * 2.4) * (2.0 + k * 0.45))
+			if not q.is_finite():
+				break
+		if not q.is_finite():
+			continue
 		node.position = q
 		node.set_meta("anchor", q)
 		node.set_meta("goal", q)
@@ -264,7 +285,16 @@ func spawn_npcs():
 		l.position.y = 2.2
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		node.add_child(_tag(l, 14.0))
-		node.position = main.ground(xz(at) + Vector2(rng.randf_range(-6, 6), rng.randf_range(-6, 6)))
+		var spawn_xz := xz(at) + Vector2(rng.randf_range(-6, 6), rng.randf_range(-6, 6))
+		var ground: Vector3 = main.ground(spawn_xz)
+		if not ground.is_finite():
+			var terrain_y: float = main.get_node("World").terrain.height(spawn_xz.x, spawn_xz.y)
+			_ground_diagnostic("spawn", spawn_xz, ground, terrain_y)
+			if is_nan(terrain_y) or is_inf(terrain_y):
+				node.free()
+				continue
+			ground = Vector3(spawn_xz.x, terrain_y, spawn_xz.y)
+		node.position = ground
 		node.set_meta("anchor", node.position)
 		node.set_meta("goal", node.position)
 		node.set_meta("sit", places.restaurants.has(slot(n)))  # at a restaurant: seated on a stool
@@ -434,9 +464,33 @@ func _ground_cached(node: Node3D, at: Vector2, walker := false) -> Vector3:
 # anchored there stood in the falls pool once main.ground followed the falls surface).
 func _walk_y(at: Vector2) -> Vector3:
 	var g: Vector3 = main.ground(at)
+	if not g.is_finite():
+		var terrain_y: float = main.get_node("World").terrain.height(at.x, at.y)
+		_ground_diagnostic("walk", at, g, terrain_y)
+		if is_nan(terrain_y) or is_inf(terrain_y):
+			return g  # defer this resident; a ray with a nonfinite endpoint is invalid
+		g = Vector3(at.x, terrain_y, at.y)
+	var ray_from := g + Vector3.UP * 12.0
+	var ray_to := g + Vector3.UP * 0.3
+	if not ray_from.is_finite() or not ray_to.is_finite() or ray_from.distance_squared_to(ray_to) < 0.000001:
+		var fallback_y: float = main.get_node("World").terrain.height(at.x, at.y)
+		_ground_diagnostic("degenerate_ray", at, g, fallback_y)
+		if is_finite(fallback_y):
+			g = Vector3(at.x, fallback_y, at.y)
+			ray_from = g + Vector3.UP * 12.0
+			ray_to = g + Vector3.UP * 0.3
+		if not ray_from.is_finite() or not ray_to.is_finite() or ray_from.distance_squared_to(ray_to) < 0.000001:
+			return g
+	# Terrain3D keeps physics shapes around its proxy camera. Distant residents have
+	# only analytical ground available until a rider brings collision into range.
+	var terrain_camera: Camera3D = main.get_node("World").terrain.cam
+	if terrain_camera and Vector2(terrain_camera.global_position.x,
+			terrain_camera.global_position.z).distance_squared_to(at) > 200.0 * 200.0:
+		return g
 	var ss: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state if main.is_inside_tree() else null
 	if ss:
-		var h: Dictionary = ss.intersect_ray(PhysicsRayQueryParameters3D.create(g + Vector3.UP * 12.0, g + Vector3.UP * 0.3))
+		var h: Dictionary = preload("res://world/ground_ray.gd").intersect(ss,
+			PhysicsRayQueryParameters3D.create(ray_from, ray_to))
 		if h and h.normal.y > 0.6 and not h.collider.is_class("Terrain3D"):  # Terrain3D's collider spans the falls hole
 			return h.position
 	return g
@@ -1095,14 +1149,17 @@ func _buses():
 			m.material_override = StandardMaterial3D.new()
 			m.material_override.albedo_color = Color(r.color)
 			node.add_child(m)
-		var l := Label3D.new()
-		l.text = "Greenlink %s %s" % [r.id, r.name]
-		l.position.y = 4.0
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		node.add_child(_tag(l, 40.0))
 		add_child(node)
-		for s in r.stops:
-			_sign(_pt(pts, cum, s[0]), "Bus %s: %s" % [r.id, s[1]], Color(r.color), 60.0)
+		for stop_idx in r.stops.size():
+			var s: Array = r.stops[stop_idx]
+			# A compact, physical transit sign keeps stop information at eye level.
+			# The project's bus livery is documented, but its stop-sign design is not.
+			var stop_at: Array = _pt(pts, cum, s[0])
+			var stop_i := clampi(cum.bsearch(float(s[0])) - 1, 0, pts.size() - 2)
+			var along: Vector2 = (pts[stop_i + 1] - pts[stop_i]).normalized()
+			var side := Vector2(-along.y, along.x)
+			var curb := Vector2(stop_at[0], stop_at[1]) + side * 5.5
+			_bus_stop_sign(r.id, stop_idx, main.ground(curb), -side)
 		var lights := Node3D.new()  # headlights + cabin glow, night only (emissive placeholders until Codex's map)
 		lights.name = "night_lights"
 		lights.visible = false
@@ -1136,7 +1193,68 @@ func _buses():
 			lights.queue_free()  # no placeholder spheres
 			lights = Node3D.new()
 			node.add_child(lights)
-		buses.append({"node": node, "route": r, "pts": pts, "cum": cum, "s": 0.0, "pause": 0.0, "next": 0, "skel": skel, "steer": 0.0, "lights": lights, "em": em})
+		buses.append({"node": node, "route": r, "pts": pts, "cum": cum, "s": 0.0, "pause": 0.0, "next": 0, "skel": skel, "steer": 0.0, "door_angle": 0.0, "lights": lights, "em": em})
+
+func _bus_stop_sign(route_id: String, stop_idx: int, at: Vector3, toward_road: Vector2) -> void:
+	var sign := Node3D.new()
+	sign.name = "BusStop_%s_%d" % [route_id, stop_idx]
+	sign.position = at
+	sign.basis = Basis.looking_at(Vector3(toward_road.x, 0.0, toward_road.y), Vector3.UP)
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color("#61727B")
+	metal.metallic = 0.4
+	metal.roughness = 0.55
+	var pole := MeshInstance3D.new()
+	var tube := CylinderMesh.new()
+	tube.top_radius = 0.035
+	tube.bottom_radius = 0.035
+	tube.height = 1.9
+	pole.mesh = tube
+	pole.position.y = 0.95
+	pole.material_override = metal
+	sign.add_child(pole)
+	var blue := StandardMaterial3D.new()
+	blue.albedo_color = Color("#235477")
+	blue.roughness = 0.8
+	var plate := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.45, 0.6, 0.035)
+	plate.mesh = box
+	plate.position.y = 2.2
+	plate.material_override = blue
+	sign.add_child(plate)
+	for face in [-1.0, 1.0]:
+		var words := Label3D.new()
+		words.text = "BUS\nSTOP\n%s" % route_id
+		words.font_size = 48
+		words.pixel_size = 0.003
+		words.modulate = Color.WHITE
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		words.position = Vector3(0.0, 2.2, face * 0.024)
+		if face < 0.0: words.rotation.y = PI
+		sign.add_child(words)
+	add_child(sign)
+	stop_signs.append(sign)
+
+func _sync_stop_quality() -> void:
+	var tier: String = main.env.quality if main.env else main.ENV.load_quality()
+	if tier == _stop_quality: return
+	_stop_quality = tier
+	# At 720p the 0.6 m plate is only a few pixels high at 120 m; the
+	# lettering stops being legible much sooner. Keep both fully visible near
+	# the rider, and restore the uncapped range when quality changes live.
+	var parts_range := 120.0 if tier == "Low" else 0.0
+	var text_range := 24.0 if tier == "Low" else 0.0
+	for sign in stop_signs:
+		if not is_instance_valid(sign): continue
+		for part in sign.get_children():
+			if part is Label3D:
+				part.visibility_range_end = text_range
+			elif part is GeometryInstance3D:
+				part.visibility_range_end = parts_range
+	print("CONTENT bus stops tier=%s roots=%d physical_range=%.0fm text_range=%.0fm" % [
+		tier, stop_signs.size(), parts_range, text_range])
 
 func _pt(pts: PackedVector2Array, cum: PackedFloat32Array, s: float) -> Array:
 	var i := clampi(cum.bsearch(s) - 1, 0, pts.size() - 2)
@@ -1159,6 +1277,9 @@ func _bus_tick(dt: float):
 				b.s = 0.0
 				b.next = 0
 		b.steer = steer_angle(b)
+		# The single hinged panel has a real front-jamb pivot. Keep its swing
+		# shallow and ease it in/out so it stays visually attached at stops.
+		b.door_angle = move_toward(float(b.door_angle), 0.65 if b.pause > 0.5 else 0.0, dt * 1.8)
 		if b.skel and b.get("near", true):  # wheels / doors only where someone can see them (_anim_cull)
 			_bus_pose(b)
 		b.lights.visible = main.env != null and main.env.night > 0.2
@@ -1181,7 +1302,7 @@ func _bus_pose(b: Dictionary):
 	for st in ["steer_front_L", "steer_front_R"]:
 		pose.call(st, Vector3.UP, b.steer)
 	for d in ["door_front", "door_rear"]:
-		pose.call(d, Vector3.UP, 1.1 if b.pause > 0.5 else 0.0)  # closed for the last 0.5 s before departure
+		pose.call(d, Vector3.UP, float(b.door_angle))  # closed for the last 0.5 s before departure
 
 # Front-wheel angle from path curvature: heading change over the next 8 m, bicycle model with a 6 m
 # wheelbase, clamped to 35 degrees. Positive = left (local Y).
@@ -1374,6 +1495,12 @@ var _market_was := false
 var bells_rung := 0
 
 func _physics_process(dt):
+	var _pt := Time.get_ticks_usec()
+	_physics_process_body(dt)
+	PerfTelemetry.add(&"content_phys", Time.get_ticks_usec() - _pt)
+
+func _physics_process_body(dt):
+	_sync_stop_quality()
 	if int(main.hour) != _slot_hour:  # schedules change on the hour
 		_slot_hour = int(main.hour)
 		spawn_npcs()
@@ -1511,6 +1638,11 @@ func _fanfare():
 var fanfares := 0
 
 func _process(_dt):
+	var _pt := Time.get_ticks_usec()
+	_process_body(_dt)
+	PerfTelemetry.add(&"content", Time.get_ticks_usec() - _pt)
+
+func _process_body(_dt):
 	var p: Node3D = main.me()
 	if p == null:
 		return

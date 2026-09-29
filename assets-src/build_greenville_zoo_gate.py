@@ -71,12 +71,6 @@ def giraffe():
             (-.2, .72), (-.26, .72), (-.3, 0)]
 
 
-def elephant():
-    return [(-.62, 0), (-.6, .52), (-.7, .6), (-.74, .7), (-.7, .96), (-.56, 1.1), (-.2, 1.18), (.2, 1.14), (.42, 1.2), (.56, 1.18),
-            (.72, 1.06), (.78, .9), (.8, .62), (.86, .36), (.94, .16), (1.02, .1), (.98, .04), (.88, .08), (.8, .22), (.72, .44),
-            (.64, .52), (.6, .5), (.6, 0), (.44, 0), (.44, .44), (.2, .5), (-.3, .5), (-.36, 0)]
-
-
 def lion():
     return [(-.66, 0), (-.62, .34), (-.74, .42), (-.9, .5), (-.96, .62), (-.9, .64), (-.8, .54), (-.62, .5), (-.5, .56), (.2, .56),
             (.26, .72), (.36, .82), (.52, .84), (.64, .76), (.7, .64), (.66, .5), (.6, .4), (.52, .34), (.5, 0), (.38, 0), (.36, .3),
@@ -99,7 +93,7 @@ def tortoise():
             (.5, .06), (.4, .06), (.36, 0), (.26, 0), (.24, .06), (-.2, .06), (-.24, 0)]
 
 
-SILHOUETTES = {'giraffe': giraffe, 'elephant': elephant, 'lion': lion, 'flamingo': flamingo, 'monkey': monkey, 'tortoise': tortoise}
+SILHOUETTES = {'giraffe': giraffe, 'lion': lion, 'flamingo': flamingo, 'monkey': monkey, 'tortoise': tortoise}
 
 
 def draw_sil(d, fn, x, y, s, fill, flip=False):
@@ -298,7 +292,7 @@ def paint_signs(p):
         fit_text(d, (W / 2, H * .5), 'GREENVILLE  ZOO', FONT_SERIF, 190 * ss, 800, W * .68, CREAM, anchor='mm', opsz=144)
         # little silhouettes each side of the name
         draw_sil(d, giraffe, W * .09, H * .86, 88 * ss, GOLD)
-        draw_sil(d, elephant, W * .91, H * .86, 110 * ss, GOLD, flip=True)
+        draw_sil(d, lion, W * .91, H * .86, 104 * ss, GOLD, flip=True)
     sl, w, h = p.region('zoo_sign')
     p.alb[sl] = paint_image(p, 'zoo_sign', zsign, ss=2)
     p.orm[sl][..., 1] = 140
@@ -321,8 +315,8 @@ def paint_signs(p):
         d.rectangle([0, H - 12 * ss, W, H], fill=(120, 64, 44))
         base = H - 22 * ss
         d.rectangle([0, base, W, base + 10 * ss], fill=SIL)
-        order = [('tortoise', 60), ('giraffe', 70), ('flamingo', 72), ('elephant', 88), ('monkey', 80), ('lion', 84),
-                 ('giraffe', 64), ('tortoise', 58), ('elephant', 80), ('flamingo', 66), ('lion', 80), ('monkey', 74)]
+        order = [('tortoise', 60), ('giraffe', 70), ('flamingo', 72), ('lion', 82), ('monkey', 80), ('lion', 84),
+                 ('giraffe', 64), ('tortoise', 58), ('giraffe', 72), ('flamingo', 66), ('lion', 80), ('monkey', 74)]
         x = 90 * ss
         step = (W - 180 * ss) / (len(order) - 1)
         for i, (k, sc) in enumerate(order):
@@ -335,8 +329,8 @@ def paint_signs(p):
     p.alb[sl] = paint_image(p, 'frieze', frieze, ss=2)
     p.orm[sl][..., 1] = 180
     mask = B.text_mask(p, 'frieze', lambda im, d, W, H, ss: [draw_sil(d, SILHOUETTES[k], (90 + i * (W / ss - 180) / 11) * ss, H - 22 * ss, sc * ss, 255, flip=i % 2 == 1)
-                                                             for i, (k, sc) in enumerate([('tortoise', 60), ('giraffe', 70), ('flamingo', 72), ('elephant', 88), ('monkey', 80), ('lion', 84),
-                                                                                          ('giraffe', 64), ('tortoise', 58), ('elephant', 80), ('flamingo', 66), ('lion', 80), ('monkey', 74)])], ss=2)
+                                                                                          for i, (k, sc) in enumerate([('tortoise', 60), ('giraffe', 70), ('flamingo', 72), ('lion', 82), ('monkey', 80), ('lion', 84),
+                                                                                          ('giraffe', 64), ('tortoise', 58), ('giraffe', 72), ('flamingo', 66), ('lion', 80), ('monkey', 74)])], ss=2)
     p.hgt[sl] += mask * 4
     p.orm[sl][..., 2] = mask * 160
     p.orm[sl][..., 1] = 180 - mask * 60
@@ -356,7 +350,7 @@ def paint_signs(p):
         d.rounded_rectangle([24 * ss, 84 * ss, W - 24 * ss, H - 24 * ss], 20 * ss, fill=(196, 214, 164))
         path = [(W * .5, H * .9), (W * .5, H * .7), (W * .3, H * .55), (W * .35, H * .32), (W * .62, H * .26), (W * .75, H * .48), (W * .5, H * .7)]
         d.line(path, fill=(236, 214, 170), width=16 * ss, joint='curve')
-        for (x, y), (k, c) in zip(path[2:6], [('giraffe', (206, 150, 70)), ('elephant', (120, 120, 126)), ('lion', (206, 150, 70)), ('monkey', (110, 80, 60))]):
+        for (x, y), (k, c) in zip(path[2:6], [('giraffe', (206, 150, 70)), ('tortoise', (120, 120, 126)), ('lion', (206, 150, 70)), ('monkey', (110, 80, 60))]):
             d.ellipse([x - 34 * ss, y - 34 * ss, x + 34 * ss, y + 34 * ss], fill=(250, 244, 226), outline=FOREST, width=3 * ss)
             draw_sil(d, SILHOUETTES[k], x, y + 22 * ss, 22 * ss if k != 'giraffe' else 18 * ss, c)
         d.ellipse([W * .5 - 12 * ss, H * .9 - 12 * ss, W * .5 + 12 * ss, H * .9 + 12 * ss], fill=(206, 60, 44))
@@ -734,7 +728,7 @@ def build(low=False):
     # cut-out silhouettes on the secondary piers and the arch
     sil_z = PZ + 2.1 + .3
     extrude_outline(Gt, giraffe(), 1.25, (-5.2, TY1 - .2, PZ + 3.35), .06, 'silhouette')
-    extrude_outline(Gt, elephant(), 1.0, (8.4 - .1, 0, PZ + 2.5 + .3), .06, 'silhouette')
+    extrude_outline(Gt, giraffe(), .75, (8.4 - .1, 0, PZ + 2.5 + .3), .06, 'silhouette')
     if not low:
         extrude_outline(Gt, monkey(), .55, (-1.1, 0, sign_c.z + .5), .05, 'silhouette')
         extrude_outline(Gt, flamingo(), .5, (1.3, 0, sign_c.z + .48), .05, 'silhouette')
