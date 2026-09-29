@@ -1,9 +1,15 @@
 {
- "bytes": 899068,
+ "body_mask": {
+  "body": {
+   "body_faces": 2960,
+   "removed": 1396
+  }
+ },
+ "bytes": 815644,
  "components": {
-  "body": 14392
+  "body": 11748
  },
  "height_m": 1.7619998455047607,
- "sha256": "61c08463bddb3c9faccc61ce23db4c858220c418b10958b2a4a233fb70192044",
+ "sha256": "3b7e1d620139a7370b5560ed8ec8f6cb42c1bd1adc79b74ffd5a09534afc49e5",
  "target": "athletic"
 }

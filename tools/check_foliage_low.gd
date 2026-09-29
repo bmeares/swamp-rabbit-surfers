@@ -26,6 +26,7 @@ func _summary(path: String) -> Dictionary:
 func _initialize() -> void:
 	var world: Node3D = load("res://world/world_builder.gd").new()
 	world.fx_quality = "Low"
+	world.trees_legacy = true  # the v2 _low selection below; the ps2 trees (build3) are checked after it
 	var dir := DirAccess.open(DIR)
 	var failures := 0
 	var checked := 0
@@ -62,6 +63,22 @@ func _initialize() -> void:
 	var fallback_ok: bool = not ResourceLoader.exists(DIR + fallback_id + "_low.glb") and world._tree_near_mesh(fallback_id) == DIR + fallback_id + ".glb"
 	failures += int(not fallback_ok)
 	print("FOLIAGE_LOW %s fallback=%s" % ["PASS" if fallback_ok else "FAIL", fallback_id])
+	# build3 trees round: the PS2-budget trees are the near mesh on every tier (world.trees_legacy = false)
+	world.trees_legacy = false
+	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/v2/foliage/ps2/tree_meta.json"))
+	for id in meta:
+		var near: String = world._tree_near_mesh(id)
+		var l1: String = world._lod1_path(id)
+		var full := _summary(DIR + id + ".glb")
+		var ps := _summary(near)
+		var l1s := _summary(l1) if l1 != "" else {"tris": 0, "bounds": AABB(), "valid": false}
+		var fb: AABB = full.bounds
+		var pb: AABB = ps.bounds
+		var h_ok := absf(pb.size.y / maxf(fb.size.y, 0.01) - 1.0) <= 0.08 and pb.size.x / maxf(fb.size.x, 0.01) >= 0.55 and pb.size.x / maxf(fb.size.x, 0.01) <= 1.5
+		var ok: bool = near.contains("/foliage/ps2/") and l1.contains("/foliage/ps2/") and ps.tris >= 250 and ps.tris <= 900 and l1s.tris >= 100 and l1s.tris <= 320 and h_ok
+		failures += int(not ok)
+		checked += 1
+		print("FOLIAGE_PS2 %s %s: tris %d (want 250-900) lod1 %d (want 100-320), size %s vs v2 %s" % ["PASS" if ok else "FAIL", id, ps.tris, l1s.tris, pb.size, fb.size])
 	world.free()
 	print("FOLIAGE_LOW_RESULT checked=%d failures=%d" % [checked, failures])
 	quit(0 if checked > 0 and failures == 0 else 1)

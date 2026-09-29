@@ -686,7 +686,7 @@ class Builder:
         wh = r.head_w
         ey = feats.get("eye_z", -0.012) * hs
         ex = feats.get("eye_x", 0.043) * hs
-        esz = feats.get("eye_size", 1.0)
+        esz = feats.get("eye_size", 1.0) * 1.22  # build 3: bigger features so faces read at 3-5 m
         for sx in (-1, 1):
             p, nrm = on(sx * ex, ey, -0.003 * hs)
             F = frame_from(nrm, Vector((0, 0, 1)))  # columns: ax ~ up, ay, normal
@@ -698,13 +698,13 @@ class Builder:
             # brows
             bz = ey + feats.get("brow_z", 0.036) * hs
             tilt = feats.get("brow_tilt", 0.0)
-            bw = feats.get("brow_w", 0.019) * hs
+            bw = feats.get("brow_w", 0.019) * hs * 1.12
             path = []
             for k in range(5):
                 t = -1 + 2 * k / 4
                 pp, _ = on(sx * (ex + t * bw), bz + (0.004 * hs) * (1 - t * t) + sx * t * tilt * hs, 0.001 * hs)
                 path.append(pp)
-            bt = feats.get("brow_t", 0.0042) * hs
+            bt = feats.get("brow_t", 0.0042) * hs * 1.35
             tube(P, path, [bt * 0.7, bt, bt, bt, bt * 0.7], 6, wh, self.M("brow"), self.SW("brow"), hint=Vector((0, 0, 1)), squash=0.55)
             if feats.get("lashes"):
                 a, _ = on(sx * (ex + 0.011 * hs), ey + 0.011 * hs, 0.001 * hs)
@@ -723,8 +723,13 @@ class Builder:
             t = -1 + 2 * k / 6
             pp, _ = on(t * mw, mz + curve * t * t, 0.0005 * hs)
             path.append(pp)
-        mt = 0.0032 * hs
+        mt = 0.0044 * hs
         tube(P, path, [mt * 0.6] + [mt] * 5 + [mt * 0.6], 6, wh, mk, self.pal.sw("#6E3530", "flat"), hint=Vector((0, 0, 1)), squash=0.6)
+        # nose: a small shaded bump (skin swatch a step darker) so the face has a centre line
+        a_ = self.authored
+        nose_sw = self.pal.sw("#E0E0E0", "skin") if not a_ else self.pal.sw("#%02X%02X%02X" % tuple(int(min(255, v * 255 * 0.86)) for v in hex3(a_["skin"])), "skin")
+        npnt, nnrm = on(0.0, ey - 0.036 * hs, 0.002 * hs)
+        ellipsoid(P, npnt, 0.0105 * hs, 0.0085 * hs, 0.0125 * hs, 8 if q > 0.6 else 6, 5, wh, self.M("skin"), nose_sw, frame=frame_from(nnrm, Vector((1, 0, 0))))
         if feats.get("freckles"):
             rnd = random.Random(7)
             for sx in (-1, 1):
@@ -1368,20 +1373,136 @@ def rider_outfit(bld, name):
     return P
 
 
-def helmet(bld, shape, hexc, stripe, with_hair=True):
+# road / commuter bike helmet (build 3): an elongated teardrop shell that sits ON the skull, not a bowl over the ears.
+# rim: high on the brow, above the ears, dipping at the nape; the tail runs back past the skull and narrows;
+# painted vent slots, a stripe along the ridge, a dark liner rim and a chin-strap hint. ~350-520 tris.
+HELMET_VARIANTS = {  # id: (shell hex, accent hex); "riding" helmets are tinted at runtime through the R mask
+    "white": ("#F5F2EA", "#3F8F5A"), "teal": ("#356B78", "#F2E6C8"), "red": ("#D2453A", "#2A2D33"),
+    "yellow": ("#F2C14E", "#2A2D33"), "black": ("#2B2F36", "#E2E24A"), "blue": ("#3C6FB6", "#F5F2EA")}
+
+
+def helmet(bld, shape, hexc, stripe, with_hair=True, tint=False):
+    """Road / commuter bike helmet (build 3, rev 2). A thin shell that hugs the skull (1.1 cm off the head at the sides,
+    1.9 cm on the crown): rounded front, crown highest behind the middle, a longer tapered tail over the occipital.
+    The lower edge sits just above the brow in front and above the ears, dropping over the nape. Dark recessed-look
+    vent slots run front to back, a ridge stripe, a lip that turns in and seats on the tucked hair, and flat chin straps
+    (continuous ribbons in front of and behind the ear, meeting under the jaw, lying on the skin)."""
     P = Part()
     r = bld.r
     hs = r.hs
+    c = r.head_c
+    q = bld.q
     if with_hair:
-        bld.hair_shell(P, shape, lambda az: 0.02, lambda az, el: 0.006 * hs)  # short hair under it
-    bld.hair_shell(P, shape, lambda az: 0.36 - 0.12 * max(0, -math.cos(az)) - 0.1 * (1 - abs(math.cos(az))), lambda az, el: (0.03 + 0.008 * max(0, math.sin(el))) * hs,
-                   mask="fixed", sw=bld.pal.sw(hexc, "cloth"))
-    n = 9
-    base = [r.head_point(-0.7 + 1.4 * i / (n - 1), 0.40, 0.03 * hs, shape) for i in range(n)]
-    outer = [p + Vector((0, 0.03 * hs, -0.006 * hs)) for p in base]
-    top = [p + Vector((0, 0, 0.006 * hs)) for p in base]
-    topo = [p + Vector((0, 0, 0.006 * hs)) for p in outer]
-    grid_surface(P, [base, outer, topo, top], r.head_w, bld.M("fixed"), lambda a, b: bld.pal.sw(stripe, "cloth"), closed=False)
+        bld.hair_shell(P, shape, lambda az: 0.02 + 0.36 * max(0.0, math.cos(az)) ** 2, lambda az, el: 0.006 * hs)
+    nu = max(14, int(24 * q))
+    nu += nu % 2
+    nv = max(3, int(5 * q))
+
+    def rim(az):  # lower edge elevation: brow line in front, above the ears, dropping over the occipital
+        return 0.34 - 0.24 * max(0.0, -math.cos(az)) ** 1.6
+
+    def pos(az, el, extra):
+        p = r.head_point(az, el, extra, shape)
+        d = p - c
+        back = max(0.0, -math.cos(az))
+        s = max(0.0, math.sin(el))
+        d.y -= (0.030 * hs * back ** 1.4 * (0.35 + 0.65 * math.cos(el)) + 0.022 * hs * s * s)  # tail, and the crown moves back
+        d.x *= 1 - 0.07 * back ** 1.5
+        d.z += 0.016 * hs * s * s
+        return c + d
+
+    def thick(az, el):
+        return (0.011 + 0.008 * max(0.0, math.sin(el))) * hs
+
+    azs = [2 * math.pi * i / nu for i in range(nu)]
+    rows = []
+    for j in range(nv + 1):
+        t = j / nv
+        row = []
+        for az in azs:
+            el = math.pi / 2 * 0.97 + (rim(az) - math.pi / 2 * 0.97) * t
+            row.append(pos(az, el, thick(az, el)))
+        rows.append(row)
+    rows.append([pos(az, rim(az) - 0.035, thick(az, rim(az)) * 0.7) for az in azs])   # lip turning in
+    rows.append([pos(az, rim(az) - 0.075, -0.003 * hs) for az in azs])                  # seated on the (tucked) hair
+    dark = bld.pal.sw("#23272C", "cloth")
+    acc = bld.pal.sw(stripe, "cloth")
+    shell_sw = bld.SW("tint") if tint else bld.pal.sw(hexc, "cloth")
+    shell_m = bld.M("tint", 1.0) if tint else bld.M("fixed")
+    nrows = len(rows) - 1
+
+    def swf(rr, cc):
+        if rr < 0:
+            return shell_sw
+        if rr >= nrows - 2:
+            return dark
+        az = azs[cc] + math.pi / nu  # cell centre
+        if rr >= 1 and abs(math.sin(az)) < 0.3 and math.cos(az) > 0:
+            return acc
+        return shell_sw
+    f_before = len(P.f)
+    v_before = len(P.v)
+    grid_surface(P, rows, r.head_w, shell_m, swf, pole0=pos(0, math.pi / 2, thick(0, math.pi / 2)))
+    shell_bvh = BVHTree.FromPolygons([tuple(v) for v in P.v], [tuple(f) for f in P.f[f_before:]])
+    # vent slots: near-black insets running front to back, tapered ends (u = sideways, v = forwards on the unit dome)
+    vent = bld.pal.sw("#101317", "cloth")
+    fm = bld.M("fixed")
+
+    def dome(u, v, lift):
+        # target point from the ideal dome, then dropped onto the actual (faceted) shell so the slot lies on it
+        rr = min(0.93, math.hypot(u, v))
+        az = math.atan2(u, v)
+        el = math.acos(rr)
+        p = pos(az, el, thick(az, el))
+        hit, nrm, _, _ = shell_bvh.ray_cast(Vector((p.x, p.y, p.z + 0.15)), Vector((0, 0, -1)))
+        if hit is None:
+            return p
+        if nrm.dot(hit - c) < 0:
+            nrm = -nrm
+        return hit + nrm * lift * hs
+    for u0, v0, v1 in ((0.15, 0.58, -0.66), (0.40, 0.42, -0.42)):
+        for sx in (-1, 1):
+            ws = [0.012, 0.028, 0.038, 0.040, 0.038, 0.028, 0.012]
+            st = [(v0 + (v1 - v0) * k / 6, ws[k]) for k in range(7)]
+            cols = []
+            for v, w in st:
+                a = P.add_v(dome(sx * u0 - w, v, 0.0026), r.head_w(c), fm)
+                b = P.add_v(dome(sx * u0 + w, v, 0.0026), r.head_w(c), fm)
+                cols.append((a, b))
+            for k in range(6):
+                a0, b0 = cols[k]
+                a1, b1 = cols[k + 1]
+                P.add_f((a0, b0, b1, a1), vent)
+                P.add_f((a1, b1, b0, a0), vent)
+    # chin straps: flat ribbons on the skin, double sided so culling never loses them
+    strap = bld.pal.sw("#23272C", "cloth")
+    hw = 0.0058 * hs
+
+    def ribbon(path0):
+        path = []
+        for k in range(len(path0) - 1):
+            for m in range(3):
+                f = m / 3
+                path.append((path0[k][0] + (path0[k + 1][0] - path0[k][0]) * f, path0[k][1] + (path0[k + 1][1] - path0[k][1]) * f))
+        path.append(path0[-1])
+        L, R = [], []
+        for k, (a, e) in enumerate(path):
+            p = r.head_point(a, e, 0.008 * hs, shape)
+            a2, e2 = path[min(k + 1, len(path) - 1)]
+            a1, e1 = path[max(k - 1, 0)]
+            t = r.head_point(a2, e2, 0.008 * hs, shape) - r.head_point(a1, e1, 0.008 * hs, shape)
+            n = (p - c).normalized()
+            s = n.cross(t).normalized() * hw
+            L.append(P.add_v(p + s, r.head_w(p), fm))
+            R.append(P.add_v(p - s, r.head_w(p), fm))
+        for k in range(len(path) - 1):
+            P.add_f((L[k], R[k], R[k + 1], L[k + 1]), strap)
+            P.add_f((L[k + 1], R[k + 1], R[k], L[k]), strap)
+    for sx in (-1, 1):
+        jaw = (sx * 1.45, -0.92)
+        ribbon([(sx * 1.10, rim(sx * 1.10) + 0.03), (sx * 1.14, -0.15), (sx * 1.28, -0.6), jaw])
+        ribbon([(sx * 2.05, rim(sx * 2.05) + 0.03), (sx * 1.95, -0.2), (sx * 1.72, -0.65), jaw])
+        ribbon([jaw, (sx * 0.95, -1.08), (sx * 0.35, -1.16)])
     return P
 
 
@@ -1770,9 +1891,10 @@ def build_wardrobe(target, pal_state):
     for h in WARDROBE_HAIR:
         parts["hair_" + h] = bld.hair(h, hshape)
     P = Part()  # short tucked hair shown instead of the chosen style under helmets
-    bld.hair_shell(P, hshape, lambda az: 0.02, lambda az, el: 0.006 * rig.hs)
+    bld.hair_shell(P, hshape, lambda az: 0.02 + 0.36 * max(0.0, math.cos(az)) ** 2, lambda az, el: 0.006 * rig.hs)  # sideburns and nape only: the brow stays clear under a helmet
     parts["hair_tucked"] = P
     bld.tint_override = None
+    helmet(bld, hshape, "#FFFFFF", "#3F8F5A", with_hair=False, tint=True)  # registers the riding-helmet swatches: rider_helmet_* shares this palette
     for o in WARDROBE_OUTFITS:
         parts["outfit_" + o] = wardrobe_outfit(bld, o, hshape)
     alb = os.path.join(RIDER_DIR, "rider_wardrobe_albedo.png")
@@ -1782,7 +1904,31 @@ def build_wardrobe(target, pal_state):
     return rig, arm, front, parts, pal, alb, orm, "rider_wardrobe", True, glb, info
 
 
+def build_helmet(target, pal_state):
+    """rider_helmet_<build>.glb: the tintable riding helmet on the wardrobe rig (skinned to the head bone, no clips).
+    Code reparents its `helmet_riding` MeshInstance3D under the rider's Skeleton3D (bone names match) and sets
+    npc_tint outfit_tint to the chosen colour (R mask on the shell only)."""
+    build = target.replace("rider_helmet_", "")
+    arm, front = load_rig(os.path.join(ORIG, "rider", "rider_casual.glb"))
+    arm.name = "rider_rig"
+    arm.data.name = "rider_rig"
+    for a in list(bpy.data.actions):
+        bpy.data.actions.remove(a)
+    arm.animation_data_clear()
+    rig = Rig(arm, "adult", "average", build)
+    pal = Palette()
+    for k in pal_state.get("family_keys", []):
+        pal.sw(*k)
+    bld = Builder(rig, pal, 1.0, masks=True)
+    parts = {"helmet_riding": helmet(bld, FACES["oval"][0], "#FFFFFF", "#3F8F5A", with_hair=False, tint=True)}
+    alb = os.path.join(RIDER_DIR, "rider_wardrobe_albedo.png")
+    orm = os.path.join(RIDER_DIR, "rider_wardrobe_orm.png")
+    return rig, arm, front, parts, pal, alb, orm, "rider_wardrobe", True, os.path.join(RIDER_DIR, target + ".glb"), {"target": target, "components": {}, "palette_keys": list(pal.keys)}
+
+
 def build_target(target, pal_state):
+    if target.startswith("rider_helmet_"):
+        return build_helmet(target, pal_state)
     if target.startswith("rider_wardrobe_"):
         return build_wardrobe(target, pal_state)
     lod = target.endswith("_lod1")
@@ -1820,12 +1966,15 @@ def build_target(target, pal_state):
         bld.authored = {"skin": look["skin"], "hair": look["hair"]}
         shape, feats = FACES[look["face"]]
         P = bld.body()
+        nb = len(P.f)
         P.extend(bld.face(look["face"], shape, feats))
         if is_rider and o in ("cycling", "skater"):
             P.extend(helmet(bld, shape, "#F5F2EA" if o == "cycling" else "#E0604A", "#3F8F5A" if o == "cycling" else "#2A2D33"))
         else:
             P.extend(bld.hair(look["hairstyle"], shape))
+        g0 = len(P.f)
         P.extend(rider_outfit(bld, look["outfit"]) if is_rider else bld.outfit(look["outfit"]))
+        P.mask_ranges = ((0, nb), (g0, len(P.f)))
         parts = {("rider_" + o) if is_rider else "body": P}
     else:
         bld = Builder(rig, pal, q, masks=True)
@@ -1863,6 +2012,169 @@ def build_target(target, pal_state):
     return rig, arm, front, parts, pal, alb, orm, matname, masks, glb, info
 
 
+# ----------------------------------------------------------------------------------------------
+# body masking (build 3): body faces fully hidden under a garment are removed, so nothing of the skin can poke through
+# a garment when the rig bends (knees and hips when pedalling, elbows, shoulders). The shared `body` node keeps only
+# faces no outfit ever covers (head-neck, hands, ...); each outfit_* node also carries the exposed body faces that
+# only it leaves uncovered (forearms with short sleeves, calves in shorts). Loading code is unchanged: it still shows
+# body + exactly one outfit_*. Single-mesh riders / legacy bodies simply lose the covered faces.
+MASK_BODIES = "--no-mask" not in sys.argv
+MASK_MARGIN = 0.025  # keep skin this close to a garment's open rim (neck, cuffs, hems) so nothing is seen through
+MASK_DEPTH = 0.002   # a body vertex counts as covered when it is at least this far inside a garment shell
+MASK_KEEP_MIN = 8   # faces left uncovered by at least this many outfits stay in the shared body (12 = every outfit: strict)
+
+
+def _islands_bm(bm):
+    bm.faces.ensure_lookup_table()
+    seen, out = set(), []
+    for f0 in bm.faces:
+        if f0.index in seen:
+            continue
+        st, fs = [f0], []
+        seen.add(f0.index)
+        while st:
+            f = st.pop()
+            fs.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g.index not in seen:
+                        seen.add(g.index)
+                        st.append(g)
+        out.append(fs)
+    return out
+
+
+def garment_cover(body_me, body_vis, gar_me, gar_faces):
+    """set of body vertex indices (of body_vis) lying inside the garment faces gar_faces of gar_me (rest pose)."""
+    from mathutils.kdtree import KDTree
+    bm = bmesh.new()
+    bm.from_mesh(gar_me)
+    bm.faces.ensure_lookup_table()
+    keep = set(gar_faces)
+    for f in list(bm.faces):
+        if f.index not in keep:
+            bm.faces.remove(f)
+    bm.faces.ensure_lookup_table()
+    isl = _islands_bm(bm)
+    trees, rim_pts = [], []
+    for k_isl, fs in enumerate(isl):
+        vs = {v.index: v.co.copy() for f in fs for v in f.verts}
+        idx = {vi: k for k, vi in enumerate(vs)}
+        co = list(vs.values())
+        polys = [[idx[v.index] for v in f.verts] for f in fs]
+        t = BVHTree.FromPolygons(co, polys)
+        lo = Vector((min(c.x for c in co), min(c.y for c in co), min(c.z for c in co))) - Vector((0.03,) * 3)
+        hi = Vector((max(c.x for c in co), max(c.y for c in co), max(c.z for c in co))) + Vector((0.03,) * 3)
+        trees.append((t, lo, hi))
+        if len(fs) > 40:
+            for f in fs:
+                for e in f.edges:
+                    if len(e.link_faces) == 1:
+                        rim_pts.extend((k_isl, v.co.copy()) for v in e.verts)
+    bm.free()
+
+    def under_other(p, k):  # a rim buried inside another shell (shorts waist under a jacket) is not an opening
+        for j, (t, lo, hi) in enumerate(trees):
+            if j == k or not (lo.x <= p.x <= hi.x and lo.y <= p.y <= hi.y and lo.z <= p.z <= hi.z):
+                continue
+            loc, nrm, idx, d = t.find_nearest(p, 0.03)
+            if loc is not None and (p - loc).dot(nrm) < -MASK_DEPTH:
+                return True
+        return False
+    rim_pts = [p for k, p in rim_pts if not under_other(p, k)]
+    kd = KDTree(max(1, len(rim_pts)))
+    for i, p in enumerate(rim_pts):
+        kd.insert(p, i)
+    kd.balance()
+    cov = set()
+    for vi in body_vis:
+        p = body_me.vertices[vi].co
+        if rim_pts and kd.find_n(p, 1)[0][2] < MASK_MARGIN:
+            continue
+        for t, lo, hi in trees:
+            if not (lo.x <= p.x <= hi.x and lo.y <= p.y <= hi.y and lo.z <= p.z <= hi.z):
+                continue
+            loc, nrm, idx, d = t.find_nearest(p, 0.03)
+            if loc is not None and (p - loc).dot(nrm) < -MASK_DEPTH:
+                cov.add(vi)
+                break
+    return cov
+
+
+def _delete_faces(ob, drop):
+    me = ob.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    fl = [bm.faces[i] for i in sorted(drop)]
+    bmesh.ops.delete(bm, geom=fl, context="FACES")
+    loose = [v for v in bm.verts if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+
+
+def mask_bodies(objs, parts, info):
+    """objs: name -> blender object (rest pose); parts: name -> Part. Edits objs in place and records stats in info."""
+    stats = info.setdefault("body_mask", {})
+    body = objs.get("body")
+    outfits = sorted(n for n in objs if n.startswith("outfit_"))
+    if body is not None and outfits:
+        me = body.data
+        nf = len(me.polygons)
+        vis = list(range(len(me.vertices)))
+        cov_f = {}
+        for o in outfits:
+            gm = objs[o].data
+            cv = garment_cover(me, vis, gm, range(len(gm.polygons)))
+            cov_f[o] = {p.index for p in me.polygons if all(v in cv for v in p.vertices)}
+        unc = {o: set(range(nf)) - cov_f[o] for o in outfits}
+        n_unc = [sum(1 for o in outfits if f in unc[o]) for f in range(nf)]
+        shared = {f for f in range(nf) if n_unc[f] >= MASK_KEEP_MIN}
+        tris = lambda ob: sum(len(p.vertices) - 2 for p in ob.data.polygons)
+        stats["body_faces_full"] = nf
+        stats["shared_faces"] = len(shared)
+        stats["kept_even_if_covered"] = sum(1 for f in shared if any(f in cov_f[o] for o in outfits))
+        add = {}
+        for o in outfits:
+            need = unc[o] - shared
+            add[o] = need
+        # build each outfit's extra faces from a copy of the full body, then join
+        for o in outfits:
+            need = add[o]
+            if not need:
+                continue
+            dup = body.copy()
+            dup.data = body.data.copy()
+            bpy.context.scene.collection.objects.link(dup)
+            _delete_faces(dup, set(range(nf)) - need)
+            bpy.ops.object.select_all(action="DESELECT")
+            dup.select_set(True)
+            objs[o].select_set(True)
+            bpy.context.view_layer.objects.active = objs[o]
+            bpy.ops.object.join()
+        _delete_faces(body, set(range(nf)) - shared)
+        for o in outfits:
+            stats[o] = {"extra_body_faces": len(add[o]), "covered_faces": len(cov_f[o])}
+        for n in ["body"] + outfits:
+            info["components"][n] = sum(len(p.vertices) - 2 for p in objs[n].data.polygons)
+        return
+    for n, P in parts.items():  # single mesh: body faces [0, nb) lose what the garment faces [g0, g1) cover
+        rng = getattr(P, "mask_ranges", None)
+        if not rng or n not in objs:
+            continue
+        (b0, b1), (g0, g1) = rng
+        ob = objs[n]
+        me = ob.data
+        cv = garment_cover(me, sorted({v for p in list(me.polygons)[b0:b1] for v in p.vertices}), me, range(g0, g1))
+        drop = {p.index for p in list(me.polygons)[b0:b1] if all(v in cv for v in p.vertices)}
+        stats[n] = {"body_faces": b1 - b0, "removed": len(drop)}
+        _delete_faces(ob, drop)
+        info["components"][n] = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+
+
+
 def finish_target(rig, arm, front, parts, pal, alb, orm, matname, masks, glb, info, write_images):
     if write_images:
         img = pal.image(alb)
@@ -1876,6 +2188,8 @@ def finish_target(rig, arm, front, parts, pal, alb, orm, matname, masks, glb, in
     for name, P in parts.items():
         objs[name] = make_obj(name, P, arm, pal, mat, masks)
         info["components"][name] = P.tris()
+    if MASK_BODIES:
+        mask_bodies(objs, parts, info)
     # front reference: front-most point of the default look
     ys = [v.y for n in ("body", "outfit_casual", "face_oval") if n in parts for v in parts[n].v]
     if not ys:
@@ -1914,11 +2228,11 @@ def main():
         json.dump(ward_keys, open(wk_p, "w"), indent=0)
     wrote_npc_img = "--no-images" in argv
     wrote_rider = set()
-    if "--no-images" in argv:
+    if "--no-images" in argv or any(t.startswith("rider_helmet_") for t in targets):
         wrote_rider.add(os.path.join(RIDER_DIR, "rider_wardrobe_albedo.png"))
     for t in targets:
         is_rider = t.startswith("rider_")
-        ward = t.startswith("rider_wardrobe_")
+        ward = t.startswith(("rider_wardrobe_", "rider_helmet_"))
         st = build_target(t, {"family_keys": [tuple(k) for k in ward_keys] if ward else [] if is_rider else [tuple(k) for k in fam_keys]})
         if ward:
             assert [list(k) for k in st[4].keys] == [list(k) for k in ward_keys], "wardrobe palette drift in %s: rerun with --repalette" % t

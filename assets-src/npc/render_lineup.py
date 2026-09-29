@@ -214,7 +214,7 @@ for v in views:
     elif v == "side":
         d = Vector((1, 0, 0.08))
     elif v == "close":
-        d = Vector((0.35, 1, 0.1))
+        d = Vector(spec.get("close_dir", [0.35, 1, 0.1]))
     d.normalize()
     cam.location = target + d * 20
     cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()

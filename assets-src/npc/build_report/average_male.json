@@ -1,12 +1,65 @@
 {
- "bytes": 4030040,
+ "body_mask": {
+  "body_faces_full": 2960,
+  "kept_even_if_covered": 770,
+  "outfit_barista": {
+   "covered_faces": 1758,
+   "extra_body_faces": 68
+  },
+  "outfit_biketaxi": {
+   "covered_faces": 1236,
+   "extra_body_faces": 716
+  },
+  "outfit_business": {
+   "covered_faces": 2326,
+   "extra_body_faces": 4
+  },
+  "outfit_casual": {
+   "covered_faces": 1818,
+   "extra_body_faces": 8
+  },
+  "outfit_cycling": {
+   "covered_faces": 1332,
+   "extra_body_faces": 620
+  },
+  "outfit_furman": {
+   "covered_faces": 1748,
+   "extra_body_faces": 568
+  },
+  "outfit_gardener": {
+   "covered_faces": 1886,
+   "extra_body_faces": 56
+  },
+  "outfit_hoodie": {
+   "covered_faces": 2192,
+   "extra_body_faces": 92
+  },
+  "outfit_runner": {
+   "covered_faces": 898,
+   "extra_body_faces": 892
+  },
+  "outfit_sundress": {
+   "covered_faces": 540,
+   "extra_body_faces": 1250
+  },
+  "outfit_trolley": {
+   "covered_faces": 1778,
+   "extra_body_faces": 12
+  },
+  "outfit_uniform": {
+   "covered_faces": 1818,
+   "extra_body_faces": 8
+  },
+  "shared_faces": 1170
+ },
+ "bytes": 4277640,
  "components": {
-  "body": 5696,
-  "face_angular": 2028,
-  "face_beard": 2490,
-  "face_glasses": 2540,
-  "face_oval": 2188,
-  "face_round": 2188,
+  "body": 2132,
+  "face_angular": 2092,
+  "face_beard": 2554,
+  "face_glasses": 2604,
+  "face_oval": 2252,
+  "face_round": 2252,
   "hair_afro": 992,
   "hair_bald": 372,
   "hair_bob": 864,
@@ -16,20 +69,20 @@
   "hair_curls": 3040,
   "hair_long": 1200,
   "hair_ponytail": 1004,
-  "outfit_barista": 6212,
-  "outfit_biketaxi": 6052,
-  "outfit_business": 8956,
-  "outfit_casual": 5804,
-  "outfit_cycling": 5804,
-  "outfit_furman": 7036,
-  "outfit_gardener": 7044,
-  "outfit_hoodie": 7148,
-  "outfit_runner": 3996,
-  "outfit_sundress": 2804,
-  "outfit_trolley": 6592,
-  "outfit_uniform": 5852
+  "outfit_barista": 6348,
+  "outfit_biketaxi": 7468,
+  "outfit_business": 8964,
+  "outfit_casual": 5820,
+  "outfit_cycling": 7028,
+  "outfit_furman": 8156,
+  "outfit_gardener": 7156,
+  "outfit_hoodie": 7316,
+  "outfit_runner": 5764,
+  "outfit_sundress": 5288,
+  "outfit_trolley": 6612,
+  "outfit_uniform": 5868
  },
  "height_m": 1.7657198905944824,
- "sha256": "a6e33dbba3943ca07be404d5c757a8bab84f01989d3e889fdf724e281e174b84",
+ "sha256": "c9627267df16eff0d99291d5cd099cd5353addc14888eeba482ca1dc76b53115",
  "target": "average_male"
 }

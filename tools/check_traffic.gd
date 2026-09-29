@@ -3,7 +3,7 @@
 # stationary > 20 s (cars a pedestrian or the player hold up do not count), mean speed above a floor, and prints the
 # per-frame cost of the traffic span (crowd.stats.sect_us.traffic).
 # Run: godot --headless --path game --fixed-fps 60 -s ../tools/check_traffic.gd   (-- --hz=30: Low tier; --dump: debug prints;
-# -- --orig=res://path.gd: the same check against another traffic script)
+# -- --orig=res://path.gd: the same check against another traffic script; --low: the Low tier budget; --at=<landmark id>)
 extends SceneTree
 
 const GEO = preload("res://crowd/geo.gd")
@@ -117,6 +117,9 @@ func _initialize():
 	if "debug" in tr: tr.debug = dbg
 	# park the player 20 m or more off every road near Main St (a standing player legitimately holds cars up)
 	var ms := Vector2(main.lm[where].x, main.lm[where].z)
+	for a2 in OS.get_cmdline_user_args():
+		if a2.begins_with("--xz="):  # -- --xz=x,z: search round any world point (e.g. I-385)
+			ms = Vector2(float(a2.substr(5).split(",")[0]), float(a2.substr(5).split(",")[1]))
 	var spot := Vector2.INF
 	for rad in range(30, 200, 10):
 		for k in 16:
@@ -130,6 +133,8 @@ func _initialize():
 		if spot != Vector2.INF: break
 	p.global_position = main.ground(spot) + Vector3.UP * 0.2
 	for _i in 3: await physics_frame
+	if "--low" in OS.get_cmdline_user_args():
+		crowd.quality = "Low"  # -- --low: the Low tier budget (with --hz=30)
 	crowd.census(true)
 	tr.census(true, crowd.player_xz())
 	var half: Vector2 = tr.CAR_HALF
@@ -203,6 +208,12 @@ func _initialize():
 	var sc1: Dictionary = crowd.stats.get("sect_us", {})
 	var per_frame_us := float(int(sc1.get("traffic", 0)) - us0) / maxf(1.0, float(int(sc1.get("frames", 0)) - fr0))
 	var mean_v := speed_sum / maxf(1.0, float(speed_n))
+	var art_n := 0
+	var mot_n := 0
+	for c in tr.cars:
+		art_n += int(tr.roads[c.ri].art)
+		mot_n += int(tr.roads[c.ri].cls == "motorway")
+	print("CARS %d total, %d on arterials/trunk/motorway (%d on motorway), %d drawn as far instances, %s tier" % [tr.cars.size(), art_n, mot_n, tr.get("far_drawn") if tr.get("far_drawn") != null else 0, crowd.quality])
 	print("COST traffic span: %.0f us/frame over the first 20 s, %.0f us/frame over all 120 s (%d cars)" % [us_warm, per_frame_us, max_cars])
 	print("TRAFFIC cars %d..%d, overlap samples %d over %d distinct pairs, max stationary %.1f s (%s), mean speed %.2f m/s, traffic span %.0f us/frame, drops %s" % [
 		min_cars, max_cars, overlaps, overlap_pairs.size(), max_still, max_still_info, mean_v, per_frame_us, str(tr.get("stats"))])

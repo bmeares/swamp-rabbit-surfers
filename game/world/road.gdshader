@@ -9,19 +9,34 @@
 // mode 3 concrete sidewalk (score joints every 1.5 m), mode 5 gray ONE City Plaza paving,
 // mode 4 Main St (two lanes, double yellow, parking bands
 // with stall lines, curb band).
+//
+// Surface grain (build 3, PS2 look): the asphalt / concrete / brick tones come from Bennett's own photographs, packed in
+// assets/v3/textures/surface_atlas.png (tools/textures/build_textures.py; manifest.json lists source photo per cell).
+// world-space tiling; the shader multiplies its palette by the photo's luminance ("detail"), so hues stay art-directed and
+// tuned to the SC RFA aerial (tools/textures/aerial_palette_*.json) while cracks, patches and slab joints are real.
 shader_type spatial;
 render_mode cull_back;
+#include "res://world/surface_atlas.gdshaderinc"
+const int CELL_BRICK = 0;
+const int CELL_CONCRETE = 3;
+const int CELL_PAVERS = 4;
+const int CELL_ASPHALT = 5;
+const int CELL_TRAIL_ASPHALT = 6;
+const int CELL_ASPHALT_CRACK = 7;
+float grain(int cell, vec2 uv, vec2 dx, vec2 dy, float amount) {
+	return mix(1.0, clamp(atlas_detail(cell, uv, dx, dy), 0.55, 1.6), amount);
+}
 
 // The kind's look comes from the vertex colour (world_builder _street_col: one mesh for all street kinds of a tile):
 // r = mode, g = centre line, b = lanes + 4 x edge lines, a = the kind's index (checks), as 8-bit integers.
 varying flat vec4 look;
-uniform vec3 asphalt : source_color = vec3(0.27, 0.28, 0.295);
-uniform vec3 worn : source_color = vec3(0.33, 0.335, 0.345);
-uniform vec3 gutter : source_color = vec3(0.19, 0.195, 0.205);
+uniform vec3 asphalt : source_color = vec3(0.30, 0.30, 0.30);  // aerial (graded RFA): 0.50/0.48/0.41 sunlit; photos 0.32-0.36: in between
+uniform vec3 worn : source_color = vec3(0.37, 0.365, 0.36);
+uniform vec3 gutter : source_color = vec3(0.20, 0.20, 0.20);
 uniform vec3 curb : source_color = vec3(0.66, 0.64, 0.6);
 uniform vec3 yellow : source_color = vec3(0.92, 0.7, 0.15);
 uniform vec3 white : source_color = vec3(0.9, 0.9, 0.86);
-uniform vec3 concrete : source_color = vec3(0.72, 0.69, 0.63);
+uniform vec3 concrete : source_color = vec3(0.70, 0.68, 0.63);  // aerial sidewalk median (0.72, 0.69, 0.63)
 uniform vec3 brick : source_color = vec3(0.58, 0.27, 0.19);
 uniform vec3 brick_alt : source_color = vec3(0.66, 0.35, 0.23);
 global uniform float weather_wetness;
@@ -62,6 +77,10 @@ void vertex() {
 }
 
 void fragment() {
+	vec2 wdx = dFdx(world.xz);  // gradients for the photo grain, taken outside every branch
+	vec2 wdy = dFdy(world.xz);
+	vec2 ux = vec2(dFdx(UV.x), dFdx(UV.y) * max(UV2.y, 0.5));
+	vec2 uy = vec2(dFdy(UV.x), dFdy(UV.y) * max(UV2.y, 0.5));
 	int mode = int(look.r);
 	int center = int(look.g);
 	int lanes = int(look.b) % 4;
@@ -77,7 +96,9 @@ void fragment() {
 	vec3 c;
 	float rough = 0.9;
 	if (mode == 3 || mode == 5) {  // sidewalk or ONE City Plaza's gray paving
+		vec2 wuv = world.xz;
 		c = (mode == 5 ? vec3(0.54, 0.55, 0.56) : concrete) * (0.95 + 0.08 * patches);
+		c *= mode == 5 ? grain(CELL_PAVERS, wuv / 3.2, wdx / 3.2, wdy / 3.2, 0.9) : grain(CELL_CONCRETE, wuv / 2.6, wdx / 2.6, wdy / 2.6, 0.85);
 		if (code > 0.5) {
 			c = mix(c, c * 0.78, max(grid(UV.x, 1.5, 0.03), grid(across, max(w * 0.5, 1.5), 0.03) * step(3.0, w)));
 		}
@@ -87,6 +108,7 @@ void fragment() {
 			vec2 bq = vec2(UV.x / 0.4 + floor(fromc / 0.2) * 0.5, fromc / 0.2);
 			vec3 bc = mix(brick, brick_alt, hash(floor(bq))) * (0.92 + 0.1 * patches);
 			bc = mix(bc, concrete * 0.7, max(grid(bq.x, 1.0, 0.1), grid(bq.y, 1.0, 0.12)));
+			bc *= grain(CELL_BRICK, vec2(UV.x, fromc) / 0.9, ux / 0.9, uy / 0.9, 0.5);
 			c = mix(c, bc, inband);
 			c = mix(c, curb * 0.92, band(fromc, 0.0, 0.25));
 		}
@@ -95,6 +117,7 @@ void fragment() {
 		vec2 bq = vec2(UV.x / 0.4 + floor(across / 0.2) * 0.5, across / 0.2);
 		c = mix(brick, brick_alt, hash(floor(bq))) * (0.92 + 0.1 * patches);
 		c = mix(c, vec3(0.42, 0.36, 0.32), max(grid(bq.x, 1.0, 0.1), grid(bq.y, 1.0, 0.12)));
+		c *= grain(CELL_BRICK, vec2(UV.x, across) / 0.9, ux / 0.9, uy / 0.9, 0.5);
 		c = mix(c, white, band(ax, hw - 0.3, hw - 0.08));
 		rough = 0.8;
 	} else {
@@ -105,6 +128,20 @@ void fragment() {
 		float in_lane = mod(ax, max(lane_w, 0.5)) / max(lane_w, 0.5);
 		c = mix(c, worn, 0.4 * (1.0 - smoothstep(0.1, 0.35, abs(in_lane - 0.5))) * edgef * step(ax, mode == 4 ? 3.5 : hw));
 		c *= 0.94 + 0.12 * patches;
+		// photo grain: trail asphalt on cycleways (kind 9), else worn street asphalt with cracked patches where the noise is high
+		vec2 auv = world.xz / 3.4;
+		float sway = 0.94 + 0.12 * vnoise(vec2(UV.x / 40.0, w * 1.7 + code));  // subtle per-stretch tint variation
+		if (int(look.a) == 9) {
+			c *= grain(CELL_TRAIL_ASPHALT, auv, wdx / 3.4, wdy / 3.4, 0.8);
+		} else {
+			float crack = smoothstep(0.55, 0.75, vnoise(world.xz * 0.045));
+			float g = grain(CELL_ASPHALT, auv, wdx / 3.4, wdy / 3.4, 0.8);
+			if (crack > 0.01) {
+				g = mix(g, grain(CELL_ASPHALT_CRACK, auv * 0.8 + 0.37, wdx / 3.4 * 0.8, wdy / 3.4 * 0.8, 0.8), crack);
+			}
+			c *= g;
+		}
+		c *= sway;
 		float paint = 0.0;
 		vec3 pc = white;
 		if (mode == 1) {  // continental crosswalk: 0.6 m bars along the traffic, 0.6 m apart along the walk

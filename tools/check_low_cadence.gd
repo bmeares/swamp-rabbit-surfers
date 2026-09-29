@@ -23,7 +23,7 @@ func _initialize():
 						obstacle_seen = true
 				if TRAFFIC.far_due(frame, phase, ticks): far_drives += 1
 				if (frame + phase) % far_stride == 0: far_agents += 1
-			var good := scans == 10 and far_drives == 20 and far_agents == 30 and obstacle_seen and last_obstacle_delay <= 0.1
+			var good := scans == 10 and far_drives == int(TRAFFIC.FAR_HZ) and far_agents == 30 and obstacle_seen and last_obstacle_delay <= 0.1
 			print("LOW_CADENCE %s ticks=%d phase=%d near_scans=%d far_drives=%d far_agents=%d obstacle_delay_s=%.3f" % [
 				"ok" if good else "FAIL", ticks, phase, scans, far_drives, far_agents, last_obstacle_delay])
 			bad += int(not good)

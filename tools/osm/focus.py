@@ -59,6 +59,17 @@ def build():
     if not campus:
         raise ValueError("Furman campus source features absent")
     parts.append(unary_union(campus).convex_hull.buffer(160, resolution=8))
+    # Paris Mountain must be continuously reachable on foot: join the park polygon to the city/TR polygon with a
+    # 300 m-radius corridor across the gap (Bennett 2026-09-28: no isolated Paris Mountain).
+    from shapely.ops import nearest_points
+    base = unary_union(parts).buffer(0)
+    if base.geom_type == "MultiPolygon":
+        big = max(base.geoms, key=lambda g: g.area)
+        park = project_geom(shape(paris["geometry"]))
+        for g in base.geoms:
+            if g is not big and g.intersects(park) and g.area > 1e6:
+                a, b = nearest_points(big, g)
+                parts.append(LineString([a, b]).buffer(300, resolution=8))
     union = unary_union(parts).buffer(0)
     polygons = list(union.geoms) if union.geom_type == "MultiPolygon" else [union]
     polygons.sort(key=lambda g: (-g.area, g.bounds))

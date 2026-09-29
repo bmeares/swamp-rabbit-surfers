@@ -1,12 +1,65 @@
 {
- "bytes": 1400864,
+ "body_mask": {
+  "body_faces_full": 870,
+  "kept_even_if_covered": 236,
+  "outfit_barista": {
+   "covered_faces": 432,
+   "extra_body_faces": 0
+  },
+  "outfit_biketaxi": {
+   "covered_faces": 348,
+   "extra_body_faces": 132
+  },
+  "outfit_business": {
+   "covered_faces": 560,
+   "extra_body_faces": 0
+  },
+  "outfit_casual": {
+   "covered_faces": 432,
+   "extra_body_faces": 0
+  },
+  "outfit_cycling": {
+   "covered_faces": 360,
+   "extra_body_faces": 132
+  },
+  "outfit_furman": {
+   "covered_faces": 388,
+   "extra_body_faces": 124
+  },
+  "outfit_gardener": {
+   "covered_faces": 492,
+   "extra_body_faces": 0
+  },
+  "outfit_hoodie": {
+   "covered_faces": 484,
+   "extra_body_faces": 28
+  },
+  "outfit_runner": {
+   "covered_faces": 168,
+   "extra_body_faces": 248
+  },
+  "outfit_sundress": {
+   "covered_faces": 86,
+   "extra_body_faces": 330
+  },
+  "outfit_trolley": {
+   "covered_faces": 408,
+   "extra_body_faces": 8
+  },
+  "outfit_uniform": {
+   "covered_faces": 432,
+   "extra_body_faces": 0
+  },
+  "shared_faces": 454
+ },
+ "bytes": 1469448,
  "components": {
-  "body": 1608,
-  "face_angular": 666,
-  "face_beard": 840,
-  "face_glasses": 1114,
-  "face_oval": 762,
-  "face_round": 762,
+  "body": 784,
+  "face_angular": 714,
+  "face_beard": 888,
+  "face_glasses": 1162,
+  "face_oval": 810,
+  "face_round": 810,
   "hair_afro": 195,
   "hair_bald": 144,
   "hair_bob": 169,
@@ -17,19 +70,19 @@
   "hair_long": 257,
   "hair_ponytail": 253,
   "outfit_barista": 2002,
-  "outfit_biketaxi": 2036,
+  "outfit_biketaxi": 2292,
   "outfit_business": 2466,
   "outfit_casual": 1714,
-  "outfit_cycling": 2006,
-  "outfit_furman": 2256,
+  "outfit_cycling": 2262,
+  "outfit_furman": 2496,
   "outfit_gardener": 2362,
-  "outfit_hoodie": 2096,
-  "outfit_runner": 1250,
-  "outfit_sundress": 808,
-  "outfit_trolley": 1898,
+  "outfit_hoodie": 2144,
+  "outfit_runner": 1738,
+  "outfit_sundress": 1460,
+  "outfit_trolley": 1910,
   "outfit_uniform": 1762
  },
  "height_m": 1.7657198905944824,
- "sha256": "79a05f24fa7ef16a150a64edbf91d79d19c69c87b0187837298ddabdbbcbb71a",
+ "sha256": "c7ad5922c3b87d62246d14ca1603196d03bf35d33ffd0823a3ccc5322fcdc4f5",
  "target": "average_male_lod1"
 }

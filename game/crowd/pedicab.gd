@@ -2,14 +2,17 @@
 # opens the phone menu, pick a landmark, the nearest cab rides to you within 60 s, F boards, it pedals you
 # along roads and the trail (AStar over world.json roads + trail chains) and charges bucks by distance
 # (20 minimum) at drop-off. Drivers, names and lines: data/npc/rides.json + npcs.json (cab_*).
-# ponytail: trishaw.glb + the cycling rider stand in for the pedicab and driver (the NPC library has no
+# pedicab.glb (assets-src/build_pedicab.py: front wheel + rear twin wheels) + the cycling rider; the trishaw model stays for the trishaw mode.
+# ponytail: the cycling rider stands in for the driver (the NPC library has no
 # pedal clip); a cab further than REACH along the route starts REACH m out of sight so it arrives in time.
 extends Node3D
 
 const GEO = preload("res://crowd/geo.gd")
 const PLAYER = preload("res://player/player.gd")
 const FOCUS = preload("res://world/focus.gd")
-const TRISHAW = "res://assets/v2/vehicles/trishaw.glb"
+const PEDICAB = "res://assets/v2/vehicles/pedicab.glb"  # rider + ONE front wheel, passenger bench over TWO rear wheels
+const TRISHAW = "res://assets/v2/vehicles/trishaw.glb"  # fallback only (two front wheels); the trishaw mode uses it
+static var _seat = null
 const V_ROAM := 3.5
 const V_RUN := 4.5
 const REACH := 230.0          # m: 230 / 4.5 = 51 s < 60 s
@@ -29,6 +32,19 @@ var phone: CanvasLayer
 var rides_done := 0
 var last_fare := 0
 
+# `seat` empty of pedicab.glb: passenger pelvis over the rear bench (pedicab-local metres); trishaw seat as fallback.
+static func seat() -> Vector3:
+	if _seat == null:
+		_seat = Vector3(0, 0.56, 1.04)
+		if ResourceLoader.exists(PEDICAB):
+			var v: Node3D = load(PEDICAB).instantiate()
+			var s: Node3D = v.find_child("seat", true, false)
+			if s: _seat = s.position
+			v.free()
+		else:
+			_seat = PLAYER.trishaw_seat()
+	return _seat
+
 func setup():
 	for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")):
 		names[l.id] = l.name
@@ -38,10 +54,11 @@ func setup():
 		var d: Dictionary = drivers[i] if i < drivers.size() else {"npc": "", "pickup": ["Hop in!"], "dropoff": ["Here we are!"]}
 		var node := Node3D.new()
 		var rider: Node3D = crowd._rider(crowd.rider_outfit(str(d.get("npc", "")), "cycling"))  # npcs.json outfit_style
-		rider.position = PLAYER.MODES.trishaw.offset
+		rider.position = PLAYER.MODES.bike.offset if ResourceLoader.exists(PEDICAB) else PLAYER.MODES.trishaw.offset  # bike seat: rider in front of the bench
 		node.add_child(rider)
-		if ResourceLoader.exists(TRISHAW):
-			var v: Node3D = load(TRISHAW).instantiate()
+		var vp: String = PEDICAB if ResourceLoader.exists(PEDICAB) else TRISHAW
+		if ResourceLoader.exists(vp):
+			var v: Node3D = load(vp).instantiate()
 			crowd._ranges(v, 0.0, 250.0)
 			node.add_child(v)
 			var sk := v.find_children("*", "Skeleton3D", true, false)
@@ -192,14 +209,16 @@ func tick(dt: float, ppos: Vector2):
 			if n.has_meta("vskel"):
 				var sk: Skeleton3D = n.get_meta("vskel")
 				cab.wheel += (cab.v if moving else 0.0) * dt
-				for b in ["wheel_L", "wheel_R", "wheel_rear"]:
+				for b in ["wheel_L", "wheel_R", "wheel_front", "wheel_rear"]:
 					var i := sk.find_bone(b)
 					if i >= 0: sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -cab.wheel / PLAYER.WHEEL_R.get(b, 0.34)))
+				var ci := sk.find_bone("crank")
+				if ci >= 0 and moving: sk.set_bone_pose_rotation(ci, sk.get_bone_rest(ci).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -cab.wheel * 2.0))
 	if job.is_empty(): return
 	job.t += dt
 	var p: Node3D = crowd.player
 	if job.state == "ride" and p:
-		p.global_transform = job.cab.node.global_transform * Transform3D(Basis(), PLAYER.trishaw_seat() + Vector3.DOWN * PLAYER.SEAT_HIP)
+		p.global_transform = job.cab.node.global_transform * Transform3D(Basis(), seat() + Vector3.DOWN * PLAYER.SEAT_HIP)
 		if p.get("cam"):
 			p.cam.global_position = p.cam.global_position.lerp(job.cab.node.global_transform * Vector3(0, 4, 8), clampf(dt * 3, 0, 1))
 			p.cam.look_at(job.cab.node.global_position + Vector3.UP * 1.5)

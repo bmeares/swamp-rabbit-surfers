@@ -24,6 +24,33 @@ func _check() -> void:
 	var collider: StaticBody3D = model.find_child("terrain", true, false)
 	var water: MeshInstance3D = model.find_child("water", true, false)
 	assert(visual != null and collider != null and water != null, "Core named nodes missing")
+	# --- three-cascade falls: sheets, mist, granite hop rocks (convex colliders) ---
+	var sheets: MeshInstance3D = model.find_child("cascade_sheets", true, false)
+	assert(sheets != null and sheets.mesh.get_surface_count() == 1, "Cascade sheet mesh missing (one material)")
+	var mists := model.find_children("mist_*", "Node3D", true, false)
+	assert(mists.size() >= 6, "Cascade mist anchors missing")
+	var stones := []
+	for n in model.find_children("rock_*", "StaticBody3D", true, false):
+		var cs: CollisionShape3D = n.get_child(0)
+		assert(cs.shape is ConvexPolygonShape3D, "Rock collider must be convex: %s" % n.name)
+		var lo := Vector3(INF, INF, INF)
+		var hi := Vector3(-INF, -INF, -INF)
+		for p: Vector3 in cs.shape.points:
+			lo = lo.min(p)
+			hi = hi.max(p)
+		stones.append({"n": str(n.name), "c": Vector2((lo.x + hi.x) * 0.5, (lo.z + hi.z) * 0.5),
+			"r": (hi.x - lo.x + hi.z - lo.z) * 0.25, "top": hi.y, "flat": hi.y - lo.y})
+	stones.sort_custom(func(a, b): return a.n < b.n)
+	assert(stones.size() >= 20, "Too few granite rocks: %d" % stones.size())
+	var max_gap := 0.0
+	var max_step := 0.0
+	for i in range(8):  # rock_00..rock_08 = the pool crossing route east -> west
+		var a: Dictionary = stones[i]
+		var b: Dictionary = stones[i + 1]
+		max_gap = maxf(max_gap, a.c.distance_to(b.c) - a.r - b.r)
+		max_step = maxf(max_step, absf(a.top - b.top))
+	assert(max_gap <= 1.5 and max_step <= 0.8, "Hop route too hard: gap %.2f step %.2f" % [max_gap, max_step])
+	print("FALLS_HOP rocks=", stones.size(), " route_max_gap=", snappedf(max_gap, 0.01), " route_max_step=", snappedf(max_step, 0.01))
 	var vs: PackedVector3Array = visual.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var shape: ConcavePolygonShape3D = collider.get_child(0).shape
 	assert(vs.size() > 9000 and shape.get_faces().size() > 20000, "Ground grid too sparse")

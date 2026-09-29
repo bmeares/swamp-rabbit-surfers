@@ -1,12 +1,65 @@
 {
- "bytes": 4038124,
+ "body_mask": {
+  "body_faces_full": 2960,
+  "kept_even_if_covered": 656,
+  "outfit_barista": {
+   "covered_faces": 1770,
+   "extra_body_faces": 54
+  },
+  "outfit_biketaxi": {
+   "covered_faces": 1156,
+   "extra_body_faces": 780
+  },
+  "outfit_business": {
+   "covered_faces": 2304,
+   "extra_body_faces": 0
+  },
+  "outfit_casual": {
+   "covered_faces": 1792,
+   "extra_body_faces": 32
+  },
+  "outfit_cycling": {
+   "covered_faces": 1284,
+   "extra_body_faces": 652
+  },
+  "outfit_furman": {
+   "covered_faces": 1780,
+   "extra_body_faces": 572
+  },
+  "outfit_gardener": {
+   "covered_faces": 1822,
+   "extra_body_faces": 66
+  },
+  "outfit_hoodie": {
+   "covered_faces": 2238,
+   "extra_body_faces": 82
+  },
+  "outfit_runner": {
+   "covered_faces": 886,
+   "extra_body_faces": 938
+  },
+  "outfit_sundress": {
+   "covered_faces": 512,
+   "extra_body_faces": 1312
+  },
+  "outfit_trolley": {
+   "covered_faces": 1792,
+   "extra_body_faces": 32
+  },
+  "outfit_uniform": {
+   "covered_faces": 1824,
+   "extra_body_faces": 0
+  },
+  "shared_faces": 1136
+ },
+ "bytes": 4288864,
  "components": {
-  "body": 5696,
-  "face_angular": 2028,
-  "face_freckles": 2388,
-  "face_glasses": 2540,
-  "face_oval": 2188,
-  "face_round": 2188,
+  "body": 2080,
+  "face_angular": 2092,
+  "face_freckles": 2452,
+  "face_glasses": 2604,
+  "face_oval": 2252,
+  "face_round": 2252,
   "hair_afro": 992,
   "hair_bald": 372,
   "hair_bob": 864,
@@ -16,20 +69,20 @@
   "hair_curls": 3040,
   "hair_long": 1200,
   "hair_ponytail": 1004,
-  "outfit_barista": 6212,
-  "outfit_biketaxi": 5988,
+  "outfit_barista": 6320,
+  "outfit_biketaxi": 7516,
   "outfit_business": 8908,
-  "outfit_casual": 5804,
-  "outfit_cycling": 5804,
-  "outfit_furman": 6972,
-  "outfit_gardener": 7044,
-  "outfit_hoodie": 7148,
-  "outfit_runner": 3996,
-  "outfit_sundress": 2804,
-  "outfit_trolley": 6592,
+  "outfit_casual": 5868,
+  "outfit_cycling": 7076,
+  "outfit_furman": 8096,
+  "outfit_gardener": 7176,
+  "outfit_hoodie": 7292,
+  "outfit_runner": 5840,
+  "outfit_sundress": 5396,
+  "outfit_trolley": 6656,
   "outfit_uniform": 5852
  },
  "height_m": 1.164823055267334,
- "sha256": "5a2df1d1d7a4bbd22e117da99e668845195ca511a051ca1962fa0f9d11014a8d",
+ "sha256": "d533b4a6f60dbfab431e48bf7c408084c3c7bddf31c1be2a6b5efb2e120cf946",
  "target": "child"
 }

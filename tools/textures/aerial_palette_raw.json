@@ -1,0 +1,254 @@
+{
+ "source": "SC RFA orthoimagery (ungraded 2 m mosaic), sampled 2026-09-28",
+ "attribution": "Imagery: SC RFA",
+ "districts": {
+  "Brutontown": {
+   "roof": null,
+   "roof_n": 0,
+   "asphalt": null,
+   "asphalt_n": 0,
+   "concrete": null,
+   "concrete_n": 0
+  },
+  "Greenline-Spartanburg": {
+   "roof": null,
+   "roof_n": 2,
+   "asphalt": null,
+   "asphalt_n": 4,
+   "concrete": [
+    0.8,
+    0.804,
+    0.78
+   ],
+   "concrete_n": 94
+  },
+  "Southernside": {
+   "roof": [
+    0.541,
+    0.596,
+    0.631
+   ],
+   "roof_n": 484,
+   "asphalt": [
+    0.475,
+    0.524,
+    0.569
+   ],
+   "asphalt_n": 216,
+   "concrete": [
+    0.78,
+    0.769,
+    0.745
+   ],
+   "concrete_n": 3074
+  },
+  "Viola Street": {
+   "roof": [
+    0.557,
+    0.61,
+    0.647
+   ],
+   "roof_n": 192,
+   "asphalt": [
+    0.508,
+    0.545,
+    0.582
+   ],
+   "asphalt_n": 12,
+   "concrete": [
+    0.776,
+    0.775,
+    0.753
+   ],
+   "concrete_n": 764
+  },
+  "Arcadia Hills": {
+   "roof": null,
+   "roof_n": 0,
+   "asphalt": null,
+   "asphalt_n": 0,
+   "concrete": null,
+   "concrete_n": 0
+  },
+  "Nicholtown": {
+   "roof": null,
+   "roof_n": 0,
+   "asphalt": null,
+   "asphalt_n": 0,
+   "concrete": null,
+   "concrete_n": 0
+  },
+  "West End": {
+   "roof": [
+    0.553,
+    0.604,
+    0.639
+   ],
+   "roof_n": 143,
+   "asphalt": [
+    0.504,
+    0.527,
+    0.573
+   ],
+   "asphalt_n": 58,
+   "concrete": [
+    0.792,
+    0.778,
+    0.757
+   ],
+   "concrete_n": 1258
+  },
+  "Haynie-Sirrine": {
+   "roof": [
+    0.539,
+    0.588,
+    0.633
+   ],
+   "roof_n": 126,
+   "asphalt": [
+    0.475,
+    0.514,
+    0.525
+   ],
+   "asphalt_n": 39,
+   "concrete": [
+    0.765,
+    0.753,
+    0.729
+   ],
+   "concrete_n": 1007
+  },
+  "Greater Sullivan": {
+   "roof": [
+    0.573,
+    0.62,
+    0.647
+   ],
+   "roof_n": 83,
+   "asphalt": null,
+   "asphalt_n": 4,
+   "concrete": [
+    0.804,
+    0.788,
+    0.757
+   ],
+   "concrete_n": 376
+  },
+  "Pleasant Valley": {
+   "roof": null,
+   "roof_n": 0,
+   "asphalt": null,
+   "asphalt_n": 0,
+   "concrete": null,
+   "concrete_n": 0
+  },
+  "Sterling": {
+   "roof": [
+    0.545,
+    0.604,
+    0.641
+   ],
+   "roof_n": 416,
+   "asphalt": [
+    0.514,
+    0.573,
+    0.604
+   ],
+   "asphalt_n": 53,
+   "concrete": [
+    0.808,
+    0.796,
+    0.765
+   ],
+   "concrete_n": 1873
+  },
+  "Green Ave": {
+   "roof": [
+    0.518,
+    0.58,
+    0.627
+   ],
+   "roof_n": 158,
+   "asphalt": [
+    0.518,
+    0.557,
+    0.596
+   ],
+   "asphalt_n": 29,
+   "concrete": [
+    0.8,
+    0.792,
+    0.761
+   ],
+   "concrete_n": 990
+  },
+  "West Greenville": {
+   "roof": [
+    0.545,
+    0.596,
+    0.635
+   ],
+   "roof_n": 478,
+   "asphalt": [
+    0.486,
+    0.545,
+    0.592
+   ],
+   "asphalt_n": 101,
+   "concrete": [
+    0.78,
+    0.769,
+    0.745
+   ],
+   "concrete_n": 2078
+  },
+  "Falls+Downtown": {
+   "roof": [
+    0.624,
+    0.647,
+    0.671
+   ],
+   "roof_n": 191,
+   "asphalt": [
+    0.482,
+    0.529,
+    0.58
+   ],
+   "asphalt_n": 165,
+   "concrete": [
+    0.8,
+    0.792,
+    0.776
+   ],
+   "concrete_n": 3844
+  },
+  "KGMU airport": {
+   "roof": null,
+   "roof_n": 0,
+   "asphalt": null,
+   "asphalt_n": 0,
+   "concrete": null,
+   "concrete_n": 0
+  },
+  "Core (all)": {
+   "roof": [
+    0.549,
+    0.6,
+    0.635
+   ],
+   "roof_n": 3102,
+   "asphalt": [
+    0.498,
+    0.541,
+    0.584
+   ],
+   "asphalt_n": 1226,
+   "concrete": [
+    0.784,
+    0.776,
+    0.757
+   ],
+   "concrete_n": 22282
+  }
+ }
+}

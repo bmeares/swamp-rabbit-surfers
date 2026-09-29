@@ -72,7 +72,7 @@ var _force_touch := false
 func refresh_preferences():
 	if minimap:
 		var prefs: Dictionary = MENUS.DISPLAY.read()
-		minimap.enabled = bool(prefs.get("minimap", true))
+		minimap.enabled = bool(prefs.get("minimap", not TOUCH.wanted()))  # off by default on phones (Bennett)
 		minimap.visible = minimap.enabled
 		minimap.rotate_map = bool(prefs.get("minimap_rotate", false))
 		minimap.queue_redraw()

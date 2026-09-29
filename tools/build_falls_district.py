@@ -181,8 +181,63 @@ def trails():
     paths.sort(key=lambda p:p['id'])
     return paths
 
+
+def river_line():
+    world=json.loads((ROOT/'game/data/world.json').read_text())
+    return world,[LineString(r) for r in world['river'] if len(r)>1]
+
+def trail_lines(world,bridge_pts):
+    """SRT centre-lines densified to 2 m within the bridge's footprint (pier keep-clear + headroom checks)."""
+    span=LineString(bridge_pts).buffer(16)
+    out=[]
+    for t in world['trail']:
+        if len(t)<2 or not isinstance(t[0],list): continue
+        l=LineString(t)
+        if not l.intersects(span): continue
+        part=l.intersection(span)
+        for g in ([part] if part.geom_type=='LineString' else list(part.geoms)):
+            if g.geom_type!='LineString' or g.length<1: continue
+            n=max(2,int(g.length/2)+1)
+            out.append([[round(g.interpolate(i*g.length/(n-1)).x,2),round(g.interpolate(i*g.length/(n-1)).y,2)] for i in range(n)])
+    return out
+
+def riverplace(world):
+    """RiverPlace / Wyche Pavilion / River St authored plan (world x,z metres, all derived from GIS or disclosed)."""
+    rivers=[LineString(r) for r in world['river'] if len(r)>1]
+    reedy=min(rivers,key=lambda l:l.distance(Point(-110,-130)))
+    def tangent(pt):
+        d=reedy.project(pt)
+        a=reedy.interpolate(max(d-6,0)); b=reedy.interpolate(d+6)
+        v=(b.x-a.x,b.y-a.y); n=math.hypot(*v); return (v[0]/n,v[1]/n)
+    # SRT stretch through RiverPlace: west-bank trail, resampled to 1.5 m, from the Peace Center reach to the Main St approach.
+    trail=None
+    for i in world['srt']:
+        t=LineString(world['trail'][i])
+        if t.distance(Point(-124,-135))<15: trail=t;break
+    assert trail is not None,'SRT through RiverPlace not found'
+    lo=trail.project(Point(-146,-231)); hi=trail.project(Point(-58,-62))
+    n=int((hi-lo)/1.5)+1
+    prom=[[round(trail.interpolate(lo+i*(hi-lo)/(n-1)).x,2),round(trail.interpolate(lo+i*(hi-lo)/(n-1)).y,2)] for i in range(n)]
+    steps=Point(-110.7,-132.0)
+    near=reedy.interpolate(reedy.project(steps))
+    toward=(near.x-steps.x,near.y-steps.y); L=math.hypot(*toward); toward=(toward[0]/L,toward[1]/L)
+    pav=Point(-64.0,-156.4); tp=tangent(pav)
+    riv_st=next(r for r in world['roads'] if r.get('name')=='River Street' and r.get('bridge'))
+    mid=LineString(riv_st['pts']).interpolate(.5,normalized=True)
+    return {
+      'promenade':{'pts':prom,'width_m':4.6,'trail_lift_m':0.2,'source':'SRT centreline (world.json trail %s) through RiverPlace; concrete per Bennett playtest'},
+      'steps':{'xz':[-110.7,-132.0],'dir':[round(toward[0],4),round(toward[1],4)],'width_m':11.0,'water_width_m':3.4,'source':'Bennett D04 RiverPlace stair fountain; axis faces the Reedy'},
+      'pavilion':{'xz':[-64.0,-156.4],'axis':[round(tp[0],4),round(tp[1],4)],'length_m':24.0,'width_m':9.0,'bays':6,'source':'OSM way 45268872; Bennett D07 open brick arcade'},
+      'river_st_bridge':{'pts':riv_st['pts'],'trail_lines':trail_lines(world,riv_st['pts']),'half_width_m':14.0,'source':'OSM River Street bridge way (layer 1) over the Reedy and the SRT'},
+      'main_st_underpass':{'crossing_xz':[-38.4,-27.0],'bridge_xz':[-23.1,-48.6],'note':'SRT crosses S Main St at grade here; needs terrain hole + trail hook (see report)'},
+      'removed':{'smokestack_mill':'huguenot_mill'}}
+
 def main():
     features=[{'id':id,'kind':kind,'xz':xz(lat,lon),'source':source} for id,kind,lat,lon,source in FEATURES]
+    # hand-authored features that are not in FEATURES (e.g. the Grand Bohemian footprint) survive a rebuild
+    if OUT.exists():
+        have={f['id'] for f in features}
+        features+= [f for f in json.loads(OUT.read_text())['features'] if f['id'] not in have]
     world=json.loads((ROOT/'game/data/world.json').read_text())
     crossings=[]
     for road in world['roads']:
@@ -203,7 +258,7 @@ def main():
                   'existing_bridge':'res://assets/v2/landmarks/liberty_bridge.glb',
                   'ground_node':'falls_park_terrain','collision_node':'terrain-colonly',
                   'water_node':'water','source':'Bennett V02/V04/V07/V09/V12 and W02/W05; fitted data/elevation/falls_park_footprint.json'},
-          'paths':trails(),'features':features,'photo_poses':poses,
+          'riverplace':riverplace(world),'paths':trails(),'features':features,'photo_poses':poses,
           'wildlife_anchors':[{'kind':'geese','xz':xz(34.84466,-82.40154),'count':4},
                               {'kind':'ducks','xz':xz(34.84434,-82.40113),'count':6}],
           'seasonal_flower_anchors':[f['xz'] for f in features if f['kind']=='garden']}

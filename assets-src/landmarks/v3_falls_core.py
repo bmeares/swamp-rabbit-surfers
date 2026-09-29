@@ -49,60 +49,109 @@ def half_width(y):
             + .7 * math.sin(y*.16) + .35 * math.sin(y*.39))
 
 
-WATER_PROFILE = [
-    # The DEM thalweg falls from -5.1 to -11.2 m along these 80 m. Three
-    # short granite lips condense that measured drop into visible cascades;
-    # the intervening reaches stay dark. Heights are relative to MODEL_Y.
-    (-40,-4.90), (-36,-5.30), (-33,-6.70), (-30,-7.05),
-    (-26,-7.35), (-23,-8.40), (-20,-8.72), (-14,-9.06),
-    (-11,-9.22), (-8,-9.90), (-5,-10.10), (0,-10.15),
-    (5,-10.40), (10,-10.55), (20,-10.80), (40,-10.94),
-]
+# --- Three-cascade Reedy falls (Bennett refs V04/V09/X01/V03/V12) ---------------------------------
+# Looking upstream from the Liberty Bridge / lower pool (Blender -Y = upstream, Godot local +Z):
+#   RIGHT  = east bank  = Blender -X  : the MAJOR wide two-tier cascade (A then B)
+#   LEFT   = west bank  = Blender +X  : the MINOR cascade (two short tiers)
+#   FAR-LEFT                          : a THIN third cascade against the west bank
+# Between them dark granite buttresses stepped in <=0.75 m ledges (a walkable/hoppable staircase).
+# u is the lateral offset from the OSM Reedy centreline, x = center(y) + u.
+LANES = {'maj': dict(u0=-16.5, u1=-3.0, steps=[(-24.0, 2.2, 1.6), (-8.0, 2.35, 1.8)]),
+         'min': dict(u0=2.6, u1=10.0, steps=[(-15.0, 2.6, 1.4), (-9.0, 1.95, 1.2)]),
+         'far': dict(u0=13.0, u1=16.2, steps=[(-19.0, 2.0, 1.0), (-8.0, 2.55, 1.6)])}
+# pool reach below the cascades keeps the v3 profile exactly (swim.gd builds its pool rows from `water`)
+POOL_PROFILE = [(-5,-10.10),(0,-10.15),(5,-10.40),(10,-10.55),(20,-10.80),(40,-10.94)]
+WATER_PROFILE = POOL_PROFILE  # legacy name
+
+
+def upstream(y):
+    return -4.90 - 0.020*(y+40.0)
+
+
+def pool_z(y):
+    if y <= POOL_PROFILE[0][0]:
+        return POOL_PROFILE[0][1]
+    for (y0,z0),(y1,z1) in zip(POOL_PROFILE,POOL_PROFILE[1:]):
+        if y <= y1:
+            return z0+(z1-z0)*((y-y0)/(y1-y0))
+    return POOL_PROFILE[-1][1]
 
 
 def ripple(x, y):
-    # Coherent low-amplitude strata, no tile teeth or triangular bank walls.
     return (0.12 * math.sin(x * .28 + y * .09) + 0.07 * math.sin(x * .71 - y * .22)
             + 0.05 * math.cos(x * .49 + y * .37))
 
 
-def ground_z(x, y):
+def bend_at(u, y):
+    # fractured lips: broad lateral waves shift each physical lip up/downstream
+    b = (1.6*math.sin(u*.19+.4) + .8*math.sin(u*.43-1.2) + .35*math.sin(u*.77+.8))
+    return b*smooth(-40,-34,y)*(1-smooth(-7,1,y))
+
+
+def lane_level(name, u, y):
+    yb = y + bend_at(u, y)
+    z = upstream(yb)
+    for y0, d, w in LANES[name]['steps']:
+        z -= d*smooth(y0-w, y0+w, yb)
+    return z*(1-smooth(-7,-3,y)) + pool_z(y)*smooth(-7,-3,y)
+
+
+def lane_weights(u):
+    wmaj = 1-smooth(-1.0, 1.0, u)
+    wfar = smooth(10.5, 12.5, u)
+    return wmaj, 1-wmaj-wfar, wfar
+
+
+def water_z(x, y):
+    u = x-center(y)
+    wm, wn, wf = lane_weights(u)
+    return (wm*lane_level('maj',u,y)+wn*lane_level('min',u,y)+wf*lane_level('far',u,y))
+
+
+def stair(y):
+    # granite ledges: 0.72 m risers, ~2.6 m treads (walkable/hoppable), 8 levels from the upper shelf to the pool
+    s = (y+22.0)/2.6
+    k = min(max(math.floor(s),0),7) + (smooth(.72,1.0,s-math.floor(s)) if 0 <= s < 7.0 else (1.0 if s>=7.0 else 0.0))
+    return -4.55 - 0.72*min(max(k,0),7.0)
+
+
+def buttress(u, y, x):
+    m1 = smooth(-3.9,-2.7,u)*(1-smooth(2.2,3.4,u))
+    m2 = smooth(9.3,10.4,u)*(1-smooth(12.6,13.7,u))
+    wob = 0.05*math.sin(x*1.3+y*.9)+0.04*math.sin(x*2.9-y*1.7)
+    lm, ln, lf = lane_level('maj',u,y), lane_level('min',u,y), lane_level('far',u,y)
+    t1 = max(stair(y), max(lm,ln)+.32)+wob
+    t2 = max(stair(y)-.25, max(ln,lf)+.30)+wob
+    return m1, t1, m2, t2
+
+
+BOWLS = [(-10,-20.4,5.0,2.4,.55),(-10,-4.5,5.5,2.6,.5),(6.2,-11.7,3.4,2.2,.5),(6.2,-6.0,3.4,2.2,.5),
+         (14.6,-16.4,1.7,1.6,.3),(14.6,-5.0,1.7,2.3,.3)]
+
+
+def ground_z(x,y):
     c = center(y)
     r = abs(x - c)
+    u = x-c
     w = half_width(y)
     dem = BANK.sample(x, y)
-    # The large granite middle shelf splits the water at low flow. Smaller
-    # ledges step toward two deep pools; these are part of the terrain collider.
-    shelf = (1.05 * math.exp(-abs((x-c+4.0)/10.5)**4 - abs((y+22)/8.5)**4)
-             + .80 * math.exp(-abs((x-c+10)/5.5)**4 - abs((y+29)/5.2)**4)
-             + .60 * math.exp(-abs((x-c-7.5)/5.0)**4 - abs((y+13)/5.0)**4)
-             + .18 * math.exp(-((x-c+2)/15.0)**2 - ((y+22)/13.0)**2))
-    shelf *= .72*(1+.10*math.sin(x*.45+y*.32)+.06*math.sin(x*.91-y*.28))
-    # Keep the surveyed banks, but cut the water channel to the authored water
-    # grade wherever the 4 m DEM smears a rock bank across it. The short
-    # granite shelves rise through that broad sheet rather than replacing the
-    # river with dry gray slabs.
-    river = min(dem, water_z(x,y)-.38) + shelf + ripple(x,y) * .18
+    wz = water_z(x,y)
+    # the authored cascade grade owns the channel (the 4 m DEM thalweg is a smooth ramp with no lips)
+    bed = wz-.38 + 1.5*smooth(w-4.0, w-.3, r)
+    for uc,yc,ru,ry,d in BOWLS:
+        bed -= d*math.exp(-((u-uc)/ru)**2-((y-yc)/ry)**2)
+    bed += ripple(x,y)*.18
+    m1,t1,m2,t2 = buttress(u,y,x)
+    inside = 1-smooth(w-1.0, w+.5, r)
+    if -36 < y < 0.5 and inside > 0:
+        bed = max(bed, bed+(max(t1,bed)-bed)*m1*inside)
+        bed = max(bed, bed+(max(t2,bed)-bed)*m2*inside)
+    river = bed
     bank = smooth(w-.5, w+20, r)
     z = river*(1-bank) + dem*bank
     perimeter = 1-smooth(0, 5, min(62-abs(x),40-abs(y)))
     z += (dem-z)*perimeter
     return z
-
-
-def water_z(x,y):
-    # The ledges are fractured granite, not three straight weirs. Bend each
-    # physical lip across the channel with two broad, smooth lateral waves.
-    # Terrain and swim support both sample this same function/mesh.
-    u = x-center(y)
-    bend = (2.7*math.sin(u*.19+.4) + 1.1*math.sin(u*.43-1.2)
-            + .45*math.sin(u*.77+.8))
-    bend *= smooth(-40,-34,y) * (1-smooth(-7,1,y))
-    y += bend
-    for (y0,z0),(y1,z1) in zip(WATER_PROFILE,WATER_PROFILE[1:]):
-        if y <= y1:
-            return z0 + (z1-z0)*((y-y0)/(y1-y0))
-    return WATER_PROFILE[-1][1]
 
 
 def terrain():
@@ -124,8 +173,6 @@ def terrain():
             rock = r < w+9 and -36 < y < 0
             region=('black' if math.sin(x*.47+y*.19)>.15 else 'steel') if rock else 'dark_paint' if r<w+8 else 'paint'
             uv.append([g.uv_at(region,(verts[k][0]/5)%1,(verts[k][1]/5)%1) for k in f])
-    # One visual and one exact matching concave collider. Godot's falls_y grid
-    # samples the visual surface; no different hidden collision profile exists.
     offset=len(g.v)
     for p in verts:g.vert(p)
     for f,c in zip(faces,uv):g.face([offset+k for k in f],c)
@@ -152,26 +199,116 @@ def add_strip(g, name, y0,y1, center_fn, width_fn, elevation_fn, slices=120, acr
 
 def water():
     g=Geometry()
-    # One connected Reedy surface across the stepped granite. Stone rises
-    # through shallow sections; discontinuous strips left square pool seams.
     add_strip(g,'river',-40,40,center,lambda y:half_width(y)-.65,water_z,320,40)
     g.object('water',P.material('falls_park',P.OUT/'landmarks'))
 
 
-def granite():
-    # Sparse rounded ledge silhouettes lift above the baked shelf. The collider
-    # remains the continuous sculpted surface underneath them.
+SHEETS=[]   # (name, lane, y0, drop, w)
+
+
+def cascade_sheets():
+    """Six thin sheet ribbons (three cascades, two tiers each). UV.x = across 0..1; UV.y = along the
+    flow 0..1 with the lip at 0.22 and the base at 0.72 (falls_sheet.gdshader draws foam there).
+    No collision; runtime gives all six one ShaderMaterial (world_builder._falls_setup)."""
     g=Geometry()
-    for x,y,rx,ry,h in [(center(-19)-2,-19,6,7,.16),(center(-29)-11,-29,4.5,3,.12),(center(-19)+8,-19,4,4,.14),
-                        (center(-12)+2,-12,5,3,.12),(center(-7)-5,-7,3,4,.13),(center(1)+11,1,3.4,2.4,.12)]:
-        z=ground_z(x,y)-.1
-        g.ellipsoid((x,y,z),(rx,ry,h),'steel',None,24,8)
-    g.object('granite_ledges',P.material('falls_park',P.OUT/'landmarks'))
+    mat=P.material('falls_park',P.OUT/'landmarks')
+    for lane,spec in LANES.items():
+        for tier,(y0,d,w) in enumerate(spec['steps']):
+            L=4.0*w; s0=-w-0.22*L
+            nu=12; nv=14
+            start=len(g.v)
+            inset=.45
+            for j in range(nv+1):
+                s=s0+L*j/nv
+                for i in range(nu+1):
+                    # lane width follows the channel: stay inside the bank
+                    u=spec['u0']+inset+(spec['u1']-spec['u0']-2*inset)*i/nu
+                    # the sheet spans the lane at this y (bank clamp)
+                    y=s+(y0-bend_at(u,y0))
+                    x=center(y)+u
+                    hw=half_width(y)-.9
+                    if abs(u)>hw: u=math.copysign(hw,u); x=center(y)+u
+                    g.vert((x,y,lane_level(lane,u,y)+.05))
+            for j in range(nv):
+                for i in range(nu):
+                    a=start+j*(nu+1)+i
+                    g.face((a,a+1,a+nu+2,a+nu+1),[(i/nu,j/nv),((i+1)/nu,j/nv),((i+1)/nu,(j+1)/nv),(i/nu,(j+1)/nv)])
+            SHEETS.append((f'cascade_{lane}_{tier}',lane,y0,d,w))
+    # one object per sheet so the runtime can flag each; but a single merged mesh keeps it one draw
+    g.object('cascade_sheets',mat)
+
+
+ROCKS=[]  # (name, x, y, rx, ry, h_visible, top_z or None, yaw)
+
+
+def _rnd(i):
+    return (math.sin(i*12.9898)*43758.5453)%1.0
+
+
+def add_rock(vg, idx, x, y, rx, ry, top, yaw=0.0, region='steel', seed=0):
+    """Low convex boulder with a flat-ish top at falls-local z `top`; buried 0.35 m below the lowest footprint sample."""
+    segs=10
+    ca,sa=math.cos(yaw),math.sin(yaw)
+    foot=[ground_z(x+ca*rx*math.cos(k*math.tau/8)-sa*ry*math.sin(k*math.tau/8),
+                   y+sa*rx*math.cos(k*math.tau/8)+ca*ry*math.sin(k*math.tau/8)) for k in range(8)]
+    base=min(foot)-.35
+    h=top-base
+    profile=[(0.92,0.0),(1.0,0.30),(0.93,0.62),(0.64,1.0)]
+    jit=[1+.12*(_rnd(seed*31+k)-.5) for k in range(segs)]
+    verts=[]
+    for rf,hf in profile:
+        for k in range(segs):
+            a=k*math.tau/segs
+            lx=math.cos(a)*rx*rf*jit[k]; ly=math.sin(a)*ry*rf*jit[k]
+            verts.append((x+ca*lx-sa*ly, y+sa*lx+ca*ly, base+h*hf))
+    cap=len(verts); verts.append((x,y,top))
+    faces=[]
+    for j in range(len(profile)-1):
+        for k in range(segs):
+            a=j*segs+k; b=j*segs+(k+1)%segs
+            faces.append((a,b,b+segs,a+segs))
+    j=len(profile)-1
+    for k in range(segs):
+        faces.append((j*segs+k,j*segs+(k+1)%segs,cap))
+    off=len(vg.v)
+    for p in verts: vg.vert(p)
+    for f in faces:
+        vg.face([off+i for i in f],[vg.uv_at(region,(verts[i][0]/3)%1,(verts[i][1]/3)%1) for i in f])
+    P.mesh(f'rock_{idx:02d}-convcolonly',verts,faces)
+    ROCKS.append(dict(id=idx,x=x,y=y,rx=rx,ry=ry,top=top,base=base))
+
+
+def granite():
+    """Boulders: pool stepping stones (crossing route), buttress access steps, and cascade-base boulders."""
+    vg=Geometry(); idx=0
+    def pu(u,y): return center(y)+u
+    # Route A: stepping stones across the lower pool, east bank -> west bank (y ~ +2.5..+5)
+    xs=[(-11.0,3.0),(-8.5,4.4),(-5.9,3.2),(-3.2,4.6),(-0.5,3.4),(2.2,4.4),(4.8,3.3),(7.4,4.5),(10.0,3.6)]
+    for n,(u,y) in enumerate(xs):
+        top=water_z(pu(u,y),y)+.42+.16*_rnd(n+3)
+        add_rock(vg,idx,pu(u,y),y,1.15+.25*_rnd(n),1.1+.2*_rnd(n+9),top,yaw=n*.7,seed=n); idx+=1
+    # Route B: boulders that take the pool up to the first buttress ledge (both sides of the buttress)
+    for (u,y,dz) in [(-5.0,-0.4,.30),(-3.6,-2.0,.55),(3.9,-1.0,.30),(3.4,-2.6,.55)]:
+        add_rock(vg,idx,pu(u,y),y,1.2,1.1,water_z(pu(u,y),y)+dz+ .1,yaw=idx*.9,seed=idx); idx+=1
+    # bases of the cascades: chunkier boulders in the plunge pools (not on the crossing line)
+    for (u,y,rx,ry,dz) in [(-13.0,-19.0,1.7,1.4,.75),(-7.0,-17.5,1.5,1.3,.7),(-12.5,-3.0,1.6,1.5,.7),
+                           (-7.6,-6.0,1.4,1.2,.8),(7.5,-7.5,1.4,1.3,.7),(8.2,-12.6,1.6,1.4,.75),
+                           (14.2,-14.5,1.1,1.0,.55),(14.8,-3.2,1.3,1.1,.6),(-14.2,-1.0,1.6,1.4,.6)]:
+        add_rock(vg,idx,pu(u,y),y,rx,ry,water_z(pu(u,y),y)+dz,yaw=idx*.6,seed=idx); idx+=1
+    vg.object('granite_ledges',P.material('falls_park',P.OUT/'landmarks'))
+
+
+def mists():
+    for name,lane,u,y in [('mist_maj_a','maj',-10,-20.5),('mist_maj_b','maj',-10,-4.8),
+                          ('mist_min_a','min',6.3,-11.8),('mist_min_b','min',6.3,-6.3),
+                          ('mist_far_a','far',14.6,-16.5),('mist_far_b','far',14.6,-5.2)]:
+        e=bpy.data.objects.new(name,None); bpy.context.collection.objects.link(e)
+        e.location=(center(y)+u,y,lane_level(lane,u,y)+.25)
 
 
 def main():
     P.reset()
-    terrain();water();granite()
+    terrain();water();cascade_sheets();granite();mists()
     OUT.parent.mkdir(parents=True,exist_ok=True)
     SOURCE.parent.mkdir(parents=True,exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE))

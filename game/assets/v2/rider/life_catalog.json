@@ -7,8 +7,8 @@
     {
       "name": "rider_casual",
       "path": "game/assets/v2/rider/rider_casual.glb",
-      "sha256": "ef6e78f5dd8e27232bdd3aa6247d3ecce07bcc0957d329c84f98ff673a0a5973",
-      "triangles": 14736,
+      "sha256": "bf6ae51f0485c06d2cbe6781dcaf8abad646452ed237a74a87e7c5dc42be1dba",
+      "triangles": 11244,
       "visual_bounds_godot_m": [
         [
           -0.33077314496040344,
@@ -26,7 +26,7 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/rider/rider_casual_albedo.png",
-          "sha256": "ebe099934b59ee6f229f1939ceb33cb5e2d6cd2106044847e91f455fc8484a98",
+          "sha256": "38ae00037ff837c0da93adf9daad9f1cda672df7c8b6bb3da3c4b8fc7f82187d",
           "size": [
             1024,
             1024
@@ -108,8 +108,8 @@
     {
       "name": "rider_cycling",
       "path": "game/assets/v2/rider/rider_cycling.glb",
-      "sha256": "2c72564ccad2ec471014110cd069cd5c976e02c85a113a42818d87400ec55062",
-      "triangles": 15280,
+      "sha256": "80e144d1bdc486bd5e958e2a7b8afa1c892bbe684aeff2f1fc9abc4ad1595060",
+      "triangles": 12448,
       "visual_bounds_godot_m": [
         [
           -0.33077314496040344,
@@ -118,7 +118,7 @@
         ],
         [
           0.33077314496040344,
-          1.7877198457717896,
+          1.7848273515701294,
           0.14668668806552887
         ]
       ],
@@ -127,7 +127,7 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/rider/rider_cycling_albedo.png",
-          "sha256": "5d414fa8cafc0c7501a922ce60cf17b898e2cb391c5947da989a3214507009ef",
+          "sha256": "69980f45ca89c5acbc1a8bea9448d01b3a8fbce40ad941b069b2bc1d094f0173",
           "size": [
             1024,
             1024
@@ -162,7 +162,7 @@
           "tread",
           "walk"
         ],
-        "height_m": 1.788,
+        "height_m": 1.785,
         "life_animation_extensions": {
           "climb_out": {
             "fps": 24,
@@ -209,8 +209,8 @@
     {
       "name": "rider_furman",
       "path": "game/assets/v2/rider/rider_furman.glb",
-      "sha256": "5eec21654af751133a36628df46097fc5d639fa0f25afa56e010f76ad999f5d1",
-      "triangles": 15784,
+      "sha256": "659be8ffbd55d42fb3d8939c1783d2e50dc8b304116745ea1d63e6bdbe2b7f60",
+      "triangles": 12352,
       "visual_bounds_godot_m": [
         [
           -0.3397690951824188,
@@ -228,7 +228,7 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/rider/rider_furman_albedo.png",
-          "sha256": "b16035f6a56276345212a02f80db1f1c817fcd1f25f11d0c981c31537f9f7d89",
+          "sha256": "0fa4e34b0c981acfd2a0014244121f02c7c6c4a7b3432844f218796e7fc54f21",
           "size": [
             1024,
             1024
@@ -310,8 +310,8 @@
     {
       "name": "rider_jogger",
       "path": "game/assets/v2/rider/rider_jogger.glb",
-      "sha256": "7824396c4a4310521142d6774b452df9b38329e2dbd3fc28c64d0e737926e84e",
-      "triangles": 13390,
+      "sha256": "8dba5c49fc66a9a20883f41e26c2df959844c5fefeb2685428778cd918fdc596",
+      "triangles": 11658,
       "visual_bounds_godot_m": [
         [
           -0.33077314496040344,
@@ -329,7 +329,7 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/rider/rider_jogger_albedo.png",
-          "sha256": "0a292a83da8e8ca694eb3cc3b6e3469665120d322a38e8578af331a6922d1a11",
+          "sha256": "11e79be21eb5ee83ba239edd5ab2ebe50ab1fab93dcff5ce574cf56c159a2723",
           "size": [
             1024,
             1024
@@ -401,8 +401,8 @@
     {
       "name": "rider_skater",
       "path": "game/assets/v2/rider/rider_skater.glb",
-      "sha256": "753f3dda7ef4aa688247dfb50d82685826a4f1174f0549f2310e2f970473ecd3",
-      "triangles": 15768,
+      "sha256": "58ad634de6a86c103de8b112e27258d7084e5b6569793066627fdff43ae63766",
+      "triangles": 12596,
       "visual_bounds_godot_m": [
         [
           -0.3591070771217346,
@@ -411,7 +411,7 @@
         ],
         [
           0.3591070771217346,
-          1.7877198457717896,
+          1.7848273515701294,
           0.15033969283103943
         ]
       ],
@@ -420,7 +420,7 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/rider/rider_skater_albedo.png",
-          "sha256": "a252c43f665f42d5d675c770d7ad2a7b530aede141d38e4aac13ed767d252a35",
+          "sha256": "b51b95d766d53a52386026fdfdc89599960b670af04b81223ab5745b401fb0b9",
           "size": [
             1024,
             1024
@@ -481,7 +481,7 @@
         "rig": "Accepted18bone rider contract",
         "surface": "Stylised (A Short Hike / Sable): ~1:6.5 head, rounded simple forms, two dark oval eyes with a highlight, brows, smile, blush, no nose/teeth/eye whites; flat palette atlas with one soft shade step; clean colour-block clothes with crisp trim; analytic bone-chain weights shared by skin and cloth; Codex rig, rests and clips unchanged",
         "revision": "stylised-2026-09-25",
-        "height_m": 1.788
+        "height_m": 1.785
       },
       "lod1": {
         "path": "game/assets/v2/rider/rider_skater_lod1.glb",
@@ -492,8 +492,8 @@
     {
       "name": "rider_wardrobe_female",
       "path": "game/assets/v2/rider/rider_wardrobe_female.glb",
-      "sha256": "df706601e358626e2f37f614de9e3ff339d6d18c63dd7ec449edbc149db1fc6e",
-      "triangles": 104308,
+      "sha256": "5dde026faf657d03d9494601d8e7c3219344db658f4a89557e230c0baabaaa3d",
+      "triangles": 115216,
       "visual_bounds_godot_m": [
         [
           -0.3564737141132355,
@@ -511,7 +511,7 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/rider/rider_wardrobe_albedo.png",
-          "sha256": "d1c82e669b8a55beedc86bc15b5fc16e43a3a79170b43a5ef8f2b3dc04c09224",
+          "sha256": "c7b272fd149ec36ab568bb1a26c8935aa7a098517a176f00f160cfcfe35bc9de",
           "size": [
             1024,
             1024
@@ -556,8 +556,8 @@
     {
       "name": "rider_wardrobe_female_lod1",
       "path": "game/assets/v2/rider/rider_wardrobe_female_lod1.glb",
-      "sha256": "d1495322065d588e4d600641fda0d64cceefe365ee0d45e7499e34e54a86b0bf",
-      "triangles": 31302,
+      "sha256": "ae30211862e282996114d57f2ff5c29c538e973cba9ec2749addb2bd028f6d38",
+      "triangles": 34196,
       "visual_bounds_godot_m": [
         [
           -0.3564737141132355,
@@ -575,7 +575,7 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/rider/rider_wardrobe_albedo.png",
-          "sha256": "d1c82e669b8a55beedc86bc15b5fc16e43a3a79170b43a5ef8f2b3dc04c09224",
+          "sha256": "c7b272fd149ec36ab568bb1a26c8935aa7a098517a176f00f160cfcfe35bc9de",
           "size": [
             1024,
             1024
@@ -622,8 +622,8 @@
     {
       "name": "rider_wardrobe_male",
       "path": "game/assets/v2/rider/rider_wardrobe_male.glb",
-      "sha256": "8eb00c160d77340c85dcbd97c810c9ca9ed58e5805250eb27352d00ce8a3d37c",
-      "triangles": 104218,
+      "sha256": "96fa259108db0418fa2556488a95bae6810220fad6135bdf32d0b14a97c1450f",
+      "triangles": 115098,
       "visual_bounds_godot_m": [
         [
           -0.3591070771217346,
@@ -641,7 +641,7 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/rider/rider_wardrobe_albedo.png",
-          "sha256": "d1c82e669b8a55beedc86bc15b5fc16e43a3a79170b43a5ef8f2b3dc04c09224",
+          "sha256": "c7b272fd149ec36ab568bb1a26c8935aa7a098517a176f00f160cfcfe35bc9de",
           "size": [
             1024,
             1024
@@ -686,8 +686,8 @@
     {
       "name": "rider_wardrobe_male_lod1",
       "path": "game/assets/v2/rider/rider_wardrobe_male_lod1.glb",
-      "sha256": "b360e327da7669856e01fe62faf53de7f1b3bea86bd7f33c63dae94c30b142e0",
-      "triangles": 30988,
+      "sha256": "527a9dfcee7e2fc0bc03bc874825a4dc6a5555aa0876286cc0b7ea1d0a2b2d20",
+      "triangles": 33866,
       "visual_bounds_godot_m": [
         [
           -0.3591070771217346,
@@ -705,7 +705,7 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/rider/rider_wardrobe_albedo.png",
-          "sha256": "d1c82e669b8a55beedc86bc15b5fc16e43a3a79170b43a5ef8f2b3dc04c09224",
+          "sha256": "c7b272fd149ec36ab568bb1a26c8935aa7a098517a176f00f160cfcfe35bc9de",
           "size": [
             1024,
             1024

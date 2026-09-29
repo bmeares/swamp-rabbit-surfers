@@ -742,9 +742,11 @@ func _prepare():
 		if id in TOP:
 			_add(TOP_NAME.get(id, l.name), xz, "top", 100.0 - TOP.find(id), 0)
 		elif id.begins_with("unity_park_") or l.get("statue") or id in ["reedy_river_falls", "liberty_bridge", "main_street"]:
-			_add(l.name, xz, "landmark", 70.0, 2)
+			_add(l.name, xz, "landmark", 70.0, int(l.get("map_band", 2)))
 		else:
-			_add(l.name, xz, "landmark", 80.0, 1)
+			_add(l.name, xz, "landmark", 80.0, int(l.get("map_band", 1)))  # landmarks.json "map_band": 0 = wide zoom
+		if l.has("map_icon") and not items.is_empty():
+			items[-1]["icon"] = String(l.map_icon)
 	var rank := {"regional": 72.0, "community": 62.0, "neighborhood": 56.0, "pocket": 52.0}
 	for pk in park_list:
 		if pk.name in ["Paris Mountain State Park", "Falls Park", "Unity Park"]:

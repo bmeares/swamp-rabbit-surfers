@@ -399,6 +399,47 @@ static func s_main_bridge_grade(p: Vector2) -> Vector2:
 	var ends := smoothstep(0.0, 12.0, along) * smoothstep(0.0, 12.0, length - along)
 	return Vector2(target, lateral * ends)
 
+# path_grade.json underpasses.main_st_srt: the SRT polyline under S Main St, its bed heights and the slot half width.
+var srt_slot := {}
+
+func _load_srt_slot() -> void:
+	if not srt_slot.is_empty():
+		return
+	var path := "res://data/path_grade.json"
+	if not FileAccess.file_exists(path):
+		srt_slot = {"pts": PackedVector2Array(), "half_w": 3.5, "bed": [0.0, 0.0]}
+		return
+	var doc = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var u: Dictionary = doc.get("underpasses", {}).get("main_st_srt", {}) if doc is Dictionary else {}
+	var pts := PackedVector2Array()
+	for q in u.get("trail_polyline", []):
+		pts.append(Vector2(float(q[0]), float(q[1])))
+	srt_slot = {"pts": pts, "half_w": float(u.get("slot_half_width_m", 3.5)), "bed": u.get("natural_bed_y", [1.93, 1.59])}
+
+func _srt_slot(p: Vector2) -> Vector2:
+	_load_srt_slot()
+	var pts: PackedVector2Array = srt_slot.pts
+	if pts.size() < 2:
+		return Vector2(NAN, INF)
+	var total := 0.0
+	for k in pts.size() - 1:
+		total += pts[k].distance_to(pts[k + 1])
+	var best := INF
+	var best_s := 0.0
+	var run := 0.0
+	for k in pts.size() - 1:
+		var a := pts[k]
+		var d := pts[k + 1] - a
+		var seg := d.length()
+		var t := clampf((p - a).dot(d) / maxf(d.length_squared(), 0.0001), 0.0, 1.0)
+		var dist := p.distance_to(a + d * t)
+		if dist < best:
+			best = dist
+			best_s = run + seg * t
+		run += seg
+	var bed: Array = srt_slot.bed
+	return Vector2(lerpf(float(bed[0]), float(bed[1]), best_s / maxf(total, 0.001)), best)
+
 func _grade_s_main_bridge() -> void:
 	# Edit the loaded RH image before Terrain3D creates regions. height() and
 	# the rendered/physical heightmap then read these identical 4 m samples.
@@ -411,7 +452,13 @@ func _grade_s_main_bridge() -> void:
 			if grade.y <= 0.0:
 				continue
 			var old := img.get_pixel(i, j).r
-			img.set_pixel(i, j, Color(lerpf(old, grade.x, grade.y), 0.0, 0.0))
+			var dammed := lerpf(old, grade.x, grade.y)
+			var slot := _srt_slot(p)  # (bed height, distance to the SRT under the deck), else (NAN, INF)
+			if slot.y < srt_slot.half_w + 2.0:
+				# RiverPlace's S Main St underpass: the trail passes through a slot in the dam at bed height, banked
+				# 0.6 m per m outward (the street ribbon still reads the deck from s_main_bridge_grade)
+				dammed = minf(dammed, slot.x + 0.6 * maxf(slot.y - srt_slot.half_w, 0.0))
+			img.set_pixel(i, j, Color(dammed, 0.0, 0.0))
 
 # The contour interpolation left isolated 4 m spikes beside the SRT bridge west
 # of Unity Park. A bounded 5x5 median plus gentle Gaussian removes the jagged

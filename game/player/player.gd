@@ -26,6 +26,10 @@ const JUMP_H = 1.2          # m on foot; wheels get a bunny hop
 const HOP_H = 0.5           # world-content round: ollie / bunny hop clears a ~0.4 m sidewalk edge
 const JET_ACCEL = 15.0      # m/s^2 up while thrusting (gravity 9.8), plus forward push
 const JET_FWD = 6.0
+const PILOT_SCALE = 0.8    # pilot fitted to the airplane cabin (see _build_plane)
+const JET_CLIMB = 4.5       # m/s max climb while Space is held (altitude hold: release = hover)
+const JET_DESCEND = 5.0     # m/s descent with jet_down
+const JET_HOVER_BURN = 0.04 # fuel per s while hovering
 const JET_BURN = 0.2        # fuel per s (5 s from full), refuel 0.5 / s on the ground
 const JET_REFUEL = 0.5
 # Arcade plane: throttle 0..1 -> airspeed up to MODES.plane.speed; lift proportional to speed reaches
@@ -124,9 +128,40 @@ static func apply_look(r: Node3D, a: Dictionary, riding_helmet := false):
 		mat.set_shader_parameter("skin_tint", skin)
 		mat.set_shader_parameter("hair_tint", hair)
 	if riding_helmet and not helmet(a.outfit):
-		_add_riding_helmet(r)
+		_add_riding_helmet(r, a)
 
-static func _add_riding_helmet(r: Node3D):
+# Riding helmet: the character agent's skinned helmet glb (mesh `helmet_riding`), tinted through the rider's own tint
+# material; the old sphere helmet below is the fallback when the asset is missing.
+const HELMET_GLB = "res://assets/v2/rider/rider_helmet_%s.glb"
+const HELMET_COLOURS = ["#FFFFFF", "#356B78", "#C8342B", "#E8C23A", "#1E1E1E", "#2F5FA8"]
+
+static func _add_riding_helmet(r: Node3D, a: Dictionary = {}):
+	var sks := r.find_children("*", "Skeleton3D", true, false)
+	var sk: Skeleton3D = sks.front() if not sks.is_empty() else null
+	var path: String = HELMET_GLB % String(a.get("build", "male"))
+	if sk == null or not ResourceLoader.exists(path):
+		_add_riding_helmet_fallback(r)
+		return
+	var scene: Node = load(path).instantiate()
+	var src: MeshInstance3D = scene.find_child("helmet_riding", true, false) as MeshInstance3D
+	if src == null:
+		scene.free()
+		_add_riding_helmet_fallback(r)
+		return
+	src.get_parent().remove_child(src)
+	scene.free()
+	src.name = "RidingHelmet"
+	sk.add_child(src)
+	src.skeleton = NodePath("..")
+	src.transform = Transform3D.IDENTITY
+	var tint: ShaderMaterial = r.get_meta("tint") if r.has_meta("tint") else null
+	if tint:
+		var m: ShaderMaterial = tint.duplicate()
+		var idx: int = clampi(int(a.get("helmet_colour", 1)), 0, HELMET_COLOURS.size() - 1)
+		m.set_shader_parameter("outfit_tint", Color(HELMET_COLOURS[idx]))
+		src.material_override = m
+
+static func _add_riding_helmet_fallback(r: Node3D):
 	var sk: Skeleton3D = r.find_children("*", "Skeleton3D", true, false).front() if r.find_children("*", "Skeleton3D", true, false) else null
 	if sk == null or sk.find_bone("head") < 0:
 		return
@@ -474,7 +509,13 @@ func _build_plane():
 	var pilot: Node3D = wardrobe_rider(appearance) if seat and not appearance.is_empty() else null
 	if seat and (pilot or ResourceLoader.exists(RIDER % outfit)):  # Codex: seat = pilot hip target; rider root 0.58 m below
 		var r: Node3D = pilot if pilot else load(RIDER % outfit).instantiate()
-		r.position = seat.position + Vector3.DOWN * 0.58
+		# Cabin fit (Bennett: rider clipped out of the plane): the airplane.glb high-wing cabin is ~1.1 m wide with a roof at
+		# ~1.9 m and the seat hip at 1.08 m, so the pilot is scaled down about the hip and hair is tucked (no tall
+		# styles through the roof). Both builds and every outfit share the same rig, so one factor fits all.
+		r.scale = Vector3.ONE * PILOT_SCALE
+		r.position = seat.position + Vector3.DOWN * 0.58 * PILOT_SCALE
+		for mi: MeshInstance3D in r.find_children("hair_*", "MeshInstance3D", true, false):
+			mi.visible = mi.name == "hair_tucked"
 		visual.add_child(r)
 		rider_anim = r.find_children("*", "AnimationPlayer", true, false).front()
 		rider_anim.get_animation("sit").loop_mode = Animation.LOOP_LINEAR
@@ -641,14 +682,21 @@ func _drive(dt):
 		# keeping these axes separate makes a vertical takeoff possible with Space alone.
 		var forward_thrusting: bool = thrusting and throttle > 0.1
 		_jet_push = move_toward(_jet_push, JET_FWD if forward_thrusting else 0.0, m.accel * dt)
+		# Altitude hold (Bennett): releasing Space hovers at the current height; Space climbs at a moderate rate,
+		# Ctrl / C (jet_down) descends. Forward and strafe flight never change height. Out of fuel = plain gravity.
+		var descend: bool = InputMap.has_action("jet_down") and Input.is_action_pressed("jet_down") and not floor
+		var can_fly: bool = fuel > 0.0 or free_play
 		if thrusting:
-			vy += JET_ACCEL * dt
+			vy = move_toward(velocity.y, JET_CLIMB, JET_ACCEL * dt)
 			if not free_play:
 				fuel = maxf(0.0, fuel - JET_BURN * dt)
 		elif floor:
 			fuel = minf(1.0, fuel + JET_REFUEL * dt)
-		if InputMap.has_action("jet_down") and Input.is_action_pressed("jet_down"):
-			vy -= JET_ACCEL * dt
+		elif can_fly:
+			var target_vy: float = -JET_DESCEND if descend else 0.0
+			vy = move_toward(velocity.y, target_vy, JET_ACCEL * dt)
+			if not free_play:
+				fuel = maxf(0.0, fuel - JET_HOVER_BURN * dt)
 		push = transform.basis.x * jet_strafe - transform.basis.z * _jet_push
 	else:
 		jet_strafe = 0.0
@@ -660,6 +708,7 @@ func _drive(dt):
 	if is_on_floor() and velocity.y < 0:
 		velocity.y = 0
 	_push_out()
+	_bus_push()
 	# Recover only a rider who keeps asking to move but makes almost no ground
 	# progress. Standing still, waiting at a stop, or pausing never arms it.
 	var moved_mps: float = Vector2(global_position.x - move_from.x, global_position.z - move_from.z).length() / maxf(dt, 0.001)
@@ -754,6 +803,45 @@ func _push_out():
 	if Vector2(fwd.x, fwd.z).dot(c.normalized()) < -0.3 and speed > 0.0:  # moving into it
 		speed = minf(speed, 0.6)
 	elif Vector2(fwd.x, fwd.z).dot(c.normalized()) > 0.3 and speed < 0.0:
+		speed = maxf(speed, -0.6)
+
+# Build 3 (Bennett: "add collision from player to bus"): the Greenlink buses are content.gd visuals with no body, so like
+# the crowd's cars they push the rider out of their 2.6 x 12 m footprint (content.bus_footprints). Skipped aboard a bus.
+const BUS_TOP := 3.4  # m above ground: feet higher than this clear a bus roof
+# The push that takes a circle out of an oriented box (Crowd._box_out's maths; yaw: rotation.y, forward = local -Z).
+static func _bus_box_out(p: Vector2, r: float, c: Vector2, yaw: float, half: Vector2) -> Vector2:
+	var fw := Vector2(-sin(yaw), -cos(yaw))
+	var rt := Vector2(-fw.y, fw.x)
+	var d := p - c
+	var l := Vector2(d.dot(rt), d.dot(fw))
+	var q := Vector2(clampf(l.x, -half.x, half.x), clampf(l.y, -half.y, half.y))
+	var e := l - q
+	if e.length_squared() > 1e-8:
+		var L := e.length()
+		return (rt * e.x + fw * e.y) / L * (r - L) if L < r else Vector2.ZERO
+	var px := half.x - absf(l.x) + r  # centre inside the box: out through the nearest side
+	var py := half.y - absf(l.y) + r
+	return rt * signf(l.x if l.x != 0.0 else 1.0) * px if px < py else fw * signf(l.y if l.y != 0.0 else 1.0) * py
+
+func _bus_push():
+	if mode == "plane" or _height_above_ground() > BUS_TOP:
+		return
+	var m := get_node_or_null("/root/Main")
+	var ct = m.get("content") if m else null
+	if ct == null or ct.riding != null or not ct.has_method("bus_footprints"):
+		return
+	var here := Vector2(global_position.x, global_position.z)
+	var r: float = 0.35 if mode in ["walk", "jetpack"] else (0.8 if mode == "trishaw" else 0.5)
+	var out := Vector2.ZERO
+	for f: Array in ct.bus_footprints(here, r):
+		out += _bus_box_out(here + out, r, f[0], f[1], f[2])
+	if out == Vector2.ZERO:
+		return
+	global_position += Vector3(out.x, 0.0, out.y)
+	var fwd := -global_transform.basis.z
+	if Vector2(fwd.x, fwd.z).dot(out.normalized()) < -0.3 and speed > 0.0:
+		speed = minf(speed, 0.6)
+	elif Vector2(fwd.x, fwd.z).dot(out.normalized()) > 0.3 and speed < 0.0:
 		speed = maxf(speed, -0.6)
 
 var ground_lift := 0.0

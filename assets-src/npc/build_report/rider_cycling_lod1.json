@@ -1,9 +1,15 @@
 {
- "bytes": 762024,
- "components": {
-  "rider_cycling": 4700
+ "body_mask": {
+  "rider_cycling": {
+   "body_faces": 870,
+   "removed": 360
+  }
  },
- "height_m": 1.7877198457717896,
+ "bytes": 754040,
+ "components": {
+  "rider_cycling": 4293
+ },
+ "height_m": 1.7847199440002441,
  "palette_keys": [
   [
    "#D9A377",
@@ -26,15 +32,27 @@
    "flat"
   ],
   [
+   "#BA8C66",
+   "skin"
+  ],
+  [
    "#3F2A1D",
    "hair"
+  ],
+  [
+   "#23272C",
+   "cloth"
+  ],
+  [
+   "#3F8F5A",
+   "cloth"
   ],
   [
    "#F5F2EA",
    "cloth"
   ],
   [
-   "#3F8F5A",
+   "#101317",
    "cloth"
   ],
   [
@@ -50,6 +68,6 @@
    "cloth"
   ]
  ],
- "sha256": "6425e2ffaacd82e4ea11b9bf17ba2c1fbe5cd051e399c37ddd97487b8dfa263d",
+ "sha256": "58386abd948f2306d38e916013457d3fa0aa3bd542344365add0ab19f289370c",
  "target": "rider_cycling_lod1"
 }

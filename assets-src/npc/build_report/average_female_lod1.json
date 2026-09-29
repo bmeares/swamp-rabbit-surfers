@@ -1,12 +1,65 @@
 {
- "bytes": 1417544,
+ "body_mask": {
+  "body_faces_full": 870,
+  "kept_even_if_covered": 236,
+  "outfit_barista": {
+   "covered_faces": 432,
+   "extra_body_faces": 0
+  },
+  "outfit_biketaxi": {
+   "covered_faces": 338,
+   "extra_body_faces": 138
+  },
+  "outfit_business": {
+   "covered_faces": 560,
+   "extra_body_faces": 0
+  },
+  "outfit_casual": {
+   "covered_faces": 432,
+   "extra_body_faces": 0
+  },
+  "outfit_cycling": {
+   "covered_faces": 354,
+   "extra_body_faces": 138
+  },
+  "outfit_furman": {
+   "covered_faces": 386,
+   "extra_body_faces": 126
+  },
+  "outfit_gardener": {
+   "covered_faces": 492,
+   "extra_body_faces": 0
+  },
+  "outfit_hoodie": {
+   "covered_faces": 482,
+   "extra_body_faces": 30
+  },
+  "outfit_runner": {
+   "covered_faces": 156,
+   "extra_body_faces": 260
+  },
+  "outfit_sundress": {
+   "covered_faces": 88,
+   "extra_body_faces": 328
+  },
+  "outfit_trolley": {
+   "covered_faces": 414,
+   "extra_body_faces": 2
+  },
+  "outfit_uniform": {
+   "covered_faces": 432,
+   "extra_body_faces": 0
+  },
+  "shared_faces": 454
+ },
+ "bytes": 1490000,
  "components": {
-  "body": 1608,
-  "face_angular": 726,
-  "face_freckles": 1022,
-  "face_glasses": 1174,
-  "face_oval": 822,
-  "face_round": 822,
+  "body": 784,
+  "face_angular": 774,
+  "face_freckles": 1070,
+  "face_glasses": 1222,
+  "face_oval": 870,
+  "face_round": 870,
   "hair_afro": 195,
   "hair_bald": 144,
   "hair_bob": 169,
@@ -17,19 +70,19 @@
   "hair_long": 257,
   "hair_ponytail": 253,
   "outfit_barista": 2002,
-  "outfit_biketaxi": 2036,
+  "outfit_biketaxi": 2304,
   "outfit_business": 2418,
   "outfit_casual": 1714,
-  "outfit_cycling": 2006,
-  "outfit_furman": 2256,
+  "outfit_cycling": 2274,
+  "outfit_furman": 2500,
   "outfit_gardener": 2362,
-  "outfit_hoodie": 2096,
-  "outfit_runner": 1250,
-  "outfit_sundress": 808,
-  "outfit_trolley": 1898,
+  "outfit_hoodie": 2148,
+  "outfit_runner": 1762,
+  "outfit_sundress": 1456,
+  "outfit_trolley": 1902,
   "outfit_uniform": 1762
  },
  "height_m": 1.6648578643798828,
- "sha256": "4f0efd53ea5fc7e6de0a3ab2fdabce848ca5c73fa6e78100ad3fb8ef2445416b",
+ "sha256": "91725697d230b205e14ee6b717a1680d59c95a05e6bff6b50ec5eb421cf3ba0e",
  "target": "average_female_lod1"
 }

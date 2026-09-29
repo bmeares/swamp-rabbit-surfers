@@ -104,13 +104,13 @@
  {
   "id": "max_heller_statue",
   "name": "Max Heller statue",
-  "lat": 34.85316,
-  "lon": -82.39763,
+  "lat": 34.853419,
+  "lon": -82.397892,
   "heading_deg": 49.7,
-  "model": "res://assets/models/props/statue_max_heller.glb",
+  "model": "res://assets/v2/props/statue_max_heller.glb",
   "approx": true,
-  "x": 319.4,
-  "z": -857.3,
+  "x": 296.1,
+  "z": -884.1,
   "heading_auto": true,
   "statue": true
  },
@@ -133,7 +133,7 @@
   "lat": 34.8474,
   "lon": -82.40005,
   "heading_deg": 200.2,
-  "model": "res://assets/models/props/statue_bronze.glb",
+  "model": "res://assets/v2/props/statue_joel_poinsett.glb",
   "approx": true,
   "x": 98.6,
   "z": -216.8,
@@ -146,7 +146,7 @@
   "lat": 34.84533,
   "lon": -82.40204,
   "heading_deg": 127.7,
-  "model": "res://assets/models/props/statue_bronze.glb",
+  "model": "res://assets/v2/props/statue_charles_townes.glb",
   "x": -83.0,
   "z": 13.3,
   "heading_auto": true,
@@ -158,7 +158,7 @@
   "lat": 34.85074,
   "lon": -82.39899,
   "heading_deg": 290.6,
-  "model": "res://assets/models/props/statue_bronze.glb",
+  "model": "res://assets/v2/props/sterling_high_memorial.glb",
   "approx": true,
   "x": 195.3,
   "z": -588.2,
@@ -313,7 +313,7 @@
   "model": "res://assets/models/landmarks/union_bleachery.glb",
   "approx": true,
   "x": -2583.5,
-  "z": -3390.3,
+  "z": -4561.2,
   "heading_auto": true,
   "mill": true
  },
@@ -385,7 +385,7 @@
   "heading_deg": 162.4,
   "model": "res://assets/models/landmarks/american_spinning_mill.glb",
   "x": -913.5,
-  "z": -3058.9,
+  "z": -3235.8,
   "heading_auto": true,
   "mill": true
  },
@@ -410,7 +410,7 @@
   "model": "res://assets/models/landmarks/travelers_rest_main_st.glb",
   "approx": true,
   "x": -3838.3,
-  "z": -8160.2,
+  "z": -13560.2,
   "heading_auto": true
  },
  {
@@ -421,7 +421,7 @@
   "heading_deg": 352.2,
   "model": "res://assets/models/landmarks/trailblazer_park.glb",
   "x": -3857.4,
-  "z": -6921.2,
+  "z": -12084.7,
   "heading_auto": true
  },
  {
@@ -432,7 +432,7 @@
   "heading_deg": 255.9,
   "model": "res://assets/models/landmarks/furman_bell_tower.glb",
   "x": -3545.3,
-  "z": -5634.1
+  "z": -9159.1
  },
  {
   "id": "furman_lake",
@@ -442,7 +442,7 @@
   "heading_deg": 152.1,
   "model": "res://assets/models/landmarks/furman_lake.glb",
   "x": -3598.3,
-  "z": -5620.8,
+  "z": -9145.8,
   "heading_auto": true
  },
  {
@@ -453,7 +453,7 @@
   "heading_deg": 214.8,
   "model": "res://assets/models/landmarks/paris_mountain_state_park.glb",
   "x": 2944.9,
-  "z": -5667.5,
+  "z": -9192.5,
   "heading_auto": true
  },
  {
@@ -465,6 +465,7 @@
   "model": "res://assets/models/landmarks/lanneau_norwood_funderburk_house.glb",
   "x": 766.6,
   "z": 1366.6,
+  "map_band": 0,
   "heading_auto": true
  },
  {
@@ -561,7 +562,7 @@
   "lon": -82.39342,
   "heading_deg": 183.6,
   "x": 703.6,
-  "z": -6685.2,
+  "z": -11140.6,
   "placeholder": false,
   "summit": true,
   "model": "res://assets/v2/landmarks/paris_mountain_fire_tower_ruin.glb"
@@ -589,7 +590,7 @@
   "approx": true,
   "model": "res://assets/v2/landmarks/travelers_rest_depot.glb",
   "x": -3857.4,
-  "z": -6931.2,
+  "z": -12124.7,
   "heading_deg": 352.2
  },
  {

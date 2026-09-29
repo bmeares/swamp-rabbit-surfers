@@ -75,6 +75,7 @@ func _initialize():
 	p.fuel = 0.3
 	var side0 := p.global_position
 	Input.action_press("move_right")
+	Input.action_press("move_forward")  # lean needs W (a strafe alone no longer pitches the rider)
 	Input.action_press("jump")
 	for i in 90:
 		await physics_frame
@@ -89,5 +90,27 @@ func _initialize():
 	var lateral := Vector2(p.global_position.x - side0.x, p.global_position.z - side0.z).length()
 	print("free jetpack: plane request=%s fuel=%.2f lateral flight=%.1f m strafe=%.2f eased=%.2f bank=%.2f pitch=%.2f" % [plane_select, p.fuel, lateral, strafe, eased, bank, pitch])
 	bad += int(not plane_select or absf(p.fuel - 0.3) > 0.01 or lateral < 3.0 or strafe < 3.0 or eased <= 0.0 or eased >= strafe or absf(bank) < 0.05 or pitch > -0.12)
+	# Altitude hold: Space released + forward flight keeps the height (< 0.3 m drift over 2 s); Space climbs; jet_down descends.
+	for i in 30:
+		await physics_frame
+	var y_hold0: float = p.global_position.y
+	for i in 120:
+		await physics_frame
+	var drift: float = absf(p.global_position.y - y_hold0)
+	var y_climb0: float = p.global_position.y
+	Input.action_press("jump")
+	for i in 60:
+		await physics_frame
+	Input.action_release("jump")
+	var climbed: float = p.global_position.y - y_climb0
+	var y_desc0: float = p.global_position.y
+	Input.action_press("jet_down")
+	for i in 60:
+		await physics_frame
+	Input.action_release("jet_down")
+	var descended: float = y_desc0 - p.global_position.y
+	Input.action_release("move_forward")
+	print("jetpack altitude hold: height=%.1f drift=%.2f m over 2 s forward flight, climb=%.1f m, descend=%.1f m" % [y_hold0, drift, climbed, descended])
+	bad += int(y_hold0 < 1.0 or drift > 0.3 or climbed < 2.0 or descended < 2.0)
 	print("PASS" if bad == 0 else "FAIL")
 	quit(bad)

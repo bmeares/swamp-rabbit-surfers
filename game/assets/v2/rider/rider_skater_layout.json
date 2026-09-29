@@ -65,8 +65,8 @@
     6,
     0
    ],
-   "hex": "#3F2A1D",
-   "kind": "hair"
+   "hex": "#BA8C66",
+   "kind": "skin"
   },
   {
    "index": 7,
@@ -74,8 +74,8 @@
     7,
     0
    ],
-   "hex": "#E0604A",
-   "kind": "cloth"
+   "hex": "#3F2A1D",
+   "kind": "hair"
   },
   {
    "index": 8,
@@ -83,7 +83,7 @@
     8,
     0
    ],
-   "hex": "#2A2D33",
+   "hex": "#23272C",
    "kind": "cloth"
   },
   {
@@ -92,7 +92,7 @@
     9,
     0
    ],
-   "hex": "#3C6FB6",
+   "hex": "#2A2D33",
    "kind": "cloth"
   },
   {
@@ -101,7 +101,7 @@
     10,
     0
    ],
-   "hex": "#F2C14E",
+   "hex": "#E0604A",
    "kind": "cloth"
   },
   {
@@ -110,13 +110,40 @@
     11,
     0
    ],
-   "hex": "#2E3440",
+   "hex": "#101317",
    "kind": "cloth"
   },
   {
    "index": 12,
    "cell": [
     12,
+    0
+   ],
+   "hex": "#3C6FB6",
+   "kind": "cloth"
+  },
+  {
+   "index": 13,
+   "cell": [
+    13,
+    0
+   ],
+   "hex": "#F2C14E",
+   "kind": "cloth"
+  },
+  {
+   "index": 14,
+   "cell": [
+    14,
+    0
+   ],
+   "hex": "#2E3440",
+   "kind": "cloth"
+  },
+  {
+   "index": 15,
+   "cell": [
+    15,
     0
    ],
    "hex": "#FFFFFF",

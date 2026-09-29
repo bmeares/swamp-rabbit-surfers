@@ -1,7 +1,13 @@
 {
- "bytes": 1088736,
+ "body_mask": {
+  "rider_casual": {
+   "body_faces": 2960,
+   "removed": 1794
+  }
+ },
+ "bytes": 981984,
  "components": {
-  "rider_casual": 14736
+  "rider_casual": 11244
  },
  "height_m": 1.7657198905944824,
  "palette_keys": [
@@ -28,6 +34,10 @@
   [
    "#6E3530",
    "flat"
+  ],
+  [
+   "#BA8C66",
+   "skin"
   ],
   [
    "#3F2A1D",
@@ -70,6 +80,6 @@
    "cloth"
   ]
  ],
- "sha256": "ef6e78f5dd8e27232bdd3aa6247d3ecce07bcc0957d329c84f98ff673a0a5973",
+ "sha256": "bf6ae51f0485c06d2cbe6781dcaf8abad646452ed237a74a87e7c5dc42be1dba",
  "target": "rider_casual"
 }

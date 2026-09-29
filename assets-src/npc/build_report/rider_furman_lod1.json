@@ -1,7 +1,13 @@
 {
- "bytes": 764148,
+ "body_mask": {
+  "rider_furman": {
+   "body_faces": 870,
+   "removed": 388
+  }
+ },
+ "bytes": 743344,
  "components": {
-  "rider_furman": 4795
+  "rider_furman": 4067
  },
  "height_m": 1.7657198905944824,
  "palette_keys": [
@@ -24,6 +30,10 @@
   [
    "#6E3530",
    "flat"
+  ],
+  [
+   "#BA8C66",
+   "skin"
   ],
   [
    "#3F2A1D",
@@ -62,6 +72,6 @@
    "cloth"
   ]
  ],
- "sha256": "ee1fcb8b2019dda118fef1b1b3e3dbb7de3241e724c35272ed9d8b7bad707253",
+ "sha256": "7bf379123d142f396419fade06c9399115ca1dc0ab9320b54bdc353983bdef28",
  "target": "rider_furman_lod1"
 }

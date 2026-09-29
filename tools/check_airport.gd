@@ -13,6 +13,70 @@ func ok(label: String, condition: bool, detail: String):
 	print("%-15s %s %s" % [label, "ok" if condition else "FAIL", detail])
 	bad += int(not condition)
 
+
+# Oriented-box overlap (SAT) on the ground plane. Box = {c: Vector2 centre, a: Vector2 forward unit, h: Vector2 half (x across, y along)}.
+func obb_overlap(a: Dictionary, b: Dictionary, margin: float) -> bool:
+	var axes := []
+	for bx in [a, b]:
+		var f: Vector2 = bx.a
+		axes.append(f)
+		axes.append(Vector2(-f.y, f.x))
+	for ax in axes:
+		var ra := _radius(a, ax) + margin
+		var rb := _radius(b, ax)
+		if absf((b.c - a.c).dot(ax)) > ra + rb:
+			return false
+	return true
+
+func _radius(bx: Dictionary, ax: Vector2) -> float:
+	var f: Vector2 = bx.a
+	var side := Vector2(-f.y, f.x)
+	return absf(ax.dot(side)) * bx.h.x + absf(ax.dot(f)) * bx.h.y
+
+func plane_box(n: Node3D) -> Dictionary:
+	var f := Vector2(-n.global_transform.basis.z.x, -n.global_transform.basis.z.z).normalized()
+	return {"c": Vector2(n.global_position.x, n.global_position.z), "a": f, "h": Vector2(5.5, 4.2)}
+
+func stationary_boxes(airport: Node3D, apron: Transform3D) -> Array:
+	var out := []
+	for n in airport.static_planes:
+		out.append(plane_box(n))
+	var f := Vector2(-apron.basis.z.x, -apron.basis.z.z).normalized()  # main.gd: two player planes 16 m apart along local x
+	for i in 2:
+		var at: Vector3 = apron * Vector3(i * 16.0, 0, 0)
+		out.append({"c": Vector2(at.x, at.z), "a": f, "h": Vector2(5.5, 4.2)})
+	for nm in ["KGMU_FuelTruck", "KGMU_RampTug"]:
+		var t: Node3D = airport.find_child(nm, true, false)
+		if t:
+			out.append({"c": Vector2(t.global_position.x, t.global_position.z), "a": Vector2(0, 1), "h": Vector2(1.3, 3.6) if nm == "KGMU_FuelTruck" else Vector2(1.1, 1.6)})
+	return out
+
+# Sweep the whole schedule; count sample instants where the moving aircraft (with a 1.5 m clearance) touches a
+# parked aircraft or vehicle, and where two aircraft are on the runway strip at once.
+func overlap_count(airport: Node3D, apron: Transform3D) -> int:
+	var statics := stationary_boxes(airport, apron)
+	var hits := 0
+	var worst := INF
+	for st in airport.CYCLE:
+		var steps := 60
+		for k in steps + 1:
+			var pose: Dictionary = airport._trajectory(st, k / float(steps))
+			if pose.position.y > 3.0:
+				continue  # airborne
+			var hd: Vector2 = Vector2(pose.heading.x, pose.heading.y) if pose.heading is Vector2 else Vector2(pose.heading.x, pose.heading.y)
+			var mv := {"c": Vector2(pose.position.x, pose.position.z), "a": hd.normalized(), "h": Vector2(5.5, 4.2)}
+			for s in statics:
+				worst = minf(worst, mv.c.distance_to(s.c))
+				if obb_overlap(mv, s, 1.5):
+					hits += 1
+	for i in statics.size():
+		for j in range(i + 1, statics.size()):
+			if obb_overlap(statics[i], statics[j], 1.0):
+				hits += 1
+				print("  parked overlap ", statics[i].c, statics[j].c)
+	print("  overlap samples=%d closest centre distance=%.1f m over %d stationary objects" % [hits, worst, statics.size()])
+	return hits
+
 func _initialize():
 	var main := FlatWorld.new()
 	root.add_child(main)
@@ -57,6 +121,7 @@ func _initialize():
 	var trees: MultiMeshInstance3D = airport.get_node_or_null("KGMU_TreeCrowns")
 	ok("airport edge",perimeter != null and perimeter.multimesh.instance_count >= 120 and trees != null and trees.multimesh.instance_count >= 60,
 		"perimeter posts=%d tree-line crowns=%d" % [perimeter.multimesh.instance_count if perimeter else 0,trees.multimesh.instance_count if trees else 0])
+	ok("no overlap", overlap_count(airport, ap) == 0, "moving aircraft vs ramp/player planes, fuel truck, tug (OBB/SAT, 1.5 m clearance)")
 	var departures := ["taxi_out", "line_up", "takeoff", "climb"]
 	var valid := true
 	for s in departures:

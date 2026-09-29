@@ -30,7 +30,9 @@ const USE_R = 6.0
 const BUFF_S = 180.0      # restaurant buffs last 3 game minutes (coordinator; data "minutes" not used yet)
 const RENTAL_S = 300.0    # BCycle rental
 const BUS_V = 10.0
-const BUS_PAUSE = 5.0
+const BUS_PAUSE = 10.0  # build 3: long enough to walk up to a stopping bus and press E (was 5 s)
+const BUS_HALF = Vector2(1.3, 6.05)  # footprint half width / half length (greenlink_bus.glb: 2.55 x 12 m, origin in the middle)
+const BUS_BOARD_R = 4.5  # m from the bus's footprint edge: beside it is close enough to board
 const RING_R = 6.0
 const VISITS = {  # landmark id -> [marker empty, bucks, message, repeat message]
 	"childrens_museum_upstate": ["entrance", 25, "Visited the Children's Museum of the Upstate!", "Come back tomorrow for another visit."],
@@ -1117,7 +1119,81 @@ func hang(p: Node3D, a: Vector2, b: Vector2, text: String):
 	main.msg = "%s\nTip: %s\n(one hour passes; F to get up)" % [text, t] if text else "Resting. Tip: %s\n(one hour passes; F to get up)" % t
 	event("hang_hammock", "")
 
+# H (input action `hammock`, touch button): the hammock on demand. Packs up if one is out; else hangs one between the
+# best tree pair (3 to 6 m apart, both within HAMMOCK_R of the rider), else pitches a free-standing two-post hammock
+# in front of the rider on flat ground. Rest = hang() (one hour passes, tip, hang_hammock event).
+const HAMMOCK_R := 15.0
+var _got_up_frame := -10
+
+func hammock_key(p: Node3D) -> bool:
+	if not hammock.is_empty():
+		get_up(p)
+		return true
+	if Engine.get_process_frames() - _got_up_frame < 3:
+		return true  # the same H that stood the rider up (interact/sit.gd) must not pitch a fresh one
+	if p.mode != "walk" or (p.get("parked") and not sitting) or riding:
+		return false
+	if sitting:
+		return false
+	var pair: Array = _best_tree_pair(p.global_position)
+	if not pair.is_empty():
+		hang(p, pair[0], pair[1], "")
+		return true
+	var f := Vector2(-p.global_basis.z.x, -p.global_basis.z.z).normalized()
+	var side := Vector2(-f.y, f.x)
+	var c: Vector2 = xz(p.global_position) + f * 2.5
+	var a: Vector2 = c - side * 2.0
+	var b: Vector2 = c + side * 2.0
+	var wb: Node3D = main.get_node("World")
+	var ya: float = main.ground(a).y
+	var yb: float = main.ground(b).y
+	var yc: float = main.ground(c).y
+	if absf(ya - yb) > 0.6 or absf(ya - yc) > 0.6 or not wb._poly_at(c).is_empty():
+		main.msg = "No flat spot for a hammock here."
+		return true
+	hang(p, a, b, "")
+	if not hammock.is_empty():
+		_add_hammock_posts(hammock.cloth, ya - main.ground(c).y)
+	return true
+
+func _best_tree_pair(pos: Vector3) -> Array:
+	var wb: Node3D = main.get_node("World")
+	var here := xz(pos)
+	var ids: Array = []
+	for i in (wb.trees_near(here, HAMMOCK_R) if wb.has_method("trees_near") else range(wb.tree_spots.size())):
+		if wb.tree_spots[i].distance_to(here) < HAMMOCK_R:
+			ids.append(wb.tree_spots[i])
+	var best := []
+	var best_d := INF
+	for i in ids.size():
+		for j in range(i + 1, ids.size()):
+			var d: float = ids[i].distance_to(ids[j])
+			if d < 3.0 or d > 6.0:
+				continue
+			var md: float = ((ids[i] + ids[j]) / 2.0).distance_to(here)
+			if md < best_d and absf(main.ground(ids[i]).y - main.ground(ids[j]).y) < 1.2:
+				best_d = md
+				best = [ids[i], ids[j]]
+	return best
+
+func _add_hammock_posts(cloth: Node3D, _drop: float) -> void:
+	# hammock.glb spans local X with its attach points at (+-2, 1.1, 0) and the cloth root 0.65 m up.
+	for sx in [-2.0, 2.0]:
+		var post := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.06
+		cyl.bottom_radius = 0.08
+		cyl.height = 1.9
+		post.mesh = cyl
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color("#6B4B2E")
+		mat.roughness = 1.0
+		post.material_override = mat
+		post.position = Vector3(sx, 0.3, 0)
+		cloth.add_child(post)
+
 func get_up(p: Node3D):
+	_got_up_frame = Engine.get_process_frames()
 	hammock.cloth.queue_free()
 	hammock = {}
 	seat_kind = ""
@@ -1150,6 +1226,7 @@ func _buses():
 			m.material_override.albedo_color = Color(r.color)
 			node.add_child(m)
 		add_child(node)
+		var stop_xz := []
 		for stop_idx in r.stops.size():
 			var s: Array = r.stops[stop_idx]
 			# A compact, physical transit sign keeps stop information at eye level.
@@ -1160,6 +1237,7 @@ func _buses():
 			var side := Vector2(-along.y, along.x)
 			var curb := Vector2(stop_at[0], stop_at[1]) + side * 5.5
 			_bus_stop_sign(r.id, stop_idx, main.ground(curb), -side)
+			stop_xz.append(curb)
 		var lights := Node3D.new()  # headlights + cabin glow, night only (emissive placeholders until Codex's map)
 		lights.name = "night_lights"
 		lights.visible = false
@@ -1193,7 +1271,7 @@ func _buses():
 			lights.queue_free()  # no placeholder spheres
 			lights = Node3D.new()
 			node.add_child(lights)
-		buses.append({"node": node, "route": r, "pts": pts, "cum": cum, "s": 0.0, "pause": 0.0, "next": 0, "skel": skel, "steer": 0.0, "door_angle": 0.0, "lights": lights, "em": em})
+		buses.append({"node": node, "route": r, "pts": pts, "cum": cum, "s": 0.0, "pause": 0.0, "next": 0, "skel": skel, "stop_xz": stop_xz, "steer": 0.0, "door_angle": 0.0, "lights": lights, "em": em})
 
 func _bus_stop_sign(route_id: String, stop_idx: int, at: Vector3, toward_road: Vector2) -> void:
 	var sign := Node3D.new()
@@ -1316,17 +1394,81 @@ func steer_angle(b: Dictionary) -> float:
 	return clampf(atan(6.0 * k), -deg_to_rad(35.0), deg_to_rad(35.0))
 
 func bus_at(pos: Vector3):
+	var best = null
+	var bd := BUS_BOARD_R
 	for b in buses:
-		if b.pause > 0.0 and xz(b.node.position).distance_to(xz(pos)) < 12.0:
-			return b
-	return null
+		if b.pause > 0.0:
+			var d := bus_dist(b, pos)
+			if d < bd:
+				bd = d
+				best = b
+	return best
+
+# Metres from a point to the edge of a bus's footprint (0 inside it).
+func bus_dist(b: Dictionary, pos: Vector3) -> float:
+	var l: Vector3 = b.node.global_transform.affine_inverse() * pos
+	return Vector2(maxf(absf(l.x) - BUS_HALF.x, 0.0), maxf(absf(l.z) - BUS_HALF.y, 0.0)).length()
+
+# Bus footprints within `r` m of a point, for the rider's collision (player.gd _bus_push): [[centre xz, yaw, half]].
+# The buses are streamed visuals with no physics body, like the crowd's cars (Crowd.push_out has no bus in it).
+func bus_footprints(at: Vector2, r: float) -> Array:
+	var out := []
+	for b in buses:
+		var n: Node3D = b.node
+		var c := Vector2(n.position.x, n.position.z)
+		if c.distance_to(at) < r + BUS_HALF.length():
+			out.append([c, n.rotation.y, BUS_HALF])
+	return out
+
+# Greenlink stop within `r` m: [bus route dict, stop index, stop xz] or [].
+func stop_near(pos: Vector3, r: float) -> Array:
+	var here := xz(pos)
+	for b in buses:
+		var sx: Array = b.get("stop_xz", [])
+		for i in sx.size():
+			if sx[i].distance_to(here) < r:
+				return [b, i, sx[i]]
+	return []
+
+# E (interact): beside a stopped bus or at a Greenlink stop, get on; aboard, get off (now at a stop, else at the next one).
+# true = handled. F does the same through use().
+func bus_key(p: Node3D) -> bool:
+	if talk.visible or menu.visible or (_photo() and _photo().active):
+		return false
+	if riding:
+		if riding.pause > 0.0:
+			alight(p)
+		else:
+			alight_next = true
+			main.msg = "Getting off at the next stop."
+		return true
+	if not hammock.is_empty() or sitting or p.get("parked") or p.mode != "walk":
+		return false
+	var b = bus_at(p.global_position)
+	if b:
+		board(p, b)
+		return true
+	var st := stop_near(p.global_position, 9.0)
+	if st.is_empty():
+		return false
+	var sb: Dictionary = st[0]
+	var eta := INF  # seconds until the nearest bus of this route reaches the stop
+	var stop_s: float = float(sb.route.stops[st[1]][0])
+	for o in buses:
+		if o.route.id == sb.route.id:
+			var d: float = stop_s - o.s
+			if d < 0.0:
+				d += o.cum[-1]
+			eta = minf(eta, d / BUS_V + maxf(0.0, o.pause))
+	main.msg = "Greenlink %s stop. %s" % [sb.route.id, ("Next bus in about %d s. Press E beside it when it stops." % int(eta)) if eta < INF else "No bus running."]
+	return true
 
 func board(p: Node3D, b: Dictionary):
 	riding = b
 	alight_next = false
 	p.parked = true
 	p.visual.visible = false
-	main.msg = "Aboard Greenlink %s %s. F to get off at the next stop." % [b.route.id, b.route.name]
+	main.msg = "Aboard Greenlink %s %s. E to get off (at the next stop)." % [b.route.id, b.route.name]
 
 func alight(p: Node3D):
 	p.global_position = riding.node.global_transform * (BUS_BOARD + Vector3(0.8, 0.9, 0))
@@ -1648,6 +1790,8 @@ func _process_body(_dt):
 		return
 	_anim_cull(_dt)
 	_fade_tags(_dt)
+	if Input.is_action_just_pressed("interact") and (not main.get("shop") or not main.shop.visible):
+		bus_key(p)  # E: board / get off a Greenlink bus
 	_zone_t -= _dt
 	if _zone_t <= 0.0 and zones_enabled:
 		_zone_t = 1.0

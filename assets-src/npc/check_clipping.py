@@ -7,6 +7,12 @@ Samples walk, pedal and skate (6 frames each) on the evaluated (skinned) meshes:
   skin   body vertices covered by an outfit shell at rest that poke out of it when posed
   layer  vertices of one outfit shell that sit inside another shell at rest and poke out when posed
 Depths above TOL count. Inside/outside uses the nearest-surface normal of each closed island (outward winding).
+
+Body-masked builds (build 3: covered body faces removed, exposed ones merged into the outfit_* node): pass
+  --ref ref.json   rest coordinates of the FULL body (make it once from the pre-mask glb with --dump-ref ref.json)
+and the skin metric then follows the same vertices as before (body-origin vertices found in `body` or in outfit_*),
+so "skin" counts formerly-covered body vertices that still render and poke out of the garment. Without --ref the
+old behaviour is unchanged.
 """
 import bpy, bmesh, sys, json, os
 from mathutils import Vector
@@ -15,6 +21,13 @@ from mathutils.bvhtree import BVHTree
 TOL = 0.004
 NEAR = 0.03
 argv = sys.argv[sys.argv.index("--") + 1:]
+REF = DUMP = None
+if "--ref" in argv:
+    REF = json.load(open(argv[argv.index("--ref") + 1]))
+    del argv[argv.index("--ref"):argv.index("--ref") + 2]
+if "--dump-ref" in argv:
+    DUMP = argv[argv.index("--dump-ref") + 1]
+    del argv[argv.index("--dump-ref"):argv.index("--dump-ref") + 2]
 glb = argv[0]
 out = argv[1] if len(argv) > 1 else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -51,6 +64,23 @@ def islands(ob):
 
 
 ISL = {n: islands(o) for n, o in meshes.items() if n.startswith("outfit_") or n == "body"}
+if DUMP:
+    bpy.context.view_layer.update()
+    json.dump([[round(c, 6) for c in v.co] for v in meshes["body"].data.vertices], open(DUMP, "w"))
+    print("DUMPED", DUMP, len(meshes["body"].data.vertices))
+    sys.exit(0)
+BODYV = {}  # outfit -> its vertices that are body-origin (matched against the full-body reference)
+if REF:
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(REF))
+    for i, c in enumerate(REF):
+        kd.insert(Vector(c), i)
+    kd.balance()
+    for n in list(ISL):
+        if n.startswith("outfit_"):
+            me_ = meshes[n].data
+            BODYV[n] = {v.index for v in me_.vertices if kd.find(v.co)[2] < 2e-5}
+            ISL[n] = [(fs, vs) for fs, vs in ISL[n] if not all(v in BODYV[n] for v in vs)]
 BODY_TORSO_ISL = None
 
 
@@ -188,7 +218,8 @@ report = {"glb": os.path.basename(glb), "tol_m": TOL, "outfits": {}}
 for o in outfits:
     rt = bvhs(o, rest[o])
     # skin covered at rest by a shell driven by the same bone
-    cov = [i for i, p in enumerate(rest["body"]) if inside_any(rt, p, o, DOM["body"][i])]
+    vis = [("body", i) for i in range(len(rest["body"]))] + ([(o, i) for i in sorted(BODYV.get(o, ()))])
+    cov = [(m, i) for m, i in vis if inside_any(rt, rest[m][i], o, DOM[m][i])]
     # outfit vertices inside another shell of the same outfit (same bone) at rest: inner layers
     isl_of = {}
     for k, (fs, vs) in enumerate(ISL[o]):
@@ -203,7 +234,7 @@ for o in outfits:
     # hair: vertices outside every outfit shell and outside the neck/torso at rest (tucks and helmet-hidden hair excluded)
     hz = arm.data.bones["head"].head_local.z + 0.03
     hair_free = {h: [i for i, p in enumerate(rest[h]) if not inside_any(rt, p, o) and not (p.z < hz and inside_any(body_rest_trees, p, "body"))] for h in hairs}
-    r = {"skin": 0, "skin_max": 0.0, "layer": 0, "layer_max": 0.0, "hair": {}, "where": []}
+    r = {"skin_covered_at_rest": len(cov), "skin": 0, "skin_max": 0.0, "layer": 0, "layer_max": 0.0, "hair": {}, "where": []}
     for clip in clips:
         for f in frames(clip):
             set_clip(clip, f)
@@ -211,15 +242,17 @@ for o in outfits:
             oc = coords(meshes[o])
             bc = coords(meshes["body"])
             trees = bvhs(o, oc)
-            for i in cov:
-                d = depth_out(trees, bc[i])
+            cc = {"body": bc, o: oc}
+            for m_, i in cov:
+                pp = cc[m_][i]
+                d = depth_out(trees, pp)
                 if d > TOL:
-                    k_ = "skin %s %s z%.1f" % (DOM["body"][i], clip, bc[i].z)
+                    k_ = "skin %s %s z%.1f" % (DOM[m_][i], clip, pp.z)
                     r.setdefault("by", {})[k_] = r.setdefault("by", {}).get(k_, 0) + 1
                     r["skin"] += 1
                     r["skin_max"] = max(r["skin_max"], d)
                     if len(r["where"]) < 8:
-                        r["where"].append(["skin", clip, f, DOM["body"][i], [round(x, 3) for x in bc[i]]])
+                        r["where"].append(["skin", clip, f, DOM[m_][i], [round(x, 3) for x in pp]])
             for v in inner:
                 k = isl_of[v]
                 others = [x for j, x in enumerate(trees) if j != k]

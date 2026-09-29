@@ -63,7 +63,7 @@ func _init():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for b in [["use", "use", "tap", 44.0], ["jump", "jump", "jump", 36.0], ["sprint", "sprint", "sprint", 36.0],
 			["mode", "cycle_mode", "wheels", 29.0], ["map", "map", "map", 25.0], ["photo", "photo", "photo", 25.0], ["pause", "pause", "pause", 25.0],
-			["bell", "bell", "bell", 29.0], ["descend", "jet_down", "down", 36.0]]:  # descent is separate from look and horizontal movement
+			["bell", "bell", "bell", 29.0], ["descend", "jet_down", "down", 36.0], ["hammock", "hammock", "hammock", 25.0]]:  # descent is separate from look and horizontal movement
 		buttons.append({"name": b[0], "action": b[1], "icon": b[2], "r": b[3], "c": Vector2.ZERO, "touch": -1, "t": 0.0})
 
 func _ready():
@@ -99,6 +99,7 @@ func _layout():
 	button("mode").c = use + Vector2(4.0, -106.0)
 	button("bell").c = use + Vector2(-178.0, -34.0)
 	button("descend").c = use + Vector2(-178.0, 48.0)
+	button("hammock").c = use + Vector2(-140.0, -118.0)
 	# top-right chips: map, photo, pause (pause in the corner)
 	button("pause").c = Vector2(r - 26.0, t + 26.0)
 	button("photo").c = Vector2(r - 26.0 - 62.0, t + 26.0)
@@ -296,6 +297,10 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 				Vector2(body.position.x + s * 1.08, body.position.y - s * 0.28), Vector2(body.position.x + s * 1.25, body.position.y), Vector2(body.end.x, body.position.y),
 				body.end, Vector2(body.position.x, body.end.y), body.position]), col, w, true)
 			ci.draw_arc(c + Vector2(0, s * 0.12), s * 0.36, 0, TAU, 20, col, w, true)
+		"hammock":  # a hammock: a sagging cloth slung between two posts
+			ci.draw_line(c + Vector2(-s * 0.85, -s * 0.6), c + Vector2(-s * 0.85, s * 0.7), col, w, true)
+			ci.draw_line(c + Vector2(s * 0.85, -s * 0.6), c + Vector2(s * 0.85, s * 0.7), col, w, true)
+			ci.draw_arc(c + Vector2(0, -s * 0.9), s * 0.85, deg_to_rad(20.0), deg_to_rad(160.0), 16, col, w * 1.3, true)
 		"bell":  # a bicycle bell: dome, rim and a small striker
 			ci.draw_arc(c + Vector2(0, s * 0.2), s * 0.62, PI, TAU, 20, col, w * 1.3, true)
 			ci.draw_line(c + Vector2(-s * 0.78, s * 0.22), c + Vector2(s * 0.78, s * 0.22), col, w * 1.3, true)

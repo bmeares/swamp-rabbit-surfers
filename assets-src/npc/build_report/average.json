@@ -1,9 +1,15 @@
 {
- "bytes": 981012,
+ "body_mask": {
+  "body": {
+   "body_faces": 2960,
+   "removed": 1818
+  }
+ },
+ "bytes": 858368,
  "components": {
-  "body": 16728
+  "body": 13188
  },
  "height_m": 1.7890175580978394,
- "sha256": "c7e898b1571da10e44cf6e1dd439f91ac25d0940ce5af690d2d7a7a25af60551",
+ "sha256": "b0238d6bb0cc5df6ae4fce18be9d96be39bc9e9e46f7dab656192a3d13f00a06",
  "target": "average"
 }

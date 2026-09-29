@@ -1,12 +1,65 @@
 {
- "bytes": 1417548,
+ "body_mask": {
+  "body_faces_full": 870,
+  "kept_even_if_covered": 208,
+  "outfit_barista": {
+   "covered_faces": 450,
+   "extra_body_faces": 0
+  },
+  "outfit_biketaxi": {
+   "covered_faces": 366,
+   "extra_body_faces": 140
+  },
+  "outfit_business": {
+   "covered_faces": 574,
+   "extra_body_faces": 0
+  },
+  "outfit_casual": {
+   "covered_faces": 450,
+   "extra_body_faces": 0
+  },
+  "outfit_cycling": {
+   "covered_faces": 382,
+   "extra_body_faces": 140
+  },
+  "outfit_furman": {
+   "covered_faces": 406,
+   "extra_body_faces": 136
+  },
+  "outfit_gardener": {
+   "covered_faces": 510,
+   "extra_body_faces": 0
+  },
+  "outfit_hoodie": {
+   "covered_faces": 502,
+   "extra_body_faces": 40
+  },
+  "outfit_runner": {
+   "covered_faces": 172,
+   "extra_body_faces": 274
+  },
+  "outfit_sundress": {
+   "covered_faces": 86,
+   "extra_body_faces": 360
+  },
+  "outfit_trolley": {
+   "covered_faces": 446,
+   "extra_body_faces": 0
+  },
+  "outfit_uniform": {
+   "covered_faces": 450,
+   "extra_body_faces": 0
+  },
+  "shared_faces": 424
+ },
+ "bytes": 1484520,
  "components": {
-  "body": 1608,
-  "face_angular": 726,
-  "face_freckles": 1022,
-  "face_glasses": 1174,
-  "face_oval": 822,
-  "face_round": 822,
+  "body": 732,
+  "face_angular": 774,
+  "face_freckles": 1070,
+  "face_glasses": 1222,
+  "face_oval": 870,
+  "face_round": 870,
   "hair_afro": 195,
   "hair_bald": 144,
   "hair_bob": 169,
@@ -17,19 +70,19 @@
   "hair_long": 257,
   "hair_ponytail": 253,
   "outfit_barista": 2002,
-  "outfit_biketaxi": 2036,
+  "outfit_biketaxi": 2300,
   "outfit_business": 2418,
   "outfit_casual": 1714,
-  "outfit_cycling": 2006,
-  "outfit_furman": 2256,
+  "outfit_cycling": 2270,
+  "outfit_furman": 2512,
   "outfit_gardener": 2362,
-  "outfit_hoodie": 2096,
-  "outfit_runner": 1250,
-  "outfit_sundress": 808,
+  "outfit_hoodie": 2160,
+  "outfit_runner": 1782,
+  "outfit_sundress": 1512,
   "outfit_trolley": 1898,
   "outfit_uniform": 1762
  },
  "height_m": 1.6648578643798828,
- "sha256": "672059b06d19aac9b41a21971d45ec87a9d62e96a5855fe1d11cc676717e8497",
+ "sha256": "23d7b734036892d29c213734bb75a0d57b114f8fd9bd6f5aa5f722bdc7270039",
  "target": "slim_female_lod1"
 }

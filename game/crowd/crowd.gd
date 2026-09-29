@@ -2,7 +2,7 @@
 # sidewalks layer, cyclists on bike lanes, patio diners, families in parks. Agents are plain Dictionaries
 # spawned and recycled inside a 250 m ring around the local player; within 120 m each borrows a pooled
 # visual (NPC library LOD0 < 40 m, LOD1 40..120 m via visibility ranges), beyond it they are one MultiMesh
-# of capsule cards. Children: traffic.gd (road cars), trolley.gd (Main St loop), pedicab.gd (Bike Taxi).
+# of low-poly LOD people (crowd_lod.gd meshes + crowd_lod.gdshader: walkers, riders, dogs; shader sway, 2.5 Hz far sim). Children: traffic.gd (road cars), trolley.gd (Main St loop), pedicab.gd (Bike Taxi).
 # Autoload `Crowd`; it polls main (me(), env, wj, ground, econ) like Audio does, so main needs no signals.
 # ponytail: cosmetic and local to each peer (seeded per session, not synced); DESIGN.md wants the host to
 # own crowds once multiplayer v2 returns.
@@ -12,24 +12,36 @@ const GEO = preload("res://crowd/geo.gd")
 const CONTENT = preload("res://content/content.gd")  # static npc_body(): the NPC library dresser
 const PLAYER = preload("res://player/player.gd")      # WHEEL_R, rider paths
 const ENV = preload("res://world/env.gd")
+const LOD = preload("res://crowd/crowd_lod.gd")
 
 signal bell(agent: Dictionary)          # an overtaking cyclist rang ("On your left!")
 signal said(text: String, at: Vector3)  # any speech bubble
 signal waved(agent: Dictionary)
 
 const RING := 250.0
-const NEAR := 120.0          # pooled node inside, MultiMesh card beyond
+const NEAR := 64.0           # pooled node inside, instanced low-poly LOD beyond (was 120 m of capsule cards)
 const SPAWN_MIN := 130.0     # recycled agents reappear out of sight
-const BUDGET := {"High": 72, "Low": 30}
-const SHARE := {"trail": 0.45, "sidewalk": 0.25, "bike": 0.1, "patio": 0.1, "park": 0.1}
-const MIX := {"walker": 35, "jogger": 20, "cyclist": 17, "ebike": 8, "skater": 8, "dog": 7, "stroller": 3, "trishaw": 2}
-const SPEED := {"walker": [1.2, 1.45], "ped": [1.2, 1.45], "jogger": [2.6, 3.0], "cyclist": [5.0, 7.0], "ebike": [7.0, 7.0],
+# Base budget per tier; near a hotspot (Main St, Falls Park, RiverPlace/West End restaurant clusters, Unity Park) the
+# sidewalk / patio / shop / park shares are multiplied up to HOT_MULT and the total is capped by MAX_AGENTS (build 3:
+# was 72 / 30 with no hotspot factor).
+const BUDGET := {"High": 96, "Low": 48}
+const MAX_AGENTS := {"High": 300, "Low": 150}
+const NODE_CAP := {"High": 56, "Low": 28}   # pooled glb people at once; the rest are LOD instances
+const HOT_MULT := 3.6
+const HOT_ANCHORS := {"main_street": 380.0, "falls_park": 420.0, "peace_center": 300.0, "joel_poinsett_statue": 260.0, "unity_park": 480.0, "unity_park_playground": 260.0}
+const SHARE := {"trail": 0.36, "sidewalk": 0.30, "bike": 0.08, "patio": 0.09, "park": 0.08, "shop": 0.04, "yard": 0.05}
+const MIX := {"walker": 33, "jogger": 18, "cyclist": 15, "ebike": 7, "skater": 7, "dog": 15, "stroller": 3, "trishaw": 2}
+const DOG_SIDEWALK := 0.14   # share of sidewalk pedestrians walking a dog
+const SHOP_DOOR_R := 10.0    # m: a pedestrian may turn into a storefront door this close
+const SHIRTS := [Color("#C0392B"), Color("#2E6F9E"), Color("#E0B13A"), Color("#4C8C5A"), Color("#F2EFE6"), Color("#3B3F4A"), Color("#8E5BA6"), Color("#D9793B"), Color("#5AB0A8"), Color("#B5B5B0"), Color("#7A2E3A"), Color("#4B5E9A")]
+const SPEED := {"browser": [0.0, 0.0], "yarddog": [0.7, 0.9], "walker": [1.2, 1.45], "ped": [1.2, 1.45], "jogger": [2.6, 3.0], "cyclist": [5.0, 7.0], "ebike": [7.0, 7.0],
 	"skater": [3.8, 4.2], "dog": [1.1, 1.3], "stroller": [1.0, 1.2], "trishaw": [3.2, 3.6], "parent": [0.8, 1.0], "kid": [1.0, 1.6]}
 const LANE := {"trail": 1.2, "sidewalk": 0.35, "bike": 1.0}   # m right of the line (trail ribbon 4 m, sidewalk 1.5 m)
 const LANE_FAST := 0.7                                           # wheels ride nearer the trail center
 const SURF_Y := {"trail": 0.2, "sidewalk": 0.16, "bike": 0.15, "": 0.0}
 const WHEELED := ["cyclist", "ebike", "trishaw", "skater"]
-const NPC_TYPES := ["walker", "ped", "dog", "stroller", "diner", "parent", "kid", "table"]
+const SHOPPERS := ["ped", "browser"]   # types that may turn into a storefront door
+const NPC_TYPES := ["walker", "ped", "dog", "stroller", "diner", "parent", "kid", "table", "browser"]
 const BODIES := ["slim", "average", "athletic", "sturdy"]
 const RIDER := "res://assets/v2/rider/rider_%s.glb"
 const VEH := "res://assets/v2/vehicles/%s.glb"
@@ -57,7 +69,18 @@ var npc_by_id := {}
 var patios := []       # [xz, patio marker?] restaurants + ambient food
 var agents: Array[Dictionary] = []
 var pool := {}         # visual type -> Array[Node3D] (out of the tree)
-var cards: MultiMeshInstance3D
+var cards: MultiMeshInstance3D   # the walker LOD MultiMesh (kept name: checks read cards.multimesh)
+var far := {}          # LOD kind ("walk", "bike", "dog") -> {mmi, mm, mat, free: Array, hi, cap}
+var near_list: Array[Dictionary] = []   # agents within NEAR + 20 m or holding a node: full rate
+var far_list: Array[Dictionary] = []    # the rest: stepped every FAR_DT seconds in slices
+var by_line := {}      # line key -> agents on it (rebuilt with the lists)
+var door_grid := {}    # Vector2i -> Array of [door xz, outward xz] (storefront lobbies, read from world_builder)
+var _doors_t := 0.0
+var _doors_built := false
+var _classify_t := 0.0
+var _nodes := 0        # pooled nodes in use
+var _lod_now := 0.0
+var _hot_cache := {}
 var bubbles := []      # [Label3D, agent or null, t_end]
 var bubble_pool: Array[Label3D] = []
 var traffic: Node3D
@@ -143,30 +166,27 @@ func _load():
 		patios.append(_patio(Vector2(q[0], q[1])) if patio == Vector3.INF else [Vector2(patio.x, patio.z), true, 0.0])
 	for f in places.get("ambient_food", []):
 		patios.append(_patio(Vector2(f.xz[0], f.xz[1])))
-	var img := Image.create(16, 48, false, Image.FORMAT_RGBA8)  # capsule silhouette card
-	for y in 48:
-		for x in 16:
-			var q := Vector2(x + 0.5, clampf(y + 0.5, 8.0, 40.0))
-			img.set_pixel(x, y, Color(1, 1, 1, 1.0 if q.distance_to(Vector2(8, clampf(y + 0.5, 8.0, 40.0))) < 7.5 else 0.0))
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.vertex_color_use_as_albedo = true
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-	m.billboard_keep_scale = true
-	var q := QuadMesh.new()
-	q.size = Vector2(0.6, 1.75)
-	q.center_offset = Vector3(0, 0.875, 0)
-	q.material = m
-	cards = MultiMeshInstance3D.new()  # ponytail: flat colored capsule cards until real impostors exist
-	cards.multimesh = MultiMesh.new()
-	cards.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	cards.multimesh.use_colors = true
-	cards.multimesh.mesh = q
-	cards.multimesh.instance_count = BUDGET.High + 8
-	cards.multimesh.visible_instance_count = 0
-	cards.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(cards)
+	# Far LOD: three MultiMeshes of low-poly people / riders / dogs (crowd_lod.gd), instance colour = shirt or coat,
+	# custom data = (seed, look, stamp, speed) for the shader's walk sway and dead-reckoning.
+	var kinds: Dictionary = LOD.kinds()
+	var cap := {"walk": MAX_AGENTS.High * 2 + 16, "bike": MAX_AGENTS.High / 2 + 8, "dog": MAX_AGENTS.High / 2 + 8}
+	for k in kinds:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = kinds[k][0]
+		mm.mesh.surface_set_material(0, kinds[k][1])
+		mm.instance_count = cap[k]
+		mm.visible_instance_count = 0
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.name = "far_" + k
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.custom_aabb = AABB(Vector3(-30000, -200, -30000), Vector3(60000, 1000, 60000))  # world-space instances: never frustum-cull the set
+		add_child(mmi)
+		far[k] = {"mmi": mmi, "mm": mm, "mat": kinds[k][1], "free": [], "hi": 0, "cap": cap[k]}
+	cards = far.walk.mmi
 	traffic = load("res://crowd/traffic.gd").new()
 	trolley = load("res://crowd/trolley.gd").new()
 	pedicab = load("res://crowd/pedicab.gd").new()
@@ -269,6 +289,10 @@ static func busy(cat: String, h: float, d: int, season: String, downtown := true
 		v = 1.0 if _in(h, 17, 21.5) else (0.8 if _in(h, 11.5, 14) else (0.4 if wk and _in(h, 9, 11.5) else (0.25 if _in(h, 8, 22.5) else 0.0)))
 	elif cat == "park":
 		v = (1.0 if wk else 0.8) if _in(h, 9, 19) else (0.3 if _in(h, 7, 9) or _in(h, 19, 20.5) else 0.0)
+	elif cat == "shop":  # window shoppers / door visitors: open hours
+		v = 1.0 if _in(h, 11, 19) else (0.55 if _in(h, 8, 11) or _in(h, 19, 21) else 0.05)
+	elif cat == "yard":  # a few dogs out in front yards by day
+		v = 1.0 if _in(h, 8, 20) else 0.15
 	elif cat == "bike":
 		v = 0.8 if _in(h, 7, 9) or _in(h, 16.5, 19) else (0.5 if _in(h, 9, 16.5) else (0.3 if _in(h, 19, 22) else 0.05))
 	return v * {"winter": 0.55, "summer": 0.85}.get(season, 1.0)  # fewer in winter, most in spring/fall
@@ -276,10 +300,111 @@ static func busy(cat: String, h: float, d: int, season: String, downtown := true
 func budget() -> int:
 	return BUDGET[quality]
 
-static func far_update_stride(ticks: int) -> int:
+func max_agents() -> int:  # hard cap of agents alive at once (hotspot boost included)
+	return MAX_AGENTS[quality]
+
+const FAR_DT := 0.4   # s: agents beyond NEAR + 20 m step at 2.5 Hz (the shader dead-reckons between steps)
+
+static func far_update_stride(ticks: int) -> int:  # legacy 30 Hz cadence (tools/check_low_cadence.gd)
 	return maxi(1, roundi(float(ticks) / 30.0))
 
+static func far_slice_stride(ticks: int) -> int:  # physics ticks between steps of a far agent (2.5 Hz)
+	return maxi(1, roundi(float(ticks) * FAR_DT))
+
+# 0..1 how much of a hotspot pos is: Main St spine, Falls Park, Peace Center, Unity Park (HOT_ANCHORS, radius falloff) and
+# any dense restaurant cluster (RiverPlace, the West End, Augusta Rd ...) from places.json.
+func hot(p: Vector2) -> float:
+	var c := Vector2i(floori(p.x / 32.0), floori(p.y / 32.0))
+	if _hot_cache.has(c):
+		return _hot_cache[c]
+	var h := 0.0
+	if main:
+		for id in HOT_ANCHORS:
+			if main.lm.has(id):
+				var r: float = HOT_ANCHORS[id]
+				h = maxf(h, 1.0 - clampf((p.distance_to(Vector2(main.lm[id].x, main.lm[id].z)) - 0.7 * r) / (0.8 * r), 0.0, 1.0))
+	var n := 0
+	for q in patios:
+		if q[0].distance_squared_to(p) < 32400.0:  # 180 m
+			n += 1
+	h = maxf(h, clampf(float(n) / 9.0, 0.0, 1.0) * 0.85)
+	_hot_cache[c] = h
+	return h
+
+# --- far LOD slots ---------------------------------------------------------------------------------
+
+# [LOD kind, local offset, scale] per visual of an agent type.
+func _far_spec(a: Dictionary) -> Array:
+	var hs: float = a.hs
+	match a.type:
+		"table": return [["walk", Vector3(-0.6, 0, 0), 0.82], ["walk", Vector3(0.6, 0, 0), 0.82]]
+		"diner": return [["walk", Vector3.ZERO, 0.82]]
+		"dog": return [["walk", Vector3.ZERO, hs], ["dog", Vector3(0.55, 0, -0.9), 1.0]]
+		"yarddog": return [["dog", Vector3.ZERO, 1.05 * hs]]
+		"kid": return [["walk", Vector3.ZERO, 0.62]]
+		"trishaw": return [["bike", Vector3.ZERO, 1.1]]
+		"cyclist", "ebike": return [["bike", Vector3.ZERO, hs]]
+	return [["walk", Vector3.ZERO, hs]]
+
+func _far_put(a: Dictionary):
+	if not a.slots.is_empty():
+		return
+	for e in _far_spec(a):
+		var f: Dictionary = far[e[0]]
+		var slot := -1
+		if not f.free.is_empty():
+			slot = f.free.pop_back()
+		elif f.hi < f.cap:
+			slot = f.hi
+			f.hi += 1
+			f.mm.visible_instance_count = f.hi
+		if slot < 0:
+			continue
+		f.mm.set_instance_color(slot, a.dcol if e[0] == "dog" else a.col)
+		a.slots.append([e[0], slot, e[1], e[2]])
+
+func _far_drop(a: Dictionary):
+	for s in a.slots:
+		var f: Dictionary = far[s[0]]
+		f.mm.set_instance_transform(s[1], Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -500, 0)))
+		f.free.append(s[1])
+	a.slots.clear()
+
+func _far_write(a: Dictionary, y: float):
+	if a.slots.is_empty():
+		_far_put(a)
+	var b := Basis(Vector3.UP, a.yaw)
+	var spd: float = a.v if not a.hidden else 0.0
+	for s in a.slots:
+		var sc: float = s[3]
+		f_write(far[s[0]].mm, s[1], Transform3D(b.scaled(Vector3(sc, sc, sc)), Vector3(a.xz.x, y, a.xz.y) + b * s[2]), Color(a.seed, a.look, _lod_now, spd))
+
+static func f_write(m: MultiMesh, i: int, xf: Transform3D, custom: Color):
+	m.set_instance_transform(i, xf)
+	m.set_instance_custom_data(i, custom)
+
 # --- main loop ------------------------------------------------------------------------------------
+
+# Every 0.25 s: distance of every agent, the near / far split, per-line mates, LOD slots of the far ones.
+func _classify(pos: Vector2):
+	near_list.clear()
+	far_list.clear()
+	by_line.clear()
+	for a in agents:
+		var d: float = a.xz.distance_to(pos)
+		a.dp = d
+		if a.kind != "" and a.shop == null:
+			var k: int = _line_key(a)
+			if not by_line.has(k): by_line[k] = []
+			by_line[k].append(a)
+		if d < NEAR + 20.0 or a.node != null:
+			near_list.append(a)
+		else:
+			far_list.append(a)
+			if a.slots.is_empty() and not a.hidden:
+				_far_put(a)
+				var y: float = a.get("gy", 0.0) + a.get("lift", 0.0)
+				_far_write(a, y)
 
 func _physics_process(dt: float):
 	if not enabled or _main() == null:
@@ -298,51 +423,26 @@ func _physics_process(dt: float):
 		census(false)
 	var t1 := Time.get_ticks_usec()
 	var pos := Vector2(player.global_position.x, player.global_position.z)
-	var by_line := {}  # line key (int) -> agents on it
-	for a in agents:
-		if a.kind != "":
-			var k: int = _line_key(a)
-			if not by_line.has(k): by_line[k] = []
-			by_line[k].append(a)
-	var n_inst := inst_per_frame
-	var fine_radius: float = minf(NEAR, maxf(0.0, float(main.detail_radius_m)))
-	var far := 0
+	_lod_now = fmod(Time.get_ticks_msec() / 1000.0, 20000.0)
+	for k in far:
+		far[k].mat.set_shader_parameter("now", _lod_now)
+	_classify_t -= dt
+	if _classify_t <= 0.0:
+		_classify_t = 0.25
+		_classify(pos)
 	_tick += 1
-	var far_stride := far_update_stride(Engine.physics_ticks_per_second)
-	for a in agents:
-		# Agents drawn as distant cards move at 30 Hz at both physics tiers.
-		var far_a: bool = a.node == null and float(a.get("dp", 0.0)) > NEAR + 10.0
-		if not far_a or (_tick + int(a.id)) % far_stride == 0:
-			var sdt: float = dt * far_stride if far_a else dt
-			if a.kind != "":
-				_move_line(a, by_line[_line_key(a)], sdt, pos)
-			else:
-				_move_free(a, sdt)
-			if not far_a:
-				_social(a, sdt, pos)
-		var d: float = a.xz.distance_to(pos)
-		a.dp = d
-		if d < fine_radius and a.node == null and (n_inst > 0 or not pool.get(a.type, []).is_empty()):
-			if pool.get(a.type, []).is_empty():
-				n_inst -= 1
-			_take(a)
-		elif (fine_radius < 1.0 or d >= fine_radius + 10.0) and a.node != null:
-			_give(a)
-		# the ground under the agent: re-sampled once it has moved 0.75 m (perf round: a terrain sample per agent per
-		# frame); trail: through the Springer tunnel
-		if a.xz.distance_squared_to(a.get("gxz", Vector2.INF)) > 0.5625:
-			a.gxz = a.xz
-			a.gy = main.ground(a.xz, a.kind == "trail", a.kind == "").y + SURF_Y[a.kind]  # on a line: its own ribbon's lift (cheaper than a surface search)
-		var y: float = a.gy + a.get("lift", 0.0)  # a.gy: the drawn surface under the agent (ribbon lift incl.)
-		if a.node:
-			a.node.position = Vector3(a.xz.x, y, a.xz.y)
-			a.node.rotation.y = a.yaw
-			_pose(a, dt, d)
-		elif far < cards.multimesh.instance_count:
-			cards.multimesh.set_instance_transform(far, Transform3D(Basis.from_scale(Vector3(1.8 if a.type in WHEELED else 1.0, 0.7 if a.type == "kid" else 1.0, 1)), Vector3(a.xz.x, y, a.xz.y)))
-			cards.multimesh.set_instance_color(far, a.col)
-			far += 1
-	cards.multimesh.visible_instance_count = far
+	var fine_radius: float = minf(NEAR, maxf(0.0, float(main.detail_radius_m)))
+	var ctx := [fine_radius, inst_per_frame, pos]  # [fine radius, glb instantiations left this frame, player xz]
+	for a in near_list:
+		if not a.dead:
+			_step(a, dt, dt, ctx, false)
+	var stride := far_slice_stride(Engine.physics_ticks_per_second)
+	var i := _tick % stride
+	while i < far_list.size():
+		var a: Dictionary = far_list[i]
+		i += stride
+		if not a.dead:
+			_step(a, dt * stride, dt, ctx, true)
 	var t2 := Time.get_ticks_usec()
 	_bubble_tick(dt)
 	traffic.tick(dt, pos)
@@ -366,43 +466,113 @@ func _physics_process(dt: float):
 	if stats.logic_us.size() > 240:
 		stats.logic_us.remove_at(0)
 
+# One agent step. sdt: simulated time since its last step (dt for near agents, several dt for far ones).
+func _step(a: Dictionary, sdt: float, dt: float, ctx: Array, far_a: bool):
+	if a.hidden:  # inside a shop
+		a.inside -= sdt
+		if a.inside <= 0.0:
+			_shop_exit(a)
+		return
+	var pos: Vector2 = ctx[2]
+	if a.shop != null:
+		_move_shop(a, sdt)
+	elif a.kind != "":
+		_move_line(a, by_line.get(_line_key(a), []) if not far_a else [], sdt, pos, far_a)
+	else:
+		_move_free(a, sdt)
+	if a.hidden:  # just went through a shop door
+		return
+	if not far_a:
+		_social(a, sdt, pos)
+	if a.shop == null and a.type in SHOPPERS:
+		a.shop_t -= sdt
+		if a.shop_t <= 0.0:
+			a.shop_t = rng.randf_range(12.0, 40.0) if a.type != "browser" else rng.randf_range(30.0, 80.0)
+			_try_shop(a)
+	var d: float = a.xz.distance_to(pos)
+	a.dp = d
+	var fine_radius: float = ctx[0]
+	if d < fine_radius and a.node == null and (ctx[1] > 0 or not pool.get(a.type, []).is_empty()) and (_nodes < NODE_CAP[quality] or d < 18.0):
+		if pool.get(a.type, []).is_empty():
+			ctx[1] -= 1
+		_take(a)
+	elif (fine_radius < 1.0 or d >= fine_radius + 10.0) and a.node != null:
+		_give(a)
+	# the ground under the agent: re-sampled once it has moved 0.75 m (perf round: a terrain sample per agent per
+	# frame); trail: through the Springer tunnel
+	if a.xz.distance_squared_to(a.get("gxz", Vector2.INF)) > 0.5625:
+		a.gxz = a.xz
+		a.gy = main.ground(a.xz, a.kind == "trail", a.kind == "").y + SURF_Y[a.kind]  # on a line: its own ribbon's lift (cheaper than a surface search)
+	var y: float = a.gy + a.get("lift", 0.0)  # a.gy: the drawn surface under the agent (ribbon lift incl.)
+	if a.node:
+		a.node.position = Vector3(a.xz.x, y, a.xz.y)
+		a.node.rotation.y = a.yaw
+		_pose(a, dt, d)
+	else:
+		_far_write(a, y)
+
 # Spawn / recycle to the time-of-day target. fill = true places everyone at once anywhere in the ring
 # (teleports, checks); otherwise a few per census, beyond SPAWN_MIN so nobody pops in view.
 func census(fill: bool):
 	var pos := Vector2(player.global_position.x, player.global_position.z)
+	var by_cat := {}
 	for a in agents.duplicate():
 		if a.xz.distance_to(pos) > RING + 20.0 and a.parent == null:
 			despawn(a)
+		else:
+			if not by_cat.has(a.cat): by_cat[a.cat] = []
+			by_cat[a.cat].append(a)
 	var want := targets(pos)
 	for cat in want:
-		var have := agents.filter(func(a): return a.cat == cat)
-		have.sort_custom(func(a, b): return a.xz.distance_squared_to(pos) > b.xz.distance_squared_to(pos))
-		var extra: int = have.size() - int(want[cat])
-		for a in have:
-			if extra <= 0: break
-			if a.parent == null and (fill or a.xz.distance_to(pos) > NEAR * 0.6):
-				extra -= 1 + agents.filter(func(k): return is_same(k.parent, a)).size()
-				despawn(a)
-		var tries := 60 if fill else 4
-		while agents.filter(func(a): return a.cat == cat).size() < int(want[cat]) and tries > 0:
+		var have: Array = by_cat.get(cat, [])
+		var n_have := have.size()
+		if n_have > int(want[cat]):
+			have.sort_custom(func(a, b): return a.xz.distance_squared_to(pos) > b.xz.distance_squared_to(pos))
+			var extra: int = n_have - int(want[cat])
+			for a in have:
+				if extra <= 0: break
+				if a.parent == null and a.dead == false and (fill or a.xz.distance_to(pos) > NEAR * 0.6):
+					extra -= 1 + (agents.filter(func(k): return is_same(k.parent, a)).size() if a.type == "parent" else 0)
+					despawn(a)
+					n_have -= 1
+		var tries := 60 if fill else 8
+		while n_have < int(want[cat]) and tries > 0:
 			tries -= 1
+			var before := agents.size()
 			spawn(cat, pos, 0.0 if fill else SPAWN_MIN)
+			n_have += agents.size() - before
+	if fill:
+		_classify(pos)
 
-# Desired agents per category near pos: budget split by SHARE over the categories that exist here.
+# Desired agents per category near pos: budget split by SHARE over the categories that exist here, hotspots multiplied up.
 func targets(pos: Vector2) -> Dictionary:
 	var c := clock()
-	var dt_near: bool = main.lm.has("main_street") and pos.distance_to(Vector2(main.lm.main_street.x, main.lm.main_street.z)) < 900.0
+	var h := hot(pos)
+	var dt_near: bool = h > 0.25
+	_ensure_doors()
 	var avail := {}
 	for kind in ["trail", "sidewalk", "bike"]:
 		avail[kind] = 1.0 if not _cells(kind, pos, 0.0).is_empty() else 0.0
 	avail.patio = 1.0 if patios.any(func(q): return q[0].distance_to(pos) < RING) else 0.0
 	avail.park = 1.0 if not _parks(pos).is_empty() else 0.0
+	avail.shop = 1.0 if not _doors_in(pos, RING).is_empty() else 0.0
+	avail.yard = 1.0 if avail.sidewalk > 0.0 and h < 0.4 else 0.0
 	var tot := 0.0
 	for k in SHARE: tot += SHARE[k] * avail[k]
+	var boost := {"trail": 1.0 + 0.4 * h, "sidewalk": 1.0 + (HOT_MULT - 1.0) * h, "patio": 1.0 + (HOT_MULT - 1.0) * h * 0.9,
+		"park": 1.0 + 1.5 * h, "shop": 1.0 + (HOT_MULT - 1.0) * h, "bike": 1.0 + 0.8 * h, "yard": 1.0}
+	if _in(c.hour, 1, 5):  # near-empty at night, hotspots included
+		for k in boost: boost[k] = 1.0
 	var out := {}
-	var local_activity := 1.15 if dt_near else (1.10 if avail.trail > 0.0 else 1.0)
+	var sum := 0.0
 	for k in SHARE:
-		out[k] = roundi(budget() * SHARE[k] * avail[k] / maxf(tot, 0.01) * busy(k, c.hour, int(c.day), c.season, dt_near) * local_activity)
+		var v: float = budget() * SHARE[k] * avail[k] / maxf(tot, 0.01) * busy(k, c.hour, int(c.day), c.season, dt_near) * boost[k] * (1.1 if avail.trail > 0.0 and h <= 0.25 else 1.0)
+		out[k] = v
+		sum += v
+	var cap_scale := minf(1.0, float(max_agents()) / maxf(sum, 1.0))
+	for k in out:
+		out[k] = roundi(out[k] * cap_scale)
+	out.yard = mini(out.yard, 6 if quality == "High" else 4)  # "a few in yards"
 	return out
 
 func _cells(kind: String, pos: Vector2, rmin: float) -> Array:
@@ -435,10 +605,13 @@ func _agent(type: String, cat: String, xz: Vector2) -> Dictionary:
 	var sp: Array = SPEED.get(type, [0.0, 0.0])
 	var a := {"id": _uid, "type": type, "cat": cat, "kind": "", "li": -1, "s": 0.0, "dir": 1, "v0": rng.randf_range(sp[0], sp[1]), "v": 0.0,
 		"lane": 0.0, "shift": 0.0, "pause": 0.0, "cross": -1.0, "xz": xz, "yaw": rng.randf() * TAU, "node": null, "parent": null,
-		"col": Color.from_hsv(rng.randf(), 0.5, 0.8), "greeted": false, "rang": {}, "hold": "", "hold_t": 0.0, "coast": false, "t": rng.randf_range(2, 6),
+		"col": SHIRTS[rng.randi() % SHIRTS.size()].lerp(Color.from_hsv(rng.randf(), 0.4, 0.8), 0.15), "greeted": false, "rang": {}, "hold": "", "hold_t": 0.0, "coast": false, "t": rng.randf_range(2, 6),
 		"home": xz, "goal": xz, "wheel": 0.0, "aside": 0.0, "blocked": 0.0,
 		"turn_left": 0.0, "turn_from": 0.0, "corner_left": 0.0,
-		"corner_from": xz, "furniture_off": 0.0}
+		"corner_from": xz, "furniture_off": 0.0,
+		"hs": rng.randf_range(0.94, 1.06), "seed": rng.randf() * TAU, "look": float(rng.randi() % 6 + 6 * (rng.randi() % 5) + 30 * (rng.randi() % 5)),
+		"dcol": [Color("#C9A26B"), Color("#3A2E28"), Color("#E8E2D4"), Color("#8A5A3A"), Color("#6B6B70"), Color("#D8B45A")][rng.randi() % 6],
+		"slots": [], "dead": false, "hidden": false, "inside": 0.0, "shop": null, "shop_t": rng.randf_range(4.0, 25.0), "dp": 0.0}
 	a.v = a.v0
 	a.prof = hood(xz)
 	agents.append(a)
@@ -463,13 +636,42 @@ func spawn(cat: String, pos: Vector2, rmin: float):
 				continue
 			if cat == "sidewalk" and rng.randf() > {"both": 1.0, "one": 0.6, "none": 0.0}.get(hood(xz).get("sidewalks", "one"), 0.6):
 				continue
-			var type := "ped" if cat == "sidewalk" else ("cyclist" if cat == "bike" else _pick_trail())
+			var type := ("dog" if rng.randf() < DOG_SIDEWALK else "ped") if cat == "sidewalk" else ("cyclist" if cat == "bike" else _pick_trail())
 			var a := _agent(type, cat, xz)
 			a.kind = cat
 			a.li = ent[k]
 			a.s = s
 			a.dir = 1 if rng.randf() < 0.5 else -1
 			a.lane = LANE[cat] * (LANE_FAST / LANE.trail if cat == "trail" and type in WHEELED else 1.0)
+			return
+	elif cat == "shop":  # a window shopper: 1.7 m off a storefront door, facing the glass
+		var doors := _doors_in(pos, RING).filter(func(q): return q[0].distance_to(pos) >= rmin and not agents.any(func(o): return o.type == "browser" and o.home.distance_squared_to(q[0]) < 9.0))
+		if doors.is_empty(): return
+		var q: Array = doors[rng.randi() % doors.size()]
+		var side := Vector2(-q[1].y, q[1].x)
+		var at: Vector2 = q[0] + q[1] * 1.7 + side * rng.randf_range(-2.2, 2.2)
+		var a := _agent("browser", cat, at)
+		a.yaw = GEO.yaw(-q[1])
+		a.home = at
+		a.v0 = 0.0
+		a.v = 0.0
+	elif cat == "yard":  # a dog out in a front yard: off the sidewalk, on open ground
+		var cells := _cells("sidewalk", pos, rmin)
+		if cells.is_empty(): return
+		for i in 10:
+			var ent: PackedInt32Array = grid.sidewalk[cells[rng.randi() % cells.size()]]
+			var k := (rng.randi() % (ent.size() / 2)) * 2
+			var l: Dictionary = lines.sidewalk[ent[k]]
+			if l.len < 12.0: continue
+			var s: float = l.cum[ent[k + 1]] + rng.randf() * (l.cum[ent[k + 1] + 1] - l.cum[ent[k + 1]])
+			var f := GEO.tangent(l, s)
+			var at := GEO.at(l, s) + GEO.right(f) * (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(5.0, 10.0)
+			if at.distance_to(pos) > RING or at.distance_to(pos) < rmin or hot(at) > 0.4 or not _yard_ok(at):
+				continue
+			var a := _agent("yarddog", cat, at)
+			a.v0 = 0.8
+			a.v = 0.0
+			a.pause = rng.randf_range(1.0, 6.0)
 			return
 	elif cat == "patio":
 		var near := patios.filter(func(q): return q[0].distance_to(pos) < RING and q[0].distance_to(pos) >= rmin \
@@ -491,6 +693,9 @@ func spawn(cat: String, pos: Vector2, rmin: float):
 		else:
 			at = _park_spot(pks[rng.randi() % pks.size()], pos, rmin)
 		if at == Vector2.INF: return
+		if rng.randf() < 0.4:  # a dog walker strolling the park
+			_agent("dog", cat, at)
+			return
 		var par := _agent("parent", cat, at)
 		for i in 1 + rng.randi() % 2:
 			var kid := _agent("kid", cat, at + Vector2(rng.randf_range(-3, 3), rng.randf_range(-3, 3)))
@@ -513,8 +718,12 @@ func _pick_trail() -> String:  # the type furthest below its MIX share (exact mi
 	return best
 
 func despawn(a: Dictionary):
+	if a.dead:
+		return
+	a.dead = true
 	if a.node:
 		_give(a)
+	_far_drop(a)
 	for b in bubbles:
 		if is_same(b[1], a): b[1] = null
 	for i in agents.size():  # by identity (Array.erase compares Dictionaries field by field)
@@ -527,7 +736,9 @@ func despawn(a: Dictionary):
 func clear():
 	for a in agents.duplicate():
 		despawn(a)
-	if cards: cards.multimesh.visible_instance_count = 0
+	near_list.clear()
+	far_list.clear()
+	by_line.clear()
 
 # --- movement -------------------------------------------------------------------------------------
 
@@ -610,7 +821,7 @@ func _next_sidewalk(a: Dictionary, end: Vector2, incoming: Vector2) -> bool:
 	a.rang.clear()
 	return true
 
-func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2):
+func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2, far := false):  # far: beyond NEAR + 20 m, unseen: no passing, bells, furniture or player avoidance
 	if _world == null or not is_instance_valid(_world):
 		_world = main.get_node_or_null("World")
 	var l: Dictionary = lines[a.kind][a.li]
@@ -640,11 +851,12 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2):
 				bell.emit(a)
 			if a.kind != "trail" and ahead < 2.5:
 				target = minf(target, b.v)  # sidewalks, bike lanes: no room to pass, follow
-	var to_p: Vector2 = ppos - a.xz  # step aside for the player, slow when close
-	var fwd: float = to_p.dot(f)
-	if fwd > -1.0 and fwd < 6.0 and absf(to_p.dot(GEO.right(f))) < 1.8:
-		a.aside = 0.8
-		if fwd < 2.5: target *= 0.3
+	if not far:
+		var to_p: Vector2 = ppos - a.xz  # step aside for the player, slow when close
+		var fwd: float = to_p.dot(f)
+		if fwd > -1.0 and fwd < 6.0 and absf(to_p.dot(GEO.right(f))) < 1.8:
+			a.aside = 0.8
+			if fwd < 2.5: target *= 0.3
 	a.aside = maxf(0.0, a.aside - dt * 0.3)
 	a.shift = move_toward(a.shift, pass_ + a.aside, dt * 1.2)
 	if a.pause > 0.0:
@@ -682,7 +894,7 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2):
 	var off: float = a.lane + a.shift
 	if a.kind == "trail" and _world and "trail_gates" in _world and not _world.trail_gates.is_empty():
 		off *= clampf((_world.gate_dist(at) - 1.0) / 5.0, 0.0, 1.0)  # bollard gates at road crossings: single file through the passage
-	if a.kind == "sidewalk":
+	if a.kind == "sidewalk" and not far:
 		off += _furniture_offset(a, at, f, off, dt)
 	var next_xz: Vector2 = at + GEO.right(f) * off
 	if a.kind == "sidewalk" and a.corner_left > 0.0:
@@ -697,7 +909,7 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2):
 		a.coast = rng.randf() < 0.35
 
 func _move_free(a: Dictionary, dt: float):
-	if a.type in ["diner", "table"]:
+	if a.type in ["diner", "table", "browser"]:
 		return
 	if a.hold != "":
 		return
@@ -706,7 +918,7 @@ func _move_free(a: Dictionary, dt: float):
 		a.pause -= dt
 		a.v = 0.0
 		if a.pause <= 0.0:
-			a.goal = anchor + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.0, 7.0 if a.parent else 15.0)
+			a.goal = anchor + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.0, 7.0 if a.parent else (3.0 if a.type == "yarddog" else 15.0))
 		return
 	var to: Vector2 = a.goal - a.xz
 	if to.length() < 0.4:
@@ -715,6 +927,106 @@ func _move_free(a: Dictionary, dt: float):
 	a.v = a.v0
 	a.xz += to.normalized() * minf(to.length(), a.v * dt)
 	a.yaw = GEO.yaw(to.normalized())
+
+# --- shops: storefront doors (world_builder.lobbies, read only) ----------------------------------------------
+
+# Door positions of the walk-in storefront lobbies: [door xz, outward xz], indexed on the 64 m grid (retried every 5 s
+# until the world has built them; the focused check harness has no World, doors stay empty there).
+func _ensure_doors():
+	if _doors_built:
+		return
+	if _world == null or not is_instance_valid(_world):
+		_world = main.get_node_or_null("World") if main else null
+	if _world == null or not "lobbies" in _world or _world.lobbies.is_empty():
+		return
+	_doors_built = true
+	for L in _world.lobbies:  # [xf, size, ex, zf]: the door is at (ex, 0, zf) of the module, facing its -Z
+		var xf: Transform3D = L[0]
+		var wp: Vector3 = xf * Vector3(float(L[2]), 0.0, float(L[3]))
+		var n3: Vector3 = xf.basis * Vector3(0, 0, -1)
+		var d := [Vector2(wp.x, wp.z), Vector2(n3.x, n3.z).normalized()]
+		door_grid.get_or_add(_cell(d[0]), []).append(d)
+
+func add_door(xz: Vector2, outward: Vector2):  # checks / other builders
+	door_grid.get_or_add(_cell(xz), []).append([xz, outward.normalized()])
+
+func _doors_in(p: Vector2, r: float) -> Array:
+	_ensure_doors()
+	var out := []
+	var c0 := _cell(p)
+	var rc := ceili(r / CELL)
+	for dx in range(-rc, rc + 1):
+		for dz in range(-rc, rc + 1):
+			for d in door_grid.get(c0 + Vector2i(dx, dz), []):
+				if d[0].distance_squared_to(p) < r * r:
+					out.append(d)
+	return out
+
+# Open ground for a yard dog: not in a building/plaza polygon, not under a landmark, not on a street (world_builder's own tests).
+func _yard_ok(q: Vector2) -> bool:
+	if _world == null or not is_instance_valid(_world):
+		_world = main.get_node_or_null("World") if main else null
+	if _world == null:
+		return true
+	for m in ["_poly_at", "_under_landmark", "_on_street"]:
+		if not _world.has_method(m):
+			return true
+	return _world._poly_at(q).is_empty() and not _world._under_landmark(q) and not _world._on_street(q)
+
+func _try_shop(a: Dictionary):
+	if not _doors_built:
+		_ensure_doors()
+	var best: Array = []
+	var bd := SHOP_DOOR_R * SHOP_DOOR_R
+	var c0 := _cell(a.xz)
+	var fwd: Vector2 = GEO.tangent(lines[a.kind][a.li], a.s) * a.dir if a.kind == "sidewalk" else Vector2.from_angle(-a.yaw + PI / 2.0)
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for d in door_grid.get(c0 + Vector2i(dx, dz), []):
+				var dd: float = d[0].distance_squared_to(a.xz)
+				if dd < bd and (a.kind != "sidewalk" or (d[0] - a.xz).dot(fwd) > -3.0) and (a.type == "browser" or rng.randf() < 0.6):
+					bd = dd
+					best = d
+	if best.is_empty():
+		return
+	var back: Vector2 = a.home if a.kind == "" else a.xz
+	a.shop = {"door": best[0], "out": best[1], "phase": "go", "back": back}
+	a.hold = ""
+	a.pause = 0.0
+
+func _move_shop(a: Dictionary, dt: float):
+	var sh: Dictionary = a.shop
+	var tgt: Vector2 = sh.door if sh.phase == "go" else sh.back
+	if sh.phase == "back" and a.kind == "sidewalk":  # the lane point where it left the walk (a.s did not move)
+		var l: Dictionary = lines.sidewalk[a.li]
+		var f: Vector2 = GEO.tangent(l, a.s) * a.dir
+		tgt = GEO.at(l, a.s) + GEO.right(f) * (a.lane + a.shift)
+	var to: Vector2 = tgt - a.xz
+	var L: float = to.length()
+	var v := 1.3
+	a.v = v
+	var step := v * dt
+	if L <= maxf(0.3, step):
+		a.xz = tgt
+		a.v = 0.0
+		if sh.phase == "go":  # through the door: gone for a while
+			a.hidden = true
+			a.inside = rng.randf_range(12.0, 70.0)
+			if a.node: _give(a)
+			_far_drop(a)
+		else:
+			a.shop = null
+			a.shop_t = rng.randf_range(20.0, 60.0)
+	else:
+		a.xz += to / L * step
+		a.yaw = lerp_angle(a.yaw, GEO.yaw(to / L), clampf(dt / 0.3, 0.0, 1.0))
+
+func _shop_exit(a: Dictionary):  # steps back out of the door, then walks to its lane
+	a.hidden = false
+	a.shop.phase = "back"
+	a.xz = a.shop.door + a.shop.out * 0.3
+	a.yaw = GEO.yaw(a.shop.out)
+	stats.shop_visits = stats.get("shop_visits", 0) + 1
 
 # --- social ---------------------------------------------------------------------------------------
 
@@ -760,7 +1072,7 @@ func _chat(dt: float):  # rare resident lines from the neighborhood profile
 	if _chat_t > 0.0: return
 	_chat_t = rng.randf_range(25.0, 50.0)
 	var ppos := Vector2(player.global_position.x, player.global_position.z)
-	var near := agents.filter(func(a): return a.type in NPC_TYPES and a.xz.distance_to(ppos) < 25.0 and not a.prof.get("resident_lines", []).is_empty())
+	var near := agents.filter(func(a): return a.type in NPC_TYPES and not a.hidden and a.xz.distance_to(ppos) < 25.0 and not a.prof.get("resident_lines", []).is_empty())
 	if not near.is_empty() and rng.randf() < 0.5:
 		var a: Dictionary = near[rng.randi() % near.size()]
 		stats.chats += 1
@@ -807,12 +1119,15 @@ func _take(a: Dictionary):
 	var n: Node3D = arr.pop_back() if not arr.is_empty() else build(a.type)
 	if not n.is_inside_tree(): add_child(n)
 	a.node = n
+	_nodes += 1
+	_far_drop(a)
 	a.lift = n.get_meta("lift", 0.0)
 	stats.inst_us += Time.get_ticks_usec() - t0
 
 func _give(a: Dictionary):
 	var n: Node3D = a.node
 	a.node = null
+	_nodes -= 1
 	remove_child(n)
 	if not pool.has(a.type): pool[a.type] = []
 	pool[a.type].append(n)
@@ -863,11 +1178,20 @@ func npc_dict(style: String, age := "adult") -> Dictionary:
 	return {"id": "crowd_%d" % _uid, "body_type": BODIES[rng.randi() % 4], "sex": "male" if rng.randf() < 0.5 else "female",
 		"age_band": age, "outfit_style": style, "outfit": "crowd_%d" % _uid}
 
+func _dog_node() -> Node3D:  # dog glb LOD0 (< 40 m) + LOD1 (to NEAR + 10 m)
+	var dg := Node3D.new()
+	for suf in ["", "_lod1"]:
+		if ResourceLoader.exists(DOG % suf):
+			var g: Node3D = load(DOG % suf).instantiate()
+			_ranges(g, 0.0 if suf == "" else 40.0, 40.0 if suf == "" else NEAR + 10.0)
+			dg.add_child(g)
+	return dg
+
 func build(type: String) -> Node3D:
 	stats.built += 1
 	var n: Node3D
 	var styles := {"walker": ["casual", "hoodie", "sundress"], "ped": ["casual", "business", "sundress", "hoodie"], "dog": ["casual", "hoodie"],
-		"stroller": ["casual", "sundress"], "diner": ["casual", "business", "sundress"], "parent": ["casual", "hoodie", "sundress"], "kid": ["casual", "hoodie"]}
+		"stroller": ["casual", "sundress"], "diner": ["casual", "business", "sundress"], "parent": ["casual", "hoodie", "sundress"], "kid": ["casual", "hoodie"], "browser": ["casual", "business", "sundress", "hoodie"]}
 	if type == "table" and ResourceLoader.exists(PROP % "patio_table_set"):  # Codex set: two seat markers at Y 0.48
 		n = Node3D.new()
 		var aps := []
@@ -888,6 +1212,11 @@ func build(type: String) -> Node3D:
 			aps.append_array(dn.get_meta("aps"))
 		n.set_meta("aps", aps)
 		n.set_meta("clip", "sit")
+		return n
+	if type == "yarddog":  # a dog on its own in a yard
+		n = _dog_node()
+		n.set_meta("dog", n.find_children("*", "AnimationPlayer", true, false))
+		n.set_meta("aps", [])
 		return n
 	if type in NPC_TYPES:
 		var age := "child" if type == "kid" else ("senior" if type in ["walker", "ped", "diner"] and rng.randf() < 0.15 else "adult")
@@ -936,16 +1265,22 @@ func build(type: String) -> Node3D:
 				sits.append_array(pn.get_meta("aps"))
 			for ap in sits:
 				ap.play("sit")
-	if type == "dog" and ResourceLoader.exists(DOG % ""):  # ponytail: no leash mesh between hand and leash_attach
-		var dg := Node3D.new()
-		for suf in ["", "_lod1"]:
-			if ResourceLoader.exists(DOG % suf):
-				var g: Node3D = load(DOG % suf).instantiate()
-				_ranges(g, 0.0 if suf == "" else 40.0, 40.0 if suf == "" else NEAR + 10.0)
-				dg.add_child(g)
+	if type == "dog" and ResourceLoader.exists(DOG % ""):  # walked dog, ahead on the right, with a leash to the walker's hand
+		var dg := _dog_node()
 		dg.position = Vector3(0.55, 0, -0.9)
 		n.add_child(dg)
 		n.set_meta("dog", dg.find_children("*", "AnimationPlayer", true, false))
+		var hand := Vector3(0.25, 0.95, -0.25)
+		var collar := dg.position + Vector3(0, 0.5, 0.05)
+		var leash := MeshInstance3D.new()
+		leash.mesh = BoxMesh.new()
+		leash.mesh.size = Vector3(0.012, 0.012, hand.distance_to(collar))
+		leash.material_override = StandardMaterial3D.new()
+		leash.material_override.albedo_color = Color("#8A2B1E")
+		leash.position = (hand + collar) / 2.0
+		leash.basis = Basis.looking_at(collar - hand, Vector3.UP)
+		leash.visibility_range_end = 45.0
+		n.add_child(leash)
 	if type == "stroller" and ResourceLoader.exists(PROP % "stroller"):  # pushed: push_handle at the walker's hands
 		for suf in ["", "_lod1"]:
 			if not ResourceLoader.exists(PROP % ("stroller" + suf)): continue
@@ -1040,7 +1375,7 @@ const CAB_HALF := Vector2(0.6, 1.1)
 func push_out(xz: Vector2, r: float, y := 0.0) -> Vector2:
 	var out := Vector2.ZERO
 	for a in agents:
-		if a.type == "table":
+		if a.type == "table" or a.hidden:
 			continue
 		var ar: float = 0.45 if a.type in WHEELED else 0.3
 		var d: Vector2 = xz + out - a.xz

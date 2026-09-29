@@ -34,7 +34,7 @@ def glb_info(p):
             a = j["accessors"][pr["attributes"]["POSITION"]]
             lo = [min(x, y) for x, y in zip(lo, a["min"])]
             hi = [max(x, y) for x, y in zip(hi, a["max"])]
-    anims = sorted(a["name"] for a in j["animations"])
+    anims = sorted(a["name"] for a in j.get("animations", []))
     return {"bounds": [lo, hi], "animations": anims}
 
 
@@ -96,6 +96,8 @@ def main():
     rider_dir = os.path.join(REPO, "game/assets/v2/rider")
     npc_tex = tex({"albedo": os.path.join(npc_dir, "npc_atlas_albedo.png"), "orm": os.path.join(npc_dir, "npc_atlas_orm.png")})
     for t, info in sorted(rep.items()):
+        if t.startswith("rider_helmet_"):
+            continue  # the riding helmet glbs are described by life_catalog wardrobe.riding_helmet (see build_npc_stylised.build_helmet)
         rider = t.startswith("rider_")
         d = rider_dir if rider else npc_dir
         glb = os.path.join(d, t + ".glb")

@@ -315,8 +315,10 @@ func _make_aircraft():
 	# farther back, in front of the authored hangar row.
 	var parked_spots := [Vector2(4540,-96), Vector2(4572,-96), Vector2(4604,-96), Vector2(4636,-96),
 		Vector2(4415,5), Vector2(4447,5), Vector2(4479,5), Vector2(4511,5)]
+	var placed: Array[Vector2] = []
 	for i in parked_spots.size():
-		var p: Vector2 = parked_spots[i]
+		var p: Vector2 = _clear_stand(parked_spots[i], placed)
+		placed.append(p)
 		var n := _aircraft("KGMU_Ramp_%d" % i)
 		n.position = _at_ground(p) + Vector3.UP * 0.25
 		n.rotation.y = deg_to_rad(18.0 if i < 4 else 198.0)
@@ -336,6 +338,31 @@ func _make_aircraft():
 		add_child(a)
 		_build_airliner(a)
 		airliners.append(a)
+
+# Keep a parked stand clear of the taxi route the moving aircraft drives (centre to centre >= STAND_CLEAR from every
+# route leg), of the two player stands on the apron and of the stands already placed (>= STAND_GAP): push it away
+# from the nearest obstruction until it fits. Aircraft are 11 m wide x 8.3 m long.
+const STAND_CLEAR := 15.0
+const STAND_GAP := 16.0
+func _clear_stand(p: Vector2, placed: Array[Vector2]) -> Vector2:
+	var obstacles := PackedVector2Array([Vector2(apron.origin.x, apron.origin.z), Vector2(apron.origin.x + 16.0, apron.origin.z)])
+	for _i in 40:
+		var push := Vector2.ZERO
+		for j in range(1, taxi_route.size()):
+			var cp := Geometry2D.get_closest_point_to_segment(p, taxi_route[j-1], taxi_route[j])
+			var d := p.distance_to(cp)
+			if d < STAND_CLEAR:
+				push += (p - cp).normalized() * (STAND_CLEAR - d + 0.5) if d > 0.01 else Vector2(0, -1) * STAND_CLEAR
+		for q in obstacles:
+			if p.distance_to(q) < STAND_GAP:
+				push += (p - q).normalized() * (STAND_GAP - p.distance_to(q) + 0.5)
+		for q in placed:
+			if p.distance_to(q) < STAND_GAP:
+				push += (p - q).normalized() * (STAND_GAP - p.distance_to(q) + 0.5)
+		if push == Vector2.ZERO:
+			break
+		p += push
+	return p
 
 func _make_ground_service():
 	# The service row sits beside the tie-downs, so its cab, glass and hose are

@@ -1,7 +1,13 @@
 {
- "bytes": 734644,
+ "body_mask": {
+  "rider_jogger": {
+   "body_faces": 870,
+   "removed": 168
+  }
+ },
+ "bytes": 727612,
  "components": {
-  "rider_jogger": 3934
+  "rider_jogger": 3646
  },
  "height_m": 1.7747198343276978,
  "palette_keys": [
@@ -24,6 +30,10 @@
   [
    "#6E3530",
    "flat"
+  ],
+  [
+   "#BA8C66",
+   "skin"
   ],
   [
    "#3F2A1D",
@@ -54,6 +64,6 @@
    "cloth"
   ]
  ],
- "sha256": "415287b2ab9bf3de56c308eae334932b9f2f5aeeb241fa1a10dcb564c177d484",
+ "sha256": "5a023907173b35e014a6e37bfc047acd4e5355e7b9182f300aeead77a1ba1eae",
  "target": "rider_jogger_lod1"
 }

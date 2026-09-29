@@ -109,16 +109,26 @@ func _initialize():
 	var n := float(maxi(1, trail.size()))
 	var share := func(types: Array) -> float: return trail.filter(func(a): return a.type in types).size() / n
 	var trail_target: int = int(crowd.targets(crowd.player_xz()).get("trail", 0))
-	ok("mix", trail.size() >= maxi(1, trail_target - 2) and crowd.agents.size() <= crowd.budget() and share.call(["walker"]) > 0.25 and share.call(["walker"]) < 0.45 \
+	ok("mix", trail.size() >= maxi(1, trail_target - 2) and crowd.agents.size() <= crowd.max_agents() and share.call(["walker"]) > 0.25 and share.call(["walker"]) < 0.45 \
 		and share.call(["jogger"]) > 0.12 and share.call(["jogger"]) < 0.28 and share.call(["cyclist", "ebike"]) > 0.17 and share.call(["cyclist", "ebike"]) < 0.33 \
 		and share.call(["skater", "dog"]) > 0.05 and share.call(["stroller", "trishaw"]) <= 0.1,
 		"%d agents (trail %d, tier target %d) %s" % [crowd.agents.size(), trail.size(), trail_target, c])
 	ok("families", c.get("parent", 0) >= 1 and c.get("kid", 0) >= c.get("parent", 0), "Unity Park: %d parents, %d kids" % [c.get("parent", 0), c.get("kid", 0)])
 	var near: int = crowd.agents.filter(func(a): return a.node != null).size()
-	ok("tiers", near > 0 and crowd.cards.multimesh.visible_instance_count > 0, "%d pooled nodes (<120 m), %d MultiMesh cards, %d glb visuals built, instancing %.1f ms total" % [
-		near, crowd.cards.multimesh.visible_instance_count, crowd.stats.built, crowd.stats.inst_us / 1000.0])
+	var lod_n := 0
+	for k in crowd.far:
+		lod_n += crowd.far[k].hi - crowd.far[k].free.size()
+	var tri := {}
+	for k in crowd.far:
+		tri[k] = crowd.far[k].mm.mesh.get_faces().size() / 3
+	ok("tiers", near > 0 and lod_n > 0 and near <= crowd.NODE_CAP[crowd.quality], "%d pooled nodes (<%d m), %d LOD instances (far mesh tris %s), %d glb visuals built, instancing %.1f ms total" % [
+		near, crowd.NEAR, lod_n, tri, crowd.stats.built, crowd.stats.inst_us / 1000.0])
+	ok("lod_mesh", tri.walk >= 120 and tri.walk <= 320 and tri.bike <= 400 and tri.dog <= 200, "far LOD triangles: walker %d, rider+bike %d, dog %d" % [tri.walk, tri.bike, tri.dog])
 	var ms: Vector2 = crowd.logic_ms()
-	ok("perf", ms.x < 2.0, "crowd logic %.2f ms/frame avg, %.2f max (last 240 frames; %d agents + %d cars + trolley + 3 cabs)" % [ms.x, ms.y, crowd.agents.size(), crowd.traffic.cars.size()])
+	var sc0: Dictionary = crowd.stats.sect_us
+	var fr0: float = maxf(1.0, float(sc0.frames))
+	ok("perf", ms.x < 2.0, "crowd logic %.2f ms/frame avg, %.2f max (last 240 frames; %d agents + %d cars + trolley + 3 cabs); spans: crowd_census %.2f, crowd_agents %.2f, traffic %.2f, trolley_cabs %.2f ms" % [
+		ms.x, ms.y, crowd.agents.size(), crowd.traffic.cars.size(), sc0.census / fr0 / 1000.0, sc0.agents / fr0 / 1000.0, sc0.traffic / fr0 / 1000.0, sc0.trolley_cabs / fr0 / 1000.0])
 	# 2. an overtaking cyclist rings and says "On your left!"
 	var pos: Vector2 = crowd.player_xz()
 	var li := -1
@@ -180,8 +190,41 @@ func _initialize():
 	await frames(60)
 	var peds: Array = crowd.agents.filter(func(a): return a.type == "ped")
 	var downtown_bikes: Array = crowd.agents.filter(func(a): return a.cat == "bike")
-	var off := peds.filter(func(a): return GEO.dist(crowd.lines.sidewalk[a.li], a.xz) > a.lane + absf(a.shift) + 0.2)
+	var walkers_sw: Array = crowd.agents.filter(func(a): return a.cat == "sidewalk")
+	var off := walkers_sw.filter(func(a): return a.shop == null and not a.hidden and GEO.dist(crowd.lines.sidewalk[a.li], a.xz) > a.lane + absf(a.shift) + 0.2)
 	ok("sidewalks", peds.size() >= 6 and off.is_empty(), "18:30 Main St: %d pedestrians, all within their lane of a real sidewalk segment (off: %d); %s" % [peds.size(), off.size(), crowd.counts()])
+	# build 3: 3-4x the downtown crowd (was 72 * 0.25 * 1.15 = 20 sidewalk walkers at this hour on the High tier), dog walkers,
+	# window shoppers, and pedestrians turning into shop doors
+	var doors_before: int = crowd._doors_in(crowd.player_xz(), 400.0).size()
+	if doors_before == 0:  # no World in this harness: put storefront doors 3 m off the real sidewalks round the player
+		var made := 0
+		for sli in crowd.lines.sidewalk.size():
+			var sl: Dictionary = crowd.lines.sidewalk[sli]
+			if sl.len < 20.0 or sl.pts[0].distance_to(crowd.player_xz()) > 200.0: continue
+			for t in [0.25, 0.5, 0.75]:
+				var sf: Vector2 = GEO.tangent(sl, sl.len * t)
+				crowd.add_door(GEO.at(sl, sl.len * t) + GEO.right(sf) * 3.0, -GEO.right(sf))
+				made += 1
+		print("shop doors: none from a World, added %d synthetic doors along sidewalks" % made)
+	var v0: int = crowd.stats.get("shop_visits", 0)
+	var hid_seen := 0
+	for i in 60:  # 60 s
+		await frames(60)
+		hid_seen = maxi(hid_seen, crowd.agents.filter(func(a): return a.hidden).size())
+	ok("shops", crowd.stats.get("shop_visits", 0) > v0 and hid_seen > 0, "in 60 s: %d shop visits completed, up to %d people inside at once, %d shoppers at windows now" % [
+		crowd.stats.get("shop_visits", 0) - v0, hid_seen, crowd.agents.filter(func(a): return a.type == "browser").size()])
+	walkers_sw = crowd.agents.filter(func(a): return a.cat == "sidewalk")
+	var sw_n := walkers_sw.size()
+	var dogs_n: int = crowd.agents.filter(func(a): return a.type == "dog").size()
+	var browsers_n: int = crowd.agents.filter(func(a): return a.type == "browser").size()
+	ok("downtown_density", sw_n >= 62 and crowd.agents.size() <= crowd.max_agents(),
+		"18:30 Main St: %d agents total (cap %d), %d on sidewalks (baseline formula %d), %d dog walkers, %d window shoppers; hot=%.2f; crowd logic %.2f ms avg / %.2f max, %d pooled nodes, %d LOD instances" % [
+		crowd.agents.size(), crowd.max_agents(), sw_n, roundi(crowd.budget() * 0.25 * 1.15), dogs_n, browsers_n, crowd.hot(crowd.player_xz()), crowd.logic_ms().x, crowd.logic_ms().y, crowd._nodes,
+		crowd.far.values().reduce(func(acc, f): return acc + f.hi - f.free.size(), 0)])
+	var sect: Dictionary = crowd.stats.sect_us
+	var fr: float = maxf(1.0, float(sect.frames))
+	ok("perf_downtown", crowd.logic_ms().x < 2.0, "300-agent downtown crowd logic %.2f ms/frame avg (budget 2.0); per-frame span averages over the whole run: crowd_census %.2f, crowd_agents %.2f, traffic %.2f, trolley_cabs %.2f ms" % [
+		crowd.logic_ms().x, sect.census / fr / 1000.0, sect.agents / fr / 1000.0, sect.traffic / fr / 1000.0, sect.trolley_cabs / fr / 1000.0])
 	ok("downtown_bikes", downtown_bikes.size() >= 1, "18:30 Main St: %d active bike-lane users" % downtown_bikes.size())
 	crowd.fixed.hour = 18.0
 	crowd.traffic.census(true, crowd.player_xz())
@@ -223,6 +266,21 @@ func _initialize():
 	var heard: int = tr._voices.filter(func(v): return v[0].playing).size() if not tr._voices.is_empty() else 0
 	ok("arterials", n_art >= 5 and ratio >= 4.0 and tr.honks == 0, "18:00 by an arterial: %d cars on %.1f km of arterial, %d on %.1f km of other streets: %.1fx the density; car voices playing %d, horns %d" % [
 		n_art, km[1], n_other, km[0], ratio, heard, tr.honks])
+	# build 3: dogs in front yards, dogs on sidewalks, in a residential neighbourhood (hot < 0.1) at 14:00
+	crowd.fixed = {"hour": 14.0, "day": 2, "season": "spring"}
+	var res := Vector2.INF
+	for np in crowd.places.neighborhoods:
+		var q := Vector2(np.c[0], np.c[1])
+		if res == Vector2.INF and crowd.hot(q) < 0.05 and not crowd._cells("sidewalk", q, 0.0).is_empty() and q.length() < 6000.0:
+			res = q
+	if res != Vector2.INF:
+		p.global_position = main.ground(res) + Vector3.UP * 0.2
+		await frames(2)
+		crowd.census(true)
+		await frames(60)
+		var yd: int = crowd.agents.filter(func(a): return a.type == "yarddog").size()
+		var dw: int = crowd.agents.filter(func(a): return a.type == "dog").size()
+		ok("yard_dogs", yd >= 1, "residential %s (hot %.2f): %d yard dogs, %d walked dogs of %d agents %s" % [res, crowd.hot(res), yd, dw, crowd.agents.size(), crowd.counts()])
 	p.global_position = at("main_street")  # back downtown for the night / Bike Taxi / trolley steps
 	crowd.fixed.hour = 3.0
 	crowd.census(true)
@@ -292,6 +350,33 @@ func _initialize():
 	var cab_outfit: String = crowd.rider_outfit("cab_darius", "casual")
 	ok("outfits", miss_st.is_empty() and cab_outfit == "cycling", "role outfit_style on %d named NPCs (missing %s); Bike Taxi rider outfit %s" % [
 		want_st.values().reduce(func(a, v): return a + v.size(), 0), miss_st, cab_outfit])
+	# 7. Bike Taxi model (build 3): rider on ONE front wheel, passengers over TWO rear wheels (pedicab.glb, not the trishaw)
+	var pcab: Node = crowd.pedicab
+	var cn: Node3D = pcab.cabs[0].node
+	var psk: Skeleton3D = cn.get_meta("vskel") if cn.has_meta("vskel") else null
+	print("cab0 children: ", cn.get_children().map(func(c): return str(c.name) + ":" + str(c.scene_file_path)))
+	var pglb: Node3D = load("res://assets/v2/vehicles/pedicab.glb").instantiate()
+	var pglb_sk: Skeleton3D = pglb.find_children("*", "Skeleton3D", true, false).front()
+	var rest := func(b: String) -> Vector3: return pglb_sk.get_bone_global_rest(pglb_sk.find_bone(b)).origin
+	var wf: Vector3 = rest.call("wheel_front")
+	var wl: Vector3 = rest.call("wheel_L")
+	var wr: Vector3 = rest.call("wheel_R")
+	var seat_p: Vector3 = pcab.seat()
+	var wheels_ok: bool = wf.z < -0.4 and wl.z > 0.8 and wr.z > 0.8 and wl.x * wr.x < 0.0 and absf(wl.y - 0.30) < 0.02 and absf(wr.y - 0.30) < 0.02 and absf(wf.y - 0.34) < 0.02
+	var mv_before: Quaternion = psk.get_bone_pose_rotation(psk.find_bone("wheel_L")) if psk else Quaternion()
+	crowd.pedicab.cabs[0].v = 4.0
+	p.global_position = main.ground(pcab.cabs[0].xz) + Vector3.UP * 0.2  # the wheel bones are posed within 150 m
+	for i in 30:
+		await physics_frame
+	var mv_after: Quaternion = psk.get_bone_pose_rotation(psk.find_bone("wheel_L")) if psk else Quaternion()
+	var pmis: Array = pglb.find_children("*", "MeshInstance3D", true, false)
+	var tris := 0
+	for m: MeshInstance3D in pmis:
+		tris += m.mesh.get_faces().size() / 3
+	ok("pedicab_model", psk != null and wheels_ok and seat_p.z > 0.5 and not mv_before.is_equal_approx(mv_after) and cn.find_child("trishaw", true, false) == null,
+		"[skel %s wheels %s seat %s turns %s no_trishaw %s] pedicab.glb %d tris: front wheel z %.2f (y %.2f), rear wheels z %.2f/%.2f x %.2f/%.2f (y %.2f), seat over the rear %s; rear wheel bone turns while rolling: %s" % [
+		psk != null, wheels_ok, seat_p.z > 0.5, not mv_before.is_equal_approx(mv_after), cn.find_child("trishaw", true, false) == null, tris, wf.z, wf.y, wl.z, wr.z, wl.x, wr.x, wl.y, seat_p, not mv_before.is_equal_approx(mv_after)])
+	pglb.free()
 	print("counts at end: crowd %s, cars %d, honks %d, waves %d, bells %d, chats %d" % [crowd.counts(), tr.cars.size(), tr.honks, crowd.stats.waves, crowd.stats.bells, crowd.stats.chats])
 	print("ALL OK" if bad == 0 else "FAIL: %d" % bad)
 	quit(0 if bad == 0 else 1)

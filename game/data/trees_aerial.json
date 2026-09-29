@@ -1,0 +1,8 @@
+{
+ "file": "res://data/trees_aerial.bin",
+ "format": "zlib(STA1, u32 ntiles, ntiles x <hhII tx tz first count, records <HHB x z (1/256 m in the 256 m tile) attr)",
+ "attr": "bit0 evergreen (leaf-off aerial green bias), bits1-2 size class 0..2, bits3-4 NLCD group (0 other, 1 evergreen/mixed, 2 developed/open, 3 riparian), bits5-7 variation",
+ "count": 842392,
+ "bytes": 4236208,
+ "source": "SC RFA orthoimagery (z17, leaf-off) crown detection + NLCD 2021 canopy counts (tools/build_tree_points.py)"
+}

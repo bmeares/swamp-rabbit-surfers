@@ -343,3 +343,22 @@ v2/downtown: 1695 buildings (LOD0 182345 tris, LOD1 64484 tris), 110 tile LOD1s`
   positions; not exported (the TreePlotter inventory is the terrain agent's source).
 - Terms: the PDFs are modelling instructions only (no licence text). The files are the city's public design-review base
   models; see docs/DATA_SOURCES.md. The SketchUp API DLLs come from the importer's release (not committed: .gitignore).
+
+## greenville-2014.skp (Bennett, added 2026-09-28): analysed, nothing merged
+
+`~/Downloads/downtown/3d/greenville-2014.skp` (1.9 MB): SketchUp 2021 (21.0.0), Google Earth geolocation
+(34.852663065, -82.397609593; UTM 17N 372233.199 / 3857594.777, equals -ModelTranslation to 4 mm), inches -> metres as the city
+files. Dumped with the same skpdump path (`mkdir -p work/g14/tex; skpdump/run.sh dump greenville-2014.skp g14`; the output
+dir must exist). Nominal transform (model axes = UTM grid axes, geo.py) fits the city frame: a free 2D similarity fit over 35
+islands gave rotation 0.09 deg and shift 2.4 m, so no correction is applied; per-instance placement is loose (Google Earth
+hand placement, up to ~15 to 60 m for individual instances) and per-island IoU with the 2025 massing is 0.5 to 0.9 for boxes.
+Contents: 11 Google Earth terrain / snapshot groups (dropped), 4 "2D Man" figures (dropped), root-level massing boxes of ~25
+downtown buildings (12-tri boxes, 130 to 500 in a few), and instances: Liberty-Building (22 tris), greenville-TEX (Landmark,
+Insignia, a garage, stepped tower: textures Landmark.jpg, Insignia*.jpg), carolina first (307 tris, Caro-*.jpg), Camperdown
+(1,406 tris, 69 m). 4,487 visible tris in all.
+Result: every building except Camperdown has a 2025 counterpart in our catalog (Landmark = dt_p0283_m1028, Insignia =
+dt_p0467_m0934, Carolina First = the tower at ~(39,-436), Liberty = dt_p0132_m0339) with equal or better height/footprint, and
+the 2014 ones are pure massing with photo textures, so none replaces ours. The 2014 "Landmark" (stepped tower with a pyramid
+cap, pink/cyan stripes) does not match Bennett's photo (straight fin shaft), so it was not used. Camperdown at about
+(-316,-349) (west bank, beside the rail cut) has no building in buildings.geojson, the 2025 model or the aerial (lawn / road
+edge): a 2014 proposal never built. `analyze_2014.py` prints the per-island table.

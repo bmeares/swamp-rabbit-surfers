@@ -5,8 +5,14 @@
 // wall (dark glass with a sky sheen, light frames and sills), a taller shopfront band on the ground floor of every
 // third building; roofs a flat tar grey. Box-filtered like windows.gdshader, fading to the average when the cells get
 // small. The night windows are still the windows.gdshader overlay (world_builder apply_night).
+//
+// Surface grain (build 3): the wall colour stays the per-building vertex colour (real neighbourhood tone); the photo
+// luminance from assets/v3/textures/surface_atlas.png (Bennett's photographs, see tools/textures/manifest.json) is
+// multiplied in: red-ish walls get Greenville mill brick, light walls painted brick / stucco, dark neutral walls gray
+// brick; roofs get flat-deck membrane (or shingle courses on low buildings). One fetch per fragment.
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://world/surface_atlas.gdshaderinc"
 
 uniform vec3 roof_col : source_color = vec3(0.36, 0.35, 0.34);
 uniform vec3 glass_col : source_color = vec3(0.11, 0.14, 0.18);
@@ -32,6 +38,11 @@ float fpulse(float x, float w, float a, float b) {
 }
 
 void fragment() {
+	// gradients for the photo grain, taken outside every branch (metres along the wall / up the wall / on the roof)
+	vec2 gwx = vec2(dFdx(wall.y), dFdx(wpos.y));
+	vec2 gwy = vec2(dFdy(wall.y), dFdy(wpos.y));
+	vec2 grx = dFdx(wpos.xz);
+	vec2 gry = dFdy(wpos.xz);
 	vec3 fn = normalize(cross(dFdx(wpos), dFdy(wpos)));
 	vec3 base = COLOR.rgb;
 	// The City's untextured massing uses white for many lots. Keep a light
@@ -40,7 +51,9 @@ void fragment() {
 	base = mix(base, vec3(0.72, 0.66, 0.58), chalk * 0.48);
 	float seed = wall.x;
 	if (abs(fn.y) > 0.5) {  // roof: tar grey with a faint per-building shift and a lighter parapet line
-		ALBEDO = roof_col * (0.9 + 0.2 * seed);
+		bool low = span.y - span.x < 8.0;
+		float rg = clamp(atlas_detail(low ? 11 : 13, (wpos.xz + vec2(seed * 40.0, seed * 17.0)) / 3.0, grx / 3.0, gry / 3.0), 0.55, 1.5);
+		ALBEDO = roof_col * (0.9 + 0.2 * seed) * mix(1.0, rg, 0.75);
 		ROUGHNESS = 0.95;
 	} else {
 		float h = wpos.y - span.x;
@@ -68,7 +81,15 @@ void fragment() {
 		float cap = step(H - 0.55, h);
 		float storey = fpulse(h / 3.2, fwidth(h / 3.2), 0.94, 1.0) * step(4.3, h) * (1.0 - cap);
 		float cornice_shadow = step(H - 0.9, h) * (1.0 - cap);
-		vec3 wallc = base * mix(1.0, 0.72, plinth);
+		// wall material by wall colour: brick (red-ish), painted brick / stucco (light), gray brick (dark neutral)
+		float redish = smoothstep(0.06, 0.16, base.r - base.g);
+		float lightw = smoothstep(0.5, 0.7, max(base.r, max(base.g, base.b)));
+		int wcell = redish > 0.5 ? 0 : (lightw > 0.5 ? 2 : 1);
+		float wtile = redish > 0.5 ? 0.9 : (lightw > 0.5 ? 2.4 : 1.1);
+		vec2 wuv = vec2(wall.y + seed * 31.0, h) / wtile;
+		float wamt = redish > 0.5 ? 0.8 : (lightw > 0.5 ? 0.45 : 0.7);
+		float wg = mix(1.0, clamp(atlas_detail(wcell, wuv, gwx / wtile, gwy / wtile), 0.55, 1.6), wamt * (1.0 - far));
+		vec3 wallc = base * wg * mix(1.0, 0.72, plinth);
 		wallc = mix(wallc, mix(base, trim_col, 0.23), storey * 0.65);
 		wallc *= 1.0 - 0.12 * cornice_shadow;
 		wallc = mix(wallc, mix(base, trim_col, 0.55), cap);

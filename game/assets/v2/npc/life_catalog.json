@@ -7,8 +7,8 @@
     {
       "name": "slim",
       "path": "game/assets/v2/npc/slim.glb",
-      "sha256": "45bd7d26171e27b8c904f839980fc6feaf5d1c43b59e9026a0b6100632f65e45",
-      "triangles": 14552,
+      "sha256": "aa796c5b1589c5ad09bbff90b9f61452728fdfa5cb3b4a7242de1e84013dfd9a",
+      "triangles": 10984,
       "visual_bounds_godot_m": [
         [
           -0.32703328132629395,
@@ -26,7 +26,7 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/npc/npc_atlas_albedo.png",
-          "sha256": "18bdd266a9c57045669cd8c7be4db892afbc13e74ed8fdbac5a00e6c849d6c06",
+          "sha256": "1688306182691681a62c23cfc9c38756f4194bcb340ecdf617235a7af66f65f6",
           "size": [
             1024,
             1024
@@ -87,8 +87,8 @@
     {
       "name": "average",
       "path": "game/assets/v2/npc/average.glb",
-      "sha256": "c7e898b1571da10e44cf6e1dd439f91ac25d0940ce5af690d2d7a7a25af60551",
-      "triangles": 16728,
+      "sha256": "b0238d6bb0cc5df6ae4fce18be9d96be39bc9e9e46f7dab656192a3d13f00a06",
+      "triangles": 13188,
       "visual_bounds_godot_m": [
         [
           -0.33077314496040344,
@@ -106,7 +106,7 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/npc/npc_atlas_albedo.png",
-          "sha256": "18bdd266a9c57045669cd8c7be4db892afbc13e74ed8fdbac5a00e6c849d6c06",
+          "sha256": "1688306182691681a62c23cfc9c38756f4194bcb340ecdf617235a7af66f65f6",
           "size": [
             1024,
             1024
@@ -167,8 +167,8 @@
     {
       "name": "athletic",
       "path": "game/assets/v2/npc/athletic.glb",
-      "sha256": "61c08463bddb3c9faccc61ce23db4c858220c418b10958b2a4a233fb70192044",
-      "triangles": 14392,
+      "sha256": "3b7e1d620139a7370b5560ed8ec8f6cb42c1bd1adc79b74ffd5a09534afc49e5",
+      "triangles": 11748,
       "visual_bounds_godot_m": [
         [
           -0.3345130383968353,
@@ -186,7 +186,7 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/npc/npc_atlas_albedo.png",
-          "sha256": "18bdd266a9c57045669cd8c7be4db892afbc13e74ed8fdbac5a00e6c849d6c06",
+          "sha256": "1688306182691681a62c23cfc9c38756f4194bcb340ecdf617235a7af66f65f6",
           "size": [
             1024,
             1024
@@ -247,8 +247,8 @@
     {
       "name": "sturdy",
       "path": "game/assets/v2/npc/sturdy.glb",
-      "sha256": "cf4ffe00d17dfaed8906a258e5ead075269472fae41b0971a9071467b3d313ab",
-      "triangles": 16136,
+      "sha256": "341adcac3afff164f61a1003c3539567d04ca8b3394c4e30b66d96d587d61786",
+      "triangles": 12664,
       "visual_bounds_godot_m": [
         [
           -0.34949275851249695,
@@ -266,7 +266,7 @@
       "textures": {
         "albedo": {
           "file": "game/assets/v2/npc/npc_atlas_albedo.png",
-          "sha256": "18bdd266a9c57045669cd8c7be4db892afbc13e74ed8fdbac5a00e6c849d6c06",
+          "sha256": "1688306182691681a62c23cfc9c38756f4194bcb340ecdf617235a7af66f65f6",
           "size": [
             1024,
             1024

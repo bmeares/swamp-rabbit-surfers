@@ -11,7 +11,7 @@ const INK := Color(0.07, 0.045, 0.03)       # warm near-black brown: scrims, pan
 const FRAUNCES := "res://ui/fonts/fraunces/Fraunces.ttf"          # OFL, variable: opsz wght SOFT WONK
 const SOURCE_SANS := "res://ui/fonts/sourcesans3/SourceSans3.ttf"  # OFL, variable: wght
 const TIME_PRESETS := ["Sunrise", "Noon", "Sunset", "Midnight"]
-const CONTROLS := "Move W A S D / left stick     Sprint Shift / L3 (on wheels too)     Jump Space / A (in the water: climb out)\nUse F / X: talk, eat, bus, BCycle, hammock, elevator, planes\nMap M / Back     Quests J / D-pad up     Photo P / R3, Enter saves a postcard     Sit F on any seat, then wait     Journal and Postcards in this menu\nSwitch wheels Tab / Y     Bell B, or X / F on wheels with nothing to use     Paraglider G (falling)     Three Parks Loop R\nBike Taxi C / D-pad down     Co-op chat T, quick phrases 1-5\nPause Esc / Start"
+const CONTROLS := "Move W A S D / left stick     Sprint Shift / L3 (on wheels too)     Jump Space / A (in the water: climb out)\nUse F / X: talk, eat, bus, BCycle, hammock, elevator, planes\nMap M / Back     Quests J / D-pad up     Photo P / R3, Enter saves a postcard     Sit F on any seat, then wait     Journal and Postcards in this menu\nSwitch wheels Tab / Y     Bell B, or X / F on wheels with nothing to use     Paraglider G (falling)     Three Parks Loop R\nHammock H / R1 (again to pack up)     Jetpack: Space climbs, release hovers, Ctrl / R3 descends\nBike Taxi C / D-pad down     Co-op chat T, quick phrases 1-5\nPause Esc / Start"
 
 var main: Node
 var title_ui: Control
@@ -548,7 +548,7 @@ func _settings(with_time: bool) -> VBoxContainer:
 		DISPLAY.write("show_fps", on)
 		if has_node("DisplayPrefs"): get_node("DisplayPrefs").set_fps(on))
 	v.add_child(fps)
-	for pref in [["minimap", "Minimap", true], ["minimap_rotate", "Rotate minimap with player", false]]:
+	for pref in [["minimap", "Minimap", not OS.has_feature("mobile") and not ("--touch" in OS.get_cmdline_user_args())], ["minimap_rotate", "Rotate minimap with player", false]]:
 		var toggle := CheckButton.new()
 		var key: String = pref[0]
 		toggle.name = key

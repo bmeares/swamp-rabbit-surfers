@@ -1,11 +1,64 @@
 {
- "bytes": 4584444,
+ "body_mask": {
+  "body_faces_full": 2960,
+  "kept_even_if_covered": 373,
+  "outfit_business": {
+   "covered_faces": 2328,
+   "extra_body_faces": 17
+  },
+  "outfit_casual": {
+   "covered_faces": 1788,
+   "extra_body_faces": 497
+  },
+  "outfit_cycling": {
+   "covered_faces": 1342,
+   "extra_body_faces": 1008
+  },
+  "outfit_flannel": {
+   "covered_faces": 1816,
+   "extra_body_faces": 381
+  },
+  "outfit_furman": {
+   "covered_faces": 1746,
+   "extra_body_faces": 518
+  },
+  "outfit_hoodie": {
+   "covered_faces": 2188,
+   "extra_body_faces": 44
+  },
+  "outfit_jogger": {
+   "covered_faces": 878,
+   "extra_body_faces": 1319
+  },
+  "outfit_rainshell": {
+   "covered_faces": 2062,
+   "extra_body_faces": 170
+  },
+  "outfit_skater": {
+   "covered_faces": 1494,
+   "extra_body_faces": 741
+  },
+  "outfit_sundress": {
+   "covered_faces": 530,
+   "extra_body_faces": 1667
+  },
+  "outfit_volunteer": {
+   "covered_faces": 1432,
+   "extra_body_faces": 885
+  },
+  "outfit_wintercoat": {
+   "covered_faces": 1709,
+   "extra_body_faces": 540
+  },
+  "shared_faces": 763
+ },
+ "bytes": 5047720,
  "components": {
-  "body": 5696,
-  "face_freckles": 2448,
-  "face_glasses": 2600,
-  "face_oval": 2248,
-  "face_round": 2248,
+  "body": 1302,
+  "face_freckles": 2512,
+  "face_glasses": 2664,
+  "face_oval": 2312,
+  "face_round": 2312,
   "hair_afro": 992,
   "hair_bald": 372,
   "hair_bob": 864,
@@ -16,18 +69,18 @@
   "hair_long": 1200,
   "hair_ponytail": 1004,
   "hair_tucked": 864,
-  "outfit_business": 8908,
-  "outfit_casual": 5988,
-  "outfit_cycling": 6532,
-  "outfit_flannel": 6956,
-  "outfit_furman": 7036,
-  "outfit_hoodie": 7148,
-  "outfit_jogger": 3676,
-  "outfit_rainshell": 6910,
-  "outfit_skater": 7020,
-  "outfit_sundress": 2804,
-  "outfit_volunteer": 6636,
-  "outfit_wintercoat": 7392
+  "outfit_business": 8942,
+  "outfit_casual": 6982,
+  "outfit_cycling": 8284,
+  "outfit_flannel": 7718,
+  "outfit_furman": 8072,
+  "outfit_hoodie": 7236,
+  "outfit_jogger": 6314,
+  "outfit_rainshell": 7250,
+  "outfit_skater": 8238,
+  "outfit_sundress": 6138,
+  "outfit_volunteer": 8406,
+  "outfit_wintercoat": 8472
  },
  "height_m": 1.7657198905944824,
  "palette_keys": [
@@ -56,6 +109,10 @@
    "flat"
   ],
   [
+   "#E0E0E0",
+   "skin"
+  ],
+  [
    "#3A2E2A",
    "flat"
   ],
@@ -69,6 +126,22 @@
   ],
   [
    "#2F3A4A",
+   "cloth"
+  ],
+  [
+   "#23272C",
+   "cloth"
+  ],
+  [
+   "#3F8F5A",
+   "cloth"
+  ],
+  [
+   "#F2F1EE",
+   "cloth"
+  ],
+  [
+   "#101317",
    "cloth"
   ],
   [
@@ -108,10 +181,6 @@
    "cloth"
   ],
   [
-   "#3F8F5A",
-   "cloth"
-  ],
-  [
    "#F2E6C8",
    "cloth"
   ],
@@ -121,10 +190,6 @@
   ],
   [
    "#FFFFFF",
-   "cloth"
-  ],
-  [
-   "#F2F1EE",
    "cloth"
   ],
   [
@@ -332,6 +397,6 @@
    "cloth"
   ]
  ],
- "sha256": "df706601e358626e2f37f614de9e3ff339d6d18c63dd7ec449edbc149db1fc6e",
+ "sha256": "5dde026faf657d03d9494601d8e7c3219344db658f4a89557e230c0baabaaa3d",
  "target": "rider_wardrobe_female"
 }

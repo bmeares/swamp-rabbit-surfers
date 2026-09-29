@@ -1,0 +1,311 @@
+{
+ "cell_px": 128,
+ "cols": 4,
+ "atlas": "surface_atlas.png",
+ "cells": {
+  "brick_red": {
+   "index": 0,
+   "col": 0,
+   "row": 0,
+   "source_photo": "PXL_20230325_152742558.jpg",
+   "crop_box": [
+    0.4,
+    0.02,
+    0.667,
+    0.22
+   ],
+   "note": "Huguenot Mill wall, Greenville mill brick",
+   "mean_srgb": [
+    0.81,
+    0.614,
+    0.556
+   ],
+   "mean_linear_luma": 0.4294
+  },
+  "brick_gray": {
+   "index": 1,
+   "col": 1,
+   "row": 0,
+   "source_photo": "PXL_20251220_211338609.jpg",
+   "crop_box": [
+    0.83,
+    0.25,
+    1.0,
+    0.65
+   ],
+   "note": "gray brick wall, downtown",
+   "mean_srgb": [
+    0.473,
+    0.454,
+    0.45
+   ],
+   "mean_linear_luma": 0.1834
+  },
+  "painted_wall": {
+   "index": 2,
+   "col": 2,
+   "row": 0,
+   "source_photo": "PXL_20230318_185010652.jpg",
+   "crop_box": [
+    0.6,
+    0.3,
+    0.95,
+    0.55
+   ],
+   "note": "painted white brick/stucco wall, West End lot",
+   "mean_srgb": [
+    0.745,
+    0.78,
+    0.823
+   ],
+   "mean_linear_luma": 0.5715
+  },
+  "concrete": {
+   "index": 3,
+   "col": 3,
+   "row": 0,
+   "source_photo": "PXL_20250308_202414267.MP.jpg",
+   "crop_box": [
+    0.25,
+    0.62,
+    0.8,
+    0.95
+   ],
+   "note": "poured sidewalk slab, Augusta Rd area",
+   "mean_srgb": [
+    0.582,
+    0.575,
+    0.571
+   ],
+   "mean_linear_luma": 0.303
+  },
+  "pavers": {
+   "index": 4,
+   "col": 0,
+   "row": 1,
+   "source_photo": "PXL_20260125_021020861.jpg",
+   "crop_box": [
+    0.1,
+    0.1,
+    0.7,
+    0.55
+   ],
+   "note": "stamped-concrete plaza pavers, Falls/RiverPlace",
+   "mean_srgb": [
+    0.69,
+    0.631,
+    0.557
+   ],
+   "mean_linear_luma": 0.3802
+  },
+  "asphalt_worn": {
+   "index": 5,
+   "col": 1,
+   "row": 1,
+   "source_photo": "PXL_20251102_185247600.jpg",
+   "crop_box": [
+    0.1,
+    0.02,
+    0.6,
+    0.5
+   ],
+   "note": "worn cracked street asphalt",
+   "mean_srgb": [
+    0.633,
+    0.628,
+    0.621
+   ],
+   "mean_linear_luma": 0.3673
+  },
+  "asphalt_fresh": {
+   "index": 6,
+   "col": 2,
+   "row": 1,
+   "source_photo": "PXL_20231006_211606490.jpg",
+   "crop_box": [
+    0.32,
+    0.52,
+    0.68,
+    0.72
+   ],
+   "note": "Swamp Rabbit Trail asphalt",
+   "mean_srgb": [
+    0.365,
+    0.359,
+    0.423
+   ],
+   "mean_linear_luma": 0.114
+  },
+  "asphalt_crack": {
+   "index": 7,
+   "col": 3,
+   "row": 1,
+   "source_photo": "PXL_20251102_185137432.jpg",
+   "crop_box": [
+    0.2,
+    0.55,
+    0.8,
+    1.0
+   ],
+   "note": "cracked patched street asphalt",
+   "mean_srgb": [
+    0.69,
+    0.684,
+    0.679
+   ],
+   "mean_linear_luma": 0.4388
+  },
+  "granite": {
+   "index": 8,
+   "col": 0,
+   "row": 2,
+   "source_photo": "PXL_20260215_203504621.jpg",
+   "crop_box": [
+    0.05,
+    0.05,
+    0.7,
+    0.6
+   ],
+   "note": "Falls Park granite slabs",
+   "mean_srgb": [
+    0.473,
+    0.453,
+    0.439
+   ],
+   "mean_linear_luma": 0.1891
+  },
+  "grass": {
+   "index": 9,
+   "col": 1,
+   "row": 2,
+   "source_photo": "PXL_20230804_213834513.jpg",
+   "crop_box": [
+    0.05,
+    0.55,
+    0.45,
+    0.95
+   ],
+   "note": "mown lawn, Falls Park",
+   "mean_srgb": [
+    0.144,
+    0.213,
+    0.116
+   ],
+   "mean_linear_luma": 0.0267
+  },
+  "mulch": {
+   "index": 10,
+   "col": 2,
+   "row": 2,
+   "source_photo": "PXL_20240718_130625085.jpg",
+   "crop_box": [
+    0.02,
+    0.72,
+    0.3,
+    0.95
+   ],
+   "note": "dark garden mulch bed",
+   "mean_srgb": [
+    0.286,
+    0.242,
+    0.241
+   ],
+   "mean_linear_luma": 0.0557
+  },
+  "shingle": {
+   "index": 11,
+   "col": 3,
+   "row": 2,
+   "source_photo": "PXL_20250412_183650563.jpg",
+   "crop_box": [
+    0.33,
+    0.3,
+    0.45,
+    0.42
+   ],
+   "note": "roof shingle courses, Greenville house",
+   "mean_srgb": [
+    0.361,
+    0.332,
+    0.309
+   ],
+   "mean_linear_luma": 0.1055
+  },
+  "metal": {
+   "index": 12,
+   "col": 0,
+   "row": 3,
+   "source_photo": "PXL_20260201_185633813.jpg",
+   "crop_box": [
+    0.6,
+    0.45,
+    0.75,
+    0.65
+   ],
+   "note": "standing-seam / board-and-batten panel (tan shed)",
+   "mean_srgb": [
+    0.814,
+    0.687,
+    0.585
+   ],
+   "mean_linear_luma": 0.4999
+  },
+  "roof_flat": {
+   "index": 13,
+   "col": 1,
+   "row": 3,
+   "source_photo": "PXL_20230806_194002798.jpg",
+   "crop_box": [
+    0.1,
+    0.78,
+    0.6,
+    1.0
+   ],
+   "note": "flat roof / parking deck membrane",
+   "mean_srgb": [
+    0.704,
+    0.701,
+    0.69
+   ],
+   "mean_linear_luma": 0.4588
+  },
+  "concrete_b": {
+   "index": 14,
+   "col": 2,
+   "row": 3,
+   "source_photo": "PXL_20251001_222741900.jpg",
+   "crop_box": [
+    0.1,
+    0.05,
+    0.5,
+    0.45
+   ],
+   "note": "second concrete slab (edge has verge grass: not used by shaders)",
+   "mean_srgb": [
+    0.609,
+    0.658,
+    0.639
+   ],
+   "mean_linear_luma": 0.3835
+  },
+  "dirt": {
+   "index": 15,
+   "col": 3,
+   "row": 3,
+   "source_photo": "PXL_20241014_194706088.jpg",
+   "crop_box": [
+    0.2,
+    0.45,
+    0.8,
+    1.0
+   ],
+   "note": "packed trail dirt",
+   "mean_srgb": [
+    0.698,
+    0.552,
+    0.412
+   ],
+   "mean_linear_luma": 0.3156
+  }
+ }
+}

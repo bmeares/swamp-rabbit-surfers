@@ -30,10 +30,11 @@ func _ready() -> void:
 	_make_materials()
 	_build_perimeter()
 	_build_upstream_join()
-	_build_walks()
+	_build_benches()
 	_build_bridge_landings()
 	for feature in plan.features:
 		_build_feature(feature)
+	_build_riverplace()
 	_build_planting()
 
 func _make_materials() -> void:
@@ -49,10 +50,24 @@ func _make_materials() -> void:
 	mats.flower = _mat(Color("d75d86"), 1.0)
 	mats.shrub = _mat(Color("506842"), 1.0)
 	mats.water = _mat(Color("70a8aa"), 0.35)
+	mats.concrete = _tex_mat("res://assets/v3/concrete_riverplace.png", Color(1, 1, 1), 0.96, false)
+	mats.wallstone = _tex_mat("res://assets/v3/falls_stone_course.png", Color(1, 1, 1), 0.98, true)
+	mats.cascade = ShaderMaterial.new()
+	mats.cascade.shader = load("res://world/falls_cascade.gdshader")
+	mats.cascade.render_priority = 2
+	mats.timber = _mat(Color("5a4630"), 0.95)
 	mats.bank = ShaderMaterial.new()
 	mats.bank.shader = load("res://world/falls_bank.gdshader")
 	mats.snow = ShaderMaterial.new()
 	mats.snow.shader = load("res://world/falls_snow.gdshader")
+
+func _tex_mat(path: String, tint: Color, roughness: float, two_sided: bool) -> StandardMaterial3D:
+	var m := _mat(tint, roughness)
+	if ResourceLoader.exists(path):
+		m.albedo_texture = load(path)
+	if two_sided:
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
 
 func _mat(color: Color, roughness: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -289,49 +304,6 @@ func _build_upstream_join() -> void:
 	add_child(shore_body)
 	collision_count += 1
 
-func _build_walks() -> void:
-	var by_kind := {"walk": SurfaceTool.new(), "stone": SurfaceTool.new()}
-	for kind in by_kind:
-		by_kind[kind].begin(Mesh.PRIMITIVE_TRIANGLES)
-	for line in plan.paths:
-		var pts: Array = line.pts
-		if pts.size() < 2:
-			continue
-		var st: SurfaceTool = by_kind[line.kind]
-		var half_width: float = float(line.width_m) * 0.5
-		if line.id == "sidewalk_4090_falls_link":
-			_build_sidewalk_link(st,pts,half_width)
-			continue
-		for i in range(pts.size()-1):
-			var a := Vector2(float(pts[i][0]), float(pts[i][1]))
-			var b := Vector2(float(pts[i+1][0]), float(pts[i+1][1]))
-			var delta := b-a
-			if delta.length() < 0.05:
-				continue
-			var side := Vector2(-delta.y, delta.x).normalized()*half_width
-			_add_walk_triangle(st,[_ground(a-side,0.055),_ground(a+side,0.055),_ground(b-side,0.055)])
-			_add_walk_triangle(st,[_ground(a+side,0.055),_ground(b+side,0.055),_ground(b-side,0.055)])
-	for kind in by_kind:
-		var st: SurfaceTool = by_kind[kind]
-		st.generate_normals()
-		var mesh := st.commit()
-		if mesh == null:
-			continue
-		var mi := MeshInstance3D.new()
-		mi.name = "gis_%s_walks" % kind
-		mi.mesh = mesh
-		mi.material_override = mats.stone if kind == "stone" else mats.walk
-		add_child(mi)
-		walk_meshes[kind] = mi
-		var body := StaticBody3D.new()
-		body.name = "%s_walk_collision" % kind
-		var cs := CollisionShape3D.new()
-		cs.shape = mesh.create_trimesh_shape()
-		cs.shape.backface_collision = false
-		body.add_child(cs)
-		add_child(body)
-		collision_count += 1
-
 func _build_bridge_landings() -> void:
 	# The suspension deck ends roughly 13–19 m short of the mapped park walks.
 	# Start from the actual Liberty Bridge deck endpoints in its registered frame;
@@ -340,7 +312,9 @@ func _build_bridge_landings() -> void:
 	var deck_east: Vector3 = falls * Vector3(-51.0169, 0.0, 13.6214)
 	var walk := SurfaceTool.new()
 	walk.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_bridge_landing_strip(walk, deck_west, Vector2(-61.3, 71.1), _height(Vector2(-61.3, 71.1)) + 0.055)
+	var west_end := Vector2(-61.3, 71.1)
+	var west_y := _bench_y_near(west_end, 3.0)
+	_bridge_landing_strip(walk, deck_west, west_end, (west_y if not is_nan(west_y) else _height(west_end) + 0.055))
 	_bridge_landing_strip(walk, deck_east, Vector2(62.3, 101.3), 4.5)
 	walk.generate_normals()
 	var mesh := walk.commit()
@@ -393,7 +367,7 @@ func _build_sidewalk_link(st: SurfaceTool, pts: Array, full_half_width: float) -
 		var half_width := lerpf(0.75,full_half_width,
 			clampf(((p-crossing).dot(parkward)-0.75)/2.5,0.0,1.0))
 		var offset := miter*half_width*scale
-		sections.append([_ground(p-offset,0.055),_ground(p+offset,0.055)])
+		sections.append([_ground_b(p-offset,0.055),_ground_b(p+offset,0.055)])
 	for i in range(sections.size()-1):
 		var a: Array = sections[i]
 		var b: Array = sections[i+1]
@@ -447,7 +421,7 @@ func _emit_west_clipped_walk_triangle(st: SurfaceTool, vertices: Array) -> void:
 			# the authored walk visible and physically topmost at that crossing.
 			# It returns to the original grade before the old GIS trail join.
 			var north_edge_lift := 0.008*smoothstep(38.0,39.6,local.y)*(1.0-smoothstep(40.7,41.7,local.y))
-			triangle.append(_ground(Vector2(w.x,w.z),0.055+north_edge_lift))
+			triangle.append(_ground_b(Vector2(w.x,w.z),0.055+north_edge_lift))
 		_add_walk_triangle(st,triangle)
 func _box(label: String, p: Vector3, size: Vector3, material: Material, solid := true) -> Node3D:
 	var root := Node3D.new()
@@ -479,11 +453,11 @@ func _build_feature(f: Dictionary) -> void:
 	match f.kind:
 		"cottage": _cottage(p)
 		"bridge_arches": _main_arches(p)
-		"pavilion": _pavilion(p)
+		"pavilion": pass  # _build_riverplace(): open Wyche arcade
 		"mill": _mill(p)
-		"fountain": _fountain(p)
-		"steps": _steps(p)
-		"plaza": _plaza(p, 16.0 if f.id == "riverplace_plaza" else 12.0)
+		"fountain": pass  # _build_riverplace(): fountain sits on the RiverPlace terrace
+		"steps": pass  # _build_riverplace(): stepped cascade
+		"plaza": if f.id != "riverplace_plaza": _plaza(p, 12.0)
 		"garden": _garden(p, f.id == "west_terrace_garden")
 		"lawn": _lawn(p)
 		"overlook": _overlook(p)
@@ -550,20 +524,9 @@ func _grand_bohemian(p: Vector2, footprint: Array) -> void:
 		[103.0, 121.0, 48.0, 31.0, 18.0, 32.0],
 		[140.0, 120.0, 35.0, 24.0, 16.5, 27.5],
 	]
-	# The stone undercroft and columns remain visible above the sharp terrain
-	# slope, matching the reference's arched foundation above the water.
-	for row_z in [108.0, 135.0]:
-		for x in range(50, 157, 9):
-			var ground := _height(Vector2(float(x), row_z))
-			var h := floor_y - ground
-			if h < 0.7:
-				continue
-			_box("bohemian_stone_pier", Vector3(float(x), (floor_y + ground) * 0.5, row_z),
-				Vector3(2.8, h, 2.6), mats.stone)
-	# A continuous raised lodge floor makes the three joined wings walkable as
-	# one building. The south edge is carried by the piers above the river bank.
-	_box("Grand_Bohemian_lodge_underfloor", Vector3(102.5, floor_y - 0.25, 121.5),
-		Vector3(105.0, 0.5, 34.0), mats.stone)
+	# Bennett: the hotel is not on stilts, it stands on a tall solid foundation. One solid stone podium fills the
+	# whole OSM footprint from the lodge floor down to the bank on every side (stepped where the bank falls away).
+	_bohemian_podium(footprint, floor_y)
 	var windows := SurfaceTool.new()
 	windows.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for wing in wings:
@@ -730,14 +693,6 @@ func _bridge_piece(parent: Node3D, label: String, p: Vector3, size: Vector3, mat
 		collision_count += 1
 	parent.add_child(node)
 
-func _pavilion(p: Vector2) -> void:
-	var y: float = _height(p)
-	_disc("Wyche_Pavilion_floor",p,10,7,mats.stone)
-	for dx in [-8,8]:
-		for dz in [-5,5]:
-			_box("Wyche_Pavilion_column",Vector3(p.x+dx,y+3,p.y+dz),Vector3(.65,6,.65),mats.brick)
-	_box("Wyche_Pavilion_roof",Vector3(p.x,y+6.2,p.y),Vector3(20,.7,13),mats.roof)
-
 func _mill(p: Vector2) -> void:
 	var y: float = _height(p)
 	_box("Huguenot_Mill_brick",Vector3(p.x,y+5.5,p.y),Vector3(26,11,14),mats.brick)
@@ -751,21 +706,6 @@ func _plaza(p: Vector2, radius: float) -> void:
 		var angle := TAU*i/12.0
 		var q := p+Vector2(cos(angle)*radius,sin(angle)*radius*.72)
 		_box("plaza_stone_coping",_ground(q,.18),Vector3(1.5,.3,.65),mats.stone)
-
-func _fountain(p: Vector2) -> void:
-	_disc("RiverPlace_fountain_basin",p,3.6,3.6,mats.stone)
-	_disc("RiverPlace_fountain_water",p,3.1,3.1,mats.water)
-	for i in 8:
-		var q := p+Vector2(cos(i*TAU/8)*2.1,sin(i*TAU/8)*2.1)
-		_box("fountain_jet",_ground(q,.45),Vector3(.08,.9,.08),mats.water,false)
-
-func _steps(p: Vector2) -> void:
-	var top: float = _height(p+Vector2(0,-6))
-	var bottom: float = _height(p+Vector2(0,6))
-	for i in 18:
-		var z: float = p.y-6+i*12.0/18.0
-		var y := lerpf(top,bottom,(i+.5)/18.0)
-		_box("RiverPlace_river_steps",Vector3(p.x,y-.12,z),Vector3(12,.24,.68),mats.stone)
 
 func _garden(p: Vector2, terrace_rail := false) -> void:
 	_disc("west_stone_garden_terrace" if terrace_rail else "stone_garden_terrace",p,9.0,6.3,mats.stone)
@@ -851,3 +791,983 @@ func _build_planting() -> void:
 	bloom_inst.multimesh = blooms
 	bloom_inst.material_override = mats.flower
 	add_child(bloom_inst)
+
+# =====================================================================================================================
+# Build 3 (Falls district): flat path benches, RiverPlace concrete promenade + stepped cascade, open Wyche arcade,
+# River St bridge substructure, Grand Bohemian podium.  All colliders are trimesh/box; nothing here runs per frame.
+# =====================================================================================================================
+
+# Flat-ish triangle/quad accumulator. Vertex order is fixed up from an outward-normal hint (Godot's front face is
+# clockwise, i.e. the front normal is -(b-a)x(c-a)), so callers only say which way a face should look.
+class MB:
+	var st := SurfaceTool.new()
+	var count := 0
+	func _init() -> void:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_smooth_group(-1)
+	func tri(a: Vector3, b: Vector3, c: Vector3, hint: Vector3, ua := Vector2.ZERO, ub := Vector2.ZERO, uc := Vector2.ZERO) -> void:
+		var n := (b - a).cross(c - a)
+		if n.length_squared() < 1e-10:
+			return
+		if -n.dot(hint) < 0.0:
+			var t := b
+			b = c
+			c = t
+			var tu := ub
+			ub = uc
+			uc = tu
+		st.set_uv(ua)
+		st.add_vertex(a)
+		st.set_uv(ub)
+		st.add_vertex(b)
+		st.set_uv(uc)
+		st.add_vertex(c)
+		count += 1
+	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, hint: Vector3, ua := Vector2(0, 0), ub := Vector2(1, 0), uc := Vector2(1, 1), ud := Vector2(0, 1)) -> void:
+		tri(a, b, c, hint, ua, ub, uc)
+		tri(a, c, d, hint, ua, uc, ud)
+	# Axis-aligned-in-local-frame box: `ax` is the local +X direction (unit, horizontal), `up` is world Y.
+	func box(center: Vector3, size: Vector3, ax := Vector3.RIGHT, uvs := 0.5) -> void:
+		var x := ax.normalized() * size.x * 0.5
+		var z := Vector3.UP.cross(ax.normalized()) * size.z * 0.5
+		var y := Vector3.UP * size.y * 0.5
+		var p := func(sx: float, sy: float, sz: float) -> Vector3: return center + x * sx + y * sy + z * sz
+		_face(p.call(-1, -1, -1), p.call(1, -1, -1), p.call(1, 1, -1), p.call(-1, 1, -1), -z.normalized(), size.x, size.y, uvs)
+		_face(p.call(1, -1, 1), p.call(-1, -1, 1), p.call(-1, 1, 1), p.call(1, 1, 1), z.normalized(), size.x, size.y, uvs)
+		_face(p.call(-1, -1, 1), p.call(-1, -1, -1), p.call(-1, 1, -1), p.call(-1, 1, 1), -x.normalized(), size.z, size.y, uvs)
+		_face(p.call(1, -1, -1), p.call(1, -1, 1), p.call(1, 1, 1), p.call(1, 1, -1), x.normalized(), size.z, size.y, uvs)
+		_face(p.call(-1, 1, -1), p.call(1, 1, -1), p.call(1, 1, 1), p.call(-1, 1, 1), Vector3.UP, size.x, size.z, uvs)
+		_face(p.call(-1, -1, 1), p.call(1, -1, 1), p.call(1, -1, -1), p.call(-1, -1, -1), Vector3.DOWN, size.x, size.z, uvs)
+	func _face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, hint: Vector3, w: float, h: float, uvs: float) -> void:
+		quad(a, b, c, d, hint, Vector2(0, 0), Vector2(w * uvs, 0), Vector2(w * uvs, h * uvs), Vector2(0, h * uvs))
+	# Square-section beam between two points.
+	func beam(a: Vector3, b: Vector3, thick_w: float, thick_h: float) -> void:
+		var d := b - a
+		if d.length() < 0.01:
+			return
+		var dn := d.normalized()
+		var side := dn.cross(Vector3.UP)
+		if side.length() < 0.05:
+			side = Vector3.RIGHT
+		side = side.normalized()
+		var up := side.cross(dn).normalized()
+		var hw := side * thick_w * 0.5
+		var hh := up * thick_h * 0.5
+		var c := [a - hw - hh, a + hw - hh, a + hw + hh, a - hw + hh]
+		var e := [b - hw - hh, b + hw - hh, b + hw + hh, b - hw + hh]
+		var outs := [-up, side, up, -side]
+		for i in 4:
+			var j := (i + 1) % 4
+			quad(c[i], c[j], e[j], e[i], outs[i])
+		quad(c[0], c[1], c[2], c[3], -dn)
+		quad(e[0], e[1], e[2], e[3], dn)
+	func commit() -> ArrayMesh:
+		if count == 0:
+			return null
+		st.generate_normals()
+		return st.commit()
+
+func _emit(mb: MB, label: String, material: Material, collide := true, backface := false, shadow := true) -> MeshInstance3D:
+	var mesh := mb.commit()
+	if mesh == null:
+		return null
+	var mi := MeshInstance3D.new()
+	mi.name = label
+	mi.mesh = mesh
+	mi.material_override = material
+	if not shadow:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	if collide:
+		var body := StaticBody3D.new()
+		body.name = label + "_collision"
+		var cs := CollisionShape3D.new()
+		cs.shape = mesh.create_trimesh_shape()
+		cs.shape.backface_collision = backface
+		body.add_child(cs)
+		add_child(body)
+		collision_count += 1
+	return mi
+
+func _v(p: Vector2, y: float) -> Vector3:
+	return Vector3(p.x, y, p.y)
+
+# ---- flat path benches (Bennett: "make the trails in Falls Park flat") ----------------------------------------------
+const BENCH_DS := 1.0        # centre-line spacing (m)
+const BENCH_G := 0.05        # along-path grade limit the profile is raised to (fill-only, never below the DEM)
+const BENCH_MAX_ABOVE := 1.6 # never raise a bench more than this over its own DEM (steeper stretches become stairs)
+const BENCH_STAIR_SLOPE := 0.06
+const BENCH_RISER := 0.16
+const BENCH_MARGIN := 0.25   # surface is this much wider than the GIS width each side
+var bench_segs := []
+var bench_profiles := []
+var bench_report := []       # per path: [id, start_y, end_y, max_grade, max_cross, stairs, len]
+
+func _bench_profile(line: Dictionary) -> Dictionary:
+	var raw: Array = line.pts
+	var pts := PackedVector2Array()
+	for q in raw:
+		pts.append(Vector2(float(q[0]), float(q[1])))
+	var total := 0.0
+	for i in pts.size() - 1:
+		total += pts[i].distance_to(pts[i + 1])
+	if total < 0.5:
+		return {}
+	var n := maxi(2, int(ceil(total / BENCH_DS)) + 1)
+	var P := PackedVector2Array()
+	var seg := 0
+	var acc := 0.0
+	for k in n:
+		var target := total * float(k) / float(n - 1)
+		while seg < pts.size() - 2 and acc + pts[seg].distance_to(pts[seg + 1]) < target:
+			acc += pts[seg].distance_to(pts[seg + 1])
+			seg += 1
+		var l := pts[seg].distance_to(pts[seg + 1])
+		var t := 0.0 if l < 1e-6 else clampf((target - acc) / l, 0.0, 1.0)
+		P.append(pts[seg].lerp(pts[seg + 1], t))
+	var hw: float = float(line.width_m) * 0.5 + BENCH_MARGIN
+	# The simplified GIS lines have sharp corners; their offset edges would fold over on the inside of a bend
+	# (curvature radius < half width). A few binomial passes (ends fixed, so junction nodes stay put) open the corners up.
+	for _pass in 8:
+		var q := P.duplicate()
+		for k in range(1, n - 1):
+			q[k] = P[k - 1] * 0.25 + P[k] * 0.5 + P[k + 1] * 0.25
+		P = q
+	var N := PackedVector2Array()
+	for k in n:
+		var d := P[mini(k + 1, n - 1)] - P[maxi(k - 1, 0)]
+		d = d.normalized() if d.length() > 1e-6 else Vector2.RIGHT
+		N.append(Vector2(-d.y, d.x))
+	var env := PackedFloat32Array()
+	var gd := PackedFloat32Array()  # ground just outside each edge (for the skirt walls): [k*4+0..3] = left down, left up, right down, right up
+	gd.resize(n * 4)
+	for k in n:
+		var e := _height(P[k])
+		for off: float in [-(hw + 0.45), -hw * 0.5, hw * 0.5, hw + 0.45]:
+			e = maxf(e, _height(P[k] + N[k] * float(off)))
+		var near_core := 0.0
+		if terrain.has_method("falls_y"):
+			var lc: Vector3 = falls.affine_inverse() * Vector3(P[k].x, 0.0, P[k].y)
+			if absf(lc.x) < 76.0 and absf(lc.z) < 54.0:
+				near_core = 0.45  # the planted bank annulus round the core sits up to ~0.4 m over the DEM
+		env.append(e + 0.03 + near_core)
+		gd[k * 4] = _height(P[k] - N[k] * (hw + 0.3))
+		gd[k * 4 + 1] = _height(P[k] - N[k] * (hw + 0.9))
+		gd[k * 4 + 2] = _height(P[k] + N[k] * (hw + 0.3))
+		gd[k * 4 + 3] = _height(P[k] + N[k] * (hw + 0.9))
+	var h := env.duplicate()
+	# a short moving average keeps the bench from tracking DEM noise, never dipping under the envelope
+	var sm := h.duplicate()
+	for k in n:
+		var s := 0.0
+		var c := 0
+		for j in range(maxi(0, k - 3), mini(n, k + 4)):
+			s += h[j]
+			c += 1
+		sm[k] = maxf(env[k], s / float(c))
+	h = sm
+	var pf := {"id": line.id, "kind": line.kind, "P": P, "N": N, "env": env, "h": h, "fl": env.duplicate(), "gd": gd, "hw": hw, "ds": total / float(n - 1), "len": total}
+	_bench_regrade(pf)
+	return pf
+
+func _bench_regrade(pf: Dictionary) -> void:
+	var h: PackedFloat32Array = pf.h
+	var env: PackedFloat32Array = pf.env
+	var fl: PackedFloat32Array = pf.fl  # levels demanded by junctions/overlaps: exempt from the fill cap
+	var n := h.size()
+	var drop: float = BENCH_G * float(pf.ds)
+	for k in range(1, n):
+		h[k] = maxf(fl[k], minf(maxf(h[k], h[k - 1] - drop), env[k] + BENCH_MAX_ABOVE))
+	for k in range(n - 2, -1, -1):
+		h[k] = maxf(fl[k], minf(maxf(h[k], h[k + 1] - drop), env[k] + BENCH_MAX_ABOVE))
+	# junction levels are exempt from the cap: carry them outward as a stair-steep ramp (<= 0.5 m per metre) so
+	# no sample ever jumps more than a flight of stairs can cover
+	var steep: float = 0.5 * float(pf.ds)
+	for k in range(1, n):
+		h[k] = maxf(h[k], h[k - 1] - steep)
+	for k in range(n - 2, -1, -1):
+		h[k] = maxf(h[k], h[k + 1] - steep)
+	pf.h = h
+
+func _bench_sync(profs: Array) -> void:
+	# Paths meet at GIS nodes, cross, and are sometimes double-mapped side by side. Wherever two path surfaces overlap
+	# (centre lines closer than the two half widths) they are raised to the higher one, so no path joins another with a
+	# step or lays a second surface a few cm off the first. Only ever raises: benches stay fill-only.
+	var grid := {}
+	for pi in profs.size():
+		var P: PackedVector2Array = profs[pi].P
+		for k in P.size():
+			grid.get_or_add(Vector2i(floori(P[k].x / 3.0), floori(P[k].y / 3.0)), []).append(Vector2i(pi, k))
+	for _round in 12:
+		var changed := false
+		for pi in profs.size():
+			var pf: Dictionary = profs[pi]
+			var P: PackedVector2Array = pf.P
+			var h: PackedFloat32Array = pf.h
+			var fl: PackedFloat32Array = pf.fl
+			for k in P.size():
+				var target: float = h[k]
+				var hits := []
+				var c := Vector2i(floori(P[k].x / 3.0), floori(P[k].y / 3.0))
+				for dx in range(-2, 3):
+					for dz in range(-2, 3):
+						for ref in grid.get(c + Vector2i(dx, dz), []):
+							if ref.x == pi:
+								continue
+							var other: Dictionary = profs[ref.x]
+							# surfaces overlap when the centre lines are closer than the two half widths
+							if (other.P as PackedVector2Array)[ref.y].distance_to(P[k]) <= float(pf.hw) + float(other.hw) + 0.5:
+								hits.append(ref)
+								target = maxf(target, (other.h as PackedFloat32Array)[ref.y])
+				if target > h[k] + 0.001:
+					h[k] = target
+					fl[k] = maxf(fl[k], target)
+					changed = true
+				for ref in hits:
+					var oh: PackedFloat32Array = profs[ref.x].h
+					var ofl: PackedFloat32Array = profs[ref.x].fl
+					if target > oh[ref.y] + 0.001:
+						oh[ref.y] = target
+						ofl[ref.y] = maxf(ofl[ref.y], target)
+						changed = true
+			pf.h = h
+			pf.fl = fl
+		for pf in profs:
+			_bench_regrade(pf)
+		if not changed:
+			break
+
+func _build_benches() -> void:
+	var t0 := Time.get_ticks_msec()
+	var profs: Array = []
+	for line in plan.paths:
+		if line.id == "sidewalk_4090_falls_link" or line.pts.size() < 2:
+			continue
+		var pf := _bench_profile(line)
+		if not pf.is_empty():
+			profs.append(pf)
+	_bench_sync(profs)
+	bench_profiles = profs
+	var walk := {"walk": MB.new(), "stone": MB.new()}
+	var walls := MB.new()
+	for pf in profs:
+		_bench_emit(pf, walk[pf.kind], walls)
+	for kind in walk:
+		var mi := _emit(walk[kind], "gis_%s_walks" % kind, mats.stone if kind == "stone" else mats.walk, true, false)
+		if mi != null:
+			walk_meshes[kind] = mi
+	_emit(walls, "gis_bench_retaining_walls", mats.wallstone, true, true)
+	if terrain.has_method("falls_bench_register"):
+		terrain.falls_bench_register(bench_segs)
+	print("FALLS_BENCHES paths=", profs.size(), " segments=", bench_segs.size(), " build_ms=", Time.get_ticks_msec() - t0)
+
+func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
+	var P: PackedVector2Array = pf.P
+	var N: PackedVector2Array = pf.N
+	var h: PackedFloat32Array = pf.h
+	var gd: PackedFloat32Array = pf.gd
+	var hw: float = pf.hw
+	var n := P.size()
+	var arc := 0.0
+	var max_grade := 0.0
+	var stairs := 0
+	for k in n - 1:
+		var a := P[k]
+		var b := P[k + 1]
+		var seg_len := a.distance_to(b)
+		if seg_len < 0.01:
+			continue
+		var ya := h[k]
+		var yb := h[k + 1]
+		bench_segs.append([a, b, ya, yb, hw])
+		var la := _v(a - N[k] * hw, ya)
+		var ra := _v(a + N[k] * hw, ya)
+		var lb := _v(b - N[k + 1] * hw, yb)
+		var rb := _v(b + N[k + 1] * hw, yb)
+		var slope := absf(yb - ya) / seg_len
+		if slope > BENCH_STAIR_SLOPE:
+			var cnt := maxi(1, int(ceil(absf(yb - ya) / BENCH_RISER)))
+			stairs += cnt
+			var prev_y := ya
+			for i in cnt:
+				var t0 := float(i) / float(cnt)
+				var t1 := float(i + 1) / float(cnt)
+				var yy := ya + (yb - ya) * t1
+				var l0 := la.lerp(lb, t0)
+				var r0 := ra.lerp(rb, t0)
+				var l1 := la.lerp(lb, t1)
+				var r1 := ra.lerp(rb, t1)
+				l0.y = yy
+				r0.y = yy
+				l1.y = yy
+				r1.y = yy
+				walk.quad(l0, r0, r1, l1, Vector3.UP, Vector2(l0.x * .08, l0.z * .08), Vector2(r0.x * .08, r0.z * .08), Vector2(r1.x * .08, r1.z * .08), Vector2(l1.x * .08, l1.z * .08))
+				var lo_l := l0
+				var lo_r := r0
+				lo_l.y = prev_y
+				lo_r.y = prev_y
+				var face := (b - a).normalized()
+				var facing := _v(-face if yb > ya else face, 0.0)  # the riser looks toward the lower tread
+				walk.quad(lo_l, lo_r, r0, l0, facing, Vector2.ZERO, Vector2(1, 0), Vector2(1, 1), Vector2(0, 1))
+				prev_y = yy
+		else:
+			walk.quad(la, ra, rb, lb, Vector3.UP, Vector2(la.x * .08, la.z * .08), Vector2(ra.x * .08, ra.z * .08), Vector2(rb.x * .08, rb.z * .08), Vector2(lb.x * .08, lb.z * .08))
+			max_grade = maxf(max_grade, slope)
+		# edge walls: down to the bank below, or up to the bank above (double-sided, stone courses)
+		for side: float in [0, 1]:
+			var s := -1.0 if side == 0 else 1.0
+			var e0 := a + N[k] * hw * s
+			var e1 := b + N[k + 1] * hw * s
+			var down0: float = gd[k * 4 + side * 2]
+			var down1: float = gd[(k + 1) * 4 + side * 2]
+			var up0: float = gd[k * 4 + side * 2 + 1]
+			var up1: float = gd[(k + 1) * 4 + side * 2 + 1]
+			var bot0 := minf(down0, ya) - 0.4
+			var bot1 := minf(down1, yb) - 0.4
+			var top0 := maxf(ya, minf(up0 + 0.2, ya + 2.2))
+			var top1 := maxf(yb, minf(up1 + 0.2, yb + 2.2))
+			var out := _v(N[k] * s, 0.0)
+			walls.quad(_v(e0, bot0), _v(e1, bot1), _v(e1, top1), _v(e0, top0), out,
+				Vector2((arc) / 1.6, bot0 / 1.6), Vector2((arc + seg_len) / 1.6, bot1 / 1.6),
+				Vector2((arc + seg_len) / 1.6, top1 / 1.6), Vector2(arc / 1.6, top0 / 1.6))
+		arc += seg_len
+	# report: heights at ends, grade along (non-stair stretches), cross-slope is 0 by construction
+	bench_report.append([pf.id, snappedf(h[0], 0.01), snappedf(h[n - 1], 0.01), snappedf(max_grade, 0.001), 0.0, stairs, snappedf(float(pf.len), 0.1)])
+
+func _bench_y_near(p: Vector2, radius: float) -> float:
+	var best := NAN
+	var best_d := INF
+	for e in bench_segs:
+		var a: Vector2 = e[0]
+		var ab: Vector2 = (e[1] as Vector2) - a
+		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+		var d := p.distance_to(a + ab * t)
+		if d <= radius and d < best_d:
+			best_d = d
+			best = lerpf(float(e[2]), float(e[3]), t)
+	return best
+
+# Ground for the connector strips that must meet a bench without a step: bench height inside/near a corridor,
+# blending to the DEM over the next 3 m.
+func _ground_b(p: Vector2, up := 0.0) -> Vector3:
+	var best := INF
+	var by := NAN
+	if not bench_segs.is_empty():
+		for e in bench_segs:
+			var a: Vector2 = e[0]
+			var ab: Vector2 = (e[1] as Vector2) - a
+			var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+			var d := p.distance_to(a + ab * t) - float(e[4])
+			if d < best:
+				best = d
+				by = lerpf(float(e[2]), float(e[3]), t)
+	var ground := _height(p)
+	if is_nan(by) or best > 3.0:
+		return Vector3(p.x, ground + up, p.y)
+	var w := 1.0 - smoothstep(0.0, 3.0, best)
+	return Vector3(p.x, lerpf(ground + 0.055, by, w) + up - 0.055, p.y)
+
+# ---- RiverPlace ------------------------------------------------------------------------------------------------------
+var riverplace_report := {}
+
+func _build_riverplace() -> void:
+	var rp: Dictionary = plan.get("riverplace", {})
+	if rp.is_empty():
+		return
+	_promenade(rp.promenade)
+	_riverplace_terrace(rp)
+	_wyche_pavilion(rp.pavilion)
+	_river_st_bridge(rp.river_st_bridge)
+	_s_main_underpass()
+
+func _promenade(cfg: Dictionary) -> void:
+	# Light concrete over the SRT through RiverPlace (Bennett: the trail there is concrete, not asphalt). Visual only,
+	# like the trail ribbon it covers: the terrain collider is the ground, the ribbon sits on it by the trail lift.
+	var pts: Array = cfg.pts
+	var hw: float = float(cfg.width_m) * 0.5
+	var lift: float = float(cfg.trail_lift_m) + 0.035
+	var mb := MB.new()
+	var prev_l := Vector3.ZERO
+	var prev_r := Vector3.ZERO
+	var arc := 0.0
+	for i in pts.size():
+		var p := Vector2(float(pts[i][0]), float(pts[i][1]))
+		var before := Vector2(float(pts[maxi(i - 1, 0)][0]), float(pts[maxi(i - 1, 0)][1]))
+		var after := Vector2(float(pts[mini(i + 1, pts.size() - 1)][0]), float(pts[mini(i + 1, pts.size() - 1)][1]))
+		var d := (after - before).normalized()
+		var nrm := Vector2(-d.y, d.x)
+		var l := _ground(p - nrm * hw, lift)
+		var r := _ground(p + nrm * hw, lift)
+		if i > 0:
+			var seg := Vector2(prev_l.x, prev_l.z).distance_to(Vector2(l.x, l.z))
+			mb.quad(prev_l, prev_r, r, l, Vector3.UP, Vector2(arc / 3.0, 0), Vector2(arc / 3.0, 1), Vector2((arc + seg) / 3.0, 1), Vector2((arc + seg) / 3.0, 0))
+			arc += seg
+		prev_l = l
+		prev_r = r
+	_emit(mb, "RiverPlace_concrete_promenade", mats.concrete, false, false, false)
+
+func _closest_on_polyline(pts: Array, p: Vector2) -> Vector2:
+	var best := Vector2(float(pts[0][0]), float(pts[0][1]))
+	var best_d := INF
+	for i in pts.size() - 1:
+		var a := Vector2(float(pts[i][0]), float(pts[i][1]))
+		var b := Vector2(float(pts[i + 1][0]), float(pts[i + 1][1]))
+		var q := Geometry2D.get_closest_point_to_segment(p, a, b)
+		if q.distance_to(p) < best_d:
+			best_d = q.distance_to(p)
+			best = q
+	return best
+
+func _riverplace_terrace(rp: Dictionary) -> void:
+	# Terraced plaza + a real stepped flight down to the riverwalk, with a water sheet on the middle of the steps.
+	var cfg: Dictionary = rp.steps
+	var d := Vector2(float(cfg.dir[0]), float(cfg.dir[1])).normalized()  # toward the river = down the flight
+	var e := Vector2(-d.y, d.x)
+	var width: float = float(cfg.width_m)
+	var tread := 0.34
+	var promenade_hw: float = float(rp.promenade.width_m) * 0.5
+	var start := Vector2(float(cfg.xz[0]), float(cfg.xz[1]))
+	var walk := _closest_on_polyline(rp.promenade.pts, start)
+	# bottom edge of the flight: just short of the promenade's edge
+	var bottom := walk - d * (promenade_hw + 0.2)
+	var y_bot := _height(bottom) + float(rp.promenade.trail_lift_m) + 0.035
+	var level := y_bot + 8.0 * BENCH_RISER
+	var n_steps := 8
+	var center := bottom
+	for _iter in 3:
+		var len_try := float(n_steps) * tread
+		center = bottom - d * (len_try + 9.0)
+		level = y_bot + 3.0 * BENCH_RISER
+		for si in 12:
+			var ang := TAU * float(si) / 12.0
+			level = maxf(level, _height(center + d * cos(ang) * 10.0 + e * sin(ang) * 12.0) + 0.06)
+		level = maxf(level, _height(center) + 0.06)
+		level = minf(level, y_bot + 26.0 * BENCH_RISER)
+		n_steps = clampi(int(round((level - y_bot) / BENCH_RISER)), 3, 26)
+	var riser := (level - y_bot) / float(n_steps)
+	var length := float(n_steps) * tread
+	var top := bottom - d * length
+	center = top - d * 9.0
+	# --- plaza pad (concrete top, stone skirt to the bank)
+	var pad := MB.new()
+	var pad_walls := MB.new()
+	var rx := 8.5
+	var rz := 12.0
+	var seg_n := 40
+	for i in seg_n:
+		var a0 := TAU * float(i) / float(seg_n)
+		var a1 := TAU * float(i + 1) / float(seg_n)
+		var p0 := center + d * cos(a0) * rx + e * sin(a0) * rz
+		var p1 := center + d * cos(a1) * rx + e * sin(a1) * rz
+		pad.tri(_v(center, level), _v(p0, level), _v(p1, level), Vector3.UP, center / 3.0, p0 / 3.0, p1 / 3.0)
+		var g0 := minf(_height(p0 + (p0 - center).normalized() * 0.5), level) - 0.5
+		var g1 := minf(_height(p1 + (p1 - center).normalized() * 0.5), level) - 0.5
+		pad_walls.quad(_v(p0, g0), _v(p1, g1), _v(p1, level), _v(p0, level), _v(p0 - center, 0.0),
+			Vector2(float(i) * 1.6, g0 / 1.6), Vector2(float(i + 1) * 1.6, g1 / 1.6), Vector2(float(i + 1) * 1.6, level / 1.6), Vector2(float(i) * 1.6, level / 1.6))
+	# strip joining the ellipse to the flight's top edge across its whole width (no gap, no overlap with the treads)
+	var strip_a := top - d * 0.7
+	pad.quad(_v(strip_a - e * width * 0.5, level), _v(strip_a + e * width * 0.5, level), _v(top + e * width * 0.5, level), _v(top - e * width * 0.5, level), Vector3.UP,
+		Vector2(0, 0), Vector2(width / 3.0, 0), Vector2(width / 3.0, 0.23), Vector2(0, 0.23))
+	_emit(pad, "RiverPlace_terrace_floor", mats.concrete, true)
+	_emit(pad_walls, "RiverPlace_terrace_wall", mats.wallstone, true, true)
+	# --- the flight
+	var steps := MB.new()
+	var cheeks := MB.new()
+	var water := MB.new()
+	var wc: float = float(cfg.water_width_m) * 0.5
+	for k in n_steps:
+		var s0 := float(k) * tread
+		var s1 := s0 + tread
+		var yk := level - float(k + 1) * riser
+		var ytop := level - float(k) * riser
+		var a := top + d * s0
+		var b := top + d * s1
+		steps.quad(_v(a - e * width * 0.5, yk), _v(a + e * width * 0.5, yk), _v(b + e * width * 0.5, yk), _v(b - e * width * 0.5, yk), Vector3.UP,
+			Vector2(0, s0), Vector2(width / 3.0, s0), Vector2(width / 3.0, s1), Vector2(0, s1))
+		steps.quad(_v(a - e * width * 0.5, yk), _v(a + e * width * 0.5, yk), _v(a + e * width * 0.5, ytop), _v(a - e * width * 0.5, ytop), _v(d, 0.0),
+			Vector2(0, 0), Vector2(width / 3.0, 0), Vector2(width / 3.0, riser), Vector2(0, riser))
+		# water: the fall down riser k (lip at ytop) and the tread it lands on, offset 3 cm clear of the stone
+		var wa := a + d * 0.03
+		var wb := b + d * 0.03
+		var uv0 := float(k)
+		water.quad(_v(wa - e * wc, ytop + 0.03), _v(wa + e * wc, ytop + 0.03), _v(wa + e * wc, yk + 0.03), _v(wa - e * wc, yk + 0.03), _v(d, 0.0),
+			Vector2(0, uv0), Vector2(1, uv0), Vector2(1, uv0 + 0.35), Vector2(0, uv0 + 0.35))
+		water.quad(_v(wa - e * wc, yk + 0.03), _v(wa + e * wc, yk + 0.03), _v(wb + e * wc, yk + 0.03), _v(wb - e * wc, yk + 0.03), Vector3.UP,
+			Vector2(0, uv0 + 0.35), Vector2(1, uv0 + 0.35), Vector2(1, uv0 + 1.0), Vector2(0, uv0 + 1.0))
+		# low cheek walls either side, following the flight
+		for sgn: float in [-1.0, 1.0]:
+			var pa := a + e * width * 0.5 * sgn
+			var pb := b + e * width * 0.5 * sgn
+			var ga := minf(_height(pa + e * sgn * 0.6), yk) - 0.5
+			cheeks.quad(_v(pa, ga), _v(pb, ga), _v(pb, yk + 0.75), _v(pa, yk + 0.75), _v(e * sgn, 0.0),
+				Vector2(s0 / 1.6, ga / 1.6), Vector2(s1 / 1.6, ga / 1.6), Vector2(s1 / 1.6, (yk + 0.75) / 1.6), Vector2(s0 / 1.6, (yk + 0.75) / 1.6))
+			cheeks.quad(_v(pa, yk + 0.75), _v(pb, yk + 0.75), _v(pb - e * sgn * 0.35, yk + 0.75), _v(pa - e * sgn * 0.35, yk + 0.75), Vector3.UP)
+	_emit(steps, "RiverPlace_stepped_flight", mats.concrete, true)
+	_emit(cheeks, "RiverPlace_step_cheek_walls", mats.wallstone, true, true)
+	_emit(water, "RiverPlace_cascade_sheet", mats.cascade, false, false, false)
+	# --- fountain basin on the terrace + one small jet (cheap particles)
+	_riverplace_fountain(center - d * 1.5, level)
+	riverplace_report = {"terrace_center": center, "flight_top": top, "flight_bottom": bottom, "steps": n_steps,
+		"riser_m": riser, "tread_m": tread, "level_y": level, "bottom_y": y_bot}
+	print("RIVERPLACE_STEPS center=", center, " top=", top, " bottom=", bottom, " n=", n_steps, " riser=", snappedf(riser, 0.001), " level=", snappedf(level, 0.01))
+
+func _riverplace_fountain(c: Vector2, level: float) -> void:
+	var ring := MB.new()
+	var floor_mb := MB.new()
+	var r_out := 3.1
+	var r_in := 2.6
+	var n := 28
+	for i in n:
+		var a0 := TAU * float(i) / float(n)
+		var a1 := TAU * float(i + 1) / float(n)
+		var o0 := c + Vector2(cos(a0), sin(a0)) * r_out
+		var o1 := c + Vector2(cos(a1), sin(a1)) * r_out
+		var i0 := c + Vector2(cos(a0), sin(a0)) * r_in
+		var i1 := c + Vector2(cos(a1), sin(a1)) * r_in
+		ring.quad(_v(o0, level), _v(o1, level), _v(o1, level + 0.55), _v(o0, level + 0.55), _v(o0 - c, 0.0))
+		ring.quad(_v(i0, level + 0.55), _v(i1, level + 0.55), _v(o1, level + 0.55), _v(o0, level + 0.55), Vector3.UP)
+		ring.quad(_v(i0, level), _v(i1, level), _v(i1, level + 0.55), _v(i0, level + 0.55), _v(c - i0, 0.0))
+		floor_mb.tri(_v(c, level + 0.32), _v(i0, level + 0.32), _v(i1, level + 0.32), Vector3.UP)
+	_emit(ring, "RiverPlace_fountain_basin", mats.wallstone, true, true)
+	_emit(floor_mb, "RiverPlace_fountain_water", mats.water, false, false, false)
+	var jet := GPUParticles3D.new()
+	jet.name = "RiverPlace_fountain_jet"
+	jet.position = _v(c, level + 0.4)
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3.UP
+	pm.spread = 8.0
+	pm.initial_velocity_min = 3.2
+	pm.initial_velocity_max = 4.0
+	pm.gravity = Vector3(0, -9.8, 0)
+	jet.amount = 24
+	jet.lifetime = 1.0
+	jet.process_material = pm
+	var drop := SphereMesh.new()
+	drop.radius = 0.04
+	drop.height = 0.08
+	drop.radial_segments = 5
+	drop.rings = 2
+	drop.material = mats.white
+	jet.draw_pass_1 = drop
+	jet.visibility_range_end = 120.0
+	jet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(jet)
+
+# ---- Wyche Pavilion: open brick arcade, timber trusses, walkable floor, colliders on piers only ----------------------
+var pavilion_report := {}
+
+func _wyche_pavilion(cfg: Dictionary) -> void:
+	var c := Vector2(float(cfg.xz[0]), float(cfg.xz[1]))
+	var ax2 := Vector2(float(cfg.axis[0]), float(cfg.axis[1])).normalized()
+	var perp2 := Vector2(-ax2.y, ax2.x)
+	var ax := Vector3(ax2.x, 0, ax2.y)
+	var length: float = float(cfg.length_m)
+	var width: float = float(cfg.width_m)
+	var bays: int = int(cfg.bays)
+	var bay := length / float(bays)
+	# floor level = highest ground under the footprint, plinth below it, walkable ramps around it
+	var y0 := -INF
+	for i in 5:
+		for j in 3:
+			var q := c + ax2 * (-length * 0.5 + length * float(i) / 4.0) + perp2 * (-width * 0.5 + width * float(j) / 2.0)
+			y0 = maxf(y0, _height(q))
+	y0 += 0.08
+	var floor_mb := MB.new()
+	floor_mb.box(_v(c, y0 - 0.8), Vector3(length + 0.6, 1.6, width + 0.6), ax, 0.35)
+	_emit(floor_mb, "Wyche_Pavilion_floor", mats.concrete, true)
+	# ramps: fan of quads from the slab edge down to the ground, each sample as long as needed for <= 12% slope
+	var ramps := MB.new()
+	var ring := []
+	var hl := length * 0.5 + 0.3
+	var hwid := width * 0.5 + 0.3
+	for i in 24:
+		var t := float(i) / 24.0 * 4.0
+		var edge := Vector2.ZERO
+		var outn := Vector2.ZERO
+		if t < 1.0:
+			edge = Vector2(lerpf(-hl, hl, t), hwid); outn = Vector2(0, 1)
+		elif t < 2.0:
+			edge = Vector2(hl, lerpf(hwid, -hwid, t - 1.0)); outn = Vector2(1, 0)
+		elif t < 3.0:
+			edge = Vector2(lerpf(hl, -hl, t - 2.0), -hwid); outn = Vector2(0, -1)
+		else:
+			edge = Vector2(-hl, lerpf(-hwid, hwid, t - 3.0)); outn = Vector2(-1, 0)
+		ring.append([c + ax2 * edge.x + perp2 * edge.y, ax2 * outn.x + perp2 * outn.y])
+	var outers := []
+	for r in ring:
+		var q0: Vector2 = r[0]
+		var nn: Vector2 = r[1]
+		var gout := _height(q0 + nn * 2.0)
+		var diff := y0 - gout
+		var w := clampf(absf(diff) / 0.12, 1.5, 9.0)
+		var outer: Vector2 = q0 + nn * w
+		outers.append([outer, _height(outer) + 0.02])
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		var a0: Vector2 = ring[i][0]
+		var a1: Vector2 = ring[j][0]
+		var b0: Vector2 = outers[i][0]
+		var b1: Vector2 = outers[j][0]
+		ramps.quad(_v(a0, y0), _v(a1, y0), _v(b1, outers[j][1]), _v(b0, outers[i][1]), Vector3.UP,
+			a0 / 3.0, a1 / 3.0, b1 / 3.0, b0 / 3.0)
+	_emit(ramps, "Wyche_Pavilion_ramps", mats.walk, true)
+	# brick piers + arches on both long sides, open ends
+	var brick := MB.new()
+	var wood := MB.new()
+	var roofm := MB.new()
+	var pier_h := 4.4
+	var spring := 2.85
+	var pier_w := 0.95
+	for row: float in [-1.0, 1.0]:
+		var z := row * (width * 0.5 - 0.5)
+		for i in bays + 1:
+			var x := -length * 0.5 + float(i) * bay
+			var pos := c + ax2 * x + perp2 * z
+			brick.box(_v(pos, y0 + pier_h * 0.5), Vector3(pier_w, pier_h, pier_w), ax, 1.0)
+		# arch spandrels between piers
+		for i in bays:
+			var xc := -length * 0.5 + (float(i) + 0.5) * bay
+			var r := (bay - pier_w) * 0.5
+			var segs := 10
+			for s in segs:
+				var t0 := PI * float(s) / float(segs)
+				var t1 := PI * float(s + 1) / float(segs)
+				var x0 := xc - r * cos(t0)
+				var x1 := xc - r * cos(t1)
+				var ya := y0 + spring + sin(t0) * r * 0.85
+				var yb := y0 + spring + sin(t1) * r * 0.85
+				for zz: float in [-0.3, 0.3]:
+					var p0 := c + ax2 * x0 + perp2 * (z + zz)
+					var p1 := c + ax2 * x1 + perp2 * (z + zz)
+					var outn := Vector3(perp2.x, 0, perp2.y) * (1.0 if zz > 0 else -1.0)
+					brick.quad(_v(p0, ya), _v(p1, yb), _v(p1, y0 + pier_h), _v(p0, y0 + pier_h), outn)
+				# soffit
+				var q0 := c + ax2 * x0 + perp2 * z
+				var q1 := c + ax2 * x1 + perp2 * z
+				brick.quad(_v(q0 + perp2 * -0.3, ya), _v(q1 + perp2 * -0.3, yb), _v(q1 + perp2 * 0.3, yb), _v(q0 + perp2 * 0.3, ya), Vector3.DOWN)
+		# cap course above the arches (below spring the bays stay open: piers only)
+		brick.box(_v(c + perp2 * z, y0 + pier_h + 0.12), Vector3(length + pier_w, 0.24, 1.0), ax, 1.0)
+	# timber: king-post trusses over every pier pair, tie beams, purlins; pitched roof planes on top
+	var ridge := y0 + pier_h + 2.1
+	var eave := y0 + pier_h + 0.24
+	var half := width * 0.5 + 0.55
+	for i in bays + 1:
+		var x := -length * 0.5 + float(i) * bay
+		var m := c + ax2 * x
+		var pl := _v(m - perp2 * half, eave)
+		var pr := _v(m + perp2 * half, eave)
+		var pt := _v(m, ridge)
+		wood.beam(pl, pr, 0.22, 0.3)                      # tie beam
+		wood.beam(pl + Vector3(0, 0.1, 0), pt, 0.2, 0.26) # rafters
+		wood.beam(pr + Vector3(0, 0.1, 0), pt, 0.2, 0.26)
+		wood.beam(_v(m, eave), pt, 0.2, 0.2)              # king post
+		wood.beam(_v(m - perp2 * half * 0.5, eave), _v(m, ridge - 0.9), 0.14, 0.14)  # struts
+		wood.beam(_v(m + perp2 * half * 0.5, eave), _v(m, ridge - 0.9), 0.14, 0.14)
+	for f: float in [-0.75, -0.4, 0.0, 0.4, 0.75]:  # purlins + ridge
+		var yy := lerpf(eave + 0.15, ridge, 1.0 - absf(f))
+		wood.beam(_v(c + ax2 * (-length * 0.5 - 0.6) + perp2 * half * f, yy), _v(c + ax2 * (length * 0.5 + 0.6) + perp2 * half * f, yy), 0.16, 0.18)
+	var e0 := c - ax2 * (length * 0.5 + 0.6)
+	var e1 := c + ax2 * (length * 0.5 + 0.6)
+	for side: float in [-1.0, 1.0]:
+		var eaveL0 := _v(e0 + perp2 * half * side, eave + 0.22)
+		var eaveL1 := _v(e1 + perp2 * half * side, eave + 0.22)
+		var rid0 := _v(e0, ridge + 0.2)
+		var rid1 := _v(e1, ridge + 0.2)
+		roofm.quad(eaveL0, eaveL1, rid1, rid0, _v(perp2 * side, 1.0))
+		roofm.quad(eaveL0, eaveL1, rid1, rid0, _v(-perp2 * side, -1.0))
+	_emit(brick, "Wyche_Pavilion_brick_arcade", mats.brick, true)
+	_emit(wood, "Wyche_Pavilion_timber_trusses", mats.timber, false)
+	_emit(roofm, "Wyche_Pavilion_roof", mats.roof, false)
+	pavilion_report = {"floor_y": y0, "center": c, "axis": ax2, "length": length, "width": width}
+	print("WYCHE_PAVILION floor_y=", snappedf(y0, 0.01), " at ", c)
+
+# ---- River St bridge substructure (beams, piers, abutments) under the City's deck -------------------------------------
+var river_st_report := {}
+
+func _crosses_trail(trail_dense: Array, q: Vector2, dir: Vector2, perp: Vector2, hwd: float, slack: float) -> bool:
+	for tp: Vector2 in trail_dense:
+		var rel := tp - q
+		if absf(rel.dot(dir)) < slack and absf(rel.dot(perp)) < hwd:
+			return true
+	return false
+
+func _river_st_bridge(cfg: Dictionary) -> void:
+	var pts: Array = cfg.pts
+	if pts.size() < 2:
+		return
+	var A := Vector2(float(pts[0][0]), float(pts[0][1]))
+	var B := Vector2(float(pts[pts.size() - 1][0]), float(pts[pts.size() - 1][1]))
+	var L := A.distance_to(B)
+	var dir := (B - A) / L
+	var perp := Vector2(-dir.y, dir.x)
+	var hwd: float = float(cfg.half_width_m)
+	# The City draws this OSM bridge way as a deck 4.5 m above the terrain at mid-span (ramping over 25 m from each
+	# end): surface_y + Y.roads + 4.5 * clamp(min(u, L - u) / 25). Follow exactly that profile so the substructure
+	# sits under the City's deck whatever the build order.
+	var ramp_m: float = float(cfg.get("ramp_m", 25.0))
+	var samples := int(ceil(L / 3.0))
+	var deck_top := PackedFloat32Array()
+	var ok := true
+	for i in samples + 1:
+		var q := A.lerp(B, float(i) / float(samples))
+		var u := L * float(i) / float(samples)
+		var dt := NAN
+		if terrain.has_method("bridge_deck_top"):
+			dt = terrain.bridge_deck_top(q)  # the authored deck the city path code baked (ribbon top)
+		if is_nan(dt):
+			dt = _height(q) + 0.025 + 4.5 * clampf(minf(u, L - u) / ramp_m, 0.0, 1.0)
+			ok = false
+		deck_top.append(dt)
+	# trail clearance points (SRT lines through the span) so piers never stand in the trail
+	var trail_pts := []
+	var trail_dense := []  # the same lines at ~1 m: girders thin to a shallow web and cross beams stop over the trail
+	for line in cfg.get("trail_lines", []):
+		for q in line:
+			trail_pts.append(Vector2(float(q[0]), float(q[1])))
+		for li in line.size() - 1:
+			var la := Vector2(float(line[li][0]), float(line[li][1]))
+			var lb := Vector2(float(line[li + 1][0]), float(line[li + 1][1]))
+			var kk := maxi(1, int(la.distance_to(lb)))
+			for m in kk:
+				trail_dense.append(la.lerp(lb, float(m) / float(kk)))
+	var mb := MB.new()
+	var cols := MB.new()
+	var girder_depth := 0.8
+	var girder_thin := 0.12  # depth over the trail: headroom toward 3 m (the deck slab alone is 0.37 m)
+	var deck_thick := 0.37
+	var bottom := PackedFloat32Array()
+	for y in deck_top:
+		bottom.append(y - deck_thick - girder_depth)
+	for lat: float in [-12.0, -6.0, 0.0, 6.0, 12.0]:
+		if absf(lat) > hwd - 1.0:
+			continue
+		for i in samples:
+			var q0 := A.lerp(B, float(i) / float(samples)) + perp * lat
+			var q1 := A.lerp(B, float(i + 1) / float(samples)) + perp * lat
+			var mq := (q0 + q1) * 0.5
+			var gd := girder_depth
+			for tp in trail_dense:
+				if tp.distance_to(mq) < 4.0:
+					gd = girder_thin
+					break
+			mb.beam(_v(q0, deck_top[i] - deck_thick - gd * 0.5), _v(q1, deck_top[i + 1] - deck_thick - gd * 0.5), 0.55, gd)
+	# diaphragms across the girders every ~9 m
+	for i in range(0, samples + 1, 3):
+		var q := A.lerp(B, float(i) / float(samples))
+		if _crosses_trail(trail_dense, q, dir, perp, hwd, 2.5):
+			continue
+		mb.beam(_v(q - perp * (hwd - 1.5), deck_top[i] - deck_thick - girder_depth * 0.35), _v(q + perp * (hwd - 1.5), deck_top[i] - deck_thick - girder_depth * 0.35), 0.3, 0.4)
+	# bents at 1/3 and 2/3, abutments at both ends
+	for frac: float in [0.33, 0.67]:
+		var i := int(round(frac * samples))
+		var q := A.lerp(B, float(i) / float(samples))
+		for lat: float in [-10.0, 10.0]:
+			var pos: Vector2 = q + perp * lat
+			var blocked := false
+			for tp in trail_pts:
+				if tp.distance_to(pos) < 3.4:
+					blocked = true
+					break
+			var ground := _height(pos)
+			if blocked or bottom[i] - ground < 0.6:
+				continue
+			cols.box(_v(pos, (bottom[i] + ground - 0.5) * 0.5), Vector3(1.0, bottom[i] - ground + 0.5, 1.0), Vector3(dir.x, 0, dir.y), 1.0)
+		if _crosses_trail(trail_dense, q, dir, perp, hwd, 3.0):
+			continue  # the bent's cap beam would hang across the trail: it steps aside (the girders carry the deck)
+		var cap_a := _v(q - perp * 11.5, bottom[i] - 0.15)
+		var cap_b := _v(q + perp * 11.5, bottom[i] - 0.15)
+		mb.beam(cap_a, cap_b, 1.2, 0.5)
+	for end in [0, 1]:
+		var i := 0 if end == 0 else samples
+		var q := A if end == 0 else B
+		var ground := minf(_height(q - perp * (hwd - 1.0)), _height(q + perp * (hwd - 1.0)))
+		var h := bottom[i] + girder_depth - ground + 0.6
+		if h > 0.5:
+			cols.box(_v(q - dir * (0.9 if end == 0 else -0.9), ground - 0.6 + h * 0.5), Vector3(1.4, h, hwd * 2.0 - 1.0), Vector3(dir.x, 0, dir.y), 0.5)
+	_emit(mb, "River_St_bridge_girders", mats.stone, false)
+	_emit(cols, "River_St_bridge_piers_abutments", mats.wallstone, true, true)
+	# clearance under the deck along every trail point beneath it
+	var min_head := INF
+	var at := Vector2.ZERO
+	for tp in trail_pts:
+		var rel: Vector2 = tp - A
+		var u := rel.dot(dir)
+		var lat := rel.dot(perp)
+		if u < 0.0 or u > L or absf(lat) > hwd:
+			continue
+		var idx := clampi(int(round(u / L * float(samples))), 0, samples)
+		var head := deck_top[idx] - deck_thick - girder_thin - (_height(tp) + 0.2)
+		if head < min_head:
+			min_head = head
+			at = tp
+	river_st_report = {"city_deck_found": ok, "min_headroom_m": min_head, "at": at, "span_m": L}
+	print("RIVER_ST_BRIDGE city_deck=", ok, " span=", snappedf(L, 0.1), " min_headroom=", snappedf(min_head, 0.01), " at=", at)
+
+# ---- S Main St over the SRT at RiverPlace (Bennett: the trail goes under the bridge, not across at grade) -------------
+# terrain.gd cuts a slot through the street's dam along the trail; here: a solid deck slab at street level over it (cars, the
+# rider on S Main drive over it), abutment walls either side, the trail ribbon passing below (surface_y(p, true)).
+var s_main_underpass_report := {}
+const UNDER_HALF_LEN := 13.0   # m along the trail either side of the crossing (kerb to kerb + walks)
+const UNDER_SLAB_HALF := 8.0   # m across the trail (the slot is 7 m; the slab reaches into the solid dam on both sides)
+const UNDER_WALL_HALF := 3.6   # m: abutment walls' distance from the trail centre line
+const UNDER_SLAB_THICK := 0.8
+
+# The point `lat` m to the left of a polyline at arc length s (clamped to its ends).
+func _ul(line: PackedVector2Array, cum: PackedFloat32Array, sa: float, lat: float) -> Vector2:
+	sa = clampf(sa, 0.0, cum[-1] - 0.001)
+	var i := 0
+	while i < line.size() - 2 and cum[i + 1] < sa:
+		i += 1
+	var d := (line[i + 1] - line[i]).normalized()
+	return line[i] + d * (sa - cum[i]) + d.orthogonal() * lat
+
+func _s_main_underpass() -> void:
+	if not terrain.has_method("bridge_deck_top"):
+		return  # check stubs: only the real world builder knows the street level and the under-deck trail bed
+	var doc = JSON.parse_string(FileAccess.get_file_as_string("res://data/path_grade.json"))
+	var u: Dictionary = doc.get("underpasses", {}).get("main_st_srt", {}) if doc is Dictionary else {}
+	if u.is_empty():
+		return
+	var c := Vector2(float(u.crossing[0]), float(u.crossing[1]))
+	var poly: Array = u.trail_polyline
+	var k := 0
+	var best := INF
+	for i in poly.size() - 1:
+		var m := (Vector2(float(poly[i][0]), float(poly[i][1])) + Vector2(float(poly[i + 1][0]), float(poly[i + 1][1]))) * 0.5
+		if m.distance_to(c) < best:
+			best = m.distance_to(c)
+			k = i
+	var line := PackedVector2Array()
+	var cum := PackedFloat32Array()
+	for q in poly:
+		line.append(Vector2(float(q[0]), float(q[1])))
+		cum.append(0.0 if cum.is_empty() else cum[-1] + line[-1].distance_to(line[-2]))
+	var t := (line[k + 1] - line[k]).normalized()
+	var sc: float = cum[k] + (c - line[k]).dot(t)  # arc length of the crossing along the polyline
+	var step := 1.0
+	var ns := int(ceil(UNDER_HALF_LEN * 2.0 / step))
+	var slab := MB.new()
+	var walls := MB.new()
+	var lat_n := 4
+	var min_head := INF
+	for i in ns:
+		var s0 := -UNDER_HALF_LEN + float(i) * step
+		var s1 := s0 + step
+		var n := _ul(line, cum, sc + (s0 + s1) * 0.5, 1.0) - _ul(line, cum, sc + (s0 + s1) * 0.5, 0.0)
+		for j in lat_n:
+			var l0 := -UNDER_SLAB_HALF + UNDER_SLAB_HALF * 2.0 * float(j) / float(lat_n)
+			var l1 := -UNDER_SLAB_HALF + UNDER_SLAB_HALF * 2.0 * float(j + 1) / float(lat_n)
+			var p00 := _ul(line, cum, sc + s0, l0)
+			var p10 := _ul(line, cum, sc + s1, l0)
+			var p11 := _ul(line, cum, sc + s1, l1)
+			var p01 := _ul(line, cum, sc + s0, l1)
+			var y00: float = terrain.surface_y(p00)
+			var y10: float = terrain.surface_y(p10)
+			var y11: float = terrain.surface_y(p11)
+			var y01: float = terrain.surface_y(p01)
+			slab.quad(_v(p00, y00), _v(p10, y10), _v(p11, y11), _v(p01, y01), Vector3.UP)
+			slab.quad(_v(p00, y00 - UNDER_SLAB_THICK), _v(p10, y10 - UNDER_SLAB_THICK), _v(p11, y11 - UNDER_SLAB_THICK), _v(p01, y01 - UNDER_SLAB_THICK), Vector3.DOWN)
+		# slab faces at the ends of the run (the street continues over solid dam beyond, so these are only seen edge-on)
+		# abutment walls either side of the slot, from below the trail bed to the slab's underside
+		for side: float in [-1.0, 1.0]:
+			var q0 := _ul(line, cum, sc + s0, UNDER_WALL_HALF * side)
+			var q1 := _ul(line, cum, sc + s1, UNDER_WALL_HALF * side)
+			var top0: float = terrain.surface_y(q0) - UNDER_SLAB_THICK
+			var top1: float = terrain.surface_y(q1) - UNDER_SLAB_THICK
+			var bot0: float = terrain.surface_y(q0, true) - 0.5
+			var bot1: float = terrain.surface_y(q1, true) - 0.5
+			var inward := _v(-n * side, 0.0)
+			walls.quad(_v(q0, bot0), _v(q1, bot1), _v(q1, top1), _v(q0, top0), inward,
+				Vector2(s0 / 1.6, bot0 / 1.6), Vector2(s1 / 1.6, bot1 / 1.6), Vector2(s1 / 1.6, top1 / 1.6), Vector2(s0 / 1.6, top0 / 1.6))
+			walls.quad(_v(q0, top0), _v(q1, top1), _v(q1 - n * side * 0.6, top1), _v(q0 - n * side * 0.6, top0), Vector3.DOWN)
+		var mid := _ul(line, cum, sc + (s0 + s1) * 0.5, 0.0)
+		var head: float = terrain.surface_y(mid) - UNDER_SLAB_THICK - (terrain.surface_y(mid, true) + 0.2)
+		min_head = minf(min_head, head)
+	for side: float in [-1.0, 1.0]:  # slab end faces
+		for end_s: float in [-UNDER_HALF_LEN, UNDER_HALF_LEN]:
+			var a := _ul(line, cum, sc + end_s, -UNDER_SLAB_HALF)
+			var b := _ul(line, cum, sc + end_s, UNDER_SLAB_HALF)
+			slab.quad(_v(a, terrain.surface_y(a) - UNDER_SLAB_THICK), _v(b, terrain.surface_y(b) - UNDER_SLAB_THICK), _v(b, terrain.surface_y(b)), _v(a, terrain.surface_y(a)), _v(t * signf(end_s), 0.0))
+		break
+	_emit(slab, "S_Main_underpass_deck", mats.concrete, true, true)
+	_emit(walls, "S_Main_underpass_abutments", mats.wallstone, true, true)
+	s_main_underpass_report = {"crossing": c, "axis": t, "min_headroom_m": min_head}
+	print("S_MAIN_UNDERPASS at ", c, " min_headroom=", snappedf(min_head, 0.01))
+
+# ---- Grand Bohemian: solid stone podium instead of stilts ---------------------------------------------------------------
+func _bohemian_podium(footprint: Array, floor_y: float) -> void:
+	if footprint.size() < 3:
+		return
+	var poly := PackedVector2Array()
+	for q in footprint:
+		var v := Vector2(float(q[0]), float(q[1]))
+		if poly.is_empty() or v.distance_to(poly[poly.size() - 1]) > 0.05:
+			poly.append(v)
+	if poly.size() > 3 and poly[0].distance_to(poly[poly.size() - 1]) < 0.05:
+		poly.remove_at(poly.size() - 1)
+	var area := 0.0
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		area += a.x * b.y - b.x * a.y
+	var ccw := area > 0.0  # in x/z with z "down" this is clockwise on screen; only used to orient the outward normal
+	var top := MB.new()
+	var idx := Geometry2D.triangulate_polygon(poly)
+	for t in range(0, idx.size() - 2, 3):
+		var a := poly[idx[t]]
+		var b := poly[idx[t + 1]]
+		var c := poly[idx[t + 2]]
+		top.tri(_v(a, floor_y), _v(b, floor_y), _v(c, floor_y), Vector3.UP, a / 3.0, b / 3.0, c / 3.0)
+	var walls := MB.new()
+	var glass := MB.new()
+	var arc := 0.0
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var edge_len := a.distance_to(b)
+		if edge_len < 0.05:
+			continue
+		var dirv := (b - a) / edge_len
+		var out := Vector2(dirv.y, -dirv.x) if ccw else Vector2(-dirv.y, dirv.x)
+		var pieces := maxi(1, int(ceil(edge_len / 2.0)))
+		for s in pieces:
+			var t0 := float(s) / float(pieces)
+			var t1 := float(s + 1) / float(pieces)
+			var p0 := a.lerp(b, t0)
+			var p1 := a.lerp(b, t1)
+			var g0 := minf(_height(p0), _height(p0 + out * 1.5)) - 0.7
+			var g1 := minf(_height(p1), _height(p1 + out * 1.5)) - 0.7
+			var wall_h := floor_y - minf(g0, g1)
+			var u0 := arc + edge_len * t0
+			var u1 := arc + edge_len * t1
+			if wall_h > 3.6:
+				# stepped: upper wall to mid height, a 1.3 m ledge, then a lower battered skin down to the bank
+				var mid0 := (floor_y + g0) * 0.5
+				var mid1 := (floor_y + g1) * 0.5
+				var q0 := p0 + out * 1.3
+				var q1 := p1 + out * 1.3
+				walls.quad(_v(p0, mid0), _v(p1, mid1), _v(p1, floor_y), _v(p0, floor_y), _v(out, 0.0),
+					Vector2(u0 / 1.6, mid0 / 1.6), Vector2(u1 / 1.6, mid1 / 1.6), Vector2(u1 / 1.6, floor_y / 1.6), Vector2(u0 / 1.6, floor_y / 1.6))
+				walls.quad(_v(p0, mid0), _v(p1, mid1), _v(q1, mid1), _v(q0, mid0), Vector3.UP)
+				walls.quad(_v(q0, g0), _v(q1, g1), _v(q1, mid1), _v(q0, mid0), _v(out, 0.0),
+					Vector2(u0 / 1.6, g0 / 1.6), Vector2(u1 / 1.6, g1 / 1.6), Vector2(u1 / 1.6, mid1 / 1.6), Vector2(u0 / 1.6, mid0 / 1.6))
+				if s % 3 == 1:  # small lower-level windows / doors on the lower skin
+					var pm := (q0 + q1) * 0.5
+					var wy := mid0 + (mid0 - g0) * 0.0 - 0.9
+					var half_w := 0.55
+					var wa := pm - dirv * half_w + out * 0.03
+					var wb := pm + dirv * half_w + out * 0.03
+					glass.quad(_v(wa, wy - 0.8), _v(wb, wy - 0.8), _v(wb, wy + 0.8), _v(wa, wy + 0.8), _v(out, 0.0))
+			else:
+				walls.quad(_v(p0, g0), _v(p1, g1), _v(p1, floor_y), _v(p0, floor_y), _v(out, 0.0),
+					Vector2(u0 / 1.6, g0 / 1.6), Vector2(u1 / 1.6, g1 / 1.6), Vector2(u1 / 1.6, floor_y / 1.6), Vector2(u0 / 1.6, floor_y / 1.6))
+				if wall_h > 2.4 and s % 3 == 1:
+					var pm2 := (p0 + p1) * 0.5
+					var wa2 := pm2 - dirv * 0.55 + out * 0.03
+					var wb2 := pm2 + dirv * 0.55 + out * 0.03
+					var wy2 := floor_y - 1.3
+					glass.quad(_v(wa2, wy2 - 0.7), _v(wb2, wy2 - 0.7), _v(wb2, wy2 + 0.7), _v(wa2, wy2 + 0.7), _v(out, 0.0))
+		arc += edge_len
+	_emit(top, "Grand_Bohemian_podium_floor", mats.stone, true)
+	_emit(walls, "Grand_Bohemian_podium_walls", mats.wallstone, true, true)
+	_emit(glass, "Grand_Bohemian_podium_windows", mats.glass, false, false, false)

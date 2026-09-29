@@ -909,7 +909,17 @@ func hubs() -> Array:
 		["Swamp Rabbit Cafe", door() + Vector3.UP],
 		["Travelers Rest", lmx.travelers_rest_main_st * Vector3(0, 1, -12)],
 		["Furman", furman],
-		["Paris Mountain State Park", lmx.paris_mountain_state_park * Vector3(0, 1, -10)]]
+		["Paris Mountain State Park", _paris_hub()]]
+
+# landmarks.json still carries the retired corridor-compressed z for its northern entries, so the park hub is
+# projected from its real lat/lon into the 1:1 world frame (the frame world.json / focus.json use).
+func _paris_hub() -> Vector3:
+	var m_lat := 6371000.0 * PI / 180.0
+	var lat := 34.92812
+	var lon := -82.36886
+	var lat0 := 34.84545
+	var lon0 := -82.40113
+	return Vector3((lon - lon0) * m_lat * cos(deg_to_rad(lat0)), 1.0, -(lat - lat0) * m_lat)
 
 func _travel_open_xz(requested: Vector2) -> Vector2:
 	var world := get_node_or_null("World")
@@ -1064,6 +1074,12 @@ func ring_bell_action():
 	var cr := get_node_or_null("/root/Crowd")
 	if cr and cr.has_method("bell_heard") and cr.get("player") != null:
 		cr.bell_heard()
+
+const HOTKEYS = preload("res://ui/hotkeys.gd")
+
+# Typing in any text field (map address search...) must not fire gameplay hotkeys: see ui/hotkeys.gd.
+func _input(e):
+	HOTKEYS.swallow_key(get_viewport(), e)
 
 func _unhandled_input(e):
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F2 and OS.is_debug_build() and content:
@@ -1355,6 +1371,8 @@ func _process_body(_dt: float):
 		map.visible = not map.visible
 	if p and photo:
 		pass  # photo mode owns F (and M) while it is up
+	elif p and Input.is_action_just_pressed("hammock") and content and content.hammock_key(p):
+		pass  # H: hammock on demand (content.gd)
 	elif p and Input.is_action_just_pressed("use") and _plane_use(p):
 		pass
 	elif p and Input.is_action_just_pressed("use") and not get_node("World").near_kiosk(p.global_position).is_empty():

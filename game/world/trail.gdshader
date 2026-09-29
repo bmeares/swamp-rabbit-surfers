@@ -9,6 +9,8 @@
 // mode 2, the shoulder: a narrow band of crushed stone between the asphalt and the grass (seasonal tint).
 shader_type spatial;
 render_mode cull_back;
+#include "res://world/surface_atlas.gdshaderinc"
+const int CELL_TRAIL_ASPHALT = 6;  // photo grain (surface_atlas.png; world-space tiling like road.gdshader)
 
 uniform int mode = 0;
 uniform vec3 asphalt : source_color = vec3(0.3, 0.31, 0.325);
@@ -49,6 +51,8 @@ void vertex() {
 }
 
 void fragment() {
+	vec2 wdx = dFdx(world.xz);  // gradients for the photo grain, taken outside every branch
+	vec2 wdy = dFdy(world.xz);
 	float wet = clamp(weather_wetness, 0.0, 1.0);
 	float snow = clamp(weather_snow, 0.0, 1.0);
 	float w = max(UV2.y, 0.5);
@@ -90,6 +94,7 @@ void fragment() {
 		c = mix(edge_dark, asphalt, edge);
 		c = mix(c, worn, 0.55 * (1.0 - smoothstep(0.15, hw * 0.7, abs(ax - hw * 0.45))) * edge);
 		c *= 0.95 + 0.1 * patches;  // broad soft resurfacing patches, no grain
+		c *= mix(1.0, clamp(atlas_detail(CELL_TRAIL_ASPHALT, world.xz / 3.4, wdx / 3.4, wdy / 3.4), 0.55, 1.6), 0.8);
 		float marks = step(0.5, UV2.x);
 		float dash = band(mod(UV.x, period_m), 0.0, dash_m);
 		float centre = band(across, -line_w * 0.5, line_w * 0.5) * dash * marks;

@@ -1,0 +1,40 @@
+{
+  "source_glb": "game/assets/v2/foliage/ps2/river_birch_young.glb",
+  "tree_height_m": 10.0,
+  "frame_width_m": 6.931463446106953,
+  "frame_height_m": 13.862926892213906,
+  "center_height_m": 5.0,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "unlit base-colour capture of the ps2 mesh, transparent background; runtime lighting applies",
+  "generator": "assets-src/render_tree_ps2_impostors.py",
+  "quad_center_local": [
+    0,
+    5.0,
+    0
+  ]
+}

@@ -4,7 +4,7 @@
 #  mallards: floating on the Reedy (drifting downstream) and Furman lake;
 #  great blue herons: one per 400 m of river in the shallows, take off when the player comes within 8 m;
 #  grey squirrels: in parks, run up the nearest tree when approached;
-#  dog walkers: 10% of walking NPCs (by id) get a dog on a leash that trots to keep up and sits with them;
+#  dog walkers: 25% of walking NPCs (by id; build 3, was 10%) get a dog on a leash that trots to keep up and sits with them;
 #  butterflies: over wildflowers in spring and summer by day;
 #  swamp rabbits: a small procedural rabbit (no Codex glb yet) on the grass above the Reedy's banks at dawn, dusk and
 #    night, nibbling, hopping off when the player comes within 6 m;
@@ -714,15 +714,15 @@ func _fox_tick(e: Dictionary, here: Vector3, dt: float):
 			e.state = "gone"
 			e.node.visible = false
 
-# Dog walkers: NPC ids with hash % 10 == 0 while they are out walking (not seated).
+# Dog walkers: NPC ids with hash % 4 == 0 (build 3: was % 10) while they are out walking (not seated).
 func _dogs(dt: float):
 	if main.content == null:
 		return
 	for id in main.content.npcs:
 		var npc: Node3D = main.content.npcs[id]
-		var has: bool = absi(hash(id)) % 10 == 0 and not npc.get_meta("sit", false)
+		var has: bool = absi(hash(id)) % 4 == 0 and not npc.get_meta("sit", false)
 		if has and not dogs.has(id):
-			var kind: String = DOG_KINDS[(absi(hash(id)) / 10) % DOG_KINDS.size()]
+			var kind: String = DOG_KINDS[(absi(hash(id)) / 4) % DOG_KINDS.size()]
 			var e := _spawn(kind if ResourceLoader.exists(W % kind) else "dog", {})
 			e.node.visible = true
 			e.node.global_position = npc.global_position + npc.global_basis * Vector3(0.9, 0, 0.6)

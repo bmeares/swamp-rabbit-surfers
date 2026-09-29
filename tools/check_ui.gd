@@ -9,6 +9,8 @@ extends SceneTree
 
 var bad := 0
 
+var TOUCH_WANTED := func(): return OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
+
 func ok(name: String, pass_: bool, info: String):
 	print("%-9s %s  %s" % [name, "ok  " if pass_ else "FAIL", info])
 	bad += int(not pass_)
@@ -279,6 +281,27 @@ func _initialize():
 	main.set_free_play(false)
 	var minimap: Control = main.get_node("HUD").minimap
 	ok("minimap", minimap != null and not minimap.grid.is_empty() and minimap.enabled, "local roads indexed into circular minimap")
+	ok("minimap_default", minimap.enabled == (not TOUCH_WANTED.call()), "desktop default on, phones / --touch off (enabled=%s)" % minimap.enabled)
+	# typing gate: with a text field focused, hotkey letters (M map, C taxi, H hammock...) never become gameplay actions
+	var hk = load("res://ui/hotkeys.gd")
+	var field := LineEdit.new()
+	main.add_child(field)
+	field.grab_focus()
+	await process_frame
+	var typed_ok: bool = hk.typing(main.get_viewport())
+	var swallowed := true
+	for pair in [["call_taxi", KEY_C], ["map", KEY_M], ["hammock", KEY_H], ["use", KEY_F], ["cycle_mode", KEY_TAB]]:
+		Input.action_press(pair[0])
+		var ev := InputEventKey.new()
+		ev.physical_keycode = pair[1]
+		ev.keycode = pair[1]
+		ev.pressed = true
+		swallowed = swallowed and hk.swallow_key(main.get_viewport(), ev) and not Input.is_action_pressed(pair[0])
+	field.release_focus()
+	await process_frame
+	var free_ok: bool = not hk.typing(main.get_viewport())
+	field.queue_free()
+	ok("typing_gate", typed_ok and swallowed and free_ok and InputMap.has_action("hammock") and InputMap.has_action("jet_down"), "typing=%s swallowed=%s free after blur=%s" % [typed_ok, swallowed, free_ok])
 	if elinks.size() == 2: elinks[0].pressed.emit()
 	var jpage: Control = ex.page if elinks.size() == 2 else null
 	await process_frame
@@ -295,7 +318,7 @@ func _initialize():
 		and elinks[0].get_parent() != pu.find_child("Resume", true, false).get_parent() and elinks[0].get_theme_stylebox("focus").border_width_left == 3
 		and elinks[0].get_theme_font("font").base_font.resource_path == main.menus.SOURCE_SANS and jok and pok
 		and keys.get(KEY_P, []) == ["photo"] and keys.get(KEY_ENTER, []) == ["photo_save"] and keys.get(KEY_V, []) == ["photo_grade"] and keys.get(KEY_N, []) == ["photo_frame"]
-		and keys.get(KEY_H, []) == ["photo_grid"] and keys.get(KEY_X, []) == ["photo_zoom_in"] and keys.get(KEY_Z, []) == ["photo_zoom_out"],
+		and keys.get(KEY_H, []) == ["hammock", "photo_grid"] and keys.get(KEY_X, []) == ["photo_zoom_in"] and keys.get(KEY_Z, []) == ["photo_zoom_out"],
 		"buttons %s under Resume (link row gone=%s); Journal page in Fraunces=%s; Postcards page=%s; P %s, Enter %s, V %s, N %s, H %s, X %s, Z %s" % [elinks.map(func(b): return b.text), erow == null, jok, pok,
 		keys.get(KEY_P, []), keys.get(KEY_ENTER, []), keys.get(KEY_V, []), keys.get(KEY_N, []), keys.get(KEY_H, []), keys.get(KEY_X, []), keys.get(KEY_Z, [])])
 	# the pause menu's Wardrobe: a new outfit shows on the rider at once (the afro back from under the helmet), saved
