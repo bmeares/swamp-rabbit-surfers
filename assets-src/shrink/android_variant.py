@@ -7,7 +7,7 @@ from this staged copy with lower caps (a phone already drew landmarks / props fr
   normal 256 | props / vehicles albedo 512, normal 256 | roads albedo 512, normal / orm 256 | foliage kit albedo 512, normal /
   orm 128 | tree impostor atlases that are drawn 512 | business signs 1024 (emissive 512) | stars 1024, moon maps 512
   canopy step 10, loading art lossy, house-kit mesh flags + compaction
-  music: fragments 1-3 only, re-encoded mono (32 kHz, ABR 24 kbps)
+  music: fragments 1-3 only, re-encoded mono (32 kHz, Vorbis quality 0)
 
 Usage: python3 assets-src/shrink/android_variant.py [--stage DIR] [--src PROJECT] [--no-copy]
 Then (exclusive lock): godot --headless --path DIR --import ; godot --headless --path DIR --export-release Android out.apk
@@ -107,13 +107,17 @@ def main():
     procs = []
     for f in keep:
         tmp = f + ".m.ogg"
-        procs.append((f, tmp, subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-i", f, "-ac", "1", "-c:a", "libvorbis", "-b:a", "24k", "-map_metadata", "-1", tmp])))
+        procs.append((f, tmp, subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-i", f, "-ac", "1", "-ar", "32000", "-c:a", "libvorbis", "-q:a", "0", "-map_metadata", "-1", tmp])))
         if len(procs) >= 24:
             for a, b, p in procs:
-                p.wait(); os.replace(b, a)
+                if p.wait() != 0 or not os.path.isfile(b) or os.path.getsize(b) == 0:
+                    raise RuntimeError("Music encode failed: " + a)
+                os.replace(b, a)
             procs = []
     for a, b, p in procs:
-        p.wait(); os.replace(b, a)
+        if p.wait() != 0 or not os.path.isfile(b) or os.path.getsize(b) == 0:
+            raise RuntimeError("Music encode failed: " + a)
+        os.replace(b, a)
     # SFX / ambience one notch down (mono quality 0), the project icon (1.0 MB raw in the pack) at 512 px
     for f in glob.glob(STAGE + "/assets/v2/audio/*.ogg"):
         if os.path.getsize(f) > 60000:

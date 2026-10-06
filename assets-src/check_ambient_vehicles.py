@@ -1,4 +1,7 @@
 """Readback wheel/steering/paint/emission contracts for the four ambient vehicles."""
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'tools'))
+import srs_write_gate; srs_write_gate.require('game/assets/v2/vehicles catalog + evidence')  # b36: writes only with --write
 from pathlib import Path
 import sys,json,hashlib,math,bpy
 from mathutils import Quaternion,Vector

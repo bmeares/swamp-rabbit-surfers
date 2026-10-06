@@ -164,12 +164,12 @@
     {
       "name": "hampton_station",
       "path": "game/assets/v2/landmarks/hampton_station.glb",
-      "sha256": "22b9b27c252f3752872312ce4669faa6a7dd4e91b955984357719d4c78845935",
-      "triangles": 70413,
+      "sha256": "e2fb005e3d82f27441ec4a81e23133899feeb840d4e76d669fa88baae750e75f",
+      "triangles": 70401,
       "lod1": {
         "path": "game/assets/v2/landmarks/hampton_station_lod1.glb",
-        "sha256": "c4205b103c753b451d8af2735cba182d3660b5ca574ae14d0873c63f354b3aa0",
-        "triangles": 13041
+        "sha256": "3a2ff5f740ae97754bba7fe50c6ee42beea201d3147618919e5f07809a4d0431",
+        "triangles": 13029
       },
       "textures": {
         "albedo": {

@@ -1,3 +1,4 @@
+import { Lifestyle } from '../lifestyle/index.js';
 // Story / content layer for the Three.js build (feature parity with game/content/content.gd, events/lore.gd, interact/minigames.gd, ui/journal.gd, ui/postcards.gd).
 // One object driven from main.js (hooks marked `story/`): construct after the crowd / interact / traffic exist, `story.load()` fetches public/story/story.json (baked by
 // tools/story_data.py), `story.update(dt, inp)` runs before `ix.update` while the game is being played (it takes the F / E edge for what it owns), `ix.ext = story`
@@ -14,6 +15,7 @@ import { Minigames } from './minigames.js';
 import { Markers } from './markers.js';
 import { Journal } from '../ui/journal.js';
 import { Shops } from '../shops/index.js';
+import { Community } from '../community/index.js';
 import { toast, emit, norm, inRings, dist2 } from './util.js';
 
 export const TALK_R = 3.0, PARK_BUCKS = { pocket: 150, neighborhood: 100, community: 60, regional: 40 }, STATUE_BUCKS = 100, STATUE_R = 3.0;
@@ -37,6 +39,7 @@ export class Story {
     const dom = typeof document !== 'undefined';
     if (dom) { this.dialogue = new Dialogue(this); this.eat = new Eat(this); this.journal = new Journal(this); this.markers = new Markers(this); this.installUI(); }
     else { this.eat = new Eat(this); }
+    this.community = dom ? new Community(this) : null;
     this.shops = shopData ? new Shops(this, shopData) : null;   // shops/: Cafe shop, BCycle, museum visits, vendors, deliveries, unlock gating, storefront signs
     for (const id of this.quests.active()) this.quests.begin(id);
     this.quests.track = this.quests.active()[0] || null;
@@ -46,6 +49,7 @@ export class Story {
       addEventListener('keydown', (e) => this.hotkey(e), true);
     }
     if (dom) { const tick = () => { const o = this.ui.overlay; this.markers.hideUI(!!(o && !o.key) || !!this.ix.photo.active); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }   // HUD-like 3D markers stay out of postcards
+    if (dom) this.lifestyle = new Lifestyle(this);
     this.ready = true; window.__story = this; emit('srs:story-ready', {});
   }
   // a new game / a Continue: transient state (rings, buffs, open cards) follows the save that was just loaded
@@ -122,17 +126,20 @@ export class Story {
   }
   // ---- what F does here: nearest talkable resident, restaurant, statue, plaque
   scan(p) {
-    const px = p.pos.x, pz = p.pos.z; let t = null;
+    const px = p.pos.x, pz = p.pos.z; let t = this.lifestyle?.scan(p);
     const npcs = this.crowd && this.crowd.npcNear ? this.crowd.npcNear(px, pz, TALK_R) : [];
-    if (npcs.length) { const n = npcs[0]; t = { kind: 'npc', id: n.id, text: 'Talk to ' + n.name }; }
+    if (!t && npcs.length) { const n = npcs[0]; t = { kind: 'npc', id: n.id, text: 'Talk to ' + n.name }; }
     if (!t && this.shops) t = this.shops.scan(p);
     if (!t) { const r = this.eat.nearest(px, pz); if (r) t = { kind: 'eat', id: r.id, text: 'Eat at ' + r.name }; }
     if (!t) { const found = this.save.data.progress.found; for (const s of this.data.statues) if (dist2(px, pz, s.x, s.z) < STATUE_R && !found.includes('photo:' + s.id)) { t = { kind: 'statue', s, text: `Photograph ${s.name}  (+${STATUE_BUCKS})` }; break; } }
+    if (!t && this.community) t = this.community.scan(p);
     if (!t) { const c = this.lore.pending(px, pz); if (c) t = { kind: 'lore', c, text: this.lore.prompt(c) }; }
     return t;
   }
   act(t) {
     switch (t.kind) {
+      case 'lifestyle': this.lifestyle.act(t); break;
+      case 'community': this.community.act(t); break;
       case 'npc': this.dialogue.open(t.id); break;
       case 'eat': this.eat.open(t.id); break;
       case 'shop': this.shops.act(t); break;
@@ -160,9 +167,16 @@ export class Story {
   update(dt, inp) {
     if (!this.ready) return; const t0 = performance.now(), p = this.player; this.time += dt;
     const ix = this.ix, tr = this.traffic;
+    if (this.lifestyle?.inside) {
+      this.prompt = this.lifestyle.scan(p).text;
+      emit('srs:prompt', {text:this.prompt,key:'F'});
+      if(this.input.edges.has('KeyF')){this.input.edges.delete('KeyF');this.lifestyle.actions();}
+      this.eat.update(dt);return;
+    }
     this.prompt = '';
     const riding = !!(tr && (tr.ride || tr.drive)) , blocked = ix.busy || riding || ix.photo.active || (tr && tr.phone && tr.phone.open) || !!(tr && tr.taxi && tr.taxi.waitingNear && tr.taxi.waitingNear());   // a waiting Bike Taxi owns F (board)
     const mode = tr && tr.ride && tr.ride.kind === 'bus' ? 'bus' : p.mode;
+    if (this.community) this.community.update(dt, p);
     this.quests.tick(dt, p, mode); this.minigames.update(dt, p); this.eat.update(dt);
     const hang = ix.seats && ix.seats.kind === 'hammock'; if (hang && !this.hammockWas) this.quests.event('hang_hammock', null); this.hammockWas = !!hang;
     if ((this.zoneT -= dt) <= 0) { this.zoneT = 1; this.zones(p); }

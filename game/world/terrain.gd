@@ -73,6 +73,9 @@ var _foundation_apron_rejections := {}  # spec ID -> geometric reason; vertical 
 var _foundation_faces := {}   # active region -> world-space triangles (top, apron, skirt)
 var _foundation_cells := {}   # active 8 m cell -> region -> surface triangles
 var _foundation_region_cells := {}  # active region -> 8 m keys for fast eviction
+# b32: height() runs on worker threads too (forest / far-field tiles), while foundation regions stream in and out on the main
+# thread: the cell table changes only under this lock, and its triangle arrays are never mutated once published.
+var _foundation_mx := Mutex.new()
 var _foundation_nodes := {}   # active region -> Node3D containing one mesh and body
 var _foundation_material: StandardMaterial3D
 
@@ -320,6 +323,9 @@ func _exit_tree():
 	for t in _col_task.values():
 		WorkerThreadPool.wait_for_task_completion(t)
 	_col_task.clear()
+	for t in _prep_task.values():
+		WorkerThreadPool.wait_for_task_completion(t)
+	_prep_task.clear()
 
 # Each physics frame: finish the load, then swap in every waiting region's map whose worker is done. Never blocks.
 func _aerial_poll():
@@ -389,16 +395,60 @@ func _init():
 	_grade_s_main_bridge()
 
 # One longitudinal grade for both the terrain raster and the City road/walk
-# ribbons at the white S Main bridge. The authored deck top is 6.874 m; the
+# ribbons at the white S Main bridge. The authored deck top is 7.874 m; the
 # approaches join the undisturbed street near these two surveyed bank points.
 const S_MAIN_SOUTH := Vector2(34.0, -125.0)
 const S_MAIN_NORTH := Vector2(-79.0, 27.0)
 const S_MAIN_DECK_S := 86.0
 const S_MAIN_DECK_N := 104.0
-const S_MAIN_DECK_Y := 6.874
+const S_MAIN_DECK_Y := 7.874
+
+# b36 (Bennett: "a big brick column blocking the underpass ... redesign the Main St bridge to be an arch"): S Main St
+# crosses the Reedy, the Falls Park Trail (east bank, along ~68) and the SRT (west bank, along ~122) on ONE wide masonry
+# arch (falls_district.gd _s_main_arch). Inside the opening [S_MAIN_ARCH.x, S_MAIN_ARCH.y] (metres along the S -> N axis)
+# the raster keeps the natural valley (no dam, no SRT slot), and the deck grade is only the deck's own footprint
+# (|across| < S_MAIN_ARCH_HW): the street, its walks and the cars read the deck; under it the ground is the ground.
+const S_MAIN_ARCH := Vector2(50.0, 140.0)
+const S_MAIN_ARCH_HW := 22.0  # the deck, its walks and the balustrade (the street's sidewalk ribbons reach ~18 m out)
+const S_MAIN_ARCH_SPRING := 3.3   # intrados springing height at both abutments
+const S_MAIN_ARCH_SOFFIT := 8.3   # intrados crown (the deck's crest 9.25 less a 0.95 m slab)
+
+static func s_main_axis(p: Vector2) -> Vector2:  # (along, signed across) on the S -> N axis
+	var axis := (S_MAIN_NORTH - S_MAIN_SOUTH).normalized()
+	var rel := p - S_MAIN_SOUTH
+	return Vector2(rel.dot(axis), rel.cross(axis))
+
+static func s_main_in_arch(p: Vector2, pad := 0.0, reach := 30.0) -> bool:  # inside the arch opening (under the deck or beside it)
+	var a := s_main_axis(p)
+	return a.x > S_MAIN_ARCH.x - pad and a.x < S_MAIN_ARCH.y + pad and absf(a.y) < reach
+
+# b36: the street's long profile. The arch needs 3.5 m over the Falls Park Trail (bench ~3.3 m) under a ~0.9 m deck, so the
+# deck crests at S_MAIN_ARCH_CREST over the river (was a dip to 7.874) on a gentle cosine from the surveyed ends (8.5 m at
+# the south bank point, 8.8 m at the north); <= 1.6 % anywhere.
+const S_MAIN_ARCH_CREST := 9.25
+static func s_main_deck_profile(along: float, length: float) -> float:
+	var c := (S_MAIN_ARCH.x + S_MAIN_ARCH.y) * 0.5
+	if along <= c:
+		return lerpf(8.5, S_MAIN_ARCH_CREST, 0.5 - 0.5 * cos(PI * clampf(along / c, 0.0, 1.0)))
+	return lerpf(S_MAIN_ARCH_CREST, 8.8, 0.5 - 0.5 * cos(PI * clampf((along - c) / maxf(length - c, 1.0), 0.0, 1.0)))
+
+# The intrados (soffit) height at `along`: an elliptical vault springing at S_MAIN_ARCH_SPRING on both abutments.
+static func s_main_arch_soffit(along: float) -> float:
+	var c := (S_MAIN_ARCH.x + S_MAIN_ARCH.y) * 0.5
+	var h := (S_MAIN_ARCH.y - S_MAIN_ARCH.x) * 0.5
+	var x := clampf((along - c) / h, -1.0, 1.0)
+	return S_MAIN_ARCH_SPRING + (S_MAIN_ARCH_SOFFIT - S_MAIN_ARCH_SPRING) * sqrt(maxf(0.0, 1.0 - x * x))
+
+# The raster's grade: the street's dam everywhere except the arch opening (1.5 m inside each abutment's back).
+static func s_main_terrain_grade(p: Vector2) -> Vector2:
+	if s_main_in_arch(p, 1.5):
+		return Vector2.ZERO
+	return s_main_bridge_grade(p)
 
 static func s_main_bridge_grade(p: Vector2) -> Vector2:
 	# Returns (target height, weight); zero weight leaves the survey untouched.
+	if s_main_in_arch(p) and absf(s_main_axis(p).y) >= S_MAIN_ARCH_HW:
+		return Vector2.ZERO  # b36: beside the arch deck, the valley
 	if p.x < -107.0 or p.x > 62.0 or p.y < -153.0 or p.y > 55.0:
 		return Vector2.ZERO
 	var axis := S_MAIN_NORTH - S_MAIN_SOUTH
@@ -409,11 +459,7 @@ static func s_main_bridge_grade(p: Vector2) -> Vector2:
 	var across := absf(rel.cross(dir))
 	if along <= 0.0 or along >= length or across >= 28.0:
 		return Vector2.ZERO
-	var target := S_MAIN_DECK_Y
-	if along < S_MAIN_DECK_S:
-		target = lerpf(8.5, S_MAIN_DECK_Y, along / S_MAIN_DECK_S)
-	elif along > S_MAIN_DECK_N:
-		target = lerpf(S_MAIN_DECK_Y, 8.8, (along - S_MAIN_DECK_N) / (length - S_MAIN_DECK_N))
+	var target := s_main_deck_profile(along, length)
 	var lateral := 1.0 - smoothstep(16.0, 28.0, across)
 	var ends := smoothstep(0.0, 12.0, along) * smoothstep(0.0, 12.0, length - along)
 	return Vector2(target, lateral * ends)
@@ -460,6 +506,9 @@ func _srt_slot(p: Vector2) -> Vector2:
 	return Vector2(lerpf(float(bed[0]), float(bed[1]), best_s / maxf(total, 0.001)), best)
 
 func _grade_s_main_bridge() -> void:
+	# b36: the survey DEM still holds the real bridge's deck and fill under S Main (the river point read 7.0 m): inside the
+	# arch opening the valley floor is rebuilt across the street from the ground 25 m either side of it (same along).
+	_s_main_valley()
 	# Edit the loaded RH image before Terrain3D creates regions. height() and
 	# the rendered/physical heightmap then read these identical 4 m samples.
 	var lo := Vector2i(((Vector2(-107.0, -153.0) - origin) / px).floor())
@@ -467,7 +516,7 @@ func _grade_s_main_bridge() -> void:
 	for j in range(maxi(lo.y, 0), mini(hi.y + 1, img.get_height())):
 		for i in range(maxi(lo.x, 0), mini(hi.x + 1, img.get_width())):
 			var p := origin + Vector2(i, j) * px
-			var grade := s_main_bridge_grade(p)
+			var grade := s_main_terrain_grade(p)
 			if grade.y <= 0.0:
 				continue
 			var old := img.get_pixel(i, j).r
@@ -478,6 +527,37 @@ func _grade_s_main_bridge() -> void:
 				# 0.6 m per m outward (the street ribbon still reads the deck from s_main_bridge_grade)
 				dammed = minf(dammed, slot.x + 0.6 * maxf(slot.y - srt_slot.half_w, 0.0))
 			img.set_pixel(i, j, Color(dammed, 0.0, 0.0))
+
+const S_MAIN_VALLEY_SIDE := 25.0
+func _s_main_valley() -> void:
+	var src := img.duplicate() as Image
+	var w := src.get_width()
+	var h := src.get_height()
+	var sample := func(q: Vector2) -> float:
+		var f := (q - origin) / px
+		var i := clampi(int(floor(f.x)), 0, w - 2)
+		var j := clampi(int(floor(f.y)), 0, h - 2)
+		var u := clampf(f.x - float(i), 0.0, 1.0)
+		var v := clampf(f.y - float(j), 0.0, 1.0)
+		return lerpf(lerpf(src.get_pixel(i, j).r, src.get_pixel(i + 1, j).r, u), lerpf(src.get_pixel(i, j + 1).r, src.get_pixel(i + 1, j + 1).r, u), v)
+	var dir := (S_MAIN_NORTH - S_MAIN_SOUTH).normalized()
+	var nrm := Vector2(dir.y, -dir.x)
+	var lo := Vector2i(((Vector2(-107.0, -153.0) - origin) / px).floor())
+	var hi := Vector2i(((Vector2(62.0, 55.0) - origin) / px).ceil())
+	for j in range(maxi(lo.y, 0), mini(hi.y + 1, h)):
+		for i in range(maxi(lo.x, 0), mini(hi.x + 1, w)):
+			var p := origin + Vector2(i, j) * px
+			if not s_main_in_arch(p, 1.5, S_MAIN_VALLEY_SIDE): continue
+			var a := s_main_axis(p)
+			var base := S_MAIN_SOUTH + dir * a.x
+			var hl: float = sample.call(base - nrm * S_MAIN_VALLEY_SIDE)
+			var hr: float = sample.call(base + nrm * S_MAIN_VALLEY_SIDE)
+			var t := (a.y + S_MAIN_VALLEY_SIDE) / (2.0 * S_MAIN_VALLEY_SIDE)
+			var valley := lerpf(hl, hr, t)
+			var old := src.get_pixel(i, j).r
+			# the fill only comes down (a bank higher than the line between the sides keeps its shape near the edges)
+			var edge := smoothstep(S_MAIN_VALLEY_SIDE - 4.0, S_MAIN_VALLEY_SIDE, absf(a.y))
+			img.set_pixel(i, j, Color(lerpf(minf(old, valley), old, edge), 0.0, 0.0))
 
 # The contour interpolation left isolated 4 m spikes beside the SRT bridge west
 # of Unity Park. A bounded 5x5 median plus gentle Gaussian removes the jagged
@@ -548,7 +628,11 @@ func height(x: float, z: float) -> float:
 		return _base_height(x, z)
 	var result := _base_height(x, z)
 	var key := Vector2i(floori(x / FOUNDATION_CELL_M), floori(z / FOUNDATION_CELL_M))
-	for region_faces in _foundation_cells.get(key, {}).values():
+	_foundation_mx.lock()
+	var cell: Dictionary = _foundation_cells.get(key, {})
+	var regions: Array = cell.values() if not cell.is_empty() else []
+	_foundation_mx.unlock()
+	for region_faces in regions:
 		for tri in region_faces:
 			var a: Vector3 = tri[0]
 			var b: Vector3 = tri[1]
@@ -698,6 +782,51 @@ func _terrain3d():
 # Copy region `loc` of `src` into `dst`. Height pixels north of the survey
 # sample the same vista continuation as height(); control pixels keep their
 # nearest surveyed value until a separate authored tint replaces them.
+# b33 (Deck): a region's height and control maps (blit from the raster, RH -> RF, the control blob's WebP decode /
+# inflate) took 18-25 ms of the main thread whenever a region streamed in, about every kilometre of riding (the route's
+# "terrain" hitches). They are now made on a WorkerThreadPool task once the region is within PREP_AHEAD of the stream
+# radius; the main thread only builds the Terrain3DRegion from them (or makes them itself if the task is not done).
+# The job reads only `img` (never written after load) and the control file; _north_ctl's cache is under _prep_mx.
+const PREP_AHEAD := 640.0
+var _prep := {}       # Vector2i region -> [height Image (RF), control Image or null]
+var _prep_task := {}  # Vector2i region -> WorkerThreadPool task id
+var _prep_mx := Mutex.new()
+
+func _region_maps(loc: Vector2i, rs: int) -> Array:
+	var h := Image.create_empty(rs, rs, false, Image.FORMAT_RH)
+	_blit(h, img, loc)
+	h.convert(Image.FORMAT_RF)
+	var blob := _vista_ctl_blob(loc)
+	var ctl: Image = null
+	if not blob.is_empty():
+		ctl = Image.create_from_data(rs, rs, false, Image.FORMAT_RF, blob.decompress(rs * rs * 4, FileAccess.COMPRESSION_DEFLATE))
+	return [h, ctl]
+
+func _region_maps_job(loc: Vector2i, rs: int) -> void:
+	var maps := _region_maps(loc, rs)
+	_prep_mx.lock()
+	_prep[loc] = maps
+	_prep_mx.unlock()
+
+func _region_maps_start(loc: Vector2i, rs: int) -> void:
+	_prep_task[loc] = WorkerThreadPool.add_task(_region_maps_job.bind(loc, rs), true, "terrain region maps")  # high priority: ahead of the forest / far tiles queue
+
+func _region_maps_take(loc: Vector2i, rs: int) -> Array:
+	if _prep_task.has(loc):
+		var tw := Time.get_ticks_usec()
+		WorkerThreadPool.wait_for_task_completion(_prep_task[loc])  # usually long done (PREP_AHEAD is ~25 s of riding)
+		_prep_task.erase(loc)
+		PerfTelemetry.add(&"terrain_prep_wait", Time.get_ticks_usec() - tw)
+	_prep_mx.lock()
+	var maps: Array = _prep.get(loc, [])
+	_prep.erase(loc)
+	_prep_mx.unlock()
+	if maps.is_empty() or maps[0].get_width() != rs:
+		var ts := Time.get_ticks_usec()
+		maps = _region_maps(loc, rs)
+		PerfTelemetry.add(&"terrain_prep_sync", Time.get_ticks_usec() - ts)
+	return maps
+
 func _blit(dst: Image, src: Image, loc: Vector2i):
 	var rs := dst.get_width()
 	var at := (loc - Vector2i((_corner / _reg_m).round())) * rs - _pad  # heightmap pixel of the region's (0, 0)
@@ -754,8 +883,12 @@ func _vista_ctl_blob(loc: Vector2i) -> PackedByteArray:
 	var cue_tile := Rect2(tile_corner, Vector2.ONE * _reg_m).intersects(Rect2(-5400.0, -11900.0, 1300.0, 1000.0))
 	if not north_tile and not south_tile and not cue_tile:
 		return _ctl_blob(loc)
-	if _north_ctl.has(loc):
-		return _north_ctl[loc]
+	_prep_mx.lock()
+	var cached: PackedByteArray = _north_ctl.get(loc, PackedByteArray())
+	var have := _north_ctl.has(loc)
+	_prep_mx.unlock()
+	if have:
+		return cached
 	var rs := int(_reg_m / px)
 	var original := _ctl_blob(loc)
 	var raw := original.decompress(rs * rs * 4, FileAccess.COMPRESSION_DEFLATE) if not original.is_empty() else PackedByteArray()
@@ -801,8 +934,11 @@ func _vista_ctl_blob(loc: Vector2i) -> PackedByteArray:
 			else:
 				bits = (1 << 27) | (old_base << 22) | (roundi((1.0 - north_share) * 255.0) << 14)
 			raw.encode_u32(byte_at, bits)
-	_north_ctl[loc] = raw.compress(FileAccess.COMPRESSION_DEFLATE)
-	return _north_ctl[loc]
+	var packed := raw.compress(FileAccess.COMPRESSION_DEFLATE)
+	_prep_mx.lock()
+	_north_ctl[loc] = packed
+	_prep_mx.unlock()
+	return packed
 func _read_regions(rs: int) -> bool:
 	_ctl_path = CTL_REGIONS_WEBP if FileAccess.file_exists(CTL_REGIONS_WEBP) else CTL_REGIONS
 	var f := FileAccess.open(_ctl_path, FileAccess.READ) if FileAccess.file_exists(_ctl_path) else null
@@ -948,19 +1084,25 @@ func stream(p: Vector2):
 		elif fm and d > FAR_END + 2.0 * REGION_HYST:
 			fm.queue_free()
 			_far.erase(loc)
+		if not on and d < radius + PREP_AHEAD and not _prep_task.has(loc) and not _web:
+			_region_maps_start(loc, t3d.get_region_size())
+		elif d > radius + REGION_HYST + PREP_AHEAD and _prep_task.has(loc):
+			WorkerThreadPool.wait_for_task_completion(_prep_task[loc])  # long finished by now
+			_prep_task.erase(loc)
+			_prep_mx.lock()
+			_prep.erase(loc)  # passed by without loading: drop the 0.5 MB of maps (prefetched again when it comes back)
+			_prep_mx.unlock()
 		if d < radius and not on:
+			var tr := Time.get_ticks_usec()
 			var reg = ClassDB.instantiate("Terrain3DRegion")
 			var rs: int = t3d.get_region_size()
 			reg.set_region_size(rs)
 			reg.set_vertex_spacing(px)
 			reg.set_location(loc)
-			var h := Image.create_empty(rs, rs, false, Image.FORMAT_RH)
-			_blit(h, img, loc)
-			h.convert(Image.FORMAT_RF)
-			reg.set_height_map(h)
-			var blob := _vista_ctl_blob(loc)
-			if not blob.is_empty():
-				reg.set_control_map(Image.create_from_data(rs, rs, false, Image.FORMAT_RF, blob.decompress(rs * rs * 4, FileAccess.COMPRESSION_DEFLATE)))
+			var maps := _region_maps_take(loc, rs)
+			reg.set_height_map(maps[0])
+			if maps[1] != null:
+				reg.set_control_map(maps[1])
 			if _aer_on:
 				if _flat.get_width() != rs:
 					_flat.resize(rs, rs, Image.INTERPOLATE_NEAREST)
@@ -971,6 +1113,7 @@ func stream(p: Vector2):
 			t3d.data.add_region(reg, false)
 			_active_regions[loc] = true
 			changed = true
+			PerfTelemetry.add(&"terrain_region", Time.get_ticks_usec() - tr)
 		elif d > radius + REGION_HYST and on:
 			t3d.data.remove_regionl(loc, false)
 			_active_regions.erase(loc)
@@ -982,12 +1125,16 @@ func stream(p: Vector2):
 					fm.visible = true
 			changed = true
 	if changed:
+		var tu := Time.get_ticks_usec()
 		t3d.data.update_maps(3, true, false)  # publish newly added region maps first; this rebuilds control maps
+		PerfTelemetry.add(&"terrain_maps", Time.get_ticks_usec() - tu)  # b33: names the Deck's "terrain" hitches
+		tu = Time.get_ticks_usec()
 		for e in _holes:
 			_cut(e[0], e[1])
 		if not _holes.is_empty():
 			t3d.data.update_maps(1, true, false)  # publish the cuts after the region map rebuild
 			_collide_rebuild()
+		PerfTelemetry.add(&"terrain_cuts", Time.get_ticks_usec() - tu)
 	_foundation_stream(p)
 
 # Prototype only: call once with at most 128 isolated lots after all their plans
@@ -1021,11 +1168,12 @@ func install_foundation_patches(specs: Array):
 		for xi in range(floori((lo.x - apron) / FOUNDATION_CELL_M), floori((hi.x + apron) / FOUNDATION_CELL_M) + 1):
 			for zi in range(floori((lo.y - apron) / FOUNDATION_CELL_M), floori((hi.y + apron) / FOUNDATION_CELL_M) + 1):
 				_foundation_specs_cells.get_or_add(Vector2i(xi, zi), []).append(id)
-	_foundation_stream(_stream_at if _stream_at.is_finite() else focus0)
+	_foundation_stream(_stream_at if _stream_at.is_finite() else focus0, 1 << 20)
 
 func _foundation_build_region(loc: Vector2i) -> PackedVector3Array:
 	var all_faces := PackedVector3Array()
 	var keys := {}
+	var local := {}  # 8 m key -> this region's surface triangles there (published below in one locked step)
 	for spec in _foundation_specs[loc]:
 		var patch: Dictionary = Foundation.raised_patch(spec.polygon, spec.pad_y, _base_height,
 			float(spec.apron_m), 1.0)
@@ -1038,17 +1186,32 @@ func _foundation_build_region(loc: Vector2i) -> PackedVector3Array:
 			for xi in range(floori(lo.x / FOUNDATION_CELL_M), floori(hi.x / FOUNDATION_CELL_M) + 1):
 				for zi in range(floori(lo.y / FOUNDATION_CELL_M), floori(hi.y / FOUNDATION_CELL_M) + 1):
 					var key := Vector2i(xi, zi)
-					_foundation_cells.get_or_add(key, {}).get_or_add(loc, []).append(tri)
+					local.get_or_add(key, []).append(tri)
 					keys[key] = true
+	_foundation_mx.lock()
+	for key in local:
+		_foundation_cells.get_or_add(key, {})[loc] = local[key]
+	_foundation_mx.unlock()
 	_foundation_region_cells[loc] = keys.keys()
 	_foundation_faces[loc] = all_faces
 	return all_faces
 
-func _foundation_stream(p: Vector2):
+# b33 (Deck): a region's foundation mesh + concave collider (SurfaceTool normals, set_faces BVH) is one main-thread job of
+# 10-35 ms; several regions entering range on one tick stacked into one hitch ("terrain" 33 ms at (-536, -314) on the
+# route). In play one region is built a tick (they come in 512 m ahead, REGION_HYST); install builds them all.
+var _found_pending := false
+func _foundation_stream(p: Vector2, max_builds := 1):
+	var t0 := Time.get_ticks_usec()
+	var built := 0
+	_found_pending = false
 	for loc in _foundation_specs:
 		var r := Rect2(Vector2(loc) * _reg_m, Vector2.ONE * _reg_m)
 		var near := p.distance_to(p.clamp(r.position, r.end)) < radius + REGION_HYST
+		if near and not _foundation_nodes.has(loc) and built >= max_builds:
+			_found_pending = true  # _terrain_tick finishes it on the next ticks (stream() only runs every 64 m)
+			continue
 		if near and not _foundation_nodes.has(loc):
+			built += 1
 			var at := Vector3(loc.x * _reg_m, 0, loc.y * _reg_m)
 			var faces: PackedVector3Array = _foundation_build_region(loc)
 			var local_faces := PackedVector3Array()
@@ -1088,11 +1251,15 @@ func _foundation_stream(p: Vector2):
 			_foundation_nodes[loc].queue_free()
 			_foundation_nodes.erase(loc)
 			_foundation_faces.erase(loc)
+			_foundation_mx.lock()
 			for key in _foundation_region_cells.get(loc, []):
 				_foundation_cells[key].erase(loc)
 				if _foundation_cells[key].is_empty():
 					_foundation_cells.erase(key)
+			_foundation_mx.unlock()
 			_foundation_region_cells.erase(loc)
+	if built > 0:
+		PerfTelemetry.add(&"terrain_found", Time.get_ticks_usec() - t0)
 
 func _physics_process(_dt):
 	var pt := Time.get_ticks_usec()
@@ -1114,6 +1281,8 @@ func _terrain_tick():
 		if f:
 			cam.global_position = f[0].global_position
 		stream(Vector2(cam.global_position.x, cam.global_position.z))
+	if _found_pending and _stream_at.is_finite():
+		_foundation_stream(_stream_at)
 	_far_mesh_step()
 
 # No Terrain3D (or --no-terrain3d): per 512 m chunk a HeightMapShape3D (heights stored /px, shape scaled
@@ -1172,12 +1341,23 @@ func _collide_rebuild():
 		c.update(true)
 
 func _cut(xf: Transform3D, half: Vector2):  # in loaded regions only (stream() re-cuts on load)
-	for x in range(-half.x, half.x + 1, px):
-		for z in range(-half.y, half.y + 1, px):
-			var p := xf * Vector3(x, 0, z)
-			var loc := Vector2i(floori(p.x / _reg_m), floori(p.z / _reg_m))
-			if _active_regions.has(loc) and t3d.data.has_region(loc):
-				t3d.data.set_control_hole(p, true)
+	# Control cells lie on the world grid. Sampling a rotated local grid skipped
+	# cells and left invisible collision islands inside the Falls gorge.
+	var minimum := Vector2.INF
+	var maximum := -Vector2.INF
+	for x in [-half.x,half.x]:
+		for z in [-half.y,half.y]:
+			var q: Vector3 = xf * Vector3(x,0,z)
+			minimum=minimum.min(Vector2(q.x,q.z))
+			maximum=maximum.max(Vector2(q.x,q.z))
+	var inverse := xf.affine_inverse()
+	for ix in range(floori(minimum.x/px)-1,ceili(maximum.x/px)+2):
+		for iz in range(floori(minimum.y/px)-1,ceili(maximum.y/px)+2):
+			var p := Vector3(ix*px,0,iz*px)
+			var local: Vector3 = inverse*p
+			if absf(local.x)>half.x+px*.25 or absf(local.z)>half.y+px*.25: continue
+			var loc := Vector2i(floori(p.x/_reg_m),floori(p.z/_reg_m))
+			if _active_regions.has(loc) and t3d.data.has_region(loc): t3d.data.set_control_hole(p,true)
 
 # Season tint of layer i (multiplier on its painted texture), with the weather's snow dusting (0..1).
 func tint(i: int, season: String, snow := 0.0) -> Color:

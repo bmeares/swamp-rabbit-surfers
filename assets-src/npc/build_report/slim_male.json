@@ -52,7 +52,7 @@
   },
   "shared_faces": 1136
  },
- "bytes": 4269708,
+ "bytes": 4297996,
  "components": {
   "body": 2080,
   "face_angular": 2092,
@@ -83,6 +83,9 @@
   "outfit_uniform": 5852
  },
  "height_m": 1.7657198905944824,
- "sha256": "09d836c18a6ca01ff6cef216b334f036b5674272f0a9acf16d2166f349fe06a9",
+ "sha256": "d0514ed475407ea9b3eb5ba458dc562d7b52cbd44946fff68fa292d8fcadb5b0",
+ "skirt_slim": {
+  "outfit_sundress": 712
+ },
  "target": "slim_male"
 }

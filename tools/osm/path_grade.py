@@ -756,7 +756,7 @@ def zone_context(world):
     return wet, f_l, t_l
 
 
-def grade_roads(R, world, bridges, decks, stats):
+def grade_roads(R, world, bridges, decks, stats, late=False):
     """Despike the streets' longitudinal profile. The DEM (4 m pixels, interpolated contours) puts 20-60 % steps into
     streets that are 3-6 % in life; those were the bumps a rider felt and the 'road_grade_over_12pct' jank. Each street is
     projected onto ROAD_GRADE with its ends and every vertex it shares with another street pinned (cross streets meet
@@ -770,8 +770,10 @@ def grade_roads(R, world, bridges, decks, stats):
     lines = []
     bridge_ls = [(LineString(b["pts"]), b["deck_hw"]) for b in bridges]
     for r in world["roads"]:
-        if r["class"] not in ROAD_W or r["class"] in ("pedestrian", "cycleway") or len(r["pts"]) < 2:
-            continue
+        if r["class"] not in ROAD_W or (r["class"] in ("pedestrian", "cycleway") and not r.get("grade")) or len(r["pts"]) < 2:
+            continue  # "grade": a lane drawn as a path but graded like a street (b33 Furman College Way)
+        if late != bool(r.get("grade")):
+            continue  # "grade" ways run after grade_trail, so a way ending on the SRT meets the trail's own (cut) bed
         if str(r.get("bridge", "")) in BRIDGE_TAGS:
             continue
         pts = clean(r["pts"])
@@ -789,7 +791,9 @@ def grade_roads(R, world, bridges, decks, stats):
             continue
         ds = us[1] - us[0]
         hs = np.array([R.at(x, z) for x, z in zip(xs, zs)])
-        if not (np.abs(np.diff(hs)) / ds > ROAD_GRADE).any():
+        g = r.get("grade")  # a number: this way's own grade limit (b33: Furman College Way climbs its hill evenly at <= 8 %)
+        rg = float(g) if isinstance(g, (int, float)) and not isinstance(g, bool) else ROAD_GRADE
+        if not (np.abs(np.diff(hs)) / ds > rg).any():
             continue
         pins = np.zeros(n, bool)
         pins[:2] = pins[-2:] = True
@@ -806,24 +810,28 @@ def grade_roads(R, world, bridges, decks, stats):
                            for x, z in zip(xs, zs)])
         pins |= forced
         y = hs.copy()
-        for _ in range(8):
+        # late ways iterate to convergence: 8 rounds leave the pinned end's 4 m drop into the SRT cut as one 40 % step
+        for _ in range(400 if late else 8):
             A, B = y.copy(), y.copy()
             for i in range(1, n):
-                A[i] = max(A[i], A[i - 1] - ROAD_GRADE * ds); B[i] = min(B[i], B[i - 1] + ROAD_GRADE * ds)
+                A[i] = max(A[i], A[i - 1] - rg * ds); B[i] = min(B[i], B[i - 1] + rg * ds)
             for i in range(n - 2, -1, -1):
-                A[i] = max(A[i], A[i + 1] - ROAD_GRADE * ds); B[i] = min(B[i], B[i + 1] + ROAD_GRADE * ds)
+                A[i] = max(A[i], A[i + 1] - rg * ds); B[i] = min(B[i], B[i + 1] + rg * ds)
             y = (A + B) / 2.0
             y = np.where(pins, hs, y)
         dev = np.clip(y - hs, -ROAD_MAX_DEV, ROAD_MAX_DEV)
         dev[forced] = 0.0
         if np.abs(dev).max() < 0.06:
             continue
-        beds.append((LineString(list(zip(xs, zs))), us, dev, ROAD_W[r["class"]] / 2.0 + 1.0, forced))
+        # late ("grade") ways are levelled across, not offset by a delta: Furman College Way runs along a 40-60 % side
+        # slope, and a delta bed kept that cross slope under the 5 m lane. Its flat band also spans the 4 m pixels.
+        flat_hw = float(r.get("width_m", ROAD_W[r["class"]])) / 2.0 + (2.0 if late else 1.0)
+        beds.append((LineString(list(zip(xs, zs))), us, dev, flat_hw, forced, np.where(forced, hs, y) if late else None))
         n_lines += 1
     reach0 = 8.0 / TRAIL_BANK + 2.0
     best_d = np.full(R.h.shape, np.inf, np.float32)
     best_v = np.zeros(R.h.shape, np.float32)
-    for L, s_, dev, flat, frc in beds:
+    for L, s_, dev, flat, frc, yabs in beds:
         b = L.bounds
         reach = flat + reach0
         J, I, X, Z = R.box(b[0] - reach, b[1] - reach, b[2] + reach, b[3] + reach)
@@ -833,7 +841,11 @@ def grade_roads(R, world, bridges, decks, stats):
         if not m.any():
             continue
         sl = shapely.line_locate_point(L, pts[m.ravel()])
-        dv = np.interp(sl, s_, dev)
+        if yabs is not None:
+            # up to 5 m: Furman College Way's foot drops ~4 m into the SRT's cutting at the south edge of Falls Park
+            dv = np.clip(np.interp(sl, s_, yabs) - R.h[J[m], I[m]], -5.0, 5.0)
+        else:
+            dv = np.interp(sl, s_, dev)
         wband = np.maximum(np.abs(dv) / TRAIL_BANK, 2.0)
         f = 1.0 - smoothstep(0.0, 1.0, np.clip((d[m] - flat) / wband, 0.0, 1.0))
         val = dv * f
@@ -855,16 +867,17 @@ def grade_roads(R, world, bridges, decks, stats):
     for c, r in TERRAIN_FIXED:
         ok &= np.hypot(X - c[0], Z - c[1]) >= r
     R.h[J[ok], I[ok]] += best_v[J[ok], I[ok]]
-    stats["road_lines_graded"] = n_lines
-    stats["road_px"] = int(ok.sum())
-    stats["road_max_dev"] = round(float(np.abs(best_v[J[ok], I[ok]]).max()) if ok.any() else 0.0, 2)
+    pre = "late_" if late else ""
+    stats[pre + "road_lines_graded"] = n_lines
+    stats[pre + "road_px"] = int(ok.sum())
+    stats[pre + "road_max_dev"] = round(float(np.abs(best_v[J[ok], I[ok]]).max()) if ok.any() else 0.0, 2)
 
 
 def road_steepness(R, world, thr=(0.12, 0.2, 0.3)):
     over = [0, 0, 0]
     tot = 0
     for r in world["roads"]:
-        if r["class"] not in ROAD_W or r["class"] in ("pedestrian", "cycleway") or len(r["pts"]) < 2:
+        if r["class"] not in ROAD_W or (r["class"] in ("pedestrian", "cycleway") and not r.get("grade")) or len(r["pts"]) < 2:
             continue
         pts = clean(r["pts"])
         if len(pts) < 2:
@@ -912,6 +925,8 @@ def main():
         stats["road_steep_after"] = road_steepness(R, world)
     if not args.no_trail:
         grade_trail(R, world, bridges, decks, stats)
+    if not args.no_roads:
+        grade_roads(R, world, bridges, decks, stats, late=True)
     if args.stats:
         stats["steep_after"] = steepness(R, world)
     J, I = np.nonzero(np.abs(R.h - R.base) > 0.02)
@@ -941,4 +956,5 @@ def main():
 
 
 if __name__ == "__main__":
+    import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), "..")); import srs_write_gate; srs_write_gate.require("game/data/path_grade.json")  # b36: real data build only with --write (docs/TESTING.md)
     main()

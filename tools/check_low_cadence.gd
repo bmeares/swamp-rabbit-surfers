@@ -1,10 +1,14 @@
 # Deterministic real-time cadence check for the runtime paths used by traffic and crowd.
 extends SceneTree
 
-const TRAFFIC = preload("res://crowd/traffic.gd")
-const CROWD = preload("res://crowd/crowd.gd")
+var TRAFFIC
+var CROWD
 
-func _initialize():
+func _initialize(): call_deferred("run")
+
+func run():
+	TRAFFIC = load("res://crowd/traffic.gd")
+	CROWD = load("res://crowd/crowd.gd")
 	var bad := 0
 	for ticks in [30, 60]:
 		var stride: int = TRAFFIC.scan_stride(ticks)

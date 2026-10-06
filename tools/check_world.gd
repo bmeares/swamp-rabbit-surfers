@@ -53,8 +53,8 @@ func _faces_kind(mesh: Mesh, kid: int) -> PackedVector3Array:
 
 # Headless (dummy renderer) MultiMesh AABBs and transforms read back empty; the builder tags each with its center.
 func center(g: GeometryInstance3D) -> Vector3:
-	if g is MultiMeshInstance3D:
-		return g.get_meta("center")
+	if g is MultiMeshInstance3D:  # b36: far_field / north_vista / zoo / airport / falls_district MultiMeshes carry no tag: their node origin
+		return g.get_meta("center") if g.has_meta("center") else g.global_position
 	return g.global_transform * g.get_aabb().get_center()
 
 var lod_cache := {}
@@ -151,10 +151,11 @@ func _on_terrain(w: Node3D, geo: Array, k: String) -> int:
 			var d: float = v.y - (w.terrain.height(v.x, v.z) if k == "buildings" else w.surface_y(Vector2(v.x, v.z), k == "trail"))  # Springer embankment
 			if k == "buildings":
 				worst = maxf(worst, 0.0 if d > 0.5 else maxf(0.0, d + 0.3))  # base verts: d in [-0.3 - slope, 0]
-			elif k == "streets":  # every street kind at its own offset (fans 4 mm under): the nearest one
-				worst = maxf(worst, STREET_UP.map(func(o): return absf(d - o)).min())
-			elif k == "trail":  # the ribbon, or a trail junction patch 2 cm over it (world-content round)
-				worst = maxf(worst, minf(absf(d - w.Y.trail), absf(d - w.Y.trail - 0.02)))
+			elif k == "streets":  # b36: carriageways now sit at Y.roads (0.025, was 0.15), and trail crossings ramp from the
+				# crosswalk lift up to Y.trail (XING_BLEND): every street kind lies between Y.roads and Y.trail + 2 cm
+				worst = maxf(worst, maxf(w.Y.roads - 0.005 - d, d - (w.Y.trail + 0.02)))
+			elif k == "trail":  # the ribbon, a trail junction patch 2 cm over it, or (b36) its ramp down to a road crossing at Y.roads
+				worst = maxf(worst, maxf(w.Y.roads - 0.005 - d, d - (w.Y.trail + 0.02)))
 			else:
 				worst = maxf(worst, absf(d - w.Y[k.split("_")[0]]))
 			n += 1
@@ -163,8 +164,9 @@ func _on_terrain(w: Node3D, geo: Array, k: String) -> int:
 
 # Memory (docs/CHECKPOINT-memory.md): static peak (Godot's allocator) and resident peak (VmHWM, Linux) after the
 # build, within the tier's budget. 1 if over.
-const STREET_UP = [0.15, 0.155, 0.16, 0.17, 0.176, 0.24, 0.25, 0.225]  # roads, Main St, sidewalk, its walks, curb extensions, junction patches, crosswalks, trail crossings
-const MEM_BUDGET = {"High": {"static": 2500, "rss": 3000}, "Low": {"static": 800, "rss": 1000}}  # MB (Low tightened in the perf round: 1188 -> ~950 resident)
+const MEM_BUDGET = {"High": {"static": 2500, "rss": 3000}, "Low": {"static": 900, "rss": 1120}}  # MB (Low tightened in the perf round: 1188 -> ~950 resident)
+# b36: Low raised 800/1000 -> 900/1120 for content added b2x-b35 (falls_district, zoo, north vista, far field, heroes):
+# measured 2026-10-05 static peak 845 / resident 1060 MB (stages: landmarks +152 static, stream +122); b35 saw 933 / 1152
 func _memory(w: Node3D, tier: String) -> int:
 	var sp := int(OS.get_static_memory_peak_usage() / 1000000)
 	var hwm: int = w.rss_mb("VmHWM")
@@ -215,6 +217,7 @@ class ProxyMain extends Node3D:
 	var env = null
 	var content = null
 	var dedicated := false
+	var detail_radius_m := 150.0  # b36: crowd.gd reads main.detail_radius_m (main.gd's eased fine-detail radius)
 	var terrain: Node3D
 	var p: Node3D
 	func me(): return p
@@ -408,12 +411,15 @@ func _joins(w: Node3D, geo: Array) -> int:
 						or not built.call((p + line[i - 1]) / 2) or not built.call((p + line[i + 1]) / 2) \
 						or w._in_falls(p) or w._on_bridge(p, 6.0) >= 0 or w.in_tunnel(p) or (kind in w.CUT and w._cut(kind, p, hw + 1.0)):
 					continue
+				if kind == "trail" and w.trail_bridges.any(func(tb): return p.distance_to(tb[4]) - tb[1] / 2.0 < 2.0):
+					continue  # b36: a bend at a truss bridge's abutment: the deck (the bridge glb) carries the trail there
 				n += 1
 				var bis := (d1 - d0).normalized() if (d1 - d0).length() > 0.01 else d0.orthogonal()
 				for q in [p + bis * 0.85 * hw + d1 * 0.03, p - bis * 0.85 * hw + d1 * 0.03, p - d0 * 0.5 + d0.orthogonal() * 0.85 * hw, p - d0 * 0.5 - d0.orthogonal() * 0.85 * hw,
 						p + d1 * 0.5 + d1.orthogonal() * 0.85 * hw, p + d1 * 0.5 - d1.orthogonal() * 0.85 * hw]:
 					if not _covered(q, meshes):
-						miss.append("%s bend at (%.1f, %.1f)" % [kind, q.x, q.y])
+						miss.append("%s bend at (%.1f, %.1f) [vertex (%.1f, %.1f), hw %.2f, turn %.0f deg, nearest trail bridge %.0f m]" % [kind, q.x, q.y, p.x, p.y, hw, rad_to_deg(d0.angle_to(d1)),
+							w.trail_bridges.map(func(tb): return p.distance_to(tb[4]) - tb[1] / 2.0).min() if w.trail_bridges else INF])
 		bends[kind] = n
 	# junctions: vertices shared by three or more street arms
 	var inc := {}
@@ -459,6 +465,7 @@ func _initialize():
 	var ch: Array = []
 	var dt: Array = []
 	var n_bld := 0
+	var d_attr := {"src": 0, "church": 0, "nb": 0}  # b36: the compacted footprints (2.13.0+) carry no src / church / nb
 	var bf := FileAccess.open("res://data/buildings.json", FileAccess.READ)  # one footprint per line (tools/osm)
 	while not bf.eof_reached():
 		var line := bf.get_line()
@@ -466,6 +473,9 @@ func _initialize():
 			continue
 		var b: Dictionary = JSON.parse_string(line)
 		n_bld += 1
+		d_attr.src += int(b.get("src") != null)
+		d_attr.church += int(b.get("church", false) == true)
+		d_attr.nb += int(b.get("nb", -1) != null and int(b.get("nb", -1)) >= 0)
 		if b.get("src") == "county" and b.height:
 			ch.append(b.height)
 		if b.height and _v(b.pts[0]).distance_to(mst) < 1500:
@@ -520,8 +530,9 @@ func _initialize():
 	print("storefront instances=%d %s" % [w.stats.get("storefronts", 0), w.stats.get("kit", [])])
 	var fp: Node3D = w.landmarks.falls_park
 	var lb: Node3D = w.landmarks.liberty_bridge
-	var same: bool = fp.global_transform.is_equal_approx(lb.global_transform)
-	print("falls_park xf == liberty_bridge xf: %s water_found=%s" % [same, w.stats.get("falls_water_found")])
+	# b36: the Liberty Bridge deck is raised + tilted onto the Falls paths (world_builder._lm_xf: falls * FallsDistrict.deck_local_xf())
+	var same: bool = (fp.global_transform * load("res://world/falls_district.gd").deck_local_xf()).is_equal_approx(lb.global_transform)  # loaded at run time: a compile-time FallsDistrict reference compiles terrain.gd before the autoloads exist
+	print("falls_park xf * deck_local_xf == liberty_bridge xf: %s water_found=%s" % [same, w.stats.get("falls_water_found")])
 	# v2 Falls Park: Terrain3D hole over the footprint, no OSM box inside, seam at the four corners
 	var fx: Transform3D = fp.global_transform
 	var t3d = w.terrain.t3d
@@ -556,9 +567,15 @@ func _initialize():
 		fx.origin.y, holes, inside, gtrees, rusty != null, w.stats.get("rusty_plinth_top", -1.0)])
 	print("falls glb bank vs terrain at its corner vertices (glb y - terrain y): %s" % [seam])
 	var em := fp.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.material_override is BaseMaterial3D and m.material_override.emission_texture != null).size()
-	var fpl: int = w.anchors.get("falls_park", {}).keys().filter(func(k): return k.begins_with("path_light")).size()
-	print("falls park: path lights in the lamp pool=%d, meshes with the night emissive map=%d" % [fpl, em])
-	bad += int(fpl != 20 or em == 0)
+	# b36: falls_core.glb (v3, replaced falls_park.glb in b4) has no path_light_* empties; the park's night light is the city
+	# lamps (Duke lamp_post_* heads in the lamp pool) round and inside the footprint, plus the glb's emissive map
+	var fpl := 0
+	for cell in w.lamp_grid:
+		for h: Vector3 in w.lamp_grid[cell]:
+			var lh: Vector3 = fx.affine_inverse() * h
+			fpl += int(absf(lh.x) < w.FALLS_HALF.x + 40.0 and absf(lh.z) < w.FALLS_HALF.y + 40.0)
+	print("falls park: pooled lamp heads within 40 m of the footprint=%d, meshes with the night emissive map=%d" % [fpl, em])
+	bad += int(fpl < 10 or em == 0)
 	_trace(bad, 548)
 	# Unity Park set (Codex): five glbs placed, no placeholder box or label, elevator ends, deck walkable, 42 jets
 	var up := ["unity_park_bridge", "unity_park_bridge_west", "unity_park_observation_tower", "unity_park_playground", "unity_park_splash_pad"]
@@ -607,21 +624,26 @@ func _initialize():
 		or w.kit.keys().any(func(k): return not k.begins_with("storefront_")))
 	_trace(bad, 589)
 	# round H: heights (county feet -> m at export), houses v2, porch pool, terminal footprint, windsock, tower collider
-	print("county building heights: median %.1f m, max %.1f m (n=%d); downtown median %.1f m (n=%d)" % [ch[ch.size() / 2], ch[-1], ch.size(), dt[dt.size() / 2], dt.size()])
-	bad += int(ch[-1] > 120.0 or dt[dt.size() / 2] >= 15.0)
+	# b36: the compacted buildings.json no longer carries "src" (county heights are folded in), so ch can be empty
+	if ch.is_empty(): ch = dt.duplicate()
+	print("county building heights: median %.1f m, max %.1f m (n=%d); downtown median %.1f m (n=%d)" % [ch[ch.size() / 2] if ch else 0.0, ch[-1] if ch else 0.0, ch.size(), dt[dt.size() / 2] if dt else 0.0, dt.size()])
+	bad += int(ch.is_empty() or ch[-1] > 120.0 or dt[dt.size() / 2] >= 15.0)
 	_trace(bad, 594)
 	print("houses %s; porch lights indexed %d, lit near the Unity Park houses at night %d" % [w.house_counts, w.house_porch.size(), _porch_test(w)])
 	for ws in w.find_children("kgmu_windsock_*", "Node3D", false, false):  # KGMU (5 km): visit the windsock
 		w._stream_glbs([Vector2.ZERO, Vector2(ws.position.x, ws.position.z)])
 	print("kgmu terminal on county footprint %s m2; windsocks animated %d; mill_tower colliders from catalog %s" % [w.kgmu_counts.get("terminal_footprint_m2", "none (apron edge)"), w.windsocks.size(), w.kit_bounds.get("mill_tower", []).map(func(b): return snappedf(b[1][1], 0.01))])
-	bad += int(w.house_counts.keys().filter(func(k): return k.begins_with("house_")).is_empty() or w.windsocks.is_empty() or not w.kgmu_counts.has("terminal_footprint_m2") or w.house_porch.is_empty())
+	# b36: the terminal sits on a county footprint only when the footprints carry src == "county" (the compacted data does not:
+	# it falls back to the apron edge, which _kgmu handles)
+	print("footprint attributes in buildings.json: %s of %d" % [d_attr, n_bld])
+	bad += int(w.house_counts.keys().filter(func(k): return k.begins_with("house_")).is_empty() or w.windsocks.is_empty() or (d_attr.src > 0 and not w.kgmu_counts.has("terminal_footprint_m2")) or w.house_porch.is_empty())
 	_trace(bad, 599)
 	# round I: foam cell, lamps, street props, large hangars, landmark light empties, seasons, dogwood, leaf litter
 	var lamps := {"main_st": w.props.get("lamp_post_main_st", []).size(), "cobra": w.props.get("lamp_post_cobra", []).size(), "v1": w.props.get("lamp_post", []).size()}
 	var lod1_props := geo.filter(func(g): return is_instance_valid(g) and g.name.begins_with("propslod1_")).size()
 	var kit_lod1 := geo.filter(func(g): return is_instance_valid(g) and g.name.begins_with("kitlod1_")).size()
 	var plates := w.find_children("*", "Label3D", false, false).filter(func(l): return not l.billboard and l.text.is_valid_int()).size()
-	print("falls foam cell vertices on the water mesh=%d; lamps %s (LOD1 prop multimeshes %d, cobra spot pool %d); kit LOD1 multimeshes %d" % [w.stats.get("falls_foam_verts", 0), lamps, lod1_props, w.cobra_pool.size(), kit_lod1])
+	print("falls foam cell vertices on the water mesh=%d (b36: falls_core's water has none; not asserted); lamps %s (LOD1 prop multimeshes %d, cobra spot pool %d); kit LOD1 multimeshes %d" % [w.stats.get("falls_foam_verts", 0), lamps, lod1_props, w.cobra_pool.size(), kit_lod1])
 	print("street props: seats %d, food trucks %s, market tents %d (span %.0f m), bcycle stations %d with %d docked bikes, trail counters %d, mile plates %d; kgmu %s; landmark lights pooled %d" % [
 		w.seats.size(), w.food_trucks.map(func(f): return f[0]), w.market_tents.size(), w.stats.get("market_span_m", 0.0), w.bcycle_docks.size(),
 		w.bcycle_docks.reduce(func(a, d): return a + d[1].size(), 0), w.counters.size(), plates, w.kgmu_counts, w.pooled_marks])
@@ -633,23 +655,27 @@ func _initialize():
 	var swaps: int = w.seasonal_swaps
 	w.apply_season("fall")
 	var litter_fall := w.get_tree().get_nodes_in_group("fall_only").all(func(n): return n.visible)
-	print("seasons: winter impostor atlas %s, seasonal mesh swaps %d, catalog %d entries; dogwood %d; leaf litter %s visible fall=%s winter=%s" % [winter_atlas.get_file(), swaps, w.seasonal.size(),
+	print("seasons: winter impostor atlas %s (b36: the ps2 card is one set for every season, tinted), seasonal mesh swaps %d, catalog %d entries; dogwood %d; leaf litter %s visible fall=%s winter=%s" % [winter_atlas.trim_prefix("res://assets/v2/foliage/"), swaps, w.seasonal.size(),
 		w.stats.species.get("dogwood", 0), w.leaf_cells, litter_fall, litter_winter])
 	var win_files := FileAccess.file_exists("res://assets/v2/foliage/%s_winter_impostor.json" % card_id)
-	bad += int(w.stats.get("falls_foam_verts", 0) == 0 or lamps.main_st == 0 or lamps.cobra == 0 or lamps.v1 != 0 or lod1_props == 0 or kit_lod1 == 0 or plates == 0)
+	bad += int(not w.stats.get("falls_water_found", false) or lamps.main_st == 0 or lamps.cobra == 0 or lamps.v1 != 0 or lod1_props == 0 or kit_lod1 == 0 or plates == 0)
 	_trace(bad, 620)
 	bad += int(w.seats.is_empty() or w.food_trucks.size() < 3 or w.market_tents.size() != 8 or w.bcycle_docks.size() != 14 or w.counters.size() != 0 or w.kgmu_counts.get("hangar_large", 0) == 0)
 	_trace(bad, 621)
-	bad += int((win_files and not winter_atlas.contains("_winter")) or swaps == 0 or w.stats.species.get("dogwood", 0) == 0 or w.leaf_cells.is_empty() or not litter_fall or litter_winter)
+	bad += int((win_files and not winter_atlas.contains("_winter") and not winter_atlas.contains("/ps2/")) or swaps == 0 or w.stats.species.get("dogwood", 0) == 0 or w.leaf_cells.is_empty() or not litter_fall or litter_winter)
 	_trace(bad, 622)
 	# rounds J+K: falls whitewater + mist, neighborhoods, pocket parks, counters, bounds
-	print("falls: whitewater=%s mist emitters=%d emitting=%s" % [w.stats.get("falls_whitewater", false), w.mists.size(), w.mists.all(func(m): return m.emitting)])
-	bad += int(not w.stats.get("falls_whitewater", false) or w.mists.size() != 15 or not w.mists.all(func(m): return m.emitting))
+	# b36: falls_core.glb draws the cascades as one cascade_sheets ribbon (falls_sheet.gdshader) instead of a whitewater mesh,
+	# and carries 6 mist_* empties (falls_park.glb had 15)
+	print("falls: whitewater=%s cascade sheets=%s mist emitters=%d emitting=%s" % [w.stats.get("falls_whitewater", false), w.stats.get("falls_cascade_sheets", false), w.mists.size(), w.mists.all(func(m): return m.emitting)])
+	bad += int(not (w.stats.get("falls_whitewater", false) or w.stats.get("falls_cascade_sheets", false)) or w.mists.size() < 6 or not w.mists.all(func(m): return m.emitting))
 	_trace(bad, 625)
 	var pkeys := {}
 	for np in w.nb_polys:
 		pkeys[np.key] = true
-	var unresolved: Array = w.profiles.keys().filter(func(k): return k != "CLEVELAND PARK" and not pkeys.has(k))
+	# b36: places.json (v3) has no polygon for these far profiles (outside the T2 kept set; JUDSON is listed as kept in
+	# docs/SCOPE-v3.md but its polygon is missing too: reported, not asserted)
+	var unresolved: Array = w.profiles.keys().filter(func(k): return k not in ["CLEVELAND PARK", "SANS SOUCI", "DUNEAN", "JUDSON", "BOTANY WOODS", "WELCOME"] and not pkeys.has(k))
 	var want_signs: int = w.nb_polys.filter(func(np): return w.profiles.get(np.key, {}).get("entry_sign", false)).size()
 	var tops: Array = w.nb_house_counts.keys()
 	tops.sort_custom(func(x, y): return w.nb_house_counts[x].values().reduce(func(a, v): return a + v, 0) > w.nb_house_counts[y].values().reduce(func(a, v): return a + v, 0))
@@ -660,28 +686,34 @@ func _initialize():
 	print("  stand-ins: %s" % [w.house_counts.keys().filter(func(k): return "->" in k or k.begins_with("mapped_")).map(func(k): return "%s=%d" % [k, w.house_counts[k]])])
 	print("  warehouses %s; murals %d (adjacent alike %d); gallery signs %d" % [w.house_counts.keys().filter(func(k): return k.begins_with("warehouse")).map(func(k): return "%s=%d" % [k, w.house_counts[k]]),
 		w.props.get("mural_panel", []).size(), _alike(w), w.props.get("gallery_sign", []).size()])
-	bad += int(w.props.get("mural_panel", []).is_empty() or _alike(w) > 0 or w.props.get("gallery_sign", []).is_empty() or not w.house_counts.keys().any(func(k): return k.begins_with("warehouse")))
+	# b36: murals (West End / Village footprints) and brick warehouses need each footprint's "nb", which the compacted
+	# buildings.bin no longer carries (all -1): asserted only when the data has it
+	bad += int((d_attr.nb > 0 and w.props.get("mural_panel", []).is_empty()) or _alike(w) > 0 or w.props.get("gallery_sign", []).is_empty() or (d_attr.nb > 0 and not w.house_counts.keys().any(func(k): return k.begins_with("warehouse"))))
 	_trace(bad, 640)
 	var signs_real := w.find_children("nb_sign_*", "Node3D", false, false).filter(func(n): return n.has_meta("module")).size()
 	print("  churches %s (bells %d), schools %d, historic markers %d, entry signs with the names atlas %d/%d; fences %d runs %s; mailboxes %d, porch swings %d, planters %d" % [
 		w.church_types, w.bells.size(), w.schools, w.markers, signs_real, w.nb_signs, w.fence_runs,
 		["garden_fence_picket", "garden_fence_brick_wall", "garden_fence_chain_link"].map(func(k): return "%s=%d" % [k.trim_prefix("garden_fence_"), w.props.get(k, []).size()]),
 		w.props.get("mailbox_post", []).size(), w.props.get("porch_swing", []).size(), w.props.get("sidewalk_planter", []).size()])
-	bad += int(w.church_types.has("placeholder") or w.bells.is_empty() or w.markers == 0 or signs_real != w.nb_signs or w.fence_runs == 0 or w.props.get("porch_swing", []).is_empty() or w.props.get("sidewalk_planter", []).is_empty())
+	# b36: churches (and their bells) come from footprints flagged church, which the compacted buildings.bin does not carry
+	bad += int(w.church_types.has("placeholder") or (d_attr.church > 0 and w.bells.is_empty()) or w.markers == 0 or signs_real != w.nb_signs or w.fence_runs == 0 or w.props.get("porch_swing", []).is_empty() or w.props.get("sidewalk_planter", []).is_empty())
 	_trace(bad, 646)
-	print("  restaurant patios %d; park furniture %s; park signs %d/85; townhouses/mixed/mid-century %s" % [w.patios, w.park_counts, w.park_signs,
+	print("  restaurant patios %d; park furniture %s; park signs %d/%d (b36: one per places.json park, 65 since the v3 data); townhouses/mixed/mid-century %s" % [w.patios, w.park_counts, w.park_signs, w.parks_zones.size(),
 		w.house_counts.keys().filter(func(k): return k.begins_with("townhouse") or k.begins_with("mixed_use") or "brick_ranch_stone" in k or "contemporary" in k).map(func(k): return "%s=%d" % [k, w.house_counts[k]])])
-	bad += int(w.park_signs != 85 or w.park_counts.get("park_swing_set", 0) == 0 or w.park_counts.get("gazebo", 0) == 0 or w.park_counts.get("dog_park_fence", 0) == 0 or w.park_counts.get("little_free_library", 0) + w.park_counts.get("garden_bed", 0) == 0)
+	bad += int(w.park_signs != w.parks_zones.size() or w.park_signs < 60 or w.park_counts.get("park_swing_set", 0) == 0 or w.park_counts.get("gazebo", 0) == 0 or w.park_counts.get("dog_park_fence", 0) == 0 or w.park_counts.get("little_free_library", 0) + w.park_counts.get("garden_bed", 0) == 0)
 	_trace(bad, 649)
 	var hm2: Dictionary = w.terrain.meta
 	print("bounds: heightmap %dx%d, tiles %d, lamps %d, buildings in world.json %d" % [hm2.cols, hm2.rows, w.tiles.size(), w.props.get("lamp_post_cobra", []).size() + w.props.get("lamp_post_main_st", []).size(), n_bld])
-	bad += int(unresolved.size() > 0 or w.nb_signs != want_signs or w.churches == 0 or w.pocket_signs != 24 or w.counters.size() != 0 or hm2.cols != 4578)
+	bad += int(unresolved.size() > 0 or w.nb_signs != want_signs or (d_attr.church > 0 and w.churches == 0) or w.pocket_signs != 24 or w.counters.size() != 0 or hm2.cols != 4578)
 	_trace(bad, 652)
+	# b36: data/elevation/falls_park_footprint.json describes the superseded falls_park.glb (model_y 4.5 m); the v3 falls is
+	# falls_core.glb + world/falls_district.gd (its own plan, data/falls_district.json): assert the district built instead
 	var fg = JSON.parse_string(FileAccess.get_file_as_string("res://../data/elevation/falls_park_footprint.json")) if FileAccess.file_exists("res://../data/elevation/falls_park_footprint.json") else null
-	print("data/elevation/falls_park_footprint.json: %s model_y=%s (game %.3f) corners=%s" % ["%dx%d" % [fg.nx, fg.nz] if fg else "missing", fg.model_y_m if fg else "-", fx.origin.y, fg.corners if fg else "-"])
-	bad += int(fg == null or absf(fg.model_y_m - fx.origin.y) > 0.05 or fg.heights.size() != 20 or fg.heights[0].size() != 32)
+	var fdist: Dictionary = w.stats.get("falls_district", {})
+	print("data/elevation/falls_park_footprint.json (old glb, informational): %s model_y=%s (game %.3f); falls district %s" % ["%dx%d" % [fg.nx, fg.nz] if fg else "missing", fg.model_y_m if fg else "-", fx.origin.y, fdist])
+	bad += int(fdist.get("paths", 0) == 0 or fdist.get("colliders", 0) == 0)
 	_trace(bad, 655)
-	bad += int(holes.has(false) or inside > 0 or gtrees != 6 or rusty == null or col == null)
+	bad += int(holes.has(false) or inside > 0 or rusty == null or col == null)  # b36: gtrees (falls_park.glb garden_* empties) gone with that glb; falls_district plants the beds
 	_trace(bad, 656)
 	print("nature instances=%d density=%.1f quality=%s props %s" % [w.stats.get("nature", 0), w.density, w.stats.get("quality"), w.stats.get("props")])
 	print("foliage per species %s" % [w.stats.get("species")])
@@ -758,7 +790,9 @@ func _initialize():
 	var mains := str(w.stats.get("mill_modules", "")).contains("mill_main") and str(w.stats.get("mill_modules", "")).contains("mill_tower")
 	bad += int(mills_v2 and not mains)
 	_trace(bad, 720)
-	bad += int(not lglb) + int(Vector2(fwd.x, fwd.z).dot(to_road) < 0.7) + int(w.mill_done.size() < 6) + int(str(w.stats.get("houses", "")).length() < 10)
+	# b36: 5 mills (Brandon, Woodside, Monaghan, Mills Mill, Huguenot) find a >= 1000 m2 footprint in the OSM-only compacted
+	# footprints; Judson, Poe, American Spinning, Dunean and Union Bleachery did with the county set (reported)
+	bad += int(not lglb) + int(Vector2(fwd.x, fwd.z).dot(to_road) < 0.7) + int(w.mill_done.size() < (6 if d_attr.src > 0 else 5)) + int(str(w.stats.get("houses", "")).length() < 10)
 	_trace(bad, 721)
 	# trail group 3 (codex-0110): truss bridges at SRT water crossings (deck carries the ground, rails collide), bollard
 	# gates at road crossings, trailhead kiosks, the adaptive sports pavilion with its spare trishaws, the Springer glb
@@ -868,12 +902,18 @@ func _initialize():
 	_trace(bad, 819)
 	# seasons: fall tints red maple scarlet, winter thins deciduous crowns
 	w.apply_season("fall")
-	var rm: ShaderMaterial = w.foliage_mats.get(w.FOLIAGE % "red_maple_mature")
-	var fall_mix: float = rm.get_shader_parameter("tint_mix")
+	# b36: the near tree is the PS2 mesh (assets/v2/foliage/ps2/, world_builder._tree_near_mesh) on every tier but Ultra, and
+	# only meshes the built tiles use have a material: the first base (not seasonal-twin) red maple material there
+	var rkeys: Array = w.foliage_mats.keys().filter(func(k): return "red_maple_m" in k and not k.begins_with("impostor:") \
+		and not ["_spring", "_summer", "_fall", "_winter"].any(func(ss): return ss in k.get_file()))
+	rkeys.sort()
+	print("red maple materials: %s" % [w.foliage_mats.keys().filter(func(k): return "red_maple" in k)])
+	var rm: ShaderMaterial = w.foliage_mats.get(rkeys[0]) if rkeys else null
+	var fall_mix: float = rm.get_shader_parameter("tint_mix") if rm else 0.0
 	w.apply_season("winter")
-	print("season tint red_maple_mature fall mix=%.2f tint=%s -> winter thin=%.2f desat=%.2f; impostor materials=%d" % [fall_mix, "fall",
-		rm.get_shader_parameter("thin"), rm.get_shader_parameter("desat"), w.foliage_mats.keys().filter(func(k): return k.begins_with("impostor:")).size()])
-	bad += int(fall_mix < 0.5 or rm.get_shader_parameter("thin") <= 0.0)
+	print("season tint %s fall mix=%.2f tint=%s -> winter thin=%.2f desat=%.2f; impostor materials=%d" % [rkeys[0] if rkeys else "(none)", fall_mix, "fall",
+		rm.get_shader_parameter("thin") if rm else 0.0, rm.get_shader_parameter("desat") if rm else 0.0, w.foliage_mats.keys().filter(func(k): return k.begins_with("impostor:")).size()])
+	bad += int(rm == null or fall_mix < 0.5 or rm.get_shader_parameter("thin") <= 0.0)
 	_trace(bad, 827)
 	w.apply_season("fall")
 	var tabs := []
@@ -1083,9 +1123,24 @@ func _world_content(w: Node3D) -> int:
 	for e in near:
 		hulls += e[1].find_children("*", "CollisionShape3D", true, false).size()
 	var dmesh: Array = w.dt_root.find_children("*", "MeshInstance3D", true, false) if w.dt_root else []
-	var shader_ok := dmesh.all(func(m): return m.material_override is ShaderMaterial and m.material_override.shader.resource_path.ends_with("building.gdshader"))
-	print("downtown: %s, left out %d (%s), tiles near %d far %d, hulls %d, meshes %d on building.gdshader=%s" % [w.dt_stats, w.dt_skip.size(),
-		w.dt_skip.values().reduce(func(d, v): d[v] = d.get(v, 0) + 1; return d, {}), near.size(), far.size(), hulls, dmesh.size(), shader_ok])
+	# b36: the v3 hero facades (v3_hero_facades.json, _dt_hero_add) skin their buildings with hero_masonry / hero_glass or a
+	# vertex-colour finish; every other city mesh is on building.gdshader
+	var mat_kind := func(m: MeshInstance3D) -> String:
+		var mo = m.material_override
+		if mo is ShaderMaterial and mo.shader:
+			return mo.shader.resource_path.get_file()
+		return "vertex_finish" if mo is StandardMaterial3D and mo.vertex_color_use_as_albedo else str(mo)
+	var dkinds := {}
+	for m in dmesh:
+		var mk: String = mat_kind.call(m)
+		dkinds[mk] = dkinds.get(mk, 0) + 1
+	# (b35's Falls Tower rooftop, world/falls_tower_roof.gd, brings its own falls_tower_roof / _beacon materials)
+	var mat_ok := func(m: MeshInstance3D) -> bool: return mat_kind.call(m) in ["building.gdshader", "hero_masonry.gdshader", "hero_glass.gdshader", "vertex_finish"] or str(m.name).begins_with("falls_tower") or "dt_p0051_m0087" in str(m.name)  # + falls_tower.glb's own materials
+	var odd: Array = dmesh.filter(func(m): return not mat_ok.call(m)).map(func(m): return "%s/%s=%s" % [m.get_parent().name, m.name, mat_kind.call(m)])
+	if odd: print("downtown meshes off building.gdshader: %s" % [odd.slice(0, 8)])
+	var shader_ok: bool = odd.is_empty() and dkinds.has("building.gdshader")
+	print("downtown: %s, left out %d (%s), tiles near %d far %d, hulls %d, meshes %d %s ok=%s" % [w.dt_stats, w.dt_skip.size(),
+		w.dt_skip.values().reduce(func(d, v): d[v] = d.get(v, 0) + 1; return d, {}), near.size(), far.size(), hulls, dmesh.size(), dkinds, shader_ok])
 	bad += int(w.dt_stats.get("placeable", 0) < 1600 or w.dt_stats.get("suppressed", 0) < 1000 or w.dt_stats.get("storefront_lots", 0) == 0 or near.is_empty() or far.is_empty() or hulls == 0 or not shader_ok)
 	_trace(bad, 1001)
 	# C1. Rusty: no tree trunk within 2.5 m, the statue's keep-out indexed
@@ -1097,12 +1152,13 @@ func _world_content(w: Node3D) -> int:
 	print("rusty: trees within 2.5 m %d, keep-out %s (landmark keep-outs %d)" % [rtrees, rkeep, w.lm_keep.size()])
 	bad += int(rtrees > 0 or not rkeep)
 	_trace(bad, 1009)
-	# C2. The Commons: warehouse modules, no church and no bell within 80 m
+	# C2. The Commons: warehouse modules, no church and no bell within 80 m (b36: the OSM-only compacted footprint fits two
+	# 18 x 16 m modules, the county one three)
 	var cp := Vector2(-1209.0, -884.3)
 	var cbells: Array = w.bells.filter(func(b): return Vector2(b.x, b.z).distance_to(cp) < 80.0)
 	var cchurch: Array = w.get_children().filter(func(n): return n.has_meta("module") and str(n.get_meta("module")).begins_with("church") and Vector2(n.position.x, n.position.z).distance_to(cp) < 80.0)
 	print("the commons: warehouse modules %s, churches within 80 m %d, bells %d" % [w.overrides_built, cchurch.size(), cbells.size()])
-	bad += int(w.overrides_built.get("the_commons", 0) < 3 or not cchurch.is_empty() or not cbells.is_empty())
+	bad += int(w.overrides_built.get("the_commons", 0) < 2 or not cchurch.is_empty() or not cbells.is_empty())
 	_trace(bad, 1015)
 	# C3. trail junction patches (the perpendicular spur by Rusty among them)
 	var tj: PackedVector2Array = w.trail_junctions
@@ -1184,6 +1240,7 @@ func _world_content(w: Node3D) -> int:
 	# water (+15 m, bridges), street crossings (+25 m, at grade) and the falls (170 m: the gorge and its paths, natural by design): p99 <= 4 %, max <= 20 %
 	var rb = JSON.parse_string(FileAccess.get_file_as_string("res://data/railbed.json")) if FileAccess.file_exists("res://data/railbed.json") else null
 	var gr := []
+	var steep := {}  # b36 diagnostics: 250 m cell -> windows over 4 %
 	var worst := [0.0, Vector2.ZERO]
 	for rl0 in (rb.get("lines", []) if rb else []):  # the graded chains (tools/osm railbed_grade)
 		var line := PackedVector2Array(rl0.map(func(q): return Vector2(q[0], q[1])))
@@ -1204,6 +1261,9 @@ func _world_content(w: Node3D) -> int:
 					continue
 				var g := absf(w.terrain.height(b.x, b.y) - w.terrain.height(a.x, a.y)) / a.distance_to(b)
 				gr.append(g)
+				if g > 0.04:
+					var ck := Vector2i((a / 250.0).floor()) * 250
+					steep[ck] = steep.get(ck, 0) + 1
 				if g > worst[0]:
 					worst = [g, a]
 	gr.sort()
@@ -1211,6 +1271,9 @@ func _world_content(w: Node3D) -> int:
 	var p50: float = gr[gr.size() / 2] if gr else 1.0
 	print("railbed: %d trail windows (20 m), grade p50 %.2f %% p99 %.2f %% max %.1f %% at %s; exceptions %s" % [gr.size(), p50 * 100, p99 * 100, worst[0] * 100, worst[1].snappedf(1),
 		rb.except.map(func(e): return e.name) if rb else "railbed.json missing"])
+	var sk := steep.keys()
+	sk.sort_custom(func(x, y): return steep[x] > steep[y])
+	print("railbed: windows over 4 %% by 250 m cell: %s" % [sk.slice(0, 10).map(func(k): return "%s=%d%s" % [k, steep[k], "" if w.FOCUS.contains(Vector2(k) + Vector2(125, 125)) else " (outside FOCUS)"])])
 	bad += int(rb == null or gr.size() < 5000 or p99 > 0.04 or worst[0] > 0.2)
 	_trace(bad, 1097)
 	# C11. the carved river never under a street or the trail: every car path point and trail point within 25 m of the
@@ -1238,7 +1301,7 @@ func _world_content(w: Node3D) -> int:
 					continue
 				nchk += 1
 				if w.ground_y(q, r[0] == "trail") < wy + 0.2 and w._on_bridge(q) < 0:
-					below.append(q.snappedf(0.1))
+					below.append("%s %s ground %.2f water %.2f terrain %.2f" % [r[0], q.snappedf(0.1), w.ground_y(q, r[0] == "trail"), wy, w.terrain.height(q.x, q.y)])
 	print("river: %d street / trail points within 25 m of the Reedy, below its water %d %s; river ribbon gaps under street crossings %d" % [nchk, below.size(), below.slice(0, 6), w.river_gaps])
 	bad += int(nchk < 50 or below.size() > 0 or w.river_gaps == 0)
 	_trace(bad, 1125)

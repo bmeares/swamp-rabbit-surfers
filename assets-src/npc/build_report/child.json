@@ -52,7 +52,7 @@
   },
   "shared_faces": 1136
  },
- "bytes": 4288864,
+ "bytes": 4310032,
  "components": {
   "body": 2080,
   "face_angular": 2092,
@@ -83,6 +83,9 @@
   "outfit_uniform": 5852
  },
  "height_m": 1.164823055267334,
- "sha256": "d533b4a6f60dbfab431e48bf7c408084c3c7bddf31c1be2a6b5efb2e120cf946",
+ "sha256": "7992d7e5df1e6fde81d0d513ba3fbb365cd4b690c5f976dfedcf6844a34356c0",
+ "skirt_slim": {
+  "outfit_sundress": 628
+ },
  "target": "child"
 }

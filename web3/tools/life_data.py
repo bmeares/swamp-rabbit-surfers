@@ -17,7 +17,9 @@ WANDER = {"srt_downtown": "falls_park", "downtown": "main_street", "reedy_river"
 norm = lambda s: re.sub(r'[^a-z0-9]', '', str(s).lower())
 def centroid(ring):
     n = len(ring); return [sum(p[0] for p in ring) / n, sum(p[1] for p in ring) / n]
+story_places = json.load(open(os.path.join(G, 'content', 'story_places.json')))
 def place(pid):
+    if pid.startswith('story:'): return story_places.get(pid[6:], {}).get('xz')
     if pid.startswith('wander:'): pid = WANDER.get(pid[7:], 'main_street')
     if pid in lms: return lms[pid]
     for k in ('hammock_spots', 'restaurants'):
@@ -39,7 +41,7 @@ for n in npcs:
     hp = place(n['home']); home = [round(hp[0], 1), round(hp[1], 1)] if hp and inb(hp) else None
     if not any(s[2] is not None for s in sched) and not home: continue
     out.append({'id': n['id'], 'name': n['name'], 'sex': n.get('sex', 'female'), 'age': n.get('age_band', 'adult'), 'body': n.get('body_type', 'average'), 'outfit': n.get('outfit', ''),
-                'style': n.get('outfit_style', ''), 'hair': n.get('hair'), 'face': n.get('face'), 'greet': n.get('greetings', []), 'dlg': n.get('dialogue_id'), 'sched': sched, 'home': home, 'persona': n.get('personality', '')})
+                'style': n.get('outfit_style', ''), 'hair': n.get('hair'), 'face': n.get('face'), 'greet': n.get('greetings', []), 'dlg': n.get('dialogue_id'), 'sched': sched, 'home': home, 'persona': n.get('personality', ''), 'requires': n.get('requires'), 'story': n.get('story', False)})
 food, seen = [], set()
 for src in (list(places['restaurants'].items()), [(f['name'], f['xz']) for f in places.get('ambient_food', [])]):
     for name, p in src:

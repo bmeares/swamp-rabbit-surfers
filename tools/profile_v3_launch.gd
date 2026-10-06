@@ -20,7 +20,8 @@ func _initialize() -> void:
 	}
 	print("V3_PROFILE_PRELAUNCH user_dir=%s build_files=%d tile_entries=%d" % [
 		user_dir, prelaunch_cache.build_files, prelaunch_cache.tile_entries])
-	load("res://world/env.gd").save_quality("Low")
+	var requested_quality := OS.get_environment("SRS_PROFILE_QUALITY")
+	load("res://world/env.gd").save_quality(requested_quality if requested_quality in ["Basic","Low","High","Ultra"] else "Low")
 	node_added.connect(_node_added)
 	var main: Node = load("res://main.tscn").instantiate()
 	var scene_loaded_ms := Time.get_ticks_msec()
@@ -29,19 +30,25 @@ func _initialize() -> void:
 	while (main.menus == null or main.menus.title_ui == null) and Time.get_ticks_msec() < deadline:
 		await process_frame
 	var title_ms := Time.get_ticks_msec()
+	await main.begin(false)
+	while not main.world_ready and Time.get_ticks_msec() < deadline:
+		await process_frame
+	var world_ready_ms := Time.get_ticks_msec()
 	var world: Node = main.get_node_or_null("World")
 	var result := {
-		"complete": main.menus != null and main.menus.title_ui != null,
+		"complete": main.menus != null and main.world_ready,
 		"process_to_script_ms": start_ms,
 		"user_data_dir": user_dir,
 		"prelaunch_cache": prelaunch_cache,
 		"scene_load_ms": scene_loaded_ms - start_ms,
 		"title_ms": title_ms,
+		"world_ready_ms": world_ready_ms,
 		"milestones_ms": milestones,
 		"world_stages_ms": world.stats.get("ms", {}) if world else {},
 		"scatter_stages_ms": world.stats.get("scatter_stages_ms", {}) if world else {},
 		"world_stage_memory_mb": world.stats.get("mem", {}) if world else {},
 		"build_cache": world.stats.get("build_cache", "") if world else "",
+		"build_cache_path": world._bc_path if world else "",
 		"tiles_built": world.stats.get("tiles_built", 0) if world else 0,
 		"video_memory_mib": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 		"renderer": RenderingServer.get_current_rendering_method(),

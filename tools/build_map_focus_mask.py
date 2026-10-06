@@ -46,4 +46,5 @@ def main():
 
 
 if __name__ == "__main__":
+    import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), ".")); import srs_write_gate; srs_write_gate.require("game/data/map_focus_mask.png")  # b36: real data build only with --write (docs/TESTING.md)
     main()

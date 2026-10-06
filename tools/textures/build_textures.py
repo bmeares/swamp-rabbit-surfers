@@ -14,6 +14,7 @@ import glob, json, os, sys
 import numpy as np
 from PIL import Image, ImageOps
 
+import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), "..")); import srs_write_gate; srs_write_gate.require("game/assets/v3/textures + game/world/surface_atlas.gdshaderinc")  # b36: real data build only with --write (docs/TESTING.md)
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LIB = os.path.expanduser("~/data_pool/immich/library")
 OUT = f"{ROOT}/game/assets/v3/textures"

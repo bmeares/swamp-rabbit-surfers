@@ -1,0 +1,575 @@
+# b36 SOCIAL: friendship with Greenville's named residents (data/content/friends.json; source data/npc/friends.json).
+# A child of content/content.gd. Gentle by design: no decay, never negative, a disliked gift still counts a little.
+#   points    a chat once a game day, a finished gig or chapter (first time), a gift once a day per resident (loved /
+#             liked / neutral / disliked by their own tastes), a delivered photo request (content/photo_requests.gd)
+#   levels    0..5 hearts at levels[i].at points; each level is granted once, in order, whatever raised it:
+#             1 a new line ("Catch up"), 2 a secret (the secrets group's gossip_pick + reveal: a ? on the map),
+#             3 a keepsake for your home (home group grant_item), 4 something to wear (a wardrobe store item, free),
+#             5 a special keepsake and a short personal moment (a cutscene after the conversation, then a card)
+#   gifts     save.gift_bag {gift id: count}; bought "to go" at shop counters (content.open_menu), market tents on
+#             Saturdays, a wrapped gift anywhere; found in parks once a game day (up to 3); a postcard print from any
+#             saved postcard (free, never runs out)
+# Save: save.friends {npc: {pts, lvl, talk_day, gift_day, hint, heard}}, save.gift_bag, save.friend_items (home keepsake
+# ids granted), save.home_pending (granted while no home node existed; flushed once HOME is up), save.forage {day, parks}.
+# Groups: "friends" (this API) and "collection_provider" (collection_sections()).
+# HOME hooks: get_tree().call_group("home", "grant_item", id) for keepsakes (gift_info(id) describes one) and
+# call_group("home", "grant_key") once q_mike_pizza is complete (at completion and on load).
+extends Node
+
+const DATA := "res://data/content/friends.json"
+const MAX := 5
+var content: Node
+var data: Dictionary = {}
+var gifts: Dictionary = {}       # gift id -> row
+var levels: Array = []
+var points: Dictionary = {}
+var _moment := ""                # npc whose max-level moment plays when the conversation closes
+var _key_save = null             # the save the HOME key was last granted for
+var _flush_t := 0.0
+var _forage_t := 0.0
+var last_level_up := {}          # checks / the header: {npc, level, rewards}
+
+func _ready():
+	name = "Friends"
+	add_to_group("friends")
+	add_to_group("collection_provider")
+	var d = JSON.parse_string(FileAccess.get_file_as_string(DATA)) if FileAccess.file_exists(DATA) else {}
+	data = d if d is Dictionary else {}
+	for g in data.get("gifts", []): gifts[g.id] = g
+	levels = data.get("levels", [{"at": 0}])
+	points = data.get("points", {})
+
+func main() -> Node:
+	return content.main if content else null
+
+func st() -> Dictionary:
+	return content.st()
+
+func today() -> int:
+	var m := main()
+	return int(m.env.day) if m and m.get("env") else 0
+
+func npc_row(id: String) -> Dictionary:
+	return data.get("npcs", {}).get(id, {})
+
+func has_friend(id: String) -> bool:
+	return data.get("npcs", {}).has(id)
+
+func rec(id: String) -> Dictionary:
+	var all: Dictionary = st().get_or_add("friends", {})
+	if not all.get(id) is Dictionary: all[id] = {"pts": 0, "lvl": 0}
+	return all[id]
+
+func pts(id: String) -> int:
+	var all = st().get("friends", {})
+	return int(all.get(id, {}).get("pts", 0)) if all is Dictionary and all.get(id) is Dictionary else 0
+
+static func level_for(levels_: Array, p: int) -> int:
+	var l := 0
+	for i in levels_.size():
+		if p >= int(levels_[i].get("at", 0)): l = i
+	return mini(l, MAX)
+
+func level(id: String) -> int:
+	return level_for(levels, pts(id))
+
+func level_name(id: String) -> String:
+	return str(levels[level(id)].get("name", "")) if level(id) < levels.size() else ""
+
+# 0..1 toward the next heart (0 at max).
+func progress(id: String) -> float:
+	var l := level(id)
+	if l >= MAX or l + 1 >= levels.size(): return 0.0
+	var a := int(levels[l].at)
+	var b := int(levels[l + 1].at)
+	return clampf(float(pts(id) - a) / float(maxi(1, b - a)), 0.0, 1.0)
+
+# --- points ---------------------------------------------------------------------------------------------------------
+# Adds friendship and grants every level reached, in order, once. Returns the levels newly reached.
+func add(id: String, amount: int, why := "") -> Array:
+	if not has_friend(id) or amount <= 0: return []
+	var r := rec(id)
+	var before := level(id)
+	r.pts = int(r.get("pts", 0)) + amount
+	var reached: Array = []
+	var granted := int(r.get("lvl", 0))
+	for l in range(granted + 1, level(id) + 1):
+		_grant_level(id, l)
+		reached.append(l)
+	r.lvl = maxi(granted, level(id))
+	if not reached.is_empty():
+		var name_ := npc_name(id)
+		last_level_up = {"npc": id, "level": reached[-1], "rewards": reached.map(func(l): return reward_text(l))}
+		_toast("Friendship · %s" % name_, "%s  ·  %s" % [levels[reached[-1]].get("name", ""), reward_text(reached[-1])])
+	if content and content.talk.visible and content.talk_npc == id: header(id, not reached.is_empty())
+	return reached
+
+func reward_text(l: int) -> String:
+	return str(data.get("rewards", {}).get(str(l), ""))
+
+# A chat once a game day.
+func on_talk(id: String) -> bool:
+	if not has_friend(id): return false
+	var r := rec(id)
+	if int(r.get("talk_day", -999)) == today(): return false
+	r.talk_day = today()
+	add(id, int(points.get("talk_daily", 8)), "talk")
+	return true
+
+# A finished gig / chapter / World Mission (content.advance, first completion).
+func on_mission(giver: String):
+	add(giver, int(points.get("mission", 40)), "mission")
+
+# --- level rewards ----------------------------------------------------------------------------------------------------
+func _grant_level(id: String, l: int):
+	var row := npc_row(id)
+	var r := rec(id)
+	var sc: Dictionary = row.get("shortcut", {})  # SEASONS: a resident mends a shortcut at a friendship level
+	if not sc.is_empty() and int(sc.get("level", 0)) == l:
+		r.shortcut_line = str(sc.get("line", ""))
+		_open_shortcut(str(sc.get("id", "")))
+	match l:
+		2:
+			var sec := get_tree().get_first_node_in_group("secrets") if is_inside_tree() else null
+			if sec and sec.has_method("gossip_pick"):
+				var p: Node3D = main().me() if main() else null
+				var here := Vector2(p.global_position.x, p.global_position.z) if p else Vector2.ZERO
+				var pick = sec.gossip_pick(here)
+				if pick is Dictionary and not pick.is_empty():
+					if sec.has_method("reveal"): sec.reveal(str(pick.id))
+					r.hint = str(pick.get("line", ""))
+			if str(r.get("hint", "")) == "":
+				r.hint = "Keep your eyes open on the trail. Greenville hides little things for people who look."
+		3:
+			var k: Dictionary = row.get("keepsake", {})
+			if not k.is_empty(): grant_home_item(keepsake_id(id))
+		4: _grant_outfit(id)
+		5:
+			if not row.get("special", {}).is_empty(): grant_home_item(special_id(id))
+			_moment = id
+
+func keepsake_id(id: String) -> String: return "friend_%s_keepsake" % id
+func special_id(id: String) -> String: return "friend_%s_special" % id
+
+# HOME: what a friendship keepsake is ({} for an unknown id): {id, name, desc, kind (wall / shelf / rug), color, npc, special}
+func gift_info(item_id: String) -> Dictionary:
+	if not item_id.begins_with("friend_"): return {}
+	var special := item_id.ends_with("_special")
+	var npc := item_id.trim_prefix("friend_").trim_suffix("_special").trim_suffix("_keepsake")
+	var k: Dictionary = npc_row(npc).get("special" if special else "keepsake", {})
+	if k.is_empty(): return {}
+	return {"id": item_id, "name": str(k.get("name", "")), "desc": str(k.get("desc", "")), "kind": str(k.get("kind", "shelf")),
+		"color": str(k.get("color", "c8a060")), "npc": npc, "npc_name": npc_name(npc), "special": special}
+
+func grant_home_item(item_id: String):
+	var s := st()
+	var got: Array = s.get_or_add("friend_items", [])
+	if item_id not in got: got.append(item_id)
+	if not _homes("grant_item").is_empty():
+		for h in _homes("grant_item"): h.grant_item(item_id)
+	else:
+		var pend: Array = s.get_or_add("home_pending", [])
+		if item_id not in pend: pend.append(item_id)
+	var info := gift_info(item_id)
+	if not info.is_empty(): _toast("Keepsake from " + info.npc_name, "%s · for your home" % info.name)
+
+func _flush_home():
+	var s := st()
+	var pend = s.get("home_pending", [])
+	if not pend is Array or pend.is_empty() or _homes("grant_item").is_empty(): return
+	for item_id in pend.duplicate():
+		for h in _homes("grant_item"): h.grant_item(str(item_id))
+	s.home_pending = []
+
+func _open_shortcut(sid: String) -> bool:
+	if sid == "" or not is_inside_tree(): return false
+	var any := false
+	for n in get_tree().get_nodes_in_group("shortcuts"):
+		if n.has_method("open"):
+			if n.has_method("is_open") and n.is_open(sid): continue
+			n.open(sid)
+			any = true
+	return any
+
+# A save whose friendship already passed a shortcut level (older save, or SEASONS' node came up later): open it.
+func _sync_shortcuts():
+	for id in data.get("npcs", {}):
+		var sc: Dictionary = data.npcs[id].get("shortcut", {})
+		if not sc.is_empty() and level(id) >= int(sc.get("level", 99)): _open_shortcut(str(sc.get("id", "")))
+
+# The home nodes that implement a hook (HOME may not have every one yet: nothing is lost, items wait in home_pending).
+func _homes(method: String) -> Array:
+	if not is_inside_tree(): return []
+	return get_tree().get_nodes_in_group("home").filter(func(n): return n.has_method(method))
+
+func _grant_outfit(id: String):
+	var s := st()
+	var owned: Array = s.get_or_add("owned", [])
+	var store: Array = []
+	var m := main()
+	if m and m.get("lifestyle") and m.lifestyle and m.lifestyle.get("catalog"): store = m.lifestyle.catalog.get("store", [])
+	var by_id := {}
+	for it in store: by_id[str(it.get("id", ""))] = it
+	var pick := ""
+	for it_id in npc_row(id).get("outfit", []):
+		if it_id not in owned and (by_id.is_empty() or by_id.has(it_id)): pick = it_id; break
+	if pick == "":  # everything they'd pick is already yours: any wardrobe piece you don't have yet
+		for it in store:
+			if str(it.get("kind", "")) in ["accessory", "outfit", "hair", "helmet_colour"] and int(it.get("price", 0)) > 0 and not it.has("unlock") and it.id not in owned:
+				pick = it.id; break
+	var r := rec(id)
+	if pick == "":
+		s.bucks = int(s.get("bucks", 0)) + 150
+		r.outfit = ""
+		_toast("Gift from " + npc_name(id), "+150 Rabbit Bucks")
+		return
+	owned.append(pick)
+	r.outfit = pick
+	var nm := str(by_id.get(pick, {}).get("name", pick.replace("_", " ").capitalize()))
+	_toast("Gift from " + npc_name(id), "%s · in your wardrobe" % nm)
+
+func outfit_name(id: String) -> String:
+	var pick := str(rec(id).get("outfit", ""))
+	var m := main()
+	if pick != "" and m and m.get("lifestyle") and m.lifestyle and m.lifestyle.get("progression"):
+		var it: Dictionary = m.lifestyle.progression.item(pick)
+		if not it.is_empty(): return str(it.name)
+	return pick
+
+# --- gifts ------------------------------------------------------------------------------------------------------------
+func bag() -> Dictionary:
+	if not st().get("gift_bag") is Dictionary: st().gift_bag = {}
+	return st().gift_bag
+
+func add_gift(gid: String, n := 1):
+	if not gifts.has(gid): return
+	var b := bag()
+	b[gid] = int(b.get(gid, 0)) + n
+
+func gift_name(gid: String) -> String:
+	return str(gifts.get(gid, {}).get("name", gid))
+
+func postcard_count() -> int:
+	var j = st().get("journal", {})
+	return (j.get("postcards", []) as Array).size() if j is Dictionary and j.get("postcards") is Array else 0
+
+# What you could give right now: [[gift id, count]] (a postcard print when you have postcards: it never runs out).
+func giftable() -> Array:
+	var out: Array = []
+	for gid in bag():
+		if int(bag()[gid]) > 0 and gifts.has(gid): out.append([gid, int(bag()[gid])])
+	out.sort_custom(func(a, b): return gift_name(a[0]) < gift_name(b[0]))
+	if postcard_count() > 0: out.append(["postcard_print", -1])
+	return out
+
+# "love" / "like" / "neutral" / "dislike" for this resident and gift.
+func taste(id: String, gid: String) -> String:
+	var row := npc_row(id)
+	var g: Dictionary = gifts.get(gid, {})
+	var keys: Array = [gid] + g.get("tags", [])
+	for k in keys: if k in row.get("dislikes", []): return "dislike"
+	for k in keys: if k in row.get("loves", []): return "love"
+	for k in keys: if k in row.get("likes", []): return "like"
+	if gid == "wrapped_gift": return "like"  # everybody likes a surprise (unless they said otherwise)
+	return "neutral"
+
+func gifted_today(id: String) -> bool:
+	return int(rec(id).get("gift_day", -999)) == today()
+
+# Gives a gift: {ok, tier, line, points}. Once a day per resident; the item is used up (a postcard print is not).
+func give(id: String, gid: String) -> Dictionary:
+	if not has_friend(id) or not gifts.has(gid): return {"ok": false, "line": ""}
+	if gifted_today(id): return {"ok": false, "tier": "already", "line": str(data.get("reactions", {}).get("already", ""))}
+	if gid == "postcard_print":
+		if postcard_count() <= 0: return {"ok": false, "line": ""}
+	elif int(bag().get(gid, 0)) <= 0: return {"ok": false, "line": ""}
+	else:
+		bag()[gid] = int(bag()[gid]) - 1
+		if int(bag()[gid]) <= 0: bag().erase(gid)
+	var tier := taste(id, gid)
+	var r := rec(id)
+	r.gift_day = today()
+	r.gifts = int(r.get("gifts", 0)) + 1
+	var lines: Array = data.get("reactions", {}).get(tier, ["Thank you!"])
+	var line: String = str(lines[int(r.gifts) % lines.size()]).replace("{item}", gift_name(gid))
+	if tier == "love" and str(npc_row(id).get("love_line", "")) != "": line += " " + str(npc_row(id).love_line)
+	var amount := int(points.get("gift_" + tier, 8))
+	add(id, amount, "gift")
+	return {"ok": true, "tier": tier, "line": line, "points": amount}
+
+# Shop counters (content.open_menu): the gifts this restaurant / tent / truck sells, [gift row].
+const CUISINE := {
+	"coffee_beans": ["coffee", "crepe"],
+	"pastry_box": ["bakery", "breakfast", "toast", "belgian", "french", "crepe"],
+	"ice_cream": ["ice_cream", "frozen_yogurt"],
+	"bubble_tea": ["bubble_tea", "juice"],
+	"pizza_box": ["pizza", "italian"],
+	"bbq_plate": ["barbecue", "southern", "regional", "chicken", "cajun", "wings"],
+	"picnic_sandwich": ["sandwich", "american", "burger", "diner"],
+}
+const STALLS := {"Blue Ridge Peaches": "peaches", "Upstate Honey": "honey", "Reedy Greens": "greens", "Paris Mountain Bakery": "bread",
+	"Travelers Rest Pickles": "pickles", "Mill Village Flowers": "flowers", "Foothills Cheese": "cheese", "Swamp Rabbit Jams": "jam"}
+func shop_gifts(rid: String) -> Array:
+	var r: Dictionary = content.data.restaurants.get(rid, {}) if content else {}
+	if r.is_empty(): return []
+	var out: Array = []
+	var cuisine := str(r.get("cuisine", "")).to_lower()
+	if rid.begins_with("market_tent_"):
+		var g: String = STALLS.get(str(r.get("name", "")), "")
+		if g != "": out.append(gifts[g])
+	elif cuisine == "bar":
+		return []
+	else:
+		var hit := false
+		for gid in CUISINE:
+			for word in CUISINE[gid]:
+				if word in cuisine and gifts.has(gid) and gifts[gid] not in out:
+					out.append(gifts[gid])
+					hit = true
+		if not hit and gifts.has("takeout_box"): out.append(gifts.takeout_box)
+	if gifts.has("wrapped_gift"): out.append(gifts.wrapped_gift)
+	return out
+
+func buy_gift(gid: String) -> bool:
+	var g: Dictionary = gifts.get(gid, {})
+	if g.is_empty(): return false
+	var s := st()
+	if int(s.get("bucks", 0)) < int(g.price):
+		main().msg = "Need %d Rabbit Bucks." % int(g.price)
+		return false
+	s.bucks = int(s.bucks) - int(g.price)
+	add_gift(gid)
+	content.commit("%s wrapped to go · a gift for a friend (%d in your bag)" % [g.name, int(bag().get(gid, 0))])
+	return true
+
+# Found in parks: once per park per game day, up to 3 a day.
+const FORAGE_MAX := 3
+func _forage():
+	var m := main()
+	var p: Node3D = m.me() if m else null
+	if p == null or content == null or not content.is_free_exploration(): return
+	var s := st()
+	var f = s.get("forage", {})
+	if not f is Dictionary or int(f.get("day", -1)) != today():
+		f = {"day": today(), "parks": []}
+		s.forage = f
+	if (f.parks as Array).size() >= FORAGE_MAX: return
+	var here := Vector2(p.global_position.x, p.global_position.z)
+	for pk in content.places.get("parks", []):
+		if pk.name in f.parks or not content.in_rings(pk.rings, here): continue
+		f.parks.append(pk.name)
+		var gid := forage_pick(str(pk.get("display", pk.name)), today(), str(m.env.season) if m.get("env") else "fall")
+		add_gift(gid)
+		_toast("Found · " + str(pk.get("display", pk.name)), "%s · a gift for a friend" % gift_name(gid))
+		content.commit("")
+		return
+
+static func forage_pick(park: String, day: int, season: String) -> String:
+	var low := park.to_lower()
+	var opts: Array = ["wildflowers", "wildflowers", "pinecone"]
+	if season == "fall": opts += ["autumn_leaf", "autumn_leaf"]
+	if season == "winter": opts = ["pinecone", "river_stone"]
+	for w in ["falls", "reedy", "unity", "cleveland", "river", "lake", "creek"]:
+		if w in low: opts.append("river_stone"); opts.append("river_stone"); break
+	if "mountain" in low or "forest" in low: opts.append("pinecone")
+	return opts[absi(hash(park + str(day))) % opts.size()]
+
+# --- conversation ------------------------------------------------------------------------------------------------------
+func npc_name(id: String) -> String:
+	return str(content.npc(id).get("name", id)) if content else id
+
+# The header over the dialogue: name, hearts, level name (ui/conversation.gd set_friend).
+func header(id: String, pulse := false):
+	if content == null or not content.talk.has_method("set_friend"): return
+	if not has_friend(id):
+		content.talk.set_friend(npc_name(id), -1, 0.0, "", "")
+		return
+	var note := ""
+	if not last_level_up.is_empty() and last_level_up.npc == id:
+		note = "New: " + ", ".join(PackedStringArray(last_level_up.rewards)).to_lower()
+	content.talk.set_friend(npc_name(id), level(id), progress(id), level_name(id), note, pulse)
+
+# Extra buttons at the start of a conversation: [[text, Callable]].
+func choices(id: String) -> Array:
+	if not has_friend(id): return []
+	var out: Array = []
+	if level(id) >= 1: out.append(["Catch up", show_catch_up.bind(id)])
+	if not giftable().is_empty(): out.append(["Give a gift" + ("" if not gifted_today(id) else " (tomorrow)"), show_gifts.bind(id)])
+	return out
+
+func _page(id: String, text: String, buttons: Array):
+	var talk = content.talk
+	for c in talk.get_children():
+		talk.remove_child(c)
+		c.queue_free()
+	var l := Label.new()
+	l.text = "%s: %s" % [npc_name(id), text]
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	talk.add_child(l)
+	for b in buttons:
+		var btn := Button.new()
+		btn.text = b[0]
+		btn.pressed.connect(b[1])
+		talk.add_child(btn)
+	talk.reset_scroll()
+	talk.layout.call_deferred()
+	header(id)
+	if talk.get_child_count() > 1: (talk.get_child(1) as Control).grab_focus.call_deferred()
+
+func back_to(id: String):
+	var n: Dictionary = content.npc(id)
+	content.show_node(content.data.dialogue[n.dialogue_id].start)
+
+# The newest line they have to share (once heard, a random earlier one), plus their secret from level 2.
+func catch_up_line(id: String) -> String:
+	var row := npc_row(id)
+	var lines: Array = row.get("lines", [])
+	var l := mini(level(id), lines.size())
+	if l <= 0: return ""
+	var r := rec(id)
+	var heard := int(r.get("heard", 0))
+	var i := l - 1
+	if heard >= l: i = absi(hash(str(today()) + id)) % l
+	r.heard = maxi(heard, l)
+	var text: String = lines[i]
+	if l >= 2 and str(r.get("hint", "")) != "" and i == 1: text += "\n\nOh, and between us: " + str(r.hint)
+	if str(r.get("shortcut_line", "")) != "" and not r.get("shortcut_told", false):
+		r.shortcut_told = true
+		text += "\n\n" + str(r.shortcut_line)
+	return text
+
+func show_catch_up(id: String):
+	var text := catch_up_line(id)
+	if level(id) >= 2 and str(rec(id).get("hint", "")) != "" and "between us" not in text:
+		text += "\n\nRemember what I told you? " + str(rec(id).hint)
+	_page(id, text, [["Back", back_to.bind(id)], ["Bye", content.close_talk]])
+
+func show_gifts(id: String):
+	if gifted_today(id):
+		_page(id, str(data.get("reactions", {}).get("already", "")), [["Back", back_to.bind(id)]])
+		return
+	var buttons: Array = []
+	for g in giftable():
+		var gid: String = g[0]
+		var label := gift_name(gid) + ("" if int(g[1]) < 0 else "  ×%d" % int(g[1]))
+		buttons.append([label, _give_pressed.bind(id, gid)])
+	buttons.append(["Never mind", back_to.bind(id)])
+	_page(id, "Oh? What've you got there?", buttons)
+
+func _give_pressed(id: String, gid: String):
+	var res := give(id, gid)
+	content.commit("")
+	var hearts: String = {"love": "They love it!", "like": "They like it.", "neutral": "", "dislike": "Not their thing, but they're touched."}.get(str(res.get("tier", "")), "")
+	_page(id, str(res.get("line", "")), [["Back", back_to.bind(id)], ["Bye", content.close_talk]])
+	if hearts != "": main().msg = "%s · +%d friendship" % [hearts, int(res.get("points", 0))]
+
+# After the conversation closes (content.close_talk): the max-level moment, once.
+func after_talk():
+	if _moment == "": return
+	var id := _moment
+	_moment = ""
+	play_moment(id)
+
+func play_moment(id: String):
+	var row := npc_row(id)
+	var cs = main().get("cutscenes") if main() else null
+	var r := rec(id)
+	if r.get("moment_played", false): return
+	r.moment_played = true
+	var finish := func():
+		var vc = content.victory() if content else null
+		var sp: Dictionary = row.get("special", {})
+		if vc: vc.celebrate({"id": "friend_" + id, "title": npc_name(id), "kicker": "♥  Best friends  ♥", "bucks": 0,
+			"rewards": ["Keepsake: " + str(sp.get("name", ""))] if not sp.is_empty() else [], "lore": [],
+			"line": "%s: “%s”" % [npc_name(id), str(row.get("moment", [""])[-1])], "next": "Your keepsake is waiting at home"})
+	if cs == null or row.get("moment", []).is_empty() or main().me() == null:
+		finish.call()
+		return
+	var lines: Array = []
+	for i in row.moment.size():
+		lines.append({"speaker": id, "text": str(row.moment[i]), "anim": "wave" if i == 0 else "talk"})
+	cs.scenes["friend:" + id] = {"title": npc_name(id), "actors": [id], "lines": lines}
+	cs.play("friend:" + id, finish, true)
+
+# --- per frame (cheap) --------------------------------------------------------------------------------------------------
+func _process(dt: float):
+	if content == null or main() == null: return
+	_flush_t -= dt
+	if _flush_t <= 0.0:
+		_flush_t = 3.0
+		_flush_home()
+		_home_key()
+		_sync_shortcuts()
+	if not _held.is_empty() and not (is_instance_valid(content.mission_complete) and content.mission_complete.active()):
+		var t: Array = _held.pop_front()
+		_show_toast(t[0], t[1])
+	_forage_t -= dt
+	if _forage_t <= 0.0:
+		_forage_t = 2.0
+		if content.get("zones_enabled"): _forage()
+
+# HOME: the house key once the first story mission is done (at completion, and on every load of such a save).
+func _home_key():
+	var s := st()
+	if is_same(s, _key_save) or not content.quest_completed("q_mike_pizza"): return
+	if _homes("grant_key").is_empty(): return
+	_key_save = s
+	for h in _homes("grant_key"): h.grant_key()
+
+func on_quest_done(id: String):
+	if id == "q_mike_pizza":
+		_key_save = null
+		if not _homes("grant_key").is_empty():
+			_key_save = st()
+			for h in _homes("grant_key"): h.grant_key()
+
+var _held: Array = []  # toasts held while a victory card is up (they sat on top of it)
+func _toast(title: String, line: String):
+	var vc = content.mission_complete if content else null
+	if is_instance_valid(vc) and vc.active():
+		_held.append([title, line])
+		return
+	_show_toast(title, line)
+
+func _show_toast(title: String, line: String):
+	var m := main()
+	var prog = m.lifestyle.progression if m and m.get("lifestyle") and m.lifestyle and m.lifestyle.get("progression") else null
+	if prog: prog.toast(title, line)
+	elif m: m.msg = "%s · %s" % [title, line]
+
+# --- collection screen (FIXES renders every collection_provider) -----------------------------------------------------------
+func met() -> Array:
+	var out: Array = []
+	var all = st().get("friends", {})
+	if not all is Dictionary: return out
+	for id in all:
+		if has_friend(id) and int(all[id].get("pts", 0)) > 0: out.append(id)
+	out.sort_custom(func(a, b): return pts(a) > pts(b))
+	return out
+
+func hearts_text(id: String) -> String:
+	return "♥".repeat(level(id)) + "·".repeat(MAX - level(id))
+
+func collection_sections() -> Array:
+	var rows: Array = []
+	for id in met():
+		rows.append({"label": npc_name(id), "value": "%s  %s" % [hearts_text(id), level_name(id)], "done": level(id) >= MAX})
+	var best := met().filter(func(id): return level(id) >= MAX).size()
+	if rows.is_empty(): rows.append({"label": "Say hello to a neighbor", "value": "Chat once a day, bring gifts, take photos they ask for", "done": false})
+	var bag_rows: Array = []
+	for g in giftable():
+		bag_rows.append({"label": gift_name(g[0]), "value": ("×%d" % int(g[1])) if int(g[1]) >= 0 else "from your postcards", "done": false})
+	var out: Array = [{"title": "Friends · %d met · %d best friends" % [met().size(), best], "rows": rows}]
+	if not bag_rows.is_empty(): out.append({"title": "Gift bag", "rows": bag_rows})
+	return out
+
+# The journal's Friends section: [{id, name, level, frac, level_name, likes, next}]
+func journal_rows() -> Array:
+	var out: Array = []
+	for id in met():
+		var row := npc_row(id)
+		var known: Array = []
+		if level(id) >= 1: known = row.get("loves", []).map(func(k): return gift_name(k) if gifts.has(k) else str(k))
+		out.append({"id": id, "name": npc_name(id), "level": level(id), "frac": progress(id), "level_name": level_name(id),
+			"likes": known, "next": reward_text(level(id) + 1) if level(id) < MAX else "Best friends", "gifted": gifted_today(id)})
+	return out

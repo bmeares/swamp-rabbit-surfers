@@ -4,6 +4,7 @@ Major parks get hand-written blurbs (widely known facts only); the rest get a li
 import json, re
 from pathlib import Path
 
+import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), "..")); import srs_write_gate; srs_write_gate.require("data/activities/parks.json")  # b36: real data build only with --write (docs/TESTING.md)
 ROOT = Path(__file__).resolve().parents[2]
 K = lambda n: re.sub(r"[^A-Z0-9]", "", n.upper())  # normalized key: upper case, punctuation/space-insensitive
 

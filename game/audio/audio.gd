@@ -16,6 +16,7 @@
 extends Node
 
 const DIR := "res://assets/v2/audio/%s.ogg"
+const LoadGate = preload("res://world/load_gate.gd")  # b33: threaded loads share one capped gate
 const MANIFEST := "res://assets/v2/audio/manifest.json"
 const SETTINGS := "user://settings.json"
 const VOLS := {"master": "Master", "ambience": "Ambience", "sfx": "SFX", "vehicle": "Vehicle", "music": "Music", "ui": "UI"}
@@ -32,9 +33,11 @@ const LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_
 	"playground_kids_distant", "market_crowd_distant", "people_murmur"]
 const EVENTS := ["freehub_click", "bus_door", "church_bell", "church_bell_noon", "ui_click", "ui_confirm", "ui_back", "coin_pickup",
 	"quest_complete", "park_discovered", "photo_shutter", "hammock_creak", "plane_touchdown", "bicycle_bell", "fireworks_burst",
-	"thunder_distant", "trolley_bell"]
+	"thunder_distant", "trolley_bell", "demo_wrecking_ball", "demo_debris_crash", "demo_bulldozer_push", "demo_dump_truck_dump"]
+# b37 DISTRICT demolition loops (Audio.sfx_loop; not beds: no entry in all_streams) and the parade crowd bed
+const SFX_LOOPS := ["demo_bulldozer_loop", "demo_dump_truck_loop", "parade_crowd_cheer"]
 const BIRD_SPECIES := ["cardinal", "blue_jay", "mockingbird", "wren", "robin", "chickadee", "titmouse", "dove"]
-const VARIANTS := {"fireworks_burst": 3, "thunder_distant": 3, "trolley_bell": 2, "laugh": 6, "chatter": 6, "dog_bark": 4}  # play_event picks <name>_1..N at random (and bird_<species>: 3)
+const VARIANTS := {"fireworks_burst": 3, "thunder_distant": 3, "trolley_bell": 2, "demo_wrecking_ball": 3, "demo_debris_crash": 3, "demo_bulldozer_push": 2, "laugh": 6, "chatter": 6, "dog_bark": 4}  # play_event picks <name>_1..N at random (and bird_<species>: 3)
 const MUTED := ["horn"]  # traffic.gd honks at a blocking player: retired with the other traffic sounds (Bennett 2026-09-25)
 const COOLDOWN := {"church_bell_noon": 50.0, "church_bell": 4.0, "bicycle_bell@": 10.0, "bicycle_bell": 0.4, "trolley_bell": 4.0, "bus_door": 3.0, "thunder_distant": 6.0}
 const FAR := ["church", "fireworks", "thunder"]   # positional events heard across town
@@ -108,8 +111,11 @@ var _stops := []           # trolley stop kerb points (Vector2)
 var _t := 0.0
 var _step_t := 0.0
 var _last := {}
+var _interior_muted := false
 var _world: Node
 var _cache := {}
+var _warm_queue := []
+var _warming := {}
 var played: Array[String] = []  # last 32 events, for checks
 var music: Node                  # audio/music.gd: the generative score on the Music bus
 
@@ -136,8 +142,8 @@ func _init():
 		var p := AudioStreamPlayer3D.new()
 		add_child(p)
 		_pool3d.append(p)
-	for n in all_streams():  # load every stream up front (behind the loading screen), never mid-ride
-		stream(n)
+	for n in all_streams():
+		if not _cache.has(n): _warm_queue.append(n)
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -148,15 +154,40 @@ func _ready():
 
 func stream(n: String) -> AudioStream:
 	if not _cache.has(n):
-		var s: AudioStream = load(DIR % n) if ResourceLoader.exists(DIR % n) else null
+		var s: AudioStream
+		if _warming.has(n):
+			s = LoadGate.fetch(DIR % n)
+			_warming.erase(n)
+		elif ResourceLoader.exists(DIR % n): s = load(DIR % n)
 		if s is AudioStreamOggVorbis:
-			s.loop = n in BEDS or n in OPTIONAL or n in LOOPS
+			s.loop = n in BEDS or n in OPTIONAL or n in LOOPS or n in SFX_LOOPS
 		_cache[n] = s
 	return _cache[n]
 
 # manifest gain (dB) that brings a file to its mix target; unknown files sit low
 func gain(n: String) -> float:
 	return float(man.get(n, {}).get("gain_db", -30.0))
+
+# Warm sounds in small batches; disk reads and Ogg parsing run on workers.
+func _warm_streams():
+	if OS.get_name() == "Linux":
+		return  # keep GDExtension registration on the main thread for native Linux builds
+	for i in mini(2, _warm_queue.size()):
+		if not LoadGate.room(): break  # world loads first; warming is opportunistic
+		var n: String = _warm_queue.pop_front()
+		if _cache.has(n): continue
+		if ResourceLoader.exists(DIR % n) and LoadGate.request(DIR % n) == OK:
+			_warming[n] = true
+	var completed := 0
+	for n in _warming.keys():
+		var status := LoadGate.status(DIR % n)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			stream(n)
+			completed += 1
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			_warming.erase(n)
+			_cache[n] = null
+		if completed >= 2: break
 
 func all_streams() -> Array:
 	var a: Array = BEDS + LOOPS
@@ -245,6 +276,35 @@ func play_event(n: String, at = null, db := 0.0, pitch := 1.0) -> Node:
 		p.max_db = clampf(p.volume_db, -24.0, 6.0)  # no boost when closer than unit_size (max_db floor: -24)
 	p.play()
 	return p
+
+# b37: Audio.sfx(id, pos, db, pitch) is play_event under a friendlier name (demolition sounds: demo_wrecking_ball,
+# demo_debris_crash, demo_bulldozer_push, demo_dump_truck_dump). Audio.sfx_loop(id, parent, db) starts a looping
+# positional engine (demo_bulldozer_loop, demo_dump_truck_loop) that follows `parent` and fades in; sfx_stop fades it out.
+func sfx(id: String, at = null, db := 0.0, pitch := 1.0) -> Node:
+	return play_event(id, at, db, pitch)
+
+func sfx_loop(id: String, parent: Node3D, db := 0.0) -> Node:
+	var s := stream(id)
+	if s == null or parent == null:
+		return null
+	var p := AudioStreamPlayer3D.new()
+	p.stream = s
+	p.bus = "SFX"
+	p.unit_size = 10.0
+	p.max_distance = 140.0
+	p.volume_db = -60.0
+	p.set_meta("sfx_db", gain(id) + db)
+	parent.add_child(p)
+	p.play()
+	create_tween().tween_property(p, "volume_db", gain(id) + db, 0.8)
+	return p
+
+func sfx_stop(p: Node, fade := 0.6):
+	if p == null or not is_instance_valid(p):
+		return
+	var tw := p.create_tween()
+	tw.tween_property(p, "volume_db", -60.0, fade)
+	tw.tween_callback(p.queue_free)
 
 func _on_node_added(n: Node):  # every button in the game clicks; Back/Resume/Close go back, buy/start confirm
 	if n is BaseButton:
@@ -526,6 +586,7 @@ func _process(dt: float):
 	PerfTelemetry.add(&"audio", Time.get_ticks_usec() - _pt)
 
 func _process_body(dt: float):
+	_warm_streams()
 	if not get_tree().paused:
 		_now += dt
 	var m := _main()
@@ -541,8 +602,14 @@ func _process_body(dt: float):
 	var p := _me()
 	var cam := get_viewport().get_camera_3d()
 	var pos: Vector3 = p.global_position if p else (cam.global_position if cam else Vector3.ZERO)
+	var inside := bool(m.lifestyle.inside) if m.get("lifestyle") else false
+	if inside != _interior_muted:
+		_interior_muted = inside
+		_t = 1.0 # refresh ambience immediately when the rider returns outdoors
+	if _interior_muted:
+		_mute_outdoors()
 	_t += dt
-	if _t >= 0.25:
+	if _t >= 0.25 and not _interior_muted:
 		_t = 0.0
 		_update_place(m, pos)
 		target = mix(env.hour, env.season, place, rain)
@@ -559,6 +626,25 @@ func _process_body(dt: float):
 	else:
 		_rider_off()
 	_loops(dt)
+
+func _mute_outdoors():
+	# Ambient beds, birds, crowds and landmark sources belong to the outdoor world.
+	# Stop them at entry so no water or animal sound leaks into a house.
+	for k in beds:
+		target[k] = 0.0
+		gains[k] = 0.0
+		beds[k].stop()
+	for pl in _pts:
+		if is_instance_valid(pl):
+			pl.stop()
+			pl.volume_db = -80.0
+	for n in ["fountain_jets", "splash_pad", "playground_kids_distant", "market_crowd_distant", "people_murmur"]:
+		if loop_db.has(n): loop_db[n] = -80.0
+	for pl in _pool3d:
+		if is_instance_valid(pl): pl.stop()
+	water_db = -80.0
+	var wi := AudioServer.get_bus_index("Water")
+	if wi >= 0: AudioServer.set_bus_volume_db(wi, -80.0)
 
 func _loops(dt: float):  # equal-length XFADE crossfades in gain: a surface change swaps tyres without a gap or a bump
 	for n in loops:

@@ -1,23 +1,23 @@
 {
-  "version": 1,
+  "version": 2,
   "coordinate_system": "Godot right-handed Y-up; all coordinates relative to shared Liberty Bridge/Falls Park local origin and heading. Apply the same world parent transform to camera and instances.",
   "camera": {
     "position_m": [
-      -7,
-      1.75,
-      1.0
+      -18,
+      3.8,
+      3
     ],
     "look_at_m": [
-      0,
-      -3.8,
-      25
+      5,
+      -2,
+      30
     ],
     "up": [
       0,
       1,
       0
     ],
-    "vertical_fov_degrees": 38,
+    "vertical_fov_degrees": 46,
     "aspect_ratio": "16:9",
     "clip_near_m": 0.1,
     "clip_far_m": 500

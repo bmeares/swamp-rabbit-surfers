@@ -67,7 +67,12 @@ func _initialize():
 	if not ev.ablate_event_cast: ev._sync_nearby_cast()
 	var near_cast: Array = ev.festival_cast.get("fall_for_greenville",[])
 	var near_indices: Array = ev.festival_cast_indices.get("fall_for_greenville",[])
-	var cast_ok: bool = near_cast.is_empty() and near_indices.is_empty() if ev.ablate_event_cast else near_cast.size() == ev.NEAR_CAST_POOL and near_indices.size() >= 8 and near_cast.all(func(n): return n.get_child_count() > 0)
+	var cast_ok: bool = near_cast.is_empty() and near_indices.is_empty() and ev.festival_walkers.has("fall_for_greenville")
+	var mm: MultiMesh = ev.festival_crowds.fall_for_greenville.multimesh
+	var before: Transform3D = ev.festival_crowd_xforms.fall_for_greenville[0]
+	ev._clock += 2.0
+	ev._update_festival_walkers()
+	ok("walking crowd", ev.festival_crowd_xforms.fall_for_greenville[0].origin.distance_to(before.origin) > .5 and mm.mesh.get_faces().size()/3<300, "festival figures move along the street with fewer than 300 triangles each")
 	ok("near cast",cast_ok,
 		"%d dressed cast nodes replace %d nearby pooled figures (ablate=%s)" % [near_cast.size(),near_indices.size(),ev.ablate_event_cast])
 	var budget := descendants(ev.root3d)
@@ -97,7 +102,7 @@ func _initialize():
 	await process_frame
 	if not ev.ablate_event_cast: ev._sync_nearby_cast()
 	var dressed_fans: Array = ev.festival_cast_indices.get("drive_game_night",[])
-	ok("stand cast",dressed_fans.is_empty() if ev.ablate_event_cast else dressed_fans.size() >= 8,
+	ok("stand cast",dressed_fans.is_empty() if ev.ablate_event_cast or ev._near_cast_cap()==0 else dressed_fans.size() >= mini(8,ev._near_cast_cap()),
 		"%d nearby seated fans use the dressed cast pool" % dressed_fans.size())
 	stand_camera.queue_free()
 	var au := root.get_node_or_null("Audio")

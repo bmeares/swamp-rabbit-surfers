@@ -17,6 +17,12 @@ class Stub extends Node3D:
 	var msg := ""
 	var env = null
 	var content = null
+	var menus = null      # ui/controller_ui.gd screen() reads main.menus / main.lifestyle (b35 integration: was a script error)
+	var lifestyle = null
+	var map = null
+	var travel = null
+	var menu = null
+	var shop = null
 	var dedicated := false
 	var detail_radius_m := 150.0
 	var terrain: Node3D
@@ -34,6 +40,7 @@ class StubContent extends Node:  # content.gd's Greenlink boarding surface
 	var talk = null
 	var menu = null
 	var photo_cam = null
+	var log_panel = null
 	func board(_p: Node3D, b: Dictionary): riding = b
 
 var bad := 0

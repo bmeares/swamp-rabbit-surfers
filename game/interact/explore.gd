@@ -1,6 +1,6 @@
 # Explore: small rewards for looking (docs/CHECKPOINT-explore.md). A child of the Interact autoload that binds to Main
 # the way Interact does (it never edits main.gd / player.gd) and owns four pieces:
-#   ui/photo_mode.gd       P / R3: the world eases to a stop, a free orbit camera (40-70 mm, tilt, dolly), three grades,
+#   ui/photo_mode.gd       P / R1: the world eases to a stop, a free orbit camera (40-70 mm, tilt, dolly), three grades,
 #                          a rule-of-thirds grid, Enter / RT saves a framed, captioned postcard to user://postcards/
 #   interact/sit.gd        sit and watch: on a seat, after 3 s without input the day runs at 60x, audio ducks, a caption
 #   interact/sightings.gd  the wildlife journal: within 8 m, looking at an animal for 1.5 s stamps "first seen"
@@ -273,4 +273,18 @@ func open_page(k: String) -> Control:
 	page.name = k
 	page.set("ex", self)
 	pu.add_child(page)
+	# The page sits over the pause screen's right-hand column: an opaque card keeps those buttons from showing through.
+	var back := Panel.new()
+	back.name = "PageBacking"
+	back.mouse_filter = Control.MOUSE_FILTER_STOP
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var MENUS = load("res://ui/menus.gd")
+	var sb: StyleBoxFlat = MENUS._box(Color(MENUS.INK, 0.97), Color(MENUS.ACCENT, 0.4), 1, 16, 0, 0)
+	back.add_theme_stylebox_override("panel", sb)
+	back.offset_left = -16
+	back.offset_right = 16
+	back.offset_top = -12
+	back.offset_bottom = 12
+	page.add_child(back)
+	page.move_child(back, 0)
 	return page

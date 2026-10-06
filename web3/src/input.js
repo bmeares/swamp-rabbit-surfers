@@ -65,14 +65,39 @@ export class Input {
     up.textContent = L[0]; dn.style.display = L[1] ? '' : 'none'; if (L[1]) dn.textContent = L[1]; run.textContent = L[2];
     run.style.display = '';
   }
-  poll() {
+  gamepad(dt) {
+    const pad = Array.from(navigator.getGamepads?.() || []).find(p => p?.connected && p.mapping === 'standard');
+    const pressed = i => !!pad?.buttons[i]?.pressed;
+    const prior = this._padButtons || [];
+    const ui = window.__srs?.ui;
+    const mappings = [[0, 'Space'], [1, 'Escape'], [2, 'KeyF'], [3, 'Tab'], [4, 'KeyQ'], [5, 'KeyE'], [9, 'Escape'], [8, 'KeyM'], [10, 'ShiftLeft'], [11, 'KeyP'], [12, 'KeyJ'], [13, 'KeyC']];
+    for (const [i, code] of mappings) {
+      const down = pressed(i);
+      if (down === !!prior[i]) continue;
+      if (code === 'Tab') { if (ui?.playing) this.tabEv.push(down ? 1 : 0); continue; }
+      if (down && i === 0 && ui && !ui.playing && document.activeElement?.tagName === 'BUTTON') { document.activeElement.click(); continue; }
+      window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code === 'Escape' ? 'Escape' : code === 'Space' ? ' ' : code.replace('Key', ''), bubbles: true }));
+    }
+    if (ui && !ui.playing && (pressed(12) && !prior[12] || pressed(13) && !prior[13])) {
+      const buttons = [...document.querySelectorAll('button')].filter(b => !b.disabled && b.getClientRects().length);
+      const index = buttons.indexOf(document.activeElement), direction = pressed(12) ? -1 : 1;
+      buttons[(index + direction + buttons.length) % buttons.length]?.focus();
+    }
+    this._padButtons = pad ? pad.buttons.map(b => b.pressed) : [];
+    const axis = i => { const value = pad?.axes[i] || 0; return Math.abs(value) < .18 ? 0 : Math.sign(value) * (Math.abs(value) - .18) / .82; };
+    this.lookX += axis(2) * 420 * dt; this.lookY += axis(3) * 420 * dt;
+    const trigger = (pad?.buttons[7]?.value || 0) - (pad?.buttons[6]?.value || 0);
+    return { x: axis(0), y: trigger || -axis(1), pitch: axis(3) };
+  }
+  poll(dt = 1 / 60) {
+    const pad = this.gamepad(Math.min(dt, .1));
     const k = this.keys, now = (c) => k.has(c) ? 1 : 0;
     let x = now('KeyD') + now('ArrowRight') - now('KeyA') - now('ArrowLeft');
     let y = now('KeyW') + now('ArrowUp') - now('KeyS') - now('ArrowDown');
     const thrKeys = now('KeyW') - now('KeyS');
     const pitchKeys = now('ArrowDown') - now('ArrowUp');          // Godot: Down = pitch up (pull back), Up = pitch down
     const sx = this.stick.x, sy = this.stick.y;
-    x += sx; y += sy;
+    x += sx + pad.x; y += sy + pad.y;
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     const clampv = (v) => v < -1 ? -1 : v > 1 ? 1 : v;
     if (!!this.tbtn.mode !== !!this._tm) { this._tm = !!this.tbtn.mode; this.tabEv.push(this._tm ? 1 : 0); }   // touch MODE button (ui/touch.js sets tbtn.mode)
@@ -82,7 +107,7 @@ export class Input {
     const edges = new Set();
     for (const c of ['Space', 'KeyG', 'KeyB', 'TouchRun', 'TouchMode', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7']) if (this.edges.delete(c)) edges.add(c);
     const jumpPressed = edges.has('Space');
-    const r = { mx: x, my: y, thr: clampv(thrKeys + (this.tbtn.up ? 1 : 0) - (this.tbtn.down ? 1 : 0)), pitch: clampv(pitchKeys - sy),
+    const r = { mx: x, my: y, thr: clampv(thrKeys + pad.y + (this.tbtn.up ? 1 : 0) - (this.tbtn.down ? 1 : 0)), pitch: clampv(pitchKeys - sy + pad.pitch),
       yaw: now('KeyQ') - now('KeyE'), up: jump, jump, jumpPressed,
       down: k.has('ControlLeft') || k.has('ControlRight') || k.has('KeyC') || this.tbtn.down, jetDown: k.has('ControlLeft') || k.has('ControlRight') || k.has('KeyC'),
       sprint: k.has('ShiftLeft') || k.has('ShiftRight') || this.tbtn.run,

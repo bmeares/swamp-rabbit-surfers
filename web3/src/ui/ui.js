@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+import nativeVista from '../../../game/assets/v2/vista/menu_vista.json' with {type:'json'};
 // Web UI controller: state machine (loading -> title -> play <-> pause/map), settings application, save/restore, HUD + touch + menus.
 // main.js wiring (three hooks): `const ui = createUI({q, benchMode, BASE})` early, `ui.attach(ctx)` once the game exists, then per frame
 //   `ui.playing` / `ui.paused` gate the simulation, `ui.frame(rawDt, dt)` after render, `ui.titleCam(camera, t)` for the vista, `ui.onReady()`.
@@ -14,7 +16,7 @@ import { fastTravel } from './travel.js';
 import { installPhoto } from '../photo/index.js';
 import { Wardrobe } from '../wardrobe/index.js';
 
-const TITLE_HOUR = 16.4;   // late-afternoon gold (Godot: 18:30 fall)
+const TITLE_HOUR = 18.5;   // late-afternoon gold (Godot: 18:30 fall)
 const SKIP_PARAMS = ['at', 'mode', 'hour', 'shot', 'notitle', 'alt', 'pitch', 'bench'];
 
 export function createUI({ q, benchMode, BASE }) {
@@ -45,6 +47,7 @@ export function createUI({ q, benchMode, BASE }) {
   const menus = ui.menus = new Menus(root, ui);
   document.body.dataset.ui = state;
   const loadEl = document.getElementById('load');
+  if(loadEl)loadEl.style.backgroundImage=`linear-gradient(#111a2488,#111a24aa),url('${BASE}ui/loading/b7_unity_ultra.png')`;
 
   // ---- loading screen: tips ---------------------------------------------------------------------------
   let tips = [], tipI = 0, tipT = 0;
@@ -61,17 +64,20 @@ export function createUI({ q, benchMode, BASE }) {
     if (s.renderRes === 'Native') pr = dpr;
     else if (s.renderRes === '720p') pr = 720 / short;
     else if (s.renderRes === '1080p') pr = 1080 / short;
-    else pr = Math.min(dpr, s.quality === 'Low' ? 1.25 : 1.5);
+    else pr = Math.min(dpr, s.quality === 'Basic' ? 480 / short : s.quality === 'Low' ? 1 : s.quality === 'Ultra' ? 2 : 1.5);
     c.renderer.setPixelRatio(Math.max(0.5, Math.min(pr, dpr)));
-    const sh = s.quality !== 'Low';
+    const sh = !['Basic', 'Low'].includes(s.quality);
+    c.world.radius = {Basic:330,Low:520,High:760,Ultra:1100}[s.quality] || 760;
+    c.renderer.shadowMap.type = s.quality === 'Ultra' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     if (c.renderer.shadowMap.enabled !== sh) { c.renderer.shadowMap.enabled = sh; c.scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); }); }
     c.renderer.setSize(innerWidth, innerHeight, false);
   }
   function apply(key, value) {
+    window.dispatchEvent(new CustomEvent('srs:settings',{detail:{key,value}}));
     if (key === 'quality' || key === 'renderRes') { ui._userRender = true; applyRender(); }
     else if (key === 'showFps' || key === 'minimap') hud.applyPrefs(Save.settings);
     else if (key === 'freePlay') { ui.ctx?.player.setFreePlay?.(!!value); try { localStorage.setItem('srs.freeplay', value ? '1' : '0'); } catch { /* */ } Save.data.freePlay = !!value; Save._dirty = true; window.dispatchEvent(new CustomEvent('srs:toast', { detail: { text: value ? 'Free play: every ride and look unlocked.' : 'Free play off: rides as earned.' } })); }
-    const dbg = document.getElementById('hud'); if (dbg && key === 'showFps') dbg.style.display = value ? '' : 'none';
+    const dbg = document.getElementById('hud'); if (dbg && key === 'showFps') dbg.style.display = 'none';
   }
 
   // ---- attach ----------------------------------------------------------------------------------------------
@@ -84,7 +90,7 @@ export function createUI({ q, benchMode, BASE }) {
     if (isMobile() || 'ontouchstart' in window) touch.enable(true);
     else addEventListener('touchstart', () => touch.enable(true), { once: true, passive: true });
     hud.applyPrefs(Save.settings);
-    const dbg = document.getElementById('hud'); if (dbg && !benchMode) dbg.style.display = Save.settings.showFps ? '' : 'none';
+    const dbg = document.getElementById('hud'); if (dbg && !benchMode) dbg.style.display = 'none';
     applyRender();
     if (Save.settings.freePlay) ctx.player.setFreePlay?.(true);
     hud.setBucks(Save.bucks());
@@ -110,8 +116,8 @@ export function createUI({ q, benchMode, BASE }) {
     menus.hideTitle(); c.player.group.visible = true;
     c.player.setFreePlay?.(!!Save.settings.freePlay); try { localStorage.setItem('srs.freeplay', Save.settings.freePlay ? '1' : '0'); } catch { /* */ }
     const x = r?.pos?.x ?? c.start[0], z = r?.pos?.z ?? c.start[1], hd = r?.pos?.heading;
-    c.player.setMode(r?.mode || 'bike');
-    ui.frozen = false; c.setHour(r?.hour ?? 10);
+    c.player.setMode(r?.mode || 'walk');
+    ui.frozen = false; c.setHour(r?.hour ?? 18.5);
     const far = c.teleport(x, z, hd, r?.pos?.alt || 0);
     if (far) { ui.veil = true; loadEl.style.display = ''; loadEl.classList.add('veil'); loadEl.style.opacity = 1; }
     ui.state = 'play'; hud.show(true); hud.setBucks(S.bucks()); hud.applyPrefs(Save.settings); showHint();
@@ -123,7 +129,7 @@ export function createUI({ q, benchMode, BASE }) {
   ui.pause = () => { if (ui.state !== 'play' && !ui.mapOpen) return; if (ui.mapOpen) ui.toggleMap(false); ui.saveNow(); ui.state = 'pause'; touch.releaseAll(); hud.show(false); menus.showPause(); if (document.pointerLockElement) document.exitPointerLock(); };
   ui.resume = () => { if (ui.state !== 'pause') return; ui.state = 'play'; hud.show(true); menus.hidePause(); canvasFocus(); ui.saveNow(); };
   ui.toTitle = () => { ui.saveNow(); ui.state = 'title'; ui.titleFov = true; ui.veil = false; touch.releaseAll(); menus.hidePause(); hud.show(false); ui.ctx.player.group.visible = false; ui.ctx.setHour(TITLE_HOUR); ui.ctx.teleport(ui.ctx.start[0], ui.ctx.start[1]); menus.showTitle(); };
-  ui.saveNow = () => { if (!ui.ctx || ui.state === 'title' || ui.state === 'loading') return; capture(Save); Save.flush(); };
+  ui.saveNow = () => { if (!ui.ctx || ui.state === 'title' || ui.state === 'loading') return; capture(Save); if (window.__srs?.story?.lifestyle?.inside) { const s = window.__srs.story.lifestyle.outside; Save.data.pos = {x:s.x,y:s.y,z:s.z,heading:s.heading}; } Save.flush(); };
   function capture(S) {
     const c = ui.ctx, p = c.player; const g = c.world.groundAt ? c.world.groundAt(p.pos.x, p.pos.z, p.pos.y) : 0;
     S.patch({ pos: { x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), y: +p.pos.y.toFixed(2), heading: +p.heading.toFixed(3), alt: p.mode === 'jetpack' ? +Math.max(0, p.pos.y - g).toFixed(1) : 0 }, mode: p.mode, hour: +c.getHour().toFixed(2), freePlay: !!Save.settings.freePlay });
@@ -131,14 +137,12 @@ export function createUI({ q, benchMode, BASE }) {
   // title vista: a slow drift on the Liberty Bridge deck over the falls (Godot menu_vista.json)
   ui.titleCam = (camera, t) => {
     if (ui.overlay?.camera) return;   // the wardrobe turntable owns the camera
-    const c = ui.ctx, st = c.start, f = c.falls;
-    const dx = st[0] - f.x, dz = st[1] - f.z, d0 = Math.hypot(dx, dz), base = Math.atan2(dx, dz);
-    const a = base + Math.sin(t * 0.07) * 0.42 + 0.35, r = d0 + 26 + Math.sin(t * 0.05) * 6;   // a slow arc behind the deck
-    const x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r;
-    const gy = Math.max(c.hf.at(x, z), c.hf.at(st[0], st[1]));
-    camera.position.set(x, gy + 13 + Math.sin(t * 0.06) * 1.5, z);
-    camera.lookAt(f.x + 6, c.hf.at(f.x, f.z) + 2, f.z - 4);
-    camera.fov = 46; camera.updateProjectionMatrix();
+    const meta=ui.ctx.meta,lm=meta.lm_models.find(l=>l.id==='liberty_bridge');
+    const transform=point=>new THREE.Vector3(...point).applyAxisAngle(new THREE.Vector3(0,0,1),meta.liberty.angle).add(new THREE.Vector3(0,5.7,0)).applyAxisAngle(new THREE.Vector3(0,1,0),-lm.h*Math.PI/180).add(new THREE.Vector3(lm.x,meta.liberty.origin_y,lm.z));
+    const at=transform(nativeVista.camera.position_m),target=transform(nativeVista.camera.look_at_m);
+    at.x+=Math.sin(t*.06)*.6;at.y+=Math.sin(t*.09)*.2;
+    camera.position.copy(at);camera.lookAt(target);
+    camera.fov=nativeVista.camera.vertical_fov_degrees||38;camera.updateProjectionMatrix();
   };
   ui.leaveTitleCam = (camera) => { ui.titleFov = false; camera.fov = ui.ctx.fov(); camera.updateProjectionMatrix(); };
   // zero a polled input object (menus / title / pause own the keyboard and touch)
@@ -178,7 +182,7 @@ export function createUI({ q, benchMode, BASE }) {
     ui.wardrobe?.frame(rawDt);
   };
   addEventListener('keydown', e => {
-    if (e.code === 'F3') { e.preventDefault(); e.stopImmediatePropagation(); ui.setSetting('showFps', !Save.settings.showFps); const d = document.getElementById('hud'); if (d) d.style.display = Save.settings.showFps ? '' : 'none'; return; }
+    if (e.code === 'F3') { e.preventDefault(); e.stopImmediatePropagation(); ui.setSetting('showFps', !Save.settings.showFps); const d = document.getElementById('hud'); if (d) d.style.display = 'none'; return; }
     if (e.code === 'Escape') {
       if (typing() && document.activeElement) { document.activeElement.blur(); return; }
       if (ui.overlay) { ui.overlay.close(); return; }

@@ -92,11 +92,11 @@ ok(SD.signs.some(s => /History Museum/.test(s[0])) && SD.signs.some(s => /Librar
 {
   const S = host(); S.shops.gating.armed = true; S.shops.gating.apply(true); const sh = S.shops, st = SD.bcycle.find(b => b.name === 'City Hall'); at(S, st.x + 2, st.z);
   let t = sh.scan(S.player); ok(t && t.sub === 'bcycle' && /Rent a BCycle/.test(t.text), 'F prompt at the City Hall station (real coordinates)');
-  ok(sh.rent(t.s) && sh.rented && S.player.mode === 'bike' && S.player.allowed.has('bike'), 'rent: the rider is on a bike, bike allowed'); ok(Math.abs(sh.rentalLeft - RENTAL_S) < 0.01 && sh.rows()[0].s === '5:00 left', '5 minute clock shown in the tracker');
+  ok(sh.rent(t.s) && sh.rented && S.player.mode === 'bike' && S.player.allowed.has('bike'), 'rent: the rider is on a bike, bike allowed'); ok(sh.rentalLeft === Infinity && sh.rows()[0].s === 'No time limit', 'tracker shows an open-ended rental');
   t = sh.scan(S.player); ok(/Return the BCycle/.test(t.text), 'the prompt turns into Return');
-  for (let i = 0; i < 100; i++) sh.update(1, S.player); ok(sh.rented && Math.abs(sh.rentalLeft - 200) < 1.5, 'clock runs (200 s left after 100 s)');
-  for (let i = 0; i < 201; i++) sh.update(1, S.player); ok(!sh.rented && S.player.mode === 'walk' && !S.player.allowed.has('bike') && /BCycle time is up/.test(toasts.at(-1)), 'time up: BCycle returned, rider on foot');
-  sh.rent(t.s); sh.rent(t.s); ok(!sh.rented && S.player.mode === 'walk', 'F at a station returns it early');
+  for (let i = 0; i < 100; i++) sh.update(1, S.player); ok(sh.rented && sh.rentalLeft === Infinity, 'rental remains open after 100 seconds');
+  for (let i = 0; i < 201; i++) sh.update(1, S.player); ok(sh.rented && S.player.mode === 'bike', 'rental remains active beyond the former expiry');
+  sh.rent(t.s); ok(!sh.rented && S.player.mode === 'walk', 'F at a station returns it early');
   S.save.data.progress.owned.push('bike'); ok(!sh.rent(t.s) && /own/.test(toasts.at(-1)), 'owning a bike: no rental needed');
   at(S, st.x + 30, st.z); ok(!sh.scan(S.player), 'no prompt 30 m from a station');
 }

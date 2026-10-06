@@ -100,7 +100,7 @@ export class Parked {
           quad(upos, uidx, hf, [ax, az], [bx, bz], [cx, cz], [dx, dz], BAY_LIFT);
           const w = 0.07, nx = -ez * w, nz = ex * w;
           quad(pos, idx, hf, [ax - nx, az - nz], [ax + nx, az + nz], [ax + ex * 6 - nx, az + ez * 6 - nz], [ax + ex * 6 + nx, az + ez * 6 + nz], BAY_LIFT + 0.012);
-          if (hash01(qx, qz) > MAIN_FILL) continue;
+          if (k % 6 < 2 || hash01(qx, qz) > MAIN_FILL) continue;
           const nfx = ex, nfz = ez;   // nose: 60 degrees to the street toward the kerb (Godot: r * (f*0.5 + out*0.866))
           if (this.place(rec.cars, qx, qz, nfx, nfz, kindOf(hash01(qx, qz, 1)), (hash01(qx, qz, 2) * 10) | 0, 0.92, 0.94, rec)) this.stat.main++;
         }

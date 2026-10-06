@@ -120,10 +120,15 @@ function buildRoads(list, R, decks, paths, tr, props, occ, cars) {
       const L = [lx, yl, lz], Rr = [rx, yr, rz], C = [X[i], (yl + yr) / 2, Z[i]];
       const ghost = (g0 && i === 0) || (g1 && i === n - 1);
       const skipSeg = (g0 && i === 1) || (g1 && i === n - 1);
-      if (prevL && !skipSeg && !(cls >= 9 && !br && DK.length && underDeck((X[i - 1] + X[i]) / 2, (Z[i - 1] + Z[i]) / 2, (prevC[1] + yc) / 2) && underDeck(X[i], Z[i], yc))) {
+      if (prevL && !skipSeg) {
         const u0 = prevS, u1 = s;
         const segBr = br && prevBr;
-        const k = segBr ? 5 : kind;
+        const inPark=(meta.falls_park_rings||[]).some(ring=>{
+          const x=(X[i-1]+X[i])/2,z=(Z[i-1]+Z[i])/2;let inside=false;
+          for(let a=0,b=ring.length-1;a<ring.length;b=a++)if((ring[a][1]>z)!==(ring[b][1]>z)&&x<(ring[b][0]-ring[a][0])*(z-ring[a][1])/(ring[b][1]-ring[a][1])+ring[a][0])inside=!inside;
+          return inside;
+        });
+        const k = segBr ? 5 : cls===11 && inPark ? 1 : kind;
         const sf = [k, hw, cls, seed];
         const col = WHITE;
         tri(target, prevL, prevR, L, [0, 1, 0], [[u0, hw], [u0, -hw], [u1, hw]], col, sf);
@@ -251,6 +256,18 @@ function buildBuildings(list, types, R, fp, occ) {
     fp.push(top, P.length, minx, minz, maxx, maxz);
     for (const p of P) fp.push(p[0], p[1]);
     if (occ) occ.poly(P, minx, minz, maxx, maxz);
+    // Keep footprint collisions and scatter occupancy; the authored landmark supplies the visible facade.
+    const hero = (meta.lm_models || []).find(l => {
+      if (!l.bounds || l.id === 'liberty_bridge') return false;
+      const a = l.h * Math.PI / 180, dx = cx - l.x, dz = cz - l.z;
+      const x = Math.cos(a) * dx + Math.sin(a) * dz, z = -Math.sin(a) * dx + Math.cos(a) * dz;
+      return x >= l.bounds[0] && x <= l.bounds[0] + l.bounds[2] && z >= l.bounds[1] && z <= l.bounds[1] + l.bounds[3];
+    });
+    if (hero) {
+      // A stadium's open playing field is walkable; the footprint is not a solid building.
+      if(hero.id==='fluor_field')fp.splice(fp.length-6-P.length*2);
+      continue;
+    }
     const gable = td[3] && P.length === 4 && A < 450 && H < 12;
     const par = gable ? 0 : (style === 3 || style === 4 ? 0.3 : 0.55);
     const eave = gable ? top - Math.min(2.6, H * 0.4) : top + par;
@@ -423,9 +440,19 @@ async function build(tx, tz) {
   };
   const rgb = [0, 0, 0];
   for (let i = 0; i < trees.length; i++) {
-    const [x, z, at, inv] = trees[i];
-    if (occ.at(x, z)) continue;
+    let [x, z, at, inv] = trees[i];
     const isInv = (at & 4096) !== 0;
+    const clear=(a,b)=>[-.8,0,.8].every(dx=>[-.8,0,.8].every(dz=>!occ.at(a+dx,b+dz)));
+    if(!clear(x,z)){
+      if(!isInv)continue;
+      let relocated=false;
+      for(let distance=2;distance<=12&&!relocated;distance+=2)for(let angle=0;angle<16;angle++){
+        const a=x+Math.cos(angle*Math.PI/8)*distance,b=z+Math.sin(angle*Math.PI/8)*distance;
+        if(a<tx*T+2||a>(tx+1)*T-2||b<tz*T+2||b>(tz+1)*T-2||!clear(a,b))continue;
+        x=a;z=b;relocated=true;break;
+      }
+      if(!relocated)continue;
+    }
     const ev = at & 1, sc = (at >> 1) & 3, grp = (at >> 3) & 3, vr = (at >> 5) & 7;
     const r1 = hash(x * 1.31, z * 0.77);
     let sp = isInv ? INV[((at >> 8) & 15) % 6] : pick(ev, grp, r1);

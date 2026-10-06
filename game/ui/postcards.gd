@@ -63,13 +63,18 @@ func _ready():
 	fl.name = "Frames"
 	fl.text = ("Frames %d / %d  ·  %s" % [frames.size(), ex.spots.list.size() + 1, ", ".join(frames)]).to_upper()
 	fl.theme_type_variation = "SmallCaps"
-	fl.add_theme_font_size_override("font_size", 13)
+	fl.add_theme_font_size_override("font_size", 15)
 	fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(fl)
 	if cards.is_empty():
 		var e := Label.new()
 		e.name = "Empty"
-		e.text = "No postcards yet. Press P anywhere to step out of the moment, frame it, and press Enter to keep it."
+		if OS.has_feature("mobile"):
+			e.text = "No postcards yet. Open the postcard camera, frame a view, and tap Save."
+		elif preload("res://ui/input_prompts.gd").pad():
+			e.text = "No postcards yet. Press R1 to frame a view, then R2 to save it."
+		else:
+			e.text = "No postcards yet. Press P anywhere to step out of the moment, frame it, and press Enter to keep it."
 		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		e.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.72))
 		v.add_child(e)
@@ -142,7 +147,9 @@ func _card(m: Dictionary) -> VBoxContainer:
 	line.name = "Line"
 	line.text = ("%s  ·  %s  ·  %s" % [m.get("short", ""), str(m.get("season", "")).capitalize(), m.get("clock", "")]).to_upper()
 	line.theme_type_variation = "SmallCaps"
-	line.add_theme_font_size_override("font_size", 11)
+	line.add_theme_font_size_override("font_size", 13)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.custom_minimum_size.x = THUMB.x
 	c.add_child(line)
 	return c
 

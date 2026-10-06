@@ -33,6 +33,17 @@ def bench(g,x,y,length=4):
   bevel(g,(x+dx,y,.28),(.14,.76,.5),'steel',.025)
   for yy in [-.30,.30]:g.ellipsoid((x+dx,y+yy,.563),(.016,.016,.004),'chrome',segments=8,rings=4)
 
+def append_text_centered(g,text,where,size,region='white'):
+ # b37: append_text() aligns the text TOP at `where`, so the lettering hung down over the planter coping. This one centres the
+ # lettering's vertical extent on where.z (the glyph bounding box, not the line box).
+ import bpy,math
+ bpy.ops.object.text_add(location=(0,0,0),rotation=(math.pi/2,0,math.pi));o=bpy.context.object;o.data.body=text;o.data.align_x='CENTER';o.data.size=size;o.data.extrude=.006;o.data.bevel_depth=.0015;o.data.resolution_u=5;bpy.ops.object.convert(target='MESH')
+ zs=[(o.matrix_world@v.co).z for v in o.data.vertices];dz=where[2]-(min(zs)+max(zs))*.5
+ start=len(g.v)
+ for v in o.data.vertices:
+  q=o.matrix_world@v.co;g.vert((q.x+where[0],q.y+where[1],q.z+dz))
+ for f in o.data.polygons:g.face([start+i for i in f.vertices],[g.uv_at(region,.5,.5)]*len(f.vertices))
+ bpy.data.objects.remove(o,do_unlink=True)
 def stone_planter(g,x,y,w,d):
  box(g,(x,y,.52),(w,d,1.04),'leather')
  for row in range(4):
@@ -134,8 +145,8 @@ def peace_center():
  for x in [-20.9,20.9]:
   for y in [-25.6,1.55]:g.rod((x,y,.15),(x,y,25.9),.07,'steel',sides=12)
  # Front monument matches the long stone seat wall and raised silver letters.
- stone_planter(g,1,29.5,23,2.1);bevel(g,(1,30.62,1.65),(21,.15,1.55),'steel',.025)
- append_text(g,'THE PEACE CENTER',(1,30.73,1.22),1.03,'white')
+ # b38: the front monument (planter + steel panel + 'THE PEACE CENTER') is built at runtime by game/world/landmark_signs.gd, sitting on the terrain
+ # (the plaza slope buries 1-2 m of it here, which cut the lettering off)
  for x in [-29,29]:stone_planter(g,x,23.5,4.5,11)
  for x,y in [(-19,24),(19,24),(-19,31),(19,31)]:bench(g,x,y,5)
  for x in [-33,33]:

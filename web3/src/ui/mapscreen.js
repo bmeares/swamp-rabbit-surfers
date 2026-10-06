@@ -121,6 +121,7 @@ export class MapScreen {
   // ---- pin card ---------------------------------------------------------------------------------------------------
   pick(x, z, name, sub) { this.animateTo(x, z, Math.max(this.view.zoom, 8.5)); this.setPin({ x, z, name, sub: sub || '' }); if (this.side.classList.contains('open') && this.panelW === 0) this.side.classList.remove('open'); }
   setPin(p) {
+    if (p && this.MD?.ready && !this.MD.inside(p.x, p.z, 0)) p = null;
     this.pin = p; this.dirty = true; if (!p) { this.pinEl.classList.add('hidden'); return; }
     const MD = this.MD, ok = MD && MD.ready ? MD.inside(p.x, p.z, 6) : true; p.ok = ok;
     this.pinEl.classList.remove('hidden'); this.pinEl.querySelector('.mp-pn').textContent = ok ? (p.name || 'This spot') : 'Greenville ends here';

@@ -5,7 +5,7 @@
 // Everything feeds the same Input object the keyboard does (stick, tbtn, edges, lookX/lookY), so game code is unchanged.
 import { ICON } from './icons.js';
 
-const STICK_R = 64, DEAD = 0.14;
+const STICK_R = 56, DEAD = 0.14;
 const WHEELS = ['bike', 'ebike', 'trishaw', 'skates'];
 
 export class TouchControls {
@@ -72,7 +72,7 @@ export class TouchControls {
   }
   placeStick() {   // the ring floats to where the thumb lands (Godot: stick_c), and springs home on release
     const s = this.stickEl.style;
-    if (this.floating) { s.left = (this.sc[0] - 66) + 'px'; s.top = (this.sc[1] - 66) + 'px'; s.bottom = 'auto'; } else { s.left = s.top = s.bottom = ''; }
+    if (this.floating) { s.left = (this.sc[0] - 56) + 'px'; s.top = (this.sc[1] - 56) + 'px'; s.bottom = 'auto'; } else { s.left = s.top = s.bottom = ''; }
     this.setStick(0, 0, true);
   }
   stick(px, py) {
@@ -108,9 +108,11 @@ export class TouchControls {
   setHammock(near) { if (near === this.hammock) return; this.hammock = near; this.refresh(); }
   refresh() {
     const wheels = WHEELS.includes(this.mode);
-    this.btn.bell.classList.toggle('gone', !(this.feat.bell && wheels));
-    this.btn.hammock.classList.toggle('gone', !this.hammock);
-    this.btn.photo.classList.toggle('gone', !this.feat.photo);
+    const use = !!this.ui.hud.s.prompt;
+    this.btn.use.classList.toggle('gone', !use);
+    this.btn.bell.classList.toggle('gone', !(this.feat.bell && wheels && !use));
+    this.btn.hammock.classList.toggle('gone', !this.hammock || use || wheels);
+    this.btn.photo.classList.add('gone');
     this.btn.down.classList.toggle('gone', this.mode !== 'plane');
     const jet = this.mode === 'jetpack', j = this.btn.jump;
     if (j.dataset.jet !== String(jet)) { j.dataset.jet = jet; j.innerHTML = jet ? ICON.jet : ICON.jump; j.setAttribute('aria-label', jet ? 'Jetpack power' : 'Jump'); }
@@ -119,7 +121,7 @@ export class TouchControls {
   frame() {
     if (!this.on) return;
     const m = this.ctx.player.mode;
-    if (m !== this.mode) { this.mode = m; this.refresh(); }
+    this.mode = m; this.refresh();
     this.el.style.visibility = this.ui.playing ? '' : 'hidden';
   }
 }

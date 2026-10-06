@@ -29,6 +29,7 @@ func _initialize():
 	await process_frame
 	main._offline()
 	await process_frame
+	if main.menus and main.menus.title_ui: main.menus.hide_title()  # b35 integration: the title screen otherwise owns input
 	var p: Node3D = main.me()
 	var map: Control = main.map
 	map.size = Vector2(1280, 720)
@@ -48,6 +49,10 @@ func _initialize():
 	var pinned: bool = card.visible and map.pending.distance_to(want) < px_m * 1.5 and map.visible
 	card.find_child("Travel", true, false).pressed.emit()
 	for i in 5: await physics_frame
+	for i in 900:  # b36: teleport() is async now (travel cover fade + landing-area stream)
+		if not main.travel_pending: break
+		await process_frame
+	for i in 3: await physics_frame
 	var got := Vector2(p.global_position.x, p.global_position.z)
 	var ground: float = main.get_node("World").terrain.height(got.x, got.y)
 	var err := got.distance_to(want)
@@ -85,7 +90,9 @@ func _initialize():
 	var k1: Dictionary = st[1.0].kinds
 	var k2: Dictionary = st[4.0].kinds
 	var k3: Dictionary = st[12.0].kinds
-	var wide_ok: bool = k1.keys().all(func(k): return k in ["top", "hood", "cluster"]) and k1.get("top", 0) + k1.get("cluster", 0) >= 5 and k1.get("hood", 0) >= 6 and st[1.0].labels <= 60
+	# b36: landmarks.json "map_band": 0 puts a landmark on the wide band on purpose
+	var wide_lms: int = (JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")) as Array).filter(func(l): return int(l.get("map_band", 1)) == 0).size()
+	var wide_ok: bool = k1.keys().all(func(k): return k in ["top", "hood", "cluster", "landmark"]) and k1.get("landmark", 0) <= wide_lms and k1.get("top", 0) + k1.get("cluster", 0) >= 5 and k1.get("hood", 0) >= 6 and st[1.0].labels <= 60
 	var mid_ok: bool = k2.get("park", 0) + k2.get("landmark", 0) >= 3 and not k2.has("food") and not k2.has("stop") and st[4.0].labels <= 70
 	var close_ok: bool = k3.get("food", 0) + k3.get("stop", 0) + k3.get("cluster", 0) >= 5 and (k3.has("food") or k3.has("stop"))
 	var worst: float = [st[1.0].worst_overlap, st[4.0].worst_overlap, st[12.0].worst_overlap].max()
@@ -206,10 +213,12 @@ func _initialize():
 	map.visible = false
 	# during the Unity Park time trial: refused, rider stays put
 	p.global_position = main.checkpoints[0]
-	for i in 3: await physics_frame
+	for i in 120:  # b36: the trial starts on the server tick once the rider is in the first ring
+		await physics_frame
+		if main.busy(1): break
 	var at := p.global_position
 	map.travel.emit(want)
-	for i in 3: await physics_frame
+	for i in 30: await physics_frame
 	var blocked: bool = main.busy(1) and p.global_position.distance_to(at) < 1.0 and main.msg.begins_with("No fast travel")
 	ok("trial", blocked, "busy=%s moved=%.1f m msg=%s" % [main.busy(1), p.global_position.distance_to(at), main.msg])
 	if backup: FileAccess.open("user://save.json", FileAccess.WRITE).store_string(backup)

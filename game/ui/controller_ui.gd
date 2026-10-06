@@ -1,0 +1,303 @@
+extends Node
+# Modal focus and Back are shared by keyboard, native pads, and Steam Input.
+# b33 (Steam Deck): the UI size (ui/ui_size.gd, "Large" on a Deck) is applied here at boot. Every open screen
+# also gets: a readable font floor (no text under 18 real px at the Deck default), a nudge back inside the
+# 16:10 screen if it was laid out for 16:9, LB / RB to switch tabs (rows tagged with the "pad_tabs" meta),
+# the right stick to scroll long pages (help, lore, journal text that has no buttons to focus), and an
+# in-tree confirm panel ("Confirm") that B cancels. docs/CHECKPOINT-b33-deck-ui.md.
+const UISIZE = preload("res://ui/ui_size.gd")
+const FLOOR_PX := 18.0   # real pixels
+const FLOOR_MAX := 15    # design units: never raise text past this (the floor only lifts captions / small caps)
+var pad_active := false
+var _last_screen: Node
+var _refresh := 0.0
+var _sweep := 0.0
+var _scroll_acc := 0.0
+
+func _ready():
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	pad_active = not Input.get_connected_joypads().is_empty()
+	UISIZE.apply(get_tree().root)
+	if OS.get_cmdline_user_args().has("--controller-check"):
+		add_child.call_deferred(load("res://debug/controller_check.gd").new())
+
+func screen() -> Node:
+	var updater := get_node_or_null("/root/GameUpdate")
+	if updater and is_instance_valid(updater.panel): return updater.panel
+	var m := get_node_or_null("/root/Main")
+	if m == null: return null
+	if m.menus:
+		var wardrobe: Node = m.menus.get_node_or_null("Wardrobe")
+		if wardrobe and not wardrobe.is_queued_for_deletion(): return wardrobe
+		if m.menus.title_ui:
+			var title: Control = m.menus.title_ui
+			var choice := title.get_node_or_null("ModeChoice")
+			if choice and not choice.is_queued_for_deletion(): return choice
+			var settings := title.get_node_or_null("SettingsPanel")
+			if settings and settings.visible: return settings
+			var status := title.find_child("CoopStatus", true, false)
+			if status and status.is_visible_in_tree(): return status.get_parent()
+			return title
+	# b36 (Deck: LB opened the map during Steve's concert and nothing closed it): the map draws over every panel and
+	# mini-game track (its own layer 8), so it owns the pad while it is open; only the pause menu (layer 10) is above it.
+	if m.map and m.map.is_visible_in_tree() and not (m.menus and m.menus.pause_ui): return m.map
+	if m.lifestyle and m.lifestyle.director and is_instance_valid(m.lifestyle.director.panel): return m.lifestyle.director.panel
+	if m.lifestyle and is_instance_valid(m.lifestyle.panel): return m.lifestyle.panel
+	if m.menus and m.menus.pause_ui:
+		var confirm: Node = m.menus.pause_ui.get_node_or_null("Confirm")
+		if confirm and not confirm.is_queued_for_deletion(): return confirm
+		for dialog in m.menus.pause_ui.find_children("*", "ConfirmationDialog", true, false):
+			if dialog.visible: return dialog
+		var ix := get_node_or_null("/root/Interact")
+		if ix and ix.explore and is_instance_valid(ix.explore.page) and not ix.explore.page.is_queued_for_deletion(): return ix.explore.page
+		return m.menus.pause_ui
+	var crowd := get_node_or_null("/root/Crowd")
+	if crowd and crowd.get("pedicab") and is_instance_valid(crowd.pedicab.phone): return crowd.pedicab.phone
+	if m.map and m.map.is_visible_in_tree(): return m.map
+	if m.content:
+		for n in [m.content.talk, m.content.menu, m.content.log_panel]:
+			if n and n.is_visible_in_tree(): return n
+	for n in [m.travel, m.menu]:
+		if n and n.is_visible_in_tree(): return n
+	if m.me() and m.shop and m.shop.is_visible_in_tree(): return m.shop
+	return null
+
+func blocks_gameplay() -> bool:
+	return screen() != null
+
+func _focusables(n: Node, out: Array[Control]):
+	if n.is_queued_for_deletion(): return
+	if n is CanvasItem and not n.is_visible_in_tree(): return
+	if n is CanvasLayer and not n.visible: return
+	if n is Control and n.focus_mode == Control.FOCUS_ALL and not (n is BaseButton and n.disabled):
+		out.append(n)
+	for child in n.get_children(): _focusables(child, out)
+
+func focus_screen(root: Node):
+	if not is_instance_valid(root): return
+	if root.has_method("manages_pad_focus") and root.manages_pad_focus(): return  # the map drives its own reticle / keyboard
+	var controls: Array[Control] = []
+	_focusables(root, controls)
+	if controls.is_empty(): return
+	var owner := get_viewport().gui_get_focus_owner()
+	if owner == null or not owner.is_visible_in_tree() or not (owner == root or root.is_ancestor_of(owner)):
+		controls[0].grab_focus()
+	# Explicit neighbors prevent Godot's spatial search escaping into obscured menus.
+	for i in controls.size():
+		var c := controls[i]
+		c.focus_neighbor_top = c.get_path_to(controls[(i - 1 + controls.size()) % controls.size()])
+		c.focus_neighbor_bottom = c.get_path_to(controls[(i + 1) % controls.size()])
+		c.focus_neighbor_left = c.focus_neighbor_top
+		c.focus_neighbor_right = c.focus_neighbor_bottom
+		c.focus_next = c.focus_neighbor_bottom
+		c.focus_previous = c.focus_neighbor_top
+	for c in controls:
+		var parent := c.get_parent()
+		while parent and parent != root:
+			if parent is ScrollContainer: parent.follow_focus = true
+			parent = parent.get_parent()
+
+func _process(dt: float):
+	_refresh += dt
+	_sweep += dt
+	if pad_active: _scroll_stick(dt)
+	if _refresh < 0.15: return
+	_refresh = 0.0
+	var root := screen()
+	if root and (root != _last_screen or _sweep > 0.5):
+		_sweep = 0.0
+		readable(root)
+		dress(root)
+		fit(root)
+	if not pad_active:
+		_last_screen = root
+		return
+	var owner := get_viewport().gui_get_focus_owner()
+	if root and (root != _last_screen or owner == null or not owner.is_visible_in_tree()): focus_screen(root)
+	_last_screen = root
+
+# --- b33 Deck helpers ---------------------------------------------------------------------------------------
+
+# The design-unit font floor for this window: 15 at the Deck default (x1.2), none on a 1080p+ screen (x1.5).
+func font_floor() -> int:
+	var k: float = get_tree().root.get_final_transform().x.x
+	return mini(FLOOR_MAX, ceili(FLOOR_PX / maxf(k, 0.01) - 0.01))
+
+static func _lift(c: Control, key: String, floor: int):
+	if c.get_theme_font_size(key) < floor: c.add_theme_font_size_override(key, floor)
+
+# Raise any caption below the floor (panels built in other systems keep their own sizes otherwise).
+func readable(n: Node, floor := -1):
+	if floor < 0: floor = font_floor()
+	if floor <= 0 or not is_instance_valid(n) or n.is_queued_for_deletion(): return
+	if n.has_method("manages_pad_focus"): return  # the map sizes its labels by zoom band itself
+	if n is CanvasItem and not n.visible: return
+	if n is Label or n is Button or n is LineEdit or n is ItemList: _lift(n, "font_size", floor)
+	elif n is RichTextLabel:
+		for key in ["normal_font_size", "bold_font_size", "italics_font_size", "bold_italics_font_size", "mono_font_size"]: _lift(n, key, floor)
+	for child in n.get_children(): readable(child, floor)
+
+# A panel laid out for 1280x720 can hang off a 16:10 (or "Large") screen: slide it back inside.
+func fit(root: Node):
+	if root is CanvasLayer:  # e.g. the Bike Taxi phone: fit its top-level boxes
+		for c in root.get_children(): if c is Control: fit(c)
+		return
+	if not (root is Control) or root.has_method("manages_pad_focus") or not root.is_visible_in_tree(): return
+	var c: Control = root
+	if c.anchor_left == 0.0 and c.anchor_top == 0.0 and c.anchor_right == 1.0 and c.anchor_bottom == 1.0: return
+	var m := 22.0 if c.has_meta("deck_dressed") else 8.0
+	var view := c.get_viewport_rect().size
+	var r := c.get_global_rect()
+	var shift := Vector2.ZERO
+	if r.end.y > view.y - m: shift.y = -minf(r.end.y - (view.y - m), maxf(0.0, r.position.y - m))
+	if r.end.x > view.x - m: shift.x = -minf(r.end.x - (view.x - m), maxf(0.0, r.position.x - m))
+	if r.position.y < m: shift.y = m - r.position.y
+	if r.position.x < m: shift.x = m - r.position.x
+	if shift != Vector2.ZERO: c.global_position += shift
+
+# Legacy menus that are a bare column of buttons (restaurant menu, fast travel, Bike Taxi, cafe shop) get the
+# themed panel drawn behind them, so nothing reads as Godot's grey squares floating over the world.
+func dress(root: Node):
+	if root is CanvasLayer:
+		for c in root.get_children(): if c is BoxContainer: dress(c)
+		return
+	if not (root is BoxContainer) or root.has_meta("deck_dressed"): return
+	var p := root.get_parent()
+	while p:
+		if p is PanelContainer: return
+		p = p.get_parent()
+	root.set_meta("deck_dressed", true)
+	if root.anchor_left == 0.5 and root.anchor_right == 0.5:  # centre-anchored columns grew rightwards from the centre
+		root.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		root.offset_left = -root.size.x * 0.5
+		root.offset_right = root.size.x * 0.5
+	var sb := preload("res://ui/menus.gd")._box(Color(preload("res://ui/menus.gd").INK, 0.86), Color(preload("res://ui/menus.gd").ACCENT, 0.4), 1, 10)
+	sb.shadow_color = Color(0, 0, 0, 0.3)
+	sb.shadow_size = 14
+	root.draw.connect(func(): root.draw_style_box(sb, Rect2(Vector2(-16, -14), root.size + Vector2(32, 28))))
+	root.queue_redraw()
+
+# Long pages scroll with the right stick (look_up / look_down), whatever has focus.
+func _scroll_stick(dt: float):
+	var v := Input.get_action_strength("look_down") - Input.get_action_strength("look_up")
+	if absf(v) < 0.2: return
+	var root := screen()
+	if root == null or root.has_method("manages_pad_focus"): return
+	var sc := scroller(root)
+	if sc == null: return
+	_scroll_acc += signf(v) * (absf(v) - 0.15) * 1100.0 * dt
+	var step := int(_scroll_acc)
+	_scroll_acc -= step
+	sc.scroll_vertical += step
+
+func scroller(root: Node) -> ScrollContainer:
+	var owner := get_viewport().gui_get_focus_owner()
+	var p: Node = owner
+	while p and p != root:
+		if p is ScrollContainer and p.get_v_scroll_bar().max_value > p.size.y + 1: return p
+		p = p.get_parent()
+	var best: ScrollContainer = null
+	for sc in root.find_children("*", "ScrollContainer", true, false):
+		if sc.is_visible_in_tree() and sc.get_v_scroll_bar().max_value > sc.size.y + 1 and (best == null or sc.size.y > best.size.y): best = sc
+	return best
+
+# LB / RB: the screen's tab row (any container with set_meta("pad_tabs", true)) moves one tab.
+func cycle_tab(root: Node, step: int) -> bool:
+	for row in root.find_children("*", "Container", true, false):
+		if not row.has_meta("pad_tabs") or not row.is_visible_in_tree(): continue
+		var tabs: Array = row.get_children().filter(func(b): return b is BaseButton and b.is_visible_in_tree() and not b.disabled and b.toggle_mode)
+		if tabs.size() < 2: continue
+		var at := 0
+		for i in tabs.size(): if tabs[i].button_pressed: at = i
+		var next: BaseButton = tabs[posmod(at + step, tabs.size())]
+		next.button_pressed = true
+		next.pressed.emit()
+		focus_screen(root)
+		var first: Control = _first_content_focus(root, row)
+		if first: first.grab_focus()
+		return true
+	return false
+
+func _first_content_focus(root: Node, row: Node) -> Control:
+	var controls: Array[Control] = []
+	_focusables(root, controls)
+	for c in controls:
+		if not row.is_ancestor_of(c) and c.name != "Resume" and c.name != "Close": return c
+	return null
+
+func back() -> bool:
+	var root := screen()
+	if root == null: return false
+	var m := get_node("/root/Main")
+	if root.name == "Updates":
+		get_node("/root/GameUpdate").close_menu()
+	elif root.name == "StoryScene": m.lifestyle.director.finish()
+	elif root.name == "Confirm":
+		root.name = "Closing"
+		root.queue_free()
+		var resume: Control = m.menus.pause_ui.find_child("Resume", true, false) if m.menus.pause_ui else null
+		if resume: resume.grab_focus()
+	elif root is ConfirmationDialog:
+		root.hide()
+		root.canceled.emit()
+	elif root.name == "Wardrobe": root.finish()
+	elif m.lifestyle and root == m.lifestyle.panel:
+		m.lifestyle.end_story_concert()
+		m.lifestyle.reading = false
+		if m.me(): m.me().hold_clip = ""
+		m.lifestyle.close_panel()
+	elif root is CanvasLayer:
+		get_node("/root/Crowd").pedicab.toggle_phone()
+	elif m.content and root == m.content.talk: m.content.close_talk()
+	elif m.menus and root == m.menus.pause_ui: m.menus.close_pause()
+	elif m.menus and m.menus.title_ui and m.menus.title_ui.is_ancestor_of(root):
+		if root.name == "ModeChoice": root.queue_free()
+		else: root.hide()
+		m.menus.title_ui.get_node("Menu/NewGame").grab_focus()
+	elif m.menus and root == m.menus.title_ui:
+		# Nested title pages already expose a Back button. Never quit on B.
+		var buttons := root.find_children("*", "Button", true, false)
+		for b in buttons:
+			if b.is_visible_in_tree() and String(b.text).begins_with("Back"):
+				b.pressed.emit()
+				break
+	elif root == m.shop:
+		root.set_meta("dismissed", true)
+		root.hide()
+	elif root == m.map or root == m.menu or root == m.travel or (m.content and root in [m.content.menu, m.content.log_panel]): root.hide()
+	else:
+		root.queue_free()
+		get_node("/root/Interact").explore.page = null
+	m._pause_escape_frame = Engine.get_process_frames()
+	return true
+
+func _input(e: InputEvent):
+	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.35):
+		pad_active = true
+		var root := screen()
+		if root: focus_screen(root)
+	elif e is InputEventMouseButton: pad_active = false
+	var root := screen()
+	if root == null: return
+	if root.has_method("pad_input") and root.pad_input(e):  # the map's reticle / keyboard
+		get_viewport().set_input_as_handled()
+		return
+	focus_screen(root)
+	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] and root.name not in ["ConcertTrack", "ParadeTrack"]:
+		if cycle_tab(root, -1 if e.button_index == JOY_BUTTON_LEFT_SHOULDER else 1):
+			for action in ["map", "photo", "photo_zoom_in", "photo_zoom_out", "yaw_left", "yaw_right"]: Input.action_release(action)
+			get_viewport().set_input_as_handled()
+			return
+	# B is the red concert lane, not Back. The track owns all four face buttons.
+	if root.name == "ConcertTrack" and e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_X,JOY_BUTTON_Y]: return
+	if e.is_action_pressed("ui_cancel") or e.is_action_pressed("pause") or (root == get_node("/root/Main").map and e.is_action_pressed("map")):
+		if back():
+			for action in ["gear", "jet_down", "dive"]: Input.action_release(action)
+			Input.action_release("pause")
+			Input.action_release("map")
+			get_viewport().set_input_as_handled()
+		return
+	if root.name in ["ConcertTrack","ParadeTrack"]: return
+	# GUI input also updates Input's polled actions; consume gameplay aliases of A/X/Y.
+	for action in ["jump", "use", "interact", "cycle_mode", "photo", "read_book", "hammock", "call_taxi", "gear", "quest_log", "jet_down", "bell", "route_toggle", "dive", "map"]:
+		if e.is_action(action): Input.action_release(action)

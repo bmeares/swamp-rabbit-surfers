@@ -23,6 +23,18 @@ export class InstField {
     k.maxD = Math.sqrt(k.lods[k.lods.length - 1].maxD2);
     this.kinds.set(id, k); this.dirty = true;
   }
+  replaceLOD(id,index,parts) {
+    const k=this.kinds.get(id),L=k?.lods[index];if(!L)return;
+    const old=L.meshes,shared=old[0];
+    L.meshes=parts.map(p=>{
+      const m=new THREE.InstancedMesh(p.geometry,p.material,L.cap);
+      m.instanceMatrix=shared.instanceMatrix;if(k.tint)m.instanceColor=shared.instanceColor;
+      m.castShadow=shared.castShadow;m.receiveShadow=true;m.frustumCulled=false;
+      m.matrixAutoUpdate=false;m.count=shared.count;m.visible=shared.visible;this.scene.add(m);return m;
+    });
+    for(const m of old){m.removeFromParent();m.dispose();}
+    this.dirty=true;
+  }
   setItems(id, tile, mat, col) {
     let k = this.kinds.get(id);
     if (!k) { (this.pending ||= []).push([id, tile, mat, col]); return; }
@@ -33,7 +45,7 @@ export class InstField {
   delTile(tile) { for (const k of this.kinds.values()) k.items.delete(tile); if (this.pending) this.pending = this.pending.filter(a => a[1] !== tile); this.dirty = true; }
   update(px, pz, tileSize = 256) {
     if (this.pending) this.flushPending();
-    if (!this.dirty && Math.abs(px - this.px) < 14 && Math.abs(pz - this.pz) < 14) return;
+    if (!this.dirty && Math.abs(px - this.px) < 3 && Math.abs(pz - this.pz) < 3) return;
     this.dirty = false; this.px = px; this.pz = pz;
     let drawn = 0, tot = 0;
     for (const k of this.kinds.values()) {
@@ -49,7 +61,17 @@ export class InstField {
           const dx = m[o + 12] - px, dz = m[o + 14] - pz, d2 = dx * dx + dz * dz;
           let l = 0; while (l < nl && d2 > k.lods[l].maxD2) l++;
           if (l >= nl) continue;
-          const L = k.lods[l], n = cnt[l]; if (n >= L.cap) continue;
+          while (l < nl - 1 && cnt[l] >= k.lods[l].cap) l++;
+          const L = k.lods[l], n = cnt[l];
+          if (n >= L.cap) {
+            const capacity = Math.max(n + 1, L.cap * 2);
+            const matrix = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 16), 16);
+            matrix.array.set(L.meshes[0].instanceMatrix.array); matrix.setUsage(THREE.DynamicDrawUsage);
+            let color;
+            if (k.tint) { color = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3); color.array.set(L.meshes[0].instanceColor.array); color.setUsage(THREE.DynamicDrawUsage); }
+            for (const mesh of L.meshes) { mesh.instanceMatrix = matrix; if (color) mesh.instanceColor = color; }
+            L.cap = capacity;
+          }
           const im = L.meshes[0];
           im.instanceMatrix.array.set(m.subarray(o, o + 16), n * 16);
           if (k.tint) { const ca = im.instanceColor.array, q = i * 3, r = n * 3; ca[r] = c[q]; ca[r + 1] = c[q + 1]; ca[r + 2] = c[q + 2]; }

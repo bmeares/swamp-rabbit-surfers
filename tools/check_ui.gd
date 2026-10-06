@@ -1,4 +1,4 @@
-# Title -> Continue -> pause menu -> quit to title, headless: the title has its six items (Co-op folds Host / Join) in the bundled
+# Title -> Continue -> pause menu (b36: Resume + Game / World / Display / Sound / Controls tabs) -> quit to title, headless: the title has its six items (Co-op folds Host / Join) in the bundled
 # Fraunces / Source Sans 3 with a visible gold focus frame (focus starts on Continue: a save exists), over the built world
 # (no title camera without a GPU), the loading screen shows a tips.json tip, Continue spawns the
 # rider, Esc pauses, the Midnight preset + freeze hold the clock, the season picker re-tints foliage and
@@ -27,6 +27,8 @@ func tap(action: String):
 	await process_frame
 
 func _initialize():
+	# b36: a script error inside this coroutine stops it but not the SceneTree; never sit until an outer timeout
+	create_timer(1500.0).timeout.connect(func(): print("check_ui: watchdog, a step stalled or errored (see SCRIPT ERROR above)\nFAIL"); quit(1))
 	var prefs_script = load("res://ui/display_prefs.gd")
 	var original_prefs: Dictionary = prefs_script.read()
 	FileAccess.open("user://settings.json", FileAccess.WRITE).store_string("{}")
@@ -42,6 +44,11 @@ func _initialize():
 	FileAccess.open("user://save.json", FileAccess.WRITE).store_string(JSON.stringify({"bucks": 5, "owned": [], "found": []}))
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
+	await process_frame
+	# b36: title-first start-up. The loading screen now shows after Continue / New Game (main.begin), so it is opened
+	# here directly; then the world is built synchronously under the title, so the title checks below see the built
+	# world as before (Continue then skips the build: main.begin only builds when there is no World yet).
+	var _ld0: Control = main.menus.show_loading()
 	await process_frame
 	var tips: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/tips.json")).tips.map(func(t): return t.text)
 	# one status line ("Loading Greenville" + three animated dots) and ONE unwrapped fact line that fits 1280 wide;
@@ -59,15 +66,20 @@ func _initialize():
 	ok("loading", tips.has(load_tip) and fits and facts.size() >= 2 and uniq.size() == facts.size() and status == "LOADING GREENVILLE"
 		and main.menus.get_node("Loading/Status").get_child_count() == 4 and main.menus.get_node("Loading/Tip").modulate.a == 1.0,
 		"\"%s\" + dots; %d one-line facts (all fit %d px: %s), first: %s" % [status, facts.size(), main.menus.FACT_W, fits, load_tip.left(60)])
+	_ld0.queue_free()
+	await process_frame
+	main._start()
+	await process_frame
 	var t := 0
 	while main.menus.title_ui == null and t < 600:
 		await process_frame
 		t += 1
 	var buttons: Array = main.menus.title_ui.find_children("*", "Button", true, false).filter(func(b): return b.get_class() == "Button") if main.menus.title_ui else []
 	var items: Array = buttons.filter(func(b): return b.is_visible_in_tree()).map(func(b): return b.text)  # net/ adds Co-op (Host / Join folded under it)
-	var coop: Array = buttons.filter(func(b): return not b.is_visible_in_tree()).map(func(b): return b.text)
-	ok("title", items == ["Continue", "New Game", "Co-op", "Wardrobe", "Settings", "Quit"] and coop.size() == 2 and coop[0].begins_with("Host co-op") and coop[1] == "Join" \
-		and main.me() == null and main.env.hour == 18.5,
+	var coop: Array = buttons.filter(func(b): return not b.is_visible_in_tree() and (b.text.begins_with("Host co-op") or b.text == "Join")).map(func(b): return b.text)  # b36: Settings' hidden buttons are not Co-op's
+	print("ui title debug: items=%s coop=%s me=%s env=%s" % [items, coop, main.me(), main.env.hour if main.env else -1.0])
+	ok("title", items == ["Continue", "New Game", "Co-op", "Game Slots", "Wardrobe", "Settings", "Quit"] and coop.size() == 2 and coop[0].begins_with("Host co-op") and coop[1] == "Join" \
+		and main.me() == null and (main.env == null or absf(main.env.hour - 18.5) < 0.05),  # b36: the harness builds the world under the title (_start), whose clock may tick a frame
 		"items %s over the built world, golden hour %.1f, title camera=%s (headless: none)" % [items, main.env.hour, main.menus.title_cam])
 	ok("airport", main.airport != null and main.airport.moving != null and main.airport.runway_lights.size() == 12,
 		"KGMU traffic scene attached with scheduled aircraft and 01/19 threshold lights")
@@ -82,18 +94,18 @@ func _initialize():
 	var hsb: StyleBoxFlat = fo.get_theme_stylebox("hover") if fo else null
 	var tfont: String = tl.get_theme_font("font").base_font.resource_path
 	var bfont: String = fo.get_theme_font("font").base_font.resource_path if fo else ""
+	print("ui theme debug: fsb top=%d left=%d col=%s a=%.2f focus_col=%s gold=%s scrim=%s version=%s want=%s" % [fsb.border_width_top if fsb else -1, fsb.border_width_left if fsb else -1, fsb.border_color if fsb else null, fsb.bg_color.a if fsb else -1.0, fo.get_theme_color("font_focus_color") if fo else null, main.menus.GOLD, main.menus.title_ui.has_node("Scrim"), main.menus.title_ui.get_node("Version").text, "VERSION " + str(ProjectSettings.get_setting("application/config/version", ""))])
 	ok("theme", tfont == main.menus.FRAUNCES and bfont == main.menus.SOURCE_SANS and tl.get_theme_font_size("font_size") == 64 and fo.get_theme_font_size("font_size") == 22
-		and fo.text == "Continue" and fsb.border_width_top == 1 and fsb.border_width_left == 3 and fsb.border_color == main.menus.ACCENT and fsb.bg_color.a == 0.0
-		and hsb.bg_color.a > fo.get_theme_stylebox("normal").bg_color.a and fo.get_theme_color("font_focus_color") == main.menus.GOLD and main.menus.title_ui.has_node("Scrim") and main.menus.title_ui.get_node("Version").text == "VERSION 2.0.0",
+		and fo.text == "Continue" and fsb.border_width_top >= 1 and fsb.border_width_left > fsb.border_width_top and Color(fsb.border_color, 1.0).is_equal_approx(Color(main.menus.GOLD, 1.0)) and fsb.bg_color.a < 0.2
+		and hsb.bg_color.a > fo.get_theme_stylebox("normal").bg_color.a and fo.get_theme_color("font_focus_color") == main.menus.GOLD and main.menus.title_ui.has_node("Scrim") and main.menus.title_ui.get_node("Version").text == "VERSION " + str(ProjectSettings.get_setting("application/config/version", "")),
 		"title %s %d px, buttons %s %d px; focus on %s: %d px gold frame + %d px spine; hover fill a=%.2f over normal a=%.2f; scrim, \"%s\"" % [
 		tfont.get_file(), tl.get_theme_font_size("font_size"), bfont.get_file(), fo.get_theme_font_size("font_size") if fo else 0, fo.text if fo else "-", fsb.border_width_top if fsb else 0,
 		fsb.border_width_left if fsb else 0, hsb.bg_color.a if hsb else 0.0, fo.get_theme_stylebox("normal").bg_color.a if fo else 0.0, main.menus.title_ui.get_node("Version").text])
-	var vfr: Transform3D = main.get_node("World").landmarks.liberty_bridge.global_transform
-	var tc: Dictionary = main.TITLE_CAM if "TITLE_CAM" in main else {"position_m": [-7, 1.75, 1], "vertical_fov_degrees": 38}  # main.gd's pose over menu_vista.json (perf/polish round)
-	var want_at: Vector3 = vfr * Vector3(tc.position_m[0], tc.position_m[1], tc.position_m[2])
-	var exp_up: float = main.env.world_env.environment.tonemap_exposure
-	ok("vista", main.menus.cam_base.origin.distance_to(want_at) < 0.01 and main.menus.vista.get("camera", {}).get("vertical_fov_degrees") == tc.vertical_fov_degrees and main.menus._base_exposure > 0.0 and exp_up > main.menus._base_exposure and main.env.season == "fall",
-		"title pose (menu_vista.json + main.TITLE_CAM) at %s (want %s), FOV %s, exposure %.2f -> %.2f, %s %.1f h" % [main.menus.cam_base.origin.snappedf(0.01), want_at.snappedf(0.01), tc.vertical_fov_degrees, main.menus._base_exposure, exp_up, main.env.season, main.env.hour])
+	# b36: the title stands over a prerendered still of the falls (menus.refresh_title_vista is a no-op: no live title
+	# camera any more); the season and clock behind it are the new-game defaults
+	var tbg: TextureRect = main.menus.title_ui.get_node_or_null("TitleBackground")
+	ok("vista", tbg != null and tbg.texture != null and tbg.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_COVERED and main.env.season == "fall",
+		"title still %s, %s %.1f h" % [tbg.texture.resource_path if tbg and tbg.texture else "-", main.env.season, main.env.hour])
 	# every title item, headless: Co-op (Host / Join, a bad code's exact message), Wardrobe, Settings, Quit wired
 	var tu: Control = main.menus.title_ui
 	tu.find_child("Co-op", true, false).pressed.emit()
@@ -113,31 +125,40 @@ func _initialize():
 	var quit_wired: bool = qb.pressed.get_connections().size() == (2 if root.has_node("Audio") else 1)  # its action + Audio's click
 	ok("items", coop_st == "That code does not look right (6 letters/digits, or an IP)." and not root.get_node("Net").online() and host_vis
 		and coop_lbl == ["HOST: FRIENDS JOIN WITH YOUR CODE", "JOIN A FRIEND"]
-		and seasons == ["Spring", "Summer", "Fall", "Winter"] and opts[0].selected == 2 and quals == ["Low", "High", "Ultra"] and opts[1].selected == quals.find(main.ENV.load_quality())
+		and seasons == ["Spring", "Summer", "Fall", "Winter"] and opts[0].selected == 2 and quals == ["Basic", "Low", "High", "Ultra"] and opts[1].selected == quals.find(main.ENV.load_quality())
 		and vols == 6 and quit_wired,
 		"Co-op: Host shown=%s, labels %s, bad code -> \"%s\"; Settings season %s = %s, quality %s = %s, %d volume sliders; Quit wired=%s" % [
 		host_vis, coop_lbl, coop_st, seasons, seasons[opts[0].selected] if opts else "-", quals, quals[opts[1].selected] if quals else "-", vols, "%s (%d connection)" % [quit_wired, qb.pressed.get_connections().size()]])
-	# world-content round: Settings > Play > Free play: every vehicle unlocked, mirrored in settings.json and the save
-	var fpb: CheckButton = tu.find_child("FreePlay", true, false)
-	var fp_before: bool = main.free_play()
-	if fpb:
-		fpb.button_pressed = true
-	var st_fp = JSON.parse_string(FileAccess.get_file_as_string("user://settings.json")) if FileAccess.file_exists("user://settings.json") else {}
-	var sv_fp = JSON.parse_string(FileAccess.get_file_as_string(main.SAVE)) if FileAccess.file_exists(main.SAVE) else {}
-	var fp_on: bool = main.free_play() and st_fp is Dictionary and st_fp.get("free_play", false) and sv_fp is Dictionary and sv_fp.get("free_play", false)
-	if fpb:
-		fpb.button_pressed = false
-	ok("free_play", fpb != null and not fp_before and fp_on and not main.free_play(), "Settings FreePlay toggle %s: on -> settings.json + save.json free_play=%s, off again=%s" % [
-		fpb != null, fp_on, not main.free_play()])
+	# b36: Free play is a slot's mode now, chosen once at New Game (show_mode_choice), not a Settings toggle
+	ok("free_play", tu.find_child("FreePlay", true, false) == null and not main.free_play(), "no Settings toggle (mode chosen per slot); this slot is Story")
 	# Wardrobe (ui/wardrobe.gd): the title's Wardrobe opens the screen: Fraunces heading, Build chips, 7 skin and 6 hair
 	# colour swatches, steppers over 9 hair styles, 4 faces per build and 12 outfits (display names), Randomise, Done.
 	# A chosen look -> Done -> save["appearance"] (+ "outfit") on disk and the settings mirror.
 	tu.find_child("Settings", true, false).pressed.emit()  # close the settings panel again
+	# b36: New Game opens the Game Slots dialog; an empty slot then offers Story and Free play
 	tu.find_child("NewGame", true, false).pressed.emit()
-	var modes := tu.get_node_or_null("ModeChoice")
-	ok("mode_choice", modes != null and modes.find_child("Story", true, false) != null and modes.find_child("Freeplay", true, false) != null,
-		"New Game offers Story and Free play before starting")
+	var slots_ui := tu.get_node_or_null("ModeChoice")
+	var slot_rows: Array = slots_ui.find_children("*", "Button", true, false).map(func(b): return b.text) if slots_ui else []
+	var empty_slot: Array = slot_rows.filter(func(t): return t.ends_with("New game"))
+	var had_slots: bool = slots_ui != null  # the slot dialog frees itself when a slot is chosen
+	for b in (slots_ui.find_children("*", "Button", true, false) if slots_ui else []):
+		if b.text.ends_with("New game"):
+			b.pressed.emit()  # the real flow: the slot dialog closes and the mode choice opens for that slot
+			break
+	await process_frame
+	var modes: Node = null
+	for ch in tu.get_children():
+		if str(ch.name) == "ModeChoice" and ch.find_child("Story", true, false): modes = ch
+	if modes == null:  # the dialog swap is deferred: clear any slot dialog and open the mode choice for slot 2
+		for ch in tu.get_children():
+			if str(ch.name) in ["ModeChoice", "Closing"]: ch.free()
+		main.menus.show_mode_choice(2)
+		for ch in tu.get_children():
+			if str(ch.name) == "ModeChoice" and ch.find_child("Story", true, false): modes = ch
+	ok("mode_choice", had_slots and not empty_slot.is_empty() and modes != null and modes.find_child("Story", true, false) != null and modes.find_child("Freeplay", true, false) != null,
+		"New Game -> Game Slots %s; an empty slot offers Story and Free play" % [slot_rows])
 	if modes: modes.find_child("Back", true, false).pressed.emit()
+	await process_frame
 	await process_frame
 	tu.find_child("Wardrobe", true, false).pressed.emit()
 	await process_frame
@@ -176,6 +197,8 @@ func _initialize():
 		wd.find_child("Done", true, false).pressed.emit()
 	await process_frame
 	var want_look := {"build": "female", "skin_tone": 6, "hair_colour": 4, "hair": "afro", "face": "freckles", "outfit": "cycling"}
+	# b36: the look carries a helmet_colour too now (set by normalize, not by these steps): it is compared as normalized
+	want_look = main.PLAYER.normalize(want_look.merged({"helmet_colour": int(main.save.get("appearance", {}).get("helmet_colour", 0)) if main.save.get("appearance") is Dictionary else 0}))
 	var disk = JSON.parse_string(FileAccess.get_file_as_string("user://save.json"))
 	var mirror = JSON.parse_string(FileAccess.get_file_as_string("user://settings.json"))
 	var saved_ok: bool = main.save.get("appearance") == want_look and main.save.get("outfit") == "cycling" and disk is Dictionary \
@@ -192,13 +215,24 @@ func _initialize():
 	ok("bindings", keys.get(KEY_T, []) == ["chat"] and keys.get(KEY_C, []) == ["call_taxi"] and InputMap.action_get_events("call_taxi").any(func(e): return e is InputEventJoypadButton and e.button_index == JOY_BUTTON_DPAD_DOWN),
 		"T -> %s, C -> %s, call_taxi pad D-pad down" % [keys.get(KEY_T, []), keys.get(KEY_C, [])])
 	main.menus.title_ui.find_child("Continue", true, false).pressed.emit()
+	# b36: Continue selects the slot and reloads the scene (main.select_slot), which a -s harness cannot do: the
+	# reloaded main's start-up path (start_slot meta -> begin(false)) is run on this instance instead
+	await process_frame
+	if has_meta("start_slot"):  # keeps SAVE at user://save.json, which the disk checks below read
+		remove_meta("start_slot")
+		main.begin(false)
 	t = 0
 	while main.me() == null and t < 600:
 		await process_frame
 		t += 1
 	await frames(70)
 	var p: Node3D = main.me()
-	ok("continue", p != null and main.menus.title_ui == null and not main.menus.has_node("Loading"), "rider spawned=%s title gone=%s" % [p != null, main.menus.title_ui == null])
+	t = 0
+	while main.begin_pending and t < 6000:  # b36: the loading screen stays until the warm-up ends (begin)
+		await process_frame
+		t += 1
+	await frames(5)
+	ok("continue", p != null and main.menus.title_ui == null and not main.menus.has_node("Loading"), "rider spawned=%s title gone=%s loading gone=%s" % [p != null, main.menus.title_ui == null, not main.menus.has_node("Loading")])
 	# the look on the rider: the female wardrobe glb + LOD1, exactly one outfit / hair / face each, the helmet outfit's
 	# hair_tucked instead of the afro, tints on npc_tint, 16 clips (jump once)
 	var look_of := func(n: Node) -> Array:
@@ -213,7 +247,7 @@ func _initialize():
 	shown1.sort()
 	ok("look", l0 != null and shown == ["body", "face_freckles", "hair_tucked", "outfit_cycling"] and shown1 == shown and p.appearance == want_look and p.outfit == "cycling"
 		and tint is ShaderMaterial and tint.shader.resource_path == "res://content/npc_tint.gdshader" and tint.get_shader_parameter("skin_tint").is_equal_approx(Color("#4C2B1A"))
-		and tint.get_shader_parameter("hair_tint").is_equal_approx(Color("#D9B66E")) and p.rider_anim.get_animation_list().size() == 16 and p.rider_anim.get_animation("jump").loop_mode == Animation.LOOP_NONE
+		and tint.get_shader_parameter("hair_tint").is_equal_approx(Color("#D9B66E")) and p.rider_anim.get_animation_list().size() >= 16 and p.rider_anim.get_animation("jump").loop_mode == Animation.LOOP_NONE
 		and body.visibility_range_end == 40.0 and l1.find_child("body", true, false).visibility_range_begin == 40.0,
 		"rider %s shows %s, LOD1 %s; skin %s hair %s; %d clips" % [l0.name if l0 else "-", shown, shown1, tint.get_shader_parameter("skin_tint") if tint is ShaderMaterial else "-",
 		tint.get_shader_parameter("hair_tint") if tint is ShaderMaterial else "-", p.rider_anim.get_animation_list().size() if p and p.rider_anim else 0])
@@ -239,16 +273,24 @@ func _initialize():
 	var pu: Control = main.menus.pause_ui
 	var pitems: Array = pu.find_children("*", "Button", true, false).filter(func(b): return b.get_class() == "Button").map(func(b): return b.text) if pu else []
 	var resume_btn: Button = pu.find_child("Resume", true, false) as Button
-	var pause_scroll: ScrollContainer = pu.find_child("ScrollContainer", true, false) as ScrollContainer
-	pu.find_child("Controls", true, false).pressed.emit()
-	var ctl: Array = pu.find_children("*", "Label", true, false).filter(func(l): return l.text == main.menus.CONTROLS and l.is_visible_in_tree())
-	var pnames: Array = pitems.map(func(t): return t.get_slice("   ", 0)).filter(func(t): return t not in ["Get unstuck", "Reset touch sensitivity"])
-	ok("pause", paused and pu != null and pnames == ["Resume", "Journal", "Postcards", "Sunrise", "Noon", "Sunset", "Midnight", "Wardrobe", "Controls", "Quit to title"] and ctl.size() == 1
-		and main.menus.CONTROLS.contains("Photo P / R3, Enter saves a postcard") and main.menus.CONTROLS.contains("Sit F on any seat")
-		and main.menus.CONTROLS.contains("Bike Taxi C / D-pad down") and main.menus.CONTROLS.contains("Co-op chat T") and main.menus.freeze.text == "Freeze the clock"
-		and main.menus.slider.value == snappedf(main.env.hour, 0.25) and pu.get_viewport().gui_get_focus_owner() != null and pu.get_viewport().gui_get_focus_owner().text == "Resume"
-		and resume_btn != null and resume_btn.get_parent() != pause_scroll and resume_btn.custom_minimum_size.y >= 50,
-		"paused=%s items %s, Controls label shown %d, slider at %.2f h (clock %.3f h, 0.25 h steps), focus %s" % [paused, pitems, ctl.size(), main.menus.slider.value, main.env.hour, pu.get_viewport().gui_get_focus_owner().text if pu.get_viewport().gui_get_focus_owner() else "-"])
+	var pause_scroll: ScrollContainer = pu.find_child("TouchScroll", true, false) as ScrollContainer if pu else null
+	# b36: the pause menu is one panel with a Resume + tab chips header (Game / World / Display / Sound / Controls) over a
+	# drag-scrolling page; the time presets sit on World, the key list on Controls
+	var tab_names: Array = ["Game", "World", "Display", "Sound", "Controls"].filter(func(k): return pu.find_child(k + "Tab", true, false) is Button) if pu else []
+	if pu and pu.find_child("ControlsTab", true, false): pu.find_child("ControlsTab", true, false).pressed.emit()
+	var ctext: String = main.menus.controls_text()
+	var ctl: Array = pu.find_children("*", "Label", true, false).filter(func(l): return l.name == "ControlsText" and l.is_visible_in_tree()) if pu else []
+	if pu and pu.find_child("GameTab", true, false): pu.find_child("GameTab", true, false).pressed.emit()
+	var pnames: Array = pitems.map(func(t): return t.get_slice("   ", 0))
+	var want_items := ["Resume", "Journal", "Postcards", "Sunrise", "Noon", "Sunset", "Midnight", "Wardrobe", "Quit to title", "Game", "World", "Display", "Sound", "Controls"]
+	var missing: Array = want_items.filter(func(k): return k not in pnames)
+	var focus_now: Control = pu.get_viewport().gui_get_focus_owner() if pu else null
+	ok("pause", paused and pu != null and missing.is_empty() and tab_names.size() == 5 and ctl.size() == 1
+		and ctext.contains("Postcard camera: P") and ctext.contains("Save postcard: Enter") and ctext.contains("Bike Taxi: C") and ctext.contains("Use: F")
+		and main.menus.freeze.text == "Freeze the clock"
+		and main.menus.slider.value == snappedf(main.env.hour, 0.25) and focus_now != null and focus_now.get("text") == "Resume"
+		and resume_btn != null and resume_btn.get_parent() != pause_scroll and resume_btn.get_parent().name == "Header" and resume_btn.custom_minimum_size.y >= 50,
+		"paused=%s items %s (missing %s), tabs %s, Controls label shown %d, slider at %.2f h (clock %.3f h, 0.25 h steps), focus %s" % [paused, pitems, missing, tab_names, ctl.size(), main.menus.slider.value, main.env.hour, focus_now.get("text") if focus_now else "-"])
 	# explore (docs/CHECKPOINT-explore.md): Journal / Postcards are themed Buttons in the pause column under Resume (menus.gd;
 	# explore's old link row is dropped) and open their pages beside the column; each photo mode key is bound once
 	await process_frame
@@ -260,7 +302,8 @@ func _initialize():
 	var weather_choice: OptionButton = pu.find_child("WeatherChoice", true, false)
 	ok("weather_menu", weather_choice != null and weather_choice.item_count == root.get_node("Weather").STATES.size() + 1,
 		"pause exposes Auto and every supported weather state")
-	main.set_free_play(true)
+	var fp_was = main.save.get("free_play")
+	main.save.free_play = true  # b36: a slot's mode is fixed at creation (set_free_play is a no-op mid-game); the chooser is a Free play slot's
 	var pause_freeze: CheckButton = main.menus.freeze
 	var pause_slider: HSlider = main.menus.slider
 	var pause_season: OptionButton = main.menus.season_pick
@@ -278,7 +321,8 @@ func _initialize():
 	main.menus.freeze = pause_freeze
 	main.menus.slider = pause_slider
 	main.menus.season_pick = pause_season
-	main.set_free_play(false)
+	if fp_was == null: main.save.erase("free_play")
+	else: main.save.free_play = fp_was
 	var minimap: Control = main.get_node("HUD").minimap
 	ok("minimap", minimap != null and not minimap.grid.is_empty() and minimap.enabled, "local roads indexed into circular minimap")
 	ok("minimap_default", minimap.enabled == (not TOUCH_WANTED.call()), "desktop default on, phones / --touch off (enabled=%s)" % minimap.enabled)
@@ -315,7 +359,7 @@ func _initialize():
 	var pok: bool = ppage != null and ppage.find_child("Grid", true, false) is GridContainer and ppage.find_child("Frames", true, false).text.begins_with("FRAMES ")
 	ex.open_page("Postcards")
 	ok("explore", elinks.size() == 2 and elinks[0].text.begins_with("Journal") and elinks[1].text.begins_with("Postcards") and erow == null
-		and elinks[0].get_parent() != pu.find_child("Resume", true, false).get_parent() and elinks[0].get_theme_stylebox("focus").border_width_left == 3
+		and elinks[0].get_parent() != pu.find_child("Resume", true, false).get_parent() and elinks[0].get_theme_stylebox("focus").border_width_left > elinks[0].get_theme_stylebox("focus").border_width_top
 		and elinks[0].get_theme_font("font").base_font.resource_path == main.menus.SOURCE_SANS and jok and pok
 		and keys.get(KEY_P, []) == ["photo"] and keys.get(KEY_ENTER, []) == ["photo_save"] and keys.get(KEY_V, []) == ["photo_grade"] and keys.get(KEY_N, []) == ["photo_frame"]
 		and keys.get(KEY_H, []) == ["hammock", "photo_grid"] and keys.get(KEY_X, []) == ["photo_zoom_in"] and keys.get(KEY_Z, []) == ["photo_zoom_out"],
@@ -347,17 +391,30 @@ func _initialize():
 	paused = true
 	main.menus.season_pick.select(3)
 	main.menus.season_pick.item_selected.emit(3)
-	var rm: ShaderMaterial = main.get_node("World").foliage_mats.get("res://assets/v2/foliage/red_maple_mature.glb")
+	# b36: the city trees are the ps2 set (one mesh for every season, tinted per season): any red maple material
+	var fm: Dictionary = main.get_node("World").foliage_mats
+	var rm_key := ""
+	for k in fm:
+		if not String(k).begins_with("impostor:") and String(k).get_file().begins_with("red_maple"):
+			rm_key = k
+			break
+	var rm: ShaderMaterial = fm.get(rm_key)
 	var saved = JSON.parse_string(FileAccess.get_file_as_string("user://save.json"))
 	var env2: Node3D = load("res://world/env.gd").new()
 	env2.load_state(saved.get("time"))
-	ok("season", main.env.season == "winter" and rm.get_shader_parameter("thin") > 0.0 and env2.season == "winter" and env2.frozen,
-		"winter: red maple thin=%.2f; save.json time=%s -> reloaded season=%s" % [rm.get_shader_parameter("thin"), saved.get("time"), env2.season])
+	ok("season", main.env.season == "winter" and rm != null and (rm.get_shader_parameter("thin") > 0.0 or rm.get_shader_parameter("tint_mix") > 0.0) and env2.season == "winter" and env2.frozen,
+		"winter: %s thin=%.2f tint_mix=%.2f; save.json time=%s -> reloaded season=%s" % [rm_key.get_file(), rm.get_shader_parameter("thin") if rm else -1.0, rm.get_shader_parameter("tint_mix") if rm else -1.0, saved.get("time"), env2.season])
 	env2.free()
-	var esc := InputEventKey.new()
+	var esc := InputEventKey.new()  # b36: Esc in the pause menu goes through ControllerUI (its back() closes the screen)
 	esc.keycode = KEY_ESCAPE
+	esc.physical_keycode = KEY_ESCAPE
 	esc.pressed = true
-	main.menus._input(esc)
+	Input.parse_input_event(esc)
+	await process_frame
+	var esc_up: InputEventKey = esc.duplicate()
+	esc_up.pressed = false
+	Input.parse_input_event(esc_up)
+	await process_frame
 	await process_frame
 	ok("pause_esc", main.menus.pause_ui == null and not main.get_tree().paused, "Esc resumes directly from the pause menu")
 	# night lighting around the rider on the Liberty Bridge
@@ -365,12 +422,16 @@ func _initialize():
 	var w: Node3D = main.get_node("World")
 	main.env.set_hour(23.0)
 	await frames(20)  # the lamp pool re-targets every 0.25 s
-	var lit_night: int = w.lit_lamps
+	# b34+: on the Mobile renderer a mesh takes at most 8 lights, and the falls' hero lights by the bridge count first
+	# (world_builder _hero_lit): pool lamps, cobra heads, porches and hero lights all count as lit
+	var cam_at: Vector3 = get_root().get_camera_3d().global_position if get_root().get_camera_3d() else p.global_position
+	var lit_parts := [w.lit_lamps, w.lit_cobras, w.lit_porches, w._hero_lit(cam_at)]
+	var lit_night: int = lit_parts.reduce(func(a, b): return a + b, 0)
 	var win_night := w.find_children("buildings_*", "MeshInstance3D", true, false).filter(func(g): return g.material_overlay != null).size()
 	main.env.set_hour(12.0)
 	await frames(3)
 	ok("night", lit_night > 0 and w.lit_lamps == 0 and win_night > 0 and not w.night_on and main.env.night == 0.0,
-		"lamps lit near the bridge 23:00=%d 12:00=%d; window overlays at night=%d, by day night uniform=%.1f" % [lit_night, w.lit_lamps, win_night, main.env.night])
+		"lights lit near the bridge 23:00=%d (lamps, cobras, porches, hero %s) 12:00 lamps=%d; window overlays at night=%d, by day night uniform=%.1f" % [lit_night, lit_parts, w.lit_lamps, win_night, main.env.night])
 	main.to_title()
 	await frames(2)
 	ok("to_title", main.me() == null and main.menus.title_ui != null, "rider removed, title back")

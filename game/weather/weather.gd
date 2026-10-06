@@ -232,17 +232,37 @@ func _process_body(dt: float):
 	if cam:
 		rig.global_position = cam.global_position
 	_derive()
-	rain_fx.emitting = cur.rain > 0.02
+	var inn := indoors()  # b36: no rain or snow inside any interior; the weather is only heard, muffled
+	rig.visible = not inn
+	rain_fx.emitting = cur.rain > 0.02 and not inn
 	rain_fx.amount_ratio = clampf(cur.rain, 0.0, 1.0)
-	storm_fx.emitting = state == "thunderstorm" and cur.rain > 0.02
+	storm_fx.emitting = state == "thunderstorm" and cur.rain > 0.02 and not inn
 	storm_fx.amount_ratio = clampf(cur.rain, 0.0, 1.0)
-	snow_fx.emitting = cur.snow > 0.02
+	snow_fx.emitting = cur.snow > 0.02 and not inn
 	snow_fx.amount_ratio = clampf(cur.snow, 0.0, 1.0)
 	var audio := get_node_or_null("/root/Audio")
 	if audio and "rain" in audio:
-		audio.rain = cur.rain  # the existing rain_light ambience bed
+		audio.rain = cur.rain * (INDOOR_RAIN if inn else 1.0)  # the existing rain_light ambience bed, muffled indoors
 	_storm(dt, h)
 	_attach()
+
+# b36: any interior. The lifestyle interiors (home cottage, shops, panels via lifestyle.enter / leave) set
+# main.lifestyle.inside; anything else can join group "indoors" (a node there counts while it is visible in the tree,
+# or set meta "active" false to switch it off), or set main.indoors = true.
+const INDOOR_RAIN := 0.18
+func indoors() -> bool:
+	var m := get_tree().root.get_node_or_null("Main") if is_inside_tree() else null
+	if m:
+		var life = m.get("lifestyle")
+		if life and life.get("inside") == true: return true
+		if m.get("indoors") == true: return true
+	if is_inside_tree():
+		for n in get_tree().get_nodes_in_group("indoors"):
+			if n.get_meta("active", true) == false: continue
+			if n is CanvasItem and not (n as CanvasItem).is_visible_in_tree(): continue
+			if n is Node3D and not (n as Node3D).is_visible_in_tree(): continue
+			return true
+	return false
 
 func _derive():
 	fog_density = float(cur.fog) + PATCH_GAIN * fog_at(Vector2(rig.global_position.x, rig.global_position.z))
@@ -260,7 +280,7 @@ func _publish():
 func _storm(dt: float, h: float):
 	if _flash_left > 0.0:
 		_flash_left -= dt
-		flash.visible = _flash_left > 0.0
+		flash.visible = _flash_left > 0.0 and not indoors()
 	var overhead := state == "thunderstorm"
 	if not overhead and (state != "storm" or h < 17.0):
 		return
@@ -270,7 +290,7 @@ func _storm(dt: float, h: float):
 		flashes += 1
 		flash.rotation = Vector3(deg_to_rad(-70.0 if overhead else -4.0), randf() * TAU, 0)
 		flash.light_energy = randf_range(2.0, 3.5) if overhead else randf_range(0.2, 0.5)
-		flash.visible = true
+		flash.visible = not indoors()
 		_flash_left = 0.18 if overhead else 0.12
 		get_tree().create_timer(randf_range(0.5, 2.0) if overhead else randf_range(3.0, 8.0)).timeout.connect(_thunder.bind(overhead))
 
@@ -280,7 +300,8 @@ func _thunder(overhead := false):
 	thunders += 1
 	var audio := get_node_or_null("/root/Audio")
 	if audio:  # the same recorded thunder, louder and sooner when directly overhead
-		audio.play_event("thunder_distant", null, randf_range(1.0, 4.0) if overhead else randf_range(-6.0, 0.0), randf_range(0.9, 1.05) if overhead else randf_range(0.8, 1.0))
+		var db := (randf_range(1.0, 4.0) if overhead else randf_range(-6.0, 0.0)) - (12.0 if indoors() else 0.0)  # muffled through walls
+		audio.play_event("thunder_distant", null, db, randf_range(0.9, 1.05) if overhead else randf_range(0.8, 1.0))
 
 # --- forecast, UI ----------------------------------------------------------------------------------------
 

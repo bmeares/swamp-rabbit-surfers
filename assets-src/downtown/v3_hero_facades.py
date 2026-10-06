@@ -9,6 +9,7 @@ photograph or external image is packaged. Run from any directory with
 
 import json
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -30,6 +31,8 @@ FRAME = ROOT / "data/geo/frame.json"
 # together with the City's massing centroid. Keep the visual reference explicit.
 # More heroes join this table only after the same location check.
 HEROES = [
+    ("chamber_commerce", "dt_p0053_m0368", "brown_brick", "https://npgallery.nps.gov/GetAsset/0c3c9f56-4371-40b5-b0e0-3008382b78c6/", [53.333,-368.193]),
+    ("m_judson", "dt_p0072_m0361", "neoclassical", "https://mjudsonbooks.com/about-us/", [72.385,-361.156]),
     ("falls_tower", "dt_p0051_m0087", "curtain", "refs-falls/W05", [52.1, -86.5]),
     ("landmark_building", "dt_p0283_m1028", "marble_fins", "refs-downtown/B09", [286.3, -1030.3]),
     ("westin_poinsett", "dt_p0088_m0416", "hotel", "refs-downtown/B01", [78.4, -393.4]),
@@ -40,6 +43,7 @@ HEROES = [
 ]
 
 STYLES = {
+    "neoclassical": ("#E6E4DA", "#455259", "#F4F0E5", 4.2, 3.0),
     "glass": ("#4A6573", "#8AAEBA", "#334C5A", 3.8, 2.9),
     "marble_fins": ("#C9C7BB", "#A9C1C9", "#ECE9DB", 3.7, 2.7),
     "curtain": ("#5B7F8C", "#8AAEBA", "#EDEDE8", 3.9, 3.0),  # world/hero_glass.gdshader draws the facade (COLOR.r = section, UV = metres)
@@ -139,7 +143,7 @@ def build_skin(building, style, footprint=None, height_override=None):
             if style in ("hotel", "sandstone", "brown_brick") and floor % 2 == 0:
                 y = min(height - 0.2, floor * floor_h)
                 relief(0, length, y, y + 0.22, 0.25, 0.06, color(trim))
-        if style == "marble_fins":
+        if style in ("marble_fins", "neoclassical"):
             # The Landmark Building's marble piers read from a block away;
             # draw actual projecting solids rather than a bright line texture.
             for column in range(bays + 1):
@@ -298,6 +302,9 @@ def main():
             entry["height_status"] = "City GLB source north half is about 13-18 m; skin uses 13 m to match flat low roof"
         entries.append(entry)
         print(f"{ident}: {slug}, anchor inside footprint ({distance:.1f} m to model centroid), {len(mesh.idx)//3} tris, {size} bytes")
+    if MANIFEST.exists():  # skins authored by their own builders (e.g. assets-src/build_perry_ave_14.py) are kept
+        ours = {e["id"] for e in entries}
+        entries += [e for e in json.loads(MANIFEST.read_text()).get("entries", []) if e.get("builder") and e["id"] not in ours]
     MANIFEST.write_text(json.dumps({"version": 1, "source": "authored geometry over City downtown massing",
                                     "entries": entries}, indent=2) + "\n")
     print("manifest:", MANIFEST)
@@ -305,3 +312,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+    import subprocess
+    subprocess.check_call([sys.executable, str(Path(__file__).with_name("build_falls_tower.py"))])

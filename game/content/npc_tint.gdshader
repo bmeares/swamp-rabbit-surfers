@@ -10,8 +10,14 @@ uniform vec3 outfit_tint : source_color = vec3(1.0);
 uniform vec3 skin_tint : source_color = vec3(1.0);
 uniform vec3 hair_tint : source_color = vec3(1.0);
 
+// Business jackets/trousers use fixed blue atlas swatches, outside COLOR.r.
+uniform bool suit_recolour = false;
+
 void fragment() {
 	vec3 c = texture(albedo_tex, UV).rgb;
+	if (suit_recolour && dot(COLOR.rgb, vec3(1.0)) < 0.05 && c.b > c.r * 1.1 && c.b > c.g * 1.1) {
+		c = outfit_tint * (0.72 + 0.28 * clamp(c.b * 5.0, 0.0, 1.0));
+	}
 	c *= mix(vec3(1.0), outfit_tint, COLOR.r);
 	c *= mix(vec3(1.0), skin_tint, COLOR.g);
 	c *= mix(vec3(1.0), hair_tint, COLOR.b);

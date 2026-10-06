@@ -365,6 +365,53 @@ def springer(world, lms):
     return round(sum(math.dist(a, b) for a, b in zip(line, line[1:])), 1)
 
 
+FURMAN_COLLEGE_WAY = ("1072519367", "12409467")  # roundabout stub, then the hill up from the SRT in Falls Park
+
+
+def furman_college_way(world):
+    """b33 (Bennett: "the path to McHan St can also go through Falls Park"): Furman College Way, the closed-to-car lane
+    (OSM highway=service, bicycle=designated) from the Swamp Rabbit Trail at the south edge of Falls Park up the hill to
+    the Howe St / University St / University Ridge roundabout. The OSM road query skips service ways, so it is added
+    here from data/geo/osm_paths.geojson as class "cycleway" (no traffic.gd cars, asphalt look) 5 m wide ("width_m")
+    and "grade": 0.08 (tools/osm/path_grade.py projects it like a street, onto <= 8 %). Its east end is the shared SRT vertex and its
+    west end the roundabout's vertex, so story_routes.json joins it at both ends. Its east half (way 41373264) is the
+    SRT itself and is not added. Returns the length in m (0 when the inputs are missing)."""
+    if any(r.get("name") == "Furman College Way" for r in world.get("roads", [])):
+        return 0.0
+    f = os.path.join(GEO, "osm_paths.geojson")
+    if not os.path.exists(f) or not world.get("trail"):
+        return 0.0
+    ways = {str(ft["properties"].get("way_id")): ft["geometry"]["coordinates"] for ft in json.load(open(f))["features"]
+            if str(ft["properties"].get("way_id")) in FURMAN_COLLEGE_WAY and ft["geometry"]["type"] == "LineString"}
+    if len(ways) != 2:
+        return 0.0
+    to = lambda c: [round(v, 1) for v in project(c[1], c[0])]
+    stub = [to(c) for c in ways["1072519367"]]   # from the hill's top (shared node) to the roundabout
+    hill = [to(c) for c in ways["12409467"]]     # from the hill's top down to the SRT
+    if math.dist(stub[0], hill[0]) > 1.0:
+        return 0.0
+    line = stub[::-1] + hill[1:]  # roundabout -> hill top -> SRT
+    ring = min((q for r in world["roads"] if r["class"] not in ("pedestrian", "cycleway") for q in r["pts"]),
+               key=lambda q: math.dist(q, line[0]))
+    trail = min((q for l in world["trail"] for q in l), key=lambda q: math.dist(q, line[-1]))
+    if math.dist(ring, line[0]) > 3.0 or math.dist(trail, line[-1]) > 6.0:
+        return 0.0
+    line[0] = list(ring)
+    line[-1] = list(trail)  # OSM's node is 3.5 m off the SRT polyline's vertex: share the vertex itself
+    world["roads"].append({"class": "cycleway", "name": "Furman College Way", "pts": line, "nb": -1, "width_m": 5.0,
+                           "grade": 0.08, "access": "no_cars", "osm": list(FURMAN_COLLEGE_WAY)})
+    return round(sum(math.dist(a, b) for a, b in zip(line, line[1:])), 1)
+
+
+def furman_only():
+    """Patch the checked-in game/data/world.json with furman_college_way() without a full rebuild (no Overpass)."""
+    world = json.load(open(OUT))
+    n = furman_college_way(world)
+    if n:
+        json.dump(world, open(OUT, "w"), separators=(",", ":"))
+    return n
+
+
 GEO = os.path.join(HERE, "..", "..", "data", "geo")  # tools/bwg exports (read only here)
 
 
@@ -2106,14 +2153,19 @@ def face_road(lm, roads):
 
 
 if __name__ == "__main__":
+    import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), "..")); import srs_write_gate; srs_write_gate.require("game/data/world.json, landmarks, heightmaps, focus.json, search_index, trees")  # b36: real data build only with --write (docs/TESTING.md)
     ap = argparse.ArgumentParser()
     ap.add_argument("--scale-1to1", dest="one", action="store_true", default=True, help="v2 default: no corridor compression")
     ap.add_argument("--v1", dest="one", action="store_false", help="v1 corridor compression + hub-only buildings")
     ap.add_argument("--trees-only", action="store_true", help="only data/geo/tree_species_map.json + game/data/trees_inventory.*")
     ap.add_argument("--paperclip-only", action="store_true", help="regenerate only the Paperclip heightmap cells and railbed profile")
     ap.add_argument("--paperclip-candidate-dir", help="with --paperclip-only, write candidate files here instead of game/data")
+    ap.add_argument("--furman-only", action="store_true", help="b33: add Furman College Way to the existing world.json only")
     args = ap.parse_args()
     SCALE_1TO1 = args.one
+    if args.furman_only:
+        print("furman college way m", furman_only())
+        sys.exit(0)
     if args.paperclip_only:
         print("paperclip", paperclip_only(args.paperclip_candidate_dir))
         sys.exit(0)
@@ -2145,8 +2197,9 @@ if __name__ == "__main__":
             lm.pop("heading_auto", None)
     if SCALE_1TO1:
         print("springer tunnel trail connector m", springer(world, lms))
+        print("furman college way m", furman_college_way(world))
         print("parks clipped (falls footprint, river) %d -> %d rings" % clip_parks(world, lms))
-        focus_geom, focus_data = focus.build()
+        focus_geom, focus_data = focus.build(write=True)  # b36: write-gated in __main__ (srs_write_gate)
         before = {k: len(world.get(k, [])) for k in ("buildings", "roads", "sidewalks", "lamps", "trail", "signals")}
         focus.apply(world, focus_geom, focus_data)
         print("focus detail", before, {k: len(world.get(k, [])) for k in before})

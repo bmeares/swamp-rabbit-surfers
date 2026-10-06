@@ -15,6 +15,7 @@ from shapely.geometry import shape, Point
 from shapely.prepared import prep
 from pyproj import Transformer
 
+import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), "..")); import srs_write_gate; srs_write_gate.require("game/data/aerial_2m_core.png")  # b36: real data build only with --write (docs/TESTING.md)
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 meta = json.load(open(f"{ROOT}/game/data/aerial_2m_core.json"))
 SRC = os.environ.get("AERIAL", "graded")  # graded = the mosaic the game tints its ground with; raw = ungraded RFA

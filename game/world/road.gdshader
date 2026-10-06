@@ -82,6 +82,17 @@ void fragment() {
 	vec2 ux = vec2(dFdx(UV.x), dFdx(UV.y) * max(UV2.y, 0.5));
 	vec2 uy = vec2(dFdy(UV.x), dFdy(UV.y) * max(UV2.y, 0.5));
 	int mode = int(look.r);
+	// ONE City forecourt and its Laurens roadway share concrete paving.
+	vec2 plaza_delta = world.xz - vec2(195.0,-706.5);
+	vec2 plaza_local = vec2(dot(plaza_delta,vec2(.936,.351)),dot(plaza_delta,vec2(-.351,.936)));
+	bool one_plaza = abs(plaza_local.x)<66.0 && abs(plaza_local.y)<32.0;
+	bool laurens = abs(dot(world.xz-vec2(144.3,-716.2),vec2(.936,.351)))<9.0 && world.z< -620.0 && world.z> -812.0;
+	if (one_plaza || laurens) { mode=5; }
+	// b37: Court Square (the courthouse plaza, OSM "Court Plaza", and the S Main St roadway through it) is brick pavers
+	// end to end: no asphalt, lane paint or stalls. A world-space box on S Main's heading (cars still drive through it).
+	vec2 court_d = world.xz - vec2(100.0, -350.0);
+	vec2 court_l = vec2(dot(court_d, vec2(-0.379, 0.926)), dot(court_d, vec2(0.926, 0.379)));
+	if (abs(court_l.x) < 12.0 && court_l.y > -15.0 && court_l.y < 16.0) { mode = 6; }
 	int center = int(look.g);
 	int lanes = int(look.b) % 4;
 	bool edge = int(look.b) >= 4;
@@ -97,12 +108,12 @@ void fragment() {
 	float rough = 0.9;
 	if (mode == 3 || mode == 5) {  // sidewalk or ONE City Plaza's gray paving
 		vec2 wuv = world.xz;
-		c = (mode == 5 ? vec3(0.54, 0.55, 0.56) : concrete) * (0.95 + 0.08 * patches);
-		c *= mode == 5 ? grain(CELL_PAVERS, wuv / 3.2, wdx / 3.2, wdy / 3.2, 0.9) : grain(CELL_CONCRETE, wuv / 2.6, wdx / 2.6, wdy / 2.6, 0.85);
+		c = (mode == 5 ? vec3(0.70, 0.70, 0.68) : concrete) * (0.95 + 0.08 * patches);
+		c *= mode == 5 ? grain(CELL_CONCRETE, wuv / 3.2, wdx / 3.2, wdy / 3.2, 0.9) : grain(CELL_CONCRETE, wuv / 2.6, wdx / 2.6, wdy / 2.6, 0.85);
 		if (code > 0.5) {
 			c = mix(c, c * 0.78, max(grid(UV.x, 1.5, 0.03), grid(across, max(w * 0.5, 1.5), 0.03) * step(3.0, w)));
 		}
-		if (code > 2.5) {  // Main St: a brick band along the curb (tree wells and lamps stand in it)
+		if (code > 2.5 && !one_plaza && !laurens) {  // Main St: a brick band along the curb (tree wells and lamps stand in it)
 			float fromc = (code > 3.5 ? 1.0 - UV.y : UV.y) * w;
 			float inband = band(fromc, 0.25, 1.6);
 			vec2 bq = vec2(UV.x / 0.4 + floor(fromc / 0.2) * 0.5, fromc / 0.2);
@@ -113,16 +124,17 @@ void fragment() {
 			c = mix(c, curb * 0.92, band(fromc, 0.0, 0.25));
 		}
 		rough = 0.85;
-	} else if (mode == 2) {  // brick crosswalk: U along the walk, V across it
-		vec2 bq = vec2(UV.x / 0.4 + floor(across / 0.2) * 0.5, across / 0.2);
+	} else if (mode == 2 || mode == 6) {  // brick crosswalk: U along the walk, V across it
+		vec2 buv = mode == 6 ? world.xz : vec2(UV.x, across);
+		vec2 bq = vec2(buv.x / 0.4 + floor(buv.y / 0.2) * 0.5, buv.y / 0.2);
 		c = mix(brick, brick_alt, hash(floor(bq))) * (0.92 + 0.1 * patches);
 		c = mix(c, vec3(0.42, 0.36, 0.32), max(grid(bq.x, 1.0, 0.1), grid(bq.y, 1.0, 0.12)));
 		c *= grain(CELL_BRICK, vec2(UV.x, across) / 0.9, ux / 0.9, uy / 0.9, 0.5);
-		c = mix(c, white, band(ax, hw - 0.3, hw - 0.08));
+		if (mode == 2) c = mix(c, white, band(ax, hw - 0.3, hw - 0.08));
 		rough = 0.8;
 	} else {
 		// asphalt: gutters darker, wheel paths a little lighter, broad soft patches
-		float edgef = smoothstep(hw - 0.1, hw - 0.9, ax);
+		float edgef = 1.0 - smoothstep(hw - 0.9, hw - 0.1, ax);
 		c = mix(gutter, asphalt, edgef);
 		float lane_w = mode == 4 ? 3.5 : hw / float(max(lanes, 1));
 		float in_lane = mod(ax, max(lane_w, 0.5)) / max(lane_w, 0.5);
@@ -193,7 +205,7 @@ void fragment() {
 	float snow_mask = 0.0;
 	if (mode == 3) {
 		snow_mask = 0.85 + 0.15 * patches;
-	} else if (mode == 2) {
+	} else if (mode == 2 || mode == 6) {
 		snow_mask = 0.6 + 0.25 * patches;
 	} else {
 		float edge_snow = smoothstep(hw - 2.0, hw - 0.15, ax);

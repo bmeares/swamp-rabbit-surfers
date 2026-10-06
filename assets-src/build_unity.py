@@ -31,6 +31,7 @@ def bridge(west=False):
         y=side*2.08
         for i in range(segments):
             x0=-length/2+length*i/segments;x1=-length/2+length*(i+1)/segments
+            if west and (x0 < -length/2+3 or x1 > length/2-3):continue
             beam(g,(x0,y,z(x0)+1.28),(x1,y,z(x1)+1.28),.12,.13)
             beam(g,(x0,y,z(x0)-.26),(x1,y,z(x1)-.26),.18,.28,'dark_paint')
             if west:
@@ -42,7 +43,7 @@ def bridge(west=False):
             for i in range(511):
                 x=-length/2+length*i/510;g.rod((x,y,z(x)+.10),(x,y,z(x)+1.19),.006,'steel',None,6)
         else:
-            for i in range(17):
+            for i in range(2,15):
                 x0=-length/2+i*2;x1=x0+2;beam(g,(x0,y,z(x0)+(.12 if i%2==0 else 1.2)),(x1,y,z(x1)+(1.2 if i%2==0 else .12)),.12,.15)
     for i in range(26 if not west else 18):
         x=-length/2+i*length/(25 if not west else 17);beam(g,(x,-2.08,z(x)-.17),(x,2.08,z(x)-.17),.15,.18,'dark_paint')

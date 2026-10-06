@@ -13,14 +13,14 @@ export class Quests {
   // a quest whose destinations are all inside the web map (data-driven by tools/story_data.py)
   reachable(q) { return !!(q && q.reach); }
   active() { return Object.keys(this.st.quests).filter(id => this.q(id) && this.reachable(this.q(id))); }
-  isDone(id) { return this.st.done.includes(id); }
+  isDone(id) { return this.st.done.includes(id) || (this.st.story_completed || []).includes(id); }
   // a prerequisite that lives beyond the web map cannot be met here, so it does not lock the chain
   prereqMet(q) { return q.requires == null || this.isDone(q.requires) || !this.reachable(this.q(q.requires)); }
   available() { return this.data.quests.filter(q => !this.isDone(q.id) && !this.st.quests[q.id] && this.prereqMet(q) && this.reachable(q)); }
   beyond() { return this.data.quests.filter(q => !this.reachable(q)); }
   step(id) { return this.q(id).steps[this.st.quests[id].step | 0]; }
   start(id) {
-    const q = this.q(id), st = this.st; if (!q || st.done.includes(id) || st.quests[id]) return false;
+    const q = this.q(id), st = this.st; if(q?.repeatable && st.done.includes(id)) st.done.splice(st.done.indexOf(id),1); if (!q || st.done.includes(id) || st.quests[id]) return false;
     if (!this.reachable(q)) { toast('That quest travels beyond the current map.'); return false; }
     if (!this.prereqMet(q)) { toast(`Finish "${this.q(q.requires).title}" first.`); return false; }
     st.quests[id] = { step: 0, n: 0 }; this.begin(id); this.S.commit(`New quest: ${q.title} (J for the journal)`);
@@ -30,6 +30,7 @@ export class Quests {
   begin(id) {
     const q = this.q(id); if (!q || !this.reachable(q) || !this.st.quests[id]) return;
     const sp = this.step(id), qs = this.st.quests[id];
+    if(sp.type==='deliver' && qs.cargo>0)qs.n=1;
     if (sp.type === 'fly_through') {
       const c = this.data.place(sp.near); if (!c || c.x == null) return;
       for (let i = 0; i < sp.rings; i++) {
@@ -44,9 +45,11 @@ export class Quests {
     const st = this.st, qs = st.quests[id], q = this.q(id); if (!qs) return;
     qs.step++; qs.n = 0;
     if (qs.step < q.steps.length) { this.begin(id); toast(`${q.title}: next, ${this.describe(q.steps[qs.step])}`); this.S.save.patch({}); return; }
-    delete st.quests[id]; st.done.push(id);
+    const first = !(st.story_completed || []).includes(id);
+    delete st.quests[id]; st.done.push(id); st.story_completed ||= []; if(!st.story_completed.includes(id))st.story_completed.push(id);
     this.S.save.addBucks(q.reward_bucks | 0);
     const owned = this.S.save.data.progress.owned; if (q.unlock && !owned.includes(q.unlock)) owned.push(q.unlock);
+    if(first && q.vehicle_reward && !owned.includes(q.vehicle_reward))owned.push(q.vehicle_reward);
     if (this.track === id) this.track = this.active()[0] || null;
     this.S.commit(`Quest complete: ${q.title}! +${q.reward_bucks} Rabbit Bucks${q.unlock ? ', unlocked ' + q.unlock.replace(/_/g, ' ') : ''}`);
     window.dispatchEvent(new CustomEvent('srs:quest-done', { detail: { id, title: q.title } }));
@@ -64,6 +67,7 @@ export class Quests {
   describe(sp) {
     const D = this.data, n = (id) => D.placeName(id);
     switch (sp.type) {
+      case 'service': case 'concert': return sp.label + ' at ' + n(sp.place);
       case 'go_to': return 'go to ' + n(sp.place);
       case 'talk_to': return 'talk to ' + D.npcName(sp.npc);
       case 'photo': return `photograph ${n(sp.place)} (P)`;
@@ -90,6 +94,7 @@ export class Quests {
     const qs = this.st.quests[id]; if (!qs || !this.q(id)) return [];
     const sp = this.step(id), D = this.data, out = [], P = (pid, label) => { const p = D.place(pid); if (p && p.on) out.push({ x: p.x, z: p.z, label: label || p.n, quest: id }); };
     switch (sp.type) {
+      case 'service': case 'concert': P(sp.place,sp.label); break;
       case 'go_to': P(sp.place); break;
       case 'photo': P(sp.place, 'Photo: ' + D.placeName(sp.place)); break;
       case 'deliver': P(qs.n ? sp.to : sp.from, (qs.n ? 'Deliver: ' : 'Pick up: ') + D.placeName(qs.n ? sp.to : sp.from)); break;
@@ -117,7 +122,7 @@ export class Quests {
         case 'deliver': {
           const t = qs.n === 0 ? sp.from : sp.to, d = this.data.place(t);
           if (d && d.on && dist2(here[0], here[1], d.x, d.z) < 12) {
-            if (qs.n === 0) { qs.n = 1; toast(`Picked up the ${sp.item.replace(/_/g, ' ')}. Deliver it to ${this.data.placeName(sp.to)}.`); this.S.save.patch({}); } else this.advance(id);
+            if (qs.n === 0) { qs.n = 1; qs.cargo=sp.batch_size||1; toast(`Picked up the ${sp.item.replace(/_/g, ' ')}. Deliver it to ${this.data.placeName(sp.to)}.`); this.S.save.patch({}); } else {qs.cargo=Math.max(0,(qs.cargo||1)-1);this.advance(id);}
           }
           break;
         }

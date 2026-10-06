@@ -61,7 +61,9 @@ func _initialize():
 			var cut: bool = tr.t3d.data.get_control_hole(Vector3.ZERO)
 			print("  streamed hole at origin: loaded=%s control_hole=%s ray=%s" % [tr.t3d.data.has_regionp(Vector3.ZERO), cut, hole_hit.get("position", null)])
 			bad += int(not tr.t3d.data.has_regionp(Vector3.ZERO) or not cut or not hole_hit.is_empty())
-		tr.free()
+		tr.queue_free()  # b36: free() hit "locked object" (this coroutine resumes from a signal the terrain is in)
+		await process_frame
+		await process_frame
 	bad += _channel_and_canopy()
 	print("PASS" if bad == 0 else "FAIL")
 	quit(bad)

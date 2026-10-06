@@ -25,6 +25,7 @@ var touch: Node
 var explore: Node
 var hud := Label.new()
 var _ui := CanvasLayer.new()
+var _field_dt := 0.0
 
 func _ready():
 	process_priority = 100  # after main.gd: closes the map it just opened while gliding
@@ -79,11 +80,29 @@ func _physics_process_body(dt):
 		hud.text = ""
 		return
 	hud.visible = hud.text != ""
-	field.tick(dt)
+	if ControllerUI.blocks_gameplay(): return
+	_field_dt += dt
+	var quality: String = str(main.env.quality) if main.env else "High"
+	var field_interval := 0.1 if quality == "Basic" else 0.2 if quality == "Low" else 0.0
+	# b32: one span per part (Deck hitches showed interact_phys at 32-35 ms without saying which)
+	var t := Time.get_ticks_usec()
+	if _field_dt >= field_interval:
+		field.tick(_field_dt)
+		_field_dt = 0.0
+	t = _part(&"ix_field", t)
 	swim.tick(dt)
+	t = _part(&"ix_swim", t)
 	glide.tick(dt)
+	t = _part(&"ix_glide", t)
 	loop.tick(dt)
+	t = _part(&"ix_loop", t)
 	touch.tick(dt)
+	_part(&"ix_touch", t)
+
+static func _part(span: StringName, t0: int) -> int:
+	var now := Time.get_ticks_usec()
+	PerfTelemetry.add(span, now - t0)
+	return now
 
 func _process(_dt):
 	var _pt := Time.get_ticks_usec()

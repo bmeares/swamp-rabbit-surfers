@@ -1,7 +1,8 @@
 // Backing card for in-world labels (content.gd style_tag): a rounded warm-brown card behind the text, billboarded
 // like the Label3D, sized per instance to the text plus padding, a thin gold inner edge, faded with the text.
+// b36: depth_draw_always so the DOF far blur (env.gd) does not smear tags seen against the sky.
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+render_mode unshaded, blend_mix, depth_draw_always, cull_disabled, shadows_disabled, fog_disabled;
 
 instance uniform vec2 size = vec2(1.0, 0.3);
 instance uniform float fade = 0.0;
@@ -27,4 +28,5 @@ void fragment() {
 	float rim = 1.0 - smoothstep(0.0, aa * 1.5, abs(d + 0.018));
 	ALBEDO = mix(fill.rgb, edge.rgb, rim * edge.a);
 	ALPHA = a * fill.a * fade;
+	if (ALPHA < 0.02) discard;  // b36: the card writes depth (DOF blur fix), so its clear corners must not
 }

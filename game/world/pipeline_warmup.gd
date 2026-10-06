@@ -7,7 +7,7 @@ extends RefCounted
 # draws each once, sub-pixel small, 2 m in front of the camera for two frames, in batches. Then the game starts with the
 # pipelines already built (and in the on-disk pipeline cache for the next launch).
 
-const MAX_SEC := 75.0      # give up after this much wall time (a cold Vulkan cache on a GTX 970M: ~70 ms a pipeline)
+const MAX_SEC := 1.5      # give up after this much wall time (a cold Vulkan cache on a GTX 970M: ~70 ms a pipeline)
 const SCALE := 0.002       # sub-pixel: the draw is issued, almost nothing is shaded
 
 static func _log(tree: SceneTree, msg: String) -> void:
@@ -107,6 +107,8 @@ static func _mat_sig(m: Material) -> String:
 static func _plain(mesh: Mesh) -> bool:
 	if not (mesh is ArrayMesh or mesh is PrimitiveMesh):
 		return false   # ImmediateMesh and other dynamic meshes crashed the render path when copied here
+	if not mesh is ArrayMesh:
+		return true   # primitives carry no skin (and have no surface_get_format: "Nonexistent function" errors, b33)
 	for i in mesh.get_surface_count():
 		if mesh.surface_get_format(i) & (Mesh.ARRAY_FORMAT_BONES | Mesh.ARRAY_FORMAT_WEIGHTS):
 			return false
@@ -120,7 +122,10 @@ static func _mesh_key(mesh: Mesh, gi: GeometryInstance3D) -> String:
 			m = (gi as MeshInstance3D).get_active_material(i)
 		else:
 			m = mesh.surface_get_material(i)
-		s += "|" + _mat_sig(m) + ":" + str(mesh.surface_get_format(i)) + ":" + str(mesh.surface_get_primitive_type(i))
+		if mesh is ArrayMesh:
+			s += "|" + _mat_sig(m) + ":" + str(mesh.surface_get_format(i)) + ":" + str(mesh.surface_get_primitive_type(i))
+		else:
+			s += "|" + _mat_sig(m) + ":" + mesh.get_class()
 	return s
 
 static func _spawn(rec: Array, holder: Node3D, i: int) -> Node3D:
@@ -162,7 +167,7 @@ static func _spawn(rec: Array, holder: Node3D, i: int) -> Node3D:
 
 # Awaited by main.gd behind the loading screen. No-op without a renderer.
 static func run(tree: SceneTree, root: Node) -> void:
-	if DisplayServer.get_name() == "headless" or root == null or OS.has_feature("web"):  # web: WebGL compiles in the browser, ~16 s wasted
+	if DisplayServer.get_name() == "headless" or root == null or OS.has_feature("web") or RenderingServer.get_current_rendering_method() == "gl_compatibility":  # web: WebGL compiles in the browser, ~16 s wasted
 		return
 	var prev := root.get_viewport().get_camera_3d()   # the warm-up looks through its own camera, then hands the view back
 	var cam := Camera3D.new()

@@ -52,7 +52,7 @@
   },
   "shared_faces": 763
  },
- "bytes": 5047720,
+ "bytes": 5155268,
  "components": {
   "body": 1302,
   "face_freckles": 2512,
@@ -69,6 +69,9 @@
   "hair_long": 1200,
   "hair_ponytail": 1004,
   "hair_tucked": 864,
+  "hair_under_bob": 368,
+  "hair_under_long": 704,
+  "hair_under_ponytail": 508,
   "outfit_business": 8942,
   "outfit_casual": 6982,
   "outfit_cycling": 8284,
@@ -397,6 +400,9 @@
    "cloth"
   ]
  ],
- "sha256": "5dde026faf657d03d9494601d8e7c3219344db658f4a89557e230c0baabaaa3d",
+ "sha256": "7be58337dea048e9078c9ddc0488de77606a86a872d0e67d1d699302d844f912",
+ "skirt_slim": {
+  "outfit_sundress": 688
+ },
  "target": "rider_wardrobe_female"
 }

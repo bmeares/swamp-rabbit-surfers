@@ -131,7 +131,7 @@ export class Interact {
     this.ui.setPrompt(this.photo.active ? '' : ext ? ext.prompt : ptxt, ext ? ext.promptKey : pkey);
     this.ui.setHammockNear(this.seats.seated ? false : hnear);
     // route line, HUD, spots, sightings, wildlife
-    this.ui.setLoop(this.photo.active ? '' : this.loop.update(dt, p, p.mode));
+    this.loop.update(dt, p, p.mode); this.ui.setLoop('');
     this.spots.update(dt, p);
     this.sightings.update(dt, p, this.camera);
     if (this.wildlife) this.wildlife.update(dt, p.pos.x, p.pos.z);

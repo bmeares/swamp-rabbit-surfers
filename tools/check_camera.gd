@@ -9,7 +9,7 @@
 # Run: godot --headless --path game --fixed-fps 60 -s ../tools/check_camera.gd -- --cam
 extends SceneTree
 
-const TOUCH = preload("res://ui/touch_controls.gd")
+var TOUCH: GDScript  # b36: loaded at run time (a preload compiles ui/ before the autoload globals exist under -s)
 var bad := 0
 
 func ok(name: String, pass_: bool, info: String):
@@ -21,12 +21,14 @@ func frames(n: int):
 		await physics_frame
 
 func _initialize():
+	TOUCH = load("res://ui/touch_controls.gd")
 	var backup := FileAccess.get_file_as_string("user://save.json") if FileAccess.file_exists("user://save.json") else ""
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
 	main._offline()
 	await process_frame
+	if main.menus and main.menus.title_ui: main.menus.hide_title()  # b36: the title screen otherwise owns input (title-first start-up)
 	var p: CharacterBody3D = main.me()
 	var terrain: Node = main.get_node("World").terrain
 	# an open lawn in Unity Park, facing north

@@ -14,12 +14,13 @@ export function makeUnity(data) {
     // the OSM 'tower' footprint at the Honor Tower point is the real tower: the area authors its own (walkable ramps), so the tile's block is dropped
     keepout: { box: [U.honor[0] - 20, U.honor[1] - 20, U.honor[0] + 20, U.honor[1] + 20], has(cx, cz) { return Math.hypot(cx - U.honor[0], cz - U.honor[1]) < 14; } },
     build(ctx) {
+      const hasNative=ctx.meta?.lm_models?.some(l=>l.id==='unity_park_playground');
       const g = ctx.ground, group = new THREE.Group(); group.name = 'unity';
       const solid = new Batch(), deco = new Batch(), colliders = [], decks = [], slides = [];
       let px0 = 0, pz0 = 0;
       const low = (x, z, r = 4) => Math.min(g(x, z), g(x + r, z), g(x - r, z), g(x, z + r), g(x, z - r));
       // ---------- playground ----------
-      { const [px, pz] = ctx.areas.clearSpot(U.playground[0], U.playground[1], 17, 160), yaw = hd(71.3), ry = -yaw, y = low(px, pz, 8);
+      { const [px, pz] = (hasNative?U.playground:ctx.areas.clearSpot(U.playground[0], U.playground[1], 17, 160)), yaw = hd(71.3), ry = -yaw, y = low(px, pz, 8);
         px0 = px; pz0 = pz;
         const blob = (rx, rz, n = 20, ph = 0) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, k = 1 + 0.06 * Math.sin(a * 3 + ph); return [Math.cos(a) * rx * k, Math.sin(a) * rz * k]; });
         const W = (l, pts) => pts.map(([a, b]) => [px + a * Math.cos(ry) + b * Math.sin(ry), pz - a * Math.sin(ry) + b * Math.cos(ry)]);
@@ -58,7 +59,7 @@ export function makeUnity(data) {
       }
       // ---------- splash pad ----------
       const jets = [];
-      { const [sx, sz] = ctx.areas.clearSpot(U.splash[0], U.splash[1], 18, 160, [[px0, pz0, 34]]), y = low(sx, sz, 14), R = 15;
+      { const [sx, sz] = (hasNative?U.splash:ctx.areas.clearSpot(U.splash[0], U.splash[1], 18, 160, [[px0, pz0, 34]])), y = low(sx, sz, 14), R = 15;
         const disc = (r, n = 40) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return [sx + Math.cos(a) * r, sz + Math.sin(a) * r]; });
         deco.poly(disc(R + 1.2), COLS.concrete, 0.18, g, { maxEdge: 3 }); deco.poly(disc(R), '#4aa3b8', 0.24, g, { maxEdge: 3 }); deco.poly(disc(R * 0.72), '#e9c25a', 0.28, g, { maxEdge: 3 }); deco.poly(disc(R * 0.48), '#3f7f6a', 0.32, g, { maxEdge: 3 }); deco.poly(disc(R * 0.22), '#e4572e', 0.36, g, { maxEdge: 3 });
         // spray posts + a central mushroom
@@ -118,7 +119,7 @@ export function makeUnity(data) {
       const jm = new THREE.InstancedMesh(cone, new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }), Math.max(1, jets.length));
       jm.frustumCulled = false; jm.renderOrder = 4; const M = new THREE.Matrix4(), S = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Quaternion();
       const setJets = (t, on) => jets.forEach((j, i) => { const k = on ? Math.max(0.05, 0.5 + 0.5 * Math.sin(t * 1.4 + j.ph * 2.2 + Math.floor(t / 7 + i * 0.3) * 1.9)) : 0.001; M.compose(P.set(j.x, j.y, j.z), Q, S.set(1, j.h * k, 1)); jm.setMatrixAt(i, M); }); setJets(0, true);
-      group.add(solid.build(), deco.build({ decal: true }), jm);
+      if(hasNative){group.add(jm);colliders.length=0;decks.length=0;}else group.add(solid.build(), deco.build({ decal: true }), jm);
       ctx.areas.decks.push(...decks);
       return {
         group, colliders, decks, slides, jets,

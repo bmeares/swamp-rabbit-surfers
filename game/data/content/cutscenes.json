@@ -1,0 +1,832 @@
+{
+  "_doc": "b34 story cutscenes (game/content/cutscenes.gd, game/ui/cutscene_player.gd). 'opening' plays once on a new game over the loading screen (cards), then in the world (lines), then hands out give_quest. 'pre:<quest>' plays the first time you talk to the giver while the story mission is offered; 'post:<quest>' plays after the Mission accomplished card. Each plays once (save.cutscenes_seen). Speakers are npcs.json ids; '' is narration. story_only lines are dropped in a Free Play slot. Real places and history only; real people speak only in their in-game roles. b35: 'finale' plays once after post:q_knox_district: a camera tour of real places in the game world ('tour': shots with a look point [x, z], a camera start 'from' and end 'to' as [x, z, height above the look point's ground], seconds, and a subtitled line; 'kids' spawns children playing at that shot), then 'credits' cards. Knox speaks in subtitles only (no voice blips). Facts come from in-game lore cards (lore.json).",
+  "scenes": {
+    "opening": {
+      "title": "Welcome to Greenville",
+      "backdrop": "res://ui/loading/b9_falls_ultra.png",
+      "cards": [
+        {
+          "kicker": "Greenville, South Carolina",
+          "text": "A city that grew up beside a waterfall on the Reedy River."
+        },
+        {
+          "kicker": "Today",
+          "text": "Somebody new is moving to town. One backpack, one map, and a letter."
+        },
+        {
+          "letter": true,
+          "text": "Welcome, new neighbor!\n\nThe neighborhoods are getting ready for a Community Opening, and every pair of hands helps. Meet me on Main Street, under the trees. Look for the clipboard.\n\n— June Bell, Welcome Volunteer"
+        }
+      ],
+      "actors": [
+        "june_bell"
+      ],
+      "lines": [
+        {
+          "speaker": "june_bell",
+          "anim": "wave",
+          "shot": "crane",
+          "text": "There you are! Welcome to Greenville! I'm June, and I'm the welcome committee."
+        },
+        {
+          "speaker": "june_bell",
+          "text": "Well. A welcome committee of one. Plus this clipboard. The clipboard does most of the work."
+        },
+        {
+          "speaker": "june_bell",
+          "text": "Here's why you're here: the whole city is getting ready for a Community Opening, and we need fresh eyes to help it all come together."
+        },
+        {
+          "speaker": "june_bell",
+          "text": "This is Main Street. The falls on the Reedy are just down the hill. Everybody here started out new once."
+        },
+        {
+          "speaker": "june_bell",
+          "story_only": true,
+          "text": "First stop: Main St Mike. Nobody knows the neighbors like the person who delivers their pizza."
+        },
+        {
+          "speaker": "main_st_mike",
+          "story_only": true,
+          "anim": "wave",
+          "text": "Hey, friend! June said you'd be coming. The oven's hot and I've got a pizza that needs a ride."
+        },
+        {
+          "speaker": "main_st_mike",
+          "story_only": true,
+          "text": "Borrow my delivery bike. One pizza to 5 McHan Street, then swing back here and the bike is yours."
+        },
+        {
+          "speaker": "june_bell",
+          "text": "See? Five minutes in Greenville and you already have friends. Welcome home!"
+        }
+      ],
+      "give_quest": "q_mike_pizza"
+    },
+    "post:q_mike_pizza": {
+      "title": "Word gets around",
+      "lines": [
+        {
+          "speaker": "main_st_mike",
+          "anim": "wave",
+          "text": "You know what you just did? You met a whole street. 5 McHan already texted me a thumbs-up."
+        },
+        {
+          "speaker": "main_st_mike",
+          "text": "Here, take this for luck: a Swamp Rabbit ear. Each ear gives you one more hop in midair: press Jump again while you're in the air. Find them all and you can chain up to 15 hops."
+        },
+        {
+          "speaker": "main_st_mike",
+          "text": "And word travels fast on Main. Steve Eager is rehearsing music for the Community Opening, and I told him you've got rhythm."
+        },
+        {
+          "speaker": "main_st_mike",
+          "text": "Do you have rhythm? Doesn't matter. Head to the TD Stage, down by the river behind the Peace Center, and tell him Mike sent you."
+        }
+      ]
+    },
+    "pre:q_steve_concert": {
+      "title": "A song for the opening",
+      "lines": [
+        {
+          "speaker": "steve_eager",
+          "anim": "wave",
+          "text": "Mike says you've got rhythm. I'm Steve Eager. Welcome to the stage!"
+        },
+        {
+          "speaker": "steve_eager",
+          "text": "The Community Opening needs music, and a song about Greenville sounds best with somebody who's still seeing it for the first time."
+        },
+        {
+          "speaker": "steve_eager",
+          "text": "Hit the cues as they come. Miss a few? Nobody's counting but me, and I'm very forgiving."
+        }
+      ]
+    },
+    "post:q_steve_concert": {
+      "title": "The crowd sings along",
+      "lines": [
+        {
+          "speaker": "steve_eager",
+          "anim": "wave",
+          "text": "Listen to that! A crowd singing along on the first try. That's Greenville for you."
+        },
+        {
+          "speaker": "steve_eager",
+          "text": "Mike told me about the ear. Here's another one for your collection. Every Swamp Rabbit ear adds one more midair hop, up to 15."
+        },
+        {
+          "speaker": "steve_eager",
+          "text": "Shannon Lavrine was out there tapping her foot. She has visitors coming to town and she's looking for a guide."
+        },
+        {
+          "speaker": "steve_eager",
+          "text": "Go find her on Main Street. Take the skates. Rock stars roll."
+        }
+      ]
+    },
+    "pre:q_shannon_tour": {
+      "title": "Visitors are coming",
+      "lines": [
+        {
+          "speaker": "shannon_lavrine",
+          "anim": "wave",
+          "text": "Your concert brought everyone together. I'm Shannon. I've been hoping to meet you."
+        },
+        {
+          "speaker": "shannon_lavrine",
+          "text": "Visitors from Boston are coming to see how a city can turn its river into the heart of downtown."
+        },
+        {
+          "speaker": "shannon_lavrine",
+          "text": "You still remember what Falls Park feels like the first time. That makes you the perfect guide."
+        }
+      ]
+    },
+    "post:q_shannon_tour": {
+      "title": "Good guides make good neighbors",
+      "lines": [
+        {
+          "speaker": "shannon_lavrine",
+          "anim": "wave",
+          "text": "They loved it. Half the group is still standing on the Liberty Bridge taking photos."
+        },
+        {
+          "speaker": "shannon_lavrine",
+          "text": "One of them dropped this on the bridge and insisted you keep it: a Swamp Rabbit ear. Apparently they bring luck."
+        },
+        {
+          "speaker": "shannon_lavrine",
+          "unless_done": "q_mary_parade",
+          "text": "A city works when people can get around it. Mary McGowan from Bike Walk Greenville is putting together a parade float, and she's short a rider."
+        },
+        {
+          "speaker": "shannon_lavrine",
+          "unless_done": "q_mary_parade",
+          "text": "Take the e-bike and find her at the float assembly up Main Street. I told her you can lead a crowd."
+        },
+        {
+          "speaker": "shannon_lavrine",
+          "if_done": "q_mary_parade",
+          "text": "Take the e-bike. I hear the mayor has been asking about you."
+        }
+      ]
+    },
+    "pre:q_tima_daycare": {
+      "title": "Room to grow",
+      "lines": [
+        {
+          "speaker": "tima_belge",
+          "anim": "wave",
+          "text": "Mary recommended you. I'm Tina. Thank you for coming."
+        },
+        {
+          "speaker": "tima_belge",
+          "text": "If families are going to come to the Community Opening, they need childcare close to home and work."
+        },
+        {
+          "speaker": "tima_belge",
+          "text": "Let's build a play yard the neighborhood can use, then carry the play kits downtown. Mind the pieces, they're heavier than they look."
+        }
+      ]
+    },
+    "post:q_tima_daycare": {
+      "title": "Somebody wants to meet you",
+      "lines": [
+        {
+          "speaker": "tima_belge",
+          "anim": "wave",
+          "text": "The kids found the play corner before we'd even finished the gate. That's how you know it's right."
+        },
+        {
+          "speaker": "tima_belge",
+          "text": "One of them found this in the sandbox and wanted you to have it: a Swamp Rabbit ear."
+        },
+        {
+          "speaker": "tima_belge",
+          "if_done": "q_mary_parade",
+          "text": "Now, Mayor Knox White has been hearing your name all over town. He's down by the river with one last plan for the Community Opening."
+        },
+        {
+          "speaker": "tima_belge",
+          "if_done": "q_mary_parade",
+          "text": "Take the cargo bike. If his plan is anything like I've heard, you'll be hauling something big. Go see him at Falls Park."
+        },
+        {
+          "speaker": "tima_belge",
+          "unless_done": "q_mary_parade",
+          "text": "Before the opening, Mary McGowan from Bike Walk Greenville needs a rider for her parade float. Find her at the float assembly up Main Street."
+        },
+        {
+          "speaker": "tima_belge",
+          "unless_done": "q_mary_parade",
+          "text": "Take the cargo bike. After the parade, the mayor wants a word with you."
+        }
+      ]
+    },
+    "pre:q_mary_parade": {
+      "title": "Streets for everyone",
+      "lines": [
+        {
+          "speaker": "mary_mcgowan",
+          "anim": "wave",
+          "text": "You must be Shannon's tour guide! I'm Mary. I coordinate Bike Walk Greenville volunteers."
+        },
+        {
+          "speaker": "mary_mcgowan",
+          "text": "A parade is the best way to show that Main Street works for everybody: walking, rolling and riding."
+        },
+        {
+          "speaker": "mary_mcgowan",
+          "text": "Follow the float, hit the trick cues, and wave a lot. Santa notices good waving."
+        }
+      ]
+    },
+    "post:q_mary_parade": {
+      "title": "The kids were watching",
+      "lines": [
+        {
+          "speaker": "mary_mcgowan",
+          "anim": "wave",
+          "text": "You rode like you've lived here for years. People were cheering your name!"
+        },
+        {
+          "speaker": "mary_mcgowan",
+          "text": "Santa left something on the float for you. Another Swamp Rabbit ear! I think he's a fan."
+        },
+        {
+          "speaker": "mary_mcgowan",
+          "unless_done": "q_tima_daycare",
+          "text": "Did you see all the families along the route? Tina Belge is working on childcare so more of them can come to the Community Opening."
+        },
+        {
+          "speaker": "mary_mcgowan",
+          "unless_done": "q_tima_daycare",
+          "text": "She's by the downtown daycare and could use someone dependable. Keep the scooter. You've earned it."
+        },
+        {
+          "speaker": "mary_mcgowan",
+          "if_done": "q_tima_daycare",
+          "text": "Tina says you already built her play yard. Then there's just one person left to see: Mayor Knox White, down by the river with one last plan."
+        },
+        {
+          "speaker": "mary_mcgowan",
+          "if_done": "q_tima_daycare",
+          "text": "Go see him at Falls Park. And keep the scooter. You've earned it."
+        }
+      ]
+    },
+    "pre:q_knox_district": {
+      "title": "The final chapter",
+      "actors": [
+        "main_st_mike",
+        "steve_eager",
+        "shannon_lavrine",
+        "mary_mcgowan",
+        "tima_belge"
+      ],
+      "lines": [
+        {
+          "speaker": "knox_white",
+          "anim": "wave",
+          "shot": "crane",
+          "text": "So you're the newcomer everyone keeps telling me about. Some friends of yours wanted to be here for this."
+        },
+        {
+          "speaker": "main_st_mike",
+          "anim": "wave",
+          "text": "Told you word gets around on Main."
+        },
+        {
+          "speaker": "steve_eager",
+          "text": "I'll bring my guitar to the groundbreaking. Just a little background music this time."
+        },
+        {
+          "speaker": "shannon_lavrine",
+          "text": "And I'll bring the site plan."
+        },
+        {
+          "speaker": "mary_mcgowan",
+          "text": "And a float for the ribbon-cutting."
+        },
+        {
+          "speaker": "tima_belge",
+          "text": "And a play yard full of kids who want to plant trees."
+        },
+        {
+          "speaker": "knox_white",
+          "text": "You fed neighbors, played the stage, guided visitors, rode in the parade and helped families. Every one of those mattered."
+        },
+        {
+          "speaker": "shannon_lavrine",
+          "text": "Which brings us to the very last line on the city's list: the Falls Park Conference District."
+        },
+        {
+          "speaker": "knox_white",
+          "text": "Right behind the Grand Bohemian there are six acres of surface parking. Some of the most valuable land in Greenville, next to our best park, and all it holds is parked cars."
+        },
+        {
+          "speaker": "knox_white",
+          "text": "We'll put that land to work. The cars go underground, into a 1,250-space garage that replaces acres of surface parking. Above it: the Falls Park Conference Center, a hotel, offices, homes, and more Falls Park for everyone."
+        },
+        {
+          "speaker": "knox_white",
+          "text": "It's the biggest job yet. Round up the crew, then meet me at the lot on Falls Street. Take it one step at a time; nothing you finish gets lost."
+        }
+      ]
+    },
+    "post:q_knox_district": {
+      "title": "The ribbon-cutting",
+      "actors": [
+        "knox_white",
+        "main_st_mike",
+        "steve_eager",
+        "shannon_lavrine",
+        "mary_mcgowan",
+        "tima_belge"
+      ],
+      "lines": [
+        {
+          "speaker": "mary_mcgowan",
+          "anim": "wave",
+          "shot": "crane",
+          "text": "Here comes the parade! Bikes, strollers, the whole neighborhood, right down to the ribbon."
+        },
+        {
+          "speaker": "knox_white",
+          "anim": "wave",
+          "text": "Greenville, the Falls Park Conference District is open!"
+        },
+        {
+          "speaker": "knox_white",
+          "text": "This redevelopment will emphasize thoughtful design that complements downtown's beloved riverfront environment, enhancing the pedestrian experience along the Reedy River and integrating seamlessly into the surrounding conference district."
+        },
+        {
+          "speaker": "shannon_lavrine",
+          "anim": "wave",
+          "text": "Six acres of parking, put to work for people."
+        },
+        {
+          "speaker": "tima_belge",
+          "anim": "wave",
+          "text": "The kids already found the trees they planted. Of course they did."
+        },
+        {
+          "speaker": "main_st_mike",
+          "anim": "wave",
+          "text": "Pizza for everybody. On the house. Don't tell my accountant."
+        },
+        {
+          "speaker": "steve_eager",
+          "anim": "wave",
+          "text": "That's what a whole city cheering sounds like."
+        },
+        {
+          "speaker": "knox_white",
+          "text": "From all of us: one more Swamp Rabbit ear. You've earned every hop."
+        },
+        {
+          "speaker": "knox_white",
+          "text": "Walk with me a minute. There's something I'd like you to see."
+        }
+      ]
+    },
+    "district:groundbreaking": {
+      "title": "The groundbreaking",
+      "actors": [
+        "knox_white",
+        "steve_eager",
+        "main_st_mike",
+        "shannon_lavrine",
+        "mary_mcgowan",
+        "tima_belge"
+      ],
+      "lines": [
+        {
+          "speaker": "steve_eager",
+          "anim": "wave",
+          "shot": "crane",
+          "text": "Don't mind me. Just a little something to dig to."
+        },
+        {
+          "speaker": "knox_white",
+          "text": "Look at it: six acres of asphalt, steps from Falls Park. Surface parking is about the least we can do with land this good."
+        },
+        {
+          "speaker": "knox_white",
+          "text": "The lot's closed now, and the drivers use the garages nearby. So first the asphalt comes up, from the low end, so the rain keeps draining toward the Reedy. The wrecking ball takes the old poles, kiosks and low buildings, and the dump trucks haul it all off."
+        },
+        {
+          "speaker": "knox_white",
+          "text": "Then the garage: 1,250 spaces underground, dug out from the ramp on Calvin Street. The cars go below. The people get the riverfront."
+        },
+        {
+          "speaker": "mary_mcgowan",
+          "text": "A golden shovel and a guitar. Greenville knows how to start a project."
+        },
+        {
+          "speaker": "knox_white",
+          "text": "Ready when you are. Step up to the sign and break ground."
+        }
+      ]
+    },
+    "district:plan_review": {
+      "title": "The site plan review",
+      "actors": [
+        "shannon_lavrine",
+        "knox_white"
+      ],
+      "lines": [
+        {
+          "speaker": "shannon_lavrine",
+          "anim": "wave",
+          "shot": "crane",
+          "text": "Site plan review! Every building has its outline on the plan: the Grand Ballroom, the Junior Ballroom on Falls Street, and the Hotel Annex with its sky bridge."
+        },
+        {
+          "speaker": "shannon_lavrine",
+          "text": "Activating this underutilized land near Falls Park, while strengthening downtown connectivity supports long-term economic vitality."
+        },
+        {
+          "speaker": "knox_white",
+          "text": "Put each one on its outline, turned the right way, and it fits the plan. Anywhere clear still works, but a good fit serves more people."
+        },
+        {
+          "speaker": "shannon_lavrine",
+          "text": "I'll be checking."
+        }
+      ]
+    },
+    "district:workers_lunch": {
+      "title": "Lunch for the crew",
+      "actors": [
+        "main_st_mike",
+        "knox_white"
+      ],
+      "lines": [
+        {
+          "speaker": "main_st_mike",
+          "anim": "wave",
+          "shot": "crane",
+          "text": "Lunch break! A stack of pies for every crew on the site. Builders work better fed."
+        },
+        {
+          "speaker": "knox_white",
+          "text": "Next come the offices, either side of the garage entrance, and the homes along the north edge: about 250 of them."
+        },
+        {
+          "speaker": "main_st_mike",
+          "text": "Two hundred fifty new neighbors on my delivery route. Best news all week."
+        }
+      ]
+    },
+    "district:tree_planting": {
+      "title": "The first trees",
+      "actors": [
+        "tima_belge",
+        "knox_white"
+      ],
+      "lines": [
+        {
+          "speaker": "tima_belge",
+          "anim": "wave",
+          "shot": "crane",
+          "text": "The daycare kids brought their shovels. They want to plant the first trees in the new park."
+        },
+        {
+          "speaker": "knox_white",
+          "text": "The Open Park runs along Camperdown and joins Falls Park. Lay the paths down to the Reedy, and keep them gentle so everyone can use them."
+        },
+        {
+          "speaker": "tima_belge",
+          "text": "A park the kids planted themselves. They'll be telling their own kids about this."
+        }
+      ]
+    },
+    "district:one_more": {
+      "title": "One more thing",
+      "speaker": "knox_white",
+      "tour": [
+        {
+          "id": "district_overview",
+          "look": [
+            201.8,
+            -25.5,
+            10.0
+          ],
+          "from": [
+            225.4,
+            165.5,
+            95.0
+          ],
+          "to": [
+            210.2,
+            149.0,
+            85.0
+          ],
+          "secs": 9.0,
+          "text": "Knox has one more thing to show you. Remember the surface lot behind the Grand Bohemian? It's the Falls Park Conference District now, with 1,250 cars parked underground."
+        },
+        {
+          "id": "district_park",
+          "look": [
+            184.8,
+            47.2,
+            6.0
+          ],
+          "from": [
+            194.2,
+            123.6,
+            14.0
+          ],
+          "to": [
+            189.2,
+            108.8,
+            10.0
+          ],
+          "secs": 9.0,
+          "text": "This redevelopment will emphasize thoughtful design that complements downtown's beloved riverfront environment, enhancing the pedestrian experience along the Reedy River and integrating seamlessly into the surrounding conference district."
+        },
+        {
+          "id": "district_overlook",
+          "look": [
+            20.0,
+            100.0,
+            0.0
+          ],
+          "from": [
+            166.8,
+            142.1,
+            4.0
+          ],
+          "to": [
+            171.2,
+            150.2,
+            4.0
+          ],
+          "secs": 7.0,
+          "text": "The Open Park runs down to the Reedy. Rebuild it for a better medal any time from the district plaque on Falls Street."
+        }
+      ],
+      "credits": []
+    },
+    "finale": {
+      "title": "Built for people",
+      "speaker": "knox_white",
+      "music": "res://assets/v3/audio/music/finale_rise.ogg",
+      "tour": [
+        {
+          "id": "falls",
+          "look": [
+            8.0,
+            70.0,
+            0.0
+          ],
+          "from": [
+            30.0,
+            98.0,
+            2.0
+          ],
+          "to": [
+            27.0,
+            93.5,
+            1.8
+          ],
+          "secs": 9.0,
+          "text": "For more than forty years, a four-lane highway bridge ran right over these falls. Most people driving across never knew they were here."
+        },
+        {
+          "id": "liberty_bridge",
+          "look": [
+            0.0,
+            95.0,
+            5.0
+          ],
+          "from": [
+            -9.0,
+            123.0,
+            2.0
+          ],
+          "to": [
+            -15.0,
+            115.0,
+            2.0
+          ],
+          "secs": 9.0,
+          "text": "In 2002 Greenville took the Camperdown Bridge down and built Falls Park and the Liberty Bridge instead: a bridge just for people."
+        },
+        {
+          "id": "main_street",
+          "look": [
+            59.8,
+            -222.6,
+            5.0
+          ],
+          "from": [
+            19.5,
+            -115.0,
+            5.0
+          ],
+          "to": [
+            24.8,
+            -129.1,
+            4.5
+          ],
+          "secs": 9.0,
+          "text": "Main Street used to carry four lanes of traffic. In the 1970s the city cut it to two, planted trees and widened the sidewalks, so people could stay awhile."
+        },
+        {
+          "id": "peace_center",
+          "look": [
+            -52.9,
+            -230.0,
+            8.0
+          ],
+          "from": [
+            -46.0,
+            -284.0,
+            5.0
+          ],
+          "to": [
+            -42.5,
+            -285.0,
+            5.0
+          ],
+          "secs": 8.0,
+          "text": "The Peace Center opened in 1990 on old factory land by the river, and downtown grew back around it."
+        },
+        {
+          "id": "auro_bridge",
+          "look": [
+            -1033.9,
+            -644.9,
+            3.0
+          ],
+          "from": [
+            -1006.0,
+            -661.5,
+            2.5
+          ],
+          "to": [
+            -1010.0,
+            -659.0,
+            2.5
+          ],
+          "secs": 9.0,
+          "text": "The Swamp Rabbit Trail turned an old railroad into about twenty-two miles of trail. You can ride it to work, to school, or out for ice cream."
+        },
+        {
+          "id": "unity_park",
+          "look": [
+            -1080.0,
+            -720.0,
+            0.0
+          ],
+          "from": [
+            -1180.0,
+            -830.0,
+            25.0
+          ],
+          "to": [
+            -1170.0,
+            -820.0,
+            22.0
+          ],
+          "secs": 9.0,
+          "text": "Unity Park opened in 2022. It took in Mayberry Park, built in 1925 for Black children, and made a long-promised park whole, for everyone."
+        },
+        {
+          "id": "splash_pad",
+          "look": [
+            -1034.4,
+            -768.9,
+            0.8
+          ],
+          "from": [
+            -1021.0,
+            -781.0,
+            2.4
+          ],
+          "to": [
+            -1023.0,
+            -779.0,
+            2.2
+          ],
+          "secs": 8.0,
+          "kids": 6,
+          "text": "And on a hot afternoon, this is the best sound in Greenville."
+        },
+        {
+          "id": "district",
+          "look": [
+            201.8,
+            -25.5,
+            10.0
+          ],
+          "from": [
+            225.4,
+            165.5,
+            95.0
+          ],
+          "to": [
+            210.2,
+            149.0,
+            85.0
+          ],
+          "secs": 9.0,
+          "text": "And where six acres of cars sat in the sun, there's the Falls Park Conference District: the cars underground, the people on the riverfront."
+        },
+        {
+          "id": "district_park",
+          "look": [
+            184.8,
+            47.2,
+            6.0
+          ],
+          "from": [
+            194.2,
+            123.6,
+            14.0
+          ],
+          "to": [
+            189.2,
+            108.8,
+            10.0
+          ],
+          "secs": 10.0,
+          "text": "This redevelopment will emphasize thoughtful design that complements downtown's beloved riverfront environment, enhancing the pedestrian experience along the Reedy River and integrating seamlessly into the surrounding conference district."
+        },
+        {
+          "id": "library",
+          "look": [
+            -82.1,
+            -1277.6,
+            6.0
+          ],
+          "from": [
+            -126.0,
+            -1290.0,
+            3.0
+          ],
+          "to": [
+            -117.0,
+            -1287.0,
+            3.0
+          ],
+          "secs": 8.0,
+          "text": "The Hughes Main Library on Heritage Green is free and open to everyone, with museums right next door."
+        },
+        {
+          "id": "falls_wide",
+          "look": [
+            5.0,
+            80.0,
+            2.0
+          ],
+          "from": [
+            27.0,
+            113.0,
+            10.0
+          ],
+          "to": [
+            22.0,
+            108.0,
+            8.0
+          ],
+          "secs": 10.0,
+          "text": "Greenville is special because it builds for people: places to walk, to ride, to play and to sit by the river."
+        },
+        {
+          "id": "falls_close",
+          "look": [
+            12.0,
+            70.0,
+            0.0
+          ],
+          "from": [
+            -6.0,
+            100.0,
+            2.0
+          ],
+          "to": [
+            -2.0,
+            96.0,
+            2.0
+          ],
+          "secs": 8.0,
+          "text": "Thank you for helping build it, neighbor. Now go enjoy it."
+        }
+      ],
+      "credits": [
+        {
+          "kicker": "Swamp Rabbit Surfers",
+          "text": "Thanks for playing."
+        },
+        {
+          "kicker": "Keep exploring",
+          "text": "Greenville is yours. Neighbors all over town have Rabbit Bucks gigs whenever you want one, and there are Swamp Rabbit ears still hidden out there."
+        }
+      ]
+    }
+  }
+}

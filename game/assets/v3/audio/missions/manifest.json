@@ -1,0 +1,23 @@
+{
+  "pizza_pedal": {
+    "bpm": 126,
+    "bars": 32,
+    "duration": 60.95238095238095,
+    "composer": "Original procedural game arrangement",
+    "samples": "CC0 FreePats guitar/piano/ukulele; see docs/ATTRIBUTION.md"
+  },
+  "neighborhood_helpers": {
+    "bpm": 104,
+    "bars": 32,
+    "duration": 73.84615384615384,
+    "composer": "Original procedural game arrangement",
+    "samples": "CC0 FreePats guitar/piano/ukulele; see docs/ATTRIBUTION.md"
+  },
+  "parade_roll": {
+    "bpm": 116,
+    "bars": 32,
+    "duration": 66.20689655172414,
+    "composer": "Original procedural game arrangement",
+    "samples": "CC0 FreePats guitar/piano/ukulele; see docs/ATTRIBUTION.md"
+  }
+}

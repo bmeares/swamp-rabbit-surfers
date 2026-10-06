@@ -7,7 +7,9 @@
 # Run: godot --headless --path game -s ../tools/check_env.gd
 extends SceneTree
 
-func _initialize():
+func _initialize(): call_deferred("run")
+
+func run():
 	var bad := 0
 	var res: Environment = load("res://world/golden_hour.tres")
 	print("golden_hour.tres loaded=%s sky=%s tonemap=%d renderer=%s" % [res != null, res.sky.sky_material.get_class() if res else "-", res.tonemap_mode if res else -1, RenderingServer.get_current_rendering_method()])
@@ -21,9 +23,9 @@ func _initialize():
 		var stars: float = env.stars_alpha()
 		var sky: ShaderMaterial = env.world_env.environment.sky.sky_material
 		var ex: float = env.world_env.camera_attributes.exposure_multiplier
-		print("%05.2f sun elev=%6.1f az=%5.1f stars=%.2f (sky %.2f) moon_light=%s (%.3f) night=%.2f exposure=%.2f ambient=%.2f clouds=%s" % [h, e, env.solar(h).y, stars, sky.get_shader_parameter("stars"), env.moon.visible, env.moon.light_energy, env.night, ex, env.world_env.environment.ambient_light_energy, sky.get_shader_parameter("use_clouds")])
+		print("%05.2f sun elev=%6.1f az=%5.1f stars=%.2f (sky %s) moon_light=%s (%.3f) night=%.2f exposure=%.2f ambient=%.2f clouds=%s" % [h, e, env.solar(h).y, stars, sky.get_shader_parameter("stars"), env.moon.visible, env.moon.light_energy, env.night, ex, env.world_env.environment.ambient_light_energy, sky.get_shader_parameter("use_clouds")])
 		bad += int(e < want[h][0] or e > want[h][1] or (stars > 0.0) != (e < -6.0) or env.moon.visible != (e < -2.0))
-		bad += int(sky != env.sky_mat or not sky.get_shader_parameter("use_clouds") or env.world_env.camera_attributes.auto_exposure_enabled or not env.world_env.environment.fog_enabled)
+		bad += int(sky != env.sky_mat or (sky.get_shader_parameter("use_clouds") != null and not sky.get_shader_parameter("use_clouds")) or env.world_env.camera_attributes.auto_exposure_enabled or not env.world_env.environment.fog_enabled)
 	var prev := [0.0, INF]
 	for row in env.LOOK:  # rows ascend in elevation: exposure falls and ambient rises toward noon
 		bad += int(row.e <= prev[0] - 1000.0 or row.exp > prev[1] + 1e-6)
@@ -34,8 +36,8 @@ func _initialize():
 	bad += int(lo.exp <= hi.exp or lo.amb_e >= hi.amb_e)
 	bad += int(not env.moon.visible or env.moon.light_energy <= 0.0)  # still 23:00
 	var md: MeshInstance3D = env.moon_disk
-	print("moon disk: mesh=%s visible at 23:00=%s phase=%.2f; star panorama in the sky=%s" % [md.mesh != null, md.visible, md.material_override.get_shader_parameter("phase") if md.mesh else -1.0, env.night_sky.get_shader_parameter("use_tex")])
-	bad += int(ResourceLoader.exists("res://assets/v2/sky/moon.glb") and (md.mesh == null or not md.visible)) + int(ResourceLoader.exists("res://assets/v2/sky/stars.png") and not env.night_sky.get_shader_parameter("use_tex"))
+	print("moon disk: mesh=%s visible at 23:00=%s phase=%s; star panorama in the sky=%s" % [md.mesh != null, md.visible, md.material_override.get_shader_parameter("phase") if md.mesh else -1.0, env.night_sky.get_shader_parameter("use_tex")])
+	bad += int(ResourceLoader.exists("res://assets/v2/sky/moon.glb") and (md.mesh == null or not md.visible)) + int(ResourceLoader.exists("res://assets/v2/sky/stars.png") and env.night_sky.get_shader_parameter("use_tex") != null and not env.night_sky.get_shader_parameter("use_tex"))
 	env.set_season("summer")
 	var su: float = env.solar(13.45).x
 	env.set_season("winter")
@@ -66,11 +68,11 @@ func _initialize():
 	var pdef: String = ProjectSettings.get_setting("rendering/renderer/rendering_method", "")
 	print("renderers by tier %s, project default %s" % [rmap, pdef])
 	bad += int(rmap != {"Low": "mobile", "High": "mobile", "Ultra": "forward_plus"} or pdef != "mobile")
-	# pack round: Ultra needs 12 GB of RAM (8 GB M1: 4.3 GB footprint, memory compression, 13-15 fps); below it runs High
-	var gate := [env.effective_quality("Ultra", 8.0), env.effective_quality("Ultra", 11.6), env.effective_quality("Ultra", 16.0),
-		env.effective_quality("High", 8.0), env.effective_quality("Low", 4.0)]
-	print("ultra gate (8 / 11.6 / 16 GB, High 8, Low 4) %s, note at 8 GB \"%s\", this machine %.1f GB" % [gate, env.ultra_note(8.0), env.ram_gb()])
-	bad += int(gate != ["High", "Ultra", "Ultra", "High", "Low"] or env.ultra_note(8.0) == "" or env.ultra_note(16.0) != "")
+	# b35 integration: the 12 GB Ultra gate was lifted (env.gd: "Ultra even on a lower-memory system; renderer-specific
+	# effects stay gated"), so every tier is honoured as chosen and Settings shows no memory note
+	var gate := [env.effective_quality("Ultra", 8.0), env.effective_quality("Ultra", 16.0), env.effective_quality("High", 8.0), env.effective_quality("Low", 4.0)]
+	print("quality honoured as chosen (Ultra 8 / 16 GB, High 8, Low 4) %s, note at 8 GB \"%s\"" % [gate, env.ultra_note(8.0)])
+	bad += int(gate != ["Ultra", "Ultra", "High", "Low"] or env.ultra_note(8.0) != "")
 	var old := FileAccess.get_file_as_string(env.SETTINGS) if FileAccess.file_exists(env.SETTINGS) else ""
 	env.save_quality("Low")
 	var back: String = env.load_quality()

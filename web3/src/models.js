@@ -9,7 +9,15 @@ export const setBase = (b) => { BASE = b; };
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 export const loadGLB = (name) => {
-  if (!cache.has(name)) cache.set(name, loader.loadAsync(BASE + 'models/' + name + '.glb').then(g => { g.scene.traverse(o => { if (o.material) o.material = lambert(o.material); }); return g; }));
+  if (!cache.has(name)) cache.set(name, loader.loadAsync(BASE + 'models/' + name + '.glb').then(g => { g.scene.traverse(o => {
+    if (!o.material) return;
+    // These Godot texture atlases use matte surfaces. glTF's omitted metallic
+    // factor defaults to 1, which turns them black without reflection probes.
+    for (const m of Array.isArray(o.material) ? o.material : [o.material])
+      if (m.metalness === 1 && m.roughness === 1 && !m.metalnessMap) m.metalness = 0;
+    if (['Basic','Low'].includes(window.__srs?.ui?.settings?.quality || (matchMedia('(pointer:coarse)').matches ? 'Basic' : 'High')))
+      o.material = Array.isArray(o.material) ? o.material.map(lambert) : lambert(o.material);
+  }); return g; }));
   return cache.get(name);
 };
 const matCache = new Map();

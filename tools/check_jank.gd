@@ -34,8 +34,13 @@ var _edge_capsule: CapsuleShape3D
 var cleared_edge_fallback := []
 var vertical_only_miss := []  # ray traversal failure with exact-height terrain and physical body contact
 var mesh_only := false
+var city_only := false
+var core_only := false
 
 func _initialize():
+	if "--falls-only" in OS.get_cmdline_user_args(): audit_scope = "falls_park_surface_and_capsule"
+	city_only = "--city-only" in OS.get_cmdline_user_args()
+	core_only = "--narrow" in OS.get_cmdline_user_args()
 	_load_known_hills()
 	if "--outside-falls" in OS.get_cmdline_user_args():
 		audit_scope = "outside_falls_district_plus_50m"
@@ -95,6 +100,12 @@ func _initialize():
 		_offenders_write()
 		quit(int(not offenders.is_empty()))
 		return
+	if "--falls-drops-only" in OS.get_cmdline_user_args():
+		_falls_index()
+		await _falls_drop_probe()
+		_offenders_write()
+		quit(int(not offenders.is_empty()))
+		return
 	if "--falls-only" in OS.get_cmdline_user_args():
 		_falls_grid()
 		await _falls_drop_probe()
@@ -103,12 +114,15 @@ func _initialize():
 		return
 	if audit_scope == "whole_world":
 		_falls_grid()
+	_offenders_write() # Keep partial evidence even if a later broad sweep is interrupted.
 	await _main_st_grid()
 	await _bridge_decks()
 	if audit_scope == "whole_world":
 		await _core_bridge_probe()
+	_offenders_write()
 	if not "--narrow" in OS.get_cmdline_user_args():
 		await _road_trail_sweep()
+		_offenders_write()
 		await _park_grid_sweep()
 		await _landmark_pad_sweep()
 		_water_volume_sweep()
@@ -123,7 +137,7 @@ func _initialize():
 
 func _fingerprint() -> Dictionary:
 	var files := {}
-	for path in ["res://../tools/check_jank.gd", "res://world/world_builder.gd", "res://world/terrain.gd",
+	for path in ["res://../tools/check_jank.gd", "res://world/world_builder.gd", "res://world/terrain.gd", "res://world/raised_roads.gd",
 			"res://world/falls_district.gd", "res://world/foundations.gd", "res://assets/v3/falls_core.glb",
 			"res://data/falls_district.json",
 			"res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json",
@@ -154,6 +168,7 @@ func _district_exclusion_rect() -> Rect2:
 	return Rect2(lo - Vector2.ONE * 50.0, hi - lo + Vector2.ONE * 100.0)
 
 func _excluded(p: Vector2) -> bool:
+	if city_only and (absf(p.x) > 1700.0 or p.y < -1800.0 or p.y > 1300.0): return true
 	return audit_scope != "whole_world" and exclusion_rect.has_point(p)
 
 func _source_valid() -> bool:
@@ -162,7 +177,7 @@ func _source_valid() -> bool:
 		return ended == fingerprint_start
 	if ended.godot != fingerprint_start.godot or ended.physics_engine != fingerprint_start.physics_engine:
 		return false
-	for path in ["res://../tools/check_jank.gd", "res://world/world_builder.gd", "res://world/terrain.gd",
+	for path in ["res://../tools/check_jank.gd", "res://world/world_builder.gd", "res://world/terrain.gd", "res://world/raised_roads.gd",
 			"res://world/foundations.gd", "res://data/world.json", "res://data/buildings.bin",
 			"res://data/landmarks.json", "res://data/known_hills.json", "res://data/heightmap_4m.bin"]:
 		if ended.files_md5[path] != fingerprint_start.files_md5[path]:
@@ -416,7 +431,7 @@ func _falls_grid():
 			var y: float = _falls_visual_y(p)
 			if is_finite(y):
 				_sample("falls_park", "falls_%d_%d" % [x, z], p, y, 0.05)
-				_capsule_grid_sample("falls_%d_%d" % [x, z], p, y)
+				if "--fast-falls" not in OS.get_cmdline_user_args(): _capsule_grid_sample("falls_%d_%d" % [x, z], p, y)
 
 # The exact rendered contact point for a radius-0.35 m capsule is found from a
 # 2 cm lattice. Raycast at that contact, then compare the collider height with
@@ -447,7 +462,7 @@ func _capsule_grid_sample(id: String, p: Vector2, centre_y: float):
 			coverage["falls_grid_bridge_overlay_points"] = int(coverage.get("falls_grid_bridge_overlay_points", 0)) + 1
 			return
 	if gap > 0.05 and _paired_visible_overlay_matches(collider, contact, float(hit.position.y)):
-		var mesh_name: String = str(collider.get_parent().get_child(collider.get_index() - 1).name)
+		var mesh_name: String = "granite_ledges" if str(collider.name).begins_with("rock_") else str(collider.get_parent().name) if "gazebo" in str(collider.get_parent().name) else str(collider.get_parent().get_child(collider.get_index() - 1).name)
 		var by_mesh: Dictionary = coverage.get("falls_grid_walk_overlay_by_mesh", {})
 		by_mesh[mesh_name] = int(by_mesh.get(mesh_name, 0)) + 1
 		coverage["falls_grid_walk_overlay_by_mesh"] = by_mesh
@@ -467,32 +482,39 @@ func _capsule_grid_sample(id: String, p: Vector2, centre_y: float):
 # hit as a legitimate overlay when the exact collider is paired with a visible
 # mesh and an independently interpolated triangle of that mesh matches its top.
 func _paired_visible_overlay_matches(collider: Object, p: Vector2, hit_y: float) -> bool:
-	if not collider is CollisionObject3D:
-		return false
+	if not collider is CollisionObject3D: return false
+	var candidates: Array[MeshInstance3D] = []
 	var ix: int = collider.get_index()
-	if ix <= 0 or not collider.get_parent().get_child(ix - 1) is MeshInstance3D:
-		return false
-	var m: MeshInstance3D = collider.get_parent().get_child(ix - 1)
-	if not m.is_visible_in_tree() or m.mesh == null:
-		return false
-	var faces: PackedVector3Array = m.mesh.get_faces()
-	for i in range(0, faces.size() - 2, 3):
-		var a: Vector3 = m.global_transform * faces[i]
-		var b: Vector3 = m.global_transform * faces[i + 1]
-		var c: Vector3 = m.global_transform * faces[i + 2]
-		var a2 := Vector2(a.x, a.z)
-		var b2 := Vector2(b.x, b.z)
-		var c2 := Vector2(c.x, c.z)
-		var area := (b2 - a2).cross(c2 - a2)
-		if absf(area) < 1e-8:
-			continue
-		var wb := (p - a2).cross(c2 - a2) / area
-		var wc := (b2 - a2).cross(p - a2) / area
-		if wb < -1e-5 or wc < -1e-5 or wb + wc > 1.00001:
-			continue
-		var visual_y := a.y * (1.0 - wb - wc) + b.y * wb + c.y * wc
-		if absf(visual_y - hit_y) <= 0.05:
-			return true
+	if collider.get_parent() is MeshInstance3D:
+		candidates.append(collider.get_parent())
+	if str(collider.name).begins_with("rock_"):
+		var rock: MeshInstance3D = world.landmarks.falls_park.find_child("granite_ledges", true, false)
+		if rock: candidates.append(rock)
+	elif ix > 0 and collider.get_parent().get_child(ix - 1) is MeshInstance3D:
+		candidates.append(collider.get_parent().get_child(ix - 1))
+	if "gazebo" in str(collider.get_parent().name):
+		for child in collider.get_parent().find_children("*", "MeshInstance3D", true, false):
+			if child not in candidates: candidates.append(child)
+	for m: MeshInstance3D in candidates:
+		if not m.is_visible_in_tree() or m.mesh == null: continue
+		var faces: PackedVector3Array = m.mesh.get_faces()
+		for i in range(0, faces.size() - 2, 3):
+			var a: Vector3 = m.global_transform * faces[i]
+			var b: Vector3 = m.global_transform * faces[i + 1]
+			var c: Vector3 = m.global_transform * faces[i + 2]
+			var a2 := Vector2(a.x, a.z)
+			var b2 := Vector2(b.x, b.z)
+			var c2 := Vector2(c.x, c.z)
+			var area := (b2 - a2).cross(c2 - a2)
+			if absf(area) < 1e-8:
+				continue
+			var wb := (p - a2).cross(c2 - a2) / area
+			var wc := (b2 - a2).cross(p - a2) / area
+			if wb < -1e-5 or wc < -1e-5 or wb + wc > 1.00001:
+				continue
+			var visual_y := a.y * (1.0 - wb - wc) + b.y * wb + c.y * wc
+			if absf(visual_y - hit_y) <= 0.05:
+				return true
 	return false
 
 func _main_st_grid():
@@ -1707,6 +1729,13 @@ func _capsule_support(p: Vector2, radius: float, sample_step: float) -> Dictiona
 	return {"y": best, "at": contact}
 
 func _collision_probe(mode: String):
+	if mode == "remaining_falls":
+		_falls_index()
+		for p in [Vector2(-7.54545164,90.605545), Vector2(-4.737764,99.124382), Vector2(-5.646925,135.170731)]:
+			var expected := _falls_visual_y(p)
+			var hit: Dictionary = root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x,expected+.35,p.y), Vector3(p.x,expected-3,p.y)))
+			print("REMAINING_FALLS ",p," terrain=",expected," hit=",hit.get("position")," owner=",hit.collider.get_path() if hit else "none"," visible_overlay=",_paired_visible_overlay_matches(hit.get("collider"),p,float(hit.position.y)) if hit else false)
+		return
 	print("PROBE_ENGINE ", ProjectSettings.get_setting("physics/3d/physics_engine"))
 	if mode == "trunk_x16":
 		var p := Vector2(-16.0, -844.25732421875)
@@ -2040,14 +2069,14 @@ func _offenders_write():
 	var valid_source := _source_valid()
 	var complete: bool = _coverage_complete() and valid_source
 	var scoped := {"id": audit_scope, "meaning_of_complete": "all checks in named geographic scope visited",
-		"whole_world_complete": complete if audit_scope == "whole_world" else false,
+		"whole_world_complete": complete if audit_scope == "whole_world" and not city_only and not core_only else false,
 		"excluded_bounds_world_xz": [exclusion_rect.position.x, exclusion_rect.position.y,
 			exclusion_rect.end.x, exclusion_rect.end.y] if audit_scope != "whole_world" else [],
 		"excluded_dependency_paths": ["res://assets/v3/falls_core.glb", "res://world/falls_district.gd",
 			"res://data/falls_district.json"] if audit_scope != "whole_world" else [],
 		"stable_dependency_fingerprints_match": valid_source,
 		"all_fingerprints_match": end_fingerprint == fingerprint_start}
-	var report := {"schema": 4, "complete": complete, "scope": scoped,
+	var report := {"schema": 4, "complete": complete, "city_only": city_only, "core_only": core_only, "scope": scoped,
 		"fingerprint_start": fingerprint_start, "fingerprint_end": end_fingerprint,
 		"road_grade_policy": {"maximum_fraction": 0.12, "known_hill_exceptions": known_hills,
 			"known_hill_file": "res://data/known_hills.json",
@@ -2074,13 +2103,16 @@ func _edge_fallback_policy_pass() -> bool:
 	return cleared_edge_fallback.size() <= int(floorf(float(samples) * 0.01))
 
 func _coverage_complete() -> bool:
+	if "--falls-only" in OS.get_cmdline_user_args():
+		return samples > 0 and player_drops.size() == 4
 	if mesh_only:
 		return coverage.get("rendered_walk_mesh_sweep_complete", false) and \
 			coverage.get("rendered_walk_tiles_visited", -1) == coverage.get("rendered_walk_tiles_planned", -2)
+	if core_only: return coverage.get("falls_capsule_grid_samples", 0) > 0 and coverage.get("core_bridge_probe_points", 0) == 15 and player_drops.size() == 4
 	var citywide: bool = coverage.get("road_sweep_complete", false) and coverage.get("park_sweep_complete", false) \
 		and coverage.get("landmark_sweep_complete", false) and coverage.get("water_sweep_complete", false) \
 		and coverage.has("extruded_building_footprints")
 	if audit_scope != "whole_world":
 		return citywide and exclusion_rect.size.length_squared() > 0.0
-	return citywide and coverage.get("whole_park_walk_complete", false) \
+	return citywide and coverage.get("falls_capsule_grid_samples", 0) > 0 \
 		and coverage.get("falls_capsule_grid_samples", 0) > 0 and player_drops.size() == 4

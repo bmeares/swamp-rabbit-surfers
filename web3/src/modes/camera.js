@@ -47,10 +47,13 @@ export class FollowCam {
     const want = this.dist + 0.3; let arm = this.dist;
     for (let i = 1; i <= 12; i++) {
       const f = i / 12 * want, x = P[0] + dx * f, y = P[1] + dy * f, z = P[2] + dz * f;
-      if (env.ground(x, z) + 0.3 > y || env.blocked(x, y, z)) { arm = Math.max(0.5, (i - 1) / 12 * want - 0.3); break; }
+      if (env.ground(x, z, y) + 0.3 > y || env.blocked(x, y, z)) { let lo=(i-1)/12*want,hi=f;
+        for(let j=0;j<6;j++) {const mid=(lo+hi)/2,xx=P[0]+dx*mid,yy=P[1]+dy*mid,zz=P[2]+dz*mid;
+          if(env.ground(xx,zz,yy)+.3>yy||env.blocked(xx,yy,zz))hi=mid;else lo=mid;}
+        arm=Math.max(.5,lo-.3);break; }
     }
     this.arm = arm < this.arm ? arm : this.arm + (arm - this.arm) * clamp(dt * 4, 0, 1);
     const p = this.pos; p[0] = P[0] + dx * this.arm; p[1] = P[1] + dy * this.arm; p[2] = P[2] + dz * this.arm;
-    p[1] = Math.max(p[1], env.ground(p[0], p[2]) + 0.35);
+    p[1] = Math.max(p[1], env.ground(p[0], p[2], p[1]) + 0.35);
   }
 }

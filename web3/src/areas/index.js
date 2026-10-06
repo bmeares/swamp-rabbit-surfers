@@ -58,7 +58,7 @@ export class Areas {
     window.dispatchEvent(new CustomEvent('srs:areas-ready', { detail: { ids: this.defs.map(d => d.id) } }));
   }
   ctx() {
-    return { scene: this.scene, world: this.world, hf: this.hf, ground: (x, z) => this.ground(x, z), areas: this, env: this.env, player: this.player, camera: this.camera, crowd: this.crowd, ui: this.ui, save: this.save, q: this.q };
+    return { meta:this.meta, scene: this.scene, world: this.world, hf: this.hf, ground: (x, z) => this.ground(x, z), areas: this, env: this.env, player: this.player, camera: this.camera, crowd: this.crowd, ui: this.ui, save: this.save, q: this.q };
   }
   // ---- ground ----
   hfCovers(x, z) { const h = this.hf; return x >= h.gx0 + 2 && z >= h.gz0 + 2 && x <= h.gx0 + (h.w - 1) * h.step - 2 && z <= h.gz0 + (h.h - 1) * h.step - 2; }

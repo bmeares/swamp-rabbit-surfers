@@ -613,6 +613,149 @@
   "tonal_db": 6.8,
   "crackle": 0.2
  },
+ "demo_bulldozer_loop": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 6.0,
+  "lufs": -21.2,
+  "tp": -3.58,
+  "gain_db": -10.8,
+  "target": {
+   "lufs": -32
+  },
+  "tonal_db": 12.7,
+  "crackle": 0.5
+ },
+ "demo_bulldozer_push_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 3.0,
+  "lufs": -19.96,
+  "tp": -3.72,
+  "gain_db": -10.28,
+  "target": {
+   "peak": -14
+  },
+  "tonal_db": 7.4,
+  "crackle": 0.7
+ },
+ "demo_bulldozer_push_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 3.0,
+  "lufs": -20.15,
+  "tp": -3.67,
+  "gain_db": -10.33,
+  "target": {
+   "peak": -14
+  },
+  "tonal_db": 6.9,
+  "crackle": 0.0
+ },
+ "demo_debris_crash_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 3.4,
+  "lufs": -22.08,
+  "tp": -3.89,
+  "gain_db": -6.11,
+  "target": {
+   "peak": -10
+  },
+  "tonal_db": 5.7,
+  "crackle": 1.4
+ },
+ "demo_debris_crash_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 3.4,
+  "lufs": -22.32,
+  "tp": -4.26,
+  "gain_db": -5.74,
+  "target": {
+   "peak": -10
+  },
+  "tonal_db": 4.1,
+  "crackle": 1.0
+ },
+ "demo_debris_crash_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 3.4,
+  "lufs": -21.4,
+  "tp": -3.36,
+  "gain_db": -6.64,
+  "target": {
+   "peak": -10
+  },
+  "tonal_db": 4.6,
+  "crackle": 0.0
+ },
+ "demo_dump_truck_dump": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 5.2,
+  "lufs": -20.4,
+  "tp": -3.52,
+  "gain_db": -8.48,
+  "target": {
+   "peak": -12
+  },
+  "tonal_db": 2.9,
+  "crackle": 0.0
+ },
+ "demo_dump_truck_loop": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 6.0,
+  "lufs": -21.88,
+  "tp": -3.54,
+  "gain_db": -11.12,
+  "target": {
+   "lufs": -33
+  },
+  "tonal_db": 10.4,
+  "crackle": 0.2
+ },
+ "demo_wrecking_ball_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 3.2,
+  "lufs": -19.1,
+  "tp": -3.59,
+  "gain_db": -6.41,
+  "target": {
+   "peak": -10
+  },
+  "tonal_db": 3.6,
+  "crackle": 3.9
+ },
+ "demo_wrecking_ball_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 3.2,
+  "lufs": -18.92,
+  "tp": -3.45,
+  "gain_db": -6.55,
+  "target": {
+   "peak": -10
+  },
+  "tonal_db": 4.6,
+  "crackle": 3.3
+ },
+ "demo_wrecking_ball_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 3.2,
+  "lufs": -18.64,
+  "tp": -4.06,
+  "gain_db": -5.94,
+  "target": {
+   "peak": -10
+  },
+  "tonal_db": 3.7,
+  "crackle": 1.4
+ },
  "dog_bark_1": {
   "source": "field",
   "ch": 1,
@@ -918,17 +1061,25 @@
   "loop": false
  },
  "leaves_rustle_fall": {
-  "source": "synth",
+  "source": "field",
   "ch": 2,
-  "secs": 42.0,
-  "lufs": -22.6,
-  "tp": -4.48,
-  "gain_db": -15.4,
+  "secs": 35.0,
+  "lufs": -18.3,
+  "tp": -3.83,
+  "gain_db": -22.7,
   "target": {
-   "lufs": -38
+   "lufs": -41.0
   },
-  "tonal_db": 2.4,
-  "crackle": 0.5
+  "tonal_db": 4.9,
+  "crackle": 0.4,
+  "from": [
+   "fs523389.mp3@40.0s"
+  ],
+  "author": "Anya_Media (freesound.org)",
+  "url": "https://freesound.org/people/Anya_Media/sounds/523389/",
+  "license": "CC0 1.0",
+  "loop": true,
+  "note": "b9 gentle leaves instead of synthetic crackle"
  },
  "market_crowd_distant": {
   "source": "synth",
@@ -942,6 +1093,19 @@
   },
   "tonal_db": 8.8,
   "crackle": 0.0
+ },
+ "parade_crowd_cheer": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 40.0,
+  "lufs": -19.65,
+  "tp": -3.85,
+  "gain_db": -11.35,
+  "target": {
+   "lufs": -31
+  },
+  "tonal_db": 6.0,
+  "crackle": 1.2
  },
  "park_discovered": {
   "source": "synth",
@@ -1524,35 +1688,43 @@
  "wind_light": {
   "source": "field",
   "ch": 2,
-  "secs": 60.0,
-  "lufs": -18.33,
-  "tp": -3.7,
-  "gain_db": -15.67,
+  "secs": 35.0,
+  "lufs": -18.24,
+  "tp": -4.23,
+  "gain_db": -20.76,
   "target": {
-   "lufs": -34
+   "lufs": -39.0
   },
-  "tonal_db": 3.2,
-  "crackle": 0.2,
+  "tonal_db": 4.9,
+  "crackle": 0.3,
   "from": [
-   "fs523389.mp3@71.0s",
-   "fs403051.mp3@16.0s"
+   "fs523389.mp3@71.0s"
   ],
-  "author": "Anya_Media; teadrinker (freesound.org)",
-  "url": "https://freesound.org/people/Anya_Media/sounds/523389/ https://freesound.org/people/teadrinker/sounds/403051/",
-  "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
-  "loop": true
+  "author": "Anya_Media (freesound.org)",
+  "url": "https://freesound.org/people/Anya_Media/sounds/523389/",
+  "license": "CC0 1.0",
+  "loop": true,
+  "note": "b9: quieter foliage-only recording, removed harsh strong-wind layer"
  },
  "wind_mountain": {
-  "source": "synth",
+  "source": "field",
   "ch": 2,
-  "secs": 50.0,
-  "lufs": -17.17,
-  "tp": -3.91,
-  "gain_db": -14.83,
+  "secs": 34.52,
+  "lufs": -18.26,
+  "tp": -3.81,
+  "gain_db": -17.74,
   "target": {
-   "lufs": -32
+   "lufs": -36.0
   },
-  "tonal_db": 1.8,
-  "crackle": 0.0
+  "tonal_db": 4.8,
+  "crackle": 0.3,
+  "from": [
+   "fs523389.mp3@100.0s"
+  ],
+  "author": "Anya_Media (freesound.org)",
+  "url": "https://freesound.org/people/Anya_Media/sounds/523389/",
+  "license": "CC0 1.0",
+  "loop": true,
+  "note": "b9 smooth mountain breeze"
  }
 }

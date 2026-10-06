@@ -1,5 +1,5 @@
 # v2 rider + vehicles: every clip plays on each outfit (jump once, the rest loop), each vehicle loads its
-# v2 glb with Codex's rider offset, the jetpack rides on the spine at rest-space (0, 1.12, 0.20), skate
+# v2 glb with Codex's rider offset, the jetpack rides on the spine at rest-space (0, 1.12, 0.26), skate
 # boots copy the rider's feet, and the outfit switch rebuilds the rider.
 # Run: godot --headless --path game -s ../tools/check_rider.gd
 extends SceneTree
@@ -24,7 +24,7 @@ func _initialize():
 		bad += int(ok.count(true) != p.CLIPS.size() or not path.contains("/v2/") or p.rider_anim.get_animation("jump").loop_mode != Animation.LOOP_NONE)
 	# Wardrobe contract (life_catalog.json "wardrobe"): both builds x 12 outfits: the build's glb + LOD1, exactly one
 	# outfit / hair / face (hair_tucked under the cycling and skater helmets), the same parts on LOD1, npc_tint on every
-	# mesh, 16 clips; a face the build lacks falls back to Classic; the look replicates through Sync (".:appearance").
+	# mesh, 17 clips (b35 added "wave"); a face the build lacks falls back to Classic; the look replicates through Sync (".:appearance").
 	var W: Dictionary = p.wardrobe()
 	var wbad := []
 	for b in ["male", "female"]:
@@ -38,8 +38,14 @@ func _initialize():
 				return a
 			var want := ["body", "face_glasses", "hair_tucked" if o in W.helmet_outfits else "hair_ponytail", "outfit_" + o]
 			want.sort()
+			# b36 WARDROBE: under a helmet the full-detail model also shows the ponytail coming out from under it
+			# (gear_visuals.hair_under: hair_tucked + hair_under_ponytail); LOD1 has no under piece and keeps the old set
+			var want0 := want.duplicate()
+			if o in W.helmet_outfits:
+				want0.append("hair_under_ponytail")
+				want0.sort()
 			var mats: bool = l0 != null and l0.find_children("*", "MeshInstance3D", true, false).all(func(m): return m.material_override is ShaderMaterial and m.material_override.shader == p.TINT)
-			if vis.call(l0) != want or vis.call(l1) != want or not mats or p.rider_anim == null or p.rider_anim.get_animation_list().size() != 16:
+			if vis.call(l0) != want0 or vis.call(l1) != want or not mats or p.rider_anim == null or Array(p.rider_anim.get_animation_list()).filter(func(a): return not a.contains("/")).size() != 17 or not p.rider_anim.has_animation("wave"):  # the glb's own clips (the motion/ and water/ libraries are added at runtime)  # b35: + the baked one-arm wave (WORLD)
 				wbad.append("%s/%s: %s lod1 %s" % [b, o, vis.call(l0), vis.call(l1)])
 	p.appearance = {"build": "male", "face": "freckles"}
 	var fallback: String = p.appearance.face
@@ -59,7 +65,7 @@ func _initialize():
 			p.rider_skel.reset_bone_poses()
 			await process_frame
 			var rel: Vector3 = p.global_transform.affine_inverse() * jp.global_position if jp else Vector3.INF
-			extra = "jetpack at rest-space %s (want (0, 1.12, 0.2))" % rel.snappedf(0.01)
+			extra = "jetpack at rest-space %s (want (0, 1.12, 0.26))" % rel.snappedf(0.01)
 			bad += int(rel.distance_to(p.JETPACK_ROOT) > 0.02)
 		if m == "skates":
 			var i: int = p.veh_skel.find_bone("foot.L")

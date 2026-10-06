@@ -62,7 +62,7 @@ godot --path game -- --bench
 
 It waits for the title, presses Continue with a throwaway in-memory save (noon, fall, free play), warms up for 8 s, then moves the rider along a fixed route by game time at 24.3 m/s (ebike sprint): Liberty Bridge / Falls Park, Main St, the Swamp Rabbit Trail to Unity Park, and north up the trail. The real `save.json`, `settings.json` and `renderer_override.cfg` are backed up first and restored at the end (also at the next launch if the bench was killed).
 
-Options: `--bench=city` (default, 120 s, about 2.9 km, ends just past Unity Park), `--bench=north` (the whole 4 km route and back to Unity Park), `--bench-secs=N`, `--bench-speed=M`, `--bench-warmup=S`, `--hour=H`, `--quality=Low|Medium|High|Ultra`.
+Options: `--bench=city` (default, 120 s, about 2.9 km, ends just past Unity Park), `--bench=north` (the whole 4 km route and back to Unity Park), `--bench-secs=N`, `--bench-speed=M`, `--bench-warmup=S`, `--hour=H`, `--quality=Basic|Low|High|Ultra`.
 
 Output: `user://logs/bench_<timestamp>.json` (settings header, fps average, 1 % and 0.1 % low, frame time percentiles and histogram, hitch counts at 50 and 100 ms, top 20 hitches with span breakdowns, per-subsystem average ms per frame and per second, max draw calls and primitives) and a `BENCH done ...` line in godot.log and perf.log. Per-second PERF lines are on during a bench.
 
@@ -84,4 +84,4 @@ Engine args go before `--`, game args after it:
 
 A release APK has no readable user dir and the launcher activity drops intent extras, so args come from a system property: `adb shell setprop debug.srs.args "\"--bench --perf --bench-res=Auto --quality=Low\""` then `adb shell am start -n com.swamprabbitanalytics.surfers/com.godot.game.GodotAppLauncher` (`debug/user_args.gd` appends the property to the user args on Android). On Android PerfTelemetry also prints the `PERF`, `HEADER` and `CONFIG` lines to logcat (`adb logcat -G 16M` first; the default 256 KiB buffer overflows). `BENCH done` gives fps avg / 1 % low / hitch counts.
 
-Mobile-only tuning lives behind `OS.has_feature("mobile")`: `env.gd` (`MOBILE_*` consts: quality forced to Low, one 40 m shadow cascade in a 1024 atlas with the hard filter, moon shadow off, `max_fps` 60, sky radiance 32, mesh LOD threshold 12 px, fog x3.5, 3D height 600 px), `world_builder.gd` (`TIERS.Mobile`, `FOREST_TIERS.Mobile`, `FOREST_TILE_CAP.Mobile`, building / house / prop ranges x0.5), `crowd.gd` (`MOBILE_SCALE` 0.6 of Low's crowd, traffic). Device A/B flags: `--mob-noshadow`, `--mob-h=540`.
+Mobile-only tuning lives behind `OS.has_feature("mobile")`. Steam Deck Basic/Low now also uses the mobile foliage tiers and half the mobile/Deck crowd and traffic budget. Device A/B flags: `--mob-noshadow`, `--mob-h=540`.

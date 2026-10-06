@@ -14,8 +14,10 @@ const DUCK_DB := -5.0
 const GRACE_S := 0.6          # the F that sat you down, a stick still settling
 const BLEND_S := 1.6
 const FOV := 64.0
-const STAND := ["move_forward", "move_back", "move_left", "move_right", "jump", "sprint", "cycle_mode", "interact", "map",
-	"quest_log", "chat", "call_taxi", "route_toggle", "bell", "throttle_up", "throttle_down", "pitch_up", "pitch_down", "gear"]
+# B (ui_cancel / gear) stands up on a pad. The menu buttons (LB map, RB photo, quest log, taxi, route) do NOT: LB opens
+# the map without getting the rider off the bench.
+const STAND := ["move_forward", "move_back", "move_left", "move_right", "jump", "sprint", "cycle_mode", "interact",
+	"ui_cancel", "gear", "jet_down", "throttle_up", "throttle_down", "pitch_up", "pitch_down"]
 
 var ex: Node
 var seated := false
@@ -78,7 +80,7 @@ func _process(dt):
 		stand_up()
 		return
 	idle += dt
-	if not watching and idle >= IDLE_S:
+	if not watching and idle >= IDLE_S and _kind != "hammock":
 		_watch(true)
 	if watching:
 		_run_clock(dt)
@@ -98,6 +100,14 @@ func _input(e: InputEvent):
 		or (e is InputEventMouseButton and e.pressed) or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.6)
 	if not press:
 		return
+	if e is InputEventKey or e is InputEventJoypadButton:  # only the stand-up actions; map, photo, quest log keep you seated
+		var ok := false
+		for a in STAND:
+			if InputMap.has_action(a) and e.is_action(a):
+				ok = true
+				break
+		if not ok:
+			return
 	if e.is_action("use"):
 		return  # content.gd stands up on F (main.gd routes it there)
 	if e.is_action("pause") or e.is_action("photo"):

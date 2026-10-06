@@ -20,16 +20,16 @@ extends Node3D
 
 const GEO = preload("res://crowd/geo.gd")
 const CATALOG = "res://assets/v2/vehicles/ambient_vehicle_catalog.json"
-const BUDGET := {"High": 52, "Low": 16}  # build 3: 2x (downtown and neighbourhood streets)
+const BUDGET := {"High": 110, "Low": 52, "Basic": 16}  # build 3: 2x (downtown and neighbourhood streets)
 const ARTERIALS := ["Augusta Street", "Augusta Road", "Church Street", "Academy Street", "Laurens Road", "Pleasantburg Drive", "Wade Hampton Boulevard", "Poinsett Highway"]
 const ART_PER_KM := 95.0         # build 3 (Bennett: "highways and roads need many more cars"): 3.5x the old 27; arterials + trunk + motorway
-const ART_CAP := {"High": 150, "Low": 44}
+const ART_CAP := {"High": 170, "Low": 72, "Basic": 20}
 const ART_GAP := 18.0            # m of clear lane at an arterial spawn (a moving lane holds a car per ~22 m)
 const FAR_R := 170.0             # m: beyond it a car has no node (instanced box), updates at FAR_HZ
 const FAR_HZ := 10.0
 const MID_R := 60.0              # m: between MID_R and FAR_R a car updates at MID_HZ (its wheels and body are small on screen)
 const MID_HZ := 20.0
-const MM_MAX := 200              # far-car instances
+const MM_MAX := 260              # far-car instances
 const MM_HZ := 10.0
 const SRT_UNDERPASS := Vector2(-38.4, -27.0)  # S Main St over the SRT at RiverPlace
 const DT_STOP := 8.0             # m before a downtown junction: behind its crosswalk
@@ -122,7 +122,9 @@ func setup():
 		if art:
 			art_roads.append(roads.size() - 1)
 		var ri := roads.size() - 1
+		var deck: bool = str(r.get("bridge", "")) in ["yes", "viaduct", "movable", "covered"]
 		for vi in l.pts.size():
+			if deck and vi > 0 and vi < l.pts.size() - 1: continue  # b38: a bridge deck joins the graph at its two ends only, never mid-deck (the street below shares no node with it)
 			var k := vkey(l.pts[vi])
 			if not adj.has(k): adj[k] = []
 			adj[k].append([ri, vi])
@@ -131,7 +133,7 @@ func setup():
 		var out := PackedFloat32Array()
 		var keys := []
 		for vi in l.pts.size():
-			var e: Array = adj[vkey(l.pts[vi])]
+			var e: Array = adj.get(vkey(l.pts[vi]), EMPTY)
 			var interior: bool = vi > 0 and vi < l.pts.size() - 1
 			if e.size() >= 3 or (e.size() == 2 and (interior or e.any(func(x): return x[1] > 0 and x[1] < roads[x[0]].line.pts.size() - 1))):
 				out.append(l.cum[vi])
@@ -230,8 +232,16 @@ func tcross(ri: int) -> PackedFloat32Array:
 	return out
 
 func _closed(p: Vector2) -> bool:  # Events autoload (not written yet): road_closed(xz) during Fall for Greenville
+	if crowd and not crowd._zones.is_empty() and crowd.in_exclusion(p, 8.0): return true  # b36: crowd exclusion zones (DISTRICT)
+	var w := _site_world()
+	if w and w.district_hidden("roads", p): return true  # b36: streets the Conference District absorbed (world_builder)
 	var ev := get_node_or_null("/root/Events")
 	return ev != null and ev.has_method("road_closed") and ev.road_closed(p)
+
+func _site_world() -> Node:  # the world, when the Conference District has absorbed streets (set_district_cleared "roads")
+	var m = crowd.get("main") if is_instance_valid(crowd) else null
+	var w = m.get_node_or_null("World") if is_instance_valid(m) else null
+	return w if w and w.has_method("district_hidden") and (w.get("_district_rings") as Dictionary).has("roads") else null
 
 # Street closure (Events.closure_changed / Events.closed): no car spawns, plans a turn or drives into a closed street. A car
 # already inside when a closure starts is `leaving`: it drives on (no U-turn), is dropped as soon as the player cannot see
@@ -244,6 +254,8 @@ func _events() -> Node:
 	return get_node_or_null("/root/Events")
 
 func _closure_any() -> bool:
+	if crowd and not crowd._zones.is_empty(): return true
+	if _site_world(): return true
 	var ev := _events()
 	return ev != null and "closed" in ev and not ev.closed.is_empty()
 
@@ -397,8 +409,75 @@ func _drop(car: Dictionary):
 		pool[car.model].append(car.node)
 	cars.erase(car)
 
+# b36 (b35 open item: a car could pass behind the cutscene crew in a wide shot): while a cutscene plays (main.cutscenes,
+# or any node in group "cutscene" whose active() is true) every car holds still (no driving, no census, no spawns, no
+# engine voices) and the ones within CUT_R of the cutscene camera or CUT_RIDER_R of the rider are hidden, re-checked
+# every rendered frame so a camera cut never shows a car for a frame. When the scene ends they show and drive on.
+const CUT_R := 170.0
+const CUT_RIDER_R := 70.0
+var cut_hold := false
+var cut_hidden := 0
+var _cut_cam := Vector3.INF
+
+func cutscene_playing() -> bool:
+	var m = crowd.get("main") if is_instance_valid(crowd) else null
+	var cs = m.get("cutscenes") if is_instance_valid(m) else null
+	if cs is Node and is_instance_valid(cs) and cs.has_method("active") and cs.active():
+		return true
+	if is_inside_tree():
+		for n in get_tree().get_nodes_in_group("cutscene"):
+			if is_instance_valid(n) and n.has_method("active") and n.active():
+				return true
+	return false
+
+func _process(_dt: float):
+	var on := cutscene_playing()
+	if crowd and not crowd._zones.is_empty():  # b36: no car shows inside a crowd exclusion zone (they leave as from a closed street)
+		for car in cars:
+			if car.node != null and not car.dead and car.node.visible == crowd.in_exclusion(car.xz, 4.0): car.node.visible = not crowd.in_exclusion(car.xz, 4.0)
+	if not on:
+		if cut_hold: _cut_end()
+		return
+	cut_hold = true
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	_cut_cam = cam.global_position if cam else Vector3.INF
+	var rider: Vector2 = crowd.player_xz() if crowd and crowd.has_method("player_xz") else Vector2.INF
+	cut_hidden = 0
+	for car in cars:
+		if car.dead or car.node == null: continue
+		var hide := _cut_near(car.xz, rider)
+		if car.node.visible == hide: car.node.visible = not hide
+		cut_hidden += int(hide)
+	for pair in _voices:
+		for pl: AudioStreamPlayer3D in pair:
+			if not pl.stream_paused: pl.stream_paused = true
+	var tr = crowd.get("trolley") if crowd else null  # the trolley too, unless the player rides it
+	if tr and tr.t is Dictionary and tr.t.get("node") is Node3D and not tr.riding_me():
+		var tn: Node3D = tr.t.node
+		var hide_t := _cut_near(tr.t.get("xz", Vector2(tn.global_position.x, tn.global_position.z)), rider)
+		if hide_t and tn.visible: tn.visible = false
+
+func _cut_near(xz: Vector2, rider: Vector2) -> bool:
+	if _cut_cam.is_finite() and Vector2(_cut_cam.x, _cut_cam.z).distance_to(xz) < CUT_R: return true
+	return rider.is_finite() and rider.distance_to(xz) < CUT_RIDER_R
+
+func _cut_end():
+	cut_hold = false
+	cut_hidden = 0
+	_cut_cam = Vector3.INF
+	for car in cars:
+		if car.node != null and not car.dead: car.node.visible = true
+	for pair in _voices:
+		for pl: AudioStreamPlayer3D in pair:
+			pl.stream_paused = false
+	_mm_t = 0.0  # the far instances redraw at once
+
 func tick(dt: float, pos: Vector2):
+	if cut_hold:
+		_far_mm(dt)  # frozen; the far boxes near the cutscene camera are left out (_far_mm)
+		return
 	_now += dt
+	_down_t = maxf(0.0, _down_t - dt)
 	_pos = pos
 	if not _ev_hooked:
 		var ev := _events()
@@ -441,7 +520,8 @@ func tick(dt: float, pos: Vector2):
 
 func _rebuild(pos: Vector2):
 	var obs := []  # [xz, is_player]
-	obs.append([pos, true])
+	if not (crowd.get("player") and crowd.player.get("on_roof")):  # a rider on a roof is not in the lane
+		obs.append([pos, true])
 	if crowd.trolley and crowd.trolley.t.has("xz") and crowd.trolley.t.node.visible: obs.append([crowd.trolley.t.xz, false])
 	for cab in crowd.pedicab.cabs: obs.append([cab.xz, false])
 	for a in crowd.agents:
@@ -472,10 +552,71 @@ static func idm_int(v: float, gap: float, dv: float, s0: float, headway: float) 
 	var q := ss / maxf(gap, 0.1)
 	return IDM_A * q * q
 
+# b35 (Bennett: "moving cars must not clip through parked cars"): world_builder places parked cars clear of every lane
+# (_parked_cars), and as a backstop each OBS_CELL cell lists the parked cars' centres (read once the world is up from
+# world_builder._parked, tile -> cell -> kind -> transforms, which the build cache holds): a car slows/stops behind one inside
+# PARKED_LAT of its line as behind a person. Bays emptied by a festival closure (world_builder._parked_shut) are skipped.
+const PARKED_LAT := 2.0          # m: moving half width 0.95 + parked half width 0.95 + 0.1
+var _parked_grid := {}           # OBS_CELL cell -> PackedVector2Array of parked-car centres
+var _parked_world: Node = null
+var _parked_ready := false
+func _parked_near(oc: Vector2i) -> PackedVector2Array:
+	if not _parked_ready:
+		_parked_index()
+	var cell: PackedVector2Array = _parked_grid.get(oc, PackedVector2Array())
+	if cell.is_empty() or _parked_world == null or not _parked_world.has_method("_parked_shut"):
+		return cell
+	var site: bool = not (_parked_world.get("_district_rings") as Dictionary).is_empty() if _parked_world.get("_district_rings") is Dictionary else false
+	if not site and (_parked_world._parked_events() == null or _closure_any() == false):
+		return cell  # b36: the Conference District's cleared lot (world_builder.set_district_cleared) is filtered too
+	var out := PackedVector2Array()
+	for q in cell:
+		if not _parked_world._parked_shut(q):
+			out.append(q)
+	return out
+
+var _parked_try := 0.0
+func _parked_index():
+	if _now < _parked_try:
+		return
+	_parked_try = _now + 2.0
+	var w: Node = crowd.main.get_node_or_null("World") if crowd and crowd.main else null
+	if w == null or not "_parked" in w or w._parked.is_empty():
+		return  # not built yet: try again in 2 s
+	_parked_ready = true
+	_parked_world = w
+	for tk in w._parked:  # tile -> 64 m cell -> kind -> [transforms, colours] (the build cache holds it)
+		for cell in w._parked[tk]:
+			for kind in w._parked[tk][cell]:
+				for xf: Transform3D in w._parked[tk][cell][kind][0]:
+					var q := Vector2(xf.origin.x, xf.origin.z)
+					var oc := Vector2i(floori(q.x / OBS_CELL), floori(q.y / OBS_CELL))
+					var a: PackedVector2Array = _parked_grid.get(oc, PackedVector2Array())
+					a.append(q)
+					_parked_grid[oc] = a
+
 var nobs := 0
 var _obs := []
 var obs_grid := {}  # OBS_CELL m cells -> [xz, is_player] (people, bikes, cabs, the trolley, the player), rebuilt every tick
+# b37 MOVE: a rider knocked down by a vehicle (player/vehicle_contact.gd) holds every car within DOWN_R of her still
+# for `secs` (they never drive through a downed rider); no honk, no penalty beyond the wait.
+const DOWN_R := 9.0
+var _down_t := 0.0
+var _down_xz := Vector2.INF
+func player_down(xz: Vector2, secs: float):
+	_down_t = maxf(_down_t, secs)
+	_down_xz = xz
+	for c in cars:
+		if c.xz.distance_squared_to(xz) < DOWN_R * DOWN_R:
+			c.v = 0.0
+			c.target = 0.0
+
 func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
+	if _down_t > 0.0 and car.xz.distance_squared_to(_down_xz) < DOWN_R * DOWN_R:
+		car.v = 0.0
+		car.target = 0.0
+		car.stall = 0.0
+		return
 	var r: Dictionary = roads[car.ri]
 	var l: Dictionary = r.line
 	var dir: int = car.dir
@@ -495,6 +636,12 @@ func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
 						if lim < target:
 							target = lim
 							by_player = o[1]
+				for q: Vector2 in _parked_near(oc + Vector2i(ox, oz)):  # b35 backstop: a parked car in the lane is an obstacle too
+					var d: Vector2 = q - car.xz
+					var fwd := d.dot(f)
+					if fwd > 0.5 and fwd < 14.0 and absf(d.dot(GEO.right(f))) < PARKED_LAT:
+						var lim: float = 0.0 if fwd < 7.0 else car.v0 * (fwd - 7.0) / 7.0
+						target = minf(target, lim)
 		car.target = target
 		car.prox = _proximity(car, f) if PROX else null
 		car.obsb = target < 0.5
@@ -651,8 +798,9 @@ func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
 		ds = maxf(0.0, stop_gap + 1.5)
 		vn = minf(vn, ds / dt)
 	car.v = vn
-	# --- stalled cars: never for ever
-	if vn < 0.3 and not paused and not car.obsb:
+	# --- stalled cars: never for ever (b35: held by a person standing in a living street or by a parked car counts too; only
+	# the player holding it up is exempt: check_traffic's 110 s stand-still behind a browser on a living street)
+	if vn < 0.3 and not paused and not (car.obsb and car.blocked > 0.0):
 		car.stall += dt
 		if car.stall > STALL_KILL and not car.dead and (car.stall > STALL_HARD or car.xz.distance_squared_to(_pos) > KEEP_R * KEEP_R):
 			car.dead = true
@@ -1058,8 +1206,13 @@ func _far_mm(dt: float):
 	var n := {}
 	for kind in _mms:
 		n[kind] = 0
+	var rider: Vector2 = crowd.player_xz() if cut_hold and crowd and crowd.has_method("player_xz") else Vector2.INF
 	for car in cars:
 		if car.node != null or car.dead:
+			continue
+		if cut_hold and _cut_near(car.xz, rider):
+			continue
+		if not crowd._zones.is_empty() and crowd.in_exclusion(car.xz, 4.0):
 			continue
 		var kind: String = MM_KIND.get(car.model, "sedan")
 		var i: int = n[kind]

@@ -1,0 +1,434 @@
+{
+  "mikes_pizza": {
+    "name": "Main St Mike’s Pizza",
+    "xz": [
+      36,
+      -210
+    ]
+  },
+  "pizza_5": {
+    "name": "5 McHan St doorstep",
+    "xz": [
+      -321,
+      905
+    ]
+  },
+  "pizza_9": {
+    "name": "9 McHan St doorstep",
+    "xz": [
+      -303,
+      898
+    ]
+  },
+  "pizza_4": {
+    "name": "4 McHan St doorstep",
+    "xz": [
+      -317,
+      912
+    ]
+  },
+  "festival_stage": {
+    "name": "TD Stage · Peace Center riverside",
+    "xz": [
+      -74.83,
+      -176.7
+    ],
+    "note": "b36: Steve Eager's meeting spot on the lawn in front of the TD Stage (world/td_stage.gd meeting_xz); the concert plays on its deck. Key kept for saves."
+  },
+  "tour_falls": {
+    "name": "Falls Park overlook",
+    "xz": [
+      -70,
+      100
+    ]
+  },
+  "tour_bridge": {
+    "name": "Liberty Bridge tour stop",
+    "xz": [
+      0,
+      95.6
+    ],
+    "landmark": "liberty_bridge",
+    "local": [
+      0,
+      0,
+      0
+    ]
+  },
+  "tour_main": {
+    "name": "Main Street tour stop",
+    "xz": [
+      134.22,
+      -482.77
+    ]
+  },
+  "daycare_mchan": {
+    "name": "Alta Vista neighborhood daycare",
+    "xz": [
+      694.1,
+      729.6
+    ],
+    "note": "Fictional daycare at a modeled Victorian house; stable legacy key preserves saves."
+  },
+  "daycare_main": {
+    "name": "Downtown daycare",
+    "xz": [
+      -108,
+      -151
+    ]
+  },
+  "parade_start": {
+    "name": "Bike Walk Greenville float assembly",
+    "xz": [
+      194,
+      -580
+    ]
+  },
+  "parade_mid": {
+    "name": "Christmas Parade: Main Street",
+    "xz": [
+      116,
+      -368
+    ]
+  },
+  "parade_end": {
+    "name": "Christmas Parade: Peace Center",
+    "xz": [
+      40,
+      -170
+    ]
+  },
+  "conference_plan": {
+    "name": "Falls Park Conference District: Bohemian site",
+    "xz": [
+      119.87,
+      94.95
+    ]
+  },
+  "conference_bowater": {
+    "name": "Falls Park Conference District: Bowater site",
+    "xz": [
+      80,
+      178
+    ]
+  },
+  "conference_open": {
+    "name": "Conference district riverside opening",
+    "xz": [
+      80,
+      186
+    ]
+  },
+  "district_site": {
+    "name": "Falls Park Conference District site (Falls St at E Camperdown Way)",
+    "xz": [
+      166.3,
+      73.3
+    ]
+  },
+  "reedy_rides": {
+    "name": "Reedy Rides · Washington Street entrance",
+    "xz": [
+      15,
+      -652
+    ],
+    "address": "2 South Richardson Street",
+    "source": "https://reedyrides.com/"
+  },
+  "world_unity_fielddesk": {
+    "name": "Mira's field desk · Unity Park west path",
+    "xz": [
+      -1216.2,
+      -808.3
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_unity_upstream": {
+    "name": "Unity Park · upstream path observation",
+    "xz": [
+      -1248.0,
+      -843.0
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_unity_westbank": {
+    "name": "Unity Park · Spinks Bridge land approach",
+    "xz": [
+      -1183.0,
+      -807.0
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_unity_river_view": {
+    "name": "Unity Park · Auro Bridge land approach",
+    "xz": [
+      -1003.9,
+      -662.8
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_unity_welcome": {
+    "name": "Devon's welcome cart · Unity Park",
+    "xz": [
+      -1069.8,
+      -721.5
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_unity_play_edge": {
+    "name": "Unity Park · playground path stop",
+    "xz": [
+      -1060.0,
+      -791.0
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_unity_splash_edge": {
+    "name": "Unity Park · splash pad dry path",
+    "xz": [
+      -1014.0,
+      -780.0
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_unity_tower_view": {
+    "name": "Unity Park · Honor Tower ground-level view",
+    "xz": [
+      -1147.6,
+      -629.9
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_cleveland_desk": {
+    "name": "Nell's garden notebook · Cleveland Park",
+    "xz": [
+      737.0,
+      519.4
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_cleveland_meadow": {
+    "name": "Cleveland Park · garden path observation",
+    "xz": [
+      790.0,
+      503.0
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_cleveland_shade": {
+    "name": "Cleveland Park · shaded trail bend",
+    "xz": [
+      743.9,
+      422.4
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_quarry_view": {
+    "name": "Rock Quarry Garden · path-side photo stop",
+    "xz": [
+      713.3,
+      352.7
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_cleveland_labels": {
+    "name": "Cleveland Park · seed-label handoff",
+    "xz": [
+      661.0,
+      478.0
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_furman_desk": {
+    "name": "Ellis's listening notebook · Furman Lake",
+    "xz": [
+      -3505.0,
+      -9187.0
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_furman_listen": {
+    "name": "Furman · lakeside listening stop",
+    "xz": [
+      -3473.0,
+      -9210.0
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_furman_tower_view": {
+    "name": "Furman · Bell Tower land approach",
+    "xz": [
+      -3512.323,
+      -9167.375
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_furman_path_north": {
+    "name": "Furman · north lakeside path stop",
+    "xz": [
+      -3520.0,
+      -9220.0
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_furman_path_south": {
+    "name": "Furman · south lakeside path stop",
+    "xz": [
+      -3475.0,
+      -9050.0
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_hampton_workshop": {
+    "name": "Ravi's repair stand · Hampton Station",
+    "xz": [
+      -1410.941,
+      -2216.059
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_hampton_courtyard": {
+    "name": "Hampton Station · courtyard photo stop",
+    "xz": [
+      -1312.0,
+      -2208.0
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_hampton_trail": {
+    "name": "Hampton Station · trail-side handoff",
+    "xz": [
+      -1424.1,
+      -2315.8
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_relay_north": {
+    "name": "Swamp Rabbit Trail · north relay stop",
+    "xz": [
+      -1790.0,
+      -2600.0
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_relay_bend": {
+    "name": "Swamp Rabbit Trail · returning relay stop",
+    "xz": [
+      -1605.0,
+      -2430.0
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_cafe_pickup": {
+    "name": "Swamp Rabbit Cafe · outdoor relay pickup",
+    "xz": [
+      -1838.3,
+      -2706.2
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_west_end_workshop": {
+    "name": "Kit's outdoor print table · Reedy Riverwalk",
+    "xz": [
+      -78.16194,
+      -167.4591
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_west_end_brick": {
+    "name": "Wyche Pavilion · exterior brickwork study",
+    "xz": [
+      -83.0,
+      -145.0
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_west_end_windows": {
+    "name": "West End · storefront rhythm study",
+    "xz": [
+      -292.0,
+      120.0
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_west_end_view": {
+    "name": "West End · ballpark approach photo stop",
+    "xz": [
+      -597.3726,
+      249.3726
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_west_end_print_drop": {
+    "name": "West End · neighborhood print exchange",
+    "xz": [
+      -597.3726,
+      249.3726
+    ],
+    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+  },
+  "world_cleanville_desk": {
+    "name": "June's volunteer cart · Unity Park",
+    "xz": [
+      -1210,
+      -811
+    ],
+    "note": "Authored outdoor game stop; fictional volunteer activity, not a surveyed public amenity."
+  },
+  "world_cleanville_picnic": {
+    "name": "Cleanville · picnic path",
+    "xz": [
+      -1248,
+      -843
+    ],
+    "note": "Authored outdoor game stop; fictional volunteer activity, not a surveyed public amenity."
+  },
+  "world_cleanville_play": {
+    "name": "Cleanville · playground approach",
+    "xz": [
+      -1060,
+      -791
+    ],
+    "note": "Authored outdoor game stop; fictional volunteer activity, not a surveyed public amenity."
+  },
+  "world_cleanville_finish": {
+    "name": "Cleanville · welcome path",
+    "xz": [
+      -1069.8,
+      -721.5
+    ],
+    "note": "Authored outdoor game stop; fictional volunteer activity, not a surveyed public amenity."
+  },
+  "world_fluor_coach": {
+    "name": "Fluor Field · fictional community coach",
+    "xz": [
+      -597.3726,
+      249.3726
+    ],
+    "note": "Authored outdoor game stop; fictional volunteer activity, not a surveyed public amenity."
+  },
+  "world_relay_east_corner": {
+    "name": "Reedy Relay · east path corner",
+    "xz": [
+      -975,
+      -758
+    ],
+    "note": "Authored game checkpoint on Unity Park’s east-bank circuit; not an official event route."
+  },
+  "world_relay_north_return": {
+    "name": "Reedy Relay · north return path",
+    "xz": [
+      -983,
+      -705
+    ],
+    "note": "Authored game checkpoint on Unity Park’s east-bank circuit; not an official event route."
+  },
+  "world_relay_welcome_approach": {
+    "name": "Reedy Relay · welcome approach",
+    "xz": [
+      -1040,
+      -716
+    ],
+    "note": "Authored game checkpoint on Unity Park’s east-bank circuit; not an official event route."
+  }
+}

@@ -11,7 +11,7 @@ import { Wildlife } from './life/wildlife.js';
 import { zoneCensus, stepZone, prepareZone, endZone } from './events/zone.js';   // festival crowds (events/zone.js): crowd.setZone / clearZone, agents with mode 'zone'
 
 const RING = 250, NEAR = 46, SPAWN_MIN = 130;
-const BUDGET = { High: 96, Low: 48 }, MAX_AGENTS = { High: 300, Low: 150 };
+const BUDGET = {Ultra:128,High:96,Low:48,Basic:20}, MAX_AGENTS = {Ultra:360,High:300,Low:150,Basic:50};
 const HOT_MULT = 3.6;
 const HOT_ANCHORS = { main_street: 380, falls_park: 420, peace_center: 300, joel_poinsett_statue: 260, unity_park: 480, unity_park_playground: 260 };
 const SHARE = { trail: 0.36, sidewalk: 0.30, bike: 0.08, patio: 0.09, park: 0.08, shop: 0.04, yard: 0.05 };
@@ -376,7 +376,7 @@ export class Crowd {
     let tot = 0; for (const k in SHARE) tot += SHARE[k] * avail[k];
     const boost = { trail: 1 + 0.4 * h, sidewalk: 1 + (HOT_MULT - 1) * h, patio: 1 + (HOT_MULT - 1) * h * 0.9, park: 1 + 1.5 * h, shop: 1 + (HOT_MULT - 1) * h, bike: 1 + 0.8 * h, yard: 1 };
     if (inH(hour, 1, 5)) for (const k in boost) boost[k] = 1;
-    const q = this.quality === 'Low' || this.mobile ? 'Low' : 'High', mob = this.mobile ? 0.6 : 1, budget = Math.round(BUDGET[q] * mob), maxA = Math.round(MAX_AGENTS[q] * mob) * Math.min(1, this.weatherCrowd + 0.15);
+    const q = this.quality === 'Basic' ? 'Basic' : this.quality === 'Ultra' ? 'Ultra' : this.quality === 'Low' || this.mobile ? 'Low' : 'High', mob = this.mobile ? 0.6 : 1, budget = Math.round(BUDGET[q] * mob), maxA = Math.round(MAX_AGENTS[q] * mob) * Math.min(1, this.weatherCrowd + 0.15);
     const out = {}; let sum = 0;
     for (const k in SHARE) { const v = budget * SHARE[k] * avail[k] / Math.max(tot, 0.01) * busy(k, hour, this.day, this.season, dtNear) * boost[k] * (avail.trail && h <= 0.25 && k === 'trail' ? 1.1 : 1) * Math.min(1, this.weatherCrowd + 0.1); out[k] = v; sum += v; }
     const cs = Math.min(1, maxA / Math.max(sum, 1)); for (const k in out) out[k] = Math.round(out[k] * cs);
@@ -463,6 +463,7 @@ export class Crowd {
       if (dist < 0.4) { const rec = this.segs.get(d.k); if (rec && !ag.lost) { ag.mode = 'line'; ag.k = d.k; ag.s = d.s; ag.t = d.u; ag.dir = this.rand() < 0.5 ? 1 : -1; ag.off = 0; ag.lane = Math.min(rec.a[d.s * 8 + 7] - 0.2, 0.34); ag.shopT = rr(12, 40, this.rand()); ag.door = null; ag.cat = 'sidewalk'; } else this.kill(ag); return; }
       ag.x += dx / dist * Math.min(dist, sp * dt); ag.z += dz / dist * Math.min(dist, sp * dt); ag.yaw += wrapA(Math.atan2(dx, dz) - ag.yaw) * Math.min(1, dt * 8); ag.v = sp; ag.amp += (1 - ag.amp) * Math.min(1, dt * 5); ag.pose = POSE.WALK; this.groundY(ag, dt); return;
     }
+    if(ag.npc?.story){ag.v=0;ag.pose=ag.wave>0?POSE.WAVE:POSE.IDLE;ag.wave=Math.max(0,ag.wave-dt);this.groundY(ag,dt);return;}
     // free wander toward a goal (parks, named residents): stop and look around between goals; never into buildings, water or steep ground
     if (ag.wait > 0) { ag.wait -= dt; ag.v = 0; ag.amp += (0 - ag.amp) * Math.min(1, dt * 5); ag.pose = ag.wave > 0 ? POSE.WAVE : POSE.IDLE; if (ag.wave > 0) ag.wave -= dt; this.groundY(ag, dt); return; }
     const dx = ag.gx - ag.x, dz = ag.gz - ag.z, dist = Math.hypot(dx, dz);
@@ -533,11 +534,12 @@ export class Crowd {
   refreshNpcs(px, pz, force = false) {
     if (!this.dataReady) return;
     for (const n of this.npcData) {
+      if(n.requires && !((window.__story?.st.story_completed || window.__story?.st.done || []).includes(n.requires))) continue;
       const s = this.slotOf(n), at = s && s[2] != null ? [s[2], s[3]] : (!s && n.home ? n.home : null), key = at ? at[0] + ',' + at[1] : '', cur = this.npcs.get(n.id);
       if (cur && (cur.slot !== key || !at)) { this.kill(cur); this.npcs.delete(n.id); }
       if (!at || (this.npcs.has(n.id))) continue;
       if (Math.hypot(at[0] - px, at[1] - pz) > 300) continue;
-      const rng = hash(n.id + key), x = at[0] + (hash(n.id + 'x') - 0.5) * 12, z = at[1] + (hash(n.id + 'z') - 0.5) * 12;
+      const rng = hash(n.id + key), x = at[0] + (n.story ? 3 : (hash(n.id + 'x') - 0.5) * 12), z = at[1] + (n.story ? 0 : (hash(n.id + 'z') - 0.5) * 12);
       if (!this.world.tiles.has(Math.floor(x / 256) + '_' + Math.floor(z / 256))) continue;
       const ag = this.agent('walker', 'npc', x, z); ag.npc = n; ag.slot = key; ag.home = at; ag.mode = 'free'; ag.wait = 1 + rng * 4; ag.gx = x; ag.gy = 0; ag.gt = 0; this.npcs.set(n.id, ag);
       this.dressNpc(ag, n); ag.v0 = n.age === 'senior' ? 0.85 : n.age === 'child' ? 1.0 : 1.2;
@@ -609,7 +611,7 @@ export class Crowd {
       const dx = ag.x - px, dz = ag.z - pz, d2 = dx * dx + dz * dz;
       if (d2 > 420 * 420) { if (ag.mode !== 'sit' && !ag.npc) this.kill(ag); continue; }
       if (this.obst && d2 < 144 && ag.mode !== 'sit') { const cyc = ag.type === 'cyclist' || ag.type === 'ebike'; if (cyc) this.obst.add(ag.x, ag.z, ag.y, 0.4, 1.0, Math.sin(ag.yaw), Math.cos(ag.yaw), 1.8); else this.obst.add(ag.x, ag.z, ag.y, 0.24, 0.24, Math.sin(ag.yaw), Math.cos(ag.yaw), 1.8); }
-      const lim = this.quality === 'Low' ? 150 : 190; if (d2 > lim * lim) continue;
+      const lim = this.quality === 'Basic' ? 80 : this.quality === 'Low' ? 150 : 190; if (d2 > lim * lim) continue;
       ag.near = ag.near ? d2 < 58 * 58 : d2 < NEAR * NEAR;
       const cyc = ag.type === 'cyclist' || ag.type === 'ebike', sk = ag.type === 'skater', jog = ag.type === 'jogger';
       let speed, amp = ag.amp, pose = ag.pose;

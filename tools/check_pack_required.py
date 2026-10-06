@@ -26,6 +26,8 @@ EDITOR_ONLY_SUFFIXES = (".import", ".uid")
 
 def ignored_files(game: Path) -> list[str]:
     root = game.parent
+    if not ((root / ".git" / "HEAD").is_file() or (root / ".git").is_file()):
+        root = Path(__file__).resolve().parents[1]  # staged builds retain only their platform scope
     output = subprocess.check_output(
         ["git", "-C", str(root), "ls-files", "-oi", "--exclude-standard", "-z", "--", "game/data", "game/assets"]
     )
@@ -65,8 +67,8 @@ def imported_sources(game: Path) -> dict[str, str]:
 def main() -> int:
     game = Path(sys.argv[1]).resolve()
     package = Path(sys.argv[2]).resolve()
-    platform = "Android" if package.suffix == ".apk" else "Linux"
-    entries = apk_entries(str(package)) if platform == "Android" else pck_entries(str(package))
+    platform = sys.argv[3] if len(sys.argv) > 3 else ("Android" if package.suffix == ".apk" else ("Web" if "web" in str(package) else "Linux"))
+    entries = apk_entries(str(package)) if package.suffix == ".apk" else pck_entries(str(package))
     mapping = imported_sources(game)
     present = {mapping.get(path, path) for path, _size in entries}
     excludes = preset_excludes(game, platform)

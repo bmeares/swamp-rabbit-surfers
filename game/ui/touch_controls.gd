@@ -63,7 +63,7 @@ func _init():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for b in [["use", "use", "tap", 44.0], ["jump", "jump", "jump", 36.0], ["sprint", "sprint", "sprint", 36.0],
 			["mode", "cycle_mode", "wheels", 29.0], ["map", "map", "map", 25.0], ["photo", "photo", "photo", 25.0], ["pause", "pause", "pause", 25.0],
-			["bell", "bell", "bell", 29.0], ["hammock", "hammock", "hammock", 25.0]]:  # descent is separate from look and horizontal movement
+			["bell", "bell", "bell", 29.0], ["hammock", "hammock", "hammock", 25.0], ["trick", "trick", "trick", 27.0], ["actions", "read_book", "actions", 25.0]]:  # descent is separate from look and horizontal movement
 		buttons.append({"name": b[0], "action": b[1], "icon": b[2], "r": b[3], "c": Vector2.ZERO, "touch": -1, "t": 0.0})
 
 func _ready():
@@ -99,15 +99,21 @@ func _layout():
 	button("mode").c = use + Vector2(4.0, -106.0)
 	button("bell").c = use + Vector2(-178.0, -34.0)
 	button("hammock").c = use + Vector2(-140.0, -118.0)
+	button("trick").c = use + Vector2(-172.0, -108.0)
 	# top-right chips: map, photo, pause (pause in the corner)
 	button("pause").c = Vector2(r - 26.0, t + 26.0)
 	button("photo").c = Vector2(r - 26.0 - 62.0, t + 26.0)
 	button("map").c = Vector2(r - 26.0 - 124.0, t + 26.0)
+	button("actions").c = Vector2(r - 26.0 - 186.0, t + 26.0)
 	queue_redraw()
 
 # The bell button is up only while the local rider is on wheels (bike, ebike, trishaw, skates).
 const WHEELS := ["bike", "ebike", "trishaw", "skates"]
 func _shown(b: Dictionary) -> bool:
+	if b.name == "hammock": return false
+	if b.name == "trick":
+		var host := get_node_or_null("/root/Main")
+		return host != null and host.me() != null and host.lifestyle != null and host.lifestyle.actions.tricks_unlocked() and host.me().mode in ["bike","ebike","cargo_bike","skates"]
 	if b.name != "bell" and b.name != "hammock":
 		return true
 	var m := get_node_or_null("/root/Main")
@@ -210,9 +216,19 @@ func _notification(what):
 
 var _bell_up := false
 var _hammock_up := false
+var _map_blocked := false
+var _map_poll := 0.0
 func _process(dt):
 	for b in buttons:
 		b.t += dt
+	_map_poll -= dt
+	if _map_poll <= 0.0:  # b36: while a story beat blocks the map (main.map_block_reason), the Map chip fades
+		_map_poll = 0.5
+		var m := get_node_or_null("/root/Main")
+		var blk: bool = m != null and m.has_method("map_block_reason") and m.map_block_reason() != ""
+		if blk != _map_blocked:
+			_map_blocked = blk
+			queue_redraw()
 	var bu := _shown(button("bell"))
 	var hu := _shown(button("hammock"))
 	if bu != _bell_up or hu != _hammock_up:  # on / off wheels, beside / away from trees: those buttons appear / go
@@ -264,6 +280,11 @@ func _draw():
 		if not _shown(b):
 			continue
 		var held: bool = b.touch >= 0
+		if b.name == "map" and _map_blocked:  # faded: the map is closed for this story beat
+			draw_circle(b.c, b.r, Color(INK, 0.16))
+			draw_arc(b.c, b.r, 0, TAU, 48, Color(TEXT, 0.18), 1.2, true)
+			icon(self, b.icon, b.c, b.r * 0.5, Color(TEXT, 0.3))
+			continue
 		_disc(b.c, b.r, held)
 		var ic: String = b.icon
 		if b.name == "jump" and _rider_mode() == "jetpack":
@@ -312,6 +333,11 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 				Vector2(body.position.x + s * 1.08, body.position.y - s * 0.28), Vector2(body.position.x + s * 1.25, body.position.y), Vector2(body.end.x, body.position.y),
 				body.end, Vector2(body.position.x, body.end.y), body.position]), col, w, true)
 			ci.draw_arc(c + Vector2(0, s * 0.12), s * 0.36, 0, TAU, 20, col, w, true)
+		"trick":
+			var font := ThemeDB.fallback_font
+			ci.draw_string(font, c + Vector2(-s, 4), "Trick", HORIZONTAL_ALIGNMENT_LEFT, -1, int(s * .8), col)
+		"actions":
+			for i in 3: ci.draw_circle(c + Vector2((i - 1) * s * 0.65, 0), s * 0.15, col)
 		"hammock":  # a hammock: a sagging cloth slung between two posts
 			ci.draw_line(c + Vector2(-s * 0.85, -s * 0.6), c + Vector2(-s * 0.85, s * 0.7), col, w, true)
 			ci.draw_line(c + Vector2(s * 0.85, -s * 0.6), c + Vector2(s * 0.85, s * 0.7), col, w, true)

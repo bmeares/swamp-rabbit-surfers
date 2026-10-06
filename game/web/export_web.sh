@@ -1,17 +1,31 @@
 #!/bin/bash
 # Build the shareable Godot web export: stage (web tier) -> import -> export -> precompress -> host files.
 #   game/web/export_web.sh [--simplify] [--skip-stage]
-# Needs: Godot 4.7.2 + web templates (web_dlink_release.zip: Terrain3D is a GDExtension), node + gltfpack (npx), python3 brotli.
+# Needs: Godot 4.7.2 + web templates (web_release.zip: HTTPS with COOP/COEP), node + gltfpack (npx), python3 brotli.
 # Godot runs go through the agents' wrapper when GD is set (GD=/path/to/gd), else plain `godot`.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GD="${GD:-godot}"
-OUT="$ROOT/build/b3-web-godot"
+OUT="${SRS_WEB_OUT:-$ROOT/build/b9-web-godot}"
 STAGE="$OUT/_stage"
 if [ "${1:-}" != "--skip-stage" ]; then
-	python3 "$ROOT/game/web/build_stage.py" --keep-cache ${1:-}
+	python3 "$ROOT/game/web/build_stage.py" --out "$STAGE" --keep-cache ${1:-}
 	GD_EXCLUSIVE=1 $GD --headless --path "$STAGE" --import
 fi
+# Refresh export options even when reusing imported assets with --skip-stage.
+python3 - "$ROOT/game/export_presets.cfg" "$STAGE/export_presets.cfg" <<'PYCFG'
+import pathlib, re, sys
+cfg = pathlib.Path(sys.argv[1]).read_text()
+m = re.search(r'(\[preset\.(\d+)\]\n\nname="Web".*?)(?=\n\[preset\.\d+\]\n|\Z)', cfg, re.S)
+if not m:
+    raise SystemExit("no Web export preset")
+blk = m.group(1).replace("[preset." + m.group(2), "[preset.0")
+blk = re.sub(r'export_path=".*"', 'export_path="../index.html"', blk)
+p = pathlib.Path(sys.argv[2])
+if p.exists():
+    p.unlink()  # staging may contain hard links; never overwrite one
+p.write_text(blk + "\n")
+PYCFG
 rm -f "$OUT"/index.* "$OUT"/*.wasm "$OUT"/*.pck "$OUT"/*.br "$OUT"/*.gz
 GD_EXCLUSIVE=1 $GD --headless --path "$STAGE" --export-release Web "$OUT/index.html"
 cp "$ROOT/game/web/serve.py" "$OUT/serve.py"

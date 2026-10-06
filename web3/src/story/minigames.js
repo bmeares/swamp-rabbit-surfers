@@ -1,5 +1,5 @@
 // Journal activities (game/interact/minigames.gd + data/content/minigames.json): pick one adventure in the journal; the selected activity alone collects progress and
-// completion is durable (Save.mod('story').mg). Kinds: mouse (Mice on Main: nine bronze mice along Main St), walk (Main Street Walk, on foot), trolley (ride the free trolley
+// completion is durable (Save.mod('story').mg). Community harvests and permanent litter count without selection. Kinds: mouse (Mice on Main: nine bronze mice along Main St), walk (Main Street Walk, on foot), trolley (ride the free trolley
 // end to end), flyball (Fly Ball at Fluor Field), food (three meals at three businesses), coffee (coffee at named cafes), architecture (dwell at three landmarks and learn a fact),
 // festival (be at each calendar event), zoo (needs the zoo habitats, not in the web map yet).
 import { toast, pathLen, pathAt, distToPath, dist2 } from './util.js';
@@ -40,7 +40,8 @@ export class Minigames {
   }
   selected() { const g = this.st; return g.selected && this.by[g.selected] && !g.completed[g.selected] ? this.by[g.selected] : null; }
   note(kind, key) {
-    const g = this.st, id = g.selected; if (!id || !this.by[id] || !this.available(id) || g.completed[id]) return false;
+    const g = this.st, id = kind === 'garden' ? 'community_garden' : kind === 'litter' ? 'mchan_cleanup' : g.selected;
+    if (!id || !this.by[id] || !this.available(id) || g.completed[id]) return false;
     const a = this.by[id]; if (a.kind !== kind || !a.targets.includes(key)) return false;
     const found = g.progress[id] ||= {}; if (found[key]) return false; found[key] = true;
     const n = Object.keys(found).length;

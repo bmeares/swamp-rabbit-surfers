@@ -1,16 +1,19 @@
-# The first five minutes, scripted through the real UI and input paths: title -> New Game -> spawn at
-# Unity Park at 18:30 in fall (loading tip shown; the calendar pinned to Tue 1 Sep 2026, so tonight is a
-# Greenville Drive game night) -> walk to the nearest quest-giving resident -> talk -> first quest accepted ->
-# F at the Honor Tower base (elevator) -> jump off the deck and glide down (map fast travel refused in the air)
-# -> swim in a Reedy reach by the park and climb out -> fast travel to Fluor Field (the game night's go_to bonus,
-# exactly +60 once) -> map "Call a Bike Taxi" -> the listed destination with the shortest ride -> F to board ->
-# ride, exact fare -> the Springer St tunnel (crowd trail walkers there are on the new SRT connector, on the
-# tunnel floor under S Church St) -> fast travel near the Cafe and walk the rest -> buy a coffee -> hang a
-# hammock between two trees -> rest until night -> stars on and lamps lit -> save; under 300 s of game time.
-# Then co-op: Esc -> Quit to title -> Co-op -> Host co-op; a second headless process (this script with
-# -- --ff-join=<dir>, started at the beginning so its world builds meanwhile) joins by the six-letter code and
-# must get the host's season, events and clock (< 1 s). Every step is timed in game seconds (physics clock).
-# Backs up and restores user://save.json, calendar.json and events_shared.json.
+# The first five minutes, scripted through the real UI and input paths: title -> New Game -> Game Slots -> an empty
+# slot -> Story (the slot's scene reload is emulated on this instance: tools/harness_slots.gd) -> the opening scene
+# starts over the loading screen and is skipped like a player holding Esc -> it fades into Hot Pizza, Cool Ride
+# (q_mike_pizza) already accepted, the rider beside Main St Mike at 18:30 in fall (loading tip shown; the calendar
+# pinned to Tue 1 Sep 2026, so tonight is a Greenville Drive game night) -> the first-steps welcome panel, skipped ->
+# walk to Mike and talk (F) -> map fast travel to Unity Park -> F at the Honor Tower base (elevator) -> jump off the
+# deck and glide down (map fast travel refused in the air) -> swim in a Reedy reach by the park and climb out -> fast
+# travel to Fluor Field (the game night's go_to bonus, exactly +60 once) -> map "Call a Bike Taxi" -> the listed
+# destination with the shortest ride -> F to board -> ride, exact fare -> the Springer St tunnel (crowd trail walkers
+# there are on the SRT connector, on the tunnel floor under S Church St) -> fast travel near the Cafe and walk the
+# rest -> buy a coffee -> hang a hammock between two trees (a rest no longer skips the clock) -> the pause menu's
+# time of day to 21:30 -> stars on and lamps lit -> save; under 300 s of game time.
+# Then co-op: Esc -> Quit to title -> Save and return -> Co-op -> Host co-op; a second headless process (this script
+# with -- --ff-join=<dir>, started at the beginning so its title is up meanwhile) joins by the six-letter code, builds
+# its world after joining, and must get the host's season, events and clock (< 1 s). Every step is timed in game
+# seconds (physics clock). Backs up and restores user://save.json, the slot files, calendar.json and events_shared.json.
 # Run: godot --headless --path game --fixed-fps 60 -s ../tools/check_first_five.gd
 extends SceneTree
 
@@ -55,7 +58,7 @@ func finds_paid(found0: Array) -> int:  # bucks for what the rider discovered on
 		if f.begins_with("park:"):
 			n += int(c.PARK_BUCKS.get(c.park(f)["class"], 0))
 		elif f.begins_with("lore:"):
-			n += preload("res://events/lore.gd").BUCKS
+			n += load("res://events/lore.gd").BUCKS  # b36: load, not preload (a preload compiled ui/hud.gd before the autoload globals under -s)
 		else:
 			other_finds.append(f)
 	return n
@@ -106,9 +109,12 @@ func walk_to(target: Vector3, stop: float) -> float:
 		await physics_frame
 	return start.distance_to(p.global_position)
 
-const KEEP := ["user://save.json", "user://calendar.json", "user://events_shared.json"]
+const KEEP := ["user://save.json", "user://calendar.json", "user://events_shared.json", "user://slots.json",
+	"user://slot_1.json", "user://slot_2.json", "user://slot_3.json", "user://slot_4.json", "user://slot_5.json", "user://slot_6.json"]
 
 func _initialize():
+	# a script error stops this coroutine but not the SceneTree: never sit until an outer timeout
+	create_timer(3300.0).timeout.connect(func(): print("first_five: watchdog, a step stalled or errored (see SCRIPT ERROR above)\nFAIL"); quit(1))
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ff-join="):
 			await _join(a.trim_prefix("--ff-join="))
@@ -116,8 +122,8 @@ func _initialize():
 	var backup := {}
 	for f in KEEP:
 		backup[f] = FileAccess.get_file_as_string(f) if FileAccess.file_exists(f) else null
-	DirAccess.remove_absolute("user://save.json")
-	DirAccess.remove_absolute("user://events_shared.json")
+	for f in KEEP:
+		if f != "user://calendar.json": DirAccess.remove_absolute(f)
 	FileAccess.open("user://calendar.json", FileAccess.WRITE).store_string(JSON.stringify({"year": 2026, "month": 9}))
 	var ev: Node = root.get_node("Events")
 	ev.epoch = {"year": 2026, "month": 9}  # the autoload read calendar.json before this script ran
@@ -138,56 +144,63 @@ func _initialize():
 		n += 1
 	t0 = main.clock
 	step("title", main.menus.title_ui != null and main.menus.title_ui.find_child("Continue", true, false).disabled, "title up, Continue disabled with no save, loading tip: %s" % tip.left(50))
-	main.menus.title_ui.find_child("NewGame", true, false).pressed.emit()
-	n = 0
+	# b36: New Game -> Game Slots -> an empty slot -> Story; the slot's scene reload is done on this instance
+	var started: bool = load("res://../tools/harness_slots.gd").new_game(self, main, "Story")
+	if not started: print("first_five: the title's New Game flow did not reach begin()")
+	# the opening scene starts over the loading screen (content/cutscenes.gd start_opening)
+	var cs: Node = main.cutscenes
 	var saw_tip := false
-	while main.me() == null and n < 900:
+	var saw_cards := false
+	n = 0
+	while (main.me() == null or main.begin_pending) and n < 6000:
 		saw_tip = saw_tip or (main.menus.has_node("Loading/Tip") and main.menus.get_node("Loading/Tip").text != "" and main.menus.has_node("Loading/Status/Text"))  # one fact line + the status line (ui/menus.gd)
+		saw_cards = saw_cards or (cs != null and cs.phase == "cards")
 		await process_frame
 		n += 1
 	p = main.me()
 	c = main.content
+	cs = main.cutscenes
+	# skip it like a player holding Esc once the world beats begin (the skip pill emits `skipped`)
+	await until(func(): return cs == null or cs.phase in ["world", ""], 120)
+	var in_world: bool = cs != null and cs.phase == "world"
+	if cs and cs.active() and cs.view: cs.view.skipped.emit()
+	var ended: bool = await until(func(): return cs == null or not cs.active(), 60)
 	await frames(2)
+	step("opening", started and saw_cards and in_world and ended and c.st().get("quests", {}).has("q_mike_pizza") and "opening" in main.save.get("cutscenes_seen", []) and not p.parked,
+		"cards over the loading screen=%s, world beats=%s, skipped -> ended=%s, quests %s" % [saw_cards, in_world, ended, c.st().get("quests", {}).keys()])
 	var found_parks: Array = main.save.get("found", []).filter(func(f): return f.begins_with("park:"))
-	var park_paid := 0  # spawning inside Unity Park discovers it (Park Finder)
+	var park_paid := 0  # spawning inside a park discovers it (Park Finder)
 	for f in found_parks:
 		park_paid += int(c.PARK_BUCKS.get(c.park(f)["class"], 0))
-	var at_unity := Vector2(p.global_position.x - main.lm.unity_park.x, p.global_position.z - main.lm.unity_park.z).length()
-	step("spawn", p != null and at_unity < 30 and main.env.season == "fall" and absf(main.env.hour - 18.5) < 0.1 and saw_tip and main.save.bucks == main.STARTER_BUCKS + park_paid,
-		"%.0f m from Unity Park, %s %.2f h, loading tip seen=%s, bucks=%d (starter %d + Park Finder %s %d)" % [at_unity, main.env.season, main.env.hour, saw_tip, main.save.bucks, main.STARTER_BUCKS, found_parks, park_paid])
+	var mike: Node3D = c.npcs.get("main_st_mike")
+	var at_mike: float = Vector2(p.global_position.x - mike.global_position.x, p.global_position.z - mike.global_position.z).length() if mike else INF
+	step("spawn", p != null and at_mike < 20.0 and main.env.season == "fall" and absf(main.env.hour - 18.5) < 0.25 and saw_tip and main.save.bucks == main.STARTER_BUCKS + park_paid and not main.free_play(),
+		"%.0f m from Main St Mike (a Story slot starts at the first mission), %s %.2f h, loading tip seen=%s, bucks=%d (starter %d + Park Finder %s %d)" % [at_mike, main.env.season, main.env.hour, saw_tip, main.save.bucks, main.STARTER_BUCKS, found_parks, park_paid])
+	# the first-steps welcome panel (ui/onboarding.gd): offered once on a fresh slot; Skip tips, like a player who knows the keys
+	var ob = main.lifestyle.guide.onboarding if main.lifestyle and main.lifestyle.guide and main.lifestyle.guide.get("onboarding") else null
+	var offered: bool = ob != null and await until(func(): return ob.stage == "welcome" and ob.panel.visible, 15)
+	var welcome_parks: bool = offered and p.parked
+	if offered: ob.secondary.pressed.emit()
+	await frames(3)
+	step("welcome", offered and welcome_parks and ob.stage == "done" and not p.parked and main.save.get("first_steps", "") == "skipped",
+		"welcome panel offered=%s (rider held=%s), Skip tips -> stage %s, first_steps=%s" % [offered, welcome_parks, ob.stage if ob else "-", main.save.get("first_steps", "")])
 	await frames(20)  # Events refreshes every 0.25 s
 	step("event", ev.date_text() == "Tue Sep 1" and ev.active == ["drive_game_night"] and ev.banner == "Tonight: Greenville Drive at Fluor Field",
 		"%s: active %s, banner \"%s\"" % [ev.date_text(), ev.active, ev.banner])
-	# nearest resident who hands out a quest that is available now
-	var best := ""
-	for id in c.npcs:
-		var gives: Array = c.data.quests.values().filter(func(q): return q.giver == id and q.requires == null)
-		if gives and (best == "" or c.npcs[id].global_position.distance_to(p.global_position) < c.npcs[best].global_position.distance_to(p.global_position)):
-			best = id
-	var walked := await walk_to(c.npcs[best].global_position, 2.0)
+	# walk up to Mike and talk (F): the mission he handed over in the opening is under way
+	var walked := await walk_to(mike.global_position, 2.0)
 	await press("use")
-	var talking: bool = c.talk.visible and c.talk_npc == best
-	var dlg: Dictionary = c.data.dialogue[c.npc(best).dialogue_id]
-	# follow choices to the node with a give_quest effect
-	var q := [[dlg.start, []]]
-	var route := []
-	var seen := {}
-	while q:
-		var e: Array = q.pop_front()
-		if seen.has(e[0]): continue
-		seen[e[0]] = true
-		if dlg.nodes[e[0]].effects.any(func(x): return x.begins_with("give_quest:")):
-			route = e[1]
-			break
-		var vis: Array = c.choices(dlg.nodes[e[0]])
-		for i in vis.size():
-			if vis[i].get("next") != null: q.append([vis[i].next, e[1] + [i]])
-	step("walk+talk", talking, "walked %.0f m to %s, dialogue open" % [walked, c.npc(best).name])
-	for i in route:
-		c.choose(i)
+	var talking: bool = c.talk.visible and c.talk_npc == "main_st_mike"
+	step("walk+talk", talking, "walked %.0f m to %s, dialogue open" % [walked, c.npc("main_st_mike").name])
 	c.close_talk()
-	step("quest", c.st().quests.size() == 1, "accepted %s via choices %s" % [c.st().quests.keys(), route])
-	# the Honor Tower right there: F at the base takes the elevator up; jump off the deck and glide down
+	await frames(3)
+	step("quest", c.st().quests.size() == 1 and c.st().quests.has("q_mike_pizza") and not c.talk.visible, "on %s (%s)" % [c.st().quests.keys(), c.data.quests.q_mike_pizza.title])
+	# map fast travel to Unity Park, by the Honor Tower
+	var w0t: Node3D = main.get_node("World")
+	var tower0: Array = w0t.elevators[0] if w0t.elevators else [main.lm.unity_park, main.lm.unity_park]
+	main.map.travel.emit(Vector2(tower0[0].x, tower0[0].z) + Vector2(12, 12))
+	await frames(10)
+	# the Honor Tower: F at the base takes the elevator up; jump off the deck and glide down
 	var ix: Node = root.get_node("Interact")
 	ix.enabled = true  # inert under --headless unless a check turns it on
 	var w: Node3D = main.get_node("World")
@@ -311,7 +324,7 @@ func _initialize():
 	var y_road: float = main.ground(txz).y
 	for ag in mine:
 		crowd.agents.erase(ag)
-	step("tunnel", mine.size() > 0 and mine.all(func(ag): return ag.li == conn) and absf(y_floor - (tun.global_position.y - 0.05)) < 0.02 and y_road - y_floor > 4.5,
+	step("tunnel", mine.size() > 0 and mine.all(func(ag): return ag.li == conn) and absf(y_floor - (tun.global_position.y + 0.16)) < 0.02 and y_road - y_floor > 4.5,
 		"%d trail walkers spawned at the tunnel, on the connector (line %d): %s; trail ground in the tunnel %.2f m (floor %.2f), road ground over it %.2f m" % [
 		mine.size(), conn, mine.all(func(ag): return ag.li == conn), y_floor, tun.global_position.y, y_road])
 	# to the Cafe: map fast travel to 150 m out, then on foot
@@ -335,6 +348,10 @@ func _initialize():
 			break
 	main.map.travel.emit(drop)
 	await frames(3)
+	var tw := 0
+	while tw < 1200 and Vector2(p.global_position.x, p.global_position.z).distance_to(drop) > 40.0:  # b36: travel awaits the async teleport
+		await process_frame
+		tw += 1
 	walked = await walk_to(front, 1.0)
 	walked += await walk_to(main.door(), 1.0)
 	step("cafe", c.near_restaurant(p.global_position) == "swamp_rabbit_cafe", "map travel + %.0f m on foot to the Cafe" % walked)
@@ -402,29 +419,32 @@ func _initialize():
 				pair = [trees[a2], trees[partner]]
 				bestd = trees[a2].distance_to(here)
 				break
+	var h_walk: float = main.env.hour
 	for tr in pair:
 		await walk_to(main.ground(tr + Vector2(1.0, 0)), 0.5)
 		await press("use")
 	var h_hang: float = main.env.hour
-	step("hammock", not c.hammock.is_empty() and p.hold_clip == "lie", "walked to two trees %.1f m apart (%.0f m from the Cafe), resting; hour %.2f" % [pair[0].distance_to(pair[1]) if pair else -1.0, bestd, h_hang])
-	# rest until night: get up and hang again while the sun is above -6 deg
-	var rests := 1
-	while main.env.stars_alpha() <= 0.0 and rests < 4:
-		await press("use")  # get up
-		for tr in pair:
-			await walk_to(main.ground(tr + Vector2(1.0, 0)), 0.5)
-			await press("use")
-		rests += 1
-	await press("use")
+	step("hammock", not c.hammock.is_empty() and p.hold_clip == "lie" and h_hang - h_walk < 0.1,
+		"walked to two trees %.1f m apart (%.0f m from the Cafe), resting; hour %.2f -> %.2f (b36: a rest no longer skips an hour)" % [pair[0].distance_to(pair[1]) if pair else -1.0, bestd, h_walk, h_hang])
+	await press("use")  # get up
+	# night: Esc -> World -> the time of day slider to 21:30 (the clock no longer jumps on a rest)
+	await press("pause")
+	var pu: Control = main.menus.pause_ui
+	if pu and pu.find_child("WorldTab", true, false): pu.find_child("WorldTab", true, false).pressed.emit()
+	var sl: HSlider = main.menus.slider
+	var slider_shown: bool = sl != null and sl.is_visible_in_tree()
+	if sl: sl.value = 21.5
+	if pu and pu.find_child("Resume", true, false): pu.find_child("Resume", true, false).pressed.emit()
 	await frames(20)  # lamp pool re-targets every 0.25 s
-	step("night", main.env.stars_alpha() > 0.0 and main.get_node("World").lit_lamps + main.get_node("World").lit_cobras > 0,
-		"%d hammock rests -> %.2f h, sun %.1f deg, stars %.2f, lamps lit nearby %d" % [rests, main.env.hour, main.env.sun_elevation(), main.env.stars_alpha(), main.get_node("World").lit_lamps + main.get_node("World").lit_cobras])
+	var wn: Node3D = main.get_node("World")
+	var lit: int = wn.lit_lamps + wn.lit_cobras + wn.lit_porches + wn._hero_lit(p.cam.global_position if p.get("cam") else p.global_position)  # pool lamps, cobras, porches, hero lights (Mobile: 8 per mesh)
+	step("night", slider_shown and main.menus.pause_ui == null and not paused and main.env.stars_alpha() > 0.0 and lit > 0,
+		"pause World slider shown=%s -> %.2f h, sun %.1f deg, stars %.2f, lamps lit nearby %d" % [slider_shown, main.env.hour, main.env.sun_elevation(), main.env.stars_alpha(), lit])
 	main.save_time()
-	var saved = JSON.parse_string(FileAccess.get_file_as_string("user://save.json"))
-	var tomorrow: bool = main.env.hour < 12.0  # the hammock rest ran past midnight: the calendar is on Wed 2 Sep
-	var ok_save: bool = saved.time.season == "fall" and absf(saved.time.hour - main.env.hour) < 0.01 and saved.quests.size() == 1 \
-		and int(saved.time.day) == (1 if tomorrow else 0) and ev.date_text() == ("Wed Sep 2" if tomorrow else "Tue Sep 1")
-	step("save", ok_save, "save.json time=%s (%s) quests=%s bucks=%d" % [saved.time, ev.date_text(), saved.get("quests", {}).keys(), saved.bucks])
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(main.SAVE))
+	var ok_save: bool = saved is Dictionary and saved.time.season == "fall" and absf(saved.time.hour - main.env.hour) < 0.01 and saved.quests.size() == 1 \
+		and int(saved.time.day) == 0 and ev.date_text() == "Tue Sep 1" and main.SAVE.begins_with("user://slot_")
+	step("save", ok_save, "%s time=%s (%s) quests=%s bucks=%d" % [main.SAVE, saved.time if saved is Dictionary else {}, ev.date_text(), saved.get("quests", {}).keys() if saved is Dictionary else [], saved.bucks if saved is Dictionary else -1])
 	var total: float = main.clock - t0
 	step("total", total < 300.0, "%.1f s of game time (limit 300: the first five minutes)" % total)
 	# co-op: Esc -> Quit to title -> Co-op -> Host co-op; the friend's process joins with the code
@@ -433,6 +453,10 @@ func _initialize():
 	await press("pause")
 	var quit_btn: Button = main.menus.pause_ui.find_child("Quittotitle", true, false) if main.menus.pause_ui else null
 	if quit_btn: quit_btn.pressed.emit()
+	await frames(2)
+	var conf: Node = main.menus.pause_ui.find_child("Confirm", true, false) if main.menus.pause_ui else null  # b36: Quit to title asks first
+	var sure: Button = conf.find_child("Ok", true, false) if conf else null
+	if sure: sure.pressed.emit()
 	await frames(5)
 	var tb: Array = main.menus.title_ui.find_children("*", "Button", true, false) if main.menus.title_ui else []
 	var coop_btn: Array = tb.filter(func(b): return b.text == "Co-op")
@@ -440,7 +464,7 @@ func _initialize():
 	if coop_btn: coop_btn[0].pressed.emit()
 	var shown: bool = host_btn.size() == 1 and host_btn[0].is_visible_in_tree()
 	if host_btn: host_btn[0].pressed.emit()
-	var hosted := await until(func(): return net.is_host() and main.me() != null and main.menus.title_ui == null, 30)
+	var hosted := await until(func(): return net.is_host() and main.me() != null and main.menus.title_ui == null, 180)
 	FileAccess.open(dir.path_join("code"), FileAccess.WRITE).store_string(net.code)
 	step("host", shown and hosted and net.code.length() == 6 and net.decode(net.code) == net.host_ip,
 		"title -> Co-op -> Host co-op shown=%s: hosting=%s, code %s -> %s, host rider back at %.2f h" % [shown, hosted, net.code, net.decode(net.code), main.env.hour])
@@ -472,10 +496,11 @@ func _join(dir: String):
 	var ev: Node = root.get_node("Events")
 	net.my_name = "Friend"
 	await until(func(): return main.menus != null and main.menus.title_ui != null, 400)
-	main.content.zones_enabled = false  # content.gd on clients commits via the host-only set_save
-	await until(func(): return FileAccess.file_exists(dir.path_join("code")), 600)
+	await until(func(): return FileAccess.file_exists(dir.path_join("code")), 3000)
 	print("FRIEND join ", net.join(FileAccess.get_file_as_string(dir.path_join("code"))))
-	await until(func(): return main.me() != null and not net.last_world.is_empty(), 60)
+	# b36: title-first: the friend's world builds after joining (net.gd _on_joined -> main.begin(false, true))
+	await until(func(): return main.me() != null and not net.last_world.is_empty() and main.world_ready and not main.begin_pending, 400)
+	if main.content: main.content.zones_enabled = false  # content.gd on clients commits via the host-only set_save
 	await create_timer(1.0).timeout
 	net.ping_rpc.rpc_id(1)
 	await until(func(): return net.time_delta_s >= 0.0 and ev.banner == net.last_world.get("banner", ""), 15)

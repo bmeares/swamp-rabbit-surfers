@@ -3,7 +3,8 @@
 extends Node3D
 
 const PORT = 7777
-const SAVE = "user://save.json"
+var SAVE := "user://save.json"
+const SLOT_INDEX := "user://slots.json"
 const PRICES = {"bike": 500, "ebike": 2000, "skates": 300, "trishaw": 800}  # ebike needs bike
 const SHOP_RADIUS = 3.0     # around the cafe counter point
 const COUNTER = Vector3(-3.2, 1, -3.6)   # swamp_rabbit_cafe.glb local (Codex manifest)
@@ -80,6 +81,12 @@ var bars := {}                          # HUD ProgressBars: stamina, fuel
 var wj := {}                            # world.json (map screen)
 var content: Node3D                     # content/content.gd: NPCs, quests, restaurants, hammock, buses, photo
 var menus: CanvasLayer                  # ui/menus.gd: title, loading, pause
+var world_ready := false
+var begin_pending := false
+var travel_pending := false
+var community: Node3D
+var world_missions: Node
+var lifestyle: Node3D
 var wildlife: Node3D                    # world/wildlife.gd
 var zoo: Node3D                         # world/zoo.gd, builds only near Cleveland Park
 var hour_arg := -1.0                    # debug: --hour=H
@@ -101,6 +108,14 @@ var hour: float:                        # game clock (env.gd owns it); debug: --
 		if env: env.set_hour(v)
 
 func _ready():
+	var cards := preload("res://ui/info_cards.gd").new()
+	cards.main=self
+	add_child(cards)
+	var updater := get_node_or_null("/root/GameUpdate")
+	if updater and not updater.has_node("PatchTransport"):
+		var patches := preload("res://update/patcher.gd").new()
+		patches.name = "PatchTransport"
+		updater.add_child(patches)
 	get_tree().auto_accept_quit = false  # the window's close button goes through quit_now (instant, saved)
 	if ENV.first_launch_tier():  # Iris Xe class laptop: Low on the Mobile renderer, from a quick restart
 		OS.set_restart_on_exit(true, OS.get_cmdline_args())
@@ -116,6 +131,7 @@ func _ready():
 		if l.get("statue"):
 			statues.append(l.id)
 	wj = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
+	load("res://world/deck_clean.gd").clean(wj)  # b38: no cross roads / walks draped over the S Main St arch deck
 	checkpoints = _trial_points(wj)
 	_ride_setup(wj)
 	players.name = "Players"
@@ -124,8 +140,17 @@ func _ready():
 	spawner.spawn_path = ^"../Players"
 	spawner.spawn_function = _spawn_player
 	add_child(spawner)
+	if FileAccess.file_exists(SLOT_INDEX):
+		var index = JSON.parse_string(FileAccess.get_file_as_string(SLOT_INDEX))
+		if index is Dictionary: SAVE = "user://slot_%d.json" % clampi(int(index.get("active", 1)), 1, 6)
 	if FileAccess.file_exists(SAVE):
-		save = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+		var loaded = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+		if loaded is Dictionary: save = loaded
+	if get_tree().has_meta("start_slot"):
+		get_tree().remove_meta("start_slot")
+		_title()
+		begin.call_deferred(false)
+		return
 	if dedicated:
 		_host(false)
 	elif "--join" in args:
@@ -140,7 +165,7 @@ func _apply_physics_tier(q: String):
 	if tier == _physics_tier:
 		return
 	_physics_tier = tier
-	var low := tier == "Low"
+	var low := tier in ["Basic", "Low"] or ENV.steam_deck()
 	Engine.physics_ticks_per_second = 30 if low else 60
 	Engine.max_physics_steps_per_frame = 3 if low else 8
 	get_tree().physics_interpolation = low
@@ -149,23 +174,16 @@ func _apply_physics_tier(q: String):
 
 # --- session -------------------------------------------------------------------
 
-# First launch / quit to title: loading screen with a tip, build the world, then the title over the
-# live world. Checks that call _offline() straight away find the world built and get no title.
+# First launch: show the menu immediately, prepare the city, then switch to its live vista.
+# Checks that call _offline() build synchronously.
 func _title():
+	get_viewport().disable_3d = true
 	menus = MENUS.new()
 	menus.main = self
 	add_child(menus)
-	var l: Control = menus.show_loading()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_start()
-	await WARMUP.run(get_tree(), self)   # pipelines built behind the loading screen (world/pipeline_warmup.gd)
-	l.queue_free()
-	if me() == null:
-		env.load_state({"season": "fall", "hour": 18.5, "frozen": true})  # title: Codex's vista, 18:30 in fall
-		_title_vista()
-		menus.show_title()
-		env.auto_quality(get_node("World"))  # first launch: the desktop tier from a frame-time probe (env.gd)
+	_title_vista()
+	menus.show_title()  # interactive menu over a still while the live city prepares
+	if "--launch-smoke-test" in args: call_deferred("_launch_smoke_test")  # b36: the world builds after New Game, so the smoke test starts one
 
 # The title camera (polish round): Codex's deck pose (menu_vista.json: 1.75 m over the rail, 24 m from the crest) had the
 # white sheets fill the frame; now 66 m downstream and 20 m up over the gorge, looking up the Reedy: the pools, the
@@ -179,10 +197,22 @@ func _title_vista():
 		for k in TITLE_CAM:
 			menus.vista.camera[k] = TITLE_CAM[k]
 
-func begin(new_game: bool):
+func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (net.gd _on_joined) waits for its replicated rider
+	if begin_pending: return
+	begin_pending = true
+	get_viewport().disable_3d = true
 	var l: Control = menus.show_loading()
+	# b34: a new game opens with the welcome scene (content/cutscenes.gd); its first beats play over the loading screen
+	if save.get("new_slot", false) and not joining and "--launch-smoke-test" not in args and "--no-opening" not in args:
+		_ensure_cutscenes().start_opening()
 	await get_tree().process_frame
 	await get_tree().process_frame
+	# Build after the player chooses Continue / New Game so startup remains
+	# interactive while the renderer and world assets initialize.
+	if not has_node("World"):
+		await _start(true)
+	while not world_ready:
+		await get_tree().process_frame
 	if new_game:
 		save = {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": save.get("outfit", "casual"), "free_play": free_play()}
 		if FileAccess.file_exists(SAVE):  # the wardrobe's look (docs/CHECKPOINT-wardrobe.md) carries over like the outfit
@@ -194,30 +224,51 @@ func begin(new_game: bool):
 	else:
 		env.load_state(save.get("time", {}))
 	menus.hide_title()
-	if me() == null:
+	if me() == null and joining:
+		var tj := 0
+		while me() == null and tj < 1800:
+			await get_tree().process_frame
+			tj += 1
+	if me() == null and not joining:
 		_offline()
-	# perf round: the loading screen stays until the place round the rider has streamed in (its tiles within 450 m;
-	# landmark glbs keep loading on threads behind it), the world's per-frame build budget raised meanwhile; at least
-	# 1 s, at most 20 s of game time
+	# Wait for the immediate collision area; distant scenery keeps streaming during play.
 	var w: Node3D = get_node("World")
+	w.visible = false  # static loading art covers the scene; reserve rendering time for building
 	var at := Vector2(me().global_position.x, me().global_position.z) if me() else Vector2.ZERO
 	w.pump_budget_ms = 24.0
-	menus.progress_src = func(): return w.ring_progress(at, 450.0, false)
+	menus.progress_src = func(): return w.ring_progress(at, 100.0, false)
 	var t0 := Time.get_ticks_msec()
-	var min_t := get_tree().create_timer(1.0)
-	var max_t := get_tree().create_timer(20.0)
-	while min_t.time_left > 0.0 or (w.ring_progress(at, 450.0, false) < 1.0 and max_t.time_left > 0.0):
+	var min_t := get_tree().create_timer(0.1)
+	# Keep physics stopped until the nearby collision tiles exist.
+	var rider: Node = me()
+	if rider: rider.set_physics_process(false)
+	while min_t.time_left > 0.0 or (w.ring_progress(at, 100.0, false) < 1.0):
 		await get_tree().process_frame
-	print("CONTINUE ready in %d ms (place round the rider %.0f %%)" % [Time.get_ticks_msec() - t0, 100.0 * w.ring_progress(at, 450.0, false)])
+	print("CONTINUE ready in %d ms (place round the rider %.0f %%)" % [Time.get_ticks_msec() - t0, 100.0 * w.ring_progress(at, 100.0, false)])
 	menus.progress_src = Callable()
 	var tg := Time.get_ticks_msec()   # the landmark glbs round the rider (the falls, the bridge) are on threads: give them up to 10 s, so the warm-up sees their meshes
-	while w.ring_progress(at, 450.0, true) < 1.0 and Time.get_ticks_msec() - tg < 10000:
+	while w.ring_progress(at, 100.0, true) < 1.0 and Time.get_ticks_msec() - tg < 10000:
 		await get_tree().process_frame
-	await WARMUP.run(get_tree(), self)   # what the rider's ring added since the title's warm-up
+	# The still covers shader warm-up, but the viewport must draw its sample meshes.
+	get_viewport().disable_3d = false
+	await WARMUP.run(get_tree(), self)
 	w.pump_budget_ms = w.STREAM_BUDGET_MS
+	if is_instance_valid(rider): rider.set_physics_process(true)
+	w.visible = true
+	get_viewport().disable_3d = false
+	begin_pending = false
 	l.queue_free()
+	if save.get("new_slot", false) and not free_play() and not (cutscenes and cutscenes.active()):
+		msg = "Welcome to Greenville! Meet Main St Mike for a pizza shift and a loaner delivery bike."
+	save.erase("new_slot")
+	save_time()
+	print("GAMEPLAY ready")
 
 func to_title():
+	if lifestyle:
+		lifestyle.actions.stop()
+		lifestyle.end_story_concert()
+		if lifestyle.inside: lifestyle.leave()
 	save_time()
 	var p := me()
 	if p:
@@ -230,11 +281,19 @@ func save_time():
 	if env == null:
 		return
 	save.time = env.state()
+	var rider := me()
+	if rider:
+		var pos: Vector3 = lifestyle.outside.origin if lifestyle and lifestyle.inside else rider.global_position
+		if lifestyle and not lifestyle.concert_return.is_empty(): pos = lifestyle.concert_return.transform.origin
+		save.position = [pos.x, pos.y, pos.z]
 	if econ.has(multiplayer.get_unique_id()):
 		econ[multiplayer.get_unique_id()].time = save.time
 	FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(save))
 
 func set_season(s: String):
+	if env == null:
+		save.get_or_add("time", {})["season"] = s
+		return
 	env.set_season(s)
 	save_time()
 
@@ -255,19 +314,42 @@ static func loading_tip() -> String:
 	var t: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/tips.json")).tips
 	return t.pick_random().text
 
-func _start():
+var cutscenes: Node  # b34: content/cutscenes.gd (opening, story scenes before and after missions)
+func _ensure_cutscenes() -> Node:
+	if cutscenes == null:
+		cutscenes = load("res://content/cutscenes.gd").new()
+		cutscenes.main = self
+		add_child(cutscenes)
+	return cutscenes
+
+func _start(responsive := false):
 	if has_node("World"):
 		return  # already built (title screen, then Continue / a check's _offline)
+	if not dedicated: _ensure_cutscenes()
 	var t := Time.get_ticks_msec()
 	var world: Node3D = load("res://world/world_builder.gd").new()
 	world.name = "World"
 	world.world_json = wj  # one parse of world.json (the builder only reads it)
 	world.server = dedicated
+	world.async_boot = responsive
+	world.visible = not responsive  # the still covers setup; avoid rendering an unfinished city
 	if world.has_method("set_detail_bubble"):
 		world.set_detail_bubble(Vector2(lm.liberty_bridge.x, lm.liberty_bridge.z), detail_radius_m)
 	add_child(world)
+	if responsive:
+		await world.build()
+	world.visible = true
 	_ground_points(world.terrain)
+	community = load("res://content/community.gd").new()
+	community.name = "Community"
+	community.main = self
+	add_child(community)
+	lifestyle = load("res://content/lifestyle.gd").new()
+	lifestyle.main = self
+	lifestyle.name = "Lifestyle"
+	add_child(lifestyle)
 	if dedicated:
+		world_ready = true
 		print("SERVER world built in %d ms, storefront colliders=%d" % [Time.get_ticks_msec() - t, world.stats.get("storefronts", 0)])
 		return
 	env = ENV.new()
@@ -289,10 +371,13 @@ func _start():
 	var crowd := get_node_or_null("/root/Crowd")  # its trolley's stops get their signs (docs/CHECKPOINT-roads.md hand-off)
 	if crowd and crowd.has_method("_main") and crowd._main() == self and crowd.trolley:
 		world.place_trolley_stops(crowd.trolley)
-	if multiplayer.is_server() or multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+	if multiplayer.is_server() or multiplayer.multiplayer_peer is OfflineMultiplayerPeer or begin_pending:  # b36 begin_pending: a title co-op client builds after joining and needs content as before
 		content = CONTENT.new()
 		content.main = self
 		add_child(content)
+	world_missions = load("res://content/world_missions.gd").new()
+	world_missions.main = self
+	add_child(world_missions)
 	if not dedicated:  # ambient life (world/wildlife.gd), client-side
 		wildlife = load("res://world/wildlife.gd").new()
 		wildlife.main = self
@@ -300,6 +385,11 @@ func _start():
 		zoo = load("res://world/zoo.gd").new()
 		zoo.main = self
 		add_child(zoo)
+	add_child(load("res://explore/secrets.gd").new())  # b35 EXPLORE: ears, caches, overlooks, gossip (before the HUD: its prompt joins hud_prompt)
+	if not dedicated: _add_optional("res://home/home.gd")  # b36 HOME: the cottage to decorate (node "Home", group "home")
+	if not dedicated: _add_optional("res://district/district.gd")  # b36 DISTRICT: the Falls Park Conference District (node "District", group "district")
+	if not dedicated: _add_optional("res://world/td_stage.gd")  # b36 STAGE: the TD Stage (node "TdStage", groups "td_stage", "map_blockers")
+	if not dedicated: _add_optional("res://world/unity_sign.gd")  # b36 UNITY SIGN: the UNITY letters in Unity Park (node "UnitySign", group "unity_sign")
 	for p in checkpoints:
 		var ring := MeshInstance3D.new()
 		ring.mesh = CylinderMesh.new()
@@ -313,6 +403,26 @@ func _start():
 		ring.position = p + Vector3.UP * 0.2
 		add_child(ring)
 	_hud()
+	world_ready = true
+
+# b36: an optional system's script that fails to compile (an agent mid-edit, a bad patch) must not abort _start before the
+# HUD: it is skipped with a warning.
+func _add_optional(path: String) -> Node:
+	var sc = load(path) if ResourceLoader.exists(path) else null
+	if not (sc is Script) or not sc.can_instantiate():
+		push_warning("skipped %s: it does not compile" % path)
+		return null
+	var n: Node = sc.new()
+	add_child(n)
+	return n
+
+func _launch_smoke_test():
+	await begin(true)
+	await get_tree().physics_frame
+	var world: Node = get_node("World")
+	var okay: bool = world_ready and not begin_pending and me() != null and world.visible and not get_viewport().disable_3d
+	print("NATIVE_LAUNCH_SMOKE ", JSON.stringify({"okay": okay, "msec": Time.get_ticks_msec(), "cache": world.bc_stats, "position": [me().global_position.x, me().global_position.y, me().global_position.z] if me() else []}))
+	get_tree().quit(0 if okay else 1)
 
 # Everything placed from landmarks.json / world.json x,z gets its y from the terrain.
 func _ground_points(t: Node3D):
@@ -329,6 +439,8 @@ func _ground_points(t: Node3D):
 # there (world_builder.ground_y: trail, street, walk); under: a trail walker, who goes
 # through the Springer St tunnel instead of over the road embankment above it.
 func ground(xz: Vector2, under := false, lift := true) -> Vector3:  # lift false: the terrain / deck under the ribbon (crowd, cars add their own)
+	if lifestyle and lifestyle.inside:
+		return Vector3(xz.x, lifestyle.ROOM_Y, xz.y)
 	var w := get_node_or_null("World")
 	return Vector3(xz.x, w.ground_y(xz, under, lift) if w else 0.0, xz.y)  # world-content round: the top of the drawn surface
 
@@ -434,6 +546,22 @@ func _spawn_player(id) -> Node:
 	if str(id) == str(multiplayer.get_unique_id()):
 		p.free_play = free_play()
 	p.position = ground(Vector2(lm.unity_park.x + 8 + (int(id) % 7) * 2, lm.unity_park.z)) + Vector3.UP
+	if str(id) == str(multiplayer.get_unique_id()):
+		var saved_position = save.get("position")
+		if saved_position is Array and saved_position.size() == 3:
+			var at := Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
+			if at.is_finite() and FOCUS.contains(Vector2(at.x, at.z)):
+				var support: Vector3 = ground(Vector2(at.x, at.z))
+				p.position = at if at.y >= support.y - 0.2 and at.y < support.y + 60 else support + Vector3.UP
+		elif save.get("new_slot", false) and not free_play() and content:
+			var at: Vector3 = content.story_meeting("main_st_mike")
+			if at.is_finite():
+				for direction in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)]:
+					var spot := _travel_open_xz(Vector2(at.x, at.z) + direction * 10.0)
+					if spot.is_finite() and spot.distance_to(Vector2(at.x, at.z)) >= 7.0:
+						p.position = ground(spot) + Vector3.UP
+						p.rotation.y = atan2(p.position.x - at.x, p.position.z - at.z)
+						break
 	p.crashed.connect(_on_crash)
 	p.plane_requested.connect(_spawn_free_plane.bind(p))
 	return p
@@ -542,6 +670,7 @@ func _on_left(id):
 		get_tree().quit(0)
 
 func me() -> Node:
+	if not is_inside_tree() or multiplayer == null: return null
 	return players.get_node_or_null(str(multiplayer.get_unique_id()))
 
 # --- economy (server authoritative) --------------------------------------------
@@ -556,7 +685,8 @@ func hello(client_save: Dictionary):
 		econ[id][k] = client_save.get(k, [])
 	if dedicated or check:
 		print("SERVER hello from %d peers=%d" % [id, multiplayer.get_peers().size() + 1])
-	set_save.rpc_id(id, econ[id], "Welcome! Ride the trail at Unity Park for Rabbit Bucks.")
+	var welcome := "Follow the gold beacon for your next story objective." if not bool(client_save.get("free_play", false)) else "Ride the trail at Unity Park for Rabbit Bucks."
+	set_save.rpc_id(id, econ[id], welcome)
 	if id != 1:
 		ride_passenger.rpc_id(id, ride_host)  # a late joiner sees a ride already under way
 
@@ -602,7 +732,7 @@ func set_save(s: Dictionary, text: String):
 # Free play / creative mode (world-content round, Bennett: "an exploration / creative mode vs the minigame mode"): Settings
 # toggle, mirrored in user://settings.json ("free_play") and the save ("free_play"): every vehicle (bike, ebike, skates,
 # trishaw, jetpack; the plane at KGMU without the licence) and every wardrobe look, sprint without tiring.
-const FREE_MODES := ["walk", "bike", "ebike", "skates", "trishaw", "jetpack"]
+const FREE_MODES := ["cargo_bike", "scooter", "walk", "bike", "ebike", "skates", "trishaw", "jetpack"]
 func free_play() -> bool:
 	if save.has("free_play"):
 		return bool(save.free_play)
@@ -610,23 +740,78 @@ func free_play() -> bool:
 	return st is Dictionary and bool(st.get("free_play", false))
 
 func set_free_play(on: bool):
+	# A slot's mode is chosen at creation and never changed during play.
+	if me() or FileAccess.file_exists(SAVE): return
 	save.free_play = on
-	if econ.has(multiplayer.get_unique_id()):
-		econ[multiplayer.get_unique_id()].free_play = on
-	var st = JSON.parse_string(FileAccess.get_file_as_string(PLAYER.SETTINGS)) if FileAccess.file_exists(PLAYER.SETTINGS) else {}
-	if not st is Dictionary:
-		st = {}
-	st.free_play = on
-	FileAccess.open(PLAYER.SETTINGS, FileAccess.WRITE).store_string(JSON.stringify(st))
-	FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(save))
-	if me():
-		_apply_play(me())
-	msg = "Free play: every vehicle and look unlocked." if on else "Free play off: vehicles as earned."
+
+func slots() -> Array:
+	# Preserve the original save byte for byte, and copy it into the first slot once.
+	if not FileAccess.file_exists(SLOT_INDEX) and FileAccess.file_exists("user://save.json") and not FileAccess.file_exists("user://slot_1.json"):
+		DirAccess.copy_absolute("user://save.json", "user://slot_1.json")
+	var result := []
+	for i in range(1, 7):
+		var path := "user://slot_%d.json" % i
+		var value = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		result.append({"id": i, "exists": FileAccess.file_exists(path), "data": value if value is Dictionary else {}})
+	return result
+
+func delete_slot(id: int) -> bool:
+	# Slot management belongs to the title screen; never delete a running world.
+	if id < 1 or id > 6 or me() != null or menus == null or menus.title_ui == null: return false
+	var path := "user://slot_%d.json" % id
+	if not FileAccess.file_exists(path): return false
+	# Write the migration tombstone before removing data; fail safely if unwritable.
+	var index := FileAccess.open(SLOT_INDEX, FileAccess.WRITE)
+	if index == null: return false
+	index.store_string(JSON.stringify({"active": clampi(int(SAVE.trim_prefix("user://slot_").trim_suffix(".json")), 1, 6), "legacy_migrated": true}))
+	index.flush()
+	if index.get_error() != OK: return false
+	if DirAccess.remove_absolute(path) != OK: return false
+	if SAVE == path:
+		SAVE = "user://slot_1.json"
+		save = {"bucks": 0, "owned": [], "found": []}
+		for other in range(1, 7):
+			var remaining := "user://slot_%d.json" % other
+			if FileAccess.file_exists(remaining):
+				var loaded = JSON.parse_string(FileAccess.get_file_as_string(remaining))
+				if loaded is Dictionary:
+					SAVE = remaining; save = loaded; break
+	# Keep the index even after the last deletion, so the legacy save is not
+	# automatically imported again and appears to undo the player's deletion.
+	index.seek(0)
+	index.store_string(JSON.stringify({"active": clampi(int(SAVE.trim_prefix("user://slot_").trim_suffix(".json")), 1, 6), "legacy_migrated": true}))
+	index.close()
+	return true
+
+func create_slot(id: int, mode: String) -> bool:
+	if id < 1 or id > 6 or mode not in ["story", "free"]: return false
+	var path := "user://slot_%d.json" % id
+	if FileAccess.file_exists(path): return false
+	var fresh := {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": "casual", "free_play": mode == "free", "schema": 2, "new_slot": true}
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null: return false
+	file.store_string(JSON.stringify(fresh))
+	return true
+
+func select_slot(id: int, mode := ""):
+	if id < 1 or id > 6: return
+	var path := "user://slot_%d.json" % id
+	if mode != "" and not create_slot(id, mode): return
+	if not FileAccess.file_exists(path): return
+	if not JSON.parse_string(FileAccess.get_file_as_string(path)) is Dictionary:
+		msg = "This slot could not be read. Its file has been preserved."
+		return
+	FileAccess.open(SLOT_INDEX, FileAccess.WRITE).store_string(JSON.stringify({"active": id}))
+	get_tree().set_meta("start_slot", true)
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 func _apply_play(p: Node):
 	var fp := free_play()
 	p.free_play = fp
 	p.allowed = FREE_MODES.duplicate() if fp else ["walk"] + save.get("owned", [])
+	if save.get("bcycle_rented", false) and "ebike" not in p.allowed: p.allowed.append("ebike")
+	if save.get("quests", {}).has("q_mike_pizza") and "bike" not in p.allowed: p.allowed.append("bike")
 
 # Cafe points: the v2 glb's `counter` / `entrance` empties when placed, else v1's local offsets.
 func counter() -> Vector3:
@@ -1003,6 +1188,18 @@ func busy(id: int) -> bool:
 	return trial.get(id, {"next": 0}).next > 0 or (fly.has(id) and not fly[id].get("done")) or dlv.has(id) or ride.has(id) \
 		or (has_node("/root/Interact") and get_node("/root/Interact").glide.active)  # no fast travel mid-glide
 
+func _travel_allowed(id: int) -> bool:
+	return not busy(id) or bool(econ.get(id, {}).get("free_play", free_play()))
+
+func _cancel_travel_game(id: int):
+	trial.erase(id)
+	fly.erase(id)
+	dlv.erase(id)
+	pending_dlv.erase(id)
+	if ride.has(id):
+		ride.erase(id)
+		_ride_sync()
+
 func near_travel_point(pos: Vector3) -> bool:
 	var world := get_node_or_null("World")
 	if world:
@@ -1020,7 +1217,7 @@ func fast_travel(hub: int):
 	var p := players.get_node_or_null(str(id))
 	if p == null or hub < 0 or hub >= hubs().size():
 		return
-	if busy(id):
+	if not _travel_allowed(id):
 		note.rpc_id(id, "No fast travel during a mini-game.")
 	elif not near_travel_point(p.global_position):
 		note.rpc_id(id, "Fast travel from a trail sign or landmark.")
@@ -1028,23 +1225,127 @@ func fast_travel(hub: int):
 		var hp: Vector3 = hubs()[hub][1]
 		var sp: Vector2 = _travel_open_xz(Vector2(hp.x, hp.z))
 		if sp.is_finite():
+			_cancel_travel_game(id)
 			teleport.rpc_id(id, Vector3(sp.x, hp.y, sp.y))
 			note.rpc_id(id, "Welcome to %s" % hubs()[hub][0])
 		else:
 			note.rpc_id(id, "No open landing near this destination.")
 
+# This dedicated store shortcut is available away from trail signs as well.
+@rpc("any_peer", "call_local", "reliable")
+func visit_reedy_rides():
+	var id := multiplayer.get_remote_sender_id()
+	if id == 0: id = multiplayer.get_unique_id()
+	if players.get_node_or_null(str(id)) == null: return
+	if not _travel_allowed(id):
+		note.rpc_id(id, "Finish or leave the mini-game before visiting Reedy Rides.")
+		return
+	_cancel_travel_game(id)
+	_arrive_reedy_rides.rpc_id(id)
+
+@rpc("authority", "call_local", "reliable")
+func _arrive_reedy_rides():
+	if travel_pending or me() == null or lifestyle == null: return
+	var destination: Dictionary = lifestyle.store_entry()
+	if destination.is_empty(): return
+	var ix := get_node_or_null("/root/Interact")
+	if ix and ix.explore:
+		ix.explore.photo.exit(true)
+		ix.explore.sit.stand_up()
+	lifestyle.actions.stop()
+	lifestyle.end_story_concert()
+	if lifestyle.reading: lifestyle.close_book()
+	lifestyle.close_panel()
+	await teleport(Vector3(float(destination.x), 0, float(destination.z)))
+	var p := me()
+	if not is_instance_valid(p): return
+	p.stop_trick()
+	p.mode = "walk"
+	p.hold_clip = ""
+	p.parked = false
+	lifestyle.shop()
+	msg = "Welcome to Reedy Rides."
+
+# Earned neighborhood activities share the streaming-safe travel path.
+@rpc("any_peer", "call_local", "reliable")
+func visit_world_activity(quest_id: String, activity_index: int):
+	if not multiplayer.is_server() or world_missions == null: return
+	var id := multiplayer.get_remote_sender_id()
+	if id == 0: id = multiplayer.get_unique_id()
+	if players.get_node_or_null(str(id)) == null or not econ.has(id): return
+	if not world_missions.district_allowed(quest_id, econ[id]):
+		note.rpc_id(id, "Complete this neighborhood project to unlock its activity area.")
+		return
+	if not world_missions.district_destination(quest_id, activity_index).is_finite(): return
+	if not _travel_allowed(id):
+		note.rpc_id(id, "Finish or leave the mini-game before traveling.")
+		return
+	_cancel_travel_game(id)
+	_arrive_world_activity.rpc_id(id, quest_id, activity_index)
+
+@rpc("authority", "call_local", "reliable")
+func _arrive_world_activity(quest_id: String, activity_index: int):
+	if travel_pending or me() == null or lifestyle == null or world_missions == null: return
+	var destination: Vector3 = world_missions.district_destination(quest_id, activity_index)
+	if not destination.is_finite(): return
+	var ix := get_node_or_null("/root/Interact")
+	if ix and ix.explore:
+		ix.explore.photo.exit(true)
+		ix.explore.sit.stand_up()
+	lifestyle.actions.stop()
+	lifestyle.end_story_concert()
+	lifestyle.close_panel()
+	await teleport(destination)
+	var p := me()
+	if not is_instance_valid(p): return
+	p.stop_trick(); p.mode = "walk"; p.hold_clip = ""; p.parked = false
+	world_missions.open_district_activity(quest_id, activity_index)
+
 @rpc("authority", "call_local", "reliable")
 func teleport(pos: Vector3, exact := false):
 	var p := me()
-	if p:
-		if not FOCUS.contains(Vector2(pos.x, pos.z)):
-			msg = "Greenville ends here. Choose a place inside the map boundary."
-			return
-		p.global_position = pos if exact else ground(Vector2(pos.x, pos.z)) + Vector3.UP  # onto the terrain unless exact
-		p.speed = 0.0
-		p.velocity = Vector3.ZERO
+	if p == null or travel_pending: return
+	if not FOCUS.contains(Vector2(pos.x, pos.z)):
+		msg = "Greenville ends here. Choose a place inside the map boundary."
+		return
+	travel_pending = true
+	var ix := get_node_or_null("/root/Interact")
+	if ix:
+		if ix.glide.active: ix.glide.land()
+		if ix.get("explore") and ix.explore.get("minigames"):
+			ix.explore.minigames.cancel()
+	if lifestyle and lifestyle.inside: lifestyle.leave()
+	target = null
+	for ball_state in balls:
+		for key in ["m", "ring"]:
+			if is_instance_valid(ball_state[key]): ball_state[key].queue_free()
+	balls.clear()
+	var was_parked: bool = p.parked
+	p.parked = true
+	await menus.travel_cover(true)
+	var w := get_node("World")
+	var q := Vector2(pos.x, pos.z)
+	w.terrain.stream(q)
+	var previous: Vector3 = p.global_position
+	p.global_position = pos if exact else ground(q) + Vector3.UP
+	if p.cam: p.cam.global_position += p.global_position - previous
+	p._cam_fresh = true
+	p.speed = 0.0
+	p.velocity = Vector3.ZERO
+	w.stream_focus = q
+	w.stream([q])
+	# The world keeps its normal frame budget while the overlay covers tile loading.
+	# Only hold the cover for the immediate landing area. The normal stream pump
+	# continues filling the outer scenery ring after control returns.
+	while w.ring_progress(q, 64.0, true) < 1.0:
+		await get_tree().process_frame
+	w.update_colliders([p.global_position])
+	await get_tree().physics_frame
+	await menus.travel_cover(false)
+	p.parked = was_parked
+	travel_pending = false
 
-# Map (M) fast travel: anywhere, any time, except during a mini-game.
+# Free-play travel ends the current mini-game before moving.
 @rpc("any_peer", "call_local", "reliable")
 func map_travel(xz: Vector2):
 	var id := multiplayer.get_remote_sender_id()
@@ -1052,14 +1353,16 @@ func map_travel(xz: Vector2):
 		return
 	if not FOCUS.contains(xz):
 		note.rpc_id(id, "Greenville ends here. Choose a place inside the map boundary.")
-	elif busy(id):
+	elif not _travel_allowed(id):
 		note.rpc_id(id, "No fast travel during a mini-game.")
 	elif get_node("World").elevators.any(func(e): return Vector2(e[1].x, e[1].z).distance_to(xz) < 0.5):  # the Honor Tower top pin
+		_cancel_travel_game(id)
 		teleport.rpc_id(id, get_node("World").elevators.filter(func(e): return Vector2(e[1].x, e[1].z).distance_to(xz) < 0.5)[0][1] + Vector3.UP * 0.2, true)
 		note.rpc_id(id, "Honor Tower, observation deck")
 	else:  # world-content round: a business or any point inside a building lands outside its street door (never trapped)
 		var at: Vector2 = _travel_open_xz(xz)
 		if at.is_finite():
+			_cancel_travel_game(id)
 			teleport.rpc_id(id, Vector3(at.x, 0, at.y))
 			note.rpc_id(id, "Fast travel: %d, %d" % [xz.x, xz.y])
 		else:
@@ -1147,6 +1450,7 @@ func _physics_process_body(dt):
 		return
 	var now := clock
 	for p in players.get_children():
+		if travel_pending and p == me(): continue
 		var id := p.name.to_int()
 		if econ.has(id):
 			_fly_tick(id, p, now)
@@ -1177,7 +1481,7 @@ func _physics_process_body(dt):
 
 func _keep_in_focus(dt: float):
 	var p := me()
-	if p == null or freecam:
+	if p == null or freecam or (lifestyle and lifestyle.inside):
 		boundary_notice_alpha = move_toward(boundary_notice_alpha, 0.0, dt * 2.0)
 		return
 	_boundary_hold = maxf(0.0, _boundary_hold - dt)
@@ -1246,6 +1550,7 @@ func _hud():
 	hud.add_theme_font_size_override("font_size", 22)
 	ui.add_child(hud)
 	shop = VBoxContainer.new()
+	shop.visible = false
 	shop.position = Vector2(16, 120)
 	for item in PRICES:
 		var b := Button.new()
@@ -1284,6 +1589,7 @@ func _hud():
 		([["Fluor Field (Main St gate)", Vector2(anchor("fluor_field", "main_st_gate", Vector3.ZERO).x, anchor("fluor_field", "main_st_gate", Vector3.ZERO).z)]] if get_node("World").anchors.get("fluor_field", {}).has("main_st_gate") else []),
 		content.places if content else {}, func(n): return content != null and ("park:" + n) in save.get("found", []))
 	map.travel.connect(func(xz): map_travel.rpc_id(1, xz); map.visible = false)
+	map.visibility_changed.connect(_map_shown)  # b36 STAGE: any path that opens the map (pause menu, minimap tap) honours map_blockers
 	ui.add_child(map)
 	ride_npc = Node3D.new()  # waiting trishaw passenger
 	var body := CONTENT.npc_body({"id": "ride_passenger", "body_type": "average", "sex": "female", "age_band": "adult", "outfit_style": "sundress", "outfit": "ride_passenger"})
@@ -1293,7 +1599,7 @@ func _hud():
 	ride_npc.position = passenger
 	add_child(ride_npc)
 	ride_tag = Label3D.new()
-	ride_tag.text = "Passenger (trishaw, F)"
+	ride_tag.text = "Passenger · Trishaw · " + preload("res://ui/input_prompts.gd").action("use")
 	ride_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	ride_tag.position = passenger + Vector3.UP * 2.6
 	CONTENT.style_tag(ride_tag)  # the passenger tag in the theme (content.gd)
@@ -1343,6 +1649,29 @@ func _update_detail_budget(dt: float) -> void:
 		var center := Vector2(p.global_position.x, p.global_position.z) if p else Vector2(lm.liberty_bridge.x, lm.liberty_bridge.z)
 		world.set_detail_bubble(center, detail_radius_m)
 
+# b36 STAGE: LB is also "map". A screen that uses the shoulders itself (the concert's encore, ...) joins group
+# "shoulder_capture" with is_capturing_shoulder_input(); a story stage (concert / parade) never opens the map either.
+func _shoulder_captured() -> bool:
+	if lifestyle and not lifestyle.concert_return.is_empty(): return true
+	for n in get_tree().get_nodes_in_group("shoulder_capture"):
+		if n.has_method("is_capturing_shoulder_input") and n.is_capturing_shoulder_input(): return true
+	return false
+
+# b36 STAGE: group "map_blockers", map_blocked() -> String: "" = allowed, else the toast (Steve's mission: no map at all).
+func map_block_reason() -> String:
+	for n in get_tree().get_nodes_in_group("map_blockers"):
+		if n.has_method("map_blocked"):
+			var why: String = n.map_blocked()
+			if why != "": return why
+	return ""
+
+func _map_shown() -> void:
+	if map == null or not map.visible: return
+	var why := map_block_reason()
+	if why == "": return
+	map.visible = false
+	msg = why
+
 func _process(_dt: float):
 	var _pt := Time.get_ticks_usec()
 	_process_body(_dt)
@@ -1370,26 +1699,44 @@ func _process_body(_dt: float):
 	if _save_t > 30.0 and p:
 		_save_t = 0.0
 		save_time()
+	if cutscenes and cutscenes.active():  # b34: a scene owns the screen and input (hold Esc / B skips it)
+		hud.get_parent().visible = false
+		hud_prompt = ""
+		return
 	if Input.is_action_just_pressed("pause") and _pause_escape_frame != Engine.get_process_frames():
 		menus.toggle_pause()
 	var ix := get_node_or_null("/root/Interact")
 	var photo: bool = ix != null and ix.get("explore") != null and ix.explore.photo != null and ix.explore.photo.active
 	hud.get_parent().visible = p != null and menus.title_ui == null and not photo
-	if Input.is_action_just_pressed("map") and not photo:
+	if Input.is_action_just_pressed("map") and not photo and not (map.visible and map.manages_pad_focus()) and not _shoulder_captured() and int(map.get_meta("closed_frame", -9)) < Engine.get_process_frames() - 1:  # controller map: LB zooms, B closes; b36: not the press that just closed it
 		map.visible = not map.visible
+	if p and not photo and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("read_book") and lifestyle:
+		lifestyle.open_actions()
 	if p and photo:
 		pass  # photo mode owns F (and M) while it is up
-	elif p and Input.is_action_just_pressed("hammock") and content and content.hammock_key(p):
-		pass  # H: hammock on demand (content.gd)
-	elif p and Input.is_action_just_pressed("use") and _plane_use(p):
+	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("hammock") and lifestyle:
+		lifestyle.open_actions()
+	elif p and lifestyle and lifestyle.actions.active != "" and Input.is_action_just_pressed("use"):
+		lifestyle.actions.stop()
+	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and world_missions and world_missions.arena_use(p):
+		pass  # a build round owns Use: place / pick up (content/mission_arena.gd)
+	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and has_node("Home") and $Home.use(p):
+		pass  # b36 HOME: the cottage door, the Village Catalog, Decorate (home/home.gd)
+	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and has_node("District") and $District.use(p):
+		pass  # b36 DISTRICT: the "Future home" sign opens Build the District (district/district.gd)
+	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and lifestyle and lifestyle.use(p):
 		pass
-	elif p and Input.is_action_just_pressed("use") and not get_node("World").near_kiosk(p.global_position).is_empty():
+	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and community and community.use(p):
+		pass
+	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and _plane_use(p):
+		pass
+	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and not get_node("World").near_kiosk(p.global_position).is_empty():
 		map.open_at(get_node("World").near_kiosk(p.global_position)[1])  # trailhead kiosk: the trail map, centred here
-	elif p and Input.is_action_just_pressed("use") and has_node("/root/Crowd") and get_node("/root/Crowd").use(p):
+	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and has_node("/root/Crowd") and get_node("/root/Crowd").use(p):
 		pass  # trolley / Bike Taxi (crowd/)
-	elif p and Input.is_action_just_pressed("use") and content and content.use(p):
+	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and content and content.use(p):
 		pass
-	elif p and Input.is_action_just_pressed("use"):
+	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use"):
 		if near_statue(p.global_position) != "" or _flat(p.global_position, passenger) < 4.0:
 			use_action.rpc_id(1)
 		elif near_travel_point(p.global_position):
@@ -1408,8 +1755,20 @@ func _process_body(_dt: float):
 		extra = "\nF: fast travel"
 	elif p and p.mode != "plane" and planes.any(func(pl): return pl.visible and _flat(pl.global_position, p.global_position) < PLANE_RADIUS):
 		extra = "\nF: fly the plane"
+	if p and content and not photo and content.npc_prompt(p) != "":  # b33: talk prompt, "· mission complete" once done
+		extra = "\n" + content.npc_prompt(p)
+	if p and community and community.prompt(p) != "" and not photo:
+		extra = "\n" + community.prompt(p)
+	if p and lifestyle and lifestyle.prompt(p) != "" and not photo:
+		extra = "\n" + lifestyle.prompt(p)
+	if p and has_node("Home") and $Home.prompt(p) != "" and not photo:
+		extra = "\n" + $Home.prompt(p)  # b36 HOME (inside the cottage it replaces lifestyle's "room actions" line)
+	if p and has_node("District") and $District.prompt(p) != "" and not photo:
+		extra = "\n" + $District.prompt(p)  # b36 DISTRICT
+	if p and world_missions and world_missions.arena_prompt() != "" and not photo:
+		extra = "\n" + world_missions.arena_prompt()
 	if p and p.mode == "plane":
-		extra += "\nPlane: %d km/h  throttle %d%%  alt %d m  gear %s" % [p.speed * 3.6, p.thr * 100, p.global_position.y - ground(Vector2(p.global_position.x, p.global_position.z)).y, "down" if p.gear_down else "up"]
+		extra += "\nPlane: %d mph  throttle %d%%  alt %s  gear %s" % [p.speed * 2.236936, p.thr * 100, preload("res://ui/units.gd").feet(p.global_position.y - ground(Vector2(p.global_position.x, p.global_position.z)).y), "down" if p.gear_down else "up"]
 	bars.stamina.visible = p != null and p.mode in PLAYER.SPRINT_MODES
 	bars.fuel.visible = p != null and p.mode == "jetpack" and not p.free_play
 	if p:
@@ -1419,7 +1778,7 @@ func _process_body(_dt: float):
 	if arrow.visible:
 		var local: Vector3 = p.global_transform.basis.inverse() * (target - p.global_position)
 		arrow.rotation = atan2(local.x, -local.z)
-		extra += "\nDelivery: %d m, %d s left" % [_flat(p.global_position, target), maxf(0, target_end - _now())]
+		extra += "\nDelivery: %s, %d s left" % [preload("res://ui/units.gd").distance(_flat(p.global_position, target)), maxf(0, target_end - _now())]
 	for bl in balls.duplicate():
 		var u := clampf((_now() - bl.t0) / bl.T, 0, 1)
 		bl.m.position = bl.a.lerp(bl.b, u) + Vector3.UP * (1 + 120 * u * (1 - u))  # apex ~31 m
@@ -1444,7 +1803,9 @@ func _process_body(_dt: float):
 	if coin:
 		coin.visible = "springer_tunnel" not in save.get("found", [])
 		coin.rotation.y += _dt * 3
-	shop.visible = p != null and _flat(p.global_position, counter()) < SHOP_RADIUS
+	var near_shop: bool = p != null and _flat(p.global_position, counter()) < SHOP_RADIUS
+	if not near_shop: shop.set_meta("dismissed", false)
+	shop.visible = near_shop and not shop.get_meta("dismissed", false)
 	if shop.visible and Input.is_action_just_pressed("interact") and not shop.get_viewport().gui_get_focus_owner():
 		for b: Button in shop.get_children():  # E / gamepad A focuses the shop; A (ui_accept) then buys
 			if not b.disabled:

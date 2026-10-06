@@ -5,8 +5,10 @@
   "main": "index.js",
   "scripts": {
     "dev": "vite",
-    "build": "python3 tools/convert.py && vite build",
-    "serve": "vite preview --host 127.0.0.1 --port 4183 --outDir ../build/b3-web-three"
+    "build": "node tools/build.mjs",
+    "serve": "vite preview --host 127.0.0.1 --port 4183 --outDir ../build/b6-web-three",
+    "build:code": "vite build",
+    "check:community": "node tools/check_community.mjs"
   },
   "keywords": [],
   "author": "",

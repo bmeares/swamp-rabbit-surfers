@@ -43,7 +43,10 @@ func _initialize():
 	await process_frame
 	p.selector = picker
 	picker.open_selector(p.vehicle_choices())
-	var listed: bool = picker.choices.size() == 7 and picker.selected_id() == "walk" and not picker.choices[6].available
+	# b36: nine rides now (walk, bike, ebike, cargo bike, scooter, skates, trishaw, jetpack, plane); looked up by id
+	var ids: Array = picker.choices.map(func(c): return c.id)
+	var plane_i: int = ids.find("plane")
+	var listed: bool = picker.choices.size() == p.vehicle_choices().size() and picker.choices.size() >= 7 and picker.selected_id() == "walk" and plane_i >= 0 and not picker.choices[plane_i].available
 	picker.hide_selector()
 	Input.action_press("cycle_mode")
 	await physics_frame
@@ -57,7 +60,7 @@ func _initialize():
 	for i in 20:
 		await physics_frame
 	var held: bool = picker.is_open
-	picker.selected = 5  # jetpack
+	picker.selected = picker.choices.map(func(c): return c.id).find("jetpack")
 	Input.action_release("cycle_mode")
 	await physics_frame
 	await physics_frame
@@ -65,7 +68,7 @@ func _initialize():
 	p.parked = true
 	var blocked: bool = not p.select_vehicle("walk")
 	p.parked = false
-	print("vehicle picker: seven entries=%s story plane locked=%s quick tap=%s held=%s release=%s parked blocked=%s" % [picker.choices.size() == 7, not picker.choices[6].available, tapped, held, released, blocked])
+	print("vehicle picker: %d entries=%s story plane locked=%s quick tap=%s held=%s release=%s parked blocked=%s" % [picker.choices.size(), listed, plane_i >= 0 and not picker.choices[plane_i].available, tapped, held, released, blocked])
 	bad += int(not listed or not tapped or not held or not released or not blocked)
 	# Free play holds full fuel under continuous thrust and strafe moves the rider sideways.
 	p.free_play = true

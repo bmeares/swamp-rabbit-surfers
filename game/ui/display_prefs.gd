@@ -64,7 +64,7 @@ func _ready():
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label = Label.new()
 	label.theme_type_variation = "SmallCaps"
-	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_font_size_override("font_size", 15)
 	label.add_theme_color_override("font_color", MENUS.TEXT)
 	label.text = "-- FPS"
 	pill.add_child(label)

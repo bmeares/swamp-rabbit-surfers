@@ -1,0 +1,23 @@
+{
+ "calm_morning": {
+  "secs": 93.33,
+  "bytes": 1016455,
+  "lufs": -21.1,
+  "tp": -7.8,
+  "loop": true
+ },
+ "finale_rise": {
+  "secs": 142.66,
+  "bytes": 1513412,
+  "lufs": -20.1,
+  "tp": -4.2,
+  "loop": false
+ },
+ "holiday_parade": {
+  "secs": 92.9,
+  "bytes": 1231311,
+  "lufs": -20.0,
+  "tp": -9.7,
+  "loop": true
+ }
+}

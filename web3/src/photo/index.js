@@ -41,6 +41,7 @@ export class PhotoMode {
     if (this.active || this.ui.overlay || !this.ui.ctx) return false;
     const ui = this.ui, ctx = ui.ctx, cam = ctx.camera, pl = ctx.player;
     this.active = true; ui.overlay = this; this.free = false;
+    this.playerWasVisible = pl.group.visible; pl.group.visible = this.playerWasVisible && !this.hidePlayer;
     document.body.classList.add('photo'); document.body.classList.toggle('ph-hud', this.hud); ui.touch.releaseAll();
     this.build();
     const px = pl.pos.x, py = pl.pos.y + 1.25, pz = pl.pos.z, ox = cam.position.x - px, oy = cam.position.y - py, oz = cam.position.z - pz, L = Math.hypot(ox, oy, oz) || 6;
@@ -52,6 +53,7 @@ export class PhotoMode {
   }
   exit() {
     if (!this.active) return; this.active = false; const ui = this.ui; if (ui.overlay === this) ui.overlay = null;
+    ui.ctx.player.group.visible = this.playerWasVisible;
     document.body.classList.remove('photo', 'ph-hud'); this.keys.clear(); this.ptrs.clear(); setCamHook(null);
     const c = document.getElementById('c'); if (c) c.style.filter = '';
     const cam = ui.ctx.camera; cam.fov = ui.ctx.fov(); cam.updateProjectionMatrix();
@@ -93,6 +95,7 @@ export class PhotoMode {
     if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
     this.keys.add(e.code);
     switch (e.code) {
+      case 'KeyO': this.hidePlayer = !this.hidePlayer; this.ui.ctx.player.group.visible = this.playerWasVisible && !this.hidePlayer; this.refresh(); break;
       case 'KeyP': this.exit(); break;
       case 'Enter': case 'NumpadEnter': this.snap(); break;
       case 'KeyV': this.step('grade', 1); break;
@@ -124,7 +127,7 @@ export class PhotoMode {
           <div class="ph-step" data-k="frame"><span class="caps">Frame</span><button type="button" data-d="-1" aria-label="Previous frame">&lsaquo;</button><b></b><button type="button" data-d="1" aria-label="Next frame">&rsaquo;</button></div>
           <label class="ph-sl"><span class="caps">Zoom <i class="mm"></i></span><input type="range" class="ph-zoom" min="${MM_MIN}" max="${MM_MAX}" step="1"></label>
           <label class="ph-sl"><span class="caps">Edge blur <i class="bl"></i></span><input type="range" class="ph-blur" min="0" max="100" step="1"></label>
-          <div class="ph-tg"><button class="btn chip" type="button" data-t="grid">Grid</button><button class="btn chip" type="button" data-t="free">Free camera</button><button class="btn chip" type="button" data-t="hud">HUD</button></div>
+          <div class="ph-tg"><button class="btn chip" type="button" data-t="grid">Grid</button><button class="btn chip" type="button" data-t="free">Free camera</button><button class="btn chip" type="button" data-t="hud">HUD</button><button class="btn chip" type="button" data-t="player">Hide player</button></div>
         </div>
         <div class="ph-act"><button class="btn primary chip ph-save" type="button">Save postcard</button><button class="btn chip ph-done" type="button">Done</button></div>
       </aside>
@@ -132,7 +135,7 @@ export class PhotoMode {
     this.ui.root ??= document.getElementById('ui'); (document.getElementById('ui') || document.body).appendChild(root);
     const $ = s => root.querySelector(s); this.el = { top: $('.ph-place'), meta: $('.ph-meta'), saved: $('.ph-saved'), keys: $('.ph-keys'), zoom: $('.ph-zoom'), blur: $('.ph-blur'), mm: $('.mm'), bl: $('.bl'), card: $('.ph-card'), cap: $('.ph-cap'), pm: $('.ph-pm'), tint: $('.ph-tint'), vig: $('.ph-vig'), grain: $('.ph-grain'), dof: $('.ph-dof'), gridEl: $('.ph-grid'), flash: $('.ph-flash') };
     root.querySelectorAll('.ph-step').forEach(s => s.addEventListener('click', e => { const b = e.target.closest('button'); if (b) this.step(s.dataset.k, +b.dataset.d); }));
-    root.querySelector('.ph-tg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const t = b.dataset.t; if (t === 'grid') { this.grid = !this.grid; this.applyLook(); } else if (t === 'hud') { this.hud = !this.hud; document.body.classList.toggle('ph-hud', this.hud); } else this.key({ code: 'KeyF', target: null, repeat: false, preventDefault() {}, stopPropagation() {} }, true); this.refresh(); });
+    root.querySelector('.ph-tg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const t = b.dataset.t; if (t === 'player') { this.key({ code: 'KeyO', target: null, repeat: false, stopPropagation() {} }, true); } else if (t === 'grid') { this.grid = !this.grid; this.applyLook(); } else if (t === 'hud') { this.hud = !this.hud; document.body.classList.toggle('ph-hud', this.hud); } else this.key({ code: 'KeyF', target: null, repeat: false, preventDefault() {}, stopPropagation() {} }, true); this.refresh(); });
     this.el.zoom.addEventListener('input', () => { this.focal = +this.el.zoom.value; this.syncSliders(); });
     this.el.blur.addEventListener('input', () => { this.blur = +this.el.blur.value / 100; this.applyLook(); this.syncSliders(); });
     root.querySelector('.ph-save').onclick = () => this.snap(); root.querySelector('.ph-done').onclick = () => this.exit();
@@ -170,7 +173,7 @@ export class PhotoMode {
     if (!this.root) return; const e = this.el, f = this.frame(), g = this.gradeObj(), root = this.root;
     const place = this.place(); e.top.textContent = place; e.meta.textContent = `${Math.round(this.focal)} mm  ·  ${g.name}  ·  ${f.name}` + (this.free ? '  ·  free camera' : '');
     root.querySelector('[data-k=grade] b').textContent = g.name; root.querySelector('[data-k=frame] b').textContent = f.name;
-    root.querySelectorAll('.ph-tg button').forEach(b => { const t = b.dataset.t; b.classList.toggle('on', t === 'grid' ? this.grid : t === 'free' ? this.free : this.hud); });
+    root.querySelectorAll('.ph-tg button').forEach(b => { const t = b.dataset.t; b.classList.toggle('on', t === 'grid' ? this.grid : t === 'free' ? this.free : t === 'player' ? this.hidePlayer : this.hud); });
     const touch = document.body.classList.contains('touch');
     e.keys.textContent = touch ? (this.free ? 'Drag to look  ·  two fingers: pinch to zoom, slide to move' : 'Drag to orbit  ·  pinch to zoom  ·  two fingers up / down to dolly') : (this.free ? 'WASD fly   ·   Shift fast   ·   Space / C up · down   ·   drag look   ·   wheel zoom   ·   Enter postcard   ·   F orbit   ·   P leave' : 'A D orbit   ·   W S tilt   ·   Shift dolly   ·   Z X zoom   ·   V filter   ·   N frame   ·   H grid   ·   B blur   ·   F free camera   ·   Enter postcard   ·   P leave');
     const cap = e.cap; cap.firstChild.textContent = place; cap.lastChild.textContent = this.captionLine(); e.pm.innerHTML = this.postmarkHtml();

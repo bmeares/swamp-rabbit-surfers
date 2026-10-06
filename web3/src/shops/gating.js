@@ -1,9 +1,9 @@
 // Vehicle unlock enforcement in story mode (game/main.gd _apply_play: `p.allowed = free_play ? FREE_MODES : ["walk"] + save.owned`; content.gd rent(): a BCycle adds "bike" for its
 // 5 minutes). Free play unlocks everything (the Player reads `freePlay`). Owned modes come from `progress.owned` (Cafe shop, quest unlocks, dialogue `unlock:`). The plane is owned
 // by the `plane` unlock (pilot licence) or free play. `?unlock=1` keeps everything open (tests / demos).
-export const MODES = ['walk', 'bike', 'ebike', 'skates', 'trishaw', 'jetpack'];   // = player.js MODES (the plane is separate)
+export const MODES = ['walk', 'bike', 'ebike', 'cargo_bike', 'scooter', 'skates', 'trishaw', 'jetpack'];   // = player.js MODES (the plane is separate)
 
-export const LOCK_HINT = { bike: 'Buy a bike at the Swamp Rabbit Cafe, or rent a BCycle.', ebike: 'Buy the e-bike at the Swamp Rabbit Cafe (you need the bike first).', skates: 'Buy skates at the Swamp Rabbit Cafe.', trishaw: 'Buy the trishaw at the Swamp Rabbit Cafe.', jetpack: 'The jetpack is a reward: finish the licence quest chain.', plane: 'You need a pilot licence.' };
+export const LOCK_HINT = { cargo_bike: 'Buy a pizza cargo bike at the Reedy Rides.', scooter: 'Buy an electric scooter at the Reedy Rides.', bike: 'Buy a bike at the Swamp Rabbit Cafe, or rent a BCycle.', ebike: 'Buy the e-bike at the Swamp Rabbit Cafe (you need the bike first).', skates: 'Buy skates at the Swamp Rabbit Cafe.', trishaw: 'Buy the trishaw at the Swamp Rabbit Cafe.', jetpack: 'The jetpack is a reward: finish the licence quest chain.', plane: 'You need a pilot licence.' };
 export class Gating {
   constructor(S, open = false, armed = false) { this.S = S; this.open = open; this.armed = armed; this.last = ''; this.rental = () => false; }   // armed: after a New Game / Continue from the title (srs:begin) or ?gate=1; `?notitle` dev sessions stay open
   allowedList() {

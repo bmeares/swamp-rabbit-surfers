@@ -27,7 +27,7 @@ def _point(lon, lat):
     return Point(x, -north)
 
 
-def build():
+def build(write=False):  # b36: read-only by default (check_focus.py overwrote the shipped focus.json); osm_to_world.py --write passes True
     bounds = features("boundaries")
     city = next(f for f in bounds if f["properties"].get("kind") == "city_limits" and f["properties"].get("name") == "City of Greenville")
     tr = next(f for f in bounds if f["properties"].get("name") == "Travelers Rest" and f["properties"].get("kind") == "municipality")
@@ -77,13 +77,15 @@ def build():
     geo = {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {
         "name": "Greenville detailed world", "source": "City of Greenville city_limits; Travelers Rest municipality; BWG SRT owner segments; county POI_PARK Paris Mountain; campus OSM feature envelope",
         "coordinate_system": "EPSG:4326", "srt_buffer_m": 500, "campus_envelope_m": 160, "campus_boundary_approx": True}, "geometry": mapping(geographic)}]}
-    with open(os.path.join(GEO, "focus.geojson"), "w") as f:
-        json.dump(geo, f, separators=(",", ":"))
+    if write:
+        with open(os.path.join(GEO, "focus.geojson"), "w") as f:
+            json.dump(geo, f, separators=(",", ":"))
     payload = {"version": 1, "coordinate_system": "world_xz_m", "source": geo["features"][0]["properties"]["source"],
                "polygons": [{"outer": [[round(x, 1), round(z, 1)] for x, z in p.exterior.coords],
                              "holes": [[[round(x, 1), round(z, 1)] for x, z in r.coords] for r in p.interiors]} for p in polygons]}
-    with open(os.path.join(GAME, "focus.json"), "w") as f:
-        json.dump(payload, f, separators=(",", ":"))
+    if write:
+        with open(os.path.join(GAME, "focus.json"), "w") as f:
+            json.dump(payload, f, separators=(",", ":"))
     return union, payload
 
 

@@ -20,14 +20,15 @@ signal waved(agent: Dictionary)
 
 const RING := 250.0
 const NEAR := 64.0           # pooled node inside, instanced low-poly LOD beyond (was 120 m of capsule cards)
+const NPC_RENDER_RADIUS := 100.0 # shared cutoff for mobile, Steam Deck and desktop crowds
 const SPAWN_MIN := 130.0     # recycled agents reappear out of sight
 # Base budget per tier; near a hotspot (Main St, Falls Park, RiverPlace/West End restaurant clusters, Unity Park) the
 # sidewalk / patio / shop / park shares are multiplied up to HOT_MULT and the total is capped by MAX_AGENTS (build 3:
 # was 72 / 30 with no hotspot factor).
-const BUDGET := {"High": 96, "Low": 48}
-const MAX_AGENTS := {"High": 300, "Low": 150}
-static var MOBILE_SCALE := 0.6 if OS.has_feature("mobile") else 1.0  # mobile pass: phones (Mali/Adreno) take 60 % of Low's crowd
-const NODE_CAP := {"High": 56, "Low": 28}   # pooled glb people at once; the rest are LOD instances
+const BUDGET := {"High": 130, "Low": 80, "Basic": 20}
+const MAX_AGENTS := {"High": 300, "Low": 150, "Basic": 28}
+static var MOBILE_SCALE := 0.50 if OS.has_feature("mobile") or preload("res://world/env.gd").steam_deck() else 1.0  # handheld CPU budget for Deck and phones
+const NODE_CAP := {"High": 56, "Low": 28, "Basic": 4}   # pooled glb people at once; the rest are LOD instances
 const HOT_MULT := 3.6
 const HOT_ANCHORS := {"main_street": 380.0, "falls_park": 420.0, "peace_center": 300.0, "joel_poinsett_statue": 260.0, "unity_park": 480.0, "unity_park_playground": 260.0}
 const SHARE := {"trail": 0.36, "sidewalk": 0.30, "bike": 0.08, "patio": 0.09, "park": 0.08, "shop": 0.04, "yard": 0.05}
@@ -119,7 +120,7 @@ func _main() -> Node:
 
 func _load():
 	var w: Dictionary = main.wj
-	quality = "Low" if ENV.load_quality() == "Low" or OS.has_feature("mobile") or RenderingServer.get_current_rendering_method() == "gl_compatibility" else "High"  # as world_builder's density
+	quality = "Basic" if ENV.load_quality() == "Basic" else "Low" if ENV.load_quality() == "Low" or OS.has_feature("mobile") or RenderingServer.get_current_rendering_method() == "gl_compatibility" else "High"  # as world_builder's density
 	places = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
 	profiles = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/profiles.json"))
 	for n in JSON.parse_string(FileAccess.get_file_as_string("res://data/content/npcs.json")).npcs:
@@ -394,6 +395,8 @@ func _classify(pos: Vector2):
 	for a in agents:
 		var d: float = a.xz.distance_to(pos)
 		a.dp = d
+		if a.node != null:
+			a.node.visible = d <= NPC_RENDER_RADIUS
 		if a.kind != "" and a.shop == null:
 			var k: int = _line_key(a)
 			if not by_line.has(k): by_line[k] = []
@@ -402,7 +405,9 @@ func _classify(pos: Vector2):
 			near_list.append(a)
 		else:
 			far_list.append(a)
-			if a.slots.is_empty() and not a.hidden:
+			if d > NPC_RENDER_RADIUS:
+				_far_drop(a)
+			elif a.slots.is_empty() and not a.hidden:
 				_far_put(a)
 				var y: float = a.get("gy", 0.0) + a.get("lift", 0.0)
 				_far_write(a, y)
@@ -430,26 +435,34 @@ func _physics_process(dt: float):
 	_classify_t -= dt
 	if _classify_t <= 0.0:
 		_classify_t = 0.25
+		var tc := Time.get_ticks_usec()
 		_classify(pos)
+		PerfTelemetry.add(&"crowd_classify", Time.get_ticks_usec() - tc)  # b33: inside crowd_agents
 	_tick += 1
 	var fine_radius: float = minf(NEAR, maxf(0.0, float(main.detail_radius_m)))
 	var ctx := [fine_radius, inst_per_frame, pos]  # [fine radius, glb instantiations left this frame, player xz]
 	for a in near_list:
-		if not a.dead:
+		if not a.dead and a.dp <= NPC_RENDER_RADIUS:
 			_step(a, dt, dt, ctx, false)
 	var stride := far_slice_stride(Engine.physics_ticks_per_second)
 	var i := _tick % stride
 	while i < far_list.size():
 		var a: Dictionary = far_list[i]
 		i += stride
-		if not a.dead:
+		if not a.dead and a.dp <= NPC_RENDER_RADIUS:
 			_step(a, dt * stride, dt, ctx, true)
+	if not _zones.is_empty():
+		_zone_sweep()
 	var t2 := Time.get_ticks_usec()
 	_bubble_tick(dt)
 	traffic.tick(dt, pos)
 	var t3 := Time.get_ticks_usec()
-	trolley.tick(dt, pos)
-	pedicab.tick(dt, pos)
+	if not traffic.cut_hold:  # b36: a cutscene holds the trolley and the pedicabs still too (traffic.gd cutscene_playing)
+		# b36 exclusion zones: the trolley / a pedicab about to enter one holds at its edge
+		if _zones.is_empty() or not (trolley.t is Dictionary and trolley.t.has("xz") and in_exclusion(trolley.t.xz, 14.0)):
+			trolley.tick(dt, pos)
+		if _zones.is_empty() or not pedicab.cabs.any(func(c): return in_exclusion(c.xz, 6.0) and c.get("state", "") != "ride"):
+			pedicab.tick(dt, pos)
 	var t4 := Time.get_ticks_usec()
 	var sc: Dictionary = stats.get_or_add("sect_us", {})  # per-section time (checks: check_world's frame proxy)
 	sc.census = sc.get("census", 0) + t1 - t0
@@ -469,6 +482,7 @@ func _physics_process(dt: float):
 
 # One agent step. sdt: simulated time since its last step (dt for near agents, several dt for far ones).
 func _step(a: Dictionary, sdt: float, dt: float, ctx: Array, far_a: bool):
+	if a.get("activity_held", false): return
 	if a.hidden:  # inside a shop
 		a.inside -= sdt
 		if a.inside <= 0.0:
@@ -492,6 +506,8 @@ func _step(a: Dictionary, sdt: float, dt: float, ctx: Array, far_a: bool):
 			_try_shop(a)
 	var d: float = a.xz.distance_to(pos)
 	a.dp = d
+	if a.node != null:
+		a.node.visible = d <= NPC_RENDER_RADIUS
 	var fine_radius: float = ctx[0]
 	if d < fine_radius and a.node == null and (ctx[1] > 0 or not pool.get(a.type, []).is_empty()) and (_nodes < roundi(NODE_CAP[quality] * MOBILE_SCALE) or d < 18.0):
 		if pool.get(a.type, []).is_empty():
@@ -717,6 +733,37 @@ func _pick_trail() -> String:  # the type furthest below its MIX share (exact mi
 			gap = g
 			best = t
 	return best
+
+# --- b36: exclusion zones (DISTRICT: "no NPCs walking through Knox's meeting") ------------------------------------------
+# set_exclusion_zone(id, center, radius, active): while active, no ambient agent is spawned inside, anyone inside or about
+# to step in leaves (despawned, from the far tier too), and traffic, the trolley and the pedicabs keep out (traffic.gd
+# treats the zone as a closed street and hides any car still in it). exclusion_zones(): id -> {center, radius}.
+var _zones := {}
+func set_exclusion_zone(id: String, center: Vector2, radius: float, active: bool) -> void:
+	if active: _zones[id] = {"center": center, "radius": radius}
+	else: _zones.erase(id)
+	if traffic: traffic._census_t = 0.0  # the closed-street sweep runs now
+	if _zones.is_empty() and traffic:
+		for car in traffic.cars:
+			if car.node != null and not car.dead and not traffic.cut_hold: car.node.visible = true
+	if not _zones.is_empty(): _zone_sweep()
+
+func exclusion_zones() -> Dictionary:
+	return _zones.duplicate(true)
+
+func in_exclusion(xz: Vector2, pad := 0.0) -> bool:
+	for z in _zones.values():
+		if xz.distance_squared_to(z.center) < (float(z.radius) + pad) * (float(z.radius) + pad): return true
+	return false
+
+func _zone_sweep() -> void:
+	var gone := []
+	for a in agents:
+		if a.dead or a.parent != null: continue
+		var ahead: Vector2 = a.xz + Vector2.from_angle(-float(a.yaw) - PI * 0.5) * 3.0 if a.get("v", 0.0) > 0.05 else a.xz
+		if in_exclusion(a.xz, 2.0) or in_exclusion(ahead, 0.0) or in_exclusion(a.get("goal", a.xz), 0.0):
+			gone.append(a)
+	for a in gone: despawn(a)
 
 func despawn(a: Dictionary):
 	if a.dead:
@@ -1176,8 +1223,35 @@ func rider_outfit(npc_id: String, fallback := "casual") -> String:
 
 func npc_dict(style: String, age := "adult") -> Dictionary:
 	_uid += 1
-	return {"id": "crowd_%d" % _uid, "body_type": BODIES[rng.randi() % 4], "sex": "male" if rng.randf() < 0.5 else "female",
-		"age_band": age, "outfit_style": style, "outfit": "crowd_%d" % _uid}
+	return pick_look({"id": "crowd_%d" % _uid, "body_type": BODIES[rng.randi() % 4], "sex": "male" if rng.randf() < 0.5 else "female",
+		"age_band": age, "outfit_style": style, "outfit": "crowd_%d" % _uid})
+
+# b35 (Bennett: "women NPCs must never have beards"): content._dress picks face/hair at random from the glb when the
+# dict has none, so a male-rig NPC could come out in a sundress with a bob and a beard. Generated people get an explicit
+# look: the beard face only on male adults with short hair in trousers; the sundress and long/bob/bun/ponytail styles
+# never with a beard. Deterministic from the id (LOD0/LOD1 agree). Also used by zoo.gd / airport.gd.
+const HAIR_F := ["bob", "long", "ponytail", "bun", "curls", "afro", "crop", "cap"]
+const HAIR_M := ["crop", "crop", "curls", "afro", "bald", "cap", "long"]
+const SHORT_HAIR := ["crop", "curls", "afro", "bald", "cap"]
+static func pick_look(n: Dictionary) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(str(n.get("id", "")) + "|look")
+	var male: bool = n.get("sex", "female") == "male" and n.get("age_band", "adult") not in ["child", "senior"]
+	if n.get("outfit_style", "") == "sundress" and n.get("sex", "female") == "male":
+		n.outfit_style = "casual"
+	if not n.has("hair"):
+		var hs: Array = HAIR_M if n.get("sex", "female") == "male" else HAIR_F
+		n.hair = hs[r.randi() % hs.size()]
+	if not n.has("face"):
+		var fs := ["oval", "round", "angular", "glasses"]
+		if male and n.hair in SHORT_HAIR:
+			fs.append("beard")
+		elif not male and n.get("age_band", "adult") != "senior":
+			fs.append("freckles")
+		n.face = fs[r.randi() % fs.size()]
+	elif n.face == "beard" and not (male and n.get("hair", "crop") in SHORT_HAIR and n.get("outfit_style", "") != "sundress"):
+		n.face = "oval"
+	return n
 
 func _dog_node() -> Node3D:  # dog glb LOD0 (< 40 m) + LOD1 (to NEAR + 10 m)
 	var dg := Node3D.new()

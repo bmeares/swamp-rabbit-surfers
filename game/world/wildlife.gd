@@ -668,26 +668,34 @@ func _retarget_foxes(h2: Vector2):
 			e.state = "off"
 			e.node.visible = false
 		elif want and e.state == "off":
+			# b36: sample along every segment (rural trail vertices are ~60 m apart, so testing every 4th vertex for a
+			# 40-120 m window almost never found one and foxes never came out)
+			var found := false
 			for l in main.wj.trail:
-				var found := false
-				for i in range(0, l.size() - 1, 4):
+				for i in l.size() - 1:
 					var a := Vector2(l[i][0], l[i][1])
 					var b := Vector2(l[i + 1][0], l[i + 1][1])
-					var dd := a.distance_to(h2)
-					if dd < 40.0 or dd > 120.0 or a.distance_to(b) < 0.5:
+					var sl := a.distance_to(b)
+					if sl < 0.5 or Geometry2D.get_closest_point_to_segment(h2, a, b).distance_to(h2) > 120.0:
 						continue
-					var dir := (b - a).normalized()
-					e.pos = a + dir.orthogonal() * (6.0 if randf() < 0.5 else -6.0)
-					e.dir = dir if randf() < 0.5 else -dir
-					if world._free_spot(e.pos):
-						e.state = "walk"
-						e.t = 0.0
-						e.node.global_position = main.ground(e.pos)
-						e.node.visible = true
-						found = true
-						break
-				if found:
-					break
+					var dir := (b - a) / sl
+					var steps := maxi(1, int(sl / 10.0))
+					for k in steps:
+						var q := a + dir * (sl * (float(k) + 0.5) / float(steps))
+						var dd := q.distance_to(h2)
+						if dd < 40.0 or dd > 120.0:
+							continue
+						e.pos = q + dir.orthogonal() * (6.0 if randf() < 0.5 else -6.0)
+						e.dir = dir if randf() < 0.5 else -dir
+						if world._free_spot(e.pos):
+							e.state = "walk"
+							e.t = 0.0
+							e.node.global_position = main.ground(e.pos)
+							e.node.visible = true
+							found = true
+							break
+					if found: break
+				if found: break
 
 func _fox_tick(e: Dictionary, here: Vector3, dt: float):
 	if e.state in ["off", "gone"]:

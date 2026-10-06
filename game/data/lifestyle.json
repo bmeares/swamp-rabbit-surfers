@@ -1,0 +1,1516 @@
+{
+  "version": 1,
+  "homes": [
+    {
+      "id": "mchan_5",
+      "name": "5 McHan St",
+      "x": -321,
+      "z": 905,
+      "price": 1200,
+      "kind": "home"
+    },
+    {
+      "id": "mchan_9",
+      "name": "9 McHan St",
+      "x": -303,
+      "z": 898,
+      "price": 1600,
+      "kind": "home"
+    },
+    {
+      "id": "mchan_4",
+      "name": "4 McHan St",
+      "x": -317.1,
+      "z": 911.7,
+      "price": 1800,
+      "kind": "home"
+    }
+  ],
+  "venues": [
+    {
+      "id": "old_europe",
+      "name": "Old Europe Coffee & Desserts",
+      "x": -344.8,
+      "z": 88.6,
+      "kind": "cafe",
+      "source": "https://www.oldeuropedesserts.com/locations"
+    },
+    {
+      "id": "peace_center",
+      "name": "Peace Center",
+      "x": -52.9,
+      "z": -230.2,
+      "kind": "concert"
+    },
+    {
+      "id": "bon_secours_wellness_arena",
+      "name": "Bon Secours Wellness Arena",
+      "x": 849.6,
+      "z": -722.4,
+      "kind": "concert",
+      "source": "https://www.bonsecoursarena.com/contact-us"
+    },
+    {
+      "id": "falls_cottage",
+      "name": "Falls Cottage Coffee",
+      "x": -113.227,
+      "z": 91.8,
+      "kind": "cafe"
+    },
+    {
+      "id": "rabbit_store",
+      "name": "Reedy Rides",
+      "x": 15.0,
+      "z": -652.0,
+      "kind": "store",
+      "address": "2 South Richardson Street \u00b7 Washington Street entrance",
+      "source": "https://reedyrides.com/"
+    },
+    {
+      "id": "vendor_peach_cart",
+      "name": "Reedy Peach Cart",
+      "x": -63.0,
+      "z": 106.0,
+      "kind": "vendor",
+      "menu": [
+        "peach_slush",
+        "peach_hand_pie"
+      ],
+      "color": "f2a477",
+      "blurb": "A fictional peach cart beside the Falls Park overlook path."
+    },
+    {
+      "id": "vendor_peanut_stand",
+      "name": "Trailside Boiled Peanut Stand",
+      "x": -1600.0,
+      "z": -2425.0,
+      "kind": "vendor",
+      "menu": [
+        "peanuts_cajun",
+        "peanuts_salted"
+      ],
+      "color": "b0532e",
+      "blurb": "A fictional roadside-style peanut stand on the Swamp Rabbit Trail."
+    },
+    {
+      "id": "vendor_tea_wagon",
+      "name": "Main Street Sweet Tea Wagon",
+      "x": 139.0,
+      "z": -478.0,
+      "kind": "vendor",
+      "menu": [
+        "sweet_tea_jar",
+        "half_and_half"
+      ],
+      "color": "d9b46a",
+      "blurb": "A fictional tea wagon on the Main Street sidewalk."
+    },
+    {
+      "id": "vendor_shaved_ice",
+      "name": "Unity Shaved Ice Trike",
+      "x": -1063.0,
+      "z": -716.0,
+      "kind": "vendor",
+      "menu": [
+        "blue_ridge_snowball",
+        "lemon_ice"
+      ],
+      "color": "5fa8c8",
+      "blurb": "A fictional shaved-ice trike near the Unity Park welcome path."
+    },
+    {
+      "id": "vendor_snack_shack",
+      "name": "Ballpark Snack Shack",
+      "x": -590.0,
+      "z": 243.0,
+      "kind": "vendor",
+      "menu": [
+        "kettle_corn",
+        "pimento_dog"
+      ],
+      "color": "2e5c8a",
+      "blurb": "A fictional snack cart on the ballpark approach, not affiliated with any team."
+    },
+    {
+      "id": "vendor_pop_cart",
+      "name": "Cleveland Park Pop Cart",
+      "x": 731.0,
+      "z": 514.0,
+      "kind": "vendor",
+      "menu": [
+        "muscadine_pop",
+        "watermelon_pop"
+      ],
+      "color": "8a4f8f",
+      "blurb": "A fictional ice-pop cart by the Cleveland Park garden path."
+    },
+    {
+      "id": "vendor_coffee_trike",
+      "name": "Hampton Station Coffee Trike",
+      "x": -1318.0,
+      "z": -2202.0,
+      "kind": "vendor",
+      "menu": [
+        "cold_brew_tonic",
+        "double_espresso",
+        "trail_cookie"
+      ],
+      "color": "6b4a33",
+      "blurb": "A fictional coffee trike in the Hampton Station courtyard."
+    }
+  ],
+  "furniture": [
+    {
+      "id": "sofa",
+      "name": "Linen sofa",
+      "price": 90,
+      "size": [
+        2.2,
+        0.65,
+        0.9
+      ],
+      "color": "#a8b59c"
+    },
+    {
+      "id": "table",
+      "name": "Oak table",
+      "price": 45,
+      "size": [
+        1.1,
+        0.7,
+        0.8
+      ],
+      "color": "#9a704e"
+    },
+    {
+      "id": "shelf",
+      "name": "Bookcase",
+      "price": 65,
+      "size": [
+        1.1,
+        1.7,
+        0.35
+      ],
+      "color": "#855c3d"
+    },
+    {
+      "id": "plant",
+      "name": "Potted plant",
+      "price": 20,
+      "size": [
+        0.4,
+        0.75,
+        0.4
+      ],
+      "color": "#48724e"
+    },
+    {
+      "id": "rug",
+      "name": "Woven rug",
+      "price": 35,
+      "size": [
+        2.5,
+        0.03,
+        1.7
+      ],
+      "color": "#b87e62"
+    },
+    {
+      "id": "armchair",
+      "name": "Reading chair",
+      "price": 70,
+      "size": [
+        0.8,
+        0.9,
+        0.8
+      ],
+      "color": "#b89979"
+    },
+    {
+      "id": "bed",
+      "name": "Oak bed",
+      "price": 180,
+      "size": [
+        2,
+        0.6,
+        2.4
+      ],
+      "color": "#bbad99"
+    },
+    {
+      "id": "desk",
+      "name": "Writing desk",
+      "price": 85,
+      "size": [
+        1.4,
+        0.75,
+        0.65
+      ],
+      "color": "#997047"
+    },
+    {
+      "id": "dresser",
+      "name": "Bedroom dresser",
+      "price": 95,
+      "size": [
+        1.2,
+        1,
+        0.5
+      ],
+      "color": "#b58b59"
+    },
+    {
+      "id": "bench",
+      "name": "Entry bench",
+      "price": 40,
+      "size": [
+        1.4,
+        0.45,
+        0.4
+      ],
+      "color": "#95704f"
+    },
+    {
+      "id": "lamp",
+      "name": "Floor lamp",
+      "price": 55,
+      "size": [
+        0.35,
+        1.6,
+        0.35
+      ],
+      "color": "#eacb8b"
+    },
+    {
+      "id": "cabinet",
+      "name": "Kitchen cabinet",
+      "price": 100,
+      "size": [
+        1,
+        0.9,
+        0.55
+      ],
+      "color": "#abb59f"
+    },
+    {
+      "id": "piano",
+      "name": "Upright piano",
+      "price": 250,
+      "size": [
+        1.5,
+        1.2,
+        0.6
+      ],
+      "color": "#45352c"
+    },
+    {
+      "id": "bike_rack",
+      "name": "Indoor bike rack",
+      "price": 45,
+      "size": [
+        1.6,
+        0.7,
+        0.4
+      ],
+      "color": "#536467"
+    },
+    {
+      "id": "coffee_table",
+      "name": "Coffee table",
+      "price": 35,
+      "size": [
+        1,
+        0.4,
+        0.6
+      ],
+      "color": "#9a704e"
+    },
+    {
+      "id": "ottoman",
+      "name": "Ottoman",
+      "price": 30,
+      "size": [
+        0.6,
+        0.4,
+        0.6
+      ],
+      "color": "#ab7a64"
+    },
+    {
+      "id": "planter",
+      "name": "Window planter",
+      "price": 25,
+      "size": [
+        1,
+        0.35,
+        0.3
+      ],
+      "color": "#5b7950"
+    }
+  ],
+  "palettes": [
+    "#e7dcc8",
+    "#c7d3c0",
+    "#d7c4b5",
+    "#bccbd2"
+  ],
+  "coffee": {
+    "item": "Coffee",
+    "price": 4,
+    "buff": {
+      "stat": "speed",
+      "amount": 5,
+      "minutes": 3
+    }
+  },
+  "pastry": {
+    "item": "Pastry",
+    "price": 6,
+    "buff": {
+      "stat": "stamina",
+      "amount": 25,
+      "minutes": 3
+    }
+  },
+  "concert": {
+    "beats": [
+      0.8,
+      1.8,
+      2.8,
+      3.8,
+      4.8,
+      5.8,
+      6.8,
+      7.8
+    ],
+    "window": 0.22,
+    "reward_per_hit": 8,
+    "repeat_cooldown": 90
+  },
+  "store": [
+    {
+      "id": "bike",
+      "name": "Swamp Rabbit City Bike",
+      "price": 500,
+      "kind": "vehicle",
+      "value": "bike"
+    },
+    {
+      "id": "ebike",
+      "name": "Reedy River E-Bike",
+      "price": 2000,
+      "kind": "vehicle",
+      "value": "ebike"
+    },
+    {
+      "id": "skates",
+      "name": "Main Street Parade Skates",
+      "price": 300,
+      "kind": "vehicle",
+      "value": "skates"
+    },
+    {
+      "id": "trishaw",
+      "name": "Unity Park Trishaw",
+      "price": 800,
+      "kind": "vehicle",
+      "value": "trishaw"
+    },
+    {
+      "id": "jetpack",
+      "name": "Blue Ridge Jetpack",
+      "price": 4000,
+      "kind": "vehicle",
+      "value": "jetpack",
+      "requires": "story_complete"
+    },
+    {
+      "id": "outfit_cycling",
+      "name": "Swamp Rabbit Trail Cycling Kit",
+      "price": 120,
+      "kind": "outfit",
+      "value": "cycling"
+    },
+    {
+      "id": "outfit_hoodie",
+      "name": "Fall for Greenville Hoodie",
+      "price": 90,
+      "kind": "outfit",
+      "value": "hoodie"
+    },
+    {
+      "id": "outfit_business",
+      "name": "City ambassador suit",
+      "price": 180,
+      "kind": "outfit",
+      "value": "business"
+    },
+    {
+      "id": "outfit_gardener",
+      "name": "BWG volunteer vest",
+      "price": 75,
+      "kind": "outfit",
+      "value": "volunteer"
+    },
+    {
+      "id": "hat_cap",
+      "name": "Swamp Rabbit Trail Cap",
+      "price": 35,
+      "kind": "hair",
+      "value": "cap"
+    },
+    {
+      "id": "hat_helmet",
+      "name": "Liberty Bridge Gold Helmet",
+      "price": 60,
+      "kind": "helmet_colour",
+      "value": 3
+    },
+    {
+      "id": "outfit_skater",
+      "name": "Main Street Skate Jersey",
+      "price": 140,
+      "kind": "outfit",
+      "value": "skater"
+    },
+    {
+      "id": "outfit_flannel",
+      "name": "Blue Ridge Flannel",
+      "price": 85,
+      "kind": "outfit",
+      "value": "flannel"
+    },
+    {
+      "id": "outfit_rain",
+      "name": "Reedy River Rain Shell",
+      "price": 110,
+      "kind": "outfit",
+      "value": "rainshell"
+    },
+    {
+      "id": "outfit_winter",
+      "name": "Main Street Parade Coat",
+      "price": 160,
+      "kind": "outfit",
+      "value": "wintercoat"
+    },
+    {
+      "id": "helmet_blue",
+      "name": "Reedy River Blue Helmet",
+      "price": 60,
+      "kind": "helmet_colour",
+      "value": 1
+    },
+    {
+      "id": "helmet_red",
+      "name": "Greenville Festival Red Helmet",
+      "price": 60,
+      "kind": "helmet_colour",
+      "value": 2
+    },
+    {
+      "id": "cargo_bike",
+      "name": "Main Street Pizza Cargo Bike",
+      "price": 1100,
+      "kind": "vehicle",
+      "value": "cargo_bike"
+    },
+    {
+      "id": "scooter",
+      "name": "West End Electric Scooter",
+      "price": 1450,
+      "kind": "vehicle",
+      "value": "scooter"
+    },
+    {
+      "id": "perk_reedy_lens",
+      "name": "Reedy Wildlife Lens",
+      "price": 650,
+      "kind": "perk",
+      "value": "perk_reedy_lens",
+      "description": "Zoom up to 120 mm in photo mode for close wildlife portraits. Permanent camera upgrade.",
+      "preview": "lens",
+      "color": "536f50"
+    },
+    {
+      "id": "perk_swamp_tank",
+      "name": "Blue Ridge Flight Reserve",
+      "price": 900,
+      "kind": "perk",
+      "value": "perk_swamp_tank",
+      "description": "25% longer jetpack flight and hover time. Refills normally on the ground.",
+      "preview": "tank",
+      "color": "cd973a"
+    },
+    {
+      "id": "perk_bwg_bearings",
+      "name": "BWG Smooth-Roll Bearings",
+      "price": 450,
+      "kind": "perk",
+      "value": "perk_bwg_bearings",
+      "description": "Use 20% less sprint energy on bikes, skates and other wheels.",
+      "preview": "bearings",
+      "color": "4eaac0"
+    },
+    {
+      "id": "perk_trail_flask",
+      "name": "Swamp Rabbit Trail Flask",
+      "price": 300,
+      "kind": "perk",
+      "value": "perk_trail_flask",
+      "description": "Recover sprint energy 20% faster while exploring. Stacks with cafe refreshments.",
+      "preview": "flask",
+      "color": "da7142"
+    },
+    {
+      "id": "perk_rabbit_radar",
+      "name": "Greenville Rabbit Finder",
+      "price": 700,
+      "kind": "perk",
+      "value": "perk_rabbit_radar",
+      "description": "Show a direction and distance hint when an unclaimed 200-buck token is within 500 feet.",
+      "preview": "radar",
+      "color": "d8bb4d"
+    },
+    {
+      "id": "perk_falls_tripod",
+      "name": "Falls Park Viewfinder Stand",
+      "price": 400,
+      "kind": "perk",
+      "value": "perk_falls_tripod",
+      "description": "Extend photo camera movement from 46 feet to 72 feet for wider landmark compositions.",
+      "preview": "tripod",
+      "color": "547cac"
+    },
+    {
+      "id": "helmet_falls_mist",
+      "name": "Falls Park Mist Helmet",
+      "price": 85,
+      "kind": "helmet_colour",
+      "value": 0,
+      "description": "A waterfall-white riding helmet inspired by Falls Park."
+    },
+    {
+      "id": "helmet_west_end",
+      "name": "West End Night Ride Helmet",
+      "price": 95,
+      "kind": "helmet_colour",
+      "value": 4,
+      "description": "A charcoal riding helmet for West End evening rides."
+    },
+    {
+      "id": "helmet_blue_ridge",
+      "name": "Blue Ridge Sky Helmet",
+      "price": 110,
+      "kind": "helmet_colour",
+      "value": 5,
+      "description": "A deep-blue riding helmet inspired by the Upstate skyline."
+    }
+  ],
+  "steve_concert": {
+    "audio": "greenville.mp3",
+    "duration": 214.601,
+    "beats": [
+      4.0,
+      7.5,
+      11.0,
+      14.5,
+      18.0,
+      21.5,
+      25.0,
+      28.5,
+      32.0,
+      35.5,
+      39.0,
+      42.5,
+      46.0,
+      49.5,
+      53.0,
+      56.5,
+      60.0,
+      63.5,
+      67.0,
+      70.5,
+      74.0,
+      77.5,
+      81.0,
+      84.5,
+      88.0,
+      91.5,
+      95.0,
+      98.5,
+      102.0,
+      105.5,
+      109.0,
+      112.5,
+      116.0,
+      119.5,
+      123.0,
+      126.5,
+      130.0,
+      133.5,
+      137.0,
+      140.5,
+      144.0,
+      147.5,
+      151.0,
+      154.5,
+      158.0,
+      161.5,
+      165.0,
+      168.5,
+      172.0,
+      175.5,
+      179.0,
+      182.5,
+      186.0,
+      189.5,
+      193.0,
+      196.5,
+      200.0,
+      203.5,
+      207.0,
+      210.5
+    ],
+    "window": 0.4,
+    "minimum_hits": 30
+  },
+  "progression": {
+    "note": "b32 progression. Items here are merged into the store at runtime by content/lifestyle.gd. All brands, vendors and items are fictional game content; no real business endorses them.",
+    "items": [
+      {
+        "id": "hat_bucket_reedy",
+        "name": "Reedy River Bucket Hat",
+        "price": 45,
+        "kind": "accessory",
+        "slot": "head",
+        "value": "hat_bucket_reedy",
+        "color": "6f7a45",
+        "description": "A soft olive bucket hat for slow afternoons by the river. Worn on foot."
+      },
+      {
+        "id": "hat_straw_market",
+        "name": "Saturday Market Straw Hat",
+        "price": 60,
+        "kind": "accessory",
+        "slot": "head",
+        "value": "hat_straw_market",
+        "color": "d9b46a",
+        "description": "Wide straw brim for market mornings. On foot: +5% energy recovery in the shade it brings.",
+        "effect": {
+          "regen": 0.05
+        },
+        "modes": [
+          "walk"
+        ]
+      },
+      {
+        "id": "hat_beanie_paris",
+        "name": "Paris Mountain Beanie",
+        "price": 40,
+        "kind": "accessory",
+        "slot": "head",
+        "value": "hat_beanie_paris",
+        "color": "b0532e",
+        "description": "A rust knit beanie for cool mornings on the mountain roads. Worn on foot."
+      },
+      {
+        "id": "hat_visor_ballpark",
+        "name": "Ballpark Sun Visor",
+        "price": 0,
+        "kind": "accessory",
+        "slot": "head",
+        "value": "hat_visor_ballpark",
+        "color": "2e5c8a",
+        "description": "A navy sun visor from the fictional community batting clinic. Earned, not sold.",
+        "unlock": "quest_fluor_batting"
+      },
+      {
+        "id": "hat_ranger",
+        "name": "Greenville Parks Explorer Hat",
+        "price": 0,
+        "kind": "accessory",
+        "slot": "head",
+        "value": "hat_ranger",
+        "color": "8a6b3d",
+        "description": "A flat-brim explorer hat for visiting five Greenville parks. On foot: +4% speed.",
+        "effect": {
+          "speed": 0.04
+        },
+        "modes": [
+          "walk"
+        ],
+        "unlock": "parks_5"
+      },
+      {
+        "id": "helmet_lamp",
+        "name": "Night Ride Helmet Lamp",
+        "price": 120,
+        "kind": "accessory",
+        "slot": "helmet",
+        "value": "helmet_lamp",
+        "color": "f4e9c8",
+        "description": "A small clip-on lamp that glows after sunset. Lights the way wherever you look."
+      },
+      {
+        "id": "helmet_rabbit_ears",
+        "name": "Swamp Rabbit Ear Helmet Cover",
+        "price": 0,
+        "kind": "accessory",
+        "slot": "helmet",
+        "value": "helmet_rabbit_ears",
+        "color": "a8896c",
+        "description": "Showpiece: soft rabbit ears for your riding helmet. Earned by finishing six World Missions.",
+        "unlock": "missions_6",
+        "showpiece": true
+      },
+      {
+        "id": "helmet_falls_crest",
+        "name": "Falls Spray Helmet Crest",
+        "price": 0,
+        "kind": "accessory",
+        "slot": "helmet",
+        "value": "helmet_falls_crest",
+        "color": "5fa8c8",
+        "description": "Showpiece: a blue-and-white crest like spray over the falls. Earned with a 7,000-point Trick Jam session.",
+        "unlock": "trick_7000",
+        "showpiece": true
+      },
+      {
+        "id": "neck_bandana_peach",
+        "name": "Peach Orchard Bandana",
+        "price": 30,
+        "kind": "accessory",
+        "slot": "neck",
+        "value": "neck_bandana_peach",
+        "color": "e8955a",
+        "description": "A peach-coloured cotton bandana, folded the Upstate way."
+      },
+      {
+        "id": "neck_binoculars",
+        "name": "Reedy Birding Binoculars",
+        "price": 0,
+        "kind": "accessory",
+        "slot": "neck",
+        "value": "neck_binoculars",
+        "color": "3b4a3c",
+        "description": "Compact binoculars for photographing five wildlife species. Earned, not sold.",
+        "unlock": "species_5"
+      },
+      {
+        "id": "neck_trail_medal",
+        "name": "Swamp Rabbit Trail Finisher Medal",
+        "price": 0,
+        "kind": "accessory",
+        "slot": "neck",
+        "value": "neck_trail_medal",
+        "color": "e3bb63",
+        "description": "A brass medal for riding 10 km. +2% speed on every ride.",
+        "effect": {
+          "speed": 0.02
+        },
+        "unlock": "ride_10k"
+      },
+      {
+        "id": "back_daypack_bwg",
+        "name": "Volunteer Trail Daypack",
+        "price": 140,
+        "kind": "accessory",
+        "slot": "back",
+        "value": "back_daypack_bwg",
+        "color": "d0682c",
+        "description": "A bright orange daypack for long volunteer days. Sprinting uses 8% less energy.",
+        "effect": {
+          "endurance": 0.08
+        }
+      },
+      {
+        "id": "back_sling_market",
+        "name": "Saturday Market Sling Bag",
+        "price": 90,
+        "kind": "accessory",
+        "slot": "back",
+        "value": "back_sling_market",
+        "color": "5b7f5a",
+        "description": "A canvas sling with room for peaches and a paperback. +6% energy recovery.",
+        "effect": {
+          "regen": 0.06
+        }
+      },
+      {
+        "id": "back_paddle_reedy",
+        "name": "Reedy River Paddle",
+        "price": 260,
+        "kind": "accessory",
+        "slot": "back",
+        "value": "back_paddle_reedy",
+        "color": "2f6f8f",
+        "description": "A short kayak paddle strapped across your back. Sprint-swimming uses 15% less energy.",
+        "effect": {
+          "swim": 0.15
+        }
+      },
+      {
+        "id": "back_cape_rabbit",
+        "name": "Golden Rabbit Cape",
+        "price": 0,
+        "kind": "accessory",
+        "slot": "back",
+        "value": "back_cape_rabbit",
+        "color": "e5b443",
+        "description": "Showpiece: a golden cape for finding all twelve hidden rabbit coins. Rabbit coins jump to you from 4 m.",
+        "effect": {
+          "magnet": 4.0
+        },
+        "unlock": "tokens_12",
+        "showpiece": true
+      },
+      {
+        "id": "jersey_swamp_green",
+        "name": "Swamp Rabbit Green Kit Dye",
+        "price": 80,
+        "kind": "accessory",
+        "slot": "jersey",
+        "value": "jersey_swamp_green",
+        "color": "6aa86a",
+        "description": "Dyes the light panels of any outfit trail green."
+      },
+      {
+        "id": "jersey_peach",
+        "name": "Upstate Peach Kit Dye",
+        "price": 80,
+        "kind": "accessory",
+        "slot": "jersey",
+        "value": "jersey_peach",
+        "color": "f2a477",
+        "description": "Dyes the light panels of any outfit a warm peach."
+      },
+      {
+        "id": "jersey_mill_indigo",
+        "name": "Mill Village Indigo Dye",
+        "price": 90,
+        "kind": "accessory",
+        "slot": "jersey",
+        "value": "jersey_mill_indigo",
+        "color": "5b6fb5",
+        "description": "Indigo, after the Upstate's textile mill heritage."
+      },
+      {
+        "id": "jersey_liberty_gold",
+        "name": "Liberty Bridge Gold Kit Dye",
+        "price": 0,
+        "kind": "accessory",
+        "slot": "jersey",
+        "value": "jersey_liberty_gold",
+        "color": "f0c75e",
+        "description": "A gold kit dye for finishing your first World Mission. Earned, not sold.",
+        "unlock": "missions_1"
+      },
+      {
+        "id": "bell_brass",
+        "name": "Brass Trail Bell",
+        "price": 25,
+        "kind": "accessory",
+        "slot": "bell",
+        "value": "bell_brass",
+        "color": "d6a640",
+        "description": "A bright brass bell on the left grip. Ring it on the trail as you pass.",
+        "modes": [
+          "bike",
+          "ebike",
+          "cargo_bike",
+          "trishaw"
+        ]
+      },
+      {
+        "id": "light_trail_beam",
+        "name": "Trail Beam Headlight",
+        "price": 110,
+        "kind": "accessory",
+        "slot": "light",
+        "value": "light_trail_beam",
+        "color": "f7f0d8",
+        "description": "A brighter handlebar light. Night rides see about 70% farther ahead.",
+        "modes": [
+          "bike",
+          "ebike",
+          "cargo_bike",
+          "trishaw"
+        ]
+      },
+      {
+        "id": "basket_wicker",
+        "name": "Market Wicker Basket",
+        "price": 95,
+        "kind": "accessory",
+        "slot": "basket",
+        "value": "basket_wicker",
+        "color": "a87a45",
+        "description": "A wicker basket with a few Upstate peaches. +4% energy recovery while riding.",
+        "effect": {
+          "regen": 0.04
+        },
+        "modes": [
+          "bike",
+          "ebike"
+        ]
+      },
+      {
+        "id": "flag_safety",
+        "name": "Tall Safety Flag",
+        "price": 60,
+        "kind": "accessory",
+        "slot": "flag",
+        "value": "flag_safety",
+        "color": "ff7a2a",
+        "description": "An orange pennant on a tall whip, easy to see on shared paths.",
+        "modes": [
+          "bike",
+          "ebike",
+          "cargo_bike",
+          "trishaw"
+        ]
+      },
+      {
+        "id": "streamers_festival",
+        "name": "Fall Festival Streamers",
+        "price": 0,
+        "kind": "accessory",
+        "slot": "streamers",
+        "value": "streamers_festival",
+        "color": "e14b4b",
+        "description": "Handlebar streamers for being in town during a Greenville festival. Earned, not sold.",
+        "modes": [
+          "bike",
+          "ebike",
+          "cargo_bike",
+          "trishaw",
+          "scooter"
+        ],
+        "unlock": "festival_1"
+      },
+      {
+        "id": "paint_swamp_green",
+        "name": "Swamp Rabbit Green Paint",
+        "price": 200,
+        "kind": "accessory",
+        "slot": "paint",
+        "value": "paint_swamp_green",
+        "color": "76b36a",
+        "description": "Repaints your bike, e-bike, cargo bike and trishaw frame trail green.",
+        "modes": [
+          "bike",
+          "ebike",
+          "cargo_bike",
+          "trishaw"
+        ]
+      },
+      {
+        "id": "paint_peach",
+        "name": "Peachy Keen Paint",
+        "price": 200,
+        "kind": "accessory",
+        "slot": "paint",
+        "value": "paint_peach",
+        "color": "f3a37a",
+        "description": "A soft peach paint job for every frame you own.",
+        "modes": [
+          "bike",
+          "ebike",
+          "cargo_bike",
+          "trishaw"
+        ]
+      },
+      {
+        "id": "paint_mill_brick",
+        "name": "Mill Brick Red Paint",
+        "price": 200,
+        "kind": "accessory",
+        "slot": "paint",
+        "value": "paint_mill_brick",
+        "color": "b8513e",
+        "description": "Brick red, like the old mill buildings along the Reedy.",
+        "modes": [
+          "bike",
+          "ebike",
+          "cargo_bike",
+          "trishaw"
+        ]
+      },
+      {
+        "id": "paint_liberty_gold",
+        "name": "Liberty Gold Paint",
+        "price": 0,
+        "kind": "accessory",
+        "slot": "paint",
+        "value": "paint_liberty_gold",
+        "color": "f2cd6a",
+        "description": "Showpiece: gold paint for riding a full marathon distance, 42.2 km. +3% speed on bikes.",
+        "effect": {
+          "speed": 0.03
+        },
+        "modes": [
+          "bike",
+          "ebike",
+          "cargo_bike",
+          "trishaw"
+        ],
+        "unlock": "ride_42k",
+        "showpiece": true
+      },
+      {
+        "id": "wheels_glow",
+        "name": "Glow Skate Wheels",
+        "price": 120,
+        "kind": "accessory",
+        "slot": "wheels",
+        "value": "wheels_glow",
+        "color": "7cf2d0",
+        "description": "Wheels that glow mint at night. +3% speed on skates.",
+        "effect": {
+          "speed": 0.03
+        },
+        "modes": [
+          "skates"
+        ]
+      },
+      {
+        "id": "wheels_sunset",
+        "name": "Sunset Skate Wheels",
+        "price": 90,
+        "kind": "accessory",
+        "slot": "wheels",
+        "value": "wheels_sunset",
+        "color": "ff8a5c",
+        "description": "Sunset-orange wheels with a softer roll. Skating sprints use 6% less energy.",
+        "effect": {
+          "endurance": 0.06
+        },
+        "modes": [
+          "skates"
+        ]
+      },
+      {
+        "id": "deck_falls_blue",
+        "name": "Falls Blue Scooter Deck",
+        "price": 70,
+        "kind": "accessory",
+        "slot": "deck",
+        "value": "deck_falls_blue",
+        "color": "3f86b8",
+        "description": "A waterfall-blue deck for your electric scooter.",
+        "modes": [
+          "scooter"
+        ]
+      },
+      {
+        "id": "deck_grip",
+        "name": "Trick Jam Grip Deck",
+        "price": 0,
+        "kind": "accessory",
+        "slot": "deck",
+        "value": "deck_grip",
+        "color": "2b2b2b",
+        "description": "Grippy black deck for a 3,500-point Trick Jam session. +3% scooter speed.",
+        "effect": {
+          "speed": 0.03
+        },
+        "modes": [
+          "scooter"
+        ],
+        "unlock": "trick_3500"
+      },
+      {
+        "id": "upg_swim_fins",
+        "name": "Reedy River Swim Fins",
+        "price": 500,
+        "kind": "upgrade",
+        "value": "upg_swim_fins",
+        "preview": "fins",
+        "color": "3d8fa8",
+        "description": "Permanent: sprint-swimming uses 30% less energy.",
+        "effect": {
+          "swim": 0.3
+        }
+      },
+      {
+        "id": "upg_token_magnet",
+        "name": "Rabbit Coin Magnet",
+        "price": 750,
+        "kind": "upgrade",
+        "value": "upg_token_magnet",
+        "preview": "magnet",
+        "color": "c8483c",
+        "description": "Permanent: hidden rabbit coins come to you from 6 m instead of 1.65 m.",
+        "effect": {
+          "magnet": 6.0
+        }
+      },
+      {
+        "id": "upg_trick_wax",
+        "name": "Trick Jam Board Wax",
+        "price": 600,
+        "kind": "upgrade",
+        "value": "upg_trick_wax",
+        "preview": "wax",
+        "color": "e0c65a",
+        "description": "Permanent: +10% points for everything you bank in a Trick Jam.",
+        "effect": {
+          "tricks": 0.1
+        }
+      },
+      {
+        "id": "upg_paris_lungs",
+        "name": "Paris Mountain Climber's Lungs",
+        "price": 650,
+        "kind": "upgrade",
+        "value": "upg_paris_lungs",
+        "preview": "lungs",
+        "color": "8bb07a",
+        "description": "Permanent: sprinting on foot uses 20% less energy.",
+        "effect": {
+          "walk_endurance": 0.2
+        }
+      },
+      {
+        "id": "upg_spring_soles",
+        "name": "Springer Street Spring Soles",
+        "price": 350,
+        "kind": "upgrade",
+        "value": "upg_spring_soles",
+        "preview": "springs",
+        "color": "9a7ac0",
+        "description": "Permanent: jump 15% higher on foot and hop 15% higher on wheels.",
+        "effect": {
+          "jump": 0.15
+        }
+      },
+      {
+        "id": "upg_foodie_card",
+        "name": "Upstate Foodie Punch Card",
+        "price": 0,
+        "kind": "upgrade",
+        "value": "upg_foodie_card",
+        "preview": "card",
+        "color": "d98b4a",
+        "description": "Permanent: snack and restaurant buffs last 50% longer. Earned by trying five different vendor snacks.",
+        "effect": {
+          "buff_time": 0.5
+        },
+        "unlock": "snacks_5"
+      },
+      {
+        "id": "upg_photo_club",
+        "name": "Upstate Photo Club Pass",
+        "price": 0,
+        "kind": "upgrade",
+        "value": "upg_photo_club",
+        "preview": "camera",
+        "color": "547cac",
+        "description": "Permanent: +15 Rabbit Bucks for each new postcard, up to 10 a day. Earned by saving ten postcards.",
+        "effect": {
+          "postcard_bucks": 15
+        },
+        "unlock": "postcards_10"
+      },
+      {
+        "id": "upg_second_wind",
+        "name": "Second Wind",
+        "price": 0,
+        "kind": "upgrade",
+        "value": "upg_second_wind",
+        "preview": "flask",
+        "color": "6fb3a0",
+        "description": "Permanent: +10% energy recovery everywhere. Earned by finishing three World Missions.",
+        "effect": {
+          "regen": 0.1
+        },
+        "unlock": "missions_3"
+      }
+    ],
+    "unlock_rules": [
+      {
+        "id": "story_complete",
+        "label": "Finish the final chapter",
+        "note": "Available after the final chapter",
+        "metric": "quest",
+        "quest": "q_knox_district",
+        "at": 1
+      },
+      {
+        "id": "missions_1",
+        "label": "Finish 1 World Mission",
+        "metric": "world_missions",
+        "at": 1
+      },
+      {
+        "id": "missions_3",
+        "label": "Finish 3 World Missions",
+        "metric": "world_missions",
+        "at": 3
+      },
+      {
+        "id": "missions_6",
+        "label": "Finish 6 World Missions",
+        "metric": "world_missions",
+        "at": 6
+      },
+      {
+        "id": "quest_fluor_batting",
+        "label": "Finish Step Up to the Plate",
+        "metric": "quest",
+        "quest": "q_world_fluor_batting",
+        "at": 1
+      },
+      {
+        "id": "trick_3500",
+        "label": "Score 3,500 in a Trick Jam",
+        "metric": "trick_best",
+        "at": 3500
+      },
+      {
+        "id": "trick_7000",
+        "label": "Score 7,000 in a Trick Jam",
+        "metric": "trick_best",
+        "at": 7000
+      },
+      {
+        "id": "ride_10k",
+        "label": "Ride 10 km on wheels",
+        "metric": "ridden_m",
+        "at": 10000,
+        "unit": "km"
+      },
+      {
+        "id": "ride_42k",
+        "label": "Ride 42.2 km on wheels",
+        "metric": "ridden_m",
+        "at": 42195,
+        "unit": "km"
+      },
+      {
+        "id": "parks_5",
+        "label": "Discover 5 parks",
+        "metric": "parks_found",
+        "at": 5
+      },
+      {
+        "id": "species_5",
+        "label": "Photograph 5 wildlife species",
+        "metric": "species",
+        "at": 5
+      },
+      {
+        "id": "postcards_10",
+        "label": "Save 10 postcards",
+        "metric": "postcards",
+        "at": 10
+      },
+      {
+        "id": "festival_1",
+        "label": "Be in town for a Greenville festival",
+        "metric": "festivals",
+        "at": 1
+      },
+      {
+        "id": "tokens_12",
+        "label": "Find all 12 hidden rabbit coins",
+        "metric": "tokens",
+        "at": 12
+      },
+      {
+        "id": "snacks_5",
+        "label": "Try 5 different snacks or dishes around town",
+        "metric": "snacks",
+        "at": 5
+      }
+    ],
+    "snacks": [
+      {
+        "id": "peach_slush",
+        "name": "Peach Slush",
+        "price": 6,
+        "buff": {
+          "group": "speed",
+          "amount": 6,
+          "seconds": 240
+        },
+        "description": "+6% speed for 4 minutes."
+      },
+      {
+        "id": "peach_hand_pie",
+        "name": "Fried Peach Hand Pie",
+        "price": 7,
+        "buff": {
+          "group": "regen",
+          "amount": 40,
+          "seconds": 240
+        },
+        "description": "Refills 20% energy, then +40% recovery for 4 minutes.",
+        "restore": 20
+      },
+      {
+        "id": "peanuts_cajun",
+        "name": "Cajun Boiled Peanuts",
+        "price": 5,
+        "buff": {
+          "group": "endurance",
+          "amount": 20,
+          "seconds": 300
+        },
+        "description": "Sprinting uses 20% less energy for 5 minutes."
+      },
+      {
+        "id": "peanuts_salted",
+        "name": "Salted Boiled Peanuts",
+        "price": 4,
+        "buff": {
+          "group": "endurance",
+          "amount": 12,
+          "seconds": 300
+        },
+        "description": "Sprinting uses 12% less energy for 5 minutes."
+      },
+      {
+        "id": "sweet_tea_jar",
+        "name": "Sweet Tea in a Mason Jar",
+        "price": 3,
+        "buff": {
+          "group": "regen",
+          "amount": 30,
+          "seconds": 300
+        },
+        "description": "+30% energy recovery for 5 minutes."
+      },
+      {
+        "id": "half_and_half",
+        "name": "Half Tea, Half Lemonade",
+        "price": 4,
+        "buff": {
+          "group": "speed",
+          "amount": 4,
+          "seconds": 300
+        },
+        "description": "+4% speed for 5 minutes."
+      },
+      {
+        "id": "blue_ridge_snowball",
+        "name": "Blue Ridge Snowball",
+        "price": 5,
+        "buff": {
+          "group": "swim",
+          "amount": 35,
+          "seconds": 300
+        },
+        "description": "Sprint-swimming uses 35% less energy for 5 minutes."
+      },
+      {
+        "id": "lemon_ice",
+        "name": "Lemon Ice",
+        "price": 4,
+        "buff": {
+          "group": "jump",
+          "amount": 12,
+          "seconds": 240
+        },
+        "description": "Jump and hop 12% higher for 4 minutes."
+      },
+      {
+        "id": "kettle_corn",
+        "name": "Kettle Corn",
+        "price": 5,
+        "buff": {
+          "group": "tricks",
+          "amount": 15,
+          "seconds": 300
+        },
+        "description": "+15% Trick Jam points for 5 minutes."
+      },
+      {
+        "id": "pimento_dog",
+        "name": "Pimento Cheese Dog",
+        "price": 6,
+        "buff": {
+          "group": "regen",
+          "amount": 35,
+          "seconds": 240
+        },
+        "description": "Refills 30% energy, then +35% recovery for 4 minutes.",
+        "restore": 30
+      },
+      {
+        "id": "muscadine_pop",
+        "name": "Muscadine Ice Pop",
+        "price": 4,
+        "buff": {
+          "group": "jump",
+          "amount": 15,
+          "seconds": 240
+        },
+        "description": "Jump and hop 15% higher for 4 minutes."
+      },
+      {
+        "id": "watermelon_pop",
+        "name": "Watermelon Mint Pop",
+        "price": 4,
+        "buff": {
+          "group": "swim",
+          "amount": 25,
+          "seconds": 240
+        },
+        "description": "Sprint-swimming uses 25% less energy for 4 minutes."
+      },
+      {
+        "id": "cold_brew_tonic",
+        "name": "Cold Brew Tonic",
+        "price": 5,
+        "buff": {
+          "group": "speed",
+          "amount": 7,
+          "seconds": 180
+        },
+        "description": "+7% speed for 3 minutes."
+      },
+      {
+        "id": "double_espresso",
+        "name": "Blue Ridge Double Espresso",
+        "price": 5,
+        "buff": {
+          "group": "fuel",
+          "amount": 20,
+          "seconds": 240
+        },
+        "description": "Jetpack fuel lasts 20% longer for 4 minutes."
+      },
+      {
+        "id": "trail_cookie",
+        "name": "Oatmeal Trail Cookie",
+        "price": 3,
+        "buff": {
+          "group": "magnet",
+          "amount": 4,
+          "seconds": 300
+        },
+        "description": "Rabbit coins jump to you from 4 m for 5 minutes."
+      }
+    ],
+    "buff_rules": {
+      "max_active": 3,
+      "same_group": "refresh: keep the stronger effect and restart the timer",
+      "different_groups": "stack",
+      "overflow": "a fourth snack replaces the one closest to running out",
+      "restaurants": "restaurant and cafe buffs are separate and stack with snacks"
+    },
+    "caps": {
+      "speed": 0.15,
+      "regen": 1.0,
+      "endurance": 0.45,
+      "walk_endurance": 0.45,
+      "swim": 0.6,
+      "jump": 0.35,
+      "tricks": 0.3,
+      "fuel": 0.35
+    },
+    "photo_club_daily": 10
+  }
+}

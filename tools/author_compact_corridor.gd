@@ -3,6 +3,10 @@ extends SceneTree
 const ROOT := "res://world/compact_chunks"
 
 func _initialize() -> void:
+	if not ("--write" in OS.get_cmdline_user_args() or OS.get_environment("SRS_ALLOW_DATA_WRITE") == "1"):  # b36 write gate (docs/TESTING.md)
+		printerr("author_compact_corridor.gd: refusing to rewrite game/world/compact_chunks without `-- --write` or SRS_ALLOW_DATA_WRITE=1 (docs/TESTING.md)")
+		quit(3)
+		return
 	call_deferred("_author")
 
 func _own(node: Node, owner_node: Node) -> void:

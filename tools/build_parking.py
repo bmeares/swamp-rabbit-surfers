@@ -6,6 +6,7 @@ Run: python3 tools/build_parking.py"""
 import json, math
 from pyproj import Transformer
 
+import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), ".")); import srs_write_gate; srs_write_gate.require("game/data/parking_lots.json")  # b36: real data build only with --write (docs/TESTING.md)
 R = 2200.0
 frame = json.load(open('data/geo/frame.json'))
 tr = Transformer.from_crs("EPSG:4326", frame['projection'], always_xy=True)

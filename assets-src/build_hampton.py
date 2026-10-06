@@ -35,7 +35,7 @@ def build(low=False):
                 y0=ya+(yb-ya)*iy/ny;y1=ya+(yb-ya)*(iy+1)/ny
                 floor([(x0,y0,0),(x1,y0,0),(x1,y1,0),(x0,y1,0)],region)
     # Long cotton warehouse and separate companion hall frame the courtyard.
-    halls=[(-27,-5,36,150),(31,-25,38,65)]
+    halls=[(-27,-5,34.4,150),(31,-25,38,65)]
     for j,(x,y,w,d) in enumerate(halls):
         brick_box(g,(x,y,2.8),(w,d,5.6));collision_box(f'hall_{j}-colonly',(x,y,3.025),(w,d,6.05))
         # Close only the parapet sides, keeping the brick box top below the membrane.

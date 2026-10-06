@@ -1,8 +1,9 @@
 # The in-game HUD, in the menus.gd theme (Source Sans 3 small caps, cream on warm near-black, gold accent;
 # rounded corners, 1 px warm borders, soft shadows; nothing square and flat):
 #   top left   a card: coin glyph (drawn) + Rabbit Bucks (a "+N" drifts up on a gain), the wheels in small
-#              caps, the place name, and status rows (plane gauges, a delivery's distance / time)
-#   top centre the compass strip on touch devices (heading of the camera, N E S W, the delivery target)
+#              caps, the place name, and status rows (plane gauges, a delivery's distance / time). b35: it fades
+#              out CARD_HOLD s after its last change (bucks, ride, place, buffs); live status rows keep it up
+#   top centre the compass strip on touch devices, only while a delivery target exists (b35)
 #              and the place banner: the park / neighbourhood name in small caps, faded in on change
 #   centre     stamina / jetpack fuel as a thin gold arc beside the rider, only while it is not full
 #   bottom     the last message as a toast, and the interaction prompt as a rounded pill with the binding's
@@ -121,7 +122,7 @@ static func _extend(th: Theme):
 		th.set_type_variation(v, "Label")
 		th.set_stylebox("normal", v, pill)
 		th.set_color("font_color", v, TEXT if v == "HudPill" else ACCENT)
-		th.set_font_size("font_size", v, 17 if v == "HudPill" else 14)
+		th.set_font_size("font_size", v, 17 if v == "HudPill" else 15)
 		th.set_constant("shadow_outline_size", v, 0)
 	th.set_font("font", "HudPillCaps", th.get_font("font", "SmallCaps"))
 
@@ -226,7 +227,7 @@ func _build_card():
 	bucks_l.add_theme_font_size_override("font_size", 22)
 	bucks_l.add_theme_color_override("font_color", TEXT)
 	row.add_child(bucks_l)
-	mode_l = _caps(13, ACCENT)
+	mode_l = _caps(15, ACCENT)
 	mode_l.name = "Mode"
 	mode_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var sp := Control.new()
@@ -234,15 +235,23 @@ func _build_card():
 	row.add_child(sp)
 	row.add_child(mode_l)
 	v.add_child(row)
-	place_l = _caps(13, Color(TEXT, 0.82))
+	place_l = _caps(15, Color(TEXT, 0.82))
 	place_l.name = "Place"
 	v.add_child(place_l)
 	info_l = Label.new()
 	info_l.name = "Info"
-	info_l.add_theme_font_size_override("font_size", 14)
+	info_l.add_theme_font_size_override("font_size", 15)
 	info_l.add_theme_color_override("font_color", Color(TEXT, 0.9))
 	info_l.visible = false
 	v.add_child(info_l)
+	# b32 timed buffs (snack vendors, restaurants): one small-caps row each, effect and time left
+	buffs_l = Label.new()
+	buffs_l.name = "Buffs"
+	buffs_l.add_theme_font_size_override("font_size", 15)
+	buffs_l.add_theme_color_override("font_color", Color("ffd99a"))
+	buffs_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	buffs_l.visible = false
+	v.add_child(buffs_l)
 	card.add_child(v)
 	root.add_child(card)
 
@@ -434,6 +443,27 @@ static func is_prompt(line: String) -> bool:
 var _raw_extra := "\u0001"
 var _mode := ""
 var _heading := 999.0
+var _radar_timer := 0.0
+var _radar_text := ""
+var _guide_was_visible := false
+var buffs_l: Label
+var _buff_t := 0.0
+
+func _update_buffs(dt: float):
+	_buff_t -= dt
+	if _buff_t > 0.0: return
+	_buff_t = 0.25
+	var prog = main.lifestyle.get("progression") if main.get("lifestyle") and main.lifestyle else null
+	var rows: Array = prog.buff_rows() if prog else []
+	var lines := PackedStringArray()
+	for r in rows:
+		lines.append("%s · %s · %s" % [r.name, r.effect, prog.clock_text(r.left)])
+	var t := "\n".join(lines)
+	if t != buffs_l.text:
+		buffs_l.text = t
+		buffs_l.visible = t != ""
+		_resize_card()
+		_card_wake = 0.0
 
 func _process(dt: float):
 	var _pt := Time.get_ticks_usec()
@@ -446,11 +476,11 @@ func _process_body(dt: float):
 	var p: Node3D = main.me() if main.has_method("me") else null
 	var ex = _explore()
 	var photo: bool = (main.get("content") != null and main.content != null and main.content.get("photo_cam") != null) or (ex != null and ex.photo != null and ex.photo.active)
-	var modal: bool = (main.get("map") != null and main.map.visible) or (main.menus != null and (main.menus.pause_ui != null or main.menus.title_ui != null))
+	var modal: bool = ControllerUI.blocks_gameplay() or (main.get("map") != null and main.map.visible) or (main.menus != null and (main.menus.pause_ui != null or main.menus.title_ui != null))
 	visible = p != null and not photo and main.menus != null and main.menus.title_ui == null
 	if not visible:
 		return
-	root.visible = not modal
+	root.visible = not modal and (not main.lifestyle or main.lifestyle.concert_return.is_empty())
 	if touch:
 		touch.visible = not modal
 	# resting: fade out after 4 s without input; any input brings it back
@@ -482,6 +512,7 @@ func _process_body(dt: float):
 			_gain_t = 0.0
 		_bucks = b
 		bucks_l.text = str(b)
+		_card_wake = 0.0
 	if _gain_t < 1.7:
 		_gain_t += dt
 		coin.queue_redraw()
@@ -490,19 +521,27 @@ func _process_body(dt: float):
 		_mode = p.mode
 		mode_l.text = MODE_NAME.get(p.mode, p.mode.capitalize()).to_upper()
 		_resize_card()
+		_card_wake = 0.0
 	# place: checked twice a second; the banner fades in on a change
 	_place_t -= dt
 	if _place_t <= 0.0:
 		_place_t = 0.5
 		var np := place_at(Vector2(p.global_position.x, p.global_position.z))
+		var life = main.get("lifestyle")
+		var indoors: bool = life != null and bool(life.get("inside"))
+		if indoors:  # b36 (HOME): an interior sits at the city origin; name the room, not "Falls Park"
+			var cur = life.get("current")
+			np = str(cur.get("name", "Indoors")) if cur is Dictionary else "Indoors"
+			if np == "Your cottage": np += " · Village of West Greenville"  # HOME's cottage (home.gd PLACE_NAME, on Traction St)
+		if minimap: minimap.visible = minimap.enabled and not indoors
 		if np != place or place_l.text == "":
-			if np != "" and np != place and _card_t > CARD_S + 1.0:
-				banner_l.text = np.to_upper()
-				_banner_t = 0.0
-				banner.queue_redraw()
+			if np != "" and np != place and _card_t > CARD_S + 1.0 and not indoors:
+				main.get_node("InfoCards").remember("area:"+np,np,"Explore the neighborhood and meet its people.")
+				_banner_t = 99.0
 			place = np
 			place_l.text = place.to_upper() if place else "GREENVILLE"
 			_resize_card()
+			_card_wake = 0.0
 	if _banner_t < 6.0:
 		_banner_t += dt
 		banner.modulate.a = clampf(_banner_t / 0.7, 0.0, 1.0) * clampf((5.0 - _banner_t) / 1.2, 0.0, 1.0)
@@ -511,8 +550,16 @@ func _process_body(dt: float):
 		tcard.modulate.a = clampf(_card_t / 0.35, 0.0, 1.0) * clampf((CARD_S + 0.6 - _card_t) / 0.6, 0.0, 1.0)
 		tcard.visible = tcard.modulate.a > 0.01
 		_yield_column(1.0 - tcard.modulate.a)
+	if mission_priority():
+		_card_t = 99.0
+		_banner_t = 99.0
+		tcard.visible = false
+		tcard.modulate.a = 0
+		banner.modulate.a = 0
+		_yield_column(1.0)
 	# message toast
-	var m: String = main.msg
+	var m: String = preload("res://ui/input_prompts.gd").adapt(main.msg)
+	if preload("res://ui/input_prompts.gd").pad(): m = m.replace("F to", "X to").replace("F for", "X for").replace("F:", "X:").replace("(J", "(D-pad up").replace("(P)", "(RB)")
 	if m != _msg:
 		_msg = m
 		_msg_t = 0.0 if m != "" else 99.0
@@ -528,8 +575,15 @@ func _process_body(dt: float):
 		if tv != toast.visible:
 			toast.visible = tv
 			_place_bottom()
+	_update_buffs(dt)
+	_tick_card(dt)
 	# prompt pill + status rows: re-parsed only when main's text changes
+	_radar_timer -= dt
+	if _radar_timer <= 0:
+		_radar_timer = 0.5
+		_radar_text = main.lifestyle.rabbit_tokens.nearest_hint(p.global_position) if "perk_rabbit_radar" in main.save.get("owned", []) and main.lifestyle and main.lifestyle.rabbit_tokens else ""
 	var main_raw := _extra()
+	if _radar_text != "": main_raw += "\n" + _radar_text
 	var lp := _lore_prompt()
 	if main_raw != _raw_extra or lp != _raw_lore:  # compose only on a change (no per-frame strings)
 		_raw_extra = main_raw
@@ -556,6 +610,10 @@ func _process_body(dt: float):
 	if device != _glyph_dev:
 		_glyph_dev = device
 		glyph.queue_redraw()
+	var guide_visible: bool = main.lifestyle != null and main.lifestyle.guide != null and main.lifestyle.guide.panel.visible
+	if guide_visible != _guide_was_visible:
+		_guide_was_visible = guide_visible
+		gauges.queue_redraw()
 	# gauges: redraw while the stamina / fuel arc shows or fades, and when the compass heading moves
 	var v := -1.0
 	if p.mode in ["walk", "bike", "ebike", "skates", "trishaw"]:  # sprint on wheels too (world-content round)
@@ -577,6 +635,21 @@ func _process_body(dt: float):
 				gauges.queue_redraw()
 
 var _gain_s := ""
+# b35 (A Short Hike HUD): the top-left card (bucks, ride, place, buffs) shows for CARD_HOLD s after any of them changes,
+# then fades away; it stays while it carries live status rows (plane gauges, a delivery's distance / time).
+const CARD_HOLD := 6.0
+var _card_wake := 0.0
+var _card_a := 1.0
+func _tick_card(dt: float):
+	_card_wake += dt
+	var want := 1.0 if _card_wake < CARD_HOLD or info_l.visible else 0.0
+	if _card_a != want:
+		_card_a = move_toward(_card_a, want, dt / (0.3 if want > _card_a else 0.9))
+		card.modulate.a = _card_a
+
+# Other systems can bring the card back for a moment (e.g. after a purchase or on opening the pause menu).
+func wake_card():
+	_card_wake = 0.0
 var _raw_lore := ""
 # Title card ("Now entering ...", a park discovery, an event announcement): a Fraunces title over a small-caps line on
 # a soft scrim, top centre, CARD_S seconds; the place banner stays down while it shows.
@@ -586,23 +659,14 @@ var tcard_title: Label
 var tcard_line: Label
 var _card_t := 99.0
 
+func mission_priority() -> bool:
+	return main.content != null and (not main.free_play() or not main.save.get("quests", {}).is_empty())
+
 func show_card(title: String, line := ""):
-	if tcard == null or main.boundary_notice_alpha > 0.01:
-		return
-	tcard_title.text = title
-	tcard_line.text = line.to_upper()
-	tcard_line.visible = line != ""
-	tcard_line.remove_theme_font_size_override("font_size")
-	var f: Font = tcard_line.get_theme_font("font")
-	var sz := 14
-	while sz > 11 and f.get_string_size(tcard_line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > 640.0:
-		sz -= 1
-	tcard_line.add_theme_font_size_override("font_size", sz)
-	tcard.reset_size()
-	tcard.position = Vector2((root.get_viewport_rect().size.x - tcard.size.x) / 2.0, banner.position.y - 4.0)
-	_card_t = 0.0
-	_banner_t = 99.0  # the place banner yields to the card
-	banner.modulate.a = 0.0
+	if main.has_node("InfoCards"):
+		main.get_node("InfoCards").remember("place:"+title,title,line)
+	_card_t=99.0
+	tcard.hide()
 
 func _build_card_title():
 	tcard = PanelContainer.new()
@@ -622,7 +686,7 @@ func _build_card_title():
 	tcard_title.add_theme_font_size_override("font_size", 32)
 	tcard_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(tcard_title)
-	tcard_line = _caps(14, ACCENT)
+	tcard_line = _caps(15, ACCENT)
 	tcard_line.add_theme_font_override("font", MENUS._face(MENUS.SOURCE_SANS, {"wght": 640}, 2, {"c2sc": 1}))
 	tcard_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tcard_line.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -751,7 +815,8 @@ func _draw_gauges():
 			gauges.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(4.5, 1), c + Vector2(2.5, 6), c + Vector2(-2.5, 6), c + Vector2(-4.5, 1)]), Color(TEXT, 0.85 * ga))
 		else:  # a small bolt
 			gauges.draw_polyline(PackedVector2Array([c + Vector2(2, -7), c + Vector2(-3, 1), c + Vector2(2, 1), c + Vector2(-2, 7)]), Color(TEXT, 0.85 * ga), 1.6, true)
-	if touch:
+	# b35: the touch compass only while it has something to point at (a delivery target), like the rest of the HUD
+	if touch and main.get("target") != null and not (main.lifestyle and main.lifestyle.guide and main.lifestyle.guide.panel.visible):
 		_draw_compass(Vector2(s.x / 2, safe_insets(get_viewport())[1] + 24.0))
 
 var _compass_box: StyleBoxFlat

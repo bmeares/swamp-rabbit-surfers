@@ -1,0 +1,602 @@
+{
+  "_doc": "b36 SOCIAL: friendship with named residents (game/content/friends.gd). Source of truth; game/data/content/friends.json is a byte-identical copy. Points come from a daily chat, finished gigs and chapters, gifts and photo requests; there is no decay. levels[i].at is the points needed for level i (0..5 hearts). Each level unlocks: 1 a new line, 2 a secret hint (the secrets group's gossip), 3 a keepsake for your home (home group grant_item), 4 an outfit or accessory from the wardrobe store (granted free), 5 a special keepsake and a short personal moment (cutscene). Gift ids are in gifts[]; loves / likes / dislikes match a gift id or one of its tags. Real public figures (Knox White, Shannon Lavrine, Tina Belge, Mary McGowan, Steve Eager, Main St Mike) only talk about their public roles and public Greenville places.",
+  "levels": [
+    {"at": 0, "name": "Neighbor"},
+    {"at": 20, "name": "Acquaintance"},
+    {"at": 60, "name": "Friendly"},
+    {"at": 120, "name": "Friend"},
+    {"at": 200, "name": "Good friend"},
+    {"at": 300, "name": "Best friend"}
+  ],
+  "points": {"talk_daily": 8, "gift_love": 30, "gift_like": 18, "gift_neutral": 8, "gift_dislike": 2, "photo": 35, "mission": 40},
+  "rewards": {
+    "1": "A new conversation",
+    "2": "A secret they know",
+    "3": "A keepsake for your home",
+    "4": "Something to wear",
+    "5": "A special keepsake and a moment together"
+  },
+  "reactions": {
+    "love": ["{item}? Oh, you remembered! This is exactly my kind of thing.", "No way. {item}! You really know me.", "{item}! This just made my whole week."],
+    "like": ["{item}! That's so thoughtful. Thank you.", "Oh, how nice. {item}. Thank you, friend.", "For me? {item}! You're sweet."],
+    "neutral": ["Oh, {item}. Thank you, that's kind of you.", "{item}. Well, isn't that nice. Thanks!"],
+    "dislike": ["Ah, {item}. That's really kind of you. It's not quite my thing, but I appreciate you thinking of me.", "{item}... you're so thoughtful. I'll find someone who'll love it."],
+    "already": "You already brought me something today. Save it for tomorrow!"
+  },
+  "gifts": [
+    {"id": "wrapped_gift", "name": "Wrapped gift", "price": 40, "tags": ["gift"], "desc": "A small surprise in Greenville-green paper with a gold ribbon. Most people like a surprise.", "sold": "Any shop counter"},
+    {"id": "coffee_beans", "name": "Bag of local coffee beans", "price": 14, "tags": ["coffee", "drink"], "desc": "Fresh-roasted beans in a paper bag.", "sold": "Coffee shops"},
+    {"id": "pastry_box", "name": "Box of pastries", "price": 12, "tags": ["sweets", "baked"], "desc": "Still warm, tied with string.", "sold": "Bakeries and breakfast spots"},
+    {"id": "ice_cream", "name": "Hand-packed ice cream", "price": 8, "tags": ["sweets", "ice_cream"], "desc": "Packed in a cup with a tiny spoon. Deliver it fast.", "sold": "Ice cream and frozen yogurt"},
+    {"id": "bubble_tea", "name": "Bubble tea", "price": 7, "tags": ["drink", "sweets"], "desc": "Brown sugar milk tea with tapioca pearls.", "sold": "Bubble tea and juice bars"},
+    {"id": "pizza_box", "name": "Pizza to go", "price": 12, "tags": ["food", "pizza"], "desc": "A whole pie in a warm box.", "sold": "Pizza and Italian places"},
+    {"id": "bbq_plate", "name": "Barbecue to go", "price": 13, "tags": ["food", "southern"], "desc": "Pulled pork, slaw and a biscuit, boxed up.", "sold": "Barbecue and Southern kitchens"},
+    {"id": "takeout_box", "name": "Takeout box", "price": 11, "tags": ["food"], "desc": "Something delicious from one of Greenville's kitchens.", "sold": "Restaurants and food trucks"},
+    {"id": "picnic_sandwich", "name": "Picnic sandwich", "price": 9, "tags": ["food", "picnic"], "desc": "Wrapped in wax paper, made for a bench by the river.", "sold": "Sandwich shops, burger joints and diners"},
+    {"id": "peaches", "name": "Basket of peaches", "price": 6, "tags": ["fruit", "local", "market"], "desc": "Upstate peaches, soft and sweet.", "sold": "Saturday Market"},
+    {"id": "honey", "name": "Jar of local honey", "price": 9, "tags": ["sweets", "local", "market"], "desc": "Golden wildflower honey from Upstate hives.", "sold": "Saturday Market"},
+    {"id": "greens", "name": "Bundle of fresh greens", "price": 5, "tags": ["veg", "local", "market"], "desc": "Collards and kale, still a little dewy.", "sold": "Saturday Market"},
+    {"id": "bread", "name": "Loaf of country bread", "price": 7, "tags": ["baked", "market"], "desc": "A crusty loaf, still warm.", "sold": "Saturday Market"},
+    {"id": "pickles", "name": "Jar of pickles", "price": 6, "tags": ["food", "local", "market"], "desc": "Bread-and-butter pickles, Upstate style.", "sold": "Saturday Market"},
+    {"id": "flowers", "name": "Bunch of market flowers", "price": 8, "tags": ["flowers", "market"], "desc": "Zinnias and sunflowers wrapped in brown paper.", "sold": "Saturday Market"},
+    {"id": "cheese", "name": "Wedge of farmhouse cheese", "price": 10, "tags": ["food", "local", "market"], "desc": "A tangy wedge from a foothills dairy.", "sold": "Saturday Market"},
+    {"id": "jam", "name": "Jar of blackberry jam", "price": 7, "tags": ["sweets", "local", "market"], "desc": "Blackberry jam with a gingham lid.", "sold": "Saturday Market"},
+    {"id": "wildflowers", "name": "Wildflower posy", "price": 0, "tags": ["flowers", "nature", "found"], "desc": "A little posy gathered in a park. Free, and it counts.", "sold": "Found in parks"},
+    {"id": "river_stone", "name": "Smooth river stone", "price": 0, "tags": ["nature", "found", "stone"], "desc": "Polished by the river. It fits your palm.", "sold": "Found in parks"},
+    {"id": "pinecone", "name": "Perfect pinecone", "price": 0, "tags": ["nature", "found"], "desc": "Not a scale out of place.", "sold": "Found in parks"},
+    {"id": "autumn_leaf", "name": "Bright fall leaf", "price": 0, "tags": ["nature", "found", "leaf"], "desc": "Red and gold, pressed flat in your pocket.", "sold": "Found in parks"},
+    {"id": "postcard_print", "name": "Postcard print", "price": 0, "tags": ["art", "photo"], "desc": "A print of one of your own Greenville postcards.", "sold": "Any postcard you have saved"}
+  ],
+  "npcs": {
+    "rosa_alvarado": {
+      "loves": ["peaches", "bubble_tea"], "likes": ["fruit", "drink", "nature"], "dislikes": ["bbq_plate", "pizza_box"],
+      "love_line": "Peaches after a dawn run? You get it.",
+      "lines": ["I run the trail at dawn because nobody's out yet. Just me, the herons and the trail counters.", "I name the roots. That one by Linky Stone Park is Gerald. Gerald has tripped me twice.", "I started running after a rough year. The trail didn't ask questions. It just kept going north.", "Someday I want to run the whole Swamp Rabbit end to end, Travelers Rest to Conestee, in one morning.", "You're the only person I'd slow down for. Don't tell anyone."],
+      "keepsake": {"name": "Rosa's race bib", "desc": "Her first Greenville 10K bib, signed 'For my pacer.'", "kind": "wall", "color": "e8955a"},
+      "outfit": ["neck_bandana_peach", "outfit_cycling"],
+      "special": {"name": "Dawn trail print", "desc": "A framed sunrise over the Swamp Rabbit Trail, from Rosa's own phone.", "kind": "wall", "color": "f2a477"},
+      "moment": ["Hey! Walk with me a minute. No running, I promise.", "This stretch, right here at sunrise, is where I decided to stay in Greenville.", "I wanted to share it with somebody. Turns out that's you. Same time tomorrow?"]
+    },
+    "dale_whitlock": {
+      "loves": ["bread", "jam"], "likes": ["baked", "southern", "coffee"], "dislikes": ["bubble_tea", "ice_cream"],
+      "love_line": "Bread and blackberry jam. That's my mama's kitchen right there.",
+      "lines": ["Judson Mill ran from 1912. My daddy worked the spinning room, and I carried his lunch pail.", "Mill villages had their own ball teams. Textile league baseball. Shoeless Joe came out of that world.", "When the whistle quit for good, the quiet was the loudest thing I ever heard.", "They make apartments and studios in the old mills now. I'm glad. The bricks deserve company.", "You listen like folks used to. Porch listening. Don't lose that."],
+      "keepsake": {"name": "Wooden bobbin", "desc": "A spinning-room bobbin from Judson Mill, worn smooth by hands.", "kind": "shelf", "color": "a87a45"},
+      "outfit": ["outfit_flannel", "hat_cap"],
+      "special": {"name": "Mill village photograph", "desc": "Dale's family on their mill-house porch, framed in barn wood.", "kind": "wall", "color": "8a6b3d"},
+      "moment": ["Sit down here on the step with me.", "My wife and I sat on this very spot every evening for forty years. Watched the whole village go by.", "It's good to have somebody to sit with again. Come back anytime, young'un. Porch is always open."]
+    },
+    "priya_natarajan": {
+      "loves": ["river_stone", "bubble_tea"], "likes": ["nature", "drink", "stone"], "dislikes": ["bbq_plate"],
+      "love_line": "A river stone! Look at the banding. This is quartzite, I think. I'm keeping it.",
+      "lines": ["The Reedy starts north of town and runs about seventy miles to Lake Greenwood. Most people never think about that.", "After a big rain, the river runs brown with sediment. That's the whole watershed telling on itself.", "I almost went to school up north. Then I visited Furman Lake in October and that was that.", "My thesis is about stormwater and the Reedy. I want the river to be healthy for the kids splashing in Unity Park.", "You're my favorite field assistant. You never complain about wet socks."],
+      "keepsake": {"name": "Water sample vial", "desc": "A labelled vial of clear Reedy water, 'Site 7, a good day.'", "kind": "shelf", "color": "5fa8c8"},
+      "outfit": ["outfit_rain", "back_daypack_bwg"],
+      "special": {"name": "Watershed map", "desc": "Priya's hand-drawn map of the Reedy River watershed.", "kind": "wall", "color": "547cac"},
+      "moment": ["Okay, close your eyes. Listen.", "That's the bell tower, the lake and a kingfisher, all at once. I come here when my data won't behave.", "I've never brought anyone here before. Thanks for being curious with me."]
+    },
+    "june_okafor": {
+      "loves": ["honey", "flowers"], "likes": ["sweets", "baked", "flowers"], "dislikes": ["coffee_beans"],
+      "love_line": "Honey! I'm putting this in a lavender latte tomorrow and naming it after you.",
+      "lines": ["The Swamp Rabbit Cafe sits right on the trail. Half my regulars arrive by bike.", "Please don't bring me coffee beans. I smell coffee for eight hours a day. I dream in espresso.", "I deliver by bike because the trail is faster than traffic. Also, it's way prettier.", "I want to open my own little bakery someday. Biscuits and honey, nothing fancy, everything good.", "You're not a customer anymore. You're a regular. That's the highest honor I give."],
+      "keepsake": {"name": "Swamp Rabbit mug", "desc": "June's favorite chipped mug. 'It's lucky. Don't wash the chip.'", "kind": "shelf", "color": "6aa86a"},
+      "outfit": ["basket_wicker", "jersey_swamp_green"],
+      "special": {"name": "Biscuit recipe card", "desc": "June's secret biscuit recipe, framed. Buttermilk is involved.", "kind": "wall", "color": "e3bb63"},
+      "moment": ["Here. On the house. And before you say anything: yes, I made this one just for you.", "When I first moved here I didn't know anybody. Then the regulars became my people.", "And now you're one of them. Don't be a stranger, okay?"]
+    },
+    "marcus_bell": {
+      "loves": ["bbq_plate", "pizza_box"], "likes": ["food", "southern"], "dislikes": ["greens", "flowers"],
+      "love_line": "Barbecue! You know the way to a ballpark man's heart.",
+      "lines": ["Fluor Field opened in 2006. That left-field wall is a copy of Fenway's Green Monster.", "I've been selling peanuts since I was sixteen. The secret is the underhand lob. Never overhand.", "My dad brought me to games at the old Municipal Stadium. Now I bring my nephew to Fluor Field.", "I dream of throwing out a first pitch. Just once. From the mound, not the aisle.", "Upper deck, row twelve, seat four. That's yours whenever you want it."],
+      "keepsake": {"name": "Signed peanut bag", "desc": "A Fluor Field peanut bag, signed by Marcus: 'Best catch I ever saw.'", "kind": "shelf", "color": "c8483c"},
+      "outfit": ["outfit_hoodie", "hat_cap"],
+      "special": {"name": "Ballpark pennant", "desc": "A felt pennant from Marcus's first season in the stands.", "kind": "wall", "color": "2e5c8a"},
+      "moment": ["Come here, look at this view. Empty ballpark, golden light.", "Every seat out there has a story. A first date, a first catch, a last game with somebody's grandpa.", "Glad I got to add yours. You're good people."]
+    },
+    "lena_sorensen": {
+      "loves": ["coffee_beans", "pastry_box"], "likes": ["coffee", "baked"], "dislikes": ["ice_cream"],
+      "love_line": "Good coffee before a dawn flight. You know the checklist.",
+      "lines": ["The Greenville Downtown Airport is one of the busiest general aviation airports in the state.", "Every pilot uses a checklist, even after ten thousand hours. Especially after ten thousand hours.", "My first solo, I was so nervous I read the checklist out loud to an empty cockpit.", "Teaching is better than flying. Almost. Watching someone's first landing never gets old.", "You'd make a fine pilot. Calm hands and you actually read things."],
+      "keepsake": {"name": "Pilot's logbook", "desc": "A fresh logbook. Lena wrote your name on the first page.", "kind": "shelf", "color": "3f86b8"},
+      "outfit": ["helmet_blue_ridge", "outfit_business"],
+      "special": {"name": "Sectional chart", "desc": "An aviation chart of the Upstate, with KGMU circled in gold.", "kind": "wall", "color": "536f50"},
+      "moment": ["Stand with me by the fence. Watch this one take off.", "Every time the wheels leave the ground I feel like I'm sixteen again.", "Thanks for keeping me company. Blue skies, friend."]
+    },
+    "walt_pruitt": {
+      "loves": ["pastry_box", "wildflowers"], "likes": ["sweets", "flowers", "nature"], "dislikes": ["bubble_tea"],
+      "love_line": "Wildflowers! I'll put them in the trishaw's basket for my next passenger.",
+      "lines": ["The Roger C. Peace Adaptive Sports Center keeps everybody playing, whatever their body does.", "Some of my passengers haven't felt the wind on a bike in twenty years. You should see their faces.", "I taught shop class for thirty years. Now I teach people to slow down and look.", "My late wife loved the trail. Every ride I give is a little bit for her.", "Front seat's always yours, friend. Always."],
+      "keepsake": {"name": "Trishaw bell", "desc": "The old brass bell from Walt's first trishaw season.", "kind": "shelf", "color": "d6a640"},
+      "outfit": ["bell_brass", "outfit_flannel"],
+      "special": {"name": "Passenger thank-you quilt square", "desc": "A quilt square stitched by one of Walt's passengers. It reads 'Wind in our hair.'", "kind": "wall", "color": "e14b4b"},
+      "moment": ["Let me pedal you for once. Sit, sit.", "Look at the river from down here. Different, isn't it? Slower. Better.", "Everybody deserves this. You did, too."]
+    },
+    "tasha_grier": {
+      "loves": ["coffee_beans", "pastry_box"], "likes": ["coffee", "sweets", "food"], "dislikes": ["river_stone"],
+      "love_line": "Coffee for the early route? Lord, you're an angel.",
+      "lines": ["Greenlink runs the city buses. I've driven the same route so long the kids I drove to school now drive me to the doctor.", "I know who gets off where. Mrs. Johnson, Pleasantburg Drive, Tuesdays. Never misses.", "The best part of my job is the 'thank you' when people step off.", "Nicholtown raised me. I bought my mama's house back when it came up for sale.", "You're one of my regulars now. That means I'll wait for you if you're running."],
+      "keepsake": {"name": "Retired bus route sign", "desc": "An old Greenlink route card, signed 'Ride anytime. Tasha.'", "kind": "wall", "color": "4eaac0"},
+      "outfit": ["outfit_rain", "helmet_blue"],
+      "special": {"name": "Golden transfer pass", "desc": "A gold-painted bus pass in a frame. 'Lifetime regular.'", "kind": "wall", "color": "e3bb63"},
+      "moment": ["End of the line, everybody off! Except you. Sit a minute.", "Every day I drive this city in a circle and every day it's a little different.", "Thanks for riding with me. You make the route feel short."]
+    },
+    "hollis_kemp": {
+      "loves": ["river_stone", "pinecone"], "likes": ["nature", "found", "coffee"], "dislikes": ["wrapped_gift", "pizza_box"],
+      "love_line": "Found it yourself? Those are the best kind of gifts.",
+      "lines": ["Great blue herons hunt the shallows below the falls. Stand still long enough and they forget you.", "I don't like wrapping paper. The birds don't either. It ends up in the river.", "I started birding after my dad passed. He kept a list in a little green notebook. I still use it.", "One day I want to see a kingfisher dive under Liberty Bridge on camera. One clean shot.", "You're a good birding partner. You know how to be quiet."],
+      "keepsake": {"name": "Heron feather", "desc": "A molted great blue heron feather in a glass tube.", "kind": "shelf", "color": "7fb7d9"},
+      "outfit": ["back_sling_market", "hat_bucket_reedy"],
+      "special": {"name": "Dad's bird list", "desc": "A copy of the first page of the little green notebook, framed.", "kind": "wall", "color": "6f7a45"},
+      "moment": ["Shh. Come stand right here. Slowly.", "Kingfisher. Right there on the branch. My dad's favorite bird.", "I'm glad you saw it with me. Thank you, friend."]
+    },
+    "nico_vance": {
+      "loves": ["postcard_print", "bubble_tea"], "likes": ["art", "photo", "drink"], "dislikes": ["greens"],
+      "love_line": "A print of your postcard? Your framing is getting really good.",
+      "lines": ["Greenville's walls are full of murals now. The West End and the Village are my favorite canvases.", "Every mural starts with asking the neighbors what the wall should say.", "I used to tag walls. A muralist down the street caught me and handed me a better brush.", "My dream wall is a mill smokestack. Thirty feet of color in the sky.", "I'm painting you into my next mural. Small, in a corner. You'll find it."],
+      "keepsake": {"name": "Paint-splattered sketchbook", "desc": "Nico's old sketchbook, full of wall ideas.", "kind": "shelf", "color": "5b6fb5"},
+      "outfit": ["jersey_mill_indigo", "paint_mill_brick"],
+      "special": {"name": "Mini mural panel", "desc": "A painted panel of the Reedy at sunset, signed by Nico.", "kind": "wall", "color": "e07a5f"},
+      "moment": ["Okay, okay. Turn around. Now look.", "That's my first wall. Ten years old and still bright. The neighbors keep it touched up.", "Art's better when somebody's there to see it. Thanks for seeing it."]
+    },
+    "bev_tolliver": {
+      "loves": ["coffee_beans", "pickles"], "likes": ["coffee", "food", "local"], "dislikes": ["flowers"],
+      "love_line": "Coffee! You can't true a wheel without it.",
+      "lines": ["Travelers Rest grew up as a trail town. Riders roll in from Greenville all day.", "I can hear a loose spoke from across the shop. Ping. Ping. Drives me nuts.", "I opened the shop with my savings and a borrowed truing stand. Still have the stand.", "I want every kid in TR to have a working bike. That's the whole plan.", "You've got a lifetime of free tune-ups. Don't tell the other customers."],
+      "keepsake": {"name": "Spoke wrench", "desc": "A well-loved spoke wrench from Bev's bench.", "kind": "shelf", "color": "2b2b2b"},
+      "outfit": ["wheels_sunset", "light_trail_beam"],
+      "special": {"name": "Vintage bike poster", "desc": "Bev's favorite poster from the shop wall, a Swamp Rabbit Trail ride.", "kind": "wall", "color": "da7142"},
+      "moment": ["Come here, I want to show you something in the back.", "This was my first bike. Rusty, slow, perfect. It's how I fell in love with riding.", "Thanks for riding up to see me so often. You're family at this shop now."]
+    },
+    "sam_hartsell": {
+      "loves": ["postcard_print", "coffee_beans"], "likes": ["art", "coffee", "baked"], "dislikes": ["ice_cream"],
+      "love_line": "A postcard print! I'll use it as a bookmark in something wonderful.",
+      "lines": ["My staff pick for you this week is a book about rivers. I'm told you like rivers.", "Ice cream and books do not mix. I have a sign about it. Abby next door finds this hilarious.", "I opened the shop after the library saved my life as a kid. Every town needs a place to sit and read.", "I'm writing a novel set in Travelers Rest. Very slowly. Very, very slowly.", "There's a chair by the window that's yours now. I put a sign on it."],
+      "keepsake": {"name": "First edition bookmark", "desc": "A pressed-leaf bookmark with Sam's handwriting: 'Keep reading.'", "kind": "shelf", "color": "6f7a45"},
+      "outfit": ["back_sling_market", "outfit_hoodie"],
+      "special": {"name": "Staff pick shelf card", "desc": "Your own handwritten staff pick card from the shop, framed.", "kind": "wall", "color": "f4e9c8"},
+      "moment": ["Sit, sit. I want to read you something.", "It's the first page of my novel. You're the first person to hear it.", "Well? No, don't answer. Just come back and I'll read you the second page."]
+    },
+    "carla_ayers": {
+      "loves": ["pinecone", "autumn_leaf"], "likes": ["nature", "found"], "dislikes": ["wrapped_gift", "takeout_box"],
+      "love_line": "You found this on the ground and didn't pick it off a tree? That's leave-no-trace done right.",
+      "lines": ["Paris Mountain became a state park in the 1930s. The Civilian Conservation Corps built a lot of what you see here.", "Takeout boxes end up on my trails. Please don't give me one. I will make you carry it out.", "I grew up three counties over. Paris Mountain was the first place that felt like mine.", "One day I'd love to see the old fire tower rebuilt so kids can see the whole Upstate.", "Honorary ranger. That's you. I made the badge myself."],
+      "keepsake": {"name": "Junior ranger badge", "desc": "A carved wooden badge: 'Honorary Ranger, Paris Mountain.'", "kind": "shelf", "color": "8a6b3d"},
+      "outfit": ["hat_beanie_paris", "outfit_gardener"],
+      "special": {"name": "Lake Placid trail map", "desc": "Carla's own annotated trail map of Paris Mountain.", "kind": "wall", "color": "536f50"},
+      "moment": ["Quiet now. Listen to the woods.", "That owl calls every evening at this time. I've never told anyone where it nests.", "I trust you. Take care of the mountain for me, okay?"]
+    },
+    "mateo_rivera": {
+      "loves": ["ice_cream", "pizza_box"], "likes": ["sweets", "food"], "dislikes": ["greens", "flowers"],
+      "love_line": "ICE CREAM! You're the best! Don't tell Ivy!",
+      "lines": ["The Honor Tower at Unity Park is SO tall. I've climbed it like a hundred times.", "Greens are gross. Mom says they make you fast. I'm already fast.", "I want to be a race car driver. Or a surfer. Or a race car surfer.", "Ivy is kind of okay. Don't tell her I said that.", "You're my best grown-up friend. Want to race? I'll let you win. No I won't."],
+      "keepsake": {"name": "Mateo's trophy", "desc": "A plastic trophy: 'Second fastest in Greenville (after Mateo).'", "kind": "shelf", "color": "e3bb63"},
+      "outfit": ["flag_safety", "jersey_peach"],
+      "special": {"name": "Crayon portrait", "desc": "Mateo's drawing of you and him racing up the Honor Tower.", "kind": "wall", "color": "e14b4b"},
+      "moment": ["Okay, okay, come here, I have to tell you a secret.", "I'm kind of scared of the top of the tower. But when you're with me it's fine.", "Ready? Let's go! Last one up is a soggy noodle!"]
+    },
+    "ivy_rivera": {
+      "loves": ["autumn_leaf", "wildflowers"], "likes": ["nature", "found", "flowers"], "dislikes": ["coffee_beans"],
+      "love_line": "A leaf! Is it a red maple? It is! I'm putting it in my book!",
+      "lines": ["Sycamores have bark that peels off like a puzzle. There's lots by the river.", "Coffee smells like burnt toast. Mom drinks it ALL the time.", "I have a leaf book. It has forty-three leaves. Now forty-four.", "When I grow up I want to be a tree scientist. That's a real job. It's called a dendrologist.", "You're my second favorite person. After Mom. Mateo is fourth."],
+      "keepsake": {"name": "Ivy's leaf page", "desc": "A page from Ivy's leaf book, carefully labelled.", "kind": "wall", "color": "e8955a"},
+      "outfit": ["hat_straw_market", "paint_peach"],
+      "special": {"name": "Friendship bracelet", "desc": "A bead bracelet Ivy made. It spells your name, almost.", "kind": "shelf", "color": "f2a477"},
+      "moment": ["Hold out your hand. Close your eyes!", "It's a feather AND a leaf! The two best things! For you!", "Now we're best friends. That's the rules."]
+    },
+    "elena_rivera": {
+      "loves": ["coffee_beans", "pastry_box"], "likes": ["coffee", "sweets", "baked"], "dislikes": ["ice_cream"],
+      "love_line": "Coffee. You beautiful, beautiful human.",
+      "lines": ["Unity Park opened in 2022. The splash pad saved my summer, I'm not exaggerating.", "Please don't give me ice cream. If the kids see it, it's over.", "I'm a nurse. Night shifts, then park mornings. Coffee is not optional.", "I want the kids to grow up knowing this park's history. It was two parks once, and one of them was the city's park for Black families.", "Thank you for being so kind to my kids. And to me. It means more than you know."],
+      "keepsake": {"name": "Family picnic blanket", "desc": "A well-loved checkered blanket from the Riveras' park days.", "kind": "rug", "color": "e14b4b"},
+      "outfit": ["back_daypack_bwg", "outfit_hoodie"],
+      "special": {"name": "Rivera family photo", "desc": "Elena, Mateo and Ivy at the splash pad, all soaking wet. Signed by all three.", "kind": "wall", "color": "7fb7d9"},
+      "moment": ["Sit with me. Five minutes. They're playing, I'm sitting. This is rare.", "Some days I wonder if I'm doing enough. Then they laugh like that.", "Thanks for being a friend to our whole family."]
+    },
+    "gus_petrakis": {
+      "loves": ["bubble_tea", "pizza_box"], "likes": ["drink", "food", "sweets"], "dislikes": ["greens", "bread"],
+      "love_line": "Bubble tea! Pearls are the fuel of champions, bro.",
+      "lines": ["Main Street's curb cuts are perfect for skating. The ones by the Peace Center? Chef's kiss.", "I wiped out on Liberty Bridge once. Never again. It's a footbridge, it's not for tricks.", "My parents run a diner. They want me to take it over. I want to skate for a living.", "Maybe I'll open a skate shop next to the diner. Best of both worlds.", "You're my skate buddy now. That's a lifetime thing. No take-backs."],
+      "keepsake": {"name": "Cracked skate wheel", "desc": "The wheel from Gus's first big trick, cracked and proud.", "kind": "shelf", "color": "7cf2d0"},
+      "outfit": ["deck_falls_blue", "outfit_skater"],
+      "special": {"name": "Signed skate deck", "desc": "Gus's old deck, signed and mounted for the wall.", "kind": "wall", "color": "3f86b8"},
+      "moment": ["Okay okay okay. Watch. I've been practicing this for weeks.", "I did it! Did you see it? I've never landed that with anyone watching!", "You're good luck, you know that? Stick around."]
+    },
+    "odessa_pike": {
+      "loves": ["flowers", "jam"], "likes": ["flowers", "sweets", "local"], "dislikes": ["peaches", "greens"],
+      "love_line": "Flowers! I grow food all week. Nobody ever brings the farmer flowers.",
+      "lines": ["The Saturday Market fills Main Street every Saturday morning in season.", "Don't bring me peaches, sugar. I've got two thousand of 'em on trees at home.", "My granddaddy farmed this land. Then my daddy. Now me, and my daughter after.", "I want to teach a gardening class at Unity Park someday. Kids should know where tomatoes come from.", "You'll always get the best heirlooms from me. First pick."],
+      "keepsake": {"name": "Heirloom seed packet", "desc": "Seeds from Odessa's great-grandmother's tomato line, labelled by hand.", "kind": "shelf", "color": "c8483c"},
+      "outfit": ["hat_straw_market", "outfit_gardener"],
+      "special": {"name": "Farm sign", "desc": "A painted wooden sign from Odessa's market stall.", "kind": "wall", "color": "d9b46a"},
+      "moment": ["Come here, sugar. Taste this. First tomato of the season.", "That's a hundred years of my family in one bite.", "I'm glad I get to share it with you. You've become part of the farm."]
+    },
+    "frank_duckett": {
+      "loves": ["picnic_sandwich", "coffee_beans"], "likes": ["food", "coffee", "picnic"], "dislikes": ["flowers", "postcard_print"],
+      "love_line": "A sandwich for the dock? Now we're fishin'.",
+      "lines": ["Furman Lake's got bass, bream and one big old catfish I call the Professor.", "I fixed engines for forty years. Fish are harder. Fish have opinions.", "My son used to fish here with me. He lives in Atlanta now. Calls every Sunday.", "One day I'll catch the Professor. And then I'll let him go. He's earned it.", "You're the best fishin' buddy I've had since my boy. Don't scare the fish, though."],
+      "keepsake": {"name": "Lucky lure", "desc": "Frank's best lure. 'Never caught the Professor, but it tried.'", "kind": "shelf", "color": "e8955a"},
+      "outfit": ["hat_bucket_reedy", "outfit_flannel"],
+      "special": {"name": "The Professor, sketched", "desc": "Frank's pencil sketch of the legendary Furman Lake catfish.", "kind": "wall", "color": "6f7a45"},
+      "moment": ["Shh. Look. Right there under the dock. See him?", "That's the Professor. Forty years I've been after him. First time I've seen him clear.", "Glad you were here for it. Some things are better shared."]
+    },
+    "mira_castellanos": {
+      "loves": ["coffee_beans", "bubble_tea"], "likes": ["coffee", "drink"], "dislikes": ["bbq_plate"],
+      "love_line": "Coffee! For the commute! You're a hero.",
+      "lines": ["Travelers Rest to downtown is about ten miles on the Swamp Rabbit. Twenty-five minutes on the e-bike.", "Rain, shine, cold. I only skip the ride when it storms. Lightning is not my friend.", "I sold my car three years ago. Best decision I ever made. I'm happier and I'm saving money.", "I want my company to put showers in the office so more people bike in.", "You're the reason my commute has gotten fun. We should ride together sometime."],
+      "keepsake": {"name": "Commuter bell", "desc": "Mira's spare bell. 'For getting there happy.'", "kind": "shelf", "color": "d6a640"},
+      "outfit": ["light_trail_beam", "outfit_rain"],
+      "special": {"name": "Odometer plaque", "desc": "A plaque marking Mira's 10,000th commuting mile.", "kind": "wall", "color": "4eaac0"},
+      "moment": ["Ride with me to the next mile marker. Easy pace.", "This is my favorite stretch of the commute. Right here, where the trees open up.", "It's nicer with company. Thanks for riding with me."]
+    },
+    "ted_albright": {
+      "loves": ["pastry_box", "coffee_beans"], "likes": ["baked", "coffee"], "dislikes": ["wildflowers"],
+      "love_line": "Pastries! That's a ninety-ninth percentile gift.",
+      "lines": ["Trail counters log every rider and walker. The Swamp Rabbit sees hundreds of thousands of trips a year.", "Saturdays are the busiest. Sunday afternoons a close second. Rainy Tuesdays, just me.", "I used to be an accountant. Now I count people having fun. Much better data.", "I want to put a public display at every trailhead, showing today's count. People love seeing they count.", "You've been counted 1,247 times. I checked. That's a lot of friendship."],
+      "keepsake": {"name": "Retired trail counter", "desc": "An old infrared counter Ted rescued. It still clicks.", "kind": "shelf", "color": "547cac"},
+      "outfit": ["flag_safety", "helmet_red"],
+      "special": {"name": "Busiest day chart", "desc": "Ted's hand-plotted chart of the busiest day in trail history.", "kind": "wall", "color": "e3bb63"},
+      "moment": ["Look at this. Look at this number.", "That's how many people used the trail today. Every one of them got somewhere happier.", "And you were one of them. Thanks for being part of my data, friend."]
+    },
+    "louise_farr": {
+      "loves": ["flowers", "pastry_box"], "likes": ["flowers", "sweets", "art"], "dislikes": ["pizza_box", "bbq_plate"],
+      "love_line": "Flowers! Like opening night bouquets. Darling, thank you.",
+      "lines": ["The Peace Center opened in 1990. I've ushered there since nearly the beginning.", "Never bring food into the theater, darling. Never. I've seen things.", "I wanted to be on stage. Turns out I was happiest in the aisle, helping people find their seats.", "My dream is to see a show from the stage looking out. Just once, at an empty house.", "You'll always have a seat with me. Center orchestra, row G."],
+      "keepsake": {"name": "Program collection", "desc": "A stack of Peace Center programs, tied with a red ribbon.", "kind": "shelf", "color": "e14b4b"},
+      "outfit": ["outfit_business", "neck_bandana_peach"],
+      "special": {"name": "Usher's flashlight", "desc": "Louise's old usher flashlight, mounted in a shadow box.", "kind": "wall", "color": "f4e9c8"},
+      "moment": ["Come, come. The lawn is lovely at this hour.", "Listen. You can hear the river from here, even with an orchestra tuning.", "I've had a wonderful life in that theater. I'm glad you're in it now."]
+    },
+    "benji_tran": {
+      "loves": ["bubble_tea", "takeout_box"], "likes": ["drink", "food"], "dislikes": ["flowers"],
+      "love_line": "Boba! I can drink this at a red light. Kidding. Mostly.",
+      "lines": ["Downtown is all about the racing line. Main, Falls, Broad, Fluor Field. I've got it timed.", "Flowers get crushed in the bag. Learned that the hard way. Valentine's Day was chaos.", "I moved here for college and stayed for the bike lanes.", "I want to start a courier co-op. Owned by the riders. Paid fairly.", "You're the only person I'd let draft behind me. That's trust."],
+      "keepsake": {"name": "Courier bag patch", "desc": "Benji's old bag patch: 'Downtown in 4.'", "kind": "wall", "color": "c8483c"},
+      "outfit": ["back_sling_market", "jersey_swamp_green"],
+      "special": {"name": "Courier map", "desc": "Benji's annotated downtown map with every shortcut marked.", "kind": "wall", "color": "4eaac0"},
+      "moment": ["Okay. Stop. Breathe. No package. Just look.", "I ride this street fifty times a day and never stop to see it.", "Thanks for slowing me down. I needed it."]
+    },
+    "grace_holloway": {
+      "loves": ["postcard_print", "honey"], "likes": ["art", "photo", "sweets"], "dislikes": ["pizza_box"],
+      "love_line": "A postcard print! I'll pin it to the reference desk.",
+      "lines": ["Hughes Main Library is on Heritage Green, next to the museums. It's my favorite building downtown.", "No pizza in the library. I have a sixth sense for pizza. I can smell it from the stacks.", "Charles Townes, who helped invent the laser, was born right here in Greenville. There's a statue of him on Main.", "I want to start a statue walking tour for kids, with a story at every stop.", "You're my favorite patron. You ask good questions."],
+      "keepsake": {"name": "Library card in a frame", "desc": "A Hughes Main Library card with your name on it, framed by Grace.", "kind": "wall", "color": "547cac"},
+      "outfit": ["back_daypack_bwg", "outfit_hoodie"],
+      "special": {"name": "Statue story booklet", "desc": "Grace's hand-bound booklet of downtown statue stories.", "kind": "shelf", "color": "e3bb63"},
+      "moment": ["Come here. This is my favorite window in the whole library.", "When I was little I read here every afternoon until closing. Every single book on that shelf.", "Now I get to hand them to other kids. And to friends like you."]
+    },
+    "ray_mabry": {
+      "loves": ["bbq_plate", "honey"], "likes": ["food", "sweets"], "dislikes": ["ice_cream"],
+      "love_line": "Barbecue after hill repeats. That's the dream.",
+      "lines": ["The Paperclip is the switchback climb up Paris Mountain. Cyclists come from all over for it.", "Ice cream is for after the climb. Never before. I learned that one the hard way.", "I started climbing hills to get my head straight. It worked. Mostly.", "I want to ride the Paperclip a hundred times in a year. I'm at sixty-two.", "You're my climbing buddy. We suffer together. That's friendship."],
+      "keepsake": {"name": "Paperclip medal", "desc": "A homemade medal: 'Survived the Paperclip with Ray.'", "kind": "shelf", "color": "e3bb63"},
+      "outfit": ["helmet_blue_ridge", "outfit_cycling"],
+      "special": {"name": "Elevation profile print", "desc": "The Paperclip's elevation profile, framed. Steep.", "kind": "wall", "color": "da7142"},
+      "moment": ["Top of the climb. Turn around. Look.", "That's the whole Upstate. Every time I get here, the hard part's worth it.", "Thanks for climbing with me. It's lonelier without you."]
+    },
+    "ana_beltran": {
+      "loves": ["wildflowers", "honey"], "likes": ["nature", "flowers", "sweets"], "dislikes": ["coffee_beans", "bbq_plate"],
+      "love_line": "Wildflowers. You found peace and brought it to me.",
+      "lines": ["Falls Park has the best hammock trees in Greenville. Shade and the sound of the falls.", "Coffee makes me jittery. Hammocks and jitters do not mix.", "I used to work eighty-hour weeks. Then I fell asleep in a hammock by the Reedy and didn't want to wake up.", "I want to teach a 'rest is productive' class. Two trees, one strap, zero emails.", "You get it. Rest isn't lazy. It's part of the ride."],
+      "keepsake": {"name": "Spare hammock strap", "desc": "Ana's favorite strap, rolled and tied with a ribbon.", "kind": "shelf", "color": "6aa86a"},
+      "outfit": ["hat_bucket_reedy", "back_daypack_bwg"],
+      "special": {"name": "Hammock", "desc": "Ana's spare hammock. 'For a corner of your home with good light.'", "kind": "rug", "color": "f2a477"},
+      "moment": ["Lie back. Close your eyes. Just listen.", "That's the falls, the wind, and nothing else. No phones. No lists.", "Come back whenever you need this. I'll save you the second tree."]
+    },
+    "otis_greer": {
+      "loves": ["coffee_beans", "postcard_print"], "likes": ["coffee", "art", "photo"], "dislikes": ["bubble_tea"],
+      "love_line": "A postcard. History happens every day, and you're saving it.",
+      "lines": ["Sterling High School educated generations of Black students in Greenville. The building burned in 1967. There's a memorial now.", "Young folks drink sugar through a straw now. Bubble tea. I'll stick with my coffee.", "I went to Sterling. We marched for civil rights downtown. Some of my classmates sat in at the lunch counters.", "I want young people to know the full story of this city. The beautiful parts and the hard parts.", "You listen to the whole story. That's the most important thing a person can do."],
+      "keepsake": {"name": "Sterling High pennant", "desc": "A reproduction Sterling High pennant, from Otis.", "kind": "wall", "color": "c8483c"},
+      "outfit": ["outfit_business", "hat_cap"],
+      "special": {"name": "Class photograph", "desc": "A copy of Otis's Sterling High class photo, framed.", "kind": "wall", "color": "8a6b3d"},
+      "moment": ["Walk with me to the statue. Slow pace. I'm old.", "Every name I tell you, I knew. They were brave. They were children.", "Thank you for remembering them with me."]
+    },
+    "kim_yarbrough": {
+      "loves": ["bubble_tea", "takeout_box"], "likes": ["drink", "food"], "dislikes": ["honey", "jam"],
+      "love_line": "Boba after a route-setting day? You're perfect.",
+      "lines": ["Hampton Station turned old warehouses into climbing, food and breweries. Good bones.", "Sticky stuff and climbing don't mix. Honey on chalky hands? Nightmare.", "I climbed outside for ten years before setting indoor routes. Now I make puzzles out of plastic.", "I want to set a route that tells a story. Start at the Reedy, top out at the Blue Ridge.", "I named a route after you. It's a V3. Friendly but honest."],
+      "keepsake": {"name": "Chalk bag", "desc": "Kim's old chalk bag, still dusty.", "kind": "shelf", "color": "5fa8c8"},
+      "outfit": ["outfit_skater", "jersey_mill_indigo"],
+      "special": {"name": "Climbing hold", "desc": "A mounted climbing hold from your namesake route.", "kind": "wall", "color": "e8955a"},
+      "moment": ["Top out with me. Okay, I'll belay. Go.", "You did it. First try. I set it for you, you know.", "Climbing's about trust. Thanks for trusting me."]
+    },
+    "dev_kapoor": {
+      "loves": ["postcard_print", "coffee_beans"], "likes": ["art", "photo", "coffee"], "dislikes": ["ice_cream"],
+      "love_line": "A print of yours! Look at that light. You've got the eye.",
+      "lines": ["Liberty Bridge opened in 2004. It's held up on one side only. Shoot it from below and it looks like it's flying.", "Ice cream and cameras? I've lost a lens to a drip. Never again.", "I picked up my grandfather's old film camera at fourteen and I've been chasing light ever since.", "I want a gallery show of Greenville at golden hour. Every neighborhood.", "You're the best photo buddy I've had. You never complain about waiting for clouds."],
+      "keepsake": {"name": "Grandfather's lens cap", "desc": "A brass lens cap from Dev's grandfather's camera.", "kind": "shelf", "color": "d6a640"},
+      "outfit": ["neck_bandana_peach", "outfit_hoodie"],
+      "special": {"name": "Golden hour print", "desc": "Dev's best shot of Liberty Bridge at golden hour, signed.", "kind": "wall", "color": "f2cd6a"},
+      "moment": ["Freeze. Don't move. Okay... got it.", "That's you. On the bridge. In my favorite light.", "That one's going in the show. Thanks for being my friend, and my model."]
+    },
+    "hattie_sims": {
+      "loves": ["flowers", "pastry_box"], "likes": ["flowers", "baked", "sweets"], "dislikes": ["greens"],
+      "love_line": "Zinnias! My mama grew these by the porch.",
+      "lines": ["Poe Mill opened in the 1890s. The whistle told us when to wake, eat and sleep.", "Don't bring me greens, child. I've got a garden full of collards.", "I've grown tomatoes in this same patch for sixty years. The dirt knows me.", "I want my garden to feed the neighbors after I'm gone. My grandson says he'll keep it.", "You're welcome in my garden anytime. Mind the tomatoes."],
+      "keepsake": {"name": "Seed jar", "desc": "A jar of Hattie's saved seeds, labelled in pencil.", "kind": "shelf", "color": "6aa86a"},
+      "outfit": ["hat_straw_market", "outfit_gardener"],
+      "special": {"name": "Pressed fig leaf", "desc": "A fig leaf from Hattie's old tree, pressed and framed.", "kind": "wall", "color": "6f7a45"},
+      "moment": ["Come sit in the shade with me.", "This fig tree was planted the year I was born. We're old together.", "Bring your children here someday. Tell them Hattie said hello."]
+    },
+    "carlos_mendez": {
+      "loves": ["takeout_box", "bbq_plate"], "likes": ["food", "southern"], "dislikes": ["flowers", "ice_cream"],
+      "love_line": "Food for the team? You'd make a great assistant coach.",
+      "lines": ["Sirrine Stadium has hosted Friday night football for generations.", "Ice cream before practice? Absolutely not. After practice, we'll talk.", "I played here in high school. Never the star. Always the guy who kept everyone together.", "I want every kid on my team to graduate. That's the only stat I care about.", "You've got the heart of a teammate. That's rare."],
+      "keepsake": {"name": "Game ball", "desc": "A signed game ball from Coach Mendez's team.", "kind": "shelf", "color": "8a6b3d"},
+      "outfit": ["outfit_hoodie", "helmet_red"],
+      "special": {"name": "Team jersey", "desc": "A framed team jersey with your name on the back.", "kind": "wall", "color": "c8483c"},
+      "moment": ["Come down to the field with me.", "Empty stadium, Friday lights. This is church for me.", "You're part of the team now. Always."]
+    },
+    "pearl_oakes": {
+      "loves": ["river_stone", "flowers"], "likes": ["nature", "art", "flowers"], "dislikes": ["pizza_box"],
+      "love_line": "A river stone. I'll name a glaze after where you found it.",
+      "lines": ["Union Bleachery was a textile finishing plant. Old mills make perfect studios. Light from every side.", "Pizza grease and clay don't mix. Ask me how I know.", "I learned to throw pots from my grandmother. She dug her own clay from a creek bank.", "I want to fire a kiln with the whole neighborhood's pots. A community firing.", "I made a cup with your thumbprint in the glaze. Don't ask how I got it."],
+      "keepsake": {"name": "Creek-glaze cup", "desc": "A small cup in Pearl's 'Reedy Blue' glaze.", "kind": "shelf", "color": "2f6f8f"},
+      "outfit": ["hat_bucket_reedy", "outfit_gardener"],
+      "special": {"name": "Vase in your glaze", "desc": "A tall vase glazed in a new color Pearl named after you.", "kind": "shelf", "color": "e07a5f"},
+      "moment": ["Put your hands on the wheel. I'll guide you.", "Feel that? That's the clay finding its center. You found yours too.", "We made this together. Keep it."]
+    },
+    "wes_lindqvist": {
+      "loves": ["coffee_beans", "picnic_sandwich"], "likes": ["coffee", "food"], "dislikes": ["flowers"],
+      "love_line": "Coffee and a wrench. That's a full toolkit.",
+      "lines": ["Bike-share docks downtown let you grab a bike and drop it near the Falls.", "Flowers in a bike basket? They're dead by Broad Street. Trust me.", "I fixed my first bike at eight with a spoon and a lot of stubbornness.", "I want every dock in the city full and every bike rolling. Zero flats.", "You're the most considerate rider I know. You always check your seat height."],
+      "keepsake": {"name": "Dock key", "desc": "A retired bike-share dock key, polished and tagged.", "kind": "shelf", "color": "4eaac0"},
+      "outfit": ["wheels_glow", "paint_swamp_green"],
+      "special": {"name": "Golden bike tire", "desc": "A gold-painted tire hung like a wreath.", "kind": "wall", "color": "e3bb63"},
+      "moment": ["Look at this. Every dock full. Every bike tuned.", "Took me a whole night. Nobody will ever notice. That's how it should be.", "Except you. You noticed. Thanks."]
+    },
+    "nan_whitaker": {
+      "loves": ["picnic_sandwich", "jam"], "likes": ["food", "sweets", "picnic"], "dislikes": ["coffee_beans"],
+      "love_line": "A sandwich! Biscuit will want half. Biscuit does not get half.",
+      "lines": ["Cleveland Park runs along the Reedy, with the zoo at one end. Best dog walks in town.", "Coffee makes my hands shake and then the leashes tangle. No thank you.", "I've walked dogs in Cleveland Park since I retired. I know every dog's name and half the owners'.", "I want a dog-friendly bench at every corner of the park. With water bowls.", "The dogs like you. That's how I know you're good people."],
+      "keepsake": {"name": "Spare leash", "desc": "A sturdy leash with a tag: 'Biscuit's backup.'", "kind": "shelf", "color": "d0682c"},
+      "outfit": ["back_sling_market", "outfit_flannel"],
+      "shortcut": {"level": 2, "id": "bridge_cleveland_park", "line": "Oh! That old footbridge across the Reedy? My neighbor's handy with tools, and the dogs and I were tired of the long way round. We mended it this morning. Go on, try it."},
+      "special": {"name": "Portrait of the pack", "desc": "Nan's photo of every dog she walks, all sitting at once. A miracle.", "kind": "wall", "color": "a87a45"},
+      "moment": ["Sit, all of you! Good. Now, you sit too.", "These dogs are my family. And now you're in the pack.", "They'll wag every time they see you. That's a promise."]
+    },
+    "jo_pemberton": {
+      "loves": ["bubble_tea", "takeout_box"], "likes": ["drink", "food"], "dislikes": ["ice_cream"],
+      "love_line": "Fuel! Thanks, teammate.",
+      "lines": ["The Roger C. Peace Adaptive Sports Center gets people of all abilities onto the trail and the field.", "Ice cream melts on a handcycle. All over the gloves. Every time.", "I started handcycling after an accident. Turned out I'm faster now than I ever was before.", "I want a handcycle race on the Swamp Rabbit every spring. Everyone welcome.", "You keep up with me now. That's a compliment."],
+      "keepsake": {"name": "Race medal", "desc": "Jo's first handcycle race medal, given to you.", "kind": "wall", "color": "e3bb63"},
+      "outfit": ["jersey_swamp_green", "helmet_west_end"],
+      "special": {"name": "Signed race number", "desc": "Jo's championship race number, signed: 'Keep up!'", "kind": "wall", "color": "c8483c"},
+      "moment": ["Race you to the bridge! Go!", "I won. Obviously. But you were close.", "Everybody plays. That's the whole point. Thanks for playing with me."]
+    },
+    "tomas_ruiz": {
+      "loves": ["greens", "cheese"], "likes": ["veg", "local", "food"], "dislikes": ["takeout_box", "pizza_box"],
+      "love_line": "Fresh greens! I'm cooking something special with these.",
+      "lines": ["Food trucks park wherever the crowd is. Fluor Field on game nights, the Village on weekends.", "Don't bring a cook takeout. I'll just critique it.", "My grandmother taught me to cook in Michoacán. I've changed her recipe a little. Don't tell her.", "I want a little restaurant in the Village someday. Six tables. Grandmother's photo on the wall.", "Your plate's always on the house. That's my rule for family."],
+      "keepsake": {"name": "Wooden spoon", "desc": "Tomás's favorite spoon, worn smooth from years of carnitas.", "kind": "shelf", "color": "a87a45"},
+      "outfit": ["basket_wicker", "outfit_flannel"],
+      "special": {"name": "Grandmother's recipe", "desc": "A framed recipe card in Spanish, handwritten.", "kind": "wall", "color": "e8955a"},
+      "moment": ["Taste. Taste! Don't talk, just taste.", "That's my grandmother's recipe. The real one. Not the one I changed.", "I've never made it for anyone outside the family. Until now."]
+    },
+    "abby_lusk": {
+      "loves": ["peaches", "honey"], "likes": ["fruit", "sweets", "local"], "dislikes": ["ice_cream"],
+      "love_line": "Peaches! Peach season is my favorite season!",
+      "lines": ["Trail riders stop at Travelers Rest for ice cream. It's basically the law.", "Please don't bring me ice cream. I'm surrounded by ice cream. I need balance.", "I bought the counter from the old owner when she retired. She still comes in every Friday.", "I want a peach flavor so good people bike from Greenville just for it.", "Free sample for life. Every flavor. Don't tell Sam at the bookshop."],
+      "keepsake": {"name": "Ice cream scoop", "desc": "Abby's first scoop, a little bent from a hard pint.", "kind": "shelf", "color": "f2a477"},
+      "outfit": ["jersey_peach", "paint_peach"],
+      "special": {"name": "Flavor board", "desc": "The chalkboard from the counter, with a new flavor named after you.", "kind": "wall", "color": "e8955a"},
+      "moment": ["Close your eyes. Open your mouth. Trust me.", "That's the peach flavor. I finally got it right.", "You're the first to try it. Of course you are."]
+    },
+    "quinn_delgado": {
+      "loves": ["bubble_tea", "peaches"], "likes": ["drink", "fruit"], "dislikes": ["bbq_plate", "pizza_box"],
+      "love_line": "Peaches after a long run? Perfect recovery food.",
+      "lines": ["The Furman Lake loop is just about a mile. Perfect for repeats.", "Barbecue before a race? Coach would bench me.", "I walked on to the team freshman year. Nobody expected me to make it. I did.", "I want to run a sub-five mile before I graduate. I'm at five-twelve.", "You're my favorite cheering section. Lap ten's always for you."],
+      "keepsake": {"name": "Running spikes", "desc": "Quinn's old cross country spikes, laced together.", "kind": "shelf", "color": "6aa86a"},
+      "outfit": ["outfit_cycling", "jersey_swamp_green"],
+      "special": {"name": "Team photo", "desc": "Quinn's team photo, with a note: 'Our biggest fan.'", "kind": "wall", "color": "547cac"},
+      "moment": ["Run the last lap with me. Easy. Just us.", "Five-oh-nine today. Getting closer.", "Thanks for always being here. It helps more than you know."]
+    },
+    "earl_maddox": {
+      "loves": ["coffee_beans", "pastry_box"], "likes": ["coffee", "baked", "sweets"], "dislikes": ["bubble_tea"],
+      "love_line": "Coffee and a donut. Breakfast of champions, and of crop dusters.",
+      "lines": ["I flew crop dusters over the Upstate for forty years. Cotton, soybeans, you name it.", "Tea with balls in it? In my day, tea was tea.", "One time I landed in a cow pasture because the cows looked friendlier than the weather.", "I'm restoring an old biplane in this hangar. She'll fly again before I'm done.", "You're the only one who believes my stories. Most of them are true."],
+      "keepsake": {"name": "Brass propeller tip", "desc": "A propeller tip Earl saved from his first plane.", "kind": "shelf", "color": "d6a640"},
+      "outfit": ["outfit_winter", "helmet_falls_mist"],
+      "special": {"name": "Biplane blueprint", "desc": "Earl's restoration blueprint, signed with a little sketch of you as co-pilot.", "kind": "wall", "color": "547cac"},
+      "moment": ["Come on in the hangar. Look at her.", "Forty-one years I've been working on this plane. She's ready.", "And when she flies, you're riding in the second seat. That's a promise."]
+    },
+    "sofia_marsh": {
+      "loves": ["postcard_print", "coffee_beans"], "likes": ["art", "photo", "coffee"], "dislikes": ["flowers"],
+      "love_line": "A postcard! I'll sketch it into my book. Don't tell anyone.",
+      "lines": ["The Springer Street tunnel on the trail is one of my favorite sketch spots. Echoes make good lines.", "Flowers wilt before I finish drawing them. Unfair.", "I fill a sketchbook a month. Every corner of downtown is in there somewhere.", "I want to publish a sketchbook map of secret Greenville. Every shortcut, every tunnel.", "You're the only one I've shown all my secret spots to."],
+      "keepsake": {"name": "Ink pen", "desc": "Sofia's favorite fineliner. Almost out of ink. 'Use it well.'", "kind": "shelf", "color": "2b2b2b"},
+      "outfit": ["back_sling_market", "hat_beanie_paris"],
+      "special": {"name": "Secret map sketch", "desc": "Sofia's hand-drawn map of secret Greenville.", "kind": "wall", "color": "6f7a45"},
+      "moment": ["Psst. Follow me. This one's really secret.", "Nobody comes here. The best view of the river in town, and it's all ours.", "Draw it with me? I brought two pens."]
+    },
+    "cab_darius": {
+      "loves": ["bbq_plate", "takeout_box"], "likes": ["food", "southern"], "dislikes": ["flowers"],
+      "love_line": "Barbecue! Fuel for another loop of Main.",
+      "lines": ["Pedicabs are the best way to see downtown at night. Slow, quiet, and you can hear the falls.", "Flowers in the cab? They blow away by Falls Street.", "I pedal to pay for school. Engineering. Maybe I'll build a better pedicab.", "My dream: an electric-assist pedicab fleet that charges from solar panels.", "Free ride, any time. Friends don't pay."],
+      "keepsake": {"name": "Pedicab horn", "desc": "Darius's old bulb horn. Honk.", "kind": "shelf", "color": "e3bb63"},
+      "outfit": ["light_trail_beam", "outfit_hoodie"],
+      "special": {"name": "Engineering sketch", "desc": "Darius's sketch for a solar pedicab, signed.", "kind": "wall", "color": "547cac"},
+      "moment": ["Hop in. This one's on me. I'll take the long way.", "See those lights on the bridge? That's why I do this job.", "Thanks for being a friend, not just a fare."]
+    },
+    "cab_hannah": {
+      "loves": ["flowers", "pastry_box"], "likes": ["flowers", "sweets"], "dislikes": ["bbq_plate"],
+      "love_line": "Flowers for the cab! It'll be the prettiest pedicab on Main.",
+      "lines": ["First-time riders always gasp at the falls lit up at night.", "Barbecue smell gets in the seats. Sorry, no.", "I'm a dancer. Pedaling keeps my legs strong for rehearsal.", "I want to dance at the Peace Center someday. Maybe as an understudy first.", "You're my favorite passenger, and you know it."],
+      "keepsake": {"name": "Ballet ribbon", "desc": "A pink ribbon from Hannah's first pointe shoes.", "kind": "shelf", "color": "f2a477"},
+      "outfit": ["paint_peach", "jersey_peach"],
+      "special": {"name": "Show poster", "desc": "A poster from Hannah's first show, signed.", "kind": "wall", "color": "e14b4b"},
+      "moment": ["Hold on, I'll take us past the falls slow.", "I come here after rehearsal to remember why I love this city.", "Thanks for riding with me. Every ride's a little dance."]
+    },
+    "cab_pete": {
+      "loves": ["pizza_box", "picnic_sandwich"], "likes": ["food"], "dislikes": ["greens"],
+      "love_line": "Pizza! You're a lifesaver between fares.",
+      "lines": ["I know every pothole downtown by name. That one's Clarence.", "Greens? In this heat? They'd be salad soup by the Hyatt.", "I drove a delivery truck for twenty years. I like this better. People talk to you.", "I want to drive a pedicab in every big parade downtown.", "You're my favorite fare. You laugh at my pothole jokes."],
+      "keepsake": {"name": "Pothole map", "desc": "Pete's map of every named pothole downtown.", "kind": "wall", "color": "6f7a45"},
+      "outfit": ["flag_safety", "hat_cap"],
+      "special": {"name": "Parade sash", "desc": "Pete's sash from the Christmas Parade.", "kind": "wall", "color": "e14b4b"},
+      "moment": ["Hop in. I'll introduce you to Clarence.", "There he is. Clarence. Twenty years and he still won't get patched.", "Some things never change. Good friends don't either."]
+    },
+    "cab_marisol": {
+      "loves": ["jam", "pastry_box"], "likes": ["sweets", "baked"], "dislikes": ["bbq_plate"],
+      "love_line": "Jam! I'll share it with my abuela.",
+      "lines": ["I keep a blanket under the seat for chilly nights. People always need it in October.", "Barbecue in the cab? My blanket would never forgive me.", "My abuela came here from Puerto Rico. She still says Greenville is too cold.", "I want to take my abuela on a pedicab ride down Main at Christmas.", "If you ever get cold, the blanket's yours."],
+      "keepsake": {"name": "Pedicab blanket", "desc": "The famous blanket, freshly washed, folded with a note.", "kind": "rug", "color": "e8955a"},
+      "outfit": ["outfit_winter", "neck_bandana_peach"],
+      "special": {"name": "Abuela's photo", "desc": "Marisol and her abuela in the pedicab under the Christmas lights.", "kind": "wall", "color": "c8483c"},
+      "moment": ["Sit, sit. Blanket on. Look at the lights.", "I finally took my abuela on that ride. She cried. Then she said it was too cold.", "I'm glad I get to share Main Street with you too."]
+    },
+    "cab_jonah": {
+      "loves": ["pizza_box", "bubble_tea"], "likes": ["food", "drink"], "dislikes": ["flowers"],
+      "love_line": "Pizza before the game rush? Clutch.",
+      "lines": ["Game nights at Fluor Field are my busiest. Everybody wants a ride home.", "Flowers? I'm a baseball guy. Bring me a hot dog.", "I played in high school. Now I ride people to the ballpark and dream.", "I want to be the Drive's announcer someday. 'Now batting...'", "You get the front seat. Even on game nights."],
+      "keepsake": {"name": "Foul ball", "desc": "A foul ball Jonah caught bare-handed from the pedicab line.", "kind": "shelf", "color": "f4e9c8"},
+      "outfit": ["hat_cap", "jersey_mill_indigo"],
+      "special": {"name": "Scorecard", "desc": "Jonah's scorecard from the best game he ever saw.", "kind": "wall", "color": "2e5c8a"},
+      "moment": ["Listen. 'Now batting, my good friend...' How'd that sound?", "That's my announcer voice. I practice it every night.", "You're the first person I've done it for. Thanks for not laughing."]
+    },
+    "cab_tess": {
+      "loves": ["flowers", "honey"], "likes": ["flowers", "sweets", "nature"], "dislikes": ["pizza_box"],
+      "love_line": "Flowers for the river ride! You're sweet.",
+      "lines": ["Liberty Bridge lights up at night. Best seat in the house is my back seat.", "Pizza crumbs on the seats. Nope.", "I'm studying nursing. Pedicab pays the bills and the river keeps me calm.", "I want to work at a children's hospital. I want to make scared kids laugh.", "You always make me laugh. That's practice."],
+      "keepsake": {"name": "Lucky bracelet", "desc": "A beaded bracelet Tess wears on every ride.", "kind": "shelf", "color": "7fb7d9"},
+      "outfit": ["light_trail_beam", "helmet_falls_mist"],
+      "special": {"name": "Bridge lights print", "desc": "Tess's photo of Liberty Bridge lit up from her pedicab.", "kind": "wall", "color": "f2cd6a"},
+      "moment": ["Slow ride past the falls. Just look.", "I passed my exam today. You're the first person I told.", "Thanks for being my friend through all of it."]
+    },
+    "trolley_driver": {
+      "loves": ["coffee_beans", "pastry_box"], "likes": ["coffee", "sweets"], "dislikes": ["river_stone"],
+      "love_line": "Coffee for the trolley! Next stop: happiness.",
+      "lines": ["The downtown trolley is free. Hop on at any stop. Next stop, the West End.", "I call out every stop like an old friend's name. Because they are.", "I drove buses for a decade. The trolley's slower. I like slow.", "I want to drive the trolley in the Christmas Parade with lights on every window.", "Front seat's yours. Hold the pole, we're pulling out."],
+      "keepsake": {"name": "Trolley bell", "desc": "A small brass bell. Ding ding.", "kind": "shelf", "color": "d6a640"},
+      "outfit": ["bell_brass", "outfit_winter"],
+      "special": {"name": "Route sign", "desc": "A painted trolley stop sign. 'Your Stop.'", "kind": "wall", "color": "6aa86a"},
+      "moment": ["All aboard! Just us today. Special route.", "This is every stop I've ever called. And this one's yours.", "Ding ding. Welcome home, friend."]
+    },
+    "main_st_mike": {
+      "loves": ["pizza_box", "cheese"], "likes": ["food", "local"], "dislikes": ["takeout_box"],
+      "love_line": "Cheese! You know what this is? This is the start of a pizza.",
+      "lines": ["Main Street's the heart of the city, friend. Trees, patios, people. Best block in the South.", "Takeout from another pizza place? Oof. That's like bringing a casserole to a casserole party.", "Everybody's a regular if they come back twice. You've come back a lot.", "I'd love to see every kid in town get a free slice on their birthday. Working on it.", "You're family at Mike's now. That means you clean up your own crust."],
+      "keepsake": {"name": "Mike's apron", "desc": "A floury apron. 'For the friend who never misses a delivery.'", "kind": "wall", "color": "e14b4b"},
+      "outfit": ["basket_wicker", "outfit_hoodie"],
+      "special": {"name": "Pizza peel", "desc": "Mike's old pizza peel, signed and hung like a trophy.", "kind": "wall", "color": "a87a45"},
+      "moment": ["Hey, friend. Come out front with me a sec.", "This street, this block, these folks. That's what I love about Greenville.", "And you're part of it now. Pizza's always on me."]
+    },
+    "steve_eager": {
+      "loves": ["coffee_beans", "honey"], "likes": ["coffee", "sweets", "art"], "dislikes": ["ice_cream"],
+      "love_line": "Honey! For the voice. You know your musicians.",
+      "lines": ["Fall for Greenville takes over downtown every October. Food, music, Main Street full of people.", "Ice cream before a show coats your throat. Learned that onstage.", "Playing for a home crowd is the best feeling there is.", "I want every corner of Greenville in a song someday.", "You've got rhythm, friend. Next time, you're on stage with me."],
+      "keepsake": {"name": "Guitar pick", "desc": "A pick from the Greenville set, framed.", "kind": "shelf", "color": "e3bb63"},
+      "outfit": ["wheels_sunset", "helmet_red"],
+      "special": {"name": "Setlist", "desc": "A handwritten setlist from the stage, signed 'To my backup.'", "kind": "wall", "color": "2b2b2b"},
+      "moment": ["Hey, come up here. Stand where the band stands.", "Picture the street full of people. That's what it looks like from up here.", "Thanks for being part of the music. You helped bring it home."]
+    },
+    "shannon_lavrine": {
+      "loves": ["flowers", "coffee_beans"], "likes": ["flowers", "coffee"], "dislikes": ["bbq_plate"],
+      "love_line": "Flowers for the office! That'll brighten City Hall.",
+      "lines": ["A city manager keeps the daily work of the city running: streets, parks, budgets, and a lot of meetings.", "The tour you led showed visitors what makes Greenville work. People, places and a river.", "Falls Park is proof a city can give a river back to its people.", "Good cities are built one block at a time, by many hands.", "You're a great ambassador for Greenville. I mean that."],
+      "keepsake": {"name": "City lapel pin", "desc": "A City of Greenville lapel pin, in a small box.", "kind": "shelf", "color": "e3bb63"},
+      "outfit": ["outfit_business", "helmet_falls_mist"],
+      "special": {"name": "Delegation tour map", "desc": "The map from the delegate tour, framed with a thank-you.", "kind": "wall", "color": "547cac"},
+      "moment": ["Walk with me to the bridge rail a minute.", "The visitors talked about this view the whole way home.", "Thank you for showing them Greenville the way we see it."]
+    },
+    "tima_belge": {
+      "loves": ["wildflowers", "pastry_box"], "likes": ["flowers", "sweets", "baked"], "dislikes": ["bbq_plate"],
+      "love_line": "Wildflowers! The kids at the play yard will love these.",
+      "lines": ["Families need childcare close to home and close to work. It's part of what makes a neighborhood.", "Every play yard we build is a place for kids to be kids.", "The best part of community work is seeing families meet each other.", "I want every neighborhood to have a safe place for little ones.", "You helped families when it mattered. That's what a neighbor does."],
+      "keepsake": {"name": "Play yard drawing", "desc": "A crayon drawing from a child at the play yard: 'Thank you!'", "kind": "wall", "color": "f2a477"},
+      "outfit": ["hat_straw_market", "back_daypack_bwg"],
+      "special": {"name": "Play yard plaque", "desc": "A small wooden plaque: 'Built with friends.'", "kind": "wall", "color": "6aa86a"},
+      "moment": ["Come see the play yard with me.", "Listen to them. That's the sound of a neighborhood working.", "Thank you for helping build this."]
+    },
+    "mary_mcgowan": {
+      "loves": ["wildflowers", "coffee_beans"], "likes": ["flowers", "coffee", "nature"], "dislikes": ["takeout_box"],
+      "love_line": "Wildflowers! You found these on a walk, didn't you? Perfect.",
+      "lines": ["Bike Walk Greenville works for safe walking and biking for everybody.", "Safe streets aren't just for riders. They're for kids, grandparents and anybody crossing the road.", "Every new bike lane starts with neighbors asking for it.", "I want a kid to be able to bike from any neighborhood to the Swamp Rabbit Trail safely.", "You ride like a true advocate. Courteous, careful and happy."],
+      "keepsake": {"name": "Parade bike bell", "desc": "The bell from the parade float bike.", "kind": "shelf", "color": "d6a640"},
+      "outfit": ["light_trail_beam", "flag_safety"],
+      "special": {"name": "Parade photo", "desc": "The Bike Walk Greenville float in the Christmas Parade, with you on your bike.", "kind": "wall", "color": "e14b4b"},
+      "moment": ["Ride with me to the corner. Look at that.", "A family biking to the trail together. That's what all the meetings are for.", "Thank you for riding with us."]
+    },
+    "knox_white": {
+      "loves": ["flowers", "wildflowers"], "likes": ["flowers", "nature", "coffee"], "dislikes": ["takeout_box"],
+      "love_line": "Flowers! Falls Park is full of them. These are lovely.",
+      "lines": ["Falls Park used to be hidden under the Camperdown Bridge. It came down in 2002 so people could see the falls again.", "Liberty Bridge opened in 2004. It curves out over the falls and hangs from one side.", "Unity Park opened in 2022. It brings together two parks and two parts of the city's history.", "A great city has a great park at its heart. Greenville has a few.", "Everyone says the same thing: you showed up and helped. Thank you."],
+      "keepsake": {"name": "Falls Park pin", "desc": "An enamel pin of the falls under Liberty Bridge.", "kind": "shelf", "color": "5fa8c8"},
+      "outfit": ["outfit_business", "hat_helmet"],
+      "special": {"name": "Community Opening ribbon", "desc": "A piece of the ribbon from the Community Opening, framed.", "kind": "wall", "color": "e3bb63"},
+      "moment": ["Come stand at the rail. Listen to the water.", "People said we couldn't give the river back to the city. Look at it now.", "This is your city too. Thank you for helping build it."]
+    },
+    "mira_sutton": {
+      "loves": ["river_stone", "coffee_beans"], "likes": ["nature", "coffee"], "dislikes": ["wrapped_gift"],
+      "love_line": "A stone from the bank. I'll log where you found it.",
+      "lines": ["Unity Park's restored river banks give the Reedy room to flood without hurting anyone.", "My clipboard has been through three floods. It's very brave.", "I like questions more than answers. Answers end the conversation.", "I want everyone to look at a river and see a whole living system.", "You ask good questions. Keep asking."],
+      "keepsake": {"name": "Battered clipboard", "desc": "Mira's old clipboard, retired with honors.", "kind": "wall", "color": "8a6b3d"},
+      "outfit": ["outfit_rain", "hat_bucket_reedy"],
+      "special": {"name": "Field notebook", "desc": "A field notebook with your observations copied in Mira's tidy hand.", "kind": "shelf", "color": "6f7a45"},
+      "moment": ["Look at the bank with me. What do you see?", "That's a heron track, and a mussel shell. The river's healthy here.", "Thanks for looking closely. Not many do."]
+    },
+    "devon_pratt": {
+      "loves": ["postcard_print", "pastry_box"], "likes": ["art", "photo", "sweets"], "dislikes": ["flowers"],
+      "love_line": "A postcard print! I'll pin it on my map wall.",
+      "lines": ["A good map tells you where you can rest, not just where to go.", "I have nineteen pencils on me. Right now. That's normal.", "Detours are where the best memories happen.", "I want a map of Greenville where every bench is marked.", "You read my maps the way I hoped people would."],
+      "keepsake": {"name": "Pencil bundle", "desc": "Seven of Devon's pencils, tied with string. He has more.", "kind": "shelf", "color": "e3bb63"},
+      "outfit": ["back_daypack_bwg", "jersey_swamp_green"],
+      "special": {"name": "Hand-drawn Greenville map", "desc": "Devon's map of Greenville with your favorite places marked.", "kind": "wall", "color": "547cac"},
+      "moment": ["Let's take a detour. This way.", "See? A bench, a view, and nobody else here. That's a good detour.", "Thanks for wandering with me."]
+    },
+    "nell_calder": {
+      "loves": ["wildflowers", "honey"], "likes": ["flowers", "nature", "sweets"], "dislikes": ["pizza_box"],
+      "love_line": "Wildflowers! The bees will be jealous.",
+      "lines": ["Pollinator gardens need native plants. Bees and butterflies evolved with them.", "My bookmarks are shaped like insects. The students loved them. So do I.", "I taught science for thirty-one years. The best experiments fit in a jar.", "I want every school yard to have a pollinator patch.", "You'd have been a great student. Curious and careful."],
+      "keepsake": {"name": "Insect bookmark", "desc": "A paper bookmark shaped like a monarch butterfly.", "kind": "shelf", "color": "e8955a"},
+      "outfit": ["hat_straw_market", "outfit_gardener"],
+      "special": {"name": "Pressed flower frame", "desc": "Native wildflowers pressed and labelled by Nell.", "kind": "wall", "color": "6aa86a"},
+      "moment": ["Shh. Look at the coneflower.", "A monarch. On its way south to Mexico. It stopped here, in our garden.", "Thank you for helping make this place."]
+    },
+    "kit_morales": {
+      "loves": ["postcard_print", "bubble_tea"], "likes": ["art", "photo", "drink"], "dislikes": ["greens"],
+      "love_line": "A print! Can I make a woodcut from it? With credit, of course.",
+      "lines": ["The West End has patterns everywhere: brick, ironwork, shadows of the bridge.", "My press gets ink on everything. Including the press.", "Mistakes in printmaking are just new prints.", "I want to run a free print table every weekend by the river.", "Every print I make now has your name in the credits."],
+      "keepsake": {"name": "Test print", "desc": "A test print of the Reedy, with an ink thumbprint.", "kind": "wall", "color": "2f6f8f"},
+      "outfit": ["jersey_mill_indigo", "paint_mill_brick"],
+      "special": {"name": "Woodcut of your postcard", "desc": "Kit's woodcut print based on one of your postcards. Credited.", "kind": "wall", "color": "c8483c"},
+      "moment": ["Pull the press with me. Ready? Lift.", "Look at that. Your first print.", "Credited to both of us. That's how I like it."]
+    },
+    "ellis_cho": {
+      "loves": ["coffee_beans", "postcard_print"], "likes": ["coffee", "art", "photo"], "dislikes": ["bbq_plate"],
+      "love_line": "A postcard! I'll write a melody for it.",
+      "lines": ["The Furman Bell Tower sits on the lake. I record it at different hours for my audio postcards.", "I write every melody in note names. C, E, G. Like a recipe.", "My best recording was ruined by a goose. I kept it. The goose has a solo.", "I want to make an audio postcard for every place in Greenville.", "You're in my next recording. Footsteps on the bridge."],
+      "keepsake": {"name": "Cassette tape", "desc": "An audio postcard of Furman Lake at dawn, featuring a goose.", "kind": "shelf", "color": "b0532e"},
+      "outfit": ["hat_beanie_paris", "back_sling_market"],
+      "special": {"name": "Sheet music", "desc": "A melody Ellis wrote for you, in note names.", "kind": "wall", "color": "f4e9c8"},
+      "moment": ["Put the headphones on. Listen.", "That's you, on the bridge, and the bells, and the lake.", "Your audio postcard. Thanks for being in it."]
+    },
+    "ravi_mercer": {
+      "loves": ["coffee_beans", "picnic_sandwich"], "likes": ["coffee", "food"], "dislikes": ["flowers"],
+      "love_line": "Coffee! I lost my pencil again, so this is how I'll cope.",
+      "lines": ["Repair afternoons fix bikes for free. Bring a flat, leave with a smile.", "I lose a pencil a day. They go somewhere. Somewhere, there is a pile.", "A wheel is true when every spoke shares the load. Same with a team.", "I want a community tool library in every neighborhood.", "You're a steady handoff. The best kind of teammate."],
+      "keepsake": {"name": "Truing stand key", "desc": "Ravi's spare truing key, on a ring with a lost-and-found pencil.", "kind": "shelf", "color": "2b2b2b"},
+      "outfit": ["wheels_glow", "back_daypack_bwg"],
+      "special": {"name": "Wheel clock", "desc": "A bike wheel turned into a wall clock by Ravi.", "kind": "wall", "color": "4eaac0"},
+      "moment": ["Hold this spoke. No, gently. Now turn.", "Feel it? It's true. You did that.", "We make a good team."]
+    },
+    "june_bell": {
+      "loves": ["flowers", "jam"], "likes": ["flowers", "sweets", "baked"], "dislikes": ["river_stone"],
+      "love_line": "Flowers! For the welcome table. You know how to make people feel at home.",
+      "lines": ["I meet everybody new to town. I keep a list of names on my clipboard.", "The clipboard does most of the work. I just smile.", "When I moved here, someone met me on Main Street with a muffin. I've been paying it forward ever since.", "I want every newcomer to feel at home in a week.", "You're not new anymore. You're a neighbor. That's my favorite word."],
+      "keepsake": {"name": "Welcome clipboard", "desc": "June's spare clipboard with your name at the top of the list.", "kind": "wall", "color": "e3bb63"},
+      "outfit": ["outfit_gardener", "neck_bandana_peach"],
+      "special": {"name": "First letter", "desc": "June's welcome letter to you, framed.", "kind": "wall", "color": "f4e9c8"},
+      "moment": ["Remember this spot? This is where I met you.", "You were so new. Now look at you. Everybody knows your name.", "Welcome home, neighbor. For real this time."]
+    },
+    "coach_lena": {
+      "loves": ["picnic_sandwich", "bubble_tea"], "likes": ["food", "drink"], "dislikes": ["ice_cream"],
+      "love_line": "A sandwich for the dugout! Coach approved.",
+      "lines": ["Everybody can play. That's the first rule of my clinic.", "Ice cream in the dugout? Only after a win.", "I was the last kid picked every time. Now I make sure nobody is.", "I want a community league where every kid gets to bat.", "You've got a good swing and a better attitude."],
+      "keepsake": {"name": "Clinic bat", "desc": "A small wooden bat from Coach Lena's clinic.", "kind": "shelf", "color": "a87a45"},
+      "outfit": ["hat_cap", "jersey_swamp_green"],
+      "special": {"name": "Team cap rack", "desc": "A row of clinic caps, with yours in the middle.", "kind": "wall", "color": "2e5c8a"},
+      "moment": ["Step up to the plate. I'll pitch.", "Nice! Right up the middle!", "You belong out here. Never let anyone tell you otherwise."]
+    }
+  }
+}

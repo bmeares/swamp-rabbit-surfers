@@ -19,6 +19,27 @@ export class World {
     this.root = new THREE.Group(); scene.add(this.root);
     this.ready = false; this.workers = []; this.rr = 0;
     this.buildCoarse();
+    this.nativeColliders=new Map();
+    const bounds=[...(meta.native_barriers||[])];
+    for(const item of meta.native_kits||[])bounds.push(...item.boxes);
+    for(const b of meta.native_city||[])for(const pts of b.footprint)if(pts.length>=4)bounds.push({pts,bottom:b.position[1],top:b.position[1]+b.height_m});
+    for(const box of bounds){
+      const xs=box.pts.map(p=>p[0]),zs=box.pts.map(p=>p[1]);
+      const poly={a:new Float32Array(box.pts.flat()),n:box.pts.length,o:0,bottom:box.bottom,top:box.top,minx:Math.min(...xs),maxx:Math.max(...xs),minz:Math.min(...zs),maxz:Math.max(...zs)};
+      for(let x=Math.floor(poly.minx/T);x<=Math.floor(poly.maxx/T);x++)for(let z=Math.floor(poly.minz/T);z<=Math.floor(poly.maxz/T);z++){
+        const k=key(x,z);if(!this.nativeColliders.has(k))this.nativeColliders.set(k,[]);this.nativeColliders.get(k).push(poly);
+      }
+    }
+    this.fallsCells=new Map();
+    fetch(base+'data/falls_surfaces.json').then(r=>r.json()).then(data=>{
+      this.fallsData=data;
+      for(const triangle of data.triangles){
+        const xs=triangle.map(p=>p[0]),zs=triangle.map(p=>p[2]);
+        for(let x=Math.floor(Math.min(...xs)/4);x<=Math.floor(Math.max(...xs)/4);x++)for(let z=Math.floor(Math.min(...zs)/4);z<=Math.floor(Math.max(...zs)/4);z++){
+          const key=x+','+z;if(!this.fallsCells.has(key))this.fallsCells.set(key,[]);this.fallsCells.get(key).push(triangle);
+        }
+      }
+    }).catch(e=>console.warn('Falls collision data',e));
   }
   async init(nWorkers = 2) {
     const ready = [];
@@ -171,6 +192,24 @@ export class World {
   // ground height for a walker at height y: terrain, or a bridge deck the walker is on/above
   groundAt(x, z, y) {
     let g = this.hf.at(x, z);
+    const falls=this.fallsData;
+    if(falls?.ground?.length){
+      const dx=x-falls.origin[0],dz=z-falls.origin[2],angle=falls.heading*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+      const lx=c*dx-s*dz,lz=s*dx+c*dz;
+      if(Math.abs(lx)<=62&&Math.abs(lz)<=40){
+        const u=Math.min(123.999,Math.max(0,lx+62)),v=Math.min(79.999,Math.max(0,lz+40)),i=Math.floor(u),j=Math.floor(v);
+        const h=[falls.ground[j*125+i],falls.ground[j*125+i+1],falls.ground[(j+1)*125+i],falls.ground[(j+1)*125+i+1]];
+        if(h.every(h=>h!=null&&Number.isFinite(h)))g=falls.origin[1]+(h[0]*(1-u+i)+h[1]*(u-i))*(1-v+j)+(h[2]*(1-u+i)+h[3]*(u-i))*(v-j);
+      }
+    }
+    let floor=-Infinity;
+    for(const [a,b,c] of this.fallsCells.get(Math.floor(x/4)+','+Math.floor(z/4))||[]){
+      const den=(b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2]);if(Math.abs(den)<1e-7)continue;
+      const u=((b[2]-c[2])*(x-c[0])+(c[0]-b[0])*(z-c[2]))/den,v=((c[2]-a[2])*(x-c[0])+(a[0]-c[0])*(z-c[2]))/den;
+      if(u<-.0001||v<-.0001||u+v>1.0001)continue;
+      const h=u*a[1]+v*b[1]+(1-u-v)*c[1];if(y>h-1.2)floor=Math.max(floor,h);
+    }
+
     const tx = Math.floor(x / T), tz = Math.floor(z / T);
     for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
       const t = this.tiles.get(key(tx + dx, tz + dz)); if (!t) continue;
@@ -185,7 +224,19 @@ export class World {
         if (dy > g && y > dy - 1.2) g = dy;
       }
     }
-    return g;
+    for (const walk of this.meta.falls_walks || []) {
+      if(this.fallsData && walk.id!=='liberty_bridge')continue;
+      const points=walk.points;
+      for(let i=1;i<points.length;i++) {
+        const a=points[i-1],b=points[i],dx=b[0]-a[0],dz=b[2]-a[2],length2=dx*dx+dz*dz;
+        const u=((x-a[0])*dx+(z-a[2])*dz)/length2;
+        if(u<0||u>1)continue;
+        if(Math.hypot(x-a[0]-u*dx,z-a[2]-u*dz)>walk.width/2)continue;
+        const height=a[1]+u*(b[1]-a[1]);
+        if(y>height-1.2) return height;
+      }
+    }
+    return Number.isFinite(floor)?floor:g;
   }
   // push circle (x,z,r) out of building footprints whose roof is above y; returns [x,z]
   collide(x, z, r, y, out) {
@@ -193,8 +244,8 @@ export class World {
     const tx = Math.floor(x / T), tz = Math.floor(z / T);
     for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
       const t = this.tiles.get(key(tx + dx, tz + dz)); if (!t) continue;
-      for (const b of t.fp) {
-        if (y > b.top) continue;
+      for (const b of [...t.fp,...(this.nativeColliders.get(key(tx + dx,tz + dz))||[])]) {
+        if (y > b.top || y + 1.7 < (b.bottom ?? -Infinity)) continue;
         if (out[0] < b.minx - r || out[0] > b.maxx + r || out[1] < b.minz - r || out[1] > b.maxz + r) continue;
         const a = b.a, n = b.n, o = b.o;
         let inside = false, best = 1e12, bx = 0, bz = 0;
@@ -221,8 +272,8 @@ export class World {
   // is the point inside a building (camera arm test)
   inside(x, z, y) {
     const t = this.tileAt(x, z); if (!t) return false;
-    for (const b of t.fp) {
-      if (y > b.top || x < b.minx || x > b.maxx || z < b.minz || z > b.maxz) continue;
+    for (const b of [...t.fp,...(this.nativeColliders.get(key(Math.floor(x/T),Math.floor(z/T)))||[])]) {
+      if (y > b.top || y < (b.bottom ?? -Infinity) || x < b.minx || x > b.maxx || z < b.minz || z > b.maxz) continue;
       const a = b.a, n = b.n, o = b.o; let ins = false;
       for (let i = 0, j = n - 1; i < n; j = i++) {
         const xi = a[o + 2 * i], zi = a[o + 2 * i + 1], xj = a[o + 2 * j], zj = a[o + 2 * j + 1];

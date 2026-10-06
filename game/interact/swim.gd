@@ -238,6 +238,8 @@ func _pool_slice(local: Vector3) -> Vector4:
 # {depth, surface, current (Vector2 m/s), kind: none|river|lake|pool|drop}
 func water_at(at: Vector2) -> Dictionary:
 	var none := {"depth": 0.0, "surface": -INF, "current": Vector2.ZERO, "kind": "none"}
+	if _segs.is_empty() and ix and ix.world == null:  # b36: headless Interact starts disabled (never bound): bind on first query
+		ix._bind()
 	if _has_falls:
 		var l := _local(at)
 		var pool := _pool_slice(l)
@@ -308,7 +310,7 @@ func tick(dt: float):
 		return
 	var here: Vector2 = ix.xz(p.global_position)
 	var q := water_at(here)
-	if q.kind in ["none", "drop"]:  # teleported / map travel out of the water
+	if q.kind in ["none", "drop"] or p.global_position.y > q.surface + 1.0:  # teleported / map travel out of the water (b36: or up onto a bridge deck over it)
 		_exit(p.global_position, false)
 		return
 	surface = q.surface
@@ -319,13 +321,13 @@ func tick(dt: float):
 			return
 	var throttle := Input.get_axis("move_back", "move_forward")
 	var steer := Input.get_axis("move_right", "move_left")
-	var sprint: bool = Input.is_action_pressed("sprint") and throttle > 0.1 and p.stamina > 0.0
+	var sprint: bool = Input.is_action_pressed("sprint") and throttle > 0.1 and p.stamina > 0.0 and p.sprint_ready()
 	p.sprinting = sprint
-	p.stamina = clampf(p.stamina + (-DRAIN if sprint else p.STAMINA_REGEN * 0.5 * p.regen_mult) * dt, 0.0, 1.0)
+	p.stamina = clampf(p.stamina + (-DRAIN if sprint else p.STAMINA_REGEN * 0.5 * p.regen_mult * p.gear_regen) * dt, 0.0, 1.0)
 	p.speed = move_toward(p.speed, throttle * (SPRINT if sprint else STROKE) * (1.0 if throttle >= 0.0 else 0.5), 3.0 * dt)
 	p.rotation.y += deg_to_rad(TURN) * steer * dt
 	if Input.is_action_just_pressed("dive") and _dive_t <= 0.0:
-		_dive_t = _len("dive", DIVE_S)
+		_dive_t = _len("water/dive", DIVE_S)
 	_dive_t = maxf(0.0, _dive_t - dt)
 	var fwd := -p.global_transform.basis.z
 	var next: Vector2 = here + (Vector2(fwd.x, fwd.z) * p.speed + q.current) * dt
@@ -354,12 +356,12 @@ func tick(dt: float):
 				next = here  # a wall higher than LEDGE_MAX (or backing into the shallows): hold on
 	var bob := sin(Time.get_ticks_msec() * 0.003) * 0.04
 	var dive := sin(PI * (1.0 - _dive_t / DIVE_S)) * DIVE_M if _dive_t > 0.0 else 0.0
-	var sub := 0.0 if ix.clip("swim", "") != "" else SUBMERGE
-	if ix.clip("dive", "") != "":
+	var sub := 0.0 if ix.clip("water/swim", "") != "" else SUBMERGE
+	if ix.clip("water/dive", "") != "":
 		dive = 0.0  # the clip carries the dive motion
 	p.global_position = Vector3(next.x, q.surface - sub + bob - dive, next.y)
 	p.velocity = Vector3(next.x - here.x, 0.0, next.y - here.y) / maxf(dt, 1e-4)
-	p.hold_clip = ix.clip("dive", ix.clip("swim", "walk")) if _dive_t > 0.0 else (ix.clip("swim", "walk") if absf(p.speed) > 0.2 else ix.clip("tread", "idle"))
+	p.hold_clip = ix.clip("water/dive", ix.clip("water/swim", "walk")) if _dive_t > 0.0 else (ix.clip("water/swim", "walk") if absf(p.speed) > 0.2 else ix.clip("water/tread", "idle"))
 	p._follow_cam(dt, Vector3(0, 2.5, 6.5))
 
 const LEDGE_MAX := 2.6   # m above the water a ledge grab still reaches
@@ -434,6 +436,7 @@ func _exit(at: Vector3, climb: bool):
 	p.velocity = Vector3.ZERO
 	p.speed = 0.0
 	p.hold_clip = ""
+	p.sprinting = false
 	p.parked = false
 	p.global_position = at
 	if climb and ix.clip("climb_out", "") != "":  # hold at the water edge while the clip climbs the ledge

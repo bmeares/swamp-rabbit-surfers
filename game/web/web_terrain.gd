@@ -4,8 +4,8 @@
 #                               terrain.gd's far-field recipe) and, within COL_R of the rider, a 4 m HeightMapShape3D;
 #   far regions (1024 m, the control-map region grid): a 32 m grid, 2.5 m under the real surface, shown where near chunks
 #                               are not all loaded.
-# All numbers are computed on WorkerThreadPool (GDScript reads img / the control blobs only); the main thread only makes
-# the ArrayMesh / shape from the finished arrays, two per frame at most. terrain.gd owns the node and forwards
+# Browser terrain jobs run on the main thread with a per-frame budget, so the single-thread HTTP export
+# does not depend on WorkerThreadPool. Native runs may use workers. terrain.gd owns the node and forwards
 # hole() / apply_season() / stream().
 extends Node3D
 
@@ -116,6 +116,19 @@ func update(p: Vector2) -> void:
 			_request(1, loc, false, true)
 	if p.distance_to(_plan_at) >= 48.0:
 		_plan(p)
+	if OS.has_feature("web"):
+		var started := Time.get_ticks_usec()
+		var done := 0
+		while not _queue.is_empty() and done < PER_FRAME:
+			var j: Array = _queue.pop_front()
+			var out := {}
+			_job(j[0], j[1], j[2], _holes.duplicate(), out)
+			_pending.erase("%d/%d/%d" % [j[0], j[1].x, j[1].y])
+			_apply(j[0], j[1], j[2], out)
+			done += 1
+			if Time.get_ticks_usec() - started >= 4000:
+				break
+		return
 	while _running.size() < MAX_JOBS and not _queue.is_empty():
 		var j: Array = _queue.pop_front()
 		var out := {}

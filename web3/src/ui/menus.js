@@ -10,10 +10,11 @@ const TABS = ['Game', 'World', 'Display', 'Sound', 'Controls'];
 const VOL_LABEL = { master: 'Master volume', ambience: 'Ambience', sfx: 'Effects', vehicle: 'Vehicles', music: 'Music', ui: 'Interface' };
 const KEYS = [
   ['Move', 'W A S D / arrows'], ['Look', 'drag the mouse, or Q E (double-click to capture the mouse)'], ['Sprint', 'Shift'], ['Jump / climb', 'Space'], ['Descend (jetpack)', 'Ctrl / C'],
-  ['Switch wheels', 'Tab, or 1 2 3 4'], ['Use', 'F: talk, eat, bus, BCycle, hammock, elevator'], ['Map', 'M'], ['Hammock', 'H beside two trees (again to pack up)'], ['Bell', 'B'],
-  ['Photo', 'P'], ['Time of day', 'N (next hour)'], ['Frame stats', 'F3'], ['Pause', 'Esc'],
+  ['Switch wheels', 'Tab, or 1 2 3 4'], ['Use', 'F: talk, eat, bus, garden, litter, BCycle, hammock, elevator'], ['Map', 'M'], ['Hammock', 'H beside two trees (again to pack up)'], ['Bell', 'B'],
+  ['Photo', 'P'], ['Time of day', 'N (next hour)'], ['Frame rate', 'F3'], ['Pause', 'Esc'],
 ];
 const TOUCH_HELP = [
+  ['Gamepad', 'Left stick moves, right stick looks, A jumps, X uses, Y switches rides, L3 sprints, Start pauses, Back opens the map'],
   ['Move', 'the left thumb: a floating stick'], ['Look', 'drag anywhere on the right'], ['Use', 'the big round button (talk, eat, bus, hammock...)'], ['Jump', 'the arrow; on the jetpack it is the power button: hold to climb, release and gravity descends'],
   ['Sprint', 'the double chevron (hold)'], ['Wheels', 'the bicycle switches ride'], ['Map / Pause', 'the round chips, top right'],
 ];
@@ -34,11 +35,12 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 export class Menus {
   constructor(root, ui) {
-    this.ui = ui;
-    this.titleEl = h('div', 'screen hidden'); this.titleEl.id = 'title';
+    this.ui = ui; this.fullscreenAbort = new AbortController();
+    this.titleEl = h('div', 'screen hidden'); this.titleEl.id = 'title'; this.titleEl.style.background = `url('${import.meta.env.BASE_URL}ui/loading/b7_falls_ultra.png') center / cover`;
     this.pauseEl = h('div', 'screen hidden'); this.pauseEl.id = 'pause';
     this.mapEl = h('div', 'screen hidden'); this.mapEl.id = 'mapov';
     root.append(this.titleEl, this.pauseEl, this.mapEl);
+    this.stillTimer = setInterval(()=>{if(this.ui.state==='title'){const names=['b7_falls_ultra','b7_unity_ultra','b7_mchan_ultra'];this.stillIndex=((this.stillIndex||0)+1)%names.length;this.titleEl.style.background=`url('${import.meta.env.BASE_URL}ui/loading/${names[this.stillIndex]}.png') center / cover`;}},12000);
     this.defs = []; this.builtin();
   }
   // ---- setting registry -----------------------------------------------------------------------------
@@ -46,12 +48,11 @@ export class Menus {
   builtin() {
     const U = this.ui, S = () => U.settings;
     const D = d => this.defs.push(d);
-    D({ tab: 'Game', type: 'toggle', label: 'Free play (every ride, unlimited sprint and jetpack)', key: 'freePlay', where: 'both' });
     D({ tab: 'Game', type: 'action', label: 'Get unstuck', where: 'pause', fn: () => { U.resume(); U.ctx.unstuck?.(); } });
     D({ tab: 'Game', type: 'action', label: 'Save now', where: 'pause', fn: (e) => { U.saveNow(); const b = e.currentTarget; b.textContent = 'Saved'; setTimeout(() => { b.textContent = 'Save now'; }, 1200); } });
-    D({ tab: 'Game', type: 'action', label: 'Quit to title', where: 'pause', order: 99, fn: () => U.toTitle() });
+    D({ tab: 'Game', type: 'action', label: 'Quit to title', where: 'pause', order: 99, fn: () => { if (window.confirm('Save your progress and return to title?')) U.toTitle(); } });
     D({ tab: 'World', type: 'time', where: 'pause' });
-    D({ tab: 'Display', type: 'seg', label: 'Quality', key: 'quality', options: [['Low', 'Low'], ['High', 'High']], where: 'both' });
+    D({ tab: 'Display', type: 'seg', label: 'Quality', key: 'quality', options: [['Basic', 'Basic'], ['Low', 'Low'], ['High', 'High'], ['Ultra', 'Ultra']], where: 'both' });
     D({ tab: 'Display', type: 'seg', label: 'Render resolution', key: 'renderRes', options: [['Auto', 'Auto'], ['720p', '720p'], ['1080p', '1080p'], ['Native', 'Native']], where: 'both' });
     D({ tab: 'Display', type: 'toggle', label: 'Frame rate (F3)', key: 'showFps', where: 'both' });
     D({ tab: 'Display', type: 'toggle', label: 'Minimap', key: 'minimap', where: 'both' });
@@ -111,8 +112,20 @@ export class Menus {
       case 'action': { const b = h('button', 'btn' + (d.cls ? ' ' + d.cls : ''), esc(d.label)); b.type = 'button'; b.addEventListener('click', d.fn); return b; }
       case 'custom': { const f = h('div', 'field'); d.build(f, U); return f; }
       case 'fullscreen': {
-        if (!document.fullscreenEnabled || document.body.classList.contains('touch')) return null;
-        return this.row({ type: 'toggle', label: 'Fullscreen', get: () => !!document.fullscreenElement, set: v => { (v ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.())?.catch?.(() => {}); } }, where);
+        const b = h('button', 'btn', 'Fullscreen'); b.type = 'button';
+        const paint = () => { b.textContent = (document.fullscreenElement || document.webkitFullscreenElement) ? 'Exit fullscreen' : 'Enter fullscreen'; };
+        paint();
+        b.addEventListener('click', async () => {
+          try {
+            if (document.fullscreenElement || document.webkitFullscreenElement) await (document.exitFullscreen?.() ?? document.webkitExitFullscreen?.());
+            else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+            else if (document.documentElement.webkitRequestFullscreen) document.documentElement.webkitRequestFullscreen();
+            else U.hud.toast('Fullscreen is unavailable in this browser. Add the game to your home screen for a full screen view.');
+          } catch { U.hud.toast('The browser could not enter fullscreen.'); }
+          paint();
+        });
+        document.addEventListener('fullscreenchange', paint, { signal: this.fullscreenAbort?.signal });
+        return b;
       }
       case 'time': return this.timeRow();
       case 'controls': {
@@ -141,7 +154,7 @@ export class Menus {
   // ---- sheet with tabs ------------------------------------------------------------------------------
   sheet(title, pages, { resume, footer } = {}) {
     const sh = h('section', 'panel sheet'); const head = h('header'); head.appendChild(h('h2', '', esc(title)));
-    if (resume) head.appendChild(resume);
+    if (resume) { head.appendChild(resume); head.appendChild(this.row({ type: 'fullscreen' }, 'pause')); }
     const names = Object.keys(pages); const tabs = h('nav', 'tabs'); const body = h('div', 'body');
     const btns = {};
     const show = n => { for (const k of names) { pages[k].classList.toggle('on', k === n); btns[k].classList.toggle('on', k === n); } body.scrollTop = 0; this.lastTab = n; };
@@ -152,15 +165,15 @@ export class Menus {
   }
   // ---- title ------------------------------------------------------------------------------------------
   showTitle() {
-    const U = this.ui, has = U.save.has(), el = this.titleEl; el.innerHTML = '';
+    const U = this.ui, has = U.save.has(), el = this.titleEl; this.fullscreenAbort.abort(); this.fullscreenAbort = new AbortController(); el.innerHTML = '';
     el.appendChild(h('div', 'scrim'));
     const col = h('div', 'col');
     col.innerHTML = '<h1>Swamp Rabbit<br>Surfers</h1><span class="tag caps">Greenville, South Carolina</span><hr class="rule">';
     const menu = h('div', 'menu'); col.appendChild(menu);
     const mk = (label, fn, cls = '') => { const b = h('button', 'btn ' + cls, label); b.type = 'button'; b.addEventListener('click', fn); menu.appendChild(b); return b; };
     const cont = mk('Continue', () => U.begin('continue')); cont.disabled = !has;
-    mk('New Game', () => this.confirmNew(false));
-    mk('Free Play', () => this.confirmNew(true));
+    mk('New Game', () => this.showModeChoice());
+    mk('Game Slots', () => this.showSlots());
     mk('Wardrobe', () => U.wardrobe?.open('title'));
     const side = h('div', 'side hidden'); let sheet = null;
     mk('Settings', () => {
@@ -168,9 +181,28 @@ export class Menus {
         sheet = this.sheet('Settings', pages, { footer: foot }); side.appendChild(sheet); }
       side.classList.toggle('hidden');
     });
+    menu.appendChild(this.row({ type: 'fullscreen' }, 'title'));
     el.append(col, side, h('div', 'ver', 'Swamp Rabbit Surfers &middot; web'));
     this.titleEl.classList.remove('hidden'); requestAnimationFrame(() => el.classList.add('show'));
     this.side = side; (has ? cont : menu.children[1]).focus?.({ preventScroll: true });
+  }
+  showSlots(){
+    const shade=h('div','screen show');shade.style.cssText='align-items:center;justify-content:center;background:#18120ded;z-index:10';
+    const panel=h('section','panel');panel.append(h('h2','','Game Slots'));
+    for(const slot of this.ui.save.slots()){const b=h('button','btn',`Slot ${slot.id} · ${slot.data?(slot.data.freePlay?'Free Play':'Story'):'Empty'}`);b.disabled=!slot.data;b.onclick=()=>{this.ui.save.chooseSlot(slot.id);shade.remove();this.ui.begin('continue');};panel.append(b);}
+    const back=h('button','btn','Back');back.onclick=()=>shade.remove();panel.append(back);shade.append(panel);this.titleEl.append(shade);back.focus();
+  }
+  showModeChoice() {
+    if(!this.ui.save.slots().some(s=>!s.data)){this.showSlots();return;}
+
+    const U = this.ui, shade = h('div', 'screen show');
+    shade.style.cssText = 'align-items:center;justify-content:center;background:rgb(18 11 8/.6);z-index:5;padding:16px';
+    const p = h('div','panel');p.style.cssText='width:min(26em,100%)';
+    p.innerHTML='<h2>New Game</h2>';
+    for (const [label,kind,detail] of [['Story','story','Explore, meet your neighbors and earn new rides.'],['Free Play','free','Every ride unlocked. Unlimited sprint and jetpack.']]) {
+      const b=h('button','btn',label);b.type='button';b.addEventListener('click',()=>{shade.remove();U.begin(kind);});p.append(b,h('p','note',detail));
+    }
+    const back=h('button','btn','Back');back.type='button';back.addEventListener('click',()=>shade.remove());p.append(back);shade.append(p);this.titleEl.append(shade);p.querySelector('button').focus();
   }
   confirmNew(free) {
     const U = this.ui;
@@ -185,7 +217,7 @@ export class Menus {
   hideTitle() { const e = this.titleEl; e.classList.remove('show'); setTimeout(() => { if (!e.classList.contains('show')) e.classList.add('hidden'); e.innerHTML = ''; }, 380); }
   // ---- pause -----------------------------------------------------------------------------------------
   showPause() {
-    const U = this.ui, el = this.pauseEl; el.innerHTML = ''; el.appendChild(h('div', 'scrim'));
+    const U = this.ui, el = this.pauseEl; this.fullscreenAbort?.abort(); this.fullscreenAbort = new AbortController(); el.innerHTML = ''; el.appendChild(h('div', 'scrim'));
     const resume = h('button', 'btn primary resume', 'Resume'); resume.type = 'button'; resume.style.marginTop = '.6em'; resume.addEventListener('click', () => U.resume());
     this.pauseSheet = this.sheet('Paused', this.buildPages('pause'), { resume }); el.appendChild(this.pauseSheet);
     el.classList.remove('hidden'); requestAnimationFrame(() => el.classList.add('show')); resume.focus?.({ preventScroll: true });

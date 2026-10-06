@@ -1,0 +1,195 @@
+extends RefCounted
+# Survey connections only; no planar intersection shortcuts under bridges.
+# b33 (Bennett: "the blue direction arrows keep glitching and moving"): the route is kept while the player is on it
+# (hysteresis) instead of being re-solved from the nearest graph node every second the player had moved 8 m (each
+# re-solve could start the path at a different node, flip it to a parallel street, and moved every arrow); it is
+# re-solved only when the goal moves, or the player has been well off it for a while. The player's place on the route
+# is tracked as an arc length (`progress`) searched in a window round the last segment, so it never jumps to a later
+# leg of the route that passes nearby. `sample(s)` gives a point and a smoothed heading at any arc length, which
+# ui/mission_guide.gd uses to pin its arrows to the route itself.
+const OFF_ROUTE_M := 22.0      # farther than this from the route ...
+const OFF_ROUTE_S := 1.5       # ... for this long: re-solve
+const RESOLVE_COOLDOWN_S := 2.0
+var graph := AStar2D.new()
+var streets := {}
+var names: Array = []
+var points := PackedVector2Array()
+var thread: Thread
+var path := PackedVector2Array()
+var path_ids := PackedInt64Array()
+var cum := PackedFloat32Array()   # arc length at each path vertex
+var version := 0                  # bumped whenever `path` is replaced
+var reroutes := 0
+var progress := 0.0               # the player's arc length along `path`
+var off_route := 0.0              # metres from the route
+var destination := Vector2.INF
+var origin := Vector2.INF
+var elapsed := 0.0
+var _off_t := 0.0
+var ready := false
+var remaining := 0.0
+var current_index := 0
+var instruction := ""
+# b36: the final approach is latched. A goal far from its nearest graph node (the TD Stage lawn is 48 m from SRT node
+# 46778) used to flip the aim between the goal (within 9 m of the route end) and the route (more than 12 m off it):
+# the arrows swung back and forth and the Knox ride bot circled. Once latched, the aim stays on the goal and the
+# off-route re-solve is skipped; it unlatches only if the rider ends up well away (> FINAL_LOST_M from the goal and
+# farther than when it latched), so a wrong-way rider is still routed again.
+const FINAL_LOST_M := 60.0
+var _final := false
+var _final_d := 0.0
+func _init():
+	thread = Thread.new()
+	thread.start(_build)
+func _build():
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/story_routes.json"))
+	names = data.names
+	graph.reserve_space(data.points.size())
+	for i in data.points.size():
+		var p := Vector2(data.points[i][0],data.points[i][1])
+		points.append(p)
+		graph.add_point(i,p)
+	for e in data.edges:
+		graph.connect_points(int(e[0]),int(e[1]))
+		streets[Vector2i(e[0],e[1])] = int(e[2])
+		streets[Vector2i(e[1],e[0])] = int(e[2])
+
+func _solve(at: Vector2, goal: Vector2):
+	elapsed = RESOLVE_COOLDOWN_S
+	origin = at
+	destination = goal
+	current_index = 0
+	_off_t = 0.0
+	_final = false
+	path.clear()
+	path_ids.clear()
+	cum.clear()
+	var a := graph.get_closest_point(at)
+	var b := graph.get_closest_point(goal)
+	if a>=0 and b>=0 and at.distance_to(points[a])<180 and goal.distance_to(points[b])<400:
+		path_ids = graph.get_id_path(a,b)
+		for id in path_ids: path.append(points[id])
+	var s := 0.0
+	for i in path.size():
+		if i > 0: s += path[i-1].distance_to(path[i])
+		cum.append(s)
+	version += 1
+	reroutes += 1
+	progress = 0.0
+	_project(at, true)
+
+# Closest point of the route to `at`, searched near the last known segment unless `full` (or that search is far off).
+func _project(at: Vector2, full := false) -> Vector2:
+	if path.size() < 2:
+		off_route = INF
+		return at
+	var lo := 0 if full else maxi(0, current_index - 4)
+	var hi := path.size() - 1 if full else mini(path.size() - 1, current_index + 40)
+	var best := INF
+	var index := current_index
+	var projected := path[0]
+	for pass_i in 2:
+		for i in range(lo, hi):
+			var q := Geometry2D.get_closest_point_to_segment(at,path[i],path[i+1])
+			# a slight preference for staying put / going forward: the leg we are on wins a tie with one nearby
+			var d := at.distance_squared_to(q) + (0.0 if i >= current_index else 4.0 * float(current_index - i))
+			if d<best: best=d;index=i;projected=q
+		if sqrt(best) < OFF_ROUTE_M or (lo == 0 and hi == path.size() - 1): break
+		lo = 0; hi = path.size() - 1  # lost the thread: search the whole route
+	current_index = index
+	off_route = at.distance_to(projected)
+	progress = cum[index] + path[index].distance_to(projected)
+	return projected
+
+func update(at: Vector2, goal: Vector2, dt: float) -> Vector2:
+	if not ready:
+		if thread.is_alive(): return goal
+		thread.wait_to_finish()
+		ready = true
+	elapsed -= dt
+	if destination.distance_to(goal)>3:
+		_solve(at, goal)
+	elif path.size() < 2:
+		if elapsed<=0 and origin.distance_to(at)>8: _solve(at, goal)  # no route yet: retry as the player moves
+	else:
+		_project(at)
+		if _final:
+			var gd := at.distance_to(goal)
+			if gd > FINAL_LOST_M and gd > _final_d + 5.0: _final = false  # rode away: route again
+		_off_t = _off_t + dt if off_route > OFF_ROUTE_M and not _final else 0.0
+		if _off_t > OFF_ROUTE_S and elapsed <= 0 and not _final:
+			# re-solve only if it would change something: the road node nearest the player is not on this route (in a
+			# park 40 m from any street the route still starts at that street: re-solving would just churn)
+			var a := graph.get_closest_point(at)
+			if a >= 0 and _dist_to_path(points[a]) > 6.0: _solve(at, goal)
+			else: elapsed = RESOLVE_COOLDOWN_S; _off_t = 0.0
+	remaining = at.distance_to(goal)
+	instruction = "Head to the beacon"
+	if path.size()<2 or at.distance_to(goal)<15: return goal
+	var index := current_index
+	var projected := sample(progress)[0] as Vector2
+	# latch at the route's end, or on its last leg once the rider is already nearer the goal than the route's end is
+	# (cutting across toward a beacon that sits off the graph must not be pulled back to the trail)
+	if _final or (index >= path.size()-2 and (at.distance_to(path[-1])<9 or at.distance_to(goal) < path[-1].distance_to(goal))):
+		if not _final: _final_d = at.distance_to(goal)
+		_final = true
+		instruction = "Final approach · follow the beacon"
+		return goal
+	remaining = at.distance_to(projected)+projected.distance_to(path[index+1])+path[-1].distance_to(goal)
+	remaining += cum[-1] - cum[index+1]
+	var street: String = names[streets.get(Vector2i(path_ids[index],path_ids[index+1]),0)]
+	instruction = "Follow " + street
+	# Show the next street change and its left/right turn, measured along the route.
+	var turn_distance := projected.distance_to(path[index+1])
+	for i in range(index+1,path.size()-1):
+		var next: String = names[streets.get(Vector2i(path_ids[i],path_ids[i+1]),0)]
+		if next!=street:
+			var cross := (path[i]-path[i-1]).cross(path[i+1]-path[i])
+			var verb := "Right" if cross>0.15 else "Left" if cross<-.15 else "Continue"
+			instruction = "%s in %s · %s" % [verb,preload("res://ui/units.gd").distance(turn_distance),next]
+			break
+		turn_distance += path[i].distance_to(path[i+1])
+	# Aim at the next road bend, never the far destination through a building.
+	if at.distance_to(projected)>12: return projected
+	return path[index+1] if projected.distance_to(path[index+1])>7 else path[mini(index+2,path.size()-1)]
+
+func _dist_to_path(q: Vector2) -> float:
+	var best := INF
+	for i in path.size() - 1:
+		best = minf(best, q.distance_squared_to(Geometry2D.get_closest_point_to_segment(q, path[i], path[i + 1])))
+	return sqrt(best)
+
+func length() -> float:
+	return cum[-1] if cum.size() > 0 else 0.0
+
+# [point, unit heading] at arc length s; the heading is the chord over +-smooth metres, so it turns gradually round a
+# bend instead of snapping at the vertex.
+func sample(s: float, smooth := 0.0) -> Array:
+	if path.size() < 2:
+		return [path[0] if path.size() == 1 else Vector2.ZERO, Vector2.UP]
+	var p := _at(s)
+	var a := _at(s - maxf(smooth, 0.5))
+	var b := _at(s + maxf(smooth, 0.5))
+	var d := b - a
+	if d.length_squared() < 1e-6:
+		var i := _seg(s)
+		d = path[i + 1] - path[i]
+	return [p, d.normalized() if d.length_squared() > 1e-9 else Vector2.UP]
+
+func _seg(s: float) -> int:  # the segment holding arc length s (binary search on cum)
+	var lo := 0
+	var hi := cum.size() - 1
+	while hi - lo > 1:
+		var mid := (lo + hi) >> 1
+		if cum[mid] <= s: lo = mid
+		else: hi = mid
+	return clampi(lo, 0, path.size() - 2)
+
+func _at(s: float) -> Vector2:
+	s = clampf(s, 0.0, length())
+	var i := _seg(s)
+	var L := cum[i + 1] - cum[i]
+	return path[i] if L < 1e-5 else path[i].lerp(path[i + 1], (s - cum[i]) / L)
+
+func shutdown():
+	if thread and thread.is_started(): thread.wait_to_finish()

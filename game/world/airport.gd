@@ -454,7 +454,7 @@ func _make_ground_service():
 		crew.position = _at_ground([Vector2(4550,-71),Vector2(4590,-63),Vector2(4632,-67),Vector2(4524,-82)][i])
 		crew.rotation.y = float(i)*1.7
 		add_child(crew)
-		var body: Node3D = CONTENT.npc_body({"id":"kgmu_ramp_%d" % i,"body_type":"average" if i%2 == 0 else "athletic","sex":"male" if i%2 == 0 else "female","age_band":"adult","outfit_style":"work","outfit":"airport_ground_crew"})
+		var body: Node3D = CONTENT.npc_body(preload("res://crowd/crowd.gd").pick_look({"id":"kgmu_ramp_%d" % i,"body_type":"average" if i%2 == 0 else "athletic","sex":"male" if i%2 == 0 else "female","age_band":"adult","outfit_style":"work","outfit":"airport_ground_crew"}))
 		crew.add_child(body)
 		if body.has_meta("lod1"):
 			crew.add_child(body.get_meta("lod1"))

@@ -69,8 +69,8 @@ export class Shops {
     const p = this.S.player;
     if (this.rented) { this.endRental('BCycle returned.'); return true; }
     if (this.free() || this.owned('bike') || this.gating.open) { toast('You already have a bike of your own.'); return false; }
-    this.rented = true; this.until = this.time + RENTAL_S; this.bcycle.takeBike && this.bcycle.takeBike(st); this.gating.apply(true);
-    if (p.mode !== 'bike' && p.setMode) p.setMode('bike'); toast('BCycle rented for 5 minutes. Return it anywhere (F at a station).'); emit('srs:rental', { on: true }); return true;
+    this.rented = true; this.until = Infinity; this.bcycle.takeBike && this.bcycle.takeBike(st); this.gating.apply(true);
+    if (p.mode !== 'bike' && p.setMode) p.setMode('bike'); toast('BCycle rented with no time limit. Return it anywhere (F at a station).'); emit('srs:rental', { on: true }); return true;
   }
   endRental(msg) {
     if (!this.rented) return; this.rented = false; this.bcycle.giveBack && this.bcycle.giveBack(); this.gating.apply(true); if (msg) toast(msg); emit('srs:rental', { on: false });
@@ -80,7 +80,7 @@ export class Shops {
     const px = p.pos.x, pz = p.pos.z;
     const v = this.vendors.nearest(px, pz); if (v) return { kind: 'shop', sub: 'vendor', id: v.id, text: `Buy from ${v.name}` };
     const cp = this.cafePoint(); if (Math.hypot(cp.x - px, cp.z - pz) < SHOP_R) return { kind: 'shop', sub: 'cafe', text: 'Shop at the ' + cp.name };
-    const s = this.bcycle.nearest(px, pz); if (s) return { kind: 'shop', sub: 'bcycle', s, text: this.rented ? 'Return the BCycle' : `Rent a BCycle  (5 min)` };
+    const s = this.bcycle.nearest(px, pz); if (s) return { kind: 'shop', sub: 'bcycle', s, text: this.rented ? 'Return the BCycle' : `Rent a BCycle · no time limit` };
     const vi = this.visits.nearest(px, pz); if (vi) return { kind: 'shop', sub: 'visit', v: vi, text: this.visits.prompt(vi) };
     return null;
   }
@@ -107,7 +107,7 @@ export class Shops {
   // tracker rows (ui/journal.js)
   rows() {
     const out = [], d = this.delivery.line(); if (d) out.push({ k: 'b', t: d.t, s: d.s, w: '' });
-    if (this.rented) { const t = Math.ceil(this.rentalLeft); out.push({ k: 'b', t: 'BCycle rental', s: `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} left`, w: '' }); }
+    if (this.rented) { const t = Math.ceil(this.rentalLeft); out.push({ k: 'b', t: 'BCycle rental', s: 'No time limit', w: '' }); }
     return out;
   }
   reset() { this.gating.armed = true; this.delivery.cancel(''); if (this.rented) this.endRental(''); this.gating.last = ''; this.gating.apply(true); }

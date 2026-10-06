@@ -15,6 +15,7 @@ const USE_R := 3.5
 const FESTIVALS := ["artisphere", "jazz_fest", "fall_for_greenville", "christmas_parade"]  # Audio.music.festival
 const LORE := preload("res://events/lore.gd")
 const FESTIVAL_PROPS := preload("res://events/festival_props.gd")
+const ENV := preload("res://world/env.gd")
 const CONTENT := preload("res://content/content.gd")
 const NEAR_CAST_POOL := 48
 # kind -> [placeholder size, color, emissive energy (0 = none), label]
@@ -55,6 +56,8 @@ var festival_crowd_xforms := {}      # original transforms for near-cast replace
 var festival_seat_xforms := {}       # Fluor Field terrace transforms for the same cast pool
 var festival_cast := {}             # id -> reusable, dressed cast nodes
 var festival_cast_indices := {}     # previous MultiMesh indices hidden by cast
+var festival_walkers := {}  # path, lane and pace; cheap shader limbs, no skeletons
+var _walk_t := 0.0
 var _cast_t := 0.0
 # Diagnostic-only startup switches for matched scene profiling. They leave the
 # calendar active, but can remove its rendered population without editing data.
@@ -273,6 +276,7 @@ func refresh():
 			festival_crowds[id].queue_free()
 			festival_crowds.erase(id)
 		festival_crowd_xforms.erase(id)
+		festival_walkers.erase(id)
 		festival_seat_xforms.erase(id)
 		festival_cast_indices.erase(id)
 		if festival_cast.has(id):
@@ -301,6 +305,7 @@ func refresh():
 	var mu = get_node_or_null("/root/Audio/Music")  # audio implementer's generative score
 	if mu:
 		if "festival" in mu: mu.festival = FESTIVALS.any(func(x): return x in active)
+		if "parade" in mu: mu.parade = "christmas_parade" in active  # b37: holiday_parade music + crowd cheer along Main St
 		if "december" in mu: mu.december = "holiday_lights" in active or "ice_on_main" in active  # mid-Nov .. Jan
 	changed.emit(active)
 
@@ -596,6 +601,45 @@ func _prop(kind: String, xf: Transform3D, label: bool, size_override := Vector3.
 	return n
 
 var xf_owner := ""
+
+# Ice on Main stands on a slope: one flat deck at the mean ground height of the 30 x 15 m footprint (the high edge sinks
+# into the lawn), with a plinth down to the lowest ground under it so no edge floats.
+func _rink_deck(c: Vector2) -> Dictionary:
+	var lo := INF
+	var sum := 0.0
+	var n := 0
+	for ix in 7:
+		for iz in 4:
+			var h: float = ground(c + Vector2(-15.0 + 5.0 * ix, -7.5 + 5.0 * iz)).y
+			if is_nan(h) or is_inf(h): continue
+			lo = minf(lo, h)
+			sum += h
+			n += 1
+	if n == 0: return {}
+	return {"top": sum / n + 0.05, "low": lo - 0.35}
+
+func _rink_plinth(rink_node: Node3D, deck: Dictionary):
+	var h: float = deck.top - deck.low
+	var mi := MeshInstance3D.new()
+	mi.name = "RinkPlinth"
+	var bm := BoxMesh.new()
+	bm.size = Vector3(31.0, h, 16.0)
+	mi.mesh = bm
+	mi.position.y = -h * 0.5
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("#B9B5A8")
+	mat.roughness = 0.95
+	mi.material_override = mat
+	rink_node.add_child(mi)
+	var body := StaticBody3D.new()  # b36 wrap: the rider stands on the deck, not the slope under it
+	body.name = "RinkDeckBody"
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = bm.size
+	cs.shape = bx
+	body.position.y = -h * 0.5
+	body.add_child(cs)
+	rink_node.add_child(body)
 func _place(id: String):
 	var e: Dictionary = defs[id]
 	xf_owner = id
@@ -625,7 +669,13 @@ func _place(id: String):
 				# The Peace Center lawn is south of the terrace; face the Jazz
 				# stage toward it so the front rows do not sit under the raised deck.
 				var facing := Vector2(0, 1) if id == "jazz_fest" and kind == "stage" else Vector2(0, -1)
+				var rink_deck := _rink_deck(c) if kind == "ice_rink" else {}
 				var node := _prop(kind, _xf(c, facing, place, float(pr.get("height_m", 0.0))), true)
+				if not rink_deck.is_empty():  # a level deck on the sloping Village Green, the low side built up
+					node.global_position.y = rink_deck.top
+					_rink_plinth(node, rink_deck)
+					if w and w.has_method("set_rink_deck"):  # crowd / NPC ground follows the deck too
+						w.set_rink_deck(Rect2(c - Vector2(15.5, 8.0), Vector2(31, 16)), rink_deck.top, node)
 				nodes.append(node)
 				if kind == "ice_rink":
 					node.set_meta("rink", Rect2(c - Vector2(15, 7.5), Vector2(30, 15)))
@@ -697,15 +747,25 @@ func _place_festival_crowd(id: String):
 		count = clampi(int(path_len(path) / 1.55),36,1200)
 	elif e.place.has("point"):
 		count = 60 if id == "drive_game_night" else (56 if id == "jazz_fest" else (38 if id == "new_year_fireworks" else 24))
+	if ENV.load_quality() == "Basic": count = mini(count, 180)
+	elif OS.has_feature("mobile"): count = mini(count, 450)
 	if count == 0: return
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = FESTIVAL_PROPS.crowd_mesh()
+	if path.size() > 1:
+		var lod: Dictionary = preload("res://crowd/crowd_lod.gd").kinds()
+		mm.mesh = lod.walk[0]
+		mm.use_custom_data = true
 	mm.instance_count = count
 	var node := MultiMeshInstance3D.new()
 	node.name = "EventCrowd_%s" % id
 	node.multimesh = mm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if path.size() > 1:
+		node.material_override = ShaderMaterial.new()
+		node.material_override.shader = preload("res://crowd/crowd_lod.gdshader")
 	root3d.add_child(node)
 	festival_crowds[id] = node
 	var rng := RandomNumberGenerator.new()
@@ -715,6 +775,7 @@ func _place_festival_crowd(id: String):
 	var bridge_xf: Transform3D = _lm_xf("liberty_bridge") if id == "new_year_fireworks" else Transform3D.IDENTITY
 	var jazz_stage: Node3D = props.get(id,[]).filter(func(n): return n.get_meta("kind") == "stage").front() if id == "jazz_fest" else null
 	var crowd_xforms := []
+	var walkers := []
 	for i in count:
 		var q: Vector2
 		var facing: Vector2
@@ -744,6 +805,7 @@ func _place_festival_crowd(id: String):
 			var side := 1.0 if i % 2 == 0 else -1.0
 			q = sample[0] + facing.orthogonal() * side * rng.randf_range(1.4,5.0) + facing * rng.randf_range(-1.2,1.2)
 			xf = _xf(q,facing)
+			walkers.append({"s": (i+0.5)*length/count, "lane": side*rng.randf_range(1.4,4.5), "speed": rng.randf_range(.75,1.25), "dir": side})
 		else:
 			var c := xz_of(e.place.point,e.place.get("offset"))
 			var angle := TAU * (i + rng.randf_range(-0.25,0.25)) / count
@@ -756,6 +818,7 @@ func _place_festival_crowd(id: String):
 		crowd_xforms.append(xf)
 		mm.set_instance_color(i,palette[rng.randi_range(0,palette.size()-1)])
 	festival_crowd_xforms[id] = crowd_xforms
+	if not walkers.is_empty(): festival_walkers[id] = {"path":path,"length":length,"agents":walkers}
 	festival_cast_indices[id] = []
 	if id == "ice_on_main":
 		var rink := MultiMesh.new()
@@ -771,7 +834,7 @@ func _place_festival_crowd(id: String):
 		for i in rink.instance_count:
 			var q := c + Vector2(rng.randf_range(-11.0,11.0),rng.randf_range(-4.7,4.7))
 			var xf := _xf(q,Vector2.from_angle(TAU*i/rink.instance_count))
-			xf.origin.y += 0.06
+			xf.origin.y = _rink_deck(c).get("top", xf.origin.y) + 0.06
 			rink.set_instance_transform(i,xf)
 			rink.set_instance_color(i,palette[i%palette.size()])
 	if id == "drive_game_night":
@@ -811,11 +874,32 @@ func _place_festival_crowd(id: String):
 			var data := {"id":"drive_field_%d" % i,"body_type":"athletic","sex":"male","age_band":"adult","outfit_style":"sports","outfit":"Drive green baseball uniform"}
 			player.add_child(CONTENT.npc_body(data))
 
+func _update_festival_walkers():
+	for id in festival_walkers:
+		var route: Dictionary = festival_walkers[id]
+		var mm: MultiMesh = festival_crowds[id].multimesh
+		for i in route.agents.size():
+			var a: Dictionary = route.agents[i]
+			# Ping-pong along the closed street, turning at its ends without teleporting.
+			var distance := fposmod(float(a.s) + _clock * float(a.speed) * float(a.dir), 2.0*float(route.length))
+			var reverse := distance > float(route.length)
+			var sample: Array = path_at(route.path, 2.0*float(route.length)-distance if reverse else distance)
+			var tangent: Vector2 = sample[1]
+			var facing: Vector2 = tangent * float(a.dir) * (-1.0 if reverse else 1.0)
+			var xf := _xf(sample[0] + tangent.orthogonal()*float(a.lane), facing)
+			mm.set_instance_transform(i,xf)
+			mm.set_instance_custom_data(i,Color(float(i)*.7,float(i%150),_clock,float(a.speed)))
+			festival_crowd_xforms[id][i] = xf
+
+func _near_cast_cap() -> int:
+	return {"Basic":0,"Low":8,"High":24,"Ultra":NEAR_CAST_POOL}.get(ENV.load_quality(),8)
+
 func _sync_nearby_cast():
 	var camera := get_viewport().get_camera_3d()
 	if camera == null: return
 	var eye: Vector3 = camera.global_position
 	for id in festival_crowds:
+		if festival_walkers.has(id): continue  # Batched walking mesh stays cheap even next to the camera.
 		var mm: MultiMesh = festival_crowds[id].multimesh
 		var source: Array = festival_crowd_xforms.get(id,[])
 		if id == "drive_game_night" and festival_seat_xforms.has(id):
@@ -834,7 +918,7 @@ func _sync_nearby_cast():
 		near.sort_custom(func(a,b): return a[0] < b[0])
 		if not near.is_empty() and not festival_cast.has(id):
 			var cast := []
-			for slot in NEAR_CAST_POOL:
+			for slot in _near_cast_cap():
 				var n := Node3D.new()
 				n.name = "EventCast_%s_%02d" % [id,slot]
 				var data := {"id":"event_cast_%s_%02d" % [id,slot], "body_type":["average","slim","athletic","sturdy"][slot%4],
@@ -978,6 +1062,12 @@ func _process(dt: float):
 
 func _process_body(dt: float):
 	_clock += dt
+	_walk_t -= dt
+	for id in festival_walkers:
+		festival_crowds[id].material_override.set_shader_parameter("now",_clock)
+	if _walk_t <= 0.0:
+		_walk_t = .25
+		_update_festival_walkers()
 	_cast_t -= dt
 	if _cast_t <= 0.0:
 		_cast_t = 0.5
@@ -1081,6 +1171,8 @@ func _done(key: String) -> bool:
 	return _sent.has(key) or (m and key in m.save.get("found", []))
 
 func claim(key: String, bucks: int, text: String, id: String):
+	if bucks <= 0:
+		return  # never "claim" for nothing
 	_sent[key] = true
 	var m := main()
 	var audio := get_node_or_null("/root/Audio")
@@ -1114,11 +1206,21 @@ func step(type: String, what: String):  # hook from content.event(): eat_at <res
 			if a.type == type and a.get("business", "") == what and not _done(_key(id, a.name)):
 				claim(_key(id, a.name), int(a.reward_bucks), "%s: %s" % [defs[id].content.get("display_name", id), a.name], id)
 
+func _presentation_blocked(m: Node) -> bool:
+	if not m: return false
+	if "save" in m and not m.save.get("quests",{}).is_empty(): return true
+	if "world_missions" in m and m.world_missions and is_instance_valid(m.world_missions.batting_game): return true
+	if not ("lifestyle" in m) or not m.lifestyle: return false
+	var life: Node = m.lifestyle
+	# Dedicated concerts/parades and chapter scenes have their own captions.
+	# Keep district event cards from covering those controls or story text.
+	return (life.director != null and life.director.panel != null) or not life.concert_return.is_empty()
+
 func _rider(dt: float):
 	var m := main()
 	var p: Node3D = m.me() if m else null
 	var photo: bool = m != null and m.content != null and m.content.photo_cam != null
-	ui.visible = p != null and not photo and (m.menus == null or m.menus.title_ui == null)
+	ui.visible = p != null and not photo and not _presentation_blocked(m) and (m.menus == null or m.menus.title_ui == null)
 	if p == null:
 		return
 	var here := Vector2(p.global_position.x, p.global_position.z)
@@ -1169,7 +1271,8 @@ func _rider(dt: float):
 			var d: float = here.distance_to(xz_of(place)) if place else INF
 			match a.type:
 				"go_to":
-					if d < 40.0: claim(k, int(a.reward_bucks), "%s: %s" % [nm, a.name], id)
+					# a ballpark is big: the street-door landing for Fluor Field sits ~80 m from its centre
+					if d < (110.0 if place == "fluor_field" else 40.0): claim(k, int(a.reward_bucks), "%s: %s" % [nm, a.name], id)
 				"photo":
 					if snapped and d < 60.0: claim(k, int(a.reward_bucks), "%s: %s" % [nm, a.name], id)
 				"ride_mode_distance":

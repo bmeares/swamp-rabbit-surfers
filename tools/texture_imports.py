@@ -52,6 +52,9 @@ def role_cap(png, d):
 		return 512
 	return 1 << 30
 CAP_3D = 1024
+# Normal maps that shipped (2.13.0 / 2.14.0) imported as plain colour textures; flipping them would put their ctex in a
+# patch for no visible gain, so they are left as shipped.
+SHIPPED_PLAIN_NORMALS = {"playground_atlas_normal"}
 SKY = {"stars": 2048}  # sky pngs: size cap only; others CAP_3D
 
 
@@ -109,10 +112,14 @@ def main():
             png = imp[:-len(".import")]
             want = {"compress/mode": "2", "mipmaps/generate": "true"}
             base = os.path.basename(png)[:-4]
-            if base.endswith("_normal") and not base.endswith("impostor_normal"):  # impostor normals are tree-local XYZ
+            if base.endswith("_normal") and not base.endswith("impostor_normal") and base not in SHIPPED_PLAIN_NORMALS:  # impostor normals are tree-local XYZ
                 want["compress/normal_map"] = "1"
-            if os.path.exists(png):
-                want["process/size_limit"] = str(cap(png, CAP.get(d, CAP_3D)))
+            m = re.search(r"^process/size_limit=(\d+)$", s, flags=re.M)
+            if os.path.exists(png) and not (m and int(m.group(1)) > 0):
+                # b36: only a fresh import (size_limit 0 = full size) gets a cap here. A limit already set (the build 4
+                # shrink pass's 256 / 512 role caps, a hand-picked 2048 hero albedo) is kept as shipped: this tool
+                # used to reset all of them to the class cap whenever check_all ran (b35's 258-file clobber).
+                want["process/size_limit"] = str(min(cap(png, CAP.get(d, CAP_3D)), role_cap(png, d)))
             s2 = s
             for k, v in want.items():
                 s2 = re.sub(r"^%s=.*$" % re.escape(k), "%s=%s" % (k, v), s2, flags=re.M)
@@ -123,7 +130,8 @@ def main():
     for imp in sorted(glob.glob(os.path.join(GAME, "assets", "v2", "sky", "*.png.import"))):
         s = open(imp).read()
         base = os.path.basename(imp)[:-len(".png.import")]
-        s2 = re.sub(r"^process/size_limit=.*$", "process/size_limit=%d" % SKY.get(base, CAP_3D), s, flags=re.M)
+        m = re.search(r"^process/size_limit=(\d+)$", s, flags=re.M)
+        s2 = s if (m and int(m.group(1)) > 0) else re.sub(r"^process/size_limit=.*$", "process/size_limit=%d" % SKY.get(base, CAP_3D), s, flags=re.M)
         if s2 != s:
             changed.append(imp)
             if "--check" not in sys.argv:
@@ -138,4 +146,5 @@ def main():
 
 
 if __name__ == "__main__":
+    if "--check" not in __import__('sys').argv: import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), ".")); import srs_write_gate; srs_write_gate.require(".import settings (texture compression / size limits)")  # b36: real data build only with --write (docs/TESTING.md)
     main()

@@ -3,6 +3,8 @@
 // Frame: x east, z south, y up, heading h: forward = (sin h, -cos h) (Godot rotation.y = -h). steer/roll: right = +1.
 export const G = 9.8;
 export const MODES = {
+  cargo_bike: {speed:12,accel:18,turn:95,r:.5},
+  scooter: {speed:16,accel:20,turn:120,r:.5},
   walk:    { speed: 8.0,  accel: 20.0, turn: 200, r: 0.35 },
   bike:    { speed: 14.0, accel: 22.0, turn: 110, r: 0.5 },
   ebike:   { speed: 18.0, accel: 24.0, turn: 100, r: 0.5 },
@@ -11,10 +13,10 @@ export const MODES = {
   jetpack: { speed: 21.0, accel: 36.0, turn: 180, r: 0.35 },
   plane:   { speed: 70.0, accel: 6.0,  turn: 0,   r: 2.5 },
 };
-export const MODE_IDS = ['walk', 'bike', 'ebike', 'skates', 'trishaw', 'jetpack', 'plane'];
-export const NAMES = { walk: 'On foot', bike: 'Bike', ebike: 'E-bike', skates: 'Skates', trishaw: 'Trishaw', jetpack: 'Jetpack', plane: 'Plane' };
+export const MODE_IDS = ['cargo_bike', 'scooter', 'walk', 'bike', 'ebike', 'skates', 'trishaw', 'jetpack', 'plane'];
+export const NAMES = { cargo_bike: 'Cargo bike', scooter: 'E-scooter', walk: 'On foot', bike: 'Bike', ebike: 'E-bike', skates: 'Skates', trishaw: 'Trishaw', jetpack: 'Jetpack', plane: 'Plane' };
 export const C = {
-  SPRINT: 1.8, SPRINT_WHEELS: 1.35, SPRINT_MODES: ['walk', 'bike', 'ebike', 'skates', 'trishaw'],
+  SPRINT: 1.8, SPRINT_WHEELS: 1.35, SPRINT_MODES: ['cargo_bike','scooter','walk', 'bike', 'ebike', 'skates', 'trishaw'],
   STAMINA_DRAIN: 1 / 6, STAMINA_REGEN: 0.25,
   JUMP_H: 1.2, HOP_H: 0.5,
   JET_ACCEL: 15.0, JET_FWD: 6.0, JET_CLIMB: 4.5, JET_DESCEND: 5.0, JET_HOVER_BURN: 0.04, JET_BURN: 0.2, JET_REFUEL: 0.5,
@@ -67,7 +69,7 @@ export function step(s, inp, dt, env) {
   const wasFloor = s.onFloor;
   const throttle = s.throttle = inp.throttle, steer = inp.steer;
   const fp = s.freePlay;
-  if (s.stamina <= 0) s.winded = true; else if (s.stamina >= 0.15) s.winded = false;   // latch: Godot flickers at 0 and sustains sprint
+  if (s.stamina <= 0) s.winded = true; else if (s.stamina >= 0.5) s.winded = false;   // latch: Godot flickers at 0 and sustains sprint
   s.sprinting = C.SPRINT_MODES.includes(mode) && !!inp.sprint && throttle > 0.1 && (fp || (s.stamina > 0 && !s.winded));
   const drain = C.STAMINA_DRAIN * (foot ? 1 : 0.75) * (fp ? 0 : 1);
   s.stamina = clamp(s.stamina + (s.sprinting ? -drain : C.STAMINA_REGEN) * dt, 0, 1);

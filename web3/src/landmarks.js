@@ -1,5 +1,7 @@
 // Hero landmarks, procedural: the Liberty Bridge pylon + cables over the Reedy River Falls gorge, plus a few park accents.
 import * as THREE from 'three';
+import { loadGLB } from './models.js';
+import {U} from './materials.js';
 import { PAL } from './kit.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -13,9 +15,11 @@ function tube(a, b, r, m) {
 
 export class Landmarks {
   constructor(scene, meta, hf) {
-    this.scene = scene; this.hf = hf;
+    this.scene = scene; this.hf = hf; this.meta = meta; this.live = new Map(); this.failed = new Set(); this.loading = 0;
     this.root = new THREE.Group(); scene.add(this.root);
-    this.buildLiberty(meta);
+    this.bridge = new THREE.Group(); this.root.add(this.bridge);
+    this.fallsPaths=new THREE.Group();this.root.add(this.fallsPaths);
+    this.buildFallsWalks(meta);
     this.buildRocks(meta);
   }
   buildRocks(meta) {
@@ -28,29 +32,48 @@ export class Landmarks {
     R.forEach(([x, z, y, s, r], i) => { e.set(0, r, 0); q.setFromEuler(e); m.compose(new THREE.Vector3(x, y + s * 0.15, z), q, new THREE.Vector3(s * 1.3, s, s * 1.1)); im.setMatrixAt(i, m); const k = 0.82 + ((i * 37) % 10) / 40; im.setColorAt(i, c.setRGB(k, k * 0.98, k * 0.94)); });
     im.castShadow = im.receiveShadow = true; this.root.add(im);
   }
-  // deck curve mirrors tools/convert.py: (-55,70) -> (45,85) bulging +14 m in z; deck height = straight line between the rim heights
-  buildLiberty(meta) {
-    const A = [-55, 70], B = [45, 85], hf = this.hf, N = 24;
-    const pts = [];
-    for (let i = 0; i <= N; i++) { const u = i / N; pts.push([A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u + 14 * Math.sin(Math.PI * u)]); }
-    const ya = meta.liberty ? meta.liberty.y0 : hf.at(pts[0][0], pts[0][1]), yb = meta.liberty ? meta.liberty.y1 : hf.at(pts[N][0], pts[N][1]);
-    const deck = (i) => new THREE.Vector3(pts[i][0], ya + (yb - ya) * i / N + 0.1, pts[i][1]);
-    const white = mat('#f7f4ec'), steel = mat('#dfe4e8');
-    // single leaning pylon on the inside of the curve, near mid span
-    const m = deck(8), tip = new THREE.Vector3(m.x + 2, m.y + 26, m.z - 10);
-    const gy = hf.at(m.x + 1, m.z - 8);
-    const base = new THREE.Vector3(m.x + 1, gy - 0.5, m.z - 8);
-    // tapered mast standing on the gorge floor and leaning over the deck
-    const dvec = new THREE.Vector3().subVectors(tip, base), mast = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 1.0, dvec.length(), 8), white);
-    mast.position.copy(base).addScaledVector(dvec, 0.5); mast.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dvec.clone().normalize()); this.root.add(mast);
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.3, 1.6, 8), mat('#cfc8b8')); foot.position.set(base.x, gy + 0.2, base.z); this.root.add(foot);
-    for (let i = 2; i <= N - 2; i += 2) {
-      const d = deck(i); d.z -= 0.0;
-      const a = new THREE.Vector3(d.x, d.y + 1.05, d.z);
-      const top = tip.clone().lerp(base, 0.02 + 0.5 * Math.abs(i / N - 0.4));
-      this.root.add(tube(a, top, 0.06, steel));
+  buildFallsWalks(meta) {
+    for (const walk of meta.falls_walks || []) {
+      if (!walk.visible) continue;
+      const positions=[];
+      const points=walk.points;
+      const edges=points.map((p,i)=>{
+        const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)];
+        const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz)||1,h=walk.width/2;
+        return [[p[0]-dz/length*h,p[1],p[2]+dx/length*h],[p[0]+dz/length*h,p[1],p[2]-dx/length*h]];
+      });
+      for(let i=1;i<edges.length;i++) {
+        const [a,b]=edges[i-1],[c,d]=edges[i];
+        positions.push(...a,...c,...b,...b,...c,...d);
+      }
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();
+      const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:'#d7d4c8',roughness:.92,side:THREE.DoubleSide}));
+      m.receiveShadow=true;this.fallsPaths.add(m);
     }
-    this.root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = true; } });
   }
-  update(px, pz) {}
+  update(px, pz) {
+    for (const l of this.meta.lm_models || []) {
+      const distance = Math.hypot(px - l.x, pz - l.z);
+      const live = this.live.get(l.id);
+      if (live) { live.visible = distance < 850; continue; }
+      if (distance > 650 || this.failed.has(l.id) || this.loading >= 2) continue;
+      this.failed.add(l.id); this.loading++;
+      loadGLB(l.model).then(gltf => {
+        const model = gltf.scene.clone(true), pivot = new THREE.Group();
+        pivot.rotation.y = -l.h * Math.PI / 180;
+        pivot.position.set(l.world_space?0:l.x, l.fixed_y ?? this.hf.at(l.x, l.z), l.world_space?0:l.z);
+        if(l.matrix){pivot.matrix.fromArray(l.matrix);pivot.matrixAutoUpdate=false;}
+        if(l.id==='falls_park')U.uFallsReady.value=1;
+        if(l.id==='falls_district')this.fallsPaths.visible=false;
+        if (l.id === 'liberty_bridge') {
+          pivot.position.y = this.meta.liberty.origin_y;
+          model.position.y = 5.7;
+          model.rotation.z = this.meta.liberty.angle;
+          this.bridge.visible = false;
+        }
+        model.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+        pivot.add(model); this.root.add(pivot); this.live.set(l.id, pivot);
+      }).catch(error => console.warn('landmark', l.id, error)).finally(() => { this.loading--; });
+    }
+  }
 }

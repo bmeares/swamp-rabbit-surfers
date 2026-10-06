@@ -94,7 +94,7 @@ func tick(_dt: float):
 	if route.is_empty():
 		return
 	var p: CharacterBody3D = ix.p
-	if Input.is_action_just_pressed("route_toggle"):
+	if Input.is_action_just_pressed("route_toggle") and not ControllerUI.blocks_gameplay():  # b33: D-pad left inside a menu is navigation
 		shown = not shown
 		ix.main.msg = "Three Parks Loop route %s (R)" % ("on" if shown else "off")
 	line.visible = shown
@@ -112,8 +112,8 @@ func tick(_dt: float):
 		ix.hud.text = ""
 		return
 	var d := absf(cum[cp_idx[next]] - cum[i]) + off
-	ix.hud.text = "Three Parks Loop: %s %.1f mi  |  walk %d min  bike %d min  ebike %d min%s" % [PARKS[next][0], d / MI,
-		ceili(d / p.MODES.walk.speed / 60.0), ceili(d / p.MODES.bike.speed / 60.0), ceili(d / p.MODES.ebike.speed / 60.0), "" if shown else "  (R: route)"]
+	ix.hud.text = ""
+
 
 # Dashes 3 m long every 7 m, 0.3 m wide, just above the trail ribbon.
 func _line():

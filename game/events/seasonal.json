@@ -1,0 +1,1395 @@
+{
+  "_note": "b36 SEASONS: seasonal events on the game calendar (events/events.gd: game day 0 = the 1st of the month of first launch, one game day per calendar day). 'when' uses the events.json rule syntax (events.gd match_when). Positions are world xz; y comes from main.ground. Facts and sources: docs/CHECKPOINT-b36-seasons.md. Missed one? It comes back next year: progress carries over and nothing is lost.",
+  "events": [
+    {
+      "id": "fall_for_greenville",
+      "name": "Fall for Greenville",
+      "when": [
+        {
+          "nth_weekend": {
+            "month": 10,
+            "n": 2
+          }
+        }
+      ],
+      "dates_text": "the second weekend of October",
+      "sample_hour": 14.0,
+      "blurb": "Main Street's food and music festival: tents from end to end and music on stages up and down the street.",
+      "fact": "Fall for Greenville closes Main Street for three days each October, with food from local restaurants and live music on several stages.",
+      "decor": [
+        {
+          "look": "harvest_display",
+          "main_st": [
+            "hyatt_regency",
+            "fluor_field"
+          ],
+          "spacing_m": 13,
+          "kerb_m": 1.4,
+          "phase": 0.3
+        },
+        {
+          "look": "corn_stalks",
+          "main_st": [
+            "hyatt_regency",
+            "fluor_field"
+          ],
+          "spacing_m": 13,
+          "kerb_m": 1.1,
+          "phase": 0.72
+        },
+        {
+          "look": "pumpkin",
+          "main_st": [
+            "hyatt_regency",
+            "fluor_field"
+          ],
+          "spacing_m": 13,
+          "kerb_m": 1.9,
+          "phase": 0.52
+        },
+        {
+          "look": "mums",
+          "main_st": [
+            "hyatt_regency",
+            "fluor_field"
+          ],
+          "spacing_m": 26,
+          "kerb_m": 1.2,
+          "phase": 0.1
+        }
+      ],
+      "activities": [
+        {
+          "id": "stage_hop",
+          "name": "Stage hop",
+          "type": "visit_props",
+          "kind": "stage",
+          "count": 3,
+          "radius_m": 16,
+          "secs": 6,
+          "text": "Caught a song at three Fall for Greenville stages",
+          "bucks": 60
+        }
+      ],
+      "decor_item": "decor_fall_festival_poster",
+      "decor_name": "Fall for Greenville poster",
+      "badge": "Festival Hopper"
+    },
+    {
+      "id": "pumpkin_season",
+      "name": "Pumpkin season",
+      "when": [
+        {
+          "dates": [
+            [
+              "10-15",
+              "10-31"
+            ]
+          ]
+        }
+      ],
+      "dates_text": "October 15 to 31",
+      "sample_hour": 19.5,
+      "blurb": "Jack-o'-lanterns glow on Main Street, and ten pumpkins are hiding in the parks.",
+      "fact": "Late October in Greenville: porch pumpkins, carving nights and trick-or-treating downtown.",
+      "decor": [
+        {
+          "look": "jack_trio",
+          "main_st": [
+            "hyatt_regency",
+            "peace_center"
+          ],
+          "spacing_m": 11,
+          "kerb_m": 1.3,
+          "phase": 0.2
+        },
+        {
+          "look": "pumpkin",
+          "main_st": [
+            "hyatt_regency",
+            "peace_center"
+          ],
+          "spacing_m": 11,
+          "kerb_m": 1.6,
+          "phase": 0.62
+        },
+        {
+          "look": "corn_stalks",
+          "main_st": [
+            "hyatt_regency",
+            "peace_center"
+          ],
+          "spacing_m": 22,
+          "kerb_m": 1.0,
+          "phase": 0.85
+        },
+        {
+          "look": "harvest_display",
+          "main_st": [
+            "hyatt_regency",
+            "peace_center"
+          ],
+          "spacing_m": 33,
+          "kerb_m": 1.5,
+          "phase": 0.4
+        }
+      ],
+      "activities": [
+        {
+          "id": "hidden_pumpkins",
+          "name": "Find the hidden pumpkins",
+          "type": "collect",
+          "look": "jack_o_lantern",
+          "radius_m": 1.8,
+          "items": [
+            [
+              -36.0,
+              56.0
+            ],
+            [
+              60.0,
+              66.0
+            ],
+            [
+              -1061.0,
+              -706.0
+            ],
+            [
+              -1291.0,
+              -946.0
+            ],
+            [
+              -1318.0,
+              -2213.0
+            ],
+            [
+              -60.0,
+              -1223.0
+            ],
+            [
+              728.0,
+              523.0
+            ],
+            [
+              -600.0,
+              244.0
+            ],
+            [
+              144.0,
+              -488.0
+            ],
+            [
+              -58.0,
+              110.0
+            ]
+          ],
+          "text": "Found all ten hidden pumpkins",
+          "bucks": 80,
+          "each_bucks": 5
+        }
+      ],
+      "decor_item": "decor_jack_o_lantern",
+      "decor_name": "Jack-o'-lantern",
+      "badge": "Pumpkin Spotter"
+    },
+    {
+      "id": "trail_leaves",
+      "name": "Leaf season on the Swamp Rabbit Trail",
+      "when": [
+        {
+          "dates": [
+            [
+              "10-20",
+              "11-20"
+            ]
+          ]
+        }
+      ],
+      "dates_text": "October 20 to November 20",
+      "sample_hour": 11.0,
+      "blurb": "The Upstate's leaves turn and drift onto the trail. Fifteen golden leaves are out there, from Unity Park to Travelers Rest.",
+      "fact": "Fall colour peaks in the Upstate from late October into early November.",
+      "decor": [
+        {
+          "look": "leaf_drift",
+          "trail": "srt",
+          "spacing_m": 9,
+          "near_m": 260
+        }
+      ],
+      "activities": [
+        {
+          "id": "golden_leaves",
+          "name": "Golden leaves on the trail",
+          "type": "collect",
+          "look": "golden_leaf",
+          "radius_m": 2.4,
+          "hover_m": 0.9,
+          "items": [
+            [
+              -1141.9,
+              -789.5
+            ],
+            [
+              -1321.9,
+              -962.8
+            ],
+            [
+              -1396.3,
+              -999.2
+            ],
+            [
+              -1541.2,
+              -1140.1
+            ],
+            [
+              -1274.4,
+              -2269.5
+            ],
+            [
+              -1440.3,
+              -2302.4
+            ],
+            [
+              -1843.5,
+              -2716.3
+            ],
+            [
+              -1987.4,
+              -3011.8
+            ],
+            [
+              -2465.7,
+              -3597.5
+            ],
+            [
+              -3046.0,
+              -4159.9
+            ],
+            [
+              -3549.3,
+              -5264.8
+            ],
+            [
+              -3891.6,
+              -6476.1
+            ],
+            [
+              -4242.6,
+              -7411.6
+            ],
+            [
+              -3808.4,
+              -9145.9
+            ],
+            [
+              -3582.7,
+              -12080.6
+            ]
+          ],
+          "text": "Gathered all fifteen golden leaves on the Swamp Rabbit Trail",
+          "bucks": 120,
+          "each_bucks": 5
+        },
+        {
+          "id": "leaf_piles",
+          "name": "Jump in the leaf piles",
+          "type": "collect",
+          "look": "leaf_pile",
+          "radius_m": 1.9,
+          "keep": true,
+          "items": [
+            [
+              -1052.0,
+              -716.0
+            ],
+            [
+              -1327.0,
+              -2203.0
+            ],
+            [
+              -3546.0,
+              -9134.0
+            ]
+          ],
+          "text": "Jumped in all three leaf piles",
+          "bucks": 30
+        }
+      ],
+      "decor_item": "decor_leaf_wreath",
+      "decor_name": "Autumn leaf wreath",
+      "badge": "Leaf Peeper"
+    },
+    {
+      "id": "holidays_on_main",
+      "name": "Holidays on Main",
+      "when": [
+        {
+          "dates": [
+            [
+              "11-20",
+              "01-01"
+            ]
+          ]
+        }
+      ],
+      "dates_text": "late November to New Year's Day",
+      "sample_hour": 18.5,
+      "blurb": "The city's Christmas tree stands in front of M. Judson Booksellers, and eight ornaments have rolled away along Main Street.",
+      "fact": "Greenville's official Christmas tree, about 30 feet tall and wrapped in LED lights, stands on Main Street in front of M. Judson Booksellers. Ice on Main opens nearby for skating from November.",
+      "decor": [
+        {
+          "look": "christmas_tree",
+          "at": [
+            [
+              98.0,
+              -369.0
+            ]
+          ]
+        },
+        {
+          "look": "gift_pile",
+          "around": [
+            98.0,
+            -369.0
+          ],
+          "radius_m": 3.3,
+          "count": 7
+        },
+        {
+          "look": "string_lights_ring",
+          "at": [
+            [
+              98.0,
+              -369.0
+            ]
+          ],
+          "radius_m": 7.5,
+          "count": 8
+        },
+        {
+          "look": "lit_planter_tree",
+          "main_st": [
+            "hyatt_regency",
+            "peace_center"
+          ],
+          "spacing_m": 14,
+          "kerb_m": 1.2,
+          "phase": 0.35
+        }
+      ],
+      "activities": [
+        {
+          "id": "tree_lights",
+          "name": "See the tree lit up",
+          "type": "visit",
+          "at": [
+            98.0,
+            -369.0
+          ],
+          "radius_m": 14,
+          "secs": 8,
+          "when": {
+            "hours": [
+              17,
+              24
+            ]
+          },
+          "text": "Saw the Main Street Christmas tree lit up",
+          "bucks": 30
+        },
+        {
+          "id": "ornaments",
+          "name": "Return the runaway ornaments",
+          "type": "collect",
+          "look": "ornament",
+          "radius_m": 1.8,
+          "main_st": [
+            "hyatt_regency",
+            "peace_center"
+          ],
+          "count": 8,
+          "kerb_m": 2.2,
+          "text": "Found all eight runaway ornaments",
+          "bucks": 60,
+          "each_bucks": 5
+        }
+      ],
+      "decor_item": "decor_mini_christmas_tree",
+      "decor_name": "Tabletop Christmas tree",
+      "badge": "Merry on Main"
+    },
+    {
+      "id": "artisphere",
+      "name": "Artisphere",
+      "when": [
+        {
+          "nth_weekend": {
+            "month": 5,
+            "n": 2
+          }
+        }
+      ],
+      "dates_text": "the second weekend of May",
+      "sample_hour": 13.0,
+      "blurb": "Artist booths fill Main Street between Broad and Court, with sculpture on the street.",
+      "fact": "Artisphere is Greenville's arts festival on Main Street each May, with juried artist booths, performances and sculpture.",
+      "decor": [
+        {
+          "look": "easel",
+          "main_st": [
+            "Broad Street",
+            "Court Street"
+          ],
+          "spacing_m": 9,
+          "kerb_m": 1.5,
+          "phase": 0.4
+        },
+        {
+          "look": "art_rack",
+          "main_st": [
+            "Broad Street",
+            "Court Street"
+          ],
+          "spacing_m": 12,
+          "kerb_m": 2.4,
+          "phase": 0.85
+        }
+      ],
+      "activities": [
+        {
+          "id": "sculpture_walk",
+          "name": "Sculpture walk",
+          "type": "visit_props",
+          "kind": "art_pedestal",
+          "count": 4,
+          "radius_m": 5,
+          "secs": 4,
+          "text": "Took in four Artisphere sculptures",
+          "bucks": 40
+        }
+      ],
+      "decor_item": "decor_artisphere_print",
+      "decor_name": "Artisphere print",
+      "badge": "Art Walker"
+    },
+    {
+      "id": "duck_derby",
+      "name": "Reedy River Duck Derby",
+      "when": [
+        {
+          "nth_weekday": {
+            "month": 5,
+            "weekday": 6,
+            "n": 1
+          }
+        }
+      ],
+      "dates_text": "the first Saturday of May",
+      "sample_hour": 14.2,
+      "blurb": "Thousands of rubber ducks race over the falls in Falls Park at 2:30 in the afternoon.",
+      "fact": "The Rotary Club of Reedy River's Duck Derby sends thousands of rubber ducks down the falls in Falls Park every spring, with the race called at 2:30 pm.",
+      "race": {
+        "hours": [
+          14.5,
+          15.2
+        ],
+        "ducks": 360
+      },
+      "decor": [
+        {
+          "look": "duck_banner",
+          "at": [
+            [
+              -30.0,
+              60.0
+            ]
+          ]
+        },
+        {
+          "look": "booth_tent",
+          "at": [
+            [
+              -44.0,
+              44.0
+            ]
+          ]
+        },
+        {
+          "look": "booth_tent",
+          "around": [
+            -46.0,
+            40.0
+          ],
+          "radius_m": 7,
+          "count": 3
+        },
+        {
+          "look": "bunting_derby",
+          "around": [
+            -36.0,
+            52.0
+          ],
+          "radius_m": 13,
+          "count": 9
+        },
+        {
+          "look": "booth_tent",
+          "around": [
+            -40.0,
+            48.0
+          ],
+          "radius_m": 13,
+          "count": 6
+        },
+        {
+          "look": "bunting_derby",
+          "around": [
+            -30.0,
+            56.0
+          ],
+          "radius_m": 22,
+          "count": 16
+        },
+        {
+          "look": "duck_banner",
+          "at": [
+            [
+              -44.0,
+              60.0
+            ],
+            [
+              -20.0,
+              72.0
+            ]
+          ]
+        },
+        {
+          "look": "picnic_blanket",
+          "scatter": [
+            -30.0,
+            58.0
+          ],
+          "half": [
+            16.0,
+            12.0
+          ],
+          "count": 10,
+          "seed": 410
+        },
+        {
+          "look": "lawn_chair",
+          "scatter": [
+            -30.0,
+            58.0
+          ],
+          "half": [
+            16.0,
+            12.0
+          ],
+          "count": 14,
+          "seed": 411,
+          "face_to": [
+            10.0,
+            80.0
+          ]
+        },
+        {
+          "look": "rubber_duck",
+          "scatter": [
+            -36.0,
+            52.0
+          ],
+          "half": [
+            8.0,
+            8.0
+          ],
+          "count": 10,
+          "seed": 412
+        },
+        {
+          "look": "person_0",
+          "scatter": [
+            -30.0,
+            58.0
+          ],
+          "half": [
+            16.0,
+            12.0
+          ],
+          "count": 10,
+          "seed": 400,
+          "face_to": [
+            10.0,
+            80.0
+          ]
+        },
+        {
+          "look": "person_1",
+          "scatter": [
+            -30.0,
+            58.0
+          ],
+          "half": [
+            16.0,
+            12.0
+          ],
+          "count": 10,
+          "seed": 401,
+          "face_to": [
+            10.0,
+            80.0
+          ]
+        },
+        {
+          "look": "person_2",
+          "scatter": [
+            -30.0,
+            58.0
+          ],
+          "half": [
+            16.0,
+            12.0
+          ],
+          "count": 9,
+          "seed": 402,
+          "face_to": [
+            10.0,
+            80.0
+          ]
+        },
+        {
+          "look": "person_3",
+          "scatter": [
+            -30.0,
+            58.0
+          ],
+          "half": [
+            16.0,
+            12.0
+          ],
+          "count": 9,
+          "seed": 403,
+          "face_to": [
+            10.0,
+            80.0
+          ]
+        },
+        {
+          "look": "person_4",
+          "scatter": [
+            -30.0,
+            58.0
+          ],
+          "half": [
+            16.0,
+            12.0
+          ],
+          "count": 8,
+          "seed": 404,
+          "face_to": [
+            10.0,
+            80.0
+          ]
+        },
+        {
+          "look": "person_5",
+          "scatter": [
+            -30.0,
+            58.0
+          ],
+          "half": [
+            16.0,
+            12.0
+          ],
+          "count": 8,
+          "seed": 405,
+          "face_to": [
+            10.0,
+            80.0
+          ]
+        },
+        {
+          "look": "kid_0",
+          "scatter": [
+            -30.0,
+            58.0
+          ],
+          "half": [
+            16.0,
+            12.0
+          ],
+          "count": 6,
+          "seed": 420,
+          "face_to": [
+            10.0,
+            80.0
+          ]
+        },
+        {
+          "look": "kid_1",
+          "scatter": [
+            -30.0,
+            58.0
+          ],
+          "half": [
+            16.0,
+            12.0
+          ],
+          "count": 6,
+          "seed": 421,
+          "face_to": [
+            10.0,
+            80.0
+          ]
+        }
+      ],
+      "activities": [
+        {
+          "id": "watch_race",
+          "name": "Watch the race over the falls",
+          "type": "visit",
+          "at": [
+            10.0,
+            80.0
+          ],
+          "radius_m": 70,
+          "secs": 12,
+          "when": {
+            "hours": [
+              14.5,
+              15.2
+            ]
+          },
+          "text": "Watched the Duck Derby pour over the falls",
+          "bucks": 40
+        },
+        {
+          "id": "stray_ducks",
+          "name": "Scoop up stray ducks",
+          "type": "collect",
+          "look": "rubber_duck",
+          "radius_m": 1.9,
+          "river_banks": [
+            26,
+            46
+          ],
+          "count": 8,
+          "when": {
+            "hours": [
+              14.5,
+              19
+            ]
+          },
+          "text": "Scooped up eight stray ducks for the Rotary volunteers",
+          "bucks": 50,
+          "each_bucks": 3
+        }
+      ],
+      "decor_item": "decor_rubber_duck",
+      "decor_name": "Derby rubber duck",
+      "badge": "Duck Wrangler"
+    },
+    {
+      "id": "noma_concerts",
+      "name": "Downtown Alive and Main Street Fridays",
+      "when": [
+        {
+          "months": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "weekdays": [
+            4
+          ]
+        },
+        {
+          "months": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "weekdays": [
+            5
+          ]
+        }
+      ],
+      "dates_text": "Thursdays (Downtown Alive, March to August) and Fridays (Main Street Fridays, March to September)",
+      "sample_hour": 18.5,
+      "blurb": "Free evening concerts at NOMA Square on North Main.",
+      "fact": "Downtown Alive plays NOMA Square on Thursday evenings and Main Street Fridays on Friday evenings, spring through summer: free live music on North Main.",
+      "decor": [
+        {
+          "look": "stage",
+          "at": [
+            [
+              344.0,
+              -866.0
+            ]
+          ],
+          "face": [
+            -1.0,
+            0.0
+          ]
+        },
+        {
+          "look": "string_lights_ring",
+          "at": [
+            [
+              332.0,
+              -866.0
+            ]
+          ],
+          "radius_m": 9,
+          "count": 8
+        },
+        {
+          "look": "cafe_table",
+          "around": [
+            331.0,
+            -866.0
+          ],
+          "radius_m": 6,
+          "count": 8
+        },
+        {
+          "look": "lawn_chair",
+          "around": [
+            328.0,
+            -866.0
+          ],
+          "radius_m": 11.5,
+          "count": 16
+        },
+        {
+          "look": "person_0",
+          "scatter": [
+            326.0,
+            -866.0
+          ],
+          "half": [
+            12.0,
+            14.0
+          ],
+          "count": 16,
+          "seed": 300,
+          "face_to": [
+            344.0,
+            -866.0
+          ]
+        },
+        {
+          "look": "person_1",
+          "scatter": [
+            326.0,
+            -866.0
+          ],
+          "half": [
+            12.0,
+            14.0
+          ],
+          "count": 16,
+          "seed": 301,
+          "face_to": [
+            344.0,
+            -866.0
+          ]
+        },
+        {
+          "look": "person_2",
+          "scatter": [
+            326.0,
+            -866.0
+          ],
+          "half": [
+            12.0,
+            14.0
+          ],
+          "count": 14,
+          "seed": 302,
+          "face_to": [
+            344.0,
+            -866.0
+          ]
+        },
+        {
+          "look": "person_3",
+          "scatter": [
+            326.0,
+            -866.0
+          ],
+          "half": [
+            12.0,
+            14.0
+          ],
+          "count": 14,
+          "seed": 303,
+          "face_to": [
+            344.0,
+            -866.0
+          ]
+        },
+        {
+          "look": "person_4",
+          "scatter": [
+            326.0,
+            -866.0
+          ],
+          "half": [
+            12.0,
+            14.0
+          ],
+          "count": 12,
+          "seed": 304,
+          "face_to": [
+            344.0,
+            -866.0
+          ]
+        },
+        {
+          "look": "person_5",
+          "scatter": [
+            326.0,
+            -866.0
+          ],
+          "half": [
+            12.0,
+            14.0
+          ],
+          "count": 12,
+          "seed": 305,
+          "face_to": [
+            344.0,
+            -866.0
+          ]
+        },
+        {
+          "look": "kid_0",
+          "scatter": [
+            326.0,
+            -866.0
+          ],
+          "half": [
+            12.0,
+            14.0
+          ],
+          "count": 8,
+          "seed": 320,
+          "face_to": [
+            344.0,
+            -866.0
+          ]
+        },
+        {
+          "look": "kid_1",
+          "scatter": [
+            326.0,
+            -866.0
+          ],
+          "half": [
+            12.0,
+            14.0
+          ],
+          "count": 8,
+          "seed": 321,
+          "face_to": [
+            344.0,
+            -866.0
+          ]
+        },
+        {
+          "look": "lawn_chair",
+          "scatter": [
+            326.0,
+            -866.0
+          ],
+          "half": [
+            12.0,
+            14.0
+          ],
+          "count": 44,
+          "seed": 330,
+          "face_to": [
+            344.0,
+            -866.0
+          ]
+        },
+        {
+          "look": "picnic_blanket",
+          "scatter": [
+            322.0,
+            -866.0
+          ],
+          "half": [
+            9.0,
+            14.0
+          ],
+          "count": 10,
+          "seed": 340,
+          "face_to": [
+            344.0,
+            -866.0
+          ]
+        },
+        {
+          "look": "bunting",
+          "around": [
+            332.0,
+            -866.0
+          ],
+          "radius_m": 16,
+          "count": 12
+        }
+      ],
+      "activities": [
+        {
+          "id": "catch_shows",
+          "name": "Catch three evening shows",
+          "type": "nights",
+          "at": [
+            332.0,
+            -866.0
+          ],
+          "radius_m": 26,
+          "secs": 20,
+          "count": 3,
+          "when": [
+            {
+              "weekdays": [
+                4
+              ],
+              "hours": [
+                17.5,
+                20.5
+              ]
+            },
+            {
+              "weekdays": [
+                5
+              ],
+              "hours": [
+                17.5,
+                21.5
+              ]
+            }
+          ],
+          "text": "Caught three evening concerts at NOMA Square",
+          "bucks": 60
+        }
+      ],
+      "decor_item": "decor_lawn_chair",
+      "decor_name": "Concert lawn chair",
+      "badge": "Front Row Regular"
+    },
+    {
+      "id": "fourth_at_unity",
+      "name": "Fourth of July at Unity Park",
+      "when": [
+        {
+          "dates": [
+            [
+              "07-01",
+              "07-05"
+            ]
+          ]
+        }
+      ],
+      "dates_text": "the first days of July",
+      "sample_hour": 21.6,
+      "blurb": "Bunting at Unity Park, fireworks over the meadow on the Fourth, and a story from the Honor Tower about Greenville's balloon days.",
+      "fact": "Greenville's Fourth of July fireworks have launched at Unity Park since 2022. From 1982, Freedom Weekend Aloft filled the sky over the Donaldson Center each Fourth of July weekend.",
+      "fireworks": {
+        "at": [
+          -1000.0,
+          -690.0
+        ],
+        "height_m": 85,
+        "when": {
+          "dates": [
+            [
+              "07-04",
+              "07-04"
+            ]
+          ],
+          "hours": [
+            21.5,
+            22.3
+          ]
+        }
+      },
+      "decor": [
+        {
+          "look": "bunting",
+          "around": [
+            -1088.0,
+            -742.0
+          ],
+          "radius_m": 18,
+          "count": 16
+        },
+        {
+          "look": "picnic_blanket",
+          "around": [
+            -1080.0,
+            -735.0
+          ],
+          "radius_m": 28,
+          "count": 18
+        },
+        {
+          "look": "picnic_blanket",
+          "scatter": [
+            -1080.0,
+            -735.0
+          ],
+          "half": [
+            30.0,
+            26.0
+          ],
+          "count": 34,
+          "seed": 510
+        },
+        {
+          "look": "lawn_chair",
+          "scatter": [
+            -1080.0,
+            -735.0
+          ],
+          "half": [
+            30.0,
+            26.0
+          ],
+          "count": 30,
+          "seed": 511,
+          "face_to": [
+            -1000.0,
+            -690.0
+          ]
+        },
+        {
+          "look": "bunting",
+          "around": [
+            -1080.0,
+            -735.0
+          ],
+          "radius_m": 30,
+          "count": 20
+        },
+        {
+          "look": "booth_tent",
+          "around": [
+            -1092.0,
+            -748.0
+          ],
+          "radius_m": 10,
+          "count": 6
+        },
+        {
+          "look": "hay_bale",
+          "scatter": [
+            -1080.0,
+            -735.0
+          ],
+          "half": [
+            28.0,
+            24.0
+          ],
+          "count": 10,
+          "seed": 512
+        },
+        {
+          "look": "person_0",
+          "scatter": [
+            -1080.0,
+            -735.0
+          ],
+          "half": [
+            30.0,
+            26.0
+          ],
+          "count": 14,
+          "seed": 500,
+          "face_to": [
+            -1000.0,
+            -690.0
+          ]
+        },
+        {
+          "look": "person_1",
+          "scatter": [
+            -1080.0,
+            -735.0
+          ],
+          "half": [
+            30.0,
+            26.0
+          ],
+          "count": 14,
+          "seed": 501,
+          "face_to": [
+            -1000.0,
+            -690.0
+          ]
+        },
+        {
+          "look": "person_2",
+          "scatter": [
+            -1080.0,
+            -735.0
+          ],
+          "half": [
+            30.0,
+            26.0
+          ],
+          "count": 12,
+          "seed": 502,
+          "face_to": [
+            -1000.0,
+            -690.0
+          ]
+        },
+        {
+          "look": "person_3",
+          "scatter": [
+            -1080.0,
+            -735.0
+          ],
+          "half": [
+            30.0,
+            26.0
+          ],
+          "count": 12,
+          "seed": 503,
+          "face_to": [
+            -1000.0,
+            -690.0
+          ]
+        },
+        {
+          "look": "person_4",
+          "scatter": [
+            -1080.0,
+            -735.0
+          ],
+          "half": [
+            30.0,
+            26.0
+          ],
+          "count": 10,
+          "seed": 504,
+          "face_to": [
+            -1000.0,
+            -690.0
+          ]
+        },
+        {
+          "look": "person_5",
+          "scatter": [
+            -1080.0,
+            -735.0
+          ],
+          "half": [
+            30.0,
+            26.0
+          ],
+          "count": 10,
+          "seed": 505,
+          "face_to": [
+            -1000.0,
+            -690.0
+          ]
+        },
+        {
+          "look": "kid_0",
+          "scatter": [
+            -1080.0,
+            -735.0
+          ],
+          "half": [
+            30.0,
+            26.0
+          ],
+          "count": 10,
+          "seed": 520,
+          "face_to": [
+            -1000.0,
+            -690.0
+          ]
+        },
+        {
+          "look": "kid_1",
+          "scatter": [
+            -1080.0,
+            -735.0
+          ],
+          "half": [
+            30.0,
+            26.0
+          ],
+          "count": 10,
+          "seed": 521,
+          "face_to": [
+            -1000.0,
+            -690.0
+          ]
+        }
+      ],
+      "activities": [
+        {
+          "id": "aloft_memories",
+          "name": "Aloft memories from the Honor Tower",
+          "type": "visit",
+          "at": [
+            -1130.5,
+            -607.0
+          ],
+          "radius_m": 6,
+          "min_y": 30.0,
+          "secs": 4,
+          "card": [
+            "Freedom Weekend Aloft",
+            "Starting in 1982, the Greenville Chamber of Commerce's balloon festival drew huge crowds to the Donaldson Center every Fourth of July weekend, and within a few years it was one of the largest balloon rallies in the country. It later moved to Anderson, then to Simpsonville in 2006, and ended in 2014."
+          ],
+          "text": "Heard about Freedom Weekend Aloft from the Honor Tower",
+          "bucks": 30
+        },
+        {
+          "id": "unity_fireworks",
+          "name": "Fireworks over Unity Park",
+          "type": "visit",
+          "at": [
+            -1030.0,
+            -700.0
+          ],
+          "radius_m": 260,
+          "secs": 10,
+          "when": {
+            "dates": [
+              [
+                "07-04",
+                "07-04"
+              ]
+            ],
+            "hours": [
+              21.5,
+              22.3
+            ]
+          },
+          "text": "Watched the Fourth of July fireworks at Unity Park",
+          "bucks": 40
+        }
+      ],
+      "decor_item": "decor_balloon_model",
+      "decor_name": "Model hot-air balloon",
+      "badge": "Star-Spangled"
+    }
+  ]
+}

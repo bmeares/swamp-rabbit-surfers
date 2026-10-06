@@ -29,7 +29,7 @@ function host(freePlay = false) {
 const at = (S, x, z) => { S.player.pos.x = x; S.player.pos.z = z; };
 
 // ---- data integrity
-ok(D.quests.length === 26 && D.quests.filter(q => q.reach).length >= 9, `26 quests baked, ${D.quests.filter(q => q.reach).length} reachable in the web map`);
+ok(D.quests.length === 32 && D.quests.filter(q => q.reach).length >= 9, `32 quests baked, ${D.quests.filter(q => q.reach).length} reachable in the web map`);
 ok(D.quests.every(q => D.npc(q.giver)), 'every quest giver is a known resident');
 ok(D.quests.filter(q => q.reach).every(q => q.steps.every(s => ['place', 'near', 'from', 'to', 'business'].every(k => !s[k] || (D.place(s[k]) && D.place(s[k]).on) || D.rest[s[k]]))), 'reachable quests only point at places inside the map');
 ok(D.quests.filter(q => q.reach).every(q => q.steps.filter(s => s.type === 'talk_to').every(s => D.npc(s.npc).reach)), 'reachable quests only ask for residents with an on-map slot');
@@ -110,7 +110,7 @@ S = host(); const M = S.minigames;
 ok(M.mice.length === 9 && M.blocks.length === 9, 'nine mice and nine blocks along Main St');
 ok(M.mice.every(m => distToPath(D.mainSt, m.x, m.z) > 8.6 && distToPath(D.mainSt, m.x, m.z) < 11.5), 'mice sit on the sidewalks (beyond the 8.6 m parking bays), not under the parked cars');
 const west = D.westin; ok(M.mice.every((m, i) => i === 0 || true) && distToPath(D.mainSt, west[0], west[1]) < 60, 'the Westin Poinsett is on the mice trail');
-ok(M.entries().length === 9 && M.entries().find(a => a.id === 'zoo_visit').total === 0 && M.entries().find(a => a.id === 'architecture_tour').total === 2, 'nine activities; zoo has no targets in the web map; architecture keeps the two landmarks on the map');
+ok(M.entries().length === 11 && M.entries().find(a => a.id === 'zoo_visit').total === 0 && M.entries().find(a => a.id === 'architecture_tour').total === 2, 'eleven activities; zoo has no targets in the web map; architecture keeps the two landmarks on the map');
 ok(!M.select('zoo_visit'), 'the zoo cannot be selected (no exhibits yet)'); ok(M.select('mice_on_main') && M.selected().id === 'mice_on_main', 'select Mice on Main');
 at(S, M.mice[0].x, M.mice[0].z); M.update(0.1, S.player); ok(Object.keys(M.st.progress.mice_on_main).length === 1 && /Father Marvin/.test(toasts.at(-1)), 'walking up to a mouse finds it (named)');
 at(S, M.blocks[3].x, M.blocks[3].z); M.update(0.1, S.player); ok(Object.keys(M.st.progress.mice_on_main).length === 1, 'blocks do not count for the mice activity (only the selected one collects)');

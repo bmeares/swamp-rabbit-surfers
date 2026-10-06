@@ -12,7 +12,7 @@ extends Node3D
 
 const ENV = "res://world/golden_hour.tres"
 const SETTINGS = "user://settings.json"
-const LEVELS = ["Low", "High", "Ultra"]  # perf round: Medium dropped (Low is the Iris Xe / mobile-tier desktop tier)
+const LEVELS = ["Basic", "Low", "High", "Ultra"]  # perf round: Medium dropped (Low is the Iris Xe / mobile-tier desktop tier)
 const RENDER_RESOLUTIONS = ["Auto", "1080p", "720p", "480p"]
 const SEASONS = ["spring", "summer", "fall", "winter"]
 const LAT = 34.85
@@ -66,6 +66,8 @@ var moon_disk := MeshInstance3D.new()
 var _to_moon := Vector3.UP
 var sun := DirectionalLight3D.new()
 var moon := DirectionalLight3D.new()
+var _sky_elapsed := 0.0
+var _sky_refresh := 0.0
 var sky_mat: ShaderMaterial      # sky.gdshader: day, twilight and night
 var night_sky: ShaderMaterial    # the same material (older name; check_env reads use_tex off it)
 var look := {}                   # the LOOK row for the current sun elevation (check_env, checkpoint table)
@@ -123,62 +125,44 @@ func _init():
 	set_season(season)
 
 # Tiling FBM for the cloud deck: 512 px seamless simplex, generated once (NoiseTexture2D bakes on a thread).
-static func cloud_texture() -> NoiseTexture2D:
-	var t := NoiseTexture2D.new()
-	t.width = 512
-	t.height = 512
-	t.seamless = true
-	t.seamless_blend_skirt = 0.2
-	t.generate_mipmaps = true
-	var n := FastNoiseLite.new()
-	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	n.seed = 1869  # Greenville's charter year
-	n.frequency = 0.008
-	n.fractal_type = FastNoiseLite.FRACTAL_FBM
-	n.fractal_octaves = 6
-	n.fractal_gain = 0.52
-	t.noise = n
-	return t
+static func cloud_texture() -> Texture2D:
+	return load("res://assets/v2/sky/cloud_deck.png")
+
+static var _deck_detected := -1
+static func steam_deck() -> bool:
+	if _deck_detected >= 0: return _deck_detected == 1
+	var args := OS.get_cmdline_user_args()
+	if args.has("--deck-unoptimized"): return false
+	if args.has("--steam-deck"): return true
+	if OS.get_name() != "Linux": return false
+	var vendor := FileAccess.get_file_as_string("/sys/class/dmi/id/sys_vendor").strip_edges() if FileAccess.file_exists("/sys/class/dmi/id/sys_vendor") else ""
+	var product := FileAccess.get_file_as_string("/sys/class/dmi/id/product_name").strip_edges() if FileAccess.file_exists("/sys/class/dmi/id/product_name") else ""
+	_deck_detected = int(vendor == "Valve" and product in ["Jupiter", "Galileo"])
+	return _deck_detected == 1
 
 static func load_quality() -> String:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--quality="):
+			var requested := arg.trim_prefix("--quality=")
+			if requested in LEVELS: return effective_quality(requested)
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else null
-	# Move existing phones and integrated-GPU desktops to the lighter profile once. Later manual Settings
-	# choices persist through save_quality(), which records this migration marker.
-	var integrated_desktop := _desktop() and RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU \
-		and not RenderingServer.get_video_adapter_name().to_lower().contains("apple")
-	if (OS.has_feature("mobile") or integrated_desktop) and (not s is Dictionary or not s.get("perf_low_20260928", false)):
-		if not s is Dictionary:
-			s = {}
-		s.quality = "Low"
-		s.perf_low_20260928 = true
-		var file := FileAccess.open(SETTINGS, FileAccess.WRITE)
-		if file:
-			file.store_string(JSON.stringify(s))
-	# Phones begin in the cheaper tier; a saved Settings choice still takes precedence.
-	return effective_quality(s.quality if s is Dictionary and s.get("quality") in LEVELS else ("Low" if OS.has_feature("mobile") else "High"))
+	if steam_deck() and OS.get_cmdline_user_args().has("--deck-default-ultra") and (not s is Dictionary or not s.get("deck_b12", false)):
+		if not s is Dictionary: s = {}
+		if s.get("quality") not in LEVELS:
+			s.quality = "Ultra"
+		s.deck_b12 = true
+		FileAccess.open(SETTINGS, FileAccess.WRITE).store_string(JSON.stringify(s))
+	# A missing preference uses the platform default. GPU probing must never write
+	# Low into the user's settings, since that turns an automatic fallback into a
+	# permanent choice and defeats the quality picker.
+	return effective_quality(s.quality if s is Dictionary and s.get("quality") in LEVELS else ("Basic" if OS.has_feature("mobile") or OS.has_feature("web") else "High"))
 
-# Pack round (docs/CHECKPOINT-pack.md "Ultra findings"): Ultra (Forward+: SDFGI, SSR, SSAO, 4 cascades) peaks at a
-# 4.3 GB footprint on the 8 GB M1 against 3.5 GB for High, leaves the system 16-20 % free with the process mostly
-# compressed (RSS 0.4-0.7 GB) and swapping out, and draws 13-15 fps there. Below ULTRA_MIN_GB of RAM a saved or
-# chosen Ultra runs High (Settings says why). `--ultra-any-ram` (user arg) lifts it for measurement runs.
-const ULTRA_MIN_GB := 12.0
-static func ram_gb() -> float:
-	return float(OS.get_memory_info().get("physical", -1)) / 1073741824.0
-# gb < 0: this machine's physical RAM; unknown (0 or less reported) allows Ultra
-static func ultra_ok(gb := -1.0) -> bool:
-	if OS.get_cmdline_user_args().has("--ultra-any-ram"):
-		return true
-	var g := ram_gb() if gb < 0.0 else gb
-	return g <= 0.0 or g >= ULTRA_MIN_GB - 1.0  # a "12 GB" PC reports ~11.6 GiB after reserved memory
+# Preserve the player's quality choice on any supported device. Users may choose
+# Ultra even on a lower-memory system; renderer-specific effects stay gated below.
 static func effective_quality(q: String, gb := -1.0) -> String:
-	if OS.has_feature("web"):
-		return "Low"  # web tier (game/web): Compatibility renderer, one quality level
-	if OS.has_feature("mobile"):
-		return "Low"  # phones: one tier (build 3 mobile pass: a saved Ultra/High from an earlier build ran 4 cascades on a Mali)
-	return "High" if q == "Ultra" and not ultra_ok(gb) else q
+	return q
 static func ultra_note(gb := -1.0) -> String:  # the Settings line under Quality ("" when Ultra is available)
-	var g := ram_gb() if gb < 0.0 else gb
-	return "" if ultra_ok(gb) else "Ultra needs %d GB of memory; this machine has %d GB, so it runs High." % [int(ULTRA_MIN_GB), roundi(g)]
+	return ""
 
 static func save_quality(q: String):  # keep the other settings (Audio's volume sliders)
 	var cur = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else {}
@@ -233,8 +217,6 @@ static func first_launch_tier() -> bool:
 	var name := RenderingServer.get_video_adapter_name() + " " + RenderingServer.get_video_adapter_vendor()
 	if not integrated or name.to_lower().contains("apple"):
 		return false
-	print("QUALITY first launch on %s (integrated): Low" % name)
-	save_quality("Low")
 	return false
 
 # true when this launch runs on a renderer other than the one its saved tier wants (Ultra on the Mobile renderer, or
@@ -318,7 +300,7 @@ func _glow_ok() -> bool:
 	if not is_inside_tree():
 		return false
 	var sz := get_viewport().get_visible_rect().size
-	return quality != "Low" and sz.x >= 256.0 and sz.y >= 256.0
+	return quality not in ["Basic", "Low"] and sz.x >= 256.0 and sz.y >= 256.0
 
 func _process(dt):
 	var _pt := Time.get_ticks_usec()
@@ -326,19 +308,25 @@ func _process(dt):
 	PerfTelemetry.add(&"env", Time.get_ticks_usec() - _pt)
 
 func _process_body(dt):
+	_sky_elapsed += dt
+	_sky_refresh += dt
 	if not world_env.environment.glow_enabled and _glow_ok():
 		world_env.environment.glow_enabled = true
 	if moon_disk.mesh and moon_disk.visible and is_inside_tree():
 		_place_moon()
 	if frozen or get_tree().paused:
-		_update()  # the clock stands still, the weather (overcast, fog, snow) still eases in
+		if _sky_refresh >= .25:
+			_sky_refresh = 0.0
+			_update()  # Weather continues while the clock is frozen.
 		return
 	var q := int(hour * 4)
 	var h: float = hour + dt / secs_per_hour(hour)
 	if h >= 24.0:
 		day += 1
 	hour = fposmod(h, 24.0)
-	_update()
+	if _sky_refresh >= (.1 if quality == "Ultra" else .25):
+		_sky_refresh = 0.0
+		_update()
 	if int(hour * 4) != q:
 		changed.emit()  # quarter-hourly: listeners may be slow-ish
 
@@ -358,6 +346,7 @@ static func look_at_elevation(e: float) -> Dictionary:
 	return LOOK[-1].duplicate()
 
 func _update():
+	sky_mat.set_shader_parameter("sky_time", _sky_elapsed)
 	var sp := solar(hour)
 	var e := sp.x
 	var to_sun := dir(e, sp.y)
@@ -446,6 +435,7 @@ func _update():
 #          orthogonal shadow to 60 m, 3D at 80 % with FSR on desktop (phones, the Iris Xe laptop class).
 # The Forward+-only settings below apply only when the renderer is Forward+.
 const TIER_FX := {
+	"Basic": {"sdfgi": false, "ssr": false, "vol": false, "ssao": false, "cascades": 1, "shadow_m": 0.0, "atlas": 512, "vol_size": [16, 16], "vol_len": 80.0, "aa": "fxaa"},
 	"Low": {"sdfgi": false, "ssr": false, "vol": false, "ssao": false, "cascades": 1, "shadow_m": 60.0, "atlas": 1024, "vol_size": [32, 24], "vol_len": 120.0, "aa": "fxaa"},
 	"High": {"sdfgi": false, "ssr": false, "vol": true, "ssao": false, "cascades": 1, "shadow_m": 80.0, "atlas": 2048, "vol_size": [48, 32], "vol_len": 180.0, "aa": "fxaa"},
 	"Ultra": {"sdfgi": true, "ssr": true, "vol": true, "ssao": true, "cascades": 4, "shadow_m": 500.0, "atlas": 4096, "vol_size": [64, 64], "vol_len": 250.0, "aa": "msaa"},
@@ -465,25 +455,29 @@ func set_render_resolution(choice: String) -> void:
 	save_render_resolution(choice)
 	_apply_viewport()
 func apply(q: String, renderer := RenderingServer.get_current_rendering_method()):
-	var i := maxi(0, LEVELS.find(effective_quality(q)))
-	quality = LEVELS[i]
-	var fx: Dictionary = TIER_FX[quality]
+	quality = effective_quality(q)
+	var i := maxi(0, ["Low", "High", "Ultra"].find(quality))
+	var fx: Dictionary = TIER_FX[quality].duplicate(true)
+	var deck_ultra := steam_deck() and quality == "Ultra"
+	if deck_ultra:
+		fx.merge({"sdfgi": false, "cascades": 2, "shadow_m": 140.0, "atlas": 2048, "vol_size": [48, 32], "vol_len": 180.0}, true)
+		print("DECK_ULTRA FSR Auto=75% shadows=2/140m GI=sky AO=half SSR=24 fog=48x32")
 	var env := world_env.environment
 	var heavy := renderer == "forward_plus"
 	if heavy:  # golden_hour.tres ships these off (Mobile warns at load otherwise); settings live here
 		env.sdfgi_use_occlusion = true
-		env.sdfgi_cascades = 6
-		env.sdfgi_min_cell_size = 0.4
+		env.sdfgi_cascades = 4 if deck_ultra else 6
+		env.sdfgi_min_cell_size = 1.0 if deck_ultra else 0.4
 		env.sdfgi_energy = 0.9
-		env.ssr_max_steps = 48
+		env.ssr_max_steps = 24 if deck_ultra else 48
 		env.ssao_radius = 1.5
 		env.ssao_intensity = 1.6
 		env.volumetric_fog_anisotropy = 0.7
 		env.volumetric_fog_length = fx.vol_len
 		env.volumetric_fog_sky_affect = 0.0
 		RenderingServer.environment_set_volumetric_fog_volume_size(fx.vol_size[0], fx.vol_size[1])
-		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_HIGH if quality == "Ultra" else RenderingServer.ENV_SSAO_QUALITY_VERY_LOW,
-			quality != "Ultra", 0.5, 2 if quality == "Ultra" else 1, 50.0, 300.0)
+		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_HIGH if quality == "Ultra" and not deck_ultra else RenderingServer.ENV_SSAO_QUALITY_VERY_LOW,
+			quality != "Ultra" or deck_ultra, 0.5, 2 if quality == "Ultra" and not deck_ultra else 1, 50.0, 300.0)
 	if heavy or env.sdfgi_enabled:
 		env.sdfgi_enabled = heavy and fx.sdfgi
 	if heavy or env.ssr_enabled:
@@ -498,7 +492,7 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 	# frame; below Ultra it is refreshed incrementally over a few frames (reflections and ambient lag the clouds
 	# imperceptibly)
 	if env.sky:
-		env.sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC if quality == "Ultra" else Sky.PROCESS_MODE_INCREMENTAL
+		env.sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC if quality == "Ultra" and not deck_ultra else Sky.PROCESS_MODE_INCREMENTAL
 	# without SDFGI the sky carries more of the ambient (the painted sky's colour in the shadows, a baked look)
 	env.ambient_light_sky_contribution = 0.35 if env.sdfgi_enabled else 0.5
 	world_env.camera_attributes.dof_blur_far_enabled = i >= 2
@@ -523,7 +517,13 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 	if heavy:
 		RenderingServer.directional_shadow_atlas_set_size(fx.atlas, true)
 		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if quality == "Ultra" else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
-	lod_px = [8.0, 4.0, 2.0][i] if heavy else (MOBILE_LOD_PX if OS.has_feature("mobile") else 8.0)  # mesh LOD change threshold, pixels
+	if quality == "Basic":
+		sun.shadow_enabled = false
+		moon.shadow_enabled = false
+		env.glow_enabled = false
+	else:
+		sun.shadow_enabled = true
+	lod_px = [8.0, 4.0, 2.0][i] if heavy else ({"Basic":16.0,"Low":MOBILE_LOD_PX,"High":8.0,"Ultra":4.0}.get(quality,MOBILE_LOD_PX) if OS.has_feature("mobile") else {"Basic": 16.0, "Low": 12.0}.get(quality, 8.0))  # mesh LOD change threshold, pixels
 	if is_inside_tree():
 		_apply_viewport()
 	var w := get_node_or_null("/root/Main/World") if is_inside_tree() else null
@@ -532,7 +532,7 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 
 func _apply_viewport():
 	var vp := get_viewport()
-	vp.mesh_lod_threshold = lod_px
+	vp.mesh_lod_threshold = maxf(lod_px, 6.0) if steam_deck() else lod_px
 	var output_h := maxf(1.0, float(get_window().size.y))
 	var renderer := RenderingServer.get_current_rendering_method()
 	var sc := render_resolution_scale(render_resolution, quality, renderer, output_h, _desktop())
@@ -551,6 +551,8 @@ func _apply_viewport():
 # 3D resolution scale (FSR 1 upscale below 1.0), desktop: Low 80 % (integrated GPUs); High on Forward+ 75 % at 1080p and
 # above (the M1 at 1080p: the city poses were pixel-bound, 31-55 fps native; docs/CHECKPOINT-perf.md); Ultra native.
 static func scale_3d(q: String, renderer: String, out_h: float) -> float:
+	if q == "Basic":
+		return 0.5
 	if q == "Low":
 		return 0.7
 	if q == "High" and renderer == "forward_plus" and out_h >= 1000.0:
@@ -560,13 +562,13 @@ static func scale_3d(q: String, renderer: String, out_h: float) -> float:
 static func render_resolution_scale(choice: String, q: String, renderer: String, out_h: float, desktop: bool) -> float:
 	if choice == "Auto":
 		if desktop:
-			return scale_3d(q, renderer, out_h)
+			return 0.75 if steam_deck() and q == "Ultra" else scale_3d(q, renderer, out_h)
 		# Phones keep native-size UI, but cap only the 3D buffer. This bounds the
 		# leaf overdraw and lighting pixels on high-density Android displays.
 		for a in preload("res://debug/user_args.gd").get_args():  # A/B on a device: --mob-h=540
 			if a.begins_with("--mob-h="):
 				return minf(1.0, float(a.get_slice("=", 1)) / maxf(out_h, 1.0))
-		return minf(1.0, MOBILE_RENDER_H / maxf(out_h, 1.0))
+		return minf(1.0, (480.0 if q == "Basic" else MOBILE_RENDER_H) / maxf(out_h, 1.0))
 	var target_h: float = {"1080p": 1080.0, "720p": 720.0, "480p": 480.0}.get(choice, out_h)
 	return clampf(target_h / maxf(out_h, 1.0), 0.25, 2.0)
 
@@ -596,7 +598,6 @@ func auto_quality(world: Node = null) -> void:
 	var q := "High" if avg < 17.5 else "Low"  # both on the Mobile renderer (no restart); Ultra (Forward+) is chosen by hand
 	probe = {"avg_ms": snappedf(avg, 0.01), "picked": q}
 	print("QUALITY probe: %.2f ms a frame on High -> %s" % [avg, q])
-	save_quality(q)
 	apply(q)
 
 func _ready():

@@ -21,7 +21,8 @@ func _initialize():
 		quit(2)
 		return
 	var input = JSON.parse_string(FileAccess.get_file_as_string(source))
-	if not input is Dictionary or input.get("complete", false) != true:
+	var scoped_source: bool = "--allow-scoped-source" in OS.get_cmdline_user_args() and input is Dictionary and input.get("coverage", {}).get("road_sweep_complete", false) and input.get("coverage", {}).get("park_sweep_complete", false) and input.get("fingerprint_start") == input.get("fingerprint_end")
+	if not input is Dictionary or (input.get("complete", false) != true and not scoped_source):
 		push_error("Jank source must be a completed scoped coverage report")
 		quit(2)
 		return
@@ -30,6 +31,9 @@ func _initialize():
 	world = load("res://world/world_builder.gd").new()
 	root.add_child(world)
 	await process_frame
+	world.set_process(false)
+	world.set_physics_process(false)
+	world.pump_budget_ms = 10000.0
 	var groups := {}
 	for item in input.offenders:
 		if not item.issue in ["fall_through", "high_collider", "missing_collider"]:
@@ -49,6 +53,10 @@ func _initialize():
 		var at := Vector2(key) * 32.0 + Vector2.ONE * 16.0
 		world.terrain.cam.global_position = Vector3(at.x, world.terrain.height(at.x, at.y) + 2.0, at.y)
 		world.terrain.stream(at)
+		world._stream_glbs([at], -1, -1.0, true)
+		for tile in [world._cell(at), world._cell(at + Vector2(16,16)), world._cell(at - Vector2(16,16))]:
+			if not world._built.has(tile): world._build_tile(tile)
+		world._walk_step(10000.0)
 		world.update_colliders([world.terrain.cam.global_position])
 		for frame in 4:
 			await physics_frame
@@ -107,7 +115,7 @@ func _initialize():
 func _fingerprint() -> Dictionary:
 	var files := {}
 	for path in ["res://../tools/retest_jank.gd", "res://world/world_builder.gd",
-			"res://world/terrain.gd", "res://data/world.json",
+			"res://world/terrain.gd", "res://world/raised_roads.gd", "res://data/world.json",
 			"res://data/buildings.bin", "res://data/heightmap_4m.bin"]:
 		files[path] = FileAccess.get_md5(path) if FileAccess.file_exists(path) else "missing"
 	return {"godot": Engine.get_version_info().get("string", ""), "files_md5": files}

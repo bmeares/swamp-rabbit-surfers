@@ -7,6 +7,7 @@
 // or procedural) and the moon disk (off when the Codex moon mesh is in the scene). Colours are sRGB.
 shader_type sky;
 
+uniform float sky_time = 0.0; // Updated at 4 Hz, instead of dirtying radiance every frame.
 uniform vec3 sun_dir = vec3(0.0, 0.3, -1.0);
 uniform vec3 moon_dir = vec3(0.0, 0.5, 1.0);
 uniform vec3 zenith : source_color = vec3(0.24, 0.44, 0.78);
@@ -63,7 +64,7 @@ void sky() {
 	float dens = 0.0;
 	if (use_clouds && d.y > 0.005) {
 		vec2 p = d.xz / (d.y + 0.1);          // a flat cloud deck: compresses toward the horizon
-		vec2 t = wind * TIME;
+		vec2 t = wind * sky_time;
 		vec2 uv = p * cloud_scale + t;
 		float n = fbm2(uv);
 		float thr = 1.0 - cover;
@@ -93,7 +94,7 @@ void sky() {
 	} else {
 		vec3 cell = floor(d * 260.0);
 		float h = hash(cell);
-		float star = step(0.9965, h) * (0.55 + 0.45 * sin(TIME * (1.5 + h * 3.0) + h * 91.0));
+		float star = step(0.9965, h) * (0.55 + 0.45 * sin(sky_time * (1.5 + h * 3.0) + h * 91.0));
 		vec3 band_n = normalize(vec3(0.35, 0.55, 0.76));
 		float mw = exp(-pow(dot(d, band_n), 2.0) * 22.0) * (0.55 + 0.45 * hash(floor(d * 70.0)));
 		st = vec3(0.9, 0.93, 1.0) * star * (0.6 + 0.8 * fract(h * 13.0)) + vec3(0.55, 0.6, 0.8) * mw * 0.12;

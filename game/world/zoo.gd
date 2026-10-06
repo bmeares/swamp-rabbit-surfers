@@ -836,8 +836,8 @@ func _people():
 		Vector2(1327,-181),Vector2(1335,-185),Vector2(1352,-225),
 		Vector2(1365,-226),Vector2(1375,-227)]
 	for i in spots.size():
-		var who := CONTENT.npc_body({"id":"zoo_visitor_%d"%i,"body_type":"average", "sex":"female" if i%2 else "male",
-			"age_band":"adult","outfit_style":"casual","outfit":"zoo_visitor_%d"%i})
+		var who := CONTENT.npc_body(preload("res://crowd/crowd.gd").pick_look({"id":"zoo_visitor_%d"%i,"body_type":"average", "sex":"female" if i%2 else "male",
+			"age_band":"adult","outfit_style":"casual","outfit":"zoo_visitor_%d"%i}))  # b35: no beards on women
 		who.name = "ZooVisitor_%d"%i
 		who.position = _point(spots[i])
 		add_child(who)

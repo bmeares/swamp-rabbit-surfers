@@ -28,7 +28,7 @@ const NPC_SHADER = preload("res://content/npc_tint.gdshader")
 const TALK_R = 3.0
 const USE_R = 6.0
 const BUFF_S = 180.0      # restaurant buffs last 3 game minutes (coordinator; data "minutes" not used yet)
-const RENTAL_S = 300.0    # BCycle rental
+const RENTAL_S = 0.0    # Retained for compatibility; rentals have no expiry.
 const BUS_V = 10.0
 const BUS_PAUSE = 10.0  # build 3: long enough to walk up to a stopping bus and press E (was 5 s)
 const BUS_HALF = Vector2(1.3, 6.05)  # footprint half width / half length (greenlink_bus.glb: 2.55 x 12 m, origin in the middle)
@@ -47,6 +47,8 @@ const TRUCK_MENU = [
 	[{"item": "Ham crepe", "price": 7, "buff": {"stat": "stamina", "amount": 30, "minutes": 10}}, {"item": "Nutella crepe", "price": 6, "buff": {"stat": "speed", "amount": 4, "minutes": 10}}, {"item": "Iced coffee", "price": 4, "buff": {"stat": "speed", "amount": 5, "minutes": 10}}]]
 const MARKET_STALLS = ["Blue Ridge Peaches", "Upstate Honey", "Reedy Greens", "Paris Mountain Bakery", "Travelers Rest Pickles", "Mill Village Flowers", "Foothills Cheese", "Swamp Rabbit Jams"]
 var market := {}          # market tent id -> counter xz
+var truck_signs := {}     # food_truck_N -> its menu sign nodes (shown only while the truck is out)
+var _trucks_was := []
 const HAMMOCK = "res://assets/v2/props/hammock.glb"
 const BUS = "res://assets/v2/vehicles/greenlink_bus.glb"
 const BUS_WHEEL_R = 0.48  # Codex greenlink_bus
@@ -64,12 +66,13 @@ static func _glow(c: Color, e: float) -> StandardMaterial3D:
 
 var main: Node
 var data := {}            # npcs, dialogue, quests (id -> quest), restaurants (id -> r), hammock_spots, tips
+var story_places: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/story_places.json"))
 var places := {}
 var _npc_access := {}      # static focus membership; never run polygon/ground scans each physics tick
 var _quest_access := {}
 var npcs := {}            # id -> Node3D (spawned for the current hour)
 var ui := CanvasLayer.new()
-var talk := VBoxContainer.new()
+var talk := preload("res://ui/conversation.gd").new()
 var talk_npc := ""
 var menu := VBoxContainer.new()   # restaurant menu
 var log_panel := Label.new()
@@ -91,9 +94,12 @@ var riding = null         # bus dict while aboard
 var alight_next := false
 var photo_cam: Camera3D
 var photos := 0
+var friends: Node          # b36: content/friends.gd (friendship hearts, gifts)
+var photo_requests: Node   # b36: content/photo_requests.gd (photo requests, the photo album)
 
 func _ready():
 	name = "Content"
+	add_to_group("story_state")  # b35: is_free_exploration / story_complete / active_mission_summary (UI reads these)
 	for n in ["npcs", "dialogue", "quests", "restaurants", "hammock_spots", "tips", "profiles", "parks"]:
 		data[n] = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/%s.json" % n))
 	data.quests = _by_id(data.quests.quests)
@@ -138,6 +144,12 @@ func _ready():
 	log_panel.visible = false
 	ui.add_child(log_panel)
 	_slot_hour = int(main.hour)
+	friends = preload("res://content/friends.gd").new()  # b36 SOCIAL
+	friends.content = self
+	add_child(friends)
+	photo_requests = preload("res://content/photo_requests.gd").new()
+	photo_requests.content = self
+	add_child(photo_requests)
 	spawn_npcs()
 	_markers()
 	_buses()
@@ -154,7 +166,58 @@ func st() -> Dictionary:
 	for k in ["flags", "done", "tips"]:
 		if not s.has(k): s[k] = []
 	if not s.has("quests"): s.quests = {}
+	if not is_same(s, _repaired) and data.has("quests") and data.quests is Dictionary and data.quests.has("q_mike_pizza"):
+		_repaired = s
+		_repair_quests(s)
 	return s
+
+# b33, once per loaded save: a mission replayed under the old "repeatable" rule (completed AND active again) is closed,
+# a step index past a shortened mission (Mike's shift went from four steps to two) lands on its last step, and
+# duplicate completions collapse.
+var _repaired: Dictionary = {}
+func _repair_quests(s: Dictionary):
+	var finished: Array = s.done + s.get("story_completed", [])
+	for id in s.quests.keys():
+		if not data.quests.has(id): continue
+		if id in finished:
+			s.quests.erase(id)
+			continue
+		var qs: Dictionary = s.quests[id]
+		var count: int = data.quests[id].steps.size()
+		if int(qs.get("step", 0)) >= count:
+			qs.step = count - 1
+			qs.n = 0.0
+			qs.erase("cargo")
+	var unique: Array = []
+	for id in s.done:
+		if id not in unique: unique.append(id)
+	if unique.size() != s.done.size(): s.done = unique
+	# b35: Knox's chapter grew from five steps (build, deliver, walk route, stencil, talk) to six (timed crew ride,
+	# deliver, build, bunting climb, opening night, talk). A save mid-Knox never goes backwards: finished work is kept,
+	# and the new stages before it are skipped.
+	var kq: Dictionary = s.quests.get(FINAL_CHAPTER, {})
+	if not kq.is_empty() and int(kq.get("v", 0)) < 35:
+		var old := int(kq.get("step", 0))
+		kq.step = [0, 3, 3, 3, 5][clampi(old, 0, 4)]
+		kq.n = 0.0
+		for k in ["cargo", "world_route", "world_activity"]: kq.erase(k)
+		kq.v = 35
+	# b36 DISTRICT: the deliver / Commons build / bunting climb / opening-night concert steps became the Falls Park
+	# Conference District build (steps 1-4; Bennett: Steve performs only in his own chapter). b35 step 0 (the ride)
+	# stays; 1-3 start the district at its groundbreaking; a save at opening night (4) or at the last talk (5) goes on
+	# to talk to Knox, and its district is built on the planners' pads (district.gd reads save.district_autobuild).
+	if not kq.is_empty() and int(kq.get("v", 0)) < 36:
+		var old36 := int(kq.get("step", 0))
+		kq.step = [0, 1, 1, 1, 5, 5][clampi(old36, 0, 5)]
+		kq.n = 0.0
+		for k in ["cargo", "world_route", "world_activity"]: kq.erase(k)
+		if old36 >= 4: s.district_autobuild = true
+		kq.v = 36
+	# b36 DISTRICT: a save that finished Knox before the district existed (2.14) gets it built, plus Knox's gentle "one
+	# more thing to show you" tour (district.gd plays it once in free roam).
+	if FINAL_CHAPTER in finished and not s.has("district") and not s.has("district_autobuild"):
+		s.district_autobuild = true
+		s.district_legacy = true
 
 func commit(text: String):
 	if multiplayer.is_server():
@@ -171,6 +234,16 @@ func _inside(q: Vector2) -> bool:
 
 # Place id (docs/CONTENT.md) -> ground point, or null for neighborhood:<x>.
 func place(id: String):
+	if id.begins_with("story:"):
+		var p: Dictionary = story_places.get(id.trim_prefix("story:"), {})
+		if p.is_empty(): return null
+		if p.has("landmark"):
+			var world := main.get_node_or_null("World")
+			if world and world.landmarks.has(p.landmark):
+				var local: Array = p.get("local", [0, 0, 0])
+				return world.landmarks[p.landmark].global_transform * Vector3(local[0], local[1], local[2])
+		var at := Vector2(p.xz[0], p.xz[1])
+		return main.ground(at) if _inside(at) else null
 	if id.begins_with("wander:"):
 		id = WANDER.get(id.trim_prefix("wander:"), "main_street")
 	if main.lm.has(id):
@@ -236,6 +309,18 @@ func slot(n: Dictionary) -> String:
 			return s.place
 	return n.home
 
+var story_standing := {}
+func story_meeting(id: String) -> Vector3:
+	if story_standing.has(id): return story_standing[id]
+	var n := npc(id)
+	var at = place(n.home)
+	if at == null: return Vector3.INF
+	var spot: Vector2 = main._travel_open_xz(xz(at))
+	if not spot.is_finite(): return Vector3.INF
+	var point: Vector3 = main.ground(spot)
+	if point.is_finite(): story_standing[id] = point
+	return point
+
 var _npc_settle := false
 # Spawned standing residents stood on main.ground, which is the falls pool's surface under the Liberty Bridge deck (five of
 # them in the water in the title vista): once the colliders are queryable, each goes to its _walk_y footing.
@@ -271,6 +356,7 @@ func spawn_npcs():
 	rng.seed = int(main.hour * 10)
 	var taken := {}
 	for n in data.npcs.npcs:
+		if not npc_available(n): continue
 		if n.id.begins_with("cab_") or n.id == "trolley_driver":
 			continue  # crowd/ drives these
 		var at = place(slot(n))
@@ -283,12 +369,16 @@ func spawn_npcs():
 		if body.has_meta("lod1"):
 			node.add_child(body.get_meta("lod1"))
 		var l := Label3D.new()
-		l.text = n.name
+		l.name = "NameTag"
+		l.text = npc_tag_text(n)  # b33: "! New mission" / "✓ Mission complete" under a giver's name
 		l.position.y = 2.2
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		node.add_child(_tag(l, 14.0))
-		var spawn_xz := xz(at) + Vector2(rng.randf_range(-6, 6), rng.randf_range(-6, 6))
-		var ground: Vector3 = main.ground(spawn_xz)
+		var spawn_xz := xz(at) + (Vector2(3, 0) if n.get("story", false) else Vector2(rng.randf_range(-6, 6), rng.randf_range(-6, 6)))
+		var ground: Vector3 = story_meeting(n.id) if n.get("story", false) else main.ground(spawn_xz)
+		if n.get("story", false) and not ground.is_finite():
+			node.free()
+			continue
 		if not ground.is_finite():
 			var terrain_y: float = main.get_node("World").terrain.height(spawn_xz.x, spawn_xz.y)
 			_ground_diagnostic("spawn", spawn_xz, ground, terrain_y)
@@ -296,15 +386,22 @@ func spawn_npcs():
 				node.free()
 				continue
 			ground = Vector3(spawn_xz.x, terrain_y, spawn_xz.y)
+		# b36: a resident scheduled at a place whose centre is in the river (Rosa at Falls Park stood in the Reedy with the
+		# rider beside her): snap to the World's dry spawn (safe_spawn) before the settle pass, which only looks 12 m out
+		if not n.get("story", false) and not _dry(ground):
+			var dg := _dry_spot(spawn_xz)
+			if dg.is_finite(): ground = dg
 		node.position = ground
+		node.set_meta("story", n.get("story", false))
+		if n.get("story", false): node.set_meta("anchor_ok", true)
 		node.set_meta("anchor", node.position)
 		node.set_meta("goal", node.position)
-		node.set_meta("sit", places.restaurants.has(slot(n)))  # at a restaurant: seated on a stool
+		node.set_meta("sit", not n.get("story", false) and places.restaurants.has(slot(n)))  # at a restaurant: seated on a stool
 		var patio: Vector3 = main.anchor(slot(n), "patio", Vector3.INF)
 		if node.get_meta("sit") and patio != Vector3.INF:  # the Cafe patio: sit around the picnic tables
 			node.position = patio + Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-3, 3))
 			node.set_meta("anchor", node.position)
-		if not node.get_meta("sit") and rng.randf() < 0.35:  # some residents take a nearby bench / picnic seat
+		if not n.get("story", false) and not node.get_meta("sit") and rng.randf() < 0.35:  # some residents take a nearby bench / picnic seat
 			for seat in main.get_node("World").seats:
 				if seat[0].distance_to(node.position) < 12.0 and _inside(xz(seat[0])) and not taken.has(seat[0]):
 					taken[seat[0]] = true
@@ -346,7 +443,7 @@ static func npc_glb(n: Dictionary) -> String:
 	return ""
 
 static func npc_body(n: Dictionary) -> Node3D:
-	var col := Color.from_hsv(float(hash(n.get("outfit", n.id)) % 1000) / 1000.0, 0.55, 0.85)
+	var col := Color(n.outfit_colour) if n.has("outfit_colour") else Color.from_hsv(float(hash(n.get("outfit", n.id)) % 1000) / 1000.0, 0.55, 0.85)
 	var path := npc_glb(n)
 	if path == "":
 		var m := MeshInstance3D.new()
@@ -364,6 +461,8 @@ static func npc_body(n: Dictionary) -> Node3D:
 # One NPC glb: pick parts (same seed -> same choices for LOD0 and LOD1), tint, visibility range, idle.
 static func _dress(path: String, n: Dictionary, col: Color, vis: Array) -> Node3D:
 	var g: Node3D = load(path).instantiate()
+	var shape: Array = n.get("body_scale", [1.0, 1.0, 1.0])
+	g.scale = Vector3(shape[0], shape[1], shape[2])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(n.id)
 	var rgb := false
@@ -383,6 +482,8 @@ static func _dress(path: String, n: Dictionary, col: Color, vis: Array) -> Node3
 	if hairs.is_empty(): hairs = HAIR
 	var skin: Color = skins[rng.randi() % skins.size()]
 	var hair: Color = hairs[-1] if n.get("age_band") == "senior" and rng.randf() < 0.7 else hairs[rng.randi() % maxi(1, hairs.size() - 1)]
+	skin = Color(n.skin_colour) if n.has("skin_colour") else skin
+	hair = Color(n.hair_colour) if n.has("hair_colour") else hair
 	for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
 		var src := mi.get_active_material(0) as BaseMaterial3D
 		var mat := ShaderMaterial.new()
@@ -391,6 +492,7 @@ static func _dress(path: String, n: Dictionary, col: Color, vis: Array) -> Node3
 			mat.set_shader_parameter("albedo_tex", src.albedo_texture)
 			mat.set_shader_parameter("normal_tex", src.normal_texture)
 			mat.set_shader_parameter("orm_tex", src.roughness_texture)
+		mat.set_shader_parameter("suit_recolour", mi.name == "outfit_business" and n.has("outfit_colour"))
 		mat.set_shader_parameter("outfit_tint", col)
 		mat.set_shader_parameter("skin_tint", skin if rgb else Color.WHITE)
 		mat.set_shader_parameter("hair_tint", hair if rgb else Color.WHITE)
@@ -402,6 +504,18 @@ static func _dress(path: String, n: Dictionary, col: Color, vis: Array) -> Node3
 		for c in ap.get_animation_list():
 			ap.get_animation(c).loop_mode = Animation.LOOP_LINEAR
 		ap.play("idle")
+	if n.get("badge", "") != "":
+		var badge := Label3D.new()
+		badge.text = n.badge
+		badge.font_size = 48
+		badge.pixel_size = .0018
+		badge.position = Vector3(0,1.22,-.24)
+		badge.rotation.y = PI
+		badge.outline_size = 8
+		badge.modulate = Color.WHITE
+		badge.visibility_range_begin = vis[0]
+		badge.visibility_range_end = vis[1]
+		g.add_child(badge)
 	g.set_meta("anim", ap)
 	return g
 
@@ -497,6 +611,24 @@ func _walk_y(at: Vector2) -> Vector3:
 			return h.position
 	return g
 
+# The nearest dry, building-free ground to xz (World.safe_spawn first, then rings out to 40 m with _dry's stricter
+# 0.2 m wading limit; safe_spawn only avoids swimming depth). INF if none.
+func _dry_spot(at: Vector2) -> Vector3:
+	var w: Node = main.get_node_or_null("World")
+	var start := at
+	if w and w.has_method("safe_spawn"):
+		var dq: Vector2 = w.safe_spawn(at)
+		if dq.is_finite(): start = dq
+	var g: Vector3 = main.ground(start)
+	if g.is_finite() and _dry(g): return g
+	for r in range(2, 41, 2):
+		for d in 16:
+			var q := start + Vector2.from_angle(d * TAU / 16.0 + r * 0.3) * float(r)
+			if w and w.has_method("_poly_at") and not w._poly_at(q).is_empty(): continue
+			var gq: Vector3 = main.ground(q)
+			if gq.is_finite() and _dry(gq): return gq
+	return Vector3.INF
+
 # Not standing in the Reedy, the falls pool or a lake (a deck over them is fine).
 func _dry(q: Vector3) -> bool:
 	var w: Node = main.get_node_or_null("World")
@@ -527,6 +659,9 @@ func _wander(dt: float):
 				main.msg = "%s: %s" % [npc(id).name, greeting(npc(id))]
 			continue
 		node.set_meta("greeted", false)
+		if node.get_meta("story", false):
+			_clip(node, "idle")
+			continue
 		var wait: float = node.get_meta("wait", 0.0)
 		if wait > 0.0:
 			node.set_meta("wait", wait - dt)
@@ -553,11 +688,104 @@ func _wander(dt: float):
 # --- dialogue ------------------------------------------------------------------------------
 
 func open_talk(id: String):
+	var cs = main.get("cutscenes")  # b34: a story mission's scene plays before the giver offers it (once)
+	if cs and cs.pre_for(id) != "":
+		var pre: String = cs.pre_for(id)
+		var qid := pre.trim_prefix("pre:")
+		cs.play(pre, func():
+			if not is_instance_valid(self) or not npcs.has(id): return
+			# b37: the scene is the offer, so the mission starts straight from it (no accept dialogue)
+			if data.quests.has(qid) and quest_available(data.quests[qid]):
+				if friends and friends.on_talk(id): commit("")
+				start_quest(qid)
+			else:
+				open_talk(id))
+		return
+	# b37: to accept or complete a mission, skip the dialogue tree (a mission with a scene goes straight to it).
+	var finishing := _finishing_quest(id)
+	if finishing != "":
+		var scene: bool = cs != null and cs.has_post(finishing) and data.quests[finishing].get("story", false)
+		if scene:
+			if friends and friends.on_talk(id): commit("")
+			event("talk_to", id)
+			return
+		_greet(id, completed_greeting(finishing), [["Finish: " + str(data.quests[finishing].title), func():
+			close_talk()
+			event("talk_to", id)]])
+		return
+	var offers := _offered_quests(id)
+	if not offers.is_empty() and not main.free_play():
+		var buttons: Array = []
+		for q in offers:
+			buttons.append(["Accept: " + str(q.title), func():
+				close_talk()
+				start_quest(str(q.id))])
+		_greet(id, str(offers[0].get("intro", offers[0].get("description", ""))), buttons)
+		return
 	var n := npc(id)
+	if talk.visible: close_talk()
 	talk_npc = id
+	talk.begin(self)
 	npcs[id].set_meta("talking", true)
 	event("talk_to", id)
+	if friends:  # b36: a chat once a game day grows the friendship
+		friends.last_level_up = {}
+		if friends.on_talk(id): commit("")
 	show_node(data.dialogue[n.dialogue_id].start)
+
+# --- b37: accept / complete without the dialogue tree ------------------------------------------------------------
+# The quest this giver (or step target) completes by being talked to: the last step is a talk_to with this npc.
+func _finishing_quest(id: String) -> String:
+	for qid in st().quests.keys():
+		if not data.quests.has(qid): continue
+		var q: Dictionary = data.quests[qid]
+		var i := int(st().quests[qid].step)
+		if i == q.steps.size() - 1 and q.steps[i].type == "talk_to" and q.steps[i].npc == id: return str(qid)
+	return ""
+
+# The missions this giver can hand out right now (the same availability the dialogue used), story chain first.
+func _offered_quests(id: String) -> Array:
+	var out: Array = []
+	for q in data.quests.values():
+		if q.giver != id or not quest_available(q): continue
+		if is_chapter(str(q.id)) and next_mission().get("id", "") != q.id: continue
+		out.append(q)
+	return out
+
+func completed_greeting(qid: String) -> String:
+	var q: Dictionary = data.quests[qid]
+	return "You did it! %s Come on, let's wrap this up." % ("“%s” is all yours." % q.title)
+
+# A one-line greeting with explicit buttons, used where no cutscene carries the offer or the thanks.
+func _greet(id: String, line: String, buttons: Array):
+	var n := npc(id)
+	if talk.visible: close_talk()
+	talk_npc = id
+	talk.begin(self)
+	npcs[id].set_meta("talking", true)
+	if friends:
+		friends.last_level_up = {}
+		if friends.on_talk(id): commit("")
+	for c in talk.get_children():
+		talk.remove_child(c)
+		c.queue_free()
+	var l := Label.new()
+	l.text = "%s: %s" % [n.name, line]
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	talk.add_child(l)
+	for bt in buttons:
+		var b := Button.new()
+		b.text = bt[0]
+		b.pressed.connect(bt[1])
+		talk.add_child(b)
+	var bye := Button.new()
+	bye.text = "Not now"
+	bye.pressed.connect(close_talk)
+	talk.add_child(bye)
+	if friends: friends.header(id)
+	talk.visible = true
+	talk.change_shot()
+	talk.get_child(1).grab_focus()
 
 func show_node(node_id):
 	for c in talk.get_children():  # called from a child button's signal: detach, free later
@@ -569,9 +797,37 @@ func show_node(node_id):
 		return
 	var node: Dictionary = data.dialogue[n.dialogue_id].nodes[node_id]
 	for e in node.effects:
+		if e.begins_with("give_quest:") and _quest_over(e.get_slice(":", 1)): continue  # b33: finished stays finished
+		if e.begins_with("give_bucks:"):  # b33: a gift is given once ("on the house for a first-timer"), not farmed
+			var gift := "gift:%s:%s" % [n.dialogue_id, node_id]
+			if gift in st().flags: continue
+			st().flags.append(gift)
 		effect(e)
 	var l := Label.new()
-	l.text = "%s: %s" % [n.name, node.text]
+	var line: String = node.text
+	var variant_line := false
+	for variant in node.get("text_if", []):
+		if dialogue_condition(variant.condition):
+			line = variant.text
+			variant_line = true
+			break
+	# b33: a node that offers or briefs only finished missions says so plainly instead of pitching them again.
+	var over := node_quests(n.dialogue_id, node)
+	if not variant_line and node_id == data.dialogue[n.dialogue_id].start and giver_done(talk_npc):
+		line = giver_done_line(talk_npc)  # the opening of a giver whose missions are all finished
+	elif not variant_line and not over.is_empty() and over.all(_quest_over):
+		line = giver_done_line(talk_npc, over)
+	# b35: a gig giver before the final chapter says the work waits for the story instead of pitching a locked job.
+	if node_id == data.dialogue[n.dialogue_id].start and not data.quests.values().any(func(q): return q.giver == talk_npc and (quest_available(q) or st().quests.has(q.id))) \
+			and data.quests.values().any(func(q): return q.giver == talk_npc and gig_locked(q)):
+		# b36: gigs open after Mike's first pizza shift, whenever no story chapter is under way
+		line += ("\n\nCome back when you're free: once you're not in the middle of a story chapter, I'll have a paying gig for you. Rabbit Bucks!" if gigs_open() \
+			else "\n\nDo a pizza shift for Main St Mike first, then come back and see me: I'll have a paying gig for you. Rabbit Bucks!")
+	if node.has("task_for"):
+		var task_id: String = node.task_for
+		if st().quests.has(node.get("task_also", "")): task_id = node.task_also
+		line += "\n\n" + (_after_line(task_id) if quest_completed(task_id) and not st().quests.has(task_id) else preload("res://content/mission_briefing.gd").instruction(main, task_id))
+	l.text = "%s: %s" % [n.name, line]  # b36: friendship hearts sit in the conversation header (friends.header)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD
 	talk.add_child(l)
 	var shown := choices(node)
@@ -580,25 +836,243 @@ func show_node(node_id):
 		b.text = c.text
 		b.pressed.connect(show_node.bind(c.get("next")))
 		talk.add_child(b)
+	if node_id == data.dialogue[n.dialogue_id].start:  # b36: catch up, gifts and photo requests (after the story choices)
+		var social: Array = (photo_requests.choices(talk_npc) if photo_requests else []) + (friends.choices(talk_npc) if friends else [])
+		for c in social:
+			var b := Button.new()
+			b.text = c[0]
+			b.pressed.connect(c[1])
+			talk.add_child(b)
+	if friends: friends.header(talk_npc)
 	if shown.is_empty():
 		var b := Button.new()
 		b.text = "Bye"
 		b.pressed.connect(close_talk)
 		talk.add_child(b)
 	talk.visible = true
+	talk.change_shot()
 	talk.get_child(1).grab_focus()
 
 func choices(node: Dictionary) -> Array:
-	return node.choices.filter(func(c): return not c.has("if") or c["if"].trim_prefix("unlocked:") in main.save.get("owned", []))
+	var shown: Array = []
+	var tree: Dictionary = data.dialogue.get(npc(talk_npc).get("dialogue_id", ""), {}) if talk_npc != "" else {}
+	for original in node.choices:
+		var choice: Dictionary = original
+		# A new assignment can replace a completed project's opening choice,
+		# keeping a small, predictable set of mobile conversation buttons.
+		for variant in original.get("variants", []):
+			if dialogue_condition(variant.get("if", "")):
+				choice = variant
+				break
+		if choice.has("if") and not dialogue_condition(choice["if"]): continue
+		# b33: no button that would hand out a finished mission again ("Can I earn a bike?" after the bike).
+		var next_node: Dictionary = tree.get("nodes", {}).get(choice.get("next", ""), {}) if choice.get("next") != null else {}
+		if _gives_only_finished(next_node): continue
+		shown.append(choice)
+	return shown
+
+# --- b33: finished missions in conversation --------------------------------------------------
+# Bennett: "Make dialog clear that mission is over. Do same for all missions." A giver's node that offers, briefs or
+# pitches only finished missions says the mission's completed_line (quests.json; a line built from the title
+# otherwise); choices that would hand a finished mission out again are hidden; give_quest never restarts one.
+
+func _quest_over(id: String) -> bool:
+	return quest_completed(id) and not st().quests.has(id)
+
+func _gives_only_finished(node: Dictionary) -> bool:
+	var given: Array = []
+	for e in node.get("effects", []):
+		if str(e).begins_with("give_quest:"): given.append(str(e).get_slice(":", 1))
+	return not given.is_empty() and given.all(_quest_over)
+
+# The quests a dialogue node is about: the ones it gives, gates choices on (available / active), or leads straight
+# to giving. Memory / flag / unlock conditions are not quest talk.
+func node_quests(dialogue_id: String, node: Dictionary) -> Array:
+	var out: Array = []
+	var nodes: Dictionary = data.dialogue.get(dialogue_id, {}).get("nodes", {})
+	for e in node.get("effects", []):
+		if str(e).begins_with("give_quest:"): out.append(str(e).get_slice(":", 1))
+	for c in node.get("choices", []):
+		for option in [c] + c.get("variants", []):
+			var cond: String = option.get("if", "")
+			if cond.begins_with("available:") or cond.begins_with("active:"): out.append(cond.get_slice(":", 1))
+			var nxt = option.get("next")
+			if nxt != null and nodes.has(nxt):
+				for e in nodes[nxt].get("effects", []):
+					if str(e).begins_with("give_quest:"): out.append(str(e).get_slice(":", 1))
+	var unique: Array = []
+	for id in out:
+		if id not in unique and data.quests.has(id): unique.append(id)
+	return unique
+
+func completed_line(id: String) -> String:
+	var q: Dictionary = data.quests.get(id, {})
+	if q.is_empty(): return ""
+	if str(q.get("completed_line", "")) != "": return q.completed_line
+	return "We finished “%s” together, so that mission is complete. Thanks again! Nothing more to do on it; enjoy exploring." % q.title
+
+# What a giver says about finished missions: their own completed_line(s), or one line naming them all.
+func giver_done_line(giver: String, only: Array = []) -> String:
+	var ids: Array = only.duplicate()
+	if ids.is_empty():
+		for q in data.quests.values(): if q.giver == giver: ids.append(q.id)
+	var custom: Array[String] = []
+	var titles: Array[String] = []
+	for id in ids:
+		var q: Dictionary = data.quests.get(id, {})
+		if q.is_empty(): continue
+		if str(q.get("completed_line", "")) != "": custom.append(q.completed_line)
+		else: titles.append("“%s”" % q.title)
+	if titles.size() > 1:
+		custom.append("We finished %s together, so those missions are complete. Thanks again! Nothing more to do on them; enjoy exploring." % " and ".join(titles))
+	elif titles.size() == 1:
+		custom.append(completed_line(ids.filter(func(i): return str(data.quests.get(i, {}).get("completed_line", "")) == "")[0]))
+	return " ".join(custom)
+
+# After a mission, "what should I do next?" points at the next story mission.
+func _after_line(id: String) -> String:
+	var nxt := next_mission()
+	if nxt.is_empty():
+		if story_complete(): return "That mission is complete. The story's done, so look for neighbors with a Rabbit Bucks gig ($ over their heads), or just explore."
+		return "That mission is complete. Explore, revisit friends, and visit the World Missions board for district clubs."
+	return "That mission is complete. Next up: “%s” with %s." % [nxt.title, npc(nxt.giver).get("name", nxt.giver)]
+
+# The story mission guidance points at next (the same pick as story_marks / mission_text), or {}.
+# b35: the six-chapter chain only, in order; World Missions are gigs after the final chapter.
+func next_mission() -> Dictionary:
+	for id in STORY_CHAIN:
+		var q: Dictionary = data.quests.get(id, {})
+		if not q.is_empty() and quest_available(q, false): return q
+	return {}
+
+# b35: the nearest Rabbit Bucks gig a resident standing in town can hand out now (after the final chapter), or {}.
+func next_gig(from := Vector3.INF) -> Dictionary:
+	if not story_complete() or main.free_play(): return {}
+	var best := {}
+	var best_d := INF
+	for q in data.quests.values():
+		if not is_gig(q) or not npcs.has(q.giver) or not quest_available(q): continue
+		var d: float = 0.0 if not from.is_finite() else npcs[q.giver].global_position.distance_to(from)
+		if d < best_d:
+			best_d = d
+			best = q
+	return best
+
+# True when this NPC gives missions and every one of them is finished (map tags, prompts, checks).
+func giver_done(id: String) -> bool:
+	var any := false
+	for q in data.quests.values():
+		if q.giver != id: continue
+		any = true
+		if not _quest_over(q.id): return false
+	return any
+
+# "!" over a giver with a mission to offer, "✓" once all of theirs are finished (spawn_npcs name tags).
+func npc_tag_text(n: Dictionary) -> String:
+	var status := ""
+	if not main.free_play():
+		var offers := false
+		var gig := false
+		for q in data.quests.values():
+			if q.giver == n.id and quest_available(q):
+				offers = true
+				gig = gig or is_gig(q)
+		if offers and gig: status = "\n$ Rabbit Bucks gig"  # b35: gigs are low-key side jobs, chapters keep the "!"
+		elif offers: status = "\n! New mission"
+		elif giver_done(n.id): status = "\n✓ Mission complete"
+	if status == "" and photo_requests:  # b36: a photo request (light: shown only when no mission status is)
+		var pr: Dictionary = photo_requests.for_npc(n.id)
+		if not pr.is_empty(): status = "\nPhoto to deliver" if photo_requests.is_taken(pr.id) else "\nPhoto request"
+	return n.name + status
+
+func refresh_npc_tags():
+	for id in npcs:
+		var tag: Label3D = npcs[id].get_node_or_null("NameTag")
+		if tag == null: continue
+		var text := npc_tag_text(npc(id))
+		if tag.text != text:
+			tag.text = text
+			style_tag(tag, tag.modulate.a)
+
+# The HUD prompt beside a resident (main.gd shows it): talk, and what talking will do for missions.
+func npc_prompt(p: Node3D) -> String:
+	if talk.visible or p == null: return ""
+	for id in npcs:
+		if npcs[id].global_position.distance_to(p.global_position) < TALK_R:
+			var n := npc(id)
+			var what := "talk"
+			for q in data.quests.values():
+				if q.giver == id and quest_available(q): what = ("talk · Rabbit Bucks gig" if is_gig(q) else ("talk · final chapter" if q.id == FINAL_CHAPTER else "talk · new mission"))
+			if what == "talk" and giver_done(id): what = "talk · mission complete"
+			return "F to %s with %s" % [what, n.get("name", id)]
+	return ""
+
+# --- b33: victory moment ----------------------------------------------------------------------
+var mission_complete: CanvasLayer
+func victory() -> CanvasLayer:
+	if main == null: return null
+	if not is_instance_valid(mission_complete):
+		mission_complete = preload("res://ui/mission_complete.gd").new(main)
+		add_child(mission_complete)
+	return mission_complete
+
+const VEHICLE_NAMES := {"bike": "Bike", "ebike": "E-bike", "skates": "Skates", "cargo_bike": "Cargo bike", "scooter": "Scooter",
+	"trishaw": "Trishaw", "jetpack": "Jetpack", "plane": "Plane licence"}
+var _lore_titles := {}
+func victory_entry(id: String, prize := "", first := true) -> Dictionary:
+	var q: Dictionary = data.quests.get(id, {})
+	var rewards: Array[String] = []
+	var add := func(text: String): if text != "" and text not in rewards: rewards.append(text)
+	if q.has("souvenir"): add.call("Keepsake: " + str(q.souvenir.get("name", "")))
+	elif q.get("unlock"): add.call(VEHICLE_NAMES.get(q.unlock, str(q.unlock).replace("_", " ").capitalize()) + " unlocked")
+	if prize != "" and first: add.call(VEHICLE_NAMES.get(prize, prize.replace("_", " ").capitalize()) + " unlocked")
+	var store: Array = main.lifestyle.catalog.store if main.get("lifestyle") and main.lifestyle and main.lifestyle.get("catalog") else []
+	for unlock in q.get("reward_unlocks", []):
+		var hits: Array = store.filter(func(item): return item.get("id", "") == unlock)
+		add.call(str(hits[0].name) if not hits.is_empty() else str(q.get("district_practice", {}).get("name", str(unlock).replace("_", " ").capitalize())))
+	if _lore_titles.is_empty() and FileAccess.file_exists("res://data/content/lore.json"):
+		var lore = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/lore.json"))
+		if lore is Dictionary:
+			for c in lore.get("cards", []): _lore_titles[c.id] = c.get("title", c.id)
+	var cards: Array[String] = []
+	for sp in q.get("steps", []):
+		for c in sp.get("lore", {}).get("cards", []):
+			var title: String = _lore_titles.get(c, "")
+			if title != "" and title not in cards and cards.size() < 3: cards.append(title)
+	if is_chapter(id) and first: add.call("Swamp Rabbit ear · +1 midair hop")  # b35: each chapter's ear (EXPLORE's rabbit_ears)
+	var nxt := next_mission()
+	var next_text := ""
+	if not nxt.is_empty(): next_text = "%s%s · meet %s" % ["Final chapter · " if nxt.id == FINAL_CHAPTER else "", nxt.title, npc(nxt.giver).get("name", nxt.giver)]
+	elif story_complete() and not main.free_play(): next_text = "Rabbit Bucks gigs are open · look for $ over neighbors"
+	var kicker := ""
+	if id == FINAL_CHAPTER: kicker = "★  Final chapter complete  ★"
+	elif is_gig(q) and not q.get("world_mission", false): kicker = "★  Gig complete  ★"
+	return {"id": id, "title": q.get("title", id), "bucks": int(q.get("reward_bucks", 0)), "rewards": rewards, "lore": cards, "kicker": kicker,
+		"line": "%s: “%s”" % [npc(q.giver).get("name", q.giver), completed_line(id)] if q.has("giver") else "", "next": next_text}
+
+func dialogue_condition(condition: String) -> bool:
+	var kind := condition.get_slice(":", 0)
+	var value := condition.substr(kind.length() + 1)
+	match kind:
+		"unlocked": return value in st().get("owned", [])
+		"completed": return quest_completed(value)
+		"not_completed": return not quest_completed(value)
+		"active": return st().quests.has(value)
+		"available": return quest_available(data.quests.get(value, {}))
+		"flag": return value in st().get("flags", [])
+		"memory": return st().get("dialogue_memory", {}).get(value.get_slice("=", 0), "") == value.get_slice("=", 1)
+	return false
 
 func choose(i: int):  # checks and keyboard: pick the i-th visible choice
 	(talk.get_child(i + 1) as Button).pressed.emit()
 
 func close_talk():
+	if talk.visible: talk.finish()
 	talk.visible = false
 	if npcs.has(talk_npc):
 		npcs[talk_npc].set_meta("talking", false)
 	talk_npc = ""
+	if friends: friends.after_talk.call_deferred()  # b36: a best-friend moment plays once the conversation is closed
 
 func effect(e: String):
 	var s := st()
@@ -611,6 +1085,13 @@ func effect(e: String):
 			commit("+%s Rabbit Bucks" % v)
 		"set_flag":
 			if v not in s.flags: s.flags.append(v)
+		"remember":
+			var key := v.get_slice("=", 0)
+			var value := v.get_slice("=", 1)
+			var memory: Dictionary = s.get_or_add("dialogue_memory", {})
+			if memory.get(key, "") != value:
+				memory[key] = value
+				commit("")
 		"unlock": unlock(v)
 		"teach":
 			if v not in s.tips: s.tips.append(v)
@@ -629,6 +1110,166 @@ func tip(id := "") -> String:
 	return data.tips.pick_random().text
 
 # --- quests --------------------------------------------------------------------------------
+
+func quest_completed(id: String) -> bool:
+	return id in st().get("done", []) or id in st().get("story_completed", [])
+
+func quest_requirements(q: Dictionary) -> Array:
+	var required: Array = q.get("requires_all", []).duplicate()
+	if q.get("requires") and q.requires not in required: required.push_front(q.requires)
+	return required
+
+func quest_prerequisites(q: Dictionary) -> bool:
+	# Existing active/completed stories are grandfathered when prerequisites grow.
+	# In particular, b26 Knox saves keep their exact current step and rewards.
+	if st().quests.has(q.get("id", "")) or quest_completed(q.get("id", "")): return true
+	if gig_locked(q): return false
+	for required in quest_requirements(q):
+		if not quest_completed(required): return false
+	return true
+
+# --- b35: the story chain, the final chapter, and Rabbit Bucks gigs -----------------------------------------------
+# Bennett: story order Mike -> Steve -> Shannon -> Mary -> Tina -> Knox; "After Knox White, the community missions are
+# available". Every quest outside the six-chapter chain (side quests and World Missions) is a Rabbit Bucks gig that
+# opens once the final chapter is done. In a Story slot an already started or finished gig is kept (old saves); Free
+# Play has no story, so nothing is gated there.
+const STORY_CHAIN := ["q_mike_pizza", "q_steve_concert", "q_shannon_tour", "q_mary_parade", "q_tima_daycare", "q_knox_district"]
+const FINAL_CHAPTER := "q_knox_district"
+
+static func is_chapter(id: String) -> bool:
+	return id in STORY_CHAIN
+
+func is_gig(q: Dictionary) -> bool:
+	return not q.is_empty() and not is_chapter(str(q.get("id", "")))
+
+func story_complete() -> bool:
+	return quest_completed(FINAL_CHAPTER) and not st().quests.has(FINAL_CHAPTER)
+
+# b36 (Bennett, via DISTRICT): community missions (gigs and World Missions) open after the first story mission
+# (q_mike_pizza) and can be started whenever no story chapter is under way: between chapters and after Knox. While a
+# chapter is active their givers say "come back when you're free". Started or finished gigs are always kept.
+const GIGS_AFTER := "q_mike_pizza"
+
+func gigs_open() -> bool:
+	return main != null and (main.free_play() or quest_completed(GIGS_AFTER))
+
+func story_mission_active() -> bool:
+	for id in STORY_CHAIN:
+		if st().quests.has(id): return true
+	return false
+
+func gig_locked(q: Dictionary) -> bool:
+	if not is_gig(q) or main == null or main.free_play(): return false
+	if st().quests.has(q.get("id", "")) or quest_completed(q.get("id", "")): return false
+	return not gigs_open() or story_mission_active()
+
+func gig_lock_reason() -> String:
+	if not gigs_open(): return "Opens after your first pizza shift with Main St Mike."
+	return "Come back when you're free: finish the story chapter you're on first."
+
+func chapter_number(id: String) -> int:
+	return STORY_CHAIN.find(id) + 1
+
+# b35 story_state API. True only in genuine free roam: a rider in the world, no story chapter under way, no mission
+# round / route / concert / parade / activity panel, no explore minigame, no cutscene or director scene, no
+# conversation, no victory card, no photo mode, not inside a building, no menu or panel up. An accepted side gig does
+# not count as a running mission (gigs are low-key); its active round does.
+func is_free_exploration() -> bool:
+	return free_roam_block() == ""
+
+# Why the rider is not in free roam right now ("" when they are): checks and debugging read it.
+func free_roam_block() -> String:
+	if main == null or main.me() == null or (main.menus and main.menus.title_ui != null): return "no rider"
+	if talk.visible or talk_npc != "": return "talking"
+	if ControllerUI.blocks_gameplay(): return "menu or panel"
+	var cs = main.get("cutscenes")
+	if cs and cs.active(): return "cutscene"
+	if is_instance_valid(mission_complete) and mission_complete.active(): return "victory card"
+	var life = main.get("lifestyle")
+	if life:
+		if life.inside or not life.concert_return.is_empty() or float(life.concert_time) >= 0.0: return "inside, concert or parade"
+		if life.director and (is_instance_valid(life.director.panel) or not life.director.queue.is_empty()): return "director scene"
+		if is_instance_valid(life.get("outdoor_stage")): return "stage set"  # the concert and parade sets
+	var wm = main.get("world_missions")
+	if wm:
+		if wm.arena and wm.arena.active(): return "mission round"
+		if not wm.session.is_empty(): return "activity panel"
+		for id in st().quests:
+			if wm.step_running(id): return "route running"
+		if wm.get("cleanup_game") and wm.cleanup_game.has_method("active") and wm.cleanup_game.active(): return "cleanup round"
+	for id in st().quests:
+		if is_chapter(id): return "chapter running"
+	var ix = get_node_or_null("/root/Interact")
+	if ix and ix.get("explore"):
+		var photo = ix.explore.get("photo")
+		if photo and photo.get("active"): return "photo mode"
+		var games = ix.explore.get("minigames")
+		if games and games.has_method("state") and str(games.state().get("selected", "")) != "": return "explore minigame"
+	return ""
+
+# {} when nothing is under way. Otherwise {id, title, giver, objective, step_text, progress (0..1, -1 unknown),
+# progress_label, state "active" | "next", chapter (1..6 or 0), final, gig} (the same keys ui/mission_guide.gd uses).
+func active_mission_summary() -> Dictionary:
+	if main == null or main.free_play(): return {}
+	var quests: Dictionary = st().get("quests", {})
+	var id := ""
+	if main.get("world_missions") and main.world_missions.has_method("tracked_id"): id = main.world_missions.tracked_id()
+	if id != "" and not quests.has(id): id = ""
+	if id == "":
+		for q in STORY_CHAIN: if quests.has(q): id = q; break
+	if id == "":
+		for q in quests: if data.quests.has(q) and data.quests[q].get("story", false): id = q; break
+	if id == "": id = active_side_quest()
+	var state := "active"
+	if id == "" and photo_requests:  # b36: a tracked photo request (a light quest) on the map card
+		var pr: Dictionary = photo_requests.tracked_summary()
+		if not pr.is_empty(): return pr
+	if id == "":
+		var nxt := next_mission()
+		if nxt.is_empty(): return {}
+		id = nxt.id
+		state = "next"
+	var q: Dictionary = data.quests.get(id, {})
+	if q.is_empty(): return {}
+	var mb := preload("res://content/mission_briefing.gd")
+	var out := {"id": id, "title": str(q.get("title", id)), "giver": str(npc(str(q.get("giver", ""))).get("name", "")) if q.get("giver") else "",
+		"objective": mb.instruction(main, id), "step_text": "", "progress": -1.0, "progress_label": "", "state": state,
+		"chapter": chapter_number(id), "final": id == FINAL_CHAPTER, "gig": is_gig(q)}
+	if state == "active" and quests.has(id):
+		var n: int = q.get("steps", []).size()
+		var stp: int = int(quests[id].get("step", 0))
+		out.step_text = "%sStep %d of %d" % ["Final chapter · " if id == FINAL_CHAPTER else ("Chapter %d · " % chapter_number(id) if is_chapter(id) else ""), stp + 1, n]
+		out.progress = float(stp) / float(maxi(n, 1))
+		var gp: Dictionary = main.world_missions.guidance_progress() if main.get("world_missions") and main.world_missions.has_method("guidance_progress") else {}
+		if gp.get("visible", false):
+			out.progress_label = str(gp.get("label", ""))
+			out.progress = (float(stp) + clampf(float(gp.get("value", 0)) / maxf(1.0, float(gp.get("max", 1))), 0.0, 1.0)) / float(maxi(n, 1))
+	elif is_chapter(id):
+		out.step_text = "Final chapter" if id == FINAL_CHAPTER else "Chapter %d of %d" % [chapter_number(id), STORY_CHAIN.size()]
+	return out
+
+# b33: a completed mission is never offered again, whatever its data says ("repeatable" made Mike's pizza run
+# restart from the giver, Bennett: "it should end"). include_replays is kept for callers; it no longer replays.
+func quest_available(q: Dictionary, _include_replays := true) -> bool:
+	if q.is_empty() or st().quests.has(q.id): return false
+	if quest_completed(q.id): return false
+	if main.free_play() and q.get("world_mission", false): return false
+	return quest_prerequisites(q) and quest_reachable(q)
+
+func quest_locked_reason(q: Dictionary) -> String:
+	if quest_prerequisites(q): return ""
+	if gig_locked(q): return gig_lock_reason()
+	var missing: Array[String] = []
+	for id in quest_requirements(q):
+		if not quest_completed(id): missing.append(data.quests.get(id, {}).get("title", str(id)))
+	return "Finish " + "; ".join(missing) + " first."
+
+func npc_available(n: Dictionary) -> bool:
+	for q in data.quests.values():
+		if q.giver == n.id and (st().quests.has(q.id) or quest_completed(q.id)): return true
+	if n.get("requires") and not quest_completed(n.requires): return false
+	var gate: String = n.get("quest_gate", "")
+	return gate.is_empty() or (data.quests.has(gate) and quest_prerequisites(data.quests[gate]))
 
 # A quest is offered only when every required destination exists in the playable
 # corridor. NPC schedules can change by hour, so any in-focus slot is reachable.
@@ -666,17 +1307,35 @@ func quest_reachable(q: Dictionary) -> bool:
 func start_quest(id: String):
 	var s := st()
 	var q: Dictionary = data.quests.get(id, {})
-	if q.is_empty() or id in s.done or s.quests.has(id):
+	if q.get("world_mission", false) and main.free_play():
+		main.msg = "World Missions use a Story save. Choose a Story slot from the title screen."
+		return
+	if q.is_empty() or s.quests.has(id):
+		return
+	if quest_completed(id):  # b33: finished missions stay finished
+		main.msg = "“%s” is already complete." % q.title
 		return
 	if not quest_reachable(q):
 		main.msg = "That quest travels beyond the current map."
 		return
-	if q.requires and q.requires not in s.done:
-		main.msg = "Finish \"%s\" first." % data.quests[q.requires].title
+	if not quest_prerequisites(q):
+		main.msg = quest_locked_reason(q)
 		return
-	s.quests[id] = {"step": 0, "n": 0.0}
+	s.quests[id] = {"step": 0, "n": 0.0, "v": 36}  # b35/b36: v marks the current step layout (see _repair_quests)
+	if main.world_missions: main.world_missions.on_started(q)
 	_step_begin(id)
+	if id == "q_steve_concert" and main.lifestyle:
+		main.lifestyle.start_story_concert.call_deferred(id)
+	var scened: bool = main.get("cutscenes") != null and main.cutscenes.has_pre(id)  # b34: its scene already set it up
+	if q.get("story", false) and id not in ["q_steve_concert","q_mary_parade"] and main.lifestyle and not scened:
+		main.lifestyle.director.enqueue(q.title, q.get("intro", describe(q.steps[0])))
+	if id == "q_mary_parade" and main.lifestyle:
+		main.lifestyle.choose_story_parade.call_deferred()
 	commit("New quest: %s (J for the log)" % q.title)
+	refresh_npc_tags()
+	if id == "q_mike_pizza" and "bike" not in s.owned and main.me():
+		main.me().mode = "bike"
+		main.msg = "Mike lent you a delivery bike! Finish the shift to keep it. Follow the mission card."
 
 func step(id: String) -> Dictionary:
 	return data.quests[id].steps[int(st().quests[id].step)]
@@ -686,6 +1345,7 @@ func _step_begin(id: String):
 		return  # legacy save with a newly out-of-focus destination
 	var sp := step(id)
 	var qs: Dictionary = st().quests[id]
+	if sp.type == "deliver" and int(qs.get("cargo", 0)) > 0: qs.n = 1.0
 	if sp.type == "fly_through":
 		var c: Vector3 = place(sp.near)
 		for i in int(sp.rings):
@@ -709,19 +1369,80 @@ func _step_begin(id: String):
 func advance(id: String):
 	var s := st()
 	var qs: Dictionary = s.quests[id]
+	_mission_lore(id, int(qs.step))
 	qs.step += 1
 	qs.n = 0.0
 	var q: Dictionary = data.quests[id]
 	if qs.step < q.steps.size():
 		_step_begin(id)
+		commit("")
 		main.msg = "%s: next, %s" % [q.title, describe(q.steps[qs.step])]
 		return
+	var first_completion: bool = id not in s.get("story_completed", [])
 	s.quests.erase(id)
-	s.done.append(id)
+	if id not in s.done: s.done.append(id)
+	if id not in s.get_or_add("story_completed", []): s.story_completed.append(id)
 	s.bucks += int(q.reward_bucks)
 	if q.unlock and q.unlock not in s.owned:
 		s.owned.append(q.unlock)
-	commit("Quest complete: %s! +%d Rabbit Bucks%s" % [q.title, q.reward_bucks, (", unlocked " + q.unlock) if q.unlock else ""])
+	var prize: String = q.get("vehicle_reward", "") if first_completion else ""
+	if prize != "" and prize not in s.owned: s.owned.append(prize)
+	if first_completion:
+		var friendships: Dictionary = s.get_or_add("friendships", {})
+		friendships[q.giver] = int(friendships.get(q.giver, 0)) + 1
+		if friends: friends.on_mission(q.giver)  # b36: hearts (the count above stays the per-giver mission tally)
+	if friends: friends.on_quest_done(id)  # b36: HOME's key after q_mike_pizza
+	if main.world_missions: main.world_missions.record_completion(q)
+	if q.get("story", false): spawn_npcs()
+	else: refresh_npc_tags()
+	commit("Mission accomplished: %s! +%d Rabbit Bucks%s" % [q.title, q.reward_bucks, (", unlocked " + q.unlock.replace("_", " ")) if q.unlock else ""])
+	# b33: every mission ends with the victory card (ui/mission_complete.gd); a story chapter's scene follows it.
+	var chapter := Callable()
+	if q.get("story", false) and main.lifestyle: chapter = main.lifestyle.celebrate.bind(q, prize)
+	if first_completion and is_chapter(id):  # b35: every story chapter hands over a Swamp Rabbit ear (idempotent)
+		get_tree().call_group("rabbit_ears", "grant", id)
+	var cs = main.get("cutscenes")  # b34: card, then the story scene (director queue), then the reward panel
+	if q.get("story", false) and main.lifestyle and cs and first_completion and cs.has_post(id):
+		var life = main.lifestyle
+		chapter = func(): life.director.enqueue_cutscene("post:" + id, life._show_reward.bind(q, prize))
+		if id == FINAL_CHAPTER and cs.has_method("wants_finale"):  # b35: post scene, then the finale tour and credits
+			chapter = func(): life.director.enqueue_cutscene("post:" + id, func(): life.director.enqueue_cutscene("finale", life._show_reward.bind(q, prize)))
+	var overlay := victory()
+	if overlay: overlay.celebrate(victory_entry(id, prize, first_completion), chapter)
+	elif chapter.is_valid(): chapter.call_deferred()
+
+
+# b32: a finished step teaches its one true Greenville fact (step "lore": title, text, source, url,
+# optional lore.json "cards"). The first time, ui/lore_notes.gd shows it beside the action; it is filed
+# in the save ("mission_lore") for Pause → Journal → Greenville Lore, and its cards join the Lore Log.
+# No Rabbit Bucks, so reward ledgers stay exact.
+func _mission_lore(id: String, index: int):
+	var q: Dictionary = data.quests.get(id, {})
+	if q.is_empty() or index < 0 or index >= q.steps.size(): return
+	var note: Dictionary = q.steps[index].get("lore", {})
+	if note.is_empty(): return
+	var s := st()
+	var key := "%s:%d" % [id, index]
+	var seen: Array = s.get_or_add("mission_lore", [])
+	var first := key not in seen
+	if first: seen.append(key)
+	var found: Array = s.get_or_add("found", [])
+	for card in note.get("cards", []):
+		if "lore:" + card not in found: found.append("lore:" + card)
+	var guide = main.lifestyle.guide if main.get("lifestyle") and main.lifestyle else null
+	if first and guide and guide.get("lore_notes"): guide.lore_notes.show_note(note)
+
+static func mission_lore_entries(save: Dictionary, quests: Dictionary) -> Array:
+	var out := []
+	for key in save.get("mission_lore", []):
+		var id: String = str(key).get_slice(":", 0)
+		var i := int(str(key).get_slice(":", 1))
+		var q: Dictionary = quests.get(id, {})
+		if q.is_empty() or i >= q.steps.size() or not q.steps[i].has("lore"): continue
+		var note: Dictionary = q.steps[i].lore.duplicate()
+		note.quest = q.title
+		out.append(note)
+	return out
 
 # Event-driven steps: talk_to npc, photo place, eat_at restaurant, hang_hammock near.
 func event(type: String, what: String):
@@ -734,6 +1455,7 @@ func event(type: String, what: String):
 		var sp := step(id)
 		if sp.type != type:
 			continue
+		if type == "photo" and sp.has("species_any"): continue # Actual capture metadata owns these steps.
 		var key: String = {"talk_to": "npc", "eat_at": "business", "photo": "place", "hang_hammock": "near"}[type]
 		var ok: bool = sp[key] == what
 		if type in ["photo", "hang_hammock"]:  # `what` is unused; the rider must be near the place
@@ -742,12 +1464,29 @@ func event(type: String, what: String):
 		if ok:
 			advance(id)
 
+func photo_captured(meta: Dictionary):
+	var target: Dictionary = meta.get("photo_target", {})
+	var id: String = target.get("quest", "")
+	if id.is_empty() or not st().quests.has(id) or not data.quests.has(id): return
+	if int(st().quests[id].step) != int(target.get("step", -1)): return
+	var sp := step(id)
+	if sp.type != "photo" or not sp.has("species_any"): return
+	var at = place(sp.place)
+	if not at is Vector3 or not meta.has("x") or not meta.has("z"): return
+	if Vector2(float(meta.x), float(meta.z)).distance_to(xz(at)) > float(sp.get("radius", 35.0)): return
+	for species in meta.get("subjects", []):
+		if species in sp.species_any:
+			advance(id)
+			main.msg = "Wildlife postcard accepted. " + main.msg
+			return
+
 func describe(sp: Dictionary) -> String:
 	match sp.type:
+		"service", "concert", "parade": return sp.label + " at " + _name(sp.place)
 		"go_to": return "go to " + _name(sp.place)
 		"talk_to": return "talk to " + npc(sp.npc).get("name", sp.npc)
-		"photo": return "photograph " + _name(sp.place) + " (P)"
-		"ride_mode_distance": return "%s %d m" % [sp.mode if sp.mode != "bus" else "ride the bus", sp.meters]
+		"photo": return "photograph " + _name(sp.place) + {"touch": " · Camera button", "pad": " (RB)", "kb": " (P)"}[preload("res://ui/input_prompts.gd").device()]
+		"ride_mode_distance": return "%s %s" % [sp.mode if sp.mode != "bus" else "ride the bus", preload("res://ui/units.gd").distance(sp.meters)]
 		"deliver": return "take the %s from %s to %s" % [sp.item.replace("_", " "), _name(sp.from), _name(sp.to)]
 		"eat_at": return "eat at " + _name(sp.business)
 		"hang_hammock": return "hang a hammock near " + _name(sp.near)
@@ -755,10 +1494,13 @@ func describe(sp: Dictionary) -> String:
 		"land_at": return "land at " + _name(sp.place)
 	return sp.type
 
+var _place_names := {}
 func _name(id: String) -> String:
-	for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")):
-		if l.id == id:
-			return l.name
+	if _place_names.is_empty():
+		for landmark in JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")):
+			_place_names[landmark.id] = landmark.name
+	if id.begins_with("story:"): return story_places.get(id.trim_prefix("story:"), {}).get("name", id)
+	if _place_names.has(id): return _place_names[id]
 	for k in ["restaurants", "hammock_spots"]:
 		if data[k].has(id):
 			return data[k][id].name
@@ -788,8 +1530,11 @@ func _quest_tick(p: Node3D, dt: float):
 				if dest != null and here.distance_to(xz(dest)) < 12.0:
 					if qs.n == 0.0:
 						qs.n = 1.0
+						qs.cargo = int(sp.get("batch_size", 1))
+						commit("")
 						main.msg = "Picked up the %s. Deliver it to %s." % [sp.item.replace("_", " "), _name(sp.to)]
 					else:
+						qs.cargo = maxi(0, int(qs.get("cargo", 1)) - 1)
 						advance(id)
 			"land_at":
 				var dest = place(sp.place)
@@ -803,24 +1548,108 @@ func _quest_tick(p: Node3D, dt: float):
 			main.msg = "Ring %d/%d" % [qs.n, step(r[1]).rings]
 			if qs.n >= step(r[1]).rings: advance(r[1])
 
+func story_marks() -> Array:
+	if main.world_missions:
+		var tracked: Array = main.world_missions.tracked_marks()
+		if not tracked.is_empty(): return tracked
+	var out := []
+	var s := st()
+	for id in s.quests:
+		if not data.quests.has(id) or not data.quests[id].get("story", false): continue
+		var sp := step(id)
+		var dest = null
+		if sp.type == "talk_to":
+			dest = npcs[sp.npc].position if npcs.has(sp.npc) else place(npc(sp.npc).home)
+		elif sp.type == "deliver": dest = place(sp.from if s.quests[id].n == 0 else sp.to)
+		elif sp.type == "concert": dest = npcs.steve_eager.position if npcs.has("steve_eager") else story_meeting("steve_eager")
+		elif sp.has("place"): dest = place(sp.place)
+		if dest != null: out.append({"xz": xz(dest), "position": dest, "label": describe(sp)})
+	if out.is_empty():  # b32: an accepted side quest gets the beacon too when no story step is active
+		var side := active_side_quest()
+		if side != "":
+			var dest = quest_destination(side)
+			if dest != null: out.append({"xz": xz(dest), "position": dest, "label": describe(step(side))})
+	if out.is_empty():
+		var nxt := next_mission()  # b35: the next chapter, in story order
+		if not nxt.is_empty():
+			var dest = npcs[nxt.giver].position if npcs.has(nxt.giver) else story_meeting(nxt.giver)
+			if dest != null and dest.is_finite(): out.append({"xz": xz(dest), "position": dest, "label": npc(nxt.giver).name})
+	return out
+
+func mission_text() -> String:
+	if main.world_missions:
+		var tracked: String = main.world_missions.tracked_text()
+		if tracked != "": return tracked
+	if main.free_play(): return "Free Play · Explore Greenville at your own pace."
+	var s := st()
+	for id in s.quests:
+		if data.quests.has(id) and data.quests[id].get("story", false):
+			var q: Dictionary = data.quests[id]
+			var sp := step(id)
+			var task: String = preload("res://content/mission_briefing.gd").instruction(main, id)
+			return "%s · %d/%d\n%s" % [q.title, int(s.quests[id].step) + 1, q.steps.size(), task]
+	var side := active_side_quest()
+	if side != "":
+		var sq: Dictionary = data.quests[side]
+		return "%s · %d/%d\n%s" % [sq.title, int(s.quests[side].step) + 1, sq.steps.size(), preload("res://content/mission_briefing.gd").instruction(main, side)]
+	var nxt := next_mission()
+	if not nxt.is_empty():
+		return ("Final chapter · " if nxt.id == FINAL_CHAPTER else "") + nxt.title + "\n" + preload("res://content/mission_briefing.gd").instruction(main, nxt.id)
+	if story_complete():
+		var rider = main.me() if main.has_method("me") else null
+		var gig := next_gig(rider.global_position if rider else Vector3.INF)
+		if not gig.is_empty():
+			return "Rabbit Bucks gigs · optional\n%s has a gig: “%s” for %d Rabbit Bucks. Or just explore." % [npc(gig.giver).get("name", gig.giver), gig.title, int(gig.get("reward_bucks", 0))]
+	return "Greenville's story is complete! Revisit friends, explore the city, and build your home."
+
+# b32: the first accepted, reachable non-story quest (Dale's mill tour, Hollis's herons...).
+func active_side_quest() -> String:
+	for id in st().get("quests", {}):
+		var q: Dictionary = data.quests.get(id, {})
+		if not q.is_empty() and not q.get("story", false) and quest_reachable(q): return id
+	return ""
+
+func quest_destination(id: String):
+	var sp := step(id)
+	var qs: Dictionary = st().quests[id]
+	match sp.type:
+		"talk_to": return npcs[sp.npc].position if npcs.has(sp.npc) else place(npc(sp.npc).home)
+		"deliver": return place(sp.from if float(qs.n) == 0.0 else sp.to)
+		"eat_at": return place(sp.business)
+		"hang_hammock", "fly_through": return place(sp.near)
+	return place(sp.place) if sp.has("place") else null
+
 func quest_log() -> String:
 	var s := st()
-	var out := "QUESTS (J)\n"
+	var out := "QUESTS (%s)\n" % preload("res://ui/input_prompts.gd").key("quest_log")
 	var pf := parks_found()
 	out += "Parks found %d / %d (pocket %d / %d)%s\n" % [pf[0], places.parks.size(), pf[1], places.parks.filter(func(k): return k["class"] == "pocket").size(), "  Pocket Park Hunter!" if "achievement:pocket_park_hunter" in s.flags else ""]
 	for id in s.quests:
 		if data.quests.has(id):
 			out += "- %s: %s\n" % [data.quests[id].title, describe(step(id)) if quest_reachable(data.quests[id]) else "destination beyond current map"]
-	var avail: Array = data.quests.values().filter(func(q): return q.id not in s.done and not s.quests.has(q.id) and (q.requires == null or q.requires in s.done) and quest_reachable(q))
-	for q in avail.slice(0, 5):
+	var avail: Array = data.quests.values().filter(quest_available)
+	avail.sort_custom(func(a, b): return a.get("story", false) and not b.get("story", false))
+	for q in avail.slice(0, 8):
 		out += "  available: %s (ask %s)\n" % [q.title, npc(q.giver).get("name", q.giver)]
 	return out + "done: %d / %d" % [s.done.size(), data.quests.size()]
 
 # --- restaurants, BCycle, hammock markers ---------------------------------------------------
 
 func _markers():
+	# A physical cafe sign in front of the mapped Suite D entrance, with the
+	# existing restaurant menu interaction retained at its surveyed location.
+	var cafe:=Node3D.new();cafe.name="MethodicalCoffee";add_child(cafe)
+	cafe.position=main.ground(Vector2(146.5,-723.0));cafe.rotation.y=1.2
+	var board:=MeshInstance3D.new();board.mesh=BoxMesh.new();board.mesh.size=Vector3(2.6,1.5,.12)
+	var paint:=StandardMaterial3D.new();paint.albedo_color=Color("173a49");board.material_override=paint
+	board.position.y=1.15;cafe.add_child(board)
+	var label:=Label3D.new();label.text="METHODICAL\nCOFFEE";label.font_size=54;label.pixel_size=.009
+	label.position=Vector3(0,1.2,.075);label.outline_size=2;label.modulate=Color("fff4dc");cafe.add_child(label)
+	board.visibility_range_end=100;label.visibility_range_end=65
 	for rid in places.restaurants:
-		_sign(places.restaurants[rid], data.restaurants[rid].name + " (F: menu)", Color("#C8553D"), 80.0)
+		var before := get_child_count()
+		_sign(places.restaurants[rid], data.restaurants[rid].name + " · Menu", Color("#C8553D"), 80.0)
+		if rid.begins_with("food_truck_"): truck_signs[rid] = get_children().slice(before)
 	var named := {}
 	for rid in data.restaurants:
 		named[norm(str(data.restaurants[rid].name))] = true
@@ -828,9 +1657,9 @@ func _markers():
 		if not named.has(norm(str(f.name))):
 			_sign(f.xz, f.name, Color(0, 0, 0, 0), 40.0)
 	for b in places.bcycle:
-		_sign(b.xz, "BCycle: " + b.name + " (F: rent)", Color("#2E86C1"), 80.0)
+		_sign(b.xz, "BCycle: " + b.name + " · Rent a bike", Color("#2E86C1"), 80.0)
 	for hid in places.hammock_spots:
-		_sign(places.hammock_spots[hid], data.hammock_spots[hid].name + " (F: hammock)", Color("#7DAA4D"), 60.0)
+		_sign(places.hammock_spots[hid], data.hammock_spots[hid].name + " · Hammock", Color("#7DAA4D"), 60.0)
 
 func _sign(q: Array, text: String, c: Color, range_m: float):
 	var at: Vector3 = main.ground(Vector2(q[0], q[1]))
@@ -864,6 +1693,7 @@ const TAG_PX := 0.0042
 const TAG_PAD := Vector2(0.2, 0.11)   # backing card padding around the text, m
 const MENUS = preload("res://ui/menus.gd")
 const TAG_BACK = preload("res://content/tag_backing.gdshader")
+const TAG_BACK_COMPAT = preload("res://content/tag_backing_compat.gdshader")
 static var _tag_font: FontVariation
 static var _tag_mat: ShaderMaterial
 static var _tag_quad: QuadMesh
@@ -887,6 +1717,10 @@ static func style_tag(l: Label3D, a := 1.0, backing := true, size := TAG_SIZE) -
 	l.render_priority = 2
 	l.outline_render_priority = 1
 	l.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_OFF
+	# b36 (FIXES): the DOF far blur (env.gd, quality 2+, beyond 600 m) smeared tags seen against the sky, since neither
+	# the letters nor the card wrote depth. An opaque depth prepass gives the letters depth; the card writes it too.
+	l.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	var old := l.get_node_or_null("Backing")
 	if old:
 		old.free()
@@ -899,10 +1733,20 @@ static func style_tag(l: Label3D, a := 1.0, backing := true, size := TAG_SIZE) -
 		var q := MeshInstance3D.new()
 		q.name = "Backing"
 		q.mesh = _tag_quad
+		var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 		q.material_override = _tag_mat
 		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		q.set_instance_shader_parameter("size", sz + TAG_PAD * 2.0)
-		q.set_instance_shader_parameter("fade", a)
+		if compat:
+			# Compatibility has a small fixed instance-uniform buffer. Hundreds
+			# of distant signs must not consume the player's rendering slots.
+			var material := ShaderMaterial.new()
+			material.shader = TAG_BACK_COMPAT
+			material.set_shader_parameter("size", sz + TAG_PAD * 2.0)
+			material.set_shader_parameter("fade", a)
+			q.material_override = material
+		else:
+			q.set_instance_shader_parameter("size", sz + TAG_PAD * 2.0)
+			q.set_instance_shader_parameter("fade", a)
 		q.visibility_range_end = l.visibility_range_end
 		q.extra_cull_margin = 1.0
 		l.add_child(q)
@@ -911,9 +1755,12 @@ static func style_tag(l: Label3D, a := 1.0, backing := true, size := TAG_SIZE) -
 static func tag_alpha(l: Label3D, a: float):
 	l.modulate.a = a
 	l.outline_modulate.a = a * 0.85
-	var b := l.get_node_or_null("Backing") as GeometryInstance3D
+	var b := l.get_node_or_null("Backing") as MeshInstance3D
 	if b:
-		b.set_instance_shader_parameter("fade", a)
+		if b.material_override is ShaderMaterial and b.material_override.shader == TAG_BACK_COMPAT:
+			b.material_override.set_shader_parameter("fade", a)
+		else:
+			b.set_instance_shader_parameter("fade", a)
 
 static func floating_tag(l: Label3D, r: float) -> Label3D:
 	l.visibility_range_end = r
@@ -936,19 +1783,43 @@ func _fade_tags(dt: float):
 		return
 	var at := cam.global_position
 	var fw := -cam.global_transform.basis.z
+	var cs = main.get("cutscenes")
+	var scene_up: bool = cs != null and cs.active()  # b35: name tags stay out of story scenes and the finale
 	for l: Label3D in get_tree().get_nodes_in_group(TAG_GROUP):
 		var r: float = l.get_meta("tag_r", 24.0)
 		var to: Vector3 = l.global_position - at
 		var d := to.length()
 		var want := 0.0
-		if d < r and d > 0.01:
+		if d < r and d > 0.01 and not scene_up:
 			want = (1.0 - smoothstep(r * 0.6, r, d)) * smoothstep(0.82, 0.95, fw.dot(to / d))
 		if want == 0.0 and l.modulate.a == 0.0:
 			continue
-		tag_alpha(l, move_toward(l.modulate.a, want, 0.34))
+		tag_alpha(l, 0.0 if scene_up else move_toward(l.modulate.a, want, 0.34))
+
+# Bennett 2026-10-03: no parked food trucks all day; each comes out on an occasional evening
+# (about 2 in 5, staggered per truck, 17:00-21:30). Festivals bring their own trucks (events/).
+func food_truck_out(i: int) -> bool:
+	if main.env == null or main.hour < 17.0 or main.hour >= 21.5: return false
+	return posmod(int(main.env.day) * 7 + i * 3, 5) < 2
+
+func _sync_food_trucks():
+	var w: Node = main.get_node_or_null("World")
+	if w == null: return
+	var out := []
+	for i in w.food_trucks.size(): out.append(food_truck_out(i))
+	if out == _trucks_was: return
+	_trucks_was = out
+	for i in out.size():
+		var node: Node = w.get_node_or_null("food_truck_%d" % i)
+		if node:
+			node.visible = out[i]
+			for b: StaticBody3D in node.find_children("*", "StaticBody3D", true, false): b.collision_layer = 1 if out[i] else 0
+		for n in truck_signs.get("food_truck_%d" % i, []):
+			if is_instance_valid(n): n.visible = out[i]
 
 func near_restaurant(pos: Vector3) -> String:
 	for rid in places.restaurants:
+		if rid.begins_with("food_truck_") and not food_truck_out(int(rid.trim_prefix("food_truck_"))): continue
 		if xz(pos).distance_to(Vector2(places.restaurants[rid][0], places.restaurants[rid][1])) < USE_R:
 			return rid
 	if main.get_node("World").market_tents.any(func(t): return t.visible):
@@ -976,6 +1847,12 @@ func open_menu(rid: String):
 		b.text = "%s  %d bucks  (+%d %s)" % [it.item, it.price, it.buff.amount, it.buff.stat]
 		b.pressed.connect(func(): buy(rid, i); menu.visible = false)
 		menu.add_child(b)
+	for g in (friends.shop_gifts(rid) if friends else []):  # b36: gifts to go, for a friend
+		var gb := Button.new()
+		var have := int(friends.bag().get(g.id, 0))
+		gb.text = "Gift to go: %s  %d bucks%s" % [g.name, int(g.price), ("  (%d in bag)" % have) if have > 0 else ""]
+		gb.pressed.connect(func(): friends.buy_gift(g.id); menu.visible = false)
+		menu.add_child(gb)
 	var x := Button.new()
 	x.text = "Leave"
 	x.pressed.connect(func(): menu.visible = false)
@@ -1000,6 +1877,7 @@ func buy(rid: String, i: int) -> bool:
 	buff_until = main.clock + BUFF_S
 	commit("%s! %s buff for 3 minutes." % [it.item, it.buff.stat])
 	event("eat_at", rid)
+	if main.lifestyle and main.lifestyle.progression: main.lifestyle.progression.on_food(rid, String(it.item))
 	var ix := get_node_or_null("/root/Interact")
 	if ix and ix.get("explore") and ix.explore.get("minigames"):
 		ix.explore.minigames.notify_purchase(rid, String(it.item))
@@ -1012,18 +1890,29 @@ func near_bcycle(pos: Vector3) -> String:
 	return ""
 
 func rent(p: Node3D):
-	rental_until = main.clock + RENTAL_S
-	var best = null
-	for d in main.get_node("World").bcycle_docks:  # hide one docked bike at this station while it is out
-		if d[0].distance_to(xz(p.global_position)) < USE_R + 2.0 and d[1].any(func(b): return b.visible):
-			best = d[1].filter(func(b): return b.visible)[0]
-	if best:
-		best.visible = false
-		rented_bike = best
-	if "bike" not in p.allowed:
-		p.allowed.append("bike")
-	p.mode = "bike"
-	main.msg = "BCycle rented for 5 minutes. Return it anywhere."
+	rental_until = 0.0
+	if main.save.get("bcycle_rented", false):
+		main.save.bcycle_rented = false
+		if is_instance_valid(rented_bike): rented_bike.visible = true
+		rented_bike = null
+		main._apply_play(p)
+		if p.mode not in p.allowed: p.mode = "walk"
+		main.save_time()
+		main.msg = "BCycle returned. Thanks for riding!"
+		return
+	main.save.bcycle_rented = true
+	for dock in main.get_node("World").bcycle_docks:
+		if dock[0].distance_to(xz(p.global_position)) < USE_R + 2.0:
+			for bike in dock[1]:
+				if bike.visible:
+					bike.visible = false
+					rented_bike = bike
+					break
+			break
+	main._apply_play(p)
+	p.mode = "ebike"
+	main.save_time()
+	main.msg = "BCycle e-bike rented · No time limit. Return at any station."
 
 # --- hammock -------------------------------------------------------------------------------
 
@@ -1051,12 +1940,12 @@ func tree_use(p: Node3D) -> bool:
 		ia.touch.shake(main.get_node("World").tree_spots.find(t))
 	if tree_a == null or tree_a == t:
 		tree_a = t
-		main.msg = "Hammock: now F at a second tree 3 to 6 m away."
+		main.msg = "Hammock: now F at a second tree 10 to 20 ft away."
 	elif tree_a.distance_to(t) >= 3.0 and tree_a.distance_to(t) <= 6.0:
 		hang(p, tree_a, t, "")
 		tree_a = null
 	else:
-		main.msg = "Those trees are %.1f m apart; the hammock needs 3 to 6 m." % tree_a.distance_to(t)
+		main.msg = "Those trees are %s apart; the hammock needs 10 to 20 ft." % preload("res://ui/units.gd").feet(tree_a.distance_to(t))
 		tree_a = t
 	return true
 
@@ -1113,10 +2002,8 @@ func hang(p: Node3D, a: Vector2, b: Vector2, text: String):
 	hammock = {"cloth": cloth}
 	seat_kind = "hammock"
 	seat_name = "hammock"
-	if main.env: main.env.advance(1.0)  # content respawns NPCs on the hour change; past midnight it is tomorrow
-	else: main.hour = fmod(main.hour + 1.0, 24.0)
 	var t := tip()
-	main.msg = "%s\nTip: %s\n(one hour passes; F to get up)" % [text, t] if text else "Resting. Tip: %s\n(one hour passes; F to get up)" % t
+	main.msg = "%s\nTip: %s\n(F or B to get up)" % [text, t] if text else "Resting. Tip: %s\n(F or B to get up)" % t
 	event("hang_hammock", "")
 
 # H (input action `hammock`, touch button): the hammock on demand. Packs up if one is out; else hangs one between the
@@ -1339,8 +2226,8 @@ func _sync_stop_quality() -> void:
 	# At 720p the 0.6 m plate is only a few pixels high at 120 m; the
 	# lettering stops being legible much sooner. Keep both fully visible near
 	# the rider, and restore the uncapped range when quality changes live.
-	var parts_range := 120.0 if tier == "Low" else 0.0
-	var text_range := 24.0 if tier == "Low" else 0.0
+	var parts_range := 75.0 if tier == "Basic" else 120.0 if tier == "Low" else 0.0
+	var text_range := 16.0 if tier == "Basic" else 24.0 if tier == "Low" else 0.0
 	for sign in stop_signs:
 		if not is_instance_valid(sign): continue
 		for part in sign.get_children():
@@ -1687,7 +2574,7 @@ func use(p: Node3D) -> bool:
 		if xz(p.global_position).distance_to(xz(e[0])) < 6.0 and p.global_position.y < e[0].y + 3.0:
 			p.global_position = e[1] + Vector3.UP * 0.2
 			p.velocity = Vector3.ZERO
-			main.msg = "Honor Tower: 30 m up over the Reedy. F to ride down."
+			main.msg = "Honor Tower: 98 ft up over the Reedy. F to ride down."
 			return true
 	for id in npcs:
 		if npcs[id].global_position.distance_to(p.global_position) < TALK_R:
@@ -1724,6 +2611,7 @@ func use(p: Node3D) -> bool:
 	return false
 
 var _slot_hour := -1
+var _bus_dt := 0.0
 var _market_was := false
 var bells_rung := 0
 
@@ -1741,7 +2629,10 @@ func _physics_process_body(dt):
 			for b in main.get_node("World").bells:
 				if b.distance_to(main.me().global_position) < 800.0:
 					bells_rung += 1
-	_bus_tick(dt)  # the buses run behind the title too (they waited at the origin: a bus in the falls pool in the title vista)
+	_bus_dt += dt
+	if _bus_dt >= (0.1 if main.env and main.env.quality in ["Basic", "Low"] and not riding else 0.0):
+		_bus_tick(_bus_dt)
+		_bus_dt = 0.0
 	if _npc_settle:  # the physics frame after a spawn: residents onto the deck / ground under them (title included)
 		_npc_settle = false
 		_settle_npcs()
@@ -1765,16 +2656,8 @@ func _physics_process_body(dt):
 		p.regen_mult = 1.0
 		buff_until = 0.0
 		main.msg = "Buff wore off."
-	if rental_until > 0.0 and main.clock > rental_until:
-		rental_until = 0.0
-		if "bike" not in main.save.get("owned", []) and not (main.has_method("free_play") and main.free_play()):
-			p.allowed.erase("bike")
-			if p.mode == "bike": p.mode = "walk"
-		if rented_bike:
-			rented_bike.visible = true  # back in its dock
-			rented_bike = null
-		main.msg = "BCycle returned."
 	_slide_tick(p, dt)
+	_sync_food_trucks()
 	var open := market_open()
 	if open != _market_was:
 		_market_was = open
@@ -1881,7 +2764,7 @@ func _process_body(_dt):
 		return
 	_anim_cull(_dt)
 	_fade_tags(_dt)
-	if Input.is_action_just_pressed("interact") and (not main.get("shop") or not main.shop.visible):
+	if not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("interact") and (not main.get("shop") or not main.shop.visible):
 		bus_key(p)  # E: board / get off a Greenlink bus
 	_zone_t -= _dt
 	if _zone_t <= 0.0 and zones_enabled:
@@ -1889,7 +2772,7 @@ func _process_body(_dt):
 		zones(p)
 	if banner.visible and main.clock > _banner_until:
 		banner.visible = false
-	if Input.is_action_just_pressed("quest_log"):
+	if Input.is_action_just_pressed("quest_log") and (log_panel.visible or not ControllerUI.blocks_gameplay()):  # b33: D-pad up inside a menu is navigation
 		log_panel.visible = not log_panel.visible
 	if log_panel.visible:
 		log_panel.text = quest_log()

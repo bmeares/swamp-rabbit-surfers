@@ -4,11 +4,11 @@ config_version=5
 [application]
 
 config/name="Swamp Rabbit Surfers"
-config/version="2.0.0"
+config/version="2.17.0"
 config/icon="res://icon.png"
 boot_splash/bg_color=Color(0.07, 0.11, 0.08, 1)
 boot_splash/stretch_mode=4
-boot_splash/image="res://ui/loading/unity_reedy_spring.png"
+boot_splash/image="res://ui/loading/b9_unity_ultra.png"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/project_settings_override="user://renderer_override.cfg"
@@ -37,6 +37,15 @@ mesh_lod/lod_change/threshold_pixels=4.0
 
 [input]
 
+ui_accept={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"keycode":4194309), Object(InputEventKey,"keycode":4194310), Object(InputEventKey,"keycode":32), Object(InputEventJoypadButton,"button_index":0)]
+}
+ui_cancel={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"keycode":4194305), Object(InputEventJoypadButton,"button_index":1)]
+}
+
 move_forward={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":87), Object(InputEventKey,"physical_keycode":4194320), Object(InputEventJoypadMotion,"axis":1,"axis_value":-1.0), Object(InputEventJoypadMotion,"axis":5,"axis_value":1.0)]
@@ -59,7 +68,7 @@ cycle_mode={
 }
 interact={
 "deadzone": 0.2,
-"events": [Object(InputEventKey,"physical_keycode":69), Object(InputEventJoypadButton,"button_index":0)]
+"events": [Object(InputEventKey,"physical_keycode":69)]
 }
 use={
 "deadzone": 0.2,
@@ -67,7 +76,7 @@ use={
 }
 sprint={
 "deadzone": 0.2,
-"events": [Object(InputEventKey,"physical_keycode":4194325), Object(InputEventJoypadButton,"button_index":7)]
+	"events": [Object(InputEventKey,"physical_keycode":4194325), Object(InputEventJoypadMotion,"axis":4,"axis_value":1.0), Object(InputEventJoypadMotion,"axis":5,"axis_value":1.0)]
 }
 jump={
 "deadzone": 0.2,
@@ -75,15 +84,15 @@ jump={
 }
 jet_down={
 "deadzone": 0.2,
-"events": [Object(InputEventKey,"physical_keycode":4194326), Object(InputEventJoypadButton,"button_index":8)]
+"events": [Object(InputEventKey,"physical_keycode":4194326), Object(InputEventJoypadButton,"button_index":1)]
 }
 hammock={
 "deadzone": 0.2,
-"events": [Object(InputEventKey,"physical_keycode":72), Object(InputEventJoypadButton,"button_index":5)]
+	"events": [Object(InputEventKey,"physical_keycode":72), Object(InputEventJoypadButton,"button_index":7)]
 }
 map={
 "deadzone": 0.2,
-"events": [Object(InputEventKey,"physical_keycode":77), Object(InputEventJoypadButton,"button_index":4)]
+"events": [Object(InputEventKey,"physical_keycode":77), Object(InputEventJoypadButton,"button_index":9)]
 }
 throttle_up={
 "deadzone": 0.2,
@@ -123,7 +132,11 @@ pause={
 }
 photo={
 "deadzone": 0.2,
-"events": [Object(InputEventKey,"physical_keycode":80), Object(InputEventJoypadButton,"button_index":8)]
+	"events": [Object(InputEventKey,"physical_keycode":80), Object(InputEventJoypadButton,"button_index":10)]
+}
+read_book={
+"deadzone": 0.2,
+	"events": [Object(InputEventKey,"physical_keycode":66), Object(InputEventJoypadButton,"button_index":14)]
 }
 chat={
 "deadzone": 0.2,
@@ -182,6 +195,15 @@ photo_zoom_out={
 "events": [Object(InputEventKey,"physical_keycode":90), Object(InputEventJoypadButton,"button_index":9)]
 }
 
+route_toggle={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":82), Object(InputEventJoypadButton,"button_index":13)]
+}
+dive={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":4194326), Object(InputEventJoypadButton,"button_index":1)]
+}
+
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/terrain_3d/plugin.cfg")
@@ -215,6 +237,10 @@ night={
 
 [autoload]
 
+GameUpdate="*res://update/updater.gd"
+
+ControllerUI="*res://ui/controller_ui.gd"
+
 PerfTelemetry="*res://debug/perf_telemetry.gd"
 Bench="*res://debug/bench.gd"
 Audio="*res://audio/audio.gd"
@@ -228,6 +254,7 @@ Net="*res://net/net.gd"
 
 buses/default_bus_layout="res://audio/default_bus_layout.tres"
 driver/mix_rate=48000
+driver/mix_rate.web=48000
 driver/output_latency=30
 driver/output_latency.mobile=50
 

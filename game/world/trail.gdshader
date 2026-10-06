@@ -13,6 +13,8 @@ render_mode cull_back;
 const int CELL_TRAIL_ASPHALT = 6;  // photo grain (surface_atlas.png; world-space tiling like road.gdshader)
 
 uniform int mode = 0;
+uniform vec2 falls_park_ring[128];
+uniform int falls_park_count = 0;
 uniform vec3 asphalt : source_color = vec3(0.3, 0.31, 0.325);
 uniform vec3 worn : source_color = vec3(0.39, 0.395, 0.4);
 uniform vec3 edge_dark : source_color = vec3(0.22, 0.225, 0.235);
@@ -90,7 +92,7 @@ void fragment() {
 		rough = mix(0.95, 0.4, wet);
 	} else {
 		// asphalt: darker toward the edges, lighter where wheels and feet wear the centre of each lane
-		float edge = smoothstep(hw - 0.05, hw - 0.7, ax);
+		float edge = 1.0 - smoothstep(hw - 0.7, hw - 0.05, ax);
 		c = mix(edge_dark, asphalt, edge);
 		c = mix(c, worn, 0.55 * (1.0 - smoothstep(0.15, hw * 0.7, abs(ax - hw * 0.45))) * edge);
 		c *= 0.95 + 0.1 * patches;  // broad soft resurfacing patches, no grain
@@ -104,6 +106,24 @@ void fragment() {
 		c = mix(c, c * 0.62, wet);
 		c = mix(c, vec3(0.88, 0.9, 0.94), snow * 0.8 * (1.0 - edge * 0.35));
 		rough = mix(0.9, 0.18, wet);
+	}
+	bool in_park = false;
+	for (int i=0,j=falls_park_count-1;i<falls_park_count;j=i,i++) {
+		vec2 a=falls_park_ring[i], b=falls_park_ring[j];
+		if ((a.y>world.z)!=(b.y>world.z) && world.x<(b.x-a.x)*(world.z-a.y)/(b.y-a.y)+a.x) in_park=!in_park;
+	}
+	// b37 (Bennett: "the trail under the Main St bridge must be concrete, not asphalt"): the SRT and the Falls Park Trail pass
+	// under S Main St's arch (terrain.gd S_MAIN_SOUTH / NORTH, S_MAIN_ARCH 50..140 m, deck half width 22 m, abutments 6 m):
+	// the paving is concrete from abutment to abutment and across the deck, like the rest of Falls Park.
+	vec2 sm_rel = world.xz - vec2(34.0, -125.0);
+	vec2 sm_dir = normalize(vec2(-113.0, 152.0));
+	float sm_along = dot(sm_rel, sm_dir);
+	float sm_across = abs(sm_rel.x * sm_dir.y - sm_rel.y * sm_dir.x);
+	bool under_arch = sm_along > 44.0 && sm_along < 146.0 && sm_across < 26.0;
+	if (mode==0 && (in_park || under_arch)) {
+		float joint=1.0-smoothstep(0.012,0.045,min(mod(UV.x,4.0),4.0-mod(UV.x,4.0)));
+		c=mix(vec3(0.66,0.68,0.67)*(0.97+0.06*patches),vec3(0.43),joint*.3);
+		c=mix(c,c*.72,wet); rough=mix(.96,.55,wet);
 	}
 	ALBEDO = c;
 	ROUGHNESS = rough;

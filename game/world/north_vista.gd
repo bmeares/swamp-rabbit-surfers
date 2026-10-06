@@ -33,7 +33,12 @@ func _ready():
 		_load_ring()
 	_load_road_fades()
 
-func _load_ring():
+var _ring_decode_task := -1
+var _ring_decode_out := []
+
+static func _decode_ring(out: Array):
+	var points := {}
+	var near := {}
 	var packed := FileAccess.get_file_as_bytes(RING_DATA)
 	var raw := packed.decompress_dynamic(8000000, FileAccess.COMPRESSION_DEFLATE)
 	if raw.size() < 8 or raw.slice(0, 4).get_string_from_ascii() != "VRG1":
@@ -53,11 +58,16 @@ func _load_ring():
 			push_error("Vista ring record kind invalid")
 			return
 		var key := Vector2i(floori(x / RING_CELL), floori(z / RING_CELL))
-		if not _ring_points.has(key):
-			_ring_points[key] = [[], [], []]
-		_ring_points[key][kind - 3 if kind >= 3 else kind].append(Vector3(x, scale, z))
+		if not points.has(key):
+			points[key] = [[], [], []]
+		points[key][kind - 3 if kind >= 3 else kind].append(Vector3(x, scale, z))
 		if kind >= 3:
-			_ring_near.get_or_add(key, []).append(Vector2(x, z))
+			near.get_or_add(key, []).append(Vector2(x, z))
+	out.append([points,near,count])
+
+func _load_ring():
+	# Decode 462k countryside records away from the UI/gameplay thread.
+	_ring_decode_task = WorkerThreadPool.add_task(_decode_ring.bind(_ring_decode_out),false,"vista decode")
 	var quad := QuadMesh.new()
 	quad.custom_aabb = AABB(Vector3(-20, 0, -20), Vector3(40, 40, 40))
 	_ring_mesh = quad
@@ -77,7 +87,7 @@ func _load_ring():
 	_ring_capsule = CapsuleShape3D.new()
 	_ring_capsule.radius = 0.5
 	_ring_capsule.height = 8.0
-	print("VISTA_RING records=%d near_colliders=%d sectors=%d" % [count, _ring_near.values().reduce(func(total, pts): return total + pts.size(), 0), _ring_points.size()])
+
 
 func _load_road_fades():
 	var packed := FileAccess.get_file_as_bytes(ROAD_FADE_DATA)
@@ -107,6 +117,16 @@ func _process(_delta: float):
 	PerfTelemetry.add(&"north_vista", Time.get_ticks_usec() - _pt)
 
 func _process_body(_delta: float):
+	if _ring_decode_task >= 0 and WorkerThreadPool.is_task_completed(_ring_decode_task):
+		WorkerThreadPool.wait_for_task_completion(_ring_decode_task)
+		_ring_decode_task = -1
+		if not _ring_decode_out.is_empty():
+			var data: Array = _ring_decode_out[0]
+			for key in data[0]: _ring_points[key] = data[0][key]
+			_ring_near = data[1]
+			_ring_at = Vector2.INF
+			print("VISTA_RING worker_records=",data[2]," sectors=",_ring_points.size())
+		_ring_decode_out.clear()
 	if _ring_points.is_empty():
 		return
 	var cam := get_viewport().get_camera_3d()

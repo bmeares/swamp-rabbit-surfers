@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "name": "McHan Street Community Garden",
+  "source": "Garden placed between address anchors 5 McHan Street (-324,893) and 9 McHan Street (-299,889). Fictional activity.",
+  "center": [
+    -311,
+    888
+  ],
+  "grow_seconds": 45,
+  "harvest_bucks": 35,
+  "litter_bucks": 10,
+  "cleanup_bonus": 50,
+  "radius": 2.4,
+  "plots": [
+    {
+      "id": "plot_1",
+      "xz": [
+        -315,
+        886
+      ],
+      "crop": "Tomatoes"
+    },
+    {
+      "id": "plot_2",
+      "xz": [
+        -311,
+        886
+      ],
+      "crop": "Carrots"
+    },
+    {
+      "id": "plot_3",
+      "xz": [
+        -315,
+        890
+      ],
+      "crop": "Beans"
+    },
+    {
+      "id": "plot_4",
+      "xz": [
+        -311,
+        890
+      ],
+      "crop": "Sunflowers"
+    },
+    {
+      "id": "plot_5",
+      "xz": [
+        -307,
+        886
+      ],
+      "crop": "Tomatoes"
+    },
+    {
+      "id": "plot_6",
+      "xz": [
+        -307,
+        890
+      ],
+      "crop": "Sunflowers"
+    }
+  ],
+  "litter": [
+    {
+      "id": "litter_1",
+      "xz": [
+        -319,
+        905
+      ]
+    },
+    {
+      "id": "litter_2",
+      "xz": [
+        -307,
+        895
+      ]
+    },
+    {
+      "id": "litter_3",
+      "xz": [
+        -299,
+        900
+      ]
+    },
+    {
+      "id": "litter_4",
+      "xz": [
+        -325,
+        903
+      ]
+    },
+    {
+      "id": "litter_5",
+      "xz": [
+        -312,
+        878
+      ]
+    },
+    {
+      "id": "litter_6",
+      "xz": [
+        -321,
+        881
+      ]
+    },
+    {
+      "id": "litter_7",
+      "xz": [
+        -302,
+        881
+      ]
+    },
+    {
+      "id": "litter_8",
+      "xz": [
+        -291,
+        910
+      ]
+    },
+    {
+      "id": "litter_9",
+      "xz": [
+        -328,
+        911
+      ]
+    },
+    {
+      "id": "litter_10",
+      "xz": [
+        -306,
+        917
+      ]
+    }
+  ]
+}

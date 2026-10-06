@@ -104,6 +104,10 @@ func _initialize():
 	for i in 3: await physics_frame
 	main.fast_travel.rpc_id(1, 1)
 	for i in 3: await physics_frame
+	for i in 900:  # b36: teleport() is async (travel cover fade + landing-area stream); the server skips the rider meanwhile
+		if not main.travel_pending: break
+		await process_frame
+	for i in 3: await physics_frame
 	var hub: Vector3 = main.hubs()[1][1]
 	var travel_ok: bool = main._flat(p.global_position, hub) < 2.0
 	log.append("fast travel sign->Unity Park -> at %s (%.1f m from hub) msg=%s" % [p.global_position.snappedf(0.1), main._flat(p.global_position, hub), main.msg])

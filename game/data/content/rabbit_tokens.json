@@ -1,0 +1,16 @@
+{
+  "tokens": [
+    {"id":"unity_upstream","place":"world_unity_upstream","name":"Upstream glimmer"},
+    {"id":"unity_playground","place":"world_unity_play_edge","name":"Playground pocket"},
+    {"id":"unity_splash","place":"world_unity_splash_edge","name":"Dry-side sparkle"},
+    {"id":"unity_tower","place":"world_unity_tower_view","name":"Tower-side treasure"},
+    {"id":"cleveland_meadow","place":"world_cleveland_meadow","name":"Meadow gold"},
+    {"id":"cleveland_shade","place":"world_cleveland_shade","name":"Shady bend"},
+    {"id":"quarry_garden","place":"world_quarry_view","name":"Garden glint"},
+    {"id":"furman_listen","place":"world_furman_listen","name":"Lakeside secret"},
+    {"id":"furman_north","place":"world_furman_path_north","name":"North-path nugget"},
+    {"id":"hampton_trail","place":"world_hampton_trail","name":"Station trail stash"},
+    {"id":"west_end_brick","place":"world_west_end_brick","name":"Pavilion pocket"},
+    {"id":"west_end_windows","place":"world_west_end_windows","name":"West End wink"}
+  ]
+}

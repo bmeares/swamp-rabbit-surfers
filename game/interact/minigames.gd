@@ -95,6 +95,8 @@ func note(kind: String, key: String) -> bool:
 	else:
 		ex.show_toast(a.name, "%d / %d" % [found.size(), a.targets.size()], a.hint)
 	ex.commit()
+	if g.completed.has(id):
+		get_tree().call_group("secrets", "activity_complete", id)  # b35: the Mice on Main prize (explore/secrets.gd)
 	return true
 
 func notify_animal(species_id: String):
@@ -272,3 +274,12 @@ func _trolley_tick(dt: float):
 	_trolley_last = t.s
 	if delta < 30.0: _trolley_distance += delta
 	if _trolley_distance >= length * 0.5: note("trolley", "end_to_end")
+
+func cancel():
+	state().selected = ""
+	_trolley_aboard = false
+	_trolley_distance = 0.0
+	_festival_time = 0.0
+	_dwell.clear()
+	_zoo_dwell.clear()
+	ex.commit()

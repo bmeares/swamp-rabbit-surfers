@@ -257,5 +257,6 @@ def main(path, cw=None, inventory=False):
 
 
 if __name__ == "__main__":
+    import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), "..")); import srs_write_gate; srs_write_gate.require("game/world code patch")  # b36: real data build only with --write (docs/TESTING.md)
     a = [x for x in sys.argv[1:] if not x.startswith("--")]
     main(a[0], a[1] if len(a) > 1 else None, "--inventory" in sys.argv)

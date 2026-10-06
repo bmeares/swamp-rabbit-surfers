@@ -33,7 +33,10 @@
   "playground_kids_distant": -34,
   "market_crowd_distant": -34,
   "tire_grass": -25,
-  "tire_gravel": -25
+  "tire_gravel": -25,
+  "demo_bulldozer_loop": -32,
+  "demo_dump_truck_loop": -33,
+  "parade_crowd_cheer": -31
  },
  "events": {
   "ui_click": -20,
@@ -54,7 +57,11 @@
   "bus_door": -24,
   "freehub_click": -26,
   "step_": -24,
-  "bird_": -24
+  "bird_": -24,
+  "demo_wrecking_ball_": -10,
+  "demo_debris_crash_": -10,
+  "demo_bulldozer_push_": -14,
+  "demo_dump_truck_dump": -12
  },
  "people": {
   "people_murmur": -32,

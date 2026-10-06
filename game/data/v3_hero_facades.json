@@ -3,6 +3,50 @@
   "source": "authored geometry over City downtown massing",
   "entries": [
     {
+      "id": "chamber_commerce",
+      "massing_slug": "dt_p0053_m0368",
+      "model": "res://assets/v3/heroes/chamber_commerce.glb",
+      "style": "brown_brick",
+      "reference": "https://npgallery.nps.gov/GetAsset/0c3c9f56-4371-40b5-b0e0-3008382b78c6/",
+      "anchor_xz": [
+        53.333,
+        -368.193
+      ],
+      "position": [
+        53.333,
+        15.486,
+        -368.193
+      ],
+      "height_m": 33.02,
+      "area_m2": 275.2,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 0.0,
+      "triangles": 416,
+      "bytes": 53080
+    },
+    {
+      "id": "m_judson",
+      "massing_slug": "dt_p0072_m0361",
+      "model": "res://assets/v3/heroes/m_judson.glb",
+      "style": "neoclassical",
+      "reference": "https://mjudsonbooks.com/about-us/",
+      "anchor_xz": [
+        72.385,
+        -361.156
+      ],
+      "position": [
+        72.385,
+        16.256,
+        -361.156
+      ],
+      "height_m": 17.94,
+      "area_m2": 476.0,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 0.0,
+      "triangles": 536,
+      "bytes": 67952
+    },
+    {
       "id": "falls_tower",
       "massing_slug": "dt_p0051_m0087",
       "model": "res://assets/v3/heroes/falls_tower.glb",
@@ -162,6 +206,32 @@
       "anchor_to_centroid_m": 4.89,
       "triangles": 3996,
       "bytes": 496996
+    },
+    {
+      "id": "perry_ave_14",
+      "massing_slug": "dt_m1033_p0215",
+      "model": "res://assets/v3/heroes/perry_ave_14.glb",
+      "style": "farmhouse",
+      "reference": "Bennett's listing screenshots ~/Downloads/14-perry-ave (reference only)",
+      "anchor_xz": [
+        -1031.8,
+        215.8
+      ],
+      "position": [
+        -1033.313,
+        33.541,
+        215.267
+      ],
+      "height_m": 12.0,
+      "area_m2": 121.8,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 1.6,
+      "triangles": 3883,
+      "bytes": 285652,
+      "lod1": "res://assets/v3/heroes/perry_ave_14_lod1.glb",
+      "builder": "assets-src/build_perry_ave_14.py",
+      "address": "14 Perry Avenue",
+      "note": "front gable bay and porch stand in front of the City footprint with their own -convcolonly boxes"
     }
   ]
 }

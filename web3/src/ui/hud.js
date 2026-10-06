@@ -90,7 +90,7 @@ export class Hud {
   // The edge of the web map (Godot main.gd _keep_in_focus): a notice while the rider is outside or about to leave, and a soft return to the map edge.
   boundary(dt) {
     const p = this.ctx.player, bb = this.ctx.meta.bbox, B = this.bnd, plane = p.mode === 'plane';
-    if (this.ui.state !== 'play' || this.ui.paused) { if (B.a > 0) { B.a = 0; this.e.bnd.style.opacity = 0; } return; }
+    if (this.ui.state !== 'play' || this.ui.paused || window.__srs?.story?.lifestyle?.inside) { if (B.a > 0) { B.a = 0; this.e.bnd.style.opacity = 0; } return; }
     B.hold = Math.max(0, B.hold - dt);
     const x = p.pos.x, z = p.pos.z, M = 3;
     const inside = x > bb[0] + M && x < bb[2] - M && z > bb[1] + M && z < bb[3] - M;

@@ -52,7 +52,7 @@
   },
   "shared_faces": 759
  },
- "bytes": 5050376,
+ "bytes": 5157924,
  "components": {
   "body": 1294,
   "face_beard": 2554,
@@ -69,6 +69,9 @@
   "hair_long": 1200,
   "hair_ponytail": 1004,
   "hair_tucked": 864,
+  "hair_under_bob": 368,
+  "hair_under_long": 704,
+  "hair_under_ponytail": 508,
   "outfit_business": 8986,
   "outfit_casual": 6970,
   "outfit_cycling": 8284,
@@ -397,6 +400,9 @@
    "cloth"
   ]
  ],
- "sha256": "96fa259108db0418fa2556488a95bae6810220fad6135bdf32d0b14a97c1450f",
+ "sha256": "e64ff5ad268f9fb2fb33001484716c1252ef56a0640f3e8015aaad76fbe54bf4",
+ "skirt_slim": {
+  "outfit_sundress": 706
+ },
  "target": "rider_wardrobe_male"
 }

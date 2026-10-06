@@ -6,7 +6,9 @@ extends CharacterBody3D
 # anims [walk|pedal (throttle held), run|coast, idle]
 # trishaw accel 1.8: release braking is 2x accel = 3.6 m/s^2, under the ride's 4 m/s^2 "hard event" line
 const MODES = {
-	"walk":    {"speed": 8.0,  "accel": 20.0, "turn": 200.0, "offset": Vector3.ZERO,             "anims": ["walk", "run", "idle"]},
+	"cargo_bike": {"speed": 12.0, "accel": 18.0, "turn": 95.0, "offset": Vector3.ZERO, "anims": ["pedal", "coast", "idle"]},
+	"scooter": {"speed": 16.0, "accel": 20.0, "turn": 120.0, "offset": Vector3(0, .15, 0), "anims": ["idle", "idle", "idle"]},
+	"walk":    {"speed": 4.8,  "accel": 20.0, "turn": 200.0, "offset": Vector3.ZERO,             "anims": ["walk", "run", "idle"]},
 	"bike":    {"speed": 14.0, "accel": 22.0, "turn": 110.0, "offset": Vector3.ZERO,             "anims": ["pedal", "coast", "idle"]},
 	"ebike":   {"speed": 18.0, "accel": 24.0, "turn": 100.0, "offset": Vector3.ZERO,             "anims": ["pedal", "coast", "idle"]},
 	"skates":  {"speed": 7.0,  "accel": 5.0,  "turn": 150.0, "offset": Vector3(0, 0.08, 0),      "anims": ["skate", "skate", "idle"]},
@@ -16,21 +18,21 @@ const MODES = {
 }
 const SPRINT = 1.8          # x walk speed while stamina lasts
 const SPRINT_WHEELS = 1.35  # x the vehicle's speed (bike 9 -> 12 m/s) while stamina lasts
-const SPRINT_MODES = ["walk", "bike", "ebike", "skates", "trishaw"]
+const SPRINT_MODES = ["cargo_bike", "scooter", "walk", "bike", "ebike", "skates", "trishaw"]
 var free_play := false      # Settings > Free play (main.gd): every vehicle; sprint never tires
 func free_play_boost() -> bool:
 	return free_play
 const STAMINA_DRAIN = 1.0 / 6.0   # per s sprinting (6 s from full)
 const STAMINA_REGEN = 0.25
-const JUMP_H = 1.2          # m on foot; wheels get a bunny hop
-const HOP_H = 0.5           # world-content round: ollie / bunny hop clears a ~0.4 m sidewalk edge
+const JUMP_H = 1.9          # m on foot (b38: one hop clears a ~1.55 m car roof and lands on it); wheels get a bunny hop
+const HOP_H = 1.8           # b38: the ground bunny hop on every vehicle also clears a car roof (was 0.5, a sidewalk edge)
 const JET_ACCEL = 15.0      # m/s^2 up while thrusting (gravity 9.8), plus forward push
 const JET_FWD = 6.0
 const PILOT_SCALE = 0.8    # pilot fitted to the airplane cabin (see _build_plane)
 const JET_CLIMB = 4.5       # m/s max climb while Space (power) is held; releasing with no forward input = gravity
 const JET_DESCEND = 5.0     # m/s descent with jet_down
-const JET_HOVER_BURN = 0.04 # fuel per s while hovering
-const JET_BURN = 0.2        # fuel per s (5 s from full), refuel 0.5 / s on the ground
+const JET_HOVER_BURN = 0.032 # fuel per s while hovering
+const JET_BURN = 0.16       # fuel per s (6.25 s from full), refuel 0.5 / s on the ground
 const JET_REFUEL = 0.5
 # Arcade plane: throttle 0..1 -> airspeed up to MODES.plane.speed; lift proportional to speed reaches
 # gravity at LIFT_V (no stall: slow = sink, never spin). Touchdown faster than LAND_VY down = crash.
@@ -47,6 +49,36 @@ const YAW_RATE = 25.0
 const PLANE_MESH = "res://assets/v2/vehicles/airplane.glb"
 signal crashed  # plane touchdown too hard; main respawns at KGMU
 signal plane_requested  # main.gd owns the free-play clear-run spawn
+# b35 Swamp Rabbit ears (explore/rabbit_ears.gd sets air_hops_max = ears found, 0-14): on foot, Jump in the air is one
+# more hop per ear, each a little weaker (HOP_DECAY). A hop ADDS its height to the arc wherever it is pressed while
+# rising (energy-additive: mashing never wastes one); falling, it starts a fresh hop. Landing refreshes them all.
+const HOP_DECAY := 0.93
+signal air_hopped(index: int)   # 1 = the first midair hop
+signal hops_refreshed           # landed with hops spent
+var air_hops_max := 0
+var air_hops_used := 0
+# b37 vehicle contact (player/vehicle_contact.gd): standing on a roof, and the calm comic knock-down
+const CONTACT = preload("res://player/vehicle_contact.gd")
+signal knocked(side: float)
+var contact = CONTACT.new(self)
+var on_roof := false
+var knock_t := 0.0                # s of knock-down left (0 = up)
+const KNOCK_DUR := 1.9
+const KNOCK_DOWN := 0.35          # s to fall
+const KNOCK_RISE := 0.6           # s to get up
+var _knock_vel := Vector2.ZERO
+var _knock_side := 1.0
+var _hop_pulse := 0.0
+func grounded() -> bool:
+	return is_on_floor() or on_roof
+const WHEEL_HOP_H := 1.5   # b37 (1.0), b38 (1.5): the midair hop's base height on a bike / skates / scooter / trishaw (the ground bunny hop is HOP_H)
+const HOP_MODES := ["walk", "bike", "ebike", "cargo_bike", "scooter", "skates", "trishaw"]  # b37: ear hops work on every ground vehicle
+static func hop_height(index: int, jump_mult := 1.0, base := JUMP_H) -> float:  # m added by midair hop `index` (1-based)
+	return base * jump_mult * pow(HOP_DECAY, index)
+static func reach_height(hops: int, jump_mult := 1.0) -> float:  # apex over the take-off: the jump plus `hops` midair hops
+	var h := JUMP_H * jump_mult
+	for i in hops: h += hop_height(i + 1, jump_mult)
+	return h
 const RIDER = "res://assets/v2/rider/rider_%s.glb"      # Codex v2 outfits; v1 rider as fallback
 const RIDER_V1 = "res://assets/models/rider/rider.glb"
 const OUTFITS = ["casual", "cycling", "furman"]  # legacy fixed looks (crowd.gd riders, main.gd's Cafe buttons)
@@ -55,6 +87,7 @@ const OUTFITS = ["casual", "cycling", "furman"]  # legacy fixed looks (crowd.gd 
 # npc_tint.gdshader. Saved as save["appearance"], synced to co-op peers through Sync (".:appearance").
 const CATALOG = "res://assets/v2/rider/life_catalog.json"
 const TINT = preload("res://content/npc_tint.gdshader")
+const GEAR = preload("res://player/gear_visuals.gd")  # b32 wearable / ride-kit accessories
 const SETTINGS = "user://settings.json"   # a mirror of the last look (a New Game keeps it, like the outfit)
 static var _wardrobe := {}
 
@@ -81,7 +114,10 @@ static func normalize(a, legacy_outfit := "") -> Dictionary:
 	out.hair = src.get("hair", d.hair) if src.get("hair", "") in ids("hair") else d.hair
 	out.face = src.get("face", d.face) if src.get("face", "") in ids("faces", out.build) else d.face
 	out.skin_tone = clampi(int(src.get("skin_tone", d.skin_tone)), 0, maxi(0, w.get("skin_tones", []).size() - 1))
+	out.helmet_colour = clampi(int(src.get("helmet_colour", 1)), 0, HELMET_COLOURS.size() - 1)
 	out.hair_colour = clampi(int(src.get("hair_colour", d.hair_colour)), 0, maxi(0, w.get("hair_colours", []).size() - 1))
+	var gear := GEAR.clean(src.get("gear", {}))  # b32 accessories {slot: id}; absent when nothing is worn
+	if not gear.is_empty(): out.gear = gear
 	return out
 
 static func helmet(outfit_id: String) -> bool:
@@ -105,7 +141,8 @@ static func wardrobe_rider(a: Dictionary, lod1 := false, riding_helmet := false)
 # npc_tint material. Also used live by the Wardrobe preview (no reload unless the build changes).
 static func apply_look(r: Node3D, a: Dictionary, riding_helmet := false):
 	var w := wardrobe()
-	var hair_node: String = "hair_tucked" if helmet(a.outfit) or riding_helmet else "hair_" + a.hair
+	var hat: bool = GEAR.hat_on(a, riding_helmet, helmet(a.outfit))
+	var hair_node: String = "hair_tucked" if helmet(a.outfit) or riding_helmet or (hat and GEAR.tuck_hair(a)) else "hair_" + a.hair
 	var want := {"outfit_" + a.outfit: true, hair_node: true, "face_" + a.face: true, "body": true}
 	var skin := Color(w.skin_tones[a.skin_tone].srgb) if w.get("skin_tones", []).size() > a.skin_tone else Color.WHITE
 	var hair := Color(w.hair_colours[a.hair_colour].srgb) if w.get("hair_colours", []).size() > a.hair_colour else Color.WHITE
@@ -127,8 +164,13 @@ static func apply_look(r: Node3D, a: Dictionary, riding_helmet := false):
 	if mat:
 		mat.set_shader_parameter("skin_tint", skin)
 		mat.set_shader_parameter("hair_tint", hair)
+		mat.set_shader_parameter("outfit_tint", GEAR.jersey_tint(a))  # b32 kit dye (white = the outfit's own colours)
 	if riding_helmet and not helmet(a.outfit):
+		for old in r.find_children("RidingHelmet", "", true, false):  # a live re-apply replaces, never stacks, the helmet
+			old.get_parent().remove_child(old)
+			old.free()
 		_add_riding_helmet(r, a)
+	GEAR.rider(r, a, riding_helmet, helmet(a.outfit))
 
 # Riding helmet: the character agent's skinned helmet glb (mesh `helmet_riding`), tinted through the rider's own tint
 # material; the old sphere helmet below is the fallback when the asset is missing.
@@ -231,7 +273,7 @@ static func saved_look(save: Dictionary) -> Dictionary:
 const VEHICLE = "res://assets/v2/vehicles/%s.glb"
 const VEHICLE_V1 = "res://assets/models/vehicles/%s.glb"
 const CLIPS = ["idle", "walk", "run", "sprint", "jump", "pedal", "coast", "skate", "fly", "sit", "lie"]
-const JETPACK_ROOT = Vector3(0, 1.12, 0.20)  # Codex: jetpack root in rider rest space, behind the torso
+const JETPACK_ROOT = Vector3(0, 1.12, 0.26)  # Codex: jetpack root in rider rest space, behind the torso (b36: +6 cm back so the ponytail shows under the helmet)
 const WHEEL_R = {"wheel_front": 0.34, "wheel_rear": 0.34, "wheel_L": 0.30, "wheel_R": 0.30}  # radius m (Codex)
 const GRAVITY = 9.8
 const SEAT_HIP = 0.58       # rider sit clip: pelvis above the rider root (Codex, as the plane seat)
@@ -241,7 +283,7 @@ const SEAT_HIP = 0.58       # rider sit clip: pelvis above the rider root (Codex
 const TOUCH = preload("res://ui/touch_controls.gd")
 const CAM_HIP := 0.95
 const CAM_LIFT := 1.4
-const CAM_DIST := {"walk": 4.5, "jetpack": 4.5, "skates": 4.5, "bike": 6.0, "ebike": 6.0, "trishaw": 6.0, "plane": 9.0}
+const CAM_DIST := {"cargo_bike": 6.0, "scooter": 5.0,"walk": 4.5, "jetpack": 4.5, "skates": 4.5, "bike": 6.0, "ebike": 6.0, "trishaw": 6.0, "plane": 9.0}
 const CAM_PITCH_MIN := -25.0
 const CAM_PITCH_MAX := 55.0
 const CAM_PITCH0 := 12.0
@@ -282,7 +324,14 @@ var appearance := {}:  # the wardrobe look (normalize()); replicated ON_CHANGE, 
 				_build_visual()
 var hold_clip := ""          # activity pose (sit / lie) overriding locomotion; "" = none
 var speed_mult := 1.0        # restaurant speed buff
+var gear_regen := 1.0
+var gear_endurance := 1.0
+var gear_fuel := 1.0
 var regen_mult := 1.0        # restaurant stamina buff
+# b32 progression (content/progression.gd sets these every half second from perks, worn gear and snack buffs)
+var gear_speed := 1.0        # top speed multiplier
+var gear_jump := 1.0         # jump / hop height multiplier
+var gear_walk_endurance := 1.0  # on-foot sprint drain multiplier
 var speed := 0.0            # synced so remote riders animate
 var throttle := 0.0         # synced: pedal vs coast
 var allowed: Array = ["walk"]  # set by main from the save; debug builds may cycle everything
@@ -303,9 +352,12 @@ var _cam_arm := 4.5
 var _cam_fresh := true
 var _look_idle := 0.0
 var _mouse_look := Vector2.ZERO
+var _passive: Node            # b36 CAMERA: camera/passive_cam.gd, the orbit while parked (bus, seat, actions)
+var _cam_home := 0.0          # b36 CAMERA: s left to ease back behind the rider after a passive orbit
 var _terrain: Node
 var visual: Node3D
 var rider_anim: AnimationPlayer
+var rider_anim_lod1: AnimationPlayer
 var rider_skel: Skeleton3D
 var veh_skel: Skeleton3D
 var veh_skel1: Skeleton3D   # Codex vehicle LOD1 (beyond 40 m, remote riders): same bones, own indices (0114)
@@ -316,6 +368,7 @@ var wheel_angle := 0.0
 var stamina := 1.0
 var fuel := 1.0
 var sprinting := false
+var sprint_exhausted := false
 var thr := 0.0              # plane throttle 0..1
 var sink := 0.0             # plane: m/s down from missing lift
 var gear_down := true
@@ -367,20 +420,28 @@ func _ready():
 		cam.far = 3000
 		cam.fov = CAM_FOV
 		add_child(cam)
+		# Physics may be held until local terrain is ready: start the camera beside its rider.
+		cam.global_position = global_position + Vector3(0, 2.2, 8)
+		cam.look_at(global_position + Vector3.UP * 1.3)
 		# The cause of the "glued to the feet" view: world/terrain.gd adds a non-current proxy Camera3D (Terrain3D
 		# collision streaming) that sits AT the rider's feet, and it was the first camera in the tree. This camera
 		# was never made current, so once the title camera went away the viewport fell back to the proxy.
 		cam.make_current()
+		_passive = load("res://camera/passive_cam.gd").new()
+		add_child(_passive)
 	if is_multiplayer_authority() and DisplayServer.get_name() != "headless":
 		selector = load("res://ui/vehicle_selector.gd").new(self)
 		add_child(selector)
 
 func _build_visual():
+	stop_trick()
 	if visual:
 		visual.free()
 	visual = Node3D.new()
+	_gear_lamps = []
 	add_child(visual)
 	rider_anim = null
+	rider_anim_lod1 = null
 	rider_skel = null
 	veh_skel = null
 	veh_skel1 = null
@@ -389,7 +450,7 @@ func _build_visual():
 		_build_plane()
 		return
 	var rpath: String = RIDER % outfit if ResourceLoader.exists(RIDER % outfit) else RIDER_V1
-	var riding_helmet: bool = mode in ["bike", "ebike", "trishaw", "skates", "jetpack"]
+	var riding_helmet: bool = mode in ["cargo_bike", "scooter", "bike", "ebike", "trishaw", "skates", "jetpack"]
 	var look: Node3D = wardrobe_rider(appearance, false, riding_helmet) if not appearance.is_empty() else null
 	if look:
 		rpath = "res://assets/v2/rider/wardrobe"  # v2: the LOD1 below comes from the same contract
@@ -419,7 +480,17 @@ func _build_visual():
 		for m: MeshInstance3D in rider_lod1.find_children("*", "MeshInstance3D", true, false):
 			m.visibility_range_begin = 40.0
 			m.visibility_range_end = 400.0
-	var vpath: String = VEHICLE % mode if ResourceLoader.exists(VEHICLE % mode) else VEHICLE_V1 % mode
+	preload("res://player/locomotion.gd").install(rider_anim, rider_skel)
+	preload("res://player/water_motion.gd").install(rider_anim, rider_skel)
+	if rider_lod1:
+		var animations := rider_lod1.find_children("*", "AnimationPlayer", true, false)
+		var skeletons := rider_lod1.find_children("*", "Skeleton3D", true, false)
+		if not animations.is_empty() and not skeletons.is_empty():
+			rider_anim_lod1 = animations[0]
+			preload("res://player/locomotion.gd").install(rider_anim_lod1, skeletons[0])
+			preload("res://player/water_motion.gd").install(rider_anim_lod1, skeletons[0])
+	var vehicle_id: String = "bike" if mode == "cargo_bike" else mode
+	var vpath: String = VEHICLE % vehicle_id if ResourceLoader.exists(VEHICLE % vehicle_id) else VEHICLE_V1 % vehicle_id
 	if mode == "jetpack" and ResourceLoader.exists(vpath) and rider_skel:
 		# worn on the back: BoneAttachment3D on `spine`, offset = spine rest^-1 * Codex's rest-space root
 		var ba := BoneAttachment3D.new()
@@ -435,7 +506,7 @@ func _build_visual():
 		var sk := veh.find_children("*", "Skeleton3D", true, false)
 		veh_skel = sk.front() if sk else null
 		visual.add_child(veh)
-		var v1: String = VEHICLE % (mode + "_lod1")
+		var v1: String = VEHICLE % (vehicle_id + "_lod1")
 		if vpath.contains("/v2/") and ResourceLoader.exists(v1):  # Codex ~6k-tri bike / ebike beyond 40 m, like the rider
 			var veh1: Node3D = load(v1).instantiate()
 			visual.add_child(veh1)
@@ -446,8 +517,45 @@ func _build_visual():
 			for m: MeshInstance3D in veh1.find_children("*", "MeshInstance3D", true, false):
 				m.visibility_range_begin = 40.0
 				m.visibility_range_end = 400.0
-	if mode in ["bike", "ebike"]:
+	_new_vehicle_detail()
+	if mode in ["bike", "ebike", "cargo_bike"]:
 		_build_cycle_lights()
+	GEAR.vehicle(self)
+	_gear_lamps = visual.find_children("HelmetLamp", "SpotLight3D", true, false)
+	if not _gear_lamps.is_empty(): _update_cycle_lights()
+
+func _vehicle_box(size: Vector3, at: Vector3, color: Color):
+	var m := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = size
+	m.mesh = b
+	m.position = at
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	m.material_override = mat
+	visual.add_child(m)
+
+func _new_vehicle_detail():
+	if mode == "cargo_bike":
+		_vehicle_box(Vector3(.65, .08, .55), Vector3(0, .9, -.75), Color("9b7551"))
+		for x in [-.32, .32]: _vehicle_box(Vector3(.035, .3, .55), Vector3(x, 1.05, -.75), Color("9b7551"))
+		for z in [-1.02, -.48]: _vehicle_box(Vector3(.65, .3, .035), Vector3(0, 1.05, z), Color("9b7551"))
+	elif mode == "scooter":
+		var deck: String = GEAR.equipped(appearance, "deck")
+		_vehicle_box(Vector3(.3, .12, 1.25), Vector3(0, .15, 0), Color(str(GEAR.item(deck).color)) if deck != "" else Color("47947c"))
+		_vehicle_box(Vector3(.05, 1.15, .05), Vector3(0, .75, -.53), Color("50585d"))
+		_vehicle_box(Vector3(.65, .05, .05), Vector3(0, 1.3, -.53), Color("292f34"))
+		for z in [-.53, .53]:
+			var m := MeshInstance3D.new()
+			var wheel := CylinderMesh.new()
+			wheel.top_radius = .14
+			wheel.bottom_radius = .14
+			wheel.height = .06
+			wheel.radial_segments = 12
+			m.mesh = wheel
+			m.rotation.z = PI / 2
+			m.position = Vector3(0, .14, z)
+			visual.add_child(m)
 
 func _build_cycle_lights():
 	var head := SpotLight3D.new()
@@ -469,6 +577,7 @@ func _build_cycle_lights():
 	tail.shadow_enabled = false
 	visual.add_child(tail)
 	for light in [head, tail]:
+		light.add_to_group("srs_rider_lamp")  # b34: world_builder counts them against the Mobile per-mesh light budget
 		var lens := MeshInstance3D.new()
 		lens.name = "LampLens"
 		var shape := SphereMesh.new()
@@ -484,10 +593,11 @@ func _build_cycle_lights():
 		light.add_child(lens)
 	_update_cycle_lights()
 
+var _gear_lamps: Array = []
 func _update_cycle_lights():
-	if visual == null or mode not in ["bike", "ebike"]:
+	if visual == null or (mode not in ["bike", "ebike"] and _gear_lamps.is_empty()):
 		return
-	var m := get_node_or_null("/root/Main")
+	var m := get_node_or_null("/root/Main") if is_inside_tree() else null  # store / collection mannequins are off-tree
 	var env = m.get("env") if m else null
 	set_cycle_lights(env.sun_elevation() if env != null and env.has_method("sun_elevation") else 90.0)
 
@@ -499,6 +609,8 @@ func set_cycle_lights(sun_degrees: float):
 		var lamp := visual.get_node_or_null(n)
 		if lamp:
 			lamp.visible = on
+	for lamp in _gear_lamps:  # b32 helmet lamp: lit after sunset
+		if is_instance_valid(lamp): lamp.visible = on
 
 func _build_plane():
 	var pl := plane_visual()
@@ -579,9 +691,69 @@ func _physics_process_body(dt):
 		if parked:
 			_blocked_move_s = 0.0
 			_mode_input(dt)  # closes a held picker when a seat, bus or glide takes control
+			if on_roof:
+				contact._leave()
 		else:
 			_drive(dt)
 	_animate(dt)
+	_post_visual(dt)
+
+# --- b37 knock-down: walking / riding into the front of a moving vehicle sits the rider down for ~2 s (no damage) -------
+func knock(push: Vector2, side := 1.0):
+	if knock_t > 0.0 or mode == "plane" or parked:
+		return
+	stop_trick()
+	knock_t = KNOCK_DUR
+	_knock_vel = push
+	_knock_side = side
+	speed = 0.0
+	sprinting = false
+	knocked.emit(side)
+	var au := get_node_or_null("/root/Audio")
+	if au and au.has_method("play_event"):
+		au.play_event("park_discovered", null, -12.0, 0.7)  # a soft low "oof" chime
+
+func _knocked_drive(dt: float):
+	knock_t = maxf(0.0, knock_t - dt)
+	speed = 0.0
+	throttle = 0.0
+	_knock_vel = _knock_vel.lerp(Vector2.ZERO, 1.0 - exp(-3.5 * dt))
+	var fl := grounded()
+	var vy: float = 0.0 if fl else velocity.y - GRAVITY * dt
+	velocity = Vector3(_knock_vel.x, vy, _knock_vel.y)
+	contact.carry(dt)
+	_move_with_curb_step(dt, fl)
+	if is_on_floor() and velocity.y < 0:
+		velocity.y = 0
+	contact.after_move(dt)
+	if not contact.over_top:
+		_push_out()
+		_bus_push()
+	_ride_height(dt)
+	_follow_cam(dt)
+
+# 0 = standing, 1 = lying: fall, stay down, get up
+func knock_lie() -> float:
+	if knock_t <= 0.0:
+		return 0.0
+	var t := KNOCK_DUR - knock_t
+	return smoothstep(0.0, KNOCK_DOWN, t) * (1.0 - smoothstep(KNOCK_DUR - KNOCK_RISE, KNOCK_DUR, t))
+
+func _post_visual(dt: float):
+	if visual == null or mode == "plane":
+		return
+	if knock_t > 0.0 or _hop_pulse > 0.0:
+		var k := knock_lie()
+		if mode == "walk" or mode == "scooter" or mode == "skates":
+			visual.rotation.x = deg_to_rad(82.0) * k
+		else:
+			visual.rotation.z = deg_to_rad(78.0) * k * _knock_side  # the bike goes over with the rider
+			visual.rotation.x = deg_to_rad(10.0) * k
+		if _hop_pulse > 0.0:
+			_hop_pulse = maxf(0.0, _hop_pulse - dt)
+			visual.rotation.x += -sin(PI * (1.0 - _hop_pulse / 0.35)) * 0.22
+		if knock_t > 0.0:
+			visual.position.y += 0.1 * k
 
 func can_select_vehicle() -> bool:
 	if parked or mode == "plane":
@@ -604,7 +776,7 @@ func can_select_vehicle() -> bool:
 
 func vehicle_choices() -> Array:
 	var result := []
-	for id in ["walk", "bike", "ebike", "skates", "trishaw", "jetpack", "plane"]:
+	for id in ["walk", "bike", "ebike", "cargo_bike", "scooter", "skates", "trishaw", "jetpack", "plane"]:
 		result.append({"id": id, "available": id in allowed or (id == "plane" and free_play), "current": id == mode})
 	return result
 
@@ -650,10 +822,21 @@ func _mode_input(dt: float):
 		_mode_hold = 0.0
 
 func _drive(dt):
+	if ControllerUI.blocks_gameplay():
+		velocity = Vector3.ZERO
+		speed = 0.0
+		return
 	_mode_input(dt)
+	if selector and selector.is_open:
+		velocity = Vector3.ZERO
+		speed = 0.0
+		return
 	var m: Dictionary = MODES[mode]
 	if mode == "plane":
 		_fly(dt)
+		return
+	if knock_t > 0.0:
+		_knocked_drive(dt)
 		return
 	if Input.is_action_just_pressed("bell") and mode in ["bike", "ebike", "trishaw", "skates"]:  # Audio.ring_bell: 0.4 s cooldown, NPCs make way
 		var au := get_node_or_null("/root/Audio")
@@ -663,17 +846,35 @@ func _drive(dt):
 	var steer := Input.get_axis("move_right", "move_left")
 	# world-content round (Bennett: "Shift = sprint on the bike too"): on foot and on wheels (bike, ebike, skates,
 	# trishaw) Shift / L3 gives extra speed while stamina lasts; wheels drain it a little slower
-	sprinting = mode in SPRINT_MODES and Input.is_action_pressed("sprint") and throttle > 0.1 and (stamina > 0.0 or free_play_boost())
-	var drain: float = STAMINA_DRAIN * (1.0 if mode == "walk" else 0.75) * (0.0 if free_play_boost() else 1.0)
-	stamina = clampf(stamina + (-drain if sprinting else STAMINA_REGEN * regen_mult) * dt, 0.0, 1.0)
-	var top: float = m.speed * ((SPRINT if mode == "walk" else SPRINT_WHEELS) if sprinting else 1.0) * speed_mult
+	sprinting = sprint_ready() and mode in SPRINT_MODES and Input.is_action_pressed("sprint") and throttle > 0.1 and (stamina > 0.0 or free_play_boost())
+	var drain: float = STAMINA_DRAIN * (gear_walk_endurance if mode == "walk" else 0.75 * gear_endurance) * (0.0 if free_play_boost() else 1.0)
+	stamina = clampf(stamina + (-drain if sprinting else STAMINA_REGEN * regen_mult * gear_regen) * dt, 0.0, 1.0)
+	var top: float = m.speed * ((SPRINT if mode == "walk" else SPRINT_WHEELS) if sprinting else 1.0) * speed_mult * gear_speed
 	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3)
 	speed = move_toward(speed, target, m.accel * dt * (2.0 if absf(target) < absf(speed) else 1.0))
-	rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.7 if mode == "jetpack" else clampf(absf(speed) / 2.0, 0.0, 1.0)))
+	var floor := grounded()
+	if air_tricks and not floor:  # trick park (content/mission_arena.gd): steering in the air spins the rider, not the line
+		air_spin += deg_to_rad(AIR_SPIN_RATE) * steer * dt
+	else:
+		rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.7 if mode == "jetpack" else clampf(absf(speed) / 2.0, 0.0, 1.0)))
 	var vy: float = velocity.y - GRAVITY * dt
-	var floor := is_on_floor()
 	if floor and Input.is_action_just_pressed("jump"):
-		vy = sqrt(2.0 * GRAVITY * (JUMP_H if mode in ["walk", "jetpack"] else HOP_H))
+		vy = sqrt(2.0 * GRAVITY * (JUMP_H if mode in ["walk", "jetpack"] else HOP_H) * gear_jump)
+	if floor:
+		if air_hops_used > 0:
+			air_hops_used = 0
+			hops_refreshed.emit()
+	elif mode in HOP_MODES and air_hops_used < air_hops_max and Input.is_action_just_pressed("jump"):
+		air_hops_used += 1
+		var v_hop := sqrt(2.0 * GRAVITY * hop_height(air_hops_used, gear_jump, JUMP_H if mode == "walk" else WHEEL_HOP_H))
+		vy = sqrt(vy * vy + v_hop * v_hop) if vy > 0.0 else v_hop
+		if mode == "walk":
+			if rider_anim and rider_anim.has_animation("jump"):  # every hop kicks off again
+				rider_anim.stop()
+				rider_anim.play("jump", 0.05)
+		else:
+			_hop_pulse = 0.35  # a little nose-up pop on the wheels (_post_visual)
+		air_hopped.emit(air_hops_used)
 	var push := Vector3.ZERO
 	if mode == "jetpack":
 		jet_strafe = lerpf(jet_strafe, -steer * m.speed, 1.0 - exp(-5.0 * dt))
@@ -689,7 +890,7 @@ func _drive(dt):
 		if thrusting:
 			vy = move_toward(velocity.y, JET_CLIMB, JET_ACCEL * dt)
 			if not free_play:
-				fuel = maxf(0.0, fuel - JET_BURN * dt)
+				fuel = maxf(0.0, fuel - JET_BURN * gear_fuel * dt)
 		elif floor:
 			fuel = minf(1.0, fuel + JET_REFUEL * dt)
 		elif descend and can_fly:
@@ -697,7 +898,7 @@ func _drive(dt):
 		elif forward_input:
 			vy = move_toward(velocity.y, 0.0, JET_ACCEL * dt)  # level flight while moving forward
 			if not free_play:
-				fuel = maxf(0.0, fuel - JET_HOVER_BURN * dt)
+				fuel = maxf(0.0, fuel - JET_HOVER_BURN * gear_fuel * dt)
 		push = transform.basis.x * jet_strafe - transform.basis.z * _jet_push
 	else:
 		jet_strafe = 0.0
@@ -705,15 +906,22 @@ func _drive(dt):
 	var move_from: Vector3 = global_position
 	velocity = -transform.basis.z * speed + push + Vector3.UP * vy
 	_falls_hole_collision_exception()
+	contact.carry(dt)
 	_move_with_curb_step(dt, floor)
 	if is_on_floor() and velocity.y < 0:
 		velocity.y = 0
-	_push_out()
-	_bus_push()
+	contact.after_move(dt)
+	if not contact.over_top:
+		_push_out()
+		_bus_push()
+	if knock_t > 0.0:
+		_ride_height(dt)
+		_follow_cam(dt)
+		return
 	# Recover only a rider who keeps asking to move but makes almost no ground
 	# progress. Standing still, waiting at a stop, or pausing never arms it.
 	var moved_mps: float = Vector2(global_position.x - move_from.x, global_position.z - move_from.z).length() / maxf(dt, 0.001)
-	if mode != "jetpack" and absf(throttle) > 0.35 and absf(speed) > 0.5 and is_on_floor() and moved_mps < maxf(0.15, absf(speed) * 0.08):
+	if mode != "jetpack" and absf(throttle) > 0.35 and absf(speed) > 0.5 and grounded() and moved_mps < maxf(0.15, absf(speed) * 0.08):
 		_blocked_move_s += dt
 	else:
 		_blocked_move_s = 0.0
@@ -867,19 +1075,50 @@ func _unhandled_input(e: InputEvent):
 		_mouse_look += e.relative
 
 # `off` (legacy callers: glide, swim) only sets the orbit distance; the rig is the same everywhere.
+# b38: tree crowns have no colliders, so the spring arm cannot see them: walk the arm in (down to CANOPY_MIN_ARM) until the
+# lens is outside every crown and no crown sits between lens and rider. Eased: in at 7 m/s, back out at 3 m/s; in the open the cap
+# is the plain arm and nothing changes.
+const CANOPY_CAM = preload("res://camera/canopy.gd")
+const CANOPY_MIN_ARM := 1.8
+var _canopy_cap := -1.0
+func _canopy_arm(pivot: Vector3, dir: Vector3, arm: float, dt: float) -> float:
+	var wn = CANOPY_CAM.world()
+	if wn == null or not wn.has_method("trees_near") or wn.tree_spots.is_empty() or mode == "plane" or arm <= CANOPY_MIN_ARM:
+		_canopy_cap = -1.0
+		return arm
+	var a := arm
+	var guard := 0
+	while a > CANOPY_MIN_ARM and guard < 12 and (CANOPY_CAM.is_in_canopy(pivot + dir * a, wn) or CANOPY_CAM.occluded_by_canopy(pivot + dir * a, pivot + dir * 0.6, wn)):
+		a = maxf(CANOPY_MIN_ARM, a - 0.5)
+		guard += 1
+	if _canopy_cap < 0.0 or _cam_fresh:
+		_canopy_cap = a
+	elif a < _canopy_cap:
+		_canopy_cap = maxf(a, _canopy_cap - 7.0 * dt)
+	else:
+		_canopy_cap = minf(a, _canopy_cap + 3.0 * dt)
+	return minf(arm, _canopy_cap)
+
 func _follow_cam(dt: float, off := Vector3.ZERO):
 	var dist: float = CAM_DIST.get(mode, 4.5) if off == Vector3.ZERO else clampf(off.length() * 0.75, 3.5, 12.0)
+	if _passive and _passive.handoff:  # b36: a passive state just ended (off the bus, up from the bench): go on from its view
+		var from: Transform3D = _passive.release()
+		if from.origin.is_finite() and from.origin.distance_to(global_position) < 60.0:  # not after a teleport (fast travel)
+			cam_take_over(from)
+			_cam_fresh = false
 	var look := TOUCH.take_look() * Vector2(0.0055, 0.0045) * TOUCH.look_sensitivity() + _mouse_look * Vector2(0.005, 0.004)
 	_mouse_look = Vector2.ZERO
 	if mode != "plane":  # the plane's pitch uses the right stick
 		look += Vector2(Input.get_axis("look_left", "look_right") * 2.4, Input.get_axis("look_up", "look_down") * 1.6) * dt
+	_cam_home = maxf(_cam_home - dt, 0.0)
 	if look != Vector2.ZERO:
 		_look_idle = 0.0
+		_cam_home = 0.0
 		cam_yaw = wrapf(cam_yaw - look.x, -PI, PI)
-		cam_pitch = clampf(cam_pitch + look.y, deg_to_rad(CAM_PITCH_MIN), deg_to_rad(CAM_PITCH_MAX))
+		cam_pitch = clampf(cam_pitch + look.y, deg_to_rad(CAM_PITCH_MIN), maxf(deg_to_rad(CAM_PITCH_MAX), minf(cam_pitch, cam_pitch + look.y)))  # b36: a higher orbit pitch handed over is never snapped down
 	else:
 		_look_idle += dt
-		if _look_idle > 1.5 and absf(speed) > 1.0:  # recentre behind the rider once moving again
+		if (_look_idle > 1.5 and absf(speed) > 1.0) or _cam_home > 0.0:  # recentre behind the rider once moving again (b36: or after a passive orbit)
 			var r := clampf(dt * 1.6, 0.0, 1.0)
 			cam_yaw = lerp_angle(cam_yaw, 0.0, r)
 			cam_pitch = lerpf(cam_pitch, deg_to_rad(CAM_PITCH0), r)
@@ -887,7 +1126,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 	var want_pivot := global_position + Vector3.UP * (CAM_HIP + CAM_LIFT) + hv.limit_length(12.0) * 0.1
 	if mode == "plane":
 		want_pivot = global_position + Vector3.UP * 2.2
-	var k := clampf(dt * 10.0, 0.0, 1.0)
+	var k := clampf(dt * lerpf(10.0, 3.0, clampf(_cam_home / 3.0, 0.0, 1.0)), 0.0, 1.0)  # b36: softer pivot just after a hand-over
 	if _cam_fresh:
 		cam_pivot = want_pivot
 		_cam_heading = rotation.y + cam_yaw
@@ -900,13 +1139,21 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 	var dir := Basis(Vector3.UP, _cam_heading) * Vector3(0.0, sin(cam_pitch), cos(cam_pitch))
 	# spring arm: one ray pivot -> camera; stop 0.3 m short of what it hits; snap in, ease back out
 	var arm := _cam_dist
-	if is_inside_tree():
+	if is_inside_tree() and cam_pivot.is_finite():  # b36: a non-finite ground under a carrier must not spam ray warnings
 		var q := PhysicsRayQueryParameters3D.create(cam_pivot, cam_pivot + dir * (_cam_dist + 0.3))
 		q.exclude = [get_rid()]
+		var hole_rid: RID = _passive.hole_terrain_rid(_terrain, cam_pivot, q.to) if _passive else RID()
+		if hole_rid.is_valid():  # b36: the Falls' NaN hole cells warn on every ray; the gorge has its own colliders
+			q.exclude = [get_rid(), hole_rid]
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		if hit:
 			arm = maxf(0.5, cam_pivot.distance_to(hit.position) - 0.3)
-	_cam_arm = arm if arm < _cam_arm else lerpf(_cam_arm, arm, clampf(dt * 4.0, 0.0, 1.0))
+	arm = _canopy_arm(cam_pivot, dir, arm, dt)
+	# b36: just off the bus / trolley the stop beside it is between the orbit pose and the rider: ease in, don't snap
+	if arm < _cam_arm and _cam_home <= 0.0:
+		_cam_arm = arm
+	else:
+		_cam_arm = lerpf(_cam_arm, arm, clampf(dt * (5.0 if arm < _cam_arm else 4.0), 0.0, 1.0))
 	var at := cam_pivot + dir * _cam_arm
 	if _terrain == null and get_parent() and get_parent().get_parent():
 		var w := get_parent().get_parent().get_node_or_null("World")
@@ -921,6 +1168,28 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		var vc := get_viewport().get_camera_3d()
 		if vc == null or (vc != cam and vc.get_parent() and vc.get_parent().has_method("height")):
 			cam.make_current()  # never render through the terrain's streaming proxy
+
+# b36 CAMERA: continue the follow rig from a camera pose (camera/passive_cam.gd's last orbit), then ease behind.
+# The pivot starts on the old view's line of sight (the camera keeps its exact pose on the first frame, even when the
+# rider stepped off beside the bus or the orbit looked from lower than the follow rig's pivot) and then eases to the
+# rider (cam_pivot's own lerp), the distance to the mode's and the heading behind the rider over _cam_home.
+func cam_take_over(xf: Transform3D):
+	if not xf.origin.is_finite():
+		return
+	var want := global_position + Vector3.UP * (CAM_HIP + CAM_LIFT)
+	var d := clampf(xf.origin.distance_to(want), 1.0, 30.0)
+	var v := xf.basis.z.normalized() * d  # camera - pivot: back along its view
+	if not v.is_finite() or v.length() < 0.05:
+		return
+	_cam_heading = atan2(v.x, v.z)
+	cam_yaw = wrapf(_cam_heading - rotation.y, -PI, PI)
+	cam_pitch = clampf(asin(clampf(v.y / d, -1.0, 1.0)), deg_to_rad(CAM_PITCH_MIN), deg_to_rad(65.0))
+	v = Basis(Vector3.UP, _cam_heading) * Vector3(0.0, sin(cam_pitch), cos(cam_pitch)) * d  # as _follow_cam builds it
+	cam_pivot = xf.origin - v
+	_cam_dist = d
+	_cam_arm = _cam_dist
+	_look_idle = 0.0
+	_cam_home = 3.0
 
 # Arcade flight. Throttle W/S (RT/LT), pitch Up/Down arrows (right stick), roll A/D (left stick),
 # yaw Q/E (LB/RB), gear G (B). Bank turns the plane; on the ground it taxis with roll/pitch held level.
@@ -970,7 +1239,93 @@ func _fly(dt):
 
 var floor_y := 0.0  # plane: height of the last ground contact, for the "airborne" test
 
+func sprint_ready() -> bool:
+	if stamina <= 0.001: sprint_exhausted = true
+	if stamina >= 0.5: sprint_exhausted = false
+	return not sprint_exhausted or free_play_boost()
+
+var _motion_was_airborne := false
+var _motion_land_time := 0.0
+
+const AIR_SPIN_RATE = 560.0  # deg/s while air_tricks is on
+var air_tricks := false
+var air_spin := 0.0           # visual-only yaw in the air; the line of travel never changes
+var trick_kind := ""
+var trick_time := 0.0
+var trick_duration := 2.0
+var _trick_applied := false
+var _trick_base := Transform3D.IDENTITY
+
+func start_trick(kind: String, duration: float = 2.0) -> bool:
+	if trick_kind != "" or not ((kind == "hop" and mode in ["bike","ebike","cargo_bike","skates"]) or (kind in ["superman", "tabletop"] and mode in ["bike", "ebike", "cargo_bike", "scooter", "skates"]) or (kind == "wheelie" and mode in ["bike", "ebike", "cargo_bike"]) or (kind in ["twirl", "backwards"] and mode == "skates")): return false
+	trick_kind = kind
+	trick_time = 0
+	trick_duration = maxf(.3,duration)
+	return true
+
+func stop_trick():
+	if _trick_applied and visual: visual.transform = _trick_base
+	_trick_applied = false
+	trick_kind = ""
+
+# b33 mission accomplished (ui/mission_complete.gd): on foot a double hop with a full spin while the arms wave
+# overhead (the rider's "wave" clip); on wheels a double hop. Visual only, like the tricks; never moves the body.
+var _celebrate_clip := ""
+func celebrate(duration := 2.4) -> bool:
+	if not visual or mode == "plane": return false
+	stop_trick()
+	trick_kind = "celebrate"
+	trick_time = 0
+	trick_duration = maxf(0.6, duration)
+	if mode == "walk" and hold_clip == "" and rider_anim and rider_anim.has_animation("wave"):
+		hold_clip = "wave"
+		_celebrate_clip = "wave"
+		get_tree().create_timer(trick_duration).timeout.connect(func():
+			if _celebrate_clip != "" and hold_clip == _celebrate_clip: hold_clip = ""
+			_celebrate_clip = "")
+	return true
+
+func animate_trick(dt: float):
+	if trick_kind == "" or not visual: return
+	trick_time += dt
+	var t := clampf(trick_time / trick_duration,0,1)
+	if t >= 1 or (trick_kind == "wheelie" and mode not in ["bike","ebike","cargo_bike"]) or (trick_kind in ["twirl","backwards"] and mode != "skates"):
+		trick_kind = ""
+		return
+	_trick_base = visual.transform
+	_trick_applied = true
+	var basis := Basis.IDENTITY
+	var pivot := Vector3.ZERO
+	if trick_kind == "wheelie":
+		basis = Basis(Vector3.RIGHT,sin(t*PI)*.65)
+		pivot = Vector3(0,0,.55)
+	elif trick_kind == "hop":
+		visual.transform = _trick_base * Transform3D(Basis.IDENTITY,Vector3.UP*sin(t*PI)*.7)
+		return
+	elif trick_kind == "celebrate":  # b33: two hops (the second smaller), on foot with one full spin
+		if mode == "walk" and Vector2(velocity.x, velocity.z).length() > 1.5 and t > 0.15:  # walked off: stop cheering
+			if _celebrate_clip != "" and hold_clip == _celebrate_clip: hold_clip = ""
+			_celebrate_clip = ""
+			trick_kind = ""
+			return
+		var lift := absf(sin(t * TAU)) * (0.55 if t < 0.5 else 0.32)
+		var spin := Basis(Vector3.UP, TAU * smoothstep(0.08, 0.5, t)) if mode == "walk" else Basis.IDENTITY
+		visual.transform = _trick_base * Transform3D(spin, Vector3.UP * lift)
+		return
+	elif trick_kind == "superman":
+		basis = Basis(Vector3.RIGHT, -sin(t*PI)*.45)
+		pivot = Vector3(0,.4,.3)
+	elif trick_kind == "tabletop":
+		basis = Basis(Vector3.FORWARD, sin(t*PI)*1.05)
+		pivot = Vector3(0,.5,0)
+	elif trick_kind == "twirl": basis = Basis(Vector3.UP,TAU*smoothstep(0,1,t))
+	else: basis = Basis(Vector3.UP,PI*smoothstep(0,.2,t)*(1-smoothstep(.8,1,t)))
+	visual.transform = _trick_base * Transform3D(basis,pivot-basis*pivot)
+
 func _animate(dt):
+	if _trick_applied and visual: visual.transform = _trick_base
+	_trick_applied = false
+	if visual and (air_tricks or visual.rotation.y != 0.0): visual.rotation.y = air_spin if air_tricks else 0.0
 	_update_cycle_lights()
 	if visual:
 		var bank := -clampf(jet_strafe / 7.0, -1.0, 1.0) * 0.22 if mode == "jetpack" else 0.0
@@ -978,10 +1333,13 @@ func _animate(dt):
 		var pitch := -clampf(_jet_push / JET_FWD, 0.0, 1.0) * deg_to_rad(78.0) if mode == "jetpack" else 0.0
 		visual.rotation.z = lerpf(visual.rotation.z, bank, clampf(dt * 5.0, 0.0, 1.0))
 		visual.rotation.x = lerpf(visual.rotation.x, pitch, clampf(dt * 5.0, 0.0, 1.0))
+	var actual := get_real_velocity()
+	var gait_speed: float = (0.0 if parked else Vector2(actual.x, actual.z).length()) if is_multiplayer_authority() else absf(speed)
+	var gait_sign: float = signf(-global_basis.z.dot(actual)) if is_multiplayer_authority() else signf(speed)
 	var anims: Array = MODES[mode].anims
-	var slow: bool = speed < 3.5 if mode in ["walk", "jetpack"] else throttle > 0.1
-	var clip: String = anims[2] if absf(speed) < 0.3 else (anims[0] if slow else anims[1])
-	if sprinting and mode == "walk":
+	var slow: bool = gait_speed < 1.8 if mode == "walk" else absf(speed) < 2.6 if mode == "jetpack" else throttle > 0.1
+	var clip: String = anims[2] if gait_speed < 0.3 else (anims[0] if slow else anims[1])
+	if sprinting and mode == "walk" and gait_speed > 4.9:
 		clip = "sprint" if rider_anim and rider_anim.has_animation("sprint") else "run"
 	if rider_anim:
 		rider_anim.speed_scale = 1.35 if sprinting and mode != "walk" else 1.0  # a faster cadence on wheels
@@ -989,20 +1347,33 @@ func _animate(dt):
 		clip = "fly"
 	elif hold_clip != "":
 		clip = hold_clip
-	elif not is_on_floor() and velocity.y > 0.5 and mode == "walk":
-		clip = "jump"
+		if rider_anim and clip == "water/swim": rider_anim.speed_scale = 1.3 if sprinting else 1.0
+	elif not grounded() and mode == "walk":
+		clip = "jump" if velocity.y > .5 else "motion/fall"
+	elif mode == "walk" and _motion_was_airborne:
+		_motion_land_time = .18
+	if mode == "walk":
+		_motion_was_airborne = not grounded()
+		_motion_land_time = maxf(0, _motion_land_time-dt)
+		if _motion_land_time > 0 and grounded() and hold_clip == "": clip = "motion/land"
+		if clip in ["walk","run","sprint"]:
+			clip = "motion/" + clip
+			if rider_anim: rider_anim.speed_scale = preload("res://player/locomotion.gd").cadence(rider_skel, clip.trim_prefix("motion/"), gait_speed * gait_sign)
 	if mode == "plane":
 		_animate_plane(dt)
 		return
 	if rider_anim and rider_anim.has_animation(clip) and rider_anim.current_animation != clip and not (clip == "jump" and rider_anim.assigned_animation == "jump"):
 		rider_anim.play(clip, 0.2)
-		var la: AnimationPlayer = rider_lod1.find_children("*", "AnimationPlayer", true, false).front() if rider_lod1 and rider_lod1.find_children("*", "AnimationPlayer", true, false) else null
+		var la: AnimationPlayer = rider_anim_lod1
 		if la and la.has_animation(clip):
 			la.get_animation(clip).loop_mode = rider_anim.get_animation(clip).loop_mode
 			la.play(clip, 0.2)
+	if rider_anim_lod1 and rider_anim: rider_anim_lod1.speed_scale = rider_anim.speed_scale
+	animate_trick(dt)
 	if veh_skel == null:
 		return
-	wheel_angle += speed * dt
+	var wheel_speed: float = gait_speed * gait_sign
+	wheel_angle += wheel_speed * dt
 	# handlebar: the steer angle that gives this yaw rate (1.05 m wheelbase), from the synced rotation so remote
 	# riders steer too; the front wheel hangs under the handlebar bone, so it turns with it
 	var yaw_rate := wrapf(rotation.y - _yaw_last, -PI, PI) / maxf(dt, 1e-4)

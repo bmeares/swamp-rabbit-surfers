@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {InstField} from '../src/instfield.js';
+const field=new InstField(new THREE.Scene()),geometry=new THREE.BoxGeometry(),material=new THREE.MeshBasicMaterial();
+field.defineKind('trees',{tint:true,lods:[{maxD:50,cap:1,parts:[{geometry,material}]},{maxD:200,cap:2,parts:[{geometry,material}]}]});
+const matrices=new Float32Array(16*20),colors=new Float32Array(3*20).fill(1);
+for(let i=0;i<20;i++)new THREE.Matrix4().makeTranslation(i,0,0).toArray(matrices,i*16);
+field.setItems('trees','0_0',matrices,colors);field.update(0,0);
+assert.equal(field.stat.drawn,20,'every tree remains represented when detail tiers fill');
+const before=field.kinds.get('trees').lods[0].meshes[0];
+field.replaceLOD('trees',0,[{geometry:new THREE.ConeGeometry(),material}]);
+const after=field.kinds.get('trees').lods[0].meshes[0];
+assert.equal(after.count,before.count,'loaded native geometry retains its instance count');
+assert.equal(after.visible,true,'model replacement does not create a blank frame');
+field.update(60,0);assert.equal(field.stat.drawn,20,'crossing an LOD boundary retains the whole population');
+console.log('INSTFIELD PASS: capacity overflow, native model replacement and LOD movement');

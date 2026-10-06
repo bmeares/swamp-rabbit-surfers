@@ -1,0 +1,148 @@
+extends RefCounted
+# One set of concrete expectations for the guide, Help and mission board.
+# Input phrases come from the same adapter as the rest of the native UI.
+
+static func action(id: String) -> String:
+	return load("res://ui/input_prompts.gd").action(id)
+
+static func mode_names(modes: Array) -> String:
+	var labels: Array[String] = []
+	for mode in modes:
+		labels.append({"walk": "on foot", "ebike": "e-bike", "cargo_bike": "cargo bike"}.get(str(mode), str(mode).replace("_", " ")))
+	return " or ".join(labels)
+
+static func panel_controls() -> String:
+	match load("res://ui/input_prompts.gd").device():
+		"touch": return "Tap a choice · Swipe to scroll"
+		"pad": return "D-pad to choose · A to select · B to close"
+	return "Click a choice · Tab to move · Enter to select"
+
+# b32: where a scheduled neighbor is when they aren't out right now.
+static func npc_whereabouts(content, id: String) -> String:
+	if content.npcs.has(id): return ""
+	var n: Dictionary = content.npc(id)
+	var hour := float(content.main.hour)
+	var best := {}
+	for slot in n.get("schedule", []):
+		if content.place(slot.place) == null: continue
+		if hour >= float(slot.start_hour) and hour < float(slot.end_hour): return ""  # due here now; the marker shows them
+		var wait := fposmod(float(slot.start_hour) - hour, 24.0)
+		if best.is_empty() or wait < best.wait: best = {"wait": wait, "slot": slot}
+	if best.is_empty(): return ""
+	return " %s is away right now; look for them at %s from %d:00. Resting in a hammock or on a bench passes the time." % [n.get("name", id), content._name(best.slot.place), int(best.slot.start_hour)]
+
+static func ride_hint(main: Node, mode: String) -> String:
+	var p = main.me()
+	if p == null or p.mode == mode: return ""
+	var owned: Array = main.save.get("owned", [])
+	if mode == "bus": return " Board a Greenlink bus at any stop sign; %s beside the door when it stops." % action("board")
+	if mode == "walk": return " %s until you're on foot." % action("cycle_mode")
+	if not main.free_play() and mode not in owned and not (mode == "bike" and p.mode == "bike"):
+		return " You don't have a %s yet: it's sold in the ride store and unlocked by friends' missions." % mode_names([mode])
+	return " Switch to the %s: %s to swap rides, or hold it to choose." % [mode_names([mode]), action("cycle_mode")]
+
+static func instruction(main: Node, id: String) -> String:
+	var content = main.content
+	var q: Dictionary = content.data.quests.get(id, {})
+	if q.is_empty(): return "Choose a mission, then follow its marker."
+	var s: Dictionary = content.st()
+	if not s.quests.has(id):
+		return "Meet %s at %s. %s to talk and accept the mission." % [content.npc(q.giver).name, content._name(content.npc(q.giver).home), action("use")]
+	var sp: Dictionary = content.step(id)
+	var qs: Dictionary = s.quests[id]
+	match sp.type:
+		"deliver":
+			if float(qs.n) == 0.0:
+				return "Collect %s at %s. Pickup happens automatically when you reach the marker." % [sp.item.replace("_", " "), content._name(sp.from)]
+			return "Bring %s to %s. Reach the marker to hand it over automatically." % [sp.item.replace("_", " "), content._name(sp.to)]
+		"photo":
+			if sp.has("species_any"): return "%s. %s, frame the animal, then save when the camera confirms the subject." % [sp.label, action("photo")]
+			return "At %s, %s to open the camera, then save one postcard." % [content._name(sp.place), action("photo")]
+		"talk_to": return "Meet %s. %s nearby to talk.%s" % [content.npc(sp.npc).get("name", sp.npc), action("use"), npc_whereabouts(content, sp.npc)]
+		"eat_at": return "Eat at %s. Walk up to the counter, %s for the menu and buy anything." % [content._name(sp.business), action("use")]
+		"hang_hammock": return "Rest in a hammock near %s. Stand on foot between two trees about 3 to 6 m apart and %s." % [content._name(sp.near), action("hammock")]
+		"fly_through": return "Fly through the gold rings near %s: %d of %d so far." % [content._name(sp.near), int(qs.n), int(sp.rings)]
+		"land_at": return "Land the plane at %s. Line up with the runway, ease off the throttle and touch down gently." % content._name(sp.place)
+		"go_to": return "Reach %s. This step completes on arrival." % content._name(sp.place)
+		"service":
+			var allowed: Array = sp.get("allowed_modes", [sp.get("mode", "walk")])
+			if sp.get("activity", "") in ["hop", "tricks", "build"]: return "%s at %s. %s at the marker to start the round." % [sp.label, content._name(sp.place), action("use")]
+			if main.me() and main.me().mode not in allowed:
+				return "Travel %s for this task. %s to choose your ride, then follow the marker." % [mode_names(allowed), action("cycle_mode")]
+			return "%s at %s. %s at the marker to begin." % [sp.label, content._name(sp.place), action("use")]
+		"concert": return "%s near Steve%s to perform. Play through the song and land at least 40%% of the cues." % [action("use"), " at the TD Stage" if id != "q_steve_concert" else " by the TD Stage"]
+		"parade": return "%s at Mary's assembly marker. Choose bike or skates and land at least 27 of 48 cues." % action("use")
+		"ride_mode_distance":
+			var remaining := maxf(0.0, float(sp.meters) - float(qs.n))
+			return "Travel %s for %s more. Actual movement counts toward this step.%s" % [mode_names([sp.mode]), preload("res://ui/units.gd").distance(remaining), ride_hint(main, str(sp.mode))]
+	return load("res://ui/input_prompts.gd").adapt(content.describe(sp))
+
+static func step_label(main: Node, sp: Dictionary) -> String:
+	var content = main.content
+	match sp.type:
+		"service", "concert", "parade": return sp.label
+		"talk_to": return "Talk to " + content.npc(sp.npc).get("name", sp.npc)
+		"photo": return "Save a postcard · " + content._name(sp.place)
+		"go_to": return "Visit " + content._name(sp.place)
+		"deliver": return "Deliver " + sp.item.replace("_", " ")
+	return load("res://ui/input_prompts.gd").adapt(content.describe(sp))
+
+static func activity_goal(sp: Dictionary) -> String:
+	match sp.get("activity", ""):
+		"cleanup": return "Walk beside each visible litter piece and Use to bag it. Your progress saves; the stop stays clean."
+		"timed_route": return "Ride all %d checkpoints in order within %d seconds. Optional medals and your best time never change the story reward." % [sp.checkpoints.size(), int(sp.time_limit)]
+		"batting": return "Watch ten pitches and time each swing at the plate. Four contacts pass; retry for free."
+		"plan": return "Meet every need using at most %d spaces, then submit your plan." % int(sp.capacity)
+		"stencil": return "Match all nine pads to their targets, then pull the finished print."
+		"echo": return "Echo all %d phrases, then save the melody. Your turn has no time limit." % sp.rounds.size()
+		"route": return "Reach all %d stops in order %s. Stop inside each marker for %.1f seconds." % [sp.checkpoints.size(), mode_names(sp.allowed_modes), float(sp.checkpoints[0].hold_seconds)]
+		"layout": return "Place every piece, keep IN connected to OUT, and meet the layout goals. Several arrangements work."
+		"hop":
+			var timing := " Beat %d s for Gold." % int(sp.gold_seconds) if sp.has("gold_seconds") else " There is no timer to beat."
+			return "Climb the floating course on foot and collect all %d %s. Falling just drops you to the ground; climb back up.%s" % [sp.collect.size(), sp.get("item_name", "items"), timing]
+		"tricks": return "Score %d points in %d seconds on the ramps. Optional: grab all %d letters of %s. A bike is lent to you if you need one." % [int(sp.target), int(sp.get("time_limit", 90)), str(sp.get("word", "REEDY")).length(), sp.get("word", "REEDY")]
+		"build": return "Carry each piece onto the ground grid in the world. Keep a path from IN to OUT and meet the goals; several arrangements work."
+		"district": return "%s at the Future home sign on Falls Street opens Build the District (%s). Every job saves as you go; leave and come back any time." % [action("use"), " and ".join(PackedStringArray(sp.get("stages", [])))]  # b36 DISTRICT
+	return "Complete the task at the marker, then follow the next objective."
+
+static func arena_controls(sp: Dictionary) -> String:
+	match sp.get("activity", ""):
+		"hop": return "Controls: move to run, %s to jump. Steer in the air. The timer runs until you collect the last %s." % [action("jump"), sp.get("item_name", "item").trim_suffix("s")]
+		"tricks": return "Controls: ride up a ramp to launch. In the air, steer to spin (180, 360, 540), %s for a Superman, %s for a Tabletop. Land facing forward or backward to keep the combo; chain jumps within two seconds to multiply it. Fly through floating letters for bonus points." % [action("jump"), action("sprint")]
+		"build": return "Controls: you carry the next piece above your head. Face a tile and %s to place it; %s a placed piece to pick it back up or swap. Green tiles show the open walking path." % [action("use"), action("use")]
+	return ""
+
+static func help(main: Node, id: String) -> String:
+	var content = main.content
+	var q: Dictionary = content.data.quests.get(id, {})
+	if q.is_empty(): return "Choose a story from World Missions or meet a neighbor with a mission marker."
+	var text := instruction(main, id)
+	var s: Dictionary = content.st()
+	if not s.quests.has(id): return text + "\n\n" + q.description
+	var sp: Dictionary = content.step(id)
+	match sp.type:
+		"deliver": text += "\n\nVisit the pickup first, then the destination. The card changes from ‘Collect’ to ‘Bring’ when the parcel is aboard. You can use an owned ride."
+		"photo":
+			var save_key := action("photo_save")
+			text += "\n\nStand near the marked stop before opening the camera. Frame a view, then %s to save the postcard. Leave the camera to continue the mission." % save_key
+			if sp.has("species_any"): text += "\n\nAn actual animal must be in the frame, nearby and unobstructed. Nell's marked observation session is available at any game hour. The camera shows whether the subject is ready; an empty landscape does not complete this step."
+		"talk_to": text += "\n\nWalk close enough for the Use prompt. The conversation counts when you open it; your next task then appears on the mission card."
+		"go_to": text += "\n\nFollow the gold marker into the destination. There is no extra interaction button for an arrival step."
+		"service":
+			text += "\n\n" + activity_goal(sp)
+			if sp.has("brief"): text += "\n" + sp.brief
+			elif sp.has("question"): text += "\n" + sp.question
+			if sp.get("activity", "") in ["plan", "stencil", "echo", "layout"]: text += "\n\nYour work is kept when you close the activity. Experimenting and retries have no cost."
+			if sp.get("activity", "") == "district": text += "\n\nBuild the District: mouse or left stick to aim, click / A to work (hold and sweep), R / Y to turn a building, Tab or LB / RB for the next job, Esc / B to leave. Nothing is lost when you leave."
+			if sp.get("activity", "") in ["hop", "tricks", "build"]: text += "\n\n" + arena_controls(sp) + "\n\nA round lasts only while you play. Leaving the area ends it, and retries are free."
+		"concert": text += "\n\nPlay one note at a time as it reaches its matching color ring; keep holding long notes through their tails. On a gamepad: A green, B red, X blue, Y yellow. Start leaves the concert. Finish the song before the result is counted. You can retry as often as you like; the next step appears after you pass."
+		"parade": text += "\n\nPress the named trick as its cue reaches the ring. Hold through long tails. Finish the rehearsal, then talk to Mary. Retries are available if you miss the goal."
+	if sp.has("hint") and not str(sp.hint).is_empty(): text += "\n\nLocal direction: " + load("res://ui/input_prompts.gd").adapt(sp.hint)
+	text += about(sp)
+	return text
+
+# b32: the step's real Greenville history, with its source, so Help says where, how and why.
+static func about(sp: Dictionary) -> String:
+	var note: Dictionary = sp.get("lore", {})
+	if note.is_empty(): return ""
+	return "\n\nAbout this place · %s\n%s\nSource: %s" % [note.get("title", ""), note.text, note.get("source", "")]

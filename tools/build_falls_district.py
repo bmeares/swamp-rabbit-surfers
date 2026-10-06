@@ -32,7 +32,8 @@ def geo(g):
 # Bank and civic-space placements by source GIS / reference image, with the
 # authored offsets disclosed. Orientations can be tuned against Mac stills.
 FEATURES=[
- ('old_mill_garden','garden',34.84502,-82.40226,'Falls Park garden district; authored placement'),
+ # old_mill_garden (34.84502,-82.40226) removed in b33: its stone disc, edge blocks and planting sat in the S Main St
+ # carriageway by Falls Park (Bennett: "remove the concrete bollards and semicircle in the middle of the roadway").
  ('west_terrace_garden','garden',34.84472,-82.40167,'Bennett V11 stone garden terrace and GPS'),
  ('harriet_wyche_garden','garden',34.84591,-82.40254,'Falls Park upper garden; authored placement'),
  ('great_lawn','lawn',34.84454,-82.40197,'Falls Park aerial X04; authored extent'),
@@ -41,13 +42,16 @@ FEATURES=[
  ('riverplace_plaza','plaza',34.84667,-82.40249,'Bennett D04/D06; authored footprint'),
  ('riverplace_steps','steps',34.84664,-82.40234,'Bennett D04; authored placement'),
  ('riverplace_fountains','fountain',34.84669,-82.40247,'Bennett D04; authored placement'),
- ('wyche_pavilion','pavilion',34.84686,-82.40183,'OSM way 45268872, Bennett D07'),
+ ('wyche_pavilion','pavilion',34.84670875,-82.401794675,'OSM way 45268872, Bennett D07'),
  ('huguenot_mill','mill',34.84790,-82.40235,'OSM way 45268878, Bennett D07'),
  ('peace_amphitheatre','lawn',34.84739,-82.40191,'Peace Center riverside; authored extent'),
  ('cancer_survivors_plaza','plaza',34.84152,-82.39802,'Bennett D08/D09; park GIS'),
  ('cancer_survivors_boardwalk','boardwalk',34.84154,-82.39808,'Bennett D09; park GIS'),
  ('rock_quarry_garden','garden',34.84201,-82.39313,'OSM way 66724369; park GIS'),
 ]
+
+# b33: the Rock Quarry Garden disc (9 x 6.3 m) overlapped Sherwood St; centred 10 m further into the park.
+XZ_OVERRIDE={'rock_quarry_garden':[740.0,370.0]}
 
 PHOTO_TARGETS={
  'V01':'liberty_bridge','V02':'falls_upper','V03':'falls_lower','V04':'falls_upper','V05':'liberty_bridge',
@@ -382,13 +386,13 @@ def riverplace(world):
     return {
       'promenade':{'pts':prom,'width_m':4.6,'trail_lift_m':0.2,'source':'SRT centreline (world.json trail %s) through RiverPlace; concrete per Bennett playtest'},
       'steps':{'xz':[-110.7,-132.0],'dir':[round(toward[0],4),round(toward[1],4)],'width_m':11.0,'water_width_m':3.4,'source':'Bennett D04 RiverPlace stair fountain; axis faces the Reedy'},
-      'pavilion':{'xz':[-64.0,-156.4],'axis':[round(tp[0],4),round(tp[1],4)],'length_m':24.0,'width_m':9.0,'bays':6,'source':'OSM way 45268872; Bennett D07 open brick arcade'},
+      'pavilion':{'xz':[-60.7899,-139.6431],'axis':[.540597,.841282],'length_m':30.4352,'width_m':12.2587,'bays':6,'source':'OSM way 45268872: footprint centroid, longest-edge axis and surveyed dimensions; D07 open arcade'},
       'river_st_bridge':{'pts':riv_st['pts'],'trail_lines':trail_lines(world,riv_st['pts']),'half_width_m':14.0,'source':'OSM River Street bridge way (layer 1) over the Reedy and the SRT'},
       'main_st_underpass':{'crossing_xz':[-38.4,-27.0],'bridge_xz':[-23.1,-48.6],'note':'SRT crosses S Main St at grade here; needs terrain hole + trail hook (see report)'},
       'removed':{'smokestack_mill':'huguenot_mill'}}
 
 def main():
-    features=[{'id':id,'kind':kind,'xz':xz(lat,lon),'source':source} for id,kind,lat,lon,source in FEATURES]
+    features=[{'id':id,'kind':kind,'xz':XZ_OVERRIDE.get(id,xz(lat,lon)),'source':source} for id,kind,lat,lon,source in FEATURES]
     # hand-authored features that are not in FEATURES (e.g. the Grand Bohemian footprint) survive a rebuild
     if OUT.exists():
         have={f['id'] for f in features}
@@ -420,4 +424,6 @@ def main():
     OUT.write_text(json.dumps(data,separators=(',',':'))+'\n')
     print('paths',len(data['paths']),'features',len(features),'photo poses',len(data['photo_poses']))
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), ".")); import srs_write_gate; srs_write_gate.require("game/data/falls_district.json")  # b36: real data build only with --write (docs/TESTING.md)
+    main()

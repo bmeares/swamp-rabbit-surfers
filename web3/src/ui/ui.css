@@ -258,3 +258,33 @@ body.portrait #toast, body.portrait #hudroot.prompting #toast { bottom: calc(var
   #load h1 { font-size: 38px; } #load .fact { margin-top: 1em; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+
+/* Mobile keeps currency and contextual actions visible; details live in the menu. */
+#hud { display: none !important; }
+body.touch #compass, body.touch #hint, body.touch #card .place, body.touch #card .mode, body.touch .st-track { display: none !important; }
+body.touch #card { min-width: 0; max-width: 45vw; padding: .45em .75em; }
+#tb-map { right: calc(var(--sar) + 76px); }
+body.touch #stick { width: 112px; height: 112px; left: calc(var(--sal) + 16px); bottom: calc(var(--sab) + 22px); opacity: .45; }
+body.touch #stick.on { opacity: 1; }
+body.touch #stick .k { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+body.touch #tb-use, body.touch #tb-bell, body.touch #tb-hammock { width: 64px; height: 64px; right: calc(var(--sar) + 16px); bottom: calc(var(--sab) + 22px); }
+body.touch #tb-jump { width: 56px; height: 56px; right: calc(var(--sar) + 92px); bottom: calc(var(--sab) + 26px); }
+body.touch #tb-sprint { width: 52px; height: 52px; right: calc(var(--sar) + 90px); bottom: calc(var(--sab) + 100px); }
+body.touch #tb-mode { width: 52px; height: 52px; right: calc(var(--sar) + 18px); bottom: calc(var(--sab) + 100px); }
+body.touch #tb-down { width: 48px; height: 48px; right: calc(var(--sar) + 154px); bottom: calc(var(--sab) + 92px); }
+body.touch #prompt { bottom: calc(var(--sab) + 168px); max-width: 90vw; }
+body.touch #toast, body.touch #hudroot.prompting #toast { bottom: calc(var(--sab) + 218px); }
+.life-overlay{position:fixed;inset:0;z-index:35;display:flex;align-items:center;justify-content:center;background:rgba(18,11,8,.55);padding:16px;pointer-events:auto}.life-overlay.hidden{display:none}.life-card{width:min(440px,100%);max-height:85dvh;overflow:auto;background:rgba(25,19,13,.96);border:1px solid #b99157;border-radius:12px;padding:20px;color:#f7ead5}.life-card h2{font:600 27px var(--serif);margin:0 0 12px}.life-card p{line-height:1.6}.life-card .btn{display:block;width:100%;min-height:48px;margin-top:8px;text-align:left}
+
+#load { background: linear-gradient(#111a24aa,#111a24bb); }
+
+/* Compact gameplay cards leave the centre of the view clear. */
+#card { min-width: 0; max-width: min(260px, 42vw); padding: 7px 10px; font-size: 13px; }
+#card .bucks { font-size: 1.2em; }
+#card .coin { width: 1.2em; height: 1.2em; }
+#card .info:empty { display: none; }
+#banner span { font-size: 1em; }
+#banner span::before, #banner span::after { width: 2em; }
+
+#toast {font-size:14px;max-width:min(330px,70vw);padding:7px 12px;}
+#minimap {width:148px;height:148px;}

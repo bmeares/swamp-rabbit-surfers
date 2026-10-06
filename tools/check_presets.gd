@@ -9,7 +9,7 @@ extends SceneTree
 
 const WANT := {"Linux": ["Linux", "linux.%s.x86_64"], "Windows": ["Windows Desktop", "windows.%s.x86_64"], "macOS": ["macOS", "macos.%s"],
 	"Android": ["Android", "android.%s.arm64"], "iOS": ["iOS", "ios.%s"]}
-const FILTER := "*.json,*.bin,OFL.txt"
+const FILTER := "*.pem,*.json,*.bin,*.bsc,*.lm,*.nvc,*.vrg,*.vrd,OFL.txt"  # b35 integration: the shipped native filter (certs, baked caches, nav data)
 
 func _files(dir: String, out: Array):
 	for f in DirAccess.get_files_at(dir):
@@ -29,6 +29,9 @@ func _initialize():
 			continue
 		var nm: String = c.get_value(sct, "name", "")
 		var opt := sct + ".options"
+		if not WANT.has(nm):  # b35 integration: the slimmed Web preset (its own filter and build dir) is not a native target
+			print("%-8s skip  platform=%s path=%s" % [nm, c.get_value(sct, "platform", ""), c.get_value(sct, "export_path", "")])
+			continue
 		var w: Array = WANT.get(nm, ["?", ""])
 		var libs := []
 		for mode in ["debug", "release"]:
@@ -54,11 +57,11 @@ func _initialize():
 	# runtime files the exporter only packs through include_filter (not imported resources)
 	var loose := []
 	var all := []
-	for d in ["res://data", "res://assets/v2", "res://interact", "res://events", "res://crowd", "res://audio", "res://net", "res://ui", "res://world", "res://player", "res://content", "res://weather"]:
+	for d in ["res://data", "res://assets/v2", "res://interact", "res://events", "res://crowd", "res://audio", "res://net", "res://ui", "res://world", "res://player", "res://content", "res://weather", "res://explore"]:
 		if DirAccess.dir_exists_absolute(d):
 			_files(d, all)
 	for f: String in all:
-		if f.get_extension() in ["import", "uid", "gd", "tscn", "tres", "gdshader", "res"] or FileAccess.file_exists(f + ".import"):
+		if f.get_extension() in ["import", "uid", "gd", "tscn", "tres", "gdshader", "gdshaderinc", "res"] or FileAccess.file_exists(f + ".import"):
 			continue
 		if not Array(FILTER.split(",")).any(func(pat): return f.get_file().match(pat)):
 			loose.append(f)

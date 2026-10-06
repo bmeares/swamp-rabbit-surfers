@@ -1,4 +1,4 @@
-# Lore cards (data/activities/lore.json, docs/CONTENT.md): at a hero landmark, historic marker, neighborhood
+# Lore cards (data/activities/lore.json, docs/CONTENT.md; b32 adds url/source_title to every card): at a hero landmark, historic marker, neighborhood
 # entry or park, "F: read" opens the card (one_liner + detail + source note); the first read of each card pays
 # 15 Rabbit Bucks (host-paid, "lore:<id>" in the save's found list). A Lore Log with a completion percentage
 # sits under the quest log (J), and the loading screen teaches one lore line. Child of the Events autoload.
@@ -83,7 +83,10 @@ func _process(_dt):
 			"\n".join(cards.filter(func(c): return c.id in r).slice(-3).map(func(c): return "- " + c.title))]
 	var p: Node3D = m.me()
 	ui.visible = p != null and (m.content == null or m.content.photo_cam == null) and (m.menus == null or m.menus.title_ui == null)
-	if p == null:
+	if p == null or (m.content and (not m.free_play() or not m.save.get("quests", {}).is_empty()) and not story_quiet(m, p)):
+		prompt.text = ""
+		card.hide()
+		near = null
 		return
 	if spots.is_empty() and cards.size() and m.has_node("World"):
 		_resolve(m)
@@ -97,15 +100,53 @@ func _process(_dt):
 		prompt.text = ""
 		card.visible = false
 		return
+	if explore_busy():  # b35: EXPLORE's overlook / cart / race prompt (or its view pan) owns F here
+		prompt.text = ""
+		return
 	var cs: Array = spots[near][2]
 	var c: Dictionary = cs[_next.get(near, 0) % cs.size()]
-	prompt.text = "F: read about %s%s" % [c.title, "" if c.id in read_ids() else "  (+%d)" % BUCKS]
+	prompt.text = "F: read about %s%s" % [c.title, "" if c.id in read_ids() or c.get("solemn", false) else "  (+%d)" % BUCKS]
 	if Input.is_action_just_pressed("use"):
 		show_card(c)
 		_next[near] = _next.get(near, 0) + 1
 
+func explore_busy() -> bool:
+	var sec: Node = get_tree().get_first_node_in_group("secrets")
+	if sec == null: return false
+	var lk = sec.get("look")
+	return str(sec.get("prompt")) != "" or (lk is Dictionary and not lk.is_empty())
+
+# b32: during Story, landmark cards are readable again whenever nothing else wants F: no conversation,
+# no other prompt, no world game or chapter scene, and the rider is not at the current objective.
+# (b21 hid them for the whole Story; that left most of the city's history unreachable.)
+func story_quiet(m: Node, p: Node3D) -> bool:
+	if m.content.talk_npc != "" or m.content.photo_cam != null: return false
+	var hp = m.get("hud_prompt")
+	if hp is String and preload("res://ui/hud.gd").is_prompt(hp): return false
+	var life = m.get("lifestyle")
+	if life == null or (life.director and is_instance_valid(life.director.panel)) or not life.concert_return.is_empty(): return false
+	var wm = m.get("world_missions")
+	if wm and wm.arena and wm.arena.active(): return false
+	var guide = life.guide
+	if guide and guide.target.is_finite() and Vector2(p.global_position.x - guide.target.x, p.global_position.z - guide.target.z).length() < 40.0: return false
+	return true
+
+func source_line(c: Dictionary) -> String:
+	return c.get("source_title", c.source_note) + (" · " + c.url if c.has("url") else "")
+
 func show_card(c: Dictionary):
-	card_text.text = "%s\n\n%s\n\n%s\n\nSource: %s" % [c.title.to_upper(), c.one_liner, c.detail, c.source_note]
-	card.visible = true
+	card.hide()
+	var m:Node=ev.main()
+	if m and m.has_node("InfoCards"):
+		m.get_node("InfoCards").remember("lore:"+c.id,c.title,c.one_liner+"\n\n"+c.detail,source_line(c),false)
+	# Info cards stay quiet during Story; show the card as a Greenville note instead.
+	if m and m.content and not m.free_play():
+		var life = m.get("lifestyle")
+		if life and life.guide and life.guide.get("lore_notes"):
+			life.guide.lore_notes.show_note({"title": c.title, "text": c.one_liner + " " + c.detail, "source": c.get("source_title", c.source_note)}, "LORE CARD")
 	if c.id not in read_ids():
-		ev.claim("lore:" + c.id, BUCKS, "Lore: " + c.title, "")
+		if c.get("solemn", false):
+			# Hard history (segregation, the sit-ins) is read, never paid for.
+			if m: m.save.get_or_add("found", []).append("lore:" + c.id)
+		else:
+			ev.claim("lore:" + c.id, BUCKS, "Lore: " + c.title, "")

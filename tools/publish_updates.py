@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Publish signed native content + installers. Existing ABI boundaries must match.
+Usage: python tools/publish_updates.py --build b18 --notes 'Release notes'
+Run tools/install_update_nginx.sh once to expose the data-pool directory.
+Signing key stays outside the repository/web root. stable.json is replaced last.
+"""
+import argparse,base64,hashlib,html,json,os,re,shutil,subprocess,tempfile,zipfile
+from pathlib import Path
+from build_content_patch import build as build_patch
+ROOT=Path(__file__).resolve().parents[1]
+BASE='https://bmeares.com/greenville/update/'
+
+def digest(path):
+    with path.open('rb') as stream: return hashlib.file_digest(stream,'sha256').hexdigest()
+
+def sign(payload,key):
+    raw=json.dumps(payload,separators=(',',':'),sort_keys=True)
+    signature=subprocess.run(['openssl','dgst','-sha256','-sign',str(key)],input=raw.encode(),capture_output=True,check=True).stdout
+    return json.dumps({'payload':raw,'signature':base64.b64encode(signature).decode()},separators=(',',':'))+'\n'
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--build',required=True)
+    ap.add_argument('--notes',required=True)
+    ap.add_argument('--root',type=Path,default=Path('/mnt/data_pool/greenville/update'))
+    ap.add_argument('--key',type=Path,default=Path.home()/'.config/swamp-rabbit-surfers/update-signing.pem')
+    args=ap.parse_args()
+    assert len(args.notes)<=240, "Keep release notes within 240 characters for the in-game update screen."
+    assert re.fullmatch(r'b[0-9]+',args.build)
+    release=ROOT/f'build/{args.build}-release'
+    subprocess.run(['sha256sum','-c','SHA256SUMS'],cwd=release,check=True)
+    provenance=json.loads((release/'release-source.json').read_text())
+    launcher=json.loads((release/'launcher-source.json').read_text()) if (release/'launcher-source.json').exists() else {}
+    provenance.update(launcher)
+    for name,expected in provenance.items():assert digest(ROOT/name)==expected, f'Source changed after export: {name}'
+    version=re.search(r'config/version="([^"]+)"',(ROOT/'game/project.godot').read_text()).group(1)
+    abi=int(re.search(r'const ABI := (\d+)',(ROOT/'game/update/updater.gd').read_text()).group(1))
+    with tempfile.TemporaryDirectory(prefix='srs-engine-info-') as directory:
+        probe=Path(directory)/'version.gd'
+        probe.write_text('extends SceneTree\nfunc _initialize():\n print("ENGINE ",Engine.get_version_info().string)\n quit()\n')
+        result=subprocess.run(['godot','--headless','--script',str(probe)],capture_output=True,text=True,check=True)
+        engine=next(line[7:] for line in result.stdout.splitlines() if line.startswith('ENGINE '))
+    # Updates cannot change the running engine, initial ProjectSettings, first
+    # autoload or native extension ABI. Refuse publication instead of claiming
+    # these unsupported changes will activate from a resource pack.
+    project=re.sub(r'config/version="[^"]+"','config/version="CONTENT_VERSION"',(ROOT/'game/project.godot').read_text())
+    boundary={'engine':engine,'project':hashlib.sha256(project.encode()).hexdigest(),
+              'launcher':launcher,'bootstrap':digest(ROOT/'game/update/updater.gd'),'public_key':digest(ROOT/'game/update/public.pem'),
+              'native_export_options':[line for line in (ROOT/'game/export_presets.cfg').read_text().splitlines() if line.startswith(('permissions/','architectures/','binary_format/','package/unique_name='))],
+              'native':{str(p.relative_to(ROOT/'game')):digest(p) for p in sorted((ROOT/'game/addons').rglob('*')) if p.is_file() and (p.suffix in ('.so','.dylib','.gdextension') or '.framework/' in str(p))}}
+    args.root.mkdir(parents=True,exist_ok=True)
+    boundary_path=args.root/f'abi-{abi}.json'
+    if boundary_path.exists():
+        assert json.loads(boundary_path.read_text())==boundary, 'Native/bootstrap boundary changed: bump ABI and ship a new installer.'
+    stable=args.root/'stable.json'
+    if stable.exists():
+        previous=json.loads(json.loads(stable.read_text())['payload'])['version']
+        assert tuple(map(int,version.split('.')))>tuple(map(int,previous.split('.'))), 'Stable releases must increase monotonically.'
+    destination=args.root/'releases'/version
+    assert not destination.exists(), 'Release versions are immutable; increment the version.'
+    stage=args.root/f'.staging-{version}-{os.getpid()}'
+    stage.mkdir()
+    try:
+        platforms={}
+        files={'linux':release/f'swamp_rabbit_surfers-{version}-linux.tar.gz',
+               'android':release/f'android/swamp_rabbit_surfers-{version}.apk',
+               'macos':release/f'macos/swamp_rabbit_surfers-{version}-macos.zip'}
+        for platform,installer in files.items():
+            assert installer.exists(), installer
+            shutil.copy2(installer,stage/installer.name)
+            pack=stage/f'{platform}-content.pck'
+            if (release/'content').exists():
+                pack=stage/(platform+'-content'+('.zip' if platform=='android' else '.pck'))
+                shutil.copy2(release/'content'/pack.name,pack)
+            elif platform=='linux': shutil.copy2(release/'linux/swamp_rabbit_surfers.pck',pack)
+            elif platform=='macos':
+                with zipfile.ZipFile(installer) as source:
+                    names=[name for name in source.namelist() if name.endswith('.pck')]
+                    assert len(names)==1, names
+                    with source.open(names[0]) as src, pack.open('wb') as dst: shutil.copyfileobj(src,dst)
+            else:
+                pack=stage/'android-content.zip'
+                with zipfile.ZipFile(installer) as source, zipfile.ZipFile(pack,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as target:
+                    for entry in source.infolist():
+                        if entry.filename.startswith('assets/') and not entry.is_dir():
+                            target.writestr(entry.filename.removeprefix('assets/'),source.read(entry))
+            platforms[platform]={'url':BASE+f'releases/{version}/{pack.name}','bytes':pack.stat().st_size,'sha256':digest(pack),
+                                 'installer':BASE+f'releases/{version}/{installer.name}'}
+        # Publish patches against EVERY compatible release, not just the newest two,
+        # so a player who skipped one or more updates still gets a small patch from
+        # the pack they actually have installed. Releases are full snapshots, so one
+        # patch from any base reconstructs the complete new pack (nothing is missed);
+        # a base without a usable patch falls back to the verified full download.
+        candidates=[]
+        for old in (args.root/'releases').glob('*/manifest.json'):
+            prior=json.loads(json.loads(old.read_text())['payload'])
+            if prior.get('abi')==abi and prior.get('engine')==engine:
+                candidates.append((tuple(map(int,prior['version'].split('.'))),old.parent,prior))
+        for _order,old_dir,prior in sorted(candidates,reverse=True):
+            for platform,item in platforms.items():
+                old_item=prior.get('platforms',{}).get(platform,{})
+                if not old_item:continue
+                base_pack=old_dir/old_item['url'].rsplit('/',1)[-1]
+                new_pack=stage/item['url'].rsplit('/',1)[-1]
+                patch_file=stage/f"{platform}-from-{prior['version']}.patch.zip"
+                try:
+                    info=build_patch(base_pack,new_pack,patch_file)
+                except ValueError:
+                    patch_file.unlink(missing_ok=True)
+                    continue
+                if info['bytes']>=item['bytes']*.85:
+                    patch_file.unlink()
+                    continue
+                info.update(url=BASE+f'releases/{version}/{patch_file.name}',from_version=prior['version'])
+                item.setdefault('patches',[]).append(info)
+                print(f"PATCH {platform} {prior['version']} -> {version}: {info['bytes']} bytes / {item['bytes']} full",flush=True)
+        for platform,item in platforms.items():
+            patched={p['from_version'] for p in item.get('patches',[])}
+            missing=[c[2]['version'] for c in sorted(candidates) if c[2]['version'] not in patched and c[2].get('platforms',{}).get(platform)]
+            print(f"COVERAGE {platform}: patches from {len(patched)} of {len(patched)+len(missing)} compatible releases"+(f"; full download from {', '.join(missing)}" if missing else ''),flush=True)
+        payload={'schema':1,'version':version,'abi':abi,'engine':engine,'notes':args.notes,'platforms':platforms}
+        envelope=sign(payload,args.key)
+        # Assert the private signing key actually matches the bundled trust root.
+        raw=json.loads(envelope)
+        sig=stage/'signature.tmp';sig.write_bytes(base64.b64decode(raw['signature']))
+        subprocess.run(['openssl','dgst','-sha256','-verify',str(ROOT/'game/update/public.pem'),'-signature',str(sig)],input=raw['payload'].encode(),check=True)
+        sig.unlink()
+        (stage/'manifest.json').write_text(envelope)
+        (stage/'SHA256SUMS').write_text(''.join(f'{digest(p)}  {p.name}\n' for p in sorted(stage.iterdir()) if p.is_file()))
+        for p in stage.iterdir():p.chmod(0o644)
+        stage.chmod(0o755)
+        destination.parent.mkdir(exist_ok=True)
+        stage.rename(destination)
+        boundary_path.write_text(json.dumps(boundary,indent=2)+'\n')
+        index='<!doctype html><meta name="viewport" content="width=device-width"><title>Greenville updates</title><style>body{max-width:48rem;margin:3rem auto;padding:1rem;background:#14251f;color:#fff3d8;font:20px system-ui}a{color:#ffd38b}li{margin:1rem 0}</style>'
+        index+=f'<h1>Swamp Rabbit Surfers {html.escape(version)}</h1><p>{html.escape(args.notes)}</p><p>Install this small launcher once, then download game data on first launch. Installed data works offline. Future compatible updates are available in Settings → Game updates, or from the pause menu. Slots and saves are preserved.</p><ul>'
+        for platform,item in platforms.items():index+=f'<li><a href="{html.escape(item["installer"])}">{platform.title()} installer</a></li>'
+        index+='</ul><p>Linux / Steam Deck: extract the complete archive and run launch.sh. Android: install over your existing app. macOS: the app is ad-hoc signed, not notarized.</p><p>Compatible updates use verified small patches when installed data supports them; a full download remains the fallback. Content updates apply after closing and reopening. Engine or native-library upgrades require a new installer.</p>'
+        (args.root/'index.html.next').write_text(index)
+        (args.root/'index.html.next').replace(args.root/'index.html')
+        (args.root/'stable.json.next').write_text(envelope)
+        (args.root/'stable.json.next').replace(args.root/'stable.json')
+        print(f'Published {version}: {BASE}')
+    finally:
+        if stage.exists():shutil.rmtree(stage)
+if __name__=='__main__':main()

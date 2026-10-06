@@ -8,6 +8,7 @@ class Proxy:
 	var t: Node
 	var terrain: Node
 	var segs := []
+	var tree_spots := PackedVector2Array()  # b36: falls_district's downtown lights read the builder's tree spots
 	func height(x: float, z: float) -> float:
 		return t.height(x, z)
 	func surface_y(p: Vector2) -> float:
@@ -72,9 +73,12 @@ func _run() -> void:
 				flat = flat and absf(h[j + 1] - h[j]) / ds <= 0.06
 			if not flat:
 				continue
-			var yc := _ray_y(P[k])
-			var yl := _ray_y(P[k] - N[k] * (hw - 0.2))
-			var yr := _ray_y(P[k] + N[k] * (hw - 0.2))
+			# b36: probes start 2.2 m over the bench's own height, so an overhead deck / the open Wyche arcade's roof is
+			# not mistaken for the walking surface
+			var top_k: float = h[k] + 2.2
+			var yc := _ray_y(P[k], top_k)
+			var yl := _ray_y(P[k] - N[k] * (hw - 0.2), top_k)
+			var yr := _ray_y(P[k] + N[k] * (hw - 0.2), top_k)
 			probes += 1
 			if is_nan(yc) or is_nan(yl) or is_nan(yr):
 				ok(false, "%s sample %d has no collision (%s)" % [pf.id, k, P[k]])
@@ -94,7 +98,7 @@ func _run() -> void:
 				seg += 1
 			var l := P[seg].distance_to(P[seg + 1])
 			var pos := P[seg].lerp(P[seg + 1], clampf((s - acc) / maxf(l, 1e-6), 0.0, 1.0))
-			var yc2 := _ray_y(pos)
+			var yc2 := _ray_y(pos, lerpf(h[seg], h[mini(seg + 1, h.size() - 1)], clampf((s - acc) / maxf(l, 1e-6), 0.0, 1.0)) + 2.2)
 			if not is_nan(yc2) and not is_nan(prev):
 				var step := absf(yc2 - prev)
 				if step > 0.12:

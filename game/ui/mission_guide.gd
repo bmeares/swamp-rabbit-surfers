@@ -1,0 +1,456 @@
+extends CanvasLayer
+# One readable objective, one world beacon and a smooth camera-relative arrow.
+var main: Node
+var card: Label
+var heading: Label
+var navigation: Label
+var task_progress: ProgressBar
+var progress_label: Label
+var panel: PanelContainer
+# b35: the card peeks (fades in, holds PEEK_S, fades out) on a new mission / step; peek() shows it again on demand.
+const PEEK_S := 6.0
+const PEEK_FADE := 0.8
+var peek_t := 99.0            # seconds since the last peek
+var _fade := 0.0
+var road_arrows: MultiMeshInstance3D
+var road_timer := 0.0
+# b33 calm arrows: route-pinned road markings. Each live arrow: {pos, tpos (Vector3), rot, trot (Quaternion), a, ta
+# (opacity now / wanted), s (arc length), ver (route version), k (slot along the route)}.
+const ARROW_SPACING := 10.0   # m between arrows along the route
+const ARROW_AHEAD := 115.0    # m of route ahead that carries arrows
+const ARROW_MAX := 16
+const ARROW_LIFT := 0.2       # m above the drawn surface (the shader draws no depth, so no fight with the road)
+const ARROW_LANE := 2.0       # m right of the street centre line (b33 QA: off the double yellow)
+var arrows: Array[Dictionary] = []
+var _arrow_s := -1.0          # smoothed arc length of the player along the route
+var _arrow_ver := -1
+var _wp_init := false
+var _arrow_id := 0
+var waypoint: Polygon2D
+var beacon: Node3D
+var near_action := "Meet here"
+var target := Vector3.INF
+var timer := 0.0
+var summary := ""
+var objective_key := ""
+var dp := 1.0
+var road = preload("res://content/road_guidance.gd").new()
+var route_map: Control
+var map_timer := 0.0
+var onboarding: CanvasLayer
+var lore_notes: CanvasLayer
+
+func _ready():
+	layer = 9
+	panel = PanelContainer.new()
+	panel.name = "MissionPanel"
+	# b35 (Bennett): no Help / Minimize / Hide buttons. The card is a quiet, non-interactive peek: it fades in for a
+	# few seconds when a mission starts or its step changes, then fades away; the map always shows the full card.
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.theme = main.MENUS.make_theme()
+	var style: StyleBoxFlat = main.MENUS._box(Color(main.MENUS.INK, 0.74), Color(main.MENUS.ACCENT, 0.45), 1, 14, 18, 10)
+	style.shadow_color = Color(0, 0, 0, 0.28)
+	style.shadow_size = 12
+	style.shadow_offset = Vector2(0, 3)
+	panel.add_theme_stylebox_override("panel", style)
+	panel.modulate.a = 0.0
+	add_child(panel)
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 4)
+	panel.add_child(column)
+	heading = Label.new()
+	heading.theme_type_variation = "SmallCaps"
+	heading.add_theme_color_override("font_color", main.MENUS.ACCENT)
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	card = Label.new()
+	card.name = "CurrentMission"
+	card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card.add_theme_color_override("font_color", main.MENUS.TEXT)
+	column.add_child(card)
+	navigation = Label.new()
+	navigation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	navigation.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	navigation.add_theme_color_override("font_color", Color(main.MENUS.TEXT, 0.78))
+	column.add_child(navigation)
+	task_progress=ProgressBar.new();task_progress.show_percentage=false;task_progress.custom_minimum_size.y=6;column.add_child(task_progress);task_progress.hide()
+	progress_label=Label.new();progress_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;progress_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;column.add_child(progress_label);progress_label.hide()
+	for c in column.get_children(): c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	waypoint = Polygon2D.new()
+	waypoint.name = "MissionArrow"
+	waypoint.color = Color("ffe4a6")
+	add_child(waypoint)
+	_build_road_arrows()
+	_build_beacon()
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+	# b32: the first-steps walkthrough (and last-used input device) and the Greenville notes ride along.
+	onboarding = preload("res://ui/onboarding.gd").new()
+	onboarding.main = main
+	add_child(onboarding)
+	lore_notes = preload("res://ui/lore_notes.gd").new()
+	lore_notes.main = main
+	add_child(lore_notes)
+
+func _layout():
+	var touch: bool = preload("res://ui/touch_controls.gd").wanted()
+	dp = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if touch else 1.0
+	var size := get_viewport().get_visible_rect().size
+	var portrait := size.y > size.x
+	var width := minf(size.x - 32 * dp, (390 if touch else 480) * dp)
+	if not portrait: width = minf(width, size.x * 0.48)
+	panel.position = Vector2((size.x - width) * 0.5, (106 * dp if touch and portrait else 18 * dp))
+	panel.size.x = width
+	panel.custom_minimum_size.x = width
+	panel.reset_size()
+	heading.add_theme_font_size_override("font_size", int(15 * dp))
+	card.add_theme_font_size_override("font_size", int(18 * dp))
+	navigation.add_theme_font_size_override("font_size", int(15 * dp))
+	progress_label.add_theme_font_size_override("font_size",int(15*dp))
+	waypoint.polygon = PackedVector2Array([Vector2(0,-15),Vector2(11,12),Vector2(0,6),Vector2(-11,12)])
+	waypoint.scale = Vector2.ONE * dp
+
+func _build_beacon():
+	beacon = Node3D.new()
+	beacon.name = "MissionBeacon"
+	main.add_child.call_deferred(beacon)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1, .77, .3, .28)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var beam := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = .7
+	mesh.bottom_radius = 1.15
+	mesh.height = 24
+	mesh.radial_segments = 16
+	beam.mesh = mesh
+	beam.material_override = mat
+	beam.position.y = 12
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beacon.add_child(beam)
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 1.3
+	torus.outer_radius = 1.48
+	torus.rings = 24
+	torus.ring_segments = 8
+	ring.mesh = torus
+	ring.position.y = .12
+	var solid: StandardMaterial3D = mat.duplicate()
+	solid.albedo_color = Color("ffcf70")
+	solid.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	ring.material_override = solid
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beacon.add_child(ring)
+	beacon.visible = false
+
+# b33 QA: _process stops when the tree pauses, so the "hide while paused" test below never ran and the guide card stayed
+# frozen on screen behind the (translucent) pause menu, overlapping its tabs. Hide it as the pause lands; the next
+# _process after unpausing restores it.
+func _notification(what):
+	if what == NOTIFICATION_PAUSED:
+		for c in [panel, card]:
+			if is_instance_valid(c): c.visible = false
+
+func _process(dt):
+	# Labels reflow one layout pass after a resize or objective change.
+	panel.size.y = panel.get_combined_minimum_size().y
+	if not main.get("menus") or not main.get("lifestyle"): return
+	if not is_instance_valid(route_map) and main.map:
+		route_map = Control.new()
+		route_map.name = "MissionRoute"
+		route_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		main.map.add_child(route_map)
+		route_map.draw.connect(_draw_route)
+	map_timer -= dt
+	if map_timer<=0 and is_instance_valid(route_map):
+		map_timer = .1
+		if main.map.visible: route_map.queue_redraw()
+	var p = main.me()
+	if not beacon.is_inside_tree(): return
+	var showing: bool = not main.save.get("mission_guidance_hidden",false) and p != null and main.menus.title_ui == null and not get_tree().paused and not main.free_play() and not main.lifestyle.inside and main.lifestyle.concert_return.is_empty() and not ControllerUI.blocks_gameplay() and not (main.world_missions and main.world_missions.arena and main.world_missions.arena.active()) and not (onboarding and onboarding.stage == "welcome")
+	_tick_peek(dt, showing)
+	if is_instance_valid(road_arrows): road_arrows.visible = showing
+	waypoint.visible = false
+	beacon.visible = false
+	if not showing: return
+	if main.content == null: return  # b36: a co-op client without content (main._start) has no missions to guide
+	var progress:Dictionary=main.world_missions.guidance_progress() if main.world_missions and main.world_missions.has_method("guidance_progress") else {}
+	task_progress.visible=progress.get("visible",false);progress_label.visible=task_progress.visible
+	if task_progress.visible:
+		task_progress.max_value=maxf(1,progress.get("max",1));task_progress.value=progress.get("value",0);progress_label.text=progress.get("label","")
+	timer -= dt
+	if timer <= 0:
+		timer = .25
+		var next_summary: String = main.content.mission_text()
+		var next_key := _objective_key(next_summary)
+		if next_key!=objective_key:
+			peek()
+		objective_key = next_key
+		summary = next_summary
+		var lines := summary.split("\n", true, 1)
+		heading.text = lines[0]
+		card.text = lines[1] if lines.size() > 1 else lines[0]
+		var marks: Array = main.content.story_marks()
+		target = Vector3.INF
+		near_action = "Meet here"
+		if not marks.is_empty():
+			near_action = marks[0].get("near_action", "Meet here")
+			var at: Vector2 = marks[0].xz
+			target = marks[0].get("position", main.ground(at))
+			for npc in main.content.npcs.values():
+				if at.distance_squared_to(Vector2(npc.position.x, npc.position.z)) < 1: target = npc.global_position
+	if not target.is_finite():
+		if is_instance_valid(road_arrows): road_arrows.hide()
+		arrows.clear()
+		road.path.clear()
+		road.destination = Vector2.INF
+		navigation.text = "Explore, revisit friends, and enjoy Greenville."
+		return
+	var at := Vector2(p.global_position.x,p.global_position.z)
+	road.update(at,Vector2(target.x,target.z),dt)
+	var aim := target
+	_tick_arrows(dt, at)
+	var delta: Vector3 = aim - p.global_position
+	var distance := at.distance_to(Vector2(target.x,target.z))
+	beacon.global_position = target
+	beacon.visible = distance > 3.5
+	if distance < 6.0: peek_t = minf(peek_t, PEEK_S * 0.5)  # arriving: the card holds "Meet here" while you are there
+	var local: Vector3 = (p.cam.global_basis if p.cam else p.global_basis).inverse() * delta
+	var direction := "Ahead" if absf(local.z) >= absf(local.x) and local.z < 0 else "Turn around" if absf(local.z) >= absf(local.x) else "To your right" if local.x > 0 else "To your left"
+	var map_hint: String = {"touch": "Tap Map", "pad": "LB Map", "kb": "M Map"}[preload("res://ui/input_prompts.gd").device()]
+	if main and main.has_method("map_block_reason") and main.map_block_reason() != "": map_hint = ""  # b36: no map hint while a story beat blocks the map
+	navigation.text = "%s\n%s%s" % [near_action if distance < 5 else road.instruction if road.ready else direction, preload("res://ui/units.gd").distance(road.remaining if road.ready else distance), (" · " + map_hint) if map_hint != "" else ""]
+	if distance > 4 and p.cam:
+		var size := get_viewport().get_visible_rect().size
+		var point: Vector2 = p.cam.unproject_position(aim + Vector3.UP * 1.0)
+		if p.cam.is_position_behind(aim): point = Vector2(0 if local.x < 0 else size.x, size.y * .55)
+		var top: float = maxf((panel.position.y+panel.size.y if panel.visible else 0.0) + 24 * dp, 100 * dp)
+		var wp := Vector2(clampf(point.x, 24 * dp, size.x - 24 * dp), clampf(point.y, top, size.y - 120 * dp))
+		var wr := Vector2(local.x, local.z).angle() + PI / 2
+		var k := 1.0 - exp(-10.0 * dt)  # b33: eased, not snapped (the camera's own jitter no longer shakes it)
+		waypoint.position = wp if not _wp_init else waypoint.position.lerp(wp, k)
+		waypoint.rotation = wr if not _wp_init else lerp_angle(waypoint.rotation, wr, k)
+		_wp_init = true
+		waypoint.visible = true
+
+# Show the card again for PEEK_S seconds (a new mission or step, guidance switched back on, Pause -> "Show mission").
+func peek():
+	peek_t = 0.0
+
+func _tick_peek(dt: float, showing: bool):
+	if showing: peek_t += dt
+	var want := 1.0 if showing and peek_t < PEEK_S else 0.0
+	_fade = move_toward(_fade, want, dt / (0.35 if want > _fade else PEEK_FADE))
+	panel.modulate.a = _fade
+	panel.visible = showing and _fade > 0.01
+	card.visible = panel.visible
+
+func _draw_route():
+	if main.free_play() or road.path.size()<2: return
+	var pixels := PackedVector2Array()
+	for point in road.path: pixels.append(main.map.to_map(point))
+	route_map.draw_polyline(pixels,Color("123e47"),8,true)
+	route_map.draw_polyline(pixels,Color("62e1ee"),4,true)
+	for i in range(2,pixels.size()-1,5):
+		var dir := (pixels[i+1]-pixels[i]).normalized()
+		var side := dir.orthogonal()
+		route_map.draw_polyline(PackedVector2Array([pixels[i]-dir*7+side*4,pixels[i],pixels[i]-dir*7-side*4]),Color.WHITE,2,true)
+
+func _build_road_arrows():
+	road_arrows = MultiMeshInstance3D.new()
+	road_arrows.name = "RoadGuidanceArrows"
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(3.2, 3.2)
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://ui/guide_arrow.gdshader")
+	mesh.material = mat
+	road_arrows.multimesh = MultiMesh.new()
+	road_arrows.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	road_arrows.multimesh.use_custom_data = true
+	road_arrows.multimesh.mesh = mesh
+	road_arrows.multimesh.instance_count = ARROW_MAX
+	road_arrows.multimesh.visible_instance_count = 0
+	road_arrows.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# b34: placed from _process, not the physics tick: never physics-interpolated (Deck / Low turn interpolation on)
+	road_arrows.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if main: main.add_child.call_deferred(road_arrows)
+
+func _free_slot() -> int:
+	var taken := {}
+	for ar in arrows: taken[ar.slot] = true
+	for i in ARROW_MAX:
+		if not taken.has(i): return i
+	return -1
+
+func _ground(xz: Vector2) -> Vector3:
+	return main.ground(xz) if main and main.has_method("ground") else Vector3(xz.x, 0.0, xz.y)
+
+# b33 QA: the route runs on street centre lines, so the chevrons sat on the double yellow and the paint cut through
+# them. On a carriageway they move to the right-hand lane (US traffic side) when the whole chevron still fits on the
+# street; on trails and narrow lanes they stay centred. Decided once per placed arrow from fixed data: no jitter.
+func _lane_offset(xz: Vector2, d: Vector2) -> float:
+	var w = main.get_node_or_null("World") if main else null
+	if w == null or not w.has_method("in_carriageway"):
+		return 0.0
+	var right := Vector2(-d.y, d.x)
+	for off in [ARROW_LANE, ARROW_LANE * 0.7]:
+		if w.in_carriageway(xz + right * (off + 1.5)) and w.in_carriageway(xz + right * off):
+			return off
+	return 0.0
+
+# Where arrow slot k of the current route sits: on the route at k * spacing, heading smoothed over the bend, on the
+# drawn surface (measured once when the arrow is placed, never re-sampled while it lives: no height flicker between
+# surfaces), tilted to the slope only when both ends agree (not across a kerb or a deck edge).
+func _arrow_target(s: float) -> Array:
+	var smp: Array = road.sample(s, 3.0)
+	var xz: Vector2 = smp[0]
+	var d: Vector2 = smp[1]
+	xz += Vector2(-d.y, d.x) * _lane_offset(xz, d)
+	var c := _ground(xz)
+	var f := _ground(xz + d * 1.1)
+	var b := _ground(xz - d * 1.1)
+	var dy := f.y - b.y
+	var fwd := Vector3(d.x, dy / 2.2 if absf(dy) < 0.6 and absf((f.y + b.y) * 0.5 - c.y) < 0.25 else 0.0, d.y).normalized()
+	var right := fwd.cross(Vector3.UP).normalized()
+	var up := right.cross(fwd)
+	return [c + up * ARROW_LIFT, Basis(right, up, -fwd).get_rotation_quaternion()]
+
+# Per frame: which slots of the route ahead should show, fade them in / out, glide any arrow whose spot moved (a new
+# route) instead of popping it, and write the MultiMesh. A dozen arrows: cheap.
+func _tick_arrows(dt: float, at: Vector2):
+	if not is_instance_valid(road_arrows):
+		return
+	var want := {}
+	var near_goal := not target.is_finite() or at.distance_to(Vector2(target.x, target.z)) < 15.0
+	if road.ready and road.path.size() >= 2 and not near_goal:
+		if road.version != _arrow_ver:
+			_arrow_ver = road.version
+			_arrow_s = road.progress
+		# the player's place along the route, eased: a sideways step or a corner cut cannot jerk the arrow window
+		_arrow_s = lerpf(_arrow_s, road.progress, 1.0 - exp(-4.0 * dt))
+		var goal_s := road.length()
+		var k0 := ceili((_arrow_s + 3.0) / ARROW_SPACING)
+		var k1 := floori(minf(_arrow_s + ARROW_AHEAD, goal_s - 8.0) / ARROW_SPACING)
+		for k in range(k0, k1 + 1):
+			want[k] = true
+	# existing arrows of this route keep their slot; others fade out (and may be adopted by a new slot nearby)
+	var spare: Array[Dictionary] = []
+	var have := {}
+	for ar in arrows:
+		if ar.ver == _arrow_ver and want.has(ar.k):
+			have[ar.k] = ar
+		else:
+			ar.ta = 0.0
+			if ar.ver != _arrow_ver: spare.append(ar)
+	for k in want:
+		if have.has(k):
+			continue
+		var s := float(k) * ARROW_SPACING
+		var tg := _arrow_target(s)
+		var ar: Dictionary = {}
+		for o in spare:  # a new route through the same street: the old arrow glides to its new spot
+			if (o.pos as Vector3).distance_to(tg[0]) < 7.0:
+				ar = o
+				spare.erase(o)
+				break
+		if ar.is_empty():
+			var slot := _free_slot()
+			if slot < 0:
+				continue  # all slots busy (old arrows still fading out): this one comes a moment later
+			_arrow_id += 1
+			ar = {"pos": tg[0], "rot": tg[1], "a": 0.0, "id": _arrow_id, "slot": slot}
+			arrows.append(ar)
+		ar.tpos = tg[0]; ar.trot = tg[1]; ar.s = s; ar.k = k; ar.ver = _arrow_ver
+		have[k] = ar
+	var kp := 1.0 - exp(-6.0 * dt)
+	var live: Array[Dictionary] = []
+	for ar in arrows:
+		if ar.ver == _arrow_ver and want.has(ar.k):
+			var ahead: float = ar.s - _arrow_s  # fade with distance along the route at both ends of the window
+			ar.ta = smoothstep(3.0, 11.0, ahead) * (1.0 - smoothstep(ARROW_AHEAD - 30.0, ARROW_AHEAD, ahead))
+		ar.a = move_toward(ar.a, ar.ta, dt * 1.8)  # ~0.5 s fades
+		ar.pos = (ar.pos as Vector3).lerp(ar.tpos, kp)
+		ar.rot = (ar.rot as Quaternion).slerp(ar.trot, kp)
+		if ar.a > 0.002 or ar.ta > 0.0:
+			live.append(ar)
+	arrows = live
+	# b34 (Bennett: "when biking on street, the blue navigation arrows flicker"): the instances used to be re-sorted by
+	# opacity every frame, so instance i changed arrow whenever a fade crossed another (all the time at bike speed:
+	# an arrow fades in / out every ~1 s), and visible_instance_count jumped with them. Under physics interpolation
+	# (Deck / Low tier) the renderer drew a re-assigned instance between its old and new arrow's spots for a frame.
+	# Now every arrow owns one MultiMesh slot for its whole life; a free slot is drawn at zero opacity.
+	var mm := road_arrows.multimesh
+	var used := {}
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for ar in live:
+		var i: int = ar.slot
+		used[i] = true
+		mm.set_instance_transform(i, Transform3D(Basis(ar.rot), ar.pos))
+		mm.set_instance_custom_data(i, Color(ar.a, ar.s, 0.0, 0.0))
+		lo = lo.min(ar.pos); hi = hi.max(ar.pos)
+	for i in ARROW_MAX:
+		if not used.has(i):
+			mm.set_instance_custom_data(i, Color(0.0, 0.0, 0.0, 0.0))
+	var n := live.size()
+	mm.visible_instance_count = ARROW_MAX if n > 0 else 0
+	# the MultiMesh keeps the bounds of its first transforms otherwise, and frustum culling toggled the arrows
+	road_arrows.custom_aabb = AABB(lo - Vector3(2, 1, 2), hi - lo + Vector3(4, 2, 4)) if n > 0 else AABB(Vector3.ZERO, Vector3.ONE * .01)
+
+func _exit_tree():
+	if is_instance_valid(road_arrows): road_arrows.queue_free()
+	road.shutdown()
+	if is_instance_valid(route_map): route_map.queue_free()
+	if is_instance_valid(beacon): beacon.queue_free()
+
+func _objective_key(fallback:String) -> String:
+	var quests:Dictionary=main.content.st().get("quests",{})
+	var selected:String=main.content.st().get("tracked_world_mission","")
+	if selected != "" and main.content.data.quests.has(selected) and not quests.has(selected): return "meet:"+selected
+	if not quests.has(selected):
+		selected=""
+		for id in quests:
+			if main.content.data.quests.get(id,{}).get("story",false):selected=id;break
+	if selected=="":return fallback
+	var state:Dictionary=quests[selected]
+	return "%s:%d:%d:%d"%[selected,int(state.get("step",0)),int(state.get("world_route",{}).get("index",-1)),int(state.get("n",0)) if main.content.step(selected).type=="deliver" else 0]
+
+# b35: the map's mission card when STORY's story_state node is absent (or has no active mission). {} in Free Play
+# or when nothing is active or offered. Keys: title, giver, objective, step_text, progress (0..1, or -1), progress_label,
+# state ("active" / "next").
+func mission_summary() -> Dictionary:
+	if main == null or main.content == null or main.free_play(): return {}
+	var c = main.content
+	var quests: Dictionary = c.st().get("quests", {})
+	var id := ""
+	if main.world_missions and main.world_missions.has_method("tracked_id"): id = main.world_missions.tracked_id()
+	if id == "":
+		for q in quests:
+			if c.data.quests.get(q, {}).get("story", false): id = q; break
+	if id == "" and c.has_method("active_side_quest"): id = c.active_side_quest()
+	if id == "":
+		for q in c.data.quests.values():
+			if q.get("story", false) and c.quest_available(q, false): id = q.id; break
+	if id == "" or not c.data.quests.has(id): return {}
+	var q: Dictionary = c.data.quests[id]
+	var active := quests.has(id)
+	var lines: PackedStringArray = c.mission_text().split("\n", true, 1)
+	var giver: String = str(c.npc(str(q.get("giver", ""))).get("name", "")) if q.get("giver") else ""
+	var out := {"id": id, "title": str(q.get("title", lines[0])), "giver": giver, "objective": lines[1] if lines.size() > 1 else str(q.get("description", "")),
+		"step_text": "", "progress": -1.0, "progress_label": "", "state": "active" if active else "next"}
+	if active:
+		var n: int = q.get("steps", []).size()
+		var stp: int = int(quests[id].get("step", 0))
+		out.step_text = "Step %d of %d" % [stp + 1, n]
+		out.progress = float(stp) / float(maxi(n, 1))
+		var gp: Dictionary = main.world_missions.guidance_progress() if main.world_missions and main.world_missions.has_method("guidance_progress") else {}
+		if gp.get("visible", false):
+			out.progress_label = str(gp.get("label", ""))
+			out.progress = (float(stp) + clampf(float(gp.get("value", 0)) / maxf(1.0, float(gp.get("max", 1))), 0.0, 1.0)) / float(maxi(n, 1))
+	return out

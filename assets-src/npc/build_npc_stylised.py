@@ -923,6 +923,49 @@ class Builder:
         tip = Vector((0, pts[-1][0].y * 0 + sum(q.y for q in pts[-1]) / n, z_end - 0.02 * hs))
         grid_surface(P, pts, w_, self.M("hair"), lambda a, b: self.SW("hair"), pole1=tip)
 
+    HELMET_RIM = staticmethod(lambda az: 0.34 - 0.24 * max(0.0, -math.cos(az)) ** 1.6)  # helmet(): lower edge elevation
+
+    def hair_under(self, style, shape):
+        """b36: the part of a long style that shows below a bike helmet (or a hat), worn with hair_tucked: a band from
+        just under the helmet lip down to the style's own hem (open across the brow), plus the bob's / long hair's
+        length, or for the ponytail a low tail tied at the nape that comes out from under the back of the helmet."""
+        r = self.r
+        hs = r.hs
+        P = Part()
+
+        def fl(front, side, back, part=0.12, open_face=False):
+            def f(az):
+                c = math.cos(az)
+                if c >= 0:
+                    k = smooth(0.35, 0.75, c) if open_face else c ** 1.5
+                    return side + (front - side) * k - part * math.exp(-((az - 0.42) / 0.32) ** 2) + part * 0.5 * math.exp(-((az + 0.35) / 0.3) ** 2)
+                return side + (back - side) * (-c) ** 1.2
+            return f
+        if style in ("bob", "long"):
+            lo = fl(0.36, -0.66 if style == "bob" else -0.68, -0.52 if style == "bob" else -0.56, 0.07, True)
+            th = lambda az, el: (0.016 + 0.012 * max(0, math.sin(el)) + 0.008 * (1 - abs(math.sin(el)))) * hs
+        else:  # ponytail
+            lo = fl(0.46, 0.05, -0.40)
+            th = lambda az, el: (0.008 + 0.012 * max(0, math.sin(el))) * hs
+        # the band starts at the helmet's inner seat row (rim - 0.075) with no thickness and swells below it, so the
+        # helmet lip (and a hat's cuff) closes over its top edge instead of the hair poking out through the lip
+        top = lambda az: self.HELMET_RIM(az) - 0.075
+        thk = lambda az, el: th(az, el) * smooth(top(az), top(az) - 0.09, el)
+        a0 = next(k * math.pi / 180 for k in range(0, 181) if lo(k * math.pi / 180) < top(k * math.pi / 180) - 0.06)
+        self.hair_shell(P, shape, lambda az: min(lo(az), top(az) - 0.06), thk, az_range=(a0, 2 * math.pi - a0, top),
+                        nu=max(10, int(24 * self.q)), nv=max(3, int(6 * self.q)))
+        if style == "long":
+            self.hair_curtain(P, shape)
+        elif style == "ponytail":
+            n = 10 if self.q > 0.6 else 6
+            # tied low at the nape, well under the back of the helmet / the hat cuff, so the knot never meets the shell
+            a = r.head_point(math.pi, -0.2, 0.01 * hs, shape)
+            path = [a, a + Vector((0, -0.032, -0.016)) * hs, a + Vector((0, -0.06, -0.045)) * hs, a + Vector((0, -0.075, -0.082)) * hs, a + Vector((0, -0.077, -0.108)) * hs]  # short, springing back off the collar
+            tube(P, path, [0.019 * hs, 0.027 * hs, 0.025 * hs, 0.017 * hs, 0.007 * hs], n, r.hair_w, self.M("hair"), self.SW("hair"))
+            tie = self.pal.sw("#D2525A", "cloth")
+            tube(P, [a + Vector((0, -0.01, -0.006)) * hs, a + Vector((0, -0.021, -0.013)) * hs], [0.025 * hs, 0.026 * hs], n, r.head_w, self.M("fixed"), tie)
+        return P
+
     # ---------------- clothes
     def shoes(self, P, hexc, sole, style="sneaker", height=0.0):
         r = self.r
@@ -1067,12 +1110,16 @@ class Builder:
         rings.append([Vector((p.x * 0.9, p.y * 0.9, p.z + 0.004)) for p in rings[-1]])
         rings.insert(0, [r.torso_point(f_top, 2 * math.pi * i / n, off - 0.008) for i in range(n)])
         hipz = r.H
+        yc = r.torso_ring(f_top)[1]
 
         def w(p):
-            t = smooth(hipz + 0.02, hipz - 0.35 * r.s, p.z)
-            side = max(-1.0, min(1.0, p.x / (0.12 * r.s)))
-            wl = t * 0.5 * (0.5 + 0.5 * side)
-            wr = t * 0.5 * (0.5 - 0.5 * side)
+            # b36: skinned to both thighs (all of it at the hem, split left / right within 7 cm of the centre line), so
+            # a striding, pedalling or sitting thigh carries its half of the skirt with it instead of passing through
+            back = smooth(yc + 0.02 * r.s, yc - 0.06 * r.s, p.y)  # 1 behind the hips: the seat stays covered sitting
+            t = smooth(hipz + 0.09 - 0.12 * back, hipz - (0.26 + 0.06 * back) * r.s, p.z) ** 0.8
+            side = max(-1.0, min(1.0, p.x / (0.07 * r.s)))
+            wl = t * (0.5 + 0.5 * side)
+            wr = t * (0.5 - 0.5 * side)
             base = r.torso_w(p)
             k = 1 - wl - wr
             out = {kk: v * k for kk, v in base.items()}
@@ -1085,6 +1132,7 @@ class Builder:
                 return trim
             return sw
         grid_surface(P, rings, w, mask, swf)
+        P.skirt = (z0, z1)  # b36: finish_target slims the legs hidden under it (shrink_under_skirt)
 
     def belt(self, P, f, hexc, off=0.022, buckle="#C9A45C"):
         sw = self.pal.sw(hexc, "cloth")
@@ -1797,6 +1845,7 @@ WARDROBE_OUTFITS = {  # node suffix: (display name, headwear)
     "volunteer": ("Trail volunteer vest", False), "wintercoat": ("Winter coat and scarf", False)}
 WARDROBE_HAIR = {"crop": "Short crop", "curls": "Curls", "ponytail": "Ponytail", "bob": "Bob", "long": "Long",
                  "bald": "Bald", "cap": "Ball cap", "bun": "Top bun", "afro": "Afro"}
+WARDROBE_UNDER = ["ponytail", "long", "bob"]  # b36: styles that come out from under a helmet / hat (hair_under_<style>)
 WARDROBE_FACES = {"male": {"oval": "Classic", "round": "Round", "glasses": "Glasses", "beard": "Beard"},
                   "female": {"oval": "Classic", "round": "Round", "glasses": "Glasses", "freckles": "Freckles"}}
 SKIN_NAMES = ["Porcelain", "Fair", "Light tan", "Tan", "Brown", "Deep brown", "Dark brown"]
@@ -1874,6 +1923,7 @@ def build_wardrobe(target, pal_state):
     arm.name = "rider_rig"
     arm.data.name = "rider_rig"
     rig = Rig(arm, "adult", "average", build)
+    _bake_wave(arm, rig)
     pal = Palette()
     for k in pal_state.get("family_keys", []):
         pal.sw(*k)
@@ -1893,6 +1943,8 @@ def build_wardrobe(target, pal_state):
     P = Part()  # short tucked hair shown instead of the chosen style under helmets
     bld.hair_shell(P, hshape, lambda az: 0.02 + 0.36 * max(0.0, math.cos(az)) ** 2, lambda az, el: 0.006 * rig.hs)  # sideburns and nape only: the brow stays clear under a helmet
     parts["hair_tucked"] = P
+    for h in WARDROBE_UNDER:  # b36: shown with hair_tucked under helmets and hats (gear_visuals.gd)
+        parts["hair_under_" + h] = bld.hair_under(h, hshape)
     bld.tint_override = None
     helmet(bld, hshape, "#FFFFFF", "#3F8F5A", with_hair=False, tint=True)  # registers the riding-helmet swatches: rider_helmet_* shares this palette
     for o in WARDROBE_OUTFITS:
@@ -1926,6 +1978,16 @@ def build_helmet(target, pal_state):
     return rig, arm, front, parts, pal, alb, orm, "rider_wardrobe", True, os.path.join(RIDER_DIR, target + ".glb"), {"target": target, "components": {}, "palette_keys": list(pal.keys)}
 
 
+def _bake_wave(arm, rig):
+    """b35: replace Codex's overhead `wave` (the stylised arm swung clear of the torso) with wave_clip.py's
+    shoulder-attached friendly wave; riders and the wardrobe gain the clip (player.gd celebrate / concert use it)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from wave_clip import bake_wave
+    arm.data.pose_position = "POSE"
+    bake_wave(arm, rig=rig)
+    arm.data.pose_position = "REST"
+
+
 def build_target(target, pal_state):
     if target.startswith("rider_helmet_"):
         return build_helmet(target, pal_state)
@@ -1953,6 +2015,7 @@ def build_target(target, pal_state):
         plant = plant_feet_on_skates(arm)
         arm.data.pose_position = "REST"
     rig = Rig(arm, kind, body, sex)
+    _bake_wave(arm, rig)
     pal = Palette()
     for k in pal_state.get("family_keys", []):  # the NPC family shares ONE palette: indices agree across files
         pal.sw(*k)
@@ -2175,6 +2238,45 @@ def mask_bodies(objs, parts, info):
 
 
 
+SKIRT_SLIM = 0.45  # b36: thigh skin under a skirt loses this share of its girth (fully from 9 cm above the hem)
+
+
+def shrink_under_skirt(ob, rig, zz):
+    """b36: the skirted outfit's own copy of the thighs (body masking gives each outfit its exposed body faces) is
+    slimmed toward the thigh bones where the skirt hides it, so a striding / pedalling / sitting thigh stays inside the
+    skirt that follows it. Ramps back to full girth just above the hem, so the knees and legs below look unchanged.
+    Only skin vertices (COLOR_0.G mask) dominated by a thigh or the hips move. Returns the vertex count."""
+    z0, z1 = zz
+    me = ob.data
+    ca = me.color_attributes.get("Color")
+    if ca is None:
+        return 0
+    names = {g.index: g.name for g in ob.vertex_groups}
+    segs = {k: rig.b[k] for k in ("thigh.L", "thigh.R") if k in rig.b}
+    n = 0
+    for v in me.vertices:
+        if ca.data[v.index].color[1] < 0.5 or not (z1 < v.co.z < z0):
+            continue
+        dom = max(v.groups, key=lambda g: g.weight, default=None)
+        bn = names.get(dom.group, "") if dom else ""
+        if bn not in ("thigh.L", "thigh.R", "hips"):
+            continue
+        side = "thigh.L" if v.co.x > 0 else "thigh.R"
+        if side not in segs:
+            continue
+        a, b = segs[side]
+        d = b - a
+        t = max(0.0, min(1.0, (v.co - a).dot(d) / d.length_squared))
+        q = a + d * t
+        k = smooth(z1 + 0.02, z1 + 0.09, v.co.z) * SKIRT_SLIM
+        if bn == "hips":
+            k *= smooth(rig.H + 0.04, rig.H - 0.04, v.co.z)  # the seat, from just above the hip joint
+        v.co = q + (v.co - q) * (1 - k)
+        n += 1
+    me.update()
+    return n
+
+
 def finish_target(rig, arm, front, parts, pal, alb, orm, matname, masks, glb, info, write_images):
     if write_images:
         img = pal.image(alb)
@@ -2190,6 +2292,9 @@ def finish_target(rig, arm, front, parts, pal, alb, orm, matname, masks, glb, in
         info["components"][name] = P.tris()
     if MASK_BODIES:
         mask_bodies(objs, parts, info)
+        for name, P in parts.items():
+            if getattr(P, "skirt", None) and name in objs and name != "body":
+                info.setdefault("skirt_slim", {})[name] = shrink_under_skirt(objs[name], rig, P.skirt)
     # front reference: front-most point of the default look
     ys = [v.y for n in ("body", "outfit_casual", "face_oval") if n in parts for v in parts[n].v]
     if not ys:

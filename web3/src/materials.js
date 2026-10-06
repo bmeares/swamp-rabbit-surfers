@@ -75,21 +75,25 @@ export function fogShader(uniforms, vs, fs, extra = {}) {
 
 export function makeMaterials(splatTex, meta) {
   const sp = meta.splat;
+  U.uFallsReady ||= {value:0};
   // ---------------- ground ----------------
   const terrain = new THREE.MeshLambertMaterial({ color: 0xffffff });
   terrain.onBeforeCompile = (sh) => {
     sh.uniforms.uSplat = { value: splatTex };
+    sh.uniforms.uFallsReady=U.uFallsReady;
     sh.uniforms.uSpl = { value: new THREE.Vector4(sp.x0, sp.z0, 1 / (sp.w * sp.px), 1 / (sp.h * sp.px)) };
     sh.uniforms.uNight = U.uNight; sh.uniforms.uWet = U.uWet; sh.uniforms.uSnow = U.uSnow;
     sh.uniforms.uGrassA = GROUND.grassA; sh.uniforms.uGrassB = GROUND.grassB; sh.uniforms.uMulch = GROUND.mulch;
     sh.uniforms.uDirt = { value: col(PAL.dirt) }; sh.uniforms.uPaved = { value: col(PAL.paved) }; sh.uniforms.uRock = { value: col('#8a8478') };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', 'varying vec3 vWP; varying vec3 vWN;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = transformed; vWN = normal;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `varying vec3 vWP; varying vec3 vWN; uniform sampler2D uSplat; uniform vec4 uSpl; uniform vec3 uGrassA, uGrassB, uMulch, uDirt, uPaved, uRock; uniform float uWet, uSnow;
+      .replace('#include <common>', `varying vec3 vWP; varying vec3 vWN; uniform sampler2D uSplat; uniform vec4 uSpl; uniform vec3 uGrassA, uGrassB, uMulch, uDirt, uPaved, uRock; uniform float uWet, uSnow,uFallsReady;
         ${GLSL_NOISE}
         #include <common>`)
       .replace('#include <map_fragment>', `
         vec2 wxz = vWP.xz;
+        vec2 core = mat2(-.990268,.139173,-.139173,-.990268) * (wxz-vec2(0.,95.6));
+        if(uFallsReady>0.5 && abs(core.x)<62. && abs(core.y)<40.)discard;
         vec4 spl = texture2D(uSplat, (wxz - uSpl.xy) * uSpl.zw);
         float sum = max(spl.r + spl.g + spl.b + spl.a, 1e-3); spl /= sum;
         float big = fbm2(wxz * 0.011), mid = vnoise(wxz * 0.045), fine = vnoise(wxz * 0.32);

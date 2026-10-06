@@ -25,6 +25,16 @@ const BASE_DB := {"trail": -7.0, "downtown": -9.0, "night": -4.0, "music_box": -
 	"festival": -7.0, "winter": -6.0}
 const WET := ["rain", "storm", "overcast"]  # Weather.state values that bring the rain set
 const KEY := {"spring": "D", "summer": "G", "fall": "G", "winter": "Am"}
+# b37 story / event tracks: ONE music source at a time. Audio.music.play(id, {fade, priority, loop, db}) pushes a track on a
+# priority stack (highest priority, then latest, plays; the generative score and the mission loops duck away under it and
+# come back when the stack empties), stop_story(fade) / stop(id, fade) pop it. Ids (STORY_DIR/<id>.ogg, tools/audio/b37_audio.py):
+# calm_morning (generic calm BGM), finale_rise (ending swell, plays once), holiday_parade (Christmas parade, loops).
+# Priorities used: parade 40, story 50, cutscene 60, ending 70. Old players (district ambience, cutscene music, concert
+# backing) are detected in _external_active() and duck the score the same way.
+const STORY_DIR := "res://assets/v3/audio/music/"
+const STORY_DB := {"calm_morning": -10.0, "finale_rise": -8.0, "holiday_parade": -10.0}
+const PARADE_NEAR := 70.0
+const PARADE_FAR := 110.0
 const FANFARE := {"quest_complete": -12.0, "park_discovered": -10.0, "coin_pickup": -6.0, "church_bell_noon": -10.0}  # event -> duck dB
 
 var festival := false
@@ -46,6 +56,23 @@ var _duck_to := 0.0
 var _swell_until := 0.0
 var _t := 1.0
 var brushes: AudioStreamPlayer
+var parade := false           # events.gd: the Christmas parade is on (holiday_parade near Main St, crowd cheer along the route)
+var sp: Array[AudioStreamPlayer] = []   # story players (crossfade pair)
+var sid := ["", ""]
+var sgain := [0.0, 0.0]
+var swant := [0.0, 0.0]
+var srate := [0.4, 0.4]
+var sdb := [-10.0, -10.0]
+var scur := 0
+var _stack: Array = []
+var _seq := 0
+var _xf := 2.5
+var _parade_on := false
+var cheer: AudioStreamPlayer
+var _cheer_db := -80.0
+var _cheer_want := -80.0
+var _ext := false
+var _ext_t := 0.0
 var rng := RandomNumberGenerator.new()
 
 func _init():
@@ -67,6 +94,14 @@ func _ready():
 		p.volume_db = -80.0
 		add_child(p)
 		players.append(p)
+	for i in 2:
+		var q := AudioStreamPlayer.new()
+		q.bus = "Music"
+		q.volume_db = -80.0
+		q.process_mode = Node.PROCESS_MODE_ALWAYS
+		q.finished.connect(_story_finished.bind(i))
+		add_child(q)
+		sp.append(q)
 	brushes = AudioStreamPlayer.new()
 	brushes.bus = "Music"
 	brushes.stream = _stream("layer_brushes", true)
@@ -167,6 +202,144 @@ static func pick(m: Dictionary, md: String, k: String, avoid: String, r: RandomN
 static func has_set(m: Dictionary, md: String, k: String) -> bool:
 	return m.keys().any(func(n): return m[n].get("mood") == md and m[n].get("key") == k)
 
+# --- b37 story music: the exclusive arbiter -------------------------------------------------------------
+
+func play(id: String, opts := {}) -> bool:
+	var path := id if id.begins_with("res://") else STORY_DIR + id + ".ogg"
+	if not ResourceLoader.exists(path):
+		push_warning("Music.play: no track %s" % id)
+		return false
+	_stack = _stack.filter(func(e): return e.id != id)
+	_seq += 1
+	_xf = float(opts.get("fade", 2.5))
+	_stack.append({"id": id, "path": path, "prio": int(opts.get("priority", 50)), "seq": _seq, "fade": _xf,
+		"loop": bool(opts.get("loop", not id == "finale_rise")), "db": float(opts.get("db", STORY_DB.get(id, -10.0)))})
+	return true
+
+func stop(id: String, fade := 2.5):
+	_xf = fade
+	_stack = _stack.filter(func(e): return e.id != id)
+
+func stop_story(fade := 2.5):  # pops the track that is playing (a lower-priority one waiting under it resumes)
+	var t := _top()
+	if not t.is_empty():
+		stop(t.id, fade)
+
+func story_id() -> String:
+	var t := _top()
+	return "" if t.is_empty() else str(t.id)
+
+func story_busy() -> bool:  # any story / external music wanted: the score and mission loops stay out of the way
+	return not _stack.is_empty() or _external_active()
+
+func _top() -> Dictionary:
+	var best := {}
+	for e in _stack:
+		if best.is_empty() or e.prio > best.prio or (e.prio == best.prio and e.seq > best.seq):
+			best = e
+	return best
+
+func _story_finished(i: int):  # a track that does not loop has ended: drop it from the stack
+	if sid[i] != "":
+		_stack = _stack.filter(func(e): return e.id != sid[i])
+		sid[i] = ""
+		swant[i] = 0.0
+
+func _external_active() -> bool:
+	var A := get_parent()
+	var m: Node = A._main() if A and A.has_method("_main") else null
+	if m == null:
+		return false
+	var d := get_tree().get_first_node_in_group("district")
+	var amb = d.get("_amb") if d else null
+	if amb != null and is_instance_valid(amb) and amb.playing and amb.volume_db > -35.0:
+		return true
+	var cs = m.get("cutscenes")
+	var cm = cs.get("_music") if cs else null
+	if cm != null and is_instance_valid(cm) and cm.playing:
+		return true
+	var l = m.get("lifestyle")
+	var bk = l.get("backing") if l else null
+	return bk != null and is_instance_valid(bk) and bk.playing
+
+func _story_tick(dt: float, talking: bool):
+	var top := _top()
+	if top.is_empty():
+		swant = [0.0, 0.0]
+	elif sid[scur] != top.id:
+		var old := scur
+		scur = 1 - scur
+		swant[old] = 0.0
+		srate[old] = 1.0 / maxf(0.05, float(top.fade))
+		var st: AudioStream = load(top.path)
+		if st == null:
+			_stack = _stack.filter(func(e): return e.id != top.id)
+		else:
+			st = st.duplicate()
+			if "loop" in st:
+				st.loop = top.loop
+			sp[scur].stop()
+			sp[scur].stream = st
+			sid[scur] = top.id
+			sdb[scur] = top.db
+			srate[scur] = 1.0 / maxf(0.05, float(top.fade))
+			sgain[scur] = 0.0
+			swant[scur] = 1.0
+			sp[scur].play()
+	else:
+		swant[scur] = 1.0
+		srate[scur] = 1.0 / maxf(0.05, float(top.fade))
+	for i in 2:
+		if sid[i] != "" and swant[i] == 0.0 and (top.is_empty() or sid[i] != top.id):
+			srate[i] = 1.0 / maxf(0.05, _xf)
+		sgain[i] = move_toward(sgain[i], swant[i], dt * srate[i])
+		sp[i].volume_db = sdb[i] + linear_to_db(maxf(sgain[i], 0.0001)) + (-8.0 if talking else 0.0)
+		if sgain[i] <= 0.0001 and swant[i] == 0.0 and sp[i].playing:
+			sp[i].stop()
+			sid[i] = ""
+
+# Christmas parade (events.gd sets `parade`): holiday_parade within PARADE_NEAR of Main St (until PARADE_FAR), crowd cheer along the route
+func _parade_tick(m: Node):
+	var d := _main_dist(m) if parade else 1e9
+	if parade and d < (PARADE_FAR if _parade_on else PARADE_NEAR):
+		if not _parade_on:
+			_parade_on = true
+			play("holiday_parade", {"priority": 40, "fade": 3.0})
+	elif _parade_on:
+		_parade_on = false
+		stop("holiday_parade", 3.0)
+	var A := get_parent()
+	_cheer_want = -80.0
+	if parade and d < 95.0 and A and _top().get("prio", 0) <= 40:
+		_cheer_want = A.gain("parade_crowd_cheer") + lerpf(-26.0, 0.0, clampf((95.0 - d) / 70.0, 0.0, 1.0))
+
+func _cheer_tick(dt: float):
+	var A := get_parent()
+	if cheer == null:
+		cheer = AudioStreamPlayer.new()
+		cheer.bus = "Ambience" if AudioServer.get_bus_index("Ambience") >= 0 else "Master"
+		cheer.volume_db = -80.0
+		add_child(cheer)
+	_cheer_db = move_toward(_cheer_db, _cheer_want, 18.0 * dt)
+	if _cheer_db > -70.0 and not cheer.playing and A:
+		cheer.stream = A.stream("parade_crowd_cheer")
+		cheer.play()
+	elif _cheer_db <= -70.0 and cheer.playing:
+		cheer.stop()
+	cheer.volume_db = _cheer_db
+
+func _main_dist(m: Node) -> float:  # metres to North / South Main Street
+	_on_main(m)  # builds _main_st
+	var p: Node = m.me()
+	if p == null:
+		return 1e9
+	var xz := Vector2(p.global_position.x, p.global_position.z)
+	var best := 1e9
+	for line in _main_st:
+		for i in line.size() - 1:
+			best = minf(best, xz.distance_to(Geometry2D.get_closest_point_to_segment(xz, line[i], line[i + 1])))
+	return best
+
 # --- events from Audio.play_event -------------------------------------------------------------------
 
 func fanfare(n: String, secs: float):
@@ -214,12 +387,22 @@ func _process_body(dt: float):
 	if env == null or resting:
 		want = [0.0, 0.0]
 		gap_left = maxf(gap_left, 10.0)
-	elif not players[cur].playing:
+	elif not players[cur].playing and _stack.is_empty() and not _ext:
 		want[cur] = 0.0
 		gap_left -= dt
 		if gap_left <= 0.0 and mood != "":
 			_start(mood, key)
-	var target := (_duck_to if now < _duck_until else 0.0) + (-10.0 if talking else 0.0)
+	_ext_t -= dt
+	if _ext_t <= 0.0:
+		_ext_t = 0.25
+		_ext = _external_active()
+	_story_tick(dt, talking)
+	if m != null and _t == 0.0:
+		_parade_tick(m)
+	_cheer_tick(dt)
+	var story_on: bool = not _stack.is_empty() or _ext
+	var mission_score: bool = story_on or m != null and m.get("lifestyle") != null and (not m.lifestyle.concert_return.is_empty() or (m.lifestyle.mission_music and m.lifestyle.mission_music.selected != ""))
+	var target := (-80.0 if mission_score else 0.0) + (_duck_to if now < _duck_until else 0.0) + (-10.0 if talking else 0.0)
 	duck_db = move_toward(duck_db, target, 30.0 * dt)
 	var swell := 3.0 if title or now < _swell_until else 0.0
 	for i in 2:

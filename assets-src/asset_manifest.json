@@ -19315,7 +19315,7 @@
   },
   "landmarks/fluor_field": {
     "asset": "game/assets/v2/landmarks/fluor_field.glb",
-    "bytes": 13125976,
+    "bytes": 13184152,
     "collision_triangles": 4136,
     "metadata": {
       "center_field_distance_m": 128,
@@ -19349,12 +19349,15 @@
         43
       ],
       "left_field_wall_height_m": 9.14,
+      "min_surface_separation_m": 0.04,
       "modeled_limit": "Authored approximate stadium based on v1 field dimensions; not a surveyed seating or building plan.",
       "playing_surface": "playing_surface",
       "reference": "https://www.milb.com/greenville/ballpark",
-      "seats": 1776
+      "seats": 1776,
+      "single_turf_layer": true,
+      "turf_area_m2": 11755.9283
     },
-    "sha256": "f112f63b31603fee133957f334cb3bdb934dd49386d1e23bc52e2aedf58af0ae",
+    "sha256": "73b9d43ac244bf5307b78546bb4a3ae1f3806322dc696207772632e7914e239e",
     "source": "assets-src/landmarks/fluor_field.blend",
     "textures": {
       "albedo": {
@@ -19390,7 +19393,7 @@
         ]
       }
     },
-    "triangles": 144286
+    "triangles": 144857
   },
   "landmarks/furman_bell_tower": {
     "asset": "game/assets/v2/landmarks/furman_bell_tower.glb",
@@ -19767,7 +19770,7 @@
   },
   "landmarks/hampton_station": {
     "asset": "game/assets/v2/landmarks/hampton_station.glb",
-    "bytes": 6860044,
+    "bytes": 6858780,
     "collision_triangles": 1256,
     "metadata": {
       "collision": "Solid halls/dock, flush courtyard plus front ramp to raised loading dock, planter and water-tower foot blocks. No playable building interiors.",
@@ -19799,7 +19802,7 @@
         88.76
       ]
     },
-    "sha256": "22b9b27c252f3752872312ce4669faa6a7dd4e91b955984357719d4c78845935",
+    "sha256": "e2fb005e3d82f27441ec4a81e23133899feeb840d4e76d669fa88baae750e75f",
     "source": "assets-src/landmarks/hampton_station.blend",
     "textures": {
       "albedo": {
@@ -19835,11 +19838,11 @@
         ]
       }
     },
-    "triangles": 70413
+    "triangles": 70401
   },
   "landmarks/hampton_station_lod1": {
     "asset": "game/assets/v2/landmarks/hampton_station_lod1.glb",
-    "bytes": 1324556,
+    "bytes": 1323364,
     "collision_triangles": 1256,
     "metadata": {
       "collision": "Solid halls/dock, flush courtyard plus front ramp to raised loading dock, planter and water-tower foot blocks. No playable building interiors.",
@@ -19871,7 +19874,7 @@
         88.76
       ]
     },
-    "sha256": "c4205b103c753b451d8af2735cba182d3660b5ca574ae14d0873c63f354b3aa0",
+    "sha256": "3a2ff5f740ae97754bba7fe50c6ee42beea201d3147618919e5f07809a4d0431",
     "source": "assets-src/landmarks/hampton_station_lod1.blend",
     "textures": {
       "albedo": {
@@ -19907,7 +19910,7 @@
         ]
       }
     },
-    "triangles": 13041
+    "triangles": 13029
   },
   "landmarks/hughes_main_library": {
     "asset": "game/assets/v2/landmarks/hughes_main_library.glb",
@@ -20576,7 +20579,7 @@
   },
   "landmarks/peace_center": {
     "asset": "game/assets/v2/landmarks/peace_center.glb",
-    "bytes": 11790996,
+    "bytes": 9190924,
     "collision_triangles": 406,
     "metadata": {
       "collision": "Flat plaza and separate lobby/stage-house/upper-hall exterior solids; plaza furniture visual. No accessible interior.",
@@ -20597,7 +20600,7 @@
         "https://garvindesigngroup.com/projects/civic/peace-center/"
       ]
     },
-    "sha256": "3d181b36c74a1cc2d4b06f3a0b65c4515497fa300748e68a1ebc7a6e287abb14",
+    "sha256": "7edbdd839cc77eb6972ad4b40ce55334d5903bd4ad77d5b97f841155a0aca537",
     "source": "assets-src/landmarks/peace_center.blend",
     "textures": {
       "albedo": {
@@ -20633,7 +20636,7 @@
         ]
       }
     },
-    "triangles": 114100
+    "triangles": 87420
   },
   "landmarks/rusty_the_rabbit": {
     "asset": "game/assets/v2/landmarks/rusty_the_rabbit.glb",
@@ -21378,63 +21381,48 @@
   },
   "landmarks/unity_park_bridge_west": {
     "asset": "game/assets/v2/landmarks/unity_park_bridge_west.glb",
-    "bytes": 5839612,
+    "bytes": 5442152,
     "collision_triangles": 200,
     "metadata": {
       "collision": "Continuous deck-colonly, open under span; world builder supplies simple side-rail collision. Authored requested dimensions.",
       "deck_width_m": 4,
-      "emission_cells": [
-        2
-      ],
-      "emissive_revision": "a",
       "length_m": 34,
-      "light_markers": 10,
-      "lighting_fixture_triangles": 432,
       "origin": "Deck midpoint Y=0, span X; endpoints Y=-.35 m",
-      "preservation": "Original geometry, collision, rig and animation accessors unchanged; added fixtures/anchors only.",
       "references": [
         "https://www.greenvillesc.gov/1875/Trails-Bridges",
         "https://www.wyff4.com/article/spinks-bridge-opens-early-at-unity-park/38058519"
       ],
       "style": "Spinks Family Bridge, low Warren side truss and horizontal rails"
     },
-    "sha256": "0c1403a93bc8c93b71ff74dad8ded707426a3c70219b65a0404100eb182dda98",
+    "sha256": "cb109cd50d729548cab994b8bdcb02fbb69ec4bd94c10d6347296c2f0266fb03",
     "source": "assets-src/landmarks/unity_park_bridge_west.blend",
     "textures": {
       "albedo": {
-        "file": "game/assets/v2/landmarks/unity_park_bridge_west_albedo.png",
-        "sha256": "546c67f7d952023bf7c78e9c3d2bb5791c4ee1a8a3d03687b391e97f3e0dcbf9",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "emissive": {
-        "file": "game/assets/v2/landmarks/unity_park_bridge_west_emissive.png",
-        "sha256": "ec7abef7ea54cc435925d67026db36b64df0364ab4460eed99e16efd5102aebc",
+        "file": "game/assets/v2/landmarks/unity_atlas_albedo.png",
+        "sha256": "60c17b9827191afa1d8cf80f84e9cb7ad2fae3de0f8c8d7bce9224f70f2f3410",
         "size": [
           4096,
           4096
         ]
       },
       "normal": {
-        "file": "game/assets/v2/landmarks/unity_park_bridge_west_normal.png",
-        "sha256": "5fa24db5d69c8d65fc7208390e5ac4bcc62c1891fae5b42b96e7b94b32f219bc",
+        "file": "game/assets/v2/landmarks/unity_atlas_normal.png",
+        "sha256": "3ba55ed114d40dad4a8b83ee75414f63bf5e1a7b26c5864b7b30751e9819c770",
         "size": [
           4096,
           4096
         ]
       },
       "orm": {
-        "file": "game/assets/v2/landmarks/unity_park_bridge_west_orm.png",
-        "sha256": "caf17e9b28d1be260b3144bec2a92a99f308e85d9babfd83f48d0ed3e3a4bd23",
+        "file": "game/assets/v2/landmarks/unity_atlas_orm.png",
+        "sha256": "53ecc576fb6b5e1cec42944efb914ffa6a771201c73ab310c03fc5416ae3946a",
         "size": [
           4096,
           4096
         ]
       }
     },
-    "triangles": 54512
+    "triangles": 50720
   },
   "landmarks/unity_park_observation_tower": {
     "asset": "game/assets/v2/landmarks/unity_park_observation_tower.glb",

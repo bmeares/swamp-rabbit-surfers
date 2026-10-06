@@ -2,21 +2,17 @@
 // the oncoming traffic, red / amber / green lamps that cycle (signals.js) and that the cars obey. Also white stop bars painted across each approach lane 8 m before the junction
 // centre (downtown cars stop there). Local frame of a mast: +X across the carriageway (left of the traffic served), +Z along the traffic, -Z faces the oncoming cars.
 import * as THREE from 'three';
-import { box, cyl, merge } from './geo.js';
+import { box, cyl, merge, tube } from './geo.js';
 import { kitMaterial } from '../materials.js';
 import { RED, YELLOW, GREEN } from './signals.js';
 
 const LAMP = { off: [new THREE.Color('#3b1512'), new THREE.Color('#3f3512'), new THREE.Color('#123a1e')], on: [new THREE.Color('#ff3a2a'), new THREE.Color('#ffc233'), new THREE.Color('#2fe06b')] };
 
 function mastGeom() {
-  return merge([
-    cyl(0.12, 0.15, 4.8, '#59646a', { y: 2.4, seg: 8 }),
-    box(5.5, 0.16, 0.16, '#59646a', { x: 2.75, y: 4.55 }),
-    box(0.9, 0.5, 0.06, '#08734f', { x: 4.7, y: 4.5, z: 0.0 }),         // direction board on the arm
-    box(0.5, 1.05, 0.34, '#1e2427', { x: 5.45, y: 3.45 }),               // the head
-    box(0.64, 1.17, 0.03, '#d9d6c6', { x: 5.45, y: 3.45, z: -0.17 }),    // backing plate (a light frame round the lamps)
-    box(0.05, 0.05, 0.05, '#59646a', { x: 5.45, y: 4.42 }),
-  ]);
+  const pts=[], pieces=[cyl(.10,.12,6.8,'#202629',{y:3.4}),box(3.5,.62,.09,'#151b1d',{x:2.05,y:4.55}),box(.48,1,.32,'#151b1d',{x:5.08,y:4.55})];
+  for(const [x,y,angle] of [[.35,4.3,Math.PI],[5.3,4.3,Math.PI*1.5],[5.3,4.8,0],[.35,4.8,Math.PI*.5]])for(let i=0;i<=8;i++){const a=angle+Math.PI*.5*i/8;pts.push(new THREE.Vector3(x+Math.cos(a)*.3,y+Math.sin(a)*.3,0));}
+  for(let i=0;i<pts.length;i++)pieces.push(tube(pts[i],pts[(i+1)%pts.length],.07,'#202629',8));
+  return merge(pieces);
 }
 
 export class SignalsView {
@@ -35,7 +31,7 @@ export class SignalsView {
       const y = hf.at(a.x, a.z), lx = a.fz, lz = -a.fx;   // left of the traffic direction (fx, fz)
       m.set(lx, 0, a.fx, a.x, 0, 1, 0, y, lz, 0, a.fz, a.z, 0, 0, 0, 1);
       this.masts.setMatrixAt(i, m);
-      [3.78, 3.47, 3.16].forEach((h, k) => { l.makeTranslation(5.45, h, -0.2); o.multiplyMatrices(m, l); this.lamps.setMatrixAt(i * 3 + k, o); });
+      [4.86,4.55,4.24].forEach((h, k) => { l.makeTranslation(5.08, h, -0.2); o.multiplyMatrices(m, l); this.lamps.setMatrixAt(i * 3 + k, o); });
     });
     this.masts.instanceMatrix.needsUpdate = true; this.lamps.instanceMatrix.needsUpdate = true;
     this.stopBars = this.buildStopBars();

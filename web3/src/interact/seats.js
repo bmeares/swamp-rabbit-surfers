@@ -133,9 +133,9 @@ export class Seats {
     this.approach = { t: 0, from: p.pos.clone(), to: new THREE.Vector3(mid[0], gy + 0.65, mid[1]), h0: p.heading, h1: Math.atan2(-dx, dz), lie: true };
     settle(p);
     if (p.mode !== 'walk') p.setMode('walk');
-    this.ix.advanceHours(1);                                             // content.gd hang(): one hour passes
+    // No time skip while resting.                                             // content.gd hang(): one hour passes
     const tips = HAMMOCK_DATA.tips, tip = tips[(this.tipI++ * 7 + Math.floor(mid[0] + mid[1])) % tips.length];
-    this.ix.ui.toast(`${text ? text + '\n' : ''}Resting. Tip: ${tip}\n(one hour passes; any key to get up)`, 6);
+    this.ix.ui.toast(`${text ? text + '\n' : ''}Resting. Tip: ${tip}\n(any key to get up)`, 6);
     this.ix.event?.('hang_hammock');
   }
   // H: pack up / hang between the best tree pair / free-standing on flat ground
@@ -190,7 +190,7 @@ export class Seats {
     if (this.kind === 'hammock') poseLie(p, this.t); else poseSit(p, SEAT.SEAT_Y);
     if (this.hammockMesh) this.hammockMesh.rotation.z = Math.sin(this.t * 0.9) * 0.012;
     if (this.grace <= 0 && anyInput) { this.standUp(); return; }
-    this.idle += dt; if (!this.watching && this.idle >= SEAT.IDLE_S) { this.setWatch(true); }
+    this.idle += dt; if (!this.watching && this.idle >= SEAT.IDLE_S && this.kind !== 'hammock') { this.setWatch(true); }
     if (this.watching) { const dh = dt * SEAT.RATE / 60; this.ix.addWatchHours(dh); this.watchedH += dh; }
     this.blend = Math.min(1, this.blend + dt / SEAT.BLEND_S);
     this.ix.ui.setCaption(`${this.kind === 'hammock' ? 'Resting' : 'Sitting'} at ${this.ix.placeName(p.pos.x, p.pos.z)}, ${this.ix.clockText(this.ix.hour)}`);

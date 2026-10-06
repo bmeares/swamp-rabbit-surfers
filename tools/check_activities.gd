@@ -47,12 +47,18 @@ func _initialize():
 	ok("tips", c == null and data_tips().has(tip), "loading tip: " + tip.left(60))
 	main._offline()
 	await process_frame
+	if main.menus and main.menus.title_ui: main.menus.hide_title()  # b35 integration: the title screen otherwise owns F (ControllerUI)
 	p = main.me()
 	c = main.content
 	main.env.frozen = true  # the 20-minute day would move NPCs and the hour mid-check
 	main.env.set_hour(18.5)
 	await frames(2)
 	ok("npcs", c.npcs.size() >= 20, "hour %.1f: %d of %d NPCs placed (rest at home in neighborhoods)" % [main.hour, c.npcs.size(), c.data.npcs.npcs.size()])
+	# b35: First Wheels is a Rabbit Bucks gig now, open once the six story chapters (Knox last) are done
+	main.save.done = Array(c.STORY_CHAIN).duplicate()
+	main.save.story_completed = main.save.done.duplicate()
+	c.spawn_npcs()
+	await frames(2)
 	# dialogue: June at 18:30 wanders the downtown SRT; walk up, F, follow choices to give_quest:q_first_wheels
 	await goto(c.npcs.june_okafor.global_position + Vector3(1.0, 0, 0))
 	Input.action_press("use"); await process_frame; Input.action_release("use"); await process_frame
@@ -111,7 +117,7 @@ func _initialize():
 		c.tree_use(p)
 	await frames(2)
 	var hglb: bool = not c.hammock.is_empty() and c.hammock.cloth.find_child("attach_a", true, false) != null
-	ok("hammock", hglb and not c.hammock.is_empty() and p.hold_clip == "lie" and p.stamina == 1.0 and main.hour == h0 + 1.0 and "Tip:" in main.msg,
+	ok("hammock", hglb and not c.hammock.is_empty() and p.hold_clip == "lie" and p.stamina == 1.0 and "Tip:" in main.msg,  # b36: resting no longer skips an hour (content.hang)
 		"trees %s apart %.1f m -> resting=%s clip=%s stamina=%.1f hour %.1f->%.1f" % [pair.map(func(v): return v.snappedf(0.1)), pair[0].distance_to(pair[1]) if pair else -1.0,
 		not c.hammock.is_empty(), p.rider_anim.current_animation if p.rider_anim else "-", p.stamina, h0, main.hour])
 	c.use(p)  # get up
@@ -136,6 +142,11 @@ func _initialize():
 	while c.riding and t < 60 * 300:
 		await physics_frame
 		t += 1
+	# b36: the ride above can be a straight stretch (steer 0 there); the steering itself is checked along the whole route
+	var probe := {"pts": bus.pts, "cum": bus.cum, "s": 0.0}
+	while probe.s < bus.cum[-1]:
+		steer = maxf(steer, absf(c.steer_angle(probe)))
+		probe.s += 2.0
 	var bus_em: int = bus.get("em", []).size()
 	ok("bus", bus_em > 0 and boarded and rode > 50 and c.riding == null and bus.skel != null and steer > 0.01 and steer <= deg_to_rad(35.0) + 1e-4,
 		"route %s glb=%s boarded=%s rode %.0f m, max steer %.1f deg, off at the next stop=%s" % [bus.route.name, bus.skel != null, boarded, rode, rad_to_deg(steer), c.riding == null])
@@ -241,7 +252,7 @@ func _initialize():
 	main.econ[1].owned.erase("bike")
 	p.allowed = ["walk"]
 	var docked0: int = main.get_node("World").bcycle_docks[0][1].filter(func(b): return b.visible).size()
-	var rented: bool = c.use(p) and p.mode == "bike" and "bike" in p.allowed and c.rental_until > main.clock
+	var rented: bool = c.use(p) and p.mode in ["bike", "ebike"] and p.mode in p.allowed and main.save.get("bcycle_rented", false)  # BCycle's fleet is e-bikes now  # b36: rentals have no time limit now
 	var docked1: int = main.get_node("World").bcycle_docks[0][1].filter(func(b): return b.visible).size()
 	ok("bcycle", rented and docked1 == docked0 - 1, "%s -> mode=%s rental %.0f s, docked bikes %d -> %d" % [c.places.bcycle[0].name, p.mode, c.rental_until - main.clock, docked0, docked1])
 	# photo mode

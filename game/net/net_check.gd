@@ -69,11 +69,11 @@ func _host():
 
 func _client():
 	net.my_name = "Rider_" + role
-	main.content.zones_enabled = false  # ponytail: content.gd on clients commits via the host-only set_save (hook)
 	ok("code", await until(func(): return FileAccess.file_exists(dir + "/code"), 250))
 	var c := FileAccess.get_file_as_string(dir + "/code")
 	ok("join", net.join(c) == OK, "code=%s -> %s" % [c, net.decode(c)])
-	ok("spawned", await until(func(): return main.me() != null and not net.last_world.is_empty(), 60), "id=%d" % main.multiplayer.get_unique_id())
+	ok("spawned", await until(func(): return main.me() != null and not net.last_world.is_empty() and main.world_ready and not main.begin_pending, 400), "id=%d" % main.multiplayer.get_unique_id())
+	if main.content: main.content.zones_enabled = false  # ponytail: content.gd on clients commits via the host-only set_save (hook); b36: content exists once the world is built
 	await create_timer(2.0).timeout
 	net.ping_rpc.rpc_id(1)
 	await until(func(): return net.time_delta_s >= 0.0, 10)

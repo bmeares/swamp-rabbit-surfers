@@ -52,7 +52,7 @@
   },
   "shared_faces": 1172
  },
- "bytes": 4274336,
+ "bytes": 4304620,
  "components": {
   "body": 2140,
   "face_angular": 2152,
@@ -83,6 +83,9 @@
   "outfit_uniform": 5852
  },
  "height_m": 1.6648578643798828,
- "sha256": "9ebf90f6e9a454378a506b06dd701167dfe28513f77c4b9fbcdf5418ff9cc7ed",
+ "sha256": "827a25dedc48962da1e3add652e439eb446bc10a4dd8b514e157fd6596b56563",
+ "skirt_slim": {
+  "outfit_sundress": 696
+ },
  "target": "average_female"
 }

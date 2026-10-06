@@ -132,6 +132,11 @@ const GODOT_CONFIG = $GODOT_CONFIG;
 	if (a.length) { GODOT_CONFIG.args = (GODOT_CONFIG.args || []).concat(['--'], a); }
 }());
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+// Godot 4.7 uses an audio-position worklet even for sample playback.
+// AudioWorklet is unavailable over LAN HTTP; keep gameplay usable silently.
+if (!GODOT_THREADS_ENABLED && !window.isSecureContext) {
+	GODOT_CONFIG.args = ['--audio-driver', 'Dummy', ...(GODOT_CONFIG.args || [])];
+}
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {
@@ -181,9 +186,14 @@ const engine = new Engine(GODOT_CONFIG);
 		initializing = false;
 	}
 
+	// The 4.7 loader reports secure context as missing even without threads.
+	// Allow the single-thread engine over LAN HTTP while retaining other checks.
+	// Optional secure-context APIs remain subject to browser availability.
 	const missing = Engine.getMissingFeatures({
 		threads: GODOT_THREADS_ENABLED,
-	});
+	}).filter((feature) => GODOT_THREADS_ENABLED
+		|| (GODOT_CONFIG.gdextensionLibs || []).length > 0
+		|| !feature.startsWith('Secure Context -'));
 
 	if (missing.length !== 0) {
 		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {

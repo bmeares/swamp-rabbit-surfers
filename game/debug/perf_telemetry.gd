@@ -282,7 +282,7 @@ func _second() -> void:
 		_mon(Performance.MEMORY_STATIC) / 1048576.0, _mon(Performance.PHYSICS_3D_ACTIVE_OBJECTS), _pipe_seen, st, _fmt_spans(sp), _cam_pos()]
 	_log(line)
 	if on_second.is_valid():
-		on_second.call({"fps": n / maxf(_sec_t, 0.001), "avg": avg, "p99": p99, "max": mx, "draws_max": _draws_max, "prims_max": _prims_max})
+		on_second.call({"fps": n / maxf(_sec_t, 0.001), "avg": avg, "p99": p99, "max": mx, "draws_max": _draws_max, "prims_max": _prims_max, "gpu_ms": gpu, "cpu_render_ms": cpur, "nodes": int(_mon(Performance.OBJECT_NODE_COUNT)), "objects": int(_mon(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), "spans_ms": sp, "position": _cam_pos()})
 	_ft.clear()
 	_sec_span.clear()
 	_sec_t = 0.0

@@ -169,7 +169,13 @@ export class Player {
       I.jumpPressed = i === 0 && inp.jumpPressed; I.gearPressed = i === 0 && inp.gearPressed;
       step(s, I, h, this.env);
       if (s.events.crash) this.crash();
-      if (s.events.stuck) this.unstick();
+      if (s.events.stuck) {
+        // A collision is not a teleport. Keep the current pose and let the rider steer away.
+        s.speed = 0;
+        if (!this._blockedHint || performance.now() - this._blockedHint > 8000) {
+          this._blockedHint = performance.now(); this.ui.toast('Path blocked. Steer around, or use Get unstuck in the menu.', 3);
+        }
+      }
     }
     if (inp.bellPressed && s.mode !== 'walk' && s.mode !== 'jetpack' && s.mode !== 'plane') this.bell();
     if (plane) { const f = inp.keyF; if (f && !this.prevF) this.exitPlane(); this.prevF = f; }
@@ -195,6 +201,7 @@ export class Player {
   bell() {
     const now = performance.now(); if (now - (this._bell || 0) < 400) return; this._bell = now;
     if (this.onBell) this.onBell();
+    if (this.realAudio?.enabled) return;
     try {
       const A = this._ac || (this._ac = new (window.AudioContext || window.webkitAudioContext)()), t = A.currentTime;
       for (const [f, d] of [[1760, 0], [2349, 0.09]]) { const o = A.createOscillator(), g = A.createGain(); o.frequency.value = f; o.connect(g); g.connect(A.destination); g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.16, t + d + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.5); o.start(t + d); o.stop(t + d + 0.55); }
@@ -212,6 +219,13 @@ export class Player {
     const rig = this.rigs[this.sim.mode]; if (!rig) return;
     const s = this.sim, m = s.mode, sp = Math.abs(s.speed), U = rig.rider.userData, spr = s.sprinting;
     const moving = sp > 0.3;
+    if(rig.mixer){
+      const name=m==='jetpack'&&!s.onFloor?'fly':m==='skates'&&moving?'skate':['bike','ebike','cargo_bike','trishaw'].includes(m)?(moving?'pedal':'coast'):!s.onFloor?'jump':moving?(spr?'sprint':sp>3.5?'run':'walk'):'idle';
+      const action=rig.actions[name]||rig.actions.idle;
+      if(action&&rig.activeAction!==action){rig.activeAction?.fadeOut(.15);action.reset().fadeIn(.15).play();rig.activeAction=action;}
+      rig.mixer.update(dt);
+    }
+
     if (m === 'plane') {
       rig.prop.rotation.z += (0.3 + s.thr * 60) * dt;
       if (rig.gear) for (const g of rig.gear) { g.visible = s.gearDown || g.rotation.x > -1.4; g.rotation.x = moveToward(g.rotation.x, s.gearDown ? 0 : -1.5, 4 * dt); }
@@ -237,7 +251,7 @@ export class Player {
       }
       return;
     }
-    const pedalling = (m === 'bike' || m === 'ebike' || m === 'trishaw');
+    const pedalling = (m === 'bike' || m === 'ebike' || m === 'cargo_bike' || m === 'trishaw');
     if (pedalling) {
       const on = s.throttle > 0.1;
       if (on) this.phase += dt * Math.min(2.4, 0.6 + sp / 7) * (spr ? 1.35 : 1) * 2 * Math.PI * 0.5;

@@ -1,5 +1,6 @@
 // Procedural vehicles + rider rigs for every travel mode (kit style: soft lambert shading, small palette, no glbs).
 import * as THREE from 'three';
+import { loadGLB, cloneSkinned } from '../models.js';
 import { makeRider, makeBike, makeSkates, makeJetpack, PAL } from '../kit.js';
 
 const M = {};
@@ -58,9 +59,13 @@ const rigCache = {};
 export function buildRig(mode) {
   const rig = { mode, root: new THREE.Group(), rider: makeRider(), wheels: [], wr: [], crank: null, flame: null, prop: null, gear: null };
   rig.root.add(rig.rider); rig.rider.scale.setScalar(0.93);
-  if (mode === 'bike' || mode === 'ebike') {
+  if (mode === 'bike' || mode === 'ebike' || mode === 'cargo_bike') {
     const b = makeBike(mode === 'ebike'); rig.root.add(b);
     rig.wheels = [b.userData.wf, b.userData.wr]; rig.wr = [.36, .36]; rig.crank = b.userData.crank; rig.rider.position.set(0, 0, .3);
+    upgradeCycle(rig, b, mode==='cargo_bike'?'bike':mode);
+    if(mode==='cargo_bike'){rig.root.add(box(.65,.08,.55,'#9b7551',0,.9,-.75));for(const x of [-.32,.32])rig.root.add(box(.035,.3,.55,'#9b7551',x,1.05,-.75));for(const z of [-1.02,-.48])rig.root.add(box(.65,.3,.035,'#9b7551',0,1.05,z));}
+  } else if(mode==='scooter'){
+    rig.root.add(box(.3,.12,1.25,'#47947c',0,.15,0),box(.05,1.15,.05,'#50585d',0,.75,-.53),box(.65,.05,.05,'#292f34',0,1.3,-.53));for(const z of [-.53,.53]){const w=wheel(.14,0,.14,z);rig.root.add(w);rig.wheels.push(w);rig.wr.push(.14);}rig.rider.position.y=.15;
   } else if (mode === 'trishaw') {
     const t = makeTrishaw(); rig.root.add(t); rig.wheels = t.userData.wheels; rig.wr = t.userData.r; rig.crank = t.userData.crank; rig.rider.position.set(0, 0, .5);
   } else if (mode === 'skates') { rig.root.add(makeSkates()); rig.rider.position.y = 0.08; }
@@ -74,6 +79,32 @@ export function buildRig(mode) {
     rig.rider.scale.setScalar(.8); rig.rider.position.set(0, .3, .1);
     const U = rig.rider.userData; U.hips.position.y = .62; U.torso.rotation.x = -.05; U.legL.rotation.x = U.legR.rotation.x = 1.45; U.armL.rotation.x = U.armR.rotation.x = .9; U.head.rotation.x = .0;
   }
+  if(mode!=='plane')upgradeRider(rig);
   rig.root.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
   return rig;
+}
+
+// Load authored cycles after the procedural rig is usable, keeping wardrobe and input responsive.
+function upgradeCycle(rig, fallback, name) {
+  rig.modelReady = loadGLB(name).then(gltf => {
+    const model = cloneSkinned(gltf);
+    model.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
+    const front = model.getObjectByName('wheel_front'), rear = model.getObjectByName('wheel_rear');
+    if (front && rear) rig.wheels = [front, rear];
+    rig.crank = model.getObjectByName('crank') || rig.crank;
+    rig.root.add(model); rig.vehicle = model; fallback.visible = false;
+    return model;
+  }).catch(error => { console.warn('cycle model', name, error); return null; });
+}
+
+function upgradeRider(rig) {
+  const name=['bike','ebike','trishaw'].includes(rig.mode)?'cycling':rig.mode==='skates'?'skater':'casual';
+  rig.riderReady=loadGLB('rider_'+name).then(g=>{
+    const visual=cloneSkinned(g);visual.scale.copy(rig.rider.scale);
+    visual.position.copy(rig.rider.position);
+    visual.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false;}});
+    rig.root.add(visual);rig.rider.visible=false;rig.authoredRider=visual;
+    rig.mixer=new THREE.AnimationMixer(visual);rig.actions={};
+    for(const clip of g.animations)rig.actions[clip.name]=rig.mixer.clipAction(clip);
+  }).catch(e=>console.warn('rider',name,e));
 }

@@ -1,4 +1,7 @@
 """Delivered skin/clip audit, including actual evaluated deformation and loop seams."""
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'tools'))
+import srs_write_gate; srs_write_gate.require('game/assets/v2/wildlife catalog + docs evidence')  # b36: writes only with --write
 from pathlib import Path
 import sys,json,math,hashlib,bpy
 from mathutils import Vector

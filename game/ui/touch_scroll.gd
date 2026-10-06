@@ -14,6 +14,14 @@ var _last := Vector2.ZERO
 var _dragging := false
 var _v := 0.0                # px/s, positive = content moving up (scroll_vertical increasing)
 var _masks := {}
+# b36: true makes this a horizontal strip (the Collection's tab row on short screens): drags and inertia move
+# scroll_horizontal instead. Call set_horizontal(true) after new().
+var horizontal := false
+
+func set_horizontal(on: bool) -> void:
+	horizontal = on
+	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if on else ScrollContainer.SCROLL_MODE_DISABLED
+	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if on else ScrollContainer.SCROLL_MODE_SHOW_NEVER
 
 func _init():
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -50,8 +58,9 @@ func _move(i: int, p: Vector2) -> void:
 		_cancel_presses()
 	if _dragging:
 		var dt := maxf(get_process_delta_time(), 0.001)
-		var dy := _last.y - p.y
-		scroll_vertical += int(round(dy))
+		var dy := (_last.x - p.x) if horizontal else (_last.y - p.y)
+		if horizontal: scroll_horizontal += int(round(dy))
+		else: scroll_vertical += int(round(dy))
 		_v = lerpf(_v, dy / dt, 0.5)
 		get_viewport().set_input_as_handled()
 	_last = p
@@ -80,10 +89,12 @@ func _restore_presses() -> void:
 
 func _process(dt: float) -> void:
 	if _idx == -2 and absf(_v) > MIN_V:
-		scroll_vertical += int(round(_v * dt))
+		if horizontal: scroll_horizontal += int(round(_v * dt))
+		else: scroll_vertical += int(round(_v * dt))
 		_v *= exp(-FRICTION * dt)
-		var bar := get_v_scroll_bar()
-		if scroll_vertical <= 0 or scroll_vertical >= bar.max_value - bar.page:
+		var bar: ScrollBar = get_h_scroll_bar() if horizontal else get_v_scroll_bar()
+		var at := scroll_horizontal if horizontal else scroll_vertical
+		if at <= 0 or at >= bar.max_value - bar.page:
 			_v = 0.0
 	elif _idx == -2:
 		_v = 0.0

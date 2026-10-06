@@ -1,4 +1,7 @@
 """Preservation, triangle-budget and rasterized silhouette audits for all kit LODs."""
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'tools'))
+import srs_write_gate; srs_write_gate.require('asset_manifest.json + kit LOD evidence')  # b36: writes only with --write
 from pathlib import Path
 import json,hashlib,sys,math,fcntl
 import numpy as np

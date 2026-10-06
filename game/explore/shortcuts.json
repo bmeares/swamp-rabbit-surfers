@@ -1,0 +1,182 @@
+{
+  "_note": "b36 SEASONS: A Short Hike style shortcuts (docs/CHECKPOINT-b36-seasons.md). Positions are world metres [x, y, z]; y is a number, \"ground\" (main.ground) or \"top\" (the first collider from above: a bridge deck). Every one is new geometry or a new link: none closes an existing route. Verified by tools/check_b36_seasons.gd. Every F anchor stays over 5 m from a fast-travel landmark (main.TRAVEL_RADIUS), whose F would win.",
+  "shortcuts": [
+    {
+      "id": "zip_falls_tower",
+      "type": "zip",
+      "name": "Falls Tower zip line",
+      "place": "Falls Tower roof to Falls Park",
+      "top": [
+        49.6,
+        76.68,
+        -82.4
+      ],
+      "bottom": [
+        -38.0,
+        "ground",
+        58.0
+      ],
+      "top_name": "the Falls Tower roof",
+      "bottom_name": "Falls Park",
+      "hint": "Reach the Falls Tower roof once and the zip line is rigged for good.",
+      "line": "From the roof terrace, over the Reedy, down to the Falls Park lawn."
+    },
+    {
+      "id": "zip_honor_tower",
+      "type": "zip",
+      "name": "Honor Tower zip line",
+      "place": "Unity Park Honor Tower to the Swamp Rabbit Trail",
+      "top": [
+        -1127.6,
+        37.89,
+        -606.0
+      ],
+      "bottom": [
+        -868.0,
+        "ground",
+        -478.0
+      ],
+      "top_name": "the Honor Tower deck",
+      "bottom_name": "the Swamp Rabbit Trail by the Reedy",
+      "hint": "Ride the elevator up the Honor Tower once to rig it, then stand on the zip mat.",
+      "line": "Off the deck, over Unity Park's meadow, to the trail bridge toward the West End."
+    },
+    {
+      "id": "zip_paris_summit",
+      "type": "zip",
+      "name": "Paris Mountain zip line",
+      "place": "Paris Mountain summit to the south slope",
+      "top": [
+        714.4,
+        "ground",
+        -11130.2
+      ],
+      "bottom": [
+        800.0,
+        "ground",
+        -9750.0
+      ],
+      "top_name": "the old fire tower footings on Paris Mountain",
+      "bottom_name": "the foot of Paris Mountain's south slope",
+      "hint": "Climb to the old fire tower footings on Paris Mountain once.",
+      "line": "Nearly a kilometre and a half off the summit, over the treetops, down the south face toward town.",
+      "top_post_m": 26.0
+    },
+    {
+      "id": "rope_liberty_bridge",
+      "type": "rope",
+      "name": "Liberty Bridge rope",
+      "place": "Liberty Bridge to the rocks below the falls",
+      "top": [
+        -10.0,
+        "top",
+        94.5
+      ],
+      "top_name": "the Liberty Bridge",
+      "bottom_name": "the granite below the falls",
+      "hint": "Tie a rope off the Liberty Bridge rail and the climb up from the falls is one quick haul.",
+      "line": "From the river rocks straight up to the bridge deck.",
+      "bottom": [
+        -10.0,
+        -12.2,
+        98.5
+      ]
+    },
+    {
+      "id": "gate_peace_center",
+      "type": "gate",
+      "name": "Peace Center footbridge gate",
+      "place": "The Reedy by the Peace Center",
+      "a": [
+        -128.8,
+        "ground",
+        -195.5
+      ],
+      "b": [
+        -105.2,
+        "ground",
+        -206.5
+      ],
+      "a_name": "the west bank",
+      "b_name": "the Peace Center bank",
+      "hint": "The gate is latched on the west bank side. Go round to the Peace Center bank and open it from there.",
+      "line": "A short plank footbridge over the Reedy between the Peace Center and the west bank."
+    },
+    {
+      "id": "gate_rusty",
+      "type": "gate",
+      "name": "Rusty footbridge gate",
+      "place": "Unity Park, across the Reedy by Rusty the Rabbit",
+      "a": [
+        -1311.5,
+        "ground",
+        -943.4
+      ],
+      "b": [
+        -1328.5,
+        "ground",
+        -926.6
+      ],
+      "a_name": "the Swamp Rabbit Trail by Rusty",
+      "b_name": "the Unity Park meadow",
+      "hint": "Latched on the trail side by Rusty. It opens from the meadow bank.",
+      "line": "From Rusty the Rabbit straight across the Reedy into Unity Park's west meadow."
+    },
+    {
+      "id": "bridge_cleveland_park",
+      "type": "repair",
+      "name": "Cleveland Park footbridge",
+      "place": "Cleveland Park, across the Reedy",
+      "a": [
+        949.0,
+        "ground",
+        247.3
+      ],
+      "b": [
+        967.0,
+        "ground",
+        268.7
+      ],
+      "a_name": "Cleveland Park Drive",
+      "b_name": "the Swamp Rabbit Trail",
+      "hint": "Closed for repairs. A Cleveland Park neighbour who is handy with tools might fix it for a friend.",
+      "line": "A footbridge from Cleveland Park Drive straight to the trail."
+    },
+    {
+      "id": "bcycle_cafe_cityhall",
+      "type": "dock",
+      "name": "BCycle Express: Swamp Rabbit Cafe and City Hall",
+      "place": "Swamp Rabbit Cafe and City Hall BCycle stations",
+      "docks": [
+        "Swamp Rabbit Cafe",
+        "City Hall"
+      ],
+      "hint": "Check in at both BCycle stations and the express ride between them opens.",
+      "line": "Pedal the Swamp Rabbit Trail between the Cafe and downtown in one go."
+    },
+    {
+      "id": "bcycle_zoo_fluor",
+      "type": "dock",
+      "name": "BCycle Express: Greenville Zoo and Fluor Field",
+      "place": "Greenville Zoo and Fluor Field BCycle stations",
+      "docks": [
+        "Greenville Zoo",
+        "Fluor Field"
+      ],
+      "hint": "Check in at both BCycle stations and the express ride between them opens.",
+      "line": "Cleveland Park to the West End without crossing downtown on foot."
+    },
+    {
+      "id": "bcycle_unity_college",
+      "type": "dock",
+      "name": "BCycle Express: Unity Park and College & Main",
+      "place": "Prisma Health Welcome Center and College & Main BCycle stations",
+      "docks": [
+        "Prisma Health Welcome Center",
+        "College & Main"
+      ],
+      "hint": "Check in at both BCycle stations and the express ride between them opens.",
+      "line": "Unity Park to the north end of Main Street."
+    }
+  ]
+}

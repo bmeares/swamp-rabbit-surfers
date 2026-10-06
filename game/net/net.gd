@@ -154,12 +154,39 @@ func join(c: String) -> Error:
 	if ip == "":
 		status = "That code does not look right (6 letters/digits, or an IP)."
 		return ERR_INVALID_PARAMETER
+	# b36: from the title the world isn't built yet, and building it blocks the main loop for a long time (~50 s
+	# headless). Connected through that, ENet's retransmit backoff leaves the host's packets 25-60 s late afterwards
+	# (time sync, chat and rides all lag). So build first, then connect.
+	if m.menus and m.menus.title_ui and not m.has_node("World") and m.has_method("_start"):
+		_build_then_connect(ip)
+		return OK
+	return _connect(ip)
+
+var _joining_build := false
+func _build_then_connect(ip: String):
+	if _joining_build: return
+	_joining_build = true
+	var m := main()
+	status = "Getting Greenville ready..."
+	var l: Control = m.menus.show_loading() if m.menus and m.menus.has_method("show_loading") else null
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await m._start(true)
+	while not m.world_ready:
+		await get_tree().process_frame
+	if is_instance_valid(l): l.queue_free()  # begin() shows its own loading screen once we're connected
+	_joining_build = false
+	if not online():
+		_connect(ip)
+
+func _connect(ip: String) -> Error:
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(ip, PORT)
 	if err != OK:
 		status = "Could not join %s (%s)" % [ip, error_string(err)]
 		return err
 	multiplayer.multiplayer_peer = peer
+	_patient(peer, 1, false)  # b36: the client's world build can still block a frame for a while
 	host_ip = ip
 	code = encode(ip)
 	status = "Joining %s..." % ip
@@ -172,9 +199,12 @@ func join(c: String) -> Error:
 func _on_joined():
 	var m := main()
 	status = "Joined"
+	_patient(multiplayer.multiplayer_peer, 1)
 	m.hello.rpc_id(1, m.save)
 	set_name_rpc.rpc_id(1, my_name)
-	if m.menus:
+	if m.menus and m.menus.title_ui and m.has_method("begin") and not m.get("begin_pending"):
+		await m.begin(false, true)  # b36: title-first start-up: the client's world builds now (it never did: joining hid the title over nothing)
+	elif m.menus:
 		m.menus.hide_title()
 	if m.env:
 		m.env.frozen = false
@@ -193,7 +223,26 @@ func _on_host_gone():
 		p.queue_free()
 	m.menus.show_title()
 
+# b36: a co-op client builds its world after connecting, and that can block one frame for up to a minute on slow
+# machines; ENet's default (~5-30 s) then drops the peer. Give both sides of the link a generous timeout.
+const PEER_TIMEOUT_MIN_MS := 60000
+const PEER_TIMEOUT_MAX_MS := 120000
+# That long block also drops ENet's packet throttle to its floor, which caps reliable data in flight, and the default
+# recovery (+2/32 every 5 s) took ~80 s: world_state and a pong arrived 25+ s late. Recover in 0.5 s steps instead,
+# and ping every 100 ms for the first two minutes so the round-trip estimate settles quickly too.
+func _patient(peer, id: int, connected := true):
+	if not (peer is ENetMultiplayerPeer): return
+	var pp: ENetPacketPeer = peer.get_peer(id)
+	if pp == null: return
+	pp.set_timeout(32, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
+	if not connected: return  # throttle / ping settings only once the link is up (_on_joined / _on_peer)
+	pp.ping_interval(100)
+	pp.throttle_configure(500, 8, 2)
+	get_tree().create_timer(120.0).timeout.connect(func():
+		if is_instance_valid(pp) and pp.is_active(): pp.ping_interval(500))
+
 func _on_peer(id: int):
+	_patient(multiplayer.multiplayer_peer, id)
 	main().spawner.spawn(id)
 	world_state.rpc_id(id, _state())
 
@@ -384,7 +433,7 @@ func hop_off():
 func _process(dt):
 	var m := main()
 	if m == null: return
-	if m.menus and m.menus.title_ui and not m.menus.title_ui.has_meta("net"):
+	if m.world_ready and m.menus and m.menus.title_ui and not m.menus.title_ui.has_meta("net"):
 		_attach_title(m.menus, m.menus.title_ui)
 	var me: Node3D = m.me()
 	var photo: bool = m.content != null and m.content.photo_cam != null

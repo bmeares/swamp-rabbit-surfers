@@ -26,6 +26,9 @@ body.touch #evcard { top: calc(var(--sat) + 108px); } body.portrait #evcard { to
 .evc .w { font-size: .85em; color: var(--c-gold); margin-top: .1em; } .evc .b { font-size: .88em; color: rgb(var(--text) / .82); margin-top: .25em; }
 .evc ul { margin: .35em 0 0; padding: 0; list-style: none; font-size: .82em; color: rgb(var(--text) / .8); } .evc li { padding-left: 1.2em; position: relative; } .evc li::before { content: ''; position: absolute; left: .2em; top: .5em; width: .5em; height: .5em; border-radius: 50%; border: 1.5px solid var(--c-accent); }
 .evc li.done { color: rgb(var(--text) / .55); } .evc li.done::before { background: var(--c-accent); }
+#evcard, body.touch #evcard, body.portrait #evcard {left:calc(var(--sal) + 14px);top:calc(var(--sat) + 134px);bottom:auto;transform:none;width:min(270px,42vw);padding:8px 10px;font-size:12px;text-align:left;}
+#evcard.show {transform:none;} #evcard h3 {font-size:16px;} #evcard p, #evcard .ch {display:none;}
+body.touch #evcard {top:auto;bottom:calc(var(--sab) + 160px);width:min(220px,45vw);}
 `;
 export function injectCss() { if (document.getElementById('evstyle')) return; const s = document.createElement('style'); s.id = 'evstyle'; s.textContent = CSS; document.head.appendChild(s); }
 

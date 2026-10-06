@@ -36,6 +36,8 @@ func _ready() -> void:
 		_build_feature(feature)
 	_build_riverplace()
 	_build_planting()
+	_build_b7_landmarks()
+	_build_downtown_lights()
 
 func _make_materials() -> void:
 	mats.walk = _tex_mat("res://assets/v3/concrete_riverplace.png", Color(0.96, 0.97, 1.0), 0.96, false)  # Bennett: Falls Park walks are light-grey concrete
@@ -47,6 +49,7 @@ func _make_materials() -> void:
 	mats.glass = _mat(Color("638596"), 0.48)
 	mats.rail = _mat(Color("202c2c"), 0.78)
 	mats.white = _mat(Color("e2e1d9"), 0.9)
+	mats.parapet = _mat(Color("c9c7bf"), 0.96)  # b37: the S Main arch parapet: plain concrete
 	mats.flower = _mat(Color("d75d86"), 1.0)
 	mats.shrub = _mat(Color("506842"), 1.0)
 	mats.water = _mat(Color("70a8aa"), 0.35)
@@ -78,7 +81,14 @@ func _mat(color: Color, roughness: float) -> StandardMaterial3D:
 func _ground(p: Vector2, up := 0.0) -> Vector3:
 	return Vector3(p.x, _height(p) + up, p.y)
 
+var _tg: GDScript = null  # terrain.gd (by the builder's instance: a preload here compiled terrain.gd before the autoloads under -s)
+func _terrain_gd() -> GDScript:
+	if _tg == null and terrain.get("terrain") != null: _tg = terrain.terrain.get_script()
+	return _tg
 func _height(p: Vector2) -> float:
+	# b36: under S Main St's arch the park's paths and planting stand on the valley floor, not on the deck above them
+	if terrain.has_method("bridge_deck_top") and _terrain_gd() and _terrain_gd().s_main_in_arch(p):
+		return terrain.surface_y(p, true)
 	if terrain.has_method("surface_y"):
 		return terrain.surface_y(p)
 	return terrain.height(p.x, p.y)
@@ -113,6 +123,7 @@ func _build_perimeter() -> void:
 				for p in verts:
 					st.set_uv(Vector2(p.x*.06,p.z*.06))
 					st.add_vertex(p)
+	_add_perimeter_corners(st)
 	st.generate_normals()
 	var mesh := st.commit()
 	var mi := MeshInstance3D.new()
@@ -128,6 +139,39 @@ func _build_perimeter() -> void:
 	body.add_child(cs)
 	add_child(body)
 	collision_count += 1
+
+# The side strips end at the core's axis limits. Terrain3D removes a whole
+# adjacent triangle when one control vertex is a hole, leaving the four outer
+# corner squares open. Fit visible bank patches to both existing strip edges.
+func _add_perimeter_corners(st: SurfaceTool):
+	for sx in [-1.0,1.0]:
+		for sz in [-1.0,1.0]:
+			for x in 6:
+				for z in 6:
+					var a := _perimeter_corner(sx,sz,float(x),float(z))
+					var b := _perimeter_corner(sx,sz,float(x+1),float(z))
+					var c := _perimeter_corner(sx,sz,float(x),float(z+1))
+					var d := _perimeter_corner(sx,sz,float(x+1),float(z+1))
+					var verts := [a,b,c,b,d,c] if (b-a).cross(c-a).y>0 else [a,c,b,b,c,d]
+					for vertex: Vector3 in verts:
+						st.set_uv(Vector2(vertex.x*.06,vertex.z*.06))
+						st.add_vertex(vertex)
+
+func _perimeter_corner(sx: float, sz: float, dx: float, dz: float) -> Vector3:
+	var u := dx/6.0
+	var v := dz/6.0
+	var left := _perimeter_point(true,sz,40.0,sx*62.0,.4+dz/10.0)
+	var bottom := _perimeter_point(false,sx,62.0,sz*40.0,.4+dx/10.0)
+	var p: Vector3 = falls*Vector3(sx*(62.0+dx),0,sz*(40.0+dz))
+	var right: Vector3 = falls*Vector3(sx*68.0,0,sz*(40.0+dz))
+	var top: Vector3 = falls*Vector3(sx*(62.0+dx),0,sz*46.0)
+	var corner := _perimeter_point(true,sz,40.0,sx*62.0,.4)
+	var bx := _perimeter_point(false,sx,62.0,sz*40.0,1.0)
+	var bz := _perimeter_point(true,sz,40.0,sx*62.0,1.0)
+	var outer: Vector3 = falls*Vector3(sx*68.0,0,sz*46.0)
+	var bilinear := lerpf(lerpf(corner.y,bx.y,u),lerpf(bz.y,terrain.terrain.height(outer.x,outer.z)+.025,u),v)
+	p.y = lerpf(left.y,terrain.terrain.height(right.x,right.z)+.025,u) + lerpf(bottom.y,terrain.terrain.height(top.x,top.z)+.025,v) - bilinear
+	return p
 
 func _perimeter_point(along_x: bool, sign: float, edge: float, along: float, t: float) -> Vector3:
 	var inner: float = edge-4.0
@@ -340,6 +384,8 @@ func _build_bridge_landings() -> void:
 	var walk := MB.new()
 	var walls := MB.new()
 	var rails := MB.new()
+	_rail_col = MB.new()
+	_rail_pending = []
 	var stairs_top := {}
 	_bridge_footings()
 	_tier_srt(T.srt, walk, walls, rails)
@@ -350,6 +396,37 @@ func _build_bridge_landings() -> void:
 	_emit(walk, "falls_tier_concrete", mats.concrete, true, false)
 	_emit(walls, "falls_tier_walls", mats.wallstone, true, true)
 	_emit(rails, "falls_tier_rails", mats.rail, false, false)
+	# a rail stops riders unless another walk / a trail joins the slab right there (then it stays a visual rail)
+	var skipped := 0
+	for r in _rail_pending:
+		var rq: Vector2 = r[0]
+		var rp: Vector2 = r[1]
+		var probe: Vector2 = (rq + rp) * 0.5 + (r[3] as Vector2) * 0.6
+		var joined := false
+		for seg in tier_segs:
+			if Geometry2D.get_closest_point_to_segment(probe, seg[0], seg[1]).distance_to(probe) < float(seg[4]) + 0.3:
+				joined = true; break
+		if not joined and terrain.get("_trail_segs") != null:
+			for segment in terrain._trail_segs.get(terrain._cell(probe), []):
+				if Geometry2D.get_closest_point_to_segment(probe, segment[0], segment[1]).distance_to(probe) < 1.2:
+					joined = true; break
+		if joined:
+			skipped += 1
+			continue
+		var rd := rp - rq
+		if rd.length() > 0.05:
+			_rail_col.box(_v((rq + rp) * 0.5, float(r[2]) + 0.6), Vector3(rd.length() + 0.1, 1.2, 0.3), _v(rd.normalized(), 0.0))
+	tier_report["rail_open_at_joins"] = skipped
+	var rc := _rail_col.commit()
+	if rc:
+		var rb := StaticBody3D.new()
+		rb.name = "falls_tier_rail_collision"
+		var rcs := CollisionShape3D.new()
+		rcs.shape = rc.create_trimesh_shape()
+		rb.add_child(rcs)
+		add_child(rb)
+		collision_count += 1
+		tier_report["rail_collision_tris"] = _rail_col.count
 	if terrain.has_method("falls_bench_register"):
 		terrain.falls_bench_register(bench_segs)
 	print("FALLS_TIERS srt_core_pts=", (T.srt.core_pts as Array).size(), " segs=", tier_segs.size(), " report=", tier_report)
@@ -449,6 +526,26 @@ func _tier_strip(P: PackedVector2Array, N: PackedVector2Array, ys: PackedFloat32
 				else:
 					top[j] = y + parapet
 					bot[j] = y - 0.3
+			var mid := (e0+e1)*.5
+			var crosses_trail := false
+			if terrain.get("_trail_segs") != null:
+				for segment in terrain._trail_segs.get(terrain._cell(mid), []):
+					if Geometry2D.segment_intersects_segment(e0,e1,segment[0],segment[1]) != null or Geometry2D.get_closest_point_to_segment(mid,segment[0],segment[1]).distance_to(mid)<1.0:
+						crosses_trail = true
+						break
+			if crosses_trail: continue  # pedestrian joins need openings through retaining walls
+			if cope and not stairs and _bank_ramp_at(mid):
+				# b33 follow-up: the guidance's Falls Park link (S Main St down the west bank) steps onto the SRT here; the
+				# wall + coping stood 0.4-0.55 m over the slab, more than the 0.35 m climb. A concrete ramp from the slab
+				# edge up to the bank 2.5 m out (about 15 %) replaces both, so a walker or a bike goes either way.
+				var r0 := e0 + N[k] * s * BANK_RAMP_RUN
+				var r1 := e1 + N[k + 1] * s * BANK_RAMP_RUN
+				var ry0 := maxf(_height(r0) + 0.03, ys[k])
+				var ry1 := maxf(_height(r1) + 0.03, ys[k + 1])
+				walk.quad(_v(e0, ys[k]), _v(e1, ys[k + 1]), _v(r1, ry1), _v(r0, ry0), Vector3.UP,
+					e0 * TIER_UV, e1 * TIER_UV, r1 * TIER_UV, r0 * TIER_UV)
+				tier_report["bank_ramp"] = tier_report.get("bank_ramp", 0) + 1
+				continue
 			var out := _v(N[k] * s, 0.0)
 			walls.quad(_v(e0, bot[0]), _v(e1, bot[1]), _v(e1, top[1]), _v(e0, top[0]), out,
 				Vector2(arc / 1.6, bot[0] / 1.6), Vector2((arc + seg) / 1.6, bot[1] / 1.6), Vector2((arc + seg) / 1.6, top[1] / 1.6), Vector2(arc / 1.6, top[0] / 1.6))
@@ -468,7 +565,7 @@ func _tier_strip(P: PackedVector2Array, N: PackedVector2Array, ys: PackedFloat32
 			var s := -1.0 if si == 0 else 1.0
 			var prev := -1
 			for k in range(0, n, 2):
-				var fill: bool = ys[k] - gin[k * 2 + si] > 1.1 and gfar[k * 2 + si] < ys[k] + 0.2
+				var fill: bool = ys[k] - gin[k * 2 + si] > 0.75 and gfar[k * 2 + si] < ys[k] + 0.2  # b36: rails from a 0.75 m drop (was 1.1: open 1-1.6 m edges let riders fall into the basin)
 				if not fill:
 					prev = -1
 					continue
@@ -477,8 +574,23 @@ func _tier_strip(P: PackedVector2Array, N: PackedVector2Array, ys: PackedFloat32
 				if prev >= 0:
 					var rq := P[prev] + N[prev] * (hw - 0.12) * s
 					rails.beam(_v(rq, ys[prev] + 0.95), _v(rp, ys[k] + 0.95), 0.05, 0.06)
+					# b36: the rail stops riders now (it was visual only: a fast bike went through it and dropped 1.6-2.6 m
+					# into the falls basin, with the guidance pointing back up the wall)
+					_rail_pending.append([rq, rp, (ys[prev] + ys[k]) * 0.5, N[k] * s])
 					rails.beam(_v(rq, ys[prev] + 0.5), _v(rp, ys[k] + 0.5), 0.04, 0.04)
 				prev = k
+
+# Where a walk comes down the bank onto the SRT slab (world xz, half width along the slab edge): a ramp instead of the
+# retaining wall. [-13, 45.9]: where tools/build_story_routes.py FALLS_PARK crosses the slab's west edge.
+const BANK_RAMPS := [[Vector2(-13.0, 45.9), 2.0]]
+const BANK_RAMP_RUN := 2.5
+var _rail_col: MB  # b36: invisible boxes along the tier guard rails
+var _rail_pending := []  # [from, to, y, outward] per rail bay, filtered once every walk is registered
+func _bank_ramp_at(p: Vector2) -> bool:
+	for r in BANK_RAMPS:
+		if p.distance_to(r[0]) < r[1]:
+			return true
+	return false
 
 func _tier_profile(pts: Array, hw: float) -> Dictionary:  # densify to ~1 m, ends fixed, open the corners a little
 	var raw := PackedVector2Array()
@@ -587,6 +699,7 @@ func _tier_stairs(st: Dictionary, walk: MB, walls: MB, rails: MB) -> float:
 			P.append(a.lerp(b, u))
 			N.append(nrm)
 			ys.append(lerpf(y0, y1, u) + (0.0 if n == 0 else 0.0))
+		_tier_register(P, ys, w*.5, true)
 		if n == 0:
 			var la := _v(a - nrm * w * 0.5, y0)
 			var ra := _v(a + nrm * w * 0.5, y0)
@@ -766,7 +879,7 @@ func _build_feature(f: Dictionary) -> void:
 	var p := _feature_point(f)
 	match f.kind:
 		"cottage": _cottage(p)
-		"bridge_arches": _main_arches(p)
+		"bridge_arches": _s_main_arch()  # b36: one wide masonry arch over both banks and the river (was _main_arches' two white arches)
 		"pavilion": pass  # _build_riverplace(): open Wyche arcade
 		"mill": _mill(p)
 		"fountain": pass  # _build_riverplace(): fountain sits on the RiverPlace terrace
@@ -834,52 +947,211 @@ func _grand_bohemian(p: Vector2, footprint: Array) -> void:
 	# level while each pier follows the local 4 m DEM.
 	var floor_y := 4.5
 	var wings := [
-		[64.0, 120.0, 38.0, 27.0, 17.0, 28.0],
+		[60.0, 120.0, 38.0, 27.0, 17.0, 28.0],
 		[103.0, 121.0, 48.0, 31.0, 18.0, 32.0],
-		[140.0, 120.0, 35.0, 24.0, 16.5, 27.5],
+		[144.5, 120.0, 35.0, 24.0, 16.5, 27.5],
 	]
 	# Bennett: the hotel is not on stilts, it stands on a tall solid foundation. One solid stone podium fills the
 	# whole OSM footprint from the lodge floor down to the bank on every side (stepped where the bank falls away).
 	_bohemian_podium(footprint, floor_y)
-	var windows := SurfaceTool.new()
-	windows.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for wing in wings:
-		var cx: float = wing[0]
-		var cz: float = wing[1]
-		var width: float = wing[2]
-		var depth: float = wing[3]
-		var wall_top: float = wing[4]
-		var roof_top: float = wing[5]
-		# Stone base, dark horizontal timber floors, and tall gabled roof.
-		_box("bohemian_stone_base", Vector3(cx, floor_y + 1.5, cz), Vector3(width, 3.0, depth), mats.stone)
-		_box("bohemian_lodge_wing", Vector3(cx, floor_y + (wall_top - floor_y) * 0.5, cz),
-			Vector3(width, wall_top - floor_y, depth), mats.wood)
-		_gable_roof(cx, cz, width + 1.2, depth + 1.2, wall_top, roof_top)
-		# The authored gable mesh is visual-only. Give riders a single coarse
-		# roof envelope so they cannot fly through the roof above the wall box.
-		_roof_collision("bohemian_roof_collision", Vector3(cx, (wall_top + roof_top) * 0.5, cz),
-			Vector3(width + 1.2, roof_top - wall_top, depth + 1.2))
-		# Repeated inset windows retain the real lodge's strong vertical bays.
-		var count := maxi(3, floori(width / 4.5))
-		for side in [-1.0, 1.0]:
-			var z: float = cz + side * (depth * 0.5 + 0.045)
-			for floor_i in 3:
-				var wy := floor_y + 4.8 + floor_i * 3.35
-				for wi in count:
-					var wx := cx - width * 0.5 + (float(wi) + 0.5) * width / count
-					_add_window_quad(windows, wx, wy, z, 1.55, 2.25, side)
-	var glazing := windows.commit()
-	var glass := MeshInstance3D.new()
-	glass.name = "bohemian_lodge_windows"
-	glass.mesh = glazing
-	glass.material_override = mats.glass
-	add_child(glass)
+	# b36 (Bennett: "the texture on the Grand Bohemian keeps glitching (brick and gray flashes) ... gaps in corners / walls"):
+	# the three wing boxes stood over the irregular OSM footprint (corners hanging past the podium's edge = open slits
+	# underneath) and each stone base box shared its four side planes with the wing box above it (z-fighting stone / timber).
+	# Now the lodge walls are the footprint itself extruded from the podium's top (the same planes as the podium wall below,
+	# so they meet with no seam): a stone course to floor + 3 m, timber above to one eave line, a flat cap closing the top,
+	# and the three gabled roofs sized to the footprint under each wing. No two faces share a plane.
+	_bohemian_lodge(footprint, floor_y, BOHEMIAN_EAVE)
+	var fx0 := INF
+	var fx1 := -INF
+	for q in footprint:
+		fx0 = minf(fx0, float(q[0])); fx1 = maxf(fx1, float(q[0]))
+	# b36: one hip roof built on the footprint itself (the old per-wing rectangles overhung the irregular walls by
+	# metres and left dark wedges at the west corner): every wall edge slopes up from a 0.6 m eave to an inset ridge
+	# plateau. Falls back to the wing rectangles only if the inset ring can't be formed.
+	if not _bohemian_roof(footprint, BOHEMIAN_EAVE):
+		for wing in wings:
+			var wx0 := maxf(float(wing[0]) - float(wing[2]) * 0.5, fx0 + 0.6)
+			var wx1 := minf(float(wing[0]) + float(wing[2]) * 0.5, fx1 - 0.6)
+			var cx: float = (wx0 + wx1) * 0.5
+			var wing_w: float = wx1 - wx0
+			var roof_top: float = wing[5]
+			var zr := _poly_z_range(footprint, cx - wing_w * 0.3, cx + wing_w * 0.3)
+			var cz := (zr.x + zr.y) * 0.5
+			var depth := zr.y - zr.x
+			_gable_roof(cx, cz, wing_w + 1.2, depth + 1.2, BOHEMIAN_EAVE, roof_top)
+			_roof_collision("bohemian_roof_collision", Vector3(cx, (BOHEMIAN_EAVE + roof_top) * 0.5, cz),
+				Vector3(wing_w + 1.2, roof_top - BOHEMIAN_EAVE, depth + 1.2))
+	for chimney_x in [78.0, 125.0]:
+		_box("bohemian_stone_chimney", Vector3(chimney_x, 21.0, 122.0), Vector3(2.0, 25.0, 2.0), mats.stone)
 	# Hotel entrance faces the bridge landing. The canopy and pale parapet make
-	# the approach legible from the east arm of Liberty Bridge.
-	_box("bohemian_entry_canopy", Vector3(63.0, floor_y + 7.4, 104.4),
-		Vector3(16.0, 0.55, 7.0), mats.stone, false)
-	_box("bohemian_entry_portal", Vector3(63.0, floor_y + 2.8, 108.0),
-		Vector3(7.0, 5.6, 0.35), mats.glass, false)
+	# the approach legible from the east arm of Liberty Bridge. b36: on the south wall (z ~101.3 at x 63), not inside it.
+	var south := _poly_z_range(footprint, 60.0, 66.0).x
+	_box("bohemian_entry_canopy", Vector3(63.0, floor_y + 7.4, south - 2.6),
+		Vector3(16.0, 0.55, 5.6), mats.stone, false)
+	_box("bohemian_entry_portal", Vector3(63.0, floor_y + 2.8, south - 0.2),
+		Vector3(7.0, 5.6, 0.3), mats.glass, false)
+
+const BOHEMIAN_EAVE := 17.0
+# z extent [min, max] of a footprint polygon over the x range [x0, x1] (the intersection of its scanlines' spans).
+func _poly_z_range(footprint: Array, x0: float, x1: float) -> Vector2:
+	var lo := -INF
+	var hi := INF
+	for i in 7:
+		var x := lerpf(x0, x1, float(i) / 6.0)
+		var zs := []
+		for j in footprint.size():
+			var a: Array = footprint[j]
+			var b: Array = footprint[(j + 1) % footprint.size()]
+			if (float(a[0]) - x) * (float(b[0]) - x) < 0.0:
+				var t := (x - float(a[0])) / (float(b[0]) - float(a[0]))
+				zs.append(lerpf(float(a[1]), float(b[1]), t))
+		if zs.size() >= 2:
+			lo = maxf(lo, zs.min())
+			hi = minf(hi, zs.max())
+	return Vector2(lo, hi)
+
+# The lodge walls: the footprint extruded from the podium's top to the eave (stone course, then timber), windows on
+# every face, a flat cap; the walls collide.
+func _bohemian_lodge(footprint: Array, floor_y: float, eave: float) -> void:
+	var poly := PackedVector2Array()
+	for q in footprint:
+		var v := Vector2(float(q[0]), float(q[1]))
+		if poly.is_empty() or v.distance_to(poly[poly.size() - 1]) > 0.05:
+			poly.append(v)
+	if poly.size() > 3 and poly[0].distance_to(poly[poly.size() - 1]) < 0.05:
+		poly.remove_at(poly.size() - 1)
+	if poly.size() < 3: return
+	var area := 0.0
+	for i in poly.size():
+		area += poly[i].x * poly[(i + 1) % poly.size()].y - poly[(i + 1) % poly.size()].x * poly[i].y
+	var ccw := area > 0.0
+	var stone := MB.new()
+	var timber := MB.new()
+	var glass := MB.new()
+	var course := floor_y + 3.0
+	var arc := 0.0
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var len := a.distance_to(b)
+		if len < 0.05: continue
+		var dirv := (b - a) / len
+		var out := Vector2(dirv.y, -dirv.x) if ccw else Vector2(-dirv.y, dirv.x)
+		var o3 := _v(out, 0.0)
+		stone.quad(_v(a, floor_y), _v(b, floor_y), _v(b, course), _v(a, course), o3,
+			Vector2(arc / 1.6, floor_y / 1.6), Vector2((arc + len) / 1.6, floor_y / 1.6), Vector2((arc + len) / 1.6, course / 1.6), Vector2(arc / 1.6, course / 1.6))
+		timber.quad(_v(a, course), _v(b, course), _v(b, eave), _v(a, eave), o3,
+			Vector2(arc / 3.0, course / 3.0), Vector2((arc + len) / 3.0, course / 3.0), Vector2((arc + len) / 3.0, eave / 3.0), Vector2(arc / 3.0, eave / 3.0))
+		# a stone string course proud of the wall at the course line (its own planes, 8 cm out)
+		var a2 := a + out * 0.08
+		var b2 := b + out * 0.08
+		stone.quad(_v(a2, course - 0.12), _v(b2, course - 0.12), _v(b2, course + 0.12), _v(a2, course + 0.12), o3)
+		stone.quad(_v(a, course + 0.12), _v(a2, course + 0.12), _v(b2, course + 0.12), _v(b, course + 0.12), Vector3.UP)
+		stone.quad(_v(a, course - 0.12), _v(b, course - 0.12), _v(b2, course - 0.12), _v(a2, course - 0.12), Vector3.DOWN)
+		# windows: three floors, one bay per ~4.5 m of wall, set 6 cm proud of the timber
+		var bays := floori(len / 4.5)
+		for f in 3:
+			var wy := floor_y + 4.8 + float(f) * 3.35
+			if wy + 1.2 > eave - 0.3: continue
+			for k in bays:
+				var mid := a + dirv * (len * (float(k) + 0.5) / float(bays))
+				var p0 := mid - dirv * 0.775 + out * 0.06
+				var p1 := mid + dirv * 0.775 + out * 0.06
+				glass.quad(_v(p0, wy - 1.125), _v(p1, wy - 1.125), _v(p1, wy + 1.125), _v(p0, wy + 1.125), o3)
+		arc += len
+	var cap := MB.new()
+	var idx := Geometry2D.triangulate_polygon(poly)
+	for t in range(0, idx.size() - 2, 3):
+		cap.tri(_v(poly[idx[t]], eave), _v(poly[idx[t + 1]], eave), _v(poly[idx[t + 2]], eave), Vector3.UP)
+	_emit(stone, "bohemian_stone_course", mats.stone, true, true)
+	_emit(timber, "bohemian_lodge_walls", mats.wood, true, true)
+	_emit(glass, "bohemian_lodge_windows", mats.glass, false)
+	_emit(cap, "bohemian_lodge_cap", mats.roof, true, true)
+
+const BOHEMIAN_ROOF_OVERHANG := 0.6
+const BOHEMIAN_ROOF_RISE := 7.5
+# Per-vertex miter offset of a simple polygon (d > 0 outward). `ccw` as in _bohemian_lodge.
+func _miter_ring(poly: PackedVector2Array, d: float, ccw: bool) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := poly.size()
+	for i in n:
+		var a := poly[(i - 1 + n) % n]
+		var b := poly[i]
+		var c := poly[(i + 1) % n]
+		var d1 := (b - a).normalized()
+		var d2 := (c - b).normalized()
+		var n1 := Vector2(d1.y, -d1.x) if ccw else Vector2(-d1.y, d1.x)
+		var n2 := Vector2(d2.y, -d2.x) if ccw else Vector2(-d2.y, d2.x)
+		var m := (n1 + n2)
+		if m.length_squared() < 1e-6: m = n1
+		m = m.normalized()
+		out.append(b + m * d / maxf(0.35, m.dot(n1)))
+	return out
+
+func _bohemian_roof(footprint: Array, eave: float) -> bool:
+	var poly := PackedVector2Array()
+	for q in footprint:
+		var v := Vector2(float(q[0]), float(q[1]))
+		if poly.is_empty() or v.distance_to(poly[poly.size() - 1]) > 0.05:
+			poly.append(v)
+	if poly.size() > 3 and poly[0].distance_to(poly[poly.size() - 1]) < 0.05:
+		poly.remove_at(poly.size() - 1)
+	# drop near-collinear / very short edges so the inset ring stays simple
+	var clean := PackedVector2Array()
+	for i in poly.size():
+		var a := poly[(i - 1 + poly.size()) % poly.size()]
+		var b := poly[i]
+		var c := poly[(i + 1) % poly.size()]
+		if b.distance_to(a) < 1.0 or absf((b - a).normalized().cross((c - b).normalized())) < 0.03: continue
+		clean.append(b)
+	poly = clean
+	if poly.size() < 3: return false
+	var area := 0.0
+	for i in poly.size():
+		area += poly[i].x * poly[(i + 1) % poly.size()].y - poly[(i + 1) % poly.size()].x * poly[i].y
+	var ccw := area > 0.0
+	var outer := _miter_ring(poly, BOHEMIAN_ROOF_OVERHANG, ccw)
+	var inner := PackedVector2Array()
+	var inset := 0.0
+	for d in [7.0, 6.0, 5.0, 4.0, 3.0]:
+		var ring := _miter_ring(poly, -d, ccw)
+		var ok := Geometry2D.triangulate_polygon(ring).size() > 0
+		for i in ring.size():  # every inset edge must still run the same way as its wall edge (no fold-over)
+			if not ok: break
+			var e0 := poly[(i + 1) % poly.size()] - poly[i]
+			var e1 := ring[(i + 1) % ring.size()] - ring[i]
+			ok = e1.dot(e0) > 0.0 and e1.length() > 0.3
+		if ok:
+			var ra := 0.0
+			for i in ring.size():
+				ra += ring[i].x * ring[(i + 1) % ring.size()].y - ring[(i + 1) % ring.size()].x * ring[i].y
+			ok = (ra > 0.0) == ccw and absf(ra) > 50.0
+		if ok:
+			inner = ring
+			inset = d
+			break
+	if inner.is_empty(): return false
+	var rise := BOHEMIAN_ROOF_RISE * inset / 7.0
+	var top_y := eave + rise
+	var lip_y := eave - BOHEMIAN_ROOF_OVERHANG * rise / inset  # the slope carried on out past the wall
+	var roof := MB.new()
+	var under := MB.new()
+	for i in poly.size():
+		var j := (i + 1) % poly.size()
+		var e := poly[j] - poly[i]
+		var nrm := Vector2(e.y, -e.x).normalized() if ccw else Vector2(-e.y, e.x).normalized()
+		var hint := Vector3(nrm.x, 1.0, nrm.y)
+		roof.quad(_v(outer[i], lip_y), _v(outer[j], lip_y), _v(inner[j], top_y), _v(inner[i], top_y), hint,
+			Vector2(0.0, 0.0), Vector2(e.length() / 2.0, 0.0), Vector2(e.length() / 2.0, inset / 2.0), Vector2(0.0, inset / 2.0))
+		under.quad(_v(outer[i], lip_y), _v(outer[j], lip_y), _v(poly[j], eave), _v(poly[i], eave), Vector3(nrm.x, -1.0, nrm.y))
+	var idx := Geometry2D.triangulate_polygon(inner)
+	for t in range(0, idx.size() - 2, 3):
+		roof.tri(_v(inner[idx[t]], top_y), _v(inner[idx[t + 1]], top_y), _v(inner[idx[t + 2]], top_y), Vector3.UP,
+			inner[idx[t]] / 2.0, inner[idx[t + 1]] / 2.0, inner[idx[t + 2]] / 2.0)
+	_emit(roof, "bohemian_footprint_hip_roof", mats.roof, true, true)
+	_emit(under, "bohemian_roof_soffit", mats.wood, false, true)
+	print("BOHEMIAN_ROOF footprint_edges=%d inset=%.1f ridge_y=%.2f" % [poly.size(), inset, top_y])
+	return true
 
 func _roof_collision(label: String, p: Vector3, size: Vector3) -> void:
 	var body := StaticBody3D.new()
@@ -912,17 +1184,20 @@ func _gable_roof(cx: float, cz: float, width: float, depth: float, eave_y: float
 	var z1 := cz + depth * 0.5
 	var a := Vector3(x0, eave_y, z0)
 	var b := Vector3(x1, eave_y, z0)
-	var c := Vector3(x0, peak_y, zm)
-	var d := Vector3(x1, peak_y, zm)
+	var ridge_inset := minf(depth * .45, width * .28)
+	var c := Vector3(x0 + ridge_inset, peak_y, zm)
+	var d := Vector3(x1 - ridge_inset, peak_y, zm)
 	var e := Vector3(x0, eave_y, z1)
 	var f := Vector3(x1, eave_y, z1)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for v in [a,c,b,b,c,d,c,e,d,d,e,f,a,b,e,b,f,e,a,c,e,c,f,e]:
+	# Two supported roof slopes and two vertical gable ends.
+	# The old final face joined one ridge end to the opposite eave.
+	for v in [a,b,c,b,d,c,c,d,e,d,f,e,a,c,e,b,f,d]:
 		st.add_vertex(v)
 	st.generate_normals()
 	var roof := MeshInstance3D.new()
-	roof.name = "bohemian_steep_roof"
+	roof.name = "bohemian_supported_hip_roof"
 	roof.mesh = st.commit()
 	roof.material_override = mats.roof
 	add_child(roof)
@@ -1216,6 +1491,7 @@ const BENCH_MARGIN := 0.25   # surface is this much wider than the GIS width eac
 var bench_segs := []
 var bench_profiles := []
 var bench_report := []       # per path: [id, start_y, end_y, max_grade, max_cross, stairs, len]
+var end_caps := 0            # b35: raised walk ends closed with a stone end wall
 
 func _bench_profile(line: Dictionary) -> Dictionary:
 	var raw: Array = line.pts
@@ -1355,12 +1631,15 @@ func _build_benches() -> void:
 	var t0 := Time.get_ticks_msec()
 	var profs: Array = []
 	for line in plan.paths:
-		if line.id == "sidewalk_4090_falls_link" or line.pts.size() < 2:
+		if line.id in ["sidewalk_4090_falls_link", "gis_18_0"] or line.pts.size() < 2:
 			continue
-		var pf := _bench_profile(line)
+		var pf := _bench_profile(_eugenia_tie(line))
 		if not pf.is_empty():
 			profs.append(pf)
 	_bench_sync(profs)
+	for pf in profs:  # b37: after the sync (it raises the walks where they overlap others), hold the deck's end level
+		if pf.id in ["gis_272_0", "gis_19_0"]:
+			_eugenia_end_level(pf, pf.id == "gis_272_0")
 	bench_profiles = profs
 	var walk := {"walk": MB.new(), "stone": MB.new()}
 	var walls := MB.new()
@@ -1374,6 +1653,70 @@ func _build_benches() -> void:
 	if terrain.has_method("falls_bench_register"):
 		terrain.falls_bench_register(bench_segs)
 	print("FALLS_BENCHES paths=", profs.size(), " segments=", bench_segs.size(), " build_ms=", Time.get_ticks_msec() - t0)
+
+# b37 (Bennett: "the Eugenia Duke Bridge ramp is broken"): the two GIS walks that meet the bridge (gis_272_0 at its west end A,
+# gis_19_0 at its east end B) arrive at the deck at 28-32 degrees to its axis, so the 3 m landing slab that carried the
+# deck out ended as a stub floating 1-2 m over the bank while the walk beside it veered away. The walks' last TIE_LEN metres
+# are replaced by a cubic Hermite blend that leaves the deck along its own axis and ends tangent to the original walk, and
+# they are built by the bench machinery like every other Falls walk (envelope over the DEM, grade-limited, skirt walls
+# down to the ground, the terrain conformed): no landing slab, no step, no gap.
+const EUGENIA_TIE_LEN := 14.0
+func _eugenia_tie(line: Dictionary) -> Dictionary:
+	var at_a: bool = line.id == "gis_272_0"
+	if not at_a and line.id != "gis_19_0":
+		return line
+	var raw: Array = line.pts
+	var pts: Array[Vector2] = []
+	for q in raw:
+		pts.append(Vector2(float(q[0]), float(q[1])))
+	var end := EUGENIA_A if at_a else EUGENIA_B
+	var axis := (EUGENIA_B - EUGENIA_A).normalized()  # A -> B
+	if pts.size() < 3:
+		return line
+	if at_a:
+		pts.reverse()  # now: A first, walking away from the bridge
+	if pts[0].distance_to(end) > 1.5:
+		return line
+	var kq := 1
+	while kq < pts.size() - 1 and pts[kq].distance_to(end) < EUGENIA_TIE_LEN:
+		kq += 1
+	var q1: Vector2 = pts[kq]
+	var tq: Vector2 = (pts[mini(kq + 1, pts.size() - 1)] - pts[kq - 1]).normalized()
+	var out_dir: Vector2 = -axis if at_a else axis  # leaving the deck, outward
+	var L := end.distance_to(q1)
+	var out: Array = []
+	var n := maxi(3, int(ceil(L / 2.0)))
+	for i in n + 1:
+		var t := float(i) / float(n)
+		var t2 := t * t
+		var t3 := t2 * t
+		var v := (2.0 * t3 - 3.0 * t2 + 1.0) * end + (t3 - 2.0 * t2 + t) * out_dir * L + (-2.0 * t3 + 3.0 * t2) * q1 + (t3 - t2) * tq * L
+		out.append([v.x, v.y])
+	for k in range(kq + 1, pts.size()):
+		out.append([pts[k].x, pts[k].y])
+	if at_a:
+		out.reverse()  # back to the line's own order (far end first, A last)
+	var l2 := line.duplicate()
+	l2.pts = out
+	return l2
+
+# The deck's end level: the walk's highest sample within 3 m of the bridge, held to the end (the envelope over a DEM mound
+# a metre or two out peaked 7 cm over the end sample, so the deck stood on a hump and then stepped down to the walk).
+func _eugenia_end_level(pf: Dictionary, at_end: bool) -> void:
+	var h: PackedFloat32Array = pf.h
+	var fl: PackedFloat32Array = pf.fl
+	var n := h.size()
+	var lvl := 0.0
+	var span := mini(4, n)
+	for i in span:
+		lvl = maxf(lvl, h[n - 1 - i] if at_end else h[i])
+	for i in span:
+		var k := n - 1 - i if at_end else i
+		h[k] = lvl
+		fl[k] = maxf(fl[k], lvl)
+	pf.h = h
+	pf.fl = fl
+	_bench_regrade(pf)
 
 func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
 	var P: PackedVector2Array = pf.P
@@ -1393,12 +1736,13 @@ func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
 			continue
 		var ya := h[k]
 		var yb := h[k + 1]
-		bench_segs.append([a, b, ya, yb, hw])
 		var la := _v(a - N[k] * hw, ya)
 		var ra := _v(a + N[k] * hw, ya)
 		var lb := _v(b - N[k + 1] * hw, yb)
 		var rb := _v(b + N[k + 1] * hw, yb)
 		var slope := absf(yb - ya) / seg_len
+		var steps := maxi(1, ceili(absf(yb - ya) / BENCH_RISER)) if slope > BENCH_STAIR_SLOPE else 0
+		bench_segs.append([a, b, ya, yb, hw, false, PackedVector2Array([Vector2(la.x,la.z), Vector2(ra.x,ra.z), Vector2(rb.x,rb.z), Vector2(lb.x,lb.z)]), steps])
 		if slope > BENCH_STAIR_SLOPE:
 			var cnt := maxi(1, int(ceil(absf(yb - ya) / BENCH_RISER)))
 			stairs += cnt
@@ -1436,17 +1780,62 @@ func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
 			var down1: float = gd[(k + 1) * 4 + side * 2]
 			var up0: float = gd[k * 4 + side * 2 + 1]
 			var up1: float = gd[(k + 1) * 4 + side * 2 + 1]
-			var bot0 := minf(down0, ya) - 0.4
-			var bot1 := minf(down1, yb) - 0.4
+			# b35: down to the lower of the DEM sample and the Terrain3D ground actually drawn/collided there (they part by
+			# metres on the gorge banks), so no gap opens under a raised walk or stair to crawl through
+			var bot0 := minf(minf(down0, ya), _ground_low(e0 + N[k] * s * 0.3)) - 0.4
+			var bot1 := minf(minf(down1, yb), _ground_low(e1 + N[k + 1] * s * 0.3)) - 0.4
 			var top0 := maxf(ya, minf(up0 + 0.2, ya + 2.2))
 			var top1 := maxf(yb, minf(up1 + 0.2, yb + 2.2))
+			var mid := (e0+e1)*.5
+			var crosses_trail := false
+			if terrain.get("_trail_segs") != null:
+				for segment in terrain._trail_segs.get(terrain._cell(mid), []):
+					if Geometry2D.segment_intersects_segment(e0,e1,segment[0],segment[1]) != null or Geometry2D.get_closest_point_to_segment(mid,segment[0],segment[1]).distance_to(mid)<1.0:
+						crosses_trail = true
+						break
+			if crosses_trail: continue  # pedestrian joins need openings through retaining walls
+			# b33: GIS walks that pass under S Main St's bridge (gis_20_0 at its east abutment) raised their bank walls
+			# through the deck into the traffic lanes. In a carriageway a wall stays under the street surface.
+			if terrain.has_method("in_carriageway") and terrain.in_carriageway(mid, 0.5):
+				var road_y: float = terrain.surface_y(mid) - 0.08
+				top0 = minf(top0, road_y)
+				top1 = minf(top1, road_y)
+				if top0 <= bot0 + 0.05 and top1 <= bot1 + 0.05:
+					continue
 			var out := _v(N[k] * s, 0.0)
 			walls.quad(_v(e0, bot0), _v(e1, bot1), _v(e1, top1), _v(e0, top0), out,
 				Vector2((arc) / 1.6, bot0 / 1.6), Vector2((arc + seg_len) / 1.6, bot1 / 1.6),
 				Vector2((arc + seg_len) / 1.6, top1 / 1.6), Vector2(arc / 1.6, top0 / 1.6))
 		arc += seg_len
+	# b35 (Bennett: "a stairway in Falls Park you can walk underneath like a tunnel"): where a walk ENDS above the ground
+	# (a junction with another raised walk or stair, the DEM a few metres over the drawn terrain on the gorge banks) its two
+	# side walls left the cross-section open: a doorway under the treads. A stone end wall closes it, flush under the walk.
+	for ei in 2:
+		var k0 := 0 if ei == 0 else n - 1
+		var k1 := 1 if ei == 0 else n - 2
+		if n < 2:
+			break
+		var y_end: float = h[k0]
+		var c: Vector2 = P[k0]
+		var lft: Vector2 = c - N[k0] * hw
+		var rgt: Vector2 = c + N[k0] * hw
+		var low := minf(_ground_low(lft), minf(_ground_low(rgt), _ground_low(c)))
+		if y_end - low < 0.35:
+			continue
+		var outward := _v((P[k0] - P[k1]).normalized(), 0.0)
+		var top := y_end - 0.02
+		var bot := low - 0.4
+		walls.quad(_v(lft, bot), _v(rgt, bot), _v(rgt, top), _v(lft, top), outward,  # MB.tri winds it to face `outward`
+			Vector2(0, bot / 1.6), Vector2(hw * 2.0 / 1.6, bot / 1.6), Vector2(hw * 2.0 / 1.6, top / 1.6), Vector2(0, top / 1.6))
+		end_caps += 1
 	# report: heights at ends, grade along (non-stair stretches), cross-slope is 0 by construction
 	bench_report.append([pf.id, snappedf(h[0], 0.01), snappedf(h[n - 1], 0.01), snappedf(max_grade, 0.001), 0.0, stairs, snappedf(float(pf.len), 0.1)])
+
+func _ground_low(p: Vector2) -> float:  # the lowest ground at p: Terrain3D's raster (terrain.terrain), else the DEM
+	var t3d = terrain.get("terrain")
+	if t3d != null and t3d.has_method("height"):
+		return minf(t3d.height(p.x, p.y), _height(p))
+	return _height(p)
 
 func _bench_y_near(p: Vector2, radius: float) -> float:
 	var best := NAN
@@ -1492,7 +1881,7 @@ func _build_riverplace() -> void:
 	_riverplace_terrace(rp)
 	_wyche_pavilion(rp.pavilion)
 	_river_st_bridge(rp.river_st_bridge)
-	_s_main_underpass()
+	# b36: _s_main_underpass() (the SRT's slab-and-walls slot through the street's dam) is replaced by the arch
 
 func _promenade(cfg: Dictionary) -> void:
 	# Light concrete over the SRT through RiverPlace (Bennett: the trail there is concrete, not asphalt). Visual only,
@@ -1670,6 +2059,63 @@ func _riverplace_fountain(c: Vector2, level: float) -> void:
 # ---- Wyche Pavilion: open brick arcade, timber trusses, walkable floor, colliders on piers only ----------------------
 var pavilion_report := {}
 
+# Distance into a bench corridor (half width + 5 cm) of point q, or -INF when no bench is within reach.
+var _bench_skip := {}  # bench segment indices _bench_depth ignores (paths running through the footprint being placed)
+func _bench_depth(q: Vector2, margin: float) -> Array:
+	var best := -INF
+	var away := Vector2.ZERO
+	for i in bench_segs.size():
+		if _bench_skip.has(i): continue
+		var e: Array = bench_segs[i]
+		var a: Vector2 = e[0]
+		var ab: Vector2 = (e[1] as Vector2) - a
+		var t := clampf((q - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+		var on := a + ab * t
+		var depth := float(e[4]) + margin - q.distance_to(on)
+		if depth > best:
+			best = depth
+			away = (q - on).normalized() if q.distance_to(on) > 1e-3 else Vector2(-ab.y, ab.x).normalized()
+	return [best, away]
+
+# Moves a rectangle (centre c, half sizes hu x hv along ax / pe) until its edge is `margin` clear of every bench path.
+func _clear_of_benches(c: Vector2, ax: Vector2, pe: Vector2, hu: float, hv: float, margin: float) -> Vector2:
+	var start := c
+	# a path that runs through the footprint (the trail through the open arcade) is the building's own walk: kept
+	_bench_skip.clear()
+	var rect := PackedVector2Array([c + ax * -hu + pe * -hv, c + ax * hu + pe * -hv, c + ax * hu + pe * hv, c + ax * -hu + pe * hv])
+	for i in bench_segs.size():
+		var a: Vector2 = bench_segs[i][0]
+		var b: Vector2 = bench_segs[i][1]
+		var m := (a + b) * 0.5
+		if Geometry2D.is_point_in_polygon(m, rect) or Geometry2D.is_point_in_polygon(a, rect) or Geometry2D.is_point_in_polygon(b, rect):
+			_bench_skip[i] = true
+	for it in 12:
+		var push := Vector2.ZERO
+		var worst := 0.0
+		for i in 33:
+			var t := float(i) / 32.0 * 4.0
+			var e := Vector2(lerpf(-hu, hu, t), hv) if t < 1.0 else (Vector2(hu, lerpf(hv, -hv, t - 1.0)) if t < 2.0 else \
+				(Vector2(lerpf(hu, -hu, t - 2.0), -hv) if t < 3.0 else Vector2(-hu, lerpf(-hv, hv, t - 3.0))))
+			var q := c + ax * e.x + pe * e.y
+			var r := _bench_depth(q, margin)
+			if float(r[0]) > worst:
+				worst = float(r[0])
+				push = (r[1] as Vector2) * float(r[0])  # away from the path's centre line, by the overlap
+		if worst <= 0.01: break
+		c += push * 1.05
+		if c.distance_to(start) > 2.0:
+			c = start + (c - start).normalized() * 2.0
+			break
+	return c
+
+# How far along a ramp's run (from q0, direction nn, up to w) a bench corridor begins, or -1.
+func _bench_entry(q0: Vector2, nn: Vector2, w: float) -> float:
+	var s := 0.0
+	while s <= w:
+		if float(_bench_depth(q0 + nn * s, 0.05)[0]) > 0.0: return s
+		s += 0.1
+	return -1.0
+
 func _wyche_pavilion(cfg: Dictionary) -> void:
 	var c := Vector2(float(cfg.xz[0]), float(cfg.xz[1]))
 	var ax2 := Vector2(float(cfg.axis[0]), float(cfg.axis[1])).normalized()
@@ -1679,6 +2125,11 @@ func _wyche_pavilion(cfg: Dictionary) -> void:
 	var width: float = float(cfg.width_m)
 	var bays: int = int(cfg.bays)
 	var bay := length / float(bays)
+	# b36 (check_falls_benches, long-standing): the OSM footprint and the surveyed Falls Park Trail (gis_441_0) overlap by
+	# ~0.7 m along the long side and round the south end, so the raised slab, a corner pier and its ramp sat on the trail
+	# (a 0.6 m step, the path tilted 0.7 m across). The pavilion moves just clear of every bench path (<= 2 m, within
+	# the two surveys' error); the ramps on that side then end at the path edge, at the path's height.
+	c = _clear_of_benches(c, ax2, perp2, length * 0.5 + 0.3, width * 0.5 + 0.3, 0.3)
 	# floor level = highest ground under the footprint, plinth below it, walkable ramps around it
 	var y0 := -INF
 	for i in 5:
@@ -1711,11 +2162,15 @@ func _wyche_pavilion(cfg: Dictionary) -> void:
 	for r in ring:
 		var q0: Vector2 = r[0]
 		var nn: Vector2 = r[1]
-		var gout := _height(q0 + nn * 2.0)
+		# b36: the walking surface, not the raw DEM: where a bench path (gis_441_0 along the river) is cut below the
+		# ground, a ramp that ended at DEM height left a lip of up to 0.7 m on the path (check_falls_benches)
+		var gout := _ground_b(q0 + nn * 2.0).y
 		var diff := y0 - gout
 		var w := clampf(absf(diff) / 0.12, 1.5, 9.0)
+		var into := _bench_entry(q0, nn, w)  # b36: a bench path within the ramp's run: the ramp ends at its edge
+		if into >= 0.0: w = maxf(into, 0.35)
 		var outer: Vector2 = q0 + nn * w
-		outers.append([outer, _height(outer) + 0.02])
+		outers.append([outer, _ground_b(outer).y + 0.02])
 	for i in ring.size():
 		var j := (i + 1) % ring.size()
 		var a0: Vector2 = ring[i][0]
@@ -1878,8 +2333,8 @@ func _river_st_bridge(cfg: Dictionary) -> void:
 		for lat: float in [-10.0, 10.0]:
 			var pos: Vector2 = q + perp * lat
 			var blocked := false
-			for tp in trail_pts:
-				if tp.distance_to(pos) < 3.4:
+			for tp in trail_dense:
+				if tp.distance_to(pos) < 4.5:
 					blocked = true
 					break
 			var ground := _height(pos)
@@ -1896,7 +2351,7 @@ func _river_st_bridge(cfg: Dictionary) -> void:
 		var q := A if end == 0 else B
 		var ground := minf(_height(q - perp * (hwd - 1.0)), _height(q + perp * (hwd - 1.0)))
 		var h := bottom[i] + girder_depth - ground + 0.6
-		if h > 0.5:
+		if h > 0.5 and not _crosses_trail(trail_dense, q, dir, perp, hwd, 3.0):
 			cols.box(_v(q - dir * (0.9 if end == 0 else -0.9), ground - 0.6 + h * 0.5), Vector3(1.4, h, hwd * 2.0 - 1.0), Vector3(dir.x, 0, dir.y), 0.5)
 	_emit(mb, "River_St_bridge_girders", mats.stone, false)
 	_emit(cols, "River_St_bridge_piers_abutments", mats.wallstone, true, true)
@@ -2008,6 +2463,165 @@ func _s_main_underpass() -> void:
 	s_main_underpass_report = {"crossing": c, "axis": t, "min_headroom_m": min_head}
 	print("S_MAIN_UNDERPASS at ", c, " min_headroom=", snappedf(min_head, 0.01))
 
+# ---- S Main St over the Reedy: one wide masonry arch (b36) ------------------------------------------------------------
+# Bennett: "a big brick column blocking the underpass ... redesign the Main St bridge to be an arch (wide tunnel needs to
+# span both sides of the river)". The street's dam (terrain.gd) stops at two solid abutments; between them an elliptical
+# barrel vault (terrain.gd s_main_arch_soffit) clears the Falls Park Trail on the east bank, the Reedy and the SRT on the
+# west bank. Deck top = the street's grade (cars, walks), stone spandrels and a voussoir ring on both faces, a stone
+# balustrade along the walks' outer edge. Every surface a rider can touch collides like it looks.
+var s_main_arch_report := {}
+const ARCH_ABUT := 6.0       # m of solid abutment behind each springing (deck over it, the dam behind)
+const ARCH_STEP := 1.5       # m per vault segment along the street
+const ARCH_ROAD_HW := 8.5    # the bridge carriageway (world_builder: roads_primary, 8.5 m half width)
+const ARCH_RING := 1.15      # voussoir ring depth on the faces
+const ARCH_SINK := 0.06      # b37: the visible deck slab sits this far under the road / walk ribbons (no coplanar z-fight; the ribbons are the surface)
+func _s_main_arch() -> void:
+	if not terrain.has_method("bridge_deck_top"):
+		return  # check stubs: only the real world builder carries the street grade
+	var T := _terrain_gd()
+	if T == null: return
+	var dir: Vector2 = (T.S_MAIN_NORTH - T.S_MAIN_SOUTH).normalized()
+	var nrm := Vector2(dir.y, -dir.x)  # +across (terrain.s_main_axis)
+	var P := func(al: float, l: float) -> Vector2: return T.S_MAIN_SOUTH + dir * al + nrm * l
+	var road_y := func(al: float) -> float: return float(T.s_main_bridge_grade(T.S_MAIN_SOUTH + dir * al).x)
+	var a0: float = T.S_MAIN_ARCH.x
+	var a1: float = T.S_MAIN_ARCH.y
+	var W: float = T.S_MAIN_ARCH_HW
+	var d3 := Vector3(dir.x, 0, dir.y)
+	var n3 := Vector3(nrm.x, 0, nrm.y)
+	var deck := MB.new()
+	var deckcol := MB.new()  # b37: the walking/driving surface (collision only), at the ribbons' tops
+	var vault := MB.new()
+	var faces := MB.new()
+	var ring := MB.new()
+	var bal := MB.new()
+	var wall := MB.new()   # collision only: the balustrade as a plain wall
+	var lats := [-W, -ARCH_ROAD_HW, ARCH_ROAD_HW, W]
+	var ups := [0.16, 0.025, 0.16]  # walk, carriageway, walk (world_builder Y.sidewalk / Y.roads): the ribbons' tops
+	var al := a0 - ARCH_ABUT
+	while al < a1 + ARCH_ABUT - 0.01:
+		var bl := minf(al + ARCH_STEP, a1 + ARCH_ABUT)
+		var ya: float = road_y.call(al)
+		var yb: float = road_y.call(bl)
+		# deck top (under the ribbons: they draw it; this is what wheels and feet stand on)
+		for k in 3:
+			var l0: float = lats[k]
+			var l1: float = lats[k + 1]
+			deck.quad(_v(P.call(al, l0), ya + ups[k] - ARCH_SINK), _v(P.call(bl, l0), yb + ups[k] - ARCH_SINK), _v(P.call(bl, l1), yb + ups[k] - ARCH_SINK), _v(P.call(al, l1), ya + ups[k] - ARCH_SINK), Vector3.UP,
+				Vector2(al, l0) / 2.0, Vector2(bl, l0) / 2.0, Vector2(bl, l1) / 2.0, Vector2(al, l1) / 2.0)
+			deckcol.quad(_v(P.call(al, l0), ya + ups[k]), _v(P.call(bl, l0), yb + ups[k]), _v(P.call(bl, l1), yb + ups[k]), _v(P.call(al, l1), ya + ups[k]), Vector3.UP)
+		# kerbs between carriageway and walks
+		for side: float in [-1.0, 1.0]:
+			var lk := ARCH_ROAD_HW * side
+			deck.quad(_v(P.call(al, lk), ya + 0.025 - ARCH_SINK), _v(P.call(bl, lk), yb + 0.025 - ARCH_SINK), _v(P.call(bl, lk), yb + 0.16 - ARCH_SINK), _v(P.call(al, lk), ya + 0.16 - ARCH_SINK), -n3 * side)
+			deckcol.quad(_v(P.call(al, lk), ya + 0.025), _v(P.call(bl, lk), yb + 0.025), _v(P.call(bl, lk), yb + 0.16), _v(P.call(al, lk), ya + 0.16), -n3 * side)
+		var in_span := al >= a0 - 0.01 and bl <= a1 + 0.01
+		var sa: float = T.s_main_arch_soffit(al) if in_span else -1.0
+		var sb: float = T.s_main_arch_soffit(bl) if in_span else -1.0
+		if in_span:
+			# the vault's underside, in four bands across the street
+			for k in 4:
+				var l0 := lerpf(-W, W, float(k) / 4.0)
+				var l1 := lerpf(-W, W, float(k + 1) / 4.0)
+				vault.quad(_v(P.call(al, l0), sa), _v(P.call(bl, l0), sb), _v(P.call(bl, l1), sb), _v(P.call(al, l1), sa), Vector3.DOWN,
+					Vector2(al, l0) / 1.6, Vector2(bl, l0) / 1.6, Vector2(bl, l1) / 1.6, Vector2(al, l1) / 1.6)
+		for side: float in [-1.0, 1.0]:
+			var l := W * side
+			# spandrel / abutment face from the soffit (or below the ground beside an abutment) up to the deck edge
+			var ga: float = sa if in_span else minf(terrain.surface_y(P.call(al, l), true), T.S_MAIN_ARCH_SPRING) - 1.0
+			var gb: float = sb if in_span else minf(terrain.surface_y(P.call(bl, l), true), T.S_MAIN_ARCH_SPRING) - 1.0
+			faces.quad(_v(P.call(al, l), ga), _v(P.call(bl, l), gb), _v(P.call(bl, l), yb + 0.16), _v(P.call(al, l), ya + 0.16), n3 * side,
+				Vector2(al, ga) / 1.6, Vector2(bl, gb) / 1.6, Vector2(bl, yb) / 1.6, Vector2(al, ya) / 1.6)
+			if in_span:
+				# the voussoir ring: a lighter band proud of the face, following the intrados
+				var lo := l + 0.14 * side
+				ring.quad(_v(P.call(al, lo), sa), _v(P.call(bl, lo), sb), _v(P.call(bl, lo), sb + ARCH_RING), _v(P.call(al, lo), sa + ARCH_RING), n3 * side,
+					Vector2(al, 0) / 1.2, Vector2(bl, 0) / 1.2, Vector2(bl, 1), Vector2(al, 1))
+				ring.quad(_v(P.call(al, l), sa), _v(P.call(bl, l), sb), _v(P.call(bl, lo), sb), _v(P.call(al, lo), sa), Vector3.DOWN)
+				ring.quad(_v(P.call(al, l), sa + ARCH_RING), _v(P.call(al, lo), sa + ARCH_RING), _v(P.call(bl, lo), sb + ARCH_RING), _v(P.call(bl, l), sb + ARCH_RING), Vector3.UP)
+			# a string course under the balustrade
+			var lc := l + 0.2 * side
+			faces.quad(_v(P.call(al, lc), ya - 0.25), _v(P.call(bl, lc), yb - 0.25), _v(P.call(bl, lc), yb + 0.16), _v(P.call(al, lc), ya + 0.16), n3 * side)
+			faces.quad(_v(P.call(al, l), ya - 0.25), _v(P.call(al, lc), ya - 0.25), _v(P.call(bl, lc), yb - 0.25), _v(P.call(bl, l), yb - 0.25), Vector3.DOWN)
+			# the balustrade: plinth, balusters every 0.5 m, a broad handrail cap at 1.05 m
+			var li := l - 0.42 * side
+			var lm := l - 0.21 * side
+			bal.quad(_v(P.call(al, li), ya + 0.16), _v(P.call(bl, li), yb + 0.16), _v(P.call(bl, li), yb + 0.42), _v(P.call(al, li), ya + 0.42), -n3 * side)
+			bal.quad(_v(P.call(al, l), ya + 0.16), _v(P.call(bl, l), yb + 0.16), _v(P.call(bl, l), yb + 0.42), _v(P.call(al, l), ya + 0.42), n3 * side)
+			bal.quad(_v(P.call(al, li), ya + 0.42), _v(P.call(bl, li), yb + 0.42), _v(P.call(bl, l), yb + 0.42), _v(P.call(al, l), ya + 0.42), Vector3.UP)
+			var cap0 := l - 0.48 * side
+			var cap1 := l + 0.06 * side
+			bal.quad(_v(P.call(al, cap0), ya + 1.05), _v(P.call(bl, cap0), yb + 1.05), _v(P.call(bl, cap1), yb + 1.05), _v(P.call(al, cap1), ya + 1.05), Vector3.UP)
+			bal.quad(_v(P.call(al, cap0), ya + 0.88), _v(P.call(bl, cap0), yb + 0.88), _v(P.call(bl, cap0), yb + 1.05), _v(P.call(al, cap0), ya + 1.05), -n3 * side)
+			bal.quad(_v(P.call(al, cap1), ya + 0.88), _v(P.call(bl, cap1), yb + 0.88), _v(P.call(bl, cap1), yb + 1.05), _v(P.call(al, cap1), ya + 1.05), n3 * side)
+			bal.quad(_v(P.call(al, cap0), ya + 0.88), _v(P.call(al, cap1), ya + 0.88), _v(P.call(bl, cap1), yb + 0.88), _v(P.call(bl, cap0), yb + 0.88), Vector3.DOWN)
+			var b := al + 0.25
+			while b < bl - 0.05:
+				var yy: float = road_y.call(b)
+				bal.box(_v(P.call(b, lm), yy + 0.65), Vector3(0.16, 0.46, 0.16), d3)
+				b += 0.5
+			wall.quad(_v(P.call(al, lm), ya + 0.1), _v(P.call(bl, lm), yb + 0.1), _v(P.call(bl, lm), yb + 1.1), _v(P.call(al, lm), ya + 1.1), -n3 * side)
+		al = bl
+	# the abutment faces inside the opening, from below the bank to the springing, full width
+	for e in [[a0, 1.0], [a1, -1.0]]:
+		var ae: float = e[0]
+		var fwd: float = e[1]
+		for k in 8:
+			var l0 := lerpf(-W, W, float(k) / 8.0)
+			var l1 := lerpf(-W, W, float(k + 1) / 8.0)
+			var q0: Vector2 = P.call(ae, l0)
+			var q1: Vector2 = P.call(ae, l1)
+			var g0 := minf(terrain.surface_y(q0, true), T.S_MAIN_ARCH_SPRING) - 1.5
+			var g1 := minf(terrain.surface_y(q1, true), T.S_MAIN_ARCH_SPRING) - 1.5
+			faces.quad(_v(q0, g0), _v(q1, g1), _v(q1, T.S_MAIN_ARCH_SPRING), _v(q0, T.S_MAIN_ARCH_SPRING), d3 * fwd,
+				Vector2(l0, g0) / 1.6, Vector2(l1, g1) / 1.6, Vector2(l1, T.S_MAIN_ARCH_SPRING) / 1.6, Vector2(l0, T.S_MAIN_ARCH_SPRING) / 1.6)
+		# an impost moulding at the springing
+		var m0: Vector2 = P.call(ae + 0.3 * fwd, -W - 0.2)
+		var m1: Vector2 = P.call(ae + 0.3 * fwd, W + 0.2)
+		ring.quad(_v(m0, T.S_MAIN_ARCH_SPRING - 0.3), _v(m1, T.S_MAIN_ARCH_SPRING - 0.3), _v(m1, T.S_MAIN_ARCH_SPRING), _v(m0, T.S_MAIN_ARCH_SPRING), d3 * fwd)
+	# the keystones at the crown of both faces
+	var crown := (a0 + a1) * 0.5
+	for side: float in [-1.0, 1.0]:
+		ring.box(_v(P.call(crown, (W + 0.22) * side), T.S_MAIN_ARCH_SOFFIT + 0.55), Vector3(1.3, 1.5, 0.3), d3)
+	_emit(deck, "S_Main_arch_deck", mats.concrete, false, false)
+	var dcm := deckcol.commit()
+	if dcm:
+		var dbody := StaticBody3D.new()
+		dbody.name = "S_Main_arch_deck_collision"
+		var dcs := CollisionShape3D.new()
+		dcs.shape = dcm.create_trimesh_shape()
+		dcs.shape.backface_collision = true
+		dbody.add_child(dcs)
+		add_child(dbody)
+		collision_count += 1
+	_emit(vault, "S_Main_arch_vault", mats.wallstone, true, true)
+	_emit(faces, "S_Main_arch_spandrels_abutments", mats.wallstone, true, true)
+	_emit(ring, "S_Main_arch_voussoirs", mats.stone, false)
+	_emit(bal, "S_Main_arch_balustrade", mats.parapet, false)
+	var wm := wall.commit()
+	if wm:
+		var body := StaticBody3D.new()
+		body.name = "S_Main_arch_balustrade_collision"
+		var cs := CollisionShape3D.new()
+		cs.shape = wm.create_trimesh_shape()
+		cs.shape.backface_collision = true
+		body.add_child(cs)
+		add_child(body)
+		collision_count += 1
+	# headroom over every path under the vault (bench paths: the Falls Park Trail on the east bank; the SRT bed)
+	var worst := INF
+	var worst_at := Vector2.INF
+	for e2 in bench_segs:
+		for t in 9:
+			var q: Vector2 = (e2[0] as Vector2).lerp(e2[1], float(t) / 8.0)
+			var ax: Vector2 = T.s_main_axis(q)
+			if ax.x <= a0 or ax.x >= a1 or absf(ax.y) > W: continue
+			var head: float = T.s_main_arch_soffit(ax.x) - lerpf(float(e2[2]), float(e2[3]), float(t) / 8.0)
+			if head < worst: worst = head; worst_at = q
+	s_main_arch_report = {"span_m": a1 - a0, "width_m": 2.0 * W, "crown_soffit": T.S_MAIN_ARCH_SOFFIT, "spring": T.S_MAIN_ARCH_SPRING,
+		"min_path_headroom_m": worst, "at": worst_at}
+	print("S_MAIN_ARCH span=", a1 - a0, " width=", 2.0 * W, " min_path_headroom=", snappedf(worst, 0.01), " at=", worst_at)
+
 # ---- Grand Bohemian: solid stone podium instead of stilts ---------------------------------------------------------------
 func _bohemian_podium(footprint: Array, floor_y: float) -> void:
 	if footprint.size() < 3:
@@ -2060,6 +2674,18 @@ func _bohemian_podium(footprint: Array, floor_y: float) -> void:
 				var mid1 := (floor_y + g1) * 0.5
 				var q0 := p0 + out * 1.3
 				var q1 := p1 + out * 1.3
+				# b36: close the skin's ends where the next 2 m piece isn't stepped (or at a corner): those were open slits
+				var step_at := func(k: int) -> bool:
+					if k < 0 or k >= pieces: return false
+					var pa := a.lerp(b, float(k) / float(pieces))
+					var pb := a.lerp(b, float(k + 1) / float(pieces))
+					var ga := minf(_height(pa), _height(pa + out * 1.5)) - 0.7
+					var gb := minf(_height(pb), _height(pb + out * 1.5)) - 0.7
+					return floor_y - minf(ga, gb) > 3.6
+				if not step_at.call(s - 1):
+					walls.quad(_v(p0, g0 - 0.3), _v(q0, g0 - 0.3), _v(q0, mid0), _v(p0, mid0), _v(-dirv, 0.0))
+				if not step_at.call(s + 1):
+					walls.quad(_v(p1, g1 - 0.3), _v(q1, g1 - 0.3), _v(q1, mid1), _v(p1, mid1), _v(dirv, 0.0))
 				walls.quad(_v(p0, mid0), _v(p1, mid1), _v(p1, floor_y), _v(p0, floor_y), _v(out, 0.0),
 					Vector2(u0 / 1.6, mid0 / 1.6), Vector2(u1 / 1.6, mid1 / 1.6), Vector2(u1 / 1.6, floor_y / 1.6), Vector2(u0 / 1.6, floor_y / 1.6))
 				walls.quad(_v(p0, mid0), _v(p1, mid1), _v(q1, mid1), _v(q0, mid0), Vector3.UP)
@@ -2085,3 +2711,163 @@ func _bohemian_podium(footprint: Array, floor_y: float) -> void:
 	_emit(top, "Grand_Bohemian_podium_floor", mats.stone, true)
 	_emit(walls, "Grand_Bohemian_podium_walls", mats.wallstone, true, true)
 	_emit(glass, "Grand_Bohemian_podium_windows", mats.glass, false, false, false)
+
+# Café massing, furnished patios and a protected timber bridge share native/web geometry.
+func _cafe_house(label: String, p: Vector2, width: float, depth: float, red: bool):
+	var base := _height(p)
+	var house_height := 4.0 if red else 6.7
+	_box(label+"_clapboard",Vector3(p.x,base+house_height*.5,p.y),Vector3(width,house_height,depth),mats.white)
+	var roof := MB.new()
+	var x0 := p.x-width*.5-.45
+	var x1 := p.x+width*.5+.45
+	var z0 := p.y-depth*.5-.5
+	var z1 := p.y+depth*.5+.5
+	roof.quad(Vector3(x0,base+house_height+.1,z0),Vector3(p.x,base+house_height+2.0,z0),Vector3(p.x,base+house_height+2.0,z1),Vector3(x0,base+house_height+.1,z1),Vector3.UP)
+	roof.quad(Vector3(p.x,base+house_height+2.0,z0),Vector3(x1,base+house_height+.1,z0),Vector3(x1,base+house_height+.1,z1),Vector3(p.x,base+house_height+2.0,z1),Vector3.UP)
+	_emit(roof,label+"_gable_roof",mats.roof,false,true)
+	for dx in [-width*.3,width*.3]:
+		_box(label+"_windows",Vector3(p.x+dx,base+2.0,p.y-depth*.5-.04),Vector3(1.3,1.7,.08),mats.glass,false)
+	_box(label+"_door",Vector3(p.x,base+1.2,p.y-depth*.5-.05),Vector3(1.2,2.4,.1),mats.wood,false)
+	if not red:
+		for dx in [-width*.3,width*.3]:
+			_box(label+"_upper_window",Vector3(p.x+dx,base+5.1,p.y-depth*.5-.04),Vector3(1.2,1.4,.08),mats.glass,false)
+			for side in [-1.0,1.0]: _box(label+"_black_shutters",Vector3(p.x+dx+side*.83,base+5.1,p.y-depth*.5-.10),Vector3(.38,1.4,.1),mats.rail,false)
+		for side in [-1.0,1.0]: _box(label+"_chimney",Vector3(p.x+side*3,base+7.3,p.y+1),Vector3(.65,3,.7),mats.brick,false)
+	var patio_z := p.y-depth*.5-4 if red else p.y+depth*.5+4
+	_box(label+"_patio_floor",Vector3(p.x,base-.1,patio_z),Vector3(width+3,.2,6),mats.walk,true)
+	for dx in [-width*.33,0.0,width*.33]:
+		var at := Vector3(p.x+dx,base,patio_z)
+		_box(label+"_umbrella_pole",at+Vector3(0,1.45,0),Vector3(.06,2.9,.06),mats.rail,false)
+		var canopy := MB.new()
+		for i in 8:
+			var a := TAU*i/8.0
+			var b := TAU*(i+1)/8.0
+			canopy.quad(at+Vector3(0,3.1,0),at+Vector3(cos(a)*1.65,2.65,sin(a)*1.65),at+Vector3(cos(b)*1.65,2.65,sin(b)*1.65),at+Vector3(0,3.1,0),Vector3.UP)
+		_emit(canopy,label+"_patio_umbrella",_mat(Color("b7352b") if red else Color("eee5cc"),.8),false,true)
+		_box(label+"_cafe_table",at+Vector3(0,.72,0),Vector3(1.2,.1,1.0),mats.wood,false)
+		for side in [-1.0,1.0]: _box(label+"_patio_chair",at+Vector3(side*.85,.42,0),Vector3(.5,.12,.5),mats.wood,false)
+
+func _build_b7_landmarks():
+	_cafe_house("Passerelle",Vector2(-46.6,61.5),12,9,true)
+	_cafe_house("Falls_Cottage",Vector2(-113.227,97.538),10,8,false)
+	_build_eugenia_bridge()
+
+# City GIS 18 is the crossing; GIS 272 is the curved west-bank approach.
+# OSM way 37058401 confirms the crossing alignment. A bridge must not drape
+# onto riverbed samples, nor share a second concrete path through its deck.
+const EUGENIA_A := Vector2(-79.5,-104.1)
+const EUGENIA_B := Vector2(-34.9,-88.6)
+const EUGENIA_HW := 1.8
+var eugenia_report := {}
+func _bridge_bank_height(p: Vector2) -> float:
+	var y := _height(p)
+	# A GIS junction can contain several slabs. Match the topmost actual
+	# approach, not the nearest-centreline lookup (48 cm lower at east bank).
+	for pf in bench_profiles:
+		for i in pf.P.size()-1:
+			var a: Vector2=pf.P[i]
+			var b: Vector2=pf.P[i+1]
+			var q:=Geometry2D.get_closest_point_to_segment(p,a,b)
+			if q.distance_to(p)>float(pf.hw)+.35: continue
+			var t:=a.distance_to(q)/maxf(a.distance_to(b),.001)
+			y=maxf(y,lerpf(pf.h[i],pf.h[i+1],t))
+	return y
+
+func _build_eugenia_bridge() -> void:
+	var a := EUGENIA_A
+	var b := EUGENIA_B
+	var d := (b-a).normalized()
+	var n := Vector2(-d.y,d.x)
+	var y0 := _bridge_bank_height(a)
+	var y1 := _bridge_bank_height(b)
+	var deck := MB.new()
+	var green := MB.new()
+	var length := a.distance_to(b)
+	# A closed, thin slab: one continuous physical top; planks are a material,
+	# not hundreds of coplanar slivers or individual collision bodies.
+	var corners := [_v(a-n*EUGENIA_HW,y0),_v(a+n*EUGENIA_HW,y0),
+		_v(b+n*EUGENIA_HW,y1),_v(b-n*EUGENIA_HW,y1)]
+	deck.quad(corners[0],corners[1],corners[2],corners[3],Vector3.UP,
+		Vector2(0,0),Vector2(3.6,0),Vector2(3.6,length),Vector2(0,length))
+	for i in 4:
+		var j := (i+1)%4
+		var hint: Vector3 = (corners[i]+corners[j])*.5-(corners[0]+corners[2])*.5
+		hint.y=0
+		deck.quad(corners[i],corners[i]-Vector3.UP*.22,corners[j]-Vector3.UP*.22,corners[j],hint)
+	deck.quad(corners[3]-Vector3.UP*.22,corners[2]-Vector3.UP*.22,
+		corners[1]-Vector3.UP*.22,corners[0]-Vector3.UP*.22,Vector3.DOWN)
+	for side in [-1.0,1.0]:
+		for i in 24:
+			var t0 := float(i)/24
+			var t1 := float(i+1)/24
+			var p0: Vector2 = a.lerp(b,t0)+n*side*(EUGENIA_HW-.08)
+			var p1: Vector2 = a.lerp(b,t1)+n*side*(EUGENIA_HW-.08)
+			var h0 := lerpf(y0,y1,t0)
+			var h1 := lerpf(y0,y1,t1)
+			for up in [.35,.75,1.2]: green.beam(_v(p0,h0+up),_v(p1,h1+up),.07,.07)
+			green.beam(_v(p0,h0),_v(p0,h0+1.2),.08,.08)
+			var arch0 := 1.2+1.7*sin(t0*PI)
+			var arch1 := 1.2+1.7*sin(t1*PI)
+			green.beam(_v(p0,h0+arch0),_v(p1,h1+arch1),.14,.14)
+			green.beam(_v(p0,h0+.35),_v(p1,h1+arch1),.07,.07)
+			green.beam(_v(p0,h0+1.2),_v(p0,h0+arch0),.07,.07)
+		green.beam(_v(b+n*side*(EUGENIA_HW-.08),y1),_v(b+n*side*(EUGENIA_HW-.08),y1+1.2),.08,.08)
+	var timber := ShaderMaterial.new()
+	timber.shader=load("res://world/bridge_timber.gdshader")
+	_emit(deck,"Eugenia_Duke_bridge_floor",timber,true,true)
+	_emit(green,"Eugenia_Duke_green_railings",_mat(Color("518079"),.8),false,true)
+	# One simple guard per side keeps riders on the deck, with open ends.
+	for side in [-1.0,1.0]:
+		var guard := MB.new()
+		guard.beam(_v(a+n*side*(EUGENIA_HW-.04),y0+.6),_v(b+n*side*(EUGENIA_HW-.04),y1+.6),.08,1.2)
+		var mesh := _emit(guard,"Eugenia_side_guard",mats.rail,true,true)
+		mesh.visible=false
+	var polygon := PackedVector2Array([a-n*EUGENIA_HW,a+n*EUGENIA_HW,b+n*EUGENIA_HW,b-n*EUGENIA_HW])
+	bench_segs.append([a,b,y0,y1,EUGENIA_HW,false,polygon,0])
+	# b37: no landing slabs. The approach walks (_eugenia_tie) carry the deck's grade onto the banks, flush at both ends.
+	if terrain.has_method("falls_bench_register"): terrain.falls_bench_register(bench_segs)
+	eugenia_report={"a":[a.x,y0,a.y],"b":[b.x,y1,b.y],"length_m":length,"grade":absf(y1-y0)/length,"width_m":EUGENIA_HW*2}
+	print("EUGENIA_BRIDGE ",eugenia_report)
+
+func _build_downtown_lights():
+	# Batched, night-only bulbs keep draw calls constant on phones.
+	var bulbs := MB.new()
+	var wire := MB.new()
+	for s in range(0,45):
+		var c := Vector2(110.0,-625.0).lerp(Vector2(178.0,-808.0),float(s)/44)
+		var n := Vector2(.936,.352)
+		var y := _height(c)+6.5
+		var previous := Vector3.ZERO
+		for i in 13:
+			var q := c+n*(float(i)-6.0)
+			var h := y-.7*(1.0-pow((float(i)-6.0)/6.0,2))
+			var v := _v(q,h)
+			if i>0: wire.beam(previous,v,.015,.015)
+			previous=v
+			bulbs.box(v,Vector3(.10,.14,.10))
+	# Warm miniature bulbs spiral around mature Main Street trunks.
+	var main_segments := []
+	if terrain.get("world_json") is Dictionary:
+		for road in terrain.world_json.get("roads",[]):
+			if road.get("name","") not in ["Main Street","South Main Street","North Main Street"]: continue
+			for i in road.pts.size()-1:
+				main_segments.append([Vector2(road.pts[i][0],road.pts[i][1]),Vector2(road.pts[i+1][0],road.pts[i+1][1])])
+	for p: Vector2 in terrain.tree_spots:
+		if p.distance_to(Vector2(100,-600))>1300: continue
+		var near := false
+		for segment in main_segments:
+			if Geometry2D.get_closest_point_to_segment(p,segment[0],segment[1]).distance_to(p)<18:
+				near=true;break
+		if not near: continue
+		var y := _height(p)
+		for i in 24:
+			var a := i*TAU/8.0
+			bulbs.box(Vector3(p.x+cos(a)*.34,y+1.0+i*.14,p.y+sin(a)*.34),Vector3(.065,.065,.065))
+	var lit := _mat(Color("ffe7af"),.65)
+	lit.emission_enabled=true
+	lit.emission=Color("ffd49a")
+	lit.emission_energy_multiplier=2.0
+	_emit(wire,"One_City_Plaza_overhead_wires",mats.rail,false,true)
+	var lights := _emit(bulbs,"One_City_Plaza_night_lights",lit,false,true)
+	lights.add_to_group("night_only")
+	lights.visible = false

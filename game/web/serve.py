@@ -25,12 +25,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             accept = self.headers.get("Accept-Encoding", "")
             for enc, ext in (("br", ".br"), ("gzip", ".gz")):
                 if enc in accept and os.path.isfile(path + ext):
+                    stat = os.stat(path + ext)
+                    etag = '"%x-%x"' % (stat.st_mtime_ns, stat.st_size)
+                    if self.headers.get("If-None-Match") == etag:
+                        self.send_response(304)
+                        self.send_header("ETag", etag)
+                        self.send_header("Vary", "Accept-Encoding")
+                        self.end_headers()
+                        return None
                     f = open(path + ext, "rb")
                     self.send_response(200)
                     self.send_header("Content-Type", self.guess_type(path))
                     self.send_header("Content-Encoding", enc)
                     self.send_header("Content-Length", str(os.fstat(f.fileno()).st_size))
                     self.send_header("Vary", "Accept-Encoding")
+                    self.send_header("ETag", etag)
+                    self.send_header("Last-Modified", self.date_time_string(stat.st_mtime))
                     self.end_headers()
                     return f
         return super().send_head()

@@ -26,7 +26,9 @@ def nb(name):
         prof = profiles.get(n['key'], {}) if isinstance(profiles, dict) else {}
         if norm(n['key']) == a or norm(n['name']) == a or any(norm(x) == a for x in prof.get('aka', [])): return n
     return None
+story_places = json.load(open(os.path.join(G, 'content', 'story_places.json')))
 def place(pid):
+    if pid.startswith('story:'): return story_places.get(pid[6:], {}).get('xz')
     if pid.startswith('wander:'): pid = WANDER.get(pid[7:], 'main_street')
     if pid in lms: return [lms[pid]['x'], lms[pid]['z']]
     for k in ('hammock_spots', 'restaurants'):
@@ -56,7 +58,7 @@ for n in npcs:
 qplaces = {}
 def add_place(pid):
     if pid in qplaces: return
-    p = place(pid); name = pid.replace('_', ' ')
+    p = place(pid); name = story_places.get(pid[6:], {}).get('name', pid) if pid.startswith('story:') else pid.replace('_', ' ')
     if pid in lms: name = lms[pid]['name']
     elif pid in hs: name = hs[pid]['name']
     elif pid.startswith('park:'):
@@ -68,6 +70,18 @@ def add_place(pid):
     qplaces[pid] = {'n': name, 'x': round(p[0], 1) if p else None, 'z': round(p[1], 1) if p else None, 'on': inb(p), 'park': pid.startswith('park:') or any(norm(pk['name']) == norm(pid) for pk in places['parks'])}
 q_out = []
 for q in quests:
+    # The browser still uses the outdoor civic rehearsal; the native parade scene ships in PCK updates.
+    if any(step['type'] == 'parade' for step in q['steps']):
+        q = {**q, 'description': 'Join Bike Walk Greenville at the parade assembly, then return to Mary.', 'steps': [dict(step) for step in q['steps']]}
+        prompts = [
+            ('Ready to join the BWG rehearsal?', 'Keep a safe gap and ride slowly'),
+            ('What are we advocating for?', 'Safe connected walking and biking routes for everyone'),
+            ('How can a volunteer keep helping?', 'Report route issues and join advocacy'),
+        ]
+        for index, step in enumerate(q['steps']):
+            if step['type'] == 'parade':
+                question, answer = prompts[min(index, 2)]
+                step.update(type='service', question=question, choices=[answer, 'Come back better prepared'], correct=0, mode='bike')
     reach = q['giver'] in npc_out and npc_out[q['giver']]['reach']
     for s in q['steps']:
         for k in ('place', 'near', 'from', 'to', 'business'):

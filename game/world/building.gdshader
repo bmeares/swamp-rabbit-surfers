@@ -4,7 +4,10 @@
 // UV2 = (base y, top y). Walls: a darker plinth, a lighter parapet cap, windows on a 3 m x 3.2 m grid centred on each
 // wall (dark glass with a sky sheen, light frames and sills), a taller shopfront band on the ground floor of every
 // third building; roofs a flat tar grey. Box-filtered like windows.gdshader, fading to the average when the cells get
-// small. The night windows are still the windows.gdshader overlay (world_builder apply_night).
+// small. Night windows (b33): lit here, on the same window grid that is drawn (night_windows.gdshaderinc), one stable
+// lit state per window cell, staggered switch-on at dusk, fading to the average glow in the distance; these meshes no
+// longer get the windows.gdshader overlay (world_builder _win_ok), which drew a second, misaligned world-space grid in
+// an extra additive pass.
 //
 // Surface grain (build 3): the wall colour stays the per-building vertex colour (real neighbourhood tone); the photo
 // luminance from assets/v3/textures/surface_atlas.png (Bennett's photographs, see tools/textures/manifest.json) is
@@ -13,11 +16,15 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://world/surface_atlas.gdshaderinc"
+global uniform float night;
+#include "res://world/night_windows.gdshaderinc"
 
 uniform vec3 roof_col : source_color = vec3(0.36, 0.35, 0.34);
 uniform vec3 glass_col : source_color = vec3(0.11, 0.14, 0.18);
 uniform vec3 sky_col : source_color = vec3(0.42, 0.52, 0.62);
 uniform vec3 trim_col : source_color = vec3(0.9, 0.87, 0.8);
+uniform float lit_share = 0.6;
+uniform float night_energy = 1.7;
 varying vec3 wpos;
 varying vec4 wall;   // seed, along, wall length, 0
 varying vec2 span;   // base y, top y
@@ -72,9 +79,23 @@ void fragment() {
 		float frame = fpulse(g.x, w.x, 0.16, 0.84) * fpulse(g.y, w.y, 0.2, 0.84) * inside * rows - win;
 		float sill = fpulse(g.x, w.x, 0.14, 0.86) * fpulse(g.y, w.y, 0.17, 0.25) * inside * rows;
 		// the shopfront: a glass band 1.0 .. 3.6 m with mullions every 1.5 m, a sign band above it
-		float sg = shop * step(1.0, h) * step(h, 3.6) * fpulse(wall.y / 1.5, fwidth(wall.y / 1.5), 0.06, 1.0);
+		float sg = shop * step(1.0, h) * step(h, 3.6) * fpulse(wall.y / 1.5, fwidth(wall.y / 1.5), 0.08, 1.0);
 		float band = shop * step(3.6, h) * step(h, 4.2);
 		float far = smoothstep(0.15, 0.5, max(w.x, w.y));
+		vec3 lights = vec3(0.0);
+		if (night > 0.0) {
+			// per window cell (column, storey, wall length, building seed): one calm state; the shop band per building
+			vec3 cellc = nw_cell(floor(g) + vec2(L * 3.7, 0.0), seed, lit_share) * nw_interior(fract(g), far);
+			vec2 pf = (fract(g) - vec2(0.2, 0.25)) / vec2(0.6, 0.55);  // pane-local 0..1
+			vec3 near_l = cellc * win * nw_bars(pf, w / vec2(0.6, 0.55));
+			vec3 far_l = nw_avg(lit_share) * 0.33 * inside * rows;  // 0.33: pane share of a cell
+			// b33 QA: the shopfront is a soft warm wash (dim at the sill, fuller toward the transom), not a hot strip
+			// along the sidewalk; a transom bar at 2.9 m and the 1.5 m mullions stay dark.
+			float tr = 1.0 - fpulse(h / 3.6, fwidth(h / 3.6), 0.795, 0.83);
+			float wash = mix(0.35, 1.0, smoothstep(1.0, 3.2, h));
+			vec3 shop_l = nw_cell(vec2(floor(seed * 64.0), 0.0), seed * 3.1, 0.85) * 0.7 * wash * tr * sg;
+			lights = (mix(near_l, far_l, far) + shop_l) * night_energy;
+		}
 		win = mix(win, 0.35 * inside * rows, far);
 		frame = mix(frame, 0.0, far);
 		float plinth = 1.0 - step(0.9, h);
@@ -103,6 +124,7 @@ void fragment() {
 		vec3 c = mix(wallc, trim_col * 0.95, clamp(frame + sill, 0.0, 1.0));
 		c = mix(c, glass, clamp(win + sg, 0.0, 1.0));
 		ALBEDO = c;
+		EMISSION = lights;
 		ROUGHNESS = mix(0.85, 0.3, clamp(win + sg, 0.0, 1.0));
 		SPECULAR = 0.4;
 	}

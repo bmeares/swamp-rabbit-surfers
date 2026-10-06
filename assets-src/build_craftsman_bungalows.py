@@ -248,15 +248,11 @@ def build_house(g):
     front = -hz
     # ---- foundation
     m.box((0, base_y / 2, 0), (W + 0.08, base_y, D + 0.08), 'found', skip=('bot', 'top'))
-    if kind == 'front':
-        h2 = 2.55
-        eave_y = base_y + h1 + h2
-        yb = base_y + h1  # belly band
-        walls = [(base_y, yb), (yb, eave_y)]
-    else:
-        eave_y = base_y + h1 + 0.75
-        yb = base_y + h1
-        walls = [(base_y, eave_y)]
+    # Every McHan variant has two full floors; side-gabled roofs are not a substitute for the upper floor.
+    h2 = 2.55
+    eave_y = base_y + h1 + h2
+    yb = base_y + h1
+    walls = [(base_y, yb), (yb, eave_y)]
     # ---- walls (siding) with corner boards; front/back/left/right
     for (y0, y1) in walls:
         m.quad((-hx, y0, front), (hx, y0, front), (hx, y1, front), (-hx, y1, front), 'siding', hint=np.array((0, 0, -1)))
@@ -401,11 +397,10 @@ def build_house(g):
     wy = base_y + 0.78
     window(m, -2.85 if W > 8 else -2.5, wy, front, 1.30, 1.45)
     window(m, 2.85 if W > 8 else 2.5, wy, front, 0.80, 1.20)
-    if kind == 'front':
-        y2 = yb + 0.55
-        window(m, -hx * 0.42, y2, front, 1.60, 1.50)
-        window(m, hx * 0.45, y2, front, 0.85, 1.35)
-    else:
+    y2 = yb + 0.55
+    window(m, -hx * 0.42, y2, front, 1.60, 1.50)
+    window(m, hx * 0.45, y2, front, 0.85, 1.35)
+    if kind != 'front':
         # front gable dormer, set back from the wall on the roof
         dz = front + 0.55
         zr0 = dz
@@ -430,7 +425,7 @@ def build_house(g):
         for sx in (-1, 1):
             m.beam((sx * (dw - 0.05), d_eave - 0.55, dz - 0.02), (sx * (dw + 0.30), d_eave - 0.10, rz + 0.05), 0.08, 'trim')
     # ---- side and rear windows
-    levels = [base_y + 0.78] + ([yb + 0.55] if kind == 'front' else [])
+    levels = [base_y + 0.78, yb + 0.55]
     for side in (-1, 1):
         for yy in levels:
             for zz in (-D * 0.22, D * 0.12, D * 0.34):

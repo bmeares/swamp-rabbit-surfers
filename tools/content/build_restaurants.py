@@ -4,6 +4,7 @@ Menus are plausible by cuisine (generic: true); a few well-known places get a ha
 import json, re, zlib
 from pathlib import Path
 
+import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), "..")); import srs_write_gate; srs_write_gate.require("data/activities/restaurants.json")  # b36: real data build only with --write (docs/TESTING.md)
 ROOT = Path(__file__).resolve().parents[2]
 I = lambda item, price, stat, amt, mins: dict(item=item, price=price, buff=dict(stat=stat, amount=amt, minutes=mins))
 

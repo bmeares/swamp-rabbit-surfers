@@ -9,6 +9,8 @@ extends Node
 #   --bench=north  the whole route north to Reedy River (4 km) and back to Unity Park
 #   --bench-shots  instead of the route, park the rider at SHOTS waypoints and save viewport PNGs to user://logs/shots/
 #   --bench-secs=N cap the run; --bench-speed=M m/s; --quality=Low|High|Ultra; --hour=H; --bench-warmup=S (default 8)
+#   --bench-popin  also sample the pop-in probe (debug/popin_probe.gd) every 0.25 s of game time: user://logs/popin_<timestamp>.json
+#                  (it costs main-thread time, so take fps numbers from a run without it)
 
 const ROUTE: Array[Vector2] = [
 	Vector2(-25, 66), Vector2(140, -495),   # start on the dry trail under the Liberty Bridge (0, 96 is the plunge pool)
@@ -66,10 +68,39 @@ var _frames := PackedFloat32Array()
 var _hitches := []
 var _draws_max := 0
 var _prims_max := 0
+var _timing_samples := []
 var _span0 := {}
 var _frames0 := 0
 var _stamp := ""
 var _quality := ""
+var popin_on := false
+var _popin = null
+var _popin_t := 0.0
+var _sweep = null
+var _sweep_t := 0.0
+
+func _probe_xf() -> Array:  # [camera transform, fov]: the follow camera, or (headless) the view 5 m behind the rider
+	var cam := get_viewport().get_camera_3d()
+	var xf := cam.global_transform if cam else Transform3D()
+	if cam == null or not xf.origin.is_finite() or xf.origin.distance_to(player.global_position) > 30.0:
+		var fwd := -player.global_transform.basis.z
+		fwd.y = 0.0
+		fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+		xf = Transform3D(Basis.looking_at(fwd, Vector3.UP), player.global_position - fwd * 5.0 + Vector3.UP * 2.2)
+	return [xf, cam.fov if cam else 70.0]
+
+func _sweep_step(dt: float) -> void:
+	_sweep_t += dt
+	if is_instance_valid(player):
+		player.rotation.y += TAU / 8.0 * dt
+		player.velocity = Vector3.ZERO
+	_popin_t += dt
+	if _popin_t >= 0.25 and is_instance_valid(player):
+		_popin_t = 0.0
+		var c := _probe_xf()
+		_sweep.sample(_sweep_t, c[0], c[1])
+	if _sweep_t >= 8.0:
+		_finish()
 var _res := "Auto"   # render resolution for the run (the tier's own scale); the user's setting is restored afterwards
 
 func _ready() -> void:
@@ -100,6 +131,8 @@ func _ready() -> void:
 			_quality = a.get_slice("=", 1)
 		elif a.begins_with("--bench-res="):
 			_res = a.get_slice("=", 1)
+		elif a == "--bench-popin":
+			popin_on = true
 	if not active:
 		set_process(false)
 		set_physics_process(false)
@@ -117,7 +150,7 @@ func _ready() -> void:
 	process_physics_priority = 1000   # after the player's own move, so the route wins
 	_backup()
 	if _quality != "":
-		if _quality in ["Low", "Medium", "High", "Ultra"]:
+		if _quality in ["Basic", "Low", "High", "Ultra"]:
 			load("res://world/env.gd").save_quality(_quality)   # backed up above, restored at the end
 		else:
 			push_warning("bench: unknown --quality=%s" % _quality)
@@ -127,7 +160,7 @@ func _ready() -> void:
 	PerfTelemetry.enabled = true
 	PerfTelemetry.on_frame = _on_frame
 	PerfTelemetry.on_hitch = func(h): _hitches.append(h)
-	PerfTelemetry.on_second = func(s): _draws_max = maxi(_draws_max, s.draws_max); _prims_max = maxi(_prims_max, s.prims_max)
+	PerfTelemetry.on_second = func(s): _draws_max = maxi(_draws_max, s.draws_max); _prims_max = maxi(_prims_max, s.prims_max); _timing_samples.append(s)
 	PerfTelemetry.log_line("BENCH start route=%s speed=%.1f secs=%.0f quality=%s hour=%.1f" % [route_name, speed, secs, _quality, hour])
 	print("BENCH start route=%s length=%.0f m speed=%.1f m/s" % [route_name, _cum[_cum.size() - 1], speed])
 
@@ -172,12 +205,14 @@ func _process(dt: float) -> void:
 		"wait":   # the title is up once main has its world, env and menus and no rider yet
 			main = get_tree().current_scene
 			_wait_t += dt
-			if main and main.has_method("begin") and main.get("menus") and main.get("env") and main.has_node("World") and main.me() == null and _wait_t > 3.0:
+			if main and main.has_method("begin") and main.get("menus") and main.menus.title_ui and main.me() == null and _wait_t > 3.0:
 				state = "loading"
 				main.save = {"bucks": 0, "owned": [], "found": [], "free_play": true, "time": {"season": "fall", "hour": hour, "frozen": true}}
 				_load0 = Time.get_ticks_msec()
 				await main.begin(false)
 				print("BENCH loaded in %d ms" % (Time.get_ticks_msec() - _load0))
+				var gate = preload("res://world/load_gate.gd")
+				print("BENCH load_gate cap=%d %s" % [gate.cap(), str(gate.stats)])
 				player = main.me()
 				if player == null:
 					push_error("bench: no rider after Continue")
@@ -198,11 +233,14 @@ func _process(dt: float) -> void:
 			if _wait_t >= warmup:
 				_frames.clear()
 				_hitches.clear()
+				_timing_samples.clear()
 				_draws_max = 0
 				_prims_max = 0
 				_span0 = PerfTelemetry.run_span_us.duplicate()
 				_frames0 = PerfTelemetry.run_frames
 				_wall0 = Time.get_ticks_msec()
+				if popin_on:
+					_popin = preload("res://debug/popin_probe.gd").new(main.get_node("World"))
 				state = "run"
 				print("BENCH run")
 
@@ -243,12 +281,26 @@ var _shot_busy := false
 func _physics_process(dt: float) -> void:
 	if state == "shots" and is_instance_valid(player) and _shot_i < _shots.size():
 		_shot_pose()
+	if state == "sweep":
+		_sweep_step(dt)
+		return
 	if state != "run":
 		return
 	_game_t += dt
 	_dist += speed * dt
+	if _popin != null:
+		_popin_t += dt
+		if _popin_t >= 0.25 and is_instance_valid(player):
+			_popin_t = 0.0
+			var c := _probe_xf()
+			_popin.sample(_game_t, c[0], c[1])
 	var total: float = _cum[_cum.size() - 1]
 	if _dist >= total or (secs > 0.0 and _game_t >= secs):
+		if _popin != null:  # the pop-in probe ends with a 360 degree camera sweep where the route stopped (8 s)
+			_sweep = preload("res://debug/popin_probe.gd").new(main.get_node("World"))
+			_sweep_t = 0.0
+			state = "sweep"
+			return
 		_finish()
 		return
 	_place(_dist)
@@ -320,8 +372,18 @@ func _finish() -> void:
 		var us: int = PerfTelemetry.run_span_us[k] - _span0.get(k, 0)
 		sp[k] = {"ms_per_frame": snappedf(us / 1000.0 / frames_run, 0.001), "ms_per_second": snappedf(us / 1000.0 / maxf(wall, 0.001), 0.1)}
 	res.subsystem_avg = sp
+	res.timing_samples = _timing_samples
 	res.max_draw_calls = _draws_max
 	res.max_primitives = _prims_max
+	if _popin != null:
+		var pf := FileAccess.open("user://logs/popin_%s.json" % _stamp, FileAccess.WRITE)
+		if pf:
+			var pr: Dictionary = _popin.result()
+			if _sweep != null:
+				pr.sweep = _sweep.result()
+			pf.store_string(JSON.stringify(pr, "  "))
+			pf.close()
+			print("BENCH popin in=%d out=%d within250=%d samples=%d" % [pr.pop_in_total, pr.pop_out_total, pr.pops_within_250m, pr.samples])
 	var path := "user://logs/bench_%s.json" % _stamp
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f:

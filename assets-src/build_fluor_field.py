@@ -21,24 +21,47 @@ def inpoly(x,y,poly):
  for a,b in zip(poly,poly[1:]+poly[:1]):
   if (a.y>y)!=(b.y>y) and x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x:inside=not inside
  return inside
+def clip_axis(points,axis,bound,greater):
+ """Sutherland–Hodgman half-plane clipping, preserving shared field edges."""
+ if not points:return []
+ result=[]
+ for a,b in zip(points[-1:]+points[:-1],points):
+  ia=(a[axis]>=bound) if greater else (a[axis]<=bound)
+  ib=(b[axis]>=bound) if greater else (b[axis]<=bound)
+  if ia!=ib:
+   t=(bound-a[axis])/(b[axis]-a[axis]);result.append(a.lerp(b,t))
+  if ib:result.append(b)
+ return result
 def main():
  P.reset();surface=Geometry();g=Geometry();wall=[boundary(-math.pi/4+i*math.pi/2/48) for i in range(49)];foul=[radial(24,math.radians(68+j*224/40)) for j in range(41)];poly=wall+foul
  if sum(a.x*b.y-b.x*a.y for a,b in zip(poly,poly[1:]+poly[:1]))<0:poly.reverse()
- ids=[surface.vert(p) for p in poly];surface.face(ids,[surface.uv_at('paint',.5,.5)]*len(ids))
- # Closely tiled turf keeps the grass texture at pedestrian rather than stadium scale.
+ # Clip a single turf layer to the field footprint. The former full-field
+ # n-gon beneath 1 mm turf tiles caused depth fighting in long stadium views.
+ turf_area=0.0
  for ix in range(-35,35):
   for iy in range(-45,44):
-   x,y=ix*2,iy*2;ps=[(x,y,.001),(x+2,y,.001),(x+2,y+2,.001),(x,y+2,.001)]
-   if all(inpoly(px,py,poly) for px,py,pz in ps):quad(surface,ps,'paint' if (iy//3)%2==0 else 'dark_paint')
+   x,y=ix*2,iy*2;tile=list(poly)
+   for axis,bound,greater in [(0,x,True),(0,x+2,False),(1,y,True),(1,y+2,False)]:
+    tile=clip_axis(tile,axis,bound,greater)
+   if len(tile)<3:continue
+   area=abs(sum(a.x*b.y-b.x*a.y for a,b in zip(tile,tile[1:]+tile[:1])))*.5
+   if area<1e-8:continue
+   turf_area+=area;ids=[surface.vert((p.x,p.y,0)) for p in tile]
+   region='paint' if (iy//3)%2==0 else 'dark_paint'
+   # Constant swatches avoid shared-atlas mip bleed in distant shallow views.
+   # Alternating regions retain the broad mowing stripes without noisy repeats.
+   surface.face(ids,[surface.uv_at(region,.5,.5)]*len(tile))
+ expected_area=abs(sum(a.x*b.y-b.x*a.y for a,b in zip(poly,poly[1:]+poly[:1])))*.5
+ assert abs(turf_area-expected_area)<.01,(turf_area,expected_area)
  for i in range(48):
   a0=-math.pi/4+i*math.pi/96;a1=a0+math.pi/96
-  ids=[surface.vert(p) for p in [HOME+Vector((0,0,.014)),radial(40,a0,.014),radial(40,a1,.014)]];surface.face(ids,[surface.uv_at('leather',u,v) for u,v in [(0,0),(1,0),(1,1)]])
+  ids=[surface.vert(p) for p in [HOME+Vector((0,0,.04)),radial(40,a0,.04),radial(40,a1,.04)]];surface.face(ids,[surface.uv_at('leather',.5,.5)]*3)
   p0,p1=wall[i],wall[i+1];q0=p0-(p0-HOME).normalized()*3;q1=p1-(p1-HOME).normalized()*3
-  quad(surface,[p0+Vector((0,0,.016)),p1+Vector((0,0,.016)),q1+Vector((0,0,.016)),q0+Vector((0,0,.016))],'leather')
- diamond=[HOME+Vector(p) for p in [(0,0,.025),(19.4,19.4,.025),(0,38.8,.025),(-19.4,19.4,.025)]];quad(surface,diamond,'paint')
+  quad(surface,[p0+Vector((0,0,.04)),p1+Vector((0,0,.04)),q1+Vector((0,0,.04)),q0+Vector((0,0,.04))],'leather',[surface.uv_at('leather',.5,.5)]*4)
+ diamond=[HOME+Vector(p) for p in [(0,0,.08),(19.4,19.4,.08),(0,38.8,.08),(-19.4,19.4,.08)]];quad(surface,diamond,'paint',[surface.uv_at('paint',.5,.5)]*4)
  for p in diamond:box(surface,p+Vector((0,0,.025)),(.40,.40,.04),'white')
- surface.ellipsoid((0,-23.6,.035),(2.8,2.8,.028),'leather',segments=48,rings=6);box(surface,(0,-23.6,.070),(.61,.15,.018),'white')
- for sign in [-1,1]:surface.rod(HOME+Vector((0,0,.034)),boundary(sign*math.pi/4)+Vector((0,0,.034)),.035,'white',sides=4)
+ surface.ellipsoid((0,-23.6,.12),(2.8,2.8,.028),'leather',segments=48,rings=6);box(surface,(0,-23.6,.16),(.61,.15,.018),'white')
+ for sign in [-1,1]:surface.rod(HOME+Vector((0,0,.12)),boundary(sign*math.pi/4)+Vector((0,0,.12)),.035,'white',sides=4)
  # Paneled outfield walls with coping, supports, scoreboard and foul-pole net panels.
  for i,(a,b) in enumerate(zip(wall,wall[1:])):
   height=9.14 if i<16 else 3.2;mid=(a+b)*.5;t=(b-a).normalized();normal=Vector((t.y,-t.x,0));angle=math.atan2(t.y,t.x)
@@ -95,5 +118,5 @@ def main():
  mat=P.material('fluor_field',P.OUT/'landmarks');surface.object('playing_surface',mat);ground.object('flush_perimeter_ground',mat);obj=g.object('fluor_field_structure',mat);obj.data.set_sharp_from_angle(angle=math.radians(38))
  P.mesh('field-colonly',[tuple(v) for v in poly],[tuple(range(len(poly)))])
  marker=bpy.data.objects.new('field_spawn',None);bpy.context.collection.objects.link(marker);marker.location=(0,25,0)
- P.export('landmarks','fluor_field',{'footprint_m':[177,202],'double_sided':True,'playing_surface':'playing_surface','collision':'field-colonly is the unchanged flat field; stands-colonly is the connected 4m concourse and side ramps, gate plaza and field-level dugouts; field_barrier-colonly contains perimeter walls and concourse rails. Never convex-hull stadium.','left_field_wall_height_m':9.14,'center_field_distance_m':128,'seats':seats+enclosure['wing_seats'],'enclosure':enclosure,'home_plate_godot_m':[0,0,43],'center_field_godot_m':[0,0,-85],'emission':'White floodlight lenses and scoreboard type, subdued concourse windows; stadium_light_0..3 empties locate optional pooled lights.','reference':'https://www.milb.com/greenville/ballpark','modeled_limit':'Authored approximate stadium based on v1 field dimensions; not a surveyed seating or building plan.'})
+ P.export('landmarks','fluor_field',{'footprint_m':[177,202],'double_sided':True,'playing_surface':'playing_surface','turf_area_m2':round(turf_area,4),'single_turf_layer':True,'min_surface_separation_m':.04,'collision':'field-colonly is the unchanged flat field; stands-colonly is the connected 4m concourse and side ramps, gate plaza and field-level dugouts; field_barrier-colonly contains perimeter walls and concourse rails. Never convex-hull stadium.','left_field_wall_height_m':9.14,'center_field_distance_m':128,'seats':seats+enclosure['wing_seats'],'enclosure':enclosure,'home_plate_godot_m':[0,0,43],'center_field_godot_m':[0,0,-85],'emission':'White floodlight lenses and scoreboard type, subdued concourse windows; stadium_light_0..3 empties locate optional pooled lights.','reference':'https://www.milb.com/greenville/ballpark','modeled_limit':'Authored approximate stadium based on v1 field dimensions; not a surveyed seating or building plan.'})
 if __name__=='__main__':main()

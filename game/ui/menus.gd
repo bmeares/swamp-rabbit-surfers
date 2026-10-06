@@ -11,7 +11,14 @@ const INK := Color(0.07, 0.045, 0.03)       # warm near-black brown: scrims, pan
 const FRAUNCES := "res://ui/fonts/fraunces/Fraunces.ttf"          # OFL, variable: opsz wght SOFT WONK
 const SOURCE_SANS := "res://ui/fonts/sourcesans3/SourceSans3.ttf"  # OFL, variable: wght
 const TIME_PRESETS := ["Sunrise", "Noon", "Sunset", "Midnight"]
-const CONTROLS := "Move W A S D / left stick     Sprint Shift / L3 (on wheels too)     Jump Space / A (in the water: climb out)\nUse F / X: talk, eat, bus, BCycle, hammock, elevator, planes\nMap M / Back     Quests J / D-pad up     Photo P / R3, Enter saves a postcard     Sit F on any seat, then wait     Journal and Postcards in this menu\nSwitch wheels Tab / Y     Bell B, or X / F on wheels with nothing to use     Paraglider G (falling)     Three Parks Loop R\nHammock H / R1 beside two trees (again to pack up)     Jetpack: hold Space (power) to climb, W to fly level and forward, release and gravity takes over, hold Shift (or Ctrl) to descend\nBike Taxi C / D-pad down     Co-op chat T, quick phrases 1-5\nPause Esc / Start"
+const CONTROLS_PAD := "Move: left stick     Sprint: L2 or R2, including while riding     Jump: A     Dive: B\nUse: X     Map: LB     Postcard camera: R1     Save postcard: R2     Actions: D-pad right     Switch ride: Y     Pause: Start\nQuest log: D-pad up     Bike Taxi: D-pad down     Three Parks Loop: D-pad left     Actions: L3 click\nPhoto camera: left stick orbit/tilt     L2 + stick dolly     LB/RB zoom     D-pad grade/frame     Y grid     A hide player\nMenus: D-pad / left stick to move, A select, B back, LB / RB switch tabs, right stick scrolls.     Info card: View "
+const CONTROLS_TOUCH := "Move: on-screen stick     Sprint: Sprint button     Jump: Jump button     Use: Use button\nMap, postcard camera, actions, and pause: top-right controls     Save a postcard: Save button\nSwitch ride: Wheels button     Bike Taxi: Bike Taxi button     Actions: Actions button\nPhoto camera: drag to orbit/tilt     Use the on-screen buttons to change the grade, hide the player, save, or leave."
+const CONTROLS_KEYBOARD := "Move: W A S D     Sprint: Shift (on foot and while riding)     Jump: Space     Dive: Ctrl\nUse: F     Map: M     Postcard camera: P     Save postcard: Enter     Actions: B     Switch ride: Tab\nQuest log: J     Bike Taxi: C     Three Parks Loop: R     Actions: H     Pause: Esc\nPhoto camera: A/D orbit, W/S tilt, Shift + W/S dolly, Z/X zoom, V grade, N frame, H grid, O hide player."
+
+func controls_text() -> String:
+	if OS.has_feature("mobile"):
+		return CONTROLS_TOUCH
+	return CONTROLS_PAD if preload("res://ui/input_prompts.gd").pad() else CONTROLS_KEYBOARD
 
 var main: Node
 var title_ui: Control
@@ -23,9 +30,11 @@ var vista := {}
 var _base_exposure := 0.0
 const VISTA = "res://assets/v2/vista/menu_vista.json"
 const DISPLAY = preload("res://ui/display_prefs.gd")
+const UISIZE = preload("res://ui/ui_size.gd")
 const TOUCH = preload("res://ui/touch_controls.gd")
 const WARDROBE = preload("res://ui/wardrobe.gd")
 const TOUCH_SCROLL = preload("res://ui/touch_scroll.gd")
+const ICONS = preload("res://ui/icons.gd")
 
 # Codex menu_vista.json: camera position / look-at in the Liberty Bridge + Falls Park frame (fallback:
 # the deck looking over the cascade).
@@ -44,15 +53,6 @@ var season_pick: OptionButton
 func _init():
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
-
-func _input(event: InputEvent) -> void:
-	# CanvasLayer remains live while the world is paused. Esc therefore needs to
-	# close the menu here, even though main.gd's normal input polling is paused.
-	if pause_ui and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		if main:
-			main._pause_escape_frame = Engine.get_process_frames()
-		close_pause()
-		get_viewport().set_input_as_handled()
 
 # Two bundled OFL families (docs/ATTRIBUTION.md): Fraunces, a soft "wonky" display serif, for the title and
 # headings; Source Sans 3, a humanist sans, for buttons and body. Both are variable fonts: each role is a
@@ -104,8 +104,13 @@ static func make_theme() -> Theme:
 	var hover := _box(Color(0.3, 0.2, 0.12, 0.72), Color(ACCENT, 0.3), 1)
 	var pressed := _box(Color(0.46, 0.31, 0.17, 0.88), Color(ACCENT, 0.6), 1)
 	var disabled := _box(Color(INK, 0.3))
-	var focus := _box(Color(0, 0, 0, 0), ACCENT, 1)
-	focus.border_width_left = 3
+	# b33: 2 px frame, 4 px spine and a faint warm wash so the focused row reads on a 7" Deck at arm's length
+	var focus := _box(Color(ACCENT, 0.12), Color(GOLD, 0.9), 2)
+	focus.border_width_left = 4
+	focus.expand_margin_left = 1
+	focus.expand_margin_right = 1
+	focus.expand_margin_top = 1
+	focus.expand_margin_bottom = 1
 	for ty in ["Button", "OptionButton", "CheckButton", "CheckBox"]:
 		th.set_stylebox("normal", ty, normal)
 		th.set_stylebox("hover", ty, hover)
@@ -248,7 +253,7 @@ func _version() -> Label:
 	var ver: String = ProjectSettings.get_setting("application/config/version", "")  # built-in setting: "" when unset, never the fallback
 	var l := _label("Version %s" % (ver if ver else "2"))
 	l.name = "Version"
-	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_font_size_override("font_size", 15)
 	l.add_theme_color_override("font_color", Color(TEXT, 0.6))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT  # a fixed right-aligned strip: sized before the theme applies, a
 	l.anchor_left = 1.0                                    # grown-from-preset label cut the number off
@@ -279,7 +284,19 @@ func _vignette() -> ColorRect:
 
 # --- title --------------------------------------------------------------------------------------
 
+func open_updates():
+	var dp: float = TOUCH_SCROLL.dp(get_viewport()) if TOUCH.wanted() else 1.0
+	var gu := _updater()
+	if gu: gu.open_menu(touch_theme(dp) if TOUCH.wanted() else make_theme(), dp)
+
+# b36: the GameUpdate autoload by path, not by its global name: a check run with `-s` compiles this file (preloaded by
+# touch_controls / hud) before autoload globals exist, and the bare name failed every such check.
+func _updater() -> Node:
+	return get_node_or_null("/root/GameUpdate") if is_inside_tree() else null
+
 func show_title():
+	if not has_node("DisplayPrefs"):
+		add_child(DISPLAY.new())
 	get_tree().paused = false
 	if title_ui:
 		title_ui.queue_free()
@@ -287,6 +304,16 @@ func show_title():
 	title_ui.name = "Title"
 	title_ui.theme = make_theme()
 	title_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Keep the prerender behind the menu throughout world preparation.
+	var background := TextureRect.new()
+	background.name = "TitleBackground"
+	background.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	background.texture = load("res://ui/loading/b9_falls_ultra.png")
+	background.set_anchors_preset(Control.PRESET_FULL_RECT)
+	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_ui.add_child(background)
 	title_ui.add_child(_scrim())
 	title_ui.add_child(_vignette())
 	# the menu column: stacked display title, small-caps tagline, a fading gold rule, then the six items
@@ -308,10 +335,15 @@ func show_title():
 	gap2.custom_minimum_size.y = 12
 	box.add_child(gap2)
 	var has_save := FileAccess.file_exists(main.SAVE)
-	var cont := _button("Continue", func(): main.begin(false))
+	var cont := _button("Continue", func():
+		main.slots()
+		var id := 1
+		if main.SAVE.begins_with("user://slot_"): id = int(main.SAVE.trim_prefix("user://slot_").trim_suffix(".json"))
+		main.select_slot(id))
 	cont.disabled = not has_save
 	box.add_child(cont)
-	box.add_child(_button("New Game", show_mode_choice))
+	box.add_child(_button("New Game", show_slots))
+	box.add_child(_button("Game Slots", show_slots))
 	box.add_child(_button("Wardrobe", open_wardrobe))
 	# Settings opens beside the column (its season / quality / six volume rows would push the column off
 	# the bottom of the screen), scrolling if the window is short.
@@ -330,6 +362,7 @@ func show_title():
 	sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sv.add_theme_constant_override("separation", 6)
 	sv.add_child(_label("Settings", "Heading"))
+	sv.add_child(_button("Game updates", open_updates))
 	sv.add_child(_settings(false))
 	sc.add_child(sv)
 	sets.add_child(sc)
@@ -346,20 +379,63 @@ func show_title():
 	title_ui.add_child(_version())
 	add_child(title_ui)
 	(cont if has_save else box.get_node("NewGame")).grab_focus()
-	if title_cam == null and main.has_node("World"):
-		cam_base = vista_pose(main.get_node("World").landmarks.liberty_bridge.global_transform)
-		if DisplayServer.get_name() != "headless":
-			title_cam = Camera3D.new()
-			title_cam.far = 4000
-			title_cam.fov = vista.get("camera", {}).get("vertical_fov_degrees", 38.0)
-			main.add_child(title_cam)
-			title_cam.global_transform = cam_base
-			title_cam.make_current()
-		if main.env:  # Codex's vista: +0.35 EV at 18:30 fall
-			_base_exposure = main.env.world_env.environment.tonemap_exposure
-			main.env.world_env.environment.tonemap_exposure = _base_exposure * pow(2.0, float(vista.get("exposure_ev", 0.35)))
+	refresh_title_vista()
+	if _updater(): _updater().title_ready()
 
-func show_mode_choice():
+func refresh_title_vista():
+	pass  # Stable prerendered title imagery replaces a partially streamed live view.
+
+func _slot_dialog(title: String) -> Array:
+	var shade := Control.new()
+	shade.name = "ModeChoice"
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var veil := ColorRect.new();veil.color=Color(0,0,0,.85);veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);shade.add_child(veil)
+	var center := CenterContainer.new();center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);shade.add_child(center)
+	var panel := PanelContainer.new();center.add_child(panel)
+	var dp:float=TOUCH_SCROLL.dp(get_viewport()) if TOUCH.wanted() else 1.0
+	shade.theme=touch_theme(dp)
+	var view:=get_viewport().get_visible_rect().size
+	panel.custom_minimum_size=Vector2(minf(view.x-32*dp,560*dp),minf(view.y-32*dp,580*dp))
+	var column:=VBoxContainer.new();column.add_theme_constant_override("separation",int(10*dp));panel.add_child(column)
+	column.add_child(_label(title,"Heading"))
+	var sc:ScrollContainer=TOUCH_SCROLL.new();sc.size_flags_vertical=Control.SIZE_EXPAND_FILL;sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;sc.follow_focus=true;column.add_child(sc)
+	var body:=VBoxContainer.new();body.size_flags_horizontal=Control.SIZE_EXPAND_FILL;body.add_theme_constant_override("separation",int(8*dp));sc.add_child(body)
+	title_ui.add_child(shade)
+	return [shade,body,column]
+
+func _close_slots(shade:Control):
+	shade.name="Closing";shade.hide();shade.queue_free()
+	var cont=title_ui.get_node_or_null("Menu/Continue")
+	if cont:cont.disabled=not FileAccess.file_exists(main.SAVE)
+	title_ui.get_node("Menu/NewGame").grab_focus()
+
+func show_slots():
+	if title_ui.has_node("ModeChoice"):return
+	var ui:=_slot_dialog("Game Slots");var shade:Control=ui[0];var body:VBoxContainer=ui[1]
+	for slot in main.slots():
+		var id:int=slot.id;var occupied:bool=slot.exists
+		var row:=HBoxContainer.new();body.add_child(row)
+		var label:="Slot %d · %s"%[id,("Free Play" if slot.data.get("free_play",false) else "Story") if occupied else "New game"]
+		var choose:=_button(label,func():
+			if occupied:main.select_slot(id)
+			else:_close_slots(shade);show_mode_choice(id))
+		choose.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(choose)
+		if occupied:
+			row.add_child(_button("Delete",func():_close_slots(shade);_confirm_delete_slot(id,slot.data)))
+	ui[2].add_child(_button("Back",func():_close_slots(shade)))
+	ControllerUI.focus_screen(shade)
+
+func _confirm_delete_slot(id:int,data:Dictionary):
+	var ui:=_slot_dialog("Delete Slot %d?"%id);var shade:Control=ui[0];var body:VBoxContainer=ui[1]
+	var detail:=_label("This permanently removes this %s slot, including its mission progress, rides, home and friendships. Other slots are kept. This cannot be undone."%("Free Play" if data.get("free_play",false) else "Story"),"")
+	detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;body.add_child(detail)
+	var cancel:=_button("Keep this slot",func():_close_slots(shade);show_slots());ui[2].add_child(cancel)
+	ui[2].add_child(_button("Delete Slot %d permanently"%id,func():
+		if main.delete_slot(id):_close_slots(shade);show_slots()
+		else:detail.text="The slot could not be deleted. Your other slots are unchanged. Return to the title screen and try again."))
+	ControllerUI.focus_screen(shade);cancel.grab_focus()
+
+func show_mode_choice(slot_id := 1):
 	if not title_ui or title_ui.has_node("ModeChoice"):
 		return
 	var shade := Control.new()
@@ -376,18 +452,18 @@ func show_mode_choice():
 	column.add_theme_constant_override("separation", 14)
 	panel.add_child(column)
 	column.add_child(_label("Your Greenville", "Heading"))
-	for choice in [["Story", false, "Explore, meet your neighbors and earn new rides."],
+	for choice in [["Story", false, "Meet Main St Mike for your first pizza shift. Follow your mission compass, make friends, and earn new rides."],
 		["Free play", true, "Every ride unlocked. Unlimited sprint and jetpack."]]:
 		var free: bool = choice[1]
 		column.add_child(_button(choice[0], func():
-			main.set_free_play(free)
-			main.begin(true)))
+			main.select_slot(slot_id, "free" if free else "story")))
 		column.add_child(_label(choice[2], ""))
 	column.add_child(_button("Back", func():
 		shade.queue_free()
 		title_ui.get_node("Menu/NewGame").grab_focus()))
 	title_ui.add_child(shade)
 	column.get_node("Story").grab_focus()
+	ControllerUI.focus_screen(shade)
 
 func _side_coop(coop: VBoxContainer, sets: Control):
 	if not is_instance_valid(coop) or title_ui == null or not title_ui.is_ancestor_of(coop):
@@ -492,6 +568,12 @@ func _settings(with_time: bool) -> VBoxContainer:
 	q.selected = main.ENV.LEVELS.find(main.ENV.load_quality())
 	q.item_selected.connect(func(i): main.ENV.save_quality(main.ENV.LEVELS[i]); if main.env: main.env.apply(main.ENV.LEVELS[i]))
 	v.add_child(q)
+	var quality_note := _label("Saved quality is used on next launch; world detail rebuilds when the game starts.", "Small")
+	quality_note.name = "QualityRestartNote"
+	quality_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(quality_note)
+	if OS.has_feature("mobile"):
+		v.add_child(_label("World detail changes take effect next launch.", "Small"))
 	v.add_child(_label("Touch look sensitivity"))
 	var touch_sensitivity := HSlider.new()
 	touch_sensitivity.name = "TouchLookSensitivity"
@@ -507,21 +589,16 @@ func _settings(with_time: bool) -> VBoxContainer:
 		touch_sensitivity.value = TOUCH.LOOK_DEFAULT
 		TOUCH.set_look_sensitivity(TOUCH.LOOK_DEFAULT)))
 	var unote: String = main.ENV.ultra_note()  # pack round: Ultra needs 12 GB of RAM (env.gd ULTRA_MIN_GB)
+	if main.ENV.steam_deck() and unote == "":
+		var deck_note := _label("Deck Ultra uses detailed assets, FSR with Auto resolution, sky lighting and shorter shadows.", "")
+		deck_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(deck_note)
 	if unote != "":
-		q.set_item_disabled(main.ENV.LEVELS.find("Ultra"), true)
 		var ul := _label(unote, "")
 		ul.name = "UltraNote"
 		ul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ul.modulate.a = 0.75
 		v.add_child(ul)
-	# play: free play / creative mode (main.set_free_play: settings.json + the save), world-content round
-	v.add_child(_label("Play"))
-	var fp := CheckButton.new()
-	fp.name = "FreePlay"
-	fp.text = "Free play (every vehicle and look)"
-	fp.button_pressed = main.free_play() if main and main.has_method("free_play") else false
-	fp.toggled.connect(func(on): if main and main.has_method("set_free_play"): main.set_free_play(on))
-	v.add_child(fp)
 	# display: borderless fullscreen (desktop; F11 anywhere) and the frame-rate pill (ui/display_prefs.gd)
 	v.add_child(_label("Display"))
 	v.add_child(_label("Render resolution"))
@@ -534,6 +611,15 @@ func _settings(with_time: bool) -> VBoxContainer:
 		if main.env: main.env.set_render_resolution(main.ENV.RENDER_RESOLUTIONS[i])
 		else: main.ENV.save_render_resolution(main.ENV.RENDER_RESOLUTIONS[i]))
 	v.add_child(resolution)
+	# b33: one size for all text and menus (ui/ui_size.gd). "Large" is the Steam Deck default.
+	v.add_child(_label("Text & menu size"))
+	var ui_size := OptionButton.new()
+	ui_size.name = "UiSize"
+	for k in UISIZE.ORDER:
+		ui_size.add_item(k + ("  · Deck default" if k == "Large" else ""))
+	ui_size.selected = UISIZE.ORDER.find(UISIZE.current())
+	ui_size.item_selected.connect(func(i): UISIZE.choose(get_tree().root, UISIZE.ORDER[i]))
+	v.add_child(ui_size)
 	if DISPLAY.desktop():
 		var fs := CheckButton.new()
 		fs.name = "Fullscreen"
@@ -618,73 +704,61 @@ func toggle_pause():
 
 func open_pause():
 	get_tree().paused = true
-	if TOUCH.wanted():
-		_open_pause_touch()
-		return
-	pause_ui = Control.new()
-	pause_ui.name = "Pause"
-	pause_ui.theme = make_theme()
-	pause_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
-	pause_ui.add_child(_scrim())
-	pause_ui.add_child(_vignette())
-	# a left column like the title's, the full window height, scrolling when the settings run long
+	_open_pause_touch()
+
+# An in-tree confirm panel, not a ConfirmationDialog: Godot's embedded dialog windows never see the pad's
+# D-pad or B, so "Save and return" was unreachable on a Steam Deck. ControllerUI treats "Confirm" as a screen.
+func confirm_title():
+	confirm(pause_ui, "Return to title?", "Your progress will be saved in this game slot.", "Save and return", "Keep playing", func(): close_pause(); main.to_title())
+
+func confirm(host: Control, title: String, text: String, ok_text: String, cancel_text: String, on_ok: Callable) -> Control:
+	if host == null: return null
+	var old := host.get_node_or_null("Confirm")
+	if old: old.free()
+	var shade := Control.new()
+	shade.name = "Confirm"
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.process_mode = Node.PROCESS_MODE_ALWAYS
+	var veil := ColorRect.new()
+	veil.color = Color(INK, 0.6)
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(veil)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
 	var panel := PanelContainer.new()
-	panel.anchor_bottom = 1.0
-	panel.offset_left = 72
-	panel.offset_right = 72 + 460
-	panel.offset_top = 36
-	panel.offset_bottom = -36
-	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override("separation", 8)
-	var resume := _button("Resume", close_pause)
-	resume.name = "Resume"
-	# Keep the primary touch action in a fixed header while the longer settings
-	# list scrolls beneath it. This makes Resume reachable at every scroll offset.
-	resume.custom_minimum_size.y = 58
-	layout.add_child(resume)
-	# explore.gd decorates the Resume row's parent, now this fixed header.
-	layout.child_entered_tree.connect(func(n): if n.name == "ExploreLinks": n.queue_free())
-	var sc := ScrollContainer.new()
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.follow_focus = true
-	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 8)
-	v.add_child(_label("Paused", "Heading"))  # weather.gd slots its forecast line in at index 1
-	v.add_child(_rule(260))
-	v.add_child(_button("Get unstuck", func():
-		close_pause()
-		if main and main.has_method("recover_stuck"):
-			main.recover_stuck()))
-	# the exploration pages (interact/explore.gd): real themed buttons in the column; explore's own link row is dropped
-	var ix := get_node_or_null("/root/Interact")
-	var ex = ix.get("explore") if ix else null
-	if ex is Node and ex.has_method("open_page"):
-		for k in ["Journal", "Postcards"]:
-			var b := _button(k, func(): ex.open_page(k))
-			b.name = k + "Button"
-			if ex.has_method("_count") and ex.main != null:
-				b.text = "%s   %s" % [k, ex._count(k)]
-			v.add_child(b)
-		v.child_entered_tree.connect(func(n): if n.name == "ExploreLinks": n.queue_free())
-	v.add_child(_settings(true))
-	v.add_child(_button("Wardrobe", open_wardrobe))
-	var ctl := _label(CONTROLS, "")
-	ctl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ctl.add_theme_font_size_override("font_size", 12)
-	ctl.visible = false
-	v.add_child(_button("Controls", func(): ctl.visible = not ctl.visible))
-	v.add_child(ctl)
-	v.add_child(_button("Quit to title", func(): close_pause(); main.to_title()))
-	sc.add_child(v)
-	layout.add_child(sc)
-	panel.add_child(layout)
-	pause_ui.add_child(panel)
-	pause_opened.emit(v)
-	add_child(pause_ui)
-	resume.grab_focus()
-	main.save_time()
+	panel.custom_minimum_size.x = 440
+	center.add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	panel.add_child(col)
+	col.add_child(_label(title, "Heading"))
+	col.add_child(_rule(240))
+	var body := _label(text, "")
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(body)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	col.add_child(row)
+	var close := func():
+		if is_instance_valid(shade):
+			shade.name = "Closing"
+			shade.queue_free()
+		var resume: Control = host.find_child("Resume", true, false) if is_instance_valid(host) else null
+		if resume: resume.grab_focus()
+	var cancel := _button(cancel_text, close)
+	cancel.name = "Cancel"
+	var ok := _button(ok_text, func():
+		close.call()
+		on_ok.call())
+	ok.name = "Ok"
+	for b in [cancel, ok]:
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+	host.add_child(shade)
+	cancel.grab_focus()
+	return shade
 
 # --- pause, phone layout ---------------------------------------------------------------------------
 # Full-screen panel inside the safe area: a fixed header (Resume + tab chips that wrap in portrait) over ONE drag-scrolling
@@ -692,6 +766,7 @@ func open_pause():
 # fonts follow dp, so it reads on a 6 inch phone in portrait and landscape. Settings are split across tabs instead of one
 # long list: Game, World (time, season, weather), Display, Sound, Controls.
 const TOUCH_TABS := ["Game", "World", "Display", "Sound", "Controls"]
+const TAB_ICONS := {"Game": "gamepad", "World": "sun", "Display": "monitor", "Sound": "sound", "Controls": "keyboard"}
 const SETTING_GROUP := {"TIME OF DAY": "World", "SEASON": "World", "EVENTS": "World", "WEATHER": "World", "QUALITY": "Display",
 	"RENDER RESOLUTION": "Display", "DISPLAY": "Display", "PLAY": "Game", "TOUCH LOOK SENSITIVITY": "Controls", "VOLUME": "Sound"}
 
@@ -703,7 +778,7 @@ func touch_theme(dp: float) -> Theme:
 		th.set_font_size("font_size", ty, int(round(17.0 * dp)))
 	th.set_font_size("font_size", "ChipButton", int(round(16.0 * dp)))
 	th.set_font_size("font_size", "Label", body)
-	th.set_font_size("font_size", "SmallCaps", int(round(13.0 * dp)))
+	th.set_font_size("font_size", "SmallCaps", int(round(maxf(15.0, 13.0 * dp))))
 	th.set_font_size("font_size", "Heading", int(round(26.0 * dp)))
 	th.set_font_size("font_size", "PopupMenu", int(round(17.0 * dp)))
 	th.set_constant("v_separation", "PopupMenu", int(round(12.0 * dp)))
@@ -798,13 +873,13 @@ func _touch_sized(n: Node, min_h: float) -> void:
 				c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			elif c is CheckButton or c is OptionButton or c.get_parent() is VBoxContainer:
 				c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if c is Label:
+		if c is Label and not c.has_meta("nowrap"):
 			c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_touch_sized(c, min_h)
 
 func _open_pause_touch() -> void:
 	var vp := get_viewport()
-	var dp: float = TOUCH_SCROLL.dp(vp)
+	var dp: float = TOUCH_SCROLL.dp(vp) if TOUCH.wanted() else 1.0
 	var min_h: float = ceilf(52.0 * dp)  # >= 48 dp
 	pause_ui = Control.new()
 	pause_ui.name = "Pause"
@@ -826,8 +901,11 @@ func _open_pause_touch() -> void:
 	panel.add_child(layout)
 	var head := GridContainer.new()  # Resume + 5 tabs: 6 across in landscape, a clean 3 x 2 grid in portrait
 	head.name = "Header"
+	head.set_meta("pad_tabs", true)  # LB / RB switch the Game / World / Display / ... tabs on a pad
 	head.columns = 6 if vp.get_visible_rect().size.x > vp.get_visible_rect().size.y else 3
-	vp.size_changed.connect(func(): head.columns = 6 if vp.get_visible_rect().size.x > vp.get_visible_rect().size.y else 3)
+	var resize_head := func(): head.columns = 6 if vp.get_visible_rect().size.x > vp.get_visible_rect().size.y else 3
+	vp.size_changed.connect(resize_head)
+	head.tree_exiting.connect(func(): vp.size_changed.disconnect(resize_head))
 	head.add_theme_constant_override("h_separation", int(6.0 * dp))
 	head.add_theme_constant_override("v_separation", int(6.0 * dp))
 	var resume := _button("Resume", close_pause)
@@ -839,6 +917,7 @@ func _open_pause_touch() -> void:
 	layout.add_child(head)
 	head.child_entered_tree.connect(func(n): if n.name == "ExploreLinks": n.queue_free())  # explore.gd decorates Resume's parent
 	var sc: ScrollContainer = TOUCH_SCROLL.new()
+	sc.follow_focus = true
 	sc.name = "TouchScroll"
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var pages := {}
@@ -856,20 +935,91 @@ func _open_pause_touch() -> void:
 	var v: VBoxContainer = pages["Game"]
 	v.add_child(_label("Paused", "Heading"))
 	v.add_child(_rule(260))
-	v.add_child(_button("Get unstuck", func():
-		close_pause()
-		if main and main.has_method("recover_stuck"):
-			main.recover_stuck()))
+	var mission := _label(main.content.mission_text() if main.content else "Explore Greenville", "")
+	mission.name = "CurrentMission"
+	mission.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(mission)
+	# b37: the Game tab is grouped into labelled sections (Story, Explore, Rides & style, Game), each button with a small
+	# vector icon (ui/icons.gd) and a grid that wraps to the width: 4 columns on a Deck / desktop, 2 on a tablet, 1 on a phone.
+	var icon_px := int(round(24.0 * dp))
+	var wdp: float = vp.get_visible_rect().size.x / dp  # width in dp, so a phone in portrait is 1 column however many pixels it has
+	var cols := 4 if wdp >= 1000 else 3 if wdp >= 800 else 2 if wdp >= 500 else 1
+	var section := func(title: String, icon: String) -> GridContainer:
+		var head_row := HBoxContainer.new()
+		head_row.add_theme_constant_override("separation", int(8.0 * dp))
+		var ic := TextureRect.new()
+		ic.texture = ICONS.texture(icon, icon_px, ACCENT, TEXT)
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		head_row.add_child(ic)
+		var tl := _label(title)
+		tl.add_theme_color_override("font_color", ACCENT)
+		tl.set_meta("nowrap", true)
+		head_row.add_child(tl)
+		var line := _rule(2000)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.custom_minimum_size.x = 0
+		line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		head_row.add_child(line)
+		head_row.name = title.replace(" ", "") + "Section"
+		v.add_child(head_row)
+		var g := GridContainer.new()
+		g.columns = cols
+		g.add_theme_constant_override("h_separation", int(10.0 * dp))
+		g.add_theme_constant_override("v_separation", int(6.0 * dp))
+		v.add_child(g)
+		g.child_entered_tree.connect(func(n): if n is Control: n.size_flags_horizontal = Control.SIZE_EXPAND_FILL)
+		return g
+	var ibutton := func(g: GridContainer, text: String, icon: String, f: Callable, tip := "") -> Button:
+		var b := _button(text, f)
+		b.icon = ICONS.texture(icon, icon_px, ACCENT, TEXT)
+		b.expand_icon = false
+		b.add_theme_constant_override("icon_max_width", icon_px)
+		b.add_theme_constant_override("h_separation", int(10.0 * dp))
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if tip != "": b.tooltip_text = tip
+		g.add_child(b)
+		return b
+	var story: GridContainer = section.call("Story & missions", "mission")
+	ibutton.call(story, "Mission help", "mission", func(): close_pause(); main.world_missions.open_help(), "Current mission · Help")
+	ibutton.call(story, "Show mission card", "card", func():
+		# b35: the HUD card is a peek (no minimize state); this turns guidance back on if hidden and shows it again
+		var guide = main.lifestyle.guide if main.lifestyle else null
+		if guide:
+			if main.save.get("mission_guidance_hidden",false):
+				main.save["mission_guidance_hidden"] = false
+				main.lifestyle.save()
+			guide.peek()
+		close_pause())
+	var map_b: Button = ibutton.call(story, "Mission map", "map", func(): close_pause(); main.map.visible = true)
+	if main.has_method("map_block_reason") and main.map_block_reason() != "":  # b36: greyed while a story beat blocks the map
+		map_b.disabled = true
+		map_b.tooltip_text = main.map_block_reason()
+	ibutton.call(story, "World Missions", "world", func(): close_pause(); main.world_missions.open_board())
+	var explore_g: GridContainer = section.call("Explore & collect", "journal")
 	var ix := get_node_or_null("/root/Interact")
 	var ex = ix.get("explore") if ix else null
 	if ex is Node and ex.has_method("open_page"):
 		for k in ["Journal", "Postcards"]:
-			var b := _button(k, func(): ex.open_page(k))
+			var b: Button = ibutton.call(explore_g, k, "journal" if k == "Journal" else "postcard", func(): ex.open_page(k))
 			b.name = k + "Button"
 			if ex.has_method("_count") and ex.main != null:
 				b.text = "%s   %s" % [k, ex._count(k)]
-			v.add_child(b)
 		v.child_entered_tree.connect(func(n): if n.name == "ExploreLinks": n.queue_free())
+	ibutton.call(explore_g, "Collection", "collection", func(): close_pause(); main.lifestyle.open_collection(), "Gear, perks & keepsakes")
+	ibutton.call(explore_g, "Info Cards", "info", func(): close_pause(); main.get_node("InfoCards").open_library())
+	var style_g: GridContainer = section.call("Rides, style & actions", "bike")
+	# b35 (Bennett): opens the Reedy Rides store where you stand; no trip to the shop (map fast travel is unchanged)
+	ibutton.call(style_g, "Visit Reedy Rides", "bike", func(): close_pause(); open_store())
+	ibutton.call(style_g, "Wardrobe", "shirt", open_wardrobe)
+	ibutton.call(style_g, "Actions", "actions", func(): close_pause(); main.lifestyle.open_actions())
+	var game_g: GridContainer = section.call("Game", "gamepad")
+	ibutton.call(game_g, "Get unstuck", "unstuck", func():
+		close_pause()
+		if main and main.has_method("recover_stuck"):
+			main.recover_stuck())
+	ibutton.call(game_g, "Game updates", "updates", open_updates)
+	ibutton.call(game_g, "Quit to title", "quit", confirm_title)
 	# settings, dealt onto the tabs by their section labels
 	var all := _settings(true)
 	var group := "World"
@@ -881,9 +1031,7 @@ func _open_pause_touch() -> void:
 		all.remove_child(c)
 		pages[group].add_child(c)
 	all.free()
-	v.add_child(_button("Wardrobe", open_wardrobe))
-	v.add_child(_button("Quit to title", func(): close_pause(); main.to_title()))
-	var ctl := _label(CONTROLS.replace("     ", "\n"), "")
+	var ctl := _label(controls_text().replace("     ", "\n"), "")
 	ctl.name = "ControlsText"
 	pages["Controls"].add_child(ctl)
 	for k in TOUCH_TABS:
@@ -902,6 +1050,8 @@ func _open_pause_touch() -> void:
 		var t := Button.new()
 		t.name = k + "Tab"
 		t.text = k
+		t.icon = ICONS.texture(TAB_ICONS[k], int(round(20.0 * dp)), ACCENT, TEXT)
+		t.add_theme_constant_override("h_separation", int(6.0 * dp))
 		t.toggle_mode = true
 		t.button_group = group_btn
 		t.theme_type_variation = "ChipButton"
@@ -915,6 +1065,7 @@ func _open_pause_touch() -> void:
 	layout.add_child(sc)
 	pause_opened.emit(v)
 	add_child(pause_ui)
+	resume.grab_focus()
 	main.save_time()
 
 func close_pause():
@@ -924,7 +1075,19 @@ func close_pause():
 	get_tree().paused = false
 	main.save_time()
 
-# --- loading ---------------------------------------------------------------------------------------
+# b35: the pause menu's "Visit Reedy Rides" opens the store panel in place (no teleport). Not mid mini-game / arena.
+func open_store():
+	if main == null or main.lifestyle == null or main.me() == null: return
+	var busy: bool = main.has_method("busy") and main.busy(multiplayer.get_unique_id()) and not main.free_play()
+	if busy or (main.world_missions and main.world_missions.arena and main.world_missions.arena.active()):
+		main.msg = "Finish or leave the mini-game before visiting Reedy Rides."
+		return
+	var ix := get_node_or_null("/root/Interact")
+	var ex = ix.get("explore") if ix else null
+	if ex is Node and ex.get("photo") and ex.photo.has_method("exit"): ex.photo.exit(true)
+	main.lifestyle.shop()
+
+# --- loading---------------------------------------------------------------------------------------
 
 # A bundled still (ui/loading/, rendered with tools/render_stills.gd) in a warm photo tone and vignette,
 # a dark scrim along the bottom, a one-line "Loading Greenville" with a slow ellipsis, and under it ONE fact
@@ -936,7 +1099,7 @@ func close_pause():
 # the animation only changes their modulate (applied straight to the RenderingServer). _loading_tick runs
 # from process_frame and, during the build, from SceneTree.node_added (every node the builder adds), at most
 # 30 times a second, and presents a frame with RenderingServer.force_draw.
-const STILLS := ["unity_reedy_spring", "trail_tunnel_summer", "falls_park_lawn"]
+const STILLS := ["b9_falls_ultra", "b9_unity_ultra", "b9_mchan_ultra"]
 const FACT_S := 5.0      # seconds per fact
 const FADE_S := 0.8      # cross-fade
 const FACT_W := 1100.0   # one line in the 1280 design canvas
@@ -947,6 +1110,8 @@ var _load_last := 0
 var _facts: Array[Label] = []
 var _dots: Array[Label] = []
 var _fact_i := -1
+var _still_i := -1
+var _still_textures := {}
 var load_draws := 0      # frames presented during the loading screen (checks, render stills)
 var _loop_ms := 0        # the last process frame while the loading screen is up (a live main loop draws itself)
 var _draw_ms := 0        # the last force_draw's cost: the throttle never lets drawing take over the loading
@@ -967,14 +1132,15 @@ func show_loading() -> Control:
 	bg.color = Color(0.1, 0.075, 0.06)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	c.add_child(bg)
-	var still := "res://ui/loading/%s.png" % STILLS.pick_random()
+	var still := "res://ui/loading/b9_unity_ultra.png"
 	if ResourceLoader.exists(still):
 		var tr := TextureRect.new()
+		tr.name = "LoadingStill"
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		tr.texture = load(still)
 		tr.set_anchors_preset(Control.PRESET_FULL_RECT)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		tr.material = _shader("shader_type canvas_item;\nvoid fragment() { vec3 c = texture(TEXTURE, UV).rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)); COLOR = vec4(mix(c, vec3(l) * vec3(1.08, 0.97, 0.82), 0.35) * 0.92 + 0.03, 1.0); }")  # photo-style: warm tone, soft contrast
 		c.add_child(tr)
 	var scrim := TextureRect.new()  # bottom 45%: clear -> near-black warm brown
 	scrim.texture = _gradient(Vector2(0, 1), [[0.0, Color(0.05, 0.035, 0.025, 0.0)], [1.0, Color(0.05, 0.035, 0.025, 0.9)]])
@@ -1141,8 +1307,42 @@ func _loading_tick(first: bool):
 		_load_last = Time.get_ticks_msec()
 
 func _process(dt):
+	if is_instance_valid(title_ui):
+		var settings_button := title_ui.get_node_or_null("Menu/Settings")
+		if settings_button:
+			settings_button.text = "Settings · Update ready" if _updater() and _updater().ready_to_restart else "Settings · Update available" if _updater() and not _updater().manifest.is_empty() else "Settings"
 	t += dt
+	var still_index := int(t/12.0)%STILLS.size()
+	if still_index != _still_i:
+		_still_i = still_index
+		var path: String = "res://ui/loading/%s.png" % STILLS[still_index]
+		if not _still_textures.has(path): _still_textures[path] = load(path)
+		for ui in [title_ui,_load]:
+			if not is_instance_valid(ui): continue
+			var image: TextureRect = ui.get_node_or_null("TitleBackground") if ui == title_ui else ui.get_node_or_null("LoadingStill")
+			if image: image.texture = _still_textures[path]
 	if title_cam:  # slow drift around the vista pose: +-2.5 deg yaw, a little sway
 		title_cam.global_transform = cam_base.rotated_local(Vector3.UP, sin(t * 0.05) * 0.045).translated_local(Vector3(sin(t * 0.031) * 0.4, sin(t * 0.043) * 0.08, 0))
 	if slider and main.env and not slider.has_focus():
 		slider.set_value_no_signal(main.env.hour)
+
+var _travel_cover: ColorRect
+func travel_cover(on: bool):
+	if _travel_cover == null:
+		_travel_cover = ColorRect.new()
+		_travel_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_travel_cover.color = Color(INK, 0.0)
+		_travel_cover.mouse_filter = Control.MOUSE_FILTER_STOP
+		add_child(_travel_cover)
+		var text := Label.new()
+		text.text = "Traveling…"
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_travel_cover.add_child(text)
+	_travel_cover.visible = true
+	var fade := create_tween()
+	fade.tween_property(_travel_cover, "color:a", 1.0 if on else 0.0, .25)
+	fade.parallel().tween_property(_travel_cover.get_child(0), "modulate:a", 1.0 if on else 0.0, .25)
+	await fade.finished
+	if not on: _travel_cover.visible = false

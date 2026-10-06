@@ -1,8 +1,11 @@
+import lifestyle from '../../../game/data/lifestyle.json' with {type:'json'};
 // Map data + the shared base-map painter (Godot ui/map_screen.gd _prepare / _draw_base / _make_relief, ui/minimap.js).
 // map2.json (tools/map_data.py): roads by class, water, river, building footprints, hood / park centres, restaurants, BCycle, landmark bands.
 // Geometry is kept as Path2D chunks per 400 m cell (roads by class, buildings, water) so a view only strokes the cells it can see; everything is
 // drawn under a world-space canvas transform (x east, z south), widths in world units = px / scale. The hill relief is a shaded canvas of the
 // heightfield made once, on first use.
+import community from '../../../game/data/community.json' with { type: 'json' };
+
 export const PAPER = '#EADFC3', PAPER_LO = '#D9C49B', PAPER_OUT = '#B9A27C', WATER = '#86BFC3', WATER_EDGE = '#5F9CA4', PARK = '#B7CB8E', PARK_EDGE = '#93AE6B',
   ROAD = '#FBF5E6', ROAD_CASE = '#B79D72', TRAIL = '#E0AD6B', TRAIL_CASE = '#6B4222', BUILD = '#D6C29B', BUILD_EDGE = '#B49C72';
 const CELL = 400;
@@ -51,7 +54,7 @@ export class MapData {
   // ---- search index (lazy, ~150 kB) -----------------------------------------------------------------------
   loadSearch() {
     return this.search ||= fetch(this.BASE + 'ui/search.json').then(r => r.json()).then(rows => {
-      const addr = {}, other = [];
+      const addr = {}, other = [...lifestyle.homes.concat(lifestyle.venues).map(v => ({n:v.name,key:searchKey(v.name),k:5,x:v.x,z:v.z})), { n: community.name, key: searchKey(community.name), k: 5, x: community.center[0], z: community.center[1] }];
       for (const [n, k, x, z] of rows) { const e = { n, key: searchKey(n), k, x, z }; if (k === 0) { const w = e.key.split(' ')[0]; (addr[w] ||= []).push(e); } else other.push(e); }
       for (const l of this.meta.landmarks || []) { const e = { n: l.name, key: searchKey(l.name), k: 5, x: l.x, z: l.z }; if (!other.some(o => o.key === e.key)) other.push(e); }
       return { addr, other };

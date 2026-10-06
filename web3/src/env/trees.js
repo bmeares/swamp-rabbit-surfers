@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { treeLods, shrubLods, paint, PAL } from '../kit.js';
 import { kitMaterial, U } from '../materials.js';
+import {loadGLB,flatParts,boundsOf} from '../models.js';
+import {TREE_H} from '../kit.js';
 import { DECIDUOUS } from './solar.js';
 
 // crown blobs per species (r, x, y, z) as in kit.js treeLods; trunk top y; used to grow the bare branch skeleton
@@ -118,6 +120,31 @@ export function setupSeasonTrees(field) {
       { maxD: 150, cap: 2200, parts: bm ? [part(b, mats[1]), part(bareGeom(sp, 1), bm)] : [part(b, mats[1])] },
       { maxD: 720, cap: 9000, parts: [part(c, mats[2])] }] });
   }
+  // Stream the same species meshes used by Godot after the initial frame is available.
+  const species=['crepe_myrtle','dogwood','loblolly_pine','red_maple','river_birch','southern_magnolia','willow_oak'];
+  const branches=species.map((_,sp)=>field.kinds.get('tree'+sp).lods.map(l=>l.meshes.slice(1).map(m=>({geometry:m.geometry,material:m.material}))));
+  const loadTrees=()=>species.forEach((name,sp)=>loadGLB('tree_'+name+((window.__srs?.ui?.settings?.quality || JSON.parse(localStorage.getItem('srs.settings.v1')||'{}').quality)==='Ultra'?'_ultra':'_0')).then(g=>{
+    const parts=flatParts(g),bounds=boundsOf(parts),scale=TREE_H[sp]/(bounds.max.y-bounds.min.y);
+    const set=uniformSets[sp];
+    for(const part of parts){
+      part.geometry.translate(0,-bounds.min.y,0);part.geometry.scale(scale,scale,scale);
+      const material=part.material=part.material.clone();const previous=material.onBeforeCompile;
+      material.onBeforeCompile=sh=>{
+        previous?.(sh);Object.assign(sh.uniforms,{uTime:U.uTime,uWind:U.uWind,uTint:set.uTint,uMix:set.uMix,uLeaf:set.uLeaf});
+        sh.vertexShader=sh.vertexShader.replace('#include <common>','uniform float uTime,uWind; varying float vTreeHeight;\n#include <common>').replace('#include <begin_vertex>',`#include <begin_vertex>
+          vTreeHeight=position.y;transformed.x+=sin(uTime*1.2+position.y*.4)*uWind*.025*position.y;`);
+        sh.fragmentShader=sh.fragmentShader.replace('#include <common>','uniform vec3 uTint; uniform float uMix,uLeaf; varying float vTreeHeight;\n#include <common>').replace('#include <color_fragment>',`#include <color_fragment>
+          if(vTreeHeight>2.5){diffuseColor.rgb=mix(diffuseColor.rgb,uTint*clamp(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))*4.,.4,1.5),uMix);
+          if(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)>uLeaf)discard;}`);
+      };
+      material.customProgramCacheKey=()=> 'godot-tree-season-v1';
+    }
+    const branch=branches[sp][0];
+    field.kinds.get('tree'+sp).lods[0].maxD=window.__srs?.ui?.settings?.quality==='Ultra'?85:42;
+    field.replaceLOD('tree'+sp,0,[...parts,...branch]);
+  }).catch(e=>console.warn('tree model',name,e)));
+  setTimeout(loadTrees,1200);
+  window.addEventListener('srs:settings',e=>{if(e.detail.key==='quality')loadTrees();});
   const set = newSet(); set.evergreen = true; set.sp = 7; uniformSets[7] = set;
   const [s0, s1] = shrubLods(); const sm = [foliageMaterial(set, 0), foliageMaterial(set, 1)]; set.mats = sm;
   field.defineKind('tree7', { tint: true, lods: [{ maxD: 60, cap: 800, parts: [{ geometry: s0, material: sm[0] }] }, { maxD: 220, cap: 2000, parts: [{ geometry: s1, material: sm[1] }] }] });

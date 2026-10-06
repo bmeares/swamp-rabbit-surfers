@@ -26,7 +26,14 @@ export class Wardrobe {
   frame() {
     const rigs = this.ui.ctx?.player?.rigs; if (!rigs) return;
     const L = this.opened ? this.draft : this.look, sig = this.opened ? this.dsig : this.sig;   // the wardrobe previews its draft
-    for (const m in rigs) { const r = rigs[m].rider; if (r && r.userData.hips) applyLook(r, L, { helmet: WHEELED.includes(m), sig }); }
+    for (const m in rigs) {
+      const rig=rigs[m],r=rig.rider;
+      if(r&&r.userData.hips)applyLook(r,L,{helmet:WHEELED.includes(m),sig});
+      if(rig.authoredRider){
+        const custom=this.opened||Object.keys(DEFAULT_LOOK).some(k=>L[k]!==DEFAULT_LOOK[k]);
+        rig.authoredRider.visible=!custom;r.visible=custom;
+      }
+    }
   }
   persist() {
     const S = this.ui.save; S.data.appearance = { ...this.look }; S._dirty = true;

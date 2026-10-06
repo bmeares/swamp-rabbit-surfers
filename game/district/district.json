@@ -1,0 +1,189 @@
+{
+ "version": 2,
+ "about": "b36 DISTRICT: the Falls Park Conference District massing and the Build the District mode. Hand-authored; edit freely. Positions are in the SITE FRAME: metres along Webster St's old line (u, east-north-east) and across it (v, south toward the Reedy), from Falls St x Webster St. This frame is the official site plan's frame (PPM-map.jpg, Falls St vertical on the left): plan pixel -> site frame is u = (x_zoom - 110) * 0.2425, v = (y_zoom - 290) * 0.2425 on the 2x crop, checked against Vivian St and E Camperdown Way. Building parts are in ABSOLUTE site-frame coordinates; the pad is where the planners put the building and the parts move with it. The parcel itself (site_ring, lots, old buildings, lamps) is generated into district_site.json by assets-src/district/fit_site.py.",
+ "frame": {"origin": [147.1, -78.5], "u": [0.9347, 0.3564], "note": "u = Webster St's direction; v = u turned 90 degrees toward the river (+z)"},
+ "sources": [
+  {"what": "site plan: footprints and layout (Multifamily, Junior and Grand Ballrooms, Hotel Annex, Sky Bridge, Tenant, Open Park, Office 1 and 2, Parking Garage Access 1250 spaces)", "src": "City of Greenville / The Furman Co. / McMillan Pazdan Smith · Falls Park Conference Center, PR301 Site Plan (Bennett, 2026-10-05)", "url": "https://www.greenvillesc.gov/falls-park-conference-district"},
+  {"what": "character: curved glass bands with cedar-tone soffits, cantilevered terraces, limestone piers, a glass sky bridge, brick-paver plazas, black lamp posts, a curved monumental stair, boulders and cafe tables on the park side", "src": "FPCC Inspirational/Concept Drawings 1-3 (Bennett, 2026-10-05)", "url": ""},
+  {"what": "today's lot: surface lots full of cars with landscaped islands, light poles and pay kiosks", "src": "FPCD 3 drone photo (Bennett, 2026-10-05)", "url": ""},
+  {"what": "programme: conference center, luxury hotel, Class A office, multifamily, underground parking, Falls Park expansion", "src": "City of Greenville · Falls Park Conference District", "url": "https://www.greenvillesc.gov/falls-park-conference-district"},
+  {"what": "six-acre block bounded by Falls, Calvin and Vivian streets; ~250 homes (Hines); United Community anchors the office", "src": "WSPA 7News", "url": "https://www.wspa.com/news/local-news/new-details-announced-in-future-greenville-conference-district/"},
+  {"what": "Falls St and E Camperdown Way; elevated skybridge; public green space", "src": "FOX Carolina, 2026-09-23", "url": "https://www.foxcarolina.com/2026/09/23/greenville-unveils-first-detailed-plans-500-million-falls-park-conference-district/"}
+ ],
+ "massing_note": "Footprints follow the PR301 site plan. The game's block is a little narrower than the plan at the east end, so Office 1 and Office 2 are narrower and Office 2 stops at Calvin St. Heights are not on the plan; b37 sets them from the renders and typical storeys: the conference center is 3 to 4 storeys of curved glass with cedar soffits and terraces (bands to 18 m, the ballroom core 21 m, the Junior Ballroom 17 m), the Hotel Annex 10 storeys (33 m), Office 1 10 storeys (40 m), Office 2 8 storeys (32 m), Multifamily 6 storeys (19.2 m). The sky bridge lands on the Bowater Building across Falls St (the plan's existing building; Auro Hotels is redeveloping it into the luxury hotel).",
+ "buildings": [
+  {"id": "grand_ballroom", "name": "Conference Center: Grand Ballroom", "short": "Grand Ballroom", "kind": "conference", "stage": "conference",
+   "pad": {"u": 64, "v": 44, "rot": 0}, "height": 22,
+   "wall": "d8ccb4", "accent": "b8814f", "glass": "6a96ac", "win": [1.8, 5.0], "lit": 0.7,
+   "parts": [
+    {"t": "glass", "pts": [[36, -11], [118, -11], [118, 10], [92, 10], [92, 84], [86, 95], [74, 100], [64, 96], [63.5, 84.5], [32, 38], [30, 23], [36, 23]], "y": [0, 6.6], "round": 6},
+    {"t": "terrace", "pts": [[36, -11], [118, -11], [118, 10], [92, 10], [92, 84], [86, 95], [74, 100], [64, 96], [63.5, 84.5], [32, 38], [30, 23], [36, 23]], "y": 6.6, "grow": 3.0, "round": 6},
+    {"t": "glass", "pts": [[38, -9], [116, -9], [116, 8], [90, 8], [90, 82], [84, 92], [74, 96], [66, 92], [64, 82], [34, 38], [33, 25], [38, 25]], "y": [7.2, 12.4], "round": 7},
+    {"t": "terrace", "pts": [[38, -9], [116, -9], [116, 8], [90, 8], [90, 82], [84, 92], [74, 96], [66, 92], [64, 82], [34, 38], [33, 25], [38, 25]], "y": 12.4, "grow": 3.4, "round": 7},
+    {"t": "glass", "pts": [[42, -7], [112, -7], [112, 6], [88, 6], [88, 78], [80, 88], [70, 88], [42, 46]], "y": [13.0, 18.2], "round": 8},
+    {"t": "roof", "pts": [[42, -7], [112, -7], [112, 6], [88, 6], [88, 78], [80, 88], [70, 88], [42, 46]], "y": 18.2, "grow": 2.6, "round": 8},
+    {"t": "stone", "rect": [46, 5, 90, 63], "y": [0, 21]},
+    {"t": "stone", "rect": [86, 64, 91.5, 72], "y": [0, 18]},
+    {"t": "stone", "rect": [36, 24, 41, 29], "y": [0, 18]},
+    {"t": "stone", "rect": [104, -12, 112, -4], "y": [0, 18]},
+    {"t": "cafe", "pts": [[64, 96], [74, 100], [86, 95]], "y": [0, 5], "label": "Tenant"},
+    {"t": "stair", "center": [80, 82], "r": 16, "a0": 70, "a1": 20, "rise": 6, "width": 4}
+   ],
+   "people": 1200, "people_label": "conference guests",
+   "fact": "The Grand Ballroom is the big central hall; the curved glass pre-function floors wrap it with terraces over the park."},
+  {"id": "junior_ballroom", "name": "Conference Center: Junior Ballroom", "short": "Junior Ballroom", "kind": "conference", "stage": "conference",
+   "pad": {"u": 21.75, "v": 5.75, "rot": 0}, "height": 17,
+   "wall": "d8ccb4", "accent": "b8814f", "glass": "6a96ac", "win": [1.8, 5.0], "lit": 0.7,
+   "parts": [
+    {"t": "glass", "rect": [8, -11, 35.5, 22.5], "y": [0, 5.5]},
+    {"t": "terrace", "rect": [8, -11, 35.5, 22.5], "y": 5.5, "grow": 1.2},
+    {"t": "stone", "rect": [9, -10, 34.5, 21.5], "y": [6.1, 17]},
+    {"t": "roof", "rect": [9, -10, 34.5, 21.5], "y": 17, "grow": 1.4}
+   ],
+   "people": 500, "people_label": "conference guests",
+   "fact": "The Junior Ballroom fronts Falls Street on the west side of the conference center."},
+  {"id": "hotel_annex", "name": "Hotel Annex", "short": "Hotel Annex", "kind": "tower", "stage": "hotel",
+   "pad": {"u": 38, "v": 65, "rot": 0}, "height": 33,
+   "wall": "e3d9c6", "accent": "b07a4f", "glass": "2b3c48", "win": [2.6, 3.3], "lit": 0.72,
+   "parts": [
+    {"t": "glass", "pts": [[28.7, 37.5], [60.8, 83.1], [47.3, 92.5], [15.2, 46.9]], "y": [0, 6]},
+    {"t": "terrace", "pts": [[28.7, 37.5], [60.8, 83.1], [47.3, 92.5], [15.2, 46.9]], "y": 6, "grow": 1.4},
+    {"t": "facade", "pts": [[28.7, 37.5], [60.8, 83.1], [47.3, 92.5], [15.2, 46.9]], "y": [6.6, 30]},
+    {"t": "glass", "pts": [[29.5, 39.6], [59.2, 81.8], [47.0, 90.3], [17.3, 48.1]], "y": [30, 33]},
+    {"t": "crown", "pts": [[28.7, 37.5], [60.8, 83.1], [47.3, 92.5], [15.2, 46.9]], "y": 33}
+   ],
+   "skybridge": {"to": [21.7, 98], "y": 9.0, "width": 4.0, "label": "to the Bowater Building hotel"},
+   "people": 600, "people_label": "hotel guests",
+   "fact": "The Hotel Annex joins the luxury hotel across Falls Street by a glass sky bridge."},
+  {"id": "office_1", "name": "Office 1", "short": "Office 1", "kind": "office", "stage": "offices",
+   "pad": {"u": 104, "v": 55, "rot": 0}, "height": 40,
+   "wall": "b9c0c2", "accent": "d6ccb8", "glass": "2c4552", "win": [1.6, 4.0], "lit": 0.45,
+   "parts": [
+    {"t": "glass", "rect": [94, 18, 114, 92], "y": [0, 5]},
+    {"t": "curtain", "rect": [94, 18, 114, 92], "y": [5, 32]},
+    {"t": "stone", "rect": [93, 16, 97, 94], "y": [0, 32]},
+    {"t": "curtain", "rect": [96, 22, 112, 86], "y": [32, 40]},
+    {"t": "roof", "rect": [96, 22, 112, 86], "y": 40, "grow": 0.6}
+   ],
+   "people": 900, "people_label": "people at work",
+   "fact": "Class A office space; United Community has committed to the new offices."},
+  {"id": "office_2", "name": "Office 2", "short": "Office 2", "kind": "office", "stage": "offices",
+   "pad": {"u": 130, "v": 37, "rot": 0}, "height": 32,
+   "wall": "c4c8c6", "accent": "d6ccb8", "glass": "2c4552", "win": [1.6, 4.0], "lit": 0.45,
+   "parts": [
+    {"t": "glass", "rect": [121, 14, 139, 60], "y": [0, 5]},
+    {"t": "curtain", "rect": [121, 14, 139, 60], "y": [5, 28]},
+    {"t": "curtain", "rect": [122, 16, 138, 56], "y": [28, 32]},
+    {"t": "roof", "rect": [122, 16, 138, 56], "y": 32, "grow": 0.6}
+   ],
+   "people": 500, "people_label": "people at work",
+   "fact": "Office 2 sits at the north-east corner, beside the garage entrance."},
+  {"id": "multifamily", "name": "Multifamily", "short": "Homes", "kind": "residential", "stage": "homes",
+   "pad": {"u": 63, "v": -29.25, "rot": 0}, "height": 19.2,
+   "wall": "b5694b", "accent": "efe6d6", "glass": "2f3b40", "win": [3.2, 3.2], "lit": 0.75,
+   "parts": [
+    {"t": "facade", "rect": [7, -46.5, 119, -39], "y": [0, 19.2]},
+    {"t": "facade", "rect": [7, -19, 119, -12], "y": [0, 19.2]},
+    {"t": "facade", "rect": [7, -39, 36, -19], "y": [0, 19.2]},
+    {"t": "facade", "rect": [56, -39, 72, -19], "y": [0, 19.2]},
+    {"t": "facade", "rect": [98, -39, 119, -19], "y": [0, 19.2]},
+    {"t": "court", "rect": [36, -39, 56, -19]},
+    {"t": "court", "rect": [72, -39, 98, -19]},
+    {"t": "cornice", "rect": [7, -46.5, 119, -12], "y": 19.2}
+   ],
+   "people": 400, "people_label": "neighbors at home",
+   "fact": "About 250 apartments across the north edge, with two garden courtyards."}
+ ],
+ "garage": {
+  "name": "Underground garage", "spaces": 1250,
+  "fact": "1,250 parking spaces underground: the cars go below, and the land above goes to buildings and park.",
+  "sections": [
+   {"id": "g_a", "name": "north bay", "rect": [92, -10, 136, 14]},
+   {"id": "g_b", "name": "central bay", "rect": [92, 16, 120, 60]},
+   {"id": "g_c", "name": "park bay", "rect": [50, 104, 112, 138]},
+   {"id": "g_d", "name": "Calvin bay", "rect": [116, 72, 150, 96]}
+  ],
+  "ramp": {"u": 128, "v": 66, "rot": 0, "size": [20, 8], "note": "Parking Garage Access, between Office 1 and Office 2"},
+  "links": {"g_b": ["ramp", "g_a"], "g_d": ["ramp", "g_c"], "g_a": ["g_b"], "g_c": ["g_d"]},
+  "links_note": "a bay can be dug once it connects to the ramp on Calvin St or to a bay already dug (the garage must reach the street)"
+ },
+ "park": {
+  "name": "Falls Park expansion (Open Park)",
+  "lawns": [
+   {"id": "lawn_green", "name": "Open Park green", "pts": [[54, 106], [112, 106], [112, 140], [84, 141], [66, 124]]},
+   {"id": "lawn_east", "name": "Calvin Street lawn", "pts": [[118, 98], [150, 96], [152, 138], [134, 140], [116, 134]]},
+   {"id": "lawn_calvin", "name": "Garage garden", "pts": [[116, 72], [150, 72], [150, 92], [116, 94]]}
+  ],
+  "plaza": [[52, 100], [64, 98], [74, 102], [88, 97], [96, 94], [114, 96], [114, 104], [54, 106]],
+  "pavilion": {"rect": [117, 112, 131, 132], "height": 5, "name": "Park pavilion (Tenant)"},
+  "boulders": [[70, 108], [62, 114], [92, 104], [104, 110]],
+  "trees": [[18, 56], [27, 70], [37.5, 84], [64, 118], [74, 133], [88, 142], [104, 144], [120, 146], [136, 146], [148, 138],
+            [150, 120], [150, 104], [146, 80], [70, 112], [96, 126], [108, 130], [122, 102], [140, 116]],
+  "paths": [
+   {"id": "to_falls", "name": "path to Falls Park", "nodes": [[100, 118], [82, 124], [70, 132]], "end_label": "Path to Falls Park"},
+   {"id": "to_reedy", "name": "path to the Reedy", "nodes": [[100, 118], [100, 140], [100, 168], [97, 194]], "end_label": "Reedy River overlook",
+    "decoys": [{"at": 2, "uv": [84, 214], "label": "straight down the bank to the water"}, {"at": 1, "uv": [118, 176], "label": "a shortcut up the Bowater bank"}]}
+  ],
+  "max_grade": 0.0833,
+  "grade_note": "paths stay under 1:12 (8.3%), the steepest a wheelchair ramp may be (ADA), so strollers and wheelchairs can use them; a steeper leg is refused and another way works",
+  "overlook": {"u": 97, "v": 197, "look_at": [20, 100], "size": [9, 6], "name": "Reedy River overlook"},
+  "fact": "The Open Park along E Camperdown Way expands Falls Park, with more public access to the river."
+ },
+ "before": {
+  "kiosks": [[22, 64], [128, 30]],
+  "islands": true,
+  "sign": {"u": 72, "v": 135, "face": [-0.94, 0.34],
+   "lines": ["Future home of the", "Falls Park Conference District"]},
+  "stall_m2": 32,
+  "closed_sign": {"u": 64, "v": 137, "lines": ["Lot closed for construction", "Please park in the nearby city garages"]},
+  "closed_note": "Bennett: no towing. When Break ground starts the lot is already closed and empty (World.set_district_cleared(ring, true, ['cars'])), fenced, with a 'Lot closed for construction' sign; drivers use the nearby city garages.",
+  "drainage": "The asphalt comes up from the low end of the lot (toward the Reedy) uphill: a patch is free once the patch downhill of it is up, so rain keeps draining off the site. district.gd _ensure_site works it out from the terrain.",
+  "salvage": {
+   "note": "Light poles and pay kiosks are sorted for reuse. Pick the bin with Rotate (R / Y); a wrong bin only says where it goes. No penalty.",
+   "bins": [
+    {"id": "lamp_yard", "name": "City lamp yard", "takes": ["pole"], "at": [34, 16], "color": "2f5f7a", "say": "the city lamp yard, to be used again"},
+    {"id": "recycling", "name": "Recycling", "takes": ["kiosk"], "at": [46, 16], "color": "3d7a3f", "say": "recycling (pay kiosks are steel and electronics)"}
+   ]
+  }
+ },
+ "stages": [
+  {"id": "clear", "name": "Clear the old lot", "short": "Clear",
+   "brief": "The lot is closed and empty: drivers use the nearby garages now. Tear up the asphalt from the low end, so rain keeps draining toward the Reedy (a patch comes up once the one below it is up). Sort the light poles and pay kiosks for reuse (Rotate picks the bin) and clear the old low buildings. Hold the button and sweep to work fast."},
+  {"id": "dig", "name": "Dig the underground garage", "short": "Garage",
+   "brief": "Dig each bay of the 1,250-space garage. The cars go underground; the land on top goes to buildings and park."},
+  {"id": "conference", "name": "Raise the conference center", "short": "Conference",
+   "brief": "Place the Grand Ballroom and the Junior Ballroom. The highlighted pad is the planners' spot and earns a star, but any clear spot works."},
+  {"id": "hotel", "name": "Raise the Hotel Annex", "short": "Hotel",
+   "brief": "Place the Hotel Annex. A glass sky bridge joins it to the hotel across Falls Street."},
+  {"id": "offices", "name": "Raise the offices", "short": "Offices",
+   "brief": "Place Office 1 and Office 2 on either side of the garage entrance."},
+  {"id": "homes", "name": "Raise the homes", "short": "Homes",
+   "brief": "Place the Multifamily building along the north edge: about 250 homes with two garden courtyards."},
+  {"id": "park", "name": "Grow the Open Park", "short": "Park",
+   "brief": "Roll out the lawns, plant the trees and lay the paths that join the district to Falls Park and the Reedy."}
+ ],
+ "meter": {
+  "title": "Land put to work",
+  "people_note": "people a day, a game estimate",
+  "park_visitors": 900,
+  "fit_people": 0.35,
+  "fit_note": "a building that sits off the planners' pad serves fewer people (up to 35% fewer), so a good fit puts more land to work",
+  "medals": {
+   "fit": {"gold": 0.92, "silver": 0.75, "bronze": 0.4, "note": "footprint overlap with the planners' pad (area of overlap / area of union), orientation included"},
+   "clear_secs": {"gold": 150, "silver": 240},
+   "people_gold": 4600,
+   "district": {"gold": {"stars": 16, "clear": "silver", "people": 4600}, "silver": {"stars": 11}},
+   "bucks": {"gold": 600, "silver": 350, "bronze": 200}
+  }
+ },
+ "quotes": {
+  "knox": {"speaker": "Knox White", "text": "This redevelopment will emphasize thoughtful design that complements downtown's beloved riverfront environment, enhancing the pedestrian experience along the Reedy River and integrating seamlessly into the surrounding conference district."},
+  "shannon": {"speaker": "Shannon Lavrine", "text": "Activating this underutilized land near Falls Park, while strengthening downtown connectivity supports long-term economic vitality."}
+ },
+ "shots": {
+  "overview": {"from_uv": [150, 190], "from_h": 95, "to_uv": [70, 30], "note": "the finished district from over E Camperdown Way"},
+  "park": {"from_uv": [112, 170], "from_h": 14, "to_uv": [80, 110], "note": "the Open Park and the curved terraces"},
+  "overlook": {"from_uv": [104, 200], "from_h": 6, "to_uv": [20, 230], "note": "the Reedy River overlook"}
+ },
+ "rewards": {"star_bucks": 0, "note": "Rabbit Bucks come from the district medal (meter.medals.bucks), paid once per medal level"}
+}

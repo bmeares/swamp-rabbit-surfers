@@ -2,7 +2,7 @@
 extends CanvasLayer
 
 const MENUS = preload("res://ui/menus.gd")
-const NAMES := {"walk": "On foot", "bike": "Bike", "ebike": "E-bike", "skates": "Skates", "trishaw": "Trishaw", "jetpack": "Jetpack", "plane": "Plane"}
+const NAMES := {"cargo_bike": "Cargo bike", "scooter": "E-scooter","walk": "On foot", "bike": "Bike", "ebike": "E-bike", "skates": "Skates", "trishaw": "Trishaw", "jetpack": "Jetpack", "plane": "Plane"}
 
 var player: Node
 var is_open := false
@@ -37,9 +37,10 @@ func _ready():
 	title.add_theme_font_size_override("font_size", 22)
 	content.add_child(title)
 	var hint := Label.new()
-	hint.text = "Release Tab / Y to select  •  arrows or click"
+	hint.name = "Hint"
+	hint.text = "Tap a ride to select" if OS.has_feature("mobile") else "Release Y to select  •  D-pad / stick  •  B cancel" if preload("res://ui/input_prompts.gd").pad() else "Release Tab to select  •  D-pad / stick  •  Esc cancel"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_font_size_override("font_size", 15)
 	content.add_child(hint)
 	rows = VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 3)
@@ -78,6 +79,9 @@ func open_selector(options: Array):
 		buttons.append(b)
 	is_open = true
 	visible = true
+	var hint: Label = panel.find_child("Hint", true, false)
+	if hint and not OS.has_feature("mobile"):  # the device used last, not merely a connected pad
+		hint.text = "Release Y to select  •  D-pad / stick  •  B cancel" if preload("res://ui/input_prompts.gd").pad() else "Release Tab to select  •  D-pad / stick  •  Esc cancel"
 	_highlight()
 
 func hide_selector():
@@ -101,8 +105,12 @@ func _hover(i: int):
 		_highlight()
 
 func _highlight():
+	var on := MENUS._box(Color(MENUS.ACCENT, 0.2), Color(MENUS.GOLD, 0.9), 2)  # b33: the menus' focus frame, readable on a Deck
+	on.border_width_left = 4
 	for i in buttons.size():
 		buttons[i].modulate = Color("#FFD990") if i == selected else Color.WHITE
+		if i == selected: buttons[i].add_theme_stylebox_override("normal", on)
+		else: buttons[i].remove_theme_stylebox_override("normal")
 
 func _draw_icon(icon: Control, id: String):
 	var ink := MENUS.TEXT
@@ -133,6 +141,13 @@ func _draw_icon(icon: Control, id: String):
 func _unhandled_input(e: InputEvent):
 	if not is_open:
 		return
+	if e.is_action_pressed("ui_cancel"):
+		Input.action_release("gear")
+		Input.action_release("jet_down")
+		player._mode_armed = false
+		hide_selector()
+		get_viewport().set_input_as_handled()
+		return
 	var step := 0
 	if e.is_action_pressed("ui_down") or e.is_action_pressed("ui_right"):
 		step = 1
@@ -147,5 +162,6 @@ func _unhandled_input(e: InputEvent):
 		_highlight()
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("ui_accept"):
+		Input.action_release("jump")
 		_clicked(selected)
 		get_viewport().set_input_as_handled()

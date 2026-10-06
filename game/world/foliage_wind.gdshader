@@ -8,6 +8,8 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap;
 uniform float alpha_cut = 0.5;
+// Detailed tree sprays repeat the botanical atlas so leaves retain a believable scale.
+uniform float leaf_tiles = 1.0;
 // Coverage at distance (the crowns thinned to twigs at 90-130 m and popped to the full impostor): the mips average the
 // leaf alpha down, so the cut rises with the mip level instead (alpha x (1 + mip x mip_scale), Golus' mip-scaled
 // alpha test). 0 turns it off.
@@ -40,17 +42,23 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 a = texture(albedo_tex, UV);
-	if (a.a * (1.0 + _mip_level(UV, vec2(textureSize(albedo_tex, 0))) * mip_scale) < alpha_cut) { discard; }
+	vec2 botanical_uv = UV;
+	if (leaf_tiles > 1.0 && leaf > 0.5) {
+		vec2 cell = floor(UV * 4.0);
+		vec2 spray = fract(fract(UV * 4.0) * leaf_tiles);
+		botanical_uv = (cell + mix(vec2(0.012), vec2(0.988), spray)) / 4.0;
+	}
+	vec4 a = texture(albedo_tex, botanical_uv);
+	if (a.a * (1.0 + _mip_level(UV * (leaf > 0.5 ? leaf_tiles : 1.0), vec2(textureSize(albedo_tex, 0))) * mip_scale) < alpha_cut) { discard; }
 	if (thin > 0.0 && leaf > 0.5 && fract(sin(dot(floor(UV * 256.0), vec2(12.9898, 78.233))) * 43758.5453) < thin) { discard; }
 	float lum = dot(a.rgb, vec3(0.3, 0.59, 0.11));
 	vec3 c = mix(a.rgb, season_tint * lum * 2.2, tint_mix * leaf);
 	ALBEDO = mix(c, vec3(lum), desat * leaf);
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	ALBEDO = mix(ALBEDO, vec3(0.9, 0.92, 0.96), weather_snow * smoothstep(0.2, 0.7, up) * 0.75);
-	vec3 orm = texture(orm_tex, UV).rgb;
+	vec3 orm = texture(orm_tex, botanical_uv).rgb;
 	AO = orm.r;
 	ROUGHNESS = orm.g;
 	METALLIC = orm.b;
-	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	NORMAL_MAP = texture(normal_tex, botanical_uv).rgb;
 }

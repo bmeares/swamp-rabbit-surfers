@@ -4,6 +4,8 @@
 //   COLOR.g = per-wall seed, COLOR.b = 1 for solid precast trim (piers, bands, cornice); UV = (metres along the wall,
 //   metres up from the tower base). Glass: dark blue-green tint + fake sky reflection (fresnel-weighted horizon/zenith
 //   gradient brightening with height) on top of the scene's own specular; windows lit warm at night (global `night`).
+// b33: the night lights use night_windows.gdshaderinc (one calm state per window, staggered switch-on at dusk) and fade
+// to their average once the bays are a few pixels: the per-cell step() used to alias into sparkle at a distance.
 shader_type spatial;
 render_mode cull_disabled;
 
@@ -16,6 +18,7 @@ uniform vec3 brick_col : source_color = vec3(0.42, 0.17, 0.12);
 uniform vec3 sky_horizon : source_color = vec3(0.72, 0.84, 0.93);
 uniform vec3 sky_zenith : source_color = vec3(0.24, 0.45, 0.80);
 uniform float lit_share = 0.55;
+#include "res://world/night_windows.gdshaderinc"
 
 float ipulse(float x, float a, float b) {
 	return floor(x) * (b - a) + clamp(fract(x), a, b) - a;
@@ -59,7 +62,8 @@ void fragment() {
 			glassy = mix(glassy, 0.7, far);
 			albedo = mix(precast_col * 0.85, glass_col * 0.8, glassy);
 			glass_amt = glassy;
-			emit = vec3(1.0, 0.72, 0.42) * glassy * night * (0.5 + 0.8 * hash(vec2(floor(gu), seed * 31.0)));
+			vec3 shop = nw_cell(vec2(floor(gu), 1.0), seed * 31.0, 0.9) * 1.2;
+			emit = mix(shop, nw_avg(0.9) * 1.2, far) * glassy;
 		} else {
 			float fl = floor((h - 4.6) / 4.85);
 			vec2 bp = vec2(along / 0.22, h / 0.075);
@@ -75,12 +79,12 @@ void fragment() {
 			float fv = (h - 4.6) / 4.85 - fl;
 			float win = fpulse(gu, fwidth(gu), 0.22, 0.78) * fpulse(fv, fwidth(fv), 0.28, 0.84);
 			float surround = fpulse(gu, fwidth(gu), 0.17, 0.83) * fpulse(fv, fwidth(fv), 0.22, 0.88) - win;
+			vec3 lit = nw_cell(vec2(floor(gu), fl), seed * 57.0, lit_share) * nw_interior(vec2(fract(gu), fv), far);
+			emit = mix(lit * win, nw_avg(lit_share) * 0.3, far);
 			win = mix(win, 0.3, far);
 			albedo = mix(albedo, precast_col, clamp(surround, 0.0, 1.0));
 			albedo = mix(albedo, glass_col, win);
 			glass_amt = win;
-			float lit = step(1.0 - lit_share, hash(vec2(floor(gu) + seed * 57.0, fl)));
-			emit = vec3(1.0, 0.74, 0.44) * win * lit * night;
 		}
 	} else if (sec > 0.4 && sec < 0.6) {
 		// mechanical band: light precast with louvres
@@ -98,16 +102,16 @@ void fragment() {
 		float fl = floor(gv);
 		float pane = fpulse(gu, gw.x, 0.05, 0.95) * fpulse(gv, gw.y, lo, 0.95);
 		float zone = fpulse(gv, gw.y, lo, 1.0);
+		vec3 lit = nw_cell(vec2(floor(gu), fl + 3.0), seed * 91.0, lit_share * 0.8) * nw_interior(fract(vec2(gu, gv)), far);
+		emit = mix(lit * pane, nw_avg(lit_share * 0.8) * 0.9 * (0.95 - lo), far) * 0.9;
 		pane = mix(pane, 0.9 * (0.95 - lo), far);
 		zone = mix(zone, 1.0 - lo, far);
 		vec3 spandrel = (upper && mod(fl, 2.0) < 0.5) ? precast_col * 0.95 : spandrel_col * 1.3;
 		vec3 frame = vec3(0.86, 0.88, 0.88);
 		float pv = hash(vec2(floor(gu) + seed * 41.0, fl));
-		vec3 gcol = (upper ? glass_upper : glass_col) * (0.85 + 0.35 * pv);
+		vec3 gcol = (upper ? glass_upper : glass_col) * mix(0.85 + 0.35 * pv, 1.02, far);
 		albedo = mix(mix(spandrel, frame, zone), gcol, pane);
 		glass_amt = pane;
-		float lit = step(1.0 - lit_share * 0.8, hash(vec2(floor(gu) * 1.7 + seed * 91.0, fl + 3.0)));
-		emit = vec3(1.0, 0.78, 0.5) * pane * lit * night * 0.9;
 	}
 	// fake sky reflection on the glass: fresnel weight, horizon->zenith by the reflected direction, brighter higher up
 	vec3 vn = normalize(NORMAL);

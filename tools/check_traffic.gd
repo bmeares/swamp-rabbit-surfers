@@ -84,6 +84,7 @@ func _initialize():
 	main = Stub.new()
 	main.name = "Main"
 	main.wj = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
+	load("res://world/deck_clean.gd").clean(main.wj)  # b38: main.gd does this after its parse
 	for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")):
 		main.lm[l.id] = Vector3(l.x, 0, l.z)
 	main.terrain = load("res://world/terrain.gd").new()
@@ -152,6 +153,10 @@ func _initialize():
 	var dt := 1.0 / float(hz)
 	var frame := 0
 	var overlaps := 0
+	var TG = load("res://world/terrain.gd")
+	var deck_off := 0  # b38: car samples inside the S Main arch deck footprint that are not on South Main Street
+	var deck_on := 0
+	var deck_info := ""
 	var overlap_pairs := {}
 	var worst_pen := 0.0
 	var still := {}      # car id -> seconds continuously below 0.2 m/s
@@ -182,6 +187,13 @@ func _initialize():
 		for i in cars.size():
 			var a: Dictionary = cars[i]
 			seen[a.id] = true
+			var dax: Vector2 = TG.s_main_axis(a.xz)
+			if dax.x > TG.S_MAIN_ARCH.x and dax.x < TG.S_MAIN_ARCH.y and absf(dax.y) < TG.S_MAIN_ARCH_HW:
+				if names[a.ri].begins_with("South Main Street"):
+					deck_on += 1
+				else:
+					deck_off += 1
+					if deck_info == "": deck_info = "%s at (%.0f,%.0f) t=%.0f" % [names[a.ri], a.xz.x, a.xz.y, t]
 			if a.v < 0.2 and not (a.get("blocked", 0.0) > 0.0):
 				still[a.id] = still.get(a.id, 0.0) + dt * float(maxi(1, hz / 10))
 				if still[a.id] > max_still:
@@ -220,6 +232,7 @@ func _initialize():
 	for k in overlap_pairs.keys().slice(0, 8):
 		print("  overlap ", k, " ", overlap_pairs[k])
 	ok("overlap", overlaps == 0, "%d overlapping footprint samples (%d pairs) after 20 s warm-up" % [overlaps, overlap_pairs.size()])
+	ok("deck", deck_off == 0, "%d car samples on the S Main arch deck, %d on any other road %s" % [deck_on, deck_off, deck_info])
 	ok("stationary", max_still <= 20.0, "longest stand-still %.1f s (limit 20)" % max_still)
 	ok("speed", mean_v >= 2.0 and min_cars >= 5, "mean speed %.2f m/s (floor 2.0), %d..%d cars" % [mean_v, min_cars, max_cars])
 	print("CHECK ", "FAIL" if bad > 0 else "PASS")

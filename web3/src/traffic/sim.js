@@ -8,7 +8,7 @@
 import { vkey, sample, V, DOWNTOWN } from './net.js';
 
 export const CFG = {
-  BUDGET: { High: 52, Low: 16 }, ART_PER_KM: 95, ART_CAP: { High: 150, Low: 44 }, ART_GAP: 18, FAR_R: 170, FAR_HZ: 10, MID_R: 60, MID_HZ: 20,
+  BUDGET: { High: 78, Low: 24 }, ART_PER_KM: 95, ART_CAP: { High: 170, Low: 52 }, ART_GAP: 18, FAR_R: 170, FAR_HZ: 10, MID_R: 60, MID_HZ: 20,
   DT_STOP: 8, RING: 300, SPAWN_MIN: 150, CAR_BIN: 8, OBS_CELL: 16, IDM_A: 2.2, IDM_B: 3.0, IDM_T: 1.2, IDM_S0: 2.0, MIN_GAP: 0.3, PAD: 0.7, LOOK: 70, JOUT: 7,
   GUARD: false, JAM_MAX: 6, JAM_FORCE: 12, LINE_FORCE: 9, STALL_KILL: 10, STALL_HARD: 25, KEEP_R: 45, SPAWN_GAP: 26, CLEAR_T: 1.8, SIG_KILL: 60,
 };

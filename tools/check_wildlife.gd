@@ -89,6 +89,7 @@ func _initialize():
 	for i in 600: await physics_frame
 	var fc: int = wl.counts().fox
 	print("red fox at 23:00 on the trail by Furman (%s): %d showing" % [tp.snappedf(1), fc])
+	if fc == 0: print("  fox debug: sun %.1f deg, wild %s, hour %.2f, foxes %s" % [main.env.sun_elevation(), wl._wild(tp), main.env.hour, wl.foxes.map(func(f): return f.state)])
 	bad += int(fc == 0)
 	# WP12: the real client lazily builds Greenville Zoo at the Cleveland Park gate;
 	# the WP13 journal discovers residents through zoo_animal/species_id.

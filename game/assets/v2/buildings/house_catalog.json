@@ -3911,8 +3911,8 @@
     {
       "name": "house_craftsman_bungalow_b",
       "path": "game/assets/v2/buildings/house_craftsman_bungalow_b.glb",
-      "sha256": "564de28611f44e77c2c7a5484b3794abdb8f87ab721c8b6a1baf19fc8376ab85",
-      "triangles": 1348,
+      "sha256": "9b5430c74d9e5aaa7c058d13314337bca14d5f86e92f65677391ecd9016bc656",
+      "triangles": 1544,
       "style": "craftsman_bungalow_b",
       "palette": "primary",
       "body_footprint_m": [
@@ -3927,7 +3927,7 @@
         ],
         [
           6.179999828338623,
-          7.462285995483398,
+          9.262286186218262,
           5.650000095367432
         ]
       ],
@@ -3966,19 +3966,19 @@
           ],
           [
             5.4,
-            3.9200000000000004,
+            5.720000000000001,
             4.2
           ]
         ],
         "roof-colonly": [
           [
             -5.4,
-            3.9200000000000004,
+            5.720000000000001,
             -4.2
           ],
           [
             5.4,
-            6.492285882757252,
+            8.292285882757252,
             4.2
           ]
         ],
@@ -4015,8 +4015,8 @@
     {
       "name": "house_craftsman_bungalow_b_alt",
       "path": "game/assets/v2/buildings/house_craftsman_bungalow_b_alt.glb",
-      "sha256": "120870a39344241c7279e86664fdef1c5c7dbf5044f8623ee9b84cda44821b08",
-      "triangles": 1348,
+      "sha256": "c49e9ec3a7a431d84e423abc1549ffbb7e7e7ec8dc5311ab37ae781d34697ab4",
+      "triangles": 1544,
       "style": "craftsman_bungalow_b",
       "palette": "alternate",
       "body_footprint_m": [
@@ -4031,7 +4031,7 @@
         ],
         [
           6.179999828338623,
-          7.462285995483398,
+          9.262286186218262,
           5.650000095367432
         ]
       ],
@@ -4070,19 +4070,19 @@
           ],
           [
             5.4,
-            3.9200000000000004,
+            5.720000000000001,
             4.2
           ]
         ],
         "roof-colonly": [
           [
             -5.4,
-            3.9200000000000004,
+            5.720000000000001,
             -4.2
           ],
           [
             5.4,
-            6.492285882757252,
+            8.292285882757252,
             4.2
           ]
         ],

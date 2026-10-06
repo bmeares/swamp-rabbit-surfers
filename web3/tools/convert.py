@@ -60,12 +60,33 @@ def near_bb(pts, m=60):
 LINES = []   # (cls, pts, flagged bridge)
 for r in world['roads']:
     if near_bb(r['pts']): LINES.append((CLS.get(r['class'], 7), r['pts'], bool(r.get('bridge'))))
-A, Bp = (-55.0, 70.0), (45.0, 85.0)
-lib = []
-for i in range(0, 25):
-    u = i / 24
-    lib.append([A[0] + (Bp[0] - A[0]) * u, A[1] + (Bp[1] - A[1]) * u + 14.0 * math.sin(math.pi * u)])
-LINES.append((9, lib, True)); LIB_IDX = len(LINES) - 1
+# Liberty geometry and collision use the authored Godot model, not a second road ribbon.
+falls_plan = json.load(open(f'{D}/falls_district.json'))['tiers']
+falls_lm = next(l for l in json.load(open(f'{D}/landmarks.json')) if l['id'] == 'liberty_bridge')
+fa = math.radians(-falls_lm['heading_deg']); fc, fs = math.cos(fa), math.sin(fa)
+foy = float(falls_plan['origin_y'])
+def falls_point(x, z, y):
+    return [falls_lm['x'] + fc*x + fs*z, foy+y, falls_lm['z'] - fs*x + fc*z]
+bridge_angle = math.atan2(4.2,102.034)
+bridge_pts = []
+for i in range(161):
+    t = -106/180 + (106/90)*i/160
+    x, z = 90*math.sin(t), 90-90*math.cos(t)
+    bridge_pts.append(falls_point(x*math.cos(bridge_angle),z,5.7+x*math.sin(bridge_angle)))
+falls_walks = [dict(id='liberty_bridge',points=bridge_pts,width=3.7,visible=False)]
+for path in falls_plan['paths']:
+    P = np.array(path['pts'], dtype=float)
+    dense = [P[0]]
+    for a,b in zip(P[:-1],P[1:]):
+        count = max(1,math.ceil(float(np.linalg.norm(b-a))))
+        dense.extend(a+(b-a)*j/count for j in range(1,count+1))
+    P = np.array(dense)
+    for _ in range(2): P[1:-1] = P[:-2]*.25 + P[1:-1]*.5 + P[2:]*.25
+    lengths = np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]
+    y0 = path.get('y_start',falls_plan['stairs'][0]['flights'][-1]['y1'])
+    y1 = path['y_end_nat'] + .055
+    points = [falls_point(float(q[0]),float(q[1]),float(y0+(y1-y0)*u/lengths[-1])) for q,u in zip(P,lengths)]
+    falls_walks.append(dict(id=path['id'],points=points,width=path['width_m'],visible=True))
 for l in world['trail']:
     if near_bb(l): LINES.append((TRAIL, l, False))
 for l in world['sidewalks']:
@@ -135,6 +156,20 @@ for i, (A_, c_, h_) in enumerate(_meta):
                 if _pip(BL[j][2], c_[0], c_[1]): _drop.add(i)
 BL = [b for k, b in enumerate(BL) if k not in _drop]
 print('dropped stacked footprints', len(_drop), 'kept', len(BL))
+# Native kits and filtered City models replace their procedural duplicates in both render and collision.
+from shapely.geometry import Polygon
+from shapely.strtree import STRtree
+NATIVE=json.load(open(f'{OUT}/native_scenery.json'))
+polygons=[Polygon(r).buffer(0) for b in NATIVE['city'] for r in b['footprint'] if len(r)>=4]
+polygons += [Polygon(box['pts']).buffer(0) for k in NATIVE['kits'] for box in k['boxes']]
+polygons=[p for p in polygons if p.area>.1]
+index=STRtree(polygons)
+def native_replaces(pts):
+ p=Polygon(pts).buffer(0)
+ return any(p.intersection(polygons[i]).area > p.area*.25 for i in index.query(p))
+BL=[b for b in BL if not native_replaces(b[2])]
+print('Procedural footprints after shared native replacement',len(BL))
+
 
 # ---- smoothed / conformed terrain ----
 LOTS = [l['ring'] for l in json.load(open(f'{D}/parking_lots.json')) if l.get('ring') and inbb(*np.mean(l['ring'], axis=0))]
@@ -272,13 +307,28 @@ print('tiles', nt_out, 'bytes', total)
 lms = []; heroes = []
 # ---- meta ----
 lm = json.load(open(f'{D}/landmarks.json'))
+# Real Godot landmarks are streamed independently of terrain. Match builder model selection.
+MODEL_IDS = {'unity_park_bridge','unity_park_bridge_west','unity_park_observation_tower','unity_park_playground','unity_park_splash_pad','liberty_bridge', 'peace_center', 'rusty_the_rabbit', 'fluor_field', 'hughes_main_library', 'childrens_museum_upstate', 'upcountry_history_museum', 'greenville_county_museum_of_art', 'sigal_music_museum', 'hyatt_regency', 'hampton_station', 'sirrine_stadium', 'springer_street_tunnel', 'greenville_zoo_gate'}
+bounds = json.load(open(f'{D}/landmark_bounds.json'))
+for l in lm:
+    if l['id'] not in MODEL_IDS or not inbb(l['x'], l['z']): continue
+    path = f"res://assets/v2/landmarks/{l['id']}.glb"
+    lms.append(dict(id=l['id'], model='lm_' + l['id'], x=l['x'], z=l['z'], h=l.get('heading_deg',0), bounds=bounds.get(path)))
+
+lms.extend(json.load(open(f"{OUT}/native_city_tiles.json")))
+
+lms.extend([
+    dict(id='falls_park',model='lm_falls_core',x=falls_lm['x'],z=falls_lm['z'],h=falls_lm['heading_deg'],fixed_y=foy),
+    dict(id='falls_district',model='lm_falls_district',x=0,z=0,h=0,fixed_y=0)
+])
+
 route = []
 src_bench = open(f'{ROOT}/game/debug/bench.gd').read()
 import re
 for m in re.finditer(r'Vector2\((-?\d+), (-?\d+)\)', src_bench.split('const BACKUP')[0]):
     route.append([int(m.group(1)), int(m.group(2))])
 route[0] = [0, 92]
-LIBY = TRN['lines'][LIB_IDX]['y']
+LIBY = [bridge_pts[0][1],bridge_pts[-1][1]]
 rng_ = np.random.RandomState(5); ROCKS = []
 _g = TER.Grid(Hs, gx0, gz0)
 for r_ in TRN['rivers']:
@@ -292,7 +342,10 @@ for r_ in TRN['rivers']:
             px_, pz_ = x_ + nx_ * off, z_ + nz_ * off
             ROCKS.append([round(px_, 2), round(pz_, 2), round(float(_g.at(px_, pz_)[0]), 2), round(0.5 + rng_.rand() ** 2 * 1.9, 2), round(rng_.rand() * 6.28, 2)])
 print('falls rocks', len(ROCKS))
-json.dump(dict(rocks=ROCKS, liberty=dict(y0=float(LIBY[0]), y1=float(LIBY[-1])), start=[0, 92.1], bbox=BB, tile=T, tx=[TX0, TX1], tz=[TZ0, TZ1], lm_models=lms, heroes=heroes, types=TYPES, aerial=aer, splat=spl_meta, ground_m=meta['ground_m'],
+for entry in lms:
+    if entry['id'] not in ['liberty_bridge','falls_park','falls_district'] and entry['id'] in NATIVE.get('landmarks',{}):
+        entry['matrix'] = NATIVE['landmarks'][entry['id']]
+json.dump(dict(rocks=ROCKS, liberty=dict(y0=float(LIBY[0]), y1=float(LIBY[-1]),origin_y=foy,angle=bridge_angle), falls_walks=falls_walks, start=[next(l['x'] for l in lm if l['id']=='unity_park')+10,next(l['z'] for l in lm if l['id']=='unity_park')], bbox=BB, tile=T, tx=[TX0, TX1], tz=[TZ0, TZ1], lm_models=lms, native_kits=NATIVE["kits"], native_city=NATIVE["city"], native_barriers=NATIVE.get("barriers",[]), falls_park_rings=[r for park in json.load(open(f"{D}/places.json"))["parks"] if park["name"]=="Falls Park" for r in park["rings"]], heroes=heroes, types=TYPES, aerial=aer, splat=spl_meta, ground_m=meta['ground_m'],
                route=route, landmarks=[dict(id=l['id'], name=l['name'], x=l['x'], z=l['z'], h=l.get('heading_deg', 0)) for l in lm
                                          if inbb(l['x'], l['z'])]),
           open(f'{OUT}/meta.json', 'w'))

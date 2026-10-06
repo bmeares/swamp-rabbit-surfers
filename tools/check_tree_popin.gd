@@ -91,6 +91,7 @@ func _initialize():
 	var t_warm := Time.get_ticks_msec()
 	while (w.stream_pending() > 0) and Time.get_ticks_msec() - t_warm < 60000:
 		await process_frame
+	print("TREEPOPIN RANGES quality=",w.force_quality," density=",w.density," far=",w._vis_card2(w.tier))
 	print("TREEPOPIN start legacy=%s low=%s tiles=%d warm=%.1fs" % [legacy, low, w.tiles.size(), (Time.get_ticks_msec() - t_warm) / 1000.0])
 	var t0 := Time.get_ticks_usec()
 	var last_sample := -1.0
@@ -228,7 +229,7 @@ func _sample(w: Node3D, cam: Vector3, heading: Vector3) -> Dictionary:
 						for key: String in keys:
 							if info.has(key):
 								var e2: Array = info[key]
-								det.append("%s d=%.0f a=%.2f" % [key.get_slice("|", 0).trim_prefix("nature_f_"), cam.distance_to(e2[1]), _alpha(cam.distance_to(e2[1]), e2[0], wsem)])
+								det.append("%s d=%.0f a=%.2f vis=%s" % [key.get_slice("|", 0).trim_prefix("nature_f_"), cam.distance_to(e2[1]), _alpha(cam.distance_to(e2[1]), e2[0], wsem),e2[0]])
 							else:
 								det.append("(none)")
 						worst_txt = "tree d=%.0f sem=%d %s" % [Vector2(o.x, o.z).distance_to(cam2), wsem, det]

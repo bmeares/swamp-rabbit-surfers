@@ -1,0 +1,1022 @@
+{
+ "lm_liberty_bridge": {
+  "signature": "c2e58468b595e579012b83e23f6d18d29e68a1a9c5c202749f85f1847342cff7",
+  "kb": 1672,
+  "tris": 136336,
+  "from": 136336
+ },
+ "lm_falls_core": {
+  "signature": "d66ff919ab63e9993811bee03b2f9a4f128254f5778171e1a8a7a1d18a358555",
+  "kb": 343,
+  "tris": 29995,
+  "from": 48996
+ },
+ "lm_peace_center": {
+  "signature": "44ac6c2cc97cb32443452373b6c2b1923f56ba666a5a4143d623174fbd8bfd8f",
+  "kb": 164,
+  "tris": 30224,
+  "from": 114100
+ },
+ "lm_rusty_the_rabbit": {
+  "signature": "25c225a91aed9c9021f7dcd2c261da92e0ab30b325e7b8d774488bcec4437c3c",
+  "kb": 49,
+  "tris": 7068,
+  "from": 74650
+ },
+ "lm_unity_park_bridge": {
+  "signature": "d6ed5af9275a5fe9870782862ef3ff418956559d4262816a921625097877eda7",
+  "kb": 69,
+  "tris": 11546,
+  "from": 139412
+ },
+ "lm_unity_park_bridge_west": {
+  "signature": "5355b00cd95ef2f2aefe1a35bf2b48550b7d756575db1a55c65e048ca70380dd",
+  "kb": 61,
+  "tris": 11336,
+  "from": 50720
+ },
+ "lm_unity_park_observation_tower": {
+  "signature": "ea5524dd68d96a5ad3557eac74563e09b67d53497ee4f1b66a0c63d3db893e45",
+  "kb": 84,
+  "tris": 12004,
+  "from": 85136
+ },
+ "lm_unity_park_playground": {
+  "signature": "0ea88c563c3cc569542b47af2ec21cd95f46cc8e4f62055f2824fe141428301a",
+  "kb": 90,
+  "tris": 15752,
+  "from": 101650
+ },
+ "lm_unity_park_splash_pad": {
+  "signature": "3f952550447d20c5da17a61df601db5e5811101a2234349d19b39859b5f51228",
+  "kb": 49,
+  "tris": 5358,
+  "from": 71612
+ },
+ "lm_greenville_zoo_gate": {
+  "signature": "589171c8daf046bcdd1dd27843688b71bf15545b7cfd3d770ea5e71f40238235",
+  "kb": 118,
+  "tris": 5572,
+  "from": 15224
+ },
+ "lm_fluor_field": {
+  "signature": "5b4a1dccf96511aa1603d0938aeabc2a0a429c5d204ab4f51cca7115f979bedb",
+  "kb": 156,
+  "tris": 22856,
+  "from": 144286
+ },
+ "lm_sirrine_stadium": {
+  "signature": "eef235987cf6fb057455291b13426ef38692a8bf1dbf1fd14a9aa56756f7312a",
+  "kb": 145,
+  "tris": 15530,
+  "from": 99384
+ },
+ "lm_hughes_main_library": {
+  "signature": "5ffe13adf017b74cd2b011c0336795b368309ebde5115c6d48eee777d24e9719",
+  "kb": 71,
+  "tris": 11076,
+  "from": 94637
+ },
+ "lm_childrens_museum_upstate": {
+  "signature": "fce6ff5323bf2779ba288fe9731731f678ece063a8b8620d0b103132b21a525a",
+  "kb": 105,
+  "tris": 13778,
+  "from": 96462
+ },
+ "lm_upcountry_history_museum": {
+  "signature": "5da6b26c07f0bd7d928f129644ec41bc707827f1333ac360f7c3d6ba3ffdf00b",
+  "kb": 82,
+  "tris": 11406,
+  "from": 71644
+ },
+ "lm_greenville_county_museum_of_art": {
+  "signature": "9fcaea33070ae548f2166af29d91ea018159b7030f221ae0c8b71b497879a95b",
+  "kb": 55,
+  "tris": 9755,
+  "from": 96302
+ },
+ "lm_sigal_music_museum": {
+  "signature": "552ee9b5dcc0cf37d9f70abb14afa69e5b930a021d7afe757e12f083d95f3ef3",
+  "kb": 91,
+  "tris": 11739,
+  "from": 88000
+ },
+ "lm_hyatt_regency": {
+  "signature": "e6494d6827d3a35748e1feda46c1a5ff7569af79966fd8cd22a60a0ddcdbae8a",
+  "kb": 91,
+  "tris": 15171,
+  "from": 81488
+ },
+ "lm_hampton_station": {
+  "signature": "e2d94a1d79fd4c406f70a5e7911326ecd06b1a74c07b90b884152afe20bcb82c",
+  "kb": 85,
+  "tris": 9888,
+  "from": 70401
+ },
+ "lm_springer_street_tunnel": {
+  "signature": "1db363584cf28ec0e7216058de9b15e23825068263430ef971c98ee539c1bdb4",
+  "kb": 127,
+  "tris": 5544,
+  "from": 7608
+ },
+ "rider_casual": {
+  "signature": "59436cda41a22488f47861d1824164ba2bfc45673aaf58a58a8fd82fbe9523ea",
+  "kb": 219,
+  "tris": 7000,
+  "from": 11244
+ },
+ "rider_cycling": {
+  "signature": "16d7bdc3f118088ff36b7705ea0123ca64d4a13ea35032a47024cdc7fa9b46d0",
+  "kb": 221,
+  "tris": 7000,
+  "from": 12304
+ },
+ "rider_skater": {
+  "signature": "f77376aac11c8df3f048e57325f583da5fcd2932bf939463ae48945ea22affef",
+  "kb": 215,
+  "tris": 6999,
+  "from": 12452
+ },
+ "ebike": {
+  "signature": "accf0bc8dff539b23dadfb20794638d45eb24d6dbf4a412ff25a94700675406a",
+  "kb": 69,
+  "tris": 4486,
+  "from": 35524
+ },
+ "bike": {
+  "signature": "7b9465ea2a6c4efccde8624c6b67dfdfa5df26bc5c6f5329a451d03628211616",
+  "kb": 66,
+  "tris": 4462,
+  "from": 34124
+ },
+ "skates": {
+  "signature": "596bef852e0affe077f908423781fcc5f6dddaa910b9d87af8b8e7f0ecb9e3f6",
+  "kb": 43,
+  "tris": 2482,
+  "from": 32216
+ },
+ "jetpack": {
+  "signature": "958ef36332862fe77dbe278327081948dac8d3c48a6501e65cff3250b4d5f8b6",
+  "kb": 45,
+  "tris": 4000,
+  "from": 23420
+ },
+ "pedicab": {
+  "signature": "97428a79d8051ea55b9bd95d5405ea3a4fee52e27013c3cd17348b729c7fd1bf",
+  "kb": 42,
+  "tris": 2800,
+  "from": 2832
+ },
+ "npc_average_near": {
+  "signature": "5ecd8b6d251808e10db689c06dcdaefbe1902a9fa4690b709e873ea520b617c8",
+  "kb": 118,
+  "tris": 4500,
+  "from": 13188
+ },
+ "npc_average_far": {
+  "signature": "16d6df76b41630d99afb85d12dc41822d69ea04946f903cc36c03407fb18c678",
+  "kb": 101,
+  "tris": 1100,
+  "from": 13188
+ },
+ "npc_slim_near": {
+  "signature": "dd6482657ab6e484735d2cb8b8e8a9c9eb451e6b103f361d6cf3352cc5c1c3c0",
+  "kb": 117,
+  "tris": 4499,
+  "from": 10984
+ },
+ "npc_slim_far": {
+  "signature": "7faef3c2a821b0921f5e88669dd9dcdbb6d4d25d1ce2fa03b3c0a8b55a0bdff1",
+  "kb": 100,
+  "tris": 1099,
+  "from": 10984
+ },
+ "npc_sturdy_near": {
+  "signature": "37e453f25832450b82820ff3411f876070dfb0dd87d2cdeb851a871366787409",
+  "kb": 119,
+  "tris": 4500,
+  "from": 12664
+ },
+ "npc_sturdy_far": {
+  "signature": "324bff74799b5cbc31f665bf1120712e23ac38a7e623254d286ff84583808743",
+  "kb": 101,
+  "tris": 1093,
+  "from": 12664
+ },
+ "npc_athletic_near": {
+  "signature": "545e846d7e92cfec74ba74ef2b3f4a75e9294b7ef9aa4903a5eea344b4035440",
+  "kb": 119,
+  "tris": 4500,
+  "from": 11748
+ },
+ "npc_athletic_far": {
+  "signature": "a219c26e46dadd7132af58e4b0ff46d64c6ddeeec040795a9f92fbffa08ae9ec",
+  "kb": 101,
+  "tris": 1100,
+  "from": 11748
+ },
+ "npc_jogger_near": {
+  "signature": "75c97f0cd246c4e4e9ef381ce7632c85b41986f64b30eda6c23512cee3c59e4c",
+  "kb": 176,
+  "tris": 4500,
+  "from": 11658
+ },
+ "npc_jogger_far": {
+  "signature": "84391797403b59e1d7fc6c248df16a846b08997b83ceae3e9397065ef72b6972",
+  "kb": 159,
+  "tris": 1100,
+  "from": 11658
+ },
+ "npc_casual_near": {
+  "signature": "6525c63bc48db52aa363e9c6e9cb6293a69f9eae79d4a32981a341ebe909b74c",
+  "kb": 176,
+  "tris": 4499,
+  "from": 11244
+ },
+ "npc_casual_far": {
+  "signature": "16affa46241408638a1de6850a6add03a1cdf3b935e58944b65adbf7e5776aea",
+  "kb": 159,
+  "tris": 1099,
+  "from": 11244
+ },
+ "car_sedan": {
+  "signature": "01191b473b23270ede69897b9e37c0ae756ac49701aff85e99a06d1498866a64",
+  "kb": 54,
+  "tris": 2600,
+  "from": 3824
+ },
+ "car_small_suv": {
+  "signature": "47c8e3344b42b95f97c51650a74f35527d9612a9c9cae62e1f92e1c3d2a13265",
+  "kb": 53,
+  "tris": 2600,
+  "from": 3824
+ },
+ "car_pickup": {
+  "signature": "c5686d333445da47aecc2eb9a856dfe1969063c43273ec7c83c2833c8f33de1a",
+  "kb": 54,
+  "tris": 2596,
+  "from": 3819
+ },
+ "car_delivery_van": {
+  "signature": "24d79068f1f20a2b0af1fe4206c088aad6e70c36d6706b15c0fe7a9502c89255",
+  "kb": 53,
+  "tris": 2598,
+  "from": 3819
+ },
+ "bus": {
+  "signature": "47d9237ee17bc95bbd5ebc1d1f274eb8aca22dc167bcf049f6043abbb2eb4f99",
+  "kb": 51,
+  "tris": 5934,
+  "from": 59830
+ },
+ "trolley": {
+  "signature": "a996d452832a7845674538a294e49ddd77e58a9c4283db418a578fccd18a7567",
+  "kb": 135,
+  "tris": 5596,
+  "from": 5596
+ },
+ "tree_crepe_myrtle_0": {
+  "signature": "223e05961af8a5a9a065f1e522867e9b82357663e806db9502b73b97d5a71c1a",
+  "kb": 32,
+  "tris": 336,
+  "from": 336
+ },
+ "tree_crepe_myrtle_1": {
+  "signature": "931aa54d054925e90066f0a8bd52fa36bd387ab90049a6c47d4c613d7489ecec",
+  "kb": 3,
+  "tris": 168,
+  "from": 168
+ },
+ "tree_dogwood_0": {
+  "signature": "b8f8dfd89d9e3f4b97ae9a6220b83ad90c2aba13befb669c5f82099133d5dd9b",
+  "kb": 33,
+  "tris": 420,
+  "from": 420
+ },
+ "tree_dogwood_1": {
+  "signature": "c5227d43a20fb4f1ba107a7fb6710b8042e7b596fbbb0749085835c8d8eb569a",
+  "kb": 3,
+  "tris": 216,
+  "from": 216
+ },
+ "tree_loblolly_pine_0": {
+  "signature": "f217717a7fb7291c16e19a94b575eed0a934c008eefd07b8ef0a3539927f17e9",
+  "kb": 33,
+  "tris": 436,
+  "from": 436
+ },
+ "tree_loblolly_pine_1": {
+  "signature": "da62fa0c6add5723b2cc01da7a52ed5dabcfec173f941e40fc1c4ad55a3f38d2",
+  "kb": 3,
+  "tris": 176,
+  "from": 176
+ },
+ "tree_red_maple_0": {
+  "signature": "ccf80d08723e7469e9c77dc5032e23a510ec03bb2844edd8fd371a4a6edbd5f4",
+  "kb": 34,
+  "tris": 592,
+  "from": 592
+ },
+ "tree_red_maple_1": {
+  "signature": "f63c447e5e3329d633b863af8fdb096cf04f5f83f38d59e94e3685e8483ee46e",
+  "kb": 3,
+  "tris": 240,
+  "from": 240
+ },
+ "tree_river_birch_0": {
+  "signature": "427c8e56dfbb78d2be8007a28e6386f7a2314c97c92ae2b83781f0ca8f69f68b",
+  "kb": 32,
+  "tris": 392,
+  "from": 392
+ },
+ "tree_river_birch_1": {
+  "signature": "8a45f5033d36bab1a9542865aad3f92f5924f324da04e2b4af47c366482ac9a4",
+  "kb": 3,
+  "tris": 148,
+  "from": 148
+ },
+ "tree_southern_magnolia_0": {
+  "signature": "055b48ac32a6970e615ae6f933e038baab3565516b1a5e3e926b354011e26dfc",
+  "kb": 34,
+  "tris": 572,
+  "from": 572
+ },
+ "tree_southern_magnolia_1": {
+  "signature": "cc8df76b17ddc102c33fd9a483020cb6d1990d7640c9a7316312b199f3f7594a",
+  "kb": 3,
+  "tris": 228,
+  "from": 228
+ },
+ "tree_willow_oak_0": {
+  "signature": "1cdea2e1abf7bfa7185d80d07d682d6386ab843008c30f2047c3bb64f09592e9",
+  "kb": 34,
+  "tris": 592,
+  "from": 592
+ },
+ "tree_willow_oak_1": {
+  "signature": "39789729b740baebc3a31bcb608bc53d2f96f71829bff50cff8e1327d339cd50",
+  "kb": 3,
+  "tris": 240,
+  "from": 240
+ },
+ "prop_lamp_post_main_st": {
+  "signature": "f6060440a3602be5dba33bd7cea7e07281f860fbbf67eb98fc1a9b2e4c3a994a",
+  "kb": 47,
+  "tris": 2591,
+  "from": 8452
+ },
+ "prop_lamp_post_cobra": {
+  "signature": "efd845d073bcfa2e61fa87e8103a8b1d065e31c6931e8f80a0ceeab1df51fead",
+  "kb": 30,
+  "tris": 2499,
+  "from": 3068
+ },
+ "prop_bench": {
+  "signature": "13e42cc0446586bad2a77c6271d4a8fca72f18bfcd8999517bd249c07ed491d3",
+  "kb": 31,
+  "tris": 1799,
+  "from": 2676
+ },
+ "prop_sidewalk_planter": {
+  "signature": "f778b2d7a099cbb2d140ef983dec18fa6d054b9fb3aa9ff505ee12cb874df7e1",
+  "kb": 10,
+  "tris": 1247,
+  "from": 2600
+ },
+ "prop_bus_stop_shelter": {
+  "signature": "8edcd9421e154623065569d2d994cd7c4064741d615710edb58bc08cd2ad8388",
+  "kb": 30,
+  "tris": 2968,
+  "from": 4974
+ },
+ "prop_trail_sign": {
+  "signature": "8e40d95a591a8e8cbc61d98d25a3a57845960aab09a678c7ef9d7feddd1fa286",
+  "kb": 5,
+  "tris": 529,
+  "from": 2564
+ },
+ "prop_bike_rack": {
+  "signature": "09ebf6499504cf2f9499faff14abe29c0b152a61a216877a340768961c637ac6",
+  "kb": 11,
+  "tris": 800,
+  "from": 1924
+ },
+ "prop_drinking_fountain": {
+  "signature": "de2bf15df5846b1ac43b43d087d7522e1f27d796055c9d02aca5bd151b379c50",
+  "kb": 14,
+  "tris": 899,
+  "from": 1996
+ },
+ "prop_traffic_signal": {
+  "signature": "7320b04932cfbd4f91fc1ad9c034943c701c6c17b04cf6e2add5685db36dc4ed",
+  "kb": 5,
+  "tris": 212,
+  "from": 212
+ },
+ "prop_stop_sign": {
+  "signature": "37b5aab8b6ab94444190255cb82e9d49f7a9dbe0d7fa51808e207d3a2c0eda9c",
+  "kb": 4,
+  "tris": 104,
+  "from": 104
+ },
+ "prop_fire_hydrant": {
+  "signature": "4863d06c6365eeda7c2d4d72b352e990abe722a5424af10c0a4fc02fe4971241",
+  "kb": 5,
+  "tris": 180,
+  "from": 180
+ },
+ "prop_picnic_table": {
+  "signature": "58ac6a19828fe779e5fa1c9ac28720bc971bee31601ff08a7609ccad4a6b97cc",
+  "kb": 8,
+  "tris": 898,
+  "from": 2388
+ },
+ "prop_trailhead_kiosk": {
+  "signature": "ffc3413fc1bbe107fd87a02a9c5515d9d1abe0d4803fb95bcc346335152ef937",
+  "kb": 29,
+  "tris": 1258,
+  "from": 1258
+ },
+ "prop_mailbox_post": {
+  "signature": "23645cf6a3fda33802e8b3521435bf255aac07f1fa2bdfddc14d896f7381db15",
+  "kb": 8,
+  "tris": 256,
+  "from": 256
+ },
+ "prop_park_sign": {
+  "signature": "722b387ec11e3b28ee202d10d9208a13bc58d5533391973ba6c7a3241d16c15d",
+  "kb": 20,
+  "tris": 422,
+  "from": 422
+ },
+ "prop_gazebo": {
+  "signature": "8939dc8ba6023b2f2cd94ea0d7755b9d452b1b580daa202f9ca74d930a35f657",
+  "kb": 29,
+  "tris": 1416,
+  "from": 1416
+ },
+ "prop_park_swing_set": {
+  "signature": "1677984a495e8d6489a10e3f77fdc1caa52c88209321cb15c77a27fd3e5d72a4",
+  "kb": 20,
+  "tris": 1500,
+  "from": 2588
+ },
+ "prop_playground_slide_tower": {
+  "signature": "264ac5ec50f9d39689693047b043a0c993578b2c765e3567a9b1e8fc79d6e58d",
+  "kb": 20,
+  "tris": 974,
+  "from": 974
+ },
+ "prop_statue_shoeless_joe": {
+  "signature": "2efa5e37fafe6055b11ed8d2bb052eb1313ba507caf10c954d24315c1a51b286",
+  "kb": 41,
+  "tris": 5946,
+  "from": 61080
+ },
+ "prop_statue_vardry_mcbee": {
+  "signature": "87886466e64f4bef6efd161dcfee13457ab4200f55166b0b48601b4d68b8045a",
+  "kb": 62,
+  "tris": 5850,
+  "from": 9938
+ },
+ "prop_statue_joel_poinsett": {
+  "signature": "9a1ef864e8544f4d9291f91588dacdd97dd3b3e917f6464d93d3841f0f054b60",
+  "kb": 38,
+  "tris": 4640,
+  "from": 4640
+ },
+ "prop_statue_charles_townes": {
+  "signature": "29972a4f1abf6a04ae8061570d18bbd06a68843b04b931f92f9156c3556be09b",
+  "kb": 38,
+  "tris": 3972,
+  "from": 3972
+ },
+ "prop_statue_max_heller": {
+  "signature": "0040fe5f2f11b1e5692e3cc8ec5f5c3ce72e7de8d8d32815f33b5270a517133e",
+  "kb": 38,
+  "tris": 4999,
+  "from": 5548
+ },
+ "prop_sterling_high_memorial": {
+  "signature": "4f66b7eb54d0cb957433197ef2fb310a188501d61a650fb525fbe1c9611cfb07",
+  "kb": 46,
+  "tris": 4998,
+  "from": 5864
+ },
+ "prop_trail_gate_bollards": {
+  "signature": "df6a2a4f38367d91a16205b7fe7ed63a57294cd0aac45856d02c6666bcc07165",
+  "kb": 6,
+  "tris": 591,
+  "from": 2872
+ },
+ "prop_traffic_cone": {
+  "signature": "3ec3239434513ea8b07a90e9ffabfd82776f67d94dd4ca896b55286b3b3d3e03",
+  "kb": 4,
+  "tris": 140,
+  "from": 140
+ },
+ "prop_bcycle_station": {
+  "signature": "50700c133068d7688e1263a521c4fe6fcc924faadece6511193c47fdf05931c5",
+  "kb": 36,
+  "tris": 2493,
+  "from": 3712
+ },
+ "prop_picnic_shelter": {
+  "signature": "6174fc330e7371d93c3e44757d18af3401a3bfd59f2c63bd9eb7dfd503ded119",
+  "kb": 22,
+  "tris": 1132,
+  "from": 1132
+ },
+ "prop_lamp_lod": {
+  "signature": "7330712e93fc2ff5c52a18dcd40bef654a9a595ad66a1bbcd5ffe504dee14139",
+  "kb": 4,
+  "tris": 310,
+  "from": 8452
+ },
+ "hero_falls_tower": {
+  "signature": "60f1000c4b1c9730261e07dd0e3d88952b922698accbe55b45f96fbd5ac60f16",
+  "kb": 58,
+  "tris": 4000,
+  "from": 7406
+ },
+ "hero_city_hall": {
+  "signature": "6d636109cf90cb60e84f4e50ecb2391b31116c6d5265ec46d5e9cfa72c9eb4e2",
+  "kb": 17,
+  "tris": 1120,
+  "from": 1120
+ },
+ "hero_landmark_building": {
+  "signature": "ea8745713fd5676790ef072268b1ab3da932f4f2c0990f28177d5a22ac04fa26",
+  "kb": 46,
+  "tris": 4000,
+  "from": 7368
+ },
+ "hero_main_st_block": {
+  "signature": "8bb740d1b540331e8cfd26b2f6986e17b17a1f55aa0ef649d22d6ba03522e8ab",
+  "kb": 9,
+  "tris": 550,
+  "from": 550
+ },
+ "hero_one_insignia": {
+  "signature": "be645eaaf3088d2b3a23d77450f4b78f46a5441b2da230ac9a648e7948ac3dc4",
+  "kb": 49,
+  "tris": 3996,
+  "from": 3996
+ },
+ "hero_ubs_mcbee": {
+  "signature": "db49a57612d07bf368a835c5676dc23900dac20fbbd62d86c6b053a4d2e077db",
+  "kb": 24,
+  "tris": 1808,
+  "from": 1808
+ },
+ "hero_westin_poinsett": {
+  "signature": "026e617a0544c79449dd508cb7d241efc5ec96e727e731389aa811009d3da3f1",
+  "kb": 47,
+  "tris": 3462,
+  "from": 3462
+ },
+ "interior_sofa": {
+  "signature": "21d05fc34496477949fd7f378008a169b94adef4c6bb5df577facca4c62338f9",
+  "kb": 10,
+  "tris": 940,
+  "from": 1880
+ },
+ "interior_table": {
+  "signature": "37e08ac53d0d04b4bdc0a91ce0e2d6ea6e816799f36d5cbe59d94ab77a6148f0",
+  "kb": 5,
+  "tris": 376,
+  "from": 940
+ },
+ "interior_shelf": {
+  "signature": "6a6685d07742fa84d674b69614b2664d6e0a005b88d73d1546ecb8cedb7f1349",
+  "kb": 14,
+  "tris": 1316,
+  "from": 5452
+ },
+ "interior_plant": {
+  "signature": "391f0d2e0493732de6a66055f32f7a487fa220ed792a3e4c27bdc6c069590505",
+  "kb": 25,
+  "tris": 916,
+  "from": 1156
+ },
+ "interior_rug": {
+  "signature": "469f89265a0233d6528e80888c35762fb9491b39fd82cfd6f66c1097280f5537",
+  "kb": 2,
+  "tris": 188,
+  "from": 188
+ },
+ "interior_chair": {
+  "signature": "84aab1e316aa8128fc545de61622c44f0034457c95034896eba88a8cf4609312",
+  "kb": 6,
+  "tris": 564,
+  "from": 1128
+ },
+ "lm_falls_district": {
+  "signature": "b02dc61d15e80fdd53426e64bd82444fcdcf1a163576a9cc6976a878257a2e6d",
+  "kb": 987,
+  "tris": 54148,
+  "from": 58156
+ },
+ "native_house_mill_duplex": {
+  "signature": "a59ad10a32effa4bc4ec0374fa7f9262237ce39d060ca83a2d41192a176b5e06",
+  "kb": 191,
+  "tris": 9896,
+  "from": 9896
+ },
+ "native_house_craftsman": {
+  "signature": "7a906a6cc28248c5434cbd3ee07e9bd8d786ecaecb0f65dd9f3aea4fb04ab47d",
+  "kb": 168,
+  "tris": 8550,
+  "from": 8550
+ },
+ "native_house_mill_cottage_alt": {
+  "signature": "bca4c6f106682f1464cd99287150f480994a2daf45f44f281d5fa604c52ced89",
+  "kb": 153,
+  "tris": 7710,
+  "from": 7710
+ },
+ "native_house_ranch": {
+  "signature": "69bb7e650663536bba8bbb9df93236c6143e7c88cbbeff3b5ab99bfed1cc31a6",
+  "kb": 148,
+  "tris": 7358,
+  "from": 7358
+ },
+ "native_house_mill_duplex_alt": {
+  "signature": "b57a5b7166085610f8884b3f90c2ece9f9c1dec0d4e084755ef796fd2013ee38",
+  "kb": 191,
+  "tris": 9896,
+  "from": 9896
+ },
+ "native_house_ranch_alt": {
+  "signature": "714b0c4159c83420057c928e4e8580d5dba9e7229133c97e82e99e760ab28ba5",
+  "kb": 149,
+  "tris": 7358,
+  "from": 7358
+ },
+ "native_house_craftsman_alt": {
+  "signature": "dee5289a6aeb7ed986af083ee96f96527b9cfdc5fa4daf19167d1b6510983b3c",
+  "kb": 168,
+  "tris": 8550,
+  "from": 8550
+ },
+ "native_mill_tower": {
+  "signature": "d7881b8bedad1ace05fb4ca063202bb0ca3422c6cccd34496a775b9be957c132",
+  "kb": 273,
+  "tris": 17258,
+  "from": 17258
+ },
+ "native_mill_wing_24m": {
+  "signature": "b47caf4e833f075455cfb3b5e81d8d32f79a0fbce0d01c3280e399e5d16ca849",
+  "kb": 455,
+  "tris": 26172,
+  "from": 26172
+ },
+ "native_mill_wing_12m": {
+  "signature": "19f831c0e569411dfe3cb4d6625213e7cd8474d59ae770f520ca3909321d832f",
+  "kb": 245,
+  "tris": 13592,
+  "from": 13592
+ },
+ "native_house_shotgun": {
+  "signature": "1d2668bab7a0cf27033d6604c7a785324a7063c226b9f7a07b7815dad156db61",
+  "kb": 224,
+  "tris": 11902,
+  "from": 11902
+ },
+ "native_house_shotgun_alt": {
+  "signature": "2e6746dd87d6433bd1c285bbffa3aed681d7365aded677a7104752d1a8622256",
+  "kb": 224,
+  "tris": 11902,
+  "from": 11902
+ },
+ "native_house_victorian": {
+  "signature": "900dabf3c7d432ece582a4887ba451d42a984c33d7c483fb9501159b02d49b06",
+  "kb": 508,
+  "tris": 28752,
+  "from": 28752
+ },
+ "native_house_victorian_alt": {
+  "signature": "f2fd36e20e4be6752862ee176b86d605ef534d1cf6941e024258a385d972efa8",
+  "kb": 508,
+  "tris": 28752,
+  "from": 28752
+ },
+ "native_house_split_level": {
+  "signature": "4161bec3437834c48b33213701b63031cfda4b9c2c3a448a6f8072f67caf6a63",
+  "kb": 283,
+  "tris": 14138,
+  "from": 14138
+ },
+ "native_house_mill_cottage": {
+  "signature": "3c99268ba67a4aba0ad9e3acdaf3e64ba938034babee402fe4ca76c2531ea7a8",
+  "kb": 153,
+  "tris": 7710,
+  "from": 7710
+ },
+ "native_house_split_level_alt": {
+  "signature": "0de66d6459759a3f33c67806fd8f978121616600240e32381fff80a59934835b",
+  "kb": 283,
+  "tris": 14138,
+  "from": 14138
+ },
+ "native_house_brick_ranch_stone_alt": {
+  "signature": "51e4ff3880a8364590045552c340a58feef3df7780f873cffe164827695733f8",
+  "kb": 219,
+  "tris": 10700,
+  "from": 10700
+ },
+ "native_house_brick_ranch_stone": {
+  "signature": "d64f33976b8c4255e22335787c07e39c130d6e523d4c0b646f51e41e6f574ca3",
+  "kb": 219,
+  "tris": 10700,
+  "from": 10700
+ },
+ "native_house_medium_alt": {
+  "signature": "86f4870f8cde843623fc41028cce6c35a4beadd614eb3e0a254e347c9b60f5bb",
+  "kb": 12,
+  "tris": 896,
+  "from": 896
+ },
+ "native_house_medium": {
+  "signature": "58ab55f7fe07731476a735272e595f9127a2bce8316a42790187391b95c13b8c",
+  "kb": 12,
+  "tris": 896,
+  "from": 896
+ },
+ "native_house_craftsman_bungalow_a": {
+  "signature": "288dd9d494fea2970874c6be3f661d8efa9c050b4dba598c04e457fffa498a8d",
+  "kb": 47,
+  "tris": 1473,
+  "from": 1473
+ },
+ "native_house_craftsman_bungalow_a_alt": {
+  "signature": "111a0f4b68cede9cb24ec8530d81597527568f8bee20c95ab849b04e24c404a6",
+  "kb": 47,
+  "tris": 1473,
+  "from": 1473
+ },
+ "native_house_craftsman_bungalow_b_alt": {
+  "signature": "7de47261268b7f3733659beb07feeb61d99edae8dc669b280fe7588d65701182",
+  "kb": 49,
+  "tris": 1544,
+  "from": 1544
+ },
+ "native_house_craftsman_bungalow_b": {
+  "signature": "a2f6b20f00818bb7b2c9abb92a471b85c07fe93025a744318741a2ef89293eb5",
+  "kb": 50,
+  "tris": 1544,
+  "from": 1544
+ },
+ "native_house_craftsman_bungalow_c_alt": {
+  "signature": "f9b996d29be9561ccf7418c54bff1b2c7c494c3eb32ea60a584aafcec5495f41",
+  "kb": 47,
+  "tris": 1445,
+  "from": 1445
+ },
+ "native_house_craftsman_bungalow_c": {
+  "signature": "f3f97f8a329db6965cf831fbaf512b0f25e91349b5c65bd6562452eb6ac3592f",
+  "kb": 47,
+  "tris": 1445,
+  "from": 1445
+ },
+ "native_house_small": {
+  "signature": "8cbbca3bf31a4b42e700cc1db40c43f48fb5c5f5389cf733760b2cebe680bd5e",
+  "kb": 11,
+  "tris": 716,
+  "from": 716
+ },
+ "native_warehouse_brick_2f": {
+  "signature": "e29a7fa8dad6128f72d28ff8ea1e2e99271acf077530d2db61bdb5c16fb8d9a1",
+  "kb": 525,
+  "tris": 15457,
+  "from": 15457
+ },
+ "tree_crepe_myrtle_ultra": {
+  "signature": "88af271d7292af3dca4b83a44699d96c82de8f042779096d21fd41a8b5157000",
+  "kb": 503,
+  "tris": 16200,
+  "from": 16200
+ },
+ "tree_dogwood_ultra": {
+  "signature": "ee9526600bd776bcfd9a06f107a578d20781dd62971daca2f78a438d60f1682a",
+  "kb": 480,
+  "tris": 15076,
+  "from": 15076
+ },
+ "tree_loblolly_pine_ultra": {
+  "signature": "60e5f13c04172a5d70e5e8060354617a34499cf4384e81d47a6650c793bb4a98",
+  "kb": 448,
+  "tris": 13284,
+  "from": 13284
+ },
+ "tree_red_maple_ultra": {
+  "signature": "ba289aea625eaae5d0b2a48f764a8fa4e7d28060a4195720248a02f6bf53516e",
+  "kb": 513,
+  "tris": 16796,
+  "from": 16796
+ },
+ "tree_river_birch_ultra": {
+  "signature": "6d6b5ccd2d5c37adf892ae1f75d1a84ba333d265da5fb0053a7bbc037386846f",
+  "kb": 137,
+  "tris": 5884,
+  "from": 5884
+ },
+ "tree_southern_magnolia_ultra": {
+  "signature": "dd9245d46eec219772c944bc39172705ffbd7494da9ebbccd3c7691eee953516",
+  "kb": 519,
+  "tris": 17300,
+  "from": 17300
+ },
+ "tree_willow_oak_ultra": {
+  "signature": "de5301670f6d8b01a08d7b550b47a4ade331dcfbb47913d8b0518a4e07a4ea24",
+  "kb": 509,
+  "tris": 16544,
+  "from": 16544
+ },
+ "native_house_mill_duplex_far": {
+  "signature": "dda7ebf45be1766fd56cffec2a5951e6e9b37561889a83974522a66c0809f200",
+  "kb": 10,
+  "tris": 652,
+  "from": 2000
+ },
+ "native_house_craftsman_far": {
+  "signature": "1ec5aaa26c3ae322822a8385272df52c8bba5107550006de1b9e90e68ba22891",
+  "kb": 9,
+  "tris": 628,
+  "from": 2000
+ },
+ "native_house_mill_cottage_alt_far": {
+  "signature": "20f369fe72527f7805a8f002804971bc9769ed978c6fcfa044888930b1642b58",
+  "kb": 9,
+  "tris": 572,
+  "from": 2000
+ },
+ "native_house_ranch_far": {
+  "signature": "61a1e7f05ca8f1cf1bc67460f4b40f4db75b3035909cc40ae4cf9128be3e1e0e",
+  "kb": 9,
+  "tris": 584,
+  "from": 2000
+ },
+ "native_house_mill_duplex_alt_far": {
+  "signature": "6e5dc836da88451c94cf1e633ea680931dedc9a61974c6779302157e92ec8fe8",
+  "kb": 10,
+  "tris": 652,
+  "from": 2000
+ },
+ "native_house_ranch_alt_far": {
+  "signature": "c5b6f77cdda11e47daba9784691bb38cb6f3151746babc90f03e322fe59bcd23",
+  "kb": 9,
+  "tris": 584,
+  "from": 2000
+ },
+ "native_house_craftsman_alt_far": {
+  "signature": "08e58a62de07ba9a92fb8516120fd663df52968a9382b6fce12e4dfa3ff0d29e",
+  "kb": 9,
+  "tris": 628,
+  "from": 2000
+ },
+ "native_mill_tower_far": {
+  "signature": "2237e032477096b6f9b6ec73188ad7ed5421832ce8fc31446066d7d38d792eeb",
+  "kb": 7,
+  "tris": 362,
+  "from": 2500
+ },
+ "native_mill_wing_24m_far": {
+  "signature": "87690bf100144e2618b07d07f1db2c590424d363d9a5ff392cde755c54aa3bef",
+  "kb": 18,
+  "tris": 700,
+  "from": 3000
+ },
+ "native_mill_wing_12m_far": {
+  "signature": "4aa2b02b6145ab3eab32cff00680de17c033938d6320cdd834d854d89902a0a0",
+  "kb": 17,
+  "tris": 700,
+  "from": 3000
+ },
+ "native_house_shotgun_far": {
+  "signature": "f200baf98dbf1c29551034cd460ef1096fab91452b6232944fa60920f25a3422",
+  "kb": 10,
+  "tris": 668,
+  "from": 1999
+ },
+ "native_house_shotgun_alt_far": {
+  "signature": "8c8be4c7e5c31d6484e1cacec47bdfa5a3fd9951f664501c94930442cf492fa2",
+  "kb": 10,
+  "tris": 668,
+  "from": 1999
+ },
+ "native_house_victorian_far": {
+  "signature": "a70fa2ec7b93c23568707a5e86ae6169f131a53fbc9ac2f1be0be7472279b4c5",
+  "kb": 18,
+  "tris": 700,
+  "from": 2000
+ },
+ "native_house_victorian_alt_far": {
+  "signature": "77297a5e8bbd05ea949205ea8b7e1ad0db9ccf4f940b5b70efbea4cb8a978e44",
+  "kb": 18,
+  "tris": 700,
+  "from": 2000
+ },
+ "native_house_split_level_far": {
+  "signature": "bef22a6b79c7b2b5c6e770d7ef9bf1c4df45be6d84995198c3d11fdf67ac9ca8",
+  "kb": 19,
+  "tris": 770,
+  "from": 2000
+ },
+ "native_house_mill_cottage_far": {
+  "signature": "179fea24b61f4405aa7d01fdb5455757a1100ce522b613a6ddd0d21062cb152b",
+  "kb": 9,
+  "tris": 572,
+  "from": 2000
+ },
+ "native_house_split_level_alt_far": {
+  "signature": "476b88d7d0af500adc8bdcb3b3cf065a9647101f282a39e59a77cc6742c9cdb6",
+  "kb": 19,
+  "tris": 770,
+  "from": 2000
+ },
+ "native_house_brick_ranch_stone_alt_far": {
+  "signature": "7f1147e2a7f147ebde6ec72c56b5e34adf3e4aaad515e8bc27557228bec79a3d",
+  "kb": 19,
+  "tris": 764,
+  "from": 2000
+ },
+ "native_house_brick_ranch_stone_far": {
+  "signature": "169dfc450a4d17ba88d87eaec22fe0b9bace92bef79c0015a3088ecf5d506c12",
+  "kb": 19,
+  "tris": 764,
+  "from": 2000
+ },
+ "native_house_medium_alt_far": {
+  "signature": "48a49dc29200f5bfcc2c61caa5c1a5892b4eaa0f3af1b13ac1c3d401e22eb961",
+  "kb": 7,
+  "tris": 692,
+  "from": 896
+ },
+ "native_house_medium_far": {
+  "signature": "15426339bcf9b91b0952c213b6552db8eab285d2a75c18134994f103c52fedb6",
+  "kb": 7,
+  "tris": 692,
+  "from": 896
+ },
+ "native_house_craftsman_bungalow_a_far": {
+  "signature": "0a589563212e7e1457fce112f0990f0d1460e721b0fc1efcc4a2e3be0c8921cd",
+  "kb": 12,
+  "tris": 596,
+  "from": 1473
+ },
+ "native_house_craftsman_bungalow_a_alt_far": {
+  "signature": "9cf5e169e0f42fdff5bef52665cb951f3b689847724b344362b04a4800237360",
+  "kb": 12,
+  "tris": 596,
+  "from": 1473
+ },
+ "native_house_craftsman_bungalow_b_alt_far": {
+  "signature": "5d6509d2ebcf0b697da45fc4812a92f7e344937ca94d57d712bcdb24dc911bb2",
+  "kb": 13,
+  "tris": 661,
+  "from": 1544
+ },
+ "native_house_craftsman_bungalow_b_far": {
+  "signature": "41097d67199e8eac4fe9eac614fe53e3a9f2d0d43504fb5e36a33cd21eb473d8",
+  "kb": 13,
+  "tris": 661,
+  "from": 1544
+ },
+ "native_house_craftsman_bungalow_c_alt_far": {
+  "signature": "b0bbd95a07e1493065a595d4f674b469e45b81dfb4f50c807d9065ca011a955b",
+  "kb": 12,
+  "tris": 561,
+  "from": 1445
+ },
+ "native_house_craftsman_bungalow_c_far": {
+  "signature": "a2f2752b8619d7d8e61d8c4ea19ad2e8c2793eeed9a0ead2eb9b38db284f4452",
+  "kb": 12,
+  "tris": 561,
+  "from": 1445
+ },
+ "native_house_small_far": {
+  "signature": "8630b2a72f9778dd7a0948b8f72ad49f17481a0af78e48967c34f41d6816290a",
+  "kb": 11,
+  "tris": 716,
+  "from": 716
+ },
+ "native_warehouse_brick_2f_far": {
+  "signature": "049a49cf4492b0356001c57bca42010287dc61385ea5804ed78848dbacafe40c",
+  "kb": 77,
+  "tris": 653,
+  "from": 3000
+ },
+ "native_rectangular_gazebo": {
+  "signature": "ac0059b25ef359780a18580850db554e3e50703a30bb561069d97261514c1ffd",
+  "kb": 9,
+  "tris": 700,
+  "from": 700
+ },
+ "native_rectangular_gazebo_far": {
+  "signature": "6e95cab40ba06235df17031aaf6d4d5e42e3673474de2f501586ce29a43ab377",
+  "kb": 9,
+  "tris": 700,
+  "from": 700
+ }
+}

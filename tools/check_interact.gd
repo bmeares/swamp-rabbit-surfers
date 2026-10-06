@@ -47,7 +47,9 @@ func put(v: Vector3):
 # the camera crossed a shape cell. Returns [count, first few].
 func pool_blockers(w: Node3D, s: Node) -> Array:
 	var fx: Transform3D = w.falls
-	var surf: float = (fx * Vector3(0, s.POOL_SURF, 0)).y
+	var slice: Vector4 = s._pool_slice(Vector3(0,0,-20))
+	if not is_finite(slice.y): return [-1, ["obsolete pool sample is outside authored water; use profile coordinates"]]
+	var surf: float = (fx * Vector3(0, slice.y, 0)).y
 	var space := w.get_world_3d().direct_space_state
 	var fp: Node = w.get_node_or_null("falls_park")
 	var out := []
@@ -72,17 +74,20 @@ func _initialize():
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
-	var nt := 0  # the title first, as a player sees it: the build's collision round the title camera (the falls)
+	# b36: title-first start-up: the title shows over a still and the world only builds on New Game / Continue (here
+	# _offline(), which builds synchronously); the falls pool blockers are measured right after that build.
+	var nt := 0
 	while (main.menus == null or main.menus.title_ui == null) and nt < 600:
 		await process_frame
 		nt += 1
+	if main.menus and main.menus.title_ui:
+		main.menus.hide_title()  # photo mode (and the pause pages) refuse to open over the title
+	main._offline()
+	await process_frame
+	assert(main.world_ready, "world did not finish loading")
 	for i in 10:
 		await physics_frame
 	var pb0 := pool_blockers(main.get_node("World"), root.get_node("Interact").swim) if main.get_node("World").falls != null else [-1, ["no falls"]]
-	if main.menus and main.menus.title_ui:
-		main.menus.hide_title()  # photo mode (and the pause pages) refuse to open over the title: it was up or not by timing
-	main._offline()
-	await process_frame
 	ix = root.get_node("Interact")
 	ix.enabled = true
 	p = main.me()
@@ -164,40 +169,47 @@ func _initialize():
 		nj += 1
 	ok("swim_jump", jin and not s.swimming and s.water_at(ix.xz(p.global_position)).depth < 1.2, "swimming at %s: Jump -> out in %.2f s at %s (water depth there %.2f)" % [
 		(reach + bank * 4.2).round(), nj / 60.0, ix.xz(p.global_position).round(), s.water_at(ix.xz(p.global_position)).depth])
-	# 3. the falls lip: sprint upstream in the lower pool for 12 s
+	# b36: the old pool sample is obsolete (the falls pools moved to the b6 routes; check_photo_b6.gd and check_b6_routes.gd
+	# cover them): the lip / falls_pool steps are skipped then, and the rest of the check (glide, loop, photo, sit, ...) still runs.
+	var pool_ok: bool = is_finite(s._pool_slice(Vector3(0,0,-20)).y)
+	if not pool_ok:
+		print("lip       SKIP  obsolete pool sample (check_photo_b6.gd / check_b6_routes.gd)")
+		print("falls_pool SKIP  obsolete pool sample")
 	var fx: Transform3D = s._falls
-	p.mode = "walk"
-	await put(fx * Vector3(0, s.POOL_SURF + 0.1, -20))
-	var pool_in: bool = s.swimming
-	var up := fx.basis * Vector3.BACK
-	face(Vector2(up.x, up.z))
-	Input.action_press("move_forward")
-	Input.action_press("sprint")
-	var top := -INF
-	for i in 60 * 12:
-		await physics_frame
-		top = maxf(top, (fx.affine_inverse() * p.global_position).z)
-	Input.action_release("move_forward")
-	Input.action_release("sprint")
-	ok("lip", pool_in and s.swimming and top < s.LIP_Z, "lower pool swim=%s; 12 s sprinting upstream reached local z %.1f (lip %.0f), still swimming=%s" % [pool_in, top, s.LIP_Z, s.swimming])
-	# the plunge pool below the falls and the reach under the Liberty Bridge: dropped in from 3 m (under the deck, 8.4 m
-	# up), the rider must fall into the water and swim; nothing may hold it up over the pool
-	var drops := []
-	for lz in [6.0, 0.0, -12.0]:
-		await put(fx * Vector3(0, 30, -80))  # dry, off the pool
-		await frames(20)
-		p.global_position = fx * Vector3(-4, s.POOL_SURF + 3.0, lz)
-		p.velocity = Vector3.ZERO
-		var t := 0
-		while not s.swimming and t < 120:
+	if pool_ok:
+		# 3. the falls lip: sprint upstream in the lower pool for 12 s
+		p.mode = "walk"
+		await put(fx * Vector3(0, s._pool_slice(Vector3(0,0,-20)).y + 0.1, -20))
+		var pool_in: bool = s.swimming
+		var up := fx.basis * Vector3.BACK
+		face(Vector2(up.x, up.z))
+		Input.action_press("move_forward")
+		Input.action_press("sprint")
+		var top := -INF
+		for i in 60 * 12:
 			await physics_frame
-			t += 1
-		drops.append("z%.0f %s after %.1f s (y %.1f over the pool)" % [lz, "swim" if s.swimming else "NO SWIM", t / 60.0, p.global_position.y - (fx * Vector3(0, s.POOL_SURF, 0)).y])
-	var pb1 := pool_blockers(w, s)
-	ok("falls_pool", drops.all(func(d): return "NO SWIM" not in d) and pb0[0] == 0 and pb1[0] == 0,
-		"dropped in 3 m over the pool: %s; colliders 0.2-5 m over the pool water (not the falls banks): %d at the title (before a rider), %d at the pool %s" % [
-		", ".join(drops), pb0[0], pb1[0], pb0[1] + pb1[1]])
-	await put(fx * Vector3(0, 2, -80))  # out of the water (teleport exit)
+			top = maxf(top, (fx.affine_inverse() * p.global_position).z)
+		Input.action_release("move_forward")
+		Input.action_release("sprint")
+		ok("lip", pool_in and s.swimming and top < s.LIP_Z, "lower pool swim=%s; 12 s sprinting upstream reached local z %.1f (lip %.0f), still swimming=%s" % [pool_in, top, s.LIP_Z, s.swimming])
+		# the plunge pool below the falls and the reach under the Liberty Bridge: dropped in from 3 m (under the deck, 8.4 m
+		# up), the rider must fall into the water and swim; nothing may hold it up over the pool
+		var drops := []
+		for lz in [6.0, 0.0, -12.0]:
+			await put(fx * Vector3(0, 30, -80))  # dry, off the pool
+			await frames(20)
+			p.global_position = fx * Vector3(-4, s._pool_slice(Vector3(0,0,-20)).y + 3.0, lz)
+			p.velocity = Vector3.ZERO
+			var t := 0
+			while not s.swimming and t < 120:
+				await physics_frame
+				t += 1
+			drops.append("z%.0f %s after %.1f s (y %.1f over the pool)" % [lz, "swim" if s.swimming else "NO SWIM", t / 60.0, p.global_position.y - (fx * Vector3(0, s._pool_slice(Vector3(0,0,-20)).y, 0)).y])
+		var pb1 := pool_blockers(w, s)
+		ok("falls_pool", drops.all(func(d): return "NO SWIM" not in d) and pb0[0] == 0 and pb1[0] == 0,
+			"dropped in 3 m over the pool: %s; colliders 0.2-5 m over the pool water (not the falls banks): %d at the title (before a rider), %d at the pool %s" % [
+			", ".join(drops), pb0[0], pb1[0], pb0[1] + pb1[1]])
+		await put(fx * Vector3(0, 2, -80))  # out of the water (teleport exit)
 	# 4. glide from the Honor Tower deck
 	var g: Node = ix.glide
 	var vp: Vector3 = w.elevators[0][1] if w.elevators else Vector3.ZERO
@@ -301,6 +313,12 @@ func _explore(w: Node3D):
 	var entered: bool = ph.enter()
 	await process_frame
 	var hud_off: bool = not main.hud.get_parent().visible and ph.layer.visible and root.get_camera_3d() == ph.cam and c.photo_cam == ph.cam
+	# b36: "hide player" moves the rider's meshes to a photo-only render layer now (photo_mode._apply_photo_visibility)
+	ph._set_hide_player(true)
+	var player_hidden: bool = not ph._photo_layers.is_empty() and ph._photo_layers.keys().all(func(m): return not is_instance_valid(m) or m.layers == ph.PHOTO_ONLY_LAYER)
+	ph._set_hide_player(false)
+	var player_restored: bool = ph._photo_layers.is_empty()
+	ph._set_hide_player(true)
 	var h0: float = main.env.hour
 	await eased(ph, 0.0)  # the 0.7 s ease down: waited on (a real-time tween; a fixed 0.9 s read 0.74 under box load)
 	var ts := Engine.time_scale
@@ -329,7 +347,7 @@ func _explore(w: Node3D):
 	await process_frame
 	var back: bool = Engine.time_scale == 1.0 and main.hud.get_parent().visible and not main.env.frozen and not p.parked and not ph.layer.visible and c.photo_cam == null
 	print("photo conditions: entered %s hud_off %s ts %s still %s zoomed %s grade %s grid %s meta %s back %s" % [entered, hud_off, ts, still, zoomed, ph.grade, ph.grid, meta_ok, back])
-	ok("photo", entered and hud_off and ts == 0.0 and still and zoomed and ph.grade == 1 and ph.grid and meta_ok and back,
+	ok("photo", entered and hud_off and player_hidden and player_restored and p.visible and ts == 0.0 and still and zoomed and ph.grade == 1 and ph.grid and meta_ok and back,
 		"entered=%s HUD off=%s; eased: time_scale %.2f, clock %.2f h held=%s (npc still, parked); 50 mm fov %.2f -> %d mm fov %.2f, grade %s, grid %s; postcard %s; out: time_scale %.2f, HUD %s, clock running %s" % [
 		entered, hud_off, ts, h0, still, fov50, int(round(ph.focal)), ph.cam.fov if ph.cam else ph.fov_for(ph.focal), ph.GRADES[ph.grade], ph.grid,
 		{"place": meta.get("place"), "date": meta.get("date"), "season": meta.get("season"), "clock": meta.get("clock"), "file": meta.get("file"), "saved": dj.get("postcards", []).size()},

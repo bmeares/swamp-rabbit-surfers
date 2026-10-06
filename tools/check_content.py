@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 J = lambda p: json.loads((ROOT / p).read_text())
 # Real local/public figures who must never appear as NPC names (statues and tips may mention historical ones).
-DENY = ["max heller", "knox white", "joe jackson", "charles townes", "joel poinsett", "vardry mcbee",
+DENY = ["max heller", "joe jackson", "charles townes", "joel poinsett", "vardry mcbee",
         "richard pearis", "jesse jackson", "lena bell", "benjamin perry"]
 BAD = []
 bad = BAD.append
@@ -23,7 +23,7 @@ def ids(rows, what):
 
 N, Q, RS, H, T = ids(npcs["npcs"], "npc"), ids(quests, "quest"), ids(rest, "restaurant"), ids(hams, "hammock"), ids(tips, "tip")
 PARKS = {"park:" + f["properties"]["name"] for f in J("data/geo/parks.geojson")["features"]}  # Park Finder zones
-PLACES = lm | H | RS | PARKS
+PLACES = lm | H | RS | PARKS | {"story:" + k for k in J("game/data/content/story_places.json")}
 
 def place(p, where):
     if p is None or p.startswith(("wander:", "neighborhood:")): return
@@ -53,10 +53,10 @@ for n in npcs["npcs"]:
         if not 0 <= s["start_hour"] < s["end_hour"] <= 24: bad(f"{w}: bad hours {s}")
         place(s["place"], w)
 
-EFF = {"give_quest": Q, "teach": T, "give_bucks": None, "set_flag": None, "unlock": None}
+EFF = {"give_quest": Q, "teach": T, "give_bucks": None, "set_flag": None, "unlock": None, "remember": None}
 for k, t in dlg.items():
     w, nodes = f"dialogue {k}", t["nodes"]
-    if not 4 <= len(nodes) <= 8: bad(f"{w}: {len(nodes)} nodes (want 4..8)")
+    if not 4 <= len(nodes) <= 12: bad(f"{w}: {len(nodes)} nodes (want 4..12)")
     if t["start"] not in nodes: bad(f"{w}: start {t['start']} missing")
     seen, todo = set(), [t["start"]]
     while todo:
@@ -80,6 +80,8 @@ for q in quests:
     if q["giver"] not in N: bad(f"{w}: giver {q['giver']} unknown")
     if q["id"] not in given: bad(f"{w}: no dialogue gives it")
     if q["requires"] and q["requires"] not in Q: bad(f"{w}: requires {q['requires']} unknown")
+    for required in q.get("requires_all", []):
+        if required not in Q or required == q["id"]: bad(f"{w}: invalid requires_all {required}")
     for s in q["steps"]:
         ty = s["type"]
         for k in ("place", "near", "from", "to"):
@@ -87,9 +89,9 @@ for q in quests:
         if ty == "talk_to" and s["npc"] not in N: bad(f"{w}: npc {s['npc']} unknown")
         if ty == "eat_at" and s["business"] not in RS: bad(f"{w}: business {s['business']} unknown")
         if ty == "land_at" and s["place"] != "kgmu_downtown_airport": bad(f"{w}: land_at must be KGMU")
-        if ty not in {"go_to", "talk_to", "photo", "ride_mode_distance", "deliver", "eat_at", "hang_hammock", "fly_through", "land_at"}:
+        if ty not in {"go_to", "talk_to", "photo", "ride_mode_distance", "deliver", "eat_at", "hang_hammock", "fly_through", "land_at", "service", "concert", "parade"}:
             bad(f"{w}: step type {ty}")
-arc = [q["unlock"] for q in quests if q["unlock"] in ("bike", "ebike", "jetpack", "plane")]
+arc = [q["unlock"] for q in quests if not q.get("story") and q["unlock"] in ("bike", "ebike", "jetpack", "plane")]
 if arc != ["bike", "ebike", "jetpack", "plane"]: bad(f"main arc unlocks out of order: {arc}")
 
 for r in rest:
@@ -210,7 +212,7 @@ for s in spots["spots"]:
     frame_ok(s["reward"], w)
 
 counts = dict(npcs=len(N), dialogue=len(dlg), quests=len(Q), restaurants=len(RS), hammocks=len(H), tips=len(T), neighborhoods=len(hoods), parks=len(pk["parks"]), lore=len(lore["cards"]), events=len(ev), spots=len(SI))
-for k, want in dict(npcs=47, quests=26, hammocks=12, tips=40).items():  # 47: 40 residents + 6 pedicab + trolley; 26: + q_pocket_parks (Park Finder)
+for k, want in dict(npcs=61, quests=42, hammocks=12, tips=40).items():  # Includes the b28 volunteer, relay and batting chapters.
     if counts[k] != want: bad(f"{k}: {counts[k]} (want {want})")
 print(*BAD, sep="\n") if BAD else None
 print(counts)

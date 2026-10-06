@@ -127,7 +127,9 @@ func tick(dt: float):
 		if not unlocked():
 			return
 		var falling := not p.is_on_floor() and p.velocity.y < 0.0 and _fall_top - p.global_position.y > FALL_M
-		if (Input.is_action_just_pressed("jump") and _near_launch(p.global_position)) or (falling and Input.is_action_just_pressed("gear")):
+		# b35: a midair Jump is a Swamp Rabbit ear hop while any are left (player.gd); the launch takes the jump otherwise
+		var hop_left: bool = not p.is_on_floor() and int(p.get("air_hops_used")) < int(p.get("air_hops_max"))
+		if (Input.is_action_just_pressed("jump") and not hop_left and _near_launch(p.global_position)) or (falling and Input.is_action_just_pressed("gear")):
 			start()
 		return
 	t_air += dt
@@ -183,7 +185,7 @@ func land():
 		wing.queue_free()
 	wing = null
 	_skel = null
-	ix.main.msg = "Hard landing!" if -last_vy > LAND_VY else "Nice landing (%.1f m/s down, %d s aloft)." % [-last_vy, t_air]
+	ix.main.msg = "Hard landing!" if -last_vy > LAND_VY else "Nice landing (%.1f ft/s down, %d s aloft)." % [-last_vy * 3.28084, t_air]
 
 func _brakes(steer: float, pitch: float):
 	if _skel == null:
