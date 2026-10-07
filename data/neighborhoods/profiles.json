@@ -706,10 +706,12 @@
   "era": "1920s-1950s",
   "character": "Winding streets of brick houses on large wooded lots near Cleveland Park and the Reedy.",
   "architecture_mix": {
-   "tudor_cottage": 0.3,
    "colonial": 0.3,
-   "ranch": 0.2,
-   "cape_cod": 0.2
+   "tudor_cottage": 0.25,
+   "craftsman": 0.15,
+   "cape_cod": 0.12,
+   "foursquare": 0.1,
+   "ranch": 0.08
   },
   "lot_setback_m": 12,
   "typical_lot_width_m": 24,

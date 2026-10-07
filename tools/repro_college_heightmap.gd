@@ -4,7 +4,7 @@ extends SceneTree
 
 const DUMP := "res://../.claude/mailbox/game-v3-build/evidence/codex-college-shape42.json"
 const SITES := "res://../.claude/mailbox/game-v3-build/evidence/codex-wp0-road-mesh-10tile-boundary48.json"
-const GroundRay = preload("res://world/ground_ray.gd")
+var GroundRay: Script  # b39 fixup: runtime load() (a preload compiles ground_ray -> passive_cam before the ControllerUI autoload exists)
 
 func _ray(p: Vector2, offset: Vector2 = Vector2.ZERO, tilt := false) -> Dictionary:
 	var start := Vector3(p.x + offset.x, 174.0, p.y + offset.y)
@@ -12,6 +12,7 @@ func _ray(p: Vector2, offset: Vector2 = Vector2.ZERO, tilt := false) -> Dictiona
 	return root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(start, end))
 
 func _initialize():
+	GroundRay = load("res://world/ground_ray.gd")
 	var dump: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DUMP))
 	var heights := PackedFloat32Array(dump.heights)
 	var data := {"width": int(dump.width), "depth": int(dump.depth),

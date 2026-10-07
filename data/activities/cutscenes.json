@@ -15,33 +15,33 @@
         },
         {
           "letter": true,
-          "text": "Welcome, new neighbor!\n\nThe neighborhoods are getting ready for a Community Opening, and every pair of hands helps. Meet me on Main Street, under the trees. Look for the clipboard.\n\n— June Bell, Welcome Volunteer"
+          "text": "Welcome, new neighbor!\n\nGreenville is getting ready for a Community Opening, and every pair of hands helps. Meet me on Main Street, under the trees. Look for the clipboard.\n\n— Cameron Campbell, City of Greenville"
         }
       ],
       "actors": [
-        "june_bell"
+        "cameron_campbell"
       ],
       "lines": [
         {
-          "speaker": "june_bell",
+          "speaker": "cameron_campbell",
           "anim": "wave",
           "shot": "crane",
-          "text": "There you are! Welcome to Greenville! I'm June, and I'm the welcome committee."
+          "text": "There you are! Welcome to Greenville! I'm Cameron Campbell. I manage downtown projects for the city."
         },
         {
-          "speaker": "june_bell",
-          "text": "Well. A welcome committee of one. Plus this clipboard. The clipboard does most of the work."
+          "speaker": "cameron_campbell",
+          "text": "Right now that means the Community Opening: a hundred moving parts, plus this clipboard. The clipboard does most of the work."
         },
         {
-          "speaker": "june_bell",
+          "speaker": "cameron_campbell",
           "text": "Here's why you're here: the whole city is getting ready for a Community Opening, and we need fresh eyes to help it all come together."
         },
         {
-          "speaker": "june_bell",
+          "speaker": "cameron_campbell",
           "text": "This is Main Street. The falls on the Reedy are just down the hill. Everybody here started out new once."
         },
         {
-          "speaker": "june_bell",
+          "speaker": "cameron_campbell",
           "story_only": true,
           "text": "First stop: Main St Mike. Nobody knows the neighbors like the person who delivers their pizza."
         },
@@ -49,7 +49,7 @@
           "speaker": "main_st_mike",
           "story_only": true,
           "anim": "wave",
-          "text": "Hey, friend! June said you'd be coming. The oven's hot and I've got a pizza that needs a ride."
+          "text": "Hey, friend! Cameron said you'd be coming. The oven's hot and I've got a pizza that needs a ride."
         },
         {
           "speaker": "main_st_mike",
@@ -57,7 +57,7 @@
           "text": "Borrow my delivery bike. One pizza to 5 McHan Street, then swing back here and the bike is yours."
         },
         {
-          "speaker": "june_bell",
+          "speaker": "cameron_campbell",
           "text": "See? Five minutes in Greenville and you already have friends. Welcome home!"
         }
       ],
@@ -73,7 +73,7 @@
         },
         {
           "speaker": "main_st_mike",
-          "text": "Here, take this for luck: a Swamp Rabbit ear. Each ear gives you one more hop in midair: press Jump again while you're in the air. Find them all and you can chain up to 15 hops."
+          "text": "Here, take this for luck: a Swamp Rabbit ear. Each ear gives you one more hop in midair: press Jump again while you're in the air. Find more and you can hop higher and higher."
         },
         {
           "speaker": "main_st_mike",
@@ -113,7 +113,7 @@
         },
         {
           "speaker": "steve_eager",
-          "text": "Mike told me about the ear. Here's another one for your collection. Every Swamp Rabbit ear adds one more midair hop, up to 15."
+          "text": "Mike told me about the ear. Here's another one for your collection. Every Swamp Rabbit ear adds one more midair hop."
         },
         {
           "speaker": "steve_eager",
@@ -238,7 +238,7 @@
         },
         {
           "speaker": "mary_mcgowan",
-          "text": "Follow the float, hit the trick cues, and wave a lot. Santa notices good waving."
+          "text": "Ride with Santa, chain your best tricks, and wave a lot. Santa notices good waving."
         }
       ]
     },

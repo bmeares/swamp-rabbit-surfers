@@ -52,7 +52,7 @@ func _initialize() -> void:
 		if mesh.mesh != null and mesh.is_visible_in_tree() and world.kind_of(str(mesh.name)) == "streets":
 			meshes.append(mesh)
 	var rows := []
-	for pixel in PIXELS:
+	for pixel: Vector2 in PIXELS:
 		var dir := (forward+right*((pixel.x+0.5-640.0)*scale)+up*((360.0-pixel.y-0.5)*scale)).normalized()
 		var layers := []
 		for mesh: MeshInstance3D in meshes:

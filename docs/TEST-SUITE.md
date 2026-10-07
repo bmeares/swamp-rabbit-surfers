@@ -44,7 +44,7 @@ Measured on this box (40 cores), 2026-10-06: 191, 192, 193, 191, 193 s (five cle
 ```sh
 tools/run_check.sh check_b39_cast                 # temp XDG_DATA_HOME, timeout 180 s, log in build/checks/
 tools/run_check.sh --timeout=300 check_b35_story  # raise the timeout only for a check known to be slow
-tools/run_check.sh --fps check_b36_district_api   # adds --fixed-fps 60
+tools/run_check.sh --timeout=300 --fps check_b36_district_api   # adds --fixed-fps 60 (takes ~225 s)
 tools/run_check.sh --guard check_focus.py         # under tools/with_data_guard.sh
 ```
 
@@ -56,10 +56,10 @@ Run the deep checks for the area you changed:
 | rhythm (concert, parade) | check_b39_rhythm, check_b36_stage, check_b38_finale_timing |
 | UI | check_b39_ui, check_b35_ui, check_b33_deck_ui, check_b36_collection_fit, check_b36_map_close, check_b31_map_pad |
 | saves | check_b39_save (multi-process: share `SRS_DATA_HOME`), check_b16_slot_reload |
-| world, geometry | check_b39_world, check_b38_bridges, check_b36_crossings, check_b36_landmark_gaps, check_world (slow: `--timeout=900`), check_spawn_dry, check_terrain |
-| district | game/district/tests/check_b36_district.gd (`--timeout=300`), check_b36_district_api (1 known failure, see the table) |
+| world, geometry | check_b39_world, check_b38_bridges, check_b36_crossings, check_b36_landmark_gaps, check_world (slow: `--timeout=900`), check_spawn_dry (`--timeout=900`, ~460 s), game/district/tests/check_npc_dry.gd (`--timeout=300`), check_terrain |
+| district | game/district/tests/check_b36_district.gd (`--timeout=300`), check_b36_district_api (`--timeout=300 --fps`) |
 | perf | check_perf.sh, check_low_cadence, check_foliage_low, check_tree_popin (timings belong on the Mac; see docs/CHECKPOINT-b39-perf.md) |
-| data, generators | check_focus.py, check_osm_sandbox.sh, dry_run_build.sh (never a real build; docs/TESTING.md) |
+| data, generators | check_content.py (data/ sources vs the shipped game/data/content copies, plus schema), check_b32_lore.py, check_focus.py, check_osm_sandbox.sh, dry_run_build.sh (never a real build; docs/TESTING.md) |
 
 `tools/check_all.sh` is archived. It was the old 30-step suite (~20 min, with a 3600 s world step), it hadn't been run since b35, and several of its steps fail on retired content. `with_data_guard.sh` and `data_guard.py` stay, for running any check guarded.
 
@@ -81,7 +81,8 @@ Recurring causes in the archive:
 - **One-off public-patch reconstructions** from `/tmp` fixtures that no longer exist.
 
 Data drift found along the way (not check bugs, left for the owners):
-- `data/activities/quests.json` and `data/npc/npcs.json` were not re-synced after b39. That is why the archived `check_content.py` and `check_world_missions.py` fail.
+- `data/activities/quests.json` and `data/npc/npcs.json` were not re-synced after b39. Fixed in the b39 fixup (docs/CHECKPOINT-fixup.md): data/ matches the shipped copies again and `check_content.py` is back in tools/ and checks the sync. `check_world_missions.py` stays archived (it asserts 10 World Missions and Coach Lena).
+- **Preload scan (b39 fixup, 2026-10-07).** Every `tools/*.gd` (250) was started for 25 s under the data guard. Only `repro_college_heightmap.gd` still hit the ControllerUI trap; it now `load()`s ground_ray.gd in `_initialize` and runs. (`b27_content_probe.gd` shows the error too when started on its own, but it is a helper that check_b27_story_guidance `load()`s at runtime, where it compiles fine.) `probe_west_mcdowell_pixels.gd` had an unrelated type-inference parse error, also fixed. Sample of 10 through run_check.sh: check_b19_locomotion, check_b27_story_guidance, check_b28_batting, check_community, check_festival_closure, check_traffic_spacing and repro_college_heightmap PASS. Three start but fail for real reasons: **check_traffic** (`overlap FAIL 39 overlapping footprint samples (3 pairs) after 20 s warm-up`), **check_crowd** (perf budgets: 3.06 ms/frame crowd logic, 4.61 ms downtown, measured with 10 Godot processes running at once, so not a clean timing; it also needs more than 300 s), **check_b35_integration** (still running at 300 s; it took ~317 s in b35).
 - `check_zoo_footprint.py`: the zoo gate is at x=1177.4 in `zoo.gd` and 1176.1 in the landmark data.
 - `check_business_names.py`: hash mismatch on `food_truck`.
 - `check_b32_lore.py`: the same source/game data mismatch.
@@ -142,7 +143,7 @@ Data drift found along the way (not check bugs, left for the owners):
 | check_b30_games.gd | b30 | in-world mission games: hop, tricks, build for world missions | ARCHIVED (stale) | header RETIRED 2026-10-06: invented givers removed; superseded by check_b39_cast | ~100s (HITCH t) |
 | check_b31_map_pad.gd | b31 | Steam Deck map reticle, keyboard search, A/B layers | KEEP-DEEP | passed b32 sweep (23 assertions, 0 failures); no retired refs found | ~87s (HITCH t) |
 | check_b32_lore.gd | b32 | first-steps walkthrough, lore notes, side-quest guidance, journal, lore cards | KEEP-DEEP | passed b32 sweep (49/0); only uses kept quest/npc ids | ~79s (HITCH t) |
-| check_b32_lore.py | b32 | every quest teaches sourced history; lore cards cite URLs | KEEP-DEEP | currently FAILS: data/activities/quests.json + data/npc/npcs.json not re-synced after b39; 163/167 steps sourced. b35 gate | <1s (run) |
+| check_b32_lore.py | b32 | every quest teaches sourced history; lore cards cite URLs | KEEP-DEEP | PASS again after the b39 fixup re-synced data/ (163/167 steps sourced). b35 gate | <1s (run) |
 | check_b32_progression.gd | b32 | gear, upgrades, snack buffs, unlock rules, collection screen | KEEP-DEEP | b39 release run 105/0 (first run exit 1, then 0) | ~85s (HITCH t) |
 | check_b33_deck_ui.gd | b33 | Steam Deck 1280x800 pad focus, B-close, text size, clipping | KEEP-DEEP | rerun in b39 UI regression 174/0; info.minimized is InfoCards, still exists | ~80s (HITCH t) |
 | check_b33_geometry.gd | b33 | Main St bollards gone, Furman College Way walkable, guidance graph | ARCHIVED (stale) | const preload ground_ray.gd -> passive_cam.gd (ControllerUI): compile error under -s | ? (fails at compile) |
@@ -153,13 +154,13 @@ Data drift found along the way (not check bugs, left for the owners):
 | check_b34_flicker.gd | b34 | night bike ride: arrow/lamp remaps, light budget, camera judder | KEEP-DEEP | world_builder/guide/player fields exist; no recorded run (unverified) | ? |
 | check_b34_lamp_pool.gd | b34 | lamp pool keeps lights, fades, respects budget cap | KEEP-DEEP | lamp_pool/_retarget/_keep_served/_fade_pools exist in world_builder | ~10s (est, no scene) |
 | check_b35_explore.gd | b35 | ears hops, Ear Keeper, secrets, golden rabbit, race, glide | KEEP-DEEP | b39 release 57/0 (124 at default timeout, passed with longer); b35 gate | ~800s (HITCH t); 124 at default timeout |
-| check_b35_integration.gd | b35 | wave clip, ears purchase, overlook, Falls Tower roof, race rabbit | KEEP-DEEP | b35 gate 30/0; members exist; not rerun since b35 | ~317s (HITCH t) |
+| check_b35_integration.gd | b35 | wave clip, ears purchase, overlook, Falls Tower roof, race rabbit | KEEP-DEEP | b35 gate 30/0; members exist; starts (b39 fixup) but still running at 300 s: use `--timeout=600` | ~317s (HITCH t) |
 | check_b35_story.gd | b35 | chapter order, Knox final, ears grants, gig gating, finale | KEEP-DEEP | updated for b39 cast; release gate b35-b39 (84/0 in b39) | ~120s (HITCH t) |
 | check_b35_ui.gd | b35 | contextual HUD, mission peek card, map card, info cards, stamina arc | KEEP-DEEP | b35 gate; one known failing assertion (secrets markers from group), same on old code | ~64-76s (HITCH t) |
 | check_b36_collection_fit.gd | b36 | Collection panel/tabs fit every screen size, LB/RB cycles tabs | KEEP-DEEP | --touch 36/0, desktop/Deck 48/0 (b37-ui); open_collection, cycle_tab exist | ~62s (HITCH t, Mac) |
 | check_b36_crossings.gd | b36 | trail/road crossings z-fight, steps, kerbs on built world | KEEP-DEEP | report tool, not a gate: exit 0 unless nothing measured; used by render_b36_crossings | ? |
 | check_b36_crowd_zones.gd | b36 | Crowd exclusion zones clear NPCs/traffic, restore after | KEEP-DEEP | 0 failures (b36-fixes); Crowd.set_exclusion_zone exists | ~127s (HITCH t) |
-| check_b36_district_api.gd | b36 | world_builder district clear/restore cars, lamps, buildings, roads | KEEP-DEEP | Valid except its first assertion: the site has had no parked cars since b37, so it reports 1 known failure (verified 2026-10-06). Smoke module district ports the rest. | ~182s (HITCH t) |
+| check_b36_district_api.gd | b36 | world_builder district clear/restore cars, lamps, buildings, roads | KEEP-DEEP | PASS 13/13 again (b39 fixup): the b37 keep ring had emptied the site's lot, a regression fixed in world_builder (188 cars in the ring). Smoke module district ports the API parts. | ~225s (run) |
 | check_b36_fixes.gd | b36 | far wave LOD, cutscene traffic hide, collection tabs, home pin | KEEP-DEEP | 12/0 (b36-fixes, wardrobe docs); home_marker, collection providers exist | ~108s (HITCH t) |
 | check_b36_home.gd | b36 | home lot, key, purchases, placement, save/load, rating, trophies | KEEP-DEEP | 83/0 Linux (b36-home); header run line points at old res://home/tests path | ? |
 | check_b36_landmark_gaps.gd | b36 | landmark slabs floating over terrain with rider-sized gaps | KEEP-DEEP | exits 1 on 5 known pre-existing gaps (b39-world: no new gaps) | ? |
@@ -200,8 +201,8 @@ Data drift found along the way (not check bugs, left for the owners):
 | check_city_contacts.gd | core | re-walks retest_jank contacts on the built city (report tool) | KEEP-DEEP | needs --source retest.json and --report; companion to check_jank | ~94s (HITCH t) |
 | check_community.gd | core | community garden crops, litter, requests on a stub host | KEEP-DEEP | community.gd and community_rules.gd members exist; preload chain autoload-free | ? (seconds) |
 | check_compact_chunks.gd | core | compact_main.tscn chunk streaming and preload ring | ARCHIVED (stale) | tests retired compact_main proving scene (main_scene=main.tscn; nothing references it since 09-28) | ? |
-| check_content.py | core | data/npc, activities, neighborhoods, spots schema validation | ARCHIVED (stale) | check_all step; fails 62 problems: removed b39 npcs still in data/npc lack dialogue; "dialogue gives quest" rule retired | <1s (run) |
-| check_crowd.gd | core | ambient mix, bells, sidewalks, cars, Bike Taxi fare, trolley, crowd perf | KEEP-DEEP | june_okafor/priya used only for outfit_style; perf PASS in b36. check_all step | ~5m (mtimes 09-29) |
+| check_content.py | core | data/npc, activities, neighborhoods, spots schema validation, plus data/ vs game/data/content sync | KEEP-DEEP | restored from the archive in the b39 fixup: b39 cast rules (no dialogue give_quest rule, orphaned quest-branch nodes are NOTEs, 55 NPCs / 44 quests, hair bun/afro) and a sync block. ALL OK | <1s (run) |
+| check_crowd.gd | core | ambient mix, bells, sidewalks, cars, Bike Taxi fare, trolley, crowd perf | KEEP-DEEP | june_okafor/priya used only for outfit_style; perf PASS in b36, perf FAIL in the fixup's loaded run (see the scan note). Needs `--timeout=420` | ~5m (mtimes 09-29) |
 | check_crowd_route.gd | core | sidewalk turn and furniture avoidance on Low/High | ARCHIVED (stale) | preload crowd.gd -> content.gd -> ground_ray -> passive_cam (ControllerUI) + PerfTelemetry: compile error | ? (fails at compile) |
 | check_detail_bubble.gd | core | #143 collider/visual split on one downtown model | KEEP-DEEP | _dt_add, _dt_detail, dt_tiles, set_detail_bubble exist | ? (seconds) |
 | check_detail_city.gd | core | #143 full-world detail bubble transition keeps colliders | KEEP-DEEP | _detail_mm_live, dt_detail_shown and stream exist | ? (full world build) |
@@ -262,14 +263,14 @@ Data drift found along the way (not check bugs, left for the owners):
 | check_rabbit_tokens.gd | b27 | authored rabbit token placement and streamed-collision footing | ARCHIVED (stale) | preload ground_ray.gd -> passive_cam (ControllerUI) since b36: compile error | ~97s (pre-b36 log) |
 | check_render_resolution.gd | core | render scale, settings persistence, native 2D viewport, mobile Auto | ARCHIVED (stale) | expects 720p scale 1.0 but MOBILE_RENDER_H=600; env.gd preload has PerfTelemetry | ~5s (est) |
 | check_rider.gd | core | rider clips per outfit, wardrobe, vehicle offsets, NPC bodies | KEEP-DEEP | check_all step; wardrobe still 12 outfits / 9 hair; APIs present | ? (~30s est) |
-| check_spawn_dry.gd | core | New Game/bench/hubs/map pins spawn on dry supported ground | KEEP-DEEP | safe_spawn, _travel_open_xz, hubs, swim.water_at exist | ? (2-3m est) |
+| check_spawn_dry.gd | core | New Game/bench/hubs/map pins spawn on dry supported ground | KEEP-DEEP | safe_spawn, _travel_open_xz, hubs, swim.water_at exist; PASS 2026-10-07 | ~460 s (run) |
 | check_statues_offroad.gd | core | every statue landmark plinth clears the carriageway | KEEP-DEEP | world_builder _sg/_cell exist; PASS in b33 release table | ? (~2m est) |
 | check_story_overhaul.gd | b16 | story arc order, quest step progression, parade bike requirement | ARCHIVED (stale) | arc has q_tima_daycare before q_mary_parade; calls lifestyle.parade_tick (no such func); hangs | hangs (was ~60s pre-b39) |
 | check_story_overhaul_browser.py | b16 | story/store/concert UI in web3 browser preview | WEB/NET | web3 vite preview on :4183 (build/b6-web-three); web3 parity on hold | ? |
 | check_stream_replan.gd | core | stream planner replans only on 128 m cell change or forced sync | ARCHIVED (stale) | likely compile error (PerfTelemetry in preload chain via world_builder.gd, unverified) | ~5s (est) |
 | check_terrain.gd | core | heightmap absolute heights vs bwg, Terrain3D vs sampler vs physics | KEEP-DEEP | check_all step; used in b36 crossings before/after | ~15s (HITCH t) |
 | check_terrain_data.gd | core | lossless WebP heightmap/control data match deflated originals | KEEP-DEEP | all four inputs exist (heightmap_4m*.bin, control_4m_regions*.bin); quick data check | ~5s (est) |
-| check_traffic.gd | core | 120 s downtown traffic: no overlaps, no stand-stills, speed, cost | KEEP-DEEP | updated b38 (deck_clean); traffic/crowd APIs present | ? (2-3m est) |
+| check_traffic.gd | core | 120 s downtown traffic: no overlaps, no stand-stills, speed, cost | KEEP-DEEP | updated b38 (deck_clean); traffic/crowd APIs present; FAILS 2026-10-07: 39 overlapping footprint samples (3 pairs) | ~124 s (run) |
 | check_traffic_spacing.gd | core | traffic IDM braking term and spawn gap unit test | KEEP-DEEP | idm_int, _spawn, SPAWN_GAP, IDM_A exist; loaded at runtime | ~5s (est) |
 | check_tree_popin.gd | core | tree LOD coverage holes and cost along bench route | KEEP-DEEP | diagnostic probe; trees_legacy, _vis_card2, tier exist | ? (~3m est) |
 | check_tyre_mix.gd | core | AsphaltTyre bus/low-pass, trim, surface hysteresis, pitch drift | KEEP-DEEP | Audio autoload fields and AsphaltTyre bus present | ~5s (est) |

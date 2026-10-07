@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Validate data/npc, data/activities (incl. parks), data/neighborhoods and game/data/content/spots.json. Prints problems, then ALL OK or N PROBLEMS (exit 1)."""
+"""Validate data/npc, data/activities (incl. parks), data/neighborhoods and game/data/content/spots.json. Prints problems, then ALL OK or N PROBLEMS (exit 1).
+
+b39 fixup: restored from tools/archive. data/ is the source osm_to_world.py copies into game/data/content, so it must
+match the shipped copies (the shipped game data is the reference, docs/TESTING.md); the SYNC block below checks that.
+b39 cast rules: quests are offered by the giver (the eight real people), never by a dialogue give_quest effect, and the
+ambient NPCs keep their old trees minus the quest branches, so orphaned nodes are NOTEs, not problems."""
 import json, re, sys
 from pathlib import Path
 
@@ -10,6 +15,7 @@ DENY = ["max heller", "joe jackson", "charles townes", "joel poinsett", "vardry 
         "richard pearis", "jesse jackson", "lena bell", "benjamin perry"]
 BAD = []
 bad = BAD.append
+NOTES = []
 
 npcs = J("data/npc/npcs.json"); dlg = J("data/npc/dialogue.json")
 quests = J("data/activities/quests.json")["quests"]; rest = J("data/activities/restaurants.json")["restaurants"]
@@ -31,7 +37,7 @@ def place(p, where):
 
 # Optional NPC look fields (else seeded from the id in game/content/content.gd); Codex NPC glb components.
 FACES = ("oval", "round", "angular")
-HAIRS = ("crop", "curls", "ponytail", "bob", "long", "bald", "cap")
+HAIRS = ("crop", "curls", "ponytail", "bob", "long", "bald", "cap", "bun", "afro")  # bun/afro: crowd.gd HAIR_F (b39 Tina)
 OUTFITS = ("casual", "cycling", "hoodie", "business", "sundress", "uniform", "furman", "barista", "gardener", "trolley", "biketaxi", "runner")  # the NPC library outfits (docs/CHECKPOINT-npc.md)
 
 
@@ -65,7 +71,7 @@ for k, t in dlg.items():
         seen.add(i); todo += [c["next"] for c in nodes[i]["choices"] if c["next"]]
     for i, nd in nodes.items():
         if len(nd["choices"]) > 3: bad(f"{w}.{i}: >3 choices")
-        if i not in seen: bad(f"{w}.{i}: unreachable")
+        if i not in seen: NOTES.append(f"{w}.{i}: unreachable (b39 cut quest branch)")
         for c in nd["choices"]:
             if c["next"] and c["next"] not in nodes: bad(f"{w}.{i}: next {c['next']} missing")
         for e in nd["effects"]:
@@ -78,7 +84,6 @@ given = {e.split(":", 1)[1] for t in dlg.values() for nd in t["nodes"].values() 
 for q in quests:
     w = f"quest {q['id']}"
     if q["giver"] not in N: bad(f"{w}: giver {q['giver']} unknown")
-    if q["id"] not in given: bad(f"{w}: no dialogue gives it")
     if q["requires"] and q["requires"] not in Q: bad(f"{w}: requires {q['requires']} unknown")
     for required in q.get("requires_all", []):
         if required not in Q or required == q["id"]: bad(f"{w}: invalid requires_all {required}")
@@ -212,8 +217,21 @@ for s in spots["spots"]:
     frame_ok(s["reward"], w)
 
 counts = dict(npcs=len(N), dialogue=len(dlg), quests=len(Q), restaurants=len(RS), hammocks=len(H), tips=len(T), neighborhoods=len(hoods), parks=len(pk["parks"]), lore=len(lore["cards"]), events=len(ev), spots=len(SI))
-for k, want in dict(npcs=61, quests=42, hammocks=12, tips=40).items():  # Includes the b28 volunteer, relay and batting chapters.
+for k, want in dict(npcs=55, quests=44, hammocks=12, tips=40).items():  # b39 (2.18.0): 55 NPCs after the cast change, 44 quests.
     if counts[k] != want: bad(f"{k}: {counts[k]} (want {want})")
+# data/ sources vs the shipped game/data/content copies (osm_to_world.py CONTENT list plus the b35/b36 extras).
+# Byte-identical pairs are kept that way by patch_b35_story.py; the rest are minified in game/ and compared parsed.
+# restaurants.json is the exception: the game copy is the v3 focus-area subset (65ca384), every entry identical.
+SAME_BYTES = ["npc/npcs", "npc/dialogue", "npc/friends", "activities/quests", "activities/cutscenes", "activities/lore", "activities/photo_requests"]
+SAME_JSON = ["activities/hammock_spots", "activities/tips", "activities/parks", "neighborhoods/profiles", "events/events", "events/events_content", "npc/rides"]
+for p in SAME_BYTES + SAME_JSON:
+    a, b = ROOT / "data" / (p + ".json"), ROOT / "game/data/content" / (p.split("/")[1] + ".json")
+    if p in SAME_BYTES and a.read_bytes() != b.read_bytes(): bad(f"sync: data/{p}.json is not byte-identical to {b.relative_to(ROOT)}")
+    elif p in SAME_JSON and J(a.relative_to(ROOT)) != J(b.relative_to(ROOT)): bad(f"sync: data/{p}.json differs from {b.relative_to(ROOT)}")
+grest = {r["id"]: r for r in J("data/activities/restaurants.json")["restaurants"]}
+for r in J("game/data/content/restaurants.json")["restaurants"]:
+    if grest.get(r["id"]) != r: bad(f"sync: game restaurant {r['id']} differs from data/activities/restaurants.json")
+print(*(f"NOTE {n}" for n in NOTES), sep="\n") if NOTES else None
 print(*BAD, sep="\n") if BAD else None
 print(counts)
 print("ALL OK" if not BAD else f"{len(BAD)} PROBLEMS")

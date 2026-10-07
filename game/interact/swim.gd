@@ -48,6 +48,8 @@ var marker: Node3D
 var splash_missing := false
 var _segs := []                # [a, b, surf_a, surf_b]
 var _seg_grid := {}            # Vector2i -> Array[int]
+var _dsegs := []               # b39 fixup: the river segments under the no-swim drop zone (still_water_at only)
+var _dseg_grid := {}
 var _lakes := []               # [PackedVector2Array, Rect2, surface]
 var _falls := Transform3D()
 var _has_falls := false
@@ -60,7 +62,7 @@ var _ledge := Vector3.ZERO
 
 func bind():
 	var w: Node3D = ix.world
-	_segs.clear(); _seg_grid.clear(); _lakes.clear()
+	_segs.clear(); _seg_grid.clear(); _lakes.clear(); _dsegs.clear(); _dseg_grid.clear()
 	_has_falls = w.falls != null or w.landmarks.has("falls_park")
 	_falls = w.falls if w.falls != null else (w.landmarks.falls_park.transform if w.landmarks.has("falls_park") else Transform3D())
 	_load_pool_profile()
@@ -69,6 +71,12 @@ func bind():
 			var a := Vector2(line[i][0], line[i][1])
 			var b := Vector2(line[i + 1][0], line[i + 1][1])
 			if _drop(a) or _drop(b) or _in_falls(a) or _in_falls(b):  # the pool is its own volume
+				if not (_in_falls(a) and _in_falls(b)):  # the reach above the falls: water to stand in, never to swim in
+					_dsegs.append([a, b, w.terrain.height(a.x, a.y) + w.Y.river, w.terrain.height(b.x, b.y) + w.Y.river])
+					var dr := Rect2(a, Vector2.ZERO).expand(b).grow(RIVER_HALF)
+					for gx in range(floori(dr.position.x / GRID), floori(dr.end.x / GRID) + 1):
+						for gz in range(floori(dr.position.y / GRID), floori(dr.end.y / GRID) + 1):
+							_dseg_grid.get_or_add(Vector2i(gx, gz), []).append(_dsegs.size() - 1)
 				continue
 			_segs.append([a, b, w.terrain.height(a.x, a.y) + w.Y.river, w.terrain.height(b.x, b.y) + w.Y.river])
 			var r := Rect2(a, Vector2.ZERO).expand(b).grow(RIVER_HALF)
@@ -279,6 +287,35 @@ func water_at(at: Vector2) -> Dictionary:
 				edge = minf(edge, Geometry2D.get_closest_point_to_segment(at, pts[i], pts[(i + 1) % pts.size()]).distance_to(at))
 			return {"depth": minf(LAKE_DEPTH, edge * 0.5), "surface": lk[2], "current": Vector2.ZERO, "kind": "lake"}
 	return none
+
+# b39 fixup: water_at() for "is this spot in the water", not "can I swim here" (world_builder._wet_at for spawns and
+# fast travel, content._dry for NPCs). water_at() reports the cascade and the Reedy's reach above the falls as "drop"
+# with no depth, so the swim logic never enters them; here they get their real water: the cascade from the falls water
+# mesh over its granite (kind "cascade"), the reach from the river centerline like any other reach (kind "reach"). Banks,
+# lawns and decks in the drop zone stay "drop" / shallow. Never use this for swimming.
+func still_water_at(at: Vector2) -> Dictionary:
+	var q := water_at(at)
+	if q.kind != "drop":
+		return q
+	if _in_falls(at):
+		var l := _local(at)
+		var pool := _pool_slice(l)
+		if not is_finite(pool.y):
+			return q
+		var g := pool_ground_local(l.x, l.z)
+		return {"depth": maxf(0.0, pool.y - g) if is_finite(g) else POOL_DEPTH, "surface": (_falls * Vector3(0, pool.y, 0)).y,
+			"current": Vector2.ZERO, "kind": "cascade"}
+	var best := RIVER_HALF
+	var hit := {}
+	for i in _dseg_grid.get(Vector2i((at / GRID).floor()), []):
+		var s: Array = _dsegs[i]
+		var c := Geometry2D.get_closest_point_to_segment(at, s[0], s[1])
+		var d := c.distance_to(at)
+		if d < best:
+			best = d
+			var u := c.distance_to(s[0]) / maxf(s[0].distance_to(s[1]), 0.01)
+			hit = {"depth": RIVER_DEPTH * (1.0 - pow(d / RIVER_HALF, 2.0)), "surface": lerpf(s[2], s[3], u), "current": Vector2.ZERO, "kind": "reach"}
+	return hit if hit else q
 
 # Clip length (non-looping transitions) or the fallback when the rider has no such clip.
 func _len(c: String, fallback: float) -> float:

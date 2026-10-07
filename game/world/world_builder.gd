@@ -383,6 +383,7 @@ func build():
 			var dring := PackedVector2Array()
 			for dq in dsj.site_ring: dring.append(Vector2(float(dq[0]), float(dq[1])))
 			lm_keep.append(dring)
+			_district_keep = dring
 	# b36 (zip lines): the shortcuts' cable corridors (explore/shortcuts.gd tree_clearings(): Paris Mountain, Honor Tower) stay tree-free
 	var sc_path := "res://explore/shortcuts.json"
 	var sc_gd = load("res://explore/shortcuts.gd") if ResourceLoader.exists("res://explore/shortcuts.gd") else null
@@ -2899,6 +2900,7 @@ func _in_peace_plaza(p: Vector2) -> bool:  # landmark-local plaza slab (landmark
 	return l.x > -37.0 and l.x < 37.0 and l.z > -35.0 and l.z < 35.0
 const PEACE_SIGN_CLEAR := [Vector2(1.3, -39.3), Vector2(11.9, -39.4), Vector2(5.0, -55.6), Vector2(0.2, -59.2), Vector2(3.9, -59.4)]
 var lm_keep := []    # PackedVector2Array world rings
+var _district_keep := PackedVector2Array()  # b39 fixup: the Conference District ring in lm_keep (scatter only, not parked cars)
 var _keep_grid := {} # Vector2i (GCELL) -> [ring]
 func _lm_keep_add(xf: Transform3D, r: Rect2):
 	var ring := PackedVector2Array()
@@ -2924,10 +2926,12 @@ func _lm_pads(lm: Dictionary):
 			var rad := float(p.radius)
 			_lm_keep_add(_lm_xf(lm), Rect2(Vector2(p.centre[0], p.centre[2]) - Vector2.ONE * rad, Vector2.ONE * rad * 2.0))
 
-func _in_keep(p: Vector2) -> bool:
+func _in_keep(p: Vector2, skip := PackedVector2Array()) -> bool:
 	# b36: nothing grows under S Main St's arch (a canopy would poke through the vault); trees, props, benches keep out
 	if terrain and terrain.s_main_in_arch(p, 3.0, 26.0): return true
 	for ring in _keep_grid.get(_gcell(p), []):
+		if not skip.is_empty() and ring.size() == skip.size() and ring == skip:
+			continue
 		if Geometry2D.is_point_in_polygon(p, ring):
 			return true
 	return false
@@ -4924,7 +4928,7 @@ func _index_poly(pts: PackedVector2Array):
 		for y in range(lo.y, hi.y + 1):
 			bld_grid.get_or_add(Vector2i(x, y), []).append(pts)
 
-func _free_spot(p: Vector2, check_roads := true) -> bool:
+func _free_spot(p: Vector2, check_roads := true, skip := PackedVector2Array()) -> bool:
 	if in_one_plaza(p):return false
 	if not FOCUS.contains(p):
 		return false
@@ -4932,6 +4936,8 @@ func _free_spot(p: Vector2, check_roads := true) -> bool:
 		return false
 	var c := _cell(p)
 	for poly in bld_grid.get(_gcell(p), []):
+		if not skip.is_empty() and poly.size() == skip.size() and poly == skip:
+			continue  # b39 fixup: a keep ring indexed as a footprint (the district lot) that this caller may use
 		if Geometry2D.is_point_in_polygon(p, poly):
 			return false
 	if check_roads:
@@ -9467,7 +9473,10 @@ func _parked_lots():
 					continue
 				if _hash01(roundi(q.x * 10.0), roundi(q.y * 10.0), 7) > PARKED_LOT_FILL:
 					continue
-				if not (_free_spot(q) and _free_spot(e1, false) and _free_spot(e2, false)) or _on_trail(q) or _in_keep(q) or _in_falls(q):
+				# b39 fixup: the district ring's keep (b37, against scatter trees; lm_keep rings are also indexed as footprints)
+				# emptied its lot too. The site keeps its cars until set_district_cleared hides them (b36 contract)
+				var dk := _district_keep
+				if not (_free_spot(q, true, dk) and _free_spot(e1, false, dk) and _free_spot(e2, false, dk)) or _on_trail(q) or _in_keep(q, dk) or _in_falls(q):
 					continue
 				if _on_street(e1) or _on_street(e2) or _on_street(q + ax * 1.0) or _on_street(q - ax * 1.0):  # b35: no nose or tail in a street
 					continue
@@ -12761,15 +12770,17 @@ func safe_spawn(xz: Vector2) -> Vector2:
 		return _dry_near(p)
 	return p
 
-# Water the rider would swim in at xz (interact/swim.gd is the authority: falls pool, Reedy, lakes; its enter test is
-# depth > 1.2 m with the rider below the surface + 0.4 m). The cascade "drop" is not swimmable and stays open to walk.
+# Water a spawn must not land in at xz (interact/swim.gd is the authority: falls pool, Reedy, lakes; the swim enter test
+# is depth > 1.2 m with the rider below the surface + 0.4 m). b39 fixup: also the cascade and the Reedy's reach above
+# the falls (swim.still_water_at): not swimmable, but standing in them is still standing in the river. Banks, ledges
+# and decks there stay dry (shallow, or the ground well above the surface).
 func _wet_at(xz: Vector2) -> bool:
 	if not (Engine.get_main_loop() is SceneTree):
 		return false
 	var ix = Engine.get_main_loop().root.get_node_or_null("Interact")
 	if ix == null or ix.swim == null:
 		return false
-	var q: Dictionary = ix.swim.water_at(xz)
+	var q: Dictionary = ix.swim.still_water_at(xz) if ix.swim.has_method("still_water_at") else ix.swim.water_at(xz)
 	return q.kind != "none" and q.kind != "drop" and q.depth > 1.2 and ground_y(xz) < q.surface + 0.4
 
 # Nearest dry point to p (rings out to 150 m, 24 directions, 1.5 m steps): free of footprints and water, its ground

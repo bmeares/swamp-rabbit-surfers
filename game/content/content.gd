@@ -779,7 +779,7 @@ func _dry(q: Vector3) -> bool:
 	var ix := get_node_or_null("/root/Interact")
 	if ix == null or ix.get("swim") == null:
 		return true
-	var wa: Dictionary = ix.swim.water_at(xz(q))
+	var wa: Dictionary = ix.swim.still_water_at(xz(q)) if ix.swim.has_method("still_water_at") else ix.swim.water_at(xz(q))  # b39 fixup: the cascade / reach above the falls too
 	return wa.depth < 0.2 or q.y > float(wa.surface) + 0.5
 
 func _wander(dt: float):

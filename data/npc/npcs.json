@@ -1476,7 +1476,8 @@
       ],
       "dialogue_id": "main_st_mike",
       "requires": null,
-      "story": true
+      "story": true,
+      "face": "oval"
     },
     {
       "id": "steve_eager",
@@ -1500,7 +1501,7 @@
       "personality": "Local musician performing Greenville at Fall for Greenville.",
       "greetings": [
         "Mike says you’ve got rhythm. I’m Steve Eager. Join me on the TD Stage by the river for my song Greenville?",
-        "Step onto the stage and play the rhythm cues through Greenville. Hit at least half the cues, then come see me. We’ll rehearse any time of year.",
+        "Step onto the stage and play the rhythm cues through Greenville. Land enough cues to reach the goal, then come see me. We'll rehearse any time of year.",
         "Good to see you again."
       ],
       "dialogue_id": "steve_eager",
@@ -1652,265 +1653,72 @@
       "skin_colour": "#F7D9C4",
       "hair_colour": "#F5F3EB",
       "outfit_colour": "#25334C",
-      "quest_gate": "q_knox_district"
+      "quest_gate": "q_knox_district",
+      "face": "angular"
     },
     {
-      "id": "mira_sutton",
-      "name": "Mira Sutton",
+      "id": "cameron_campbell",
+      "name": "Cameron Campbell",
       "pronouns": "she/her",
       "sex": "female",
       "age_band": "adult",
-      "body_type": "sturdy",
-      "outfit": "gardener clothes",
-      "outfit_style": "gardener",
-      "hair": "curls",
-      "home": "story:world_unity_fielddesk",
-      "schedule": [
-        {
-          "start_hour": 0,
-          "end_hour": 24,
-          "place": "story:world_unity_fielddesk"
-        }
-      ],
-      "personality": "A fictional neighborhood field volunteer who records careful observations on a comically battered clipboard. Patient, dryly funny, and happier asking a good question than giving a lecture.",
-      "greetings": [
-        "The river did the hard work. I mostly chase my paperwork. Want to help me put together a field notebook?",
-        "Walk my three-stop river circuit, take a photo from the bank, and use the planning board to give flood space, habitat and people a fair share. Bring Devon the finished notes, then come back to me.",
-        "I still have the coffee-ring copy of our notebook. Every time I open it I remember to leave a little more room around the river."
-      ],
-      "dialogue_id": "mira_sutton",
-      "requires": "q_mike_pizza",
-      "story": true,
-      "fictional": true,
-      "skin_colour": "#80543C",
-      "hair_colour": "#29221E",
-      "outfit_colour": "#39856A"
-    },
-    {
-      "id": "devon_pratt",
-      "name": "Devon Pratt",
-      "pronouns": "they/them",
-      "sex": "male",
-      "age_band": "adult",
-      "body_type": "slim",
-      "outfit": "hoodie clothes",
-      "outfit_style": "hoodie",
-      "hair": "crop",
-      "home": "story:world_unity_welcome",
-      "schedule": [
-        {
-          "start_hour": 0,
-          "end_hour": 24,
-          "place": "story:world_unity_welcome"
-        }
-      ],
-      "personality": "A fictional mapmaker organizing a family meet-up. Enthusiastic about legible maps, optional detours and letting people set their own pace; carries more pencils than necessary.",
-      "greetings": [
-        "I've drawn the attractions. Now I need to know how a whole group gets between them happily. Want to test my map?",
-        "Pack the welcome cart, deliver it to the west meeting point, and walk our four regrouping stops. Bring back a ground-level tower photo and help me finish the legend.",
-        "Our route has doodles on it now. Apparently every regrouping stop also deserves a rabbit. I am taking that as an excellent review."
-      ],
-      "dialogue_id": "devon_pratt",
-      "requires": "q_mike_pizza",
-      "story": true,
-      "fictional": true,
-      "skin_colour": "#B67F56",
-      "hair_colour": "#37231B",
-      "outfit_colour": "#E4A63D"
-    },
-    {
-      "id": "nell_calder",
-      "name": "Nell Calder",
-      "pronouns": "she/her",
-      "sex": "female",
-      "age_band": "senior",
       "body_type": "average",
-      "outfit": "gardener clothes",
-      "outfit_style": "gardener",
+      "outfit": "business clothes",
+      "outfit_style": "business",
+      "hair": "bun",
+      "face": "oval",
+      "home": "story:cameron_court_square",
+      "schedule": [
+        {
+          "start_hour": 0,
+          "end_hour": 24,
+          "place": "story:cameron_court_square"
+        }
+      ],
+      "personality": "The City of Greenville's downtown project manager, keeping the Community Opening's many moving parts on one clipboard.",
+      "greetings": [
+        "Welcome downtown! I'm Cameron Campbell, downtown project manager with the City of Greenville. The Community Opening has a hundred moving parts.",
+        "If something needs doing downtown, it's on my clipboard. Your next stop is on the mission card.",
+        "Good to see you again."
+      ],
+      "dialogue_id": "cameron_campbell",
+      "requires": null,
+      "story": true,
+      "skin_colour": "#F7D9C4",
+      "hair_colour": "#6B4423",
+      "outfit_colour": "#3E5C76"
+    },
+    {
+      "id": "shanna_raines",
+      "name": "Shanna Raines",
+      "pronouns": "she/her",
+      "sex": "female",
+      "age_band": "adult",
+      "body_type": "average",
+      "outfit": "business clothes",
+      "outfit_style": "business",
       "hair": "bob",
-      "home": "story:world_cleveland_desk",
-      "schedule": [
-        {
-          "start_hour": 0,
-          "end_hour": 24,
-          "place": "story:world_cleveland_desk"
-        }
-      ],
-      "personality": "A fictional retired science teacher and garden-walk enthusiast. Keeps paper bookmarks shaped like insects and likes practical, small-scale experiments.",
-      "greetings": [
-        "Cleveland Park has a real pollinator garden. My little demonstration guide needs a field tester with good walking shoes and no fear of paper butterflies.",
-        "Walk my observation circuit, balance a small habitat plan, and take a Rock Quarry Garden photo. Then collect the labels here and carry them to the park handoff before we finish the guide.",
-        "The guide gets borrowed all the time. I keep telling people the best page is the one they close so they can look around."
-      ],
-      "dialogue_id": "nell_calder",
-      "requires": "q_mike_pizza",
-      "story": true,
-      "fictional": true,
-      "skin_colour": "#F0CBA9",
-      "hair_colour": "#D9D7CF",
-      "outfit_colour": "#9776B3"
-    },
-    {
-      "id": "kit_morales",
-      "name": "Kit Morales",
-      "pronouns": "they/them",
-      "sex": "female",
-      "age_band": "adult",
-      "body_type": "athletic",
-      "outfit": "casual clothes",
-      "outfit_style": "casual",
-      "hair": "ponytail",
-      "home": "story:world_west_end_workshop",
-      "schedule": [
-        {
-          "start_hour": 0,
-          "end_hour": 24,
-          "place": "story:world_west_end_workshop"
-        }
-      ],
-      "personality": "A fictional independent printmaker working at an outdoor table by the Reedy Riverwalk, not a representative of Artisphere. Cheerful about mistakes and serious about crediting collaborators.",
-      "greetings": [
-        "The West End gives you patterns everywhere you look. My press gives you ink everywhere you don't. Help me turn one into the other?",
-        "Walk the exterior studies, bring me a reference photo, and solve the stencil proof. Deliver the clean edition to the West End exchange, arrange the little display, and come back for print number one.",
-        "Print number one always belongs to the person who helped make it possible. Yours has the honest-to-goodness experimental ink blot on the back."
-      ],
-      "dialogue_id": "kit_morales",
-      "requires": "q_mike_pizza",
-      "story": true,
-      "fictional": true,
-      "skin_colour": "#C18A62",
-      "hair_colour": "#32251F",
-      "outfit_colour": "#B65B45"
-    },
-    {
-      "id": "ellis_cho",
-      "name": "Ellis Cho",
-      "pronouns": "he/him",
-      "sex": "male",
-      "age_band": "adult",
-      "body_type": "slim",
-      "outfit": "furman clothes",
-      "outfit_style": "furman",
-      "hair": "long",
-      "home": "story:world_furman_desk",
-      "schedule": [
-        {
-          "start_hour": 0,
-          "end_hour": 24,
-          "place": "story:world_furman_desk"
-        }
-      ],
-      "personality": "A fictional student who makes audio postcards and writes every melody in note names. Curious about history, easily amused by recording mistakes, and attentive to people who prefer visual cues.",
-      "greetings": [
-        "I'm making an audio postcard about the tower. Can you help me remember a tune long enough to record the rest of the story?",
-        "Find the listening marker, echo three short phrases, and photograph the tower from the land approach. Walk the postcard stops, then help me write the caption about the old and new campuses.",
-        "I finally got a clean take. Then I kept the part where we laughed anyway. That's the part that sounds most like the afternoon."
-      ],
-      "dialogue_id": "ellis_cho",
-      "requires": "q_mike_pizza",
-      "story": true,
-      "fictional": true,
-      "skin_colour": "#E2B98E",
-      "hair_colour": "#251F24",
-      "outfit_colour": "#72538F"
-    },
-    {
-      "id": "ravi_mercer",
-      "name": "Ravi Mercer",
-      "pronouns": "he/him",
-      "sex": "male",
-      "age_band": "adult",
-      "body_type": "average",
-      "outfit": "cycling clothes",
-      "outfit_style": "cycling",
-      "hair": "cap",
-      "home": "story:world_hampton_workshop",
-      "schedule": [
-        {
-          "start_hour": 0,
-          "end_hour": 24,
-          "place": "story:world_hampton_workshop"
-        }
-      ],
-      "personality": "A fictional neighborhood repair volunteer with a talent for wheel truing and an alarming pencil-loss rate. Values steady handoffs and shared tools over racing.",
-      "greetings": [
-        "Repair afternoon is nearly ready. Nearly is doing a lot of work in that sentence. Want to help with the supply relay?",
-        "Balance the pannier load, carry the order to the Cafe pickup, then ride our three handoff stops back toward Hampton. Take a courtyard photo and help me print the crew's spoke card.",
-        "The tools made it, the bikes got fixed, and I only lost two pencils. A personal best. Your spoke card has earned a place in the crew's album."
-      ],
-      "dialogue_id": "ravi_mercer",
-      "requires": "q_mike_pizza",
-      "story": true,
-      "fictional": true,
-      "skin_colour": "#956247",
-      "hair_colour": "#30231C",
-      "outfit_colour": "#338EAB"
-    },
-    {
-      "id": "june_bell",
-      "name": "June Bell",
-      "pronouns": "they/them",
-      "sex": "male",
       "face": "oval",
-      "age_band": "adult",
-      "body_type": "slim",
-      "outfit": "hoodie clothes",
-      "outfit_style": "hoodie",
-      "hair": "crop",
-      "home": "story:world_cleanville_desk",
+      "home": "story:shanna_library",
       "schedule": [
         {
           "start_hour": 0,
           "end_hour": 24,
-          "place": "story:world_cleanville_desk"
+          "place": "story:shanna_library"
         }
       ],
-      "personality": "Fictional neighborhood volunteer who notices small practical ways to make people feel welcome.",
+      "personality": "Librarian in the South Carolina Room at Hughes Main Library, where Greenville's local history, old maps and family stories are kept.",
       "greetings": [
-        "The neighborhood is preparing a community opening. Want to help?",
-        "Your current task is on the mission card. We can take it one stop at a time.",
-        "You helped make room for somebody else. That is a good reason to celebrate."
+        "Welcome to Hughes Main Library. I'm Shanna Raines, from the South Carolina Room: local history, old maps and family stories.",
+        "Every place in Greenville has a story somewhere in the stacks. Your next stop is on the mission card.",
+        "Good to see you again."
       ],
-      "dialogue_id": "june_bell",
-      "requires": "q_mike_pizza",
+      "dialogue_id": "shanna_raines",
+      "requires": null,
       "story": true,
-      "fictional": true,
-      "skin_colour": "#B67F56",
-      "hair_colour": "#37231B",
-      "outfit_colour": "#54815B"
-    },
-    {
-      "id": "coach_lena",
-      "name": "Coach Lena",
-      "pronouns": "they/them",
-      "sex": "male",
-      "face": "oval",
-      "age_band": "adult",
-      "body_type": "slim",
-      "outfit": "hoodie clothes",
-      "outfit_style": "hoodie",
-      "hair": "crop",
-      "home": "story:world_fluor_coach",
-      "schedule": [
-        {
-          "start_hour": 0,
-          "end_hour": 24,
-          "place": "story:world_fluor_coach"
-        }
-      ],
-      "personality": "Fictional community coach who welcomes beginners; not an employee or representative of the Greenville Drive.",
-      "greetings": [
-        "The neighborhood is preparing a community opening. Want to help?",
-        "Your current task is on the mission card. We can take it one stop at a time.",
-        "You helped make room for somebody else. That is a good reason to celebrate."
-      ],
-      "dialogue_id": "coach_lena",
-      "requires": "q_mike_pizza",
-      "story": true,
-      "fictional": true,
-      "skin_colour": "#B67F56",
-      "hair_colour": "#37231B",
-      "outfit_colour": "#C76B4B"
+      "skin_colour": "#F7D9C4",
+      "hair_colour": "#3B2A20",
+      "outfit_colour": "#5A4A6E"
     }
   ]
 }
