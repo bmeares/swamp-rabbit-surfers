@@ -1,0 +1,135 @@
+extends RefCounted
+# Title screen and the New Game flow, before any world exists (from check_b39_ui.gd "_title_flow"):
+# slot list rows, New Game → Story → difficulty (Easy focused) → Wardrobe → Start writes the slot (look + level),
+# Back / B walks back one step, and the panels fit 1280x800 and a phone in portrait.
+
+var s
+var host: Node
+
+func _new_host():
+	if host and is_instance_valid(host):
+		host.free()
+		await s.frames(2)
+	if s.has_meta("start_slot"): s.remove_meta("start_slot")
+	host = load("res://main.tscn").instantiate()
+	s.root.add_child(host)
+	await s.frames(3)
+
+func _inside(c: Control, what: String):
+	if c == null:
+		s.check(false, what + " (missing)")
+		return
+	var vr: Rect2 = s.root.get_visible_rect()
+	s.check(vr.grow(1.0).encloses(c.get_global_rect()), "%s (%s in %s)" % [what, c.get_global_rect(), vr.size])
+
+func _txt(row: Node, n: String) -> String:
+	var l: Label = row.find_child(n, true, false) if row else null
+	return l.text if l else ""
+
+func run(smoke) -> void:
+	s = smoke
+	load("res://world/env.gd").save_quality("Basic")
+	s.root.size = Vector2i(1280, 800)
+	s.write_json("user://slot_1.json", {"bucks": 1234, "owned": ["bike"], "found": [], "free_play": false, "difficulty": 1, "schema": 2,
+		"quests": {"q_mike_pizza": {"step": 1}}, "done": [], "rabbit_ears": ["a", "b"], "time": {"day": 2, "season": "spring", "hour": 9.0}})
+	s.write_json("user://slot_2.json", {"bucks": 40, "owned": [], "found": [], "free_play": true, "schema": 2, "playtime_s": 4000.0,
+		"time": {"day": 0, "season": "winter", "hour": 22.0}})
+	var img := Image.create(320, 180, false, Image.FORMAT_RGB8)
+	img.fill(Color(0.2, 0.5, 0.3))
+	img.save_jpg("user://slot_2_thumb.jpg")
+	s.write_json("user://slots.json", {"active": 1, "legacy_migrated": true})
+	await _new_host()
+	var m = host.menus
+	s.check(m.title_ui != null and m.title_ui.get_node_or_null("Menu/Wardrobe") == null, "title screen up, no global Wardrobe button")
+	m.show_slots(false)
+	await s.frames(4)
+	var shade: Control = m.title_ui.get_node_or_null("ModeChoice")
+	if not s.check(shade != null, "the slot list opens"): return
+	var r1: Node = shade.find_child("Slot1", true, false)
+	var r2: Node = shade.find_child("Slot2", true, false)
+	var r3: Node = shade.find_child("Slot3", true, false)
+	var t1: TextureRect = r1.find_child("Thumb", true, false) if r1 else null
+	var t2: TextureRect = r2.find_child("Thumb", true, false) if r2 else null
+	s.check(t1 != null and t1.get_meta("placeholder", false) and t2 != null and not t2.get_meta("placeholder", true), "slot pictures: placeholder for an old save, the picture when there is one")
+	s.check(_txt(r1, "Headline").contains("STORY") and _txt(r1, "Headline").contains("MEDIUM"), "slot row: mode and difficulty (%s)" % _txt(r1, "Headline"))
+	s.check(_txt(r1, "Mission").contains("Hot Pizza, Cool Ride") and _txt(r1, "Mission").contains("Step 2 of 2"), "slot row: mission and step (%s)" % _txt(r1, "Mission"))
+	s.check(_txt(r1, "World") == "Day 3  ·  Spring  ·  Morning" and _txt(r1, "Stats").contains("1,234 Rabbit Bucks") and _txt(r1, "Stats").contains("2 ears"), "slot row: day / season / time, bucks, ears (%s | %s)" % [_txt(r1, "World"), _txt(r1, "Stats")])
+	s.check(_txt(r2, "Headline").contains("FREE PLAY") and _txt(r2, "World").contains("1h 06m played") and _txt(r3, "Mission").contains("Empty"), "free play row with play time; an empty slot offers a new game")
+	_inside(shade.get_node_or_null("Center/Panel"), "slot list fits 1280x800")
+	s.root.size = Vector2i(720, 1560)
+	await s.frames(4)
+	_inside(shade.get_node_or_null("Center/Panel"), "slot list fits a phone in portrait")
+	s.root.size = Vector2i(1280, 800)
+	await s.frames(2)
+	m.get_node("/root/ControllerUI").back()
+	await s.frames(2)
+	s.check(m.title_ui.get_node_or_null("ModeChoice") == null, "Back / B closes the slot list")
+	# New Game: first empty slot → Story → difficulty → Wardrobe → Start
+	m.show_slots(true)
+	await s.frames(4)
+	shade = m.title_ui.get_node("ModeChoice")
+	var fo: Control = s.root.gui_get_focus_owner()
+	var slot3: Node = shade.find_child("Slot3", true, false)
+	s.check(fo != null and slot3 != null and slot3.is_ancestor_of(fo), "New Game: focus on the first empty slot")
+	(slot3.find_child("Choose", true, false) as Button).pressed.emit()
+	await s.frames(3)
+	shade = m.title_ui.get_node_or_null("ModeChoice")
+	if not s.check(shade != null and shade.find_child("Story", true, false) != null, "New Game: Story / Free play choice"): return
+	(shade.find_child("Story", true, false) as Button).pressed.emit()
+	await s.frames(3)
+	shade = m.title_ui.get_node_or_null("ModeChoice")
+	var easy: Button = shade.find_child("Easy", true, false) if shade else null
+	s.check(shade != null and shade.get_meta("difficulty_picker", false) and easy != null and shade.find_child("Medium", true, false) != null and shade.find_child("Hard", true, false) != null,
+		"the difficulty picker follows Story: Easy, Medium, Hard")
+	await s.frames(2)
+	s.check(easy != null and s.root.gui_get_focus_owner() == easy and (easy.find_child("Blurb", true, false) as Label).text.length() > 10, "Easy is focused (the default) and each level has a description")
+	_inside(shade.get_node_or_null("Center/Panel"), "difficulty picker fits 1280x800")
+	m.get_node("/root/ControllerUI").back()
+	await s.frames(3)
+	shade = m.title_ui.get_node_or_null("ModeChoice")
+	s.check(shade != null and shade.find_child("Story", true, false) != null and not shade.get_meta("difficulty_picker", false), "B goes back from the difficulty picker to Story / Free play")
+	(shade.find_child("Story", true, false) as Button).pressed.emit()
+	await s.frames(3)
+	shade = m.title_ui.get_node("ModeChoice")
+	(shade.find_child("Medium", true, false) as Button).pressed.emit()
+	await s.frames(4)
+	var wd: Control = m.get_node_or_null("Wardrobe")
+	if not s.check(wd != null and wd.new_game and wd.find_child("Bodytype", true, false) != null and wd.find_child("Outfit", true, false) != null and wd.find_child("Start", true, false) != null,
+		"the Wardrobe (body type, clothing, Start) opens after the difficulty"): return
+	_inside(wd.get_node_or_null("Panel"), "wardrobe fits 1280x800")
+	m.get_node("/root/ControllerUI").back()
+	await s.frames(3)
+	shade = m.title_ui.get_node_or_null("ModeChoice")
+	s.check(shade != null and shade.get_meta("difficulty_picker", false), "B leaves the wardrobe back to the difficulty picker")
+	(shade.find_child("Medium", true, false) as Button).pressed.emit()
+	await s.frames(4)
+	wd = m.get_node("Wardrobe")
+	(wd.rows.build.buttons[1] as Button).pressed.emit()
+	wd.step("outfit", 1)
+	var want: Dictionary = wd.look.duplicate()
+	(wd.find_child("Start", true, false) as Button).pressed.emit()  # select_slot's reload is a no-op here (no current scene)
+	await s.frames(3)
+	var d = s.raw("user://slot_3.json") if FileAccess.file_exists("user://slot_3.json") else null
+	s.check(d is Dictionary and d.get("appearance", {}).get("build", "") == "female" and d.get("appearance", {}).get("outfit", "") == want.outfit and int(d.get("difficulty", 0)) == 1
+		and d.get("new_slot", false) and not d.get("free_play", true), "Start writes slot 3: the chosen look, Medium, a new story slot (%s)" % [d])
+	var idx = s.raw("user://slots.json")
+	s.check(idx is Dictionary and int(idx.get("active", 0)) == 3, "slot 3 is the active slot")
+	# Free play skips the difficulty; the wardrobe fits a phone in portrait
+	s.root.size = Vector2i(720, 1560)
+	await _new_host()
+	host.menus.show_mode_choice(4)
+	await s.frames(3)
+	var sh: Control = host.menus.title_ui.get_node("ModeChoice")
+	var fp: Button = sh.find_child("Free play", true, false) if sh.find_child("Free play", true, false) else sh.find_child("Freeplay", true, false)
+	fp.pressed.emit()
+	await s.frames(4)
+	wd = host.menus.get_node_or_null("Wardrobe")
+	s.check(wd != null and wd.new_game, "Free play goes straight to the Wardrobe (no difficulty)")
+	if wd: _inside(wd.get_node_or_null("Panel"), "wardrobe fits a phone in portrait")
+	if wd: wd.back()
+	s.root.size = Vector2i(1280, 800)
+	await s.frames(2)
+	host.free()
+	await s.frames(2)
+	# leave slot 3 out of the way of the later modules: the world boots on the fixture save
+	s.write_json("user://slots.json", {"active": 6, "legacy_migrated": true})

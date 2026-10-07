@@ -1,0 +1,121 @@
+extends RefCounted
+# Story chain and missions, live (from check_b35_story.gd and check_b39_cast.gd section 3): a new story starts with Mike,
+# next_mission walks the six chapters in order and each grants its ear, gigs wait for Mike's first shift and for their
+# giver's chapter, every World Mission and reachable gig starts and completes at Easy / Medium / Hard with the final talk
+# to its real giver standing in town, every quest place resolves, the briefings name no invented people.
+
+var s
+var host: Node
+var c
+
+func run(smoke) -> void:
+	s = smoke
+	host = s.host
+	c = s.c
+	var ears = s.stub_ears()
+	s.fresh_story_save()
+	c.spawn_npcs()
+	var Q: Dictionary = c.data.quests
+	# every place every quest step names resolves on the map
+	var unresolved: Array = []
+	var off_map := 0
+	for q in Q.values():
+		if not c.quest_reachable(q):
+			off_map += 1
+			continue
+		for sp in q.steps:
+			for k in ["place", "from", "to"]:
+				if sp.get(k) is String and not str(sp[k]).begins_with(("wander:")) and not str(sp[k]).begins_with("neighborhood:") and c.place(sp[k]) == null: unresolved.append("%s %s" % [q.id, sp[k]])
+	s.check(unresolved.is_empty(), "every reachable quest's places resolve (%d quests, %d outside the map and hidden)%s" % [Q.size(), off_map, s.list(unresolved)])
+	# the chain
+	s.check(c.next_mission().get("id", "") == "q_mike_pizza" and not c.story_complete(), "a new story starts with Mike; story not complete")
+	var seq: Array = []
+	for id in s.CHAIN:
+		seq.append(c.next_mission().get("id", ""))
+		if id == "q_tima_daycare": s.check(not c.quest_available(Q.q_knox_district), "Knox waits for Tina")
+		s.finish_quest(id)
+		s.clear_ui()
+	s.check(seq == s.CHAIN, "next_mission walks the chain in order: %s" % [seq])
+	s.check(ears.granted == s.CHAIN, "each chapter granted its ear: %s" % [ears.granted])
+	s.check(c.story_complete() and not c.next_gig().is_empty(), "story complete; gigs open")
+	var rows: Array = load("res://ui/journal.gd").mission_rows(c)
+	s.check(rows.size() == 6 and str(rows[5].title).begins_with("Final Chapter") and rows.all(func(r): return r.status == "done"), "journal: six story rows, the last the Final Chapter")
+	# gating after Mike's first shift (b39 CAST)
+	_reset(["q_mike_pizza"])
+	var gate_bad: Array = []
+	for q in Q.values():
+		if not c.is_gig(q) or not c.quest_reachable(q) or q.has("requires") and q.requires != null and q.requires != "q_mike_pizza" and not q.requires in s.CHAIN: continue
+		var expect_open: bool = q.giver in ["main_st_mike", "cameron_campbell", "shanna_raines"] and c.quest_requirements(q).all(func(r): return r == "q_mike_pizza")
+		if c.quest_available(q) != expect_open: gate_bad.append(q.id)
+	s.check(gate_bad.is_empty(), "after Mike's first shift only Mike's, Cameron's and Shanna's gigs open; the others wait for their giver's chapter%s" % s.list(gate_bad))
+	# start + complete everything at every tier
+	_reset(s.CHAIN)
+	c.spawn_npcs()
+	var present: Array = s.CAST.filter(func(id): return c.npcs.has(id))
+	s.check(present.size() == s.CAST.size(), "after the story all eight stand in town: %s" % [present])
+	var world_ids: Array = Q.values().filter(func(q): return q.get("world_mission", false)).map(func(q): return q.id)
+	var gig_ids: Array = Q.values().filter(func(q): return c.is_gig(q) and not q.get("world_mission", false) and c.quest_reachable(q)).map(func(q): return q.id)
+	for l in 3:
+		_reset(s.CHAIN)
+		if l > 0: s.DIFF.set_level(host, l)
+		var failed: Array = []
+		var unpaid: Array = []
+		for id in world_ids + gig_ids:
+			var q: Dictionary = Q[id]
+			for r in c.quest_requirements(q):
+				if not c.quest_completed(r) and Q.has(r):
+					s.finish_quest(r)
+					s.clear_ui()
+			if not c.quest_available(q):
+				failed.append(id + " (not available)")
+				continue
+			c.start_quest(id)
+			if not host.save.quests.has(id):
+				failed.append(id + " (did not start)")
+				continue
+			var b0 := int(host.save.bucks)
+			var guard := 0
+			while host.save.quests.has(id) and int(host.save.quests[id].step) < q.steps.size() - 1 and guard < 12:
+				c.advance(id)
+				guard += 1
+			var last: Dictionary = q.steps[-1]
+			if host.save.quests.has(id) and last.type == "talk_to":
+				if not c.npcs.has(last.npc): failed.append(id + " (giver not in town)")
+				c.event("talk_to", str(last.npc))
+			elif host.save.quests.has(id):
+				c.advance(id)
+			s.clear_ui()
+			if host.save.quests.has(id) or not c.quest_completed(id):
+				failed.append(id + " (not completed)")
+				continue
+			if int(host.save.bucks) - b0 != s.DIFF.bucks(host, int(q.get("reward_bucks", 0)), l): unpaid.append(id)
+		s.check(failed.is_empty() and unpaid.is_empty(), "%s: all %d World Missions and %d gigs start, complete with the real giver, and pay their tier%s" % [s.DIFF.name(l), world_ids.size(), gig_ids.size(), s.list(failed + unpaid.map(func(x): return x + " (pay)"))])
+	s.DIFF.set_level(host, 0)
+	host.save.erase("difficulty")
+	# the Accept greeting caps at three offers, plus Just chat
+	_reset(["q_mike_pizza"])
+	c.spawn_npcs()
+	c.open_talk("cameron_campbell")
+	var accepts := 0
+	var chat := false
+	for ch in c.talk.get_children():
+		if ch is Button:
+			if ch.text.begins_with("Accept: "): accepts += 1
+			if ch.text == "Just chat": chat = true
+	c.close_talk()
+	s.check(accepts >= 1 and accepts <= 3 and chat, "Cameron's greeting: %d Accept buttons (max 3) and Just chat" % accepts)
+	# briefings as the game builds them name no invented people
+	var names := ["Mira", "Devon", "Nell", "Kit Morales", "Ellis Cho", "Ravi", "June Bell", "Coach Lena", "Tima"]
+	var hits: Array = []
+	var MB = load("res://content/mission_briefing.gd")
+	for id in Q:
+		var t: String = MB.instruction(host, id)
+		for nm in names:
+			if RegEx.create_from_string("\\b" + nm + "\\b").search(t): hits.append("%s: %s" % [id, nm])
+	s.check(hits.is_empty(), "mission briefings name only real people%s" % s.list(hits))
+	s.fresh_story_save()
+
+func _reset(done: Array):
+	s.fresh_story_save()
+	host.save.done = done.duplicate()
+	host.save.story_completed = done.duplicate()

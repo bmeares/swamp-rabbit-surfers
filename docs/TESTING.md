@@ -1,5 +1,17 @@
 # Testing without touching shipped data
 
+## The release gate (b39 onward)
+
+The release gate is **`tools/smoke/run_smoke.sh`** (about 3 min 12 s, hard cap 6 min) plus the export-side checks that `tools/build_release.py` already runs (pack contents, pack load, Android assets, the Linux `--quit-after` smoke). Nothing else is required. The per-area deep checks are optional; run them with `tools/run_check.sh <name>` (temp user dir, 180 s default timeout, log in `build/checks/`). docs/TEST-SUITE.md lists every check, what it covers, which are archived and why, and which deep checks go with which area.
+
+### Note for release agents
+
+1. Run `tools/smoke/run_smoke.sh` once on the final tree, after the last agent edit and before `build_release.py`. Exit 0 and `SMOKE SUITE PASS` mean go. Paste its summary line into your checkpoint.
+2. On a FAIL, read the `SMOKE.check FAIL` lines it prints (the full logs are in `build/smoke/<stamp>/`). A failing module names the area: send it to that area's owner. Do not re-run it hoping for a pass. Five runs on 2026-10-06 were 191-193 s with no flakes.
+3. Don't run old per-round checks as a gate, don't run `tools/archive/*` or `check_all.sh` (archived), and don't loop over `tools/check_*`. The 2026-10-06 gate (45+ min, cancelled) was made of exactly those, and several of them hang until their timeout.
+4. To show the gate still catches breakage: `SMOKE_BREAK=cast tools/smoke/run_smoke.sh` must FAIL (in-memory fault injection, no file is touched).
+5. When a round adds a feature that must never regress, add one fast assertion to the matching `tools/smoke/mod_*.gd` (keep each module well under its budget). Don't add a new full-boot check to the gate.
+
 Checks have overwritten shipped data twice:
 - b35: `tools/check_all.sh`'s osm step regenerated `game/data/*.json` and reset 258 `.import` size limits to 1024.
 - b36: `tools/check_focus.py` called `focus.build()`, which rewrote `game/data/focus.json` and `data/geo/focus.geojson`.
@@ -52,21 +64,16 @@ Without bwrap (the Mac), there are no read-only mounts and only the compare runs
 
 Snapshots of failed runs are kept in `build/.data-guard/` (it's gitignored). Delete them when you're done.
 
-## tools/check_all.sh
+## tools/check_all.sh (archived)
 
-- Takes `/tmp/srs-checkall.lock` itself. Set `SRS_CHECKALL_LOCKED=1` if you already hold it. Never run two suites at once.
-- Snapshots once, then runs every step through `with_data_guard.sh --no-snapshot`. The `assets` step uses `--policy=import` and every other step uses `strict`. It compares at the end, and also on an early exit or an interrupt.
-- Prints `== data_guard: PASS` or `== data_guard: FAIL (snapshot kept in ...)`. `SRS_CHECK_RESTORE=1` restores what the suite changed.
-- Unsets `SRS_ALLOW_DATA_WRITE`, so no generator can write even if your shell exported it.
-- The osm step is opt-in (`SRS_CHECK_OSM=1`) and runs on a scratch copy.
-- check_assets runs `dedupe_textures.py` / `texture_imports.py` with `--check` only.
-- Other options: `SRS_CHECK_CONTINUE=1`, `SRS_CHECK_ONLY="a b"`, `SRS_KNOWN_FAIL` (default `jank`).
+The old 30-step suite moved to `tools/archive/check_all.sh` in b39. Several of its steps fail on retired content, it took 20+ minutes, and it hadn't been run since b35. The gate is now `tools/smoke/run_smoke.sh` (above). To guard a single run, use `tools/with_data_guard.sh` directly (below) or `tools/run_check.sh --guard <name>`. `tools/check_osm_sandbox.sh` still runs on its own.
 
 ## A single check
 
 ```sh
-tools/with_data_guard.sh -- sh -c 'cd game && godot --headless --path . -s ../tools/check_ui.gd'
-tools/with_data_guard.sh -- python3 tools/check_focus.py
+tools/run_check.sh check_b39_cast                     # temp XDG_DATA_HOME, timeout, log in build/checks/
+tools/run_check.sh --guard check_focus.py             # the same under the data guard
+tools/with_data_guard.sh -- sh -c 'cd game && godot --headless --path . -s ../tools/check_b39_ui.gd'
 ```
 
 If you run a Godot check directly instead, always give it its own user dir: `XDG_DATA_HOME=$(mktemp -d /tmp/srs-data.XXXXXX)`. Many checks back up, overwrite and "restore" `user://save.json` and `settings.json`, and the game itself saves as it plays. The real user dir still holds fixtures from old unisolated runs, such as `b28_*_fixture.json` and `lifestyle_test.json`. On the Mac, use `tools/mac_isolated_run.sh`.
