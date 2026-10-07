@@ -1,5 +1,6 @@
 # Reuses the isolated actual-host setup helpers from the b24 regression suite.
 extends "res://../tools/check_b24_world_missions.gd"
+# RETIRED 2026-10-06 (b39 release): stale after b39 CAST: invented givers removed; superseded by check_b39_cast.
 
 func run():
 	BRIEFING = load("res://content/mission_briefing.gd")

@@ -19,6 +19,8 @@ extends CanvasLayer
 const MENUS = preload("res://ui/menus.gd")
 const TOUCH = preload("res://ui/touch_controls.gd")
 const MINIMAP = preload("res://ui/minimap.gd")
+const LAYOUT = preload("res://ui/ui_layout.gd")
+const SLOTS = preload("res://ui/slot_info.gd")
 const INK := MENUS.INK
 const TEXT := MENUS.TEXT
 const ACCENT := MENUS.ACCENT
@@ -180,6 +182,17 @@ func _ready():
 	_layout()
 	get_viewport().size_changed.connect(_layout)
 	_legacy()
+	# b39: one arbiter places every transient panel so none draws over another (ui/ui_layout.gd)
+	add_child(LAYOUT.new(main, self))
+	LAYOUT.add(card, "tl", 0, {"reserve": true})
+	LAYOUT.add(minimap, "tr", 0, {"reserve": true})
+	LAYOUT.add(boundary_card, "tc", 0)
+	LAYOUT.add(prompt, "bc", 0)
+	LAYOUT.add(toast, "bc", 1)
+	LAYOUT.add(tcard, "tc", 3)
+	# b39 per-slot looks: a save from before them adopts the old global look once, so later changes stay in their slot
+	if main and main.get("save") is Dictionary and not (main.save.get("appearance") is Dictionary):
+		main.save["appearance"] = load("res://player/player.gd").saved_look(main.save)
 	if main and main.get("content") and main.content:
 		_index_places(main.content.places)
 
@@ -477,7 +490,8 @@ func _process_body(dt: float):
 	var ex = _explore()
 	var photo: bool = (main.get("content") != null and main.content != null and main.content.get("photo_cam") != null) or (ex != null and ex.photo != null and ex.photo.active)
 	var modal: bool = ControllerUI.blocks_gameplay() or (main.get("map") != null and main.map.visible) or (main.menus != null and (main.menus.pause_ui != null or main.menus.title_ui != null))
-	visible = p != null and not photo and main.menus != null and main.menus.title_ui == null
+	visible = p != null and not photo and main.menus != null and main.menus.title_ui == null and not get_tree().root.has_meta("srs_capture")
+	if p != null: SLOTS.count_play(main, dt)  # b39: play time for the slot list
 	if not visible:
 		return
 	root.visible = not modal and (not main.lifestyle or main.lifestyle.concert_return.is_empty())

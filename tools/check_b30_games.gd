@@ -1,4 +1,5 @@
 extends SceneTree
+# RETIRED 2026-10-06 (b39 release): stale after b39 CAST: invented givers removed; superseded by check_b39_cast.
 # b30 in-world mission games: hop, tricks and build replace every tabletop layout.
 # godot --headless --path game --script ../tools/check_b30_games.gd [-- --render]
 const OUT := "res://../build/b30-qa/"

@@ -2,9 +2,10 @@ extends CanvasLayer
 # b32 Greenville notes: when a mission step finishes, one short, sourced piece of real Greenville history
 # appears beside the action for a few seconds and is filed in Pause → Journal → Greenville Lore.
 # Never modal, never in the way: it waits while a conversation, menu, chapter scene or world game runs.
-const INK := Color("14261f")
-const GOLD := Color("e5bc6b")
-const CREAM := Color("fffaf0")
+# b39 polish: the menus palette (warm ink, gold, cream) like every other card, not the old green-black
+const INK := preload("res://ui/menus.gd").INK
+const GOLD := preload("res://ui/menus.gd").ACCENT
+const CREAM := preload("res://ui/menus.gd").TEXT
 const SHOW_S := 14.0
 
 var main: Node
@@ -55,12 +56,14 @@ func _ready():
 	column.add_child(body)
 	footer = Label.new()
 	footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	footer.add_theme_color_override("font_color", Color("b7c9bd"))
+	footer.add_theme_color_override("font_color", Color(CREAM, 0.62))
 	column.add_child(footer)
 	for l in [kicker, title, body, footer]: l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.hide()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
+	# b39: placed by the arbiter (ui/ui_layout.gd) on the right under the minimap; one notice at a time, it waits while held
+	preload("res://ui/ui_layout.gd").add(panel, "tr", 22, {"group": "notice", "coop": true})
 
 # note: {title, text, source, url}
 func show_note(note: Dictionary, heading := "GREENVILLE NOTE"):
@@ -104,7 +107,7 @@ func _process(dt):
 	if blocked:
 		panel.hide()
 		return
-	shown_for += dt
+	if not preload("res://ui/ui_layout.gd").held(panel): shown_for += dt
 	panel.visible = shown_for < SHOW_S
 	panel.modulate.a = clampf(shown_for / 0.4, 0.0, 1.0) * clampf((SHOW_S - shown_for) / 0.8, 0.0, 1.0)
 	if shown_for >= SHOW_S:
@@ -116,7 +119,7 @@ func _layout():
 	var size := get_viewport().get_visible_rect().size
 	var width := minf(size.x - 32 * dp, 380 * dp)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(INK, 0.94)
+	style.bg_color = Color(INK, 0.88)
 	style.border_color = Color(GOLD, 0.8)
 	style.border_width_left = int(4 * dp)
 	style.set_corner_radius_all(int(10 * dp))
@@ -139,3 +142,7 @@ func _layout():
 	# Left column under the HUD card: clear of the centred mission card, the minimap and the
 	# off-screen objective arrow (which hugs the side edges at mid-height).
 	panel.position = Vector2(20 * dp, (size.y * 0.55 if portrait else 100 * dp))
+
+# b39: hidden the moment the pause lands (its _process stops while paused, so it would stay frozen behind the menu)
+func _notification(what):
+	if what == NOTIFICATION_PAUSED and is_instance_valid(panel): panel.visible = false

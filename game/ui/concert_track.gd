@@ -1,7 +1,9 @@
 extends PanelContainer
-# Steve's concert: two lanes (the gentle chart only ever uses the first and third source lanes; the unused two are gone),
-# drawn as a warm stage-light highway in perspective over the live TD Stage view: soft glowing notes, hit sparkles, a combo
-# glow, crowd silhouettes, string lights and the stage's canopy ribs. A song-synchronised chart, one note at a time.
+# Steve's concert: a warm stage-light highway in perspective over the live TD Stage view: soft glowing notes, hit
+# sparkles, a combo glow, crowd silhouettes, string lights and the stage's canopy ribs. A song-synchronised chart, one note
+# at a time. b39 RHYTHM: the lane count follows the story difficulty (DIFF.lanes: Easy 2 = the 2.17 chart unchanged,
+# Medium 3, Hard 4). Every lane has its own colour AND note shape (circle, square, triangle, diamond) so it reads without
+# colour, and its own key / face button / D-pad direction / touch button.
 var life: Node
 var dp := 1.0
 var row: HBoxContainer
@@ -22,7 +24,14 @@ var phrase_hits := 0
 var encore: Button
 var lane_buttons: Array[Button] = []
 var sparks: Array = []
-var lane_flash := [0.0, 0.0]
+var lane_flash: Array = [0.0, 0.0]
+var lanes := 2
+var colors: Array = COLORS
+var color_names: Array = COLOR_NAMES
+var pad_labels: Array = PAD_LABELS
+var key_labels: Array = KEY_LABELS
+var shapes: Array = ["circle", "diamond"]
+var pass_ratio := PASS_RATIO
 var crowd: Array = []
 const COLORS = [Color("ffb347"),Color("7cc8ff")]  # amber and sky: warm and cool stage gels, also told apart by note shape
 const COLOR_NAMES = ["Amber","Sky"]
@@ -30,12 +39,32 @@ const PAD_LABELS = ["A","X"]
 const PAD_BUTTONS = [JOY_BUTTON_A,JOY_BUTTON_X]
 const PAD_ALIASES = [JOY_BUTTON_B,JOY_BUTTON_Y]  # B / Y score too (never exit)
 const KEY_LABELS = ["D","J"]
+# b39: lane sets per lane count (2 is the 2.17 set above). Left to right; pads read around the face-button diamond
+# (X left, A bottom, B right, Y top) and the D-pad mirrors it, keys sit under the home-row fingers. Colours are
+# luminance-separated warm/cool gels and every lane also has its own note shape.
+const MINT := Color("6fe3b4")
+const ROSE := Color("f59ad6")
+const LANE_SETS := {
+	3: {"colors": [Color("ffb347"), MINT, Color("7cc8ff")], "names": ["Amber", "Mint", "Sky"], "shapes": ["circle", "square", "diamond"],
+		"pad": ["X", "A", "B"], "buttons": [JOY_BUTTON_X, JOY_BUTTON_A, JOY_BUTTON_B], "aliases": [-1, JOY_BUTTON_Y, -1],
+		"dpad": [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT], "keys": ["D", "F", "J"]},
+	4: {"colors": [Color("ffb347"), MINT, ROSE, Color("7cc8ff")], "names": ["Amber", "Mint", "Rose", "Sky"], "shapes": ["circle", "square", "triangle", "diamond"],
+		"pad": ["X", "A", "B", "Y"], "buttons": [JOY_BUTTON_X, JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_Y], "aliases": [-1, -1, -1, -1],
+		"dpad": [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT], "keys": ["D", "F", "J", "K"]},
+}
+# Melodic contours for the 3- and 4-lane charts: one 8-note figure per 16-beat phrase of the song, cycling, so each
+# phrase has its own shape (runs, mirrored runs, call-and-answer pairs) instead of a random scatter.
+const CONTOURS := {
+	3: [[0,1,2,1, 0,2,1,2], [2,1,0,1, 2,0,1,0], [0,0,2,2, 1,1,0,2], [1,0,1,2, 1,2,1,0]],
+	4: [[0,1,2,3, 2,1,0,1], [3,2,1,0, 1,2,3,2], [0,2,1,3, 0,2,1,3], [1,1,2,2, 0,3,1,2], [3,3,0,0, 2,1,2,1]],
+}
 const APPROACH_SECONDS := 5.0
 const HIT_WINDOW := .34
 const PERFECT_WINDOW := .14
 const HOLD_GRACE := .22
 const MIN_NOTE_GAP := 1.2
-const PASS_RATIO := .4
+const PASS_RATIO := .4  # Easy; the live goal is pass_ratio (DIFF.concert_pass_ratio: .40 / .42 / .45)
+const DIFF_PATH := "res://content/difficulty.gd"
 const BEAT := 60.0 / 89.1
 const PERSPECTIVE := 2.4
 const INK := Color("120a05")
@@ -46,6 +75,60 @@ var device_style := ""
 # A source-chart lane lands on the left (0, 1) or right (2, 3) of the two-lane highway.
 static func slot_of(lane: int) -> int:
 	return 0 if lane < 2 else 1
+
+# The lane a chart note is drawn in: b39 charts carry "slot"; the Easy (2.17) chart keeps its source lanes.
+static func slot_for(note: Dictionary) -> int:
+	return int(note["slot"]) if note.has("slot") else slot_of(int(note.lane))
+
+static func lane_count(main) -> int:
+	if main == null or not ResourceLoader.exists(DIFF_PATH): return 2
+	return clampi(int(load(DIFF_PATH).lanes(main)), 2, 4)
+
+static func goal_ratio(main) -> float:
+	if main == null or not ResourceLoader.exists(DIFF_PATH): return PASS_RATIO
+	return float(load(DIFF_PATH).concert_pass_ratio(main))
+
+# b39: the chart for 2, 3 or 4 lanes. 2 is exactly gentle_chart (2.17). 3 keeps the same song-synced notes (one every
+# two beats) spread over three lanes; 4 adds a passing note between them in the second half of every 16-beat phrase
+# (the song's busier bars), still from the authored timestamps and never closer than ~0.6 s. Lanes follow CONTOURS.
+static func chart_for(source: Array, count: int) -> Array:
+	var base := gentle_chart(source)
+	if count <= 2: return base
+	var times: Array = []
+	for n in base: times.append(float(n.t))
+	if count >= 4:
+		var phrase_len := BEAT * 16.0
+		var t0 := float(base[0].t)
+		var extra: Array = []
+		for i in base.size() - 1:
+			var a := float(base[i].t)
+			var b := float(base[i + 1].t)
+			if base[i].has("hold") or fmod(a - t0, phrase_len) < phrase_len * .5: continue
+			var best := -1.0
+			for s in source:  # the authored note closest to the middle of the gap
+				var st := float(s.t)
+				if st <= a + .6 or st >= b - .6: continue
+				if best < 0 or absf(st - (a + b) * .5) < absf(best - (a + b) * .5): best = st
+			if best > 0: extra.append(best)
+		times.append_array(extra)
+		times.sort()
+	var chart: Array = []
+	var phrase := -1
+	var j := 0
+	var t_start := float(times[0])
+	for t in times:
+		var p := int((float(t) - t_start) / (BEAT * 16.0))
+		if p != phrase:
+			phrase = p
+			j = 0
+		var figure: Array = CONTOURS[count][p % CONTOURS[count].size()]
+		var slot := int(figure[j % figure.size()])
+		j += 1
+		chart.append({"t": float(t), "lane": slot, "slot": slot})
+	for i in range(7, chart.size() - 1, 8):
+		var room := float(chart[i + 1].t) - float(chart[i].t) - .4
+		if room >= .5: chart[i]["hold"] = minf(1.0, room)
+	return chart
 
 static func gentle_chart(source: Array) -> Array:
 	var chart: Array = []
@@ -75,7 +158,8 @@ func _ready():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var empty := StyleBoxEmpty.new()
 	add_theme_stylebox_override("panel",empty)
-	notes = gentle_chart(JSON.parse_string(FileAccess.get_file_as_string("res://data/concert_chart.json")).notes)
+	set_lanes(lane_count(life.main if life else null))
+	pass_ratio = goal_ratio(life.main if life else null)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1964
 	for i in 34:  # a small, seeded crowd: x across the width, size, bob phase, raised arms
@@ -91,16 +175,7 @@ func _ready():
 	row.offset_bottom = -8
 	row.add_theme_constant_override("separation", 14)
 	canvas.add_child(row)
-	for slot in 2:
-		var b := Button.new()
-		b.text = PAD_LABELS[slot]+" · "+COLOR_NAMES[slot]
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.focus_mode = Control.FOCUS_NONE
-		b.button_down.connect(strike.bind(slot))
-		b.button_up.connect(release_lane.bind(slot))
-		_style_lane_button(b, slot)
-		row.add_child(b)
-		lane_buttons.append(b)
+	_build_lane_buttons()
 	back = Button.new()
 	back.text = "Exit · Start / Esc"
 	back.focus_mode = Control.FOCUS_NONE
@@ -117,8 +192,76 @@ func _ready():
 	get_viewport().size_changed.connect(layout)
 	layout()
 
+# b39: picks the lane set and builds the chart for 2, 3 or 4 lanes (also used by tools/check_b39_rhythm.gd).
+func set_lanes(count: int):
+	lanes = clampi(count, 2, 4)
+	if lanes == 2:
+		colors = COLORS; color_names = COLOR_NAMES; pad_labels = PAD_LABELS; key_labels = KEY_LABELS; shapes = ["circle", "diamond"]
+	else:
+		var ls: Dictionary = LANE_SETS[lanes]
+		colors = ls.colors; color_names = ls.names; pad_labels = ls.pad; key_labels = ls.keys; shapes = ls.shapes
+	lane_flash.resize(lanes)
+	lane_flash.fill(0.0)
+	notes = chart_for(JSON.parse_string(FileAccess.get_file_as_string("res://data/concert_chart.json")).notes, lanes)
+	judged.clear(); held.clear(); next_miss = 0
+	if row: _build_lane_buttons()
+
+func _build_lane_buttons():
+	for b in lane_buttons: b.queue_free()
+	lane_buttons.clear()
+	for slot in lanes:
+		var b := Button.new()
+		b.text = pad_labels[slot]+" · "+color_names[slot]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.focus_mode = Control.FOCUS_NONE
+		b.button_down.connect(strike.bind(slot))
+		b.button_up.connect(release_lane.bind(slot))
+		_style_lane_button(b, slot)
+		row.add_child(b)
+		lane_buttons.append(b)
+
+# Keyboard: D/F | J/K and the arrows on two lanes (2.17); D F J (K = J) on three; D F J K on four. Arrows run
+# Left, Down, (Up,) Right across the lanes.
+func key_slot(e: InputEventKey) -> int:
+	return key_slot_for(lanes, e)
+
+static func key_slot_for(lanes: int, e: InputEventKey) -> int:  # shared with ui/parade_track.gd
+	var pk: int = e.physical_keycode
+	var kc: int = e.keycode
+	if lanes == 2:
+		if pk in [KEY_D,KEY_F] or kc in [KEY_LEFT,KEY_DOWN]: return 0
+		if pk in [KEY_J,KEY_K] or kc in [KEY_RIGHT,KEY_UP]: return 1
+		return -1
+	if pk == KEY_D or kc == KEY_LEFT: return 0
+	if pk == KEY_F or kc == KEY_DOWN: return 1
+	if lanes == 3:
+		if kc == KEY_UP: return 1
+		if pk in [KEY_J, KEY_K] or kc == KEY_RIGHT: return 2
+		return -1
+	if pk == KEY_J or kc == KEY_UP: return 2
+	if pk == KEY_K or kc == KEY_RIGHT: return 3
+	return -1
+
+# Pad: A X (B Y also score) on two lanes, plus D-pad left/right; X A B (Y = A) on three; X A B Y on four; the D-pad
+# mirrors the face buttons on 3/4.
+func pad_slot(button: int) -> int:
+	return pad_slot_for(lanes, button)
+
+static func pad_slot_for(lanes: int, button: int) -> int:  # shared with ui/parade_track.gd
+	if lanes == 2:
+		var s: int = PAD_BUTTONS.find(button)
+		if s < 0: s = PAD_ALIASES.find(button)
+		if s < 0: s = [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT].find(button)
+		return s
+	var ls: Dictionary = LANE_SETS[lanes]
+	var slot: int = ls.buttons.find(button)
+	if slot < 0 and button >= 0: slot = ls.aliases.find(button)
+	if slot < 0: slot = ls.dpad.find(button)
+	if slot < 0 and lanes == 3 and button == JOY_BUTTON_DPAD_UP: slot = 1
+	return slot
+
 func _style_lane_button(b: Button, slot: int):
-	var c: Color = COLORS[slot]
+	var c: Color = colors[slot]
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var st := StyleBoxFlat.new()
 		st.bg_color = Color(c, .30 if state == "pressed" else .14)
@@ -139,7 +282,7 @@ func strike(slot: int):
 	var error := HIT_WINDOW
 	for i in range(maxi(0,next_miss-2),notes.size()):
 		if float(notes[i].t) > now+HIT_WINDOW: break
-		if judged.has(i) or slot_of(int(notes[i].lane)) != slot: continue
+		if judged.has(i) or slot_for(notes[i]) != slot: continue
 		var delta := absf(now-float(notes[i].t))
 		if delta < error: best = i; error = delta
 	if best < 0:
@@ -181,7 +324,7 @@ func _process(_dt):
 		if phrase_hits>=8:energy=mini(100,energy+15);points+=500
 		phrase_hits=0;phrase=new_phrase;feedback_until=clock()+2
 	encore.disabled=energy<100
-	encore.text=("Encore!" if energy>=100 else "Encore %d%%" % energy)+( "" if preload("res://ui/touch_controls.gd").wanted() else " · "+shoulder_label() if ControllerUI.pad_active else " · Space")
+	encore.text=("Encore charging %d%%" % energy) if energy<100 else "Encore ready!"+( "" if preload("res://ui/touch_controls.gd").wanted() else " · "+shoulder_label() if ControllerUI.pad_active else " · Space")
 	while next_miss < notes.size() and float(notes[next_miss].t) < clock()-HIT_WINDOW:
 		if not judged.has(next_miss):
 			judged[next_miss] = false
@@ -193,9 +336,7 @@ func _process(_dt):
 func _input(e):
 	if e is InputEventKey and not e.echo:
 		if e.physical_keycode==KEY_SPACE and e.pressed:boost();get_viewport().set_input_as_handled();return
-		var slot: int = -1
-		if e.physical_keycode in [KEY_D,KEY_F] or e.keycode in [KEY_LEFT,KEY_DOWN]: slot = 0
-		elif e.physical_keycode in [KEY_J,KEY_K] or e.keycode in [KEY_RIGHT,KEY_UP]: slot = 1
+		var slot: int = key_slot(e)
 		if slot >= 0:
 			if e.pressed:strike(slot)
 			else:release_lane(slot)
@@ -203,8 +344,7 @@ func _input(e):
 	elif e is InputEventJoypadButton:
 		ControllerUI.pad_active = true
 		if e.button_index==JOY_BUTTON_LEFT_SHOULDER and e.pressed:boost();get_viewport().set_input_as_handled();return
-		var slot: int = PAD_BUTTONS.find(e.button_index)
-		if slot < 0: slot = PAD_ALIASES.find(e.button_index)
+		var slot: int = pad_slot(e.button_index)
 		if slot >= 0:
 			if e.pressed:strike(slot)
 			else:release_lane(slot)
@@ -215,10 +355,11 @@ func _input(e):
 func _geom() -> Dictionary:
 	var row_top := size.y - 66.0 * dp
 	var g := {}
-	g.hit_y = row_top - 34.0 * dp
+	g.hit_y = row_top - 52.0 * dp  # b39: room between the rings' glow and the lane buttons
 	g.h = clampf(size.y * .52, 190.0 * dp, 470.0 * dp)
 	g.cx = size.x * .5
-	g.near_w = minf(size.x * .92, 560.0 * dp)
+	g.near_w = minf(size.x * .92, (560.0 + 80.0 * (lanes - 2)) * dp)  # 2 lanes: 560 (2.17)
+	g.lane_w = g.near_w / lanes
 	g.norm = 1.0 - 1.0 / (1.0 + PERSPECTIVE)
 	return g
 
@@ -256,11 +397,12 @@ func _draw():
 		PackedColorArray([Color(INK, 0), Color(INK, 0), Color(INK, .78), Color(INK, .78)]))
 	# the road: dark warm glass fading into the distance, a lit lane tint each side
 	_quad(g, 0.0, 1.05, -.5, .5, Color(.09, .05, .03, .66), Color(.09, .05, .03, 0.0))
-	for slot in 2:
-		var x0 := -.5 + .5 * slot
+	var inv := 1.0 / lanes
+	for slot in lanes:
+		var x0 := -.5 + inv * slot
 		var flash: float = clampf((lane_flash[slot] - now) / .16, 0.0, 1.0)
 		var base := .10 + .30 * flash + (.12 if held.has(slot) else 0.0)
-		_quad(g, 0.0, 1.05, x0 + .015, x0 + .485, Color(COLORS[slot], base), Color(COLORS[slot], 0.0))
+		_quad(g, 0.0, 1.05, x0 + .03 * inv, x0 + .97 * inv, Color(colors[slot], base), Color(colors[slot], 0.0))
 	# beat lines sweeping toward the ring
 	for i in 8:
 		var t := (float(i) + 1.0 - beat_phase) * BEAT / APPROACH_SECONDS
@@ -269,8 +411,9 @@ func _draw():
 		var pb := _p(g, t, .5)
 		draw_line(pa, pb, Color(GLOW, .22 * (1.0 - t)), maxf(1.0, 2.0 * dp * _sc(t)))
 	# rails and the centre divider, with string-light bulbs riding the outer rails
-	for x in [-.5, 0.0, .5]:
-		draw_polyline(PackedVector2Array([_p(g, 0.0, x), _p(g, .5, x), _p(g, 1.05, x)]), Color(GLOW, .55 if x != 0.0 else .25), 2.0 * dp, true)
+	for k in lanes + 1:
+		var x := -.5 + inv * k
+		draw_polyline(PackedVector2Array([_p(g, 0.0, x), _p(g, .5, x), _p(g, 1.05, x)]), Color(GLOW, .55 if k == 0 or k == lanes else .25), 2.0 * dp, true)
 	for i in 14:
 		var t := fmod((float(i) + beat_phase) / 14.0, 1.0)
 		for x in [-.5, .5]:
@@ -295,16 +438,16 @@ func _draw():
 	if clock() < encore_until:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, .75, .35, .06 + .04 * sin(now * 8.0)))
 	# the rings
-	for slot in 2:
-		var cp := _p(g, 0.0, -.25 + .5 * slot)
-		var r: float = g.near_w * .095
+	for slot in lanes:
+		var cp := _p(g, 0.0, _sx(slot))
+		var r: float = g.lane_w * .19
 		var flash2: float = clampf((lane_flash[slot] - now) / .16, 0.0, 1.0)
-		_glow(cp, r * 1.6, Color(COLORS[slot], .45 + .5 * flash2), 4)
+		_glow(cp, r * 1.6, Color(colors[slot], .45 + .5 * flash2), 4)
 		draw_set_transform(cp, 0.0, Vector2(1.0, .58))
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(COLORS[slot].lightened(.35), .95), 4.0 * dp, true)
-		draw_arc(Vector2.ZERO, r * .72, 0.0, TAU, 32, Color(COLORS[slot], .5), 2.0 * dp, true)
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(colors[slot].lightened(.35), .95), 4.0 * dp, true)
+		draw_arc(Vector2.ZERO, r * .72, 0.0, TAU, 32, Color(colors[slot], .5), 2.0 * dp, true)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		var key_hint: String = PAD_LABELS[slot] if device_style == "pad" else KEY_LABELS[slot] if device_style == "keys" else ""
+		var key_hint: String = pad_labels[slot] if device_style == "pad" else key_labels[slot] if device_style == "keys" else ""
 		if key_hint != "": draw_string(heading, cp + Vector2(-5.0 * dp * key_hint.length(), 7.0 * dp), key_hint, HORIZONTAL_ALIGNMENT_CENTER, -1, int(20 * dp), Color(CREAM, .85))
 	# notes (far to near so the near ones sit on top)
 	var last := notes.size() - 1
@@ -313,25 +456,26 @@ func _draw():
 		var delta := float(notes[i].t) - clock()
 		if delta > APPROACH_SECONDS: continue
 		if delta < -HIT_WINDOW or judged.has(i): continue
-		var slot := slot_of(int(notes[i].lane))
+		var slot := slot_for(notes[i])
 		var t := delta / APPROACH_SECONDS
-		var sx := -.25 + .5 * slot
-		var c: Color = COLORS[slot]
+		var sx := _sx(slot)
+		var c: Color = colors[slot]
+		var hw := .12 / lanes
 		var duration := float(notes[i].get("hold", 0))
 		var np := _p(g, t, sx)
 		if duration > 0.0:
 			var t1 := minf(1.1, t + duration / APPROACH_SECONDS)
-			_quad(g, maxf(t, 0.0), t1, sx - .06, sx + .06, Color(c, .75), Color(c, .12))
-		_note(np, g.near_w * .062 * _sc(t), c, slot, 1.0 - clampf(t - .75, 0.0, .25) * 3.0)
+			_quad(g, maxf(t, 0.0), t1, sx - hw, sx + hw, Color(c, .75), Color(c, .12))
+		_note(np, g.lane_w * .124 * _sc(t), c, slot, 1.0 - clampf(t - .75, 0.0, .25) * 3.0)
 	for slot in held.keys():
 		var t1 := clampf((float(held[slot].end) - clock()) / APPROACH_SECONDS, 0.0, 1.1)
-		var sx: float = -.25 + .5 * slot
-		_quad(g, 0.0, t1, sx - .07, sx + .07, Color(1, 1, 1, .85), Color(COLORS[slot], .15))
+		var sx: float = _sx(slot)
+		_quad(g, 0.0, t1, sx - .14 / lanes, sx + .14 / lanes, Color(1, 1, 1, .85), Color(colors[slot], .15))
 	# hit sparkles
 	for sp in sparks:
 		var age := (now - float(sp.born)) / .7
-		var cp := _p(g, 0.0, -.25 + .5 * sp.slot)
-		var c: Color = COLORS[sp.slot].lightened(.4)
+		var cp := _p(g, 0.0, _sx(sp.slot))
+		var c: Color = colors[sp.slot].lightened(.4)
 		var rays := 14 if sp.perfect else 8
 		for k in rays:
 			var ang := TAU * k / rays + float(sp.born) * 3.0
@@ -380,18 +524,31 @@ func _draw():
 	draw_rect(meter, Color(INK, .7))
 	draw_rect(Rect2(meter.position, Vector2(meter.size.x * energy / 100.0, meter.size.y)), Color(GLOW, .9 if energy < 100 else .7 + .3 * sin(now * 8.0)))
 	# the line of feedback above the ring
-	var line: String = feedback if clock() < feedback_until else "%d / %d notes · Goal %d" % [life.hits.size(), notes.size(), ceili(notes.size() * PASS_RATIO)]
+	var line: String = feedback if clock() < feedback_until else "%d / %d notes · Goal %d" % [life.hits.size(), notes.size(), ceili(notes.size() * pass_ratio)]
 	var fs := int(24 * dp) if clock() < feedback_until else int(17 * dp)
 	var ty: float = g.hit_y - g.h - 26.0 * dp
 	ty = maxf(ty, plate.end.y + 56.0 * dp)
 	draw_string_outline(heading, Vector2(0, ty), line, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, int(6 * dp), Color(INK, .9))
 	draw_string(heading, Vector2(0, ty), line, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color("ffe2a4"))
 
-# One soft stage-light orb. Amber is a circle, sky a diamond, so lanes read without colour.
+func _sx(slot: int) -> float:  # lane centre across the highway (-0.5 .. 0.5); two lanes: -0.25, 0.25
+	return -.5 + (slot + .5) / lanes
+
+# One soft stage-light orb. Each lane has its own shape (amber circle, mint square, rose triangle, sky diamond), so lanes
+# read without colour.
 func _note(p: Vector2, r: float, c: Color, slot: int, fade: float):
 	r = maxf(r, 3.0)
 	_glow(p, r * 1.5, Color(c, .55 * fade), 4)
-	if slot == 0:
+	var shape: String = shapes[slot]
+	if shape == "square":
+		draw_rect(Rect2(p - Vector2(r, r) * .92, Vector2(r, r) * 1.84), Color(c.lightened(.08), fade))
+		draw_rect(Rect2(p - Vector2(r, r) * .55, Vector2(r, r) * 1.1), Color(c.lightened(.55), fade))
+		draw_circle(p + Vector2(-r * .3, -r * .35), r * .17, Color(1, 1, 1, .85 * fade))
+	elif shape == "triangle":
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r * 1.25), p + Vector2(r * 1.15, r * .8), p + Vector2(-r * 1.15, r * .8)]), Color(c.lightened(.08), fade))
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r * .62), p + Vector2(r * .58, r * .42), p + Vector2(-r * .58, r * .42)]), Color(c.lightened(.55), fade))
+		draw_circle(p + Vector2(-r * .12, -r * .2), r * .15, Color(1, 1, 1, .85 * fade))
+	elif shape == "circle":
 		draw_circle(p, r, Color(c.lightened(.08), fade))
 		draw_circle(p, r * .62, Color(c.lightened(.55), fade))
 		draw_circle(p + Vector2(-r * .25, -r * .3), r * .2, Color(1, 1, 1, .85 * fade))
@@ -414,8 +571,9 @@ func layout():
 	back.text = "Exit" if touch else "Exit · Start" if ControllerUI.pad_active else "Exit · Esc"
 	back.size = Vector2(maxf(140*dp, back.get_combined_minimum_size().x), 44*dp)
 	back.position = Vector2(size.x-back.size.x-14*dp,12)
-	for i in 2:
-		lane_buttons[i].text = COLOR_NAMES[i] if touch else PAD_LABELS[i]+" · "+COLOR_NAMES[i] if ControllerUI.pad_active else KEY_LABELS[i]+" · "+COLOR_NAMES[i]
-		lane_buttons[i].add_theme_font_size_override("font_size", int(20 * dp))
+	row.add_theme_constant_override("separation", int((14 if lanes == 2 else 10) * dp))
+	for i in lanes:
+		lane_buttons[i].text = color_names[i] if touch else pad_labels[i]+" · "+color_names[i] if ControllerUI.pad_active else key_labels[i]+" · "+color_names[i]
+		lane_buttons[i].add_theme_font_size_override("font_size", int((20 if lanes < 4 else 18) * dp))
 		for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
-			lane_buttons[i].add_theme_color_override(state,COLORS[i].lightened(.25))
+			lane_buttons[i].add_theme_color_override(state,colors[i].lightened(.25))

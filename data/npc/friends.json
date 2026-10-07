@@ -1,5 +1,5 @@
 {
-  "_doc": "b36 SOCIAL: friendship with named residents (game/content/friends.gd). Source of truth; game/data/content/friends.json is a byte-identical copy. Points come from a daily chat, finished gigs and chapters, gifts and photo requests; there is no decay. levels[i].at is the points needed for level i (0..5 hearts). Each level unlocks: 1 a new line, 2 a secret hint (the secrets group's gossip), 3 a keepsake for your home (home group grant_item), 4 an outfit or accessory from the wardrobe store (granted free), 5 a special keepsake and a short personal moment (cutscene). Gift ids are in gifts[]; loves / likes / dislikes match a gift id or one of its tags. Real public figures (Knox White, Shannon Lavrine, Tina Belge, Mary McGowan, Steve Eager, Main St Mike) only talk about their public roles and public Greenville places.",
+  "_doc": "b36 SOCIAL: friendship with named residents (game/content/friends.gd). Source of truth; game/data/content/friends.json is a byte-identical copy. Points come from a daily chat, finished gigs and chapters, gifts and photo requests; there is no decay. levels[i].at is the points needed for level i (0..5 hearts). Each level unlocks: 1 a new line, 2 a secret hint (the secrets group's gossip), 3 a keepsake for your home (home group grant_item), 4 an outfit or accessory from the wardrobe store (granted free), 5 a special keepsake and a short personal moment (cutscene). Gift ids are in gifts[]; loves / likes / dislikes match a gift id or one of its tags. Real public figures (Knox White, Shannon Lavrine, Tina Belge, Mary McGowan, Steve Eager, Main St Mike, Cameron Campbell, Shanna Raines) only talk about their public roles and public Greenville places.",
   "levels": [
     {"at": 0, "name": "Neighbor"},
     {"at": 20, "name": "Acquaintance"},
@@ -526,77 +526,23 @@
       "special": {"name": "Community Opening ribbon", "desc": "A piece of the ribbon from the Community Opening, framed.", "kind": "wall", "color": "e3bb63"},
       "moment": ["Come stand at the rail. Listen to the water.", "People said we couldn't give the river back to the city. Look at it now.", "This is your city too. Thank you for helping build it."]
     },
-    "mira_sutton": {
-      "loves": ["river_stone", "coffee_beans"], "likes": ["nature", "coffee"], "dislikes": ["wrapped_gift"],
-      "love_line": "A stone from the bank. I'll log where you found it.",
-      "lines": ["Unity Park's restored river banks give the Reedy room to flood without hurting anyone.", "My clipboard has been through three floods. It's very brave.", "I like questions more than answers. Answers end the conversation.", "I want everyone to look at a river and see a whole living system.", "You ask good questions. Keep asking."],
-      "keepsake": {"name": "Battered clipboard", "desc": "Mira's old clipboard, retired with honors.", "kind": "wall", "color": "8a6b3d"},
-      "outfit": ["outfit_rain", "hat_bucket_reedy"],
-      "special": {"name": "Field notebook", "desc": "A field notebook with your observations copied in Mira's tidy hand.", "kind": "shelf", "color": "6f7a45"},
-      "moment": ["Look at the bank with me. What do you see?", "That's a heron track, and a mussel shell. The river's healthy here.", "Thanks for looking closely. Not many do."]
-    },
-    "devon_pratt": {
-      "loves": ["postcard_print", "pastry_box"], "likes": ["art", "photo", "sweets"], "dislikes": ["flowers"],
-      "love_line": "A postcard print! I'll pin it on my map wall.",
-      "lines": ["A good map tells you where you can rest, not just where to go.", "I have nineteen pencils on me. Right now. That's normal.", "Detours are where the best memories happen.", "I want a map of Greenville where every bench is marked.", "You read my maps the way I hoped people would."],
-      "keepsake": {"name": "Pencil bundle", "desc": "Seven of Devon's pencils, tied with string. He has more.", "kind": "shelf", "color": "e3bb63"},
-      "outfit": ["back_daypack_bwg", "jersey_swamp_green"],
-      "special": {"name": "Hand-drawn Greenville map", "desc": "Devon's map of Greenville with your favorite places marked.", "kind": "wall", "color": "547cac"},
-      "moment": ["Let's take a detour. This way.", "See? A bench, a view, and nobody else here. That's a good detour.", "Thanks for wandering with me."]
-    },
-    "nell_calder": {
-      "loves": ["wildflowers", "honey"], "likes": ["flowers", "nature", "sweets"], "dislikes": ["pizza_box"],
-      "love_line": "Wildflowers! The bees will be jealous.",
-      "lines": ["Pollinator gardens need native plants. Bees and butterflies evolved with them.", "My bookmarks are shaped like insects. The students loved them. So do I.", "I taught science for thirty-one years. The best experiments fit in a jar.", "I want every school yard to have a pollinator patch.", "You'd have been a great student. Curious and careful."],
-      "keepsake": {"name": "Insect bookmark", "desc": "A paper bookmark shaped like a monarch butterfly.", "kind": "shelf", "color": "e8955a"},
-      "outfit": ["hat_straw_market", "outfit_gardener"],
-      "special": {"name": "Pressed flower frame", "desc": "Native wildflowers pressed and labelled by Nell.", "kind": "wall", "color": "6aa86a"},
-      "moment": ["Shh. Look at the coneflower.", "A monarch. On its way south to Mexico. It stopped here, in our garden.", "Thank you for helping make this place."]
-    },
-    "kit_morales": {
-      "loves": ["postcard_print", "bubble_tea"], "likes": ["art", "photo", "drink"], "dislikes": ["greens"],
-      "love_line": "A print! Can I make a woodcut from it? With credit, of course.",
-      "lines": ["The West End has patterns everywhere: brick, ironwork, shadows of the bridge.", "My press gets ink on everything. Including the press.", "Mistakes in printmaking are just new prints.", "I want to run a free print table every weekend by the river.", "Every print I make now has your name in the credits."],
-      "keepsake": {"name": "Test print", "desc": "A test print of the Reedy, with an ink thumbprint.", "kind": "wall", "color": "2f6f8f"},
-      "outfit": ["jersey_mill_indigo", "paint_mill_brick"],
-      "special": {"name": "Woodcut of your postcard", "desc": "Kit's woodcut print based on one of your postcards. Credited.", "kind": "wall", "color": "c8483c"},
-      "moment": ["Pull the press with me. Ready? Lift.", "Look at that. Your first print.", "Credited to both of us. That's how I like it."]
-    },
-    "ellis_cho": {
-      "loves": ["coffee_beans", "postcard_print"], "likes": ["coffee", "art", "photo"], "dislikes": ["bbq_plate"],
-      "love_line": "A postcard! I'll write a melody for it.",
-      "lines": ["The Furman Bell Tower sits on the lake. I record it at different hours for my audio postcards.", "I write every melody in note names. C, E, G. Like a recipe.", "My best recording was ruined by a goose. I kept it. The goose has a solo.", "I want to make an audio postcard for every place in Greenville.", "You're in my next recording. Footsteps on the bridge."],
-      "keepsake": {"name": "Cassette tape", "desc": "An audio postcard of Furman Lake at dawn, featuring a goose.", "kind": "shelf", "color": "b0532e"},
-      "outfit": ["hat_beanie_paris", "back_sling_market"],
-      "special": {"name": "Sheet music", "desc": "A melody Ellis wrote for you, in note names.", "kind": "wall", "color": "f4e9c8"},
-      "moment": ["Put the headphones on. Listen.", "That's you, on the bridge, and the bells, and the lake.", "Your audio postcard. Thanks for being in it."]
-    },
-    "ravi_mercer": {
-      "loves": ["coffee_beans", "picnic_sandwich"], "likes": ["coffee", "food"], "dislikes": ["flowers"],
-      "love_line": "Coffee! I lost my pencil again, so this is how I'll cope.",
-      "lines": ["Repair afternoons fix bikes for free. Bring a flat, leave with a smile.", "I lose a pencil a day. They go somewhere. Somewhere, there is a pile.", "A wheel is true when every spoke shares the load. Same with a team.", "I want a community tool library in every neighborhood.", "You're a steady handoff. The best kind of teammate."],
-      "keepsake": {"name": "Truing stand key", "desc": "Ravi's spare truing key, on a ring with a lost-and-found pencil.", "kind": "shelf", "color": "2b2b2b"},
-      "outfit": ["wheels_glow", "back_daypack_bwg"],
-      "special": {"name": "Wheel clock", "desc": "A bike wheel turned into a wall clock by Ravi.", "kind": "wall", "color": "4eaac0"},
-      "moment": ["Hold this spoke. No, gently. Now turn.", "Feel it? It's true. You did that.", "We make a good team."]
-    },
-    "june_bell": {
-      "loves": ["flowers", "jam"], "likes": ["flowers", "sweets", "baked"], "dislikes": ["river_stone"],
-      "love_line": "Flowers! For the welcome table. You know how to make people feel at home.",
-      "lines": ["I meet everybody new to town. I keep a list of names on my clipboard.", "The clipboard does most of the work. I just smile.", "When I moved here, someone met me on Main Street with a muffin. I've been paying it forward ever since.", "I want every newcomer to feel at home in a week.", "You're not new anymore. You're a neighbor. That's my favorite word."],
-      "keepsake": {"name": "Welcome clipboard", "desc": "June's spare clipboard with your name at the top of the list.", "kind": "wall", "color": "e3bb63"},
+    "cameron_campbell": {
+      "loves": ["coffee_beans", "pastry_box"], "likes": ["coffee", "baked", "flowers"], "dislikes": ["takeout_box"],
+      "love_line": "Coffee! You have no idea how much this helps on a setup morning.",
+      "lines": ["Main Street works because a lot of small things go right at once: trees, sidewalks, benches, people.", "Downtown projects are mostly logistics. Who needs what, where, and by when.", "Court Square is where Main Street meets Court Street. Everybody passes through it sooner or later.", "A clean sidewalk is the first thing a visitor notices and the last thing they remember.", "You show up, you help, and nobody has to ask twice. Thank you."],
+      "keepsake": {"name": "Community Opening clipboard", "desc": "A well-used clipboard with every box checked.", "kind": "wall", "color": "3e5c76"},
       "outfit": ["outfit_gardener", "neck_bandana_peach"],
-      "special": {"name": "First letter", "desc": "June's welcome letter to you, framed.", "kind": "wall", "color": "f4e9c8"},
-      "moment": ["Remember this spot? This is where I met you.", "You were so new. Now look at you. Everybody knows your name.", "Welcome home, neighbor. For real this time."]
+      "special": {"name": "Main Street banner", "desc": "A Community Opening street banner, signed by the volunteer crew.", "kind": "wall", "color": "2f7d5b"},
+      "moment": ["Walk Main Street with me for a minute.", "Every tree, bench and crosswalk out here was somebody's project once.", "Now some of it is yours too. Thank you."]
     },
-    "coach_lena": {
-      "loves": ["picnic_sandwich", "bubble_tea"], "likes": ["food", "drink"], "dislikes": ["ice_cream"],
-      "love_line": "A sandwich for the dugout! Coach approved.",
-      "lines": ["Everybody can play. That's the first rule of my clinic.", "Ice cream in the dugout? Only after a win.", "I was the last kid picked every time. Now I make sure nobody is.", "I want a community league where every kid gets to bat.", "You've got a good swing and a better attitude."],
-      "keepsake": {"name": "Clinic bat", "desc": "A small wooden bat from Coach Lena's clinic.", "kind": "shelf", "color": "a87a45"},
-      "outfit": ["hat_cap", "jersey_swamp_green"],
-      "special": {"name": "Team cap rack", "desc": "A row of clinic caps, with yours in the middle.", "kind": "wall", "color": "2e5c8a"},
-      "moment": ["Step up to the plate. I'll pitch.", "Nice! Right up the middle!", "You belong out here. Never let anyone tell you otherwise."]
+    "shanna_raines": {
+      "loves": ["postcard_print", "coffee_beans"], "likes": ["art", "photo", "coffee"], "dislikes": ["takeout_box"],
+      "love_line": "A print of your own photograph! With your permission, it could go in the local photo file, credited to you.",
+      "lines": ["The South Carolina Room at Hughes Main Library is where Greenville's local history and family history live.", "People come in with one old photograph and leave with a whole story.", "Every street name in Greenville has a reason. Ask, and we'll go looking.", "A library is a place where anyone can sit down and find out more.", "You notice things and you write them down. That makes you a good researcher."],
+      "keepsake": {"name": "Library bookmark", "desc": "A Hughes Main Library bookmark with a pressed leaf.", "kind": "shelf", "color": "7a5c3e"},
+      "outfit": ["hat_beanie_paris", "back_sling_market"],
+      "special": {"name": "Framed old map", "desc": "A reproduction of an old Greenville map, framed for your wall.", "kind": "wall", "color": "b8a07a"},
+      "moment": ["Come look at this old map with me.", "See there, above the falls? That's where Furman's first Greenville campus stood. History is right under our feet.", "Thank you for helping us keep it. You're part of Greenville's story now."]
     }
   }
 }

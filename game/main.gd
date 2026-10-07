@@ -167,7 +167,7 @@ func _apply_physics_tier(q: String):
 	_physics_tier = tier
 	var low := tier in ["Basic", "Low"] or ENV.steam_deck()
 	Engine.physics_ticks_per_second = 30 if low else 60
-	Engine.max_physics_steps_per_frame = 3 if low else 8
+	Engine.max_physics_steps_per_frame = 3 if low else (8 if PerfTelemetry.b39_off else 4)  # b39 PERF: a slow frame no longer spirals (each step runs every sim)
 	get_tree().physics_interpolation = low
 	print("PHYSICS tier=%s ticks=%d max_steps=%d interpolation=%s" % [tier,
 		Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame, get_tree().physics_interpolation])
@@ -214,7 +214,9 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	while not world_ready:
 		await get_tree().process_frame
 	if new_game:
+		var kept_difficulty := int(save.get("difficulty", 0))  # b39: a restart keeps the chosen difficulty
 		save = {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": save.get("outfit", "casual"), "free_play": free_play()}
+		if kept_difficulty > 0: save.difficulty = kept_difficulty
 		if FileAccess.file_exists(SAVE):  # the wardrobe's look (docs/CHECKPOINT-wardrobe.md) carries over like the outfit
 			var old = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 			if old is Dictionary and old.get("appearance") is Dictionary:
@@ -252,6 +254,7 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	# The still covers shader warm-up, but the viewport must draw its sample meshes.
 	get_viewport().disable_3d = false
 	await WARMUP.run(get_tree(), self)
+	if map and map.has_method("warm"): map.warm()  # b39 UI: the map's labels / search index build under the loading still, not on first open
 	w.pump_budget_ms = w.STREAM_BUDGET_MS
 	if is_instance_valid(rider): rider.set_physics_process(true)
 	w.visible = true
@@ -488,7 +491,7 @@ func _plane_use(p: Node3D) -> bool:
 	for pl in planes:
 		if pl.visible and _flat(pl.global_position, p.global_position) < PLANE_RADIUS:
 			if "plane" not in save.owned and not free_play():
-				msg = "You need a pilot licence (quest from Lena at KGMU)."
+				msg = "You need a pilot licence (a mission from Knox White, after the story)."
 				return true
 			pl.visible = false
 			p.mode = "plane"
@@ -783,20 +786,21 @@ func delete_slot(id: int) -> bool:
 	index.close()
 	return true
 
-func create_slot(id: int, mode: String) -> bool:
+func create_slot(id: int, mode: String, difficulty := 0) -> bool:
 	if id < 1 or id > 6 or mode not in ["story", "free"]: return false
 	var path := "user://slot_%d.json" % id
 	if FileAccess.file_exists(path): return false
 	var fresh := {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": "casual", "free_play": mode == "free", "schema": 2, "new_slot": true}
+	if mode == "story" and difficulty > 0: fresh["difficulty"] = clampi(difficulty, 0, 2)  # b39 content/difficulty.gd; absent = Easy
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null: return false
 	file.store_string(JSON.stringify(fresh))
 	return true
 
-func select_slot(id: int, mode := ""):
+func select_slot(id: int, mode := "", difficulty := 0):
 	if id < 1 or id > 6: return
 	var path := "user://slot_%d.json" % id
-	if mode != "" and not create_slot(id, mode): return
+	if mode != "" and not create_slot(id, mode, difficulty): return
 	if not FileAccess.file_exists(path): return
 	if not JSON.parse_string(FileAccess.get_file_as_string(path)) is Dictionary:
 		msg = "This slot could not be read. Its file has been preserved."

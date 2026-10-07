@@ -56,7 +56,7 @@ func _process_body(dt: float):
 			for p in main.players.get_children():
 				nearest = minf(nearest,Vector2(p.global_position.x,p.global_position.z).distance_to(GATE))
 		if not _built and nearest < BUILD_RADIUS:
-			build()
+			build(false)
 		elif _built and nearest > UNLOAD_RADIUS:
 			clear()
 	if not _built: return
@@ -859,14 +859,26 @@ func _people():
 	keeper.position = _point(Vector2(1303,-181))
 	add_child(keeper)
 
-func build():
+# b39 PERF: in play the build is spread over frames (one frame was 266-280 ms on the M1 Mac on the fast-flight bench, the
+# worst single hitch of the route). sync (default, tools / checks) builds it all at once as before.
+var _gen := 0
+func _step(gen: int) -> bool:
+	if not is_inside_tree():
+		return false
+	await get_tree().process_frame
+	return gen == _gen and _built
+
+func build(sync := true):
 	if _built: return
 	_built = true
+	_gen += 1
+	var gen := _gen
 	# The visitor network follows mapped OSM footways inside the City of
 	# Greenville's zoo parcel. Keeping each way separate preserves junctions.
 	var approach := [Vector2(1177,-8),GATE,Vector2(1189,-26)]
 	_path(approach,4.7,"ZooEntranceApproachEdge",true)
 	_path(approach,4.2,"ZooEntranceApproach")
+	if not sync and not await _step(gen): return
 	var path_data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATHS_PATH))
 	for row in path_data.get("paths",[]):
 		var points: Array = []
@@ -875,9 +887,14 @@ func build():
 		var path_width := 3.8 if row.name == "ZooVisitorLoop" else 3.0
 		_path(points,path_width+0.5,row.name+"Edge",true)
 		_path(points,path_width,row.name)
-	for id in HABITATS: _habitat(id,HABITATS[id])
+		if not sync and not await _step(gen): return
+	for id in HABITATS:
+		_habitat(id,HABITATS[id])
+		if not sync and not await _step(gen): return
 	_wooded_boundary()
+	if not sync and not await _step(gen): return
 	_buildings()
+	if not sync and not await _step(gen): return
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
 	for row in data.get("animals",[]):
 		var id: String = row.species_id
@@ -890,9 +907,11 @@ func build():
 			part.visibility_range_end = 220.0
 		add_child(n)
 		animals[id] = n
+		if not sync and not await _step(gen): return
 	_people()
 
 func clear():
+	_gen += 1  # b39: a build still spreading over frames stops
 	if not _built: return
 	for child in get_children(): child.queue_free()
 	animals.clear()

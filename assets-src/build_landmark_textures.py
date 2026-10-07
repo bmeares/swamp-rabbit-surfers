@@ -14,7 +14,7 @@ for name in sys.argv[1:]:
             h=broad*.15+rng.normal(0,.015,(n,n));dy,dx=np.gradient(h);v=np.stack((-dx,dy,np.ones_like(dx)),axis=-1);v/=np.linalg.norm(v,axis=-1,keepdims=True);normal[sl]=np.uint8((v*.5+.5)*255);orm[sl]=[245,211,35]
         orm[:,:,2]=np.minimum(orm[:,:,2],35)
         Image.fromarray(a).save(p);Image.fromarray(normal).save(folder/(name+'_normal.png'));Image.fromarray(orm).save(folder/(name+'_orm.png'))
-    elif name=='unity_atlas':build(folder,name,size=4096,overrides={'paint':(87,46,27),'dark_paint':(55,30,20),'gold':(109,58,30),'wood':(89,72,53),'skin':(151,141,119),'white':(192,191,170),'cloth':(79,130,155),'pants':(97,126,63),'red':(165,68,35)})
+    elif name=='unity_atlas':build(folder,name,size=4096,overrides={'paint':(176,98,48),'dark_paint':(55,30,20),'gold':(150,82,38),'wood':(89,72,53),'skin':(151,141,119),'white':(192,191,170),'cloth':(79,130,155),'pants':(97,126,63),'red':(165,68,35)})
     elif name=='liberty_bridge':build(folder,name,size=4096,overrides={'paint':(195,202,197),'white':(169,170,159),'steel':(116,126,130)})
     elif name=='falls_park':
         build(folder,name,size=4096,overrides={'paint':(75,91,45),'dark_paint':(85,100,53),'rubber':(63,67,61),'steel':(121,117,101),'chrome':(89,96,88),'skin':(159,145,117),'hair':(67,45,26),'white':(191,195,176),'cloth':(153,85,135),'pants':(43,75,37),'gold':(218,175,43),'glass':(63,96,94),'leather':(123,150,146)})

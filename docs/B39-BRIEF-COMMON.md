@@ -1,0 +1,18 @@
+# b39 common rules (all agents read this)
+
+Project: Swamp Rabbit Surfers, a Godot 4.7.2 Greenville exploration game ("A Short Hike / MySims / Animal Crossing for Greenville"). The repo is /home/bmeares/projects/swamp-rabbit-surfers and the game is in game/. 2.17.0 (b38) shipped and is committed as 97107f7; this is b39 → 2.18.0. **Do NOT commit, and do NOT git checkout/reset/stash/restore** (other agents have uncommitted work in the same tree). `git diff` / `git show 97107f7:path` are fine for reading.
+
+- **Godot:** ~/.local/bin/godot, headless only on this box. Give every headless run `XDG_DATA_HOME=$(mktemp -d /tmp/srs-data.XXXXXX)`.
+  - `--check-only -s` gives false errors on the autoload names (PerfTelemetry, ControllerUI). Verify with a real headless load or your check script instead.
+  - A parse error in any file main.gd loads breaks every agent, so verify after every save.
+- **Mac Mini** (`ssh mac`, M1, Metal) is for visual stills and perf timing. Take the lock with `mkdir /tmp/srs-mac.lock` on THIS box, release it (`rmdir`) promptly, and batch your shots into one session. PERF has priority for timing windows; others keep sessions short (< 20 min).
+  - The Mac has no `timeout`. XDG_DATA_HOME is ignored there: use tools/mac_isolated_run.sh (or move `~/Library/Application Support/Godot/app_userdata/Swamp Rabbit Surfers/` aside and restore it).
+- **Disk:** / is small (~30 GB free). Put big scratch (video keyframes, exports, perf captures, temp copies) under /mnt/data_pool/srs-scratch/b39/<agent>/ (2.9 TB free); keep only small final stills in build/b39/<agent>/. /tmp is RAM (tmpfs): delete your temp dirs when done.
+- **Data guard:** see docs/TESTING.md. Generators need `--write`. Don't run tools/check_all.sh.
+- **Rebake:** only WORLD rebakes launch caches (`python3 tools/bake_launch_cache.py --write`), once, near the end, after main says go. Others list files that need a rebake in their checkpoint.
+- **Off-limits:** project.godot and export_presets.cfg (only RELEASE).
+- **Ownership:** each agent owns the files in its brief. game/main.gd is shared: make only tiny additive edits, and re-read right before each Edit. For anything in another agent's files, send the exact request to "main" via SendMessage (main routes it). Agents: RHYTHM, DIFFICULTY, UI, WORLD, PERF.
+- **Difficulty API (owned by DIFFICULTY, used by everyone):** `game/content/difficulty.gd`, a static helper: `const DIFF := preload("res://content/difficulty.gd")`; `DIFF.level(main) -> int` (0 Easy, 1 Medium, 2 Hard; reads `main.save.get("difficulty", 0)`, default Easy so old saves are unchanged), `DIFF.name(level)`, `DIFF.lanes(main) -> int` (2/3/4), `DIFF.reward_mult(main)`, `DIFF.distance_mult(main)`, plus whatever else DIFFICULTY adds. DIFFICULTY creates this file FIRST (within its first few minutes) so others can call it; until then guard with `ResourceLoader.exists`.
+- **Bennett's bar:** calm, beautiful and relaxing; fix what players notice; real Greenville facts; keyboard, controller/Steam Deck and touch for everything (Deck is 1280x800); Steam Deck/Android perf; no sparse art; no invented mechanics beyond what the brief asks without listing them in your checkpoint.
+- **Shell hygiene:** no unbounded background wait loops. Every wait has a timeout (≤ 20 min). Kill your own background shells and Godot processes as soon as their result is in, and before you finish.
+- **Finish:** write docs/CHECKPOINT-b39-<agent>.md (changes, verification, stills paths, files needing a rebake, open issues, any new mechanics you invented). Your final message is a short summary plus the checkpoint path.

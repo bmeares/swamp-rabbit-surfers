@@ -213,7 +213,7 @@ func run():
 			check(summ.get("final", false) and str(summ.step_text).begins_with("Final chapter"), "summary labels the final chapter: " + str(summ.step_text))
 		finish_quest(id)
 		if id == "q_mike_pizza":
-			check(c.quest_available(mill) and c.quest_available(Q.q_world_unity_wetlands), "b36: after Mike's shift, between chapters, gigs and World Missions open")
+			check(c.quest_available(mill) and c.quest_available(Q.q_world_west_end_print), "b36: after Mike's shift, between chapters, gigs and World Missions open")
 			check(c.npc_tag_text(c.npc(mill.giver)).contains("Rabbit Bucks gig"), "the gig tag shows between chapters")
 			check(c.next_mission().get("id", "") == "q_steve_concert", "the story stays first: the next mission is Steve's chapter")
 		if id == "q_knox_district":

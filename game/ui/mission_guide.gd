@@ -87,6 +87,7 @@ func _ready():
 	_build_beacon()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
+	preload("res://ui/ui_layout.gd").add(panel, "tc", 2, {"coop": true})  # b39: placed by the overlap arbiter
 	# b32: the first-steps walkthrough (and last-used input device) and the Greenville notes ride along.
 	onboarding = preload("res://ui/onboarding.gd").new()
 	onboarding.main = main
@@ -195,7 +196,7 @@ func _process(dt):
 		summary = next_summary
 		var lines := summary.split("\n", true, 1)
 		heading.text = lines[0]
-		card.text = lines[1] if lines.size() > 1 else lines[0]
+		card.text = short_objective(lines[1] if lines.size() > 1 else lines[0])
 		var marks: Array = main.content.story_marks()
 		target = Vector3.INF
 		near_action = "Meet here"
@@ -244,7 +245,7 @@ func peek():
 	peek_t = 0.0
 
 func _tick_peek(dt: float, showing: bool):
-	if showing: peek_t += dt
+	if showing and not preload("res://ui/ui_layout.gd").held(panel): peek_t += dt  # b39: a held card keeps its peek
 	var want := 1.0 if showing and peek_t < PEEK_S else 0.0
 	_fade = move_toward(_fade, want, dt / (0.35 if want > _fade else PEEK_FADE))
 	panel.modulate.a = _fade
@@ -328,7 +329,7 @@ func _tick_arrows(dt: float, at: Vector2):
 		return
 	var want := {}
 	var near_goal := not target.is_finite() or at.distance_to(Vector2(target.x, target.z)) < 15.0
-	if road.ready and road.path.size() >= 2 and not near_goal:
+	if road.ready and road.path.size() >= 2 and not near_goal and (not road.has_method("show_arrows") or road.show_arrows(_diff_level())):  # b39 Hard: lighter arrows
 		if road.version != _arrow_ver:
 			_arrow_ver = road.version
 			_arrow_s = road.progress
@@ -442,7 +443,7 @@ func mission_summary() -> Dictionary:
 	var active := quests.has(id)
 	var lines: PackedStringArray = c.mission_text().split("\n", true, 1)
 	var giver: String = str(c.npc(str(q.get("giver", ""))).get("name", "")) if q.get("giver") else ""
-	var out := {"id": id, "title": str(q.get("title", lines[0])), "giver": giver, "objective": lines[1] if lines.size() > 1 else str(q.get("description", "")),
+	var out := {"id": id, "title": str(q.get("title", lines[0])), "giver": giver, "objective": lines[1] if lines.size() > 1 else _diff_text(str(q.get("description", "")), id),
 		"step_text": "", "progress": -1.0, "progress_label": "", "state": "active" if active else "next"}
 	if active:
 		var n: int = q.get("steps", []).size()
@@ -454,3 +455,20 @@ func mission_summary() -> Dictionary:
 			out.progress_label = str(gp.get("label", ""))
 			out.progress = (float(stp) + clampf(float(gp.get("value", 0)) / maxf(1.0, float(gp.get("max", 1))), 0.0, 1.0)) / float(maxi(n, 1))
 	return out
+
+# b39 difficulty (content/difficulty.gd, DIFFICULTY's): guarded so the guide never breaks without it
+func _diff_level() -> int:
+	var d = load("res://content/difficulty.gd") if ResourceLoader.exists("res://content/difficulty.gd") else null
+	return d.level(main) if d else 0
+
+func _diff_text(t: String, id: String) -> String:
+	var d = load("res://content/difficulty.gd") if ResourceLoader.exists("res://content/difficulty.gd") else null
+	return d.text(main, t, [id]) if d and d.has_method("text") else t
+
+# b39 polish: the peek card carries one objective line; a long instruction keeps its first sentence ("Meet Main St Mike at
+# Main St Mike's Pizza." — the beacon and the prompt pill already say "F to talk"). Mission help keeps the full text.
+static func short_objective(t: String) -> String:
+	t = t.strip_edges()
+	if t.length() <= 64: return t
+	var i := t.find(". ")
+	return t.left(i + 1) if i >= 20 else t

@@ -1,4 +1,5 @@
 extends SceneTree
+# RETIRED 2026-10-06 (b39 release): stale after b39 CAST: invented givers removed; superseded by check_b39_cast.
 # b34 cutscenes: new game -> the opening starts over the loading screen -> world beats -> hold-to-skip -> fades into
 # q_mike_pizza already accepted; the post-mission scene follows the victory card once; a pre-mission scene plays before
 # the giver's dialogue once; all persist in the save; loading that save plays no opening.

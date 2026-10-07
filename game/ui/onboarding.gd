@@ -1,171 +1,171 @@
 extends CanvasLayer
-# b32 First steps: a short, skippable walkthrough for a fresh slot (docs/CHECKPOINT-b32-lore-intuitive.md).
-# Move, look, follow the gold beacon, talk with Use, switch rides and open the map. Each tip finishes when
-# the player actually does the thing, in whatever input they use; nothing is timed except the last line.
-# The choice is remembered per device (user://first_steps.json) and per save ("first_steps"), and
-# Help → "Replay first steps" brings it back. This node also feeds ui/input_prompts.gd the last-used device.
+# b39 tutorial (Bennett: "a short tutorial to teach new players how to open the map, take pictures, sprint and jump; can
+# be part of the Main St Mike mission"). Replaces the b32 seven-step "first steps" walkthrough and its welcome modal.
+# Four quiet tips, one at a time, in the left column (placed by ui/ui_layout.gd so they never cover another panel):
+#   Sprint · Jump · Open the map · Take a picture
+# Each finishes when the player actually does it, in whatever input they use, and shows that device's glyph (a key cap,
+# a pad button or the touch button's icon). Never modal, never parks the rider; skip with the Skip button, Backspace
+# or holding View. Only on a new story slot, while Main St Mike's first job (q_mike_pizza) is under way. Remembered
+# per save ("first_steps") and per device (user://first_steps.json "tutorial"). World Missions → Help → "Replay first
+# steps" calls start_tips(). This node also feeds ui/input_prompts.gd the last-used device (note_event).
 const PROMPTS = preload("res://ui/input_prompts.gd")
+const MENUS = preload("res://ui/menus.gd")
+const TOUCH = preload("res://ui/touch_controls.gd")
+const LAYOUT = preload("res://ui/ui_layout.gd")
 const DEVICE_FILE := "user://first_steps.json"
-const INK := Color("14261f")
-const GOLD := Color("e5bc6b")
-const CREAM := Color("fffaf0")
+const QUEST := "q_mike_pizza"
+const GAP_S := 1.2           # pause between one tip finishing and the next appearing
+const DONE_S := 0.9          # the tick mark shows this long
 
 var main: Node
-var stage := ""            # "", "welcome", "tips", "done"
-var index := 0             # current tip while stage == "tips"
-var tips: Array = []       # [{id, title, body: Callable, done: Callable}]
+var stage := ""              # "", "tips", "done"   ("welcome" no longer exists; mission_guide still compares to it)
+var index := 0
+var tips: Array = []         # [{id, title, body: Callable, glyph: action id, done: Callable}]
 var panel: PanelContainer
-var backdrop: ColorRect
 var kicker: Label
 var title: Label
 var body: Label
-var progress: Label
-var buttons: HBoxContainer
-var primary: Button
-var secondary: Button
+var glyph: Control
+var skip_b: Button
 var hold_skip := 0.0
-var moved := 0.0
-var turned := 0.0
-var _last_pos := Vector3.INF
-var _last_yaw := INF
-var _start_mode := ""
-var _finish_t := 0.0
-var _parked_by_us := false
 var dp := 1.0
-var auto_check := true     # checks drive tick() themselves
+var auto_check := true       # checks drive tick() themselves
+var fresh := false           # this session created the slot (main.begin erases "new_slot" once the world is up)
+var forced := false          # start_tips(): replay regardless of the mission
 var _offer_t := 0.0
-var fresh := false         # this session created the slot (see tick)
+var _gap := 0.0
+var _done_t := 0.0
+var _sprint_s := 0.0
+var _jumped := false
+var _photo_saved := false
+var _photo_hooked: Object = null
+var _last_device := ""
 
 func _ready():
 	name = "FirstSteps"
-	layer = 10  # above the mission card (9)
-	backdrop = ColorRect.new()
-	backdrop.color = Color(0.03, 0.06, 0.05, 0.55)
-	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
-	backdrop.hide()
-	add_child(backdrop)
+	layer = 10
 	panel = PanelContainer.new()
 	panel.name = "FirstStepsCard"
-	panel.theme = preload("res://ui/menus.gd").make_theme()
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.theme = MENUS.make_theme()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
-	panel.add_child(column)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(row)
+	glyph = Control.new()
+	glyph.name = "Glyph"
+	glyph.custom_minimum_size = Vector2(64, 52)
+	glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glyph.draw.connect(_draw_glyph)
+	row.add_child(glyph)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(col)
 	var top := HBoxContainer.new()
-	column.add_child(top)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(top)
 	kicker = Label.new()
 	kicker.theme_type_variation = "SmallCaps"
 	kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kicker.add_theme_color_override("font_color", MENUS.ACCENT)
 	top.add_child(kicker)
-	progress = Label.new()
-	progress.theme_type_variation = "SmallCaps"
-	top.add_child(progress)
+	skip_b = Button.new()
+	skip_b.name = "Skip"
+	skip_b.text = "Skip"
+	skip_b.flat = true
+	skip_b.focus_mode = Control.FOCUS_NONE
+	skip_b.tooltip_text = "Skip the tutorial"
+	skip_b.pressed.connect(skip)
+	top.add_child(skip_b)
 	title = Label.new()
+	title.name = "Title"
 	title.theme_type_variation = "Heading"
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(title)
+	col.add_child(title)
 	body = Label.new()
+	body.name = "Body"
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_theme_color_override("font_color", CREAM)
-	column.add_child(body)
-	buttons = HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 10)
-	column.add_child(buttons)
-	primary = Button.new()
-	primary.name = "Primary"
-	primary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	primary.pressed.connect(_on_primary)
-	buttons.add_child(primary)
-	secondary = Button.new()
-	secondary.name = "Secondary"
-	secondary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	secondary.pressed.connect(_on_secondary)
-	buttons.add_child(secondary)
+	body.add_theme_color_override("font_color", MENUS.TEXT)
+	col.add_child(body)
+	for l in [kicker, title, body]: l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.hide()
 	_build_tips()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
+	LAYOUT.add(panel, "tl", 8, {"coop": true, "group": "notice"})  # while a tip is up, other notices wait
 
 func _build_tips():
 	tips = [
-		{"id": "move", "title": "Walk around",
-			"body": func(): return "Use %s to walk. Hold %s to jog. Nothing here can hurt you, and falling in the river just means a swim." % [PROMPTS.key("move"), PROMPTS.key("sprint")],
-			"done": func(): return moved >= 6.0},
-		{"id": "look", "title": "Look around",
-			"body": func(): return "Turn the camera with %s." % PROMPTS.key("look"),
-			"done": func(): return turned >= 1.0},
-		{"id": "beacon", "title": "Follow the gold beacon", "story": true,
-			"body": func(): return "The gold beam, the arrow and the blue arrows on the road lead to your next stop. The card at the top of the screen always says what to do next.",
-			"done": func(): return _near_target(10.0) or _talking() or _any_quest()},
-		{"id": "talk", "title": "Say hello", "story": true,
-			"body": func(): return "%s next to someone to talk. Main St Mike has your first job: a pizza run on a loaner bike." % PROMPTS.action("use"),
-			"done": func(): return _talking() or _any_quest()},
-		{"id": "ride", "title": "Switch rides",
-			"body": func(): return "%s to hop between walking and your rides; hold %s to pick one from the wheel. You earn new rides by helping people around town." % [PROMPTS.action("cycle_mode"), PROMPTS.key("cycle_mode")],
-			"ready": func(): return _can_ride(),
-			"done": func(): return _ride_changed()},
-		{"id": "map", "title": "Open the map",
-			"body": func(): return "%s for the map. Your route is the blue line; places you've visited become fast-travel stops. Close it the same way." % PROMPTS.action("map"),
+		{"id": "sprint", "title": "Sprint", "glyph": "sprint",
+			"body": func(): return ("Hold %s while you move. It works on your bike too." if PROMPTS.device() != "touch" else "Hold %s while you move. It works on your bike too.") % _name("sprint"),
+			"done": func(): return _sprint_s >= 0.5},
+		{"id": "jump", "title": "Jump", "glyph": "jump",
+			"body": func(): return "%s to hop over curbs and benches." % PROMPTS.action("jump"),
+			"done": func(): return _jumped},
+		{"id": "map", "title": "Open the map", "glyph": "map",
+			"body": func(): return "%s. Your route is the blue line. Close it the same way." % PROMPTS.action("map"),
 			"done": func(): return main.get("map") != null and main.map.visible},
-		{"id": "help", "title": "You're set",
-			"body": func(): return "Stuck? The mission card's Help button (or Pause → Current mission) explains every task and what counts. Greenville notes you collect live in Pause → Journal.",
-			"done": func(): return _finish_t >= 7.0},
+		{"id": "photo", "title": "Take a picture", "glyph": "photo",
+			"body": func(): return _photo_text(),
+			"done": func(): return _photo_saved},
 	]
 
-# --- persistence ---------------------------------------------------------------------------
+func _name(id: String) -> String:
+	if id == "sprint":
+		return {"touch": "the Sprint button", "pad": "LT or RT", "kb": "Shift"}[PROMPTS.device()]
+	return PROMPTS.key(id)
+
+func _photo_text() -> String:
+	match PROMPTS.device():
+		"touch": return "Tap the camera button, then Save to keep a postcard."
+		"pad": return "Press RB for the camera, then RT to take the picture."
+	return "Press P for the camera, then Enter to take the picture."
+
+# --- persistence -------------------------------------------------------------------------------------------------
 
 static func device_done() -> bool:
 	if not FileAccess.file_exists(DEVICE_FILE): return false
 	var d = JSON.parse_string(FileAccess.get_file_as_string(DEVICE_FILE))
-	return d is Dictionary and str(d.get("first_steps", "")) in ["done", "skipped"]
+	return d is Dictionary and str(d.get("tutorial", "")) in ["done", "skipped"]
 
 static func remember_device(result: String) -> void:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(DEVICE_FILE)) if FileAccess.file_exists(DEVICE_FILE) else {}
+	if not d is Dictionary: d = {}
+	d.tutorial = result
 	var f := FileAccess.open(DEVICE_FILE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"first_steps": result}))
+	if f: f.store_string(JSON.stringify(d))
 
-# A fresh slot: nothing started and nothing finished. Old saves never get an unexpected tutorial.
+# A new story slot with Mike's first job under way. Old saves never get an unexpected tutorial.
 func wanted() -> bool:
 	if main == null or not fresh or main.save.has("first_steps") or device_done(): return false
-	# b36: the opening scene (content/cutscenes.gd) fades into its mission already accepted; that alone still counts as
-	# fresh, or the welcome only appeared when its offer raced in ahead of the scene's end
-	var qs: Dictionary = main.save.get("quests", {})
-	var cs = main.get("cutscenes")
-	var opening: String = cs.opening_quest() if cs and cs.has_method("opening_quest") else ""
-	return (qs.is_empty() or (qs.size() == 1 and opening != "" and qs.has(opening))) and main.save.get("done", []).is_empty()
+	if main.has_method("free_play") and main.free_play(): return false
+	return main.save.get("quests", {}).has(QUEST)
 
-# --- flow -----------------------------------------------------------------------------------
-
-func offer():
-	stage = "welcome"
-	panel.show()
-	_park(true)
-	_render()
-	primary.grab_focus.call_deferred()
+# --- flow --------------------------------------------------------------------------------------------------------
 
 func start_tips():
-	_park(false)
+	forced = true
 	stage = "tips"
 	index = 0
-	moved = 0.0
-	turned = 0.0
-	_last_pos = Vector3.INF
-	_last_yaw = INF
-	_finish_t = 0.0
-	_had_wheels = false
-	_waiting = false
-	_start_mode = main.me().mode if main.me() else ""
-	_skip_finished()
-	panel.show()
+	_reset_counters()
+	_gap = 0.4
 	_render()
 
+func _reset_counters():
+	_sprint_s = 0.0
+	_jumped = false
+	_photo_saved = false
+	_done_t = 0.0
+
 func skip():
+	if stage != "tips": return
 	_finish("skipped")
-	if main: main.msg = "Tips skipped. Help on the mission card explains any task; replay first steps from Help."
+	if main: main.msg = "Tutorial skipped. Replay it any time from World Missions → Help."
 
 func _finish(result: String):
-	_park(false)
 	stage = "done"
 	panel.hide()
 	if main:
@@ -173,175 +173,148 @@ func _finish(result: String):
 		if main.get("lifestyle") and main.lifestyle and main.lifestyle.has_method("save"): main.lifestyle.save()
 	remember_device(result)
 
-func _on_primary():
-	if stage == "welcome": start_tips()
-	elif stage == "tips" and tips[index].id == "help": _finish("done")
-
-func _on_secondary():
-	skip()
-
-func _park(on: bool):
-	var p = main.me() if main else null
-	if p == null: return
-	if on and not p.parked:
-		p.parked = true
-		_parked_by_us = true
-	elif not on and _parked_by_us:
-		p.parked = false
-		_parked_by_us = false
-
-func _story() -> bool:
-	return main != null and not main.free_play()
-
-func _usable(tip: Dictionary) -> bool:
-	if tip.get("story", false) and not _story(): return false
-	return true
-
-func _skip_finished():
-	# Steps already done (e.g. the player talked to Mike before the beacon tip) are passed over.
-	while index < tips.size() and (not _usable(tips[index]) or (tips[index].id != "help" and tips[index].done.call())):
-		index += 1
-	if index >= tips.size(): _finish("done")
-
 func _render():
-	if stage == "welcome":
-		kicker.text = "WELCOME TO GREENVILLE"
-		progress.text = ""
-		title.text = "New here?"
-		body.text = "A one-minute walkthrough shows how to move, talk to people, switch rides and use the map. You can skip it now or at any time."
-		primary.text = "Show me the basics"
-		secondary.text = "Skip, I know my way"
-		primary.show()
-		secondary.show()
-	elif stage == "tips":
-		var usable := tips.filter(_usable)
-		var tip: Dictionary = tips[index]
-		kicker.text = "FIRST STEPS"
-		progress.text = "%d / %d" % [usable.find(tip) + 1, usable.size()]
-		title.text = tip.title
-		var waiting: bool = tip.has("ready") and not tip.ready.call()
-		body.text = tip.body.call() if not waiting else "Your first ride arrives with Mike's pizza job. Meet him first; this tip waits until you have wheels."
-		var skip_hint: String = {"touch": "", "pad": "  ·  Hold View to skip tips", "kb": "  ·  Backspace skips tips"}[PROMPTS.device()]
-		if tip.id != "help": body.text += "\n" + "This tip finishes when you try it." + skip_hint
-		primary.text = "Got it"
-		primary.visible = tip.id == "help"
-		secondary.text = "Skip tips"
-	panel.reset_size()
+	if stage != "tips" or index >= tips.size(): return
+	var tip: Dictionary = tips[index]
+	kicker.text = "QUICK TIP  ·  %d OF %d" % [index + 1, tips.size()]
+	title.text = tip.title
+	body.text = tip.body.call()
+	skip_b.text = {"touch": "Skip", "pad": "Skip · hold View", "kb": "Skip · Backspace"}[PROMPTS.device()]
+	glyph.queue_redraw()
 	_layout()
 
 func _layout():
-	var touch: bool = preload("res://ui/touch_controls.gd").wanted()
+	var touch: bool = TOUCH.wanted()
 	dp = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if touch else 1.0
 	var size := get_viewport().get_visible_rect().size
-	var width := minf(size.x - 32 * dp, 400 * dp)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(INK, 0.95)
-	style.border_color = GOLD
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(int(12 * dp))
-	style.content_margin_left = 18 * dp
-	style.content_margin_right = 18 * dp
-	style.content_margin_top = 12 * dp
-	style.content_margin_bottom = 12 * dp
-	style.shadow_color = Color(0, 0, 0, 0.35)
-	style.shadow_size = int(18 * dp)
+	var width := minf(size.x - 36.0 * dp, 360.0 * dp)
+	var style := MENUS._box(Color(MENUS.INK, 0.86), Color(MENUS.ACCENT, 0.5), 1, int(14 * dp), int(16 * dp), int(10 * dp))
+	style.border_width_left = int(4 * dp)
+	style.shadow_color = Color(0, 0, 0, 0.3)
+	style.shadow_size = int(12 * dp)
+	style.shadow_offset = Vector2(0, 3)
 	panel.add_theme_stylebox_override("panel", style)
-	title.add_theme_font_size_override("font_size", int((30 if stage == "welcome" else 24) * dp))
+	kicker.add_theme_font_size_override("font_size", int(15 * dp))
+	title.add_theme_font_size_override("font_size", int(24 * dp))
 	body.add_theme_font_size_override("font_size", int(17 * dp))
-	for b in [primary, secondary]:
-		b.custom_minimum_size.y = 44 * dp
-		b.add_theme_font_size_override("font_size", int(16 * dp))
+	skip_b.add_theme_font_size_override("font_size", int(15 * dp))
+	skip_b.custom_minimum_size = Vector2(0, (44.0 if touch else 26.0) * dp)
+	glyph.custom_minimum_size = Vector2(64, 52) * dp
 	panel.custom_minimum_size.x = width
 	panel.size.x = width
-	for l in [title, body]: l.custom_minimum_size.x = width - 36 * dp
+	body.custom_minimum_size.x = width - (64 + 14 + 36) * dp
 	panel.reset_size()
-	_layout_position()
 
-func _layout_position():
-	var size := get_viewport().get_visible_rect().size
-	var width := panel.size.x
-	if stage == "welcome":
-		panel.position = Vector2((size.x - width) * 0.5, maxf(16 * dp, size.y * 0.5 - panel.size.y * 0.5))
-	else:
-		# Left edge, below the HUD card and clear of the centred mission card and the bottom prompts.
-		panel.position = Vector2(20 * dp, clampf(size.y * 0.30, 150 * dp, size.y - panel.size.y - 140 * dp))
+# --- the device glyph --------------------------------------------------------------------------------------------
 
-# --- detection ------------------------------------------------------------------------------
+const PAD := {"sprint": ["LT", "pill"], "jump": ["A", "a"], "map": ["LB", "pill"], "photo": ["RB", "pill"]}
+const KEYS := {"sprint": "Shift", "jump": "Space", "map": "M", "photo": "P"}
 
-func _talking() -> bool:
-	return main.content != null and main.content.talk_npc != ""
+func _draw_glyph():
+	if stage != "tips" or index >= tips.size(): return
+	var id: String = tips[index].glyph
+	var c := glyph.size * 0.5
+	var font: Font = MENUS._face(MENUS.SOURCE_SANS, {"wght": 720})
+	if _done_t > 0.0:  # a gold tick while the finished tip lingers
+		glyph.draw_circle(c, 20 * dp, Color(MENUS.ACCENT, 0.95))
+		glyph.draw_polyline(PackedVector2Array([c + Vector2(-9, 0) * dp, c + Vector2(-2, 7) * dp, c + Vector2(10, -7) * dp]), MENUS.INK, 3.5 * dp, true)
+		return
+	match PROMPTS.device():
+		"touch":
+			glyph.draw_circle(c, 22 * dp, Color(MENUS.INK, 0.55))
+			glyph.draw_arc(c, 22 * dp, 0, TAU, 40, Color(MENUS.TEXT, 0.7), 1.5 * dp, true)
+			TOUCH.icon(glyph, id, c, 11.0 * dp, Color(MENUS.TEXT, 0.95))
+		"pad":
+			var p: Array = PAD[id]
+			if p[1] == "a":
+				glyph.draw_circle(c + Vector2(0, 2) * dp, 19 * dp, Color(MENUS.INK, 0.6))
+				glyph.draw_circle(c, 19 * dp, Color(0.34, 0.62, 0.3))
+				glyph.draw_arc(c, 18 * dp, 0, TAU, 32, Color(1, 1, 1, 0.35), 1.4 * dp, true)
+			else:
+				var r := Rect2(c - Vector2(26, 15) * dp, Vector2(52, 30) * dp)
+				var sb := MENUS._box(Color(0.22, 0.2, 0.19), Color(1, 1, 1, 0.3), 1, int(10 * dp))
+				glyph.draw_style_box(sb, r)
+			var fs := int(19 * dp)
+			var t: String = p[0]
+			var sz := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+			glyph.draw_string(font, c + Vector2(-sz.x / 2, sz.y * 0.32), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1))
+		_:
+			var t: String = KEYS[id]
+			var fs := int(18 * dp)
+			var sz := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+			var w := maxf(34 * dp, sz.x + 18 * dp)
+			var r := Rect2(c - Vector2(w * 0.5, 17 * dp), Vector2(w, 34 * dp))
+			var cap := StyleBoxFlat.new()
+			cap.bg_color = Color(MENUS.TEXT, 0.96)
+			cap.set_corner_radius_all(int(7 * dp))
+			cap.border_width_bottom = int(4 * dp)
+			cap.border_color = Color(0.72, 0.62, 0.48)
+			cap.anti_aliasing = true
+			glyph.draw_style_box(cap, r)
+			glyph.draw_string(font, c + Vector2(-sz.x / 2, sz.y * 0.28 - 1 * dp), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, MENUS.INK)
 
-func _any_quest() -> bool:
-	return not main.save.get("quests", {}).is_empty() or not main.save.get("done", []).is_empty()
-
-func _near_target(r: float) -> bool:
-	var p = main.me()
-	var guide = main.lifestyle.guide if main.get("lifestyle") and main.lifestyle else null
-	if p == null or guide == null or not guide.target.is_finite(): return false
-	return Vector2(p.global_position.x - guide.target.x, p.global_position.z - guide.target.z).length() < r
-
-func _can_ride() -> bool:
-	var p = main.me()
-	if p == null: return false
-	if main.free_play() or _had_wheels: return true
-	_had_wheels = p.mode != "walk"
-	return p.mode != "walk" or main.save.get("owned", []).any(func(o): return o in ["bike", "ebike", "skates", "scooter", "cargo_bike", "trishaw", "jetpack"])
-
-func _ride_changed() -> bool:
-	var p = main.me()
-	if p == null: return false
-	if p.get("selector") and is_instance_valid(p.selector) and p.selector.is_open: return true
-	return p.mode != _start_mode
+# --- input & detection -------------------------------------------------------------------------------------------
 
 func _input(e: InputEvent):
 	PROMPTS.note_event(e)
 	if stage != "tips": return
-	# Looking counts from the input itself too (the camera may lag or be absent headless).
-	if e is InputEventMouseMotion: turned += absf(e.relative.x) * 0.004
-	elif e is InputEventScreenDrag and e.position.x > get_viewport().get_visible_rect().size.x * 0.5: turned += absf(e.relative.x) * 0.006
-	elif e is InputEventJoypadMotion and e.axis in [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y] and absf(e.axis_value) > 0.4: turned += 0.04
-	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_BACKSPACE:
+	if e.is_action_pressed("jump") and not e.is_echo(): _jumped = _jumped or _current() == "jump"
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_BACKSPACE and panel.visible:
 		skip()
 		get_viewport().set_input_as_handled()
 
+func _current() -> String:
+	return tips[index].id if stage == "tips" and index < tips.size() else ""
+
+func _hook_photo():
+	var ix := get_node_or_null("/root/Interact")
+	var ex = ix.get("explore") if ix else null
+	var ph = ex.get("photo") if ex else null
+	if ph and ph != _photo_hooked and ph.has_signal("postcard_saved"):
+		_photo_hooked = ph
+		ph.postcard_saved.connect(func(_m): photo_taken())
+
+# Public: a postcard was saved (photo_mode's signal; checks call it directly).
+func photo_taken():
+	if _current() == "photo": _photo_saved = true
+
+func _blocked() -> bool:
+	var p = main.me()
+	if p == null or main.menus.title_ui != null or main.menus.pause_ui != null or get_tree().paused: return true
+	if main.get("cutscenes") and main.cutscenes and main.cutscenes.has_method("active") and main.cutscenes.active(): return true
+	if main.get("begin_pending"): return true
+	return false
+
 func _process(dt):
 	panel.size.y = panel.get_combined_minimum_size().y
-	if stage == "welcome": _layout_position()
-	backdrop.visible = panel.visible and stage == "welcome"
 	if auto_check: tick(dt)
 
-# One step of the walkthrough. Public so headless checks can drive it with synthetic input.
+# One step. Public so headless checks can drive it with synthetic input.
 func tick(dt: float):
 	if main == null or main.get("menus") == null: return
-	var p = main.me()
 	if stage == "":
-		# Offer once the world is visible on a slot created this session (main.begin erases
-		# "new_slot" once the world is up, so latch it while loading). Checked twice a second.
 		if main.save.get("new_slot", false): fresh = true
 		_offer_t -= dt
 		if _offer_t > 0.0: return
 		_offer_t = 0.5
-		if p != null and main.menus.title_ui == null and not main.get("begin_pending") and wanted() and not ControllerUI.blocks_gameplay():
-			offer()
+		if not _blocked() and wanted():
+			stage = "tips"
+			index = 0
+			_reset_counters()
+			_gap = GAP_S
 		return
-	if stage == "done": return
-	var blocked: bool = p == null or main.menus.title_ui != null or get_tree().paused or (main.menus.pause_ui != null)
-	var modal: bool = ControllerUI.blocks_gameplay() and not _talking()
-	var note_up: bool = main.get("lifestyle") and main.lifestyle.guide and main.lifestyle.guide.lore_notes and main.lifestyle.guide.lore_notes.panel.visible
-	panel.visible = not blocked and not modal and not _talking() and not (main.get("map") != null and main.map.visible) and not (note_up and stage == "tips")
-	if stage == "welcome" and panel.visible and get_viewport().gui_get_focus_owner() == null: primary.grab_focus()
-	if blocked or stage != "tips": return
-	# progress counters
-	var at: Vector3 = p.global_position
-	if _last_pos.is_finite() and not p.parked: moved += minf(Vector2(at.x - _last_pos.x, at.z - _last_pos.z).length(), 8.0 * maxf(dt, 0.016))
-	_last_pos = at
-	var cam: Camera3D = p.get("cam") if p.get("cam") else get_viewport().get_camera_3d()
-	if cam:
-		var f := -cam.global_basis.z
-		var yaw := atan2(f.x, f.z)
-		if _last_yaw != INF: turned += absf(wrapf(yaw - _last_yaw, -PI, PI))
-		_last_yaw = yaw
-	if Input.is_joy_button_pressed(0, JOY_BUTTON_BACK) or Input.is_joy_button_pressed(1, JOY_BUTTON_BACK):
+	if stage != "tips": return
+	if not forced and not main.save.get("quests", {}).has(QUEST) and not main.save.get("done", []).has(QUEST):
+		pass  # the mission was dropped: keep going quietly; the tips still teach
+	_hook_photo()
+	var blocked := _blocked()
+	var talking: bool = main.content != null and main.content.get("talk_npc") != null and main.content.talk_npc != ""
+	var map_open: bool = main.get("map") != null and main.map.visible
+	var modal: bool = ControllerUI.blocks_gameplay() and not map_open
+	# counters run whenever the game runs (the map step counts while the map is open)
+	if not blocked and not modal:
+		if _current() == "sprint" and Input.is_action_pressed("sprint"): _sprint_s += dt
+	if Input.is_joy_button_pressed(0, JOY_BUTTON_BACK) and panel.visible:
 		hold_skip += dt
 		if hold_skip >= 0.8:
 			hold_skip = 0.0
@@ -349,31 +322,37 @@ func tick(dt: float):
 			return
 	else:
 		hold_skip = 0.0
+	var show := not blocked and not modal and not talking and not map_open
+	if _gap > 0.0:
+		_gap -= dt
+		panel.visible = false
+		if _gap <= 0.0: _render()
+		return
+	if _done_t > 0.0:
+		_done_t -= dt
+		if _done_t <= 0.0:
+			index += 1
+			_reset_counters()
+			if index >= tips.size():
+				_finish("done")
+				if main: main.msg = "That's the basics. Enjoy Greenville!"
+				return
+			_gap = GAP_S
+		panel.visible = show
+		return
+	panel.visible = show
 	var tip: Dictionary = tips[index]
-	if tip.id == "help": _finish_t += dt
-	if tip.id == "ride" and _start_mode == "" : _start_mode = p.mode
-	if tip.has("ready") and not tip.ready.call():
-		_waiting = true
-		_render_if_changed()
-		return
-	if _waiting:  # wheels just arrived (Mike's loaner bike): start counting from this ride
-		_waiting = false
-		_start_mode = p.mode
-		_render()
-		return
+	if tip.id == "map" and main.has_method("map_block_reason") and main.map_block_reason() != "":
+		return  # the story has the map closed for this beat: the tip waits
 	if tip.done.call():
-		index += 1
-		if index < tips.size() and tips[index].id == "ride": _start_mode = p.mode
-		_skip_finished()
-		if stage == "tips": _render()
+		_done_t = DONE_S
+		glyph.queue_redraw()
 		return
-	_render_if_changed()
-
-var _last_device := ""
-var _waiting := false
-var _had_wheels := false    # a loaner counts even after you hop off it
-func _render_if_changed():
 	var dev := PROMPTS.device()
 	if dev != _last_device:
 		_last_device = dev
 		_render()
+
+# b39: hidden the moment the pause lands (its _process stops while paused, so it would stay frozen behind the menu)
+func _notification(what):
+	if what == NOTIFICATION_PAUSED and is_instance_valid(panel): panel.visible = false

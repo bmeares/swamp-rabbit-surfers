@@ -6,6 +6,7 @@
 # remote clients get none of this until v2 multiplayer is revived (DESIGN.md: single-player first).
 extends Node3D
 const FOCUS = preload("res://world/focus.gd")
+const DIFF = preload("res://content/difficulty.gd")  # b39 story difficulty
 var _ground_diag_count := 0
 
 func _ground_diagnostic(stage: String, at: Vector2, drawn: Vector3, terrain_y: float) -> void:
@@ -218,6 +219,30 @@ func _repair_quests(s: Dictionary):
 	if FINAL_CHAPTER in finished and not s.has("district") and not s.has("district_autobuild"):
 		s.district_autobuild = true
 		s.district_legacy = true
+	_b39_cast_migrate(s)
+
+# b39 CAST (Bennett: every mission uses the real people). The invented mission characters are gone from npcs.json; an
+# old save keeps working: their missions now belong to real givers (same quest ids and step counts, so progress holds),
+# friendship records with them are retired (not shown, never errors), and home keepsakes they gave stay but lose the
+# invented name. Idempotent.
+const RETIRED_NPCS := ["mira_sutton", "devon_pratt", "nell_calder", "kit_morales", "ellis_cho", "ravi_mercer", "june_bell", "coach_lena"]
+func _b39_cast_migrate(s: Dictionary):
+	var fr = s.get("friends")
+	if fr is Dictionary:
+		for id in RETIRED_NPCS:
+			if fr.has(id):
+				s.get_or_add("retired_friends", {})[id] = fr[id]
+				fr.erase(id)
+	var home = s.get("home")
+	var gifts = home.get("gifts") if home is Dictionary else null
+	if gifts is Dictionary:
+		for gid in gifts:
+			var info = gifts[gid]
+			if info is Dictionary and str(info.get("npc", "")) in RETIRED_NPCS:
+				info.erase("npc_name")
+				info.npc = ""
+				info.name = "Community keepsake"
+				info.desc = "A keepsake from your Community Opening projects."
 
 func commit(text: String):
 	if multiplayer.is_server():
@@ -235,7 +260,7 @@ func _inside(q: Vector2) -> bool:
 # Place id (docs/CONTENT.md) -> ground point, or null for neighborhood:<x>.
 func place(id: String):
 	if id.begins_with("story:"):
-		var p: Dictionary = story_places.get(id.trim_prefix("story:"), {})
+		var p: Dictionary = story_places.get(DIFF.tier_key(main, id.trim_prefix("story:")), {})  # b39: farther on Medium / Hard
 		if p.is_empty(): return null
 		if p.has("landmark"):
 			var world := main.get_node_or_null("World")
@@ -347,82 +372,198 @@ func _settle_npcs():
 		node.set_meta("gxz", xz(q))
 		node.set_meta("gy", q.y)
 
-func spawn_npcs():
-	_npc_settle = true
-	for k in npcs:
-		npcs[k].queue_free()
-	npcs.clear()
+# b39 PERF (owned by PERF this round): the hourly respawn froze the game for 170-255 ms (every resident's glb body rebuilt,
+# then a water / dry-ground search per resident). Now:
+#  - a resident keeps its body (+ LOD1) across respawns while its look (_look_sig: model, outfit, colours, face, hair) is
+#    the same; a changed look builds a new one;
+#  - the dry-ground answers are cached per 2 m cell (static world data; cleared when the world's district state changes);
+#  - the hourly respawn (spread = true) makes the new set over frames (SPAWN_STEP_US a frame) while the old residents stay,
+#    then swaps them in one frame. Every other caller (story chapters, checks) still gets the whole set at once.
+const SPAWN_STEP_US := 2000
+var _spawn_gen := 0
+func spawn_npcs(spread := false):
+	_spawn_gen += 1
+	if spread and is_inside_tree():
+		_spawn_spread(_spawn_gen)
+		return
+	var st := _npc_begin()
+	_npc_build_step(st, -1, false)
+	_npc_swap(st)
+
+func _npc_begin() -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(main.hour * 10)
-	var taken := {}
-	for n in data.npcs.npcs:
+	return {"rng": rng, "taken": {}, "i": 0, "new": {}, "bodies": {}}
+
+# Makes the next residents' nodes (off the tree, no body yet) until until_us (-1: all). prebuild: also the bodies of
+# residents whose look has no current body (spread mode, so the swap itself stays cheap). true when every row is done.
+func _npc_build_step(st: Dictionary, until_us: int, prebuild: bool) -> bool:
+	var rows: Array = data.npcs.npcs
+	while st.i < rows.size():
+		var n: Dictionary = rows[st.i]
+		st.i += 1
 		if not npc_available(n): continue
 		if n.id.begins_with("cab_") or n.id == "trolley_driver":
 			continue  # crowd/ drives these
-		var at = place(slot(n))
-		if at == null:
-			continue  # at home in a neighborhood: off the map
-		var node := Node3D.new()
-		node.name = "npc_" + n.id
-		var body := npc_body(n)
-		node.add_child(body)
-		if body.has_meta("lod1"):
-			node.add_child(body.get_meta("lod1"))
-		var l := Label3D.new()
-		l.name = "NameTag"
-		l.text = npc_tag_text(n)  # b33: "! New mission" / "✓ Mission complete" under a giver's name
-		l.position.y = 2.2
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		node.add_child(_tag(l, 14.0))
-		var spawn_xz := xz(at) + (Vector2(3, 0) if n.get("story", false) else Vector2(rng.randf_range(-6, 6), rng.randf_range(-6, 6)))
-		var ground: Vector3 = story_meeting(n.id) if n.get("story", false) else main.ground(spawn_xz)
-		if n.get("story", false) and not ground.is_finite():
-			node.free()
+		var node = _npc_node(n, st.rng, st.taken)
+		if node == null:
 			continue
-		if not ground.is_finite():
-			var terrain_y: float = main.get_node("World").terrain.height(spawn_xz.x, spawn_xz.y)
-			_ground_diagnostic("spawn", spawn_xz, ground, terrain_y)
-			if is_nan(terrain_y) or is_inf(terrain_y):
-				node.free()
-				continue
-			ground = Vector3(spawn_xz.x, terrain_y, spawn_xz.y)
-		# b36: a resident scheduled at a place whose centre is in the river (Rosa at Falls Park stood in the Reedy with the
-		# rider beside her): snap to the World's dry spawn (safe_spawn) before the settle pass, which only looks 12 m out
-		if not n.get("story", false) and not _dry(ground):
-			var dg := _dry_spot(spawn_xz)
-			if dg.is_finite(): ground = dg
-		node.position = ground
-		node.set_meta("story", n.get("story", false))
-		if n.get("story", false): node.set_meta("anchor_ok", true)
-		node.set_meta("anchor", node.position)
-		node.set_meta("goal", node.position)
-		node.set_meta("sit", not n.get("story", false) and places.restaurants.has(slot(n)))  # at a restaurant: seated on a stool
-		var patio: Vector3 = main.anchor(slot(n), "patio", Vector3.INF)
-		if node.get_meta("sit") and patio != Vector3.INF:  # the Cafe patio: sit around the picnic tables
-			node.position = patio + Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-3, 3))
-			node.set_meta("anchor", node.position)
-		if not n.get("story", false) and not node.get_meta("sit") and rng.randf() < 0.35:  # some residents take a nearby bench / picnic seat
-			for seat in main.get_node("World").seats:
-				if seat[0].distance_to(node.position) < 12.0 and _inside(xz(seat[0])) and not taken.has(seat[0]):
-					taken[seat[0]] = true
-					node.position = seat[0] + Vector3.DOWN * 0.58
-					node.rotation.y = seat[1]
-					node.set_meta("sit", true)
-					node.set_meta("bench", true)
-					break
-		if not _inside(xz(node.position)):
-			node.free()
+		st.new[n.id] = node
+		if prebuild and not _body_reusable(n.id, node.get_meta("look")):
+			st.bodies[n.id] = _npc_parts(npc_body(n))
+		if until_us >= 0 and Time.get_ticks_usec() >= until_us:
+			break
+	return st.i >= rows.size()
+
+func _spawn_spread(gen: int):
+	var st := _npc_begin()
+	while not _npc_build_step(st, Time.get_ticks_usec() + SPAWN_STEP_US, true):
+		await get_tree().physics_frame
+		if gen != _spawn_gen or not is_inside_tree():  # a newer respawn (or the content going away) wins
+			for id in st.new: st.new[id].free()
+			for id in st.bodies:
+				for part in st.bodies[id]: part.free()
+			return
+	_npc_swap(st)
+
+func _npc_parts(body: Node) -> Array:
+	return [body] + ([body.get_meta("lod1")] if body.has_meta("lod1") else [])
+
+func _look_sig(n: Dictionary) -> String:
+	var keys := ["body_type", "sex", "age_band", "outfit_style", "outfit", "outfit_colour", "skin_colour", "hair_colour", "hair", "face", "body_scale", "badge"]
+	return npc_glb(n) + "|" + JSON.stringify(keys.map(func(k): return n.get(k)))
+
+func _body_reusable(id: String, look: String) -> bool:
+	var old: Node3D = npcs.get(id)
+	return is_instance_valid(old) and old.get_child_count() > 0 and old.get_meta("look", "") == look
+
+# The new set replaces the old in one frame: kept bodies move across, new looks get theirs.
+func _npc_swap(st: Dictionary):
+	_npc_settle = true
+	var reuse := {}
+	for k in npcs:
+		var old: Node3D = npcs[k]
+		if not is_instance_valid(old):
 			continue
-		if node.get_meta("sit") and not node.get_meta("bench", false):
-			var stool := MeshInstance3D.new()
-			stool.mesh = CylinderMesh.new()
-			stool.mesh.top_radius = 0.22
-			stool.mesh.bottom_radius = 0.18
-			stool.mesh.height = 0.46
-			stool.position = Vector3(0, 0.23, 0.05)
-			node.add_child(stool)
+		if st.new.has(k) and not st.bodies.has(k) and _body_reusable(k, st.new[k].get_meta("look")):
+			var b: Node = old.get_child(0)
+			var parts := [b]
+			if b.has_meta("lod1") and is_instance_valid(b.get_meta("lod1")) and b.get_meta("lod1").get_parent() == old:
+				parts.append(b.get_meta("lod1"))
+			for part in parts:
+				old.remove_child(part)
+			reuse[k] = parts
+		old.queue_free()
+	npcs.clear()
+	for id in st.new:
+		var node: Node3D = st.new[id]
+		var parts: Array = reuse.get(id, st.bodies.get(id, []))
+		st.bodies.erase(id)
+		if parts.is_empty():
+			parts = _npc_parts(npc_body(data_npc(id)))
+		for i in parts.size():
+			node.add_child(parts[i])
+			node.move_child(parts[i], i)  # body first, LOD1 second, as before (the name tag and a stool follow)
+			var ap: AnimationPlayer = parts[i].get_meta("anim") if parts[i].has_meta("anim") else null
+			if ap and ap.has_animation("idle"):  # as npc_body leaves it
+				ap.active = true
+				ap.play("idle")
 		add_child(node)
-		npcs[n.id] = node
+		npcs[id] = node
+	for id in st.bodies:
+		for part in st.bodies[id]: part.free()
+
+func data_npc(id: String) -> Dictionary:
+	for n in data.npcs.npcs:
+		if n.id == id: return n
+	return {}
+
+# One resident's node for this hour (off the tree, without its body), or null when it is not out on the map.
+func _npc_node(n: Dictionary, rng: RandomNumberGenerator, taken: Dictionary):
+	var at = place(slot(n))
+	if at == null:
+		return null  # at home in a neighborhood: off the map
+	var node := Node3D.new()
+	node.name = "npc_" + n.id
+	node.set_meta("look", _look_sig(n))  # b39: the body (and LOD1) joins in _npc_swap, as children 0 / 1
+	var l := Label3D.new()
+	l.name = "NameTag"
+	l.text = npc_tag_text(n)  # b33: "! New mission" / "✓ Mission complete" under a giver's name
+	l.position.y = 2.2
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	node.add_child(_tag(l, 14.0))
+	var spawn_xz := xz(at) + (Vector2(3, 0) if n.get("story", false) else Vector2(rng.randf_range(-6, 6), rng.randf_range(-6, 6)))
+	var ground: Vector3 = story_meeting(n.id) if n.get("story", false) else main.ground(spawn_xz)
+	if n.get("story", false) and not ground.is_finite():
+		node.free()
+		return null
+	if not ground.is_finite():
+		var terrain_y: float = main.get_node("World").terrain.height(spawn_xz.x, spawn_xz.y)
+		_ground_diagnostic("spawn", spawn_xz, ground, terrain_y)
+		if is_nan(terrain_y) or is_inf(terrain_y):
+			node.free()
+			return null
+		ground = Vector3(spawn_xz.x, terrain_y, spawn_xz.y)
+	# b36: a resident scheduled at a place whose centre is in the river (Rosa at Falls Park stood in the Reedy with the
+	# rider beside her): snap to the World's dry spawn (safe_spawn) before the settle pass, which only looks 12 m out
+	if not n.get("story", false) and not _dry_cell(spawn_xz, ground):
+		var dg := _dry_spot_cached(spawn_xz)
+		if dg.is_finite(): ground = dg
+	node.position = ground
+	node.set_meta("story", n.get("story", false))
+	if n.get("story", false): node.set_meta("anchor_ok", true)
+	node.set_meta("anchor", node.position)
+	node.set_meta("goal", node.position)
+	node.set_meta("sit", not n.get("story", false) and places.restaurants.has(slot(n)))  # at a restaurant: seated on a stool
+	var patio: Vector3 = main.anchor(slot(n), "patio", Vector3.INF)
+	if node.get_meta("sit") and patio != Vector3.INF:  # the Cafe patio: sit around the picnic tables
+		node.position = patio + Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-3, 3))
+		node.set_meta("anchor", node.position)
+	if not n.get("story", false) and not node.get_meta("sit") and rng.randf() < 0.35:  # some residents take a nearby bench / picnic seat
+		for seat in main.get_node("World").seats:
+			if seat[0].distance_to(node.position) < 12.0 and _inside(xz(seat[0])) and not taken.has(seat[0]):
+				taken[seat[0]] = true
+				node.position = seat[0] + Vector3.DOWN * 0.58
+				node.rotation.y = seat[1]
+				node.set_meta("sit", true)
+				node.set_meta("bench", true)
+				break
+	if not _inside(xz(node.position)):
+		node.free()
+		return null
+	if node.get_meta("sit") and not node.get_meta("bench", false):
+		var stool := MeshInstance3D.new()
+		stool.mesh = CylinderMesh.new()
+		stool.mesh.top_radius = 0.22
+		stool.mesh.bottom_radius = 0.18
+		stool.mesh.height = 0.46
+		stool.position = Vector3(0, 0.23, 0.05)
+		node.add_child(stool)
+	return node
+
+# b39: _dry / _dry_spot answers per 2 m cell (they probe static world data: water, the falls gorge, footprints).
+var _dry_cache := {}
+var _dry_cache_key := ""
+func _dry_cache_check():
+	var w: Node = main.get_node_or_null("World")
+	var key := str(w.get("_district_rings").keys()) if w and w.get("_district_rings") is Dictionary else ""
+	if key != _dry_cache_key:
+		_dry_cache_key = key
+		_dry_cache.clear()
+
+func _dry_cell(at: Vector2, ground: Vector3) -> bool:
+	_dry_cache_check()
+	var k := Vector3i(floori(at.x / 2.0), floori(at.y / 2.0), 0)
+	if not _dry_cache.has(k):
+		_dry_cache[k] = _dry(ground)
+	return _dry_cache[k]
+
+func _dry_spot_cached(at: Vector2) -> Vector3:
+	_dry_cache_check()
+	var k := Vector3i(floori(at.x / 2.0), floori(at.y / 2.0), 1)
+	if not _dry_cache.has(k):
+		_dry_cache[k] = _dry_spot(at)
+	return _dry_cache[k]
 
 # Codex NPC glbs. v2b (re-delivery): <body_type>_<sex>.glb, child.glb (age_band child), elder.glb (senior),
 # each with one `body` plus face_*/hair_*/outfit_* meshes (exactly one of each shown; npc field or seeded
@@ -496,6 +637,7 @@ static func _dress(path: String, n: Dictionary, col: Color, vis: Array) -> Node3
 		mat.set_shader_parameter("outfit_tint", col)
 		mat.set_shader_parameter("skin_tint", skin if rgb else Color.WHITE)
 		mat.set_shader_parameter("hair_tint", hair if rgb else Color.WHITE)
+		mat.set_shader_parameter("hair_lift", clampf((hair.get_luminance() - 0.55) / 0.35, 0.0, 0.7) if rgb else 0.0)  # b39 CAST: no dark brows / fringe band under white hair
 		mi.material_override = mat
 		mi.visibility_range_begin = vis[0]
 		mi.visibility_range_end = vis[1]  # ~36k visible tris each at LOD0: only nearby residents draw
@@ -557,7 +699,7 @@ func greeting(n: Dictionary) -> String:
 		var np = neighborhood(home.trim_prefix("neighborhood:"))
 		if np != null and np.has("key"):
 			lines += data.profiles.get(np.key, {}).get("resident_lines", [])
-	return lines.pick_random() if lines else "Hi!"
+	return DIFF.text(main, lines.pick_random()) if lines else "Hi!"
 
 func npc(id: String) -> Dictionary:
 	for n in data.npcs.npcs:
@@ -687,7 +829,8 @@ func _wander(dt: float):
 
 # --- dialogue ------------------------------------------------------------------------------
 
-func open_talk(id: String):
+# b39 CAST: chat = true skips the Accept greeting and opens the giver's own conversation (photo requests, gifts, catch-up).
+func open_talk(id: String, chat := false):
 	var cs = main.get("cutscenes")  # b34: a story mission's scene plays before the giver offers it (once)
 	if cs and cs.pre_for(id) != "":
 		var pre: String = cs.pre_for(id)
@@ -713,14 +856,19 @@ func open_talk(id: String):
 			close_talk()
 			event("talk_to", id)]])
 		return
-	var offers := _offered_quests(id)
+	var offers := _offered_quests(id) if not chat else []
 	if not offers.is_empty() and not main.free_play():
+		# b39 CAST: the eight real givers carry several gigs each, so at most three offers show at a time (story chapter
+		# first, then quests.json order), plus a way into the giver's own conversation for photo requests and gifts.
 		var buttons: Array = []
-		for q in offers:
+		for q in offers.slice(0, 3):
 			buttons.append(["Accept: " + str(q.title), func():
 				close_talk()
 				start_quest(str(q.id))])
-		_greet(id, str(offers[0].get("intro", offers[0].get("description", ""))), buttons)
+		buttons.append(["Just chat", func():
+			close_talk()
+			open_talk(id, true)])
+		_greet(id, DIFF.text(main, str(offers[0].get("intro", offers[0].get("description", ""))), [offers[0].id]), buttons)
 		return
 	var n := npc(id)
 	if talk.visible: close_talk()
@@ -827,7 +975,8 @@ func show_node(node_id):
 		var task_id: String = node.task_for
 		if st().quests.has(node.get("task_also", "")): task_id = node.task_also
 		line += "\n\n" + (_after_line(task_id) if quest_completed(task_id) and not st().quests.has(task_id) else preload("res://content/mission_briefing.gd").instruction(main, task_id))
-	l.text = "%s: %s" % [n.name, line]  # b36: friendship hearts sit in the conversation header (friends.header)
+	var giver_quests: Array = data.quests.values().filter(func(q): return q.get("giver", "") == talk_npc).map(func(q): return q.id)
+	l.text = DIFF.text(main, "%s: %s" % [n.name, line], giver_quests)  # b39: tiered places and rewards. b36: friendship hearts sit in the conversation header (friends.header)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD
 	talk.add_child(l)
 	var shown := choices(node)
@@ -908,7 +1057,7 @@ func node_quests(dialogue_id: String, node: Dictionary) -> Array:
 func completed_line(id: String) -> String:
 	var q: Dictionary = data.quests.get(id, {})
 	if q.is_empty(): return ""
-	if str(q.get("completed_line", "")) != "": return q.completed_line
+	if str(q.get("completed_line", "")) != "": return DIFF.text(main, q.completed_line)
 	return "We finished “%s” together, so that mission is complete. Thanks again! Nothing more to do on it; enjoy exploring." % q.title
 
 # What a giver says about finished missions: their own completed_line(s), or one line naming them all.
@@ -918,6 +1067,10 @@ func giver_done_line(giver: String, only: Array = []) -> String:
 		for q in data.quests.values(): if q.giver == giver: ids.append(q.id)
 	var custom: Array[String] = []
 	var titles: Array[String] = []
+	if only.is_empty() and ids.size() > 2:  # b39 CAST: real givers now hold several gigs each; no wall of completed lines
+		var chapter_ids: Array = ids.filter(func(i): return is_chapter(str(i)))
+		var lead := completed_line(chapter_ids[0]) + " " if not chapter_ids.is_empty() else ""
+		return lead + "And every job I had for you is done too. Thank you, friend! Nothing more to do here; enjoy exploring."
 	for id in ids:
 		var q: Dictionary = data.quests.get(id, {})
 		if q.is_empty(): continue
@@ -1040,6 +1193,8 @@ func victory_entry(id: String, prize := "", first := true) -> Dictionary:
 			var title: String = _lore_titles.get(c, "")
 			if title != "" and title not in cards and cards.size() < 3: cards.append(title)
 	if is_chapter(id) and first: add.call("Swamp Rabbit ear · +1 midair hop")  # b35: each chapter's ear (EXPLORE's rabbit_ears)
+	var tier: int = _paid_tier.get(id, DIFF.level(main))
+	if is_chapter(id) and first and DIFF.ear_gift(main, id, tier): add.call("Ear Keeper's gift · another Swamp Rabbit ear")  # b39
 	var nxt := next_mission()
 	var next_text := ""
 	if not nxt.is_empty(): next_text = "%s%s · meet %s" % ["Final chapter · " if nxt.id == FINAL_CHAPTER else "", nxt.title, npc(nxt.giver).get("name", nxt.giver)]
@@ -1047,7 +1202,8 @@ func victory_entry(id: String, prize := "", first := true) -> Dictionary:
 	var kicker := ""
 	if id == FINAL_CHAPTER: kicker = "★  Final chapter complete  ★"
 	elif is_gig(q) and not q.get("world_mission", false): kicker = "★  Gig complete  ★"
-	return {"id": id, "title": q.get("title", id), "bucks": int(q.get("reward_bucks", 0)), "rewards": rewards, "lore": cards, "kicker": kicker,
+	return {"id": id, "title": q.get("title", id), "bucks": DIFF.bucks(main, int(q.get("reward_bucks", 0)), tier), "rewards": rewards,
+		"difficulty": DIFF.name(tier) if not main.free_play() else "", "base_bucks": int(q.get("reward_bucks", 0)), "lore": cards, "kicker": kicker,
 		"line": "%s: “%s”" % [npc(q.giver).get("name", q.giver), completed_line(id)] if q.has("giver") else "", "next": next_text}
 
 func dialogue_condition(condition: String) -> bool:
@@ -1321,14 +1477,14 @@ func start_quest(id: String):
 	if not quest_prerequisites(q):
 		main.msg = quest_locked_reason(q)
 		return
-	s.quests[id] = {"step": 0, "n": 0.0, "v": 36}  # b35/b36: v marks the current step layout (see _repair_quests)
+	s.quests[id] = {"step": 0, "n": 0.0, "v": 36, "tier": DIFF.level(main)}  # b39 tier: the lowest level played (rewards)  # b35/b36: v marks the current step layout (see _repair_quests)
 	if main.world_missions: main.world_missions.on_started(q)
 	_step_begin(id)
 	if id == "q_steve_concert" and main.lifestyle:
 		main.lifestyle.start_story_concert.call_deferred(id)
 	var scened: bool = main.get("cutscenes") != null and main.cutscenes.has_pre(id)  # b34: its scene already set it up
 	if q.get("story", false) and id not in ["q_steve_concert","q_mary_parade"] and main.lifestyle and not scened:
-		main.lifestyle.director.enqueue(q.title, q.get("intro", describe(q.steps[0])))
+		main.lifestyle.director.enqueue(q.title, DIFF.text(main, q.get("intro", describe(q.steps[0])), [id]))
 	if id == "q_mary_parade" and main.lifestyle:
 		main.lifestyle.choose_story_parade.call_deferred()
 	commit("New quest: %s (J for the log)" % q.title)
@@ -1340,11 +1496,65 @@ func start_quest(id: String):
 func step(id: String) -> Dictionary:
 	return data.quests[id].steps[int(st().quests[id].step)]
 
+# b39 difficulty (content/difficulty.gd). The tier a story place resolves at is latched when a step first uses it.
+var _paid_tier := {}  # quest id -> the tier its last completion was paid at (victory card)
+func latch_step(sp: Dictionary, l := -1):
+	for k in ["place", "from", "to", "near"]:
+		if sp.get(k) is String and str(sp[k]).begins_with("story:"): DIFF.latch(main, sp[k], l)
+	for c in sp.get("checkpoints", []):
+		if c.get("place") is String: DIFF.latch(main, c.place, l)
+
+# Called by DIFF.set_level before the level changes: active steps keep the places they already show, and each active
+# mission remembers the lowest tier it was played at (its reward).
+func on_level_change(old_level: int, new_level: int):
+	var s := st()
+	for id in s.get("quests", {}).keys():
+		if not data.quests.has(id): continue
+		var qs: Dictionary = s.quests[id]
+		qs.tier = mini(int(qs.get("tier", old_level)), new_level)
+		var steps: Array = data.quests[id].steps
+		if int(qs.get("step", 0)) < steps.size(): latch_step(steps[int(qs.step)], old_level)
+
+# b39: a deliver step may list waypoints, "via": [{"place", "label", "note", "min_level"}]; those at or below the tier the
+# mission is played at (qs.tier, the lowest level seen) must be passed in order once the cargo is aboard.
+func deliver_vias(id: String) -> Array:
+	var sp := step(id)
+	var qs: Dictionary = st().quests[id]
+	var tier := mini(int(qs.get("tier", DIFF.level(main))), DIFF.level(main))
+	return sp.get("via", []).filter(func(v): return int(v.get("min_level", 0)) <= tier)
+
+# The place a deliver step is heading for now: the pickup, the next waypoint, or the drop.
+func deliver_target(id: String) -> String:
+	var sp := step(id)
+	var qs: Dictionary = st().quests[id]
+	if float(qs.get("n", 0.0)) == 0.0: return sp.from
+	var vias := deliver_vias(id)
+	var i := int(qs.get("via", 0))
+	return str(vias[i].place) if i < vias.size() else sp.to
+
+# Route guidance (road_guidance.gd) prefers the Swamp Rabbit Trail for a step marked "guide": "trail" when its
+# current target is the goal being routed to.
+func prefers_trail(goal: Vector2) -> bool:
+	for id in st().get("quests", {}):
+		if not data.quests.has(id) or int(st().quests[id].get("step", 0)) >= data.quests[id].steps.size(): continue
+		var sp := step(id)
+		if sp.get("guide", "") != "trail": continue
+		var at = place(deliver_target(id)) if sp.type == "deliver" else place(sp.get("place", ""))
+		if at is Vector3 and Vector2(at.x, at.z).distance_to(goal) < 15.0: return true
+	return false
+
+# The Rabbit Bucks a quest pays if finished now (mission cards, offers).
+func quest_reward(id: String) -> int:
+	var q: Dictionary = data.quests.get(id, {})
+	var qs: Dictionary = st().get("quests", {}).get(id, {})
+	return DIFF.bucks(main, int(q.get("reward_bucks", 0)), mini(int(qs.get("tier", DIFF.level(main))), DIFF.level(main)))
+
 func _step_begin(id: String):
 	if not data.quests.has(id) or not quest_reachable(data.quests[id]):
 		return  # legacy save with a newly out-of-focus destination
 	var sp := step(id)
 	var qs: Dictionary = st().quests[id]
+	latch_step(sp)
 	if sp.type == "deliver" and int(qs.get("cargo", 0)) > 0: qs.n = 1.0
 	if sp.type == "fly_through":
 		var c: Vector3 = place(sp.near)
@@ -1372,6 +1582,7 @@ func advance(id: String):
 	_mission_lore(id, int(qs.step))
 	qs.step += 1
 	qs.n = 0.0
+	qs.erase("via")  # b39 deliver waypoints
 	var q: Dictionary = data.quests[id]
 	if qs.step < q.steps.size():
 		_step_begin(id)
@@ -1379,10 +1590,13 @@ func advance(id: String):
 		main.msg = "%s: next, %s" % [q.title, describe(q.steps[qs.step])]
 		return
 	var first_completion: bool = id not in s.get("story_completed", [])
+	var tier := mini(int(qs.get("tier", DIFF.level(main))), DIFF.level(main))  # b39: paid at the lowest level played
+	var pay := DIFF.bucks(main, int(q.reward_bucks), tier)
+	_paid_tier[id] = tier
 	s.quests.erase(id)
 	if id not in s.done: s.done.append(id)
 	if id not in s.get_or_add("story_completed", []): s.story_completed.append(id)
-	s.bucks += int(q.reward_bucks)
+	s.bucks += pay
 	if q.unlock and q.unlock not in s.owned:
 		s.owned.append(q.unlock)
 	var prize: String = q.get("vehicle_reward", "") if first_completion else ""
@@ -1395,12 +1609,14 @@ func advance(id: String):
 	if main.world_missions: main.world_missions.record_completion(q)
 	if q.get("story", false): spawn_npcs()
 	else: refresh_npc_tags()
-	commit("Mission accomplished: %s! +%d Rabbit Bucks%s" % [q.title, q.reward_bucks, (", unlocked " + q.unlock.replace("_", " ")) if q.unlock else ""])
+	commit("Mission accomplished: %s! +%d Rabbit Bucks%s" % [q.title, pay, (", unlocked " + q.unlock.replace("_", " ")) if q.unlock else ""])
 	# b33: every mission ends with the victory card (ui/mission_complete.gd); a story chapter's scene follows it.
 	var chapter := Callable()
 	if q.get("story", false) and main.lifestyle: chapter = main.lifestyle.celebrate.bind(q, prize)
 	if first_completion and is_chapter(id):  # b35: every story chapter hands over a Swamp Rabbit ear (idempotent)
 		get_tree().call_group("rabbit_ears", "grant", id)
+		if DIFF.ear_gift(main, id, tier):  # b39: Medium / Hard chapters also bring the Ear Keeper's gift
+			get_tree().call_group("rabbit_ears", "gift", id)
 	var cs = main.get("cutscenes")  # b34: card, then the story scene (director queue), then the reward panel
 	if q.get("story", false) and main.lifestyle and cs and first_completion and cs.has_post(id):
 		var life = main.lifestyle
@@ -1499,7 +1715,7 @@ func _name(id: String) -> String:
 	if _place_names.is_empty():
 		for landmark in JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")):
 			_place_names[landmark.id] = landmark.name
-	if id.begins_with("story:"): return story_places.get(id.trim_prefix("story:"), {}).get("name", id)
+	if id.begins_with("story:"): return story_places.get(DIFF.tier_key(main, id.trim_prefix("story:")), {}).get("name", id)
 	if _place_names.has(id): return _place_names[id]
 	for k in ["restaurants", "hammock_spots"]:
 		if data[k].has(id):
@@ -1525,14 +1741,20 @@ func _quest_tick(p: Node3D, dt: float):
 					qs.n += moved
 					if qs.n >= sp.meters: advance(id)
 			"deliver":
-				var target: String = sp.from if qs.n == 0.0 else sp.to
+				var target: String = deliver_target(id)
 				var dest = place(target)
 				if dest != null and here.distance_to(xz(dest)) < 12.0:
-					if qs.n == 0.0:
+					if float(qs.get("n", 0.0)) == 0.0:
 						qs.n = 1.0
 						qs.cargo = int(sp.get("batch_size", 1))
 						commit("")
-						main.msg = "Picked up the %s. Deliver it to %s." % [sp.item.replace("_", " "), _name(sp.to)]
+						var first_stop := deliver_target(id)
+						main.msg = "Picked up the %s. %s" % [sp.item.replace("_", " "), ("Next stop: %s, then %s." % [_name(first_stop), _name(sp.to)]) if first_stop != sp.to else "Deliver it to %s." % _name(sp.to)]
+					elif target != sp.to:  # b39: a waypoint on the way (deliver "via", by difficulty)
+						qs.via = int(qs.get("via", 0)) + 1
+						var via_note: String = deliver_vias(id)[int(qs.via) - 1].get("note", "Waypoint reached.")
+						commit("")
+						main.msg = "%s Next: %s." % [via_note, _name(deliver_target(id))]
 					else:
 						qs.cargo = maxi(0, int(qs.get("cargo", 1)) - 1)
 						advance(id)
@@ -1560,7 +1782,7 @@ func story_marks() -> Array:
 		var dest = null
 		if sp.type == "talk_to":
 			dest = npcs[sp.npc].position if npcs.has(sp.npc) else place(npc(sp.npc).home)
-		elif sp.type == "deliver": dest = place(sp.from if s.quests[id].n == 0 else sp.to)
+		elif sp.type == "deliver": dest = place(deliver_target(id))
 		elif sp.type == "concert": dest = npcs.steve_eager.position if npcs.has("steve_eager") else story_meeting("steve_eager")
 		elif sp.has("place"): dest = place(sp.place)
 		if dest != null: out.append({"xz": xz(dest), "position": dest, "label": describe(sp)})
@@ -1599,7 +1821,7 @@ func mission_text() -> String:
 		var rider = main.me() if main.has_method("me") else null
 		var gig := next_gig(rider.global_position if rider else Vector3.INF)
 		if not gig.is_empty():
-			return "Rabbit Bucks gigs · optional\n%s has a gig: “%s” for %d Rabbit Bucks. Or just explore." % [npc(gig.giver).get("name", gig.giver), gig.title, int(gig.get("reward_bucks", 0))]
+			return "Rabbit Bucks gigs · optional\n%s has a gig: “%s” for %d Rabbit Bucks. Or just explore." % [npc(gig.giver).get("name", gig.giver), gig.title, DIFF.bucks(main, int(gig.get("reward_bucks", 0)))]
 	return "Greenville's story is complete! Revisit friends, explore the city, and build your home."
 
 # b32: the first accepted, reachable non-story quest (Dale's mill tour, Hollis's herons...).
@@ -1614,7 +1836,7 @@ func quest_destination(id: String):
 	var qs: Dictionary = st().quests[id]
 	match sp.type:
 		"talk_to": return npcs[sp.npc].position if npcs.has(sp.npc) else place(npc(sp.npc).home)
-		"deliver": return place(sp.from if float(qs.n) == 0.0 else sp.to)
+		"deliver": return place(deliver_target(id))
 		"eat_at": return place(sp.business)
 		"hang_hammock", "fly_through": return place(sp.near)
 	return place(sp.place) if sp.has("place") else null
@@ -2624,7 +2846,7 @@ func _physics_process_body(dt):
 	_sync_stop_quality()
 	if int(main.hour) != _slot_hour:  # schedules change on the hour
 		_slot_hour = int(main.hour)
-		spawn_npcs()
+		spawn_npcs(true)  # b39: over frames
 		if _slot_hour == 12 and main.me():  # noon: the bells within 800 m are counted; audio.gd rings the nearest church itself
 			for b in main.get_node("World").bells:
 				if b.distance_to(main.me().global_position) < 800.0:

@@ -11,7 +11,9 @@
     "xz": [
       -321,
       905
-    ]
+    ],
+    "medium": "pizza_earle",
+    "hard": "pizza_overbrook"
   },
   "pizza_9": {
     "name": "9 McHan St doorstep",
@@ -68,7 +70,9 @@
       694.1,
       729.6
     ],
-    "note": "Fictional daycare at a modeled Victorian house; stable legacy key preserves saves."
+    "note": "Fictional daycare at a modeled Victorian house; stable legacy key preserves saves.",
+    "medium": "daycare_west_greenville",
+    "hard": "daycare_morrah"
   },
   "daycare_main": {
     "name": "Downtown daycare",
@@ -136,7 +140,7 @@
     "source": "https://reedyrides.com/"
   },
   "world_unity_fielddesk": {
-    "name": "Mira's field desk · Unity Park west path",
+    "name": "Survey table · Unity Park west path",
     "xz": [
       -1216.2,
       -808.3
@@ -154,8 +158,8 @@
   "world_unity_westbank": {
     "name": "Unity Park · Spinks Bridge land approach",
     "xz": [
-      -1183.0,
-      -807.0
+      -1175.1,
+      -817.0
     ],
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
@@ -168,7 +172,7 @@
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
   "world_unity_welcome": {
-    "name": "Devon's welcome cart · Unity Park",
+    "name": "Welcome cart · Unity Park",
     "xz": [
       -1069.8,
       -721.5
@@ -200,7 +204,7 @@
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
   "world_cleveland_desk": {
-    "name": "Nell's garden notebook · Cleveland Park",
+    "name": "Garden notebook · Cleveland Park",
     "xz": [
       737.0,
       519.4
@@ -234,13 +238,13 @@
   "world_cleveland_labels": {
     "name": "Cleveland Park · seed-label handoff",
     "xz": [
-      661.0,
-      478.0
+      644.1,
+      435.1
     ],
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
   "world_furman_desk": {
-    "name": "Ellis's listening notebook · Furman Lake",
+    "name": "Listening marker · Furman Lake",
     "xz": [
       -3505.0,
       -9187.0
@@ -280,7 +284,7 @@
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
   "world_hampton_workshop": {
-    "name": "Ravi's repair stand · Hampton Station",
+    "name": "Repair stand · Hampton Station",
     "xz": [
       -1410.941,
       -2216.059
@@ -328,7 +332,7 @@
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
   "world_west_end_workshop": {
-    "name": "Kit's outdoor print table · Reedy Riverwalk",
+    "name": "Outdoor print table · Reedy Riverwalk",
     "xz": [
       -78.16194,
       -167.4591
@@ -368,7 +372,7 @@
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
   "world_cleanville_desk": {
-    "name": "June's volunteer cart · Unity Park",
+    "name": "Volunteer cart · Unity Park",
     "xz": [
       -1210,
       -811
@@ -400,12 +404,12 @@
     "note": "Authored outdoor game stop; fictional volunteer activity, not a surveyed public amenity."
   },
   "world_fluor_coach": {
-    "name": "Fluor Field · fictional community coach",
+    "name": "Fluor Field · beginner batting clinic",
     "xz": [
       -597.3726,
       249.3726
     ],
-    "note": "Authored outdoor game stop; fictional volunteer activity, not a surveyed public amenity."
+    "note": "Authored outdoor game stop; fictional batting clinic, not a surveyed public amenity or a Greenville Drive program."
   },
   "world_relay_east_corner": {
     "name": "Reedy Relay · east path corner",
@@ -430,5 +434,121 @@
       -716
     ],
     "note": "Authored game checkpoint on Unity Park’s east-bank circuit; not an official event route."
+  },
+  "pizza_earle": {
+    "name": "West Earle Street doorstep · North Main",
+    "xz": [
+      267.4,
+      -1947.8
+    ],
+    "note": "b39 DIFFICULTY Medium alternate for pizza_5 (Mike's delivery): the front walk of a North Main house on West Earle Street (no house number claimed). Route from Mike's about 2.0 km (Easy 1.5 km). b39 CAST (WORLD's door check): moved onto the front walk of the house_victorian at (278.3, -1946.6), 1 m clear of its footprint; route about 2.0 km.",
+    "replaces": {
+      "at 5 McHan Street": "on West Earle Street",
+      "5 McHan Street": "West Earle Street",
+      "5 McHan St": "West Earle Street",
+      "5 McHan": "West Earle Street"
+    }
+  },
+  "pizza_overbrook": {
+    "name": "West Mountainview Avenue doorstep · North Main",
+    "xz": [
+      359.7,
+      -2716.3
+    ],
+    "note": "b39 DIFFICULTY Hard alternate for pizza_5 (key kept for latched saves; b39 CAST moved it from Overbrook Road, which had no house kits): the front walk of a North Main house_ranch on West Mountainview Avenue (OSM address 124 W Mountainview Ave 7 m away; no house number claimed). Route from Mike's about 2.8 km.",
+    "replaces": {
+      "at 5 McHan Street": "on West Mountainview Avenue",
+      "5 McHan Street": "West Mountainview Avenue",
+      "5 McHan St": "West Mountainview Avenue",
+      "5 McHan": "West Mountainview Avenue"
+    }
+  },
+  "daycare_west_greenville": {
+    "name": "Village of West Greenville daycare · Community Center Park",
+    "xz": [
+      -1897.0,
+      -311.0
+    ],
+    "note": "b39 DIFFICULTY Medium alternate for daycare_mchan: fictional daycare play yard on the open lawn of West Greenville Community Center Park (yard centre = place + [-30, -13]). Route from the downtown daycare about 2.7 km (Easy 2.1 km).",
+    "replaces": {
+      "at the Alta Vista house": "at West Greenville Community Center Park",
+      "play-yard pieces by the house": "play-yard pieces by the park"
+    }
+  },
+  "daycare_morrah": {
+    "name": "Brandon Mill daycare · Shoeless Joe Jackson Memorial Park",
+    "xz": [
+      -2834.3,
+      399.1
+    ],
+    "note": "b39 DIFFICULTY Hard alternate for daycare_mchan (key kept for latched saves; b39 CAST moved it from Hessie T. Morrah Park, which sits in aerial forest with no house kits): fictional daycare play yard on the open lawn of Shoeless Joe Jackson Memorial Park by the Brandon Mill village (yard centre = place + [-30, -13] = (-2864.3, 386.1): open, level lawn, the whole yard at least 10 m inside the map boundary; WORLD's boundary check). Route from the downtown daycare about 4.0 km.",
+    "replaces": {
+      "at the Alta Vista house": "at Shoeless Joe Jackson Memorial Park",
+      "play-yard pieces by the house": "play-yard pieces by the park"
+    }
+  },
+  "srt_falls_trailhead": {
+    "name": "Swamp Rabbit Trail · Falls Park",
+    "xz": [
+      -40.0,
+      49.0
+    ],
+    "note": "b39 SRT to Unity mission pickup, on the trail through lower Falls Park."
+  },
+  "srt_academy_crossing": {
+    "name": "Swamp Rabbit Trail · South Academy Street crossing",
+    "xz": [
+      -331.3,
+      -332.0
+    ],
+    "note": "b39 SRT to Unity mission waypoint (Medium and Hard), on the trail just west of the S Academy St crossing."
+  },
+  "srt_hudson_crossing": {
+    "name": "Swamp Rabbit Trail · South Hudson Street",
+    "xz": [
+      -813.9,
+      -459.1
+    ],
+    "note": "b39 SRT to Unity mission waypoint (Hard), on the trail beside S Hudson St."
+  },
+  "srt_unity_meetup": {
+    "name": "Unity Park · Swamp Rabbit Trail meet-up",
+    "xz": [
+      -1053.9,
+      -709.3
+    ],
+    "note": "b39 SRT to Unity mission drop, on the trail beside the Unity Park welcome cart. Route from the Falls Park pickup about 1.6 km, almost all on the SRT."
+  },
+  "cameron_court_square": {
+    "name": "Court Square · Main Street",
+    "xz": [
+      116.0,
+      -326.0
+    ],
+    "note": "b39 CAST: Cameron Campbell's meeting spot (City of Greenville downtown project manager), on the Main Street sidewalk by Court Square."
+  },
+  "shanna_library": {
+    "name": "Hughes Main Library · Heritage Green",
+    "xz": [
+      -64.0,
+      -1245.4
+    ],
+    "note": "b39 CAST: Shanna Raines's meeting spot outside Hughes Main Library (the South Carolina Room), on Heritage Green."
+  },
+  "springer_east_mouth": {
+    "name": "Springer Street Tunnel · east mouth",
+    "xz": [
+      70.85,
+      833.98
+    ],
+    "note": "b39 CAST cleanup stop on the Swamp Rabbit Trail, 30 m east of the tunnel centre (landmark springer_street_tunnel, local z -30); litter stays outside the covered span."
+  },
+  "springer_west_mouth": {
+    "name": "Springer Street Tunnel · west mouth",
+    "xz": [
+      17.2,
+      812.95
+    ],
+    "note": "b39 CAST cleanup stop on the Swamp Rabbit Trail, 28 m west of the tunnel centre (local z +28)."
   }
 }

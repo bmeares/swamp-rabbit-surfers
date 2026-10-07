@@ -11,6 +11,13 @@ const OFF_ROUTE_M := 22.0      # farther than this from the route ...
 const OFF_ROUTE_S := 1.5       # ... for this long: re-solve
 const RESOLVE_COOLDOWN_S := 2.0
 var graph := AStar2D.new()
+# b39: the same graph with every point off the Swamp Rabbit Trail costing TRAIL_PENALTY times as much, for mission
+# steps marked "guide": "trail" (content.gd prefers_trail): the route rides the SRT, not the parallel streets.
+var trail_graph := AStar2D.new()
+const TRAIL_PENALTY := 3.0
+const TRAIL_NAMES := ["Swamp Rabbit Trail", "Falls Park"]
+var on_trail := false             # the current route was solved on trail_graph
+var next_turn_m := INF            # b39: metres to the next street change along the route (INF: none / no route)
 var streets := {}
 var names: Array = []
 var points := PackedVector2Array()
@@ -49,10 +56,18 @@ func _build():
 		var p := Vector2(data.points[i][0],data.points[i][1])
 		points.append(p)
 		graph.add_point(i,p)
+	var trail_ids := {}
+	for i in names.size():
+		if str(names[i]) in TRAIL_NAMES: trail_ids[i] = true
+	var trail_pts := {}
 	for e in data.edges:
 		graph.connect_points(int(e[0]),int(e[1]))
 		streets[Vector2i(e[0],e[1])] = int(e[2])
 		streets[Vector2i(e[1],e[0])] = int(e[2])
+		if trail_ids.has(int(e[2])): trail_pts[int(e[0])] = true; trail_pts[int(e[1])] = true
+	trail_graph.reserve_space(points.size())
+	for i in points.size(): trail_graph.add_point(i, points[i], 1.0 if trail_pts.has(i) else TRAIL_PENALTY)
+	for e in data.edges: trail_graph.connect_points(int(e[0]),int(e[1]))
 
 func _solve(at: Vector2, goal: Vector2):
 	elapsed = RESOLVE_COOLDOWN_S
@@ -66,8 +81,9 @@ func _solve(at: Vector2, goal: Vector2):
 	cum.clear()
 	var a := graph.get_closest_point(at)
 	var b := graph.get_closest_point(goal)
+	on_trail = _wants_trail(goal)
 	if a>=0 and b>=0 and at.distance_to(points[a])<180 and goal.distance_to(points[b])<400:
-		path_ids = graph.get_id_path(a,b)
+		path_ids = (trail_graph if on_trail else graph).get_id_path(a,b)
 		for id in path_ids: path.append(points[id])
 	var s := 0.0
 	for i in path.size():
@@ -77,6 +93,11 @@ func _solve(at: Vector2, goal: Vector2):
 	reroutes += 1
 	progress = 0.0
 	_project(at, true)
+
+func _wants_trail(goal: Vector2) -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	var main = tree.root.get_node_or_null("Main") if tree else null
+	return main != null and main.get("content") != null and main.content.has_method("prefers_trail") and main.content.prefers_trail(goal)
 
 # Closest point of the route to `at`, searched near the last known segment unless `full` (or that search is far off).
 func _project(at: Vector2, full := false) -> Vector2:
@@ -141,17 +162,26 @@ func update(at: Vector2, goal: Vector2, dt: float) -> Vector2:
 	instruction = "Follow " + street
 	# Show the next street change and its left/right turn, measured along the route.
 	var turn_distance := projected.distance_to(path[index+1])
+	next_turn_m = INF
 	for i in range(index+1,path.size()-1):
 		var next: String = names[streets.get(Vector2i(path_ids[i],path_ids[i+1]),0)]
 		if next!=street:
 			var cross := (path[i]-path[i-1]).cross(path[i+1]-path[i])
 			var verb := "Right" if cross>0.15 else "Left" if cross<-.15 else "Continue"
 			instruction = "%s in %s · %s" % [verb,preload("res://ui/units.gd").distance(turn_distance),next]
+			next_turn_m = turn_distance
 			break
 		turn_distance += path[i].distance_to(path[i+1])
 	# Aim at the next road bend, never the far destination through a building.
 	if at.distance_to(projected)>12: return projected
 	return path[index+1] if projected.distance_to(path[index+1])>7 else path[mini(index+2,path.size()-1)]
+
+# b39 difficulty: lighter guidance on Hard. The ground arrows show near the start of a route, within 120 m of a turn,
+# whenever the rider is off the route, and for the final approach; on a long straight they rest (the beacon, the map
+# route and the turn instruction always stay). Easy and Medium always show them.
+func show_arrows(level: int) -> bool:
+	if level < 2 or not ready or path.size() < 2: return true
+	return progress < 60.0 or off_route > 12.0 or next_turn_m < 120.0 or _final or remaining < 120.0
 
 func _dist_to_path(q: Vector2) -> float:
 	var best := INF

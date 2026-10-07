@@ -1,0 +1,224 @@
+extends Node
+# b39 UI (Bennett: "the tips info cards draw over each other; remove and prevent all this UI overlap"). One layout
+# arbiter for every transient HUD panel. Panels register with a region and a priority; once per frame, after every
+# owner has run (process_priority 1000), the arbiter places them:
+#   - in priority order (lower number first), each panel starts at its region's anchor and slides along the region
+#     (down for top regions, up for the bottom one) past every rect already placed and every fixed obstacle (touch
+#     buttons, the stick zone). Nothing placed can overlap anything placed before it, by construction.
+#   - a panel that runs out of room is HELD: parked off screen with the "ui_held" meta. Cooperative owners (info
+#     cards, Greenville notes, the tutorial tip, the mission card) pause their timers while held, so they wait for
+#     the space instead of being lost.
+#   - notices (group "notice": info cards, Greenville notes, unlock toasts, journal toasts) form one queue: only one
+#     notice is on screen at a time; the others wait (cooperative) in priority order.
+# Regions: "tl" top-left column, "tc" top centre, "tr" top-right column, "bc" bottom centre (stacks upwards), "free"
+# (stays where its owner put it but still takes part in the overlap rule), and obstacles (never moved or held).
+# Owners register once: UILayout.add(control, region, prio, {"group": "notice", "coop": true}). The arbiter itself is
+# a child of the HUD (ui/hud.gd), so it exists wherever the game runs. It also discovers the few panels that live in
+# other systems' files (journal toast, Three Parks Loop / event pills, quest log, arena banner, co-op line), so those
+# files need no edits. tools/check_b39_ui.gd asserts no two visible transient rects intersect at desktop, Deck and
+# phone sizes.
+const GAP := 10.0
+const EDGE := 16.0
+const HELD_X := -40000.0
+
+static var entries: Array = []     # [{c: Control, region, prio, group, coop, seq}]
+static var _seq := 0
+static var obstacles: Array = []   # [Rect2] this frame's fixed rects (touch buttons)
+
+var main: Node
+var hud: Node
+var placed: Array = []             # [[Control, Rect2]] last frame's visible placements (checks)
+var _discover_t := 0.0
+
+static func add(c: Control, region: String, prio: int, opts := {}) -> void:
+	if c == null: return
+	for e in entries:
+		if e.c == c:
+			e.region = region; e.prio = prio; e.group = str(opts.get("group", "")); e.coop = bool(opts.get("coop", false)); e.reserve = bool(opts.get("reserve", false))
+			if opts.has("tween"): e.tween = opts.tween
+			return
+	_seq += 1
+	entries.append({"c": c, "region": region, "prio": prio, "group": str(opts.get("group", "")), "coop": bool(opts.get("coop", false)),
+		"reserve": bool(opts.get("reserve", false)), "seq": _seq, "tween": opts.get("tween", Callable())})
+
+static func remove(c: Control) -> void:
+	entries = entries.filter(func(e): return is_instance_valid(e.c) and e.c != c)
+
+# True while the arbiter parks this panel (no room, or another notice is up). Owners pause their timers.
+static func held(c: Control) -> bool:
+	return c != null and c.has_meta("ui_held") and bool(c.get_meta("ui_held"))
+
+func _init(m: Node = null, h: Node = null):
+	main = m
+	hud = h
+	name = "UILayout"
+	process_priority = 1000
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+# Effective opacity: the control's modulate times every CanvasItem ancestor's (owners fade with modulate).
+static func alpha(c: Control) -> float:
+	var a := 1.0
+	var n: Node = c
+	while n != null:
+		if n is CanvasItem:
+			if not (n as CanvasItem).visible: return 0.0
+			a *= (n as CanvasItem).modulate.a
+		elif n is CanvasLayer:
+			if not (n as CanvasLayer).visible: return 0.0
+			break
+		n = n.get_parent()
+	return a
+
+static func showing(c: Control) -> bool:
+	return is_instance_valid(c) and c.is_inside_tree() and alpha(c) > 0.02
+
+# A reserved panel (the HUD card, the minimap) keeps its slot while it is faded out, so the column never jumps.
+static func occupies(e: Dictionary) -> bool:
+	if e.get("reserve", false): return is_instance_valid(e.c) and e.c.is_visible_in_tree()
+	return showing(e.c)
+
+static func size_of(c: Control) -> Vector2:
+	var s := c.size
+	var m := c.get_combined_minimum_size()
+	return Vector2(maxf(s.x, m.x), maxf(s.y, m.y))
+
+func _process(dt: float):
+	_discover_t -= dt
+	if _discover_t <= 0.0:
+		_discover_t = 0.5
+		_discover()
+	arrange()
+
+# The view's usable rect (phone safe area aside, the HUD's own insets).
+func _view() -> Rect2:
+	var vp := get_viewport()
+	var s := vp.get_visible_rect().size
+	var ins: Array = hud.safe_insets(vp) if hud else [0.0, 0.0, 0.0, 0.0]  # never preload hud.gd here (checks load this early)
+	return Rect2(Vector2(ins[0], ins[1]), s - Vector2(ins[0] + ins[2], ins[1] + ins[3]))
+
+func _touch_obstacles() -> Array:
+	var out := []
+	var t: Control = hud.get("touch") if hud else null
+	if t == null or not t.is_visible_in_tree(): return out
+	for b in t.buttons:
+		if t._shown(b) and b.c != Vector2.ZERO:
+			out.append(Rect2(b.c - Vector2.ONE * (b.r + 6.0), Vector2.ONE * (b.r + 6.0) * 2.0))
+	var sr: float = t.STICK_R + t.KNOB_R
+	out.append(Rect2(t.stick_home - Vector2.ONE * sr, Vector2.ONE * sr * 2.0))
+	return out
+
+func arrange():
+	var view := _view()
+	obstacles = _touch_obstacles()
+	var taken: Array = obstacles.duplicate()
+	placed.clear()
+	var live: Array = []
+	var keep: Array = []
+	for e in entries:
+		if not is_instance_valid(e.c): continue
+		keep.append(e)
+		if occupies(e): live.append(e)
+		elif held(e.c): e.c.set_meta("ui_held", false)  # gone or faded: nothing to hold
+	entries = keep
+	if get_tree().paused:  # b39: nothing transient draws behind the pause menu (paused owners cannot hide themselves)
+		for e in live:
+			if e.get("reserve", false): continue
+			e.c.set_meta("ui_held", true)
+			if e.c.global_position.x != HELD_X: e.c.global_position = Vector2(HELD_X, e.c.global_position.y)
+		return
+	live.sort_custom(func(a, b): return a.prio < b.prio or (a.prio == b.prio and a.seq < b.seq))
+	var notice_up := false
+	for e in live:
+		var c: Control = e.c
+		var sz := size_of(c)
+		var hold := false
+		if e.group == "notice":
+			if notice_up: hold = true
+		var r := Rect2()
+		if not hold:
+			var start := _anchor(e.region, c, sz, view)
+			if e.region == "free":  # its owner's spot, remembered while it is parked off screen
+				if c.global_position.x != HELD_X: e.home = c.global_position
+				start = e.get("home", c.global_position)
+			r = _fit(Rect2(start, sz), e.region, taken, view)
+			hold = r.size == Vector2.ZERO
+		_tween(e, hold)
+		if hold:
+			c.set_meta("ui_held", true)
+			if c.global_position.x != HELD_X: c.global_position = Vector2(HELD_X, c.global_position.y)
+			continue
+		if e.group == "notice": notice_up = true
+		c.set_meta("ui_held", false)
+		if not c.global_position.is_equal_approx(r.position): c.global_position = r.position
+		taken.append(r)
+		placed.append([c, r])
+
+# An owner's fade tween (a toast that is not ours) waits while its panel is held, so it is not lost.
+func _tween(e: Dictionary, hold: bool):
+	var f: Callable = e.get("tween", Callable())
+	if not f.is_valid(): return
+	var tw = f.call()
+	if not (tw is Tween) or not tw.is_valid(): return
+	if hold and tw.is_running(): tw.pause()
+	elif not hold and not tw.is_running(): tw.play()
+
+# Where a panel in this region starts before sliding.
+func _anchor(region: String, c: Control, sz: Vector2, v: Rect2) -> Vector2:
+	match region:
+		"tl": return Vector2(v.position.x + 18.0, v.position.y + EDGE)
+		"tr": return Vector2(v.end.x - sz.x - 18.0, v.position.y + EDGE)
+		"tc": return Vector2(v.position.x + (v.size.x - sz.x) * 0.5, v.position.y + EDGE)
+		"bc": return Vector2(v.position.x + (v.size.x - sz.x) * 0.5, v.end.y - sz.y - 30.0)
+	return c.global_position  # "free": the owner's spot
+
+# Slide the rect along its region until it touches nothing taken. ZERO rect: no room (hold it).
+func _fit(r: Rect2, region: String, taken: Array, v: Rect2) -> Rect2:
+	var dir := -1.0 if region == "bc" else 1.0
+	if region == "free":  # placed where its owner put it; only other panels (not the touch buttons) can block it
+		for t in taken:
+			if t in obstacles: continue
+			if r.grow(-1.0).intersects(t): return Rect2()
+		return r
+	r.size.x = minf(r.size.x, v.size.x)
+	r.position.x = clampf(r.position.x, v.position.x, v.end.x - r.size.x)
+	for _i in 32:
+		var hit := false
+		for t in taken:
+			if r.grow(-1.0).intersects(t):
+				hit = true
+				r.position.y = (t.end.y + GAP) if dir > 0.0 else (t.position.y - GAP - r.size.y)
+		if not hit: break
+	for t in taken:
+		if r.grow(-1.0).intersects(t): return Rect2()
+	if r.position.y < v.position.y - 0.5 or r.end.y > v.end.y + 0.5: return Rect2()
+	return r
+
+# Panels owned by systems outside game/ui (registered here so those files stay untouched).
+func _discover():
+	if main == null or not is_instance_valid(main): return
+	var ix := get_node_or_null("/root/Interact")
+	if ix:
+		if ix.get("hud") is Control: add(ix.hud, "tl", 5)                      # Three Parks Loop line
+		var ex = ix.get("explore")
+		if ex and ex.get("toast") is Control:  # journal / sightings toast: its fade tween pauses while it is held
+			add(ex.toast, "tr", 14, {"group": "notice", "coop": true, "tween": func(): return ex.get("_toast_tw")})
+		if ex and ex.get("sit") and ex.sit.get("caption") is Control: add(ex.sit.caption, "free", 40)
+	var ev := get_node_or_null("/root/Events")
+	if ev and ev.get("hud") is Control: add(ev.hud, "tl", 6)                   # festival / event line
+	var net := get_node_or_null("/root/Net")
+	if net and net.get("info") is Control: add(net.info, "tr", 3)
+	if net and net.get("log_label") is Control: add(net.log_label, "free", 30)
+	var c = main.get("content")
+	if c and c.get("log_panel") is Control: add(c.log_panel, "tl", 4)         # quest log (J / D-pad up): first after the card
+	var wm = main.get("world_missions")
+	var ar = wm.get("arena") if wm else null
+	if ar and ar.get("banner") is Control: add(ar.banner, "tc", 1)
+	if ar and ar.get("popup") is Control: add(ar.popup, "free", 2)
+
+# Checks: every visible, on-screen transient rect this frame.
+func visible_rects() -> Array:
+	var out := []
+	var vr := get_viewport().get_visible_rect()
+	for p in placed:
+		if is_instance_valid(p[0]) and showing(p[0]) and vr.intersects(p[1]): out.append(p)
+	return out

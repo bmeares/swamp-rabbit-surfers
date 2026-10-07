@@ -29,6 +29,8 @@ const FAR_R := 170.0             # m: beyond it a car has no node (instanced box
 const FAR_HZ := 10.0
 const MID_R := 60.0              # m: between MID_R and FAR_R a car updates at MID_HZ (its wheels and body are small on screen)
 const MID_HZ := 20.0
+const NEAR_R := 30.0             # b39: within it a car updates every physics tick
+const NEAR_HZ := 30.0            # b39: between NEAR_R and MID_R
 const MM_MAX := 260              # far-car instances
 const MM_HZ := 10.0
 const SRT_UNDERPASS := Vector2(-38.4, -27.0)  # S Main St over the SRT at RiverPlace
@@ -212,7 +214,7 @@ func bad(ri: int) -> bool:
 		s += 5.0
 	var mid := GEO.at(l, l.len / 2)
 	var in_park: bool = crowd.places.get("parks", []).any(func(pk): return not pk.get("rings", []).is_empty() and Vector2(pk.c[0], pk.c[1]).distance_to(mid) < 2500.0 \
-		and Geometry2D.is_point_in_polygon(mid, PackedVector2Array(pk.rings[0].map(func(q): return Vector2(q[0], q[1])))))
+		and Geometry2D.is_point_in_polygon(mid, crowd.ring_of(pk)))
 	_bad[ri] = in_park or near > maxi(2, n / 4)
 	return _bad[ri]
 
@@ -485,15 +487,23 @@ func tick(dt: float, pos: Vector2):
 			_ev_hooked = true
 			ev.closure_changed.connect(_on_closure_changed)
 	_census_t -= dt
+	var _t0 := Time.get_ticks_usec()
 	if _census_t <= 0.0:
 		_census_t = 1.0
 		census(false, pos)
 		_purge()
+	var _t1 := Time.get_ticks_usec()
 	_frame += 1
-	if _frame % 2 == 0 or lanes.is_empty():  # membership lists and obstacle cells every 2nd frame (cars re-file themselves on a road change)
+	var every := 2 if Engine.physics_ticks_per_second <= 30 or PerfTelemetry.b39_off else 3  # b39: 20 Hz at 60 ticks (scans run at 10 Hz)
+	if _frame % every == 0 or lanes.is_empty():  # membership lists and obstacle cells every 2nd frame (cars re-file themselves on a road change)
 		_rebuild(pos)
+	var _t2 := Time.get_ticks_usec()
 	if not Engine.is_editor_hint():
 		_audio(dt, pos)
+	var _t3 := Time.get_ticks_usec()
+	PerfTelemetry.add(&"tr_census", _t1 - _t0)
+	PerfTelemetry.add(&"tr_rebuild", _t2 - _t1)
+	PerfTelemetry.add(&"tr_audio", _t3 - _t2)
 	for car in cars:  # cars out of sight update at FAR_HZ, accumulating their actual elapsed time
 		if car.dead:
 			continue
@@ -503,11 +513,17 @@ func tick(dt: float, pos: Vector2):
 			rate = FAR_HZ
 		elif d2 > MID_R * MID_R:
 			rate = MID_HZ
+		elif d2 > NEAR_R * NEAR_R and not PerfTelemetry.b39_off:
+			rate = NEAR_HZ  # b39: 30-60 m at 30 Hz (every tick on the 30 Hz tiers); within 30 m every tick
 		if rate > 0.0:
 			car.far_dt = float(car.get("far_dt", 0.0)) + dt
 			var phase: int = int(car.id) % 6
 			if far_due(_frame, phase, Engine.physics_ticks_per_second, rate):
-				_drive(car, car.far_dt, _obs, true)
+				var scan := true
+				if rate == NEAR_HZ:  # b39: its obstacle scan stays at 10 Hz (every third 30 Hz step)
+					car.nscan = (int(car.get("nscan", 0)) + 1) % 3
+					scan = car.nscan == 0
+				_drive(car, car.far_dt, _obs, scan)
 				car.far_dt = 0.0
 		else:
 			car.far_dt = 0.0
@@ -516,7 +532,10 @@ func tick(dt: float, pos: Vector2):
 		for c in _kill:
 			_drop(c)
 		_kill.clear()
+	var _t4 := Time.get_ticks_usec()
+	PerfTelemetry.add(&"tr_drive", _t4 - _t3)
 	_far_mm(dt)
+	PerfTelemetry.add(&"tr_farmm", Time.get_ticks_usec() - _t4)
 
 func _rebuild(pos: Vector2):
 	var obs := []  # [xz, is_player]

@@ -432,7 +432,7 @@ func build_entries() -> Array:
 	return out
 
 # b35 integration: EXPLORE's Swamp Rabbit ears, golden caches and secrets (groups "rabbit_ears" / "secrets"). Hidden
-# ones read "???" until a rumour or an overlook reveals them. Empty when EXPLORE's nodes are absent.
+# ones read "???" until an overlook or a glint reveals them. Empty when EXPLORE's nodes are absent.
 const NEEDS := {"walk": "On foot", "swim": "Swim or wade", "jetpack": "Jetpack", "elevator": "Take the elevator"}
 func _needs_text(n: String) -> String:
 	if NEEDS.has(n): return NEEDS[n]
@@ -449,7 +449,7 @@ func _secret_entries() -> Array:
 	var tot := int(x.get("ears_total", 14))
 	out.append({"key": "ears", "name": "Swamp Rabbit ears", "owned": n >= tot, "locked": n == 0, "status": "%d / %d · %d hops in a row" % [n, tot, int(x.get("max_hops", n + 1))],
 		"fill": float(n) / float(maxi(1, tot)), "kind": "ears",
-		"text": "Each ear adds one midair hop on foot: press Jump again in the air, up to 15 hops in a row with all %d. Six come from the story chapters, %d are hidden around Greenville and three are sold at the Ear Keeper's Cart (or in Reedy Rides)." % [tot, tot - 9]})
+		"text": "Each ear adds one more midair hop on foot: press Jump again in the air. Six come from the story chapters, %d are hidden around Greenville and three are sold at the Ear Keeper's Cart (or in Reedy Rides)." % [tot - 9]})
 	for e in ears.entries():
 		if e.source == "hidden": continue  # listed below with the other secrets, hidden until revealed
 		var got: bool = e.found
@@ -465,7 +465,7 @@ func _secret_entries() -> Array:
 		var st := ("Found" if got else ("Revealed · " if r.revealed else "Hidden · ") + _needs_text(str(r.needs))) + " · " + str(r.neighborhood)
 		var txt := "%s · %s" % [kind, str(r.place)]
 		if r.hint != "": txt += "\n" + str(r.hint)
-		elif not got: txt += "\nListen to gossip around town, or take in the view from an overlook, to learn where it is."
+		elif not got: txt += "\nTake in the view from an overlook, or follow a glint, to learn where it is."
 		if int(r.value) > 0: txt += "\nWorth %d Rabbit Bucks." % int(r.value)
 		txt += "\n%s: %d / %d secrets found." % [str(r.neighborhood), int(hp[0]), int(hp[1])]
 		out.append({"key": "secret:" + str(r.id), "name": str(r.name), "owned": got, "locked": not got, "status": st, "kind": "secret", "text": txt})

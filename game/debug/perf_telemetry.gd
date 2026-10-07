@@ -6,6 +6,9 @@ extends Node
 # frame are listed on its HITCH line, so a freeze says which system took the time.
 
 const HITCH_MS := 50.0
+# b39 perf pass A / B switch: `-- --b39-off` runs every b39 streaming / frame-time change as it was before (bench pairs)
+var b39_off: bool = "--b39-off" in preload("res://debug/user_args.gd").get_args()
+var hitch_ms := HITCH_MS   # b39: the bench lowers it to 33.3 so 30 fps drops are broken down too
 const LOG := "user://logs/perf.log"
 const ENABLE_FILE := "user://perf_on"
 const GLB_LOG_MS := 8.0
@@ -154,7 +157,7 @@ func _process(delta: float) -> void:
 			_slow.resize(10)
 	if on_frame.is_valid():
 		on_frame.call(ms, spans_ms)
-	if ms >= HITCH_MS:
+	if ms >= hitch_ms:
 		_hitch(ms, spans_ms)
 	_slow.clear()
 	if enabled:

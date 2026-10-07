@@ -377,7 +377,7 @@ static func gig_rows(content) -> Array:
 		if content.has_method("is_gig") and not content.is_gig(q): continue
 		if not content.has_method("is_gig") and q.get("story", false): continue
 		var r := _mission_row(content, q)
-		r.bucks = int(q.get("reward_bucks", 0))
+		r.bucks = content.quest_reward(q.id) if content.has_method("quest_reward") else int(q.get("reward_bucks", 0))  # b39 difficulty pay
 		r.world = q.get("world_mission", false)
 		rows.append(r)
 	return rows

@@ -84,6 +84,7 @@ func _ready():
 	card.custom_minimum_size = Vector2(620, 0)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(card)
+	preload("res://ui/ui_layout.gd").add(card, "free", -1)  # b39: first claim on the screen; other panels make way
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -214,7 +215,9 @@ func _next():
 	title_l.text = str(current.get("title", "Mission"))
 	kicker.text = str(current.get("kicker", "")) if str(current.get("kicker", "")) != "" else "★  Mission accomplished  ★"  # b35: final chapter / gig
 	for c in chips.get_children(): c.queue_free()
-	if int(current.get("bucks", 0)) > 0: chips.add_child(_chip("+%d Rabbit Bucks" % int(current.bucks), true))
+	if int(current.get("bucks", 0)) > 0:  # b39: Medium / Hard name the level that paid
+		var lvl := str(current.get("difficulty", ""))
+		chips.add_child(_chip(("+%d Rabbit Bucks · %s" % [int(current.bucks), lvl]) if lvl != "" and lvl != "Easy" else "+%d Rabbit Bucks" % int(current.bucks), true))
 	for r in current.get("rewards", []): chips.add_child(_chip("★ " + str(r)))
 	var lore: Array = current.get("lore", [])  # b33 QA: one chip, so three cards don't take two rows on a Deck
 	if lore.size() == 1: chips.add_child(_chip("Lore card · " + str(lore[0])))

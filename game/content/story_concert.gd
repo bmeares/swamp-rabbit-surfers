@@ -11,6 +11,7 @@ var elapsed := 0.0
 var stage: Node3D
 var steve: Node3D
 var cam_base := Transform3D()
+var banner: Label3D  # b39: the title card fades once the song is under way (it sat behind the note highway)
 
 func player_transform() -> Transform3D:  # lifestyle puts the player here once build() ran
 	if stage == null: return player_transform_old()
@@ -38,7 +39,7 @@ func build():
 		var wedge = life.box(Vector3(x, .17, 3.4), Vector3(.8, .34, .5), Color("17191c"))
 		wedge.rotation.x = -0.35
 	life.room = old_room
-	var banner := Label3D.new()
+	banner = Label3D.new()
 	banner.text = "STEVE EAGER\nwith you · live at the TD Stage"
 	banner.font_size = 44
 	banner.pixel_size = 0.006
@@ -65,7 +66,7 @@ func build():
 	camera.make_current()
 
 func _crowd(outdoor: bool):
-	var candidates: Array = life.main.content.data.npcs.npcs.filter(func(n): return n.get("age_band", "adult") == "adult" and n.id != "steve_eager")
+	var candidates: Array = life.main.content.data.npcs.npcs.filter(func(n): return n.get("age_band", "adult") == "adult" and n.id != "steve_eager" and not n.get("story", false))
 	for i in 22:
 		var body: Node3D = life.main.content.npc_body(candidates[(i * 7) % candidates.size()])
 		if body.has_meta("lod1"):
@@ -107,6 +108,11 @@ func _process(dt):
 	for i in audience.size():
 		audience[i].rotation.z = sin(elapsed * 2.2 + i * .9) * .035
 	if steve: steve.rotation.z = sin(elapsed * 3.1) * .03
+	var song_t: float = maxf(elapsed, float(life.concert_time) if life else 0.0)
+	if banner and banner.visible and song_t > 5.0:
+		banner.modulate.a = clampf(1.0 - (song_t - 5.0) / 2.0, 0.0, 1.0)
+		banner.outline_modulate.a = banner.modulate.a
+		if banner.modulate.a <= 0.0: banner.visible = false
 	if camera and stage:  # a slow drift so the canopy and lights move against the sky
 		camera.transform = cam_base.translated_local(Vector3(sin(elapsed * 0.12) * 1.2, sin(elapsed * 0.09) * 0.25, 0))
 

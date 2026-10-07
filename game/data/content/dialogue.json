@@ -88,10 +88,6 @@
           {
             "text": "Tell me more.",
             "next": "ball"
-          },
-          {
-            "text": "Can I help with anything?",
-            "next": "quest"
           }
         ],
         "effects": []
@@ -101,23 +97,11 @@
         "choices": [
           {
             "text": "I'll go see it.",
-            "next": "quest"
+            "next": null
           }
         ],
         "effects": [
           "set_flag:heard_shoeless"
-        ]
-      },
-      "quest": {
-        "text": "Tell you what. Go look at Judson and Brandon, snap the statue, come tell me they still look proud.",
-        "choices": [
-          {
-            "text": "Deal.",
-            "next": "bye"
-          }
-        ],
-        "effects": [
-          "give_quest:q_mill_memories"
         ]
       },
       "bye": {
@@ -169,25 +153,14 @@
         "effects": []
       },
       "help": {
-        "text": "Thanks! Hey, I have a history exam but I promised a book back to the shop in Travelers Rest. Could you...?",
+        "text": "Thanks! I've got a history exam, so it's flashcards and the bell tower for me today.",
         "choices": [
           {
-            "text": "I'll take it.",
-            "next": "yes"
-          },
-          {
-            "text": "Not right now.",
-            "next": "no"
+            "text": "Good luck!",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "You're a lifesaver. Sam at the bookshop will know it's from me. Bell tower's the landmark if you get lost.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_tr_shop_run"
-        ]
       },
       "no": {
         "text": "No worries. The bell tower's pretty at sunset if you're around.",
@@ -213,10 +186,6 @@
         "text": "Welcome to the Swamp Rabbit Cafe! You on foot? Oof. The trail's long for walkers.",
         "choices": [
           {
-            "text": "Can I earn a bike?",
-            "next": "wheels"
-          },
-          {
             "text": "How long has the cafe been here?",
             "next": "history"
           },
@@ -227,44 +196,16 @@
         ],
         "effects": []
       },
-      "wheels": {
-        "text": "Run a bread bag down to Unity Park for me, then go see Bev up in Travelers Rest. She's got a bike with your name on it.",
-        "choices": [
-          {
-            "text": "On it.",
-            "next": "accept"
-          }
-        ],
-        "effects": [
-          "give_quest:q_first_wheels"
-        ]
-      },
       "coffee": {
-        "text": "Here, on the house for a first-timer. Want a delivery gig while you're here?",
+        "text": "Here, on the house for a first-timer.",
         "choices": [
           {
-            "text": "Sure.",
-            "next": "rush"
-          },
-          {
-            "text": "Maybe later.",
-            "next": "bye"
+            "text": "Thanks!",
+            "next": null
           }
         ],
         "effects": [
           "give_bucks:10"
-        ]
-      },
-      "rush": {
-        "text": "Lunch rush. Two orders, Hampton Station and Poe Mill. Don't squish the biscuits.",
-        "choices": [
-          {
-            "text": "Go go go.",
-            "next": "bye"
-          }
-        ],
-        "effects": [
-          "give_quest:q_barista_rush"
         ]
       },
       "accept": {
@@ -325,25 +266,14 @@
         ]
       },
       "job": {
-        "text": "I'm short on peanut stock. Grab a crate from the Cafe and run it here before first pitch?",
+        "text": "Gates open soon. Peanuts, a program and a seat in the sun: that's a ballgame.",
         "choices": [
           {
-            "text": "You got it.",
-            "next": "yes"
-          },
-          {
-            "text": "Next time.",
-            "next": "bye"
+            "text": "Enjoy the game!",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "Hustle! Gates open soon.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_peanuts_at_the_drive"
-        ]
       },
       "bye": {
         "text": "Peanuts! Get your peanuts!",
@@ -384,46 +314,24 @@
         "effects": []
       },
       "jet": {
-        "text": "Jetpack first. Ring course over the runway, then a pass over Falls Park. Earl will brief you. You'll need your e-bike endorsement first.",
+        "text": "Jetpack first, then planes. Those licences go through Knox White now, once the Community Opening wraps up. You'll find him at the Falls Park Conference District site.",
         "choices": [
           {
-            "text": "I'm ready.",
-            "next": "jet_yes"
-          },
-          {
-            "text": "Not yet.",
-            "next": "bye"
+            "text": "Thanks!",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "jet_yes": {
-        "text": "Checklist: fuel, harness, eyes up. Go see Earl in the hangar.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_jetpack_licence"
-        ]
       },
       "plane": {
-        "text": "Planes come after the jetpack. Earn that and I'll take you on a cross-country: Paris Mountain, the bell tower, and a clean landing here.",
+        "text": "Planes come after the jetpack. Ask Knox White about the licences once the Community Opening wraps up.",
         "choices": [
           {
-            "text": "Sign me up.",
-            "next": "plane_yes"
-          },
-          {
-            "text": "One step at a time.",
-            "next": "bye"
+            "text": "Will do.",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "plane_yes": {
-        "text": "If you hold a jetpack licence, you're cleared. If not, the log says jetpack first.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_pilot_licence"
-        ]
       },
       "bye": {
         "text": "Blue skies.",
@@ -474,25 +382,14 @@
         "effects": []
       },
       "try": {
-        "text": "Take her for a spin around Unity Park. Slow on the bridges, smooth on the turns. Passengers first, always.",
+        "text": "Unity Park is best seen slowly. Slow on the bridges, smooth on the turns. Passengers first, always.",
         "choices": [
           {
-            "text": "I'll be careful.",
-            "next": "yes"
-          },
-          {
-            "text": "Maybe later.",
-            "next": "bye"
+            "text": "Good advice.",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "Here are the keys. Well, there are no keys. Here's the bell.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_trishaw_tour"
-        ]
       },
       "bye": {
         "text": "Wave when you pass!",
@@ -545,25 +442,14 @@
         ]
       },
       "ride": {
-        "text": "Ride a loop with me, library to the Hyatt, and I'll show you where the regulars get off.",
+        "text": "Library to the Hyatt is my favorite loop. Watch where the regulars get off: they know the city.",
         "choices": [
           {
-            "text": "Let's roll.",
-            "next": "yes"
-          },
-          {
-            "text": "I'll walk.",
-            "next": "bye"
+            "text": "I'll ride it sometime.",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "Grab a seat and hold the rail.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_bus_loop"
-        ]
       },
       "bye": {
         "text": "Watch the curb.",
@@ -614,25 +500,14 @@
         "effects": []
       },
       "heron": {
-        "text": "Kingfishers under the Liberty Bridge. Herons at the falls. I'm building a photo log. Want to help?",
+        "text": "Kingfishers under the Liberty Bridge. Herons at the falls. I keep a photo log of them.",
         "choices": [
           {
-            "text": "Sure.",
-            "next": "yes"
-          },
-          {
-            "text": "I'm not much of a photographer.",
+            "text": "Any tips?",
             "next": "no"
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "Photos from the falls, the Liberty Bridge, and the Auro Bridge at Unity Park. Bring me the herons.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_reedy_birds"
-        ]
       },
       "no": {
         "text": "Everybody is, with patience. Here, a tip: early morning, sun behind you.",
@@ -685,25 +560,14 @@
         "effects": []
       },
       "hunt": {
-        "text": "Photograph Brandon Mill, Union Bleachery, and American Spinning. I'm scouting for my next wall.",
+        "text": "Brandon Mill, Union Bleachery, American Spinning. I'm always scouting walls. The sky is half the mural.",
         "choices": [
           {
-            "text": "I'm in.",
-            "next": "yes"
-          },
-          {
-            "text": "Later.",
-            "next": "bye"
+            "text": "Good luck with the next one.",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "Get the whole wall in frame. And the sky. The sky is half the mural.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_mural_hunt"
-        ]
       },
       "bye": {
         "text": "Keep your eyes on the bricks.",
@@ -769,25 +633,14 @@
         ]
       },
       "ebike": {
-        "text": "Ride ten kilometers on that bike first. Then run a package from Trailblazer Park to Furman. Prove you'll take care of a motor.",
+        "text": "E-bikes? Put some kilometers on that bike first. Legs before motors.",
         "choices": [
           {
-            "text": "Deal.",
-            "next": "ebike_yes"
-          },
-          {
-            "text": "Hmm.",
+            "text": "Fair.",
             "next": "end"
           }
         ],
         "effects": []
-      },
-      "ebike_yes": {
-        "text": "Come back with sore legs and I'll have your e-bike charged.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_ebike_upgrade"
-        ]
       },
       "end": {
         "text": "Go ride. Shop's open till six.",
@@ -917,24 +770,14 @@
         "effects": []
       },
       "job": {
-        "text": "I need a trail check up near Lake Placid. Hike up, take a photo for my report, and hang a hammock the right way. No bark damage.",
+        "text": "Up by Lake Placid, wide straps only if you hang a hammock. No bark damage. Trees are neighbors.",
         "choices": [
           {
-            "text": "On it.",
-            "next": "yes"
-          },
-          {
-            "text": "Not today.",
-            "next": "bye"
+            "text": "Got it.",
+            "next": null
           }
         ],
-        "effects": []
-      },
-      "yes": {
-        "text": "Wide straps only. Trees are neighbors.",
-        "choices": [],
         "effects": [
-          "give_quest:q_ranger_patrol",
           "teach:tip_hammock_straps"
         ]
       },
@@ -1091,25 +934,14 @@
         ]
       },
       "help": {
-        "text": "Talk to Mateo and Ivy, get them up Honor Tower for one family photo from the Auro Bridge, and I'll owe you forever.",
+        "text": "Mateo and Ivy have been up and down Honor Tower all morning. I'm just here for the shade.",
         "choices": [
           {
-            "text": "Let's do it.",
-            "next": "yes"
-          },
-          {
-            "text": "Good luck!",
-            "next": "bye"
+            "text": "Enjoy the park!",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "You're a hero. Snacks are on me after.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_unity_kids"
-        ]
       },
       "bye": {
         "text": "Wish me luck.",
@@ -1160,25 +992,14 @@
         "effects": []
       },
       "teach": {
-        "text": "Knees soft, weight forward, don't look at your feet. Skate two kilometers without eating pavement and they're yours.",
+        "text": "Knees soft, weight forward, don't look at your feet. That's the whole secret.",
         "choices": [
           {
-            "text": "Let's go.",
-            "next": "yes"
-          },
-          {
-            "text": "I value my knees.",
-            "next": "bye"
+            "text": "I'll remember.",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "Here, loaners. Don't tell my mom.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_skate_school"
-        ]
       },
       "bye": {
         "text": "Your loss, dude.",
@@ -1231,25 +1052,14 @@
         ]
       },
       "help": {
-        "text": "My nephew didn't show. Could you carry a crate from Main Street to the Peace Center stage crew? Then grab yourself breakfast on Main.",
+        "text": "My nephew didn't show, but the market always sorts itself out. Grab yourself breakfast on Main.",
         "choices": [
           {
-            "text": "Happy to.",
-            "next": "yes"
-          },
-          {
-            "text": "I'm busy.",
-            "next": "bye"
+            "text": "Will do.",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "Bless you. Heavy end goes down.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_saturday_market"
-        ]
       },
       "bye": {
         "text": "Come early next week!",
@@ -1300,25 +1110,14 @@
         "effects": []
       },
       "fish": {
-        "text": "Cast from the bank by the bell tower. And if nothing's biting, hang a hammock and wait. Fish come to the patient.",
+        "text": "Cast from the bank by the bell tower. If nothing's biting, hang a hammock and wait. Fish come to the patient.",
         "choices": [
           {
-            "text": "I'll try it.",
-            "next": "yes"
-          },
-          {
-            "text": "I'd rather ride.",
-            "next": "bye"
+            "text": "I'll try it sometime.",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "That's the spirit. Bring me a story.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_furman_lake_fishing"
-        ]
       },
       "bye": {
         "text": "Suit yourself.",
@@ -1415,11 +1214,11 @@
         "effects": []
       },
       "where": {
-        "text": "I'm checking the painted mile codes today. Travelers Rest, Furman, the Cafe, Unity Park. Want to do the rounds?",
+        "text": "I check the painted mile codes: Travelers Rest, Furman, the Cafe, Unity Park. Every one's a data point.",
         "choices": [
           {
-            "text": "Sure.",
-            "next": "yes"
+            "text": "Neat.",
+            "next": null
           },
           {
             "text": "Sounds tedious.",
@@ -1427,13 +1226,6 @@
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "Excellent! Every one you visit, that's a data point for you too.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_counter_census"
-        ]
       },
       "no": {
         "text": "Data is never tedious. But okay.",
@@ -1515,10 +1307,6 @@
         "text": "Package! Oh, hey. You look like you've got legs. Want to courier?",
         "choices": [
           {
-            "text": "Yes.",
-            "next": "yes"
-          },
-          {
             "text": "Fastest way across downtown?",
             "next": "history"
           },
@@ -1530,25 +1318,14 @@
         "effects": []
       },
       "pay": {
-        "text": "Good bucks if you're fast. Hyatt to Fluor Field, Peace Center to Hampton Station.",
+        "text": "Courier work's all spoken for today. Fastest way across downtown is the river paths, though.",
         "choices": [
           {
-            "text": "I'm in.",
-            "next": "yes"
-          },
-          {
-            "text": "Too fast for me.",
-            "next": "bye"
+            "text": "Thanks!",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "Don't cut through the farmers market crowd. I learned the hard way.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_courier_sprint"
-        ]
       },
       "bye": {
         "text": "Suit yourself. Gotta go!",
@@ -1601,25 +1378,14 @@
         ]
       },
       "task": {
-        "text": "Photograph four statues for our photo wall: Max Heller, Poinsett, Townes, and the Sterling High memorial.",
+        "text": "We're putting downtown's statues on our photo wall: Max Heller, Poinsett, Townes and the Sterling High memorial.",
         "choices": [
           {
-            "text": "I'll do it.",
-            "next": "yes"
-          },
-          {
-            "text": "Maybe later.",
-            "next": "bye"
+            "text": "Sounds lovely.",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "Bring me good ones. The library wall's been bare since spring.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_statue_photo_hunt"
-        ]
       },
       "bye": {
         "text": "The stories aren't going anywhere.",
@@ -1670,25 +1436,14 @@
         "effects": []
       },
       "ride": {
-        "text": "Go to the top of the Paperclip, then rack up a kilometer and a half of climbing. No walking the bike.",
+        "text": "Top of the Paperclip, then keep climbing. Low gear, steady cadence.",
         "choices": [
           {
-            "text": "Challenge accepted.",
-            "next": "yes"
-          },
-          {
-            "text": "Nope.",
-            "next": "bye"
+            "text": "Maybe someday.",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "Low gear, steady cadence. See you at the top.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_paperclip_climb"
-        ]
       },
       "bye": {
         "text": "The hill will wait.",
@@ -1755,21 +1510,10 @@
         "choices": [
           {
             "text": "I'll try.",
-            "next": "yes"
-          },
-          {
-            "text": "Later.",
             "next": "end"
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "Breathe. The river does the rest.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_hammock_tour"
-        ]
       },
       "end": {
         "text": "Rest is part of the ride.",
@@ -2181,16 +1925,14 @@
         "effects": []
       },
       "pockets": {
-        "text": "Oh, the pocket parks! Ella Mae Logan, West Washington, Railroad Mini-Park. The dogs and I visit them all. Find three for me?",
+        "text": "Oh, the pocket parks! Ella Mae Logan, West Washington, Railroad Mini-Park. The dogs and I visit them all.",
         "choices": [
           {
-            "text": "I'll find them.",
+            "text": "I'll look for them.",
             "next": "end"
           }
         ],
-        "effects": [
-          "give_quest:q_pocket_parks"
-        ]
+        "effects": []
       },
       "history": {
         "text": "Ella Mae Logan Park sits in Haynie-Sirrine, one of our oldest Black neighborhoods; families started buying lots there in 1887. Jesse Jackson grew up just over on Haynie Street.",
@@ -2282,25 +2024,14 @@
         "effects": []
       },
       "tour": {
-        "text": "Eat at three places: one on the west side, one on Augusta Road, one on Main. Come back and tell me who did it best.",
+        "text": "West side, Augusta Road, Main: Greenville eats well everywhere. Loosen your belt.",
         "choices": [
           {
-            "text": "I'm hungry already.",
-            "next": "yes"
-          },
-          {
-            "text": "I just ate.",
-            "next": "bye"
+            "text": "Ha!",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "Loosen your belt. You'll need it.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_food_crawl"
-        ]
       },
       "bye": {
         "text": "More for me.",
@@ -2428,11 +2159,6 @@
           {
             "text": "Tell me a story.",
             "next": "story"
-          },
-          {
-            "text": "I got my pilot licence!",
-            "next": "fly",
-            "if": "unlocked:plane"
           }
         ],
         "effects": []
@@ -2462,18 +2188,6 @@
           }
         ],
         "effects": []
-      },
-      "fly": {
-        "text": "You flew the plane! Now take me sightseeing. Fluor Field, Union Bleachery, then home to KGMU.",
-        "choices": [
-          {
-            "text": "Buckle up, Earl.",
-            "next": "end"
-          }
-        ],
-        "effects": [
-          "give_quest:q_sightseeing_flight"
-        ]
       },
       "end": {
         "text": "Go on. Sky's waiting.",
@@ -2524,25 +2238,14 @@
         "effects": []
       },
       "show": {
-        "text": "Walk the tunnel, then come out by Sirrine. Rumor says somebody stashed something in there.",
+        "text": "Walk the tunnel and come out by Sirrine. Rumor says somebody stashed something in there.",
         "choices": [
           {
-            "text": "A secret? I'm in.",
-            "next": "yes"
-          },
-          {
-            "text": "Not today.",
-            "next": "bye"
+            "text": "Ooh.",
+            "next": null
           }
         ],
         "effects": []
-      },
-      "yes": {
-        "text": "Keep your eyes on the walls.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_tunnel_secret"
-        ]
       },
       "bye": {
         "text": "It'll be there.",
@@ -3703,19 +3406,14 @@
       }
     }
   },
-  "mira_sutton": {
+  "cameron_campbell": {
     "start": "start",
     "nodes": {
       "start": {
-        "text": "The river did the hard work. I mostly chase my paperwork. Want to help me put together a field notebook?",
+        "text": "Welcome downtown! I'm Cameron Campbell, downtown project manager with the City of Greenville. The Community Opening has a hundred moving parts, and I've got most of them on this clipboard.",
         "choices": [
           {
-            "text": "Let's work on the project.",
-            "next": "brief",
-            "if": "available:q_world_unity_wetlands"
-          },
-          {
-            "text": "Tell me something about yourself.",
+            "text": "Tell me about your work.",
             "next": "about"
           },
           {
@@ -3726,57 +3424,21 @@
         "effects": []
       },
       "about": {
-        "text": "My favorite notebook page has a coffee ring where a very important diagram used to be.",
+        "text": "Downtown projects: streets, sidewalks, events, all the pieces that make Main Street work. Most of the job is making sure the right things show up in the right place at the right time.",
         "choices": [
-          {
-            "text": "I enjoy taking things slowly.",
-            "next": "quiet"
-          },
-          {
-            "text": "I like experimenting and trying a challenge.",
-            "next": "bold"
-          },
           {
             "text": "How does this connect to the neighborhood?",
             "next": "connection"
+          },
+          {
+            "text": "Back to our conversation.",
+            "next": "start"
           }
         ],
         "effects": []
       },
-      "quiet": {
-        "text": "Leave the notebook open and take your time. Some observations only arrive after you stop looking for them.",
-        "choices": [
-          {
-            "text": "That sounds like my kind of afternoon.",
-            "next": "catchup"
-          },
-          {
-            "text": "Tell me about the project.",
-            "next": "brief"
-          }
-        ],
-        "effects": [
-          "remember:mira_sutton=quiet"
-        ]
-      },
-      "bold": {
-        "text": "Try a different workable care plan. I like seeing how two people can balance the same needs differently.",
-        "choices": [
-          {
-            "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
-          },
-          {
-            "text": "Tell me about the project.",
-            "next": "brief"
-          }
-        ],
-        "effects": [
-          "remember:mira_sutton=bold"
-        ]
-      },
       "connection": {
-        "text": "Devon is drawing a welcome map by the main park path. Your field notes will give that map a river story: this wetland traces where the Reedy ran before 1933.",
+        "text": "In the 1970s Mayor Max Heller helped bring trees and wide sidewalks back to Main Street. Downtown has been growing from that idea ever since.",
         "choices": [
           {
             "text": "What can I work on next?",
@@ -3789,64 +3451,22 @@
         ],
         "effects": []
       },
-      "brief": {
-        "text": "Walk my three-stop river circuit, take a photo from the bank, and use the planning board to give flood space, habitat and people a fair share. Bring Devon the finished notes, then come back to me. Finish the project for 450 Rabbit Bucks and Reedy Field Notebook. You can pause whenever you like.",
-        "choices": [
-          {
-            "text": "Let's do it.",
-            "next": "accept",
-            "if": "available:q_world_unity_wetlands"
-          },
-          {
-            "text": "Show me my current task.",
-            "next": "directions",
-            "if": "active:q_world_unity_wetlands"
-          },
-          {
-            "text": "I'll come back later.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_world_unity_wetlands"
-        ]
-      },
       "catchup": {
-        "text": "How has the afternoon been treating you?",
+        "text": "How's the day treating you? Busy one downtown.",
         "choices": [
           {
             "text": "What should I do next?",
             "next": "directions"
           },
           {
-            "text": "How did our project turn out?",
-            "next": "after",
-            "if": "completed:q_world_unity_wetlands"
-          },
-          {
             "text": "Good to see you. I'll keep exploring.",
             "next": null
           }
         ],
-        "effects": [],
-        "text_if": [
-          {
-            "condition": "memory:mira_sutton=quiet",
-            "text": "I remember you like to take things slowly. Found a good place to pause since we last talked?"
-          },
-          {
-            "condition": "memory:mira_sutton=bold",
-            "text": "I remember you like to experiment. I hope the afternoon has given you something interesting to try."
-          }
-        ]
+        "effects": []
       },
       "directions": {
-        "text": "Let's look at the project together.",
+        "text": "Your next stop is on the mission card, and the World Missions board lists every neighborhood project. If something needs doing downtown, I'll have it ready for you.",
         "choices": [
           {
             "text": "Back to our conversation.",
@@ -3857,58 +3477,19 @@
             "next": null
           }
         ],
-        "effects": [],
-        "task_for": "q_world_unity_wetlands"
-      },
-      "after": {
-        "text": "I still have the coffee-ring copy of our notebook. Every time I open it I remember to leave a little more room around the river.",
-        "choices": [
-          {
-            "text": "I'm glad we made it together.",
-            "next": "catchup"
-          },
-          {
-            "text": "See you around the neighborhood.",
-            "next": null
-          }
-        ],
         "effects": []
       }
     }
   },
-  "devon_pratt": {
+  "shanna_raines": {
     "start": "start",
     "nodes": {
       "start": {
-        "text": "I've drawn the attractions. Now I need to know how a whole group gets between them happily. Want to test my map?",
+        "text": "Welcome to Hughes Main Library. I'm Shanna Raines, from the South Carolina Room: local history, old maps and family stories. What are you curious about?",
         "choices": [
           {
-            "text": "Let’s ride the Reedy Relay.",
-            "next": "relay_brief",
-            "if": "available:q_world_reedy_relay"
-          },
-          {
-            "text": "Let's work on the project.",
-            "next": "brief",
-            "if": "available:q_world_unity_welcome"
-          },
-          {
-            "text": "Tell me something about yourself.",
+            "text": "Tell me about your work.",
             "next": "about"
-          }
-        ],
-        "effects": []
-      },
-      "about": {
-        "text": "I once drew a beautiful map nobody could follow. Now I let somebody walk it before I fall in love with the lettering.",
-        "choices": [
-          {
-            "text": "I enjoy taking things slowly.",
-            "next": "quiet"
-          },
-          {
-            "text": "I like experimenting and trying a challenge.",
-            "next": "bold"
           },
           {
             "text": "Let's catch up.",
@@ -3917,40 +3498,22 @@
         ],
         "effects": []
       },
-      "quiet": {
-        "text": "I'll remember that. Our map can make its rest stops easy to find without treating the walk like a race.",
+      "about": {
+        "text": "The South Carolina Room is where people come to research Greenville's past and their own family's. Somebody walks in with one old photograph and leaves with a whole story.",
         "choices": [
           {
-            "text": "That sounds like my kind of afternoon.",
-            "next": "catchup"
+            "text": "How does this connect to the neighborhood?",
+            "next": "connection"
           },
           {
-            "text": "Tell me about the project.",
-            "next": "brief"
+            "text": "Back to our conversation.",
+            "next": "start"
           }
         ],
-        "effects": [
-          "remember:devon_pratt=quiet"
-        ]
-      },
-      "bold": {
-        "text": "Try rearranging the welcome area until it feels like somewhere you'd choose to linger, not just pass through.",
-        "choices": [
-          {
-            "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
-          },
-          {
-            "text": "Tell me about the project.",
-            "next": "brief"
-          }
-        ],
-        "effects": [
-          "remember:devon_pratt=bold"
-        ]
+        "effects": []
       },
       "connection": {
-        "text": "Mira knows the river, Nell knows the garden walks, and Kit is always making something. And this land has a story: Mayberry Park, 1925, finally made whole in 2022. A map gets better when more people write on it.",
+        "text": "Every street and park in Greenville has a reason behind its name. Ask a question, and we'll go looking in the stacks together.",
         "choices": [
           {
             "text": "What can I work on next?",
@@ -3963,64 +3526,22 @@
         ],
         "effects": []
       },
-      "brief": {
-        "text": "Pack the cart, deliver it, walk the regrouping stops and photograph the tower. Finish by christening the welcome-stop ramps with a few tricks, then come back for our map.",
-        "choices": [
-          {
-            "text": "Let's do it.",
-            "next": "accept",
-            "if": "available:q_world_unity_welcome"
-          },
-          {
-            "text": "Show me my current task.",
-            "next": "directions",
-            "if": "active:q_world_unity_welcome"
-          },
-          {
-            "text": "I'll come back later.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_world_unity_welcome"
-        ]
-      },
       "catchup": {
-        "text": "How has the afternoon been treating you?",
+        "text": "Good to see you back. Found anything interesting out there?",
         "choices": [
           {
             "text": "What should I do next?",
             "next": "directions"
           },
           {
-            "text": "How did our project turn out?",
-            "next": "after",
-            "if": "completed:q_world_unity_welcome"
-          },
-          {
             "text": "Good to see you. I'll keep exploring.",
             "next": null
           }
         ],
-        "effects": [],
-        "text_if": [
-          {
-            "condition": "memory:devon_pratt=quiet",
-            "text": "I remember you like to take things slowly. Found a good place to pause since we last talked?"
-          },
-          {
-            "condition": "memory:devon_pratt=bold",
-            "text": "I remember you like to experiment. I hope the afternoon has given you something interesting to try."
-          }
-        ]
+        "effects": []
       },
       "directions": {
-        "text": "Let's look at the project together.",
+        "text": "Your next stop is on the mission card, and the World Missions board lists every neighborhood project. Bring me anything history-shaped you find along the way.",
         "choices": [
           {
             "text": "Back to our conversation.",
@@ -4031,941 +3552,6 @@
             "next": null
           }
         ],
-        "effects": [],
-        "task_for": "q_world_unity_welcome"
-      },
-      "after": {
-        "text": "Our route has doodles on it now. Apparently every regrouping stop also deserves a rabbit. I am taking that as an excellent review.",
-        "choices": [
-          {
-            "text": "I'm glad we made it together.",
-            "next": "catchup"
-          },
-          {
-            "text": "See you around the neighborhood.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "relay_brief": {
-        "text": "Begin at Devon’s welcome cart. Follow the six east-bank checkpoints: playground path, dry splash-pad path, east corner, north return, welcome approach and back to the cart. Follow the road arrows around buildings; stay on the paths. Bronze allows four minutes, including time to learn the turns. Silver (90 s) and Gold (55 s) are optional. Menus pause the clock and retries are free.",
-        "choices": [
-          {
-            "text": "I am ready to learn the route.",
-            "next": "relay_accept",
-            "if": "available:q_world_reedy_relay"
-          },
-          {
-            "text": "Later sounds good.",
-            "next": null
-          },
-          {
-            "text": "How does this connect to the neighborhood?",
-            "next": "connection"
-          }
-        ],
-        "effects": []
-      },
-      "relay_accept": {
-        "text": "Six invitation handoffs, four generous minutes. Your bike from Mike is all you need. Check Help to review the whole route.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_world_reedy_relay"
-        ]
-      }
-    }
-  },
-  "nell_calder": {
-    "start": "start",
-    "nodes": {
-      "start": {
-        "text": "Cleveland Park has a real pollinator garden. My little demonstration guide needs a field tester with good walking shoes and no fear of paper butterflies.",
-        "choices": [
-          {
-            "text": "Let's work on the project.",
-            "next": "brief",
-            "if": "available:q_world_cleveland_pollinators",
-            "variants": [
-              {
-                "text": "Let's make the wildlife photo album.",
-                "next": "field_brief",
-                "if": "available:q_world_reedy_field_notes"
-              },
-              {
-                "text": "Help me with the wildlife assignment.",
-                "next": "directions",
-                "if": "active:q_world_reedy_field_notes"
-              }
-            ]
-          },
-          {
-            "text": "Tell me something about yourself.",
-            "next": "about"
-          },
-          {
-            "text": "Let's catch up.",
-            "next": "catchup"
-          }
-        ],
-        "effects": []
-      },
-      "about": {
-        "text": "Teaching taught me to leave space after a question. Garden walks taught me to enjoy the space itself.",
-        "choices": [
-          {
-            "text": "I enjoy taking things slowly.",
-            "next": "quiet"
-          },
-          {
-            "text": "I like experimenting and trying a challenge.",
-            "next": "bold"
-          },
-          {
-            "text": "How does this connect to the neighborhood?",
-            "next": "connection"
-          }
-        ],
-        "effects": []
-      },
-      "quiet": {
-        "text": "The small neighbors reward that pace. When our garden guide is done, I have a bird-and-rabbit photo assignment for you.",
-        "choices": [
-          {
-            "text": "That sounds like my kind of afternoon.",
-            "next": "catchup"
-          },
-          {
-            "text": "Tell me about the project.",
-            "next": "brief"
-          }
-        ],
-        "effects": [
-          "remember:nell_calder=quiet"
-        ]
-      },
-      "bold": {
-        "text": "Try building the habitat in a different way, then see whether you can frame a small subject as clearly as a landmark.",
-        "choices": [
-          {
-            "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
-          },
-          {
-            "text": "Tell me about the project.",
-            "next": "brief"
-          }
-        ],
-        "effects": [
-          "remember:nell_calder=bold"
-        ]
-      },
-      "connection": {
-        "text": "Devon's Unity map convinced me to stop writing directions like ‘past that tree you know.’ Even the quarry garden has a name now: the Garden Club made it from an old quarry in the 1930s.",
-        "choices": [
-          {
-            "text": "What can I work on next?",
-            "next": "directions"
-          },
-          {
-            "text": "Back to our conversation.",
-            "next": "start"
-          }
-        ],
-        "effects": []
-      },
-      "brief": {
-        "text": "Walk my observation circuit, balance a small habitat plan, and take a Rock Quarry Garden photo. Then collect the labels here and carry them to the park handoff before we finish the guide. Finish the project for 550 Rabbit Bucks and Nell's Monarch Bookmark. You can pause whenever you like.",
-        "choices": [
-          {
-            "text": "Let's do it.",
-            "next": "accept",
-            "if": "available:q_world_cleveland_pollinators"
-          },
-          {
-            "text": "Show me my current task.",
-            "next": "directions",
-            "if": "active:q_world_cleveland_pollinators"
-          },
-          {
-            "text": "I'll come back later.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_world_cleveland_pollinators"
-        ]
-      },
-      "catchup": {
-        "text": "How has the afternoon been treating you?",
-        "choices": [
-          {
-            "text": "What should I do next?",
-            "next": "directions"
-          },
-          {
-            "text": "How did our project turn out?",
-            "next": "after",
-            "if": "completed:q_world_cleveland_pollinators"
-          },
-          {
-            "text": "Good to see you. I'll keep exploring.",
-            "next": null
-          }
-        ],
-        "effects": [],
-        "text_if": [
-          {
-            "condition": "memory:nell_calder=quiet",
-            "text": "I remember you like to take things slowly. Found a good place to pause since we last talked?"
-          },
-          {
-            "condition": "memory:nell_calder=bold",
-            "text": "I remember you like to experiment. I hope the afternoon has given you something interesting to try."
-          }
-        ]
-      },
-      "directions": {
-        "text": "Let's look at the project together.",
-        "choices": [
-          {
-            "text": "Back to our conversation.",
-            "next": "start"
-          },
-          {
-            "text": "I've got it. See you soon.",
-            "next": null
-          }
-        ],
-        "effects": [],
-        "task_for": "q_world_cleveland_pollinators",
-        "task_also": "q_world_reedy_field_notes"
-      },
-      "after": {
-        "text": "The guide gets borrowed all the time. I keep telling people the best page is the one they close so they can look around.",
-        "choices": [
-          {
-            "text": "Let's make the wildlife photo album.",
-            "next": "field_brief",
-            "if": "available:q_world_reedy_field_notes"
-          },
-          {
-            "text": "I'm glad we made it together.",
-            "next": "catchup"
-          },
-          {
-            "text": "See you around the neighborhood.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "field_brief": {
-        "text": "Find the bird at the garden-path marker and the rabbit at the shaded stop. Frame each actual animal and save its postcard; the camera tells you when the subject is ready. Add a Unity Park view, hang the exhibition up the observation platforms and come back for your Field Club pass.",
-        "choices": [
-          {
-            "text": "I'll take the field assignment.",
-            "next": "field_accept",
-            "if": "available:q_world_reedy_field_notes"
-          },
-          {
-            "text": "Another afternoon.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "field_accept": {
-        "text": "The first observation marker is in Cleveland Park. This game field session keeps its bird and rabbit ready at any hour, so take the walk at your own pace.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_world_reedy_field_notes"
-        ]
-      }
-    }
-  },
-  "kit_morales": {
-    "start": "start",
-    "nodes": {
-      "start": {
-        "text": "The West End gives you patterns everywhere you look. My press gives you ink everywhere you don't. Help me turn one into the other?",
-        "choices": [
-          {
-            "text": "Let's work on the project.",
-            "next": "brief",
-            "if": "available:q_world_west_end_print"
-          },
-          {
-            "text": "Tell me something about yourself.",
-            "next": "about"
-          },
-          {
-            "text": "Let's catch up.",
-            "next": "catchup"
-          }
-        ],
-        "effects": []
-      },
-      "about": {
-        "text": "I keep the experimental prints. A neat stack of perfect copies never explains how an idea happened.",
-        "choices": [
-          {
-            "text": "I enjoy taking things slowly.",
-            "next": "quiet"
-          },
-          {
-            "text": "I like experimenting and trying a challenge.",
-            "next": "bold"
-          },
-          {
-            "text": "How does this connect to the neighborhood?",
-            "next": "connection"
-          }
-        ],
-        "effects": []
-      },
-      "quiet": {
-        "text": "Undo a press, try another, look again. Paper is much more patient than people think.",
-        "choices": [
-          {
-            "text": "That sounds like my kind of afternoon.",
-            "next": "catchup"
-          },
-          {
-            "text": "Tell me about the project.",
-            "next": "brief"
-          }
-        ],
-        "effects": [
-          "remember:kit_morales=quiet"
-        ]
-      },
-      "bold": {
-        "text": "See if you can make a clean proof with fewer presses. The hint is there whenever experimentation stops being fun.",
-        "choices": [
-          {
-            "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
-          },
-          {
-            "text": "Tell me about the project.",
-            "next": "brief"
-          }
-        ],
-        "effects": [
-          "remember:kit_morales=bold"
-        ]
-      },
-      "connection": {
-        "text": "Artisphere has brought people downtown to share art since 2005. And the West End was built around an 1853 railroad stop. I like carrying that make-it-together spirit into an ordinary afternoon.",
-        "choices": [
-          {
-            "text": "What can I work on next?",
-            "next": "directions"
-          },
-          {
-            "text": "Back to our conversation.",
-            "next": "start"
-          }
-        ],
-        "effects": []
-      },
-      "brief": {
-        "text": "Walk the exterior studies, bring me a reference photo, and solve the stencil proof. Deliver the clean edition to the West End exchange, arrange the little display, and come back for print number one. Finish the project for 650 Rabbit Bucks and West End · Print No. 1. You can pause whenever you like.",
-        "choices": [
-          {
-            "text": "Let's do it.",
-            "next": "accept",
-            "if": "available:q_world_west_end_print"
-          },
-          {
-            "text": "Show me my current task.",
-            "next": "directions",
-            "if": "active:q_world_west_end_print"
-          },
-          {
-            "text": "I'll come back later.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_world_west_end_print"
-        ]
-      },
-      "catchup": {
-        "text": "How has the afternoon been treating you?",
-        "choices": [
-          {
-            "text": "What should I do next?",
-            "next": "directions"
-          },
-          {
-            "text": "How did our project turn out?",
-            "next": "after",
-            "if": "completed:q_world_west_end_print"
-          },
-          {
-            "text": "Good to see you. I'll keep exploring.",
-            "next": null
-          }
-        ],
-        "effects": [],
-        "text_if": [
-          {
-            "condition": "memory:kit_morales=quiet",
-            "text": "I remember you like to take things slowly. Found a good place to pause since we last talked?"
-          },
-          {
-            "condition": "memory:kit_morales=bold",
-            "text": "I remember you like to experiment. I hope the afternoon has given you something interesting to try."
-          }
-        ]
-      },
-      "directions": {
-        "text": "Let's look at the project together.",
-        "choices": [
-          {
-            "text": "Back to our conversation.",
-            "next": "start"
-          },
-          {
-            "text": "I've got it. See you soon.",
-            "next": null
-          }
-        ],
-        "effects": [],
-        "task_for": "q_world_west_end_print"
-      },
-      "after": {
-        "text": "Print number one always belongs to the person who helped make it possible. Yours has the honest-to-goodness experimental ink blot on the back.",
-        "choices": [
-          {
-            "text": "I'm glad we made it together.",
-            "next": "catchup"
-          },
-          {
-            "text": "See you around the neighborhood.",
-            "next": null
-          }
-        ],
-        "effects": []
-      }
-    }
-  },
-  "ellis_cho": {
-    "start": "start",
-    "nodes": {
-      "start": {
-        "text": "I'm making an audio postcard about the tower. Can you help me remember a tune long enough to record the rest of the story?",
-        "choices": [
-          {
-            "text": "Let's work on the project.",
-            "next": "brief",
-            "if": "available:q_world_furman_echoes"
-          },
-          {
-            "text": "Tell me something about yourself.",
-            "next": "about"
-          },
-          {
-            "text": "Let's catch up.",
-            "next": "catchup"
-          }
-        ],
-        "effects": []
-      },
-      "about": {
-        "text": "I edit the zipper noises out of my recordings, then keep the laughter. That seems fair.",
-        "choices": [
-          {
-            "text": "I enjoy taking things slowly.",
-            "next": "quiet"
-          },
-          {
-            "text": "I like experimenting and trying a challenge.",
-            "next": "bold"
-          },
-          {
-            "text": "How does this connect to the neighborhood?",
-            "next": "connection"
-          }
-        ],
-        "effects": []
-      },
-      "quiet": {
-        "text": "Use the slower playback or the written score whenever you like. The quiet between phrases is part of this postcard too.",
-        "choices": [
-          {
-            "text": "That sounds like my kind of afternoon.",
-            "next": "catchup"
-          },
-          {
-            "text": "Tell me about the project.",
-            "next": "brief"
-          }
-        ],
-        "effects": [
-          "remember:ellis_cho=quiet"
-        ]
-      },
-      "bold": {
-        "text": "Try remembering the phrase without the score first. Then print a sleeve you'd actually want to send to somebody.",
-        "choices": [
-          {
-            "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
-          },
-          {
-            "text": "Tell me about the project.",
-            "next": "brief"
-          }
-        ],
-        "effects": [
-          "remember:ellis_cho=bold"
-        ]
-      },
-      "connection": {
-        "text": "The original tower crowned Old Main downtown in 1854. This lakeside replica was dedicated in 1965, and Old College, from 1851, stands right behind it. That's a good journey for a very short postcard.",
-        "choices": [
-          {
-            "text": "What can I work on next?",
-            "next": "directions"
-          },
-          {
-            "text": "Back to our conversation.",
-            "next": "start"
-          }
-        ],
-        "effects": []
-      },
-      "brief": {
-        "text": "Echo three phrases, photograph the tower, walk the recording stops and print a paper sleeve for the audio postcard. Then bring the whole little project back here.",
-        "choices": [
-          {
-            "text": "Let's do it.",
-            "next": "accept",
-            "if": "available:q_world_furman_echoes"
-          },
-          {
-            "text": "Show me my current task.",
-            "next": "directions",
-            "if": "active:q_world_furman_echoes"
-          },
-          {
-            "text": "I'll come back later.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_world_furman_echoes"
-        ]
-      },
-      "catchup": {
-        "text": "How has the afternoon been treating you?",
-        "choices": [
-          {
-            "text": "What should I do next?",
-            "next": "directions"
-          },
-          {
-            "text": "How did our project turn out?",
-            "next": "after",
-            "if": "completed:q_world_furman_echoes"
-          },
-          {
-            "text": "Good to see you. I'll keep exploring.",
-            "next": null
-          }
-        ],
-        "effects": [],
-        "text_if": [
-          {
-            "condition": "memory:ellis_cho=quiet",
-            "text": "I remember you like to take things slowly. Found a good place to pause since we last talked?"
-          },
-          {
-            "condition": "memory:ellis_cho=bold",
-            "text": "I remember you like to experiment. I hope the afternoon has given you something interesting to try."
-          }
-        ]
-      },
-      "directions": {
-        "text": "Let's look at the project together.",
-        "choices": [
-          {
-            "text": "Back to our conversation.",
-            "next": "start"
-          },
-          {
-            "text": "I've got it. See you soon.",
-            "next": null
-          }
-        ],
-        "effects": [],
-        "task_for": "q_world_furman_echoes"
-      },
-      "after": {
-        "text": "I finally got a clean take. Then I kept the part where we laughed anyway. That's the part that sounds most like the afternoon.",
-        "choices": [
-          {
-            "text": "I'm glad we made it together.",
-            "next": "catchup"
-          },
-          {
-            "text": "See you around the neighborhood.",
-            "next": null
-          }
-        ],
-        "effects": []
-      }
-    }
-  },
-  "ravi_mercer": {
-    "start": "start",
-    "nodes": {
-      "start": {
-        "text": "Repair afternoon is nearly ready. Nearly is doing a lot of work in that sentence. Want to help with the supply relay?",
-        "choices": [
-          {
-            "text": "Let's work on the project.",
-            "next": "brief",
-            "if": "available:q_world_hampton_relay"
-          },
-          {
-            "text": "Tell me something about yourself.",
-            "next": "about"
-          },
-          {
-            "text": "Let's catch up.",
-            "next": "catchup"
-          }
-        ],
-        "effects": []
-      },
-      "about": {
-        "text": "A borrowed tool that comes back clean is a very good kind of thank-you.",
-        "choices": [
-          {
-            "text": "I enjoy taking things slowly.",
-            "next": "quiet"
-          },
-          {
-            "text": "I like experimenting and trying a challenge.",
-            "next": "bold"
-          },
-          {
-            "text": "How does this connect to the neighborhood?",
-            "next": "connection"
-          }
-        ],
-        "effects": []
-      },
-      "quiet": {
-        "text": "An unhurried handoff is a good handoff. There's no prize for scattering the repair supplies along the trail.",
-        "choices": [
-          {
-            "text": "That sounds like my kind of afternoon.",
-            "next": "catchup"
-          },
-          {
-            "text": "Tell me about the project.",
-            "next": "brief"
-          }
-        ],
-        "effects": [
-          "remember:ravi_mercer=quiet"
-        ]
-      },
-      "bold": {
-        "text": "Keep the whole relay smooth: pick a useful load, ride each leg and stop cleanly inside every handoff marker.",
-        "choices": [
-          {
-            "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
-          },
-          {
-            "text": "Tell me about the project.",
-            "next": "brief"
-          }
-        ],
-        "effects": [
-          "remember:ravi_mercer=bold"
-        ]
-      },
-      "connection": {
-        "text": "Hampton sits by a Swamp Rabbit Trail spur, in cotton warehouses from about 1919. The good part of a relay is seeing how much you can connect with a short ride and a few people willing to help.",
-        "choices": [
-          {
-            "text": "What can I work on next?",
-            "next": "directions"
-          },
-          {
-            "text": "Back to our conversation.",
-            "next": "start"
-          }
-        ],
-        "effects": []
-      },
-      "brief": {
-        "text": "Balance the pannier load, carry the order to the Cafe pickup, then ride our three handoff stops back toward Hampton. Take a courtyard photo and help me print the crew's spoke card. Finish the project for 700 Rabbit Bucks and Good Neighbor Spoke Card. You can pause whenever you like.",
-        "choices": [
-          {
-            "text": "Let's do it.",
-            "next": "accept",
-            "if": "available:q_world_hampton_relay"
-          },
-          {
-            "text": "Show me my current task.",
-            "next": "directions",
-            "if": "active:q_world_hampton_relay"
-          },
-          {
-            "text": "I'll come back later.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_world_hampton_relay"
-        ]
-      },
-      "catchup": {
-        "text": "How has the afternoon been treating you?",
-        "choices": [
-          {
-            "text": "What should I do next?",
-            "next": "directions"
-          },
-          {
-            "text": "How did our project turn out?",
-            "next": "after",
-            "if": "completed:q_world_hampton_relay"
-          },
-          {
-            "text": "Good to see you. I'll keep exploring.",
-            "next": null
-          }
-        ],
-        "effects": [],
-        "text_if": [
-          {
-            "condition": "memory:ravi_mercer=quiet",
-            "text": "I remember you like to take things slowly. Found a good place to pause since we last talked?"
-          },
-          {
-            "condition": "memory:ravi_mercer=bold",
-            "text": "I remember you like to experiment. I hope the afternoon has given you something interesting to try."
-          }
-        ]
-      },
-      "directions": {
-        "text": "Let's look at the project together.",
-        "choices": [
-          {
-            "text": "Back to our conversation.",
-            "next": "start"
-          },
-          {
-            "text": "I've got it. See you soon.",
-            "next": null
-          }
-        ],
-        "effects": [],
-        "task_for": "q_world_hampton_relay"
-      },
-      "after": {
-        "text": "The tools made it, the bikes got fixed, and I only lost two pencils. A personal best. Your spoke card has earned a place in the crew's album.",
-        "choices": [
-          {
-            "text": "I'm glad we made it together.",
-            "next": "catchup"
-          },
-          {
-            "text": "See you around the neighborhood.",
-            "next": null
-          }
-        ],
-        "effects": []
-      }
-    }
-  },
-  "june_bell": {
-    "start": "start",
-    "nodes": {
-      "start": {
-        "text": "Before the music and the invitations, there is a path to tidy. Want to help make Greenville Cleanville?",
-        "choices": [
-          {
-            "text": "Let’s help prepare the opening.",
-            "next": "accept",
-            "if": "available:q_world_cleanville"
-          },
-          {
-            "text": "Why does this matter to you?",
-            "next": "about"
-          },
-          {
-            "text": "What is my current task?",
-            "next": "directions",
-            "if": "active:q_world_cleanville"
-          }
-        ],
-        "effects": []
-      },
-      "accept": {
-        "text": "Your mission card marks the next task. Help has the controls. Come back whenever you want to talk.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_world_cleanville"
-        ]
-      },
-      "about": {
-        "text": "A city can be full of people and still feel lonely. I want the opening to give somebody an easy first hello. Helping with one small thing is a good place to start.",
-        "choices": [
-          {
-            "text": "I like making a place feel welcoming.",
-            "next": "welcome"
-          },
-          {
-            "text": "I like learning something new.",
-            "next": "learn"
-          },
-          {
-            "text": "See you soon.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "welcome": {
-        "text": "I will remember that. There is room here for people who like quiet walks as well as big celebrations.",
-        "choices": [],
-        "effects": [
-          "remember:june_bell=welcome"
-        ]
-      },
-      "learn": {
-        "text": "Then let us practice together. Nobody has to arrive already good at it.",
-        "choices": [],
-        "effects": [
-          "remember:june_bell=learn"
-        ]
-      },
-      "directions": {
-        "text": "One task at a time. The marker shows our next stop.",
-        "task_for": "q_world_cleanville",
-        "choices": [
-          {
-            "text": "How did our project turn out?",
-            "next": "after",
-            "if": "completed:q_world_cleanville"
-          }
-        ],
-        "effects": []
-      },
-      "after": {
-        "text": "Our contribution is ready for the opening. Mike connected us, the neighbors made room, and the skills we practiced will help people join in.",
-        "choices": [],
-        "effects": []
-      }
-    }
-  },
-  "coach_lena": {
-    "start": "start",
-    "nodes": {
-      "start": {
-        "text": "The opening needs a clinic where beginners feel welcome. Let us start with your first ten pitches.",
-        "choices": [
-          {
-            "text": "Let’s help prepare the opening.",
-            "next": "accept",
-            "if": "available:q_world_fluor_batting"
-          },
-          {
-            "text": "Why does this matter to you?",
-            "next": "about"
-          },
-          {
-            "text": "What is my current task?",
-            "next": "directions",
-            "if": "active:q_world_fluor_batting"
-          }
-        ],
-        "effects": []
-      },
-      "accept": {
-        "text": "Your mission card marks the next task. Help has the controls. Come back whenever you want to talk.",
-        "choices": [],
-        "effects": [
-          "give_quest:q_world_fluor_batting"
-        ]
-      },
-      "about": {
-        "text": "A city can be full of people and still feel lonely. I want the opening to give somebody an easy first hello. Helping with one small thing is a good place to start.",
-        "choices": [
-          {
-            "text": "I like making a place feel welcoming.",
-            "next": "welcome"
-          },
-          {
-            "text": "I like learning something new.",
-            "next": "learn"
-          },
-          {
-            "text": "See you soon.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "welcome": {
-        "text": "I will remember that. There is room here for people who like quiet walks as well as big celebrations.",
-        "choices": [],
-        "effects": [
-          "remember:coach_lena=welcome"
-        ]
-      },
-      "learn": {
-        "text": "Then let us practice together. Nobody has to arrive already good at it.",
-        "choices": [],
-        "effects": [
-          "remember:coach_lena=learn"
-        ]
-      },
-      "directions": {
-        "text": "One task at a time. The marker shows our next stop.",
-        "task_for": "q_world_fluor_batting",
-        "choices": [
-          {
-            "text": "How did our project turn out?",
-            "next": "after",
-            "if": "completed:q_world_fluor_batting"
-          }
-        ],
-        "effects": []
-      },
-      "after": {
-        "text": "Our contribution is ready for the opening. Mike connected us, the neighbors made room, and the skills we practiced will help people join in.",
-        "choices": [],
         "effects": []
       }
     }

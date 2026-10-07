@@ -2,7 +2,7 @@
 # visitor grounds and animal animation. Run with a fresh XDG_DATA_HOME.
 extends SceneTree
 
-const ZOO = preload("res://world/zoo.gd")
+var ZOO  # loaded in run(): a compile-time preload ran before the autoloads (zoo.gd uses PerfTelemetry) and failed
 
 var bad := 0
 
@@ -14,6 +14,7 @@ func _initialize():
 	call_deferred("run")
 
 func run():
+	ZOO = load("res://world/zoo.gd")
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame

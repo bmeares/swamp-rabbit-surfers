@@ -10,6 +10,14 @@ var pieces: Array[Node3D] = []
 
 func _init(world: Node): owner = world
 
+# b39 CAST: a step with "litter_base" bags base x DIFF.target_mult pieces (Easy 1, Medium 1.2, Hard 1.4; capped by the
+# authored list, which is ordered so every tier uses its first N). Steps without it (Cleanville) bag the whole list.
+const DIFF := preload("res://content/difficulty.gd")
+func count(sp: Dictionary) -> int:
+	var n: int = sp.get("litter", []).size()
+	if not sp.has("litter_base"): return n
+	return clampi(int(round(float(sp.litter_base) * DIFF.target_mult(owner.main))), 1, n)
+
 func active_id() -> String:
 	for id in owner.state().quests:
 		if owner.main.content.data.quests.has(id) and owner.main.content.step(id).get("activity", "") == "cleanup": return id
@@ -19,13 +27,13 @@ func target(id: String) -> Vector3:
 	var sp: Dictionary = owner.main.content.step(id)
 	var index := int(owner.state().quests[id].get("cleanup_count", 0))
 	var at: Vector3 = owner._place(sp.place)
-	if index >= sp.litter.size(): return at
+	if index >= count(sp): return at
 	return owner.main.ground(Vector2(at.x + float(sp.litter[index][0]), at.z + float(sp.litter[index][1])))
 
 func status(id: String) -> String:
 	var sp: Dictionary = owner.main.content.step(id)
 	var n := int(owner.state().quests[id].get("cleanup_count", 0))
-	return "%s · %d/%d pieces bagged. Follow the litter marker; %s beside the next piece to pick it up." % [sp.label, n, sp.litter.size(), owner.BRIEFING.action("use")]
+	return "%s · %d/%d pieces bagged. Follow the litter marker; %s beside the next piece to pick it up." % [sp.label, n, count(sp), owner.BRIEFING.action("use")]
 
 func use(id: String):
 	var player = owner.main.me()
@@ -48,12 +56,12 @@ func use(id: String):
 	var tween = owner.create_tween()
 	tween.tween_property(spark, "global_position", at + Vector3(0, 1.4, 0), 0.35)
 	tween.tween_callback(spark.queue_free)
-	if int(qs.cleanup_count) >= sp.litter.size():
+	if int(qs.cleanup_count) >= count(sp):
 		owner.state().get_or_add("cleanville_stops", {})[sp.place] = true
 		qs.erase("cleanup_count")
 		owner.main.content.advance(id)
 		owner.main.msg = "Bag tied! This stop is clean. " + owner.main.msg
-	else: owner.main.content.commit("Picked up and bagged · %d/%d. Thank you for leaving the path cleaner." % [qs.cleanup_count, sp.litter.size()])
+	else: owner.main.content.commit("Picked up and bagged · %d/%d. Thank you for leaving the path cleaner." % [qs.cleanup_count, count(sp)])
 	key = ""
 	sync()
 
@@ -95,7 +103,7 @@ func sync(dt := 0.0):
 	scene = Node3D.new()
 	scene.name = "CleanvilleLitter"
 	owner.main.add_child(scene)
-	for i in range(int(qs.get("cleanup_count", 0)), sp.litter.size()):
+	for i in range(int(qs.get("cleanup_count", 0)), count(sp)):
 		var mesh := MeshInstance3D.new()
 		var box := BoxMesh.new()
 		box.size = Vector3(0.48, 0.025, 0.34)

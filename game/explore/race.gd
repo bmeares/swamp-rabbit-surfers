@@ -4,6 +4,7 @@ extends Node3D
 # foot with a good sprint, easy on wheels, so it is a good reason to pick the bike). First win pays a prize, later
 # wins a small tip and a best time. Leaving the trail (80 m from the rabbit) calls it off. State: save.secrets.race.
 const GLINT = preload("res://explore/glint.gd")
+const DIFF = preload("res://content/difficulty.gd")  # b39: a quicker rabbit and a bigger prize on Medium / Hard
 const FUR := Color("7b6248")
 const BELLY := Color("cbb69a")
 
@@ -171,7 +172,7 @@ func _process(dt: float):
 				t = 0.0
 				main.msg = "Go!"
 		"run":
-			s += float(cfg.speed) * dt
+			s += DIFF.race_speed(main, float(cfg.speed)) * dt
 			var a := at(s)
 			_place(a[0], a[1], true, fmod(t * 2.6, 1.0))
 			if p.global_position.distance_to(end_pos()) < 6.0:
@@ -260,7 +261,7 @@ func _finish(won: bool, p: Node3D):
 	g.wins = int(g.get("wins", 0)) + 1
 	var best := float(g.get("best", 0.0))
 	g.best = time if best <= 0.0 else minf(best, time)
-	var prize := int(cfg.prize_first) if first else int(cfg.prize_again)
+	var prize := DIFF.bucks(main, int(cfg.prize_first) if first else int(cfg.prize_again))
 	sec.pay(prize, "You beat the Swamp Rabbit in %.1f s! +%d Rabbit Bucks" % [time, prize])
 	sec.toast(cfg.name, "You win!", "%.1f s · best %.1f s" % [time, float(g.best)], 4.0)
 	var au := get_node_or_null("/root/Audio")

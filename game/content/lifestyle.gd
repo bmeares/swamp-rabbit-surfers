@@ -774,11 +774,12 @@ func finish_story_concert():
 	var quest := story_concert
 	var count: int = panel.notes.size() if is_instance_valid(panel) and panel.name == "ConcertTrack" else active_beats.size()
 	var score := hits.size()
-	var passed: bool = score >= ceili(count * preload("res://ui/concert_track.gd").PASS_RATIO)
+	var ratio: float = preload("res://ui/concert_track.gd").goal_ratio(main)  # b39: DIFF.concert_pass_ratio (.40 Easy)
+	var passed: bool = score >= ceili(count * ratio)
 	end_story_concert()
 	if passed and main.content.st().quests.has(quest) and main.content.step(quest).type == "concert": main.content.advance(quest)
 	var after := "Go talk to Steve."  # b36: Steve performs only in his own chapter (Knox's opening night is gone)
-	show_panel("Encore!" if passed else "Let’s rehearse again", "%d / %d cues. %s" % [score, count, after if passed else "Hit 40% of notes to finish the mission."])
+	show_panel("Encore!" if passed else "Let’s rehearse again", "%d / %d cues. %s" % [score, count, after if passed else "Hit %d%% of notes to finish the mission." % roundi(ratio * 100.0)])
 	button("Back outside", close_panel)
 	if not passed: button("Try again", func(): close_panel(); start_story_concert(quest))
 
@@ -837,9 +838,18 @@ func _show_reward(q: Dictionary, prize: String):
 
 func choose_story_parade():
 	main.content.close_talk()
-	show_panel("Main Street Christmas Parade", "Mary has a rehearsal ride ready. Follow Santa past the cheering crowd and land 55% of 48 rhythm cues. Bike: wheelies and hops. Skates: twirls, backward skating and hops. Press as each cue reaches the ring; hold through long tails. Build your combo across six musical phrases. Complete the parade to unlock all four tricks around town.")
-	button("Borrow a bike · Wheelies", func(): start_story_parade("bike"))
-	button("Put on skates · Twirl and backwards", func(): start_story_parade("skates"))
+	# b39 RHYTHM: a combo/points trick show, not a timing track (ui/parade_track.gd); trick count and goal follow DIFF
+	var track := preload("res://ui/parade_track.gd")
+	var count: int = track.trick_count(main)
+	var tier := ""
+	if ResourceLoader.exists("res://content/difficulty.gd"):
+		var d = load("res://content/difficulty.gd")
+		tier = "%s · %d tricks. " % [d.name(d.level(main)), count]
+	var bike := ", ".join(track.tricks_for("bike", count).map(func(k): return track.NAMES[k].to_lower()))
+	var skates := ", ".join(track.tricks_for("skates", count).map(func(k): return track.NAMES[k].to_lower()))
+	show_panel("Main Street Christmas Parade", tier + "Mary has a rehearsal ride ready. Ride with Santa down Main Street and put on a trick show for the crowd. There's no timing to miss: every trick counts. Chain different tricks to grow your combo multiplier and fill the cheer meter, and when the crowd calls for a trick, do it for bonus points. Reach %s points by the end of the route to unlock tricks around town.\nBike: %s. Skates: %s." % [track._thousands(track.goal_for(main, count)), bike, skates])
+	button("Borrow a bike · Wheelies and hops", func(): start_story_parade("bike"))
+	button("Put on skates · Twirls and backward skating", func(): start_story_parade("skates"))
 	button("Practice later", close_panel)
 	ControllerUI.focus_screen(panel)
 
@@ -870,7 +880,9 @@ func start_story_parade(mode: String):
 
 func finish_story_parade(score: int):
 	if concert_return.is_empty():return
-	var detail := "%d / %d tricks · Best combo %d. " % [panel.hits,panel.cues.size(),panel.best_combo] if is_instance_valid(panel) and panel.get_script() == preload("res://ui/parade_track.gd") else ""
+	var track := preload("res://ui/parade_track.gd")
+	var shown: bool = is_instance_valid(panel) and panel.get_script() == track
+	var detail := ("%s points (goal %s) · %d tricks · Best chain %d · %d crowd requests. " % [track._thousands(panel.points), track._thousands(panel.target), panel.tricks_done, panel.best_combo, panel.requests_met]) if shown else ""
 	var passed:bool=score>=10
 	end_story_concert()
 	close_panel()
@@ -879,7 +891,7 @@ func finish_story_parade(score: int):
 		if "bwg_tricks" not in s.flags:s.flags.append("bwg_tricks")
 		while s.quests.has("q_mary_parade") and main.content.step("q_mary_parade").type=="parade": main.content.advance("q_mary_parade")
 		main.content.commit("")
-	show_panel("Parade star!" if passed else "One more rehearsal?", detail + ("Wheelies, hops, twirls and backward skating are unlocked! While riding, %s for a wheelie or twirl; Actions → Tricks has more moves. Visit Mary, or enjoy your tricks around Greenville." % preload("res://ui/input_prompts.gd").action("trick") if passed else "Land 55% of the cues to unlock tricks around town. Watch each cue reach the gold ring."))
+	show_panel("Parade star!" if passed else "One more rehearsal?", detail + ("Wheelies, hops, twirls and backward skating are unlocked! While riding, %s for a wheelie or twirl; Actions → Tricks has more moves. Visit Mary, or enjoy your tricks around Greenville." % preload("res://ui/input_prompts.gd").action("trick") if passed else "So close! Mix different tricks back to back for a bigger multiplier, and answer the crowd's calls for bonus points."))
 	if not passed:button("Try again",choose_story_parade)
 	button("Back to Greenville",close_panel)
 	ControllerUI.focus_screen(panel)

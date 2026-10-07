@@ -73,7 +73,9 @@ func run():
 	for it in life.catalog.store:
 		if it.has("unlock") and pg.rule(str(it.unlock)).is_empty(): ok_rules = false; print("  missing rule ", it.unlock)
 	for r in rules:
-		if pg.rule_items(r.id).is_empty() and int(r.get("bucks", 0)) == 0: ok_rules = false; print("  rule without reward ", r.id)
+		# b37: story_complete gates the jetpack through "requires" (a purchase gate), not "unlock".
+		var gated: bool = life.catalog.store.any(func(it): return str(it.get("requires", "")) == str(r.id))
+		if pg.rule_items(r.id).is_empty() and not gated and int(r.get("bucks", 0)) == 0: ok_rules = false; print("  rule without reward ", r.id)
 	check(ok_rules, "every earned item has a rule and every rule a reward")
 	var vendors: Array = pg.vendors()
 	check(vendors.size() == 7, "seven fictional snack vendors")

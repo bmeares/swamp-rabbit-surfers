@@ -613,6 +613,10 @@ func _notification(what):
 			_relayout.call_deferred()
 
 func _exit_tree():
+	if _base_rid.is_valid():
+		RenderingServer.free_rid(_base_rid)
+		_base_rid = RID()
+		_base_key = []
 	if visible:
 		get_viewport().disable_3d = false
 
@@ -840,6 +844,19 @@ func _add(text: String, xz: Vector2, kind: String, pri: float, band_: int, min_z
 	items.append({"text": t, "name": text, "xz": xz, "kind": kind, "pri": pri, "band": band_, "w": sz.x, "h": f.get_height(fs), "size": fs, "font": f, "z": min_zoom})
 
 # Label candidates, once: landmarks, parks, neighbourhoods, restaurants, kiosks, BCycle and Greenlink stops.
+# b39 (PERF: the first open froze 230-310 ms): main.begin calls this under the loading still.
+func warm():
+	_prepare()
+	_load_search()
+	refresh_parks()
+	for il in [park_items, list]:  # shape the park list and the search results now, not in the first open's draw
+		if il and il.has_method("force_update_list_size"): il.force_update_list_size()
+	if world_rect.has_area() and size.x > 0.0:  # the opening view's road / park geometry, so the first open only replays it
+		_drawn_k = _k()
+		var dv := view_rect()
+		_base_view = dv.grow(dv.size.length() * 0.2)
+		_ensure_base()
+
 func _prepare():
 	if _ready_data:
 		return
@@ -1072,12 +1089,40 @@ func _draw_line_batch(paths: Array, k: float, color: Color, width: float, aa := 
 			pairs.append(path[i] * k)
 			pairs.append(path[i + 1] * k)
 	if not pairs.is_empty():
-		base.draw_multiline(pairs, color, width, aa)
+		_base_ops.append(["multi", pairs, color, width, aa])
 
+# b39 (PERF: every map open spent ~35 ms here): Godot redraws a CanvasItem whenever it becomes visible, so the base
+# geometry lives on our own child canvas item (RenderingServer), built once per view (zoom step, view box, band,
+# aerial, data) and simply kept while the map is closed and reopened. The base node itself draws nothing.
+var _base_ops: Array = []
+var _base_key := []
+var _base_rid := RID()
 func _draw_base():
+	if visible: _ensure_base()
+
+func _ensure_base():
 	var k := _drawn_k
-	if k <= 0.0 or not visible:
+	if k <= 0.0 or not is_inside_tree():
 		return
+	var rs := RenderingServer
+	if not _base_rid.is_valid():
+		_base_rid = rs.canvas_item_create()
+		rs.canvas_item_set_parent(_base_rid, base.get_canvas_item())
+	var key := [k, _base_view, band(), aerial_on, _lines.size(), _polys.size(), _focus_outlines.size()]
+	if key == _base_key:
+		return
+	_base_key = key
+	_base_ops = []
+	_build_base(k)
+	rs.canvas_item_clear(_base_rid)
+	for op in _base_ops:
+		match op[0]:
+			"multi": rs.canvas_item_add_multiline(_base_rid, op[1], PackedColorArray([op[2]]), op[3], op[4])
+			"poly": rs.canvas_item_add_polygon(_base_rid, op[1], PackedColorArray([op[2]]))
+			"line": rs.canvas_item_add_polyline(_base_rid, op[1], PackedColorArray([op[2]]), op[3], op[4])
+	_base_ops = []
+
+func _build_base(k: float):
 	var xf := Transform2D(0.0, Vector2(k, k), 0.0, Vector2.ZERO)
 	var b := band()
 	var lines := _lines.filter(func(e): return _base_view.intersects(e[2]))
@@ -1091,10 +1136,11 @@ func _draw_base():
 			continue  # the photo shows parks, water and aprons itself
 		var pts: PackedVector2Array = xf * e[0]
 		var col: Color = {"park": PARK, "water": WATER, "air": AIR}[e[1]]
-		base.draw_colored_polygon(pts, col)
+		_base_ops.append(["poly", pts, col])
 		if e[1] != "air":
-			pts.append(pts[0])
-			base.draw_polyline(pts, PARK_EDGE if e[1] == "park" else WATER_EDGE, 1.0 if near else -1.0, near)
+			var ring := pts.duplicate()
+			ring.append(pts[0])
+			_base_ops.append(["line", ring, PARK_EDGE if e[1] == "park" else WATER_EDGE, 1.0 if near else -1.0, near])
 	var minor_a: float = [0.45, 0.8, 1.0][b]
 	var widths := {"motorway": 3.4, "trunk": 3.0, "primary": 2.5, "secondary": 2.0, "tertiary": 1.4}
 	# Batch independent road segments by style. Thousands of individual
@@ -1312,11 +1358,16 @@ func _process(_dt):
 
 var _park_shown := []
 # Parks checklist: found / total for the chosen class, found ones ticked
+var _parks_sig := ""
 func refresh_parks():
-	park_items.clear()
-	_park_shown.clear()
 	var cl := park_filter.get_item_text(park_filter.selected).trim_prefix("Parks: ")
 	var sel := park_list.filter(func(pk): return cl == "all" or pk["class"] == cl)
+	var sig := cl  # b39: rebuild the list only when the class or a found park changed (it ran on every map open)
+	for pk in sel: sig += "1" if park_found.is_valid() and park_found.call(pk.name) else "0"
+	if sig == _parks_sig: return
+	_parks_sig = sig
+	park_items.clear()
+	_park_shown.clear()
 	var n := 0
 	for pk in sel:
 		var got: bool = park_found.is_valid() and park_found.call(pk.name)

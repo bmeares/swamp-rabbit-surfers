@@ -364,9 +364,9 @@ func run():
 	await frames(3)
 	var al: Array = get_first_node_in_group("photo_album").photos()
 	check(al.size() == 1 and al[0].req == "pr_liberty_below" and not al[0].delivered, "the photo is in the album (photo_album group photos())")
-	var who := "hollis_kemp"
+	var who := str(R.npc)  # b39 CAST: Knox White asks for it now (was Hollis)
 	var ch_labels: Array = pr.choices(who).map(func(x): return x[0])
-	check(ch_labels.size() == 1 and ch_labels[0].begins_with("Here's your photo"), "Hollis's conversation offers the photo: %s" % [ch_labels])
+	check(ch_labels.size() == 1 and ch_labels[0].begins_with("Here's your photo"), "the asker's conversation offers the photo: %s" % [ch_labels])
 	var bucks0: int = host.save.bucks
 	var hp0: int = f.pts(who)
 	var nh: Node3D = c.npcs.get(who)

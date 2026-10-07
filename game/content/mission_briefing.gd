@@ -41,7 +41,11 @@ static func ride_hint(main: Node, mode: String) -> String:
 		return " You don't have a %s yet: it's sold in the ride store and unlocked by friends' missions." % mode_names([mode])
 	return " Switch to the %s: %s to swap rides, or hold it to choose." % [mode_names([mode]), action("cycle_mode")]
 
+# b39: tiered places and rewards read at their difficulty (content/difficulty.gd text()).
 static func instruction(main: Node, id: String) -> String:
+	return load("res://content/difficulty.gd").text(main, _instruction(main, id), [id])
+
+static func _instruction(main: Node, id: String) -> String:
 	var content = main.content
 	var q: Dictionary = content.data.quests.get(id, {})
 	if q.is_empty(): return "Choose a mission, then follow its marker."
@@ -52,8 +56,10 @@ static func instruction(main: Node, id: String) -> String:
 	var qs: Dictionary = s.quests[id]
 	match sp.type:
 		"deliver":
-			if float(qs.n) == 0.0:
+			if float(qs.get("n", 0.0)) == 0.0:
 				return "Collect %s at %s. Pickup happens automatically when you reach the marker." % [sp.item.replace("_", " "), content._name(sp.from)]
+			var via: String = content.deliver_target(id)  # b39: waypoints first
+			if via != sp.to: return "Carry %s past %s on the way to %s. Reach each marker in turn." % [sp.item.replace("_", " "), content._name(via), content._name(sp.to)]
 			return "Bring %s to %s. Reach the marker to hand it over automatically." % [sp.item.replace("_", " "), content._name(sp.to)]
 		"photo":
 			if sp.has("species_any"): return "%s. %s, frame the animal, then save when the camera confirms the subject." % [sp.label, action("photo")]
@@ -70,8 +76,10 @@ static func instruction(main: Node, id: String) -> String:
 			if main.me() and main.me().mode not in allowed:
 				return "Travel %s for this task. %s to choose your ride, then follow the marker." % [mode_names(allowed), action("cycle_mode")]
 			return "%s at %s. %s at the marker to begin." % [sp.label, content._name(sp.place), action("use")]
-		"concert": return "%s near Steve%s to perform. Play through the song and land at least 40%% of the cues." % [action("use"), " at the TD Stage" if id != "q_steve_concert" else " by the TD Stage"]
-		"parade": return "%s at Mary's assembly marker. Choose bike or skates and land at least 27 of 48 cues." % action("use")
+		"concert":
+			var DIFF = load("res://content/difficulty.gd")  # b39: the live tier's note goal
+			return "%s near Steve%s to perform. Play through the song and reach the note goal shown on the track (%d%% of the cues on %s)." % [action("use"), " at the TD Stage" if id != "q_steve_concert" else " by the TD Stage", roundi(DIFF.concert_pass_ratio(main) * 100.0), DIFF.name(DIFF.level(main))]
+		"parade": return "%s at Mary's assembly marker. Choose bike or skates, then chain tricks down Main Street to reach the points goal." % action("use")
 		"ride_mode_distance":
 			var remaining := maxf(0.0, float(sp.meters) - float(qs.n))
 			return "Travel %s for %s more. Actual movement counts toward this step.%s" % [mode_names([sp.mode]), preload("res://ui/units.gd").distance(remaining), ride_hint(main, str(sp.mode))]
@@ -91,7 +99,7 @@ static func activity_goal(sp: Dictionary) -> String:
 	match sp.get("activity", ""):
 		"cleanup": return "Walk beside each visible litter piece and Use to bag it. Your progress saves; the stop stays clean."
 		"timed_route": return "Ride all %d checkpoints in order within %d seconds. Optional medals and your best time never change the story reward." % [sp.checkpoints.size(), int(sp.time_limit)]
-		"batting": return "Watch ten pitches and time each swing at the plate. Four contacts pass; retry for free."
+		"batting": return "Watch ten pitches and time each swing at the plate. %s contacts pass; retry for free." % ["Four", "Five", "Six"][clampi(int(sp.get("contacts", 4)) - 4, 0, 2)]
 		"plan": return "Meet every need using at most %d spaces, then submit your plan." % int(sp.capacity)
 		"stencil": return "Match all nine pads to their targets, then pull the finished print."
 		"echo": return "Echo all %d phrases, then save the melody. Your turn has no time limit." % sp.rounds.size()
@@ -113,10 +121,13 @@ static func arena_controls(sp: Dictionary) -> String:
 	return ""
 
 static func help(main: Node, id: String) -> String:
+	return load("res://content/difficulty.gd").text(main, _help(main, id), [id])
+
+static func _help(main: Node, id: String) -> String:
 	var content = main.content
 	var q: Dictionary = content.data.quests.get(id, {})
 	if q.is_empty(): return "Choose a story from World Missions or meet a neighbor with a mission marker."
-	var text := instruction(main, id)
+	var text := _instruction(main, id)
 	var s: Dictionary = content.st()
 	if not s.quests.has(id): return text + "\n\n" + q.description
 	var sp: Dictionary = content.step(id)
@@ -125,18 +136,18 @@ static func help(main: Node, id: String) -> String:
 		"photo":
 			var save_key := action("photo_save")
 			text += "\n\nStand near the marked stop before opening the camera. Frame a view, then %s to save the postcard. Leave the camera to continue the mission." % save_key
-			if sp.has("species_any"): text += "\n\nAn actual animal must be in the frame, nearby and unobstructed. Nell's marked observation session is available at any game hour. The camera shows whether the subject is ready; an empty landscape does not complete this step."
+			if sp.has("species_any"): text += "\n\nAn actual animal must be in the frame, nearby and unobstructed. The marked observation session is available at any game hour. The camera shows whether the subject is ready; an empty landscape does not complete this step."
 		"talk_to": text += "\n\nWalk close enough for the Use prompt. The conversation counts when you open it; your next task then appears on the mission card."
 		"go_to": text += "\n\nFollow the gold marker into the destination. There is no extra interaction button for an arrival step."
 		"service":
-			text += "\n\n" + activity_goal(sp)
+			text += "\n\n" + activity_goal(main.world_missions.tiered(sp) if main.get("world_missions") else sp)  # b39 tiers
 			if sp.has("brief"): text += "\n" + sp.brief
 			elif sp.has("question"): text += "\n" + sp.question
 			if sp.get("activity", "") in ["plan", "stencil", "echo", "layout"]: text += "\n\nYour work is kept when you close the activity. Experimenting and retries have no cost."
 			if sp.get("activity", "") == "district": text += "\n\nBuild the District: mouse or left stick to aim, click / A to work (hold and sweep), R / Y to turn a building, Tab or LB / RB for the next job, Esc / B to leave. Nothing is lost when you leave."
 			if sp.get("activity", "") in ["hop", "tricks", "build"]: text += "\n\n" + arena_controls(sp) + "\n\nA round lasts only while you play. Leaving the area ends it, and retries are free."
-		"concert": text += "\n\nPlay one note at a time as it reaches its matching color ring; keep holding long notes through their tails. On a gamepad: A green, B red, X blue, Y yellow. Start leaves the concert. Finish the song before the result is counted. You can retry as often as you like; the next step appears after you pass."
-		"parade": text += "\n\nPress the named trick as its cue reaches the ring. Hold through long tails. Finish the rehearsal, then talk to Mary. Retries are available if you miss the goal."
+		"concert": text += "\n\nPlay one note at a time as it reaches its matching ring. Each lane has its own colour and shape. Keep holding long notes through their tails. Keys: D J on Easy, D F J on Medium, D F J K on Hard (arrow keys work too). Gamepad: A X on Easy, X A B on Medium, X A B Y on Hard (the D-pad works too). Start leaves the concert. Finish the song before the result is counted. You can retry as often as you like; the next step appears after you pass."
+		"parade": text += "\n\nThere's no timing to miss: press a trick button to perform it. Different tricks back to back grow your combo multiplier and the crowd's cheer meter. When the crowd calls for a trick, do it for bonus points. Keys D F (J K) or Space, gamepad face buttons or D-pad, or the on-screen buttons. Reach the points goal by the end of the route, then talk to Mary. Retries are free."
 	if sp.has("hint") and not str(sp.hint).is_empty(): text += "\n\nLocal direction: " + load("res://ui/input_prompts.gd").adapt(sp.hint)
 	text += about(sp)
 	return text

@@ -1,4 +1,5 @@
 extends SceneTree
+# RETIRED 2026-10-06 (b39 release): stale after b39 CAST: invented givers removed; superseded by check_b39_cast.
 var host: Node
 var assertions := 0
 var failures := 0

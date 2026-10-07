@@ -240,7 +240,8 @@ func back() -> bool:
 	elif root is ConfirmationDialog:
 		root.hide()
 		root.canceled.emit()
-	elif root.name == "Wardrobe": root.finish()
+	elif root.name == "Wardrobe": root.back() if root.has_method("back") else root.finish()
+	elif root.has_meta("on_back"): root.get_meta("on_back").call()  # b39 title sub-screens: one step back
 	elif m.lifestyle and root == m.lifestyle.panel:
 		m.lifestyle.end_story_concert()
 		m.lifestyle.reading = false

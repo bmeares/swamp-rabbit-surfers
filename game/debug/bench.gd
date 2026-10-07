@@ -7,8 +7,11 @@ extends Node
 # Main St -> the Swamp Rabbit Trail to Unity Park -> north up the trail. Writes user://logs/bench_<timestamp>.json.
 #   --bench=city   (default) about 120 s, to just past Unity Park
 #   --bench=north  the whole route north to Reedy River (4 km) and back to Unity Park
+#   --bench=sweep  b39: a fast jetpack loop 30 m up at 45 m/s (Falls, Main St, Heritage Green, Hampton Station, Unity Park,
+#                  Fluor Field, Sirrine, the zoo, back to the Hyatt), about 9 km: the worst case for streaming
 #   --bench-shots  instead of the route, park the rider at SHOTS waypoints and save viewport PNGs to user://logs/shots/
 #   --bench-secs=N cap the run; --bench-speed=M m/s; --quality=Low|High|Ultra; --hour=H; --bench-warmup=S (default 8)
+#   --bench-hide=nature  b39 diagnostic: hide every tree / grass MultiMesh ("nature_*") during the run (the foliage fill cost)
 #   --bench-popin  also sample the pop-in probe (debug/popin_probe.gd) every 0.25 s of game time: user://logs/popin_<timestamp>.json
 #                  (it costs main-thread time, so take fps numbers from a run without it)
 
@@ -39,6 +42,10 @@ const SHOTS := [
 	["academy_viaduct", Vector2(-266, -368), Vector2(-240, -330)], ["auro_bridge", Vector2(-1008, -543), Vector2(-1036, -614)],
 	["residential_trees", Vector2(1000, 1000), Vector2(1050, 1050)], ["4_mchan_st", Vector2(-230, 888), Vector2(-330, 905)],
 	["ella_mae_logan_playground", Vector2(-262, 846), Vector2(-240, 841)], ["paris_mountain", Vector2(2438, -8558), Vector2(2000, -9000)]]
+# b39: --bench=sweep (fast vehicle / jetpack streaming stress), flown SWEEP_H m over the ground
+const SWEEP: Array[Vector2] = [Vector2(0, 96), Vector2(140, -495), Vector2(-62, -1240), Vector2(-1340, -2265),
+	Vector2(-1088, -736), Vector2(-637, 349), Vector2(317, 808), Vector2(1176, -20), Vector2(370, -862)]
+const SWEEP_H := 30.0
 const BACKUP := "user://bench_backup/"
 const FILES := ["settings.json", "save.json", "renderer_override.cfg"]
 const BUCKETS := [8.3, 11.1, 16.7, 22.2, 33.3, 50.0, 100.0]
@@ -101,6 +108,8 @@ func _sweep_step(dt: float) -> void:
 		_sweep.sample(_sweep_t, c[0], c[1])
 	if _sweep_t >= 8.0:
 		_finish()
+var _hide := ""
+var _hide_t := 0.0
 var _res := "Auto"   # render resolution for the run (the tier's own scale); the user's setting is restored afterwards
 
 func _ready() -> void:
@@ -133,6 +142,8 @@ func _ready() -> void:
 			_res = a.get_slice("=", 1)
 		elif a == "--bench-popin":
 			popin_on = true
+		elif a.begins_with("--bench-hide="):
+			_hide = a.get_slice("=", 1)
 	if not active:
 		set_process(false)
 		set_physics_process(false)
@@ -140,6 +151,10 @@ func _ready() -> void:
 	if route_name == "north":
 		secs = 0.0 if not "--bench-secs=" in " ".join(ua) else secs
 	_pts = ROUTE.duplicate()
+	if route_name == "sweep":
+		_pts = SWEEP.duplicate()
+		speed = 45.0 if not "--bench-speed=" in " ".join(ua) else speed
+		secs = 0.0 if not "--bench-secs=" in " ".join(ua) else secs
 	if route_name == "north":
 		var back := ROUTE.duplicate()
 		back.reverse()
@@ -158,6 +173,7 @@ func _ready() -> void:
 		load("res://world/env.gd").save_render_resolution(_res)   # backed up above (settings.json), restored at the end
 	_stamp = Time.get_datetime_string_from_system().replace(":", "").replace("-", "")
 	PerfTelemetry.enabled = true
+	PerfTelemetry.hitch_ms = 33.3   # b39: break down every frame under 30 fps
 	PerfTelemetry.on_frame = _on_frame
 	PerfTelemetry.on_hitch = func(h): _hitches.append(h)
 	PerfTelemetry.on_second = func(s): _draws_max = maxi(_draws_max, s.draws_max); _prims_max = maxi(_prims_max, s.prims_max); _timing_samples.append(s)
@@ -219,7 +235,7 @@ func _process(dt: float) -> void:
 					_finish()
 					return
 				if "mode" in player:
-					player.mode = "ebike"
+					player.mode = "jetpack" if route_name == "sweep" else "ebike"
 				_place(0.0)
 				_wait_t = 0.0
 				state = "warmup"
@@ -286,6 +302,12 @@ func _physics_process(dt: float) -> void:
 		return
 	if state != "run":
 		return
+	if _hide == "nature":
+		_hide_t -= dt
+		if _hide_t <= 0.0:
+			_hide_t = 0.5
+			for g in main.get_node("World").find_children("nature_*", "MultiMeshInstance3D", true, false):
+				g.visible = false
 	_game_t += dt
 	_dist += speed * dt
 	if _popin != null:
@@ -315,7 +337,7 @@ func _place(d: float) -> void:
 	var f := clampf((d - _cum[_seg]) / maxf(_cum[_seg + 1] - _cum[_seg], 0.001), 0.0, 1.0)
 	var xz := a.lerp(b, f)
 	var dir := (b - a).normalized()
-	player.global_position = main.ground(xz) + Vector3.UP * 0.3
+	player.global_position = main.ground(xz) + Vector3.UP * (SWEEP_H if route_name == "sweep" else 0.3)
 	player.rotation.y = atan2(-dir.x, -dir.y)
 	if d > 0.0:
 		player.velocity = Vector3(dir.x, 0, dir.y) * speed
@@ -339,6 +361,7 @@ func _finish() -> void:
 		res.fps_avg = snappedf(1000.0 * n / sum, 0.1)
 		res.frame_ms_avg = snappedf(sum / n, 0.01)
 		res.frame_ms_p50 = snappedf(sorted[n / 2], 0.01)
+		res.frame_ms_p95 = snappedf(sorted[mini(n - 1, int(n * 0.95))], 0.01)
 		res.frame_ms_p99 = snappedf(sorted[mini(n - 1, int(n * 0.99))], 0.01)
 		res.frame_ms_max = snappedf(sorted[n - 1], 0.01)
 		res.fps_1pct_low = snappedf(1000.0 / _tail_mean(sorted, 0.01), 0.1)      # 1000 / mean of the worst 1 % of frames
@@ -357,14 +380,30 @@ func _finish() -> void:
 			var label := ("<%.1f" % BUCKETS[0]) if i == 0 else ((">=%.1f" % BUCKETS[i - 1]) if i == BUCKETS.size() else ("%.1f-%.1f" % [BUCKETS[i - 1], BUCKETS[i]]))
 			hist[label + " ms"] = counts[i]
 		res.frame_histogram = hist
+		var h33 := 0
 		var h50 := 0
 		var h100 := 0
 		for v in _frames:
+			h33 += int(v >= 33.3)
 			h50 += int(v >= 50.0)
 			h100 += int(v >= 100.0)
+		res.hitches_33ms = h33
 		res.hitches_50ms = h50
 		res.hitches_100ms = h100
 	_hitches.sort_custom(func(a, b): return a.frame_ms > b.frame_ms)
+	# b39: what the >= 33 ms frames spent their time on: the biggest span of each (or the telemetry's cause guess)
+	var by_cause := {}
+	for h in _hitches:
+		var sp: Dictionary = h.spans_ms
+		var top: String = h.cause
+		if not sp.is_empty():
+			var k = sp.keys()[sp.values().find(sp.values().max())]
+			if float(sp[k]) >= float(h.frame_ms) * 0.25:
+				top = "span:" + str(k)
+		var e: Array = by_cause.get_or_add(top, [0, 0.0])
+		e[0] += 1
+		e[1] += float(h.frame_ms)
+	res.hitch_causes = by_cause
 	res.top_hitches = _hitches.slice(0, 20)
 	var sp := {}
 	var frames_run := maxi(PerfTelemetry.run_frames - _frames0, 1)
@@ -373,6 +412,7 @@ func _finish() -> void:
 		sp[k] = {"ms_per_frame": snappedf(us / 1000.0 / frames_run, 0.001), "ms_per_second": snappedf(us / 1000.0 / maxf(wall, 0.001), 0.1)}
 	res.subsystem_avg = sp
 	res.timing_samples = _timing_samples
+	res.render_scale_end = snappedf(get_viewport().scaling_3d_scale, 0.01)  # b39: the adaptive 3D scale where the run ended
 	res.max_draw_calls = _draws_max
 	res.max_primitives = _prims_max
 	if _popin != null:
@@ -389,7 +429,7 @@ func _finish() -> void:
 	if f:
 		f.store_string(JSON.stringify(res, "  "))
 		f.close()
-	var line := "BENCH done fps_avg=%s fps_1pct_low=%s fps_01pct_low=%s hitches50=%s hitches100=%s frames=%d file=%s" % [res.get("fps_avg"), res.get("fps_1pct_low"), res.get("fps_01pct_low"), res.get("hitches_50ms"), res.get("hitches_100ms"), n, ProjectSettings.globalize_path(path)]
+	var line := "BENCH done fps_avg=%s p50=%s p95=%s p99=%s fps_1pct_low=%s fps_01pct_low=%s hitches33=%s hitches50=%s hitches100=%s frames=%d file=%s" % [res.get("fps_avg"), res.get("frame_ms_p50"), res.get("frame_ms_p95"), res.get("frame_ms_p99"), res.get("fps_1pct_low"), res.get("fps_01pct_low"), res.get("hitches_33ms"), res.get("hitches_50ms"), res.get("hitches_100ms"), n, ProjectSettings.globalize_path(path)]
 	print(line)
 	PerfTelemetry.log_line(line)
 	_restore()

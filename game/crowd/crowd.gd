@@ -94,6 +94,11 @@ var _census_t := 0.0
 var _chat_t := 20.0
 var _hood_cache := {}
 var inst_per_frame := 2      # glb instantiations per physics frame (pool warms up over a few frames)
+const INST_FRAME_US := 3000  # b39
+const MID_R := 40.0          # b39: near agents beyond this step at half the physics rate
+var _spawn_memo := {}  # b39: spawn candidates of the census in progress (patio, shop)
+var _inst_fr := -1
+var _inst_us0 := 0
 var _tick := 0
 var stats := {"logic_us": [], "inst_us": 0, "built": 0, "bells": 0, "waves": 0, "bell_waves": 0, "chats": 0}
 var fixed := {}              # checks: {"hour", "day", "season"} override the clock
@@ -254,10 +259,23 @@ func hood(p: Vector2) -> Dictionary:
 		for np in places.get("neighborhoods", []):
 			if np.rings.is_empty() or Vector2(np.c[0], np.c[1]).distance_to(p) > 4000:
 				continue
-			if Geometry2D.is_point_in_polygon(p, PackedVector2Array(np.rings[0].map(func(q): return Vector2(q[0], q[1])))):
+			if Geometry2D.is_point_in_polygon(p, ring_of(np)):
 				_hood_cache[c] = profiles.get(np.key, {"display_name": np.name})
 				break
 	return _hood_cache[c]
+
+# b39: a places.json polygon's outer ring as a PackedVector2Array, made once (was rebuilt with a lambda map on every hood() /
+# _park_spot() call: 10-30 ms census hitches while riding into new 128 m cells; 84 neighbourhoods, 3,055 ring points).
+func ring_of(poly: Dictionary) -> PackedVector2Array:
+	if PerfTelemetry.b39_off:
+		return PackedVector2Array(poly.rings[0].map(func(q): return Vector2(q[0], q[1])))
+	var r = poly.get("_ring")
+	if r == null:
+		r = PackedVector2Array()
+		for q in poly.rings[0]:
+			r.append(Vector2(q[0], q[1]))
+		poly["_ring"] = r
+	return r
 
 # ponytail: profiles have no sociability field; a banner/character that mentions waving or neighbors,
 # or sidewalks on both sides, reads as friendlier.
@@ -440,10 +458,28 @@ func _physics_process(dt: float):
 		PerfTelemetry.add(&"crowd_classify", Time.get_ticks_usec() - tc)  # b33: inside crowd_agents
 	_tick += 1
 	var fine_radius: float = minf(NEAR, maxf(0.0, float(main.detail_radius_m)))
-	var ctx := [fine_radius, inst_per_frame, pos]  # [fine radius, glb instantiations left this frame, player xz]
+	var ipf := inst_per_frame
+	if not PerfTelemetry.b39_off:  # b39: one build a physics step, none once this rendered frame spent INST_FRAME_US on them
+		var fr := Engine.get_process_frames()  # (a slow frame runs 2-3 physics steps: 2 builds each stacked 30+ ms "crowd_inst")
+		if fr != _inst_fr:
+			_inst_fr = fr
+			_inst_us0 = stats.inst_us
+		ipf = 1 if stats.inst_us - _inst_us0 < INST_FRAME_US else 0
+	var ctx := [fine_radius, ipf, pos]  # [fine radius, glb instantiations left this frame, player xz]
+	var halve := not PerfTelemetry.b39_off
 	for a in near_list:
 		if not a.dead and a.dp <= NPC_RENDER_RADIUS:
-			_step(a, dt, dt, ctx, false)
+			if halve and a.dp > MID_R:  # b39: 40 m+ out, every other tick with both ticks' time (4-20 cm steps at that range)
+				var sdt: float = a.get("mdt", 0.0) + dt
+				if (_tick + int(a.id)) % 2 != 0:
+					a.mdt = sdt
+					continue
+				a.mdt = 0.0
+				_step(a, sdt, sdt, ctx, false)
+			else:
+				var sdt: float = a.get("mdt", 0.0) + dt
+				a.mdt = 0.0
+				_step(a, sdt, sdt, ctx, false)
 	var stride := far_slice_stride(Engine.physics_ticks_per_second)
 	var i := _tick % stride
 	while i < far_list.size():
@@ -539,6 +575,7 @@ func census(fill: bool):
 		else:
 			if not by_cat.has(a.cat): by_cat[a.cat] = []
 			by_cat[a.cat].append(a)
+	_spawn_memo.clear()
 	var want := targets(pos)
 	for cat in want:
 		var have: Array = by_cat.get(cat, [])
@@ -609,7 +646,7 @@ func _parks(pos: Vector2) -> Array:
 		and _park_spot(pk, pos, 0.0) != Vector2.INF)
 
 func _park_spot(pk: Dictionary, pos: Vector2, rmin: float) -> Vector2:
-	var ring := PackedVector2Array(pk.rings[0].map(func(q): return Vector2(q[0], q[1])))
+	var ring := ring_of(pk)
 	for i in 12:
 		var q := pos + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(rmin, RING)
 		if Geometry2D.is_point_in_polygon(q, ring):
@@ -662,7 +699,15 @@ func spawn(cat: String, pos: Vector2, rmin: float):
 			a.lane = LANE[cat] * (LANE_FAST / LANE.trail if cat == "trail" and type in WHEELED else 1.0)
 			return
 	elif cat == "shop":  # a window shopper: 1.7 m off a storefront door, facing the glass
-		var doors := _doors_in(pos, RING).filter(func(q): return q[0].distance_to(pos) >= rmin and not agents.any(func(o): return o.type == "browser" and o.home.distance_squared_to(q[0]) < 9.0))
+		var doors: Array
+		if PerfTelemetry.b39_off:
+			doors = _doors_in(pos, RING).filter(func(q): return q[0].distance_to(pos) >= rmin and not agents.any(func(o): return o.type == "browser" and o.home.distance_squared_to(q[0]) < 9.0))
+		elif _spawn_memo.has("shop"):
+			doors = _spawn_memo.shop
+		else:  # b39: once a census (each try re-filtered every door against every agent: 5-11 ms census hitches)
+			var taken: Array = agents.filter(func(o): return o.type == "browser").map(func(o): return o.home)
+			doors = _doors_in(pos, RING).filter(func(q): return q[0].distance_to(pos) >= rmin and not taken.any(func(h): return h.distance_squared_to(q[0]) < 9.0))
+			_spawn_memo.shop = doors
 		if doors.is_empty(): return
 		var q: Array = doors[rng.randi() % doors.size()]
 		var side := Vector2(-q[1].y, q[1].x)
@@ -670,6 +715,8 @@ func spawn(cat: String, pos: Vector2, rmin: float):
 		var a := _agent("browser", cat, at)
 		a.yaw = GEO.yaw(-q[1])
 		a.home = at
+		if _spawn_memo.has("shop"):
+			_spawn_memo.shop = doors.filter(func(d): return at.distance_squared_to(d[0]) >= 9.0)
 		a.v0 = 0.0
 		a.v = 0.0
 	elif cat == "yard":  # a dog out in a front yard: off the sidewalk, on open ground
@@ -691,10 +738,23 @@ func spawn(cat: String, pos: Vector2, rmin: float):
 			a.pause = rng.randf_range(1.0, 6.0)
 			return
 	elif cat == "patio":
-		var near := patios.filter(func(q): return q[0].distance_to(pos) < RING and q[0].distance_to(pos) >= rmin \
-			and not (q[1] and agents.any(func(o): return o.type == "table" and o.home == q[0])))
+		var near: Array
+		if PerfTelemetry.b39_off:
+			near = patios.filter(func(q): return q[0].distance_to(pos) < RING and q[0].distance_to(pos) >= rmin \
+				and not (q[1] and agents.any(func(o): return o.type == "table" and o.home == q[0])))
+		elif _spawn_memo.has("patio"):
+			near = _spawn_memo.patio
+		else:  # b39: once a census, the set tables as a lookup (was every patio x every agent per try: 7-17 ms hitches)
+			var set_at := {}
+			for o in agents:
+				if o.type == "table":
+					set_at[o.home] = true
+			near = patios.filter(func(q): return q[0].distance_to(pos) < RING and q[0].distance_to(pos) >= rmin and not (q[1] and set_at.has(q[0])))
+			_spawn_memo.patio = near
 		if near.is_empty(): return
 		var q: Array = near[rng.randi() % near.size()]
+		if q[1] and _spawn_memo.has("patio"):
+			near.erase(q)
 		# a table set seats two (one agent, one pooled visual); no set: one diner on a stool near the door
 		var a := _agent("table" if q[1] else "diner", cat, q[0] if q[1] else q[0] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(3.0, 7.0))
 		if q[1]: a.yaw = q[2]

@@ -1,4 +1,6 @@
 extends SceneTree
+# b39: Cleanville is Tina's and the Reedy Relay is Mary's (CAST, invented givers removed);
+# both now open after the giver's chapter, so the fixture completes the chapters through q_tima_daycare.
 var failures := 0
 var assertions := 0
 var host: Node
@@ -20,8 +22,8 @@ func run():
 	if host.lifestyle.director.panel: host.lifestyle.director.finish(false)
 	host.SAVE = "user://b28_neighborhood_fixture.json"
 	host.save.free_play = false
-	host.save.story_completed = ["q_mike_pizza"]
-	host.save.done = ["q_mike_pizza"]
+	host.save.story_completed = ["q_mike_pizza", "q_steve_concert", "q_shannon_tour", "q_mary_parade", "q_tima_daycare"]
+	host.save.done = host.save.story_completed.duplicate()
 	host.save.owned = ["bike"]
 	host.save.quests = {}
 	host.save.cleanville_stops = {}
@@ -71,9 +73,9 @@ func run():
 	var encoded: Dictionary = JSON.parse_string(JSON.stringify(host.save))
 	check(encoded.cleanville_stops.size() == 3, "cleaned scene survives save serialization")
 	clean_wallet = int(host.save.bucks)
-	content.event("talk_to", "june_bell")
+	content.event("talk_to", clean.steps[-1].npc)
 	check(int(host.save.bucks) == clean_wallet + 450 and "perk_trail_flask" in host.save.owned, "cleanup pays exactly 450 and awards useful permanent flask")
-	content.event("talk_to", "june_bell")
+	content.event("talk_to", clean.steps[-1].npc)
 	check(int(host.save.bucks) == clean_wallet + 450, "repeated cleanup talk cannot pay twice")
 	var relay_wallet := int(host.save.bucks)
 	var relay: Dictionary = content.data.quests.q_world_reedy_relay
@@ -137,9 +139,9 @@ func run():
 	var gold: Dictionary = trial.result(relay.steps[0], 54.0, failed)
 	check(gold.medal == "Gold" and gold.best_seconds == 54.0, "optional medals improve personal best")
 	relay_wallet = int(host.save.bucks)
-	content.event("talk_to", "devon_pratt")
+	content.event("talk_to", relay.steps[-1].npc)
 	check(int(host.save.bucks) == relay_wallet + 500 and "perk_bwg_bearings" in host.save.owned, "relay pays exactly 500 and awards permanent bearings")
-	content.event("talk_to", "devon_pratt")
+	content.event("talk_to", relay.steps[-1].npc)
 	check(int(host.save.bucks) == relay_wallet + 500, "repeated relay talk cannot pay twice")
 	host.save.owned.erase("perk_trail_flask")
 	host.save.owned.erase("perk_bwg_bearings")

@@ -105,6 +105,22 @@ func buy() -> bool:
 	grant("shop_%d" % (shop_bought() + 1))
 	return true
 
+# b39 difficulty: on Medium / Hard some story chapters also bring the Ear Keeper's gift, her next cart ear for free
+# (content/difficulty.gd EAR_GIFTS; the total stays 14). Once her cart is sold out the gift is its lowest price in
+# Rabbit Bucks instead. Idempotent per chapter (save.ear_gifts).
+func gift(quest_id) -> void:
+	quest_id = str(quest_id)
+	if main == null or quest_id == "": return
+	var s := st()
+	var given: Array = s.get_or_add("ear_gifts", [])
+	if quest_id in given: return
+	given.append(quest_id)
+	if next_price() >= 0 and owned().size() < TOTAL:
+		grant("shop_%d" % (shop_bought() + 1))
+		main.msg = "The Ear Keeper heard about your ride and sends a Swamp Rabbit ear from her cart, free."
+	else:
+		sec.pay(int(shop.get("prices", [300])[0]), "The Ear Keeper's cart is sold out, so she tips you instead.")
+
 # Collection / journal rows: {id, source story|hidden|shop, name, place, hint, found, price}
 func entries() -> Array:
 	var out := []

@@ -306,7 +306,14 @@ func _aerial_prefetch(loc: Vector2i):
 	if have:
 		return
 	var rs := int(_reg_m / px)
-	_col_task[loc] = WorkerThreadPool.add_task(_col_job(_ax, loc, _vista_ctl_blob(loc), rs), true, "aerial colour map")
+	if PerfTelemetry.b39_off:
+		_col_task[loc] = WorkerThreadPool.add_task(_col_job(_ax, loc, _vista_ctl_blob(loc), rs), true, "aerial colour map")
+		return
+	# b39: the control blob (a file read, WebP decode and deflate; the vista tint loop on edge regions) was made here on the
+	# main thread for every region entering radius + REGION_HYST: 16-39 ms "terrain_prefetch" hitches every ~0.5 km.
+	# _vista_ctl_blob / _ctl_blob are worker-safe (own FileAccess, _north_ctl under _prep_mx), as _region_maps_job uses them.
+	var ax := _ax
+	_col_task[loc] = WorkerThreadPool.add_task(func(): _col_job(ax, loc, _vista_ctl_blob(loc), rs).call(), true, "aerial colour map")
 
 func _aerial_drop(loc: Vector2i):
 	if _ax.has("mx"):
@@ -326,6 +333,9 @@ func _exit_tree():
 	for t in _prep_task.values():
 		WorkerThreadPool.wait_for_task_completion(t)
 	_prep_task.clear()
+	for j in _far_jobs.values():
+		WorkerThreadPool.wait_for_task_completion(j[0])
+	_far_jobs.clear()
 
 # Each physics frame: finish the load, then swap in every waiting region's map whose worker is done. Never blocks.
 func _aerial_poll():
@@ -353,6 +363,7 @@ func _aerial_poll():
 	if _col_wait.is_empty():
 		return
 	var done := false
+	var edited := []
 	for loc: Vector2i in _col_wait.keys():
 		_aerial_prefetch(loc)
 		if _col_task.has(loc):
@@ -367,8 +378,17 @@ func _aerial_poll():
 		if im and reg:
 			reg.set_color_map(im)
 			done = true
+			if not PerfTelemetry.b39_off:
+				edited.append(reg)
 		_col_wait.erase(loc)
-	if done:
+	if done and not edited.is_empty():
+		# b39: only these regions' layers (update_maps(.., true) recreates the whole colour array: every region, each time)
+		for reg in edited:
+			reg.set_edited(true)
+		t3d.data.update_maps(2, false, false)
+		for reg in edited:
+			reg.set_edited(false)
+	elif done:
 		t3d.data.update_maps(2, true, false)  # 2 = TYPE_COLOR
 
 # Regions still on the flat map, + 1 while loading (render_stills waits for 0).
@@ -991,9 +1011,14 @@ func _region_prep(idx: int, ctl: Image, rs: int, out_ctl: Array, out_col: Array)
 # Coarse stand-in for an unloaded region: a FAR_STEP grid of height() samples, 1.5 m under the real surface,
 # coloured by the control map's base texture.
 func _far_mesh(loc: Vector2i) -> MeshInstance3D:
+	return _far_mesh_node(loc, _far_mesh_arrays(loc))
+
+# b39: the vertex work (a height() and aerial sample per vertex, normals) as plain arrays, so a worker can make it (10 ms
+# "terrain_far" frames on the M1 while flying); the main thread only makes the mesh from them (_far_mesh_node).
+func _far_mesh_arrays(loc: Vector2i) -> Array:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rs: int = t3d.get_region_size()
+	var rs := roundi(_reg_m / px)  # (t3d.get_region_size(): not called off the main thread)
 	var k := rs / FAR_STEP + 1
 	var o := Vector2(loc) * _reg_m
 	var cols: PackedColorArray = _far_col.get(loc, PackedColorArray())
@@ -1013,9 +1038,14 @@ func _far_mesh(loc: Vector2i) -> MeshInstance3D:
 			for v in [a, a + 1, a + k + 1, a, a + k + 1, a + k]:
 				st.add_index(v)
 	st.generate_normals()
+	return st.commit_to_arrays()
+
+func _far_mesh_node(loc: Vector2i, arrays: Array) -> MeshInstance3D:
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var m := MeshInstance3D.new()
 	m.name = "far_%d_%d" % [loc.x, loc.y]
-	m.mesh = st.commit()
+	m.mesh = am
 	m.material_override = _far_mat
 	m.visibility_range_end = FAR_END
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # far haze: no shadow passes
@@ -1030,7 +1060,18 @@ func _far_mesh_request(loc: Vector2i):
 		_far_build_pending[loc] = true
 		_far_build_q.append(loc)
 
+var _far_jobs := {}  # b39: Vector2i region -> [WorkerThreadPool task, [arrays]]
+func _far_wanted(loc: Vector2i) -> bool:
+	if _far.has(loc) or t3d == null or t3d.data.has_region(loc):
+		return false
+	var r := Rect2(Vector2(loc) * _reg_m, Vector2.ONE * _reg_m)
+	var d := _stream_at.distance_to(_stream_at.clamp(r.position, r.end))
+	return d >= radius and d < FAR_END + REGION_HYST
+
 func _far_mesh_step():
+	if not PerfTelemetry.b39_off and not _web:
+		_far_jobs_step()
+		return
 	while _far_build_i < _far_build_q.size():
 		var loc: Vector2i = _far_build_q[_far_build_i]
 		_far_build_i += 1
@@ -1054,6 +1095,34 @@ func _far_mesh_step():
 	_far_build_q.clear()
 	_far_build_i = 0
 
+# b39: _far_mesh_step with the arrays made on workers (two in flight); one finished mesh joins the tree a tick.
+func _far_jobs_step():
+	for loc: Vector2i in _far_jobs.keys():
+		var j: Array = _far_jobs[loc]
+		if not WorkerThreadPool.is_task_completed(j[0]):
+			continue
+		WorkerThreadPool.wait_for_task_completion(j[0])
+		_far_jobs.erase(loc)
+		if _far_wanted(loc) and not j[1].is_empty():  # recheck: the focus moved while it was made
+			var fm := _far_mesh_node(loc, j[1][0])
+			_far[loc] = fm
+			add_child(fm)
+			fm.visible = true
+		break
+	while _far_build_i < _far_build_q.size() and _far_jobs.size() < 2:
+		var loc: Vector2i = _far_build_q[_far_build_i]
+		_far_build_i += 1
+		if not _far_build_pending.has(loc):
+			continue
+		_far_build_pending.erase(loc)
+		if _far_jobs.has(loc) or not _far_wanted(loc):
+			continue
+		var out := []
+		_far_jobs[loc] = [WorkerThreadPool.add_task(func(): out.append(_far_mesh_arrays(loc)), false, "terrain far mesh"), out]
+	if _far_build_i >= _far_build_q.size():
+		_far_build_q.clear()
+		_far_build_i = 0
+
 # Load the regions within `radius` of p (rect distance), drop those beyond radius + REGION_HYST.
 func stream(p: Vector2):
 	if t3d == null:
@@ -1064,11 +1133,16 @@ func stream(p: Vector2):
 		return
 	_stream_at = p
 	var changed := false
+	var b39 := not PerfTelemetry.b39_off
+	var added: Array[Vector2i] = []
+	var drops := []  # b39: [region, distance] past radius + REGION_HYST
 	if _aer_ready:
+		var tp := Time.get_ticks_usec()
 		for loc: Vector2i in _locs:
 			var rr := Rect2(Vector2(loc) * _reg_m, Vector2.ONE * _reg_m)
 			if not t3d.data.has_region(loc) and p.distance_to(p.clamp(rr.position, rr.end)) < radius + REGION_HYST:
 				_aerial_prefetch(loc)
+		PerfTelemetry.add(&"terrain_prefetch", Time.get_ticks_usec() - tp)
 	for loc: Vector2i in _locs:
 		var r := Rect2(Vector2(loc) * _reg_m, Vector2.ONE * _reg_m)
 		var d := p.distance_to(p.clamp(r.position, r.end))
@@ -1104,27 +1178,50 @@ func stream(p: Vector2):
 			if maps[1] != null:
 				reg.set_control_map(maps[1])
 			if _aer_on:
-				if _flat.get_width() != rs:
-					_flat.resize(rs, rs, Image.INTERPOLATE_NEAREST)
-				reg.set_color_map(_flat)
-				_col_wait[loc] = true
+				var im: Image = _aerial_ready_map(loc) if b39 else null
+				if im:  # b39: its aerial colour map is already made (prefetched at radius + REGION_HYST): no later update
+					reg.set_color_map(im)
+				else:
+					if _flat.get_width() != rs:
+						_flat.resize(rs, rs, Image.INTERPOLATE_NEAREST)
+					reg.set_color_map(_flat)
+					_col_wait[loc] = true
 			reg.sanitize_maps()
 			reg.calc_height_range()
 			t3d.data.add_region(reg, false)
 			_active_regions[loc] = true
+			added.append(loc)
 			changed = true
 			PerfTelemetry.add(&"terrain_region", Time.get_ticks_usec() - tr)
 		elif d > radius + REGION_HYST and on:
-			t3d.data.remove_regionl(loc, false)
-			_active_regions.erase(loc)
-			_aerial_drop(loc)
-			if d < FAR_END + REGION_HYST:
-				if fm == null:
-					_far_mesh_request(loc)
-				else:
-					fm.visible = true
+			if b39:
+				drops.append([loc, d])
+				continue
+			_region_drop(loc, d, fm)
 			changed = true
-	if changed:
+	# b39: every region set change rebuilds all three of Terrain3D's map arrays (update_maps(.., true): 40-80 ms on the M1,
+	# 335 ms once on a cold start). A region past the hysteresis now goes with the next load (one rebuild for both), or on
+	# its own only once it is a whole REGION_HYST further out.
+	for e in drops:
+		if not added.is_empty() or e[1] > radius + 2.0 * REGION_HYST:
+			_region_drop(e[0], e[1], _far.get(e[0]))
+			changed = true
+	if changed and b39:
+		var tu := Time.get_ticks_usec()
+		var cut := false
+		for i in _holes.size():  # cut the new regions before the one rebuild (was: rebuild, re-cut every hole, rebuild control)
+			for loc in _hole_locs(i):
+				if added.has(loc):
+					_cut(_holes[i][0], _holes[i][1])
+					cut = true
+					break
+		PerfTelemetry.add(&"terrain_cuts", Time.get_ticks_usec() - tu)
+		tu = Time.get_ticks_usec()
+		t3d.data.update_maps(3, true, false)
+		PerfTelemetry.add(&"terrain_maps", Time.get_ticks_usec() - tu)
+		if cut:
+			_collide_rebuild()
+	elif changed:
 		var tu := Time.get_ticks_usec()
 		t3d.data.update_maps(3, true, false)  # publish newly added region maps first; this rebuilds control maps
 		PerfTelemetry.add(&"terrain_maps", Time.get_ticks_usec() - tu)  # b33: names the Deck's "terrain" hitches
@@ -1136,6 +1233,53 @@ func stream(p: Vector2):
 			_collide_rebuild()
 		PerfTelemetry.add(&"terrain_cuts", Time.get_ticks_usec() - tu)
 	_foundation_stream(p)
+
+func _region_drop(loc: Vector2i, d: float, fm: MeshInstance3D):
+	t3d.data.remove_regionl(loc, false)
+	_active_regions.erase(loc)
+	_aerial_drop(loc)
+	if d < FAR_END + REGION_HYST:
+		if fm == null:
+			_far_mesh_request(loc)
+		else:
+			fm.visible = true
+
+# b39: region loc's finished aerial colour map, or null (still building / not started / no aerial).
+func _aerial_ready_map(loc: Vector2i) -> Image:
+	if not _aer_ready:
+		return null
+	if _col_task.has(loc):
+		if not WorkerThreadPool.is_task_completed(_col_task[loc]):
+			return null
+		WorkerThreadPool.wait_for_task_completion(_col_task[loc])
+		_col_task.erase(loc)
+	_ax.mx.lock()
+	var im: Image = _ax.col.get(loc)
+	_ax.mx.unlock()
+	return im
+
+# b39: the regions hole i's rect touches (the same bounds as _cut), cached (holes are only ever appended).
+var _hole_loc_cache := {}
+func _hole_locs(i: int) -> Array:
+	if _hole_loc_cache.has(i):
+		return _hole_loc_cache[i]
+	var xf: Transform3D = _holes[i][0]
+	var half: Vector2 = _holes[i][1]
+	var lo := Vector2.INF
+	var hi := -Vector2.INF
+	for x in [-half.x, half.x]:
+		for z in [-half.y, half.y]:
+			var q: Vector3 = xf * Vector3(x, 0, z)
+			lo = lo.min(Vector2(q.x, q.z))
+			hi = hi.max(Vector2(q.x, q.z))
+	lo -= Vector2.ONE * px * 2.0
+	hi += Vector2.ONE * px * 2.0
+	var out := []
+	for lx in range(floori(lo.x / _reg_m), floori(hi.x / _reg_m) + 1):
+		for lz in range(floori(lo.y / _reg_m), floori(hi.y / _reg_m) + 1):
+			out.append(Vector2i(lx, lz))
+	_hole_loc_cache[i] = out
+	return out
 
 # Prototype only: call once with at most 128 isolated lots after all their plans
 # are approved. Retain only compact specs for distant regions; synthesize their
@@ -1268,7 +1412,9 @@ func _physics_process(_dt):
 
 func _terrain_tick():
 	if _aer_on and (t3d or _web):
+		var ta := Time.get_ticks_usec()
 		_aerial_poll()
+		PerfTelemetry.add(&"terrain_aerial", Time.get_ticks_usec() - ta)
 	if _web:
 		var wf := get_tree().get_nodes_in_group("collide_focus")
 		if wf:
@@ -1283,7 +1429,9 @@ func _terrain_tick():
 		stream(Vector2(cam.global_position.x, cam.global_position.z))
 	if _found_pending and _stream_at.is_finite():
 		_foundation_stream(_stream_at)
+	var tf := Time.get_ticks_usec()
 	_far_mesh_step()
+	PerfTelemetry.add(&"terrain_far", Time.get_ticks_usec() - tf)
 
 # No Terrain3D (or --no-terrain3d): per 512 m chunk a HeightMapShape3D (heights stored /px, shape scaled
 # uniformly by px) and a coarse 32 m render grid. ponytail: no LOD or splat on this path.

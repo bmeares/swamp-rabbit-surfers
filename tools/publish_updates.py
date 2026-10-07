@@ -86,6 +86,14 @@ def main():
                             target.writestr(entry.filename.removeprefix('assets/'),source.read(entry))
             platforms[platform]={'url':BASE+f'releases/{version}/{pack.name}','bytes':pack.stat().st_size,'sha256':digest(pack),
                                  'installer':BASE+f'releases/{version}/{installer.name}'}
+        # b39: Windows ships as a plain full download (exe + pck zip) in the release folder and on the
+        # index page only. It is not in stable.json's platforms: updater.gd has no windows platform_id and
+        # adding one would move the bootstrap/ABI boundary for every existing client.
+        downloads=[]
+        windows=release/f'swamp_rabbit_surfers-{version}-windows.zip'
+        if windows.exists():
+            shutil.copy2(windows,stage/windows.name)
+            downloads.append(('Windows (64-bit) full download',BASE+f'releases/{version}/{windows.name}'))
         # Publish patches against EVERY compatible release, not just the newest two,
         # so a player who skipped one or more updates still gets a small patch from
         # the pack they actually have installed. Releases are full snapshots, so one
@@ -135,7 +143,8 @@ def main():
         index='<!doctype html><meta name="viewport" content="width=device-width"><title>Greenville updates</title><style>body{max-width:48rem;margin:3rem auto;padding:1rem;background:#14251f;color:#fff3d8;font:20px system-ui}a{color:#ffd38b}li{margin:1rem 0}</style>'
         index+=f'<h1>Swamp Rabbit Surfers {html.escape(version)}</h1><p>{html.escape(args.notes)}</p><p>Install this small launcher once, then download game data on first launch. Installed data works offline. Future compatible updates are available in Settings → Game updates, or from the pause menu. Slots and saves are preserved.</p><ul>'
         for platform,item in platforms.items():index+=f'<li><a href="{html.escape(item["installer"])}">{platform.title()} installer</a></li>'
-        index+='</ul><p>Linux / Steam Deck: extract the complete archive and run launch.sh. Android: install over your existing app. macOS: the app is ad-hoc signed, not notarized.</p><p>Compatible updates use verified small patches when installed data supports them; a full download remains the fallback. Content updates apply after closing and reopening. Engine or native-library upgrades require a new installer.</p>'
+        for label,url in downloads:index+=f'<li><a href="{html.escape(url)}">{html.escape(label)}</a></li>'
+        index+='</ul><p>Linux / Steam Deck: extract the complete archive and run launch.sh. Android: install over your existing app. macOS: the app is ad-hoc signed, not notarized.'+(' Windows: extract the whole folder and run swamp_rabbit_surfers.exe; it is unsigned and does not update in-game, so download new versions here.' if downloads else '')+'</p><p>Compatible updates use verified small patches when installed data supports them; a full download remains the fallback. Content updates apply after closing and reopening. Engine or native-library upgrades require a new installer.</p>'
         (args.root/'index.html.next').write_text(index)
         (args.root/'index.html.next').replace(args.root/'index.html')
         (args.root/'stable.json.next').write_text(envelope)

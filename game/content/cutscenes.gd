@@ -2,7 +2,7 @@
 # (similar to Animal Crossing) ... Need more cutscenes that progress the story before and after missions.")
 # Data: data/content/cutscenes.json (source data/activities/cutscenes.json). Presentation: ui/cutscene_player.gd.
 #   opening        a new game only (main.begin with save.new_slot): card beats over a painted backdrop start with the
-#                  loading screen, wait for the world if they finish first, then June Bell welcomes you on Main Street
+#                  loading screen, wait for the world if they finish first, then Cameron Campbell (b39: was the invented June Bell) welcomes you on Main Street
 #                  with your own camera; the final fade waits until the place round the first mission has loaded, and
 #                  fades into q_mike_pizza already accepted (story slots).
 #   pre:<quest>    the first time you talk to the giver while that story mission is offered (content.open_talk).
@@ -14,6 +14,7 @@ extends Node
 
 const PLAYER = preload("res://ui/cutscene_player.gd")
 const DATA := "res://data/content/cutscenes.json"
+const DIFF = preload("res://content/difficulty.gd")  # b39: tiered places named in lines (Easy text unchanged)
 const READY_TIMEOUT_MS := 12000   # the final fade never waits longer than this for the first mission's surroundings
 
 var main: Node
@@ -173,7 +174,7 @@ func _run_opening():
 	_close()
 	if story and main.content and opening_quest() != "":
 		main.content.start_quest(opening_quest())
-	main.msg = "Welcome to Greenville! Pick up the pizza at Mike's, then follow the gold guide to 5 McHan St." if story \
+	main.msg = DIFF.text(main, "Welcome to Greenville! Pick up the pizza at Mike's, then follow the gold guide to 5 McHan St.") if story \
 		else "Welcome to Greenville! Free Play: every ride is yours. Explore anywhere."
 	await _fade_in()
 
@@ -444,7 +445,7 @@ func _world_lines(sc: Dictionary, quest_id: String, opening := false):
 		if actor:
 			_face(actor, p.global_position)
 			_clip(actor, str(l.get("anim", "talk")))
-		view.show_line(_name(who), who, str(l.text))
+		view.show_line(_name(who), who, DIFF.text(main, str(l.text)))
 		await _wait_advance()
 		i += 1
 	if tw: tw.kill()
@@ -572,7 +573,7 @@ func _play_tour(id: String):
 		for k in 3:  # a few frames so freshly built tiles and LODs settle under the black
 			await get_tree().process_frame
 		if _skip or _abort: break
-		view.show_line(_name(who), who, str(shot.text), false)
+		view.show_line(_name(who), who, DIFF.text(main, str(shot.text)), false)
 		var secs := float(shot.get("secs", 8.0))
 		view.fade_to(0.0, TOUR_DIP_IN if i > 0 else 0.7)
 		entry.shown = true

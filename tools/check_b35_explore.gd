@@ -114,7 +114,8 @@ func run():
 		check(ears.count() == 0 and ears.max_hops() == 1, "0 ears: count 0, max_hops 1")
 		var r0 := await mash(200)
 		report.append("0 ears: %d air hops, apex %.2f m" % r0)
-		check(r0[0] == 0 and r0[1] > 1.0 and r0[1] < 1.45, "0 ears -> a single jump (%d midair hops, apex %.2f m)" % r0)
+		check(r0[0] == 0 and r0[1] > PLAYER.reach_height(0) * 0.8 and r0[1] < PLAYER.reach_height(0) * 1.2,  # b38 JUMP_H 1.9: bounds follow the model
+			 "0 ears -> a single jump (%d midair hops, apex %.2f m)" % r0)
 		# 2. the Ear Keeper: three ears at rising prices
 		main.save.bucks = 2000
 		var b0 := int(main.save.bucks)
@@ -137,7 +138,8 @@ func run():
 		check(p.air_hops_max == 14, "player.air_hops_max follows the ears (%d)" % p.air_hops_max)
 		var r14 := await mash(600)
 		report.append("14 ears: %d air hops, apex %.2f m (model %.2f)" % [r14[0], r14[1], PLAYER.reach_height(14)])
-		check(r14[0] == 14 and r14[1] > 10.0 and r14[1] < 12.5, "14 ears -> 15 chained hops (14 midair), apex %.2f m" % r14[1])
+		check(r14[0] == 14 and r14[1] > PLAYER.reach_height(14) * 0.8 and r14[1] < PLAYER.reach_height(14) * 1.2,  # b38 JUMP_H 1.9
+			 "14 ears -> 15 chained hops (14 midair), apex %.2f m" % r14[1])
 		await frames(20)
 		check(p.is_on_floor() and p.air_hops_used == 0, "landing refreshes every hop")
 		# 4. save / load

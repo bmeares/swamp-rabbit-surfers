@@ -8,6 +8,7 @@ const WORK_KEY := "world_activity"
 const ACTIVITIES := ["plan", "stencil", "echo", "route", "layout", "cleanup", "timed_route", "batting", "hop", "tricks", "build", "district"]  # b36 district: Build the District (district/)
 const PRACTICE_ACTIVITIES := ["plan", "stencil", "echo", "layout", "timed_route", "batting", "hop", "tricks", "build"]
 const BRIEFING = preload("res://content/mission_briefing.gd")
+const DIFF = preload("res://content/difficulty.gd")  # b39 story difficulty
 var main: Node
 var session: Dictionary = {}
 var session_panel: Control
@@ -102,6 +103,19 @@ func _scene_owns_guidance() -> bool:
 	var life = main.lifestyle
 	return life != null and (not life.concert_return.is_empty() or is_instance_valid(life.director.panel))
 
+# b39: a step's goals at the current difficulty (time limits a little tighter, score targets a little higher on
+# Medium / Hard; optional medal times never change). Easy returns the step itself.
+func time_limit(sp: Dictionary) -> float:
+	return DIFF.time_limit(main, float(sp.get("time_limit", 240.0)))
+
+func tiered(sp: Dictionary) -> Dictionary:
+	if DIFF.level(main) == DIFF.EASY: return sp
+	var out := sp.duplicate()
+	if sp.has("time_limit") and sp.get("activity", "") == "timed_route": out.time_limit = time_limit(sp)
+	if sp.has("target") and sp.get("activity", "") == "tricks": out.target = DIFF.score_target(main, int(sp.target))
+	if sp.get("activity", "") == "batting": out.contacts = DIFF.batting_contacts(main)
+	return out
+
 func _place(id: String) -> Vector3:
 	if not main.content:
 		var places: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/story_places.json"))
@@ -133,7 +147,7 @@ func tracked_text() -> String:
 	var q: Dictionary = main.content.data.quests[id]
 	if trial_practice.get("id", "") == id: return q.title + " · Practice\n" + route_status(id).instruction
 	if not state().quests.has(id):
-		return "%s · World Mission\n%s" % [q.title, BRIEFING.instruction(main, id)]
+		return ("Chapter %d · %s\n%s" % [main.content.chapter_number(id), q.title, BRIEFING.instruction(main, id)]) if main.content.is_chapter(id) else "%s%s\n%s" % [q.title, "" if q.get("story", false) else " · World Mission", BRIEFING.instruction(main, id)]  # b39 UI: a story chapter is not a World Mission
 	var qs: Dictionary = state().quests[id]
 	if main.content.step(id).get("activity", "") == "cleanup": return q.title + "\n" + cleanup_game.status(id)
 	var task: String = route_status(id).get("instruction", "") if step_running(id) else BRIEFING.instruction(main, id)
@@ -172,7 +186,7 @@ func open_help(id := ""):
 		_focus()
 		return
 	var detail := BRIEFING.help(main, id)
-	if step_running(id): detail = route_status(id).instruction + "\n\n" + BRIEFING.activity_goal(_route_spec(id)) + "\n\nFollow each stop in order. Releasing movement lets the hold bar fill; it resets if you leave the marker or move too quickly. A ride change or fast travel may send you back to the previous stop."
+	if step_running(id): detail = route_status(id).instruction + "\n\n" + BRIEFING.activity_goal(tiered(_route_spec(id))) + "\n\nFollow each stop in order. Releasing movement lets the hold bar fill; it resets if you leave the marker or move too quickly. A ride change or fast travel may send you back to the previous stop."
 	main.lifestyle.show_panel("Help · " + q.title, detail)
 	if step_running(id):
 		var sp: Dictionary = _route_spec(id)
@@ -189,7 +203,7 @@ func open_help(id := ""):
 func _first_steps_button():
 	var guide = main.lifestyle.guide if main.lifestyle else null
 	if guide and guide.get("onboarding"):
-		_button("Replay first steps (controls walkthrough)", func(): main.lifestyle.close_panel(); guide.onboarding.start_tips())
+		_button("Replay the tutorial (sprint, jump, map, camera)", func(): main.lifestyle.close_panel(); guide.onboarding.start_tips())
 
 func _show_checklist(id: String):
 	var q: Dictionary = main.content.data.quests[id]
@@ -228,7 +242,7 @@ func tracked_marks() -> Array:
 			label = "Bag the next litter piece"
 			near_action = "Pick up litter"
 		elif sp.type == "talk_to": at = _npc_position(sp.npc)
-		elif sp.type == "deliver": at = _place(sp.from if qs.n == 0 else sp.to)
+		elif sp.type == "deliver": at = _place(main.content.deliver_target(id))  # b39: pickup, waypoints, drop
 		elif sp.has("place"): at = _place(sp.place)
 	if not at.is_finite(): return []
 	return [{"xz": Vector2(at.x, at.z), "position": at, "label": label, "near_action": near_action}]
@@ -279,7 +293,7 @@ func _show_mission(id: String):
 	_cancel_session()
 	var q: Dictionary = main.content.data.quests[id]
 	var life = main.lifestyle
-	var text: String = "%s · %s\n%s\n\nReward: %d Rabbit Bucks, friendship with %s, and %s." % [q.region, q.duration, q.description, q.reward_bucks, main.content.npc(q.giver).name, q.souvenir.name]
+	var text: String = "%s · %s\n%s\n\nReward: %d Rabbit Bucks, friendship with %s, and %s." % [q.region, q.duration, DIFF.text(main, q.description), main.content.quest_reward(q.id), main.content.npc(q.giver).name, q.souvenir.name]
 	if state().quests.has(id): text = "NOW · " + BRIEFING.instruction(main, id) + "\n\n" + text
 	if completed(id): text = q.outro + "\n\nKeepsake: " + q.souvenir.name + "\n" + q.souvenir.description
 	life.show_panel(q.title, text)
@@ -452,7 +466,7 @@ func _open_activity(id: String, index: int, practice := false, bonus: Dictionary
 	var saved: Dictionary = {} if practice else state().quests[id].get(WORK_KEY, {})
 	if int(saved.get("version", 0)) == 1 and int(saved.get("step", -1)) == index and saved.get("type", "") == sp.activity: session.saved = saved.duplicate(true)
 	else: session.saved = {}
-	main.lifestyle.show_panel(("Practice · " if practice else "") + sp.label, BRIEFING.activity_goal(sp) + "\n" + BRIEFING.panel_controls())
+	main.lifestyle.show_panel(("Practice · " if practice else "") + sp.label, BRIEFING.activity_goal(tiered(sp)) + "\n" + BRIEFING.panel_controls())
 	session_panel = main.lifestyle.panel
 	session_panel.tree_exiting.connect(_panel_exiting.bind(session_panel))
 	if sp.activity != "route": session_panel.close.text = "Close practice" if practice else "Save & close"
@@ -473,7 +487,7 @@ func _open_activity(id: String, index: int, practice := false, bonus: Dictionary
 			_button(sp.get("begin", "Start"), _start_arena)
 		"route", "timed_route":
 			_label(sp.get("brief", ""))
-			_label("Follow the %d checkpoints in order. Finish within %d seconds for Bronze; Silver and Gold are optional. Retries cost nothing. The timer pauses in menus." % [sp.checkpoints.size(), int(sp.time_limit)] if sp.activity == "timed_route" else "Release movement inside each marker until the hold bar fills. The next stop appears automatically. There is no time limit.")
+			_label("Follow the %d checkpoints in order. Finish within %d seconds for Bronze; Silver and Gold are optional. Retries cost nothing. The timer pauses in menus." % [sp.checkpoints.size(), int(time_limit(sp))] if sp.activity == "timed_route" else "Release movement inside each marker until the hold bar fills. The next stop appears automatically. There is no time limit.")
 			for i in sp.checkpoints.size(): _label("%d. %s · hold %.1f s" % [i + 1, sp.checkpoints[i].label, sp.checkpoints[i].hold_seconds])
 			_button("Begin the route", _start_route)
 	if is_instance_valid(submit_button): _pin_submit()
@@ -1036,7 +1050,7 @@ func _start_arena():
 		return
 	_cancel_session()
 	main.lifestyle.close_panel()
-	arena.start(id, index, practice, sp, bonus)
+	arena.start(id, index, practice, tiered(sp), bonus)
 
 func _arena_records(id: String) -> Array:
 	var out: Array = []
@@ -1172,7 +1186,7 @@ func route_status(id: String) -> Dictionary:
 		else:
 			progress = "Stop %d/%d · %s away · Then hold %.1f s" % [index + 1, sp.checkpoints.size(), preload("res://ui/units.gd").distance(distance), hold]
 	if sp.activity == "timed_route":
-		instruction += " · %.1f / %d s" % [float(r.elapsed), int(sp.time_limit)]
+		instruction += " · %.1f / %d s" % [float(r.elapsed), int(time_limit(sp))]
 		progress += " · Timer %.1f s" % float(r.elapsed)
 	return {"phase": phase, "index": index, "total": sp.checkpoints.size(), "fraction": fraction, "instruction": instruction, "progress": progress}
 
@@ -1244,7 +1258,7 @@ func _tick_route(id: String, dt: float):
 		var record_key := "%s:%d" % [id, int(qs.step)]
 		var records: Dictionary = state().get_or_add("world_mission_routes", {})
 		if sp.activity == "timed_route":
-			var result: Dictionary = preload("res://content/mission_time_trial.gd").result(sp, float(r.elapsed), records.get(record_key, {}))
+			var result: Dictionary = preload("res://content/mission_time_trial.gd").result(tiered(sp), float(r.elapsed), records.get(record_key, {}))
 			records[record_key] = result
 			if not result.passed:
 				qs.erase(ROUTE_KEY)

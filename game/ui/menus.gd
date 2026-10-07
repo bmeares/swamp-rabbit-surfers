@@ -342,9 +342,9 @@ func show_title():
 		main.select_slot(id))
 	cont.disabled = not has_save
 	box.add_child(cont)
-	box.add_child(_button("New Game", show_slots))
-	box.add_child(_button("Game Slots", show_slots))
-	box.add_child(_button("Wardrobe", open_wardrobe))
+	box.add_child(_button("New Game", func(): show_slots(true)))
+	box.add_child(_button("Game Slots", func(): show_slots(false)))
+	# b39: no title Wardrobe: each slot keeps its own look (a new game opens the Wardrobe; Pause → Wardrobe changes it)
 	# Settings opens beside the column (its season / quality / six volume rows would push the column off
 	# the bottom of the screen), scrolling if the window is short.
 	var sets := PanelContainer.new()
@@ -385,85 +385,305 @@ func show_title():
 func refresh_title_vista():
 	pass  # Stable prerendered title imagery replaces a partially streamed live view.
 
-func _slot_dialog(title: String) -> Array:
+func _slot_dialog(title: String, wide := 560.0) -> Array:
 	var shade := Control.new()
 	shade.name = "ModeChoice"
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var veil := ColorRect.new();veil.color=Color(0,0,0,.85);veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);shade.add_child(veil)
-	var center := CenterContainer.new();center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);shade.add_child(center)
-	var panel := PanelContainer.new();center.add_child(panel)
+	var veil := ColorRect.new();veil.color=Color(INK,.82);veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);shade.add_child(veil)
+	var center := CenterContainer.new();center.name="Center";center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);shade.add_child(center)
+	var panel := PanelContainer.new();panel.name="Panel";center.add_child(panel)
 	var dp:float=TOUCH_SCROLL.dp(get_viewport()) if TOUCH.wanted() else 1.0
 	shade.theme=touch_theme(dp)
 	var view:=get_viewport().get_visible_rect().size
-	panel.custom_minimum_size=Vector2(minf(view.x-32*dp,560*dp),minf(view.y-32*dp,580*dp))
-	var column:=VBoxContainer.new();column.add_theme_constant_override("separation",int(10*dp));panel.add_child(column)
+	panel.custom_minimum_size=Vector2(minf(view.x-32*dp,wide*dp),0)  # b39: as tall as its content (the list scrolls past the screen)
+	var column:=VBoxContainer.new();column.name="Column";column.add_theme_constant_override("separation",int(10*dp));panel.add_child(column)
 	column.add_child(_label(title,"Heading"))
+	column.add_child(_rule(260))
 	var sc:ScrollContainer=TOUCH_SCROLL.new();sc.size_flags_vertical=Control.SIZE_EXPAND_FILL;sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;sc.follow_focus=true;column.add_child(sc)
-	var body:=VBoxContainer.new();body.size_flags_horizontal=Control.SIZE_EXPAND_FILL;body.add_theme_constant_override("separation",int(8*dp));sc.add_child(body)
+	var body:=VBoxContainer.new();body.name="Body";body.size_flags_horizontal=Control.SIZE_EXPAND_FILL;body.add_theme_constant_override("separation",int(8*dp));sc.add_child(body)
 	title_ui.add_child(shade)
-	return [shade,body,column]
+	var fit:=func():
+		if not is_instance_valid(body):return
+		var room:float=get_viewport().get_visible_rect().size.y-32*dp-(column.get_combined_minimum_size().y-sc.custom_minimum_size.y)-48*dp
+		sc.custom_minimum_size.y=clampf(body.get_combined_minimum_size().y,0.0,maxf(120*dp,room))
+	body.minimum_size_changed.connect(fit)
+	fit.call_deferred()
+	return [shade,body,column,dp]
 
-func _close_slots(shade:Control):
+# b39: Back / B on a title sub-screen goes one step back (controller_ui.back calls the "on_back" meta).
+func _footer(column: VBoxContainer, dp: float, back: Callable, ok_text := "", ok := Callable()) -> Button:
+	var row := HBoxContainer.new()
+	row.name = "Footer"
+	row.add_theme_constant_override("separation", int(10 * dp))
+	column.add_child(row)
+	var b := _button("Back", back)
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size.y = ceilf(48 * dp) if TOUCH.wanted() else 0.0
+	row.add_child(b)
+	column.get_parent().get_parent().get_parent().set_meta("on_back", back)  # Panel > Center > shade
+	if ok_text != "":
+		var o := _button(ok_text, ok)
+		o.name = "Ok"
+		o.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		o.custom_minimum_size.y = b.custom_minimum_size.y
+		row.add_child(o)
+		return o
+	return b
+
+func _close_slots(shade:Control, focus := true):
 	shade.name="Closing";shade.hide();shade.queue_free()
 	var cont=title_ui.get_node_or_null("Menu/Continue")
 	if cont:cont.disabled=not FileAccess.file_exists(main.SAVE)
-	title_ui.get_node("Menu/NewGame").grab_focus()
+	if focus:title_ui.get_node("Menu/NewGame").grab_focus()
 
-func show_slots():
-	if title_ui.has_node("ModeChoice"):return
-	var ui:=_slot_dialog("Game Slots");var shade:Control=ui[0];var body:VBoxContainer=ui[1]
-	for slot in main.slots():
+# b39 (Bennett: screenshots and more info per slot): each row is one big button with the slot's picture (or a drawn
+# dusk placeholder), its mode and difficulty, the current mission and step, the in-game day / season / time and play
+# time, Rabbit Bucks and ears, and when it was last saved. Empty slots start a new game. New Game focuses the first
+# empty slot.
+func show_slots(for_new := false):
+	if title_ui == null or title_ui.has_node("ModeChoice"):return
+	var ui:=_slot_dialog("New Game" if for_new else "Game Slots", 820.0);var shade:Control=ui[0];var body:VBoxContainer=ui[1];var dp:float=ui[3]
+	var panel_w:float=minf(get_viewport().get_visible_rect().size.x-32*dp,820*dp)
+	var compact:=panel_w<620*dp
+	var first_empty:Control=null
+	var first:Control=null
+	var all: Array = main.slots()
+	if for_new and not all.any(func(sl): return not sl.exists):
+		var full:=_label("All six slots are in use. Delete one (Game Slots) to start fresh, or pick a slot to keep playing.","")
+		full.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;body.add_child(full)
+	for slot in all:
 		var id:int=slot.id;var occupied:bool=slot.exists
-		var row:=HBoxContainer.new();body.add_child(row)
-		var label:="Slot %d · %s"%[id,("Free Play" if slot.data.get("free_play",false) else "Story") if occupied else "New game"]
-		var choose:=_button(label,func():
+		var row:=HBoxContainer.new();row.name="Slot%d"%id;row.add_theme_constant_override("separation",int(8*dp));body.add_child(row)
+		var choose:=_slot_button(slot,dp,compact)
+		choose.pressed.connect(func():
 			if occupied:main.select_slot(id)
-			else:_close_slots(shade);show_mode_choice(id))
-		choose.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(choose)
+			else:_close_slots(shade,false);show_mode_choice(id))
+		row.add_child(choose)
+		if first==null:first=choose
+		if not occupied and first_empty==null:first_empty=choose
 		if occupied:
-			row.add_child(_button("Delete",func():_close_slots(shade);_confirm_delete_slot(id,slot.data)))
-	ui[2].add_child(_button("Back",func():_close_slots(shade)))
+			var del:=_button("Delete",func():_close_slots(shade,false);_confirm_delete_slot(id,slot.data))
+			del.name="Delete";del.alignment=HORIZONTAL_ALIGNMENT_CENTER
+			del.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+			del.add_theme_font_size_override("font_size",int(16*dp))
+			row.add_child(del)
+	_footer(ui[2],dp,func():_close_slots(shade))
 	ControllerUI.focus_screen(shade)
+	var f:Control=first_empty if for_new and first_empty else first
+	if f:f.grab_focus.call_deferred()
+
+func _slot_button(slot: Dictionary, dp: float, compact: bool) -> Button:
+	var SI = preload("res://ui/slot_info.gd")
+	var b := Button.new()
+	b.name = "Choose"
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tw := (128.0 if compact else 176.0) * dp
+	var th := tw * 9.0 / 16.0
+	var h := maxf(th + 16 * dp, (92.0 if compact else 134.0) * dp)  # five lines of text fit
+	b.custom_minimum_size.y = h
+	var m := MarginContainer.new()
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for k in ["margin_left", "margin_top", "margin_bottom"]: m.add_theme_constant_override(k, int(8 * dp))
+	m.add_theme_constant_override("margin_right", int(12 * dp))
+	b.add_child(m)
+	var hb := HBoxContainer.new()
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_theme_constant_override("separation", int(14 * dp))
+	m.add_child(hb)
+	var frame := PanelContainer.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", _box(Color(INK, 0.9), Color(ACCENT, 0.55), 1, int(6 * dp), 2, 2))
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(frame)
+	var pic := TextureRect.new()
+	pic.name = "Thumb"
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.custom_minimum_size = Vector2(tw, th)
+	var path := "user://slot_%d.json" % slot.id
+	var tex: Texture2D = SI.load_thumb(path) if slot.exists else null
+	pic.texture = tex if tex else SI.placeholder()
+	pic.set_meta("placeholder", tex == null)
+	frame.add_child(pic)
+	var v := VBoxContainer.new()
+	v.name = "Info"
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 0)
+	hb.add_child(v)
+	var line := func(text: String, size: int, col: Color, variation := "") -> Label:
+		var l := Label.new()
+		if variation != "": l.theme_type_variation = variation
+		l.text = text
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.clip_text = true
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		l.add_theme_font_size_override("font_size", int(size * dp))
+		l.add_theme_color_override("font_color", col)
+		v.add_child(l)
+		return l
+	if slot.exists:
+		var d: Dictionary = SI.describe(slot)
+		line.call(d.headline.to_upper(), 15, ACCENT, "SmallCaps").name = "Headline"
+		var mi: Label = line.call(d.mission + (("  ·  " + d.step) if d.step != "" else ""), 19, TEXT)
+		mi.name = "Mission"
+		mi.add_theme_font_override("font", _face(SOURCE_SANS, {"wght": 600}))
+		line.call(d.world, 15, Color(TEXT, 0.78)).name = "World"
+		if not compact: line.call(d.stats, 15, Color(TEXT, 0.78)).name = "Stats"
+		if d.saved != "": line.call(d.saved, 15, Color(TEXT, 0.55)).name = "Saved"
+	else:
+		line.call(("Slot %d" % slot.id).to_upper(), 15, ACCENT, "SmallCaps").name = "Headline"
+		line.call("Empty  ·  start a new game", 19, TEXT).name = "Mission"
+	return b
 
 func _confirm_delete_slot(id:int,data:Dictionary):
 	var ui:=_slot_dialog("Delete Slot %d?"%id);var shade:Control=ui[0];var body:VBoxContainer=ui[1]
 	var detail:=_label("This permanently removes this %s slot, including its mission progress, rides, home and friendships. Other slots are kept. This cannot be undone."%("Free Play" if data.get("free_play",false) else "Story"),"")
 	detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;body.add_child(detail)
-	var cancel:=_button("Keep this slot",func():_close_slots(shade);show_slots());ui[2].add_child(cancel)
-	ui[2].add_child(_button("Delete Slot %d permanently"%id,func():
-		if main.delete_slot(id):_close_slots(shade);show_slots()
-		else:detail.text="The slot could not be deleted. Your other slots are unchanged. Return to the title screen and try again."))
-	ControllerUI.focus_screen(shade);cancel.grab_focus()
+	var back:=func():_close_slots(shade,false);show_slots()
+	var del:=_footer(ui[2],ui[3],back,"Delete Slot %d"%id,func():
+		if main.delete_slot(id):
+			preload("res://ui/slot_info.gd").delete_thumb("user://slot_%d.json"%id)
+			_close_slots(shade,false);show_slots()
+		else:detail.text="The slot could not be deleted. Your other slots are unchanged. Return to the title screen and try again.")
+	ControllerUI.focus_screen(shade)
+	ui[2].get_node("Footer").get_child(0).grab_focus.call_deferred()  # Back is the safe default
+	del.add_theme_color_override("font_color",Color(1.0,0.72,0.6))
 
+# Story or Free play for an empty slot. Story continues to the difficulty picker, both to the Wardrobe.
 func show_mode_choice(slot_id := 1):
 	if not title_ui or title_ui.has_node("ModeChoice"):
 		return
-	var shade := Control.new()
-	shade.name = "ModeChoice"
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.add_child(_scrim())
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = 430
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
-	panel.add_child(column)
-	column.add_child(_label("Your Greenville", "Heading"))
+	var ui:=_slot_dialog("Your Greenville");var shade:Control=ui[0];var body:VBoxContainer=ui[1];var dp:float=ui[3]
+	var first:Button=null
 	for choice in [["Story", false, "Meet Main St Mike for your first pizza shift. Follow your mission compass, make friends, and earn new rides."],
-		["Free play", true, "Every ride unlocked. Unlimited sprint and jetpack."]]:
+		["Free play", true, "Every ride unlocked. Unlimited sprint and jetpack. No missions."]]:
 		var free: bool = choice[1]
-		column.add_child(_button(choice[0], func():
-			main.select_slot(slot_id, "free" if free else "story")))
-		column.add_child(_label(choice[2], ""))
-	column.add_child(_button("Back", func():
-		shade.queue_free()
-		title_ui.get_node("Menu/NewGame").grab_focus()))
-	title_ui.add_child(shade)
-	column.get_node("Story").grab_focus()
+		var b:=_choice_button(choice[0], choice[2], dp, func():
+			_close_slots(shade,false)
+			if free:_new_game_wardrobe(slot_id,"free",0)
+			else:show_difficulty(slot_id))
+		body.add_child(b)
+		if first==null:first=b
+	_footer(ui[2],dp,func():_close_slots(shade,false);show_slots(true))
 	ControllerUI.focus_screen(shade)
+	first.grab_focus.call_deferred()
+
+# A tall choice row: a name in the button font over a one-line description (wraps on phones).
+func _choice_button(text: String, blurb: String, dp: float, f: Callable) -> Button:
+	var b := Button.new()
+	b.name = text.replace(" ", "")
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.pressed.connect(f)
+	var m := MarginContainer.new()
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for k in ["margin_left", "margin_right"]: m.add_theme_constant_override(k, int(18 * dp))
+	for k in ["margin_top", "margin_bottom"]: m.add_theme_constant_override(k, int(8 * dp))
+	b.add_child(m)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", int(2 * dp))
+	m.add_child(v)
+	var t := Label.new()
+	t.name = "Name"
+	t.text = text
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.add_theme_font_override("font", _face(SOURCE_SANS, {"wght": 620}, 1))
+	t.add_theme_font_size_override("font_size", int(22 * dp))
+	v.add_child(t)
+	var d := Label.new()
+	d.name = "Blurb"
+	d.text = blurb
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.add_theme_font_size_override("font_size", int(16 * dp))
+	d.add_theme_color_override("font_color", Color(TEXT, 0.78))
+	v.add_child(d)
+	# the button grows with its text: one line on a desktop, two or three on a phone
+	b.custom_minimum_size.y = 76 * dp
+	d.resized.connect(func(): b.custom_minimum_size.y = maxf(76 * dp, m.get_combined_minimum_size().y))
+	b.focus_entered.connect(func(): t.add_theme_color_override("font_color", GOLD))
+	b.focus_exited.connect(func(): t.remove_theme_color_override("font_color"))
+	b.mouse_entered.connect(func(): t.add_theme_color_override("font_color", GOLD))
+	b.mouse_exited.connect(func(): if not b.has_focus(): t.remove_theme_color_override("font_color"))
+	return b
+
+# b39: Easy / Medium / Hard for a new story slot (content/difficulty.gd). Easy is the default and the first focus.
+const DIFF_PATH := "res://content/difficulty.gd"
+const DIFF_FALLBACK := ["Easy", "Medium", "Hard"]
+static func diff_name(l: int) -> String:
+	var d = load(DIFF_PATH) if ResourceLoader.exists(DIFF_PATH) else null
+	return d.name(l) if d else DIFF_FALLBACK[clampi(l, 0, 2)]
+static func diff_blurb(l: int) -> String:
+	var d = load(DIFF_PATH) if ResourceLoader.exists(DIFF_PATH) else null
+	if d and d.has_method("blurb"): return d.blurb(l)
+	return ["Relaxed: nearby errands, full guidance.", "Errands across town, a little more pay.", "The longest errands, lighter guidance, the best pay."][clampi(l, 0, 2)]
+
+func show_difficulty(slot_id: int):
+	if not title_ui or title_ui.has_node("ModeChoice"): return
+	var ui:=_slot_dialog("Choose your pace");var shade:Control=ui[0];var body:VBoxContainer=ui[1];var dp:float=ui[3]
+	shade.name = "ModeChoice"
+	shade.set_meta("difficulty_picker", true)
+	var note:=_label("You can change this any time in Pause → Game.","")
+	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;note.add_theme_color_override("font_color",Color(TEXT,0.7))
+	var first:Button=null
+	for l in 3:
+		var b:=_choice_button(diff_name(l) + ("  ·  recommended" if l == 0 else ""), diff_blurb(l), dp, func():
+			_close_slots(shade,false)
+			_new_game_wardrobe(slot_id,"story",l))
+		b.name = DIFF_FALLBACK[l]
+		body.add_child(b)
+		if first==null:first=b
+	body.add_child(note)
+	_footer(ui[2],dp,func():_close_slots(shade,false);show_mode_choice(slot_id))
+	ControllerUI.focus_screen(shade)
+	first.grab_focus.call_deferred()
+
+# b39: a new slot opens the Wardrobe (body type and clothes) before the game; Start game creates the slot with that
+# look and difficulty and loads it (the opening scene follows). Back returns to the previous step.
+var new_game := {}   # checks: {slot, mode, difficulty} while the new-game wardrobe is open
+func _new_game_wardrobe(slot_id: int, mode: String, level: int):
+	if wardrobe_ui and is_instance_valid(wardrobe_ui): return
+	new_game = {"slot": slot_id, "mode": mode, "difficulty": level}
+	wardrobe_ui = WARDROBE.new(self, main.PLAYER.normalize({}), {"new_game": true})
+	_title_chrome(false)  # keep the Greenville still behind the wardrobe; hide only the menu column
+	wardrobe_ui.done.connect(func(a): start_new_game(slot_id, mode, level, a))
+	wardrobe_ui.cancelled.connect(func():
+		new_game = {}
+		if title_ui:
+			_title_chrome(true)
+			if mode == "story": show_difficulty(slot_id)
+			else: show_mode_choice(slot_id))
+	add_child(wardrobe_ui)
+
+func _title_chrome(on: bool):
+	if title_ui == null: return
+	for n in ["Menu", "SettingsPanel", "Version"]:
+		var c := title_ui.get_node_or_null(n)
+		if c and (on == false or n != "SettingsPanel"): c.visible = on
+
+func start_new_game(slot_id: int, mode: String, level: int, look: Dictionary):
+	var a: Dictionary = main.PLAYER.normalize(look)
+	var path := "user://slot_%d.json" % slot_id
+	preload("res://ui/slot_info.gd").delete_thumb(path)
+	var ok: bool = main.create_slot(slot_id, mode, level) if main.has_method("create_slot") else false
+	if not ok and not FileAccess.file_exists(path): return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if d is Dictionary:
+		d["appearance"] = a
+		d["outfit"] = a.outfit
+		if mode == "story" and level > 0: d["difficulty"] = level
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		if f: f.store_string(JSON.stringify(d))
+	new_game = {}
+	main.select_slot(slot_id)
 
 func _side_coop(coop: VBoxContainer, sets: Control):
 	if not is_instance_valid(coop) or title_ui == null or not title_ui.is_ancestor_of(coop):
@@ -508,18 +728,19 @@ func open_wardrobe():
 		if b and b.is_inside_tree(): b.grab_focus.call_deferred())
 	add_child(wardrobe_ui)
 
-# The look everywhere it lives: save["appearance"] (+ the legacy "outfit" for main.gd / the Cafe), the settings
-# mirror (a New Game keeps it), the local rider (its Sync shows co-op peers) and the host's copy of our save.
+# The look where it lives: this slot's save["appearance"] (+ the legacy "outfit" the crowd riders, main.gd and the Cafe
+# read), the host's econ copy, the local rider (its Sync shows co-op peers). b39 (Bennett): each slot keeps its own look,
+# so the global settings mirror is no longer written; it stays only as the fallback for saves older than per-slot looks.
 func commit_look(a: Dictionary):
 	var look: Dictionary = main.PLAYER.normalize(a)
 	main.save.appearance = look
 	main.save.outfit = look.outfit
-	FileAccess.open(main.SAVE, FileAccess.WRITE).store_string(JSON.stringify(main.save))
-	var st = JSON.parse_string(FileAccess.get_file_as_string(main.PLAYER.SETTINGS)) if FileAccess.file_exists(main.PLAYER.SETTINGS) else {}
-	if not st is Dictionary:
-		st = {}
-	st.appearance = look
-	FileAccess.open(main.PLAYER.SETTINGS, FileAccess.WRITE).store_string(JSON.stringify(st))
+	var uid: int = multiplayer.get_unique_id() if is_inside_tree() else 1
+	if main.get("econ") is Dictionary and main.econ.has(uid):
+		main.econ[uid].appearance = look
+		main.econ[uid].outfit = look.outfit
+	if main.me() or FileAccess.file_exists(main.SAVE):  # never creates a slot file from the title screen
+		FileAccess.open(main.SAVE, FileAccess.WRITE).store_string(JSON.stringify(main.save))
 	if main.me():
 		main.me().appearance = look
 	var net := get_node_or_null("/root/Net")
@@ -605,7 +826,7 @@ func _settings(with_time: bool) -> VBoxContainer:
 	var resolution := OptionButton.new()
 	resolution.name = "RenderResolution"
 	for choice in main.ENV.RENDER_RESOLUTIONS:
-		resolution.add_item(choice)
+		resolution.add_item("Auto (adaptive)" if choice == "Auto" else choice)  # b39: Auto lowers the 3D scale a little when the GPU falls behind (env.gd)
 	resolution.selected = main.ENV.RENDER_RESOLUTIONS.find(main.ENV.load_render_resolution())
 	resolution.item_selected.connect(func(i):
 		if main.env: main.env.set_render_resolution(main.ENV.RENDER_RESOLUTIONS[i])
@@ -702,8 +923,21 @@ func toggle_pause():
 	else:
 		open_pause()
 
+var _pausing := false
 func open_pause():
+	if _pausing or pause_ui: return
 	get_tree().paused = true
+	var SI = preload("res://ui/slot_info.gd")
+	if SI.can_capture(main):  # b39: the slot's picture, drawn for one frame without any 2D layer (HUD, cards, prompts)
+		_pausing = true
+		var hidden: Array = SI.hide_2d(get_tree())
+		await RenderingServer.frame_post_draw
+		SI.capture(main)
+		SI.show_2d(get_tree(), hidden)
+		_pausing = false
+		if not get_tree().paused or pause_ui: return  # resumed / reopened during that frame
+	else:
+		SI.write_meta(main)
 	_open_pause_touch()
 
 # An in-tree confirm panel, not a ConfirmationDialog: Godot's embedded dialog windows never see the pad's
@@ -1020,6 +1254,7 @@ func _open_pause_touch() -> void:
 			main.recover_stuck())
 	ibutton.call(game_g, "Game updates", "updates", open_updates)
 	ibutton.call(game_g, "Quit to title", "quit", confirm_title)
+	if not main.free_play(): v.add_child(_difficulty_row(dp, min_h))  # b39: Easy / Medium / Hard, any time
 	# settings, dealt onto the tabs by their section labels
 	var all := _settings(true)
 	var group := "World"
@@ -1067,6 +1302,59 @@ func _open_pause_touch() -> void:
 	add_child(pause_ui)
 	resume.grab_focus()
 	main.save_time()
+
+# b39: three chips (Easy / Medium / Hard) and the chosen level's one-line description; applies at once and saves.
+func _difficulty_row(dp: float, min_h: float) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.name = "Difficulty"
+	box.add_theme_constant_override("separation", int(6.0 * dp))
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", int(8.0 * dp))
+	var tl := _label("Difficulty")
+	tl.set_meta("nowrap", true)
+	head.add_child(tl)
+	var line := _rule(2000)
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.custom_minimum_size.x = 0
+	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(line)
+	box.add_child(head)
+	var row := HBoxContainer.new()
+	row.name = "Levels"
+	row.add_theme_constant_override("separation", int(8.0 * dp))
+	box.add_child(row)
+	var blurb := _label("", "")
+	blurb.name = "Blurb"
+	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	blurb.add_theme_color_override("font_color", Color(TEXT, 0.78))
+	var D = load(DIFF_PATH) if ResourceLoader.exists(DIFF_PATH) else null
+	var cur: int = D.level(main) if D else int(main.save.get("difficulty", 0))
+	var group := ButtonGroup.new()
+	for l in 3:
+		var b := Button.new()
+		b.name = DIFF_FALLBACK[l]
+		b.text = diff_name(l)
+		b.theme_type_variation = "ChipButton"
+		b.toggle_mode = true
+		b.button_group = group
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = min_h if TOUCH.wanted() else 0.0
+		b.set_pressed_no_signal(l == cur)
+		b.pressed.connect(func():
+			if D: D.set_level(main, l)
+			else: main.save["difficulty"] = l
+			blurb.text = diff_blurb(l))
+		row.add_child(b)
+	blurb.text = diff_blurb(cur)
+	box.add_child(blurb)
+	var note := _label("Changes apply to your next objective; a mission pays at the lowest level you played it on.", "")
+	note.name = "Note"
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override("font_size", 15)
+	note.add_theme_color_override("font_color", Color(TEXT, 0.6))
+	box.add_child(note)
+	return box
 
 func close_pause():
 	if pause_ui:

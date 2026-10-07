@@ -300,7 +300,7 @@ func show_card(c: Dictionary):
 	if c.get("letter", false):
 		letter_text.text = str(c.text)
 		letter.visible = true
-		_start_typing(letter_text, "june_bell")
+		_start_typing(letter_text, "cameron_campbell")
 	else:
 		card_kicker.text = str(c.get("kicker", ""))
 		card_kicker.visible = card_kicker.text != ""

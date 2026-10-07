@@ -4,7 +4,7 @@ extends Node3D
 #   explore/rabbit_ears.gd  the 14 Swamp Rabbit ears (group "rabbit_ears"): more midair hops, worn on the head
 #   explore/race.gd         Race the Swamp Rabbit on the trail by Hampton Station
 #   golden caches           secrets.json "caches", drawn and paid by content/rabbit_tokens.gd (save.rabbit_caches)
-#   gossip                  idle townsfolk (Crowd agents) now and then share a rumour: a "?" on the map
+#   gossip                  b39: removed at Bennett's request (no NPC rumor lines / "Overheard" toasts); unused
 #   scenic overlooks        F at Liberty Bridge, the Honor Tower, Paris Mountain, the Falls Tower roof: a slow pan that
 #                           reveals the secrets in view
 #   golden rabbit of the day one real-day spot from secrets.json "daily", a small bonus and a streak
@@ -269,7 +269,7 @@ func _process(dt: float):
 		_overlook_prompt(p)
 		_cart_prompt(p)
 		race.prompt_for(p)
-		_gossip(p, dt)
+		# b39 UI (Bennett): the NPC rumor ("Overheard") text is removed; _gossip() is no longer called
 	if prompt != "" and not (main.cutscenes and main.cutscenes.active()):
 		var hp: String = main.hud_prompt
 		if not preload("res://ui/hud.gd").is_prompt(hp):

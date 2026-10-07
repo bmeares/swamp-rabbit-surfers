@@ -90,7 +90,7 @@ def tower():
         z=.25+(height-.40)*i/189
         if deck+.02<z<deck+2.15:continue
         for corner in range(6):
-            a=corner*math.pi/3;beam(g,p(a,z),p(a+math.pi/3,z),.09,.07,'paint' if i%3 else 'gold')
+            a=corner*math.pi/3;beam(g,p(a,z),p(a+math.pi/3,z),.11,.15,'paint' if i%3 else 'gold')  # b39: 15 cm louvers (was 7): the DJI footage reads a near-solid copper shell, not an open lattice
     # Individually modeled stair treads, helical rails and vertical balusters.
     for i in range(168):
         a=i*math.pi*8/168;z=.16+(deck-.16)*i/168;c=Vector((2.08*math.cos(a),2.08*math.sin(a),z))

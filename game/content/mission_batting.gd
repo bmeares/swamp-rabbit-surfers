@@ -1,9 +1,16 @@
 extends Node3D
 # Fictional community practice at the existing stadium. No native input-map edits.
 const TOTAL := 10
-const REQUIRED := 4
+const REQUIRED := 4  # Easy (2.17); required() is the live goal (b39 difficulty: 4 / 5 / 6)
+const DIFF = preload("res://content/difficulty.gd")
 const WINDOW := 0.24
 var activity: Node
+
+func required() -> int:
+	return DIFF.batting_contacts(main if main else (activity.main if activity else null))
+
+static func _word(n: int) -> String:
+	return ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][clampi(n, 0, 10)]
 var main: Node
 var pitch := 0
 var contacts := 0
@@ -227,7 +234,7 @@ func _build_ui():
 	var head := VBoxContainer.new()
 	top.add_child(head)
 	title = _label(head, "Fluor Field · Community batting", 24)
-	feedback = _label(head, "Watch the ball approach the gold ring. Swing once as it arrives.\nTen pitches · four contacts to finish. First three pitches are slow.", 19)
+	feedback = _label(head, "Watch the ball approach the gold ring. Swing once as it arrives.\nTen pitches · %s contacts to finish. First three pitches are slow." % _word(required()), 19)
 	var bottom := PanelContainer.new()
 	bottom_panel = bottom
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -350,20 +357,20 @@ func _results():
 	var best: Dictionary = records.get(activity.session.quest, {"contacts":0,"score":0})
 	records[activity.session.quest] = {"contacts":maxi(contacts,int(best.contacts)),"score":maxi(score,int(best.score))}
 	main.content.commit("")
-	var medal := "Gold" if score >= 700 else "Silver" if score >= 450 else "Bronze" if contacts >= REQUIRED else "Practice"
-	feedback.text = "%s · %d/%d contacts · %d points\n%s" % [medal, contacts, TOTAL, score, "Community practice complete!" if contacts >= REQUIRED else "Four contacts finish the session. Try again at your pace."] + "\nPersonal best: %d points" % int(records[activity.session.quest].score)
+	var medal := "Gold" if score >= 700 else "Silver" if score >= 450 else "Bronze" if contacts >= required() else "Practice"
+	feedback.text = "%s · %d/%d contacts · %d points\n%s" % [medal, contacts, TOTAL, score, "Community practice complete!" if contacts >= required() else "%s contacts finish the session. Try again at your pace." % _word(required()).capitalize()] + "\nPersonal best: %d points" % int(records[activity.session.quest].score)
 	_update_ui()
-	if contacts >= REQUIRED: complete_button.grab_focus()
+	if contacts >= required(): complete_button.grab_focus()
 	else: start_button.grab_focus()
 
 func _update_ui():
 	if not is_instance_valid(ui): return
-	title.text = "Fluor Field · %d/%d pitches · %d/%d contacts" % [pitch, TOTAL, contacts, REQUIRED]
+	title.text = "Fluor Field · %d/%d pitches · %d/%d contacts" % [pitch, TOTAL, contacts, required()]
 	swing_button.visible = phase in ["ready", "pitch", "flight", "rest"]
 	swing_button.disabled = phase != "pitch" or swung
 	start_button.visible = phase in ["intro", "results"]
 	start_button.text = "Try again" if phase == "results" else "Resume practice" if pitch > 0 else "Begin practice"
-	complete_button.visible = phase == "results" and contacts >= REQUIRED
+	complete_button.visible = phase == "results" and contacts >= required()
 	timing_window.anchor_left = (duration(pitch) - WINDOW) / (duration(pitch) + WINDOW)
 	_layout_ui()
 	controls_label.text = "Tap Swing · gold band = contact" if preload("res://ui/touch_controls.gd").wanted() else "A: Swing · gold band = contact" if ControllerUI.pad_active else "Space / Enter: Swing · gold band = contact"
@@ -417,7 +424,7 @@ func _input(event: InputEvent):
 		get_viewport().set_input_as_handled()
 
 func complete():
-	if disposed or phase != "results" or contacts < REQUIRED or not activity._session_valid(): return
+	if disposed or phase != "results" or contacts < required() or not activity._session_valid(): return
 	var message := "Ten batting pitches finished: %d contacts, %d skill points." % [contacts, score]
 	cancel()
 	activity._finish_activity(message)

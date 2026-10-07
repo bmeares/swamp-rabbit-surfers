@@ -37,6 +37,7 @@ const NO_GI_FILL := 1.35  # ambient boost without SDFGI (Mobile, Low, High): sta
 #  zenith, band, horizon: the sky's three stops (the fog takes the horizon: distance melts into the sky);
 #  glow + glow_e: warm glow round the sun; sky_e: sky radiance; exp: camera exposure multiplier;
 #  amb + amb_e: ambient light (a third of it from the sky radiance); c_lit / c_dark: cloud tops / bellies.
+# b39: the midday ambient rows (20 / 45 deg) are a little less blue (shaded asphalt and concrete read navy).
 const LOOK := [
 	{"e": -18.0, "zenith": Color(0.025, 0.05, 0.16), "band": Color(0.04, 0.07, 0.2), "horizon": Color(0.09, 0.11, 0.24), "glow": Color(0.3, 0.2, 0.3), "glow_e": 0.0, "sky_e": 1.0,
 		"exp": 2.3, "amb": Color(0.14, 0.2, 0.42), "amb_e": 0.17, "c_lit": Color(0.1, 0.12, 0.2), "c_dark": Color(0.07, 0.08, 0.14)},
@@ -53,9 +54,9 @@ const LOOK := [
 	{"e": 10.0, "zenith": Color(0.22, 0.39, 0.7), "band": Color(0.54, 0.62, 0.8), "horizon": Color(0.96, 0.84, 0.7), "glow": Color(1.0, 0.76, 0.48), "glow_e": 0.5, "sky_e": 1.0,
 		"exp": 1.05, "amb": Color(0.74, 0.7, 0.66), "amb_e": 0.5, "c_lit": Color(1.0, 0.92, 0.8), "c_dark": Color(0.6, 0.6, 0.68)},
 	{"e": 20.0, "zenith": Color(0.2, 0.41, 0.78), "band": Color(0.46, 0.63, 0.88), "horizon": Color(0.8, 0.87, 0.93), "glow": Color(1.0, 0.92, 0.78), "glow_e": 0.3, "sky_e": 1.0,
-		"exp": 1.0, "amb": Color(0.66, 0.72, 0.84), "amb_e": 0.5, "c_lit": Color(1.0, 0.99, 0.96), "c_dark": Color(0.64, 0.7, 0.8)},
+		"exp": 1.0, "amb": Color(0.7, 0.73, 0.8), "amb_e": 0.5, "c_lit": Color(1.0, 0.99, 0.96), "c_dark": Color(0.64, 0.7, 0.8)},
 	{"e": 45.0, "zenith": Color(0.18, 0.4, 0.8), "band": Color(0.42, 0.62, 0.9), "horizon": Color(0.76, 0.86, 0.95), "glow": Color(1.0, 0.96, 0.88), "glow_e": 0.25, "sky_e": 1.0,
-		"exp": 1.0, "amb": Color(0.66, 0.73, 0.86), "amb_e": 0.5, "c_lit": Color(1.0, 1.0, 1.0), "c_dark": Color(0.66, 0.72, 0.82)},
+		"exp": 1.0, "amb": Color(0.7, 0.74, 0.81), "amb_e": 0.5, "c_lit": Color(1.0, 1.0, 1.0), "c_dark": Color(0.66, 0.72, 0.82)},
 ]
 # per season, multiplied into the sky stops: summer hazier and paler, fall crisp and deep, winter pale and cool
 const SEASON_SKY := {"spring": [Color(1.0, 1.0, 1.0), Color(1.0, 1.0, 0.98)], "summer": [Color(1.04, 1.02, 0.94), Color(1.02, 1.0, 0.94)],
@@ -304,6 +305,7 @@ func _glow_ok() -> bool:
 
 func _process(dt):
 	var _pt := Time.get_ticks_usec()
+	_adapt_scale(dt)
 	_process_body(dt)
 	PerfTelemetry.add(&"env", Time.get_ticks_usec() - _pt)
 
@@ -494,7 +496,8 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 	if env.sky:
 		env.sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC if quality == "Ultra" and not deck_ultra else Sky.PROCESS_MODE_INCREMENTAL
 	# without SDFGI the sky carries more of the ambient (the painted sky's colour in the shadows, a baked look)
-	env.ambient_light_sky_contribution = 0.35 if env.sdfgi_enabled else 0.5
+	# b39: 0.5 -> 0.4: shaded asphalt (the SRT under its canopy) read navy blue next to the references' grey
+	env.ambient_light_sky_contribution = 0.35 if env.sdfgi_enabled else 0.4
 	world_env.camera_attributes.dof_blur_far_enabled = i >= 2
 	for l in [sun, moon]:
 		l.directional_shadow_mode = {1: DirectionalLight3D.SHADOW_ORTHOGONAL, 2: DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS}.get(fx.cascades, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
@@ -541,12 +544,79 @@ func _apply_viewport():
 	var fsr: bool = renderer == "forward_plus" and sc < 1.0
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if fsr else Viewport.SCALING_3D_MODE_BILINEAR
 	vp.scaling_3d_scale = sc
+	_adapt_base = sc  # b39: the adaptive scale works below this one (and restarts from it)
+	_adapt_sc = sc
+	_adapt_ft.clear()
 	print("RENDER_RESOLUTION choice=%s output_h=%.0f internal_h=%.0f scale=%.4f renderer=%s mode=%s" % [
 		render_resolution, output_h, output_h * sc, sc, renderer, "FSR1" if fsr else "bilinear"])
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		var aa: String = TIER_FX[quality].aa
 		vp.msaa_3d = Viewport.MSAA_2X if aa == "msaa" else Viewport.MSAA_DISABLED
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == "fxaa" else Viewport.SCREEN_SPACE_AA_DISABLED
+
+# b39 PERF (owned by PERF this round): adaptive 3D resolution on desktop High and Low with the "Auto" render resolution.
+# The UI keeps native pixels (only Viewport.scaling_3d_scale moves). Once a second it looks at the median frame time of
+# that second: two seconds over the target while the GPU (not script) is the cause -> 0.05 lower, down to the floor;
+# five seconds with headroom (< 72 % of the target) -> 0.05 back up, never above the tier's own scale. A change waits
+# 3 s before the next. Ultra, an explicit 1080p / 720p / 480p choice, phones, loading screens and the map leave it alone.
+# `-- --b39-off` turns it off (bench A/B).
+const ADAPT_FLOOR := {"High": 0.7, "Low": 0.55}
+const ADAPT_STEP := 0.05
+var _adapt_base := 1.0
+var _adapt_sc := 1.0
+var _adapt_ft := PackedFloat32Array()
+var _adapt_t := 0.0
+var _adapt_over := 0
+var _adapt_under := 0
+var _adapt_wait := 0.0
+var _adapt_check := 0.0  # the median before the last step down (its effect is checked once the wait is over)
+var _adapt_block := 0.0  # s: no step down (the last one did not help: script-bound)
+func _adapt_scale(dt: float) -> void:
+	if PerfTelemetry.b39_off or render_resolution != "Auto" or not ADAPT_FLOOR.has(quality) or not _desktop() or not is_inside_tree():
+		return
+	var vp := get_viewport()
+	if vp.disable_3d or get_tree().paused:
+		_adapt_ft.clear()
+		return
+	_adapt_ft.append(dt * 1000.0)
+	_adapt_t += dt
+	_adapt_wait = maxf(0.0, _adapt_wait - dt)
+	if _adapt_t < 1.0:
+		return
+	_adapt_t = 0.0
+	var f := _adapt_ft.duplicate()
+	_adapt_ft.clear()
+	if f.size() < 10:
+		return
+	f.sort()
+	var med: float = f[f.size() / 2]
+	var target := 25.0 if steam_deck() else (18.0 if Engine.max_fps <= 0 else maxf(18.0, 1000.0 / Engine.max_fps * 1.08))  # Deck: its 40 fps aim
+	_adapt_block = maxf(0.0, _adapt_block - 1.0)
+	if _adapt_check > 0.0 and _adapt_wait <= 0.0:  # the step down just made: did fewer pixels help? (not when script-bound)
+		if med > _adapt_check * 0.95 and _adapt_sc < _adapt_base - 0.001:
+			_adapt_set(minf(_adapt_base, _adapt_sc + ADAPT_STEP), med, "no gain, back up")
+			_adapt_block = 20.0
+			_adapt_check = 0.0
+			return
+		_adapt_check = 0.0
+	_adapt_over = _adapt_over + 1 if med > target else 0
+	_adapt_under = _adapt_under + 1 if med < target * 0.72 else 0
+	if _adapt_wait > 0.0:
+		return
+	var floor_sc: float = minf(_adapt_base, ADAPT_FLOOR[quality])
+	if _adapt_over >= 2 and _adapt_sc > floor_sc + 0.001 and _adapt_block <= 0.0:
+		_adapt_set(maxf(floor_sc, _adapt_sc - ADAPT_STEP), med, "over %.0f ms" % target)
+		_adapt_check = med
+	elif _adapt_under >= 5 and _adapt_sc < _adapt_base - 0.001:
+		_adapt_set(minf(_adapt_base, _adapt_sc + ADAPT_STEP), med, "headroom")
+
+func _adapt_set(sc: float, med: float, why: String) -> void:
+	_adapt_sc = sc
+	_adapt_over = 0
+	_adapt_under = 0
+	_adapt_wait = 2.0
+	get_viewport().scaling_3d_scale = sc
+	PerfTelemetry.log_line("RENDER_SCALE adaptive=%.2f base=%.2f median_ms=%.1f quality=%s (%s)" % [sc, _adapt_base, med, quality, why])
 
 # 3D resolution scale (FSR 1 upscale below 1.0), desktop: Low 80 % (integrated GPUs); High on Forward+ 75 % at 1080p and
 # above (the M1 at 1080p: the city poses were pixel-bound, 31-55 fps native; docs/CHECKPOINT-perf.md); Ultra native.

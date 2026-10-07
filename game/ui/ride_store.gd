@@ -203,7 +203,7 @@ func _ear_item() -> Dictionary:
 	var price: int = e.next_price()
 	return {"id": "rabbit_ear", "kind": "ear", "name": "Swamp Rabbit ear", "price": maxi(price, 0), "sold_out": price < 0,
 		"owned_n": int(e.count()) if e.has_method("count") else 0,
-		"description": "Each ear adds one midair hop on foot (press Jump again in the air), up to 15 hops in a row. The Ear Keeper's three ears, also sold at the cart outside."}
+		"description": "Each ear adds one midair hop on foot (press Jump again in the air). The Ear Keeper's three ears, also sold at the cart outside."}
 # b36 HOME: the cottage's decor is sold here too (the Home tab), beside the Village Catalog inside the cottage. One
 # owner: the "home" node (home/home.gd buy / store_items / preview / lock_reason). Bought pieces go to its storage.
 func _home() -> Node:

@@ -21,6 +21,8 @@ func _ready():
 	for entry in [["Read",func():read_current()],["Dismiss",func():dismiss()]]:
 		var b:=Button.new();b.focus_mode=Control.FOCUS_NONE;b.text=entry[0];b.name=entry[0];b.size_flags_horizontal=Control.SIZE_EXPAND_FILL;b.pressed.connect(entry[1]);row.add_child(b)
 	panel.hide();get_viewport().size_changed.connect(layout);layout.call_deferred()
+	# b39: one notice at a time, placed by the arbiter (ui/ui_layout.gd); a held card waits with its timer paused
+	preload("res://ui/ui_layout.gd").add(panel,"tr",20,{"group":"notice","coop":true})  # right side, under the minimap: the centre stays play space
 # True while the player is simply exploring: STORY's story_state.is_free_exploration() when present, plus local checks.
 static func free_exploration(m:Node)->bool:
 	if m==null or m.get("menus")==null or m.menus==null or m.me()==null:return false
@@ -70,7 +72,7 @@ func layout():
 	panel.position=Vector2((view.x-width)*.5,90*dp);panel.size.x=width;panel.custom_minimum_size.x=width
 	label.add_theme_font_size_override("font_size",int(17*dp))
 	var M=main.MENUS
-	var style:StyleBoxFlat=M._box(Color(M.INK,0.8),Color(M.ACCENT,0.45),1,14,int(14*dp),int(10*dp));style.shadow_color=Color(0,0,0,0.28);style.shadow_size=12;style.shadow_offset=Vector2(0,3);panel.add_theme_stylebox_override("panel",style)
+	var style:StyleBoxFlat=M._box(Color(M.INK,0.86),Color(M.ACCENT,0.5),1,14,int(16*dp),int(10*dp));style.border_width_left=int(4*dp);style.shadow_color=Color(0,0,0,0.28);style.shadow_size=12;style.shadow_offset=Vector2(0,3);panel.add_theme_stylebox_override("panel",style)
 	panel.reset_size()
 func _process(dt):
 	if not main.menus:return
@@ -78,7 +80,7 @@ func _process(dt):
 	if not current.is_empty() and not allowed and _fade>0.0 and elapsed>0.5:
 		dismiss()  # a mission / scene / talk began over the card: drop it (it stays in the library)
 		return
-	if allowed:elapsed+=dt
+	if allowed and not preload("res://ui/ui_layout.gd").held(panel):elapsed+=dt
 	var want:=1.0 if allowed and elapsed<SHOW_S else 0.0
 	_fade=move_toward(_fade,want,dt/(0.3 if want>_fade else 0.7))
 	panel.modulate.a=_fade
@@ -113,3 +115,7 @@ func open_library():
 			if c.id in lore.read_ids() and not history.any(func(e):return e.id=="lore:"+c.id):
 				var entry:Dictionary={"id":"lore:"+c.id,"title":c.title,"body":c.one_liner+"\n\n"+c.detail,"source":c.source_note}
 				life.button(c.title,read_entry.bind(entry))
+
+# b39: hidden the moment the pause lands (its _process stops while paused, so it would stay frozen behind the menu)
+func _notification(what):
+	if what == NOTIFICATION_PAUSED and is_instance_valid(panel): panel.visible = false

@@ -18,6 +18,8 @@ func configure(t: Node, falls_transform: Transform3D, q: String = "Low") -> void
 	terrain = t
 	falls = falls_transform
 	quality = q
+	if terrain.has_method("trail_index"):
+		terrain.trail_index()  # b39: empty after a launch-cache boot (BC_SKIP): the walk openings onto the SRT need it
 
 func _ready() -> void:
 	if terrain == null:
@@ -61,8 +63,28 @@ func _make_materials() -> void:
 	mats.timber = _mat(Color("5a4630"), 0.95)
 	mats.bank = ShaderMaterial.new()
 	mats.bank.shader = load("res://world/falls_bank.gdshader")
+	_bank_textures()
 	mats.snow = ShaderMaterial.new()
 	mats.snow.shader = load("res://world/falls_snow.gdshader")
+
+# b39: the bank wears terrain.gd's painted lawn / rock layers (the cached ImageTextures Terrain3D already uses), tinted
+# by world_builder._terrain_snow with the terrain's own season / snow tint (it finds the material by this meta).
+func _bank_textures() -> void:
+	var t = terrain.get("terrain")
+	if t == null or t.get("t3d") == null or not t.has_method("_noise_tex") or not FileAccess.file_exists("res://data/terrain_tex.bin"):
+		return
+	var M: Array = t.get_script().MATS
+	var lawn: Array = t._noise_tex(M[0][0], M[0][1], M[0][2], 0)
+	var rock: Array = t._noise_tex(M[4][0], M[4][1], M[4][2], 4)
+	mats.bank.set_shader_parameter("lawn_tex", lawn[0])
+	mats.bank.set_shader_parameter("rock_tex", rock[0])
+	mats.bank.set_shader_parameter("use_tex", true)
+	if t.has_method("tint"):
+		var tl: Color = t.tint(0, "summer")
+		var tr: Color = t.tint(4, "summer")
+		mats.bank.set_shader_parameter("lawn_tint", Vector3(tl.r, tl.g, tl.b))
+		mats.bank.set_shader_parameter("rock_tint", Vector3(tr.r, tr.g, tr.b))
+	terrain.set_meta("falls_bank_mat", mats.bank)
 
 func _tex_mat(path: String, tint: Color, roughness: float, two_sided: bool) -> StandardMaterial3D:
 	var m := _mat(tint, roughness)
@@ -1488,6 +1510,8 @@ const BENCH_MAX_ABOVE := 1.6 # never raise a bench more than this over its own D
 const BENCH_STAIR_SLOPE := 0.06
 const BENCH_RISER := 0.16
 const BENCH_MARGIN := 0.25   # surface is this much wider than the GIS width each side
+const BENCH_TRAIL_HW := 1.6  # b39: a trail ribbon's half width (the SRT's 3 m asphalt + a little)
+const BENCH_TRAIL_RAMP := 0.055  # b39: grade back up from a trail crossing (under BENCH_STAIR_SLOPE: a ramp, not stairs)
 var bench_segs := []
 var bench_profiles := []
 var bench_report := []       # per path: [id, start_y, end_y, max_grade, max_cross, stairs, len]
@@ -1557,6 +1581,22 @@ func _bench_profile(line: Dictionary) -> Dictionary:
 		sm[k] = maxf(env[k], s / float(c))
 	h = sm
 	var pf := {"id": line.id, "kind": line.kind, "P": P, "N": N, "env": env, "h": h, "fl": env.duplicate(), "gd": gd, "hw": hw, "ds": total / float(n - 1), "len": total}
+	# b39 (check_b39_world, the SRT Falls -> Unity ride): a fill-only bench that crosses or runs along a trail stood up to
+	# 1.1 m over it (a ridge across the SRT at (-96.5, -114.3), a ledge onto the trail at (-64.2, 136.4)). Where the walk's
+	# surface overlaps a trail ribbon it is held at the trail's ground, and ramps away from it at <= BENCH_TRAIL_RAMP.
+	var cap := PackedFloat32Array()
+	cap.resize(n)
+	cap.fill(INF)
+	var on_trail := false
+	if terrain.get("_trail_segs") != null:
+		for k in n:
+			for sg in terrain._trail_segs.get(terrain._cell(P[k]), []):
+				if Geometry2D.get_closest_point_to_segment(P[k], sg[0], sg[1]).distance_to(P[k]) < hw + BENCH_TRAIL_HW:
+					cap[k] = _ground_low(P[k]) + 0.03
+					on_trail = true
+					break
+	if on_trail:
+		pf.cap = cap
 	_bench_regrade(pf)
 	return pf
 
@@ -1577,6 +1617,15 @@ func _bench_regrade(pf: Dictionary) -> void:
 		h[k] = maxf(h[k], h[k - 1] - steep)
 	for k in range(n - 2, -1, -1):
 		h[k] = maxf(h[k], h[k + 1] - steep)
+	if pf.has("cap"):  # b39: down to the trail where it meets one, ramping back up beside it
+		var c: PackedFloat32Array = (pf.cap as PackedFloat32Array).duplicate()
+		var rise: float = BENCH_TRAIL_RAMP * float(pf.ds)
+		for k in range(1, n):
+			c[k] = minf(c[k], c[k - 1] + rise)
+		for k in range(n - 2, -1, -1):
+			c[k] = minf(c[k], c[k + 1] + rise)
+		for k in n:
+			h[k] = minf(h[k], c[k])
 	pf.h = h
 
 func _bench_sync(profs: Array) -> void:
