@@ -35,6 +35,30 @@ const STORY_DIR := "res://assets/v3/audio/music/"
 const STORY_DB := {"calm_morning": -10.0, "finale_rise": -8.0, "holiday_parade": -10.0}
 const PARADE_NEAR := 70.0
 const PARADE_FAR := 110.0
+# b40 score (Bennett 2026-10-07, "A + C layered"; tools/audio/music_directions.py --score): two long seamless loops
+# instead of the fragment pool. A "Front Porch" (folk: guitar, ukulele, glockenspiel theme) on the trail, in nature, at
+# home and on the title screen; C "Main St Keys" (warm electric-piano groove) in the downtown core (Main St, Falls Park,
+# West End: Audio's downtown outline) and in the pause menus. Night (21:30-05:30) and rain / storm / overcast play the
+# soft versions. A change crossfades over SCORE_XFADE s and the other track keeps its place for when you come back;
+# after each full pass the score rests now and then (SCORE_REST) so the nature ambience has the stage. Festivals and
+# the December music box keep the old sets; story, cutscene and mission music still duck it exactly as before.
+# SCORE_B40 = false goes back to the fragment pool.
+const SCORE_B40 := true
+const SCORE_DIR := "res://assets/v2/audio/music_b40/"
+const SCORE_XFADE := 5.0
+const SCORE_REST := Vector2(25.0, 60.0)   # s of silence after a pass (half the passes)
+const SCORE_DB := {"porch_day": -7.0, "porch_soft": -5.0, "keys_day": -9.0, "keys_soft": -7.0}  # files -20.5 / -25.5 LUFS
+
+# The score track for a moment: title screen = porch, pause menus = keys (day versions); else by place, soft at night
+# or in wet weather.
+static func score_track(place: String, h: float, wx := "", title := false, menu := false) -> String:
+	if title:
+		return "porch_day"
+	if menu:
+		return "keys_day"
+	var soft: bool = h >= 21.5 or h < 5.5 or wx in WET
+	return ("keys" if place == "downtown" else "porch") + ("_soft" if soft else "_day")
+
 const FANFARE := {"quest_complete": -12.0, "park_discovered": -10.0, "coin_pickup": -6.0, "church_bell_noon": -10.0}  # event -> duck dB
 
 var festival := false
@@ -74,6 +98,11 @@ var _cheer_want := -80.0
 var _ext := false
 var _ext_t := 0.0
 var rng := RandomNumberGenerator.new()
+var score_on := false         # b40: the score (not the fragment pool) is playing now
+var _score_pos := {}          # track -> playback position when it was faded out (resume there)
+var _score_pass := 0.0        # s played of the current track since it (re)started
+var _score_rest := 0.0        # s of rest left (0 = playing)
+var _score_files := {}        # track -> loaded stream
 
 func _init():
 	var f := DIR + "manifest.json"
@@ -366,7 +395,9 @@ func _process_body(dt: float):
 	var talking: bool = c != null and c.get("talk_npc") != null and c.talk_npc != ""
 	var title: bool = m != null and m.me() == null
 	_t += dt
-	if env and _t >= 1.0:
+	if SCORE_B40 and m != null and _t >= 1.0 and _score_tick(m, env, title):
+		_t = 0.0  # b40 score: _score_tick picked the track (false: the old sets below, for a festival / December)
+	elif env and _t >= 1.0:
 		_t = 0.0
 		var ctx: Dictionary = A.place.duplicate()
 		ctx.park = _in_park(m, A)
@@ -384,7 +415,9 @@ func _process_body(dt: float):
 			_start(md, k)  # crossfade to the new mood / key
 		mood = md
 		key = k
-	if env == null or resting:
+	if score_on:
+		_score_rest_tick(dt, resting or (env == null and not title))
+	elif env == null or resting:
 		want = [0.0, 0.0]
 		gap_left = maxf(gap_left, 10.0)
 	elif not players[cur].playing and _stack.is_empty() and not _ext:
@@ -406,10 +439,11 @@ func _process_body(dt: float):
 	duck_db = move_toward(duck_db, target, 30.0 * dt)
 	var swell := 3.0 if title or now < _swell_until else 0.0
 	for i in 2:
-		gain[i] = move_toward(gain[i], want[i], dt / XFADE)
+		gain[i] = move_toward(gain[i], want[i], dt / (SCORE_XFADE if score_on else XFADE))
 		var p := players[i]
-		p.volume_db = BASE_DB.get(mood, -9.0) + swell + duck_db + linear_to_db(maxf(gain[i], 0.0001))
-		if gain[i] <= 0.0001 and p.playing and want[i] == 0.0:
+		var base: float = SCORE_DB.get(_score_name(i), -9.0) if score_on else BASE_DB.get(mood, -9.0)
+		p.volume_db = base + swell + duck_db + linear_to_db(maxf(gain[i], 0.0001))
+		if gain[i] <= 0.0001 and p.playing and want[i] == 0.0 and not (score_on and i == cur):  # b40: a resting score keeps time
 			p.stop()
 	var ss = players[cur].stream
 	if ss is AudioStreamSynchronized:
@@ -422,6 +456,105 @@ func _process_body(dt: float):
 		brushes.play()
 	elif brushes.volume_db <= -79.0 and brushes.playing:
 		brushes.stop()
+
+# --- b40 score ---------------------------------------------------------------------------------------------------
+
+func _score_name(i: int) -> String:
+	var st = players[i].stream
+	return str(st.get_meta("score", "")) if st else ""
+
+func _score_stream(track: String) -> AudioStream:
+	if not _score_files.has(track):
+		var path := SCORE_DIR + track + ".ogg"
+		var st: AudioStream = load(path) if ResourceLoader.exists(path) else null
+		if st is AudioStreamOggVorbis:
+			st = st.duplicate()
+			st.loop = true
+			st.set_meta("score", track)
+		_score_files[track] = st
+	return _score_files[track]
+
+# Once a second: is the score in charge, and which track? false = the old sets run (festival here, December, or no files).
+func _score_tick(m: Node, env, title: bool) -> bool:
+	var A := get_parent()
+	var ctx: Dictionary = A.place.duplicate() if A and A.get("place") is Dictionary else {}
+	var place := "trail"
+	var fest := false
+	if env and not title:
+		ctx.park = _in_park(m, A)
+		place = place_of(ctx)
+		fest = festival and (place == "downtown" or _on_main(m))
+	var menus = m.get("menus")
+	var menu: bool = menus != null and menus.get("pause_ui") != null and is_instance_valid(menus.pause_ui) and menus.pause_ui.visible
+	var W := get_node_or_null("/root/Weather")
+	var track := score_track(place, env.hour if env else 12.0, str(W.state) if W and env else "", title, menu and not title)
+	if december or fest or _score_stream(track) == null:
+		if score_on:  # hand back to the old sets: fade the score out, the fragment logic picks up
+			score_on = false
+			_score_fade_out()
+			mood = ""
+			gap_left = 2.0
+		return false
+	if not score_on:
+		score_on = true
+		mood = ""
+		_score_rest = 0.0
+		want = [0.0, 0.0]
+	if track != mood:
+		_score_switch(track)
+	return true
+
+func _score_fade_out():
+	for i in 2:
+		var nm := _score_name(i)
+		if nm != "" and players[i].playing and (want[i] > 0.0 or i == cur):
+			_score_pos[nm] = players[i].get_playback_position()
+		want[i] = 0.0
+
+func _score_switch(track: String):
+	_score_fade_out()
+	cur = 1 - cur
+	players[cur].stream = _score_stream(track)
+	var at: float = _score_pos.get(track, -1.0)
+	if at < 0.0:  # first time: start on a bar line somewhere in the first half, so a new game does not always open the same
+		var info: Dictionary = _score_manifest().get(track, {})
+		var bar_s: float = 240.0 / float(info.get("bpm", 80))
+		at = bar_s * 8.0 * float(rng.randi_range(0, maxi(0, int(float(info.get("bars", 8)) / 16.0))))
+	players[cur].play(at)
+	gain[cur] = 0.0
+	want[cur] = 0.0 if _score_rest > 0.0 else 1.0
+	mood = track
+	_score_pass = 0.0
+
+var _score_man := {}
+func _score_manifest() -> Dictionary:
+	if _score_man.is_empty() and FileAccess.file_exists(SCORE_DIR + "manifest.json"):
+		var j = JSON.parse_string(FileAccess.get_file_as_string(SCORE_DIR + "manifest.json"))
+		_score_man = j if j is Dictionary else {}
+	return _score_man
+
+# After a full pass of the track, half the time the score rests SCORE_REST s (fading out over SCORE_XFADE) and then
+# comes back where it left off. Silent in a hammock; a quiet place keeps playing underneath (the players keep time).
+func _score_rest_tick(dt: float, hush: bool):
+	if mood == "":
+		return
+	if hush:
+		want[cur] = 0.0
+		return
+	if _score_rest > 0.0:
+		_score_rest -= dt
+		want[cur] = 0.0
+		if _score_rest <= 0.0:
+			want[cur] = 1.0
+			_score_pass = 0.0
+		return
+	want[cur] = 1.0
+	_score_pass += dt
+	var secs: float = float(_score_manifest().get(mood, {}).get("secs", 180.0))
+	if _score_pass >= secs:
+		_score_pass = 0.0
+		if rng.randf() < 0.5:
+			_score_rest = rng.randf_range(SCORE_REST.x, SCORE_REST.y)
 
 func _start(md: String, k: String):
 	var n := "layer_music_box" if md == "music_box" else pick(man, md, k, last, rng, recent, man.get(last, {}))

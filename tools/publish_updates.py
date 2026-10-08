@@ -18,6 +18,16 @@ def sign(payload,key):
     signature=subprocess.run(['openssl','dgst','-sha256','-sign',str(key)],input=raw.encode(),capture_output=True,check=True).stdout
     return json.dumps({'payload':raw,'signature':base64.b64encode(signature).decode()},separators=(',',':'))+'\n'
 
+def script_classes(pack):
+    """(class, base, path) of every global script class a content pack registers. Launchers read the class
+    registry from their own install at startup (before GameUpdate mounts content), so a content release may
+    not add, remove or move a class_name under the same ABI: an old launcher would not resolve it."""
+    raw=''
+    if str(pack).endswith('.zip'):
+        with zipfile.ZipFile(pack) as z:
+            raw=z.read('.godot/global_script_class_cache.cfg').decode()
+    return sorted(re.findall(r'"base": &"(\w+)",\s*"class": &"(\w+)",.*?"path": "([^"]+)"',raw,re.S))
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--build',required=True)
@@ -126,6 +136,16 @@ def main():
             patched={p['from_version'] for p in item.get('patches',[])}
             missing=[c[2]['version'] for c in sorted(candidates) if c[2]['version'] not in patched and c[2].get('platforms',{}).get(platform)]
             print(f"COVERAGE {platform}: patches from {len(patched)} of {len(patched)+len(missing)} compatible releases"+(f"; full download from {', '.join(missing)}" if missing else ''),flush=True)
+        # b40: the global class registry is part of the launcher boundary (see script_classes); recorded beside
+        # abi-N.json rather than inside it, so the existing boundary file still compares equal.
+        classes=script_classes(stage/'android-content.zip')
+        assert classes, 'android-content.zip has no global class cache'
+        classes_path=args.root/f'abi-{abi}-classes.json'
+        if not classes_path.exists():
+            known=[c[1] for c in sorted(candidates) if (c[1]/'android-content.zip').exists()]
+            recorded=script_classes(known[-1]/'android-content.zip') if known else classes
+        else: recorded=[tuple(c) for c in json.loads(classes_path.read_text())]
+        assert classes==recorded, f'class_name set changed under ABI {abi} (launchers in the field keep their own registry): {sorted(set(classes)^set(recorded))}. Remove the class_name (preload the script instead) or bump the ABI and ship new installers.'
         payload={'schema':1,'version':version,'abi':abi,'engine':engine,'notes':args.notes,'platforms':platforms}
         envelope=sign(payload,args.key)
         # Assert the private signing key actually matches the bundled trust root.
@@ -140,6 +160,7 @@ def main():
         destination.parent.mkdir(exist_ok=True)
         stage.rename(destination)
         boundary_path.write_text(json.dumps(boundary,indent=2)+'\n')
+        classes_path.write_text(json.dumps(classes,indent=1)+'\n')
         index='<!doctype html><meta name="viewport" content="width=device-width"><title>Greenville updates</title><style>body{max-width:48rem;margin:3rem auto;padding:1rem;background:#14251f;color:#fff3d8;font:20px system-ui}a{color:#ffd38b}li{margin:1rem 0}</style>'
         index+=f'<h1>Swamp Rabbit Surfers {html.escape(version)}</h1><p>{html.escape(args.notes)}</p><p>Install this small launcher once, then download game data on first launch. Installed data works offline. Future compatible updates are available in Settings → Game updates, or from the pause menu. Slots and saves are preserved.</p><ul>'
         for platform,item in platforms.items():index+=f'<li><a href="{html.escape(item["installer"])}">{platform.title()} installer</a></li>'

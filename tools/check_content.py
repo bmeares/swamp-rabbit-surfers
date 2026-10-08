@@ -164,13 +164,18 @@ for c in lore["cards"]:
     if c["source_note"] not in lore["source_notes"]: bad(f"{w}: source_note {c['source_note']}")
     if not c["title"] or not c["one_liner"]: bad(f"{w}: title/one_liner")
 ev = J("data/events/events_content.json")["events"]; ids(ev, "event")
+_sea = {x["id"]: x for x in J("game/events/seasonal.json")["events"]}
+for e_id in ("saturday_market", "artisphere", "fall_for_greenville", "christmas_parade"):
+    if len(_sea.get(e_id, {}).get("activities", [])) != 1: bad(f"event {e_id}: want exactly one seasonal.json activity")
 for e_id in ("saturday_market", "artisphere", "jazz_fest", "drive_game_night", "fall_for_greenville", "ice_on_main", "christmas_parade", "holiday_lights", "new_year_fireworks"):
     if e_id not in {e["id"] for e in ev}: bad(f"event {e_id}: missing")
 for e in ev:
     w = f"event {e['id']}"
     if not e["when"]["months"] or not all(1 <= m <= 12 for m in e["when"]["months"]) or not e["when"].get("rule"): bad(f"{w}: when")
     if len(e["blurb"].split()) > 30: bad(f"{w}: blurb over 30 words")
-    if len(e["npc_lines"]) != 3 or len(e["activities"]) != 2: bad(f"{w}: 3 npc_lines and 2 activities")
+    # b40 EVENTS: the street festivals' one calm activity lives in game/events/seasonal.json; their events_content rows have none
+    ONE_ACT = ("saturday_market", "artisphere", "fall_for_greenville", "christmas_parade")
+    if len(e["npc_lines"]) != 3 or len(e["activities"]) != (0 if e["id"] in ONE_ACT else 2): bad(f"{w}: 3 npc_lines and {0 if e['id'] in ONE_ACT else 2} activities")
     place(e["place"], w)
     for a in e["activities"]:
         if not isinstance(a.get("reward_bucks"), int): bad(f"{w}: activity reward")
@@ -222,7 +227,7 @@ for k, want in dict(npcs=55, quests=44, hammocks=12, tips=40).items():  # b39 (2
 # data/ sources vs the shipped game/data/content copies (osm_to_world.py CONTENT list plus the b35/b36 extras).
 # Byte-identical pairs are kept that way by patch_b35_story.py; the rest are minified in game/ and compared parsed.
 # restaurants.json is the exception: the game copy is the v3 focus-area subset (65ca384), every entry identical.
-SAME_BYTES = ["npc/npcs", "npc/dialogue", "npc/friends", "activities/quests", "activities/cutscenes", "activities/lore", "activities/photo_requests"]
+SAME_BYTES = ["npc/npcs", "npc/dialogue", "npc/friends", "activities/quests", "activities/cutscenes", "activities/lore", "activities/photo_requests", "activities/home_mail"]
 SAME_JSON = ["activities/hammock_spots", "activities/tips", "activities/parks", "neighborhoods/profiles", "events/events", "events/events_content", "npc/rides"]
 for p in SAME_BYTES + SAME_JSON:
     a, b = ROOT / "data" / (p + ".json"), ROOT / "game/data/content" / (p.split("/")[1] + ".json")

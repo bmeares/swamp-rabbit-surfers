@@ -39,6 +39,13 @@ var route_map: Control
 var map_timer := 0.0
 var onboarding: CanvasLayer
 var lore_notes: CanvasLayer
+# b40 UX (Bennett: yes to a persistent objective): once the peek card has faded, one quiet line stays at the top centre
+# ("Ride to Mellow Mushroom · 0.3 mi"). Hidden with the card's own rules (menus, talk, the map, concerts, free play) and
+# also in cutscenes and photo mode; placed by the b39 overlap arbiter like every other transient panel.
+var obj_panel: PanelContainer
+var obj_line: Label
+var _obj_fade := 0.0
+var _obj_dist := ""
 
 func _ready():
 	layer = 9
@@ -88,6 +95,7 @@ func _ready():
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	preload("res://ui/ui_layout.gd").add(panel, "tc", 2, {"coop": true})  # b39: placed by the overlap arbiter
+	_build_objective_line()
 	# b32: the first-steps walkthrough (and last-used input device) and the Greenville notes ride along.
 	onboarding = preload("res://ui/onboarding.gd").new()
 	onboarding.main = main
@@ -96,12 +104,64 @@ func _ready():
 	lore_notes.main = main
 	add_child(lore_notes)
 
+func _build_objective_line():
+	obj_panel = PanelContainer.new()
+	obj_panel.name = "ObjectiveLine"
+	obj_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	obj_panel.theme = main.MENUS.make_theme()
+	var st: StyleBoxFlat = main.MENUS._box(Color(main.MENUS.INK, 0.5), Color(main.MENUS.ACCENT, 0.0), 0, 12, 14, 4)
+	obj_panel.add_theme_stylebox_override("panel", st)
+	obj_line = Label.new()
+	obj_line.name = "Line"
+	obj_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	obj_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	obj_line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	obj_line.add_theme_color_override("font_color", Color(main.MENUS.TEXT, 0.9))
+	obj_line.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
+	obj_line.add_theme_constant_override("shadow_offset_y", 1)
+	obj_panel.add_child(obj_line)
+	obj_panel.modulate.a = 0.0
+	obj_panel.visible = false
+	add_child(obj_panel)
+	preload("res://ui/ui_layout.gd").add(obj_panel, "tc", 3)
+
+# Whether something full-screen owns the view: a cutscene / story scene or photo mode (the HUD rules cover the rest).
+func _cinematic() -> bool:
+	var cs = main.get("cutscenes")
+	if cs and cs.has_method("active") and cs.active(): return true
+	if main.lifestyle and main.lifestyle.get("director") and is_instance_valid(main.lifestyle.director.get("panel")): return true
+	var ix := get_node_or_null("/root/Interact")
+	var ex = ix.get("explore") if ix else null
+	return ex != null and ex.get("photo") != null and bool(ex.photo.get("active"))
+
+func objective_text() -> String:
+	if card == null or card.text == "" or not target.is_finite(): return ""
+	return card.text + ((" · " + _obj_dist) if _obj_dist != "" else "")
+
+func _tick_objective(dt: float, showing: bool):
+	if obj_panel == null: return
+	var want := 1.0 if showing and _fade < 0.02 and peek_t >= PEEK_S and objective_text() != "" and not _cinematic() else 0.0
+	_obj_fade = move_toward(_obj_fade, want, dt / 0.5)
+	obj_line.text = objective_text()
+	obj_panel.modulate.a = _obj_fade
+	obj_panel.visible = _obj_fade > 0.01
+	if obj_panel.visible:
+		var size := get_viewport().get_visible_rect().size
+		obj_line.add_theme_font_size_override("font_size", int(16 * dp))
+		var fs := int(16 * dp)
+		var text_w: float = obj_line.get_theme_font("font").get_string_size(obj_line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var w := minf(text_w + 32.0, size.x * 0.6)
+		obj_panel.size = Vector2(w, 0)
+		obj_panel.reset_size()
+		obj_panel.size.x = w
+		obj_panel.position.x = (size.x - w) * 0.5
+
 func _layout():
 	var touch: bool = preload("res://ui/touch_controls.gd").wanted()
 	dp = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if touch else 1.0
 	var size := get_viewport().get_visible_rect().size
 	var portrait := size.y > size.x
-	var width := minf(size.x - 32 * dp, (390 if touch else 480) * dp)
+	var width := minf(size.x - 32 * dp, (390 if touch else clampf(size.x * 0.42, 480.0, 600.0)) * dp)  # b40 UX: a short wide block
 	if not portrait: width = minf(width, size.x * 0.48)
 	panel.position = Vector2((size.x - width) * 0.5, (106 * dp if touch and portrait else 18 * dp))
 	panel.size.x = width
@@ -155,7 +215,7 @@ func _build_beacon():
 # _process after unpausing restores it.
 func _notification(what):
 	if what == NOTIFICATION_PAUSED:
-		for c in [panel, card]:
+		for c in [panel, card, obj_panel]:
 			if is_instance_valid(c): c.visible = false
 
 func _process(dt):
@@ -176,6 +236,7 @@ func _process(dt):
 	if not beacon.is_inside_tree(): return
 	var showing: bool = not main.save.get("mission_guidance_hidden",false) and p != null and main.menus.title_ui == null and not get_tree().paused and not main.free_play() and not main.lifestyle.inside and main.lifestyle.concert_return.is_empty() and not ControllerUI.blocks_gameplay() and not (main.world_missions and main.world_missions.arena and main.world_missions.arena.active()) and not (onboarding and onboarding.stage == "welcome")
 	_tick_peek(dt, showing)
+	_tick_objective(dt, showing)
 	if is_instance_valid(road_arrows): road_arrows.visible = showing
 	waypoint.visible = false
 	beacon.visible = false
@@ -226,6 +287,7 @@ func _process(dt):
 	var direction := "Ahead" if absf(local.z) >= absf(local.x) and local.z < 0 else "Turn around" if absf(local.z) >= absf(local.x) else "To your right" if local.x > 0 else "To your left"
 	var map_hint: String = {"touch": "Tap Map", "pad": "LB Map", "kb": "M Map"}[preload("res://ui/input_prompts.gd").device()]
 	if main and main.has_method("map_block_reason") and main.map_block_reason() != "": map_hint = ""  # b36: no map hint while a story beat blocks the map
+	_obj_dist = preload("res://ui/units.gd").distance(road.remaining if road.ready else distance) if distance >= 5 else near_action
 	navigation.text = "%s\n%s%s" % [near_action if distance < 5 else road.instruction if road.ready else direction, preload("res://ui/units.gd").distance(road.remaining if road.ready else distance), (" · " + map_hint) if map_hint != "" else ""]
 	if distance > 4 and p.cam:
 		var size := get_viewport().get_visible_rect().size
@@ -239,6 +301,17 @@ func _process(dt):
 		waypoint.rotation = wr if not _wp_init else lerp_angle(waypoint.rotation, wr, k)
 		_wp_init = true
 		waypoint.visible = true
+
+# b40 UX: J / D-pad up ("quest_log") re-peeks the mission card instead of the legacy quest-log text panel, so "what's
+# next" lives in one place. content.gd calls this first; false (free play, no card) keeps the old log toggle there.
+func on_quest_log() -> bool:
+	if main == null or main.free_play() or main.content == null: return false
+	if main.save.get("mission_guidance_hidden", false):
+		main.save["mission_guidance_hidden"] = false
+		if main.lifestyle: main.lifestyle.save()
+	if main.content.get("log_panel") and main.content.log_panel.visible: main.content.log_panel.visible = false
+	peek()
+	return true
 
 # Show the card again for PEEK_S seconds (a new mission or step, guidance switched back on, Pause -> "Show mission").
 func peek():

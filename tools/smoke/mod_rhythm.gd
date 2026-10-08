@@ -94,6 +94,12 @@ func run(s) -> void:
 			continue
 		pt.set_process(false)
 		var stage = life.outdoor_stage
+		# b40 EVENTS: the parade runs on the real Main St: the world stays up, Main St is closed, the rider is on the route
+		var ev_ = s.root.get_node_or_null("Events")
+		var wd = s.host.get_node_or_null("World")
+		var rp: Vector3 = s.host.me().global_position
+		s.check(wd != null and wd.visible and ev_ != null and not ev_.closed.is_empty() and "route" in stage and ev_.dist_to_path(stage.route, Vector2(rp.x, rp.z)) < 2.5,
+			"tier %d: the parade rides the real Main St (world up, street closed, rider on the route)" % level)
 		var next := 1.0
 		var k := 0
 		while is_instance_valid(pt) and not pt.finished:

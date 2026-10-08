@@ -18,6 +18,8 @@ func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	pad_active = not Input.get_connected_joypads().is_empty()
 	UISIZE.apply(get_tree().root)
+	var A11Y = preload("res://ui/a11y_prefs.gd")
+	if not A11Y.bindings().is_empty(): A11Y.apply_bindings()  # b40 UX: the player's own keys and buttons
 	if OS.get_cmdline_user_args().has("--controller-check"):
 		add_child.call_deferred(load("res://debug/controller_check.gd").new())
 
@@ -291,6 +293,12 @@ func _input(e: InputEvent):
 			return
 	# B is the red concert lane, not Back. The track owns all four face buttons.
 	if root.name == "ConcertTrack" and e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_X,JOY_BUTTON_Y]: return
+	# b40 UX: in the new-game Wardrobe the pad's Start / Menu button is Start game (B and Esc still go back)
+	if root.name == "Wardrobe" and root.get("new_game") and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
+		Input.action_release("pause")
+		get_viewport().set_input_as_handled()
+		root.finish()
+		return
 	if e.is_action_pressed("ui_cancel") or e.is_action_pressed("pause") or (root == get_node("/root/Main").map and e.is_action_pressed("map")):
 		if back():
 			for action in ["gear", "jet_down", "dive"]: Input.action_release(action)

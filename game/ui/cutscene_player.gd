@@ -52,6 +52,7 @@ var _skip_done := false
 var _bg_t0 := 0
 var _last_tick := 0
 var accept_input := true
+var _cap := -1.0
 var progress_src := Callable()   # 0..1 for the wait bar
 
 func _init():
@@ -244,7 +245,20 @@ func _layout():
 	bars[1].size = Vector2(vp.x, bh)
 	backdrop.size = vp * 1.12
 	backdrop.pivot_offset = backdrop.size / 2
-	var w := minf(880.0, vp.x - 48.0)
+	# b40 UX (Bennett: the new-game text wrapped into a tall narrow column): every text block gets its width set
+	# before the panel is sized to it. An autowrapped label measures at its *current* width, and the card used to take
+	# its width from its own (shrunken) size, so it stayed narrow for good. Widths scale with the screen and stop near
+	# 60-75 characters a line.
+	var cap: float = preload("res://ui/a11y_prefs.gd").caption_scale() if Engine.get_process_frames() % 30 == 0 or _cap < 0.0 else _cap
+	if cap != _cap:  # b40 UX: Settings -> Accessibility -> Caption size
+		_cap = cap
+		text_l.add_theme_font_size_override("font_size", int(25 * cap))
+		plate_l.add_theme_font_size_override("font_size", int(22 * cap))
+		card_text.add_theme_font_size_override("font_size", int(40 * minf(cap, 1.2)))
+		letter_text.add_theme_font_size_override("font_size", int(25 * cap))
+		text_l.custom_minimum_size.y = 74 * cap
+	var w := minf(clampf(vp.x * 0.7 * maxf(1.0, cap * 0.92), 560.0, 960.0 * cap), vp.x - 48.0)
+	text_l.custom_minimum_size.x = w - 68.0
 	box.custom_minimum_size.x = w
 	box.size = Vector2(w, 0)
 	box.reset_size()
@@ -253,11 +267,12 @@ func _layout():
 	plate.position = box.position + Vector2(28, -plate.size.y * 0.62)
 	caret.reset_size()
 	caret.position = box.position + box.size - Vector2(40, 30)
-	card.size = Vector2(minf(980.0, vp.x - 64.0), 0)
+	var cw := minf(clampf(vp.x * 0.74, 560.0, 1040.0), vp.x - 64.0)
+	card_text.custom_minimum_size.x = cw
+	card.size = Vector2(cw, 0)
 	card.reset_size()
 	card.position = Vector2((vp.x - card.size.x) / 2, vp.y * 0.42 - card.size.y / 2)
-	card_text.custom_minimum_size.x = card.size.x
-	var lw := minf(640.0, vp.x - 64.0)
+	var lw := minf(clampf(vp.x * 0.58, 520.0, 780.0), vp.x - 64.0)
 	letter_text.custom_minimum_size.x = lw - 80
 	letter.reset_size()
 	letter.position = Vector2((vp.x - letter.size.x) / 2, maxf(16.0, vp.y * 0.45 - letter.size.y / 2))
@@ -271,8 +286,13 @@ func _layout():
 	skip_pill.position = Vector2(vp.x - skip_pill.size.x - 20, 14)
 
 # --- beats -------------------------------------------------------------------------------------------------------
+# b40 UX: over the painted backdrop (the opening plays while the world build blocks the main thread, so a tween
+# only advances on loading ticks) the bars snap to full height at once instead of creeping in over the first seconds.
 func set_letterbox(on: bool):
 	_letterbox_to = 1.0 if on else 0.0
+	if on and backdrop and backdrop.visible:
+		letterbox = 1.0
+		_layout()
 
 func show_backdrop(path: String):
 	if path != "" and ResourceLoader.exists(path):

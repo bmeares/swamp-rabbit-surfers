@@ -1,0 +1,24 @@
+extends RefCounted
+# b40 FEEL (docs/CHECKPOINT-b40-feel.md), pure data, no world: the calm caps on lean / FOV kick / squash, brick footsteps
+# wired and present, the settings defaults (hold sprint, motion on), and the falls roar reaching further than the river.
+# The movement itself (coyote, buffer, lean, squash, FOV, toggle sprint) is game/player/tests/check_b40_feel.gd (4 s).
+
+func run(s) -> void:
+	var PL = load("res://player/player.gd")
+	var A = load("res://audio/audio.gd")
+	var FEEL = load("res://player/feel_prefs.gd")
+	var lean_ok := true
+	for m in PL.LEAN_MAX:
+		lean_ok = lean_ok and float(PL.LEAN_MAX[m]) <= 16.0
+	s.check(lean_ok and PL.FOV_KICK <= 8.0 and PL.SQUASH_MAX <= 0.15 and PL.CAM_ROLL <= 0.25, "feel stays calm: lean <= 16 deg, FOV kick %.0f deg, squash %.0f %%, camera roll x%.2f" % [PL.FOV_KICK, PL.SQUASH_MAX * 100.0, PL.CAM_ROLL])
+	s.check(PL.COYOTE > 0.0 and PL.COYOTE <= 0.2 and PL.JUMP_BUFFER > 0.0 and PL.JUMP_BUFFER <= 0.2, "coyote %.2f s and jump buffer %.2f s" % [PL.COYOTE, PL.JUMP_BUFFER])
+	var st: Dictionary = A.rider_state({"mode": "walk", "speed": 3.0, "top": 4.8, "throttle": 1.0, "sprinting": false, "stamina": 1.0, "floor": true, "surface": "brick"})
+	var files := true
+	for i in 4:
+		files = files and ResourceLoader.exists("res://assets/v2/audio/step_brick_%d.ogg" % (i + 1))
+	s.check(st.step == "brick" and files and "brick" in A.SURFACES, "brick footsteps: walking on brick plays step_brick (4 variants present)")
+	s.check(A.STEP.get("mulch", "") == "gravel" and A.TIRE.has("brick"), "leaf litter crunches, brick has its own tyre roll")
+	var near: Dictionary = A.water({"falls_m": 60.0, "river_m": 1e9})
+	var far: Dictionary = A.water({"falls_m": A.FALLS_FAR_M, "river_m": 1e9})
+	s.check(near.river_falls_far > 0.05 and far.values().max() == 0.0, "falls roar audible at 60 m (%.2f), silent from %.0f m" % [near.river_falls_far, A.FALLS_FAR_M])
+	s.check(load("res://camera/speed_lines.gd") != null and load("res://player/hop_puff.gd") != null and not FEEL.reduce_motion() and not FEEL.sprint_toggle(), "speed lines + hop puff load; defaults: hold to sprint, motion effects on")

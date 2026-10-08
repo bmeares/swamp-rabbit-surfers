@@ -132,6 +132,8 @@ func _sync_arrays() -> void:
 	_combined.set_shader_parameter("frames", frames)
 	_combined.set_shader_parameter("tints", tints)
 	_combined.set_shader_parameter("desats", desats)
+	var vv = _fam_mats[0].get_shader_parameter("variety") if not _fam_mats.is_empty() else null  # b40: CANOPY's per-tree spread
+	_combined.set_shader_parameter("variety", float(vv) if vv != null else 0.0)
 
 func set_built(k: Vector2i, on: bool) -> void:
 	if on:

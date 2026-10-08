@@ -60,7 +60,7 @@ func run():
 		if guide.road.ready: break
 		guide.road.update(Vector2(36,-210),Vector2(-321,905),.1)
 		await process_frame
-	for goal in [Vector2(-321,905),Vector2(694.1,729.6),Vector2(134,-483),Vector2(194,-580)]:
+	for goal in [Vector2(-321,905),Vector2(694.1,729.6),Vector2(134,-483),Vector2(-641.4,213.3)]:
 		guide.road.destination=Vector2.INF
 		guide.road.update(Vector2(36,-210),goal,2)
 		check(guide.road.path.size()>2,"connected road route to "+str(goal))

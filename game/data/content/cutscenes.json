@@ -3,7 +3,7 @@
   "scenes": {
     "opening": {
       "title": "Welcome to Greenville",
-      "backdrop": "res://ui/loading/b9_falls_ultra.png",
+      "backdrop": "res://ui/loading/b40_falls.png",
       "cards": [
         {
           "kicker": "Greenville, South Carolina",
@@ -77,6 +77,14 @@
         },
         {
           "speaker": "main_st_mike",
+          "text": "One more thing. Cameron asked me to give you this: the key to a little cottage on Pinckney Street, in Hampton-Pinckney. Every newcomer needs a porch."
+        },
+        {
+          "speaker": "main_st_mike",
+          "text": "It's a short ride up from Main. Look for the little house on your map and fix it up however you like."
+        },
+        {
+          "speaker": "main_st_mike",
           "text": "And word travels fast on Main. Steve Eager is rehearsing music for the Community Opening, and I told him you've got rhythm."
         },
         {
@@ -117,7 +125,7 @@
         },
         {
           "speaker": "steve_eager",
-          "text": "Shannon Lavrine was out there tapping her foot. She has visitors coming to town and she's looking for a guide."
+          "text": "Shannon Lavrin was out there tapping her foot. She has visitors coming to town and she's looking for a guide."
         },
         {
           "speaker": "steve_eager",

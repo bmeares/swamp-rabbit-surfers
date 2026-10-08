@@ -36,7 +36,8 @@ void fragment() {
 	float side = smoothstep(0.0, 0.07, UV.x) * (1.0 - smoothstep(0.93, 1.0, UV.x));
 	vec3 col = mix(water_col, foam_col, foam);
 	col = mix(col, vec3(0.78, 0.9, 0.98), streak * 0.35 * (1.0 - lip));   // streaks lean blue-white, the lip is pure white
-	ALBEDO = col * (1.0 - 0.55 * night);
+	// b40 HERO: the falls are floodlit at night (Falls Park's uplights): the foam keeps a warm-white glow, the clear water dims
+	ALBEDO = col * (1.0 - 0.55 * night) + vec3(1.0, 0.93, 0.82) * foam * 0.45 * night;
 	float a = mix(0.28 * face + 0.12, 0.95, foam);
 	ALPHA = a * ends * side;
 }

@@ -12,10 +12,15 @@ uniform sampler2D lawn_tex : source_color, filter_linear_mipmap_anisotropic, rep
 uniform vec3 lawn_tint = vec3(1.0);
 uniform float lawn_uv = 0.08;
 uniform float lawn_mix = 0.8;
+// b40 HERO: wet granite on falls_core.glb's ledges: darker and glossy within ~1 m above the water (mesh-local water level
+// along the flow, read off the glb's `water` mesh) and in the spray of the drops (local z 4..24)
+uniform bool use_wet = false;
 varying vec3 world_pos;
+varying vec3 local_pos;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	local_pos = VERTEX;
 }
 
 void fragment() {
@@ -32,7 +37,19 @@ void fragment() {
 		col = (lawn * g + col * dust) / max(g + dust, 0.0001);
 		a = max(g, dust);
 	}
+	float rough = 0.96;
+	if (use_wet) {
+		float z = local_pos.z;
+		float wy = z < 4.0 ? -10.93 + (z + 40.0) * 0.0175 : (z < 24.0 ? mix(-10.15, -5.2, (z - 4.0) / 20.0) : -5.1 + (z - 24.0) * 0.0125);
+		float above = local_pos.y - wy;
+		float wet = (1.0 - smoothstep(0.05, 1.1, above)) * step(-0.6, above);
+		wet = max(wet, 0.45 * smoothstep(2.0, 6.0, z) * (1.0 - smoothstep(22.0, 27.0, z)) * (1.0 - smoothstep(1.0, 4.0, above)));
+		wet *= 1.0 - dust;
+		col = mix(vec3(0.16, 0.15, 0.14), col, dust / max(dust + wet * 0.6, 0.0001));
+		a = max(a, wet * 0.6);
+		rough = mix(0.96, 0.3, wet);
+	}
 	ALBEDO = col;
-	ROUGHNESS = 0.96;
+	ROUGHNESS = rough;
 	ALPHA = a;
 }

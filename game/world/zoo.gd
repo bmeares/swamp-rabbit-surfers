@@ -12,7 +12,7 @@ const MODEL_PATHS := {
 	"orangutan":"res://assets/v3/zoo/orangutan.glb",
 	"red_panda":"res://assets/v3/zoo/red_panda.glb"
 }
-const GATE := Vector2(1177.4, -20.6)
+const GATE := Vector2(1176.1, -20.6)  # b40 ROBUST: = landmarks.json greenville_zoo_gate (the gate model; was 1.3 m east)
 const BUILD_RADIUS := 480.0
 const UNLOAD_RADIUS := 620.0
 const HABITATS := {

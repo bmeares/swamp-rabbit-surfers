@@ -82,11 +82,16 @@
     ]
   },
   "parade_start": {
-    "name": "Bike Walk Greenville float assembly",
+    "name": "Mary's corner: S Main St across from Fluor Field",
     "xz": [
-      194,
-      -580
-    ]
+      -641.4,
+      213.3
+    ],
+    "face_xz": [
+      -638.2,
+      222.8
+    ],
+    "note": "b40: on the West End sidewalk on the storefront side of S Main, across from the ballpark gate (was 194,-580 in the Main St carriageway)"
   },
   "parade_mid": {
     "name": "Christmas Parade: Main Street",

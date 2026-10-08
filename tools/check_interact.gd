@@ -95,8 +95,11 @@ func _initialize():
 	main.env.set_hour(12.0)
 	await frames(5)
 	var w: Node3D = main.get_node("World")
-	var sh: int = w.foliage_mats.values().filter(func(m): return m.shader == ix.field.shader).size()
-	ok("shader", sh == w.foliage_mats.size() and sh > 0, "%d/%d foliage materials on foliage_wind_disturb (groundcover flatten=1: %d)" % [sh, w.foliage_mats.size(),
+	# b40: impostor cards keep world/impostor.gdshader (field.gd skips "impostor:" keys); every other foliage material swaps
+	var wind_keys: Array = w.foliage_mats.keys().filter(func(k): return not String(k).begins_with("impostor:"))
+	var sh: int = wind_keys.filter(func(k): return w.foliage_mats[k].shader == ix.field.shader).size()
+	var imp_ok: bool = w.foliage_mats.keys().all(func(k): return not String(k).begins_with("impostor:") or w.foliage_mats[k].shader.resource_path == "res://world/impostor.gdshader")
+	ok("shader", sh == wind_keys.size() and sh > 0 and imp_ok, "%d/%d foliage materials on foliage_wind_disturb, impostors on impostor.gdshader %s (groundcover flatten=1: %d)" % [sh, wind_keys.size(), imp_ok,
 		w.foliage_mats.values().filter(func(m): return m.get_shader_parameter("flatten") == 1.0).size()])
 	# 1. field: sprint from one trail-edge grass cluster to a neighbour 4-10 m away
 	var gs: Array = w.nature.get("grass_cluster_1", [])

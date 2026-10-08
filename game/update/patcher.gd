@@ -11,10 +11,29 @@ var downloading := false
 var offered := ""
 var attempted := false
 var patch_path := ""
+# b40 repair: "Repair game data" re-downloads the complete current pack for this platform through the
+# bootstrap's own full-download path (download.part, SHA-256 + length check on a worker, rename, atomic
+# active.json), so the installed pack stays selected until the new one is verified. It also clears the
+# derived world caches (user://cache/tiles, user://cache/build) on the next launch, before the world builds.
+# Content-only: updater.gd (the ABI2 bootstrap) is unchanged, so every launcher in the field keeps working.
+const REPAIR_MARK := "repair_caches"
+const WORLD_CACHES := ["user://cache/tiles", "user://cache/build"]
+var repair_button: Button
+var repair_armed := false    # first press explains, second press starts
+var repair_waiting := false  # the manifest check a repair started is running
+var repairing := false       # the repair's full download / verify is running
+var auto_offer := false      # the bootstrap reported a failed integrity check or rollback this launch
+var auto_offered := false
+var caches_cleared := -1     # files removed at launch for a repair marker (-1: no marker)
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	update = get_parent()
 	patch_path = update.DIR + "patch.part"
+	if FileAccess.file_exists(update.DIR + REPAIR_MARK):
+		caches_cleared = clear_world_caches()
+		DirAccess.remove_absolute(update.DIR + REPAIR_MARK)
+	var note := str(update.notice)
+	auto_offer = str(update.running) != "0.0.0" and (note.contains("incomplete") or note.contains("could not load") or note.contains("did not reach the title"))
 	request = HTTPRequest.new()
 	request.use_threads = true
 	request.max_redirects = 0
@@ -44,6 +63,9 @@ func _process(_dt):
 		bound.pressed.connect(func(): download() if not update.manifest.is_empty() and not update.ready_to_restart else update.check_now())
 		for connection in update.cancel_button.pressed.get_connections(): update.cancel_button.pressed.disconnect(connection.callable)
 		update.cancel_button.pressed.connect(cancel)
+		add_repair_button()
+	elif not is_instance_valid(update.panel) and wants_repair(): offer_at_title()
+	repair_step()
 	if applying and not update.checking:
 		applying = false
 		DirAccess.remove_absolute(patch_path)
@@ -157,5 +179,126 @@ static func reconstruct(patch_path:String,base_path:String,output:String,patch:D
 	var good:=result.get_error()==OK
 	result.close();base.close()
 	return good and matches(output,target)
+# --- repair ------------------------------------------------------------------------------------------------
+func add_repair_button():
+	repair_armed = false
+	if str(update.running) == "0.0.0" or update.platform_id() == "unsupported": return
+	var column: Node = update.primary.get_parent()
+	repair_button = Button.new()
+	repair_button.name = "RepairGameData"
+	repair_button.custom_minimum_size.y = update.primary.custom_minimum_size.y
+	repair_button.pressed.connect(press_repair)
+	column.add_child(repair_button)
+	column.move_child(repair_button, update.cancel_button.get_index() + 1)
+	var offer: bool = wants_repair() and not repairing and not repair_waiting and not update.checking and not update.ready_to_restart
+	auto_offered = auto_offered or auto_offer
+	if offer:
+		update.status = ("The previous game data is in use. Check for updates to try the new version again, or choose Repair game data for a fresh verified copy." if str(update.notice).contains("did not reach the title")
+			else "Your game data did not pass its check at launch. Choose Repair game data to download a fresh verified copy.") + " Your slots are kept."
+	update.refresh()
+	if offer: repair_button.grab_focus.call_deferred()
+
+func repair_label():
+	if not is_instance_valid(repair_button): return
+	repair_button.text = "Repairing game data…" if repairing or repair_waiting else ("Confirm repair · download all game data again" if repair_armed else "Repair game data")
+	repair_button.disabled = update.checking or update.ready_to_restart or repairing or repair_waiting
+	repair_button.visible = str(update.running) != "0.0.0"
+
+func press_repair():
+	if update.checking or update.ready_to_restart or repairing or repair_waiting: return
+	if not repair_armed:
+		repair_armed = true
+		update.status = "Repair downloads the complete game data for this device again (a few hundred MB), checks it, and only then replaces the installed copy. World caches are rebuilt on the next launch. Your slots are kept. Press Confirm to start, or Back to leave it."
+		update.refresh()
+		repair_label()
+		return
+	start_repair()
+
+# Step 1: fetch and verify the signed stable manifest (even when this version is current).
+func start_repair():
+	repair_armed = false
+	repair_waiting = true
+	update.envelope = ""  # stays "" if the check fails
+	update.check_now()
+	if is_instance_valid(update.panel): update.refresh()
+	repair_label()
+
+# Step 2 (from _process once the check is done): the full download of the stable pack for this platform.
+func repair_step():
+	repair_label()
+	if repair_waiting and not update.checking:
+		repair_waiting = false
+		var signed: Dictionary = update.verify_envelope(update.envelope)
+		if signed.is_empty(): return  # the check's own failure message stays on screen
+		if not update.compatible(signed):
+			update.status = "Repair needs a newer app. Download the installer at bmeares.com/greenville/update."
+			update.refresh(); return
+		var target: Dictionary = signed.platforms.get(update.platform_id(), {})
+		if not update.valid_artifact(target):
+			update.status = "No verified game data is available for this device. Nothing was changed."
+			update.refresh(); return
+		var stable: int = update.version_number(str(signed.version))
+		if stable < update.version_number(str(update.running)):
+			update.status = "Repair is unavailable while this version is newer than the published one. Nothing was changed."
+			update.refresh(); return
+		if not update.thin and stable <= update.version_number(str(update.bundled)):
+			# A full install runs the game inside the app package; only its derived caches can be repaired here.
+			mark_caches()
+			update.status = "This game data is part of the installed app. World caches will be rebuilt when you reopen Greenville. If problems continue, reinstall from bmeares.com/greenville/update. Your slots are kept."
+			update.refresh(); return
+		update.manifest = signed
+		update.artifact = target
+		selected = {}
+		offered = update.envelope  # no patch offer over the repair
+		attempted = false
+		repairing = true
+		update.download()  # full pack -> download.part -> worker hash -> rename -> atomic active.json
+		if update.checking:
+			update.status = "Repairing: downloading the complete game data for version %s (%.0f MB). The installed copy stays in use until the new one is verified." % [signed.version, float(target.bytes) / 1048576.0]
+			update.refresh()
+	if repairing and not update.checking:
+		repairing = false
+		if update.ready_to_restart:
+			mark_caches()
+			update.status = "Repair complete: verified game data for version %s is ready. Close and reopen Greenville to use it. World caches rebuild on that launch; your slots are kept." % update.manifest.version
+		else:
+			if not update.status.contains("canceled"): update.status = "Repair did not finish. " + update.status
+			if update.version_number(str(update.manifest.get("version", ""))) <= update.version_number(str(update.running)):
+				update.manifest = {}  # nothing newer to offer: the primary button goes back to "Check for updates"
+		update.refresh()
+
+func mark_caches():
+	var f := FileAccess.open(update.DIR + REPAIR_MARK, FileAccess.WRITE)
+	if f: f.store_string("1"); f.close()
+
+# True when the title should open the updates screen to offer a repair (once per launch).
+func wants_repair() -> bool:
+	return auto_offer and not auto_offered
+
+# Opens Settings -> Game updates on the title screen once, through the menus' own entry point (themes, touch dp).
+func offer_at_title():
+	var m := get_node_or_null("/root/Main")
+	var menus = m.get("menus") if m else null
+	if not is_instance_valid(menus) or not menus.has_method("open_updates"): return
+	var title = menus.get("title_ui")
+	if not is_instance_valid(title) or not title is Control or not title.is_visible_in_tree(): return
+	menus.open_updates()
+
+static func clear_world_caches() -> int:
+	var n := 0
+	for root in WORLD_CACHES: n += _remove_tree(root)
+	return n
+
+static func _remove_tree(path: String) -> int:
+	var d := DirAccess.open(path)
+	if d == null: return 0
+	var n := 0
+	for sub in d.get_directories():
+		n += _remove_tree(path.path_join(sub))
+		DirAccess.remove_absolute(path.path_join(sub))
+	for f in d.get_files():
+		if DirAccess.remove_absolute(path.path_join(f)) == OK: n += 1
+	return n
+
 func _exit_tree():
 	if downloading:request.cancel_request()

@@ -2,7 +2,7 @@
 # 0.7 s of real time (NPCs, crowds, wildlife, water particles and the day clock hold; the clock is also frozen) and
 # every other CanvasLayer hides. A free camera orbits the rider: A/D (left stick) orbit, W/S tilt, Shift + W/S dolly
 # 3-14 m, Z/X or LB/RB (mouse wheel) zoom 24-70 mm (full-frame vertical FOV), V / D-pad right cycles the grade
-# (Natural, Warm film, Dusk: a screen shader), N / D-pad left the postcard frame (unlocked at hidden spots), H / Y the
+# (Natural, Warm film, Dusk, b40 Mono and Faded: a screen shader), N / D-pad left the postcard frame (unlocked at hidden spots), H / Y the
 # rule-of-thirds grid. Enter / RT saves a postcard: the frame and a caption (Fraunces place name from the nearest spot,
 # landmark, park or neighborhood; small-caps date, season and time; a Greenville postmark) are drawn over the graded
 # view for one frame and the viewport goes to user://postcards/postcard_<stamp>.png (+ a 384 px _thumb.png). Headless
@@ -14,7 +14,7 @@ signal eased(to: float)              # the time-scale ease finished (see easing(
 signal postcard_saved(meta: Dictionary)
 
 const MENUS = preload("res://ui/menus.gd")
-const GRADES := ["Natural", "Warm film", "Dusk"]
+const GRADES := ["Natural", "Warm film", "Dusk", "Mono", "Faded"]  # b40 UX: + Mono and Faded
 const MM_MIN := 24.0
 const MM_MAX := 70.0
 const DIR := "user://postcards"
@@ -43,6 +43,16 @@ void fragment() {
 		vec3 tone = mix(sh, hi, smoothstep(0.05, 0.75, l));
 		o = mix(c, vec3(l) * tone * 1.25, 0.55) * 0.95;
 		vig = 0.3;
+	} else if (grade == 3) {  // b40 mono: a soft silver print, gentle contrast, faint grain
+		float m = mix(l, l * l * (3.0 - 2.0 * l), 0.4);
+		o = vec3(m) * vec3(1.02, 1.0, 0.97);
+		o += (hash(SCREEN_UV * 700.0 + TIME) - 0.5) * 0.03;
+		vig = 0.32;
+	} else if (grade == 4) {  // b40 faded: lifted blacks, pastel, a little cool, a postcard left in the sun
+		o = mix(vec3(l), c, 0.7);
+		o = o * 0.84 + vec3(0.11, 0.11, 0.13);
+		o *= vec3(0.98, 1.0, 1.03);
+		vig = 0.1;
 	}
 	float d = distance(SCREEN_UV, vec2(0.5));
 	o *= 1.0 - smoothstep(0.35, 0.95, d) * vig;

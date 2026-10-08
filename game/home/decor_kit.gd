@@ -248,6 +248,21 @@ static func painted(kind: String) -> Texture2D:
 							var c: Color = a if (x < 8) == (y < 8) else b
 							if x == y or x == 15 - y: c = Color("f6efe0")  # the pinwheel seams
 							img.set_pixel(bx * 16 + x, by * 16 + y, c.lerp(Color(1, 1, 1), rng.randf() * 0.06))
+		"kids":  # b40 HOME: a crayon drawing from Tina's play yard (the memory board)
+			img.fill(Color("f8f4ea"))
+			for y in h:
+				for x in w:
+					var c := img.get_pixel(x, y)
+					if y > 50 and (x + y * 3) % 5 != 0: c = Color("5aa34a")
+					if Vector2(x - 78, y - 13).length() < 7.0 and (x + y) % 2 == 0: c = Color("f2b830")
+					if x >= 22 and x < 46 and y >= 30 and y <= 50 and (x == 22 or x == 45 or y == 50 or y == 30 or (x + y) % 4 == 0): c = Color("d0453a")
+					if y >= 18 and y < 30 and absf(x - 34) <= (y - 18) * 1.1 and absf(x - 34) > (y - 18) * 1.1 - 1.6: c = Color("3a5aa8")
+					for fx in [60, 70]:
+						if absf(x - fx) < 1 and y > 34 and y < 46: c = Color("2a2a2a")
+						if Vector2(x - fx, y - 31).length() < 3.2 and Vector2(x - fx, y - 31).length() > 2.0: c = Color("2a2a2a")
+						if absf(y - 39) < 1 and absf(x - fx) < 5: c = Color("2a2a2a")
+						if y > 45 and y < 51 and absf(absf(x - fx) - (y - 45) * 0.7) < 0.8: c = Color("2a2a2a")
+					img.set_pixel(x, y, c)
 		_:
 			img.fill(Color("dddddd"))
 	img.generate_mipmaps()

@@ -62,6 +62,8 @@ var tag: Tag
 var content: VBoxContainer
 var tab_buttons := {}
 var base_yaw := PI
+var preview_box: SubViewportContainer
+var lock_overlay: Control
 func _ready():
 	name = "ReedyRides"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -130,11 +132,26 @@ func _ready():
 		t.theme_type_variation = "ChipButton"
 		t.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tab_buttons[key] = t
+	# b40 MOVE: the preview sits in a box with a padlock overlay for items that aren't unlocked yet (dimmed model)
+	var box := Control.new()
+	box.name = "PreviewBox"
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.custom_minimum_size.y = 120
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(box)
 	var preview := SubViewportContainer.new()
 	preview.stretch = true
-	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	preview.custom_minimum_size.y = 120
-	content.add_child(preview)
+	preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(preview)
+	preview_box = preview
+	lock_overlay = Control.new()
+	lock_overlay.name = "LockOverlay"
+	lock_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lock_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lock_overlay.visible = false
+	lock_overlay.draw.connect(_draw_lock)
+	box.add_child(lock_overlay)
 	viewport = SubViewport.new()
 	viewport.own_world_3d = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -221,6 +238,7 @@ func _refresh_decor(it: Dictionary):
 	_set_tag("locked" if lock != "" else "price", int(it.price), bucks, lock != "", "Locked", n)
 	detail.text = (lock + "\n" if lock != "" else "") + "%s · %s Delivered to your cottage's storage; place it from Decorate at home." % [it.cat, it.description]
 	purchase.text = "Buy for your cottage" if lock == "" else "Locked"
+	_show_lock(lock != "")
 	purchase.disabled = lock != "" or (bucks < int(it.price) and not life.main.free_play())
 	if is_instance_valid(model): model.free()
 	var pv: Dictionary = h.preview(str(it.id))
@@ -282,12 +300,15 @@ func refresh():
 	detail.text = locked if (locked != "" and not owned) else ""
 	if it.get("description", "") != "": detail.text += ("\n" if detail.text != "" else "") + str(it.get("description", ""))
 	if it.kind == "accessory" and not it.get("modes", []).is_empty(): detail.text += " Works with: " + ", ".join(it.modes.map(func(m): return str(m).replace("_"," "))) + "."
+	var fx: Array = life.progression.effect_lines(it) if life.progression.has_method("effect_lines") else []
+	if not fx.is_empty(): detail.text += "\n" + "\n".join(fx)  # b40 MOVE: before -> after numbers
 	if it.kind == "accessory" and (owned or life.main.save.get("free_play",false)):
 		purchase.text = "Take off" if worn(it) else ("Wear" if owned else "Try on (Free Play)")
 		purchase.disabled = false
 	else:
 		purchase.text = "Owned" if owned and it.kind in ["vehicle","perk","upgrade"] else "Equip" if owned else ("Earned in play" if it.has("unlock") else "Locked") if locked != "" else "Buy"
 		purchase.disabled = (owned and it.kind in ["vehicle","perk","upgrade"]) or (not owned and (locked != "" or bucks < int(it.price)))
+		if not owned and locked != "" and locked == life.progression.vehicle_lock(it): purchase.text = locked.trim_suffix(".")  # b40: "Unlock the jetpack first"
 	if is_instance_valid(model): model.free()
 	var view: Dictionary = preload("res://ui/gear_preview.gd").build(life, it)
 	model = view.model
@@ -297,6 +318,29 @@ func refresh():
 	preview_camera.fov = view.fov
 	base_yaw = view.yaw
 	preload("res://ui/gear_preview.gd").play(view)
+	_show_lock(locked != "" and not owned)
+func _show_lock(on: bool):
+	if lock_overlay == null: return
+	lock_overlay.visible = on
+	preview_box.modulate = Color(0.42, 0.42, 0.42) if on else Color.WHITE
+	lock_overlay.queue_redraw()
+# A padlock over the dimmed model: a cream body with a keyhole and a gold shackle, on a soft dark disc.
+func _draw_lock():
+	var c := lock_overlay.size * 0.5
+	var r := clampf(minf(lock_overlay.size.x, lock_overlay.size.y) * 0.16, 22.0, 64.0)
+	lock_overlay.draw_circle(c, r * 1.25, Color(0.05, 0.09, 0.07, 0.55))
+	lock_overlay.draw_arc(c + Vector2(0, -r * 0.18), r * 0.42, PI, TAU, 24, Color("e4bc75"), maxf(3.0, r * 0.16), true)
+	for x in [-r * 0.42, r * 0.42]:
+		lock_overlay.draw_line(c + Vector2(x, -r * 0.2), c + Vector2(x, r * 0.05), Color("e4bc75"), maxf(3.0, r * 0.16), true)
+	var body := StyleBoxFlat.new()
+	body.bg_color = Color("f4e3c2")
+	body.set_corner_radius_all(int(r * 0.18))
+	body.border_color = Color("c9ab78")
+	body.set_border_width_all(2)
+	body.anti_aliasing = true
+	lock_overlay.draw_style_box(body, Rect2(c + Vector2(-r * 0.62, -r * 0.02), Vector2(r * 1.24, r * 0.86)))
+	lock_overlay.draw_circle(c + Vector2(0, r * 0.32), r * 0.12, Color("4a3d33"))
+	lock_overlay.draw_line(c + Vector2(0, r * 0.36), c + Vector2(0, r * 0.6), Color("4a3d33"), maxf(2.0, r * 0.09), true)
 func _refresh_ear(it: Dictionary):
 	var bucks: int = int(life.main.save.get("bucks",0))
 	title.text = "%s · %d / %d" % [it.name,index+1,items.size()]
@@ -304,6 +348,7 @@ func _refresh_ear(it: Dictionary):
 	else: _set_tag("price", int(it.price), bucks, false, "")
 	detail.text = "%d ears found\n%s" % [it.owned_n, str(it.description)]
 	purchase.text = "Sold out" if it.sold_out else "Buy"
+	_show_lock(false)
 	purchase.disabled = it.sold_out or bucks < int(it.price)
 	if is_instance_valid(model): model.free()
 	model = Node3D.new()

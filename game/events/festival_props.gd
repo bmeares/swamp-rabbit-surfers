@@ -81,7 +81,7 @@ static func _roof(st: SurfaceTool, width: float, depth: float, eave: float, peak
 
 static func _tent(st: SurfaceTool, kind: String):
 	var cloth := Color("#F0EBDD") if kind == "food_tent" else Color("#F7F2E8")
-	var trim := Color("#9C483B") if kind == "food_tent" else Color("#607D7B")
+	var trim := Color("#9C483B") if kind == "food_tent" else (Color("#4E7A43") if kind == "produce_stall" else Color("#607D7B"))
 	var metal := Color("#B9B8B0")
 	for x in [-1.42,1.42]:
 		for z in [-1.42,1.42]:
@@ -98,6 +98,19 @@ static func _tent(st: SurfaceTool, kind: String):
 		for i in 5:
 			_round(st, Vector3(-0.95+i*0.46,1.20,-0.96), Vector3(0.26,0.24,0.23),
 				Color("#E6AF59") if i%3==0 else (Color("#BA6040") if i%3==1 else Color("#8B9D56")))
+	elif kind == "produce_stall":
+		# b40 Saturday Market: crates of peaches, tomatoes, greens and flowers on the counter, more crates stacked below
+		var crops := [Color("#E9A04E"), Color("#C8402F"), Color("#5E8F3A"), Color("#D86A8E"), Color("#E7C65A")]
+		for i in 4:
+			var cx := -0.96 + i * 0.64
+			_box(st, Vector3(cx,1.07,-0.95), Vector3(0.56,0.17,0.5), Color("#A87B4F"))
+			for k in 6:
+				_round(st, Vector3(cx-0.17+(k%3)*0.17,1.2,-1.07+(k/3)*0.22), Vector3(0.16,0.14,0.16), crops[(i+k/5)%crops.size()].lightened(0.06*(k%2)))
+		for x in [-0.7,0.0,0.7]:
+			_box(st, Vector3(x,0.2,-0.3), Vector3(0.55,0.4,0.42), Color("#9C7148"))
+			_box(st, Vector3(x,0.42,-0.3), Vector3(0.5,0.05,0.38), crops[int(x*10+10)%crops.size()])
+		_box(st, Vector3(1.25,0.55,-1.2), Vector3(0.05,1.1,0.05), Color("#3B3B3B"))  # a chalkboard price sign
+		_box(st, Vector3(1.25,1.15,-1.2), Vector3(0.5,0.4,0.04), Color("#2C3430"))
 	else:
 		for i in 3:
 			_box(st, Vector3(-0.8+i*0.8,1.46,0.64), Vector3(0.56,0.74,0.045), [Color("#628B8D"),Color("#D8A04E"),Color("#B76C5A")][i])
@@ -197,7 +210,7 @@ static func build(kind: String, size: Vector3) -> Node3D:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		match kind:
-			"food_tent", "booth_tent": _tent(st,kind)
+			"food_tent", "booth_tent", "produce_stall": _tent(st,kind)
 			"stage": _stage(st)
 			"food_truck":
 				_box(st,Vector3(0,1.25,0),Vector3(5.7,2.1,2.5),Color("#D16A4B"))

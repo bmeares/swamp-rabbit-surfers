@@ -40,17 +40,20 @@ func _initialize():
 	ok("data", ev.defs.size() == 9 and ev.defs.values().all(func(e): return not e.content.is_empty()), "%d events, content merged; epoch %s" % [ev.defs.size(), ev.epoch])
 	# Fall for Greenville
 	await at(10, nth(year_for(10), 10, 6, 2), 12.0)
-	var path: PackedVector2Array = ev.main_st_path(["hyatt_regency", "fluor_field"])
+	var path: PackedVector2Array = ev.main_st_path(["Augusta Street", "North Street"])
 	var tents: Array = ev.props.get("fall_for_greenville", []).filter(func(n): return n.get_meta("kind") == "food_tent")
 	var off: float = tents.map(func(n): return ev.dist_to_path(path, Vector2(n.position.x, n.position.z))).max() if tents.size() else INF
 	var mid: Vector2 = ev.path_at(path, ev.path_len(path) / 2)[0]
 	ok("ffg", "fall_for_greenville" in ev.active and ev.banner == "This weekend: Fall for Greenville", "%s  active=%s  banner='%s'" % [ev.date_text(), ev.active, ev.banner])
-	ok("ffg_tents", tents.size() >= 150 and off < 8.0, "%d food tents along %d m of Main St (Hyatt to Fluor Field), max %.1f m off the centerline, %d stages" % [tents.size(), ev.path_len(path), off, ev.props.fall_for_greenville.filter(func(n): return n.get_meta("kind") == "stage").size()])
-	var tent_mesh: MeshInstance3D = tents[0].find_child("FestivalMesh", true, false) if tents else null
-	var twin_mesh: MeshInstance3D = tents[1].find_child("FestivalMesh", true, false) if tents.size() > 1 else null
+	ok("ffg_tents", tents.size() >= 150 and off < 8.0, "%d food tents along %d m of Main St (Augusta St to North St), max %.1f m off the centerline, %d stages" % [tents.size(), ev.path_len(path), off, ev.props.fall_for_greenville.filter(func(n): return n.get_meta("kind") == "stage").size()])
+	# b40: static festival furniture is batched: one MultiMesh per mesh per 96 m cell (events._batch_props)
+	var batches: Array = ev.props.get("fall_for_greenville", []).filter(func(n): return n.get_meta("kind") == "_batch")
+	var batched := 0
+	for bt: MultiMeshInstance3D in batches: batched += bt.multimesh.instance_count
 	var sign: Label3D = tents[0].find_child("EventSign", true, false) if tents else null
-	ok("festival_art", tent_mesh != null and tent_mesh.mesh.get_surface_count() > 0 and twin_mesh != null and twin_mesh.mesh == tent_mesh.mesh and sign != null and sign.text.contains("FALL FOR GREENVILLE"),
-		"authored canopy/counter geometry shared by tent row, branded event sign")
+	var loose: int = tents.filter(func(n): return n.find_child("FestivalMesh", true, false) != null).size()
+	ok("festival_art", batches.size() > 0 and batches.size() < 80 and batched >= tents.size() and loose == 0 and sign != null and sign.text.contains("FALL FOR GREENVILLE"),
+		"%d props drawn by %d batched MultiMeshes (no per-tent mesh), branded event sign" % [batched, batches.size()])
 	var fall_stages: Array = ev.props.get("fall_for_greenville",[]).filter(func(n): return n.get_meta("kind") == "stage")
 	ok("stage cast",fall_stages.size() == 3 and fall_stages.all(func(n): return n.find_children("FestivalPerformer_*","Node3D",true,false).size() == 3),
 		"%d festival stages with three dressed performers each" % fall_stages.size())
@@ -69,10 +72,12 @@ func _initialize():
 	var near_indices: Array = ev.festival_cast_indices.get("fall_for_greenville",[])
 	var cast_ok: bool = near_cast.is_empty() and near_indices.is_empty() and ev.festival_walkers.has("fall_for_greenville")
 	var mm: MultiMesh = ev.festival_crowds.fall_for_greenville.multimesh
-	var before: Transform3D = ev.festival_crowd_xforms.fall_for_greenville[0]
+	var before: Array = ev.festival_crowd_xforms.fall_for_greenville.duplicate()
 	ev._clock += 2.0
 	ev._update_festival_walkers()
-	ok("walking crowd", ev.festival_crowd_xforms.fall_for_greenville[0].origin.distance_to(before.origin) > .5 and mm.mesh.get_faces().size()/3<300, "festival figures move along the street with fewer than 300 triangles each")
+	var moved := 0
+	for i in before.size(): moved += int(ev.festival_crowd_xforms.fall_for_greenville[i].origin.distance_to(before[i].origin) > .5)
+	ok("walking crowd", moved > 0 and mm.mesh.get_faces().size()/3<300, "%d festival figures near the camera move along the street (far ones stand, b40), fewer than 300 triangles each" % moved)
 	ok("near cast",cast_ok,
 		"%d dressed cast nodes replace %d nearby pooled figures (ablate=%s)" % [near_cast.size(),near_indices.size(),ev.ablate_event_cast])
 	var budget := descendants(ev.root3d)
@@ -123,14 +128,14 @@ func _initialize():
 	ok("march", (au == null or not au.ballgames) and ev.active.is_empty() and ev.banner == "" and ev.closed.is_empty() and root.get_tree().get_nodes_in_group("event_prop").filter(func(n): return not n.is_queued_for_deletion()).is_empty(), "%s  active=%s" % [ev.date_text(), ev.active])
 	# rule spot checks
 	var rules := [[5, nth(year_for(5), 5, 6, 3), 9.0, "saturday_market", true], [3, nth(year_for(3), 3, 6, 2), 9.0, "saturday_market", false],
-		[5, nth(year_for(5), 5, 0, 2), 15.0, "artisphere", true], [12, nth(year_for(12), 12, 0, 1), 18.5, "christmas_parade", true],
+		[5, nth(year_for(5), 5, 0, 2), 15.0, "artisphere", true], [12, nth(year_for(12), 12, 6, 1), 18.5, "christmas_parade", true], [12, nth(year_for(12), 12, 0, 1), 18.5, "christmas_parade", false], [10, nth(year_for(10), 10, 6, 2), 9.0, "saturday_market", false], [5, nth(year_for(5), 5, 0, 2) - 2, 13.0, "artisphere", true],
 		[1, 1, 0.2, "new_year_fireworks", true], [1, 20, 12.0, "ice_on_main", true], [2, 5, 12.0, "ice_on_main", false], [6, nth(year_for(6), 6, 6, 1), 20.0, "jazz_fest", true]]
 	var hits := 0
 	for r in rules:
 		ev.set_date(year_for(r[0]), r[0], r[1], r[2])
 		hits += int((r[3] in ev.active) == r[4])
 		if (r[3] in ev.active) != r[4]: print("   rule miss: %s %s -> %s" % [ev.date_text(), r[3], ev.active])
-	ok("rules", hits == rules.size(), "%d/%d (market May Sat / not March, Artisphere 2nd-weekend Sun, parade 1st Sun Dec 18:30, New Year 00:12 Jan 1, rink Jan / not Feb, Jazz Fest)" % [hits, rules.size()])
+	ok("rules", hits == rules.size(), "%d/%d (market May Sat / not March, Artisphere 2nd-weekend Sun, parade 1st Sat Dec 18:30 / not Sun, no market on the FFG Saturday, Artisphere Mother's Day Fri, New Year 00:12 Jan 1, rink Jan / not Feb, Jazz Fest)" % [hits, rules.size()])
 	await at(6,nth(year_for(6),6,6,1),20.0)
 	var jazz_stage: Node3D = ev.props.get("jazz_fest",[]).filter(func(n): return n.get_meta("kind") == "stage").front()
 	ok("jazz brand",jazz_stage.find_child("JazzFestBackdrop",true,false) != null,"Jazz Fest stage backdrop at the Peace Center")
@@ -145,9 +150,9 @@ func _initialize():
 		var q: Vector3 = bridge_inv * xf.origin
 		return absf(q.x) <= 44.0 and absf(q.y-1.13) < 0.1 and absf(q.z-(90.0-sqrt(91.85*91.85-q.x*q.x))) < 1.2)
 	ok("NYE bridge",on_bridge,"%d spectators on authored Liberty Bridge arc" % bridge_figures.size())
-	await at(12, nth(year_for(12),12,0,1),18.5)
+	await at(12, nth(year_for(12),12,6,1),18.5)
 	var band: Array = ev.props.get("christmas_parade",[]).filter(func(n): return n.get_meta("kind") == "marcher")
-	ok("parade band",band.size() == 24 and band.all(func(n): return n.find_child("ParadeBandMember",true,false) != null and n.find_child("ParadeInstrument",true,false) != null),
+	ok("parade band",band.size() == 36 and band.all(func(n): return n.find_child("ParadeBandMember",true,false) != null and n.find_child("ParadeInstrument",true,false) != null),
 		"%d dressed band members with instruments" % band.size())
 	ok("season", ev.season_for(10) == "fall" and ev.season_for(12) == "winter" and ev.season_for(7) == "summer" and ev.season_for(4) == "spring", "month -> season")
 	# Free-play Events panel: every existing calendar event is selectable, with the normal world lifecycle.

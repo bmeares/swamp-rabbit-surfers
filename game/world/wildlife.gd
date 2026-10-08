@@ -324,7 +324,7 @@ func _retarget(here: Vector3):
 	var spots := []
 	for rp in river_pts:
 		if rp[0].distance_to(h2) < 250.0:
-			spots.append([rp[0] + rp[1].orthogonal() * randf_range(-3, 3), rp[1], world.terrain.height(rp[0].x, rp[0].y) + 0.1 + 0.085])
+			spots.append([rp[0] + rp[1].orthogonal() * randf_range(-3, 3), rp[1], (world.river_level(rp[0], rp[1]) if world.has_method("river_level") else world.terrain.height(rp[0].x, rp[0].y)) + 0.1 + 0.085])  # b40: the flat river level
 	for lp in lake_pts:
 		if lp[0].distance_to(h2) < 400.0:
 			spots.append([lp[0], Vector2.ZERO, lp[1] + 0.085])

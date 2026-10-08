@@ -7,9 +7,18 @@ extends PanelContainer
 const MENUS = preload("res://ui/menus.gd")
 const COLS := 3
 const THUMB := Vector2(192, 108)
-const SKIES := {"Natural": [Color("#9CC3D9"), Color("#E9D8B4")], "Warm film": [Color("#E6B77A"), Color("#F3E1BE")], "Dusk": [Color("#5E4F86"), Color("#F0A77E")]}
+const SKIES := {"Natural": [Color("#9CC3D9"), Color("#E9D8B4")], "Warm film": [Color("#E6B77A"), Color("#F3E1BE")], "Dusk": [Color("#5E4F86"), Color("#F0A77E")],
+	"Mono": [Color("#8C8C8C"), Color("#D8D8D2")], "Faded": [Color("#B9CBD3"), Color("#EDE6D6")]}
 var ex: Node
 var grid: GridContainer
+var all_cards: Array = []
+var filter := "All"
+
+func _fill():
+	for c in grid.get_children(): c.queue_free()
+	for m in all_cards:
+		if filter == "All" or str(m.get("season", "")).capitalize() == filter or str(m.get("grade", "")) == filter:
+			grid.add_child(_card(m))
 
 func _ready():
 	anchor_right = 1.0
@@ -78,17 +87,43 @@ func _ready():
 		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		e.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.72))
 		v.add_child(e)
+	# b40 UX: the album filters by season and by look (only the ones you have used); the grid fits the page width
+	all_cards = cards
+	var seasons: Array = []
+	var looks: Array = []
+	for m in cards:
+		var se := str(m.get("season", "")).capitalize()
+		if se != "" and se not in seasons: seasons.append(se)
+		var gr := str(m.get("grade", ""))
+		if gr != "" and gr not in looks: looks.append(gr)
+	if seasons.size() + looks.size() > 1:
+		var fl_row := HFlowContainer.new()
+		fl_row.name = "Filters"
+		fl_row.add_theme_constant_override("h_separation", 6)
+		fl_row.add_theme_constant_override("v_separation", 6)
+		var group := ButtonGroup.new()
+		for f in ["All"] + seasons + looks:
+			var b := Button.new()
+			b.name = "Filter_" + str(f).replace(" ", "")
+			b.text = f
+			b.toggle_mode = true
+			b.button_group = group
+			b.button_pressed = f == "All"
+			b.theme_type_variation = "ChipButton"
+			b.pressed.connect(func(): filter = f; _fill())
+			fl_row.add_child(b)
+		v.add_child(fl_row)
 	grid = GridContainer.new()
 	grid.name = "Grid"
 	grid.columns = COLS
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 14)
-	for m in cards:
-		grid.add_child(_card(m))
 	v.add_child(grid)
+	_fill()
+	resized.connect(func(): if grid: grid.columns = clampi(int((size.x - 40.0) / (THUMB.x + 12.0)), 1, 6))
 	sc.add_child(v)
 	add_child(sc)
-	close.grab_focus()
+	if close.is_inside_tree(): close.grab_focus()
 
 func _card(m: Dictionary) -> VBoxContainer:
 	var c := VBoxContainer.new()

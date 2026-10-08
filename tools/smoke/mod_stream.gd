@@ -27,7 +27,9 @@ func run(s) -> void:
 			i += 1
 		at = ROUTE[i - 1].lerp(ROUTE[i], clampf(d / maxf(ROUTE[i - 1].distance_to(ROUTE[i]), 0.01), 0.0, 1.0))
 		var g: Vector3 = host.ground(at)
-		if frames % 10 == 0 and p.global_position.y < g.y - 3.0: below += 1
+		if frames % 10 == 0 and p.global_position.y < g.y - 3.0:
+			below += 1
+			s.note("under the ground at %s: rider y %.1f, ground %.1f" % [at, p.global_position.y, g.y])
 		p.global_position = g + Vector3.UP * 0.3
 		p.velocity = Vector3.ZERO
 		frames += 1
@@ -36,6 +38,7 @@ func run(s) -> void:
 	s.note("%.0f m in %.0f s, %d frames (%.1f fps headless)" % [total, SECONDS, frames, fps])
 	s.check(frames > SECONDS * 3, "frames keep coming while streaming (%d in %.0f s)" % [frames, SECONDS])
 	s.check(below == 0, "the rider never ended up under the ground (%d samples)" % below)
+	var t1 := Time.get_ticks_msec()
 	var loaded: bool = await s.until(func(): return w.ring_progress(at, 100.0, false) >= 1.0, 20.0)
-	s.check(loaded, "the place round the rider finishes loading after the ride (%.0f %%)" % (100.0 * w.ring_progress(at, 100.0, false)))
+	s.check(loaded, "the place round the rider finishes loading after the ride (%.0f %%, %.1f s)" % [100.0 * w.ring_progress(at, 100.0, false), (Time.get_ticks_msec() - t1) / 1000.0])
 	host.lifestyle.director.set_process(false)

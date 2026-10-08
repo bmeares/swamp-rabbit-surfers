@@ -1,45 +1,160 @@
 extends RefCounted
 # b37 MOVE: tree crowns have no colliders (street trees and the streamed aerial forest are MultiMesh cells), so cameras
-# ask this instead. world.tree_spots / tree_species list every built tree; a crown is an ellipse from 0.28 h to h above
-# the foot with radius ~0.36 h (pines 0.22 h); h = the mesh height x1.15 for the planting scale.
+# ask this instead. world.tree_spots / tree_species list every built tree.
 #   is_in_canopy(pos)             the point is inside a crown (plus CROWN_PAD)
 #   occluded_by_canopy(from, to)  the segment passes through a crown (sampled every ~0.6 m)
-# Both take an optional world node (default /root/Main/World) and are false when no world / trees are loaded.
+#   in_crown(pos)                 inside a crown's body (no pad)
+# All take an optional world node (default /root/Main/World) and are false when no world / trees are loaded.
+# b40 MOVE (re-tuned for CANOPY's final trees; the follow cam swung into crowns on the Falls bank walks):
+#   - each crown is its canopy mesh's measured radial profile (crown_profiles.json, tools/build_crown_profiles.gd): per
+#     0.5 m ring out from the trunk, the lowest and highest leaf. b37 used a cylinder from 0.28 h for every species:
+#     too low for oaks, pines and birches, far too high for crepe myrtle and magnolia skirts.
+#   - each tree's real foot and planting scale, from the world's planted transforms (world.nature), looked up once by
+#     position. b37 took the terrain raster, which over the Falls holes is the old surface metres above the banks.
 const CROWN_PAD := 0.8
+const NEAR_R := 12.5        # the widest crown (red maple mature, 10 m of rings) x the 1.15 planting scale + pad
+const PROFILES := "res://camera/crown_profiles.json"
+static var _prof := {}      # id -> {lo: [], hi: []}
+static var _ring := 0.5
+static var _tree := {}      # tree index -> [foot y, scale]
+static var _by_xz := {}     # Vector2i(x*10, z*10) -> [foot y, scale] from world.nature
+static var _world := 0
+static var _indexed := -1   # tree_spots.size() when _by_xz was built
 
 static func world() -> Node:
 	var ml := Engine.get_main_loop()
 	var root: Node = (ml as SceneTree).root if ml is SceneTree else null
 	return root.get_node_or_null("Main/World") if root else null
 
+static func profiles() -> Dictionary:
+	if _prof.is_empty() and FileAccess.file_exists(PROFILES):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(PROFILES))
+		if d is Dictionary:
+			_prof = d.get("trees", {})
+			_ring = float(d.get("ring_m", 0.5))
+	return _prof
+
+# [foot y, planting scale] of tree i.
+static func planted(wn: Node, i: int) -> Array:
+	if _world != wn.get_instance_id():
+		_world = wn.get_instance_id()
+		_tree.clear()
+		_indexed = -1
+	if _tree.has(i): return _tree[i]
+	if _indexed != wn.tree_spots.size():  # (re)index the planted transforms; once per world build
+		_indexed = wn.tree_spots.size()
+		_by_xz.clear()
+		var nat = wn.get("nature")
+		if nat is Dictionary:
+			for id in nat:
+				var arr = nat[id]
+				if not (arr is Array) or str(id).begins_with("_") or not profiles().has(str(id)): continue
+				for xf in arr:
+					if xf is Transform3D:
+						_by_xz[Vector2i(roundi(xf.origin.x * 10.0), roundi(xf.origin.z * 10.0))] = [xf.origin.y, xf.basis.get_scale().x]
+	var tp: Vector2 = wn.tree_spots[i]
+	var e = _by_xz.get(Vector2i(roundi(tp.x * 10.0), roundi(tp.y * 10.0)))
+	if e == null:  # not in nature (an old build): the planting surface, the largest scale
+		var y: float
+		if wn.has_method("_plant_at"): y = wn._plant_at(tp).y
+		else:
+			var terrain = wn.get("terrain")
+			y = terrain.height(tp.x, tp.y) if terrain and terrain.has_method("height") else 0.0
+		e = [y, 1.15]
+	_tree[i] = e
+	return e
+
+# Tree i as the queries need it, built once: [x, z, foot y, scale, reach (m), lo: PackedFloat32Array, hi, ring (m)]
+# (profiles scaled to metres above the foot; no profile = b37's cylinder from 0.28 h, radius 0.36 h, as one ring).
+static var _entry := {}
+static func entry(wn: Node, i: int) -> Array:
+	var e = _entry.get(i)
+	if e != null and _world == wn.get_instance_id(): return e
+	if _world != wn.get_instance_id(): _entry.clear()
+	var id: String = wn.tree_species[i] if i < wn.tree_species.size() else ""
+	var pl := planted(wn, i)
+	var s: float = pl[1]
+	var tp: Vector2 = wn.tree_spots[i]
+	var lo := PackedFloat32Array()
+	var hi := PackedFloat32Array()
+	var ring := _ring * s
+	var pr = profiles().get(id)
+	if pr == null:
+		var h: float = float(wn._tt_h.get(id, 12.0)) * s
+		ring = h * 0.36
+		lo.append(h * 0.28)
+		hi.append(h)
+	else:
+		for v in pr.lo: lo.append(float(v) * s)
+		for v in pr.hi: hi.append(float(v) * s)
+	e = [tp.x, tp.y, float(pl[0]), s, ring * lo.size(), lo, hi, ring]
+	_entry[i] = e
+	return e
+
+static func _inside(e: Array, at: Vector3, pad: float) -> bool:
+	var dx: float = at.x - float(e[0])
+	var dz: float = at.z - float(e[1])
+	var reach: float = float(e[4]) + pad
+	var d2 := dx * dx + dz * dz
+	if d2 >= reach * reach: return false
+	var d := sqrt(d2)
+	var ring: float = e[7]
+	var lo: PackedFloat32Array = e[5]
+	var hi: PackedFloat32Array = e[6]
+	var k0 := maxi(0, int((d - pad) / ring))
+	var k1 := mini(int((d + pad) / ring), lo.size() - 1)
+	if k0 >= lo.size(): return false
+	var ylo := INF
+	var yhi := -INF
+	for k in range(k0, k1 + 1):
+		ylo = minf(ylo, lo[k])
+		yhi = maxf(yhi, hi[k])
+	var y: float = at.y - float(e[2])
+	return y > ylo - pad and y < yhi + pad
+
+# Inside tree i's crown, grown by pad (m) all round?
+static func in_tree(wn: Node, i: int, at: Vector3, pad: float) -> bool:
+	return _inside(entry(wn, i), at, pad)
+
+static func _near(wn: Node, c: Vector3, r: float) -> Array:
+	var out := []
+	for i in wn.trees_near(Vector2(c.x, c.z), r):
+		out.append(entry(wn, i))
+	return out
+
 static func _hit(wn: Node, at: Vector3, pad: float) -> bool:
-	var xz := Vector2(at.x, at.z)
-	var terrain = wn.get("terrain")
-	for i in wn.trees_near(xz, 11.0):
-		var tp: Vector2 = wn.tree_spots[i]
-		var id: String = wn.tree_species[i] if i < wn.tree_species.size() else "willow_oak_medium"
-		var meta: Dictionary = wn._tree_meta().get(id, {})
-		var h: float = float(meta.get("height_m", wn._tt_h.get(id, 12.0))) * 1.25
-		var cr: float = float(meta.get("crown_radius_m", h * 0.3)) * 1.25 + pad
-		if tp.distance_to(xz) >= cr:
-			continue
-		var foot: float = terrain.height(tp.x, tp.y) if terrain and terrain.has_method("height") else at.y - 2.0
-		if at.y > foot + h * 0.28 - 0.3 and at.y < foot + h + 0.5:
-			return true
+	for e in _near(wn, at, NEAR_R):
+		if _inside(e, at, pad): return true
 	return false
+
+static func _ok(wn: Node) -> bool:
+	return wn != null and wn.has_method("trees_near") and not wn.tree_spots.is_empty()
 
 static func is_in_canopy(pos: Vector3, wn: Node = null) -> bool:
 	wn = wn if wn else world()
-	if wn == null or not wn.has_method("trees_near") or wn.tree_spots.is_empty():
-		return false
-	return _hit(wn, pos, CROWN_PAD)
+	return _ok(wn) and _hit(wn, pos, CROWN_PAD)
+
+# b40: the point is inside a crown's body (no pad). The follow cam skips avoidance when the rider's own head is "in" a
+# crown (pulling in cannot clear it).
+static func in_crown(pos: Vector3, wn: Node = null) -> bool:
+	wn = wn if wn else world()
+	return _ok(wn) and _hit(wn, pos, 0.0)
 
 static func occluded_by_canopy(from: Vector3, to: Vector3, wn: Node = null) -> bool:
 	wn = wn if wn else world()
-	if wn == null or not wn.has_method("trees_near") or wn.tree_spots.is_empty():
-		return false
+	if not _ok(wn): return false
 	var n := maxi(1, int(from.distance_to(to) / 0.6))
-	for i in range(0, n + 1):
-		if _hit(wn, from.lerp(to, float(i) / n), 0.0):  # through a crown's body (no pad on the sight line)
-			return true
+	var mid := from.lerp(to, 0.5)
+	var near := []
+	var a2 := Vector2(from.x, from.z)
+	var b2 := Vector2(to.x, to.z)
+	for e in _near(wn, mid, NEAR_R + from.distance_to(to) * 0.5):  # only crowns the sight line's footprint reaches
+		var q := Vector2(e[0], e[1])
+		var closest := Geometry2D.get_closest_point_to_segment(q, a2, b2)
+		if closest.distance_to(q) < float(e[4]): near.append(e)
+	if near.is_empty(): return false
+	for j in range(0, n + 1):
+		var at := from.lerp(to, float(j) / n)
+		for e in near:
+			if _inside(e, at, 0.0): return true  # through a crown's body (no pad on the sight line)
 	return false

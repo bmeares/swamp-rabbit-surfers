@@ -22,10 +22,14 @@ static func device() -> String:
 static func pad() -> bool:
  return device() == "pad"
 
-const LABELS := {"trick":["Trick","R3","Q"],"use":["Use","X","F"],"interact":["Use","X","F"],"photo":["Camera","RB","P"],"photo_save":["Save photo","RT","Enter"],"map":["Map","LB","M"],"quest_log":["Pause → Current mission","D-pad up","J"],"board":["Use","X","E"],"jump":["Jump","A","Space"],"sprint":["Sprint","LT or RT","Shift"],"cycle_mode":["Wheels","Y","Tab"],"pause":["Pause","Start","Esc"],"move":["the left joystick","the left stick","WASD or the arrow keys"],"look":["a drag on the right side of the screen","the right stick","the mouse"],"skip_tips":["Skip","View (hold)","Backspace"],"hammock":["Hammock","L3","H"]}
+const LABELS := {"trick":["Trick","R3","Q"],"use":["Use","X","F"],"interact":["Use","X","F"],"photo":["Camera","RB","P"],"photo_save":["Save photo","RT","Enter"],"map":["Map","LB","M"],"quest_log":["Mission card","D-pad up","J"],"board":["Use","X","E"],"jump":["Jump","A","Space"],"sprint":["Sprint","LT or RT","Shift"],"cycle_mode":["Wheels","Y","Tab"],"pause":["Pause","Start","Esc"],"move":["the left joystick","the left stick","WASD or the arrow keys"],"look":["a drag on the right side of the screen","the right stick","the mouse"],"skip_tips":["Skip","View (hold)","Backspace"],"hammock":["Hammock","L3","H"]}
 
 # The bare key / button / touch name, e.g. "F", "X", "Use".
 static func key(id: String) -> String:
+ var dev := device()
+ if dev != "touch":  # b40 UX: a rebound action shows the player's own key / button
+  var mine: String = load("res://ui/a11y_prefs.gd").rebound_label({"board": "interact"}.get(id, id), dev == "pad")
+  if mine != "" and mine != "—": return mine
  var keys: Array = LABELS.get(id, [id.capitalize(), id.capitalize(), id.capitalize()])
  return keys[{"touch": 0, "pad": 1, "kb": 2}[device()]]
 

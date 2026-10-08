@@ -20,8 +20,8 @@
         {
           "look": "harvest_display",
           "main_st": [
-            "hyatt_regency",
-            "fluor_field"
+            "Augusta Street",
+            "North Street"
           ],
           "spacing_m": 13,
           "kerb_m": 1.4,
@@ -30,8 +30,8 @@
         {
           "look": "corn_stalks",
           "main_st": [
-            "hyatt_regency",
-            "fluor_field"
+            "Augusta Street",
+            "North Street"
           ],
           "spacing_m": 13,
           "kerb_m": 1.1,
@@ -40,8 +40,8 @@
         {
           "look": "pumpkin",
           "main_st": [
-            "hyatt_regency",
-            "fluor_field"
+            "Augusta Street",
+            "North Street"
           ],
           "spacing_m": 13,
           "kerb_m": 1.9,
@@ -50,8 +50,8 @@
         {
           "look": "mums",
           "main_st": [
-            "hyatt_regency",
-            "fluor_field"
+            "Augusta Street",
+            "North Street"
           ],
           "spacing_m": 26,
           "kerb_m": 1.2,
@@ -60,20 +60,20 @@
       ],
       "activities": [
         {
-          "id": "stage_hop",
-          "name": "Stage hop",
+          "id": "taste_tour",
+          "name": "Taste tour",
           "type": "visit_props",
-          "kind": "stage",
+          "kind": "food_tent",
           "count": 3,
-          "radius_m": 16,
-          "secs": 6,
-          "text": "Caught a song at three Fall for Greenville stages",
-          "bucks": 60
+          "radius_m": 4.5,
+          "secs": 3,
+          "text": "Tasted your way through three Fall for Greenville tents",
+          "bucks": 50
         }
       ],
       "decor_item": "decor_fall_festival_poster",
       "decor_name": "Fall for Greenville poster",
-      "badge": "Festival Hopper"
+      "badge": "Festival Taster"
     },
     {
       "id": "pumpkin_season",
@@ -424,21 +424,21 @@
       "name": "Artisphere",
       "when": [
         {
-          "nth_weekend": {
+          "mothers_weekend": {
             "month": 5,
             "n": 2
           }
         }
       ],
-      "dates_text": "the second weekend of May",
+      "dates_text": "Mother's Day weekend in May",
       "sample_hour": 13.0,
-      "blurb": "Artist booths fill Main Street between Broad and Court, with sculpture on the street.",
+      "blurb": "Artist tents line South Main Street from Wardlaw Street to Court Street, with sculpture, street performers and music.",
       "fact": "Artisphere is Greenville's arts festival on Main Street each May, with juried artist booths, performances and sculpture.",
       "decor": [
         {
           "look": "easel",
           "main_st": [
-            "Broad Street",
+            "Wardlaw Street",
             "Court Street"
           ],
           "spacing_m": 9,
@@ -448,7 +448,7 @@
         {
           "look": "art_rack",
           "main_st": [
-            "Broad Street",
+            "Wardlaw Street",
             "Court Street"
           ],
           "spacing_m": 12,
@@ -458,20 +458,60 @@
       ],
       "activities": [
         {
-          "id": "sculpture_walk",
-          "name": "Sculpture walk",
+          "id": "artist_tents",
+          "name": "Visit three artist tents",
           "type": "visit_props",
-          "kind": "art_pedestal",
-          "count": 4,
-          "radius_m": 5,
+          "kind": "booth_tent",
+          "count": 3,
+          "radius_m": 4.5,
           "secs": 4,
-          "text": "Took in four Artisphere sculptures",
+          "text": "Visited three Artisphere artist tents",
           "bucks": 40
         }
       ],
       "decor_item": "decor_artisphere_print",
       "decor_name": "Artisphere print",
       "badge": "Art Walker"
+    },
+    {
+      "id": "saturday_market",
+      "name": "Saturday Market",
+      "when": [
+        {
+          "months": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "weekdays": [
+            6
+          ]
+        }
+      ],
+      "dates_text": "Saturday mornings, May to October",
+      "sample_hour": 9.5,
+      "blurb": "Farm stalls fill Main Street by McBee Avenue on Saturday mornings: peaches, tomatoes, greens, flowers and bread.",
+      "fact": "The TD Saturday Market runs on Main Street at McBee Avenue every Saturday from 8 am to noon, May to October; everything sold is grown or made within 100 miles of Greenville.",
+      "decor": [],
+      "activities": [
+        {
+          "id": "market_basket",
+          "name": "A basket for a friend",
+          "type": "visit_props",
+          "kind": "produce_stall",
+          "count": 3,
+          "radius_m": 4.5,
+          "secs": 3,
+          "text": "Filled a basket at three farm stalls",
+          "bucks": 20,
+          "gift": "peaches",
+          "gift_line": "A bag of peaches is in your gift bag: give it to a friend."
+        }
+      ],
+      "badge": "Market Regular"
     },
     {
       "id": "duck_derby",
@@ -1390,6 +1430,46 @@
       "decor_item": "decor_balloon_model",
       "decor_name": "Model hot-air balloon",
       "badge": "Star-Spangled"
+    },
+    {
+      "id": "christmas_parade",
+      "name": "Poinsettia Christmas Parade",
+      "when": [
+        {
+          "nth_weekday": {
+            "month": 12,
+            "weekday": 6,
+            "n": 1
+          }
+        }
+      ],
+      "dates_text": "the first Saturday of December, 6:30 pm",
+      "sample_hour": 18.75,
+      "blurb": "Floats, marching bands and Santa roll north up Main Street from Augusta Street to North Street.",
+      "fact": "Greenville's Poinsettia Christmas Parade has opened the Christmas season downtown for more than 75 years, a mile up Main Street from Augusta Street to North Street.",
+      "decor": [],
+      "activities": [
+        {
+          "id": "curbside",
+          "name": "Curbside for Santa",
+          "type": "visit",
+          "at": [
+            160.0,
+            -520.0
+          ],
+          "radius_m": 140,
+          "secs": 15,
+          "when": {
+            "hours": [
+              18.5,
+              21
+            ]
+          },
+          "text": "Watched the Poinsettia Christmas Parade from the curb",
+          "bucks": 30
+        }
+      ],
+      "badge": "Poinsettia Fan"
     }
   ]
 }

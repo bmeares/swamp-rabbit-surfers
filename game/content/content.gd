@@ -510,6 +510,10 @@ func _npc_node(n: Dictionary, rng: RandomNumberGenerator, taken: Dictionary):
 		var dg := _dry_spot_cached(spawn_xz)
 		if dg.is_finite(): ground = dg
 	node.position = ground
+	if n.get("story", false):  # b40 EVENTS: a story place may say which way its giver faces (Mary: toward S Main)
+		var sp_row: Dictionary = story_places.get(str(n.get("home", "")).trim_prefix("story:"), {})
+		var sp_face: Array = sp_row.get("face_xz", [])
+		if sp_face.size() == 2: node.rotation.y = atan2(-(float(sp_face[0]) - node.position.x), -(float(sp_face[1]) - node.position.z))
 	node.set_meta("story", n.get("story", false))
 	if n.get("story", false): node.set_meta("anchor_ok", true)
 	node.set_meta("anchor", node.position)
@@ -574,9 +578,14 @@ const HAIR = [Color("#2A1D15"), Color("#4B3223"), Color("#7C5A3A"), Color("#B892
 const NPC_CLIPS = ["idle", "walk", "talk", "sit", "wave"]
 const WALK_V = {"child": 1.0, "senior": 0.85}  # m/s to match child.glb / elder.glb gait; adults 1.2
 
+const KIT = preload("res://content/char_kit.gd")  # b40 CHAR: the stylised low-poly kit (behind KIT.on)
+
 static func npc_glb(n: Dictionary) -> String:
 	var ab: String = n.get("age_band", "adult")
-	var full: String = NPC_MESH % ("child" if ab == "child" else ("elder" if ab == "senior" else "%s_%s" % [n.body_type, n.get("sex", "female")]))
+	var nm: String = "child" if ab == "child" else ("elder" if ab == "senior" else "%s_%s" % [n.body_type, n.get("sex", "female")])
+	if KIT.on and KIT.npc_path(nm) != "":
+		return KIT.npc_path(nm)
+	var full: String = NPC_MESH % nm
 	# the Android pack drops some libraries' LOD0 (export_presets.cfg, docs/CHECKPOINT-pack.md): their LOD1 draws near too
 	for p in [full, full.get_basename() + "_lod1.glb", NPC_MESH % n.body_type]:
 		if ResourceLoader.exists(p):
@@ -584,8 +593,11 @@ static func npc_glb(n: Dictionary) -> String:
 	return ""
 
 static func npc_body(n: Dictionary) -> Node3D:
-	var col := Color(n.outfit_colour) if n.has("outfit_colour") else Color.from_hsv(float(hash(n.get("outfit", n.id)) % 1000) / 1000.0, 0.55, 0.85)
 	var path := npc_glb(n)
+	if KIT.is_kit(path):  # b40 CHAR kit: likeness look, merged parts, personality idle
+		n = KIT.look(n)
+		path = npc_glb(n)
+	var col := Color(n.outfit_colour) if n.has("outfit_colour") else Color.from_hsv(float(hash(n.get("outfit", n.id)) % 1000) / 1000.0, 0.55, 0.85)
 	if path == "":
 		var m := MeshInstance3D.new()
 		m.mesh = CapsuleMesh.new()
@@ -594,6 +606,11 @@ static func npc_body(n: Dictionary) -> Node3D:
 		m.material_override.albedo_color = col
 		return m
 	var lod1 := "" if path.ends_with("_lod1.glb") else path.get_basename() + "_lod1.glb"  # Codex ~8k-tri version, drawn beyond 40 m
+	if KIT.is_kit(path):
+		var k := KIT.dress(path, n, col, [0.0, 40.0 if lod1 != "" and ResourceLoader.exists(lod1) else 120.0], SKIN, HAIR)
+		if lod1 != "" and ResourceLoader.exists(lod1):
+			k.set_meta("lod1", KIT.dress(lod1, n, col, [40.0, 120.0], SKIN, HAIR))
+		return k
 	var g := _dress(path, n, col, [0.0, 40.0 if lod1 != "" and ResourceLoader.exists(lod1) else 120.0])
 	if lod1 != "" and ResourceLoader.exists(lod1):
 		g.set_meta("lod1", _dress(lod1, n, col, [40.0, 120.0]))  # spawn_npcs parents it beside g
@@ -2995,6 +3012,8 @@ func _process_body(_dt):
 	if banner.visible and main.clock > _banner_until:
 		banner.visible = false
 	if Input.is_action_just_pressed("quest_log") and (log_panel.visible or not ControllerUI.blocks_gameplay()):  # b33: D-pad up inside a menu is navigation
-		log_panel.visible = not log_panel.visible
+		# b40 UX: in a story J / D-pad up re-peeks the mission card (ui/mission_guide.gd); free play keeps the log
+		if log_panel.visible or not (main.lifestyle and main.lifestyle.guide and main.lifestyle.guide.on_quest_log()):
+			log_panel.visible = not log_panel.visible
 	if log_panel.visible:
 		log_panel.text = quest_log()

@@ -32,6 +32,30 @@ static func _district() -> Node:
 	var tree := ml as SceneTree
 	return tree.get_first_node_in_group("district") if tree != null and tree.root != null else null
 
+# b40 UX (Bennett: the opening's camera sat at the rider's feet, on top of Cameron): the rider is excluded from the ray
+# tests, so its own body is checked here: the lens never sits inside the rider (a 0.75 m column from the feet to just
+# over the head) and the rider never stands between the lens and the speaker's head (closest approach < 0.35 m).
+const RIDER_R := 0.75
+static func _rider() -> Node3D:
+	var tree := Engine.get_main_loop() as SceneTree
+	var m: Node = tree.root.get_node_or_null("Main") if tree and tree.root else null
+	var r = m.me() if m and m.has_method("me") else null
+	return r if r is Node3D else null
+
+static func _rider_why(cam: Vector3, head: Vector3) -> String:
+	var r := _rider()
+	if r == null or r.global_position.distance_to(head) < 0.5: return ""  # the rider is the subject
+	var feet := r.global_position
+	if Vector2(cam.x - feet.x, cam.z - feet.z).length() < RIDER_R and cam.y > feet.y - 0.3 and cam.y < feet.y + 2.1:
+		return "camera inside the rider"
+	var a := cam
+	var b := head
+	for k in 9:  # sample the sight line against the rider's body column (0.2 .. 1.8 m)
+		var p := a.lerp(b, (k + 0.5) / 9.0)
+		if p.y > feet.y + 0.2 and p.y < feet.y + 1.8 and Vector2(p.x - feet.x, p.z - feet.z).length() < 0.35:
+			return "the rider blocks the speaker"
+	return ""
+
 # Where the head falls on screen, 0..1 each axis (outside = cut off), for a camera transform and vertical fov.
 static func screen_of(xf: Transform3D, fov: float, aspect: float, head: Vector3) -> Vector2:
 	var local := xf.affine_inverse() * head
@@ -62,6 +86,8 @@ static func check(space: PhysicsDirectSpaceState3D, xf: Transform3D, fov: float,
 		if rider is Node3D and rider.global_position.distance_to(head) < 40.0:
 			var eye: Vector3 = rider.global_position + Vector3.UP * 1.4
 			if dn.sight_blocked(eye, head): why.append("district fence between the rider and the speaker")
+	var rw := _rider_why(xf.origin, head)
+	if rw != "": why.append(rw)
 	if not _clear_round(space, xf.origin, exclude): why.append("camera inside or against geometry")
 	if CANOPY.is_in_canopy(xf.origin): why.append("camera inside tree foliage")
 	elif CANOPY.occluded_by_canopy(xf.origin, head): why.append("foliage between camera and head")

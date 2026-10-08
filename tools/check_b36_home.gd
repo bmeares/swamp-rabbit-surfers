@@ -2,7 +2,7 @@ extends SceneTree
 # b36 HOME checks (docs/CHECKPOINT-b36-home.md): the lot, the key (fresh and old saves), purchases (catalog + Reedy Rides),
 # grid placement (overlap, windows, the mantel, surfaces, rotate, store, cancel), save / load, the rating, trophies, the
 # map marker, the collection provider, and in / out (door, teleport).
-# XDG_DATA_HOME=$(mktemp -d /tmp/srs-data.XXXXXX) godot --headless --path game -s res://home/tests/check_b36_home.gd
+# XDG_DATA_HOME=$(mktemp -d /tmp/srs-data.XXXXXX) godot --headless --path game -s res://../tools/check_b36_home.gd
 # Stills (a GPU: the Mac): add `-- --render --out=/abs/dir`.
 var main: Node
 var p: CharacterBody3D
@@ -117,6 +117,9 @@ func run():
 			if z < 6 and w.in_carriageway(q2, 0.5): bad.append("road@%d,%d" % [x, z])
 			if not main.FOCUS.contains(q2): bad.append("outside the map@%d,%d" % [x, z])
 			for poly in w.bld_grid.get(w._gcell(q2), []):
+				var pc := Vector2.ZERO
+				for v in poly: pc += v / poly.size()
+				if pc.distance_to(home.SITE) < 1.0: continue  # the cottage's own keep ring (world_builder HOME_LOT_R)
 				if Geometry2D.is_point_in_polygon(q2, poly): bad.append("building@%d,%d" % [x, z])
 	check(bad.is_empty(), "the cottage lot is inside the map, off every carriageway and building footprint %s" % [bad])
 	var places: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
@@ -125,8 +128,8 @@ func run():
 		for ring in n.rings:
 			var poly := PackedVector2Array()
 			for v in ring: poly.append(Vector2(v[0], v[1]))
-			if Geometry2D.is_point_in_polygon(home.SITE, poly) and str(n.name).begins_with("Village"): hood = n.name
-	check(hood == "Village of West Greenville", "the lot is in the Village of West Greenville (%s)" % hood)
+			if Geometry2D.is_point_in_polygon(home.SITE, poly) and str(n.name) == home.HOOD_NAME: hood = n.name
+	check(hood == home.HOOD_NAME, "the lot is in %s (%s) (b40: moved from Traction St)" % [home.HOOD_NAME, hood])
 	await frames(5)
 	check(is_instance_valid(home.exterior) and home.exterior.get_node_or_null("House") != null, "the exterior cottage is built")
 	var trees: PackedInt32Array = w.trees_near(home.SITE, 7.0)

@@ -14,8 +14,10 @@ uniform float alpha_cut = 0.5;
 uniform vec3 season_tint : source_color = vec3(1.0);
 uniform float tint_mix = 0.0;
 uniform float desat = 0.0;
+uniform float variety = 0.0;          // b40: per-tree width / height / tone spread (canopy.gd sets 0.12 on canopy cards; 0 = the old look)
 global uniform float weather_snow;          // weather/: same dusting as foliage_wind
 varying vec2 frame;
+varying float tone;
 varying mat3 local_to_view;
 
 void vertex() {
@@ -23,7 +25,13 @@ void vertex() {
 	vec3 cam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	vec3 flat_dir = normalize(vec3(cam.x, 0.0, cam.z) + vec3(1e-4, 0.0, 0.0));
 	vec3 right = vec3(-flat_dir.z, 0.0, flat_dir.x);
-	VERTEX = right * VERTEX.x * frame_w + vec3(0.0, center_h + VERTEX.y * frame_h, 0.0);
+	vec3 o = MODEL_MATRIX[3].xyz;
+	float h1 = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453);
+	float h2 = fract(sin(dot(o.xz, vec2(39.3468, 11.135))) * 24634.6345);
+	tone = 1.0 + (h2 - 0.5) * variety * 1.4;
+	float sw = 1.0 + (h1 - 0.5) * variety * 2.0;                // wider / narrower crown
+	float sh = 1.0 + (h2 - 0.5) * variety;                      // taller / shorter (grows from the base)
+	VERTEX = right * VERTEX.x * frame_w * sw + vec3(0.0, (center_h + VERTEX.y * frame_h) * sh, 0.0);
 	NORMAL = flat_dir;
 	float az = atan(cam.x, -cam.z);                      // 0 = camera on the front (-Z) side
 	float col = mod(round(az / 0.7853982) + 8.0, 8.0);
@@ -39,7 +47,7 @@ void fragment() {
 	if (a.a < alpha_cut) { discard; }
 	float lum = dot(a.rgb, vec3(0.3, 0.59, 0.11));
 	vec3 c = mix(a.rgb, season_tint * lum * 2.2, tint_mix);
-	ALBEDO = mix(c, vec3(lum), desat);
+	ALBEDO = mix(c, vec3(lum), desat) * tone;
 	vec3 n = texture(normal_tex, uv).rgb * 2.0 - 1.0;
 	NORMAL = normalize(local_to_view * n);
 	ALBEDO = mix(ALBEDO, vec3(0.9, 0.92, 0.96), weather_snow * smoothstep(0.2, 0.7, n.y) * 0.75);

@@ -97,7 +97,7 @@ def check_v3(path):
     real = source_records()
     # Restaurant names can recur at several OSM nodes. The generator chooses
     # the closest one; this guard admits every source-backed name/ID pair.
-    assert cat["candidate_business_count"] == 1101
+    assert cat["candidate_business_count"] == 1100  # b40: 1101 -> 1100 with the regenerated search index
     by_slot = {}
     by_id = {}
     for cell in cat["cells"]:

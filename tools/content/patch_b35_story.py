@@ -175,7 +175,7 @@ def patch_cutscenes(raw):
     s["post:q_steve_concert"]["lines"] = [
         {"speaker": "steve_eager", "anim": "wave", "text": "Listen to that! A crowd singing along on the first try. That's Greenville for you."},
         {"speaker": "steve_eager", "text": "Mike told me about the ear. Here's another one for your collection. Every Swamp Rabbit ear adds one more midair hop, up to 15."},
-        {"speaker": "steve_eager", "text": "Shannon Lavrine was out there tapping her foot. She has visitors coming to town and she's looking for a guide."},
+        {"speaker": "steve_eager", "text": "Shannon Lavrin was out there tapping her foot. She has visitors coming to town and she's looking for a guide."},
         {"speaker": "steve_eager", "text": "Go find her on Main Street. Take the skates. Rock stars roll."},
     ]
     s["post:q_shannon_tour"] = {"title": "Good guides make good neighbors", "lines": [

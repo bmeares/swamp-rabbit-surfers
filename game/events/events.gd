@@ -35,7 +35,10 @@ const PROPS := {
 	"festival_banner": [Vector3(4, 2.4, 0.3), Color("#DBA853"), 0.0, "Festival banner"],
 	"trash_can": [Vector3(0.7, 1, 0.7), Color("#536668"), 0.0, "Festival bin"],
 	"fireworks": [Vector3(1, 1, 1), Color("#333333"), 0.0, "Fireworks launch"],
+	"produce_stall": [Vector3(3, 2.8, 3), Color("#F7F2E8"), 0.0, "Farm stall"],
+	"performer": [Vector3(0.6, 1.8, 0.6), Color("#C9B79C"), 0.0, "Street performer"],
 }
+const PERFORMERS := ["busker", "juggler", "statue", "fiddler"]  # b40 Artisphere street performers (generic, no names)
 
 signal changed(active: Array)       # active event ids moved (crowd, traffic, audio listeners)
 signal started(id: String)
@@ -210,6 +213,11 @@ func match_when(w: Dictionary, d: int, h: float) -> bool:
 		var wd1: int = date(d - dt.day + 1).weekday
 		var sat: int = 1 + (6 - wd1 + 7) % 7 + 7 * (int(nw.n) - 1)
 		if dt.month != int(nw.month) or dt.day < sat - 1 or dt.day > sat + 1: return false
+	if w.has("mothers_weekend"):  # b40: Fri..Sun ending on the n-th Sunday of the month (Artisphere: Mother's Day weekend)
+		var mw: Dictionary = w.mothers_weekend
+		var wd1m: int = date(d - dt.day + 1).weekday
+		var sun: int = 1 + (7 - wd1m) % 7 + 7 * (int(mw.get("n", 2)) - 1)
+		if dt.month != int(mw.month) or dt.day < sun - 2 or dt.day > sun: return false
 	if w.has("nth_weekday"):
 		var n: Dictionary = w.nth_weekday
 		if dt.month != int(n.month) or dt.weekday != int(n.weekday) or (dt.day - 1) / 7 != int(n.n) - 1: return false
@@ -256,13 +264,92 @@ func active_now() -> Array:
 	var m := main()
 	if festival_override != "" and (m == null or not m.has_method("free_play") or m.free_play()):
 		return [festival_override]
-	return order.filter(func(id): return match_when(defs[id].when, now_day(), now_hour()))
+	var on: Array = order.filter(func(id): return match_when(defs[id].when, now_day(), now_hour()) and not _excepted(id, now_day()))
+	return on
+
+# b40: an event steps aside on a day another one fills its street (the Saturday Market on the Fall for Greenville Saturday).
+func _excepted(id: String, d: int) -> bool:
+	for other in defs[id].get("except", []):
+		if defs.has(other) and day_match(defs[other].when, d): return true
+	return false
+
+func day_match(w: Dictionary, d: int) -> bool:  # the date rules only (no hours)
+	var wd := w.duplicate()
+	wd.erase("hours")
+	return match_when(wd, d, 12.0)
+
+# --- what's on (b40: map / journal lines; UX places them) -------------------------------------------------------------
+# whats_on_line(): "On now: Fall for Greenville, Main St (until 22:00)" or "Today: Saturday Market on Main, 08:00-12:00",
+# "" when nothing runs today. next_line(): "Next: Artisphere, Fri May 8" (the next event day after today), "" if none.
+# upcoming(n): [{id, name, day, date_text, hours: [a, b], where, in_days}] sorted by day, today's included.
+static func _hhmm(h: float) -> String:
+	h = fposmod(h, 24.0)
+	return "%02d:%02d" % [int(h), int(round((h - floor(h)) * 60.0)) % 60]
+
+func display_name(id: String) -> String:
+	return defs.get(id, {}).get("content", {}).get("display_name", id.replace("_", " ").capitalize())
+
+func _where(id: String) -> String:
+	var pl: Dictionary = defs.get(id, {}).get("place", {})
+	if pl.has("main_st"): return "Main St"
+	return defs.get(id, {}).get("marker", {}).get("label", "") if pl.is_empty() else str(pl.get("point", "")).replace("_", " ").capitalize()
+
+func _date_text(d: int) -> String:
+	var dt := date(d)
+	return "%s %s %d" % [["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][dt.weekday], ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][dt.month - 1], dt.day]
+
+func whats_on_line() -> String:
+	var today := now_day()
+	var h := now_hour()
+	var later := ""
+	var ranked: Array = order.filter(func(x): return defs[x].get("road_closed", false)) + order.filter(func(x): return not defs[x].get("road_closed", false))
+	for id in ranked:
+		if not defs[id].get("calendar", true): continue
+		var w: Dictionary = defs[id].when
+		if not day_match(w, today) or _excepted(id, today): continue
+		var hs: Array = w.get("hours", [0, 24])
+		if id in active or match_when(w, today, h):
+			return "On now: %s, %s (until %s)" % [display_name(id), _where(id), _hhmm(float(hs[1]))]
+		if later == "" and h < float(hs[0]):
+			later = "Today: %s, %s-%s" % [display_name(id), _hhmm(float(hs[0])), _hhmm(float(hs[1]))]
+	return later
+
+const NEXT_SKIP := ["drive_game_night"]  # near-daily all summer: listed under "On now" / "Today", never as "Next"
+var _next_cache := [-1, ""]
+func next_line() -> String:
+	var today := now_day()
+	if _next_cache[0] == today: return _next_cache[1]
+	var line := ""
+	var up := upcoming(1, 1)
+	if not up.is_empty(): line = "Next: %s, %s" % [up[0].name, up[0].date_text]
+	_next_cache = [today, line]
+	return line
+
+func upcoming(n := 3, from_offset := 0, horizon := 400) -> Array:
+	var out := []
+	var seen := {}
+	var today := now_day()
+	for k in range(0, from_offset):  # running spans (Ice on Main, December lights) are not "next" while they are on
+		for id in order:
+			if day_match(defs[id].when, today + k): seen[id] = true
+	for id in NEXT_SKIP: seen[id] = from_offset > 0
+	for k in range(from_offset, horizon):
+		var d := today + k
+		for id in order:
+			if seen.get(id, false) or not defs[id].get("calendar", true): continue
+			if day_match(defs[id].when, d) and not _excepted(id, d):
+				seen[id] = true
+				out.append({"id": id, "name": display_name(id), "day": d, "date_text": _date_text(d), "in_days": k,
+					"hours": defs[id].when.get("hours", [0, 24]), "where": _where(id)})
+				if out.size() >= n: return out
+	return out
 
 # --- activation, props ---------------------------------------------------------------------------
 
 func refresh():
 	var now := active_now()
 	if now == active:
+		_set_closures()  # b40: a street festival closes its street CLOSE_LEAD_H before it opens (no-op when unchanged)
 		return
 	for id in active.filter(func(x): return x not in now):
 		for n in props.get(id, []):
@@ -282,21 +369,31 @@ func refresh():
 		if festival_cast.has(id):
 			for cast: Node3D in festival_cast[id]: cast.queue_free()
 			festival_cast.erase(id)
+		if id == "fall_for_greenville":
+			for c in _steam:
+				if is_instance_valid(c): c.queue_free()
+			_steam.clear()
+		juggles = juggles.filter(func(j): return is_instance_valid(j) and not j.is_queued_for_deletion())
 		ended.emit(id)
 	var fresh: Array = now.filter(func(x): return x not in active)
 	active = now.duplicate()
+	_gy_cache.clear()  # FESTPERF: heights can change with the set (Ice on Main's deck)
+	_dyn_props.clear()
 	for id in fresh:
 		if defs.has(id):
 			if not ablate_event_population:
 				_place(id)
+				_batch_props(id)
 				_place_festival_crowd(id)
 		started.emit(id)
 	_set_closures()
 	banner = ""
-	for id in order:
+	var ranked: Array = order.filter(func(x): return defs[x].get("road_closed", false)) + order.filter(func(x): return not defs[x].get("road_closed", false))
+	for id in ranked:  # b40: a street festival's banner and title card win over the season-long ones (Ice on Main)
 		if id in active and defs[id].get("banner"):
 			banner = defs[id].banner
 			break
+	fresh = ranked.filter(func(x): return x in fresh)
 	if fresh.size() and defs.has(fresh[0]) and main() and main().me():
 		show_big(defs[fresh[0]].get("banner", ""), defs[fresh[0]].content.get("blurb", ""))
 	var au = get_node_or_null("/root/Audio")
@@ -334,7 +431,15 @@ func ground(xz: Vector2, place := "") -> Vector3:
 	return Vector3(xz.x, 0, xz.y)
 
 # Main St between two ends (landmark id or cross street name), as a polyline along the real road graph.
+var _path_memo := {}
 func main_st_path(ends: Array) -> PackedVector2Array:
+	var mk := str(ends)
+	if _path_memo.has(mk): return _path_memo[mk]
+	var out := _main_st_path(ends)
+	if _graph != null and out.size() >= 2: _path_memo[mk] = out
+	return out
+
+func _main_st_path(ends: Array) -> PackedVector2Array:
 	if _graph == null:
 		_graph = AStar2D.new()
 		var ids := {}
@@ -399,6 +504,34 @@ func _xf(xz: Vector2, dir: Vector2, place := "", up := 0.0) -> Transform3D:
 	var at := ground(xz, place) + Vector3.UP * up
 	return Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.y)), at)  # -Z faces dir
 
+# b40 FESTPERF: World.ground_y costs ~30-40 us a call (bridge decks, ribbons, lifts), and the festival walkers (up to
+# ~700 every 0.25 s) and the parade's 42 marchers (every frame) asked it again and again for the same closed street.
+# Heights of the moving festival population come from a 0.5 m grid cache instead (cleared when the active set changes).
+const GY_CELL := 0.5
+var _gy_cache := {}
+func _gy(xz: Vector2) -> float:
+	var k := Vector2i(roundi(xz.x / GY_CELL), roundi(xz.y / GY_CELL))
+	var y = _gy_cache.get(k)
+	if y == null:
+		y = ground(Vector2(k) * GY_CELL).y
+		_gy_cache[k] = y
+	return y
+
+func _xf_moving(xz: Vector2, dir: Vector2) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.y)), Vector3(xz.x, _gy(xz), xz.y))
+
+# Path sampling by binary search over cumulative lengths (path_at walks the whole polyline every call).
+static func cum_len(p: PackedVector2Array) -> PackedFloat32Array:
+	var c := PackedFloat32Array([0.0])
+	for i in p.size() - 1: c.append(c[i] + p[i].distance_to(p[i + 1]))
+	return c
+
+static func _path_at_fast(p: PackedVector2Array, s: float, c: PackedFloat32Array) -> Array:
+	if p.size() < 2 or c.size() != p.size(): return path_at(p, s)
+	var i := clampi(c.bsearch(s, true) - 1, 0, p.size() - 2)
+	var d := (p[i + 1] - p[i]).normalized()
+	return [p[i] + d * clampf(s - c[i], 0.0, c[i + 1] - c[i]), d]
+
 static var _mats := {}
 func _prune_cast_lod(node: Node):
 	# NPC GLBs carry every selectable face/hair/outfit even though _dress has
@@ -412,7 +545,7 @@ func _prune_cast_lod(node: Node):
 		else:
 			_prune_cast_lod(child)
 
-func _light_cast(data: Dictionary) -> Node3D:
+func _light_cast(data: Dictionary, range_end := 120.0) -> Node3D:
 	# Wardrobe and silhouette match city residents while the 8k-triangle LOD
 	# keeps dozens of nearby festival bodies within the event frame budget.
 	var body: Node3D = CONTENT.npc_body(data)
@@ -422,10 +555,12 @@ func _light_cast(data: Dictionary) -> Node3D:
 		body = lite
 		for mi: MeshInstance3D in body.find_children("*","MeshInstance3D",true,false):
 			mi.visibility_range_begin = 0.0
-			mi.visibility_range_end = 120.0
+			mi.visibility_range_end = range_end
 	_prune_cast_lod(body)
 	return body
 
+const BAND_RANGE := {"Basic": 40.0, "Low": 60.0}  # FESTPERF: dressed band members out to this, then the low-poly marcher
+static var _brass: StandardMaterial3D
 func _prop(kind: String, xf: Transform3D, label: bool, size_override := Vector3.ZERO) -> Node3D:
 	var n := Node3D.new()
 	n.name = kind
@@ -449,11 +584,18 @@ func _prop(kind: String, xf: Transform3D, label: bool, size_override := Vector3.
 		if kind == "marcher":
 			# Parade walkers use the same dressed cast as nearby city residents.
 			# The event transform advances them down Main Street each frame.
-			if art: art.visible = false
+			# FESTPERF: past the tier's band range the dressed body hands over to the low-poly marcher art (an HLOD:
+			# the band still reads down the street on the Deck/Android, at a few hundred triangles a member).
+			var band_r: float = BAND_RANGE.get(ENV.load_quality(), 120.0)
+			if art:
+				for ami: GeometryInstance3D in art.find_children("*", "GeometryInstance3D", true, false):
+					ami.visibility_range_begin = band_r
+					ami.visibility_range_end = 900.0
+					ami.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var band_i: int = props.get(xf_owner,[]).size()
 			var band_data := {"id":"parade_band_%d" % band_i,"body_type":"athletic" if band_i%3 == 0 else "average",
 				"sex":"female" if band_i%2 == 0 else "male","age_band":"adult","outfit_style":"formal","outfit":"parade_band_uniform"}
-			var band_body: Node3D = _light_cast(band_data)
+			var band_body: Node3D = _light_cast(band_data, band_r)
 			band_body.name = "ParadeBandMember"
 			n.add_child(band_body)
 			var instrument := MeshInstance3D.new()
@@ -466,10 +608,13 @@ func _prop(kind: String, xf: Transform3D, label: bool, size_override := Vector3.
 			instrument.mesh = instrument_mesh
 			instrument.position = Vector3(0.32,1.2,-0.36)
 			instrument.rotation.x = PI*0.5
-			var brass := StandardMaterial3D.new()
-			brass.albedo_color = Color("#D6B26A")
-			brass.metallic = 0.6
-			instrument.material_override = brass
+			if _brass == null:  # FESTPERF: one shared brass material (was one per marcher)
+				_brass = StandardMaterial3D.new()
+				_brass.albedo_color = Color("#D6B26A")
+				_brass.metallic = 0.6
+			instrument.material_override = _brass
+			instrument.visibility_range_end = band_r
+			instrument.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.add_child(instrument)
 		if kind == "stage":
 			if xf_owner == "jazz_fest":
@@ -573,9 +718,11 @@ func _prop(kind: String, xf: Transform3D, label: bool, size_override := Vector3.
 		truck_sign.position = Vector3(0.0,3.0,-1.48)
 		truck_sign.rotation.y = PI
 		n.add_child(truck_sign)
-	if label and kind in ["food_tent","booth_tent","stage","ice_rink","parade_float"]:
+	if kind == "performer":
+		_performer(n, props.get(xf_owner, []).filter(func(x): return x.get_meta("kind", "") == "performer").size())
+	if label and kind in ["food_tent","booth_tent","stage","ice_rink","parade_float","produce_stall"]:
 		var words := {"food_tent":"FALL FOR GREENVILLE", "booth_tent":"ARTISPHERE",
-			"stage":"LIVE MUSIC", "ice_rink":"ICE ON MAIN", "parade_float":"POINSETTIA PARADE"}
+			"stage":"LIVE MUSIC", "ice_rink":"ICE ON MAIN", "parade_float":"POINSETTIA PARADE", "produce_stall":"SATURDAY MARKET"}
 		if xf_owner == "saturday_market" and kind == "booth_tent": words.booth_tent = "SATURDAY MARKET"
 		var sign := Label3D.new()
 		sign.name = "EventSign"
@@ -587,7 +734,7 @@ func _prop(kind: String, xf: Transform3D, label: bool, size_override := Vector3.
 		sign.outline_size = 9
 		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		# Keep the heading above the valance and in front of the cloth roof.
-		sign.position = Vector3(0,2.9,-1.84) if kind in ["food_tent","booth_tent"] else Vector3(0,size.y+0.7,0)
+		sign.position = Vector3(0,2.9,-1.84) if kind in ["food_tent","booth_tent","produce_stall"] else Vector3(0,size.y+0.7,0)
 		n.add_child(sign)
 	if kind == "stadium_lights":
 		var l := OmniLight3D.new()
@@ -601,6 +748,72 @@ func _prop(kind: String, xf: Transform3D, label: bool, size_override := Vector3.
 	return n
 
 var xf_owner := ""
+
+# b40 Artisphere street performers: a dressed townsperson with a guitar and open case, juggling balls, a silver living
+# statue on a box, or a fiddle. Juggled balls turn in _process_body.
+static var _perf_mats := {}
+func _perf_mat(c: Color, metal := 0.0) -> StandardMaterial3D:
+	var k := c.to_html() + str(metal)
+	if not _perf_mats.has(k):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.metallic = metal
+		m.roughness = 0.55 if metal > 0.0 else 0.85
+		if c.a < 1.0: m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_perf_mats[k] = m
+	return _perf_mats[k]
+
+func _perf_box(parent: Node3D, at: Vector3, size: Vector3, c: Color, metal := 0.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.position = at
+	mi.material_override = _perf_mat(c, metal)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+var juggles: Array[Node3D] = []
+func _performer(n: Node3D, i: int):
+	var kind: String = PERFORMERS[i % PERFORMERS.size()]
+	var data := {"id": "artisphere_performer_%d" % i, "body_type": ["slim", "average", "athletic", "average"][i % 4],
+		"sex": "female" if i % 2 == 1 else "male", "age_band": "adult", "outfit_style": "casual", "outfit": "performer_%s" % kind}
+	if kind == "statue": data.merge({"outfit_style": "formal", "outfit_colour": "#B9BEC4", "skin_colour": "#C7CCD1", "hair_colour": "#AEB4BA"}, true)
+	var body := _light_cast(data)
+	n.add_child(body)
+	match kind:
+		"busker", "fiddler":
+			var case_ := _perf_box(n, Vector3(0.0, 0.06, -0.85), Vector3(0.95, 0.1, 0.38), Color("#2B2422"))
+			_perf_box(case_, Vector3(0, 0.04, 0), Vector3(0.85, 0.02, 0.3), Color("#8E2F3A"))
+			if kind == "busker":
+				_perf_box(n, Vector3(0.05, 1.05, -0.28), Vector3(0.42, 0.5, 0.1), Color("#A55232")).rotation.z = -0.5
+				_perf_box(n, Vector3(0.32, 1.28, -0.3), Vector3(0.06, 0.6, 0.05), Color("#5A3A26")).rotation.z = -1.05
+			else:
+				_perf_box(n, Vector3(0.12, 1.42, -0.15), Vector3(0.14, 0.32, 0.08), Color("#8A4A22")).rotation.x = 0.4
+				_perf_box(n, Vector3(-0.15, 1.38, -0.32), Vector3(0.02, 0.02, 0.6), Color("#D9CDB0")).rotation.y = 0.6
+		"juggler":
+			var pivot := Node3D.new()
+			pivot.name = "Juggle"
+			pivot.position = Vector3(0, 1.75, -0.4)
+			n.add_child(pivot)
+			for k in 3:
+				var ball := MeshInstance3D.new()
+				var sm := SphereMesh.new()
+				sm.radius = 0.06
+				sm.height = 0.12
+				sm.radial_segments = 8
+				sm.rings = 4
+				ball.mesh = sm
+				ball.material_override = _perf_mat([Color("#E0533F"), Color("#F2C14E"), Color("#4C9FCF")][k])
+				ball.position = Vector3(cos(TAU * k / 3.0) * 0.3, sin(TAU * k / 3.0) * 0.35, 0)
+				pivot.add_child(ball)
+			juggles.append(pivot)
+		"statue":
+			body.position.y = 0.45
+			_perf_box(n, Vector3(0, 0.22, 0), Vector3(0.75, 0.45, 0.75), Color("#C8C2B6"))
+			for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+				mi.material_overlay = _perf_mat(Color(0.8, 0.82, 0.86, 0.75), 0.6)
 
 # Ice on Main stands on a slope: one flat deck at the mean ground height of the 30 x 15 m footprint (the high edge sinks
 # into the lawn), with a plinth down to the lowest ground under it so no edge floats.
@@ -660,6 +873,8 @@ func _place(id: String):
 					for side in int(pr.get("sides", 2)):
 						var sg := 1.0 if side == 0 else -1.0
 						var q: Vector2 = s[0] + s[1].orthogonal() * float(pr.lateral_m) * sg
+						if pr.get("avoid_market_tents", false) and w and "market_tents" in w and w.market_tents.any(func(t): return is_instance_valid(t) and Vector2(t.global_position.x, t.global_position.z).distance_to(q) < 4.2):
+							continue  # the Saturday Market's own counters (world_builder market_tent_*) stand here
 						nodes.append(_prop(kind, _xf(q, -s[1].orthogonal() * sg), i % 6 == 0))
 			"ends":
 				for s in [path_at(path, 0.0), path_at(path, path_len(path))]:
@@ -729,13 +944,55 @@ func _place(id: String):
 						nodes.append(_prop(kind, Transform3D(xf.basis, xf.origin + Vector3.UP * 3.4), got == 0))
 						got += 1
 			"parade":
+				var L := path_len(path)
 				for i in int(pr.count):
 					var pn := _prop(kind, _xf(path[0], Vector2(0, -1)), i == 0)
-					pn.set_meta("parade", [path, i * float(pr.gap_m), float(pr.get("lateral_m", 0.0)) * (1 if i % 2 == 0 else -1)])
+					var off := -i * float(pr.get("gap_m", 0.0))
+					var lat: float = float(pr.get("lateral_m", 0.0)) * (1 if i % 2 == 0 else -1)
+					if pr.has("units"):  # b40: the procession spread along the whole route (a unit = a float with its band behind)
+						var units := int(pr.units)
+						var per: int = maxi(1, int(pr.count) / units)
+						off = float(i / per) * L / units - float(pr.get("behind_m", 0.0)) - float((i % per) / 2) * float(pr.get("row_m", 0.0))
+					pn.set_meta("parade", [path, off, lat, L, pr.has("units")])
 					pn.visible = false
 					nodes.append(pn)
 		for n in nodes:
 			n.set_meta("def", pr)
+
+# b40 perf: the static festival furniture of one event (tents, trucks, banners, bins, barriers, stages, plinths) is drawn
+# as one MultiMesh per mesh per 96 m cell instead of one MeshInstance per prop (Fall for Greenville: ~400 props -> a few
+# dozen draws). The prop nodes stay (empty Node3Ds) for activities, signs and the cast on stages.
+const BATCH_CELL := 96.0
+func _batch_props(id: String):
+	var groups := {}   # [mesh, cell] -> Array[Transform3D]
+	for n: Node3D in props.get(id, []):
+		if not is_instance_valid(n) or n.has_meta("parade"): continue
+		var pr: Dictionary = n.get_meta("def", {})
+		if pr.has("when") or pr.get("night_only", false): continue
+		var art: Node3D = n.get_node_or_null("FestivalArt")
+		if art == null or art.get_child_count() != 1 or not art.get_child(0) is MeshInstance3D or not art.visible: continue
+		var mi: MeshInstance3D = art.get_child(0)
+		var cell := Vector2i((Vector2(n.position.x, n.position.z) / BATCH_CELL).floor())
+		groups.get_or_add([mi.mesh, cell], []).append(n.transform * art.transform * mi.transform)
+		art.free()
+	var i := 0
+	for key in groups:
+		var xfs: Array = groups[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = key[0]
+		mm.instance_count = xfs.size()
+		for j in xfs.size():
+			mm.set_instance_transform(j, xfs[j])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "EventBatch_%s_%d" % [id, i]
+		mmi.multimesh = mm
+		mmi.visibility_range_end = 900.0
+		mmi.set_meta("kind", "_batch")
+		mmi.set_meta("def", {})
+		root3d.add_child(mmi)
+		props[id].append(mmi)
+		i += 1
 
 func _place_festival_crowd(id: String):
 	# One low-poly MultiMesh per active event makes the festival feel attended
@@ -743,7 +1000,10 @@ func _place_festival_crowd(id: String):
 	var e: Dictionary = defs[id]
 	var path := main_st_path(e.place.main_st) if e.place.has("main_st") else PackedVector2Array()
 	var count := 0
-	if path.size() > 1:
+	var stand: bool = e.get("crowd", {}).get("stand", false) and path.size() > 1
+	if stand:  # b40: a parade crowd lines both curbs, up to three deep
+		count = clampi(int(path_len(path) / 0.8),60,2000)
+	elif path.size() > 1:
 		count = clampi(int(path_len(path) / 1.55),36,1200)
 	elif e.place.has("point"):
 		count = 60 if id == "drive_game_night" else (56 if id == "jazz_fest" else (38 if id == "new_year_fireworks" else 24))
@@ -799,6 +1059,15 @@ func _place_festival_crowd(id: String):
 			q = Vector2(world_at.x,world_at.z)
 			facing = (Vector2(jazz_stage.global_position.x,jazz_stage.global_position.z)-q).normalized()
 			xf = _xf(q,facing)
+		elif stand:
+			# b40: a parade crowd stands on both curbs, one to three deep behind the real kerb, facing the street
+			var sample: Array = path_at(path, (i+0.5) * length / count + rng.randf_range(-.4,.4))
+			var side := 1.0 if i % 2 == 0 else -1.0
+			var across: Vector2 = sample[1].orthogonal() * side
+			q = sample[0] + across * (kerb_hw(sample[0]) + 0.55 + float((i / 2) % 3) * 0.75 + rng.randf_range(-.15,.15))
+			facing = -across.rotated(rng.randf_range(-.35,.35))
+			xf = _xf(q,facing)
+			mm.set_instance_custom_data(i,Color(float(i)*.7,float(i%150),0.0,0.0))
 		elif path.size() > 1:
 			var sample: Array = path_at(path, (i+0.5) * length / count)
 			facing = sample[1]
@@ -874,22 +1143,163 @@ func _place_festival_crowd(id: String):
 			var data := {"id":"drive_field_%d" % i,"body_type":"athletic","sex":"male","age_band":"adult","outfit_style":"sports","outfit":"Drive green baseball uniform"}
 			player.add_child(CONTENT.npc_body(data))
 
+# Main St's half width (centre line to kerb) at q from the world's streetscape, else a downtown default.
+func kerb_hw(q: Vector2) -> float:
+	var m := main()
+	var w: Node = m.get_node_or_null("World") if m else null
+	var hw: float = w.main_hw_at(q) if w and w.has_method("main_hw_at") else 0.0
+	return hw if hw > 2.0 else 8.5
+
+const WALK_NEAR := 260.0  # b40 perf: walkers farther than this from the camera stand still (no path/ground work)
+const WALK_NEAR_TIER := {"Basic": 120.0, "Low": 170.0}  # FESTPERF: Deck/Android freeze the far crowd sooner
+const WALK_MID := 70.0   # FESTPERF: beyond this, a walker's path is resampled every 3rd tick (0.75 s; the shader glides it)
+var _walk_tick := 0
+var _frame_i := 0
+var _dyn_props := {}  # FESTPERF: id -> the props whose visibility/transform can change (parade, when, night_only, fireworks)
 func _update_festival_walkers():
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var eye := Vector2(cam.global_position.x, cam.global_position.z) if cam else Vector2.INF
+	var near_r: float = WALK_NEAR_TIER.get(ENV.load_quality(), WALK_NEAR)
+	_walk_tick += 1
+	var mid_turn := _walk_tick % 3 == 0
 	for id in festival_walkers:
 		var route: Dictionary = festival_walkers[id]
 		var mm: MultiMesh = festival_crowds[id].multimesh
 		for i in route.agents.size():
 			var a: Dictionary = route.agents[i]
+			if cam:
+				var o: Vector3 = festival_crowd_xforms[id][i].origin
+				var d2 := eye.distance_squared_to(Vector2(o.x, o.z))
+				if d2 > near_r * near_r:
+					if not a.get("far", false):  # freeze it where it is (speed 0: the shader stops extrapolating)
+						a.far = true
+						mm.set_instance_custom_data(i, Color(float(i)*.7, float(i%150), _clock, 0.0))
+					continue
+				if d2 > WALK_MID * WALK_MID and not mid_turn and not a.get("far", false): continue
+				a.far = false
 			# Ping-pong along the closed street, turning at its ends without teleporting.
 			var distance := fposmod(float(a.s) + _clock * float(a.speed) * float(a.dir), 2.0*float(route.length))
 			var reverse := distance > float(route.length)
-			var sample: Array = path_at(route.path, 2.0*float(route.length)-distance if reverse else distance)
+			if not route.has("cum"): route.cum = cum_len(route.path)
+			var sample: Array = _path_at_fast(route.path, 2.0*float(route.length)-distance if reverse else distance, route.cum)
 			var tangent: Vector2 = sample[1]
 			var facing: Vector2 = tangent * float(a.dir) * (-1.0 if reverse else 1.0)
-			var xf := _xf(sample[0] + tangent.orthogonal()*float(a.lane), facing)
+			var xf := _xf_moving(sample[0] + tangent.orthogonal()*float(a.lane), facing)
 			mm.set_instance_transform(i,xf)
 			mm.set_instance_custom_data(i,Color(float(i)*.7,float(i%150),_clock,float(a.speed)))
 			festival_crowd_xforms[id][i] = xf
+
+# b40: the festival's sound and smell, near the rider only. One looping crowd bed sits on the closest point of the closed
+# street (market murmur for the Saturday Market, the busier crowd for the big festivals), and a small pool of grill
+# steam plumes (6 CPU particle emitters, 10 quads each) hops to the food tents nearest the camera at Fall for Greenville.
+const BEDS := {"saturday_market": ["market_crowd_distant", -8.0], "artisphere": ["people_murmur", -6.0],
+	"fall_for_greenville": ["market_crowd_distant", -3.0], "christmas_parade": ["res://assets/audio/parade/parade_street_cheer.ogg", -12.0]}
+const STEAM_POOL := 6
+var _bed: AudioStreamPlayer3D
+var _bed_id := ""
+var _steam: Array[CPUParticles3D] = []
+
+func _festival_ambience():
+	var camera := get_viewport().get_camera_3d()
+	var bed_on := false
+	if camera:
+		var eye := Vector2(camera.global_position.x, camera.global_position.z)
+		for id in active:
+			if not BEDS.has(id) or not festival_walkers.has(id) and not festival_crowd_xforms.has(id): continue
+			var pl: Dictionary = defs[id].get("place", {})
+			if not pl.has("main_st"): continue
+			var path := main_st_path(pl.main_st)
+			var best := Vector2.INF
+			for i in path.size() - 1:
+				var c := Geometry2D.get_closest_point_to_segment(eye, path[i], path[i + 1])
+				if c.distance_squared_to(eye) < best.distance_squared_to(eye): best = c
+			if best.distance_to(eye) > 160.0: continue
+			if _bed == null:
+				_bed = AudioStreamPlayer3D.new()
+				_bed.name = "FestivalBed"
+				_bed.bus = "Ambience" if AudioServer.get_bus_index("Ambience") >= 0 else "Master"
+				_bed.unit_size = 18.0
+				_bed.max_distance = 180.0
+				root3d.add_child(_bed)
+			if _bed_id != id:
+				_bed_id = id
+				var path_a: String = BEDS[id][0] if BEDS[id][0].begins_with("res://") else "res://assets/v2/audio/%s.ogg" % BEDS[id][0]
+				if ResourceLoader.exists(path_a):
+					_bed.stream = load(path_a)
+					if "loop" in _bed.stream: _bed.stream.loop = true
+					_bed.volume_db = BEDS[id][1]
+					_bed.stop()
+			_bed.global_position = ground(best) + Vector3.UP * 1.6
+			if _bed.stream and not _bed.playing: _bed.play(randf() * _bed.stream.get_length())
+			bed_on = true
+			break
+	if _bed and not bed_on and _bed.playing: _bed.stop()
+	_grill_steam(camera)
+
+func _grill_steam(camera: Camera3D):
+	var tents: Array = []
+	if camera and "fall_for_greenville" in active and night() < 0.9:
+		var eye := camera.global_position
+		for n in props.get("fall_for_greenville", []):
+			if is_instance_valid(n) and n.get_meta("kind", "") == "food_tent":
+				var d := eye.distance_squared_to(n.global_position)
+				if d < 70.0 * 70.0: tents.append([d, n])
+		tents.sort_custom(func(a, b): return a[0] < b[0])
+	if tents.is_empty() and _steam.is_empty(): return
+	while _steam.size() < STEAM_POOL and not tents.is_empty():
+		var c := CPUParticles3D.new()
+		c.name = "GrillSteam"
+		c.amount = 10
+		c.lifetime = 2.6
+		c.local_coords = false
+		var q := QuadMesh.new()
+		q.size = Vector2(0.55, 0.55)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.vertex_color_use_as_albedo = true
+		var dot := GradientTexture2D.new()
+		dot.width = 32
+		dot.height = 32
+		dot.fill = GradientTexture2D.FILL_RADIAL
+		dot.fill_from = Vector2(.5, .5)
+		dot.fill_to = Vector2(1.0, .5)
+		var dg := Gradient.new()
+		dg.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+		dot.gradient = dg
+		m.albedo_texture = dot
+		q.material = m
+		c.mesh = q
+		c.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		c.emission_box_extents = Vector3(0.8, 0.05, 0.2)
+		c.direction = Vector3.UP
+		c.spread = 12.0
+		c.initial_velocity_min = 0.5
+		c.initial_velocity_max = 0.9
+		c.gravity = Vector3(0.12, 0.25, 0)
+		c.scale_amount_min = 0.7
+		c.scale_amount_max = 1.6
+		var g := Gradient.new()
+		g.colors = PackedColorArray([Color(0.95, 0.93, 0.9, 0.0), Color(0.95, 0.93, 0.9, 0.32), Color(0.9, 0.9, 0.9, 0.0)])
+		g.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
+		c.color_ramp = g
+		root3d.add_child(c)
+		_steam.append(c)
+	for i in _steam.size():
+		var c := _steam[i]
+		if not is_instance_valid(c): continue
+		if i < tents.size():
+			var n: Node3D = tents[i][1]
+			var at: Vector3 = n.global_transform * Vector3(0, 1.25, -0.95)
+			if c.global_position.distance_to(at) > 0.5:
+				c.global_position = at
+				c.restart()
+			c.emitting = true
+			c.visible = true
+		else:
+			c.emitting = false
+			c.visible = false
 
 func _near_cast_cap() -> int:
 	return {"Basic":0,"Low":8,"High":24,"Ultra":NEAR_CAST_POOL}.get(ENV.load_quality(),8)
@@ -980,11 +1390,28 @@ signal closure_changed(paths: Array)
 var closed_ids := []                 # festival ids that currently close a street
 var _closed_box := []                # Rect2 per closed path, grown by CLOSE_MARGIN + a little
 
+# b40: a story scene (the parade on the real Main St) closes a stretch for as long as it runs: hold_closure(key, path)
+# adds it, release_closure(key) takes it away. Traffic, parked bays, buses and the trolley follow closure_changed.
+var closure_holds := {}              # key -> [festival id for closure_name, PackedVector2Array]
+
+func hold_closure(key: String, path: PackedVector2Array, id := "christmas_parade"):
+	closure_holds[key] = [id, path]
+	_set_closures()
+
+func release_closure(key: String):
+	if closure_holds.erase(key):
+		_set_closures()
+
 func _set_closures():
 	var paths := []
 	var ids := []
-	for id in active:
-		if defs.has(id) and defs[id].get("road_closed", false):
+	for k in closure_holds:
+		if closure_holds[k][1].size() >= 2:
+			paths.append(closure_holds[k][1])
+			ids.append(closure_holds[k][0] if defs.has(closure_holds[k][0]) else order[0])
+	var lead: Array = closing_soon()
+	for id in active + lead:
+		if defs.has(id) and defs[id].get("road_closed", false) and not id in ids:
 			var pl: Dictionary = defs[id].get("place", {})
 			var p := main_st_path(pl.main_st if pl.has("main_st") else CLOSE_DEFAULT)
 			if p.size() >= 2:
@@ -997,6 +1424,11 @@ func _set_closures():
 				same = false
 	if same:
 		return
+	# b40: a closure that starts without the lead (free-play pick, date jump, a story hold) is "instant": traffic drops the
+	# cars inside it at once instead of letting them drive out (crowd/traffic.gd _closure_sweep)
+	for id in ids:
+		if not id in closed_ids and not id in lead:
+			_instant_until = Time.get_ticks_msec() + 2500
 	closed = paths
 	closed_ids = ids
 	_closed_box = paths.map(func(p):
@@ -1004,6 +1436,22 @@ func _set_closures():
 		for q in p: r = r.expand(q)
 		return r.grow(CLOSE_MARGIN + 30.0))
 	closure_changed.emit(closed)
+
+# b40: Main St closes an hour (game time, ~45 real s) before a street festival opens, so cars caught on it have driven
+# out (traffic.gd lets a car already inside leave, 30 s at most) before the tents and crowds appear.
+const CLOSE_LEAD_H := 1.0
+func closing_soon() -> Array:
+	if forced is Array or festival_override != "": return []
+	var d := now_day()
+	var h := now_hour() + CLOSE_LEAD_H
+	if h >= 24.0:
+		h -= 24.0
+		d += 1
+	return order.filter(func(id): return defs[id].get("road_closed", false) and id not in active and match_when(defs[id].when, d, h) and not _excepted(id, d))
+
+var _instant_until := 0
+func closure_instant() -> bool:
+	return Time.get_ticks_msec() < _instant_until
 
 func closures() -> Array:  # closed polylines (PackedVector2Array of xz), [] when nothing is closed
 	return closed
@@ -1063,6 +1511,8 @@ func _process(dt: float):
 func _process_body(dt: float):
 	_clock += dt
 	_walk_t -= dt
+	for j in juggles:
+		if is_instance_valid(j) and j.is_visible_in_tree(): j.rotation.z = _clock * 5.5
 	for id in festival_walkers:
 		festival_crowds[id].material_override.set_shader_parameter("now",_clock)
 	if _walk_t <= 0.0:
@@ -1073,6 +1523,7 @@ func _process_body(dt: float):
 		_cast_t = 0.5
 		if not ablate_event_population and not ablate_event_cast:
 			_sync_nearby_cast()
+		_festival_ambience()
 	_t -= dt
 	var m := main()
 	var e := env()
@@ -1089,18 +1540,41 @@ func _process_body(dt: float):
 	for k in ["string_lights", "wreath", "parade_float"]:
 		if _mats.has(k):
 			_mats[k].emission_energy_multiplier = float(_mats[k].get_meta("base_e", 1.0)) * (0.15 + nt)
+	var day := now_day()
+	var hour := now_hour()
+	var when_memo := []  # [def, on] pairs, compared by identity (one match_when per prop definition per frame)
+	var cam3 := get_viewport().get_camera_3d() if is_inside_tree() else null
+	_frame_i += 1
+	var k := 0
 	for id in props:
-		for n: Node3D in props[id]:
+		if not _dyn_props.has(id):  # FESTPERF: static furniture never changes visibility; only walk the props that can
+			_dyn_props[id] = props[id].filter(func(n): return is_instance_valid(n) and (n.has_meta("parade") or n.get_meta("kind", "") == "fireworks"
+				or n.get_meta("def", {}).has("when") or n.get_meta("def", {}).get("night_only", false)))
+		for n: Node3D in _dyn_props[id]:
 			if not is_instance_valid(n): continue
 			var pr: Dictionary = n.get_meta("def", {})
-			var on: bool = (not pr.get("night_only", false) or nt > 0.15) and (not pr.has("when") or match_when(pr.when, now_day(), now_hour()))
+			var on: bool = not pr.get("night_only", false) or nt > 0.15
+			if on and pr.has("when"):
+				var hit := -1
+				for wi in when_memo.size():
+					if is_same(when_memo[wi][0], pr): hit = wi
+				if hit < 0:
+					when_memo.append([pr, match_when(pr.when, day, hour)])
+					hit = when_memo.size() - 1
+				on = when_memo[hit][1]
 			if n.has_meta("parade"):
 				var pd: Array = n.get_meta("parade")
-				var s: float = fposmod(_clock * 1.4, path_len(pd[0]) + 400.0) - pd[1]
-				on = on and s >= 0.0 and s <= path_len(pd[0])
-				if on:
-					var a: Array = path_at(pd[0], s)
-					n.transform = _xf(a[0] + a[1].orthogonal() * pd[2], a[1])
+				if pd.size() < 6: pd.append(cum_len(pd[0]))  # [path, offset, lateral, length, units, cumulative lengths]
+				var cum: PackedFloat32Array = pd[5]
+				var plen: float = cum[cum.size() - 1]
+				var s: float = fposmod(_clock * 1.4 + float(pd[1]), float(pd[3])) if pd[4] else fposmod(_clock * 1.4, plen + 400.0) + float(pd[1])
+				on = on and s >= 0.0 and s <= plen
+				k += 1
+				# FESTPERF: a float or marcher more than 80 m from the camera moves on every 4th frame (staggered)
+				if on and n.visible and cam3 and (_frame_i + k) % 4 != 0 and cam3.global_position.distance_squared_to(n.position) > 6400.0:
+					continue
+					var a: Array = _path_at_fast(pd[0], s, cum)
+					n.transform = _xf_moving(a[0] + a[1].orthogonal() * pd[2], a[1])
 			n.visible = on
 			if n.get_meta("kind") == "fireworks" and on and _clock >= _fw_t.get(n.get_instance_id(), 0.0):
 				_fw_t[n.get_instance_id()] = _clock + randf_range(0.8, 2.2)

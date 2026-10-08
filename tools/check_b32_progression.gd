@@ -116,13 +116,25 @@ func run():
 	# ---------------------------------------------------------------- gear stats
 	life.apply_gear()
 	check(p.gear_regen == 1.0 and p.gear_endurance == 1.0 and p.gear_walk_endurance == 1.0 and p.gear_speed == 1.0, "baseline multipliers with nothing worn")
+	# b40 MOVE: vehicle perks and ride kit need their vehicle first (UI and the purchase code)
+	for v in ["bike", "jetpack"]: pg.st().get("owned", []).erase(v)
+	var tank: Dictionary = by_id(life, "perk_swamp_tank")
+	host.save.bucks = 5000
+	check(pg.lock_reason(tank) == "Unlock the jetpack first.", "jetpack perk locked before the jetpack (%s)" % pg.lock_reason(tank))
+	life.buy_item(tank);await frames()
+	check(tank.id not in host.save.owned and host.save.bucks == 5000, "the purchase code refuses a perk for a locked vehicle")
+	check(pg.lock_reason(by_id(life, "basket_wicker")) == "Unlock a bike or the e-bike first.", "ride kit names its rides (%s)" % pg.lock_reason(by_id(life, "basket_wicker")))
+	check(pg.lock_reason(by_id(life, "perk_bwg_bearings")) == "Unlock a ride with wheels first.", "wheel perk: any ride with wheels")
+	check(pg.effect_lines(tank).size() == 1 and pg.effect_lines(tank)[0].begins_with("Jetpack flight: 6.") and pg.effect_lines(tank)[0].ends_with("→ 9.6 s") and pg.effect_lines(tank)[0].begins_with("Jetpack flight: 6.3"), "before → after line (%s)" % str(pg.effect_lines(tank)))
+	for v in ["bike", "jetpack"]: pg.st().owned.append(v)
+	check(pg.lock_reason(tank) == "", "unlocked with the jetpack")
 	for id in ["back_daypack_bwg", "hat_straw_market", "basket_wicker"]:
 		life.buy_item(by_id(life, id));await frames()
 	p.mode = "walk";life.apply_gear()
-	check(is_equal_approx(p.gear_endurance, 0.92) and is_equal_approx(p.gear_walk_endurance, 0.92), "daypack: 8%% less sprint drain (%.3f / %.3f)" % [p.gear_endurance, p.gear_walk_endurance])
-	check(is_equal_approx(p.gear_regen, 1.05), "straw hat +5%% recovery on foot only (%.3f)" % p.gear_regen)
+	check(is_equal_approx(p.gear_endurance, 0.85) and is_equal_approx(p.gear_walk_endurance, 0.85), "daypack: 15%% less sprint drain (%.3f / %.3f)" % [p.gear_endurance, p.gear_walk_endurance])
+	check(is_equal_approx(p.gear_regen, 1.15), "straw hat +15%% recovery on foot only (%.3f)" % p.gear_regen)
 	p.mode = "bike";life.apply_gear()
-	check(is_equal_approx(p.gear_regen, 1.04), "basket +4%% recovery on a bike; hat bonus off while riding (%.3f)" % p.gear_regen)
+	check(is_equal_approx(p.gear_regen, 1.12), "basket +12%% recovery on a bike; hat bonus off while riding (%.3f)" % p.gear_regen)
 	p.mode = "walk";p._build_visual();life.apply_gear()
 	# real drain through player._drive
 	life.close_panel();await frames()
@@ -132,7 +144,7 @@ func run():
 	life.buy_item(by_id(life, "upg_paris_lungs"));await frames()
 	life.close_panel();await frames()
 	life.apply_gear()
-	check(is_equal_approx(p.gear_walk_endurance, 1.0 - 0.28), "climber's lungs stack with the daypack on foot (%.3f)" % p.gear_walk_endurance)
+	check(is_equal_approx(p.gear_walk_endurance, 1.0 - 0.50), "climber's lungs stack with the daypack on foot (%.3f)" % p.gear_walk_endurance)
 	p.stamina = 1.0;p.speed = 0
 	await drive(p, 1.0, true)
 	var drained_b: float = 1.0 - p.stamina
@@ -147,27 +159,27 @@ func run():
 	life.equip_item(ranger, true);await frames()
 	life.close_panel();await frames()
 	life.apply_gear()
-	check(is_equal_approx(p.gear_speed, 1.04), "explorer hat +4%% on foot (%.3f)" % p.gear_speed)
+	check(is_equal_approx(p.gear_speed, 1.08), "explorer hat +8%% on foot (%.3f)" % p.gear_speed)
 	p.speed = 0
 	await drive(p, 4.0, false)
-	check(p.speed > walk_top * 1.03, "walking top speed really rises (%.2f -> %.2f)" % [walk_top, p.speed])
+	check(p.speed > walk_top * 1.06, "walking top speed really rises (%.2f -> %.2f)" % [walk_top, p.speed])
 	life.buy_item(by_id(life, "upg_spring_soles"));await frames()
 	life.close_panel();await frames()
 	life.apply_gear()
-	check(is_equal_approx(p.gear_jump, 1.15), "spring soles +15% jump")
+	check(is_equal_approx(p.gear_jump, 1.25), "spring soles +25% jump")
 	# swim refund
 	var ix = root.get_node("Interact")
 	var was_swimming: bool = ix.swim.swimming
 	ix.swim.swimming = true;p.sprinting = true;p.stamina = 0.5
 	pg._swim_refund(p, 1.0)
-	check(is_equal_approx(p.stamina, 0.5 + 0.125 * 0.30), "swim fins refund 30%% of sprint-swim drain (%.4f)" % p.stamina)
+	check(is_equal_approx(p.stamina, 0.5 + 0.125 * 0.45), "swim fins refund 45%% of sprint-swim drain (%.4f)" % p.stamina)
 	ix.swim.swimming = was_swimming;p.sprinting = false
 	# legacy perks still compose exactly
 	for id in ["perk_trail_flask","perk_bwg_bearings","perk_swamp_tank"]:
 		life.buy_item(by_id(life, id));await frames()
 	life.close_panel();await frames()
 	p.mode = "bike";life.apply_gear()
-	check(is_equal_approx(p.gear_regen, 1.2 * 1.04) and is_equal_approx(p.gear_endurance, 0.8 * 0.92) and is_equal_approx(p.gear_fuel, 0.8), "legacy perks are the base the new gear multiplies")
+	check(is_equal_approx(p.gear_regen, 1.5 * 1.12) and is_equal_approx(p.gear_endurance, 0.65 * 0.85) and is_equal_approx(p.gear_fuel, 0.65), "legacy perks are the base the new gear multiplies")
 	p.mode = "walk";life.apply_gear()
 	# ---------------------------------------------------------------- snack buffs
 	host.save.bucks = 1000
@@ -177,9 +189,9 @@ func run():
 	check(pg.buffs.has("speed") and is_equal_approx(float(pg.buffs.speed.until) - clock0, 240.0), "speed buff lasts 4 minutes")
 	check(pg.buff_rows().any(func(r): return r.name == "Peach Slush" and r.left > 200.0), "HUD rows list the buff with time left")
 	var before_speed: float = p.gear_speed
-	check(is_equal_approx(before_speed, 1.04 + 0.06), "snack speed adds to gear speed (%.3f)" % before_speed)
+	check(is_equal_approx(before_speed, 1.08 + 0.10), "snack speed adds to gear speed (%.3f)" % before_speed)
 	pg.buy_snack(pg.snack("cold_brew_tonic"))
-	check(pg.buffs.size() == 1 and is_equal_approx(float(pg.buffs.speed.amount), 7.0) and is_equal_approx(float(pg.buffs.speed.until) - clock0, 240.0), "same group: stronger effect kept, timer never shortened")
+	check(pg.buffs.size() == 1 and is_equal_approx(float(pg.buffs.speed.amount), 12.0) and is_equal_approx(float(pg.buffs.speed.until) - clock0, 240.0), "same group: stronger effect kept, timer never shortened")
 	pg.buy_snack(pg.snack("sweet_tea_jar"))
 	pg.buy_snack(pg.snack("peanuts_cajun"))
 	check(pg.buffs.size() == 3, "different groups stack")
@@ -202,7 +214,7 @@ func run():
 	await frames(2)
 	check(pg.buffs.is_empty(), "snack buffs expire on the game clock")
 	life.apply_gear()
-	check(is_equal_approx(p.gear_speed, 1.04), "expired snack no longer changes speed")
+	check(is_equal_approx(p.gear_speed, 1.08), "expired snack no longer changes speed")
 	var hud = host.get_node_or_null("HUD")
 	if hud:
 		pg.buy_snack(pg.snack("peach_slush"))
@@ -243,7 +255,7 @@ func run():
 	bucks = host.save.bucks
 	journal.postcards.append({"stamp": 11});journal.postcards.append({"stamp": 12})
 	pg._photo_club()
-	check(host.save.bucks == bucks + 30, "photo club pays 15 per new postcard")
+	check(host.save.bucks == bucks + 50, "photo club pays 25 per new postcard")
 	# trick bonus
 	life.buy_item(by_id(life, "upg_trick_wax"));await frames()
 	life.close_panel();await frames()
@@ -252,9 +264,9 @@ func run():
 	arena.run = {"kind": "tricks", "score": 0}
 	pg._trick_bonus()
 	arena.run.score = 1000;pg._trick_bonus()
-	check(int(arena.run.score) == 1100, "board wax adds 10%% to banked trick points (%d)" % int(arena.run.score))
+	check(int(arena.run.score) == 1250, "board wax adds 25%% to banked trick points (%d)" % int(arena.run.score))
 	arena.run.score = int(arena.run.score) + 500;pg._trick_bonus()
-	check(int(arena.run.score) == 1650, "bonus applies only to new points (%d)" % int(arena.run.score))
+	check(int(arena.run.score) == 1875, "bonus applies only to new points (%d)" % int(arena.run.score))
 	pg.apply(p)
 	check(p.gear_speed == 1.0, "no gear speed during a Trick Jam (its own speed cap rules)")
 	arena.run = {};pg._trick_bonus();life.apply_gear()
@@ -266,7 +278,7 @@ func run():
 	got = pg.evaluate_unlocks()
 	check("jersey_liberty_gold" in host.save.owned and "upg_second_wind" in host.save.owned, "old save with 3 World Missions is repaired with its earned rewards")
 	check(host.save.bucks == 777 and "bike" in host.save.owned and "perk_trail_flask" in host.save.owned and "hat_cap" in host.save.owned, "old save keeps its bucks and everything it owned")
-	check(is_equal_approx(p.gear_regen, 1.2 * 1.1), "second wind applies on the repaired save (%.3f)" % p.gear_regen)
+	check(is_equal_approx(p.gear_regen, 1.5 * 1.3), "second wind applies on the repaired save (%.3f)" % p.gear_regen)
 	life.save()
 	var disk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(host.SAVE))
 	check("upg_second_wind" in disk.owned and "missions_3" in disk.progression.unlocked, "unlocks survive on disk")
@@ -426,10 +438,12 @@ func run():
 	check(life.panel == null and not p.parked, "B closes the collection and frees the rider")
 	# pause entry
 	host.menus.open_pause();await frames()
-	var entry: Array = host.menus.pause_ui.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("Collection"))
+	var entry: Array = host.menus.pause_ui.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("Collection") or b.text.begins_with("Scrapbook"))  # b40 UX: Collection lives in the Scrapbook
 	check(entry.size() == 1, "pause menu has a Collection entry")
-	entry[0].pressed.emit();await frames(3)
-	check(host.menus.pause_ui == null and life.panel != null and life.panel.name == "Collection", "pause entry opens the collection")
+	if entry.size() == 1 and entry[0].text.begins_with("Collection"):  # b40 UX: the Scrapbook entry has its own checks
+		entry[0].pressed.emit();await frames(3)
+		check(host.menus.pause_ui == null and life.panel != null and life.panel.name == "Collection", "pause entry opens the collection")
+	else: host.menus.close_pause();await frames()
 	life.close_panel();await frames()
 	# unlock toast
 	pg._toasts.clear()

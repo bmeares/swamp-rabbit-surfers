@@ -174,6 +174,7 @@ func _ready():
 	_build_banner()
 	_build_boundary()
 	_build_bottom()
+	_build_hops()
 	_build_card_title()
 	if _force_touch or TOUCH.wanted():
 		touch = TOUCH.new()
@@ -189,6 +190,7 @@ func _ready():
 	LAYOUT.add(boundary_card, "tc", 0)
 	LAYOUT.add(prompt, "bc", 0)
 	LAYOUT.add(toast, "bc", 1)
+	LAYOUT.add(hops, "bc", 2)  # b40 MOVE: the ear-hop icons, above the prompt and the toast
 	LAYOUT.add(tcard, "tc", 3)
 	# b39 per-slot looks: a save from before them adopts the old global look once, so later changes stay in their slot
 	if main and main.get("save") is Dictionary and not (main.save.get("appearance") is Dictionary):
@@ -546,7 +548,7 @@ func _process_body(dt: float):
 		if indoors:  # b36 (HOME): an interior sits at the city origin; name the room, not "Falls Park"
 			var cur = life.get("current")
 			np = str(cur.get("name", "Indoors")) if cur is Dictionary else "Indoors"
-			if np == "Your cottage": np += " · Village of West Greenville"  # HOME's cottage (home.gd PLACE_NAME, on Traction St)
+			if np == "Your cottage": np += " · " + preload("res://home/home.gd").HOOD  # b40 HOME: cottage on Pinckney St
 		if minimap: minimap.visible = minimap.enabled and not indoors
 		if np != place or place_l.text == "":
 			if np != "" and np != place and _card_t > CARD_S + 1.0 and not indoors:
@@ -590,6 +592,7 @@ func _process_body(dt: float):
 			toast.visible = tv
 			_place_bottom()
 	_update_buffs(dt)
+	_tick_hops(dt, p)
 	_tick_card(dt)
 	# prompt pill + status rows: re-parsed only when main's text changes
 	_radar_timer -= dt
@@ -748,6 +751,103 @@ func _place_bottom():
 		y -= prompt.get_combined_minimum_size().y + 10
 	if toast.visible:
 		_center_bottom(toast, y)
+
+# --- b40 MOVE: Swamp Rabbit ear hops ---------------------------------------------------------------------
+# Bennett: no ears on the rider; small ear icons for the hops instead, only while airborne during ear hopping. They
+# fade in on the first midair hop and out on landing: one pair of rabbit ears per hop the rider owns, in a gentle arc
+# at the bottom centre (placed by the b39 arbiter, so never over the prompt, a toast or the touch buttons). Spent hops
+# dim from the right. Icons only: never a number (the hop limit is never stated in words).
+const HOP_W := 17.0     # px per icon
+const HOP_GAP := 5.0
+const HOP_H := 32.0
+const HOP_ARC := 7.0    # px the ends of the row sit below its middle
+const HOP_IN := 9.0     # fade rates /s
+const HOP_OUT := 3.5
+var hops: Control
+var _hop_a := 0.0
+var _hop_n := 0         # icons (the hops the rider owns)
+var _hop_used := 0
+var _hop_pop := 0.0     # s since the last hop (a small pop on the icon just spent)
+
+func _build_hops():
+	hops = Control.new()
+	hops.name = "EarHops"
+	hops.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hops.visible = false
+	hops.modulate.a = 0.0
+	hops.draw.connect(_draw_hops)
+	root.add_child(hops)
+
+func _tick_hops(dt: float, p: Node):
+	var n: int = int(p.get("air_hops_max")) if p.get("air_hops_max") != null else 0
+	var used: int = int(p.get("air_hops_used")) if p.get("air_hops_used") != null else 0
+	var air: bool = p.has_method("grounded") and not p.grounded()
+	var want := 1.0 if n > 0 and used > 0 and air else 0.0
+	if used != _hop_used and (want > 0.0 or _hop_a <= 0.01):  # landing: the row fades out as it was, then resets
+		if used > _hop_used: _hop_pop = 0.0
+		_hop_used = used
+		hops.queue_redraw()
+	if n != _hop_n:
+		_hop_n = n
+		hops.custom_minimum_size = Vector2(n * HOP_W + maxi(0, n - 1) * HOP_GAP + 24.0, HOP_H + HOP_ARC + 10.0)
+		hops.size = hops.custom_minimum_size
+		hops.queue_redraw()
+	if _hop_pop < 0.4:
+		_hop_pop += dt
+		hops.queue_redraw()
+	if _hop_a != want:
+		_hop_a = move_toward(_hop_a, want, dt * (HOP_IN if want > _hop_a else HOP_OUT))
+		hops.modulate.a = _hop_a
+		hops.visible = _hop_a > 0.01
+
+# Checks: {alpha, total, lit} as drawn.
+func hop_state() -> Dictionary:
+	return {"alpha": _hop_a if hops and hops.visible else 0.0, "total": _hop_n, "lit": maxi(0, _hop_n - _hop_used)}
+
+func _draw_hops():
+	var n := _hop_n
+	if n <= 0: return
+	var w := hops.size.x
+	var row := n * HOP_W + (n - 1) * HOP_GAP
+	var x0 := (w - row) * 0.5 + HOP_W * 0.5
+	var half := maxf(1.0, (row - HOP_W) * 0.5)
+	var lit := n - _hop_used
+	# a soft pill behind the row so the icons read over bright sky and snow
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(INK, 0.32)
+	back.set_corner_radius_all(int((HOP_H + 8.0) * 0.5))
+	back.anti_aliasing = true
+	hops.draw_style_box(back, Rect2(Vector2(x0 - HOP_W * 0.5 - 8.0, 2.0), Vector2(row + 16.0, HOP_H + HOP_ARC + 6.0)))
+	for i in n:
+		var x := x0 + i * (HOP_W + HOP_GAP)
+		var k := (x - (x0 + half)) / half          # -1 .. 1 along the row
+		var c := Vector2(x, 6.0 + HOP_ARC * k * k + HOP_H * 0.5)
+		var on := i < lit
+		var s := 1.0
+		if i == lit and _hop_pop < 0.4: s = 1.0 + 0.35 * sin(_hop_pop / 0.4 * PI)  # the hop just spent pops
+		ear_icon(hops, c, s, on, k * 0.12)
+
+# One pair of rabbit ears: two long narrow leaves with pink insides, splayed a little, meeting at a small crown. Lit = warm cream and gold;
+# spent = a faint outline.
+static func ear_icon(ci: CanvasItem, c: Vector2, s := 1.0, on := true, tilt := 0.0):
+	var fur := Color(0.98, 0.9, 0.72) if on else Color(TEXT, 0.22)
+	var inner := Color(0.95, 0.62, 0.58) if on else Color(TEXT, 0.10)
+	var rim := Color(GOLD, 0.95) if on else Color(TEXT, 0.28)
+	for side: float in [-1.0, 1.0]:
+		var a: float = tilt + side * 0.2
+		var base: Vector2 = c + Vector2(side * 2.4 * s, 11.0 * s)
+		var outer: PackedVector2Array = _leaf(base, 3.1 * s, 19.0 * s, a)
+		ci.draw_colored_polygon(outer, fur)
+		ci.draw_polyline(outer + PackedVector2Array([outer[0]]), rim, 1.2, true)
+		ci.draw_colored_polygon(_leaf(base + Vector2(0, -2.5 * s).rotated(a), 1.5 * s, 13.0 * s, a), inner)
+	ci.draw_circle(c + Vector2(0, 11.5 * s), 2.6 * s, fur)  # where the ears meet
+
+static func _leaf(base: Vector2, hw: float, h: float, a: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for j in 14:
+		var t := TAU * j / 14.0
+		pts.append(base + Vector2(sin(t) * hw, -h * 0.5 - cos(t) * h * 0.5).rotated(a))
+	return pts
 
 # --- drawn glyphs ----------------------------------------------------------------------------------
 

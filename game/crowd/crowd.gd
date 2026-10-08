@@ -1256,9 +1256,24 @@ static func _ranges(n: Node, a: float, b: float):
 		m.visibility_range_begin = a
 		m.visibility_range_end = b
 
+const KIT = preload("res://content/char_kit.gd")  # b40 CHAR stylised character kit (behind KIT.on)
 func _rider(outfit: String) -> Node3D:  # rider base outfit (+ LOD1), clips looped as player.gd does
 	var root := Node3D.new()
 	var aps := []
+	if KIT.on and outfit in PLAYER.ids("outfits"):
+		for r: Node3D in KIT.crowd_rider(outfit, rng.randi(), PLAYER.wardrobe(), PLAYER.wardrobe().get("helmet_outfits", ["cycling", "skater"])):
+			if r.find_children("*", "MeshInstance3D", true, false).any(func(m): return m.visibility_range_begin > 0.0):
+				_ranges(r, 40.0, NEAR + 10.0)
+			root.add_child(r)
+			var ap: AnimationPlayer = r.find_children("*", "AnimationPlayer", true, false).front() if r.find_children("*", "AnimationPlayer", true, false) else null
+			if ap:
+				for c in ap.get_animation_list():
+					var lm := Animation.LOOP_NONE if c == "jump" else Animation.LOOP_LINEAR
+					if ap.get_animation(c).loop_mode != lm: ap.get_animation(c).loop_mode = lm
+				aps.append(ap)
+		if root.get_child_count() > 0:
+			root.set_meta("aps", aps)
+			return root
 	for suf in ["", "_lod1"]:
 		if not ResourceLoader.exists(RIDER % (outfit + suf)): continue
 		var r: Node3D = load(RIDER % (outfit + suf)).instantiate()

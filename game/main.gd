@@ -225,6 +225,7 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 		FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(save))
 	else:
 		env.load_state(save.get("time", {}))
+	var kept_time: Dictionary = env.state()  # b40 ROBUST: the clock runs under the loading still; put the saved day + hour back below
 	menus.hide_title()
 	if me() == null and joining:
 		var tj := 0
@@ -255,10 +256,14 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	get_viewport().disable_3d = false
 	await WARMUP.run(get_tree(), self)
 	if map and map.has_method("warm"): map.warm()  # b39 UI: the map's labels / search index build under the loading still, not on first open
+	if map and not map.visible and map_block_reason() == "": map.visible = true; await get_tree().process_frame; await get_tree().process_frame; map.visible = false  # b40 ROBUST: the first open's layout + draw (~40 ms) under the still (menus layer 10 covers the map's 8)
 	w.pump_budget_ms = w.STREAM_BUDGET_MS
 	if is_instance_valid(rider): rider.set_physics_process(true)
 	w.visible = true
 	get_viewport().disable_3d = false
+	if not joining:  # b40 ROBUST: no 0.4-1.3 h drift from the load (the season stays the calendar's)
+		env.day = int(kept_time.day)
+		env.set_hour(float(kept_time.hour))
 	begin_pending = false
 	l.queue_free()
 	if save.get("new_slot", false) and not free_play() and not (cutscenes and cutscenes.active()):
@@ -562,7 +567,7 @@ func _spawn_player(id) -> Node:
 				for direction in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)]:
 					var spot := _travel_open_xz(Vector2(at.x, at.z) + direction * 10.0)
 					if spot.is_finite() and spot.distance_to(Vector2(at.x, at.z)) >= 7.0:
-						p.position = ground(spot) + Vector3.UP
+						p.position = ground(spot) + Vector3.UP * 0.05  # b40 UX: on the drawn surface; +1 m left the rider hovering through the parked opening scene
 						p.rotation.y = atan2(p.position.x - at.x, p.position.z - at.z)
 						break
 	p.crashed.connect(_on_crash)

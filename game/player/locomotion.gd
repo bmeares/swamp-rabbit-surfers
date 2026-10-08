@@ -27,6 +27,8 @@ static func install(animator: AnimationPlayer, skeleton: Skeleton3D):
 		var library := AnimationLibrary.new()
 		for clip in ["walk", "run", "sprint", "fall", "land"]:
 			library.add_animation(clip, bake(skeleton, path, clip))
+		for clip in SKATE:  # b40 MOVE: skating stance, cruise strokes and the speed-skater sprint
+			library.add_animation(clip, bake_skate(skeleton, path, clip))
 		libraries[signature] = library
 	if animator.has_animation_library("motion"): animator.remove_animation_library("motion")
 	animator.add_animation_library("motion", libraries[signature])
@@ -117,3 +119,123 @@ static func bake(skeleton: Skeleton3D, path: String, clip: String) -> Animation:
 			animation.rotation_track_insert_key(tracks[name][0],cycle*animation.length,local.basis.get_rotation_quaternion())
 			animation.position_track_insert_key(tracks[name][1],cycle*animation.length,local.origin)
 	return animation
+
+
+# b40 MOVE (Bennett: "skating stance; sprinting, an exaggerated speed-skater motion"). Per clip:
+#   len s, crouch (hips drop, x hip height), lean (torso pitch, rad), out / back (push foot travel to the side and
+#   back, x hip height), lift (recovery foot), sway (hips over the gliding leg), splay (push skate toes out, rad),
+#   arms 0 relaxed .. 1 the full side-to-side speed-skater swing.
+# Each leg: glide under the body (0-.30), push out sideways and back on its edge (.30-.65), lift and swing back in
+# (.65-1). The legs are half a cycle apart, so one skate is always down while the other pushes or recovers.
+const SKATE := {
+	"skate_stand":  {"len": 2.0, "crouch": .09, "lean": .16, "out": 0.0, "back": 0.0, "lift": 0.0, "sway": 0.0, "splay": .12, "arms": 0.0},
+	"skate":        {"len": 1.2, "crouch": .14, "lean": .34, "out": .22, "back": .13, "lift": .07, "sway": .05, "splay": .32, "arms": .25},
+	"skate_sprint": {"len": 1.0, "crouch": .32, "lean": .95, "out": .42, "back": .24, "lift": .15, "sway": .09, "splay": .50, "arms": 1.0},
+}
+const GLIDE := .30
+const PUSH := .65
+
+static func bake_skate(skeleton: Skeleton3D, path: String, clip: String) -> Animation:
+	var k: Dictionary = SKATE[clip]
+	var animation := Animation.new()
+	animation.length = k.len
+	animation.loop_mode = Animation.LOOP_LINEAR
+	var rest := {}
+	var tracks := {}
+	for i in skeleton.get_bone_count():
+		var name := skeleton.get_bone_name(i)
+		rest[name] = skeleton.get_bone_global_rest(i)
+		var rotation_track := animation.add_track(Animation.TYPE_ROTATION_3D)
+		var position_track := animation.add_track(Animation.TYPE_POSITION_3D)
+		animation.track_set_path(rotation_track, NodePath(path + ":" + name))
+		animation.track_set_path(position_track, NodePath(path + ":" + name))
+		tracks[name] = [rotation_track, position_track]
+	var endpoints := {"hips":"spine","spine":"neck","neck":"head"}
+	for side in ["L","R"]:
+		for pair in [["upper_arm","forearm"],["forearm","hand"],["thigh","shin"],["shin","foot"],["foot","toe"]]: endpoints[pair[0]+"."+side] = pair[1]+"."+side
+	var scale: float = rest.hips.origin.y / .98
+	var frames := 9 if clip == "skate_stand" else 33
+	for frame in frames:
+		var cycle := frame / float(frames - 1)
+		var hips: Vector3 = rest.hips.origin
+		hips.y -= float(k.crouch) * scale
+		hips.y += .010 * scale * cos(cycle * TAU * 2.0) * minf(1.0, float(k.out) * 4.0)  # a dip on every push
+		hips.x += float(k.sway) * scale * cos(TAU * (cycle - .15))                       # over the gliding leg
+		var lean: float = k.lean
+		var lower := Basis(Vector3.RIGHT, -lean * .55)
+		var torso := Basis(Vector3.RIGHT, -lean) * Basis(Vector3.FORWARD, -float(k.sway) * 1.6 * cos(TAU * (cycle - .15)))
+		var spine: Vector3 = hips + lower * (rest.spine.origin - rest.hips.origin)
+		var neck: Vector3 = spine + torso * (rest.neck.origin - rest.spine.origin)
+		var head: Vector3 = neck + torso * (rest.head.origin - rest.neck.origin)
+		var positions := {"hips":hips,"spine":spine,"neck":neck,"head":head}
+		var ends := {"head": head + Basis(Vector3.RIGHT, -lean * .2) * Vector3.UP * .23 * scale}  # eyes up the trail
+		for side in ["L","R"]:
+			var sign := 1.0 if side == "L" else -1.0
+			var t := fposmod(cycle + (0.0 if side == "L" else .5), 1.0)
+			var hip: Vector3 = hips + rest["thigh."+side].origin - rest.hips.origin
+			var foot_rest: Vector3 = rest["foot."+side].origin
+			var base_x: float = absf(foot_rest.x) - .02 * scale
+			var out := 0.0     # 0..1 of the push reach
+			var lift := 0.0
+			var z := 0.0
+			if float(k.out) <= 0.0:  # standing: feet a little apart, one a touch ahead
+				base_x += .03 * scale
+				z = (-.05 if side == "L" else .04) * scale
+			elif t < GLIDE:
+				z = lerpf(-.04, .02, t / GLIDE) * scale
+			elif t < PUSH:
+				out = smoothstep(0.0, 1.0, (t - GLIDE) / (PUSH - GLIDE))
+				z = (.02 * scale) + float(k.back) * scale * out
+			else:
+				var r := (t - PUSH) / (1.0 - PUSH)
+				var e := smoothstep(0.0, 1.0, r)
+				out = 1.0 - e
+				z = lerpf(.02 * scale + float(k.back) * scale, -.04 * scale, e)
+				lift = float(k.lift) * scale * sin(r * PI)
+			var ankle := Vector3(sign * (base_x + float(k.out) * scale * out), foot_rest.y + lift, foot_rest.z + z)
+			var l1: float = rest["thigh."+side].origin.distance_to(rest["shin."+side].origin)
+			var l2: float = rest["shin."+side].origin.distance_to(rest["foot."+side].origin)
+			if hip.distance_to(ankle) > l1 + l2 - .001: ankle = hip + (ankle - hip).normalized() * (l1 + l2 - .001)
+			var splay := Basis(Vector3.UP, -sign * (float(k.splay) * (0.35 + 0.65 * out)))  # toes out, most on the push
+			positions["thigh."+side] = hip
+			positions["shin."+side] = joint(hip, ankle, l1, l2, (Vector3.FORWARD + Vector3(sign * .35, 0, 0)).normalized())
+			positions["foot."+side] = ankle
+			positions["toe."+side] = ankle + splay * (rest["toe."+side].origin - rest["foot."+side].origin)
+			ends["toe."+side] = positions["toe."+side] + splay * Vector3(0, -.01, -.09) * scale
+			# arms: w = 1 while this side's leg is mid-push (that arm swings back and up), -1 while the other leg pushes
+			# (it swings forward across the chest). Relaxed arms hang a little out with a small swing.
+			var shoulder: Vector3 = neck + torso * (rest["upper_arm."+side].origin - rest.neck.origin)
+			var w := cos(TAU * (t - (GLIDE + PUSH) * .5))
+			var u := (w + 1.0) * .5
+			var relaxed := Vector3(sign * (.11 + .03 * u), -.40, .10 * w * float(k.arms) * 2.0 - .03)
+			var front := Vector3(-sign * .10, -.36, -.24)
+			var back := Vector3(sign * .17, -.02, .42)
+			var swing := front.lerp(back, smoothstep(0.0, 1.0, u))
+			var a: float = clampf((float(k.arms) - .25) / .75, 0.0, 1.0)
+			var wrist: Vector3 = shoulder + relaxed.lerp(swing, a) * scale
+			var upper: float = rest["upper_arm."+side].origin.distance_to(rest["forearm."+side].origin)
+			var lower_arm: float = rest["forearm."+side].origin.distance_to(rest["hand."+side].origin)
+			if shoulder.distance_to(wrist) > upper + lower_arm - .001: wrist = shoulder + (wrist - shoulder).normalized() * (upper + lower_arm - .001)
+			positions["upper_arm."+side] = shoulder
+			positions["forearm."+side] = joint(shoulder, wrist, upper, lower_arm, Vector3.BACK + Vector3(sign * .4, 0, 0))
+			positions["hand."+side] = wrist
+			ends["hand."+side] = wrist + (wrist - positions["forearm."+side]).normalized() * .09 * scale
+		_key(animation, skeleton, rest, tracks, endpoints, positions, ends, cycle * animation.length)
+	return animation
+
+# Joint positions -> local bone rotations/positions (the same construction as bake()).
+static func _key(animation: Animation, skeleton: Skeleton3D, rest: Dictionary, tracks: Dictionary, endpoints: Dictionary, positions: Dictionary, ends: Dictionary, time: float):
+	var poses := {}
+	for i in skeleton.get_bone_count():
+		var name := skeleton.get_bone_name(i)
+		var original: Transform3D = rest[name]
+		var origin: Vector3 = positions.get(name, original.origin)
+		var end: Vector3 = positions[endpoints[name]] if endpoints.has(name) else ends.get(name, origin + Vector3.UP)
+		var original_end: Vector3 = rest[endpoints[name]].origin if endpoints.has(name) else original.origin + original.basis.y * (end - origin).length()
+		var rotation := Quaternion((original_end - original.origin).normalized(), (end - origin).normalized())
+		var pose := Transform3D(Basis(rotation) * original.basis, origin)
+		var parent: int = skeleton.get_bone_parent(i)
+		var local: Transform3D = poses[skeleton.get_bone_name(parent)].affine_inverse() * pose if parent >= 0 else pose
+		poses[name] = pose
+		animation.rotation_track_insert_key(tracks[name][0], time, local.basis.get_rotation_quaternion())
+		animation.position_track_insert_key(tracks[name][1], time, local.origin)

@@ -16,7 +16,7 @@ def main():
  required={'assets/v2/foliage/'+s+'_'+age+'.glb' for s in species for age in ['young','medium','mature']}
  required|={'assets/v3/heroes/chamber_commerce.glb','assets/v3/heroes/m_judson.glb','assets/v3/heroes/falls_tower.glb','assets/v2/buildings/rectangular_gazebo.glb'}
  required|={'assets/v2/sky/cloud_deck.png'}
- required|={'ui/loading/b9_'+place+'_ultra.png' for place in ['falls','unity','mchan']}
+ required|={'ui/loading/b40_'+place+'.png' for place in ['falls','unity','liberty']}  # b40: the re-rendered loading stills
  missing=required-present
  if missing:raise SystemExit('Missing critical assets: '+str(sorted(missing)))
  if 'web' not in str(pack):

@@ -126,7 +126,7 @@ func layout():
 	size.x = custom_minimum_size.x
 	for c in get_children():
 		if c is Label:
-			c.add_theme_font_size_override("font_size",int(21 * dp))
+			c.add_theme_font_size_override("font_size",int(21 * dp * preload("res://ui/a11y_prefs.gd").caption_scale()))  # b40 UX: caption size
 			c.add_theme_color_override("font_color",load("res://ui/menus.gd").TEXT)
 			c.add_theme_constant_override("line_spacing",5)
 		elif c is Button:

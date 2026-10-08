@@ -187,7 +187,7 @@ func _layout():
 	var touch: bool = TOUCH.wanted()
 	dp = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if touch else 1.0
 	var size := get_viewport().get_visible_rect().size
-	var width := minf(size.x - 36.0 * dp, 360.0 * dp)
+	var width := minf(size.x - 36.0 * dp, clampf(size.x * 0.36, 360.0, 470.0) * dp)  # b40 UX: wide enough for ~45-character lines
 	var style := MENUS._box(Color(MENUS.INK, 0.86), Color(MENUS.ACCENT, 0.5), 1, int(14 * dp), int(16 * dp), int(10 * dp))
 	style.border_width_left = int(4 * dp)
 	style.shadow_color = Color(0, 0, 0, 0.3)

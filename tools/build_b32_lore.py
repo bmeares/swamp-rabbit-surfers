@@ -4,7 +4,7 @@
 Every step note, card and line below was checked against the cited page (web research, 2026-10-03).
 Characters stay fictional; historical people appear only as history. Nothing new is put in the
 mouths of the story NPCs who may be real people (Knox White, Mary McGowan, Steve Eager, Shannon
-Lavrine, Main St Mike, Tina Belge): their quests teach through narrator-voice notes.
+Lavrin, Main St Mike, Tina Belge): their quests teach through narrator-voice notes.
 
 Writes, in both data/ and game/data/content/:
   quests.json    step "lore" {title, text, source, url, cards}, richer briefs/hints/checkpoint notes,

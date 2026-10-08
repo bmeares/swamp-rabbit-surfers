@@ -71,6 +71,8 @@ func _swap_shaders():
 	if shader == null:
 		shader = load("res://interact/foliage_wind_disturb.gdshader")
 	for path in ix.world.foliage_mats:
+		if String(path).begins_with("impostor:"):
+			continue  # b40 CANOPY: impostor cards keep world/impostor.gdshader (the swap made them 1 m atlas quads)
 		var m: ShaderMaterial = ix.world.foliage_mats[path]
 		if m.shader != shader:
 			m.shader = shader

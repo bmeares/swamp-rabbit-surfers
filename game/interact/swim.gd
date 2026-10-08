@@ -78,7 +78,10 @@ func bind():
 						for gz in range(floori(dr.position.y / GRID), floori(dr.end.y / GRID) + 1):
 							_dseg_grid.get_or_add(Vector2i(gx, gz), []).append(_dsegs.size() - 1)
 				continue
-			_segs.append([a, b, w.terrain.height(a.x, a.y) + w.Y.river, w.terrain.height(b.x, b.y) + w.Y.river])
+			# b40 HERO: the drawn river is flat across (world_builder.RIVER_FLAT): swim on its level, not the bed's
+			var ya: float = w.river_level(a, b - a) if w.has_method("river_level") else w.terrain.height(a.x, a.y)
+			var yb: float = w.river_level(b, b - a) if w.has_method("river_level") else w.terrain.height(b.x, b.y)
+			_segs.append([a, b, ya + w.Y.river, yb + w.Y.river])
 			var r := Rect2(a, Vector2.ZERO).expand(b).grow(RIVER_HALF)
 			for gx in range(floori(r.position.x / GRID), floori(r.end.x / GRID) + 1):
 				for gz in range(floori(r.position.y / GRID), floori(r.end.y / GRID) + 1):

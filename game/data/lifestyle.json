@@ -63,7 +63,7 @@
       "x": 15.0,
       "z": -652.0,
       "kind": "store",
-      "address": "2 South Richardson Street \u00b7 Washington Street entrance",
+      "address": "2 South Richardson Street · Washington Street entrance",
       "source": "https://reedyrides.com/"
     },
     {
@@ -538,9 +538,12 @@
       "price": 900,
       "kind": "perk",
       "value": "perk_swamp_tank",
-      "description": "25% longer jetpack flight and hover time. Refills normally on the ground.",
+      "description": "Jetpack fuel lasts 54% longer: 6.3 s of flight becomes 9.6 s, and hovering lasts longer too. Refills normally on the ground.",
       "preview": "tank",
-      "color": "cd973a"
+      "color": "cd973a",
+      "needs_vehicle": [
+        "jetpack"
+      ]
     },
     {
       "id": "perk_bwg_bearings",
@@ -548,9 +551,17 @@
       "price": 450,
       "kind": "perk",
       "value": "perk_bwg_bearings",
-      "description": "Use 20% less sprint energy on bikes, skates and other wheels.",
+      "description": "Sprinting on bikes, skates and other wheels uses 35% less energy: a full wheel sprint lasts 12.3 s instead of 8 s.",
       "preview": "bearings",
-      "color": "4eaac0"
+      "color": "4eaac0",
+      "needs_vehicle": [
+        "bike",
+        "ebike",
+        "cargo_bike",
+        "scooter",
+        "skates",
+        "trishaw"
+      ]
     },
     {
       "id": "perk_trail_flask",
@@ -558,7 +569,7 @@
       "price": 300,
       "kind": "perk",
       "value": "perk_trail_flask",
-      "description": "Recover sprint energy 20% faster while exploring. Stacks with cafe refreshments.",
+      "description": "Recover sprint energy 50% faster everywhere: empty to full in 2.7 s instead of 4 s. Stacks with cafe refreshments.",
       "preview": "flask",
       "color": "da7142"
     },
@@ -696,9 +707,9 @@
         "slot": "head",
         "value": "hat_straw_market",
         "color": "d9b46a",
-        "description": "Wide straw brim for market mornings. On foot: +5% energy recovery in the shade it brings.",
+        "description": "Wide straw brim for market mornings. On foot: +15% energy recovery in the shade it brings.",
         "effect": {
-          "regen": 0.05
+          "regen": 0.15
         },
         "modes": [
           "walk"
@@ -733,9 +744,9 @@
         "slot": "head",
         "value": "hat_ranger",
         "color": "8a6b3d",
-        "description": "A flat-brim explorer hat for visiting five Greenville parks. On foot: +4% speed.",
+        "description": "A flat-brim explorer hat for visiting five Greenville parks. On foot: +8% speed.",
         "effect": {
-          "speed": 0.04
+          "speed": 0.08
         },
         "modes": [
           "walk"
@@ -805,9 +816,9 @@
         "slot": "neck",
         "value": "neck_trail_medal",
         "color": "e3bb63",
-        "description": "A brass medal for riding 10 km. +2% speed on every ride.",
+        "description": "A brass medal for riding 10 km. +5% speed on every ride.",
         "effect": {
-          "speed": 0.02
+          "speed": 0.05
         },
         "unlock": "ride_10k"
       },
@@ -819,9 +830,9 @@
         "slot": "back",
         "value": "back_daypack_bwg",
         "color": "d0682c",
-        "description": "A bright orange daypack for long volunteer days. Sprinting uses 8% less energy.",
+        "description": "A bright orange daypack for long volunteer days. Sprinting uses 15% less energy.",
         "effect": {
-          "endurance": 0.08
+          "endurance": 0.15
         }
       },
       {
@@ -832,9 +843,9 @@
         "slot": "back",
         "value": "back_sling_market",
         "color": "5b7f5a",
-        "description": "A canvas sling with room for peaches and a paperback. +6% energy recovery.",
+        "description": "A canvas sling with room for peaches and a paperback. +15% energy recovery.",
         "effect": {
-          "regen": 0.06
+          "regen": 0.15
         }
       },
       {
@@ -845,9 +856,9 @@
         "slot": "back",
         "value": "back_paddle_reedy",
         "color": "2f6f8f",
-        "description": "A short kayak paddle strapped across your back. Sprint-swimming uses 15% less energy.",
+        "description": "A short kayak paddle strapped across your back. Sprint-swimming uses 25% less energy.",
         "effect": {
-          "swim": 0.15
+          "swim": 0.25
         }
       },
       {
@@ -946,9 +957,9 @@
         "slot": "basket",
         "value": "basket_wicker",
         "color": "a87a45",
-        "description": "A wicker basket with a few Upstate peaches. +4% energy recovery while riding.",
+        "description": "A wicker basket with a few Upstate peaches. +12% energy recovery while riding.",
         "effect": {
-          "regen": 0.04
+          "regen": 0.12
         },
         "modes": [
           "bike",
@@ -1045,9 +1056,9 @@
         "slot": "paint",
         "value": "paint_liberty_gold",
         "color": "f2cd6a",
-        "description": "Showpiece: gold paint for riding a full marathon distance, 42.2 km. +3% speed on bikes.",
+        "description": "Showpiece: gold paint for riding a full marathon distance, 42.2 km. +8% speed on bikes.",
         "effect": {
-          "speed": 0.03
+          "speed": 0.08
         },
         "modes": [
           "bike",
@@ -1066,9 +1077,9 @@
         "slot": "wheels",
         "value": "wheels_glow",
         "color": "7cf2d0",
-        "description": "Wheels that glow mint at night. +3% speed on skates.",
+        "description": "Wheels that glow mint at night. +10% speed on skates.",
         "effect": {
-          "speed": 0.03
+          "speed": 0.1
         },
         "modes": [
           "skates"
@@ -1082,9 +1093,9 @@
         "slot": "wheels",
         "value": "wheels_sunset",
         "color": "ff8a5c",
-        "description": "Sunset-orange wheels with a softer roll. Skating sprints use 6% less energy.",
+        "description": "Sunset-orange wheels with a softer roll. Skating sprints use 15% less energy.",
         "effect": {
-          "endurance": 0.06
+          "endurance": 0.15
         },
         "modes": [
           "skates"
@@ -1111,9 +1122,9 @@
         "slot": "deck",
         "value": "deck_grip",
         "color": "2b2b2b",
-        "description": "Grippy black deck for a 3,500-point Trick Jam session. +3% scooter speed.",
+        "description": "Grippy black deck for a 3,500-point Trick Jam session. +8% scooter speed.",
         "effect": {
-          "speed": 0.03
+          "speed": 0.08
         },
         "modes": [
           "scooter"
@@ -1128,9 +1139,9 @@
         "value": "upg_swim_fins",
         "preview": "fins",
         "color": "3d8fa8",
-        "description": "Permanent: sprint-swimming uses 30% less energy.",
+        "description": "Permanent: sprint-swimming uses 45% less energy.",
         "effect": {
-          "swim": 0.3
+          "swim": 0.45
         }
       },
       {
@@ -1154,9 +1165,9 @@
         "value": "upg_trick_wax",
         "preview": "wax",
         "color": "e0c65a",
-        "description": "Permanent: +10% points for everything you bank in a Trick Jam.",
+        "description": "Permanent: +25% points for everything you bank in a Trick Jam.",
         "effect": {
-          "tricks": 0.1
+          "tricks": 0.25
         }
       },
       {
@@ -1167,9 +1178,9 @@
         "value": "upg_paris_lungs",
         "preview": "lungs",
         "color": "8bb07a",
-        "description": "Permanent: sprinting on foot uses 20% less energy.",
+        "description": "Permanent: sprinting on foot uses 35% less energy.",
         "effect": {
-          "walk_endurance": 0.2
+          "walk_endurance": 0.35
         }
       },
       {
@@ -1180,9 +1191,9 @@
         "value": "upg_spring_soles",
         "preview": "springs",
         "color": "9a7ac0",
-        "description": "Permanent: jump 15% higher on foot and hop 15% higher on wheels.",
+        "description": "Permanent: jump 25% higher on foot and hop 25% higher on wheels.",
         "effect": {
-          "jump": 0.15
+          "jump": 0.25
         }
       },
       {
@@ -1207,9 +1218,9 @@
         "value": "upg_photo_club",
         "preview": "camera",
         "color": "547cac",
-        "description": "Permanent: +15 Rabbit Bucks for each new postcard, up to 10 a day. Earned by saving ten postcards.",
+        "description": "Permanent: +25 Rabbit Bucks for each new postcard, up to 10 a day. Earned by saving ten postcards.",
         "effect": {
-          "postcard_bucks": 15
+          "postcard_bucks": 25
         },
         "unlock": "postcards_10"
       },
@@ -1221,9 +1232,9 @@
         "value": "upg_second_wind",
         "preview": "flask",
         "color": "6fb3a0",
-        "description": "Permanent: +10% energy recovery everywhere. Earned by finishing three World Missions.",
+        "description": "Permanent: +30% energy recovery everywhere. Earned by finishing three World Missions.",
         "effect": {
-          "regen": 0.1
+          "regen": 0.3
         },
         "unlock": "missions_3"
       }
@@ -1332,10 +1343,10 @@
         "price": 6,
         "buff": {
           "group": "speed",
-          "amount": 6,
+          "amount": 10,
           "seconds": 240
         },
-        "description": "+6% speed for 4 minutes."
+        "description": "+10% speed for 4 minutes."
       },
       {
         "id": "peach_hand_pie",
@@ -1343,10 +1354,10 @@
         "price": 7,
         "buff": {
           "group": "regen",
-          "amount": 40,
+          "amount": 60,
           "seconds": 240
         },
-        "description": "Refills 20% energy, then +40% recovery for 4 minutes.",
+        "description": "Refills 20% energy, then +60% recovery for 4 minutes.",
         "restore": 20
       },
       {
@@ -1355,10 +1366,10 @@
         "price": 5,
         "buff": {
           "group": "endurance",
-          "amount": 20,
+          "amount": 30,
           "seconds": 300
         },
-        "description": "Sprinting uses 20% less energy for 5 minutes."
+        "description": "Sprinting uses 30% less energy for 5 minutes."
       },
       {
         "id": "peanuts_salted",
@@ -1366,10 +1377,10 @@
         "price": 4,
         "buff": {
           "group": "endurance",
-          "amount": 12,
+          "amount": 20,
           "seconds": 300
         },
-        "description": "Sprinting uses 12% less energy for 5 minutes."
+        "description": "Sprinting uses 20% less energy for 5 minutes."
       },
       {
         "id": "sweet_tea_jar",
@@ -1377,10 +1388,10 @@
         "price": 3,
         "buff": {
           "group": "regen",
-          "amount": 30,
+          "amount": 50,
           "seconds": 300
         },
-        "description": "+30% energy recovery for 5 minutes."
+        "description": "+50% energy recovery for 5 minutes."
       },
       {
         "id": "half_and_half",
@@ -1388,10 +1399,10 @@
         "price": 4,
         "buff": {
           "group": "speed",
-          "amount": 4,
+          "amount": 8,
           "seconds": 300
         },
-        "description": "+4% speed for 5 minutes."
+        "description": "+8% speed for 5 minutes."
       },
       {
         "id": "blue_ridge_snowball",
@@ -1399,48 +1410,14 @@
         "price": 5,
         "buff": {
           "group": "swim",
-          "amount": 35,
+          "amount": 50,
           "seconds": 300
         },
-        "description": "Sprint-swimming uses 35% less energy for 5 minutes."
+        "description": "Sprint-swimming uses 50% less energy for 5 minutes."
       },
       {
         "id": "lemon_ice",
         "name": "Lemon Ice",
-        "price": 4,
-        "buff": {
-          "group": "jump",
-          "amount": 12,
-          "seconds": 240
-        },
-        "description": "Jump and hop 12% higher for 4 minutes."
-      },
-      {
-        "id": "kettle_corn",
-        "name": "Kettle Corn",
-        "price": 5,
-        "buff": {
-          "group": "tricks",
-          "amount": 15,
-          "seconds": 300
-        },
-        "description": "+15% Trick Jam points for 5 minutes."
-      },
-      {
-        "id": "pimento_dog",
-        "name": "Pimento Cheese Dog",
-        "price": 6,
-        "buff": {
-          "group": "regen",
-          "amount": 35,
-          "seconds": 240
-        },
-        "description": "Refills 30% energy, then +35% recovery for 4 minutes.",
-        "restore": 30
-      },
-      {
-        "id": "muscadine_pop",
-        "name": "Muscadine Ice Pop",
         "price": 4,
         "buff": {
           "group": "jump",
@@ -1450,15 +1427,49 @@
         "description": "Jump and hop 15% higher for 4 minutes."
       },
       {
+        "id": "kettle_corn",
+        "name": "Kettle Corn",
+        "price": 5,
+        "buff": {
+          "group": "tricks",
+          "amount": 25,
+          "seconds": 300
+        },
+        "description": "+25% Trick Jam points for 5 minutes."
+      },
+      {
+        "id": "pimento_dog",
+        "name": "Pimento Cheese Dog",
+        "price": 6,
+        "buff": {
+          "group": "regen",
+          "amount": 50,
+          "seconds": 240
+        },
+        "description": "Refills 30% energy, then +50% recovery for 4 minutes.",
+        "restore": 30
+      },
+      {
+        "id": "muscadine_pop",
+        "name": "Muscadine Ice Pop",
+        "price": 4,
+        "buff": {
+          "group": "jump",
+          "amount": 20,
+          "seconds": 240
+        },
+        "description": "Jump and hop 20% higher for 4 minutes."
+      },
+      {
         "id": "watermelon_pop",
         "name": "Watermelon Mint Pop",
         "price": 4,
         "buff": {
           "group": "swim",
-          "amount": 25,
+          "amount": 35,
           "seconds": 240
         },
-        "description": "Sprint-swimming uses 25% less energy for 4 minutes."
+        "description": "Sprint-swimming uses 35% less energy for 4 minutes."
       },
       {
         "id": "cold_brew_tonic",
@@ -1466,10 +1477,10 @@
         "price": 5,
         "buff": {
           "group": "speed",
-          "amount": 7,
+          "amount": 12,
           "seconds": 180
         },
-        "description": "+7% speed for 3 minutes."
+        "description": "+12% speed for 3 minutes."
       },
       {
         "id": "double_espresso",
@@ -1477,10 +1488,10 @@
         "price": 5,
         "buff": {
           "group": "fuel",
-          "amount": 20,
+          "amount": 30,
           "seconds": 240
         },
-        "description": "Jetpack fuel lasts 20% longer for 4 minutes."
+        "description": "Jetpack fuel lasts 30% longer for 4 minutes."
       },
       {
         "id": "trail_cookie",
@@ -1502,14 +1513,14 @@
       "restaurants": "restaurant and cafe buffs are separate and stack with snacks"
     },
     "caps": {
-      "speed": 0.15,
-      "regen": 1.0,
-      "endurance": 0.45,
-      "walk_endurance": 0.45,
-      "swim": 0.6,
-      "jump": 0.35,
-      "tricks": 0.3,
-      "fuel": 0.35
+      "speed": 0.25,
+      "regen": 1.5,
+      "endurance": 0.55,
+      "walk_endurance": 0.6,
+      "swim": 0.75,
+      "jump": 0.45,
+      "tricks": 0.5,
+      "fuel": 0.5
     },
     "photo_club_daily": 10
   }

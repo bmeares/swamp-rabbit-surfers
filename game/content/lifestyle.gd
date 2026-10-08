@@ -94,52 +94,164 @@ func _index_entry(v: Dictionary):
 	var cell := Vector2i(floori(float(v.x)/16.0),floori(float(v.z)/16.0))
 	entry_grid.get_or_add(cell,[]).append(v)
 
+# b40 HOME: every enterable building's trigger sits at its FRONT DOOR (Bennett saw "Enter ..." out in the street). An
+# entry's x, z is the door on the street-facing facade and nx, nz the facade's outward normal; the prompt shows only
+# inside the zone DOOR_DEPTH m out from the door (sidewalk / porch side) and DOOR_HALF m either side of it
+# (tools/check_b40_doors.gd lists every trigger's distance to its facade). Entries with no facade (vendor carts) keep a
+# small radius. The cottage's door is home/home.gd (near_door), same zone.
+const DOOR_DEPTH := 1.5
+const DOOR_HALF := 1.3
+const DOOR_BACK := 0.5    # slack behind the door line: the rider's capsule stops short of the wall
+const VENDOR_R := 3.0
+const SNAP_R := 16.0      # a hand-placed entry (lifestyle.json) snaps to the nearest facade within this
+
+static func in_door_zone(v: Dictionary, q: Vector2) -> bool:
+	if not v.has("nx"): return false
+	var n := Vector2(float(v.nx), float(v.nz))
+	var rel := q - Vector2(float(v.x), float(v.z))
+	var a := rel.dot(n)
+	return a >= -DOOR_BACK and a <= DOOR_DEPTH and absf(rel.dot(Vector2(-n.y, n.x))) <= float(v.get("hw", DOOR_HALF))
+
+func _door_rec(v: Dictionary, door: Vector2, n: Vector2, y = null) -> Dictionary:
+	var out := v.duplicate()
+	out.x = door.x
+	out.z = door.y
+	out.nx = n.x
+	out.nz = n.y
+	if y != null: out.y = float(y)
+	return out
+
+# The facade edge of footprint ring set `rings` (centroid c) that faces `face` best (long enough for a door):
+# [door (edge midpoint), outward normal], or [] when none.
+static func facade_edge(rings: Array, c: Vector2, face: Vector2) -> Array:
+	var best := -INF
+	var out := []
+	for ring in rings:
+		for i in ring.size() - 1:
+			var a := Vector2(ring[i][0], ring[i][1])
+			var b := Vector2(ring[i + 1][0], ring[i + 1][1])
+			var L := a.distance_to(b)
+			if L < 2.4: continue
+			var n := Vector2((b - a).y, -(b - a).x) / L
+			var mid := (a + b) * 0.5
+			if (mid - c).dot(n) < 0.0: n = -n
+			var score := n.dot(face) * 2.0 + minf(L, 12.0) / 24.0
+			if score > best:
+				best = score
+				out = [mid, n]
+	return out
+
+# The nearest building facade to q within SNAP_R: [door point on the edge, outward normal], or [].
+func _snap_facade(w: Node, q: Vector2) -> Array:
+	var best := SNAP_R
+	var out := []
+	var polys: Array = []
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			polys.append_array(w.bld_grid.get(w._gcell(q + Vector2(dx, dz) * 20.0), []))
+	for i in w.dt_polys.size():
+		var e: Array = w.dt_polys[i]
+		if not (e[1] as Rect2).grow(SNAP_R).has_point(q): continue
+		if w.dt_skip.has(w.dt_list[int(e[2])].slug): continue
+		polys.append(e[0])
+	var seen := {}
+	for poly: PackedVector2Array in polys:
+		if seen.has(poly): continue
+		seen[poly] = true
+		var c := Vector2.ZERO
+		for v in poly: c += v
+		c /= maxf(1.0, poly.size())
+		for i in poly.size():
+			var a := poly[i]
+			var b := poly[(i + 1) % poly.size()]
+			if a.distance_to(b) < 1.5: continue
+			var on := Geometry2D.get_closest_point_to_segment(q, a, b)
+			var d := on.distance_to(q)
+			if d < best:
+				var n := Vector2((b - a).y, -(b - a).x).normalized()
+				if ((a + b) * 0.5 - c).dot(n) < 0.0: n = -n
+				best = d
+				out = [on, n]
+	return out
+
 func _prepare_entries():
 	if entries_ready: return
 	var w: Node = main.get_node_or_null("World")
 	if w == null or not "kits" in w: return
 	entries_ready = true
-	for v in catalog.homes + catalog.venues: _index_entry(v)
+	# neighbourhood houses: the door is the kit's entrance marker, on the porch, facing the street
+	var house_doors: Array = []
 	var serial := 0
 	for id in w.kits:
 		if not str(id).begins_with("house_"): continue
 		var md: Dictionary = w.house_catalog.get(id,{})
 		if md.is_empty(): continue
+		var mk: Dictionary = md.get("markers_godot_m", {})
+		var ent: Array = mk.get("entrance", [0.0, 0.45, float(md.visual_bounds_godot_m[0][2]) + 3.0])
 		for xf: Transform3D in w.kits[id]:
-			var local_z: float = float(md.visual_bounds_godot_m[0][2])-.8
-			var door: Vector3 = xf * Vector3(0,0,local_z)
-			var named := false
-			for v in catalog.homes:
-				if Vector2(float(v.x),float(v.z)).distance_to(Vector2(door.x,door.z)) < 15.0: named = true
-			if not named:
-				_index_entry({"id":"house_%d" % serial,"name":"Neighborhood house","x":door.x,"z":door.z,"kind":"visit"})
+			var door: Vector3 = xf * Vector3(ent[0], ent[1], ent[2])
+			var f: Vector3 = -xf.basis.z
+			var n := Vector2(f.x, f.z).normalized()
+			house_doors.append([Vector2(door.x, door.z), n, door.y, serial])
 			serial += 1
-	# Downtown doors face the nearest street. Interiors are small, lazy rooms;
+	var named := {}
+	for v in catalog.homes + catalog.venues:
+		var q := Vector2(float(v.x), float(v.z))
+		if v.get("kind", "") == "vendor":
+			_index_entry(v)
+			continue
+		if v.has("door"):  # hand-placed in lifestyle.json: [x, z, nx, nz] (landmark halls with no footprint)
+			_index_entry(_door_rec(v, Vector2(v.door[0], v.door[1]), Vector2(v.door[2], v.door[3]).normalized()))
+			continue
+		var hd: Array = []
+		var hbest := 15.0
+		for h in house_doors:
+			if (h[0] as Vector2).distance_to(q) < hbest:
+				hbest = (h[0] as Vector2).distance_to(q)
+				hd = h
+		if v.get("kind", "") == "home" and not hd.is_empty():
+			named[hd[3]] = true
+			_index_entry(_door_rec(v, hd[0], hd[1], hd[2]))
+			continue
+		var sn := _snap_facade(w, q)
+		if not sn.is_empty(): _index_entry(_door_rec(v, sn[0], sn[1]))
+		else:  # a landmark hall with no footprint (Peace Center): its plaza point, the zone opening toward the street
+			var r := _door_rec(v, q, w._road_dir(q))
+			r["no_facade"] = true
+			_index_entry(r)
+	for h in house_doors:
+		if named.has(h[3]): continue
+		_index_entry(_door_rec({"id":"house_%d" % h[3],"name":"Neighborhood house","kind":"visit"}, h[0], h[1], h[2]))
+	# Downtown doors: the middle of the facade that faces the nearest street. Interiors are small, lazy rooms;
 	# the exterior world is suspended while inside rather than rendered twice.
 	for b in w.dt_list:
 		if w.dt_skip.has(b.slug) or b.get("footprint",[]).is_empty(): continue
 		var c := Vector2(float(b.position[0]),float(b.position[2]))
-		var face: Vector2 = w._road_dir(c)
-		var best := -INF
-		var at := c
-		for ring in b.footprint:
-			for i in ring.size()-1:
-				var q := (Vector2(ring[i][0],ring[i][1])+Vector2(ring[i+1][0],ring[i+1][1]))*.5
-				var score := (q-c).dot(face)
-				if score>best:best=score;at=q
-		at += face*1.5
-		_index_entry({"id":"visit_"+str(b.slug),"name":"Downtown building","x":at.x,"z":at.y,"kind":"visit"})
+		var fe := facade_edge(b.footprint, c, w._road_dir(c))
+		if fe.is_empty(): continue
+		_index_entry(_door_rec({"id":"visit_"+str(b.slug),"name":"Downtown building","kind":"visit"}, fe[0], fe[1]))
+
+# Every indexed trigger (checks).
+func all_entries() -> Array:
+	_prepare_entries()
+	var out := []
+	for k in entry_grid: out.append_array(entry_grid[k])
+	return out
 
 func entry(p: Node3D) -> Dictionary:
 	if p == null or p.mode != "walk": return {}
 	_prepare_entries()
 	var q := Vector2(p.global_position.x,p.global_position.z)
 	var cell := Vector2i(floori(q.x/16.0),floori(q.y/16.0))
-	var nearest := {};var distance := 5.0
+	var nearest := {};var distance := INF
 	for dx in range(-1,2):
 		for dz in range(-1,2):
 			for v in entry_grid.get(cell+Vector2i(dx,dz),[]):
 				var d := q.distance_to(Vector2(float(v.x),float(v.z)))
+				if v.has("nx"):
+					if not in_door_zone(v, q): continue
+					if v.has("y") and absf(p.global_position.y - float(v.y)) > 2.2: continue
+				elif d > VENDOR_R: continue
 				if d<distance:distance=d;nearest=v
 	return nearest
 

@@ -58,7 +58,7 @@ func hop_run(mode: String, ears: int, snap := "") -> Array:
 	var n_lit := -1
 	var y0: float = p.global_position.y
 	peak_y = y0
-	var re: Node = get_first_node_in_group("rabbit_ears")
+	# b40: the head ears are gone; the HUD draws the hop icons
 	Input.action_press("jump")
 	await frames(2)
 	Input.action_release("jump")
@@ -66,22 +66,25 @@ func hop_run(mode: String, ears: int, snap := "") -> Array:
 	var presses := 0
 	var apex := 0.0
 	while presses < 20 and not (presses > 3 and p.is_on_floor()):  # one take-off: stop at the landing
-		Input.action_press("jump")
-		await frames(2)
-		Input.action_release("jump")
-		await frames(3)
+		if hops_seen < ears:  # b40: a press after the last hop is a buffered jump on landing (a second take-off)
+			Input.action_press("jump")
+			await frames(2)
+			Input.action_release("jump")
+			await frames(3)
+		else:
+			await frames(5)
 		presses += 1
 		apex = maxf(apex, p.global_position.y - y0)
 		if hops_seen == ears and ears > 0 and n_lit < 0:
-			n_lit = 0
-			for b in re._beads:
-				if is_instance_valid(b) and b.material_override == re._bead_on: n_lit += 1
+			await frames(2)
+			var hs: Dictionary = main.get_node("HUD").hop_state()  # b40 MOVE: HUD ear icons replaced the head beads
+			n_lit = int(hs.lit) if float(hs.alpha) > 0.5 else -2
 		if snap != "" and hops_seen == mini(ears, 5) and presses < 20:
 			await shot(snap, 4)
 			snap = ""
 	apex = peak_y - y0
 	var lit := n_lit if ears > 0 else 0
-	var total: int = re._beads.size()
+	var total: int = int(main.get_node("HUD").hop_state().total)
 	# land and relight
 	for i in 240:
 		await physics_frame
@@ -89,9 +92,8 @@ func hop_run(mode: String, ears: int, snap := "") -> Array:
 		if p.is_on_floor(): break
 	apex = peak_y - y0
 	await frames(30)
-	var lit2 := 0
-	for b in re._beads:
-		if b.material_override == re._bead_on: lit2 += 1
+	var hs2: Dictionary = main.get_node("HUD").hop_state()  # landed: the icons have faded out and the hops are refreshed
+	var lit2: int = int(hs2.lit) if float(hs2.alpha) < 0.01 else -1
 	return [hops_seen, lit, total, lit2, apex]
 
 func run():
@@ -131,7 +133,7 @@ func run():
 			apexes[mode + str(ears)] = r[4]
 			check(r[0] == ears, "%s with %d ears: %d midair hops (got %d)" % [mode, ears, ears, r[0]])
 			if ears > 0:
-				check(r[2] == ears and r[1] == 0 and r[3] == ears, "%s %d ears: beads %d total, %d lit when all spent, %d relit on landing" % [mode, ears, r[2], r[1], r[3]])
+				check(r[2] == ears and r[1] == 0 and r[3] == ears, "%s %d ears: HUD ear icons %d total, %d lit when all spent, %d lit + faded out after landing" % [mode, ears, r[2], r[1], r[3]])
 	# b38 heights: one hop clears a ~1.55 m car roof (JUMP_H 1.9 / ground hop 1.8); ears add on top, never above the model
 	var PL = load("res://player/player.gd")
 	check(apexes["walk0"] > 1.6 and apexes["walk0"] < PL.reach_height(0) + 0.3, "walk 0 ears: apex %.2f m clears a car roof (model %.2f)" % [apexes["walk0"], PL.reach_height(0)])

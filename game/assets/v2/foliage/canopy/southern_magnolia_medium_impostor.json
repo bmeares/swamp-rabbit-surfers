@@ -1,0 +1,40 @@
+{
+  "source_glb": "game/assets/v2/foliage/canopy/southern_magnolia_medium.glb",
+  "tree_height_m": 8.800000190734863,
+  "frame_width_m": 10.380814519645407,
+  "frame_height_m": 20.761629039290813,
+  "center_height_m": 4.400000095367432,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "grey shade (AO x top light x variation) / 2.2, no colour: world/canopy.gd sets season_tint = the species leaf colour at tint_mix 1 (world/impostor.gdshader: tint * lum * 2.2); tree-local normals",
+  "generator": "assets-src/build_tree_canopy.py",
+  "quad_center_local": [
+    0,
+    4.400000095367432,
+    0
+  ]
+}

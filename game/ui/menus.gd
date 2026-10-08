@@ -33,6 +33,7 @@ const DISPLAY = preload("res://ui/display_prefs.gd")
 const UISIZE = preload("res://ui/ui_size.gd")
 const TOUCH = preload("res://ui/touch_controls.gd")
 const WARDROBE = preload("res://ui/wardrobe.gd")
+const A11Y = preload("res://ui/a11y_prefs.gd")
 const TOUCH_SCROLL = preload("res://ui/touch_scroll.gd")
 const ICONS = preload("res://ui/icons.gd")
 
@@ -308,7 +309,7 @@ func show_title():
 	var background := TextureRect.new()
 	background.name = "TitleBackground"
 	background.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	background.texture = load("res://ui/loading/b9_falls_ultra.png")
+	background.texture = load("res://ui/loading/b40_falls.png")
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -709,6 +710,19 @@ func hide_title():
 		title_cam.queue_free()
 		title_cam = null
 
+# b40 UX: the Scrapbook page over the pause screen (ui/scrapbook.gd). It is explore.page while open, so B / Esc and the
+# pad focus treat it like the Journal page it replaces.
+func open_scrapbook(tab := "") -> Control:
+	var ix := get_node_or_null("/root/Interact")
+	var ex = ix.get("explore") if ix else null
+	if pause_ui == null or not (ex is Node): return null
+	if ex.page and is_instance_valid(ex.page): ex.page.queue_free()
+	var page: Control = preload("res://ui/scrapbook.gd").new(ex, tab)
+	page.theme = pause_ui.theme if pause_ui.theme else make_theme()
+	pause_ui.add_child(page)
+	ex.page = page
+	return page
+
 # --- wardrobe (ui/wardrobe.gd; docs/CHECKPOINT-wardrobe.md) ---------------------------------------------------
 
 var wardrobe_ui: Control
@@ -892,6 +906,7 @@ func _settings(with_time: bool) -> VBoxContainer:
 			pick.tooltip_text = "The host chooses the weather." if weather.remote else "Choose weather or follow the calendar."
 			pick.item_selected.connect(func(i): weather.force(null if i == 0 else weather.STATES[i - 1]))
 			v.add_child(pick)
+	_accessibility(v)
 	var audio := get_node_or_null("/root/Audio")
 	if audio:
 		v.add_child(_label("Volume"))
@@ -900,6 +915,45 @@ func _settings(with_time: bool) -> VBoxContainer:
 			volume.scrollable = false
 		v.add_child(volumes)
 	return v
+
+# b40 UX: Settings -> Controls -> Accessibility. Sprint hold / toggle and Reduce motion are FEEL's (player/feel_prefs.gd,
+# live); colour-blind-safe lane colours and caption size are ui/a11y_prefs.gd; the rebind list opens in the pause menu.
+func _accessibility(v: VBoxContainer):
+	v.add_child(_label("Accessibility"))
+	var FEEL = load("res://player/feel_prefs.gd") if ResourceLoader.exists("res://player/feel_prefs.gd") else null
+	var add_toggle := func(nm: String, text: String, on: bool, f: Callable):
+		var t := CheckButton.new()
+		t.name = nm
+		t.text = text
+		t.button_pressed = on
+		t.toggled.connect(f)
+		v.add_child(t)
+	if FEEL:
+		add_toggle.call("SprintToggle", "Sprint: press to toggle (off: hold)", FEEL.sprint_toggle(), func(on): FEEL.set_sprint_toggle(on))
+		add_toggle.call("ReduceMotion", "Reduce motion (no camera roll, speed lines or FOV kick)", FEEL.reduce_motion(), func(on): FEEL.set_reduce_motion(on))
+	add_toggle.call("ColorBlind", "Colour-blind-safe lane colours", A11Y.colorblind(), func(on): A11Y.set_colorblind(on))
+	v.add_child(_label("Caption size"))
+	var cap := OptionButton.new()
+	cap.name = "CaptionSize"
+	for k in A11Y.CAPTION_ORDER: cap.add_item(k)
+	cap.selected = A11Y.CAPTION_ORDER.find(A11Y.caption_size())
+	cap.item_selected.connect(func(i): A11Y.set_caption_size(A11Y.CAPTION_ORDER[i]))
+	v.add_child(cap)
+	if pause_ui:
+		var rb := _button("Rebind keys and buttons", open_rebind)
+		rb.name = "Rebind"
+		v.add_child(rb)
+
+func open_rebind() -> Control:
+	var ix := get_node_or_null("/root/Interact")
+	var ex = ix.get("explore") if ix else null
+	if pause_ui == null: return null
+	if ex is Node and ex.page and is_instance_valid(ex.page): ex.page.queue_free()
+	var page: Control = preload("res://ui/rebind_panel.gd").new(ex if ex is Node else null)
+	page.theme = pause_ui.theme if pause_ui.theme else make_theme()
+	pause_ui.add_child(page)
+	if ex is Node: ex.page = page
+	return page
 
 func set_preset(p: String):
 	var e: Node3D = main.env
@@ -1001,7 +1055,7 @@ func confirm(host: Control, title: String, text: String, ok_text: String, cancel
 # long list: Game, World (time, season, weather), Display, Sound, Controls.
 const TOUCH_TABS := ["Game", "World", "Display", "Sound", "Controls"]
 const TAB_ICONS := {"Game": "gamepad", "World": "sun", "Display": "monitor", "Sound": "sound", "Controls": "keyboard"}
-const SETTING_GROUP := {"TIME OF DAY": "World", "SEASON": "World", "EVENTS": "World", "WEATHER": "World", "QUALITY": "Display",
+const SETTING_GROUP := {"ACCESSIBILITY": "Controls", "CAPTION SIZE": "Controls", "TIME OF DAY": "World", "SEASON": "World", "EVENTS": "World", "WEATHER": "World", "QUALITY": "Display",
 	"RENDER RESOLUTION": "Display", "DISPLAY": "Display", "PLAY": "Game", "TOUCH LOOK SENSITIVITY": "Controls", "VOLUME": "Sound"}
 
 func touch_theme(dp: float) -> Theme:
@@ -1216,32 +1270,22 @@ func _open_pause_touch() -> void:
 		return b
 	var story: GridContainer = section.call("Story & missions", "mission")
 	ibutton.call(story, "Mission help", "mission", func(): close_pause(); main.world_missions.open_help(), "Current mission · Help")
-	ibutton.call(story, "Show mission card", "card", func():
-		# b35: the HUD card is a peek (no minimize state); this turns guidance back on if hidden and shows it again
-		var guide = main.lifestyle.guide if main.lifestyle else null
-		if guide:
-			if main.save.get("mission_guidance_hidden",false):
-				main.save["mission_guidance_hidden"] = false
-				main.lifestyle.save()
-			guide.peek()
-		close_pause())
+	# b40 UX: "Show mission card" left the pause menu: J / D-pad up re-peeks the card in play (mission_guide.on_quest_log)
 	var map_b: Button = ibutton.call(story, "Mission map", "map", func(): close_pause(); main.map.visible = true)
 	if main.has_method("map_block_reason") and main.map_block_reason() != "":  # b36: greyed while a story beat blocks the map
 		map_b.disabled = true
 		map_b.tooltip_text = main.map_block_reason()
 	ibutton.call(story, "World Missions", "world", func(): close_pause(); main.world_missions.open_board())
+	# b40 UX: one Scrapbook (Journal, Postcards, Photo requests, Info cards, Collection) instead of four buttons
 	var explore_g: GridContainer = section.call("Explore & collect", "journal")
 	var ix := get_node_or_null("/root/Interact")
 	var ex = ix.get("explore") if ix else null
 	if ex is Node and ex.has_method("open_page"):
-		for k in ["Journal", "Postcards"]:
-			var b: Button = ibutton.call(explore_g, k, "journal" if k == "Journal" else "postcard", func(): ex.open_page(k))
-			b.name = k + "Button"
-			if ex.has_method("_count") and ex.main != null:
-				b.text = "%s   %s" % [k, ex._count(k)]
+		var sb_b: Button = ibutton.call(explore_g, "Scrapbook", "journal", func(): open_scrapbook(), "Journal · Postcards · Photo requests · Info cards · Collection")
+		sb_b.name = "ScrapbookButton"
 		v.child_entered_tree.connect(func(n): if n.name == "ExploreLinks": n.queue_free())
-	ibutton.call(explore_g, "Collection", "collection", func(): close_pause(); main.lifestyle.open_collection(), "Gear, perks & keepsakes")
-	ibutton.call(explore_g, "Info Cards", "info", func(): close_pause(); main.get_node("InfoCards").open_library())
+	else:
+		ibutton.call(explore_g, "Collection", "collection", func(): close_pause(); main.lifestyle.open_collection(), "Gear, perks & keepsakes")
 	var style_g: GridContainer = section.call("Rides, style & actions", "bike")
 	# b35 (Bennett): opens the Reedy Rides store where you stand; no trip to the shop (map fast travel is unchanged)
 	ibutton.call(style_g, "Visit Reedy Rides", "bike", func(): close_pause(); open_store())
@@ -1387,7 +1431,7 @@ func open_store():
 # the animation only changes their modulate (applied straight to the RenderingServer). _loading_tick runs
 # from process_frame and, during the build, from SceneTree.node_added (every node the builder adds), at most
 # 30 times a second, and presents a frame with RenderingServer.force_draw.
-const STILLS := ["b9_falls_ultra", "b9_unity_ultra", "b9_mchan_ultra"]
+const STILLS := ["b40_falls", "b40_unity", "b40_liberty"]  # b40 HERO: re-rendered from the b40 world
 const FACT_S := 5.0      # seconds per fact
 const FADE_S := 0.8      # cross-fade
 const FACT_W := 1100.0   # one line in the 1280 design canvas
@@ -1420,7 +1464,7 @@ func show_loading() -> Control:
 	bg.color = Color(0.1, 0.075, 0.06)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	c.add_child(bg)
-	var still := "res://ui/loading/b9_unity_ultra.png"
+	var still := "res://ui/loading/b40_unity.png"
 	if ResourceLoader.exists(still):
 		var tr := TextureRect.new()
 		tr.name = "LoadingStill"

@@ -280,13 +280,15 @@ func _closure_sweep(pos: Vector2):
 		for car in cars:
 			car.erase("leave_t")
 		return
+	var ev := _events()
+	var instant: bool = ev != null and ev.has_method("closure_instant") and ev.closure_instant()  # b40: no drive-out
 	for car in cars.duplicate():
 		if not _closed(car.xz):
 			car.erase("leave_t")
 			continue
 		if not car.has("leave_t"):
 			car.leave_t = _now
-		if not _seen(car.xz, pos) or _now - car.leave_t > LEAVE_S:
+		if instant or not _seen(car.xz, pos) or _now - car.leave_t > LEAVE_S:
 			_drop(car)
 
 func census(fill: bool, pos: Vector2):
@@ -381,7 +383,7 @@ func _spawn(ri: int, s: float, xz: Vector2) -> bool:
 		"model": names[rng.randi() % names.size()] if not names.is_empty() else "", "paint": PAINTS[rng.randi() % PAINTS.size()],
 		"node": null, "blocked": 0.0, "honked": false, "wheel": 0.0, "target": 0.0, "id": rng.randi(),
 		"jsig": -1, "ji": 0, "holds": [], "jdone": NOJ, "jwait": 0.0, "nxt": null,
-		"stall": 0.0, "obsb": false, "prox": null, "dead": false, "force": false}
+		"stall": 0.0, "obsb": false, "prox": null, "dead": false, "force": false, "room": INF}
 	_enter(car, ri)
 	car.v = car.v0
 	var f0: Vector2 = GEO.tangent(l, s) * dir  # in its lane and heading at once (a far car is next driven up to 0.1 s later)
@@ -786,6 +788,9 @@ func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
 					car.pause = 2.0
 				elif tg < stop_gap:
 					stop_gap = tg
+	# b40 ROBUST: the room this car has ahead (leader's bumper or its stop line): a holder that is about to stop with its tail in
+	# a junction box is not "clearing" it (_clearing; check_traffic's overlaps at E McBee Ave / the living street off it)
+	car.room = 0.0 if car.pause > 0.0 or car.obsb else minf(lead_d - CAR_LEN if lead != null else INF, stop_gap)  # obsb: a parked car / person ahead
 	# --- longitudinal control (IDM), then the hard limits
 	var vt: float = car.target
 	if nx != null and nx.ri >= 0 and nx.slow and rem < 60.0:  # ease off for the turn
@@ -896,8 +901,12 @@ func _clearing(h: Dictionary, jk: Vector2i) -> bool:
 				rec = x
 		if rec == null:
 			return false
-		var pastd: float = (o.s - rec.sx) * o.dir if rec.ri == o.ri else o.xz.distance_to(rec.xz)
+		# b40 ROBUST: on another road, measured along its centre line (o.xz has the lane offset: a car that had just turned
+		# looked 1.3 m clear, the box was handed on, and it stopped 3.5 m in for a parked car: check_traffic's overlaps)
+		var pastd: float = (o.s - rec.sx) * o.dir if rec.ri == o.ri else GEO.at(roads[o.ri].line, o.s).distance_to(rec.xz)
 		if pastd < 1.0 or (JOUT - pastd) / maxf(o.v, 0.5) > CLEAR_T:
+			return false
+		if o.get("room", INF) < JOUT - pastd + 1.0:  # b40: it stops before its tail is out of the box
 			return false
 		var ir: PackedFloat32Array = inter[o.ri]  # about to cross another box of this cluster: not leaving
 		var ik: Array = inter_k[o.ri]

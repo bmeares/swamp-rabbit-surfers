@@ -1,18 +1,28 @@
 extends Node3D
-# A bounded Main Street Christmas rehearsal; outdoor world is suspended by Lifestyle.
-# b39 RHYTHM: the trick show (ui/parade_track.gd) drives the crowd: `hype` (0..1, the cheer meter) sets how hard the
-# spectators sway and how loud the cheer bed is, `hype_level` (0..3) how many of them wave, trick_landed() makes the
-# nearby crowd hop, and cheer_burst() fires curbside confetti and a swell of cheering. perform() plays an exaggerated
-# parade pose for each trick on the rider (wheelie nose-up, hop/superman/tabletop airborne, twirl double spin, skating
-# backwards) with a sparkle burst and a landing ring. The street is dressed for a December night: glowing windows with
-# mullions, lit shop windows, wreaths on storefronts and lamp posts, garlands with bulbs, light-wrapped street trees,
-# bunting bulbs, snow caps, and a two-deep standing crowd behind the 72 spectators whose arms, bounce, jumps and signs
-# are driven by the cheer level in a vertex shader (one MultiMesh, no per-frame CPU work). Everything repeated is a
-# MultiMesh with a shared material; glow comes from the camera Environment.
+# b40 EVENTS: Mary's Christmas trick parade on the REAL Main St (it ran on a bounded set at y = 5000 until 2.18). The rider
+# rolls north with Santa's float along the last stretch of the real Poinsettia Christmas Parade route, from Court Square
+# (McBee Ave) past Washington and Coffee St to the finish at North St, in the evening. The outdoor world stays up (lifestyle
+# hides it for scenes; build() brings World back), Main St is closed for the run (Events.hold_closure: no cars, parked cars,
+# buses or trolley), the spectators and a two-to-three-deep standing crowd line the real sidewalks behind the real kerb
+# (clear of lamp posts and street trees), wreaths hang on the real lamp posts, bunting with bulbs crosses the street and the
+# street trees are wrapped in lights. The rider is carried along the route (physics off), so nothing can block them or let
+# them fall out of it; the route position follows the trick show's own clock (ui/parade_track.gd DURATION), so the finish
+# line is reached as the show ends. The hour is set to evening for the run and put back afterwards.
+# b39 RHYTHM (unchanged): `hype` (0..1, the cheer meter) sets how hard the spectators sway and how loud the cheer bed is,
+# `hype_level` (0..3) how many of them wave, trick_landed() makes the nearby crowd hop, cheer_burst() fires curbside
+# confetti and a swell of cheering, perform() plays the exaggerated pose for each trick.
+const EVENTS_PATH := ["McBee Avenue", "North Street"]   # the run: Court Square to the finish at North St
+const CLOSE_PATH := ["Broad Street", "Beattie Place"]    # the closure, a block beyond both ends
+const EVENING := {"winter": 18.6, "fall": 19.4, "spring": 20.2, "summer": 20.8}
+const TRACK := preload("res://ui/parade_track.gd")
+const PARADE_AUDIO := "res://assets/audio/parade/%s.ogg"   # b40: tools/audio/b40_parade_audio.py
+var sting := AudioStreamPlayer.new()
+var _sting_at := -10.0
 var life: Node
 var camera: Camera3D
 var audience: Array[Node3D] = []
 var float_node: Node3D
+var stage: Node3D                 # top-level holder: everything placed in world coordinates
 var elapsed := 0.0
 var cheers := AudioStreamPlayer.new()
 var music := AudioStreamPlayer.new()
@@ -28,6 +38,7 @@ var burst_strength := 0.0
 var confetti: Array[CPUParticles3D] = []
 var _anims: Array = []      # AnimationPlayer or null, per audience member
 var _base_y := PackedFloat32Array()
+var _aud_s := PackedFloat32Array()   # each spectator's distance along the route
 var _cheer_db := -16.0
 var crowd_mat: ShaderMaterial    # the standing rows' shader (hype, level, burst uniforms)
 var crowd_rows: MultiMeshInstance3D
@@ -38,6 +49,14 @@ var pose_kind := ""
 var pose_t := 0.0
 var pose_dur := 1.0
 var _base_clip := ""
+var route := PackedVector2Array()
+var route_len := 0.0
+var route_s := 0.0                # the rider's distance along the route
+var _hour_back := -1.0
+var _ev: Node
+var _w: Node
+var _lamps: Array = []            # Main St lamp transforms along the route
+var _trees: Array = []            # street trees along the route (Vector2)
 const CROWD_SHADER := """
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
@@ -45,7 +64,7 @@ uniform float hype = 0.0;
 uniform float level = 0.0;
 uniform float burst = 0.0;
 uniform float since = 9.0;
-uniform float rider_z = 0.0;
+uniform vec2 rider_xz = vec2(0.0);
 uniform float reach = 14.0;
 varying vec3 col;
 const vec3 SHIRTS[8] = vec3[8](vec3(.80,.16,.18), vec3(.13,.45,.30), vec3(.95,.78,.30), vec3(.20,.35,.70),
@@ -70,76 +89,81 @@ void vertex() {
 		VERTEX.y += sin(TIME * 4.0 + ph) * .1 * show;
 	}
 	float bounce = max(0.0, sin(TIME * 6.5 + ph * 4.0)) * (.04 + .14 * hype) * step(.5, level);
-	float d = abs((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).z - rider_z);
+	vec4 o = MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
+	float d = distance(o.xz, rider_xz);
 	float jump = max(0.0, sin(since * 9.0 - d * .18 - ph * .3)) * .4 * burst * clamp(1.0 - since / 1.4, 0.0, 1.0) * step(d, reach);
 	VERTEX.y += bounce + jump;
 	col = part < .5 ? shirt : part < 1.5 ? skin : part < 3.5 ? shirt * .85 : (INSTANCE_CUSTOM.r > .5 ? vec3(.95,.93,.85) : vec3(.85,.15,.2));
 }
 void fragment() { ALBEDO = col; ROUGHNESS = .9; }
 """
+
+# --- the route -------------------------------------------------------------------------------------------------------
+func _ground(q: Vector2) -> Vector3:
+	var m: Node = life.main if life else null
+	if m and m.has_method("ground") and m.has_node("World"): return m.ground(q)
+	return Vector3(q.x, 0.0, q.y)
+
+func _at(s: float) -> Array:  # [xz, unit direction] along the route
+	return _ev.path_at(route, clampf(s, 0.0, route_len))
+
+func _heading(d: Vector2) -> float:  # -Z looks along d
+	return atan2(-d.x, -d.y)
+
+func _hw(q: Vector2) -> float:
+	return _ev.kerb_hw(q) if _ev and _ev.has_method("kerb_hw") else 8.5
+
+func _route_points():
+	_ev = get_node_or_null("/root/Events")
+	if _ev and _ev.has_method("main_st_path"):
+		route = _ev.main_st_path(EVENTS_PATH)
+	if route.size() < 2:  # no road graph (stand-alone): a straight 340 m street north from Court Square
+		route = PackedVector2Array([Vector2(149, -462), Vector2(270, -780)])
+	route_len = 0.0
+	for i in route.size() - 1: route_len += route[i].distance_to(route[i + 1])
+
+# Where lifestyle puts the rider right after build(): this node's position + (-2, .22, 20). Keep that on the route start.
+func start_transform() -> Transform3D:
+	var a := _at(0.0)
+	var q: Vector2 = a[0] + a[1].orthogonal() * 1.8
+	return Transform3D(Basis(Vector3.UP, _heading(a[1])), _ground(q) + Vector3.UP * 0.02)
+
 func build():
-	position = Vector3(0,5000,0)
-	var old_room = life.room
-	life.room = self
-	life.box(Vector3(0,-.15,-36),Vector3(30,.3,155),Color("323d45"),true)
-	for side in [-1,1]:
-		life.box(Vector3(side*10,.1,-36),Vector3(8,.2,155),Color("d6d7ce"),true)
-		for i in 10:
-			var z := 25.0-i*13
-			# Main Street's paired brick storefronts, display windows and snowy cornices.
-			life.box(Vector3(side*15,4,z),Vector3(6,8,11.8),Color("9a624c") if i%2==0 else Color("7f8c7d"))
-			life.box(Vector3(side*11.9,1.7,z),Vector3(.15,2.5,8),Color("183d49"))
-			life.box(Vector3(side*11.7,3.2,z),Vector3(.6,.25,10),Color("faf4dd"))
-			life.box(Vector3(side*15,8.05,z),Vector3(6.2,.2,12),Color("f3f6f3"))
-			life.box(Vector3(side*6.4,.8,z),Vector3(.12,1.6,12),Color("cfb377"))
-			life.box(Vector3(side*8.1,2,z),Vector3(.12,4,.12),Color("253c3c"))
-			life.box(Vector3(side*6.4,1.63,z),Vector3(.22,.07,12),Color("f4f7fa"))  # snow along the barrier top
-		var extras: Array = life.main.content.data.npcs.npcs.filter(func(n): return not n.get("story", false))  # no doubles of story people
-		for i in 36:
-			var n: Dictionary = extras[(i*7+side+100)%extras.size()]
-			var body: Node3D=life.main.content.npc_body(n)
-			if body.has_meta("lod1"):
-				var low: Node3D=body.get_meta("lod1");body.free();body=low
-			for mesh in body.find_children("*","MeshInstance3D",true,false):
-				mesh.visibility_range_begin=0;mesh.visibility_range_end=0
-			body.position=Vector3(side*(7.2+(i%2)*1.3),.2,23-i*3.4)
-			body.rotation.y=side*PI/2
-			add_child(body);audience.append(body)
-			var ap: AnimationPlayer=body.get_meta("anim") if body.has_meta("anim") else null
-			_anims.append(ap);_base_y.append(body.position.y)
-			if ap:
-				if i%5==0 and ap.has_animation("wave"):ap.play("wave")
-				else: ap.pause()
-	var windows := MultiMeshInstance3D.new()
-	windows.multimesh = MultiMesh.new()
-	windows.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	windows.multimesh.use_colors = true
-	var pane := BoxMesh.new(); pane.size = Vector3(.18,1.5,1.35)
-	var glass := StandardMaterial3D.new(); glass.vertex_color_use_as_albedo = true
-	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pane.material = glass
-	windows.multimesh.mesh = pane
-	windows.multimesh.instance_count = 160
-	var window_index := 0
-	for side in [-1,1]:
-		for block in 10:
-			for floor_height in [4.7,6.7]:
-				for offset in [-4,-1.4,1.4,4]:
-					windows.multimesh.set_instance_transform(window_index,Transform3D(Basis(),Vector3(side*11.9,floor_height,25-block*13+offset)))
-					windows.multimesh.set_instance_color(window_index,Color("ffe0a0") if window_index%4 else Color("426179"))
-					window_index+=1
-	add_child(windows)
+	_route_points()
+	var m: Node = life.main
+	_w = m.get_node_or_null("World")
+	# The outdoor world stays: lifestyle hid it for the scene, bring it back (it restores the rest on exit).
+	if _w and life.concert_hidden.has(_w):
+		_w.visible = life.concert_hidden[_w][0]
+		_w.process_mode = life.concert_hidden[_w][1]
+		life.concert_hidden.erase(_w)
+	if _ev and _ev.has_method("hold_closure"):
+		_ev.hold_closure("story_parade", _ev.main_st_path(CLOSE_PATH))
+	if m.env:
+		_hour_back = m.env.hour
+		m.env.set_hour(EVENING.get(m.env.season, 19.4))
+	position = start_transform().origin - Vector3(-2, .22, 20)
+	stage = Node3D.new()
+	stage.name = "ParadeStreet"
+	stage.top_level = true
+	add_child(stage)
+	_collect_street()
+	_build_audience()
 	_build_dressing()
 	_build_crowd_rows()
-	float_node=Node3D.new();add_child(float_node);life.room=float_node
+	float_node = Node3D.new()
+	float_node.top_level = true
+	add_child(float_node)
+	var old_room = life.room
+	life.room = float_node
 	life.box(Vector3(0,.5,0),Vector3(3,1,5),Color("b33436"))
 	life.box(Vector3(0,1.1,0),Vector3(3.2,.3,5.2),Color("e2bd60"))
 	for x in [-1.45,1.45]:
 		for z in [-1.6,1.6]:life.box(Vector3(x,.3,z),Vector3(.4,.6,.7),Color("252e36"))
-	var santa: Node3D=life.main.content.npc_body({"id":"parade_santa","body_type":"average","sex":"male","age_band":"senior","hair":"long","outfit_style":"business","outfit_colour":"#E53137","skin_colour":"#F7D9C4","hair_colour":"#FFFFFF"})
+	var santa: Node3D=m.content.npc_body({"id":"parade_santa","body_type":"average","sex":"male","age_band":"senior","hair":"long","outfit_style":"business","outfit_colour":"#E53137","skin_colour":"#F7D9C4","hair_colour":"#FFFFFF"})
 	if santa.has_meta("lod1"): santa.get_meta("lod1").free()
 	santa.position=Vector3(0,1.25,0);santa.rotation.y=PI;float_node.add_child(santa)
-	var santa_anim: AnimationPlayer = santa.get_meta("anim")
+	var santa_anim: AnimationPlayer = santa.get_meta("anim") if santa.has_meta("anim") else null
 	if santa_anim and santa_anim.has_animation("wave"): santa_anim.play("wave")
 	var hat:=MeshInstance3D.new();hat.mesh=CylinderMesh.new();hat.mesh.top_radius=0;hat.mesh.bottom_radius=.2;hat.mesh.height=.55
 	hat.position=Vector3(0,1.95,0);hat.material_override=StandardMaterial3D.new();hat.material_override.albedo_color=Color("df253b");santa.add_child(hat)
@@ -148,39 +172,105 @@ func build():
 	var beard:=MeshInstance3D.new();beard.mesh=SphereMesh.new();beard.mesh.radius=.14;beard.mesh.height=.35;beard.position=Vector3(0,1.46,-.15);beard.material_override=pom.material_override;santa.add_child(beard)
 	var sign:=Label3D.new();sign.text="BIKE WALK GREENVILLE\nSafe streets for everyone · Santa’s parade";sign.position=Vector3(0,1,2.7);sign.font_size=40;sign.pixel_size=.005;float_node.add_child(sign)
 	life.room=old_room
-	var snow:=CPUParticles3D.new();snow.amount=200;snow.lifetime=9;snow.preprocess=9
-	snow.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX;snow.emission_box_extents=Vector3(12,1,65);snow.position=Vector3(0,10,-35)
-	snow.direction=Vector3(.15,-1,.12);snow.spread=12;snow.initial_velocity_min=.7;snow.initial_velocity_max=1.3;snow.gravity=Vector3(0,-.15,0)
-	snow.mesh=QuadMesh.new();snow.mesh.size=Vector2(.09,.09)
-	var snow_mat:=StandardMaterial3D.new();snow_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;snow_mat.albedo_color=Color.WHITE;snow_mat.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED;snow.mesh.material=snow_mat
-	add_child(snow)
-	camera=Camera3D.new();camera.fov=60;add_child(camera)
-	var environment:=Environment.new();environment.background_mode=Environment.BG_COLOR;environment.background_color=Color("182a40")
-	environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;environment.ambient_light_color=Color("d5e4ff");environment.ambient_light_energy=1.1
-	# soft bloom on the lit windows, bulbs and shop fronts (mobile-renderer glow; one full-screen pass)
-	environment.glow_enabled=true;environment.glow_intensity=.7;environment.glow_bloom=0.0;environment.glow_hdr_threshold=.82
-	environment.glow_blend_mode=Environment.GLOW_BLEND_MODE_SOFTLIGHT
-	camera.environment=environment;camera.make_current()
+	if m.env and m.env.season == "winter":  # snow only when it is winter in the world
+		var snow:=CPUParticles3D.new();snow.amount=160;snow.lifetime=7;snow.preprocess=7;snow.local_coords=false
+		snow.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX;snow.emission_box_extents=Vector3(14,1,22);snow.position=Vector3(0,9,-10)
+		snow.direction=Vector3(.15,-1,.12);snow.spread=12;snow.initial_velocity_min=.7;snow.initial_velocity_max=1.3;snow.gravity=Vector3(0,-.15,0)
+		snow.mesh=QuadMesh.new();snow.mesh.size=Vector2(.09,.09)
+		var snow_mat:=StandardMaterial3D.new();snow_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;snow_mat.albedo_color=Color.WHITE;snow_mat.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED;snow.mesh.material=snow_mat
+		float_node.add_child(snow)
+	camera=Camera3D.new();camera.fov=60;camera.top_level=true;add_child(camera)
+	var pc: Camera3D = m.me().cam if m.me() and "cam" in m.me() and m.me().cam else null
+	if pc:
+		camera.far = pc.far; camera.near = pc.near; camera.attributes = pc.attributes; camera.cull_mask = pc.cull_mask
+	camera.make_current()
 	_build_sparkle()
-	cheers.stream=load("res://assets/v2/audio/crowd_stadium.ogg");cheers.stream.loop=true;cheers.bus="SFX" if AudioServer.get_bus_index("SFX")>=0 else "Master";cheers.volume_db=-14;add_child(cheers);cheers.play()
+	# b40: a Christmas street crowd (claps, kids' woo!s, sleigh bells, a distant drumline), not the ballpark bed with its organ
+	cheers.stream=load(PARADE_AUDIO % "parade_street_cheer" if ResourceLoader.exists(PARADE_AUDIO % "parade_street_cheer") else "res://assets/v2/audio/parade_crowd_cheer.ogg");cheers.stream.loop=true
+	cheers.bus="SFX" if AudioServer.get_bus_index("SFX")>=0 else "Master";cheers.volume_db=-14;add_child(cheers);cheers.play()
+	sting.bus=cheers.bus;sting.volume_db=-12;add_child(sting)
 	_build_confetti()
 	# b39: the Christmas parade track (brass, glockenspiel, sleigh bells; b37 AUDIO) now that the show has no timing grid
 	var song := "res://assets/v3/audio/music/holiday_parade.ogg"
 	music.stream=load(song if ResourceLoader.exists(song) else "res://assets/v3/audio/missions/parade_roll.ogg");music.stream.loop=true;music.bus="Music";music.volume_db=-8;add_child(music);music.play()
+	_place_rider(0.0)
+
+# Lamp posts and street trees along the route (from the built world), for the wreaths, the light wraps and crowd gaps.
+func _collect_street():
+	var near := func(q: Vector2, pad: float) -> bool:
+		return _ev.dist_to_path(route, q) < _hw(q) + pad if _ev else false
+	if _w and "props" in _w:
+		for xf: Transform3D in _w.props.get("lamp_post_main_st", []):
+			var q := Vector2(xf.origin.x, xf.origin.z)
+			if near.call(q, 3.0): _lamps.append(xf)
+	if _w and "tree_spots" in _w:
+		for q in _w.tree_spots:
+			if near.call(q, 2.5) and _ev.dist_to_path(route, q) > 3.0: _trees.append(q)
+
+func _clear_of_street_things(q: Vector2, r: float) -> bool:
+	for xf: Transform3D in _lamps:
+		if Vector2(xf.origin.x, xf.origin.z).distance_to(q) < r: return false
+	for t in _trees:
+		if t.distance_to(q) < r + .35: return false
+	return true
+
+func _build_audience():
+	var extras: Array = life.main.content.data.npcs.npcs.filter(func(n): return not n.get("story", false))  # no doubles of story people
+	for i in 72:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var s := (float(i / 2) + .5) * (route_len + 30.0) / 36.0 - 10.0
+		var a := _at(s)
+		var across: Vector2 = a[1].orthogonal() * side
+		var q: Vector2 = a[0] + across * (_hw(a[0]) + .7)
+		for k in 6:  # step along the curb until clear of a lamp post or a tree
+			if _clear_of_street_things(q, .7): break
+			q += a[1] * .9
+		var n: Dictionary = extras[(i*7+int(side)+100)%extras.size()]
+		var body: Node3D=life.main.content.npc_body(n)
+		if body.has_meta("lod1"):
+			var low: Node3D=body.get_meta("lod1");body.free();body=low
+		for mesh in body.find_children("*","MeshInstance3D",true,false):
+			mesh.visibility_range_begin=0;mesh.visibility_range_end=0
+		body.position=_ground(q)+Vector3.UP*.02
+		body.rotation.y=_heading(-across)
+		stage.add_child(body);audience.append(body)
+		var ap: AnimationPlayer=body.get_meta("anim") if body.has_meta("anim") else null
+		_anims.append(ap);_base_y.append(body.position.y);_aud_s.append(s)
+		if ap:
+			if i%5==0 and ap.has_animation("wave"):ap.play("wave")
+			else: ap.pause()
+
+func _place_rider(dt: float):
+	var p=life.main.me()
+	if not p: return
+	var a := _at(route_s)
+	var dir: Vector2 = a[1]
+	var left: Vector2 = dir.orthogonal()  # Vector2.orthogonal() is the left-hand side in xz
+	var q: Vector2 = a[0] + left * 1.8
+	p.global_position=_ground(q)+Vector3.UP*.02
+	p.rotation.y=_heading(dir)
+	if dt > 0.0: p._animate(dt)
+	# Santa's float rolls 9 m ahead, on the other half of the street
+	var f := _at(route_s + 9.0)
+	var fq: Vector2 = f[0] - left * 1.4
+	float_node.global_transform = Transform3D(Basis(Vector3.UP, _heading(f[1])), _ground(fq))  # the float runs along its -Z
+	var portrait: bool = get_viewport().get_visible_rect().size.y > get_viewport().get_visible_rect().size.x
+	var fwd := Vector3(dir.x, 0, dir.y)
+	var right := Vector3(-left.x, 0, -left.y)
+	# behind and above, over the middle of the street (a side camera on the real street ran into curb trees and signal arms)
+	var eye: Vector3 = p.global_position + (fwd * -13.0 + Vector3.UP * 5.2 if portrait else right * 2.4 + fwd * -9.0 + Vector3.UP * 4.4)
+	camera.global_position = eye
+	camera.look_at(p.global_position + Vector3.UP + fwd * 6.0 + right * 1.2)
+
 func _process(dt):
 	if is_queued_for_deletion() or life.concert_return.is_empty(): return
 	elapsed+=dt
 	var p=life.main.me()
 	if not p:return
-	var z:=20.0-minf(110,elapsed*1.7)
-	p.global_position=global_position+Vector3(-2,.22,z)
-	p.rotation.y=0
-	p._animate(dt)
+	var track_t: float = life.panel.elapsed if is_instance_valid(life.panel) and "elapsed" in life.panel else elapsed
+	route_s = clampf(track_t / TRACK.DURATION, 0.0, 1.0) * route_len
+	_place_rider(dt)
 	_pose_tick(p, dt)
-	float_node.position=Vector3(1,0,z-8)
-	var portrait: bool = get_viewport().get_visible_rect().size.y > get_viewport().get_visible_rect().size.x
-	camera.global_position=global_position+(Vector3(0,5.2,z+13) if portrait else Vector3(5,4.2,z+8))
-	camera.look_at(p.global_position+Vector3(1 if portrait else 0,1,-4))
 	excitement=maxf(0,excitement-dt)
 	var since := elapsed-burst_at
 	var swell := burst_strength*clampf(1.0-since/2.5,0.0,1.0)
@@ -188,14 +278,13 @@ func _process(dt):
 	_cheer_db = lerpf(_cheer_db,want,minf(1.0,dt*4.0))
 	cheers.volume_db=_cheer_db
 	var sway := .02+.06*hype
-	var pz: float = p.global_position.z-global_position.z
 	for i in audience.size():
 		var b:=audience[i]
 		b.rotation.z=sin(elapsed*(2.0+2.0*hype)+i)*sway
 		# hops ripple outward from the rider after a trick (and along the whole street on a cheer burst)
 		var lift := 0.0
 		if since<1.4:
-			var d:=absf(b.position.z-pz)
+			var d:=absf(_aud_s[i]-route_s)
 			if d<14.0+40.0*burst_strength:
 				lift=maxf(0.0,sin(since*9.0-d*.18))*(.22+.18*burst_strength)*(1.0-since/1.4)
 		if hype_level>=2: lift=maxf(lift,maxf(0.0,sin(elapsed*7.0+i*1.7))*.06*(hype_level-1))
@@ -203,12 +292,17 @@ func _process(dt):
 	if crowd_mat:
 		crowd_mat.set_shader_parameter("hype",hype);crowd_mat.set_shader_parameter("level",float(hype_level))
 		crowd_mat.set_shader_parameter("since",since);crowd_mat.set_shader_parameter("burst",maxf(burst_strength,.5) if since<1.4 else 0.0)
-		crowd_mat.set_shader_parameter("rider_z",p.global_position.z);crowd_mat.set_shader_parameter("reach",14.0+40.0*burst_strength)
+		crowd_mat.set_shader_parameter("rider_xz",Vector2(p.global_position.x,p.global_position.z));crowd_mat.set_shader_parameter("reach",14.0+40.0*burst_strength)
 	if _ring_t<.45:
 		_ring_t+=dt
 		var k:=_ring_t/.45
 		land_ring.scale=Vector3.ONE*(.4+2.6*k);land_ring.transparency=k;land_ring.visible=k<1.0
-	for c in confetti: c.position.z=pz-7.0  # ahead of the rider: the side camera sits ~8 m behind, so no quad fills the lens
+	# curbside confetti 7 m ahead of the rider: the side camera sits ~8 m behind, so no quad fills the lens
+	var c7 := _at(route_s + 7.0)
+	for j in confetti.size():
+		var side := -1.0 if j == 0 else 1.0
+		var cq: Vector2 = c7[0] - c7[1].orthogonal() * side * (_hw(c7[0]) - .4)  # side -1 = left kerb, firing right (local +X)
+		confetti[j].global_transform = Transform3D(Basis(Vector3.UP, _heading(c7[1])), _ground(cq) + Vector3.UP * 1.4)
 
 # ---- the rider's parade tricks ----------------------------------------------------------------------------------------
 func perform(kind: String, dur: float):
@@ -253,15 +347,29 @@ func _spark(p):
 func _exit_tree():
 	var p=life.main.me() if life and life.main else null
 	if p and p.visual and pose_kind!="": p.visual.transform=Transform3D.IDENTITY
+	if _ev and is_instance_valid(_ev) and _ev.has_method("release_closure"): _ev.release_closure("story_parade")
+	if _hour_back >= 0.0 and life and life.main and life.main.env:
+		life.main.env.set_hour(_hour_back)
+		_hour_back = -1.0
+
+func _sting(id: String, db: float):  # a light sleigh-bell / brass sting, never more than one every 1.5 s
+	if elapsed - _sting_at < 1.5 or not ResourceLoader.exists(PARADE_AUDIO % id): return
+	_sting_at = elapsed
+	sting.stream = load(PARADE_AUDIO % id)
+	sting.volume_db = db
+	sting.play()
 
 func trick_landed(big: bool):
 	excitement=2.0
+	if big: _sting("parade_sting_bells", -13.0)
 	if big: cheer_burst(1)
 	elif elapsed-burst_at>1.4: burst_at=elapsed;burst_strength=0.0
 
 func cheer_burst(level: int):
 	burst_at=elapsed
 	burst_strength=clampf(.4+.2*level,0.0,1.0)
+	_sting_at = -10.0
+	_sting("parade_sting_brass", -12.0)
 	for c in confetti: c.restart()
 
 func _crowd_wave():  # more of the curb waves as the hype climbs: every 5th, 4th, 3rd, then every other spectator
@@ -311,73 +419,57 @@ static func _unlit(vertex_colors := true, c := Color.WHITE) -> StandardMaterial3
 	m.vertex_color_use_as_albedo=vertex_colors;m.albedo_color=c
 	return m
 
-# The December dressing: all repeated pieces are MultiMeshes sharing one material each.
+# The December dressing on the real street: all repeated pieces are MultiMeshes sharing one material each.
 func _build_dressing():
 	var bulb:=SphereMesh.new();bulb.radial_segments=8;bulb.rings=4;bulb.radius=.11;bulb.height=.22;bulb.material=_unlit()
-	var big_bulb:=SphereMesh.new();big_bulb.radial_segments=8;big_bulb.rings=4;big_bulb.radius=.24;big_bulb.height=.48;big_bulb.material=_unlit(false,Color(1,.9,.62))
-	var lamps:=[];var bxf:=[];var bcol:=[]
 	var wreath:=TorusMesh.new();wreath.inner_radius=.2;wreath.outer_radius=.4;wreath.rings=12;wreath.ring_segments=6
 	var wm:=StandardMaterial3D.new();wm.albedo_color=Color("1f5a35");wm.roughness=.9;wreath.material=wm
 	var bow:=BoxMesh.new();bow.size=Vector3(.06,.16,.22);bow.material=_unlit(false,Color("d8283a"))
-	var wxf:=[];var bowxf:=[]
-	var garland:=BoxMesh.new();garland.size=Vector3(.22,.22,1.0);var gm:=StandardMaterial3D.new();gm.albedo_color=Color("24603a");gm.roughness=.95;garland.material=gm
-	var gxf:=[]
-	var mull:=BoxMesh.new();mull.size=Vector3(.05,1.0,1.0);var mm_mat:=StandardMaterial3D.new();mm_mat.albedo_color=Color("2a2320");mull.material=mm_mat
-	var mxf:=[]
-	var shop:=BoxMesh.new();shop.size=Vector3(.04,2.3,7.6);shop.material=_unlit()
-	var sxf:=[];var scol:=[]
-	var cone:=CylinderMesh.new();cone.top_radius=0.0;cone.bottom_radius=.95;cone.height=3.4;cone.radial_segments=8;cone.rings=1
-	var cm:=StandardMaterial3D.new();cm.albedo_color=Color("1d4a33");cm.roughness=.95;cone.material=cm
-	var txf:=[]
+	var bxf:=[];var bcol:=[];var wxf:=[];var bowxf:=[]
 	var palette:=[Color(1,.38,.36),Color(.42,.95,.62),Color(1,.86,.5),Color(.5,.78,1),Color(1,.95,.85)]
-	for side in [-1,1]:
-		for i in 10:
-			var z:=25.0-i*13
-			var face:=Basis(Vector3.FORWARD,PI*.5)  # torus ring turned to face the street
-			lamps.append(Transform3D(Basis(),Vector3(side*8.1,4,z)))
-			wxf.append(Transform3D(face,Vector3(side*8.1,3.05,z)))  # lamp-post wreath
-			bowxf.append(Transform3D(Basis(),Vector3(side*8.1,2.7,z)))
-			wxf.append(Transform3D(face,Vector3(side*11.75,3.85,z)))           # storefront wreath over the shop window
-			bowxf.append(Transform3D(Basis(),Vector3(side*11.68,3.5,z)))
-			for g in 10:  # garland along the awning edge, with bulbs
-				var gz:=z-4.5+g
-				gxf.append(Transform3D(Basis(Vector3.RIGHT,.25*sin(g*1.3)),Vector3(side*11.4,3.38-.06*sin(g*PI/9.0*9.0),gz)))
-				bxf.append(Transform3D(Basis(),Vector3(side*11.28,3.28,gz+.5)));bcol.append(palette[(g+i)%palette.size()])
-			# lit display window: warm interior glow behind the glass
-			sxf.append(Transform3D(Basis(),Vector3(side*11.8,1.7,z)));scol.append(Color(1,.84,.55) if (i+side)%3 else Color(1,.72,.62))
-			# a light-wrapped street tree between storefront pairs
-			var tz:=z-6.5
-			txf.append(Transform3D(Basis(),Vector3(side*10.9,1.9,tz)))
-			for k in 18:
-				var a:=k*2.4;var h:=.35+k*.16;var r:=.92*(1.0-(h-.2)/3.4)+.05
-				bxf.append(Transform3D(Basis(),Vector3(side*10.9+cos(a)*r,.2+h,tz+sin(a)*r)));bcol.append(Color(1,.92,.7) if k%3 else palette[k%palette.size()])
-	# window mullions (a cross on every upper window)
-	for side in [-1,1]:
-		for block in 10:
-			for floor_height in [4.7,6.7]:
-				for offset in [-4,-1.4,1.4,4]:
-					var at:=Vector3(side*11.79,floor_height,25-block*13+offset)
-					mxf.append(Transform3D(Basis().scaled(Vector3(1,1.5,.06)),at))
-					mxf.append(Transform3D(Basis().scaled(Vector3(1,.06,1.35)),at))
-	# bunting strings across the street every 15 m, with bigger bulbs
-	var line:=BoxMesh.new();line.size=Vector3(20,.03,.03);var lm:=StandardMaterial3D.new();lm.albedo_color=Color("1a1a1a");line.material=lm
+	# wreaths with bows on the real Main St lamp posts, turned to face the street
+	for xf: Transform3D in _lamps:
+		var q := Vector2(xf.origin.x, xf.origin.z)
+		var c: Vector2 = Geometry2D.get_closest_point_to_segment(q, route[0], route[route.size() - 1])
+		for i in route.size() - 1:
+			var ci := Geometry2D.get_closest_point_to_segment(q, route[i], route[i + 1])
+			if ci.distance_to(q) < c.distance_to(q): c = ci
+		var to_st: Vector2 = (c - q).normalized()
+		var at: Vector3 = xf.origin + Vector3(to_st.x, 0, to_st.y) * .2 + Vector3.UP * 3.05
+		var face := Basis(Vector3.UP, _heading(to_st)) * Basis(Vector3.RIGHT, PI * .5)
+		wxf.append(Transform3D(face, at))
+		bowxf.append(Transform3D(Basis(Vector3.UP, _heading(to_st)), at + Vector3.DOWN * .35 + Vector3(to_st.x, 0, to_st.y) * .05))
+	# light-wrapped street trees: a spiral of bulbs round the trunk and the lower crown
+	for t in _trees:
+		var g := _ground(t)
+		for k in 22:
+			var a:=k*2.4;var h:=.4+k*.17;var r:=.38+.5*clampf((h-1.6)/2.0,0.0,1.0)
+			bxf.append(Transform3D(Basis(),g+Vector3(cos(a)*r,h,sin(a)*r)));bcol.append(Color(1,.92,.7) if k%3 else palette[k%palette.size()])
+	# bunting strings with bulbs across the street every 30 m, high over the street (the side camera rides at ~4.2 m)
+	var line:=BoxMesh.new();line.size=Vector3(1,.03,.03);var lm:=StandardMaterial3D.new();lm.albedo_color=Color("1a1a1a");line.material=lm
 	var lxf:=[]
-	for zi in 8:
-		var z:=18.0-zi*15.0
-		lxf.append(Transform3D(Basis(),Vector3(0,7.95,z)))  # high over the street: the side camera rides at ~4.2 m
-		for x in range(-10,11):
-			bxf.append(Transform3D(Basis().scaled(Vector3.ONE*1.2),Vector3(x,7.85-(1.0-absf(x)/10.0)*.35,z)));bcol.append(palette[posmod(x+zi,3)])
-	_mm(self,big_bulb,lamps)
-	_mm(self,bulb,bxf,bcol)
-	_mm(self,wreath,wxf)
-	_mm(self,bow,bowxf)
-	_mm(self,garland,gxf)
-	_mm(self,mull,mxf)
-	_mm(self,shop,sxf,scol)
-	_mm(self,cone,txf)
-	_mm(self,line,lxf)
+	var zi := 0
+	var s := 6.0
+	while s < route_len + 20.0:
+		var a := _at(s)
+		var hw := _hw(a[0])
+		var across: Vector2 = a[1].orthogonal()
+		var base := _ground(a[0]).y + 7.9
+		var span := hw * 2.0
+		lxf.append(Transform3D(Basis(Vector3.UP, _heading(a[1])) * Basis.from_scale(Vector3(span, 1, 1)), Vector3(a[0].x, base, a[0].y)))
+		var n := int(span)
+		for x in n + 1:
+			var t := float(x) / n * 2.0 - 1.0
+			var qq: Vector2 = a[0] + across * t * hw
+			bxf.append(Transform3D(Basis().scaled(Vector3.ONE*1.2),Vector3(qq.x, base - .1 - (1.0-absf(t))*.35, qq.y)));bcol.append(palette[posmod(x+zi,3)])
+		zi += 1
+		s += 30.0
+	_mm(stage,bulb,bxf,bcol)
+	_mm(stage,wreath,wxf)
+	_mm(stage,bow,bowxf)
+	_mm(stage,line,lxf)
 
-# Two standing rows behind the spectators on both curbs: one MultiMesh, colours and motion in CROWD_SHADER.
+# Standing rows behind the spectators on both curbs, on the real sidewalk: one MultiMesh, colours and motion in CROWD_SHADER.
 func _build_crowd_rows():
 	var st:=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -409,21 +501,25 @@ func _build_crowd_rows():
 	var mm:=MultiMesh.new();mm.transform_format=MultiMesh.TRANSFORM_3D;mm.use_custom_data=true;mm.mesh=mesh
 	var rng:=RandomNumberGenerator.new();rng.seed=1225
 	var xfs:=[];var data:=[]
-	for side in [-1,1]:
-		for row in 2:
-			var z:=24.0
-			while z>-96.0:
-				if row==1 and absf(fposmod(z-18.5+6.5,13.0)-6.5)<1.1:  # leave room for the street trees
-					z-=1.2;continue
-				var x: float = side*(9.5+row*1.05+rng.randf_range(-.15,.15))
-				var sc:=rng.randf_range(.88,1.08)
-				xfs.append(Transform3D(Basis(Vector3.UP,side*PI*.5+rng.randf_range(-.3,.3)).scaled(Vector3.ONE*sc),Vector3(x,.2,z)))
-				data.append(Color(rng.randf(),rng.randf(),rng.randf(),1.0 if rng.randf()<.18 else 0.0))
-				z-=rng.randf_range(.95,1.35)
+	var rows := 3 if not OS.has_feature("mobile") and preload("res://world/env.gd").load_quality() in ["High", "Ultra"] else 2  # ~1800 / ~1200 figures
+	for side in [-1.0,1.0]:
+		for row in rows:
+			var s := -14.0
+			while s < route_len + 18.0:
+				var a := _at(s)
+				var across: Vector2 = a[1].orthogonal() * side
+				var q: Vector2 = a[0] + across * (_hw(a[0]) + 1.55 + row * 1.0 + rng.randf_range(-.15,.15))
+				if s < -.1 or s > route_len + .1:  # past the ends: carry on straight
+					q += a[1] * (s - clampf(s, 0.0, route_len))
+				if _clear_of_street_things(q, .55):
+					var sc:=rng.randf_range(.88,1.08)
+					xfs.append(Transform3D(Basis(Vector3.UP,_heading(-across)+rng.randf_range(-.3,.3)).scaled(Vector3.ONE*sc),_ground(q)+Vector3.UP*.02))
+					data.append(Color(rng.randf(),rng.randf(),rng.randf(),1.0 if rng.randf()<.18 else 0.0))
+				s += rng.randf_range(.95,1.35)
 	mm.instance_count=xfs.size()
 	for i in xfs.size():
 		mm.set_instance_transform(i,xfs[i]);mm.set_instance_custom_data(i,data[i])
-	crowd_rows=MultiMeshInstance3D.new();crowd_rows.multimesh=mm;add_child(crowd_rows)
+	crowd_rows=MultiMeshInstance3D.new();crowd_rows.multimesh=mm;crowd_rows.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;stage.add_child(crowd_rows)
 
 func _build_confetti():
 	var grad:=Gradient.new()
@@ -436,7 +532,7 @@ func _build_confetti():
 	for side in [-1,1]:
 		var c:=CPUParticles3D.new()
 		c.amount=150;c.lifetime=3.0;c.one_shot=true;c.explosiveness=.85;c.emitting=false
-		c.mesh=mesh;c.position=Vector3(side*6.8,1.4,0)
+		c.mesh=mesh;c.top_level=true;c.local_coords=false
 		c.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX;c.emission_box_extents=Vector3(.4,.2,5)
 		c.direction=Vector3(-side*.55,1,-.25);c.spread=24;c.initial_velocity_min=5.0;c.initial_velocity_max=8.0
 		c.gravity=Vector3(0,-4.5,0);c.damping_min=1.5;c.damping_max=2.5

@@ -53,9 +53,9 @@ func run(s) -> void:
 		var d := Vector2(p.x, p.z).distance_to(Vector2(e.pos[0], e.pos[1]))
 		s.check(d < 3.0, "slot %d: position restored (%.2f m off)" % [slot, d])
 		var drift := fposmod(float(t.hour) + 24.0 * (int(t.day) - int(saved_time.get("day", -1))) - float(saved_time.get("hour", -99)), 1000.0)
-		# the clock runs from main.begin's load_state to here: allow what the real load time is worth at the saved hour
+		# b40 ROBUST: main.begin re-applies the saved day + hour as the loading still goes (no 0.4-1.3 h drift any more)
 		var sph: float = host.env.secs_per_hour(float(saved_time.get("hour", 12.0))) if host.env.has_method("secs_per_hour") else 40.0
-		var tol := maxf(1.5, 1.3 * (t_load / 1000.0) / maxf(sph, 1.0) + 0.25)
+		var tol := 0.1
 		s.check(int(saved_time.get("day", -1)) == int(e.time.day) and drift >= 0.0 and drift < tol, "slot %d: day %s, clock drift over the %.0f s load %.2f h (allowed %.2f h at %.0f s per game hour)" % [slot, str(t.day), t_load / 1000.0, drift, tol, sph])
 		s.check(DIFF.level(host) == int(e.level), "slot %d: difficulty %s" % [slot, DIFF.name(DIFF.level(host))])
 		s.check(same_look(host.PLAYER.normalize(host.save.get("appearance", {})), e.look), "slot %d: appearance restored" % slot)

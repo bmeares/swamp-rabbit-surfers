@@ -15,6 +15,7 @@ var piece: Label
 var bar: HBoxContainer
 var _stick_t := 0.0
 var _trig := [false, false]
+var _rs := false
 var _flash := 0.0
 var _flash_text := ""
 
@@ -64,6 +65,7 @@ func _ready():
 	_btn("Rotate", func(): home.rotate_held(1))
 	_btn("Place / pick up", func(): _primary())
 	_btn("Store", func(): home.store())
+	_btn("Turn", func(): home.cycle_view())
 	_btn("Walls", func(): _say("Walls: " + home.cycle_wall(1)))
 	_btn("Floor", func(): _say("Floor: " + home.cycle_floor(1)))
 	_btn("Catalog", func(): _catalog())
@@ -132,9 +134,9 @@ func _refresh():
 	var msg: String = _flash_text if _flash > 0.0 else (s.reason if s.reason != "" and s.held != "" and not s.ok else "")
 	line.text = (msg + "   ·   " if msg != "" else "") + "%s · %d cosy" % [r.tier_name, r.score]
 	match PROMPTS.device():
-		"pad": hint.text = "Stick / D-pad move · A place or pick up · Y rotate · X store · LB / RB piece · LT walls · RT floor · Start catalog · B done"
-		"touch": hint.text = "Tap a spot, tap it again to place or pick up · ◀ ▶ choose a piece from storage"
-		_: hint.text = "Mouse / WASD move · Click / Enter place or pick up · R or wheel rotate · Q store · Tab next piece · C walls · V floor · K catalog · Esc done"
+		"pad": hint.text = "Stick / D-pad move · A place or pick up · Y rotate · X store · LB / RB piece · R-stick turn view · LT walls · RT floor · Start catalog · B done"
+		"touch": hint.text = "Tap a spot, tap it again to place or pick up · ◀ ▶ choose a piece from storage · Turn to look behind things"
+		_: hint.text = "Mouse / WASD move · Click / Enter place or pick up · R or wheel rotate · Q store · Tab next piece · Z / X turn view · C walls · V floor · K catalog · Esc done"
 
 func _process(dt: float):
 	_flash = maxf(0.0, _flash - dt)
@@ -148,6 +150,12 @@ func _process(dt: float):
 			home.move_cursor(d)
 	else:
 		_stick_t = 0.0
+	# the right stick turns the overview a step either way (b40)
+	var rx := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
+	if absf(rx) > 0.7 and not _rs:
+		_rs = true
+		home.turn_view(1 if rx > 0.0 else -1)
+	elif absf(rx) < 0.3: _rs = false
 	for i in 2:
 		var a := Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT if i == 0 else JOY_AXIS_TRIGGER_RIGHT)
 		if a > 0.6 and not _trig[i]:
@@ -197,6 +205,8 @@ func _input(e: InputEvent):
 			KEY_Q, KEY_DELETE, KEY_BACKSPACE: if not e.echo: home.store()
 			KEY_TAB: if not e.echo: home.cycle_held(-1 if e.shift_pressed else 1)
 			KEY_E: if not e.echo: home.cycle_held(1)
+			KEY_Z: if not e.echo: home.turn_view(-1)
+			KEY_X: if not e.echo: home.turn_view(1)
 			KEY_C: if not e.echo: _say("Walls: " + home.cycle_wall(1))
 			KEY_V: if not e.echo: _say("Floor: " + home.cycle_floor(1))
 			KEY_K: if not e.echo: _catalog()

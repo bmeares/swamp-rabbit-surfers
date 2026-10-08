@@ -138,6 +138,7 @@ func setup(count: int, goal: int):
 	else:
 		var ls: Dictionary = CONCERT.LANE_SETS[n]
 		colors = ls.colors; shapes = ls.shapes; pad_labels = ls.pad; key_labels = ls.keys
+	colors = preload("res://ui/a11y_prefs.gd").lane_colors(colors)  # b40 UX: the colour-blind-safe set when chosen
 	target = goal
 	if canvas: _build_buttons()
 

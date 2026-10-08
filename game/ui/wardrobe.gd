@@ -28,7 +28,12 @@ var new_game := false            # b39: opened by New Game (Back / Randomise / S
 var dp := 1.0
 var panel: PanelContainer
 var box: SubViewportContainer
-var rows_box: VBoxContainer
+var rows_box: GridContainer
+var scroll: ScrollContainer
+var footer: HBoxContainer
+var intro: Label
+var arrangement := ""            # b40 UX: the arrangement _layout chose ("roomy", "tight", "two_col", ...; checks)
+var _laying := false
 
 func _init(m: Node, start: Dictionary, opts := {}):
 	menus = m
@@ -50,26 +55,38 @@ func _ready():
 	add_child(dim)
 	panel = PanelContainer.new()
 	panel.name = "Panel"
+	# b40 UX: heading on top, the pickers in a scroll (only a last resort: _layout picks a denser arrangement first) and
+	# the Back / Randomise / Start footer pinned under them, so Start is always on screen at every size.
+	var body := VBoxContainer.new()
+	body.name = "Body"
+	body.add_theme_constant_override("separation", int(7 * dp))
 	var sc: ScrollContainer = preload("res://ui/touch_scroll.gd").new() if touch else ScrollContainer.new()
+	sc.name = "Scroll"
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.follow_focus = true
-	var v := VBoxContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll = sc
+	var v := GridContainer.new()
 	rows_box = v
 	v.name = "Rows"
+	v.columns = 1
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 7)
+	v.add_theme_constant_override("v_separation", 7)
+	v.add_theme_constant_override("h_separation", int(22 * dp))
 	var head := Label.new()
+	head.name = "Heading"
 	head.theme_type_variation = "Heading"
 	head.text = "Your rider" if new_game else "Wardrobe"
-	v.add_child(head)
-	v.add_child(_rule())
+	body.add_child(head)
+	body.add_child(_rule())
 	if new_game:
 		var sub := Label.new()
 		sub.name = "Intro"
 		sub.text = "Pick a body type and clothes for this game. You can change them any time in Pause → Wardrobe."
 		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		sub.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.78))
-		v.add_child(sub)
+		body.add_child(sub)
+		intro = sub
 	var w := PLAYER.wardrobe()
 	v.add_child(_row_choice("build", "Body type", w.get("builds", []).map(func(b): return [b.id, "Masculine" if b.id == "male" else "Feminine"])))
 	v.add_child(_row_swatches("skin_tone", "Skin", w.get("skin_tones", [])))
@@ -77,10 +94,10 @@ func _ready():
 	v.add_child(_row_swatches("hair_colour", "Hair colour", w.get("hair_colours", [])))
 	v.add_child(_row_stepper("face", "Face", []))
 	v.add_child(_row_stepper("outfit", "Outfit", w.get("outfits", [])))
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 6
-	v.add_child(gap)
+	sc.add_child(v)
+	body.add_child(sc)
 	var buttons := HBoxContainer.new()
+	buttons.name = "Footer"
 	buttons.add_theme_constant_override("separation", 10)
 	var acts: Array = [["Back", back], ["Randomise", randomise], ["Start", finish]] if new_game else [["Randomise", randomise], ["Done", finish]]
 	for b in acts:
@@ -92,42 +109,105 @@ func _ready():
 		bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bt.pressed.connect(b[1])
 		buttons.add_child(bt)
-	v.add_child(buttons)
-	sc.add_child(v)
-	panel.add_child(sc)
+	footer = buttons
+	body.add_child(buttons)
+	panel.add_child(body)
 	add_child(panel)
 	if DisplayServer.get_name() != "headless":
 		_build_preview()
+	_refresh()
 	_layout()
 	get_viewport().size_changed.connect(_layout)
-	v.minimum_size_changed.connect(_layout)
-	_refresh()
+	v.minimum_size_changed.connect(_layout.call_deferred)
 	(rows.build.buttons[0] as Control).grab_focus.call_deferred()
 
 # b39: landscape keeps the list on the left and the turntable on the right; portrait (phones) stacks the turntable over
 # the list, both full width.
+# b40 UX (Bennett had to scroll to reach Start): the panel tries denser arrangements until the whole thing fits the
+# screen: roomy (one column, intro line) -> tight (no intro, closer rows) -> two columns (a wider panel, the turntable
+# gets narrower; in portrait it also gets shorter). The footer is outside the scroll, so even the last resort keeps
+# Start on screen; the scroll then only moves the pickers.
+const MODES := [["roomy", 1, true, 7], ["tight", 1, false, 3], ["two_col", 2, false, 4]]
 func _layout():
+	if _laying or panel == null or not is_inside_tree(): return
+	_laying = true
 	var s := get_viewport().get_visible_rect().size
 	var portrait := s.y > s.x * 1.05
 	var m := 16.0 * dp
+	var edge := minf(16.0 * dp, s.y * 0.03)
+	var chosen := ""
+	var fit := Vector2.ZERO
+	var tries: Array = []
+	for md in MODES:
+		tries.append([md, 0.36 if md[0] == "roomy" else 0.3])
+	if portrait: tries.append([MODES[2], 0.22])
+	for t in tries:
+		var md: Array = t[0]
+		_apply_mode(md)
+		var need := _needed(((s.x - 2.0 * m) if portrait else minf(470.0 * dp, s.x * 0.5)) - 48.0)
+		var avail_h: float = (s.y * (1.0 - t[1]) - m) if portrait else (s.y - 2.0 * edge)
+		var max_w: float = (s.x - 2.0 * m) if portrait else (minf(470.0 * dp, s.x * 0.5) if md[1] == 1 else s.x * 0.72)
+		chosen = md[0]
+		fit = Vector2(max_w, minf(need.y, avail_h))
+		if portrait: fit.y = avail_h
+		if need.y <= avail_h and need.x <= max_w + 0.5:
+			if portrait: _preview_frac = t[1]
+			break
+		if portrait: _preview_frac = t[1]
+	arrangement = chosen
 	if portrait:
-		panel.anchor_left = 0.0; panel.anchor_right = 1.0; panel.anchor_top = 0.36; panel.anchor_bottom = 1.0
+		panel.anchor_left = 0.0; panel.anchor_right = 1.0; panel.anchor_top = _preview_frac; panel.anchor_bottom = 1.0
 		panel.offset_left = m; panel.offset_right = -m; panel.offset_top = 0; panel.offset_bottom = -m
 	else:
-		var w := minf(470.0 * dp, s.x * 0.5)
-		panel.anchor_left = 0.0; panel.anchor_right = 0.0; panel.anchor_top = 0.0; panel.anchor_bottom = 1.0
+		var base := minf(470.0 * dp, s.x * 0.5)
+		var w := clampf(_needed(base - 48.0).x, base, maxf(base, fit.x))
+		panel.anchor_left = 0.0; panel.anchor_right = 0.0; panel.anchor_top = 0.0; panel.anchor_bottom = 0.0
 		panel.offset_left = minf(72.0, s.x * 0.05); panel.offset_right = panel.offset_left + w
-		# b39: as tall as its rows (centred), scrolling only when the screen is shorter
-		var want := (rows_box.get_combined_minimum_size().y if rows_box else 600.0) + 48.0
-		var h := minf(want, s.y - 64.0 * minf(dp, 1.0))
-		panel.anchor_bottom = 0.0
-		panel.offset_top = (s.y - h) * 0.5; panel.offset_bottom = panel.offset_top + h
+		panel.offset_top = (s.y - fit.y) * 0.5; panel.offset_bottom = panel.offset_top + fit.y
 	if box:
 		if portrait:
-			box.anchor_left = 0.1; box.anchor_right = 0.9; box.anchor_top = 0.0; box.anchor_bottom = 0.36
+			box.anchor_left = 0.1; box.anchor_right = 0.9; box.anchor_top = 0.0; box.anchor_bottom = _preview_frac
 		else:
-			box.anchor_left = 0.46; box.anchor_right = 0.98; box.anchor_top = 0.04; box.anchor_bottom = 0.96
+			box.anchor_left = clampf((panel.offset_right + 8.0) / maxf(s.x, 1.0), 0.3, 0.86); box.anchor_right = 0.995
+			box.anchor_top = 0.04; box.anchor_bottom = 0.96
 		for k in ["offset_left", "offset_right", "offset_top", "offset_bottom"]: box.set(k, 0.0)
+	# a grid keeps a width it had in a wider arrangement until its parent sorts again: shrink it to fit now
+	rows_box.size = Vector2(0.0, rows_box.size.y)
+	scroll.queue_sort()
+	_laying = false
+
+var _preview_frac := 0.36
+
+# Lays the rows out for one arrangement: [name, columns, intro shown, row separation].
+const ORDER_1 := ["build", "skin_tone", "hair", "hair_colour", "face", "outfit"]
+const ORDER_2 := ["build", "hair", "skin_tone", "face", "hair_colour", "outfit"]  # two columns: the look / the styles
+func _apply_mode(md: Array):
+	rows_box.columns = md[1]
+	var order: Array = ORDER_2 if md[1] == 2 else ORDER_1
+	for i in order.size():
+		if rows.has(order[i]) and rows[order[i]].has("box"): rows_box.move_child(rows[order[i]].box, i)
+	rows_box.add_theme_constant_override("v_separation", int(md[3] * dp))
+	for key in ["skin_tone", "hair_colour"]:  # smaller swatches side by side with the steppers
+		if not rows.has(key): continue
+		var sw: float = 31.0 if md[1] == 2 else 38.0
+		for b in rows[key].buttons: (b as Control).custom_minimum_size = Vector2(sw, sw) * dp
+		if rows[key].buttons.size() > 0: rows[key].buttons[0].get_parent().add_theme_constant_override("separation", int((6 if md[1] == 2 else 10) * dp))
+	if intro: intro.visible = md[2]
+
+# The panel's full size for the current arrangement: its own frame and fixed parts plus every picker row (the scroll
+# itself asks for no height).
+# An autowrapped label measures one word per line until it has a width, so the intro is measured at the given width.
+func _needed(text_w := 0.0) -> Vector2:
+	var pm := panel.get_combined_minimum_size()
+	var rm := rows_box.get_combined_minimum_size()
+	if intro and intro.visible:
+		pm.x -= intro.get_combined_minimum_size().x
+		pm.y -= intro.get_combined_minimum_size().y
+		var f := intro.get_theme_font("font")
+		var fs := intro.get_theme_font_size("font_size")
+		var w := maxf(text_w if text_w > 0.0 else panel.size.x - 48.0, 120.0)
+		pm.y += f.get_multiline_string_size(intro.text, HORIZONTAL_ALIGNMENT_LEFT, w, fs).y + 4.0
+	return Vector2(maxf(pm.x, rm.x + 48.0), pm.y + rm.y)
 
 func back():
 	if new_game:
@@ -163,6 +243,8 @@ func _row_choice(key: String, text: String, opts: Array) -> VBoxContainer:
 	var v := VBoxContainer.new()
 	v.name = text.replace(" ", "")
 	v.add_child(_head(key, text))
+	rows[key].box = v
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	var group := ButtonGroup.new()
@@ -186,6 +268,8 @@ func _row_swatches(key: String, text: String, opts: Array) -> VBoxContainer:
 	var v := VBoxContainer.new()
 	v.name = text.replace(" ", "")
 	v.add_child(_head(key, text))
+	rows[key].box = v
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var h := HBoxContainer.new()
 	h.name = "Swatches"
 	h.add_theme_constant_override("separation", 10)
@@ -222,6 +306,8 @@ func _row_stepper(key: String, text: String, _opts: Array) -> VBoxContainer:
 	var v := VBoxContainer.new()
 	v.name = text.replace(" ", "")
 	v.add_child(_head(key, text))
+	rows[key].box = v
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	for d in [[-1, "‹"], [1, "›"]]:
@@ -239,6 +325,8 @@ func _row_stepper(key: String, text: String, _opts: Array) -> VBoxContainer:
 			name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # b40: a long outfit name never widens the panel
+			name_l.custom_minimum_size.x = 160.0 * dp
 			name_l.add_theme_font_size_override("font_size", 19)
 			h.add_child(name_l)
 			rows[key].name = name_l

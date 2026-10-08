@@ -2,15 +2,15 @@
   "schema_version": 2,
   "max_distance_m": 25.0,
   "source_sha256": {
-    "search_index": "94c35bc362bb62507785eb73f9f0d8bb699ca1bc817a03c9707b67c271d12c8a",
-    "restaurants": "a52bdbf4ada0393f33f7ad58ff99608924af48374b44a9a7799fadd06f55a3bd",
-    "frontages": "fcf1d1f9f61f331ff256b9ef447aff921a4ad3a7fbc9bd80a8cd3884f27ae970",
+    "search_index": "9f39289b1491724cc02bf4dc629ae3affc423b3653f06ff8fb8794a2e8d57a6c",
+    "restaurants": "f624ceb9a446e7799154f67f6c5aa4e5a4a2c2125eec6486613c74d0c84efbca",
+    "frontages": "7081464b913274f5aa2c0ad8f8e7d6fab61fe86ea8863db56b6dcd8c5e460a3a",
     "generator": "c243d549af8db34687f9ab2fc98cea8358aaa59f7b86f423d18abd21e0389ff3"
   },
-  "source_builder_sha256": "177eefd166615bbea2b57ec0aa0505ef7def690e97d79227c9071763a15051d0",
+  "source_builder_sha256": "584336f728abc3f5527ee9f9ea530092a4487cdfed33a40bd6113925a9904c1d",
   "source_storefront_catalog_sha256": "2e960e9f68ae4b42e9a16295e6fb734bd9227212c613ca32f1fa917746ddc27b",
-  "source_frontage_count": 1041,
-  "candidate_business_count": 1101,
+  "source_frontage_count": 145,
+  "candidate_business_count": 1100,
   "pages": [
     {
       "index": 0,
@@ -20,8 +20,8 @@
         2048,
         2048
       ],
-      "atlas_sha256": "8fa057515de15b37a8273d62ed700e9771fe111cf1184e97f423e1472cb4753e",
-      "emissive_sha256": "a465651bb8595f8885548f882079f4bb804c3d330db8b6dfc5d4ff72ad65424a"
+      "atlas_sha256": "079d996ede0e2f03437967c8d470d8b2c24269b28ec78f26c8a9eebd6b14b0da",
+      "emissive_sha256": "8651ef5dec11f13c43c2f5a44d68c7720e49d76005fe1706ba2808977c53d217"
     },
     {
       "index": 1,
@@ -31,8 +31,8 @@
         2048,
         2048
       ],
-      "atlas_sha256": "3efb66e1b35860b3bd70cb2132f72adaa2876d97c64c4bdd348c2e22d8a9861e",
-      "emissive_sha256": "d1b4aa8bb0aa128e1a9c5ecd202e1fe3927de0665f220619fe094c6806f6d6e4"
+      "atlas_sha256": "d9ffba2e3d9acda15a8f2332591f762c3fded4003ea1e9c916c16aca3d4575f5",
+      "emissive_sha256": "041ec5f7432e2b58108128d63bfa15c0f91e2b33f94171d8e9c7068e27fc0fd6"
     }
   ],
   "cells": [
@@ -65,6 +65,24 @@
         0.25,
         0.125
       ],
+      "label": "Fresh Salads Etc",
+      "xz": [
+        277.6,
+        -739.3
+      ],
+      "source_id": "OSM node/1264864269"
+    },
+    {
+      "page": 0,
+      "cell": 2,
+      "uv_offset": [
+        0.5,
+        0.0
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
       "label": "Can Tho",
       "xz": [
         150.2,
@@ -74,9 +92,9 @@
     },
     {
       "page": 0,
-      "cell": 2,
+      "cell": 3,
       "uv_offset": [
-        0.5,
+        0.75,
         0.0
       ],
       "uv_scale": [
@@ -92,10 +110,10 @@
     },
     {
       "page": 0,
-      "cell": 3,
+      "cell": 4,
       "uv_offset": [
-        0.75,
-        0.0
+        0.0,
+        0.125
       ],
       "uv_scale": [
         0.25,
@@ -110,9 +128,27 @@
     },
     {
       "page": 0,
-      "cell": 4,
+      "cell": 5,
       "uv_offset": [
-        0.0,
+        0.25,
+        0.125
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "Bricktop's",
+      "xz": [
+        186.0,
+        -610.9
+      ],
+      "source_id": "OSM node/2791800988"
+    },
+    {
+      "page": 0,
+      "cell": 6,
+      "uv_offset": [
+        0.5,
         0.125
       ],
       "uv_scale": [
@@ -128,9 +164,9 @@
     },
     {
       "page": 0,
-      "cell": 5,
+      "cell": 7,
       "uv_offset": [
-        0.25,
+        0.75,
         0.125
       ],
       "uv_scale": [
@@ -146,45 +182,27 @@
     },
     {
       "page": 0,
-      "cell": 6,
-      "uv_offset": [
-        0.5,
-        0.125
-      ],
-      "uv_scale": [
-        0.25,
-        0.125
-      ],
-      "label": "Sofrito",
-      "xz": [
-        -865.5,
-        321.2
-      ],
-      "source_id": "OSM node/3891764677"
-    },
-    {
-      "page": 0,
-      "cell": 7,
-      "uv_offset": [
-        0.75,
-        0.125
-      ],
-      "uv_scale": [
-        0.25,
-        0.125
-      ],
-      "label": "The Matador",
-      "xz": [
-        -360.0,
-        111.3
-      ],
-      "source_id": "OSM node/4139038385"
-    },
-    {
-      "page": 0,
       "cell": 8,
       "uv_offset": [
         0.0,
+        0.25
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "Jiroz",
+      "xz": [
+        615.5,
+        -1708.6
+      ],
+      "source_id": "OSM node/4681015360"
+    },
+    {
+      "page": 0,
+      "cell": 9,
+      "uv_offset": [
+        0.25,
         0.25
       ],
       "uv_scale": [
@@ -200,9 +218,27 @@
     },
     {
       "page": 0,
-      "cell": 9,
+      "cell": 10,
       "uv_offset": [
+        0.5,
+        0.25
+      ],
+      "uv_scale": [
         0.25,
+        0.125
+      ],
+      "label": "Ajay's Social and Cocktail",
+      "xz": [
+        -106.6,
+        22.7
+      ],
+      "source_id": "OSM node/4820037939"
+    },
+    {
+      "page": 0,
+      "cell": 11,
+      "uv_offset": [
+        0.75,
         0.25
       ],
       "uv_scale": [
@@ -218,10 +254,10 @@
     },
     {
       "page": 0,
-      "cell": 10,
+      "cell": 12,
       "uv_offset": [
-        0.5,
-        0.25
+        0.0,
+        0.375
       ],
       "uv_scale": [
         0.25,
@@ -236,10 +272,10 @@
     },
     {
       "page": 0,
-      "cell": 11,
+      "cell": 13,
       "uv_offset": [
-        0.75,
-        0.25
+        0.25,
+        0.375
       ],
       "uv_scale": [
         0.25,
@@ -254,10 +290,154 @@
     },
     {
       "page": 0,
-      "cell": 12,
+      "cell": 14,
+      "uv_offset": [
+        0.5,
+        0.375
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "Scoundrel",
+      "xz": [
+        237.5,
+        -625.8
+      ],
+      "source_id": "OSM node/550546859"
+    },
+    {
+      "page": 0,
+      "cell": 15,
+      "uv_offset": [
+        0.75,
+        0.375
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "Coffee Underground",
+      "xz": [
+        263.4,
+        -677.4
+      ],
+      "source_id": "OSM node/550547161"
+    },
+    {
+      "page": 0,
+      "cell": 16,
       "uv_offset": [
         0.0,
-        0.375
+        0.5
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "Qahwah Palace",
+      "xz": [
+        263.3,
+        -694.5
+      ],
+      "source_id": "OSM node/550547177"
+    },
+    {
+      "page": 0,
+      "cell": 17,
+      "uv_offset": [
+        0.25,
+        0.5
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "Trio",
+      "xz": [
+        244.6,
+        -658.3
+      ],
+      "source_id": "OSM node/550547185"
+    },
+    {
+      "page": 0,
+      "cell": 18,
+      "uv_offset": [
+        0.5,
+        0.5
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "Marble Slab Creamery",
+      "xz": [
+        266.1,
+        -702.1
+      ],
+      "source_id": "OSM node/550547232"
+    },
+    {
+      "page": 0,
+      "cell": 19,
+      "uv_offset": [
+        0.75,
+        0.5
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "Lost Cajun",
+      "xz": [
+        272.2,
+        -718.1
+      ],
+      "source_id": "OSM node/550547263"
+    },
+    {
+      "page": 0,
+      "cell": 20,
+      "uv_offset": [
+        0.0,
+        0.625
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "Takosushi",
+      "xz": [
+        140.7,
+        -492.0
+      ],
+      "source_id": "OSM node/571697743"
+    },
+    {
+      "page": 0,
+      "cell": 21,
+      "uv_offset": [
+        0.25,
+        0.625
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "Holy Mōlli",
+      "xz": [
+        202.4,
+        -539.5
+      ],
+      "source_id": "OSM node/571697775"
+    },
+    {
+      "page": 0,
+      "cell": 22,
+      "uv_offset": [
+        0.5,
+        0.625
       ],
       "uv_scale": [
         0.25,
@@ -272,10 +452,10 @@
     },
     {
       "page": 0,
-      "cell": 13,
+      "cell": 23,
       "uv_offset": [
-        0.25,
-        0.375
+        0.75,
+        0.625
       ],
       "uv_scale": [
         0.25,
@@ -290,10 +470,10 @@
     },
     {
       "page": 0,
-      "cell": 14,
+      "cell": 24,
       "uv_offset": [
-        0.5,
-        0.375
+        0.0,
+        0.75
       ],
       "uv_scale": [
         0.25,
@@ -308,10 +488,10 @@
     },
     {
       "page": 0,
-      "cell": 15,
+      "cell": 25,
       "uv_offset": [
-        0.75,
-        0.375
+        0.25,
+        0.75
       ],
       "uv_scale": [
         0.25,
@@ -326,10 +506,10 @@
     },
     {
       "page": 0,
-      "cell": 16,
+      "cell": 26,
       "uv_offset": [
-        0.0,
-        0.5
+        0.5,
+        0.75
       ],
       "uv_scale": [
         0.25,
@@ -344,28 +524,10 @@
     },
     {
       "page": 0,
-      "cell": 17,
+      "cell": 27,
       "uv_offset": [
-        0.25,
-        0.5
-      ],
-      "uv_scale": [
-        0.25,
-        0.125
-      ],
-      "label": "Maestro's Bistro & Dinner Club",
-      "xz": [
-        104.0,
-        -409.9
-      ],
-      "source_id": "OSM node/574865547"
-    },
-    {
-      "page": 0,
-      "cell": 18,
-      "uv_offset": [
-        0.5,
-        0.5
+        0.75,
+        0.75
       ],
       "uv_scale": [
         0.25,
@@ -380,10 +542,46 @@
     },
     {
       "page": 0,
-      "cell": 19,
+      "cell": 28,
       "uv_offset": [
-        0.75,
-        0.5
+        0.0,
+        0.875
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "Spill the Beans",
+      "xz": [
+        -53.7,
+        22.0
+      ],
+      "source_id": "OSM node/582775495"
+    },
+    {
+      "page": 0,
+      "cell": 29,
+      "uv_offset": [
+        0.25,
+        0.875
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "Duke Sandwich Co",
+      "xz": [
+        -263.4,
+        81.9
+      ],
+      "source_id": "OSM node/5905082463"
+    },
+    {
+      "page": 0,
+      "cell": 30,
+      "uv_offset": [
+        0.5,
+        0.875
       ],
       "uv_scale": [
         0.25,
@@ -398,10 +596,10 @@
     },
     {
       "page": 0,
-      "cell": 20,
+      "cell": 31,
       "uv_offset": [
-        0.0,
-        0.625
+        0.75,
+        0.875
       ],
       "uv_scale": [
         0.25,
@@ -415,11 +613,11 @@
       "source_id": "OSM node/611965005"
     },
     {
-      "page": 0,
-      "cell": 21,
+      "page": 1,
+      "cell": 0,
       "uv_offset": [
-        0.25,
-        0.625
+        0.0,
+        0.0
       ],
       "uv_scale": [
         0.25,
@@ -433,29 +631,65 @@
       "source_id": "OSM node/611965228"
     },
     {
-      "page": 0,
-      "cell": 22,
+      "page": 1,
+      "cell": 1,
       "uv_offset": [
-        0.5,
-        0.625
+        0.25,
+        0.0
       ],
       "uv_scale": [
         0.25,
         0.125
       ],
-      "label": "The Goat Sport Bar",
+      "label": "Rainer's",
       "xz": [
-        -858.5,
-        318.8
+        -119.8,
+        53.1
       ],
-      "source_id": "OSM node/8398686817"
+      "source_id": "OSM node/611965243"
     },
     {
-      "page": 0,
-      "cell": 23,
+      "page": 1,
+      "cell": 2,
+      "uv_offset": [
+        0.5,
+        0.0
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "Paloma",
+      "xz": [
+        66.0,
+        -191.5
+      ],
+      "source_id": "OSM node/8250365205"
+    },
+    {
+      "page": 1,
+      "cell": 3,
       "uv_offset": [
         0.75,
-        0.625
+        0.0
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "emily's table",
+      "xz": [
+        264.2,
+        -707.1
+      ],
+      "source_id": "OSM node/8397608862"
+    },
+    {
+      "page": 1,
+      "cell": 4,
+      "uv_offset": [
+        0.0,
+        0.125
       ],
       "uv_scale": [
         0.25,
@@ -469,11 +703,47 @@
       "source_id": "OSM node/8449275274"
     },
     {
-      "page": 0,
-      "cell": 24,
+      "page": 1,
+      "cell": 5,
       "uv_offset": [
-        0.0,
-        0.75
+        0.25,
+        0.125
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "The Press Room",
+      "xz": [
+        66.2,
+        -174.1
+      ],
+      "source_id": "OSM node/8824043554"
+    },
+    {
+      "page": 1,
+      "cell": 6,
+      "uv_offset": [
+        0.5,
+        0.125
+      ],
+      "uv_scale": [
+        0.25,
+        0.125
+      ],
+      "label": "Rey's",
+      "xz": [
+        240.4,
+        -645.4
+      ],
+      "source_id": "OSM node/971463366"
+    },
+    {
+      "page": 1,
+      "cell": 7,
+      "uv_offset": [
+        0.75,
+        0.125
       ],
       "uv_scale": [
         0.25,
@@ -487,29 +757,11 @@
       "source_id": "OSM node/9911433623"
     },
     {
-      "page": 0,
-      "cell": 25,
+      "page": 1,
+      "cell": 8,
       "uv_offset": [
-        0.25,
-        0.75
-      ],
-      "uv_scale": [
-        0.25,
-        0.125
-      ],
-      "label": "Powell Family Dentistry",
-      "xz": [
-        -2836.4,
-        -13214.0
-      ],
-      "source_id": "OSM way/1275909125"
-    },
-    {
-      "page": 0,
-      "cell": 26,
-      "uv_offset": [
-        0.5,
-        0.75
+        0.0,
+        0.25
       ],
       "uv_scale": [
         0.25,
@@ -523,65 +775,29 @@
       "source_id": "OSM way/165884223"
     },
     {
-      "page": 0,
-      "cell": 27,
+      "page": 1,
+      "cell": 9,
       "uv_offset": [
-        0.75,
-        0.75
+        0.25,
+        0.25
       ],
       "uv_scale": [
         0.25,
         0.125
       ],
-      "label": "The Cottage Pet Grooming",
+      "label": "AC Hotel",
       "xz": [
-        -3645.4,
-        -13267.7
+        74.2,
+        -180.5
       ],
-      "source_id": "OSM way/305585220"
+      "source_id": "OSM way/45091890"
     },
     {
-      "page": 0,
-      "cell": 28,
-      "uv_offset": [
-        0.0,
-        0.875
-      ],
-      "uv_scale": [
-        0.25,
-        0.125
-      ],
-      "label": "Swampy Dog Social & Bar",
-      "xz": [
-        -3692.4,
-        -13258.9
-      ],
-      "source_id": "OSM way/305585223"
-    },
-    {
-      "page": 0,
-      "cell": 29,
-      "uv_offset": [
-        0.25,
-        0.875
-      ],
-      "uv_scale": [
-        0.25,
-        0.125
-      ],
-      "label": "Harvey's",
-      "xz": [
-        529.6,
-        2192.9
-      ],
-      "source_id": "OSM way/416581472"
-    },
-    {
-      "page": 0,
-      "cell": 30,
+      "page": 1,
+      "cell": 10,
       "uv_offset": [
         0.5,
-        0.875
+        0.25
       ],
       "uv_scale": [
         0.25,
@@ -595,65 +811,29 @@
       "source_id": "OSM way/45091932"
     },
     {
-      "page": 0,
-      "cell": 31,
+      "page": 1,
+      "cell": 11,
       "uv_offset": [
         0.75,
-        0.875
+        0.25
       ],
       "uv_scale": [
         0.25,
         0.125
       ],
-      "label": "Pizza House",
+      "label": "The Mockingbird",
       "xz": [
-        -2607.3,
-        -13727.6
+        -13.1,
+        -111.1
       ],
-      "source_id": "OSM way/478721032"
+      "source_id": "OSM way/45207646"
     },
     {
       "page": 1,
-      "cell": 0,
+      "cell": 12,
       "uv_offset": [
         0.0,
-        0.0
-      ],
-      "uv_scale": [
-        0.25,
-        0.125
-      ],
-      "label": "Mac's Speed Shop",
-      "xz": [
-        -668.7,
-        204.9
-      ],
-      "source_id": "OSM way/48158221"
-    },
-    {
-      "page": 1,
-      "cell": 1,
-      "uv_offset": [
-        0.25,
-        0.0
-      ],
-      "uv_scale": [
-        0.25,
-        0.125
-      ],
-      "label": "Saint Paul United Methodist Church",
-      "xz": [
-        -965.6,
-        367.5
-      ],
-      "source_id": "OSM way/48158253"
-    },
-    {
-      "page": 1,
-      "cell": 2,
-      "uv_offset": [
-        0.5,
-        0.0
+        0.375
       ],
       "uv_scale": [
         0.25,
@@ -668,28 +848,10 @@
     },
     {
       "page": 1,
-      "cell": 3,
+      "cell": 13,
       "uv_offset": [
-        0.75,
-        0.0
-      ],
-      "uv_scale": [
         0.25,
-        0.125
-      ],
-      "label": "Zen",
-      "xz": [
-        -648.1,
-        188.1
-      ],
-      "source_id": "OSM way/48158297"
-    },
-    {
-      "page": 1,
-      "cell": 4,
-      "uv_offset": [
-        0.0,
-        0.125
+        0.375
       ],
       "uv_scale": [
         0.25,
@@ -704,10 +866,10 @@
     },
     {
       "page": 1,
-      "cell": 5,
+      "cell": 14,
       "uv_offset": [
-        0.25,
-        0.125
+        0.5,
+        0.375
       ],
       "uv_scale": [
         0.25,
@@ -722,10 +884,10 @@
     },
     {
       "page": 1,
-      "cell": 6,
+      "cell": 15,
       "uv_offset": [
-        0.5,
-        0.125
+        0.75,
+        0.375
       ],
       "uv_scale": [
         0.25,
@@ -740,10 +902,10 @@
     },
     {
       "page": 1,
-      "cell": 7,
+      "cell": 16,
       "uv_offset": [
-        0.75,
-        0.125
+        0.0,
+        0.5
       ],
       "uv_scale": [
         0.25,
@@ -758,152 +920,48 @@
     },
     {
       "page": 1,
-      "cell": 8,
+      "cell": 17,
       "uv_offset": [
-        0.0,
-        0.25
+        0.25,
+        0.5
       ],
       "uv_scale": [
         0.25,
         0.125
       ],
-      "label": "Light of the World",
+      "label": "Chicora Alley",
       "xz": [
-        -1986.9,
-        -299.9
+        -121.7,
+        38.8
       ],
-      "source_id": "OSM way/571307847"
+      "source_id": "OSM way/48158337"
     },
     {
       "page": 1,
-      "cell": 9,
-      "uv_offset": [
-        0.25,
-        0.25
-      ],
-      "uv_scale": [
-        0.25,
-        0.125
-      ],
-      "label": "Martin & Martin Attorneys, P.A.",
-      "xz": [
-        -26.5,
-        1669.9
-      ],
-      "source_id": "OSM way/571509685"
-    },
-    {
-      "page": 1,
-      "cell": 10,
+      "cell": 18,
       "uv_offset": [
         0.5,
-        0.25
+        0.5
       ],
       "uv_scale": [
         0.25,
         0.125
       ],
-      "label": "Cooper Insurance",
+      "label": "Christopher Park Gallery",
       "xz": [
-        -3723.9,
-        -13618.3
+        -129.7,
+        38.6
       ],
-      "source_id": "OSM way/624272246"
-    },
-    {
-      "page": 1,
-      "cell": 11,
-      "uv_offset": [
-        0.75,
-        0.25
-      ],
-      "uv_scale": [
-        0.25,
-        0.125
-      ],
-      "label": "Wilson Girls",
-      "xz": [
-        -1931.8,
-        -767.8
-      ],
-      "source_id": "OSM way/911543799"
+      "source_id": "OSM way/48158338"
     }
   ],
   "assignments": [
     {
-      "frontage_key": "storefront_brick_2f_narrow|-195315|-77503",
+      "frontage_key": "storefront_brick_2f_narrow|-34928|14423",
       "module": "storefront_brick_2f_narrow",
       "frontage_xz": [
-        -1950.521484375,
-        -779.638305664062
-      ],
-      "source_id": "OSM way/911543799",
-      "label": "Wilson Girls",
-      "xz": [
-        -1931.8,
-        -767.8
-      ],
-      "distance_m": 22.150383,
-      "page": 1,
-      "cell": 11
-    },
-    {
-      "frontage_key": "storefront_brick_2f_narrow|-364390|-1326686",
-      "module": "storefront_brick_2f_narrow",
-      "frontage_xz": [
-        -3649.20971679688,
-        -13266.689453125
-      ],
-      "source_id": "OSM way/305585220",
-      "label": "The Cottage Pet Grooming",
-      "xz": [
-        -3645.4,
-        -13267.7
-      ],
-      "distance_m": 3.941465,
-      "page": 0,
-      "cell": 27
-    },
-    {
-      "frontage_key": "storefront_brick_2f_narrow|-372241|-1361617",
-      "module": "storefront_brick_2f_narrow",
-      "frontage_xz": [
-        -3726.32861328125,
-        -13619.7587890625
-      ],
-      "source_id": "OSM way/624272246",
-      "label": "Cooper Insurance",
-      "xz": [
-        -3723.9,
-        -13618.3
-      ],
-      "distance_m": 2.83306,
-      "page": 1,
-      "cell": 10
-    },
-    {
-      "frontage_key": "storefront_brick_2f_narrow|52480|219494",
-      "module": "storefront_brick_2f_narrow",
-      "frontage_xz": [
-        521.242309570312,
-        2198.88037109375
-      ],
-      "source_id": "OSM way/416581472",
-      "label": "Harvey's",
-      "xz": [
-        529.6,
-        2192.9
-      ],
-      "distance_m": 10.276956,
-      "page": 0,
-      "cell": 29
-    },
-    {
-      "frontage_key": "storefront_brick_3f|-35613|14607",
-      "module": "storefront_brick_3f",
-      "frontage_xz": [
-        -357.799377441406,
-        141.025985717773
+        -351.000549316406,
+        139.206756591797
       ],
       "source_id": "OSM way/165884223",
       "label": "Copper Penny",
@@ -911,628 +969,67 @@
         -353.4,
         152.1
       ],
-      "distance_m": 11.915885,
-      "page": 0,
-      "cell": 26
+      "distance_m": 13.114614,
+      "page": 1,
+      "cell": 8
     },
     {
-      "frontage_key": "storefront_brick_4f|-86386|32172",
-      "module": "storefront_brick_4f",
+      "frontage_key": "storefront_brick_3f_corner|-10165|3068",
+      "module": "storefront_brick_3f_corner",
       "frontage_xz": [
-        -865.537475585938,
-        316.685699462891
+        -98.7553100585938,
+        27.4837760925293
       ],
-      "source_id": "OSM node/3891764677",
-      "label": "Sofrito",
+      "source_id": "OSM node/4820037939",
+      "label": "Ajay's Social and Cocktail",
       "xz": [
-        -865.5,
-        321.2
+        -106.6,
+        22.7
       ],
-      "distance_m": 4.514456,
-      "page": 0,
-      "cell": 6
-    },
-    {
-      "frontage_key": "storefront_brick_4f|13744|-37526",
-      "module": "storefront_brick_4f",
-      "frontage_xz": [
-        132.463073730469,
-        -377.109893798828
-      ],
-      "source_id": "OSM node/574865543",
-      "label": "Crust & Craft",
-      "xz": [
-        135.8,
-        -375.1
-      ],
-      "distance_m": 3.895478,
-      "page": 0,
-      "cell": 16
-    },
-    {
-      "frontage_key": "storefront_brick_5f|10828|-40846",
-      "module": "storefront_brick_5f",
-      "frontage_xz": [
-        113.261695861816,
-        -406.620666503906
-      ],
-      "source_id": "OSM node/574865547",
-      "label": "Maestro's Bistro & Dinner Club",
-      "xz": [
-        104.0,
-        -409.9
-      ],
-      "distance_m": 9.825123,
-      "page": 0,
-      "cell": 17
-    },
-    {
-      "frontage_key": "storefront_brick_5f|17074|-57140",
-      "module": "storefront_brick_5f",
-      "frontage_xz": [
-        175.732437133789,
-        -569.6025390625
-      ],
-      "source_id": "OSM node/571697788",
-      "label": "The Orient on Main",
-      "xz": [
-        164.7,
-        -571.7
-      ],
-      "distance_m": 11.230049,
-      "page": 0,
-      "cell": 13
-    },
-    {
-      "frontage_key": "storefront_brick_5f|29951|-80736",
-      "module": "storefront_brick_5f",
-      "frontage_xz": [
-        294.541198730469,
-        -809.22607421875
-      ],
-      "source_id": "OSM node/540291497",
-      "label": "Bertolo's Pizza",
-      "xz": [
-        305.4,
-        -807.0
-      ],
-      "distance_m": 11.084628,
+      "distance_m": 9.188236,
       "page": 0,
       "cell": 10
     },
     {
-      "frontage_key": "storefront_painted_3f_narrow|-10563|3165",
-      "module": "storefront_painted_3f_narrow",
+      "frontage_key": "storefront_brick_3f_corner|-27079|8403",
+      "module": "storefront_brick_3f_corner",
       "frontage_xz": [
-        -100.765830993652,
-        33.7738723754883
+        -270.488128662109,
+        88.3308486938477
       ],
-      "source_id": "OSM node/4785226771",
-      "label": "Jianna",
+      "source_id": "OSM node/5905082463",
+      "label": "Duke Sandwich Co",
       "xz": [
-        -105.2,
-        36.6
+        -263.4,
+        81.9
       ],
-      "distance_m": 5.258218,
+      "distance_m": 9.570652,
       "page": 0,
-      "cell": 8
+      "cell": 29
     },
     {
-      "frontage_key": "storefront_painted_3f_narrow|-197516|-29661",
-      "module": "storefront_painted_3f_narrow",
+      "frontage_key": "storefront_brick_3f_corner|24314|-66035",
+      "module": "storefront_brick_3f_corner",
       "frontage_xz": [
-        -1970.21105957031,
-        -294.687622070312
+        239.101303100586,
+        -661.865356445312
       ],
-      "source_id": "OSM way/571307847",
-      "label": "Light of the World",
+      "source_id": "OSM node/550547185",
+      "label": "Trio",
       "xz": [
-        -1986.9,
-        -299.9
+        244.6,
+        -658.3
       ],
-      "distance_m": 17.483982,
-      "page": 1,
-      "cell": 8
-    },
-    {
-      "frontage_key": "storefront_painted_3f_narrow|-59379|18964",
-      "module": "storefront_painted_3f_narrow",
-      "frontage_xz": [
-        -592.090393066406,
-        194.673965454102
-      ],
-      "source_id": "OSM way/48158300",
-      "label": "New Realm Brewing Company",
-      "xz": [
-        -595.5,
-        179.7
-      ],
-      "distance_m": 15.357248,
-      "page": 1,
-      "cell": 4
-    },
-    {
-      "frontage_key": "storefront_painted_3f_narrow|10065|-38783",
-      "module": "storefront_painted_3f_narrow",
-      "frontage_xz": [
-        105.625564575195,
-        -385.988433837891
-      ],
-      "source_id": "OSM node/2920887037",
-      "label": "Joel's Java Coffee Shop",
-      "xz": [
-        97.2,
-        -391.8
-      ],
-      "distance_m": 10.23545,
+      "distance_m": 6.553429,
       "page": 0,
-      "cell": 4
+      "cell": 17
     },
     {
-      "frontage_key": "storefront_painted_3f_narrow|15094|-41022",
-      "module": "storefront_painted_3f_narrow",
+      "frontage_key": "storefront_brick_3f_corner|28215|-76386",
+      "module": "storefront_brick_3f_corner",
       "frontage_xz": [
-        145.978759765625,
-        -412.099914550781
-      ],
-      "source_id": "OSM node/13279726184",
-      "label": "Can Tho",
-      "xz": [
-        150.2,
-        -409.8
-      ],
-      "distance_m": 4.807128,
-      "page": 0,
-      "cell": 1
-    },
-    {
-      "frontage_key": "storefront_painted_3f_narrow|15788|-53564",
-      "module": "storefront_painted_3f_narrow",
-      "frontage_xz": [
-        162.878036499023,
-        -533.8427734375
-      ],
-      "source_id": "OSM node/1791486533",
-      "label": "Tipsy Taco",
-      "xz": [
-        154.4,
-        -529.6
-      ],
-      "distance_m": 9.480413,
-      "page": 0,
-      "cell": 3
-    },
-    {
-      "frontage_key": "storefront_painted_3f_narrow|30162|-81298",
-      "module": "storefront_painted_3f_narrow",
-      "frontage_xz": [
-        296.64794921875,
-        -814.844055175781
-      ],
-      "source_id": "OSM node/540291633",
-      "label": "Roost Free Range Kitchen & Bar",
-      "xz": [
-        314.1,
-        -830.2
-      ],
-      "distance_m": 23.246056,
-      "page": 0,
-      "cell": 11
-    },
-    {
-      "frontage_key": "storefront_painted_3f|-2971|167443",
-      "module": "storefront_painted_3f",
-      "frontage_xz": [
-        -33.3635864257812,
-        1678.27465820312
-      ],
-      "source_id": "OSM way/571509685",
-      "label": "Martin & Martin Attorneys, P.A.",
-      "xz": [
-        -26.5,
-        1669.9
-      ],
-      "distance_m": 10.827914,
-      "page": 1,
-      "cell": 9
-    },
-    {
-      "frontage_key": "storefront_painted_3f|-35078|10684",
-      "module": "storefront_painted_3f",
-      "frontage_xz": [
-        -349.245361328125,
-        111.923858642578
-      ],
-      "source_id": "OSM node/4139038385",
-      "label": "The Matador",
-      "xz": [
-        -360.0,
-        111.3
-      ],
-      "distance_m": 10.772718,
-      "page": 0,
-      "cell": 7
-    },
-    {
-      "frontage_key": "storefront_painted_3f|-39944|12338",
-      "module": "storefront_painted_3f",
-      "frontage_xz": [
-        -397.665191650391,
-        128.381683349609
-      ],
-      "source_id": "OSM node/611965003",
-      "label": "Smiley’s On the Roxx",
-      "xz": [
-        -398.2,
-        122.5
-      ],
-      "distance_m": 5.905948,
-      "page": 0,
-      "cell": 19
-    },
-    {
-      "frontage_key": "storefront_painted_4f|-22189|11565",
-      "module": "storefront_painted_4f",
-      "frontage_xz": [
-        -223.175186157227,
-        110.49925994873
-      ],
-      "source_id": "OSM way/48158322",
-      "label": "West End Dental",
-      "xz": [
-        -217.1,
-        121.4
-      ],
-      "distance_m": 12.479344,
-      "page": 1,
-      "cell": 6
-    },
-    {
-      "frontage_key": "storefront_painted_4f|-85627|31919",
-      "module": "storefront_painted_4f",
-      "frontage_xz": [
-        -857.947998046875,
-        314.155914306641
-      ],
-      "source_id": "OSM node/8398686817",
-      "label": "The Goat Sport Bar",
-      "xz": [
-        -858.5,
-        318.8
-      ],
-      "distance_m": 4.676776,
-      "page": 0,
-      "cell": 22
-    },
-    {
-      "frontage_key": "storefront_painted_4f|-96891|35863",
-      "module": "storefront_painted_4f",
-      "frontage_xz": [
-        -970.734741210938,
-        353.646026611328
-      ],
-      "source_id": "OSM way/48158253",
-      "label": "Saint Paul United Methodist Church",
-      "xz": [
-        -965.6,
-        367.5
-      ],
-      "distance_m": 14.774916,
-      "page": 1,
-      "cell": 1
-    },
-    {
-      "frontage_key": "storefront_painted_5f|-15317|10265",
-      "module": "storefront_painted_5f",
-      "frontage_xz": [
-        -154.379196166992,
-        97.4821014404297
-      ],
-      "source_id": "OSM way/48158335",
-      "label": "South Main Social",
-      "xz": [
-        -151.6,
-        113.6
-      ],
-      "distance_m": 16.355751,
-      "page": 1,
-      "cell": 7
-    },
-    {
-      "frontage_key": "storefront_painted_5f|-16245|7037",
-      "module": "storefront_painted_5f",
-      "frontage_xz": [
-        -161.069122314453,
-        75.4992599487305
-      ],
-      "source_id": "OSM node/611965228",
-      "label": "Blueberry Frog fro yo",
-      "xz": [
-        -159.1,
-        71.3
-      ],
-      "distance_m": 4.63802,
-      "page": 0,
-      "cell": 21
-    },
-    {
-      "frontage_key": "storefront_painted_5f|-16876|10629",
-      "module": "storefront_painted_5f",
-      "frontage_xz": [
-        -169.961517333984,
-        101.114074707031
-      ],
-      "source_id": "OSM way/48158282",
-      "label": "Vintage Now Modern",
-      "xz": [
-        -166.3,
-        117.2
-      ],
-      "distance_m": 16.497385,
-      "page": 1,
-      "cell": 2
-    },
-    {
-      "frontage_key": "storefront_painted_5f|-49611|15635",
-      "module": "storefront_painted_5f",
-      "frontage_xz": [
-        -494.453063964844,
-        161.394470214844
-      ],
-      "source_id": "OSM node/3789475029",
-      "label": "Bex Cafe & Juice Bar",
-      "xz": [
-        -516.6,
-        166.2
-      ],
-      "distance_m": 22.662301,
-      "page": 0,
-      "cell": 5
-    },
-    {
-      "frontage_key": "storefront_painted_5f|-71105|22782",
-      "module": "storefront_painted_5f",
-      "frontage_xz": [
-        -709.35546875,
-        232.85661315918
-      ],
-      "source_id": "OSM node/9911433623",
-      "label": "Ristorante Bergamo",
-      "xz": [
-        -703.5,
-        223.5
-      ],
-      "distance_m": 11.037786,
-      "page": 0,
-      "cell": 24
-    },
-    {
-      "frontage_key": "storefront_painted_5f|10551|-40096",
-      "module": "storefront_painted_5f",
-      "frontage_xz": [
-        110.484916687012,
-        -399.118041992188
-      ],
-      "source_id": "OSM node/1786773527",
-      "label": "Nose Dive",
-      "xz": [
-        100.4,
-        -400.5
-      ],
-      "distance_m": 10.179163,
-      "page": 0,
-      "cell": 2
-    },
-    {
-      "frontage_key": "storefront_painted_5f|16803|-56387",
-      "module": "storefront_painted_5f",
-      "frontage_xz": [
-        173.026245117188,
-        -562.074157714844
-      ],
-      "source_id": "OSM node/571697789",
-      "label": "Cantinflas",
-      "xz": [
-        163.3,
-        -567.0
-      ],
-      "distance_m": 10.902466,
-      "page": 0,
-      "cell": 14
-    },
-    {
-      "frontage_key": "storefront_painted_5f|5208|-14749",
-      "module": "storefront_painted_5f",
-      "frontage_xz": [
-        47.1144828796387,
-        -149.384170532227
-      ],
-      "source_id": "OSM node/8449275274",
-      "label": "Juniper",
-      "xz": [
-        60.6,
-        -164.3
-      ],
-      "distance_m": 20.108236,
-      "page": 0,
-      "cell": 23
-    },
-    {
-      "frontage_key": "storefront_stone_2f|-259939|-1372623",
-      "module": "storefront_stone_2f",
-      "frontage_xz": [
-        -2594.09033203125,
-        -13726.5693359375
-      ],
-      "source_id": "OSM way/478721032",
-      "label": "Pizza House",
-      "xz": [
-        -2607.3,
-        -13727.6
-      ],
-      "distance_m": 13.249815,
-      "page": 0,
-      "cell": 31
-    },
-    {
-      "frontage_key": "storefront_stone_2f|-282713|-1321366",
-      "module": "storefront_stone_2f",
-      "frontage_xz": [
-        -2822.10888671875,
-        -13211.94140625
-      ],
-      "source_id": "OSM way/1275909125",
-      "label": "Powell Family Dentistry",
-      "xz": [
-        -2836.4,
-        -13214.0
-      ],
-      "distance_m": 14.438619,
-      "page": 0,
-      "cell": 25
-    },
-    {
-      "frontage_key": "storefront_stone_2f|-369291|-1325620",
-      "module": "storefront_stone_2f",
-      "frontage_xz": [
-        -3692.79272460938,
-        -13250.8896484375
-      ],
-      "source_id": "OSM way/305585223",
-      "label": "Swampy Dog Social & Bar",
-      "xz": [
-        -3692.4,
-        -13258.9
-      ],
-      "distance_m": 8.019973,
-      "page": 0,
-      "cell": 28
-    },
-    {
-      "frontage_key": "storefront_stone_2f|-44137|13752",
-      "module": "storefront_stone_2f",
-      "frontage_xz": [
-        -439.656677246094,
-        142.549438476562
-      ],
-      "source_id": "OSM way/48158302",
-      "label": "Otto Izakaya",
-      "xz": [
-        -444.3,
-        131.1
-      ],
-      "distance_m": 12.355164,
-      "page": 1,
-      "cell": 5
-    },
-    {
-      "frontage_key": "storefront_stone_2f|79796|-221723",
-      "module": "storefront_stone_2f",
-      "frontage_xz": [
-        792.968200683594,
-        -2219.02783203125
-      ],
-      "source_id": "OSM node/577320287",
-      "label": "Northgate Soda Shop",
-      "xz": [
-        795.8,
-        -2214.8
-      ],
-      "distance_m": 5.08858,
-      "page": 0,
-      "cell": 18
-    },
-    {
-      "frontage_key": "storefront_stone_3f|-39191|12070",
-      "module": "storefront_stone_3f",
-      "frontage_xz": [
-        -390.127166748047,
-        125.702507019043
-      ],
-      "source_id": "OSM node/611965005",
-      "label": "Curean",
-      "xz": [
-        -388.7,
-        119.0
-      ],
-      "distance_m": 6.852766,
-      "page": 0,
-      "cell": 20
-    },
-    {
-      "frontage_key": "storefront_stone_3f|-64457|20675",
-      "module": "storefront_stone_3f",
-      "frontage_xz": [
-        -642.872436523438,
-        211.780166625977
-      ],
-      "source_id": "OSM way/48158297",
-      "label": "Zen",
-      "xz": [
-        -648.1,
-        188.1
-      ],
-      "distance_m": 24.250314,
-      "page": 1,
-      "cell": 3
-    },
-    {
-      "frontage_key": "storefront_stone_3f|-66731|21444",
-      "module": "storefront_stone_3f",
-      "frontage_xz": [
-        -665.60693359375,
-        219.470611572266
-      ],
-      "source_id": "OSM way/48158221",
-      "label": "Mac's Speed Shop",
-      "xz": [
-        -668.7,
-        204.9
-      ],
-      "distance_m": 14.895294,
-      "page": 1,
-      "cell": 0
-    },
-    {
-      "frontage_key": "storefront_stone_3f|14882|-40461",
-      "module": "storefront_stone_3f",
-      "frontage_xz": [
-        143.850845336914,
-        -406.489929199219
-      ],
-      "source_id": "OSM node/1022490456",
-      "label": "Carolina Ale House",
-      "xz": [
-        147.5,
-        -404.0
-      ],
-      "distance_m": 4.4177,
-      "page": 0,
-      "cell": 0
-    },
-    {
-      "frontage_key": "storefront_stone_4f_corner|17438|-57859",
-      "module": "storefront_stone_4f_corner",
-      "frontage_xz": [
-        175.840682983398,
-        -582.644775390625
-      ],
-      "source_id": "OSM node/571697787",
-      "label": "Sushi Murasaki",
-      "xz": [
-        166.5,
-        -576.5
-      ],
-      "distance_m": 11.180636,
-      "page": 0,
-      "cell": 12
-    },
-    {
-      "frontage_key": "storefront_stone_4f_corner|29015|-78524",
-      "module": "storefront_stone_4f_corner",
-      "frontage_xz": [
-        288.636474609375,
-        -781.205261230469
+        278.113739013672,
+        -765.359558105469
       ],
       "source_id": "OSM node/540291491",
       "label": "City Tavern",
@@ -1540,16 +1037,458 @@
         285.1,
         -758.4
       ],
-      "distance_m": 23.077838,
+      "distance_m": 9.861201,
+      "page": 0,
+      "cell": 11
+    },
+    {
+      "frontage_key": "storefront_brick_3f|-39874|12435",
+      "module": "storefront_brick_3f",
+      "frontage_xz": [
+        -397.038482666016,
+        129.378387451172
+      ],
+      "source_id": "OSM node/611965003",
+      "label": "Smiley’s On the Roxx",
+      "xz": [
+        -398.2,
+        122.5
+      ],
+      "distance_m": 6.975768,
+      "page": 0,
+      "cell": 30
+    },
+    {
+      "frontage_key": "storefront_brick_4f|-15164|10245",
+      "module": "storefront_brick_4f",
+      "frontage_xz": [
+        -152.702941894531,
+        97.2448120117188
+      ],
+      "source_id": "OSM way/48158335",
+      "label": "South Main Social",
+      "xz": [
+        -151.6,
+        113.6
+      ],
+      "distance_m": 16.392335,
+      "page": 1,
+      "cell": 16
+    },
+    {
+      "frontage_key": "storefront_brick_4f|13809|-37570",
+      "module": "storefront_brick_4f",
+      "frontage_xz": [
+        133.110565185547,
+        -377.561065673828
+      ],
+      "source_id": "OSM node/574865543",
+      "label": "Crust & Craft",
+      "xz": [
+        135.8,
+        -375.1
+      ],
+      "distance_m": 3.645532,
+      "page": 0,
+      "cell": 26
+    },
+    {
+      "frontage_key": "storefront_brick_4f|26160|-70597",
+      "module": "storefront_brick_4f",
+      "frontage_xz": [
+        256.6220703125,
+        -707.8330078125
+      ],
+      "source_id": "OSM node/8397608862",
+      "label": "emily's table",
+      "xz": [
+        264.2,
+        -707.1
+      ],
+      "distance_m": 7.613299,
+      "page": 1,
+      "cell": 3
+    },
+    {
+      "frontage_key": "storefront_brick_5f|-493|-10576",
+      "module": "storefront_brick_5f",
+      "frontage_xz": [
+        -0.33000373840332,
+        -103.112358093262
+      ],
+      "source_id": "OSM way/45207646",
+      "label": "The Mockingbird",
+      "xz": [
+        -13.1,
+        -111.1
+      ],
+      "distance_m": 15.062378,
+      "page": 1,
+      "cell": 11
+    },
+    {
+      "frontage_key": "storefront_brick_5f|-5527|2401",
+      "module": "storefront_brick_5f",
+      "frontage_xz": [
+        -59.5267295837402,
+        20.8307876586914
+      ],
+      "source_id": "OSM node/582775495",
+      "label": "Spill the Beans",
+      "xz": [
+        -53.7,
+        22.0
+      ],
+      "distance_m": 5.942881,
+      "page": 0,
+      "cell": 28
+    },
+    {
+      "frontage_key": "storefront_brick_5f|19243|-52080",
+      "module": "storefront_brick_5f",
+      "frontage_xz": [
+        187.459625244141,
+        -522.658508300781
+      ],
+      "source_id": "OSM node/571697775",
+      "label": "Holy Mōlli",
+      "xz": [
+        202.4,
+        -539.5
+      ],
+      "distance_m": 22.513344,
+      "page": 0,
+      "cell": 21
+    },
+    {
+      "frontage_key": "storefront_brick_5f|30112|-81185",
+      "module": "storefront_brick_5f",
+      "frontage_xz": [
+        296.159088134766,
+        -813.729919433594
+      ],
+      "source_id": "OSM node/540291497",
+      "label": "Bertolo's Pizza",
+      "xz": [
+        305.4,
+        -807.0
+      ],
+      "distance_m": 11.431809,
+      "page": 0,
+      "cell": 12
+    },
+    {
+      "frontage_key": "storefront_brick_5f|30673|-82339",
+      "module": "storefront_brick_5f",
+      "frontage_xz": [
+        302.609741210938,
+        -826.745910644531
+      ],
+      "source_id": "OSM node/540291633",
+      "label": "Roost Free Range Kitchen & Bar",
+      "xz": [
+        314.1,
+        -830.2
+      ],
+      "distance_m": 11.998199,
+      "page": 0,
+      "cell": 13
+    },
+    {
+      "frontage_key": "storefront_brick_5f|6094|-17028",
+      "module": "storefront_brick_5f",
+      "frontage_xz": [
+        55.935977935791,
+        -172.057815551758
+      ],
+      "source_id": "OSM way/45091890",
+      "label": "AC Hotel",
+      "xz": [
+        74.2,
+        -180.5
+      ],
+      "distance_m": 20.12076,
+      "page": 1,
+      "cell": 9
+    },
+    {
+      "frontage_key": "storefront_painted_2f|-44555|13931",
+      "module": "storefront_painted_2f",
+      "frontage_xz": [
+        -443.834533691406,
+        144.337509155273
+      ],
+      "source_id": "OSM way/48158302",
+      "label": "Otto Izakaya",
+      "xz": [
+        -444.3,
+        131.1
+      ],
+      "distance_m": 13.24569,
+      "page": 1,
+      "cell": 14
+    },
+    {
+      "frontage_key": "storefront_painted_3f_narrow|-10642|3445",
+      "module": "storefront_painted_3f_narrow",
+      "frontage_xz": [
+        -102.486717224121,
+        38.0169982910156
+      ],
+      "source_id": "OSM node/4785226771",
+      "label": "Jianna",
+      "xz": [
+        -105.2,
+        36.6
+      ],
+      "distance_m": 3.061011,
       "page": 0,
       "cell": 9
     },
     {
-      "frontage_key": "storefront_stone_4f|14023|-38275",
-      "module": "storefront_stone_4f",
+      "frontage_key": "storefront_painted_3f_narrow|-11186|4065",
+      "module": "storefront_painted_3f_narrow",
       "frontage_xz": [
-        135.255935668945,
-        -384.606536865234
+        -107.86695098877,
+        44.1544227600098
+      ],
+      "source_id": "OSM way/48158338",
+      "label": "Christopher Park Gallery",
+      "xz": [
+        -129.7,
+        38.6
+      ],
+      "distance_m": 22.528507,
+      "page": 1,
+      "cell": 18
+    },
+    {
+      "frontage_key": "storefront_painted_3f_narrow|-11686|4630",
+      "module": "storefront_painted_3f_narrow",
+      "frontage_xz": [
+        -112.972831726074,
+        49.9109420776367
+      ],
+      "source_id": "OSM way/48158337",
+      "label": "Chicora Alley",
+      "xz": [
+        -121.7,
+        38.8
+      ],
+      "distance_m": 14.12857,
+      "page": 1,
+      "cell": 17
+    },
+    {
+      "frontage_key": "storefront_painted_3f_narrow|-12197|5140",
+      "module": "storefront_painted_3f_narrow",
+      "frontage_xz": [
+        -118.284973144531,
+        55.2232971191406
+      ],
+      "source_id": "OSM node/611965243",
+      "label": "Rainer's",
+      "xz": [
+        -119.8,
+        53.1
+      ],
+      "distance_m": 2.60839,
+      "page": 1,
+      "cell": 1
+    },
+    {
+      "frontage_key": "storefront_painted_3f_narrow|-15913|7005",
+      "module": "storefront_painted_3f_narrow",
+      "frontage_xz": [
+        -158.089202880859,
+        75.2539825439453
+      ],
+      "source_id": "OSM node/611965228",
+      "label": "Blueberry Frog fro yo",
+      "xz": [
+        -159.1,
+        71.3
+      ],
+      "distance_m": 4.081138,
+      "page": 1,
+      "cell": 0
+    },
+    {
+      "frontage_key": "storefront_painted_3f_narrow|-17121|10638",
+      "module": "storefront_painted_3f_narrow",
+      "frontage_xz": [
+        -172.234924316406,
+        101.165451049805
+      ],
+      "source_id": "OSM way/48158282",
+      "label": "Vintage Now Modern",
+      "xz": [
+        -166.3,
+        117.2
+      ],
+      "distance_m": 17.097663,
+      "page": 1,
+      "cell": 12
+    },
+    {
+      "frontage_key": "storefront_painted_3f_narrow|-59309|19042",
+      "module": "storefront_painted_3f_narrow",
+      "frontage_xz": [
+        -591.317687988281,
+        195.426223754883
+      ],
+      "source_id": "OSM way/48158300",
+      "label": "New Realm Brewing Company",
+      "xz": [
+        -595.5,
+        179.7
+      ],
+      "distance_m": 16.272856,
+      "page": 1,
+      "cell": 13
+    },
+    {
+      "frontage_key": "storefront_painted_3f_narrow|10336|-39564",
+      "module": "storefront_painted_3f_narrow",
+      "frontage_xz": [
+        108.336006164551,
+        -393.79052734375
+      ],
+      "source_id": "OSM node/1786773527",
+      "label": "Nose Dive",
+      "xz": [
+        100.4,
+        -400.5
+      ],
+      "distance_m": 10.392171,
+      "page": 0,
+      "cell": 3
+    },
+    {
+      "frontage_key": "storefront_painted_3f_narrow|13971|-49292",
+      "module": "storefront_painted_3f_narrow",
+      "frontage_xz": [
+        144.683807373047,
+        -491.061706542969
+      ],
+      "source_id": "OSM node/571697743",
+      "label": "Takosushi",
+      "xz": [
+        140.7,
+        -492.0
+      ],
+      "distance_m": 4.092813,
+      "page": 0,
+      "cell": 20
+    },
+    {
+      "frontage_key": "storefront_painted_3f_narrow|15322|-52927",
+      "module": "storefront_painted_3f_narrow",
+      "frontage_xz": [
+        158.189926147461,
+        -527.390319824219
+      ],
+      "source_id": "OSM node/1791486533",
+      "label": "Tipsy Taco",
+      "xz": [
+        154.4,
+        -529.6
+      ],
+      "distance_m": 4.387052,
+      "page": 0,
+      "cell": 4
+    },
+    {
+      "frontage_key": "storefront_painted_3f_narrow|17040|-57470",
+      "module": "storefront_painted_3f_narrow",
+      "frontage_xz": [
+        175.372940063477,
+        -572.829895019531
+      ],
+      "source_id": "OSM node/571697787",
+      "label": "Sushi Murasaki",
+      "xz": [
+        166.5,
+        -576.5
+      ],
+      "distance_m": 9.602017,
+      "page": 0,
+      "cell": 22
+    },
+    {
+      "frontage_key": "storefront_painted_3f_narrow|26718|-72061",
+      "module": "storefront_painted_3f_narrow",
+      "frontage_xz": [
+        262.202178955078,
+        -722.457641601562
+      ],
+      "source_id": "OSM node/550547263",
+      "label": "Lost Cajun",
+      "xz": [
+        272.2,
+        -718.1
+      ],
+      "distance_m": 10.906212,
+      "page": 0,
+      "cell": 19
+    },
+    {
+      "frontage_key": "storefront_painted_3f|-39117|12178",
+      "module": "storefront_painted_3f",
+      "frontage_xz": [
+        -389.46240234375,
+        126.808738708496
+      ],
+      "source_id": "OSM node/611965005",
+      "label": "Curean",
+      "xz": [
+        -388.7,
+        119.0
+      ],
+      "distance_m": 7.845869,
+      "page": 0,
+      "cell": 31
+    },
+    {
+      "frontage_key": "storefront_painted_3f|15018|-41116",
+      "module": "storefront_painted_3f",
+      "frontage_xz": [
+        145.200210571289,
+        -413.008178710938
+      ],
+      "source_id": "OSM node/13279726184",
+      "label": "Can Tho",
+      "xz": [
+        150.2,
+        -409.8
+      ],
+      "distance_m": 5.940564,
+      "page": 0,
+      "cell": 2
+    },
+    {
+      "frontage_key": "storefront_painted_3f|16548|-56159",
+      "module": "storefront_painted_3f",
+      "frontage_xz": [
+        170.448776245117,
+        -559.724426269531
+      ],
+      "source_id": "OSM node/571697789",
+      "label": "Cantinflas",
+      "xz": [
+        163.3,
+        -567.0
+      ],
+      "distance_m": 10.19995,
+      "page": 0,
+      "cell": 24
+    },
+    {
+      "frontage_key": "storefront_painted_4f|14088|-38320",
+      "module": "storefront_painted_4f",
+      "frontage_xz": [
+        135.908599853516,
+        -385.055816650391
       ],
       "source_id": "OSM node/574865542",
       "label": "Trattoria Giorgio",
@@ -1557,1010 +1496,413 @@
         139.6,
         -383.6
       ],
-      "distance_m": 4.459149,
+      "distance_m": 3.968102,
+      "page": 0,
+      "cell": 25
+    },
+    {
+      "frontage_key": "storefront_painted_4f|26509|-71498",
+      "module": "storefront_painted_4f",
+      "frontage_xz": [
+        260.113037109375,
+        -716.833068847656
+      ],
+      "source_id": "OSM node/550547232",
+      "label": "Marble Slab Creamery",
+      "xz": [
+        266.1,
+        -702.1
+      ],
+      "distance_m": 15.903051,
+      "page": 0,
+      "cell": 18
+    },
+    {
+      "frontage_key": "storefront_painted_4f|79604|-222250",
+      "module": "storefront_painted_4f",
+      "frontage_xz": [
+        791.031799316406,
+        -2224.26708984375
+      ],
+      "source_id": "OSM node/577320287",
+      "label": "Northgate Soda Shop",
+      "xz": [
+        795.8,
+        -2214.8
+      ],
+      "distance_m": 10.600072,
+      "page": 0,
+      "cell": 27
+    },
+    {
+      "frontage_key": "storefront_painted_5f|-21725|11570",
+      "module": "storefront_painted_5f",
+      "frontage_xz": [
+        -218.301452636719,
+        110.498847961426
+      ],
+      "source_id": "OSM way/48158322",
+      "label": "West End Dental",
+      "xz": [
+        -217.1,
+        121.4
+      ],
+      "distance_m": 10.96716,
+      "page": 1,
+      "cell": 15
+    },
+    {
+      "frontage_key": "storefront_painted_5f|10127|-39002",
+      "module": "storefront_painted_5f",
+      "frontage_xz": [
+        106.242774963379,
+        -388.167510986328
+      ],
+      "source_id": "OSM node/2920887037",
+      "label": "Joel's Java Coffee Shop",
+      "xz": [
+        97.2,
+        -391.8
+      ],
+      "distance_m": 9.745089,
+      "page": 0,
+      "cell": 6
+    },
+    {
+      "frontage_key": "storefront_painted_5f|23219|-62843",
+      "module": "storefront_painted_5f",
+      "frontage_xz": [
+        227.221466064453,
+        -630.302062988281
+      ],
+      "source_id": "OSM node/550546859",
+      "label": "Scoundrel",
+      "xz": [
+        237.5,
+        -625.8
+      ],
+      "distance_m": 11.221267,
+      "page": 0,
+      "cell": 14
+    },
+    {
+      "frontage_key": "storefront_painted_5f|5825|-16274",
+      "module": "storefront_painted_5f",
+      "frontage_xz": [
+        53.2506523132324,
+        -164.52197265625
+      ],
+      "source_id": "OSM node/8449275274",
+      "label": "Juniper",
+      "xz": [
+        60.6,
+        -164.3
+      ],
+      "distance_m": 7.352699,
+      "page": 1,
+      "cell": 4
+    },
+    {
+      "frontage_key": "storefront_painted_5f|6362|-17781",
+      "module": "storefront_painted_5f",
+      "frontage_xz": [
+        58.6213035583496,
+        -179.593673706055
+      ],
+      "source_id": "OSM node/8824043554",
+      "label": "The Press Room",
+      "xz": [
+        66.2,
+        -174.1
+      ],
+      "distance_m": 9.3604,
+      "page": 1,
+      "cell": 5
+    },
+    {
+      "frontage_key": "storefront_stone_3f|14740|-40366",
+      "module": "storefront_stone_3f",
+      "frontage_xz": [
+        142.41845703125,
+        -405.507415771484
+      ],
+      "source_id": "OSM node/1022490456",
+      "label": "Carolina Ale House",
+      "xz": [
+        147.5,
+        -404.0
+      ],
+      "distance_m": 5.300413,
+      "page": 0,
+      "cell": 0
+    },
+    {
+      "frontage_key": "storefront_stone_3f|16829|-56908",
+      "module": "storefront_stone_3f",
+      "frontage_xz": [
+        173.262588500977,
+        -567.213256835938
+      ],
+      "source_id": "OSM node/571697788",
+      "label": "The Orient on Main",
+      "xz": [
+        164.7,
+        -571.7
+      ],
+      "distance_m": 9.666891,
+      "page": 0,
+      "cell": 23
+    },
+    {
+      "frontage_key": "storefront_stone_3f|23844|-64502",
+      "module": "storefront_stone_3f",
+      "frontage_xz": [
+        233.467071533203,
+        -646.890258789062
+      ],
+      "source_id": "OSM node/971463366",
+      "label": "Rey's",
+      "xz": [
+        240.4,
+        -645.4
+      ],
+      "distance_m": 7.091288,
+      "page": 1,
+      "cell": 6
+    },
+    {
+      "frontage_key": "storefront_stone_3f|62083|-172683",
+      "module": "storefront_stone_3f",
+      "frontage_xz": [
+        615.806335449219,
+        -1728.5595703125
+      ],
+      "source_id": "OSM node/4681015360",
+      "label": "Jiroz",
+      "xz": [
+        615.5,
+        -1708.6
+      ],
+      "distance_m": 19.961921,
+      "page": 0,
+      "cell": 8
+    },
+    {
+      "frontage_key": "storefront_stone_4f_corner|-51367|16404",
+      "module": "storefront_stone_4f_corner",
+      "frontage_xz": [
+        -512.307250976562,
+        168.129180908203
+      ],
+      "source_id": "OSM node/3789475029",
+      "label": "Bex Cafe & Juice Bar",
+      "xz": [
+        -516.6,
+        166.2
+      ],
+      "distance_m": 4.706318,
+      "page": 0,
+      "cell": 7
+    },
+    {
+      "frontage_key": "storefront_stone_4f_corner|18466|-61065",
+      "module": "storefront_stone_4f_corner",
+      "frontage_xz": [
+        188.696014404297,
+        -609.135864257812
+      ],
+      "source_id": "OSM node/2791800988",
+      "label": "Bricktop's",
+      "xz": [
+        186.0,
+        -610.9
+      ],
+      "distance_m": 3.221904,
+      "page": 0,
+      "cell": 5
+    },
+    {
+      "frontage_key": "storefront_stone_4f_corner|25225|-68384",
+      "module": "storefront_stone_4f_corner",
+      "frontage_xz": [
+        250.737716674805,
+        -679.807861328125
+      ],
+      "source_id": "OSM node/550547161",
+      "label": "Coffee Underground",
+      "xz": [
+        263.4,
+        -677.4
+      ],
+      "distance_m": 12.88919,
       "page": 0,
       "cell": 15
+    },
+    {
+      "frontage_key": "storefront_stone_4f|-69955|22486",
+      "module": "storefront_stone_4f",
+      "frontage_xz": [
+        -697.825805664062,
+        229.882095336914
+      ],
+      "source_id": "OSM node/9911433623",
+      "label": "Ristorante Bergamo",
+      "xz": [
+        -703.5,
+        223.5
+      ],
+      "distance_m": 8.539767,
+      "page": 1,
+      "cell": 7
+    },
+    {
+      "frontage_key": "storefront_stone_4f|25879|-69848",
+      "module": "storefront_stone_4f",
+      "frontage_xz": [
+        253.818511962891,
+        -700.34033203125
+      ],
+      "source_id": "OSM node/550547177",
+      "label": "Qahwah Palace",
+      "xz": [
+        263.3,
+        -694.5
+      ],
+      "distance_m": 11.135892,
+      "page": 0,
+      "cell": 16
+    },
+    {
+      "frontage_key": "storefront_stone_5f|27248|-73516",
+      "module": "storefront_stone_5f",
+      "frontage_xz": [
+        267.500244140625,
+        -737.008178710938
+      ],
+      "source_id": "OSM node/1264864269",
+      "label": "Fresh Salads Etc",
+      "xz": [
+        277.6,
+        -739.3
+      ],
+      "distance_m": 10.35652,
+      "page": 0,
+      "cell": 1
+    },
+    {
+      "frontage_key": "storefront_stone_5f|6631|-18535",
+      "module": "storefront_stone_5f",
+      "frontage_xz": [
+        61.3066291809082,
+        -187.129516601562
+      ],
+      "source_id": "OSM node/8250365205",
+      "label": "Paloma",
+      "xz": [
+        66.0,
+        -191.5
+      ],
+      "distance_m": 6.413178,
+      "page": 1,
+      "cell": 2
     }
   ],
   "unmatched_frontage_keys": [
-    "storefront_brick_2f_narrow|-115347|-26398",
-    "storefront_brick_2f_narrow|-116161|-26366",
-    "storefront_brick_2f_narrow|-116772|-32808",
-    "storefront_brick_2f_narrow|-117155|-16946",
-    "storefront_brick_2f_narrow|-121359|-35566",
-    "storefront_brick_2f_narrow|-123100|-35732",
-    "storefront_brick_2f_narrow|-124428|-23632",
-    "storefront_brick_2f_narrow|-124567|-21004",
-    "storefront_brick_2f_narrow|-126338|-30024",
-    "storefront_brick_2f_narrow|-130577|-22508",
-    "storefront_brick_2f_narrow|-131533|-28378",
-    "storefront_brick_2f_narrow|-131536|-37488",
-    "storefront_brick_2f_narrow|-132193|-42093",
-    "storefront_brick_2f_narrow|-134028|-17142",
-    "storefront_brick_2f_narrow|-135199|-12168",
-    "storefront_brick_2f_narrow|-135210|-13561",
-    "storefront_brick_2f_narrow|-135991|-20464",
-    "storefront_brick_2f_narrow|-136189|-43790",
-    "storefront_brick_2f_narrow|-139792|-13934",
-    "storefront_brick_2f_narrow|-140387|-33687",
-    "storefront_brick_2f_narrow|-142089|-34435",
-    "storefront_brick_2f_narrow|-142449|-14855",
-    "storefront_brick_2f_narrow|-142868|-35216",
-    "storefront_brick_2f_narrow|-148776|-17105",
-    "storefront_brick_2f_narrow|-150210|-34244",
-    "storefront_brick_2f_narrow|-150224|-41062",
-    "storefront_brick_2f_narrow|-153842|-10848",
-    "storefront_brick_2f_narrow|-154641|-7618",
-    "storefront_brick_2f_narrow|-156892|-30399",
-    "storefront_brick_2f_narrow|-156959|-20780",
-    "storefront_brick_2f_narrow|-158049|-22916",
-    "storefront_brick_2f_narrow|-158485|-17448",
-    "storefront_brick_2f_narrow|-160883|-37359",
-    "storefront_brick_2f_narrow|-164380|-56691",
-    "storefront_brick_2f_narrow|-165138|-59241",
-    "storefront_brick_2f_narrow|-168093|-44380",
-    "storefront_brick_2f_narrow|-168958|-59926",
-    "storefront_brick_2f_narrow|-169658|-41831",
-    "storefront_brick_2f_narrow|-170260|-46772",
-    "storefront_brick_2f_narrow|-170389|-57409",
-    "storefront_brick_2f_narrow|-171039|-39724",
-    "storefront_brick_2f_narrow|-172039|-54733",
-    "storefront_brick_2f_narrow|-175430|-65790",
-    "storefront_brick_2f_narrow|-176691|-64370",
-    "storefront_brick_2f_narrow|-177946|-50627",
-    "storefront_brick_2f_narrow|-180297|-53302",
-    "storefront_brick_2f_narrow|-180794|-36648",
-    "storefront_brick_2f_narrow|-180877|-52328",
-    "storefront_brick_2f_narrow|-181341|-45097",
-    "storefront_brick_2f_narrow|-181377|-1324864",
-    "storefront_brick_2f_narrow|-181469|-57473",
-    "storefront_brick_2f_narrow|-182724|-50737",
-    "storefront_brick_2f_narrow|-182984|-58354",
-    "storefront_brick_2f_narrow|-183481|-32909",
-    "storefront_brick_2f_narrow|-184447|-62880",
-    "storefront_brick_2f_narrow|-185691|-48194",
-    "storefront_brick_2f_narrow|-185970|-38960",
-    "storefront_brick_2f_narrow|-186748|-48680",
-    "storefront_brick_2f_narrow|-188999|-62883",
-    "storefront_brick_2f_narrow|-189162|-57597",
-    "storefront_brick_2f_narrow|-189451|-53252",
-    "storefront_brick_2f_narrow|-190650|-58496",
-    "storefront_brick_2f_narrow|-191102|-54677",
-    "storefront_brick_2f_narrow|-192000|-11100",
-    "storefront_brick_2f_narrow|-193578|-56032",
-    "storefront_brick_2f_narrow|-193814|-11788",
-    "storefront_brick_2f_narrow|-195909|-61903",
-    "storefront_brick_2f_narrow|-199672|-24088",
-    "storefront_brick_2f_narrow|-200311|-59143",
-    "storefront_brick_2f_narrow|-200390|-27917",
-    "storefront_brick_2f_narrow|-201084|-33165",
-    "storefront_brick_2f_narrow|-201450|-24939",
-    "storefront_brick_2f_narrow|-2030|179734",
-    "storefront_brick_2f_narrow|-203350|-25324",
-    "storefront_brick_2f_narrow|-204053|-29303",
-    "storefront_brick_2f_narrow|-204876|-83772",
-    "storefront_brick_2f_narrow|-204885|-25907",
-    "storefront_brick_2f_narrow|-204971|-10078",
-    "storefront_brick_2f_narrow|-205881|-26423",
-    "storefront_brick_2f_narrow|-206351|-84616",
-    "storefront_brick_2f_narrow|-207798|-27129",
-    "storefront_brick_2f_narrow|-208468|-75920",
-    "storefront_brick_2f_narrow|-208586|-31071",
-    "storefront_brick_2f_narrow|-209246|-72279",
-    "storefront_brick_2f_narrow|-209867|-31683",
-    "storefront_brick_2f_narrow|-210036|-53480",
-    "storefront_brick_2f_narrow|-210165|-36788",
-    "storefront_brick_2f_narrow|-210648|-39986",
-    "storefront_brick_2f_narrow|-210711|-69526",
-    "storefront_brick_2f_narrow|-210799|-32617",
-    "storefront_brick_2f_narrow|-211522|-75948",
-    "storefront_brick_2f_narrow|-212297|-37653",
-    "storefront_brick_2f_narrow|-213583|-68278",
-    "storefront_brick_2f_narrow|-214028|-87186",
-    "storefront_brick_2f_narrow|-214401|-35761",
-    "storefront_brick_2f_narrow|-214542|-1311044",
-    "storefront_brick_2f_narrow|-214850|-30385",
-    "storefront_brick_2f_narrow|-214966|-1319308",
-    "storefront_brick_2f_narrow|-215199|-67374",
-    "storefront_brick_2f_narrow|-215463|-28438",
-    "storefront_brick_2f_narrow|-216202|-82133",
-    "storefront_brick_2f_narrow|-216831|-74234",
-    "storefront_brick_2f_narrow|-217701|-45603",
-    "storefront_brick_2f_narrow|-218051|-1291810",
-    "storefront_brick_2f_narrow|-218960|-83007",
-    "storefront_brick_2f_narrow|-219386|-77988",
-    "storefront_brick_2f_narrow|-219711|-30784",
-    "storefront_brick_2f_narrow|-219739|-75285",
-    "storefront_brick_2f_narrow|-221284|-30658",
-    "storefront_brick_2f_narrow|-222342|-31085",
-    "storefront_brick_2f_narrow|-222825|-28627",
-    "storefront_brick_2f_narrow|-222895|-23860",
-    "storefront_brick_2f_narrow|-224522|-38929",
-    "storefront_brick_2f_narrow|-224581|-83292",
-    "storefront_brick_2f_narrow|-225078|-29606",
-    "storefront_brick_2f_narrow|-225357|-37014",
-    "storefront_brick_2f_narrow|-225744|-35925",
-    "storefront_brick_2f_narrow|-226266|-34795",
-    "storefront_brick_2f_narrow|-226399|-78429",
-    "storefront_brick_2f_narrow|-227846|-26122",
-    "storefront_brick_2f_narrow|-227971|-85652",
-    "storefront_brick_2f_narrow|-228999|-34681",
-    "storefront_brick_2f_narrow|-229118|-63868",
-    "storefront_brick_2f_narrow|-229689|-26277",
-    "storefront_brick_2f_narrow|-232001|-26909",
-    "storefront_brick_2f_narrow|-232675|-62882",
-    "storefront_brick_2f_narrow|-233750|-1292914",
-    "storefront_brick_2f_narrow|-235756|-28236",
-    "storefront_brick_2f_narrow|-254201|-1309718",
-    "storefront_brick_2f_narrow|-263518|-314249",
-    "storefront_brick_2f_narrow|-265955|-324389",
-    "storefront_brick_2f_narrow|-270242|-1018461",
-    "storefront_brick_2f_narrow|-270716|-1396993",
-    "storefront_brick_2f_narrow|-276600|-1370579",
-    "storefront_brick_2f_narrow|-276680|-1374284",
-    "storefront_brick_2f_narrow|-277553|-427257",
-    "storefront_brick_2f_narrow|-280847|-1401316",
-    "storefront_brick_2f_narrow|-282720|-1380904",
-    "storefront_brick_2f_narrow|-282908|-1320798",
-    "storefront_brick_2f_narrow|-286076|-1349571",
-    "storefront_brick_2f_narrow|-286382|-1364575",
-    "storefront_brick_2f_narrow|-286749|-1402410",
-    "storefront_brick_2f_narrow|-286878|-36633",
-    "storefront_brick_2f_narrow|-288396|-338912",
-    "storefront_brick_2f_narrow|-289167|-1352300",
-    "storefront_brick_2f_narrow|-289449|-1429336",
-    "storefront_brick_2f_narrow|-289906|-35738",
-    "storefront_brick_2f_narrow|-290953|-1425525",
-    "storefront_brick_2f_narrow|-294012|-33714",
-    "storefront_brick_2f_narrow|-295079|-1409716",
-    "storefront_brick_2f_narrow|-300757|-1431617",
-    "storefront_brick_2f_narrow|-303937|-1379384",
-    "storefront_brick_2f_narrow|-30607|177590",
-    "storefront_brick_2f_narrow|-309170|-1313070",
-    "storefront_brick_2f_narrow|-310705|-1433360",
-    "storefront_brick_2f_narrow|-312528|-1310683",
-    "storefront_brick_2f_narrow|-314239|-392817",
-    "storefront_brick_2f_narrow|-315058|-1408958",
-    "storefront_brick_2f_narrow|-315898|-1423235",
-    "storefront_brick_2f_narrow|-316132|-1421581",
-    "storefront_brick_2f_narrow|-316373|-1412686",
-    "storefront_brick_2f_narrow|-316425|-1419875",
-    "storefront_brick_2f_narrow|-319669|-1412312",
-    "storefront_brick_2f_narrow|-326621|-1311089",
-    "storefront_brick_2f_narrow|-326941|-1451114",
-    "storefront_brick_2f_narrow|-327806|-1289241",
-    "storefront_brick_2f_narrow|-329130|-1302264",
-    "storefront_brick_2f_narrow|-333351|-1318813",
-    "storefront_brick_2f_narrow|-335184|-1293634",
-    "storefront_brick_2f_narrow|-338115|-1306365",
-    "storefront_brick_2f_narrow|-340264|-1290030",
-    "storefront_brick_2f_narrow|-340859|-1305879",
-    "storefront_brick_2f_narrow|-342205|-1305638",
-    "storefront_brick_2f_narrow|-343134|-397884",
-    "storefront_brick_2f_narrow|-343337|-1293817",
-    "storefront_brick_2f_narrow|-344057|-1308305",
-    "storefront_brick_2f_narrow|-345054|-1297287",
-    "storefront_brick_2f_narrow|-348261|-1313158",
-    "storefront_brick_2f_narrow|-348412|-1412005",
-    "storefront_brick_2f_narrow|-348695|-1308993",
-    "storefront_brick_2f_narrow|-350061|-1384535",
-    "storefront_brick_2f_narrow|-350928|-1386805",
-    "storefront_brick_2f_narrow|-351515|-1380702",
-    "storefront_brick_2f_narrow|-356203|-1395374",
-    "storefront_brick_2f_narrow|-366028|-1276004",
-    "storefront_brick_2f_narrow|-366889|-1284828",
-    "storefront_brick_2f_narrow|-366965|-1291562",
-    "storefront_brick_2f_narrow|-370458|-1279692",
-    "storefront_brick_2f_narrow|-372723|-1273524",
-    "storefront_brick_2f_narrow|-373163|-1156443",
-    "storefront_brick_2f_narrow|-373846|-1438610",
-    "storefront_brick_2f_narrow|-374987|-1149402",
-    "storefront_brick_2f_narrow|-376209|-1424659",
-    "storefront_brick_2f_narrow|-376569|-1156500",
-    "storefront_brick_2f_narrow|-378237|-1431202",
-    "storefront_brick_2f_narrow|-380751|-1280654",
-    "storefront_brick_2f_narrow|-380864|-1480606",
-    "storefront_brick_2f_narrow|-381743|-1356840",
-    "storefront_brick_2f_narrow|-384611|-1285334",
-    "storefront_brick_2f_narrow|-395916|-1424353",
-    "storefront_brick_2f_narrow|-401265|-1284809",
-    "storefront_brick_2f_narrow|-403040|-1285667",
-    "storefront_brick_2f_narrow|-403667|-1471226",
-    "storefront_brick_2f_narrow|-404570|-1444215",
-    "storefront_brick_2f_narrow|-404759|-1438057",
-    "storefront_brick_2f_narrow|-405600|-1301506",
-    "storefront_brick_2f_narrow|-405750|-1305755",
-    "storefront_brick_2f_narrow|-408784|-569633",
-    "storefront_brick_2f_narrow|-410566|-1405975",
-    "storefront_brick_2f_narrow|-412175|-1289831",
-    "storefront_brick_2f_narrow|-412324|-1214062",
-    "storefront_brick_2f_narrow|-413242|-1352808",
-    "storefront_brick_2f_narrow|-413624|-1414462",
-    "storefront_brick_2f_narrow|-413679|-1307041",
-    "storefront_brick_2f_narrow|-414489|-1356753",
-    "storefront_brick_2f_narrow|-416037|-632118",
-    "storefront_brick_2f_narrow|-417843|-1300087",
-    "storefront_brick_2f_narrow|-418806|-1298432",
-    "storefront_brick_2f_narrow|-418841|-1428651",
-    "storefront_brick_2f_narrow|-419941|-1289478",
-    "storefront_brick_2f_narrow|-421207|-1078799",
-    "storefront_brick_2f_narrow|-421610|-1426334",
-    "storefront_brick_2f_narrow|-422602|-1299094",
-    "storefront_brick_2f_narrow|-423804|-1424894",
-    "storefront_brick_2f_narrow|-424148|-1274682",
-    "storefront_brick_2f_narrow|-425879|-1285526",
-    "storefront_brick_2f_narrow|-426276|-1228413",
-    "storefront_brick_2f_narrow|-426316|-1460089",
-    "storefront_brick_2f_narrow|-427176|-1229683",
-    "storefront_brick_2f_narrow|-427411|-1361491",
-    "storefront_brick_2f_narrow|-429317|-1224162",
-    "storefront_brick_2f_narrow|-429393|-1145761",
-    "storefront_brick_2f_narrow|-430627|-1234681",
-    "storefront_brick_2f_narrow|-431237|-1277082",
-    "storefront_brick_2f_narrow|-431601|-1428904",
-    "storefront_brick_2f_narrow|-432288|-1237103",
-    "storefront_brick_2f_narrow|-434156|-1259190",
-    "storefront_brick_2f_narrow|-434276|-1272374",
-    "storefront_brick_2f_narrow|-434910|-1367307",
-    "storefront_brick_2f_narrow|-435118|-1278292",
-    "storefront_brick_2f_narrow|-435388|-1460139",
-    "storefront_brick_2f_narrow|-436972|-1255591",
-    "storefront_brick_2f_narrow|-438055|-1363929",
-    "storefront_brick_2f_narrow|-438201|-649780",
-    "storefront_brick_2f_narrow|-439253|-1363368",
-    "storefront_brick_2f_narrow|-439451|-1104454",
-    "storefront_brick_2f_narrow|-439630|-1367322",
-    "storefront_brick_2f_narrow|-440246|-1297859",
-    "storefront_brick_2f_narrow|-440740|-1366729",
-    "storefront_brick_2f_narrow|-440781|-1083541",
-    "storefront_brick_2f_narrow|-440790|-1263586",
-    "storefront_brick_2f_narrow|-441039|-1269789",
-    "storefront_brick_2f_narrow|-441322|-1292491",
-    "storefront_brick_2f_narrow|-441685|-1429652",
-    "storefront_brick_2f_narrow|-442798|-1294778",
-    "storefront_brick_2f_narrow|-44705|13945",
-    "storefront_brick_2f_narrow|-447820|-1357952",
-    "storefront_brick_2f_narrow|-448001|-1358988",
-    "storefront_brick_2f_narrow|-449021|-1105382",
-    "storefront_brick_2f_narrow|-449774|-1107259",
-    "storefront_brick_2f_narrow|-450515|-1109097",
-    "storefront_brick_2f_narrow|-451264|-1204590",
-    "storefront_brick_2f_narrow|-451325|-1426917",
-    "storefront_brick_2f_narrow|-451765|-1422410",
-    "storefront_brick_2f_narrow|-454113|-1207395",
-    "storefront_brick_2f_narrow|-454846|-1425312",
-    "storefront_brick_2f_narrow|-455028|-1429502",
-    "storefront_brick_2f_narrow|-456176|-1118598",
-    "storefront_brick_2f_narrow|-457335|-1200546",
-    "storefront_brick_2f_narrow|-457654|-1204623",
-    "storefront_brick_2f_narrow|-459802|-1430078",
-    "storefront_brick_2f_narrow|-459850|-1426204",
-    "storefront_brick_2f_narrow|-460267|-1124456",
-    "storefront_brick_2f_narrow|-460400|-1190245",
-    "storefront_brick_2f_narrow|-461074|-1349544",
-    "storefront_brick_2f_narrow|-461197|-1174127",
-    "storefront_brick_2f_narrow|-461831|-1424081",
-    "storefront_brick_2f_narrow|-461999|-1126338",
-    "storefront_brick_2f_narrow|-462656|-1348891",
-    "storefront_brick_2f_narrow|-463569|-1322737",
-    "storefront_brick_2f_narrow|-464011|-1341843",
-    "storefront_brick_2f_narrow|-464505|-1421278",
-    "storefront_brick_2f_narrow|-465134|-1199629",
-    "storefront_brick_2f_narrow|-465286|-1322310",
-    "storefront_brick_2f_narrow|-465937|-1410452",
-    "storefront_brick_2f_narrow|-466311|-1321857",
-    "storefront_brick_2f_narrow|-466335|-1424392",
-    "storefront_brick_2f_narrow|-466397|-1195078",
-    "storefront_brick_2f_narrow|-466449|-1326049",
-    "storefront_brick_2f_narrow|-467164|-1342892",
-    "storefront_brick_2f_narrow|-468181|-1418530",
-    "storefront_brick_2f_narrow|-468950|-1335545",
-    "storefront_brick_2f_narrow|-469014|-1280801",
-    "storefront_brick_2f_narrow|-471290|-1323812",
-    "storefront_brick_2f_narrow|-472970|-1412627",
-    "storefront_brick_2f_narrow|-473609|-1418926",
-    "storefront_brick_2f_narrow|-474146|-1318654",
-    "storefront_brick_2f_narrow|-475345|-1335660",
-    "storefront_brick_2f_narrow|-475892|-1339126",
-    "storefront_brick_2f_narrow|-476999|-1416838",
-    "storefront_brick_2f_narrow|-478100|-1344153",
-    "storefront_brick_2f_narrow|-478519|-1327337",
-    "storefront_brick_2f_narrow|-481225|-1337112",
-    "storefront_brick_2f_narrow|-484556|-1332688",
-    "storefront_brick_2f_narrow|-484911|-1425093",
-    "storefront_brick_2f_narrow|-486548|-1427701",
-    "storefront_brick_2f_narrow|-488359|-1430039",
-    "storefront_brick_2f_narrow|-489106|-1438812",
-    "storefront_brick_2f_narrow|-490534|-1355138",
-    "storefront_brick_2f_narrow|-490539|-1436615",
-    "storefront_brick_2f_narrow|-491990|-1351913",
-    "storefront_brick_2f_narrow|-493004|-1354154",
-    "storefront_brick_2f_narrow|-513312|-1286969",
-    "storefront_brick_2f_narrow|-514929|-1288391",
-    "storefront_brick_2f_narrow|-516533|-1289803",
-    "storefront_brick_2f_narrow|-516734|-1482169",
-    "storefront_brick_2f_narrow|-518617|-1286591",
-    "storefront_brick_2f_narrow|-520665|-1302913",
-    "storefront_brick_2f_narrow|-520930|-1305746",
-    "storefront_brick_2f_narrow|-521241|-1310290",
-    "storefront_brick_2f_narrow|-521280|-1299996",
-    "storefront_brick_2f_narrow|-521941|-1321354",
-    "storefront_brick_2f_narrow|-524414|-1303203",
-    "storefront_brick_2f_narrow|-524579|-1305498",
-    "storefront_brick_2f_narrow|-524813|-1308220",
-    "storefront_brick_2f_narrow|-525414|-1316079",
-    "storefront_brick_2f_narrow|-525514|-1292653",
-    "storefront_brick_2f_narrow|-527242|-1294196",
-    "storefront_brick_2f_narrow|-529316|-1362825",
-    "storefront_brick_2f_narrow|-529329|-1368946",
-    "storefront_brick_2f_narrow|-529609|-1354310",
-    "storefront_brick_2f_narrow|-529761|-1318798",
-    "storefront_brick_2f_narrow|-529919|-1348860",
-    "storefront_brick_2f_narrow|-530046|-1345707",
-    "storefront_brick_2f_narrow|-530096|-1343445",
-    "storefront_brick_2f_narrow|-530281|-1335732",
-    "storefront_brick_2f_narrow|-533075|-1367511",
-    "storefront_brick_2f_narrow|-533190|-1360505",
-    "storefront_brick_2f_narrow|-533366|-1370457",
-    "storefront_brick_2f_narrow|-533390|-1359707",
-    "storefront_brick_2f_narrow|-533523|-1355856",
-    "storefront_brick_2f_narrow|-533664|-1348843",
-    "storefront_brick_2f_narrow|-533734|-1347288",
-    "storefront_brick_2f_narrow|-536968|-1341695",
-    "storefront_brick_2f_narrow|-538238|-1389529",
-    "storefront_brick_2f_narrow|-539119|-1390837",
-    "storefront_brick_2f_narrow|-539617|-1343485",
-    "storefront_brick_2f_narrow|-539976|-1350191",
-    "storefront_brick_2f_narrow|-540156|-1344271",
-    "storefront_brick_2f_narrow|-540239|-1392982",
-    "storefront_brick_2f_narrow|-540412|-1368920",
-    "storefront_brick_2f_narrow|-541492|-1387211",
-    "storefront_brick_2f_narrow|-541517|-1364069",
-    "storefront_brick_2f_narrow|-541830|-1356902",
-    "storefront_brick_2f_narrow|-541925|-1353659",
-    "storefront_brick_2f_narrow|-541954|-1396317",
-    "storefront_brick_2f_narrow|-544802|-1375521",
-    "storefront_brick_2f_narrow|-545415|-1360697",
-    "storefront_brick_2f_narrow|-545518|-1366522",
-    "storefront_brick_2f_narrow|-545691|-1358485",
-    "storefront_brick_2f_narrow|-546179|-1378246",
-    "storefront_brick_2f_narrow|-548399|-1382367",
-    "storefront_brick_2f_narrow|-548908|-1375109",
-    "storefront_brick_2f_narrow|-550547|-1386451",
-    "storefront_brick_2f_narrow|-551743|-1456504",
-    "storefront_brick_2f_narrow|-73080|27769",
-    "storefront_brick_2f_narrow|-8043|181604",
-    "storefront_brick_2f_narrow|104|192995",
-    "storefront_brick_2f_narrow|105067|312778",
-    "storefront_brick_2f_narrow|107551|223466",
-    "storefront_brick_2f_narrow|108716|200773",
-    "storefront_brick_2f_narrow|112665|243399",
-    "storefront_brick_2f_narrow|114332|250593",
-    "storefront_brick_2f_narrow|11602|160259",
-    "storefront_brick_2f_narrow|116571|243595",
-    "storefront_brick_2f_narrow|116726|364840",
-    "storefront_brick_2f_narrow|121070|306701",
-    "storefront_brick_2f_narrow|121846|230853",
-    "storefront_brick_2f_narrow|122559|234818",
-    "storefront_brick_2f_narrow|129207|240661",
-    "storefront_brick_2f_narrow|129734|231032",
-    "storefront_brick_2f_narrow|134630|228414",
-    "storefront_brick_2f_narrow|134956|375501",
-    "storefront_brick_2f_narrow|143308|350455",
-    "storefront_brick_2f_narrow|145762|355672",
-    "storefront_brick_2f_narrow|17528|257127",
-    "storefront_brick_2f_narrow|177283|372262",
-    "storefront_brick_2f_narrow|19253|120230",
-    "storefront_brick_2f_narrow|198136|406052",
-    "storefront_brick_2f_narrow|208927|369560",
-    "storefront_brick_2f_narrow|213344|434253",
-    "storefront_brick_2f_narrow|21451|157248",
-    "storefront_brick_2f_narrow|238878|408716",
-    "storefront_brick_2f_narrow|25565|128595",
-    "storefront_brick_2f_narrow|30088|264882",
-    "storefront_brick_2f_narrow|32339|94354",
-    "storefront_brick_2f_narrow|38525|112120",
-    "storefront_brick_2f_narrow|40216|273466",
-    "storefront_brick_2f_narrow|42138|277923",
-    "storefront_brick_2f_narrow|42175|157598",
-    "storefront_brick_2f_narrow|42240|187595",
-    "storefront_brick_2f_narrow|42430|174820",
-    "storefront_brick_2f_narrow|43092|112342",
-    "storefront_brick_2f_narrow|49250|111890",
-    "storefront_brick_2f_narrow|5125|124505",
-    "storefront_brick_2f_narrow|54665|82220",
-    "storefront_brick_2f_narrow|56305|241469",
-    "storefront_brick_2f_narrow|56942|262719",
-    "storefront_brick_2f_narrow|61100|110126",
-    "storefront_brick_2f_narrow|69249|-202977",
-    "storefront_brick_2f_narrow|71754|198995",
-    "storefront_brick_2f_narrow|72923|199110",
-    "storefront_brick_2f_narrow|80053|276726",
-    "storefront_brick_2f_narrow|80271|-223040",
-    "storefront_brick_2f_narrow|91199|238071",
-    "storefront_brick_2f_narrow|94121|177741",
-    "storefront_brick_2f_narrow|96155|223679",
-    "storefront_brick_2f_narrow|97459|230387",
-    "storefront_brick_2f_narrow|98024|-273049",
-    "storefront_brick_2f_narrow|98672|217983",
-    "storefront_brick_2f_narrow|99747|221990",
-    "storefront_brick_2f|-272313|-431259",
-    "storefront_brick_2f|-308434|-1434016",
-    "storefront_brick_2f|-311952|-1310516",
-    "storefront_brick_2f|-321898|-1288638",
-    "storefront_brick_2f|-326519|-1297464",
-    "storefront_brick_2f|-408442|-587722",
-    "storefront_brick_2f|-414649|-636050",
-    "storefront_brick_2f|-529633|-1353710",
-    "storefront_brick_2f|56103|242034",
-    "storefront_brick_2f|80068|-222475",
-    "storefront_brick_2f|88765|231088",
-    "storefront_brick_3f_corner|-122921|-36313",
-    "storefront_brick_3f_corner|-128722|-26330",
-    "storefront_brick_3f_corner|-129730|-40525",
-    "storefront_brick_3f_corner|-132779|-25764",
-    "storefront_brick_3f_corner|-135797|-12279",
-    "storefront_brick_3f_corner|-160426|-25750",
-    "storefront_brick_3f_corner|-164727|-43711",
-    "storefront_brick_3f_corner|-165093|-48064",
-    "storefront_brick_3f_corner|-167733|-49827",
-    "storefront_brick_3f_corner|-172797|-48388",
-    "storefront_brick_3f_corner|-172824|-36324",
-    "storefront_brick_3f_corner|-174578|-45456",
-    "storefront_brick_3f_corner|-175030|-66249",
-    "storefront_brick_3f_corner|-181942|-70471",
-    "storefront_brick_3f_corner|-182932|-50165",
-    "storefront_brick_3f_corner|-183028|-42551",
-    "storefront_brick_3f_corner|-186955|-60523",
-    "storefront_brick_3f_corner|-188934|-40923",
-    "storefront_brick_3f_corner|-195500|-44430",
-    "storefront_brick_3f_corner|-195809|-1443420",
-    "storefront_brick_3f_corner|-200009|-14210",
-    "storefront_brick_3f_corner|-215215|-33803",
-    "storefront_brick_3f_corner|-216036|-39892",
-    "storefront_brick_3f_corner|-229109|-34082",
-    "storefront_brick_3f_corner|-234899|-32955",
-    "storefront_brick_3f_corner|-236358|-28321",
-    "storefront_brick_3f_corner|-275333|-326757",
-    "storefront_brick_3f_corner|-282035|-1407386",
-    "storefront_brick_3f_corner|-322409|-1311334",
-    "storefront_brick_3f_corner|-323499|-1288565",
-    "storefront_brick_3f_corner|-327864|-1348904",
-    "storefront_brick_3f_corner|-335014|-1293050",
-    "storefront_brick_3f_corner|-336714|-1309308",
-    "storefront_brick_3f_corner|-340158|-1295124",
-    "storefront_brick_3f_corner|-415974|-1251402",
-    "storefront_brick_3f_corner|-429760|-1223745",
-    "storefront_brick_3f_corner|-451329|-1421986",
-    "storefront_brick_3f_corner|-455888|-1151358",
-    "storefront_brick_3f_corner|-490492|-1347660",
-    "storefront_brick_3f_corner|125562|232970",
-    "storefront_brick_3f_corner|132234|312471",
-    "storefront_brick_3f_corner|136167|227722",
-    "storefront_brick_3f_corner|148823|359544",
-    "storefront_brick_3f_corner|215051|370241",
-    "storefront_brick_3f_corner|50206|23458",
-    "storefront_brick_3f_corner|80381|-223638",
-    "storefront_brick_3f|-33547|10221",
-    "storefront_brick_3f|-65215|20931",
-    "storefront_brick_3f|-8543|246940",
-    "storefront_brick_3f|131734|287228",
-    "storefront_brick_3f|84360|163052",
-    "storefront_brick_4f|117907|220334",
-    "storefront_brick_5f|-85135|27534",
-    "storefront_brick_5f|12271|-34020",
-    "storefront_brick_5f|29390|-79238",
-    "storefront_brick_5f|41402|-113585",
-    "storefront_brick_5f|51042|-152141",
-    "storefront_painted_2f|-111855|-27550",
-    "storefront_painted_2f|-125078|-21319",
-    "storefront_painted_2f|-144557|-35968",
-    "storefront_painted_2f|-152327|-35965",
-    "storefront_painted_2f|-154152|-9214",
-    "storefront_painted_2f|-155223|-5842",
-    "storefront_painted_2f|-155446|-19136",
-    "storefront_painted_2f|-1582|179335",
-    "storefront_painted_2f|-158759|-35469",
-    "storefront_painted_2f|-162607|-31258",
-    "storefront_painted_2f|-163346|-50997",
-    "storefront_painted_2f|-168583|-62408",
-    "storefront_painted_2f|-171699|-55228",
-    "storefront_painted_2f|-173014|-52965",
-    "storefront_painted_2f|-176489|-67022",
-    "storefront_painted_2f|-179262|-48277",
-    "storefront_painted_2f|-179516|-72653",
-    "storefront_painted_2f|-180277|-40963",
-    "storefront_painted_2f|-180351|-60469",
-    "storefront_painted_2f|-180865|-69262",
-    "storefront_painted_2f|-184958|-47299",
-    "storefront_painted_2f|-185549|-59833",
-    "storefront_painted_2f|-189492|-1442021",
-    "storefront_painted_2f|-191818|-81415",
-    "storefront_painted_2f|-195836|-77800",
-    "storefront_painted_2f|-197286|-53872",
-    "storefront_painted_2f|-198297|-1443827",
-    "storefront_painted_2f|-198988|-55233",
-    "storefront_painted_2f|-204422|-20683",
-    "storefront_painted_2f|-204760|-1443960",
-    "storefront_painted_2f|-205990|-1443975",
-    "storefront_painted_2f|-208718|-54055",
-    "storefront_painted_2f|-209919|-18374",
-    "storefront_painted_2f|-211605|-1307522",
-    "storefront_painted_2f|-212604|-1308772",
-    "storefront_painted_2f|-214169|-1310574",
-    "storefront_painted_2f|-215169|-50963",
-    "storefront_painted_2f|-217201|-66025",
-    "storefront_painted_2f|-218527|-22360",
-    "storefront_painted_2f|-222670|-43132",
-    "storefront_painted_2f|-225491|-25187",
-    "storefront_painted_2f|-233125|-59845",
-    "storefront_painted_2f|-261319|-1381758",
-    "storefront_painted_2f|-26137|181420",
-    "storefront_painted_2f|-278243|-1398836",
-    "storefront_painted_2f|-279338|-1399916",
-    "storefront_painted_2f|-288493|-1423122",
-    "storefront_painted_2f|-288703|-1351920",
-    "storefront_painted_2f|-292205|-1418873",
-    "storefront_painted_2f|-295066|-1423442",
-    "storefront_painted_2f|-295658|-1380055",
-    "storefront_painted_2f|-297781|-1359929",
-    "storefront_painted_2f|-309214|-1433839",
-    "storefront_painted_2f|-311184|-1310292",
-    "storefront_painted_2f|-315781|-1412780",
-    "storefront_painted_2f|-322693|-1288552",
-    "storefront_painted_2f|-326367|-1295871",
-    "storefront_painted_2f|-333239|-1319402",
-    "storefront_painted_2f|-336321|-1305659",
-    "storefront_painted_2f|-338291|-1289460",
-    "storefront_painted_2f|-339548|-1310941",
-    "storefront_painted_2f|-340779|-1310723",
-    "storefront_painted_2f|-341688|-1308875",
-    "storefront_painted_2f|-347017|-1393869",
-    "storefront_painted_2f|-347669|-1313256",
-    "storefront_painted_2f|-359979|-1394891",
-    "storefront_painted_2f|-360730|-1411182",
-    "storefront_painted_2f|-366062|-1273779",
-    "storefront_painted_2f|-369858|-1279696",
-    "storefront_painted_2f|-372123|-1273510",
-    "storefront_painted_2f|-373565|-1155185",
-    "storefront_painted_2f|-373904|-1273581",
-    "storefront_painted_2f|-374425|-1425729",
-    "storefront_painted_2f|-377234|-1270567",
-    "storefront_painted_2f|-378051|-1152256",
-    "storefront_painted_2f|-378209|-1149124",
-    "storefront_painted_2f|-379654|-1362257",
-    "storefront_painted_2f|-382003|-1277055",
-    "storefront_painted_2f|-382077|-1360475",
-    "storefront_painted_2f|-382954|-1281660",
-    "storefront_painted_2f|-384936|-1281647",
-    "storefront_painted_2f|-386381|-1271690",
-    "storefront_painted_2f|-389932|-483772",
-    "storefront_painted_2f|-395971|-1282480",
-    "storefront_painted_2f|-398562|-1439724",
-    "storefront_painted_2f|-398869|-1435352",
-    "storefront_painted_2f|-399576|-1284007",
-    "storefront_painted_2f|-404250|-1443707",
-    "storefront_painted_2f|-405704|-1282768",
-    "storefront_painted_2f|-407793|-1283895",
-    "storefront_painted_2f|-408042|-587029",
-    "storefront_painted_2f|-408081|-568422",
-    "storefront_painted_2f|-408673|-1351633",
-    "storefront_painted_2f|-413196|-559681",
-    "storefront_painted_2f|-415437|-632114",
-    "storefront_painted_2f|-424315|-1280464",
-    "storefront_painted_2f|-431210|-1428449",
-    "storefront_painted_2f|-434791|-1460085",
-    "storefront_painted_2f|-437059|-1275471",
-    "storefront_painted_2f|-438702|-1295547",
-    "storefront_painted_2f|-448194|-1360029",
-    "storefront_painted_2f|-451118|-1365497",
-    "storefront_painted_2f|-452900|-1421052",
-    "storefront_painted_2f|-454483|-1429250",
-    "storefront_painted_2f|-460610|-1124948",
-    "storefront_painted_2f|-466913|-1287165",
-    "storefront_painted_2f|-469305|-1417716",
-    "storefront_painted_2f|-472419|-1319316",
-    "storefront_painted_2f|-473093|-1419232",
-    "storefront_painted_2f|-485134|-1425651",
-    "storefront_painted_2f|-487726|-1423950",
-    "storefront_painted_2f|-504966|-1415865",
-    "storefront_painted_2f|-508114|-1476264",
-    "storefront_painted_2f|-529943|-1348260",
-    "storefront_painted_2f|-537522|-1341926",
-    "storefront_painted_2f|-537955|-1389000",
-    "storefront_painted_2f|-540531|-1344740",
-    "storefront_painted_2f|-541674|-1395786",
-    "storefront_painted_2f|-541775|-1387740",
-    "storefront_painted_2f|-544524|-1374990",
-    "storefront_painted_2f|-545667|-1359085",
-    "storefront_painted_2f|-545890|-1377721",
-    "storefront_painted_2f|-550269|-1385919",
-    "storefront_painted_2f|103319|215764",
-    "storefront_painted_2f|112358|197779",
-    "storefront_painted_2f|11255|171391",
-    "storefront_painted_2f|116263|364459",
-    "storefront_painted_2f|117220|233194",
-    "storefront_painted_2f|11734|115725",
-    "storefront_painted_2f|122021|235082",
-    "storefront_painted_2f|1350|122064",
-    "storefront_painted_2f|17197|257628",
-    "storefront_painted_2f|37866|93260",
-    "storefront_painted_2f|43691|112362",
-    "storefront_painted_2f|47479|166700",
-    "storefront_painted_2f|52061|21351",
-    "storefront_painted_2f|55563|243540",
-    "storefront_painted_2f|57813|259889",
-    "storefront_painted_2f|69656|-204614",
-    "storefront_painted_2f|86580|286130",
-    "storefront_painted_3f_narrow|-1290|195882",
-    "storefront_painted_3f_narrow|-133560|-42389",
-    "storefront_painted_3f_narrow|-134262|-38808",
-    "storefront_painted_3f_narrow|-135785|-35861",
-    "storefront_painted_3f_narrow|-139309|-32765",
-    "storefront_painted_3f_narrow|-14742|222705",
-    "storefront_painted_3f_narrow|-155246|-32351",
-    "storefront_painted_3f_narrow|-16919|168837",
-    "storefront_painted_3f_narrow|-186622|-43736",
-    "storefront_painted_3f_narrow|-190843|-42495",
-    "storefront_painted_3f_narrow|-191515|-1324319",
-    "storefront_painted_3f_narrow|-192362|-43293",
-    "storefront_painted_3f_narrow|-193518|-46730",
-    "storefront_painted_3f_narrow|-193831|-44057",
-    "storefront_painted_3f_narrow|-194430|-41417",
-    "storefront_painted_3f_narrow|-196096|-13000",
-    "storefront_painted_3f_narrow|-197639|-13386",
-    "storefront_painted_3f_narrow|-198815|-51611",
-    "storefront_painted_3f_narrow|-203374|-1332027",
-    "storefront_painted_3f_narrow|-210602|-1325323",
-    "storefront_painted_3f_narrow|-233554|-32677",
-    "storefront_painted_3f_narrow|-235042|-32364",
-    "storefront_painted_3f_narrow|-327075|-1345227",
-    "storefront_painted_3f_narrow|-327858|-1349512",
-    "storefront_painted_3f_narrow|-330535|-1349328",
-    "storefront_painted_3f_narrow|-332134|-1346148",
-    "storefront_painted_3f_narrow|-335602|-1295240",
-    "storefront_painted_3f_narrow|-35043|14418",
-    "storefront_painted_3f_narrow|-375827|-1432513",
-    "storefront_painted_3f_narrow|-391365|-1281878",
-    "storefront_painted_3f_narrow|-396704|-1492539",
-    "storefront_painted_3f_narrow|-397858|-1283153",
-    "storefront_painted_3f_narrow|-408126|-1422155",
-    "storefront_painted_3f_narrow|-410695|-1284336",
-    "storefront_painted_3f_narrow|-410700|-1313334",
-    "storefront_painted_3f_narrow|-416649|-1086979",
-    "storefront_painted_3f_narrow|-418335|-1128673",
-    "storefront_painted_3f_narrow|-418459|-1133694",
-    "storefront_painted_3f_narrow|-418943|-1136203",
-    "storefront_painted_3f_narrow|-419177|-1121442",
-    "storefront_painted_3f_narrow|-419361|-1138521",
-    "storefront_painted_3f_narrow|-420024|-1093978",
-    "storefront_painted_3f_narrow|-420142|-1113069",
-    "storefront_painted_3f_narrow|-420492|-1457023",
-    "storefront_painted_3f_narrow|-420547|-1272703",
-    "storefront_painted_3f_narrow|-420641|-1427228",
-    "storefront_painted_3f_narrow|-420936|-1107543",
-    "storefront_painted_3f_narrow|-421176|-1102316",
-    "storefront_painted_3f_narrow|-421621|-1088127",
-    "storefront_painted_3f_narrow|-422556|-1145263",
-    "storefront_painted_3f_narrow|-424176|-1225766",
-    "storefront_painted_3f_narrow|-424502|-1232279",
-    "storefront_painted_3f_narrow|-424674|-1097824",
-    "storefront_painted_3f_narrow|-425464|-1233620",
-    "storefront_painted_3f_narrow|-427295|-1261622",
-    "storefront_painted_3f_narrow|-427674|-1230736",
-    "storefront_painted_3f_narrow|-428598|-1149469",
-    "storefront_painted_3f_narrow|-428999|-1232173",
-    "storefront_painted_3f_narrow|-429198|-1125429",
-    "storefront_painted_3f_narrow|-429744|-1133241",
-    "storefront_painted_3f_narrow|-431496|-1173734",
-    "storefront_painted_3f_narrow|-433241|-1179050",
-    "storefront_painted_3f_narrow|-435027|-1089867",
-    "storefront_painted_3f_narrow|-435508|-1206421",
-    "storefront_painted_3f_narrow|-435867|-1150430",
-    "storefront_painted_3f_narrow|-436110|-1085781",
-    "storefront_painted_3f_narrow|-436366|-1134575",
-    "storefront_painted_3f_narrow|-436446|-1095719",
-    "storefront_painted_3f_narrow|-436982|-1120421",
-    "storefront_painted_3f_narrow|-437266|-1146766",
-    "storefront_painted_3f_narrow|-437295|-1362632",
-    "storefront_painted_3f_narrow|-437308|-1137022",
-    "storefront_painted_3f_narrow|-438848|-1150525",
-    "storefront_painted_3f_narrow|-438976|-1108362",
-    "storefront_painted_3f_narrow|-439115|-1098770",
-    "storefront_painted_3f_narrow|-440611|-1104080",
-    "storefront_painted_3f_narrow|-440620|-1168062",
-    "storefront_painted_3f_narrow|-440890|-1136012",
-    "storefront_painted_3f_narrow|-442414|-1168187",
-    "storefront_painted_3f_narrow|-443111|-1208876",
-    "storefront_painted_3f_narrow|-444232|-1147021",
-    "storefront_painted_3f_narrow|-445551|-1106317",
-    "storefront_painted_3f_narrow|-445774|-1168642",
-    "storefront_painted_3f_narrow|-446083|-1098119",
-    "storefront_painted_3f_narrow|-446383|-1210066",
-    "storefront_painted_3f_narrow|-447411|-1365052",
-    "storefront_painted_3f_narrow|-447720|-1129561",
-    "storefront_painted_3f_narrow|-447833|-1147356",
-    "storefront_painted_3f_narrow|-448319|-1168899",
-    "storefront_painted_3f_narrow|-448732|-1198724",
-    "storefront_painted_3f_narrow|-448746|-1205798",
-    "storefront_painted_3f_narrow|-449724|-1169113",
-    "storefront_painted_3f_narrow|-451063|-1178538",
-    "storefront_painted_3f_narrow|-451661|-1173012",
-    "storefront_painted_3f_narrow|-453763|-1115378",
-    "storefront_painted_3f_narrow|-456374|-1173516",
-    "storefront_painted_3f_narrow|-457704|-1127144",
-    "storefront_painted_3f_narrow|-458130|-1179527",
-    "storefront_painted_3f_narrow|-458844|-1173889",
-    "storefront_painted_3f_narrow|-459654|-1154513",
-    "storefront_painted_3f_narrow|-460267|-1185568",
-    "storefront_painted_3f_narrow|-465721|-1419917",
-    "storefront_painted_3f_narrow|-4675|121353",
-    "storefront_painted_3f_narrow|-472982|-1176826",
-    "storefront_painted_3f_narrow|-474027|-1179016",
-    "storefront_painted_3f_narrow|-475048|-1181218",
-    "storefront_painted_3f_narrow|-47657|15002",
-    "storefront_painted_3f_narrow|-71673|22974",
-    "storefront_painted_3f_narrow|-8284|246399",
-    "storefront_painted_3f_narrow|-86456|27999",
-    "storefront_painted_3f_narrow|-96328|35657",
-    "storefront_painted_3f_narrow|109514|216679",
-    "storefront_painted_3f_narrow|110271|311507",
-    "storefront_painted_3f_narrow|114513|214617",
-    "storefront_painted_3f_narrow|117375|220610",
-    "storefront_painted_3f_narrow|121230|292669",
-    "storefront_painted_3f_narrow|123262|222403",
-    "storefront_painted_3f_narrow|12425|128825",
-    "storefront_painted_3f_narrow|12485|-34581",
-    "storefront_painted_3f_narrow|130282|259094",
-    "storefront_painted_3f_narrow|132657|312033",
-    "storefront_painted_3f_narrow|13978|197325",
-    "storefront_painted_3f_narrow|141735|230408",
-    "storefront_painted_3f_narrow|149127|360781",
-    "storefront_painted_3f_narrow|150217|292234",
-    "storefront_painted_3f_narrow|152463|359573",
-    "storefront_painted_3f_narrow|158126|268955",
-    "storefront_painted_3f_narrow|201786|389408",
-    "storefront_painted_3f_narrow|218575|404147",
-    "storefront_painted_3f_narrow|241059|403593",
-    "storefront_painted_3f_narrow|242991|402937",
-    "storefront_painted_3f_narrow|27563|236193",
-    "storefront_painted_3f_narrow|35325|-95468",
-    "storefront_painted_3f_narrow|35342|-106969",
-    "storefront_painted_3f_narrow|36054|271475",
-    "storefront_painted_3f_narrow|50757|23716",
-    "storefront_painted_3f_narrow|52829|-145394",
-    "storefront_painted_3f_narrow|52907|20308",
-    "storefront_painted_3f_narrow|53652|24910",
-    "storefront_painted_3f_narrow|58405|-161270",
-    "storefront_painted_3f_narrow|59032|250627",
-    "storefront_painted_3f_narrow|59813|-164894",
-    "storefront_painted_3f_narrow|69454|273121",
-    "storefront_painted_3f_narrow|71495|156940",
-    "storefront_painted_3f_narrow|81990|350560",
-    "storefront_painted_3f_narrow|84347|266339",
-    "storefront_painted_3f_narrow|96173|300092",
-    "storefront_painted_3f|-188920|-44381",
-    "storefront_painted_3f|-190422|-45170",
-    "storefront_painted_3f|-198367|-1327262",
-    "storefront_painted_3f|-199181|-48669",
-    "storefront_painted_3f|-199615|-14913",
-    "storefront_painted_3f|-218535|-1322058",
-    "storefront_painted_3f|-218784|-1330115",
-    "storefront_painted_3f|-32781|9989",
-    "storefront_painted_3f|-405100|-1286581",
-    "storefront_painted_3f|-420951|-1099817",
-    "storefront_painted_3f|-424974|-1102962",
-    "storefront_painted_3f|-427683|-1261164",
-    "storefront_painted_3f|-439567|-1207223",
-    "storefront_painted_3f|-441500|-1358940",
-    "storefront_painted_3f|-447302|-1194996",
-    "storefront_painted_3f|-447721|-1102409",
-    "storefront_painted_3f|-448219|-1199036",
-    "storefront_painted_3f|-448630|-1134826",
-    "storefront_painted_3f|-460020|-1151498",
-    "storefront_painted_3f|-460709|-1185162",
-    "storefront_painted_3f|-63700|20419",
-    "storefront_painted_3f|-65973|21188",
-    "storefront_painted_3f|-7030|155869",
-    "storefront_painted_3f|-8575|151421",
-    "storefront_painted_3f|102982|203197",
-    "storefront_painted_3f|109206|217193",
-    "storefront_painted_3f|122958|259176",
-    "storefront_painted_3f|123522|222943",
-    "storefront_painted_3f|128350|260081",
-    "storefront_painted_3f|133139|311677",
-    "storefront_painted_3f|135139|251615",
-    "storefront_painted_3f|136183|255417",
-    "storefront_painted_3f|136899|250410",
-    "storefront_painted_3f|182294|397767",
-    "storefront_painted_3f|54170|111875",
-    "storefront_painted_3f|69873|-193838",
-    "storefront_painted_3f|85025|163496",
-    "storefront_painted_4f|-431926|-1189610",
-    "storefront_painted_4f|14283|196625",
-    "storefront_painted_4f|214103|377234",
-    "storefront_painted_4f|52632|-144827",
-    "storefront_painted_4f|96201|-267981",
-    "storefront_painted_5f|16262|-54881",
-    "storefront_painted_5f|38531|-115770",
-    "storefront_painted_5f|4637|-13254",
-    "storefront_painted_5f|51322|-152891",
-    "storefront_stone_2f|-116254|-22990",
-    "storefront_stone_2f|-118881|-34307",
-    "storefront_stone_2f|-125529|-31736",
-    "storefront_stone_2f|-127098|-29193",
-    "storefront_stone_2f|-127513|-25779",
-    "storefront_stone_2f|-128166|-39504",
-    "storefront_stone_2f|-135261|-21655",
-    "storefront_stone_2f|-138539|-14110",
-    "storefront_stone_2f|-15563|183602",
-    "storefront_stone_2f|-165005|-42954",
-    "storefront_stone_2f|-166015|-32122",
-    "storefront_stone_2f|-167792|-44899",
-    "storefront_stone_2f|-183968|-54761",
-    "storefront_stone_2f|-186476|-61171",
-    "storefront_stone_2f|-191892|-1442511",
-    "storefront_stone_2f|-205271|-38116",
-    "storefront_stone_2f|-212104|-1308147",
-    "storefront_stone_2f|-212713|-27217",
-    "storefront_stone_2f|-214292|-24828",
-    "storefront_stone_2f|-220058|-1339893",
-    "storefront_stone_2f|-220200|-64309",
-    "storefront_stone_2f|-220719|-70624",
-    "storefront_stone_2f|-220910|-67662",
-    "storefront_stone_2f|-223414|-41599",
-    "storefront_stone_2f|-225600|-1347590",
-    "storefront_stone_2f|-225838|-1307931",
-    "storefront_stone_2f|-227437|-86822",
-    "storefront_stone_2f|-230075|-60555",
-    "storefront_stone_2f|-230672|-56934",
-    "storefront_stone_2f|-233206|-58349",
-    "storefront_stone_2f|-270594|-418530",
-    "storefront_stone_2f|-272891|-321998",
-    "storefront_stone_2f|-284274|-1395746",
-    "storefront_stone_2f|-291330|-1425992",
-    "storefront_stone_2f|-294701|-1409250",
-    "storefront_stone_2f|-303186|-1404621",
-    "storefront_stone_2f|-310778|-1432765",
-    "storefront_stone_2f|-313739|-393147",
-    "storefront_stone_2f|-317747|-1451054",
-    "storefront_stone_2f|-326443|-1296668",
-    "storefront_stone_2f|-326832|-1450524",
-    "storefront_stone_2f|-333089|-1320188",
-    "storefront_stone_2f|-334618|-1346573",
-    "storefront_stone_2f|-336221|-1304865",
-    "storefront_stone_2f|-339357|-1295213",
-    "storefront_stone_2f|-339997|-1314260",
-    "storefront_stone_2f|-344869|-1313304",
-    "storefront_stone_2f|-345335|-1297818",
-    "storefront_stone_2f|-356308|-1349391",
-    "storefront_stone_2f|-357935|-1398532",
-    "storefront_stone_2f|-358977|-1400012",
-    "storefront_stone_2f|-361264|-1410586",
-    "storefront_stone_2f|-361309|-1433858",
-    "storefront_stone_2f|-374703|-1273599",
-    "storefront_stone_2f|-374958|-1151089",
-    "storefront_stone_2f|-379638|-1417632",
-    "storefront_stone_2f|-381203|-1277026",
-    "storefront_stone_2f|-382155|-1281621",
-    "storefront_stone_2f|-383688|-1348562",
-    "storefront_stone_2f|-386985|-1272215",
-    "storefront_stone_2f|-400320|-1280257",
-    "storefront_stone_2f|-403726|-1281967",
-    "storefront_stone_2f|-404439|-1359042",
-    "storefront_stone_2f|-404788|-1348606",
-    "storefront_stone_2f|-406396|-1070179",
-    "storefront_stone_2f|-407465|-1350575",
-    "storefront_stone_2f|-408483|-569114",
-    "storefront_stone_2f|-413967|-1306515",
-    "storefront_stone_2f|-414066|-1286729",
-    "storefront_stone_2f|-414591|-580025",
-    "storefront_stone_2f|-423079|-1276739",
-    "storefront_stone_2f|-434445|-1366321",
-    "storefront_stone_2f|-435569|-1409122",
-    "storefront_stone_2f|-436604|-1276128",
-    "storefront_stone_2f|-437554|-1089741",
-    "storefront_stone_2f|-437664|-1442234",
-    "storefront_stone_2f|-452947|-1182353",
-    "storefront_stone_2f|-455030|-1116849",
-    "storefront_stone_2f|-457390|-1285208",
-    "storefront_stone_2f|-460248|-1425754",
-    "storefront_stone_2f|-461352|-1197440",
-    "storefront_stone_2f|-463064|-1128115",
-    "storefront_stone_2f|-468422|-1136612",
-    "storefront_stone_2f|-475713|-1358743",
-    "storefront_stone_2f|-476489|-1417155",
-    "storefront_stone_2f|-486470|-1438721",
-    "storefront_stone_2f|-487120|-1423427",
-    "storefront_stone_2f|-488724|-1430515",
-    "storefront_stone_2f|-504974|-1416665",
-    "storefront_stone_2f|-522176|-1323616",
-    "storefront_stone_2f|-533167|-1361104",
-    "storefront_stone_2f|-533502|-1371041",
-    "storefront_stone_2f|-533503|-1356456",
-    "storefront_stone_2f|-538849|-1390302",
-    "storefront_stone_2f|-541002|-1368812",
-    "storefront_stone_2f|-541537|-1363469",
-    "storefront_stone_2f|-545640|-1367109",
-    "storefront_stone_2f|-548119|-1381836",
-    "storefront_stone_2f|-549177|-1375645",
-    "storefront_stone_2f|-553019|-1460539",
-    "storefront_stone_2f|-570248|-1468910",
-    "storefront_stone_2f|-571727|-1467421",
-    "storefront_stone_2f|-985|178803",
-    "storefront_stone_2f|102163|315363",
-    "storefront_stone_2f|114368|239513",
-    "storefront_stone_2f|115766|237968",
-    "storefront_stone_2f|116828|244137",
-    "storefront_stone_2f|11900|159738",
-    "storefront_stone_2f|1480|119125",
-    "storefront_stone_2f|154474|292715",
-    "storefront_stone_2f|159960|398431",
-    "storefront_stone_2f|165643|335465",
-    "storefront_stone_2f|209475|369317",
-    "storefront_stone_2f|238315|408923",
-    "storefront_stone_2f|36641|186145",
-    "storefront_stone_2f|39692|273175",
-    "storefront_stone_2f|46195|111585",
-    "storefront_stone_2f|48273|166802",
-    "storefront_stone_2f|55453|-152596",
-    "storefront_stone_2f|55833|242787",
-    "storefront_stone_2f|56353|264124",
-    "storefront_stone_2f|73517|199192",
-    "storefront_stone_2f|88344|230408",
-    "storefront_stone_2f|89320|210611",
-    "storefront_stone_2f|90771|228455",
-    "storefront_stone_3f|-121157|-18921",
-    "storefront_stone_3f|-135151|-36908",
-    "storefront_stone_3f|-14919|156381",
-    "storefront_stone_3f|-168808|-37278",
-    "storefront_stone_3f|-193763|-52469",
-    "storefront_stone_3f|-199847|-1330129",
-    "storefront_stone_3f|-21488|207603",
-    "storefront_stone_3f|-233735|-56875",
-    "storefront_stone_3f|-235278|-31812",
-    "storefront_stone_3f|-338393|-1311150",
-    "storefront_stone_3f|-34313|10452",
-    "storefront_stone_3f|-36372|14859",
-    "storefront_stone_3f|-396110|-1492459",
-    "storefront_stone_3f|-407605|-1422453",
-    "storefront_stone_3f|-409343|-1215688",
-    "storefront_stone_3f|-413663|-1083810",
-    "storefront_stone_3f|-418934|-1123611",
-    "storefront_stone_3f|-420803|-1272161",
-    "storefront_stone_3f|-425882|-1281117",
-    "storefront_stone_3f|-430011|-1132704",
-    "storefront_stone_3f|-442230|-1358612",
-    "storefront_stone_3f|-445786|-1210000",
-    "storefront_stone_3f|-446313|-1098672",
-    "storefront_stone_3f|-450175|-1147163",
-    "storefront_stone_3f|-461080|-1140324",
-    "storefront_stone_3f|-466215|-1419575",
-    "storefront_stone_3f|-58811|18772",
-    "storefront_stone_3f|-8887|247662",
-    "storefront_stone_3f|115938|262650",
-    "storefront_stone_3f|119066|270758",
-    "storefront_stone_3f|121000|260385",
-    "storefront_stone_3f|122271|259585",
-    "storefront_stone_3f|129757|259384",
-    "storefront_stone_3f|132521|287080",
-    "storefront_stone_3f|181681|409808",
-    "storefront_stone_3f|35537|-107537",
-    "storefront_stone_3f|42925|73356",
-    "storefront_stone_3f|4877|246275",
-    "storefront_stone_3f|54118|18276",
-    "storefront_stone_3f|54134|25268",
-    "storefront_stone_3f|72056|157155",
-    "storefront_stone_3f|77372|282821",
-    "storefront_stone_4f_corner|51695|-153605",
-    "storefront_stone_4f|-84868|31666",
-    "storefront_stone_5f|-16097|10447",
-    "storefront_stone_5f|-85890|27800",
-    "storefront_stone_5f|10273|-39346",
-    "storefront_stone_5f|15991|-54129",
-    "storefront_stone_5f|16532|-55634",
-    "storefront_stone_5f|29670|-79987",
-    "storefront_stone_5f|4922|-14002"
+    "storefront_brick_2f_narrow|59750|-165244",
+    "storefront_brick_2f|-33305|13847",
+    "storefront_brick_3f_corner|17345|-57996",
+    "storefront_brick_3f|16266|-55410",
+    "storefront_brick_4f|-17708|7314",
+    "storefront_brick_4f|-70712|22746",
+    "storefront_brick_4f|-72225|23267",
+    "storefront_brick_4f|-73738|23787",
+    "storefront_brick_4f|14460|-50603",
+    "storefront_brick_4f|22327|-60451",
+    "storefront_brick_4f|25599|-69099",
+    "storefront_brick_4f|79870|-223005",
+    "storefront_brick_4f|97709|-273590",
+    "storefront_brick_5f|-49501|15677",
+    "storefront_brick_5f|18654|-61849",
+    "storefront_brick_5f|19216|-63347",
+    "storefront_brick_5f|36876|-100568",
+    "storefront_brick_5f|5020|-14013",
+    "storefront_brick_5f|5557|-15520",
+    "storefront_brick_5f|93710|-260111",
+    "storefront_painted_2f|-34060|14111",
+    "storefront_painted_3f_narrow|-15751|10365",
+    "storefront_painted_3f_narrow|-17116|7217",
+    "storefront_painted_3f_narrow|-193|-11096",
+    "storefront_painted_3f_narrow|-22313|11689",
+    "storefront_painted_3f_narrow|-47547|15042",
+    "storefront_painted_3f_narrow|-50829|16119",
+    "storefront_painted_3f_narrow|-69388|22291",
+    "storefront_painted_3f_narrow|101149|-284460",
+    "storefront_painted_3f_narrow|102029|-287631",
+    "storefront_painted_3f_narrow|12406|-33814",
+    "storefront_painted_3f_narrow|29332|-79128",
+    "storefront_painted_3f_narrow|35307|-107218",
+    "storefront_painted_3f_narrow|36352|-98308",
+    "storefront_painted_3f_narrow|37316|-101897",
+    "storefront_painted_3f_narrow|44|-11629",
+    "storefront_painted_3f_narrow|52643|-145178",
+    "storefront_painted_3f_narrow|58310|-161614",
+    "storefront_painted_3f_narrow|62278|-173251",
+    "storefront_painted_3f_narrow|68712|-190196",
+    "storefront_painted_3f_narrow|71252|-197164",
+    "storefront_painted_3f_narrow|77238|-214451",
+    "storefront_painted_3f_narrow|80069|-223571",
+    "storefront_painted_3f_narrow|84740|-233849",
+    "storefront_painted_3f_narrow|86347|-238399",
+    "storefront_painted_3f_narrow|87417|-241254",
+    "storefront_painted_3f_narrow|88085|-243240",
+    "storefront_painted_3f_narrow|91543|-253084",
+    "storefront_painted_3f_narrow|95950|-268273",
+    "storefront_painted_3f|-58743|18842",
+    "storefront_painted_3f|15704|-53913",
+    "storefront_painted_3f|23562|-63753",
+    "storefront_painted_3f|24125|-65251",
+    "storefront_painted_3f|35477|-107793",
+    "storefront_painted_3f|55021|-151660",
+    "storefront_painted_4f|-16533|10522",
+    "storefront_painted_4f|-72981|23527",
+    "storefront_painted_4f|22605|-61200",
+    "storefront_painted_4f|248|-12193",
+    "storefront_painted_4f|90071|-248996",
+    "storefront_painted_4f|90711|-251007",
+    "storefront_painted_5f|-4570|1119",
+    "storefront_painted_5f|-50260|15930",
+    "storefront_painted_5f|12618|-34375",
+    "storefront_painted_5f|18024|-48815",
+    "storefront_painted_5f|26970|-72766",
+    "storefront_painted_5f|29545|-79689",
+    "storefront_painted_5f|38442|-116083",
+    "storefront_painted_5f|41312|-113805",
+    "storefront_painted_5f|4751|-13260",
+    "storefront_painted_5f|69774|-194296",
+    "storefront_painted_5f|77043|-213883",
+    "storefront_stone_2f|-32550|13582",
+    "storefront_stone_2f|-36463|14966",
+    "storefront_stone_2f|-43798|13672",
+    "storefront_stone_3f|15985|-54661",
+    "storefront_stone_3f|54845|-150880",
+    "storefront_stone_3f|55422|-152907",
+    "storefront_stone_4f_corner|-74462|24142",
+    "storefront_stone_4f_corner|13855|-48695",
+    "storefront_stone_4f_corner|17365|-47353",
+    "storefront_stone_4f_corner|21954|-59736",
+    "storefront_stone_4f_corner|29026|-78602",
+    "storefront_stone_4f_corner|80174|-224170",
+    "storefront_stone_4f_corner|96103|-268862",
+    "storefront_stone_4f|-71468|23006",
+    "storefront_stone_4f|14180|-49854",
+    "storefront_stone_5f|-4091|477",
+    "storefront_stone_5f|-5049|1760",
+    "storefront_stone_5f|17741|-48066",
+    "storefront_stone_5f|18935|-62598",
+    "storefront_stone_5f|22937|-62094",
+    "storefront_stone_5f|29829|-80437",
+    "storefront_stone_5f|37128|-101327",
+    "storefront_stone_5f|5288|-14767"
   ],
   "reserved_source_ids": [
     "OSM way/45091932"

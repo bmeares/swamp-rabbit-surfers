@@ -71,6 +71,9 @@ void fragment() {
 	float broken = smoothstep(0.46, 0.68, sn);
 	float foam = steep * (0.05 + 0.85 * broken) * (0.8 + 0.2 * churn);
 	foam += (1.0 - steep) * smoothstep(0.70, 0.84, churn) * 0.08;
+	// b40 HERO: foam lines on the pools below the drops: thin wavy contours stretched along the flow, drifting downstream
+	float ln = 1.0 - smoothstep(0.0, 0.04, abs(vnoise(vec2(across * 0.9, v * 0.06)) - 0.5));
+	foam += (1.0 - steep) * ln * (0.25 + 0.3 * churn) * smoothstep(0.35, 0.6, vnoise(vec2(across * 0.25, along * 0.05)));
 	foam = clamp(foam, 0.0, 0.9);
 	ALBEDO = mix(water, foam_col * (0.76 + 0.12 * fine), foam);
 	vec2 g = wpos.xz * 1.6 + fd * TIME * spd * 1.6;

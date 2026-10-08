@@ -113,11 +113,11 @@ func read_phase(slot: int):
 	var d := Vector2(p.x, p.z).distance_to(Vector2(e.pos[0], e.pos[1]))
 	check(d < 3.0, "slot %d: position restored (%.2f m off)" % [slot, d])
 	# Season is not a save value: events.gd sets it from the calendar month (season_for) on every load.
-	# main.begin applies the saved clock as soon as the world exists, then the clock keeps running under the
-	# loading still (ring wait, shader warm-up, map warm): ~0.4-1.3 game hours on this box. Allow 1.5 h (and a midnight roll).
+	# b40 ROBUST: main.begin puts the saved day + hour back as the loading still goes (the clock ran under it: 0.4-1.3 game
+	# hours late in b39), so only the frames since then may have passed: allow 0.1 h.
 	var drift := fposmod(float(t.hour) + 24.0 * (int(t.day) - int(saved_time.get("day", -1))) - float(saved_time.get("hour", -99)), 1000.0)
 	print("B39_SAVE clock drift over the load: %.2f h" % drift)
-	check(int(saved_time.get("day", -1)) == int(e.time.day) and drift >= 0.0 and drift < 1.5,
+	check(int(saved_time.get("day", -1)) == int(e.time.day) and drift >= 0.0 and drift < 0.1,
 		"slot %d: day/hour %s (slot file %s)" % [slot, str(t), str(saved_time)])
 	check(DIFF.level(host) == int(e.level), "slot %d: difficulty %s" % [slot, DIFF.name(DIFF.level(host))])
 	check(same_look(host.PLAYER.normalize(host.save.get("appearance", {})), e.look), "slot %d: appearance %s" % [slot, str(host.save.get("appearance", {}))])

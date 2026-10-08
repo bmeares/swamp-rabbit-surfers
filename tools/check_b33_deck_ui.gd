@@ -305,7 +305,7 @@ func extras(life, ex):
 	check(sc != null and sc.scroll_vertical > v0 + 20, "right stick scrolls a long page (%d -> %d)" % [v0, sc.scroll_vertical if sc else -1])
 	life.close_panel()
 	await settle(0.2)
-	# Info card overlay: View reads it (its buttons are mouse / touch only).
+	# Info card overlay: View reads it (b40 UX: no buttons; a click / tap on the card reads it too).
 	var info = host.get_node("InfoCards")
 	var keep := {"free_play": host.save.get("free_play"), "quests": host.save.get("quests")}
 	host.save.free_play = true
@@ -314,7 +314,7 @@ func extras(life, ex):
 	info.minimized = false
 	info.elapsed = 0.0
 	await frames(3)
-	check(info.panel.visible and info.panel.find_child("Read", true, false).text.contains("View"), "info card names View on a pad")
+	check(info.panel.visible and info.hint.text.contains("View"), "info card names View on a pad (b40: a buttonless notice, the hint line)")
 	await pad(JOY_BUTTON_BACK)
 	for k in keep:
 		if keep[k] == null: host.save.erase(k)

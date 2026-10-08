@@ -4,8 +4,8 @@ from pathlib import Path
 import hashlib, re, sys, struct, zipfile
 project=Path(sys.argv[1]);pack=Path(sys.argv[2])
 expected={}
-for name in ['falls','unity','mchan']:
- sidecar=project/'ui/loading'/('b9_'+name+'_ultra.png.import')
+for name in ['falls','unity','liberty']:  # b40: the re-rendered stills
+ sidecar=project/'ui/loading'/('b40_'+name+'.png.import')
  for resource in set(re.findall(r'res://(\.godot/imported/[^\"]+\.ctex)',sidecar.read_text())):
   expected[resource]=hashlib.md5((project/resource).read_bytes()).digest()
 if pack.suffix=='.apk':
@@ -22,5 +22,5 @@ else:
    name=f.read(struct.unpack('<I',f.read(4))[0]).rstrip(b'\0').decode().removeprefix('res://')
    f.read(16);digest=f.read(16);f.read(4)
    if name in expected:assert expected[name]==digest,name;found.add(name)
-  assert all(any(name.startswith('.godot/imported/b9_'+place+'_ultra.png-') for name in found) for place in ['falls','unity','mchan']),str(found)
-print('B9_ART_PACK PASS current Falls/Unity/McHan imports match',pack)
+  assert all(any(name.startswith('.godot/imported/b40_'+place+'.png-') for name in found) for place in ['falls','unity','liberty']),str(found)
+print('B9_ART_PACK PASS current Falls/Unity/Liberty imports match',pack)

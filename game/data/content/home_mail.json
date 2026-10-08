@@ -1,0 +1,75 @@
+{
+  "_doc": "b40 HOME: letters that arrive in the cottage mailbox after story chapters (game/home/home.gd, docs/CHECKPOINT-b40-home.md). Each one arrives once the key is yours and `after` (a quest id) or `after_giver` (any quest by that person) is done. `gift` is a home/decor.json id put in storage; `card` is the postcard pinned to the memory board (kind: a decor_kit painted picture). Source copy: data/activities/home_mail.json (byte-identical). Only the eight real people write.",
+  "letters": [
+    {
+      "id": "mail_cameron_welcome",
+      "from": "cameron_campbell",
+      "from_name": "Cameron Campbell",
+      "after": "q_mike_pizza",
+      "title": "Welcome home!",
+      "text": "Hi neighbor!\n\nMike says the key found you. The cottage is small, but the porch was made for rocking chairs and Main Street is a short ride away. I left a map print in storage so you can find your way around while you settle in.\n\nThe clipboard and I are always on Main Street if you need anything.\n\nCameron",
+      "gift": "map_print",
+      "card": {"kind": "map", "color": "c43a2a"}
+    },
+    {
+      "id": "mail_steve_concert",
+      "from": "steve_eager",
+      "from_name": "Steve Eager",
+      "after": "q_steve_concert",
+      "title": "Encore",
+      "text": "Hey, rock star!\n\nI rode past your porch on the way home from the stage and it looked like it needed some music. There's a record console in your storage now. Play it loud, play it soft, just play it.\n\nSee you at the next show.\n\nSteve",
+      "gift": "record_console",
+      "card": {"kind": "landscape", "color": "3d6f8a"}
+    },
+    {
+      "id": "mail_shannon_tour",
+      "from": "shannon_lavrine",
+      "from_name": "Shannon Lavrin",
+      "after": "q_shannon_tour",
+      "title": "From the bridge",
+      "text": "Dear guide,\n\nThe visitors are home now, and every one of them sent me a photo from the Liberty Bridge. I thought your mantel deserved one too, so there's a little model of the bridge in your storage.\n\nThank you for showing them our river.\n\nShannon",
+      "gift": "liberty_model",
+      "card": {"kind": "falls", "color": "6f9fb8"}
+    },
+    {
+      "id": "mail_mary_parade",
+      "from": "mary_mcgowan",
+      "from_name": "Mary McGowan",
+      "after": "q_mary_parade",
+      "title": "Hang up your wheels",
+      "text": "Hi there!\n\nAfter all that riding, your bike deserves a proper spot indoors. I dropped off a wall mount (it's in your storage). Bikes on the wall, friends on the porch: that's a Greenville home.\n\nSee you on the trail.\n\nMary",
+      "gift": "bike_mount",
+      "card": {"kind": "unity", "color": "e8c766"}
+    },
+    {
+      "id": "mail_tina_daycare",
+      "from": "tima_belge",
+      "from_name": "Tina Belge",
+      "after": "q_tima_daycare",
+      "title": "From the play yard",
+      "text": "Hello!\n\nThe kids picked flowers for \"the new neighbor who built our play yard,\" so I put them in a vase for you. One of them drew a picture too. I pinned it to your board.\n\nWith thanks from all of us,\n\nTina",
+      "gift": "magnolia_vase",
+      "card": {"kind": "kids", "color": "e05a7a"}
+    },
+    {
+      "id": "mail_knox_district",
+      "from": "knox_white",
+      "from_name": "Knox White",
+      "after": "q_knox_district",
+      "title": "A note from the mayor",
+      "text": "Dear friend,\n\nThe city looks different from the river this week, and you're part of the reason. Please hang this print of Falls Park somewhere you'll see it every morning.\n\nGreenville is lucky to have you as a neighbor.\n\nKnox",
+      "gift": "falls_print",
+      "card": {"kind": "falls", "color": "2f5a46"}
+    },
+    {
+      "id": "mail_shanna_library",
+      "from": "shanna_raines",
+      "from_name": "Shanna Raines",
+      "after_giver": "shanna_raines",
+      "title": "Overdue (not really)",
+      "text": "Hi!\n\nEvery house needs a place for books, so I sent a bookshelf your way. It's in your storage. When you fill it up, come and find me in the South Carolina Room at the Hughes Main Library for more.\n\nHappy reading,\n\nShanna",
+      "gift": "bookshelf",
+      "card": {"kind": "botanical", "color": "9a6aa0"}
+    }
+  ]
+}

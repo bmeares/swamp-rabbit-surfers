@@ -4,6 +4,7 @@
 # trimesh collision. The old core mesh/bridge are deliberately not duplicated.
 extends Node3D
 class_name FallsDistrict
+const Canopy = preload("res://world/canopy.gd")  # b40 HERO: the garden beds' shrubs use the canopy twin
 
 const PLAN := "res://data/falls_district.json"
 var terrain: Node
@@ -1375,6 +1376,24 @@ func _build_planting() -> void:
 	bushes.transform_format = MultiMesh.TRANSFORM_3D
 	bushes.mesh = shrub
 	bushes.instance_count = anchors.size()*64
+	# b40 HERO (CANOPY follow-up): the beds' shrubs are CANOPY's opaque round-shrub twin when the canopy is on (it matches
+	# the planted banks and darkens at night), scaled to the old 0.68 m spheres' size; else the plain spheres as before
+	var shrub_mat: Material = mats.shrub
+	var shrub_k := 1.0
+	var shrub_lift := .20
+	var sp := "res://assets/v2/foliage/shrub_round.glb"
+	var cp := Canopy.src(sp)
+	if cp != sp and ResourceLoader.exists(cp):
+		var scn: Node = load(cp).instantiate()
+		var ms: Array = scn.find_children("*", "MeshInstance3D", true, false)
+		if not ms.is_empty() and (ms[0] as MeshInstance3D).mesh:
+			var mesh: Mesh = (ms[0] as MeshInstance3D).mesh
+			var bb := mesh.get_aabb()
+			bushes.mesh = mesh
+			shrub_mat = Canopy.material(cp, "")
+			shrub_k = 0.85 / maxf(maxf(bb.size.x, bb.size.z), 0.01)
+			shrub_lift = -bb.position.y * shrub_k
+		scn.free()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 512006
 	var flower_index := 0
@@ -1386,7 +1405,7 @@ func _build_planting() -> void:
 			var a := rng.randf()*TAU
 			var p := c+Vector2(cos(a)*r,sin(a)*r*.68)
 			var scale := .8+rng.randf()*.55
-			bushes.set_instance_transform(shrub_index,Transform3D(Basis.IDENTITY.scaled(Vector3(scale,scale,scale)),_ground(p,.20)))
+			bushes.set_instance_transform(shrub_index,Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * scale * shrub_k),_ground(p,shrub_lift * scale)))
 			shrub_index += 1
 			for k in 2:
 				var q := p+Vector2(rng.randf_range(-.2,.2),rng.randf_range(-.2,.2))
@@ -1395,7 +1414,7 @@ func _build_planting() -> void:
 	var shrub_inst := MultiMeshInstance3D.new()
 	shrub_inst.name = "garden_shrub_beds"
 	shrub_inst.multimesh = bushes
-	shrub_inst.material_override = mats.shrub
+	shrub_inst.material_override = shrub_mat
 	add_child(shrub_inst)
 	var bloom_inst := MultiMeshInstance3D.new()
 	bloom_inst.name = "seasonal_flower_beds"

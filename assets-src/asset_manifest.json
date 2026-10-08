@@ -23662,7 +23662,7 @@
       "sign": "Generic TACOS food descriptor.",
       "texture_stem": "street_prop_atlas"
     },
-    "sha256": "3e31080cd9ded3611704ddd1ceed0e481f4d9b6078292921a89a799efca2d98d",
+    "sha256": "dc34c48043b78f9573ea80f188b718e0cf7b0dbcaf305ca92a42329e0e4e6390",
     "source": "assets-src/props/food_truck.blend",
     "textures": {
       "albedo": {
@@ -23714,7 +23714,7 @@
       "neighborhood_group": 2,
       "origin": "ground-centred base / mural bottom centre"
     },
-    "sha256": "bb314d847d123f737afde0df58500d00848b965b0df13281ede8de9d060806f5",
+    "sha256": "ca892bd42a34748eb2aae40d3972d331b10e650de9fd56f17bbd3080e05935aa",
     "source": "assets-src/props/gallery_sign.blend",
     "textures": {
       "albedo": {
@@ -24486,7 +24486,7 @@
       "sign": "Generic PRODUCE market descriptor.",
       "texture_stem": "street_prop_atlas"
     },
-    "sha256": "9a60bb992b73a96aa7bc825c05b809b7ea3ccc274379ad611e83aadcfbce8d26",
+    "sha256": "bc244f880b4d315bf2904fc6ce4eed8dd74993c4df2afd3726f33443aa4c2882",
     "source": "assets-src/props/market_tent.blend",
     "textures": {
       "albedo": {

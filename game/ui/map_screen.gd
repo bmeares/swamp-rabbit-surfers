@@ -215,6 +215,22 @@ func _card_box(r := 12, a := 0.84) -> StyleBoxFlat:
 	sb.shadow_offset = Vector2(0, 3)
 	return sb
 
+var whats_on: Label
+static func whats_on_text(tree: SceneTree) -> String:
+	var ev: Node = tree.root.get_node_or_null("Events") if tree else null
+	if ev == null: return ""
+	var lines: Array = []
+	for f in ["whats_on_line", "next_line"]:
+		if ev.has_method(f):
+			var t := str(ev.call(f))
+			if t != "": lines.append(t)
+	return "\n".join(lines)
+
+func _whats_on():
+	if whats_on == null: return
+	whats_on.text = whats_on_text(get_tree()) if has_node("/root/Events") else ""
+	whats_on.visible = whats_on.text != ""
+
 func _build_panel():
 	panel.name = "Panel"
 	panel.add_theme_stylebox_override("panel", _card_box())
@@ -229,6 +245,13 @@ func _build_panel():
 	var sub := _caps("Swamp Rabbit Trail map", 12)
 	sub.name = "Sub"
 	v.add_child(sub)
+	whats_on = Label.new()  # b40 UX: EVENTS' "On now: ..." / "Next: ..." lines, filled on open
+	whats_on.name = "WhatsOn"
+	whats_on.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	whats_on.add_theme_font_size_override("font_size", 14)
+	whats_on.add_theme_color_override("font_color", Color(0.894, 0.737, 0.459))
+	whats_on.visible = false
+	v.add_child(whats_on)
 	var wx := Control.new()  # the weather line (weather.gd) sits here
 	wx.name = "WeatherSlot"
 	wx.custom_minimum_size.y = 16
@@ -604,6 +627,7 @@ func _notification(what):
 			_touches.clear()
 			_drag = {}
 		elif world_rect.has_area():
+			_whats_on()
 			refresh_parks()
 			_pad_was = not _pad_mode()  # _process applies the controller layout on the first frame
 			_pad_search = false

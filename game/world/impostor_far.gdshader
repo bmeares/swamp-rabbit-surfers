@@ -10,10 +10,12 @@ uniform sampler2DArray normal_arr : filter_linear_mipmap, repeat_disable;
 uniform vec4 frames[16];   // frame_w, frame_h, center_h, alpha_cut
 uniform vec4 tints[16];    // season_tint rgb, tint_mix
 uniform float desats[16];
+uniform float variety = 0.0;  // b40: as impostor.gdshader (0: far_field does not copy it yet)
 global uniform float weather_snow;
 varying vec2 frame;
 varying mat3 local_to_view;
 varying flat int layer;
+varying float tone;
 
 void vertex() {
 	layer = clamp(int(INSTANCE_CUSTOM.r + 0.5), 0, 15);
@@ -21,7 +23,11 @@ void vertex() {
 	vec3 cam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	vec3 flat_dir = normalize(vec3(cam.x, 0.0, cam.z) + vec3(1e-4, 0.0, 0.0));
 	vec3 right = vec3(-flat_dir.z, 0.0, flat_dir.x);
-	VERTEX = right * VERTEX.x * fr.x + vec3(0.0, fr.z + VERTEX.y * fr.y, 0.0);
+	vec3 o = MODEL_MATRIX[3].xyz;
+	float h1 = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453);
+	float h2 = fract(sin(dot(o.xz, vec2(39.3468, 11.135))) * 24634.6345);
+	tone = 1.0 + (h2 - 0.5) * variety * 1.4;
+	VERTEX = right * VERTEX.x * fr.x * (1.0 + (h1 - 0.5) * variety * 2.0) + vec3(0.0, (fr.z + VERTEX.y * fr.y) * (1.0 + (h2 - 0.5) * variety), 0.0);
 	NORMAL = flat_dir;
 	float az = atan(cam.x, -cam.z);
 	float col = mod(round(az / 0.7853982) + 8.0, 8.0);
@@ -38,7 +44,7 @@ void fragment() {
 	float lum = dot(a.rgb, vec3(0.3, 0.59, 0.11));
 	vec4 tn = tints[layer];
 	vec3 c = mix(a.rgb, tn.rgb * lum * 2.2, tn.a);
-	ALBEDO = mix(c, vec3(lum), desats[layer]);
+	ALBEDO = mix(c, vec3(lum), desats[layer]) * tone;
 	vec3 n = texture(normal_arr, uv).rgb * 2.0 - 1.0;
 	NORMAL = normalize(local_to_view * n);
 	ALBEDO = mix(ALBEDO, vec3(0.9, 0.92, 0.96), weather_snow * smoothstep(0.2, 0.7, n.y) * 0.75);

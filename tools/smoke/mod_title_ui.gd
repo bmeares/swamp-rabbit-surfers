@@ -22,6 +22,22 @@ func _inside(c: Control, what: String):
 	var vr: Rect2 = s.root.get_visible_rect()
 	s.check(vr.grow(1.0).encloses(c.get_global_rect()), "%s (%s in %s)" % [what, c.get_global_rect(), vr.size])
 
+# b40 UX (Bennett had to scroll to reach Start): at the Deck (Standard / Large / Larger UI), 720p and a phone in
+# landscape (scale.mobile 1.15) the whole Wardrobe fits: Start on screen and no picker hidden in the scroll.
+func _start_visible(wd: Control):
+	var k0: float = s.root.content_scale_factor
+	for c in [[1280, 800, 1.0], [1280, 800, 1.2], [1280, 800, 1.32], [1280, 720, 1.0], [2400, 1080, 1.15], [2400, 1080, 1.15 * 1.32]]:
+		s.root.size = Vector2i(c[0], c[1])
+		s.root.content_scale_factor = c[2]
+		await s.frames(3)
+		var vr: Rect2 = s.root.get_visible_rect().grow(1.0)
+		var st: Control = wd.find_child("Start", true, false)
+		s.check(st != null and vr.encloses(st.get_global_rect()) and vr.encloses(wd.panel.get_global_rect()) and wd.rows_box.size.y <= wd.scroll.size.y + 1.5,
+			"wardrobe at %dx%d x%.2f: Start on screen, no scroll (%s, rows %.0f / %.0f)" % [c[0], c[1], c[2], wd.arrangement, wd.rows_box.size.y, wd.scroll.size.y])
+	s.root.size = Vector2i(1280, 800)
+	s.root.content_scale_factor = k0
+	await s.frames(2)
+
 func _txt(row: Node, n: String) -> String:
 	var l: Label = row.find_child(n, true, false) if row else null
 	return l.text if l else ""
@@ -97,6 +113,7 @@ func run(smoke) -> void:
 	if not s.check(wd != null and wd.new_game and wd.find_child("Bodytype", true, false) != null and wd.find_child("Outfit", true, false) != null and wd.find_child("Start", true, false) != null,
 		"the Wardrobe (body type, clothing, Start) opens after the difficulty"): return
 	_inside(wd.get_node_or_null("Panel"), "wardrobe fits 1280x800")
+	await _start_visible(wd)
 	m.get_node("/root/ControllerUI").back()
 	await s.frames(3)
 	shade = m.title_ui.get_node_or_null("ModeChoice")

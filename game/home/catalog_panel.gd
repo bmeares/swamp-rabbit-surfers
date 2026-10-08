@@ -18,11 +18,12 @@ var price_l: Label
 var buy_b: Button
 var place_b: Button
 var bucks_l: Label
+var hint_l: Label
 var viewport: SubViewport
 var cam: Camera3D
 var model: Node3D
 var _t := 0.0
-const TABS := ["Shop", "Storage", "Room", "Rating"]
+const TABS := ["Shop", "Storage", "Mail", "Room", "Rating"]   # b40: Mail (letters from the cast)
 
 func _ready():
 	name = "VillageCatalog"
@@ -71,6 +72,7 @@ func _ready():
 		b.custom_minimum_size.y = 44 * dp
 		b.pressed.connect(func(): tab = k; sel = ""; refresh())
 		tabs_row.add_child(b)
+	if tab == "" or (tab == "Shop" and home.unread_n() > 0 and home.inside): tab = "Mail"
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 14 * dp)
@@ -133,6 +135,14 @@ func _ready():
 	place_b.custom_minimum_size.y = 48 * dp
 	place_b.pressed.connect(_place)
 	detail.add_child(place_b)
+	hint_l = Label.new()
+	hint_l.add_theme_font_size_override("font_size", int(14 * dp))
+	hint_l.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
+	match preload("res://ui/input_prompts.gd").device():
+		"pad": hint_l.text = "LB / RB tabs · LT / RT categories · A choose · B close"
+		"touch": hint_l.text = "Tap a tab, a category, then a piece"
+		_: hint_l.text = "Q / E tabs · Z / X categories · Enter choose · Esc close"
+	outer.add_child(hint_l)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	refresh()
@@ -164,12 +174,14 @@ func _clear(n: Node):
 
 func refresh():
 	if not is_instance_valid(home): return
-	for b in tabs_row.get_children(): b.set_pressed_no_signal(b.text == tab)
+	for b in tabs_row.get_children(): b.set_pressed_no_signal(b.text.begins_with(tab))
 	bucks_l.text = "%d Rabbit Bucks" % int(home.st().get("bucks", 0))
 	_clear(list)
 	_clear(cats_row)
 	cats_row.visible = tab == "Shop"
-	detail.visible = tab in ["Shop", "Storage"]
+	detail.visible = tab in ["Shop", "Storage", "Mail"]
+	for b in tabs_row.get_children():
+		if b.text.begins_with("Mail"): b.text = "Mail" + (" (%d)" % home.unread_n() if home.unread_n() > 0 else "")
 	match tab:
 		"Shop":
 			for c in home.data.categories:
@@ -182,8 +194,9 @@ func refresh():
 				b.pressed.connect(func(): cat = c; sel = ""; refresh())
 				cats_row.add_child(b)
 			var first := ""
-			for it in home.store_items():
-				if it.cat != cat: continue
+			var shown: Array = home.store_items().filter(func(it): return it.cat == cat)
+			shown.sort_custom(func(a, b): return int(a.price) < int(b.price))  # b40: cheapest first
+			for it in shown:
 				if first == "": first = str(it.id)
 				var n: int = home.owned_n(str(it.id))
 				var id := str(it.id)
@@ -202,6 +215,17 @@ func refresh():
 				var id := str(e.id)
 				_row("%s   ·   ×%d" % [e.name, int(e.n)], func(): _select(id), id == sel)
 			if sel == "" and not s.is_empty(): _select(str(s[0].id), false)
+			elif sel != "": _detail()
+		"Mail":
+			var ls: Array = home.delivered()
+			if ls.is_empty():
+				_text("No letters yet. Friends write when there's news, so keep helping around town.")
+				detail.visible = false
+			for l in ls:
+				var id := str(l.id)
+				var unread: bool = not bool(home.mail()[id].get("read", false))
+				_row(("● " if unread else "   ") + "%s   ·   %s" % [l.from_name, l.title], func(): _select(id), id == sel)
+			if sel == "" and not ls.is_empty(): _select(str(ls[0].id), false)
 			elif sel != "": _detail()
 		"Room":
 			var h: Dictionary = home.state()
@@ -269,7 +293,35 @@ func _select(id: String, focus_buy := true):
 	if focus_buy and buy_b.visible and not buy_b.disabled: buy_b.grab_focus()
 	elif focus_buy and place_b.visible and not place_b.disabled: place_b.grab_focus()
 
+func _letter_detail():
+	var l: Dictionary = home.letter(sel)
+	detail.visible = true
+	home.read_letter(sel)
+	name_l.text = "%s · from %s" % [l.title, l.from_name]
+	desc_l.text = str(l.text)
+	var g := str(l.get("gift", ""))
+	var it: Dictionary = home.items.get(g, {})
+	price_l.text = ("Enclosed: %s · %s" % [it.name, "in your storage" if home.stored_n(g) > 0 else "on show"]) if not it.is_empty() else ""
+	buy_b.visible = false
+	place_b.visible = home.inside and home.stored_n(g) > 0
+	place_b.text = "Place the %s now" % str(it.get("name", "gift")).to_lower()
+	place_b.disabled = false
+	if is_instance_valid(model): model.queue_free()
+	model = null
+	if not it.is_empty():
+		var pv: Dictionary = home.preview(g)
+		model = pv.model
+		viewport.add_child(model)
+		cam.fov = pv.fov
+		cam.position = pv.camera
+		cam.look_at(pv.target)
+	for b in tabs_row.get_children():
+		if b.text.begins_with("Mail"): b.text = "Mail" + (" (%d)" % home.unread_n() if home.unread_n() > 0 else "")
+
 func _detail():
+	if tab == "Mail" and sel != "":
+		_letter_detail()
+		return
 	if sel == "" or not home.items.has(sel):
 		detail.visible = false
 		return
@@ -309,6 +361,11 @@ func _buy():
 	refresh()
 
 func _place():
+	if tab == "Mail":
+		var g := str(home.letter(sel).get("gift", ""))
+		home.main.lifestyle.close_panel()
+		home.begin_placement(g)
+		return
 	if tab == "Shop":
 		var why: String = home.buy(sel)
 		if why != "":
@@ -318,6 +375,45 @@ func _place():
 	home.main.lifestyle.close_panel()
 	home.begin_placement(id)
 
+# b40: quick browsing. Keyboard Q / E switch tabs (as LB / RB do); in the Shop, Z / X or LT / RT step the categories.
+var _trig := [false, false]
+func _cat_step(step: int):
+	if tab != "Shop": return
+	var cats: Array = home.data.categories.filter(func(c): return c not in ["Trophies", "Keepsakes"])
+	cat = cats[(cats.find(cat) + step + cats.size()) % cats.size()]
+	sel = ""
+	refresh()
+	for b in list.get_children():
+		if b is Button:
+			b.grab_focus()
+			break
+
+func _tab_step(step: int):
+	tab = TABS[(TABS.find(tab) + step + TABS.size()) % TABS.size()]
+	sel = ""
+	refresh()
+	for b in list.get_children():
+		if b is Button:
+			b.grab_focus()
+			break
+
+func _input(e: InputEvent):
+	if not is_visible_in_tree(): return
+	if e is InputEventKey and e.pressed and not e.echo:
+		match e.physical_keycode:
+			KEY_Q: _tab_step(-1)
+			KEY_E: _tab_step(1)
+			KEY_Z: _cat_step(-1)
+			KEY_X: _cat_step(1)
+			_: return
+		get_viewport().set_input_as_handled()
+
 func _process(dt: float):
+	for i in 2:
+		var a := Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT if i == 0 else JOY_AXIS_TRIGGER_RIGHT)
+		if a > 0.6 and not _trig[i]:
+			_trig[i] = true
+			_cat_step(-1 if i == 0 else 1)
+		elif a < 0.3: _trig[i] = false
 	_t += dt
 	if is_instance_valid(model): model.rotation.y = -0.5 + sin(_t * 0.5) * 0.45

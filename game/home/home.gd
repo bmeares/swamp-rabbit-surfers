@@ -1,7 +1,7 @@
 extends Node3D
 # b36 HOME: your own cottage to decorate with Rabbit Bucks (Animal Crossing / MySims for Greenville).
 # docs/CHECKPOINT-b36-home.md. One node under Main ("Home", groups "home" + "collection_provider"). It owns:
-#   the exterior   a fictional 1920s-style mill cottage on Traction Street in the Village of West Greenville, on an empty lot
+#   the exterior   a fictional little cottage on Pinckney Street in Hampton-Pinckney (b40; b36: Traction Street), on an empty lot
 #                  (probed clear of roads, buildings and trees), with a porch, a door and seasonal touches
 #   the interior   home/room.gd, a separate room under lifestyle.room (ROOM_Y): the city is suspended while inside
 #                  (lifestyle.enter / leave, so every "inside" rule in the game applies, and teleports / the title exit it)
@@ -14,17 +14,28 @@ extends Node3D
 # State: save.home {key, key_seen, owned {id: n}, placed [rec], next_uid, wall, floor, tiers [], trophies [], best}.
 # A placed rec: {uid, id, x, z, rot, on (-1 floor, -2 mantel, else the surface's uid), wall (-1, or 0 back 1 left 2 right), u}.
 const DECOR := "res://home/decor.json"
+const MAIL := "res://data/content/home_mail.json"   # b40: letters from the cast after story chapters
 const KIT = preload("res://home/decor_kit.gd")
 const ROOM = preload("res://home/room.gd")
 const HOME_ID := "b36_home"
-const SITE := Vector2(-2599.0, -204.0)   # the lot centre (tools: game/home/tests/check_b36_home.gd re-probes it)
-const FACE := Vector2(0.78, -0.62)       # the porch faces Traction Street
+# b40: moved from Traction St (Village of West Greenville, 2.6 km out) to an empty lot on Pinckney Street in the
+# Hampton-Pinckney historic district, ~0.7 km from N Main St and ~1.3 km from Falls Park (tools/probe_b40_home_lot.gd
+# probed it clear of roads, footprints, house kits, props, lamps and trees, with houses either side).
+const SITE := Vector2(-293.66, -1188.22) # the lot centre: 2 m back and 1 m right of the first probe so the porch clears the
+# sidewalk and the back-left neighbour's footprint (Pinckney St's sidewalk runs 5.85..7.6 m out along FACE, the street
+# centre 12.5 m: world.json)
+const FACE := Vector2(-0.630, 0.776)     # the porch faces Pinckney Street
 const PLACE_NAME := "Your cottage"
-const STREET := "Traction Street, Village of West Greenville"
+const STREET := "Pinckney Street, Hampton-Pinckney"
+const STREET_SHORT := "Pinckney Street"
+const HOOD := "Hampton-Pinckney"
+const HOOD_NAME := "Hampton-Pinckney"   # its name in data/places.json (the checks)
 const FL := 0.6                          # porch / floor height over the lot
 const DOOR_LOCAL := Vector3(2.3, FL, 2.5)
 const STEP_X := 2.03                     # the porch steps, between the two right-hand posts
 const MAX_LIGHTS := 6
+const WALK_END := 5.85                    # b40: the front walk ends at the sidewalk's inner edge (lot local z)
+const MAILBOX := Vector3(STEP_X + 1.2, 0.0, 8.1)   # b40: the mailbox on the verge past the sidewalk (lot local)
 const MANTEL := -2
 
 var main: Node
@@ -60,6 +71,11 @@ var _hl_ok: StandardMaterial3D
 var _hl_bad: StandardMaterial3D
 var _ghost_mat: StandardMaterial3D
 var last_reason := ""
+var letters: Array = []                  # b40: home_mail.json letters
+var _mail_flag: Node3D
+var _mem_sig := ""
+var _thumbs := {}                        # postcard path -> Texture2D (the memory board)
+var _lamps: Array = []                   # the decor lamps' OmniLights (b40: brighter and warmer as night falls)
 
 func _ready():
 	name = "Home"
@@ -69,6 +85,8 @@ func _ready():
 	data = JSON.parse_string(FileAccess.get_file_as_string(DECOR))
 	for it in data.items: items[str(it.id)] = it
 	data.categories.append("Keepsakes")
+	var md = JSON.parse_string(FileAccess.get_file_as_string(MAIL)) if FileAccess.file_exists(MAIL) else {}
+	letters = md.get("letters", []) if md is Dictionary else []
 	var f := Vector3(FACE.x, 0, FACE.y).normalized()
 	lot_xf = Transform3D(Basis(Vector3.UP.cross(f).normalized(), Vector3.UP, f), Vector3(SITE.x, 0, SITE.y))
 	_layer.layer = 41
@@ -124,12 +142,26 @@ func stored_n(id: String) -> int:  # the held piece (new or being moved) is in n
 	return maxi(0, owned_n(id) - placed_n(id) - (1 if not held.is_empty() and str(held.id) == id else 0))
 
 # A save written while inside (an older build, a crash) must never respawn the rider in the sky over ROOM_Y.
+# b40: the cottage moved from Traction St (OLD_SITES) to SITE; a keyholder saved by the old lot wakes up on the new porch,
+# and hears about it once.
+const OLD_SITES := [Vector2(-2599.0, -204.0)]
+const SITE_V := 2
 func _fix_saved_position():
 	var pos = main.save.get("position")
-	if pos is Array and pos.size() == 3 and float(pos[1]) > 3000.0:
-		var o := door_out().origin
-		var g: Vector3 = main.ground(Vector2(o.x, o.z), false, false)
-		main.save.position = [o.x, g.y + FL + 0.3, o.z]
+	var h = main.save.get("home")
+	var keyed: bool = h is Dictionary and bool(h.get("key", false))
+	if pos is Array and pos.size() == 3:
+		var move := float(pos[1]) > 3000.0
+		if keyed and int(h.get("site", 1)) < SITE_V:
+			for o: Vector2 in OLD_SITES:
+				if Vector2(float(pos[0]), float(pos[2])).distance_to(o) < 30.0: move = true
+		if move:
+			var o := door_out().origin
+			var g: Vector3 = main.ground(Vector2(o.x, o.z), false, false)
+			main.save.position = [o.x, g.y + FL + 0.3, o.z]
+	if keyed and int(h.get("site", 1)) < SITE_V:
+		h.site = SITE_V
+		_toasts.append(["Your cottage", "Now on %s" % STREET_SHORT, "Closer to Main Street, in %s. Look for ⌂ on the map." % HOOD])
 
 # --- the key -----------------------------------------------------------------------------------------------------------
 # SOCIAL: get_tree().call_group("home", "grant_key") after the first story mission (or any time); idempotent.
@@ -138,15 +170,16 @@ func grant_key(from := "mike"):
 	if bool(h.get("key", false)): return
 	h.key = true
 	h.key_from = from
+	h.site = SITE_V
 	for id in data.get("starter", []):
 		h.owned[id] = int(h.owned.get(id, 0)) + 1
 	_starter_layout(h)
 	for t in h.trophies: _auto_place(str(t))
 	commit("")
 	if from == "free_play":
-		_toasts.append(["Your cottage", "A mill cottage on Traction Street", "Decorate it any way you like. Look for ⌂ on the map."])
+		_toasts.append(["Your cottage", "A little cottage on %s" % STREET_SHORT, "Decorate it any way you like. Look for ⌂ on the map."])
 	else:
-		_toasts.append(["A gift from Main St Mike", "Keys to a little mill cottage", "On Traction Street in the Village of West Greenville. Find ⌂ on the map."])
+		_toasts.append(["A gift from Main St Mike", "Keys to a little cottage", "On %s in %s. Find ⌂ on the map." % [STREET_SHORT, HOOD]])
 
 func _key_due() -> bool:
 	if main.free_play(): return true
@@ -227,6 +260,7 @@ func _process(dt: float):
 			_on_left()
 		elif is_instance_valid(room) and main.env:
 			room.set_time(float(main.env.night), float(main.env.hour), str(main.env.season))
+			_lamp_tune()
 	if placing and is_instance_valid(placing):
 		_update_place_visuals()
 
@@ -238,7 +272,11 @@ func _slow_tick():
 	if main.get("world_ready") == false and main.get_node_or_null("World") == null: return
 	_restore_gifts()
 	if not has_key() and _key_due(): grant_key("free_play" if main.free_play() else "mike")
+	if has_key() and int(state().get("site", 1)) < SITE_V:  # an older slot loaded after start-up (_ready did the first)
+		state().site = SITE_V
+		_toasts.append(["Your cottage", "Now on %s" % STREET_SHORT, "Closer to Main Street, in %s. Look for ⌂ on the map." % HOOD])
 	_check_trophies()
+	_check_mail()
 	_exterior_tick()
 	if not _toasts.is_empty() and _quiet():
 		var t: Array = _toasts.pop_front()
@@ -274,8 +312,13 @@ func door_out() -> Transform3D:
 	return Transform3D(Basis.looking_at(street, Vector3.UP), at)
 
 func travel_xz() -> Vector2:
-	var p := lot_xf * Vector3(STEP_X, 0, 7.6)
+	var p := lot_xf * Vector3(STEP_X, 0, 6.7)   # on the sidewalk at the front walk
 	return Vector2(p.x, p.z)
+
+func _local_ground(x: float, z: float) -> float:  # terrain height under lot-local (x, z), in lot-local y
+	var q := lot_xf * Vector3(x, 0, z)
+	var g: Vector3 = main.ground(Vector2(q.x, q.z), false, false)
+	return g.y - lot_xf.origin.y if is_finite(g.y) else 0.0
 
 func _base_y() -> float:
 	var hi := -INF
@@ -375,20 +418,32 @@ func _build_exterior():
 	k.box(Vector3(DOOR_LOCAL.x + 0.75, FL + 1.83, 2.62), Vector3(0.1, 0.16, 0.04), Color(1.0, 0.85, 0.55), 1)
 	# the yard: a walk to the street, a mailbox, boxwoods and an azalea bed, a clothesline post out back
 	var walk := Color("c9c3b6")
-	k.box(Vector3(STEP_X, 0.03, 7.6), Vector3(1.1, 0.06, 5.2), walk)
-	for i in 8: k.box(Vector3(STEP_X, 0.062, 5.3 + i * 0.65), Vector3(1.1, 0.004, 0.015), walk.darkened(0.15))
-	k.box(Vector3(STEP_X + 1.2, 0.55, 9.9), Vector3(0.09, 1.1, 0.09), Color("6a4a30"))
-	k.box(Vector3(STEP_X + 1.2, 1.15, 9.9), Vector3(0.22, 0.22, 0.46), Color("2f4a5a"), 3)
-	k.box(Vector3(STEP_X + 1.33, 1.25, 9.82), Vector3(0.02, 0.14, 0.05), Color("c43a2a"))
+	# b40: a straight walk from the steps to the sidewalk, each slab on its own ground height (the lot sits at its high point)
+	var z0 := 5.1
+	while z0 < WALK_END - 0.05:
+		var z1 := minf(z0 + 0.6, WALK_END)
+		var gy := _local_ground(STEP_X, (z0 + z1) * 0.5)
+		k.box(Vector3(STEP_X, gy + 0.02, (z0 + z1) * 0.5), Vector3(1.1, 0.08, z1 - z0 - 0.02), walk)
+		z0 = z1
+	var my := _local_ground(MAILBOX.x, MAILBOX.z)
+	k.box(Vector3(MAILBOX.x, my + 0.55, MAILBOX.z), Vector3(0.09, 1.1, 0.09), Color("6a4a30"))
+	k.box(Vector3(MAILBOX.x, my + 1.15, MAILBOX.z), Vector3(0.22, 0.22, 0.46), Color("2f4a5a"), 3)
 	for bx in [-3.4, -2.4, -1.4, -0.4, 3.45]:
 		if absf(bx - STEP_X) < 1.0: continue
 		k.ball(Vector3(bx, 0.32, 4.95), 0.42, Color("3f6b39"), 0, Vector3(1.1, 0.8, 0.9))
 	for sx in [-1, 1]:
-		k.box(Vector3(sx * 2.2, 1.0, -7.0), Vector3(0.08, 2.0, 0.08), Color("8a8a8a"), 3)
-		k.box(Vector3(sx * 2.2, 1.95, -7.0), Vector3(0.7, 0.05, 0.05), Color("8a8a8a"), 3)
-	for i in 3: k.box(Vector3(-0.8 + i * 0.8, 1.6, -7.0), Vector3(0.5, 0.6, 0.01), [Color("f2efe6"), Color("c75b4a"), Color("6f9fb8")][i])
+		k.box(Vector3(sx * 2.2, 1.0, -5.8), Vector3(0.08, 2.0, 0.08), Color("8a8a8a"), 3)
+		k.box(Vector3(sx * 2.2, 1.95, -5.8), Vector3(0.7, 0.05, 0.05), Color("8a8a8a"), 3)
+	for i in 3: k.box(Vector3(-0.8 + i * 0.8, 1.6, -5.8), Vector3(0.5, 0.6, 0.01), [Color("f2efe6"), Color("c75b4a"), Color("6f9fb8")][i])
 	var house: Node3D = k.finish()
 	house.name = "House"
+	var fk := KIT.new()   # b40: the mailbox flag, up while a letter waits
+	fk.box(Vector3(0, 0.07, 0), Vector3(0.02, 0.14, 0.05), Color("c43a2a"))
+	_mail_flag = fk.finish()
+	_mail_flag.name = "MailFlag"
+	_mail_flag.position = Vector3(MAILBOX.x + 0.13, my + 1.18, MAILBOX.z - 0.08)
+	exterior.add_child(_mail_flag)
+	_update_flag()
 	exterior.add_child(house)
 	for c in house.find_children("*", "GeometryInstance3D", true, false):
 		c.visibility_range_end = 420.0
@@ -493,10 +548,13 @@ func _exterior_tick():
 		exterior.add_child(_season_node)
 
 # --- prompts and Use (main.gd calls these; see the main.gd hooks in the checkpoint) ------------------------------------
+# b40: the same door zone as every other enterable building (content/lifestyle.gd DOOR_DEPTH / DOOR_HALF): on the porch,
+# up to 1.5 m out from the door and 1.3 m either side of it.
 func near_door(p: Node3D) -> bool:
 	if p == null or not is_instance_valid(exterior): return false
-	var d := door_world()
-	return Vector2(p.global_position.x - d.x, p.global_position.z - d.z).length() < 1.9 and absf(p.global_position.y - d.y) < 1.4
+	var l := lot_xf.affine_inverse() * p.global_position
+	var out := l.z - DOOR_LOCAL.z
+	return out >= -0.5 and out <= 1.5 and absf(l.x - DOOR_LOCAL.x) <= 1.3 and absf(l.y - DOOR_LOCAL.y) < 1.4
 
 func _local(p: Node3D) -> Vector3:
 	return room.to_local(p.global_position) if is_instance_valid(room) else Vector3.INF
@@ -515,8 +573,12 @@ func prompt(p: Node3D) -> String:
 		if near_exit(p): return "F: Step out onto the porch"
 		if near_catalog(p): return "F: Browse the Village Catalog"
 		return "F: Decorate your cottage"
+	if p.get("mode") == "walk" and near_mailbox(p):
+		var n := unread_n()
+		if n > 0: return "F: Check the mailbox · %d new letter%s" % [n, "" if n == 1 else "s"]
+		if not delivered().is_empty(): return "F: Read your letters"
 	if p.get("mode") != "walk" or not near_door(p): return ""
-	return "F: Go inside your cottage" if has_key() else "A little mill cottage · locked"
+	return "F: Go inside your cottage" if has_key() else "A little cottage · locked"
 
 func use(p: Node3D) -> bool:
 	if p == null or _busy or placing: return false
@@ -524,6 +586,10 @@ func use(p: Node3D) -> bool:
 		if near_exit(p): leave_home()
 		elif near_catalog(p): open_catalog()
 		else: begin_placement()
+		return true
+	if p.get("mode") == "walk" and near_mailbox(p):
+		if delivered().is_empty(): main.msg = "The mailbox is empty. Friends write when there's news."
+		else: open_catalog("Mail")
 		return true
 	if p.get("mode") != "walk" or not near_door(p): return false
 	if not has_key():
@@ -761,6 +827,7 @@ func rebuild_decor():
 			b.position = rec_xf(r).origin
 			b.name = "Collide"
 			room.decor_root.add_child(b)
+	_lamps.clear()
 	for i in mini(lights.size(), MAX_LIGHTS):
 		var l := OmniLight3D.new()
 		l.position = lights[i] + Vector3(0, 0.05, 0)
@@ -769,6 +836,117 @@ func rebuild_decor():
 		l.light_color = Color("ffcf8f")
 		l.omni_attenuation = 1.2
 		room.decor_root.add_child(l)
+		_lamps.append(l)
+	_lamp_tune()
+	_refresh_memories()
+
+# --- b40 HOME: mail from the cast ---------------------------------------------------------------------------------------
+# After each story chapter (and Shanna's first mission) a letter arrives in the mailbox by the front walk, with a gift
+# put in storage and a postcard pinned to the memory board inside. Read them at the mailbox or in the catalog's Mail tab.
+# State: save.home.mail {letter id: {read, n (arrival order)}}.
+func mail() -> Dictionary:
+	var h := state()
+	if not h.get("mail") is Dictionary: h.mail = {}
+	return h.mail
+
+func letter(id: String) -> Dictionary:
+	for l in letters:
+		if str(l.id) == id: return l
+	return {}
+
+func delivered() -> Array:  # newest first
+	var m := mail()
+	var out := letters.filter(func(l): return m.has(str(l.id)))
+	out.sort_custom(func(a, b): return int(m[str(a.id)].get("n", 0)) > int(m[str(b.id)].get("n", 0)))
+	return out
+
+func unread_n() -> int:
+	var n := 0
+	for v in mail().values():
+		if v is Dictionary and not bool(v.get("read", false)): n += 1
+	return n
+
+func _letter_due(l: Dictionary) -> bool:
+	var c = main.get("content")
+	if c == null: return false
+	if l.has("after"): return c.quest_completed(str(l.after))
+	if l.has("after_giver"):
+		for q in c.data.quests.values():
+			if str(q.get("giver", "")) == str(l.after_giver) and c.quest_completed(str(q.id)): return true
+	return false
+
+func _check_mail():
+	if not has_key() or letters.is_empty(): return
+	var h := state()
+	var m := mail()
+	var got: Array = []
+	for l in letters:
+		if m.has(str(l.id)) or not _letter_due(l): continue
+		m[str(l.id)] = {"read": false, "n": m.size() + 1}
+		var g := str(l.get("gift", ""))
+		if items.has(g): h.owned[g] = int(h.owned.get(g, 0)) + 1
+		got.append(l)
+	if got.is_empty(): return
+	commit("")
+	if got.size() == 1:
+		_toasts.append(["Mail at your cottage", "A letter from %s" % got[0].from_name, "It's waiting in the mailbox, with a little something."])
+	else:
+		_toasts.append(["Mail at your cottage", "%d letters from friends" % got.size(), "They're waiting in the mailbox, with a few little somethings."])
+	_update_flag()
+	if inside: _refresh_memories()
+
+func read_letter(id: String):
+	var m := mail()
+	if m.has(id) and not bool(m[id].get("read", false)):
+		m[id].read = true
+		commit("")
+		_update_flag()
+
+func _update_flag():
+	if is_instance_valid(_mail_flag): _mail_flag.rotation.z = 0.0 if unread_n() > 0 else -PI * 0.5
+
+func near_mailbox(p: Node3D) -> bool:
+	if p == null or not is_instance_valid(exterior) or not has_key(): return false
+	var l := lot_xf.affine_inverse() * p.global_position
+	return Vector2(l.x - MAILBOX.x, l.z - MAILBOX.z).length() < 1.6 and absf(l.y) < 2.5 + FL
+
+# The memory board's cards: letters' postcards (newest first), then your own newest postcards from photo mode.
+func memory_cards() -> Array:
+	var out: Array = []
+	for l in delivered():
+		var cd: Dictionary = l.get("card", {})
+		out.append({"kind": str(cd.get("kind", "falls")), "color": str(cd.get("color", "c43a2a")), "id": str(l.id)})
+	var ix := get_node_or_null("/root/Interact")
+	var ex = ix.get("explore") if ix else null
+	if ex and ex.has_method("journal"):
+		var pc: Array = ex.journal().get("postcards", [])
+		for i in range(pc.size() - 1, -1, -1):
+			if out.size() >= 8: break
+			var m = pc[i]
+			if not m is Dictionary: continue
+			var path := str(m.get("thumb", m.get("file", "")))
+			if not _thumbs.has(path):
+				_thumbs[path] = preload("res://ui/postcards.gd")._texture(m)
+			out.append({"texture": _thumbs[path], "color": "f2b830", "id": path})
+	return out.slice(0, 8)
+
+func _refresh_memories():
+	if not (inside and is_instance_valid(room)) or not room.has_method("set_memories"): return
+	var cards := memory_cards()
+	var sig := ",".join(cards.map(func(c): return str(c.id)))
+	if sig == _mem_sig and room.memory_root and room.memory_root.get_child_count() > 0: return
+	_mem_sig = sig
+	room.set_memories(cards)
+
+# b40 HOME: lamp-lit nights. By day the lamps are a soft accent; after dark they carry the room with the fire.
+func _lamp_tune():
+	if not is_instance_valid(room): return
+	var nk: float = room.night_k if ROOM.LOOK_B40 else 0.0
+	for l in _lamps:
+		if not is_instance_valid(l): continue
+		l.light_energy = lerpf(0.75, 1.35, nk)
+		l.omni_range = lerpf(3.4, 4.6, nk)
+		l.light_color = Color("ffcf8f").lerp(Color("ffb468"), nk * 0.6)
 
 # --- placement (home/placement.gd is the bar and input; the 3D cursor, ghost and camera live here) --------------------
 func begin_placement(item_id := ""):
@@ -789,8 +967,8 @@ func begin_placement(item_id := ""):
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	place_cam.environment = env
 	room.add_child(place_cam)
-	place_cam.position = Vector3(0.0, 7.4, 8.4)
-	place_cam.look_at(room.to_global(Vector3(0, 0.2, -0.4)), Vector3.UP)
+	view_turn = 0
+	_place_cam_pose(true)
 	place_cam.make_current()
 	room.show_front(false)
 	_make_place_visuals()
@@ -804,6 +982,37 @@ func begin_placement(item_id := ""):
 	life.panel = placing
 	if item_id != "" and stored_n(item_id) > 0: hold_new(item_id)
 	main.msg = ""
+
+# b40: the overview turns a little either way (Z / X, the right stick, the bar's Turn button) to see behind tall pieces;
+# the front wall stays the cut-away one, so the cursor keeps the room's axes. It glides there.
+const VIEW_YAW := 0.62
+var view_turn := 0
+var _cam_tw: Tween
+func _cam_xf(turn: int) -> Transform3D:
+	var at := room.to_global(Vector3(0, 0.2, -0.4))
+	var from := room.to_global(Basis(Vector3.UP, -VIEW_YAW * turn) * Vector3(0.0, 7.4, 8.4))
+	return Transform3D(Basis(), from).looking_at(at, Vector3.UP)
+
+func _place_cam_pose(instant := false):
+	if not is_instance_valid(place_cam): return
+	var xf := _cam_xf(view_turn)
+	if _cam_tw and _cam_tw.is_valid(): _cam_tw.kill()
+	if instant:
+		place_cam.global_transform = xf
+		return
+	_cam_tw = create_tween()
+	_cam_tw.tween_property(place_cam, "global_transform", xf, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+func turn_view(step: int) -> bool:
+	var t := clampi(view_turn + step, -1, 1)
+	if t == view_turn: return false
+	view_turn = t
+	_place_cam_pose()
+	return true
+
+func cycle_view():  # the bar's Turn button: front, right, left, front ...
+	view_turn = [0, 1, -1][view_turn + 1]
+	_place_cam_pose()
 
 func end_placement():
 	if placing == null: return

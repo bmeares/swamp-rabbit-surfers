@@ -1,0 +1,94 @@
+// b40 CANOPY: stylised opaque trees (assets-src/build_tree_canopy.py meshes, world/canopy.gd materials). No texture, no
+// discard, back faces culled: on the tile GPUs (M1, Deck, phones) hidden-surface removal stays on, where the ps2 leaf clumps'
+// alpha test turned it off. COLOR = (wind weight, ambient occlusion, leaf flag, per-blob variation); UV / UV2.x = the
+// blob's centre (tree-local). Wind and the player / vehicle disturbance are interact/foliage_wind_disturb.gdshader's
+// (same globals, flatten 0). Seasons (canopy.gd): leaf colours, a bloom colour on a share of the blobs (crepe myrtle in
+// summer, dogwood in spring), and for bare winter crowns `thin` collapses blobs to their centres and `shrink` shrinks the rest.
+shader_type spatial;
+render_mode cull_back;
+
+uniform vec3 leaf_color : source_color = vec3(0.31, 0.48, 0.21);
+uniform vec3 leaf_color2 : source_color = vec3(0.42, 0.56, 0.24);
+uniform vec3 bloom_color : source_color = vec3(0.85, 0.4, 0.55);
+uniform float bloom = 0.0;
+uniform vec3 bark_color : source_color = vec3(0.35, 0.29, 0.24);
+uniform float top_light = 0.35;      // tops brighter / warmer, undersides darker (the A Short Hike puff read)
+uniform float ao_strength = 0.75;
+uniform float leaf_roughness = 0.85;
+uniform float backlight = 0.35;      // sun through the crown edges at golden hour
+uniform float rim = 0.35;            // soft light-coloured rim (Godot RIM: tinted by each light, so it glows warm at golden hour)
+uniform float thin = 0.0;
+uniform float shrink = 0.0;
+uniform float variety = 0.12;
+uniform float sway_m = 0.25;
+uniform vec2 wind_dir = vec2(0.8, 0.6);
+uniform float gust_hz = 0.35;
+uniform float bend_m = 0.6;
+global uniform sampler2D interact_disturb;
+global uniform vec2 interact_disturb_origin;
+global uniform float interact_disturb_size;
+global uniform vec2 interact_wind;
+global uniform float weather_snow;
+varying float leafv;
+varying float aov;
+varying float varv;
+varying float bloomv;
+
+void vertex() {
+	float w = COLOR.r;
+	leafv = COLOR.b;
+	aov = COLOR.g;
+	vec3 base = MODEL_MATRIX[3].xyz;
+	float ih = fract(sin(dot(base.xz, vec2(12.9898, 78.233))) * 43758.5453);
+	varv = fract(COLOR.a + ih * 0.618);
+	float bh = fract(COLOR.a * 7.31 + ih * 3.7);
+	bloomv = step(bh, bloom) * leafv;
+	// per-tree width / height spread, identical to world/impostor.gdshader's `variety` (the tiers hand over without a jump)
+	float h1 = fract(sin(dot(base.xz, vec2(12.9898, 78.233))) * 43758.5453);
+	float h2 = fract(sin(dot(base.xz, vec2(39.3468, 11.135))) * 24634.6345);
+	vec3 vs = vec3(1.0 + (h1 - 0.5) * variety * 2.0, 1.0 + (h2 - 0.5) * variety, 1.0 + (h1 - 0.5) * variety * 2.0);
+	if (leafv > 0.5) {
+		vec3 bc = vec3(UV.x, UV.y, UV2.x);
+		float k = bh < thin ? 0.0 : 1.0 - shrink;
+		VERTEX = bc + (VERTEX - bc) * k;
+		// a slow per-puff breathing so the crown never looks frozen
+		VERTEX += NORMAL * sin(TIME * 1.3 + COLOR.a * 6.2831853) * 0.035 * w;
+	}
+	VERTEX *= vs;
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float t = TIME * gust_hz * 6.2831853 + dot(base.xz, vec2(0.13, 0.07));
+	float s = sin(t) * 0.7 + sin(t * 2.7 + VERTEX.y) * 0.3;
+	float ws = length(interact_wind);
+	vec2 wd = ws > 0.001 ? interact_wind / ws : normalize(wind_dir);
+	float amp = ws > 0.001 ? ws : 1.0;
+	vec3 push = vec3(wd.x, 0.0, wd.y) * (s * amp + max(amp - 1.0, 0.0) * 0.6) * sway_m * w;
+	vec2 uv = (wp.xz - interact_disturb_origin) / max(interact_disturb_size, 0.001);
+	vec2 d = vec2(0.0);
+	if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
+		d = textureLod(interact_disturb, uv, 0.0).rg;
+	}
+	push += vec3(d.x, 0.0, d.y) * w * bend_m;
+	VERTEX += (inverse(MODEL_MATRIX) * vec4(push, 0.0)).xyz;
+}
+
+void fragment() {
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	float u = up * 0.5 + 0.5;
+	vec3 c;
+	if (leafv > 0.5) {
+		c = mix(leaf_color, leaf_color2, varv);
+		c = mix(c, bloom_color, bloomv);
+		c *= (0.84 + 0.32 * varv) * (1.0 - top_light * 0.5 + top_light * u);  // clusters differ in shade, tops lit
+		c *= mix(1.0, aov, ao_strength);
+		BACKLIGHT = c * backlight;
+		RIM = rim;
+		RIM_TINT = 0.6;
+		ROUGHNESS = leaf_roughness;
+	} else {
+		c = bark_color * (0.6 + 0.4 * aov) * (0.92 + 0.16 * varv);
+		ROUGHNESS = 0.95;
+	}
+	ALBEDO = mix(c, vec3(0.9, 0.92, 0.96), weather_snow * smoothstep(0.2, 0.7, up) * 0.75);
+	SPECULAR = 0.3;
+	AO = mix(1.0, aov, 0.5);
+}

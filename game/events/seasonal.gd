@@ -331,11 +331,14 @@ func complete(eid: String, aid: String):
 		g.badges.append(eid)
 		badge_new = true
 	var bucks := int(a.get("bucks", 0)) if first else int(a.get("bucks", 0)) / 4
+	if a.has("gift"):  # b40: the Saturday Market basket is a gift for a friend (content/friends.gd gift bag)
+		get_tree().call_group("friends", "add_gift", str(a.gift), 1)
 	if sec:
 		sec.pay(bucks, "%s! +%d Rabbit Bucks" % [a.get("text", a.get("name", "")), bucks])
 		var line := "Stamp: %s %d." % [d.name, y] if new_stamp else ""
 		if decor_new: line += " New for your home: %s." % d.get("decor_name", item)
 		if badge_new: line += " Badge: %s!" % d.get("badge", "")
+		if a.has("gift_line"): line += " " + str(a.gift_line)
 		sec.toast(d.name, str(a.get("text", a.name)), line.strip_edges(), 5.5)
 	else:
 		_commit()

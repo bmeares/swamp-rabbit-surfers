@@ -6,7 +6,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, diffuse_lambert_wrap, specular_disabled;
 
-uniform float opacity = 0.2;
+uniform float opacity = 0.26;  // b40: 0.2 -> 0.26, the mist reads in the light
 uniform float soft_m = 2.5;            // depth fade distance
 uniform float near_fade_m = 1.5;       // fade out when the camera walks into a puff
 uniform vec3 tint : source_color = vec3(0.94, 0.96, 0.98);
@@ -47,6 +47,6 @@ void fragment() {
 	float soft = clamp((scene + VERTEX.z) / soft_m, 0.0, 1.0);
 	float nearf = smoothstep(0.3, near_fade_m, -VERTEX.z);
 	ALBEDO = tint;
-	BACKLIGHT = tint * 0.6;
+	BACKLIGHT = tint * 0.9;  // b40: 0.6 -> 0.9, sun through the spray
 	ALPHA = clamp(puff * fade * soft * nearf * opacity, 0.0, 1.0);
 }

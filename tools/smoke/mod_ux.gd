@@ -1,0 +1,72 @@
+extends RefCounted
+# b40 UX (docs/CHECKPOINT-b40-ux.md): the persistent objective line (after the card's peek, hidden in the pause menu,
+# placed by the overlap arbiter), J / D-pad up re-peeks the card, the info card is a passive notice (no buttons), the
+# pause Game tab is down to ~10 buttons with one Scrapbook, and the Scrapbook's five tabs open and close.
+
+var s
+var host: Node
+
+func run(smoke) -> void:
+	s = smoke
+	host = s.host
+	var LAYOUT: Script = load("res://ui/ui_layout.gd")
+	s.fresh_story_save()
+	host.save["mission_guidance_hidden"] = false
+	var ob = host.lifestyle.guide.onboarding
+	ob.auto_check = false
+	ob.stage = ""
+	s.c.start_quest("q_mike_pizza")
+	var g = host.lifestyle.guide
+	s.root.size = Vector2i(1280, 800)
+	g.peek()
+	await s.settle(0.6)
+	s.check(g.panel.visible and not g.obj_panel.visible, "objective: the mission card peeks first, no line under it")
+	g.peek_t = g.PEEK_S + 0.1
+	var up: bool = await s.until(func(): return g.obj_panel.visible and g.obj_panel.modulate.a > 0.9, 4.0)
+	s.check(up and not g.panel.visible and g.obj_line.text != "", "objective: one line stays after the card fades (%s)" % g.obj_line.text)
+	var vr: Rect2 = s.root.get_visible_rect()
+	var r: Rect2 = g.obj_panel.get_global_rect()
+	s.check(vr.encloses(r) and r.size.y < 60.0 and r.position.y < vr.size.y * 0.3, "objective: a short line at the top (%s)" % r)
+	var bad := []
+	for e in LAYOUT.entries:
+		if is_instance_valid(e.c) and e.c != g.obj_panel and LAYOUT.showing(e.c) and not LAYOUT.held(e.c) and e.c.get_global_rect().grow(-1.0).intersects(r): bad.append(str(e.c.name))
+	s.check(bad.is_empty(), "objective: overlaps no other HUD panel%s" % s.list(bad))
+	s.check(g.on_quest_log(), "J / D-pad up: re-peeks the card in a story")
+	var back: bool = await s.until(func(): return g.panel.visible and g.panel.modulate.a > 0.5 and not g.obj_panel.visible, 3.0)
+	s.check(back, "J / D-pad up: the card is back, the line steps aside")
+	# info card: a passive notice
+	var info = host.get_node("InfoCards")
+	info.dismiss()
+	info.state().hidden = false
+	var bt: Array = info.panel.find_children("*", "Button", true, false)
+	s.check(bt.is_empty() and info.hint != null, "info card: no buttons on the notice, one hint line")
+	# pause: Game tab button count, Scrapbook
+	host.menus.open_pause()
+	await s.frames(4)
+	var pu: Control = host.menus.pause_ui
+	s.check(not g.obj_panel.visible, "objective: hidden under the pause menu")
+	var game_btns := 0
+	for gr in pu.find_children("*", "GridContainer", true, false):
+		var prev: Node = gr.get_parent().get_child(gr.get_index() - 1) if gr.get_index() > 0 else null
+		if gr.is_visible_in_tree() and prev and str(prev.name).ends_with("Section"): game_btns += gr.get_children().filter(func(b): return b is Button).size()
+	s.check(game_btns <= 11 and pu.find_child("ScrapbookButton", true, false) != null and pu.find_child("JournalButton", true, false) == null,
+		"pause Game tab: %d buttons, one Scrapbook" % game_btns)
+	var sb: Control = host.menus.open_scrapbook()
+	await s.frames(3)
+	if s.check(sb != null and sb.is_visible_in_tree(), "scrapbook: opens over the pause menu"):
+		var want: String = load("res://ui/map_screen.gd").whats_on_text(s.root.get_tree()) if s.root.has_node("Events") else ""
+		var won: Label = sb.find_child("WhatsOn", true, false)
+		s.check((want == "" and (won == null or not won.visible)) or (won != null and won.visible and won.text == want), "scrapbook: the events \"what's on\" line (%s)" % want.replace("\n", " / "))
+		var ok := []
+		for k in sb.TABS:
+			sb.show_tab(k)
+			await s.frames(2)
+			if is_instance_valid(sb.current) and sb.current.is_visible_in_tree() and vr.grow(1.0).encloses(sb.get_global_rect()): ok.append(k)
+		s.check(ok.size() == sb.TABS.size(), "scrapbook: every tab shows inside the screen (%s)" % ", ".join(ok))
+		s.check(s.root.get_node("ControllerUI").screen() == sb, "scrapbook: owns the pad focus (B closes it)")
+		s.root.get_node("ControllerUI").back()
+		await s.frames(2)
+		s.check(not is_instance_valid(sb) or sb.is_queued_for_deletion() or not sb.is_inside_tree(), "scrapbook: B closes it")
+	host.menus.close_pause()
+	await s.frames(2)
+	host.save.quests = {}

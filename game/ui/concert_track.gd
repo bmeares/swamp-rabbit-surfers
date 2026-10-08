@@ -200,6 +200,7 @@ func set_lanes(count: int):
 	else:
 		var ls: Dictionary = LANE_SETS[lanes]
 		colors = ls.colors; color_names = ls.names; pad_labels = ls.pad; key_labels = ls.keys; shapes = ls.shapes
+	colors = preload("res://ui/a11y_prefs.gd").lane_colors(colors)  # b40 UX: the colour-blind-safe set when chosen
 	lane_flash.resize(lanes)
 	lane_flash.fill(0.0)
 	notes = chart_for(JSON.parse_string(FileAccess.get_file_as_string("res://data/concert_chart.json")).notes, lanes)

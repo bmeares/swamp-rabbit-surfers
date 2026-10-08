@@ -107,6 +107,8 @@ static func _mount(sk: Skeleton3D, bone: String, slot: String, id: String) -> No
 	sk.add_child(ba)
 	var holder := Node3D.new()
 	holder.transform = sk.get_bone_global_rest(b).affine_inverse()
+	if bone == "head" and sk.has_meta("kit_head_fit"):  # b40 CHAR kit: the bigger stylised head
+		holder.transform = holder.transform * (sk.get_meta("kit_head_fit") as Transform3D)
 	ba.add_child(holder)
 	return holder
 

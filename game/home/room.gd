@@ -64,6 +64,18 @@ var front_dressing: Array = []    # the front wall's trim and door (hidden in th
 var decor_root := Node3D.new()
 var _t := 0.0
 var lit_fire := true
+# b40 HOME: the cosy pass (LOOK_B40 flips it back to the b36 room for an A/B): window views that follow the hour and the
+# season, a two-tone beadboard wainscot, ceiling beams, a welcome mat and coat pegs by the door, the memory board
+# (letters' postcards and your own postcards) on the front wall, warmer lamp-lit nights.
+static var LOOK_B40 := true  # a static var so the stills can render the b36 room too
+var wainscot_mat := StandardMaterial3D.new()
+var view_mats: Array[StandardMaterial3D] = []
+var ceiling_dressing: Array = []  # hidden in the placement overview (the camera looks down through the ceiling)
+var memory_root: Node3D
+var night_k := 0.0
+var _view_key := ""
+const BOARD := Vector3(0.05, 1.5, 3.47)    # the memory board's centre on the front wall (room local)
+const BOARD_SIZE := Vector2(1.8, 1.0)
 
 static var _tex := {}
 
@@ -76,6 +88,7 @@ func _ready():
 	_walls()
 	_ceiling()
 	_fixtures()
+	if LOOK_B40: _cosy()
 	ceiling_light.position = Vector3(0, RH - 0.35, 0.2)
 	ceiling_light.omni_range = 9.5
 	ceiling_light.light_energy = 0.9
@@ -150,6 +163,7 @@ func _textures():
 func apply_colors(wall: Color, floor_c: Color):
 	wall_mat.albedo_color = wall
 	floor_mat.albedo_color = floor_c.lightened(0.15)
+	wainscot_mat.albedo_color = wall.darkened(0.16).lerp(Color("8a6a4a"), 0.12)
 
 # Windows: daylight, a warm dusk, then a deep blue night (the city is not drawn while inside).
 func set_time(night: float, hour: float, season: String):
@@ -161,6 +175,16 @@ func set_time(night: float, hour: float, season: String):
 	pane_mat.emission_energy_multiplier = lerpf(0.95, 0.12, night)
 	ceiling_light.light_energy = lerpf(0.55, 1.25, night)
 	lit_fire = season in ["fall", "winter"] or night > 0.5
+	night_k = night
+	if LOOK_B40:
+		# nights are lamp-lit: the pendant dims and warms, the lamps (home.gd) and the fire carry the room
+		ceiling_light.light_energy = lerpf(0.6, 0.55, night)
+		ceiling_light.light_color = Color("ffe2b8").lerp(Color("ffc888"), night)
+		ceiling_light.omni_range = lerpf(9.5, 6.5, night)
+		var key := "%s|%s" % [view_phase(hour), season]
+		if key != _view_key:
+			_view_key = key
+			for vm in view_mats: vm.albedo_texture = window_view(view_phase(hour), season, int(vm.get_meta("variant", 0)))
 	fire_light.visible = lit_fire
 	if fire_glow: fire_glow.visible = lit_fire
 
@@ -257,7 +281,15 @@ func _walls():
 				continue
 			var pane := QuadMesh.new()
 			pane.size = Vector2(o[1], o[3] - o[2])
-			var pm := _mesh(pane, pane_mat, xf * Transform3D(Basis(), Vector3(o[0], (o[2] + o[3]) * 0.5, -0.08)), false)
+			var pmat: Material = pane_mat
+			if LOOK_B40:
+				var vm := StandardMaterial3D.new()
+				vm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				vm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+				vm.set_meta("variant", (w * 3 + int(o[0] * 10.0)) % 4)
+				view_mats.append(vm)
+				pmat = vm
+			var pm := _mesh(pane, pmat, xf * Transform3D(Basis(), Vector3(o[0], (o[2] + o[3]) * 0.5, -0.08)), false)
 			pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if w == 3: front_dressing.append(pm)
 			for side in [a, b]: k.box(Vector3(side, (o[2] + o[3]) * 0.5, 0.0), Vector3(0.08, o[3] - o[2] + 0.08, 0.06), Color("f3efe6"))
@@ -335,7 +367,7 @@ func _fixtures():
 	_collider(CATALOG + Vector3(0, 0.42, 0), Vector3(0.8, 0.84, 0.42))
 
 func show_front(on: bool):
-	for n in front_dressing:
+	for n in front_dressing + ceiling_dressing:
 		if is_instance_valid(n): n.visible = on
 
 # --- grid helpers -----------------------------------------------------------------------------------------------------
@@ -344,3 +376,159 @@ static func cell_center(c: Vector2i) -> Vector3:
 
 static func cell_of(local: Vector3) -> Vector2i:
 	return Vector2i(clampi(floori((local.x + RW * 0.5) / CELL), 0, GX - 1), clampi(floori((local.z + RD * 0.5) / CELL), 0, GZ - 1))
+
+# --- b40 HOME: the cosy pass ----------------------------------------------------------------------------------------------
+static func view_phase(hour: float) -> String:
+	if hour < 5.4 or hour >= 20.6: return "night"
+	if hour < 7.4: return "dawn"
+	if hour < 16.8: return "day"
+	if hour < 18.9: return "golden"
+	return "dusk"
+
+# The view out of a window: a painted 64 x 80 sky over the yard, the neighbours' roofs and the trees, in the hour's light
+# and the season's leaves (Pinckney St porch lights at night). Cached per phase / season / variant.
+static func window_view(phase: String, season: String, variant := 0) -> Texture2D:
+	var key := "view|%s|%s|%d" % [phase, season, variant]
+	if _tex.has(key): return _tex[key]
+	var W := 64
+	var H := 80
+	var img := Image.create(W, H, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var sky: Array = {"dawn": [Color("f6c8a8"), Color("a9c3dd")], "day": [Color("cfe5f2"), Color("8fbfe0")], "golden": [Color("f7d79c"), Color("e9a46a")],
+		"dusk": [Color("f0a27a"), Color("4b4a7a")], "night": [Color("1d2a4a"), Color("0d1630")]}[phase]
+	var leaf: Color = {"spring": Color("8cbf5a"), "summer": Color("4f8a3c"), "fall": Color("d48a32"), "winter": Color("6d6458")}.get(season, Color("4f8a3c"))
+	var leaf2: Color = {"spring": Color("e8b4c8"), "summer": Color("3f7334"), "fall": Color("b5502a"), "winter": Color("857a6c")}.get(season, Color("3f7334"))
+	var lightk: float = {"dawn": 0.85, "day": 1.0, "golden": 0.92, "dusk": 0.55, "night": 0.22}[phase]
+	var tint: Color = {"dawn": Color("ffd9c0"), "day": Color.WHITE, "golden": Color("ffd59a"), "dusk": Color("c89ab0"), "night": Color("6a7aa8")}[phase]
+	var shade := func(c: Color) -> Color: return Color(c.r * tint.r * lightk, c.g * tint.g * lightk, c.b * tint.b * lightk)
+	var ground := 62
+	var roof_x := 8 + (variant * 17) % 30
+	var roof_w := 26 + (variant * 7) % 10
+	for y in H:
+		for x in W:
+			var c: Color = sky[1].lerp(sky[0], clampf(float(y) / 46.0, 0.0, 1.0))
+			# far ridge (Paris Mountain on the horizon)
+			var ridge: float = 40.0 + sin(x * 0.09 + variant) * 3.0 + sin(x * 0.21) * 1.2
+			if y > ridge: c = shade.call(Color("7f93a8").lerp(Color("5f7690"), 0.4))
+			# the neighbour's house across the yard: a gable roof and a wall
+			var rx := x - roof_x
+			var peak: float = 44.0 + absf(rx - roof_w * 0.5) * 0.55
+			if rx >= 0 and rx < roof_w and y > peak: c = shade.call(Color("6d777c") if y < 52 else Color("e9dcc0") if variant % 2 == 0 else Color("b9d0d8"))
+			if rx >= 0 and rx < roof_w and y > 52 and y < 59 and (rx % 9 > 3 and rx % 9 < 8) and y > 54:
+				c = Color("ffcf7a") if phase in ["dusk", "night"] else shade.call(Color("40525e"))
+			# trees: round crowns either side
+			for tc in [[4 + variant * 3, 44, 11], [W - 6 - variant * 2, 40, 13]]:
+				var d := Vector2(x - tc[0], (y - tc[1]) * 1.15).length()
+				if d < tc[2] + rng.randf() * 1.5:
+					c = shade.call(leaf.lerp(leaf2, clampf((y - tc[1] + tc[2]) / (2.0 * tc[2]), 0.0, 1.0) * 0.6))
+					if season == "winter" and d > tc[2] * 0.55 and (x + y) % 3 != 0: c = sky[1].lerp(sky[0], clampf(float(y) / 46.0, 0.0, 1.0))
+			if y >= ground: c = shade.call(Color("6f9a4a") if season != "winter" else Color("8d8f7a"))
+			if y >= ground + 9: c = shade.call(Color("9a8f7d"))  # the sidewalk
+			img.set_pixel(x, y, c)
+	if phase == "night":
+		for i in 18:
+			var sx := rng.randi_range(0, W - 1)
+			var sy := rng.randi_range(0, 30)
+			if img.get_pixel(sx, sy).r < 0.2: img.set_pixel(sx, sy, Color("fff6d8"))
+		for y in range(6, 13):  # the moon
+			for x in range(44, 51):
+				if Vector2(x - 47, y - 9).length() < 3.2: img.set_pixel(x, y, Color("f4ecd0"))
+	elif phase in ["golden", "dawn"]:
+		var sxp := 48 if phase == "golden" else 14
+		for y in range(26, 40):
+			for x in range(sxp - 7, sxp + 8):
+				var d := Vector2(x - sxp, y - 33).length()
+				if d < 4.5 and img.get_pixel(x, y).b > 0.3: img.set_pixel(x, y, Color("fff0c0"))
+	img.generate_mipmaps()
+	var t := ImageTexture.create_from_image(img)
+	_tex[key] = t
+	return t
+
+func _cosy():
+	wainscot_mat.albedo_texture = beadboard()
+	wainscot_mat.uv1_triplanar = true
+	wainscot_mat.uv1_scale = Vector3(1.6, 1.6, 1.6)
+	wainscot_mat.roughness = 0.85
+	wainscot_mat.albedo_color = Color("c9b48f")
+	# the wainscot: a darker beadboard band under the chair rail (the door opening excepted)
+	for w in 4:
+		var length := RW if w in [0, 3] else RD
+		var xf := _wall_xf(w)
+		var cuts: Array = []
+		for o in OPENINGS.get(w, []):
+			if o[2] <= 0.0:
+				var u: float = length - float(o[0]) if w in [1, 3] else float(o[0])
+				cuts.append([u - o[1] * 0.5, u + o[1] * 0.5])
+		var x := 0.0
+		cuts.sort_custom(func(a, b): return a[0] < b[0])
+		cuts.append([length, length])
+		for cut in cuts:
+			if cut[0] - x > 0.05:
+				var q := QuadMesh.new()
+				q.size = Vector2(cut[0] - x, 0.78)
+				var mi := _mesh(q, wainscot_mat, xf * Transform3D(Basis(), Vector3((x + cut[0]) * 0.5, 0.14 + 0.39, 0.006)))
+				if w == 3: front_dressing.append(mi)
+			x = cut[1]
+	var k := KIT.new()
+	# ceiling beams and a plank collar along the ridge line
+	for z in [-2.3, 0.0, 2.3]:
+		k.box(Vector3(0, RH - 0.12, z), Vector3(RW - 0.05, 0.18, 0.16), Color("7a5236"))
+	var beams: Node3D = k.finish()
+	add_child(beams)
+	ceiling_dressing.append(beams)
+	var d := KIT.new()
+	# a welcome mat inside the door, coat pegs with a cap and a tote, a little shelf over the catalog stand
+	d.box(DOOR + Vector3(0, 0.012, -0.75), Vector3(0.95, 0.024, 0.6), Color("8a5a3a"))
+	d.box(DOOR + Vector3(0, 0.026, -0.75), Vector3(0.8, 0.006, 0.45), Color("c9a061"))
+	var pegs := Vector3(DOOR.x + 0.95, 1.62, RD * 0.5 - 0.03)
+	d.box(pegs, Vector3(0.62, 0.09, 0.03), Color("a77a4b"))
+	for i in 3:
+		d.cyl(pegs + Vector3(-0.2 + i * 0.2, 0.0, -0.06), 0.018, 0.12, Color("6a4530"), 5, 0, Basis(Vector3.RIGHT, PI * 0.5))
+	d.ball(pegs + Vector3(-0.2, -0.08, -0.1), 0.11, Color("3d6f8a"), 0, Vector3(1.0, 0.6, 1.0))   # a cap
+	d.box(pegs + Vector3(0.0, -0.3, -0.08), Vector3(0.28, 0.36, 0.06), Color("d8c9a4"))          # a canvas tote
+	d.box(pegs + Vector3(0.2, -0.22, -0.09), Vector3(0.05, 0.42, 0.05), Color("b8443a"))         # a scarf
+	var mem := Vector3(BOARD.x, BOARD.y, RD * 0.5 - 0.02)
+	d.box(mem, Vector3(BOARD_SIZE.x + 0.12, BOARD_SIZE.y + 0.12, 0.03), Color("6a4530"))
+	d.box(mem + Vector3(0, 0, -0.018), Vector3(BOARD_SIZE.x, BOARD_SIZE.y, 0.01), Color("c79a62"))
+	var dn: Node3D = d.finish()
+	add_child(dn)
+	front_dressing.append(dn)
+	memory_root = Node3D.new()
+	memory_root.name = "MemoryBoard"
+	add_child(memory_root)
+	front_dressing.append(memory_root)
+
+# The memory board: up to 8 cards, newest first; each {texture: Texture2D or null, kind: painted kind, color: pin / stripe}.
+func set_memories(cards: Array):
+	if not is_instance_valid(memory_root): return
+	for c in memory_root.get_children(): c.free()
+	var cols := 4
+	var cw := 0.36
+	var ch := 0.27
+	var n := mini(cards.size(), 8)
+	var k := KIT.new()
+	for i in n:
+		var cd: Dictionary = cards[i]
+		var col := i % cols
+		var row := i / cols
+		var tilt := (float((i * 37) % 7) - 3.0) * 0.025
+		var at := Vector3(BOARD.x - BOARD_SIZE.x * 0.5 + 0.24 + col * 0.44, BOARD.y + 0.22 - row * 0.42, RD * 0.5 - 0.045)
+		var b := Basis(Vector3(0, 0, 1), tilt) * Basis(Vector3.UP, PI)
+		k.box(at, Vector3(cw + 0.04, ch + 0.04, 0.006), Color("f6f0e2"), 0, b)
+		k.ball(at + b * Vector3(0, ch * 0.5 - 0.02, 0.0) + Vector3(0, 0, -0.01), 0.018, Color(str(cd.get("color", "c43a2a"))), 0)
+		var m := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(cw - 0.02, ch - 0.04)
+		m.mesh = q
+		var mat := StandardMaterial3D.new()
+		var tex = cd.get("texture")
+		mat.albedo_texture = tex if tex is Texture2D else KIT.painted(str(cd.get("kind", "falls")))
+		mat.roughness = 0.9
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		m.material_override = mat
+		m.transform = Transform3D(b, at + Vector3(0, 0.01, -0.006))
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		memory_root.add_child(m)
+	var mesh: Node3D = k.finish()
+	memory_root.add_child(mesh)

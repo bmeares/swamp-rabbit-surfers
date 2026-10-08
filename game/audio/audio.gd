@@ -52,7 +52,7 @@ const PEOPLE_R := 30.0                            # m: groups, pairs and dogs fa
 const PEOPLE_BUS_DB := -10.0                      # the "People" bus level: players sit 10 dB hotter so max_db (>= -24) can stop
                                                   # the inverse-distance boost inside 5 m (people never exceed their level)
 const BIRD_R := 45.0                              # m: perched birds farther away stay quiet
-const SURFACES := ["grass", "asphalt", "boards", "gravel"]
+const SURFACES := ["grass", "asphalt", "boards", "gravel", "brick"]
 const DAWN := Vector2(5.5, 7.5)
 const DUSK := {"spring": Vector2(19.0, 21.0), "summer": Vector2(19.0, 21.5), "fall": Vector2(18.0, 20.5), "winter": Vector2(17.0, 19.0)}
 const GROUND_M := 275.5  # data/heightmap_4m.json ground_m: world Y 0 (Liberty Bridge ground) in m above sea level
@@ -67,7 +67,7 @@ const TIRE_FULL := 8.0     # m/s where the tyre reaches its mix level (-24 LUFS)
 const ASPHALT_TIRE_TRIM_DB := -10.0  # Bennett P20: the asphalt roll sits behind the outdoor soundscape
 const SURFACE_HYSTERESIS := 0.3       # seconds of stable ray samples before swapping a tyre loop
 const XFADE := 0.3         # s: rider loops crossfade (surface changes, pedal <-> freehub)
-const STEP := {"boards": "boards", "grass": "grass", "mulch": "grass", "gravel": "gravel", "brick": "asphalt", "asphalt": "asphalt"}
+const STEP := {"boards": "boards", "grass": "grass", "mulch": "gravel", "gravel": "gravel", "brick": "brick", "asphalt": "asphalt"}  # b40: own brick steps; mulch / leaf litter crunches
 const WHEELS := ["bike", "ebike", "trishaw"]
 const GEAR := {"bike": 2.8, "ebike": 3.6, "trishaw": 1.8}  # wheel turns per crank turn; 2.1 m wheel circumference
 const CADENCE_REF := 80.0  # rpm of chain_pedal_loop at pitch 1
@@ -99,6 +99,7 @@ var reverb := false
 var water_db := -80.0      # Water bus volume (the loudest water bed's gain)
 var water_hz := 16000.0    # Water bus low-pass cutoff (distance to the nearest water)
 var place := {"falls_m": 1e9, "river_m": 1e9, "downtown_m": 1e9, "elev_m": 0.0}
+var bird_boost := 0.0       # b40: 0..1 near Unity Park (more birdsong)
 var bird_log: Array[float] = []  # times of the recent bird calls (BIRD_CAP per 10 s)
 var _bird_next := {}       # bird key -> time of its next call
 var _now := 0.0            # seconds of unpaused audio time
@@ -417,9 +418,10 @@ static func time_beds(h: float, season: String) -> Dictionary:
 
 # Water: the falls within 100 m (the plunge pool bed inside 50 m, full inside 10 m), the river within 30 m of
 # its banks, steep curves, silent beyond.
+const FALLS_FAR_M := 160.0  # b40: the far roar begins this far out (was 100 m), so walking in it swells for longer
 static func water(c: Dictionary) -> Dictionary:
 	var near := pow(_ramp(c.falls_m, 50.0, 10.0), 1.5)
-	return {"river_falls_near": near, "river_falls_far": pow(_ramp(c.falls_m, 100.0, 25.0), 2.0) * (1.0 - near),
+	return {"river_falls_near": near, "river_falls_far": pow(_ramp(c.falls_m, FALLS_FAR_M, 25.0), 2.0) * (1.0 - near),
 		"river_reach": pow(_ramp(c.get("river_m", 1e9), 30.0, 5.0), 2.0) * (1.0 - near)}
 
 # Water bus low-pass: open within 20 m of the water, then darker with distance (4.4 kHz at 50 m, 1.9 kHz at 100 m).
@@ -461,6 +463,10 @@ static func bird_window(h: float, season: String) -> Dictionary:
 # Returns the calls started [[bird_species, Vector3, key]]; dry = do not play (checks). Global cap: BIRD_CAP per 10 s.
 func bird_tick(now: float, h: float, season: String, spots: Array, dry := false) -> Array:
 	var w := bird_window(h, season)
+	if bird_boost > 0.0 and not w.is_empty():  # b40: Unity Park's meadow and trees sing more (still under BIRD_CAP)
+		w = w.duplicate()
+		w.period *= 1.0 - 0.45 * bird_boost
+		w.max += 1 if bird_boost > 0.5 else 0
 	var out := []
 	while bird_log.size() and now - bird_log[0] > 10.0:
 		bird_log.remove_at(0)
@@ -613,6 +619,7 @@ func _process_body(dt: float):
 		_t = 0.0
 		_update_place(m, pos)
 		target = mix(env.hour, env.season, place, rain)
+		season = env.season
 		_points(env, pos)
 		_bells(m, env, pos)
 		_buses(m, pos)
@@ -725,6 +732,7 @@ func _update_place(m: Node, pos: Vector3):
 	place.downtown_m = d
 	place.elev_m = pos.y + GROUND_M
 	place.fluor_m = pos.distance_to(lm.fluor_field) if lm.has("fluor_field") else 1e9
+	bird_boost = _ramp(pos.distance_to(lm.unity_park), 260.0, 90.0) if lm.has("unity_park") else 0.0  # b40
 	var env = m.get("env")
 	place.ballgame = ballgames and env != null and env.season in ["spring", "summer"] and env.hour >= 18.5 and env.hour < 22.5
 	if _stops.is_empty() and ResourceLoader.exists(DIR % "trolley_stop"):
@@ -826,6 +834,10 @@ func _birds(m: Node, env, pos: Vector3):  # single calls from the nearest perche
 		for i in 3:
 			var a := float(i) * 2.1 + floorf(_now / 60.0)
 			spots.append(["v%d" % i, pos + Vector3(cos(a) * (18.0 + 6.0 * i), 7.0, sin(a) * (18.0 + 6.0 * i)), ""])
+	if bird_boost > 0.3 and spots.size() < 3:  # b40: Unity Park: unseen birds in the trees and meadow around the listener
+		for i in 3 - spots.size():
+			var a := float(i) * 2.3 + 0.7 + floorf(_now / 45.0)
+			spots.append(["u%d" % i, pos + Vector3(cos(a) * (14.0 + 7.0 * i), 6.0, sin(a) * (14.0 + 7.0 * i)), ""])
 	if place.downtown_m <= 0.0:
 		spots = spots.slice(0, 1)  # Main St: the odd bird, not a chorus
 	bird_tick(_now, env.hour, env.season, spots)
@@ -900,6 +912,10 @@ func _people(m: Node, env, pos: Vector3):
 		murmur_w = 0.0 if quiet or groups.is_empty() else clampf(groups[0][1] / 6.0, 0.5, 1.0)
 		if murmur_w > 0.0:
 			pl.global_position = groups[0][0]
+		elif not quiet and place.downtown_m <= 0.0 and rain < 0.4 and env.hour >= 9.0 and env.hour < 21.5:
+			murmur_w = 0.3  # b40: Main St's daytime chatter, a soft wash a little way up the street when no group is close
+			var fwd := Vector3(sin(_now * 0.05), 0.0, cos(_now * 0.05)) * 14.0
+			pl.global_position = pos + fwd + Vector3.UP * 1.2
 		_gate(pl, murmur_w > 0.0, gain("people_murmur") + linear_to_db(maxf(murmur_w, 0.0001)) - (PEOPLE_BUS_DB if pl.bus == "People" else 0.0))
 	people_tick(_now, env.hour, groups, pairs, dogs)
 
@@ -961,7 +977,7 @@ func _rider(p: Node3D, dt: float):
 		var hit: Dictionary = preload("res://world/ground_ray.gd").intersect(p.get_world_3d().direct_space_state, q)
 		if hit:
 			var s := surface_of(hit.collider)
-			var sampled: String = s if s not in ["", "terrain"] else ("asphalt" if s == "" or _on_road(p.global_position) else "grass")
+			var sampled: String = s if s not in ["", "terrain"] else ("asphalt" if s == "" else ground_surface(p.global_position))
 			_surface_sample(sampled, float(probe_stride) / float(Engine.physics_ticks_per_second))
 	var fuel: float = p.fuel
 	var st := rider_state({"mode": p.mode, "speed": p.speed, "top": p.MODES[p.mode].speed, "throttle": p.throttle, "sprinting": p.sprinting,
@@ -1003,6 +1019,20 @@ func _surface_sample(sampled: String, sample_s: float) -> void:
 		if _surface_candidate_s >= SURFACE_HYSTERESIS - 0.001:
 			surface = sampled
 			_surface_candidate_s = 0.0
+
+# b40 FEEL: the surface of plain terrain from the world's road data: a drawn carriageway is asphalt; the walks beside it
+# are brick pavers downtown (Main St and the blocks around it) and asphalt / concrete elsewhere (the SRT too); open ground
+# is grass, or crunchy leaf litter under trees in the fall.
+var season := "summer"
+func ground_surface(pos: Vector3) -> String:
+	var xz := Vector2(pos.x, pos.z)
+	if _world.has_method("in_carriageway") and _world.in_carriageway(xz):
+		return "asphalt"
+	if _on_road(pos):
+		return "brick" if place.downtown_m <= 0.0 else "asphalt"
+	if season == "fall" and _world.has_method("trees_near") and not _world.trees_near(xz, 4.0).is_empty():
+		return "mulch"
+	return "grass"
 
 func _rider_off():
 	for n in loop_db:

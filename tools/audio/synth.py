@@ -571,6 +571,11 @@ def _step(r, surf):
         put(x, ring(90 * k, 0.025, 0.12), 0)
         put(x, nz(0.03, band(300, 3000)) * 0.6, 0)
         put(x, nz(0.06, band(1000, 5000)) * 0.35, r.uniform(0.04, 0.07))
+    elif surf == "brick":  # b40 pavers (Main St, Falls Park walks): a firmer heel click with a little hollow body, then the toe
+        put(x, ring(110 * k, 0.02, 0.1) * 0.8, 0)
+        put(x, ring(620 * k, 0.012, 0.08, 0.35), 0)
+        put(x, nz(0.025, band(900, 4200)) * 0.75, 0)
+        put(x, nz(0.04, band(1800, 6000)) * 0.3, r.uniform(0.05, 0.075))
     elif surf == "boards":
         knock = lambda: ring(160 * k, 0.07, 0.3) + ring(410 * k, 0.04, 0.3, 0.6) + ring(1100 * k, 0.015, 0.3, 0.3)
         put(x, knock(), 0)
@@ -765,7 +770,7 @@ for i in range(1, 4):
         SOUNDS["bird_%s_%d" % (sp, i)] = ((lambda s: lambda r, n: bird_call(r, s))(sp), None, 1, False)
 for i in range(1, 3):
     SOUNDS["trolley_bell_%d" % i] = (lambda r, n: trolley_bell(r), None, 1, False)
-for surf in ["grass", "asphalt", "boards", "gravel"]:
+for surf in ["grass", "asphalt", "boards", "gravel", "brick"]:
     for i in range(1, 5):
         SOUNDS["step_%s_%d" % (surf, i)] = ((lambda s: lambda r, n: _step(r, s))(surf), None, 1, False)
 # Retired 2026-09-25 (Bennett: "too much construction noise", "trucks are NOT pleasant", "a strange ringing"):

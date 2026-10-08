@@ -1412,6 +1412,58 @@
   "tonal_db": 0.0,
   "crackle": 32.3
  },
+ "step_brick_1": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.177,
+  "lufs": -25.08,
+  "tp": -3.62,
+  "gain_db": -20.38,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 14.3
+ },
+ "step_brick_2": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.168,
+  "lufs": -23.7,
+  "tp": -3.7,
+  "gain_db": -20.3,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 26.1
+ },
+ "step_brick_3": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.168,
+  "lufs": -25.87,
+  "tp": -3.94,
+  "gain_db": -20.06,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 25.6
+ },
+ "step_brick_4": {
+  "source": "synth",
+  "ch": 1,
+  "secs": 0.172,
+  "lufs": -25.06,
+  "tp": -3.84,
+  "gain_db": -20.16,
+  "target": {
+   "peak": -24
+  },
+  "tonal_db": 0.0,
+  "crackle": 33.1
+ },
  "step_grass_1": {
   "source": "synth",
   "ch": 1,

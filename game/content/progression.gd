@@ -137,15 +137,98 @@ func progress_short(r: Dictionary, s: Dictionary = {}) -> String:
 	if r.get("unit", "") == "km": return "%.1f / %.1f km" % [minf(have, at) / 1000.0, at / 1000.0]
 	return "%d / %d" % [int(minf(have, at)), int(at)]
 
-# Why an item cannot be bought right now ("" when it can be bought or is owned).
+# Why an item cannot be bought right now ("" when it can be bought or is owned). Also the server-side purchase rule
+# (lifestyle.gd purchase_item refuses whatever has a reason).
 func lock_reason(it: Dictionary, s: Dictionary = {}) -> String:
+	if s.is_empty(): s = st()
 	if it.id in owned(s): return ""
 	if it.has("unlock"): return "Earn it: " + progress_text(rule(str(it.unlock)), s)
 	if it.has("requires") and not rule_met(rule(str(it.requires)), s):
 		var rr := rule(str(it.requires))
 		if rr.has("note"): return str(rr.note)  # b37: a gentle one-line reason (the jetpack, after the final chapter)
 		return "Unlocks after: " + progress_text(rr, s)
-	return ""
+	return vehicle_lock(it, s)
+
+# b40 MOVE (Bennett): a perk or ride kit for a vehicle can't be bought before that vehicle is unlocked. The vehicles
+# come from the item's "needs_vehicle" (perks) or its "modes" (ride kit); on foot never needs one. Any one of them
+# unlocks the item.
+const RIDE_NAMES := {"bike": "a bike", "ebike": "the e-bike", "cargo_bike": "the cargo bike", "scooter": "the scooter",
+	"skates": "skates", "trishaw": "the trishaw", "jetpack": "the jetpack"}
+func vehicle_need(it: Dictionary) -> Array:
+	var need: Array = it.get("needs_vehicle", [])
+	if need.is_empty() and it.get("kind", "") == "accessory": need = it.get("modes", [])
+	return need.filter(func(m): return str(m) != "walk")
+
+# The same rides main.gd lets a save use (owned, the B-cycle e-bike, Mike's bike, or Free play).
+func has_vehicle(id: String, s: Dictionary = {}) -> bool:
+	if s.is_empty(): s = st()
+	if bool(s.get("free_play", false)): return true
+	if id in owned(s): return true
+	if id == "ebike" and bool(s.get("bcycle_rented", false)): return true
+	var q = s.get("quests", {})
+	return id == "bike" and q is Dictionary and q.has("q_mike_pizza")
+
+func vehicle_lock(it: Dictionary, s: Dictionary = {}) -> String:
+	var need := vehicle_need(it)
+	if need.is_empty(): return ""
+	for m in need:
+		if has_vehicle(str(m), s): return ""
+	if need.size() == 1: return "Unlock %s first." % RIDE_NAMES.get(str(need[0]), str(need[0]).replace("_", " "))
+	if need.size() >= 5: return "Unlock a ride with wheels first."
+	var names: Array = need.map(func(m): return RIDE_NAMES.get(str(m), str(m)))
+	return "Unlock %s or %s first." % [", ".join(names.slice(0, names.size() - 1)), names[-1]]
+
+# b40 MOVE (Bennett: "perks must make a more noticeable difference, shown with clear numbers"). The three classic
+# perks multiply the base (b39: x0.8 / x0.8 / x1.2): [stat, multiplier].
+const LEGACY := {"perk_swamp_tank": ["fuel", 0.65], "perk_bwg_bearings": ["endurance", 0.65], "perk_trail_flask": ["regen", 1.5]}
+const PLAYER := preload("res://player/player.gd")
+
+# Before -> after lines for one item on its own (from the base game, not the current kit), e.g.
+# "Sprint on wheels: 8.0 s → 12.3 s". The store and the collection show them under the description.
+func effect_lines(it: Dictionary) -> Array:
+	var out: Array = []
+	var foot_s: float = 1.0 / PLAYER.STAMINA_DRAIN                 # 6 s on foot
+	var wheel_s: float = 1.0 / (PLAYER.STAMINA_DRAIN * 0.75)       # 8 s on wheels
+	var refill_s: float = 1.0 / PLAYER.STAMINA_REGEN               # 4 s empty to full
+	var fly_s: float = 1.0 / PLAYER.JET_BURN                        # 6.25 s
+	var fly_0: float = snappedf(fly_s, 0.1)                         # shown as 6.3 (%.1f would round it to 6.2)
+	var swim_s: float = 1.0 / SWIM_DRAIN
+	var modes: Array = it.get("modes", [])
+	var foot_only: bool = modes == ["walk"]
+	var id := str(it.get("id", ""))
+	if LEGACY.has(id):
+		var l: Array = LEGACY[id]
+		match str(l[0]):
+			"fuel": out.append("Jetpack flight: %.1f s → %.1f s" % [fly_0, fly_s / float(l[1])])
+			"endurance": out.append("Sprint on wheels: %.1f s → %.1f s" % [wheel_s, wheel_s / float(l[1])])
+			"regen": out.append("Energy refill: %.1f s → %.1f s" % [refill_s, refill_s / float(l[1])])
+	match id:
+		"perk_reedy_lens": out.append("Photo zoom: up to 70 mm → 120 mm")
+		"perk_falls_tripod": out.append("Photo camera reach: 46 ft → 72 ft")
+		"perk_rabbit_radar": out.append("Hidden coin hints: none → within 500 ft")
+	var e: Dictionary = it.get("effect", {})
+	for k in e:
+		var v := float(e[k])
+		match str(k):
+			"regen": out.append("Energy refill%s: %.1f s → %.1f s" % [" on foot" if foot_only else (" riding" if not modes.is_empty() else ""), refill_s, refill_s / (1.0 + v)])
+			"endurance":
+				if modes.is_empty(): out.append("Sprint on foot: %.1f s → %.1f s" % [foot_s, foot_s / (1.0 - v)])
+				out.append("Sprint on %s: %.1f s → %.1f s" % ["skates" if modes == ["skates"] else "wheels", wheel_s, wheel_s / (1.0 - v)])
+			"walk_endurance": out.append("Sprint on foot: %.1f s → %.1f s" % [foot_s, foot_s / (1.0 - v)])
+			"fuel": out.append("Jetpack flight: %.1f s → %.1f s" % [fly_0, fly_s / (1.0 - v)])
+			"swim": out.append("Sprint-swim: %.1f s → %.1f s" % [swim_s, swim_s / (1.0 - v)])
+			"jump": out.append("Jump: %.1f m → %.1f m · wheel hop %.1f m → %.1f m" % [PLAYER.JUMP_H, PLAYER.JUMP_H * (1.0 + v), PLAYER.HOP_H, PLAYER.HOP_H * (1.0 + v)])
+			"speed":
+				var m: String = str(modes[0]) if not modes.is_empty() else "bike"
+				var base: float = float(PLAYER.MODES[m].speed)
+				var label: String = {"walk": "On foot", "skates": "Skates", "scooter": "Scooter", "bike": "Bike"}.get(m, m.capitalize())
+				if modes.is_empty(): label = "Every ride (bike)"
+				out.append("%s: %.1f → %.1f m/s · sprint %.1f → %.1f m/s" % [label, base, base * (1.0 + v), base * PLAYER.sprint_mult(m), base * PLAYER.sprint_mult(m) * (1.0 + v)])
+			"tricks": out.append("Trick Jam points: ×1.00 → ×%.2f" % (1.0 + v))
+			"magnet": out.append("Rabbit coins come to you: 1.6 m → %.1f m" % v)
+			"buff_time": out.append("Snack and treat time: 4:00 → %s" % clock_text(240.0 * (1.0 + v)))
+			"postcard_bucks": out.append("Each new postcard: +0 → +%d Rabbit Bucks" % int(v))
+	return out
 
 # Grants every reward whose rule is met, once. Never removes anything; rewards already owned are skipped,
 # so a repaired or replayed save cannot be granted twice. Returns the names granted this call.
@@ -214,9 +297,9 @@ func compute_stats(p: Node = null) -> Dictionary:
 func apply(p: Node):
 	var own := owned()
 	stats = compute_stats(p)
-	var legacy_fuel := 0.8 if "perk_swamp_tank" in own else 1.0
-	var legacy_end := 0.8 if "perk_bwg_bearings" in own else 1.0
-	var legacy_regen := 1.2 if "perk_trail_flask" in own else 1.0
+	var legacy_fuel: float = LEGACY.perk_swamp_tank[1] if "perk_swamp_tank" in own else 1.0
+	var legacy_end: float = LEGACY.perk_bwg_bearings[1] if "perk_bwg_bearings" in own else 1.0
+	var legacy_regen: float = LEGACY.perk_trail_flask[1] if "perk_trail_flask" in own else 1.0
 	var e := float(stats.get("endurance", 0.0))
 	var we := minf(float(stats.get("walk_endurance", 0.0)) + e, float(data.get("caps", {}).get("walk_endurance", 0.45)))
 	p.gear_fuel = legacy_fuel * (1.0 - float(stats.get("fuel", 0.0))) if stats.has("fuel") else legacy_fuel

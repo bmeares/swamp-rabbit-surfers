@@ -3,8 +3,7 @@ extends Node3D
 # (STORY: get_tree().call_group("rabbit_ears", "grant", quest_id)), five hidden in the world (secrets.json "ears"),
 # three sold at the Ear Keeper's Cart outside Reedy Rides (rising prices; UI may also call buy()). On foot each ear
 # is one more midair hop (player.gd air_hops_max), so 0 ears = the single jump, 14 = 15 chained hops.
-# The ears sit on the rider's head once the first is found: one gold bead per ear, lit while that hop is unspent,
-# relit on landing. Saved as save.rabbit_ears = [source ids]. Group "rabbit_ears" API: grant / count / max_hops /
+# b35 put the ears on the rider's head (one gold bead per hop); b40 replaced them with HUD icons while airborne. Saved as save.rabbit_ears = [source ids]. Group "rabbit_ears" API: grant / count / max_hops /
 # buy / next_price / entries.
 const GLINT = preload("res://explore/glint.gd")
 const PLAYER = preload("res://player/player.gd")
@@ -200,10 +199,14 @@ func _make_pickup(at: Vector3) -> Node3D:
 
 # --- the ears on the rider's head -------------------------------------------------------------------------
 
+# b40 MOVE (Bennett): no ears on the rider any more. The hops left show as small ear icons in the HUD while airborne
+# (ui/hud.gd _draw_hops). HEAD_EARS = true brings the b35 head ears back.
+static var HEAD_EARS := false
+
 func _head(p: Node3D):
 	var sk: Skeleton3D = p.get("rider_skel")
 	var n := count()
-	if n == 0 or sk == null or not is_instance_valid(sk):
+	if not HEAD_EARS or n == 0 or sk == null or not is_instance_valid(sk):
 		if is_instance_valid(_ears): _ears.queue_free()
 		_ears = null
 		_beads.clear()

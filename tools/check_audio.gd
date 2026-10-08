@@ -85,11 +85,11 @@ func _checks():  # on the first frame: the autoloads are in the tree and ready
 	for d in [10.0, 20.0, 50.0, 75.0, 100.0, 300.0]:
 		var w: Dictionary = A.water({"falls_m": d, "river_m": 1e9})
 		curve.append("%d m %.2f/%.2f (%.0f Hz)" % [d, w.river_falls_near, w.river_falls_far, A.water_cutoff({"falls_m": d, "river_m": 1e9})])
-	var w100: Dictionary = A.water({"falls_m": 100.0, "river_m": 1e9})
+	var w100: Dictionary = A.water({"falls_m": A.FALLS_FAR_M, "river_m": 1e9})  # b40: the far roar reaches FALLS_FAR_M
 	var r30: Dictionary = A.water({"falls_m": 1e9, "river_m": 30.0})
 	var r10: Dictionary = A.water({"falls_m": 1e9, "river_m": 10.0})
 	ok(w100.values().max() == 0.0 and r30.values().max() == 0.0 and r10.river_reach > 0.3 and A.water_cutoff({"falls_m": 15.0, "river_m": 1e9}) >= 16000.0 and A.water_cutoff({"falls_m": 100.0, "river_m": 1e9}) < 2500.0,
-		"water curve (falls near/far, low-pass): %s; river 10 m %.2f, 30 m %.2f (silent from 100 m / 30 m)" % [", ".join(curve), r10.river_reach, r30.river_reach])
+		"water curve (falls near/far, low-pass): %s; river 10 m %.2f, 30 m %.2f (silent from FALLS_FAR_M / 30 m)" % [", ".join(curve), r10.river_reach, r30.river_reach])
 	var rh: float = A.gain("river_reach") + float(A.man.get("river_reach", {}).get("lufs", -99.0))
 	ok(absf(rh + 34.0) < 1.5, "river bank bed heard %.1f LUFS (target -34)" % rh)
 	A.target = A.mix(14.0, "summer", {"falls_m": 300.0, "river_m": 300.0, "downtown_m": 900.0, "elev_m": 290.0})
@@ -295,6 +295,13 @@ func _checks():  # on the first frame: the autoloads are in the tree and ready
 		ok(md == c[3] and k == c[4] and dk == c[5] and n.begins_with("%s_%s_" % [md, k]), "music: %-8s %05.2f %-6s -> %s%s in %s (%s)" % [c[0], c[1], c[2], md, " (dusk: pad +2, plucks -2)" if dk else "", k, n])
 	var tr: AudioStream = mu._stream("trail_G_1")
 	ok(tr is AudioStreamSynchronized and tr.stream_count == 3 and absf(tr.get_sync_stream(0).get_length() - tr.get_sync_stream(1).get_length()) < 0.01 and absf(tr.get_sync_stream(0).get_length() - tr.get_sync_stream(2).get_length()) < 0.01, "music: trail fragments play as synchronized pad + plucks + accents stems")
+	# b40 score: A (porch) on the trail / title, C (keys) downtown / menus, soft versions at night and in wet weather
+	var sc_ok: bool = MU.score_track("trail", 12.0) == "porch_day" and MU.score_track("park", 23.0) == "porch_soft" and MU.score_track("downtown", 14.0) == "keys_day" \
+		and MU.score_track("downtown", 14.0, "rain") == "keys_soft" and MU.score_track("downtown", 14.0, "", true) == "porch_day" and MU.score_track("trail", 2.0, "", false, true) == "keys_day"
+	var sc_files := ["porch_day", "porch_soft", "keys_day", "keys_soft"].filter(func(t):
+		var sst = load(MU.SCORE_DIR + t + ".ogg") if ResourceLoader.exists(MU.SCORE_DIR + t + ".ogg") else null
+		return sst is AudioStreamOggVorbis and sst.get_length() > 120.0)
+	ok(sc_ok and sc_files.size() == 4, "music: b40 score tracks by place / hour / weather / title / menu; 4 loops over 2 min load (%s)" % [sc_files])
 	ok(MU.dawn(6.5) and not MU.dawn(5.0) and not MU.dawn(12.0) and not MU.dawn(19.0), "music: dawn accents 05:30-08:30 only")
 	ok(MU.mood_for("downtown", 14.0, true) == "downtown" and MU.key_for("downtown", "fall", true) == "D", "music: festival on Main St -> brighter downtown mood in D")
 	ok(MU.place_of({"downtown_m": 0.0}) == "downtown" and MU.place_of({"elev_m": 500.0}) == "mountain" and MU.place_of({"falls_m": 50.0}) == "water" and MU.place_of({"park": true}) == "park" and MU.place_of({}) == "trail", "music: place_of downtown / mountain / water / park / trail")
@@ -426,7 +433,10 @@ func _process(_dt: float) -> bool:
 		var roll: Node = M.content.buses[0].node.get_node_or_null("audio_roll")
 		ok(roll != null and roll.playing and roll.stream.resource_path.get_file() == "bus_roll_loop.ogg", "runtime: soft roll on the moving bus 20 m away (no engine)")
 	if frame == 30:
-		ok(A.music.players[A.music.cur].playing and A.music.last.begins_with("trail_G_"), "runtime: music phrase %s playing (noon, fall, trail)" % A.music.last)
+		if A.music.SCORE_B40:  # b40: the long "Front Porch" loop on the trail at noon
+			ok(A.music.score_on and A.music.players[A.music.cur].playing and A.music.mood == "porch_day", "runtime: b40 score %s playing (noon, fall, trail)" % A.music.mood)
+		else:
+			ok(A.music.players[A.music.cur].playing and A.music.last.begins_with("trail_G_"), "runtime: music phrase %s playing (noon, fall, trail)" % A.music.last)
 		M.save = {"bucks": 45, "done": [], "found": []}
 		M.content.photos = 1
 		M.content.buses[0].pause = 5.0
