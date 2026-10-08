@@ -166,13 +166,13 @@ def fib(n, z_lo=-1.0, z_hi=1.0):
     return out
 
 
-def build_tree(species, age_i, lod):
+def build_tree(species, age_i, lod, trunk_k=1.0):
     H = DIMS[species][0][age_i]
     R = DIMS[species][1][age_i]
     rng = np.random.default_rng(4000 + list(DIMS).index(species) * 31 + age_i * 7)
     m = Mesh()
     age = AGES[age_i]
-    trunk_r = max(0.14, {'young': 0.17, 'medium': 0.3, 'mature': 0.48}[age] * (0.6 if species == 'crepe_myrtle' else (0.8 if species == 'dogwood' else 1.0)))
+    trunk_r = max(0.14, {'young': 0.17, 'medium': 0.3, 'mature': 0.48}[age] * (0.6 if species == 'crepe_myrtle' else (0.8 if species == 'dogwood' else 1.0))) * trunk_k
     sides = 4 if lod else 6
 
     def limbs(z0, pts, k=0.4):
@@ -297,6 +297,123 @@ def fit(m, crown, H, R):
     m.blobs = [((c + sh) * sc, rx * k, rz * kz) for c, rx, rz in m.blobs]
     cc, crx, crz = crown
     return ((cc + sh) * sc, crx * k, crz * kz)
+
+
+# --- b41 TREES2: limbed-up street trees ------------------------------------------------------------------------------
+# The City's street trees over sidewalks (world_builder _inventory_trees) whose crowns hang below 2.6 m over the walk, as a
+# city arborist prunes them: the lower limbs removed, a longer clear trunk, the crown raised. Per id, the lowest leaf at
+# planting scale 1 (m): the 99th-100th percentile of what the kept street trees need (tools/probe_b41_trees2.gd: max over
+# the walks a crown reaches of (2.6 - (foot - walk surface)) / planting scale), x 1.065 for canopy.gdshader's +-6 % height
+# variety, + 5 cm. The crown keeps its shape and width; where the tree is tall enough the crown is shortened (top kept, as
+# real limbing does) by at most LIMB_SQUASH, else the tree grows by the lift (young trees: a standard on a clear stem).
+# Young trees grow by the lift: their crowns also grow by LIMB_GROW (a nursery standard, not a lollipop), and every clear
+# trunk thickens with its stretch (LIMB_TRUNK).
+LIMBED = {'dogwood_young': 4.56, 'dogwood_medium': 3.80, 'crepe_myrtle_young': 4.05, 'crepe_myrtle_medium': 3.72,
+          'red_maple_young': 4.47, 'red_maple_medium': 5.30, 'southern_magnolia_young': 4.15, 'southern_magnolia_medium': 3.54,
+          'southern_magnolia_mature': 3.55, 'willow_oak_young': 4.83}
+LIMB_GROW = {'young': 1.2, 'medium': 1.0, 'mature': 1.0}
+
+
+def limb_trunk(lb, L_t):  # trunk radius factor for a clear trunk stretched from lb to L_t
+    return min(1.8, max(1.0, (L_t / lb) ** 0.35))
+LIMB_SQUASH = 0.7
+# = world_builder CARD_FAMILY: far cards are shared per family, so only the families' card ids get an impostor
+LIMB_CARD_FAMILY = {'dogwood': 'red_maple', 'crepe_myrtle': 'red_maple'}
+
+
+def lowest_leaf(meshes):
+    return min(np.array(m.p)[np.array(m.c)[:, 2] > 0.5][:, 2].min() for m in meshes)
+
+
+def limb_up(meshes, crown, H, L_t, g=1.0):
+    """Raise every mesh's crown so its lowest leaf sits at L_t (one map for LOD0 and LOD1: no pop between them); a crown
+    that grows (the tree is too short to shorten it) is also scaled by g round the trunk."""
+    lb = lowest_leaf(meshes)
+    T = H - lb
+    if H - L_t >= LIMB_SQUASH * T:
+        Tn, g = H - L_t, 1.0
+    else:
+        Tn = T * g
+    k = Tn / T
+    s2 = L_t / lb
+
+    def zmap(z):
+        return np.where(z >= lb - 1e-6, L_t + (z - lb) * k, z * s2)
+    for m in meshes:
+        P = np.array(m.p); B = np.array(m.bc); N = np.array(m.n)
+        up = P[:, 2] >= lb - 1e-6
+        N[:, 2] /= np.where(up, k, s2)  # inverse-transpose of the scale
+        N[:, :2] /= np.where(up, g, 1.0)[:, None]
+        P[:, 2] = zmap(P[:, 2]); B[:, 2] = zmap(B[:, 2])
+        P[up, :2] *= g; B[up, :2] *= g
+        m.p = list(P); m.bc = list(B)
+        m.n = list(N / np.linalg.norm(N, axis=1, keepdims=True))
+        m.blobs = [(np.array([c[0] * g, c[1] * g, float(zmap(np.array(c[2])))]), rx * g, rz * k) for c, rx, rz in m.blobs]
+    cc, crx, crz = crown
+    return (np.array([cc[0] * g, cc[1] * g, float(zmap(np.array(cc[2])))]), crx * g, crz * k), L_t + Tn, lb, g
+
+
+def build_limbed_meshes(sp, ai, L_t):
+    """LOD0 + LOD1 of the base tree, fitted, with the trunk thickened for the stretch it will get."""
+    H, R = DIMS[sp][0][ai], DIMS[sp][1][ai]
+    probe = []
+    for lod in (0, 1):
+        m, c = build_tree(sp, ai, lod)
+        fit(m, c, H, R)
+        probe.append(m)
+    tk = limb_trunk(lowest_leaf(probe), L_t)
+    ms, crown = [], None
+    for lod in (0, 1):
+        m, c = build_tree(sp, ai, lod, tk)
+        c = fit(m, c, H, R)
+        ms.append(m)
+        crown = c if lod == 0 else crown
+    return ms, crown
+
+
+def build_limbed(write):
+    meta = json.load(open(OUT / 'canopy_meta.json')) if (OUT / 'canopy_meta.json').exists() else {}
+    for tid, L_t in LIMBED.items():
+        sp, age = tid.rsplit('_', 1)
+        ai = AGES.index(age)
+        H, R = DIMS[sp][0][ai], DIMS[sp][1][ai]
+        ms, crown = build_limbed_meshes(sp, ai, L_t)
+        crown, Hn, lb, g = limb_up(ms, crown, H, L_t, LIMB_GROW[age])
+        lid = f'{sp}_limbed_{age}'
+        e = {'height_m': round(Hn, 3), 'crown_radius_m': round(R * g, 3), 'limbed_from': tid, 'crown_base_m': L_t}
+        for lod, m in enumerate(ms):
+            bake_vertex(m, crown, Hn)
+            nm = lid + ('_lod1' if lod else '')
+            e['tris_lod1' if lod else 'tris'] = len(m.i) // 3
+            if write:
+                write_glb(OUT / f'{nm}.glb', m, nm)
+        # the far card: the family's first age (medium, mature, young) that has a limbed variant, as world_builder _card_id
+        fam = LIMB_CARD_FAMILY.get(sp, sp)
+        card_age = next((a for a in ('medium', 'mature', 'young') if f'{fam}_{a}' in LIMBED), None)
+        if fam == sp and age == card_age:
+            frame = json.load(open(PS2 / f'{tid}_impostor.json'))
+            fh = max(frame['frame_height_m'], Hn * 1.15)
+            fj = dict(frame)
+            fj.update({'tree_height_m': Hn, 'frame_height_m': fh, 'frame_width_m': fh / 2, 'center_height_m': Hn / 2,
+                       'quad_center_local': [0, Hn / 2, 0], 'source_glb': f'game/assets/v2/foliage/canopy/{lid}.glb',
+                       'generator': 'assets-src/build_tree_canopy.py (b41 limbed-up)',
+                       'lighting': 'grey shade (AO x top light x variation) / 2.2, no colour: world/canopy.gd sets season_tint = the '
+                                   'species leaf colour at tint_mix 1 (world/impostor.gdshader: tint * lum * 2.2); tree-local normals'})
+            e['impostor'] = True
+            if write:
+                a, n = render_impostor(ms[0], fj, lid)
+                for img, suf in ((a, ''), (n, '_normal')):
+                    png = OUT / f'{lid}_impostor{suf}.png'
+                    img.save(png, optimize=True)
+                    imp = Path(str(png) + '.import')
+                    if not imp.exists():  # PolISH2's halved atlases: the same import params (size_limit 1024) as the base set
+                        base = (OUT / f'{tid}_impostor{suf}.png.import').read_text()
+                        imp.write_text('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n' + base[base.index('[params]'):])
+                (OUT / f'{lid}_impostor.json').write_text(json.dumps(fj, indent=2) + '\n')
+        meta[lid] = e
+        print(lid, e, 'lowest leaf was', round(lb, 2), flush=True)
+    if write:
+        json.dump(meta, open(OUT / 'canopy_meta.json', 'w'), indent=1)
 
 
 def bake_vertex(m, crown, H):
@@ -615,6 +732,9 @@ def main():
     only = [a for a in sys.argv[1:] if not a.startswith('--')]
     if write:
         OUT.mkdir(parents=True, exist_ok=True)
+    if only == ['limbed']:  # b41 TREES2: the limbed-up street-tree variants only (python3 ... --write limbed)
+        build_limbed(write)
+        return
     if not only or 'shrubs' in only:
         build_shrubs(write)
     meta = json.load(open(OUT / 'canopy_meta.json')) if (OUT / 'canopy_meta.json').exists() else {}
@@ -649,6 +769,8 @@ def main():
             print(tid, e, flush=True)
     if write:
         json.dump(meta, open(OUT / 'canopy_meta.json', 'w'), indent=1)
+    if not only:
+        build_limbed(write)
 
 
 if __name__ == '__main__':

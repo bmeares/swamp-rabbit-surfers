@@ -5,6 +5,8 @@ extends Node3D
 const FOCUS = preload("res://world/focus.gd")
 const LoadGate = preload("res://world/load_gate.gd")  # b33: every threaded load goes through it (Mac / Deck pool deadlock)
 const Canopy = preload("res://world/canopy.gd")  # b40: stylised opaque trees behind a flag (canopy.gd)
+const PAPERCLIP = preload("res://world/paperclip.gd")  # b41 TRAIL3: the SRT's Paperclip switchback ramp as a built structure
+var paperclip = null  # PAPERCLIP instance (its deck bed is surface_y there), made before Terrain3D loads
 
 const ROAD_W = {"motorway": 14.0, "trunk": 12.0, "primary": 10.0, "secondary": 9.0, "tertiary": 8.0,
 	"residential": 6.0, "unclassified": 6.0, "living_street": 5.0, "pedestrian": 4.0, "cycleway": 3.0}
@@ -303,6 +305,7 @@ func build():
 	_xing_grade()  # b36: the trail's approaches to street crossings eased (no ditch / hump launches)
 	_falls_srt_south_grade()  # b40: the SRT dip south of Falls Park
 	_lm_pad_grade()  # b40 TRAIL2: flat pads of landmarks re-placed since the heightmap was baked (Hampton Station)
+	_paperclip_prepare()  # b41 TRAIL3: the Paperclip deck's profile and the raster cut under it
 	_srt_level_across()  # b40 TRAIL2: the SRT levelled across where path_grade.py can't reach (Paperclip, terrain.gd's zones)
 	add_child(terrain)
 	lap.call("terrain")
@@ -407,6 +410,12 @@ func build():
 				var mr := PackedVector2Array()
 				for k in 12: mr.append(za + Vector2.from_angle(TAU * float(k) / 12.0) * 6.0)
 				lm_keep.append(mr)
+	if paperclip != null:  # b41 TRAIL3: the Paperclip deck
+		lm_keep.append_array(paperclip.keep_rings())
+	var wt_ring := PackedVector2Array()  # b41 TRAIL3: Hampton Station's water tower on its real spot (_hampton_tower)
+	for i in 12:
+		wt_ring.append(HAMPTON_TOWER_REAL + Vector2.from_angle(TAU * float(i) / 12.0) * 7.5)
+	lm_keep.append(wt_ring)
 	for ring in lm_keep:  # every landmark glb (statues too) and its pads: no tree, groundcover or prop on it
 		_index_poly(ring)
 		var r := Rect2(ring[0], Vector2.ZERO)
@@ -467,6 +476,8 @@ func build():
 	lap.call("furniture")
 	if async_boot: await get_tree().process_frame
 	_landmarks()
+	if paperclip != null and not server:  # b41 TRAIL3: the Paperclip deck, walls and fences (and their collider)
+		paperclip.build(self, terrain)
 	if falls != null and ResourceLoader.exists("res://world/falls_district.gd"):
 		var falls_scene := FallsDistrict.new()
 		falls_scene.configure(self, falls, q)
@@ -661,7 +672,7 @@ const BC_SKIP := ["terrain", "landmarks", "_glbs", "anchors", "bells", "_emissiv
 	"_snow_last", "load_progress", "slow_steps", "_bc_rec", "_bc_journal", "_bc_path", "bc_stats", "season", "night_on",
 	"_seasoned", "_falls_h", "_falls_inv", "_bench_segs", "_bench_grid", "_bench_rect", "_kind_re", "pump_budget_ms", "_forest_trunk", "_tdup", "_dt_ready_c",
 	"_bc_objs", "_bc_oid", "_bc_fail", "_bc_dec_objs", "_bc_io", "_bc_tasks", "_sig_grid", "_trail_segs", "world_json", "dt_decks", "_dt_fill_q", "_river_x", "_ways", "_bc_late", "far_field", "srt_layer", "_mv_pos", "_mv_vel", "_glb_warm", "_lod_pairs", "_far_off", "_pre_inst", "b32_off", "_dt_held", "_poly_tris", "_free_tasks", "_glb_scan_at", "_glb_scan_skip", "_glb_scan_due", "_glb_inst_seen",
-	"_liberty_nodes", "_liberty_mat", "_river_seg", "_falls_plant", "_string_lights"]
+	"_liberty_nodes", "_liberty_mat", "_river_seg", "_falls_plant", "_string_lights", "paperclip"]
 var _bc_path := ""
 var _bc_rec := false
 var _bc_journal := []   # [method, args, node] node-making calls made during the cached span
@@ -2794,7 +2805,7 @@ const CACHED_EMIT := ["_ribbon_emit", "_polys_emit", "_boxes_emit", "_water_emit
 const CACHE_DATA := ["res://district/district_site.json", "res://world/falls_district.gd","res://world/raised_roads.gd","res://data/unity_landscape.json","res://data/falls_landscape.json","res://data/falls_district.json", "res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json", "res://data/places.json", "res://data/zoo_boundary.json",
 	"res://data/heightmap_4m.bin", "res://data/heightmap_4m.rgba.bin", "res://data/control_4m_regions.webp.bin", "res://data/trees_inventory.bin", "res://data/content/profiles.json", "res://data/content/nb_footprints.json",
 	"res://data/path_grade.json", "res://data/parking_lots.json", "res://data/trees_aerial.bin",
-	"res://assets/v2/landmarks/hampton_station.glb", "res://assets/v2/landmarks/hampton_station_lod1.glb", "res://assets/v3/heroes/falls_tower.glb", "res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json"]
+	"res://assets/v2/landmarks/hampton_station.glb", "res://assets/v2/landmarks/hampton_station_lod1.glb", "res://assets/v3/heroes/falls_tower.glb", "res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json", "res://world/paperclip.gd"]
 const TIER_FILE := "tier.cfg"  # b40 HITCH2: the set's quality tier (sets of other tiers are kept)
 static var hitch2_off := "--hitch2-off" in OS.get_cmdline_user_args()  # b40 HITCH2 A/B: the b40 DECKCPU behaviour
 var _cache_dir := ""   # "" = off
@@ -4385,6 +4396,10 @@ func surface_y(p: Vector2, under := false) -> float:
 	return lerpf(ordinary, grade.x, grade.y) if grade.y > 0.0 else ordinary
 
 func _surface_y_ungraded(p: Vector2, under := false) -> float:
+	if paperclip != null and paperclip.rect.has_point(p):  # b41 TRAIL3: the Paperclip deck's bed (its own collider)
+		var pb: float = paperclip.bed(p)
+		if not is_nan(pb):
+			return pb
 	if not dt_decks.is_empty():
 		var dy := deck_top(p)
 		if not is_nan(dy):
@@ -5490,6 +5505,8 @@ func _ground(id: String, p: Vector2):
 # Use the hand-simplified near tree on the Low/mobile profile where one was authored.
 # A few external species intentionally keep their source mesh until a matching low asset exists.
 func _tree_near_mesh(id: String) -> String:
+	if Canopy.is_limbed(id):
+		return TREE_PS2 % id  # b41 TREES2: virtual, Canopy.src -> the canopy glb
 	if fx_quality == "Ultra" and _has(FOLIAGE % id):
 		return FOLIAGE % id
 	var ps2 := TREE_PS2 % id  # trees round: the PS2-budget near tree on every tier
@@ -5500,6 +5517,8 @@ func _tree_near_mesh(id: String) -> String:
 
 # LOD1 glb of a tree id: the PS2 one, else the v2 importer-LOD one, "" when neither exists.
 func _lod1_path(id: String) -> String:
+	if Canopy.is_limbed(id):
+		return TREE_PS2 % (id + "_lod1")  # b41 TREES2: virtual, Canopy.src -> the canopy glb
 	var p := TREE_PS2 % (id + "_lod1")
 	if not trees_legacy and _has(p):
 		return p
@@ -5551,6 +5570,8 @@ func _tree_tables():
 # Near tier per species (fewer MultiMeshes): the species' medium near mesh, every age's instances scaled to their own height.
 # "" when the species has no ps2 near mesh (that id keeps its own near MultiMesh).
 func _near_ref(sp: String) -> String:
+	if trees_legacy or Canopy.is_limbed(sp):  # b41 TREES2: limbed ages differ in shape: one near MultiMesh per id
+		return ""
 	if trees_legacy:
 		return ""
 	var p := FOLIAGE % (sp + "_medium") if fx_quality == "Ultra" else TREE_PS2 % (sp + "_medium")
@@ -5828,6 +5849,8 @@ func _imp_json(id: String) -> String:
 		return ps
 	return "res://assets/v2/foliage/%s_impostor.json" % id
 func _imp_height(id: String) -> float:  # without loading the atlases (memory: only the card ids' textures are loaded)
+	if not _imp_h.has(id) and Canopy.is_limbed(id) and Canopy.on():  # b41 TREES2: its height (only the family card has a sprite)
+		_imp_h[id] = Canopy.limbed_height(id)
 	if not _imp_h.has(id):
 		var js := _imp_json(id)
 		if not FileAccess.file_exists(js):
@@ -5842,6 +5865,9 @@ var _card_ids := {}
 # over the reference's. ids: <species>_<age> -> transforms; out: species -> [lod1 path, transforms].
 var _heights := {}
 func _height_c(path: String) -> float:
+	if not _heights.has(path) and Canopy.is_limbed(path.get_file()):  # b41 TREES2: canopy_meta (canopy off: the base tree's)
+		var lh := Canopy.limbed_height(path.get_file().get_basename()) if Canopy.on() else -1.0
+		_heights[path] = lh if lh > 0.0 else _height_c(path.replace(Canopy.LIMB, ""))
 	if not _heights.has(path):
 		var m: Dictionary = _tree_meta().get(path.get_file().get_basename(), {})  # ps2 meta: no glb load to measure a tree
 		_heights[path] = float(m.height_m) if m.has("height_m") else _height(path)
@@ -5851,10 +5877,10 @@ func _lod1_by_species(ids: Dictionary) -> Dictionary:
 	var out := {}
 	for id in ids:
 		var age: String = id.get_slice("_", id.get_slice_count("_") - 1)
-		var sp: String = id.trim_suffix("_" + age)
+		var sp: String = id if Canopy.is_limbed(id) else id.trim_suffix("_" + age)  # b41 TREES2: limbed: one LOD1 per id
 		if not out.has(sp):
-			var ref := ""
-			for a in ["medium", "mature", "young"]:
+			var ref: String = id if sp == id else ""
+			for a in ([] if ref != "" else ["medium", "mature", "young"]):
 				if _lod1_path(sp + "_" + a) != "":
 					ref = sp + "_" + a
 					break
@@ -5872,7 +5898,8 @@ func _lod1_by_species(ids: Dictionary) -> Dictionary:
 
 # Trees round (draw calls): far impostor cards are shared inside a family, so a cell draws 4 card MultiMeshes, not 7. A minor
 # species draws its family's card (scaled to its own height): from 100 m on a dogwood and a red maple are one fall-red blob.
-const CARD_FAMILY = {"dogwood": "red_maple", "crepe_myrtle": "red_maple", "river_birch": "willow_oak"}
+const CARD_FAMILY = {"dogwood": "red_maple", "crepe_myrtle": "red_maple", "river_birch": "willow_oak",
+	"dogwood_limbed": "red_maple_limbed", "crepe_myrtle_limbed": "red_maple_limbed"}  # b41 TREES2 (= build_tree_canopy.py LIMB_CARD_FAMILY)
 func _card_id(sp: String) -> String:
 	if not _card_ids.has(sp):
 		_card_ids[sp] = ""
@@ -6226,6 +6253,14 @@ func _inventory_trees():
 				rng.randf()  # _yaw's draw: the rest of the planting stays as it was
 				crown_walk_stats.dropped += 1; crown_walk_stats["inv_" + id] = crown_walk_stats.get("inv_" + id, 0) + 1
 				continue
+			var lid := Canopy.limbed_id(id)  # b41 TREES2: limbed up (crown raised on a longer clear trunk), as the City prunes it
+			var lp := _crown_spot(p, lid, b[o + 10] / 100.0) if lid != "" else Vector2.INF
+			if lp != Vector2.INF:
+				crown_walk_stats.limbed = crown_walk_stats.get("limbed", 0) + 1
+				crown_walk_stats["limbed_" + id] = crown_walk_stats.get("limbed_" + id, 0) + 1
+				id = lid
+				cp = lp
+		if cp == Vector2.INF:
 			crown_walk_stats.kept_inv += 1  # a real City street tree that can't move 3 m: kept as surveyed
 			var lf := _crown_lift(p, id, b[o + 10] / 100.0)
 			var bk := "lift_le_1.25" if lf <= 1.25 else ("lift_le_1.5" if lf <= 1.5 else ("lift_le_1.75" if lf <= 1.75 else ("lift_le_2" if lf <= 2.0 else ("lift_le_3" if lf <= 3.0 else "lift_gt_3"))))
@@ -8893,6 +8928,8 @@ func _ribbon_emit(pi: int, recs: PackedInt32Array, resume := 0) -> Array:
 					continue  # the tunnel's own floor is the trail inside it
 				if kind == "trail" and not _trail_x.is_empty() and _trail_x_core(mid):
 					continue  # b36: the crossing's crosswalk is the surface here (no coplanar trail under / over it)
+				if kind == "shoulder" and paperclip != null and paperclip.near(mid, 3.3):
+					continue  # b41 TRAIL3: the Paperclip deck's concrete kerb is the edge (a shoulder off it would hang down its wall)
 				var u0: float = u + L * pc[0]
 				var u1: float = u + L * pc[1]
 				var right_start: Vector2 = shared_outline[0] if shared_outline.size() == 4 else ja[2]
@@ -8912,10 +8949,10 @@ func _ribbon_emit(pi: int, recs: PackedInt32Array, resume := 0) -> Array:
 					var l1: Array = [e1.lerp(f1, v1), u1, v1, code, wd]
 					_quad(st, r0, r1, l1, l0, up, under, 0 if walkable or deck_line else 2, walkable and not deck_line, raised)
 			if ja[4] and (i > 0 or caps) and not (cut and _cut(kind, a, 0.0)) and not (clip and (_on_bridge(a) >= 0 or _on_span(a, 3.5, b - a)) or under and in_tunnel(a)) \
-					and not (kind == "trail" and not _trail_x.is_empty() and _trail_x_core(a, hw)):
+					and not (kind == "trail" and not _trail_x.is_empty() and _trail_x_core(a, hw)) and not (kind == "shoulder" and paperclip != null and paperclip.near(a, 3.3)):
 				_fan(st, a, (b - a) / L, hw, u, wd, up - 0.004, under, walkable and not deck_line, raised)
 			if i + 2 == line.size() and caps and not (cut and _cut(kind, b, 0.0)) and not (clip and (_on_bridge(b) >= 0 or _on_span(b, 3.5, b - a)) or under and in_tunnel(b)) \
-					and not (kind == "trail" and not _trail_x.is_empty() and _trail_x_core(b, hw)):
+					and not (kind == "trail" and not _trail_x.is_empty() and _trail_x_core(b, hw)) and not (kind == "shoulder" and paperclip != null and paperclip.near(b, 3.3)):
 				_fan(st, b, (b - a) / L, hw, u + L, wd, up - 0.004, under, walkable and not deck_line, raised)
 			_re_pieces.erase(seg_key)
 			u += L
@@ -10838,10 +10875,19 @@ func _falls_srt_south_grade():
 # nearest centreline sample (switchback legs side by side keep their own levels, the bank between them takes the step).
 # Left alone: road crossings (a carriageway within its half width + 2 m of the centreline), the Falls Park footprint, the
 # S Main St arch opening (the Falls district benches carry the trail there).
+# b41 TRAIL3: the Paperclip (paperclip.gd): its constant-grade deck and the raster cut under it, before _srt_level_across
+# (which then leaves the deck's samples alone) and before Terrain3D loads the raster.
+func _paperclip_prepare():
+	paperclip = PAPERCLIP.new()
+	paperclip.prepare(world_json, terrain, ROAD_W)
+	stats.paperclip = paperclip.stats
+	if not paperclip.ok:
+		paperclip = null
+
 const SRT_LEVEL_ZONES := [[Vector2(1680.0, -625.0), 360.0], [Vector2(-1380.0, -976.0), 110.0], [Vector2(-22.0, -49.0), 110.0],
 	[Vector2(-1445.0, -1065.0), 45.0], [Vector2(-1335.0, -2285.0), 135.0]]  # (last: Hampton Station's pad feather, _lm_pad_grade)
-const SRT_LEVEL_FLAT := 4.5    # m: the 4 m asphalt + shoulders, and the 4 m raster's next pixel out
-const SRT_LEVEL_FEATHER := 8.5 # m: back to the ground
+const SRT_LEVEL_FLAT := 7.7    # m (b41 TRAIL3: was 4.5): every corner of a 4 m cell the ribbon's edge lies in (2 + 4 * sqrt(2))
+const SRT_LEVEL_FEATHER := 11.0 # m: back to the ground (was 8.5)
 const SRT_LEVEL_STEP := 2.0
 func _srt_level_across():
 	stats.srt_level = {"samples": 0, "px": 0, "max_dy": 0.0}
@@ -10907,6 +10953,7 @@ func _srt_level_across():
 			var keep := false
 			var lf: Vector3 = falls_inv * Vector3(p.x, 0.0, p.y - 95.6)
 			keep = keep or absf(lf.x) < FALLS_HALF.x + 4.0 and absf(lf.z) < FALLS_HALF.y + 4.0
+			keep = keep or paperclip != null and paperclip.near(p, 0.5)  # b41 TRAIL3: the deck carries it (its raster cut stays)
 			for ri in road_grid.get(Vector2i(floori(p.x / 16.0), floori(p.y / 16.0)), []):
 				if keep: break
 				var e: Array = roads[ri]
@@ -10927,7 +10974,7 @@ func _srt_level_across():
 		var p: Vector2 = samples[i][0]
 		grid.get_or_add(Vector2i(floori(p.x / 12.0), floori(p.y / 12.0)), []).append(i)
 	var done := {}
-	var reach := 1  # 12 m cells: +-1 covers the 8.5 m feather from anywhere in a cell
+	var reach := 1  # 12 m cells: +-1 covers the 11 m feather from anywhere in a cell
 	for i in samples.size():
 		var p: Vector2 = samples[i][0]
 		var lo := Vector2i(((p - Vector2.ONE * SRT_LEVEL_FEATHER - origin) / px).floor())
@@ -10939,6 +10986,8 @@ func _srt_level_across():
 					continue
 				done[at] = true
 				var q := origin + Vector2(ii, j) * px
+				if paperclip != null and paperclip.near(q, PAPERCLIP.STRICT):
+					continue  # b41 TRAIL3: the Paperclip deck's raster cut (its ends meet the levelled trail at the bed)
 				var best := INF
 				var lvl := 0.0
 				var cq := Vector2i(floori(q.x / 12.0), floori(q.y / 12.0))
@@ -12134,6 +12183,8 @@ func _lm_lod1(node: Node3D, inst: Node3D, path: String) -> Array:
 		if d:
 			d.get_parent().remove_child(d)
 			d.free()
+	if node.name == "hampton_station":
+		_hampton_tower(i1, node.transform)  # b41 TRAIL3: LOD1's tower on the real spot too
 	for h in inst.find_children("*", "Node3D", true, false):  # what LOD0 hides (the Springer tunnel's mural) LOD1 hides
 		if not h.visible and i1.find_child(h.name, true, false):
 			i1.find_child(h.name, true, false).visible = false
@@ -13000,6 +13051,8 @@ func _dress(id: String, xf: Transform3D, inst: Node3D, path: String, em := ""):
 		if d:
 			d.get_parent().remove_child(d)
 			d.free()
+	if id == "hampton_station":
+		_hampton_tower(inst, xf)  # b41 TRAIL3: the water tower on its real spot
 
 # Codex's accepted heroes (polish_catalog.json, *_layout.json): engine OmniLights at their light markers instead of
 # the shared lamp pool. [marker name (exact) or prefix + "*", range m, energy, colour, group]; "night_only" lights
@@ -13072,38 +13125,74 @@ func sirrine_event() -> bool:
 # Greenville & Northern line, with a 7.5 m half right-of-way). Decided once per build.
 var _dropped := {}
 var _rails := []
-const HAMPTON_TOWER_REAL := Vector2(-1247.0, -2273.0)
+# b41 TRAIL3: the real tower (OSM man_made=water_tower way 571308723, TM frame; its four feet on the SC RFA aerial agree to
+# 0.6 m) stands beside the SRT spur east of the warehouse. The glb models it 120 m off (layout "water_tower"): the tower
+# node and its four -colonly feet are moved there instead of being left out (_hampton_tower), feet on the lowest ground
+# under them; left out only if a foot would come within HAMPTON_TOWER_CLEAR of a trail centre line.
+const HAMPTON_TOWER_REAL := Vector2(-1257.6, -2280.6)
+const HAMPTON_TOWER_CLEAR := 3.2
+const HAMPTON_TOWER_FEET := ["tower_foot_1_1", "tower_foot_1_-1", "tower_foot_-1_1", "tower_foot_-1_-1"]
 func _drop_nodes(id: String, xf: Transform3D) -> Array:
 	if id != "hampton_station":
 		return []
 	if not _dropped.has(id):
+		_dropped[id] = []
 		var lp := "res://assets/v2/landmarks/%s_layout.json" % id
 		var lay: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(lp)) if FileAccess.file_exists(lp) else {}
 		var wt: Dictionary = lay.get("water_tower", {})
-		var out := []
-		if wt.has("anchor_godot_m"):
-			var a: Array = wt.anchor_godot_m
-			var c3: Vector3 = xf * Vector3(a[0], 0, a[2])
-			var c := Vector2(c3.x, c3.z)
-			var clear := INF
-			for line in _rails:
-				for i in line.size() - 1:
-					clear = minf(clear, c.distance_to(Geometry2D.get_closest_point_to_segment(c, _v2(line[i]), _v2(line[i + 1]))))
+		var a: Array = wt.get("anchor_godot_m", [])
+		if a.size() < 3:
+			return []
+		# the four feet (glb: +-4 m round the anchor) at the real spot
+		var clear := INF
+		for f in [Vector2(4, 4), Vector2(4, -4), Vector2(-4, 4), Vector2(-4, -4)]:
+			var w3: Vector3 = xf.basis * Vector3(f.x, 0, f.y)
+			var q: Vector2 = HAMPTON_TOWER_REAL + Vector2(w3.x, w3.z)
 			for dx in range(-2, 3):
 				for dz in range(-2, 3):
-					for sg in _sg(_cell(c) + Vector2i(dx, dz)):
+					for sg in _sg(_cell(q) + Vector2i(dx, dz)):
 						if sg[3]:
-							clear = minf(clear, c.distance_to(Geometry2D.get_closest_point_to_segment(c, sg[0], sg[1])))
-			var r_tower := 6.0  # the tower's legs and foot blocks (7 m square) + margin
-			# b40 TRAIL2: the layout's 120 m offset put the tower nowhere near the real one (beside the trail spur at the
-			# warehouse's east end, HAMPTON_TOWER_REAL on the SC aerial): left out unless it lands there
-			var off_real := c.distance_to(HAMPTON_TOWER_REAL)
-			if clear < r_tower + 7.5 or off_real > 25.0:
-				out.append(wt.get("node", "water_tower"))
-				out.append_array(["tower_foot_1_1", "tower_foot_1_-1", "tower_foot_-1_1", "tower_foot_-1_-1"])  # its -colonly feet (root nodes)
-			stats.hampton_water_tower = "%s (%.1f m from the rail / trail corridor centre line, %.0f m from the real tower)" % ["removed" if out else "kept", clear, off_real]
-		_dropped[id] = out
+							clear = minf(clear, q.distance_to(Geometry2D.get_closest_point_to_segment(q, sg[0], sg[1])))
+		if clear < HAMPTON_TOWER_CLEAR:
+			_dropped[id] = [str(wt.get("node", "water_tower"))] + HAMPTON_TOWER_FEET
+		stats.hampton_water_tower = "%s at the real spot (%.1f, %.1f), nearest foot %.1f m from a trail centre line" % [
+			"removed" if not _dropped[id].is_empty() else "placed", HAMPTON_TOWER_REAL.x, HAMPTON_TOWER_REAL.y, clear]
 	return _dropped[id]
+
+# Moves the glb's tower (and any foot that is not under it) so its anchor stands on HAMPTON_TOWER_REAL, on the ground.
+func _hampton_tower(inst: Node3D, xf: Transform3D) -> void:
+	var tower: Node3D = inst.find_child("water_tower", true, false)
+	if tower == null or tower.has_meta("moved"):
+		return
+	var a := Vector3(92.64, 0.0, 88.76)  # layout anchor_godot_m (tower_base)
+	var base := tower.find_child("tower_base", true, false)
+	if base is Node3D:
+		a = (base as Node3D).position
+	var lo := INF
+	for f in [Vector2(4, 4), Vector2(4, -4), Vector2(-4, 4), Vector2(-4, -4), Vector2.ZERO]:
+		var w3: Vector3 = xf.basis * Vector3(f.x, 0, f.y)
+		lo = minf(lo, terrain.height(HAMPTON_TOWER_REAL.x + w3.x, HAMPTON_TOWER_REAL.y + w3.z))
+	var to_local := xf.affine_inverse()
+	var target: Vector3 = to_local * Vector3(HAMPTON_TOWER_REAL.x, lo - 0.05, HAMPTON_TOWER_REAL.y)
+	var delta := target - a
+	var nodes: Array = [tower]
+	for n in HAMPTON_TOWER_FEET:
+		var foot := inst.find_child(n, true, false)
+		if foot is Node3D and not tower.is_ancestor_of(foot):
+			nodes.append(foot)
+	for n: Node3D in nodes:
+		n.position += _hampton_delta(n, inst, delta)
+		n.set_meta("moved", true)
+	stats.hampton_water_tower_y = snappedf(lo, 0.01)
+
+func _hampton_delta(n: Node3D, inst: Node3D, delta: Vector3) -> Vector3:  # delta (inst-local) in n's parent frame
+	var b := Basis()
+	var p := n.get_parent()
+	while p != null and p != inst:
+		if p is Node3D:
+			b = (p as Node3D).basis * b
+		p = p.get_parent()
+	return b.inverse() * delta
 
 # A glb's night-lit texture (Codex _emissive.png) on its meshes, energy driven by apply_night.
 func _night_map(inst: Node3D, em: String):

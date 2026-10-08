@@ -155,6 +155,8 @@ func run():
 	print("B40C blocked segments hopped: %d" % stuck)
 	print("B40C wall %.1f ms per physics frame" % (wall_us / 1000.0 / maxf(1, frames)))
 	print("B40C world crown_walk ", wn.stats.get("crown_walk", {}))
+	if load("res://world/canopy.gd").limbed_on() and load("res://world/canopy.gd").on():  # b41 TREES2: kept street trees are limbed up
+		check(int(wn.stats.get("crown_walk", {}).get("kept_inv", -1)) == 0, "b41 TREES2: no City street tree keeps a crown below 2.6 m over a walk (kept_inv %s, limbed %s)" % [wn.stats.get("crown_walk", {}).get("kept_inv"), wn.stats.get("crown_walk", {}).get("limbed")])
 	print("B40C walked %.0f m, %d frames, lens in a crown %d (head in a crown %d, crown below head height at the lens %d)" % [metres, frames, bad, head_in, low_crown])
 	check(frames > 500, "walked the bank paths (%.0f m)" % metres)
 	check(nan_frames == 0, "no NaN heightmap warnings from the rider's move / follow cam while walking the banks (%d frames; %d from other code)" % [nan_frames, nanlog.other])

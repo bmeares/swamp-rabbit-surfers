@@ -36,7 +36,11 @@ DUAL_CLASSES = ("motorway", "trunk", "primary", "secondary", "tertiary")
 MEDIAN = 0.7          # m of barrier between two carriageways
 MIN_HW = 2.6          # narrowest carriageway half width when squeezed (a lane and a half)
 TRAIL_GRADE = 0.065   # trail stretch grade the profile is projected onto (the 4 m raster then measures <= 8 %)
-TRAIL_FLAT = 5.0      # flat corridor half width (m) around the trail centreline (4 m asphalt + shoulders)
+TRAIL_FLAT = 7.7      # flat corridor half width (m) around the trail centreline. b41 TRAIL3: was 5 (the 4 m asphalt + shoulders),
+                      # but a point on the ribbon's edge (2 m out) interpolates the 4 m cell it lies in, whose far corner can be
+                      # 2 + 4 * sqrt(2) = 7.66 m from the centre line: with 5 m the bank leaned into the ribbon (up to 16 cm over 2 m)
+TRAIL_FLAT_RIVER = 5.0     # b41 TRAIL3: the old width beside a river (pixels within TRAIL_FLAT_RIVER_D of its centre line): the wider
+TRAIL_FLAT_RIVER_D = 14.0  # flat filled the bank out over the 14 m water ribbon (a 7.7 m flat there: 96 more water-edge pixels filled)
 TRAIL_BANK = 0.6      # banked beyond (m of run per m of cut / fill = 1 / this)
 # b40 BRIDGES: the river banks. The trail pass used to leave everything within RIVER_HALF + 3 m of a river alone, so where
 # the SRT runs on the bank top (Unity Park, 9-10 m from the centre line) its river-side edge draped 2-3 m down the carved
@@ -445,6 +449,9 @@ def grade_trail(R, world, bridges, decks, stats):
     from shapely import LineString, Point, STRtree, unary_union
     conn = set(world.get("connectors", []))
     lines = [l for l in O.chain([l for i, l in enumerate(world.get("trail", [])) if i not in conn]) if len(l) >= 2]
+    # b41 TRAIL3: the Springer tunnel connector (osm_to_world.springer, ~400 m across S Church St to the tunnel) was never graded,
+    # so its approach kept the DEM's side slope (up to 18 % across). It is graded like any line; the tunnel frame stays forced.
+    lines += [world["trail"][i] for i in sorted(conn) if i < len(world.get("trail", [])) and len(world["trail"][i]) >= 2]
     roads = []
     for r in world["roads"]:
         if len(r["pts"]) >= 2 and r["class"] in O.ROAD_HALF and str(r.get("bridge", "")) not in BRIDGE_TAGS:
@@ -506,6 +513,7 @@ def grade_trail(R, world, bridges, decks, stats):
                 truss.append(((q.x, q.y), (t[0], t[1]), (30.0 if 20.0 / max(sn, 0.2) <= 28.0 else 60.0) / 2.0 + 2.0))
 
     beds = []
+    lines_meta = []
     G = TRAIL_GRADE
     for l in lines:
         L = LineString(l)
@@ -553,10 +561,12 @@ def grade_trail(R, world, bridges, decks, stats):
             for p in P]) | on_deck
         # b40 BRIDGES: the rail-grade exception zones (the Willard St incline) keep their natural profile (pinned) but get
         # the flat corridor across like anywhere else; the Paperclip's switchbacks stay as osm_to_world walled them
-        level_only = np.array([O.rail_except_w(p.x, p.y) < 0.999 and math.hypot(p.x - O.PAPERCLIP_C[0], p.y - O.PAPERCLIP_C[1]) > 360.0
+        # b41 TRAIL3: road humps too (a street on a fill over the trail: the natural profile over it stays, levelled across; it
+        # was left as the DEM had it, 30-40 % across on the embankment's flanks: East Faris Rd, Cleveland St)
+        level_only = np.array([(O.rail_except_w(p.x, p.y) < 0.999 or any(h.distance(p) < 45.0 for h in humps)) and math.hypot(p.x - O.PAPERCLIP_C[0], p.y - O.PAPERCLIP_C[1]) > 360.0
                                and not (f_l is not None and abs(f_l(p.x, p.y)[0]) < O.FALLS_HALF_M[0] + 10 and abs(f_l(p.x, p.y)[1]) < O.FALLS_HALF_M[1] + 10)
                                and not (t_l is not None and abs(t_l(p.x, p.y)[0]) < O.TUNNEL_HALF[0] + 6 and abs(t_l(p.x, p.y)[1]) < O.TUNNEL_HALF[1] + 10)
-                               and not fixed_zone(p.x, p.y) and not any(h.distance(p) < 45.0 for h in humps) and not on_deck[k_]
+                               and not fixed_zone(p.x, p.y) and not on_deck[k_]
                                for k_, p in enumerate(P)])
         pins |= forced
         pins[:4] = True
@@ -606,12 +616,20 @@ def grade_trail(R, world, bridges, decks, stats):
             mid = (A + B) / 2.0
             y = np.where(lo <= hi, np.clip(mid, np.minimum(lo, hi), np.maximum(lo, hi)), y)
         y = np.where(np.isfinite(cap), np.minimum(y, cap), y)
-        dev = y - base_hs
         noedit = (forced & ~level_only) | free
-        dev[noedit] = 0.0
-        beds.append((L, S, dev, y, noedit, free | on_deck))
+        lines_meta.append({"L": L, "S": S, "P": np.array([[p.x, p.y] for p in P]), "y": y, "hs": hs, "base": base_hs, "cap": cap,
+                           "pins": pins.copy(), "noedit": noedit, "yld": free | on_deck,
+                           "couple": ~(forced | free | on_deck | span_cap | np.isfinite(cap))})
         stats["trail_km"] = round(stats.get("trail_km", 0.0) + L.length / 1000.0, 2)
+    couple_beds(lines_meta, G, stats, core)
+    for m in lines_meta:
+        dev = m["y"] - m["base"]
+        dev[m["noedit"]] = 0.0
+        beds.append((m["L"], m["S"], dev, m["y"], m["noedit"], m["yld"]))
     reach = TRAIL_FLAT + 8.0 / TRAIL_BANK + 2.0
+    riv_u = unary_union(rivers) if rivers else None
+    if riv_u is not None:
+        shapely.prepare(riv_u)
     best_d = np.full(R.h.shape, np.inf, np.float32)
     best_v = np.full(R.h.shape, np.nan, np.float32)
     for L, s_, dev, yt, frc, yld in beds:
@@ -627,7 +645,8 @@ def grade_trail(R, world, bridges, decks, stats):
         sl = shapely.line_locate_point(L, pts[m.ravel()])
         dv = np.interp(sl, s_, dev)
         wband = np.maximum(np.abs(dv) / TRAIL_BANK, 2.0)
-        f = 1.0 - smoothstep(0.0, 1.0, np.clip((d[m] - TRAIL_FLAT) / wband, 0.0, 1.0))
+        flat = np.where(shapely.distance(riv_u, pts[m.ravel()]) < TRAIL_FLAT_RIVER_D, TRAIL_FLAT_RIVER, TRAIL_FLAT) if riv_u is not None else TRAIL_FLAT
+        f = 1.0 - smoothstep(0.0, 1.0, np.clip((d[m] - flat) / wband, 0.0, 1.0))
         old_px = R.h[J, I][m]
         val = old_px + (np.interp(sl, s_, yt) - old_px) * f  # absolute: the flat core is planar across the trail
         st_ = np.clip(np.round(sl / (s_[1] - s_[0])).astype(int), 0, len(frc) - 1)
@@ -653,6 +672,109 @@ def grade_trail(R, world, bridges, decks, stats):
     R.h[J[ok], I[ok]] = best_v[J[ok], I[ok]]
     stats["trail_px"] = int(ok.sum())
     stats["trail_max_dev"] = round(float(dd.max()) if ok.any() else 0.0, 2)
+
+
+# b41 TRAIL3: neighbouring trail beds agree. Every line's profile is graded on its own, but where two lines (or two strands of
+# one line: Cancer Survivors Park's loop, 6-8 m apart) come within COUPLE_R of each other their flat corridors meet, and the
+# pixel between them took the nearer line's bed: a step that the 4 m cells under each ribbon interpolate into a 30-50 %
+# cross-slope at junctions (Cancer Survivors Park, the TR end, Cleveland Park). Here every pair of graded samples closer than
+# COUPLE_R (other lines, or the same line more than twice their distance + 6 m apart along it) is held within
+# COUPLE_G * (distance - COUPLE_FREE) of each other: both move halfway (a pinned sample stays; the other moves the whole
+# way), then each line's own grade limit and pins are restored; repeated. Line ends at a junction are unpinned for this (they
+# were pinned to the natural ground only so neighbours met; the coupling now does that). Forced stretches (decks, trusses,
+# the Falls, the tunnel, terrain.gd's zones, the Paperclip) take no part, nor do pairs across a river channel or a real terrace
+# (natural ground COUPLE_TERRACE + COUPLE_TERRACE_G * distance apart); no bed moves more
+# than COUPLE_MAX from its own grading (two lines on genuinely different levels keep the bank between them).
+COUPLE_R = 2.0 * TRAIL_FLAT
+COUPLE_G = 0.03
+COUPLE_FREE = 4.0
+COUPLE_ITERS = 60
+COUPLE_MAX = 1.5      # m a bed may move from its own grading
+COUPLE_TERRACE = 1.0  # two samples whose natural ground differs by more than this + COUPLE_TERRACE_G * distance lie on
+COUPLE_TERRACE_G = 0.1  # different levels (Cancer Survivors Park's plaza over the river trail): not coupled
+COUPLE_TERRACE_MIN = 8.0  # (closer than this the two 4 m ribbons nearly touch: always coupled)
+
+
+def couple_beds(lines_meta, G, stats, core=None):
+    from scipy.spatial import cKDTree
+    if not lines_meta:
+        return
+    xs, ls, ks = [], [], []
+    for li, m in enumerate(lines_meta):
+        for k in np.flatnonzero(m["couple"]):
+            xs.append(m["P"][k]); ls.append(li); ks.append(k)
+    if len(xs) < 2:
+        return
+    xs = np.array(xs); ls = np.array(ls); ks = np.array(ks)
+    st = np.array([lines_meta[l]["S"][k] for l, k in zip(ls, ks)])
+    pairs = cKDTree(xs).query_pairs(COUPLE_R, output_type="ndarray")
+    dist = np.hypot(*(xs[pairs[:, 0]] - xs[pairs[:, 1]]).T)
+    keep = (ls[pairs[:, 0]] != ls[pairs[:, 1]]) | (np.abs(st[pairs[:, 0]] - st[pairs[:, 1]]) > 2.0 * dist + 6.0)
+    pairs, dist = pairs[keep], dist[keep]
+    nat = np.array([lines_meta[l]["base"][k] for l, k in zip(ls, ks)])
+    keep = (np.abs(nat[pairs[:, 0]] - nat[pairs[:, 1]]) <= COUPLE_TERRACE_G * dist + COUPLE_TERRACE) | (dist < COUPLE_TERRACE_MIN)  # not across a real terrace
+    pairs, dist = pairs[keep], dist[keep]
+    if core is not None and len(pairs):  # not across a river: its channel is never graded, so the two banks do not meet
+        import shapely
+        segs = shapely.linestrings(np.stack([xs[pairs[:, 0]], xs[pairs[:, 1]]], axis=1))
+        keep = ~shapely.intersects(segs, core)
+        pairs, dist = pairs[keep], dist[keep]
+    if not len(pairs):
+        return
+    allow = COUPLE_G * np.maximum(dist - COUPLE_FREE, 0.0) + 0.02
+    # junction ends: unpin a line's first / last 4 samples when they are coupled to another line
+    near = np.zeros(len(xs), bool)
+    near[pairs[:, 0]] = True
+    near[pairs[:, 1]] = True
+    for i in np.flatnonzero(near):
+        m = lines_meta[ls[i]]
+        n = len(m["S"])
+        if (ks[i] < 4 or ks[i] >= n - 4) and m["couple"][ks[i]]:
+            m["pins"][ks[i]] = False
+    fixed = np.array([lines_meta[l]["pins"][k] for l, k in zip(ls, ks)])
+    for m in lines_meta:
+        m["y0"] = m["y"].copy()
+    worst0 = 0.0
+    for it in range(COUPLE_ITERS):
+        yv = np.array([lines_meta[l]["y"][k] for l, k in zip(ls, ks)])
+        diff = yv[pairs[:, 0]] - yv[pairs[:, 1]]
+        exc = np.abs(diff) - allow
+        bad = exc > 0.005
+        if it == 0:
+            worst0 = float(exc.max())
+            stats["couple_pairs"] = int(len(pairs))
+            stats["couple_bad_before"] = int(bad.sum())
+        if not bad.any():
+            break
+        a, b, e, sg = pairs[bad, 0], pairs[bad, 1], exc[bad], np.sign(diff[bad])
+        fa, fb = fixed[a], fixed[b]
+        wa = np.where(fa, 0.0, np.where(fb, 1.0, 0.5))
+        wb = np.where(fb, 0.0, np.where(fa, 1.0, 0.5))
+        acc = np.zeros(len(xs)); cnt = np.zeros(len(xs))
+        np.add.at(acc, a, -sg * e * wa); np.add.at(cnt, a, (wa > 0).astype(float))
+        np.add.at(acc, b, sg * e * wb); np.add.at(cnt, b, (wb > 0).astype(float))
+        mv = np.where(cnt > 0, acc / np.maximum(cnt, 1.0), 0.0)
+        for i in np.flatnonzero(mv):
+            lines_meta[ls[i]]["y"][ks[i]] += mv[i]
+        for m in lines_meta:  # each line's own grade limit (the envelope midpoint, as grade_trail) and pins
+            y, n = m["y"], len(m["y"])
+            if n < 2:
+                continue
+            ds = m["S"][1] - m["S"][0]
+            A, B = y.copy(), y.copy()
+            for i in range(1, n):
+                A[i] = max(A[i], A[i - 1] - G * ds); B[i] = min(B[i], B[i - 1] + G * ds)
+            for i in range(n - 2, -1, -1):
+                A[i] = max(A[i], A[i + 1] - G * ds); B[i] = min(B[i], B[i + 1] + G * ds)
+            y = (A + B) / 2.0
+            y = np.clip(y, m["y0"] - COUPLE_MAX, m["y0"] + COUPLE_MAX)  # lines on genuinely different levels keep a bank between
+            y = np.where(m["pins"], m["hs"], y)
+            m["y"] = np.where(np.isfinite(m["cap"]), np.minimum(y, m["cap"]), y)
+    yv = np.array([lines_meta[l]["y"][k] for l, k in zip(ls, ks)])
+    exc = np.abs(yv[pairs[:, 0]] - yv[pairs[:, 1]]) - allow
+    stats["couple_iters"] = it + 1
+    stats["couple_worst"] = [round(worst0, 2), round(float(exc.max()), 2)]
+    stats["couple_bad_after"] = int((exc > 0.005).sum())
 
 
 def steepness(R, world, thr=(0.08, 0.12, 0.2)):

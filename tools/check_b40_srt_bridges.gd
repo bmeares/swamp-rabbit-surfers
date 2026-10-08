@@ -1,7 +1,7 @@
 extends SceneTree
 # b40 BRIDGES: ride every Swamp Rabbit Trail centreline (world.json "srt" lines, Travelers Rest to Unity / Conestee and the
 # eastern lines) and check what a rider meets. Headless; writes only user:// (use a temp XDG_DATA_HOME).
-#   tools/run_check.sh --timeout=900 check_b40_srt_bridges [-- --near=x,z,r] [-- --step=2] [-- --strict-slope]
+#   tools/run_check.sh --timeout=900 check_b40_srt_bridges [-- --near=x,z,r] [-- --step=2] [-- --strict-slope] [-- --dump=/abs/slopes.json]
 # Every --step m along each line (trail bed b = surface_y(p, under), ribbon r = b + lift_at):
 #   overhead  a collider between r + 0.3 and r + 3.0 m straight above the centreline (a deck too low over the trail, a
 #             beam, a sign): FAIL
@@ -10,7 +10,7 @@ extends SceneTree
 #   buried    the terrain collider more than 0.3 m over the trail's own bed there (surface_y(p, under)): FAIL
 #   snap      ground_y(p, under=true) (crowd trail walkers) or recover-style ground_y(p, near_y = r) more than 1 m
 #             above the ribbon where the line is not itself on a deck / truss / tunnel floor: FAIL
-#   slope     the raster's cross-slope across the 4 m ribbon (h(+2 m) - h(-2 m)) / 4 and either half over 4 %, outside the
+#   slope     the trail surface's (b41: surface_y under, was the raster's) cross-slope across the 4 m ribbon (h(+2 m) - h(-2 m)) / 4 and either half over 4 %, outside the
 #             places other geometry carries the trail (decks, trusses, the Falls glb, the Springer tunnel): reported;
 #             --strict-slope makes it a FAIL. Listed with the zone the grading leaves alone (path_grade.py).
 # Exit 1 on any FAIL. Prints B40B lines and a JSON summary.
@@ -127,14 +127,20 @@ func run() -> void:
 			# cross-slope
 			if not carried:
 				var nrm := dir.orthogonal()
-				var hl: float = w.terrain.height(p.x + nrm.x * 2.0, p.y + nrm.y * 2.0)
-				var hr: float = w.terrain.height(p.x - nrm.x * 2.0, p.y - nrm.y * 2.0)
-				var hc: float = w.terrain.height(p.x, p.y)
+				# b41 TRAIL3: the trail's own surface (surface_y under: the raster, or what carries the trail there: the Paperclip
+				# deck, a Falls district bench walk), not the raster alone
+				var hl: float = w.surface_y(p + nrm * 2.0, true)
+				var hr: float = w.surface_y(p - nrm * 2.0, true)
+				var hc: float = w.surface_y(p, true)
 				var sl := maxf(absf(hl - hr) / 4.0, maxf(absf(hl - hc), absf(hr - hc)) / 2.0 * 0.5)
 				if sl > 0.04:
 					var z := _zone(p)
 					cats[z] = int(cats.get(z, 0)) + 1
 					slopes.append([p, sl * 100.0, z, s[2]])
+	var dump := arg("dump", "")  # b41 TRAIL3: every cross-slope sample as JSON [[x, z, pct, zone, line], ...]
+	if dump != "":
+		var f := FileAccess.open(dump, FileAccess.WRITE)
+		if f: f.store_string(JSON.stringify(slopes.map(func(e): return [snappedf(e[0].x, 0.1), snappedf(e[0].y, 0.1), snappedf(e[1], 0.1), e[2], e[3]])))
 	var bad := 0
 	for k in fails:
 		var cl := _cluster(fails[k])

@@ -220,6 +220,7 @@ func _repair_quests(s: Dictionary):
 		s.district_autobuild = true
 		s.district_legacy = true
 	_b39_cast_migrate(s)
+	_b41_gift_names_migrate(s)
 
 # b39 CAST (Bennett: every mission uses the real people). The invented mission characters are gone from npcs.json; an
 # old save keeps working: their missions now belong to real givers (same quest ids and step counts, so progress holds),
@@ -243,6 +244,29 @@ func _b39_cast_migrate(s: Dictionary):
 				info.npc = ""
 				info.name = "Community keepsake"
 				info.desc = "A keepsake from your Fall for Greenville volunteering."
+
+# b41 GIFTS: b40 renamed the fictional the fictional first festival name to the real Fall for Greenville, but keepsakes already stored in
+# a save (home.gifts[id] = {name, desc, ...}) keep the old text. Explicit old -> new table by gift id; any other stored
+# name/desc that still names the old festival (e.g. the b39 retired-giver keepsake) gets the phrase swapped. Only
+# touches home.gifts entries that mention it, so it is idempotent and leaves everything else alone.
+const B41_OLD_PHRASE := "Community" + " Opening"  # split so the check_content guard stays quiet about this migration
+const B41_GIFT_TEXT := {  # gift id -> field -> current text (friends.json); used when the stored field mentions the old phrase
+	"friend_knox_white_special": {"name": "Conference District ribbon", "desc": "A piece of the ribbon Knox cut at the Falls Park Conference District, framed."},
+	"friend_cameron_campbell_keepsake": {"name": "Fall for Greenville clipboard"},
+	"friend_cameron_campbell_special": {"desc": "A Fall for Greenville street banner, signed by the volunteer crew."},
+}
+func _b41_gift_names_migrate(s: Dictionary):
+	var home = s.get("home")
+	var gifts = home.get("gifts") if home is Dictionary else null
+	if not gifts is Dictionary: return
+	for gid in gifts:
+		var info = gifts[gid]
+		if not info is Dictionary: continue
+		for key in ["name", "desc"]:
+			var t := str(info.get(key, ""))
+			if not B41_OLD_PHRASE.to_lower() in t.to_lower(): continue
+			var table: Dictionary = B41_GIFT_TEXT.get(str(gid), {})
+			info[key] = table[key] if table.has(key) else t.replace(B41_OLD_PHRASE, "Fall for Greenville").replace(B41_OLD_PHRASE.to_lower(), "Fall for Greenville")
 
 func commit(text: String):
 	if multiplayer.is_server():

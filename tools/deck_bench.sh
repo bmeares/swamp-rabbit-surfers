@@ -14,7 +14,8 @@
 # override; the bench save is free play) for that run only.
 # Results: /mnt/data_pool/srs-scratch/b40/deck/bench/<label>/{bench_*.json,perf.log,stdout.log}.
 # Works in Desktop Mode (KWin Xwayland :0) and Game Mode (gamescope Xwayland :0); in Game Mode a window started over ssh
-# may not get focus, so prefer Desktop Mode for timing and note which one was used.
+# may not get focus, so prefer Desktop Mode for timing and note which one was used. Each run wakes the panel
+# (kscreen-doctor --dpms on) and holds a kde-inhibit unit (srs-bench-inhibit, 90 min): a blanked panel gives ~1 fps.
 set -euo pipefail
 DECK=${DECK:-deck@192.168.0.77}
 OUT=${DECK_BENCH_OUT:-/mnt/data_pool/srs-scratch/b40/deck/bench}
@@ -58,6 +59,12 @@ rm -f "$U/event_override.json"
 [ "\$ffg" = 1 ] && echo '{"id":"fall_for_greenville"}' > "$U/event_override.json"
 ls "$U"/logs/bench_*.json 2>/dev/null > /tmp/srs_bench_before.txt || true
 mode=desktop; pgrep -x gamescope >/dev/null && mode=gamescope
+# A blanked panel (DPMS Off after idle) throttles presentation to ~1 fps: wake it and hold an inhibitor (desktop mode).
+if [ "\$mode" = desktop ]; then
+  grep -q On /sys/class/drm/card*-eDP-1/dpms || systemd-run --user --collect --wait -q kscreen-doctor --dpms on
+  systemctl --user is-active -q srs-bench-inhibit || systemd-run --user --collect --unit=srs-bench-inhibit -q kde-inhibit --power --screenSaver sleep 5400
+fi
+echo "DPMS \$(cat /sys/class/drm/card*-eDP-1/dpms)"
 echo "MODE \$mode PWR \$(cat /sys/class/power_supply/BAT1/status) \$(cat /sys/class/power_supply/BAT1/capacity)% LOAD \$(cut -d' ' -f1-3 /proc/loadavg)"
 cd "$GAME_DIR"
 echo "CMD XDG_DATA_HOME=$XD ./swamp_rabbit_surfers.x86_64 --resolution 1280x800 --fullscreen --max-fps 60 --rendering-method \$rm -- --perf --steam-deck --quality=\$q \$*"

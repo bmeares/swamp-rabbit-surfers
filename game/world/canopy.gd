@@ -40,6 +40,46 @@ const PALETTE := {
 		"loblolly_pine": ["#2C4A32", "#3A5A3A"], "southern_magnolia": ["#28442A", "#384F33"]},
 }
 
+# b41 TREES2: limbed-up street trees (assets-src/build_tree_canopy.py LIMBED: crown raised on a longer clear trunk, as the
+# City prunes trees over sidewalks), ids <species>_limbed_<age>. world_builder plants them only where a real street tree's
+# crown would hang below CROWN_CLEAR over a walk. They are canopy-only: their glb paths are virtual ps2 paths that src()
+# resolves to the canopy file (or, with the canopy off, to the base ps2 tree); colours and bark are the base species'.
+const LIMB := "_limbed"
+# Flip back (art change, Bennett approves): LIMBED_ON = false, or SRS_LIMBED=0 at launch, plants the base trees as POLISH2
+# left them (kept as surveyed, crowns low over the walk). Changing it changes the world: rebake the launch caches.
+const LIMBED_ON := true
+static var _limbed_on := -1
+static func limbed_on() -> bool:
+	if _limbed_on < 0:
+		var e := OS.get_environment("SRS_LIMBED")
+		_limbed_on = int(e == "1" if e != "" else LIMBED_ON)
+	return _limbed_on == 1
+
+static func is_limbed(id: String) -> bool:
+	return id.contains(LIMB + "_") or id.ends_with(LIMB)
+
+static func _base(sp: String) -> String:  # palette / bark species of a (limbed) species
+	return sp.replace(LIMB, "")
+
+static var _meta := {}
+static func meta() -> Dictionary:
+	if _meta.is_empty() and FileAccess.file_exists(DIR + "canopy_meta.json"):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(DIR + "canopy_meta.json"))
+		_meta = d if d is Dictionary else {"_": {}}
+	return _meta
+
+# The limbed variant of a base tree id, "" when there is none (or the canopy is off: the ps2 trees have no limbed twins).
+static func limbed_id(id: String) -> String:
+	var age := id.get_slice("_", id.get_slice_count("_") - 1)
+	var lid := id.trim_suffix("_" + age) + LIMB + "_" + age
+	return lid if on() and limbed_on() and meta().has(lid) and ResourceLoader.exists(DIR + lid + ".glb") else ""
+
+# A limbed id's tree height (m at planting scale 1) and its impostor height for card scaling (= its height: the family
+# card's own json frames it); -1 when unknown.
+static func limbed_height(id: String) -> float:
+	var e = meta().get(id.trim_suffix("_lod1"))
+	return float(e.height_m) if e is Dictionary else -1.0
+
 static var _on := -1
 static var mats := {}       # canopy glb path -> ShaderMaterial
 static var season := "summer"
@@ -67,10 +107,13 @@ static func _id(path: String) -> String:
 	var age := b.get_slice("_", b.get_slice_count("_") - 1)
 	if not age in ["young", "medium", "mature"]:
 		return ""
-	return b if b.trim_suffix("_" + age) in IDS else ""
+	return b if _base(b.trim_suffix("_" + age)) in IDS else ""
 
 # The glb to load for a foliage path: its canopy twin when the canopy is on.
 static func src(path: String) -> String:
+	if is_limbed(path.get_file()) and not path.begins_with(DIR):  # b41: a limbed id's virtual ps2 path
+		var lp := DIR + path.get_file()
+		return lp if on() and ResourceLoader.exists(lp) else path.replace(LIMB, "")
 	if not path.begins_with("res://assets/v2/foliage/") or path.begins_with(DIR) or not on():
 		return path
 	var id := _id(path)
@@ -82,6 +125,8 @@ static func src(path: String) -> String:
 	return cp if _exists[cp] else path
 
 static func imp_json(id: String) -> String:
+	if not on() and is_limbed(id):  # b41: the base tree's sprite when the canopy is off
+		return "res://assets/v2/foliage/ps2/%s_impostor.json" % id.replace(LIMB, "")
 	if not on() or _id(id + ".x") == "":
 		return ""
 	var js := DIR + id + "_impostor.json"
@@ -91,6 +136,7 @@ static func _sp(id: String) -> String:
 	return id if id in SHRUB_IDS else id.substr(0, id.rfind("_"))
 
 static func _row(sp: String, s: String) -> Array:
+	sp = _base(sp)
 	var r: Array = PALETTE.get(s, {}).get(sp, SUMMER[sp])
 	return r
 
@@ -99,7 +145,7 @@ static func material(path: String, s: String) -> ShaderMaterial:
 		return mats[path]
 	var m := ShaderMaterial.new()
 	m.shader = load(SHADER)
-	var sp := _sp(_id(path))
+	var sp := _base(_sp(_id(path)))
 	m.set_shader_parameter("bark_color", Color(BARK.get(sp, "#4F4238")))
 	m.set_shader_parameter("leaf_roughness", 0.55 if sp == "southern_magnolia" else 0.85)  # glossy magnolia leaves
 	m.set_meta("canopy_sp", sp)

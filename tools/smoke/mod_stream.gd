@@ -26,7 +26,7 @@ func run(s) -> void:
 			d -= ROUTE[i - 1].distance_to(ROUTE[i])
 			i += 1
 		at = ROUTE[i - 1].lerp(ROUTE[i], clampf(d / maxf(ROUTE[i - 1].distance_to(ROUTE[i]), 0.01), 0.0, 1.0))
-		var g: Vector3 = host.ground(at)
+		var g: Vector3 = host.ground(at, false, true, p.global_position.y)  # b41: the surface nearest the rider (a deck overhead is not "the ground" under the SRT)
 		if frames % 10 == 0 and p.global_position.y < g.y - 3.0:
 			below += 1
 			s.note("under the ground at %s: rider y %.1f, ground %.1f" % [at, p.global_position.y, g.y])

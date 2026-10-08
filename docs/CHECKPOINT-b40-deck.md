@@ -129,7 +129,7 @@ Steps (all as user deck, no sudo):
   - pre-seed tested against the live `stable.json` (2.19.0 pack, sha verified, 573 MB in ~10 s on the LAN).
   - Rehearsal files are deleted.
 
-## 4. To do when main says 2.20.0 is published
+## 4. Steps for the 2.20.0 run (done 2026-10-08, see §5)
 ```
 tools/deck_install.sh                                    # installs 2.20.0 from stable-abi3.json, art, Steam restart
 tools/deck_install.sh --info                             # expect README 2.20.0, updates3/active.json 2.20.0 abi 3
@@ -144,7 +144,7 @@ Note whether the Deck is in Game Mode or Desktop Mode. The baseline is Desktop M
 focus under gamescope; switch to Desktop Mode for the bench if it doesn't show.
 
 ## Open issues / notes for main
-- **The Deck default is Ultra and runs at about 32 fps (main-thread bound: pump `_mm_build`, traffic).** Low gives about 55 fps. If
+- (2.19.0; **2.20.0 Ultra is ~46 fps, see §5**) **The Deck default is Ultra and runs at about 32 fps (main-thread bound: pump `_mm_build`, traffic).** Low gives about 55 fps. If
   "Deck and Android perf matter" means the default should hit 40+ fps, the options are making Low/High the Deck default, or
   cutting the Ultra pump/traffic cost on the Deck. That is main's call; I changed nothing.
 - The playtester runs Ultra with `render_resolution` "480p". The bench uses the tier's own scale (Auto). The playtester's own
@@ -157,3 +157,62 @@ focus under gamescope; switch to Desktop Mode for the bench if it doesn't show.
 
 ## Invented mechanics
 None.
+
+## 5. 2.20.0 installed and timed (2026-10-08)
+
+**Art re-run (22:22, main's new Mac renders).** `--art-only` installed the new hero, wide and portrait art; the logo is unchanged.
+Steam's library page shows them: `/mnt/data_pool/srs-scratch/b40/deck/steam_art_desktop2.png`.
+
+**Install (08:51).** Command: `tools/deck_install.sh` (the published channel).
+- **Installer:** releases/2.20.0 linux tar.gz. README says "Swamp Rabbit Surfers 2.20.0".
+- **Pre-seeded pack:** e4b42575… (425,781,916 B, sha verified), with `updates3/active.json` = 2.20.0 abi 3.
+- **Shortcut:** UNCHANGED (same path). The new art and the rabbit `icon.png` are in place, and Steam came back up after 21 s.
+- **Backup:** `backup/userdata-20261008T085104.tgz` here and on the Deck. The old install is
+  `~/Games/SwampRabbitSurfers.prev-20261008T085104`.
+
+**First launch.** I started `launch.sh` as a user unit, the same way Steam launches it (Ultra, the player's settings).
+- **Legacy clean-up:** `clean_legacy()` deleted all of `updates2/` (968 MB).
+- **Update state:** `updates3/` holds the 2.20.0 pack, `active.json` and `channel.json`. There is no `starting` trial marker
+  and no `failed.json`, so the launch reached the title.
+- **No banner:** the cached `channel.json` carries no `message` and `installer_abi` is 3, so neither the farewell nor the
+  fresh-install banner can show.
+- **Saves and settings untouched:** `slot_1/4/5.json`, `slots.json` and `settings.json` keep their 2026-10-07 timestamps.
+- **Not visually confirmed:** I couldn't get a screenshot of the title. Spectacle fails on the fullscreen game, and an x11grab
+  of Xwayland comes out blank. The evidence above is from the files.
+
+**Bench gotcha (fixed in deck_bench.sh).**
+- The first b41 attempt ran at **1 fps** from the title onwards, with process_ms ~970 and almost no span time.
+- The cause: after the overnight idle, the panel was blanked (`/sys/class/drm/card*-eDP-1/dpms` = Off), and KWin then
+  presents about once a second.
+- `deck_bench.sh` now wakes the panel (`kscreen-doctor --dpms on`) and holds a `kde-inhibit --power --screenSaver` unit
+  (`srs-bench-inhibit`) for each run, and logs `DPMS On`.
+- The first launch above probably also ran at ~1 fps. It still reached the title.
+
+**Results (2.20.0 vs 2.19.0, same commands, Desktop Mode, panel on, warm caches after one warm-up city run per quality):**
+
+| run | 2.19.0 fps | 2.20.0 fps | p50 ms | p99 ms | ≥50 ms hitches | ≥100 ms hitches | max ms |
+|---|---:|---:|---|---|---|---|---|
+| Ultra city | 32.5 | **46.8** | 28.8 → 22.1 | 76.4 → 37.0 | 117 → 7 | 9 → 1 | 1149 → 118 |
+| Ultra Falls still | 31.6 | **44.3** | 31.4 → 23.6 | 43.2 → 32.9 | 4 → 0 | 0 → 0 | 74 → 46 |
+| Ultra SRT (north) | 34.2 | **45.5** | 29.5 → 22.7 | 56.6 → 37.2 | 139 → 7 | 0 → 0 | 98 → 59 |
+| Ultra city + FFG | 32.5 | **45.6** | 29.5 → 22.6 | 72.4 → 36.9 | 117 → 3 | 1 → 0 | 102 → 68 |
+| Low city | 55.0 | **56.4** | 18.1 → 18.1 | 35.8 → 33.6 | 28 → 12 | 0 → 0 | 77 → 81 |
+| Low Falls still | 55.6 | **58.4** | 17.9 → 17.5 | 31.1 → 28.9 | 5 → 1 | 1 → 0 | 100 → 52 |
+| Low SRT (north) | 54.9 | **57.8** | 18.5 → 17.4 | 35.6 → 31.0 | 56 → 12 | 1 → 0 | 117 → 88 |
+| Low city + FFG | 51.9 | **57.1** | 19.5 → 17.7 | 44.6 → 33.7 | 44 → 6 | 1 → 0 | 105 → 77 |
+
+- **Ultra (the Deck default): +40 % fps** (about 32 → 46), p99 roughly halved, and ≥ 50 ms hitches down 94-97 %. The remaining
+  hitches are spread between `pump`, `stream_plan` and `colliders`; the old traffic spikes are gone from the top causes.
+- **Low:** +1.4 to +5 fps, and much fewer ≥ 50 ms hitches.
+- **Fall for Greenville now costs nothing measurable** on either tier. It is active in those runs: events go from 0.07 to
+  0.2 ms per frame, and primitives rise 1.96 M → 2.27 M on Low and 3.21 M → 3.45 M on Ultra.
+- Load to the world is ~16-18 s warm, as before. A cold first world build (empty tile/build caches, as every player has after
+  the 2.20 install) took 178 s at the 1 fps of a blanked panel, so it is not representative. Normal cold builds are faster.
+- Raw: `/mnt/data_pool/srs-scratch/b40/deck/bench/b41_*`, `warm_b41_*`, `suite_b41.log`. The failed 1 fps attempt is
+  `suite_b41.log.dpms-off`.
+
+**Cleanup:**
+- `~/srs-deckcpu` (1.1 GB) and `~/srs-hitch2` (597 MB) are deleted.
+- The inhibitor is stopped.
+- Left on the Deck: `~/srs-bench` (514 MB, the isolated bench user dir; `rm -rf` it when no more Deck timing is planned), `~/srs-backup`,
+  `~/srs-install`, `~/Games/SwampRabbitSurfers.prev-20261008T085104` (77 MB, the ABI-2 rollback) and the old 2.7.0 tarball.
