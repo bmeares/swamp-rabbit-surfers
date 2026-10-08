@@ -545,6 +545,10 @@ func _play_tour(id: String):
 	if env:  # the tour is a daylight tour: a night or dawn finale borrows late afternoon light, restored afterwards
 		if float(env.hour) < 7.5 or float(env.hour) > 18.6: env.set_hour(17.4)
 		env.frozen = true
+	# b40 FINALE: Knox has just declared Fall for Greenville open: Main St closes and dresses now, under the black, so the
+	# props, crowds and the instant closure (no cars driving out on camera) are in place before anything is shown
+	if str(sc.get("festival", "")) != "":
+		_open_festival(str(sc.festival), float(env_was.get("hour", -1.0)))
 	prev_cam = get_viewport().get_camera_3d()
 	cam = Camera3D.new()
 	cam.fov = 55
@@ -614,6 +618,8 @@ func _play_tour(id: String):
 		cam.global_transform = tour_pose(last_shot, 1.0)
 		view.set_dim(0.62)
 		view.fade.color.a = 0.0
+		var ep := epilogue_shot(sc)
+		if not ep.is_empty(): _pre_stream([ep])  # b40 FINALE: the festival street streams in during the credits
 		for ci in sc.credits.size():
 			var c: Dictionary = sc.credits[ci]
 			if _skip or _abort: break
@@ -625,8 +631,10 @@ func _play_tour(id: String):
 			view.show_card(c)
 			await _wait_advance(6.5 + str(c.text).length() / 30.0)
 		view.clear_text()
-		await view.fade_to(1.0, 0.9)
+		await view.fade_to(1.0, 0.9 if ep.is_empty() or _skip or _abort else EPI_DIP_OUT)
 		tour_shot = ""
+		if not ep.is_empty() and not (_skip or _abort):
+			await _play_epilogue(ep, who, env, env_was)
 	elif not _abort:
 		await view.fade_to(1.0, 0.3)
 	_music_stop()
@@ -637,6 +645,90 @@ func _play_tour(id: String):
 	_close()
 	main.msg = "The story is complete! Neighbors have Rabbit Bucks gigs now: look for $ over their heads. Or just explore."
 	await _fade_in()
+
+# --- b40 FINALE: the finale opens the festival ----------------------------------------------------------------------
+# Bennett: after Knox's ribbon-cutting, Knox declares Fall for Greenville open; Main St closes and dresses for it (the
+# Events API holds the real event for the rest of that game day, whatever the calendar says: Events.hold_story_festival),
+# and after the credits the closing shot glides down the festival street (evening if the finale is at night) while the
+# finale cue rings out and the festival music takes over. Then free roam, with the festival (and its taste tour) on.
+const EPI_DIP_OUT := 0.45
+const EPI_FADE_IN := 0.6
+
+func _ev() -> Node:
+	return get_node_or_null("/root/Events")
+
+func _open_festival(eid: String, from_h: float):
+	var ev := _ev()
+	if ev == null or not ev.has_method("hold_story_festival") or not ev.defs.has(eid): return
+	# the seasonal "Seasonal event: Fall for Greenville" welcome toast would land over the first shot: count it as seen
+	for n in get_tree().root.find_children("Seasonal", "", true, false):
+		if n.has_method("state") and n.has_method("season_year") and n.get("defs") is Dictionary and n.defs.has(eid):
+			n.state().seen[eid] = n.season_year()
+	ev.hold_story_festival(eid, from_h)
+
+# The closing shot from the event's own street (Events.main_st_path of its place.main_st), so it follows the footprint:
+# a glide along the centreline from s[0] to s[1] (fractions of the street), up[0] -> up[1] m over the road, looking
+# `ahead` m further up the street. Empty when the event is not on (no Events, or the hold failed).
+func epilogue_shot(sc: Dictionary) -> Dictionary:
+	var ep: Dictionary = sc.get("epilogue", {})
+	var ev := _ev()
+	var eid := str(ep.get("event", sc.get("festival", "")))
+	if ep.is_empty() or ev == null or not ev.defs.has(eid) or not ev.is_active(eid): return {}
+	var pl: Dictionary = ev.defs[eid].get("place", {})
+	if not pl.has("main_st"): return {}
+	var path: PackedVector2Array = ev.main_st_path(pl.main_st)
+	if path.size() < 2: return {}
+	var L: float = ev.path_len(path)
+	var sf: Array = ep.get("s", [0.56, 0.6])
+	var up: Array = ep.get("up", [6.0, 4.0])
+	var a: Vector2 = ev.path_at(path, L * float(sf[0]))[0]
+	var b: Vector2 = ev.path_at(path, L * float(sf[1]))[0]
+	var k: Vector2 = ev.path_at(path, minf(L, L * float(sf[1]) + float(ep.get("ahead", 55.0))))[0]
+	var out := ep.duplicate()
+	out.from = [a.x, a.y, float(up[0])]
+	out.to = [b.x, b.y, float(up[1])]
+	out.look = [k.x, k.y, float(ep.get("look_up", 2.0))]
+	return out
+
+func _play_epilogue(ep: Dictionary, who: String, env, env_was: Dictionary):
+	var entry := {"id": str(ep.get("id", "festival")), "wait_ms": 0, "hold_ms": 0, "shown": false}
+	tour_log.append(entry)
+	tour_shot = entry.id
+	view.set_dim(0.0)
+	if env and not env_was.is_empty():  # evening if the finale is at night (string lights on), else the real daytime hour
+		var h0 := float(env_was.hour)
+		var h := float(ep.get("evening_hour", 19.8)) if h0 < 7.5 or h0 > 18.6 else h0
+		if absf(float(env.hour) - h) > 0.01: env.set_hour(h)
+	cam.global_transform = tour_pose(ep, 0.0)
+	_pre_stream([ep])
+	_music_stop()  # the finale cue rings out (its last chord has played); Audio.music's festival set follows
+	var t0 := Time.get_ticks_msec()
+	while not _tour_ready(ep) and Time.get_ticks_msec() - t0 < TOUR_DIP_WAIT_MS and not _skip and not _abort:
+		await get_tree().process_frame
+	entry.wait_ms = Time.get_ticks_msec() - t0
+	for f in 3: await get_tree().process_frame
+	if _skip or _abort: return
+	view.show_line(_name(who), who, DIFF.text(main, str(ep.text)), false)
+	view.fade_to(0.0, EPI_FADE_IN)
+	entry.shown = true
+	var secs := float(ep.get("secs", 10.0))
+	var done := [false]
+	var cb := func(): done[0] = true
+	view.advanced.connect(cb)
+	var el := 0.0
+	var last := Time.get_ticks_msec()
+	while not _skip and not _abort:
+		await get_tree().process_frame
+		var now := Time.get_ticks_msec()
+		el += minf(0.1, (now - last) / 1000.0)
+		last = now
+		cam.global_transform = tour_pose(ep, el / secs)
+		if done[0] and view.typed() and el > 1.5: break
+		if el >= secs and view.typed() and el >= 2.0 + str(ep.text).length() / 22.0: break
+	if view.advanced.is_connected(cb): view.advanced.disconnect(cb)
+	view.clear_text()
+	if not _abort: await view.fade_to(1.0, 0.9)
+	tour_shot = ""
 
 func _api():
 	var a = get_node_or_null("/root/Audio")

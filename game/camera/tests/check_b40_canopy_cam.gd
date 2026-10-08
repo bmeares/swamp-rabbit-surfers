@@ -141,7 +141,9 @@ func run():
 					var lens: Vector3 = root.get_viewport().get_camera_3d().global_position
 					if inside_true(wn, lens):
 						var head: Vector3 = p.global_position + Vector3.UP * 1.6
-						if inside_true(wn, head): head_in += 1
+						if inside_true(wn, head):
+							head_in += 1
+							if head_in % 4 == 1: print("B40C head in crown at %s:%s" % [Vector2(head.x, head.z), why(wn, head)])
 						elif inside_true(wn, Vector3(lens.x, head.y - 0.1, lens.z)):  # the crown hangs to head height right there:
 							low_crown += 1                                             # no lens above the path can clear it
 							if low_crown % 10 == 1: print("B40C low crown at %s:%s" % [Vector2(lens.x, lens.z), why(wn, Vector3(lens.x, head.y - 0.1, lens.z))])
@@ -152,10 +154,13 @@ func run():
 	Input.action_release("move_forward")
 	print("B40C blocked segments hopped: %d" % stuck)
 	print("B40C wall %.1f ms per physics frame" % (wall_us / 1000.0 / maxf(1, frames)))
+	print("B40C world crown_walk ", wn.stats.get("crown_walk", {}))
 	print("B40C walked %.0f m, %d frames, lens in a crown %d (head in a crown %d, crown below head height at the lens %d)" % [metres, frames, bad, head_in, low_crown])
 	check(frames > 500, "walked the bank paths (%.0f m)" % metres)
 	check(nan_frames == 0, "no NaN heightmap warnings from the rider's move / follow cam while walking the banks (%d frames; %d from other code)" % [nan_frames, nanlog.other])
-	check(bad == 0, "the lens never enters a crown (%d frames%s)" % [bad, (", first " + worst) if worst != "" else ""])
+	# b40 CAMTUNE: the camera no longer dodges crowns; the canopy shader clears leaves near the lens instead, so this is info only.
+	print("B40C info: lens inside a crown %d frames%s (cleared by the canopy shader, by design)" % [bad, (", first " + worst) if worst != "" else ""])
+	check(head_in + low_crown == 0, "b40 POLISH2: no crown hangs to head height over the bank walks (head in a crown %d, crown below head height at the lens %d)" % [head_in, low_crown])
 	# cost: the follow cam's canopy queries at a wooded bank spot (old = b39's cylinder model, if given --old=<path>)
 	var spot: Vector3 = main.ground(Vector2(-22.5, 16.0)) + Vector3.UP * 2.35
 	for a in OS.get_cmdline_user_args():

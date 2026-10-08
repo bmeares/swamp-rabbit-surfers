@@ -22,9 +22,17 @@ with zipfile.ZipFile(apk) as z,zipfile.ZipFile(content/'android-content.zip','w'
   if n.startswith('assets/') and not n.endswith('/'):dest.writestr(n[7:],z.read(n))
 stage=Path(tempfile.mkdtemp(prefix=f'srs-{a.build}-launcher-'))
 for folder in ['addons','launcher','update']:shutil.copytree(game/folder,stage/folder)
-shutil.copy2(game/'icon.png',stage/'icon.png')
+# The launcher IS the installed app, so it needs every icon the presets name (ABI 2 copied only icon.png: Android
+# fell back to Godot's default adaptive background and the Godot-logo monochrome icon).
+for icon in sorted(set(re.findall(r'"res://(icon[^"]*\.png)"',(game/'export_presets.cfg').read_text()))|{'icon.png'}):
+ for f in [icon,icon+'.import']:
+  if (game/f).exists():shutil.copy2(game/f,stage/f)
 settings=(game/'project.godot').read_text().replace('run/main_scene="res://main.tscn"','run/main_scene="res://launcher/main.tscn"')
-settings=re.sub(r'boot_splash/image="[^"]*"','boot_splash/image=""',settings)
+# ABI 3: the launcher keeps the boot splash (ABI 2 blanked it), so the first frame is the game's own still.
+splash=re.search(r'boot_splash/image="res://([^"]*)"',settings)
+if splash and (game/splash[1]).exists():
+ for f in [splash[1],splash[1]+'.import']:(stage/f).parent.mkdir(parents=True,exist_ok=True);shutil.copy2(game/f,stage/f)
+else:settings=re.sub(r'boot_splash/image="[^"]*"','boot_splash/image=""',settings)
 settings+='\n[launcher]\n\ndownload_only=true\n'
 (stage/'project.godot').write_text(settings)
 shutil.copy2(game/'export_presets.cfg',stage/'export_presets.cfg')

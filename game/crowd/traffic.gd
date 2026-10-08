@@ -840,8 +840,23 @@ func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
 	var f2: Vector2 = GEO.tangent(l, car.s) * car.dir
 	car.xz = GEO.at(l, car.s) + GEO.right(f2) * car.lane
 	car.yaw = GEO.yaw(f2)
-	if car.xz.distance_to(crowd.player_xz()) < 160.0 or car.node:
+	var dpl: float = car.xz.distance_squared_to(crowd.player_xz())
+	if car.node and dpl > NODE_FREE_R * NODE_FREE_R and not PerfTelemetry.deckcpu_off:
+		_unnode(car)  # b40 DECKCPU: far again: back to the pool, an instanced box (_far_mm) as for any car this far
+	elif dpl < NODE_R * NODE_R or car.node:
 		_visual(car, dt)
+
+# b40 DECKCPU (Deck Ultra CPU): a car keeps its model node only while it is near; a node used to stay with its car until the
+# car left the 330 m ring, so a ride through town left dozens of full models (two glbs, skeletons) moving at 20 Hz far
+# behind. Beyond NODE_FREE_R (hysteresis over NODE_R) the node goes back to the pool and _far_mm draws the car's box,
+# as it already does for every car spawned out there.
+const NODE_R := 160.0
+const NODE_FREE_R := 200.0
+func _unnode(car: Dictionary):
+	remove_child(car.node)
+	if not pool.has(car.model): pool[car.model] = []
+	pool[car.model].append(car.node)
+	car.node = null
 
 func _proximity(car: Dictionary, f: Vector2):
 	var c := Vector2i(floori(car.xz.x / CAR_BIN), floori(car.xz.y / CAR_BIN))
@@ -1018,11 +1033,12 @@ func _visual(car: Dictionary, dt: float):
 		for m in car.node.get_meta("mats"):
 			m.set_shader_parameter("paint", car.paint)
 	var n: Node3D = car.node
-	n.position = Vector3(car.xz.x, _gy(car, 1.0), car.xz.y)  # ground re-sampled every metre (perf round)  # main.ground: the street surface (ribbon lift incl.)
+	var dp: float = car.xz.distance_to(crowd.player_xz())
+	# ground re-sampled every metre (perf round), every 3 m past MID_R (b40 DECKCPU: a far car's height error is sub-pixel)
+	n.position = Vector3(car.xz.x, _gy(car, 1.0 if dp < MID_R or PerfTelemetry.deckcpu_off else 3.0), car.xz.y)  # main.ground: the street surface (ribbon lift incl.)
 	n.rotation.y = car.yaw
 	car.wheel += car.v * dt
 	var rad: float = models[car.model][2]
-	var dp: float = car.xz.distance_to(crowd.player_xz())
 	if dp > 90.0:
 		return  # wheels: not visible spinning this far
 	var skels: Array = n.get_meta("skels")

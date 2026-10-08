@@ -523,16 +523,16 @@
       "lines": ["Falls Park used to be hidden under the Camperdown Bridge. It came down in 2002 so people could see the falls again.", "Liberty Bridge opened in 2004. It curves out over the falls and hangs from one side.", "Unity Park opened in 2022. It brings together two parks and two parts of the city's history.", "A great city has a great park at its heart. Greenville has a few.", "Everyone says the same thing: you showed up and helped. Thank you."],
       "keepsake": {"name": "Falls Park pin", "desc": "An enamel pin of the falls under Liberty Bridge.", "kind": "shelf", "color": "5fa8c8"},
       "outfit": ["outfit_business", "hat_helmet"],
-      "special": {"name": "Community Opening ribbon", "desc": "A piece of the ribbon from the Community Opening, framed.", "kind": "wall", "color": "e3bb63"},
+      "special": {"name": "Conference District ribbon", "desc": "A piece of the ribbon Knox cut at the Falls Park Conference District, framed.", "kind": "wall", "color": "e3bb63"},
       "moment": ["Come stand at the rail. Listen to the water.", "People said we couldn't give the river back to the city. Look at it now.", "This is your city too. Thank you for helping build it."]
     },
     "cameron_campbell": {
       "loves": ["coffee_beans", "pastry_box"], "likes": ["coffee", "baked", "flowers"], "dislikes": ["takeout_box"],
       "love_line": "Coffee! You have no idea how much this helps on a setup morning.",
       "lines": ["Main Street works because a lot of small things go right at once: trees, sidewalks, benches, people.", "Downtown projects are mostly logistics. Who needs what, where, and by when.", "Court Square is where Main Street meets Court Street. Everybody passes through it sooner or later.", "A clean sidewalk is the first thing a visitor notices and the last thing they remember.", "You show up, you help, and nobody has to ask twice. Thank you."],
-      "keepsake": {"name": "Community Opening clipboard", "desc": "A well-used clipboard with every box checked.", "kind": "wall", "color": "3e5c76"},
+      "keepsake": {"name": "Fall for Greenville clipboard", "desc": "A well-used clipboard with every box checked.", "kind": "wall", "color": "3e5c76"},
       "outfit": ["outfit_gardener", "neck_bandana_peach"],
-      "special": {"name": "Main Street banner", "desc": "A Community Opening street banner, signed by the volunteer crew.", "kind": "wall", "color": "2f7d5b"},
+      "special": {"name": "Main Street banner", "desc": "A Fall for Greenville street banner, signed by the volunteer crew.", "kind": "wall", "color": "2f7d5b"},
       "moment": ["Walk Main Street with me for a minute.", "Every tree, bench and crosswalk out here was somebody's project once.", "Now some of it is yours too. Thank you."]
     },
     "shanna_raines": {

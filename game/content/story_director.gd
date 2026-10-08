@@ -16,6 +16,7 @@ var subtitle: Label
 var skip: Button
 var lower: PanelContainer
 var upper: PanelContainer
+var hold := 6.0  # b40 STORYTEXT: the chapter scene's reading time (mission_complete.gd hold_for, at least 6 s)
 var borrowed := false  # b34: panel is a cutscene's root (content/cutscenes.gd), lent so other systems wait for it
 func enqueue(title: String, text: String, finished := Callable()):
 	queue.append({"title":title,"text":text,"finished":finished})
@@ -40,6 +41,8 @@ func _process(dt):
 		return
 	if not panel:
 		if queue.is_empty() or ControllerUI.blocks_gameplay() or life.inside or not life.concert_return.is_empty(): return
+		var vc = life.main.content.get("mission_complete") if life.main.content else null
+		if is_instance_valid(vc) and vc.active(): return  # b40: never over the victory card (layer 22 would cover it)
 		var next: Dictionary = queue.pop_front()
 		if next.has("cutscene") and life.main.get("cutscenes"):
 			life.main.cutscenes.play(next.cutscene, next.finished)
@@ -47,7 +50,7 @@ func _process(dt):
 		begin(next)
 		return
 	elapsed += dt
-	if elapsed >= 6.0:
+	if elapsed >= hold:
 		finish()
 		return
 	var t := smoothstep(0.0,1.0,clampf(elapsed/2.8,0,1))
@@ -73,6 +76,7 @@ func begin(scene: Dictionary):
 	poses = [shot(focus,focus-facing*5+side*3+Vector3.UP*2.2),shot(focus,focus-facing*3-side*2+Vector3.UP*.7)]
 	callback = scene.finished
 	elapsed = 0
+	hold = maxf(6.0, preload("res://ui/mission_complete.gd").hold_for(str(scene.title) + " " + str(scene.text)) + 1.0)
 	panel = Control.new()
 	panel.name = "StoryScene"
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -114,8 +118,8 @@ func layout():
 	if not panel: return
 	var dp: float = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if preload("res://ui/touch_controls.gd").wanted() else 1.0
 	panel.theme = life.main.menus.touch_theme(dp)
-	caption.add_theme_font_size_override("font_size",int(20*dp))
-	subtitle.add_theme_font_size_override("font_size",int(18*dp))
+	caption.add_theme_font_size_override("font_size",int(24*dp))  # b40: 20 / 18 were too small to read on a Deck or phone
+	subtitle.add_theme_font_size_override("font_size",int(22*dp))
 	skip.custom_minimum_size = Vector2(180,48)*dp
 	for matte in [upper,lower]:
 		var style := StyleBoxFlat.new()

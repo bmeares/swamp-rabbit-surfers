@@ -65,7 +65,7 @@
       "reward_bucks": 100,
       "unlock": "bike",
       "requires": null,
-      "intro": "Cameron Campbell checks a clipboard. “Community Opening logistics, part one: the Cafe's bread needs to get to Unity Park, and somebody should walk the trail north to Travelers Rest to see how it feels for visitors. Do that and you've earned a proper set of wheels.”",
+      "intro": "Cameron Campbell checks a clipboard. “Fall for Greenville logistics, part one: the Cafe's bread needs to get to Unity Park, and somebody should walk the trail north to Travelers Rest to see how it feels for visitors. Do that and you've earned a proper set of wheels.”",
       "completed_line": "Bread delivered, trail walked, bike earned. That one's complete. Thanks for doing the legwork!"
     },
     {
@@ -584,7 +584,7 @@
       "reward_bucks": 120,
       "unlock": null,
       "requires": null,
-      "intro": "Cameron flips to a transit map. “Plenty of Community Opening visitors will come downtown on Greenlink. Ride the bus from the Hughes Main Library to the Hyatt and tell me how it went.”",
+      "intro": "Cameron flips to a transit map. “Plenty of Fall for Greenville visitors will come downtown on Greenlink. Ride the bus from the Hughes Main Library to the Hyatt and tell me how it went.”",
       "completed_line": "Library to the Hyatt on Greenlink. That one's complete. Thanks for riding it for us!"
     },
     {
@@ -1375,7 +1375,7 @@
       "id": "q_courier_sprint",
       "giver": "cameron_campbell",
       "title": "Courier Sprint",
-      "description": "Two rush parcels across downtown for the Community Opening: the Hyatt to Fluor Field, then the Peace Center to Hampton Station.",
+      "description": "Two rush parcels across downtown for Fall for Greenville: the Hyatt to Fluor Field, then the Peace Center to Hampton Station.",
       "steps": [
         {
           "type": "deliver",
@@ -1411,7 +1411,7 @@
       "reward_bucks": 300,
       "unlock": null,
       "requires": null,
-      "intro": "Cameron hands you two labeled parcels. “Two rush deliveries for the Community Opening: the Hyatt to Fluor Field, then the Peace Center to Hampton Station. Fast is good; safe is better.”",
+      "intro": "Cameron hands you two labeled parcels. “Two rush deliveries for Fall for Greenville: the Hyatt to Fluor Field, then the Peace Center to Hampton Station. Fast is good; safe is better.”",
       "completed_line": "Both parcels delivered. That one's complete. Thank you!"
     },
     {
@@ -1561,7 +1561,7 @@
       "story": true,
       "repeatable": false,
       "vehicle_reward": "bike",
-      "intro": " Mike adds, “The neighbors are preparing a community opening. Delivering dinner is a good way to learn who makes this city feel like home.”",
+      "intro": " Mike adds, “The neighbors are getting ready for Fall for Greenville. Delivering dinner is a good way to learn who makes this city feel like home.”",
       "completed_line": "That's the job done — the bike's yours, and 5 McHan St got their pizza hot. Thanks for the delivery! No more shifts needed; go enjoy the ride.",
       "chapter": 1
     },
@@ -1569,7 +1569,7 @@
       "id": "q_steve_concert",
       "giver": "steve_eager",
       "title": "Greenville Takes the Stage",
-      "description": "Rehearse the community-opening music with Steve. Play through the song and reach the note goal shown on the track (40% of the cues on Easy), then return to Steve. Retries are free.",
+      "description": "Rehearse Steve's music for Fall for Greenville. Play through the song and reach the note goal shown on the track (40% of the cues on Easy), then return to Steve. Retries are free.",
       "steps": [
         {
           "type": "concert",
@@ -1908,7 +1908,7 @@
       "id": "q_tima_daycare",
       "giver": "tima_belge",
       "title": "Room to Grow",
-      "description": "Build Tina's daycare play yard piece by piece and carry the play kits to the downtown opening.",
+      "description": "Build Tina's daycare play yard piece by piece and carry the play kits downtown.",
       "steps": [
         {
           "type": "service",
@@ -2067,7 +2067,7 @@
             {
               "place": "story:tour_main",
               "label": "Tell Shannon on Main Street",
-              "note": "Shannon's bringing her visitors back for the opening.",
+              "note": "Shannon's bringing her visitors back for Fall for Greenville.",
               "radius": 10.0,
               "hold_seconds": 1.0
             },
@@ -2557,7 +2557,7 @@
       "duration": "10–15 min",
       "reward_bucks": 500,
       "description": "Help Tina make a Unity Park map for a family meet-up. Fit a welcome kit onto one cart, test the walking route with full stops, and photograph Honor Tower from the ground.",
-      "intro": "Tina wants the Community Opening map to work for families who have never visited before. She unfolds a map that is almost entirely arrows. “I asked families where they wanted to go. Apparently the answer is everywhere.”",
+      "intro": "Tina wants the Fall for Greenville map to work for families who have never visited before. She unfolds a map that is almost entirely arrows. “I asked families where they wanted to go. Apparently the answer is everywhere.”",
       "outro": "Tina draws one last dotted line and hands you a copy. “A map that shows how a family spends a good afternoon together. That's the one I wanted.” Your stops become the meet-up's route.",
       "souvenir": {
         "id": "souvenir_unity_map",
@@ -2836,7 +2836,7 @@
       "duration": "10–15 min",
       "reward_bucks": 550,
       "description": "Help Shannon build a garden guide for Cleveland Park's visitors. Walk an observation circuit, balance a habitat plan, and deliver plant labels after a Rock Quarry Garden photo stop.",
-      "intro": "Shannon is preparing a garden stop for the Community Opening's visitors, with room to pause and notice the small neighbors. “A good garden guide should help you look up from the guide. Shall we test that theory?”",
+      "intro": "Shannon is preparing a garden stop for Fall for Greenville visitors, with room to pause and notice the small neighbors. “A good garden guide should help you look up from the guide. Shall we test that theory?”",
       "outro": "Shannon tucks a monarch-shaped bookmark into your notebook. “You gave the little things enough room in the plan.” Your route becomes the visitors' garden walk.",
       "souvenir": {
         "id": "souvenir_monarch_bookmark",
@@ -3023,7 +3023,7 @@
       "duration": "10–15 min on campus",
       "reward_bucks": 750,
       "description": "Help Steve make an audio postcard about the Furman Bell Tower. Echo three short chime phrases, walk a lakeside circuit, and connect a new photograph to the tower's two-campus history.",
-      "intro": "Steve hums three notes. “I want a little audio postcard from Furman for the Community Opening: a tune, the lake, and the story of the Bell Tower. Help me give it a beginning, middle and end?”",
+      "intro": "Steve hums three notes. “I want a little audio postcard from Furman for Fall for Greenville: a tune, the lake, and the story of the Bell Tower. Help me give it a beginning, middle and end?”",
       "outro": "Steve plays the finished postcard: a short tune, the lakeside walk, and the story of two campuses. “Now it sounds like being somewhere with a friend.” You keep a little three-note chime card.",
       "souvenir": {
         "id": "souvenir_three_note_bell",
@@ -3220,7 +3220,7 @@
       "duration": "12–18 min",
       "reward_bucks": 700,
       "description": "Supply a bike repair afternoon at Hampton Station. Balance the pannier load, collect a parcel at the Cafe, ride a three-stop relay, and print the crew's little spoke-card emblem.",
-      "intro": "Mary is lining up volunteers for a bike repair afternoon at Hampton Station before the Community Opening. “Wheels need tools, tubes and somebody to carry them. Can you be our supply rider?”",
+      "intro": "Mary is lining up volunteers for a bike repair afternoon at Hampton Station before Fall for Greenville. “Wheels need tools, tubes and somebody to carry them. Can you be our supply rider?”",
       "outro": "Mary clips a small spoke card onto your wheel. “Official mark of a successful supply run.” The repair afternoon has what it needs.",
       "souvenir": {
         "id": "souvenir_neighbor_spoke_card",
@@ -3434,7 +3434,7 @@
       "duration": "15–20 min",
       "reward_bucks": 650,
       "description": "Make a print for a West End neighborhood exchange. Collect exterior texture studies, solve a nine-pad printing puzzle, and carry the edition to a small West End display.",
-      "intro": "Shanna Raines lays out old photographs of West End storefronts. “Neighbors are trading prints of their own streets for the Community Opening. Study the brickwork and windows, pull a clean proof, and the exchange gets a picture made by the people who live here.”",
+      "intro": "Shanna Raines lays out old photographs of West End storefronts. “Neighbors are trading prints of their own streets for Fall for Greenville. Study the brickwork and windows, pull a clean proof, and the exchange gets a picture made by the people who live here.”",
       "outro": "Shanna numbers the first clean print and hands it to you. “You can walk past a place a hundred times before you notice its rhythm. Now you have a little of that rhythm to take home.” The exchange keeps the rest of your edition.",
       "souvenir": {
         "id": "souvenir_west_end_print",
@@ -4067,19 +4067,19 @@
       "region": "Unity Park",
       "duration": "8–15 min",
       "reward_bucks": 450,
-      "description": "Help Tina get Unity Park ready for families before the Community Opening. Bag litter at three short outdoor stops, leave the paths clean, and earn a reusable trail flask.",
+      "description": "Help Tina get Unity Park ready for families before Fall for Greenville. Bag litter at three short outdoor stops, leave the paths clean, and earn a reusable trail flask.",
       "intro": "Tina holds up a pair of gloves. “Before we invite every family in town, let's make this somewhere they feel welcome. Three little stops, one much nicer afternoon.”",
-      "outro": "Tina ties the last bag. “That's twelve fewer things between a family and a nice walk.” Your Swamp Rabbit Trail Flask restores energy 20% faster. The opening now has a clean welcome route.",
+      "outro": "Tina ties the last bag. “That's twelve fewer things between a family and a nice walk.” Your Swamp Rabbit Trail Flask restores energy 20% faster. The festival now has a clean welcome route.",
       "souvenir": {
         "id": "souvenir_cleanville_kit",
         "name": "Make Greenville Cleanville Keepsake",
-        "description": "Tina ties the last bag. “That's twelve fewer things between a family and a nice walk.” Your Swamp Rabbit Trail Flask restores energy 20% faster. The opening now has a clean welcome route."
+        "description": "Tina ties the last bag. “That's twelve fewer things between a family and a nice walk.” Your Swamp Rabbit Trail Flask restores energy 20% faster. The festival now has a clean welcome route."
       },
       "sources": [
         {
           "title": "City of Greenville · Get Involved",
           "url": "https://www.greenvillesc.gov/get-involved",
-          "note": "City volunteer opportunities inspire the setting. Cleanville and the Community Opening are fictional game content, not official city programs."
+          "note": "City volunteer opportunities inspire the setting. Fall for Greenville is a real festival; Cleanville and the volunteer prep for it are fictional game content, not official city or festival programs."
         }
       ],
       "steps": [
@@ -4222,9 +4222,9 @@
       "region": "Springer Street Tunnel",
       "duration": "6–12 min",
       "reward_bucks": 400,
-      "description": "Cameron needs the Springer Street Tunnel ready for Community Opening walkers. Bag the litter at both tunnel mouths on the Swamp Rabbit Trail, photograph the tunnel, then report back to Cameron at Court Square.",
-      "intro": "Cameron Campbell pulls on a pair of work gloves. “The Springer Street Tunnel takes the Swamp Rabbit Trail under Church Street, and lots of Community Opening walkers will come through it. Let's make both ends something we're proud of.”",
-      "outro": "Cameron checks the last box on the clipboard. “Clean at both ends. That's the first thing a visitor notices and the last thing they remember.” The tunnel is ready for the opening.",
+      "description": "Cameron needs the Springer Street Tunnel ready for Fall for Greenville walkers. Bag the litter at both tunnel mouths on the Swamp Rabbit Trail, photograph the tunnel, then report back to Cameron at Court Square.",
+      "intro": "Cameron Campbell pulls on a pair of work gloves. “The Springer Street Tunnel takes the Swamp Rabbit Trail under Church Street, and lots of Fall for Greenville walkers will come through it. Let's make both ends something we're proud of.”",
+      "outro": "Cameron checks the last box on the clipboard. “Clean at both ends. That's the first thing a visitor notices and the last thing they remember.” The tunnel is ready for the festival.",
       "souvenir": {
         "id": "souvenir_springer_grabber",
         "name": "Springer Street Litter Grabber",
@@ -4234,7 +4234,7 @@
         {
           "title": "Greenville County Rec · Prisma Health Swamp Rabbit Trail",
           "url": "https://greenvillerec.com/swamprabbit/",
-          "note": "The Swamp Rabbit Trail passes through the Springer Street Tunnel under Church Street. The cleanup and the Community Opening are fictional game activities, not official city programs."
+          "note": "The Swamp Rabbit Trail passes through the Springer Street Tunnel under Church Street. The cleanup is a fictional game activity, not an official city or Fall for Greenville program."
         }
       ],
       "steps": [
@@ -4374,13 +4374,13 @@
       "region": "Unity Park",
       "duration": "8–15 min",
       "reward_bucks": 500,
-      "description": "Carry the community-opening invitations around six readable trail stops. Finish the learnable circuit within four minutes; optional medals celebrate improvement.",
+      "description": "Carry the Fall for Greenville invitations around six readable trail stops. Finish the learnable circuit within four minutes; optional medals celebrate improvement.",
       "intro": "Mary taps six dots on a map. “The invitation crew needs a route everybody can learn. Try it steadily first. Fast comes later, if you want it.”",
-      "outro": "The invitations are ready and Mary writes your best time on the crew map. Your BWG Smooth-Roll Bearings reduce wheel sprint drain by 20%. Everybody knows where the opening begins.",
+      "outro": "The invitations are ready and Mary writes your best time on the crew map. Your BWG Smooth-Roll Bearings reduce wheel sprint drain by 20%. Everybody knows where to find the festival.",
       "souvenir": {
         "id": "souvenir_reedy_relay_map",
         "name": "Reedy Relay Keepsake",
-        "description": "The invitations are ready and Mary writes your best time on the crew map. Your BWG Smooth-Roll Bearings reduce wheel sprint drain by 20%. Everybody knows where the opening begins."
+        "description": "The invitations are ready and Mary writes your best time on the crew map. Your BWG Smooth-Roll Bearings reduce wheel sprint drain by 20%. Everybody knows where to find the festival."
       },
       "sources": [
         {
@@ -4410,42 +4410,42 @@
             {
               "place": "story:world_unity_play_edge",
               "label": "Playground path handoff",
-              "note": "Opening invitation handoff checked.",
+              "note": "Festival invitation handoff checked.",
               "radius": 9.0,
               "hold_seconds": 1.0
             },
             {
               "place": "story:world_unity_splash_edge",
               "label": "Dry splash-pad path handoff",
-              "note": "Opening invitation handoff checked.",
+              "note": "Festival invitation handoff checked.",
               "radius": 9.0,
               "hold_seconds": 1.0
             },
             {
               "place": "story:world_relay_east_corner",
               "label": "East path corner",
-              "note": "Opening invitation handoff checked.",
+              "note": "Festival invitation handoff checked.",
               "radius": 9.0,
               "hold_seconds": 1.0
             },
             {
               "place": "story:world_relay_north_return",
               "label": "North return turn",
-              "note": "Opening invitation handoff checked.",
+              "note": "Festival invitation handoff checked.",
               "radius": 9.0,
               "hold_seconds": 1.0
             },
             {
               "place": "story:world_relay_welcome_approach",
               "label": "Welcome approach",
-              "note": "Opening invitation handoff checked.",
+              "note": "Festival invitation handoff checked.",
               "radius": 9.0,
               "hold_seconds": 1.0
             },
             {
               "place": "story:world_unity_welcome",
               "label": "Welcome-cart finish",
-              "note": "Opening invitation handoff checked.",
+              "note": "Festival invitation handoff checked.",
               "radius": 9.0,
               "hold_seconds": 1.0
             }
@@ -4494,7 +4494,7 @@
       "duration": "10–15 min",
       "reward_bucks": 500,
       "description": "Pick up the community-ride welcome banner on the Swamp Rabbit Trail in Falls Park, ride the trail west along the Reedy to the meet-up in Unity Park, photograph the Honor Tower, then tell Mary the banner is up.",
-      "intro": "Mary rolls a long canvas banner into a tube. “The Community Opening's group ride meets in Unity Park, and this banner has to get there without a car. It's waiting on the trail in Falls Park. Just follow the Swamp Rabbit west along the river. It'll take you all the way.”",
+      "intro": "Mary rolls a long canvas banner into a tube. “Our Fall for Greenville group ride meets in Unity Park, and this banner has to get there without a car. It's waiting on the trail in Falls Park. Just follow the Swamp Rabbit west along the river. It'll take you all the way.”",
       "outro": "Riders tie the banner between two trail posts at the Unity Park meet-up, and the first bikes roll in under it. Downtown and Unity Park, one trail apart.",
       "souvenir": {
         "id": "souvenir_srt_unity_banner",
@@ -4590,8 +4590,8 @@
       "region": "West End & Reedy Riverwalk",
       "duration": "8–15 min",
       "reward_bucks": 500,
-      "description": "Help welcome first-time players to the Community Opening's beginner batting clinic: practice ten pitches on the modeled Fluor Field diamond and make enough contacts to pass, then tell Mike.",
-      "intro": "Mike tosses a baseball from hand to hand. “The Community Opening has a beginner batting clinic at Fluor Field, and I'm bringing the pizza. Show the first-timers it's fun? A first swing is a brave thing.”",
+      "description": "Help welcome first-time players to a Fall for Greenville weekend beginner batting clinic: practice ten pitches on the modeled Fluor Field diamond and make enough contacts to pass, then tell Mike.",
+      "intro": "Mike tosses a baseball from hand to hand. “Fall for Greenville weekend brings lots of first-timers downtown, so there's a beginner batting clinic at Fluor Field, and I'm bringing the pizza. Show the first-timers it's fun? A first swing is a brave thing.”",
       "outro": "Mike laughs and writes your name on the clinic board. “Good contacts, and plenty of room to improve. Save a place for somebody taking their very first swing.”",
       "souvenir": {
         "id": "souvenir_fluor_welcome_ball",
@@ -4602,7 +4602,7 @@
         {
           "title": "Greenville Drive · Fluor Field",
           "url": "https://www.milb.com/greenville/ballpark",
-          "note": "Fluor Field is home to the Greenville Drive. The Community Opening batting clinic is fictional game content and does not imply team endorsement."
+          "note": "Fluor Field is home to the Greenville Drive. The festival-weekend batting clinic is fictional game content and does not imply team or festival endorsement."
         }
       ],
       "steps": [

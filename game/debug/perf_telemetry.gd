@@ -8,6 +8,9 @@ extends Node
 const HITCH_MS := 50.0
 # b39 perf pass A / B switch: `-- --b39-off` runs every b39 streaming / frame-time change as it was before (bench pairs)
 var b39_off: bool = "--b39-off" in preload("res://debug/user_args.gd").get_args()
+# b40 DECKCPU A / B switch: `-- --deckcpu-off` runs the Deck CPU cuts as before (static world nodes out of physics
+# interpolation, far traffic cars without model nodes, the cached walk-row merge in one pump item)
+var deckcpu_off: bool = "--deckcpu-off" in preload("res://debug/user_args.gd").get_args()
 var hitch_ms := HITCH_MS   # b39: the bench lowers it to 33.3 so 30 fps drops are broken down too
 const LOG := "user://logs/perf.log"
 const ENABLE_FILE := "user://perf_on"

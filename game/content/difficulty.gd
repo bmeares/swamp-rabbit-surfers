@@ -10,9 +10,7 @@ const MEDIUM := 1
 const HARD := 2
 const NAMES := ["Easy", "Medium", "Hard"]
 const BLURBS := [
-	"Relaxed: nearby errands, a two-lane concert, full guidance. The original game.",
-	"Errands across town, a three-lane concert, an extra trail stop, a little more pay.",
-	"The longest errands, a four-lane concert, lighter arrows, Ear Keeper gifts and the best pay.",
+	"", "", "",  # b40: Bennett removed the descriptions; the names say enough
 ]
 
 static func _save(main) -> Dictionary:

@@ -194,6 +194,9 @@ func _load():
 		add_child(mmi)
 		far[k] = {"mmi": mmi, "mm": mm, "mat": kinds[k][1], "free": [], "hi": 0, "cap": cap[k]}
 	cards = far.walk.mmi
+	if KIT.on:  # b40 RIDERCACHE: the crowd riders' kit templates + a few merged looks per outfit, under the loading screen
+		var wd: Dictionary = PLAYER.wardrobe()
+		KIT.prewarm_riders(RIDER_OUTFITS.filter(func(o): return o in PLAYER.ids("outfits")), wd, wd.get("helmet_outfits", ["cycling", "skater"]))
 	traffic = load("res://crowd/traffic.gd").new()
 	trolley = load("res://crowd/trolley.gd").new()
 	pedicab = load("res://crowd/pedicab.gd").new()
@@ -555,7 +558,8 @@ func _step(a: Dictionary, sdt: float, dt: float, ctx: Array, far_a: bool):
 	# frame); trail: through the Springer tunnel
 	if a.xz.distance_squared_to(a.get("gxz", Vector2.INF)) > 0.5625:
 		a.gxz = a.xz
-		a.gy = main.ground(a.xz, a.kind == "trail", a.kind == "").y + SURF_Y[a.kind]  # on a line: its own ribbon's lift (cheaper than a surface search)
+		var gy0 = a.get("gy")  # b40 BRIDGES: its own height, so a deck over the trail (the Auro over the SRT) never lifts it up onto it
+		a.gy = main.ground(a.xz, a.kind == "trail", a.kind == "", float(gy0) - SURF_Y[a.kind] if gy0 != null else NAN).y + SURF_Y[a.kind]  # on a line: its own ribbon's lift (cheaper than a surface search)
 	var y: float = a.gy + a.get("lift", 0.0)  # a.gy: the drawn surface under the agent (ribbon lift incl.)
 	if a.node:
 		a.node.position = Vector3(a.xz.x, y, a.xz.y)
@@ -1257,6 +1261,7 @@ static func _ranges(n: Node, a: float, b: float):
 		m.visibility_range_end = b
 
 const KIT = preload("res://content/char_kit.gd")  # b40 CHAR stylised character kit (behind KIT.on)
+const RIDER_OUTFITS := ["casual", "cycling", "furman", "jogger", "skater"]  # build(): PLAYER.OUTFITS + the jogger/skater types
 func _rider(outfit: String) -> Node3D:  # rider base outfit (+ LOD1), clips looped as player.gd does
 	var root := Node3D.new()
 	var aps := []

@@ -1,5 +1,5 @@
 extends Node
-# Content-updatable patch transport. The immutable ABI2 loader still activates and
+# Content-updatable patch transport. The immutable ABI3 loader (updater.gd) still activates and
 # verifies one complete signed pack; this worker reconstructs that exact pack locally.
 const LIMIT := 64 * 1048576
 var update: Node
@@ -15,7 +15,8 @@ var patch_path := ""
 # bootstrap's own full-download path (download.part, SHA-256 + length check on a worker, rename, atomic
 # active.json), so the installed pack stays selected until the new one is verified. It also clears the
 # derived world caches (user://cache/tiles, user://cache/build) on the next launch, before the world builds.
-# Content-only: updater.gd (the ABI2 bootstrap) is unchanged, so every launcher in the field keeps working.
+# ABI 3: the bootstrap's launch banner offers Repair after a failed launch check (request_repair -> repair_requested);
+# this script no longer opens the update screen by itself.
 const REPAIR_MARK := "repair_caches"
 const WORLD_CACHES := ["user://cache/tiles", "user://cache/build"]
 var repair_button: Button
@@ -32,8 +33,7 @@ func _ready():
 	if FileAccess.file_exists(update.DIR + REPAIR_MARK):
 		caches_cleared = clear_world_caches()
 		DirAccess.remove_absolute(update.DIR + REPAIR_MARK)
-	var note := str(update.notice)
-	auto_offer = str(update.running) != "0.0.0" and (note.contains("incomplete") or note.contains("could not load") or note.contains("did not reach the title"))
+	auto_offer = str(update.running) != "0.0.0" and (str(update.get("launch_issue")) in ["incomplete", "load_failed", "rollback", "failed"] or str(update.get("failed_version")) != "")
 	request = HTTPRequest.new()
 	request.use_threads = true
 	request.max_redirects = 0
@@ -64,7 +64,6 @@ func _process(_dt):
 		for connection in update.cancel_button.pressed.get_connections(): update.cancel_button.pressed.disconnect(connection.callable)
 		update.cancel_button.pressed.connect(cancel)
 		add_repair_button()
-	elif not is_instance_valid(update.panel) and wants_repair(): offer_at_title()
 	repair_step()
 	if applying and not update.checking:
 		applying = false
@@ -182,7 +181,7 @@ static func reconstruct(patch_path:String,base_path:String,output:String,patch:D
 # --- repair ------------------------------------------------------------------------------------------------
 func add_repair_button():
 	repair_armed = false
-	if str(update.running) == "0.0.0" or update.platform_id() == "unsupported": return
+	if str(update.running) == "0.0.0" or not update.updatable(): return
 	var column: Node = update.primary.get_parent()
 	repair_button = Button.new()
 	repair_button.name = "RepairGameData"
@@ -192,8 +191,9 @@ func add_repair_button():
 	column.move_child(repair_button, update.cancel_button.get_index() + 1)
 	var offer: bool = wants_repair() and not repairing and not repair_waiting and not update.checking and not update.ready_to_restart
 	auto_offered = auto_offered or auto_offer
+	update.repair_requested = false
 	if offer:
-		update.status = ("The previous game data is in use. Check for updates to try the new version again, or choose Repair game data for a fresh verified copy." if str(update.notice).contains("did not reach the title")
+		update.status = ("The previous game data is in use. Choose Repair game data for a fresh verified copy, or Try again on the title banner." if str(update.failed_version) != ""
 			else "Your game data did not pass its check at launch. Choose Repair game data to download a fresh verified copy.") + " Your slots are kept."
 	update.refresh()
 	if offer: repair_button.grab_focus.call_deferred()
@@ -271,18 +271,10 @@ func mark_caches():
 	var f := FileAccess.open(update.DIR + REPAIR_MARK, FileAccess.WRITE)
 	if f: f.store_string("1"); f.close()
 
-# True when the title should open the updates screen to offer a repair (once per launch).
+# True when the update screen should put focus on Repair: the banner's Repair button, or a failed launch check
+# (once per launch).
 func wants_repair() -> bool:
-	return auto_offer and not auto_offered
-
-# Opens Settings -> Game updates on the title screen once, through the menus' own entry point (themes, touch dp).
-func offer_at_title():
-	var m := get_node_or_null("/root/Main")
-	var menus = m.get("menus") if m else null
-	if not is_instance_valid(menus) or not menus.has_method("open_updates"): return
-	var title = menus.get("title_ui")
-	if not is_instance_valid(title) or not title is Control or not title.is_visible_in_tree(): return
-	menus.open_updates()
+	return bool(update.repair_requested) or (auto_offer and not auto_offered)
 
 static func clear_world_caches() -> int:
 	var n := 0

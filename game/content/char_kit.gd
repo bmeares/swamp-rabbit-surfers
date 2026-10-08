@@ -71,9 +71,86 @@ static func sidecar(path: String) -> Dictionary:
 		_side[base] = d if d is Dictionary else {}
 	return _side[base]
 
+# b40 RIDERCACHE: every kit glb is instantiated ONCE into a bare template scene (root, skeleton, AnimationPlayer; the
+# parts' meshes, skins and transforms kept as data). A body is that bare scene instantiated plus only the parts it wears, so the full wardrobe (35-43 parts) is
+# never instantiated and freed per spawn.
+#  - The merge reads the parts' vertex arrays from the CPU-side sidecar <glb>.arrays.bin (tools/bake_kit_arrays.gd
+#    --write), never from the mesh: on a GPU renderer ArrayMesh.surface_get_arrays is a synchronous GPU readback, ~1 ms
+#    a surface on the M1, and that made a new crowd look cost 15-36 ms (docs/CHECKPOINT-b40-ridercache.md).
+#  - A part whose sidecar entry is missing or stale (vertex/index counts differ from the glb) falls back to that
+#    readback (counted in stats().readbacks; check_b40_char asserts 0).
+const ARRAYS := ".arrays.bin"
+static var _tpls := {}
+static var _stats := {"readbacks": 0, "sync_looks": 0, "async_looks": 0, "subs": 0, "stale_parts": 0}
+
+static func stats() -> Dictionary:
+	var o := _stats.duplicate()
+	o.rider_looks = _rready.size()
+	o.pending = _rpending.size()
+	return o
+
+static func arrays_path(path: String) -> String:
+	return path.get_basename() + ARRAYS
+
+# {part: [[vertex count, index count, V, N, C, UV, BONES, WEIGHTS, INDEX] per surface]}: the bake's format
+static func part_arrays(mesh: Mesh) -> Array:
+	var out := []
+	for s in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(s)
+		out.append([a[Mesh.ARRAY_VERTEX].size(), a[Mesh.ARRAY_INDEX].size() if a[Mesh.ARRAY_INDEX] != null else 0, a[Mesh.ARRAY_VERTEX],
+			a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_COLOR], a[Mesh.ARRAY_TEX_UV], a[Mesh.ARRAY_BONES], a[Mesh.ARRAY_WEIGHTS], a[Mesh.ARRAY_INDEX]])
+	return out
+
+static func _fresh(mesh: Mesh, e) -> bool:
+	if not (e is Array) or e.size() != mesh.get_surface_count():
+		return false
+	for s in mesh.get_surface_count():
+		if e[s][0] != mesh.surface_get_array_len(s) or e[s][1] != mesh.surface_get_array_index_len(s):
+			return false
+	return true
+
+static func template(path: String) -> Dictionary:
+	if _tpls.has(path):
+		return _tpls[path]
+	var g: Node3D = scene(path).instantiate()
+	var side = {}
+	var ap := arrays_path(path)
+	if FileAccess.file_exists(ap):
+		var f := FileAccess.open_compressed(ap, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		side = f.get_var() if f else {}
+	var stale := 0
+	var t := {"bare": g, "mi": {}, "parent": {}, "arr": {}, "order": []}
+	for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(mi.name)
+		t.order.append(nm)
+		t.parent[nm] = g.get_path_to(mi.get_parent())
+		t.mi[nm] = {"mesh": mi.mesh, "skin": mi.skin, "skeleton": mi.skeleton, "transform": mi.transform, "cast_shadow": mi.cast_shadow}
+		if side is Dictionary and side.has(nm):
+			if _fresh(mi.mesh, side[nm]):
+				t.arr[nm] = side[nm]
+			else:
+				stale += 1
+		mi.get_parent().remove_child(mi)
+		mi.free()
+	_stats.stale_parts += stale
+	if stale > 0:
+		push_warning("char_kit: %s is stale for %s; rebake with tools/bake_kit_arrays.gd --write" % [ap, path])
+	t.bare = PackedScene.new()  # a scene, not a node: static vars must not hold nodes (leaked at exit)
+	t.bare.pack(g)
+	g.free()
+	_tpls[path] = t
+	return t
+
+static func _arrays_of(t: Dictionary, nm: String) -> Array:
+	if not t.arr.has(nm):
+		_stats.readbacks += t.mi[nm].mesh.get_surface_count()
+		t.arr[nm] = part_arrays(t.mi[nm].mesh)
+	return t.arr[nm]
+
 # One kit glb dressed for row n: pick parts (same seed -> same choices for LOD0 and LOD1), merge, tint, idle.
 static func dress(path: String, n: Dictionary, col: Color, vis: Array, skins_fallback: Array, hairs_fallback: Array) -> Node3D:
-	var g: Node3D = scene(path).instantiate()
+	var t := template(path)
+	var g: Node3D = t.bare.instantiate()
 	var shape: Array = n.get("body_scale", [1.0, 1.0, 1.0])
 	g.scale = Vector3(shape[0], shape[1], shape[2])
 	var rng := RandomNumberGenerator.new()
@@ -81,8 +158,9 @@ static func dress(path: String, n: Dictionary, col: Color, vis: Array, skins_fal
 	var keep := {"body": true}
 	for part in ["face", "hair", "outfit"]:
 		var names: Array = []
-		for o in g.find_children(part + "_*", "MeshInstance3D", true, false):
-			var nm := String(o.name)
+		for nm: String in t.order:
+			if not nm.begins_with(part + "_"):
+				continue
 			if part == "hair" and (nm == "hair_tucked" or nm.begins_with("hair_under_")):
 				continue
 			names.append(nm)
@@ -113,7 +191,7 @@ static func dress(path: String, n: Dictionary, col: Color, vis: Array, skins_fal
 		"accent_tint": Color(n.accent_colour) if n.has("accent_colour") else Color.WHITE,
 		"accent_replace": 1.0 if n.has("accent_colour") else 0.0,
 	}
-	build(g, keep, path, tint, vis, vis[0] > 0.0)
+	build(g, t, keep, path, tint, vis, vis[0] > 0.0)
 	var ap: AnimationPlayer = g.find_children("*", "AnimationPlayer", true, false).front() if g.find_children("*", "AnimationPlayer", true, false) else null
 	if ap:
 		personality(ap, str(n.get("idle", "")))
@@ -138,40 +216,51 @@ static func dress(path: String, n: Dictionary, col: Color, vis: Array, skins_fal
 	g.set_meta("kit", true)
 	return g
 
-# Show `keep` only: the skinned parts become one merged mesh under the skeleton, the rest (props without bones) get the
-# shared material. tint: the kit.gdshader instance uniforms.
-static func build(g: Node3D, keep: Dictionary, key_path: String, tint: Dictionary, vis: Array, far := false) -> MeshInstance3D:
-	var skinned: Array = []
+# The kept skinned parts of template t, in glb order (the merge order), and their cache key.
+static func _skinned(t: Dictionary, keep: Dictionary, key_path: String) -> Array:
+	var names: Array = t.order.filter(func(nm): return keep.has(nm) and t.mi[nm].skin != null)
+	var sorted := names.duplicate()
+	sorted.sort()
+	return [names, key_path + "|" + ",".join(sorted)]
+
+# Add the `keep` parts of template t to g (an instance of t.bare): the skinned ones as one merged mesh under the
+# skeleton (cache: _cache, or `ready` when given), the rest (props without bones) as copies; all on the shared material.
+# tint: the kit.gdshader instance uniforms.
+static func build(g: Node3D, t: Dictionary, keep: Dictionary, key_path: String, tint: Dictionary, vis: Array, far := false, ready = null) -> MeshInstance3D:
 	var loose: Array = []
-	for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
-		if not keep.has(String(mi.name)):
-			mi.get_parent().remove_child(mi)
-			mi.free()
-		elif mi.skin != null:
-			skinned.append(mi)
-		else:
-			loose.append(mi)
+	var sk: Array = _skinned(t, keep, key_path)
+	for nm: String in t.order:
+		if keep.has(nm) and (t.mi[nm].skin == null or not (nm in sk[0])):
+			loose.append(nm)
 	var merged: MeshInstance3D = null
-	if skinned.size() > 0:
-		var names: Array = skinned.map(func(m): return String(m.name))
-		names.sort()
-		var mesh := merge(skinned, key_path + "|" + ",".join(names))
+	if sk[0].size() > 0:
+		var mesh: ArrayMesh = ready.get(sk[1]) if ready is Dictionary else null
+		if mesh == null:
+			mesh = merge_parts(t, sk[0], sk[1])
 		if mesh:
-			var first: MeshInstance3D = skinned[0]
+			var first: Dictionary = t.mi[sk[0][0]]
 			merged = MeshInstance3D.new()
 			merged.name = "kit_body"
 			merged.mesh = mesh
 			merged.skin = first.skin
-			first.get_parent().add_child(merged)
+			g.get_node(t.parent[sk[0][0]]).add_child(merged)
 			merged.transform = first.transform
 			merged.skeleton = first.skeleton  # a sibling: the same relative path
-			for m in skinned:
-				m.get_parent().remove_child(m)
-				m.free()
-			loose.append(merged)
 		else:
-			loose += skinned
-	for mi: MeshInstance3D in loose:
+			loose += sk[0]
+	var out: Array = [merged] if merged else []
+	for nm: String in loose:
+		var d: Dictionary = t.mi[nm]
+		var mi := MeshInstance3D.new()
+		mi.name = nm
+		mi.mesh = d.mesh
+		mi.skin = d.skin
+		g.get_node(t.parent[nm]).add_child(mi)
+		mi.transform = d.transform
+		mi.skeleton = d.skeleton
+		mi.cast_shadow = d.cast_shadow
+		out.append(mi)
+	for mi: MeshInstance3D in out:
 		mi.material_override = material()
 		for k in tint:
 			mi.set_instance_shader_parameter(k, tint[k])
@@ -181,14 +270,32 @@ static func build(g: Node3D, keep: Dictionary, key_path: String, tint: Dictionar
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # LOD1 (beyond 40 m): its shadow is a few pixels
 	return merged
 
-# Concatenate the parts' surfaces (same skin, 4 weights a vertex) into one ArrayMesh. null when they can't merge.
-static func merge(parts: Array, key: String) -> ArrayMesh:
+# The merged ArrayMesh of parts `names` of template t (cached in _cache under key). null when they can't merge.
+static func merge_parts(t: Dictionary, names: Array, key: String) -> ArrayMesh:
 	if _cache.has(key):
 		return _cache[key]
-	var skin0: Skin = parts[0].skin
-	for m: MeshInstance3D in parts:
-		if m.skin != skin0 and (m.skin.get_bind_count() != skin0.get_bind_count()):
+	var skin0: Skin = t.mi[names[0]].skin
+	for nm in names:
+		var s: Skin = t.mi[nm].skin
+		if s != skin0 and s.get_bind_count() != skin0.get_bind_count():
 			return null
+	var arr := merge_arrays(names.map(func(nm): return _arrays_of(t, nm)))
+	if arr.is_empty():
+		return null
+	var out := mesh_of(arr)
+	if _cache.size() >= CACHE_MAX:
+		_cache.erase(_cache.keys()[0])
+	_cache[key] = out
+	return out
+
+static func mesh_of(arr: Array) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return out
+
+# Concatenate parts' surfaces (part_arrays format; same skin, 4 weights a vertex) into Mesh.ARRAY_MAX arrays.
+# [] when they can't merge. Pure function of its input: safe on a WorkerThreadPool thread.
+static func merge_arrays(parts: Array) -> Array:
 	var V := PackedVector3Array()
 	var N := PackedVector3Array()
 	var C := PackedColorArray()
@@ -196,34 +303,34 @@ static func merge(parts: Array, key: String) -> ArrayMesh:
 	var B := PackedInt32Array()
 	var W := PackedFloat32Array()
 	var I := PackedInt32Array()
-	for m: MeshInstance3D in parts:
-		var mesh: Mesh = m.mesh
-		for s in mesh.get_surface_count():
-			var a := mesh.surface_get_arrays(s)
-			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-			var bones = a[Mesh.ARRAY_BONES]
-			var wts = a[Mesh.ARRAY_WEIGHTS]
+	for surfs: Array in parts:
+		for a: Array in surfs:
+			var v: PackedVector3Array = a[2]
+			var bones = a[6]
+			var wts = a[7]
 			if bones == null or wts == null or bones.size() != v.size() * 4:
-				return null
+				return []
 			var off := V.size()
 			V.append_array(v)
-			N.append_array(a[Mesh.ARRAY_NORMAL])
-			if a[Mesh.ARRAY_COLOR] != null:
-				C.append_array(a[Mesh.ARRAY_COLOR])
+			N.append_array(a[3])
+			if a[4] != null:
+				C.append_array(a[4])
 			else:
 				for i in v.size(): C.append(Color.WHITE)
-			if a[Mesh.ARRAY_TEX_UV] != null:
-				U.append_array(a[Mesh.ARRAY_TEX_UV])
+			if a[5] != null:
+				U.append_array(a[5])
 			else:
 				for i in v.size(): U.append(Vector2(0.01, 1.0))
 			B.append_array(bones)
 			W.append_array(wts)
-			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-			if idx.is_empty():
+			var idx = a[8]
+			if idx == null or idx.is_empty():
 				for i in v.size(): I.append(off + i)
 			else:
-				for i in idx.size(): idx[i] += off
+				var base := I.size()
 				I.append_array(idx)
+				if off > 0:
+					for i in idx.size(): I[base + i] += off
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = V
@@ -233,12 +340,7 @@ static func merge(parts: Array, key: String) -> ArrayMesh:
 	arr[Mesh.ARRAY_BONES] = B
 	arr[Mesh.ARRAY_WEIGHTS] = W
 	arr[Mesh.ARRAY_INDEX] = I
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	if _cache.size() >= CACHE_MAX:
-		_cache.erase(_cache.keys()[0])
-	_cache[key] = out
-	return out
+	return arr
 
 # The person's personality clip (idle_guitar, idle_bike, ...) plays as their "idle": the player gets its own library so
 # the shared imported one is untouched.
@@ -291,9 +393,86 @@ static func apply_rider_look(r: Node3D, a: Dictionary, riding_helmet: bool, helm
 		sks[0].set_meta("kit_head_fit", fit)
 
 # A crowd rider (crowd.gd _rider) on the kit: a seeded look in the given wardrobe outfit, parts merged like a resident.
+# b40 RIDERCACHE: each look's two merged meshes (LOD0, LOD1) are kept in _rready (up to RIDER_LOOKS looks); a rider is
+# then two template duplicates plus its per-person colours (instance uniforms). A seeded look that isn't merged yet is
+# merged on a WorkerThreadPool thread, and meanwhile the rider wears a ready look of the same outfit (its own colours).
+# Only an outfit with no ready look at all merges on the main thread (prewarm_riders does those under the loading screen).
+# wait: always the seeded look (merged now if needed): checks.
 const CROWD_HAIR := ["crop", "swept", "long", "bob", "bun", "ponytail", "curls", "afro", "cap", "bald"]
 const HELMET_COLS := ["#FFFFFF", "#356B78", "#C8342B", "#E8C23A", "#1E1E1E", "#2F5FA8"]
-static func crowd_rider(outfit: String, seed: int, w: Dictionary, helmet_outfits: Array) -> Array:
+const RIDER_LOOKS := 160   # of the 244 possible shapes (2 builds x 4 faces x 10 hairs x 5 crowd outfits, helmets tuck hair)
+const RIDER_TASKS := 2     # merges in flight
+static var _rready := {}   # look key -> [bt, keep]: both LODs' meshes in _rmesh
+static var _rmesh := {}    # merge key -> ArrayMesh (never evicted: bounded by RIDER_LOOKS)
+static var _routfit := {}  # outfit -> [look keys ready]
+static var _rpending := {} # look key -> [task id, holder [arr0, arr1], [merge keys], outfit, look]
+
+static func _rider_paths(bt: String) -> Array:
+	var out := []
+	for lod in ["", "_lod1"]:
+		var path := RIDER % ("rider_wardrobe_" + bt + lod)
+		if ResourceLoader.exists(path):
+			out.append(path)
+	return out
+
+static func _rider_ready(lk: String, outfit: String, look: Array):
+	_rready[lk] = look
+	if not _routfit.has(outfit):
+		_routfit[outfit] = []
+	_routfit[outfit].append(lk)
+
+# Finish merges done on the worker threads (main thread: mesh creation).
+static func poll_riders():
+	for lk in _rpending.keys():
+		var p: Array = _rpending[lk]
+		if not WorkerThreadPool.is_task_completed(p[0]):
+			continue
+		WorkerThreadPool.wait_for_task_completion(p[0])
+		_rpending.erase(lk)
+		var ok := true
+		for i in p[2].size():
+			if p[1][i] is Array and not p[1][i].is_empty():
+				_rmesh[p[2][i]] = mesh_of(p[1][i])
+			elif not _rmesh.has(p[2][i]):
+				ok = false
+		if ok:
+			_stats.async_looks += 1
+			_rider_ready(lk, p[3], p[4])
+
+static func _rider_merge_now(lk: String, outfit: String, look: Array) -> bool:
+	for path in _rider_paths(look[0]):
+		var t := template(path)
+		var sk := _skinned(t, look[1], path)
+		if sk[0].is_empty() or _rmesh.has(sk[1]):
+			continue
+		var arr := merge_arrays(sk[0].map(func(nm): return _arrays_of(t, nm)))
+		if arr.is_empty():
+			return false
+		_rmesh[sk[1]] = mesh_of(arr)
+	_stats.sync_looks += 1
+	_rider_ready(lk, outfit, look)
+	return true
+
+static func _rider_merge_async(lk: String, outfit: String, look: Array):
+	var inputs := []
+	var keys := []
+	for path in _rider_paths(look[0]):
+		var t := template(path)
+		var sk := _skinned(t, look[1], path)
+		keys.append(sk[1])
+		inputs.append([] if _rmesh.has(sk[1]) else sk[0].map(func(nm): return _arrays_of(t, nm)))  # arrays gathered here
+	var holder := []
+	holder.resize(inputs.size())
+	var job := func():
+		for i in inputs.size():
+			holder[i] = merge_arrays(inputs[i]) if not inputs[i].is_empty() else []
+	var id := WorkerThreadPool.add_task(job, false, "kit rider merge")
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree and not tree.root.tree_exiting.is_connected(finish):
+		tree.root.tree_exiting.connect(finish)
+	_rpending[lk] = [id, holder, keys, outfit, look]
+
+static func crowd_rider(outfit: String, seed: int, w: Dictionary, helmet_outfits: Array, wait := false) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var bt := "male" if rng.randf() < 0.5 else "female"
@@ -311,12 +490,46 @@ static func crowd_rider(outfit: String, seed: int, w: Dictionary, helmet_outfits
 	var tint := {"outfit_tint": Color.from_hsv(rng.randf(), 0.5, 0.95) if outfit in ["casual", "hoodie", "jogger"] else Color.WHITE,
 		"outfit_replace": 0.0, "skin_tint": skin, "hair_tint": hc, "hair_lift": clampf((hc.get_luminance() - 0.55) / 0.35, 0.0, 0.7),
 		"accent_tint": Color(HELMET_COLS[rng.randi() % HELMET_COLS.size()]) if helmet else Color.WHITE, "accent_replace": 1.0 if helmet else 0.0}
+	var ks := keep.keys()
+	ks.sort()
+	var lk := bt + "|" + ",".join(ks)
+	var look := [bt, keep]
+	poll_riders()
+	if not _rready.has(lk):
+		var have: Array = _routfit.get(outfit, [])
+		if wait or have.is_empty():
+			if not _rider_merge_now(lk, outfit, look):
+				have = []
+		else:
+			if not _rpending.has(lk) and _rpending.size() < RIDER_TASKS and _rready.size() + _rpending.size() < RIDER_LOOKS:
+				_rider_merge_async(lk, outfit, look)
+			look = _rready[have[rng.randi() % have.size()]]
+			_stats.subs += 1
 	var out := []
-	for lod in ["", "_lod1"]:
-		var path := RIDER % ("rider_wardrobe_" + bt + lod)
-		if not ResourceLoader.exists(path):
-			continue
-		var g: Node3D = scene(path).instantiate()
-		build(g, keep, path, tint, [0.0, 40.0] if lod == "" else [40.0, 0.0], lod != "")
+	for path in _rider_paths(look[0]):
+		var t := template(path)
+		var g: Node3D = t.bare.instantiate()
+		var lod1: bool = path.ends_with("_lod1.glb")
+		build(g, t, look[1], path, tint, [40.0, 0.0] if lod1 else [0.0, 40.0], lod1, _rmesh)
 		out.append(g)
 	return out
+
+# Under the loading screen (crowd.gd _load): templates + sidecar arrays of the rider glbs, and `per` looks of each crowd
+# outfit merged, so no crowd rider ever merges on the main thread in play.
+static func prewarm_riders(outfits: Array, w: Dictionary, helmet_outfits: Array, per := 3):
+	var t0 := Time.get_ticks_usec()
+	for bt in ["male", "female"]:
+		for path in _rider_paths(bt):
+			template(path)
+	for o in outfits:
+		for i in per:
+			for g: Node in crowd_rider(o, hash(o) + i * 7919, w, helmet_outfits, true):
+				g.free()
+	_stats.prewarm_ms = (Time.get_ticks_usec() - t0) / 1000.0
+
+# Wait for merges still in flight: a task left un-waited at exit crashes
+# the engine's shutdown (connected to the root's tree_exiting with the first task).
+static func finish():
+	for lk in _rpending.keys():
+		WorkerThreadPool.wait_for_task_completion(_rpending[lk][0])
+	_rpending.clear()

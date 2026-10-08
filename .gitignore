@@ -87,3 +87,4 @@ assets-src/external/kaykit_city_builder_bits/
 # launch-cache chunks (regenerate: python3 tools/bake_launch_cache.py --write), source-only policy
 game/data/bootstrap/*.bsc
 *.mp3
+game/assets/characters/**/*.arrays.bin

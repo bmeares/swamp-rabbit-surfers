@@ -242,7 +242,7 @@ func _b39_cast_migrate(s: Dictionary):
 				info.erase("npc_name")
 				info.npc = ""
 				info.name = "Community keepsake"
-				info.desc = "A keepsake from your Community Opening projects."
+				info.desc = "A keepsake from your Fall for Greenville volunteering."
 
 func commit(text: String):
 	if multiplayer.is_server():

@@ -38,6 +38,21 @@ MIN_HW = 2.6          # narrowest carriageway half width when squeezed (a lane a
 TRAIL_GRADE = 0.065   # trail stretch grade the profile is projected onto (the 4 m raster then measures <= 8 %)
 TRAIL_FLAT = 5.0      # flat corridor half width (m) around the trail centreline (4 m asphalt + shoulders)
 TRAIL_BANK = 0.6      # banked beyond (m of run per m of cut / fill = 1 / this)
+# b40 BRIDGES: the river banks. The trail pass used to leave everything within RIVER_HALF + 3 m of a river alone, so where
+# the SRT runs on the bank top (Unity Park, 9-10 m from the centre line) its river-side edge draped 2-3 m down the carved
+# channel. Now only the channel core (RIVER_KEEP either side of the centre line, and open water) is never filled; the trail's
+# flat corridor and its bank are graded like anywhere else, and a crossing's truss span is left to the truss.
+RIVER_KEEP = 3.5      # m of channel either side of a river centre line the trail pass never fills
+# Landmark decks (Unity Park's Auro and Spinx): each end lands on its own bank (the highest ground within SPAN_LAND m out
+# along the axis: Spinx's west end was set to the east bank's height, a 1.4 m mound across the SRT junction beside it),
+# tilted at most SPAN_TILT, and where a trail passes UNDER a deck (the SRT under the Auro), the bed is cut by up to
+# SPAN_DIP and the deck raised until there is SPAN_CLEAR of headroom over the ribbon.
+SPAN_LAND = 8.0
+SPAN_TILT = 0.05
+SPAN_CLEAR = 3.0      # m from the trail ribbon top to the deck's underside
+SPAN_DEPTH = 0.47     # m from the deck top to its underside (unity_park_bridge.glb near the pylons)
+SPAN_DIP = 0.8
+TRAIL_Y = 0.2         # world_builder Y.trail (the ribbon's lift over its bed)
 BRIDGE_CLEAR = 5.0    # passage height under a deck (m)
 BRIDGE_G = 0.05       # approach grade cone
 TERRAIN_FIXED = [((-1380.0, -976.0), 110.0),   # terrain.gd _smooth_park42_ridge runs after the raster loads
@@ -437,8 +452,10 @@ def grade_trail(R, world, bridges, decks, stats):
     rtree = STRtree(roads)
     rivers = [LineString(l) for l in O.chain(world.get("river", [])) if len(l) >= 2]
     areas, _ = O.water_geoms(world)
-    wet = unary_union([r.buffer(O.RIVER_HALF + 3.0) for r in rivers] + [a.buffer(3.0) for a in areas])
-    shapely.prepare(wet)
+    # b40 BRIDGES: only the channel core and open water are off limits (was: RIVER_HALF + 3 m round every river, so the
+    # trail's river-side edge kept the carved bank's slope)
+    core = unary_union([r.buffer(RIVER_KEEP) for r in rivers] + list(areas))
+    shapely.prepare(core)
     lms = json.load(open(os.path.join(DATA, "landmarks.json")))
     falls = next((l for l in lms if l["id"] == "falls_park" and "x" in l), None)
     f_l = O._falls_frame(falls)[1] if falls else None
@@ -460,16 +477,67 @@ def grade_trail(R, world, bridges, decks, stats):
                 if R.at(q.x, q.y) - base > 2.0:
                     humps.append(q)
     stats["trail_hump_crossings"] = [[round(q.x), round(q.y)] for q in humps]
+    # b40 BRIDGES: the truss spans the game puts where the SRT crosses a river (world_builder._find_bridges: 30 m when the
+    # trail meets the river near square, else 60 m, centred on the crossing; none in the Falls footprint or on a landmark
+    # deck). The bed there is the truss's business: no pins, no terrain edits, the profile just runs through.
+    def deck_frame(d, x, z):
+        rx, rz = x - d["c"][0], z - d["c"][1]
+        return rx * d["ax"][0] + rz * d["ax"][1], -rx * d["ax"][1] + rz * d["ax"][0]
+
+    truss = []
+    srt = set(world.get("srt", []))
+    for ti, tl in enumerate(world.get("trail", [])):
+        if ti not in srt or len(tl) < 2:
+            continue
+        Lt = LineString(tl)
+        for rv in rivers:
+            x = Lt.intersection(rv)
+            for q in (x.geoms if hasattr(x, "geoms") else [x]):
+                if q.geom_type != "Point" or (f_l is not None and abs(f_l(q.x, q.y)[0]) < O.FALLS_HALF_M[0] and abs(f_l(q.x, q.y)[1]) < O.FALLS_HALF_M[1]):
+                    continue
+                if any(abs(deck_frame(d, q.x, q.y)[0]) < d["hs"] + 4.0 and abs(deck_frame(d, q.x, q.y)[1]) < 5.0 for d in decks):
+                    continue  # a landmark deck's own crossing (no truss there)
+                s0 = Lt.project(q)
+                a = Lt.interpolate(max(0.0, s0 - 1.0)); b = Lt.interpolate(min(Lt.length, s0 + 1.0))
+                t = np.array([b.x - a.x, b.y - a.y]); t /= max(np.hypot(*t), 1e-9)
+                r0 = rv.interpolate(max(0.0, rv.project(q) - 1.0)); r1 = rv.interpolate(min(rv.length, rv.project(q) + 1.0))
+                rt = np.array([r1.x - r0.x, r1.y - r0.y]); rt /= max(np.hypot(*rt), 1e-9)
+                sn = abs(t[0] * rt[1] - t[1] * rt[0])
+                truss.append(((q.x, q.y), (t[0], t[1]), (30.0 if 20.0 / max(sn, 0.2) <= 28.0 else 60.0) / 2.0 + 2.0))
+
     beds = []
     G = TRAIL_GRADE
     for l in lines:
         L = LineString(l)
-        if L.length < 30.0:
+        if L.length < 4.0:  # (b40 BRIDGES: was 30: the short links kept their side slope; they are pinned, only levelled across)
             continue
-        n = int(L.length / 2.0) + 1
+        n = max(3, int(L.length / 2.0) + 1)
         ds = L.length / (n - 1)
         P = [L.interpolate(i * ds) for i in range(n)]
+        TG = []  # unit tangent per sample
+        for i in range(n):
+            a = P[max(0, i - 1)]; b = P[min(n - 1, i + 1)]
+            t = np.array([b.x - a.x, b.y - a.y]); TG.append(t / max(np.hypot(*t), 1e-9))
         hs = np.array([R.at(p.x, p.y) for p in P])
+        # free: the truss span over a river crossing and the channel core: no pin, no terrain edit, bed interpolated through
+        # on a landmark deck (a line running along it, the deck carries it): the bed is the deck's top, pinned, not edited
+        on_deck = np.zeros(n, bool)
+        deck_top = np.zeros(n)
+        for d in decks:
+            if "T0" not in d:
+                continue
+            for k_, p in enumerate(P):
+                lx, lz = deck_frame(d, p.x, p.y)
+                if abs(lx) <= d["hs"] and abs(lz) < 3.5 and abs(TG[k_][0] * d["ax"][0] + TG[k_][1] * d["ax"][1]) >= 0.5:
+                    on_deck[k_] = True
+                    deck_top[k_] = span_top(d, lx)
+        free = np.array([not on_deck[k_] and (core.contains(Point(p.x, p.y))
+                         or any(abs((p.x - c[0]) * t[0] + (p.y - c[1]) * t[1]) < hw and abs(-(p.x - c[0]) * t[1] + (p.y - c[1]) * t[0]) < 3.0
+                                and abs(TG[k_][0] * t[0] + TG[k_][1] * t[1]) > 0.8 for c, t, hw in truss)) for k_, p in enumerate(P)])
+        hs = np.where(on_deck, deck_top, hs)
+        if free.any() and not free.all():
+            k = np.arange(n)
+            hs = np.where(free, np.interp(k, k[~free], hs[~free]), hs)
         pins = np.zeros(n, bool)
         for ri in rtree.query(L.buffer(1.0)):
             x = roads[ri].intersection(L)
@@ -478,22 +546,35 @@ def grade_trail(R, world, bridges, decks, stats):
                     s0 = L.project(q)
                     pins[max(0, int((s0 - 6.0) / ds)):min(n, int((s0 + 6.0) / ds) + 1)] = True
         forced = np.array([
-            wet.contains(Point(p.x, p.y))
-            or (f_l is not None and abs(f_l(p.x, p.y)[0]) < O.FALLS_HALF_M[0] + 10 and abs(f_l(p.x, p.y)[1]) < O.FALLS_HALF_M[1] + 10)
+            (f_l is not None and abs(f_l(p.x, p.y)[0]) < O.FALLS_HALF_M[0] + 10 and abs(f_l(p.x, p.y)[1]) < O.FALLS_HALF_M[1] + 10)
             or (t_l is not None and abs(t_l(p.x, p.y)[0]) < O.TUNNEL_HALF[0] + 6 and abs(t_l(p.x, p.y)[1]) < O.TUNNEL_HALF[1] + 10)
             or fixed_zone(p.x, p.y) or O.rail_except_w(p.x, p.y) < 0.999
             or any(h.distance(p) < 45.0 for h in humps)
-            or any(abs((p.x - d["c"][0]) * d["ax"][0] + (p.y - d["c"][1]) * d["ax"][1]) < d["hs"] + 40.0
-                   and abs(-(p.x - d["c"][0]) * d["ax"][1] + (p.y - d["c"][1]) * d["ax"][0]) < 9.0 for d in decks)
-            for p in P])
+            for p in P]) | on_deck
+        # b40 BRIDGES: the rail-grade exception zones (the Willard St incline) keep their natural profile (pinned) but get
+        # the flat corridor across like anywhere else; the Paperclip's switchbacks stay as osm_to_world walled them
+        level_only = np.array([O.rail_except_w(p.x, p.y) < 0.999 and math.hypot(p.x - O.PAPERCLIP_C[0], p.y - O.PAPERCLIP_C[1]) > 360.0
+                               and not (f_l is not None and abs(f_l(p.x, p.y)[0]) < O.FALLS_HALF_M[0] + 10 and abs(f_l(p.x, p.y)[1]) < O.FALLS_HALF_M[1] + 10)
+                               and not (t_l is not None and abs(t_l(p.x, p.y)[0]) < O.TUNNEL_HALF[0] + 6 and abs(t_l(p.x, p.y)[1]) < O.TUNNEL_HALF[1] + 10)
+                               and not fixed_zone(p.x, p.y) and not any(h.distance(p) < 45.0 for h in humps) and not on_deck[k_]
+                               for k_, p in enumerate(P)])
         pins |= forced
         pins[:4] = True
         pins[-4:] = True
+        pins &= ~free
         S = np.arange(n) * ds
         pi_ = np.flatnonzero(pins)
         # under an OSM deck the bed stays a passage's height below it (the carve already cut the DEM to that cap)
         cap = np.full(n, np.inf)
+        span_cap = np.zeros(n, bool)
         for k, p in enumerate(P):
+            for d in decks:  # b40 BRIDGES: passing under a landmark deck (crossing it): SPAN_CLEAR of headroom over the ribbon
+                if "T0" not in d or on_deck[k] or abs(TG[k][0] * d["ax"][0] + TG[k][1] * d["ax"][1]) >= 0.5:
+                    continue  # (a path along the deck, its approach, is the deck's: span_deck_levels / fill_span_ends)
+                lx, lz = deck_frame(d, p.x, p.y)
+                if abs(lx) < d["hs"] - 1.0 and abs(lz) < 5.5:  # (span_deck_levels: the crossings it raised the deck for)
+                    cap[k] = min(cap[k], span_top(d, max(-d["hs"], min(d["hs"], lx))) - SPAN_DEPTH - SPAN_CLEAR - TRAIL_Y)
+                    span_cap[k] = True
             for bl, dw, b in bridge_l:
                 if bl.distance(p) < dw + 1.0:
                     ub = bl.project(p)
@@ -503,6 +584,8 @@ def grade_trail(R, world, bridges, decks, stats):
         hs = np.minimum(hs, np.where(np.isfinite(cap), cap, hs)) if False else hs
         base_hs = hs
         hs = np.where(np.isfinite(cap), np.minimum(hs, cap), hs)
+        pins |= span_cap  # b40 BRIDGES: the dip under a landmark deck is a pin, so the grade envelope ramps into it (<= G)
+        pi_ = np.flatnonzero(pins)
         y = hs.copy()
         for _ in range(12):
             A, B = y.copy(), y.copy()
@@ -524,15 +607,16 @@ def grade_trail(R, world, bridges, decks, stats):
             y = np.where(lo <= hi, np.clip(mid, np.minimum(lo, hi), np.maximum(lo, hi)), y)
         y = np.where(np.isfinite(cap), np.minimum(y, cap), y)
         dev = y - base_hs
-        dev[forced] = 0.0
-        beds.append((L, S, dev, y, forced))
+        noedit = (forced & ~level_only) | free
+        dev[noedit] = 0.0
+        beds.append((L, S, dev, y, noedit, free | on_deck))
         stats["trail_km"] = round(stats.get("trail_km", 0.0) + L.length / 1000.0, 2)
     reach = TRAIL_FLAT + 8.0 / TRAIL_BANK + 2.0
     best_d = np.full(R.h.shape, np.inf, np.float32)
     best_v = np.full(R.h.shape, np.nan, np.float32)
-    for L, s_, dev, yt, frc in beds:
-        if np.abs(dev).max() < 0.04:
-            continue
+    for L, s_, dev, yt, frc, yld in beds:
+        if frc.all():
+            continue  # (b40 BRIDGES: every line gets its flat corridor, not only the ones whose profile moved)
         b = L.bounds
         J, I, X, Z = R.box(b[0] - reach, b[1] - reach, b[2] + reach, b[3] + reach)
         pts = shapely.points(X.ravel(), Z.ravel())
@@ -546,12 +630,13 @@ def grade_trail(R, world, bridges, decks, stats):
         f = 1.0 - smoothstep(0.0, 1.0, np.clip((d[m] - TRAIL_FLAT) / wband, 0.0, 1.0))
         old_px = R.h[J, I][m]
         val = old_px + (np.interp(sl, s_, yt) - old_px) * f  # absolute: the flat core is planar across the trail
-        val = np.where(frc[np.clip(np.round(sl / (s_[1] - s_[0])).astype(int), 0, len(frc) - 1)], old_px, val)
+        st_ = np.clip(np.round(sl / (s_[1] - s_[0])).astype(int), 0, len(frc) - 1)
+        val = np.where(frc[st_], old_px, val)
         j0, j1, i0, i1 = J[0, 0], J[-1, 0], I[0, 0], I[0, -1]
         sub_d = best_d[j0:j1 + 1, i0:i1 + 1]
         sub_v = best_v[j0:j1 + 1, i0:i1 + 1]
         cur = sub_d[m]
-        take = d[m] < cur
+        take = (d[m] < cur) & ~yld[st_]  # b40 BRIDGES: a truss span / deck line leaves its pixels to a trail beneath or beside it
         vv = sub_v[m]
         vv[take] = val[take]
         cur[take] = d[m][take]
@@ -559,7 +644,7 @@ def grade_trail(R, world, bridges, decks, stats):
         sub_d[m] = cur
     J, I = np.nonzero(np.isfinite(best_v) & (np.abs(best_v - R.h) > 0.06))
     X, Z = R.tlx + I * PX, R.tlz + J * PX
-    ok = ~shapely.contains_xy(wet, X, Z)
+    ok = ~shapely.contains_xy(core, X, Z)
     for (ex, ez), rad in protected_ends(bridges, decks):
         ok &= np.hypot(X - ex, Z - ez) >= rad
     for c, r in TERRAIN_FIXED:
@@ -676,23 +761,85 @@ def span_decks():
     return out
 
 
+def span_top(d, lx):
+    """A landmark deck's top at lx along its axis: the ends at T0 (-hs) / T1 (+hs), the crown 0.35 m over their line."""
+    u = (lx + d["hs"]) / (2.0 * d["hs"])
+    return d["T0"] + (d["T1"] - d["T0"]) * u + 0.35 * (1.0 - (lx / d["hs"]) ** 2)
+
+
+def span_deck_levels(R, world, decks):
+    """b40 BRIDGES: per-end deck tops. Each end lands on its own bank: the highest ground within SPAN_LAND m outward along
+    the axis (3 m either side), which reaches the trail junction a few metres off Spinx's west end; the tilt is held to
+    SPAN_TILT (the lower end comes up). A trail crossing UNDER the deck (a trail segment across its span, not along it)
+    needs the deck SPAN_CLEAR + SPAN_DEPTH + TRAIL_Y over its bed, cut by up to SPAN_DIP: both ends come up by what is
+    missing. world_builder._lm_xf reads the result (path_grade.json "span_decks")."""
+    from shapely.geometry import LineString
+    for d in decks:
+        c, ax, hs = np.array(d["c"]), np.array(d["ax"]), d["hs"]
+        az = np.array([-ax[1], ax[0]])
+        ends = []
+        for sgn in (-1.0, 1.0):
+            best = -np.inf
+            for o in np.arange(0.0, SPAN_LAND + 0.01, 1.0):
+                for w_ in (-3.0, 0.0, 3.0):
+                    q = c + ax * sgn * (hs + o) + az * w_
+                    best = max(best, R.at(*q))
+            ends.append(best)
+        T0, T1 = ends
+        lim = SPAN_TILT * 2.0 * hs
+        if abs(T1 - T0) > lim:
+            T0, T1 = max(T0, T1 - lim), max(T1, T0 - lim)
+        d["T0"], d["T1"] = T0, T1
+        d["raw"] = [round(ends[0], 2), round(ends[1], 2)]
+        d["cross"] = []
+        deck = LineString([tuple(c - ax * hs), tuple(c + ax * hs)])
+        for tl in world.get("trail", []):
+            if len(tl) < 2:
+                continue
+            for i in range(len(tl) - 1):
+                a, b = np.array(tl[i][:2]), np.array(tl[i + 1][:2])
+                t = b - a
+                if np.hypot(*t) < 1e-6 or abs(np.dot(t / np.hypot(*t), ax)) >= 0.5:
+                    continue
+                x = LineString([tuple(a), tuple(b)]).intersection(deck)
+                if x.is_empty or x.geom_type != "Point":
+                    continue
+                lx = float(np.dot(np.array([x.x, x.y]) - c, ax))
+                if abs(lx) > hs - 1.0:
+                    continue  # a path meeting the deck's end, not passing under it
+                bed = R.at(x.x, x.y) - SPAN_DIP
+                need = bed + TRAIL_Y + SPAN_CLEAR + SPAN_DEPTH - span_top(d, lx)
+                if need > 0.0:  # the nearer end comes up (the far bank keeps its landing), within the tilt limit
+                    u = (lx + hs) / (2.0 * hs)
+                    k0, k1 = ("T0", "T1") if u < 0.5 else ("T1", "T0")
+                    far = u if u < 0.5 else 1.0 - u
+                    lift = need / (1.0 - far)
+                    over = max(0.0, d[k0] + lift - d[k1] - lim)
+                    d[k0] += lift - over
+                    rest = need - (lift - over) * (1.0 - far)
+                    if rest > 1e-6:
+                        d["T0"] += rest
+                        d["T1"] += rest
+                d["cross"].append([round(x.x, 1), round(x.y, 1), round(lx, 1), round(bed, 2)])
+        d["T"] = max(d["T0"], d["T1"])
+    return decks
+
+
 def fill_span_ends(R, decks):
-    """world_builder._lm_xf sets the deck origin 0.35 m over the higher bank, so each deck end's top is the higher of
-    the two bank heights T. Raise / lower the terrain at both ends to T (a plateau under the abutment, then a cone at
-    BRIDGE_G outward): the deck, the terrain collider and the trail ribbon (lift 0 at the end) then meet flush."""
+    """world_builder._lm_xf puts each deck end's top at its own level (T0 / T1, span_deck_levels). Raise / lower the
+    terrain at both ends to it (a plateau under the abutment, then a cone at BRIDGE_G outward): the deck, the terrain
+    collider and the trail ribbon (lift 0 at the end) then meet flush."""
     total = 0
     for d in decks:
         c, ax, hs = np.array(d["c"]), np.array(d["ax"]), d["hs"]
         az = np.array([-ax[1], ax[0]])
-        e0, e1 = c - ax * hs, c + ax * hs
-        T = max(R.at(*e0), R.at(*e1))
-        d["T"] = T
         J, I, X, Z = R.box(c[0] - hs - 45, c[1] - hs - 45, c[0] + hs + 45, c[1] + hs + 45)
         rx, rz = X - c[0], Z - c[1]
         lx = rx * ax[0] + rz * ax[1]
         lz = rx * az[0] + rz * az[1]
         over = np.abs(lx) - hs
         old = R.h[J, I]
+        T = np.where(lx < 0.0, d["T0"], d["T1"])
         cone = np.clip(old, T - BRIDGE_G * np.maximum(over, 0.0), T + BRIDGE_G * np.maximum(over, 0.0))
         wt = (1.0 - smoothstep(5.0, 11.0, np.abs(lz))) * (1.0 - smoothstep(24.0, 40.0, over))
         m = (over > -4.5) & (over < 40.0) & (np.abs(lz) < 11.5)
@@ -735,7 +882,7 @@ def protected_ends(bridges, decks):
         out.append((b["pts"][-1], b["deck_hw"] + 5.0))
     for d in decks:
         for sgn in (-1.0, 1.0):
-            out.append(((d["c"][0] + d["ax"][0] * sgn * d["hs"], d["c"][1] + d["ax"][1] * sgn * d["hs"]), 9.0))
+            out.append(((d["c"][0] + d["ax"][0] * sgn * d["hs"], d["c"][1] + d["ax"][1] * sgn * d["hs"]), 6.0))  # b40: was 9 (it kept the Auro's SRT underpass)
     return out
 
 
@@ -914,9 +1061,9 @@ def main():
     for b in bridges:
         b["piers"] = [] if b["auth"].get("no_piers") else piers_for(b, R, world["trail"], world["river"])
     stats["bridge_px"] = px_bridge
-    decks = span_decks()
+    decks = span_deck_levels(R, world, span_decks())
     stats["span_px"] = fill_span_ends(R, decks)
-    stats["span_deck_top"] = {d["id"]: round(d["T"], 2) for d in decks}
+    stats["span_deck_top"] = {d["id"]: [round(d["T0"], 2), round(d["T1"], 2), d["raw"], d["cross"]] for d in decks}
     if args.stats:
         stats["road_steep_before"] = road_steepness(R, world)
     if not args.no_roads:
@@ -944,6 +1091,7 @@ def main():
     stats["sidewalks"] = sw_stats
     doc = {"version": 1, "px": PX, "size": [R.cols, R.rows], "edits": edits, "bridges": out_b, "road_hw": road_hw,
            "underpasses": {"main_st_srt": main_st_underpass(world, R)},
+           "span_decks": {d["id"]: {"t": [round(d["T0"], 3), round(d["T1"], 3)], "cross": d["cross"]} for d in decks},
            "sidewalks": {"n": len(sw), "sig": key_of(world["sidewalks"][0][0], world["sidewalks"][-1][-1]), "w": sw},
            "note": "tools/osm/path_grade.py; applied by world_builder._path_grade_apply before Terrain3D loads the raster"}
     with open(OUT, "w") as f:

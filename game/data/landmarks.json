@@ -274,13 +274,13 @@
  {
   "id": "hampton_station",
   "name": "Hampton Station",
-  "lat": 34.86582,
-  "lon": -82.41581,
-  "heading_deg": 220.9,
+  "lat": 34.86605,
+  "lon": -82.41559,
+  "heading_deg": 64.2,
   "model": "res://assets/models/landmarks/hampton_station.glb",
-  "x": -1339.7,
-  "z": -2265.0,
-  "heading_auto": true
+  "x": -1321.8,
+  "z": -2285.5,
+  "heading_note": "b40 TRAIL2: hand-set on the SC aerial: hall_0 on the long 1919 warehouse, hall_1 on the second building, the courtyard toward the parking (was heading 220.9 auto at (-1339.7, -2265): the SRT spur and Cedar Lane Court ran through the hall)"
  },
  {
   "id": "judson_mill",

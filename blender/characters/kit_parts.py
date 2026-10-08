@@ -57,6 +57,13 @@ HEAD_SHAPES = {
 
 
 def head_shape(kind):
+    if kind == "envelope":  # b40 POLISH2: the outside of every head shape (a hair part is worn over any face part)
+        fns = [head_shape(k) for k in HEAD_SHAPES]
+
+        def env(d):
+            qs = [fn(d) for fn in fns]
+            return max(qs, key=lambda q: q.length)
+        return env
     sx, sy, sz, jaw, sq, full = HEAD_SHAPES[kind]
 
     def f(d):
@@ -205,23 +212,35 @@ def head(rig, face, lod):
     return p
 
 
+def _outward(p, fs, c):
+    """b40 POLISH2: recalc_face_normals guesses inward on an open shell patch (stubble, beard), so Godot back-face
+    culled it and it never showed. Point every face away from the head centre c instead."""
+    import bmesh
+    fs = [f for f in fs if f is not None and f.is_valid]
+    for f in fs:
+        f.normal_update()
+    flip = [f for f in fs if f.normal.dot(f.calc_center_median() - c) < 0]
+    if flip:
+        bmesh.ops.reverse_faces(p.bm, faces=flip)
+
+
 def stubble(p, rig, shp, lod, W):
     """A thin skin-tinted shadow over the jaw, chin and upper lip (darker than the skin, so any hair colour works)."""
     import bmesh
     hr, c = rig.hr, rig.hc
-    sp = Paint("#BBA294", CH_SKIN)
+    sp = Paint("#DCCDC2", CH_SKIN)  # b40 POLISH2: light (it read as a full dark beard once the shell faced out)
 
     def keep(d):
         az = math.degrees(math.atan2(d.x, d.y))
         el = math.degrees(math.asin(max(-1, min(1, d.z))))
-        if abs(az) > 92 or el > -12 - 10 * (1 - abs(az) / 92):
+        if abs(az) > 92 or el > -17 - 9 * (1 - abs(az) / 92):  # jaw, chin and upper lip; not the cheeks
             return None
         return sp
 
     def shape(d):
         return shp(d) * 1.012
     fs = ellipsoid(p, c, (hr, hr, hr), 14 if lod == 0 else 8, 10 if lod == 0 else 5, keep, W, shape=shape)
-    bmesh.ops.recalc_face_normals(p.bm, faces=fs)
+    _outward(p, fs, c)
 
 
 def beard(p, rig, shp, lod, W):
@@ -245,7 +264,7 @@ def beard(p, rig, shp, lod, W):
         q = shp(d)
         return q * (1.0 + 0.16 * max(0.0, -d.z))
     fs = ellipsoid(p, c, (hr, hr, hr), 14 if lod == 0 else 8, 10 if lod == 0 else 5, keep, W, shape=shape)
-    bmesh.ops.recalc_face_normals(p.bm, faces=fs)
+    _outward(p, fs, c)
 
 
 # ------------------------------------------------------------------------------------------------ hair
@@ -257,11 +276,14 @@ def _hl(az, f, s, k, tilt=0.0):
     return A + Bc * math.cos(az) + C * math.cos(2 * az) + tilt * math.sin(az) * max(0.0, math.cos(az))
 
 
-def shell(p, rig, line, thick, paint, lod, W, deform=None, shape_kind="oval", res=None, band=None):
-    """Hair cap: a shell over the head down to the hairline (f, s, k elevations in degrees), closed back to the scalp."""
+def shell(p, rig, line, thick, paint, lod, W, deform=None, shape_kind="envelope", res=None, band=None):
+    """Hair cap: a shell over the head down to the hairline (f, s, k elevations in degrees), closed back to the scalp.
+    b40 POLISH2: built over the envelope of every head shape (it was the oval: a round face's temples and an angular
+    face's corners poked through the thin caps), plus a facet margin so the low-poly cap's flat faces clear the scalp."""
     import bmesh
     hr, c = rig.hr, rig.hc
     shp = head_shape(shape_kind)
+    facet = (0.012 if lod == 0 else 0.05) if shape_kind == "envelope" else 0.0  # x hr: flat faces sag inside the vertices
     f, s, k = (math.radians(x) for x in line[:3])
     tilt = math.radians(line[3]) if len(line) > 3 else 0.0
 
@@ -277,7 +299,7 @@ def shell(p, rig, line, thick, paint, lod, W, deform=None, shape_kind="oval", re
     def shape(d):
         q = shp(d)
         t = thick(d) if callable(thick) else thick
-        q = q * (1.0 + t / hr)
+        q = q * (1.0 + t / hr + facet)
         if deform:
             q = deform(d, q)
         return q
@@ -1064,7 +1086,7 @@ def riding_helmet(rig, lod):
         el = math.asin(max(-1, min(1, d.z)))
         return shellp.darker(0.72) if el < _hl(az, math.radians(26), math.radians(10), math.radians(-12)) + math.radians(7) else shellp
     shell(p, rig, (26, 10, -12), lambda d: hr * (0.20 + 0.06 * max(0.0, d.z)), rimpaint, lod, W, deform=deform,
-          res=(22, 14) if lod == 0 else (10, 6))
+          res=(22, 14) if lod == 0 else (10, 6), shape_kind="oval")  # (thick enough over every face and tucked hair)
     c = rig.hc
     if lod == 0:  # b40 CHAR2: a clean rounded commuter shell: shallow dark slots flush on the top, a darker rim, slim straps
         dark = Paint("#26282C")

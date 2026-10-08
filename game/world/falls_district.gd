@@ -1609,11 +1609,14 @@ func _bench_profile(line: Dictionary) -> Dictionary:
 	var on_trail := false
 	if terrain.get("_trail_segs") != null:
 		for k in n:
+			# b40 TRAIL2: the trails' own ground (their centrelines; the highest of those the walk overlaps), not the walk's:
+			# where a walk lay beside / across the SRT at the foot of a bank (a junction in a hollow, a trail climbing out
+			# across the walk) the flat walk held the trail up to 1.4 m under the terrain (Cancer Survivors Park)
 			for sg in terrain._trail_segs.get(terrain._cell(P[k]), []):
-				if Geometry2D.get_closest_point_to_segment(P[k], sg[0], sg[1]).distance_to(P[k]) < hw + BENCH_TRAIL_HW:
-					cap[k] = _ground_low(P[k]) + 0.03
+				var cp := Geometry2D.get_closest_point_to_segment(P[k], sg[0], sg[1])
+				if cp.distance_to(P[k]) < hw + BENCH_TRAIL_HW:
+					cap[k] = _ground_low(cp) + 0.03 if is_inf(cap[k]) else maxf(cap[k], _ground_low(cp) + 0.03)
 					on_trail = true
-					break
 	if on_trail:
 		pf.cap = cap
 	_bench_regrade(pf)
@@ -1637,12 +1640,16 @@ func _bench_regrade(pf: Dictionary) -> void:
 	for k in range(n - 2, -1, -1):
 		h[k] = maxf(h[k], h[k + 1] - steep)
 	if pf.has("cap"):  # b39: down to the trail where it meets one, ramping back up beside it
-		var c: PackedFloat32Array = (pf.cap as PackedFloat32Array).duplicate()
+		var cap: PackedFloat32Array = pf.cap
+		var c: PackedFloat32Array = cap.duplicate()
 		var rise: float = BENCH_TRAIL_RAMP * float(pf.ds)
+		# b40 TRAIL2: a sample on the trail is held at the trail's own ground there, never at a lower one carried along from
+		# another trail sample: a walk running along the SRT where it climbs faster than the ramp was dragged under the
+		# terrain (0.3-1.6 m at (738, 520), (239, 399), (181, 530), Cancer Survivors Park), and the trail with it (falls_y).
 		for k in range(1, n):
-			c[k] = minf(c[k], c[k - 1] + rise)
+			if is_inf(cap[k]): c[k] = minf(c[k], c[k - 1] + rise)
 		for k in range(n - 2, -1, -1):
-			c[k] = minf(c[k], c[k + 1] + rise)
+			if is_inf(cap[k]): c[k] = minf(c[k], c[k + 1] + rise)
 		for k in n:
 			h[k] = minf(h[k], c[k])
 	pf.h = h

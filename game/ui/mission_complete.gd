@@ -6,7 +6,9 @@
 #     the giver's thanks and a "Next:" pointer to the following story mission
 #   - the rider celebrates (player.gd celebrate(): hop + spin + waving arms, ends early if they walk off); Audio plays quest_complete
 #     when save.done grows, this adds a coin chime for the bucks
-#   - ~2.8 s, then it fades by itself. Confirm (pad A / Enter / Space / Use / click / tap) skips after 0.4 s.
+#   - b40 STORYTEXT (player: "I couldn't read it"): it stays up for its reading time (hold_for(): 4 s plus 0.2 s per
+#     word on the card, 5-14 s), then fades by itself. Confirm (pad A / Enter / Space / Use / click / tap) skips it
+#     after SKIP_AFTER, so a jump or Use still held from the last move of the mission cannot flick it away unread.
 #     It never holds input: confirm presses are swallowed only while the card is up, so a dialogue button under it
 #     is not pressed by accident. Several completions queue. Pause freezes it with the game.
 #   - finished callbacks run after the card leaves (the story director's chapter scene follows it).
@@ -17,8 +19,12 @@ const MENUS = preload("res://ui/menus.gd")
 const HUD = preload("res://ui/hud.gd")
 const PROMPTS = preload("res://ui/input_prompts.gd")
 const TOUCH = preload("res://ui/touch_controls.gd")
-const SHOW_S := 2.8      # on screen before it fades by itself
-const SKIP_AFTER := 0.4  # a held confirm from the last dialogue choice must not skip it instantly
+const SHOW_S := 2.8      # b33 floor, kept for old checks; the real hold is hold_for(card_text()) (b40)
+const READ_BASE_S := 4.0     # b40: every card gets at least this long ...
+const READ_PER_WORD_S := 0.2 # ... plus this per word on it (about 300 words a minute, a relaxed read)
+const READ_MIN_S := 5.0
+const READ_MAX_S := 14.0
+const SKIP_AFTER := 1.0  # b40: was 0.4; mashing jump / Use at the end of a mission skipped the card unread
 const FADE_S := 0.35
 const CONFETTI := [Color("efc77d"), Color("e07a5f"), Color("81b29a"), Color("f2cc8f"), Color("7fb7d9"), Color("fff4dc")]
 
@@ -26,6 +32,7 @@ var main: Node
 var queue: Array = []
 var current := {}        # the entry on screen ({} when idle)
 var t := 0.0
+var hold := SHOW_S       # b40: this card's reading time (hold_for)
 var shown := 0           # checks: completions celebrated this session
 var last := {}           # checks: the most recent entry shown
 var root: Control
@@ -41,6 +48,7 @@ var prompt_row: HBoxContainer
 var glyph: Control
 var prompt_l: Label
 var confetti: CPUParticles2D
+var center: CenterContainer
 var _leaving := false
 var _tween: Tween
 
@@ -68,7 +76,7 @@ func _ready():
 	# card's sides and top instead.
 	confetti = CPUParticles2D.new()
 	root.add_child(confetti)
-	var center := CenterContainer.new()
+	center = CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.offset_bottom = -190  # above centre: the rider stays visible below it, and (b33 QA) it clears the dialogue box at 16:10
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -81,7 +89,7 @@ func _ready():
 	box.shadow_size = 24
 	box.shadow_offset = Vector2(0, 4)
 	card.add_theme_stylebox_override("panel", box)
-	card.custom_minimum_size = Vector2(620, 0)
+	card.custom_minimum_size = Vector2(700, 0)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(card)
 	preload("res://ui/ui_layout.gd").add(card, "free", -1)  # b39: first claim on the screen; other panels make way
@@ -94,7 +102,7 @@ func _ready():
 	kicker.text = "★  Mission accomplished  ★"
 	v.add_child(kicker)
 	v.add_child(_rule())
-	title_l = _label("Heading", 40, MENUS.TEXT)
+	title_l = _label("Heading", 42, MENUS.TEXT)
 	title_l.name = "QuestTitle"
 	title_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(title_l)
@@ -120,12 +128,12 @@ func _ready():
 	chips.add_theme_constant_override("v_separation", 8)
 	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(chips)
-	thanks = _label("", 20, Color(MENUS.TEXT, 0.92))
+	thanks = _label("", 24, MENUS.TEXT)  # b40: 20 px at 0.92 was hard to read on a Deck / phone
 	thanks.name = "Thanks"
 	thanks.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	thanks.custom_minimum_size.x = 560
+	thanks.custom_minimum_size.x = 620
 	v.add_child(thanks)
-	next_l = _label("SmallCaps", 20, MENUS.ACCENT)
+	next_l = _label("SmallCaps", 22, MENUS.GOLD)
 	next_l.name = "Next"
 	next_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(next_l)
@@ -138,7 +146,7 @@ func _ready():
 	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	glyph.draw.connect(_draw_glyph)
 	prompt_row.add_child(glyph)
-	prompt_l = _label("", 18, Color(MENUS.TEXT, 0.8))
+	prompt_l = _label("", 20, Color(MENUS.TEXT, 0.9))
 	prompt_l.text = "Continue"
 	prompt_row.add_child(prompt_l)
 	v.add_child(prompt_row)
@@ -234,6 +242,8 @@ func _next():
 	thanks.text = str(current.get("line", ""))
 	thanks.visible = thanks.text != ""
 	next_l.text = ("Next  ·  " + str(current.next)) if str(current.get("next", "")) != "" else "Mission over · free to explore"
+	hold = hold_for(card_text())
+	prompt_row.modulate.a = 0.35  # b40: "Continue" brightens once a press would take
 	glyph.queue_redraw()
 	root.visible = true
 	root.modulate.a = 0.0
@@ -283,18 +293,57 @@ func _rider_cheer(on: bool):
 	# Never `parked`: conversations, benches and the director restore their own parked state, and a card that
 	# parked the rider could hand one of them a stale value. The rider just stops; moving ends the cheer early.
 	if on:
-		if p.has_method("celebrate"): p.celebrate(SHOW_S - 0.3)
+		if p.has_method("celebrate"): p.celebrate(SHOW_S - 0.3)  # the cheer stays short; the card holds for its reading time
 		if p.is_on_floor(): p.velocity = Vector3.ZERO
 
 func _process(dt: float):
 	if current.is_empty() or _leaving: return
+	if _covered():  # b40: a panel or scene on a higher layer hides the card; its reading time waits for it
+		root.visible = false
+		return
+	root.visible = true
 	t += dt
 	card.pivot_offset = card.size / 2
+	_fit()
+	if t >= SKIP_AFTER and prompt_row.modulate.a < 1.0: prompt_row.modulate.a = 1.0
 	burst.queue_redraw()
-	if t >= SHOW_S: dismiss()
+	if t >= hold: dismiss()
+
+# b40: a lifestyle panel / chapter scene (layer 22) or a cutscene (30) is over this layer (9): the card would sit
+# unseen under it and run out its time, so it hides and waits instead (and leaves their confirm presses alone).
+func _covered() -> bool:
+	if main == null: return false
+	var life = main.get("lifestyle")
+	if life:
+		if is_instance_valid(life.get("panel")) and life.panel.is_visible_in_tree(): return true
+		var dir = life.get("director")
+		if dir and is_instance_valid(dir.panel): return true
+	var cs = main.get("cutscenes")
+	return cs != null and is_instance_valid(cs) and cs.has_method("active") and cs.active()
+
+# b40: the reading time of a card's text: READ_BASE_S + READ_PER_WORD_S a word, clamped to READ_MIN_S..READ_MAX_S.
+static func hold_for(text: String) -> float:
+	var words := text.split(" ", false).size()
+	return clampf(READ_BASE_S + READ_PER_WORD_S * words, READ_MIN_S, READ_MAX_S)
+
+# Everything a player reads on the card now on screen (title, chips, thanks, next).
+func card_text() -> String:
+	var parts: Array[String] = [title_l.text]
+	for chip in chips.get_children():
+		if chip.is_queued_for_deletion(): continue
+		for l in chip.find_children("*", "Label", true, false): parts.append(l.text)
+	if thanks.visible: parts.append(thanks.text)
+	parts.append(next_l.text)
+	return " ".join(parts).replace("\n", " ")
+
+# b40: the card sits above centre so the rider shows below it; a tall card (a photo, a long thank-you, the Large /
+# Larger text size on a Deck) gives that lift back so its top never leaves the screen.
+func _fit():
+	var vp := root.get_viewport_rect().size if root.is_inside_tree() else Vector2(1280, 720)
+	center.offset_bottom = -clampf(vp.y - card.size.y - 32.0, 0.0, 190.0)
 
 func _input(e: InputEvent):
-	if current.is_empty() or _leaving: return
+	if current.is_empty() or _leaving or not root.visible: return
 	var confirm: bool = e.is_action_pressed("ui_accept") or e.is_action_pressed("use") or e.is_action_pressed("jump") \
 		or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed)
 	if not confirm: return
@@ -322,8 +371,12 @@ func _draw_burst():
 	if current.is_empty(): return
 	var s := burst.size
 	var c := Vector2(s.x / 2, s.y / 2 - 45)
-	var a := clampf(t / 0.4, 0.0, 1.0) * clampf((SHOW_S - t) / 0.8, 0.25, 1.0)
-	burst.draw_rect(Rect2(Vector2.ZERO, s), Color(MENUS.INK, 0.5 * a))  # b33 QA: 0.35 left the dialogue too loud
+	var a := clampf(t / 0.4, 0.0, 1.0)
+	var rays := a * clampf((hold - t) / 0.8, 0.25, 1.0)
+	# b33 QA: 0.35 left the dialogue too loud. b40: the dim holds at full strength for the whole read (it used to fade
+	# to a quarter with the rays), so the card never sits on bright snow or sky with nothing behind it.
+	burst.draw_rect(Rect2(Vector2.ZERO, s), Color(MENUS.INK, 0.55 * a))
+	a = rays
 	var r := maxf(s.x, s.y) * 0.75
 	for i in 16:
 		var ang := TAU * i / 16.0 + t * 0.25

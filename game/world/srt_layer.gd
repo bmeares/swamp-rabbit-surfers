@@ -123,7 +123,7 @@ func _mesh_tile(k: Vector2i) -> void:
 			var y: float = w.surface_y(q, true) + up
 			if i > 0:
 				var mid := a.lerp(b, (float(i) - 0.5) / n)
-				var skip: bool = (clip and (w._on_bridge(mid) >= 0 or w._on_span(mid))) or w.in_tunnel(mid) or (xing and w._trail_x_core(mid))
+				var skip: bool = (clip and (w._on_bridge(mid) >= 0 or w._on_span(mid, 3.5, b - a))) or w.in_tunnel(mid) or (xing and w._trail_x_core(mid))
 				if not skip:
 					var p0 := a.lerp(b, float(i - 1) / n)
 					var u0: float = s[2] + L * float(i - 1) / n

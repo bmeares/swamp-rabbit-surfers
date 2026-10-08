@@ -446,11 +446,11 @@ func _ground_points(t: Node3D):
 # Terrain (the falls glb's surface in its footprint), or a deck / the Springer St embankment over it, plus the ribbon drawn
 # there (world_builder.ground_y: trail, street, walk); under: a trail walker, who goes
 # through the Springer St tunnel instead of over the road embankment above it.
-func ground(xz: Vector2, under := false, lift := true) -> Vector3:  # lift false: the terrain / deck under the ribbon (crowd, cars add their own)
+func ground(xz: Vector2, under := false, lift := true, near_y := NAN) -> Vector3:  # lift false: the terrain / deck under the ribbon (crowd, cars add their own); near_y: the caller's height (b40: the nearer of a deck and the trail under it)
 	if lifestyle and lifestyle.inside:
 		return Vector3(xz.x, lifestyle.ROOM_Y, xz.y)
 	var w := get_node_or_null("World")
-	return Vector3(xz.x, w.ground_y(xz, under, lift) if w else 0.0, xz.y)  # world-content round: the top of the drawn surface
+	return Vector3(xz.x, w.ground_y(xz, under, lift, near_y) if w else 0.0, xz.y)  # world-content round: the top of the drawn surface
 
 # KGMU: planes park on the apron nearest the airport landmark (else 120 m east of it), nose along the runway.
 func _planes(world: Node3D):
@@ -1173,7 +1173,7 @@ func recover_stuck() -> bool:
 			var q: Vector2 = from + Vector2.from_angle(float(angle) * TAU / 16.0) * float(radius)
 			if not FOCUS.contains(q) or not world._poly_at(q).is_empty() or world._under_landmark(q):
 				continue
-			var ground_y: float = world.ground_y(q)
+			var ground_y: float = world.ground_y(q, false, true, p.global_position.y)  # b40: never up onto a deck overhead
 			if not is_finite(ground_y) or world.terrain.normal(q.x, q.y).y < 0.65:
 				continue
 			var ray := PhysicsRayQueryParameters3D.create(Vector3(q.x, ground_y + 8.0, q.y), Vector3(q.x, ground_y - 8.0, q.y))

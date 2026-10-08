@@ -123,9 +123,10 @@ func _door_rec(v: Dictionary, door: Vector2, n: Vector2, y = null) -> Dictionary
 
 # The facade edge of footprint ring set `rings` (centroid c) that faces `face` best (long enough for a door):
 # [door (edge midpoint), outward normal], or [] when none.
-static func facade_edge(rings: Array, c: Vector2, face: Vector2) -> Array:
-	var best := -INF
-	var out := []
+# b40 POLISH2: with the world given, a door whose zone would reach into a carriageway (a mass fronting straight onto a lane)
+# slides along its edge, or moves to the next best edge, so the zone stays on the sidewalk side.
+static func facade_edge(rings: Array, c: Vector2, face: Vector2, w: Node = null) -> Array:
+	var cands := []
 	for ring in rings:
 		for i in ring.size() - 1:
 			var a := Vector2(ring[i][0], ring[i][1])
@@ -135,11 +136,21 @@ static func facade_edge(rings: Array, c: Vector2, face: Vector2) -> Array:
 			var n := Vector2((b - a).y, -(b - a).x) / L
 			var mid := (a + b) * 0.5
 			if (mid - c).dot(n) < 0.0: n = -n
-			var score := n.dot(face) * 2.0 + minf(L, 12.0) / 24.0
-			if score > best:
-				best = score
-				out = [mid, n]
-	return out
+			cands.append([n.dot(face) * 2.0 + minf(L, 12.0) / 24.0, a, b, n, L])
+	if cands.is_empty(): return []
+	cands.sort_custom(func(x, y): return x[0] > y[0])
+	var top: Array = cands[0]
+	if w == null or not w.has_method("in_carriageway"):
+		return [(top[1] + top[2]) * 0.5, top[3]]
+	for e in cands:
+		var L: float = e[4]
+		for t in [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]:
+			if L * minf(t, 1.0 - t) < 0.8 and t != 0.5: continue  # the door stays on the facade, in from a corner
+			var d: Vector2 = (e[1] as Vector2).lerp(e[2], t)
+			var n: Vector2 = e[3]
+			if not w.in_carriageway(d + n * 0.75) and not w.in_carriageway(d + n * DOOR_DEPTH):
+				return [d, n]
+	return [(top[1] + top[2]) * 0.5, top[3]]
 
 # The nearest building facade to q within SNAP_R: [door point on the edge, outward normal], or [].
 func _snap_facade(w: Node, q: Vector2) -> Array:
@@ -227,7 +238,7 @@ func _prepare_entries():
 	for b in w.dt_list:
 		if w.dt_skip.has(b.slug) or b.get("footprint",[]).is_empty(): continue
 		var c := Vector2(float(b.position[0]),float(b.position[2]))
-		var fe := facade_edge(b.footprint, c, w._road_dir(c))
+		var fe := facade_edge(b.footprint, c, w._road_dir(c), w)
 		if fe.is_empty(): continue
 		_index_entry(_door_rec({"id":"visit_"+str(b.slug),"name":"Downtown building","kind":"visit"}, fe[0], fe[1]))
 

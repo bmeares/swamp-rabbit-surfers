@@ -314,7 +314,7 @@
         "effects": []
       },
       "jet": {
-        "text": "Jetpack first, then planes. Those licences go through Knox White now, once the Community Opening wraps up. You'll find him at the Falls Park Conference District site.",
+        "text": "Jetpack first, then planes. Those licences go through Knox White now, once Fall for Greenville wraps up. You'll find him at the Falls Park Conference District site.",
         "choices": [
           {
             "text": "Thanks!",
@@ -324,7 +324,7 @@
         "effects": []
       },
       "plane": {
-        "text": "Planes come after the jetpack. Ask Knox White about the licences once the Community Opening wraps up.",
+        "text": "Planes come after the jetpack. Ask Knox White about the licences once Fall for Greenville wraps up.",
         "choices": [
           {
             "text": "Will do.",
@@ -2366,7 +2366,7 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Hey, friend. Oven’s hot, vibes are mellow. Want to earn a bike and some Rabbit Bucks delivering a pizza? The neighbors are preparing a community opening. Deliver dinner and you will meet the people who make this city feel like home.",
+        "text": "Hey, friend. Oven’s hot, vibes are mellow. Want to earn a bike and some Rabbit Bucks delivering a pizza? The neighbors are getting ready for Fall for Greenville. Deliver dinner and you will meet the people who make this city feel like home.",
         "choices": [
           {
             "text": "Let's work on the project.",
@@ -3410,7 +3410,7 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Welcome downtown! I'm Cameron Campbell, downtown project manager with the City of Greenville. The Community Opening has a hundred moving parts, and I've got most of them on this clipboard.",
+        "text": "Welcome downtown! I'm Cameron Campbell, downtown project manager with the City of Greenville. Getting downtown ready for Fall for Greenville takes a hundred moving parts, and I've got most of them on this clipboard.",
         "choices": [
           {
             "text": "Tell me about your work.",

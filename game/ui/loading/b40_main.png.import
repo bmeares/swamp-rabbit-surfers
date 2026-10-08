@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://r62s02oiffl"
-path.s3tc="res://.godot/imported/b9_unity_ultra.png-b39d82de4692fc32685687119da2916e.s3tc.ctex"
-path.etc2="res://.godot/imported/b9_unity_ultra.png-b39d82de4692fc32685687119da2916e.etc2.ctex"
+uid="uid://w3u5u5dxpg7d"
+path.s3tc="res://.godot/imported/b40_main.png-8d0595ef1ee22f3d54d835a04b39074d.s3tc.ctex"
+path.etc2="res://.godot/imported/b40_main.png-8d0595ef1ee22f3d54d835a04b39074d.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://ui/loading/b9_unity_ultra.png"
-dest_files=["res://.godot/imported/b9_unity_ultra.png-b39d82de4692fc32685687119da2916e.s3tc.ctex", "res://.godot/imported/b9_unity_ultra.png-b39d82de4692fc32685687119da2916e.etc2.ctex"]
+source_file="res://ui/loading/b40_main.png"
+dest_files=["res://.godot/imported/b40_main.png-8d0595ef1ee22f3d54d835a04b39074d.s3tc.ctex", "res://.godot/imported/b40_main.png-8d0595ef1ee22f3d54d835a04b39074d.etc2.ctex"]
 
 [params]
 

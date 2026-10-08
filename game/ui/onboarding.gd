@@ -16,6 +16,7 @@ const DEVICE_FILE := "user://first_steps.json"
 const QUEST := "q_mike_pizza"
 const GAP_S := 1.2           # pause between one tip finishing and the next appearing
 const DONE_S := 0.9          # the tick mark shows this long
+const READ_S := 1.5          # b40 CAMTUNE: a tip stays up at least this long before its tick, so it is read, not flashed
 
 var main: Node
 var stage := ""              # "", "tips", "done"   ("welcome" no longer exists; mission_guide still compares to it)
@@ -40,6 +41,8 @@ var _jumped := false
 var _photo_saved := false
 var _photo_hooked: Object = null
 var _last_device := ""
+var _shown_t := 0.0          # b40 CAMTUNE: s the current tip has been on screen; actions count only once it was seen
+var _map_seen := false       # b40 CAMTUNE: the map was opened while the map tip was current (latched; the tip hides then)
 
 func _ready():
 	name = "FirstSteps"
@@ -107,22 +110,20 @@ func _build_tips():
 			"done": func(): return _jumped},
 		{"id": "map", "title": "Open the map", "glyph": "map",
 			"body": func(): return "%s. Your route is the blue line. Close it the same way." % PROMPTS.action("map"),
-			"done": func(): return main.get("map") != null and main.map.visible},
+			"done": func(): return _map_seen},
 		{"id": "photo", "title": "Take a picture", "glyph": "photo",
 			"body": func(): return _photo_text(),
 			"done": func(): return _photo_saved},
 	]
 
 func _name(id: String) -> String:
-	if id == "sprint":
-		return {"touch": "the Sprint button", "pad": "LT or RT", "kb": "Shift"}[PROMPTS.device()]
-	return PROMPTS.key(id)
+	if id == "sprint" and PROMPTS.device() == "touch": return "the Sprint button"
+	return PROMPTS.key(id)  # b40 CAMTUNE: the player's own (rebound) key / button
 
 func _photo_text() -> String:
 	match PROMPTS.device():
 		"touch": return "Tap the camera button, then Save to keep a postcard."
-		"pad": return "Press RB for the camera, then RT to take the picture."
-	return "Press P for the camera, then Enter to take the picture."
+	return "Press %s for the camera, then %s to take the picture." % [PROMPTS.key("photo"), PROMPTS.key("photo_save")]
 
 # --- persistence -------------------------------------------------------------------------------------------------
 
@@ -140,7 +141,10 @@ static func remember_device(result: String) -> void:
 
 # A new story slot with Mike's first job under way. Old saves never get an unexpected tutorial.
 func wanted() -> bool:
-	if main == null or not fresh or main.save.has("first_steps") or device_done(): return false
+	# b40 CAMTUNE (playtester on 2.19: "add back the tutorial"): every new story slot teaches the four steps again. b39
+	# also skipped it when this device had finished or skipped it once (user://first_steps.json), so anyone who played
+	# 2.18 never saw it in a new 2.19 game. The device file is still written (device_done() for anything that asks).
+	if main == null or not fresh or main.save.has("first_steps"): return false
 	if main.has_method("free_play") and main.free_play(): return false
 	return main.save.get("quests", {}).has(QUEST)
 
@@ -159,6 +163,8 @@ func _reset_counters():
 	_jumped = false
 	_photo_saved = false
 	_done_t = 0.0
+	_shown_t = 0.0
+	_map_seen = false
 
 func skip():
 	if stage != "tips": return
@@ -225,7 +231,9 @@ func _draw_glyph():
 			glyph.draw_arc(c, 22 * dp, 0, TAU, 40, Color(MENUS.TEXT, 0.7), 1.5 * dp, true)
 			TOUCH.icon(glyph, id, c, 11.0 * dp, Color(MENUS.TEXT, 0.95))
 		"pad":
-			var p: Array = PAD[id]
+			var p: Array = PAD[id].duplicate()
+			var own: String = PROMPTS.key(id)  # b40 CAMTUNE: a rebound button shows itself
+			if own != "" and own != PROMPTS.LABELS[id][1]: p = [own, "a" if own in ["A", "B", "X", "Y"] else "pill"]
 			if p[1] == "a":
 				glyph.draw_circle(c + Vector2(0, 2) * dp, 19 * dp, Color(MENUS.INK, 0.6))
 				glyph.draw_circle(c, 19 * dp, Color(0.34, 0.62, 0.3))
@@ -239,7 +247,7 @@ func _draw_glyph():
 			var sz := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 			glyph.draw_string(font, c + Vector2(-sz.x / 2, sz.y * 0.32), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1))
 		_:
-			var t: String = KEYS[id]
+			var t: String = PROMPTS.key(id) if PROMPTS.key(id) != "" else KEYS[id]
 			var fs := int(18 * dp)
 			var sz := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 			var w := maxf(34 * dp, sz.x + 18 * dp)
@@ -258,7 +266,7 @@ func _draw_glyph():
 func _input(e: InputEvent):
 	PROMPTS.note_event(e)
 	if stage != "tips": return
-	if e.is_action_pressed("jump") and not e.is_echo(): _jumped = _jumped or _current() == "jump"
+	if e.is_action_pressed("jump") and not e.is_echo(): _jumped = _jumped or (_current() == "jump" and _seen())
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_BACKSPACE and panel.visible:
 		skip()
 		get_viewport().set_input_as_handled()
@@ -276,7 +284,12 @@ func _hook_photo():
 
 # Public: a postcard was saved (photo_mode's signal; checks call it directly).
 func photo_taken():
-	if _current() == "photo": _photo_saved = true
+	if _current() == "photo" and _seen(): _photo_saved = true
+
+# b40 CAMTUNE: an action counts for the current tip only once the tip has been on screen (b39 counted during the gap
+# before it showed, so a rider already sprinting or hopping only ever saw a flash of ticks).
+func _seen() -> bool:
+	return _gap <= 0.0 and _shown_t > 0.0
 
 func _blocked() -> bool:
 	var p = main.me()
@@ -313,7 +326,8 @@ func tick(dt: float):
 	var modal: bool = ControllerUI.blocks_gameplay() and not map_open
 	# counters run whenever the game runs (the map step counts while the map is open)
 	if not blocked and not modal:
-		if _current() == "sprint" and Input.is_action_pressed("sprint"): _sprint_s += dt
+		if _current() == "sprint" and Input.is_action_pressed("sprint") and _seen(): _sprint_s += dt
+		if _current() == "map" and map_open and _seen(): _map_seen = true
 	if Input.is_joy_button_pressed(0, JOY_BUTTON_BACK) and panel.visible:
 		hold_skip += dt
 		if hold_skip >= 0.8:
@@ -341,10 +355,11 @@ func tick(dt: float):
 		panel.visible = show
 		return
 	panel.visible = show
+	if show or (map_open and _map_seen): _shown_t += dt  # the map tip reads on while its map is open
 	var tip: Dictionary = tips[index]
 	if tip.id == "map" and main.has_method("map_block_reason") and main.map_block_reason() != "":
 		return  # the story has the map closed for this beat: the tip waits
-	if tip.done.call():
+	if tip.done.call() and _shown_t >= READ_S:
 		_done_t = DONE_S
 		glyph.queue_redraw()
 		return

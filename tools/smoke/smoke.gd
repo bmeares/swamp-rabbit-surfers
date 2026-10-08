@@ -32,6 +32,7 @@ const MODULES := [
 	["rhythm", "mod_rhythm.gd", 60, "main"],
 	["ui_layout", "mod_ui_layout.gd", 45, "main"],
 	["ux", "mod_ux.gd", 30, "main"],
+	["camtune", "mod_camtune.gd", 30, "main"],  # b40 CAMTUNE
 	["difficulty", "mod_difficulty.gd", 60, "main"],
 	["story", "mod_story.gd", 60, "main"],
 	["zoo", "mod_zoo.gd", 30, "main"],

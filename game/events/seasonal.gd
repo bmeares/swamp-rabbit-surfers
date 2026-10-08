@@ -93,7 +93,8 @@ func active_now() -> Array:
 	var e := ev()
 	if e == null: return []
 	var d: int = e.now_day()
-	return order.filter(func(id): return _match(defs[id].when, d, 12.0))
+	var held: Array = e.story_held() if e.has_method("story_held") else []  # b40 FINALE: the festival Knox opened
+	return order.filter(func(id): return id in held or _match(defs[id].when, d, 12.0))
 
 # The next game day (from today) the event runs, as {day, date, in_days}; empty when never within 400 days.
 func next_window(eid: String) -> Dictionary:

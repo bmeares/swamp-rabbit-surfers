@@ -15,7 +15,7 @@
         },
         {
           "letter": true,
-          "text": "Welcome, new neighbor!\n\nGreenville is getting ready for a Community Opening, and every pair of hands helps. Meet me on Main Street, under the trees. Look for the clipboard.\n\n— Cameron Campbell, City of Greenville"
+          "text": "Welcome, new neighbor!\n\nThe city is getting ready for Fall for Greenville, and every pair of hands helps. Meet me on Main Street, under the trees. Look for the clipboard.\n\n— Cameron Campbell, City of Greenville"
         }
       ],
       "actors": [
@@ -30,11 +30,11 @@
         },
         {
           "speaker": "cameron_campbell",
-          "text": "Right now that means the Community Opening: a hundred moving parts, plus this clipboard. The clipboard does most of the work."
+          "text": "Right now that means getting downtown ready for Fall for Greenville: a hundred moving parts, plus this clipboard. The clipboard does most of the work."
         },
         {
           "speaker": "cameron_campbell",
-          "text": "Here's why you're here: the whole city is getting ready for a Community Opening, and we need fresh eyes to help it all come together."
+          "text": "Here's why you're here: the whole city is getting ready for Fall for Greenville, our big food festival on Main Street, and we need fresh eyes to help it all come together."
         },
         {
           "speaker": "cameron_campbell",
@@ -85,7 +85,7 @@
         },
         {
           "speaker": "main_st_mike",
-          "text": "And word travels fast on Main. Steve Eager is rehearsing music for the Community Opening, and I told him you've got rhythm."
+          "text": "And word travels fast on Main. Steve Eager is rehearsing music for Fall for Greenville, and I told him you've got rhythm."
         },
         {
           "speaker": "main_st_mike",
@@ -94,7 +94,7 @@
       ]
     },
     "pre:q_steve_concert": {
-      "title": "A song for the opening",
+      "title": "A song for the festival",
       "lines": [
         {
           "speaker": "steve_eager",
@@ -103,7 +103,7 @@
         },
         {
           "speaker": "steve_eager",
-          "text": "The Community Opening needs music, and a song about Greenville sounds best with somebody who's still seeing it for the first time."
+          "text": "Fall for Greenville has music stages all down Main Street, and a song about Greenville sounds best with somebody who's still seeing it for the first time."
         },
         {
           "speaker": "steve_eager",
@@ -190,7 +190,7 @@
         },
         {
           "speaker": "tima_belge",
-          "text": "If families are going to come to the Community Opening, they need childcare close to home and work."
+          "text": "If families are going to enjoy Fall for Greenville, and every other weekend, they need childcare close to home and work."
         },
         {
           "speaker": "tima_belge",
@@ -213,7 +213,7 @@
         {
           "speaker": "tima_belge",
           "if_done": "q_mary_parade",
-          "text": "Now, Mayor Knox White has been hearing your name all over town. He's down by the river with one last plan for the Community Opening."
+          "text": "Now, Mayor Knox White has been hearing your name all over town. He's down by the river with one last plan before Fall for Greenville."
         },
         {
           "speaker": "tima_belge",
@@ -223,7 +223,7 @@
         {
           "speaker": "tima_belge",
           "unless_done": "q_mary_parade",
-          "text": "Before the opening, Mary McGowan from Bike Walk Greenville needs a rider for her parade float. Find her at the float assembly up Main Street."
+          "text": "First, though, Mary McGowan from Bike Walk Greenville needs a rider for her parade float. Find her at the float assembly up Main Street."
         },
         {
           "speaker": "tima_belge",
@@ -265,7 +265,7 @@
         {
           "speaker": "mary_mcgowan",
           "unless_done": "q_tima_daycare",
-          "text": "Did you see all the families along the route? Tina Belge is working on childcare so more of them can come to the Community Opening."
+          "text": "Did you see all the families along the route? Tina Belge is working on childcare so more of them can come downtown for Fall for Greenville."
         },
         {
           "speaker": "mary_mcgowan",
@@ -388,6 +388,11 @@
           "speaker": "steve_eager",
           "anim": "wave",
           "text": "That's what a whole city cheering sounds like."
+        },
+        {
+          "speaker": "knox_white",
+          "anim": "wave",
+          "text": "And as of right now, Fall for Greenville is open! Main Street is closed to cars and full of food and music."
         },
         {
           "speaker": "knox_white",
@@ -834,7 +839,25 @@
           "kicker": "Keep exploring",
           "text": "Greenville is yours. Neighbors all over town have Rabbit Bucks gigs whenever you want one, and there are Swamp Rabbit ears still hidden out there."
         }
-      ]
+      ],
+      "festival": "fall_for_greenville",
+      "epilogue": {
+        "id": "festival",
+        "event": "fall_for_greenville",
+        "s": [
+          0.56,
+          0.6
+        ],
+        "up": [
+          6.0,
+          4.0
+        ],
+        "ahead": 55.0,
+        "look_up": 2.0,
+        "evening_hour": 19.8,
+        "secs": 10.0,
+        "text": "And down on Main Street, the festival's already going. Go find something good to eat."
+      }
     }
   }
 }

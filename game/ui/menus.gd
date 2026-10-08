@@ -607,6 +607,7 @@ func _choice_button(text: String, blurb: String, dp: float, f: Callable) -> Butt
 	d.add_theme_font_size_override("font_size", int(16 * dp))
 	d.add_theme_color_override("font_color", Color(TEXT, 0.78))
 	v.add_child(d)
+	d.visible = blurb != ""
 	# the button grows with its text: one line on a desktop, two or three on a phone
 	b.custom_minimum_size.y = 76 * dp
 	d.resized.connect(func(): b.custom_minimum_size.y = maxf(76 * dp, m.get_combined_minimum_size().y))
@@ -625,7 +626,7 @@ static func diff_name(l: int) -> String:
 static func diff_blurb(l: int) -> String:
 	var d = load(DIFF_PATH) if ResourceLoader.exists(DIFF_PATH) else null
 	if d and d.has_method("blurb"): return d.blurb(l)
-	return ["Relaxed: nearby errands, full guidance.", "Errands across town, a little more pay.", "The longest errands, lighter guidance, the best pay."][clampi(l, 0, 2)]
+	return ""
 
 func show_difficulty(slot_id: int):
 	if not title_ui or title_ui.has_node("ModeChoice"): return
@@ -809,6 +810,21 @@ func _settings(with_time: bool) -> VBoxContainer:
 	v.add_child(quality_note)
 	if OS.has_feature("mobile"):
 		v.add_child(_label("World detail changes take effect next launch.", "Small"))
+	# b40 CAMTUNE: right-stick (and right-drag mouse) look speed; 1.0 is the calmer b40 stick rate (player/feel_prefs.gd)
+	var CAMFEEL = load("res://player/feel_prefs.gd") if ResourceLoader.exists("res://player/feel_prefs.gd") else null
+	if CAMFEEL:
+		v.add_child(_label("Camera sensitivity"))
+		var cam_sens := HSlider.new()
+		cam_sens.name = "CameraSensitivity"
+		cam_sens.min_value = CAMFEEL.CAM_SENS_MIN
+		cam_sens.max_value = CAMFEEL.CAM_SENS_MAX
+		cam_sens.step = 0.05
+		cam_sens.scrollable = false
+		cam_sens.custom_minimum_size.x = 280
+		cam_sens.value = CAMFEEL.camera_sensitivity()
+		cam_sens.tooltip_text = "How fast the right stick (or a right-button mouse drag) turns the camera."
+		cam_sens.value_changed.connect(func(value): CAMFEEL.set_camera_sensitivity(value))
+		v.add_child(cam_sens)
 	v.add_child(_label("Touch look sensitivity"))
 	var touch_sensitivity := HSlider.new()
 	touch_sensitivity.name = "TouchLookSensitivity"
@@ -1056,7 +1072,7 @@ func confirm(host: Control, title: String, text: String, ok_text: String, cancel
 const TOUCH_TABS := ["Game", "World", "Display", "Sound", "Controls"]
 const TAB_ICONS := {"Game": "gamepad", "World": "sun", "Display": "monitor", "Sound": "sound", "Controls": "keyboard"}
 const SETTING_GROUP := {"ACCESSIBILITY": "Controls", "CAPTION SIZE": "Controls", "TIME OF DAY": "World", "SEASON": "World", "EVENTS": "World", "WEATHER": "World", "QUALITY": "Display",
-	"RENDER RESOLUTION": "Display", "DISPLAY": "Display", "PLAY": "Game", "TOUCH LOOK SENSITIVITY": "Controls", "VOLUME": "Sound"}
+	"RENDER RESOLUTION": "Display", "DISPLAY": "Display", "PLAY": "Game", "TOUCH LOOK SENSITIVITY": "Controls", "CAMERA SENSITIVITY": "Controls", "VOLUME": "Sound"}
 
 func touch_theme(dp: float) -> Theme:
 	var th := make_theme()
@@ -1391,6 +1407,7 @@ func _difficulty_row(dp: float, min_h: float) -> VBoxContainer:
 			blurb.text = diff_blurb(l))
 		row.add_child(b)
 	blurb.text = diff_blurb(cur)
+	blurb.visible = blurb.text != ""
 	box.add_child(blurb)
 	var note := _label("Changes apply to your next objective; a mission pays at the lowest level you played it on.", "")
 	note.name = "Note"
@@ -1431,7 +1448,7 @@ func open_store():
 # the animation only changes their modulate (applied straight to the RenderingServer). _loading_tick runs
 # from process_frame and, during the build, from SceneTree.node_added (every node the builder adds), at most
 # 30 times a second, and presents a frame with RenderingServer.force_draw.
-const STILLS := ["b40_falls", "b40_unity", "b40_liberty"]  # b40 HERO: re-rendered from the b40 world
+const STILLS := ["b40_falls", "b40_unity", "b40_liberty", "b40_main"]  # b40 HERO: re-rendered from the b40 world (b40_main: POLISH2, Main St at dusk)
 const FACT_S := 5.0      # seconds per fact
 const FADE_S := 0.8      # cross-fade
 const FACT_W := 1100.0   # one line in the 1280 design canvas

@@ -233,6 +233,9 @@ for p in SAME_BYTES + SAME_JSON:
     a, b = ROOT / "data" / (p + ".json"), ROOT / "game/data/content" / (p.split("/")[1] + ".json")
     if p in SAME_BYTES and a.read_bytes() != b.read_bytes(): bad(f"sync: data/{p}.json is not byte-identical to {b.relative_to(ROOT)}")
     elif p in SAME_JSON and J(a.relative_to(ROOT)) != J(b.relative_to(ROOT)): bad(f"sync: data/{p}.json differs from {b.relative_to(ROOT)}")
+# b40 STORYTEXT: the story builds to the real Fall for Greenville; the old fictional "Community Opening" stays gone.
+for f in sorted((ROOT / "game/data/content").glob("*.json")) + [ROOT / "game/content/content.gd"]:
+    if "community opening" in f.read_text().lower().replace("-", " "): bad(f"story: {f.relative_to(ROOT)} still says 'Community Opening' (it is Fall for Greenville)")
 grest = {r["id"]: r for r in J("data/activities/restaurants.json")["restaurants"]}
 for r in J("game/data/content/restaurants.json")["restaurants"]:
     if grest.get(r["id"]) != r: bad(f"sync: game restaurant {r['id']} differs from data/activities/restaurants.json")

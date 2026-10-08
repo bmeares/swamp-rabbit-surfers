@@ -58,9 +58,9 @@ func run():
 	print("B40D triggers by kind ", kinds)
 	check(no_face.is_empty(), "every building trigger has a door facing (%d without: %s)" % [no_face.size(), no_face.slice(0, 8)])
 	check(far.size() <= maxi(2, all.size() / 200), "triggers sit on their facade (worst %.2f m; %d over 1.2 m: %s)" % [worst, far.size(), far.slice(0, 10)])
-	# a few neighbourhood house kits stand with their porch over the kerb (world_builder _house shift clamp): listed for HERO
-	print("B40D zones over a carriageway: ", in_road)
-	check(in_road.size() <= maxi(2, all.size() / 100), "trigger zones stay off the carriageway (%d of %d touch it, under 1%%)" % [in_road.size(), all.size()])
+		print("B40D zones over a carriageway: ", in_road)
+	check(in_road.is_empty(), "trigger zones stay off the carriageway (%d of %d touch it; b40 POLISH2: none)" % [in_road.size(), all.size()])
+	print("B40D porch steps (world_builder _porch_fix): ", w.stats.get("porch", {}))
 	# functional: at the door the prompt shows; 4 m out (the street side) it doesn't
 	var shown := 0
 	var street := 0

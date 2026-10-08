@@ -7,7 +7,7 @@
 extends SceneTree
 
 class StubMain extends Node:
-	func ground(xz: Vector2, _under := false, _lift := true) -> Vector3:
+	func ground(xz: Vector2, _under := false, _lift := true, _near_y := NAN) -> Vector3:
 		return Vector3(xz.x, 3.0 * sin(xz.x * 0.01) + 2.0 * cos(xz.y * 0.013), xz.y)
 
 var fails := 0

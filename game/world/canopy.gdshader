@@ -24,6 +24,15 @@ uniform float sway_m = 0.25;
 uniform vec2 wind_dir = vec2(0.8, 0.6);
 uniform float gust_hz = 0.35;
 uniform float bend_m = 0.6;
+// b40 CAMTUNE: camera clearance. Leaf blobs whose centre is near the lens, or near the sight line from the lens to the
+// rider, shrink smoothly to their centres (the `thin` collapse), so the follow cam sees through a crown instead of
+// dipping under it. Vertex only: no discard and no blending, so the material stays opaque (hidden-surface removal on
+// the tile GPUs). Off in the directional (orthographic) and omni (90 deg cube) shadow passes, so the shade stays.
+// camera/canopy.gd sets clear_on / clear_len on every canopy material (world/canopy.gd mats) when they change.
+uniform float clear_on = 0.0;        // 0 off, 1 on (the follow cam is the current camera)
+uniform float clear_near = 2.8;      // m round the lens
+uniform float clear_ray = 1.7;       // m round the sight line
+uniform float clear_len = 6.0;       // m from the lens along the view (the follow cam's arm, to the rider)
 global uniform sampler2D interact_disturb;
 global uniform vec2 interact_disturb_origin;
 global uniform float interact_disturb_size;
@@ -50,6 +59,13 @@ void vertex() {
 	if (leafv > 0.5) {
 		vec3 bc = vec3(UV.x, UV.y, UV2.x);
 		float k = bh < thin ? 0.0 : 1.0 - shrink;
+		if (clear_on > 0.0 && PROJECTION_MATRIX[3][3] < 0.5 && abs(PROJECTION_MATRIX[1][1] - 1.0) > 0.002) {
+			vec3 rel = (MODEL_MATRIX * vec4(bc * vs, 1.0)).xyz - CAMERA_POSITION_WORLD;
+			float along = clamp(dot(rel, CAMERA_DIRECTION_WORLD), 0.0, clear_len);
+			float f = max(1.0 - smoothstep(clear_near * 0.55, clear_near, length(rel)),
+					1.0 - smoothstep(clear_ray * 0.45, clear_ray, length(rel - CAMERA_DIRECTION_WORLD * along)));
+			k *= 1.0 - f * clear_on;
+		}
 		VERTEX = bc + (VERTEX - bc) * k;
 		// a slow per-puff breathing so the crown never looks frozen
 		VERTEX += NORMAL * sin(TIME * 1.3 + COLOR.a * 6.2831853) * 0.035 * w;

@@ -165,7 +165,7 @@ func _title_flow():
 	check(shade != null and shade.get_meta("difficulty_picker", false), "new game: the difficulty picker follows Story")
 	var easy: Button = shade.find_child("Easy", true, false)
 	check(easy != null and shade.find_child("Medium", true, false) != null and shade.find_child("Hard", true, false) != null, "difficulty: Easy, Medium and Hard")
-	check(easy != null and (easy.find_child("Blurb", true, false) as Label).text.length() > 10, "difficulty: each has a one-line description")
+	check(easy != null and not (easy.find_child("Blurb", true, false) as Label).visible, "difficulty: b40 no descriptions")
 	await frames(2)
 	check(root.gui_get_focus_owner() == easy, "difficulty: Easy is focused (the default)")
 	_inside(shade.get_node("Center/Panel"), "difficulty picker fits 1280x800")
@@ -351,24 +351,25 @@ func _game():
 	ob.tick(0.2)
 	check(ob.title.text == "Sprint" and ob._done_t <= 0.0, "tutorial: Sprint waits for the action")
 	Input.action_press("sprint")
-	for i in 4: ob.tick(0.2)
+	for i in 8: ob.tick(0.2)  # b40 CAMTUNE: a tip stays up >= READ_S (1.5 s) before its tick
 	Input.action_release("sprint")
 	check(ob._done_t > 0.0 or ob.index == 1, "tutorial: holding Sprint finishes the tip")
-	for i in 6: ob.tick(0.5)
+	for i in 8: ob.tick(0.5)
 	check(ob.index == 1 and ob.title.text == "Jump", "tutorial: next is Jump (%s)" % ob.title.text)
 	var ev := InputEventAction.new()
 	ev.action = "jump"
 	ev.pressed = true
 	ob._input(ev)
-	for i in 6: ob.tick(0.5)
+	for i in 8: ob.tick(0.5)
 	check(ob.index == 2 and ob.title.text == "Open the map", "tutorial: Jump done, next is the map (%s)" % ob.title.text)
 	host.map.visible = true
 	ob.tick(0.1)
 	host.map.visible = false
-	for i in 6: ob.tick(0.5)
+	for i in 8: ob.tick(0.5)
 	check(ob.index == 3 and ob.title.text == "Take a picture", "tutorial: map done, next is the picture (%s)" % ob.title.text)
+	for i in 3: ob.tick(0.5)  # b40 CAMTUNE: the picture counts once its tip is on screen
 	ob.photo_taken()
-	for i in 6: ob.tick(0.5)
+	for i in 8: ob.tick(0.5)
 	check(ob.stage == "done" and host.save.get("first_steps", "") == "done", "tutorial: a saved postcard finishes it; remembered in the save")
 	# skip path
 	ob.start_tips()
@@ -418,7 +419,7 @@ func _game():
 		(row.find_child("Hard", true, false) as Button).pressed.emit()
 		await frames(1)
 		check(int(host.save.get("difficulty", 0)) == 2 and (D == null or D.level(host) == 2), "pause: choosing Hard changes the level at once")
-		check((row.find_child("Blurb", true, false) as Label).text != "", "pause: the level's description shows")
+		check(not (row.find_child("Blurb", true, false) as Label).visible, "pause: b40 no level description")
 		var note: Label = row.find_child("Note", true, false)
 		check(note != null and note.text.begins_with("Changes apply to your next objective"), "pause: the note under the selector")
 	check(host.save.get("slot_meta") is Dictionary, "pause: the slot's mission line is written for the slot list (%s)" % str(host.save.get("slot_meta")))

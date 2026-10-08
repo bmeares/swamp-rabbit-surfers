@@ -302,6 +302,8 @@ func build():
 	_path_grade_apply()  # trail / bridge grading edits to the raster, before Terrain3D loads it (path_grade.json)
 	_xing_grade()  # b36: the trail's approaches to street crossings eased (no ditch / hump launches)
 	_falls_srt_south_grade()  # b40: the SRT dip south of Falls Park
+	_lm_pad_grade()  # b40 TRAIL2: flat pads of landmarks re-placed since the heightmap was baked (Hampton Station)
+	_srt_level_across()  # b40 TRAIL2: the SRT levelled across where path_grade.py can't reach (Paperclip, terrain.gd's zones)
 	add_child(terrain)
 	lap.call("terrain")
 	if async_boot: await get_tree().process_frame
@@ -605,6 +607,7 @@ func _cached_span(w: Dictionary, lms: Array, parks: Array, lap: Callable):
 	blds = _mills(blds, lms)
 	lap.call("b_mills")
 	_buildings(blds, w.roads)
+	stats.porch = porch_stats
 	_overrides()
 	blds.clear()
 	_fb = {}  # the footprints are boxes / kits / grids now
@@ -652,7 +655,7 @@ const BC_SKIP := ["terrain", "landmarks", "_glbs", "anchors", "bells", "_emissiv
 	"_cache_new", "_save_q", "_save_job", "cache_stats", "_glb_req", "_glb_ready", "_queue", "_cur", "_built", "stream_focus", "server",
 	"async_boot", "_boot_complete", "_stream_focus_key", "_stream_plan_radius", "_stream_plan_later_size", "stream_plan_metrics",
 	"dt_detail_shown", "detail_bubble_center", "detail_bubble_radius", "detail_bubble_active", "_detail_mm_calls", "_detail_mm_live",
-	"_detail_mm_prog", "_cache_pf", "_free_data", "_hurry_left", "_walk_q", "_walk_defer", "_mm_pf", "_in_pump", "_ring_built", "_pump_spent", "_zombies", "_cm_jobs", "_cm_orphans", "_cm_seq", "_cm_wait", "_cm_sync", "_cm_rot", "_glb_defer",
+	"_detail_mm_prog", "_cache_pf", "_free_data", "_hurry_left", "_walk_q", "_walk_defer", "_walk_split", "_walk_split_rows", "_mm_pf", "_in_pump", "_ring_built", "_pump_spent", "_zombies", "_cm_jobs", "_cm_orphans", "_cm_seq", "_cm_wait", "_cm_sync", "_cm_rot", "_glb_defer",
 	"force_quality", "density", "tier", "fx_quality", "_mrd", "_drape_v", "rng", "_fb", "_litter_quad", "_litter_mats",
 	"_head_mat", "_win_mat", "_sf_mats", "_sf_business_mats", "_reloading", "_stream_t", "_collide_t", "_lamp_t", "_jet_t", "_wet_t", "_wet_last",
 	"_snow_last", "load_progress", "slow_steps", "_bc_rec", "_bc_journal", "_bc_path", "bc_stats", "season", "night_on",
@@ -1202,6 +1205,11 @@ func _tile(k: Vector2i) -> Node3D:
 	if not tiles.has(k):
 		var t := Node3D.new()
 		t.name = "tile_%d_%d" % [k.x, k.y]
+		if not PerfTelemetry.deckcpu_off:
+			# b40 DECKCPU: a tile never moves. With physics interpolation on (the 30 Hz tiers: Low, Basic, the Deck) every
+			# node entering the tree joined the interpolation bookkeeping: ~1.5-8 ms per MultiMesh cell on the Deck
+			# (bench pm_add), most of Ultra's streaming cost. Its children inherit OFF.
+			t.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(t)
 		tiles[k] = t
 	return tiles[k]
@@ -1274,6 +1282,7 @@ const AHEAD_BIAS := 0.5
 const AHEAD_LEAD_S := 8.0
 const TRAIL_BIAS := 0.7
 static var b40_stream_off: bool = "--b40-stream-off" in OS.get_cmdline_user_args()
+static var pump_prof: bool = "--pump-prof" in OS.get_cmdline_user_args()  # b40 DECKCPU: per-item pump timing (bench only)
 var _mv_pos := Vector2.INF  # the rider's xz and velocity at the last plan (INF: no rider)
 var _mv_vel := Vector2.ZERO
 var srt_layer: Node3D = null
@@ -1318,6 +1327,7 @@ func stream(focus: Array, budget_ms := STREAM_BUDGET_MS):
 	if srt_layer == null and not server and not preload("res://world/srt_layer.gd").disabled() and not _passes.is_empty():
 		srt_layer = preload("res://world/srt_layer.gd").new(self)
 		srt_layer.setup(RANGE.roads, Y.trail)
+		if not PerfTelemetry.deckcpu_off: srt_layer.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # b40 DECKCPU: static (see _tile)
 		add_child(srt_layer)
 		if budget_ms < 0.0:
 			srt_layer.build_all()
@@ -1461,6 +1471,8 @@ func _step(c: Dictionary) -> bool:
 	var res = items[c.i].call()
 	var elapsed := Time.get_ticks_usec() - t0
 	_slow(items[c.i].get_method(), elapsed)
+	if pump_prof:  # b40 DECKCPU: per-item-kind pump time in the bench's subsystem_avg ("pi_<method>")
+		PerfTelemetry.add(StringName("pi_" + items[c.i].get_method()), elapsed)
 	c.i += 1
 	if res is Array and not res.is_empty():
 		var rest := items.slice(c.i)
@@ -1534,6 +1546,7 @@ func _free_tile_body(k: Vector2i, sync := true):
 	if not sync and walk_tiles.has(k):  # its face / edge tables are tens of thousands of small arrays: released a tile a frame
 		_free_data.append(walk_tiles[k])
 	walk_tiles.erase(k)
+	if not hitch2_off: _cache_new.erase(k)  # b40 HITCH2: a half-built tile's committed meshes (its rebuild appended a second copy)
 	_detail_mm_calls.erase(k)
 	_detail_mm_live.erase(k)
 	if _detail_mm_prog.has(k):
@@ -1787,7 +1800,7 @@ func _commit_finish(key: String, e: Array, mesh: Mesh, partner_cells: Dictionary
 			arrays = mesh.surface_get_arrays(0)
 		var wt = _scan_tris(scan) if scan is Array else null  # saved with the mesh (see _cache_mesh)
 		if arrays is Array and arrays.size() == Mesh.ARRAY_MAX and arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array and not arrays[Mesh.ARRAY_VERTEX].is_empty():
-			_cache_new.get_or_add(e[4], []).append([e[3], arrays, e[1], e[2], wt])
+			_cache_new.get_or_add(e[4], []).append([e[3], arrays, e[1], e[2], wt, mesh.get_meta(RAISED_ROADS.RAISED) if mesh.has_meta(RAISED_ROADS.RAISED) else null])
 		else:  # no data to save (the dummy renderer's read-back): the tile is not cached (a partial set would drop meshes)
 			_cache_new.get_or_add(e[4], []).append(null)
 
@@ -1811,11 +1824,13 @@ func _cm_work(st: SurfaceTool, out: Array, streets: bool):
 	out.append(arrays)
 	out.append(_walk_conform_need(arrays) if streets and arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array else PackedVector2Array())
 
-func _cm_conform_work(arrays: Array, key: String, hc: Dictionary, out: Array):
+func _cm_conform_work(arrays: Array, key: String, hc: Dictionary, out: Array, raised := false):
 	var res = _walk_conform_arrays(arrays, key, {}, hc)
 	out.append(res)
 	if hc[&"miss"].is_empty():  # the sidewalk state's string keys of the mesh the node will show
 		out.append(_walk_collect_scan(arrays if res == null else res))
+		if raised:  # b40 HITCH2: the raised carriageway's faces too (raised_roads.install only builds the shape)
+			out.append(RAISED_ROADS.collect(arrays if res == null else res, self))
 
 # b40 STREAMFIX: tasks still running. A finished task whose item has not come round yet no longer holds a slot: it
 # did, so a tile's commit ran ~1 job at a time behind one slow street conform (4-6 s a tile, the place round a stopped
@@ -1856,7 +1871,8 @@ func _cm_new(key: String) -> int:
 func _cm_conform_start(j: Dictionary, arrays: Array):
 	j.hc[&"miss"] = []
 	j.out2 = []
-	j.task = WorkerThreadPool.add_task(_cm_conform_work.bind(arrays, j.key, j.hc, j.out2), false, "tile street conform")
+	var raised := RAISED_ROADS.DISTRICT.grow(TILE * 0.25).intersects(Rect2(Vector2(j.k) * TILE, Vector2.ONE * TILE)) and not hitch2_off
+	j.task = WorkerThreadPool.add_task(_cm_conform_work.bind(arrays, j.key, j.hc, j.out2, raised), false, "tile street conform")
 
 func _cm_mesh(arrays: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
@@ -1931,7 +1947,18 @@ func _cm_item(id: int):
 		_commit_finish(j.key, j.e, _cm_mesh(arrays), {})
 	else:
 		var res = j.out2[0]
-		_commit_finish(j.key, j.e, _cm_mesh(arrays if res == null else res), {}, true, j.out2[1])
+		var cm := _cm_mesh(arrays if res == null else res)
+		if j.out2.size() > 2 and cm.get_surface_count() > 0:
+			cm.set_meta(RAISED_ROADS.RAISED, j.out2[2])  # b40 HITCH2: made on the worker
+		# b40 HITCH2: a street built from data merges its raised-walk rows over pump items too (_walk_merge; 15-21 ms
+		# "cm_node" frames on the Deck), as a cached one does since DECKCPU
+		_walk_split = _in_pump and not _cm_sync and not hitch2_off
+		_commit_finish(j.key, j.e, cm, {}, true, j.out2[1])
+		_walk_split = false
+		if not _walk_split_rows.is_empty():
+			var rows: Array = _walk_split_rows
+			_walk_split_rows = []
+			return [_walk_merge.bind(j.k, walk_tiles.get(j.k), rows, 0, false)]
 	return null
 
 func _cm_drop(k: Vector2i):  # tile k was freed half built: its jobs are not wanted
@@ -2496,11 +2523,17 @@ func _mesh_node(kind_sub: String, k: Vector2i, mesh: Mesh, col: Color, vcol: boo
 	m.visibility_range_end = RANGE.buildings if kind == "buildings" else RANGE.roads
 	if kind != "buildings":  # flat ground ribbons and patches: no shadow-map passes (they only receive)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var _pt := Time.get_ticks_usec()
 	_tile(k).add_child(m)
+	if pump_prof: PerfTelemetry.add(&"pc_add", Time.get_ticks_usec() - _pt)
 	var scan = null
 	if kind == "streets":
+		_pt = Time.get_ticks_usec()
 		scan = _sidewalk_collect(m,k,walk_scan)
-		preload("res://world/raised_roads.gd").install(m, self)
+		if pump_prof: PerfTelemetry.add(&"pc_walk", Time.get_ticks_usec() - _pt)
+		_pt = Time.get_ticks_usec()
+		RAISED_ROADS.install(m, self)
+		if pump_prof: PerfTelemetry.add(&"pc_raised", Time.get_ticks_usec() - _pt)
 	if kind == "buildings":  # the trimesh collider is made when the tile's body joins the tree (update_colliders)
 		var cs := CollisionShape3D.new()
 		cs.set_meta("trimesh", m.mesh)
@@ -2584,6 +2617,9 @@ func _sidewalk_collect(street: MeshInstance3D, k: Vector2i, scan = 0):  # scan: 
 		side_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tile.add_child(side_mesh)
 		walk_tiles[k] = {"faces": {}, "edges": {}, "body": body, "collision": cs, "sides": side_mesh, "scheduled": false}
+	if _walk_split:  # b40 DECKCPU: _cache_attach merges the rows over the next pump items (_walk_merge)
+		_walk_split_rows = scan
+		return scan
 	var state: Dictionary = walk_tiles[k]
 	var changed := false
 	var faces: Dictionary = state.faces
@@ -2753,11 +2789,14 @@ func _falls_sidewalk_park_end(a: Vector3, b: Vector3) -> bool:
 # running those emitters. Other data (world.json, footprints, heightmap, code) change the hash; stale sets are
 # deleted. Off on servers, headless (the dummy renderer has no mesh data) and with -- --no-tile-cache.
 const CACHE_VER := "world2"  # b40 ROBUST: world2 = the arrays format below (world1 .res meshes are deleted with the old sets)
+const RAISED_ROADS := preload("res://world/raised_roads.gd")
 const CACHED_EMIT := ["_ribbon_emit", "_polys_emit", "_boxes_emit", "_water_emit", "_marks_emit"]
 const CACHE_DATA := ["res://district/district_site.json", "res://world/falls_district.gd","res://world/raised_roads.gd","res://data/unity_landscape.json","res://data/falls_landscape.json","res://data/falls_district.json", "res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json", "res://data/places.json", "res://data/zoo_boundary.json",
 	"res://data/heightmap_4m.bin", "res://data/heightmap_4m.rgba.bin", "res://data/control_4m_regions.webp.bin", "res://data/trees_inventory.bin", "res://data/content/profiles.json", "res://data/content/nb_footprints.json",
 	"res://data/path_grade.json", "res://data/parking_lots.json", "res://data/trees_aerial.bin",
 	"res://assets/v2/landmarks/hampton_station.glb", "res://assets/v2/landmarks/hampton_station_lod1.glb", "res://assets/v3/heroes/falls_tower.glb", "res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json"]
+const TIER_FILE := "tier.cfg"  # b40 HITCH2: the set's quality tier (sets of other tiers are kept)
+static var hitch2_off := "--hitch2-off" in OS.get_cmdline_user_args()  # b40 HITCH2 A/B: the b40 DECKCPU behaviour
 var _cache_dir := ""   # "" = off
 var _cache_man := {}   # Vector2i -> [[kind, color, vcol], ...] from the manifests on disk
 var _cache_new := {}   # Vector2i -> [[kind, mesh, color, vcol], ...] committed this build, not saved yet
@@ -2769,15 +2808,32 @@ func _cache_open(q: String):
 	if server or OS.has_feature("web") or (DisplayServer.get_name() == "headless" and not OS.has_environment("SRS_TILE_CACHE")) or "--no-tile-cache" in OS.get_cmdline_user_args():
 		return
 	var sig := "%s|%s|%s|%.2f" % [CACHE_VER, ProjectSettings.get_setting("application/config/version", ""), q, density]
+	var data_sig := "%s|%s" % [CACHE_VER, ProjectSettings.get_setting("application/config/version", "")]
 	for f in CACHE_DATA:
-		sig += "|" + (FileAccess.get_md5(f) if FileAccess.file_exists(f) else "-")
+		var h := (FileAccess.get_md5(f) if FileAccess.file_exists(f) else "-")
+		sig += "|" + h
+		data_sig += "|" + h
+	var mark := "%s\n%s" % [q, data_sig.md5_text()]
 	var root := "user://cache/tiles"
 	var dir := root.path_join(sig.md5_text())
 	DirAccess.make_dir_recursive_absolute(dir)
+	# b40 HITCH2: one set per quality tier. Every launch used to delete every other set, so switching tier (or the Deck
+	# bench's Ultra runs before its Low runs) threw the other tier's tiles away and its next launch built them all from
+	# data again. Now a set records its tier and data signature (TIER_FILE); another tier's set made from the same data,
+	# code and version is kept, everything else (stale or unmarked) is removed as before.
+	var tier_file := dir.path_join(TIER_FILE)
+	if not FileAccess.file_exists(tier_file):
+		var tf := FileAccess.open(tier_file, FileAccess.WRITE)
+		if tf: tf.store_string(mark)
 	var d := DirAccess.open(root)
-	if d:  # older sets (other data, code or tier): removed
+	if d:  # older sets (other data or code; other tiers too with -- --hitch2-off): removed
 		for sub in d.get_directories():
 			if root.path_join(sub) != dir and sub.length() == 32:
+				var other := root.path_join(sub).path_join(TIER_FILE)
+				if not hitch2_off and FileAccess.file_exists(other):
+					var om := FileAccess.get_file_as_string(other).split("\n")
+					if om.size() == 2 and om[0] != q and om[1] == mark.get_slice("\n", 1):
+						continue  # another tier's set of this data and build: kept
 				var dd := DirAccess.open(root.path_join(sub))
 				for f in (dd.get_files() if dd else PackedStringArray()):
 					dd.remove(f)
@@ -2824,6 +2880,8 @@ static func _cache_read(path: String) -> Mesh:  # any thread
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d.arrays)
 	if d.has("walk_tris"):
 		mesh.set_meta("walk_tris", d.walk_tris)
+	if d.get("raised") is PackedVector3Array:
+		mesh.set_meta(RAISED_ROADS.RAISED, d.raised)
 	return mesh
 
 static func _cache_read_task(path: String, out: Array):
@@ -2910,7 +2968,48 @@ func _cache_attach(id: int, k: Vector2i, l: Array, mesh: Mesh):  # the street me
 		return [_cache_attach.bind(id, k, l, mesh)]
 	WorkerThreadPool.wait_for_task_completion(j.task)
 	_cm_jobs.erase(id)
+	_walk_split = _in_pump and not _cm_sync and not PerfTelemetry.deckcpu_off
 	_mesh_node(l[0], k, mesh, l[1], l[2], j.out[0])
+	_walk_split = false
+	if _walk_split_rows.is_empty():
+		return null
+	var rows: Array = _walk_split_rows
+	_walk_split_rows = []
+	return [_walk_merge.bind(k, walk_tiles.get(k), rows, 0, false)]
+
+# b40 DECKCPU: a cached street mesh's raised-walk rows join the tile's face / edge tables over pump items of at most
+# WALK_MERGE_MS (one merge was 10-25 ms on the Deck: the most common streaming hitch left on a warm cache); the collider
+# flush is scheduled once, after the last row, as _sidewalk_collect does.
+const WALK_MERGE_MS := 1.5
+var _walk_split := false      # _cache_attach: _sidewalk_collect hands its rows back (_walk_split_rows) instead of merging
+var _walk_split_rows := []
+func _walk_merge(k: Vector2i, state, rows: Array, i: int, changed: bool):
+	if state == null or not is_same(walk_tiles.get(k), state) or not tiles.has(k):
+		return null  # the tile was freed meanwhile
+	var faces: Dictionary = state.faces
+	var edges: Dictionary = state.edges
+	var t0 := Time.get_ticks_usec()
+	while i < rows.size():
+		var row: Array = rows[i]
+		i += 1
+		if not faces.has(row[0]):
+			var tri := [row[1], row[2], row[3]]
+			faces[row[0]] = tri
+			changed = true
+			for side in 3:
+				var key: String = row[4 + side]
+				if edges.has(key):
+					edges[key][2] += 1
+				else:
+					edges[key] = [tri[side], tri[(side + 1) % 3], 1]
+		if (i & 63) == 0 and Time.get_ticks_usec() - t0 > WALK_MERGE_MS * 1000.0:
+			break
+	if i < rows.size():
+		return [_walk_merge.bind(k, state, rows, i, changed)]
+	if changed and not state.scheduled:
+		state.scheduled = true
+		call_deferred("_sidewalk_flush", k)
+	return null
 
 # A tile's items to run: its deferred emitters, the cached ones replaced by one load when its meshes are on disk.
 func _tile_items(k: Vector2i) -> Array:
@@ -2953,6 +3052,8 @@ func _cache_step():  # one mesh at a time, on a worker; the manifest once the ti
 		var d := {"v": 2, "arrays": e[1]}
 		if e.size() > 4 and e[4] != null:
 			d.walk_tris = e[4]
+		if e.size() > 5 and e[5] != null:
+			d.raised = e[5]  # b40 HITCH2: raised_roads' faces (a cached street builds only the shape)
 		var out := []
 		var path := _cache_dir.path_join("%d_%d_%s.arr" % [k.x, k.y, e[0]])
 		_save_job = [WorkerThreadPool.add_task(_cache_write.bind(path, d, out), false, "tile cache save"), out,
@@ -3478,7 +3579,10 @@ func _house(bld: Dictionary, pts: PackedVector2Array, fronts: Dictionary, alt: b
 			if not prof.is_empty():  # profile setback: front of the stairs lot_setback_m behind the street edge
 				var dr := _road_dist(c)
 				shift = clampf(stairs + float(prof.get("lot_setback_m", 6)) + 3.0 - dr, -4.0, 6.0)
-			var xf := _front_xf(c - fdir * shift, fdir)
+			var pf := _porch_fix(c, fdir, shift, md, pts)  # b40 POLISH2: porch and door zone off the street
+			if pf.is_empty():
+				continue  # the next style (a shallower porch may fit)
+			var xf: Transform3D = pf[0]
 			_kit(id, xf, Vector3(body.x, md.visual_bounds_godot_m[1][1], body.y))
 			house_porch.append(xf * Vector3(md.markers_godot_m.light[0], md.markers_godot_m.light[1], md.markers_godot_m.light[2]))
 			_house_spots.get_or_add(k, []).append([c, use_alt])
@@ -3506,6 +3610,46 @@ func _house(bld: Dictionary, pts: PackedVector2Array, fronts: Dictionary, alt: b
 	_kit(id + ("_alt" if alt else ""), _front_xf(c - fdir * shift, fdir), shell)
 	house_counts["v1_" + id] = house_counts.get("v1_" + id, 0) + 1
 	return true
+
+# b40 POLISH2: the porch stays off the street. Some lots are so shallow that the house kit's porch (and the door trigger in
+# front of it) reached over the kerb (50 of 6,884 door zones in a carriageway, tools/check_b40_doors.gd). From the planned
+# shift, the kit steps back 0.5 m at a time (up to PORCH_PUSH_MAX) until the stairs and the door zone (lifestyle DOOR_DEPTH)
+# are off every carriageway; a step back must not put the body's back half in a carriageway or another building's footprint.
+# Returns [xf, extra m], or [] when no step clears it.
+const PORCH_PUSH_MAX := 6.0
+var porch_stats := {"pushed": 0, "failed": 0}  # (reset by build())
+func _porch_fix(c: Vector2, face: Vector2, shift: float, md: Dictionary, own: PackedVector2Array, sc := Vector3.ONE) -> Array:
+	var mk: Dictionary = md.get("markers_godot_m", {})
+	var ent: Array = mk.get("entrance", [0.0, 0.45, float(md.visual_bounds_godot_m[0][2]) + 3.0])
+	var front_z: float = md.visual_bounds_godot_m[0][2]
+	var body := Vector2(md.body_footprint_m[0], md.body_footprint_m[1])
+	var extra := 0.0
+	while extra <= PORCH_PUSH_MAX + 0.01:
+		var xf := _front_xf(c - face * (shift + extra), face)
+		if sc != Vector3.ONE: xf.basis = xf.basis.scaled_local(sc)
+		var d3: Vector3 = xf * Vector3(ent[0], ent[1], ent[2])
+		var d := Vector2(d3.x, d3.z)
+		var st3: Vector3 = xf * Vector3(ent[0], 0.0, front_z)
+		var ok := not in_carriageway(d + face * 0.75) and not in_carriageway(d + face * 1.5) and not in_carriageway(Vector2(st3.x, st3.z))
+		if ok and extra > 0.0:
+			for corner in [Vector3(-body.x / 2, 0, body.y / 2), Vector3(body.x / 2, 0, body.y / 2), Vector3(-body.x / 2, 0, 0), Vector3(body.x / 2, 0, 0)]:
+				var q3: Vector3 = xf * corner
+				var q := Vector2(q3.x, q3.z)
+				if in_carriageway(q):
+					ok = false
+					break
+				for poly in bld_grid.get(_gcell(q), []):
+					if poly.size() == own.size() and poly == own: continue
+					if Geometry2D.is_point_in_polygon(q, poly):
+						ok = false
+						break
+				if not ok: break
+		if ok:
+			if extra > 0.0: porch_stats.pushed += 1
+			return [xf, extra]
+		extra += 0.5
+	porch_stats.failed += 1
+	return []
 
 # --- neighbourhood homes: Haynie-Sirrine and Alta Vista, finished by hand (nb-homes agent, build 3) -----------------------
 # buildings.bin carries no neighbourhood index (nb = -1 everywhere), so these two resolve theirs from the places.json
@@ -3670,8 +3814,14 @@ func _nb_house(bld: Dictionary, pts: PackedVector2Array, prof: Dictionary, key: 
 	var stairs: float = -md.visual_bounds_godot_m[0][2]  # reach of the stairs in front of the body centre
 	var dr := _road_dist(c)
 	var shift := clampf(maxf(stairs - depth / 2.0 - 1.0, stairs + 5.5 - dr), 0.0, 4.5)  # porch stays out of the street
-	var xf := _front_xf(c - face * shift, face)
-	xf.basis = xf.basis.scaled_local(Vector3(minf(1.0, front_w * 0.94 / body.x), 1.0, minf(1.0, depth * 0.94 / body.y)))
+	var nsc := Vector3(minf(1.0, front_w * 0.94 / body.x), 1.0, minf(1.0, depth * 0.94 / body.y))
+	var pf := _porch_fix(c, face, shift, md, pts, nsc)  # b40 POLISH2: porch and door zone off the street
+	var xf: Transform3D
+	if pf.is_empty():
+		xf = _front_xf(c - face * shift, face)
+		xf.basis = xf.basis.scaled_local(nsc)
+	else:
+		xf = pf[0]
 	_kit(id, xf, Vector3(body.x, md.visual_bounds_godot_m[1][1], body.y))
 	house_porch.append(xf * Vector3(md.markers_godot_m.light[0], md.markers_godot_m.light[1], md.markers_godot_m.light[2]))
 	_house_spots.get_or_add(k, []).append([c, use_alt])
@@ -4194,11 +4344,25 @@ func _lm_xf(lm) -> Transform3D:
 		var fl: Array = lm.get("floor_m", [terrain.height(pn.x, pn.z), terrain.height(ps.x, ps.z)])  # tools/osm tunnel_cut
 		xf.origin.y = (fl[0] + fl[1]) / 2.0
 		xf.basis = xf.basis * Basis(Vector3.RIGHT, -atan2(fl[1] - fl[0], 40.0))  # +Z (south portal) rises by fl[1] - fl[0]
-	elif lm.has("span_m"):  # Unity Park bridges: deck ends (Y -0.35 in the glb) on the higher bank
-		var e0: Vector3 = xf * Vector3(-lm.span_m / 2, 0, 0)
-		var e1: Vector3 = xf * Vector3(lm.span_m / 2, 0, 0)
-		xf.origin.y = maxf(terrain.height(e0.x, e0.z), terrain.height(e1.x, e1.z)) + 0.35
+	elif lm.has("span_m"):  # Unity Park bridges: deck ends (Y -0.35 in the glb) on their banks (span_levels), tilted between
+		var lv := span_levels(lm, xf)
+		xf.origin.y = (lv.x + lv.y) * 0.5 + 0.35
+		xf.basis = xf.basis * Basis(Vector3.BACK, atan2(lv.y - lv.x, float(lm.span_m)))  # +X (the T1 end) rises by T1 - T0
 	return xf
+
+# b40 BRIDGES: a landmark deck's end tops (x: the -X end, y: the +X end). path_grade.py's span_deck_levels: each end on its
+# own bank (Spinx's west end was at the east bank's height, a 1.4 m mound across the SRT junction beside it), and the Auro
+# raised for 3 m of headroom over the SRT that passes under it. Without that data: both at the higher bank (b39).
+func span_levels(lm, xf := Transform3D()) -> Vector2:
+	var t = _pg.get("span_decks", {}).get(lm.id, {}).get("t")
+	if t is Array and t.size() == 2:
+		return Vector2(float(t[0]), float(t[1]))
+	if xf == Transform3D():
+		xf = Transform3D(Basis(Vector3.UP, deg_to_rad(-float(lm.heading_deg))), Vector3(lm.x, 0.0, lm.z))
+	var e0: Vector3 = xf * Vector3(-lm.span_m / 2, 0, 0)
+	var e1: Vector3 = xf * Vector3(lm.span_m / 2, 0, 0)
+	var hi := maxf(terrain.height(e0.x, e0.z), terrain.height(e1.x, e1.z))
+	return Vector2(hi, hi)
 
 func falls_corners(xf: Transform3D) -> Array:
 	return [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1)].map(
@@ -4270,16 +4434,26 @@ func set_rink_deck(r: Rect2, y: float, node: Node3D = null) -> void:
 	_rink_y = y
 	_rink_node = node
 
-func ground_y(xz: Vector2, under := false, lift := true) -> float:
+# near_y (b40 BRIDGES): the caller's current height, when it has one: where a landmark deck passes over a trail, the surface
+# nearer to it (the rider under the Auro stays on the SRT; one on the deck stays on the deck), never simply the highest.
+func ground_y(xz: Vector2, under := false, lift := true, near_y := NAN) -> float:
+	var g := _ground_y_at(xz, under, lift, near_y)
+	if is_finite(near_y) and not under:  # the trail level under a street deck (S Main St over the SRT) when that is nearer
+		var gu := _ground_y_at(xz, true, lift, near_y)
+		if absf(gu - near_y) < absf(g - near_y):
+			return gu
+	return g
+
+func _ground_y_at(xz: Vector2, under: bool, lift: bool, near_y: float) -> float:
 	if not is_nan(_rink_y) and not under and _rink_rect.has_point(xz) and is_instance_valid(_rink_node) and _rink_node.is_visible_in_tree():
 		return _rink_y
 	if under and _berm_rect.has_point(xz) and in_tunnel(xz):
 		lift = false  # the Springer tunnel's own floor: no ribbon there (the street's is above)
 	if not _span_geo.is_empty():  # on a landmark deck: its top, whatever the abutment plateau under its end does
 		var sd := _span_deck_top(xz)
-		if not is_nan(sd):
+		if not is_nan(sd) and not span_below(xz, under, near_y, sd):
 			return sd if lift else sd - Y.trail
-	var drawn := maxf(surface_y(xz, under), deck_y(xz, under)) + (lift_at(xz) if lift else 0.0)
+	var drawn := maxf(surface_y(xz, under), deck_y(xz, under, near_y)) + (lift_at(xz) if lift else 0.0)
 	var approach := _bridge8_approach_surface_y(xz)
 	if not is_inf(approach):
 		return approach  # physical top, even when nominal trail lift is higher
@@ -4329,7 +4503,8 @@ func _path_grade_apply():
 	var bridges := {}
 	for b: Dictionary in doc.get("bridges", []):
 		bridges[b.key] = b
-	_pg = {"bridges": bridges, "road_hw": doc.get("road_hw", {}), "sidewalks": doc.get("sidewalks", {}), "edits": doc.get("edits", []).size()}
+	_pg = {"bridges": bridges, "road_hw": doc.get("road_hw", {}), "sidewalks": doc.get("sidewalks", {}), "edits": doc.get("edits", []).size(),
+		"span_decks": doc.get("span_decks", {})}  # b40 BRIDGES: landmark deck end tops (span_levels)
 
 func _bridge_deck_y(rec: Array, u: float, xz := Vector2.ZERO) -> float:  # the deck's surface height at station u
 	var py: PackedFloat32Array = rec[6]
@@ -4538,6 +4713,38 @@ func _main_bridge_rail_emit(k: Vector2i) -> void:
 	mi.material_override = mat
 	_tile(k).add_child(mi)
 
+# b40 TRAIL2: a road bridge's parapet piece at grade (its foot under 2.5 m over the ground) on a trail's corridor (2.2 m
+# either side of its centreline) is left out, mesh and collider: River St's 28 m slab ends level with the bank where the SRT
+# passes its west corner, and its last parapet chord stood 1.5 m off the trail's centreline at (-196.8, -323.7), a 1.1 m
+# wall in the trail (check_b40_srt_bridges block). Over a trail passing beneath (a deck >= 2.5 m up) the parapet stays.
+# (Bridges are built in _road_net, before the trails are indexed: the trail lines come from world.json here.)
+var _pt_segs := {}  # Vector2i (32 m cell) -> [[a, b]] trail segments
+func _parapet_on_trail(pos: Vector2, half_along: Vector2, foot_y: float) -> bool:
+	if foot_y - terrain.height(pos.x, pos.y) >= 2.5:
+		return false
+	if _pt_segs.is_empty():
+		_pt_segs[Vector2i(1 << 20, 0)] = []  # built
+		for line in world_json.get("trail", []):
+			for i in (line as Array).size() - 1:
+				var a := _v2(line[i])
+				var b := _v2(line[i + 1])
+				var r := Rect2(a, Vector2.ZERO).expand(b).grow(4.0)
+				for x in range(floori(r.position.x / 32.0), floori(r.end.x / 32.0) + 1):
+					for z in range(floori(r.position.y / 32.0), floori(r.end.y / 32.0) + 1):
+						_pt_segs.get_or_add(Vector2i(x, z), []).append([a, b])
+	var p0 := pos - half_along
+	var p1 := pos + half_along
+	for s in _pt_segs.get(Vector2i(floori(pos.x / 32.0), floori(pos.y / 32.0)), []):
+		var a: Vector2 = s[0]
+		var b: Vector2 = s[1]
+		if Geometry2D.segment_intersects_segment(p0, p1, a, b) != null:
+			return true
+		var d := minf(minf(p0.distance_to(Geometry2D.get_closest_point_to_segment(p0, a, b)), p1.distance_to(Geometry2D.get_closest_point_to_segment(p1, a, b))),
+			minf(a.distance_to(Geometry2D.get_closest_point_to_segment(a, p0, p1)), b.distance_to(Geometry2D.get_closest_point_to_segment(b, p0, p1))))
+		if d < 2.2:
+			return true
+	return false
+
 func _bridge_structure_add(rec: Array):
 	var pts: PackedVector2Array = rec[0]
 	var cumulative: PackedFloat32Array = rec[2]
@@ -4617,6 +4824,8 @@ func _bridge_structure_add(rec: Array):
 				var ph := 1.1 if e > 0.01 else 1.12
 				var pos: Vector2 = Vector2(mid.x,mid.z)+side2*((edge-pw*0.5)*sd)
 				var cy := walk_top + ph * 0.5
+				if _parapet_on_trail(pos, Vector2(direction.x, direction.z).normalized() * (dl * 0.5 + 0.06), walk_top):
+					continue
 				_bridge_box_add(st,Vector3(pos.x,cy,pos.y),direction,Vector3(pw,ph,dl+.12))
 				var rail := BoxShape3D.new();rail.size=Vector3(pw,ph,dl+.12)
 				_collide(rail,Transform3D(basis,Vector3(pos.x,cy,pos.y)))
@@ -4966,7 +5175,9 @@ func _cell(p: Vector2) -> Vector2i:
 const SRT_CLEAR := 4.0
 # Real buildings the trail runs beside (checked on the SC RFA aerial, tools/b40_aerial_check.py): kept. Footprints under
 # the city's downtown models (RiverPlace) are never removed here; the model draws them.
-const SRT_KEEP := [Vector2(111.7, 836.2), Vector2(14.8, 773.6), Vector2(1308.6, 292.5), Vector2(92.6, 231.8)]
+# b40 BRIDGES: (1308.6, 292.5) dropped: its 10 x 11 m box stood on the trail centreline (check_b40_srt_bridges: a wall
+# across line 33, nothing there on the aerial but canopy).
+const SRT_KEEP := [Vector2(111.7, 836.2), Vector2(14.8, 773.6), Vector2(92.6, 231.8)]
 var srt_bld_removed := PackedVector2Array()
 var srt_bld_info := PackedStringArray()
 func trail_corridor_hit(fp: PackedVector2Array, clear: float) -> bool:
@@ -5245,7 +5456,14 @@ func _tree(p: Vector2, species: String) -> bool:
 	if not _late_segs.is_empty() and (age == "young" or species == "crepe_myrtle" or species == "dogwood") \
 			and _on_late_way(p, LATE_CROWN[AGE_NAMES.find(age)] * 1.15, true):
 		return false  # a low crown over a late way's lane
-	nature.get_or_add(species + "_" + age, []).append(_yaw(p, rng.randf_range(0.85, 1.15)))
+	var sc := rng.randf_range(0.85, 1.15)
+	var cp := _crown_spot(p, species + "_" + age, sc)  # b40 POLISH2: no crown at head height over a walk
+	if cp == Vector2.INF:
+		rng.randf()  # the yaw _yaw would have drawn: the rest of the scatter stays as it was
+		crown_walk_stats.dropped += 1; crown_walk_stats["scatter_" + species + "_" + age] = crown_walk_stats.get("scatter_" + species + "_" + age, 0) + 1
+		return false
+	p = cp
+	nature.get_or_add(species + "_" + age, []).append(_yaw(p, sc))
 	nature._trees = nature.get("_trees", 0) + 1
 	tree_spots.append(p)
 	tree_species.append(species + "_" + age)
@@ -5435,10 +5653,16 @@ func _scatter(parks: Array, w: Dictionary):
 		var sp := "crepe_myrtle" if gardens.find(g) % 2 == 0 else "southern_magnolia"
 		var age := _age()
 		var xf := _yaw(Vector2(g.x, g.z), rng.randf_range(0.9, 1.1))
+		var cp := _crown_spot(planting, sp + "_" + age, xf.basis.get_scale().x)  # b40 POLISH2: no crown at head height over a walk
+		if cp == Vector2.INF:
+			crown_walk_stats.dropped += 1; crown_walk_stats.garden = crown_walk_stats.get("garden", 0) + 1
+			continue
+		planting = cp
 		xf.origin = _plant_at(planting)
 		nature.get_or_add(sp + "_" + age, []).append(xf)
 		nature._trees = nature.get("_trees", 0) + 1
 	stats.garden_trees = gardens.size()
+	stats.crown_walk = crown_walk_stats.duplicate()
 	var lawns := []  # b39: [polygon, rect, mask] per park: street / trail tree rows skip its open lawn too
 	for poly in parks:
 		var pts := PackedVector2Array(poly.map(_v2))
@@ -5705,6 +5929,8 @@ func _tree_walk_index(w: Dictionary):
 		for j in path.pts.size()-1:
 			_falls_tree_paths.append([_v2(path.pts[j]), _v2(path.pts[j+1]), float(path.get("width_m",4.0))*.5+.75])
 	_tw_tab = PackedFloat32Array()
+	crown_lo("")  # b40 POLISH2: load the crown profiles here, on the main thread (the tile workers read them)
+	crown_walk_stats = {"moved": 0, "dropped": 0, "kept_inv": 0}
 	var n := 0
 	for line in w.get("sidewalks", []) + w.get("trail", []):
 		for i in line.size() - 1:
@@ -5727,6 +5953,115 @@ func _tree_walk_index(w: Dictionary):
 				var b: Vector3 = falls*Vector3(carve.pts[j+1][0],0,carve.pts[j+1][1])
 				_falls_tree_paths.append([Vector2(a.x,a.z),Vector2(b.x,b.z),float(carve.hw)+.5])
 	stats.tree_walk_segments = n
+
+# b40 POLISH2: crowns over walks. A crepe myrtle / dogwood / magnolia / young tree beside a sidewalk, trail or Falls bank walk hung
+# its leaves to head height over the walk (the follow cam then had nowhere to go; docs/CHECKPOINT-b40-move.md 7). Each crown's
+# measured profile (camera/crown_profiles.json: the lowest leaf per 0.5 m ring) must clear every walk it reaches over by
+# CROWN_CLEAR. Returns the push (m, away from the worst walk) that clears it, Vector2.ZERO when clear, or Vector2.INF when no push
+# of up to CROWN_PUSH_MAX does. heights: compare the tree's foot with the walk's surface (main thread only; a bank tree's crown
+# hangs lower over the walk below it); else flat ground (worker-safe).
+const CROWN_CLEAR := 2.6
+const CROWN_PUSH_MAX := 3.0
+const SIDEWALK_HW := 1.0  # sidewalk / trail lines are centre lines
+static var _crown_lo := {}
+static func crown_lo(id: String) -> PackedFloat32Array:
+	if _crown_lo.is_empty():
+		_crown_lo["_"] = PackedFloat32Array()
+		if FileAccess.file_exists("res://camera/crown_profiles.json"):
+			var d = JSON.parse_string(FileAccess.get_file_as_string("res://camera/crown_profiles.json"))
+			if d is Dictionary:
+				for k in d.get("trees", {}):
+					_crown_lo[k] = PackedFloat32Array(d.trees[k].lo)
+	return _crown_lo.get(id, PackedFloat32Array())
+
+func _walk_segs_near(p: Vector2, r: float) -> Array:  # [a, b, half width] of the walks within r of p
+	var out := []
+	for s in _falls_tree_paths:
+		var q := Geometry2D.get_closest_point_to_segment(p, s[0], s[1])
+		if p.distance_to(q) < r + float(s[2]):
+			out.append([s[0], s[1], maxf(0.5, float(s[2]) - 0.75)])
+	var seen := {}
+	var lo := Vector2i(floori((p.x - r) / TW_CELL), floori((p.y - r) / TW_CELL))
+	var hi := Vector2i(floori((p.x + r) / TW_CELL), floori((p.y + r) / TW_CELL))
+	for x in range(lo.x, hi.x + 1):
+		for y in range(lo.y, hi.y + 1):
+			for i: int in _tw.get(Vector2i(x, y), PackedInt32Array()):
+				if seen.has(i): continue
+				seen[i] = true
+				var o := i * 4
+				var a := Vector2(_tw_tab[o], _tw_tab[o + 1])
+				var b := Vector2(_tw_tab[o + 2], _tw_tab[o + 3])
+				if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < r + SIDEWALK_HW:
+					out.append([a, b, SIDEWALK_HW])
+	return out
+
+func _crown_over_walk(p: Vector2, id: String, s: float, heights := true) -> Vector2:
+	var lo := crown_lo(id)
+	if lo.is_empty(): return Vector2.ZERO
+	var ring := 0.5 * s
+	var lmin := INF
+	for v in lo: lmin = minf(lmin, v)
+	if not heights and lmin * s >= CROWN_CLEAR: return Vector2.ZERO
+	var reach := ring * lo.size()
+	var segs := _walk_segs_near(p, reach)
+	if segs.is_empty(): return Vector2.ZERO
+	var foot := _plant_at(p).y if heights else 0.0
+	var need := 0.0     # how far the trunk must move away from the worst walk
+	var away := Vector2.ZERO
+	for sg in segs:
+		var q := Geometry2D.get_closest_point_to_segment(p, sg[0], sg[1])
+		var d := p.distance_to(q)
+		var edge: float = d - float(sg[2])  # trunk to the walk's near edge
+		var dy := (foot - surface_y(q)) if heights else 0.0
+		if lmin * s + dy >= CROWN_CLEAR: continue
+		# the outermost ring that still hangs too low: the walk's near edge must lie beyond it
+		var k_out := -1
+		for k in lo.size():
+			if lo[k] * s + dy < CROWN_CLEAR: k_out = k
+		var clear_r := (k_out + 1) * ring
+		if edge < clear_r and clear_r - edge > need:
+			need = clear_r - edge
+			away = (p - q).normalized() if d > 0.05 else (sg[1] - sg[0]).orthogonal().normalized()
+	if need <= 0.0: return Vector2.ZERO
+	if need > CROWN_PUSH_MAX: return Vector2.INF
+	return away * (need + 0.1)
+
+# b40 POLISH2 (main): a real street tree kept where surveyed is limbed up instead: the vertical stretch of its planting
+# transform that lifts every ring hanging over a walk to CROWN_CLEAR (1.0 = already clear).
+func _crown_lift(p: Vector2, id: String, s: float) -> float:
+	var lo := crown_lo(id)
+	if lo.is_empty(): return 1.0
+	var ring := 0.5 * s
+	var segs := _walk_segs_near(p, ring * lo.size())
+	var foot := _plant_at(p).y
+	var lift := 1.0
+	for sg in segs:
+		var q := Geometry2D.get_closest_point_to_segment(p, sg[0], sg[1])
+		var edge: float = p.distance_to(q) - float(sg[2])
+		var dy := foot - surface_y(q)
+		for k in lo.size():
+			if (k + 1) * ring <= edge: continue  # this ring stops short of the walk
+			var low: float = lo[k] * s
+			if low + dy < CROWN_CLEAR and low > 0.1:
+				lift = maxf(lift, (CROWN_CLEAR - dy) / low)
+	return lift
+
+# _crown_over_walk's fix: p itself, p pushed off the walk (and still clear, off roads / walks / footprints), or Vector2.INF.
+var crown_walk_stats := {"moved": 0, "dropped": 0, "kept_inv": 0}
+const CROWN_REACH_MAX := 8.0  # m: the widest low crown's reach (crepe myrtle mature 6.5 m x 1.15 planting scale)
+func _falls_walk_near(p: Vector2, r: float) -> bool:
+	for s in _falls_tree_paths:
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, s[0], s[1])) < r + float(s[2]): return true
+	return false
+func _crown_spot(p: Vector2, id: String, s: float) -> Vector2:
+	var push := _crown_over_walk(p, id, s)
+	if push == Vector2.ZERO: return p
+	if push != Vector2.INF:
+		var q := p + push
+		if _free_spot(q) and not _tree_on_road(q) and _crown_over_walk(q, id, s) == Vector2.ZERO:
+			crown_walk_stats.moved += 1
+			return q
+	return Vector2.INF
 
 func _tree_on_walk(p: Vector2) -> bool:
 	for polygon in _falls_tree_buildings:
@@ -5885,6 +6220,19 @@ func _inventory_trees():
 		if not _late_segs.is_empty() and (id.ends_with("_young") or id.begins_with("crepe_myrtle") or id.begins_with("dogwood")) \
 				and _on_late_way(p, LATE_CROWN[mini(b[o + 9], 2)] * b[o + 10] / 100.0, true):
 			continue  # a low crown over a late way's lane
+		var cp := _crown_spot(p, id, b[o + 10] / 100.0)  # b40 POLISH2: no crown at head height over a walk
+		if cp == Vector2.INF:
+			if _falls_walk_near(p, CROWN_REACH_MAX):  # the Falls Park bank walks (tier 1): the crown must clear
+				rng.randf()  # _yaw's draw: the rest of the planting stays as it was
+				crown_walk_stats.dropped += 1; crown_walk_stats["inv_" + id] = crown_walk_stats.get("inv_" + id, 0) + 1
+				continue
+			crown_walk_stats.kept_inv += 1  # a real City street tree that can't move 3 m: kept as surveyed
+			var lf := _crown_lift(p, id, b[o + 10] / 100.0)
+			var bk := "lift_le_1.25" if lf <= 1.25 else ("lift_le_1.5" if lf <= 1.5 else ("lift_le_1.75" if lf <= 1.75 else ("lift_le_2" if lf <= 2.0 else ("lift_le_3" if lf <= 3.0 else "lift_gt_3"))))
+			crown_walk_stats[bk] = crown_walk_stats.get(bk, 0) + 1
+			crown_walk_stats["kept_" + id] = crown_walk_stats.get("kept_" + id, 0) + 1
+			cp = p
+		p = cp
 		nature.get_or_add(id, []).append(_yaw(p, b[o + 10] / 100.0))
 		tree_spots.append(p)
 		tree_species.append(id)
@@ -5998,7 +6346,11 @@ func _forest_gen(k: Vector2i) -> Array:
 			var id := sp + "_" + age
 			if not _late_segs.is_empty() and _on_late_way(p, LATE_CROWN[AGE_NAMES.find(age)] * 1.2, age == "young" or sp == "crepe_myrtle" or sp == "dogwood"):
 				continue
-			ids.get_or_add(id, []).append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.85, 1.2)), _at(p)))
+			var yaw := r.randf() * TAU
+			var fs := r.randf_range(0.85, 1.2)
+			if _crown_over_walk(p, id, fs, false) != Vector2.ZERO:
+				continue  # b40 POLISH2: a low crown over a walk
+			ids.get_or_add(id, []).append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * fs), _at(p)))
 			spots.append(p)
 			species.append(id)
 			if age != "young":
@@ -6127,6 +6479,8 @@ func _aerial_gen(k: Vector2i) -> Array:
 		var id: String = sp + "_" + AGE_NAMES[ai]
 		if not _late_segs.is_empty() and _on_late_way(p, LATE_CROWN[ai] * (0.85 + float(var3) / 7.0 * 0.4), ai == 0 or sp == "crepe_myrtle" or sp == "dogwood"):
 			continue
+		if _crown_over_walk(p, id, 0.85 + float(var3) / 7.0 * 0.4, false) != Vector2.ZERO:
+			continue  # b40 POLISH2: a low crown over a walk
 		var g := _at(p)
 		ids.get_or_add(id, []).append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * (0.85 + float(var3) / 7.0 * 0.4)), g))
 		spots.append(p)
@@ -7159,7 +7513,9 @@ func _mm_build(spec: Array, k: Vector2i, idx: PackedInt32Array):
 	if _in_pump and not _mm_src.has(key) and card == null and not _mm_ready(path):
 		_cm_wait = not _cm_sync
 		return [_mm_build.bind(spec, k, idx)]  # its glb loads on a worker: this cell runs again next frame
+	var _pt := Time.get_ticks_usec()
 	var sm := _mm_source(path, spec[7], card)
+	if pump_prof: PerfTelemetry.add(&"pm_src", Time.get_ticks_usec() - _pt)
 	if _in_pump and idx.size() >= MM_ASYNC_MIN and not OS.has_feature("web"):  # a big cell: its instance buffer is filled on a worker
 		_cm_seq += 1
 		var out := []
@@ -7236,8 +7592,10 @@ func _mm_make(spec: Array, k: Vector2i, idx: PackedInt32Array, sm: Array, key: S
 		var timber := ShaderMaterial.new()
 		timber.shader = load("res://world/gazebo.gdshader")
 		mmi.material_override = timber
+	var _pt := Time.get_ticks_usec()
 	mmi.multimesh.instance_count = idx.size()
 	mmi.multimesh.buffer = buf
+	if pump_prof: PerfTelemetry.add(&"pm_buf", Time.get_ticks_usec() - _pt)
 	if not _district_rings.is_empty() and (n.begins_with("lamp") or n.begins_with("storefront") or n.begins_with("sf") or n.begins_with("house") or n.begins_with("mill")):
 		mmi.set_meta("district_buf", buf)  # b36: _district_apply_tile collapses the instances inside the cleared site
 	if cat not in ["trees", "grass"] and idx.size() > 0 and terrain and not b32_off:
@@ -7284,9 +7642,20 @@ func _mm_make(spec: Array, k: Vector2i, idx: PackedInt32Array, sm: Array, key: S
 		mmi.add_to_group("detail_bubble_visual")
 	if n.begins_with("nature_") and n.ends_with("_card"):
 		mmi.set_meta("card", true)
+	_pt = Time.get_ticks_usec()
 	for rule in _em_rules:
 		_emissive_on(mmi, rule[0], rule[1])
+	if pump_prof: PerfTelemetry.add(&"pm_em", Time.get_ticks_usec() - _pt)
+	_pt = Time.get_ticks_usec()
 	_tile(_tkey((Vector2(k) + Vector2.ONE * 0.5) * cell_size)).add_child(mmi)
+	if pump_prof:
+		var _pa := Time.get_ticks_usec() - _pt
+		PerfTelemetry.add(&"pm_add", _pa)
+		var _pk := n.get_slice("_", 0) + ("_" + n.get_slice("_", 1) if n.begins_with("nature_") else "")
+		PerfTelemetry.add(StringName("pa_" + _pk), _pa)
+		PerfTelemetry.add(StringName("pn_" + _pk), 1000)  # count x 1000 (ms_per_frame column = adds per frame)
+		if _pa > 3000:
+			PerfTelemetry.log_line("PM_ADD_SLOW t=%d ms=%.1f name=%s n=%d tile_children=%d" % [Time.get_ticks_msec(), _pa / 1000.0, n, idx.size(), mmi.get_parent().get_child_count()])
 
 # b32: the cell box every non-tree MultiMesh cell (and its far proxy) is measured from. Instances stand inside the cell;
 # CELL_BOX_PAD covers their extent past its edge (a 24 m mill wing, a storefront's depth).
@@ -8520,7 +8889,7 @@ func _ribbon_emit(pi: int, recs: PackedInt32Array, resume := 0) -> Array:
 					_re_pieces[seg_key] = pieces
 					return [_ribbon_emit.bind(pi, recs.slice(j), pci)]  # sliced below one segment
 				var mid := a.lerp(b, (pc[0] + pc[1]) / 2)
-				if clip and (_on_bridge(mid) >= 0 or _on_span(mid)) or under and in_tunnel(mid):
+				if clip and (_on_bridge(mid) >= 0 or _on_span(mid, 3.5, b - a)) or under and in_tunnel(mid):
 					continue  # the tunnel's own floor is the trail inside it
 				if kind == "trail" and not _trail_x.is_empty() and _trail_x_core(mid):
 					continue  # b36: the crossing's crosswalk is the surface here (no coplanar trail under / over it)
@@ -8542,10 +8911,10 @@ func _ribbon_emit(pi: int, recs: PackedInt32Array, resume := 0) -> Array:
 					var l0: Array = [e0.lerp(f0, v1), u0, v1, code, wd]
 					var l1: Array = [e1.lerp(f1, v1), u1, v1, code, wd]
 					_quad(st, r0, r1, l1, l0, up, under, 0 if walkable or deck_line else 2, walkable and not deck_line, raised)
-			if ja[4] and (i > 0 or caps) and not (cut and _cut(kind, a, 0.0)) and not (clip and (_on_bridge(a) >= 0 or _on_span(a)) or under and in_tunnel(a)) \
+			if ja[4] and (i > 0 or caps) and not (cut and _cut(kind, a, 0.0)) and not (clip and (_on_bridge(a) >= 0 or _on_span(a, 3.5, b - a)) or under and in_tunnel(a)) \
 					and not (kind == "trail" and not _trail_x.is_empty() and _trail_x_core(a, hw)):
 				_fan(st, a, (b - a) / L, hw, u, wd, up - 0.004, under, walkable and not deck_line, raised)
-			if i + 2 == line.size() and caps and not (cut and _cut(kind, b, 0.0)) and not (clip and (_on_bridge(b) >= 0 or _on_span(b)) or under and in_tunnel(b)) \
+			if i + 2 == line.size() and caps and not (cut and _cut(kind, b, 0.0)) and not (clip and (_on_bridge(b) >= 0 or _on_span(b, 3.5, b - a)) or under and in_tunnel(b)) \
 					and not (kind == "trail" and not _trail_x.is_empty() and _trail_x_core(b, hw)):
 				_fan(st, b, (b - a) / L, hw, u + L, wd, up - 0.004, under, walkable and not deck_line, raised)
 			_re_pieces.erase(seg_key)
@@ -9899,7 +10268,8 @@ func _parked_lots():
 func _kerb_props():
 	var mst: Vector2 = landmarks_xz.get("main_street", Vector2.ZERO)
 	var has := func(id): return _has("res://assets/v2/props/%s.glb" % id)
-	var ok := func(q: Vector2) -> bool: return _free_spot(q, false) and not _in_keep(q) and not _on_street(q)
+	trail_index()  # b40 TRAIL2: a hydrant stood on the SRT at the Paperclip (1576.5, -397.5): kerb props keep off the trails
+	var ok := func(q: Vector2) -> bool: return _free_spot(q, false) and not _in_keep(q) and not _on_street(q) and not _on_trail(q)
 	var near_j := func(q: Vector2, r: float) -> bool:
 		var c := _cell(q)
 		for dx in range(-1, 2):
@@ -10459,6 +10829,191 @@ func _falls_srt_south_grade():
 # _path_grade_apply), each at-grade crossing's two approaches (XING_GRADE m from the carriageway's edge, the trail's 3.5 m
 # corridor, feathered to 6.5 m) ease from the street-edge height to the bed beyond with a smoothstep; carriageway pixels
 # are left alone (no dent in the street). Everything (the collider, the drawn terrain, the ribbons) reads the raster.
+# b40 TRAIL2: the SRT levelled across (Bennett's bar: a calm ride, not a tilted one) where tools/osm/path_grade.py leaves
+# the raster alone: the Paperclip switchbacks (osm_to_world walled them into the hillside: up to 100 % across the 4 m
+# ribbon), terrain.gd's runtime zones (the park42 ridge smoothing by Willard St / the Spinx west approach, and S Main St's
+# dam and slot by RiverPlace), and Willard St's rail-exception stretch beside the ridge. Runs last, on the edited raster,
+# before Terrain3D loads it. Along each SRT line in a zone the centreline height (the raster, a 7-sample running mean) is
+# carried flat across SRT_LEVEL_FLAT m either side, feathered back to the ground by SRT_LEVEL_FEATHER; a pixel takes the
+# nearest centreline sample (switchback legs side by side keep their own levels, the bank between them takes the step).
+# Left alone: road crossings (a carriageway within its half width + 2 m of the centreline), the Falls Park footprint, the
+# S Main St arch opening (the Falls district benches carry the trail there).
+const SRT_LEVEL_ZONES := [[Vector2(1680.0, -625.0), 360.0], [Vector2(-1380.0, -976.0), 110.0], [Vector2(-22.0, -49.0), 110.0],
+	[Vector2(-1445.0, -1065.0), 45.0], [Vector2(-1335.0, -2285.0), 135.0]]  # (last: Hampton Station's pad feather, _lm_pad_grade)
+const SRT_LEVEL_FLAT := 4.5    # m: the 4 m asphalt + shoulders, and the 4 m raster's next pixel out
+const SRT_LEVEL_FEATHER := 8.5 # m: back to the ground
+const SRT_LEVEL_STEP := 2.0
+func _srt_level_across():
+	stats.srt_level = {"samples": 0, "px": 0, "max_dy": 0.0}
+	var t0 := Time.get_ticks_usec()
+	if terrain == null or terrain.img == null or world_json.is_empty():
+		return
+	var img: Image = terrain.img
+	var origin: Vector2 = terrain.origin
+	var px: float = terrain.px
+	var in_zone := func(p: Vector2) -> bool:
+		for z in SRT_LEVEL_ZONES:
+			if p.distance_to(z[0]) < z[1]: return true
+		return false
+	# carriageways near the zones (world.json roads; the road net is not built yet)
+	var zr := Rect2(SRT_LEVEL_ZONES[0][0], Vector2.ZERO)
+	for z in SRT_LEVEL_ZONES:
+		zr = zr.merge(Rect2(z[0] - Vector2.ONE * z[1], Vector2.ONE * z[1] * 2.0))
+	var near_zone := func(line: Array) -> bool:  # a vertex within a zone's radius + 60 m (vertices are < 120 m apart)
+		for q in line:
+			var v := _v2(q)
+			if not zr.grow(60.0).has_point(v): continue
+			for z in SRT_LEVEL_ZONES:
+				if v.distance_to(z[0]) < z[1] + 60.0: return true
+		return false
+	var roads := []  # [a, b, half width + 2]
+	var road_grid := {}  # 16 m cell -> road segment indices
+	for r in world_json.get("roads", []):
+		var pts: Array = r.pts
+		if pts.size() < 2 or not (zr.grow(1500.0).has_point(_v2(pts[0])) or zr.grow(1500.0).has_point(_v2(pts[pts.size() - 1]))) or not near_zone.call(pts):
+			continue
+		var hw: float = float(ROAD_W.get(str(r.get("class", "")), 6.0)) * 0.5 + 2.0
+		for i in pts.size() - 1:
+			var a := _v2(pts[i])
+			var b := _v2(pts[i + 1])
+			var rr := Rect2(a, Vector2.ZERO).expand(b).grow(hw)
+			if not rr.intersects(zr):
+				continue
+			for x in range(floori(rr.position.x / 16.0), floori(rr.end.x / 16.0) + 1):
+				for z in range(floori(rr.position.y / 16.0), floori(rr.end.y / 16.0) + 1):
+					road_grid.get_or_add(Vector2i(x, z), []).append(roads.size())
+			roads.append([a, b, hw])
+	var falls_inv := Basis(Vector3.UP, deg_to_rad(188.0))  # falls_park (0, 95.6), heading 188 (landmarks.json)
+	var samples := []  # [p, level]
+	for li in world_json.get("srt", []):
+		var line: Array = world_json.trail[int(li)]
+		if not near_zone.call(line):
+			continue
+		var pts := []
+		for i in line.size() - 1:
+			var a := _v2(line[i])
+			var b := _v2(line[i + 1])
+			var n := maxi(1, ceili(a.distance_to(b) / SRT_LEVEL_STEP))
+			for k in n:
+				pts.append(a.lerp(b, float(k) / n))
+		if line.size() > 0: pts.append(_v2(line[line.size() - 1]))
+		var hs := PackedFloat32Array()
+		for p: Vector2 in pts:
+			hs.append(terrain._base_height(p.x, p.y) if zr.grow(20.0).has_point(p) else 0.0)
+		for k in pts.size():
+			var p: Vector2 = pts[k]
+			if not in_zone.call(p):
+				continue
+			var keep := false
+			var lf: Vector3 = falls_inv * Vector3(p.x, 0.0, p.y - 95.6)
+			keep = keep or absf(lf.x) < FALLS_HALF.x + 4.0 and absf(lf.z) < FALLS_HALF.y + 4.0
+			for ri in road_grid.get(Vector2i(floori(p.x / 16.0), floori(p.y / 16.0)), []):
+				if keep: break
+				var e: Array = roads[ri]
+				keep = p.distance_to(Geometry2D.get_closest_point_to_segment(p, e[0], e[1])) < e[2]
+			if keep:  # a marker: pixels nearest to it stay as they are
+				samples.append([p, NAN])
+				continue
+			var s := 0.0
+			var c := 0
+			for j in range(maxi(0, k - 3), mini(pts.size(), k + 4)):
+				s += hs[j]
+				c += 1
+			samples.append([p, s / c])
+	if samples.is_empty():
+		return
+	var grid := {}  # 12 m cell -> sample indices
+	for i in samples.size():
+		var p: Vector2 = samples[i][0]
+		grid.get_or_add(Vector2i(floori(p.x / 12.0), floori(p.y / 12.0)), []).append(i)
+	var done := {}
+	var reach := 1  # 12 m cells: +-1 covers the 8.5 m feather from anywhere in a cell
+	for i in samples.size():
+		var p: Vector2 = samples[i][0]
+		var lo := Vector2i(((p - Vector2.ONE * SRT_LEVEL_FEATHER - origin) / px).floor())
+		var hi := Vector2i(((p + Vector2.ONE * SRT_LEVEL_FEATHER - origin) / px).ceil())
+		for j in range(maxi(lo.y, 0), mini(hi.y + 1, img.get_height())):
+			for ii in range(maxi(lo.x, 0), mini(hi.x + 1, img.get_width())):
+				var at := Vector2i(ii, j)
+				if done.has(at):
+					continue
+				done[at] = true
+				var q := origin + Vector2(ii, j) * px
+				var best := INF
+				var lvl := 0.0
+				var cq := Vector2i(floori(q.x / 12.0), floori(q.y / 12.0))
+				for dx in range(-reach, reach + 1):
+					for dz in range(-reach, reach + 1):
+						for si in grid.get(cq + Vector2i(dx, dz), []):
+							var d: float = q.distance_squared_to(samples[si][0])
+							if d < best:
+								best = d
+								lvl = samples[si][1]
+				best = sqrt(best)
+				if best >= SRT_LEVEL_FEATHER or is_nan(lvl):
+					continue
+				var wgt := 1.0 - smoothstep(SRT_LEVEL_FLAT, SRT_LEVEL_FEATHER, best)
+				var old := img.get_pixel(ii, j).r
+				var nv := lerpf(old, lvl, wgt)
+				img.set_pixel(ii, j, Color(nv, 0.0, 0.0))
+				stats.srt_level.px += 1
+				stats.srt_level.max_dy = maxf(stats.srt_level.max_dy, absf(nv - old))
+	stats.srt_level.samples = samples.filter(func(e): return not is_nan(e[1])).size()
+	stats.srt_level.ms = (Time.get_ticks_usec() - t0) / 1000
+
+# b40 TRAIL2: tools/osm/osm_to_world.py bakes each landmark layout's terrain_flat_pads_godot_m into the heightmap at the
+# landmark's placement then. A landmark re-placed later (Hampton Station, set on the SC aerial in b40: the SRT spur and
+# Cedar Lane Court ran through its hall) gets the same flattening here, before Terrain3D loads the raster: the pads at
+# the raster height under the landmark's origin, feathered to the ground over LM_PAD_FEATHER m (as the pipeline does).
+const LM_RUNTIME_PADS := ["hampton_station"]
+const LM_PAD_FEATHER := 12.0
+func _lm_pad_grade():
+	if terrain == null or terrain.img == null:
+		return
+	var img: Image = terrain.img
+	var origin: Vector2 = terrain.origin
+	var px: float = terrain.px
+	stats.lm_pad_px = 0
+	for lm in JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")):
+		if not str(lm.id) in LM_RUNTIME_PADS:
+			continue
+		var js := "res://assets/v2/landmarks/%s_layout.json" % lm.id
+		if not FileAccess.file_exists(js):
+			continue
+		var lay = JSON.parse_string(FileAccess.get_file_as_string(js))
+		var pads = lay.get("terrain_flat_pads_godot_m", []) if lay is Dictionary else []
+		var rects: Array[Rect2] = []
+		for p in (pads if pads is Array else [pads]):
+			if p is Dictionary and p.has("min") and p.has("max"):
+				rects.append(Rect2(Vector2(p.min[0], p.min[2]), Vector2.ZERO).expand(Vector2(p.max[0], p.max[2])))
+		if rects.is_empty():
+			continue
+		var c := Vector2(float(lm.x), float(lm.z))
+		var h0: float = terrain._base_height(c.x, c.y)
+		var reach := 0.0
+		for r in rects:
+			for k in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]:
+				reach = maxf(reach, k.length())
+		reach += LM_PAD_FEATHER
+		var to_local := Basis(Vector3.UP, deg_to_rad(float(lm.heading_deg)))  # world offset -> model local (the node is Basis(UP, -heading))
+		var lo := Vector2i(((c - Vector2.ONE * reach - origin) / px).floor())
+		var hi := Vector2i(((c + Vector2.ONE * reach - origin) / px).ceil())
+		for j in range(maxi(lo.y, 0), mini(hi.y + 1, img.get_height())):
+			for i in range(maxi(lo.x, 0), mini(hi.x + 1, img.get_width())):
+				var d3 := Vector3(origin.x + i * px - c.x, 0.0, origin.y + j * px - c.y)
+				var l := to_local * d3
+				var q := Vector2(l.x, l.z)
+				var d := INF
+				for r in rects:
+					var dx := maxf(maxf(r.position.x - q.x, q.x - r.end.x), 0.0)
+					var dz := maxf(maxf(r.position.y - q.y, q.y - r.end.y), 0.0)
+					d = minf(d, Vector2(dx, dz).length())
+				if d >= LM_PAD_FEATHER:
+					continue
+				var t := smoothstep(0.0, LM_PAD_FEATHER, d)
+				img.set_pixel(i, j, Color(lerpf(h0, img.get_pixel(i, j).r, t), 0.0, 0.0))
+				stats.lm_pad_px += 1
+
 const XING_GRADE := 10.0
 var xing_grade_stats := {}
 func _xing_grade():
@@ -11430,6 +11985,8 @@ func _landmarks():
 			span_decks.append([node.transform, lm.span_m / 2.0])
 		if server or lm.get("hidden") or not FOCUS.contains(Vector2(lm.x, lm.z)):
 			continue  # positions only (reedy_river_falls lives inside falls_park.glb)
+		if lm.id == "unity_park_bridge":
+			_span_footings(node)
 		var top := 8.0
 		if lm.id == "springer_street_tunnel" and not _has(_model(lm)):
 			_tunnel(node)
@@ -12353,6 +12910,8 @@ func _stream_glbs(focus: Array, only := -1, hyst := -1.0, sync := true):
 				inst_left -= 1
 			_reloading = not e[0].has_meta("undressed")  # b36: a landmark deferred at boot was never dressed: not a reload
 			e[0].remove_meta("undressed")
+			if not PerfTelemetry.deckcpu_off and e[0].physics_interpolation_mode != Node.PHYSICS_INTERPOLATION_MODE_OFF:
+				e[0].physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # b40 DECKCPU: a static glb (see _tile)
 			var tg := Time.get_ticks_usec()
 			e[1] = e[2].call()
 			var inst_us := Time.get_ticks_usec() - tg
@@ -12513,6 +13072,7 @@ func sirrine_event() -> bool:
 # Greenville & Northern line, with a 7.5 m half right-of-way). Decided once per build.
 var _dropped := {}
 var _rails := []
+const HAMPTON_TOWER_REAL := Vector2(-1247.0, -2273.0)
 func _drop_nodes(id: String, xf: Transform3D) -> Array:
 	if id != "hampton_station":
 		return []
@@ -12535,9 +13095,13 @@ func _drop_nodes(id: String, xf: Transform3D) -> Array:
 						if sg[3]:
 							clear = minf(clear, c.distance_to(Geometry2D.get_closest_point_to_segment(c, sg[0], sg[1])))
 			var r_tower := 6.0  # the tower's legs and foot blocks (7 m square) + margin
-			if clear < r_tower + 7.5:
+			# b40 TRAIL2: the layout's 120 m offset put the tower nowhere near the real one (beside the trail spur at the
+			# warehouse's east end, HAMPTON_TOWER_REAL on the SC aerial): left out unless it lands there
+			var off_real := c.distance_to(HAMPTON_TOWER_REAL)
+			if clear < r_tower + 7.5 or off_real > 25.0:
 				out.append(wt.get("node", "water_tower"))
-			stats.hampton_water_tower = "%s (%.1f m from the rail / trail corridor centre line)" % ["removed" if out else "kept", clear]
+				out.append_array(["tower_foot_1_1", "tower_foot_1_-1", "tower_foot_-1_1", "tower_foot_-1_-1"])  # its -colonly feet (root nodes)
+			stats.hampton_water_tower = "%s (%.1f m from the rail / trail corridor centre line, %.0f m from the real tower)" % ["removed" if out else "kept", clear, off_real]
 		_dropped[id] = out
 	return _dropped[id]
 
@@ -13024,6 +13588,7 @@ func _far_step(dt: float):
 			_far_off = true
 			return
 		far_field = load("res://world/far_field.gd").new(self, r)
+		if not PerfTelemetry.deckcpu_off: far_field.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # b40 DECKCPU: static (see _tile)
 		add_child(far_field)
 	PerfTelemetry.span_begin(&"far_field")
 	far_field.step(_focus(), dt)
@@ -13640,7 +14205,47 @@ const TRAILHEADS = [["unity_park", "Unity Park"], ["swamp_rabbit_cafe", "Swamp R
 # from 0 (the deck's end top = the terrain) to the usual Y.trail over DECK_BLEND m, the ribbon under the deck is left
 # out, and the trail's vertices near the deck are moved onto its axis so the ribbon and the deck edges line up.
 const DECK_BLEND := 10.0
-var _span_geo := []  # [centre xz, axis xz (unit, along the span), half span, deck end top y] per landmark deck
+var _span_geo := []  # [centre xz, axis xz (unit, along the span), half span, -X end top y, +X end top y] per landmark deck
+# b40 BRIDGES: trail segments that pass UNDER a landmark deck (the SRT under the Auro): [a, b, deck index]. The deck does not
+# carry them: their ribbon is drawn, their vertices stay put, and ground_y keeps their walkers / riders on the trail.
+var _span_under := []
+const SPAN_ALONG := 0.5  # |segment dir . deck axis| at least this: a path along the deck (it carries it); less: across / under
+
+# b40 BRIDGES: the Auro now stands clear over the SRT (span_levels), so its four pylon legs (glb: x +-16, z +-2.15..3.05,
+# feet at Y -2.25) would hang over the banks. A concrete footing under each, from the foot down into the lowest ground
+# under it; each is solid (BoxShape3D the same size as the drawn box).
+const AURO_LEGS := [Vector2(-16.0, -2.6), Vector2(-16.0, 2.6), Vector2(16.0, -2.6), Vector2(16.0, 2.6)]
+func _span_footings(node: Node3D) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.62, 0.6, 0.56)
+	mat.roughness = 0.92
+	var body := StaticBody3D.new()
+	body.name = "auro_footings"
+	node.add_child(body)
+	for leg: Vector2 in AURO_LEGS:
+		var lo := INF
+		for c in [Vector2(-0.6, -0.6), Vector2(0.6, -0.6), Vector2(-0.6, 0.6), Vector2(0.6, 0.6), Vector2.ZERO]:
+			var w3: Vector3 = node.transform * Vector3(leg.x + c.x, -2.25, leg.y + c.y)
+			lo = minf(lo, terrain.height(w3.x, w3.z) - node.transform.origin.y)  # (local Y, the deck's tilt is ~2 deg)
+		var top := -2.2
+		var bottom := lo - 0.5
+		if top - bottom < 0.1:
+			continue
+		var size := Vector3(1.2, top - bottom, 1.3)
+		var at := Vector3(leg.x, (top + bottom) * 0.5, leg.y)
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = size
+		mi.mesh = bm
+		mi.material_override = mat
+		mi.position = at
+		body.add_child(mi)
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = size
+		cs.shape = sh
+		cs.position = at
+		body.add_child(cs)
 
 func _span_decks_prepare(w: Dictionary):
 	_span_geo = []
@@ -13654,7 +14259,20 @@ func _span_decks_prepare(w: Dictionary):
 		var c := Vector2(xf.origin.x, xf.origin.z)
 		var ax := Vector2(xf.basis.x.x, xf.basis.x.z).normalized()
 		var hs: float = float(lm.span_m) * 0.5
-		_span_geo.append([c, ax, hs, xf.origin.y - 0.35])
+		var lv := span_levels(lm, xf)
+		_span_geo.append([c, ax, hs, lv.x, lv.y])
+	_span_under = []
+	for gi in _span_geo.size():  # (before the along-the-deck vertices below are moved onto its axis)
+		var g: Array = _span_geo[gi]
+		for line: Array in w.trail:
+			for i in line.size() - 1:
+				var a := _v2(line[i])
+				var b := _v2(line[i + 1])
+				if a.distance_squared_to(b) < 0.0001 or absf((b - a).normalized().dot(g[1])) >= SPAN_ALONG:
+					continue
+				var hit = Geometry2D.segment_intersects_segment(a, b, g[0] - g[1] * g[2], g[0] + g[1] * g[2])
+				if hit != null and absf((hit - g[0]).dot(g[1])) < g[2] - 1.0:
+					_span_under.append([a, b, gi])
 	for g: Array in _span_geo:
 		var c: Vector2 = g[0]
 		var ax: Vector2 = g[1]
@@ -13664,12 +14282,17 @@ func _span_decks_prepare(w: Dictionary):
 			var line: Array = w.trail[li]
 			var moved := []
 			var any := false
-			for q in line:
-				var p := _v2(q)
+			for qi in line.size():
+				var p := _v2(line[qi])
 				var d := p - c
 				var lx := d.dot(ax)
 				var lz := d.dot(az)
-				if absf(lx) < hs + 16.0 and absf(lz) < 3.5 and absf(lz) > 0.001:
+				# (b40 BRIDGES: only a vertex of a path running along the deck; the SRT crossing under the Auro was pulled onto it)
+				var along := false
+				for qj in [qi - 1, qi + 1]:
+					if qj >= 0 and qj < line.size() and p.distance_squared_to(_v2(line[qj])) > 0.0001:
+						along = along or absf((_v2(line[qj]) - p).normalized().dot(ax)) >= SPAN_ALONG
+				if along and absf(lx) < hs + 16.0 and absf(lz) < 3.5 and absf(lz) > 0.001:
 					p -= az * (lz * (1.0 - smoothstep(hs + 2.0, hs + 16.0, absf(lx))))
 					any = true
 				moved.append(p)
@@ -13681,7 +14304,7 @@ func _span_decks_prepare(w: Dictionary):
 				if i + 1 < moved.size():
 					var a: Vector2 = moved[i]
 					var b: Vector2 = moved[i + 1]
-					if absf((a - c).dot(az)) < 3.5 and absf((b - c).dot(az)) < 3.5:
+					if absf((a - c).dot(az)) < 3.5 and absf((b - c).dot(az)) < 3.5 and a.distance_squared_to(b) > 0.0001 and absf((b - a).normalized().dot(ax)) >= SPAN_ALONG:
 						var xa := (a - c).dot(ax)
 						var xb := (b - c).dot(ax)
 						var ins := []
@@ -13712,8 +14335,8 @@ func _deck_end_lift(q: Vector2) -> float:  # -1 off the approaches; else the tra
 			return lerpf(Y.trail, Y.trail * smoothstep(0.0, 1.0, maxf(over, 0.0) / DECK_BLEND), w)
 	return -1.0
 
-# The landmark deck's top under xz (the crown at the origin, the ends 0.35 m lower), NAN off the slab.
-func _span_deck_top(xz: Vector2) -> float:
+# The landmark deck's top under xz (its ends at their own tops, the crown 0.35 m over their line), NAN off the slab.
+func _span_deck_top(xz: Vector2, lateral := -1.0) -> float:
 	for g: Array in _span_geo:
 		var c: Vector2 = g[0]
 		var hs: float = g[2]
@@ -13722,11 +14345,33 @@ func _span_deck_top(xz: Vector2) -> float:
 			continue
 		var ax: Vector2 = g[1]
 		var lx := d.dot(ax)
-		if absf(lx) <= hs and absf(d.dot(Vector2(-ax.y, ax.x))) < (3.0 if hs > 20.0 else 2.1):
-			return (g[3] + 0.35) - 0.35 * pow(lx / hs, 2.0)
+		if absf(lx) <= hs and absf(d.dot(Vector2(-ax.y, ax.x))) < (lateral if lateral > 0.0 else (3.0 if hs > 20.0 else 2.1)):
+			return lerpf(g[3], g[4], (lx + hs) / (2.0 * hs)) + 0.35 * (1.0 - pow(lx / hs, 2.0))
 	return NAN
 
-func _on_span(p: Vector2, lateral := 3.5) -> bool:  # on a landmark deck (the trail ribbon is left out there)
+# b40 BRIDGES: is xz on a trail that passes UNDER a landmark deck (rather than on the deck)? near_y (the caller's own
+# height, when it has one) decides by which surface is nearer; without it, trail walkers (under) within 2.5 m of a
+# crossing's centreline (1.5 m) are below (a deck walker crossing right over it
+# dips for those 3 m; callers with a height pass near_y). Nothing here pulls anyone up onto a deck
+# that passes overhead.
+func span_below(xz: Vector2, under := false, near_y := NAN, top := NAN) -> bool:
+	if _span_under.is_empty():
+		return false
+	if is_nan(top):
+		top = _span_deck_top(xz)
+		if is_nan(top):
+			return false
+	if is_finite(near_y):
+		var low := surface_y(xz, true) + lift_at(xz)
+		return absf(near_y - low) < absf(near_y - top)
+	if not under:
+		return false
+	for e: Array in _span_under:
+		if xz.distance_to(Geometry2D.get_closest_point_to_segment(xz, e[0], e[1])) < 1.5:
+			return true
+	return false
+
+func _on_span(p: Vector2, lateral := 3.5, dir := Vector2.ZERO) -> bool:  # on a landmark deck (the trail ribbon is left out there)
 	for g: Array in _span_geo:
 		var c: Vector2 = g[0]
 		var hs: float = g[2]
@@ -13734,6 +14379,8 @@ func _on_span(p: Vector2, lateral := 3.5) -> bool:  # on a landmark deck (the tr
 		if d.length_squared() > (hs + 4.0) * (hs + 4.0):
 			continue
 		var ax: Vector2 = g[1]
+		if dir != Vector2.ZERO and absf(dir.normalized().dot(ax)) < SPAN_ALONG:
+			continue  # b40 BRIDGES: a trail crossing under the deck (dir: its direction) keeps its ribbon
 		if absf(d.dot(ax)) < hs and absf(d.dot(Vector2(-ax.y, ax.x))) < lateral:
 			return true
 	return false
@@ -13805,15 +14452,15 @@ func _on_bridge(p: Vector2, lateral := 3.5) -> int:  # index into trail_bridges,
 
 # Ground-equivalent height of an SRT truss deck (a Unity Park bridge deck, the Springer St embankment) under xz (deck surface - Y.trail, like the draped trail), else -INF.
 # main.ground() takes the higher of this and the terrain, so NPCs and teleports cross on the deck.
-func deck_y(xz: Vector2, under := false) -> float:
+func deck_y(xz: Vector2, under := false, near_y := NAN) -> float:
 	var i := _on_bridge(xz, 2.1)
 	if i < 0:
 		if _berm_rect.has_point(xz):  # the Springer St embankment (under: a trail walker in the tunnel below it)
 			return berm_y(xz, under)
-		for sd: Array in span_decks:  # Unity Park bridges: 4 m deck, crown at the origin, ends 0.35 m lower (Codex deck-col)
-			var l: Vector3 = sd[0].affine_inverse() * Vector3(xz.x, 0.0, xz.y)
-			if absf(l.x) <= sd[1] and absf(l.z) < 1.9:
-				return sd[0].origin.y - 0.35 * pow(l.x / sd[1], 2.0) - Y.trail
+		if not _span_geo.is_empty():  # Unity Park bridges: 4 m deck (Codex deck-col), tilted between its end tops (b40)
+			var st := _span_deck_top(xz, 1.9)
+			if not is_nan(st) and not span_below(xz, under, near_y, st):
+				return st - Y.trail
 		return -INF
 	var b: Array = trail_bridges[i]
 	var u := clampf((xz - b[4]).dot(b[5]) / b[1] + 0.5, 0.0, 1.0)

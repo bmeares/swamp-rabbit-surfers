@@ -38,6 +38,28 @@ func run(smoke) -> void:
 	s.check(seq == s.CHAIN, "next_mission walks the chain in order: %s" % [seq])
 	s.check(ears.granted == s.CHAIN, "each chapter granted its ear: %s" % [ears.granted])
 	s.check(c.story_complete() and not c.next_gig().is_empty(), "story complete; gigs open")
+	# b40 FINALE: the finale opens Fall for Greenville (a story hold on the real event, Main St closed, a closing shot on it)
+	var ev: Node = host.get_node_or_null("/root/Events")
+	var cs = host._ensure_cutscenes()
+	var fin: Dictionary = cs.scenes.get("finale", {})
+	if ev and ev.has_method("hold_story_festival"):
+		var held: bool = ev.hold_story_festival(str(fin.get("festival", "")))
+		var on: bool = held and ev.is_active("fall_for_greenville") and not ev.closed.is_empty() and ev.banner.begins_with("Now on") and not cs.epilogue_shot(fin).is_empty()
+		ev.release_story_festival()
+		s.check(on and ev.story_held().is_empty() and not host.save.has("story_festival"), "the finale opens Fall for Greenville: held, Main St closed, closing shot on its street; released cleanly")
+	# b40 STORYTEXT ("I couldn't read it"): every victory card stays up for its reading time, at least 4 s + 60 ms a word
+	var MC = load("res://ui/mission_complete.gd")
+	var short: Array = []
+	for q in Q.values():
+		var e: Dictionary = c.victory_entry(q.id, "", false)
+		var txt := " ".join([str(e.get("title", "")), " ".join(e.get("rewards", [])), str(e.get("line", "")), str(e.get("next", ""))])
+		var words := txt.split(" ", false).size()
+		if MC.hold_for(txt) < 4.0 + 0.06 * words: short.append("%s (%d words)" % [q.id, words])
+	var ov = c.victory()
+	ov.celebrate(c.victory_entry("q_mike_pizza", "", false))
+	var live_ok: bool = ov.active() and ov.hold >= 4.0 + 0.06 * ov.card_text().split(" ", false).size() and ov.hold >= MC.READ_MIN_S and MC.SKIP_AFTER >= 0.8
+	s.clear_ui()
+	s.check(short.is_empty() and live_ok, "victory cards hold for their reading time (>= 4 s + 60 ms a word; confirm only after %.1f s)%s" % [MC.SKIP_AFTER, s.list(short)])
 	var rows: Array = load("res://ui/journal.gd").mission_rows(c)
 	s.check(rows.size() == 6 and str(rows[5].title).begins_with("Final Chapter") and rows.all(func(r): return r.status == "done"), "journal: six story rows, the last the Final Chapter")
 	# gating after Mike's first shift (b39 CAST)

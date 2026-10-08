@@ -117,5 +117,16 @@ func run():
 		for r: Node3D in rs:
 			ok(r.find_children("*", "MeshInstance3D", true, false).size() == 1, "crowd rider %s merged" % outfit)
 			r.free()
+	# b40 RIDERCACHE: unready seeded looks wear a ready look (merged on a worker meanwhile): still 2 merged LODs;
+	# the kit never reads a mesh back from the GPU (the <glb>.arrays.bin sidecars are fresh)
+	for i in 40:
+		var o: String = ["casual", "cycling", "furman", "jogger", "skater"][i % 5]
+		var rs: Array = CK.crowd_rider(o, 5000 + i, PL.wardrobe(), ["cycling", "skater"])
+		ok(rs.size() == 2 and rs.all(func(r): return r.find_children("*", "MeshInstance3D", true, false).size() == 1), "cached crowd rider %s %d merged, 2 LODs" % [o, i])
+		for r: Node3D in rs: r.free()
+	var ks: Dictionary = CK.stats()
+	print("KIT_STATS ", ks)
+	ok(ks.readbacks == 0, "no GPU mesh readbacks (%d): rebake tools/bake_kit_arrays.gd --write" % ks.readbacks)
+	ok(ks.stale_parts == 0, "kit arrays sidecars fresh (%d stale parts)" % ks.stale_parts)
 	print("CHECK_B40_CHAR %d passed, %d failed" % [passes, fails])
 	quit(1 if fails else 0)

@@ -2,6 +2,7 @@ extends RefCounted
 # b40 FEEL settings (user://settings.json, next to display_prefs / Audio's volumes). Read once, cached; setters write through.
 #   "sprint_toggle"  false = hold Shift / L3 to sprint (default); true = press once to start, again (or stopping) to end
 #   "reduce_motion"  true = no sprint FOV kick, no speed lines, no camera roll, no landing squash (the rider still leans)
+#   "camera_sensitivity"  0.4 .. 2.0, default 1.0 (b40 CAMTUNE, below)
 const SETTINGS := "user://settings.json"
 static var _cache := {}
 static var _loaded := false
@@ -33,6 +34,17 @@ static func reduce_motion() -> bool:
 
 static func set_reduce_motion(on: bool):
 	_write("reduce_motion", on)
+
+# b40 CAMTUNE: "camera_sensitivity" scales the right-stick look (and the right-drag mouse look). 1.0 = the calmer b40
+# CAMTUNE stick rate (player.gd LOOK_YAW / LOOK_PITCH) and the unchanged mouse rate. Touch keeps its own slider.
+const CAM_SENS_DEFAULT := 1.0
+const CAM_SENS_MIN := 0.4
+const CAM_SENS_MAX := 2.0
+static func camera_sensitivity() -> float:
+	return clampf(float(_read().get("camera_sensitivity", CAM_SENS_DEFAULT)), CAM_SENS_MIN, CAM_SENS_MAX)
+
+static func set_camera_sensitivity(v: float):
+	_write("camera_sensitivity", clampf(v, CAM_SENS_MIN, CAM_SENS_MAX))
 
 static func reload():  # after something else rewrote settings.json wholesale
 	_loaded = false

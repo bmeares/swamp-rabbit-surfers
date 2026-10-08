@@ -16,12 +16,12 @@ def main():
  required={'assets/v2/foliage/'+s+'_'+age+'.glb' for s in species for age in ['young','medium','mature']}
  required|={'assets/v3/heroes/chamber_commerce.glb','assets/v3/heroes/m_judson.glb','assets/v3/heroes/falls_tower.glb','assets/v2/buildings/rectangular_gazebo.glb'}
  required|={'assets/v2/sky/cloud_deck.png'}
- required|={'ui/loading/b40_'+place+'.png' for place in ['falls','unity','liberty']}  # b40: the re-rendered loading stills
+ required|={'ui/loading/b40_'+place+'.png' for place in ['falls','unity','liberty','main']}  # b40: the re-rendered loading stills (main: POLISH2)
  missing=required-present
  if missing:raise SystemExit('Missing critical assets: '+str(sorted(missing)))
  if 'web' not in str(pack):
   expected={'data/bootstrap/'+p.name for p in (game/'data/bootstrap').iterdir() if p.is_file()}
   actual={p for p in present if p.startswith('data/bootstrap/')}
   if actual!=expected:raise SystemExit('Bootstrap mismatch: missing='+str(sorted(expected-actual))+' stale='+str(sorted(actual-expected)))
- print('B9_ASSETS PASS',pack,'21 detailed trees, Tower, gazebo, 3 stills; exact native bootstrap inventory')
+ print('B9_ASSETS PASS',pack,'21 detailed trees, Tower, gazebo, 4 stills; exact native bootstrap inventory')
 if __name__=='__main__':main()

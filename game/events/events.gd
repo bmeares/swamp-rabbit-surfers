@@ -265,7 +265,52 @@ func active_now() -> Array:
 	if festival_override != "" and (m == null or not m.has_method("free_play") or m.free_play()):
 		return [festival_override]
 	var on: Array = order.filter(func(id): return match_when(defs[id].when, now_day(), now_hour()) and not _excepted(id, now_day()))
+	var held := story_held()
+	if not held.is_empty():  # FINALE: a story-held festival owns its street; calendar street festivals step aside
+		on = order.filter(func(id): return id in held or (id in on and not defs[id].get("road_closed", false)))
 	return on
+
+# --- b40 FINALE: the story opens a festival ----------------------------------------------------------------------------
+# Knox declares Fall for Greenville open after the ribbon-cutting (content/cutscenes.gd _play_tour). The event then runs
+# for the rest of that game day (at least STORY_MIN_H game hours) whatever the calendar says. It lives in the story slot
+# as "story_festival": {id, until} (until = absolute game hours, day * 24 + hour), so a reload that day keeps it; old
+# saves have no key and nothing changes. Free play's own pick (festival_override) still wins in free play.
+const STORY_MIN_H := 4.0
+
+func _story_saves() -> Array:
+	var m := main()
+	if m == null or not ("save" in m) or not (m.save is Dictionary): return []
+	var out: Array = [m.save]
+	var c = m.get("content")
+	if c and c.has_method("st"):
+		var s: Dictionary = c.st()
+		if not is_same(s, m.save): out.append(s)
+	return out
+
+func story_held() -> Array:
+	for s in _story_saves():
+		var h = s.get("story_festival")
+		if h is Dictionary and defs.has(str(h.get("id", ""))) and now_day() * 24.0 + now_hour() < float(h.get("until", 0.0)):
+			return [str(h.id)]
+	return []
+
+# Starts (or extends) the hold now: until the end of today, and never less than STORY_MIN_H game hours from `from_h`
+# (the hour the scene started; the finale borrows daylight and restores the clock afterwards).
+func hold_story_festival(id: String, from_h := -1.0) -> bool:
+	if not defs.has(id): return false
+	var h := now_hour() if from_h < 0.0 else from_h
+	var until := maxf(now_day() * 24.0 + 24.0, now_day() * 24.0 + h + STORY_MIN_H)
+	for s in _story_saves():
+		s["story_festival"] = {"id": id, "until": until}
+	_gy_cache.clear()
+	refresh()
+	return true
+
+func release_story_festival():
+	var any := false
+	for s in _story_saves():
+		any = s.erase("story_festival") or any
+	if any: refresh()
 
 # b40: an event steps aside on a day another one fills its street (the Saturday Market on the Fall for Greenville Saturday).
 func _excepted(id: String, d: int) -> bool:
@@ -302,6 +347,8 @@ func whats_on_line() -> String:
 	var today := now_day()
 	var h := now_hour()
 	var later := ""
+	for id in story_held():  # FINALE: the festival Knox opened runs to the end of the day
+		if id in active: return "On now: %s, %s (all day)" % [display_name(id), _where(id)]
 	var ranked: Array = order.filter(func(x): return defs[x].get("road_closed", false)) + order.filter(func(x): return not defs[x].get("road_closed", false))
 	for id in ranked:
 		if not defs[id].get("calendar", true): continue
@@ -393,6 +440,8 @@ func refresh():
 		if id in active and defs[id].get("banner"):
 			banner = defs[id].banner
 			break
+	for id in story_held():  # FINALE: Knox opened it today, whatever the calendar says ("This weekend: ..." would not fit)
+		if id in active: banner = "Now on: " + display_name(id)
 	fresh = ranked.filter(func(x): return x in fresh)
 	if fresh.size() and defs.has(fresh[0]) and main() and main().me():
 		show_big(defs[fresh[0]].get("banner", ""), defs[fresh[0]].content.get("blurb", ""))
@@ -1441,7 +1490,7 @@ func _set_closures():
 # out (traffic.gd lets a car already inside leave, 30 s at most) before the tents and crowds appear.
 const CLOSE_LEAD_H := 1.0
 func closing_soon() -> Array:
-	if forced is Array or festival_override != "": return []
+	if forced is Array or festival_override != "" or not story_held().is_empty(): return []
 	var d := now_day()
 	var h := now_hour() + CLOSE_LEAD_H
 	if h >= 24.0:
@@ -1573,8 +1622,8 @@ func _process_body(dt: float):
 				# FESTPERF: a float or marcher more than 80 m from the camera moves on every 4th frame (staggered)
 				if on and n.visible and cam3 and (_frame_i + k) % 4 != 0 and cam3.global_position.distance_squared_to(n.position) > 6400.0:
 					continue
-					var a: Array = _path_at_fast(pd[0], s, cum)
-					n.transform = _xf_moving(a[0] + a[1].orthogonal() * pd[2], a[1])
+				var a: Array = _path_at_fast(pd[0], s, cum)  # FINALE: was unreachable under the `continue` (the procession never moved)
+				n.transform = _xf_moving(a[0] + a[1].orthogonal() * pd[2], a[1])
 			n.visible = on
 			if n.get_meta("kind") == "fireworks" and on and _clock >= _fw_t.get(n.get_instance_id(), 0.0):
 				_fw_t[n.get_instance_id()] = _clock + randf_range(0.8, 2.2)

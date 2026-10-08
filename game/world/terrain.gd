@@ -278,6 +278,8 @@ static func _col_job(ax: Dictionary, loc: Vector2i, blob: PackedByteArray, rs: i
 	return func():
 		var ctl := blob.decompress(rs * rs * 4, FileAccess.COMPRESSION_DEFLATE) if not blob.is_empty() else PackedByteArray()
 		var im := aerial_color_map(ax, loc, ctl, rs)
+		if not PerfTelemetry.b39_off:
+			im.generate_mipmaps()  # b40 HITCH2: Terrain3DRegion.set_color_map made them on the main thread (~1 ms a region)
 		ax.mx.lock()
 		ax.col[loc] = im
 		ax.mx.unlock()
@@ -797,6 +799,7 @@ func _terrain3d():
 	vp.add_child(cam)
 	t3d.set_camera(cam)
 	cam.position = Vector3(focus0.x, 0, focus0.y)
+	_slots_init(rs)
 	stream(focus0)
 
 # Copy region `loc` of `src` into `dst`. Height pixels north of the survey
@@ -1062,7 +1065,7 @@ func _far_mesh_request(loc: Vector2i):
 
 var _far_jobs := {}  # b39: Vector2i region -> [WorkerThreadPool task, [arrays]]
 func _far_wanted(loc: Vector2i) -> bool:
-	if _far.has(loc) or t3d == null or t3d.data.has_region(loc):
+	if _far.has(loc) or t3d == null or _is_on(loc):
 		return false
 	var r := Rect2(Vector2(loc) * _reg_m, Vector2.ONE * _reg_m)
 	var d := _stream_at.distance_to(_stream_at.clamp(r.position, r.end))
@@ -1078,7 +1081,7 @@ func _far_mesh_step():
 		if not _far_build_pending.has(loc):
 			continue
 		_far_build_pending.erase(loc)
-		if _far.has(loc) or t3d == null or t3d.data.has_region(loc):
+		if _far.has(loc) or t3d == null or _is_on(loc):
 			continue
 		var r := Rect2(Vector2(loc) * _reg_m, Vector2.ONE * _reg_m)
 		var d := _stream_at.distance_to(_stream_at.clamp(r.position, r.end))
@@ -1140,15 +1143,26 @@ func stream(p: Vector2):
 		var tp := Time.get_ticks_usec()
 		for loc: Vector2i in _locs:
 			var rr := Rect2(Vector2(loc) * _reg_m, Vector2.ONE * _reg_m)
-			if not t3d.data.has_region(loc) and p.distance_to(p.clamp(rr.position, rr.end)) < radius + REGION_HYST:
+			if not _is_on(loc) and p.distance_to(p.clamp(rr.position, rr.end)) < radius + REGION_HYST:
 				_aerial_prefetch(loc)
 		PerfTelemetry.add(&"terrain_prefetch", Time.get_ticks_usec() - tp)
 	for loc: Vector2i in _locs:
 		var r := Rect2(Vector2(loc) * _reg_m, Vector2.ONE * _reg_m)
 		var d := p.distance_to(p.clamp(r.position, r.end))
-		var on: bool = t3d.data.has_region(loc)
+		var on: bool = _is_on(loc)
 		var fm: MeshInstance3D = _far.get(loc)
-		if (on or d < radius) and fm:
+		if _slots:  # b40 HITCH2: a region within radius may still be queued: its far mesh stays until it is live
+			if on and fm:
+				fm.visible = false
+			elif not on and d < FAR_END + REGION_HYST:
+				if fm:
+					fm.visible = true
+				elif d >= radius:
+					_far_mesh_request(loc)
+			elif fm and d > FAR_END + 2.0 * REGION_HYST:
+				fm.queue_free()
+				_far.erase(loc)
+		elif (on or d < radius) and fm:
 			fm.visible = false
 		elif not on and d < FAR_END + REGION_HYST and d >= radius:
 			if fm == null:
@@ -1166,6 +1180,12 @@ func stream(p: Vector2):
 			_prep_mx.lock()
 			_prep.erase(loc)  # passed by without loading: drop the 0.5 MB of maps (prefetched again when it comes back)
 			_prep_mx.unlock()
+		if _slots:
+			if d < radius and not on:
+				_slot_want(loc, true, d)
+			elif d > radius + REGION_HYST and on:
+				_slot_want(loc, false, d)
+			continue
 		if d < radius and not on:
 			var tr := Time.get_ticks_usec()
 			var reg = ClassDB.instantiate("Terrain3DRegion")
@@ -1199,6 +1219,8 @@ func stream(p: Vector2):
 				continue
 			_region_drop(loc, d, fm)
 			changed = true
+	if _slots:
+		_slot_plan()
 	# b39: every region set change rebuilds all three of Terrain3D's map arrays (update_maps(.., true): 40-80 ms on the M1,
 	# 335 ms once on a cold start). A region past the hysteresis now goes with the next load (one rebuild for both), or on
 	# its own only once it is a whole REGION_HYST further out.
@@ -1427,6 +1449,8 @@ func _terrain_tick():
 		if f:
 			cam.global_position = f[0].global_position
 		stream(Vector2(cam.global_position.x, cam.global_position.z))
+	if _slots and not _slot_q.is_empty():
+		_slot_pump(SLOT_MS)
 	if _found_pending and _stream_at.is_finite():
 		_foundation_stream(_stream_at)
 	var tf := Time.get_ticks_usec()
@@ -1476,7 +1500,15 @@ func hole(xf: Transform3D, half: Vector2):
 		return
 	_holes.append([xf, half])
 	_cut(xf, half)
-	t3d.data.update_maps(1, true, false)  # 1 = TYPE_CONTROL
+	if _slots:  # b40 HITCH2: only the cut regions' control layers (a full rebuild is every slot: ~35 ms on the Deck)
+		if _slot_ready:
+			var regs := []
+			for loc in _hole_locs(_holes.size() - 1):
+				if _active_regions.has(loc):
+					regs.append(_slot_regs[loc])
+			_slot_publish(regs, 1)
+	else:
+		t3d.data.update_maps(1, true, false)  # 1 = TYPE_CONTROL
 	_collide_rebuild()
 
 # Terrain3D's dynamic collision builds its shapes round the camera on the frames after a region loads and does not
@@ -1570,3 +1602,163 @@ static func _noise_tex(c: Color, freq: float, rough: float, seed: int) -> Array[
 	nrm.generate_mipmaps()
 	_tex_cache[seed] = [ImageTexture.create_from_image(alb), ImageTexture.create_from_image(nrm)] as Array[ImageTexture]
 	return _tex_cache[seed]
+
+# --- b40 HITCH2: resident region slots ------------------------------------------------------------------------------
+# Every change to Terrain3D's region set rebuilds all three of its map texture arrays from every loaded region
+# (Terrain3DData.update_maps: the region map is dirty, so all layers are re-created and re-uploaded): 40-50 ms on the
+# Deck at Ultra (~70 regions in the 4 km radius), every time a row of regions streamed in or out. Here every map region
+# is added once, at load, as a slot with shared blank maps (all-hole control: draws nothing, like no region; zero
+# height; flat colour), so the set never changes. Streaming a region in swaps its real maps into its slot and
+# publishes only that slot's layers (update_maps(.., false) with the region marked edited: one texture layer update
+# each, ~2 ms a region on the Deck); streaming out swaps the blanks back. The swaps are queued and run under SLOT_MS a
+# physics tick (a region at the 4 km edge is past the camera's far plane); a teleport / the loading screen runs them all.
+# Memory: the map arrays hold every slot (437 regions: ~450 MB of VRAM on the Deck, against ~110 MB for the ~70 live
+# ones); main memory only holds the live regions' maps (the blanks are shared). On by default on the Steam Deck at the
+# tiers with a >= 2 km terrain radius (Ultra / High); -- --t3d-slots forces it on elsewhere, -- --no-t3d-slots or
+# -- --hitch2-off off.
+const SLOT_MS := 2.0
+const SLOT_SYNC_M := 1100.0  # a wanted region this near (a teleport, the first ring) is swapped in at once
+var _slots := false
+var _slot_ready := false   # the map arrays were built once (the first publish is the one full rebuild)
+var _slot_regs := {}       # Vector2i -> Terrain3DRegion (every map region)
+var _slot_q := []          # [loc, live?, distance] swaps still to do
+var _slot_blank := []      # [height, control, colour] shared blank maps
+var _slot_sync := false
+
+func _slots_wanted() -> bool:
+	var args := OS.get_cmdline_user_args()
+	if "--hitch2-off" in args or "--no-t3d-slots" in args or server or t3d == null:
+		return false
+	# b40: Bennett chose desktop High / Ultra too (removes their 40-80 ms region rebuilds; ~0.2-0.4 GB more VRAM); not on phones.
+	return "--t3d-slots" in args or (radius >= 2000.0 and not OS.has_feature("mobile"))
+
+func _slots_init(rs: int):
+	_slots = _slots_wanted()
+	if not _slots:
+		return
+	var t0 := Time.get_ticks_usec()
+	var h := Image.create_empty(rs, rs, false, Image.FORMAT_RF)
+	var bits := PackedByteArray()
+	bits.resize(4)
+	bits.encode_u32(0, (1 << 27) | 4)  # Terrain3D control: base texture 1, hole bit (2): nothing drawn, no collision
+	var c := Image.create_empty(rs, rs, false, Image.FORMAT_RF)
+	c.fill(Color(bits.decode_float(0), 0.0, 0.0))
+	var col := Image.create_empty(rs, rs, false, Image.FORMAT_RGBA8)
+	col.fill(Color(1, 1, 1, 0.5))
+	col.generate_mipmaps()
+	_slot_blank = [h, c, col]
+	for loc: Vector2i in _locs:
+		var reg = ClassDB.instantiate("Terrain3DRegion")
+		reg.set_region_size(rs)
+		reg.set_vertex_spacing(px)
+		reg.set_location(loc)
+		reg.set_height_map(h)
+		reg.set_control_map(c)
+		reg.set_color_map(col)
+		if t3d.data.add_region(reg, false) == OK:
+			_slot_regs[loc] = reg
+	PerfTelemetry.add(&"terrain_slots_init", Time.get_ticks_usec() - t0)
+
+func _is_on(loc: Vector2i) -> bool:
+	return _active_regions.has(loc) if _slots else t3d.data.has_region(loc)
+
+func _slot_want(loc: Vector2i, live: bool, d: float):
+	if not _slot_regs.has(loc):
+		return
+	for e in _slot_q:
+		if e[0] == loc:
+			e[1] = live
+			e[2] = d
+			return
+	_slot_q.append([loc, live, d])
+	if live and d < SLOT_SYNC_M:
+		_slot_sync = true
+
+func _slot_plan():  # nearest swaps-in first, then the blanks; everything now under the loading screen / a teleport
+	_slot_q.sort_custom(func(a, b): return a[1] and not b[1] or (a[1] == b[1] and a[2] < b[2]))
+	if _slot_sync or not _slot_ready:
+		_slot_sync = false
+		_slot_pump(-1.0)
+
+func _slot_pump(budget_ms: float):
+	var t0 := Time.get_ticks_usec()
+	var rs: int = t3d.get_region_size()
+	var regs := []
+	var cut_locs := {}
+	var i := 0
+	while i < _slot_q.size():
+		if budget_ms >= 0.0 and not regs.is_empty() and Time.get_ticks_usec() - t0 > budget_ms * 1000.0:
+			break
+		var e: Array = _slot_q[i]
+		var loc: Vector2i = e[0]
+		var reg = _slot_regs[loc]
+		if e[1] == _active_regions.has(loc):
+			_slot_q.remove_at(i)
+			continue
+		if e[1]:
+			if budget_ms >= 0.0 and _prep_task.has(loc) and not WorkerThreadPool.is_task_completed(_prep_task[loc]):
+				i += 1  # its maps are still being made: the next one (never wait in play)
+				continue
+			var maps := _region_maps_take(loc, rs)
+			reg.set_height_map(maps[0])
+			reg.set_control_map(maps[1] if maps[1] != null else Image.create_empty(rs, rs, false, Image.FORMAT_RF))
+			var im: Image = _aerial_ready_map(loc) if _aer_on else null
+			if im:
+				reg.set_color_map(im)
+			elif _aer_on:
+				if _flat.get_width() != rs:
+					_flat.resize(rs, rs, Image.INTERPOLATE_NEAREST)
+				reg.set_color_map(_flat)
+				_col_wait[loc] = true
+			else:
+				reg.set_color_map(Image.create_empty(rs, rs, true, Image.FORMAT_RGBA8))
+			_active_regions[loc] = true
+			cut_locs[loc] = true
+			var fm: MeshInstance3D = _far.get(loc)
+			if fm:
+				fm.visible = false
+		else:
+			reg.set_height_map(_slot_blank[0])
+			reg.set_control_map(_slot_blank[1])
+			reg.set_color_map(_slot_blank[2])
+			_active_regions.erase(loc)
+			_aerial_drop(loc)
+			var r := Rect2(Vector2(loc) * _reg_m, Vector2.ONE * _reg_m)
+			var d := _stream_at.distance_to(_stream_at.clamp(r.position, r.end))
+			if d < FAR_END + REGION_HYST:
+				if _far.has(loc):
+					_far[loc].visible = true
+				else:
+					_far_mesh_request(loc)
+		regs.append(reg)
+		_slot_q.remove_at(i)
+	if regs.is_empty() and _slot_ready:
+		return
+	var cut := false
+	for h in _holes.size():  # holes of the regions swapped in (their control maps are fresh copies)
+		for loc in _hole_locs(h):
+			if cut_locs.has(loc):
+				_cut(_holes[h][0], _holes[h][1])
+				cut = true
+				break
+	var tu := Time.get_ticks_usec()
+	_slot_publish(regs, 3)
+	PerfTelemetry.add(&"terrain_maps", Time.get_ticks_usec() - tu)
+	if cut or budget_ms < 0.0:  # a teleport / first ring: the dynamic collision re-reads the swapped-in heights
+		_collide_rebuild()
+	PerfTelemetry.add(&"terrain_slot", Time.get_ticks_usec() - t0)
+
+func _slot_publish(regs: Array, map_type: int):  # those regions' layers only (the first call: the one full build)
+	if not _slot_ready:
+		_slot_ready = true
+		t3d.data.update_maps(3, true, false)
+		return
+	if regs.is_empty():
+		return
+	for reg in regs:
+		reg.set_edited(true)
+	if map_type != 1:
+		t3d.data.calc_height_range(false)  # the mesher's AABBs (height_maps_changed) read the master range
+	t3d.data.update_maps(map_type, false, false)
+	for reg in regs:
+		reg.set_edited(false)

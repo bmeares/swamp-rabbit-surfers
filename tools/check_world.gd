@@ -221,7 +221,7 @@ class ProxyMain extends Node3D:
 	var terrain: Node3D
 	var p: Node3D
 	func me(): return p
-	func ground(xz: Vector2, _under := false, _lift := true) -> Vector3: return Vector3(xz.x, terrain.height(xz.x, xz.y), xz.y)
+	func ground(xz: Vector2, _under := false, _lift := true, _near_y := NAN) -> Vector3: return Vector3(xz.x, terrain.height(xz.x, xz.y), xz.y)
 	func anchor(_id: String, _n: String, fb: Vector3) -> Vector3: return fb
 	@rpc("any_peer", "call_local", "reliable")
 	func set_save(s: Dictionary, text: String):

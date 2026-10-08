@@ -20,6 +20,7 @@ static var _tree := {}      # tree index -> [foot y, scale]
 static var _by_xz := {}     # Vector2i(x*10, z*10) -> [foot y, scale] from world.nature
 static var _world := 0
 static var _indexed := -1   # tree_spots.size() when _by_xz was built
+static var _nat_n := {}     # nature id -> transforms already in _by_xz (b40 DECKCPU)
 
 static func world() -> Node:
 	var ml := Engine.get_main_loop()
@@ -40,18 +41,23 @@ static func planted(wn: Node, i: int) -> Array:
 		_world = wn.get_instance_id()
 		_tree.clear()
 		_indexed = -1
-	if _tree.has(i): return _tree[i]
-	if _indexed != wn.tree_spots.size():  # (re)index the planted transforms; once per world build
-		_indexed = wn.tree_spots.size()
 		_by_xz.clear()
+		_nat_n.clear()
+	if _tree.has(i): return _tree[i]
+	if _indexed != wn.tree_spots.size():  # index the planted transforms added since the last look (b40 DECKCPU: incremental)
+		_indexed = wn.tree_spots.size()
 		var nat = wn.get("nature")
 		if nat is Dictionary:
 			for id in nat:
 				var arr = nat[id]
 				if not (arr is Array) or str(id).begins_with("_") or not profiles().has(str(id)): continue
-				for xf in arr:
+				var from: int = _nat_n.get(id, 0)
+				if from > arr.size(): from = 0  # rebuilt smaller: index it again
+				for j in range(from, arr.size()):
+					var xf = arr[j]
 					if xf is Transform3D:
 						_by_xz[Vector2i(roundi(xf.origin.x * 10.0), roundi(xf.origin.z * 10.0))] = [xf.origin.y, xf.basis.get_scale().x]
+				_nat_n[id] = arr.size()
 	var tp: Vector2 = wn.tree_spots[i]
 	var e = _by_xz.get(Vector2i(roundi(tp.x * 10.0), roundi(tp.y * 10.0)))
 	if e == null:  # not in nature (an old build): the planting surface, the largest scale
@@ -158,3 +164,19 @@ static func occluded_by_canopy(from: Vector3, to: Vector3, wn: Node = null) -> b
 		for e in near:
 			if _inside(e, at, 0.0): return true  # through a crown's body (no pad on the sight line)
 	return false
+
+# b40 CAMTUNE: the canopy shader's camera clearance (world/canopy.gdshader clear_*): leaf blobs near the lens and along
+# the sight line to the rider shrink away, so the follow cam keeps its height and distance under trees (replaces the
+# FEEL / MOVE dip and duck). The follow cam calls this at 10 Hz; materials are only touched when a value changes.
+const WORLD_CANOPY = preload("res://world/canopy.gd")
+const CLEAR_ON := true      # flip to false for the b40 look (no clearance; player.gd CAMTUNE_CANOPY also brings the dip back)
+static var _clear := [-1.0, -1.0, 0]
+static func set_clearance(on: bool, arm: float) -> void:
+	var c := 1.0 if on and CLEAR_ON else 0.0
+	var l := snappedf(arm, 0.25)
+	var n: int = WORLD_CANOPY.mats.size()
+	if c == _clear[0] and absf(l - _clear[1]) < 0.2 and n == _clear[2]: return
+	_clear = [c, l, n]
+	for m: ShaderMaterial in WORLD_CANOPY.mats.values():
+		m.set_shader_parameter("clear_on", c)
+		m.set_shader_parameter("clear_len", l)

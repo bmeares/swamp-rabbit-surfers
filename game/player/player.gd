@@ -306,10 +306,10 @@ const CAM_FOV := 65.0
 # Reduce motion (player/feel_prefs.gd); FEEL_ON = false puts the whole pass back to b39.
 const FEEL = preload("res://player/feel_prefs.gd")
 static var FEEL_ON := true  # a static var (not const) so render_b40_feel.gd can shoot before / after
-const LEAN_MAX := {"bike": 16.0, "ebike": 15.0, "cargo_bike": 11.0, "scooter": 11.0, "skates": 9.0, "trishaw": 2.5}  # deg into a turn
+const LEAN_MAX := {"bike": 12.0, "ebike": 11.0, "cargo_bike": 8.0, "scooter": 8.0, "skates": 7.0, "trishaw": 2.0}  # deg into a turn (b40 CAMTUNE; FEEL 16/15/11/11/9/2.5)
 const LEAN_RATE := 5.0          # 1/s ease toward the lean (about 0.2 s)
-const CAM_ROLL := 0.18          # (rm) camera roll = this x the rider's lean (about 3 deg at full lean)
-const FOV_KICK := 6.0           # (rm) deg added at full sprint speed
+const CAM_ROLL := 0.07          # (rm) camera roll = this x the rider's lean: under 1 deg at full bike lean (b40 CAMTUNE; FEEL 0.18, ~3 deg)
+const FOV_KICK := 3.5           # (rm) deg added at full sprint speed (b40 CAMTUNE; FEEL 6)
 const FOV_RATE := 2.5           # 1/s ease in and out of the kick
 const SQUASH_MAX := 0.14        # (rm) landing squash: height -14 % (width +7 %) at a hard landing
 const SQUASH_FROM := 3.0        # m/s of fall where squash starts; full at SQUASH_FROM + 9
@@ -317,6 +317,22 @@ const SQUASH_TIME := 0.32       # s to spring back
 const COYOTE := 0.12            # s after running off an edge that Jump still jumps from the ground
 const JUMP_BUFFER := 0.15       # s a Jump pressed just before landing is kept (when no ear hop is left)
 const TOGGLE_SPRINT_IDLE := 0.35  # s with no forward input that ends a toggled sprint
+# b40 CAMTUNE (playtester, Steam Deck on 2.19: bike panning too twitchy on a stick, camera tilt too dramatic, the canopy
+# dip disorienting; docs/CHECKPOINT-b40-camtune.md). A static var so renders can shoot before / after.
+static var CAMTUNE_ON := true
+const STICK_EXP := 1.8          # stick response: out = sign(x) |x|^1.8 after the 0.2 action deadzone (keys stay 0 / 1)
+const LOOK_YAW := 1.7           # rad/s right-stick yaw at full tilt, x Settings > Camera sensitivity (b40: 2.4, linear)
+const LOOK_PITCH := 1.1         # rad/s right-stick pitch at full tilt (b40: 1.6)
+const STEER_AT_SPEED := 0.6     # wheels: the turn rate x this from 14 m/s (x1 up to 4 m/s), for keys and stick alike
+const STEER_EASE := 6.0         # 1/s wheels ease the steer input toward the stick / keys (0 -> full in ~0.17 s)
+const CAM_FOLLOW_WHEELS := 4.0  # 1/s the view swings after the rider's heading on wheels (b40: 6 for every mode)
+
+static func stick_curve(x: float) -> float:
+	return signf(x) * pow(absf(x), STICK_EXP)
+
+# wheels: 1 up to 4 m/s, down to STEER_AT_SPEED at 14 m/s and above
+static func steer_speed_k(spd: float) -> float:
+	return lerpf(1.0, STEER_AT_SPEED, clampf((absf(spd) - 4.0) / 10.0, 0.0, 1.0)) if CAMTUNE_ON else 1.0
 static var _trishaw_seat = null
 
 # Codex trishaw.glb `seat` empty (0111): passenger pelvis centred over the cushion, trishaw-local metres.
@@ -417,6 +433,7 @@ var _jump_buf := 0.0
 var _jumped := false         # took off with a jump (no coyote jump on the way down)
 var _sprint_latch := false   # b40 toggle sprint
 var _sprint_idle := 0.0
+var _steer_s := 0.0          # b40 CAMTUNE: the eased steer input on wheels
 var speed_lines := 0.0       # b40: 0..1 strength for camera/speed_lines.gd (already 0 with Reduce motion)
 signal landed(impact: float)  # b40: m/s down at touchdown (>= SQUASH_FROM), for dust / audio
 
@@ -990,6 +1007,11 @@ func _drive(dt):
 			au.ring_bell(self)
 	throttle = Input.get_axis("move_back", "move_forward")
 	var steer := Input.get_axis("move_right", "move_left")
+	if CAMTUNE_ON:  # b40 CAMTUNE: a curve for the stick (small tilts steer gently); wheels also ease the input
+		steer = stick_curve(steer)
+		if mode != "walk" and mode != "jetpack":
+			_steer_s = move_toward(_steer_s, steer, STEER_EASE * dt)
+			steer = _steer_s
 	# world-content round (Bennett: "Shift = sprint on the bike too"): on foot and on wheels (bike, ebike, skates,
 	# trishaw) Shift / L3 gives extra speed while stamina lasts; wheels drain it a little slower
 	sprinting = sprint_ready() and mode in SPRINT_MODES and _sprint_input(dt) and throttle > 0.1 and (stamina > 0.0 or free_play_boost())
@@ -1002,7 +1024,7 @@ func _drive(dt):
 	if air_tricks and not floor:  # trick park (content/mission_arena.gd): steering in the air spins the rider, not the line
 		air_spin += deg_to_rad(AIR_SPIN_RATE) * steer * dt
 	else:
-		rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.7 if mode == "jetpack" else clampf(absf(speed) / 2.0, 0.0, 1.0)))
+		rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.7 if mode == "jetpack" else clampf(absf(speed) / 2.0, 0.0, 1.0) * steer_speed_k(speed)))
 	var vy: float = velocity.y - GRAVITY * dt
 	# b40: coyote time (Jump just after running off an edge is still a ground jump) and a jump buffer (Jump pressed just
 	# before touchdown, with no ear hop left, jumps on landing). Not on the jetpack, where Space is the thruster.
@@ -1249,6 +1271,7 @@ const CANOPY_CAM = preload("res://camera/canopy.gd")
 const CANOPY_MIN_ARM := 1.8
 var _canopy_cap := -1.0
 func _canopy_arm(pivot: Vector3, dir: Vector3, arm: float, dt: float) -> float:
+	if CAMTUNE_ON: return _canopy_arm_calm(pivot, dir, arm, dt)
 	var wn = CANOPY_CAM.world()
 	if wn == null or not wn.has_method("trees_near") or wn.tree_spots.is_empty() or mode == "plane" or arm <= CANOPY_MIN_ARM \
 			or (FEEL_ON and CANOPY_CAM.in_crown(global_position + Vector3.UP * CANOPY_HEAD, wn)):  # b40: the head is "in" a crown: pulling in cannot help
@@ -1290,6 +1313,12 @@ func _canopy_blocked(wn: Node, pivot: Vector3, heading: float, pitch: float) -> 
 	return ahead.length_squared() > 0.25 and CANOPY_CAM.is_in_canopy(lens + ahead, wn)
 
 func _canopy_dip_step(pivot: Vector3, heading: float, pitch: float, dt: float) -> float:
+	if CAMTUNE_ON:  # b40 CAMTUNE: no dip and no duck; the canopy shader clears the crowns instead (_canopy_arm_calm)
+		_canopy_dip_want = 0.0
+		_canopy_duck_want = 0.0
+		_canopy_dip = 0.0 if _cam_fresh else move_toward(_canopy_dip, 0.0, dt * 0.3)
+		_canopy_duck = 0.0 if _cam_fresh else move_toward(_canopy_duck, 0.0, dt * 0.5)
+		return _canopy_dip
 	_canopy_dip_t -= dt
 	if _canopy_dip_t <= 0.0 or _cam_fresh:
 		_canopy_dip_t = 0.1
@@ -1320,6 +1349,37 @@ func _canopy_dip_step(pivot: Vector3, heading: float, pitch: float, dt: float) -
 	_canopy_dip = move_toward(_canopy_dip, _canopy_dip_want, dt * (CANOPY_DIP_IN if _canopy_dip_want > _canopy_dip else 0.3))
 	return _canopy_dip
 
+# b40 CAMTUNE (playtester: "the camera dipping low under trees is disorienting"). The camera keeps its normal height,
+# pitch and distance under trees. world/canopy.gdshader shrinks the leaf blobs within CANOPY clear_near of the lens and
+# along the sight line to the rider (camera/canopy.gd set_clearance, kept in step with the arm here at 10 Hz). Only when
+# the lens itself sits inside a crown's body does the arm come in, gently (1.2 m/s in, 1 m/s out) and by at most
+# CANOPY_PULL (never under CANOPY_PULL_MIN). The spring arm against buildings and bridges is unchanged.
+const CANOPY_PULL := 0.25       # at most 25 % shorter
+const CANOPY_PULL_MIN := 3.5    # m
+var _canopy_calm_t := 0.0
+var _canopy_calm_want := -1.0
+func _canopy_arm_calm(pivot: Vector3, dir: Vector3, arm: float, dt: float) -> float:
+	_canopy_calm_t -= dt
+	if _canopy_calm_t <= 0.0 or _cam_fresh:
+		_canopy_calm_t = 0.1
+		var vc := get_viewport().get_camera_3d() if is_inside_tree() else null
+		CANOPY_CAM.set_clearance(mode != "plane" and (cam == null or vc == cam), _cam_arm)
+		_canopy_calm_want = INF  # no crown: no limit (the spring arm alone)
+		var wn = CANOPY_CAM.world()
+		if mode != "plane" and arm > CANOPY_PULL_MIN and wn != null and wn.has_method("trees_near") and not wn.tree_spots.is_empty() \
+				and CANOPY_CAM.in_crown(pivot + dir * arm, wn):
+			var lo := maxf(CANOPY_PULL_MIN, arm * (1.0 - CANOPY_PULL))
+			var a := arm
+			while a > lo and CANOPY_CAM.in_crown(pivot + dir * a, wn):
+				a = maxf(lo, a - 0.5)
+			_canopy_calm_want = a
+	var want := minf(_cam_dist, _canopy_calm_want)  # only the crown limit eases; walls and bridges stay the spring arm's
+	if _canopy_cap < 0.0 or _cam_fresh:
+		_canopy_cap = want
+	else:
+		_canopy_cap = move_toward(_canopy_cap, want, dt * (1.2 if want < _canopy_cap else 1.0))
+	return minf(arm, _canopy_cap)
+
 func _follow_cam(dt: float, off := Vector3.ZERO):
 	var dist: float = CAM_DIST.get(mode, 4.5) if off == Vector3.ZERO else clampf(off.length() * 0.75, 3.5, 12.0)
 	if _passive and _passive.handoff:  # b36: a passive state just ended (off the bus, up from the bench): go on from its view
@@ -1327,10 +1387,16 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		if from.origin.is_finite() and from.origin.distance_to(global_position) < 60.0:  # not after a teleport (fast travel)
 			cam_take_over(from)
 			_cam_fresh = false
-	var look := TOUCH.take_look() * Vector2(0.0055, 0.0045) * TOUCH.look_sensitivity() + _mouse_look * Vector2(0.005, 0.004)
+	var sens: float = FEEL.camera_sensitivity() if CAMTUNE_ON else 1.0  # b40 CAMTUNE: Settings > Controls > Camera sensitivity
+	var look := TOUCH.take_look() * Vector2(0.0055, 0.0045) * TOUCH.look_sensitivity() + _mouse_look * Vector2(0.005, 0.004) * sens
 	_mouse_look = Vector2.ZERO
 	if mode != "plane":  # the plane's pitch uses the right stick
-		look += Vector2(Input.get_axis("look_left", "look_right") * 2.4, Input.get_axis("look_up", "look_down") * 1.6) * dt
+		var lx := Input.get_axis("look_left", "look_right")
+		var ly := Input.get_axis("look_up", "look_down")
+		if CAMTUNE_ON:  # b40 CAMTUNE: response curve + calmer rates (b40: linear, 2.4 / 1.6 rad/s)
+			look += Vector2(stick_curve(lx) * LOOK_YAW, stick_curve(ly) * LOOK_PITCH) * sens * dt
+		else:
+			look += Vector2(lx * 2.4, ly * 1.6) * dt
 	_cam_home = maxf(_cam_home - dt, 0.0)
 	if look != Vector2.ZERO:
 		_look_idle = 0.0
@@ -1355,7 +1421,8 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		_cam_arm = dist
 		_cam_fresh = false
 	cam_pivot = cam_pivot.lerp(want_pivot, k)
-	_cam_heading = lerp_angle(_cam_heading, rotation.y + cam_yaw, clampf(dt * 6.0, 0.0, 1.0))
+	var follow := CAM_FOLLOW_WHEELS if CAMTUNE_ON and not mode in ["walk", "jetpack", "plane"] else 6.0  # b40 CAMTUNE: a calmer swing on wheels
+	_cam_heading = lerp_angle(_cam_heading, rotation.y + cam_yaw, clampf(dt * follow, 0.0, 1.0))
 	_cam_dist = lerpf(_cam_dist, dist, clampf(dt * 3.0, 0.0, 1.0))
 	var view_pitch := cam_pitch - _canopy_dip_step(cam_pivot, _cam_heading, cam_pitch, dt)
 	var dir := Basis(Vector3.UP, _cam_heading) * Vector3(0.0, sin(view_pitch), cos(view_pitch))
@@ -1435,6 +1502,7 @@ func _fly(dt):
 	speed = move_toward(speed, thr * m.speed, (10.0 if brake else m.accel) * dt)
 	var pitch_in := Input.get_axis("pitch_down", "pitch_up")
 	var roll_in := Input.get_axis("move_right", "move_left")
+	if CAMTUNE_ON: roll_in = stick_curve(roll_in)  # b40 CAMTUNE: the same stick curve as the wheels
 	var yaw_in := Input.get_axis("yaw_right", "yaw_left")
 	if Input.is_action_just_pressed("gear"):
 		gear_down = not gear_down

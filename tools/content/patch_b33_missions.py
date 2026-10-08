@@ -75,7 +75,7 @@ def patch_quests(raw):
 def patch_dialogue(d):
     mike = d["main_st_mike"]["nodes"]
     mike["start"]["text"] = ("Hey, friend. Oven’s hot, vibes are mellow. Want to earn a bike and some Rabbit Bucks delivering a pizza? "
-                             "The neighbors are preparing a community opening. Deliver dinner and you will meet the people who make this city feel like home.")
+                             "The neighbors are getting ready for Fall for Greenville. Deliver dinner and you will meet the people who make this city feel like home.")
     mike["bold"]["text"] = "Then make it a smooth shift: one pickup, one doorstep handover, and a tidy ride back to me."
     mike["brief"]["text"] = ("Pick up a hot pizza here and deliver it to the neighbors at 5 McHan Street. "
                              "Come back to me afterwards and the bike is yours, plus 400 Rabbit Bucks.")

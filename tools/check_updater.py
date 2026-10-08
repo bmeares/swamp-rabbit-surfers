@@ -6,7 +6,10 @@ from build_content_patch import build as build_patch
 import base64,hashlib,http.server,json,os,shutil,subprocess,tempfile,threading,zipfile,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-import sys
+import sys,re
+ABI=int(re.search(r'const ABI := (\d+)',(ROOT/'game/update/updater.gd').read_text())[1])
+CH='stable.json' if ABI<=2 else f'stable-abi{ABI}.json'  # the channel this client reads
+LEGACY_REV='639b115'  # 2.19.0: the last ABI-2 bootstrap (updater.gd) in players' launchers
 def published(root=Path('/mnt/data_pool/greenville/update')):
  """b40, read-only: every patch in the newest published release, applied to its real base pack, must rebuild the
  exact signed pack (what a client that skipped releases receives); older bases are listed as full downloads."""
@@ -38,6 +41,19 @@ def published(root=Path('/mnt/data_pool/greenville/update')):
   covered={p['from_version'] for p in item.get('patches',[])}
   full=sorted((v for v in releases if v!=latest and v not in covered and payload(releases[v]/'manifest.json').get('abi')==top['abi']),key=key)
   print(f"PUBLISHED_COVERAGE {platform}: patch from {sorted(covered,key=key)}; verified full download from {full[0] if full else '-'}..{full[-1] if full else '-'} ({len(full)} releases)",flush=True)
+ # Channels: stable.json must stay an ABI-2 manifest the 2.19.0 bootstrap accepts (schema 1, abi 2, valid platforms,
+ # signed with the bundled key); stable-abi<N>.json carry abi N. Extra banner fields are allowed (old clients ignore them).
+ for ch in sorted(root.glob('stable*.json')):
+  env=json.loads(ch.read_text());p=json.loads(env['payload'])
+  with tempfile.NamedTemporaryFile() as sig:
+   sig.write(base64.b64decode(env['signature']));sig.flush()
+   subprocess.run(['openssl','dgst','-sha256','-verify',str(ROOT/'game/update/public.pem'),'-signature',sig.name],input=env['payload'].encode(),check=True,capture_output=True)
+  want=2 if ch.name=='stable.json' else int(ch.name.removeprefix('stable-abi').removesuffix('.json'))
+  assert p.get('schema')==1 and p.get('abi')==want and isinstance(p.get('platforms'),dict) and len(ch.read_text())<=131072,ch
+  for platform,item in p['platforms'].items():
+   f=releases[p['version']]/item['url'].rsplit('/',1)[-1];assert f.stat().st_size==item['bytes'],f
+  msg=p.get('message') or {}
+  print(f"PUBLISHED_CHANNEL OK {ch.name}: {p['version']} abi {p['abi']} installer_abi {p.get('installer_abi','-')} message {msg.get('id','-')}",flush=True)
  print(f'PUBLISHED PASS {latest}',flush=True)
 if '--published' in sys.argv:
  published();sys.exit(0)
@@ -76,7 +92,7 @@ const MARKER = preload("res://marker.gd")
 func _ready():
  var args = OS.get_cmdline_user_args()
  var u = get_node("/root/GameUpdate")
- print("BOOT ",u.running," ",MARKER.VALUE," NOTICE ",u.notice)
+ print("BOOT ",u.running," ",MARKER.VALUE," NOTICE ",u.notice," ISSUE ",u.get("launch_issue"))
  if "--unhealthy" in args:
   get_tree().quit()
   return
@@ -85,6 +101,29 @@ func _ready():
  print("CACHES ",patcher.caches_cleared)
  u.mark_healthy()
  if "--wants-repair" in args: print("WANTS_REPAIR ",patcher.wants_repair())
+ if "--banner" in args or "--check-banner" in args:  # the launch banner (ABI-3 bootstrap, or the ABI-2 farewell patcher)
+  if "--check-banner" in args:
+   u.check_now()
+   while u.checking: await get_tree().process_frame
+  u.open_menu(Theme.new(), 1.0)
+  await get_tree().create_timer(0.7).timeout
+  var b = u.panel.find_child("LaunchBanner", true, false)
+  if b == null:
+   print("BANNER none | ",u.status.replace("\n"," "))
+  else:
+   var names = []
+   for x in b.find_children("*","Button",true,false): names.append(str(x.name))
+   print("BANNER ",b.get_meta("banner_id","")," | ",b.find_child("Text",true,false).text," | ",",".join(names)," | ",u.status.replace("\n"," "))
+   if "--dismiss" in args:
+    var id = b.get_meta("banner_id","")
+    b.find_child("Dismiss",true,false).pressed.emit()
+    await get_tree().create_timer(0.7).timeout
+    var after = u.panel.find_child("LaunchBanner", true, false)
+    print("DISMISSED ",after == null or after.get_meta("banner_id","") != id)
+   if "--retry" in args:
+    b.find_child("Retry",true,false).pressed.emit()
+    print("RETRY ",u.ready_to_restart)
+  get_tree().quit(); return
  if "--repair" in args:
   if "--via-ui" in args:  # the real panel: the Repair button the patcher adds, pressed twice (confirm step)
    u.open_menu(Theme.new(), 1.0)
@@ -171,26 +210,40 @@ func _ready():
  bundled=root/'probe.pck';export(bundled)
  executable=root/'probe.x86_64';shutil.copy2(BINARY,executable)
  www=root/'www';(www/'releases/test').mkdir(parents=True)
- (project/'marker.gd').write_text('extends RefCounted\nconst VALUE = "updated"\n')
+ # ABI 3: the update adds a class_name the bundled registry never had; the mounted pack's class list must resolve it.
+ (project/'fresh_class.gd').write_text('extends RefCounted\nclass_name FreshUpdateClass\nconst V = "updated"\n')
+ (project/'marker.gd').write_text('extends RefCounted\nconst VALUE = FreshUpdateClass.V\n')
  run(['godot','--headless','--path',str(project),'--import'])
  pack=www/'releases/test/content.pck';export(pack)
- payload={'schema':1,'abi':2,'engine':'4.7.2-stable (official)','version':'2.3.1','platforms':{'linux':{'url':base+'releases/test/content.pck','bytes':pack.stat().st_size,'sha256':hashlib.sha256(pack.read_bytes()).hexdigest()}},'notes':'Fixture'}
+ payload={'schema':1,'abi':ABI,'engine':'4.7.2-stable (official)','version':'2.3.1','platforms':{'linux':{'url':base+'releases/test/content.pck','bytes':pack.stat().st_size,'sha256':hashlib.sha256(pack.read_bytes()).hexdigest()}},'notes':'Fixture'}
  raw=json.dumps(payload)
  signature=subprocess.run(['openssl','dgst','-sha256','-sign',str(key)],input=raw.encode(),capture_output=True,check=True).stdout
  manifest=json.dumps({'payload':raw,'signature':base64.b64encode(signature).decode()})
- (www/'stable.json').write_text(manifest)
+ (www/CH).write_text(manifest)
  def launch(*args):
   out=run([str(executable),'--headless','--',*args]);print(out.strip(),flush=True);return out
+ updates=root/f'userdata/godot/app_userdata/Updater isolated test/updates{ABI}'
+ # ABI 3 removes the ABI-2 download dir's packs on first launch (slots / other files untouched).
+ legacy=root/'userdata/godot/app_userdata/Updater isolated test/updates2';legacy.mkdir(parents=True)
+ (legacy/('a'*64+'.zip')).write_bytes(b'old pack');(legacy/'active.json').write_text('{}');(legacy/'keep.txt').write_text('x')
  assert '2.3.0 bundled' in launch('--cancel')
+ assert not (legacy/('a'*64+'.zip')).exists() and not (legacy/'active.json').exists() and (legacy/'keep.txt').exists(),'legacy cleanup'
  assert 'DOWNLOADED' in launch('--download')
  assert '2.3.1 updated' in launch()
  assert '2.3.1 updated' in launch('--unhealthy')
- assert '2.3.0 bundled' in launch()
- (www/'stable.json').write_text(manifest.replace('2.3.1','2.3.2'))
+ # No previous pack (first download): one automatic retry of the same verified pack...
+ out=launch('--unhealthy');assert '2.3.1 updated' in out and 'ISSUE retry' in out,out
+ kept=list(updates.glob('*.pck'));assert kept
+ # ...then the bundled game, the pack KEPT (ABI 2 deleted it silently) and the banner with Try again.
+ out=launch('--banner');assert '2.3.0 bundled' in out and 'ISSUE failed' in out and 'BANNER launch:2.3.1' in out and 'did not reach the title' in out and 'Retry' in out,out
+ assert all(p.exists() for p in kept) and (updates/'failed.json').exists(),'the failed pack must be kept'
+ out=launch('--banner','--retry');assert 'RETRY true' in out,out
+ assert '2.3.1 updated' in launch()
+ launch('--restore');assert '2.3.0 bundled' in launch()
+ (www/CH).write_text(manifest.replace('2.3.1','2.3.2'))
  assert 'REJECTED_SIGNATURE' in launch('--tampered')
- (www/'stable.json').write_text(manifest)
+ (www/CH).write_text(manifest)
  assert 'DOWNLOADED' in launch('--download')
- updates=root/'userdata/godot/app_userdata/Updater isolated test/updates2'
  for p in updates.glob('*.pck'):p.write_bytes(b'corrupt')
  assert '2.3.0 bundled' in launch()
  assert 'DOWNLOADED' in launch('--download')
@@ -200,11 +253,11 @@ func _ready():
   raw=json.dumps(data)
   sig=subprocess.run(['openssl','dgst','-sha256','-sign',str(key)],input=raw.encode(),capture_output=True,check=True).stdout
   text=json.dumps({'payload':raw,'signature':base64.b64encode(sig).decode()})
-  (www/'stable.json').write_text(text)
+  (www/CH).write_text(text)
   return text
  payload['abi']=999;publish(payload)
  assert 'REJECTED_ABI' in launch('--incompatible')
- payload['abi']=2;payload['platforms']['linux']['sha256']='0'*64;publish(payload)
+ payload['abi']=ABI;payload['platforms']['linux']['sha256']='0'*64;publish(payload)
  assert 'REJECTED_HASH' in launch('--bad-hash')
  pack=www/'releases/test/content.zip';export(pack)
  payload['platforms']['linux']={'url':base+'releases/test/content.zip','bytes':pack.stat().st_size,'sha256':hashlib.sha256(pack.read_bytes()).hexdigest()}
@@ -238,7 +291,7 @@ func _ready():
  run(['godot','--headless','--path',str(project),'--import'])
  v3=www/'releases/test/v3.zip';export(v3)
  def entry(p,patches=()):return {'url':base+'releases/test/'+p.name,'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'patches':list(patches)}
- def release(version,p,patches=()):return {'schema':1,'abi':2,'engine':payload['engine'],'version':version,'notes':'Fixture','platforms':{'linux':entry(p,patches)}}
+ def release(version,p,patches=()):return {'schema':1,'abi':ABI,'engine':payload['engine'],'version':version,'notes':'Fixture','platforms':{'linux':entry(p,patches)}}
  def patch_from(b,t,name,version):
   d=build_patch(b,t,www/'releases/test'/name);d.update(url=base+'releases/test/'+name,from_version=version)
   assert d['bytes']<t.stat().st_size,d
@@ -287,7 +340,68 @@ func _ready():
  for p in updates.glob('*.zip'):p.write_bytes(b'corrupt')
  out=launch('--wants-repair','--repair');assert '2.3.0 bundled' in out and 'incomplete' in out and 'WANTS_REPAIR true' in out and 'REPAIR OK' in out,out
  assert '2.3.3 skipped' in launch()
+ # Rollback with a previous pack: the previous one runs, the new pack is kept, Try again selects it again.
+ launch('--restore');assert '2.3.0 bundled' in launch()
+ publish(release('2.3.1',v1));assert 'DOWNLOADED' in launch('--download')
+ publish(release('2.3.3',v3));out=launch('--download','--want-full');assert 'DOWNLOADED' in out,out
+ assert '2.3.3 skipped' in launch('--unhealthy')
+ out=launch('--banner');assert '2.3.1 updated' in out and 'ISSUE rollback' in out and 'BANNER launch:2.3.3:rollback' in out and 'Repair' in out and 'Retry' in out,out
+ assert (updates/'failed.json').exists() and (updates/(hashlib.sha256(v3.read_bytes()).hexdigest()+'.zip')).exists()
+ assert 'WANTS_REPAIR true' in launch('--wants-repair')
+ out=launch('--banner','--retry');assert 'RETRY true' in out,out
+ assert '2.3.3 skipped' in launch() and not (updates/'failed.json').exists()
+ # Signed channel messages (launch banner).
+ msg=release('2.3.3',v3);msg['message']={'id':'m1','text':'Hello from the channel','severity':'info','urls':{'linux':'https://example.org/linux'}};publish(msg)
+ out=launch('--check-banner','--dismiss');assert 'BANNER msg:m1 | Hello from the channel | Link,Dismiss' in out and 'DISMISSED true' in out,out
+ out=launch('--banner');assert 'BANNER none' in out,out  # info: the dismissal persists
+ msg['message']={'id':'m2','text':'Only for ABI 2 clients','abis':[2]};publish(msg)
+ assert 'BANNER none' in launch('--check-banner')
+ msg['message']={'id':'m3','text':'Warn linux','severity':'warning','platforms':['linux'],'max_version':'2.3.3','url':'http://insecure.example'};publish(msg)
+ out=launch('--check-banner');assert 'BANNER msg:m3 | Warn linux | Dismiss' in out,out  # http link dropped
+ # A release this client cannot use (another ABI) still tells it what to do; critical returns next launch, offline.
+ other=release('2.4.0',v3);other['abi']=ABI+1;other['installers']={'linux':'https://example.org/abi-next'};publish(other)
+ out=launch('--check-banner');assert f'BANNER installer-abi-{ABI+1}' in out and 'fresh install' in out and 'Link,Dismiss' in out and 'newer app' in out,out
+ out=launch('--banner','--dismiss');assert 'DISMISSED true' in out,out
+ assert f'BANNER installer-abi-{ABI+1}' in launch('--banner')
+ # Forward compat on a usable channel: installer_abi above ours.
+ fut=release('2.3.3',v3);fut['installer_abi']=ABI+1;publish(fut)
+ out=launch('--check-banner');assert f'BANNER installer-abi-{ABI+1}' in out and 'up to date' in out,out
+ # A tampered message is never shown (the last verified channel stays cached).
+ plain=publish(release('2.3.3',v3));assert 'BANNER none' in launch('--check-banner')
+ msg['message']={'id':'m4','text':'Signed text','severity':'critical'};text=publish(msg)
+ (www/CH).write_text(text.replace('Signed text','Forged text'))
+ out=launch('--check-banner');assert 'BANNER none' in out and 'signature' in out,out
+ (www/CH).write_text(plain)
  slow.set()
  assert "NONBLOCKING_TIMEOUT" in launch("--slow-check")
+ slow.clear()
+ # Old (ABI-2) clients: the legacy stable.json carrying the new banner fields still verifies, downloads and activates
+ # with the real 2.19.0 bootstrap, and the 2.19.1 farewell patcher shows the fresh-install banner.
+ farewell=Path(os.environ.get('SRS_FAREWELL_PATCHER','/mnt/data_pool/srs-scratch/b40/abi3/farewell/game/update/patcher.gd'))
+ lp=root/'legacy_project';shutil.copytree(project,lp,ignore=shutil.ignore_patterns('.godot'))
+ old=subprocess.run(['git','show',LEGACY_REV+':game/update/updater.gd'],cwd=ROOT,capture_output=True,text=True,check=True).stdout
+ assert 'const ABI := 2' in old
+ (lp/'update/updater.gd').write_text(old.replace('https://bmeares.com/greenville/update/',base))
+ assert farewell.exists(),f'build the farewell snapshot first (or set SRS_FAREWELL_PATCHER): {farewell}'
+ shutil.copy2(farewell,lp/'update/patcher.gd')
+ (lp/'project.godot').write_text((lp/'project.godot').read_text().replace('Updater isolated test','Updater legacy test'))
+ (lp/'marker.gd').write_text('extends RefCounted\nconst VALUE = "legacy-bundled"\n')
+ run(['godot','--headless','--path',str(lp),'--import'])
+ run(['godot','--headless','--path',str(lp),'--export-pack','Linux',str(root/'legacy.pck')])
+ shutil.copy2(BINARY,root/'legacy.x86_64')
+ (lp/'marker.gd').write_text('extends RefCounted\nconst VALUE = "legacy-updated"\n')
+ run(['godot','--headless','--path',str(lp),'--import'])
+ lpack=www/'releases/test/legacy.pck';run(['godot','--headless','--path',str(lp),'--export-pack','Linux',str(lpack)])
+ lpay={'schema':1,'abi':2,'engine':payload['engine'],'version':'2.3.1','notes':'Farewell','platforms':{'linux':entry(lpack)},
+       'installer_abi':ABI,'installers':{'linux':'https://example.org/abi3-linux'},
+       'message':{'id':f'fresh-install-abi{ABI}','severity':'critical','text':'A new version of Swamp Rabbit Surfers needs a fresh install.','urls':{'linux':'https://example.org/abi3-linux'},'link_label':'Download'}}
+ raw=json.dumps(lpay);sig=subprocess.run(['openssl','dgst','-sha256','-sign',str(key)],input=raw.encode(),capture_output=True,check=True).stdout
+ (www/'stable.json').write_text(json.dumps({'payload':raw,'signature':base64.b64encode(sig).decode()}))
+ def legacy_launch(*args):
+  out=run([str(root/'legacy.x86_64'),'--headless','--',*args]);print(out.strip(),flush=True);return out
+ out=legacy_launch('--download');assert 'BOOT 2.3.0 legacy-bundled' in out and 'DOWNLOADED' in out,out
+ assert 'BOOT 2.3.1 legacy-updated' in legacy_launch()
+ out=legacy_launch('--check-banner');assert 'needs a fresh install' in out and 'Link,Dismiss' in out and 'up to date' in out,out
+ out=legacy_launch('--banner');assert 'needs a fresh install' in out,out  # cached for offline launches
  server.shutdown()
- print('UPDATER PASS: signed HTTP download, cancellation, skipped-version full + cumulative patch, patch hash-mismatch fallback, repair (ok / bad hash / cancel / launch-check offer, caches cleared next launch), preload override on next boot, repeat boot, failed-boot recovery, tampered signature, corrupt pack, manual restore, ABI gate, download hash rejection, ZIP overlay, nonblocking timeout',flush=True)
+ print(f'UPDATER PASS (ABI {ABI}, channel {CH}): legacy updates2 cleanup, new class_name in an update, kept pack + retry / rollback banner with Try again and Repair, signed messages (targeting, dismiss, critical, offline cache, tampered), banner on an ABI mismatch and installer_abi, legacy ABI-2 client + farewell banner, signed HTTP download, cancellation, skipped-version full + cumulative patch, patch hash-mismatch fallback, repair (ok / bad hash / cancel / launch-check offer, caches cleared next launch), preload override on next boot, repeat boot, failed-boot recovery, tampered signature, corrupt pack, manual restore, ABI gate, download hash rejection, ZIP overlay, nonblocking timeout',flush=True)

@@ -106,14 +106,14 @@ def patch_quests(raw):
     k["title"] = "The Next Falls Park Chapter"
     k["description"] = ("The final chapter. Round up everyone you've helped against a friendly clock, carry the opening "
                         "supplies to the river, build the Riverfront Commons, climb the balloon stones to hang the bunting, "
-                        "and play opening night with Steve. Then meet Knox for the Community Opening. Every finished step "
+                        "and play opening night with Steve. Then meet Knox at the river. Every finished step "
                         "stays finished, and retries are free.")
     if k["steps"][0].get("activity") != "timed_route":
         k["steps"] = knox_steps(k["steps"])
-    k["outro"] = ("The Community Opening belongs to everyone who helped. Your Riverfront Commons pass opens the Commons "
+    k["outro"] = ("The riverfront belongs to everyone who helped. Your Riverfront Commons pass opens the Commons "
                   "crew's trick jam on the conference district lawn, and neighbors all over town have Rabbit Bucks gigs "
                   "for you now.")
-    k["completed_line"] = ("The Community Opening is open, and you helped build every piece of it. Our final chapter is "
+    k["completed_line"] = ("The riverfront is open, and you helped build every piece of it. Our final chapter is "
                            "complete. Thank you, neighbor.")
     tina = by["q_tima_daycare"]
     tina["intro"] = "Mary sent you to the right person. Build the neighborhood play yard, then bring its play kits to the downtown team."
@@ -143,7 +143,7 @@ MARY_START = ("Shannon says you can lead a crowd. I'm Mary, and I coordinate Bik
 TINA_START = ("Mary says you ride like you've lived here for years. I'm Tina. Families need childcare close to home and work. "
               "Will you help me build a play yard for the neighborhood?")
 KNOX_START = ("You've delivered pizza, played the stage, guided visitors, ridden in the parade and built a play yard. Everyone "
-              "I talk to mentions you. I have one last thing to ask: the final chapter of the Community Opening.")
+              "I talk to mentions you. I have one last thing to ask: the final chapter of our story.")
 
 
 def patch_dialogue(raw):
@@ -169,7 +169,7 @@ def patch_cutscenes(raw):
     s["post:q_mike_pizza"]["lines"] = [
         {"speaker": "main_st_mike", "anim": "wave", "text": "You know what you just did? You met a whole street. 5 McHan already texted me a thumbs-up."},
         {"speaker": "main_st_mike", "text": "Here, take this for luck: a Swamp Rabbit ear. Each ear gives you one more hop in midair: press Jump again while you're in the air. Find them all and you can chain up to 15 hops."},
-        {"speaker": "main_st_mike", "text": "And word travels fast on Main. Steve Eager is rehearsing music for the Community Opening, and I told him you've got rhythm."},
+        {"speaker": "main_st_mike", "text": "And word travels fast on Main. Steve Eager is rehearsing music for Fall for Greenville, and I told him you've got rhythm."},
         {"speaker": "main_st_mike", "text": "Do you have rhythm? Doesn't matter. Head to the Fall for Greenville stage and tell him Mike sent you."},
     ]
     s["post:q_steve_concert"]["lines"] = [
@@ -193,20 +193,20 @@ def patch_cutscenes(raw):
     s["post:q_mary_parade"] = {"title": "The kids were watching", "lines": [
         {"speaker": "mary_mcgowan", "anim": "wave", "text": "You rode like you've lived here for years. People were cheering your name!"},
         {"speaker": "mary_mcgowan", "text": "Santa left something on the float for you. Another Swamp Rabbit ear! I think he's a fan."},
-        {"speaker": "mary_mcgowan", "unless_done": "q_tima_daycare", "text": "Did you see all the families along the route? Tina Belge is working on childcare so more of them can come to the Community Opening."},
+        {"speaker": "mary_mcgowan", "unless_done": "q_tima_daycare", "text": "Did you see all the families along the route? Tina Belge is working on childcare so more of them can come downtown for Fall for Greenville."},
         {"speaker": "mary_mcgowan", "unless_done": "q_tima_daycare", "text": "She's by the downtown daycare and could use someone dependable. Keep the scooter. You've earned it."},
         {"speaker": "mary_mcgowan", "if_done": "q_tima_daycare", "text": "Tina says you already built her play yard. Then there's just one person left to see: Mayor Knox White, down by the river with one last plan."},
         {"speaker": "mary_mcgowan", "if_done": "q_tima_daycare", "text": "Go see him at Falls Park. And keep the scooter. You've earned it."},
     ]}
     s["pre:q_tima_daycare"] = {"title": "Room to grow", "lines": [
         {"speaker": "tima_belge", "anim": "wave", "text": "Mary recommended you. I'm Tina. Thank you for coming."},
-        {"speaker": "tima_belge", "text": "If families are going to come to the Community Opening, they need childcare close to home and work."},
+        {"speaker": "tima_belge", "text": "If families are going to enjoy Fall for Greenville, and every other weekend, they need childcare close to home and work."},
         {"speaker": "tima_belge", "text": "Let's build a play yard the neighborhood can use, then carry the play kits downtown. Mind the pieces, they're heavier than they look."},
     ]}
     s["post:q_tima_daycare"] = {"title": "Somebody wants to meet you", "lines": [
         {"speaker": "tima_belge", "anim": "wave", "text": "The kids found the play corner before we'd even finished the gate. That's how you know it's right."},
         {"speaker": "tima_belge", "text": "One of them found this in the sandbox and wanted you to have it: a Swamp Rabbit ear."},
-        {"speaker": "tima_belge", "if_done": "q_mary_parade", "text": "Now, Mayor Knox White has been hearing your name all over town. He's down by the river with one last plan for the Community Opening."},
+        {"speaker": "tima_belge", "if_done": "q_mary_parade", "text": "Now, Mayor Knox White has been hearing your name all over town. He's down by the river with one last plan before Fall for Greenville."},
         {"speaker": "tima_belge", "if_done": "q_mary_parade", "text": "Take the cargo bike. If his plan is anything like I've heard, you'll be hauling something big. Go see him at Falls Park."},
         {"speaker": "tima_belge", "unless_done": "q_mary_parade", "text": "Before the opening, Mary McGowan from Bike Walk Greenville needs a rider for her parade float. Find her at the float assembly up Main Street."},
         {"speaker": "tima_belge", "unless_done": "q_mary_parade", "text": "Take the cargo bike. After the parade, the mayor wants a word with you."},
@@ -221,12 +221,12 @@ def patch_cutscenes(raw):
         {"speaker": "tima_belge", "text": "And a play yard full of kids who would love a party."},
         {"speaker": "knox_white", "text": "You fed neighbors, played the stage, guided visitors, rode in the parade and helped families. Every one of those mattered."},
         {"speaker": "knox_white", "text": "Falls Park was a forgotten stretch of river once. It came back because people believed the falls belonged at the heart of the city."},
-        {"speaker": "june_bell", "text": "Which brings us to the very last line on my clipboard: a new public place by the river, for the Community Opening."},
+        {"speaker": "june_bell", "text": "Which brings us to the very last line on my clipboard: a new public place by the river."},
         {"speaker": "knox_white", "text": "One last thing, then, and it's the biggest job yet. Round everyone up, bring the supplies, build the commons, hang the bunting and give us an opening night."},
         {"speaker": "knox_white", "text": "Take it one step at a time. Nothing you finish gets lost. Let's finish this together."},
     ]}
     s["post:q_knox_district"] = {"title": "Welcome home", "actors": ["knox_white"] + friends, "lines": [
-        {"speaker": "knox_white", "anim": "wave", "shot": "crane", "text": "Greenville, the Community Opening is open!"},
+        {"speaker": "knox_white", "anim": "wave", "shot": "crane", "text": "Greenville, the riverfront is open!"},
         {"speaker": "steve_eager", "anim": "wave", "text": "That's what a whole city singing sounds like."},
         {"speaker": "tima_belge", "anim": "wave", "text": "The kids are already on the commons. Of course they are."},
         {"speaker": "june_bell", "anim": "wave", "text": "Remember my clipboard? I'm crossing off the very last line. Look, it says your name."},

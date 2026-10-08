@@ -96,7 +96,7 @@ func run():
 	for i in 60:
 		await physics_frame
 		max_lean = maxf(max_lean, p.visual.rotation.z)
-	check(rad_to_deg(max_lean) > 8.0 and rad_to_deg(max_lean) <= 16.5, "lean: the bike leans into a left turn (%.1f deg, cap 16)" % rad_to_deg(max_lean))
+	check(rad_to_deg(max_lean) > 6.0 and rad_to_deg(max_lean) <= float(p.LEAN_MAX.bike) + 0.5, "lean: the bike leans into a left turn (%.1f deg, cap %.0f)" % [rad_to_deg(max_lean), p.LEAN_MAX.bike])
 	Input.action_release("move_left")
 	await frames(90)
 	check(absf(p.visual.rotation.z) < 0.03, "lean: upright again on a straight (%.2f deg)" % rad_to_deg(p.visual.rotation.z))
@@ -123,7 +123,7 @@ func run():
 		await physics_frame
 		fov_max = maxf(fov_max, p.cam_fov)
 		lines = maxf(lines, p.speed_lines)
-	check(fov_max > 69.0 and fov_max <= 71.1, "fov: sprinting widens the view %.1f -> %.1f deg" % [p.CAM_FOV, fov_max])
+	check(fov_max > p.CAM_FOV + p.FOV_KICK - 1.0 and fov_max <= p.CAM_FOV + p.FOV_KICK + 0.1, "fov: sprinting widens the view %.1f -> %.1f deg" % [p.CAM_FOV, fov_max])
 	check(lines > 0.3, "speed lines appear at sprint speed (%.2f)" % lines)
 	Input.action_release("sprint")
 	await frames(150)

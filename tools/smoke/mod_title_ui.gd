@@ -42,6 +42,34 @@ func _txt(row: Node, n: String) -> String:
 	var l: Label = row.find_child(n, true, false) if row else null
 	return l.text if l else ""
 
+# b40 ABI3: the bootstrap's launch banner on the real title: inside the title Control (so the pad / keyboard focus cycle
+# reaches it), on screen, clear of the menu column, and Dismiss removes it. The channel is set directly (no network).
+func _launch_banner(m):
+	var gu: Node = s.root.get_node_or_null("GameUpdate")
+	if gu == null or not gu.has_method("_place_banner"):
+		s.check(false, "GameUpdate has the ABI-3 launch banner")
+		return
+	var keep: Dictionary = gu.channel
+	gu.channel = {"message": {"id": "smoke-banner", "text": "Smoke banner: a new version needs a fresh install.", "severity": "warning", "url": "https://bmeares.com/greenville/update/"}}
+	gu._place_banner()
+	await s.frames(3)
+	var b: Control = m.title_ui.find_child("LaunchBanner", true, false)
+	var vr: Rect2 = s.root.get_visible_rect().grow(1.0)
+	s.check(b != null and vr.encloses(b.get_global_rect()), "launch banner on the title, on screen (%s)" % [b.get_global_rect() if b else null])
+	var menu: Control = m.title_ui.get_node_or_null("Menu")
+	s.check(b != null and menu != null and not b.get_global_rect().intersects(menu.get_global_rect()), "launch banner clear of the menu column")
+	var cui: Node = s.root.get_node_or_null("ControllerUI")
+	var ctl: Array[Control] = []
+	if cui: cui._focusables(m.title_ui, ctl)
+	s.check(b != null and ctl.any(func(c): return b.is_ancestor_of(c) and c.name == "Dismiss") and ctl.any(func(c): return b.is_ancestor_of(c) and c.name == "Link"),
+		"banner Link / Dismiss are in the title's pad focus cycle")
+	if b: (b.find_child("Dismiss", true, false) as Button).pressed.emit()
+	await s.frames(2)
+	s.check(m.title_ui.find_child("LaunchBanner", true, false) == null, "Dismiss removes the banner")
+	gu.channel = keep
+	gu._session_dismissed.erase("msg:smoke-banner")
+	gu._dismissed.erase("msg:smoke-banner")
+
 func run(smoke) -> void:
 	s = smoke
 	load("res://world/env.gd").save_quality("Basic")
@@ -57,6 +85,7 @@ func run(smoke) -> void:
 	await _new_host()
 	var m = host.menus
 	s.check(m.title_ui != null and m.title_ui.get_node_or_null("Menu/Wardrobe") == null, "title screen up, no global Wardrobe button")
+	await _launch_banner(m)
 	m.show_slots(false)
 	await s.frames(4)
 	var shade: Control = m.title_ui.get_node_or_null("ModeChoice")
@@ -98,7 +127,7 @@ func run(smoke) -> void:
 	s.check(shade != null and shade.get_meta("difficulty_picker", false) and easy != null and shade.find_child("Medium", true, false) != null and shade.find_child("Hard", true, false) != null,
 		"the difficulty picker follows Story: Easy, Medium, Hard")
 	await s.frames(2)
-	s.check(easy != null and s.root.gui_get_focus_owner() == easy and (easy.find_child("Blurb", true, false) as Label).text.length() > 10, "Easy is focused (the default) and each level has a description")
+	s.check(easy != null and s.root.gui_get_focus_owner() == easy and not (easy.find_child("Blurb", true, false) as Label).visible, "Easy is focused (the default); b40: no level descriptions")
 	_inside(shade.get_node_or_null("Center/Panel"), "difficulty picker fits 1280x800")
 	m.get_node("/root/ControllerUI").back()
 	await s.frames(3)

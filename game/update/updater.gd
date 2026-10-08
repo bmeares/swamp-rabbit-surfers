@@ -1,21 +1,31 @@
 extends Node
 # This first autoload is the immutable native/content boundary. Bump ABI and ship
 # an installer when changing it, autoloads, engine, permissions or native libraries.
-const ABI := 2
+# ABI 3 (b40): per-ABI channel file, signed launch banner, kept (not deleted) packs after a failed launch,
+# user://updates3/, Windows reads the channel for messages. See docs/CHECKPOINT-b40-abi3.md.
+const ABI := 3
 const BASE := "https://bmeares.com/greenville/update/"
-const DIR := "user://updates2/"
+const DIR := "user://updates3/"
+const LEGACY_DIRS := ["user://updates2/"]
 const ACTIVE := DIR + "active.json"
 const TRIAL := DIR + "starting"
+const FAILED := DIR + "failed.json"        # a selection that did not reach the title; its pack is kept
+const CHANNEL := DIR + "channel.json"      # last signature-verified channel envelope (offline banner)
+const DISMISSED := DIR + "dismissed.json"  # banner ids the player dismissed (info / warning)
 const MAX_BYTES := 2 * 1024 * 1024 * 1024
+const UPDATABLE := ["android", "macos", "linux"]
 var bundled := ""
 var thin := false
 var check_after := 1800.0
 var running := ""
 var public_key := ""
 var notice := ""
+var launch_issue := ""   # "", "rollback", "failed", "retry", "incomplete", "load_failed", "incompatible"
+var failed_version := ""
 var manifest := {}
 var envelope := ""
 var artifact := {}
+var channel := {}        # signature-verified payload of the channel, any schema / ABI (banner source)
 var request: HTTPRequest
 var phase := ""
 var status := "Check for the latest Greenville improvements."
@@ -30,9 +40,22 @@ var ready_to_restart := false
 var worker: Thread
 var focus_return: Control
 var auto_checked := false
+var repair_requested := false  # the banner's Repair: the content patcher focuses its Repair button
+var banner: Control
+var banner_id := ""
+var _banner_t := 0.0
+var _dismissed := {}
+var _session_dismissed := {}
+var _retry_tries := 0
 
 func platform_id() -> String:
-	return "android" if OS.has_feature("android") else "macos" if OS.has_feature("macos") else "linux" if OS.has_feature("linux") else "unsupported"
+	return "android" if OS.has_feature("android") else "macos" if OS.has_feature("macos") else "linux" if OS.has_feature("linux") else "windows" if OS.has_feature("windows") else "unsupported"
+
+func updatable() -> bool:
+	return platform_id() in UPDATABLE
+
+static func channel_name() -> String:
+	return "stable.json" if ABI <= 2 else "stable-abi%d.json" % ABI
 
 func _init():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -43,51 +66,99 @@ func _init():
 	# Source/editor sessions and test runners never mount a user's release update.
 	if OS.has_feature("editor") or OS.has_feature("web"): return
 	DirAccess.make_dir_recursive_absolute(DIR)
-	if FileAccess.file_exists(TRIAL):
-		DirAccess.remove_absolute(ACTIVE)
-		if FileAccess.file_exists(DIR + "previous.json"):
-			DirAccess.rename_absolute(DIR + "previous.json", ACTIVE)
-		DirAccess.remove_absolute(TRIAL)
-		notice = "The last update did not reach the title screen. Returning to the previous data download; your saves are preserved."
+	clean_legacy()
+	if FileAccess.file_exists(TRIAL): _failed_launch()
 	if "--safe-updates" in OS.get_cmdline_user_args():
 		notice = "Safe launch: using the bundled game."
 		return
 	if not FileAccess.file_exists(ACTIVE):
 		clean_packs()
+		_check_failed()
 		return
 	var verified := verify_envelope(FileAccess.get_file_as_string(ACTIVE))
 	var item: Dictionary = verified.get("platforms", {}).get(platform_id(), {})
 	if not compatible(verified) or not valid_artifact(item):
 		notice = "An incompatible update was skipped. Using the bundled game."
+		launch_issue = "incompatible"
 		return
 	if not thin and version_number(str(verified.version)) <= version_number(bundled):
 		DirAccess.remove_absolute(ACTIVE)
 		clean_packs()
+		_check_failed()
 		return
 	var path := pack_path(item)
 	if not file_matches(path, item):
 		notice = "The downloaded update is incomplete. Using the bundled game."
+		launch_issue = "incomplete"
 		return
-	# Keep the previous verified pack for offline recovery.
+	# Keep the previous verified pack for offline recovery, and a failed one for "Try again".
 	clean_packs(path)
 	var flag := FileAccess.open(TRIAL, FileAccess.WRITE)
 	if flag == null: return
-	flag.store_string(str(verified.version))
+	flag.store_string(JSON.stringify({"version": str(verified.version), "sha256": str(item.sha256), "tries": _retry_tries + 1}))
 	flag.close()
 	if not ProjectSettings.load_resource_pack(path, true):
 		DirAccess.remove_absolute(TRIAL)
 		notice = "The update could not load. Using the bundled game."
+		launch_issue = "load_failed"
 		return
 	running = str(verified.version)
 	ProjectSettings.set_setting("application/config/version", running)
+	_check_failed()
+
+# The last launch mounted a pack but never reached the title (crash, or the OS closed the app during the long first
+# world build). ABI 2 deleted that pack silently; ABI 3 keeps it and says so on the launch banner.
+func _failed_launch():
+	var raw := FileAccess.get_file_as_string(TRIAL)
+	DirAccess.remove_absolute(TRIAL)
+	if not FileAccess.file_exists(ACTIVE): return
+	var trial = JSON.parse_string(raw)
+	var tries := int(trial.get("tries", 1)) if trial is Dictionary else 1
+	failed_version = str(trial.get("version", "")) if trial is Dictionary else raw.strip_edges()
+	if FileAccess.file_exists(DIR + "previous.json"):
+		DirAccess.remove_absolute(FAILED)
+		DirAccess.rename_absolute(ACTIVE, FAILED)
+		DirAccess.copy_absolute(DIR + "previous.json", ACTIVE)
+		launch_issue = "rollback"
+		notice = "Version %s did not reach the title screen last time. Using the previous game data for now; the new data is kept." % failed_version
+	elif tries < 2:
+		_retry_tries = tries  # nothing older to fall back to (first download): try the same verified pack once more
+		launch_issue = "retry"
+		notice = "The last launch did not reach the title screen. Trying again."
+	else:
+		DirAccess.remove_absolute(FAILED)
+		DirAccess.rename_absolute(ACTIVE, FAILED)
+		launch_issue = "failed"
+		notice = "Version %s did not reach the title screen twice. It is kept; try it again or repair the game data." % failed_version
+
+# A kept failed selection that the running game has already passed is obsolete.
+func _check_failed():
+	if not FileAccess.file_exists(FAILED): return
+	var data := verify_envelope(FileAccess.get_file_as_string(FAILED))
+	if data.is_empty() or (running != "0.0.0" and version_number(str(data.version)) <= version_number(running)):
+		DirAccess.remove_absolute(FAILED)
+		failed_version = ""
+		return
+	failed_version = str(data.version)
+
+func clean_legacy():
+	for legacy in LEGACY_DIRS:
+		if not DirAccess.dir_exists_absolute(legacy): continue
+		for name in DirAccess.get_files_at(legacy):
+			if (name.get_basename().length() == 64 and name.get_extension() in ["pck", "zip"]) or name in ["active.json", "active.json.tmp", "previous.json", "starting", "download.part", "patch.part", "repair_caches"]:
+				DirAccess.remove_absolute(legacy + name)
+		DirAccess.remove_absolute(legacy)  # only succeeds when empty
+
+func _selection_path(file: String) -> String:
+	if not FileAccess.file_exists(file): return ""
+	var item: Dictionary = verify_envelope(FileAccess.get_file_as_string(file)).get("platforms", {}).get(platform_id(), {})
+	return pack_path(item) if valid_artifact(item) else ""
 
 func clean_packs(keep := ""):
-	var previous := verify_envelope(FileAccess.get_file_as_string(DIR + "previous.json")) if FileAccess.file_exists(DIR + "previous.json") else {}
-	var old_item: Dictionary = previous.get("platforms", {}).get(platform_id(), {})
-	var old_path := pack_path(old_item) if valid_artifact(old_item) else ""
+	var kept := [keep, _selection_path(DIR + "previous.json"), _selection_path(FAILED), _selection_path(ACTIVE)]
 	# Only our content-addressed update files; never touch save slots or caches.
 	for name in DirAccess.get_files_at(DIR):
-		if name.get_basename().length() == 64 and name.get_extension() in ["pck", "zip"] and DIR + name != keep and DIR + name != old_path:
+		if name.get_basename().length() == 64 and name.get_extension() in ["pck", "zip"] and not (DIR + name) in kept:
 			DirAccess.remove_absolute(DIR + name)
 
 func title_ready():
@@ -106,7 +177,9 @@ static func version_number(value: String) -> int:
 		if not p.is_valid_int() or int(p) < 0 or int(p) >= 1000: return -1
 	return int(parts[0]) * 1000000 + int(parts[1]) * 1000 + int(parts[2])
 
-func verify_envelope(raw: String) -> Dictionary:
+# Signature only: any schema, ABI or engine. The banner reads messages from here, so a release this client cannot use
+# can still tell it what to do.
+func verified_payload(raw: String) -> Dictionary:
 	if raw.length() > 131072: return {}
 	var outer = JSON.parse_string(raw)
 	if not outer is Dictionary or not outer.get("payload") is String or not outer.get("signature") is String: return {}
@@ -115,7 +188,11 @@ func verify_envelope(raw: String) -> Dictionary:
 	var payload: String = outer.payload
 	if not Crypto.new().verify(HashingContext.HASH_SHA256, payload.sha256_buffer(), Marshalls.base64_to_raw(outer.signature), key): return {}
 	var data = JSON.parse_string(payload)
-	if not data is Dictionary or data.get("schema") != 1 or version_number(str(data.get("version", ""))) < 0: return {}
+	return data if data is Dictionary else {}
+
+func verify_envelope(raw: String) -> Dictionary:
+	var data := verified_payload(raw)
+	if data.get("schema") != 1 or version_number(str(data.get("version", ""))) < 0: return {}
 	if not data.get("platforms") is Dictionary: return {}
 	return data
 
@@ -146,10 +223,13 @@ func _ready():
 	request.max_redirects = 0
 	add_child(request)
 	request.request_completed.connect(_completed)
+	if FileAccess.file_exists(CHANNEL): channel = verified_payload(FileAccess.get_file_as_string(CHANNEL))
+	var d = JSON.parse_string(FileAccess.get_file_as_string(DISMISSED)) if FileAccess.file_exists(DISMISSED) else null
+	_dismissed = d if d is Dictionary else {}
 
 func check_now():
 	if checking: return
-	if platform_id() == "unsupported" or OS.has_feature("web"):
+	if OS.has_feature("web"):
 		status = "This edition updates through its download page."
 		refresh()
 		return
@@ -161,7 +241,7 @@ func check_now():
 	request.download_file = ""
 	request.body_size_limit = 131072
 	request.timeout = 8
-	var error := request.request(BASE + "stable.json", ["Cache-Control: no-cache"])
+	var error := request.request(BASE + channel_name(), ["Cache-Control: no-cache"])
 	if error != OK: fail("Cannot start the update check. Try again later.")
 	refresh()
 
@@ -178,11 +258,20 @@ func _completed(result: int, code: int, _headers: PackedStringArray, body: Packe
 		return
 	if phase == "manifest":
 		envelope = body.get_string_from_utf8()
+		var signed := _channel_seen(envelope)
 		manifest = verify_envelope(envelope)
 		checking = false
 		phase = ""
-		if manifest.is_empty(): fail("The update signature could not be verified. Nothing was changed."); return
-		if not compatible(manifest):
+		if not updatable():
+			var newer: bool = version_number(str(channel.get("version", ""))) > version_number(bundled)
+			status = "This edition updates through its download page." + ("\nVersion %s is out: bmeares.com/greenville/update" % channel.version if newer else "")
+			manifest = {}
+			refresh()
+			return
+		if manifest.is_empty():
+			if not signed: fail("The update signature could not be verified. Nothing was changed."); return
+			status = "This release needs a newer app. Download the installer at bmeares.com/greenville/update."
+		elif not compatible(manifest):
 			status = "This release needs a newer app. Download the installer at bmeares.com/greenville/update."
 			manifest = {}
 		elif version_number(str(manifest.version)) <= version_number(running):
@@ -199,6 +288,17 @@ func _completed(result: int, code: int, _headers: PackedStringArray, body: Packe
 		worker = Thread.new()
 		worker.start(func(): return file_matches(DIR + "download.part", artifact))
 		refresh()
+
+func _channel_seen(raw: String) -> bool:
+	var data := verified_payload(raw)
+	if data.is_empty(): return false
+	channel = data
+	var f := FileAccess.open(CHANNEL + ".tmp", FileAccess.WRITE)
+	if f == null: return true
+	f.store_string(raw)
+	f.close()
+	DirAccess.rename_absolute(CHANNEL + ".tmp", CHANNEL)
+	return true
 
 func download():
 	if checking or manifest.is_empty(): return
@@ -235,11 +335,12 @@ func finish_download():
 		DirAccess.copy_absolute(ACTIVE, DIR + "previous.json")
 	if DirAccess.rename_absolute(ACTIVE + ".tmp", ACTIVE) != OK:
 		fail("Could not activate the update. Your installed game was not changed."); return
+	DirAccess.remove_absolute(FAILED)  # a newer verified selection supersedes the failed one
+	failed_version = ""
 	checking = false
 	phase = ""
 	ready_to_restart = true
 	status = "Version %s is ready. Close and reopen Greenville to apply it. Your game slots are saved as usual." % manifest.version
-
 	refresh()
 
 func cancel_download():
@@ -257,10 +358,33 @@ func restore_bundled():
 		DirAccess.copy_absolute(DIR + "previous.json", ACTIVE)
 	else: DirAccess.remove_absolute(ACTIVE)
 	DirAccess.remove_absolute(TRIAL)
+	DirAccess.remove_absolute(FAILED)
+	failed_version = ""
 	ready_to_restart = false
 	manifest = {}
 	status = "Recovery selected. Close and reopen the game. Your slots are preserved."
 	refresh()
+
+# The banner's "Try again": select the kept pack that did not reach the title.
+func retry_failed():
+	if checking or not FileAccess.file_exists(FAILED): return
+	if FileAccess.file_exists(ACTIVE): DirAccess.copy_absolute(ACTIVE, DIR + "previous.json")
+	DirAccess.remove_absolute(ACTIVE)
+	if DirAccess.rename_absolute(FAILED, ACTIVE) != OK: return
+	ready_to_restart = true
+	status = "Version %s is selected again. Close and reopen Greenville to try it. Your slots are preserved." % failed_version
+	failed_version = ""
+	refresh()
+
+# The banner's "Repair": open the update screen; the content patcher puts focus on its Repair button.
+func request_repair():
+	repair_requested = true
+	var m := get_node_or_null("/root/Main")
+	var menus = m.get("menus") if m else null
+	if is_instance_valid(panel): refresh()
+	elif menus != null and is_instance_valid(menus) and menus.has_method("open_updates"): menus.open_updates()
+	else: open_menu(Theme.new(), 1.0)
+	if running == "0.0.0" and manifest.is_empty(): check_now()
 
 func open_menu(theme: Theme, dp := 1.0):
 	if is_instance_valid(panel): return
@@ -282,6 +406,7 @@ func open_menu(theme: Theme, dp := 1.0):
 	for side in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, int(16 * dp))
 	panel.add_child(margin)
 	var column := VBoxContainer.new()
+	column.name = "Column"
 	column.add_theme_constant_override("separation", int(8 * dp))
 	margin.add_child(column)
 	var heading := Label.new()
@@ -317,7 +442,9 @@ func open_menu(theme: Theme, dp := 1.0):
 	column.add_child(close)
 	refresh()
 	primary.grab_focus()
-	if get_node("/root/ControllerUI").has_method("focus_screen"): get_node("/root/ControllerUI").focus_screen(panel)
+	_place_banner()
+	var cui := get_node_or_null("/root/ControllerUI")
+	if cui and cui.has_method("focus_screen"): cui.focus_screen(panel)
 
 func close_menu():
 	if running == "0.0.0": return
@@ -332,7 +459,8 @@ func refresh():
 	primary.disabled = checking or ready_to_restart
 	cancel_button.visible = checking and phase != "verify"
 	progress.visible = checking
-	if get_node("/root/ControllerUI").has_method("focus_screen"): get_node("/root/ControllerUI").focus_screen(panel)
+	var cui := get_node_or_null("/root/ControllerUI")
+	if cui and cui.has_method("focus_screen"): cui.focus_screen(panel)
 
 func _process(_dt):
 	check_after -= _dt
@@ -341,6 +469,10 @@ func _process(_dt):
 	if worker != null and not worker.is_alive(): finish_download()
 	if is_instance_valid(panel) and phase == "download":
 		progress.value = 100.0 * request.get_downloaded_bytes() / maxf(1.0, float(artifact.bytes))
+	_banner_t -= _dt
+	if _banner_t <= 0.0:
+		_banner_t = 0.25
+		_place_banner()
 
 func _input(event):
 	if is_instance_valid(panel) and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
@@ -349,3 +481,172 @@ func _input(event):
 
 func _exit_tree():
 	if worker != null: worker.wait_to_finish()
+
+# --- launch banner ---------------------------------------------------------------------------------------------
+# One line of news on the title / launcher screen: a signed channel message, "this needs a fresh install" when a newer
+# installer ABI exists, or a launch that did not reach the title. Never blocks or pauses; Dismiss / link / Repair are
+# ordinary buttons (pad and keyboard reach them through the screen's focus cycle, touch taps them).
+
+func _safe_url(value) -> String:
+	var url := str(value) if value is String else ""
+	return url if url.begins_with("https://") and url.length() < 512 and not " " in url and not "\n" in url else ""
+
+func message_spec() -> Dictionary:
+	var m = channel.get("message")
+	if not m is Dictionary: return {}
+	var text := str(m.get("text", "")).strip_edges().left(400)
+	if text == "": return {}
+	if m.get("abis") is Array and not m.abis.any(func(a): return (a is int or a is float) and int(a) == ABI): return {}
+	if m.get("platforms") is Array and not platform_id() in m.platforms: return {}
+	var v := version_number(running)
+	if m.has("min_version") and v < version_number(str(m.min_version)): return {}
+	if m.has("max_version") and v > version_number(str(m.max_version)): return {}
+	var url := _safe_url(m.urls.get(platform_id())) if m.get("urls") is Dictionary else ""
+	if url == "": url = _safe_url(m.get("url"))
+	var sev := str(m.get("severity", "info"))
+	return {"id": "msg:" + str(m.get("id", text.sha256_text().left(16))).left(64), "text": text, "url": url,
+		"severity": sev if sev in ["info", "warning", "critical"] else "info", "link": str(m.get("link_label", "Download")).left(32)}
+
+func installer_spec() -> Dictionary:
+	var newest := int(channel.get("installer_abi", 0)) if (channel.get("installer_abi") is int or channel.get("installer_abi") is float) else 0
+	var own := int(channel.get("abi", ABI)) if (channel.get("abi") is int or channel.get("abi") is float) else ABI
+	newest = maxi(newest, own)
+	var url := ""
+	if channel.get("installers") is Dictionary: url = _safe_url(channel.installers.get(platform_id()))
+	if newest > ABI:
+		return {"id": "installer-abi-%d" % newest, "severity": "critical", "url": url if url != "" else BASE, "link": "Download",
+			"text": "A new version of Swamp Rabbit Surfers needs a fresh install. Download it and install it over this one (your slots are kept), then open it."}
+	if not updatable() and platform_id() != "unsupported" and version_number(str(channel.get("version", ""))) > version_number(bundled):
+		return {"id": "release-" + str(channel.version), "severity": "info", "url": url if url != "" else BASE, "link": "Download",
+			"text": "Swamp Rabbit Surfers %s is out. This edition updates through its download page." % channel.version}
+	return {}
+
+func launch_spec() -> Dictionary:
+	if failed_version != "" and FileAccess.file_exists(FAILED) and not ready_to_restart:
+		var now := "the previous game data" if running == "0.0.0" else "version %s" % running
+		return {"id": "launch:" + failed_version + ":" + launch_issue, "severity": "warning", "retry": true, "repair": running != "0.0.0",
+			"text": "Version %s did not reach the title screen last time (closing the app during the first world build can do this). It is kept, and you are on %s for now." % [failed_version, now]}
+	if launch_issue in ["incomplete", "load_failed"] and running != "0.0.0" and not ready_to_restart:
+		return {"id": "launch:" + launch_issue, "severity": "warning", "repair": true,
+			"text": "Your downloaded game data did not pass its check at launch, so the installed game is running. Repair downloads a fresh verified copy; your slots are kept."}
+	return {}
+
+func banner_specs() -> Array:
+	var out := []
+	for spec in [launch_spec(), message_spec()]:
+		if not spec.is_empty(): out.append(spec)
+	if message_spec().is_empty():
+		var inst := installer_spec()
+		if not inst.is_empty(): out.append(inst)
+	return out.filter(func(s): return not _dismissed.has(s.id) and not _session_dismissed.has(s.id))
+
+func dismiss_banner(id: String):
+	_session_dismissed[id] = true
+	var spec: Dictionary = {}
+	for s in [launch_spec(), message_spec(), installer_spec()]:
+		if not s.is_empty() and s.id == id: spec = s
+	if spec.get("severity", "info") != "critical":
+		_dismissed[id] = true
+		var f := FileAccess.open(DISMISSED, FileAccess.WRITE)
+		if f: f.store_string(JSON.stringify(_dismissed)); f.close()
+	var owner := get_viewport().gui_get_focus_owner()
+	var had_focus: bool = owner != null and is_instance_valid(banner) and banner.is_ancestor_of(owner)
+	_drop_banner()
+	_place_banner()
+	if had_focus and is_instance_valid(banner):
+		var first: Control = banner.find_child("Link", true, false)
+		if first == null: first = banner.find_child("Dismiss", true, false)
+		if first: first.grab_focus()
+
+func _drop_banner():
+	if is_instance_valid(banner):
+		banner.get_parent().remove_child(banner)
+		banner.queue_free()
+	banner = null
+	banner_id = ""
+
+# The title Control when it is on screen (the title is content: found by path, no class references).
+func _title_host() -> Control:
+	var m := get_node_or_null("/root/Main")
+	var menus = m.get("menus") if m else null
+	if menus == null or not is_instance_valid(menus): return null
+	var title = menus.get("title_ui")
+	return title if title is Control and is_instance_valid(title) and title.is_visible_in_tree() and not title.is_queued_for_deletion() else null
+
+func _place_banner():
+	var specs := banner_specs()
+	var host: Control = null
+	if is_instance_valid(panel) and is_instance_valid(primary): host = primary.get_parent()
+	elif running == "0.0.0" and not OS.has_feature("editor"): host = null  # launcher before its panel opens
+	else: host = _title_host()
+	if specs.is_empty() or host == null:
+		_drop_banner()
+		return
+	var spec: Dictionary = specs[0]
+	if is_instance_valid(banner) and banner_id == spec.id and banner.get_parent() == host: return
+	_drop_banner()
+	banner = _build_banner(spec, host is VBoxContainer)
+	banner_id = spec.id
+	host.add_child(banner)
+	if host is VBoxContainer: host.move_child(banner, 1)  # under the panel heading
+	var cui := get_node_or_null("/root/ControllerUI")
+	if is_instance_valid(panel) and cui and cui.has_method("focus_screen"): cui.focus_screen(panel)
+
+func _build_banner(spec: Dictionary, in_column: bool) -> Control:
+	var accent: Color = {"info": Color(0.56, 0.78, 0.66), "warning": Color(0.96, 0.76, 0.38), "critical": Color(0.94, 0.5, 0.36)}.get(spec.severity, Color(0.56, 0.78, 0.66))
+	var box := PanelContainer.new()
+	box.name = "LaunchBanner"
+	box.set_meta("banner_id", spec.id)
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.09, 0.075, 0.94)
+	sb.border_color = accent
+	sb.border_width_left = 5
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 16; sb.content_margin_right = 12; sb.content_margin_top = 10; sb.content_margin_bottom = 10
+	box.add_theme_stylebox_override("panel", sb)
+	var touch := DisplayServer.is_touchscreen_available()
+	var view := get_viewport().get_visible_rect().size if get_viewport() else Vector2(1280, 720)
+	if not in_column:
+		var w := clampf(view.x * 0.5, 340.0, 640.0)
+		if view.x < 1000.0:  # narrow / portrait: full width along the bottom, clear of the title column
+			box.anchor_left = 0.0; box.anchor_right = 1.0; box.anchor_top = 1.0; box.anchor_bottom = 1.0
+			box.offset_left = 12; box.offset_right = -12; box.offset_bottom = -12
+			box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		else:
+			box.anchor_left = 1.0; box.anchor_right = 1.0
+			box.offset_right = -24; box.offset_left = -24 - w; box.offset_top = 20
+			box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+			box.custom_minimum_size.x = w
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	box.add_child(col)
+	var text := Label.new()
+	text.name = "Text"
+	text.text = spec.text
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size.x = 200
+	text.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85))
+	col.add_child(text)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
+	var url := str(spec.get("url", ""))
+	if url != "":
+		row.add_child(_banner_button("Link", str(spec.get("link", "Download")), touch, func(): OS.shell_open(url)))
+	if spec.get("retry", false):
+		row.add_child(_banner_button("Retry", "Try %s again" % failed_version, touch, retry_failed))
+	if spec.get("repair", false):
+		row.add_child(_banner_button("Repair", "Repair game data", touch, request_repair))
+	row.add_child(_banner_button("Dismiss", "Dismiss", touch, dismiss_banner.bind(str(spec.id))))
+	return box
+
+func _banner_button(node_name: String, label: String, touch: bool, action: Callable) -> Button:
+	var b := Button.new()
+	b.name = node_name
+	b.text = label
+	b.custom_minimum_size = Vector2(96, 48 if touch else 36)
+	b.focus_mode = Control.FOCUS_ALL
+	b.pressed.connect(action)
+	return b
