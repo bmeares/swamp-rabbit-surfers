@@ -28,8 +28,9 @@ var _ui := CanvasLayer.new()
 var _field_dt := 0.0
 
 func _ready():
+	if InputMap.has_action("route_toggle"): InputMap.erase_action("route_toggle")
 	process_priority = 100  # after main.gd: closes the map it just opened while gliding
-	for a in [["dive", KEY_CTRL], ["route_toggle", KEY_R]]:  # runtime actions (project.godot is not ours)
+	for a in [["dive", KEY_CTRL]]:  # runtime actions (project.godot is not ours)
 		if not InputMap.has_action(a[0]):
 			InputMap.add_action(a[0])
 			var e := InputEventKey.new()

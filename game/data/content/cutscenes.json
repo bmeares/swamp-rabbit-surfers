@@ -15,7 +15,7 @@
         },
         {
           "letter": true,
-          "text": "Welcome, new neighbor!\n\nThe city is getting ready for Fall for Greenville, and every pair of hands helps. Meet me on Main Street, under the trees. Look for the clipboard.\n\n— Cameron Campbell, City of Greenville"
+          "text": "Welcome, new neighbor!\n\nThe city is getting ready for Fall for Greenville, and every pair of hands helps. Meet me on Main Street, under the trees. Look for the clipboard.\n\n\u2014 Cameron Campbell, City of Greenville"
         }
       ],
       "actors": [
@@ -73,7 +73,8 @@
         },
         {
           "speaker": "main_st_mike",
-          "text": "Here, take this for luck: a Swamp Rabbit ear. Each ear gives you one more hop in midair: press Jump again while you're in the air. Find more and you can hop higher and higher."
+          "text": "Here, take this for luck: a Swamp Rabbit ear. Each ear gives you one more hop in midair: press Jump again while you're in the air. Find more and you can hop higher and higher.",
+          "prop": "ear"
         },
         {
           "speaker": "main_st_mike",
@@ -121,7 +122,8 @@
         },
         {
           "speaker": "steve_eager",
-          "text": "Mike told me about the ear. Here's another one for your collection. Every Swamp Rabbit ear adds one more midair hop."
+          "text": "Mike told me about the ear. Here's another one for your collection. Every Swamp Rabbit ear adds one more midair hop.",
+          "prop": "ear"
         },
         {
           "speaker": "steve_eager",
@@ -161,7 +163,8 @@
         },
         {
           "speaker": "shannon_lavrine",
-          "text": "One of them dropped this on the bridge and insisted you keep it: a Swamp Rabbit ear. Apparently they bring luck."
+          "text": "One of them dropped this on the bridge and insisted you keep it: a Swamp Rabbit ear. Apparently they bring luck.",
+          "prop": "ear"
         },
         {
           "speaker": "shannon_lavrine",
@@ -208,7 +211,8 @@
         },
         {
           "speaker": "tima_belge",
-          "text": "One of them found this in the sandbox and wanted you to have it: a Swamp Rabbit ear."
+          "text": "One of them found this in the sandbox and wanted you to have it: a Swamp Rabbit ear.",
+          "prop": "ear"
         },
         {
           "speaker": "tima_belge",
@@ -260,7 +264,8 @@
         },
         {
           "speaker": "mary_mcgowan",
-          "text": "Santa left something on the float for you. Another Swamp Rabbit ear! I think he's a fan."
+          "text": "Santa left something on the float for you. Another Swamp Rabbit ear! I think he's a fan.",
+          "prop": "ear"
         },
         {
           "speaker": "mary_mcgowan",
@@ -396,7 +401,8 @@
         },
         {
           "speaker": "knox_white",
-          "text": "From all of us: one more Swamp Rabbit ear. You've earned every hop."
+          "text": "From all of us: one more Swamp Rabbit ear. You've earned every hop.",
+          "prop": "ear"
         },
         {
           "speaker": "knox_white",

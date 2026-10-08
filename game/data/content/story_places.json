@@ -481,14 +481,14 @@
     }
   },
   "daycare_morrah": {
-    "name": "Brandon Mill daycare · Shoeless Joe Jackson Memorial Park",
+    "name": "McPherson Park neighborhood daycare",
     "xz": [
-      -2834.3,
-      399.1
+      555.0,
+      -1375.0
     ],
-    "note": "b39 DIFFICULTY Hard alternate for daycare_mchan (key kept for latched saves; b39 CAST moved it from Hessie T. Morrah Park, which sits in aerial forest with no house kits): fictional daycare play yard on the open lawn of Shoeless Joe Jackson Memorial Park by the Brandon Mill village (yard centre = place + [-30, -13] = (-2864.3, 386.1): open, level lawn, the whole yard at least 10 m inside the map boundary; WORLD's boundary check). Route from the downtown daycare about 4.0 km.",
+    "note": "Hard alternate for daycare_mchan: fictional daycare on the open lawn at McPherson Park, well inside the city and world boundary. Play yard centre = place + [-30, -13] = [525, -1388]. Legacy key preserves difficulty latches and mission saves.",
     "replaces": {
-      "at the Alta Vista house": "at Shoeless Joe Jackson Memorial Park",
+      "at the Alta Vista house": "at McPherson Park",
       "play-yard pieces by the house": "play-yard pieces by the park"
     }
   },

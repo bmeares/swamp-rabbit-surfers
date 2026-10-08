@@ -84,20 +84,40 @@ func focus_screen(root: Node):
 	var owner := get_viewport().gui_get_focus_owner()
 	if owner == null or not owner.is_visible_in_tree() or not (owner == root or root.is_ancestor_of(owner)):
 		controls[0].grab_focus()
-	# Explicit neighbors prevent Godot's spatial search escaping into obscured menus.
+	# Arrow keys and D-pad follow the visible layout; Tab retains reading order.
 	for i in controls.size():
 		var c := controls[i]
-		c.focus_neighbor_top = c.get_path_to(controls[(i - 1 + controls.size()) % controls.size()])
-		c.focus_neighbor_bottom = c.get_path_to(controls[(i + 1) % controls.size()])
-		c.focus_neighbor_left = c.focus_neighbor_top
-		c.focus_neighbor_right = c.focus_neighbor_bottom
-		c.focus_next = c.focus_neighbor_bottom
-		c.focus_previous = c.focus_neighbor_top
+		c.focus_neighbor_top = c.get_path_to(_directional_neighbor(c, controls, Vector2.UP))
+		c.focus_neighbor_bottom = c.get_path_to(_directional_neighbor(c, controls, Vector2.DOWN))
+		c.focus_neighbor_left = c.get_path_to(_directional_neighbor(c, controls, Vector2.LEFT))
+		c.focus_neighbor_right = c.get_path_to(_directional_neighbor(c, controls, Vector2.RIGHT))
+		c.focus_next = c.get_path_to(controls[(i + 1) % controls.size()])
+		c.focus_previous = c.get_path_to(controls[(i - 1 + controls.size()) % controls.size()])
 	for c in controls:
 		var parent := c.get_parent()
 		while parent and parent != root:
 			if parent is ScrollContainer: parent.follow_focus = true
 			parent = parent.get_parent()
+
+func _directional_neighbor(c: Control, controls: Array[Control], direction: Vector2) -> Control:
+	var rect := c.get_global_rect()
+	var centre := rect.get_center()
+	var best := c
+	var score := INF
+	for other in controls:
+		if other == c: continue
+		var target := other.get_global_rect()
+		var delta := target.get_center() - centre
+		var forward := delta.dot(direction)
+		# A same-row option must never be reached by pressing Down.
+		var row_slack := minf(rect.size.y, target.size.y) * 0.45 if direction.y != 0 else minf(rect.size.x, target.size.x) * 0.45
+		if forward <= maxf(1.0, row_slack): continue
+		var lateral := absf(delta.dot(direction.orthogonal()))
+		var candidate := forward + lateral * 3.0
+		if candidate < score:
+			score = candidate
+			best = other
+	return best
 
 func _process(dt: float):
 	_refresh += dt
@@ -275,7 +295,7 @@ func back() -> bool:
 	return true
 
 func _input(e: InputEvent):
-	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.35):
+	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.35) or (e is InputEventKey and e.pressed and e.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_TAB]):
 		pad_active = true
 		var root := screen()
 		if root: focus_screen(root)
@@ -308,5 +328,5 @@ func _input(e: InputEvent):
 		return
 	if root.name in ["ConcertTrack","ParadeTrack"]: return
 	# GUI input also updates Input's polled actions; consume gameplay aliases of A/X/Y.
-	for action in ["jump", "use", "interact", "cycle_mode", "photo", "read_book", "hammock", "call_taxi", "gear", "quest_log", "jet_down", "bell", "route_toggle", "dive", "map"]:
+	for action in ["jump", "use", "interact", "cycle_mode", "photo", "read_book", "hammock", "call_taxi", "gear", "quest_log", "jet_down", "bell", "dive", "map"]:
 		if e.is_action(action): Input.action_release(action)

@@ -98,7 +98,9 @@ static func step_label(main: Node, sp: Dictionary) -> String:
 static func activity_goal(sp: Dictionary) -> String:
 	match sp.get("activity", ""):
 		"cleanup": return "Walk beside each visible litter piece and Use to bag it. Your progress saves; the stop stays clean."
-		"timed_route": return "Ride all %d checkpoints in order within %d seconds. Optional medals and your best time never change the story reward." % [sp.checkpoints.size(), int(sp.time_limit)]
+		"timed_route":
+			if is_inf(float(sp.time_limit)): return "Ride all %d checkpoints in order. No time limit on Easy; optional medals reward quick rides." % sp.checkpoints.size()
+			return "Ride all %d checkpoints in order within %d seconds. Optional medals and your best time never change the story reward." % [sp.checkpoints.size(), int(sp.time_limit)]
 		"batting": return "Watch ten pitches and time each swing at the plate. %s contacts pass; retry for free." % ["Four", "Five", "Six"][clampi(int(sp.get("contacts", 4)) - 4, 0, 2)]
 		"plan": return "Meet every need using at most %d spaces, then submit your plan." % int(sp.capacity)
 		"stencil": return "Match all nine pads to their targets, then pull the finished print."
@@ -108,7 +110,9 @@ static func activity_goal(sp: Dictionary) -> String:
 		"hop":
 			var timing := " Beat %d s for Gold." % int(sp.gold_seconds) if sp.has("gold_seconds") else " There is no timer to beat."
 			return "Climb the floating course on foot and collect all %d %s. Falling just drops you to the ground; climb back up.%s" % [sp.collect.size(), sp.get("item_name", "items"), timing]
-		"tricks": return "Score %d points in %d seconds on the ramps. Optional: grab all %d letters of %s. A bike is lent to you if you need one." % [int(sp.target), int(sp.get("time_limit", 90)), str(sp.get("word", "REEDY")).length(), sp.get("word", "REEDY")]
+		"tricks":
+			if is_inf(float(sp.get("time_limit", 90))): return "Score %d points on the ramps at your own pace. A bike is lent to you if you need one." % int(sp.target)
+			return "Score %d points in %d seconds on the ramps. Optional: grab all %d letters of %s. A bike is lent to you if you need one." % [int(sp.target), int(sp.get("time_limit", 90)), str(sp.get("word", "REEDY")).length(), sp.get("word", "REEDY")]
 		"build": return "Carry each piece onto the ground grid in the world. Keep a path from IN to OUT and meet the goals; several arrangements work."
 		"district": return "%s at the Future home sign on Falls Street opens Build the District (%s). Every job saves as you go; leave and come back any time." % [action("use"), " and ".join(PackedStringArray(sp.get("stages", [])))]  # b36 DISTRICT
 	return "Complete the task at the marker, then follow the next objective."

@@ -129,6 +129,7 @@ func entries() -> Array:
 		out.append({"id": story[i] if i < story.size() else "story_%d" % (i + 1), "source": "story", "name": "Story ear %d" % (i + 1),
 			"place": "", "hint": "Finish a story mission.", "found": i < story.size(), "price": 0})
 	for e in hidden:
+		if not preload("res://content/difficulty.gd").pickup_available(main, e): continue
 		out.append({"id": e.id, "source": "hidden", "name": e.name, "place": e.place, "hint": e.hint, "found": e.id in mine, "price": 0})
 	var prices: Array = shop.get("prices", [])
 	for i in prices.size():
@@ -168,7 +169,7 @@ func _physics_process(dt: float):
 	for e in hidden:
 		var q := Vector2(float(e.pos[0]), float(e.pos[2]))
 		var d := Vector2(p.global_position.x, p.global_position.z).distance_to(q)
-		if e.id in mine or d > DRAW_M:
+		if e.id in mine or d > DRAW_M or not preload("res://content/difficulty.gd").pickup_available(main, e):
 			if pickups.has(e.id):
 				pickups[e.id].queue_free()
 				pickups.erase(e.id)
@@ -191,8 +192,7 @@ func _make_pickup(at: Vector3) -> Node3D:
 	var ear := Node3D.new()
 	ear.name = "Ear"
 	n.add_child(ear)
-	GLINT.ear_mesh(ear, Vector3(-0.1, 0, 0), 1.0).rotation_degrees = Vector3(0, 0, 10)
-	GLINT.ear_mesh(ear, Vector3(0.1, 0, 0), 1.0).rotation_degrees = Vector3(0, 0, -10)
+	GLINT.ear_mesh(ear)
 	GLINT.star(n, Vector3.UP * 1.45, Color(1.0, 0.84, 0.4), 700.0, 0.8)
 	GLINT.beam(n, Vector3.ZERO, Color(1.0, 0.8, 0.35), 24.0, 700.0)
 	return n

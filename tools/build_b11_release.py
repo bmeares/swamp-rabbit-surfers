@@ -76,7 +76,7 @@ Measured daytime city route: b10.1 Ultra 11.4 FPS; b11 32-34 FPS. This does not 
 
 Left stick move; right stick look; A jump; X use; L3 sprint; Y tap/hold vehicle picker.
 Start pause/resume; A select; B back. Back/View opens the map; right stick pans; LB/RB zoom.
-D-pad up quests, down taxi, left Three Parks Loop. R3 Photo Mode; B exits.
+D-pad up quests, down taxi. R3 Photo Mode; B exits.
 B descends with jetpack/dives in water/deploys paraglider while falling. RB hammock.
 Photo: LB/RB zoom, Y grid, D-pad grade/frame, RT postcard.
 Keyboard and touch controls are also supported.

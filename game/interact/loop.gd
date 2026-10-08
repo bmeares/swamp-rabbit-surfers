@@ -1,6 +1,6 @@
 # Three Parks Loop: Unity Park -> Falls Park -> Cleveland Park along the Swamp Rabbit Trail (A* over the
-# world.json trail lines, vertices within 6 m joined). R toggles a dashed route line on the ground and
-# on the map (M); the HUD shows the next park, distance and ETA by mode. Checkpoints (12 m) pay 50 Rabbit
+# world.json trail lines, vertices within 6 m joined). The optional route overlay
+# stays hidden; checkpoint rewards and trail signs remain. Checkpoints (12 m) pay 50 Rabbit
 # Bucks each, only in order; after Cleveland Park the loop starts over. Wayfinding: trail_sign props at
 # route junctions (a vertex with 3+ trail links, >= 200 m apart) naming the next park and its distance.
 extends Node
@@ -94,9 +94,6 @@ func tick(_dt: float):
 	if route.is_empty():
 		return
 	var p: CharacterBody3D = ix.p
-	if Input.is_action_just_pressed("route_toggle") and not ControllerUI.blocks_gameplay():  # b33: D-pad left inside a menu is navigation
-		shown = not shown
-		ix.main.msg = "Three Parks Loop route %s (R)" % ("on" if shown else "off")
 	line.visible = shown
 	if overlay:
 		overlay.visible = shown

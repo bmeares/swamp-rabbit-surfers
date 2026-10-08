@@ -360,7 +360,7 @@ func _update_banner():
 			goal = "%s to jump · steer in the air · fall off and just climb back up" % BRIEFING.action("jump") if got < _items.size() else "Done!"
 		"tricks":
 			var left := maxf(0.0, float(run.time_left))
-			line = "%d pts  ·  %d:%02d" % [int(run.score), int(left) / 60, int(left) % 60]
+			line = "%d pts · No time limit" % int(run.score) if is_inf(left) else "%d pts  ·  %d:%02d" % [int(run.score), int(left) / 60, int(left) % 60]
 			if int(run.combo_points) > 0: line += "  ·  combo %d × %d" % [int(run.combo_points), int(run.combo_mult)]
 			var word: String = run.spec.get("word", "REEDY")
 			var letters := ""
@@ -625,7 +625,12 @@ func _tick_tricks(p: Node, dt: float):
 			run.score = int(run.score) + 250
 			_chime(880.0)
 			_pop("%s  +250" % item.label)
+	if is_inf(float(run.time_left)) and int(run.score) >= int(run.spec.target) and run.air.is_empty():
+		run.finish_in = 0.4
 	if float(run.time_left) <= 0.0:
+		if int(run.score) + int(run.combo_points) * maxi(1, int(run.combo_mult)) < int(run.spec.target) and not run.practice:
+			main().content._retry_missions([run.quest], "Time's up")
+			return
 		if not run.air.is_empty(): _land(p, run.air)
 		_bank_combo()
 		run.time_left = 0.0

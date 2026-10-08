@@ -232,6 +232,29 @@
       "builder": "assets-src/build_perry_ave_14.py",
       "address": "14 Perry Avenue",
       "note": "front gable bay and porch stand in front of the City footprint with their own -convcolonly boxes"
+    },
+    {
+      "id": "davenport",
+      "massing_slug": "dt_p0530_m0427",
+      "model": "res://assets/v3/heroes/davenport.glb",
+      "style": "brown_brick",
+      "reference": "https://www.nationalregister.sc.gov/greenville/S10817723022/index.htm",
+      "builder": "assets-src/downtown/build_davenport.py",
+      "anchor_xz": [
+        518.426,
+        -422.99
+      ],
+      "position": [
+        529.811,
+        16.854,
+        -426.934
+      ],
+      "height_m": 14.58,
+      "area_m2": 1068.0,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 12.05,
+      "triangles": 8080,
+      "bytes": 1003432
     }
   ]
 }

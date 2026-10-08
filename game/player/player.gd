@@ -1019,8 +1019,10 @@ func _drive(dt):
 	stamina = clampf(stamina + (-drain if sprinting else STAMINA_REGEN * regen_mult * gear_regen) * dt, 0.0, 1.0)
 	var top: float = m.speed * sprint_mult(mode, sprinting) * speed_mult * gear_speed
 	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3)
-	speed = move_toward(speed, target, m.accel * dt * (2.0 if absf(target) < absf(speed) else 1.0))
 	var floor := grounded()
+	# Airborne riders carry launch momentum through sprint release or exhausted stamina.
+	if floor or mode == "jetpack":
+		speed = move_toward(speed, target, m.accel * dt * (2.0 if absf(target) < absf(speed) else 1.0))
 	if air_tricks and not floor:  # trick park (content/mission_arena.gd): steering in the air spins the rider, not the line
 		air_spin += deg_to_rad(AIR_SPIN_RATE) * steer * dt
 	else:
@@ -1241,6 +1243,22 @@ func _bus_push():
 		speed = minf(speed, 0.6)
 	elif Vector2(fwd.x, fwd.z).dot(out.normalized()) > 0.3 and speed < 0.0:
 		speed = maxf(speed, -0.6)
+
+# Freeze on the support surface, clearing hop and kerb offsets before dialogue.
+func ground_for_conversation():
+	var m := get_node_or_null("/root/Main")
+	if m == null: return
+	var support: Vector3 = m.ground(Vector2(global_position.x, global_position.z), false, true, global_position.y)
+	if support.is_finite(): global_position = support
+	velocity = Vector3.ZERO
+	speed = 0.0
+	throttle = 0.0
+	stop_trick()
+	ground_lift = 0.0
+	_step_smooth = 0.0
+	_hop_pulse = 0.0
+	if visual: visual.position.y = 0.0
+	reset_physics_interpolation()
 
 var ground_lift := 0.0
 func _ride_height(dt: float):

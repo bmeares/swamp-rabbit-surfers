@@ -492,6 +492,7 @@ func _npc_swap(st: Dictionary):
 			if ap and ap.has_animation("idle"):  # as npc_body leaves it
 				ap.active = true
 				ap.play("idle")
+		if main.cutscenes and main.cutscenes.resident_hidden(id): node.visible = false
 		add_child(node)
 		npcs[id] = node
 	for id in st.bodies:
@@ -684,6 +685,7 @@ static func _dress(path: String, n: Dictionary, col: Color, vis: Array) -> Node3
 		mi.visibility_range_end = vis[1]  # ~36k visible tris each at LOD0: only nearby residents draw
 	var ap: AnimationPlayer = g.find_children("*", "AnimationPlayer", true, false).front() if g.find_children("*", "AnimationPlayer", true, false) else null
 	if ap:
+		preload("res://content/social_animation.gd").fix_wave(ap)
 		for c in ap.get_animation_list():
 			ap.get_animation(c).loop_mode = Animation.LOOP_LINEAR
 		ap.play("idle")
@@ -827,6 +829,11 @@ func _wander(dt: float):
 	var me_pos: Vector3 = main.me().global_position if main.me() else Vector3.INF
 	for id in npcs:
 		var node: Node3D = npcs[id]
+		if main.cutscenes:
+			if main.cutscenes.resident_hidden(id):
+				node.visible = false
+				continue
+			if main.cutscenes.active() and main.cutscenes.actors.get(id) == node: continue
 		if node.get_meta("talking", false):
 			_clip(node, "talk")
 			continue
@@ -1441,6 +1448,9 @@ func active_mission_summary() -> Dictionary:
 		if gp.get("visible", false):
 			out.progress_label = str(gp.get("label", ""))
 			out.progress = (float(stp) + clampf(float(gp.get("value", 0)) / maxf(1.0, float(gp.get("max", 1))), 0.0, 1.0)) / float(maxi(n, 1))
+		if DIFF.level(main) > DIFF.EASY:
+			var left := maxf(0.0, DIFF.mission_seconds(main, q) - float(quests[id].get("elapsed", 0.0)))
+			out.objective += " · Time left %d:%02d" % [int(left) / 60, int(left) % 60]
 	elif is_chapter(id):
 		out.step_text = "Final chapter" if id == FINAL_CHAPTER else "Chapter %d of %d" % [chapter_number(id), STORY_CHAIN.size()]
 	return out
@@ -1763,7 +1773,102 @@ func _name(id: String) -> String:
 			return data[k][id].name
 	return id.replace("_", " ")
 
+var _mission_resetting := false
+var _mission_rider: Node3D
+
+func _mission_clock(p: Node3D, dt: float):
+	if p != _mission_rider:
+		_mission_rider = p
+		if not p.knocked.is_connected(_mission_hit): p.knocked.connect(_mission_hit)
+	if _mission_resetting or DIFF.level(main) == DIFF.EASY: return
+	if p.parked or ControllerUI.blocks_gameplay() or (main.cutscenes and main.cutscenes.active()): return
+	for id in st().quests.keys():
+		var q: Dictionary = data.quests.get(id, {})
+		if q.is_empty(): continue
+		var qs: Dictionary = st().quests[id]
+		qs.elapsed = float(qs.get("elapsed", 0.0)) + dt
+		if float(qs.elapsed) >= DIFF.mission_seconds(main, q):
+			_retry_missions([id], "Time's up")
+			return
+
+func _mission_hit(_side: float):
+	if DIFF.level(main) == DIFF.EASY or _mission_resetting or st().quests.is_empty(): return
+	_retry_missions(st().quests.keys(), "Hit by a car", true)
+
+func _retry_missions(ids: Array, reason: String, wait_for_fall := false):
+	if _mission_resetting: return
+	_mission_resetting = true
+	var p: Node3D = main.me()
+	while wait_for_fall and is_instance_valid(p) and p.knock_t > 0.0:
+		await get_tree().physics_frame
+	if not is_instance_valid(p) or main.me() != p or DIFF.level(main) == DIFF.EASY:
+		_mission_resetting = false
+		return
+	ids = ids.filter(func(id): return st().quests.has(id) and data.quests.has(id))
+	if ids.is_empty():
+		_mission_resetting = false
+		return
+	p.parked = true
+	var fade := preload("res://ui/cutscene_player.gd").new()
+	add_child(fade)
+	fade.accept_input = false
+	await fade.fade_to(1.0, 0.35)
+	if not is_instance_valid(p) or main.me() != p or DIFF.level(main) == DIFF.EASY:
+		await fade.fade_to(0.0, 0.2)
+		fade.queue_free()
+		if is_instance_valid(p): p.parked = false
+		_mission_resetting = false
+		return
+	close_talk()
+	if main.world_missions:
+		main.world_missions.arena.cancel()
+		main.world_missions.cleanup_game.clear()
+		main.world_missions._cancel_session(false)
+		main.world_missions._last_route = ""
+	if main.lifestyle:
+		main.lifestyle.concert_time = -1.0
+		main.lifestyle.end_story_concert()
+		main.lifestyle.close_panel()
+	for r in rings: if is_instance_valid(r[0]): r[0].queue_free()
+	rings.clear()
+	for id in ids:
+		var tier := int(st().quests[id].get("tier", DIFF.level(main)))
+		st().quests[id] = {"step": 0, "n": 0.0, "v": 36, "tier": tier, "elapsed": 0.0}
+	var giver: String = data.quests[ids[0]].get("giver", "")
+	var npc_node: Node3D = npcs.get(giver)
+	var at: Vector3 = npc_node.global_position if is_instance_valid(npc_node) else story_meeting(giver)
+	if at.is_finite():
+		var front: Vector3 = -npc_node.global_basis.z if is_instance_valid(npc_node) else Vector3.FORWARD
+		var spot: Vector2 = main._travel_open_xz(xz(at + front * 3.0))
+		if spot.is_finite():
+			var w = main.get_node("World")
+			w.terrain.stream(spot)
+			var previous := p.global_position
+			p.global_position = main.ground(spot)
+			if p.cam: p.cam.global_position += p.global_position - previous
+			p._cam_fresh = true
+			w.stream_focus = spot
+			w.stream([spot])
+			while w.ring_progress(spot, 16.0, false) < 1.0:
+				await get_tree().process_frame
+			w.update_colliders([p.global_position])
+			await get_tree().physics_frame
+			p.rotation.y = atan2(p.global_position.x - at.x, p.global_position.z - at.z)
+	p.ground_for_conversation()
+	p.parked = true
+	last_pos = xz(p.global_position)
+	for id in ids: _step_begin(id)
+	commit("%s. Mission restarted at the beginning." % reason)
+	await fade.fade_to(0.0, 0.35)
+	fade.queue_free()
+	p.parked = false
+	_mission_resetting = false
+	if "q_steve_concert" in ids and main.lifestyle: main.lifestyle.start_story_concert.call_deferred("q_steve_concert")
+	if "q_mary_parade" in ids and main.lifestyle: main.lifestyle.choose_story_parade.call_deferred()
+
 func _quest_tick(p: Node3D, dt: float):
+	_mission_clock(p, dt)
+	if _mission_resetting or p.knock_t > 0.0: return
 	var here := xz(p.global_position)
 	var moved := 0.0 if last_pos == null else minf(here.distance_to(last_pos), 60.0 * dt)  # teleports don't count
 	last_pos = here

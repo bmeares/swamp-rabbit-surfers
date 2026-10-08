@@ -109,10 +109,17 @@ func time_limit(sp: Dictionary) -> float:
 	return DIFF.time_limit(main, float(sp.get("time_limit", 240.0)))
 
 func tiered(sp: Dictionary) -> Dictionary:
-	if DIFF.level(main) == DIFF.EASY: return sp
-	var out := sp.duplicate()
-	if sp.has("time_limit") and sp.get("activity", "") == "timed_route": out.time_limit = time_limit(sp)
+	var out := sp.duplicate(true)
+	if sp.has("time_limit") and sp.get("activity", "") in ["timed_route", "tricks"]: out.time_limit = time_limit(sp)
 	if sp.has("target") and sp.get("activity", "") == "tricks": out.target = DIFF.score_target(main, int(sp.target))
+	if sp.get("activity", "") == "hop" and sp.has("course") and not sp.course.is_empty():
+		var origin: Array = sp.course[0]
+		var gap := DIFF.hop_spacing(main)
+		for rows in [out.course, out.get("collect", [])]:
+			for row in rows:
+				row[0] = float(origin[0]) + (float(row[0]) - float(origin[0])) * gap
+				row[2] = float(origin[2]) + (float(row[2]) - float(origin[2])) * gap
+				row[1] = float(origin[1]) + (float(row[1]) - float(origin[1])) * (1.0 + (gap - 1.0) * 0.35)
 	if sp.get("activity", "") == "batting": out.contacts = DIFF.batting_contacts(main)
 	return out
 
@@ -487,7 +494,7 @@ func _open_activity(id: String, index: int, practice := false, bonus: Dictionary
 			_button(sp.get("begin", "Start"), _start_arena)
 		"route", "timed_route":
 			_label(sp.get("brief", ""))
-			_label("Follow the %d checkpoints in order. Finish within %d seconds for Bronze; Silver and Gold are optional. Retries cost nothing. The timer pauses in menus." % [sp.checkpoints.size(), int(time_limit(sp))] if sp.activity == "timed_route" else "Release movement inside each marker until the hold bar fills. The next stop appears automatically. There is no time limit.")
+			_label("Follow the %d checkpoints in order. Finish within %d seconds for Bronze; Silver and Gold are optional. Retries cost nothing. The timer pauses in menus." % [sp.checkpoints.size(), int(time_limit(sp))] if sp.activity == "timed_route" and is_finite(time_limit(sp)) else "Release movement inside each marker until the hold bar fills. The next stop appears automatically. Easy has no time limit; Medium and Hard have a mission timer.")
 			for i in sp.checkpoints.size(): _label("%d. %s · hold %.1f s" % [i + 1, sp.checkpoints[i].label, sp.checkpoints[i].hold_seconds])
 			_button("Begin the route", _start_route)
 	if is_instance_valid(submit_button): _pin_submit()
@@ -1185,13 +1192,14 @@ func route_status(id: String) -> Dictionary:
 				progress = "Hold still · %.1f / %.1f s" % [minf(float(r.dwell), hold), hold]
 		else:
 			progress = "Stop %d/%d · %s away · Then hold %.1f s" % [index + 1, sp.checkpoints.size(), preload("res://ui/units.gd").distance(distance), hold]
-	if sp.activity == "timed_route":
+	if sp.activity == "timed_route" and is_finite(time_limit(sp)):
 		instruction += " · %.1f / %d s" % [float(r.elapsed), int(time_limit(sp))]
 		progress += " · Timer %.1f s" % float(r.elapsed)
 	return {"phase": phase, "index": index, "total": sp.checkpoints.size(), "fraction": fraction, "instruction": instruction, "progress": progress}
 
 func _process(dt: float):
 	if not main or not main.get("content") or not main.get("lifestyle"): return
+	if main.content._mission_resetting or (main.me() and main.me().knock_t > 0.0): return
 	arena.sync(dt)
 	if main.free_play(): return
 	cleanup_game.sync(dt)
@@ -1242,6 +1250,9 @@ func _tick_route(id: String, dt: float):
 			main.content.commit("Leg resumed. Follow the next route marker.")
 		return
 	r.elapsed = float(r.elapsed) + dt
+	if sp.activity == "timed_route" and float(r.elapsed) >= time_limit(sp):
+		main.content._retry_missions([id], "Time's up")
+		return
 	r.distance = float(r.distance) + minf(moved, 30.0 * dt)
 	var required := maxf(4.0, Vector2(origin.x - dest.x, origin.z - dest.z).length() * 0.45)
 	var near: bool = Vector2(here.x - dest.x, here.z - dest.z).length() < float(stop.radius) and absf(here.y - dest.y) < 4.0

@@ -840,7 +840,14 @@ static func ear_icon(ci: CanvasItem, c: Vector2, s := 1.0, on := true, tilt := 0
 		ci.draw_colored_polygon(outer, fur)
 		ci.draw_polyline(outer + PackedVector2Array([outer[0]]), rim, 1.2, true)
 		ci.draw_colored_polygon(_leaf(base + Vector2(0, -2.5 * s).rotated(a), 1.5 * s, 13.0 * s, a), inner)
-	ci.draw_circle(c + Vector2(0, 11.5 * s), 2.6 * s, fur)  # where the ears meet
+	var head := c + Vector2(0, 11.5 * s)
+	ci.draw_circle(head, 6.4 * s, fur)
+	ci.draw_arc(head, 6.4 * s, 0, TAU, 24, rim, 1.0, true)
+	var face := Color(0.25, 0.17, 0.12) if on else Color(TEXT, 0.25)
+	for side: float in [-1.0, 1.0]:
+		ci.draw_circle(head + Vector2(side * 2.4, -1.0) * s, 0.9 * s, face)
+	ci.draw_circle(head + Vector2(0, 1.5) * s, 1.1 * s, inner)
+	ci.draw_line(head + Vector2(0, 2.3) * s, head + Vector2(0, 3.5) * s, face, s, true)
 
 static func _leaf(base: Vector2, hw: float, h: float, a: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()

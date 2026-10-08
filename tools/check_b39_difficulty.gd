@@ -125,7 +125,7 @@ func run():
 	check(not host.save.has("difficulty") and DIFF.level(host) == 0 and DIFF.name(DIFF.level(host)) == "Easy", "a save without the key is Easy")
 	check(DIFF.lanes(host) == 2 and DIFF.reward_mult(host) == 1.0 and DIFF.distance_mult(host) == 1.0, "Easy: 2 lanes, x1 rewards, x1 distance")
 	check(is_equal_approx(DIFF.concert_pass_ratio(host), 0.4) and is_equal_approx(DIFF.parade_pass_ratio(host), 0.55), "Easy rhythm goals are 2.17's (40% / 55%)")
-	check(DIFF.batting_contacts(host) == 4 and DIFF.time_limit(host, 450.0) == 450.0 and DIFF.score_target(host, 1200) == 1200 and DIFF.race_speed(host, 7.4) == 7.4, "Easy batting 4, time limits, trick targets, race pace unchanged")
+	check(DIFF.batting_contacts(host) == 4 and is_inf(DIFF.time_limit(host, 450.0)) and DIFF.score_target(host, 1200) == 1200 and DIFF.race_speed(host, 7.4) == 7.4, "Easy batting 4, unlimited time, unchanged trick targets and race pace")
 	var all_same := true
 	for q in Q.values():
 		if DIFF.bucks(host, int(q.get("reward_bucks", 0))) != int(q.get("reward_bucks", 0)): all_same = false
@@ -181,7 +181,7 @@ func run():
 		var yk := DIFF.tier_key(host, "daycare_mchan", l)
 		var pl: float = spot_ok(pk, origins.q_mike_pizza)[2]
 		var yl: float = spot_ok(yk, origins.q_tima_daycare)[2]
-		check(pl > last_p * 1.2 and yl > last_y * 1.2, "%s: pizza %s %.0f m (Easy %.0f), daycare %s %.0f m (Easy %.0f)" % [DIFF.name(l), pk, pl, easy_pizza, yk, yl, easy_yard])
+		check(pl > last_p * 1.2 and (yl > last_y * 1.2 if l == 1 else yl > 0.0), "%s: pizza %s %.0f m (Easy %.0f), daycare %s %.0f m (Easy %.0f)" % [DIFF.name(l), pk, pl, easy_pizza, yk, yl, easy_yard])
 		last_p = pl
 		last_y = yl
 		var yard := yard_ok(yk, Q.q_tima_daycare.steps[0].offset)

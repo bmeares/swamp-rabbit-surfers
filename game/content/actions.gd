@@ -173,28 +173,70 @@ func make_clip(p: Node, item: Array):
 	anim.length = 2.0
 	anim.loop_mode = Animation.LOOP_LINEAR
 	var kind: String = item[3]
+	var sk: Skeleton3D = p.rider_skel
+	var path := String(p.rider_anim.get_node(p.rider_anim.root_node).get_path_to(sk))
+	var tracks := {}
+	for t in range(anim.get_track_count() - 1, -1, -1):
+		var bone := String(anim.track_get_path(t)).get_slice(":", 1)
+		if bone.begins_with("upper_arm.") or bone.begins_with("forearm.") or bone.begins_with("hand."):
+			anim.remove_track(t)
 	for side in ["L", "R"]:
-		for bone in ["upper_arm." + side, "forearm." + side]:
-			var index: int = p.rider_skel.find_bone(bone)
-			if index < 0: continue
-			for t in range(anim.get_track_count() - 1, -1, -1):
-				if String(anim.track_get_path(t)).ends_with(":" + bone) and anim.track_get_type(t) == Animation.TYPE_ROTATION_3D: anim.remove_track(t)
-			var track := anim.add_track(Animation.TYPE_ROTATION_3D)
-			anim.track_set_path(track, NodePath(String(p.rider_anim.get_node(p.rider_anim.root_node).get_path_to(p.rider_skel)) + ":" + bone))
-			for k in 9:
-				var phase: float = k * TAU / 8
-				var angle := -0.6
-				if kind in ["dance", "sing", "wave", "stretch", "yoga"]: angle = -1.0 + sin(phase) * 0.65
-				elif kind in ["knit", "laptop", "garden", "cook", "dog", "cat", "baby"]: angle = -0.65 + sin(phase * 2) * 0.18
-				elif kind == "cup": angle = -0.9 + sin(phase) * 0.3
-				elif kind == "rope": angle = phase
-				elif item[2] == "lie": angle = 0
-				anim.rotation_track_insert_key(track, k * 0.25, p.rider_skel.get_bone_rest(index).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, angle))
+		for part in ["upper_arm", "forearm", "hand"]:
+			var bone: String = part + "." + side
+			var rotation := anim.add_track(Animation.TYPE_ROTATION_3D)
+			var position := anim.add_track(Animation.TYPE_POSITION_3D)
+			anim.track_set_path(rotation, NodePath(path + ":" + bone))
+			anim.track_set_path(position, NodePath(path + ":" + bone))
+			tracks[bone] = [rotation, position]
+	var scale: float = sk.get_bone_global_rest(sk.find_bone("hips")).origin.y / 0.98
+	for k in 9:
+		var time := k * 0.25
+		p.rider_anim.play(item[2])
+		p.rider_anim.seek(fposmod(time, p.rider_anim.get_animation(item[2]).length), true)
+		p.rider_anim.advance(0.0)
+		sk.force_update_all_bone_transforms()
+		for side in ["L", "R"]:
+			var names := ["upper_arm." + side, "forearm." + side, "hand." + side]
+			var rest := []
+			for bone in names: rest.append(sk.get_bone_global_rest(sk.find_bone(bone)))
+			var shoulder: Vector3 = sk.get_bone_global_pose(sk.find_bone(names[0])).origin
+			var wrist := _activity_wrist(kind, side, time * PI, scale, shoulder)
+			if item[2] == "lie": wrist = sk.get_bone_global_pose(sk.find_bone(names[2])).origin
+			var upper: float = rest[0].origin.distance_to(rest[1].origin)
+			var lower: float = rest[1].origin.distance_to(rest[2].origin)
+			if shoulder.distance_to(wrist) >= upper + lower:
+				wrist = shoulder + (wrist - shoulder).normalized() * (upper + lower - .001)
+			var elbow := preload("res://player/locomotion.gd").joint(shoulder, wrist, upper, lower, Vector3.DOWN + Vector3(.3 if side == "L" else -.3, 0, 0))
+			var points := [shoulder, elbow, wrist]
+			var parent: Transform3D = sk.get_bone_global_pose(sk.get_bone_parent(sk.find_bone(names[0])))
+			for j in 3:
+				var direction: Vector3 = (points[j+1] - points[j]).normalized() if j < 2 else (wrist - elbow).normalized()
+				var original: Vector3 = (rest[j+1].origin - rest[j].origin).normalized() if j < 2 else rest[j].basis.y.normalized()
+				var pose := Transform3D(Basis(Quaternion(original, direction)) * rest[j].basis, points[j])
+				var local := parent.affine_inverse() * pose
+				anim.rotation_track_insert_key(tracks[names[j]][0], time, local.basis.get_rotation_quaternion())
+				anim.position_track_insert_key(tracks[names[j]][1], time, local.origin)
+				parent = pose
 	var lib := AnimationLibrary.new()
 	lib.add_animation("pose", anim)
 	if p.rider_anim.has_animation_library("activity"): p.rider_anim.remove_animation_library("activity")
 	p.rider_anim.add_animation_library("activity", lib)
 	p.hold_clip = "activity/pose"
+
+# Targets use the same forward (-Z) space as the activity's visible props.
+static func _activity_wrist(kind: String, side: String, phase: float, scale: float, shoulder: Vector3) -> Vector3:
+	var sign := 1.0 if side == "L" else -1.0
+	var target := Vector3(sign * .16, .85, -.32)
+	if kind == "laptop": target = Vector3(sign * .14, .76 + sin(phase * 2) * .015, -.35)
+	elif kind in ["knit", "cook", "garden", "dog", "cat", "baby"]:
+		target = Vector3(sign * .16, (.58 if kind in ["garden", "dog", "cat"] else .88) + sin(phase * 2) * .035, -.38)
+	elif kind == "cup":
+		if side == "L": return shoulder + Vector3(.06, -.48, -.05) * scale
+		target = Vector3(.24, 1.18 + sin(phase) * .1, -.22)
+	elif kind == "fish": target = Vector3(sign * .2, 1.12, -.40)
+	elif kind == "rope": target = Vector3(sign * .38, 1.0 + cos(phase) * .15, -.12 + sin(phase) * .22)
+	elif kind in ["dance", "sing", "stretch", "yoga"]: target = Vector3(sign * (.32 + sin(phase) * .1), 1.15 + cos(phase) * .2, -.28)
+	return target * scale
 
 func stop():
 	if active == "": return

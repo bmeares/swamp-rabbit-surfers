@@ -23,6 +23,7 @@ const TARGET := {
 const FOG_HOURS := Vector3(5.5, 8.5, 9.0)  # fog on, starts lifting, gone
 const PATCH_R := 150.0                     # m from the river / 300 m from Furman Lake center
 const PATCH_GAIN := 3.0                    # fog_density adds this x patch strength near the camera
+const RAIN_HOURS := Vector2(0.5, 1.25)  # short showers: 30–75 game minutes
 const DRY_S := 300.0                       # real s from soaked to dry
 
 var state := "clear"
@@ -35,6 +36,7 @@ var snow_cover := 0.0            # gradual light dusting on roads, roofs and fol
 var crowd_mult := 1.0
 var wx_seed := 20260925
 var forced = null          # state name, or null for the daily plan
+var _final_weather := {}  # clock and override borrowed by the last mission
 var remote := false        # client: the host's snapshot drives us
 var transition_s := 180.0
 var hour := 12.0           # standalone clock (no env)
@@ -142,20 +144,27 @@ func plan(d: int, s: String) -> Array:
 			if base == "rain":
 				var a := 12.0 + r.randf() * 4.0
 				p.append([a, "rain"])
-				p.append([a + 2.0 + r.randf() * 3.0, "overcast" if r.randf() < 0.4 else "clear"])
+				p.append([a + r.randf_range(RAIN_HOURS.x, RAIN_HOURS.y), "overcast" if r.randf() < 0.4 else "clear"])
 		"summer":
 			if r.randf() < 0.6: p.append([12.5, "hazy"])
 			if r.randf() < 0.1:
 				p.append([15.0, "rain"])
-				p.append([16.5, "hazy"])
-			if r.randf() < 0.25: p.append([19.0, "storm"])
+				p.append([15.0 + r.randf_range(RAIN_HOURS.x, RAIN_HOURS.y), "hazy"])
+			if r.randf() < 0.25:
+				p.append([19.0, "storm"])
+				p.append([19.0 + r.randf_range(RAIN_HOURS.x, RAIN_HOURS.y), "clear"])
 			p.append([22.5, "clear"])
 		"winter":
 			var base: String = "clear" if r.randf() < 0.5 else ("overcast" if r.randf() < 0.8 else "rain")
-			p.append([7.0, base])
+			p.append([7.0, "overcast" if base == "rain" else base])
+			if base == "rain":
+				var a := 10.0 + r.randf() * 3.0
+				p.append([a, "rain"])
+				p.append([a + r.randf_range(RAIN_HOURS.x, RAIN_HOURS.y), "overcast"])
 			if r.randf() < 0.08:
 				p.append([9.0 + r.randf() * 3.0, "snow"])
 				p.append([15.5, "overcast"])
+	p.sort_custom(func(a, b): return a[0] < b[0])
 	return p
 
 func planned(h: float) -> String:
@@ -213,7 +222,36 @@ func _process(dt: float):
 	_process_body(dt)
 	PerfTelemetry.add(&"weather", Time.get_ticks_usec() - _pt)
 
+# Keep the final chapter, its queued conclusion and the whole finale in the same sunny afternoon.
+# Restore the normal clock and weather override once the scene chain has finished.
+func _final_daylight():
+	var m := get_tree().root.get_node_or_null("Main")
+	var locked := false
+	if m and m.get("content"):
+		var c = m.content
+		var cs = m.get("cutscenes")
+		locked = c.st().quests.has("q_knox_district")
+		if cs:
+			locked = locked or cs.playing in ["pre:q_knox_district", "post:q_knox_district", "finale"]
+			locked = locked or (c.quest_completed("q_knox_district") and cs.wants_finale())
+	var e := env()
+	if locked and e:
+		if _final_weather.is_empty():
+			_final_weather = {"hour": e.hour, "frozen": e.frozen, "forced": forced}
+		if absf(e.hour - 14.0) > 0.001: e.set_hour(14.0)
+		e.frozen = true
+		force("clear")
+		_flash_left = 0.0
+		if flash: flash.visible = false
+	elif not _final_weather.is_empty():
+		if e:
+			e.set_hour(float(_final_weather.hour))
+			e.frozen = _final_weather.frozen
+		forced = _final_weather.forced
+		_final_weather.clear()
+
 func _process_body(dt: float):
+	if not remote: _final_daylight()
 	var h := now_hour()
 	if not remote:
 		var s: String = forced if forced != null else planned(h)

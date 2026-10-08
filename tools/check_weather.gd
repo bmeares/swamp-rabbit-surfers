@@ -60,6 +60,14 @@ func _initialize():
 				if e[1] == "snow": wrong += int(s != "winter")
 				if e[1] == "storm": wrong += int(s != "summer" or e[0] < 17.0)
 	ok("plans", wrong == 0 and n > 50 and counts.get("snow", 0) < 60, "365 days x 4 seasons: %s" % [counts])
+	var short_rain := true
+	for season_name in ["spring", "summer", "fall", "winter"]:
+		for d in 365:
+			var entries: Array = wx.plan(d, season_name)
+			for i in entries.size():
+				if entries[i][1] in ["rain", "storm"]:
+					short_rain = short_rain and i + 1 < entries.size() and entries[i + 1][0] - entries[i][0] <= 1.25
+	ok("showers", short_rain, "All seasonal showers and storms end within 75 game minutes")
 	# crowd hint
 	ev.set_date(ev.epoch.year if ev.epoch.month <= 10 else ev.epoch.year + 1, 10, 10, 12.0)
 	var mid: Vector2 = ev.path_at(ev.main_st_path(["hyatt_regency", "fluor_field"]), 500.0)[0]

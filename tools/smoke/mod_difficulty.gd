@@ -46,7 +46,7 @@ func run(smoke) -> void:
 	s.check(not host.save.has("difficulty") and DIFF.level(host) == 0 and DIFF.name(0) == "Easy" and DIFF.name(1) == "Medium" and DIFF.name(2) == "Hard", "a save without the key is Easy; names Easy / Medium / Hard")
 	s.check(DIFF.lanes(host) == 2 and DIFF.reward_mult(host) == 1.0 and DIFF.distance_mult(host) == 1.0 and is_equal_approx(DIFF.concert_pass_ratio(host), 0.4) and is_equal_approx(DIFF.parade_pass_ratio(host), 0.55),
 		"Easy: 2 lanes, x1 rewards and distance, 2.17 rhythm goals (40% / 55%)")
-	s.check(DIFF.batting_contacts(host) == 4 and DIFF.time_limit(host, 450.0) == 450.0 and DIFF.score_target(host, 1200) == 1200, "Easy batting, time limits and trick targets unchanged")
+	s.check(DIFF.batting_contacts(host) == 4 and is_inf(DIFF.time_limit(host, 450.0)) and DIFF.score_target(host, 1200) == 1200, "Easy batting, unlimited time and unchanged trick targets")
 	var p5 = c.place("story:pizza_5")
 	s.check(p5 is Vector3 and Vector2(p5.x, p5.z).distance_to(Vector2(-321, 905)) < 0.5 and c.victory_entry("q_mike_pizza").bucks == 400, "Easy pizza goes to 5 McHan St and pays 400")
 	for l in [1, 2]:

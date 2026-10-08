@@ -147,7 +147,7 @@ func all_secrets() -> Array:
 	for e in data.ears: out.append(e.merged({"kind": "ear"}))
 	for e in data.caches: out.append(e.merged({"kind": "cache"}))
 	for e in data.legacy: out.append(e.merged({"kind": "legacy"}))
-	return out
+	return out.filter(func(e): return preload("res://content/difficulty.gd").pickup_available(main, e))
 
 func is_found(e: Dictionary) -> bool:
 	var s := st()

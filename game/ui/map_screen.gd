@@ -679,7 +679,7 @@ func pad_input(e: InputEvent) -> bool:
 	if not (e is InputEventJoypadButton) or not e.pressed: return false
 	ControllerUI.pad_active = true
 	# main.gd polls actions (LB is also "map", the toggle): a button the map consumes must not reach them.
-	for action in ["map", "jump", "use", "interact", "cycle_mode", "photo", "read_book", "hammock", "call_taxi", "quest_log", "bell", "route_toggle"]:
+	for action in ["map", "jump", "use", "interact", "cycle_mode", "photo", "read_book", "hammock", "call_taxi", "quest_log", "bell"]:
 		if e.button_index not in [JOY_BUTTON_B, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_START] and e.is_action(action): Input.action_release(action)
 	if _pad_search:
 		match e.button_index:

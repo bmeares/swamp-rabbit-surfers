@@ -1242,7 +1242,7 @@ func _update_festival_walkers():
 # street (market murmur for the Saturday Market, the busier crowd for the big festivals), and a small pool of grill
 # steam plumes (6 CPU particle emitters, 10 quads each) hops to the food tents nearest the camera at Fall for Greenville.
 const BEDS := {"saturday_market": ["market_crowd_distant", -8.0], "artisphere": ["people_murmur", -6.0],
-	"fall_for_greenville": ["market_crowd_distant", -3.0], "christmas_parade": ["res://assets/audio/parade/parade_street_cheer.ogg", -12.0]}
+	"christmas_parade": ["res://assets/audio/parade/parade_street_cheer.ogg", -12.0]}
 const STEAM_POOL := 6
 var _bed: AudioStreamPlayer3D
 var _bed_id := ""

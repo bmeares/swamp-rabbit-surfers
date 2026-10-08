@@ -56,15 +56,20 @@ static func bake(skeleton: Skeleton3D, path: String, clip: String) -> Animation:
 		var moving := clip in ["walk","run","sprint"]
 		var scale: float = rest.hips.origin.y / .98
 		var amplitude: float = {"walk":.32,"run":.38,"sprint":.43}.get(clip,0.0) * scale
-		var lift: float = {"walk":.12,"run":.23,"sprint":.3}.get(clip,.12) * scale
+		var lift: float = {"walk":.12,"run":.42,"sprint":.50}.get(clip,.12) * scale
 		var stance: float = GAITS[clip][1] if moving else .5
-		var lean: float = {"walk":.035,"run":.10,"sprint":.17,"fall":.08,"land":.12}.get(clip,0.0)
+		var lean: float = {"walk":.035,"run":.16,"sprint":.22,"fall":.08,"land":.12}.get(clip,0.0)
 		var hips: Vector3 = rest.hips.origin
 		hips.y -= ({"walk":.06,"run":.115,"sprint":.145}.get(clip,.10)) * scale
 		if moving:
 			var reach: float = rest["thigh.L"].origin.distance_to(rest["shin.L"].origin) + rest["shin.L"].origin.distance_to(rest["foot.L"].origin) - .001
 			hips.y = minf(hips.y, rest["foot.L"].origin.y + sqrt(reach*reach-amplitude*amplitude)-.013*scale)
-			hips.y += .012 * scale * cos(phase * 2)
+			if clip == "walk":
+				hips.y += .012 * scale * cos(phase * 2)
+			else:
+				# A short flight between alternating contacts gives running its bounce.
+				var flight := clampf((fposmod(cycle, .5) - stance) / (.5 - stance), 0.0, 1.0)
+				hips.y += (.055 if clip == "run" else .075) * scale * sin(flight * PI)
 		if clip == "land": hips.y = rest.hips.origin.y - .14 * scale * sin(cycle * PI)
 		var spine: Vector3 = hips + (rest.spine.origin-rest.hips.origin)
 		var torso := Basis(Vector3.RIGHT, -lean)
@@ -77,13 +82,19 @@ static func bake(skeleton: Skeleton3D, path: String, clip: String) -> Animation:
 			var t := fposmod(cycle + (0.0 if side == "L" else .5), 1.0)
 			var hip: Vector3 = hips + rest["thigh."+side].origin-rest.hips.origin
 			var ankle: Vector3 = rest["foot."+side].origin
+			var toe_pitch := 0.0
 			if moving:
 				if t < stance:
 					ankle.z += lerpf(-amplitude, amplitude, t/stance)
 				else:
 					var swing := (t-stance)/(1-stance)
 					ankle.z += lerpf(amplitude,-amplitude,smoothstep(0,1,swing))
-					ankle.y += lift*sin(swing*PI)
+					if clip == "walk":
+						ankle.y += lift*sin(swing*PI)
+					else:
+						# Heel folds up behind the hip, then the knee drives forward.
+						ankle.y += lift * pow(sin(swing * PI), .75)
+						toe_pitch = -.65 * sin(swing * PI)
 			elif clip == "fall": ankle += Vector3(0,.08,.08)*scale
 			var l1: float = rest["thigh."+side].origin.distance_to(rest["shin."+side].origin)
 			var l2: float = rest["shin."+side].origin.distance_to(rest["foot."+side].origin)
@@ -91,11 +102,13 @@ static func bake(skeleton: Skeleton3D, path: String, clip: String) -> Animation:
 			positions["thigh."+side] = hip
 			positions["shin."+side] = joint(hip,ankle,l1,l2,Vector3.FORWARD)
 			positions["foot."+side] = ankle
-			positions["toe."+side] = ankle + rest["toe."+side].origin-rest["foot."+side].origin
+			positions["toe."+side] = ankle + Basis(Vector3.RIGHT, toe_pitch) * (rest["toe."+side].origin-rest["foot."+side].origin)
 			ends["toe."+side] = positions["toe."+side] + Vector3(0,-.01,-.09)*scale
 			var shoulder: Vector3 = neck + torso*(rest["upper_arm."+side].origin-rest.neck.origin)
 			var swing: float = sin(phase + (0 if side == "L" else PI))
 			var wrist := shoulder + Vector3(sign*.06,-.44 if clip == "walk" else -.32,.20*swing if moving else -.12)*scale
+			if clip in ["run", "sprint"]:
+				wrist = shoulder + Vector3(sign * .09, -.19, -.10 + (.28 if clip == "run" else .34) * swing) * scale
 			if clip == "fall": wrist = shoulder + Vector3(sign*.18,-.26,-.12)*scale
 			var upper: float = rest["upper_arm."+side].origin.distance_to(rest["forearm."+side].origin)
 			var lower: float = rest["forearm."+side].origin.distance_to(rest["hand."+side].origin)

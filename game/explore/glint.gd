@@ -96,9 +96,17 @@ static func ear_mesh(parent: Node3D, at := Vector3.ZERO, scale := 1.0, glow := 0
 	s.height = 1.0
 	s.radial_segments = 12
 	s.rings = 6
-	_part(n, s, Vector3(0, 0.33, 0), gold_mat(glow), Vector3(0, 0, 0), Vector3(0.2, 0.7, 0.08))
-	_part(n, s, Vector3(0, 0.31, -0.025), flat_mat(Color("ffb07a"), 0.5), Vector3.ZERO, Vector3(0.11, 0.55, 0.04))
-	_part(n, s, Vector3(0, 0.0, 0), gold_mat(glow), Vector3.ZERO, Vector3(0.16, 0.12, 0.12))
+	# One gold rabbit head with paired ears; shared by world pickups, cart and store.
+	var gold := gold_mat(glow)
+	var pink := flat_mat(Color("ffb07a"), 0.5)
+	var dark := flat_mat(Color("513c28"))
+	_part(n, s, Vector3.ZERO, gold, Vector3.ZERO, Vector3(0.42, 0.36, 0.30)).name = "RabbitHead"
+	for side: float in [-1.0, 1.0]:
+		_part(n, s, Vector3(side * 0.11, 0.38, 0), gold, Vector3(0, 0, -side * 0.14), Vector3(0.17, 0.60, 0.12)).name = "RabbitEarLeft" if side < 0 else "RabbitEarRight"
+		_part(n, s, Vector3(side * 0.11, 0.39, -0.055), pink, Vector3(0, 0, -side * 0.14), Vector3(0.08, 0.44, 0.035))
+		_part(n, s, Vector3(side * 0.085, 0.035, -0.137), dark, Vector3.ZERO, Vector3(0.036, 0.045, 0.024))
+		_part(n, s, Vector3(side * 0.047, -0.067, -0.145), gold, Vector3.ZERO, Vector3(0.105, 0.088, 0.085))
+	_part(n, s, Vector3(0, -0.033, -0.197), pink, Vector3.ZERO, Vector3(0.047, 0.035, 0.025))
 	return n
 
 # The golden cache: a fat coin with a rabbit relief and a small pile under it.

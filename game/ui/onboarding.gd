@@ -213,7 +213,7 @@ func _layout():
 
 # --- the device glyph --------------------------------------------------------------------------------------------
 
-const PAD := {"sprint": ["LT", "pill"], "jump": ["A", "a"], "map": ["LB", "pill"], "photo": ["RB", "pill"]}
+const PAD := {"sprint": ["RT", "pill"], "jump": ["A", "a"], "map": ["LB", "pill"], "photo": ["RB", "pill"]}
 const KEYS := {"sprint": "Shift", "jump": "Space", "map": "M", "photo": "P"}
 
 func _draw_glyph():

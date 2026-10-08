@@ -194,6 +194,7 @@ static func dress(path: String, n: Dictionary, col: Color, vis: Array, skins_fal
 	build(g, t, keep, path, tint, vis, vis[0] > 0.0)
 	var ap: AnimationPlayer = g.find_children("*", "AnimationPlayer", true, false).front() if g.find_children("*", "AnimationPlayer", true, false) else null
 	if ap:
+		preload("res://content/social_animation.gd").fix_wave(ap)
 		personality(ap, str(n.get("idle", "")))
 		for c in ap.get_animation_list():
 			var an := ap.get_animation(c)
@@ -359,6 +360,22 @@ const GEAR = preload("res://player/gear_visuals.gd")
 const CODEX_HEAD := Vector3(0, 1.642, -0.015)  # the Codex rider head centre / half width the gear hats were authored on
 const CODEX_HEAD_R := 0.114
 
+static var _head_meshes := {}
+static func preserve_head_detail(mi: MeshInstance3D):
+	var source := mi.mesh as ArrayMesh
+	if source == null or source.has_meta("preserved_head_detail"): return
+	var id := source.get_instance_id()
+	if not _head_meshes.has(id):
+		var mesh := ArrayMesh.new()
+		mesh.blend_shape_mode = source.blend_shape_mode
+		for shape in source.get_blend_shape_count(): mesh.add_blend_shape(source.get_blend_shape_name(shape))
+		for surface in source.get_surface_count():
+			mesh.add_surface_from_arrays(source.surface_get_primitive_type(surface), source.surface_get_arrays(surface), source.surface_get_blend_shape_arrays(surface), {}, source.surface_get_format(surface))
+			mesh.surface_set_material(surface, source.surface_get_material(surface))
+		mesh.set_meta("preserved_head_detail", true)
+		_head_meshes[id] = mesh
+	mi.mesh = _head_meshes[id]
+
 static func apply_rider_look(r: Node3D, a: Dictionary, riding_helmet: bool, helmet_outfit: bool, w: Dictionary, helmet_col: Color):
 	var hat: bool = GEAR.hat_on(a, riding_helmet, helmet_outfit)
 	var covered: bool = helmet_outfit or riding_helmet
@@ -373,6 +390,7 @@ static func apply_rider_look(r: Node3D, a: Dictionary, riding_helmet: bool, helm
 		"hair_lift": clampf((hair.get_luminance() - 0.55) / 0.35, 0.0, 0.7), "accent_tint": Color.WHITE, "accent_replace": 0.0}
 	for mi: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):
 		var n := String(mi.name)
+		if n.begins_with("face_") or n.begins_with("hair_"): preserve_head_detail(mi)
 		if n.begins_with("outfit_") or n.begins_with("hair_") or n.begins_with("face_") or n.begins_with("prop_") or n == "body" or n == "helmet_riding":
 			mi.visible = want.has(n)
 		mi.material_override = material()

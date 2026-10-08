@@ -113,6 +113,7 @@ var _t := 0.0
 var _step_t := 0.0
 var _last := {}
 var _interior_muted := false
+var _menu_bus_mutes := {}
 var _world: Node
 var _cache := {}
 var _warm_queue := []
@@ -120,7 +121,26 @@ var _warming := {}
 var played: Array[String] = []  # last 32 events, for checks
 var music: Node                  # audio/music.gd: the generative score on the Music bus
 
+const GRASS_TIRE_TRIM_DB := -8.0
+
 func _init():
+	if AudioServer.get_bus_index("GrassTyre") < 0:
+		AudioServer.add_bus()
+		var bus := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bus, "GrassTyre")
+		AudioServer.set_bus_send(bus, "Vehicle")
+		var filter := AudioEffectLowPassFilter.new()
+		filter.cutoff_hz = 1800.0
+		AudioServer.add_bus_effect(bus, filter)
+	if AudioServer.get_bus_index("Rain") < 0:
+		AudioServer.add_bus()
+		var bus := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bus, "Rain")
+		AudioServer.set_bus_send(bus, "Ambience")
+		AudioServer.set_bus_volume_db(bus, -5.0)
+		var filter := AudioEffectLowPassFilter.new()
+		filter.cutoff_hz = 2200.0
+		AudioServer.add_bus_effect(bus, filter)
 	music = load("res://audio/music.gd").new()
 	music.name = "Music"
 	add_child(music)
@@ -129,7 +149,7 @@ func _init():
 	for n in RIDER_LOOPS:
 		var p := AudioStreamPlayer.new()
 		p.stream = stream(n)
-		p.bus = "SFX" if n.begins_with("breath") else ("AsphaltTyre" if n == "tire_asphalt" else "Vehicle")
+		p.bus = "GrassTyre" if n == "tire_grass" else "SFX" if n.begins_with("breath") else ("AsphaltTyre" if n == "tire_asphalt" else "Vehicle")
 		p.volume_db = -80.0
 		add_child(p)
 		loops[n] = p
@@ -308,6 +328,8 @@ func sfx_stop(p: Node, fade := 0.6):
 	tw.tween_callback(p.queue_free)
 
 func _on_node_added(n: Node):  # every button in the game clicks; Back/Resume/Close go back, buy/start confirm
+	if n is AudioStreamPlayer or n is AudioStreamPlayer3D or n is AudioStreamPlayer2D:
+		if n.bus == "Master": n.bus = "SFX"
 	if n is BaseButton:
 		n.pressed.connect(func():
 			var t: String = n.text.to_lower() if "text" in n else ""
@@ -591,7 +613,25 @@ func _process(dt: float):
 	_process_body(dt)
 	PerfTelemetry.add(&"audio", Time.get_ticks_usec() - _pt)
 
+func _menu_audio(m: Node):
+	var menu := get_tree().paused
+	if m and m.get("menus"):
+		menu = menu or is_instance_valid(m.menus.title_ui) or is_instance_valid(m.menus.pause_ui)
+	if menu:
+		for i in AudioServer.bus_count:
+			var bus := AudioServer.get_bus_name(i)
+			if bus in ["Master", "Music"]: continue
+			if not _menu_bus_mutes.has(bus): _menu_bus_mutes[bus] = AudioServer.is_bus_mute(i)
+			AudioServer.set_bus_mute(i, true)
+	elif not _menu_bus_mutes.is_empty():
+		for bus in _menu_bus_mutes:
+			var i := AudioServer.get_bus_index(bus)
+			if i >= 0: AudioServer.set_bus_mute(i, _menu_bus_mutes[bus])
+		_menu_bus_mutes.clear()
+		apply_volumes()
+
 func _process_body(dt: float):
+	_menu_audio(_main())
 	_warm_streams()
 	if not get_tree().paused:
 		_now += dt
@@ -684,7 +724,7 @@ func _fade_beds(dt: float):
 		if not beds.has(k):
 			var pl := AudioStreamPlayer.new()
 			pl.stream = stream(k)
-			pl.bus = "Water" if k in WATER and AudioServer.get_bus_index("Water") >= 0 else "Ambience"
+			pl.bus = "Rain" if k == "rain_light" else "Water" if k in WATER and AudioServer.get_bus_index("Water") >= 0 else "Ambience"
 			pl.volume_db = -80.0
 			add_child(pl)
 			beds[k] = pl
@@ -987,7 +1027,7 @@ func _rider(p: Node3D, dt: float):
 	for n in loop_db:
 		loop_db[n] = -80.0
 	if st.tire:
-		loop_db[st.tire] = gain(st.tire) + linear_to_db(st.tire_gain) + (ASPHALT_TIRE_TRIM_DB if st.tire == "tire_asphalt" else 0.0)
+		loop_db[st.tire] = gain(st.tire) + linear_to_db(st.tire_gain) + (ASPHALT_TIRE_TRIM_DB if st.tire == "tire_asphalt" else GRASS_TIRE_TRIM_DB if st.tire == "tire_grass" else 0.0)
 		loops[st.tire].pitch_scale = clampf(0.8 + v / 20.0, 0.8, 1.3) * (1.15 if p.mode == "skates" else 1.0) * float(_tyre_pitch_drift.get(st.tire, 1.0))
 	if st.pedal:
 		loop_db.chain_pedal_loop = gain("chain_pedal_loop")

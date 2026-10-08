@@ -38,7 +38,7 @@ shutil.copy2(ROOT / "game/icon.png", stage / "icon.png")
 
 Add launch.sh to Steam once. Future builds replace the files in ~/Games/SwampRabbitSurfers, the stable path used by the installed Steam shortcut. Native Linux; no Proton required.
 
-Gamepad: left stick move, right stick look; L2 or R2 sprint on foot and while riding; A jump; X use; LB map; R1 postcard camera. Start pauses; A selects; B backs out. D-pad up opens quests, down calls a taxi, left starts Three Parks Loop. L3 click uses the hammock.
+Gamepad: left stick move, right stick look; L2 or R2 sprint on foot and while riding; A jump; X use; LB map; R1 postcard camera. Start pauses; A selects; B backs out. D-pad up opens quests, down calls a taxi. L3 click uses the hammock.
 Postcard camera: R1 opens it, R2 saves, A hides the player, B exits.
 
 Crowds render and simulate within 100 m; Deck and mobile use half crowd budgets. Basic/Low on Deck use mobile foliage tiers and shorter fade ranges. House interiors suspend outdoor crowds and wildlife and mute outdoor ambience. Fast travel waits for the immediate landing area while outer scenery continues streaming.

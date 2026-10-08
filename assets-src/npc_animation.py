@@ -36,7 +36,7 @@ def animate(rig,age='adult'):
                 if (wrist-shoulder).length>upper+fore-.0001:wrist=shoulder+(wrist-shoulder).normalized()*(upper+fore-.0001)
                 elbow=solve_joint(shoulder,wrist,upper,fore,(0,-1,0));segment_pose(rig,'upper_arm.'+side,shoulder,elbow);segment_pose(rig,'forearm.'+side,elbow,wrist)
                 hand_len=data['hand.'+side].length
-                direction=(Vector((sign*.35*math.sin(t*2),.15,.9)) if clip=='wave' and side=='R' else Vector((sign*.25,.9,.15)) if clip=='talk' else (wrist-elbow)).normalized()
+                direction=(Vector((sign*.25,.9,.15)) if clip=='talk' else (wrist-elbow)).normalized()
                 segment_pose(rig,'hand.'+side,wrist,wrist+direction*hand_len)
             for b in rig.pose.bones:
                 b.keyframe_insert('location',frame=frame,group=b.name);b.keyframe_insert('rotation_quaternion',frame=frame,group=b.name)

@@ -40,6 +40,7 @@ func _ready() -> void:
 	_build_riverplace()
 	_build_planting()
 	_build_b7_landmarks()
+	_build_main_bridge_stairs()
 	_build_downtown_lights()
 
 func _make_materials() -> void:
@@ -2549,6 +2550,7 @@ const ARCH_ABUT := 6.0       # m of solid abutment behind each springing (deck o
 const ARCH_STEP := 1.5       # m per vault segment along the street
 const ARCH_ROAD_HW := 8.5    # the bridge carriageway (world_builder: roads_primary, 8.5 m half width)
 const ARCH_RING := 1.15      # voussoir ring depth on the faces
+const MAIN_STAIR_ALONG := 55.25
 const ARCH_SINK := 0.06      # b37: the visible deck slab sits this far under the road / walk ribbons (no coplanar z-fight; the ribbons are the surface)
 func _s_main_arch() -> void:
 	if not terrain.has_method("bridge_deck_top"):
@@ -2618,6 +2620,8 @@ func _s_main_arch() -> void:
 			var lc := l + 0.2 * side
 			faces.quad(_v(P.call(al, lc), ya - 0.25), _v(P.call(bl, lc), yb - 0.25), _v(P.call(bl, lc), yb + 0.16), _v(P.call(al, lc), ya + 0.16), n3 * side)
 			faces.quad(_v(P.call(al, l), ya - 0.25), _v(P.call(al, lc), ya - 0.25), _v(P.call(bl, lc), yb - 0.25), _v(P.call(bl, l), yb - 0.25), Vector3.DOWN)
+			if side > 0 and al >= 53.0 and bl <= 57.5:
+				continue  # open entrance to the Falls Tower stair landing
 			# the balustrade: plinth, balusters every 0.5 m, a broad handrail cap at 1.05 m
 			var li := l - 0.42 * side
 			var lm := l - 0.21 * side
@@ -2946,3 +2950,46 @@ func _build_downtown_lights():
 	var lights := _emit(bulbs,"One_City_Plaza_night_lights",lit,false,true)
 	lights.add_to_group("night_only")
 	lights.visible = false
+
+# Sidewalk access down both banks beside the southern end of the Main Street arch.
+# The west entrance clears the abutment; the east landing has a balustrade opening.
+func _build_main_bridge_stairs() -> void:
+	var T := _terrain_gd()
+	if T == null or not terrain.has_method("bridge_deck_top"): return
+	var dir: Vector2 = (T.S_MAIN_NORTH - T.S_MAIN_SOUTH).normalized()
+	var across := Vector2(dir.y, -dir.x)
+	var walk := MB.new()
+	var walls := MB.new()
+	var rails := MB.new()
+	_rail_col = MB.new()
+	_rail_pending = []
+	for side in [-1.0, 1.0]:
+		var along := 42.0 if side < 0 else MAIN_STAIR_ALONG
+		var top: Vector2 = T.S_MAIN_SOUTH + dir * along + across * side * 24.0
+		var join: Vector2 = T.S_MAIN_SOUTH + dir * along + across * side * 17.0
+		var bottom: Vector2 = T.S_MAIN_SOUTH + dir * (65.0 if side < 0 else 78.0) + across * side * (30.0 if side < 0 else 29.0)
+		var upper_y: float = T.s_main_bridge_grade(join).x + 0.195  # landing clears the sidewalk ribbon
+		var lower_y: float = terrain.surface_y(bottom, true) + 0.16
+		var steps := maxi(2, ceili((upper_y - lower_y) / 0.18))
+		var half := steps / 2
+		var axis := (top - bottom).normalized()
+		var center := bottom.lerp(top, 0.5)
+		var lo := center - axis * 1.0
+		var hi := center + axis * 1.0
+		var mid_y := lerpf(lower_y, upper_y, float(half) / steps)
+		var points := [bottom, lo, hi, top, join]
+		var heights := [lower_y, mid_y, mid_y, upper_y, upper_y]
+		var counts := [half, 0, steps - half, 0]
+		var flights := []
+		for k in 4:
+			var a: Vector3 = falls.affine_inverse() * Vector3(points[k].x, 0, points[k].y)
+			var b: Vector3 = falls.affine_inverse() * Vector3(points[k+1].x, 0, points[k+1].y)
+			flights.append({"a": [a.x, a.z], "b": [b.x, b.z], "y0": heights[k] - falls.origin.y, "y1": heights[k+1] - falls.origin.y, "n": counts[k]})
+		var id := "main_bridge_eugenia_stairs" if side < 0 else "main_bridge_falls_tower_stairs"
+		_tier_stairs({"id": id, "width": 2.8, "flights": flights}, walk, walls, rails)
+		tier_report[id]["bottom"] = [bottom.x, lower_y, bottom.y]
+		tier_report[id]["entrance"] = [join.x, upper_y, join.y]
+	_emit(walk, "Main_Street_bridge_stair_treads", mats.concrete, true, true)
+	_emit(walls, "Main_Street_bridge_stair_cheeks", mats.wallstone, true, true)
+	_emit(rails, "Main_Street_bridge_stair_handrails", mats.rail, false, true)
+	terrain.falls_bench_register(bench_segs)

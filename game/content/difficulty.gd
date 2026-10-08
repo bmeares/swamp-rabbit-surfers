@@ -152,7 +152,7 @@ static func ear_gift(main, quest_id: String, l := -1) -> bool:
 
 # --- timed / scored goals -----------------------------------------------------------------------------------------
 static func time_limit(main, base: float) -> float:
-	return base if level(main) == EASY else round(base * par_mult(main))
+	return INF if level(main) == EASY else round(base * par_mult(main))
 
 static func score_target(main, base: int) -> int:
 	return base if level(main) == EASY else int(round(base * target_mult(main) / 10.0)) * 10
@@ -164,3 +164,14 @@ static func batting_contacts(main) -> int:
 # Race the Swamp Rabbit: the rabbit's pace.
 static func race_speed(main, base: float) -> float:
 	return base * [1.0, 1.07, 1.14][level(main)]
+
+# Full missions allow time to travel and complete each step; optional medals use their own pars.
+static func mission_seconds(main, q: Dictionary) -> float:
+	if level(main) == EASY: return INF
+	return float(q.get("mission_seconds", maxf(600.0, q.get("steps", []).size() * 300.0))) * (0.75 if level(main) == HARD else 1.0)
+
+static func pickup_available(main, row: Dictionary) -> bool:
+	return level(main) <= int(row.get("max_difficulty", HARD))
+
+static func hop_spacing(main) -> float:
+	return [1.2, 1.55, 1.9][level(main)]

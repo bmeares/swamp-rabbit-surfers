@@ -200,6 +200,7 @@ var tiles := {}        # Vector2i -> Node3D (built tiles only)
 var walk_tiles := {}   # Vector2i -> merged raised-walk collider and kerb face data
 var _walk_road_polys := []  # the exact source polygons shared by visual carriageway and raised-walk clipping
 var _walk_road_grid := {}  # 64 m cell -> road polygon indices
+var _main_walk_clips := {}  # brick/concrete Main St walks own their paving over duplicate City sidewalks
 var _walk_junction_clips := {}  # 64 m cell -> junction polygons to subtract from raised walks
 var tile_bodies := {}  # Vector2i -> StaticBody3D; in the tree only near a rider
 var _later := {}       # Vector2i -> Array[Callable]: everything a tile's nodes are (re)built from
@@ -8339,6 +8340,13 @@ func _ribbons(kind: String, lines: Array, width, up: float, c: Color, skip_falls
 					_walk_register_road_poly(_walk_round_poly(a,hw,n))
 				if i + 2 == line.size() and kind not in NOCAP:
 					_walk_register_road_poly(_walk_round_poly(b,hw,n))
+			if kind == "main_walk":
+				var hw: float = ws[li] * 0.5
+				var ja := _join(line, i, hw)
+				var jb := _join(line, i + 1, hw)
+				_register_main_walk_clip(PackedVector2Array([ja[2], jb[0], jb[1], ja[3]]))
+				if ja[4] and (i > 0 or kind not in NOCAP): _register_main_walk_clip(_walk_round_poly(a, hw, 12))
+				if i + 2 == line.size(): _register_main_walk_clip(_walk_round_poly(b, hw, 12))
 			if (kind == "sidewalk" or kind == "main_walk") and _in_peace_plaza((a + b) / 2.0):
 				continue  # b37: the Peace Center's plaza has its own paving
 			var k := _tkey((a + b) / 2)
@@ -8602,6 +8610,12 @@ func _ribbon_clip(poly: Array, axis: int, line: float, positive: bool) -> Array:
 
 func _tri_terrain_grid(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool, exact := false) -> void:  # exact: always on the terrain triangles (b36 overlays)
 	var p0: Vector2 = a[0]
+	# Junction paint is only 15 mm above the street. Both must follow the same
+	# terrain triangles; a separately approximated road poked through at Park Ave.
+	if not under and up >= Y.sidewalk - 0.005 and up <= Y.main_walk + 0.01:
+		exact = true  # raised strips and their 4 mm lower join fans share a surface
+	if not under and (_walk_junction_clips.has(_gcell(p0)) or _walk_junction_clips.has(_gcell(b[0])) or _walk_junction_clips.has(_gcell(c[0]))):
+		exact = true
 	var p1: Vector2 = b[0]
 	var p2: Vector2 = c[0]
 	var h0 := surface_y(p0,under)
@@ -8756,6 +8770,15 @@ func _walk_clips_for(bounds: Rect2) -> Array:
 
 # Subtract carriageway and junction polygons before either rendering a raised
 # walk triangle or extracting it into the welded kerb collider.
+func _register_main_walk_clip(poly: PackedVector2Array):
+	var bounds := Rect2(poly[0], Vector2.ZERO)
+	for point in poly: bounds = bounds.expand(point)
+	var lo := _gcell(bounds.position)
+	var hi := _gcell(bounds.end)
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			_main_walk_clips.get_or_add(Vector2i(x, z), []).append(poly)
+
 func _walk_clip_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool) -> void:
 	var pa: Vector2 = a[0]
 	var pb: Vector2 = b[0]
@@ -8765,6 +8788,17 @@ func _walk_clip_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, un
 	var pieces := [PackedVector2Array([pa,pb,pc])]
 	var bounds := Rect2(low,high-low)
 	var clips := _walk_clips_for(bounds)
+	if up >= Y.sidewalk - 0.005 and up <= Y.sidewalk + 0.001:
+		var lo := _gcell(bounds.position)
+		var hi := _gcell(bounds.end)
+		var seen := {}
+		for x in range(lo.x, hi.x + 1):
+			for z in range(lo.y, hi.y + 1):
+				for poly: PackedVector2Array in _main_walk_clips.get(Vector2i(x, z), []):
+					var key := hash(poly)
+					if not seen.has(key):
+						seen[key] = true
+						clips.append(poly)
 	# Falls Park supplies its own paved core. A City sidewalk whose segment
 	# midpoint is outside the core can still reach several metres into it.
 	# Subtract only the inside portion, preserving the exterior approach and
@@ -9264,6 +9298,7 @@ func _road_net(w: Dictionary):
 	_walk_road_polys.clear()
 	_walk_road_grid.clear()
 	_walk_junction_clips.clear()
+	_main_walk_clips.clear()
 	_tdup.clear()
 	road_stats = {}
 	sign_stats = {}
@@ -9606,11 +9641,6 @@ func _court_square_dress():
 	var ax := Vector2(-0.379, 0.926)
 	var ay := Vector2(0.926, 0.379)
 	var at := func(lx: float, ly: float) -> Vector2: return c + ax * lx + ay * ly
-	for ly in [-11.0, -4.5, 2.0, 8.5]:
-		for lx in [-8.5, -3.0]:
-			var q: Vector2 = at.call(lx + (1.2 if int(ly) % 2 == 0 else 0.0), ly)
-			if _free_spot(q, false):
-				_prop("patio_table_set", _facing_xf(q, ay.rotated(0.35 * (lx + ly))), Vector3(1.6, 0.8, 1.6))
 	for ly in [-12.0, -4.0, 4.0, 12.0]:
 		var q: Vector2 = at.call(11.2, ly)
 		if _free_spot(q, false):

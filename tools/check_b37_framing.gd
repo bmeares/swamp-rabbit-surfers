@@ -82,11 +82,23 @@ func run():
 		cs.play(id, Callable(), true)
 		var seen_line := -2
 		var guard := 0
+		var duplicates := false
+		var suppressed_ids := []
+		var respawned := false
 		while cs.active() and guard < 4000:
 			guard += 1
 			await process_frame
 			if cs.view and cs.line_i != seen_line and cs.phase == "world":
 				seen_line = cs.line_i
+				if id.contains("knox") and not respawned:
+					host.content.spawn_npcs()  # scene must survive the normal resident replacement
+					respawned = true
+				for actor_id in cs.actors:
+					var resident: Node3D = host.content.npcs.get(actor_id)
+					if resident and resident != cs.actors[actor_id]:
+						if actor_id not in suppressed_ids: suppressed_ids.append(actor_id)
+						duplicates = duplicates or resident.is_visible_in_tree()
+
 				if render:
 					for i in 60: await process_frame
 					await RenderingServer.frame_post_draw
@@ -95,6 +107,12 @@ func run():
 				else:
 					for i in 12: await process_frame
 				cs.view.advanced.emit()
+		check(not duplicates, "%s: one visible model per cutscene actor, including resident respawns" % id)
+		var restored := true
+		for actor_id in suppressed_ids:
+			var resident: Node3D = host.content.npcs.get(actor_id)
+			restored = restored and resident != null and resident.visible
+		check(restored, "%s: residents return when the cutscene ends" % id)
 		var bad: Array = cs.framing_log.filter(func(e): return not e.ok)
 		check(not cs.framing_log.is_empty() and bad.is_empty(), "%s: %d lines framed, %d failing %s" % [id, cs.framing_log.size(), bad.size(), str(bad.map(func(e): return "%d %s %s" % [e.line, e.speaker, e.why])) if not bad.is_empty() else ""])
 		for e in cs.framing_log: print("B37F   ", id, " line ", e.line, " ", e.speaker, " ok=", e.ok, " cam=", e.cam, " head=", e.head)

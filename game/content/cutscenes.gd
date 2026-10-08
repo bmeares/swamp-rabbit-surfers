@@ -153,6 +153,7 @@ func _run_opening():
 	phase = "world"
 	var story: bool = not main.free_play()
 	var p: Node3D = main.me()
+	p.ground_for_conversation()
 	_was_parked = p.parked
 	p.parked = true
 	p.velocity = Vector3.ZERO
@@ -184,6 +185,8 @@ func _world_up() -> bool:
 # --- shared -----------------------------------------------------------------------------------------------------------
 func _open(id: String):
 	playing = id
+	var weather := get_node_or_null("/root/Weather")
+	if weather and not weather.remote: weather._final_daylight()
 	_skip = false
 	_abort = false
 	view = PLAYER.new()
@@ -205,6 +208,11 @@ func _close():
 	for n in _hidden:
 		if is_instance_valid(n): n.visible = true
 	_hidden.clear()
+	if main.content:
+		for id in _hidden_ids:
+			var resident: Node3D = main.content.npcs.get(id)
+			if is_instance_valid(resident): resident.visible = true
+	_hidden_ids.clear()
 	var p: Node3D = main.me()
 	if is_instance_valid(prev_cam): prev_cam.make_current()
 	elif p and p.get("cam"): p.cam.make_current()
@@ -277,6 +285,7 @@ func _cast(lines: Array, extra: Array, quest_id: String):
 			actors[id] = node
 			continue
 		if not npc_rows.has(id): continue
+		_hide_resident(id, node)
 		var a := _stand_in(id)
 		var offsets := [fwd * 2.4 + side * 0.6, fwd * 2.2 - side * 1.6, fwd * 3.2 + side * 2.0, fwd * 3.4 - side * 2.8]
 		var at: Vector3 = p.global_position + offsets[slot % offsets.size()]
@@ -306,6 +315,17 @@ func _stand_in(id: String) -> Node3D:
 # along the arc, and a slot is pushed outward if anything is closer than CREW_GAP.
 const CREW_GAP := 1.25
 var _hidden: Array[Node3D] = []
+var _hidden_ids := {}
+
+func resident_hidden(id: String) -> bool:
+	return _hidden_ids.has(id)
+
+func _hide_resident(id: String, node: Node3D):
+	_hidden_ids[id] = true
+	if is_instance_valid(node):
+		node.visible = false
+		if node not in _hidden: _hidden.append(node)
+
 func _cast_crew(want: Array, giver: String, p: Node3D, fwd: Vector3, side: Vector3):
 	var order: Array = want.filter(func(id): return npc_rows.has(id))
 	if giver in order:  # the giver in the middle of the arc
@@ -364,10 +384,9 @@ func _cast_crew(want: Array, giver: String, p: Node3D, fwd: Vector3, side: Vecto
 	if main.content:
 		for id in main.content.npcs:
 			var node: Node3D = main.content.npcs[id]
-			if not is_instance_valid(node) or not node.visible: continue
+			if not is_instance_valid(node): continue
 			if id in order or node.global_position.distance_to(p.global_position) < radius + 4.0:
-				node.visible = false
-				_hidden.append(node)
+				_hide_resident(id, node)
 	for id in actors:
 		_face(actors[id], p.global_position)
 	p.rotation.y = atan2(-fwd.x, -fwd.z)  # the rider keeps facing the middle of the arc
@@ -410,6 +429,7 @@ func _world_lines(sc: Dictionary, quest_id: String, opening := false):
 	var lines: Array = sc.get("lines", []).filter(line_ok)
 	var p: Node3D = main.me()
 	if p == null: return
+	p.ground_for_conversation()
 	if not opening:
 		_was_parked = p.parked
 		p.parked = true
@@ -424,7 +444,9 @@ func _world_lines(sc: Dictionary, quest_id: String, opening := false):
 	cam.make_current()
 	var i := 0
 	var tw: Tween
+	var line_prop: Node3D
 	for l in lines:
+		if is_instance_valid(line_prop): line_prop.queue_free()
 		if _skip or _abort: break
 		var who: String = l.get("speaker", "")
 		var actor: Node3D = actors.get(who)
@@ -440,7 +462,17 @@ func _world_lines(sc: Dictionary, quest_id: String, opening := false):
 		line_i = i
 		if tw: tw.kill()
 		tw = create_tween()
-		tw.tween_property(cam, "global_transform", pose, 2.4 if l.get("shot", "") == "crane" else 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		if l.get("shot", "") == "crane":
+			tw.tween_property(cam, "global_transform", pose, 2.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		else:
+			cam.global_transform = pose
+		if actor and l.get("prop", "") == "ear":
+			var gift := Node3D.new()
+			line_prop = gift
+			actor.add_child(gift)
+			gift.position = Vector3(0.0, 1.25, -0.35)
+			preload("res://explore/glint.gd").ear_mesh(gift, Vector3.ZERO, 0.65)
+			_temp.append(gift)
 		for id in actors: _clip(actors[id], "idle")
 		if actor:
 			_face(actor, p.global_position)
@@ -542,13 +574,15 @@ func _play_tour(id: String):
 	if view.fade.color.a < 0.99: await view.fade_to(1.0, 0.5)
 	var env = main.get("env")
 	var env_was := {"hour": float(env.hour), "frozen": bool(env.frozen)} if env else {}
-	if env:  # the tour is a daylight tour: a night or dawn finale borrows late afternoon light, restored afterwards
-		if float(env.hour) < 7.5 or float(env.hour) > 18.6: env.set_hour(17.4)
+	if env:  # the finale stays in the same sunny afternoon as the last mission
+		env.set_hour(14.0)
 		env.frozen = true
 	# b40 FINALE: Knox has just declared Fall for Greenville open: Main St closes and dresses now, under the black, so the
 	# props, crowds and the instant closure (no cars driving out on camera) are in place before anything is shown
 	if str(sc.get("festival", "")) != "":
-		_open_festival(str(sc.festival), float(env_was.get("hour", -1.0)))
+		var weather := get_node_or_null("/root/Weather")
+		var from_h := float(weather._final_weather.get("hour", env_was.get("hour", -1.0))) if weather else float(env_was.get("hour", -1.0))
+		_open_festival(str(sc.festival), from_h)
 	prev_cam = get_viewport().get_camera_3d()
 	cam = Camera3D.new()
 	cam.fov = 55
@@ -649,7 +683,7 @@ func _play_tour(id: String):
 # --- b40 FINALE: the finale opens the festival ----------------------------------------------------------------------
 # Bennett: after Knox's ribbon-cutting, Knox declares Fall for Greenville open; Main St closes and dresses for it (the
 # Events API holds the real event for the rest of that game day, whatever the calendar says: Events.hold_story_festival),
-# and after the credits the closing shot glides down the festival street (evening if the finale is at night) while the
+# and after the credits the closing shot glides down the festival street in daylight while the
 # finale cue rings out and the festival music takes over. Then free roam, with the festival (and its taste tour) on.
 const EPI_DIP_OUT := 0.45
 const EPI_FADE_IN := 0.6
@@ -695,10 +729,7 @@ func _play_epilogue(ep: Dictionary, who: String, env, env_was: Dictionary):
 	tour_log.append(entry)
 	tour_shot = entry.id
 	view.set_dim(0.0)
-	if env and not env_was.is_empty():  # evening if the finale is at night (string lights on), else the real daytime hour
-		var h0 := float(env_was.hour)
-		var h := float(ep.get("evening_hour", 19.8)) if h0 < 7.5 or h0 > 18.6 else h0
-		if absf(float(env.hour) - h) > 0.01: env.set_hour(h)
+	if env: env.set_hour(14.0)  # the closing festival shot stays in the sunny afternoon
 	cam.global_transform = tour_pose(ep, 0.0)
 	_pre_stream([ep])
 	_music_stop()  # the finale cue rings out (its last chord has played); Audio.music's festival set follows
@@ -769,6 +800,7 @@ func _music_stop():
 	tw.tween_property(m, "volume_db", -60.0, 3.0)
 	tw.tween_callback(m.queue_free)
 
+var _kids_audio: Node
 const KID_COLOURS := ["#E8724F", "#6CB6D9", "#F2C14E", "#8BC97B", "#C77DD1", "#F59AB5", "#4F8FE8", "#FFB347"]
 func _tour_kids(shot: Dictionary):
 	_clear_kids()
@@ -795,6 +827,10 @@ func _tour_kids(shot: Dictionary):
 			ap.speed_scale = 1.7 if clip == "walk" else 1.0
 		tour_kids.append(a)
 	_tick_kids(0.0)
+	var audio := get_node_or_null("/root/Audio")
+	if audio and not tour_kids.is_empty():
+		_kids_audio = audio.sfx_loop("playground_kids_distant", tour_kids[0], 8.0)
+		if _kids_audio: _kids_audio.bus = "Ambience"
 
 func _tick_kids(dt: float):
 	_kid_t += dt
@@ -812,6 +848,10 @@ func _tick_kids(dt: float):
 		a.rotation.y = atan2(-tangent.x, -tangent.y) if not waving else atan2(cos(ang), sin(ang))  # models face -Z
 
 func _clear_kids():
+	if is_instance_valid(_kids_audio):
+		_kids_audio.stop()
+		_kids_audio.queue_free()
+	_kids_audio = null
 	for a in tour_kids:
 		if is_instance_valid(a): a.queue_free()
 	tour_kids.clear()

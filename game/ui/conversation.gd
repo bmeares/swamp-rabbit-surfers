@@ -158,6 +158,7 @@ func begin(c: Node):
 	content = c
 	var p = content.main.me()
 	if not p: return
+	p.ground_for_conversation()
 	was_parked = p.parked
 	p.parked = true
 	p.velocity = Vector3.ZERO
@@ -185,7 +186,7 @@ func change_shot():
 	var pose: Transform3D = preload("res://content/framing.gd").best(npc.get_world_3d().direct_space_state, head, pref, axis, [p.get_rid()], camera.fov, aspect, 3.0)
 	if tween: tween.kill()
 	tween = create_tween().set_parallel(true)
-	tween.tween_property(camera,"global_transform",pose,.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	camera.global_transform = pose  # cut to the speaker; interpolated rotations wandered away from them
 	modulate.a = 0
 	tween.tween_property(self,"modulate:a",1.0,.22)
 	shot += 1

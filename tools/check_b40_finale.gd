@@ -2,7 +2,7 @@
 #  1. A plain March night (no festival on the calendar), rider on Main St with traffic round it: the finale plays (fast,
 #     confirm pressed through every line); Fall for Greenville comes on under the black before the first shot, Main St is
 #     closed at once (no car left inside 2.5 s later, no parked bays), the dressing is in place before the first shot,
-#     the closing "festival" shot comes after the credits on the festival street, in the evening (19.8), then free roam.
+#     the closing "festival" shot comes after the credits on the festival street, in the sunny afternoon (14.0), then free roam.
 #  2. After: the clock is back to the night hour, the festival is still on (Events + seasonal taste tour), the HUD banner
 #     says "Now on", the hold is in the save until midnight (min 4 game hours), music's festival flag is on.
 #  3. The hold ends at its time (Main St reopens); a save without the key (an old save past the finale) has no festival.
@@ -117,7 +117,7 @@ func _initialize():
 	ok("instant", instant_seen, "the closure was instant (traffic drops the cars inside, none drive out on camera)")
 	ok("dressed early", first_shot_props > 50, "%d festival props in place when the first shot was shown" % first_shot_props)
 	ok("closing shot", shots.size() >= 3 and shots[-1] == "festival" and shots[-2] == "credits", "the festival street is the closing shot, after the credits")
-	ok("evening", absf(epi_hour - 19.8) < 0.05, "night finale: the closing shot is in the evening (%.2f)" % epi_hour)
+	ok("afternoon", absf(epi_hour - 14.0) < 0.05, "night finale: the closing shot stays in daylight (%.2f)" % epi_hour)
 	if not epi.is_empty():
 		var c: Vector2 = Vector2(float(epi.from[0]), float(epi.from[1]))
 		ok("on street", ev.dist_to_path(path, c) < 2.0 and ev.is_road_closed(Vector2(float(epi.look[0]), float(epi.look[1]))), "closing shot camera %s -> %s looking at %s" % [epi.from, epi.to, epi.look])
