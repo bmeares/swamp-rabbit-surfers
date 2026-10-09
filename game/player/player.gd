@@ -717,40 +717,69 @@ static func plane_visual() -> Node3D:
 var parked := false  # hammock, bus, photo mode: no driving, animation keeps running
 var _blocked_move_s := 0.0
 var _falls_hole_terrain_rid: RID
+var _hole_patch: Node
 
 # Terrain3D's HeightMapShape3D encodes Falls control holes as NaN heights.
 # GodotPhysics normalizes those nonfinite faces during move_and_slide(), even
-# while a named Falls walk/core collider is supporting the rider. Exclude only
-# that terrain body while the rider's capsule is over a hole; the authored
-# colliders remain in the mask. Restore the terrain body on ordinary ground.
-func _falls_hole_collision_exception() -> void:
-	if _terrain == null:
+# while its neighbouring finite cell is supporting the rider. Keep authored
+# gorge colliders; where ordinary terrain is needed beside a hole, a bounded
+# patch supplies exactly the finite native triangles before excluding that
+# NaN-bearing body. Restore native collision outside the hole neighborhood.
+func _clear_hole_collision():
+	if _hole_patch: _hole_patch.reset()
+	if _falls_hole_terrain_rid.is_valid():
+		# Terrain3D owns the body's lifetime. A replaced / freed native body
+		# already loses its exception in the server; never query its stale RID.
+		if is_instance_valid(_terrain) and _terrain.t3d != null:
+			var collision = _terrain.t3d.get_collision()
+			if collision and collision.get_rid() == _falls_hole_terrain_rid:
+				PhysicsServer3D.body_remove_collision_exception(get_rid(), _falls_hole_terrain_rid)
+		_falls_hole_terrain_rid = RID()
+
+func _falls_hole_collision_exception(dt := 0.0) -> void:
+	if not is_instance_valid(_terrain):
+		_clear_hole_collision()
+		_terrain = null
 		var main := get_node_or_null("/root/Main")
 		if main:
 			var world := main.get_node_or_null("World")
 			_terrain = world.get("terrain") if world else null
 	if _terrain == null or _terrain.t3d == null:
+		_clear_hole_collision()
 		return
 	var collision = _terrain.t3d.get_collision()
 	if collision == null:
+		_clear_hole_collision()
 		return
 	var rid: RID = collision.get_rid()
+	if not rid.is_valid():
+		_clear_hole_collision()
+		return
+	if _hole_patch == null:
+		_hole_patch = load("res://player/hole_collision_patch.gd").new()
+		add_child(_hole_patch)
+	_hole_patch.watch(_terrain.t3d.data, self)
 	var p := global_position
 	var over_hole: bool = _terrain.t3d.data.get_control_hole(p)
 	# b40 MOVE: a NaN hole vertex poisons every heightmap face around it, and GodotPhysics warns once per poisoned face
 	# in the capsule's query box on every move_and_slide (smoke: ~40 warnings a tick beside the Falls, 20-30 fps lost).
-	# So also drop the terrain body NEAR a hole, but only while an authored collider is under the rider (the hole areas
-	# are covered by the Falls district's own gorge / walk colliders), so ordinary terrain at a hole's edge still holds.
-	if not over_hole and rid.is_valid() and _near_hole(p):
+	# Authored support keeps the old narrow exception; otherwise preserve the
+	# finite terrain cells in a local patch rather than deleting needed support.
+	var near := rid.is_valid() and _near_hole(p)
+	if not over_hole and near:
 		over_hole = _supported_without(rid, p)
+		if not over_hole:
+			over_hole = _hole_patch.update(_terrain, self, rid, dt)
+		elif _hole_patch:
+			_hole_patch.clear()
+	elif _hole_patch:
+		_hole_patch.clear()
 	if over_hole and rid.is_valid():
 		if _falls_hole_terrain_rid != rid:
-			if _falls_hole_terrain_rid.is_valid():
-				PhysicsServer3D.body_remove_collision_exception(get_rid(),_falls_hole_terrain_rid)
 			PhysicsServer3D.body_add_collision_exception(get_rid(),rid)
 			_falls_hole_terrain_rid = rid
 	elif _falls_hole_terrain_rid.is_valid():
-		PhysicsServer3D.body_remove_collision_exception(get_rid(),_falls_hole_terrain_rid)
+		if _falls_hole_terrain_rid == rid: PhysicsServer3D.body_remove_collision_exception(get_rid(), rid)
 		_falls_hole_terrain_rid = RID()
 
 # A hole vertex within reach of the capsule's query box. The lattice is px = 4 m and a NaN vertex poisons the faces of
@@ -790,7 +819,9 @@ func _near_hole(p: Vector3) -> bool:
 # a terrain lip. Airborne, it looks all the way down.
 func _supported_without(terrain_rid: RID, p: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.6, p + Vector3.DOWN * (1.5 if is_on_floor() else 60.0))
-	q.exclude = [get_rid(), terrain_rid]
+	var exclusions: Array[RID] = [get_rid(), terrain_rid]
+	if _hole_patch and is_instance_valid(_hole_patch.body): exclusions.append(_hole_patch.body.get_rid())
+	q.exclude = exclusions
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty(): return false
 	var th: float = _terrain.height(p.x, p.z)
@@ -1102,7 +1133,7 @@ func _drive(dt):
 		_jet_push = 0.0
 	var move_from: Vector3 = global_position
 	velocity = -transform.basis.z * speed + push + Vector3.UP * vy
-	_falls_hole_collision_exception()
+	_falls_hole_collision_exception(dt)
 	contact.carry(dt)
 	_move_with_curb_step(dt, floor)
 	if is_on_floor() and velocity.y < 0:

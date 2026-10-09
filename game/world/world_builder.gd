@@ -1956,28 +1956,17 @@ func _cm_item(id: int):
 	if j.stage == 0:
 		var need: PackedVector2Array = j.out[1]
 		if j.streets and not need.is_empty():  # the conform on a worker, given the heights it needs
-			var hc := {}
-			var _pt := Time.get_ticks_usec()
-			for xz in need:
-				hc[xz] = surface_y(xz)
-			PerfTelemetry.add(&"cm_heights", Time.get_ticks_usec() - _pt)
 			j.stage = 1
-			j.hc = hc
+			j.hc = {}
 			j.reruns = 0
-			_cm_conform_start(j, arrays)
-			return _cm_yield(id)
+			return _cm_heights_begin(id, arrays, need)
 		_cm_jobs.erase(id)
 		_commit_finish(j.key, j.e, _cm_mesh(arrays), {})
 		return null
 	if not j.hc[&"miss"].is_empty():  # heights the conform asked for and was not given (centre fans): look them up, run again
 		if j.reruns < 3:
 			j.reruns += 1
-			var _pt := Time.get_ticks_usec()
-			for xz in j.hc[&"miss"]:
-				j.hc[xz] = surface_y(xz)
-			PerfTelemetry.add(&"cm_heights", Time.get_ticks_usec() - _pt)
-			_cm_conform_start(j, arrays)
-			return _cm_yield(id)
+			return _cm_heights_begin(id, arrays, j.hc[&"miss"].duplicate())
 	_cm_jobs.erase(id)
 	if not j.hc[&"miss"].is_empty():  # still asking: the conform here, as the synchronous path does
 		_commit_finish(j.key, j.e, _cm_mesh(arrays), {})
@@ -1996,6 +1985,37 @@ func _cm_item(id: int):
 			_walk_split_rows = []
 			return [_walk_merge.bind(j.k, walk_tiles.get(j.k), rows, 0, false)]
 	return null
+
+# Height queries touch the scene-owned terrain and stay on the main thread.
+# A complete street request was a 36 ms item on Deck; retain every requested
+# point but hand the pump a continuation after each short batch.
+func _cm_heights_begin(id: int, arrays: Array, need):
+	var j: Dictionary = _cm_jobs.get(id, {})
+	if j.is_empty(): return null
+	j.height_arrays = arrays
+	j.height_need = need
+	j.height_at = 0
+	return [_cm_heights_item.bind(id)]
+
+func _cm_heights_item(id: int):
+	var j: Dictionary = _cm_jobs.get(id, {})
+	if j.is_empty(): return null  # a freed tile cancels its queued continuation
+	var t0 := Time.get_ticks_usec()
+	while j.height_at < j.height_need.size():
+		var xz: Vector2 = j.height_need[j.height_at]
+		j.hc[xz] = surface_y(xz)
+		j.height_at += 1
+		if not _cm_sync and Time.get_ticks_usec() - t0 >= ITEM_US:
+			break
+	PerfTelemetry.add(&"cm_heights", Time.get_ticks_usec() - t0)
+	if j.height_at < j.height_need.size():
+		return [_cm_heights_item.bind(id)]
+	var arrays: Array = j.height_arrays
+	j.erase("height_arrays")
+	j.erase("height_need")
+	j.erase("height_at")
+	_cm_conform_start(j, arrays)
+	return _cm_yield(id)
 
 func _cm_drop(k: Vector2i):  # tile k was freed half built: its jobs are not wanted
 	for id in _cm_jobs.keys():
@@ -12691,6 +12711,7 @@ func _dt_stream(focus: Array, sync := false):  # sync: checks / budget < 0, ever
 		add_child(dt_root)
 	var near_r := _dt_tile_near()
 	var switched := false
+	PerfTelemetry.span_begin(&"dt_scan")
 	for k: Vector2i in dt_tiles:
 		var d := _tile_dist(k, focus)
 		var cur: Array = dt_shown.get(k, ["", null])
@@ -12700,14 +12721,14 @@ func _dt_stream(focus: Array, sync := false):  # sync: checks / budget < 0, ever
 		elif d < _dt_far_range() + tier.hyst:
 			want = "far"
 		if d < near_r + DT_PREFETCH and not sync and _dt_threads():
+			PerfTelemetry.span_begin(&"dt_prefetch")
 			for b in dt_tiles[k].b:
 				for p: String in [b.path, b.lod1]:
 					if not ResourceLoader.has_cached(p) and LoadGate.status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 						LoadGate.request(p)
+			PerfTelemetry.span_end(&"dt_prefetch")
 		if want == cur[0]:
 			continue
-		if want == "far" and cur[0] == "" and not sync and _dt_threads() and not b32_off and not _dt_far_ready(k):
-			continue  # b32: the merged tile glb loads on a worker first (it was a synchronous load: 37 ms on the Deck)
 		if want == "near" and not sync and (switched or not _dt_ready(k)):
 			if cur[0] == "":  # keep the far mesh until the tile's glbs are loaded
 				want = "far"
@@ -12715,22 +12736,30 @@ func _dt_stream(focus: Array, sync := false):  # sync: checks / budget < 0, ever
 					continue
 			else:
 				continue
+		if want == "far" and not sync and _dt_threads() and not b32_off and not _dt_far_ready(k):
+			continue  # Includes the near-to-far fallback: never wait for a worker during activation.
 		var keep: Node3D = null
 		if cur[1]:
 			dt_detail_shown.erase(k)  # a detail child goes away with its near parent
-			if want == "near" and cur[0] == "far" and not sync:
-				keep = cur[1]  # the far mesh stays until the near buildings are all in (_dt_fill)
+			var previous := _dt_cancel_fill(cur[1])
+			if want != "" and not sync:
+				keep = previous if is_instance_valid(previous) else cur[1]
+				if keep != cur[1]: cur[1].queue_free()
 			else:
-				for e in _dt_fill_q:  # a near tile still filling: its kept far mesh goes too
-					if e[1] == cur[1] and e[3] and is_instance_valid(e[3]):
-						e[3].queue_free()
+				if is_instance_valid(previous): previous.queue_free()
 				cur[1].queue_free()
 		dt_shown.erase(k)
 		if want == "":
 			continue
-		dt_shown[k] = [want, _dt_near(k, keep, sync) if want == "near" else _dt_far(k)]
+		PerfTelemetry.span_begin(&"dt_activate")
+		dt_shown[k] = [want, _dt_near(k, keep, sync) if want == "near" else _dt_far(k, sync, keep)]
+		PerfTelemetry.span_end(&"dt_activate")
 		switched = switched or want == "near"  # at most one tile's per-building nodes a call (instantiate cost)
+	PerfTelemetry.span_end(&"dt_scan")
+	if sync: _dt_fill(-1.0)
+	PerfTelemetry.span_begin(&"dt_detail")
 	_dt_detail_update(sync)
+	PerfTelemetry.span_end(&"dt_detail")
 
 func _dt_detail_update(sync := false):
 	if not detail_bubble_active:
@@ -12816,7 +12845,14 @@ func _dt_meshes(n: Node, name: String, begin: float, end: float):
 # A near tile's buildings are instantiated one per frame (up to DT_FILL_MS, _dt_fill) under the tile's far mesh,
 # which stays until the last one is in (no hitch of ~40 glbs in one frame, no gap while it fills); sync: all at once.
 const DT_FILL_MS := 2.0
-var _dt_fill_q := []  # [tile, near node, building index, far node to drop when done]
+var _dt_fill_q := []  # [tile, replacement node, building index, previous proxy, optional "far", held scenes]
+func _dt_cancel_fill(node: Node3D) -> Node3D:
+	for i in range(_dt_fill_q.size()-1,-1,-1):
+		var entry: Array = _dt_fill_q[i]
+		if entry[1] == node:
+			_dt_fill_q.remove_at(i)
+			return entry[3] if is_instance_valid(entry[3]) else null
+	return null
 func _dt_near(k: Vector2i, keep: Node3D = null, sync := true) -> Node3D:
 	var n := Node3D.new()
 	n.name = "near_%d_%d" % [k.x, k.y]
@@ -12826,29 +12862,41 @@ func _dt_near(k: Vector2i, keep: Node3D = null, sync := true) -> Node3D:
 			_dt_add(k, n, i)
 		_mob_node(n)
 		return n
-	_dt_fill_q.append([k, n, 0, keep])
+	# Preserve near-job FIFO, ahead of less urgent far replacements.
+	var at := _dt_fill_q.size()
+	for i in _dt_fill_q.size():
+		if _dt_fill_q[i].size() > 4:
+			at = i
+			break
+	_dt_fill_q.insert(at, [k, n, 0, keep])
 	return n
 
 func _dt_fill(budget_ms: float):
 	var t0 := Time.get_ticks_usec()
-	while not _dt_fill_q.is_empty() and Time.get_ticks_usec() - t0 < budget_ms * 1000.0:
+	while not _dt_fill_q.is_empty() and (budget_ms < 0.0 or Time.get_ticks_usec() - t0 < budget_ms * 1000.0):
 		var e: Array = _dt_fill_q[0]
 		if not is_instance_valid(e[1]):
+			if is_instance_valid(e[3]): e[3].queue_free()
 			_dt_fill_q.pop_front()
 			continue
 		var bs: Array = dt_tiles[e[0]].b
+		var far: bool = e.size() > 4 and e[4] == "far"
 		if e[2] < bs.size():
-			var skipped: bool = dt_skip.has(bs[e[2]].slug)
+			var skipped: bool = dt_skip.has(bs[e[2]].slug) or (far and bs[e[2]].slug == "dt_m0113_p0098")
 			var add_t0 := Time.get_ticks_usec()
-			_dt_add(e[0], e[1], e[2])
-			_slow("dt_add", Time.get_ticks_usec() - add_t0)
+			if far: _dt_far_add(e[0],e[1],e[2],e[5])
+			else: _dt_add(e[0], e[1], e[2])
+			_slow("dt_far_add" if far else "dt_add", Time.get_ticks_usec() - add_t0)
 			e[2] += 1
 			# A building instantiates two GLBs and collision; the time budget cannot
 			# interrupt that work, so spread completed buildings across frames.
-			if not skipped:
+			if not skipped and budget_ms >= 0.0:
 				break
 			continue
-		_mob_node(e[1])
+		if far:
+			_dt_far_finish(e[0],e[1])
+			e[1].visible = true
+		else: _mob_node(e[1])
 		if e[3] and is_instance_valid(e[3]):
 			e[3].queue_free()
 		_dt_fill_q.pop_front()
@@ -12925,14 +12973,15 @@ func _dt_hero_base(b: Dictionary, host: Node3D):
 				break
 			parent=parent.get_parent()
 		if not authored: mesh.material_override=_hero_base_materials[b.slug]
-func _dt_hero_add(b: Dictionary, i0: Node3D, persistent := false):
+func _dt_hero_add(b: Dictionary, i0: Node3D, persistent := false, scenes: Dictionary = {}):
 	_dt_hero_base(b,i0)
 	if b.slug == "dt_p0051_m0087" or not dt_hero_skins.has(b.slug):
 		return
 	for hero: Dictionary in dt_hero_skins[b.slug]:
 		if (hero.style in ["curtain", "hotel", "chamber", "neoclassical", "plaza_tower", "brown_brick", "wells_grid"]) != persistent:  # persistent skins (whole tile range) and near skins (DT_NEAR) are added separately
 			continue
-		var skin: Node3D = _dt_scene(hero.model).instantiate()
+		var skin_scene: PackedScene = scenes[hero.model] if scenes.has(hero.model) else _dt_scene(hero.model)
+		var skin: Node3D = skin_scene.instantiate()
 		skin.name = "hero_facade_" + hero.id
 		i0.add_child(skin)
 		if hero.style == "curtain":  # Falls Tower: procedural curtain wall + brick podium + fake sky reflection (hero_glass.gdshader)
@@ -12989,7 +13038,7 @@ func _dt_hero_add(b: Dictionary, i0: Node3D, persistent := false):
 func _dt_far_ready(k: Vector2i) -> bool:
 	var p: String = dt_tiles[k].far
 	var skipped: bool = dt_tiles[k].get("authored",false) or dt_tiles[k].b.any(func(b): return dt_hero_skins.has(b.slug)) or k == Vector2i(-1, -2) or dt_tiles[k].b.any(func(b): return dt_skip.has(b.slug) or b.slug in ["dt_p0051_m0087", "dt_m0113_p0098"])
-	var paths: Array = dt_tiles[k].b.map(func(b): return b.lod1) if skipped else ([p] if p != "" else [])
+	var paths: Array = _dt_far_paths(k) if skipped else ([p] if p != "" else [])
 	var ok := true
 	for q: String in paths:
 		if q == "" or ResourceLoader.has_cached(q) or not ResourceLoader.exists(q):
@@ -13006,29 +13055,59 @@ func _dt_far_ready(k: Vector2i) -> bool:
 				pass
 	return ok
 
+# Include persistent authored facades in readiness and lifetime retention.
+func _dt_far_paths(k: Vector2i) -> Array:
+	var paths := []
+	for b in dt_tiles[k].b:
+		if dt_skip.has(b.slug) or b.slug == "dt_m0113_p0098": continue
+		if not paths.has(b.lod1): paths.append(b.lod1)
+		if b.slug == "dt_p0051_m0087": continue
+		for hero in dt_hero_skins.get(b.slug, []):
+			if hero.style in ["curtain", "hotel", "chamber", "neoclassical", "plaza_tower", "brown_brick", "wells_grid"] and not paths.has(hero.model):
+				paths.append(hero.model)
+	return paths
+
 var _dt_held := {}  # b32: merged downtown tiles loaded on a worker, held until instantiated
-func _dt_far(k: Vector2i) -> Node3D:
+func _dt_far(k: Vector2i, sync := true, keep: Node3D = null) -> Node3D:
 	var n := Node3D.new()
 	n.name = "far_%d_%d" % [k.x, k.y]
 	var p: String = dt_tiles[k].far
 	var skipped: bool = dt_tiles[k].get("authored",false) or dt_tiles[k].b.any(func(b): return dt_hero_skins.has(b.slug)) or k == Vector2i(-1, -2) or dt_tiles[k].b.any(func(b): return dt_skip.has(b.slug) or b.slug in ["dt_p0051_m0087", "dt_m0113_p0098"])
 	if skipped:  # a city building left out here: the tile's per-building LOD1s instead of its merged mesh
-		for b in dt_tiles[k].b:
-			if dt_skip.has(b.slug) or b.slug == "dt_m0113_p0098":
-				continue
-			var i1: Node3D = _dt_scene(b.lod1).instantiate()
-			for cb in i1.find_children("*", "CollisionObject3D", true, false):
-				cb.get_parent().remove_child(cb)
-				cb.free()
-			i1.position = Vector3(b.position[0], b.position[1], b.position[2])
-			n.add_child(i1)
-			_dt_meshes(i1, b.slug + "_lod1", 0.0, _dt_far_range())
-			_dt_hero_add(b, i1, true)
+		if not sync:
+			dt_root.add_child(n)
+			n.visible = not is_instance_valid(keep)
+			# Hold each tile's loaded scenes until completion/cancellation. Another
+			# tile finishing clears _dt_held, but cannot evict this job's resources.
+			var scenes := {}
+			for path: String in _dt_far_paths(k): scenes[path] = _dt_scene(path)
+			_dt_fill_q.append([k,n,0,keep,"far",scenes])
+			return n
+		for i in dt_tiles[k].b.size(): _dt_far_add(k,n,i)
 	elif p != "" and ResourceLoader.exists(p):
 		var i: Node3D = _dt_scene(p).instantiate()  # glb node at the tile centre, vertices relative: identity here
 		n.add_child(i)
 		_dt_meshes(i, "tile_%d_%d" % [k.x, k.y], 0.0, _dt_far_range())
 	dt_root.add_child(n)
+	_dt_far_finish(k,n)
+	if is_instance_valid(keep): keep.queue_free()
+	return n
+
+func _dt_far_add(k: Vector2i, n: Node3D, index: int, scenes: Dictionary = {}):
+	var b: Dictionary = dt_tiles[k].b[index]
+	if dt_skip.has(b.slug) or b.slug == "dt_m0113_p0098":
+		return
+	var scene: PackedScene = scenes[b.lod1] if scenes.has(b.lod1) else _dt_scene(b.lod1)
+	var i1: Node3D = scene.instantiate()
+	for cb in i1.find_children("*", "CollisionObject3D", true, false):
+		cb.get_parent().remove_child(cb)
+		cb.free()
+	i1.position = Vector3(b.position[0], b.position[1], b.position[2])
+	n.add_child(i1)
+	_dt_meshes(i1, b.slug + "_lod1", 0.0, _dt_far_range())
+	_dt_hero_add(b, i1, true, scenes)
+
+func _dt_far_finish(k: Vector2i, n: Node3D):
 	if _district_rings.has("buildings"): _district_dt_node(n)
 	_dt_held.clear()
 	if far_radius() > 0.0:
@@ -13037,7 +13116,6 @@ func _dt_far(k: Vector2i) -> Node3D:
 		var box := _cell_box(k, TILE)
 		for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 			m.custom_aabb = m.global_transform.affine_inverse() * box
-	return n
 
 # Stream a glb node: tracked with its instance(s); unloaded at once if the build focus is already too far.
 func _glb_track(node: Node3D, kids: Array, loader: Callable):

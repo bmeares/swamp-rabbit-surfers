@@ -20,7 +20,7 @@ Prioritized follow-up to the published 2.21.0 / b44 work. GPT-6.1 Sol subagents 
 
 ## Hardware performance and next priorities
 
-One 45-second city traversal per device, eight-second warmup, 1280×800 window, 60 FPS cap. These are observations at different quality/renderer settings, not a cross-device performance comparison or an A/B claim.
+One 45-second city traversal per device, eight-second warmup, 60 FPS cap. Recorded window sizes were 1280×800 on Deck and 1920×1080 on Mac (the game applied its display setting after the requested 1280×800 launch size). These are observations at different quality/renderer settings, not a cross-device performance comparison or an A/B claim.
 
 | Device / settings | Load | Average FPS | p95 / p99 frame time | Frames ≥33 / ≥50 / ≥100 ms |
 | --- | --- | --- | --- | --- |
