@@ -1260,14 +1260,6 @@ func _arrive_reedy_rides():
 	if travel_pending or me() == null or lifestyle == null: return
 	var destination: Dictionary = lifestyle.store_entry()
 	if destination.is_empty(): return
-	var ix := get_node_or_null("/root/Interact")
-	if ix and ix.explore:
-		ix.explore.photo.exit(true)
-		ix.explore.sit.stand_up()
-	lifestyle.actions.stop()
-	lifestyle.end_story_concert()
-	if lifestyle.reading: lifestyle.close_book()
-	lifestyle.close_panel()
 	await teleport(Vector3(float(destination.x), 0, float(destination.z)))
 	var p := me()
 	if not is_instance_valid(p): return
@@ -1300,18 +1292,36 @@ func _arrive_world_activity(quest_id: String, activity_index: int):
 	if travel_pending or me() == null or lifestyle == null or world_missions == null: return
 	var destination: Vector3 = world_missions.district_destination(quest_id, activity_index)
 	if not destination.is_finite(): return
-	var ix := get_node_or_null("/root/Interact")
-	if ix and ix.explore:
-		ix.explore.photo.exit(true)
-		ix.explore.sit.stand_up()
-	lifestyle.actions.stop()
-	lifestyle.end_story_concert()
-	lifestyle.close_panel()
 	await teleport(destination)
 	var p := me()
 	if not is_instance_valid(p): return
 	p.stop_trick(); p.mode = "walk"; p.hold_clip = ""; p.parked = false
 	world_missions.open_district_activity(quest_id, activity_index)
+
+# Release camera and passenger owners before taking the parked-state snapshot.
+# This does not change quests or gate story-scripted teleports.
+func _release_travel_activities(p: Node3D):
+	var ix := get_node_or_null("/root/Interact")
+	var ex = ix.get("explore") if ix else null
+	if ex and ex.bind(): ex.photo.exit(true)
+	if lifestyle:
+		if not lifestyle.concert_return.is_empty() or lifestyle.concert_time >= 0: lifestyle.end_story_concert()
+		lifestyle.actions.stop()
+		if lifestyle.reading: lifestyle.close_book()
+		if is_instance_valid(lifestyle.panel): lifestyle.close_panel()
+	if content:
+		if content.sitting or not content.hammock.is_empty():
+			if ex and ex.bind(): ex.sit.stand_up()
+			else: content.stand_up(p)
+		if content.riding: content.alight(p)
+	var net := get_node_or_null("/root/Net")
+	if net and is_instance_valid(net.riding_with): net.hop_off()
+	var crowd := get_node_or_null("/root/Crowd")
+	var taxi = crowd.get("pedicab") if crowd else null
+	if taxi and taxi.job.get("state", "") == "ride":
+		taxi._finish_ride(taxi.job.cab, true, true)
+	if lifestyle and lifestyle.inside: lifestyle.leave()
+	if p.get("_passive"): p._passive.release()
 
 @rpc("authority", "call_local", "reliable")
 func teleport(pos: Vector3, exact := false):
@@ -1320,6 +1330,7 @@ func teleport(pos: Vector3, exact := false):
 	if not FOCUS.contains(Vector2(pos.x, pos.z)):
 		msg = "Greenville ends here. Choose a place inside the map boundary."
 		return
+	_release_travel_activities(p)
 	travel_pending = true
 	var ix := get_node_or_null("/root/Interact")
 	if ix:
@@ -1327,7 +1338,6 @@ func teleport(pos: Vector3, exact := false):
 		if ix.get("explore") and ix.explore.get("minigames"):
 			ix.explore.minigames.cancel()
 	if world_missions and world_missions.arena and world_missions.arena.active(): world_missions.arena.cancel()
-	if lifestyle and lifestyle.inside: lifestyle.leave()
 	target = null
 	for ball_state in balls:
 		for key in ["m", "ring"]:

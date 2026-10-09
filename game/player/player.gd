@@ -1017,7 +1017,9 @@ func _drive(dt):
 			steer = _steer_s
 	# world-content round (Bennett: "Shift = sprint on the bike too"): on foot and on wheels (bike, ebike, skates,
 	# trishaw) Shift / L3 gives extra speed while stamina lasts; wheels drain it a little slower
-	sprinting = sprint_ready() and mode in SPRINT_MODES and _sprint_input(dt) and throttle > 0.1 and (stamina > 0.0 or free_play_boost())
+	var ready := sprint_ready()
+	var sprint_input := _sprint_input(dt)  # update the toggle latch even while exhaustion blocks sprinting
+	sprinting = ready and mode in SPRINT_MODES and sprint_input and throttle > 0.1 and (stamina > 0.0 or free_play_boost())
 	var drain: float = STAMINA_DRAIN * (gear_walk_endurance if mode == "walk" else 0.75 * gear_endurance) * (0.0 if free_play_boost() else 1.0)
 	stamina = clampf(stamina + (-drain if sprinting else STAMINA_REGEN * regen_mult * gear_regen) * dt / stamina_rings, 0.0, 1.0)
 	var top: float = m.speed * sprint_mult(mode, sprinting) * speed_mult * gear_speed

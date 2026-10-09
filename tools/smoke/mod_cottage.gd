@@ -86,7 +86,30 @@ func run(s):
 		catalog.desc_l.text += ("\nA longer letter from a Greenville friend, with room to read every line.").repeat(40)
 		await s.frames(8)
 		var detail_scroll: ScrollContainer = catalog.detail.get_parent()
+		print("CATALOG_INTEGRATION_BOUNDS view=",s.root.get_visible_rect()," panel=",catalog.get_global_rect()," minimum=",catalog.get_combined_minimum_size()," reader=",detail_scroll.size," max=",detail_scroll.get_v_scroll_bar().max_value," page=",detail_scroll.get_v_scroll_bar().page," ui_scale=",s.root.content_scale_factor," letter=",catalog.sel)
 		s.check(s.root.get_visible_rect().encloses(catalog.get_global_rect()) and detail_scroll.get_v_scroll_bar().max_value > detail_scroll.get_v_scroll_bar().page, "long cottage mail stays within screen and can be scrolled")
+		var page := InputEventKey.new()
+		page.physical_keycode = KEY_X
+		page.pressed = true
+		catalog._input(page)
+		await s.frames(3)
+		var reader_position: int = detail_scroll.scroll_vertical
+		s.check(reader_position > 0 and s.root.get_node("ControllerUI").scroller(catalog) == detail_scroll, "actual mail keyboard paging and controller scrolling target the reader")
+	catalog.tab = "Room"
+	catalog.refresh()
+	await s.frames(4)
+	var room_row: Button
+	for row in catalog.list.get_children():
+		if row is Button and row.has_meta("catalog_row"):
+			room_row = row
+			break
+	if room_row:
+		room_row.grab_focus()
+		var row_id: String = room_row.get_meta("catalog_row")
+		room_row.pressed.emit()
+		await s.frames(4)
+		var focus: Control = s.root.gui_get_focus_owner()
+		s.check(focus != null and focus.get_meta("catalog_row", "") == row_id, "actual room color refresh preserves the selected controller row")
 	catalog.sel = ""
 	catalog.tab = "Shop"
 	catalog.refresh()

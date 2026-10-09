@@ -8,6 +8,13 @@ var dp := 1.0
 var tabs_row: HBoxContainer
 var list: VBoxContainer
 var scroll: ScrollContainer
+var detail_scroll: ScrollContainer
+var body: BoxContainer
+var left: VBoxContainer
+var preview_box: SubViewportContainer
+var title_l: Label
+var _detail_id := ""
+var _layout_pending := false
 var detail: VBoxContainer
 var name_l: Label
 var desc_l: Label
@@ -39,6 +46,9 @@ func _ready():
 	var head := HBoxContainer.new()
 	outer.add_child(head)
 	var t := Label.new()
+	title_l = t
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.text = "Cottage Catalog"
 	t.theme_type_variation = "Heading"
 	t.add_theme_font_size_override("font_size", int(26 * dp))
@@ -46,17 +56,23 @@ func _ready():
 	bucks_l = Label.new()
 	bucks_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bucks_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	bucks_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bucks_l.add_theme_color_override("font_color", Color("e4bc75"))
 	head.add_child(bucks_l)
 	var close := Button.new()
 	close.name = "Close"
 	close.text = "Close"
-	close.custom_minimum_size = Vector2(130 * dp, 44 * dp)
+	close.custom_minimum_size = Vector2(96 * dp, 44 * dp)
 	close.pressed.connect(func(): home.main.lifestyle.close_panel())
 	head.add_child(close)
 	tabs_row = HBoxContainer.new()
 	tabs_row.set_meta("pad_tabs", true)
-	outer.add_child(tabs_row)
+	var tab_scroll = preload("res://ui/touch_scroll.gd").new()
+	tab_scroll.set_horizontal(true)
+	tab_scroll.follow_focus = true
+	outer.add_child(tab_scroll)
+	tab_scroll.add_child(tabs_row)
+	tabs_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var g := ButtonGroup.new()
 	for k in TABS:
 		var b := Button.new()
@@ -69,12 +85,13 @@ func _ready():
 		b.pressed.connect(func(): tab = k; sel = ""; refresh())
 		tabs_row.add_child(b)
 	if tab == "" or (tab == "Shop" and home.unread_n() > 0 and home.inside): tab = "Mail"
-	var body := HBoxContainer.new()
+	body = BoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 14 * dp)
 	outer.add_child(body)
-	var left := VBoxContainer.new()
+	left = VBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.size_flags_stretch_ratio = 1.15
 	body.add_child(left)
 	scroll = preload("res://ui/touch_scroll.gd").new()
@@ -88,13 +105,15 @@ func _ready():
 	detail = VBoxContainer.new()
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail.add_theme_constant_override("separation", 8 * dp)
-	var detail_scroll := ScrollContainer.new()
+	detail_scroll = preload("res://ui/touch_scroll.gd").new()
 	detail_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	detail_scroll.follow_focus = true
 	body.add_child(detail_scroll)
 	detail_scroll.add_child(detail)
 	var pv := SubViewportContainer.new()
+	preview_box = pv
 	pv.stretch = true
 	pv.custom_minimum_size = Vector2(300, 200) * dp
 	detail.add_child(pv)
@@ -131,6 +150,7 @@ func _ready():
 	place_b.pressed.connect(_place)
 	detail.add_child(place_b)
 	hint_l = Label.new()
+	hint_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_l.add_theme_font_size_override("font_size", int(14 * dp))
 	hint_l.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
 	match preload("res://ui/input_prompts.gd").device():
@@ -139,13 +159,34 @@ func _ready():
 		_: hint_l.text = "Q / E tabs · Z / X scroll · Enter choose · Esc close"
 	outer.add_child(hint_l)
 	get_viewport().size_changed.connect(_layout)
+	minimum_size_changed.connect(_queue_layout)
+	desc_l.minimum_size_changed.connect(_queue_layout)
 	_layout()
 	refresh()
 	ControllerUI.focus_screen(self)
 
+# Containers may briefly grow while wrapped text is measured at its old width.
+# Reapply viewport bounds once that content/minimum-size cascade has settled.
+func _queue_layout():
+	if _layout_pending: return
+	_layout_pending = true
+	_apply_queued_layout.call_deferred()
+
+func _apply_queued_layout():
+	_layout_pending = false
+	if is_inside_tree(): _layout()
+
 func _layout():
 	var view := get_viewport().get_visible_rect().size
-	var bounds := Vector2(minf(view.x - 24 * dp, 980 * dp), minf(view.y - 32 * dp, 640 * dp))
+	var narrow := view.x < 820 * dp
+	body.vertical = narrow
+	left.size_flags_stretch_ratio = 0.4 if narrow else 1.15
+	detail_scroll.size_flags_stretch_ratio = 0.6 if narrow else 1.0
+	scroll.custom_minimum_size.y = 120 * dp if narrow else 0.0
+	preview_box.custom_minimum_size = Vector2(0 if narrow else 300, 140 if narrow else 200) * dp
+	desc_l.custom_minimum_size.x = 0 if narrow else 280 * dp
+	title_l.add_theme_font_size_override("font_size", int((21 if narrow else 26) * dp))
+	var bounds := Vector2(minf(view.x - 24 * dp, 980 * dp), minf(view.y - 32 * dp, (900 if narrow else 640) * dp))
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	size = bounds
 	position = (view - bounds) * 0.5
@@ -169,6 +210,9 @@ func _clear(n: Node):
 
 func refresh():
 	if not is_instance_valid(home): return
+	var owner := get_viewport().gui_get_focus_owner()
+	var focus_id := str(owner.get_meta("catalog_row", "")) if owner and list.is_ancestor_of(owner) else ""
+	var list_position := scroll.scroll_vertical
 	for b in tabs_row.get_children(): b.set_pressed_no_signal(b.text.begins_with(tab))
 	bucks_l.text = "%d Rabbit Bucks" % int(home.st().get("bucks", 0))
 	_clear(list)
@@ -216,12 +260,14 @@ func refresh():
 			for w in home.data.walls:
 				var id := str(w.id)
 				var b := _row(("● " if id == str(h.wall) else "○ ") + str(w.name), func(): home.set_colors(id, ""); refresh(), id == str(h.wall))
+				b.set_meta("catalog_row", "wall:" + id)
 				b.add_theme_color_override("icon_normal_color", Color(w.color))
 				_swatch(b, Color(w.color))
 			_heading("Floor")
 			for f in home.data.floors:
 				var id := str(f.id)
 				var b := _row(("● " if id == str(h.floor) else "○ ") + str(f.name), func(): home.set_colors("", id); refresh(), id == str(h.floor))
+				b.set_meta("catalog_row", "floor:" + id)
 				_swatch(b, Color(f.color))
 		"Rating":
 			var r: Dictionary = home.rating()
@@ -239,6 +285,17 @@ func refresh():
 			for tip in r.tips: _text("· " + str(tip))
 			for tr in home.data.rating.tiers:
 				_text(("★ " if str(tr.name) in home.state().tiers else "☆ ") + "%s · %d points · %d Rabbit Bucks" % [tr.name, int(tr.score), int(tr.bucks)])
+	detail_scroll.visible = detail.visible
+	_queue_layout()
+	_restore_list.call_deferred(focus_id, list_position)
+
+func _restore_list(focus_id: String, position_y: int):
+	if not is_inside_tree(): return
+	for row in list.get_children():
+		if focus_id != "" and str(row.get_meta("catalog_row", "")) == focus_id:
+			row.grab_focus()
+			break
+	scroll.scroll_vertical = position_y
 
 func _heading(t: String):
 	var l := Label.new()
@@ -271,9 +328,14 @@ func _swatch(b: Button, c: Color):
 	r.offset_bottom = 11 * dp
 
 func _select(id: String, focus_place := true):
+	if _detail_id != tab + ":" + id:
+		detail_scroll.scroll_vertical = 0
+		_detail_id = tab + ":" + id
 	sel = id
 	_detail()
-	if focus_place and place_b.visible and not place_b.disabled: place_b.grab_focus()
+	detail_scroll.visible = detail.visible
+	_queue_layout()
+	if focus_place and tab == "Storage" and place_b.visible and not place_b.disabled: place_b.grab_focus()
 
 func _letter_detail():
 	var l: Dictionary = home.letter(sel)
@@ -283,6 +345,7 @@ func _letter_detail():
 	desc_l.text = str(l.text)
 	var g := str(l.get("gift", ""))
 	var it: Dictionary = home.items.get(g, {})
+	preview_box.visible = not it.is_empty()
 	price_l.text = ("Enclosed: %s · %s" % [it.name, "in your storage" if home.stored_n(g) > 0 else "on show"]) if not it.is_empty() else ""
 	place_b.visible = home.inside and home.stored_n(g) > 0
 	place_b.text = "Place the %s now" % str(it.get("name", "gift")).to_lower()
@@ -307,6 +370,7 @@ func _detail():
 		detail.visible = false
 		return
 	detail.visible = true
+	preview_box.visible = true
 	var it: Dictionary = home.items[sel]
 	name_l.text = str(it.name)
 	desc_l.text = str(it.desc)
@@ -335,8 +399,12 @@ func _place():
 
 # Shoulder buttons choose tabs; triggers page the focused list.
 var _trig := [false, false]
+func preferred_scroller() -> ScrollContainer:
+	return detail_scroll if detail_scroll.is_visible_in_tree() and tab in ["Storage", "Mail"] and sel != "" else scroll
+
 func _cat_step(step: int):
-	scroll.scroll_vertical += step * maxi(80, int(scroll.size.y * 0.7))
+	var active := preferred_scroller()
+	active.scroll_vertical += step * maxi(80, int(active.size.y * 0.7))
 
 func _tab_step(step: int):
 	tab = TABS[(TABS.find(tab) + step + TABS.size()) % TABS.size()]
@@ -349,6 +417,10 @@ func _tab_step(step: int):
 
 func _input(e: InputEvent):
 	if not is_visible_in_tree(): return
+	if e is InputEventJoypadMotion and e.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		_trigger(0 if e.axis == JOY_AXIS_TRIGGER_LEFT else 1, e.axis_value)
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_Q: _tab_step(-1)
@@ -358,12 +430,12 @@ func _input(e: InputEvent):
 			_: return
 		get_viewport().set_input_as_handled()
 
+func _trigger(i: int, amount: float):
+	if amount > 0.6 and not _trig[i]:
+		_trig[i] = true
+		_cat_step(-1 if i == 0 else 1)
+	elif amount < 0.3: _trig[i] = false
+
 func _process(dt: float):
-	for i in 2:
-		var a := Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT if i == 0 else JOY_AXIS_TRIGGER_RIGHT)
-		if a > 0.6 and not _trig[i]:
-			_trig[i] = true
-			_cat_step(-1 if i == 0 else 1)
-		elif a < 0.3: _trig[i] = false
 	_t += dt
 	if is_instance_valid(model): model.rotation.y = -0.5 + sin(_t * 0.5) * 0.45

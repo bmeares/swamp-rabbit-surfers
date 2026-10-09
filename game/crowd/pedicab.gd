@@ -271,9 +271,10 @@ func _exit_ground(cab: Dictionary) -> Vector3:
 			return crowd.main.ground(q) + Vector3.UP
 	return Vector3.INF
 
-func _finish_ride(cab: Dictionary, early: bool) -> void:
+func _finish_ride(cab: Dictionary, early: bool, teleporting := false) -> void:
 	var p: Node3D = crowd.player
-	var exit_at: Vector3 = _exit_ground(cab)
+	# A validated travel destination replaces the roadside exit; settle the fare normally.
+	var exit_at: Vector3 = p.global_position if teleporting and p else _exit_ground(cab)
 	if not exit_at.is_finite():
 		crowd.main.msg = "Bike Taxi needs a safe roadside stop before you can exit."
 		return

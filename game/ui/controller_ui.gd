@@ -213,6 +213,9 @@ func _scroll_stick(dt: float):
 	sc.scroll_vertical += step
 
 func scroller(root: Node) -> ScrollContainer:
+	if root.has_method("preferred_scroller"):
+		var preferred = root.preferred_scroller()
+		if preferred is ScrollContainer and is_instance_valid(preferred) and preferred.is_visible_in_tree(): return preferred
 	var owner := get_viewport().gui_get_focus_owner()
 	var p: Node = owner
 	while p and p != root:

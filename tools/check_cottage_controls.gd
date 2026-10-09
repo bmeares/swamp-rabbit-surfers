@@ -14,6 +14,59 @@ class FakeMain extends Node:
 	var shop: Control
 	var _pause_escape_frame := -1
 	func me(): return null
+class TravelWorld extends Node3D:
+	var terrain := Node.new()
+class TravelEnvironment extends Node3D:
+	var frozen := false
+class TaxiCrowd extends Node:
+	var player: Node3D
+	var main: Node
+class MovementProbe extends Node:
+	var rider: CharacterBody3D
+	var samples := []
+	static func key_event(key: Key, pressed: bool):
+		var event := InputEventKey.new()
+		event.physical_keycode = key
+		event.keycode = key
+		event.pressed = pressed
+		Input.parse_input_event(event)  # retain a keyboard source when live pad axes report idle jitter
+	func _physics_process(_dt: float):
+		if samples.size() < 16: samples.append(snapshot(rider))
+	static func snapshot(p: CharacterBody3D) -> Dictionary:
+		var ui = p.get_node("/root/ControllerUI")
+		var screen = ui.screen()
+		var pads := []
+		for pad in Input.get_connected_joypads():
+			pads.append({"id": pad, "left_y": Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y), "right_y": Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)})
+		return {"physics_frame": Engine.get_physics_frames(), "process_frame": Engine.get_process_frames(), "in_physics": Engine.is_in_physics_frame(),
+			"forward": Input.get_action_strength("move_forward"), "back": Input.get_action_strength("move_back"), "sprint": Input.get_action_strength("sprint"),
+			"forward_just": Input.is_action_just_pressed("move_forward"), "sprint_just": Input.is_action_just_pressed("sprint"),
+			"throttle": p.throttle, "speed": p.speed, "velocity": p.velocity, "position": p.global_position, "floor": p.is_on_floor(),
+			"latch": p._sprint_latch, "sprinting": p.sprinting, "exhausted": p.sprint_exhausted, "energy_rings": p.stamina * p.stamina_rings,
+			"mode": p.mode, "parked": p.parked, "knock_t": p.knock_t, "physics_enabled": p.is_physics_processing(),
+			"ui_blocked": ui.blocks_gameplay(), "ui_screen": str(screen.get_path()) if is_instance_valid(screen) else "",
+			"window_focus": p.get_window().has_focus(), "w_key": Input.is_physical_key_pressed(KEY_W), "shift_key": Input.is_physical_key_pressed(KEY_SHIFT), "pads": pads}
+class SprintPress extends Node:
+	var rider: CharacterBody3D
+	var completed := false
+	var started := false
+	var pressed := false
+	var snapshots := []
+	func _physics_process(dt: float):
+		# Inject before the physics tick that samples the action, independent of render cadence.
+		if not pressed:
+			snapshots.append({"stage": "before_press", "state": MovementProbe.snapshot(rider)})
+			MovementProbe.key_event(KEY_SHIFT, true)
+			snapshots.append({"stage": "after_press", "state": MovementProbe.snapshot(rider)})
+			pressed = true
+			return
+		snapshots.append({"stage": "before_drive", "state": MovementProbe.snapshot(rider)})
+		rider._drive(dt)
+		snapshots.append({"stage": "after_drive", "state": MovementProbe.snapshot(rider)})
+		started = rider._sprint_latch and rider.sprinting
+		MovementProbe.key_event(KEY_SHIFT, false)
+		completed = true
+		set_physics_process(false)
 class FakeLife extends Node:
 	var main: Node
 	var catalog: Dictionary
@@ -108,11 +161,48 @@ func run():
 	await frames(2)
 	await press("jump")
 	check(p.air_hops_used == 1 and absf(p.speed) < 0.001, "standing airborne hop stays neutral until movement input")
-	Input.action_press("move_forward")
+	var movement_probe := MovementProbe.new()
+	movement_probe.rider = p
+	movement_probe.process_priority = 1100  # sample after the player's drive callback
+	root.add_child(movement_probe)
+	var hop_before := MovementProbe.snapshot(p)
+	MovementProbe.key_event(KEY_W, true)
+	var hop_pressed := MovementProbe.snapshot(p)
 	await frames(8)
-	Input.action_release("move_forward")
+	var hop_after := MovementProbe.snapshot(p)
+	MovementProbe.key_event(KEY_W, false)
 	check(not p.is_on_floor() and p.speed > 0.4 and Vector2(p.velocity.x, p.velocity.z).length() > 0.4, "forward input accelerates after hop from standstill")
+	if p.is_on_floor() or p.speed <= 0.4 or Vector2(p.velocity.x, p.velocity.z).length() <= 0.4:
+		print("COTTAGE DIAGNOSTIC hop=", JSON.stringify({"before": hop_before, "pressed": hop_pressed, "samples": movement_probe.samples, "after": hop_after}))
+	movement_probe.free()
 	p.set_physics_process(false)
+	FEEL.set_sprint_toggle(true)
+	MovementProbe.key_event(KEY_W, true)
+	for rings in [1, 4, 11]:
+		p.stamina_rings = rings
+		p.stamina = 0.0
+		p._sprint_latch = true
+		p.sprint_exhausted = false
+		p._drive(1.0 / 60)
+		check(p.sprint_exhausted and not p._sprint_latch and not p.sprinting, "exhaustion clears toggle sprint with %d rings" % rings)
+		p.stamina = 0.49 / rings
+		p._drive(1.0 / 60)
+		check(p.sprint_exhausted and not p.sprinting, "sprint waits for half a ring with %d rings" % rings)
+		p.stamina = 0.51 / rings
+		p._drive(1.0 / 60)
+		check(not p.sprint_exhausted and not p.sprinting and not p._sprint_latch, "recharge does not restart toggle sprint with %d rings" % rings)
+	var sprint_press := SprintPress.new()
+	sprint_press.rider = p
+	root.add_child(sprint_press)
+	while not sprint_press.completed: await physics_frame
+	check(sprint_press.started, "a fresh toggle press starts sprint after recovery")
+	if not sprint_press.started: print("COTTAGE DIAGNOSTIC fresh_toggle=", JSON.stringify(sprint_press.snapshots))
+	sprint_press.free()
+	MovementProbe.key_event(KEY_W, false)
+	FEEL.set_sprint_toggle(false)
+	p.stamina_rings = 1
+	p.stamina = 1.0
+	p.sprint_exhausted = false
 	var main := FakeMain.new()
 	main.name = "Main"
 	main.PLAYER = PLAYER
@@ -225,6 +315,124 @@ func run():
 	travel.pending_dlv = {1: {"pending": true}}
 	travel._cancel_travel_game(1)
 	check(travel.trial.is_empty() and travel.fly.is_empty() and travel.dlv.is_empty() and travel.pending_dlv.is_empty() and travel.save.quests.has("q_dale_mill"), "fast travel cancels minigames and retains side mission")
+	# Real activity APIs on a tiny world, without booting terrain or NPCs.
+	travel.add_child(travel.players)
+	travel.add_child(travel.spawner)
+	p.reparent(travel.players)
+	var travel_world := TravelWorld.new()
+	travel_world.name = "World"
+	travel.add_child(travel_world)
+	travel_world.add_child(travel_world.terrain)
+	travel.env = TravelEnvironment.new()
+	travel.add_child(travel.env)
+	var activity_content := Node3D.new()
+	travel.add_child(activity_content)
+	activity_content.set_script(load("res://content/content.gd"))
+	activity_content.main = travel
+	activity_content.set_process(false)
+	travel.content = activity_content
+	for owned_node in [activity_content.ui, activity_content.talk, activity_content.menu, activity_content.log_panel, activity_content.banner]: activity_content.add_child(owned_node)
+	var activity_life := Node3D.new()
+	travel.add_child(activity_life)
+	activity_life.set_script(load("res://content/lifestyle.gd"))
+	activity_life.main = travel
+	activity_life.set_process(false)
+	travel.lifestyle = activity_life
+	for owned_node in [activity_life.layer, activity_life.singer, activity_life.backing]: activity_life.add_child(owned_node)
+	activity_life.actions = load("res://content/actions.gd").new()
+	activity_life.actions.life = activity_life
+	activity_life.add_child(activity_life.actions)
+	activity_life.actions.set_process(false)
+	explore.main = travel
+	var bus := Node3D.new()
+	travel.add_child(bus)
+	activity_content.board(p, {"node": bus, "route": {"id": "test", "name": "Test route"}})
+	p._passive.handoff = true
+	travel._release_travel_activities(p)
+	check(activity_content.riding == null and not p.parked and not p._passive.handoff, "travel releases a real Greenlink passenger and passive handoff before parking snapshot")
+	var resting_camera := Camera3D.new()
+	travel.add_child(resting_camera)
+	resting_camera.make_current()
+	activity_content.sitting = true
+	activity_content.seat_kind = "bench"
+	p.parked = true
+	explore.sit.seated = true
+	explore.sit.cam = resting_camera
+	explore.sit.watching = true
+	explore.sit._was_frozen = false
+	travel.env.frozen = true
+	explore.photo.active = true
+	explore.photo._photo_rider = p
+	explore.photo._was_parked = true
+	explore.photo._was_frozen = true
+	Engine.time_scale = 0.25
+	travel._release_travel_activities(p)
+	check(not explore.photo.active and not explore.sit.seated and explore.sit.cam == null and not travel.env.frozen and not p.parked and is_equal_approx(Engine.time_scale, 1.0) and root.get_camera_3d() == p.cam, "travel unwinds photo over a watched bench and restores camera, clock and movement")
+	var cloth := Node3D.new()
+	travel.add_child(cloth)
+	activity_content.hammock = {"cloth": cloth}
+	activity_content.seat_kind = "hammock"
+	p.parked = true
+	p.hold_clip = "lie"
+	travel._release_travel_activities(p)
+	check(activity_content.hammock.is_empty() and not p.parked and p.hold_clip == "", "travel packs up a real hammock")
+	activity_life.actions.active = "Read a book"
+	activity_life.actions.old_parked = false
+	activity_life.actions.old_hold_clip = ""
+	activity_life.reading = true
+	p.parked = true
+	p.hold_clip = "sit"
+	travel._release_travel_activities(p)
+	check(activity_life.actions.active == "" and not activity_life.reading and not p.parked and p.hold_clip == "", "travel stops reading and restores the pre-action pose")
+	activity_life.story_concert = "q_test"
+	activity_life.concert_time = 0.0
+	activity_life.concert_return = {"transform": p.global_transform, "mode": "walk", "parked": false, "hold_clip": "", "frozen": false, "physics": false}
+	travel.env.frozen = true
+	p.parked = true
+	var quests_before: Dictionary = travel.save.quests.duplicate(true)
+	travel._release_travel_activities(p)
+	check(activity_life.concert_return.is_empty() and not travel.env.frozen and not p.parked and travel.save.quests == quests_before, "travel restores concert state without deleting the quest")
+	travel.save.quests = {"q_mike_pizza": {"step": 0}}
+	p.parked = true
+	travel._release_travel_activities(p)
+	check(p.parked and travel.save.quests.has("q_mike_pizza"), "generic teleport cleanup preserves unrelated story parking and quest state")
+	travel.name = "Main"
+	var net = root.get_node("Net")
+	net.riding_with = bus
+	p.parked = true
+	travel._release_travel_activities(p)
+	check(net.riding_with == null and not p.parked and p.hold_clip == "", "travel releases a real co-op trishaw passenger")
+	travel.name = "TravelFixture"
+	# Override route geometry only; execute the production taxi exit/fare lifecycle.
+	var taxi_script := GDScript.new()
+	taxi_script.source_code = 'extends "res://crowd/pedicab.gd"\nvar surface_checks := 0\nvar sent_home := false\nfunc _exit_ground(_cab: Dictionary) -> Vector3:\n\tsurface_checks += 1\n\treturn Vector3(NAN, NAN, NAN)\nfunc _home(_cab: Dictionary): sent_home = true\nfunc _say(_cab: Dictionary, _kind: String): pass\n'
+	check(taxi_script.reload() == OK, "taxi geometry fixture compiles")
+	var taxi: Node3D = taxi_script.new()
+	travel.add_child(taxi)
+	var taxi_crowd := TaxiCrowd.new()
+	taxi_crowd.main = travel
+	taxi_crowd.player = p
+	travel.add_child(taxi_crowd)
+	taxi.crowd = taxi_crowd
+	var cab := {"s": 100.0}
+	taxi.job = {"state": "ride", "cab": cab, "dest_name": "Test destination"}
+	p.parked = true
+	taxi._finish_ride(cab, true)
+	check(taxi.surface_checks == 1 and taxi.job.get("state") == "ride" and p.parked and not taxi.sent_home, "ordinary taxi exits still reject an unsafe roadside surface")
+	travel.SAVE = "user://taxi-regression.json"
+	travel.econ[1] = travel.save.duplicate(true)
+	travel.econ[1].bucks = 100
+	var before_taxi := p.global_position
+	var crowd = root.get_node("Crowd")
+	var original_taxi = crowd.pedicab
+	crowd.pedicab = taxi
+	travel._release_travel_activities(p)
+	crowd.pedicab = original_taxi
+	check(taxi.surface_checks == 1 and taxi.job.is_empty() and not p.parked and taxi.sent_home and p.global_position == before_taxi and taxi.last_fare == taxi.MIN_FARE and int(travel.econ[1].bucks) == 100 - taxi.MIN_FARE, "teleport taxi exit skips local surface, settles fare and releases passenger without moving to roadside")
+	p.parked = false
+	explore.main = null
+	explore.world = null
+	p.reparent(root)
 	travel.free()
 	var menus := CanvasLayer.new()
 	main.add_child(menus)
