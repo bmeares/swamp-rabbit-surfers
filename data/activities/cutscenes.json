@@ -49,11 +49,13 @@
           "speaker": "main_st_mike",
           "story_only": true,
           "anim": "wave",
+          "prop": "pizza_bike",
           "text": "Hey, friend! Cameron said you'd be coming. The oven's hot and I've got a pizza that needs a ride."
         },
         {
           "speaker": "main_st_mike",
           "story_only": true,
+          "prop": "pizza_bike",
           "text": "Borrow my delivery bike. One pizza to 5 McHan Street, then swing back here and the bike is yours."
         },
         {

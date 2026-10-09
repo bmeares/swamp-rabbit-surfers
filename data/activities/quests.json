@@ -72,12 +72,12 @@
       "id": "q_ebike_upgrade",
       "giver": "mary_mcgowan",
       "title": "Earn the Motor",
-      "description": "Put 10 km on your bike, then carry a parcel from Trailblazer Park to the Furman bell tower and tell Mary how it went.",
+      "description": "Put six miles on your bike, then carry a parcel from Trailblazer Park to the Furman bell tower and tell Mary how it went.",
       "steps": [
         {
           "type": "ride_mode_distance",
           "mode": "bike",
-          "meters": 10000,
+          "meters": 9656,
           "lore": {
             "title": "Half a million a year",
             "text": "More than 500,000 people use the Swamp Rabbit Trail each year, which is why the county counts them with trail counters.",
@@ -118,8 +118,8 @@
       "reward_bucks": 200,
       "unlock": "ebike",
       "requires": "q_first_wheels",
-      "intro": "Mary taps your handlebars. “Before you go electric, get to know the trail on your own legs. Ten kilometers, then run a parcel from Trailblazer Park to the Furman bell tower. Come back and we'll get you on an e-bike.”",
-      "completed_line": "Ten kilometers and a parcel later, you've earned that e-bike. That one's complete. Ride safe!",
+      "intro": "Mary taps your handlebars. “Before you go electric, get to know the trail on your own legs. Six miles, then run a parcel from Trailblazer Park to the Furman bell tower. Come back and we'll get you on an e-bike.”",
+      "completed_line": "Six miles and a parcel later, you've earned that e-bike. That one's complete. Ride safe!",
       "requires_all": [
         "q_mary_parade"
       ]
@@ -127,7 +127,7 @@
     {
       "id": "q_jetpack_licence",
       "giver": "knox_white",
-      "title": "Jetpack Licence",
+      "title": "Jetpack License",
       "description": "Check in at the Greenville Downtown Airport, fly the runway ring course and a ring line over Falls Park, then tell Knox what it looked like from up there.",
       "steps": [
         {
@@ -207,7 +207,7 @@
     {
       "id": "q_pilot_licence",
       "giver": "knox_white",
-      "title": "Pilot Licence",
+      "title": "Pilot License",
       "description": "Cross-country checkride: rings at Paris Mountain and the bell tower, then land at the downtown airport.",
       "steps": [
         {
@@ -253,7 +253,7 @@
       "reward_bucks": 600,
       "unlock": "plane",
       "requires": "q_jetpack_licence",
-      "intro": "Knox nods. “You've got the jetpack down. A plane licence is next: a cross-country loop over Paris Mountain and the Furman bell tower, then a clean landing back at the downtown airport.”",
+      "intro": "Knox nods. “You've got the jetpack down. A plane license is next: a cross-country loop over Paris Mountain and the Furman bell tower, then a clean landing back at the downtown airport.”",
       "completed_line": "A clean landing at the downtown airport. That one's complete. Congratulations, pilot!",
       "requires_all": [
         "q_knox_district"
@@ -469,7 +469,7 @@
       "id": "q_trishaw_tour",
       "giver": "shannon_lavrine",
       "title": "Wind in Their Hair",
-      "description": "Pilot a trishaw 3 km around Unity Park, gently, then report back to Shannon.",
+      "description": "Pilot a trishaw two miles around Unity Park, gently, then report back to Shannon.",
       "steps": [
         {
           "type": "go_to",
@@ -487,7 +487,7 @@
         {
           "type": "ride_mode_distance",
           "mode": "trishaw",
-          "meters": 3000,
+          "meters": 3219,
           "lore": {
             "title": "A wetland with a past",
             "text": "The wetland you pass marks where the Reedy ran before it was diverted in 1933.",
@@ -515,8 +515,8 @@
       "reward_bucks": 200,
       "unlock": "outfit_trishaw_vest",
       "requires": null,
-      "intro": "Shannon checks her schedule. “Some of our visitors would rather ride than walk. Take a trishaw three kilometers around Unity Park, gently on the bridges, and tell me how the route feels for passengers.”",
-      "completed_line": "Three gentle kilometers around Unity Park. That one's complete. The visitors will love it.",
+      "intro": "Shannon checks her schedule. “Some of our visitors would rather ride than walk. Take a trishaw two miles around Unity Park, gently on the bridges, and tell me how the route feels for passengers.”",
+      "completed_line": "Two gentle miles around Unity Park. That one's complete. The visitors will love it.",
       "requires_all": [
         "q_shannon_tour"
       ]
@@ -1006,7 +1006,7 @@
       "id": "q_skate_school",
       "giver": "main_st_mike",
       "title": "Skate School",
-      "description": "Skate 2 km at Unity Park without falling, then tell Mike.",
+      "description": "Skate a mile and a quarter at Unity Park without falling, then tell Mike.",
       "steps": [
         {
           "type": "go_to",
@@ -1024,7 +1024,7 @@
         {
           "type": "ride_mode_distance",
           "mode": "skates",
-          "meters": 2000,
+          "meters": 2012,
           "lore": {
             "title": "Mostly floodplain",
             "text": "More than 95 percent of the park lies in the Reedy's 100-year floodplain; its banks were terraced so the river can spread out.",
@@ -1050,8 +1050,8 @@
       "reward_bucks": 100,
       "unlock": "skates",
       "requires": null,
-      "intro": "Mike nods at a pair of skates. “Unity Park's paths are made for rolling. Skate two kilometers without eating pavement and the skates are yours. Knees soft, friend.”",
-      "completed_line": "Two kilometers on skates, knees intact. That one's complete. Keep rolling!"
+      "intro": "Mike nods at a pair of skates. “Unity Park's paths are made for rolling. Skate a mile and a quarter without eating pavement and the skates are yours. Knees soft, friend.”",
+      "completed_line": "A mile and a quarter on skates, knees intact. That one's complete. Keep rolling!"
     },
     {
       "id": "q_statue_photo_hunt",
@@ -1135,7 +1135,7 @@
       "id": "q_paperclip_climb",
       "giver": "mary_mcgowan",
       "title": "Paperclip Repeats",
-      "description": "Reach the top of the Paperclip switchbacks, climb 1.5 km more, then tell Mary.",
+      "description": "Reach the top of the Paperclip switchbacks, climb one more mile, then tell Mary.",
       "steps": [
         {
           "type": "go_to",
@@ -1153,7 +1153,7 @@
         {
           "type": "ride_mode_distance",
           "mode": "bike",
-          "meters": 1500,
+          "meters": 1609,
           "lore": {
             "title": "Four lakes",
             "text": "The park on the mountain has four lakes, Placid, Mountain, Buckhorn and North Lake, and about 1,700 acres.",
@@ -1181,7 +1181,7 @@
       "reward_bucks": 200,
       "unlock": "outfit_climber_kit",
       "requires": "q_first_wheels",
-      "intro": "Mary grins. “Want a challenge? Ride to the top of the Paperclip, then keep climbing another kilometer and a half. Low gear, steady cadence.”",
+      "intro": "Mary grins. “Want a challenge? Ride to the top of the Paperclip, then keep climbing another mile. Low gear, steady cadence.”",
       "completed_line": "The Paperclip and then some. That one's complete. Strong riding!",
       "requires_all": [
         "q_mary_parade"
