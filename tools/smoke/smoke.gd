@@ -35,6 +35,7 @@ const MODULES := [
 	["camtune", "mod_camtune.gd", 30, "main"],  # b40 CAMTUNE
 	["difficulty", "mod_difficulty.gd", 60, "main"],
 	["playtest", "mod_playtest.gd", 90, "main"],
+	["cottage", "mod_cottage.gd", 90, "main"],
 	["story", "mod_story.gd", 60, "main"],
 	["zoo", "mod_zoo.gd", 30, "main"],
 	["stream", "mod_stream.gd", 60, "main"],

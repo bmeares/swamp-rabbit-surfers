@@ -40,5 +40,8 @@ func run(s) -> void:
 	s.check(below == 0, "the rider never ended up under the ground (%d samples)" % below)
 	var t1 := Time.get_ticks_msec()
 	var loaded: bool = await s.until(func(): return w.ring_progress(at, 100.0, false) >= 1.0, 20.0)
+	if not loaded:
+		var current: Dictionary = w.get("_cur")
+		s.note("unfinished stream: queued=%d, current=%s, item=%d/%d, urgent=%d" % [w.get("_queue").size(), current.get("k", Vector2i.ZERO), current.get("i", 0), current.get("items", []).size(), w.get("_hurry_left")])
 	s.check(loaded, "the place round the rider finishes loading after the ride (%.0f %%, %.1f s)" % [100.0 * w.ring_progress(at, 100.0, false), (Time.get_ticks_msec() - t1) / 1000.0])
 	host.lifestyle.director.set_process(false)

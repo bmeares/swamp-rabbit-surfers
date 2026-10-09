@@ -6,15 +6,20 @@ func _initialize():call_deferred("run")
 func run():
  var env=load("res://world/env.gd");env.save_quality("Basic")
  var main:Node3D=load("res://main.tscn").instantiate();root.add_child(main)
+ main._offline()
  var deadline:=Time.get_ticks_msec()+150000
  while not main.world_ready and Time.get_ticks_msec()<deadline:await process_frame
  check(main.world_ready,"World must load")
  if not main.world_ready:quit(1);return
- main.menus.hide_title();main._offline()
+ main.menus.hide_title()
  await process_frame
  var id:=main.multiplayer.get_unique_id()
  main.trial[id]={"next":1,"t0":0};main.set_free_play(false)
- check(not main._travel_allowed(id),"Scored play must retain mini-game travel rules")
+ check(main._travel_allowed(id),"Mini-games must allow fast travel")
+ main.save.quests = {"q_mike_pizza": {"step":0}}
+ main.econ[id] = main.save
+ check(not main._travel_allowed(id),"Active story mission blocks fast travel")
+ main.save.quests.clear()
  main.set_free_play(true)
  check(main._travel_allowed(id),"Free play must allow mini-game travel")
  main.fly[id]={"done":false};main.dlv[id]={};main.ride[id]={}

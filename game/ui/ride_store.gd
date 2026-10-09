@@ -125,7 +125,7 @@ func _ready():
 	var tabs := HBoxContainer.new()
 	content.add_child(tabs)
 	var group := ButtonGroup.new()
-	for key in CATEGORIES + (["Home"] if _home() else []):
+	for key in CATEGORIES + (["Interior Design"] if _home() else []):
 		var t := add_button(tabs,key,func(): category = key; index = 0; refresh())
 		t.toggle_mode = true
 		t.button_group = group
@@ -221,7 +221,14 @@ func _ear_item() -> Dictionary:
 	return {"id": "rabbit_ear", "kind": "ear", "name": "Swamp Rabbit ear", "price": maxi(price, 0), "sold_out": price < 0,
 		"owned_n": int(e.count()) if e.has_method("count") else 0,
 		"description": "Each ear adds one midair hop on foot (press Jump again in the air). The Ear Keeper's three ears, also sold at the cart outside."}
-# b36 HOME: the cottage's decor is sold here too (the Home tab), beside the Village Catalog inside the cottage. One
+func _tail_item() -> Dictionary:
+	var t := get_tree().get_first_node_in_group("rabbit_tails") if is_inside_tree() else null
+	if t == null: return {}
+	var price: int = t.next_price()
+	return {"id": "rabbit_tail", "kind": "tail", "name": "Swamp Rabbit tail", "price": maxi(price, 0), "sold_out": price < 0,
+		"owned_n": t.count(), "description": "Each tail adds a full sprint ring. Rings drain one at a time; sprint and recovery perks affect every ring. Find tails around Greenville and earn them from friends' missions too."}
+
+# Cottage decor is sold in the Interior Design department, linked from the Cottage Catalog. One
 # owner: the "home" node (home/home.gd buy / store_items / preview / lock_reason). Bought pieces go to its storage.
 func _home() -> Node:
 	return get_tree().get_first_node_in_group("home") if is_inside_tree() else null
@@ -256,8 +263,8 @@ func _primary():
 		if why != "": life.main.msg = why
 		refresh()
 		return
-	if it.kind == "ear":
-		get_tree().call_group("rabbit_ears", "buy")
+	if it.kind in ["ear", "tail"]:
+		get_tree().call_group("rabbit_tails" if it.kind == "tail" else "rabbit_ears", "buy")
 		refresh()
 		return
 	if it.kind == "accessory" and (it.id in life.main.save.get("owned",[]) or life.main.save.get("free_play",false)):
@@ -278,14 +285,16 @@ func _dp() -> float:
 func refresh():
 	if is_instance_valid(balance): balance.text = str(int(life.main.save.get("bucks", 0)))
 	for k in tab_buttons: tab_buttons[k].set_pressed_no_signal(k == category)
-	items = life.catalog.store.filter(in_category) if category != "Home" else _decor_items()
+	items = life.catalog.store.filter(in_category) if category != "Interior Design" else _decor_items()
 	if category == "Gear":
 		var ear := _ear_item()
 		if not ear.is_empty(): items.push_front(ear)
+		var tail := _tail_item()
+		if not tail.is_empty(): items.push_front(tail)
 	if items.is_empty(): return
 	index = clampi(index,0,items.size()-1)
 	var it: Dictionary = items[index]
-	if it.kind == "ear":
+	if it.kind in ["ear", "tail"]:
 		_refresh_ear(it)
 		return
 	if it.kind == "decor":
@@ -344,20 +353,21 @@ func _draw_lock():
 func _refresh_ear(it: Dictionary):
 	var bucks: int = int(life.main.save.get("bucks",0))
 	title.text = "%s · %d / %d" % [it.name,index+1,items.size()]
-	if it.sold_out: _set_tag("owned", 0, bucks, false, "All three found")
+	if it.sold_out: _set_tag("owned", 0, bucks, false, "Cart sold out")
 	else: _set_tag("price", int(it.price), bucks, false, "")
-	detail.text = "%d ears found\n%s" % [it.owned_n, str(it.description)]
+	detail.text = "%d %s found\n%s" % [it.owned_n, "tails" if it.kind == "tail" else "ears", str(it.description)]
 	purchase.text = "Sold out" if it.sold_out else "Buy"
 	_show_lock(false)
 	purchase.disabled = it.sold_out or bucks < int(it.price)
 	if is_instance_valid(model): model.free()
 	model = Node3D.new()
-	preload("res://explore/glint.gd").ear_mesh(model, Vector3(0, 0.6, 0), 2.2, 0.9)
+	if it.kind == "tail": preload("res://explore/rabbit_tails.gd").rabbit_mesh(model, Vector3(0, 0.6, 0), 1.6)
+	else: preload("res://explore/glint.gd").ear_mesh(model, Vector3(0, 0.6, 0), 2.2, 0.9)
 	viewport.add_child(model)
 	preview_camera.position = Vector3(0, 1.3, 2.6)
 	preview_camera.look_at(Vector3(0, 1.0, 0))
 	preview_camera.fov = 36
-	base_yaw = PI  # the warm inner face toward the camera
+	base_yaw = 0.0 if it.kind == "tail" else PI  # the warm inner face toward the camera
 func _process(dt):
 	elapsed += dt
 	if is_instance_valid(model): model.rotation.y = base_yaw - .6 + sin(elapsed*.4)*.5

@@ -1,0 +1,164 @@
+extends RefCounted
+# Real cottage lifecycle, decorating card, shop routing and stored purchases; restores fixture save afterward.
+func run(s):
+	var main = s.host
+	var p = main.me()
+	var life = main.lifestyle
+	var home = main.get_node_or_null("Home")
+	if not s.check(home != null, "Home is available in the running world"): return
+	var account: Dictionary = main.save.duplicate(true)
+	var account_json := JSON.stringify(account)
+	var old_econ: Dictionary = main.econ.duplicate(true)
+	var old_transform: Transform3D = p.global_transform
+	var old_allowed: Array = p.allowed.duplicate()
+	var old_mode: String = p.mode
+	var old_window: Vector2i = s.root.size
+	var prompts = load("res://ui/input_prompts.gd")
+	var old_device: String = prompts.last_device
+	s.clear_ui()
+	if home.inside: home.leave_home(true)
+	main.save = account.duplicate(true)
+	main.save.free_play = false
+	main.save.bucks = 10000
+	main.save.quests = {}
+	main.save.erase("home")
+	if "q_mike_pizza" not in main.save.get_or_add("done", []): main.save.done.append("q_mike_pizza")
+	if "q_mike_pizza" not in main.save.get_or_add("story_completed", []): main.save.story_completed.append("q_mike_pizza")
+	main.econ[1] = main.save
+	var keyed: bool = await s.until(func(): return home.has_key(), 8.0)
+	s.check(keyed and home.state().get("key_from") == "mike", "completed pizza mission grants the actual cottage key")
+	if not keyed: home.grant_key("mike")
+	var events = s.root.get_node("Events")
+	var crowd = s.root.get_node("Crowd")
+	var previous := {}
+	for node in [main.get_node("World"), main.content, main.community, main.get_node_or_null("ExploreSecrets"), main.airport, main.zoo, main.wildlife, crowd, events.root3d]:
+		if node: previous[node] = [node.visible, node.process_mode]
+	var event_mode: int = events.process_mode
+	var crowd_enabled: bool = crowd.enabled
+	# Start these optional visuals visible to prove they are hidden rather than coincidentally absent.
+	crowd.visible = true
+	events.root3d.visible = true
+	var exterior = home.exterior
+	var exterior_before: bool = exterior.visible if is_instance_valid(exterior) else false
+	await home.enter_home(true)
+	await s.frames(8)
+	s.check(home.inside and life.inside and p.indoors and life.current.id == home.HOME_ID, "enter_home activates the actual cottage and indoor rider state")
+	s.check(not crowd.visible and not crowd.enabled and crowd.process_mode == Node.PROCESS_MODE_DISABLED, "all outdoor crowd visuals and processing stop indoors")
+	s.check(not events.root3d.visible and events.process_mode == Node.PROCESS_MODE_DISABLED, "EventProps and Events stop indoors")
+	var other_hidden := true
+	for node in previous:
+		if node != events.root3d: other_hidden = other_hidden and not node.visible and node.process_mode == Node.PROCESS_MODE_DISABLED
+	s.check(other_hidden, "world, secrets, airport, zoo, wildlife and residents are hidden and stopped indoors")
+	s.check(not is_instance_valid(exterior) or not exterior.visible, "cottage exterior is hidden indoors")
+	p._follow_cam(1.0 / 60)
+	s.check(absf((p.cam_xf.origin.y - p.global_position.y) - 1.62) < 0.002 and absf(p.cam_pitch) < 0.001, "actual indoor camera sits at level eye height (delta %.6f, pitch %.6f)" % [p.cam_xf.origin.y - p.global_position.y, p.cam_pitch])
+	prompts.last_device = "pad"
+	home.begin_placement()
+	await s.frames(10)
+	var placement = home.placing
+	s.check(is_instance_valid(placement) and life.panel == placement and placement.is_capturing_shoulder_input(), "actual decorating mode owns its panel and shoulder actions")
+	if is_instance_valid(placement):
+		for resolution in [Vector2i(1280, 800), Vector2i(1152, 720)]:
+			s.root.size = resolution
+			placement._layout()
+			await s.frames(10)
+			var screen: Rect2 = s.root.get_visible_rect()
+			var rect: Rect2 = placement.get_global_rect()
+			s.check(screen.encloses(rect), "actual decorating card fits %dx%d" % [resolution.x, resolution.y])
+			var buttons_inside := true
+			for button in placement.bar.get_children():
+				if button is Button and not rect.encloses(button.get_global_rect()): buttons_inside = false
+			s.check(buttons_inside, "actual pad decorating buttons stay within card at %dx%d" % [resolution.x, resolution.y])
+			var visible_labels := ""
+			for button in placement.bar.get_children():
+				if button is Button: visible_labels += button.text + " "
+			s.check(visible_labels.contains("A") and visible_labels.contains("LB") and visible_labels.contains("RB") and visible_labels.contains("Y") and placement.hint.text.contains("D-pad"), "decorating controls clearly label pad actions")
+	home.end_placement()
+	home.open_catalog("Storage")
+	await s.frames(6)
+	var catalog = life.panel
+	s.check(is_instance_valid(catalog) and catalog.tab == "Storage" and catalog.detail.get_parent() is ScrollContainer, "actual storage catalog scrolls its detail panel")
+	catalog.tab = "Mail"
+	catalog.sel = ""
+	catalog.refresh()
+	await s.frames(6)
+	if catalog.detail.visible:
+		catalog.desc_l.text += ("\nA longer letter from a Greenville friend, with room to read every line.").repeat(40)
+		await s.frames(8)
+		var detail_scroll: ScrollContainer = catalog.detail.get_parent()
+		s.check(s.root.get_visible_rect().encloses(catalog.get_global_rect()) and detail_scroll.get_v_scroll_bar().max_value > detail_scroll.get_v_scroll_bar().page, "long cottage mail stays within screen and can be scrolled")
+	catalog.sel = ""
+	catalog.tab = "Shop"
+	catalog.refresh()
+	await s.frames(4)
+	var visit: Button
+	for button in catalog.list.get_children():
+		if button is Button and button.text.begins_with("Visit Reedy Rides"): visit = button
+	s.check(visit != null, "catalog Shop offers the real Interior Design Department")
+	var catalog_instance: int = catalog.get_instance_id()
+	if visit:
+		visit.pressed.emit()
+		await s.frames(8)
+	var shop = life.panel
+	var routed: bool = is_instance_valid(shop) and shop.get_instance_id() != catalog_instance and shop.get("category") == "Interior Design"
+	s.check(routed, "catalog Shop routes directly to Reedy Rides Interior Design")
+	if routed:
+		var catalog_ids: Array = home.store_items().map(func(row): return str(row.id))
+		var shop_ids: Array = shop.items.map(func(row): return str(row.id))
+		var all_listed := true
+		for id in catalog_ids: all_listed = all_listed and id in shop_ids
+		s.check(all_listed and shop_ids.size() == catalog_ids.size(), "Interior Design lists every purchasable decoration")
+		var plants: int = shop.items.filter(func(row): return row.cat == "Plants").size()
+		s.check(plants >= 8 and "mushroom_garden" in shop_ids, "shop includes the expanded plants and mushroom garden")
+		var index: int = shop_ids.find("mushroom_garden")
+		if index >= 0:
+			shop.index = index
+			shop.refresh()
+			var price: int = home.items.mushroom_garden.price
+			var before_n: int = home.stored_n("mushroom_garden")
+			var before_bucks: int = main.save.bucks
+			shop.purchase.pressed.emit()
+			await s.frames(5)
+			s.check(home.stored_n("mushroom_garden") == before_n + 1 and int(main.save.bucks) == before_bucks - price, "actual shop purchase deducts bucks and delivers to cottage storage")
+			life.close_panel()
+			home.open_catalog("Storage")
+			await s.frames(5)
+			catalog = life.panel
+			catalog.sel = "mushroom_garden"
+			catalog._detail()
+			s.check(catalog.price_l.text.contains("1 in storage") and catalog.place_b.visible and not catalog.place_b.disabled, "purchased mushroom appears in storage and can be placed")
+			catalog.place_b.pressed.emit()
+			await s.frames(5)
+			s.check(home.placing != null and home.held.get("id") == "mushroom_garden", "storage Place button starts decorating with purchased item")
+	life.close_panel()
+	await home.leave_home(true)
+	await s.frames(8)
+	s.check(not home.inside and not life.inside and not p.indoors, "actual cottage exit clears indoor state")
+	var restored := true
+	for node in previous:
+		var expected_visible: bool = true if node in [crowd, events.root3d] else bool(previous[node][0])
+		restored = restored and node.visible == expected_visible and node.process_mode == previous[node][1]
+	s.check(restored and events.process_mode == event_mode and crowd.enabled == crowd_enabled, "cottage exit restores all outdoor visibility and process states")
+	s.check(not is_instance_valid(exterior) or exterior.visible, "cottage exterior returns on exit")
+	for node in previous:
+		node.visible = previous[node][0]
+		node.process_mode = previous[node][1]
+	crowd.enabled = crowd_enabled
+	events.process_mode = event_mode
+	if is_instance_valid(exterior): exterior.visible = exterior_before
+	main.save = account
+	main.econ = old_econ
+	main.econ[1] = main.save
+	home._toasts.clear()
+	p.global_transform = old_transform
+	p.allowed = old_allowed
+	p.mode = old_mode
+	p.velocity = Vector3.ZERO
+	p.parked = false
+	s.root.size = old_window
+	prompts.last_device = old_device
+	home.commit("")
+	var memory_restored: bool = JSON.stringify(main.save) == account_json
+	var econ_restored: bool = main.econ[1] == account
+	var disk_restored: bool = FileAccess.get_file_as_string(main.SAVE) == account_json
+	s.check(memory_restored and econ_restored and disk_restored, "cottage smoke restores original fixture (memory %s, economy %s, disk %s)" % [memory_restored, econ_restored, disk_restored])

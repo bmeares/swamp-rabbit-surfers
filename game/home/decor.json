@@ -93,6 +93,8 @@
     {"id": "trophy_overlooks", "name": "Overlook compass", "cat": "Trophies", "price": 0, "place": "small", "w": 1, "d": 1, "h": 0.2, "cozy": 6, "trophy": {"kind": "overlooks"}, "desc": "For taking in every scenic overlook."},
     {"id": "trophy_mice", "name": "Mice on Main medal", "cat": "Trophies", "price": 0, "place": "wall", "band": "mid", "w": 1, "d": 1, "h": 0.4, "cozy": 6, "trophy": {"kind": "mice"}, "desc": "For finding every mouse on Main Street."},
     {"id": "trophy_daily", "name": "Golden rabbit statuette", "cat": "Trophies", "price": 0, "place": "small", "w": 1, "d": 1, "h": 0.3, "cozy": 6, "trophy": {"kind": "daily", "n": 7}, "desc": "For a week's streak of golden rabbits of the day."},
-    {"id": "trophy_home", "name": "Greenville Gem rosette", "cat": "Trophies", "price": 0, "place": "wall", "band": "mid", "w": 1, "d": 1, "h": 0.5, "cozy": 0, "trophy": {"kind": "home"}, "desc": "For a home rated a Greenville Gem."}
+    {"id": "trophy_home", "name": "Greenville Gem rosette", "cat": "Trophies", "price": 0, "place": "wall", "band": "mid", "w": 1, "d": 1, "h": 0.5, "cozy": 0, "trophy": {"kind": "home"}, "desc": "For a home rated a Greenville Gem."},
+    {"id": "monstera", "name": "Monstera", "cat": "Plants", "price": 160, "place": "small", "w": 1, "d": 1, "h": 1.1, "cozy": 6, "tags": ["plant"], "desc": "Broad split leaves in a warm clay pot."},
+    {"id": "mushroom_garden", "name": "Mushroom garden", "cat": "Plants", "price": 160, "place": "small", "w": 1, "d": 1, "h": 0.42, "cozy": 6, "tags": ["plant"], "desc": "A mossy terrarium with a little cluster of woodland mushrooms."}
   ]
 }

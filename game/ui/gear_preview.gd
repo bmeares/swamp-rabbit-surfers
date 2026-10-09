@@ -144,6 +144,12 @@ static func build(life: Node, it: Dictionary) -> Dictionary:
 			if rider.name.begins_with("wardrobe_"): PLAYER.apply_look(rider, mannequin.appearance, true)
 	if mannequin.rider_lod1: mannequin.rider_lod1.hide()
 	var model: Node3D = mannequin.visual
+	if mode == "skates" and mannequin.rider_skel and mannequin.veh_skel:
+		var rider: Skeleton3D = mannequin.rider_skel
+		var skates: Skeleton3D = mannequin.veh_skel
+		if rider.skeleton_updated.is_connected(mannequin._skate_feet):
+			rider.skeleton_updated.disconnect(mannequin._skate_feet)
+		rider.skeleton_updated.connect(func(): PLAYER.sync_skate_feet(rider, skates))
 	mannequin.remove_child(model)
 	mannequin.visual = null
 	mannequin.free()

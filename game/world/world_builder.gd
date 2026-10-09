@@ -20,7 +20,7 @@ const CROSS = ["primary", "secondary", "tertiary", "residential"]
 const FRONT_DIST = 16.0   # edge midpoint to Main St centerline, m
 const DOWNTOWN_Z = -3000.0
 const FALLS_HALF = Vector2(62, 40)  # falls_park.glb footprint 124 x 80 m (Codex manifest)
-const CROSSWALK_ROAD_LIFT := 0.03  # 3 cm above carriageway to prevent asphalt z-fighting
+const CROSSWALK_ROAD_LIFT := 0.06  # paint stays above both asphalt and intersection patches
 const FALLS_SIDEWALK_JOIN := Vector2(65.563984,73.976398)  # OSM sidewalk 4090 at the core boundary
 const FALLS_SIDEWALK_IN := Vector2(59.8,73.4)
 const FALLS_SIDEWALK_OUT := Vector2(83.8,75.8)
@@ -488,6 +488,7 @@ func build():
 	lap.call("landmarks")
 	if async_boot: await get_tree().process_frame
 	_trail_features(w)
+	preload("res://world/downtown_plaza_details.gd").build(self)
 	_dt_decks_place()
 	lap.call("trail_features")
 	if async_boot: await get_tree().process_frame
@@ -510,7 +511,7 @@ func build():
 
 # The cached span of build() (_bc_save / _bc_load): streets and trail ribbons, footprint filter, mills, buildings, kits,
 # the scatter.
-const ONE_PLAZA := [Vector2(120,-700),Vector2(148,-758),Vector2(269,-713),Vector2(242,-654)]
+const ONE_PLAZA := [Vector2(120,-700),Vector2(148,-758),Vector2(239.324,-724.036),Vector2(216.285,-663.696)]  # western Main St curb, 8.5 m from the centre line
 func in_one_plaza(p:Vector2)->bool:
 	return Geometry2D.is_point_in_polygon(p,PackedVector2Array(ONE_PLAZA))
 func _one_city_plaza(_w: Dictionary):
@@ -524,9 +525,29 @@ func _one_city_plaza(_w: Dictionary):
 		_ribbons("plaza", [e[0]], e[1], Y.main_walk, COL.road)
 		for i in e[0].size() - 1:
 			_cw_add(e[0][i], e[0][i + 1], e[1] * 0.5, "zone")
-	_polys("court_brick", [PackedVector2Array([Vector2(90.5,-362.7),Vector2(102.7,-357.9),Vector2(97,-343.4),Vector2(84.8,-348.2)])], Y.main_walk+.02, COL.road)
-	_polys("plaza", [PackedVector2Array(ONE_PLAZA)], Y.main_walk+.012, COL.road)
+	_polys("court_brick", _one_plaza_curb_polys(PackedVector2Array([Vector2(90.5,-362.7),Vector2(102.7,-357.9),Vector2(97,-343.4),Vector2(84.8,-348.2)])), Y.main_walk+.02, COL.road)
+	_polys("plaza", _one_plaza_curb_polys(PackedVector2Array(ONE_PLAZA)), Y.main_walk+.012, COL.road)
+	_polys("plaza", [PackedVector2Array([Vector2(218.46,-539.25), Vector2(213.34,-536.16), Vector2(207.22,-519.86), Vector2(229.72,-511.45), Vector2(236.93,-530.44), Vector2(237.10,-532.67)])], Y.main_walk+.012, COL.road)  # mapped Wells Fargo Place courtyard
 	road_stats.one_city_plaza_paved = true
+
+func _one_plaza_curb_polys(plaza: PackedVector2Array) -> Array:
+	# Use the same exact carriageway/junction outlines that own the visible road.
+	# Triangular subtraction preserves holes instead of accidentally paving them.
+	var bounds:=Rect2(plaza[0],Vector2.ZERO)
+	for point in plaza: bounds=bounds.expand(point)
+	var clips:=_walk_clips_for(bounds)
+	var idx:=Geometry2D.triangulate_polygon(plaza)
+	var pieces: Array=[]
+	for i in range(0,idx.size(),3):
+		pieces.append(PackedVector2Array([plaza[idx[i]],plaza[idx[i+1]],plaza[idx[i+2]]]))
+	for clip: PackedVector2Array in clips:
+		var triangles:=Geometry2D.triangulate_polygon(clip)
+		for i in range(0,triangles.size(),3):
+			var road:=PackedVector2Array([clip[triangles[i]],clip[triangles[i+1]],clip[triangles[i+2]]])
+			var next: Array=[]
+			for piece: PackedVector2Array in pieces: next.append_array(_subtract_walk_quad(piece,road))
+			pieces=next
+	return pieces
 
 func _cached_span(w: Dictionary, lms: Array, parks: Array, lap: Callable):
 	_road_net(w)  # streets, Main St, sidewalks, junction patches, crosswalks, curb extensions (docs/CHECKPOINT-roads.md)
@@ -600,6 +621,9 @@ func _cached_span(w: Dictionary, lms: Array, parks: Array, lap: Callable):
 			srt_bld_removed.append(c)  # b40 (Bennett): an OSM / county footprint standing on the trail: not built
 			srt_bld_info.append("%s h=%.0f a=%.0f pts=%s" % [_fb_type(bi), _fb_h.get(bi, -1.0), _area(fp), JSON.stringify(Array(fp).map(func(v): return [snappedf(v.x, 0.1), snappedf(v.y, 0.1)]))])
 			continue
+		if _dt_hero_replaces(fp):
+			dt_stats.hero_osm_suppressed = dt_stats.get("hero_osm_suppressed", 0) + 1
+			continue  # authoritative hero host and its exact collision replace the overlapping OSM extrusion
 		if _dt_covers(fp) and not _nb_reclaim(fp, _fb_type(bi)):  # the city's downtown model stands here (a home in Haynie-Sirrine / Alta Vista replaces its massing) (docs/CHECKPOINT-downtown.md)
 			var mi := _dt_match(fp) if _dt_frontage(fp, dt_main) else -1
 			if mi < 0:
@@ -2806,7 +2830,7 @@ const CACHED_EMIT := ["_ribbon_emit", "_polys_emit", "_boxes_emit", "_water_emit
 const CACHE_DATA := ["res://district/district_site.json", "res://world/falls_district.gd","res://world/raised_roads.gd","res://data/unity_landscape.json","res://data/falls_landscape.json","res://data/falls_district.json", "res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json", "res://data/places.json", "res://data/zoo_boundary.json",
 	"res://data/heightmap_4m.bin", "res://data/heightmap_4m.rgba.bin", "res://data/control_4m_regions.webp.bin", "res://data/trees_inventory.bin", "res://data/content/profiles.json", "res://data/content/nb_footprints.json",
 	"res://data/path_grade.json", "res://data/parking_lots.json", "res://data/trees_aerial.bin",
-	"res://assets/v2/landmarks/hampton_station.glb", "res://assets/v2/landmarks/hampton_station_lod1.glb", "res://assets/v3/heroes/falls_tower.glb", "res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json", "res://world/paperclip.gd"]
+	"res://assets/v2/landmarks/hampton_station.glb", "res://assets/v2/landmarks/hampton_station_lod1.glb", "res://assets/v3/heroes/falls_tower.glb", "res://assets/v3/heroes/westin_poinsett.glb", "res://assets/v3/heroes/chamber_commerce.glb", "res://assets/v3/heroes/m_judson.glb", "res://assets/v3/heroes/poinsett_plaza.glb", "res://assets/v3/heroes/wells_fargo_center.glb", "res://assets/v3/heroes/wells_fargo_place.glb", "res://data/v3_hero_facades.json", "res://world/far_field.gd", "res://world/hero_massing.gdshader", "res://world/hero_masonry.gdshader", "res://world/downtown_plaza_details.gd", "res://world/road.gdshader", "res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json", "res://world/paperclip.gd"]
 const TIER_FILE := "tier.cfg"  # b40 HITCH2: the set's quality tier (sets of other tiers are kept)
 static var hitch2_off := "--hitch2-off" in OS.get_cmdline_user_args()  # b40 HITCH2 A/B: the b40 DECKCPU behaviour
 var _cache_dir := ""   # "" = off
@@ -4608,6 +4632,22 @@ func _bridge_profile_clear_srt(pts: PackedVector2Array, cumulative: PackedFloat3
 			var weight := 0.5 + 0.5 * cos(PI * dist / 40.0)
 			prof[i] += lift * weight
 
+# Church Street is a long viaduct, with a continuous vertical crest rather
+# than a linear DEM grade. Preserve the two street joins and their tangents.
+func _church_viaduct_profile(pg: Dictionary) -> Dictionary:
+	var out := pg.duplicate(true)
+	var samples: Array = out.y
+	for i in samples.size():
+		var t := float(i) / maxf(float(samples.size() - 1), 1.0)
+		samples[i] = lerpf(float(out.y0), float(out.y1), t) + 6.0 * pow(sin(PI * t), 2.0)
+	out.hw = 8.5  # four travel lanes
+	out.deck_hw = 8.5
+	out.walk_m = 3.0  # 2.75 m clear walk plus the outer parapet
+	for pier: Dictionary in out.get("piers", []):
+		var t := clampf(float(pier.u) / float(out.len), 0.0, 1.0)
+		pier.top = lerpf(float(out.y0), float(out.y1), t) + 6.0 * pow(sin(PI * t), 2.0)
+	return out
+
 func _osm_bridge_add(pts: PackedVector2Array, half_width: float, deck_half_width: float, ramp_m := 25.0, pg = null):
 	var cumulative := PackedFloat32Array([0.0])
 	for i in pts.size() - 1:
@@ -4626,13 +4666,13 @@ func _osm_bridge_add(pts: PackedVector2Array, half_width: float, deck_half_width
 		piers = pg.get("piers", [])
 		med = int(pg.get("med", 0))
 		if deck_half_width < half_width + 0.5:  # a plain carriageway deck gets raised walks outside it (not on the median side)
-			ext = Vector2(0.0 if med == 1 else BRIDGE_WALK, 0.0 if med == -1 else BRIDGE_WALK)
+			ext = Vector2(0.0 if med == 1 else float(pg.get("walk_m", BRIDGE_WALK)), 0.0 if med == -1 else float(pg.get("walk_m", BRIDGE_WALK)))
 	var rec := [pts, half_width, cumulative, cumulative[-1], deck_half_width, ramp_m, prof, pstep, piers, med, ext,
 		float(pg.get("thick", BRIDGE_THICK)) if pg is Dictionary else 0.35]
 	_osm_bridge_lines.append(rec)
 	if not prof.is_empty():
 		_pg_bridge_idx[_pg_key(pts[0], pts[pts.size() - 1])] = index
-	var margin := deck_half_width + BRIDGE_WALK + 3.0
+	var margin := deck_half_width + maxf(BRIDGE_WALK, maxf(ext.x, ext.y)) + 3.0
 	for i in pts.size() - 1:
 		var a: Vector2 = pts[i]
 		var b: Vector2 = pts[i + 1]
@@ -4656,13 +4696,37 @@ func _osm_bridge_add(pts: PackedVector2Array, half_width: float, deck_half_width
 				b2 + dir2 * 0.5 + o2 * wp, a2 - dir2 * 0.5 + o2 * wp]))
 
 func _bridge_box_add(st: SurfaceTool, centre: Vector3, direction: Vector3, size: Vector3):
+	st.set_smooth_group(-1)  # concrete boxes have planar faces
 	var basis := Basis() if absf(direction.normalized().dot(Vector3.UP)) > .99 else Basis().looking_at(direction.normalized(),Vector3.UP)
 	var xf := Transform3D(basis, centre)
 	var h := size * 0.5
 	var v := [Vector3(-h.x,-h.y,-h.z),Vector3(h.x,-h.y,-h.z),Vector3(h.x,h.y,-h.z),Vector3(-h.x,h.y,-h.z),Vector3(-h.x,-h.y,h.z),Vector3(h.x,-h.y,h.z),Vector3(h.x,h.y,h.z),Vector3(-h.x,h.y,h.z)]
 	for tri in [[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]]:
-		for vi in tri:
+		# Godot uses clockwise front faces; outward normals come from the
+		# reverse of the mathematical cross product.
+		for vi in [tri[0],tri[2],tri[1]]:
 			st.add_vertex(xf * v[vi])
+
+# Walk tops share exact profile endpoints. Tilted overlapping boxes expose
+# their end caps across the path at every 4 m chord (dark transverse seams).
+func _bridge_walk_strip_add(st: SurfaceTool, p0: Vector2, p1: Vector2, side: Vector2, lateral: float, width: float, y0: float, y1: float):
+	st.set_smooth_group(-1)
+	var points := []
+	for end in [[p0, y0], [p1, y1]]:
+		for height in [-0.25, 0.10]:
+			for offset in [-width * 0.5, width * 0.5]:
+				var q: Vector2 = end[0] + side * (lateral + offset)
+				points.append(Vector3(q.x, float(end[1]) + height, q.y))
+	var centre: Vector3 = (points[0] + points[7]) * 0.5
+	for face in [[0,1,5,4], [2,6,7,3], [0,2,3,1], [4,5,7,6], [0,4,6,2], [1,3,7,5]]:
+		var a: Vector3 = points[face[0]]
+		var b: Vector3 = points[face[1]]
+		var c: Vector3 = points[face[2]]
+		var outward: Vector3 = (a+b+c+points[face[3]])*0.25-centre
+		if (b-a).cross(c-a).dot(outward) > 0.0:
+			face.reverse()
+		for index in [face[0],face[1],face[2],face[0],face[2],face[3]]:
+			st.add_vertex(points[index])
 
 # South Main's Reedy crossing has broad sidewalks; keep its restrained white
 # bridge rails at the outside edge so the pedestrian route remains unobstructed.
@@ -4817,13 +4881,15 @@ func _bridge_structure_add(rec: Array):
 			else:
 				st=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES);_bridge_rail_meshes[key]=st
 			# the slab, its top just under the ribbon; the collider's top is the ribbon's
+			st.set_color(Color(.52,.52,.49))
 			var off := (w_pos - w_neg) * 0.5
 			var centre := Vector3(mid.x+side2.x*off, mid.y-0.02-thick*0.5, mid.z+side2.y*off)
 			_bridge_box_add(st,centre,direction,Vector3(w_pos+w_neg,thick,dl+.12))
 			var deck := BoxShape3D.new()
 			deck.size=Vector3(w_pos+w_neg,.36,dl+.12)
 			_collide(deck,Transform3D(basis,Vector3(centre.x,mid.y-.18,centre.z)))
-			# raised walks outside the carriageway (BRIDGE_WALK incl. the parapet) and the parapets
+			# White concrete walks and parapets remain readable above the gray slab.
+			st.set_color(Color(.94,.94,.91))
 			for sd: float in [1.0,-1.0]:
 				var e: float = ext.x if sd > 0.0 else ext.y
 				var edge := half_width + e
@@ -4833,7 +4899,7 @@ func _bridge_structure_add(rec: Array):
 					var lat: float = half_width + ww * 0.5
 					var wp := Vector2(mid.x,mid.z) + side2 * (lat * sd)
 					walk_top = mid.y + 0.10
-					_bridge_box_add(st,Vector3(wp.x,mid.y-.075,wp.y),direction,Vector3(ww,.35,dl+.12))
+					_bridge_walk_strip_add(st,p0,p1,side2,lat*sd,ww,y0,y1)
 					var walk := BoxShape3D.new();walk.size=Vector3(ww,.35,dl+.12)
 					_collide(walk,Transform3D(basis,Vector3(wp.x,mid.y-.075,wp.y)))
 				var pw := 0.25 if e > 0.01 else 0.22
@@ -4862,6 +4928,7 @@ func _bridge_structure_add(rec: Array):
 					st=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES);_bridge_rail_meshes[key]=st
 				for sign in [-1.0,1.0]:
 					var q: Vector2 = p+side*sign
+					st.set_color(Color(.52,.52,.49))
 					_bridge_box_add(st,Vector3(q.x,mid_y,q.y),direction,Vector3(.7,top-bottom,.7))
 			supports_until += 30.0
 	# baked pier bents: two columns and a cap beam under the slab, clear of the trail and channel (path_grade.py piers_for)
@@ -4884,6 +4951,7 @@ func _bridge_structure_add(rec: Array):
 				st2 = _bridge_rail_meshes[key]
 			else:
 				st2=SurfaceTool.new();st2.begin(Mesh.PRIMITIVE_TRIANGLES);_bridge_rail_meshes[key]=st2
+			st2.set_color(Color(.52,.52,.49))
 			_bridge_box_add(st2,cc,pdir,Vector3(1.1,hgt,1.4))
 			var col := BoxShape3D.new();col.size=Vector3(1.1,hgt,1.4)
 			_collide(col,Transform3D(Basis().looking_at(pdir,Vector3.UP),cc))
@@ -4898,6 +4966,7 @@ func _bridge_structure_add(rec: Array):
 				st3 = _bridge_rail_meshes[key]
 			else:
 				st3=SurfaceTool.new();st3.begin(Mesh.PRIMITIVE_TRIANGLES);_bridge_rail_meshes[key]=st3
+			st3.set_color(Color(.52,.52,.49))
 			_bridge_box_add(st3,cm,Vector3(lat_dir.x,0.0,lat_dir.z),Vector3(1.5,0.9,span+1.4))
 
 func _bridge_structure_emit(k: Vector2i):
@@ -4907,7 +4976,7 @@ func _bridge_structure_emit(k: Vector2i):
 	var mesh := st.commit()
 	if mesh.get_surface_count() == 0: return
 	var mi := MeshInstance3D.new();mi.name="overpass_parapets";mi.mesh=mesh
-	var mat := StandardMaterial3D.new();mat.albedo_color=Color(.52,.52,.49);mat.roughness=.92
+	var mat := StandardMaterial3D.new();mat.vertex_color_use_as_albedo=true;mat.roughness=.92
 	mi.material_override=mat
 	_tile(k).add_child(mi)
 
@@ -6790,6 +6859,11 @@ func _lamp_id(p: Vector2, main_segs) -> String:  # main_segs: a _seg_index(.., 2
 # nearest kerb line (half width + 0.6 m, the side it stands on); never on the trail (out to 3.3 m from its centre
 # line); INF when no spot within a few moves is clear of both (a junction's middle).
 func _lamp_fix(p: Vector2) -> Vector2:
+	# A terrain-mounted cobra head includes a 2.45 m arm. Keep its entire
+	# footprint away from an overhead slab, not just its pole off the road.
+	if not _bridge_probe(p, 2.7).is_empty():
+		stats.lamps_under_bridge = int(stats.get("lamps_under_bridge", 0)) + 1
+		return Vector2.INF
 	var q := p
 	for it in 4:
 		var moved := false
@@ -6817,7 +6891,7 @@ func _lamp_fix(p: Vector2) -> Vector2:
 					stats.lamps_off_trail = stats.get("lamps_off_trail", 0) + int(it == 0)
 					break
 		if not moved:
-			return q
+			return q if _bridge_probe(q, 2.7).is_empty() else Vector2.INF
 	return Vector2.INF
 
 func _furniture(w: Dictionary):
@@ -9318,6 +9392,12 @@ func _road_net(w: Dictionary):
 	var road_records := _merge_osm_bridge_roads(w.roads)
 	var ways := []  # [points, half width, kind, marking code]
 	for r in road_records:
+		if r["class"] == "pedestrian" and r.get("name", "") == "Court Plaza":
+			# This closed OSM perimeter is the plaza outline, not a 4 m road.
+			# Its at-grade ribbon and fans duplicate the clipped brick polygon
+			# and otherwise extend into Main Street parking at road elevation.
+			road_stats.court_plaza_perimeter_replaced = int(road_stats.get("court_plaza_perimeter_replaced",0))+1
+			continue
 		if ways.size() % 1500 == 0:
 			loading_tick()
 		if not ROAD_W.has(r["class"]):
@@ -9359,6 +9439,9 @@ func _road_net(w: Dictionary):
 			var bridge_deck_width: float = maxf(hw * 2.0, float(r.get("bridge_deck_width_m", 0.0)))
 			var pgb = _pg.get("bridges", {}).get(pg_key)  # the baked deck profile, piers and half width, else the legacy deck
 			if pgb is Dictionary:
+				if r.get("name", "") == "South Church Street" and float(pgb.get("len", 0.0)) > 300.0:
+					pgb = _church_viaduct_profile(pgb)
+					ways[ways.size() - 1][3] = -2.0  # profiled viaduct + four-lane paint
 				hw = float(pgb.hw)
 				bridge_deck_width = maxf(hw * 2.0, float(r.get("bridge_deck_width_m", 0.0)))
 				ways[ways.size() - 1][1] = hw
@@ -10603,7 +10686,7 @@ func _junctions(ways: Array):
 					var pn: Vector2 = pc[1].orthogonal() * sd
 					_prop("sidewalk_planter", _facing_xf(pc[0] + pn * ((lane + kerb) / 2.0 + 0.2), -pn), Vector3(1.1, 0.75, 0.6))
 					n_bulb += 1
-			var g: Array = cws["crosswalk_brick" if main else "crosswalk"]
+			var g: Array = cws["crosswalk"]  # all Main St carriageway stays asphalt; crossings are painted continental bars
 			g[0].append(PackedVector2Array([at[0] - nrm * half, at[0] + nrm * half]))
 			g[1].append(CROSSWALK_W)
 	_polys("junction", patches, Y.roads + 0.015, COL.road)
@@ -11631,6 +11714,8 @@ func _kit_count() -> int:
 # Box from 0.3 m under the lowest terrain point of the footprint up to h above the highest one, in tile k's
 # "buildings" mesh with the tile's current wall color; recorded here, emitted when the tile builds.
 func _extrude(k: Vector2i, pts: PackedVector2Array, h: float):
+	if _dt_hero_replaces(pts):
+		return  # all producers, including frontage remainders, defer to the exact hero host
 	if not _bspecs.has(k):
 		_bspecs[k] = []
 		_defer(k, _boxes_emit.bind(k))
@@ -12311,7 +12396,7 @@ func _dt_load():
 					over = over or _in_falls(Vector2(q[0], q[1]))
 			if over:
 				_dt_deck_add(b)
-		if b.kind != "building" or b.under_landmark != null:  # bridges / decks: the road net has its own; hero glbs win
+		if (b.kind != "building" and not (b.kind == "elevated" and dt_hero_skins.has(b.slug))) or b.under_landmark != null:  # validated authored elevated heroes (Chamber) are buildings; road decks remain separate
 			continue
 		var c := Vector2(b.position[0], b.position[2])
 		var k := Vector2i(b.tile[0], b.tile[1])
@@ -12360,6 +12445,34 @@ func _dt_overlaps(fp: PackedVector2Array) -> Dictionary:
 				if ov > 0.01:
 					out[dt_polys[i][2]] = out.get(dt_polys[i][2], 0.0) + ov
 	return out
+
+# OSM and City surveys can split the same landmark into different outlines.
+# Reserve a substantial shared footprint before the Main St storefront exception:
+# otherwise the OSM max-height box covers the stepped roof and rooftop sign.
+func _dt_hero_replaces(fp: PackedVector2Array) -> bool:
+	var a := _area(fp)
+	var bounds := Rect2(fp[0],Vector2.ZERO)
+	for point in fp: bounds=bounds.expand(point)
+	var candidates := {}
+	for x in range(floori(bounds.position.x/DT_CELL),floori(bounds.end.x/DT_CELL)+1):
+		for z in range(floori(bounds.position.y/DT_CELL),floori(bounds.end.y/DT_CELL)+1):
+			for pi in dt_grid.get(Vector2i(x,z),PackedInt32Array()):
+				if dt_polys[pi][1].intersects(bounds): candidates[dt_polys[pi][2]]=true
+	# Frontage subtraction may reverse winding: candidates must not depend on
+	# _dt_overlaps' signed ring sum, or a positive shared area can be discarded.
+	for bi in candidates:
+		var b: Dictionary = dt_list[bi]
+		if not dt_hero_skins.has(b.slug): continue
+		var overlap := 0.0
+		var host_area := 0.0
+		for ring in b.footprint:
+			var host := PackedVector2Array()
+			for q in ring: host.append(Vector2(q[0],q[1]))
+			host_area += _area(host)
+			for part in Geometry2D.intersect_polygons(fp,host): overlap += _area(part)
+		if overlap > .1*a and overlap > .25*host_area:
+			return true
+	return false
 
 # true when more than half of footprint fp lies under downtown model footprints (the kit / box is then not built)
 func _dt_covers(fp: PackedVector2Array) -> bool:
@@ -12787,17 +12900,37 @@ func _dt_add(k: Vector2i, n: Node3D, bi: int):
 			_dt_meshes(i0, b.slug, 0.0, DT_NEAR)
 			_dt_meshes(i1, b.slug + "_lod1", DT_NEAR, _dt_far_range())
 			_dt_hero_add(b, i0)
+		_dt_hero_base(b, i1)
+		_dt_hero_base(b, i0)
 		if b.slug == "dt_p0051_m0087":  # b35 integration: a real rooftop (parapet, penthouse, units, a terrace) instead of a white slab
 			preload("res://world/falls_tower_roof.gd").build(i0)
 		_dt_hero_add(b, i0, true)  # curtain-wall towers (Falls Tower): their skin is seen from across the falls, so it stays to the far range
 
 var _hero_masonry: ShaderMaterial
 var _hero_glass: ShaderMaterial  # Falls Tower curtain-wall material, shared by its instances
+var _hero_base_materials: Dictionary={}
+func _dt_hero_base(b: Dictionary, host: Node3D):
+	if not dt_hero_skins.has(b.slug): return
+	if not dt_hero_skins[b.slug].any(func(h): return h.id == "westin_poinsett"): return
+	if not _hero_base_materials.has(b.slug):
+		var mat:=ShaderMaterial.new()
+		mat.shader=load("res://world/hero_massing.gdshader")
+		_hero_base_materials[b.slug]=mat
+	for mesh: MeshInstance3D in host.find_children("*","MeshInstance3D",true,false):
+		var parent: Node=mesh.get_parent()
+		var authored:=false
+		while parent != host:
+			if parent.name.begins_with("hero_facade_"):
+				authored=true
+				break
+			parent=parent.get_parent()
+		if not authored: mesh.material_override=_hero_base_materials[b.slug]
 func _dt_hero_add(b: Dictionary, i0: Node3D, persistent := false):
+	_dt_hero_base(b,i0)
 	if b.slug == "dt_p0051_m0087" or not dt_hero_skins.has(b.slug):
 		return
 	for hero: Dictionary in dt_hero_skins[b.slug]:
-		if (hero.style == "curtain") != persistent:  # persistent skins (whole tile range) and near skins (DT_NEAR) are added separately
+		if (hero.style in ["curtain", "hotel", "chamber", "neoclassical", "plaza_tower", "brown_brick", "wells_grid"]) != persistent:  # persistent skins (whole tile range) and near skins (DT_NEAR) are added separately
 			continue
 		var skin: Node3D = _dt_scene(hero.model).instantiate()
 		skin.name = "hero_facade_" + hero.id
@@ -12814,31 +12947,48 @@ func _dt_hero_add(b: Dictionary, i0: Node3D, persistent := false):
 			var neon := Label3D.new()
 			neon.name = "Poinsett_Hotel_rooftop_neon"
 			neon.text = "POINSETT\nHOTEL"
-			neon.font_size = 64
-			neon.pixel_size = .025
+			neon.font_size = 96
+			neon.pixel_size = .033
 			neon.modulate = Color(1.0,.12,.08)
+			neon.double_sided = false
 			neon.no_depth_test = false
 			neon.shaded = false
-			neon.position = Vector3(78.4-b.position[0],hero.height_m+2.6,-393.4-b.position[2])
+			neon.position = Vector3(78.4-b.position[0],float(hero.get("roof_sign_height_m",hero.height_m))+4.2,-393.4-b.position[2])
 			neon.rotation.y = PI/2.0
 			neon.visibility_range_end = _dt_far_range()
 			skin.add_child(neon)
+			var reverse := neon.duplicate()
+			reverse.rotation.y += PI
+			reverse.position.x -= .08
+			skin.add_child(reverse)
+		if hero.id == "wells_fargo_center":
+			var nameplate := Label3D.new()
+			nameplate.name = "Wells_Fargo_roof_nameplate"
+			nameplate.text = "WELLS FARGO"
+			nameplate.font_size = 72
+			nameplate.pixel_size = .032
+			nameplate.modulate = Color("f1cb65")
+			nameplate.shaded = false
+			nameplate.position = Vector3(232.883-b.position[0],float(hero.get("roof_sign_height_m",hero.height_m))+1.5,-504.073-b.position[2])
+			nameplate.rotation.y = -PI/2
+			nameplate.visibility_range_end = _dt_far_range()
+			skin.add_child(nameplate)
 		var finish := StandardMaterial3D.new()
 		finish.vertex_color_use_as_albedo = true
 		finish.metallic = 0.15 if hero.style == "glass" else 0.0
 		finish.roughness = 0.42 if hero.style == "glass" else 0.82
 		for m: MeshInstance3D in skin.find_children("*", "MeshInstance3D", true, false):
-			if hero.style in ["hotel","brown_brick","neoclassical"]:
+			if hero.style in ["hotel","brown_brick","chamber","neoclassical"]:
 				if _hero_masonry == null:
 					_hero_masonry = ShaderMaterial.new()
 					_hero_masonry.shader = load("res://world/hero_masonry.gdshader")
 				m.material_override = _hero_masonry
 			else: m.material_override = finish
-			m.visibility_range_end = DT_NEAR
+			m.visibility_range_end = _dt_far_range() if persistent else DT_NEAR
 
 func _dt_far_ready(k: Vector2i) -> bool:
 	var p: String = dt_tiles[k].far
-	var skipped: bool = dt_tiles[k].get("authored",false) or k == Vector2i(-1, -2) or dt_tiles[k].b.any(func(b): return dt_skip.has(b.slug) or b.slug in ["dt_p0051_m0087", "dt_m0113_p0098"])
+	var skipped: bool = dt_tiles[k].get("authored",false) or dt_tiles[k].b.any(func(b): return dt_hero_skins.has(b.slug)) or k == Vector2i(-1, -2) or dt_tiles[k].b.any(func(b): return dt_skip.has(b.slug) or b.slug in ["dt_p0051_m0087", "dt_m0113_p0098"])
 	var paths: Array = dt_tiles[k].b.map(func(b): return b.lod1) if skipped else ([p] if p != "" else [])
 	var ok := true
 	for q: String in paths:
@@ -12861,7 +13011,7 @@ func _dt_far(k: Vector2i) -> Node3D:
 	var n := Node3D.new()
 	n.name = "far_%d_%d" % [k.x, k.y]
 	var p: String = dt_tiles[k].far
-	var skipped: bool = dt_tiles[k].get("authored",false) or k == Vector2i(-1, -2) or dt_tiles[k].b.any(func(b): return dt_skip.has(b.slug) or b.slug in ["dt_p0051_m0087", "dt_m0113_p0098"])
+	var skipped: bool = dt_tiles[k].get("authored",false) or dt_tiles[k].b.any(func(b): return dt_hero_skins.has(b.slug)) or k == Vector2i(-1, -2) or dt_tiles[k].b.any(func(b): return dt_skip.has(b.slug) or b.slug in ["dt_p0051_m0087", "dt_m0113_p0098"])
 	if skipped:  # a city building left out here: the tile's per-building LOD1s instead of its merged mesh
 		for b in dt_tiles[k].b:
 			if dt_skip.has(b.slug) or b.slug == "dt_m0113_p0098":
@@ -12873,6 +13023,7 @@ func _dt_far(k: Vector2i) -> Node3D:
 			i1.position = Vector3(b.position[0], b.position[1], b.position[2])
 			n.add_child(i1)
 			_dt_meshes(i1, b.slug + "_lod1", 0.0, _dt_far_range())
+			_dt_hero_add(b, i1, true)
 	elif p != "" and ResourceLoader.exists(p):
 		var i: Node3D = _dt_scene(p).instantiate()  # glb node at the tile centre, vertices relative: identity here
 		n.add_child(i)

@@ -48,3 +48,9 @@ static func set_camera_sensitivity(v: float):
 
 static func reload():  # after something else rewrote settings.json wholesale
 	_loaded = false
+
+static func first_person() -> bool:
+	return bool(_read().get("first_person", false))
+
+static func set_first_person(on: bool):
+	_write("first_person", on)

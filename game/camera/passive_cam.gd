@@ -228,6 +228,7 @@ func _process(dt: float):
 			driving = false  # an owner took over (photo mode, a cutscene, a menu): let it, keep the orbit for after
 			handoff = false
 		return
+	if p.visual: p.visual.visible = true  # passive views frame the rider, including a first-person player's seat or hammock
 	if k != _last_kind:  # a new passive state: its own view first
 		orbiting = false
 		w = 0.0

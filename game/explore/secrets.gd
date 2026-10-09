@@ -22,6 +22,7 @@ const DAILY_BUCKS := 75
 var main: Node
 var data: Dictionary = {}
 var ears: Node
+var tails: Node
 var race: Node
 var shortcuts: Node  # b36 SEASONS
 var seasonal: Node   # b36 SEASONS
@@ -50,6 +51,11 @@ func _ready():
 	ears.hidden = data.ears
 	ears.shop = data.shop
 	add_child(ears)
+	tails = load("res://explore/rabbit_tails.gd").new()
+	tails.sec = self
+	tails.main = main
+	tails.hidden = data.get("tails", [])
+	add_child(tails)
 	race = load("res://explore/race.gd").new()
 	race.sec = self
 	race.main = main
@@ -145,6 +151,7 @@ func secret_xz(e: Dictionary) -> Vector2:
 func all_secrets() -> Array:
 	var out := []
 	for e in data.ears: out.append(e.merged({"kind": "ear"}))
+	for e in data.get("tails", []): out.append(e.merged({"kind": "tail"}))
 	for e in data.caches: out.append(e.merged({"kind": "cache"}))
 	for e in data.legacy: out.append(e.merged({"kind": "legacy"}))
 	return out.filter(func(e): return preload("res://content/difficulty.gd").pickup_available(main, e))
@@ -153,6 +160,7 @@ func is_found(e: Dictionary) -> bool:
 	var s := st()
 	match e.kind:
 		"ear": return e.id in ears.owned()
+		"tail": return e.id in tails.owned()
 		"cache":
 			var c = s.get("rabbit_caches", [])
 			return c is Array and e.id in c

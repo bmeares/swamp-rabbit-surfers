@@ -16,48 +16,7 @@
       "sample_hour": 14.0,
       "blurb": "Main Street's food and music festival: tents from end to end and music on stages up and down the street.",
       "fact": "Fall for Greenville closes Main Street for three days each October, with food from local restaurants and live music on several stages.",
-      "decor": [
-        {
-          "look": "harvest_display",
-          "main_st": [
-            "Augusta Street",
-            "North Street"
-          ],
-          "spacing_m": 13,
-          "kerb_m": 1.4,
-          "phase": 0.3
-        },
-        {
-          "look": "corn_stalks",
-          "main_st": [
-            "Augusta Street",
-            "North Street"
-          ],
-          "spacing_m": 13,
-          "kerb_m": 1.1,
-          "phase": 0.72
-        },
-        {
-          "look": "pumpkin",
-          "main_st": [
-            "Augusta Street",
-            "North Street"
-          ],
-          "spacing_m": 13,
-          "kerb_m": 1.9,
-          "phase": 0.52
-        },
-        {
-          "look": "mums",
-          "main_st": [
-            "Augusta Street",
-            "North Street"
-          ],
-          "spacing_m": 26,
-          "kerb_m": 1.2,
-          "phase": 0.1
-        }
-      ],
+      "decor": [],
       "activities": [
         {
           "id": "taste_tour",

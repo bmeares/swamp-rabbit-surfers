@@ -633,7 +633,7 @@ func _process_body(dt: float):
 		gauges.queue_redraw()
 	# gauges: redraw while the stamina / fuel arc shows or fades, and when the compass heading moves
 	var v := -1.0
-	if p.mode in ["walk", "bike", "ebike", "skates", "trishaw"]:  # sprint on wheels too (world-content round)
+	if p.mode in ["walk", "bike", "ebike", "skates", "scooter", "cargo_bike", "trishaw"]:  # sprint on wheels too (world-content round)
 		v = p.stamina
 	elif p.mode == "jetpack" and not p.free_play:
 		v = p.fuel
@@ -812,15 +812,25 @@ func _draw_hops():
 	var x0 := (w - row) * 0.5 + HOP_W * 0.5
 	var half := maxf(1.0, (row - HOP_W) * 0.5)
 	var lit := n - _hop_used
-	# a soft pill behind the row so the icons read over bright sky and snow
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(INK, 0.32)
-	back.set_corner_radius_all(int((HOP_H + 8.0) * 0.5))
-	back.anti_aliasing = true
-	hops.draw_style_box(back, Rect2(Vector2(x0 - HOP_W * 0.5 - 8.0, 2.0), Vector2(row + 16.0, HOP_H + HOP_ARC + 6.0)))
+	# One filled curved ribbon: neither the silhouette nor backdrop composites overlaps.
+	var ribbon := PackedVector2Array()
+	var radius := (HOP_H + 10.0) * 0.5
+	for j in 49:
+		var x := lerpf(x0, x0 + row - HOP_W, j / 48.0)
+		var k := (x - (x0 + half)) / half if n > 1 else 0.0
+		ribbon.append(Vector2(x, 6.0 + HOP_ARC * k * k + HOP_H * 0.5 + 3.0 - radius))
+	var last := ribbon[-1] + Vector2(0, radius)
+	for j in 13: ribbon.append(last + Vector2.from_angle(-PI / 2 + PI * j / 12.0) * radius)
+	for j in range(48, -1, -1):
+		var x := lerpf(x0, x0 + row - HOP_W, j / 48.0)
+		var k := (x - (x0 + half)) / half if n > 1 else 0.0
+		ribbon.append(Vector2(x, 6.0 + HOP_ARC * k * k + HOP_H * 0.5 + 3.0 + radius))
+	var first := ribbon[0] + Vector2(0, radius)
+	for j in 13: ribbon.append(first + Vector2.from_angle(PI / 2 + PI * j / 12.0) * radius)
+	hops.draw_colored_polygon(ribbon, Color(INK, 0.32))
 	for i in n:
 		var x := x0 + i * (HOP_W + HOP_GAP)
-		var k := (x - (x0 + half)) / half          # -1 .. 1 along the row
+		var k := (x - (x0 + half)) / half if n > 1 else 0.0          # -1 .. 1 along the row
 		var c := Vector2(x, 6.0 + HOP_ARC * k * k + HOP_H * 0.5)
 		var on := i < lit
 		var s := 1.0
@@ -828,26 +838,22 @@ func _draw_hops():
 		ear_icon(hops, c, s, on, k * 0.12)
 
 # One pair of rabbit ears: two long narrow leaves with pink insides, splayed a little, meeting at a small crown. Lit = warm cream and gold;
-# spent = a faint outline.
+# spent = one translucent silhouette.
 static func ear_icon(ci: CanvasItem, c: Vector2, s := 1.0, on := true, tilt := 0.0):
-	var fur := Color(0.98, 0.9, 0.72) if on else Color(TEXT, 0.22)
-	var inner := Color(0.95, 0.62, 0.58) if on else Color(TEXT, 0.10)
-	var rim := Color(GOLD, 0.95) if on else Color(TEXT, 0.28)
+	# Union the head and both ears before applying alpha: spent icons have no overlap seams.
+	var silhouette := PackedVector2Array()
+	var head := c + Vector2(0, 11.5 * s).rotated(tilt)
+	for j in 32: silhouette.append(head + Vector2.from_angle(TAU * j / 32.0) * 6.4 * s)
 	for side: float in [-1.0, 1.0]:
-		var a: float = tilt + side * 0.2
-		var base: Vector2 = c + Vector2(side * 2.4 * s, 11.0 * s)
-		var outer: PackedVector2Array = _leaf(base, 3.1 * s, 19.0 * s, a)
-		ci.draw_colored_polygon(outer, fur)
-		ci.draw_polyline(outer + PackedVector2Array([outer[0]]), rim, 1.2, true)
-		ci.draw_colored_polygon(_leaf(base + Vector2(0, -2.5 * s).rotated(a), 1.5 * s, 13.0 * s, a), inner)
-	var head := c + Vector2(0, 11.5 * s)
-	ci.draw_circle(head, 6.4 * s, fur)
-	ci.draw_arc(head, 6.4 * s, 0, TAU, 24, rim, 1.0, true)
-	var face := Color(0.25, 0.17, 0.12) if on else Color(TEXT, 0.25)
-	for side: float in [-1.0, 1.0]:
-		ci.draw_circle(head + Vector2(side * 2.4, -1.0) * s, 0.9 * s, face)
-	ci.draw_circle(head + Vector2(0, 1.5) * s, 1.1 * s, inner)
-	ci.draw_line(head + Vector2(0, 2.3) * s, head + Vector2(0, 3.5) * s, face, s, true)
+		var base := c + Vector2(side * 2.4 * s, 11.0 * s).rotated(tilt)
+		var merged := Geometry2D.merge_polygons(silhouette, _leaf(base, 3.1 * s, 19.0 * s, tilt + side * 0.2))
+		if not merged.is_empty(): silhouette = merged[0]
+	ci.draw_colored_polygon(silhouette, Color(0.98, 0.9, 0.72) if on else Color(TEXT, 0.22))
+	if on:
+		ci.draw_polyline(silhouette + PackedVector2Array([silhouette[0]]), GOLD, 1.0, true)
+		for side: float in [-1.0, 1.0]:
+			var base := c + Vector2(side * 2.4 * s, 8.5 * s).rotated(tilt)
+			ci.draw_colored_polygon(_leaf(base, 1.5 * s, 13.0 * s, tilt + side * 0.2), Color("f29e94"))
 
 static func _leaf(base: Vector2, hw: float, h: float, a: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
@@ -918,24 +924,37 @@ func _draw_gauges():
 		gauges.draw_string(_caps_font, at, _gain_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(GOLD, a))
 	# stamina (on foot) / fuel (jetpack): a thin gold arc to the right of the rider while not full
 	var v := -1.0
-	if p.mode in ["walk", "bike", "ebike", "skates", "trishaw"]:  # sprint on wheels too (world-content round)
+	if p.mode in ["walk", "bike", "ebike", "skates", "scooter", "cargo_bike", "trishaw"]:  # sprint on wheels too (world-content round)
 		v = p.stamina
 	elif p.mode == "jetpack" and not p.free_play:
 		v = p.fuel
 	var ga := clampf(1.0 - (_stam_show - 0.8) / 0.6, 0.0, 1.0)
 	if v >= 0.0 and ga > 0.0:
 		var c := Vector2(s.x / 2 + 96, s.y / 2 + 36)
-		var r := 17.0
-		gauges.draw_circle(c, r + 5, Color(INK, 0.28 * ga))
-		gauges.draw_arc(c, r, 0, TAU, 48, Color(TEXT, 0.18 * ga), 4.0, true)
-		var low := v < 0.25
-		var col := Color(0.93, 0.45, 0.3, ga) if low else Color(ACCENT, ga)
-		if v > 0.0:
-			gauges.draw_arc(c, r, -PI / 2, -PI / 2 + TAU * v, maxi(4, int(48 * v)), col, 4.0, true)
-		if p.mode == "jetpack":  # a small flame
+		if p.mode == "jetpack":
+			gauges.draw_circle(c, 22, Color(INK, 0.28 * ga))
+			gauges.draw_arc(c, 17, 0, TAU, 48, Color(TEXT, 0.18 * ga), 4.0, true)
+			if v > 0:
+				gauges.draw_arc(c, 17, -PI / 2, -PI / 2 + TAU * v, maxi(4, int(48 * v)), Color(ACCENT, ga), 4.0, true)
 			gauges.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(4.5, 1), c + Vector2(2.5, 6), c + Vector2(-2.5, 6), c + Vector2(-4.5, 1)]), Color(TEXT, 0.85 * ga))
-		else:  # a small bolt
-			gauges.draw_polyline(PackedVector2Array([c + Vector2(2, -7), c + Vector2(-3, 1), c + Vector2(2, 1), c + Vector2(-2, 7)]), Color(TEXT, 0.85 * ga), 1.6, true)
+		else:
+			var rings: int = maxi(1, int(p.get("stamina_rings")))
+			var palette := [Color("efd07a"), Color("81d8b0"), Color("7cbde9"), Color("c69ce9")]
+			var radius := 17.0 + 6.0 * (mini(rings, 3) - 1)
+			gauges.draw_circle(c, radius + 5, Color(INK, 0.34 * ga))
+			# Three radii; additional rings overlay these tracks in distinct colors.
+			# A spent overlay exposes the previous layer underneath, one ring at a time.
+			for slot in mini(rings, 3):
+				gauges.draw_arc(c, 17 + slot * 6, 0, TAU, 48, Color(TEXT, 0.18 * ga), 4.0, true)
+			for index in rings:
+				var fill := preload("res://explore/rabbit_tails.gd").ring_fill(v, rings, index)
+				if fill <= 0: continue
+				var col: Color = palette[mini(index / 3, palette.size() - 1)]
+				if index == 0 and v * rings < 0.25: col = Color("ee734d")
+				col.a = ga
+				gauges.draw_arc(c, 17 + (index % 3) * 6, -PI / 2, -PI / 2 + TAU * fill, maxi(4, int(48 * fill)), col, 4.0, true)
+			tail_icon(gauges, c, ga)
+
 	# b35: the touch compass only while it has something to point at (a delivery target), like the rest of the HUD
 	if touch and main.get("target") != null and not (main.lifestyle and main.lifestyle.guide and main.lifestyle.guide.panel.visible):
 		_draw_compass(Vector2(s.x / 2, safe_insets(get_viewport())[1] + 24.0))
@@ -976,3 +995,15 @@ func _draw_compass(c: Vector2):
 		var x := c.x + clampf(off, -span / 2, span / 2) / span * w
 		gauges.draw_circle(Vector2(x, c.y + 10), 3.5, ACCENT)
 	gauges.draw_colored_polygon(PackedVector2Array([Vector2(c.x - 5, c.y - 14), Vector2(c.x + 5, c.y - 14), Vector2(c.x, c.y - 8)]), ACCENT)
+
+# Side-profile rabbit body and its cotton tail, readable inside the sprint rings.
+static func tail_icon(ci: CanvasItem, c: Vector2, alpha := 1.0):
+	var fur := Color("f2e8d2", alpha)
+	ci.draw_set_transform(c, 0, Vector2(1.0, 0.72))
+	ci.draw_circle(Vector2(-1, 1), 5.4, fur)
+	ci.draw_set_transform(Vector2.ZERO)
+	ci.draw_circle(c + Vector2(4, -2), 2.8, fur)
+	ci.draw_line(c + Vector2(3, -4), c + Vector2(3, -8), fur, 2.1, true)
+	ci.draw_line(c + Vector2(5, -4), c + Vector2(6, -7), fur, 1.8, true)
+	ci.draw_circle(c + Vector2(-7, 0), 2.6, Color("efd07a", alpha))
+	ci.draw_line(c + Vector2(-3, 5), c + Vector2(5, 5), fur, 1.8, true)

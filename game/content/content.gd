@@ -1240,6 +1240,9 @@ func victory_entry(id: String, prize := "", first := true) -> Dictionary:
 		for c in sp.get("lore", {}).get("cards", []):
 			var title: String = _lore_titles.get(c, "")
 			if title != "" and title not in cards and cards.size() < 3: cards.append(title)
+	if first and id in preload("res://explore/rabbit_tails.gd").MISSION_GIFTS: add.call("Swamp Rabbit tail · +1 sprint ring")
+	if first and id == "q_mike_pizza": add.call("Mike’s Momentum · sprint uses 15% less energy")
+	if first and id == "q_shannon_tour": add.call("Shannon’s Breather · energy recovers 25% faster")
 	if is_chapter(id) and first: add.call("Swamp Rabbit ear · +1 midair hop")  # b35: each chapter's ear (EXPLORE's rabbit_ears)
 	var tier: int = _paid_tier.get(id, DIFF.level(main))
 	if is_chapter(id) and first and DIFF.ear_gift(main, id, tier): add.call("Ear Keeper's gift · another Swamp Rabbit ear")  # b39
@@ -1668,6 +1671,10 @@ func advance(id: String):
 		get_tree().call_group("rabbit_ears", "grant", id)
 		if DIFF.ear_gift(main, id, tier):  # b39: Medium / Hard chapters also bring the Ear Keeper's gift
 			get_tree().call_group("rabbit_ears", "gift", id)
+	# Idempotent gifts also let an older save earn newly introduced rewards on a replay.
+	get_tree().call_group("rabbit_tails", "mission_gift", id)
+	if first_completion:
+		if main.lifestyle and main.lifestyle.progression: main.lifestyle.progression.evaluate_unlocks()
 	var cs = main.get("cutscenes")  # b34: card, then the story scene (director queue), then the reward panel
 	if q.get("story", false) and main.lifestyle and cs and first_completion and cs.has_post(id):
 		var life = main.lifestyle
@@ -1963,12 +1970,9 @@ func mission_text() -> String:
 	var nxt := next_mission()
 	if not nxt.is_empty():
 		return ("Final chapter · " if nxt.id == FINAL_CHAPTER else "") + nxt.title + "\n" + preload("res://content/mission_briefing.gd").instruction(main, nxt.id)
-	if story_complete():
-		var rider = main.me() if main.has_method("me") else null
-		var gig := next_gig(rider.global_position if rider else Vector3.INF)
-		if not gig.is_empty():
-			return "Rabbit Bucks gigs · optional\n%s has a gig: “%s” for %d Rabbit Bucks. Or just explore." % [npc(gig.giver).get("name", gig.giver), gig.title, DIFF.bucks(main, int(gig.get("reward_bucks", 0)))]
-	return "Greenville's story is complete! Revisit friends, explore the city, and build your home."
+	# Optional gigs are discovered by approaching their NPC, not advertised on a HUD card.
+	return ""
+
 
 # b32: the first accepted, reachable non-story quest (Dale's mill tour, Hollis's herons...).
 func active_side_quest() -> String:

@@ -82,23 +82,27 @@ void fragment() {
 	vec2 ux = vec2(dFdx(UV.x), dFdx(UV.y) * max(UV2.y, 0.5));
 	vec2 uy = vec2(dFdy(UV.x), dFdy(UV.y) * max(UV2.y, 0.5));
 	int mode = int(look.r);
-	// ONE City forecourt and its Laurens roadway share concrete paving.
+	// Concrete belongs to pedestrian paving. Main St carriageway stays asphalt.
 	vec2 plaza_delta = world.xz - vec2(195.0,-706.5);
 	vec2 plaza_local = vec2(dot(plaza_delta,vec2(.936,.351)),dot(plaza_delta,vec2(-.351,.936)));
-	bool one_plaza = abs(plaza_local.x)<66.0 && abs(plaza_local.y)<32.0;
+	bool west_of_main_curb = dot(world.xz-vec2(196.1,-587.0),vec2(.934,.356)) < -8.5;
+	bool one_plaza = abs(plaza_local.x)<66.0 && abs(plaza_local.y)<32.0 && west_of_main_curb;
 	bool laurens = abs(dot(world.xz-vec2(144.3,-716.2),vec2(.936,.351)))<9.0 && world.z< -620.0 && world.z> -812.0;
-	if (one_plaza || laurens) { mode=5; }
-	// b37: Court Square (the courthouse plaza, OSM "Court Plaza", and the S Main St roadway through it) is brick pavers
-	// end to end: no asphalt, lane paint or stalls. A world-space box on S Main's heading (cars still drive through it).
+	if ((one_plaza || laurens) && (mode == 3 || mode == 5 || int(look.a) == 8)) { mode=5; }
+	// Court Square's pedestrian forecourt is brick; its Main St roadway is asphalt.
 	vec2 court_d = world.xz - vec2(100.0, -350.0);
 	vec2 court_l = vec2(dot(court_d, vec2(-0.379, 0.926)), dot(court_d, vec2(0.926, 0.379)));
-	if (abs(court_l.x) < 12.0 && court_l.y > -15.0 && court_l.y < 16.0) { mode = 6; }
+	if ((mode == 3 || mode == 6) && abs(court_l.x) < 12.0 && court_l.y > -15.0 && court_l.y < 16.0) { mode = 6; }
 	int center = int(look.g);
 	int lanes = int(look.b) % 4;
 	bool edge = int(look.b) >= 4;
 	float wet = clamp(weather_wetness, 0.0, 1.0);
 	float snow = clamp(weather_snow, 0.0, 1.0);
-	float code = floor(UV2.x + 0.5);
+	// -2 is Church Street's profiled four-lane viaduct. Negative codes
+	// still select the CPU deck profile; paint remains visible on its top.
+	bool viaduct = mode == 0 && UV2.x < -1.5;
+	float code = viaduct ? 2.0 : floor(UV2.x + 0.5);
+	if (viaduct) lanes = 2;
 	float w = max(UV2.y, 0.5);
 	float across = (UV.y - 0.5) * w;
 	float ax = abs(across);
@@ -147,9 +151,10 @@ void fragment() {
 			c *= grain(CELL_TRAIL_ASPHALT, auv, wdx / 3.4, wdy / 3.4, 0.8);
 		} else {
 			float crack = smoothstep(0.55, 0.75, vnoise(world.xz * 0.045));
-			float g = grain(CELL_ASPHALT, auv, wdx / 3.4, wdy / 3.4, 0.8);
+			float road_grain = viaduct ? 0.18 : 0.8;
+			float g = grain(CELL_ASPHALT, auv, wdx / 3.4, wdy / 3.4, road_grain);
 			if (crack > 0.01) {
-				g = mix(g, grain(CELL_ASPHALT_CRACK, auv * 0.8 + 0.37, wdx / 3.4 * 0.8, wdy / 3.4 * 0.8, 0.8), crack);
+				g = mix(g, grain(CELL_ASPHALT_CRACK, auv * 0.8 + 0.37, wdx / 3.4 * 0.8, wdy / 3.4 * 0.8, road_grain), crack);
 			}
 			c *= g;
 		}

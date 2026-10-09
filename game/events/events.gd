@@ -1135,6 +1135,17 @@ func _place_festival_crowd(id: String):
 		mm.set_instance_transform(i,xf)
 		crowd_xforms.append(xf)
 		mm.set_instance_color(i,palette[rng.randi_range(0,palette.size()-1)])
+	# Animated vertices extrapolate beyond their CPU transforms, and a moving
+	# MultiMesh must retain the whole closed-street envelope while distant
+	# agents freeze. Explicit bounds prevent the entire batch being culled
+	# during camera turns or instance updates.
+	if not crowd_xforms.is_empty():
+		var bounds := AABB(crowd_xforms[0].origin, Vector3.ZERO)
+		for crowd_xf: Transform3D in crowd_xforms:
+			bounds = bounds.expand(crowd_xf.origin)
+		for route_point: Vector2 in path:
+			bounds = bounds.expand(Vector3(route_point.x, _gy(route_point), route_point.y))
+		mm.custom_aabb = bounds.grow(8.0)
 	festival_crowd_xforms[id] = crowd_xforms
 	if not walkers.is_empty(): festival_walkers[id] = {"path":path,"length":length,"agents":walkers}
 	festival_cast_indices[id] = []
@@ -1395,8 +1406,11 @@ func _sync_nearby_cast():
 				var index: int = near[slot][1]
 				n.global_transform = source[index]
 				n.visible = true
-				mm.set_instance_transform(index,Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO),source[index].origin))
-				selected.append(index)
+				# Keep the batched person until a replacement has renderable
+				# geometry; wardrobe/model loading must never erase attendance.
+				if not n.find_children("*", "MeshInstance3D", true, false).is_empty():
+					mm.set_instance_transform(index,Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO),source[index].origin))
+					selected.append(index)
 			else: n.visible = false
 		festival_cast_indices[id] = selected
 

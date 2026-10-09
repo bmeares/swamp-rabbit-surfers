@@ -7,7 +7,7 @@ extends Node3D
 #                  (lifestyle.enter / leave, so every "inside" rule in the game applies, and teleports / the title exit it)
 #   the key        a gift from Main St Mike after the first pizza shift (q_mike_pizza), auto-granted on older saves;
 #                  SOCIAL can also call get_tree().call_group("home", "grant_key")
-#   decor          home/decor.json (53 pieces + 11 trophies), drawn by home/decor_kit.gd; bought here (the Village Catalog
+#   decor          home/decor.json (53 pieces + 11 trophies), drawn by home/decor_kit.gd; bought here (the Cottage Catalog
 #                  by the door) or in Reedy Rides' Home tab; placed on a 0.5 m grid (home/placement.gd)
 #   rating         a gentle cosiness score with four tiers that pay Rabbit Bucks once each, the last a trophy
 #   map            home_marker() -> {pos, label, travel} for ui/map_overlay.gd (a ⌂ pin + fast travel to the porch)
@@ -336,6 +336,19 @@ func _build_exterior():
 	exterior.name = "Cottage"
 	exterior.transform = lot_xf
 	add_child(exterior)
+	var beacon := Label3D.new()
+	beacon.name = "CottageBeacon"
+	beacon.text = "⌂\nYour cottage"
+	beacon.position = Vector3(0, 9.0, 0)
+	beacon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	beacon.font_size = 64
+	beacon.pixel_size = 0.025
+	beacon.modulate = Color("8de5cf")
+	beacon.outline_size = 12
+	beacon.no_depth_test = false
+	beacon.visibility_range_end = 650.0
+	exterior.add_child(beacon)
+	preload("res://explore/glint.gd").beam(exterior, Vector3(0, 5.4, -1.0), Color("8de5cf"), 18.0, 650.0)
 	var k := KIT.new()
 	var siding := Color("efdc9c")      # butter-yellow lap siding
 	var trim := Color("f4f1e8")
@@ -571,7 +584,7 @@ func prompt(p: Node3D) -> String:
 	if p == null or _busy or placing: return ""
 	if inside and _life_inside_mine():
 		if near_exit(p): return "F: Step out onto the porch"
-		if near_catalog(p): return "F: Browse the Village Catalog"
+		if near_catalog(p): return "F: Browse the Cottage Catalog"
 		return "F: Decorate your cottage"
 	if p.get("mode") == "walk" and near_mailbox(p):
 		var n := unread_n()
@@ -622,6 +635,7 @@ func enter_home(instant := false):
 	life.room.add_child(room)
 	life.outside = door_out()
 	inside = true
+	if is_instance_valid(exterior): exterior.visible = false
 	_apply_colors()
 	_restore_gifts()
 	rebuild_decor()
@@ -637,7 +651,7 @@ func enter_home(instant := false):
 	if w and w.get("rig"):
 		_weather_was = w.rig.visible
 		w.rig.visible = false
-	main.msg = "Home sweet home · F to decorate, or browse the Village Catalog by the door"
+	main.msg = "Home sweet home · F to decorate, or browse the Cottage Catalog by the door"
 	if not instant: await _fade_to(0.0, 0.45)
 	_busy = false
 
@@ -656,6 +670,7 @@ func leave_home(instant := false):
 func _on_left():
 	if placing: end_placement()
 	inside = false
+	if is_instance_valid(exterior): exterior.visible = true
 	room = null
 	nodes.clear()
 	var w := get_node_or_null("/root/Weather")
@@ -1394,7 +1409,7 @@ func status() -> Dictionary:
 		out.hover = str(items[str(hv.id)].name)
 	return out
 
-# --- the shop (the Village Catalog inside, Reedy Rides' Home tab outside) -------------------------------------------------
+# --- the shop (the Cottage Catalog inside, Reedy Rides' Home tab outside) -------------------------------------------------
 func store_items() -> Array:
 	return data.items.filter(func(it): return not it.has("trophy") and not it.has("gift"))
 

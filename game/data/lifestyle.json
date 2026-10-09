@@ -616,6 +616,60 @@
       "kind": "helmet_colour",
       "value": 5,
       "description": "A deep-blue riding helmet inspired by the Upstate skyline."
+    },
+    {
+      "id": "perk_trail_stride",
+      "name": "Trail Stride",
+      "price": 450,
+      "kind": "upgrade",
+      "value": "perk_trail_stride",
+      "effect": {
+        "endurance": 0.2
+      },
+      "preview": "lungs",
+      "color": "8ed4b0",
+      "description": "Permanent: sprinting uses 20% less energy on foot and wheels, across every sprint ring."
+    },
+    {
+      "id": "perk_cotton_rest",
+      "name": "Cotton-tail Recovery",
+      "price": 550,
+      "kind": "upgrade",
+      "value": "perk_cotton_rest",
+      "effect": {
+        "regen": 0.4
+      },
+      "preview": "flask",
+      "color": "8ed4b0",
+      "description": "Permanent: all sprint rings recover 40% faster."
+    },
+    {
+      "id": "perk_mikes_momentum",
+      "name": "Mike’s Momentum",
+      "price": 0,
+      "kind": "upgrade",
+      "value": "perk_mikes_momentum",
+      "effect": {
+        "endurance": 0.15
+      },
+      "preview": "lungs",
+      "color": "8ed4b0",
+      "description": "Mission gift from Mike: sprinting uses 15% less energy on foot and wheels, across every ring.",
+      "unlock": "tail_gift_mike"
+    },
+    {
+      "id": "perk_shannons_breather",
+      "name": "Shannon’s Breather",
+      "price": 0,
+      "kind": "upgrade",
+      "value": "perk_shannons_breather",
+      "effect": {
+        "regen": 0.25
+      },
+      "preview": "flask",
+      "color": "8ed4b0",
+      "description": "Mission gift from Shannon: all sprint rings recover 25% faster.",
+      "unlock": "tail_gift_shannon"
     }
   ],
   "steve_concert": {
@@ -1334,6 +1388,20 @@
         "label": "Try 5 different snacks or dishes around town",
         "metric": "snacks",
         "at": 5
+      },
+      {
+        "id": "tail_gift_mike",
+        "label": "Finish Mike’s pizza mission",
+        "metric": "quest",
+        "quest": "q_mike_pizza",
+        "at": 1
+      },
+      {
+        "id": "tail_gift_shannon",
+        "label": "Finish Shannon’s tour mission",
+        "metric": "quest",
+        "quest": "q_shannon_tour",
+        "at": 1
       }
     ],
     "snacks": [

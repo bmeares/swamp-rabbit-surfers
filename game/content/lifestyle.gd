@@ -12,6 +12,7 @@ var room: Node3D
 var outside := Transform3D.IDENTITY
 var old_allowed := []
 var paused_nodes := {}
+var outside_event_process := Node.PROCESS_MODE_INHERIT
 var layer := CanvasLayer.new()
 var panel: PanelContainer
 var column: VBoxContainer
@@ -405,15 +406,22 @@ func enter(v: Dictionary):
 	if not inside:
 		outside = p.global_transform
 		old_allowed = p.allowed.duplicate()
-		for n in [main.get_node("World"), main.content, main.community]:
+		for n in [main.get_node("World"), main.content, main.community, main.get_node_or_null("ExploreSecrets"), main.airport, main.zoo]:
 			if n:
 				paused_nodes[n] = [n.visible, n.process_mode]
 				n.visible = false
 				n.process_mode = Node.PROCESS_MODE_DISABLED
+		var events := get_node_or_null("/root/Events")
+		if events:
+			outside_event_process = events.process_mode
+			events.process_mode = Node.PROCESS_MODE_DISABLED
+			paused_nodes[events.root3d] = [events.root3d.visible, events.root3d.process_mode]
+			events.root3d.visible = false
 		var crowd := get_node_or_null("/root/Crowd")
 		if crowd:
 			paused_nodes[crowd] = [crowd.visible, crowd.process_mode, crowd.enabled]
 			crowd.enabled = false
+			crowd.visible = false
 			crowd.process_mode = Node.PROCESS_MODE_DISABLED
 		if main.wildlife:
 			paused_nodes[main.wildlife] = [main.wildlife.visible, main.wildlife.process_mode]
@@ -449,6 +457,10 @@ func enter(v: Dictionary):
 		for x in [-4, -2, 0, 2, 4]:
 			for z in [1, 2.4, 3.8]: box(Vector3(x, 0.45, z), Vector3(0.7, 0.9, 0.7), Color("713749"))
 	else: rebuild_furniture()
+	p.indoors = true
+	p.cam_yaw = 0.0
+	p.cam_pitch = 0.0
+	p._cam_fresh = true
 	p.mode = "walk"
 	p.allowed = ["walk"]
 	p.global_position = Vector3(0, ROOM_Y + 0.1, 2.8)
@@ -470,7 +482,11 @@ func leave():
 			if n == get_node_or_null("/root/Crowd") and paused_nodes[n].size() > 2:
 				n.enabled = paused_nodes[n][2]
 	paused_nodes.clear()
+	var events := get_node_or_null("/root/Events")
+	if events: events.process_mode = outside_event_process
 	var p: Node3D = main.me()
+	p.indoors = false
+	p._cam_fresh = true
 	p.allowed = old_allowed
 	p.global_transform = outside
 	p.velocity = Vector3.ZERO

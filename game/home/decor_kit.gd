@@ -487,6 +487,22 @@ func _recipe(id: String, W: float, D: float, H: float):
 				if i < n: box(Vector3(x + W / n * 0.5, sag * 0.5 - 0.02, 0.04), Vector3(W / n, 0.006, 0.006), Color("2a2a2a"))
 			light_at(Vector3(-W * 0.25, -0.05, 0.15))
 			light_at(Vector3(W * 0.25, -0.05, 0.15))
+		"mushroom_garden":
+			_pot(Vector3.ZERO, 0.22, 0.12)
+			ball(Vector3(0, 0.13, 0), 0.2, LEAF, 0, Vector3(1, 0.2, 1))
+			for i in 5:
+				var a := i * 2.4
+				var at := Vector3(cos(a) * 0.11, 0.15, sin(a) * 0.11)
+				var h := 0.1 + 0.035 * (i % 3)
+				box(at + Vector3.UP * h * 0.5, Vector3(0.025, h, 0.025), CREAM)
+				ball(at + Vector3.UP * h, 0.075, Color("b85b3f"), 0, Vector3(1, 0.5, 1))
+		"monstera":
+			_pot(Vector3.ZERO, 0.19, 0.32)
+			for i in 7:
+				var a := i * 2.4
+				var h := 0.45 + 0.065 * i
+				box(Vector3(0, h * 0.5, 0), Vector3(0.016, h, 0.016), LEAF)
+				ball(Vector3(cos(a) * 0.14, h, sin(a) * 0.14), 0.15, LEAF2 if i % 2 else LEAF, 0, Vector3(1, 0.18, 1.5))
 		"fern":
 			_pot(Vector3.ZERO, 0.17, 0.3)
 			for i in 9:

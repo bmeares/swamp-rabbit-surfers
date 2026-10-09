@@ -400,35 +400,6 @@ func _missions_section(v: VBoxContainer):
 	box.add_theme_constant_override("separation", 8)
 	for r in story: box.add_child(_mission_card(r))
 	v.add_child(box)
-	# b35: Rabbit Bucks gigs, low-key side jobs that open after the final chapter.
-	var gigs := gig_rows(content)
-	var gigs_done := gigs.filter(func(r): return r.status == "done").size()
-	var open_story: bool = content.has_method("story_complete") and not content.story_complete()
-	var gigs_ready: bool = content.has_method("gigs_open") and content.gigs_open()  # b36: open after Mike's first shift, between chapters
-	var ghead := _section("Rabbit Bucks gigs", ("Optional side jobs for neighbors, paid in Rabbit Bucks. Take one whenever you're between story chapters; look for $ over a neighbor's head." if gigs_ready else "Side jobs for neighbors, paid in Rabbit Bucks. They open after your first pizza shift with Main St Mike.") if open_story else "Optional side jobs for neighbors, paid in Rabbit Bucks. Look for $ over a neighbor's head.")
-	var gcount := Label.new()
-	gcount.name = "GigsProgress"
-	gcount.theme_type_variation = "SmallCaps"
-	gcount.text = "GIGS %d / %d" % [gigs_done, gigs.size()]
-	ghead.get_child(0).add_child(gcount)
-	v.add_child(ghead)
-	var gbox := VBoxContainer.new()
-	gbox.name = "Gigs"
-	gbox.add_theme_constant_override("separation", 8)
-	var open := gigs.filter(func(r): return r.status in ["active", "available"])
-	open.sort_custom(func(a, b): return a.status == "active" and b.status != "active")
-	for r in open.slice(0, 6):
-		var row: Dictionary = r.duplicate()
-		if int(row.get("bucks", 0)) > 0: row.detail = "%s  ·  +%d Rabbit Bucks" % [row.detail, int(row.bucks)]
-		gbox.add_child(_mission_card(row))
-	if open.is_empty():
-		var none := Label.new()
-		none.text = (("Finish the story chapter you're on, then check back with neighbors." if content.story_mission_active() else "No gig on offer right now. Explore, and check back with neighbors.") if gigs_ready else "Do a pizza shift for Main St Mike first: the gigs open after that.") if open_story else ("Every gig is done. Thank you, neighbor!" if gigs_done == gigs.size() else "No gig on offer right now. Explore, and check back with neighbors.")
-		none.add_theme_font_size_override("font_size", 15)
-		none.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.8))
-		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		gbox.add_child(none)
-	v.add_child(gbox)
 
 func _mission_card(r: Dictionary) -> PanelContainer:
 	var card := PanelContainer.new()

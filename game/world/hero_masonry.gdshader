@@ -14,12 +14,15 @@ void fragment(){
   vec2 cell=fract(vec2(p.x/.23+mod(row,2.0)*.5,p.y/.075));
   vec2 aa=max(fwidth(vec2(p.x/.23,p.y/.075)),vec2(.001));
   float body=smoothstep(.025,.025+aa.x,cell.x)*smoothstep(.045,.045+aa.y,cell.y);
-  col=mix(vec3(.57,.50,.43),tint,body);
+  vec3 mortar=vec3(.57,.50,.43);
+  float detail=1.0-smoothstep(.35,.85,max(aa.x,aa.y));
+  col=mix(mix(tint,mortar,.10),mix(mortar,tint,body),detail);
  }else if(min(tint.r,min(tint.g,tint.b))>.55){
   vec2 cell=fract(p/vec2(1.2,.45));
   vec2 aa=max(fwidth(p/vec2(1.2,.45)),vec2(.001));
   float body=smoothstep(.005,.005+aa.x,cell.x)*smoothstep(.008,.008+aa.y,cell.y);
-  col*=mix(.87,1.0,body);
+  float detail=1.0-smoothstep(.35,.85,max(aa.x,aa.y));
+  col*=mix(.98,mix(.87,1.0,body),detail);
  }
  ALBEDO=col;ROUGHNESS=.88;
 }

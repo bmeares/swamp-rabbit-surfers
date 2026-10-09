@@ -24,7 +24,7 @@ const OPENINGS := {
 }
 const DOOR := Vector3(2.9, 0.0, 3.5)          # the inside of the front door (room local)
 const SPAWN := Vector3(2.9, 0.05, 2.55)
-const CATALOG := Vector3(1.55, 0.0, 3.12)     # the Village Catalog stand by the door
+const CATALOG := Vector3(1.55, 0.0, 3.12)     # the Cottage Catalog stand by the door
 const FIRE := Vector3(-4.5, 0.0, 0.0)         # the fireplace on the left wall
 const MANTEL_TOP := 1.32
 # floor cells fixtures keep (i, j): the fireplace + hearth, the catalog stand, the door swing
@@ -351,7 +351,7 @@ func _fixtures():
 	var fg: Node3D = fire_glow.get_parent()
 	add_child(fg)
 	_collider(FIRE + Vector3(0.3, 0.65, 0), Vector3(0.6, 1.3, 1.9))
-	# the Village Catalog stand by the door: a slim table, an open catalog, a mail tray and a little sign
+	# the Cottage Catalog stand by the door: a slim table, an open catalog, a mail tray and a little sign
 	var c := KIT.new()
 	c.box(CATALOG + Vector3(0, 0.8, 0), Vector3(0.8, 0.04, 0.42), Color("a77a4b"))
 	for sx in [-1, 1]:
@@ -359,7 +359,7 @@ func _fixtures():
 	c.box(CATALOG + Vector3(-0.08, 0.84, 0.02), Vector3(0.42, 0.03, 0.3), Color("f2ead6"), 0, Basis(Vector3.UP, 0.12))
 	c.box(CATALOG + Vector3(-0.08, 0.856, 0.02), Vector3(0.01, 0.005, 0.3), Color("b8443a"), 0, Basis(Vector3.UP, 0.12))
 	c.box(CATALOG + Vector3(0.26, 0.86, -0.05), Vector3(0.2, 0.08, 0.25), Color("6a4530"))
-	c.label("VILLAGE CATALOG", CATALOG + Vector3(0, 1.32, 0.33), 34, Color("3a2c22"), true, PI)
+	c.label("COTTAGE CATALOG", CATALOG + Vector3(0, 1.32, 0.33), 34, Color("3a2c22"), true, PI)
 	c.box(CATALOG + Vector3(0, 1.32, 0.345), Vector3(0.62, 0.16, 0.02), Color("f2e2b8"))
 	var cs: Node3D = c.finish()
 	add_child(cs)

@@ -1195,10 +1195,14 @@ func recover_stuck() -> bool:
 
 func busy(id: int) -> bool:
 	return trial.get(id, {"next": 0}).next > 0 or (fly.has(id) and not fly[id].get("done")) or dlv.has(id) or ride.has(id) \
-		or (has_node("/root/Interact") and get_node("/root/Interact").glide.active)  # no fast travel mid-glide
+		or (has_node("/root/Interact") and get_node("/root/Interact").glide.active)  # shared activity-busy state (travel has its own story-only rule)
 
 func _travel_allowed(id: int) -> bool:
-	return not busy(id) or bool(econ.get(id, {}).get("free_play", free_play()))
+	var account: Dictionary = econ.get(id, save if id == multiplayer.get_unique_id() else {})
+	var quests: Dictionary = account.get("quests", {})
+	for chapter in preload("res://content/content.gd").STORY_CHAIN:
+		if quests.has(chapter): return false
+	return true
 
 func _cancel_travel_game(id: int):
 	trial.erase(id)
@@ -1223,13 +1227,12 @@ func near_travel_point(pos: Vector3) -> bool:
 @rpc("any_peer", "call_local", "reliable")
 func fast_travel(hub: int):
 	var id := multiplayer.get_remote_sender_id()
+	if id == 0: id = multiplayer.get_unique_id()
 	var p := players.get_node_or_null(str(id))
 	if p == null or hub < 0 or hub >= hubs().size():
 		return
 	if not _travel_allowed(id):
-		note.rpc_id(id, "No fast travel during a mini-game.")
-	elif not near_travel_point(p.global_position):
-		note.rpc_id(id, "Fast travel from a trail sign or landmark.")
+		note.rpc_id(id, "Finish or leave the active story mission before fast travel.")
 	else:
 		var hp: Vector3 = hubs()[hub][1]
 		var sp: Vector2 = _travel_open_xz(Vector2(hp.x, hp.z))
@@ -1287,7 +1290,7 @@ func visit_world_activity(quest_id: String, activity_index: int):
 		return
 	if not world_missions.district_destination(quest_id, activity_index).is_finite(): return
 	if not _travel_allowed(id):
-		note.rpc_id(id, "Finish or leave the mini-game before traveling.")
+		note.rpc_id(id, "Finish or leave the active story mission before fast travel.")
 		return
 	_cancel_travel_game(id)
 	_arrive_world_activity.rpc_id(id, quest_id, activity_index)
@@ -1323,6 +1326,7 @@ func teleport(pos: Vector3, exact := false):
 		if ix.glide.active: ix.glide.land()
 		if ix.get("explore") and ix.explore.get("minigames"):
 			ix.explore.minigames.cancel()
+	if world_missions and world_missions.arena and world_missions.arena.active(): world_missions.arena.cancel()
 	if lifestyle and lifestyle.inside: lifestyle.leave()
 	target = null
 	for ball_state in balls:
@@ -1358,12 +1362,13 @@ func teleport(pos: Vector3, exact := false):
 @rpc("any_peer", "call_local", "reliable")
 func map_travel(xz: Vector2):
 	var id := multiplayer.get_remote_sender_id()
+	if id == 0: id = multiplayer.get_unique_id()
 	if players.get_node_or_null(str(id)) == null:
 		return
 	if not FOCUS.contains(xz):
 		note.rpc_id(id, "Greenville ends here. Choose a place inside the map boundary.")
 	elif not _travel_allowed(id):
-		note.rpc_id(id, "No fast travel during a mini-game.")
+		note.rpc_id(id, "Finish or leave the active story mission before fast travel.")
 	elif get_node("World").elevators.any(func(e): return Vector2(e[1].x, e[1].z).distance_to(xz) < 0.5):  # the Honor Tower top pin
 		_cancel_travel_game(id)
 		teleport.rpc_id(id, get_node("World").elevators.filter(func(e): return Vector2(e[1].x, e[1].z).distance_to(xz) < 0.5)[0][1] + Vector3.UP * 0.2, true)
@@ -1730,7 +1735,7 @@ func _process_body(_dt: float):
 	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and world_missions and world_missions.arena_use(p):
 		pass  # a build round owns Use: place / pick up (content/mission_arena.gd)
 	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and has_node("Home") and $Home.use(p):
-		pass  # b36 HOME: the cottage door, the Village Catalog, Decorate (home/home.gd)
+		pass  # b36 HOME: the cottage door, the Cottage Catalog, Decorate (home/home.gd)
 	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and has_node("District") and $District.use(p):
 		pass  # b36 DISTRICT: the "Future home" sign opens Build the District (district/district.gd)
 	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and lifestyle and lifestyle.use(p):

@@ -456,10 +456,13 @@ func _secret_entries() -> Array:
 		var st := "Found" if got else ("Finish a story chapter" if e.source == "story" else "%d Rabbit Bucks · Reedy Rides or the Ear Keeper's Cart" % int(e.price))
 		out.append({"key": "ear:" + str(e.id), "name": str(e.name), "owned": got, "locked": not got, "status": st, "kind": "ear",
 			"text": str(e.hint) + ("\nOne more midair hop." if got else "")})
+	var tails := get_tree().get_first_node_in_group("rabbit_tails")
+	if tails:
+		out.append({"key": "tails", "name": "Swamp Rabbit tails", "owned": tails.count() > 0, "locked": false, "status": "%d found · %d sprint rings" % [tails.count(), 1 + tails.count()], "kind": "tails", "text": "Each tail adds a full sprint ring. Find tails in Greenville, earn them from friends’ missions, or shop at Reedy Rides. Sprint and recovery perks work across every ring."})
 	var hood := {}
 	if sec.has_method("neighborhood_progress"): hood = sec.neighborhood_progress()
 	for r in sec.collection():
-		var kind := "Swamp Rabbit ear" if r.kind == "ear" else ("Golden cache" if r.kind == "cache" else "Stash")
+		var kind := "Swamp Rabbit tail" if r.kind == "tail" else ("Swamp Rabbit ear" if r.kind == "ear" else ("Golden cache" if r.kind == "cache" else "Stash"))
 		var got: bool = r.found
 		var hp: Array = hood.get(r.neighborhood, [0, 0])
 		var st := ("Found" if got else ("Revealed · " if r.revealed else "Hidden · ") + _needs_text(str(r.needs))) + " · " + str(r.neighborhood)

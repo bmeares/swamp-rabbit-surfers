@@ -945,6 +945,7 @@ func _accessibility(v: VBoxContainer):
 		t.toggled.connect(f)
 		v.add_child(t)
 	if FEEL:
+		add_toggle.call("FirstPerson", "First-person camera", FEEL.first_person(), func(on): FEEL.set_first_person(on))
 		add_toggle.call("SprintToggle", "Sprint: press to toggle (off: hold)", FEEL.sprint_toggle(), func(on): FEEL.set_sprint_toggle(on))
 		add_toggle.call("ReduceMotion", "Reduce motion (no camera roll, speed lines or FOV kick)", FEEL.reduce_motion(), func(on): FEEL.set_reduce_motion(on))
 	add_toggle.call("ColorBlind", "Colour-blind-safe lane colours", A11Y.colorblind(), func(on): A11Y.set_colorblind(on))

@@ -6,7 +6,7 @@
       "id": "chamber_commerce",
       "massing_slug": "dt_p0053_m0368",
       "model": "res://assets/v3/heroes/chamber_commerce.glb",
-      "style": "brown_brick",
+      "style": "chamber",
       "reference": "https://npgallery.nps.gov/GetAsset/0c3c9f56-4371-40b5-b0e0-3008382b78c6/",
       "anchor_xz": [
         53.333,
@@ -17,12 +17,13 @@
         15.486,
         -368.193
       ],
-      "height_m": 33.02,
+      "height_m": 30.32,
       "area_m2": 275.2,
       "anchor_in_footprint": true,
       "anchor_to_centroid_m": 0.0,
-      "triangles": 416,
-      "bytes": 53080
+      "triangles": 8536,
+      "bytes": 1059992,
+      "height_status": "Source main roof 30.32 m; small rooftop elements extend to 33.02 m and remain original source geometry"
     },
     {
       "id": "m_judson",
@@ -43,8 +44,8 @@
       "area_m2": 476.0,
       "anchor_in_footprint": true,
       "anchor_to_centroid_m": 0.0,
-      "triangles": 536,
-      "bytes": 67952
+      "triangles": 5048,
+      "bytes": 627456
     },
     {
       "id": "falls_tower",
@@ -105,14 +106,16 @@
         14.795,
         -416.13
       ],
-      "height_m": 55.89,
+      "height_m": 39.8,
       "area_m2": 1516.3,
       "anchor_in_footprint": true,
       "anchor_to_centroid_m": 24.82,
-      "triangles": 3462,
-      "bytes": 430792,
+      "triangles": 47304,
+      "bytes": 5867224,
       "osm_way_id": 45207679,
-      "split_status": "OSM building way clipped to City massing; shared way vertices"
+      "split_status": "OSM building way clipped to City massing; shared way vertices",
+      "roof_sign_height_m": 55.89,
+      "height_status": "City vertices: main roof 39.23\u201339.80 m, 8 m rooftop tower reaches 55.89 m; facade follows main roof, not the tower maximum"
     },
     {
       "id": "main_st_block",
@@ -140,11 +143,11 @@
       "height_status": "City GLB source north half is about 13-18 m; skin uses 13 m to match flat low roof"
     },
     {
-      "id": "ubs_mcbee",
+      "id": "poinsett_plaza",
       "massing_slug": "dt_p0072_m0447",
-      "model": "res://assets/v3/heroes/ubs_mcbee.glb",
-      "style": "office",
-      "reference": "refs-heroes2/westin_poinsett_seam/aerial_z20_osm.png",
+      "model": "res://assets/v3/heroes/poinsett_plaza.glb",
+      "style": "plaza_tower",
+      "reference": "https://www.brittpeters.com/britt-peters-projects/poinsett-plaza",
       "anchor_xz": [
         71.9,
         -447.2
@@ -154,13 +157,62 @@
         14.5,
         -447.163
       ],
-      "height_m": 60.07,
+      "height_m": 46.47,
       "area_m2": 1743.0,
       "anchor_in_footprint": true,
       "anchor_to_centroid_m": 0.18,
-      "triangles": 1808,
-      "bytes": 225688,
+      "triangles": 1520,
+      "bytes": 189984,
       "osm_way_id": 45091921,
+      "split_status": "OSM building way clipped to City massing; shared way vertices",
+      "height_status": "Source outer roof 46.47 m; raised core and tiny rooftop elements retained from original source"
+    },
+    {
+      "id": "wells_fargo_center",
+      "massing_slug": "dt_p0240_m0501",
+      "model": "res://assets/v3/heroes/wells_fargo_center.glb",
+      "style": "wells_grid",
+      "reference": "https://frinv.com/investments/wells-fargo-center",
+      "anchor_xz": [
+        232.883,
+        -504.073
+      ],
+      "position": [
+        240.302,
+        15.862,
+        -500.846
+      ],
+      "height_m": 36.14,
+      "area_m2": 1429.4,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 8.09,
+      "triangles": 2472,
+      "bytes": 308044,
+      "roof_sign_height_m": 42.41,
+      "height_status": "Source outer roof 36.14 m; raised mechanical roof 42.41 m retained from original source"
+    },
+    {
+      "id": "wells_fargo_place",
+      "massing_slug": "dt_p0214_m0525",
+      "model": "res://assets/v3/heroes/wells_fargo_place.glb",
+      "style": "brown_brick",
+      "reference": "OSM 43592271, Wells Fargo Place, street courtyard",
+      "anchor_xz": [
+        232.59,
+        -543.91
+      ],
+      "position": [
+        213.904,
+        16.524,
+        -525.322
+      ],
+      "height_m": 18.82,
+      "area_m2": 1628.2,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 26.36,
+      "triangles": 804,
+      "bytes": 101200,
+      "osm_way_id": 43592271,
       "split_status": "OSM building way clipped to City massing; shared way vertices"
     },
     {

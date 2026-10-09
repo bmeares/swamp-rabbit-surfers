@@ -187,12 +187,14 @@ const PLAYER := preload("res://player/player.gd")
 # "Sprint on wheels: 8.0 s → 12.3 s". The store and the collection show them under the description.
 func effect_lines(it: Dictionary) -> Array:
 	var out: Array = []
-	var foot_s: float = 1.0 / PLAYER.STAMINA_DRAIN                 # 6 s on foot
-	var wheel_s: float = 1.0 / (PLAYER.STAMINA_DRAIN * 0.75)       # 8 s on wheels
-	var refill_s: float = 1.0 / PLAYER.STAMINA_REGEN               # 4 s empty to full
+	var p = main().me() if main().has_method("me") else null
+	var rings: int = maxi(1, int(p.get("stamina_rings"))) if p else 1
+	var foot_s: float = rings / PLAYER.STAMINA_DRAIN                 # 6 s on foot
+	var wheel_s: float = rings / (PLAYER.STAMINA_DRAIN * 0.75)       # 8 s on wheels
+	var refill_s: float = rings / PLAYER.STAMINA_REGEN               # 4 s empty to full
 	var fly_s: float = 1.0 / PLAYER.JET_BURN                        # 6.25 s
 	var fly_0: float = snappedf(fly_s, 0.1)                         # shown as 6.3 (%.1f would round it to 6.2)
-	var swim_s: float = 1.0 / SWIM_DRAIN
+	var swim_s: float = rings / SWIM_DRAIN
 	var modes: Array = it.get("modes", [])
 	var foot_only: bool = modes == ["walk"]
 	var id := str(it.get("id", ""))
@@ -444,7 +446,7 @@ func _swim_refund(p: Node, dt: float):
 	if share <= 0.0 or not p.sprinting: return
 	var ix := get_node_or_null("/root/Interact")
 	if ix and ix.get("swim") and ix.swim.get("swimming"):
-		p.stamina = minf(1.0, p.stamina + SWIM_DRAIN * share * dt)
+		p.stamina = minf(1.0, p.stamina + SWIM_DRAIN * share * dt / p.stamina_rings)
 
 func _trick_bonus():
 	var arena = _trick_jam()

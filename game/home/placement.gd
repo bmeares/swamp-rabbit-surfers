@@ -12,7 +12,7 @@ var home: Node
 var hint: Label
 var line: Label
 var piece: Label
-var bar: HBoxContainer
+var bar: HFlowContainer
 var _stick_t := 0.0
 var _trig := [false, false]
 var _rs := false
@@ -50,14 +50,16 @@ func _ready():
 	line = Label.new()
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.custom_minimum_size.x = 160 * dp
 	line.add_theme_color_override("font_color", Color("e4bc75"))
 	top.add_child(line)
-	bar = HBoxContainer.new()
+	bar = HFlowContainer.new()
 	bar.add_theme_constant_override("separation", 6 * dp)
 	col.add_child(bar)
 	_btn("◀", func(): home.cycle_held(-1))
 	piece = Label.new()
-	piece.custom_minimum_size.x = 230 * dp
+	piece.custom_minimum_size.x = 180 * dp
 	piece.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	piece.clip_text = true
 	bar.add_child(piece)
@@ -76,6 +78,8 @@ func _ready():
 	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
 	col.add_child(hint)
 	get_viewport().size_changed.connect(_layout)
+	resized.connect(_position_bar)
+	minimum_size_changed.connect(func(): _fit_height.call_deferred())
 	_layout()
 	_refresh()
 
@@ -94,12 +98,18 @@ func _layout():
 	var dp: float = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if touch else 1.0
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	var w := minf(view.x - 24 * dp, 1180 * dp)
-	size = Vector2(w, 0)
-	reset_size()
 	size.x = w
+	_fit_height.call_deferred()
 	position = Vector2((view.x - w) * 0.5, view.y - size.y - 14 * dp)
 	for b in bar.get_children():
 		if b is Button: b.custom_minimum_size.y = 46 * dp
+
+func _fit_height():
+	size.y = get_combined_minimum_size().y
+	_position_bar()
+
+func _position_bar():
+	position.y = maxf(12.0, get_viewport().get_visible_rect().size.y - size.y - 14.0)
 
 func _exit_tree():
 	if home and home.placing == self: home.end_placement()
@@ -133,6 +143,13 @@ func _refresh():
 	var r: Dictionary = home.rating()
 	var msg: String = _flash_text if _flash > 0.0 else (s.reason if s.reason != "" and s.held != "" and not s.ok else "")
 	line.text = (msg + "   ·   " if msg != "" else "") + "%s · %d cosy" % [r.tier_name, r.score]
+	var pad := PROMPTS.device() == "pad"
+	var labels := ["LB ◀", "RB ▶", "Y Rotate", "A Place / pick up", "X Store", "R-stick Turn", "LT Walls", "RT Floor", "Start Catalog", "B Done"] if pad else ["◀", "▶", "Rotate", "Place / pick up", "Store", "Turn", "Walls", "Floor", "Catalog", "Done"]
+	var bi := 0
+	for button in bar.get_children():
+		if button is Button:
+			button.text = labels[bi]
+			bi += 1
 	match PROMPTS.device():
 		"pad": hint.text = "Stick / D-pad move · A place or pick up · Y rotate · X store · LB / RB piece · R-stick turn view · LT walls · RT floor · Start catalog · B done"
 		"touch": hint.text = "Tap a spot, tap it again to place or pick up · ◀ ▶ choose a piece from storage · Turn to look behind things"

@@ -363,7 +363,7 @@ func tick(dt: float):
 	var steer := Input.get_axis("move_right", "move_left")
 	var sprint: bool = Input.is_action_pressed("sprint") and throttle > 0.1 and p.stamina > 0.0 and p.sprint_ready()
 	p.sprinting = sprint
-	p.stamina = clampf(p.stamina + (-DRAIN if sprint else p.STAMINA_REGEN * 0.5 * p.regen_mult * p.gear_regen) * dt, 0.0, 1.0)
+	p.stamina = clampf(p.stamina + (-DRAIN if sprint else p.STAMINA_REGEN * 0.5 * p.regen_mult * p.gear_regen) * dt / p.stamina_rings, 0.0, 1.0)
 	p.speed = move_toward(p.speed, throttle * (SPRINT if sprint else STROKE) * (1.0 if throttle >= 0.0 else 0.5), 3.0 * dt)
 	p.rotation.y += deg_to_rad(TURN) * steer * dt
 	if Input.is_action_just_pressed("dive") and _dive_t <= 0.0:

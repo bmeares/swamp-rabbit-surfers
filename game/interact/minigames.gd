@@ -276,10 +276,12 @@ func _trolley_tick(dt: float):
 	if _trolley_distance >= length * 0.5: note("trolley", "end_to_end")
 
 func cancel():
-	state().selected = ""
 	_trolley_aboard = false
 	_trolley_distance = 0.0
 	_festival_time = 0.0
 	_dwell.clear()
 	_zoo_dwell.clear()
+	# Travel can begin before Explore's first process frame, or after leaving the world.
+	if ex == null or not ex.bind(): return
+	state().selected = ""
 	ex.commit()

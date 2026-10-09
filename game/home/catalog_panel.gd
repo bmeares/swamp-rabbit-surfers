@@ -1,21 +1,17 @@
 extends PanelContainer
-# b36 HOME: the Village Catalog, a stand by the cottage door (docs/CHECKPOINT-b36-home.md). lifestyle.panel while open
-# (ControllerUI: focus, B / Esc close, LB / RB switch the tab row). Tabs: Shop (by category, a turning preview, Buy and
-# Buy & place), Storage (place a stored piece), Room (wall and floor colours), Rating (the cosiness score and tips).
+# b36 HOME: the Cottage Catalog, a stand by the cottage door (docs/CHECKPOINT-b36-home.md). lifestyle.panel while open
+# ControllerUI handles focus, B / Esc closes, and LB / RB switches tabs. Purchases use the main Reedy Rides shop.
 var home: Node
-var tab := "Shop"
-var cat := "Furniture"
+var tab := "Storage"
 var sel := ""
 var dp := 1.0
 var tabs_row: HBoxContainer
-var cats_row: HFlowContainer
 var list: VBoxContainer
 var scroll: ScrollContainer
 var detail: VBoxContainer
 var name_l: Label
 var desc_l: Label
 var price_l: Label
-var buy_b: Button
 var place_b: Button
 var bucks_l: Label
 var hint_l: Label
@@ -23,10 +19,10 @@ var viewport: SubViewport
 var cam: Camera3D
 var model: Node3D
 var _t := 0.0
-const TABS := ["Shop", "Storage", "Mail", "Room", "Rating"]   # b40: Mail (letters from the cast)
+const TABS := ["Storage", "Mail", "Room", "Rating", "Shop"]   # b40: Mail (letters from the cast)
 
 func _ready():
-	name = "VillageCatalog"
+	name = "CottageCatalog"
 	var touch: bool = preload("res://ui/touch_controls.gd").wanted()
 	dp = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if touch else 1.0
 	theme = home.main.menus.touch_theme(dp)
@@ -43,7 +39,7 @@ func _ready():
 	var head := HBoxContainer.new()
 	outer.add_child(head)
 	var t := Label.new()
-	t.text = "Village Catalog"
+	t.text = "Cottage Catalog"
 	t.theme_type_variation = "Heading"
 	t.add_theme_font_size_override("font_size", int(26 * dp))
 	head.add_child(t)
@@ -81,8 +77,6 @@ func _ready():
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.size_flags_stretch_ratio = 1.15
 	body.add_child(left)
-	cats_row = HFlowContainer.new()
-	left.add_child(cats_row)
 	scroll = preload("res://ui/touch_scroll.gd").new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.follow_focus = true
@@ -94,7 +88,12 @@ func _ready():
 	detail = VBoxContainer.new()
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail.add_theme_constant_override("separation", 8 * dp)
-	body.add_child(detail)
+	var detail_scroll := ScrollContainer.new()
+	detail_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	detail_scroll.follow_focus = true
+	body.add_child(detail_scroll)
+	detail_scroll.add_child(detail)
 	var pv := SubViewportContainer.new()
 	pv.stretch = true
 	pv.custom_minimum_size = Vector2(300, 200) * dp
@@ -127,10 +126,6 @@ func _ready():
 	price_l = Label.new()
 	price_l.add_theme_color_override("font_color", Color("e4bc75"))
 	detail.add_child(price_l)
-	buy_b = Button.new()
-	buy_b.custom_minimum_size.y = 48 * dp
-	buy_b.pressed.connect(_buy)
-	detail.add_child(buy_b)
 	place_b = Button.new()
 	place_b.custom_minimum_size.y = 48 * dp
 	place_b.pressed.connect(_place)
@@ -139,9 +134,9 @@ func _ready():
 	hint_l.add_theme_font_size_override("font_size", int(14 * dp))
 	hint_l.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
 	match preload("res://ui/input_prompts.gd").device():
-		"pad": hint_l.text = "LB / RB tabs · LT / RT categories · A choose · B close"
-		"touch": hint_l.text = "Tap a tab, a category, then a piece"
-		_: hint_l.text = "Q / E tabs · Z / X categories · Enter choose · Esc close"
+		"pad": hint_l.text = "LB / RB tabs · LT / RT scroll · A choose · B close"
+		"touch": hint_l.text = "Tap a tab, then a piece"
+		_: hint_l.text = "Q / E tabs · Z / X scroll · Enter choose · Esc close"
 	outer.add_child(hint_l)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -177,32 +172,20 @@ func refresh():
 	for b in tabs_row.get_children(): b.set_pressed_no_signal(b.text.begins_with(tab))
 	bucks_l.text = "%d Rabbit Bucks" % int(home.st().get("bucks", 0))
 	_clear(list)
-	_clear(cats_row)
-	cats_row.visible = tab == "Shop"
 	detail.visible = tab in ["Shop", "Storage", "Mail"]
 	for b in tabs_row.get_children():
 		if b.text.begins_with("Mail"): b.text = "Mail" + (" (%d)" % home.unread_n() if home.unread_n() > 0 else "")
 	match tab:
 		"Shop":
-			for c in home.data.categories:
-				if c in ["Trophies", "Keepsakes"]: continue
-				var b := Button.new()
-				b.text = c
-				b.theme_type_variation = "ChipButton"
-				b.custom_minimum_size.y = 40 * dp
-				if c == cat: b.add_theme_color_override("font_color", Color("e4bc75"))
-				b.pressed.connect(func(): cat = c; sel = ""; refresh())
-				cats_row.add_child(b)
-			var first := ""
-			var shown: Array = home.store_items().filter(func(it): return it.cat == cat)
-			shown.sort_custom(func(a, b): return int(a.price) < int(b.price))  # b40: cheapest first
-			for it in shown:
-				if first == "": first = str(it.id)
-				var n: int = home.owned_n(str(it.id))
-				var id := str(it.id)
-				_row("%s   ·   %d%s" % [it.name, int(it.price), ("   ·   own %d" % n) if n > 0 else ""], func(): _select(id), id == sel)
-			if sel == "": _select(first, false)
-			else: _detail()
+			detail.visible = false
+			_text("Browse plants, furniture and decorations in Reedy Rides’ Interior Design Department. Purchases arrive in your cottage storage.")
+			_row("Visit Reedy Rides · Interior Design", func():
+				home.main.lifestyle.close_panel()
+				home.main.menus.open_store()
+				var shop = home.main.lifestyle.panel
+				if shop and "category" in shop:
+					shop.category = "Interior Design"
+					shop.refresh(), false)
 		"Storage":
 			var s: Array = home.storage()
 			if s.is_empty():
@@ -287,11 +270,10 @@ func _swatch(b: Button, c: Color):
 	r.offset_top = -11 * dp
 	r.offset_bottom = 11 * dp
 
-func _select(id: String, focus_buy := true):
+func _select(id: String, focus_place := true):
 	sel = id
 	_detail()
-	if focus_buy and buy_b.visible and not buy_b.disabled: buy_b.grab_focus()
-	elif focus_buy and place_b.visible and not place_b.disabled: place_b.grab_focus()
+	if focus_place and place_b.visible and not place_b.disabled: place_b.grab_focus()
 
 func _letter_detail():
 	var l: Dictionary = home.letter(sel)
@@ -302,7 +284,6 @@ func _letter_detail():
 	var g := str(l.get("gift", ""))
 	var it: Dictionary = home.items.get(g, {})
 	price_l.text = ("Enclosed: %s · %s" % [it.name, "in your storage" if home.stored_n(g) > 0 else "on show"]) if not it.is_empty() else ""
-	buy_b.visible = false
 	place_b.visible = home.inside and home.stored_n(g) > 0
 	place_b.text = "Place the %s now" % str(it.get("name", "gift")).to_lower()
 	place_b.disabled = false
@@ -329,24 +310,11 @@ func _detail():
 	var it: Dictionary = home.items[sel]
 	name_l.text = str(it.name)
 	desc_l.text = str(it.desc)
-	var n: int = home.owned_n(sel)
 	var stored: int = home.stored_n(sel)
-	var bucks := int(home.st().get("bucks", 0))
-	var lock: String = home.lock_reason()
-	if tab == "Shop":
-		price_l.text = "%d Rabbit Bucks%s" % [int(it.price), ("  ·  you own %d (%d stored)" % [n, stored]) if n > 0 else ""]
-		buy_b.visible = true
-		buy_b.text = lock if lock != "" else ("Buy" if bucks >= int(it.price) or home.main.free_play() else "Need %d more Rabbit Bucks" % (int(it.price) - bucks))
-		buy_b.disabled = lock != "" or (bucks < int(it.price) and not home.main.free_play())
-		place_b.text = "Buy and place it now" if home.inside else "Place it at home"
-		place_b.visible = home.inside
-		place_b.disabled = buy_b.disabled
-	else:
-		price_l.text = "×%d in storage" % stored
-		buy_b.visible = false
-		place_b.visible = home.inside
-		place_b.text = "Place it now"
-		place_b.disabled = stored <= 0
+	price_l.text = "×%d in storage" % stored
+	place_b.visible = home.inside
+	place_b.text = "Place it now"
+	place_b.disabled = stored <= 0
 	if is_instance_valid(model): model.queue_free()
 	var pv: Dictionary = home.preview(sel)
 	model = pv.model
@@ -355,38 +323,20 @@ func _detail():
 	cam.position = pv.camera
 	cam.look_at(pv.target)
 
-func _buy():
-	var why: String = home.buy(sel)
-	if why != "": price_l.text = why
-	refresh()
-
 func _place():
 	if tab == "Mail":
 		var g := str(home.letter(sel).get("gift", ""))
 		home.main.lifestyle.close_panel()
 		home.begin_placement(g)
 		return
-	if tab == "Shop":
-		var why: String = home.buy(sel)
-		if why != "":
-			price_l.text = why
-			return
 	var id := sel
 	home.main.lifestyle.close_panel()
 	home.begin_placement(id)
 
-# b40: quick browsing. Keyboard Q / E switch tabs (as LB / RB do); in the Shop, Z / X or LT / RT step the categories.
+# Shoulder buttons choose tabs; triggers page the focused list.
 var _trig := [false, false]
 func _cat_step(step: int):
-	if tab != "Shop": return
-	var cats: Array = home.data.categories.filter(func(c): return c not in ["Trophies", "Keepsakes"])
-	cat = cats[(cats.find(cat) + step + cats.size()) % cats.size()]
-	sel = ""
-	refresh()
-	for b in list.get_children():
-		if b is Button:
-			b.grab_focus()
-			break
+	scroll.scroll_vertical += step * maxi(80, int(scroll.size.y * 0.7))
 
 func _tab_step(step: int):
 	tab = TABS[(TABS.find(tab) + step + TABS.size()) % TABS.size()]

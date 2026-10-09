@@ -410,6 +410,9 @@ var _yaw_last := 0.0
 var _bar := 0.0             # handlebar steer angle, rad
 var rider_lod1: Node3D
 var wheel_angle := 0.0
+var indoors := false
+var _first_person_was := false
+var stamina_rings := 1
 var stamina := 1.0
 var fuel := 1.0
 var sprinting := false
@@ -1016,12 +1019,12 @@ func _drive(dt):
 	# trishaw) Shift / L3 gives extra speed while stamina lasts; wheels drain it a little slower
 	sprinting = sprint_ready() and mode in SPRINT_MODES and _sprint_input(dt) and throttle > 0.1 and (stamina > 0.0 or free_play_boost())
 	var drain: float = STAMINA_DRAIN * (gear_walk_endurance if mode == "walk" else 0.75 * gear_endurance) * (0.0 if free_play_boost() else 1.0)
-	stamina = clampf(stamina + (-drain if sprinting else STAMINA_REGEN * regen_mult * gear_regen) * dt, 0.0, 1.0)
+	stamina = clampf(stamina + (-drain if sprinting else STAMINA_REGEN * regen_mult * gear_regen) * dt / stamina_rings, 0.0, 1.0)
 	var top: float = m.speed * sprint_mult(mode, sprinting) * speed_mult * gear_speed
 	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3)
 	var floor := grounded()
 	# Airborne riders carry launch momentum through sprint release or exhausted stamina.
-	if floor or mode == "jetpack":
+	if floor or mode == "jetpack" or absf(target) > absf(speed):
 		speed = move_toward(speed, target, m.accel * dt * (2.0 if absf(target) < absf(speed) else 1.0))
 	if air_tricks and not floor:  # trick park (content/mission_arena.gd): steering in the air spins the rider, not the line
 		air_spin += deg_to_rad(AIR_SPIN_RATE) * steer * dt
@@ -1030,7 +1033,8 @@ func _drive(dt):
 	var vy: float = velocity.y - GRAVITY * dt
 	# b40: coyote time (Jump just after running off an edge is still a ground jump) and a jump buffer (Jump pressed just
 	# before touchdown, with no ear hop left, jumps on landing). Not on the jetpack, where Space is the thruster.
-	var jump_pressed := Input.is_action_just_pressed("jump")
+	var jump_pressed := Input.is_action_just_pressed("jump") and not indoors
+	if indoors: _jump_buf = 0.0
 	var feel_jump: bool = FEEL_ON and mode != "jetpack"
 	if floor:
 		_coyote = COYOTE
@@ -1399,10 +1403,21 @@ func _canopy_arm_calm(pivot: Vector3, dir: Vector3, arm: float, dt: float) -> fl
 	return minf(arm, _canopy_cap)
 
 func _follow_cam(dt: float, off := Vector3.ZERO):
+	var first_person := indoors or (FEEL.first_person() and mode != "plane")
+	if first_person != _first_person_was:
+		cam_pitch = 0.0 if first_person else deg_to_rad(CAM_PITCH0)
+		cam_yaw = 0.0
+		_cam_fresh = true
+		_first_person_was = first_person
+	if visual: visual.visible = not first_person
 	var dist: float = CAM_DIST.get(mode, 4.5) if off == Vector3.ZERO else clampf(off.length() * 0.75, 3.5, 12.0)
 	if _passive and _passive.handoff:  # b36: a passive state just ended (off the bus, up from the bench): go on from its view
 		var from: Transform3D = _passive.release()
-		if from.origin.is_finite() and from.origin.distance_to(global_position) < 60.0:  # not after a teleport (fast travel)
+		if first_person:
+			cam_pitch = 0.0
+			cam_yaw = 0.0
+			_cam_fresh = true
+		elif from.origin.is_finite() and from.origin.distance_to(global_position) < 60.0:  # not after a teleport (fast travel)
 			cam_take_over(from)
 			_cam_fresh = false
 	var sens: float = FEEL.camera_sensitivity() if CAMTUNE_ON else 1.0  # b40 CAMTUNE: Settings > Controls > Camera sensitivity
@@ -1415,6 +1430,20 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 			look += Vector2(stick_curve(lx) * LOOK_YAW, stick_curve(ly) * LOOK_PITCH) * sens * dt
 		else:
 			look += Vector2(lx * 2.4, ly * 1.6) * dt
+	if first_person:
+		cam_yaw = wrapf(cam_yaw - look.x, -PI, PI)
+		cam_pitch = clampf(cam_pitch + look.y, -1.35, 1.35)
+		if absf(speed) > 0.05:
+			rotation.y += cam_yaw
+			cam_yaw = 0.0
+		cam_xf = Transform3D(Basis(Vector3.UP, rotation.y + cam_yaw) * Basis(Vector3.RIGHT, -cam_pitch), global_position + Vector3.UP * 1.62)
+		cam_fov = CAM_FOV
+		_cam_fresh = true
+		if cam:
+			cam.global_transform = cam_xf
+			cam.fov = cam_fov
+		CANOPY_CAM.set_clearance(false, 0.0)
+		return
 	_cam_home = maxf(_cam_home - dt, 0.0)
 	if look != Vector2.ZERO:
 		_look_idle = 0.0
@@ -1560,8 +1589,8 @@ func _fly(dt):
 var floor_y := 0.0  # plane: height of the last ground contact, for the "airborne" test
 
 func sprint_ready() -> bool:
-	if stamina <= 0.001: sprint_exhausted = true
-	if stamina >= 0.5: sprint_exhausted = false
+	if stamina * stamina_rings <= 0.001: sprint_exhausted = true
+	if stamina * stamina_rings >= 0.5: sprint_exhausted = false
 	return not sprint_exhausted or free_play_boost()
 
 # b40: Settings > Sprint Hold / Toggle (player/feel_prefs.gd). Toggle: one press starts, the next press, letting go of
@@ -1762,6 +1791,9 @@ static func skate_fit(side_sign: float) -> Transform3D:  # rider rest space: ska
 # the stride. A Codex rider (kit off) keeps the 1:1 copy the boots were modelled for.
 func _skate_feet():
 	if mode != "skates" or veh_skel == null or rider_skel == null or not is_instance_valid(veh_skel) or not is_instance_valid(rider_skel): return
+	sync_skate_feet(rider_skel, veh_skel)
+
+static func sync_skate_feet(rider_skel: Skeleton3D, veh_skel: Skeleton3D):
 	var kit := SKATE_FIT_ON and rider_skel.has_meta("kit_head_fit")
 	var to_veh := veh_skel.global_transform.affine_inverse() * rider_skel.global_transform
 	for f in ["foot.L", "foot.R"]:

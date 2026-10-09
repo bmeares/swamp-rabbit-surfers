@@ -1,5 +1,5 @@
 extends SceneTree
-# b36 HOME checks (docs/CHECKPOINT-b36-home.md): the lot, the key (fresh and old saves), purchases (catalog + Reedy Rides),
+# b36 HOME checks (docs/CHECKPOINT-b36-home.md): the lot, the key (fresh and old saves), purchases through Reedy Rides,
 # grid placement (overlap, windows, the mantel, surfaces, rotate, store, cancel), save / load, the rating, trophies, the
 # map marker, the collection provider, and in / out (door, teleport).
 # XDG_DATA_HOME=$(mktemp -d /tmp/srs-data.XXXXXX) godot --headless --path game -s res://../tools/check_b36_home.gd
@@ -80,6 +80,7 @@ func run():
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
+	main._offline()
 	var deadline := Time.get_ticks_msec() + 240000
 	while not main.world_ready and Time.get_ticks_msec() < deadline: await process_frame
 	var nt := 0
@@ -87,7 +88,6 @@ func run():
 		await process_frame
 		nt += 1
 	if main.menus and main.menus.title_ui: main.menus.hide_title()
-	main._offline()
 	root.disable_3d = false
 	await frames(5)
 	p = main.me()
@@ -164,6 +164,7 @@ func run():
 	check(not m.is_empty() and m.pos is Vector3 and m.travel is Vector2 and m.label == "Home", "home_marker() -> {pos, label, travel}")
 	var mo = load("res://ui/map_overlay.gd")
 	var ov = mo.new()
+	ov.map = main.map
 	root.add_child(ov)
 	await frames(1)
 	if ov.has_method("home_marker"):
@@ -195,17 +196,17 @@ func run():
 		if mesh == null or mesh.mesh == null or mesh.mesh.get_surface_count() == 0: built_ok = false; print("B36H no mesh for ", it.id)
 		n.free()
 	check(built_ok, "every catalog id builds a low-poly mesh")
-	# Reedy Rides' Home tab
+	# Reedy Rides' Interior Design department
 	main.save.bucks = 1000
 	life.shop()
 	await frames(3)
 	var rr: Node = life.panel
-	check(rr != null and rr.tab_buttons.has("Home"), "Reedy Rides has a Home tab")
-	if rr and rr.tab_buttons.has("Home"):
-		rr.category = "Home"
+	check(rr != null and rr.tab_buttons.has("Interior Design"), "Reedy Rides has an Interior Design department")
+	if rr and rr.tab_buttons.has("Interior Design"):
+		rr.category = "Interior Design"
 		rr.index = 0
 		rr.refresh()
-		check(rr.items.size() == cat_n and rr.items[0].kind == "decor", "the Home tab lists the decor (%d)" % rr.items.size())
+		check(rr.items.size() == cat_n and rr.items[0].kind == "decor", "the Interior Design department lists the decor (%d)" % rr.items.size())
 		var first: Dictionary = rr.items[0]
 		var before := int(main.save.bucks)
 		rr._primary()
@@ -396,7 +397,7 @@ func run():
 		hud_off = false
 		home.open_catalog()
 		await settle(0.8)
-		await shot("11_village_catalog")
+		await shot("11_cottage_catalog")
 		life.panel.tab = "Rating"
 		life.panel.refresh()
 		await settle(0.3)

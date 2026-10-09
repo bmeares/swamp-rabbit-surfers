@@ -111,12 +111,7 @@ func _process(_dt):
 	PerfTelemetry.add(&"interact", Time.get_ticks_usec() - _pt)
 
 func _process_body(_dt):
-	if enabled and glide and glide.active and main:  # fast travel is blocked while gliding
-		if main.map and main.map.visible:
-			main.map.visible = false
-			main.msg = "No fast travel while gliding."
-		if main.travel and main.travel.visible:
-			main.travel.visible = false
+	pass  # Travel permission is checked centrally; teleport safely ends a glide.
 
 # --- shared helpers ------------------------------------------------------------------------------
 

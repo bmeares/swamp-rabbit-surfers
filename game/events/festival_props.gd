@@ -80,8 +80,8 @@ static func _roof(st: SurfaceTool, width: float, depth: float, eave: float, peak
 	_box(st, Vector3(0,eave-0.12,0), Vector3(width,0.2,depth), color.darkened(0.09))
 
 static func _tent(st: SurfaceTool, kind: String):
-	var cloth := Color("#F0EBDD") if kind == "food_tent" else Color("#F7F2E8")
-	var trim := Color("#9C483B") if kind == "food_tent" else (Color("#4E7A43") if kind == "produce_stall" else Color("#607D7B"))
+	var cloth := Color("#FFFFFF") if kind == "food_tent" else Color("#F7F2E8")
+	var trim := Color("#F4F4F2") if kind == "food_tent" else (Color("#4E7A43") if kind == "produce_stall" else Color("#607D7B"))
 	var metal := Color("#B9B8B0")
 	for x in [-1.42,1.42]:
 		for z in [-1.42,1.42]:
