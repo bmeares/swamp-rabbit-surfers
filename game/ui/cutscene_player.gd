@@ -54,6 +54,19 @@ var _last_tick := 0
 var accept_input := true
 var _cap := -1.0
 var progress_src := Callable()   # 0..1 for the wait bar
+# b47: the opening's cards run on the wall clock here (play_cards), so they keep typing and advancing while the world
+# build blocks the main thread; content/cutscenes.gd only waits for cards_playing() to go false on a live frame.
+var _cards: Array = []
+var _card_i := -1
+var _card_t0 := 0
+var _card_hold_ms := 0
+# b47 (Bennett: the new-game backdrop, card and title text were slow to appear): while the build blocks the main loop
+# only menus.gd's force_draw presents frames, and a Control's redraw / layout is a deferred call that waits for the next
+# live frame (measured on the M1: the card first drawn 0.8-1.3 s after Start, then frozen half-typed for 3 s, and on a
+# cold build the next cards never drawn for 29 s). So during play_cards the backdrop, bars, card and letter are painted
+# straight into one RenderingServer canvas item (_paint) on every tick; the Controls keep the state, transparent.
+var _paint := RID()
+var _painting := false
 
 func _init():
 	name = "Cutscene"
@@ -184,11 +197,20 @@ func _ready():
 	_make_voice()
 	get_viewport().size_changed.connect(_layout)
 	add_to_group("loading_tick")
+	_paint = RenderingServer.canvas_item_create()
+	RenderingServer.canvas_item_set_parent(_paint, dim.get_canvas_item())  # over the backdrop, under the bars, text, pill and fade
+	RenderingServer.canvas_item_set_default_texture_filter(_paint, RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_LINEAR)
 	get_tree().node_added.connect(_on_node_added)
+	RenderingServer.frame_pre_draw.connect(_pre_draw)  # b47: every presented frame (menus.gd's loading force_draw too) shows this instant's typing / card
+	advanced.connect(_on_advanced)
 	_layout()
 
 func _exit_tree():
 	if get_tree().node_added.is_connected(_on_node_added): get_tree().node_added.disconnect(_on_node_added)
+	if RenderingServer.frame_pre_draw.is_connected(_pre_draw): RenderingServer.frame_pre_draw.disconnect(_pre_draw)
+	if _paint.is_valid():
+		RenderingServer.free_rid(_paint)
+		_paint = RID()
 
 func _label(variation: String, size: int, col: Color) -> Label:
 	var l := Label.new()
@@ -338,6 +360,110 @@ func show_line(speaker_name: String, speaker_id: String, text: String, voice := 
 	_start_typing(text_l, speaker_id if voice else "")  # b35: subtitles only (the finale): no babble blips
 	_layout()
 
+# b47: a sequence of card beats, each held until typed + 9 s + 1 s per 40 characters (or confirm), advanced from _tick
+# on the wall clock, live or from a loading tick. A loading tick never moves past the last card: it stays up until the
+# main loop runs again and content/cutscenes.gd takes over.
+func play_cards(cards: Array):
+	_cards = cards.duplicate()
+	_card_i = -1
+	_set_painting(true)
+	_next_card()
+
+func cards_playing() -> bool:
+	return not _cards.is_empty()
+
+func stop_cards():
+	_cards = []
+	_card_i = -1
+	_set_painting(false)
+
+func _set_painting(on: bool):
+	_painting = on and _paint.is_valid()
+	var a := 0.0 if _painting else 1.0
+	backdrop.self_modulate.a = a  # modulates reach the RenderingServer at once; the Controls take over again on a live frame
+	for b in bars: b.self_modulate.a = a
+	card.modulate.a = a
+	letter.modulate.a = a
+	if _paint.is_valid():
+		RenderingServer.canvas_item_clear(_paint)
+	if _painting: _paint_now()
+
+# The backdrop (Ken Burns as _tick moves the Control), the letterbox, and the card or letter as typed so far, from the
+# Controls' state, laid out as _layout lays out the Controls.
+func _paint_now():
+	var ci := _paint
+	RenderingServer.canvas_item_clear(ci)
+	var vp := get_viewport().get_visible_rect().size
+	var tex: Texture2D = backdrop.texture
+	if backdrop.visible and tex:
+		var s := backdrop.scale.x
+		var r := Rect2(backdrop.position + backdrop.pivot_offset * (1.0 - s), backdrop.size * s)
+		var ts := tex.get_size()
+		var k := maxf(r.size.x / ts.x, r.size.y / ts.y)  # KEEP_ASPECT_COVERED
+		var src := r.size / k
+		tex.draw_rect_region(ci, r, Rect2((ts - src) / 2.0, src), Color(1, 1, 1, backdrop.modulate.a))
+	var bh := vp.y * 0.11 * letterbox
+	if bh > 0.0:
+		RenderingServer.canvas_item_add_rect(ci, Rect2(0, 0, vp.x, bh), BAR)
+		RenderingServer.canvas_item_add_rect(ci, Rect2(0, vp.y - bh, vp.x, bh), BAR)
+	if card.visible:
+		var cw := minf(clampf(vp.x * 0.74, 560.0, 1040.0), vp.x - 64.0)
+		var kp := _para(card_kicker, cw) if card_kicker.visible else null
+		var tp := _para(card_text, cw)
+		var full := _para(card_text, cw, true)
+		var kh := kp.get_size().y + 14.0 if kp else 0.0
+		var y := vp.y * 0.42 - (kh + full.get_size().y) / 2.0
+		var x := (vp.x - cw) / 2.0
+		if kp: _draw_para(ci, kp, card_kicker, Vector2(x, y))
+		_draw_para(ci, tp, card_text, Vector2(x, y + kh))
+	elif letter.visible:
+		var lw := minf(clampf(vp.x * 0.58, 520.0, 780.0), vp.x - 64.0)
+		var sb: StyleBox = letter.get_theme_stylebox("panel")
+		var mx := sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT) if sb else 0.0
+		var my := sb.get_margin(SIDE_TOP) + sb.get_margin(SIDE_BOTTOM) if sb else 0.0
+		var full := _para(letter_text, lw - 80.0, true)
+		var size := full.get_size() + Vector2(mx, my)
+		var c := Vector2(vp.x / 2.0, maxf(16.0 + size.y / 2.0, vp.y * 0.45))
+		RenderingServer.canvas_item_add_set_transform(ci, Transform2D(deg_to_rad(-1.2), c))
+		if sb: sb.draw(ci, Rect2(-size / 2.0, size))
+		_draw_para(ci, _para(letter_text, lw - 80.0), letter_text, -size / 2.0 + Vector2(sb.get_margin(SIDE_LEFT), sb.get_margin(SIDE_TOP)) if sb else -size / 2.0)
+		RenderingServer.canvas_item_add_set_transform(ci, Transform2D.IDENTITY)
+
+func _para(l: Label, w: float, full := false) -> TextParagraph:
+	var p := TextParagraph.new()
+	var t := l.text
+	if not full and l.visible_characters >= 0: t = t.substr(0, l.visible_characters)
+	p.add_string(t, l.get_theme_font("font"), l.get_theme_font_size("font_size"))
+	p.width = w
+	p.alignment = l.horizontal_alignment
+	p.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE if l.autowrap_mode != TextServer.AUTOWRAP_OFF else TextServer.BREAK_MANDATORY
+	if "line_spacing" in p: p.line_spacing = l.get_theme_constant("line_spacing")
+	return p
+
+func _draw_para(ci: RID, p: TextParagraph, l: Label, at: Vector2):
+	var sc := l.get_theme_color("font_shadow_color")
+	if sc.a > 0.0:
+		var off := Vector2(l.get_theme_constant("shadow_offset_x"), l.get_theme_constant("shadow_offset_y"))
+		var ol := l.get_theme_constant("shadow_outline_size")
+		if ol > 0: p.draw_outline(ci, at + off, ol, sc)
+		p.draw(ci, at + off, sc)
+	p.draw(ci, at, l.get_theme_color("font_color"))
+
+func _next_card():
+	_card_i += 1
+	if _card_i >= _cards.size():
+		stop_cards()
+		clear_text()
+		return
+	var c: Dictionary = _cards[_card_i]
+	show_card(c)
+	_card_t0 = Time.get_ticks_msec()
+	_card_hold_ms = int((9.0 + str(c.get("text", "")).length() / 40.0) * 1000.0)
+	if _painting: _paint_now()
+
+func _on_advanced():
+	if cards_playing(): _next_card()
+
 # b35: a dim over the live world under the card beats (the finale credits).
 func set_dim(alpha: float):
 	if dim == null: return
@@ -378,15 +504,19 @@ func skip_prompt() -> String:
 func loading_tick():
 	_tick(false)
 
+func _pre_draw():
+	if visible and is_inside_tree() and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		_tick(false, 0.0, true)
+
 func _on_node_added(_n: Node):
 	_tick(false)
 
 func _process(dt: float):
 	_tick(true, dt)
 
-func _tick(live: bool, dt := 0.0):
+func _tick(live: bool, dt := 0.0, force := false):
 	var now := Time.get_ticks_msec()
-	if not live and now - _last_tick < 33: return
+	if not live and not force and now - _last_tick < 33: return
 	var step := dt if live else minf(0.1, (now - _last_tick) / 1000.0)
 	_last_tick = now
 	letterbox = move_toward(letterbox, _letterbox_to, step * 2.2)
@@ -405,6 +535,8 @@ func _tick(live: bool, dt := 0.0):
 				_blip()
 			_typing.visible_characters = n
 		_typed = n
+	if cards_playing() and typed() and now - _card_t0 >= _card_hold_ms and (live or _card_i < _cards.size() - 1):
+		_next_card()
 	caret.visible = box.visible and typed()
 	if caret.visible: caret.modulate.a = 0.55 + 0.45 * sin(now / 180.0)
 	if wait_track.visible and progress_src.is_valid():
@@ -421,6 +553,7 @@ func _tick(live: bool, dt := 0.0):
 	skip_fill.visible = skip_pill.visible and _skip_t > 0.0
 	skip_fill.position = skip_pill.position
 	skip_fill.size = Vector2(skip_pill.size.x * clampf(_skip_t / SKIP_HOLD_S, 0, 1), skip_pill.size.y)
+	if _painting: _paint_now()
 
 func _skip_gui(e: InputEvent):
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _skip_touch = e.pressed  # touch arrives as an emulated mouse press

@@ -177,6 +177,7 @@ func _apply_physics_tier(q: String):
 # First launch: show the menu immediately, prepare the city, then switch to its live vista.
 # Checks that call _offline() build synchronously.
 func _title():
+	_boot_preload()
 	get_viewport().disable_3d = true
 	menus = MENUS.new()
 	menus.main = self
@@ -197,6 +198,23 @@ func _title_vista():
 		for k in TITLE_CAM:
 			menus.vista.camera[k] = TITLE_CAM[k]
 
+# b47 (Bennett: the new-game card and its backdrop were slow to appear): the world's big scripts compile on a worker from
+# the title on. world_builder.gd alone took 1.2 s to compile on the main thread in _start, a frozen opening card; begin
+# waits for them with live frames. The task keeps each script cached across the New Game scene reload.
+const BOOT_SCRIPTS := ["res://world/world_builder.gd", "res://world/terrain.gd", "res://content/cutscenes.gd"]
+var _boot_refs: Array = []
+static func _boot_preload():
+	for p in BOOT_SCRIPTS:
+		if not ResourceLoader.has_cached(p) and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(p)
+
+func _boot_wait():
+	for p in BOOT_SCRIPTS:
+		while ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
+			_boot_refs.append(ResourceLoader.load_threaded_get(p))
+
 func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (net.gd _on_joined) waits for its replicated rider
 	if begin_pending: return
 	begin_pending = true
@@ -205,11 +223,13 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	# b34: a new game opens with the welcome scene (content/cutscenes.gd); its first beats play over the loading screen
 	if save.get("new_slot", false) and not joining and "--launch-smoke-test" not in args and "--no-opening" not in args:
 		_ensure_cutscenes().start_opening()
+	menus.present_loading()  # b47: on screen now (the backdrop + first card over the still), not on some later node_added
 	await get_tree().process_frame
 	await get_tree().process_frame
 	# Build after the player chooses Continue / New Game so startup remains
 	# interactive while the renderer and world assets initialize.
 	if not has_node("World"):
+		await _boot_wait()
 		await _start(true)
 	while not world_ready:
 		await get_tree().process_frame
@@ -496,7 +516,7 @@ func _plane_use(p: Node3D) -> bool:
 	for pl in planes:
 		if pl.visible and _flat(pl.global_position, p.global_position) < PLANE_RADIUS:
 			if "plane" not in save.owned and not free_play():
-				msg = "You need a pilot licence (a mission from Knox White, after the story)."
+				msg = "You need a pilot license (a mission from Knox White, after the story)."
 				return true
 			pl.visible = false
 			p.mode = "plane"
@@ -516,7 +536,7 @@ func _on_crash():
 	if p:
 		p.global_transform = apron
 		p.velocity = Vector3.ZERO
-		msg = "Crashed! Towed back to KGMU. Touch down under 3 m/s with the gear down."
+		msg = "Crashed! Towed back to KGMU. Touch down under 7 mph with the gear down."
 
 func _offline():
 	_start()
@@ -862,7 +882,7 @@ func use_action():
 	if _flat(p.global_position, passenger) < 4.0:
 		_ride_start(id, p)
 	elif sid == "":
-		note.rpc_id(id, "Get within 3 m of a bronze statue to take its photo.")
+		note.rpc_id(id, "Get within 10 ft of a bronze statue to take its photo.")
 	elif "photo:" + sid in econ[id].found:
 		note.rpc_id(id, "Already photographed.")
 	else:
@@ -889,7 +909,7 @@ func _fly_tick(id: int, p: Node3D, now: float):
 	if f.is_empty():
 		if inside:
 			fly[id] = {"n": 0, "flying": false, "at": now + 1.0}
-			_notify(id, "Fly Ball! Catch %d balls: be within 2 m where each lands." % BALLS)
+			_notify(id, "Fly Ball! Catch %d balls: be within 7 ft of where each lands." % BALLS)
 		return
 	if f.get("done"):
 		if not inside:
@@ -1075,7 +1095,7 @@ func _ride_tick(id: int, p: Node3D, now: float):
 	if p.mode != "trishaw":
 		ride.erase(id)
 		_ride_sync()
-		_notify(id, "Ride cancelled: passenger needs the trishaw.")
+		_notify(id, "Ride canceled: passenger needs the trishaw.")
 		return
 	var dt: float = now - r.ts
 	if dt >= 0.1:

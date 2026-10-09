@@ -948,7 +948,7 @@ func _accessibility(v: VBoxContainer):
 		add_toggle.call("FirstPerson", "First-person camera", FEEL.first_person(), func(on): FEEL.set_first_person(on))
 		add_toggle.call("SprintToggle", "Sprint: press to toggle (off: hold)", FEEL.sprint_toggle(), func(on): FEEL.set_sprint_toggle(on))
 		add_toggle.call("ReduceMotion", "Reduce motion (no camera roll, speed lines or FOV kick)", FEEL.reduce_motion(), func(on): FEEL.set_reduce_motion(on))
-	add_toggle.call("ColorBlind", "Colour-blind-safe lane colours", A11Y.colorblind(), func(on): A11Y.set_colorblind(on))
+	add_toggle.call("ColorBlind", "Color-blind-safe lane colors", A11Y.colorblind(), func(on): A11Y.set_colorblind(on))
 	v.add_child(_label("Caption size"))
 	var cap := OptionButton.new()
 	cap.name = "CaptionSize"
@@ -1614,12 +1614,18 @@ func show_loading() -> Control:
 func loading_tick():
 	_loading_tick(false)
 
+# b47: present the loading screen (and the opening's backdrop + card over it) now, not on the next node_added: main.begin
+# calls this once both are set up, before the work that follows blocks the main thread.
+func present_loading():
+	_loading_tick(false, true)
+	_loading_tick(false, true)  # twice: on the M1 the first frame after the New Game scene reload still read back the title
+
 # Elapsed-time animation of the loading screen: fact cross-fade, ellipsis; presents a frame when drawing.
-func _loading_tick(first: bool):
+func _loading_tick(first: bool, force := false):
 	if _load == null or not is_instance_valid(_load) or not _load.is_inside_tree():
 		return
 	var now := Time.get_ticks_msec()
-	if not first and now - _load_last < maxi(33, _draw_ms):  # at most every 33 ms, and never more than half the time drawing
+	if not first and not force and now - _load_last < maxi(33, _draw_ms):  # at most every 33 ms, and never more than half the time drawing
 		return
 	_load_last = now
 	var t := (now - _load_t0) / 1000.0
@@ -1650,7 +1656,7 @@ func _loading_tick(first: bool):
 	# present a frame ourselves only in the first 0.5 s (the fullscreen resize clears the back buffer) or while the main
 	# loop is blocked (the world build: no process frame for 150 ms); a live loop draws its own frames
 	var blocked := now - _loop_ms > 150 or now - _load_t0 < 500
-	if DisplayServer.get_name() != "headless" and not first and blocked:
+	if DisplayServer.get_name() != "headless" and not first and (blocked or force):
 		RenderingServer.force_draw(true)
 		load_draws += 1
 		_draw_ms = Time.get_ticks_msec() - now

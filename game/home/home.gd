@@ -1481,7 +1481,7 @@ func rating() -> Dictionary:
 		if total >= int(tiers[i].score): tier = i
 	var tips := []
 	if not tags.has("light"): tips.append("A lamp or two would give the room a warm glow.")
-	elif lights < 3: tips.append("Three or more lights make evenings cosier.")
+	elif lights < 3: tips.append("Three or more lights make evenings cozier.")
 	if not tags.has("plant"): tips.append("A plant brings the porch indoors.")
 	if not tags.has("seat"): tips.append("Somewhere to sit makes it feel lived in.")
 	if not tags.has("art"): tips.append("Something on the walls: a print, a quilt, a sign.")
@@ -1513,7 +1513,7 @@ func _check_rating(announce := true):
 		var stars := 1
 		for i in tiers.size():
 			if str(tiers[i].name) == newest: stars = i + 1
-		if announce: _toasts.push_front(["Home rating", "%s %s" % [newest, "★".repeat(stars)], "+%d Rabbit Bucks for your cosy cottage." % paid])
+		if announce: _toasts.push_front(["Home rating", "%s %s" % [newest, "★".repeat(stars)], "+%d Rabbit Bucks for your cozy cottage." % paid])
 
 # --- trophies ------------------------------------------------------------------------------------------------------------
 func _trophy_met(t: Dictionary) -> bool:
@@ -1600,7 +1600,7 @@ func collection_sections() -> Array:
 	var r := rating()
 	var cottage := {"title": "Your cottage", "text": STREET if has_key() else "A key is waiting: Main St Mike has one after your first pizza shift.", "rows": [
 		{"label": "Cottage key", "value": "Yours" if has_key() else "Not yet", "done": has_key(), "hint": "From Main St Mike"},
-		{"label": "Home rating", "value": "%s · %d cosy points" % [r.tier_name, r.score], "done": int(r.tier) >= 0, "fill": clampf(float(r.score) / float(data.rating.tiers[-1].score), 0.0, 1.0)},
+		{"label": "Home rating", "value": "%s · %d cozy points" % [r.tier_name, r.score], "done": int(r.tier) >= 0, "fill": clampf(float(r.score) / float(data.rating.tiers[-1].score), 0.0, 1.0)},
 		{"label": "Pieces placed", "value": str(h.placed.size()), "done": h.placed.size() > 0},
 	]}
 	var decor := {"title": "Decor", "rows": []}

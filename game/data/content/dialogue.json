@@ -299,7 +299,7 @@
         "text": "Welcome to KGMU, the downtown airport. You want to fly? Everybody wants to fly.",
         "choices": [
           {
-            "text": "I want the jetpack licence.",
+            "text": "I want the jetpack license.",
             "next": "jet"
           },
           {
@@ -314,7 +314,7 @@
         "effects": []
       },
       "jet": {
-        "text": "Jetpack first, then planes. Those licences go through Knox White now, once Fall for Greenville wraps up. You'll find him at the Falls Park Conference District site.",
+        "text": "Jetpack first, then planes. Those licenses go through Knox White now, once Fall for Greenville wraps up. You'll find him at the Falls Park Conference District site.",
         "choices": [
           {
             "text": "Thanks!",
@@ -324,7 +324,7 @@
         "effects": []
       },
       "plane": {
-        "text": "Planes come after the jetpack. Ask Knox White about the licences once Fall for Greenville wraps up.",
+        "text": "Planes come after the jetpack. Ask Knox White about the licenses once Fall for Greenville wraps up.",
         "choices": [
           {
             "text": "Will do.",
@@ -633,7 +633,7 @@
         ]
       },
       "ebike": {
-        "text": "E-bikes? Put some kilometers on that bike first. Legs before motors.",
+        "text": "E-bikes? Put some miles on that bike first. Legs before motors.",
         "choices": [
           {
             "text": "Fair.",
@@ -1154,7 +1154,7 @@
         "effects": []
       },
       "how": {
-        "text": "Bev in TR. She makes you earn it, though. Ten kilometers on a regular bike first.",
+        "text": "Bev in TR. She makes you earn it, though. Six miles on a regular bike first.",
         "choices": [
           {
             "text": "Figures.",
@@ -1494,7 +1494,7 @@
         "effects": []
       },
       "hammock": {
-        "text": "Find two trees, three to six meters apart. Straps at about head height, a gentle sag. Lie on the diagonal.",
+        "text": "Find two trees, ten to twenty feet apart. Straps at about head height, a gentle sag. Lie on the diagonal.",
         "choices": [
           {
             "text": "Where's good?",

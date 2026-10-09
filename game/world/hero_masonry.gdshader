@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back;
+render_mode cull_disabled;  // b47 GEOMETRY: hero skin walls wound inward were culled from the street (the massing showed)
 varying vec3 world;
 varying vec3 tint;
 void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;tint=COLOR.rgb;}

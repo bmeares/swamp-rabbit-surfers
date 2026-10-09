@@ -849,7 +849,7 @@
         "slot": "neck",
         "value": "neck_bandana_peach",
         "color": "e8955a",
-        "description": "A peach-coloured cotton bandana, folded the Upstate way."
+        "description": "A peach-colored cotton bandana, folded the Upstate way."
       },
       {
         "id": "neck_binoculars",
@@ -870,7 +870,7 @@
         "slot": "neck",
         "value": "neck_trail_medal",
         "color": "e3bb63",
-        "description": "A brass medal for riding 10 km. +5% speed on every ride.",
+        "description": "A brass medal for riding a 10K (6.2 miles). +5% speed on every ride.",
         "effect": {
           "speed": 0.05
         },
@@ -923,7 +923,7 @@
         "slot": "back",
         "value": "back_cape_rabbit",
         "color": "e5b443",
-        "description": "Showpiece: a golden cape for finding all twelve hidden rabbit coins. Rabbit coins jump to you from 4 m.",
+        "description": "Showpiece: a golden cape for finding all twelve hidden rabbit coins. Rabbit coins jump to you from 13 ft.",
         "effect": {
           "magnet": 4.0
         },
@@ -1110,7 +1110,7 @@
         "slot": "paint",
         "value": "paint_liberty_gold",
         "color": "f2cd6a",
-        "description": "Showpiece: gold paint for riding a full marathon distance, 42.2 km. +8% speed on bikes.",
+        "description": "Showpiece: gold paint for riding a full marathon distance, 26.2 miles. +8% speed on bikes.",
         "effect": {
           "speed": 0.08
         },
@@ -1206,7 +1206,7 @@
         "value": "upg_token_magnet",
         "preview": "magnet",
         "color": "c8483c",
-        "description": "Permanent: hidden rabbit coins come to you from 6 m instead of 1.65 m.",
+        "description": "Permanent: hidden rabbit coins come to you from 20 ft instead of about 5 ft.",
         "effect": {
           "magnet": 6.0
         }
@@ -1341,14 +1341,14 @@
       },
       {
         "id": "ride_10k",
-        "label": "Ride 10 km on wheels",
+        "label": "Ride a 10K (6.2 miles) on wheels",
         "metric": "ridden_m",
         "at": 10000,
         "unit": "km"
       },
       {
         "id": "ride_42k",
-        "label": "Ride 42.2 km on wheels",
+        "label": "Ride a marathon (26.2 miles) on wheels",
         "metric": "ridden_m",
         "at": 42195,
         "unit": "km"
@@ -1570,7 +1570,7 @@
           "amount": 4,
           "seconds": 300
         },
-        "description": "Rabbit coins jump to you from 4 m for 5 minutes."
+        "description": "Rabbit coins jump to you from 13 ft for 5 minutes."
       }
     ],
     "buff_rules": {

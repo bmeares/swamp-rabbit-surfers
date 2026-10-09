@@ -39,6 +39,7 @@ const MODULES := [
 	["story", "mod_story.gd", 60, "main"],
 	["zoo", "mod_zoo.gd", 30, "main"],
 	["stream", "mod_stream.gd", 60, "main"],
+	["geometry", "mod_geometry.gd", 60, "main"],  # b47 GEOMETRY: Main St building overlaps, hero skins, ground z-fights
 	["save_reload", "mod_save_reload.gd", 280, "reload"],
 ]
 

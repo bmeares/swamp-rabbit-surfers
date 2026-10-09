@@ -6,7 +6,8 @@
 #   tools/smoke/run_smoke.sh --no-reload     skip the second process
 #   SMOKE_BREAK=<what> tools/smoke/run_smoke.sh    fault injection for proving the gate fails (never edits files):
 #       json (a truncated quests.json read), cast (a quest giver outside the eight), chart (a 4-note song),
-#       dry (a tiered story place off the map), overlap (two HUD panels on one rect), script (a missing script)
+#       dry (a tiered story place off the map), overlap (two HUD panels on one rect), script (a missing script),
+#       geometry (an OSM box inside a City building on S Main)
 #   SMOKE_GAME_DIR=/path/to/copy/game   run against a scratch copy of game/ (with tools/smoke/ beside it at ../tools/smoke)
 # Exit 0 = every module PASS. Logs: build/smoke/<stamp>/{main,reload}.log, summary.txt.
 # Read-only (docs/TESTING.md): godot writes only the temp XDG_DATA_HOME dirs; logs go to build/smoke/.
@@ -43,6 +44,9 @@ cleanup() {
 trap 'cleanup; exit 130' INT TERM
 T0=$(date +%s)
 left() { echo $(( CAP - ($(date +%s) - T0) )); }
+# US-English guard for player text: British spellings / metric display units (tools/check_us_locale.py, ~1 s).
+LOCALE_OK=1
+python3 tools/check_us_locale.py > "$OUT/us_locale.log" 2>&1 || LOCALE_OK=0
 
 echo "smoke: main phase (log $OUT/main.log)"
 GAME_DIR=${SMOKE_GAME_DIR:-$ROOT/game}
@@ -70,6 +74,7 @@ DT=$(( $(date +%s) - T0 ))
 # One PASS / FAIL line per module, the failing checks, and a summary.
 {
 	grep -h -E "^SMOKE (PASS|FAIL) " "$OUT/main.log" "$OUT/reload.log" 2>/dev/null
+	if [ $LOCALE_OK = 1 ]; then echo "SMOKE PASS us_locale"; else echo "SMOKE FAIL us_locale       tools/check_us_locale.py"; head -20 "$OUT/us_locale.log" | sed 's/^/    /' | cut -c1-300; fi
 	grep -h -E "^SMOKE\.check FAIL" "$OUT/main.log" "$OUT/reload.log" 2>/dev/null | sed 's/^/    /' | cut -c1-400
 	ERRS=$(cat "$OUT/main.log" "$OUT/reload.log" 2>/dev/null | grep -c "SCRIPT ERROR")
 	[ "${ERRS:-0}" -gt 0 ] && { echo "    SCRIPT ERRORs in the logs: $ERRS (first:)"; grep -h -m3 "SCRIPT ERROR" "$OUT/main.log" "$OUT/reload.log" | sed 's/^/      /'; }

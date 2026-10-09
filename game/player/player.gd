@@ -716,6 +716,10 @@ static func plane_visual() -> Node3D:
 
 var parked := false  # hammock, bus, photo mode: no driving, animation keeps running
 var _blocked_move_s := 0.0
+var _hung_s := 0.0  # b47 GEOMETRY: s wedged off the ground (neither falling nor moving)
+func _ix_air_mode() -> bool:  # swimming or gliding: held in the air / water by Interact, not wedged
+	var ix := get_node_or_null("/root/Interact")
+	return ix != null and ((ix.swim and ix.swim.swimming) or (ix.glide and ix.glide.active))
 var _falls_hole_terrain_rid: RID
 var _hole_patch: Node
 
@@ -1153,11 +1157,21 @@ func _drive(dt):
 		_blocked_move_s += dt
 	else:
 		_blocked_move_s = 0.0
-	if _blocked_move_s >= 2.0:
+	# b47 GEOMETRY: a rider wedged between colliders off the ground (hung on a ledge, a gap between two buildings): not on
+	# a floor, not jetting or flying, not swimming or gliding, and neither falling nor moving for 1.5 s.
+	if mode not in ["jetpack", "plane"] and not grounded() and absf(global_position.y - move_from.y) < 0.002 \
+			and Vector2(global_position.x - move_from.x, global_position.z - move_from.z).length() < 0.004 and not _ix_air_mode():
+		_hung_s += dt
+	else:
+		_hung_s = 0.0
+	if _blocked_move_s >= 2.0 or _hung_s >= 1.5:
+		var hung := _hung_s >= 1.5
 		_blocked_move_s = 0.0
+		_hung_s = 0.0
 		var main := get_node_or_null("/root/Main")
 		if main and main.has_method("recover_stuck"):
-			main.recover_stuck()
+			if not main.recover_stuck() and hung:
+				_hung_s = -8.0  # nowhere clear to go yet (the ground still streaming in): try again later, quietly
 	_ride_height(dt)
 	_follow_cam(dt)
 

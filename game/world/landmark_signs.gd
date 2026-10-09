@@ -4,7 +4,7 @@ extends RefCounted
 # Stage lawn. Cheap runtime lettering under the landmark node (it stays when the glb streams out, like the skirts):
 #   - "PEACE CENTER" letter by letter round the front of the curved brick concert hall, between its stone bands, facing
 #     S Main St and the plaza (the real building's street-side name);
-#   - the same on the stage house's blank rear wall (the TD Stage lawn) and its west wall (the river terrace).
+#   - (b47: the stage house's river-side lettering was removed; only the street monument names it, as in real life).
 # Label3D, unshaded warm cream with a dark bronze outline (reads on red brick by day and glows softly at night), MSDF
 # font (sharp at any distance), opaque prepass (depth-written, so the far DOF and sorting can't smear it), no billboard.
 # Peace Center glb frame (Godot, from assets-src/build_civic_v2.py, Blender (x, y, z) -> (x, z, -y)): the concert hall
@@ -154,7 +154,6 @@ static func add(lm: Dictionary, node: Node3D, wb = null) -> Node3D:
 	node.add_child(root)
 	if wb != null and wb.get("terrain") != null: _monument(node, wb)
 	# the concert hall's street-face letters were removed in b38 (one sign on the street is enough)
-	# the stage house's rear wall (z 25.5) over the TD Stage lawn, and its west wall (x -21) toward the river
-	root.add_child(_sign("PEACE CENTER", 2.2, Vector3(0.0, 20.5, 25.5), Vector3(0, 0, 1), "stage_house_rear"))
-	root.add_child(_sign("PEACE CENTER", 2.0, Vector3(-21.0, 20.5, 12.0), Vector3(-1, 0, 0), "stage_house_west"))
+	# b47 (Bennett): the stage house's river-side lettering (rear wall over the TD Stage lawn, west wall to the river) is
+	# gone; the real building is named only on its street side, the S Main St monument above.
 	return root

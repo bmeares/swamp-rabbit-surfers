@@ -91,7 +91,7 @@ func _ready():
 	v.add_child(_row_choice("build", "Body type", w.get("builds", []).map(func(b): return [b.id, "Masculine" if b.id == "male" else "Feminine"])))
 	v.add_child(_row_swatches("skin_tone", "Skin", w.get("skin_tones", [])))
 	v.add_child(_row_stepper("hair", "Hair", w.get("hair", [])))
-	v.add_child(_row_swatches("hair_colour", "Hair colour", w.get("hair_colours", [])))
+	v.add_child(_row_swatches("hair_colour", "Hair color", w.get("hair_colours", [])))
 	v.add_child(_row_stepper("face", "Face", []))
 	v.add_child(_row_stepper("outfit", "Outfit", w.get("outfits", [])))
 	sc.add_child(v)
@@ -99,7 +99,7 @@ func _ready():
 	var buttons := HBoxContainer.new()
 	buttons.name = "Footer"
 	buttons.add_theme_constant_override("separation", 10)
-	var acts: Array = [["Back", back], ["Randomise", randomise], ["Start", finish]] if new_game else [["Randomise", randomise], ["Done", finish]]
+	var acts: Array = [["Back", back], ["Randomize", randomise], ["Start", finish]] if new_game else [["Randomize", randomise], ["Done", finish]]
 	for b in acts:
 		var bt := Button.new()
 		bt.name = b[0]

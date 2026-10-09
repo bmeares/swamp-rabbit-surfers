@@ -271,7 +271,7 @@ func refresh():
 				_swatch(b, Color(f.color))
 		"Rating":
 			var r: Dictionary = home.rating()
-			_heading("%s · %d cosy points" % [r.tier_name, int(r.score)])
+			_heading("%s · %d cozy points" % [r.tier_name, int(r.score)])
 			var nxt: Dictionary = r.next
 			var p := ProgressBar.new()
 			p.max_value = float(nxt.get("score", r.score)) if not nxt.is_empty() else float(r.score)
@@ -279,9 +279,9 @@ func refresh():
 			p.show_percentage = false
 			p.custom_minimum_size.y = 14 * dp
 			list.add_child(p)
-			_text("Next: %s at %d points · +%d Rabbit Bucks" % [nxt.name, int(nxt.score), int(nxt.bucks)] if not nxt.is_empty() else "Your cottage is a Greenville Gem. It doesn't get cosier than this.")
+			_text("Next: %s at %d points · +%d Rabbit Bucks" % [nxt.name, int(nxt.score), int(nxt.bucks)] if not nxt.is_empty() else "Your cottage is a Greenville Gem. It doesn't get cozier than this.")
 			var parts: Dictionary = r.parts
-			_text("Pieces %d · Variety %d · Greenville %d · Lights %d · Colours %d" % [parts.pieces, parts.variety, parts.greenville, parts.lights, parts.colours])
+			_text("Pieces %d · Variety %d · Greenville %d · Lights %d · Colors %d" % [parts.pieces, parts.variety, parts.greenville, parts.lights, parts.colours])
 			for tip in r.tips: _text("· " + str(tip))
 			for tr in home.data.rating.tiers:
 				_text(("★ " if str(tr.name) in home.state().tiers else "☆ ") + "%s · %d points · %d Rabbit Bucks" % [tr.name, int(tr.score), int(tr.bucks)])

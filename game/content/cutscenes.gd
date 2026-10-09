@@ -134,10 +134,10 @@ func _run_opening():
 	view.show_backdrop(str(sc.get("backdrop", "")))
 	view.set_letterbox(true)
 	view.progress_src = func(): return main.menus.load_frac if main.menus else 0.0
-	for c in sc.get("cards", []):
-		if _skip or _abort: break
-		view.show_card(c)
-		await _wait_advance(9.0 + str(c.text).length() / 40.0)
+	view.play_cards(sc.get("cards", []))  # b47: the view advances them on the wall clock, also while the build blocks frames
+	while view.cards_playing() and not _skip and not _abort:
+		await get_tree().process_frame
+	view.stop_cards()
 	view.clear_text()
 	phase = "wait"
 	if not _world_up():
@@ -449,8 +449,10 @@ func _world_lines(sc: Dictionary, quest_id: String, opening := false):
 		if is_instance_valid(line_prop): line_prop.queue_free()
 		if _skip or _abort: break
 		var who: String = l.get("speaker", "")
-		var actor: Node3D = actors.get(who)
-		var pose := _shot(actor, p, i, l.get("shot", "") == "crane")
+		var actor: Node3D = _actor(who, p)
+		var prop := str(l.get("prop", ""))
+		if prop == "pizza_bike" and actor: _pizza_bike(actor, p)
+		var pose := _shot(actor, p, i, l.get("shot", "") == "crane" or prop == "pizza_bike")
 		if l.get("shot", "") == "crane":
 			var high := pose
 			high.origin += Vector3.UP * 9.0 - high.basis.z * -8.0
@@ -473,7 +475,8 @@ func _world_lines(sc: Dictionary, quest_id: String, opening := false):
 			gift.position = Vector3(0.0, 1.25, -0.35)
 			preload("res://explore/glint.gd").ear_mesh(gift, Vector3.ZERO, 0.65)
 			_temp.append(gift)
-		for id in actors: _clip(actors[id], "idle")
+		for id in actors:
+			if is_instance_valid(actors[id]): _clip(actors[id], "idle")
 		if actor:
 			_face(actor, p.global_position)
 			_clip(actor, str(l.get("anim", "talk")))
@@ -483,6 +486,67 @@ func _world_lines(sc: Dictionary, quest_id: String, opening := false):
 	if tw: tw.kill()
 	for id in actors:
 		if is_instance_valid(actors[id]): _clip(actors[id], "idle")
+
+# b48 (Bennett: "Why does the camera cut to the weird angle by the Main St bridge during cutscenes sometimes?"): the
+# speaker of a line, alive and beside the rider, every line. A speaker cast from the resident standing nearby is a node
+# content.gd owns, and its hourly respawn (spawn_npcs on the hour) freed every resident: a scene running across the hour
+# went on with a freed actor (a script error in a debug build; in a release build the freed node was read for its
+# position, so the shot was framed round a stale or garbage point instead of the speaker). Content now holds the
+# respawn during a scene, and every line re-checks its speaker here: a freed or wandered-off resident is replaced by
+# the respawned resident if it stands near, else by a stand-in beside the rider, never a distant spot.
+const ACTOR_MAX_M := 32.0
+func _actor(id: String, p: Node3D) -> Node3D:
+	if id == "": return null
+	var a = actors.get(id)
+	if is_instance_valid(a) and (a as Node3D).is_inside_tree() and (a as Node3D).global_position.distance_to(p.global_position) < ACTOR_MAX_M:
+		return a
+	actors.erase(id)
+	if not npc_rows.has(id): return null
+	var node = main.content.npcs.get(id) if main.content else null
+	if is_instance_valid(node) and (node as Node3D).is_inside_tree() and (node as Node3D).global_position.distance_to(p.global_position) < 14.0:
+		actors[id] = node
+		return node
+	_hide_resident(id, node if is_instance_valid(node) else null)
+	var s := _stand_in(id)
+	var fwd := -p.global_basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.1 else Vector3.FORWARD
+	var side := fwd.cross(Vector3.UP)
+	var at: Vector3 = p.global_position + fwd * 2.4 + side * 0.6
+	for c in [at, p.global_position + fwd * 2.4 - side * 1.2, p.global_position - side * 2.4, p.global_position + side * 2.4]:
+		var clear := true
+		for other in actors.values():
+			if is_instance_valid(other) and Vector2(other.global_position.x - c.x, other.global_position.z - c.z).length() < CREW_GAP: clear = false
+		if clear and _slot_ok(c, p):
+			at = c
+			break
+	var g: Vector3 = main.ground(Vector2(at.x, at.z))
+	s.global_position = g if g.is_finite() else Vector3(at.x, p.global_position.y, at.z)
+	_face(s, p.global_position)
+	actors[id] = s
+	return s
+
+# b48 (Bennett: the "Borrow my delivery bike" beat "should show Main St Mike and his bike and a pizza"): Mike's
+# delivery bike parked beside him with the pizza on its rack (content/pizza_prop.gd), on the rider's side of the
+# speaker, once per scene (lines with "prop": "pizza_bike"; those lines use the wider shot).
+var _bike: Node3D
+func _pizza_bike(actor: Node3D, p: Node3D):
+	if is_instance_valid(_bike): return
+	var to: Vector3 = p.global_position - actor.global_position
+	to.y = 0.0
+	to = to.normalized() if to.length() > 0.2 else Vector3.BACK
+	var side := to.cross(Vector3.UP)
+	var at: Vector3 = actor.global_position + side * 1.15 + to * 0.35
+	for c in [at, actor.global_position - side * 1.15 + to * 0.35, actor.global_position + side * 1.6 - to * 0.4, actor.global_position - side * 1.6 - to * 0.4]:
+		if _slot_ok(c, p):
+			at = c
+			break
+	_bike = preload("res://content/pizza_prop.gd").parked_bike(true)
+	main.add_child(_bike)
+	_temp.append(_bike)
+	var g: Vector3 = main.ground(Vector2(at.x, at.z))
+	_bike.global_position = g if g.is_finite() else Vector3(at.x, actor.global_position.y, at.z)
+	_bike.rotation.y = atan2(-to.x, -to.z) + PI * 0.5  # broadside to the rider (and the camera behind the rider)
 
 # Over the rider's shoulder toward the speaker, alternating sides. b37: content/framing.gd keeps the lens out of
 # walls, off the bridge underpass and the speaker's head inside the frame (it tries other angles when the first

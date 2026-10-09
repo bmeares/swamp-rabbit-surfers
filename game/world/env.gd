@@ -1,8 +1,8 @@
-# Sky, sun, moon, fog and exposure for a 20-real-minute day (DESIGN.md "Time and seasons") on top of
+# Sky, sun, moon, fog and exposure for a ~28-real-minute day (DESIGN.md "Time and seasons") on top of
 # res://world/golden_hour.tres (sky.gdshader, AgX, glow, warm grade; SDFGI/SSAO/SSR/volumetric fog switched on
 # by apply() on Forward+ only). The sun follows the real solar path at Greenville (34.85 N) for the season;
-# game time runs at a different rate per band so dusk is long and night short: day 540 s, evening golden
-# hour + dusk (sun 15 .. -2 deg) 300 s, dawn 120 s, night 240 s. One sky shader (sky.gdshader) covers day,
+# game time runs at a different rate per band so days are long and night short: day 1080 s, evening golden
+# hour + dusk (sun 15 .. -2 deg) 360 s, dawn 120 s, night 150 s (b47: slower dusk, more daylight). One sky shader (sky.gdshader) covers day,
 # twilight and night with moving clouds; its colours, the depth fog, the ambient light and the exposure come
 # from one table keyed by sun elevation (LOOK), identical on Forward+ and Mobile: no auto exposure (Mobile has
 # none, and on Forward+ it lit night foliage like noon). Stars once the sun is below -6. The moon is a second
@@ -18,7 +18,7 @@ const SEASONS = ["spring", "summer", "fall", "winter"]
 const LAT = 34.85
 const DECL = {"spring": 8.0, "summer": 22.0, "fall": -8.0, "winter": -21.0}      # solar declination, deg
 const NOON = {"spring": 13.45, "summer": 13.45, "fall": 13.4, "winter": 12.45}    # local clock (DST except winter)
-const BAND_S = {"day": 540.0, "dusk": 300.0, "dawn": 120.0, "night": 240.0}       # real seconds per band
+const BAND_S = {"day": 1080.0, "dusk": 360.0, "dawn": 120.0, "night": 150.0}       # real seconds per band
 # per season: depth fog density (1/m, summer haze thickest), cumulus cover, cirrus
 const HAZE = {"spring": 0.00032, "summer": 0.0004, "fall": 0.0003, "winter": 0.00026}  # strong, Firewatch-like ridges
 const COVER = {"spring": 0.4, "summer": 0.46, "fall": 0.36, "winter": 0.36}
@@ -309,8 +309,23 @@ func _process(dt):
 	_process_body(dt)
 	PerfTelemetry.add(&"env", Time.get_ticks_usec() - _pt)
 
+# b47 (Bennett: NPC names blurred where they sit over the sky during conversations): the far DOF reads a depth copy
+# taken before transparent passes, so a floating name tag (Label3D + backing card) over the sky counts as 600 m+ away
+# however it writes depth. Close-up talk framing gains nothing from far blur, so it is off while anyone is talking.
+var _dof_tier := false
+var _dof_held := false
+func _hold_dof():
+	var m := get_parent()
+	var cs = m.get("cutscenes") if m else null
+	var ct = m.get("content") if m else null
+	var held: bool = (cs != null and is_instance_valid(cs) and cs.active()) or (ct != null and is_instance_valid(ct) and ct.talk.visible)
+	if held != _dof_held:
+		_dof_held = held
+		world_env.camera_attributes.dof_blur_far_enabled = _dof_tier and not held
+
 func _process_body(dt):
 	_sky_elapsed += dt
+	_hold_dof()
 	_sky_refresh += dt
 	if not world_env.environment.glow_enabled and _glow_ok():
 		world_env.environment.glow_enabled = true
@@ -498,7 +513,8 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 	# without SDFGI the sky carries more of the ambient (the painted sky's colour in the shadows, a baked look)
 	# b39: 0.5 -> 0.4: shaded asphalt (the SRT under its canopy) read navy blue next to the references' grey
 	env.ambient_light_sky_contribution = 0.35 if env.sdfgi_enabled else 0.4
-	world_env.camera_attributes.dof_blur_far_enabled = i >= 2
+	_dof_tier = i >= 2
+	world_env.camera_attributes.dof_blur_far_enabled = _dof_tier and not _dof_held
 	for l in [sun, moon]:
 		l.directional_shadow_mode = {1: DirectionalLight3D.SHADOW_ORTHOGONAL, 2: DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS}.get(fx.cascades, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
 		l.directional_shadow_max_distance = fx.shadow_m if heavy else [50.0, 140.0, 250.0][i]

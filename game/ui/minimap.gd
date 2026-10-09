@@ -118,6 +118,7 @@ func _draw():
 				if seen.has(key): continue
 				seen[key] = true
 				_line(point(edge[0]), point(edge[1]), edge[2], edge[3])
+	_draw_route()
 	for q in landmarks:
 		var pos := point(q)
 		if pos.distance_to(CENTER) < RADIUS - 4:
@@ -134,3 +135,21 @@ func _draw():
 	draw_arc(CENTER, RADIUS + 2, 0, TAU, 64, Color(MENUS.ACCENT, 0.8), 1.5, true)
 	var north := Vector2(0, -RADIUS + 12).rotated(_yaw if rotate_map else 0.0)
 	draw_string(get_theme_default_font(), CENTER + north + Vector2(-4, 4), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MENUS.TEXT)
+
+# b47 (Bennett): the wayfinding route, as on the full map (mission_guide.gd _draw_route): a dark-edged teal line,
+# only while the guide shows one (not in Free Play, not with guidance hidden).
+const ROUTE := Color("62e1ee")
+const ROUTE_EDGE := Color("123e47")
+func _draw_route():
+	var life = main.get("lifestyle") if main else null
+	var guide = life.get("guide") if life else null
+	if guide == null or not is_instance_valid(guide) or main.free_play() or main.save.get("mission_guidance_hidden", false):
+		return
+	var road = guide.road
+	if not road.ready or road.path.size() < 2:
+		return
+	var pts := PackedVector2Array()
+	for q in road.path: pts.append(point(q))
+	for pass_i in 2:
+		for i in range(1, pts.size()):
+			_line(pts[i - 1], pts[i], ROUTE_EDGE if pass_i == 0 else ROUTE, 5.0 if pass_i == 0 else 2.6)

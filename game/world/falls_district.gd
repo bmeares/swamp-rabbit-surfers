@@ -391,6 +391,22 @@ static func deck_local_xf() -> Transform3D:  # the liberty_bridge glb's transfor
 static func deck_y_at(x: float) -> float:  # falls-local y of the deck top at local x
 	return DECK_Y_E + (x + DECK_HALF_X) / (2.0 * DECK_HALF_X) * (DECK_Y_W - DECK_Y_E)
 const TIER_UV := 0.25        # concrete joints every 4 m
+# b47 (Bennett: "brick in Falls Park at the fork that goes near Passerelle"): the SRT on the west bank from the S Main
+# bridge's south face past Larkin's / the game's Passerelle spot to the fork at the Liberty Bridge's west landing is red
+# herringbone brick (Bennett's photo PXL_20230627_204315556, SC RFA z20 aerial: build/b47/falls_trail_refs). Slab quads
+# whose middle is within SRT_BRICK_HW of this line (world.json trail 28) go to falls_tier_concrete_brick (falls_brick.gdshader);
+# trail.gdshader paints the ribbon under it the same way.
+const SRT_BRICK := [Vector2(-18.7, -7.4), Vector2(-16.0, -3.8), Vector2(-12.6, 5.5), Vector2(-7.8, 12.1), Vector2(-4.3, 19.4),
+	Vector2(-4.1, 27.6), Vector2(-4.7, 31.7), Vector2(-7.0, 39.6), Vector2(-10.7, 46.9), Vector2(-13.2, 50.3), Vector2(-20.9, 58.4), Vector2(-24.0, 64.5)]
+const SRT_BRICK_HW := 4.5
+var _tier_brick: MB = null  # set only while _tier_srt builds the SRT slab
+static func srt_brick_at(p: Vector2) -> bool:
+	if p.x < -30.0 or p.x > 2.0 or p.y < -13.0 or p.y > 70.0:
+		return false
+	for i in SRT_BRICK.size() - 1:
+		if Geometry2D.get_closest_point_to_segment(p, SRT_BRICK[i], SRT_BRICK[i + 1]).distance_to(p) < SRT_BRICK_HW:
+			return true
+	return false
 const TIER_PARAPET := 0.5    # stair cheek walls stand this far over the treads
 var tier_report := {}
 var tier_segs := []          # bench segments registered with the terrain for falls_y (SRT slabs + authored paths)
@@ -412,12 +428,18 @@ func _build_bridge_landings() -> void:
 	_rail_pending = []
 	var stairs_top := {}
 	_bridge_footings()
+	var brick := MB.new()
+	_tier_brick = brick
 	_tier_srt(T.srt, walk, walls, rails)
+	_tier_brick = null
 	for st: Dictionary in T.stairs:
 		stairs_top[st.id] = _tier_stairs(st, walk, walls, rails)
 	for p: Dictionary in T.paths:
 		_tier_path(p, stairs_top, walk, walls, rails)
 	_emit(walk, "falls_tier_concrete", mats.concrete, true, false)
+	var brick_mat := ShaderMaterial.new()
+	brick_mat.shader = load("res://world/falls_brick.gdshader")
+	_emit(brick, "falls_tier_concrete_brick", brick_mat, true, false)
 	_emit(walls, "falls_tier_walls", mats.wallstone, true, true)
 	_emit(rails, "falls_tier_rails", mats.rail, false, false)
 	# a rail stops riders unless another walk / a trail joins the slab right there (then it stays a visual rail)
@@ -527,7 +549,8 @@ func _tier_strip(P: PackedVector2Array, N: PackedVector2Array, ys: PackedFloat32
 			var ra := _v(a + N[k] * hw, ys[k])
 			var lb := _v(b - N[k + 1] * hw, ys[k + 1])
 			var rb := _v(b + N[k + 1] * hw, ys[k + 1])
-			walk.quad(la, ra, rb, lb, Vector3.UP, Vector2(la.x, la.z) * TIER_UV, Vector2(ra.x, ra.z) * TIER_UV, Vector2(rb.x, rb.z) * TIER_UV, Vector2(lb.x, lb.z) * TIER_UV)
+			var dst := _tier_brick if _tier_brick != null and srt_brick_at((a + b) * 0.5) else walk
+			dst.quad(la, ra, rb, lb, Vector3.UP, Vector2(la.x, la.z) * TIER_UV, Vector2(ra.x, ra.z) * TIER_UV, Vector2(rb.x, rb.z) * TIER_UV, Vector2(lb.x, lb.z) * TIER_UV)
 		for si in 2:
 			var s := -1.0 if si == 0 else 1.0
 			var e0 := a + N[k] * hw * s

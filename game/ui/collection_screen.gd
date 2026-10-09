@@ -389,7 +389,7 @@ func _default_text(it: Dictionary) -> String:
 		"vehicle": return "A ride for getting around Greenville."
 		"outfit": return "A wardrobe outfit. Choose it any time from the Wardrobe."
 		"hair": return "A wardrobe look."
-		"helmet_colour": return "A riding-helmet colour, shown whenever you ride."
+		"helmet_colour": return "A riding-helmet color, shown whenever you ride."
 	return ""
 
 func build_entries() -> Array:

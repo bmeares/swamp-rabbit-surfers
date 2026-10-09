@@ -70,7 +70,7 @@
       "loves": ["river_stone", "bubble_tea"], "likes": ["nature", "drink", "stone"], "dislikes": ["bbq_plate"],
       "love_line": "A river stone! Look at the banding. This is quartzite, I think. I'm keeping it.",
       "lines": ["The Reedy starts north of town and runs about seventy miles to Lake Greenwood. Most people never think about that.", "After a big rain, the river runs brown with sediment. That's the whole watershed telling on itself.", "I almost went to school up north. Then I visited Furman Lake in October and that was that.", "My thesis is about stormwater and the Reedy. I want the river to be healthy for the kids splashing in Unity Park.", "You're my favorite field assistant. You never complain about wet socks."],
-      "keepsake": {"name": "Water sample vial", "desc": "A labelled vial of clear Reedy water, 'Site 7, a good day.'", "kind": "shelf", "color": "5fa8c8"},
+      "keepsake": {"name": "Water sample vial", "desc": "A labeled vial of clear Reedy water, 'Site 7, a good day.'", "kind": "shelf", "color": "5fa8c8"},
       "outfit": ["outfit_rain", "back_daypack_bwg"],
       "special": {"name": "Watershed map", "desc": "Priya's hand-drawn map of the Reedy River watershed.", "kind": "wall", "color": "547cac"},
       "moment": ["Okay, close your eyes. Listen.", "That's the bell tower, the lake and a kingfisher, all at once. I come here when my data won't behave.", "I've never brought anyone here before. Thanks for being curious with me."]
@@ -178,7 +178,7 @@
       "loves": ["autumn_leaf", "wildflowers"], "likes": ["nature", "found", "flowers"], "dislikes": ["coffee_beans"],
       "love_line": "A leaf! Is it a red maple? It is! I'm putting it in my book!",
       "lines": ["Sycamores have bark that peels off like a puzzle. There's lots by the river.", "Coffee smells like burnt toast. Mom drinks it ALL the time.", "I have a leaf book. It has forty-three leaves. Now forty-four.", "When I grow up I want to be a tree scientist. That's a real job. It's called a dendrologist.", "You're my second favorite person. After Mom. Mateo is fourth."],
-      "keepsake": {"name": "Ivy's leaf page", "desc": "A page from Ivy's leaf book, carefully labelled.", "kind": "wall", "color": "e8955a"},
+      "keepsake": {"name": "Ivy's leaf page", "desc": "A page from Ivy's leaf book, carefully labeled.", "kind": "wall", "color": "e8955a"},
       "outfit": ["hat_straw_market", "paint_peach"],
       "special": {"name": "Friendship bracelet", "desc": "A bead bracelet Ivy made. It spells your name, almost.", "kind": "shelf", "color": "f2a477"},
       "moment": ["Hold out your hand. Close your eyes!", "It's a feather AND a leaf! The two best things! For you!", "Now we're best friends. That's the rules."]
@@ -205,7 +205,7 @@
       "loves": ["flowers", "jam"], "likes": ["flowers", "sweets", "local"], "dislikes": ["peaches", "greens"],
       "love_line": "Flowers! I grow food all week. Nobody ever brings the farmer flowers.",
       "lines": ["The Saturday Market fills Main Street every Saturday morning in season.", "Don't bring me peaches, sugar. I've got two thousand of 'em on trees at home.", "My granddaddy farmed this land. Then my daddy. Now me, and my daughter after.", "I want to teach a gardening class at Unity Park someday. Kids should know where tomatoes come from.", "You'll always get the best heirlooms from me. First pick."],
-      "keepsake": {"name": "Heirloom seed packet", "desc": "Seeds from Odessa's great-grandmother's tomato line, labelled by hand.", "kind": "shelf", "color": "c8483c"},
+      "keepsake": {"name": "Heirloom seed packet", "desc": "Seeds from Odessa's great-grandmother's tomato line, labeled by hand.", "kind": "shelf", "color": "c8483c"},
       "outfit": ["hat_straw_market", "outfit_gardener"],
       "special": {"name": "Farm sign", "desc": "A painted wooden sign from Odessa's market stall.", "kind": "wall", "color": "d9b46a"},
       "moment": ["Come here, sugar. Taste this. First tomato of the season.", "That's a hundred years of my family in one bite.", "I'm glad I get to share it with you. You've become part of the farm."]
@@ -313,7 +313,7 @@
       "loves": ["flowers", "pastry_box"], "likes": ["flowers", "baked", "sweets"], "dislikes": ["greens"],
       "love_line": "Zinnias! My mama grew these by the porch.",
       "lines": ["Poe Mill opened in the 1890s. The whistle told us when to wake, eat and sleep.", "Don't bring me greens, child. I've got a garden full of collards.", "I've grown tomatoes in this same patch for sixty years. The dirt knows me.", "I want my garden to feed the neighbors after I'm gone. My grandson says he'll keep it.", "You're welcome in my garden anytime. Mind the tomatoes."],
-      "keepsake": {"name": "Seed jar", "desc": "A jar of Hattie's saved seeds, labelled in pencil.", "kind": "shelf", "color": "6aa86a"},
+      "keepsake": {"name": "Seed jar", "desc": "A jar of Hattie's saved seeds, labeled in pencil.", "kind": "shelf", "color": "6aa86a"},
       "outfit": ["hat_straw_market", "outfit_gardener"],
       "special": {"name": "Pressed fig leaf", "desc": "A fig leaf from Hattie's old tree, pressed and framed.", "kind": "wall", "color": "6f7a45"},
       "moment": ["Come sit in the shade with me.", "This fig tree was planted the year I was born. We're old together.", "Bring your children here someday. Tell them Hattie said hello."]

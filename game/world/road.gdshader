@@ -89,10 +89,20 @@ void fragment() {
 	bool one_plaza = abs(plaza_local.x)<66.0 && abs(plaza_local.y)<32.0 && west_of_main_curb;
 	bool laurens = abs(dot(world.xz-vec2(144.3,-716.2),vec2(.936,.351)))<9.0 && world.z< -620.0 && world.z> -812.0;
 	if ((one_plaza || laurens) && (mode == 3 || mode == 5 || int(look.a) == 8)) { mode=5; }
-	// Court Square's pedestrian forecourt is brick; its Main St roadway is asphalt.
+	// Court Square's pedestrian forecourt is brick (its Main St roadway too since b47: court_road below).
 	vec2 court_d = world.xz - vec2(100.0, -350.0);
 	vec2 court_l = vec2(dot(court_d, vec2(-0.379, 0.926)), dot(court_d, vec2(0.926, 0.379)));
 	if ((mode == 3 || mode == 6) && abs(court_l.x) < 12.0 && court_l.y > -15.0 && court_l.y < 16.0) { mode = 6; }
+	// b47 (Bennett: "Court Square: roadway needs to be brick all the way across ... the only portion of Main St that is
+	// not entirely asphalt"): S Main's carriageway is brick pavers curb to curb, no paint, from the plaza's north edge by
+	// the Poinsett to the flared kerbs at its south end (SC RFA z20 + Esri aerials: 56 m, build/b47/court_square_refs).
+	// Frame on the Main St centre line: s along (+ south), t across (+ east). Road kinds only; the walks keep theirs.
+	vec2 csq_d = world.xz - vec2(107.5, -350.2);
+	float csq_s = dot(csq_d, vec2(-0.3503, 0.9366));
+	float csq_t = dot(csq_d, vec2(0.9366, 0.3503));
+	bool court_road = abs(csq_s) < 28.0 && abs(csq_t) < 9.5 && (mode == 0 || mode == 1 || mode == 2 || mode == 4)
+		&& int(look.a) != 9;
+	if (court_road) { mode = 6; }
 	int center = int(look.g);
 	int lanes = int(look.b) % 4;
 	bool edge = int(look.b) >= 4;
@@ -128,6 +138,18 @@ void fragment() {
 			c = mix(c, curb * 0.92, band(fromc, 0.0, 0.25));
 		}
 		rough = 0.85;
+	} else if (court_road) {  // Court Square's brick carriageway: running bond laid across the traffic
+		vec2 bq = vec2(csq_t / 0.4 + floor(csq_s / 0.2) * 0.5, csq_s / 0.2);
+		c = mix(brick, brick_alt, hash(floor(bq)) * 0.8) * vec3(0.93, 0.9, 0.9) * (0.9 + 0.12 * patches);
+		c = mix(c, vec3(0.40, 0.35, 0.31), max(grid(bq.x, 1.0, 0.08), grid(bq.y, 1.0, 0.1)));
+		c *= grain(CELL_BRICK, vec2(csq_t, csq_s) / 0.9, vec2(dot(wdx, vec2(0.9366, 0.3503)), dot(wdx, vec2(-0.3503, 0.9366))) / 0.9,
+			vec2(dot(wdy, vec2(0.9366, 0.3503)), dot(wdy, vec2(-0.3503, 0.9366))) / 0.9, 0.5);
+		float act = abs(csq_t);
+		c = mix(c, c * vec3(1.12, 1.1, 1.06), 0.35 * grid(csq_t, 1.8, 0.12) * step(act, 7.6));  // paler courses along the street
+		c = mix(c, c * 0.8, band(act, 7.7, 8.25));  // a darker soldier-course gutter at each kerb
+		c = mix(c, curb, band(act, 8.3, 9.6));  // the granite kerb top
+		c = mix(c, vec3(0.62, 0.6, 0.56), band(abs(csq_s), 27.6, 28.1));  // concrete header where the asphalt resumes
+		rough = 0.8;
 	} else if (mode == 2 || mode == 6) {  // brick crosswalk: U along the walk, V across it
 		vec2 buv = mode == 6 ? world.xz : vec2(UV.x, across);
 		vec2 bq = vec2(buv.x / 0.4 + floor(buv.y / 0.2) * 0.5, buv.y / 0.2);

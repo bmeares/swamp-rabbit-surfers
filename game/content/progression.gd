@@ -127,14 +127,14 @@ func progress_text(r: Dictionary, s: Dictionary = {}) -> String:
 	var have := metric(r, s)
 	var at := float(r.get("at", 1))
 	if r.get("metric", "") == "quest": return r.label + (" · done" if have >= 1 else "")
-	if r.get("unit", "") == "km": return "%s · %.1f / %.1f km" % [r.label, minf(have, at) / 1000.0, at / 1000.0]
+	if r.get("unit", "") == "km": return "%s · %s / %s mi" % [r.label, UNITS.miles_num(minf(have, at)), UNITS.miles_num(at)]
 	return "%s · %d / %d" % [r.label, int(minf(have, at)), int(at)]
 
 func progress_short(r: Dictionary, s: Dictionary = {}) -> String:
 	var have := metric(r, s)
 	var at := float(r.get("at", 1))
 	if r.get("metric", "") == "quest": return "Not yet" if have < 1 else "Done"
-	if r.get("unit", "") == "km": return "%.1f / %.1f km" % [minf(have, at) / 1000.0, at / 1000.0]
+	if r.get("unit", "") == "km": return "%s / %s mi" % [UNITS.miles_num(minf(have, at)), UNITS.miles_num(at)]
 	return "%d / %d" % [int(minf(have, at)), int(at)]
 
 # Why an item cannot be bought right now ("" when it can be bought or is owned). Also the server-side purchase rule
@@ -182,6 +182,7 @@ func vehicle_lock(it: Dictionary, s: Dictionary = {}) -> String:
 # perks multiply the base (b39: x0.8 / x0.8 / x1.2): [stat, multiplier].
 const LEGACY := {"perk_swamp_tank": ["fuel", 0.65], "perk_bwg_bearings": ["endurance", 0.65], "perk_trail_flask": ["regen", 1.5]}
 const PLAYER := preload("res://player/player.gd")
+const UNITS := preload("res://ui/units.gd")
 
 # Before -> after lines for one item on its own (from the base game, not the current kit), e.g.
 # "Sprint on wheels: 8.0 s → 12.3 s". The store and the collection show them under the description.
@@ -219,15 +220,15 @@ func effect_lines(it: Dictionary) -> Array:
 			"walk_endurance": out.append("Sprint on foot: %.1f s → %.1f s" % [foot_s, foot_s / (1.0 - v)])
 			"fuel": out.append("Jetpack flight: %.1f s → %.1f s" % [fly_0, fly_s / (1.0 - v)])
 			"swim": out.append("Sprint-swim: %.1f s → %.1f s" % [swim_s, swim_s / (1.0 - v)])
-			"jump": out.append("Jump: %.1f m → %.1f m · wheel hop %.1f m → %.1f m" % [PLAYER.JUMP_H, PLAYER.JUMP_H * (1.0 + v), PLAYER.HOP_H, PLAYER.HOP_H * (1.0 + v)])
+			"jump": out.append("Jump: %s → %s · wheel hop %s → %s" % [UNITS.feet_1(PLAYER.JUMP_H), UNITS.feet_1(PLAYER.JUMP_H * (1.0 + v)), UNITS.feet_1(PLAYER.HOP_H), UNITS.feet_1(PLAYER.HOP_H * (1.0 + v))])
 			"speed":
 				var m: String = str(modes[0]) if not modes.is_empty() else "bike"
 				var base: float = float(PLAYER.MODES[m].speed)
 				var label: String = {"walk": "On foot", "skates": "Skates", "scooter": "Scooter", "bike": "Bike"}.get(m, m.capitalize())
 				if modes.is_empty(): label = "Every ride (bike)"
-				out.append("%s: %.1f → %.1f m/s · sprint %.1f → %.1f m/s" % [label, base, base * (1.0 + v), base * PLAYER.sprint_mult(m), base * PLAYER.sprint_mult(m) * (1.0 + v)])
+				out.append("%s: %s → %s · sprint %s → %s" % [label, UNITS.mph(base, true), UNITS.mph(base * (1.0 + v), true), UNITS.mph(base * PLAYER.sprint_mult(m), true), UNITS.mph(base * PLAYER.sprint_mult(m) * (1.0 + v), true)])
 			"tricks": out.append("Trick Jam points: ×1.00 → ×%.2f" % (1.0 + v))
-			"magnet": out.append("Rabbit coins come to you: 1.6 m → %.1f m" % v)
+			"magnet": out.append("Rabbit coins come to you: %s → %s" % [UNITS.feet(1.65), UNITS.feet(v)])
 			"buff_time": out.append("Snack and treat time: 4:00 → %s" % clock_text(240.0 * (1.0 + v)))
 			"postcard_bucks": out.append("Each new postcard: +0 → +%d Rabbit Bucks" % int(v))
 	return out
@@ -379,14 +380,14 @@ static func clock_text(secs: float) -> String:
 	return "%d:%02d" % [t / 60, t % 60]
 
 const BUFF_WORDS := {"speed": "+%d%% speed", "regen": "+%d%% recovery", "endurance": "-%d%% sprint drain", "swim": "-%d%% swim drain",
-	"jump": "+%d%% jump", "tricks": "+%d%% trick points", "fuel": "+%d%% jet fuel", "magnet": "coin magnet %d m"}
+	"jump": "+%d%% jump", "tricks": "+%d%% trick points", "fuel": "+%d%% jet fuel", "magnet": "coin magnet %d ft"}
 # HUD rows: [{name, effect, left}] soonest last; includes the restaurant/cafe buff kept by content.gd.
 func buff_rows() -> Array:
 	var rows: Array = []
 	var clock: float = main().clock
 	for g in buffs:
 		var b: Dictionary = buffs[g]
-		rows.append({"name": b.name, "effect": BUFF_WORDS.get(g, "%d") % int(b.amount), "left": float(b.until) - clock, "group": g})
+		rows.append({"name": b.name, "effect": BUFF_WORDS.get(g, "%d") % int(float(b.amount) * (UNITS.FT_PER_M if g == "magnet" else 1.0)), "left": float(b.until) - clock, "group": g})
 	var c = main().content
 	var p = main().me()
 	if c and float(c.buff_until) > clock and p:

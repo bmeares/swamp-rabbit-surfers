@@ -151,6 +151,10 @@ func _ready():
 	photo_requests = preload("res://content/photo_requests.gd").new()
 	photo_requests.content = self
 	add_child(photo_requests)
+	for extra in [preload("res://content/pizza_prop.gd"), preload("res://content/delegates.gd")]:  # b48: Mike's pizza, Shannon's Boston visitors
+		var n: Node = extra.new()
+		n.content = self
+		add_child(n)
 	spawn_npcs()
 	_markers()
 	_buses()
@@ -1218,7 +1222,7 @@ func victory() -> CanvasLayer:
 	return mission_complete
 
 const VEHICLE_NAMES := {"bike": "Bike", "ebike": "E-bike", "skates": "Skates", "cargo_bike": "Cargo bike", "scooter": "Scooter",
-	"trishaw": "Trishaw", "jetpack": "Jetpack", "plane": "Plane licence"}
+	"trishaw": "Trishaw", "jetpack": "Jetpack", "plane": "Plane license"}
 var _lore_titles := {}
 func victory_entry(id: String, prize := "", first := true) -> Dictionary:
 	var q: Dictionary = data.quests.get(id, {})
@@ -2994,7 +2998,9 @@ func _physics_process(dt):
 
 func _physics_process_body(dt):
 	_sync_stop_quality()
-	if int(main.hour) != _slot_hour:  # schedules change on the hour
+	# schedules change on the hour. b48: never under a story scene: the respawn frees every resident, and a scene's
+	# speaker is often the resident itself (content/cutscenes.gd _cast), so the camera framed a freed node mid-scene.
+	if int(main.hour) != _slot_hour and not (main.cutscenes and main.cutscenes.active()):
 		_slot_hour = int(main.hour)
 		spawn_npcs(true)  # b39: over frames
 		if _slot_hour == 12 and main.me():  # noon: the bells within 800 m are counted; audio.gd rings the nearest church itself

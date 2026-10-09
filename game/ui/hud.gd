@@ -48,6 +48,8 @@ var gauges: Control
 var coin: Control
 var touch: Control            # ui/touch_controls.gd, or null
 var minimap: Control
+var clock: PanelContainer      # b47: small in-game time pill, top-right under the minimap
+var clock_l: Label
 var device := "kb"            # last input: kb / pad / touch
 var place := ""
 var _place_t := 0.0
@@ -176,6 +178,7 @@ func _ready():
 	_build_bottom()
 	_build_hops()
 	_build_card_title()
+	_build_clock()
 	if _force_touch or TOUCH.wanted():
 		touch = TOUCH.new()
 		root.add_child(touch)
@@ -187,6 +190,7 @@ func _ready():
 	add_child(LAYOUT.new(main, self))
 	LAYOUT.add(card, "tl", 0, {"reserve": true})
 	LAYOUT.add(minimap, "tr", 0, {"reserve": true})
+	LAYOUT.add(clock, "tr", 1, {"reserve": true})
 	LAYOUT.add(boundary_card, "tc", 0)
 	LAYOUT.add(prompt, "bc", 0)
 	LAYOUT.add(toast, "bc", 1)
@@ -353,6 +357,36 @@ func _build_bottom():
 	root.add_child(prompt)
 
 # Positions from the safe area (the touch buttons own the bottom corners on phones).
+func _build_clock():
+	clock = PanelContainer.new()
+	clock.name = "Clock"
+	var sb := _pill(10, 0.42)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 4
+	sb.shadow_size = 4
+	clock.add_theme_stylebox_override("panel", sb)
+	clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock.modulate.a = 0.85
+	clock_l = _caps(14, Color(TEXT, 0.88))
+	clock_l.name = "Time"
+	clock.add_child(clock_l)
+	root.add_child(clock)
+
+# "6:40 pm", in 10-minute steps so the label does not tick every frame.
+static func clock_text(h: float) -> String:
+	var m := int(fposmod(h, 24.0) * 6.0) * 10
+	var hh := (m / 60) % 24
+	return "%d:%02d %s" % [12 if hh % 12 == 0 else hh % 12, m % 60, "am" if hh < 12 else "pm"]
+
+func _tick_clock():
+	var t := clock_text(float(main.hour)) if main.get("hour") != null else ""
+	clock.visible = t != ""
+	if clock_l.text != t:
+		clock_l.text = t
+		clock.reset_size()
+
 func _layout():
 	var ins := safe_insets(get_viewport())
 	var s := root.get_viewport_rect().size
@@ -496,6 +530,7 @@ func _process_body(dt: float):
 	if p != null: SLOTS.count_play(main, dt)  # b39: play time for the slot list
 	if not visible:
 		return
+	_tick_clock()
 	root.visible = not modal and (not main.lifestyle or main.lifestyle.concert_return.is_empty())
 	if touch:
 		touch.visible = not modal
@@ -907,6 +942,9 @@ static func key_glyph(ci: CanvasItem, c: Vector2, dev: String):
 			ci.draw_string(font, c + Vector2(-sz.x / 2, sz.y * 0.3), "F", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, INK)
 
 var _caps_font: Font
+const RING_R0 := 11.0    # b47: smaller sprint rings (were 17 / 6 / 4)
+const RING_STEP := 4.0
+const RING_W := 2.8
 func _draw_gauges():
 	if main == null or not visible:
 		return
@@ -940,20 +978,20 @@ func _draw_gauges():
 		else:
 			var rings: int = maxi(1, int(p.get("stamina_rings")))
 			var palette := [Color("efd07a"), Color("81d8b0"), Color("7cbde9"), Color("c69ce9")]
-			var radius := 17.0 + 6.0 * (mini(rings, 3) - 1)
-			gauges.draw_circle(c, radius + 5, Color(INK, 0.34 * ga))
+			var radius := RING_R0 + RING_STEP * (mini(rings, 3) - 1)
+			gauges.draw_circle(c, radius + 4, Color(INK, 0.34 * ga))
 			# Three radii; additional rings overlay these tracks in distinct colors.
 			# A spent overlay exposes the previous layer underneath, one ring at a time.
 			for slot in mini(rings, 3):
-				gauges.draw_arc(c, 17 + slot * 6, 0, TAU, 48, Color(TEXT, 0.18 * ga), 4.0, true)
+				gauges.draw_arc(c, RING_R0 + slot * RING_STEP, 0, TAU, 40, Color(TEXT, 0.18 * ga), RING_W, true)
 			for index in rings:
 				var fill := preload("res://explore/rabbit_tails.gd").ring_fill(v, rings, index)
 				if fill <= 0: continue
 				var col: Color = palette[mini(index / 3, palette.size() - 1)]
 				if index == 0 and v * rings < 0.25: col = Color("ee734d")
 				col.a = ga
-				gauges.draw_arc(c, 17 + (index % 3) * 6, -PI / 2, -PI / 2 + TAU * fill, maxi(4, int(48 * fill)), col, 4.0, true)
-			tail_icon(gauges, c, ga)
+				gauges.draw_arc(c, RING_R0 + (index % 3) * RING_STEP, -PI / 2, -PI / 2 + TAU * fill, maxi(4, int(40 * fill)), col, RING_W, true)
+			tail_icon(gauges, c, ga, 0.72)
 
 	# b35: the touch compass only while it has something to point at (a delivery target), like the rest of the HUD
 	if touch and main.get("target") != null and not (main.lifestyle and main.lifestyle.guide and main.lifestyle.guide.panel.visible):
@@ -997,13 +1035,15 @@ func _draw_compass(c: Vector2):
 	gauges.draw_colored_polygon(PackedVector2Array([Vector2(c.x - 5, c.y - 14), Vector2(c.x + 5, c.y - 14), Vector2(c.x, c.y - 8)]), ACCENT)
 
 # Side-profile rabbit body and its cotton tail, readable inside the sprint rings.
-static func tail_icon(ci: CanvasItem, c: Vector2, alpha := 1.0):
+static func tail_icon(ci: CanvasItem, at: Vector2, alpha := 1.0, k := 1.0):
 	var fur := Color("f2e8d2", alpha)
-	ci.draw_set_transform(c, 0, Vector2(1.0, 0.72))
+	var c := Vector2.ZERO  # drawn about the origin, placed at `at` and scaled by k
+	ci.draw_set_transform(at, 0, Vector2(k, 0.72 * k))
 	ci.draw_circle(Vector2(-1, 1), 5.4, fur)
-	ci.draw_set_transform(Vector2.ZERO)
+	ci.draw_set_transform(at, 0, Vector2(k, k))
 	ci.draw_circle(c + Vector2(4, -2), 2.8, fur)
 	ci.draw_line(c + Vector2(3, -4), c + Vector2(3, -8), fur, 2.1, true)
 	ci.draw_line(c + Vector2(5, -4), c + Vector2(6, -7), fur, 1.8, true)
 	ci.draw_circle(c + Vector2(-7, 0), 2.6, Color("efd07a", alpha))
 	ci.draw_line(c + Vector2(-3, 5), c + Vector2(5, 5), fur, 1.8, true)
+	ci.draw_set_transform(Vector2.ZERO)

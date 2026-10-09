@@ -11,6 +11,7 @@ Signing key stays outside the repository/web root. stable.json is replaced last.
 import argparse,base64,hashlib,html,json,os,re,shutil,subprocess,tempfile,zipfile
 from pathlib import Path
 from build_content_patch import build as build_patch
+import landing_page
 ROOT=Path(__file__).resolve().parents[1]
 BASE='https://bmeares.com/greenville/update/'
 
@@ -81,6 +82,7 @@ def main():
     ap.add_argument('--build')
     ap.add_argument('--notes')
     ap.add_argument('--root',type=Path,default=Path('/mnt/data_pool/greenville/update'))
+    ap.add_argument('--site',type=Path,default=Path('/mnt/data_pool/greenville/site'))
     ap.add_argument('--key',type=Path,default=Path.home()/'.config/swamp-rabbit-surfers/update-signing.pem')
     # launch banner (signed message); with --set-message these re-sign --channel-abi's channel only
     ap.add_argument('--set-message',action='store_true',help='re-sign one channel with a new message; no release')
@@ -232,20 +234,15 @@ def main():
         stage.rename(destination)
         boundary_path.write_text(json.dumps(boundary,indent=2)+'\n')
         classes_path.write_text(json.dumps(classes,indent=1)+'\n')
-        index='<!doctype html><meta name="viewport" content="width=device-width"><title>Greenville updates</title><style>body{max-width:48rem;margin:3rem auto;padding:1rem;background:#14251f;color:#fff3d8;font:20px system-ui}a{color:#ffd38b}li{margin:1rem 0}</style>'
-        index+=f'<h1>Swamp Rabbit Surfers {html.escape(version)}</h1><p>{html.escape(args.notes)}</p><p>Install this small launcher once (players of 2.19 and earlier: install it over your existing app; slots are kept), then download game data on first launch. Installed data works offline. Future compatible updates are available in Settings → Game updates, or from the pause menu. Slots and saves are preserved.</p><ul>'
-        for platform,item in platforms.items():index+=f'<li><a href="{html.escape(item["installer"])}">{platform.title()} installer</a></li>'
-        for label,url in downloads:index+=f'<li><a href="{html.escape(url)}">{html.escape(label)}</a></li>'
-        index+='</ul><p>Linux / Steam Deck: extract the complete archive and run launch.sh. Android: install over your existing app. macOS: the app is ad-hoc signed, not notarized.'+(' Windows: extract the whole folder and run swamp_rabbit_surfers.exe; it is unsigned and does not update in-game, so download new versions here.' if downloads else '')+'</p><p>Compatible updates use verified small patches when installed data supports them; a full download remains the fallback. Content updates apply after closing and reopening. Engine or native-library upgrades require a new installer.</p>'
-        (args.root/'index.html.next').write_text(index)
-        (args.root/'index.html.next').replace(args.root/'index.html')
+        # b47: the public page is https://bmeares.com/greenville/ (tools/landing_page.py); /greenville/update/ redirects there
+        landing_page.write(args.root,args.site,version,args.notes,installers)
         (args.root/(stable.name+'.next')).write_text(envelope)
         (args.root/(stable.name+'.next')).replace(stable)
         print(f'Published {version} on {stable.name}: {BASE}',flush=True)
         # Tell every older ABI's clients to reinstall: their channel keeps its release, gains the banner fields.
         legacy={'id':f'fresh-install-abi{abi}','severity':'critical','link_label':'Download',
                 'text':args.legacy_message_text or 'A new version of Swamp Rabbit Surfers needs a fresh install. Download it and install it over this one (your slots are kept), then open it.',
-                'url':BASE,'urls':installers}
+                'url':'https://bmeares.com/greenville/','urls':installers}
         for old_abi in range(2,abi):
             resign_channel(args.root,old_abi,args.key,{'installer_abi':abi,'installers':installers,'message':legacy})
     finally:

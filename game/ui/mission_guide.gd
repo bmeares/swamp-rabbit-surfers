@@ -319,7 +319,10 @@ func peek():
 
 func _tick_peek(dt: float, showing: bool):
 	if showing and not preload("res://ui/ui_layout.gd").held(panel): peek_t += dt  # b39: a held card keeps its peek
-	var want := 1.0 if showing and peek_t < PEEK_S else 0.0
+	# b47 (Bennett): no card without an objective. With no target and no objective text the card was blank except the
+	# "Explore, revisit friends" line, so it stays down.
+	var has_card: bool = target.is_finite() or (card.text.strip_edges() != "" and heading.text.strip_edges() != "")
+	var want := 1.0 if showing and peek_t < PEEK_S and has_card else 0.0
 	_fade = move_toward(_fade, want, dt / (0.35 if want > _fade else PEEK_FADE))
 	panel.modulate.a = _fade
 	panel.visible = showing and _fade > 0.01
@@ -368,11 +371,39 @@ func _ground(xz: Vector2) -> Vector3:
 # b33 QA: the route runs on street centre lines, so the chevrons sat on the double yellow and the paint cut through
 # them. On a carriageway they move to the right-hand lane (US traffic side) when the whole chevron still fits on the
 # street; on trails and narrow lanes they stay centred. Decided once per placed arrow from fixed data: no jitter.
+# b47 (Bennett): on foot the chevrons go on the right-hand sidewalk instead: just past the right kerb, when that spot is
+# off every carriageway, outside any building footprint and near street level; otherwise the lane rule below applies.
+const WALK_SCALE := 0.55      # on-foot chevrons are smaller (a 1.8 m mark on a ~3 m sidewalk)
+const WALK_KERB_MAX := 14.0   # m: widest half street searched for the kerb
+const WALK_IN := 1.3          # m past the kerb
+func _on_foot() -> bool:
+	var p = main.me() if main and main.has_method("me") else null
+	return p != null and str(p.get("mode")) == "walk"
+
+func _sidewalk_offset(xz: Vector2, right: Vector2, w: Node) -> float:
+	if not w.in_carriageway(xz):
+		return 0.0  # a trail or a path: stay on it
+	var off := 0.5
+	while off <= WALK_KERB_MAX and w.in_carriageway(xz + right * off):
+		off += 0.5
+	if off > WALK_KERB_MAX:
+		return -1.0
+	var at := xz + right * (off + WALK_IN)
+	if w.in_carriageway(at, 0.3) or (w.has_method("_poly_at") and not w._poly_at(at).is_empty()):
+		return -1.0
+	if absf(_ground(at).y - _ground(xz).y) > 1.2:
+		return -1.0  # a wall, a deck edge or a drop, not a kerb
+	return off + WALK_IN
+
 func _lane_offset(xz: Vector2, d: Vector2) -> float:
 	var w = main.get_node_or_null("World") if main else null
 	if w == null or not w.has_method("in_carriageway"):
 		return 0.0
 	var right := Vector2(-d.y, d.x)
+	if _walking:
+		var sw := _sidewalk_offset(xz, right, w)
+		if sw >= 0.0:
+			return sw
 	for off in [ARROW_LANE, ARROW_LANE * 0.7]:
 		if w.in_carriageway(xz + right * (off + 1.5)) and w.in_carriageway(xz + right * off):
 			return off
@@ -397,9 +428,16 @@ func _arrow_target(s: float) -> Array:
 
 # Per frame: which slots of the route ahead should show, fade them in / out, glide any arrow whose spot moved (a new
 # route) instead of popping it, and write the MultiMesh. A dozen arrows: cheap.
+var _walking := false
+var _arrow_k := 1.0           # drawn chevron scale, eased between riding (1) and walking (WALK_SCALE)
 func _tick_arrows(dt: float, at: Vector2):
 	if not is_instance_valid(road_arrows):
 		return
+	var walking := _on_foot()
+	if walking != _walking:  # on / off the rider: every placed arrow glides to its new spot (lane <-> sidewalk)
+		_walking = walking
+		for ar in arrows: ar.ver = -2
+	_arrow_k = move_toward(_arrow_k, WALK_SCALE if _walking else 1.0, dt * 1.5)
 	var want := {}
 	var near_goal := not target.is_finite() or at.distance_to(Vector2(target.x, target.z)) < 15.0
 	if road.ready and road.path.size() >= 2 and not near_goal and (not road.has_method("show_arrows") or road.show_arrows(_diff_level())):  # b39 Hard: lighter arrows
@@ -466,7 +504,7 @@ func _tick_arrows(dt: float, at: Vector2):
 	for ar in live:
 		var i: int = ar.slot
 		used[i] = true
-		mm.set_instance_transform(i, Transform3D(Basis(ar.rot), ar.pos))
+		mm.set_instance_transform(i, Transform3D(Basis(ar.rot).scaled_local(Vector3.ONE * _arrow_k), ar.pos))
 		mm.set_instance_custom_data(i, Color(ar.a, ar.s, 0.0, 0.0))
 		lo = lo.min(ar.pos); hi = hi.max(ar.pos)
 	for i in ARROW_MAX:

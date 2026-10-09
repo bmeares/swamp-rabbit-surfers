@@ -20,7 +20,7 @@
      "hint": "Look low along Main Street between the Hyatt and the Westin Poinsett for a small bronze mouse.", "thanks": "A mouse! That's going straight on the visitor board. Thank you!"},
     {"id": "pr_unity_sign", "npc": "tima_belge", "title": "The UNITY sign", "target": {"group": "unity_sign", "xz": [-822.9, -562.2], "dy": 1.3}, "max_m": 40, "time": "morning", "bucks": 70,
      "ask": "Could you take a picture of the big UNITY letters in Unity Park on a sunny morning? It would be perfect for a neighborhood newsletter.",
-     "hint": "The colourful UNITY letters at Unity Park, from the lawn toward Hudson St, in the morning.", "thanks": "So bright! Families are going to want to stand right in front of it."},
+     "hint": "The colorful UNITY letters at Unity Park, from the lawn toward Hudson St, in the morning.", "thanks": "So bright! Families are going to want to stand right in front of it."},
     {"id": "pr_honor_tower", "npc": "tima_belge", "title": "The Honor Tower", "target": {"landmark": "unity_park_observation_tower"}, "max_m": 120, "bucks": 70,
      "ask": "Could you photograph the Honor Tower, the whole thing, top to bottom? Kids always ask me how tall it is.",
      "hint": "Unity Park's Honor Tower, the whole thing in frame.", "thanks": "Top to bottom! Now I can show them. Thank you."},

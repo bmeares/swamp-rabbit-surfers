@@ -387,9 +387,10 @@ func _start_hop(p: Node):
 	var base_y: float = run.center.y
 	var palette: Array = [Color(spec.get("color_a", "d9b98a")), Color(spec.get("color_b", "a8c6a0"))]
 	var style: String = spec.get("style", "stone")
+	var spread := float(spec.get("spread", 1.0))  # b47: horizontal scale of the course and its items (wider gaps)
 	for i in spec.course.size():
 		var c: Array = spec.course[i]
-		var xz := _local(float(c[0]), float(c[2]))
+		var xz := _local(float(c[0]) * spread, float(c[2]) * spread)
 		var ground: float = main().ground(xz).y
 		var top := maxf(base_y + float(c[1]), ground + 0.25)
 		var size := Vector3(float(c[3]), 0.36, float(c[4]))
@@ -417,19 +418,28 @@ func _start_hop(p: Node):
 			body.set("sync_to_physics", true)
 			_bobbers.append({"body": body, "base": body.global_position, "phase": float(i)})
 	for entry in spec.collect:
-		var xz := _local(float(entry[0]), float(entry[2]))
+		var xz := _local(float(entry[0]) * spread, float(entry[2]) * spread)
 		var top := maxf(base_y + float(entry[1]), main().ground(xz).y + 0.25)
 		var at := Vector3(xz.x, top + 0.9, xz.y)
 		var node := Node3D.new()
 		scene.add_child(node)
 		node.global_position = at
-		_hop_item(node, spec.get("item", "pennant"))
-		_items.append({"node": node, "at": at, "label": str(entry[3]) if entry.size() > 3 else spec.get("item_name", "item"), "taken": false})
+		var label: String = str(entry[3]) if entry.size() > 3 else spec.get("item_name", "item")
+		_hop_item(node, spec.get("item", "pennant"), label)
+		_items.append({"node": node, "at": at, "label": label, "taken": false})
 	var first: Array = spec.course[0]
-	var fxz := _local(float(first[0]), float(first[2]))
+	var fxz := _local(float(first[0]) * spread, float(first[2]) * spread)
 	_text(scene, "START", Vector3(fxz.x, maxf(base_y + float(first[1]), main().ground(fxz).y + 0.25) + 1.6, fxz.y), 56, Color("efc77d"))
 
-func _hop_item(node: Node3D, kind: String):
+# b47 (Bennett: "Green pennant" was pink): a flag takes the colour its label names; otherwise the coral tour colour.
+const FLAG_COLORS := {"green": "4f9d55", "blue": "3a78c9", "red": "c8483c", "yellow": "f2c14e", "orange": "e8873a", "purple": "8a5cc2", "white": "f4eadb"}
+static func flag_color(label: String) -> Color:
+	var l := label.to_lower()
+	for k in FLAG_COLORS:
+		if l.contains(k): return Color(FLAG_COLORS[k])
+	return Color("e8724f")
+
+func _hop_item(node: Node3D, kind: String, label := ""):
 	match kind:
 		"print":
 			_box(node, Vector3(0.9, 0.7, 0.06), Vector3.ZERO, Color("6d4c33"))
@@ -440,7 +450,7 @@ func _hop_item(node: Node3D, kind: String):
 			_ball(node, 0.2, Vector3(0, 0.2, 0), Color("6b4a2a"))
 		_:
 			_cyl(node, 0.03, 1.1, Vector3(0, 0, 0), Color("f4eadb"))
-			var flag := _box(node, Vector3(0.62, 0.38, 0.03), Vector3(0.32, 0.32, 0), Color("e8724f"), true)
+			var flag := _box(node, Vector3(0.62, 0.38, 0.03), Vector3(0.32, 0.32, 0), flag_color(label), true)
 			flag.rotation.z = -0.08
 	var glow := _ball(node, 0.55, Vector3.ZERO, Color(1.0, 0.87, 0.5, 0.18))
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

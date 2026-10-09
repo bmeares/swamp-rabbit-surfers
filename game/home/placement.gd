@@ -142,7 +142,7 @@ func _refresh():
 	else: piece.text = "%d in storage" % int(s.storage) if int(s.storage) > 0 else "Storage is empty"
 	var r: Dictionary = home.rating()
 	var msg: String = _flash_text if _flash > 0.0 else (s.reason if s.reason != "" and s.held != "" and not s.ok else "")
-	line.text = (msg + "   ·   " if msg != "" else "") + "%s · %d cosy" % [r.tier_name, r.score]
+	line.text = (msg + "   ·   " if msg != "" else "") + "%s · %d cozy" % [r.tier_name, r.score]
 	var pad := PROMPTS.device() == "pad"
 	var labels := ["LB ◀", "RB ▶", "Y Rotate", "A Place / pick up", "X Store", "R-stick Turn", "LT Walls", "RT Floor", "Start Catalog", "B Done"] if pad else ["◀", "▶", "Rotate", "Place / pick up", "Store", "Turn", "Walls", "Floor", "Catalog", "Done"]
 	var bi := 0

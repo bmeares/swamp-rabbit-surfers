@@ -15,6 +15,7 @@ const int CELL_TRAIL_ASPHALT = 6;  // photo grain (surface_atlas.png; world-spac
 uniform int mode = 0;
 uniform vec2 falls_park_ring[128];
 uniform int falls_park_count = 0;
+uniform int falls_park_split = 0;  // b47: > 0: a second ring (RiverPlace) starts at this index
 uniform vec3 asphalt : source_color = vec3(0.3, 0.31, 0.325);
 uniform vec3 worn : source_color = vec3(0.39, 0.395, 0.4);
 uniform vec3 edge_dark : source_color = vec3(0.22, 0.225, 0.235);
@@ -46,6 +47,44 @@ float vnoise(vec2 p) {
 float band(float x, float a, float b) {
 	float aa = max(fwidth(x), 1e-4);
 	return clamp((min(x - a, b - x)) / aa + 0.5, 0.0, 1.0) * clamp((b - a) / aa, 0.0, 1.0);
+}
+
+// b47 (Bennett: "brick in Falls Park at the fork that goes near Passerelle"): the SRT on the west bank from the S Main
+// bridge's south face, past Larkin's / the game's Passerelle spot, to the fork at the Liberty Bridge's west landing is
+// herringbone red brick (Bennett's photo PXL_20230627_204315556 + SC RFA z20 aerial; build/b47/falls_trail_refs). The
+// trail ribbon's centre line there (world.json trail 28), brick within SRT_BRICK_HW of it.
+const int SRT_BRICK_N = 12;
+const vec2 SRT_BRICK[12] = {vec2(-18.7, -7.4), vec2(-16.0, -3.8), vec2(-12.6, 5.5), vec2(-7.8, 12.1), vec2(-4.3, 19.4),
+	vec2(-4.1, 27.6), vec2(-4.7, 31.7), vec2(-7.0, 39.6), vec2(-10.7, 46.9), vec2(-13.2, 50.3), vec2(-20.9, 58.4), vec2(-24.0, 64.5)};
+const float SRT_BRICK_HW = 4.5;
+float srt_brick_d(vec2 p) {
+	float d = 1e9;
+	for (int i = 0; i < SRT_BRICK_N - 1; i++) {
+		vec2 a = SRT_BRICK[i];
+		vec2 ab = SRT_BRICK[i + 1] - a;
+		float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+		d = min(d, length(p - a - ab * t));
+	}
+	return d;
+}
+
+// 90-degree herringbone of 2:1 bricks in brick-width units: (brick id, mortar 0..1).
+vec3 herringbone(vec2 uv, float aa) {
+	vec2 cell = floor(uv);
+	vec2 f = fract(uv);
+	float d = mod(cell.x - cell.y, 4.0);
+	float m = 0.09;
+	float e_l = 1.0 - smoothstep(m, m + aa, f.x);
+	float e_r = smoothstep(1.0 - m - aa, 1.0 - m, f.x);
+	float e_b = 1.0 - smoothstep(m, m + aa, f.y);
+	float e_t = smoothstep(1.0 - m - aa, 1.0 - m, f.y);
+	float mortar;
+	vec2 id;
+	if (d < 0.5) { mortar = max(e_l, max(e_b, e_t)); id = cell; }
+	else if (d < 1.5) { mortar = max(e_r, max(e_b, e_t)); id = cell - vec2(1.0, 0.0); }
+	else if (d < 2.5) { mortar = max(max(e_l, e_r), e_t); id = cell + vec2(500.0, -1.0); }
+	else { mortar = max(max(e_l, e_r), e_b); id = cell + vec2(500.0, 0.0); }
+	return vec3(id, mortar);
 }
 
 void vertex() {
@@ -108,7 +147,13 @@ void fragment() {
 		rough = mix(0.9, 0.18, wet);
 	}
 	bool in_park = false;
-	for (int i=0,j=falls_park_count-1;i<falls_park_count;j=i,i++) {
+	// b47: two rings in one array (world_builder _surf): [0, split) Falls Park, [split, count) the RiverPlace strip.
+	int n0 = falls_park_split > 0 ? min(falls_park_split, falls_park_count) : falls_park_count;
+	for (int i=0,j=n0-1;i<n0;j=i,i++) {
+		vec2 a=falls_park_ring[i], b=falls_park_ring[j];
+		if ((a.y>world.z)!=(b.y>world.z) && world.x<(b.x-a.x)*(world.z-a.y)/(b.y-a.y)+a.x) in_park=!in_park;
+	}
+	for (int i=n0,j=falls_park_count-1;i<falls_park_count;j=i,i++) {
 		vec2 a=falls_park_ring[i], b=falls_park_ring[j];
 		if ((a.y>world.z)!=(b.y>world.z) && world.x<(b.x-a.x)*(world.z-a.y)/(b.y-a.y)+a.x) in_park=!in_park;
 	}
@@ -124,6 +169,18 @@ void fragment() {
 		float joint=1.0-smoothstep(0.012,0.045,min(mod(UV.x,4.0),4.0-mod(UV.x,4.0)));
 		c=mix(vec3(0.66,0.68,0.67)*(0.97+0.06*patches),vec3(0.43),joint*.3);
 		c=mix(c,c*.72,wet); rough=mix(.96,.55,wet);
+	}
+	if (mode == 0 && world.x > -30.0 && world.x < 2.0 && world.z > -13.0 && world.z < 70.0 && srt_brick_d(world.xz) < SRT_BRICK_HW) {  // b47: the brick SRT past Larkin's (SRT_BRICK)
+		vec2 hq = vec2(UV.x + across, UV.x - across) * 0.7071 / 0.11;  // 45-degree herringbone, 11 cm bricks
+		float aa = clamp(fwidth(hq.x), 0.02, 0.5);
+		vec3 hb = herringbone(hq, aa);
+		vec3 b0 = pow(mix(vec3(0.55, 0.27, 0.2), vec3(0.64, 0.36, 0.26), hash(hb.xy)), vec3(2.2)) * (0.92 + 0.12 * patches);
+		b0 *= mix(1.0, clamp(atlas_detail(0, world.xz / 0.9, wdx / 0.9, wdy / 0.9), 0.55, 1.6), 0.45);
+		b0 = mix(b0, pow(vec3(0.45, 0.4, 0.36), vec3(2.2)), hb.z * 0.8 * (1.0 - smoothstep(0.25, 0.5, aa)));
+		b0 = mix(b0, b0 * 0.78, band(ax, hw - 0.3, hw + 0.1));  // soldier-course edging
+		c = mix(b0, b0 * 0.62, wet);
+		c = mix(c, vec3(0.88, 0.9, 0.94), snow * 0.7);
+		rough = mix(0.85, 0.3, wet);
 	}
 	ALBEDO = c;
 	ROUGHNESS = rough;

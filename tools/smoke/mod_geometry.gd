@@ -1,0 +1,76 @@
+extends RefCounted
+# b47 GEOMETRY (Bennett: "clipping on brick texture on side of Main St ... a building on Main St is missing a face/wall
+# and has another building inside it"): the downtown core along Main St (tools/geometry_audit.gd CORE_*), on the booted
+# world. Building volumes (OSM boxes, storefront modules, City model buildings, house / mill kits) must not overlap or
+# stand one inside another, share a facade facing the same way, or leave a wedge slot; the hero facade skins must cover
+# their City massing (no culled / inverted wall showing it, no skin face on a massing face, no massing proud of the
+# skin); on three Main St tiles no two ground layers may lie within 1.2 cm beyond the known road-ribbon baseline (road
+# and parking surfaces belong to another owner; the deep audit lists where each one is). The deep, city-wide run is
+# tools/audit_geometry.gd.
+
+# Known, accepted findings: [kind, id substring a, id substring b, why]. Keep this short; fix rather than list.
+const KNOWN := []
+# Road / parking ribbon z-fights on the three Main St tiles: layer pair -> m2 cap. A new pair over 25 m2, or a known pair
+# growing past its cap, fails. b47 road-surface pass (world_builder _chain_ways / _butt_ends_find, the ground layer
+# order MAIN_ST_LIFT / JUNCTION_LIFT / PLAZA_LIFT) took main_st|main_st 2742 -> 17, main_st|roads_tertiary 1593 -> 0,
+# main_walk|main_walk 767 -> 17, main_walk|plaza 481 -> 0, main_st|roads_residential 227 -> 0, main_st|roads_cycleway
+# 105 -> 0 and roads_tertiary|roads_tertiary 720 -> 6, so those pairs now fall under the 25 m2 default. What is left
+# (measured 2026-10-09, +~20 %): coplanar plain-asphalt junction patches, duplicate City sidewalks, OSM footway pairs.
+const GROUND_CAP := {"junction|junction": 1720.0, "sidewalk|sidewalk": 600.0, "roads_pedestrian|roads_pedestrian": 125.0,
+	"roads_cycleway|roads_tertiary": 80.0, "bulbout|main_walk": 40.0}
+const GROUND_TILES := [Vector2i(0, -2), Vector2i(0, -3), Vector2i(0, -1)]
+
+func _known(f: Dictionary) -> bool:
+	var ids := " ".join(f.ids.map(func(x): return str(x)))
+	for k in KNOWN:
+		if f.kind == k[0] and k[1] in ids and k[2] in ids: return true
+	return false
+
+func run(s) -> void:
+	var w: Node = s.w
+	var A = load(s.dir.get_base_dir().path_join("geometry_audit.gd")).new()
+	A.setup(w)
+	s.check(A.main_segs.size() > 20, "Main St core: %d centreline segments" % A.main_segs.size())
+	var core: Rect2 = A.core_rect()
+	A.collect(func(r: Rect2, poly: PackedVector2Array) -> bool: return r.intersects(core) and A.in_core(A.centroid(poly)))
+	if s.broke("geometry"):  # fault injection: a box inside a City building on S Main
+		A.vols.append({"id": "box@smoke", "src": "osm_box", "poly": PackedVector2Array([Vector2(120, -520), Vector2(135, -520), Vector2(135, -505), Vector2(120, -505)]),
+			"rect": Rect2(120, -520, 15, 15), "y0": 0.0, "y1": 40.0, "area": 225.0})
+	A.pairs()
+	var t_pairs := Time.get_ticks_msec()
+	A.hero_skins(true)
+	var t_skins := Time.get_ticks_msec()
+	var built := 0
+	for k in GROUND_TILES:
+		if not w._built.has(k):
+			w._build_tile(k)
+			built += 1
+	A.ground(GROUND_TILES, func(p: Vector2) -> bool: return A.in_core(p))
+	var t_ground := Time.get_ticks_msec()
+	var by := {}
+	for f in A.findings:
+		if not f.core or _known(f): continue
+		by.get_or_add(f.kind, []).append(f)
+	var fmt := func(f: Dictionary) -> String: return "%s (%.1f, %.1f) %s: %s" % [f.kind, f.at[0], f.at[1], f.ids, f.detail]
+	var bad_vol := []
+	for k in ["inside", "overlap", "zfight_wall", "slot"]:
+		for f in by.get(k, []):
+			if k == "overlap" and f.sev < 3.0 * 2.0: continue  # under 2 m2 shared (sev is m2 x 3 in the core)
+			if k == "overlap" and f.ids[0].begins_with("box@") and f.ids[1].begins_with("box@") and f.sev < 3.0 * 3.0: continue  # two OSM lots' outlines a few cm over each other
+			bad_vol.append(fmt.call(f))
+	s.check(bad_vol.is_empty() and A.vols.size() > 100, "%d core building volumes, %d pairs: no overlap / one inside another / same-way shared facade / wedge slot%s" % [A.vols.size(), A.stats.get("pairs", 0), s.list(bad_vol)])
+	var bad_skin := []
+	for k in ["skin_gap", "skin_zfight", "skin_inverted", "skin_poke"]:
+		for f in by.get(k, []):
+			bad_skin.append(fmt.call(f))
+	s.check(bad_skin.is_empty() and int(A.stats.get("hero_skins", 0)) >= 4, "%d hero skins over their City massing: no culled wall, coplanar face or massing proud of the skin%s" % [A.stats.get("hero_skins", 0), s.list(bad_skin)])
+	var bad_ground := []
+	var seen_ground := []
+	for k in ["ground_zfight", "ground_duplicate", "ground_under"]:
+		for f in by.get(k, []):
+			var key: String = "|".join(f.ids) if k != "ground_under" else "under|" + str(f.ids[0])
+			var m2: float = f.sev / 3.0 if k != "ground_under" else f.sev / 1.5
+			seen_ground.append("%s %.0f" % [key, m2])
+			if m2 > float(GROUND_CAP.get(key, 25.0)): bad_ground.append("%s %.0f m2 > cap %.0f at (%.0f, %.0f)" % [key, m2, float(GROUND_CAP.get(key, 25.0)), f.at[0], f.at[1]])
+	s.check(bad_ground.is_empty() and int(A.stats.get("ground_tris", 0)) > 1000, "ground layers on %d Main St tiles (%d built here, %d triangles): no z-fight past the known road baseline%s" % [GROUND_TILES.size(), built, A.stats.get("ground_tris", 0), s.list(bad_ground)])
+	s.note("vols %d, skins %d, ground %s; ms pairs %d skins %d ground %d" % [A.vols.size(), A.stats.get("hero_skins", 0), s.list(seen_ground, 60), t_pairs - s.m_t0, t_skins - t_pairs, t_ground - t_skins])

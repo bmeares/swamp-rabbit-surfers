@@ -66,7 +66,7 @@ static func _instruction(main: Node, id: String) -> String:
 			return "At %s, %s to open the camera, then save one postcard." % [content._name(sp.place), action("photo")]
 		"talk_to": return "Meet %s. %s nearby to talk.%s" % [content.npc(sp.npc).get("name", sp.npc), action("use"), npc_whereabouts(content, sp.npc)]
 		"eat_at": return "Eat at %s. Walk up to the counter, %s for the menu and buy anything." % [content._name(sp.business), action("use")]
-		"hang_hammock": return "Rest in a hammock near %s. Stand on foot between two trees about 3 to 6 m apart and %s." % [content._name(sp.near), action("hammock")]
+		"hang_hammock": return "Rest in a hammock near %s. Stand on foot between two trees about 10 to 20 ft apart and %s." % [content._name(sp.near), action("hammock")]
 		"fly_through": return "Fly through the gold rings near %s: %d of %d so far." % [content._name(sp.near), int(qs.n), int(sp.rings)]
 		"land_at": return "Land the plane at %s. Line up with the runway, ease off the throttle and touch down gently." % content._name(sp.place)
 		"go_to": return "Reach %s. This step completes on arrival." % content._name(sp.place)
@@ -150,7 +150,7 @@ static func _help(main: Node, id: String) -> String:
 			if sp.get("activity", "") in ["plan", "stencil", "echo", "layout"]: text += "\n\nYour work is kept when you close the activity. Experimenting and retries have no cost."
 			if sp.get("activity", "") == "district": text += "\n\nBuild the District: mouse or left stick to aim, click / A to work (hold and sweep), R / Y to turn a building, Tab or LB / RB for the next job, Esc / B to leave. Nothing is lost when you leave."
 			if sp.get("activity", "") in ["hop", "tricks", "build"]: text += "\n\n" + arena_controls(sp) + "\n\nA round lasts only while you play. Leaving the area ends it, and retries are free."
-		"concert": text += "\n\nPlay one note at a time as it reaches its matching ring. Each lane has its own colour and shape. Keep holding long notes through their tails. Keys: D J on Easy, D F J on Medium, D F J K on Hard (arrow keys work too). Gamepad: A X on Easy, X A B on Medium, X A B Y on Hard (the D-pad works too). Start leaves the concert. Finish the song before the result is counted. You can retry as often as you like; the next step appears after you pass."
+		"concert": text += "\n\nPlay one note at a time as it reaches its matching ring. Each lane has its own color and shape. Keep holding long notes through their tails. Keys: D J on Easy, D F J on Medium, D F J K on Hard (arrow keys work too). Gamepad: A X on Easy, X A B on Medium, X A B Y on Hard (the D-pad works too). Start leaves the concert. Finish the song before the result is counted. You can retry as often as you like; the next step appears after you pass."
 		"parade": text += "\n\nThere's no timing to miss: press a trick button to perform it. Different tricks back to back grow your combo multiplier and the crowd's cheer meter. When the crowd calls for a trick, do it for bonus points. Keys D F (J K) or Space, gamepad face buttons or D-pad, or the on-screen buttons. Reach the points goal by the end of the route, then talk to Mary. Retries are free."
 	if sp.has("hint") and not str(sp.hint).is_empty(): text += "\n\nLocal direction: " + load("res://ui/input_prompts.gd").adapt(sp.hint)
 	text += about(sp)

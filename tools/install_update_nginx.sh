@@ -2,7 +2,7 @@
 # Expose the data-pool update root using the existing HTTPS server.
 set -euo pipefail
 UPDATE_REPO_ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
-sudo -n install -d -m 755 -o "$(id -un)" -g "$(id -gn)" /mnt/data_pool/greenville/update
+sudo -n install -d -m 755 -o "$(id -un)" -g "$(id -gn)" /mnt/data_pool/greenville/update /mnt/data_pool/greenville/site
 sudo -n install -m 644 "$UPDATE_REPO_ROOT/game/web/nginx-update.conf" /etc/nginx/greenville.update.conf
 # Existing greenville.locations.conf is already inside the HTTPS vhost.
 if ! sudo -n grep -q '^include /etc/nginx/greenville.update.conf;' /etc/nginx/greenville.locations.conf; then
