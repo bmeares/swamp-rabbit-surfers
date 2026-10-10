@@ -9080,6 +9080,7 @@ func _ribbon_emit(pi: int, recs: PackedInt32Array, resume := 0) -> Array:
 	var raised := kind in ["sidewalk","main_walk","plaza"]
 	var cut := kind in CUT and not raised  # raised strips are clipped as polygons, never dropped by midpoint tests
 	var caps := kind not in NOCAP
+	var carriage := kind == "main_st" or kind.begins_with("roads_")
 	var j := 0
 	while j < recs.size():
 		var li: int = recs[j]
@@ -9198,6 +9199,8 @@ func _ribbon_emit(pi: int, recs: PackedInt32Array, resume := 0) -> Array:
 				var e1: Vector2 = right_start.lerp(right_end, pc[1])
 				var f0: Vector2 = left_start.lerp(left_end, pc[0])
 				var f1: Vector2 = left_start.lerp(left_end, pc[1])
+				if carriage and not deck_line and not _bridge_ribbon_active and _in_jhull([e0, e1, f0, f1]):
+					continue  # b48: under a junction patch (the patch is the surface there)
 				for sx in nx:
 					var v0 := float(sx) / nx
 					var v1 := float(sx + 1) / nx
@@ -10768,8 +10771,27 @@ func _on_trail(q: Vector2) -> bool:  # within the 4 m asphalt + 0.6 m
 			return true
 	return false
 
+# b48 (N Main / N Academy St four-way, tools/audit_geometry.gd: 744 m2 main_st / trunk, 588 m2 trunk / trunk lying
+# within 1.2 cm there): every street ribbon ending at a junction laid its round end cap (Main St's an 8.5 m half disc)
+# over the other arms, and the arms' own pieces stacked under the patch, so the four-way was four to six coplanar
+# asphalt layers (doubled surfaces; the caps poked past the patch edge as stray asphalt and stall paint). The patch is
+# the junction's one surface now: a street line ending at a junction vertex ends square there (_butt, "*junction"),
+# and a carriageway piece lying wholly inside a patch is not emitted (_in_jhull). Kept with the build cache.
+var _jhulls := []      # junction patch hulls (PackedVector2Array)
+var _jhull_grid := {}  # 32 m cell -> indices into _jhulls
+func _in_jhull(q: Array) -> bool:  # every point of q inside one junction patch
+	if _jhulls.is_empty():
+		return false
+	for hi: int in _jhull_grid.get(_cell(q[0]), []):
+		var h: PackedVector2Array = _jhulls[hi]
+		if q.all(func(v: Vector2) -> bool: return Geometry2D.is_point_in_polygon(v, h)):
+			return true
+	return false
+
 func _junctions(ways: Array):
 	_jgrid.clear()
+	_jhulls.clear()
+	_jhull_grid.clear()
 	street_props.clear()
 	_main_signal_specs.clear()
 	var inc := {}  # vertex (10 cm) -> [[way, vertex index], ...]
@@ -10820,6 +10842,16 @@ func _junctions(ways: Array):
 			hull.remove_at(hull.size() - 1)
 		if hull.size() >= 3:
 			patches.append(hull)
+			var hr := Rect2(hull[0], Vector2.ZERO)
+			for q in hull:
+				hr = hr.expand(q)
+			var c0 := _cell(hr.position)
+			var c1 := _cell(hr.end)
+			for cx in range(c0.x, c1.x + 1):
+				for cz in range(c0.y, c1.y + 1):
+					_jhull_grid.get_or_add(Vector2i(cx, cz), []).append(_jhulls.size())
+			_jhulls.append(hull)
+			_butt_ends[_butt_key(p)] = "*junction"  # every street ending here ends square: the patch is the surface
 		_junction_props(p, arms, ways, p.distance_to(mst) < DOWNTOWN_R)
 		if p.distance_to(mst) > DOWNTOWN_R:
 			continue
@@ -11899,7 +11931,8 @@ func _extrude(k: Vector2i, pts: PackedVector2Array, h: float):
 		_bspecs[k] = []
 		_defer(k, _boxes_emit.bind(k))
 	var seed := rng.randf()  # rng: per-building window seed (windows.gdshader); one draw per call whatever the parts
-	for part in _dt_clear(pts):
+	for part0 in _dt_clear(pts):
+		var part := _dt_close_slots(part0)
 		# b47 GEOMETRY: an opening (shrink 2 cm, grow back) drops zero-width spikes a clip can leave along a shared
 		# edge: as box walls they lay on a storefront module's side (box@156.9,-404.5, 10 m of z-fight on S Main)
 		for shrunk in _outer_rings(Geometry2D.offset_polygon(part, -0.02, Geometry2D.JOIN_MITER)):
@@ -12013,6 +12046,69 @@ func _dt_clear(pts: PackedVector2Array) -> Array:
 			out.append(part)
 	dt_stats.box_cut = dt_stats.get("box_cut", 0) + 1
 	return out
+
+# b48 (tools/audit_geometry.gd "slot": box@364.3,-972.1 and City dt_p0404_m0951 by N Main, 0.87 m apart at (385, -977)):
+# a gap a rider fits into but cannot turn round in (0.7-1.3 m: the 0.72 m capsule) wedged riders (main.gd recover_stuck
+# got them out). Such a gap between an OSM box and a City building is closed: the box takes the part of the gap within
+# reach of both walls, inside the pair's convex hull (no lip past a shared street front) and outside the City footprint
+# (no overlap), so the two stand wall to wall.
+const SLOT_FILL_MIN := 0.7
+const SLOT_FILL_MAX := 1.3
+func _dt_close_slots(part: PackedVector2Array) -> PackedVector2Array:
+	if dt_polys.is_empty() or part.size() < 3:
+		return part
+	var r := Rect2(part[0], Vector2.ZERO)
+	for q in part:
+		r = r.expand(q)
+	r = r.grow(SLOT_FILL_MAX)
+	var seen := {}
+	var out := part
+	for x in range(floori(r.position.x / DT_CELL), floori(r.end.x / DT_CELL) + 1):
+		for z in range(floori(r.position.y / DT_CELL), floori(r.end.y / DT_CELL) + 1):
+			for i in dt_grid.get(Vector2i(x, z), PackedInt32Array()):
+				if seen.has(i) or not dt_polys[i][1].intersects(r) or dt_skip.has(dt_list[dt_polys[i][2]].slug):
+					continue
+				seen[i] = true
+				var city: PackedVector2Array = dt_polys[i][0]
+				var g := _poly_gap(out, city)
+				if g < SLOT_FILL_MIN or g >= SLOT_FILL_MAX:
+					continue
+				var both := PackedVector2Array(out)
+				both.append_array(city)
+				var hull := Geometry2D.convex_hull(both)
+				var grown := []
+				for src in [out, city]:
+					grown.append(_outer_rings(Geometry2D.offset_polygon(src, g + 0.05, Geometry2D.JOIN_MITER)))
+				var merged := out
+				for ga: PackedVector2Array in grown[0]:
+					for gb: PackedVector2Array in grown[1]:
+						for f: PackedVector2Array in Geometry2D.intersect_polygons(ga, gb):
+							for fh: PackedVector2Array in Geometry2D.intersect_polygons(f, hull):
+								for fc: PackedVector2Array in _outer_rings(Geometry2D.clip_polygons(fh, city)):
+									if _area(fc) < 0.05:
+										continue
+									var m := _outer_rings(Geometry2D.merge_polygons(merged, fc))
+									if m.size() == 1 and _area(m[0]) >= _area(merged):
+										merged = m[0]
+				if merged != out:
+					out = merged
+					dt_stats.slots_closed = dt_stats.get("slots_closed", 0) + 1
+	return out
+
+# Least distance between two polygons' outlines (0 when they cross).
+func _poly_gap(a: PackedVector2Array, b: PackedVector2Array) -> float:
+	var best := INF
+	for i in a.size():
+		var a0 := a[i]
+		var a1 := a[(i + 1) % a.size()]
+		for j in b.size():
+			var b0 := b[j]
+			var b1 := b[(j + 1) % b.size()]
+			if Geometry2D.segment_intersects_segment(a0, a1, b0, b1) != null:
+				return 0.0
+			var cp := Geometry2D.get_closest_points_between_segments(a0, a1, b0, b1)
+			best = minf(best, cp[0].distance_to(cp[1]))
+	return best
 
 func _boxes_emit(k: Vector2i, from := 0) -> Array:
 	var st := _st("buildings", (Vector2(k) + Vector2.ONE * 0.5) * TILE, Color.WHITE, true)

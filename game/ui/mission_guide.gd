@@ -373,7 +373,11 @@ func _ground(xz: Vector2) -> Vector3:
 # street; on trails and narrow lanes they stay centred. Decided once per placed arrow from fixed data: no jitter.
 # b47 (Bennett): on foot the chevrons go on the right-hand sidewalk instead: just past the right kerb, when that spot is
 # off every carriageway, outside any building footprint and near street level; otherwise the lane rule below applies.
-const WALK_SCALE := 0.55      # on-foot chevrons are smaller (a 1.8 m mark on a ~3 m sidewalk)
+# b48 (b47 leftover: "sidewalk chevrons read faint at 0.55 scale"): pale cyan on light concrete had next to no contrast
+# and the 0.55 mark was a thin 1 m stroke, faded out over the nearest 11 m of route (most of what a walker sees). On
+# foot the chevron is 0.72 (1.3 m wide on a ~3 m walk), carries a dark teal outline (guide_arrow.gdshader, INSTANCE_CUSTOM.b
+# = how far the arrows have eased to the walking look) and fades in over 2-7 m ahead instead of 3-11 m.
+const WALK_SCALE := 0.72      # on-foot chevrons are smaller (a ~1.3 m mark on a ~3 m sidewalk)
 const WALK_KERB_MAX := 14.0   # m: widest half street searched for the kerb
 const WALK_IN := 1.3          # m past the kerb
 func _on_foot() -> bool:
@@ -485,7 +489,8 @@ func _tick_arrows(dt: float, at: Vector2):
 	for ar in arrows:
 		if ar.ver == _arrow_ver and want.has(ar.k):
 			var ahead: float = ar.s - _arrow_s  # fade with distance along the route at both ends of the window
-			ar.ta = smoothstep(3.0, 11.0, ahead) * (1.0 - smoothstep(ARROW_AHEAD - 30.0, ARROW_AHEAD, ahead))
+			var walk_k := clampf((1.0 - _arrow_k) / (1.0 - WALK_SCALE), 0.0, 1.0)
+			ar.ta = smoothstep(lerpf(3.0, 2.0, walk_k), lerpf(11.0, 7.0, walk_k), ahead) * (1.0 - smoothstep(ARROW_AHEAD - 30.0, ARROW_AHEAD, ahead))
 		ar.a = move_toward(ar.a, ar.ta, dt * 1.8)  # ~0.5 s fades
 		ar.pos = (ar.pos as Vector3).lerp(ar.tpos, kp)
 		ar.rot = (ar.rot as Quaternion).slerp(ar.trot, kp)
@@ -498,6 +503,7 @@ func _tick_arrows(dt: float, at: Vector2):
 	# (Deck / Low tier) the renderer drew a re-assigned instance between its old and new arrow's spots for a frame.
 	# Now every arrow owns one MultiMesh slot for its whole life; a free slot is drawn at zero opacity.
 	var mm := road_arrows.multimesh
+	var walk_look := clampf((1.0 - _arrow_k) / (1.0 - WALK_SCALE), 0.0, 1.0)  # 0 riding .. 1 on foot (outline)
 	var used := {}
 	var lo := Vector3.INF
 	var hi := -Vector3.INF
@@ -505,7 +511,7 @@ func _tick_arrows(dt: float, at: Vector2):
 		var i: int = ar.slot
 		used[i] = true
 		mm.set_instance_transform(i, Transform3D(Basis(ar.rot).scaled_local(Vector3.ONE * _arrow_k), ar.pos))
-		mm.set_instance_custom_data(i, Color(ar.a, ar.s, 0.0, 0.0))
+		mm.set_instance_custom_data(i, Color(ar.a, ar.s, walk_look, 0.0))
 		lo = lo.min(ar.pos); hi = hi.max(ar.pos)
 	for i in ARROW_MAX:
 		if not used.has(i):
