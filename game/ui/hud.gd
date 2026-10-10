@@ -387,9 +387,26 @@ func _tick_clock():
 		clock_l.text = t
 		clock.reset_size()
 
+# b48 LOCAL CO-OP: in split screen the HUD lives in player 1's view (coop/coop.gd sets the rect; empty: the whole screen).
+# ui/ui_layout.gd places the transient panels inside it too.
+var area := Rect2()
+func set_area(r: Rect2):
+	if r == area or root == null: return
+	area = r
+	if r.has_area():
+		root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		root.position = r.position
+		root.size = r.size
+	else:
+		root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_layout()
+
+func view_size() -> Vector2:
+	return area.size if area.has_area() else root.get_viewport_rect().size
+
 func _layout():
 	var ins := safe_insets(get_viewport())
-	var s := root.get_viewport_rect().size
+	var s := view_size()
 	if minimap:
 		minimap.position = Vector2(s.x - ins[2] - 218, ins[1] + (86.0 if touch else 24.0))
 	card.position = Vector2(ins[0] + 18, ins[1] + 16)
@@ -408,7 +425,7 @@ var _bottom_y := 690.0
 func _center_bottom(c: Control, y: float):
 	var sz := c.get_combined_minimum_size()
 	c.size = sz
-	c.position = Vector2((root.get_viewport_rect().size.x - sz.x) / 2, y - sz.y)
+	c.position = Vector2((view_size().x - sz.x) / 2, y - sz.y)
 
 # Before main.gd hands its HUD over: keep main's Label / ProgressBars as data only (invisible) and drop the
 # old square touch buttons + stick (touch_controls.gd replaces them).

@@ -91,6 +91,7 @@ func _process(dt: float):
 
 # The view's usable rect (phone safe area aside, the HUD's own insets).
 func _view() -> Rect2:
+	if hud and hud.get("area") is Rect2 and hud.area.has_area(): return hud.area  # b48: split screen, player 1's view
 	var vp := get_viewport()
 	var s := vp.get_visible_rect().size
 	var ins: Array = hud.safe_insets(vp) if hud else [0.0, 0.0, 0.0, 0.0]  # never preload hud.gd here (checks load this early)

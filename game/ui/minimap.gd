@@ -128,6 +128,11 @@ func _draw():
 		var pos := point(Vector2(target.x, target.z))
 		pos = CENTER + (pos - CENTER).limit_length(RADIUS - 8)
 		draw_arc(pos, 5, 0, TAU, 16, Color("#F0AE88"), 2, true)
+	for r in get_tree().get_nodes_in_group("coop_riders"):  # b48: local co-op riders (coop/coop.gd), in their colours
+		var rp := point(Vector2(r.global_position.x, r.global_position.z))
+		rp = CENTER + (rp - CENTER).limit_length(RADIUS - 6)
+		draw_circle(rp, 5.5, Color(MENUS.INK, 0.9))
+		draw_circle(rp, 4.0, r.get_meta("coop_color", MENUS.TEXT))
 	var arrow := PackedVector2Array()
 	for q in [Vector2(0, -8), Vector2(5, 6), Vector2(0, 3), Vector2(-5, 6)]:
 		arrow.append(CENTER + q.rotated(0.0 if rotate_map else -_yaw))

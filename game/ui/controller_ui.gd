@@ -26,6 +26,8 @@ func _ready():
 func screen() -> Node:
 	var updater := get_node_or_null("/root/GameUpdate")
 	if updater and is_instance_valid(updater.panel): return updater.panel
+	var coop_join := get_tree().get_first_node_in_group("coop_join_panel")  # b48 local co-op: Add player (B: meta on_back)
+	if coop_join and not coop_join.is_queued_for_deletion(): return coop_join
 	var m := get_node_or_null("/root/Main")
 	if m == null: return null
 	if m.menus:
@@ -361,6 +363,8 @@ func back() -> bool:
 	return true
 
 func _input(e: InputEvent):
+	if (e is InputEventJoypadButton or e is InputEventJoypadMotion) and Engine.has_meta("coop_pads") and e.device in Engine.get_meta("coop_pads"):
+		return  # b48: a local co-op player's own pad (coop/coop.gd); the menus stay player 1's
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.35) or (e is InputEventKey and e.pressed and e.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_TAB]):
 		pad_active = true
 		var root := screen()

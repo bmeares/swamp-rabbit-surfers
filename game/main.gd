@@ -291,6 +291,7 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	save.erase("new_slot")
 	save_time()
 	print("GAMEPLAY ready")
+	if get_tree().has_meta("coop_pending"): local_coop().restore_pending()  # b48: players who joined on the title
 
 func to_title():
 	if lifestyle:
@@ -298,9 +299,11 @@ func to_title():
 		lifestyle.end_story_concert()
 		if lifestyle.inside: lifestyle.leave()
 	save_time()
+	if coop: coop.leave_all()  # b48: local co-op riders go home with the session
 	var p := me()
 	if p:
 		p.free()
+	leave_online()  # b48: quitting to the title ends an online co-op session cleanly (net.gd)
 	menus.show_title()
 	env.frozen = true
 
@@ -334,6 +337,7 @@ func _notification(what):
 # time. Phones, the web and headless checks quit the normal way.
 func quit_now():
 	save_time()
+	if coop: coop.save_profiles()  # b48: local co-op players on a game slot keep what they earned
 	if not OS.has_feature("mobile") and not OS.has_feature("web") and DisplayServer.get_name() != "headless":
 		OS.kill(OS.get_process_id())
 	get_tree().quit()
@@ -696,6 +700,49 @@ func _on_left(id):
 	if check:
 		print("SERVER client left; peers seen=2")
 		get_tree().quit(0)
+
+# b48 LOCAL CO-OP (coop/coop.gd): extra riders on this instance, each on its own pad, in split views or one shared view.
+# Created on first use (Pause / title "Add player"); never online (net co-op keeps one rider per instance).
+var coop: Node
+func local_coop() -> Node:
+	if coop == null:
+		coop = load("res://coop/coop.gd").new()
+		coop.name = "LocalCoop"
+		coop.main = self
+		add_child(coop)
+	return coop
+
+# Every rider this instance drives: player 1 first, then local co-op riders (map markers, checks).
+func local_riders() -> Array:
+	var out := []
+	if me(): out.append(me())
+	if coop: out.append_array(coop.riders())
+	return out
+
+# b48: end an online co-op session (Pause > Leave co-op, quit to title). The host keeps riding solo (its rider is "1" online
+# and offline); a guest's rider is named by its peer id, so a guest leaves through the title (to_title calls this).
+func leave_online() -> bool:
+	var net := get_node_or_null("/root/Net")
+	var peer := multiplayer.multiplayer_peer
+	if peer == null or peer is OfflineMultiplayerPeer: return false
+	var was_host := multiplayer.is_server()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()  # first: the old peer's disconnect signals never reach net.gd
+	peer.close()
+	for r in players.get_children():
+		if r.name != "1" or not was_host: r.queue_free()
+	for id in econ.keys():
+		if id != 1: econ.erase(id)
+	trial.clear()
+	ride.clear()
+	ride_host = 0
+	if net:
+		net.room = ""
+		net.code = ""
+		net.status = "You left the co-op session."
+		if not was_host and net.has_method("ev") and net.ev(): net.ev().forced = null
+	msg = "You left the co-op session. Riding solo." if was_host else ""
+	print("NET left co-op (host=%s)" % was_host)
+	return true
 
 func me() -> Node:
 	if not is_inside_tree() or multiplayer == null: return null
@@ -1174,8 +1221,8 @@ func _travel_open_xz(requested: Vector2) -> Vector2:
 
 # Nearby physical escape point for P19. Keep this local to the rider: it
 # validates both a walkable collider beneath the spot and capsule clearance.
-func recover_stuck() -> bool:
-	var p := me()
+func recover_stuck(rider: Node = null) -> bool:  # b48: a local co-op rider passes itself
+	var p: Node = rider if rider else me()
 	var world := get_node_or_null("World")
 	if p == null or world == null or p.parked or p.mode == "plane":
 		return false
@@ -1187,7 +1234,10 @@ func recover_stuck() -> bool:
 	var shape_query := PhysicsShapeQueryParameters3D.new()
 	shape_query.shape = capsule
 	shape_query.collision_mask = p.collision_mask
-	shape_query.exclude = [p.get_rid()]
+	var riders: Array[RID] = []  # b48: never onto another rider's head (local co-op riders, online peers)
+	for r in local_riders() + players.get_children():
+		if r is CollisionObject3D: riders.append(r.get_rid())
+	shape_query.exclude = [p.get_rid()]  # ... nor inside one (the capsule test sees them)
 	for radius in range(2, 33, 2):
 		for angle in 16:
 			var q: Vector2 = from + Vector2.from_angle(float(angle) * TAU / 16.0) * float(radius)
@@ -1197,7 +1247,7 @@ func recover_stuck() -> bool:
 			if not is_finite(ground_y) or world.terrain.normal(q.x, q.y).y < 0.65:
 				continue
 			var ray := PhysicsRayQueryParameters3D.create(Vector3(q.x, ground_y + 8.0, q.y), Vector3(q.x, ground_y - 8.0, q.y))
-			ray.exclude = [p.get_rid()]
+			ray.exclude = riders
 			var hit: Dictionary = GROUND_RAY.intersect(space, ray)
 			if hit.is_empty() or hit.normal.y < 0.65 or absf(hit.position.y - ground_y) > 1.0:
 				continue
@@ -1692,6 +1742,13 @@ func _update_detail_budget(dt: float) -> void:
 	if world and world.has_method("set_detail_bubble"):
 		var center := Vector2(p.global_position.x, p.global_position.z) if p else Vector2(lm.liberty_bridge.x, lm.liberty_bridge.z)
 		world.set_detail_bubble(center, detail_radius_m)
+		if world.has_method("set_detail_bubble_extra"):  # b48: a split-screen co-op rider far from player 1 gets its own
+			var extra := []
+			if coop and coop.split_active():
+				for r in coop.riders():
+					var x := Vector2(r.global_position.x, r.global_position.z)
+					if x.distance_to(center) > 60.0: extra.append(x)
+			world.set_detail_bubble_extra(extra)
 
 # b36 STAGE: LB is also "map". A screen that uses the shoulders itself (the concert's encore, ...) joins group
 # "shoulder_capture" with is_capturing_shoulder_input(); a story stage (concert / parade) never opens the map either.

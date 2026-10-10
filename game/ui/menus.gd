@@ -367,6 +367,9 @@ func show_title():
 	sv.add_child(_settings(false))
 	sc.add_child(sv)
 	sets.add_child(sc)
+	var local_b := _button("Local co-op", func(): main.local_coop().open_join(title_ui))  # b48: players join before the game starts
+	local_b.name = "LocalCoop"
+	box.add_child(local_b)
 	box.add_child(_button("Settings", func():
 		sets.visible = not sets.visible
 		var st := title_ui.find_child("CoopStatus", true, false)
@@ -896,6 +899,14 @@ func _settings(with_time: bool) -> VBoxContainer:
 			DISPLAY.write(key, on)
 			if main and main.has_node("HUD"): main.get_node("HUD").refresh_preferences())
 		v.add_child(toggle)
+	var coop_cam := CheckButton.new()  # b48 LOCAL CO-OP: one framing camera instead of split screen
+	coop_cam.name = "CoopSharedCamera"
+	coop_cam.text = "Local co-op: shared camera (off: split screen)"
+	coop_cam.button_pressed = load("res://coop/coop.gd").shared_pref()
+	coop_cam.toggled.connect(func(on):
+		if main and main.get("coop"): main.coop.set_shared(on)
+		else: load("res://coop/coop.gd").set_shared_pref(on))
+	v.add_child(coop_cam)
 	if with_time:
 		var events := get_node_or_null("/root/Events")
 		if main.free_play() and events and events.has_method("event_options"):
@@ -1309,6 +1320,24 @@ func _open_pause_touch() -> void:
 	ibutton.call(style_g, "Wardrobe", "shirt", open_wardrobe)
 	ibutton.call(style_g, "Actions", "actions", func(): close_pause(); main.lifestyle.open_actions())
 	var game_g: GridContainer = section.call("Game", "gamepad")
+	# b48 LOCAL CO-OP (coop/coop.gd): another controller joins on this device (split screen or a shared camera)
+	var add_b: Button = ibutton.call(game_g, "Add player", "gamepad", func(): main.local_coop().open_join(pause_ui), "Local co-op · another controller joins")
+	add_b.name = "AddPlayer"
+	var coop_off: String = main.local_coop().why_not() if main.has_method("local_coop") else ""
+	if coop_off.begins_with("Local co-op is off"):
+		add_b.disabled = true
+		add_b.text = "Add player (offline only)"
+		add_b.tooltip_text = coop_off
+	var net_n := get_node_or_null("/root/Net")
+	if net_n and net_n.has_method("online") and net_n.online():  # b48: leave an online co-op session cleanly
+		var host_side: bool = multiplayer.is_server()
+		var leave_b: Button = ibutton.call(game_g, "Leave co-op", "quit", func():
+			confirm(pause_ui, "Leave co-op?", "Your friends' session ends; you keep riding solo." if host_side else "You will return to the title. Your progress is saved.",
+				"Leave", "Keep playing", func():
+					close_pause()
+					if host_side: main.leave_online()
+					else: main.to_title()), "End the online session")
+		leave_b.name = "LeaveCoop"
 	ibutton.call(game_g, "Get unstuck", "unstuck", func():
 		close_pause()
 		if main and main.has_method("recover_stuck"):

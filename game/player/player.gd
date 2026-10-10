@@ -457,11 +457,27 @@ func _init():
 	add_child(sync)
 
 func _enter_tree():
-	set_multiplayer_authority(name.to_int())  # ponytail: client-authoritative movement (DESIGN.md)
+	# ponytail: client-authoritative movement (DESIGN.md). b48 local co-op riders (coop/coop.gd) belong to this instance.
+	set_multiplayer_authority(multiplayer.get_unique_id() if coop_index > 0 else name.to_int())
+
+# b48 LOCAL CO-OP: player 1 reads the project's actions; a local rider 2-4 reads "p2_jump"... (coop/coop.gd builds them
+# at runtime for that player's own pad). Every gameplay read in this file goes through these.
+var coop_index := 0         # 0: the instance's own rider (player 1 / an online peer); 2-4: a local co-op rider
+var input_prefix := ""      # "" or "p2_".."p4_"
+func _act(a: String) -> StringName:
+	return StringName(a) if input_prefix == "" else StringName(input_prefix + a)
+func _ip(a: String) -> bool:
+	return InputMap.has_action(_act(a)) and Input.is_action_pressed(_act(a))
+func _ijp(a: String) -> bool:
+	return InputMap.has_action(_act(a)) and Input.is_action_just_pressed(_act(a))
+func _ijr(a: String) -> bool:
+	return InputMap.has_action(_act(a)) and Input.is_action_just_released(_act(a))
+func _iax(neg: String, pos: String) -> float:
+	return Input.get_axis(_act(neg), _act(pos)) if InputMap.has_action(_act(neg)) and InputMap.has_action(_act(pos)) else 0.0
 
 # The local rider takes its look from main's save (set_save brings the host's copy; hello sent ours).
 func _pull_look():
-	if not is_inside_tree() or not is_multiplayer_authority():
+	if not is_inside_tree() or not is_multiplayer_authority() or coop_index > 0:  # a co-op rider wears its own profile's look
 		return
 	var m := get_parent().get_parent() if get_parent() else null
 	if m and m.get("save") is Dictionary:
@@ -476,6 +492,9 @@ func _ready():
 	_build_visual()
 	if is_multiplayer_authority() or multiplayer.is_server():
 		add_to_group("collide_focus")  # world streams tile colliders around these
+	if coop_index > 0:  # b48: coop/coop.gd gives it a camera in its split view (none with the shared camera); no picker
+		if has_node("Sync"): get_node("Sync").queue_free()
+		return
 	if is_multiplayer_authority() and (not DisplayServer.get_name() == "headless" or "--cam" in OS.get_cmdline_user_args()):
 		cam = Camera3D.new()
 		cam.top_level = true
@@ -1000,14 +1019,14 @@ func _mode_input(dt: float):
 		_mode_hold = 0.0
 		if selector: selector.hide_selector()
 		return
-	if Input.is_action_just_pressed("cycle_mode"):
+	if _ijp("cycle_mode"):
 		_mode_armed = true
 		_mode_hold = 0.0
-	if _mode_armed and Input.is_action_pressed("cycle_mode"):
+	if _mode_armed and _ip("cycle_mode"):
 		_mode_hold += dt
 		if _mode_hold >= 0.25 and selector and not selector.is_open:
 			selector.open_selector(vehicle_choices())
-	if _mode_armed and Input.is_action_just_released("cycle_mode"):
+	if _mode_armed and _ijr("cycle_mode"):
 		if selector and selector.is_open:
 			var selected: String = selector.selected_id()
 			selector.hide_selector()
@@ -1039,12 +1058,12 @@ func _drive(dt):
 	if knock_t > 0.0:
 		_knocked_drive(dt)
 		return
-	if Input.is_action_just_pressed("bell") and mode in ["bike", "ebike", "trishaw", "skates"]:  # Audio.ring_bell: 0.4 s cooldown, NPCs make way
+	if _ijp("bell") and mode in ["bike", "ebike", "trishaw", "skates"]:  # Audio.ring_bell: 0.4 s cooldown, NPCs make way
 		var au := get_node_or_null("/root/Audio")
 		if au and au.has_method("ring_bell"):
 			au.ring_bell(self)
-	throttle = Input.get_axis("move_back", "move_forward")
-	var steer := Input.get_axis("move_right", "move_left")
+	throttle = _iax("move_back", "move_forward")
+	var steer := _iax("move_right", "move_left")
 	if CAMTUNE_ON:  # b40 CAMTUNE: a curve for the stick (small tilts steer gently); wheels also ease the input
 		steer = stick_curve(steer)
 		if mode != "walk" and mode != "jetpack":
@@ -1070,7 +1089,7 @@ func _drive(dt):
 	var vy: float = velocity.y - GRAVITY * dt
 	# b40: coyote time (Jump just after running off an edge is still a ground jump) and a jump buffer (Jump pressed just
 	# before touchdown, with no ear hop left, jumps on landing). Not on the jetpack, where Space is the thruster.
-	var jump_pressed := Input.is_action_just_pressed("jump") and not indoors
+	var jump_pressed := _ijp("jump") and not indoors
 	if indoors: _jump_buf = 0.0
 	var feel_jump: bool = FEEL_ON and mode != "jetpack"
 	if floor:
@@ -1110,7 +1129,7 @@ func _drive(dt):
 	var push := Vector3.ZERO
 	if mode == "jetpack":
 		jet_strafe = lerpf(jet_strafe, -steer * m.speed, 1.0 - exp(-5.0 * dt))
-		var thrusting: bool = Input.is_action_pressed("jump") and (fuel > 0.0 or free_play) and not (floor and Input.is_action_just_pressed("jump"))
+		var thrusting: bool = _ip("jump") and (fuel > 0.0 or free_play) and not (floor and _ijp("jump"))
 		# Playtest rules: Space = power (climb). Forward input (W / stick forward) leans the rider into the jetpack and holds
 		# altitude (level flight). No forward and no climb input = no hover: gravity applies and the rider falls / lands.
 		# Shift / Ctrl / C (sprint, jet_down) makes a controlled descent. Pitch comes only from forward input, never from climbing.
@@ -1118,7 +1137,7 @@ func _drive(dt):
 		var forward_input: bool = throttle > 0.1 and can_fly and not floor
 		_jet_push = move_toward(_jet_push, JET_FWD if forward_input else 0.0, m.accel * dt)
 		# Shift / L3 (the sprint action) descends in the air, same rate as Ctrl (jet_down, kept as an alias); Space still wins
-		var descend: bool = (Input.is_action_pressed("sprint") or (InputMap.has_action("jet_down") and Input.is_action_pressed("jet_down"))) and not floor
+		var descend: bool = (_ip("sprint") or (InputMap.has_action(_act("jet_down")) and _ip("jet_down"))) and not floor
 		if thrusting:
 			vy = move_toward(velocity.y, JET_CLIMB, JET_ACCEL * dt)
 			if not free_play:
@@ -1170,7 +1189,7 @@ func _drive(dt):
 		_hung_s = 0.0
 		var main := get_node_or_null("/root/Main")
 		if main and main.has_method("recover_stuck"):
-			if not main.recover_stuck() and hung:
+			if not (main.recover_stuck(self) if coop_index > 0 else main.recover_stuck()) and hung:
 				_hung_s = -8.0  # nowhere clear to go yet (the ground still streaming in): try again later, quietly
 	_ride_height(dt)
 	_follow_cam(dt)
@@ -1326,7 +1345,7 @@ func _ride_height(dt: float):
 	visual.position.y = ground_lift + _step_smooth
 
 func _unhandled_input(e: InputEvent):
-	if not is_multiplayer_authority():
+	if not is_multiplayer_authority() or coop_index > 0:  # b48: the mouse and touch look belong to player 1
 		return
 	# right mouse drag looks around (desktop); touch drags come through TOUCH.look, so emulated mouse motion is ignored
 	if e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_RIGHT) and e.device != InputEvent.DEVICE_ID_EMULATION:
@@ -1432,7 +1451,7 @@ func _canopy_arm_calm(pivot: Vector3, dir: Vector3, arm: float, dt: float) -> fl
 	if _canopy_calm_t <= 0.0 or _cam_fresh:
 		_canopy_calm_t = 0.1
 		var vc := get_viewport().get_camera_3d() if is_inside_tree() else null
-		CANOPY_CAM.set_clearance(mode != "plane" and (cam == null or vc == cam), _cam_arm)
+		if coop_index == 0: CANOPY_CAM.set_clearance(mode != "plane" and (cam == null or vc == cam), _cam_arm)  # b48: player 1's lens only
 		_canopy_calm_want = INF  # no crown: no limit (the spring arm alone)
 		var wn = CANOPY_CAM.world()
 		if mode != "plane" and arm > CANOPY_PULL_MIN and wn != null and wn.has_method("trees_near") and not wn.tree_spots.is_empty() \
@@ -1468,11 +1487,11 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 			cam_take_over(from)
 			_cam_fresh = false
 	var sens: float = FEEL.camera_sensitivity() if CAMTUNE_ON else 1.0  # b40 CAMTUNE: Settings > Controls > Camera sensitivity
-	var look := TOUCH.take_look() * Vector2(0.0055, 0.0045) * TOUCH.look_sensitivity() + _mouse_look * Vector2(0.005, 0.004) * sens
+	var look := (TOUCH.take_look() * Vector2(0.0055, 0.0045) * TOUCH.look_sensitivity() if coop_index == 0 else Vector2.ZERO) + _mouse_look * Vector2(0.005, 0.004) * sens
 	_mouse_look = Vector2.ZERO
 	if mode != "plane":  # the plane's pitch uses the right stick
-		var lx := Input.get_axis("look_left", "look_right")
-		var ly := Input.get_axis("look_up", "look_down")
+		var lx := _iax("look_left", "look_right")
+		var ly := _iax("look_up", "look_down")
 		if CAMTUNE_ON:  # b40 CAMTUNE: response curve + calmer rates (b40: linear, 2.4 / 1.6 rad/s)
 			look += Vector2(stick_curve(lx) * LOOK_YAW, stick_curve(ly) * LOOK_PITCH) * sens * dt
 		else:
@@ -1489,7 +1508,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		if cam:
 			cam.global_transform = cam_xf
 			cam.fov = cam_fov
-		CANOPY_CAM.set_clearance(false, 0.0)
+		if coop_index == 0: CANOPY_CAM.set_clearance(false, 0.0)
 		return
 	_cam_home = maxf(_cam_home - dt, 0.0)
 	if look != Vector2.ZERO:
@@ -1560,8 +1579,8 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 	if cam:
 		cam.global_transform = cam_xf
 		cam.fov = cam_fov
-		var vc := get_viewport().get_camera_3d()
-		if vc == null or (vc != cam and vc.get_parent() and vc.get_parent().has_method("height")):
+		var vc := cam.get_viewport().get_camera_3d() if cam.is_inside_tree() else null  # b48: a co-op rider's camera is in its split view
+		if cam.is_inside_tree() and (vc == null or (vc != cam and vc.get_parent() and vc.get_parent().has_method("height"))):
 			cam.make_current()  # never render through the terrain's streaming proxy
 
 # b36 CAMERA: continue the follow rig from a camera pose (camera/passive_cam.gd's last orbit), then ease behind.
@@ -1591,14 +1610,14 @@ func cam_take_over(xf: Transform3D):
 func _fly(dt):
 	var m: Dictionary = MODES.plane
 	var on_ground := is_on_floor()
-	thr = clampf(thr + Input.get_axis("throttle_down", "throttle_up") * 0.5 * dt, 0.0, 1.0)
-	var brake := on_ground and Input.is_action_pressed("throttle_down") and thr == 0.0
+	thr = clampf(thr + _iax("throttle_down", "throttle_up") * 0.5 * dt, 0.0, 1.0)
+	var brake := on_ground and _ip("throttle_down") and thr == 0.0
 	speed = move_toward(speed, thr * m.speed, (10.0 if brake else m.accel) * dt)
-	var pitch_in := Input.get_axis("pitch_down", "pitch_up")
-	var roll_in := Input.get_axis("move_right", "move_left")
+	var pitch_in := _iax("pitch_down", "pitch_up")
+	var roll_in := _iax("move_right", "move_left")
 	if CAMTUNE_ON: roll_in = stick_curve(roll_in)  # b40 CAMTUNE: the same stick curve as the wheels
-	var yaw_in := Input.get_axis("yaw_right", "yaw_left")
-	if Input.is_action_just_pressed("gear"):
+	var yaw_in := _iax("yaw_right", "yaw_left")
+	if _ijp("gear"):
 		gear_down = not gear_down
 	rotation.x = clampf(rotation.x + deg_to_rad(PITCH_RATE) * pitch_in * dt, deg_to_rad(-35), deg_to_rad(35))
 	if on_ground:
@@ -1645,8 +1664,8 @@ func sprint_ready() -> bool:
 func _sprint_input(dt: float) -> bool:
 	if not FEEL.sprint_toggle():
 		_sprint_latch = false
-		return Input.is_action_pressed("sprint")
-	if Input.is_action_just_pressed("sprint"):
+		return _ip("sprint")
+	if _ijp("sprint"):
 		_sprint_latch = not _sprint_latch
 		_sprint_idle = 0.0
 	_sprint_idle = _sprint_idle + dt if throttle <= 0.1 else 0.0
@@ -1864,11 +1883,11 @@ func _animate_plane(dt):
 		if i >= 0:
 			plane_skel.set_bone_pose_rotation(i, plane_skel.get_bone_rest(i).basis.get_rotation_quaternion() * q)
 	pose.call("prop", Quaternion(Vector3.UP, wheel_angle))
-	var roll_in := Input.get_axis("move_right", "move_left")
+	var roll_in := _iax("move_right", "move_left")
 	pose.call("aileron_L", Quaternion(Vector3.RIGHT, 0.35 * roll_in))
 	pose.call("aileron_R", Quaternion(Vector3.RIGHT, -0.35 * roll_in))
-	pose.call("elevator", Quaternion(Vector3.RIGHT, 0.35 * Input.get_axis("pitch_down", "pitch_up")))
-	pose.call("rudder", Quaternion(Vector3.UP, 0.35 * Input.get_axis("yaw_right", "yaw_left")))
+	pose.call("elevator", Quaternion(Vector3.RIGHT, 0.35 * _iax("pitch_down", "pitch_up")))
+	pose.call("rudder", Quaternion(Vector3.UP, 0.35 * _iax("yaw_right", "yaw_left")))
 	var flap := 0.35 if gear_down and speed < LIFT_V * 1.3 else 0.0  # flaps out for take-off / landing
 	pose.call("flap_L", Quaternion(Vector3.RIGHT, flap))
 	pose.call("flap_R", Quaternion(Vector3.RIGHT, flap))

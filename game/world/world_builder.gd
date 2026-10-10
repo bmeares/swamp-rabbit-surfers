@@ -7498,7 +7498,7 @@ func _detail_mm_near(k: Vector2i, live := false) -> bool:
 	# b32: riding shrinks main's bubble to 80 m, which made signs, awnings and LOD1-less props of whole tiles pop in at ~130 m
 	# (and out, in view, as the bubble shrank on setting off); the world keeps the walking radius as its floor
 	var r := detail_bubble_radius if b32_off else maxf(detail_bubble_radius, DETAIL_FLOOR_M)
-	return _tile_dist(k, [detail_bubble_center]) < r + (100.0 if live else 50.0)
+	return _tile_dist(k, detail_bubble_points()) < r + (100.0 if live else 50.0)
 const DETAIL_FLOOR_M := 150.0
 
 func _detail_emit(tk: Vector2i, spec: Array, emitter: Callable, out: Array):
@@ -12752,6 +12752,14 @@ func set_detail_bubble(center_xz: Vector2, radius_m: float):
 	detail_bubble_radius = maxf(radius_m, 0.0)
 	detail_bubble_active = true
 
+# b48 LOCAL CO-OP: split screen riders far from player 1 get the same fine-detail bubble (main.gd passes their xz).
+var detail_bubble_extra: Array = []
+func set_detail_bubble_extra(points: Array):
+	detail_bubble_extra = points
+
+func detail_bubble_points() -> Array:
+	return [detail_bubble_center] if detail_bubble_extra.is_empty() else [detail_bubble_center] + detail_bubble_extra
+
 func _dt_far_range() -> float:
 	return RANGE.buildings * (0.6 if density < 1.0 else 1.0)
 
@@ -13157,7 +13165,7 @@ func _dt_detail_update(sync := false):
 		if entry[0] != "near" or not is_instance_valid(entry[1]):
 			dt_detail_shown.erase(k)
 			continue
-		var d := _tile_dist(k, [detail_bubble_center])
+		var d := _tile_dist(k, detail_bubble_points())
 		var had := dt_detail_shown.has(k)
 		var want := detail_bubble_radius > 0.0 and d < detail_bubble_radius + (100.0 if had else 50.0)
 		if want == had:

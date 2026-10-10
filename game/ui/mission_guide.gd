@@ -291,10 +291,17 @@ func _process(dt):
 	navigation.text = "%s\n%s%s" % [near_action if distance < 5 else road.instruction if road.ready else direction, preload("res://ui/units.gd").distance(road.remaining if road.ready else distance), (" · " + map_hint) if map_hint != "" else ""]
 	if distance > 4 and p.cam:
 		var size := get_viewport().get_visible_rect().size
-		var point: Vector2 = p.cam.unproject_position(aim + Vector3.UP * 1.0)
-		if p.cam.is_position_behind(aim): point = Vector2(0 if local.x < 0 else size.x, size.y * .55)
+		var ucam: Camera3D = p.cam
+		var off := Vector2.ZERO
+		var pv: Dictionary = main.coop.p1_view() if main and main.get("coop") and main.coop.has_method("p1_view") else {}
+		if not pv.is_empty():  # b48 split screen: player 1's view is a SubViewport on part of the screen
+			ucam = pv.cam
+			off = pv.rect.position
+			size = pv.rect.size
+		var point: Vector2 = off + ucam.unproject_position(aim + Vector3.UP * 1.0)
+		if ucam.is_position_behind(aim): point = off + Vector2(0 if local.x < 0 else size.x, size.y * .55)
 		var top: float = maxf((panel.position.y+panel.size.y if panel.visible else 0.0) + 24 * dp, 100 * dp)
-		var wp := Vector2(clampf(point.x, 24 * dp, size.x - 24 * dp), clampf(point.y, top, size.y - 120 * dp))
+		var wp := Vector2(clampf(point.x, off.x + 24 * dp, off.x + size.x - 24 * dp), clampf(point.y, top, size.y - 120 * dp))
 		var wr := Vector2(local.x, local.z).angle() + PI / 2
 		var k := 1.0 - exp(-10.0 * dt)  # b33: eased, not snapped (the camera's own jitter no longer shakes it)
 		waypoint.position = wp if not _wp_init else waypoint.position.lerp(wp, k)
