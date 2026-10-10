@@ -31,7 +31,10 @@ func _mount():
 	scroll = preload("res://ui/touch_scroll.gd").new()
 	scroll.follow_focus = true
 	if not preload("res://ui/touch_controls.gd").wanted():
-		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		# RESERVE, not AUTO: AUTO narrows the wrapped lines when the bar shows, and when that makes them fit the bar hides
+		# and they widen again; Godot re-sorts inside one deferred flush forever (Deck crash 2026-10-10, Knox's finish
+		# dialogue: a 16 s freeze, the call queue's 32 MB overflowed, segfault). RESERVE keeps the bar's width set aside.
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	var stack := VBoxContainer.new()
 	frame.add_child(stack)
 	_make_friend_row(stack)
