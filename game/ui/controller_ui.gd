@@ -99,25 +99,88 @@ func focus_screen(root: Node):
 			if parent is ScrollContainer: parent.follow_focus = true
 			parent = parent.get_parent()
 
+# b48 (Deck: the Wardrobe cursor "got lost" going Down onto the ‹ › steppers): a plain forward + 3 x lateral score of
+# centres let Down from a swatch skip a stepper row (its arrows sit at the row's ends, a label between them) for the
+# next swatch row, let Right from ‹ jump a row up instead of reaching ›, and could pick rows clipped out of a scroll
+# under the footer. Now: inside a ScrollContainer, the move stays in that scroll while it has a target (follow_focus
+# brings it into view); Up / Down go to the NEAREST row (everything overlapping the closest target's band), then the
+# horizontally nearest control in it; Left / Right stay in the same row first, then fall back to the old score but
+# only within a cone ahead, else focus stays put (never on something off to the side or hidden).
 func _directional_neighbor(c: Control, controls: Array[Control], direction: Vector2) -> Control:
+	var sc := _scroll_of(c)
+	if sc:
+		var inner: Array[Control] = []
+		for o in controls: if o == c or sc.is_ancestor_of(o): inner.append(o)
+		var hit := _neighbor_in(c, inner, direction)
+		if hit != c: return hit
+	return _neighbor_in(c, controls, direction)
+
+func _scroll_of(c: Control) -> ScrollContainer:
+	var p := c.get_parent()
+	while p:
+		if p is ScrollContainer: return p
+		if p == get_tree().root: return null
+		p = p.get_parent()
+	return null
+
+func _neighbor_in(c: Control, controls: Array[Control], direction: Vector2) -> Control:
 	var rect := c.get_global_rect()
 	var centre := rect.get_center()
-	var best := c
-	var score := INF
+	var vertical := direction.y != 0
+	var axis := 1 if vertical else 0      # the axis we move along
+	var cross := 0 if vertical else 1
+	var ahead: Array = []                 # [control, rect, forward]
 	for other in controls:
 		if other == c: continue
 		var target := other.get_global_rect()
-		var delta := target.get_center() - centre
-		var forward := delta.dot(direction)
+		var forward := (target.get_center() - centre).dot(direction)
 		# A same-row option must never be reached by pressing Down.
-		var row_slack := minf(rect.size.y, target.size.y) * 0.45 if direction.y != 0 else minf(rect.size.x, target.size.x) * 0.45
-		if forward <= maxf(1.0, row_slack): continue
-		var lateral := absf(delta.dot(direction.orthogonal()))
-		var candidate := forward + lateral * 3.0
-		if candidate < score:
-			score = candidate
-			best = other
+		var slack := minf(rect.size[axis], target.size[axis]) * 0.45
+		if forward <= maxf(1.0, slack): continue
+		ahead.append([other, target, forward])
+	if ahead.is_empty(): return c
+	var band: Array = []
+	if vertical:
+		# the nearest row: the target whose near edge is closest, plus everything overlapping its band
+		var near: Rect2 = ahead[0][1]
+		for a in ahead:
+			if _edge_gap(rect, a[1], direction) < _edge_gap(rect, near, direction): near = a[1]
+		for a in ahead:
+			if a[1].position.y < near.end.y - 0.5 and a[1].end.y > near.position.y + 0.5: band.append(a)
+	else:
+		# the same row: anything overlapping this control's own vertical span
+		for a in ahead:
+			var t: Rect2 = a[1]
+			var overlap := minf(t.end.y, rect.end.y) - maxf(t.position.y, rect.position.y)
+			if overlap > minf(t.size.y, rect.size.y) * 0.5: band.append(a)
+	var best := c
+	var score := INF
+	if not band.is_empty():
+		for a in band:
+			var t: Rect2 = a[1]
+			var gap: float = _span_gap(rect.position[cross], rect.end[cross], t.position[cross], t.end[cross])
+			var s: float = (gap * 4.0 + absf(t.get_center()[cross] - centre[cross])) if vertical else a[2]
+			if s < score:
+				score = s
+				best = a[0]
+		return best
+	for a in ahead:  # Left / Right with nothing in this row: the old score, inside a cone ahead
+		var lateral := absf(a[1].get_center()[cross] - centre[cross])
+		if lateral > a[2] * 1.5: continue
+		var s: float = a[2] + lateral * 3.0
+		if s < score:
+			score = s
+			best = a[0]
 	return best
+
+static func _edge_gap(from: Rect2, to: Rect2, direction: Vector2) -> float:
+	if direction.y > 0: return to.position.y - from.end.y
+	if direction.y < 0: return from.position.y - to.end.y
+	if direction.x > 0: return to.position.x - from.end.x
+	return from.position.x - to.end.x
+
+static func _span_gap(a0: float, a1: float, b0: float, b1: float) -> float:
+	return maxf(0.0, maxf(b0 - a1, a0 - b1))
 
 func _process(dt: float):
 	_refresh += dt

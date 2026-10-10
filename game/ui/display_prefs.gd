@@ -2,6 +2,10 @@
 # (borderless, desktop only; F11 toggles it anywhere) and "show_fps" (a small frame-rate pill, top right:
 # fps and ms per frame, refreshed twice a second). menus.gd adds one of these under itself at the first
 # loading screen, and its Settings panel has the two toggles.
+# b48: in fullscreen on desktop (Windows / Linux / macOS, the Deck's Game Mode too) the OS cursor hides itself: it shows
+# when the mouse really moves (or clicks in a menu; a drag in play is the camera), and hides again after CURSOR_IDLE s without the mouse or at once on a key /
+# pad press. Only VISIBLE <-> HIDDEN is touched: a captured or confined mouse (compact_main.gd) is left alone, and
+# windowed mode, phones and the web keep the cursor as it was. Touch-emulated mouse events never show it.
 extends CanvasLayer
 
 const SETTINGS := "user://settings.json"
@@ -11,6 +15,11 @@ var pill: PanelContainer
 var label: Label
 var _t := 0.0
 var _frames := 0
+const CURSOR_IDLE := 2.0
+const CURSOR_WAKE_PX := 6.0      # accumulated real mouse travel that shows the cursor (ignores trackpad / sensor jitter)
+var cursor_hidden := false       # we hid it (checks read this)
+var _mouse_idle := 0.0
+var _wake := 0.0
 
 static func read() -> Dictionary:
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else null
@@ -84,7 +93,50 @@ func _unhandled_input(e: InputEvent):
 			m.sync_display_toggles()
 		get_viewport().set_input_as_handled()
 
+# Fullscreen on a desktop OS: the only place the cursor auto-hides.
+static func cursor_autohide() -> bool:
+	return desktop() and DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+
+func _input(e: InputEvent):
+	if e is InputEventMouseMotion:
+		if e.device == InputEvent.DEVICE_ID_EMULATION: return
+		if e.button_mask != 0 and not _ui_open(): return  # a right-drag camera orbit in play keeps it hidden
+		_wake += e.relative.length()
+		if _wake >= CURSOR_WAKE_PX: _show_cursor()
+	elif e is InputEventMouseButton:
+		if e.device != InputEvent.DEVICE_ID_EMULATION and e.pressed and _ui_open(): _show_cursor()
+	elif (e is InputEventKey and e.pressed) or e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5):
+		_mouse_idle = CURSOR_IDLE  # keyboard / pad: hide on the next frame
+
+func _ui_open() -> bool:  # a menu, panel or the map owns input (ControllerUI.screen())
+	var ctl := get_node_or_null("/root/ControllerUI")
+	return ctl == null or ctl.screen() != null
+
+func _show_cursor():
+	_mouse_idle = 0.0
+	_wake = 0.0
+	if cursor_hidden and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	cursor_hidden = false
+
+func _cursor(dt: float):
+	_wake = maxf(0.0, _wake - 40.0 * dt)  # slow drift never adds up to a wake
+	if not cursor_autohide():
+		if cursor_hidden:  # left fullscreen: give the cursor back
+			cursor_hidden = false
+			if Input.mouse_mode == Input.MOUSE_MODE_HIDDEN: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return
+	if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE and Input.mouse_mode != Input.MOUSE_MODE_HIDDEN: return  # captured
+	if Input.get_mouse_button_mask() != 0:  # a drag (camera orbit, map pan) keeps it
+		_mouse_idle = 0.0
+		return
+	_mouse_idle += dt
+	if _mouse_idle >= CURSOR_IDLE and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+		cursor_hidden = true
+
 func _process(dt: float):
+	_cursor(dt)
 	if not pill.visible:
 		return
 	_t += dt

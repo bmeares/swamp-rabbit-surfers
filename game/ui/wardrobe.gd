@@ -294,6 +294,11 @@ func _row_swatches(key: String, text: String, opts: Array) -> VBoxContainer:
 				sb.expand_margin_right = 3
 				sb.expand_margin_top = 3
 				sb.expand_margin_bottom = 3
+			if st == "focus":  # b48: the pad cursor is a wider pale-gold halo outside the chosen ring, never mistaken for it
+				sb.border_color = MENUS.GOLD
+				sb.set_border_width_all(int(maxf(2.0, 2.0 * dp)))
+				sb.set_corner_radius_all(int(24 * dp))
+				for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]: sb.set_expand_margin(side, 5.0 * dp)
 			b.add_theme_stylebox_override(st, sb)
 		b.pressed.connect(func(): set_value(key, i))
 		h.add_child(b)
