@@ -19,5 +19,10 @@
     "duration": 66.20689655172414,
     "composer": "Original procedural game arrangement",
     "samples": "CC0 FreePats guitar/piano/ukulele; see docs/ATTRIBUTION.md"
+  },
+  "gymnopedie": {
+    "duration": 76.8,
+    "composer": "Erik Satie, Gymnopedie No. 1 (public domain); recording and loop by Ben Lord (2026-10-10)",
+    "source": "Gymnopede_LoopDemo.mp3, -9.2 dB to match the mission mix"
   }
 }

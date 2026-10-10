@@ -16,7 +16,7 @@ func _process(dt):
 			var q: Dictionary = main.save.get("quests",{})
 			if q.has("q_mike_pizza"): wanted = "pizza_pedal"
 			elif q.has("q_mary_parade"): wanted = "parade_roll"
-			elif q.has("q_tima_daycare") or q.has("q_shannon_tour") or q.has("q_knox_district"): wanted = "neighborhood_helpers"
+			elif q.has("q_tima_daycare") or q.has("q_shannon_tour") or q.has("q_knox_district"): wanted = "gymnopedie"  # b48: Ben Lord's Gymnopedie loop for the gentle neighborhood missions
 		if wanted != selected:
 			selected = wanted
 			player.stop()
