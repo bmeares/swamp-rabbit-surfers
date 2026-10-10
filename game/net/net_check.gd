@@ -3,7 +3,11 @@
 # client's bike ride and a quick phrase; clients join by code, check time sync (< 1 s), the replicated event
 # banner, then c1 rides + sends phrase 1 and c2 waits to hear it; c1 then picks up the Unity Park trishaw
 # passenger and the host and c2 must see the passenger NPC seated on c1's trishaw. Prints "NET ok|FAIL <what>".
-# Run: godot --headless --path game -s res://net/net_check.gd -- --role=host --dir=/tmp/x
+# b48 online (tools/check_online.sh): with --relay=ws://... the host opens a room on the relay and the clients join by
+# room code; then the host quits and both clients must land on the title with "The host left". Role "old" pretends
+# to be an older build (version 0.0.1) and must be turned away with "Update to play together" (relay check, or the
+# SceneMultiplayer auth handshake on LAN).
+# Run: godot --headless --path game -s res://net/net_check.gd -- --role=host --dir=/tmp/x [--relay=ws://127.0.0.1:8771/]
 extends SceneTree
 
 var main: Node
@@ -12,6 +16,7 @@ var ev: Node
 var dir := ""
 var role := ""
 var bad := 0
+var relay := ""
 
 func ok(what: String, pass_: bool, info := ""):
 	print("NET %s %s %s  %s" % [role, "ok  " if pass_ else "FAIL", what, info])
@@ -29,6 +34,9 @@ func _initialize():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--role="): role = a.trim_prefix("--role=")
 		if a.begins_with("--dir="): dir = a.trim_prefix("--dir=")
+		if a.begins_with("--relay="): relay = a.trim_prefix("--relay=")
+	if role == "old":
+		ProjectSettings.set_setting("application/config/version", "0.0.1")  # this process only; never saved
 	for n in [["Weather", "res://weather/weather.gd"], ["Events", "res://events/events.gd"], ["Net", "res://net/net.gd"]]:  # until registered as autoloads
 		if root.get_node_or_null(n[0]) == null:
 			var x: Node = load(n[1]).new()
@@ -41,6 +49,8 @@ func _initialize():
 	ok("title", await until(func(): return main.menus != null and main.menus.title_ui != null, 250), "world built, title up")
 	if role == "host":
 		await _host()
+	elif role == "old":
+		await _old()
 	else:
 		await _client()
 	print("NET %s done bad=%d" % [role, bad])
@@ -48,7 +58,10 @@ func _initialize():
 
 func _host():
 	net.my_name = "Host"
-	ok("host", await net.host("127.0.0.1") == OK and net.code.length() == 6, "code=%s ip=%s" % [net.code, net.decode(net.code)])
+	if relay != "":
+		ok("host_room", await net.host_online() == OK and net.room.length() == 5 and net.code == net.room, "room=%s status=%s" % [net.room, net.status])
+	else:
+		ok("host", await net.host("127.0.0.1") == OK and net.code.length() == 6, "code=%s ip=%s" % [net.code, net.decode(net.code)])
 	FileAccess.open(dir + "/code", FileAccess.WRITE).store_string(net.code)
 	ev.set_date(2026, 10, 10, 12.0)  # second Saturday of October 2026: Fall for Greenville
 	ok("banner", ev.banner == "This weekend: Fall for Greenville", ev.banner)
@@ -66,6 +79,9 @@ func _host():
 	await _passenger_seen()
 	FileAccess.open(dir + "/host.ok", FileAccess.WRITE).store_string("ok")
 	await until(func(): return FileAccess.file_exists(dir + "/c1.done") and FileAccess.file_exists(dir + "/c2.done"), 90)
+	if relay != "":
+		ok("old_refused_host", main.econ.size() == 3, "econ peers=%s (the old build never got in)" % [main.econ.keys()])
+	# leaving: the clients check they land on the title with a clear message (process exit closes the room)
 
 func _client():
 	net.my_name = "Rider_" + role
@@ -110,6 +126,21 @@ func _client():
 		await _passenger_seen()
 	await until(func(): return FileAccess.file_exists(dir + "/host.ok"), 120)
 	FileAccess.open(dir + "/%s.done" % role, FileAccess.WRITE).store_string("ok")
+	if relay != "":
+		ok("host_left", await until(func(): return not net.online() and main.menus.title_ui != null and net.notice.contains("host left"), 60),
+			"online=%s title=%s notice='%s'" % [net.online(), main.menus.title_ui != null, net.notice])
+		ok("coop_panel_says_why", await until(func():
+			var st: Label = main.menus.title_ui.find_child("CoopStatus", true, false) if main.menus.title_ui else null
+			return st != null and st.is_visible_in_tree() and st.text.contains("host left"), 20), "")
+
+# An older build: turned away before it ever joins, with the update message (and never counted by the host).
+func _old():
+	ok("code", await until(func(): return FileAccess.file_exists(dir + "/code"), 250))
+	var c := FileAccess.get_file_as_string(dir + "/code")
+	net.join(c)
+	ok("version_refused", await until(func(): return net.status.begins_with("Update to play together") and not net.online(), 120),
+		"status='%s' online=%s" % [net.status, net.online()])
+	ok("still_title", main.menus.title_ui != null and main.me() == null, "")
 
 # Host and c2: the passenger NPC sits on c1's trishaw (its replicated seat), away from the waiting spot.
 func _passenger_seen():

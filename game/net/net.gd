@@ -1,6 +1,9 @@
-# Net autoload: co-op listen server over ENet for up to 8 riders (DESIGN.md "Multiplayer").
-# Host / Join from the title screen (attached at runtime under New Game). The join code is 6 Crockford
-# base-32 characters = the host IPv4 (first octet from a small table, 24 bits verbatim), port 7777 UDP.
+# Net autoload: co-op listen server for up to 8 riders (DESIGN.md "Multiplayer").
+# Host / Join from the title screen (attached at runtime under New Game). b48 online (docs/CHECKPOINT-b48-online.md):
+# the main path is an online room through our relay (relay_peer.gd -> wss://bmeares.com/greenville/relay/): the host
+# gets a 5-character room code, friends type it, no router setup. LAN stays as a fallback over ENet: its join code is
+# 6 Crockford base-32 characters = the host IPv4 (first octet from a small table, 24 bits verbatim), port 7777 UDP.
+# Both paths shake hands on the game version first (SceneMultiplayer auth) so mismatched builds get "Update to play".
 # Rides reuse main.gd's MultiplayerSpawner + player Sync (clients own their movement); the host owns time,
 # season, weather, the calendar and active events, the crowd seed and every Rabbit Buck (main.econ).
 # Also: name tags, party markers on the map, text chat with 5 quick phrases (1-5, T to type: the `chat` action), the trishaw
@@ -17,10 +20,17 @@ const RACE_BONUS := 50
 const RACE_WINDOW := 15.0   # s: two riders starting the same activity this close together are racing
 const CAFE_RACE_R := 80.0   # riders this close to the caller join the race to the Cafe
 const EVENTS := preload("res://events/events.gd")
+const RELAY := preload("res://net/relay_peer.gd")
+const RELAY_URL := "wss://bmeares.com/greenville/relay/"  # override: --relay=ws://... or SRS_RELAY_URL
+const ROOM_LEN := 5
 const PLAYER := preload("res://player/player.gd")
 
 var code := ""
 var host_ip := ""
+var room := ""              # online room code (relay), "" on LAN
+var notice := ""            # why the last session ended; the title's Co-op panel opens on it
+var _busy := false          # opening / checking a room
+var _status_label: Label
 var names := {}             # peer id -> display name (host-owned, replicated)
 var my_name := OS.get_environment("USER").capitalize() if OS.get_environment("USER") != "" else "Rider"
 var crowd_seed := 0
@@ -73,7 +83,38 @@ func ev() -> Node:
 	return get_node_or_null("/root/Events")
 
 func online() -> bool:
-	return multiplayer.multiplayer_peer is ENetMultiplayerPeer
+	var p := multiplayer.multiplayer_peer
+	return p != null and not (p is OfflineMultiplayerPeer)
+
+static func game_version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", "0"))
+
+static func relay_url() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--relay="): return a.trim_prefix("--relay=")
+	return OS.get_environment("SRS_RELAY_URL") if OS.get_environment("SRS_RELAY_URL") != "" else RELAY_URL
+
+static func room_code(c: String) -> String:  # "abc-de" -> "ABCDE"; "" when it isn't a room code (LAN code / IP)
+	c = c.strip_edges().to_upper().replace("-", "").replace(" ", "")
+	c = c.replace("O", "0").replace("I", "1").replace("L", "1").replace("U", "V")
+	if c.length() != ROOM_LEN: return ""
+	for ch in c:
+		if ABC.find(ch) < 0: return ""
+	return c
+
+# Player-facing words for a relay peer's error (US English, tools/check_us_locale.py).
+static func explain(why: String, host_game := "", c := "") -> String:
+	match why:
+		"no_room": return "No room %s. Check the code with your friend; rooms close when the host leaves." % c
+		"version", "proto": return "Update to play together: the host has version %s, you have %s." % [host_game, game_version()] if host_game != "" else "Update to play together: this room runs a different version of the game."
+		"full": return "Room %s is full (%d riders)." % [c, MAX_PLAYERS]
+		"busy": return "The online server is busy right now. Try again in a few minutes."
+		"rate": return "Too many tries. Wait a minute, then try again."
+		"host_left": return "The host left, so the room closed."
+		"kicked": return "The host closed your connection."
+		"idle": return "The room closed after a long quiet spell."
+		"unreachable": return "Could not reach the online server. Check your internet connection."
+	return "Lost the connection to the room."
 
 func is_host() -> bool:
 	return online() and multiplayer.is_server()
@@ -117,24 +158,58 @@ static func lan_ip() -> String:
 
 # --- session --------------------------------------------------------------------------------------
 
-func host(typed_ip := "") -> Error:
+func host(typed_ip := "") -> Error:  # LAN (ENet, UDP 7777)
 	var m := main()
-	if m == null or online():
+	if m == null or online() or _busy:
 		return ERR_UNAVAILABLE
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(PORT, MAX_PLAYERS - 1)
 	if err != OK:
 		status = "Could not host on UDP %d (%s)" % [PORT, error_string(err)]
 		return err
+	host_ip = typed_ip.strip_edges() if typed_ip.strip_edges() != "" else lan_ip()
+	code = encode(host_ip)
+	room = ""
+	status = "Hosting on your network"
+	await _become_host(peer)
+	print("NET host code=%s ip=%s port=%d" % [code, host_ip, PORT])
+	return OK
+
+# b48: the main path. Opens a room on the relay, then hosts exactly like LAN (the relay peer is the server, id 1).
+func host_online() -> Error:
+	var m := main()
+	if m == null or online() or _busy:
+		return ERR_UNAVAILABLE
+	_busy = true
+	notice = ""
+	status = "Opening an online room..."
+	var peer: RELAY = RELAY.new(relay_url(), game_version())
+	if peer.start_host() == OK:
+		while peer.state == MultiplayerPeer.CONNECTION_CONNECTING:
+			peer.poll()
+			await get_tree().process_frame
+	_busy = false
+	if peer.state != MultiplayerPeer.CONNECTION_CONNECTED:
+		status = explain(peer.error, peer.host_game)
+		return FAILED
+	room = peer.code
+	code = room
+	host_ip = ""
+	peer.failed.connect(_on_room_lost, CONNECT_DEFERRED)  # not from inside SceneMultiplayer.poll()
+	status = "Room %s is open" % room
+	await _become_host(peer)
+	print("NET host room=%s relay=%s" % [room, relay_url()])
+	return OK
+
+func _become_host(peer: MultiplayerPeer):
+	var m := main()
 	multiplayer.multiplayer_peer = peer
+	_auth_on()
 	if not multiplayer.peer_connected.is_connected(_on_peer):
 		multiplayer.peer_connected.connect(_on_peer)
 		multiplayer.peer_disconnected.connect(_on_gone)
-	host_ip = typed_ip.strip_edges() if typed_ip.strip_edges() != "" else lan_ip()
-	code = encode(host_ip)
 	names = {1: my_name}
 	crowd_seed = randi()
-	status = "Hosting"
 	if m.me():
 		m.me().free()  # the offline rider becomes the replicated host rider
 	m.hello.rpc_id(1, m.save)  # econ first: content.gd reads it as soon as a rider exists
@@ -143,27 +218,67 @@ func host(typed_ip := "") -> Error:
 		var fresh := not FileAccess.file_exists(m.SAVE)
 		await m.begin(fresh)
 		if fresh: m.hello.rpc_id(1, m.save)
-	print("NET host code=%s ip=%s port=%d" % [code, host_ip, PORT])
-	return OK
+
+# Host: the relay link dropped mid-session (internet out, room expired). Guests are gone (peer_disconnected already
+# ran for each); carry on solo with the same rider.
+func _on_room_lost(why: String):
+	if not (multiplayer.multiplayer_peer is MultiplayerPeerExtension): return
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	notice = explain(why) if why in ["idle", "busy"] else "Lost the online room (internet connection?). You're riding solo now."
+	status = notice
+	room = ""
+	code = ""
+	var m := main()
+	if m: m.msg = notice
+	print("NET room lost: %s" % why)
 
 func join(c: String) -> Error:
 	var m := main()
-	var ip := decode(c)
-	if m == null or online():
+	if m == null or online() or _busy:
 		return ERR_UNAVAILABLE
+	notice = ""
+	var r := room_code(c)
+	if r != "":
+		_join_room(r)
+		return OK
+	var ip := decode(c)
 	if ip == "":
-		status = "That code does not look right (6 letters/digits, or an IP)."
+		status = "That code does not look right: a 5-character room code (or a LAN code / IP)."
 		return ERR_INVALID_PARAMETER
 	# b36: from the title the world isn't built yet, and building it blocks the main loop for a long time (~50 s
 	# headless). Connected through that, ENet's retransmit backoff leaves the host's packets 25-60 s late afterwards
 	# (time sync, chat and rides all lag). So build first, then connect.
-	if m.menus and m.menus.title_ui and not m.has_node("World") and m.has_method("_start"):
-		_build_then_connect(ip)
+	if _needs_build():
+		_build_then_connect(_connect.bind(ip))
 		return OK
 	return _connect(ip)
 
+func _needs_build() -> bool:
+	var m := main()
+	return m.menus and m.menus.title_ui and not m.has_node("World") and m.has_method("_start")
+
+# Online: ask the relay first (room there? same version? room for one more?), so a typo or an old build never
+# waits through the world build; then build, then join.
+func _join_room(r: String):
+	_busy = true
+	status = "Looking for room %s..." % r
+	var probe: RELAY = RELAY.new(relay_url(), game_version())
+	if probe.start_check(r) == OK:
+		while probe.state != MultiplayerPeer.CONNECTION_DISCONNECTED:
+			probe.poll()
+			await get_tree().process_frame
+	_busy = false
+	if probe.error != "ok":
+		status = explain(probe.error, probe.host_game, r)
+		print("NET room %s: %s" % [r, probe.error])
+		return
+	if _needs_build():
+		_build_then_connect(_connect_room.bind(r))
+	else:
+		_connect_room(r)
+
 var _joining_build := false
-func _build_then_connect(ip: String):
+func _build_then_connect(then: Callable):
 	if _joining_build: return
 	_joining_build = true
 	var m := main()
@@ -177,7 +292,7 @@ func _build_then_connect(ip: String):
 	if is_instance_valid(l): l.queue_free()  # begin() shows its own loading screen once we're connected
 	_joining_build = false
 	if not online():
-		_connect(ip)
+		then.call()
 
 func _connect(ip: String) -> Error:
 	var peer := ENetMultiplayerPeer.new()
@@ -189,16 +304,35 @@ func _connect(ip: String) -> Error:
 	_patient(peer, 1, false)  # b36: the client's world build can still block a frame for a while
 	host_ip = ip
 	code = encode(ip)
+	room = ""
 	status = "Joining %s..." % ip
+	_client_hooks()
+	return OK
+
+func _connect_room(r: String) -> Error:
+	var peer: RELAY = RELAY.new(relay_url(), game_version())
+	var err := peer.start_join(r)
+	if err != OK:
+		status = explain("unreachable")
+		return err
+	multiplayer.multiplayer_peer = peer
+	room = r
+	code = r
+	host_ip = ""
+	status = "Joining room %s..." % r
+	_client_hooks()
+	return OK
+
+func _client_hooks():
+	_auth_on()
 	if not multiplayer.connected_to_server.is_connected(_on_joined):
 		multiplayer.connected_to_server.connect(_on_joined)
 		multiplayer.connection_failed.connect(_on_failed)
 		multiplayer.server_disconnected.connect(_on_host_gone)
-	return OK
 
 func _on_joined():
 	var m := main()
-	status = "Joined"
+	status = "Joined room %s" % room if room != "" else "Joined"
 	_patient(multiplayer.multiplayer_peer, 1)
 	m.hello.rpc_id(1, m.save)
 	set_name_rpc.rpc_id(1, my_name)
@@ -210,18 +344,81 @@ func _on_joined():
 		m.env.frozen = false
 	print("NET joined as %d" % multiplayer.get_unique_id())
 
+func _why(fallback: String) -> String:  # the most specific reason a client link ended
+	if _mismatch == "?":
+		return "Update to play together: the host runs a different version of the game."
+	if _mismatch != "":
+		return "Update to play together: the host has version %s, you have %s." % [_mismatch, game_version()]
+	var p := multiplayer.multiplayer_peer
+	if p is MultiplayerPeerExtension and p.get("error") != null and p.error != "":
+		return explain(p.error, p.host_game, room)
+	return fallback
+
 func _on_failed():
-	status = "Could not reach %s:%d" % [host_ip, PORT]
+	status = _why("Could not reach %s:%d" % [host_ip, PORT])
+	notice = status
+	print("NET join failed: %s" % status)
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	_mismatch = ""
 
 func _on_host_gone():
 	var m := main()
-	status = "The host left."
+	status = _why("The host left.")
+	notice = status
+	print("NET host gone: %s" % status)
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	_mismatch = ""
+	room = ""
 	if ev(): ev().forced = null
 	for p in m.players.get_children():
 		p.queue_free()
-	m.menus.show_title()
+	if m.menus.title_ui == null:
+		m.menus.show_title()
+
+# --- version handshake (SceneMultiplayer auth, before any RPC or spawn) --------------------------------
+# The guest sends "v:<version>"; the host answers "ok" or "update:<host version>" and drops it. Builds without the
+# handshake time out (auth_timeout) instead of exchanging RPCs that no longer line up.
+var _mismatch := ""
+
+func _auth_on():
+	var sm := multiplayer as SceneMultiplayer
+	if sm == null: return
+	_mismatch = ""
+	sm.auth_callback = _auth
+	sm.auth_timeout = 30.0  # a slow machine can block a frame for a while
+	if not sm.peer_authenticating.is_connected(_auth_start):
+		sm.peer_authenticating.connect(_auth_start)
+		sm.peer_authentication_failed.connect(_auth_failed)
+
+func _auth_start(id: int):
+	if not multiplayer.is_server() and id == 1:
+		(multiplayer as SceneMultiplayer).send_auth(1, ("v:" + game_version()).to_utf8_buffer())
+
+func _auth(id: int, data: PackedByteArray):
+	var sm := multiplayer as SceneMultiplayer
+	var s := data.get_string_from_utf8()
+	if multiplayer.is_server():
+		if s == "v:" + game_version():
+			sm.send_auth(id, "ok".to_utf8_buffer())
+			sm.complete_auth(id)
+		else:
+			print("NET refused peer %d: %s (we are %s)" % [id, s, game_version()])
+			sm.send_auth(id, ("update:" + game_version()).to_utf8_buffer())
+			get_tree().create_timer(1.5).timeout.connect(func():
+				if online() and multiplayer.is_server() and id in sm.get_authenticating_peers(): sm.disconnect_peer(id))
+	elif s == "ok":
+		sm.complete_auth(1)
+	elif s.begins_with("update:"):
+		_mismatch = s.trim_prefix("update:")
+		status = _why("")
+		notice = status
+		print("NET version mismatch: host %s, us %s" % [_mismatch, game_version()])
+
+func _auth_failed(id: int):
+	if not multiplayer.is_server() and _mismatch == "":
+		_mismatch = "?"  # an older host without the handshake
+		status = "Update to play together: the host runs a different version of the game."
+		notice = status
 
 # b36: a co-op client builds its world after connecting, and that can block one frame for up to a minute on slow
 # machines; ENet's default (~5-30 s) then drops the peer. Give both sides of the link a generous timeout.
@@ -440,7 +637,14 @@ func _process(dt):
 	ui.visible = me != null and not photo and m.menus.title_ui == null
 	var now := clock
 	log_label.text = "\n".join(chat.filter(func(c): return now - c[0] < 12.0).slice(-6).map(func(c): return "%s: %s" % [c[1], c[2]]))
-	info.text = ("Co-op code %s  (%s)  %d / %d riders\n" % [code if code else "-", host_ip, m.players.get_child_count(), MAX_PLAYERS] if is_host() else ("Co-op with %s\n" % host_ip if online() else "")) + ("T chat   1-5 quick phrases" if online() else "")
+	var riders := "%d / %d riders" % [m.players.get_child_count(), MAX_PLAYERS]
+	if is_host():
+		info.text = ("Room code %s   %s\n" % [room, riders]) if room != "" else ("Co-op code %s  (%s)  %s\n" % [code if code else "-", host_ip, riders])
+	else:
+		info.text = ("Room %s   %s\n" % [room, riders] if room != "" else "Co-op with %s\n" % host_ip) if online() else ""
+	info.text += "T chat   1-5 quick phrases" if online() else ""
+	if is_instance_valid(_status_label) and _status_label.text != status:
+		_status_label.text = status
 	log_label.visible = log_label.text != ""
 	info.visible = info.text != ""
 	if me and online() and Input.is_action_just_pressed("use") and not line.visible:
@@ -495,10 +699,11 @@ func _paint_party(o: Control):
 		o.draw_circle(at, 6.0, Color("#5FB3E0") if not mine else Color.WHITE)
 		o.draw_string(font, at + Vector2(8, 14), "You" if mine else names.get(p.name.to_int(), "Rider"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#CFEAFF"))
 
-# Title screen: Co-op (Host / Join) under New Game.
+# Title screen: Co-op (Host / Join) under New Game. b48: online room first (host, or type a friend's room code);
+# "Same Wi-Fi" LAN hosting stays below as a fallback. The join field takes a room code, a LAN code or an IP.
 func _attach_title(menus: Node, t: Control):
 	if OS.has_feature("web"):
-		return  # web tier: no ENet in browsers, no co-op panel
+		return  # web tier: slimmed build, no co-op panel
 	t.set_meta("net", true)
 	var boxes := t.get_children().filter(func(c): return c is VBoxContainer)
 	if boxes.is_empty() or not boxes[0].has_node("NewGame"):
@@ -506,26 +711,35 @@ func _attach_title(menus: Node, t: Control):
 	var box: VBoxContainer = boxes[0]
 	var coop := VBoxContainer.new()
 	coop.visible = false
-	var ipf := LineEdit.new()
-	ipf.placeholder_text = "Optional: IP friends should use (VPN / public)"
 	var jf := LineEdit.new()
-	jf.placeholder_text = "Join code or host IP"
+	jf.placeholder_text = "Room code from your friend"
+	jf.max_length = 21
 	var st := Label.new()
 	st.name = "CoopStatus"
-	ipf.name = "HostIP"
 	jf.name = "JoinCode"
 	st.autowrap_mode = TextServer.AUTOWRAP_WORD
 	st.custom_minimum_size.x = 360
-	coop.add_child(menus._label("Host: friends join with your code"))
-	coop.add_child(ipf)
-	coop.add_child(menus._button("Host co-op (up to %d riders)" % MAX_PLAYERS, func(): await host(ipf.text); if is_instance_valid(st): st.text = status))  # hosting leaves the title
+	st.text = notice if notice != "" else status
+	_status_label = st
+	var go := func():
+		if not _busy: join(jf.text)
+	jf.text_submitted.connect(func(_t): go.call())
+	coop.add_child(menus._label("Ride online with friends"))
+	coop.add_child(menus._button("Host an online room (up to %d riders)" % MAX_PLAYERS, func(): await host_online()))  # hosting leaves the title
 	coop.add_child(menus._label("Join a friend"))
 	coop.add_child(jf)
-	coop.add_child(menus._button("Join", func(): join(jf.text); st.text = status))
+	coop.add_child(menus._button("Join", go))
 	coop.add_child(st)
-	var b: Button = menus._button("Co-op", func(): coop.visible = not coop.visible; st.text = status)
+	coop.add_child(menus._label("Same Wi-Fi? Host on your network"))
+	var lan: Button = menus._button("Host on local network", func(): await host())
+	lan.name = "HostLAN"
+	coop.add_child(lan)
+	var b: Button = menus._button("Co-op", func(): coop.visible = not coop.visible; st.text = notice if notice != "" and status == notice else status)
 	var i: int = box.get_node("NewGame").get_index() + 1
 	box.add_child(b)
 	box.move_child(b, i)
 	box.add_child(coop)
 	box.move_child(coop, i + 1)
+	if notice != "":  # back at the title after a session ended: say why
+		status = notice
+		coop.visible = true
