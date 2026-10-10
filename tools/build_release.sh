@@ -58,5 +58,5 @@ if [ "$what" = all ] || [ "$what" = android ]; then
 fi
 echo "== done ($(date +%H:%M)) commit $(git -C "$WT" rev-parse --short HEAD)${SRS_BUILD_TREE:+ + working tree}"; ls -la "$BUILD_OUT/linux" "$BUILD_OUT/android" 2>/dev/null | grep -vE '^total|^d'
 for f in "$BUILD_OUT/linux/swamp_rabbit_surfers.pck" "$BUILD_OUT/android/swamp_rabbit_surfers_release.apk"; do
-  [ -f "$f" ] && { echo "== $f"; python3 "$SRC/tools/pack_report.py" "$f" "$WT/game" | head -24; python3 "$SRC/tools/check_pack_required.py" "$WT/game" "$f"; }
-done
+  if [ -f "$f" ]; then echo "== $f"; python3 "$SRC/tools/pack_report.py" "$f" "$WT/game" | head -24; python3 "$SRC/tools/check_pack_required.py" "$WT/game" "$f"; fi
+done  # an if, not `[ -f ] && ...`: a linux-only run has no APK, and the false test was the script's exit status
