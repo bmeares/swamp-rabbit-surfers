@@ -581,7 +581,7 @@ static func rider_state(s: Dictionary) -> Dictionary:
 		if s.floor and v > 0.3:
 			o.tire = TIRE[surf]
 			o.tire_gain = tire_gain(v)
-		if mode in WHEELS and v > 0.3:
+		if mode in WHEELS and s.floor and v > 0.3:  # airborne: wheels silent (no chain or freehub in the air)
 			if s.throttle > 0.1:
 				o.pedal = true
 				o.cadence = v / (2.1 * GEAR[mode]) * 60.0
@@ -668,7 +668,9 @@ func _process_body(dt: float):
 		set_reverb(in_reverb(pos))
 	_fade_beds(dt)
 	_poll_events(m, p)
-	if p and not get_tree().paused:
+	# parked (cutscenes, conversations, seats, photo mode): a cutscene keeps the rider's speed, so the chain or freehub
+	# loop kept playing under it
+	if p and not get_tree().paused and not bool(p.get("parked")):
 		_rider(p, dt)
 	else:
 		_rider_off()

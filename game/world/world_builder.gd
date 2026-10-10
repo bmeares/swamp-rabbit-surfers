@@ -11867,8 +11867,10 @@ func _buildings(list: PackedInt32Array, roads: Array):  # footprint indices
 			loading_tick(0.4 + 0.23 * li / maxf(later.size(), 1.0))
 		var eb := _fbd(e[0])
 		var under_city := 0.0  # b47 GEOMETRY: a lot partly under a City building gets the (cut) box, not a house through its wall
-		for v in _dt_overlaps(e[1]).values():
-			under_city += v
+		var ov := _dt_overlaps(e[1])
+		for bj in ov:
+			if not dt_skip.has(dt_list[bj].slug):  # City massing left out (_nb_reclaim: the house stands instead) is not a wall
+				under_city += ov[bj]
 		if under_city > 0.1 * _area(e[1]) or not _house(eb, e[1], fronts, e[4]):
 			_extrude(e[2], e[1], e[3])
 			_murals(eb, e[1], e[3])
