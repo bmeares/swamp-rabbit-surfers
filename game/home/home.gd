@@ -292,7 +292,7 @@ func _quiet() -> bool:
 	if c and is_instance_valid(c.get("mission_complete")) and c.mission_complete.has_method("active") and c.mission_complete.active(): return false
 	var life = main.get("lifestyle")
 	if life and life.director and (is_instance_valid(life.director.panel) or not life.director.queue.is_empty()): return false
-	return not ControllerUI.blocks_gameplay() or placing != null
+	return not ControllerUI.blocks_gameplay() and placing == null  # b48: toasts wait until decorating is done
 
 func toast(kicker: String, title: String, line := "", secs := 4.2):
 	var ix := get_node_or_null("/root/Interact")
@@ -963,7 +963,7 @@ func _lamp_tune():
 		l.omni_range = lerpf(3.4, 4.6, nk)
 		l.light_color = Color("ffcf8f").lerp(Color("ffb468"), nk * 0.6)
 
-# --- placement (home/placement.gd is the bar and input; the 3D cursor, ghost and camera live here) --------------------
+# --- placement (home/placement.gd is the b48 editor: drawer, legend and input; the 3D cursor, ghost and camera live here) --------------------
 func begin_placement(item_id := ""):
 	if not (inside and _life_inside_mine()) or placing: return
 	var life = main.lifestyle
@@ -991,12 +991,27 @@ func begin_placement(item_id := ""):
 	held_from = {}
 	rot = 0
 	cursor = {"wall": -1, "c": Vector2i(9, 7), "u": 0}
+	if item_id != "" and stored_n(item_id) > 0: hold_new(item_id)   # b48: before the editor builds, so it opens holding it
 	placing = load("res://home/placement.gd").new()
 	placing.home = self
 	life.layer.add_child(placing)
 	life.panel = placing
-	if item_id != "" and stored_n(item_id) > 0: hold_new(item_id)
 	main.msg = ""
+	_hide_banners(true)
+
+# b48: banners (the key gift, mail, trophies, sightings) sit top right, over the decorating room; hide them while it is open
+var _banners_hidden := false
+func _hide_banners(off: bool):
+	var ix := get_node_or_null("/root/Interact")
+	var ex = ix.get("explore") if ix else null
+	var layer = ex.get("ui") if ex else null
+	if not (layer is CanvasLayer): return
+	if off:
+		_banners_hidden = layer.visible
+		layer.visible = false
+	elif _banners_hidden:
+		layer.visible = true
+		_banners_hidden = false
 
 # b40: the overview turns a little either way (Z / X, the right stick, the bar's Turn button) to see behind tall pieces;
 # the front wall stays the cut-away one, so the cursor keeps the room's axes. It glides there.
@@ -1046,6 +1061,7 @@ func end_placement():
 	_hl = null
 	_grid = null
 	_ghost_id = ""
+	_hide_banners(false)
 	if is_instance_valid(room): room.show_front(true)
 	var p: Node3D = main.me()
 	if p:

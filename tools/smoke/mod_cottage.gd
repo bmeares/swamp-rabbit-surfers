@@ -65,14 +65,12 @@ func run(s):
 			var screen: Rect2 = s.root.get_visible_rect()
 			var rect: Rect2 = placement.get_global_rect()
 			s.check(screen.encloses(rect), "actual decorating card fits %dx%d" % [resolution.x, resolution.y])
-			var buttons_inside := true
+			var buttons_inside: bool = screen.encloses(placement.side.get_global_rect()) and screen.encloses(placement.foot.get_global_rect())
 			for button in placement.bar.get_children():
-				if button is Button and not rect.encloses(button.get_global_rect()): buttons_inside = false
-			s.check(buttons_inside, "actual pad decorating buttons stay within card at %dx%d" % [resolution.x, resolution.y])
-			var visible_labels := ""
-			for button in placement.bar.get_children():
-				if button is Button: visible_labels += button.text + " "
-			s.check(visible_labels.contains("A") and visible_labels.contains("LB") and visible_labels.contains("RB") and visible_labels.contains("Y") and placement.hint.text.contains("D-pad"), "decorating controls clearly label pad actions")
+				if button is Button and not placement.foot.get_global_rect().encloses(button.get_global_rect()): buttons_inside = false
+			s.check(buttons_inside, "actual pad decorating drawer and legend stay on screen at %dx%d" % [resolution.x, resolution.y])
+			var legend: String = placement.legend_text()  # b48 editor: glyph + label per button
+			s.check(legend.contains("A ") and legend.contains("LB RB") and legend.contains("Y ") and legend.contains("B ") and placement.hint.text.contains("D-pad"), "decorating controls clearly label pad actions")
 	home.end_placement()
 	home.open_catalog("Storage")
 	await s.frames(6)

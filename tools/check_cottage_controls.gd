@@ -441,47 +441,7 @@ func run():
 	var home := FakeHome.new()
 	home.main = main
 	main.add_child(home)
-	var viewport := SubViewport.new()
-	viewport.size = Vector2i(1280, 800)
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	root.add_child(viewport)
-	var placement: Control = load("res://home/placement.gd").new()
-	placement.home = home
-	home.placing = placement
-	viewport.add_child(placement)
-	placement.set_process(false)
-	for resolution in [Vector2i(1280, 800), Vector2i(1152, 720)]:
-		viewport.size = resolution
-		placement._layout()
-		for frame in 8: await process_frame
-		if rendering:
-			await RenderingServer.frame_post_draw
-			viewport.get_texture().get_image().save_png("/tmp/cottage-controls-decorating-%dx%d.png" % [resolution.x, resolution.y])
-		var rect := placement.get_global_rect()
-		check(rect.position.x >= 0 and rect.position.y >= 0 and rect.end.x <= resolution.x and rect.end.y <= resolution.y, "decorating card fits %dx%d (%s)" % [resolution.x, resolution.y, rect])
-		var buttons_fit := true
-		for child in placement.bar.get_children():
-			if child is Button and not rect.encloses(child.get_global_rect()): buttons_fit = false
-		check(buttons_fit, "decorating buttons stay inside card at %dx%d" % [resolution.x, resolution.y])
-	for button in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_A, JOY_BUTTON_Y, JOY_BUTTON_X, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
-		var e := InputEventJoypadButton.new()
-		e.button_index = button
-		e.pressed = true
-		placement._input(e)
-	check(home.calls.size() == 6 and home.calls[0][0] == "move" and home.calls[1][0] == "place" and home.calls[2][0] == "rotate" and home.calls[3][0] == "store" and home.calls[4] == ["cycle", -1] and home.calls[5] == ["cycle", 1], "controller D-pad/A/Y/X/LB/RB routes to decorating actions")
-	check(placement.is_capturing_shoulder_input(), "decorating captures shoulder buttons")
-	var cancel_event := InputEventJoypadButton.new()
-	cancel_event.button_index = JOY_BUTTON_B
-	cancel_event.pressed = true
-	placement._input(cancel_event)
-	check(home.calls[-1][0] == "cancel" and main._pause_escape_frame >= 0, "controller B cancels held piece and consumes pause input")
-	var catalog_event := InputEventJoypadButton.new()
-	catalog_event.button_index = JOY_BUTTON_START
-	catalog_event.pressed = true
-	placement._input(catalog_event)
-	check(home.calls[-2][0] == "end" and home.calls[-1][0] == "catalog", "controller Start opens interior catalog")
-	home.placing = null
-	viewport.free()
+	# b48: the decorating editor (home/placement.gd) needs the real Home; tools/check_home_editor.gd drives it with input actions.
 	home.decor = JSON.parse_string(FileAccess.get_file_as_string("res://home/decor.json"))
 	home.add_to_group("home")
 	life.catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/lifestyle.json"))
