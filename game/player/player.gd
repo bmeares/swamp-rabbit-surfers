@@ -381,6 +381,8 @@ var speed := 0.0            # synced so remote riders animate
 var throttle := 0.0         # synced: pedal vs coast
 var allowed: Array = ["walk"]  # set by main from the save; debug builds may cycle everything
 var jet_strafe := 0.0
+var carried_by = null        # b52 CARRY: player/carry.gd, the local rider whose trishaw / jetpack carries this one
+var carrying = null          # b52 CARRY: the passenger this rider carries
 var jet_fire := 0.0          # b52 JETFX: synced flame size for player/jet_flame.gd (0 off, ~0.35 pilot, 1 full thrust)
 var _jet_push := 0.0
 var _mode_hold := 0.0
@@ -859,6 +861,7 @@ func _physics_process(dt):
 func _physics_process_body(dt):
 	if is_multiplayer_authority():
 		jet_fire = 0.0  # b52 JETFX: the jetpack branch of _drive relights it; parked / menus / knocked = no flame
+		CARRY.tick(self, dt)  # b52 CARRY: Interact by a friend's trishaw / jetpack rides along (parks this rider)
 		if parked:
 			_blocked_move_s = 0.0
 			_mode_input(dt)  # closes a held picker when a seat, bus or glide takes control
@@ -931,6 +934,7 @@ func _post_visual(dt: float):
 
 # --- b40 FEEL -------------------------------------------------------------------------------------------------------
 const PUFF = preload("res://player/hop_puff.gd")
+const CARRY = preload("res://player/carry.gd")  # b52 CARRY
 
 # Lean into a turn on wheels: the roll a real rider needs for this speed and yaw rate (atan(v w / g)), capped per vehicle
 # and eased, from the synced rotation so remote riders lean too. Upright when parked, knocked down or doing air tricks.
@@ -1141,7 +1145,7 @@ func _drive(dt):
 		# Shift / L3 (the sprint action) descends in the air, same rate as Ctrl (jet_down, kept as an alias); Space still wins
 		var descend: bool = (_ip("sprint") or (InputMap.has_action(_act("jet_down")) and _ip("jet_down"))) and not floor
 		if thrusting:
-			vy = move_toward(velocity.y, JET_CLIMB, JET_ACCEL * dt)
+			vy = move_toward(velocity.y, JET_CLIMB * (0.75 if is_instance_valid(carrying) else 1.0), JET_ACCEL * dt)  # b52 CARRY: a passenger slows the climb
 			if not free_play:
 				fuel = maxf(0.0, fuel - JET_BURN * gear_fuel * dt)
 		elif floor:
