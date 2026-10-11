@@ -22,7 +22,7 @@ Audio asset checks verify final encoded files: music approximately -21 LUFS, pea
 
 Native Mac Metal captures cover both rider builds, drive/coast poses, all three wardrobe items, Cup/results cards and exact phone/short-landscape Friends viewports. Native fixture viewport mismatches were corrected before accepting evidence. Screenshot stalls are excluded from performance claims.
 
-Final cache bake passes: all four quality tiers reconstruct successfully; 1,107 shared chunks, 51,583,057 compressed bytes. Three tiers reused their valid cache; Ultra rebuilt. Log: `build/b53-bake-verified.log`. Six-view performance, release gate, packages and publication evidence follow when complete. Evidence: `build/b53-audit/`, `build/checks/`, `build/b53-*.log`.
+Final cache bake passes: all four quality tiers reconstruct successfully; 1,107 shared chunks, 51,583,057 compressed bytes. Three tiers reused their valid cache; Ultra rebuilt. Log: `build/b53-bake-verified.log`. Six-view performance, release gate, packages and publication evidence follow below. Evidence: `build/b53-audit/`, `build/checks/`, `build/b53-*.log`.
 
 ## Next priorities
 
@@ -44,10 +44,18 @@ The first full gate caught enlarged-UI Wardrobe overflow and metric units in the
 
 `SMOKE SUITE PASS: 21 modules in 262 s (logs build/smoke/20261011-170924)`
 
-This is the full required gate after the final game/fixture edits; save reload, streaming, title UI and US locale all pass. Earlier failed gate: `build/smoke/20261011-170427` (only the documented Wardrobe/locale issues). Final summary: `build/b53-audit/smoke-release-final.log`. Exports and updater/publication checks follow.
+This is the full required gate after the final game/fixture edits; save reload, streaming, title UI and US locale all pass. Earlier failed gate: `build/smoke/20261011-170427` (only the documented Wardrobe/locale issues). Final summary: `build/b53-audit/smoke-release-final.log`. Exports and updater/publication checks also pass, as recorded below.
 
 ## Packages
 
 `build_release.py --build b53` completed: Linux, macOS, Windows and signed Android 2.26.0 packages with checksums. Generated-asset presence, desktop/Android resource loading and Linux binary smoke pass. Android verifies 5,700 generated files, 344 texture aliases and 4,412 dependency resources. Logs: `build/b53-build.log` and `build/b53-qa/`. Platform export checks are not Windows/Android device gameplay tests.
 
-Small launchers pass (Android 32,401,656 bytes; Linux bootstrap 4,524,024 bytes). ABI-3 updater fixture passes signed downloads, cancellation, cumulative/skipped-version patching, hash/signature rejection, fallback, repair, failed-boot recovery, legacy ABI-2 banner and nonblocking timeout. Logs: `build/b53-launchers.log`, `build/b53-updater.log`. Publication is authorized and follows this implementation commit.
+Small launchers pass (Android 32,401,656 bytes; Linux bootstrap 4,524,024 bytes). ABI-3 updater fixture passes signed downloads, cancellation, cumulative/skipped-version patching, hash/signature rejection, fallback, repair, failed-boot recovery, legacy ABI-2 banner and nonblocking timeout. Logs: `build/b53-launchers.log`, `build/b53-updater.log`. Implementation commit: `0352be3`, pushed to `main` before publication.
+
+## Published and verified
+
+Published **2.26.0** on `stable-abi3.json`: https://bmeares.com/greenville/update/ . All three update platforms have patches from all 11 compatible prior versions (33 patches total). `check_updater.py --published` reconstructs every exact signed target successfully: `PUBLISHED PASS 2.26.0`. The ABI-2 channel remains 2.19.1 with its fresh-install banner pointing to current installers.
+
+Public HTTP verification passes: bundled-key signature, version/ABI, three content pack lengths, all four installer lengths and the version on the landing page. Desktop content is 436,261,064 bytes; Android content is 263,430,532 bytes. Desktop patch from 2.25.0 is 38,822,937 bytes; Android is 45,107,116 bytes. Logs: `build/b53-publish.log`, `build/b53-published-check.log`, `build/b53-public-http.log`.
+
+Existing unrelated untracked files were preserved. All requested release work is committed and published; future feature priorities and hardware-validation limits are stated above.
