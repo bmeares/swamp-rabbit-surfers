@@ -1,6 +1,11 @@
 extends Node3D
 # Session-only competitive games. The host owns checkpoints, pickups, hits, scores and round clock.
 # Movement remains peer owned like co-op; authoritative effects are applied by the target's owner.
+const TOUCH_PATH := "res://ui/touch_controls.gd"
+const TOUCH_SCROLL = preload("res://ui/touch_scroll.gd")
+const SESSION_CONFIG = preload("res://party/session_config.gd")
+const ARENA_CAMERA = preload("res://party/arena_camera.gd")
+const PLAYLIST = preload("res://party/playlist.gd")
 const RESULTS_SECONDS := 4.0
 const MAX_PLAYERS := 6
 const CIRCUIT := ["race","bumper","shootout"]
@@ -12,7 +17,12 @@ const LOADOUTS := {
  "cruiser": {"speed":16.0,"accel":14.0,"turn":95.0,"hops":1},
 }
 const WEAPONS := {"foam": {"speed":24.0,"cooldown":0.45,"push":9.0}, "paint": {"speed":32.0,"cooldown":0.7,"push":12.0}, "pickleball": {"speed":19.0,"cooldown":0.3,"push":7.0}}
-const TOWER := Vector3(51, 76.9, -87)
+const TOWER_ROOF_Y := 76.68
+# The temporary raised deck clears the roof terrace trees (crest ~80.23m).
+const TOWER := Vector3(51, 82.6, -87)
+# Open Unity Park lawn; all stations/spawns stay inside this playable footprint.
+const SHOOTOUT_CENTER := Vector2(-950,-455)
+const SHOOTOUT_RADIUS := 18.0
 const COURSES := {
  "falls": {"name":"Falls Park dash", "points":[Vector2(-130,-181.9),Vector2(-103.6,-126.4),Vector2(-75.8,-86.6),Vector2(-54,-54.4),Vector2(-28.7,-16.8),Vector2(-12.6,5.5),Vector2(-4.1,27.6),Vector2(-20.9,58.4),Vector2(-38,97.6),Vector2(-63.7,126)]},
  "downtown": {"name":"Main Street sprint", "points":[Vector2(1.2,-81.5),Vector2(12.6,-101.1),Vector2(19.5,-115),Vector2(59.8,-222.6),Vector2(70.1,-250.2),Vector2(80.2,-277.2),Vector2(96.3,-320.3),Vector2(103.2,-338.6),Vector2(116.2,-373.4),Vector2(135.9,-426.2),Vector2(149.2,-461.6)]},
@@ -34,13 +44,13 @@ var _label: Label
 var panel: Control
 var _menu_layer: CanvasLayer
 var _results_controls: VBoxContainer
+var _results_scroll: ScrollContainer
 var _result_card: Panel
 var _result_title: Label
 var _result_accent: ColorRect
 var _sync := 0.0
 var _clock := 0.0
-var _shared_before := false
-var _split_forced := false
+var _arena_camera: Node
 var _last_kind := "race"
 var _last_course := "falls"
 var _last_config := {}
@@ -50,6 +60,9 @@ var _cup_start_kind := "race"
 var _cup_start_course := "falls"
 var _request_wait := 0.8
 var notice := ""
+var _vote_selection := {}
+var _vote_preview := {}
+var _vote_rows := {}
 
 func exploration_position(rider: Node3D) -> Vector3:
  var d: Dictionary = participants.get(_id(rider),{})
@@ -71,6 +84,11 @@ func active() -> bool:
 
 func _ready():
  name = "Party"
+ var remembered := SESSION_CONFIG.read_saved()
+ if not remembered.is_empty():
+  _last_config=normalized_config(remembered.config)
+  _last_kind=remembered.kind
+  _last_course=remembered.course
  # Watch the host's menu pause even while normal world physics is held.
  process_mode=Node.PROCESS_MODE_ALWAYS
  _hud = CanvasLayer.new()
@@ -138,7 +156,8 @@ static func normalized_config(c: Dictionary) -> Dictionary:
  if vehicle not in ["bike","ebike","skates","scooter","cargo_bike","trishaw","longboard","bmx"]: vehicle = "bike"
  var twist:=str(c.get("twist","standard"))
  if twist not in ["standard","extra_hop","foam_only"]: twist="standard"
- return {"build":build,"vehicle":vehicle,"duration":clampf(float(c.get("duration",60)),30,300),"gentle":bool(c.get("gentle",false)),"score_target":clampi(int(c.get("score_target",10)),3,30),"circuit_rounds":6 if int(c.get("circuit_rounds",0))==6 else 0,"twist":twist}
+ var playlist := PLAYLIST.sanitize(c.get("playlist",[]))
+ return {"arena_camera":"split" if c.get("arena_camera","shared")=="split" else "shared","playlist":playlist,"course_vote":bool(c.get("course_vote",true)),"build":build,"vehicle":vehicle,"duration":clampf(float(c.get("duration",60)),30,300),"gentle":bool(c.get("gentle",false)),"score_target":clampi(int(c.get("score_target",10)),3,30),"circuit_rounds":playlist.size() if not playlist.is_empty() else 6 if int(c.get("circuit_rounds",0))==6 else 0,"twist":twist}
 
 func start_round(kind: String, course := "falls", config := {}, continuing := false) -> bool:
  if not _authority() or kind not in ["race","bumper","shootout"]: return false
@@ -155,9 +174,12 @@ func start_round(kind: String, course := "falls", config := {}, continuing := fa
     notice="Everyone needs to be outside, standing or riding, before a party game."
   if notice!="": return false
  _clear_stage()
+ _last_config = normalized_config(config)
+ if not continuing and not _last_config.playlist.is_empty():
+  kind = _last_config.playlist[0].kind
+  course = _last_config.playlist[0].course
  _last_kind = kind
  _last_course = course
- _last_config = normalized_config(config)
  _stage_number=_stage_number+1 if continuing else 1
  if not continuing and int(_last_config.circuit_rounds)>0:
   scores.clear()
@@ -177,6 +199,7 @@ func start_round(kind: String, course := "falls", config := {}, continuing := fa
   i += 1
  state = {"kind":kind,"course":course,"config":_last_config,"phase":"countdown","countdown":3.0,"remaining":_last_config.duration,"roster":roster,"starting_count":roster.size(),"round":_round,"stage_number":_stage_number,"elapsed":0.0,"spectators":spectators}
  _publish()
+ if not continuing: SESSION_CONFIG.write_saved(kind,course,_last_config)
  return true
 
 func rematch() -> bool:
@@ -185,8 +208,13 @@ func rematch() -> bool:
 
 func _clear_stage():
  _close_menu()
- if is_instance_valid(_results_controls): _results_controls.queue_free()
+ if is_instance_valid(_results_scroll): _results_scroll.queue_free()
+ elif is_instance_valid(_results_controls): _results_controls.queue_free()
+ _results_scroll=null
  _results_controls=null
+ _vote_selection.clear()
+ _vote_preview.clear()
+ _vote_rows.clear()
  for d in participants.values():
   var rider = d.ref.get_ref()
   if not is_instance_valid(rider): continue
@@ -199,6 +227,7 @@ func _clear_stage():
  _world=null
 
 func stop_round():
+ if is_instance_valid(_arena_camera): _arena_camera.stop()
  _clear_stage()
  for id in participants:
   var d: Dictionary = participants[id]
@@ -220,10 +249,6 @@ func stop_round():
    r.knock_t = 0.0
    r._cam_fresh = true
  participants.clear()
- if _split_forced and main and main.get("coop"):
-  main.coop.shared = _shared_before
-  for m in main.coop.members: main.coop._ensure_camera(m)
- _split_forced = false
  state = {}
  projectiles.clear()
  stations.clear()
@@ -243,7 +268,7 @@ func _spawn(id: String, index: int) -> Vector3:
  if state.kind == "bumper":
   return TOWER + Vector3(cos(index*TAU/maxi(2,state.roster.size()))*5,0,sin(index*TAU/maxi(2,state.roster.size()))*5)
  if state.kind == "shootout":
-  return _ground(Vector2(66,-50)+Vector2(cos(index*TAU/maxi(2,state.roster.size())),sin(index*TAU/maxi(2,state.roster.size())))*18)
+  return _ground(SHOOTOUT_CENTER+Vector2(cos(index*TAU/maxi(2,state.roster.size())),sin(index*TAU/maxi(2,state.roster.size())))*(SHOOTOUT_RADIUS*0.55))
  var at := _ground(COURSES[state.course].points[0])
  return at + Vector3((index%4-1.5)*2.2,0,3.0+floorf(index/4.0)*3)
 
@@ -286,12 +311,12 @@ func _prepare():
     toy.position=Vector3(0.38,1.05,-0.45)
     r.add_child(toy)
   i += 1
- if main.get("coop") and main.coop.active() and not _split_forced:
-  _shared_before = main.coop.shared
-  _split_forced = true
-  main.coop.shared = false
-  for m in main.coop.members: main.coop._ensure_camera(m)
  if not is_instance_valid(_world): _build_world()
+ if not is_instance_valid(_arena_camera):
+  _arena_camera=ARENA_CAMERA.new()
+  add_child(_arena_camera)
+  _arena_camera.start(self)
+ _arena_camera.sync()
 
 func _mesh(mesh: Mesh, at: Vector3, color: Color, parent: Node) -> MeshInstance3D:
  var m := MeshInstance3D.new()
@@ -343,6 +368,7 @@ func _build_world():
    if i>0 and i<pts.size()-1: _station(at,"gift","Mystery picnic")
  elif state.kind == "bumper":
   var body := StaticBody3D.new()
+  body.name="BumperPlatform"
   var shape := CollisionShape3D.new()
   shape.shape = CylinderShape3D.new()
   shape.shape.radius = 10.5
@@ -355,19 +381,32 @@ func _build_world():
   floor_mesh.bottom_radius = 10.5
   floor_mesh.height = 0.35
   _mesh(floor_mesh,Vector3.ZERO,Color("487a7d"),body)
-  _sign(TOWER,"FALLS TOWER · BUMPER BIKES\nStay on the rooftop!")
+  # Visible load-bearing posts attach the session deck to the existing rooftop.
+  # The solid play surface separates riders from furniture below. The edge
+  # stays open so every rider can be bumped off equally.
+  var support_height := TOWER.y-0.875-TOWER_ROOF_Y
+  for index in 6:
+   var support := CylinderMesh.new()
+   support.top_radius=0.28
+   support.bottom_radius=0.40
+   support.height=support_height
+   _mesh(support,Vector3(TOWER.x+cos(index*TAU/6)*6,TOWER_ROOF_Y+support_height*0.5,TOWER.z+sin(index*TAU/6)*6),Color("384b52"),_world)
+  var rim := TorusMesh.new()
+  rim.inner_radius=10.15
+  rim.outer_radius=10.35
+  _mesh(rim,TOWER-Vector3.UP*0.50,Color("e8c547"),_world)
   for i in 16:
    var sphere := SphereMesh.new()
    sphere.radius = 0.3
    sphere.height = 0.6
    _mesh(sphere,TOWER+Vector3(cos(i*TAU/16)*10.4,0,sin(i*TAU/16)*10.4),COLORS[i%4],_world)
  else:
-  var origin := Vector2(66,-50)
+  var origin := SHOOTOUT_CENTER
   for i in 6:
-   var at := _ground(origin+Vector2(cos(i*TAU/6),sin(i*TAU/6))*24)
+   var at := _ground(origin+Vector2(cos(i*TAU/6),sin(i*TAU/6))*(SHOOTOUT_RADIUS*0.72))
    var foam_only: bool=state.config.get("twist","standard")=="foam_only"
    _station(at,"foam" if foam_only else ["foam","paint","pickleball"][i%3],"%s station" % ("Foam" if foam_only else ["Foam","Paint","Pickleball"][i%3]))
-   _station(_ground(origin+Vector2(cos((i+0.5)*TAU/6),sin((i+0.5)*TAU/6))*31),["bike","skates","scooter","longboard","bmx","bike"][i],"Borrow wheels · Interact")
+   _station(_ground(origin+Vector2(cos((i+0.5)*TAU/6),sin((i+0.5)*TAU/6))*(SHOOTOUT_RADIUS*0.91)),["bike","skates","scooter","longboard","bmx","bike"][i],"Borrow wheels · Interact")
 
 func _station(at: Vector3, kind: String, title: String):
  stations.append({"at":at,"kind":kind})
@@ -404,6 +443,7 @@ func receive_state(s: Dictionary, totals: Dictionary):
  state = s.duplicate(true)
  scores = totals.duplicate(true)
  _prepare()
+ if state.get("phase","")=="results" and not is_instance_valid(_results_controls) and DisplayServer.get_name()!="headless": _show_result_controls()
 
 func _publish():
  _prepare()
@@ -416,6 +456,7 @@ func _disconnected(peer: int):
 func _remove_rider(id: String):
  if not state.is_empty() and _authority():
   state.roster.erase(id)
+  state.get("votes",{}).erase(id)
   state.get("spectators",[]).erase(id)
   state.get("ranking",[]).erase(id)
   state.get("cup_ranking",[]).erase(id)
@@ -582,12 +623,12 @@ func _physics_process(dt: float):
   if r==null or d.eliminated: continue
   if state.kind == "race": _race_tick(id,r,d,dt)
   elif state.kind == "bumper":
-   if r.global_position.y<TOWER.y-3.5 or Vector2(r.global_position.x-TOWER.x,r.global_position.z-TOWER.z).length()>12:
+   if r.global_position.y<TOWER.y-1.6 or Vector2(r.global_position.x-TOWER.x,r.global_position.z-TOWER.z).length()>12:
     d.eliminated = true
     d.finish = state.elapsed
     _effect(id,"respawn",TOWER+Vector3(0,5,0),Vector2.ZERO)
   else:
-   if r.global_position.distance_to(_ground(Vector2(66,-50)))>85:
+   if Vector2(r.global_position.x,r.global_position.z).distance_to(SHOOTOUT_CENTER)>SHOOTOUT_RADIUS+10.0:
     _respawn(id)
  if state.kind == "bumper": _bumper_tick(riders)
  if state.kind == "shootout": _projectile_tick(dt,riders)
@@ -603,8 +644,8 @@ func _sync_state(dt: float):
 
 func advance_stage() -> bool:
  if not _authority() or state.get("phase","")!="results" or state.get("cup_complete",false): return false
- var course: String=_last_course
- if state.next_kind=="race": course=str(COURSES.keys()[(COURSES.keys().find(_last_course)+1)%COURSES.size()])
+ var course: String=state.get("scheduled_course",_last_course)
+ if state.get("vote_open",false): course=PLAYLIST.winner(state.get("votes",{}),state.roster,course)
  return start_round(str(state.next_kind),course,_last_config,true)
 
 func _race_tick(id: String, r: Node3D, d: Dictionary, dt: float):
@@ -731,12 +772,21 @@ func _finish():
  state.phase="results"
  state.next_in=RESULTS_SECONDS
  state.next_kind=CIRCUIT[(CIRCUIT.find(state.kind)+1)%CIRCUIT.size()]
+ state.scheduled_course=str(COURSES.keys()[(COURSES.keys().find(_last_course)+1)%COURSES.size()]) if state.next_kind=="race" else _last_course
+ var playlist: Array=state.config.get("playlist",[])
+ if int(state.stage_number)<playlist.size():
+  var upcoming: Dictionary=playlist[int(state.stage_number)]
+  state.next_kind=upcoming.kind
+  state.scheduled_course=upcoming.course
+ state.votes={}
+ state.vote_open=bool(state.config.get("course_vote",true)) and state.next_kind=="race"
  var ranked: Array = state.roster.keys()
  ranked.sort_custom(_ahead)
  state.ranking=ranked
  for i in ranked.size(): scores[ranked[i]]=int(scores.get(ranked[i],0))+maxi(1,ranked.size()-_place(i)+1)
  if int(state.config.get("circuit_rounds",0))>0 and int(state.stage_number)>=int(state.config.circuit_rounds):
   state.cup_complete=true
+  state.vote_open=false
   state.next_in=0.0
   var podium: Array=state.roster.keys()
   podium.sort_custom(func(a,b): return int(scores.get(a,0))>int(scores.get(b,0)))
@@ -763,28 +813,51 @@ func local_hud_area() -> Rect2:
  var size:=get_viewport().get_visible_rect().size
  var count:int=main.local_riders().size() if main else 1
  var coop: Node=main.get("coop") if main else null
+ if coop and coop.has_method("effective_shared") and coop.effective_shared(): return Rect2(Vector2.ZERO,size)
  if coop and coop.has_method("_rects"): return coop._rects(count,size)[0]
  if count<=1: return Rect2(Vector2.ZERO,size)
  var cols:int=3 if count>4 and size.x>=size.y else 2 if count>2 or size.x>=size.y else 1
  return Rect2(Vector2.ZERO,Vector2(size.x/cols,size.y/ceili(float(count)/cols)))
 
+func _party_dp() -> float:
+ return TOUCH_SCROLL.dp(get_viewport()) if load(TOUCH_PATH).wanted() else 1.0
+
+func _party_theme(dp: float) -> Theme:
+ if not main or not main.get("menus"): return null
+ var result: Theme=main.menus.touch_theme(dp) if load(TOUCH_PATH).wanted() else main.menus.make_theme()
+ if load(TOUCH_PATH).wanted():
+  # Round upward so small physical viewports retain the 14px body-text floor.
+  var physical_scale:=maxf(0.01,get_viewport().get_final_transform().y.length())
+  var body_size:=maxi(ceili(15*dp),ceili(14.0/physical_scale))
+  result.default_font_size=body_size
+  result.set_font_size("font_size","Label",body_size)
+  result.set_font_size("font_size","LineEdit",ceili(17*dp))
+ return result
+
+func _touch_targets(node: Node, dp: float):
+ if not load(TOUCH_PATH).wanted(): return
+ if node is BaseButton or node is SpinBox:
+  node.custom_minimum_size.y=maxf(node.custom_minimum_size.y,52*dp)
+ for child in node.get_children(): _touch_targets(child,dp)
+
 func _hud_text():
  if _label==null: return
+ var dp:=_party_dp()
  var results: bool=state.phase=="results"
  for decoration in [_result_card,_result_title,_result_accent]: decoration.visible=results
  _label.add_theme_constant_override("outline_size",2 if results else 7)
  _label.add_theme_color_override("font_color",Color("f4ead8") if results else Color.WHITE)
- _label.position=Vector2(20,70)
- _label.add_theme_font_size_override("font_size",19)
- _label.size.x=maxf(200,get_viewport().get_visible_rect().size.x-40)
+ _label.position=Vector2(20,70)*dp
+ _label.add_theme_font_size_override("font_size",roundi(19*dp))
+ _label.size.x=maxf(200*dp,get_viewport().get_visible_rect().size.x-40*dp)
  if results:
   var view:=get_viewport().get_visible_rect().size
-  if view.y<=420: _label.add_theme_font_size_override("font_size",18)
-  _label.position=Vector2(32,114)
-  _label.size.x=minf(480,maxf(80,view.x-300)) if view.x>view.y else minf(480,view.x-64)
- var title: String = {"race":COURSES[state.course].name,"bumper":"Falls Tower bumper bikes","shootout":"Picnic playground shootout"}[state.kind]
+  if view.y/dp<=420: _label.add_theme_font_size_override("font_size",roundi(18*dp))
+  _label.position=Vector2(32,114)*dp
+  _label.size.x=minf(480*dp,maxf(80*dp,view.x-300*dp)) if view.x>view.y else minf(480*dp,view.x-64*dp)
+ var title: String = {"race":COURSES[state.course].name,"bumper":"Falls Tower bumper bikes","shootout":"Unity Park toy shootout"}[state.kind]
  var cup: bool=int(state.config.get("circuit_rounds",0))>0
- if cup: title+=" · Cup %d/6" % int(state.stage_number)
+ if cup: title+=" · Cup %d/%d" % [int(state.stage_number),int(state.config.circuit_rounds)]
  var lines := ["%s · %s" % [title,"GO IN %d" % ceili(state.countdown) if state.phase=="countdown" else "%ds" % ceili(state.remaining)]]
  for id in state.roster:
   var d: Dictionary = state.roster[id]
@@ -794,12 +867,12 @@ func _hud_text():
  if state.phase=="countdown": lines.insert(1,stage_goal())
  if state.phase!="results" and main.local_riders().size()>1:
   var area:=local_hud_area()
-  _label.position=area.position+Vector2(12,36)
-  _label.size.x=maxf(80,area.size.x-24)
-  _label.add_theme_font_size_override("font_size",15)
+  _label.position=area.position+Vector2(12,36)*dp
+  _label.size.x=maxf(80*dp,area.size.x-24*dp)
+  _label.add_theme_font_size_override("font_size",roundi((17 if load(TOUCH_PATH).wanted() else 15)*dp))
   var own: Node=main.me() if main.has_method("me") else main.local_riders()[0]
   var brief: String={"race":"Ring race","bumper":"Bumper bikes","shootout":"Toy shootout"}[state.kind]
-  if cup: brief+=" · %d/6" % int(state.stage_number)
+  if cup: brief+=" · %d/%d" % [int(state.stage_number),int(state.config.circuit_rounds)]
   var timer: String="GO IN %d" % ceili(state.countdown) if state.phase=="countdown" else "%ds" % ceili(state.remaining)
   var control: String="Last rider wins" if state.kind=="bumper" else "%s fire · %s gear" % [fire_prompt(),pickup_prompt()] if state.kind=="shootout" else "%s item · %s rescue" % [fire_prompt(),pickup_prompt()]
   if load("res://ui/input_prompts.gd").device()=="touch":
@@ -809,6 +882,8 @@ func _hud_text():
  if state.phase=="results":
   lines=[result_headline()] if state.get("cup_complete",false) else ["%s · %s in %ds" % [result_headline(),STAGE_NAMES[state.next_kind],ceili(float(state.next_in))]]
   if get_tree().paused or state.get("circuit_paused",false): lines.append("Circuit paused · Resume when everyone is ready")
+  if state.get("vote_open",false):
+   lines.append("Vote next race · %s · %d/%d voted" % [COURSES[PLAYLIST.winner(state.votes,state.roster,state.scheduled_course)].name,state.votes.size(),state.roster.size()])
   var standings:=_result_ranking()
   for i in standings.size():
    var id: String=standings[i]
@@ -818,9 +893,12 @@ func _hud_text():
  var me: Node=main.me() if main and main.has_method("me") else null
  if me and not state.roster.has(_id(me)): lines.append("You are spectating · A free spot joins you at the next stage")
  if state.get("circuit_paused",false) and not results: lines[lines.size()-1]="Host paused · Please wait"
+ if not results and is_instance_valid(_arena_camera) and _arena_camera.fallback_reason!="": lines.append(_arena_camera.fallback_reason)
  _label.text="\n".join(lines)
  _label.size.y=0
- if state.phase=="results": _layout_result_controls()
+ if state.phase=="results":
+  _refresh_vote_rows()
+  _layout_result_controls()
 
 func _close_menu():
  if is_instance_valid(_menu_layer):
@@ -843,13 +921,15 @@ func open_menu(host: Control = null) -> Control:
  panel.set_meta("on_back",_close_menu)
  panel.add_to_group("coop_join_panel")
  var size: Vector2 = get_viewport().get_visible_rect().size
- panel.position=Vector2(16,16)
- panel.size=Vector2(minf(700,size.x-32),size.y-32)
- if main and main.get("menus"): panel.theme=main.menus.make_theme()
+ var dp:=_party_dp()
+ panel.position=Vector2(16,16)*dp
+ panel.size=Vector2(minf(700*dp,size.x-32*dp),size.y-32*dp)
+ panel.theme=_party_theme(dp)
  layer.add_child(panel)
  var col := VBoxContainer.new()
- col.add_theme_constant_override("separation",10)
- var scroll := ScrollContainer.new()
+ col.add_theme_constant_override("separation",roundi(10*dp))
+ var scroll: ScrollContainer = TOUCH_SCROLL.new() if load(TOUCH_PATH).wanted() else ScrollContainer.new()
+ scroll.follow_focus=true
  scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
  panel.add_child(scroll)
  col.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -857,7 +937,7 @@ func open_menu(host: Control = null) -> Control:
  var title := Label.new()
  title.text="Party Mode · up to 6 friends"
  title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- title.add_theme_font_size_override("font_size",25)
+ title.add_theme_font_size_override("font_size",roundi(25*dp))
  col.add_child(title)
  var note := Label.new()
  note.text="Same screen or online room. Everyone gets equal gear.\n%s to fire or use a surprise. %s to borrow gear or rescue a race.\nInvite friends or add controllers from Friends." % [fire_prompt(),pickup_prompt()]
@@ -866,7 +946,7 @@ func open_menu(host: Control = null) -> Control:
  if state.get("phase","")=="results":
   var next_note:=Label.new()
   next_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-  next_note.text="Cup complete · Restart for six fresh rounds, or return to exploring." if state.get("cup_complete",false) else "Circuit paused · Next: %s · Resume to continue in %ds" % [STAGE_NAMES[state.next_kind],ceili(float(state.next_in))]
+  next_note.text="Cup complete · Restart for fresh rounds, or return to exploring." if state.get("cup_complete",false) else "Circuit paused · Next: %s · Resume to continue in %ds" % [STAGE_NAMES[state.next_kind],ceili(float(state.next_in))]
   col.add_child(next_note)
   var standings:=_result_ranking()
   for i in standings.size():
@@ -875,14 +955,21 @@ func open_menu(host: Control = null) -> Control:
    line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
    line.text="%d. %s · %d pts" % [_result_place(i),state.roster[id].name,scores[id]]
    col.add_child(line)
+ var course_label:=Label.new()
+ course_label.text="Starting race course · Arenas use their own fixed locations"
+ course_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ col.add_child(course_label)
  var course := OptionButton.new()
  for c in COURSES: course.add_item(COURSES[c].name)
+ course.selected=COURSES.keys().find(_last_course)
  col.add_child(course)
  var vehicle := OptionButton.new()
  for v in ["Bike","E-bike","Skates","Scooter","Cargo bike","Trishaw","Longboard","BMX"]: vehicle.add_item(v)
+ vehicle.selected=["bike","ebike","skates","scooter","cargo_bike","trishaw","longboard","bmx"].find(_last_config.get("vehicle","bike"))
  col.add_child(vehicle)
  var build := OptionButton.new()
  for v in ["Balanced · 2 hops","Nimble · 3 hops","Cruiser · 1 hop"]: build.add_item(v)
+ build.selected=LOADOUTS.keys().find(_last_config.get("build","balanced"))
  col.add_child(build)
  var tuning:=Label.new()
  tuning.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -895,17 +982,77 @@ func open_menu(host: Control = null) -> Control:
  explain.call()
  var gentle := CheckButton.new()
  gentle.text="Gentle play"
+ gentle.button_pressed=bool(_last_config.get("gentle",false))
  col.add_child(gentle)
  var format:=OptionButton.new()
  format.name="CircuitFormat"
  format.add_item("Endless circuit")
  format.add_item("Six-round cup")
- format.selected=1 if int(_last_config.get("circuit_rounds",0))>0 else 0
+ format.add_item("Custom playlist")
+ format.selected=2 if not _last_config.get("playlist",[]).is_empty() else 1 if int(_last_config.get("circuit_rounds",0))>0 else 0
  col.add_child(format)
  var format_note:=Label.new()
  format_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  format_note.text="Cup: two rounds of each game, fresh points, then a final podium. Endless: keep playing until you return."
  col.add_child(format_note)
+ var vote_toggle:=CheckButton.new()
+ vote_toggle.text="Vote next race during results"
+ vote_toggle.button_pressed=bool(_last_config.get("course_vote",true))
+ col.add_child(vote_toggle)
+ var arena_view:=OptionButton.new()
+ arena_view.name="ArenaCamera"
+ arena_view.add_item("Shared arena camera")
+ arena_view.add_item("Split arena cameras")
+ arena_view.selected=1 if _last_config.get("arena_camera","shared")=="split" else 0
+ col.add_child(arena_view)
+ var playlist_box:=VBoxContainer.new()
+ playlist_box.name="CustomPlaylist"
+ col.add_child(playlist_box)
+ var playlist_rows: Array=[]
+ var stage_count:=SpinBox.new()
+ stage_count.min_value=2
+ stage_count.max_value=PLAYLIST.MAX_STAGES
+ stage_count.step=1
+ stage_count.value=maxi(2,_last_config.get("playlist",[]).size())
+ stage_count.prefix="Stages: "
+ playlist_box.add_child(stage_count)
+ for index in PLAYLIST.MAX_STAGES:
+  var row:=BoxContainer.new()
+  row.vertical=load(TOUCH_PATH).wanted() and size.x/dp<760
+  row.add_theme_constant_override("separation",roundi(6*dp))
+  var stage_label:=Label.new()
+  stage_label.text="%d." % (index+1)
+  row.add_child(stage_label)
+  var game_choice:=OptionButton.new()
+  for game in CIRCUIT: game_choice.add_item(STAGE_NAMES[game])
+  game_choice.selected=index%CIRCUIT.size()
+  row.add_child(game_choice)
+  var course_choice:=OptionButton.new()
+  for c in COURSES: course_choice.add_item(COURSES[c].name)
+  row.add_child(course_choice)
+  var previous: Array=_last_config.get("playlist",[])
+  if index<previous.size():
+   game_choice.selected=CIRCUIT.find(previous[index].kind)
+   course_choice.selected=COURSES.keys().find(previous[index].course)
+  var explain_course:=func():
+   course_choice.disabled=CIRCUIT[game_choice.selected]!="race"
+   if course_choice.disabled:
+    course_choice.text="Falls Tower arena" if CIRCUIT[game_choice.selected]=="bumper" else "Unity Park arena"
+   else:
+    course_choice.text=course_choice.get_item_text(course_choice.selected)
+  game_choice.item_selected.connect(func(_selection): explain_course.call())
+  explain_course.call()
+  playlist_box.add_child(row)
+  playlist_rows.append({"row":row,"game":game_choice,"course":course_choice})
+ var update_playlist:=func():
+  playlist_box.visible=format.selected==2
+  course.visible=format.selected!=2
+  course_label.visible=format.selected!=2
+  format_note.text="Custom Cup: 2–12 stages in this order, fresh points, then a final podium. Course choices apply to races. Voting can replace the next race course; turn voting off to keep every authored course." if format.selected==2 else "Cup: two rounds of each game, fresh points, then a final podium. Endless: keep playing until you return. Race course choices affect races; bumper bikes use Falls Tower and shootout uses the Unity Park lawn."
+  for index in playlist_rows.size(): playlist_rows[index].row.visible=index<int(stage_count.value)
+ format.item_selected.connect(func(_index): update_playlist.call())
+ stage_count.value_changed.connect(func(_value): update_playlist.call())
+ update_playlist.call()
  var twist:=OptionButton.new()
  twist.name="RoundTwist"
  for label in ["Standard rules","Extra hop","Foam-only shootout"]: twist.add_item(label)
@@ -924,18 +1071,38 @@ func open_menu(host: Control = null) -> Control:
   tune.pressed.connect(func():
    choose_loadout(rider,{"vehicle":["bike","ebike","skates","scooter","cargo_bike","trishaw","longboard","bmx"][vehicle.selected],"build":LOADOUTS.keys()[build.selected]})
    tune.text="P%d · %s · %s" % [rider.coop_index if rider.coop_index>0 else 1,vehicle.get_item_text(vehicle.selected),LOADOUTS.keys()[build.selected]])
+ var start_selected:=func(kind: String):
+  var c: Dictionary={"vehicle":["bike","ebike","skates","scooter","cargo_bike","trishaw","longboard","bmx"][vehicle.selected],"build":LOADOUTS.keys()[build.selected],"gentle":gentle.button_pressed,"circuit_rounds":6 if format.selected==1 else 0,"twist":["standard","extra_hop","foam_only"][twist.selected]}
+  c.course_vote=vote_toggle.button_pressed
+  c.arena_camera="split" if arena_view.selected==1 else "shared"
+  if format.selected==2:
+   c.playlist=[]
+   for index in int(stage_count.value):
+    c.playlist.append({"kind":CIRCUIT[playlist_rows[index].game.selected],"course":COURSES.keys()[playlist_rows[index].course.selected]})
+  if not start_round(kind,COURSES.keys()[course.selected],c):
+   note.text=notice if notice!="" else "Only the host can start a game once everyone has joined."
+   return
+  _close_menu()
+  _resume_play()
+ var start_buttons: Array=[]
  for pair in [["race","Ring race"],["bumper","Rooftop bumper bikes"],["shootout","Toy shootout"]]:
   var b := Button.new()
   b.text=pair[1]
   b.disabled=not _authority()
   col.add_child(b)
-  b.pressed.connect(func():
-   var c: Dictionary={"vehicle":["bike","ebike","skates","scooter","cargo_bike","trishaw","longboard","bmx"][vehicle.selected],"build":LOADOUTS.keys()[build.selected],"gentle":gentle.button_pressed,"circuit_rounds":6 if format.selected==1 else 0,"twist":["standard","extra_hop","foam_only"][twist.selected]}
-   if not start_round(pair[0],COURSES.keys()[course.selected],c):
-    note.text=notice if notice!="" else "Only the host can start a game once everyone has joined."
-    return
-   _close_menu()
-   _resume_play())
+  start_buttons.append(b)
+  b.pressed.connect(func(): start_selected.call(pair[0]))
+ var custom_start:=Button.new()
+ custom_start.name="StartCustomCup"
+ custom_start.text="Start custom Cup"
+ custom_start.disabled=not _authority()
+ custom_start.pressed.connect(func(): start_selected.call("race"))
+ col.add_child(custom_start)
+ var update_start:=func():
+  custom_start.visible=format.selected==2
+  for button in start_buttons: button.visible=format.selected!=2
+ format.item_selected.connect(func(_index): update_start.call())
+ update_start.call()
  if not state.is_empty():
   var rem := Button.new()
   rem.text="Restart cup" if int(state.config.get("circuit_rounds",0))>0 else "Replay this stage"
@@ -951,17 +1118,30 @@ func open_menu(host: Control = null) -> Control:
  close.text="Back"
  close.pressed.connect(_close_menu)
  col.add_child(close)
+ _touch_targets(panel,dp)
  close.grab_focus()
  return panel
 
 func _show_result_controls():
- if is_instance_valid(_results_controls): _results_controls.queue_free()
+ if is_instance_valid(_results_scroll): _results_scroll.queue_free()
+ elif is_instance_valid(_results_controls): _results_controls.queue_free()
+ _results_scroll=TOUCH_SCROLL.new() if load(TOUCH_PATH).wanted() else ScrollContainer.new()
+ _results_scroll.follow_focus=true
+ _results_scroll.name="ResultActions"
+ _results_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+ _hud.add_child(_results_scroll)
  _results_controls=VBoxContainer.new()
- _results_controls.add_theme_constant_override("separation",8)
- _results_controls.custom_minimum_size.x=200
- if main and main.get("menus"): _results_controls.theme=main.menus.make_theme()
- _hud.add_child(_results_controls)
- if not _authority(): return
+ var dp:=_party_dp()
+ _results_controls.add_theme_constant_override("separation",roundi(8*dp))
+ _results_controls.custom_minimum_size.x=200*dp
+ _results_controls.theme=_party_theme(dp)
+ _results_controls.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ _results_scroll.add_child(_results_controls)
+ _add_vote_controls()
+ if not _authority():
+  _touch_targets(_results_controls,dp)
+  _layout_result_controls()
+  return
  var next:=Button.new()
  next.text="Restart cup" if state.get("cup_complete",false) else "Next stage"
  next.pressed.connect(func(): rematch() if state.get("cup_complete",false) else advance_stage())
@@ -974,29 +1154,126 @@ func _show_result_controls():
  leave.text="Return"
  leave.pressed.connect(stop_round)
  _results_controls.add_child(leave)
- next.grab_focus()
+ _touch_targets(_results_controls,dp)
+ if not state.get("vote_open",false): next.grab_focus()
  _layout_result_controls()
  call_deferred("_layout_result_controls")
 
 func _layout_result_controls():
+ var dp:=_party_dp()
  var view:=get_viewport().get_visible_rect().size
  var bounds:=Rect2(_label.position,Vector2(_label.size.x,_label.get_minimum_size().y))
  if is_instance_valid(_results_controls):
   if view.x>view.y:
-   _results_controls.position=Vector2(_label.position.x+_label.size.x+24,114)
+   _results_scroll.position=Vector2(_label.position.x+_label.size.x+24*dp,114*dp)
   else:
-   _results_controls.position=Vector2(32,_label.position.y+_label.get_minimum_size().y+20)
+   _results_scroll.position=Vector2(32*dp,_label.position.y+_label.get_minimum_size().y+20*dp)
+  var available:=Vector2(maxf(120*dp,view.x-_results_scroll.position.x-32*dp),maxf(50*dp,view.y-_results_scroll.position.y-28*dp))
+  _results_scroll.size=Vector2(minf(320*dp,available.x),minf(_results_controls.get_combined_minimum_size().y,available.y))
   if _results_controls.get_child_count()>0:
-   bounds=bounds.merge(Rect2(_results_controls.position,_results_controls.size.max(_results_controls.get_combined_minimum_size())))
+   bounds=bounds.merge(Rect2(_results_scroll.position,_results_scroll.size))
  _result_title.text="CUP COMPLETE" if state.get("cup_complete",false) else "ROUND RESULTS"
- _result_title.position=Vector2(32,66)
- _result_accent.position=Vector2(32,100)
+ _result_title.add_theme_font_size_override("font_size",roundi(22*dp))
+ _result_title.position=Vector2(32,66)*dp
+ _result_accent.position=Vector2(32,100)*dp
+ _result_accent.size=Vector2(52,3)*dp
  bounds=bounds.merge(Rect2(_result_title.position,_result_title.get_minimum_size()))
- _result_card.position=bounds.position-Vector2(16,14)
- _result_card.size=bounds.size+Vector2(32,30)
+ _result_card.position=bounds.position-Vector2(16,14)*dp
+ _result_card.size=bounds.size+Vector2(32,30)*dp
 
 func _resume_play():
  if main and main.get("menus") and main.menus.pause_ui:
   main.menus.pause_ui.queue_free()
   main.menus.pause_ui=null
  get_tree().paused=false
+
+# Ballots carry the round token: delayed packets never vote in another stage.
+func vote_course(rider: Node, course: String) -> bool:
+ if not is_instance_valid(rider) or not rider.is_multiplayer_authority(): return false
+ var id := _id(rider)
+ if not state.get("vote_open",false) or not state.roster.has(id) or not COURSES.has(course): return false
+ if _authority(): return _cast_vote(id,course,int(state.round),multiplayer.get_unique_id())
+ vote_up.rpc_id(1,id,course,int(state.round))
+ return true
+
+@rpc("any_peer","call_remote","reliable")
+func vote_up(id: String, course: String, round_id: int):
+ if _authority(): _cast_vote(id,course,round_id,multiplayer.get_remote_sender_id())
+
+func _cast_vote(id: String, course: String, round_id: int, sender: int) -> bool:
+ if not _authority() or state.get("phase","")!="results" or not state.get("vote_open",false): return false
+ if int(state.round)!=round_id or float(state.next_in)<=0 or not state.roster.has(id) or not COURSES.has(course): return false
+ var rider: Node=_riders().get(id)
+ if not is_instance_valid(rider) or rider.get_multiplayer_authority()!=sender: return false
+ state.votes[id]=course
+ _publish()
+ return true
+
+func _add_vote_controls():
+ if not state.get("vote_open",false): return
+ var hint := Label.new()
+ hint.text="Choose the next race course for each rider.\nChange during results." if load(TOUCH_PATH).wanted() else "Vote next race · ← / → then A\nKeyboard: 1 / 2 / 3 · Change during results"
+ hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ _results_controls.add_child(hint)
+ for rider in main.local_riders():
+  var id := _id(rider)
+  if not state.roster.has(id) or not rider.is_multiplayer_authority(): continue
+  var row := OptionButton.new()
+  row.name="CourseVote_"+id
+  row.clip_text=true
+  row.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+  for c in COURSES: row.add_item(COURSES[c].name)
+  row.selected=COURSES.keys().find(state.scheduled_course)
+  _vote_selection[id]=row.selected
+  _vote_rows[id]=row
+  _results_controls.add_child(row)
+  row.item_selected.connect(func(index):
+   _vote_selection[id]=index
+   _vote_preview.erase(id)
+   vote_course(rider,str(COURSES.keys()[index])))
+ _refresh_vote_rows()
+
+func _refresh_vote_rows():
+ for id in _vote_rows:
+  var row: OptionButton=_vote_rows[id]
+  if not is_instance_valid(row): continue
+  row.disabled=not state.roster.has(id)
+  if not row.disabled:
+   var voted: String=state.get("votes",{}).get(id,"")
+   row.text="%s · %s" % [state.roster[id].name,COURSES[voted].name if voted!="" else "Vote"]
+   row.tooltip_text="%s · %s" % [state.roster[id].name,COURSES[voted].name if voted!="" else "Choose the next race course"]
+   if _vote_preview.has(id):
+    var preview: String=str(COURSES.keys()[int(_vote_preview[id])])
+    row.text="%s · %s · A to vote" % [state.roster[id].name,COURSES[preview].name]
+    row.tooltip_text=row.text
+
+func _input(event: InputEvent):
+ if state.get("phase","")!="results" or not state.get("vote_open",false) or is_instance_valid(panel) or get_tree().paused: return
+ var rider: Node=null
+ if event is InputEventJoypadButton and event.pressed:
+  var coop: Node=main.get("coop")
+  if coop:
+   for member in coop.members:
+    if int(member.device)==event.device: rider=member.rider
+  if rider==null and event.device==0: rider=main.me()
+  if rider==null or not state.roster.has(_id(rider)):
+   if event.button_index in [JOY_BUTTON_A,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]: get_viewport().set_input_as_handled()
+   return
+  var id:=_id(rider)
+  var index:int=int(_vote_selection.get(id,COURSES.keys().find(state.scheduled_course)))
+  if event.button_index in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
+   index=posmod(index+(-1 if event.button_index==JOY_BUTTON_DPAD_LEFT else 1),COURSES.size())
+   _vote_selection[id]=index
+   _vote_preview[id]=index
+   if _vote_rows.has(id): _vote_rows[id].selected=index
+   _refresh_vote_rows()
+  elif event.button_index==JOY_BUTTON_A:
+   _vote_preview.erase(id)
+   vote_course(rider,str(COURSES.keys()[index]))
+  else: return
+  get_viewport().set_input_as_handled()
+ elif event is InputEventKey and event.pressed and not event.echo:
+  var keys: Array=[KEY_1,KEY_2,KEY_3]
+  if event.keycode in keys:
+   vote_course(main.me(),str(COURSES.keys()[keys.find(event.keycode)]))
+   get_viewport().set_input_as_handled()

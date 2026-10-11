@@ -1100,6 +1100,14 @@ func _drive(dt):
 			au.ring_bell(self)
 	throttle = _iax("move_back", "move_forward")
 	var steer := _iax("move_right", "move_left")
+	var arena_walk := false
+	if mode == "walk" and party and party.get("_arena_camera") and party._arena_camera.enabled():
+		arena_walk = true
+		var direction: Vector3 = party._arena_camera.walk_direction(Vector2(_iax("move_left", "move_right"), -throttle))
+		throttle = direction.length()
+		steer = 0.0
+		if throttle > 0.01:
+			rotation.y = atan2(-direction.x, -direction.z)
 	if CAMTUNE_ON:  # b40 CAMTUNE: a curve for the stick (small tilts steer gently); wheels also ease the input
 		steer = stick_curve(steer)
 		if mode != "walk" and mode != "jetpack":
@@ -1118,7 +1126,7 @@ func _drive(dt):
 	# Airborne riders carry launch momentum through sprint release or exhausted stamina.
 	if floor or mode == "jetpack" or absf(target) > absf(speed):
 		speed = move_toward(speed, target, drive_acceleration(mode, m.accel, throttle, speed, target) * dt)
-	if air_tricks and not floor:  # trick park (content/mission_arena.gd): steering in the air spins the rider, not the line
+	if air_tricks and not floor and not arena_walk:  # trick park (content/mission_arena.gd): steering in the air spins the rider, not the line
 		air_spin += deg_to_rad(AIR_SPIN_RATE) * steer * dt
 	else:
 		rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.7 if mode == "jetpack" else clampf(absf(speed) / 2.0, 0.0, 1.0) * steer_speed_k(speed)))

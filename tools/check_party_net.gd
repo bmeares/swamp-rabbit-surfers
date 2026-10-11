@@ -38,7 +38,7 @@ func net_run():
    var rider:=Rider.new()
    rider.name=str(id)
    w.players.add_child(rider)
-  party.start_round("shootout","falls",{"circuit_rounds":6,"twist":"extra_hop"})
+  party.start_round("shootout","falls",{"circuit_rounds":6,"twist":"extra_hop","playlist":[{"kind":"shootout","course":"falls"},{"kind":"race","course":"falls"},{"kind":"bumper","course":"falls"},{"kind":"shootout","course":"falls"},{"kind":"race","course":"falls"},{"kind":"bumper","course":"falls"}]})
   ok(party.state.roster.size()==6,"six-player authoritative roster")
   ok(await until(func(): return FileAccess.file_exists(dir+"/client_ready")),"client received countdown")
   ok(await until(func(): return FileAccess.file_exists(dir+"/client_countdown")),"countdown updates replicate before GO")
@@ -65,7 +65,9 @@ func net_run():
   party._finish()
   FileAccess.open(dir+"/results_ready",FileAccess.WRITE).store_string("ready")
   ok(await until(func(): return FileAccess.file_exists(dir+"/client_results")),"results replicated")
-  ok(await until(func(): return FileAccess.file_exists(dir+"/late_received")),"late spectator receives results")
+  ok(await until(func(): return party.state.votes.get(str(client_id),"")=="unity"),"host receives owned guest ballot")
+  ok(party.state.votes.size()==1 and not party.state.votes.has("1") and party.state.next_in==4.0,"spoof invalid stale packets rejected without extending results")
+  ok(await until(func(): return FileAccess.file_exists(dir+"/late_received")),"late spectator receives results and replicated guest ballot")
   var late_id:=0
   for id in get_multiplayer().get_peers():
    if id!=client_id: late_id=id
@@ -74,6 +76,7 @@ func net_run():
   late_rider.set_multiplayer_authority(late_id)
   w.players.add_child(late_rider)
   party._physics_process(4.1)
+  ok(party.state.course=="unity" and party.state.config.playlist.size()==6,"host resolves network vote over authored race course at unchanged deadline")
   ok(party.state.roster.size()==6 and str(late_id) in party.state.spectators,"seventh online friend explicitly spectates")
   ok(await until(func(): return FileAccess.file_exists(dir+"/client_next") and FileAccess.file_exists(dir+"/late_next")),"automatic next stage replicated to guests")
   w.players.get_node("1001").queue_free()
@@ -102,6 +105,12 @@ func net_run():
  elif role=="late":
   ok(await until(func(): return party.state.get("phase","")=="results"),"late join receives authoritative results")
   ok(not party.state.roster.has(str(client_id)) and w.players.get_node(str(client_id)).party_stats.is_empty(),"late join spectates until rematch")
+  ok(await until(func(): return party.state.votes.values().has("unity")),"late spectator receives replicated ballot")
+  party.vote_up.rpc_id(1,str(client_id),"falls",int(party.state.round))
+  party.vote_up.rpc_id(1,"1","falls",int(party.state.round))
+  party.request_state.rpc_id(1)
+  await create_timer(0.1).timeout
+  ok(party.state.votes.size()==1 and not party.state.votes.has(str(client_id)),"late spectator and host impersonation ballots rejected")
   FileAccess.open(dir+"/late_received",FileAccess.WRITE).store_string("late")
   ok(await until(func(): return party.state.get("kind","")=="race"),"late spectator receives automatic stage")
   ok(party.state.roster.size()==6 and str(client_id) in party.state.spectators,"late seventh sees full roster and spectator status")
@@ -138,6 +147,12 @@ func net_run():
   FileAccess.open(dir+"/client_resumed",FileAccess.WRITE).store_string("resumed")
   ok(await until(func(): return party.state.phase=="results"),"received results")
   var result_round:int=party.state.round
+  party.vote_up.rpc_id(1,"1","falls",result_round)
+  party.vote_up.rpc_id(1,str(client_id),"invalid",result_round)
+  party.vote_up.rpc_id(1,str(client_id),"falls",result_round-1)
+  party.vote_course(w.players.get_node(str(client_id)),"unity")
+  ok(await until(func(): return party.state.votes.get(str(client_id),"")=="unity"),"guest sees authoritative ballot replication")
+  ok(party.state.votes.size()==1 and party.state.next_in==4.0,"guest sees rejected spoof invalid and stale ballots")
   party._physics_process(10)
   ok(not party.advance_stage() and party.state.round==result_round,"guest cannot advance results clock")
   FileAccess.open(dir+"/client_results",FileAccess.WRITE).store_string("results")

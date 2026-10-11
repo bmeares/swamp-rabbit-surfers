@@ -39,6 +39,9 @@ const SAVE_EVERY := 30.0
 var main: Node
 var members: Array = []       # {index, device, rider, slot, save, earned, view, cam, tag, note, dirty, far_t}
 var shared := false
+var _party_view := -1 # -1 preference, 0 split race/option, 1 compact arena
+var _party_update_modes := {} # weak viewport references -> original update mode
+var _party_tag_sizes := {} # preserve split/exploration label sizes exactly
 var join_panel: Control
 var _choosers := {}           # device -> {sel, choices}: a pad that pressed A and is picking a slot
 var _layer: CanvasLayer
@@ -57,7 +60,7 @@ var _shared_fresh := true
 var _patches := {}            # member index -> StaticBody3D (a terrain collision patch round a far rider)
 var _map_dots: Control
 var _pill_layer: CanvasLayer
-var _pills: VBoxContainer
+var _pills: GridContainer
 var _p1_tag: Label3D
 var _joy_axis_armed := {}
 var _toast_layer: CanvasLayer
@@ -142,6 +145,41 @@ func split_active() -> bool:
 func p1_view() -> Dictionary:
 	if not _split or _p1.is_empty() or not is_instance_valid(_p1.box): return {}
 	return {"cam": _p1.cam, "rect": Rect2(_p1.box.position, _p1.box.size)}
+
+# Party overrides never write prefs or destroy the split cameras being borrowed.
+func effective_shared() -> bool:
+	return shared if _party_view < 0 else _party_view == 1
+
+func set_party_view(view: int):
+	if _party_view == view: return
+	if _party_view == 1:
+		for ref in _party_update_modes:
+			var vp = ref.get_ref()
+			if is_instance_valid(vp): vp.render_target_update_mode = _party_update_modes[ref]
+		_party_update_modes.clear()
+		for ref in _party_tag_sizes:
+			var tag = ref.get_ref()
+			if is_instance_valid(tag): tag.pixel_size = _party_tag_sizes[ref][0]
+			if is_instance_valid(tag): tag.position = _party_tag_sizes[ref][1]
+		_party_tag_sizes.clear()
+	_party_view = view
+	if view == 1:
+		var views: Array = [_p1]
+		for m in members: views.append(m.get("view", {}))
+		for data: Dictionary in views:
+			if data.get("vp") and is_instance_valid(data.vp):
+				_party_update_modes[weakref(data.vp)] = data.vp.render_target_update_mode
+				data.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		if is_instance_valid(_p1_tag): _arena_tag(_p1_tag)
+		for member in members:
+			if is_instance_valid(member.get("tag")): _arena_tag(member.tag)
+	_shared_fresh = true
+	for m in members: _ensure_camera(m)
+	if main:
+		var split := not effective_shared() and not _want_full() and not riders().is_empty()
+		_set_split(split)
+		_split_fx(not effective_shared() and not riders().is_empty())
+		if split: _layout()
 
 func set_shared(on: bool):
 	shared = on
@@ -283,7 +321,7 @@ func _spawn(m: Dictionary):
 		p.mode = host.mode if host.mode in p.allowed and host.mode != "plane" else "walk"
 		p.rotation.y = host.rotation.y
 	m.rider = p
-	_tag(p, m.index)
+	m.tag = _tag(p, m.index)
 	_tag_p1()
 	_ensure_camera(m)
 	_sync_t = 0.0  # the views' 3D scale follows the view count at once
@@ -484,6 +522,11 @@ func _input(e: InputEvent):
 				_publish_pads()
 				_refresh_join()
 	if dev in members.map(func(m): return m.device):
+		# Results ballots belong to each rider, while their pads remain isolated
+		# from Player 1's menus. Route before the general co-op event consume.
+		var party := main.get_node_or_null("Party") if main else null
+		if party and party.state.get("phase", "") == "results" and party.state.get("vote_open", false):
+			party._input(e)
 		# A co-op pad drives its rider through its own "pN_" actions (Input's state is already updated): the event itself
 		# never reaches player 1's screens (raw button reads in menus, mini-games, the map). In the join panel, View leaves.
 		if is_instance_valid(join_panel) and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_BACK:
@@ -655,9 +698,9 @@ func _process(dt: float):
 		return
 	for m in members:
 		if m.rider == null and main.world_ready and main.me() != null and not main.begin_pending: _spawn(m)
-	var want_split := not shared and not _want_full() and not riders().is_empty()
+	var want_split := not effective_shared() and not _want_full() and not riders().is_empty()
 	_set_split(want_split)
-	_split_fx(not shared and not riders().is_empty())
+	_split_fx(not effective_shared() and not riders().is_empty())
 	if _split: _layout()
 	_mirror_p1()
 	_tick_pills()
@@ -668,7 +711,7 @@ func _process(dt: float):
 		_sync_views()
 		_share()
 		_keep_vehicle_detail()
-		if not shared: _split_fx_recheck()
+		if not effective_shared(): _split_fx_recheck()
 	_save_t += dt
 	if _save_t > SAVE_EVERY:
 		_save_t = 0.0
@@ -699,7 +742,7 @@ func _physics_process(dt: float):
 			r.velocity = Vector3.ZERO
 			m.note = "Back toward town"
 			m.note_t = 3.0
-		if shared and not competing:
+		if effective_shared() and not competing:
 			m.far_t = m.far_t + dt if d > LEASH_HARD else 0.0
 			if d > LEASH_SOFT and d <= LEASH_HARD:
 				m.note = "Head back to the group"
@@ -714,7 +757,7 @@ func _physics_process(dt: float):
 		if g.is_finite() and r.global_position.y < g.y - 6.0 and r.velocity.y < -12.0:  # falling through unstreamed ground
 			r.global_position = main.ground(xz) + Vector3.UP * 0.2
 			r.velocity = Vector3.ZERO
-	if shared and not _want_full():
+	if effective_shared() and _party_view != 1 and not _want_full():
 		_frame_shared(p1, dt)
 	else:
 		_shared_fresh = true
@@ -826,7 +869,8 @@ func _ensure_layer():
 func _ensure_camera(m: Dictionary):
 	var r: Node = m.rider
 	if not is_instance_valid(r): return
-	if shared:
+	if effective_shared():
+		if _party_view == 1: return
 		if m.get("view") and is_instance_valid(m.view.box): m.view.box.queue_free()
 		m.erase("view")
 		if m.get("cam") and is_instance_valid(m.cam): m.cam.queue_free()
@@ -1055,6 +1099,14 @@ func _keep_vehicle_detail():
 
 # --- tags, pills, map dots ----------------------------------------------------------------------------------------
 
+
+func _arena_tag(tag: Label3D):
+	for ref in _party_tag_sizes:
+		if ref.get_ref() == tag: return
+	_party_tag_sizes[weakref(tag)] = [tag.pixel_size, tag.position]
+	tag.pixel_size *= 0.25
+	tag.position += Vector3.UP * 1.25
+
 func _tag(r: Node3D, index: int) -> Label3D:
 	var l := Label3D.new()
 	l.name = "CoopTag"
@@ -1069,6 +1121,7 @@ func _tag(r: Node3D, index: int) -> Label3D:
 	l.no_depth_test = true
 	l.position = Vector3.UP * 2.25
 	r.add_child(l)
+	if _party_view == 1: _arena_tag(l)
 	return l
 
 func _tag_p1():
@@ -1160,15 +1213,24 @@ func _tick_pills():
 			m.view.box.get_node("Note").text = "" if competing else note
 			_corner_pill(m.view.box)
 	# shared camera (or a full view): one pill per co-op player, bottom left, over player 1's HUD
-	var want := shared or not _split
+	var want := effective_shared() or not _split
 	if want and not is_instance_valid(_pill_layer):
 		_pill_layer = CanvasLayer.new()
 		_pill_layer.layer = 3
 		add_child(_pill_layer)
-		_pills = VBoxContainer.new()
-		_pills.add_theme_constant_override("separation", 6)
+		_pills = GridContainer.new()
+		_pills.columns = 1
+		_pills.add_theme_constant_override("v_separation", 6)
 		_pill_layer.add_child(_pills)
 	if is_instance_valid(_pill_layer):
+		var phone_party: bool = competing and _party_view == 1 and load("res://ui/touch_controls.gd").wanted()
+		var pill_dp: float = party._party_dp() if phone_party else 1.0
+		var pill_size: Vector2 = main.get_viewport().get_visible_rect().size
+		var pill_insets: Array = load("res://ui/hud.gd").safe_insets(main.get_viewport()) if phone_party else [0, 0, 0, 0]
+		_pills.columns = 2 if phone_party and pill_size.x > pill_size.y else 1
+		_pills.add_theme_constant_override("v_separation", roundi(6 * pill_dp))
+		_pills.add_theme_constant_override("h_separation", roundi(12 * pill_dp))
+		var pill_width: float = minf(pill_size.x - float(pill_insets[0]) - float(pill_insets[2]) - 40 * pill_dp, (420 if _pills.columns == 2 else 330) * pill_dp)
 		_pill_layer.visible = want and not results and not get_tree().paused and main.menus and main.menus.title_ui == null and not (main.cutscenes and main.cutscenes.active())
 		while _pills.get_child_count() < members.size():
 			var l := Label.new()
@@ -1184,10 +1246,22 @@ func _tick_pills():
 			var m: Dictionary = members[i]
 			var l: Label = _pills.get_child(i)
 			var note := String(m.get("note", "")) if float(m.get("note_t", 0.0)) > 0.0 else ""
-			l.text = _line_of(m) + ("  ·  " + note if note != "" and not competing else "")
+			l.text = _line_of(m).replace("\n", " · ") + ("  ·  " + note if note != "" and not competing else "")
+			l.add_theme_font_size_override("font_size", roundi((19 if phone_party else 17) * pill_dp))
+			l.add_theme_constant_override("outline_size", roundi(6 * pill_dp))
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if phone_party else TextServer.AUTOWRAP_OFF
+			l.custom_minimum_size.x = (pill_width - 12 * pill_dp * (_pills.columns - 1)) / _pills.columns if phone_party else 0.0
 			l.add_theme_color_override("font_color", COLORS[m.index - 1])
 		var s: Vector2 = main.get_viewport().get_visible_rect().size
-		_pills.position = Vector2(20, s.y - 40.0 - 26.0 * members.size())
+		_pills.reset_size()
+		var minimum := _pills.get_combined_minimum_size()
+		if phone_party:
+			var insets: Array = pill_insets
+			# Keep the score rows above the bottom thumb controls and inside notches.
+			var bottom := s.y - float(insets[3]) - maxf(240.0, 130 * pill_dp)
+			_pills.position = Vector2(float(insets[0]) + 20 * pill_dp, maxf(float(insets[1]) + 20 * pill_dp, bottom - minimum.y))
+		else:
+			_pills.position = Vector2(20, maxf(20.0, s.y - 40.0 - minimum.y))
 
 func _ensure_map_dots():
 	if main.map == null or is_instance_valid(_map_dots): return

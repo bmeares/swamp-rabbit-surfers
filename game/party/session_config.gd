@@ -1,0 +1,33 @@
+extends RefCounted
+# Remember only successfully started settings, never scores, ballots or rider data.
+const PATH := "user://party_config.json"
+const MAX_BYTES := 8192
+
+static func read_saved() -> Dictionary:
+ var file := FileAccess.open(PATH,FileAccess.READ)
+ if file==null or file.get_length()>MAX_BYTES: return {}
+ var value: Variant=JSON.parse_string(file.get_as_text())
+ if not value is Dictionary: return {}
+ var schema: Variant=value.get("schema",0)
+ if typeof(schema) not in [TYPE_INT,TYPE_FLOAT] or float(schema)!=1.0: return {}
+ if not value.get("kind",null) is String or value.kind not in ["race","bumper","shootout"]: return {}
+ if not value.get("course",null) is String or value.course not in ["falls","downtown","unity"]: return {}
+ if not value.get("config",null) is Dictionary: return {}
+ var config: Dictionary={}
+ var types := {"build":[TYPE_STRING],"vehicle":[TYPE_STRING],"twist":[TYPE_STRING],"arena_camera":[TYPE_STRING],"duration":[TYPE_INT,TYPE_FLOAT],"score_target":[TYPE_INT,TYPE_FLOAT],"circuit_rounds":[TYPE_INT,TYPE_FLOAT],"gentle":[TYPE_BOOL],"course_vote":[TYPE_BOOL],"playlist":[TYPE_ARRAY]}
+ for key in types:
+  if value.config.has(key) and typeof(value.config[key]) in types[key]: config[key]=value.config[key]
+ return {"kind":value.kind,"course":value.course,"config":config}
+
+static func write_saved(kind: String, course: String, config: Dictionary) -> bool:
+ var content := JSON.stringify({"schema":1,"kind":kind,"course":course,"config":config})
+ if content.to_utf8_buffer().size()>MAX_BYTES: return false
+ var temporary := PATH+".tmp"
+ var file := FileAccess.open(temporary,FileAccess.WRITE)
+ if file==null: return false
+ file.store_string(content)
+ file.flush()
+ var error := file.get_error()
+ file.close()
+ if error!=OK: return false
+ return DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary),ProjectSettings.globalize_path(PATH))==OK

@@ -170,7 +170,7 @@ func run():
 		party._clock += 1.1
 		party.rider_action(r,"interact")
 		check(party.state.roster[id].weapon==st.kind,"walk up and collect "+st.kind)
-	await screenshot("shootout_stations",host.ground(Vector2(66,-50))+Vector3(38,29,38),host.ground(Vector2(66,-50)))
+	await screenshot("shootout_stations",host.ground(party.SHOOTOUT_CENTER)+Vector3(38,29,38),host.ground(party.SHOOTOUT_CENTER))
 	party.stop_round()
 	host.local_coop().leave_all()
 	var path := shots.path_join("party-world.json") if shots!="" else "user://party-world.json"

@@ -41,6 +41,10 @@ func run(s) -> void:
 	round_fixture.free()
 	var cup_rules: Dictionary=party.normalized_config({"circuit_rounds":6,"twist":"extra_hop","vehicle":"longboard"})
 	s.check(cup_rules.circuit_rounds==6 and cup_rules.twist=="extra_hop" and cup_rules.vehicle=="longboard", "Six-round cup and new ride rules remain available through normalized Party settings")
+	var playlist_rules: Dictionary=party.normalized_config({"playlist":[{"kind":"shootout","course":"falls"},{"kind":"race","course":"unity"}],"course_vote":false})
+	s.check(playlist_rules.circuit_rounds==2 and playlist_rules.playlist[1].course=="unity" and not playlist_rules.course_vote and party.RESULTS_SECONDS==4.0, "Custom Cups preserve authored order and fast results timing")
+	var playlist=load("res://party/playlist.gd")
+	s.check(playlist.winner({"a":"unity","b":"falls","spectator":"falls"},{"a":{},"b":{}},"unity")=="unity", "Course ties preserve the scheduled race and exclude spectators")
 
 	var player = load("res://player/player.gd")
 	s.check(player.MODES.has("bmx") and player.MODES.has("longboard") and is_equal_approx(player.drive_acceleration("longboard",5.0,0.0,10.0,0.0),0.65), "BMX and longboard available with low-friction board coasting")
