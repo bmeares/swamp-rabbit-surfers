@@ -1,6 +1,7 @@
 extends Node3D
 # Permanent sprint capacity. The cap is an implementation detail, never a player-facing target.
 const GLINT = preload("res://explore/glint.gd")
+const PARTY = preload("res://explore/party_pickup.gd")  # b52 COLLECT
 const CAP := 10
 const MISSION_GIFTS := ["q_mike_pizza", "q_shannon_tour", "q_tima_daycare", "q_knox_district"]
 const PRICES := [350, 700, 1050]
@@ -89,7 +90,7 @@ func _physics_process(dt: float):
 	if p == null: return
 	for e in hidden:
 		var q := Vector2(float(e.pos[0]), float(e.pos[2]))
-		var distance := Vector2(p.global_position.x, p.global_position.z).distance_to(q)
+		var distance := PARTY.nearest_xz(main, q)  # b52 COLLECT: the nearest local rider
 		if e.id in owned() or count() >= CAP or distance > 650.0:
 			if pickups.has(e.id):
 				pickups[e.id].queue_free()
@@ -107,7 +108,10 @@ func _physics_process(dt: float):
 			GLINT.beam(n, Vector3.ZERO, Color("8de6bd"), 24.0, 700.0)
 			pickups[e.id] = n
 		pickups[e.id].position = at
-		if sec.can_collect(p) and preload("res://explore/rabbit_ears.gd").reach(p.global_position, at): grant(e.id)
+		for r in PARTY.riders(main):  # b52 COLLECT: player 1 or any local co-op rider
+			if sec.can_collect(r) and preload("res://explore/rabbit_ears.gd").reach(r.global_position, at) and grant(e.id):
+				PARTY.announce(main, r, "a Swamp Rabbit tail")
+				break
 
 # Side-profile rabbit BODY, with a distinct round cotton tail, shared by pickups and the store.
 static func rabbit_mesh(parent: Node3D, at := Vector3.ZERO, size := 1.0) -> Node3D:

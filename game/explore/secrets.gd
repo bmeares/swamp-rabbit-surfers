@@ -14,6 +14,7 @@ extends Node3D
 # collection() -> rows for the collection screen. State: save.secrets {revealed, overlooks, daily, streak, race, mice}.
 const DATA := "res://explore/secrets.json"
 const GLINT = preload("res://explore/glint.gd")
+const PARTY = preload("res://explore/party_pickup.gd")  # b52 COLLECT
 const CONTENT = preload("res://content/content.gd")
 const FALLS_TOWER := "res://assets/v3/heroes/falls_tower.glb"
 const FALLS_TOWER_AT := Vector3(51.057, 2.922, -87.309)
@@ -471,7 +472,7 @@ func _daily(p: Node3D, ok: bool):
 		_daily_node = null
 		return
 	var q := Vector2(float(d.xz[0]), float(d.xz[1]))
-	var dist := Vector2(p.global_position.x, p.global_position.z).distance_to(q)
+	var dist := PARTY.nearest_xz(main, q)  # b52 COLLECT: any local co-op rider draws (and picks up) it
 	if dist > 500.0:
 		if is_instance_valid(_daily_node): _daily_node.queue_free()
 		_daily_node = null
@@ -482,8 +483,11 @@ func _daily(p: Node3D, ok: bool):
 		add_child(_daily_node)
 	_daily_node.position = at
 	_daily_node.get_node("Body").rotation.y = _t * 0.8
-	if ok and ears.reach(p.global_position, at):
-		collect_daily()
+	for r in PARTY.riders(main):  # b52 COLLECT: player 1 or any local co-op rider
+		if (ok if r == p else can_collect(r)) and ears.reach(r.global_position, at):
+			collect_daily()
+			PARTY.announce(main, r, "the golden rabbit")
+			break
 
 func collect_daily():
 	var g := state()

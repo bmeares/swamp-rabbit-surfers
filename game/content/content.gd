@@ -3079,9 +3079,10 @@ func parks_found() -> Array:
 	return [f.size(), pocket]
 
 # Once a second: "Now entering" per neighborhood per session; Park Finder per park per save.
-func zones(p: Node3D):
+func zones(p: Node3D, parks_only := false):  # b52 COLLECT: parks_only for a local co-op rider (Park Finder only)
 	var here := xz(p.global_position)
 	for np in places.get("neighborhoods", []):
+		if parks_only: break
 		if not seen_nb.has(np.name) and in_rings(np.rings, here):
 			seen_nb[np.name] = true
 			var b: Array = data.profiles.get(np.key, {}).get("banner", ["Now entering " + np.name, ""])
@@ -3108,6 +3109,7 @@ func zones(p: Node3D):
 		else:
 			commit("Park found: %s +%d Rabbit Bucks (%d/%d parks)" % [pk.display, bucks, pf[0], places.parks.size()])
 		event("go_to_park", pk.name)
+		if parks_only: preload("res://explore/party_pickup.gd").announce(main, p, pk.display)  # b52 COLLECT
 		break
 
 # A short rising chime (generated, no audio asset). ponytail: Codex / audio pass may replace it.
@@ -3148,6 +3150,8 @@ func _process_body(_dt):
 	if _zone_t <= 0.0 and zones_enabled:
 		_zone_t = 1.0
 		zones(p)
+		if main.get("coop"):  # b52 COLLECT: local co-op riders find parks for the party too
+			for r in main.coop.riders(): zones(r, true)
 	if banner.visible and main.clock > _banner_until:
 		banner.visible = false
 	if Input.is_action_just_pressed("quest_log") and (log_panel.visible or not ControllerUI.blocks_gameplay()):  # b33: D-pad up inside a menu is navigation

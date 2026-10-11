@@ -6,6 +6,7 @@ extends Node3D
 # b35 put the ears on the rider's head (one gold bead per hop); b40 replaced them with HUD icons while airborne. Saved as save.rabbit_ears = [source ids]. Group "rabbit_ears" API: grant / count / max_hops /
 # buy / next_price / entries.
 const GLINT = preload("res://explore/glint.gd")
+const PARTY = preload("res://explore/party_pickup.gd")  # b52 COLLECT
 const PLAYER = preload("res://player/player.gd")
 const TOTAL := 14
 const PICK_R := 1.65
@@ -168,7 +169,7 @@ func _physics_process(dt: float):
 	var can: bool = sec.can_collect(p)
 	for e in hidden:
 		var q := Vector2(float(e.pos[0]), float(e.pos[2]))
-		var d := Vector2(p.global_position.x, p.global_position.z).distance_to(q)
+		var d := PARTY.nearest_xz(main, q)  # b52 COLLECT: the nearest local rider (player 1 or a co-op rider)
 		if e.id in mine or d > DRAW_M or not preload("res://content/difficulty.gd").pickup_available(main, e):
 			if pickups.has(e.id):
 				pickups[e.id].queue_free()
@@ -178,8 +179,11 @@ func _physics_process(dt: float):
 		if not at.is_finite(): continue
 		if not pickups.has(e.id): pickups[e.id] = _make_pickup(at)
 		pickups[e.id].position = at
-		if can and reach(p.global_position, at):
-			grant(e.id)
+		for r in PARTY.riders(main):  # b52 COLLECT: any local rider picks it up
+			if (can if r == p else sec.can_collect(r)) and reach(r.global_position, at):
+				grant(e.id)
+				PARTY.announce(main, r, "a Swamp Rabbit ear")
+				break
 
 static func reach(feet: Vector3, at: Vector3) -> bool:
 	return Vector2(feet.x - at.x, feet.z - at.z).length() <= PICK_R and feet.y > at.y - 1.8 and feet.y < at.y + 1.8

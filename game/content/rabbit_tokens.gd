@@ -11,6 +11,7 @@ const DATA := "res://data/content/rabbit_tokens.json"
 const CACHES := "res://explore/secrets.json"
 const CACHE_DRAW := 260.0
 const GLINT = preload("res://explore/glint.gd")
+const PARTY = preload("res://explore/party_pickup.gd")  # b52 COLLECT
 var life: Node
 var tokens: Array = []
 var caches: Array = []
@@ -96,7 +97,7 @@ func _process(dt: float):
 		# approach, refresh heights as the streamed pedestrian surfaces arrive.
 		var q := authored_xz(token)
 		var draw: float = CACHE_DRAW if token.get("cache", false) else DRAW_DISTANCE
-		var near: bool = q.is_finite() and Vector2(player.global_position.x, player.global_position.z).distance_squared_to(q) < draw * draw
+		var near: bool = q.is_finite() and PARTY.nearest_xz(life.main, q) < draw  # b52 COLLECT: any local rider
 		if token.id in found or not near:
 			if visuals.has(token.id):
 				visuals[token.id].queue_free()
@@ -109,10 +110,19 @@ func _process(dt: float):
 		if not visuals.has(token.id):
 			if token.get("cache", false): _make_cache(token.id, at)
 			else: _make_coin(token.id, at)
-		if player.mode == "jetpack" and not token.get("cache", false): continue
-		if can_reach(player.global_position, at) and elapsed >= float(request_at.get(token.id, -1.0)):
-			request_at[token.id] = elapsed + 1.0
-			claim.rpc_id(1, token.id)
+		if player.mode != "jetpack" or token.get("cache", false):
+			if can_reach(player.global_position, at) and elapsed >= float(request_at.get(token.id, -1.0)):
+				request_at[token.id] = elapsed + 1.0
+				claim.rpc_id(1, token.id)
+				continue
+		# b52 COLLECT: a local co-op rider (offline only, so this instance is the host) claims into player 1's save;
+		# coop.gd _share() hands the Bucks on to the joined slots
+		for r in PARTY.riders(life.main):
+			if PARTY.index_of(r) <= 0 or r.parked or r.mode == "plane" or (r.mode == "jetpack" and not token.get("cache", false)): continue
+			if can_reach(r.global_position, at) and multiplayer.is_server():
+				if _claim_for(multiplayer.get_unique_id(), token.id, r):
+					PARTY.announce(life.main, r, str(token.name) if token.get("cache", false) else "a hidden rabbit")
+				break
 
 static func can_reach(player_at: Vector3, ground_at: Vector3) -> bool:
 	return ground_at.is_finite() and absf(player_at.y - ground_at.y) < 1.8 and Vector2(player_at.x - ground_at.x, player_at.z - ground_at.z).length() <= PICKUP_RADIUS
@@ -122,21 +132,24 @@ func claim(id: String):
 	if not multiplayer.is_server(): return
 	var peer := multiplayer.get_remote_sender_id()
 	if peer == 0: peer = multiplayer.get_unique_id()
+	_claim_for(peer, id, life.main.players.get_node_or_null(str(peer)))
+
+# b52 COLLECT: the claim body; `player` is the rider that reached the token (a local co-op rider pays into peer's save)
+func _claim_for(peer: int, id: String, player) -> bool:
 	var main = life.main
-	var player = main.players.get_node_or_null(str(peer))
-	if player == null or not main.econ.has(peer): return
+	if player == null or not main.econ.has(peer): return false
 	# Local menu/photo/travel state is authoritative for the host's own avatar.
-	if peer == multiplayer.get_unique_id() and not _can_collect(): return
+	if peer == multiplayer.get_unique_id() and not _can_collect(): return false
 	var matches := (tokens + caches).filter(func(t): return t.id == id)
-	if matches.is_empty(): return
+	if matches.is_empty(): return false
 	var token: Dictionary = matches[0]
 	var cache: bool = token.get("cache", false)
-	if player.parked or player.mode == "plane" or (player.mode == "jetpack" and not cache): return
-	if not can_reach(player.global_position, position_for(token, true)): return
+	if player.parked or player.mode == "plane" or (player.mode == "jetpack" and not cache): return false
+	if not can_reach(player.global_position, position_for(token, true)): return false
 	var account: Dictionary = main.econ[peer]
 	var key := save_key(token)
 	var found := collected(account, key).duplicate()
-	if id in found: return
+	if id in found: return false
 	found.append(id)
 	account[key] = found
 	var value: int = int(token.get("value", VALUE)) if cache else VALUE
@@ -147,6 +160,7 @@ func claim(id: String):
 		if sec and peer == multiplayer.get_unique_id(): sec.toast("Golden cache", str(token.name), "+%d Rabbit Bucks" % value)
 	else:
 		main.set_save.rpc_id(peer, account, "Hidden rabbit! +200 Rabbit Bucks · %d/%d discovered" % [found.size(), tokens.size()])
+	return true
 
 func nearest_hint(player_at: Vector3) -> String:
 	var left := remaining()

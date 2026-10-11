@@ -1554,10 +1554,15 @@ func _physics_process_body(dt):
 			_fly_tick(id, p, now)
 			_dlv_tick(id, p, now)
 			_ride_tick(id, p, now)
-		if econ.has(id) and "springer_tunnel" not in econ[id].found and p.global_position.distance_to(lm.springer_street_tunnel) < 2.5:
+		var stash_by: Node = p  # b52 COLLECT: a local co-op rider finds the stash for player 1's save too
+		if p == me() and coop:
+			for r in coop.riders():
+				if r.global_position.distance_to(lm.springer_street_tunnel) < 2.5: stash_by = r
+		if econ.has(id) and "springer_tunnel" not in econ[id].found and stash_by.global_position.distance_to(lm.springer_street_tunnel) < 2.5:
 			econ[id].found.append("springer_tunnel")
 			econ[id].bucks += TUNNEL_BUCKS
 			set_save.rpc_id(id, econ[id], "Secret Springer St tunnel stash! +%d Rabbit Bucks" % TUNNEL_BUCKS)
+			if stash_by != p: preload("res://explore/party_pickup.gd").announce(self, stash_by, "the Springer St tunnel stash")  # b52 COLLECT
 		var t: Dictionary = trial.get(id, {"next": 0, "t0": 0.0})
 		if p.global_position.distance_to(checkpoints[t.next]) > CP_RADIUS:
 			continue
