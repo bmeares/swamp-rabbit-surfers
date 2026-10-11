@@ -389,26 +389,41 @@ func _tick_clock():
 
 # b48 LOCAL CO-OP: in split screen the HUD lives in player 1's view (coop/coop.gd sets the rect; empty: the whole screen).
 # ui/ui_layout.gd places the transient panels inside it too.
+# b51 (Bennett, co-op on a TV): while split, the HUD covers the whole screen at the co-op HUD size (coop.gd hud_scale,
+# Pause > Friends), player 1's card in player 1's outer corner, one compact minimap (every rider on it) and the clock at
+# the centre where the views meet, prompts in player 1's view (ui_layout.gd places them inside `area`).
 var area := Rect2()
+var _area_k := 1.0
 func set_area(r: Rect2):
-	if r == area or root == null: return
+	if root == null: return
+	var k: float = main.coop.hud_scale() if r.has_area() and main and main.get("coop") != null else 1.0
+	if r == area and is_equal_approx(k, _area_k): return
 	area = r
+	_area_k = k
 	if r.has_area():
 		root.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		root.position = r.position
-		root.size = r.size
+		root.position = Vector2.ZERO
+		root.scale = Vector2(k, k)
+		root.size = root.get_viewport_rect().size / k
 	else:
+		root.scale = Vector2.ONE
 		root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_layout()
 
 func view_size() -> Vector2:
-	return area.size if area.has_area() else root.get_viewport_rect().size
+	return root.size if area.has_area() else root.get_viewport_rect().size
 
 func _layout():
 	var ins := safe_insets(get_viewport())
 	var s := view_size()
+	var split := area.has_area()
 	if minimap:
-		minimap.position = Vector2(s.x - ins[2] - 218, ins[1] + (86.0 if touch else 24.0))
+		minimap.scale = Vector2.ONE * (0.8 if split else 1.0)
+		minimap.position = (s * 0.5 - Vector2(100, 100) * 0.8) if split else Vector2(s.x - ins[2] - 218, ins[1] + (86.0 if touch else 24.0))
+		LAYOUT.set_region(minimap, "free" if split else "tr")
+	if clock:
+		LAYOUT.set_region(clock, "free" if split else "tr")
+		if split: clock.position = Vector2(s.x * 0.5 - clock.get_combined_minimum_size().x * 0.5, s.y * 0.5 + 100.0 * 0.8 + 4.0)
 	card.position = Vector2(ins[0] + 18, ins[1] + 16)
 	var top: float = ins[1] + (58.0 if touch else 22.0)
 	banner.position = Vector2(0, top)

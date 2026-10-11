@@ -2,8 +2,19 @@
 # devices only, split views with distinct cameras, the shared camera toggle (and its calm hop back), fast travel brings
 # everyone, leaving restores the single view, and single-player input is unchanged.
 # Run: XDG_DATA_HOME=$(mktemp -d /tmp/srs-data.XXXXXX) godot --headless --path game -s ../tools/check_b48_local_coop.gd -- --cam
+# b51: 3 and 4 players (drop-in: an extra pad's A during play shows a toast picker), Pause > Friends (its real
+# pressed signals: Add player, Remove, Invite online friends, Stop inviting against a local relay), and no
+# "freed while a signal is being emitted" error anywhere (the 2.24.0 Deck crash on Remove).
 extends SceneTree
 var fails := 0
+var errors: Array = []
+
+class ErrLog extends Logger:
+	var sink: Array
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, editor_notify: bool, error_type: int, script_backtrace: Array[ScriptBacktrace]) -> void:
+		sink.append("%s %s" % [code, rationale])
+	func _log_message(message: String, error: bool) -> void:
+		if error: sink.append(message)
 func ok(c: bool, what: String):
 	print(("PASS " if c else "FAIL ") + what)
 	if not c: fails += 1
@@ -44,6 +55,9 @@ func drive(device: int, secs: float):
 	await frames(10)
 
 func run():
+	var lg := ErrLog.new()
+	lg.sink = errors
+	OS.add_logger(lg)
 	load("res://world/env.gd").save_quality("Basic")
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -67,13 +81,21 @@ func run():
 	main.menus.open_pause()
 	for i in 6: await process_frame
 	ok(main.menus.pause_ui != null, "pause menu open")
-	var add: Button = main.menus.pause_ui.find_child("AddPlayer", true, false) if main.menus.pause_ui else null
-	ok(add != null and not add.disabled, "Pause has Add player")
+	var fr: Button = main.menus.pause_ui.find_child("Friends", true, false) if main.menus.pause_ui else null
+	ok(fr != null, "Pause has Friends")
+	if fr: fr.pressed.emit()
+	await process_frame
+	await process_frame
+	var page: Control = main.menus.friends_ui
+	ok(is_instance_valid(page) and root.get_node("ControllerUI").screen() == page, "Friends opens as its own screen")
+	var add: Button = page.find_child("AddPlayer", true, false) if is_instance_valid(page) else null
+	ok(add != null and not add.disabled, "Friends has Add a player on this screen")
 	if add: add.pressed.emit()
 	await process_frame
 	var coop: Node = main.coop
 	ok(coop != null and is_instance_valid(coop.join_panel), "Add player opens the join panel")
 	ok(root.get_node("ControllerUI").screen() == coop.join_panel, "the join panel is the controller screen (B closes it)")
+	ok(coop.join_panel.find_child("Open4", true, false) != null, "the join panel shows four player spots")
 	await tap(1, JOY_BUTTON_A)
 	ok(coop._choosers.has(1), "pad 1 pressing A starts choosing (guest / slot)")
 	ok(not Input.is_action_pressed("jump"), "pad 1's A is not player 1's jump")
@@ -149,23 +171,109 @@ func run():
 	await frames(5)
 	await process_frame
 	ok(coop.split_active() and p2.cam != null and p2.cam.get_viewport() is SubViewport, "split again with player 2's camera")
-	# --- a third player on a game slot: the party's Rabbit Bucks reach that slot ------------------------------
+	# --- players 3 and 4 drop in during play (b51) ----------------------------------------------------------------
 	ok(main.create_slot(3, "story"), "slot 3 created")
 	var before := int(JSON.parse_string(FileAccess.get_file_as_string("user://slot_3.json")).bucks)
-	var m3: Dictionary = coop.join(2, 3)
+	await tap(2, JOY_BUTTON_A)
+	await process_frame
+	ok(coop.toast_text().contains("Controller 3: press A to join as Player 3"), "pad 2's A during play: toast '%s'" % coop.toast_text().get_slice("\n", 0))
+	var choices: Array = coop._choosers[2].choices if coop._choosers.has(2) else []
+	var want := choices.map(func(c): return int(c.slot)).find(3)
+	for k in want: await tap(2, JOY_BUTTON_DPAD_DOWN)
+	await tap(2, JOY_BUTTON_A)
 	await frames(5)
 	await process_frame
-	ok(not m3.is_empty() and m3.slot == 3 and is_instance_valid(m3.rider), "pad 2 joined on game slot 3")
-	ok(coop.split_active() and coop._views.get_children().filter(func(c): return c is SubViewportContainer and c.visible).size() == 3, "three views on a desktop")
+	var m3: Dictionary = coop.members.filter(func(m): return m.device == 2).front() if coop.members.any(func(m): return m.device == 2) else {}
+	ok(not m3.is_empty() and m3.index == 3 and m3.slot == 3 and is_instance_valid(m3.rider), "pad 2 joined as player 3 on game slot 3 (%s)" % [m3.get("slot")])
+	ok(coop.toast_text() == "", "the toast closes once player 3 is in")
+	await tap(3, JOY_BUTTON_START)
+	await tap(3, JOY_BUTTON_A)
+	await frames(5)
+	await process_frame
+	var m4: Dictionary = coop.members.filter(func(m): return m.device == 3).front() if coop.members.any(func(m): return m.device == 3) else {}
+	ok(not m4.is_empty() and m4.index == 4 and m4.slot == 0 and is_instance_valid(m4.rider), "pad 3 joined as player 4 (guest)")
+	await frames(3)
+	await process_frame
+	var boxes: Array = coop._views.get_children().filter(func(c): return c is SubViewportContainer and c.visible)
+	ok(coop.split_active() and boxes.size() == 4, "four views (%d)" % boxes.size())
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	ok(boxes.all(func(b): return b.size.x < vs.x * 0.55 and b.size.y < vs.y * 0.55), "quadrants")
+	var cams := {}
+	for m in coop.members: if m.get("cam"): cams[m.cam] = m.cam.get_viewport()
+	ok(cams.size() == 3 and cams.keys().all(func(c): return c.get_viewport().get_camera_3d() == c), "players 2-4 each have their own camera")
+	var pill: Label = m4.view.box.get_node_or_null("Pill/Text") if not m4.is_empty() else null
+	ok(pill != null and pill.text.begins_with("P4 · Guest"), "player 4's pill is the short quarter-view form (%s)" % (pill.text if pill else ""))
+	ok(pill != null and pill.get_parent().get_rect().end.x < m4.view.box.size.x, "the pill fits its view")
+	ok(m4.view.vp.scaling_3d_scale <= 0.7 * main.get_viewport().scaling_3d_scale + 0.01, "four views render at the cheaper split scale")
+	# b51: one compact co-op HUD (small, minimap at the centre), every rider on the map, the seats row
+	var hud4: Node = main.get_node_or_null("HUD")
+	ok(hud4 != null and hud4.root.scale.x < 0.7, "split: the co-op HUD is small (%.2f)" % (hud4.root.scale.x if hud4 else 0.0))
+	var mm: Control = hud4.minimap if hud4 else null
+	ok(mm != null and mm.get_global_rect().has_point(vs * 0.5), "split: the minimap sits where the views meet (%s, screen %s)" % [mm.get_global_rect() if mm else null, vs])
+	var party: Array = main.map.party().map(func(q): return q.label)
+	ok(party.size() == 3 and "P2 Guest" in party and "P3 Slot 3" in party and "P4 Guest" in party, "the map lists every rider %s" % [party])
+	var seats: Control = coop.pad_row()
+	ok(seats.get_child_count() == 4 and seats.get_children().all(func(g): return g.joined), "seats: four controllers, all taken")
+	seats.free()
+	var q3: Vector3 = m3.rider.global_position
+	var q4: Vector3 = m4.rider.global_position
+	s1 = p1.global_position
+	s2 = p2.global_position
+	await drive(3, 1.5)
+	ok(flat(m4.rider.global_position, q4) > 1.0 and flat(m3.rider.global_position, q3) < 0.3 and flat(p1.global_position, s1) < 0.3 and flat(p2.global_position, s2) < 0.3, "pad 3 moves only player 4")
+	q3 = m3.rider.global_position
+	q4 = m4.rider.global_position
+	await drive(2, 1.5)
+	ok(flat(m3.rider.global_position, q3) > 1.0 and flat(m4.rider.global_position, q4) < 0.3, "pad 2 moves only player 3")
 	main.save.bucks = int(main.save.get("bucks", 0)) + 50
 	coop.save_profiles()
 	var after := int(JSON.parse_string(FileAccess.get_file_as_string("user://slot_3.json")).bucks)
 	ok(after == before + 50, "player 1 earns 50: slot 3 gets 50 too (%d -> %d)" % [before, after])
 	ok(coop.members[0].earned >= 50, "the guest's session earnings count too")
-	coop.leave(3)
+	# Remove by the real pressed signals (2.24.0 crashed here: the panel freed its own Remove button mid-signal)
+	main.menus.open_pause()
+	await frames(3)
+	main.menus.open_friends()
+	await frames(3)
+	var rm4: Button = main.menus.friends_ui.find_child("Remove4", true, false)
+	ok(rm4 != null, "Friends lists player 4 with Remove")
+	if rm4: rm4.pressed.emit()
+	await frames(4)
+	ok(coop.members.size() == 2 and is_instance_valid(main.menus.friends_ui), "Friends > Remove: player 4 left, the page is still up")
+	var add2: Button = main.menus.friends_ui.find_child("AddPlayer", true, false)
+	if add2: add2.pressed.emit()
+	await frames(3)
+	var rm3: Button = coop.join_panel.find_child("Remove3", true, false) if is_instance_valid(coop.join_panel) else null
+	ok(rm3 != null, "the join panel lists player 3 with Remove")
+	if rm3: rm3.pressed.emit()
+	await frames(4)
+	ok(coop.members.size() == 1 and is_instance_valid(coop.join_panel), "join panel > Remove: player 3 left, the panel is still up")
+	await tap(1, JOY_BUTTON_BACK)  # View on a joined pad leaves (from the join panel)
+	await frames(3)
+	ok(coop.members.is_empty(), "View on player 2's pad in the join panel leaves")
+	await tap(1, JOY_BUTTON_A)
+	await tap(1, JOY_BUTTON_A)
+	await frames(3)
+	ok(coop.members.size() == 1 and coop.members[0].device == 1, "player 2 joins again")
+	p2 = coop.members[0].rider if coop.members.size() > 0 else null
+	coop.close_join()
+	main.menus.close_pause()
+	await frames(5)
+	await process_frame
+	ok(coop.split_active() and coop._views.get_children().filter(func(c): return c is SubViewportContainer and c.visible).size() == 2, "back to two views")
+	var seats2: Control = coop.pad_row()
+	ok(seats2.get_children().filter(func(g): return g.joined).size() == 2 and seats2.get_child(3).label == "Press A", "seats: two taken, the rest say Press A")
+	seats2.free()
+	coop.set_stacked_pref(true)
 	await frames(3)
 	await process_frame
-	ok(coop.members.size() == 1 and coop.split_active(), "player 3 left: two views again")
+	var sb1: Control = coop._p1.box
+	var sb2: Control = coop.members[0].view.box
+	ok(sb1.position.y < sb2.position.y and absf(sb1.size.x - sb2.size.x) < 2.0 and sb1.size.x > vs.x * 0.9, "stacked: top and bottom (%s / %s)" % [sb1.get_rect(), sb2.get_rect()])
+	coop.set_stacked_pref(false)
+	await frames(3)
+	await process_frame
+	ok(coop._p1.box.position.x < coop.members[0].view.box.position.x, "side by side again")
 	ok(not main.leave_online(), "offline: Leave co-op has nothing to close")
 	# --- leave ------------------------------------------------------------------------------------------------------
 	coop.leave(2)
@@ -178,5 +286,47 @@ func run():
 	s1 = p1.global_position
 	await drive(0, 1.5)
 	ok(flat(p1.global_position, s1) > 1.0, "single player again: pad 0 drives player 1")
+	# --- Pause > Friends > Invite online friends / Stop inviting (a local relay) --------------------------------------
+	var port := 18000 + randi() % 2000
+	var relay_pid := OS.create_process("python3", [ProjectSettings.globalize_path("res://../server/relay/relay.py"), "--port", str(port)])
+	OS.set_environment("SRS_RELAY_URL", "ws://127.0.0.1:%d/" % port)
+	await create_timer(1.5).timeout
+	main.menus.open_pause()
+	await frames(3)
+	main.menus.open_friends()
+	await frames(3)
+	var inv: Button = main.menus.friends_ui.find_child("Invite", true, false)
+	ok(inv != null and not inv.disabled, "Friends has Invite online friends")
+	if inv: inv.pressed.emit()
+	var net: Node = root.get_node("Net")
+	var t0 := Time.get_ticks_msec()
+	while net.room == "" and Time.get_ticks_msec() - t0 < 20000: await process_frame
+	await frames(4)
+	var code_l: Label = main.menus.friends_ui.find_child("RoomCode", true, false) if is_instance_valid(main.menus.friends_ui) else null
+	ok(net.online() and net.room.length() == 5 and code_l != null and code_l.text == net.room, "Invite: room %s open, its code shown big" % net.room)
+	ok(main.me() != null and main.me().name == "1", "player 1 rides on as the room's first rider")
+	main.menus.close_pause()
+	await frames(4)
+	ok(net.info.visible and net.info.text.begins_with("Room %s · 1 rider" % net.room), "the room pill: '%s'" % net.info.text.get_slice("\n", 0))
+	await tap(1, JOY_BUTTON_A)
+	await frames(2)
+	ok(coop._choosers.is_empty() and coop.members.is_empty(), "online: an extra pad's A does not join")
+	main.menus.open_pause()
+	await frames(3)
+	main.menus.open_friends()
+	await frames(3)
+	var stop: Button = main.menus.friends_ui.find_child("StopInviting", true, false)
+	ok(stop != null, "Friends has Stop inviting")
+	if stop: stop.pressed.emit()
+	await frames(6)
+	ok(not net.online() and main.me() != null and is_instance_valid(main.menus.friends_ui) and main.menus.friends_ui.find_child("Invite", true, false) != null, "Stop inviting: solo again, Invite offered again")
+	main.menus.close_pause()
+	await frames(10)
+	s1 = main.me().global_position
+	await drive(0, 1.5)
+	ok(flat(main.me().global_position, s1) > 1.0, "after inviting: pad 0 drives player 1")
+	OS.kill(relay_pid)
+	var bad := errors.filter(func(e): return "signal is being emitted" in e or "Lambda capture" in e or "was freed" in e)
+	ok(bad.is_empty(), "no freed-while-emitting errors %s" % [bad.slice(0, 3)])
 	print("LOCAL_COOP %s (%d failed)" % ["PASS" if fails == 0 else "FAIL", fails])
 	quit(1 if fails else 0)

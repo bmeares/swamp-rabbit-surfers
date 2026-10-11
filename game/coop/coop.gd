@@ -26,6 +26,8 @@ const COLORS := [Color("#E8C547"), Color("#5FC9B8"), Color("#F08A6C"), Color("#B
 const INK := Color(0.07, 0.045, 0.03)
 const TEXT := Color(0.97, 0.92, 0.83)
 const SPLIT_SCALE := 0.85     # each split view's 3D resolution vs the single view's
+const SPLIT_SCALE_MANY := 0.7 # b51: ... with 3 or 4 views (quarter-screen views; keeps a Deck playable)
+const DROP_IDLE := 12.0       # s: a drop-in chooser (a controller pressed A during play) closes if nothing happens
 const SPLIT_LOD := 1.5        # mesh LOD threshold (px) multiplier in split views
 const SPLIT_SHADOW_M := 120.0 # sun shadow reach while split
 const LEASH_SOFT := 30.0      # shared camera: m from player 1 before the "head back" note
@@ -58,18 +60,49 @@ var _pill_layer: CanvasLayer
 var _pills: VBoxContainer
 var _p1_tag: Label3D
 var _joy_axis_armed := {}
+var _toast_layer: CanvasLayer
+var _toast: PanelContainer
+var _why_t := 0                # msec: the last "can't join now" note from a drop-in press
 var _p1_press := {}           # button -> msec: pad 0's last press (a mirror device is ignored)     # device -> bool: the stick returned to centre since the last chooser step
 
+# b51 (Bennett): up to four everywhere, the Deck and phones too (an extra player always needs their own controller).
 static func max_players() -> int:
-	return 2 if OS.has_feature("mobile") or ENV.steam_deck() else 4
+	return 4
+
+static func _prefs() -> Dictionary:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(PREFS)) if FileAccess.file_exists(PREFS) else null
+	return d if d is Dictionary else {}
+
+static func _set_pref(k: String, v):
+	var d := _prefs()
+	d[k] = v
+	var f := FileAccess.open(PREFS, FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(d))
 
 static func shared_pref() -> bool:
-	var d = JSON.parse_string(FileAccess.get_file_as_string(PREFS)) if FileAccess.file_exists(PREFS) else null
-	return d is Dictionary and bool(d.get("shared_camera", false))
+	return bool(_prefs().get("shared_camera", false))
 
 static func set_shared_pref(on: bool):
-	var f := FileAccess.open(PREFS, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"shared_camera": on}))
+	_set_pref("shared_camera", on)
+
+# b51: two players side by side (default) or stacked top / bottom; three mirror it (player 1 gets the long half).
+const HUD_SIZES := {"Small": 0.62, "Medium": 0.78, "Normal": 1.0}
+static func stacked_pref() -> bool:
+	return str(_prefs().get("split", "side")) == "stacked"
+
+static func set_stacked_pref(on: bool):
+	_set_pref("split", "stacked" if on else "side")
+
+# b51: the co-op HUD size while the screen is split (Pause > Friends). Small by default: four HUDs share one screen.
+static func hud_size() -> String:
+	var s := str(_prefs().get("hud_size", "Small"))
+	return s if HUD_SIZES.has(s) else "Small"
+
+static func set_hud_size(s: String):
+	_set_pref("hud_size", s)
+
+static func hud_scale() -> float:
+	return float(HUD_SIZES[hud_size()])
 
 func _init():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -246,6 +279,7 @@ func _spawn(m: Dictionary):
 	_tag(p, m.index)
 	_tag_p1()
 	_ensure_camera(m)
+	_sync_t = 0.0  # the views' 3D scale follows the view count at once
 	main.msg = "Player %d joined%s." % [m.index, "" if m.slot == 0 else " (game slot %d)" % m.slot]
 	print("COOP joined player=%d device=%d slot=%d" % [m.index, m.device, m.slot])
 
@@ -264,6 +298,7 @@ func leave(index: int):
 		if main and main.me(): main.msg = "Player %d left. See you next ride!" % index
 		print("COOP left player=%d" % index)
 	_publish_pads()
+	_sync_t = 0.0
 	if members.is_empty():
 		_end()
 	_refresh_join()
@@ -326,6 +361,7 @@ func close_join():
 	join_panel = null
 
 func _refresh_join():
+	_refresh_toast()
 	if not is_instance_valid(join_panel): return
 	var col: VBoxContainer = join_panel.get_node("CenterContainer/PanelContainer/Column") if join_panel.has_node("CenterContainer/PanelContainer/Column") else null
 	if col == null:
@@ -333,7 +369,10 @@ func _refresh_join():
 	if col == null: return
 	var had_focus := join_panel.get_viewport().gui_get_focus_owner() if join_panel.is_inside_tree() else null
 	var focus_name := String(had_focus.name) if had_focus and join_panel.is_ancestor_of(had_focus) else ""
-	for c in col.get_children(): c.free()
+	# b51 (Deck crash): this runs from a button's own pressed signal (Remove), so never free() the emitter mid-signal
+	for c in col.get_children():
+		col.remove_child(c)
+		c.queue_free()
 	var mn: Node = main.menus
 	col.add_child(mn._label("Add a player", "Heading"))
 	col.add_child(mn._rule(240))
@@ -343,8 +382,20 @@ func _refresh_join():
 	if why != "" and _choosers.is_empty():
 		body.text = why
 	else:
-		body.text = "On another controller, press A to join. Player 1 keeps the keyboard and the first controller.\nPlayer 1 talks to people and starts missions; everyone shares the Rabbit Bucks."
+		body.text = "On another controller, press A to join (up to %d players). Player 1 keeps the keyboard and the first controller, talks to people and starts missions. Everyone shares the Rabbit Bucks." % max_players()
 	col.add_child(body)
+	col.add_child(pad_row())
+	var p1row := HBoxContainer.new()
+	p1row.add_theme_constant_override("separation", 10)
+	var sw1 := ColorRect.new()
+	sw1.color = COLORS[0]
+	sw1.custom_minimum_size = Vector2(14, 14)
+	sw1.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p1row.add_child(sw1)
+	var l1 := Label.new()
+	l1.text = "Player 1 · You"
+	p1row.add_child(l1)
+	col.add_child(p1row)
 	for m in members:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
@@ -358,7 +409,7 @@ func _refresh_join():
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
 		var idx: int = m.index
-		var b: Button = mn._button("Remove", func(): leave(idx))
+		var b: Button = mn._button("Remove", func(): leave.call_deferred(idx))  # deferred: leave() rebuilds this panel
 		b.name = "Remove%d" % idx
 		row.add_child(b)
 		col.add_child(row)
@@ -377,6 +428,23 @@ func _refresh_join():
 			if i == ch.sel: opt.add_theme_color_override("font_color", COLORS[ch.index - 1])
 			box.add_child(opt)
 		col.add_child(box)
+	var taken := members.map(func(x): return x.index)
+	for d in _choosers: taken.append(_choosers[d].index)
+	for i in range(2, max_players() + 1):
+		if i in taken: continue
+		var open := HBoxContainer.new()
+		open.name = "Open%d" % i
+		open.add_theme_constant_override("separation", 10)
+		var swo := ColorRect.new()
+		swo.color = Color(COLORS[i - 1], 0.35)
+		swo.custom_minimum_size = Vector2(14, 14)
+		swo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		open.add_child(swo)
+		var lo := Label.new()
+		lo.text = "Player %d · open: press A on a controller" % i
+		lo.add_theme_color_override("font_color", Color(TEXT, 0.6))
+		open.add_child(lo)
+		col.add_child(open)
 	var cam := CheckButton.new()
 	cam.name = "SharedCamera"
 	cam.text = "Shared camera (one view for everyone)"
@@ -418,7 +486,9 @@ func _input(e: InputEvent):
 					break
 		get_viewport().set_input_as_handled()
 		return
-	if not is_instance_valid(join_panel) or dev == 0: return
+	if dev == 0: return
+	# b51 drop-in: during play (no join panel open) an extra controller pressing A opens a small toast picker
+	if not is_instance_valid(join_panel) and not _drop_in_ok(): return
 	if _choosers.has(dev):
 		var ch: Dictionary = _choosers[dev]
 		var step := 0
@@ -426,9 +496,10 @@ func _input(e: InputEvent):
 			match e.button_index:
 				JOY_BUTTON_DPAD_UP: step = -1
 				JOY_BUTTON_DPAD_DOWN: step = 1
-				JOY_BUTTON_A:
+				JOY_BUTTON_A, JOY_BUTTON_START:
 					_choosers.erase(dev)
 					join(dev, int(ch.choices[ch.sel].slot))
+					_refresh_toast()
 				JOY_BUTTON_B:
 					_choosers.erase(dev)
 					_publish_pads()
@@ -440,12 +511,18 @@ func _input(e: InputEvent):
 				step = 1 if e.axis_value > 0 else -1
 		if step != 0 and _choosers.has(dev):
 			ch.sel = clampi(ch.sel + step, 0, ch.choices.size() - 1)
+			ch.t = Time.get_ticks_msec()
 			_refresh_join()
 		get_viewport().set_input_as_handled()
 		return
 	# A mirror of player 1's own controls (the Deck's built-in pad seen twice, Steam's virtual pad + the raw device) presses
 	# with pad 0 in the same instant: never a new player.
 	if e is InputEventJoypadButton and e.pressed and Time.get_ticks_msec() - int(_p1_press.get(e.button_index, -100000)) < 120: return
+	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_A, JOY_BUTTON_START] and why_not() != "" and not is_instance_valid(join_panel):
+		if Time.get_ticks_msec() - _why_t > 4000:
+			_why_t = Time.get_ticks_msec()
+			main.msg = "Local players are off while playing online." if online() else why_not()
+		return
 	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_A, JOY_BUTTON_START] and why_not() == "":
 		var index := _next_chooser_index()
 		if index < 0 or members.size() + _choosers.size() + 1 >= max_players(): return
@@ -453,6 +530,100 @@ func _input(e: InputEvent):
 		_publish_pads()
 		_refresh_join()
 		get_viewport().set_input_as_handled()
+
+const PAD_GLYPH = preload("res://coop/pad_glyph.gd")
+# b51: the four seats as controller glyphs: P1-P4 in their colors, filled = playing, pulsing outline = press A to join.
+func pad_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "Seats"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	var picking := {}
+	for d in _choosers: picking[int(_choosers[d].index)] = true
+	for i in range(1, max_players() + 1):
+		var taken := i == 1 or members.any(func(m): return m.index == i)
+		var text := "P%d" % i if taken else ("Choosing" if picking.has(i) else "Press A")
+		var g := PAD_GLYPH.new(COLORS[i - 1], taken, text)
+		g.name = "Seat%d" % i
+		row.add_child(g)
+	return row
+
+func _drop_in_ok() -> bool:
+	if main == null or not main.world_ready or main.begin_pending or main.me() == null: return false
+	if main.menus and main.menus.title_ui != null: return false
+	return not get_tree().paused
+
+# The drop-in picker: a small panel at the top of the screen, one block per controller that pressed A during play.
+func _refresh_toast():
+	var want := not _choosers.is_empty() and not is_instance_valid(join_panel)
+	if not want:
+		if is_instance_valid(_toast_layer): _toast_layer.visible = false
+		return
+	if not is_instance_valid(_toast_layer):
+		_toast_layer = CanvasLayer.new()
+		_toast_layer.name = "DropIn"
+		_toast_layer.layer = 9
+		add_child(_toast_layer)
+		var top := CenterContainer.new()
+		top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		top.offset_top = 24
+		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_toast_layer.add_child(top)
+		_toast = PanelContainer.new()
+		_toast.name = "Toast"
+		_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(INK, 0.86)
+		sb.set_corner_radius_all(12)
+		sb.set_content_margin_all(14)
+		sb.border_width_bottom = 3
+		sb.border_color = Color("#E8C547")
+		_toast.add_theme_stylebox_override("panel", sb)
+		top.add_child(_toast)
+		var v := VBoxContainer.new()
+		v.name = "Lines"
+		v.add_theme_constant_override("separation", 4)
+		_toast.add_child(v)
+	_toast_layer.visible = true
+	var lines: VBoxContainer = _toast.get_node("Lines")
+	for c in lines.get_children():
+		lines.remove_child(c)
+		c.queue_free()
+	lines.add_child(pad_row())
+	for d in _choosers:
+		var ch: Dictionary = _choosers[d]
+		var head := Label.new()
+		head.name = "Head%d" % d
+		head.text = "Controller %d: press A to join as Player %d" % [d + 1, ch.index]
+		head.add_theme_font_size_override("font_size", 20)
+		head.add_theme_color_override("font_color", COLORS[ch.index - 1])
+		lines.add_child(head)
+		for i in ch.choices.size():
+			var opt := Label.new()
+			opt.text = ("▸ " if i == ch.sel else "    ") + ch.choices[i].text
+			opt.add_theme_font_size_override("font_size", 18)
+			opt.add_theme_color_override("font_color", COLORS[ch.index - 1] if i == ch.sel else TEXT)
+			lines.add_child(opt)
+		var hint := Label.new()
+		hint.text = "D-pad to choose · B to cancel"
+		hint.add_theme_font_size_override("font_size", 16)
+		hint.add_theme_color_override("font_color", Color(TEXT, 0.7))
+		lines.add_child(hint)
+
+func toast_text() -> String:  # checks
+	if not (is_instance_valid(_toast_layer) and _toast_layer.visible): return ""
+	return "\n".join(_toast.get_node("Lines").get_children().filter(func(c): return not c.is_queued_for_deletion() and c is Label).map(func(c): return c.text))
+
+func _tick_drop_in():
+	if _choosers.is_empty() or is_instance_valid(join_panel): return
+	var gone := false
+	for d in _choosers.keys():
+		if Time.get_ticks_msec() - int(_choosers[d].t) > DROP_IDLE * 1000.0 or not _drop_in_ok():
+			_choosers.erase(d)
+			gone = true
+	if gone:
+		_publish_pads()
+		_refresh_toast()
 
 # --- per-frame ----------------------------------------------------------------------------------------------------
 
@@ -469,6 +640,7 @@ func _want_full() -> bool:
 	return false
 
 func _process(dt: float):
+	_tick_drop_in()
 	if members.is_empty() or main == null: return
 	if online():
 		leave_all()
@@ -488,7 +660,7 @@ func _process(dt: float):
 		_narrow_p1()
 		_sync_views()
 		_share()
-		_ensure_map_dots()
+		_keep_vehicle_detail()
 		if not shared: _split_fx_recheck()
 	_save_t += dt
 	if _save_t > SAVE_EVERY:
@@ -699,6 +871,10 @@ func _set_split(on: bool):
 func _rects(n: int, s: Vector2) -> Array:
 	var gap := 3.0
 	var h := (s.x - gap) * 0.5
+	if stacked_pref() and n in [2, 3]:  # b51: top / bottom
+		var v := (s.y - gap) * 0.5
+		if n == 2: return [Rect2(0, 0, s.x, v), Rect2(0, v + gap, s.x, v)]
+		return [Rect2(0, 0, s.x, v), Rect2(0, v + gap, h, v), Rect2(h + gap, v + gap, h, v)]
 	match n:
 		2: return [Rect2(0, 0, h, s.y), Rect2(h + gap, 0, h, s.y)]
 		3:
@@ -760,7 +936,7 @@ func _sync_views():
 		vp.use_taa = root.use_taa
 		vp.use_debanding = root.use_debanding
 		vp.scaling_3d_mode = root.scaling_3d_mode
-		vp.scaling_3d_scale = clampf(root.scaling_3d_scale * SPLIT_SCALE, 0.5, 1.0)
+		vp.scaling_3d_scale = clampf(root.scaling_3d_scale * (SPLIT_SCALE if vps.size() <= 2 else SPLIT_SCALE_MANY), 0.4, 1.0)
 		vp.fsr_sharpness = root.fsr_sharpness
 		vp.mesh_lod_threshold = root.mesh_lod_threshold * SPLIT_LOD
 		vp.positional_shadow_atlas_size = root.positional_shadow_atlas_size
@@ -848,6 +1024,19 @@ func _ground_patch(m: Dictionary, r: Node3D, d_p1: float):
 	shape.map_data = data
 	body.position = Vector3(c.x, 0.0, c.y)
 
+# b51 (Deck: player 2's bike "disappeared"): the split views render with a coarser mesh LOD threshold (SPLIT_LOD, and the
+# Deck's own floor of 6 px) in half / quarter size views, so the thin tubes of a bike, the skates' wheels and the scooter
+# collapsed to nothing in the automatic LODs. Every local rider's vehicle and rider keep their full detail (lod_bias).
+func _keep_vehicle_detail():
+	var all: Array = riders()
+	if main.me(): all.append(main.me())
+	for r in all:
+		var v: Node3D = r.get("visual")
+		if v == null or v.get_meta("lod_kept", false): continue
+		v.set_meta("lod_kept", true)
+		for mi: GeometryInstance3D in v.find_children("*", "GeometryInstance3D", true, false):
+			mi.lod_bias = 8.0
+
 # --- tags, pills, map dots ----------------------------------------------------------------------------------------
 
 func _tag(r: Node3D, index: int) -> Label3D:
@@ -906,10 +1095,28 @@ func _tag_view(m: Dictionary):  # the small pill at the top-left of a co-op play
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m.view.box.add_child(note)
 
+# b51: a view's own pill sits in its outer corner (away from the screen's centre, where the shared minimap is), at the
+# co-op HUD size.
+func _corner_pill(box: Control):
+	var pill: Control = box.get_node("Pill")
+	var k := hud_scale()
+	pill.scale = Vector2(k, k)
+	var note: Control = box.get_node("Note")
+	note.scale = Vector2(k, k)
+	note.pivot_offset = Vector2(box.size.x * 0.5, 0.0)
+	var s: Vector2 = main.get_viewport().get_visible_rect().size
+	var c := box.position + box.size * 0.5
+	var ps := pill.get_combined_minimum_size() * k
+	var x := 14.0 if c.x <= s.x * 0.5 + 1.0 else box.size.x - ps.x - 14.0
+	var y := 12.0 if c.y <= s.y * 0.5 + 1.0 else box.size.y - ps.y - 12.0
+	pill.position = Vector2(x, y)
+
 func _bucks_of(m: Dictionary) -> int:
 	return int(m.save.get("bucks", 0)) if not m.save.is_empty() else int(m.earned)
 
-func _line_of(m: Dictionary) -> String:
+func _line_of(m: Dictionary, short := false) -> String:
+	if short:  # b51: a quarter view (640 x 400 on a Deck)
+		return "P%d · %s · %d Bucks" % [m.index, "Guest" if m.slot == 0 else "Slot %d" % m.slot, _bucks_of(m)]
 	var who := "Player %d · Guest" % m.index if m.slot == 0 else "Player %d · Slot %d" % [m.index, m.slot]
 	return "%s · %d Rabbit Bucks" % [who, _bucks_of(m)]
 
@@ -921,8 +1128,9 @@ func _tick_pills():
 		var note := String(m.get("note", "")) if m.note_t > 0.0 else ""
 		if note == "" and waiting: note = "Player 1 has the floor. Back in a moment."
 		if m.get("view") and is_instance_valid(m.view.box) and m.view.box.has_node("Pill"):
-			m.view.box.get_node("Pill/Text").text = _line_of(m)
+			m.view.box.get_node("Pill/Text").text = _line_of(m, m.view.box.size.x < 760.0)
 			m.view.box.get_node("Note").text = note
+			_corner_pill(m.view.box)
 	# shared camera (or a full view): one pill per co-op player, bottom left, over player 1's HUD
 	var want := shared or not _split
 	if want and not is_instance_valid(_pill_layer):
@@ -941,7 +1149,9 @@ func _tick_pills():
 			l.add_theme_constant_override("outline_size", 6)
 			_pills.add_child(l)
 		while _pills.get_child_count() > members.size():
-			_pills.get_child(_pills.get_child_count() - 1).free()
+			var gone := _pills.get_child(_pills.get_child_count() - 1)
+			_pills.remove_child(gone)
+			gone.queue_free()
 		for i in members.size():
 			var m: Dictionary = members[i]
 			var l: Label = _pills.get_child(i)

@@ -336,11 +336,7 @@ func show_title():
 	gap2.custom_minimum_size.y = 12
 	box.add_child(gap2)
 	var has_save := FileAccess.file_exists(main.SAVE)
-	var cont := _button("Continue", func():
-		main.slots()
-		var id := 1
-		if main.SAVE.begins_with("user://slot_"): id = int(main.SAVE.trim_prefix("user://slot_").trim_suffix(".json"))
-		main.select_slot(id))
+	var cont := _button("Continue", _continue_game)
 	cont.disabled = not has_save
 	box.add_child(cont)
 	box.add_child(_button("New Game", func(): show_slots(true)))
@@ -367,27 +363,230 @@ func show_title():
 	sv.add_child(_settings(false))
 	sc.add_child(sv)
 	sets.add_child(sc)
-	var local_b := _button("Local co-op", func(): main.local_coop().open_join(title_ui))  # b48: players join before the game starts
-	local_b.name = "LocalCoop"
-	box.add_child(local_b)
-	box.add_child(_button("Settings", func():
-		sets.visible = not sets.visible
-		var st := title_ui.find_child("CoopStatus", true, false)
-		if sets.visible and st: st.get_parent().visible = false))
-	# net.gd folds its Co-op panel (host / join fields) in under the button; lift it out beside the column
-	# like Settings, so opening it never pushes the menu off the bottom of the screen
-	box.child_entered_tree.connect(func(n): if n is VBoxContainer: _side_coop.call_deferred(n, sets))
+	# b51 (Bennett: the Deck cut the menu off; the co-op panel was confusing): one "Play with Friends" screen
+	# (Join a friend online / Play on this screen). Inviting friends happens in a loaded game: Pause > Friends.
+	var friends_b := _button("Play with Friends", show_friends)
+	friends_b.name = "Friends"
+	if not OS.has_feature("web"): box.add_child(friends_b)
+	box.add_child(_button("Settings", func(): sets.visible = not sets.visible))
 	box.add_child(_button("Quit", func(): main.quit_now() if main.has_method("quit_now") else get_tree().quit()))  # saves, exits at once
 	title_ui.add_child(box)
 	title_ui.add_child(sets)
 	title_ui.add_child(_version())
 	add_child(title_ui)
+	title_ui.resized.connect(_fit_title)
+	_fit_title()
+	_fit_title.call_deferred()
 	(cont if has_save else box.get_node("NewGame")).grab_focus()
 	refresh_title_vista()
 	if _updater(): _updater().title_ready()
 
 func refresh_title_vista():
 	pass  # Stable prerendered title imagery replaces a partially streamed live view.
+
+func _continue_game():
+	main.slots()
+	var id := 1
+	if main.SAVE.begins_with("user://slot_"): id = int(main.SAVE.trim_prefix("user://slot_").trim_suffix(".json"))
+	main.select_slot(id)
+
+# b51: the title column always fits the screen (Deck 1280 x 800 at Large / Larger UI size, phones, short windows):
+# the display title steps down in size and the column moves up before anything would leave the screen. Settings
+# opens beside it at the same height.
+const TITLE_SIZES := [64, 54, 46, 40, 34]
+func _fit_title():
+	if title_ui == null or not is_instance_valid(title_ui) or not title_ui.is_inside_tree(): return
+	var box: Control = title_ui.get_node_or_null("Menu")
+	var sets: Control = title_ui.get_node_or_null("SettingsPanel")
+	if box == null: return
+	var vis: Vector2 = title_ui.get_viewport().get_visible_rect().size
+	var title: Label = box.get_child(0) as Label
+	var bottom := 52.0   # the version strip
+	var top := 0.0
+	for fs in TITLE_SIZES:
+		if title: title.add_theme_font_size_override("font_size", fs)
+		var h: float = box.get_combined_minimum_size().y
+		top = clampf(vis.y * 0.12, 20.0, maxf(20.0, vis.y - bottom - h))
+		if top + h <= vis.y - bottom: break
+	box.anchor_top = 0.0
+	box.anchor_bottom = 0.0
+	box.offset_top = top
+	box.offset_bottom = top + box.get_combined_minimum_size().y
+	box.offset_left = clampf(vis.x * 0.068, 20.0, 88.0)
+	box.offset_right = box.offset_left + 400.0
+	if sets:
+		sets.anchor_top = 0.0
+		sets.offset_top = top
+		sets.offset_left = minf(box.offset_right + 32.0, maxf(16.0, vis.x - 380.0 - 16.0))
+		sets.offset_right = sets.offset_left + 380.0
+		sets.offset_bottom = -maxf(24.0, minf(56.0, vis.y * 0.07))
+
+func _focus_title(button := "NewGame"):
+	if title_ui == null: return
+	var b: Control = title_ui.get_node_or_null("Menu/" + button)
+	if b == null or (b is BaseButton and b.disabled): b = title_ui.get_node_or_null("Menu/NewGame")
+	if b: b.grab_focus.call_deferred()
+
+# --- b51 Play with Friends (title) ---------------------------------------------------------------------------
+# Two plain choices. Hosting never happens on the title: a friend loads their own game and invites from Pause > Friends.
+func show_friends():
+	if title_ui == null or title_ui.has_node("ModeChoice"): return
+	var ui := _slot_dialog("Play with Friends", 640.0)
+	var shade: Control = ui[0]
+	var body: VBoxContainer = ui[1]
+	var dp: float = ui[3]
+	shade.set_meta("screen", "friends")
+	var join_b := _choice_button("Join a friend online", "Your friend invites you from their game and tells you the room code.", dp, func():
+		_close_slots(shade, false)
+		show_join_friend())
+	join_b.name = "JoinFriend"
+	body.add_child(join_b)
+	var here := _choice_button("Play on this screen", "Up to four players, one controller each. Pick a game to load, then friends press A on their controller to join.", dp, func():
+		_close_slots(shade, false)
+		show_play_here())
+	here.name = "PlayHere"
+	body.add_child(here)
+	var hint := _label("Want friends in your game? Load it, then Pause > Friends > Invite online friends.", "")
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_color_override("font_color", Color(TEXT, 0.72))
+	body.add_child(hint)
+	_footer(ui[2], dp, func():
+		_close_slots(shade, false)
+		_focus_title("Friends"))
+	ControllerUI.focus_screen(shade)
+	join_b.grab_focus.call_deferred()
+
+func show_play_here():
+	if title_ui == null or title_ui.has_node("ModeChoice"): return
+	var ui := _slot_dialog("Play on this screen", 620.0)
+	var shade: Control = ui[0]
+	var body: VBoxContainer = ui[1]
+	var dp: float = ui[3]
+	shade.set_meta("screen", "play_here")
+	var how := _label("Pick a game to load. Once you are riding, friends press A on their controller to join as Player 2, 3 or 4. Player 1 keeps the keyboard and the first controller.", "")
+	how.name = "How"
+	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(how)
+	var first: Button = null
+	if FileAccess.file_exists(main.SAVE):
+		first = _choice_button("Continue", "Load your last game.", dp, _continue_game)
+		first.name = "Continue"
+		body.add_child(first)
+	var pick := _choice_button("Choose a game", "Your game slots.", dp, func():
+		_close_slots(shade, false)
+		show_slots(false))
+	pick.name = "ChooseGame"
+	body.add_child(pick)
+	var fresh := _choice_button("New game", "", dp, func():
+		_close_slots(shade, false)
+		show_slots(true))
+	fresh.name = "NewGame"
+	body.add_child(fresh)
+	_footer(ui[2], dp, func():
+		_close_slots(shade, false)
+		show_friends())
+	ControllerUI.focus_screen(shade)
+	(first if first else pick).grab_focus.call_deferred()
+
+const CODE_KEYS := "ABCDEFGHJKMNPQRSTVWXYZ0123456789"  # a room code's characters (net.gd ABC), letters first
+func show_join_friend():
+	if title_ui == null or title_ui.has_node("ModeChoice"): return
+	var net := get_node_or_null("/root/Net")
+	var ui := _slot_dialog("Join a friend", 620.0)
+	var shade: Control = ui[0]
+	var body: VBoxContainer = ui[1]
+	var dp: float = ui[3]
+	shade.set_meta("screen", "join_friend")
+	var how := _label("Enter the room code your friend sees in their game (Pause > Friends).", "")
+	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(how)
+	var code := LineEdit.new()
+	code.name = "JoinCode"
+	code.max_length = 5
+	code.placeholder_text = "_ _ _ _ _"
+	code.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	code.add_theme_font_size_override("font_size", int(40 * dp))
+	code.custom_minimum_size = Vector2(300 * dp, 64 * dp)
+	code.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	code.text_changed.connect(func(t: String):
+		var up := t.to_upper()
+		if up != t:
+			code.text = up
+			code.caret_column = up.length())
+	body.add_child(code)
+	var grid := GridContainer.new()
+	grid.name = "Keys"
+	grid.columns = 8
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", int(6 * dp))
+	grid.add_theme_constant_override("v_separation", int(6 * dp))
+	for ch in CODE_KEYS:
+		var k := Button.new()
+		k.name = "Key" + ch
+		k.text = ch
+		k.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		k.custom_minimum_size = Vector2(52 * dp, 44 * dp)
+		k.add_theme_font_size_override("font_size", int(22 * dp))
+		k.pressed.connect(func():
+			if code.text.length() < 5:
+				code.text += ch
+				code.caret_column = code.text.length())
+		grid.add_child(k)
+	body.add_child(grid)
+	var st := Label.new()
+	st.name = "CoopStatus"
+	st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if net and net.notice == "" and not net.get("_busy"): net.status = ""
+	st.text = net.status if net else ""
+	var go := func():
+		if net == null: return
+		if net.room_code(code.text) == "":
+			net.status = "A room code has 5 characters. Check it with your friend."
+			return
+		net.join(code.text)
+	code.text_submitted.connect(func(_t): go.call())
+	var row := HBoxContainer.new()
+	row.name = "Actions"
+	row.add_theme_constant_override("separation", int(10 * dp))
+	var del := _button("Delete", func(): code.text = code.text.left(maxi(0, code.text.length() - 1)))
+	del.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	del.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(del)
+	var join := _button("Join", go)
+	join.name = "Join"
+	join.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	join.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(join)
+	body.add_child(row)
+	body.add_child(st)
+	if net: net._status_label = st
+	# Tucked away: a game on the same Wi-Fi shows a network code (or an IP address)
+	var lan_box := VBoxContainer.new()
+	lan_box.name = "Network"
+	lan_box.visible = false
+	var lan := LineEdit.new()
+	lan.name = "LanCode"
+	lan.placeholder_text = "Network code or IP address"
+	lan.max_length = 21
+	lan_box.add_child(lan)
+	var lan_go := _button("Join on this network", func(): if net: net.join(lan.text))
+	lan_go.name = "JoinLan"
+	lan_box.add_child(lan_go)
+	lan.text_submitted.connect(func(_t): if net: net.join(lan.text))
+	var lan_b := _button("Join on local network", func():
+		lan_box.visible = not lan_box.visible
+		if lan_box.visible: lan.grab_focus.call_deferred()
+		ControllerUI.focus_screen.call_deferred(shade))
+	lan_b.name = "LanToggle"
+	lan_b.add_theme_font_size_override("font_size", int(16 * dp))
+	lan_b.add_theme_color_override("font_color", Color(TEXT, 0.7))
+	body.add_child(lan_b)
+	body.add_child(lan_box)
+	_footer(ui[2], dp, func():
+		_close_slots(shade, false)
+		show_friends())
+	ControllerUI.focus_screen(shade)
+	(grid.get_child(0) as Control).grab_focus.call_deferred()
 
 func _slot_dialog(title: String, wide := 560.0) -> Array:
 	var shade := Control.new()
@@ -689,19 +888,6 @@ func start_new_game(slot_id: int, mode: String, level: int, look: Dictionary):
 		if f: f.store_string(JSON.stringify(d))
 	new_game = {}
 	main.select_slot(slot_id)
-
-func _side_coop(coop: VBoxContainer, sets: Control):
-	if not is_instance_valid(coop) or title_ui == null or not title_ui.is_ancestor_of(coop):
-		return
-	coop.reparent(title_ui, false)
-	coop.anchor_top = 0.12
-	coop.offset_left = sets.offset_left + 24
-	coop.offset_right = sets.offset_right - 24
-	coop.offset_top = 20
-	coop.add_theme_constant_override("separation", 8)
-	var sb: StyleBox = title_ui.get_theme_stylebox("panel", "PanelContainer")
-	coop.draw.connect(func(): coop.draw_style_box(sb, Rect2(Vector2(-24, -20), coop.size + Vector2(48, 40))))
-	coop.visibility_changed.connect(func(): if coop.visible: sets.visible = false)
 
 func hide_title():
 	if title_ui:
@@ -1320,24 +1506,9 @@ func _open_pause_touch() -> void:
 	ibutton.call(style_g, "Wardrobe", "shirt", open_wardrobe)
 	ibutton.call(style_g, "Actions", "actions", func(): close_pause(); main.lifestyle.open_actions())
 	var game_g: GridContainer = section.call("Game", "gamepad")
-	# b48 LOCAL CO-OP (coop/coop.gd): another controller joins on this device (split screen or a shared camera)
-	var add_b: Button = ibutton.call(game_g, "Add player", "gamepad", func(): main.local_coop().open_join(pause_ui), "Local co-op · another controller joins")
-	add_b.name = "AddPlayer"
-	var coop_off: String = main.local_coop().why_not() if main.has_method("local_coop") else ""
-	if coop_off.begins_with("Local co-op is off"):
-		add_b.disabled = true
-		add_b.text = "Add player (offline only)"
-		add_b.tooltip_text = coop_off
-	var net_n := get_node_or_null("/root/Net")
-	if net_n and net_n.has_method("online") and net_n.online():  # b48: leave an online co-op session cleanly
-		var host_side: bool = multiplayer.is_server()
-		var leave_b: Button = ibutton.call(game_g, "Leave co-op", "quit", func():
-			confirm(pause_ui, "Leave co-op?", "Your friends' session ends; you keep riding solo." if host_side else "You will return to the title. Your progress is saved.",
-				"Leave", "Keep playing", func():
-					close_pause()
-					if host_side: main.leave_online()
-					else: main.to_title()), "End the online session")
-		leave_b.name = "LeaveCoop"
+	# b51: one Friends page (players on this screen, invite online friends, leave) instead of Add player / Leave co-op
+	var fr_b: Button = ibutton.call(game_g, "Friends", "gamepad", open_friends, "Players on this screen · Invite online friends")
+	fr_b.name = "Friends"
 	ibutton.call(game_g, "Get unstuck", "unstuck", func():
 		close_pause()
 		if main and main.has_method("recover_stuck"):
@@ -1731,3 +1902,278 @@ func travel_cover(on: bool):
 	fade.parallel().tween_property(_travel_cover.get_child(0), "modulate:a", 1.0 if on else 0.0, .25)
 	await fade.finished
 	if not on: _travel_cover.visible = false
+
+# --- b51 Pause > Friends ------------------------------------------------------------------------------------
+# Everyone in this game: player 1, players on this screen (each with Remove), online friends by name. Add a player on
+# this screen (or any extra controller presses A during play), Invite online friends (opens a room for this game and
+# shows its code big), Stop inviting, Leave (an online guest), and the split screen / shared camera choice. Local
+# players and online friends don't mix: online play has one player per device (coop.gd ends local co-op when online).
+var friends_ui: Control
+var _friends_sig := ""
+var _inviting := false
+var _invite_error := ""
+
+func open_friends() -> Control:
+	if pause_ui == null: return null
+	close_friends(false)
+	var shade := Control.new()
+	shade.name = "FriendsPage"
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.process_mode = Node.PROCESS_MODE_ALWAYS
+	shade.set_meta("on_back", close_friends)
+	var veil := ColorRect.new()
+	veil.color = Color(INK, 0.72)
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(veil)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	var panel := PanelContainer.new()
+	panel.name = "Panel"
+	var vis := get_viewport().get_visible_rect().size
+	panel.custom_minimum_size.x = minf(vis.x - 32.0, 620.0)
+	center.add_child(panel)
+	var sc := ScrollContainer.new()
+	sc.name = "Scroll"
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = true
+	panel.add_child(sc)
+	var col := VBoxContainer.new()
+	col.name = "Column"
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 8)
+	sc.add_child(col)
+	col.minimum_size_changed.connect(func():
+		if is_instance_valid(sc): sc.custom_minimum_size.y = minf(col.get_combined_minimum_size().y, get_viewport().get_visible_rect().size.y - 48.0))
+	var tick := Timer.new()
+	tick.wait_time = 0.5
+	tick.autostart = true
+	tick.process_callback = Timer.TIMER_PROCESS_IDLE
+	tick.timeout.connect(func(): if _friends_signature() != _friends_sig: refresh_friends())
+	shade.add_child(tick)
+	pause_ui.add_child(shade)
+	friends_ui = shade
+	refresh_friends()
+	return shade
+
+func close_friends(focus := true):
+	if is_instance_valid(friends_ui):
+		var p := friends_ui.get_parent()
+		if p: p.remove_child(friends_ui)
+		friends_ui.queue_free()
+	friends_ui = null
+	if focus and pause_ui:
+		var b: Control = pause_ui.find_child("Friends", true, false)
+		if b and b.is_visible_in_tree(): b.grab_focus.call_deferred()
+
+func _net() -> Node:
+	return get_node_or_null("/root/Net")
+
+func _friends_signature() -> String:
+	var net := _net()
+	var coop: Node = main.coop if main else null
+	var parts := [str(net.online()) if net else "-", net.room if net else "", net.code if net else "", str(net.names.size()) if net else "0", str(_inviting),
+		str(main.players.get_child_count()) if main and main.players else "0"]
+	if coop: parts.append(str(coop.members.map(func(m): return [m.index, m.slot])) + str(coop._choosers.size()))
+	return "|".join(parts)
+
+# Rebuilt from its own buttons' pressed signals: old rows are detached and queue_free'd (never free() mid-signal).
+func refresh_friends():
+	if not is_instance_valid(friends_ui): return
+	_friends_sig = _friends_signature()
+	var col: VBoxContainer = friends_ui.get_node("Center/Panel/Scroll/Column") if friends_ui.has_node("Center/Panel/Scroll/Column") else friends_ui.find_child("Column", true, false)
+	if col == null: return
+	var had: Control = get_viewport().gui_get_focus_owner()
+	var focus_name := String(had.name) if had and friends_ui.is_ancestor_of(had) else ""
+	for c in col.get_children():
+		col.remove_child(c)
+		c.queue_free()
+	var net := _net()
+	var coop: Node = main.local_coop() if main and main.has_method("local_coop") else null
+	var online: bool = net != null and net.online()
+	var host_side: bool = online and multiplayer.is_server()
+	col.add_child(_label("Friends", "Heading"))
+	col.add_child(_rule(240))
+	# the party
+	var colors: Array = coop.COLORS if coop else [ACCENT, ACCENT, ACCENT, ACCENT]
+	var row_of := func(text: String, color: Color) -> HBoxContainer:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var sw := ColorRect.new()
+		sw.color = color
+		sw.custom_minimum_size = Vector2(14, 14)
+		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(sw)
+		var l := Label.new()
+		l.text = text
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.clip_text = true
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		row.add_child(l)
+		col.add_child(row)
+		return row
+	row_of.call("Player 1 · You" if not online else "%s · You" % (net.my_name if net else "You"), colors[0])
+	if online:
+		for id in net.names:
+			if int(id) == multiplayer.get_unique_id(): continue
+			row_of.call("%s%s" % [net.names[id], " · invited you" if int(id) == 1 else ""], Color("#5FB3E0"))
+	elif coop:
+		for m in coop.members:
+			var r: HBoxContainer = row_of.call("Player %d · %s" % [m.index, "Guest" if m.slot == 0 else "Game slot %d" % m.slot], colors[m.index - 1])
+			var idx: int = m.index
+			var rm := _button("Remove", func():
+				coop.leave.call_deferred(idx)
+				refresh_friends.call_deferred())
+			rm.name = "Remove%d" % idx
+			r.add_child(rm)
+	var note := func(text: String, name := "") -> Label:
+		var l := _label(text, "")
+		if name != "": l.name = name
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_color_override("font_color", Color(TEXT, 0.75))
+		col.add_child(l)
+		return l
+	var first: Control = null
+	if not online and coop: col.add_child(coop.pad_row())
+	if not online:
+		var add := _button("Add a player on this screen", func():
+			close_friends(false)
+			main.local_coop().open_join(pause_ui))
+		add.name = "AddPlayer"
+		var why: String = coop.why_not() if coop else ""
+		add.disabled = why != ""
+		col.add_child(add)
+		note.call(why if why != "" else "Or press A on any extra controller while riding. Up to four players.")
+		first = add if not add.disabled else null
+		var cam := CheckButton.new()
+		cam.name = "SharedCamera"
+		cam.text = "Shared camera (off: split screen)"
+		cam.button_pressed = coop.shared if coop else false
+		cam.toggled.connect(func(on): if coop: coop.set_shared(on))
+		col.add_child(cam)
+		var stack := CheckButton.new()
+		stack.name = "Stacked"
+		stack.text = "Split top and bottom (off: side by side)"
+		stack.button_pressed = coop.stacked_pref() if coop else false
+		stack.toggled.connect(func(on): if coop: coop.set_stacked_pref(on))
+		col.add_child(stack)
+		var sizes := HBoxContainer.new()
+		sizes.name = "HudSize"
+		sizes.add_theme_constant_override("separation", 6)
+		var cap := _label("Co-op HUD size", "")
+		cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sizes.add_child(cap)
+		for sz in ["Small", "Medium", "Normal"]:
+			var b := Button.new()
+			b.name = "Hud" + sz
+			b.text = sz
+			b.theme_type_variation = "ChipButton"
+			b.toggle_mode = true
+			b.button_pressed = coop != null and coop.hud_size() == sz
+			b.pressed.connect(func():
+				if coop: coop.set_hud_size(sz)
+				refresh_friends.call_deferred())
+			sizes.add_child(b)
+		col.add_child(sizes)
+		col.add_child(_rule(240))
+		var inv := _button("Opening a room..." if _inviting else "Invite online friends", invite_online)
+		inv.name = "Invite"
+		inv.disabled = _inviting or (coop != null and coop.active())
+		col.add_child(inv)
+		if coop and coop.active():
+			note.call("Remove the players on this screen first: online play has one player per device.")
+		elif _invite_error != "" and not _inviting:
+			note.call(_invite_error, "InviteStatus")
+		var lan := _button("Invite on local network (same Wi-Fi)", invite_lan)
+		lan.name = "InviteLan"
+		lan.disabled = _inviting or (coop != null and coop.active())
+		lan.add_theme_font_size_override("font_size", 16)
+		col.add_child(lan)
+		if first == null and not inv.disabled: first = inv
+	elif host_side:
+		var cap := _label("Room code" if net.room != "" else "Network code", "SmallCaps")
+		col.add_child(cap)
+		var code := Label.new()
+		code.name = "RoomCode"
+		code.text = net.room if net.room != "" else net.code
+		code.add_theme_font_size_override("font_size", 56)
+		code.add_theme_color_override("font_color", GOLD)
+		code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(code)
+		note.call("Friends: Play with Friends > Join a friend online > enter this code." if net.room != "" else "Friends on the same Wi-Fi: Play with Friends > Join a friend online > Join on local network > enter this code.", "HowToJoin")
+		note.call("%d of %d riders" % [main.players.get_child_count(), net.MAX_PLAYERS])
+		var stop := _button("Stop inviting", stop_inviting)
+		stop.name = "StopInviting"
+		col.add_child(stop)
+		first = stop
+	else:
+		note.call("You're riding in your friend's game%s." % ((" (room %s)" % net.room) if net.room != "" else ""))
+		var leave := _button("Leave", func():
+			confirm(pause_ui, "Leave your friend's game?", "You will return to the title. Your progress is saved.", "Leave", "Keep playing", func():
+				close_friends(false)
+				close_pause()
+				main.to_title()))
+		leave.name = "LeaveCoop"
+		col.add_child(leave)
+		first = leave
+	var back := _button("Back", close_friends)
+	back.name = "Back"
+	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(back)
+	ControllerUI.focus_screen.call_deferred(friends_ui)
+	var again: Control = col.find_child(focus_name, true, false) if focus_name != "" else null
+	if again and again.focus_mode != Control.FOCUS_NONE and not (again is BaseButton and again.disabled): again.grab_focus.call_deferred()
+	else: (first if first else back).grab_focus.call_deferred()
+
+func _keep_position():
+	var p: Node3D = main.me() if main else null
+	if p:
+		main.save.position = [p.global_position.x, p.global_position.y, p.global_position.z]
+
+func _after_host(mode: String, yaw: float):
+	var p: Node3D = main.me()
+	if p:
+		if mode in p.allowed: p.mode = mode
+		p.rotation.y = yaw
+
+func invite_online():
+	var net := _net()
+	if net == null or _inviting or net.online(): return
+	_inviting = true
+	refresh_friends.call_deferred()
+	var p: Node3D = main.me()
+	var mode: String = p.mode if p else "walk"
+	var yaw: float = p.rotation.y if p else 0.0
+	_keep_position()
+	await get_tree().process_frame  # out of the button's pressed signal before the rider is replaced
+	var err: int = await net.host_online()
+	_inviting = false
+	_invite_error = "" if err == OK else net.status
+	if err == OK: _after_host(mode, yaw)
+	print("FRIENDS invite room=%s err=%d" % [net.room, err])
+	refresh_friends()
+
+func invite_lan():
+	var net := _net()
+	if net == null or _inviting or net.online(): return
+	_inviting = true
+	var p: Node3D = main.me()
+	var mode: String = p.mode if p else "walk"
+	var yaw: float = p.rotation.y if p else 0.0
+	_keep_position()
+	await get_tree().process_frame
+	var err: int = await net.host()
+	_inviting = false
+	_invite_error = "" if err == OK else net.status
+	if err == OK: _after_host(mode, yaw)
+	refresh_friends()
+
+func stop_inviting():
+	await get_tree().process_frame  # out of the button's pressed signal
+	if main.leave_online():
+		var net := _net()
+		if net:
+			net.status = ""
+			net.notice = ""
+		main.msg = "You stopped inviting. Riding solo."
+	refresh_friends()

@@ -133,6 +133,13 @@ func _draw():
 		rp = CENTER + (rp - CENTER).limit_length(RADIUS - 6)
 		draw_circle(rp, 5.5, Color(MENUS.INK, 0.9))
 		draw_circle(rp, 4.0, r.get_meta("coop_color", MENUS.TEXT))
+	if main and main.get("players"):  # b51: online friends too
+		for r in main.players.get_children():
+			if r == main.me() or not (r is Node3D): continue
+			var op := point(Vector2(r.global_position.x, r.global_position.z))
+			op = CENTER + (op - CENTER).limit_length(RADIUS - 6)
+			draw_circle(op, 5.5, Color(MENUS.INK, 0.9))
+			draw_circle(op, 4.0, Color("#5FB3E0"))
 	var arrow := PackedVector2Array()
 	for q in [Vector2(0, -8), Vector2(5, 6), Vector2(0, 3), Vector2(-5, 6)]:
 		arrow.append(CENTER + q.rotated(0.0 if rotate_map else -_yaw))

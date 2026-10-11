@@ -17,6 +17,7 @@ var dir := ""
 var role := ""
 var bad := 0
 var relay := ""
+var guests := 2   # --guests=N: clients c1..cN (b51: 3 checks a room of four)
 
 func ok(what: String, pass_: bool, info := ""):
 	print("NET %s %s %s  %s" % [role, "ok  " if pass_ else "FAIL", what, info])
@@ -35,6 +36,7 @@ func _initialize():
 		if a.begins_with("--role="): role = a.trim_prefix("--role=")
 		if a.begins_with("--dir="): dir = a.trim_prefix("--dir=")
 		if a.begins_with("--relay="): relay = a.trim_prefix("--relay=")
+		if a.begins_with("--guests="): guests = int(a.trim_prefix("--guests="))
 	if role == "old":
 		ProjectSettings.set_setting("application/config/version", "0.0.1")  # this process only; never saved
 	for n in [["Weather", "res://weather/weather.gd"], ["Events", "res://events/events.gd"], ["Net", "res://net/net.gd"]]:  # until registered as autoloads
@@ -59,14 +61,30 @@ func _initialize():
 func _host():
 	net.my_name = "Host"
 	if relay != "":
-		ok("host_room", await net.host_online() == OK and net.room.length() == 5 and net.code == net.room, "room=%s status=%s" % [net.room, net.status])
+		# b51: a game invites from its own loaded save: Pause > Friends > Invite online friends (real pressed signals)
+		await main.begin(not FileAccess.file_exists(main.SAVE))
+		ok("in_game", await until(func(): return main.me() != null and main.world_ready and not main.begin_pending, 300), "")
+		main.menus.open_pause()
+		await process_frame
+		main.menus.open_friends()
+		await process_frame
+		var inv: Button = main.menus.friends_ui.find_child("Invite", true, false) if main.menus.friends_ui else null
+		ok("invite_button", inv != null and not inv.disabled, "")
+		if inv: inv.pressed.emit()
+		await until(func(): return net.room != "", 30)
+		await process_frame
+		var shown: Label = main.menus.friends_ui.find_child("RoomCode", true, false) if main.menus.friends_ui else null
+		ok("host_room", net.online() and net.room.length() == 5 and net.code == net.room and shown != null and shown.text == net.room, "room=%s status=%s" % [net.room, net.status])
+		main.menus.close_pause()
 	else:
 		ok("host", await net.host("127.0.0.1") == OK and net.code.length() == 6, "code=%s ip=%s" % [net.code, net.decode(net.code)])
 	FileAccess.open(dir + "/code", FileAccess.WRITE).store_string(net.code)
 	ev.set_date(2026, 10, 10, 12.0)  # second Saturday of October 2026: Fall for Greenville
 	ok("banner", ev.banner == "This weekend: Fall for Greenville", ev.banner)
 	root.get_node("Weather").force("rain")
-	ok("joined", await until(func(): return main.econ.size() >= 3 and main.players.get_child_count() >= 3, 250), "econ peers=%s" % [main.econ.keys()])
+	ok("joined", await until(func(): return main.econ.size() >= guests + 1 and main.players.get_child_count() >= guests + 1, 250), "econ peers=%s" % [main.econ.keys()])
+	if relay != "":
+		ok("room_pill", await until(func(): return net.info.text.begins_with("Room %s · %d riders" % [net.room, guests + 1]), 10), net.info.text)
 	var ride := func():
 		for p in main.players.get_children():
 			if p.name != "1" and p.mode == "bike" and p.has_meta("x0") and absf(p.position.x - p.get_meta("x0")) > 10.0:
@@ -78,9 +96,12 @@ func _host():
 	ok("phrase_host", await until(func(): return net.chat.any(func(c): return c[2] == net.PHRASES[0]), 60), str(net.chat))
 	await _passenger_seen()
 	FileAccess.open(dir + "/host.ok", FileAccess.WRITE).store_string("ok")
-	await until(func(): return FileAccess.file_exists(dir + "/c1.done") and FileAccess.file_exists(dir + "/c2.done"), 90)
+	await until(func():
+		for k in range(1, guests + 1):
+			if not FileAccess.file_exists(dir + "/c%d.done" % k): return false
+		return true, 90)
 	if relay != "":
-		ok("old_refused_host", main.econ.size() == 3, "econ peers=%s (the old build never got in)" % [main.econ.keys()])
+		ok("old_refused_host", main.econ.size() == guests + 1, "econ peers=%s (the old build never got in)" % [main.econ.keys()])
 	# leaving: the clients check they land on the title with a clear message (process exit closes the room)
 
 func _client():

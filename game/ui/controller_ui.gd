@@ -39,8 +39,6 @@ func screen() -> Node:
 			if choice and not choice.is_queued_for_deletion(): return choice
 			var settings := title.get_node_or_null("SettingsPanel")
 			if settings and settings.visible: return settings
-			var status := title.find_child("CoopStatus", true, false)
-			if status and status.is_visible_in_tree(): return status.get_parent()
 			return title
 	# b36 (Deck: LB opened the map during Steve's concert and nothing closed it): the map draws over every panel and
 	# mini-game track (its own layer 8), so it owns the pad while it is open; only the pause menu (layer 10) is above it.
@@ -50,6 +48,8 @@ func screen() -> Node:
 	if m.menus and m.menus.pause_ui:
 		var confirm: Node = m.menus.pause_ui.get_node_or_null("Confirm")
 		if confirm and not confirm.is_queued_for_deletion(): return confirm
+		var friends: Node = m.menus.pause_ui.get_node_or_null("FriendsPage")  # b51 Pause > Friends (B: meta on_back)
+		if friends and not friends.is_queued_for_deletion(): return friends
 		for dialog in m.menus.pause_ui.find_children("*", "ConfirmationDialog", true, false):
 			if dialog.visible: return dialog
 		var ix := get_node_or_null("/root/Interact")
@@ -344,7 +344,8 @@ func back() -> bool:
 	elif m.menus and m.menus.title_ui and m.menus.title_ui.is_ancestor_of(root):
 		if root.name == "ModeChoice": root.queue_free()
 		else: root.hide()
-		m.menus.title_ui.get_node("Menu/NewGame").grab_focus()
+		var back_to: Control = m.menus.title_ui.get_node_or_null("Menu/Settings") if root.name == "SettingsPanel" else null
+		(back_to if back_to else m.menus.title_ui.get_node("Menu/NewGame")).grab_focus()
 	elif m.menus and root == m.menus.title_ui:
 		# Nested title pages already expose a Back button. Never quit on B.
 		var buttons := root.find_children("*", "Button", true, false)

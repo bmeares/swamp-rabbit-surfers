@@ -80,7 +80,12 @@ static func occupies(e: Dictionary) -> bool:
 static func size_of(c: Control) -> Vector2:
 	var s := c.size
 	var m := c.get_combined_minimum_size()
-	return Vector2(maxf(s.x, m.x), maxf(s.y, m.y))
+	return Vector2(maxf(s.x, m.x), maxf(s.y, m.y)) * c.get_global_transform().get_scale()  # b51: the scaled co-op HUD
+
+# b51: the co-op HUD moves the minimap and clock to the screen's centre ("free": placed by their owner) while split.
+static func set_region(c: Control, region: String) -> void:
+	for e in entries:
+		if e.c == c: e.region = region
 
 func _process(dt: float):
 	_discover_t -= dt

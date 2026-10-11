@@ -1332,13 +1332,66 @@ func _draw_labels():
 
 # --- you are here + the pending pin ---------------------------------------------------------------------
 
-func _you(ci: CanvasItem, at: Vector2, yaw: float, k := 1.0):
+func _you(ci: CanvasItem, at: Vector2, yaw: float, k := 1.0, tint := GOLD):
 	var f := Vector2(-sin(yaw), -cos(yaw))  # rider forward (-Z) on the north-up map
 	var r := Vector2(f.y, -f.x)
 	ci.draw_circle(at, 17.0 * k, Color(TEXT, 0.18))
 	ci.draw_arc(at, 17.0 * k, 0, TAU, 40, Color(TEXT, 0.5), 1.2, true)
 	ci.draw_colored_polygon(PackedVector2Array([at + f * 14.0 * k, at - f * 7.0 * k + r * 9.0 * k, at - f * 3.0 * k, at - f * 7.0 * k - r * 9.0 * k]), Color(INK, 0.7))
-	ci.draw_colored_polygon(PackedVector2Array([at + f * 12.0 * k, at - f * 6.0 * k + r * 7.5 * k, at - f * 2.5 * k, at - f * 6.0 * k - r * 7.5 * k]), GOLD)
+	ci.draw_colored_polygon(PackedVector2Array([at + f * 12.0 * k, at - f * 6.0 * k + r * 7.5 * k, at - f * 2.5 * k, at - f * 6.0 * k - r * 7.5 * k]), tint)
+
+# b51 (Bennett: "the map needs all players"): everyone riding with you, besides "You": local co-op players 2-4 in their
+# colors (P2 Guest, P3 Slot 2) and online friends by name, each with its heading. A rider off the visible map gets an
+# arrow on the map's edge pointing at them, with the label. party() is also read by checks.
+const ONLINE_TINT := Color("#5FB3E0")
+func party() -> Array:
+	var out := []
+	if _main == null: _player()
+	if _main == null: return out
+	var me := _player()
+	for r in get_tree().get_nodes_in_group("coop_riders"):
+		if not is_instance_valid(r) or not r.is_inside_tree(): continue
+		var idx: int = int(r.get("coop_index"))
+		var label := "P%d" % idx
+		var co = _main.get("coop")
+		if co:
+			for m in co.members:
+				if m.rider == r: label = "P%d %s" % [idx, "Guest" if int(m.slot) == 0 else "Slot %d" % int(m.slot)]
+		out.append({"node": r, "label": label, "tint": r.get_meta("coop_color", TEXT)})
+	var net := get_node_or_null("/root/Net")
+	if _main.get("players"):
+		for r in _main.players.get_children():
+			if r == me or not (r is Node3D): continue
+			var nm: String = str(net.names.get(r.name.to_int(), "Friend")) if net and net.get("names") is Dictionary else "Friend"
+			out.append({"node": r, "label": nm, "tint": ONLINE_TINT})
+	return out
+
+func _draw_party(you_label: bool):
+	var f := _font("pill")
+	var view := Rect2(Vector2.ZERO, marker.size if marker.size != Vector2.ZERO else size).grow(-28.0)
+	for q in party():
+		var r: Node3D = q.node
+		var at := to_map(Vector2(r.global_position.x, r.global_position.z))
+		var t: String = String(q.label).to_upper()
+		var tint: Color = q.tint
+		if view.has_point(at):
+			_you(marker, at, r.rotation.y, 0.8, tint)
+		else:  # an arrow on the edge, toward them
+			var c := view.get_center()
+			var d := (at - c)
+			var s := INF
+			if absf(d.x) > 0.001: s = minf(s, (view.size.x * 0.5) / absf(d.x))
+			if absf(d.y) > 0.001: s = minf(s, (view.size.y * 0.5) / absf(d.y))
+			var e := c + d * minf(s, 1.0)
+			var dir := d.normalized()
+			var side := Vector2(dir.y, -dir.x)
+			marker.draw_circle(e, 13.0, Color(INK, 0.8))
+			marker.draw_colored_polygon(PackedVector2Array([e + dir * 11.0, e - dir * 6.0 + side * 8.0, e - dir * 6.0 - side * 8.0]), tint)
+			at = e
+		var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var ps := at + Vector2(-w / 2, 30)
+		marker.draw_string_outline(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 5, Color(INK, 0.7))
+		marker.draw_string(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, tint)
 
 func _draw_marker():
 	_player()
@@ -1356,14 +1409,17 @@ func _draw_marker():
 	var p := _player()
 	if p:
 		var at := to_map(Vector2(p.global_position.x, p.global_position.z))
+		var friends := party()
+		_draw_party(true)
 		_you(marker, at, p.rotation.y)
 		var f := _font("pill")
-		var t := "YOU ARE HERE"
+		var t := "YOU ARE HERE" if friends.is_empty() else ("P1 · YOU" if get_tree().get_nodes_in_group("coop_riders").size() > 0 else "YOU")
 		var ps := at + Vector2(-f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x / 2, 32)
 		marker.draw_string_outline(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 5, Color(INK, 0.6))
 		marker.draw_string(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GOLD)
 
 var _me_at := Vector2.INF
+var _party_t := 0.0
 var home_btn: Button
 func _process(_dt):
 	if not visible:
@@ -1372,6 +1428,10 @@ func _process(_dt):
 	if _pad_mode() != _pad_was: _apply_pad_mode()
 	if _pad_mode() and not _pad_search: _pad_tick(_dt)
 	var p := _player()
+	_party_t -= _dt
+	if _party_t <= 0.0:  # b51: friends move while player 1 stands still
+		_party_t = 0.2
+		if not party().is_empty(): marker.queue_redraw()
 	if p:  # redraw the marker only when the rider moves (the map is usually opened standing still)
 		var xz := Vector2(p.global_position.x, p.global_position.z)
 		if xz.distance_to(_me_at) > 0.5:

@@ -1,5 +1,5 @@
 # Net autoload: co-op listen server for up to 8 riders (DESIGN.md "Multiplayer").
-# Host / Join from the title screen (attached at runtime under New Game). b48 online (docs/CHECKPOINT-b48-online.md):
+# b51: friends join from the title (Play with Friends > Join a friend online); a game invites from Pause > Friends. b48 online (docs/CHECKPOINT-b48-online.md):
 # the main path is an online room through our relay (relay_peer.gd -> wss://bmeares.com/greenville/relay/): the host
 # gets a 5-character room code, friends type it, no router setup. LAN stays as a fallback over ENet: its join code is
 # 6 Crockford base-32 characters = the host IPv4 (first octet from a small table, 24 bits verbatim), port 7777 UDP.
@@ -637,12 +637,14 @@ func _process(dt):
 	ui.visible = me != null and not photo and m.menus.title_ui == null
 	var now := clock
 	log_label.text = "\n".join(chat.filter(func(c): return now - c[0] < 12.0).slice(-6).map(func(c): return "%s: %s" % [c[1], c[2]]))
-	var riders := "%d / %d riders" % [m.players.get_child_count(), MAX_PLAYERS]
-	if is_host():
-		info.text = ("Room code %s   %s\n" % [room, riders]) if room != "" else ("Co-op code %s  (%s)  %s\n" % [code if code else "-", host_ip, riders])
+	# b51: a small pill while a room is open: "Room ABCDE · 3 riders"
+	var n: int = m.players.get_child_count()
+	var riders := "%d rider%s" % [n, "" if n == 1 else "s"]
+	if online():
+		info.text = ("Room %s · %s" % [room, riders]) if room != "" else ("Network code %s · %s" % [code if code else "-", riders])
+		info.text += "\nT chat · 1-5 quick phrases" if not Input.get_connected_joypads().size() else ""
 	else:
-		info.text = ("Room %s   %s\n" % [room, riders] if room != "" else "Co-op with %s\n" % host_ip) if online() else ""
-	info.text += "T chat   1-5 quick phrases" if online() else ""
+		info.text = ""
 	if is_instance_valid(_status_label) and _status_label.text != status:
 		_status_label.text = status
 	log_label.visible = log_label.text != ""
@@ -684,7 +686,7 @@ func _process(dt):
 				tag.fixed_size = true
 				tag.pixel_size = 0.0012
 			tag.visible = not photo
-	if m.get("map") and overlay == null:
+	if false and m.get("map") and overlay == null:  # b51: map_screen.gd draws every rider itself (party())
 		overlay = EVENTS.MapOverlay.new()
 		overlay.painter = _paint_party
 		m.map.add_child(overlay)
@@ -699,47 +701,12 @@ func _paint_party(o: Control):
 		o.draw_circle(at, 6.0, Color("#5FB3E0") if not mine else Color.WHITE)
 		o.draw_string(font, at + Vector2(8, 14), "You" if mine else names.get(p.name.to_int(), "Rider"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#CFEAFF"))
 
-# Title screen: Co-op (Host / Join) under New Game. b48: online room first (host, or type a friend's room code);
-# "Same Wi-Fi" LAN hosting stays below as a fallback. The join field takes a room code, a LAN code or an IP.
+# b51: the title has no co-op fields of its own any more (menus.gd show_friends / show_join_friend). Back at the
+# title after a session ended, open "Join a friend" so the reason shows (CoopStatus).
 func _attach_title(menus: Node, t: Control):
 	if OS.has_feature("web"):
-		return  # web tier: slimmed build, no co-op panel
+		return  # web tier: slimmed build, no online play
 	t.set_meta("net", true)
-	var boxes := t.get_children().filter(func(c): return c is VBoxContainer)
-	if boxes.is_empty() or not boxes[0].has_node("NewGame"):
-		return
-	var box: VBoxContainer = boxes[0]
-	var coop := VBoxContainer.new()
-	coop.visible = false
-	var jf := LineEdit.new()
-	jf.placeholder_text = "Room code from your friend"
-	jf.max_length = 21
-	var st := Label.new()
-	st.name = "CoopStatus"
-	jf.name = "JoinCode"
-	st.autowrap_mode = TextServer.AUTOWRAP_WORD
-	st.custom_minimum_size.x = 360
-	st.text = notice if notice != "" else status
-	_status_label = st
-	var go := func():
-		if not _busy: join(jf.text)
-	jf.text_submitted.connect(func(_t): go.call())
-	coop.add_child(menus._label("Ride online with friends"))
-	coop.add_child(menus._button("Host an online room (up to %d riders)" % MAX_PLAYERS, func(): await host_online()))  # hosting leaves the title
-	coop.add_child(menus._label("Join a friend"))
-	coop.add_child(jf)
-	coop.add_child(menus._button("Join", go))
-	coop.add_child(st)
-	coop.add_child(menus._label("Same Wi-Fi? Host on your network"))
-	var lan: Button = menus._button("Host on local network", func(): await host())
-	lan.name = "HostLAN"
-	coop.add_child(lan)
-	var b: Button = menus._button("Co-op", func(): coop.visible = not coop.visible; st.text = notice if notice != "" and status == notice else status)
-	var i: int = box.get_node("NewGame").get_index() + 1
-	box.add_child(b)
-	box.move_child(b, i)
-	box.add_child(coop)
-	box.move_child(coop, i + 1)
-	if notice != "":  # back at the title after a session ended: say why
+	if notice != "" and menus.has_method("show_join_friend"):
 		status = notice
-		coop.visible = true
+		menus.show_join_friend()

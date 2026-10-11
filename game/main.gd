@@ -291,6 +291,7 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	save.erase("new_slot")
 	save_time()
 	print("GAMEPLAY ready")
+	local_coop()  # b51: always there in play, so an extra controller's A press can drop in
 	if get_tree().has_meta("coop_pending"): local_coop().restore_pending()  # b48: players who joined on the title
 
 func to_title():
