@@ -381,6 +381,7 @@ var speed := 0.0            # synced so remote riders animate
 var throttle := 0.0         # synced: pedal vs coast
 var allowed: Array = ["walk"]  # set by main from the save; debug builds may cycle everything
 var jet_strafe := 0.0
+var jet_fire := 0.0          # b52 JETFX: synced flame size for player/jet_flame.gd (0 off, ~0.35 pilot, 1 full thrust)
 var _jet_push := 0.0
 var _mode_hold := 0.0
 var _mode_armed := false
@@ -450,7 +451,7 @@ func _init():
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
-	for p in [".:position", ".:rotation", ".:mode", ".:speed", ".:throttle", ".:appearance", ".:hold_clip"]:  # the look carries the outfit
+	for p in [".:position", ".:rotation", ".:mode", ".:speed", ".:throttle", ".:appearance", ".:hold_clip", ".:jet_fire"]:  # the look carries the outfit
 		cfg.add_property(p)
 		cfg.property_set_replication_mode(p, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE if p in [".:mode", ".:outfit", ".:appearance"] else SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
 	sync.replication_config = cfg
@@ -857,6 +858,7 @@ func _physics_process(dt):
 
 func _physics_process_body(dt):
 	if is_multiplayer_authority():
+		jet_fire = 0.0  # b52 JETFX: the jetpack branch of _drive relights it; parked / menus / knocked = no flame
 		if parked:
 			_blocked_move_s = 0.0
 			_mode_input(dt)  # closes a held picker when a seat, bus or glide takes control
@@ -1150,6 +1152,7 @@ func _drive(dt):
 			vy = move_toward(velocity.y, 0.0, JET_ACCEL * dt)  # level flight while moving forward
 			if not free_play:
 				fuel = maxf(0.0, fuel - JET_HOVER_BURN * gear_fuel * dt)
+		jet_fire = 1.0 if thrusting else (0.0 if floor else (0.4 if forward_input else (0.22 if descend and can_fly else (0.12 if can_fly else 0.0))))  # b52 JETFX
 		push = transform.basis.x * jet_strafe - transform.basis.z * _jet_push
 	else:
 		jet_strafe = 0.0

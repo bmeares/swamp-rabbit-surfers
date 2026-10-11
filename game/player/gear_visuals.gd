@@ -276,6 +276,9 @@ static func vehicle(p: Node):
 	# the jetpack takes the back mount: hide a worn bag/cape while flying
 	if mode == "jetpack":
 		for n in visual.find_children("Gear_back", "", true, false): n.visible = false
+		# b52 JETFX: flames from the two nozzles while the jet burns (player/jet_flame.gd reads the synced p.jet_fire)
+		for jp in visual.find_children("jetpack", "", true, false):
+			if jp.get_parent() is BoneAttachment3D and jp.get_node_or_null("JetFlame") == null: preload("res://player/jet_flame.gd").attach(p, jp)
 	var fits := func(slot: String) -> String:
 		var id := equipped(a, slot)
 		if id == "": return ""
