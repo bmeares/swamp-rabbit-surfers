@@ -5,7 +5,10 @@ extends CharacterBody3D
 # speed m/s, accel m/s^2, turn deg/s, rider offset on the vehicle,
 # anims [walk|pedal (throttle held), run|coast, idle]
 # trishaw accel 1.8: release braking is 2x accel = 3.6 m/s^2, under the ride's 4 m/s^2 "hard event" line
+const NEW_RIDES = preload("res://player/new_rides.gd")
 const MODES = {
+	"longboard": {"speed": 11.0, "accel": 5.0, "turn": 100.0, "offset": Vector3(0,.05,0), "anims": ["ride/drive", "ride/coast", "ride/coast"]},
+	"bmx": {"speed": 12.0, "accel": 26.0, "turn": 145.0, "offset": Vector3.ZERO, "anims": ["ride/drive", "ride/coast", "ride/coast"]},
 	"cargo_bike": {"speed": 12.0, "accel": 18.0, "turn": 95.0, "offset": Vector3.ZERO, "anims": ["pedal", "coast", "idle"]},
 	"scooter": {"speed": 16.0, "accel": 20.0, "turn": 120.0, "offset": Vector3(0, .15, 0), "anims": ["idle", "idle", "idle"]},
 	"walk":    {"speed": 4.8,  "accel": 20.0, "turn": 200.0, "offset": Vector3.ZERO,             "anims": ["walk", "run", "idle"]},
@@ -19,7 +22,7 @@ const MODES = {
 const SPRINT = 1.8          # x walk speed while stamina lasts
 const SPRINT_WHEELS = 1.35  # x the vehicle's speed (bike 9 -> 12 m/s) while stamina lasts
 const SPRINT_SKATES = 1.4   # b40 MOVE: skates sprint 10 -> 14 m/s (b39: 7 -> 9.45); still under the bike's 14 -> 18.9
-const SPRINT_MODES = ["cargo_bike", "scooter", "walk", "bike", "ebike", "skates", "trishaw"]
+const SPRINT_MODES = ["cargo_bike", "scooter", "walk", "bike", "ebike", "skates", "longboard", "bmx", "trishaw"]
 var free_play := false      # Settings > Free play (main.gd): every vehicle; sprint never tires
 static func sprint_mult(mode_id: String, on := true) -> float:
 	if not on: return 1.0
@@ -76,7 +79,7 @@ var _hop_pulse := 0.0
 func grounded() -> bool:
 	return is_on_floor() or on_roof
 const WHEEL_HOP_H := 1.5   # b37 (1.0), b38 (1.5): the midair hop's base height on a bike / skates / scooter / trishaw (the ground bunny hop is HOP_H)
-const HOP_MODES := ["walk", "bike", "ebike", "cargo_bike", "scooter", "skates", "trishaw"]  # b37: ear hops work on every ground vehicle
+const HOP_MODES := ["walk", "bike", "ebike", "cargo_bike", "scooter", "skates", "longboard", "bmx", "trishaw"]  # b37: ear hops work on every ground vehicle
 static func hop_height(index: int, jump_mult := 1.0, base := JUMP_H) -> float:  # m added by midair hop `index` (1-based)
 	return base * jump_mult * pow(HOP_DECAY, index)
 static func reach_height(hops: int, jump_mult := 1.0) -> float:  # apex over the take-off: the jump plus `hops` midair hops
@@ -297,7 +300,7 @@ const SEAT_HIP = 0.58       # rider sit clip: pelvis above the rider root (Codex
 const TOUCH = preload("res://ui/touch_controls.gd")
 const CAM_HIP := 0.95
 const CAM_LIFT := 1.4
-const CAM_DIST := {"cargo_bike": 6.0, "scooter": 5.0,"walk": 4.5, "jetpack": 4.5, "skates": 4.5, "bike": 6.0, "ebike": 6.0, "trishaw": 6.0, "plane": 9.0}
+const CAM_DIST := {"cargo_bike": 6.0, "scooter": 5.0,"walk": 4.5, "jetpack": 4.5, "skates": 4.5, "bike": 6.0, "ebike": 6.0, "trishaw": 6.0, "plane": 9.0, "longboard": 5.0, "bmx": 5.5}
 const CAM_PITCH_MIN := -25.0
 const CAM_PITCH_MAX := 55.0
 const CAM_PITCH0 := 12.0
@@ -306,7 +309,7 @@ const CAM_FOV := 65.0
 # Reduce motion (player/feel_prefs.gd); FEEL_ON = false puts the whole pass back to b39.
 const FEEL = preload("res://player/feel_prefs.gd")
 static var FEEL_ON := true  # a static var (not const) so render_b40_feel.gd can shoot before / after
-const LEAN_MAX := {"bike": 12.0, "ebike": 11.0, "cargo_bike": 8.0, "scooter": 8.0, "skates": 7.0, "trishaw": 2.0}  # deg into a turn (b40 CAMTUNE; FEEL 16/15/11/11/9/2.5)
+const LEAN_MAX := {"bike": 12.0, "ebike": 11.0, "cargo_bike": 8.0, "scooter": 8.0, "skates": 7.0, "trishaw": 2.0, "longboard": 10.0, "bmx": 13.0}  # deg into a turn (b40 CAMTUNE; FEEL 16/15/11/11/9/2.5)
 const LEAN_RATE := 5.0          # 1/s ease toward the lean (about 0.2 s)
 const CAM_ROLL := 0.07          # (rm) camera roll = this x the rider's lean: under 1 deg at full bike lean (b40 CAMTUNE; FEEL 0.18, ~3 deg)
 const FOV_KICK := 3.5           # (rm) deg added at full sprint speed (b40 CAMTUNE; FEEL 6)
@@ -538,7 +541,7 @@ func _build_visual():
 		_build_plane()
 		return
 	var rpath: String = RIDER % outfit if ResourceLoader.exists(RIDER % outfit) else RIDER_V1
-	var riding_helmet: bool = mode in ["cargo_bike", "scooter", "bike", "ebike", "trishaw", "skates", "jetpack"]
+	var riding_helmet: bool = mode in ["cargo_bike", "scooter", "bike", "ebike", "trishaw", "skates", "longboard", "bmx", "jetpack"]
 	var look: Node3D = wardrobe_rider(appearance, false, riding_helmet) if not appearance.is_empty() else null
 	if look:
 		rpath = "res://assets/v2/rider/wardrobe"  # v2: the LOD1 below comes from the same contract
@@ -607,8 +610,14 @@ func _build_visual():
 			for m: MeshInstance3D in veh1.find_children("*", "MeshInstance3D", true, false):
 				m.visibility_range_begin = 40.0
 				m.visibility_range_end = 400.0
+	if mode in ["longboard", "bmx"]:
+		NEW_RIDES.build(visual, mode)
+		NEW_RIDES.install(rider_anim, rider_skel, mode)
+		if rider_lod1:
+			var skeletons := rider_lod1.find_children("*", "Skeleton3D", true, false)
+			if not skeletons.is_empty(): NEW_RIDES.install(rider_anim_lod1, skeletons[0], mode)
 	_new_vehicle_detail()
-	if mode in ["bike", "ebike", "cargo_bike"]:
+	if mode in ["bike", "ebike", "cargo_bike", "bmx"]:
 		_build_cycle_lights()
 	GEAR.vehicle(self)
 	_gear_lamps = visual.find_children("HelmetLamp", "SpotLight3D", true, false)
@@ -650,7 +659,7 @@ func _new_vehicle_detail():
 func _build_cycle_lights():
 	var head := SpotLight3D.new()
 	head.name = "CycleHeadlight"
-	head.position = Vector3(0, 0.9, -0.75)
+	head.position = Vector3(0, .98, -.62) if mode == "bmx" else Vector3(0, 0.9, -0.75)
 	head.rotation.x = -0.18
 	head.spot_angle = 30.0
 	head.spot_range = 18.0
@@ -660,7 +669,7 @@ func _build_cycle_lights():
 	visual.add_child(head)
 	var tail := OmniLight3D.new()
 	tail.name = "CycleTaillight"
-	tail.position = Vector3(0, 0.72, 0.85)
+	tail.position = Vector3(0, .79, .35) if mode == "bmx" else Vector3(0, 0.72, 0.85)
 	tail.omni_range = 3.0
 	tail.light_energy = 0.35
 	tail.light_color = Color("#E93425")
@@ -685,7 +694,7 @@ func _build_cycle_lights():
 
 var _gear_lamps: Array = []
 func _update_cycle_lights():
-	if visual == null or (mode not in ["bike", "ebike"] and _gear_lamps.is_empty()):
+	if visual == null or (mode not in ["bike", "ebike", "bmx"] and _gear_lamps.is_empty()):
 		return
 	var m := get_node_or_null("/root/Main") if is_inside_tree() else null  # store / collection mannequins are off-tree
 	var env = m.get("env") if m else null
@@ -1006,7 +1015,7 @@ func can_select_vehicle() -> bool:
 
 func vehicle_choices() -> Array:
 	var result := []
-	for id in ["walk", "bike", "ebike", "cargo_bike", "scooter", "skates", "trishaw", "jetpack", "plane"]:
+	for id in ["walk", "bike", "ebike", "cargo_bike", "scooter", "skates", "longboard", "bmx", "trishaw", "jetpack", "plane"]:
 		result.append({"id": id, "available": id in allowed or (id == "plane" and free_play), "current": id == mode})
 	return result
 
@@ -1051,6 +1060,11 @@ func _mode_input(dt: float):
 		_mode_armed = false
 		_mode_hold = 0.0
 
+static func drive_acceleration(id: String, accel: float, input: float, current: float, target: float) -> float:
+	# Let go to coast; pulling back still brakes decisively on the carving deck.
+	if id == "longboard" and is_zero_approx(input): return .65
+	return accel * (2.0 if absf(target) < absf(current) else 1.0)
+
 func _drive(dt):
 	if party_locked:
 		velocity = Vector3.ZERO
@@ -1080,7 +1094,7 @@ func _drive(dt):
 	if knock_t > 0.0:
 		_knocked_drive(dt)
 		return
-	if _ijp("bell") and mode in ["bike", "ebike", "trishaw", "skates"]:  # Audio.ring_bell: 0.4 s cooldown, NPCs make way
+	if _ijp("bell") and mode in ["bike", "ebike", "trishaw", "skates", "bmx", "longboard"]:  # Audio.ring_bell: 0.4 s cooldown, NPCs make way
 		var au := get_node_or_null("/root/Audio")
 		if au and au.has_method("ring_bell"):
 			au.ring_bell(self)
@@ -1103,7 +1117,7 @@ func _drive(dt):
 	var floor := grounded()
 	# Airborne riders carry launch momentum through sprint release or exhausted stamina.
 	if floor or mode == "jetpack" or absf(target) > absf(speed):
-		speed = move_toward(speed, target, m.accel * dt * (2.0 if absf(target) < absf(speed) else 1.0))
+		speed = move_toward(speed, target, drive_acceleration(mode, m.accel, throttle, speed, target) * dt)
 	if air_tricks and not floor:  # trick park (content/mission_arena.gd): steering in the air spins the rider, not the line
 		air_spin += deg_to_rad(AIR_SPIN_RATE) * steer * dt
 	else:
@@ -1709,7 +1723,7 @@ var _trick_applied := false
 var _trick_base := Transform3D.IDENTITY
 
 func start_trick(kind: String, duration: float = 2.0) -> bool:
-	if trick_kind != "" or not ((kind == "hop" and mode in ["bike","ebike","cargo_bike","skates"]) or (kind in ["superman", "tabletop"] and mode in ["bike", "ebike", "cargo_bike", "scooter", "skates"]) or (kind == "wheelie" and mode in ["bike", "ebike", "cargo_bike"]) or (kind in ["twirl", "backwards"] and mode == "skates")): return false
+	if trick_kind != "" or not ((kind == "hop" and mode in ["bike","ebike","cargo_bike","bmx","skates"]) or (kind in ["superman", "tabletop"] and mode in ["bike", "ebike", "cargo_bike", "scooter", "skates", "bmx"]) or (kind == "wheelie" and mode in ["bike", "ebike", "cargo_bike", "bmx"]) or (kind in ["twirl", "backwards"] and mode == "skates")): return false
 	trick_kind = kind
 	trick_time = 0
 	trick_duration = maxf(.3,duration)
@@ -1741,7 +1755,7 @@ func animate_trick(dt: float):
 	if trick_kind == "" or not visual: return
 	trick_time += dt
 	var t := clampf(trick_time / trick_duration,0,1)
-	if t >= 1 or (trick_kind == "wheelie" and mode not in ["bike","ebike","cargo_bike"]) or (trick_kind in ["twirl","backwards"] and mode != "skates"):
+	if t >= 1 or (trick_kind == "wheelie" and mode not in ["bike","ebike","cargo_bike","bmx"]) or (trick_kind in ["twirl","backwards"] and mode != "skates"):
 		trick_kind = ""
 		return
 	_trick_base = visual.transform
@@ -1820,6 +1834,11 @@ func _animate(dt):
 		elif fast: clip = "motion/skate_sprint"
 		else: clip = "motion/skate"
 		rider_anim.speed_scale = 1.0 if clip == "motion/skate_stand" else clampf(gait_speed / (SKATE_SPRINT_REF if fast else SKATE_REF), 0.55, 1.35)
+	if mode in ["longboard", "bmx"]:
+		if not grounded() or parked or gait_speed < .3: clip = "ride/coast"
+		if rider_anim: rider_anim.speed_scale = clampf(gait_speed / (7.0 if mode == "longboard" else 6.0), .65, 1.7) if clip == "ride/drive" else 1.0
+		var ride_phase: float = rider_anim.current_animation_position / rider_anim.current_animation_length if rider_anim and rider_anim.current_animation != "" and rider_anim.current_animation_length > 0 else 0.0
+		NEW_RIDES.animate(visual, gait_speed * gait_sign, dt, ride_phase if clip == "ride/drive" else 0.0)
 	if mode == "plane":
 		_animate_plane(dt)
 		return

@@ -9,6 +9,7 @@ extends Control
 
 const MENUS = preload("res://ui/menus.gd")
 const PLAYER = preload("res://player/player.gd")
+const GEAR = preload("res://player/gear_visuals.gd")
 const FACE := PI + deg_to_rad(28.0)   # rest pose: a front three-quarter view (the glbs face -Z, the camera sits on +Z)
 const SWAY := deg_to_rad(35.0)        # the turntable rocks +-35 deg around it, so the face and outfit front stay in view
 const SWAY_HZ := 0.07
@@ -94,6 +95,7 @@ func _ready():
 	v.add_child(_row_swatches("hair_colour", "Hair color", w.get("hair_colours", [])))
 	v.add_child(_row_stepper("face", "Face", []))
 	v.add_child(_row_stepper("outfit", "Outfit", w.get("outfits", [])))
+	v.add_child(_row_stepper("trailkit", "Trail kit", _options("trailkit")))
 	sc.add_child(v)
 	body.add_child(sc)
 	var buttons := HBoxContainer.new()
@@ -133,6 +135,16 @@ func _layout():
 	_laying = true
 	var s := get_viewport().get_visible_rect().size
 	var portrait := s.y > s.x * 1.05
+	var narrow := s.x < 480.0 * dp
+	footer.add_theme_constant_override("separation", 6 if narrow else 10)
+	for button: Button in footer.get_children():
+		button.add_theme_font_size_override("font_size", int((16 if narrow else 22) * dp))
+		for style_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+			var style := theme.get_stylebox(style_name, "Button").duplicate() as StyleBox
+			if narrow:
+				style.content_margin_left = 8 * dp
+				style.content_margin_right = 8 * dp
+			button.add_theme_stylebox_override(style_name, style)
 	var m := 16.0 * dp
 	var edge := minf(16.0 * dp, s.y * 0.03)
 	var chosen := ""
@@ -140,12 +152,17 @@ func _layout():
 	var tries: Array = []
 	for md in MODES:
 		tries.append([md, 0.36 if md[0] == "roomy" else 0.3])
-	if portrait: tries.append([MODES[2], 0.22])
+	if portrait: tries.append([MODES[1], 0.22])
 	for t in tries:
 		var md: Array = t[0]
+		if portrait and md[1] > 1: continue # two wide steppers cannot fit a phone; scroll the single column instead
 		_apply_mode(md)
 		var need := _needed(((s.x - 2.0 * m) if portrait else minf(470.0 * dp, s.x * 0.5)) - 48.0)
 		var avail_h: float = (s.y * (1.0 - t[1]) - m) if portrait else (s.y - 2.0 * edge)
+		# At enlarged UI sizes, use some outer margin before requiring picker scrolling.
+		# Keep at least eight logical pixels above and below the complete wardrobe.
+		if not portrait and need.y > avail_h and need.y <= s.y - 16.0 * dp:
+			avail_h = need.y
 		var max_w: float = (s.x - 2.0 * m) if portrait else (minf(470.0 * dp, s.x * 0.5) if md[1] == 1 else s.x * 0.72)
 		chosen = md[0]
 		fit = Vector2(max_w, minf(need.y, avail_h))
@@ -179,8 +196,8 @@ func _layout():
 var _preview_frac := 0.36
 
 # Lays the rows out for one arrangement: [name, columns, intro shown, row separation].
-const ORDER_1 := ["build", "skin_tone", "hair", "hair_colour", "face", "outfit"]
-const ORDER_2 := ["build", "hair", "skin_tone", "face", "hair_colour", "outfit"]  # two columns: the look / the styles
+const ORDER_1 := ["build", "skin_tone", "hair", "hair_colour", "face", "outfit", "trailkit"]
+const ORDER_2 := ["build", "hair", "skin_tone", "face", "hair_colour", "outfit", "trailkit"]  # two columns: the look / the styles
 func _apply_mode(md: Array):
 	rows_box.columns = md[1]
 	var order: Array = ORDER_2 if md[1] == 2 else ORDER_1
@@ -189,9 +206,10 @@ func _apply_mode(md: Array):
 	rows_box.add_theme_constant_override("v_separation", int(md[3] * dp))
 	for key in ["skin_tone", "hair_colour"]:  # smaller swatches side by side with the steppers
 		if not rows.has(key): continue
-		var sw: float = 31.0 if md[1] == 2 else 38.0
+		var compact: bool = md[1] == 2 or get_viewport().get_visible_rect().size.x < 480.0 * dp
+		var sw: float = 31.0 if compact else 38.0
 		for b in rows[key].buttons: (b as Control).custom_minimum_size = Vector2(sw, sw) * dp
-		if rows[key].buttons.size() > 0: rows[key].buttons[0].get_parent().add_theme_constant_override("separation", int((6 if md[1] == 2 else 10) * dp))
+		if rows[key].buttons.size() > 0: rows[key].buttons[0].get_parent().add_theme_constant_override("separation", int((6 if compact else 10) * dp))
 	if intro: intro.visible = md[2]
 
 # The panel's full size for the current arrangement: its own frame and fixed parts plus every picker row (the scroll
@@ -343,6 +361,12 @@ func _row_stepper(key: String, text: String, _opts: Array) -> VBoxContainer:
 func _options(key: String) -> Array:  # [{id, display}] for a stepper
 	var w := PLAYER.wardrobe()
 	match key:
+		"trailkit":
+			var options := [{"id": "", "display": "None"}]
+			for id in ["trailkit_sunset_scarf", "trailkit_picnic_pack", "trailkit_firefly_wings"]:
+				var entry := GEAR.item(id)
+				if not entry.is_empty(): options.append({"id": id, "display": entry.name})
+			return options
 		"face": return w.get("faces", {}).get(look.build, [])
 		"hair": return w.get("hair", [])
 		"outfit": return w.get("outfits", [])
@@ -352,20 +376,26 @@ func step(key: String, d: int):
 	var opts := _options(key)
 	if opts.is_empty():
 		return
-	var i: int = opts.map(func(e): return e.id).find(look[key])
+	var selected = GEAR.equipped(look, "trailkit") if key == "trailkit" else look[key]
+	var i: int = opts.map(func(e): return e.id).find(selected)
 	set_value(key, opts[(i + d + opts.size()) % opts.size()].id)
 
 func set_value(key: String, v):
 	var a := look.duplicate()
-	a[key] = v
+	if key == "trailkit":
+		a.gear = a.get("gear", {}).duplicate()
+		if v == "": a.gear.erase("trailkit")
+		else: a.gear.trailkit = v
+	else: a[key] = v
 	look = PLAYER.normalize(a)  # a face that the new build lacks falls back to Classic
 	_refresh()
 
 func randomise():
 	var w := PLAYER.wardrobe()
+	var kit = _options("trailkit").pick_random().id
 	var b: String = ["male", "female"].pick_random()
 	look = PLAYER.normalize({"build": b, "skin_tone": randi() % w.skin_tones.size(), "hair_colour": randi() % w.hair_colours.size(),
-		"hair": PLAYER.ids("hair").pick_random(), "face": PLAYER.ids("faces", b).pick_random(), "outfit": PLAYER.ids("outfits").pick_random()})
+		"hair": PLAYER.ids("hair").pick_random(), "face": PLAYER.ids("faces", b).pick_random(), "outfit": PLAYER.ids("outfits").pick_random(), "gear": {"trailkit": kit}})
 	_refresh()
 
 func finish():
@@ -384,7 +414,7 @@ func _display(key: String) -> String:
 		"skin_tone": return w.skin_tones[look.skin_tone].display
 		"hair_colour": return w.hair_colours[look.hair_colour].display
 	for e in _options(key):
-		if e.id == look[key]:
+		if e.id == (GEAR.equipped(look, "trailkit") if key == "trailkit" else look[key]):
 			return e.display
 	return ""
 

@@ -136,8 +136,87 @@ func run():
  party.state.remaining=0.01
  party._physics_process(0.1)
  ok(party.state.phase=="results","timer fallback ends unfinished stage")
+ ok(party.scores["1"]-totals["1"]==party.scores["2"]-totals["2"] and party.result_headline().begins_with("Tie"),"unfinished race tie awards equal points and names shared winners")
  party.stop_round()
  ok(a.position==Vector3(5,0,5) and b.position==Vector3(8,0,5),"circuit exit restores original positions")
+ # Shared placements are fair in every stage, including simultaneous falls.
+ for kind in ["bumper","shootout"]:
+  party.start_round(kind)
+  party.state.phase="playing"
+  if kind=="bumper":
+   for item in party.state.roster.values(): item.eliminated=true; item.finish=1.0
+  var before: Dictionary=party.scores.duplicate()
+  party._finish()
+  ok(party._place(0)==1 and party._place(1)==1 and party.scores["1"]-before["1"]==party.scores["2"]-before["2"],kind+" tie shares placement and match points")
+  party.stop_round()
+ party.start_round("shootout","falls",{"score_target":7})
+ ok(party.stage_goal().contains("7 tags"),"stage introduction explains configured shootout target")
+ party.state.phase="playing"
+ party.projectiles.append({"owner":"departed","at":Vector3.ZERO,"vel":Vector3.FORWARD,"life":2.0,"weapon":"foam"})
+ party._projectile_tick(0.1,party._riders())
+ ok(party.projectiles.is_empty(),"orphaned projectile is discarded without scoring")
+ party.stop_round()
+ party.start_round("bumper")
+ party.state.phase="playing"
+ party._disconnected(2)
+ await process_frame
+ ok(party.state.phase=="results" and party.state.ranking==["1"],"bumper disconnect promptly awards last remaining rider")
+ party.stop_round()
+ party.start_round("shootout")
+ party.state.phase="playing"
+ party.projectiles.append({"owner":"2"})
+ party._disconnected(2)
+ await process_frame
+ ok(party.projectiles.is_empty(),"disconnect removes departing rider's shots")
+ party.stop_round()
+ var local:=Rider.new()
+ local.name="LocalRider"
+ local.coop_index=2
+ w.players.add_child(local)
+ party.start_round("bumper")
+ ok(party.state.roster.size()==3 and party.state.roster.has("local2"),"local riders have one consistent roster identity")
+ party.state.phase="playing"
+ party.state.roster["2"].eliminated=true
+ local.queue_free()
+ await process_frame
+ party._physics_process(0.1)
+ ok(party.state.phase=="results" and party.state.roster.size()==2 and party.state.ranking[0]=="1","local controller departure removes ghost rider and ends bumper stage")
+ party.stop_round()
+ ok(PARTY.normalized_config({"vehicle":"bmx","twist":"bad","circuit_rounds":999}).vehicle=="bmx" and PARTY.normalized_config({"twist":"bad","circuit_rounds":999}).twist=="standard" and PARTY.normalized_config({"circuit_rounds":999}).circuit_rounds==0,"new vehicles and cup rules normalize safely")
+ party.start_round("race","falls",{"circuit_rounds":6,"twist":"extra_hop","vehicle":"longboard"})
+ ok(party.scores.is_empty() and a.mode=="longboard" and a.air_hops_max==3 and b.air_hops_max==4,"cup starts fresh with equal extra hop twist and individual tuning")
+ for stage in range(1,7):
+  ok(party.state.stage_number==stage,"cup stage %d has correct progress" % stage)
+  party.state.phase="playing"
+  var winner: String="2" if stage in [2,5] else "1"
+  var loser: String="1" if winner=="2" else "2"
+  if party.state.kind=="race":
+   party.state.roster[winner].ring=party.rings.size()
+   party.state.roster[winner].finish=1.0
+  elif party.state.kind=="bumper":
+   party.state.roster[loser].eliminated=true
+   party.state.roster[loser].finish=1.0
+  else: party.state.roster[winner].points=10
+  party._finish()
+  if stage<6: party._physics_process(4.1)
+ ok(party.state.cup_complete and party.scores["1"]==10 and party.scores["2"]==8 and party._result_ranking()[0]=="1" and party.result_headline().contains("Cup champion"),"six-round cup crowns cumulative champion")
+ var cup_round: int=party.state.round
+ party._physics_process(30)
+ ok(party.state.round==cup_round and not party.advance_stage(),"final cup podium stays until host restarts or returns")
+ ok(party.rematch() and party.state.stage_number==1 and party.scores.is_empty() and party.state.kind=="race" and party.state.course=="falls", "restart cup restores original opening stage and resets standings")
+ for stage in range(1,7):
+  party.state.phase="playing"
+  party._finish()
+  if stage<6: party._physics_process(4.1)
+ ok(party.result_headline()=="Cup tie · 2 champions" and party._result_place(1)==1,"cup shares podium when cumulative scores tie")
+ party._remove_rider("2")
+ party._hud_text()
+ ok(party._result_ranking()==["1"] and party.result_headline().contains("Cup champion"),"cup podium remains valid when a rider leaves final results")
+ party.stop_round()
+ ok(a.air_hops_max==12 and b.air_hops_max==12,"cup exit restores exploration hop allowance")
+ party.start_round("shootout","falls",{"twist":"foam_only"})
+ ok(party.stations.filter(func(s): return s.kind in PARTY.WEAPONS).all(func(s): return s.kind=="foam") and party.stations.any(func(s): return s.kind=="bmx") and party.stations.any(func(s): return s.kind=="longboard"),"foam-only twist preserves new wheel stations")
+ party.stop_round()
  # Online co-op may have eight peers; only six compete at a time.
  var extras: Array=[]
  for id in range(3,8):

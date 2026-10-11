@@ -5,7 +5,7 @@ extends RefCounted
 # Positions are authored in the rider's rest space (rider faces -Z, head bone at y 1.55) and converted to
 # bone space with the bone's global rest, like the jetpack mount, so they follow every animation.
 const DATA := "res://data/lifestyle.json"
-const RIDER_SLOTS := ["head", "helmet", "neck", "back", "jersey"]
+const RIDER_SLOTS := ["head", "helmet", "neck", "back", "jersey", "trailkit"]
 const RIDE_SLOTS := ["bell", "light", "basket", "flag", "streamers", "paint", "wheels", "deck"]
 const SLOTS := RIDER_SLOTS + RIDE_SLOTS
 const TUCK_HAIR := ["afro", "bun", "cap", "curls"]  # bulky hair hides under a hat (b36: every style shows tucked + its under piece)
@@ -128,7 +128,54 @@ static func rider(r: Node3D, a: Dictionary, riding_helmet: bool, helmet_outfit: 
 	if hat_on(a, riding_helmet, helmet_outfit): _hat(sk, equipped(a, "head"))
 	if (riding_helmet or helmet_outfit) and equipped(a, "helmet") != "": _helmet_addon(sk, equipped(a, "helmet"))
 	if equipped(a, "neck") != "": _neck(sk, equipped(a, "neck"))
-	if equipped(a, "back") != "": _back(sk, equipped(a, "back"))
+	# Back kits cover the ordinary bag visually; its saved selection/effects remain intact.
+	if equipped(a, "back") != "" and equipped(a, "trailkit") not in ["trailkit_picnic_pack", "trailkit_firefly_wings"]: _back(sk, equipped(a, "back"))
+	if equipped(a, "trailkit") != "": _trailkit(sk, equipped(a, "trailkit"))
+
+# Free wardrobe silhouettes, built in rest space so both builds and LODs follow the same animated bones.
+static func _trailkit(sk: Skeleton3D, id: String):
+	var scarf := id == "trailkit_sunset_scarf"
+	var h := _mount(sk, "neck" if scarf else "spine", "trailkit", id)
+	if h == null: return
+	if not scarf: h.get_parent().name = "Gear_back" # jetpack hides back-mounted cosmetics too
+	match id:
+		"trailkit_sunset_scarf":
+			cyl(h, 0.095, 0.145, 0.09, Vector3(0, 1.43, 0), Color("ed765b"))
+			for side in [-1.0, 1.0]:
+				box(h, Vector3(0.072, 0.28, 0.022), Vector3(side * 0.065, 1.28, -0.145), Color("ed765b"), Vector3(-8, 0, side * -12))
+				box(h, Vector3(0.075, 0.028, 0.025), Vector3(side * 0.086, 1.16, -0.16), Color("f9d989"), Vector3(-8, 0, side * -12))
+				for j in 4:
+					box(h, Vector3(0.009, 0.035, 0.014), Vector3(side * 0.086 + (j - 1.5) * 0.017, 1.125, -0.164), Color("f9d989"))
+		"trailkit_picnic_pack":
+			var tan := Color("c99a60")
+			box(h, Vector3(0.34, 0.31, 0.16), Vector3(0, 1.22, 0.23), tan.darkened(0.22))
+			for j in 6:
+				box(h, Vector3(0.35, 0.018, 0.17), Vector3(0, 1.095 + j * 0.049, 0.235), tan)
+			for x in [-0.13, -0.065, 0.0, 0.065, 0.13]:
+				box(h, Vector3(0.019, 0.3, 0.012), Vector3(x, 1.22, 0.328), tan.lightened(0.15))
+			box(h, Vector3(0.37, 0.033, 0.19), Vector3(0, 1.39, 0.23), tan.lightened(0.12))
+			cyl(h, 0.066, 0.066, 0.39, Vector3(0, 1.475, 0.23), Color("58a997"), Vector3(0, 0, 90))
+			for x in [-0.115, 0.115]:
+				box(h, Vector3(0.022, 0.17, 0.15), Vector3(x, 1.43, 0.23), Color("f7dfac"))
+				box(h, Vector3(0.035, 0.3, 0.018), Vector3(x, 1.29, -0.13), Color("916c48"), Vector3(0, 0, x * 45))
+		"trailkit_firefly_wings":
+			for side in [-1.0, 1.0]:
+				var vertices := PackedVector3Array([Vector3(side * 0.075, 1.39, 0.19), Vector3(side * 0.44, 1.65, 0.26), Vector3(side * 0.54, 1.44, 0.29), Vector3(side * 0.36, 1.21, 0.26), Vector3(side * 0.42, 0.99, 0.24), Vector3(side * 0.12, 1.1, 0.19)])
+				var arrays := []
+				arrays.resize(Mesh.ARRAY_MAX)
+				arrays[Mesh.ARRAY_VERTEX] = vertices
+				arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK])
+				arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3, 0, 3, 5, 3, 4, 5])
+				var mesh := ArrayMesh.new()
+				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+				var wing := _mesh(h, mesh, Vector3.ZERO, Color("59bdb0"))
+				wing.name = "FireflyWing"
+				var material := mat(Color("59bdb0")).duplicate() as StandardMaterial3D
+				material.cull_mode = BaseMaterial3D.CULL_DISABLED
+				wing.material_override = material
+				for point in [Vector3(side * 0.36, 1.48, 0.31), Vector3(side * 0.28, 1.29, 0.29), Vector3(side * 0.31, 1.13, 0.28)]:
+					ball(h, 0.027, point, Color("f7df8b"), Vector3.ONE, 0.7)
+			box(h, Vector3(0.055, 0.26, 0.07), Vector3(0, 1.3, 0.19), Color("315f63"))
 
 # b36: under a helmet or a hat the head shows hair_tucked, plus hair_under_<style> where the wardrobe glb has one
 # (ponytail: a low tail out from under the back of the helmet; bob / long: the length below the rim). Short and bulky

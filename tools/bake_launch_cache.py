@@ -20,17 +20,36 @@ for quality in ['Basic','Low','High','Ultra']:
  log=Path(f'/tmp/srs-b5-bootstrap-{quality}.log')
  with log.open('w') as out:
   subprocess.run(['godot','--headless','--path',str(SOURCE),'--script','res://../tools/profile_v3_launch.gd','--','--build-cache'],env=env,stdout=out,stderr=subprocess.STDOUT,check=True)
- cache=user/'cache/build';n=0
- for p in cache.iterdir():
-  if p.suffix not in ['.bin','.lm']:continue
-  shutil.copy2(p,OUT/p.name);n+=p.stat().st_size
- for line in log.read_text().splitlines():
-  if line.startswith('V3_LAUNCH_PROFILE '):
-   path=Path(json.loads(line.split(' ',1)[1])['build_cache_path']).name
-   active.update([path,Path(path).stem+'.lm'])
- print(quality,'bootstrap MiB',round(n/1048576,2),flush=True)
+ lines=log.read_text().splitlines()
+ if any('SCRIPT ERROR' in line for line in lines):
+  raise RuntimeError(f'{quality}: script error in {log}')
+ profiles=[json.loads(line.split(' ',1)[1]) for line in lines if line.startswith('V3_LAUNCH_PROFILE ')]
+ if len(profiles)!=1 or profiles[0].get('complete') is not True:
+  raise RuntimeError(f'{quality}: expected one complete launch profile in {log}')
+ profile=profiles[0]
+ path=Path(profile.get('build_cache_path','')).name
+ if not re.fullmatch(r'[0-9a-f]{32}\.bin',path):
+  raise RuntimeError(f'{quality}: invalid active cache path {path!r}')
+ if path in active:
+  raise RuntimeError(f'{quality}: duplicate quality cache {path}')
+ cache=user/'cache/build';n=0;copied=0
+ for name in [path,Path(path).stem+'.lm']:
+  source=cache/name
+  target=OUT/name
+  if source.is_file() and source.stat().st_size>0:
+   shutil.copy2(source,target);copied+=1
+  elif not target.is_file() or target.stat().st_size==0:
+   raise RuntimeError(f'{quality}: active cache file missing or empty: {name}')
+  n+=target.stat().st_size
+  active.add(name)
+ reused=not bool(profile.get('build_cache',{}).get('saved'))
+ print(quality,'bootstrap MiB',round(n/1048576,2),'reused' if reused else 'built',f'copied={copied}/2',flush=True)
+if len(active)!=8:
+ raise RuntimeError(f'Expected four complete bin/lm pairs, found {len(active)} active files')
 for path in OUT.iterdir():
  if path.suffix in ['.bin','.lm'] and path.name not in active:path.unlink()
 
-for old in OUT.glob("*.bsc"): old.unlink()
-subprocess.run(["godot","--headless","--path",str(SOURCE),"--script","res://../tools/compact_launch_cache.gd"],env=env,check=True)
+# A quality may reuse a compact shipped header without writing a fresh user cache.
+# Keep its content-addressed chunks until the compactor verifies ALL active headers,
+# then let the compactor remove only parts no active quality references.
+subprocess.run(["godot","--headless","--path",str(SOURCE),"--script","res://../tools/compact_launch_cache.gd","--","--expected=4"],env=env,check=True)

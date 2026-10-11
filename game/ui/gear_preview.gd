@@ -157,7 +157,7 @@ static func build(life: Node, it: Dictionary) -> Dictionary:
 		if mesh.visibility_range_begin > 0: mesh.hide()
 		mesh.visibility_range_end = 0
 	view.model = model
-	view.clip = "coast" if mode in ["bike", "ebike", "cargo_bike", "trishaw"] else "skate" if mode == "skates" else "idle"
+	view.clip = "ride/coast" if mode in ["bmx", "longboard"] else "coast" if mode in ["bike", "ebike", "cargo_bike", "trishaw"] else "skate" if mode == "skates" else "idle"
 	return view
 
 static func play(view: Dictionary):

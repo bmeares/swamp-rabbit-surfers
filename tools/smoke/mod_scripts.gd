@@ -35,3 +35,14 @@ func run(s) -> void:
 	var party = load("res://party/competition.gd")
 	var safe: Dictionary = party.normalized_config({"build":"unfair", "vehicle":"plane", "duration":9999})
 	s.check(safe.build == "balanced" and safe.vehicle == "bike" and safe.duration == 300.0 and party.LOADOUTS.nimble.hops == 3, "Competitive loadouts constrain vehicles, duration and hop budget")
+	var round_fixture = party.new()
+	round_fixture.state={"kind":"race","roster":{"a":{"ring":0,"finish":-1.0},"b":{"ring":0,"finish":-1.0}},"ranking":["a","b"]}
+	s.check(not round_fixture._ahead("a","b") and not round_fixture._ahead("b","a") and round_fixture._place(1)==1, "Unfinished party racers share first place without arbitrary tie rewards")
+	round_fixture.free()
+	var cup_rules: Dictionary=party.normalized_config({"circuit_rounds":6,"twist":"extra_hop","vehicle":"longboard"})
+	s.check(cup_rules.circuit_rounds==6 and cup_rules.twist=="extra_hop" and cup_rules.vehicle=="longboard", "Six-round cup and new ride rules remain available through normalized Party settings")
+
+	var player = load("res://player/player.gd")
+	s.check(player.MODES.has("bmx") and player.MODES.has("longboard") and is_equal_approx(player.drive_acceleration("longboard",5.0,0.0,10.0,0.0),0.65), "BMX and longboard available with low-friction board coasting")
+	var catalog: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/lifestyle.json"))
+	s.check(catalog.store.any(func(item): return item.id=="bmx" and item.kind=="vehicle") and catalog.store.any(func(item): return item.id=="longboard" and item.kind=="vehicle"), "Both new rides remain purchasable in Story")

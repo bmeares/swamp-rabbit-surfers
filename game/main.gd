@@ -719,6 +719,10 @@ func competitive_party() -> Node:
 		party.name = "Party"
 		party.main = self
 		add_child(party)
+		var sound := preload("res://party/audio.gd").new()
+		sound.name = "PartyAudio"
+		sound.party = party
+		party.add_child(sound)
 	return party
 
 func local_coop() -> Node:
@@ -826,7 +830,7 @@ func set_save(s: Dictionary, text: String):
 # Free play / creative mode (world-content round, Bennett: "an exploration / creative mode vs the minigame mode"): Settings
 # toggle, mirrored in user://settings.json ("free_play") and the save ("free_play"): every vehicle (bike, ebike, skates,
 # trishaw, jetpack; the plane at KGMU without the licence) and every wardrobe look, sprint without tiring.
-const FREE_MODES := ["cargo_bike", "scooter", "walk", "bike", "ebike", "skates", "trishaw", "jetpack"]
+const FREE_MODES := ["cargo_bike", "scooter", "walk", "bike", "ebike", "skates", "bmx", "longboard", "trishaw", "jetpack"]
 func free_play() -> bool:
 	if save.has("free_play"):
 		return bool(save.free_play)

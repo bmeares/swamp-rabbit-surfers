@@ -471,7 +471,7 @@ func show_play_here():
 	var body: VBoxContainer = ui[1]
 	var dp: float = ui[3]
 	shade.set_meta("screen", "play_here")
-	var how := _label("Pick a game to load. Once you are riding, friends press A on their controller to join as Player 2, 3 or 4. Player 1 keeps the keyboard and the first controller.", "")
+	var how := _label("Pick a game to load. Once you are riding, friends press A on their controller to join as Players 2 through 6. Player 1 keeps the keyboard and the first controller.", "")
 	how.name = "How"
 	if competing: how.text = "Load a game to choose a minigame and tune your ride. Add controllers for local competition, or invite online friends from Pause > Friends. Everyone gets the same tuning budget."
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -511,14 +511,14 @@ func show_join_friend():
 	body.add_child(how)
 	var code := LineEdit.new()
 	code.name = "JoinCode"
-	code.max_length = 5
+	code.max_length = 16 # accept pasted codes containing spaces or a hyphen before cleaning
 	code.placeholder_text = "_ _ _ _ _"
 	code.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	code.add_theme_font_size_override("font_size", int(40 * dp))
-	code.custom_minimum_size = Vector2(300 * dp, 64 * dp)
+	code.custom_minimum_size = Vector2(minf(300 * dp, get_viewport().get_visible_rect().size.x - 96 * dp), 64 * dp)
 	code.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	code.text_changed.connect(func(t: String):
-		var up := t.to_upper()
+		var up := t.to_upper().replace("-", "").replace(" ", "").left(5)
 		if up != t:
 			code.text = up
 			code.caret_column = up.length())
@@ -545,10 +545,12 @@ func show_join_friend():
 	var st := Label.new()
 	st.name = "CoopStatus"
 	st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if net and net.notice == "" and not net.get("_busy"): net.status = ""
 	st.text = net.status if net else ""
+	st.visible = not st.text.is_empty()
 	var go := func():
-		if net == null: return
+		if net == null or net.get("_busy") or net.get("_joining_build") or net.online(): return
 		if net.room_code(code.text) == "":
 			net.status = "A room code has 5 characters. Check it with your friend."
 			return
@@ -565,9 +567,9 @@ func show_join_friend():
 	join.name = "Join"
 	join.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	join.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(join)
 	body.add_child(row)
-	body.add_child(st)
+	# Pairing feedback stays beside Back, visible even when the keypad scrolls on short screens.
+	(ui[2] as VBoxContainer).add_child(st)
 	if net: net._status_label = st
 	# Tucked away: a game on the same Wi-Fi shows a network code (or an IP address)
 	var lan_box := VBoxContainer.new()
@@ -591,9 +593,41 @@ func show_join_friend():
 	lan_b.add_theme_color_override("font_color", Color(TEXT, 0.7))
 	body.add_child(lan_b)
 	body.add_child(lan_box)
-	_footer(ui[2], dp, func():
+	var fit_keys := func():
+		if not is_instance_valid(grid): return
+		var view := get_viewport().get_visible_rect().size
+		grid.columns = 4 if view.x < 560 * dp else 8
+		code.custom_minimum_size.x = maxf(0.0, minf(300 * dp, view.x - 96 * dp))
+	shade.resized.connect(fit_keys)
+	fit_keys.call()
+	var status_tick := Timer.new()
+	var pairing_state := {"busy": false, "back": null}
+	status_tick.wait_time = 0.1
+	status_tick.autostart = true
+	status_tick.timeout.connect(func():
+		if not is_instance_valid(join): return
+		var busy: bool = net != null and (net.get("_busy") or net.get("_joining_build") or net.online())
+		join.disabled = busy
+		join.text = "Joining..." if busy else ("Retry" if net and net.status != "" else "Join")
+		lan_go.disabled = busy
+		lan_b.disabled = busy
+		del.disabled = busy
+		code.editable = not busy
+		lan.editable = not busy
+		for key: Button in grid.get_children(): key.disabled = busy
+		if busy and not pairing_state.busy and is_instance_valid(pairing_state.back): pairing_state.back.grab_focus()
+		elif not busy and pairing_state.busy and get_viewport().gui_get_focus_owner() == pairing_state.back: join.grab_focus()
+		pairing_state.busy = busy
+		if net: st.text = net.status
+		st.visible = not st.text.is_empty())
+	shade.add_child(status_tick)
+	pairing_state.back = _footer(ui[2], dp, func():
+		if net and net.has_method("cancel_join"): net.cancel_join()
 		_close_slots(shade, false)
 		show_friends())
+	# Primary pairing action is always visible with its status and cancellation control.
+	join.custom_minimum_size.y = ceilf(48 * dp) if TOUCH.wanted() else 0.0
+	(pairing_state.back.get_parent() as HBoxContainer).add_child(join)
 	ControllerUI.focus_screen(shade)
 	(grid.get_child(0) as Control).grab_focus.call_deferred()
 
@@ -616,9 +650,13 @@ func _slot_dialog(title: String, wide := 560.0) -> Array:
 	title_ui.add_child(shade)
 	var fit:=func():
 		if not is_instance_valid(body):return
-		var room:float=get_viewport().get_visible_rect().size.y-32*dp-(column.get_combined_minimum_size().y-sc.custom_minimum_size.y)-48*dp
+		var current_view := get_viewport().get_visible_rect().size
+		panel.custom_minimum_size.x = maxf(0.0, minf(current_view.x - 32 * dp, wide * dp))
+		var room:float=current_view.y-32*dp-(column.get_combined_minimum_size().y-sc.custom_minimum_size.y)-48*dp
 		sc.custom_minimum_size.y=clampf(body.get_combined_minimum_size().y,0.0,maxf(120*dp,room))
 	body.minimum_size_changed.connect(fit)
+	column.minimum_size_changed.connect(fit.call_deferred)
+	shade.resized.connect(fit)
 	fit.call_deferred()
 	return [shade,body,column,dp]
 
@@ -1952,8 +1990,18 @@ func open_friends() -> Control:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 8)
 	sc.add_child(col)
-	col.minimum_size_changed.connect(func():
-		if is_instance_valid(sc): sc.custom_minimum_size.y = minf(col.get_combined_minimum_size().y, get_viewport().get_visible_rect().size.y - 48.0))
+	var fit := func():
+		if not is_instance_valid(sc): return
+		var view := get_viewport().get_visible_rect().size
+		panel.custom_minimum_size.x = maxf(0.0, minf(view.x - 32.0, 620.0))
+		var style := panel.get_theme_stylebox("panel")
+		sc.custom_minimum_size.y = maxf(0.0, minf(col.get_combined_minimum_size().y, view.y - 32.0 - style.get_minimum_size().y))
+		var seats: GridContainer = col.get_node_or_null("Seats")
+		if seats: seats.columns = 3 if panel.custom_minimum_size.x < 480.0 else 6
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused and sc.is_ancestor_of(focused): sc.ensure_control_visible.call_deferred(focused)
+	col.minimum_size_changed.connect(fit)
+	shade.resized.connect(fit)
 	var tick := Timer.new()
 	tick.wait_time = 0.5
 	tick.autostart = true
@@ -1981,7 +2029,7 @@ func _net() -> Node:
 func _friends_signature() -> String:
 	var net := _net()
 	var coop: Node = main.coop if main else null
-	var parts := [str(net.online()) if net else "-", net.room if net else "", net.code if net else "", str(net.names.size()) if net else "0", str(_inviting),
+	var parts := [str(net.online()) if net else "-", net.room if net else "", net.code if net else "", str(net.names) if net else "{}", str(_inviting),
 		str(main.players.get_child_count()) if main and main.players else "0"]
 	if coop: parts.append(str(coop.members.map(func(m): return [m.index, m.slot])) + str(coop._choosers.size()))
 	return "|".join(parts)
@@ -2007,6 +2055,7 @@ func refresh_friends():
 		close_friends(false)
 		main.competitive_party().open_menu(pause_ui))
 	compete.name = "Competitive"
+	compete.disabled = _inviting
 	col.add_child(compete)
 	var play_hint := _label("Explore together in co-op, or compete in ring races, bumper-bikes and silly shoot-outs.", "")
 	play_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2052,35 +2101,50 @@ func refresh_friends():
 		col.add_child(l)
 		return l
 	var first: Control = null
-	if not online and coop: col.add_child(coop.pad_row())
+	if not online and coop:
+		var seats := GridContainer.new()
+		seats.name = "Seats"
+		seats.columns = 3 if get_viewport().get_visible_rect().size.x < 512.0 else 6
+		seats.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		seats.add_theme_constant_override("h_separation", 6)
+		var row: HBoxContainer = coop.pad_row()
+		for glyph in row.get_children():
+			row.remove_child(glyph)
+			seats.add_child(glyph)
+		row.free()
+		col.add_child(seats)
 	if not online:
-		var add := _button("Add a player on this screen", func():
+		var add := _button("Add a local player", func():
 			close_friends(false)
 			main.local_coop().open_join(pause_ui))
 		add.name = "AddPlayer"
 		var why: String = coop.why_not() if coop else ""
-		add.disabled = why != ""
+		add.disabled = why != "" or _inviting
 		col.add_child(add)
-		note.call(why if why != "" else "Or press A on any extra controller while riding. Up to six players.")
+		note.call("Opening your room. Wait for the code before inviting friends." if _inviting else (why if why != "" else "Or press A on any extra controller while riding. Up to six players."))
 		first = add if not add.disabled else null
 		var cam := CheckButton.new()
 		cam.name = "SharedCamera"
-		cam.text = "Shared camera (off: split screen)"
+		cam.text = "Shared camera"
 		cam.button_pressed = coop.shared if coop else false
 		cam.toggled.connect(func(on): if coop: coop.set_shared(on))
 		col.add_child(cam)
 		var stack := CheckButton.new()
 		stack.name = "Stacked"
-		stack.text = "Split top and bottom (off: side by side)"
+		stack.text = "Split top and bottom"
 		stack.button_pressed = coop.stacked_pref() if coop else false
 		stack.toggled.connect(func(on): if coop: coop.set_stacked_pref(on))
 		col.add_child(stack)
-		var sizes := HBoxContainer.new()
+		note.call("Turn off Shared camera for split screen. Turn off Split top and bottom for side-by-side views. Party Mode uses split screen.")
+		var sizes := VBoxContainer.new()
 		sizes.name = "HudSize"
 		sizes.add_theme_constant_override("separation", 6)
 		var cap := _label("Co-op HUD size", "")
 		cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sizes.add_child(cap)
+		var size_buttons := HBoxContainer.new()
+		size_buttons.add_theme_constant_override("separation", 6)
+		sizes.add_child(size_buttons)
 		for sz in ["Small", "Medium", "Normal"]:
 			var b := Button.new()
 			b.name = "Hud" + sz
@@ -2091,7 +2155,7 @@ func refresh_friends():
 			b.pressed.connect(func():
 				if coop: coop.set_hud_size(sz)
 				refresh_friends.call_deferred())
-			sizes.add_child(b)
+			size_buttons.add_child(b)
 		col.add_child(sizes)
 		col.add_child(_rule(240))
 		var inv := _button("Opening a room..." if _inviting else "Invite online friends", invite_online)
@@ -2102,11 +2166,12 @@ func refresh_friends():
 			note.call("Remove the players on this screen first: online play has one player per device.")
 		elif _invite_error != "" and not _inviting:
 			note.call(_invite_error, "InviteStatus")
-		var lan := _button("Invite on local network (same Wi-Fi)", invite_lan)
+		var lan := _button("Invite on local network", invite_lan)
 		lan.name = "InviteLan"
 		lan.disabled = _inviting or (coop != null and coop.active())
 		lan.add_theme_font_size_override("font_size", 16)
 		col.add_child(lan)
+		note.call("Local network invitations work on the same Wi-Fi.")
 		if first == null and not inv.disabled: first = inv
 	elif host_side:
 		var cap := _label("Room code" if net.room != "" else "Network code", "SmallCaps")
@@ -2118,6 +2183,15 @@ func refresh_friends():
 		code.add_theme_color_override("font_color", GOLD)
 		code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(code)
+		var copied := _label("", "")
+		copied.name = "CopyStatus"
+		copied.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var copy := _button("Copy code", func():
+			DisplayServer.clipboard_set(code.text)
+			copied.text = "Code copied. Send it to your friend.")
+		copy.name = "CopyCode"
+		col.add_child(copy)
+		col.add_child(copied)
 		note.call("Friends: Play with Friends > Join a friend online > enter this code." if net.room != "" else "Friends on the same Wi-Fi: Play with Friends > Join a friend online > Join on local network > enter this code.", "HowToJoin")
 		note.call("%d of %d riders" % [main.players.get_child_count(), net.MAX_PLAYERS])
 		var stop := _button("Stop inviting", stop_inviting)
@@ -2175,6 +2249,7 @@ func invite_lan():
 	var net := _net()
 	if net == null or _inviting or net.online(): return
 	_inviting = true
+	refresh_friends.call_deferred()
 	var p: Node3D = main.me()
 	var mode: String = p.mode if p else "walk"
 	var yaw: float = p.rotation.y if p else 0.0

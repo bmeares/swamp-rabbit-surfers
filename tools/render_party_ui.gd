@@ -80,12 +80,30 @@ func capture_run():
    root.size=size
    capture_size=size
    for kind in ["race","bumper","shootout"]:
-    party.start_round(kind)
-    party.state.phase="playing"
-    party._hud_text()
-    await settle()
-    ok(party._label.text.split("\n").size()==3 and party.local_hud_area().encloses(party._label.get_global_rect()),"compact P1 HUD stays in six-player pane %s %s %s" % [device,size,kind])
+    party.start_round(kind,"falls",{"circuit_rounds":6,"twist":"extra_hop"})
+    for phase in ["countdown","playing"]:
+     party.state.phase=phase
+     party._hud_text()
+     await settle()
+     ok(party._label.text.split("\n").size()==3 and party.local_hud_area().encloses(party._label.get_global_rect()),"compact P1 %s HUD stays in six-player pane %s %s %s" % [phase,device,size,kind])
    if size==Vector2i(1920,1080): await capture("compact_six_%s" % device)
+  party.stop_round()
+  party.start_round("shootout","falls",{"circuit_rounds":6})
+  party.state.stage_number=6
+  party.state.phase="playing"
+  party._finish()
+  party._show_result_controls()
+  for size in [Vector2i(390,844),Vector2i(844,390)]:
+   root.size=size
+   DisplayServer.window_set_size(size)
+   capture_size=size
+   party._hud_text()
+   await settle()
+   party._hud_text()
+   await settle()
+   ok(party._results_controls.get_child(0).text=="Restart cup" and not party._label.get_global_rect().intersects(party._results_controls.get_global_rect()) and party._results_controls.get_global_rect().end.y<=size.y,"cup podium and restart fit %s %s" % [device,size])
+   ok(Rect2(Vector2.ZERO,Vector2(size)).encloses(party._result_card.get_global_rect()) and party._result_card.get_global_rect().encloses(party._label.get_global_rect()) and party._result_card.mouse_filter==Control.MOUSE_FILTER_IGNORE,"cup card fits and preserves gameplay input %s %s" % [device,size])
+   await capture("cup_podium_%s_%dx%d" % [device,size.x,size.y])
   party.stop_round()
   party.start_round("shootout")
   party.state.phase="playing"
@@ -118,6 +136,7 @@ func capture_run():
    await settle()
    ok(not party._label.get_global_rect().intersects(party._results_controls.get_global_rect()),"results scoreboard and controls do not overlap %s %s" % [device,size])
    ok(party._results_controls.get_global_rect().end.y<=size.y and party._results_controls.get_global_rect().end.x<=size.x,"results controls fit viewport %s %s" % [device,size])
+   ok(Rect2(Vector2.ZERO,Vector2(size)).encloses(party._result_card.get_global_rect()) and party._result_card.get_global_rect().encloses(party._results_controls.get_global_rect()),"round card contains controls inside viewport %s %s" % [device,size])
    await capture("results_hud_%s_%dx%d" % [device,size.x,size.y])
   ok(touch._shown(touch.button("pause")) and touch.buttons.filter(func(button): return touch._shown(button)).size()==1 and touch._party_results(),"results hide gameplay buttons and joystick while retaining pause")
   party.open_menu()

@@ -5,6 +5,7 @@ const RESULTS_SECONDS := 4.0
 const MAX_PLAYERS := 6
 const CIRCUIT := ["race","bumper","shootout"]
 const STAGE_NAMES := {"race":"Ring race","bumper":"Rooftop bumper bikes","shootout":"Toy shootout"}
+const STAGE_GOALS := {"race":"Follow the rings in order · First to finish wins","bumper":"Bump friends off the roof · Last rider wins","shootout":"Borrow toys from stations · First to %d tags wins"}
 const LOADOUTS := {
  "balanced": {"speed":14.0,"accel":18.0,"turn":120.0,"hops":2},
  "nimble": {"speed":12.0,"accel":21.0,"turn":155.0,"hops":3},
@@ -33,6 +34,9 @@ var _label: Label
 var panel: Control
 var _menu_layer: CanvasLayer
 var _results_controls: VBoxContainer
+var _result_card: Panel
+var _result_title: Label
+var _result_accent: ColorRect
 var _sync := 0.0
 var _clock := 0.0
 var _shared_before := false
@@ -41,6 +45,9 @@ var _last_kind := "race"
 var _last_course := "falls"
 var _last_config := {}
 var _round := 0
+var _stage_number := 0
+var _cup_start_kind := "race"
+var _cup_start_course := "falls"
 var _request_wait := 0.8
 var notice := ""
 
@@ -64,9 +71,36 @@ func active() -> bool:
 
 func _ready():
  name = "Party"
+ # Watch the host's menu pause even while normal world physics is held.
+ process_mode=Node.PROCESS_MODE_ALWAYS
  _hud = CanvasLayer.new()
  _hud.layer = 6
  add_child(_hud)
+ _result_card=Panel.new()
+ _result_card.name="ResultCard"
+ _result_card.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var card_style:=StyleBoxFlat.new()
+ card_style.bg_color=Color(0.075,0.069,0.055,0.94)
+ card_style.border_color=Color(0.56,0.47,0.33,0.8)
+ card_style.set_border_width_all(1)
+ card_style.set_corner_radius_all(18)
+ card_style.shadow_color=Color(0,0,0,0.25)
+ card_style.shadow_size=6
+ _result_card.add_theme_stylebox_override("panel",card_style)
+ _result_card.visible=false
+ _hud.add_child(_result_card)
+ _result_title=Label.new()
+ _result_title.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ _result_title.add_theme_font_size_override("font_size",22)
+ _result_title.add_theme_color_override("font_color",Color("f4ce89"))
+ _result_title.visible=false
+ _hud.add_child(_result_title)
+ _result_accent=ColorRect.new()
+ _result_accent.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ _result_accent.color=Color("5fc9b8")
+ _result_accent.size=Vector2(52,3)
+ _result_accent.visible=false
+ _hud.add_child(_result_accent)
  _label = Label.new()
  _label.position = Vector2(20,70)
  _label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -80,14 +114,16 @@ func _ready():
 
 
 func _authority() -> bool:
- return not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
+ if not multiplayer.has_multiplayer_peer(): return true
+ if multiplayer.multiplayer_peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED: return false
+ return multiplayer.is_server()
 
 func _riders() -> Dictionary:
  var out := {}
  if not main: return out
  if main.get("players"):
   for r in main.players.get_children():
-   if r is CharacterBody3D: out[str(r.name)] = r
+   if r is CharacterBody3D: out[_id(r)] = r
  for r in main.local_riders():
   out["local%d" % r.coop_index if int(r.coop_index) > 0 else str(r.name)] = r
  return out
@@ -99,10 +135,12 @@ static func normalized_config(c: Dictionary) -> Dictionary:
  var build := str(c.get("build","balanced"))
  if not LOADOUTS.has(build): build = "balanced"
  var vehicle := str(c.get("vehicle","bike"))
- if vehicle not in ["bike","ebike","skates","scooter","cargo_bike","trishaw"]: vehicle = "bike"
- return {"build":build,"vehicle":vehicle,"duration":clampf(float(c.get("duration",60)),30,300),"gentle":bool(c.get("gentle",false)),"score_target":clampi(int(c.get("score_target",10)),3,30)}
+ if vehicle not in ["bike","ebike","skates","scooter","cargo_bike","trishaw","longboard","bmx"]: vehicle = "bike"
+ var twist:=str(c.get("twist","standard"))
+ if twist not in ["standard","extra_hop","foam_only"]: twist="standard"
+ return {"build":build,"vehicle":vehicle,"duration":clampf(float(c.get("duration",60)),30,300),"gentle":bool(c.get("gentle",false)),"score_target":clampi(int(c.get("score_target",10)),3,30),"circuit_rounds":6 if int(c.get("circuit_rounds",0))==6 else 0,"twist":twist}
 
-func start_round(kind: String, course := "falls", config := {}) -> bool:
+func start_round(kind: String, course := "falls", config := {}, continuing := false) -> bool:
  if not _authority() or kind not in ["race","bumper","shootout"]: return false
  if not COURSES.has(course): return false
  var riders := _riders()
@@ -120,6 +158,11 @@ func start_round(kind: String, course := "falls", config := {}) -> bool:
  _last_kind = kind
  _last_course = course
  _last_config = normalized_config(config)
+ _stage_number=_stage_number+1 if continuing else 1
+ if not continuing and int(_last_config.circuit_rounds)>0:
+  scores.clear()
+  _cup_start_kind=kind
+  _cup_start_course=course
  _round += 1
  var roster := {}
  var spectators: Array=[]
@@ -132,11 +175,12 @@ func start_round(kind: String, course := "falls", config := {}) -> bool:
   var rider_name: String = str(net.names.get(int(id),"Player %d" % (i+1))) if net and id.is_valid_int() else "Player %d" % (i+1)
   roster[id] = {"name":rider_name,"ring":0,"points":0,"item":"","weapon":"foam","ready":0.0,"shield":3.0,"boost":0.0,"slow":0.0,"eliminated":false,"finish":-1.0,"last":[],"hits":0,"pickup":0.0,"tuning":loadouts.get(id,_last_config).duplicate()}
   i += 1
- state = {"kind":kind,"course":course,"config":_last_config,"phase":"countdown","countdown":3.0,"remaining":_last_config.duration,"roster":roster,"round":_round,"elapsed":0.0,"spectators":spectators}
+ state = {"kind":kind,"course":course,"config":_last_config,"phase":"countdown","countdown":3.0,"remaining":_last_config.duration,"roster":roster,"starting_count":roster.size(),"round":_round,"stage_number":_stage_number,"elapsed":0.0,"spectators":spectators}
  _publish()
  return true
 
 func rematch() -> bool:
+ if int(_last_config.get("circuit_rounds",0))>0: return start_round(_cup_start_kind,_cup_start_course,_last_config)
  return start_round(_last_kind,_last_course,_last_config)
 
 func _clear_stage():
@@ -187,6 +231,8 @@ func stop_round():
  if is_instance_valid(_world): _world.queue_free()
  _world = null
  if _label: _label.text = ""
+ for decoration in [_result_card,_result_title,_result_accent]:
+  if is_instance_valid(decoration): decoration.visible=false
  if _authority() and multiplayer.has_multiplayer_peer(): receive_state.rpc(state,scores)
 
 func _ground(p: Vector2) -> Vector3:
@@ -226,8 +272,9 @@ func _prepare():
     r._cam_fresh = true
    r.party_stats = LOADOUTS[state.roster[id].tuning.build].duplicate()
    if state.kind == "shootout": r.party_stats = {"speed":5.8,"accel":20.0,"turn":200.0,"hops":1}
+   if state.config.get("twist","standard")=="extra_hop": r.party_stats.hops+=1
    r.air_hops_max = int(r.party_stats.hops)
-  r.party_locked = state.phase != "playing" or bool(state.roster[id].eliminated)
+  r.party_locked = state.phase != "playing" or bool(state.get("circuit_paused",false)) or bool(state.roster[id].eliminated)
   if state.kind=="shootout":
    var weapon_kind: String = state.roster[id].weapon
    var toy: Node3D = r.get_node_or_null("PartyToy")
@@ -275,6 +322,7 @@ func _sign(at: Vector3, text: String):
 func _build_world():
  _world = Node3D.new()
  _world.name = "PartyCourse"
+ _world.process_mode=Node.PROCESS_MODE_PAUSABLE
  add_child(_world)
  rings.clear()
  stations.clear()
@@ -317,8 +365,9 @@ func _build_world():
   var origin := Vector2(66,-50)
   for i in 6:
    var at := _ground(origin+Vector2(cos(i*TAU/6),sin(i*TAU/6))*24)
-   _station(at,["foam","paint","pickleball"][i%3],"%s station" % ["Foam","Paint","Pickleball"][i%3])
-   _station(_ground(origin+Vector2(cos((i+0.5)*TAU/6),sin((i+0.5)*TAU/6))*31),["bike","skates","scooter"][i%3],"Borrow wheels · Interact")
+   var foam_only: bool=state.config.get("twist","standard")=="foam_only"
+   _station(at,"foam" if foam_only else ["foam","paint","pickleball"][i%3],"%s station" % ("Foam" if foam_only else ["Foam","Paint","Pickleball"][i%3]))
+   _station(_ground(origin+Vector2(cos((i+0.5)*TAU/6),sin((i+0.5)*TAU/6))*31),["bike","skates","scooter","longboard","bmx","bike"][i],"Borrow wheels · Interact")
 
 func _station(at: Vector3, kind: String, title: String):
  stations.append({"at":at,"kind":kind})
@@ -334,13 +383,21 @@ func _station(at: Vector3, kind: String, title: String):
 
 @rpc("any_peer","call_remote","reliable")
 func request_state():
- if _authority(): receive_state.rpc_id(multiplayer.get_remote_sender_id(),state,scores)
+ var sender:=multiplayer.get_remote_sender_id()
+ if not _authority() or sender not in multiplayer.get_peers(): return
+ var peer:=multiplayer.multiplayer_peer
+ if peer is ENetMultiplayerPeer:
+  var packet: ENetPacketPeer=peer.get_peer(sender)
+  if packet==null or packet.get_channels()<=0: return
+ receive_state.rpc_id(sender,state,scores)
 
 @rpc("authority","call_remote","reliable")
 func receive_state(s: Dictionary, totals: Dictionary):
  if s.is_empty():
   stop_round()
   scores = totals
+  # A deliberate stop is already authoritative; avoid requesting it back during teardown.
+  _request_wait=3.0
   return
  var fresh := state.is_empty() or int(state.get("round",-1)) != int(s.round)
  if fresh: _clear_stage()
@@ -353,12 +410,20 @@ func _publish():
  if multiplayer.has_multiplayer_peer(): receive_state.rpc(state,scores)
 
 func _disconnected(peer: int):
- var id := str(peer)
- if _authority() and not state.is_empty():
+ # ENet finishes removing its channels after the signal; publish on the next idle pass.
+ _remove_rider.call_deferred(str(peer))
+
+func _remove_rider(id: String):
+ if not state.is_empty() and _authority():
   state.roster.erase(id)
   state.get("spectators",[]).erase(id)
   state.get("ranking",[]).erase(id)
+  state.get("cup_ranking",[]).erase(id)
+  projectiles=projectiles.filter(func(p): return p.owner!=id)
   if state.roster.is_empty(): stop_round(); return
+  if state.phase=="playing" and state.kind=="bumper" and int(state.get("starting_count",state.roster.size()))>1 and state.roster.values().filter(func(d): return not d.eliminated).size()<=1:
+   _finish()
+   return
   _publish()
 
 func drive_config(r: Node, base: Dictionary) -> Dictionary:
@@ -371,7 +436,7 @@ func drive_config(r: Node, base: Dictionary) -> Dictionary:
  return m
 
 func rider_action(r: Node, action: String):
- if not active() or state.phase != "playing": return
+ if not active() or state.phase != "playing" or state.get("circuit_paused",false): return
  var id := _id(r)
  if _authority(): _action(id,action)
  else: action_up.rpc_id(1,action)
@@ -381,7 +446,7 @@ func action_up(action: String):
  if _authority(): _action(str(multiplayer.get_remote_sender_id()),action)
 
 func _action(id: String, action: String):
- if not active() or state.phase != "playing" or not state.roster.has(id): return
+ if not active() or state.phase != "playing" or state.get("circuit_paused",false) or get_tree().paused or not state.roster.has(id): return
  var r: Node = _riders().get(id)
  if r == null: return
  var d: Dictionary = state.roster[id]
@@ -398,7 +463,7 @@ func _action(id: String, action: String):
   for station in stations:
    if r.global_position.distance_to(station.at)>3.5: continue
    d.pickup = _clock+1.0
-   if station.kind in WEAPONS: d.weapon = station.kind; _effect(id,"vehicle",Vector3.ZERO,Vector2.ZERO,"walk")
+   if station.kind in WEAPONS: d.weapon = "foam" if state.config.get("twist","standard")=="foam_only" else station.kind; _effect(id,"vehicle",Vector3.ZERO,Vector2.ZERO,"walk")
    elif state.kind == "shootout": _effect(id,"vehicle",Vector3.ZERO,Vector2.ZERO,station.kind)
    return
  if action != "use" or _clock<float(d.ready): return
@@ -440,6 +505,8 @@ func apply_effect(id: String, kind: String, at: Vector3, push: Vector2, extra: S
  if r == null or not r.is_multiplayer_authority(): return
  match kind:
   "hit":
+   var sound:=get_node_or_null("PartyAudio")
+   if sound: sound.impact()
    r.knock_t = 0.0
    r.knock(push)
    r._knock_vel = push
@@ -459,6 +526,8 @@ func _shot(at: Vector3, dir: Vector3, weapon: String):
 @rpc("authority","call_remote","unreliable")
 func shot_visual(at: Vector3, dir: Vector3, weapon: String):
  if not is_instance_valid(_world): return
+ var sound:=get_node_or_null("PartyAudio")
+ if sound: sound.shot(at,weapon)
  var sphere := SphereMesh.new()
  sphere.radius = 0.18 if weapon != "pickleball" else 0.3
  sphere.height = sphere.radius*2
@@ -468,6 +537,9 @@ func shot_visual(at: Vector3, dir: Vector3, weapon: String):
  tween.tween_callback(m.queue_free)
 
 func _physics_process(dt: float):
+ if _authority() and not state.is_empty() and bool(state.get("circuit_paused",false))!=get_tree().paused:
+  state.circuit_paused=get_tree().paused
+  _publish()
  if get_tree().paused: return
  _clock += dt
  if multiplayer.has_multiplayer_peer() and not _authority() and state.is_empty():
@@ -476,10 +548,18 @@ func _physics_process(dt: float):
    _request_wait=3.0
    request_state.rpc_id(1)
  if state.is_empty(): return
+ if _authority():
+  var present:=_riders()
+  for id in state.roster.keys():
+   if str(id).begins_with("local") and participants.has(id) and not present.has(id): _remove_rider(id)
+  if state.is_empty(): return
  _prepare()
  _hud_text()
  if not _authority(): return
  if state.phase=="results":
+  if state.get("cup_complete",false):
+   _sync_state(dt)
+   return
   state.next_in=maxf(0,float(state.next_in)-dt)
   if state.next_in<=0:
    advance_stage()
@@ -490,6 +570,7 @@ func _physics_process(dt: float):
  if state.phase == "countdown":
   state.countdown = maxf(0,float(state.countdown)-dt)
   if state.countdown<=0: state.phase = "playing"; _publish()
+  _sync_state(dt)
   return
  state.elapsed += dt
  state.remaining = maxf(0,float(state.remaining)-dt)
@@ -510,7 +591,7 @@ func _physics_process(dt: float):
     _respawn(id)
  if state.kind == "bumper": _bumper_tick(riders)
  if state.kind == "shootout": _projectile_tick(dt,riders)
- if state.remaining<=0 or (state.kind=="bumper" and state.roster.size()>1 and state.roster.values().filter(func(d): return not d.eliminated).size()<=1) or (state.kind=="race" and state.roster.values().any(func(d): return float(d.finish)>=0)) or (state.kind=="shootout" and state.roster.values().any(func(d): return int(d.points)>=int(state.config.score_target))):
+ if state.remaining<=0 or (state.kind=="bumper" and int(state.get("starting_count",state.roster.size()))>1 and state.roster.values().filter(func(d): return not d.eliminated).size()<=1) or (state.kind=="race" and state.roster.values().any(func(d): return float(d.finish)>=0)) or (state.kind=="shootout" and state.roster.values().any(func(d): return int(d.points)>=int(state.config.score_target))):
   _finish()
  _sync_state(dt)
 
@@ -521,10 +602,10 @@ func _sync_state(dt: float):
   if multiplayer.has_multiplayer_peer(): receive_state.rpc(state,scores)
 
 func advance_stage() -> bool:
- if not _authority() or state.get("phase","")!="results": return false
+ if not _authority() or state.get("phase","")!="results" or state.get("cup_complete",false): return false
  var course: String=_last_course
  if state.next_kind=="race": course=str(COURSES.keys()[(COURSES.keys().find(_last_course)+1)%COURSES.size()])
- return start_round(str(state.next_kind),course,_last_config)
+ return start_round(str(state.next_kind),course,_last_config,true)
 
 func _race_tick(id: String, r: Node3D, d: Dictionary, dt: float):
  if float(d.finish)>=0: return
@@ -574,6 +655,9 @@ func _respawn(id: String):
 
 func _projectile_tick(dt: float, riders: Dictionary):
  for p in projectiles.duplicate():
+  if not state.roster.has(p.owner):
+   projectiles.erase(p)
+   continue
   var before: Vector3 = p.at
   p.at += p.vel*dt
   p.life -= dt
@@ -601,22 +685,62 @@ func _projectile_tick(dt: float, riders: Dictionary):
    break
   if p.life<=0: projectiles.erase(p)
 
+func _ahead(a: String, b: String) -> bool:
+ var aa: Dictionary=state.roster[a]
+ var bb: Dictionary=state.roster[b]
+ if state.kind=="race":
+  if aa.ring!=bb.ring: return aa.ring>bb.ring
+  if aa.finish>=0 and bb.finish>=0: return aa.finish<bb.finish
+  return aa.finish>=0 and bb.finish<0
+ if state.kind=="bumper": return (not aa.eliminated and bb.eliminated) or (aa.eliminated==bb.eliminated and aa.finish>bb.finish)
+ return aa.points>bb.points
+
+func _place(index: int) -> int:
+ var ranked: Array=state.ranking
+ var first:=index
+ while first>0 and not _ahead(ranked[first-1],ranked[index]): first-=1
+ return first+1
+
+func _result_ranking() -> Array:
+ return state.get("cup_ranking",[]) if state.get("cup_complete",false) else state.get("ranking",[])
+
+func _result_place(index: int) -> int:
+ if not state.get("cup_complete",false): return _place(index)
+ var ranked:=_result_ranking()
+ var first:=index
+ while first>0 and int(scores.get(ranked[first-1],0))==int(scores.get(ranked[index],0)): first-=1
+ return first+1
+
+func result_headline() -> String:
+ var ranked:=_result_ranking()
+ if ranked.is_empty(): return "No riders finished"
+ var winners: Array=[]
+ for i in ranked.size():
+  if _result_place(i)>1: break
+  winners.append(state.roster[ranked[i]].name)
+ if state.get("cup_complete",false): return "%s · Cup champion!" % winners[0] if winners.size()==1 else "Cup tie · %d champions" % winners.size()
+ return "%s wins!" % winners[0] if winners.size()==1 else "Tie · %d riders" % winners.size()
+
+func stage_goal(compact := false) -> String:
+ if compact:
+  return "First to %d tags wins" % int(state.config.score_target) if state.kind=="shootout" else "Rings in order · First finisher wins" if state.kind=="race" else "Stay on the roof · Last rider wins"
+ return STAGE_GOALS.shootout % int(state.config.score_target) if state.kind=="shootout" else STAGE_GOALS[state.kind]
+
 func _finish():
  if not _authority() or not active(): return
  state.phase="results"
  state.next_in=RESULTS_SECONDS
  state.next_kind=CIRCUIT[(CIRCUIT.find(state.kind)+1)%CIRCUIT.size()]
  var ranked: Array = state.roster.keys()
- ranked.sort_custom(func(a,b):
-  var aa: Dictionary = state.roster[a]
-  var bb: Dictionary = state.roster[b]
-  if state.kind=="race":
-   if aa.ring!=bb.ring: return aa.ring>bb.ring
-   return aa.finish<bb.finish if aa.finish>=0 and bb.finish>=0 else aa.finish>=0
-  if state.kind=="bumper": return (not aa.eliminated and bb.eliminated) or (aa.eliminated==bb.eliminated and aa.finish>bb.finish)
-  return aa.points>bb.points)
+ ranked.sort_custom(_ahead)
  state.ranking=ranked
- for i in ranked.size(): scores[ranked[i]]=int(scores.get(ranked[i],0))+maxi(1,ranked.size()-i)
+ for i in ranked.size(): scores[ranked[i]]=int(scores.get(ranked[i],0))+maxi(1,ranked.size()-_place(i)+1)
+ if int(state.config.get("circuit_rounds",0))>0 and int(state.stage_number)>=int(state.config.circuit_rounds):
+  state.cup_complete=true
+  state.next_in=0.0
+  var podium: Array=state.roster.keys()
+  podium.sort_custom(func(a,b): return int(scores.get(a,0))>int(scores.get(b,0)))
+  state.cup_ranking=podium
  _publish()
  _hud_text()
  if DisplayServer.get_name()!="headless": _show_result_controls()
@@ -646,18 +770,28 @@ func local_hud_area() -> Rect2:
 
 func _hud_text():
  if _label==null: return
+ var results: bool=state.phase=="results"
+ for decoration in [_result_card,_result_title,_result_accent]: decoration.visible=results
+ _label.add_theme_constant_override("outline_size",2 if results else 7)
+ _label.add_theme_color_override("font_color",Color("f4ead8") if results else Color.WHITE)
  _label.position=Vector2(20,70)
  _label.add_theme_font_size_override("font_size",19)
  _label.size.x=maxf(200,get_viewport().get_visible_rect().size.x-40)
- if state.phase=="results" and get_viewport().get_visible_rect().size.x>get_viewport().get_visible_rect().size.y:
-  _label.size.x=maxf(200,get_viewport().get_visible_rect().size.x-260)
+ if results:
+  var view:=get_viewport().get_visible_rect().size
+  if view.y<=420: _label.add_theme_font_size_override("font_size",18)
+  _label.position=Vector2(32,114)
+  _label.size.x=minf(480,maxf(80,view.x-300)) if view.x>view.y else minf(480,view.x-64)
  var title: String = {"race":COURSES[state.course].name,"bumper":"Falls Tower bumper bikes","shootout":"Picnic playground shootout"}[state.kind]
+ var cup: bool=int(state.config.get("circuit_rounds",0))>0
+ if cup: title+=" · Cup %d/6" % int(state.stage_number)
  var lines := ["%s · %s" % [title,"GO IN %d" % ceili(state.countdown) if state.phase=="countdown" else "%ds" % ceili(state.remaining)]]
  for id in state.roster:
   var d: Dictionary = state.roster[id]
   var detail := "%d / %d rings · %s" % [d.ring,rings.size(),d.item if d.item!="" else "picnic surprise ahead"] if state.kind=="race" else ("Out" if d.eliminated else "On the roof") if state.kind=="bumper" else "%d tags · %s" % [d.points,d.weapon]
   lines.append("%s: %s" % [d.name,detail])
  lines.append(("%s: use surprise or fire · %s: borrow gear / race rescue" % [fire_prompt(),pickup_prompt()]) if state.kind!="bumper" else "Bump friends off the roof · Last rider wins")
+ if state.phase=="countdown": lines.insert(1,stage_goal())
  if state.phase!="results" and main.local_riders().size()>1:
   var area:=local_hud_area()
   _label.position=area.position+Vector2(12,36)
@@ -665,22 +799,25 @@ func _hud_text():
   _label.add_theme_font_size_override("font_size",15)
   var own: Node=main.me() if main.has_method("me") else main.local_riders()[0]
   var brief: String={"race":"Ring race","bumper":"Bumper bikes","shootout":"Toy shootout"}[state.kind]
+  if cup: brief+=" · %d/6" % int(state.stage_number)
   var timer: String="GO IN %d" % ceili(state.countdown) if state.phase=="countdown" else "%ds" % ceili(state.remaining)
   var control: String="Last rider wins" if state.kind=="bumper" else "%s fire · %s gear" % [fire_prompt(),pickup_prompt()] if state.kind=="shootout" else "%s item · %s rescue" % [fire_prompt(),pickup_prompt()]
   if load("res://ui/input_prompts.gd").device()=="touch":
    control={"race":"Item · Use rescue","bumper":"Last rider wins","shootout":"Fire · Use gear"}[state.kind]
   lines=["%s · %s" % [brief,timer],"P1 · "+rider_status(own),control]
+  if state.phase=="countdown": lines[1]=stage_goal(true)
  if state.phase=="results":
-  var winner: String=state.roster[state.ranking[0]].name if not state.ranking.is_empty() else "Everyone"
-  lines=["%s wins! · %s in %ds" % [winner,STAGE_NAMES[state.next_kind],ceili(float(state.next_in))]]
-  if get_tree().paused: lines.append("Circuit paused · Resume when everyone is ready")
-  for i in state.ranking.size():
-   var id: String=state.ranking[i]
-   lines.append("%d. %s · %d pts" % [i+1,state.roster[id].name,scores[id]])
+  lines=[result_headline()] if state.get("cup_complete",false) else ["%s · %s in %ds" % [result_headline(),STAGE_NAMES[state.next_kind],ceili(float(state.next_in))]]
+  if get_tree().paused or state.get("circuit_paused",false): lines.append("Circuit paused · Resume when everyone is ready")
+  var standings:=_result_ranking()
+  for i in standings.size():
+   var id: String=standings[i]
+   lines.append("%d. %s · %d pts" % [_result_place(i),state.roster[id].name,scores[id]])
  if (state.phase=="results" or main.local_riders().size()<=1) and not state.get("spectators",[]).is_empty():
   lines.append("All 6 spots are filled · Extra friends spectate until a spot opens next stage")
  var me: Node=main.me() if main and main.has_method("me") else null
  if me and not state.roster.has(_id(me)): lines.append("You are spectating · A free spot joins you at the next stage")
+ if state.get("circuit_paused",false) and not results: lines[lines.size()-1]="Host paused · Please wait"
  _label.text="\n".join(lines)
  _label.size.y=0
  if state.phase=="results": _layout_result_controls()
@@ -729,19 +866,20 @@ func open_menu(host: Control = null) -> Control:
  if state.get("phase","")=="results":
   var next_note:=Label.new()
   next_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-  next_note.text="Circuit paused · Next: %s · Resume to continue in %ds" % [STAGE_NAMES[state.next_kind],ceili(float(state.next_in))]
+  next_note.text="Cup complete · Restart for six fresh rounds, or return to exploring." if state.get("cup_complete",false) else "Circuit paused · Next: %s · Resume to continue in %ds" % [STAGE_NAMES[state.next_kind],ceili(float(state.next_in))]
   col.add_child(next_note)
-  for i in state.ranking.size():
+  var standings:=_result_ranking()
+  for i in standings.size():
    var line:=Label.new()
-   var id: String=state.ranking[i]
+   var id: String=standings[i]
    line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-   line.text="%d. %s · %d pts" % [i+1,state.roster[id].name,scores[id]]
+   line.text="%d. %s · %d pts" % [_result_place(i),state.roster[id].name,scores[id]]
    col.add_child(line)
  var course := OptionButton.new()
  for c in COURSES: course.add_item(COURSES[c].name)
  col.add_child(course)
  var vehicle := OptionButton.new()
- for v in ["Bike","E-bike","Skates","Scooter","Cargo bike","Trishaw"]: vehicle.add_item(v)
+ for v in ["Bike","E-bike","Skates","Scooter","Cargo bike","Trishaw","Longboard","BMX"]: vehicle.add_item(v)
  col.add_child(vehicle)
  var build := OptionButton.new()
  for v in ["Balanced · 2 hops","Nimble · 3 hops","Cruiser · 1 hop"]: build.add_item(v)
@@ -758,12 +896,33 @@ func open_menu(host: Control = null) -> Control:
  var gentle := CheckButton.new()
  gentle.text="Gentle play"
  col.add_child(gentle)
+ var format:=OptionButton.new()
+ format.name="CircuitFormat"
+ format.add_item("Endless circuit")
+ format.add_item("Six-round cup")
+ format.selected=1 if int(_last_config.get("circuit_rounds",0))>0 else 0
+ col.add_child(format)
+ var format_note:=Label.new()
+ format_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ format_note.text="Cup: two rounds of each game, fresh points, then a final podium. Endless: keep playing until you return."
+ col.add_child(format_note)
+ var twist:=OptionButton.new()
+ twist.name="RoundTwist"
+ for label in ["Standard rules","Extra hop","Foam-only shootout"]: twist.add_item(label)
+ twist.selected=["standard","extra_hop","foam_only"].find(_last_config.get("twist","standard"))
+ col.add_child(twist)
+ var twist_note:=Label.new()
+ twist_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ col.add_child(twist_note)
+ var explain_twist:=func(): twist_note.text=["Equal gear for everyone.","Everyone gets one extra air hop in all games.","Shootout stations offer foam launchers only. Race and bumper rules stay the same."][twist.selected]
+ twist.item_selected.connect(func(_index): explain_twist.call())
+ explain_twist.call()
  for rider in main.local_riders():
   var tune := Button.new()
   tune.text="Tune Player %d" % (rider.coop_index if rider.coop_index>0 else 1)
   col.add_child(tune)
   tune.pressed.connect(func():
-   choose_loadout(rider,{"vehicle":["bike","ebike","skates","scooter","cargo_bike","trishaw"][vehicle.selected],"build":LOADOUTS.keys()[build.selected]})
+   choose_loadout(rider,{"vehicle":["bike","ebike","skates","scooter","cargo_bike","trishaw","longboard","bmx"][vehicle.selected],"build":LOADOUTS.keys()[build.selected]})
    tune.text="P%d · %s · %s" % [rider.coop_index if rider.coop_index>0 else 1,vehicle.get_item_text(vehicle.selected),LOADOUTS.keys()[build.selected]])
  for pair in [["race","Ring race"],["bumper","Rooftop bumper bikes"],["shootout","Toy shootout"]]:
   var b := Button.new()
@@ -771,7 +930,7 @@ func open_menu(host: Control = null) -> Control:
   b.disabled=not _authority()
   col.add_child(b)
   b.pressed.connect(func():
-   var c: Dictionary={"vehicle":["bike","ebike","skates","scooter","cargo_bike","trishaw"][vehicle.selected],"build":LOADOUTS.keys()[build.selected],"gentle":gentle.button_pressed}
+   var c: Dictionary={"vehicle":["bike","ebike","skates","scooter","cargo_bike","trishaw","longboard","bmx"][vehicle.selected],"build":LOADOUTS.keys()[build.selected],"gentle":gentle.button_pressed,"circuit_rounds":6 if format.selected==1 else 0,"twist":["standard","extra_hop","foam_only"][twist.selected]}
    if not start_round(pair[0],COURSES.keys()[course.selected],c):
     note.text=notice if notice!="" else "Only the host can start a game once everyone has joined."
     return
@@ -779,7 +938,7 @@ func open_menu(host: Control = null) -> Control:
    _resume_play())
  if not state.is_empty():
   var rem := Button.new()
-  rem.text="Replay this stage"
+  rem.text="Restart cup" if int(state.config.get("circuit_rounds",0))>0 else "Replay this stage"
   rem.disabled=not _authority()
   col.add_child(rem)
   rem.pressed.connect(func(): rematch(); _close_menu(); _resume_play())
@@ -804,11 +963,11 @@ func _show_result_controls():
  _hud.add_child(_results_controls)
  if not _authority(): return
  var next:=Button.new()
- next.text="Next stage"
- next.pressed.connect(advance_stage)
+ next.text="Restart cup" if state.get("cup_complete",false) else "Next stage"
+ next.pressed.connect(func(): rematch() if state.get("cup_complete",false) else advance_stage())
  _results_controls.add_child(next)
  var pause_button:=Button.new()
- pause_button.text="Pause circuit"
+ pause_button.text="Party menu" if state.get("cup_complete",false) else "Pause circuit"
  pause_button.pressed.connect(open_menu)
  _results_controls.add_child(pause_button)
  var leave:=Button.new()
@@ -820,12 +979,21 @@ func _show_result_controls():
  call_deferred("_layout_result_controls")
 
 func _layout_result_controls():
- if not is_instance_valid(_results_controls): return
  var view:=get_viewport().get_visible_rect().size
- if view.x>view.y:
-  _results_controls.position=Vector2(view.x-220,70)
- else:
-  _results_controls.position=Vector2(20,_label.position.y+_label.get_minimum_size().y+20)
+ var bounds:=Rect2(_label.position,Vector2(_label.size.x,_label.get_minimum_size().y))
+ if is_instance_valid(_results_controls):
+  if view.x>view.y:
+   _results_controls.position=Vector2(_label.position.x+_label.size.x+24,114)
+  else:
+   _results_controls.position=Vector2(32,_label.position.y+_label.get_minimum_size().y+20)
+  if _results_controls.get_child_count()>0:
+   bounds=bounds.merge(Rect2(_results_controls.position,_results_controls.size.max(_results_controls.get_combined_minimum_size())))
+ _result_title.text="CUP COMPLETE" if state.get("cup_complete",false) else "ROUND RESULTS"
+ _result_title.position=Vector2(32,66)
+ _result_accent.position=Vector2(32,100)
+ bounds=bounds.merge(Rect2(_result_title.position,_result_title.get_minimum_size()))
+ _result_card.position=bounds.position-Vector2(16,14)
+ _result_card.size=bounds.size+Vector2(32,30)
 
 func _resume_play():
  if main and main.get("menus") and main.menus.pause_ui:

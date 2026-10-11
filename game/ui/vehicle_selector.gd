@@ -2,7 +2,7 @@
 extends CanvasLayer
 
 const MENUS = preload("res://ui/menus.gd")
-const NAMES := {"cargo_bike": "Cargo bike", "scooter": "E-scooter","walk": "On foot", "bike": "Bike", "ebike": "E-bike", "skates": "Skates", "trishaw": "Trishaw", "jetpack": "Jetpack", "plane": "Plane"}
+const NAMES := {"longboard": "Longboard", "bmx": "BMX", "cargo_bike": "Cargo bike", "scooter": "E-scooter","walk": "On foot", "bike": "Bike", "ebike": "E-bike", "skates": "Skates", "trishaw": "Trishaw", "jetpack": "Jetpack", "plane": "Plane"}
 
 var player: Node
 var is_open := false
@@ -10,6 +10,7 @@ var selected := 0
 var choices := []
 var backdrop: ColorRect
 var panel: PanelContainer
+var ride_scroll: ScrollContainer
 var rows: VBoxContainer
 var buttons: Array[Button] = []
 
@@ -28,7 +29,7 @@ func _ready():
 	panel.theme = MENUS.make_theme()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.custom_minimum_size = Vector2(340, 0)
-	panel.position = Vector2(-170, -220)
+	panel.position = Vector2(-170, -290)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 5)
 	var title := Label.new()
@@ -42,9 +43,14 @@ func _ready():
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 15)
 	content.add_child(hint)
+	ride_scroll = ScrollContainer.new()
+	ride_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ride_scroll.custom_minimum_size.y = 400
 	rows = VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows.add_theme_constant_override("separation", 3)
-	content.add_child(rows)
+	ride_scroll.add_child(rows)
+	content.add_child(ride_scroll)
 	panel.add_child(content)
 	add_child(panel)
 	visible = false
@@ -85,6 +91,9 @@ func open_selector(options: Array):
 		b.mouse_entered.connect(_hover.bind(i))
 		rows.add_child(b)
 		buttons.append(b)
+	var list_height := minf(choices.size()*41.0, maxf(150.0,get_viewport().get_visible_rect().size.y-160.0))
+	ride_scroll.custom_minimum_size.y = list_height
+	panel.position.y = -(list_height+90.0)*.5
 	is_open = true
 	visible = true
 	var hint: Label = panel.find_child("Hint", true, false)
@@ -120,6 +129,8 @@ func _highlight():
 		if i == selected: buttons[i].add_theme_stylebox_override("normal", on)
 		else: buttons[i].remove_theme_stylebox_override("normal")
 
+	if selected >= 0 and selected < buttons.size(): ride_scroll.ensure_control_visible.call_deferred(buttons[selected])
+
 func _draw_icon(icon: Control, id: String):
 	var ink := MENUS.TEXT
 	match id:
@@ -127,7 +138,7 @@ func _draw_icon(icon: Control, id: String):
 			icon.draw_circle(Vector2(17, 4), 3, ink)
 			for line in [[Vector2(17, 8), Vector2(15, 17)], [Vector2(15, 17), Vector2(8, 26)], [Vector2(15, 17), Vector2(23, 24)], [Vector2(17, 10), Vector2(8, 15)], [Vector2(17, 10), Vector2(25, 15)]]:
 				icon.draw_line(line[0], line[1], ink, 2, true)
-		"bike", "ebike", "trishaw":
+		"bike", "ebike", "trishaw", "bmx":
 			for wheel in [Vector2(6, 20), Vector2(27, 20)]:
 				icon.draw_arc(wheel, 5, 0, TAU, 16, ink, 1.5, true)
 			icon.draw_polyline(PackedVector2Array([Vector2(6, 20), Vector2(12, 10), Vector2(19, 20), Vector2(6, 20), Vector2(23, 10), Vector2(27, 20)]), ink, 1.5, true)
@@ -135,6 +146,9 @@ func _draw_icon(icon: Control, id: String):
 			icon.draw_line(Vector2(10, 8), Vector2(16, 8), ink, 2, true)
 			if id == "ebike": icon.draw_polyline(PackedVector2Array([Vector2(18, 0), Vector2(15, 5), Vector2(19, 5), Vector2(16, 10)]), MENUS.GOLD, 2, true)
 			if id == "trishaw": icon.draw_rect(Rect2(1, 3, 10, 10), ink, false, 1.5)
+		"longboard":
+			icon.draw_line(Vector2(3, 16), Vector2(30, 16), ink, 4, true)
+			for x in [8, 25]: icon.draw_circle(Vector2(x, 23), 3, MENUS.GOLD)
 		"skates":
 			icon.draw_polyline(PackedVector2Array([Vector2(8, 3), Vector2(8, 17), Vector2(26, 17), Vector2(25, 12), Vector2(16, 10), Vector2(16, 3)]), ink, 2, true)
 			for x in [8, 15, 22]: icon.draw_circle(Vector2(x, 23), 2.5, ink)

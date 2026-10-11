@@ -31,7 +31,7 @@ const RIDER_LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", 
 const LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_brick", "tire_grass", "tire_gravel", "tire_boards",
 	"breath_normal_loop", "breath_hard_loop", "jetpack_thrust_loop", "prop_engine_loop", "bus_roll_loop", "fountain_jets", "splash_pad",
 	"playground_kids_distant", "market_crowd_distant", "people_murmur"]
-const EVENTS := ["freehub_click", "bus_door", "church_bell", "church_bell_noon", "ui_click", "ui_confirm", "ui_back", "coin_pickup",
+const EVENTS := ["party_tick", "party_go", "party_ring", "party_pickup", "party_tag", "party_round", "party_cup", "party_pop", "party_bump", "freehub_click", "bus_door", "church_bell", "church_bell_noon", "ui_click", "ui_confirm", "ui_back", "coin_pickup",
 	"quest_complete", "park_discovered", "photo_shutter", "hammock_creak", "plane_touchdown", "bicycle_bell", "fireworks_burst",
 	"thunder_distant", "trolley_bell", "demo_wrecking_ball", "demo_debris_crash", "demo_bulldozer_push", "demo_dump_truck_dump"]
 # b37 DISTRICT demolition loops (Audio.sfx_loop; not beds: no entry in all_streams) and the parade crowd bed
@@ -68,8 +68,8 @@ const ASPHALT_TIRE_TRIM_DB := -10.0  # Bennett P20: the asphalt roll sits behind
 const SURFACE_HYSTERESIS := 0.3       # seconds of stable ray samples before swapping a tyre loop
 const XFADE := 0.3         # s: rider loops crossfade (surface changes, pedal <-> freehub)
 const STEP := {"boards": "boards", "grass": "grass", "mulch": "gravel", "gravel": "gravel", "brick": "brick", "asphalt": "asphalt"}  # b40: own brick steps; mulch / leaf litter crunches
-const WHEELS := ["bike", "ebike", "trishaw"]
-const GEAR := {"bike": 2.8, "ebike": 3.6, "trishaw": 1.8}  # wheel turns per crank turn; 2.1 m wheel circumference
+const WHEELS := ["bike", "ebike", "trishaw", "bmx", "cargo_bike"]
+const GEAR := {"bike": 2.8, "ebike": 3.6, "trishaw": 1.8, "bmx": 2.2, "cargo_bike": 2.6}  # wheel turns per crank turn; 2.1 m wheel circumference
 const CADENCE_REF := 80.0  # rpm of chain_pedal_loop at pitch 1
 # point sources: landmark id -> [stream, dB relative to its manifest gain, unit_size m, max_distance m]
 const POINTS := {"unity_park_playground": ["playground_kids_distant", 0.0, 10.0, 120.0], "unity_park_splash_pad": ["splash_pad", 0.0, 6.0, 80.0]}
@@ -340,7 +340,7 @@ func _on_node_added(n: Node):  # every button in the game clicks; Back/Resume/Cl
 # crowd.gd still answers the B key itself, so it is only called here for the other inputs.
 func ring_bell(p: Node = null) -> bool:
 	p = p if p else _me()
-	if p == null or not ("mode" in p) or p.mode not in WHEELS + ["skates"]:
+	if p == null or not ("mode" in p) or p.mode not in WHEELS + ["skates", "longboard", "scooter"]:
 		return false
 	if play_event("bicycle_bell", null, 0.0, 1.0) == null:
 		return false
@@ -577,7 +577,7 @@ static func rider_state(s: Dictionary) -> Dictionary:
 		o.prop = s.get("thr", 0.0)
 		return o
 	var surf: String = s.surface if TIRE.has(s.surface) else "asphalt"
-	if mode in WHEELS or mode == "skates":
+	if mode in WHEELS or mode in ["skates", "longboard", "scooter"]:
 		if s.floor and v > 0.3:
 			o.tire = TIRE[surf]
 			o.tire_gain = tire_gain(v)

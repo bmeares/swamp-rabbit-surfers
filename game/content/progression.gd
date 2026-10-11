@@ -16,7 +16,7 @@ extends Node
 # Each key is capped (progression.caps). Snack buffs: one per group; buying the same group again keeps the
 # stronger effect and restarts the timer; different groups stack; at most max_active at once, and an extra
 # snack replaces the buff closest to running out. Restaurant / cafe buffs (content.gd) stack on top.
-const WHEELS := ["bike", "ebike", "cargo_bike", "scooter", "skates", "trishaw"]
+const WHEELS := ["bike", "ebike", "cargo_bike", "scooter", "skates", "bmx", "longboard", "trishaw"]
 const SWIM_DRAIN := 1.0 / 8.0  # interact/swim.gd DRAIN
 const TOKEN_VALUE := 200       # content/rabbit_tokens.gd VALUE
 const MAGNET_MAX := 6.2
@@ -153,7 +153,7 @@ func lock_reason(it: Dictionary, s: Dictionary = {}) -> String:
 # come from the item's "needs_vehicle" (perks) or its "modes" (ride kit); on foot never needs one. Any one of them
 # unlocks the item.
 const RIDE_NAMES := {"bike": "a bike", "ebike": "the e-bike", "cargo_bike": "the cargo bike", "scooter": "the scooter",
-	"skates": "skates", "trishaw": "the trishaw", "jetpack": "the jetpack"}
+	"skates": "skates", "bmx": "the BMX", "longboard": "the longboard", "trishaw": "the trishaw", "jetpack": "the jetpack"}
 func vehicle_need(it: Dictionary) -> Array:
 	var need: Array = it.get("needs_vehicle", [])
 	if need.is_empty() and it.get("kind", "") == "accessory": need = it.get("modes", [])

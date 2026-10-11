@@ -1,0 +1,29 @@
+{
+ "race": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 34.28570833333333,
+  "lufs": -20.99,
+  "tp": -5.8,
+  "gain_db": 0.0,
+  "loop": true
+ },
+ "bumper": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 35.5555625,
+  "lufs": -21.0,
+  "tp": -5.28,
+  "gain_db": 0.0,
+  "loop": true
+ },
+ "shootout": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 33.103458333333336,
+  "lufs": -21.0,
+  "tp": -6.11,
+  "gain_db": 0.0,
+  "loop": true
+ }
+}

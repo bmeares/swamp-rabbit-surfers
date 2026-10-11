@@ -232,6 +232,40 @@ func _on_room_lost(why: String):
 	if m: m.msg = notice
 	print("NET room lost: %s" % why)
 
+# Every asynchronous continuation belongs to one Join dialog attempt. Back can
+# release it immediately, including while a relay probe or world build is waiting.
+var _join_generation := 0
+var _join_pending := false
+var _join_probe: MultiplayerPeer
+var _join_peer: MultiplayerPeer
+var _join_loading: Control
+
+func _join_current(generation: int) -> bool:
+	return _join_pending and generation == _join_generation
+
+func _make_relay() -> RELAY:
+	return RELAY.new(relay_url(), game_version())
+
+func cancel_join():
+	if not _join_pending: return
+	_join_generation += 1
+	_join_pending = false
+	_busy = false
+	_joining_build = false
+	if _join_probe: _join_probe.close()
+	_join_probe = null
+	if _join_peer and multiplayer.multiplayer_peer == _join_peer:
+		_join_peer.close()
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	_join_peer = null
+	if is_instance_valid(_join_loading): _join_loading.queue_free()
+	_join_loading = null
+	status = ""
+	notice = ""
+	room = ""
+	code = ""
+	host_ip = ""
+
 func join(c: String) -> Error:
 	var m := main()
 	if m == null or online() or _busy:
@@ -239,19 +273,23 @@ func join(c: String) -> Error:
 	notice = ""
 	var r := room_code(c)
 	if r != "":
-		_join_room(r)
+		_join_generation += 1
+		_join_pending = true
+		_join_room(r, _join_generation)
 		return OK
 	var ip := decode(c)
 	if ip == "":
 		status = "That code does not look right: a 5-character room code (or a LAN code / IP)."
 		return ERR_INVALID_PARAMETER
+	_join_generation += 1
+	_join_pending = true
 	# b36: from the title the world isn't built yet, and building it blocks the main loop for a long time (~50 s
 	# headless). Connected through that, ENet's retransmit backoff leaves the host's packets 25-60 s late afterwards
 	# (time sync, chat and rides all lag). So build first, then connect.
 	if _needs_build():
-		_build_then_connect(_connect.bind(ip))
+		_build_then_connect(_connect.bind(ip, _join_generation), _join_generation)
 		return OK
-	return _connect(ip)
+	return _connect(ip, _join_generation)
 
 func _needs_build() -> bool:
 	var m := main()
@@ -259,47 +297,62 @@ func _needs_build() -> bool:
 
 # Online: ask the relay first (room there? same version? room for one more?), so a typo or an old build never
 # waits through the world build; then build, then join.
-func _join_room(r: String):
+func _join_room(r: String, generation: int):
+	if not _join_current(generation): return
 	_busy = true
 	status = "Looking for room %s..." % r
-	var probe: RELAY = RELAY.new(relay_url(), game_version())
+	var probe: RELAY = _make_relay()
+	_join_probe = probe
 	if probe.start_check(r) == OK:
 		while probe.state != MultiplayerPeer.CONNECTION_DISCONNECTED:
+			if not _join_current(generation): return
 			probe.poll()
 			await get_tree().process_frame
+	if not _join_current(generation): return
+	_join_probe = null
 	_busy = false
 	if probe.error != "ok":
+		_join_pending = false
 		status = explain(probe.error, probe.host_game, r)
 		print("NET room %s: %s" % [r, probe.error])
 		return
 	if _needs_build():
-		_build_then_connect(_connect_room.bind(r))
+		_build_then_connect(_connect_room.bind(r, generation), generation)
 	else:
-		_connect_room(r)
+		_connect_room(r, generation)
 
 var _joining_build := false
-func _build_then_connect(then: Callable):
-	if _joining_build: return
+func _build_then_connect(then: Callable, generation: int):
+	if not _join_current(generation) or _joining_build: return
 	_joining_build = true
+	_busy = true
 	var m := main()
 	status = "Getting Greenville ready..."
 	var l: Control = m.menus.show_loading() if m.menus and m.menus.has_method("show_loading") else null
+	_join_loading = l
 	await get_tree().process_frame
+	if not _join_current(generation): return
 	await get_tree().process_frame
+	if not _join_current(generation): return
 	await m._start(true)
 	while not m.world_ready:
+		if not _join_current(generation): return
 		await get_tree().process_frame
-	if is_instance_valid(l): l.queue_free()  # begin() shows its own loading screen once we're connected
+	if not _join_current(generation): return
+	if is_instance_valid(l): l.queue_free()
+	_join_loading = null
 	_joining_build = false
-	if not online():
-		then.call()
+	_busy = false
+	if not online(): then.call()
 
-func _connect(ip: String) -> Error:
+func _connect(ip: String, generation := -1) -> Error:
+	if generation >= 0 and not _join_current(generation): return ERR_SKIP
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(ip, PORT)
 	if err != OK:
 		status = "Could not join %s (%s)" % [ip, error_string(err)]
 		return err
+	_join_peer = peer
 	multiplayer.multiplayer_peer = peer
 	_patient(peer, 1, false)  # b36: the client's world build can still block a frame for a while
 	host_ip = ip
@@ -309,12 +362,14 @@ func _connect(ip: String) -> Error:
 	_client_hooks()
 	return OK
 
-func _connect_room(r: String) -> Error:
+func _connect_room(r: String, generation := -1) -> Error:
+	if generation >= 0 and not _join_current(generation): return ERR_SKIP
 	var peer: RELAY = RELAY.new(relay_url(), game_version())
 	var err := peer.start_join(r)
 	if err != OK:
 		status = explain("unreachable")
 		return err
+	_join_peer = peer
 	multiplayer.multiplayer_peer = peer
 	room = r
 	code = r
@@ -331,6 +386,9 @@ func _client_hooks():
 		multiplayer.server_disconnected.connect(_on_host_gone)
 
 func _on_joined():
+	if not online() or (_join_peer and multiplayer.multiplayer_peer != _join_peer): return
+	_join_pending = false
+	_join_peer = null
 	var m := main()
 	status = "Joined room %s" % room if room != "" else "Joined"
 	_patient(multiplayer.multiplayer_peer, 1)
@@ -355,6 +413,9 @@ func _why(fallback: String) -> String:  # the most specific reason a client link
 	return fallback
 
 func _on_failed():
+	if not online(): return
+	_join_pending = false
+	_join_peer = null
 	status = _why("Could not reach %s:%d" % [host_ip, PORT])
 	notice = status
 	print("NET join failed: %s" % status)
@@ -362,6 +423,7 @@ func _on_failed():
 	_mismatch = ""
 
 func _on_host_gone():
+	if not online(): return
 	var m := main()
 	if m and m.has_method("competitive_party"): m.competitive_party().stop_round()
 	status = _why("The host left.")

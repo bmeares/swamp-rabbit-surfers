@@ -410,6 +410,22 @@
       "value": "skates"
     },
     {
+      "id": "longboard",
+      "name": "Unity Park Carving Longboard",
+      "price": 400,
+      "kind": "vehicle",
+      "value": "longboard",
+      "description": "A four-wheel carving deck. Push to build speed, release to coast, and pull back to brake. Cruise at 25 mph with broad, flowing turns."
+    },
+    {
+      "id": "bmx",
+      "name": "West End Freestyle BMX",
+      "price": 650,
+      "kind": "vehicle",
+      "value": "bmx",
+      "description": "A compact freestyle bike with axle pegs. Quick acceleration and tight turns at 27 mph; hop, wheelie and show off around town."
+    },
+    {
       "id": "trishaw",
       "name": "Unity Park Trishaw",
       "price": 800,
@@ -929,6 +945,36 @@
         },
         "unlock": "tokens_12",
         "showpiece": true
+      },
+      {
+        "id": "trailkit_sunset_scarf",
+        "name": "Sunset scarf",
+        "price": 0,
+        "kind": "accessory",
+        "slot": "trailkit",
+        "value": "trailkit_sunset_scarf",
+        "color": "ed765b",
+        "description": "A coral scarf with golden fringed ends. Free in Pause > Wardrobe."
+      },
+      {
+        "id": "trailkit_picnic_pack",
+        "name": "Picnic pack",
+        "price": 0,
+        "kind": "accessory",
+        "slot": "trailkit",
+        "value": "trailkit_picnic_pack",
+        "color": "c99a60",
+        "description": "A woven picnic backpack with a rolled teal blanket. Free in Pause > Wardrobe."
+      },
+      {
+        "id": "trailkit_firefly_wings",
+        "name": "Firefly wings",
+        "price": 0,
+        "kind": "accessory",
+        "slot": "trailkit",
+        "value": "trailkit_firefly_wings",
+        "color": "59bdb0",
+        "description": "Teal wings dotted with warm firefly lights. Free in Pause > Wardrobe."
       },
       {
         "id": "jersey_swamp_green",

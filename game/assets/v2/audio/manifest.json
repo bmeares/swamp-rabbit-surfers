@@ -1778,5 +1778,86 @@
   "license": "CC0 1.0",
   "loop": true,
   "note": "b9 smooth mountain breeze"
+ },
+ "party_tick": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 0.44733333333333336,
+  "lufs": -22.93,
+  "tp": -13.78,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_go": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 0.6473333333333333,
+  "lufs": -22.97,
+  "tp": -13.47,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_ring": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 0.5473333333333333,
+  "lufs": -22.98,
+  "tp": -12.66,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_pickup": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 0.6973333333333334,
+  "lufs": -22.97,
+  "tp": -13.42,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_tag": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 0.62,
+  "lufs": -22.98,
+  "tp": -11.68,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_round": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 1.4,
+  "lufs": -22.97,
+  "tp": -14.67,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_cup": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 2.4,
+  "lufs": -22.99,
+  "tp": -15.77,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_pop": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 0.21733333333333332,
+  "lufs": -24.92,
+  "tp": -12.54,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_bump": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 0.21733333333333332,
+  "lufs": -24.94,
+  "tp": -12.34,
+  "gain_db": 0.0,
+  "loop": false
  }
 }

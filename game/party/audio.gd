@@ -1,0 +1,76 @@
+extends Node
+# Presentation only: every peer observes authoritative Party snapshots. No extra RPCs,
+# audio players or buses; cues use Audio's bounded pool and music's existing arbiter.
+const MUSIC_DIR := "res://assets/v2/audio/party/"
+var party: Node
+var previous := {}
+var track := ""
+var _shot_at := -1000.0
+var _impact_at := -1000.0
+
+func _ready():
+ process_mode=Node.PROCESS_MODE_ALWAYS
+
+func observe(s: Dictionary, local_ids: Array) -> Array:
+ var cues: Array=[]
+ if s.is_empty():
+  previous={}
+  return cues
+ var fresh: bool=previous.is_empty() or previous.get("round",-1)!=s.round
+ var before_phase: String=str(previous.get("phase",""))
+ if s.phase=="countdown":
+  var tick:=ceili(float(s.countdown))
+  if tick>0 and (fresh or ceili(float(previous.get("countdown",0)))!=tick): cues.append("party_tick")
+ elif s.phase=="playing" and not fresh and before_phase=="countdown": cues.append("party_go")
+ elif s.phase=="results" and (fresh or before_phase!="results"):
+  cues.append("party_cup" if s.get("cup_complete",false) else "party_round")
+ if not fresh and s.phase=="playing" and before_phase=="playing":
+  for id in local_ids:
+   var now: Dictionary=s.roster.get(id,{})
+   var old: Dictionary=previous.get("roster",{}).get(id,{})
+   if now.is_empty() or old.is_empty(): continue
+   if int(now.get("ring",0))>int(old.get("ring",0)): cues.append("party_ring")
+   elif now.get("item","")!="" and old.get("item","")=="": cues.append("party_pickup")
+   if now.get("weapon","")!=old.get("weapon","") or float(now.get("pickup",0))>float(old.get("pickup",0)): cues.append("party_pickup")
+   if int(now.get("points",0))>int(old.get("points",0)) and s.kind=="shootout": cues.append("party_tag")
+ previous=s.duplicate(true)
+ # Six local riders collecting together should not multiply perceived loudness.
+ var unique: Array=[]
+ for cue in cues:
+  if cue not in unique: unique.append(cue)
+ return unique.slice(0,2)
+
+func _process(_dt: float):
+ if not is_instance_valid(party): return
+ var audio:=get_node_or_null("/root/Audio")
+ if audio==null: return
+ var s: Dictionary=party.state
+ var wanted: String=MUSIC_DIR+str(s.get("kind",""))+".ogg" if not s.is_empty() and not s.get("cup_complete",false) else ""
+ if wanted!=track:
+  if track!="": audio.music.stop(track,0.7)
+  track=wanted
+  if track!="": audio.music.play(track,{"priority":45,"fade":0.7,"loop":true,"db":-5.0})
+ if get_tree().paused: return
+ var ids: Array=[]
+ if party.main:
+  for rider in party.main.local_riders(): ids.append(party._id(rider))
+ for cue in observe(s,ids): audio.play_event(cue)
+
+func shot(at: Vector3, weapon: String):
+ var now:=Time.get_ticks_msec()/1000.0
+ if now-_shot_at<0.08: return
+ _shot_at=now
+ var audio:=get_node_or_null("/root/Audio")
+ if audio and not get_tree().paused:
+  audio.play_event("party_pop",at,-2.0,{"foam":1.0,"paint":1.22,"pickleball":0.8}.get(weapon,1.0))
+
+func impact():
+ var now:=Time.get_ticks_msec()/1000.0
+ if now-_impact_at<0.12: return
+ _impact_at=now
+ var audio:=get_node_or_null("/root/Audio")
+ if audio and not get_tree().paused: audio.play_event("party_bump",null,-2.0)
+
+func _exit_tree():
+ var audio:=get_node_or_null("/root/Audio")
+ if audio and track!="": audio.music.stop(track,0.7)

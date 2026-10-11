@@ -8,6 +8,7 @@ var shots := ""
 var quality := "Basic"
 var samples_seconds := 8.0
 var live_seconds := 0.0
+var feature_loadouts := false
 var evidence := {"synthetic_controllers":true,"stationary_riders":true,"modes":{}}
 func _initialize(): call_deferred("run")
 func frames(n: int):
@@ -17,6 +18,7 @@ func run():
 		if arg.begins_with("--shots="): shots=arg.trim_prefix("--shots=")
 		if arg.begins_with("--quality="): quality=arg.trim_prefix("--quality=")
 		if arg.begins_with("--live-seconds="): live_seconds=float(arg.trim_prefix("--live-seconds="))
+		if arg=="--feature-loadouts": feature_loadouts=true
 	if DisplayServer.get_name()=="headless":
 		push_error("Six-view native capture requires a display; use check_six_local_players.gd for headless plumbing.")
 		quit(1); return
@@ -25,6 +27,7 @@ func run():
 	load("res://world/env.gd").save_quality(quality)
 	host=load("res://main.tscn").instantiate()
 	root.add_child(host)
+	current_scene=host
 	await frames(2)
 	host._offline()
 	await frames(3)
@@ -43,6 +46,14 @@ func run():
 	host.set_physics_process(false)
 	for rider in host.local_riders(): rider.set_physics_process(false)
 	if host.cutscenes: host.cutscenes.set_process(false)
+	if feature_loadouts:
+		for i in host.local_riders().size():
+			var rider: Node=host.local_riders()[i]
+			var look: Dictionary=rider.appearance.duplicate(true)
+			look.gear={"trailkit":["trailkit_sunset_scarf","trailkit_picnic_pack","trailkit_firefly_wings"][i%3]}
+			rider.appearance=look
+			party.choose_loadout(rider,{"vehicle":"bmx" if i%2==0 else "longboard"})
+	evidence.feature_loadouts=feature_loadouts
 	evidence.quality=quality
 	evidence.window=[root.get_visible_rect().size.x,root.get_visible_rect().size.y]
 	for kind in ["bumper","race"]:

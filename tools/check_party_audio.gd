@@ -1,0 +1,76 @@
+extends SceneTree
+const SOUND=preload("res://party/audio.gd")
+var checks:=0
+var failures:=0
+class PartyStub extends Node:
+ var state: Dictionary={}
+ var main: Node
+func ok(on: bool, detail: String):
+ checks+=1
+ if not on: failures+=1
+ print("PARTY_AUDIO ","PASS " if on else "FAIL ",detail)
+func _initialize(): call_deferred("run")
+func run():
+ for child in root.get_children(): child.process_mode=Node.PROCESS_MODE_DISABLED
+ var audio: Node=root.get_node("Audio")
+ var sound:=SOUND.new()
+ root.add_child(sound)
+ sound.set_process(false)
+ var s={"round":1,"phase":"countdown","countdown":3.0,"kind":"race","roster":{}}
+ for id in ["1","local2","local3","local4","local5","local6"]: s.roster[id]={"ring":0,"item":"","weapon":"foam","pickup":0.0,"points":0}
+ var ids: Array=s.roster.keys()
+ ok(sound.observe(s,ids)==["party_tick"],"first countdown tick")
+ ok(sound.observe(s,ids).is_empty(),"duplicate snapshots do not repeat cues")
+ s.countdown=1.0
+ ok(sound.observe(s,ids)==["party_tick"],"late snapshot plays current tick only")
+ s.phase="playing"
+ ok(sound.observe(s,ids)==["party_go"],"GO occurs once at authoritative start")
+ sound.observe(s,ids)
+ for d in s.roster.values(): d.ring=1; d.item="tailwind"
+ ok(sound.observe(s,ids)==["party_ring"],"six simultaneous checkpoints deduplicate to one clear cue")
+ s.phase="results"
+ ok(sound.observe(s,ids)==["party_round"],"round results cue")
+ ok(sound.observe(s,ids).is_empty(),"held results do not repeat fanfare")
+ s.round=6; s.cup_complete=true
+ ok(sound.observe(s,ids)==["party_cup"],"distinct cup finale")
+ sound.observe({},ids)
+ s.phase="playing"
+ ok(sound.observe(s,ids).is_empty(),"joining mid-round does not replay countdown or old pickups")
+ var events: Array=[]
+ for event in audio.EVENTS:
+  if str(event).begins_with("party_"): events.append(event)
+ ok(events.size()==9,"nine Party cues registered in existing bounded event pool")
+ for event in events:
+  var stream: AudioStream=audio.stream(event)
+  ok(stream!=null and stream.get_length()>0 and stream.get_length()<3 and not stream.loop,"cue stream loads once with no loop: "+event)
+  var voice: Node=audio.play_event(event)
+  ok(voice!=null and voice.bus=="SFX" and voice.volume_db<=0,"cue respects effects bus and measured gain: "+event)
+ ok(audio.voices().total<=audio.MAX_VOICES,"voice count remains capped")
+ for kind in ["race","bumper","shootout"]:
+  var st: AudioStream=load(SOUND.MUSIC_DIR+kind+".ogg")
+  ok(st!=null and st.get_length()>30 and st.get_length()<40,"original stage music loads: "+kind)
+ var stub:=PartyStub.new()
+ root.add_child(stub)
+ stub.state=s.duplicate(true); stub.state.cup_complete=false
+ sound.party=stub
+ sound._process(0.0)
+ ok(audio.music._top().id==SOUND.MUSIC_DIR+"race.ogg","Party music uses priority arbiter")
+ stub.state.cup_complete=true
+ sound._process(0.0)
+ ok(audio.music._top().is_empty(),"cup finish releases stage music for finale")
+ stub.state.cup_complete=false
+ sound._process(0.0)
+ stub.state={}
+ sound._process(0.0)
+ ok(audio.music._top().is_empty(),"return to exploration releases Party music")
+ var spec={"mode":"longboard","speed":6.0,"top":11.0,"throttle":1.0,"floor":true,"surface":"brick","sprinting":false,"stamina":1.0}
+ var roll: Dictionary=audio.rider_state(spec)
+ ok(roll.tire=="tire_brick" and not roll.pedal and roll.step=="","longboard rolls instead of footsteps or chain")
+ spec.mode="bmx"
+ var pedal: Dictionary=audio.rider_state(spec)
+ ok(pedal.pedal and pedal.cadence>0,"BMX has pedal cadence")
+ spec.floor=false
+ ok(audio.rider_state(spec).tire=="" and not audio.rider_state(spec).pedal,"airborne BMX wheels remain silent")
+ sound.free(); stub.free()
+ print("PARTY_AUDIO_CHECK ","PASS" if failures==0 else "FAIL"," ",checks," checks")
+ quit(0 if failures==0 else 1)
