@@ -759,6 +759,7 @@ func hello(client_save: Dictionary):
 	econ[id].bucks = int(client_save.get("bucks", 0))
 	for k in ["owned", "found"]:
 		econ[id][k] = client_save.get(k, [])
+	preload("res://content/free_play_unlocks.gd").grant(econ[id])  # Free Play: every ride, perk, hop, ring and shortcut
 	if dedicated or check:
 		print("SERVER hello from %d peers=%d" % [id, multiplayer.get_peers().size() + 1])
 	var welcome := "Follow the gold beacon for your next story objective." if not bool(client_save.get("free_play", false)) else "Ride the trail at Unity Park for Rabbit Bucks."
@@ -864,6 +865,7 @@ func create_slot(id: int, mode: String, difficulty := 0) -> bool:
 	var path := "user://slot_%d.json" % id
 	if FileAccess.file_exists(path): return false
 	var fresh := {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": "casual", "free_play": mode == "free", "schema": 2, "new_slot": true}
+	preload("res://content/free_play_unlocks.gd").grant(fresh)  # a no-op for Story
 	if mode == "story" and difficulty > 0: fresh["difficulty"] = clampi(difficulty, 0, 2)  # b39 content/difficulty.gd; absent = Easy
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null: return false
@@ -889,6 +891,7 @@ func _apply_play(p: Node):
 	p.allowed = FREE_MODES.duplicate() if fp else ["walk"] + save.get("owned", [])
 	if save.get("bcycle_rented", false) and "ebike" not in p.allowed: p.allowed.append("ebike")
 	if save.get("quests", {}).has("q_mike_pizza") and "bike" not in p.allowed: p.allowed.append("bike")
+	if fp and int(p.get("coop_index")) > 0: preload("res://content/free_play_unlocks.gd").apply_rider(self, p)  # local co-op guests
 
 # Cafe points: the v2 glb's `counter` / `entrance` empties when placed, else v1's local offsets.
 func counter() -> Vector3:
