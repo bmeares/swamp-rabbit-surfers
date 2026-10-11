@@ -6,7 +6,7 @@ extends RefCounted
 #   owned           every Reedy Rides item (rides, outfits, helmets, perks, upgrades, ride kit and wardrobe gear,
 #                   milestone rewards) plus every quest unlock (the plane license, mission outfits and tools, district
 #                   club access); keepsakes (souvenir_*) stay earned from World Missions
-#   rabbit_ears     all 14: 15 hops in the air (story ears recorded as free_play_story_N, not as quest ids)
+#   rabbit_ears     all available ears (story ears recorded as free_play_story_N, not as quest ids)
 #   rabbit_tails    all 10 sprint rings
 #   shortcuts       every zip line, rope, gate, footbridge and BCycle Express open
 #   secrets         every coin cache and stash shown on the map as "?" (still yours to find)

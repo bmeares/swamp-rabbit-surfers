@@ -126,7 +126,7 @@ static func make_theme() -> Theme:
 		th.set_color("font_focus_color", ty, GOLD)
 		th.set_color("font_pressed_color", ty, Color(1, 0.95, 0.86))
 		th.set_color("font_hover_pressed_color", ty, Color(1, 0.95, 0.86))
-		th.set_color("font_disabled_color", ty, Color(TEXT, 0.34))
+		th.set_color("font_disabled_color", ty, Color(TEXT, 0.52))
 		th.set_color("font_outline_color", ty, shadow)
 		th.set_constant("outline_size", ty, 0)
 		th.set_constant("h_separation", ty, 12)
@@ -175,7 +175,7 @@ static func make_theme() -> Theme:
 	th.set_font("font", "LineEdit", body)
 	th.set_font_size("font_size", "LineEdit", 17)
 	th.set_color("font_color", "LineEdit", TEXT)
-	th.set_color("font_placeholder_color", "LineEdit", Color(TEXT, 0.45))
+	th.set_color("font_placeholder_color", "LineEdit", Color(TEXT, 0.64))
 	th.set_color("caret_color", "LineEdit", GOLD)
 	th.set_color("selection_color", "LineEdit", Color(ACCENT, 0.35))
 	# sliders: a thin cream track, gold fill, gold frame on focus
@@ -431,6 +431,7 @@ func _focus_title(button := "NewGame"):
 # Two plain choices. Hosting never happens on the title: a friend loads their own game and invites from Pause > Friends.
 func show_friends():
 	if title_ui == null or title_ui.has_node("ModeChoice"): return
+	if get_tree().has_meta("party_pending"): get_tree().remove_meta("party_pending")
 	var ui := _slot_dialog("Play with Friends", 640.0)
 	var shade: Control = ui[0]
 	var body: VBoxContainer = ui[1]
@@ -441,11 +442,17 @@ func show_friends():
 		show_join_friend())
 	join_b.name = "JoinFriend"
 	body.add_child(join_b)
-	var here := _choice_button("Play on this screen", "Up to four players, one controller each. Pick a game to load, then friends press A on their controller to join.", dp, func():
+	var here := _choice_button("Play on this screen", "Up to six players, one controller each. Pick a game to load, then friends press A on their controller to join.", dp, func():
 		_close_slots(shade, false)
 		show_play_here())
 	here.name = "PlayHere"
 	body.add_child(here)
+	var compete := _choice_button("Party Mode", "Fast rounds for up to six players: ring races, bumper bikes and silly shootouts. Load a game, then invite friends or add controllers.", dp, func():
+		_close_slots(shade, false)
+		get_tree().set_meta("party_pending", true)
+		show_play_here())
+	compete.name = "Competitive"
+	body.add_child(compete)
 	var hint := _label("Want friends in your game? Load it, then Pause > Friends > Invite online friends.", "")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", Color(TEXT, 0.72))
@@ -458,13 +465,15 @@ func show_friends():
 
 func show_play_here():
 	if title_ui == null or title_ui.has_node("ModeChoice"): return
-	var ui := _slot_dialog("Play on this screen", 620.0)
+	var competing := get_tree().has_meta("party_pending")
+	var ui := _slot_dialog("Party Mode" if competing else "Play on this screen", 620.0)
 	var shade: Control = ui[0]
 	var body: VBoxContainer = ui[1]
 	var dp: float = ui[3]
 	shade.set_meta("screen", "play_here")
 	var how := _label("Pick a game to load. Once you are riding, friends press A on their controller to join as Player 2, 3 or 4. Player 1 keeps the keyboard and the first controller.", "")
 	how.name = "How"
+	if competing: how.text = "Load a game to choose a minigame and tune your ride. Add controllers for local competition, or invite online friends from Pause > Friends. Everyone gets the same tuning budget."
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(how)
 	var first: Button = null
@@ -1507,7 +1516,7 @@ func _open_pause_touch() -> void:
 	ibutton.call(style_g, "Actions", "actions", func(): close_pause(); main.lifestyle.open_actions())
 	var game_g: GridContainer = section.call("Game", "gamepad")
 	# b51: one Friends page (players on this screen, invite online friends, leave) instead of Add player / Leave co-op
-	var fr_b: Button = ibutton.call(game_g, "Friends", "gamepad", open_friends, "Players on this screen · Invite online friends")
+	var fr_b: Button = ibutton.call(game_g, "Friends", "gamepad", open_friends, "Co-op · Party Mode · Invite friends")
 	fr_b.name = "Friends"
 	ibutton.call(game_g, "Get unstuck", "unstuck", func():
 		close_pause()
@@ -1994,6 +2003,15 @@ func refresh_friends():
 	var host_side: bool = online and multiplayer.is_server()
 	col.add_child(_label("Friends", "Heading"))
 	col.add_child(_rule(240))
+	var compete := _button("Party Mode", func():
+		close_friends(false)
+		main.competitive_party().open_menu(pause_ui))
+	compete.name = "Competitive"
+	col.add_child(compete)
+	var play_hint := _label("Explore together in co-op, or compete in ring races, bumper-bikes and silly shoot-outs.", "")
+	play_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	play_hint.add_theme_font_size_override("font_size", 16)
+	col.add_child(play_hint)
 	# the party
 	var colors: Array = coop.COLORS if coop else [ACCENT, ACCENT, ACCENT, ACCENT]
 	var row_of := func(text: String, color: Color) -> HBoxContainer:
@@ -2043,7 +2061,7 @@ func refresh_friends():
 		var why: String = coop.why_not() if coop else ""
 		add.disabled = why != ""
 		col.add_child(add)
-		note.call(why if why != "" else "Or press A on any extra controller while riding. Up to four players.")
+		note.call(why if why != "" else "Or press A on any extra controller while riding. Up to six players.")
 		first = add if not add.disabled else null
 		var cam := CheckButton.new()
 		cam.name = "SharedCamera"

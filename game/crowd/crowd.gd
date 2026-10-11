@@ -1243,6 +1243,7 @@ func greet(a: Dictionary):
 		say(a, GREET[0] if clock().hour < 12 else GREET[1 + rng.randi() % 3])
 
 func _unhandled_input(e: InputEvent):  # the player's bell (Audio rings it): the agents ahead wave and make room
+	if preload("res://party/input_guard.gd").competition_active(main): return
 	if e.is_action_pressed("bell") and not e.is_echo() and player and player.get("mode") in ["bike", "ebike", "skates", "trishaw"]:
 		bell_heard()
 	elif e.is_action_pressed("call_taxi") and not e.is_echo() and player and pedicab:  # C / D-pad down (T is co-op chat)

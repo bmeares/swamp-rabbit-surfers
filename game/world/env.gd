@@ -517,7 +517,10 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 	world_env.camera_attributes.dof_blur_far_enabled = _dof_tier and not _dof_held
 	for l in [sun, moon]:
 		l.directional_shadow_mode = {1: DirectionalLight3D.SHADOW_ORTHOGONAL, 2: DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS}.get(fx.cascades, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
-		l.directional_shadow_max_distance = fx.shadow_m if heavy else [50.0, 140.0, 250.0][i]
+		# Keep High's single shadow map focused on nearby detail. The old Mobile
+		# override covered 140 m despite the 80 m tier budget, reducing sharpness
+		# and drawing distant trees into the shadow pass.
+		l.directional_shadow_max_distance = fx.shadow_m if heavy or quality in ["Basic", "High"] else [50.0, 140.0, 250.0][i]
 		l.directional_shadow_split_1 = 0.25 if fx.cascades == 2 else 0.1
 		l.directional_shadow_blend_splits = fx.cascades > 1
 		l.directional_shadow_fade_start = 0.8

@@ -155,12 +155,12 @@ void fragment() {
 		vec2 bq = vec2(buv.x / 0.4 + floor(buv.y / 0.2) * 0.5, buv.y / 0.2);
 		c = mix(brick, brick_alt, hash(floor(bq))) * (0.92 + 0.1 * patches);
 		c = mix(c, vec3(0.42, 0.36, 0.32), max(grid(bq.x, 1.0, 0.1), grid(bq.y, 1.0, 0.12)));
-		c *= grain(CELL_BRICK, vec2(UV.x, across) / 0.9, ux / 0.9, uy / 0.9, 0.5);
+		c *= grain(CELL_BRICK, buv / 0.9, (mode == 6 ? wdx : ux) / 0.9, (mode == 6 ? wdy : uy) / 0.9, 0.5);
 		if (mode == 2) c = mix(c, white, band(ax, hw - 0.3, hw - 0.08));
 		rough = 0.8;
 	} else {
 		// asphalt: gutters darker, wheel paths a little lighter, broad soft patches
-		float edgef = 1.0 - smoothstep(hw - 0.9, hw - 0.1, ax);
+		float edgef = UV2.y < 0.01 ? 1.0 : 1.0 - smoothstep(hw - 0.9, hw - 0.1, ax);
 		c = mix(gutter, asphalt, edgef);
 		float lane_w = mode == 4 ? 3.5 : hw / float(max(lanes, 1));
 		float in_lane = mod(ax, max(lane_w, 0.5)) / max(lane_w, 0.5);
@@ -168,7 +168,7 @@ void fragment() {
 		c *= 0.94 + 0.12 * patches;
 		// photo grain: trail asphalt on cycleways (kind 9), else worn street asphalt with cracked patches where the noise is high
 		vec2 auv = world.xz / 3.4;
-		float sway = 0.94 + 0.12 * vnoise(vec2(UV.x / 40.0, w * 1.7 + code));  // subtle per-stretch tint variation
+		float sway = UV2.y < 0.01 ? 1.0 : 0.94 + 0.12 * vnoise(vec2(UV.x / 40.0, w * 1.7 + code));  // subtle per-stretch tint variation
 		if (int(look.a) == 9) {
 			c *= grain(CELL_TRAIL_ASPHALT, auv, wdx / 3.4, wdy / 3.4, 0.8);
 		} else {

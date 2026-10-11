@@ -363,6 +363,7 @@ func _on_failed():
 
 func _on_host_gone():
 	var m := main()
+	if m and m.has_method("competitive_party"): m.competitive_party().stop_round()
 	status = _why("The host left.")
 	notice = status
 	print("NET host gone: %s" % status)

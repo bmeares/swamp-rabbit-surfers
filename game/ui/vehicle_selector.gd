@@ -49,7 +49,15 @@ func _ready():
 	add_child(panel)
 	visible = false
 
+func _main_host() -> Node:
+	var host: Node = player
+	while host != null:
+		if host.has_method("me") and host.has_method("ground"): return host
+		host = host.get_parent()
+	return null
+
 func open_selector(options: Array):
+	if player != null and preload("res://party/input_guard.gd").competition_active(_main_host()): return
 	choices = options
 	selected = 0
 	for i in choices.size():
@@ -139,6 +147,9 @@ func _draw_icon(icon: Control, id: String):
 			icon.draw_colored_polygon(PackedVector2Array([Vector2(16, 0), Vector2(19, 12), Vector2(31, 18), Vector2(31, 21), Vector2(19, 17), Vector2(19, 23), Vector2(24, 27), Vector2(8, 27), Vector2(13, 23), Vector2(13, 17), Vector2(1, 21), Vector2(1, 18), Vector2(13, 12)]), ink)
 
 func _unhandled_input(e: InputEvent):
+	if preload("res://party/input_guard.gd").competition_active(_main_host()):
+		if is_open: hide_selector()
+		return
 	if not is_open:
 		return
 	if e.is_action_pressed("ui_cancel"):

@@ -140,7 +140,16 @@ func run():
 		if shade == null: continue
 		if tag == "deck_large": await shot(tag + "_friends")
 		var fs := await walk(tag + " friends", shade)
-		ok(fs.has("JoinFriend") and fs.has("PlayHere") and fs.has("Back"), "%s: Join a friend / Play on this screen / Back reachable %s" % [tag, fs.keys()])
+		ok(fs.has("JoinFriend") and fs.has("PlayHere") and fs.has("Competitive") and fs.has("Back"), "%s: online / local / competitive / Back reachable %s" % [tag, fs.keys()])
+		shade.find_child("Competitive", true, false).grab_focus()
+		await pad(JOY_BUTTON_A)
+		await settle()
+		ok(host.get_tree().has_meta("party_pending"), "%s: competitive choice survives game selection" % tag)
+		await pad(JOY_BUTTON_B)
+		await settle()
+		ok(not host.get_tree().has_meta("party_pending"), "%s: backing out cancels competitive intent" % tag)
+		shade = t.get_node_or_null("ModeChoice")
+		if shade == null: continue
 		shade.find_child("PlayHere", true, false).grab_focus()
 		await pad(JOY_BUTTON_A)
 		await settle()

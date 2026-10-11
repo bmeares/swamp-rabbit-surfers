@@ -874,6 +874,7 @@ func scenery_tick():
 		room = old
 
 func _process(dt):
+	if preload("res://party/input_guard.gd").competition_active(main): return
 	_gear_timer -= dt
 	if _gear_timer <= 0:
 		_gear_timer = 0.5
@@ -923,6 +924,7 @@ func finish_story_concert():
 	if not passed: button("Try again", func(): close_panel(); start_story_concert(quest))
 
 func _input(event):
+	if preload("res://party/input_guard.gd").competition_active(main): return
 	if is_instance_valid(panel) and panel.name == "ConcertTrack" and event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_X,JOY_BUTTON_Y]: return
 	if (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")) and is_instance_valid(panel):
 		end_story_concert()
@@ -1045,6 +1047,7 @@ func _register_trick_input():
 	InputMap.action_add_event("trick", pad)
 
 func quick_trick() -> bool:
+	if preload("res://party/input_guard.gd").competition_active(main): return false
 	var p: Node = main.me()
 	if p == null or p.parked or inside or main.travel_pending or get_tree().paused or ControllerUI.blocks_gameplay(): return false
 	if is_instance_valid(panel) or (main.content and (main.content.talk.visible or main.content.menu.visible or main.content.photo_cam != null)): return false

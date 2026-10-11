@@ -368,6 +368,8 @@ var appearance := {}:  # the wardrobe look (normalize()); replicated ON_CHANGE, 
 			if is_node_ready():
 				_build_visual()
 var hold_clip := ""          # activity pose (sit / lie) overriding locomotion; "" = none
+var party_stats := {} # session-only balanced competitive loadout
+var party_locked := false
 var speed_mult := 1.0        # restaurant speed buff
 var gear_regen := 1.0
 var gear_endurance := 1.0
@@ -463,10 +465,10 @@ func _enter_tree():
 	# ponytail: client-authoritative movement (DESIGN.md). b48 local co-op riders (coop/coop.gd) belong to this instance.
 	set_multiplayer_authority(multiplayer.get_unique_id() if coop_index > 0 else name.to_int())
 
-# b48 LOCAL CO-OP: player 1 reads the project's actions; a local rider 2-4 reads "p2_jump"... (coop/coop.gd builds them
+# b48 LOCAL CO-OP: player 1 reads the project's actions; a local rider 2-6 reads "p2_jump"... (coop/coop.gd builds them
 # at runtime for that player's own pad). Every gameplay read in this file goes through these.
-var coop_index := 0         # 0: the instance's own rider (player 1 / an online peer); 2-4: a local co-op rider
-var input_prefix := ""      # "" or "p2_".."p4_"
+var coop_index := 0         # 0: the instance's own rider (player 1 / an online peer); 2-6: a local co-op rider
+var input_prefix := ""      # "" or "p2_".."p6_"
 func _act(a: String) -> StringName:
 	return StringName(a) if input_prefix == "" else StringName(input_prefix + a)
 func _ip(a: String) -> bool:
@@ -860,8 +862,9 @@ func _physics_process(dt):
 
 func _physics_process_body(dt):
 	if is_multiplayer_authority():
+		if not party_stats.is_empty(): air_hops_max = int(party_stats.get("hops", 2))
 		jet_fire = 0.0  # b52 JETFX: the jetpack branch of _drive relights it; parked / menus / knocked = no flame
-		CARRY.tick(self, dt)  # b52 CARRY: Interact by a friend's trishaw / jetpack rides along (parks this rider)
+		if party_stats.is_empty(): CARRY.tick(self, dt)  # b52 CARRY: Interact by a friend's trishaw / jetpack rides along (parks this rider)
 		if parked:
 			_blocked_move_s = 0.0
 			_mode_input(dt)  # closes a held picker when a seat, bus or glide takes control
@@ -982,6 +985,7 @@ func _squash_step(dt: float):
 	visual.scale = Vector3(1.0 + amt * 0.5, 1.0 - amt, 1.0 + amt * 0.5)
 
 func can_select_vehicle() -> bool:
+	if not party_stats.is_empty(): return false
 	if parked or mode == "plane":
 		return false
 	var m := get_node_or_null("/root/Main")
@@ -1048,6 +1052,11 @@ func _mode_input(dt: float):
 		_mode_hold = 0.0
 
 func _drive(dt):
+	if party_locked:
+		velocity = Vector3.ZERO
+		speed = 0.0
+		_follow_cam(dt)
+		return
 	if ControllerUI.blocks_gameplay():
 		velocity = Vector3.ZERO
 		speed = 0.0
@@ -1058,6 +1067,13 @@ func _drive(dt):
 		speed = 0.0
 		return
 	var m: Dictionary = MODES[mode]
+	var party_main := get_node_or_null("/root/Main")
+	var party := party_main.get_node_or_null("Party") if party_main else null
+	if party and party.active() and not party_stats.is_empty():
+		m = party.drive_config(self, m)
+		if _ijp("bell"): party.rider_action(self, "use")
+		if _ijp("use") or _ijp("interact"): party.rider_action(self, "rescue" if party.state.kind == "race" else "interact")
+		if _ijp("gear"): party.rider_action(self, "use")
 	if mode == "plane":
 		_fly(dt)
 		return
@@ -1082,7 +1098,7 @@ func _drive(dt):
 	sprinting = ready and mode in SPRINT_MODES and sprint_input and throttle > 0.1 and (stamina > 0.0 or free_play_boost())
 	var drain: float = STAMINA_DRAIN * (gear_walk_endurance if mode == "walk" else 0.75 * gear_endurance) * (0.0 if free_play_boost() else 1.0)
 	stamina = clampf(stamina + (-drain if sprinting else STAMINA_REGEN * regen_mult * gear_regen) * dt / stamina_rings, 0.0, 1.0)
-	var top: float = m.speed * sprint_mult(mode, sprinting) * speed_mult * gear_speed
+	var top: float = m.speed * (1.0 if not party_stats.is_empty() else sprint_mult(mode, sprinting) * speed_mult * gear_speed)
 	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3)
 	var floor := grounded()
 	# Airborne riders carry launch momentum through sprint release or exhausted stamina.
@@ -1108,7 +1124,7 @@ func _drive(dt):
 	if jump_pressed or (floor and _jump_buf > 0.0 and feel_jump):
 		ground_jump = floor or (feel_jump and _coyote > 0.0 and not _jumped and velocity.y <= 0.5)
 	if ground_jump:
-		vy = sqrt(2.0 * GRAVITY * (JUMP_H if mode in ["walk", "jetpack"] else HOP_H) * gear_jump)
+		vy = sqrt(2.0 * GRAVITY * (JUMP_H if mode in ["walk", "jetpack"] else HOP_H) * (1.0 if not party_stats.is_empty() else gear_jump))
 		_jumped = true
 		_coyote = 0.0
 		_jump_buf = 0.0
@@ -1122,7 +1138,7 @@ func _drive(dt):
 		_jump_buf = JUMP_BUFFER
 	elif mode in HOP_MODES and air_hops_used < air_hops_max and jump_pressed:
 		air_hops_used += 1
-		var v_hop := sqrt(2.0 * GRAVITY * hop_height(air_hops_used, gear_jump, JUMP_H if mode == "walk" else WHEEL_HOP_H))
+		var v_hop := sqrt(2.0 * GRAVITY * hop_height(air_hops_used, 1.0 if not party_stats.is_empty() else gear_jump, JUMP_H if mode == "walk" else WHEEL_HOP_H))
 		vy = sqrt(vy * vy + v_hop * v_hop) if vy > 0.0 else v_hop
 		if mode == "walk":
 			if rider_anim and rider_anim.has_animation("jump"):  # every hop kicks off again

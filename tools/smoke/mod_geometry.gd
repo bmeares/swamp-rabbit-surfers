@@ -16,7 +16,7 @@ const KNOWN := []
 # main_walk|main_walk 767 -> 17, main_walk|plaza 481 -> 0, main_st|roads_residential 227 -> 0, main_st|roads_cycleway
 # 105 -> 0 and roads_tertiary|roads_tertiary 720 -> 6, so those pairs now fall under the 25 m2 default. What is left
 # (measured 2026-10-09, +~20 %): coplanar plain-asphalt junction patches, duplicate City sidewalks, OSM footway pairs.
-const GROUND_CAP := {"junction|junction": 1720.0, "sidewalk|sidewalk": 600.0, "roads_pedestrian|roads_pedestrian": 125.0,
+const GROUND_CAP := {"junction|junction": 25.0, "sidewalk|sidewalk": 600.0, "roads_pedestrian|roads_pedestrian": 125.0,
 	"roads_cycleway|roads_tertiary": 80.0, "bulbout|main_walk": 40.0}
 const GROUND_TILES := [Vector2i(0, -2), Vector2i(0, -3), Vector2i(0, -1)]
 
@@ -28,6 +28,30 @@ func _known(f: Dictionary) -> bool:
 
 func run(s) -> void:
 	var w: Node = s.w
+	# A junction touching part of a road quad must remove only its covered area.
+	# An interior island must survive subtraction instead of being refilled as a hole.
+	var square := PackedVector2Array([Vector2(0,0),Vector2(10,0),Vector2(10,10),Vector2(0,10)])
+	var island := PackedVector2Array([Vector2(4,4),Vector2(6,4),Vector2(6,6),Vector2(4,6)])
+	var remain: Array = w._subtract_walk_quad(square,island)
+	var area := 0.0
+	for piece in remain: area += w._area(piece)
+	s.check(absf(area-96.0)<0.001 and remain.size()==4, "surface subtraction preserves 4 m2 interior island (remaining %.3f m2)" % area)
+	var partial := PackedVector2Array([Vector2(5,-1),Vector2(12,-1),Vector2(12,11),Vector2(5,11)])
+	area = 0.0
+	for piece in w._subtract_walk_quad(square,partial): area += w._area(piece)
+	s.check(absf(area-50.0)<0.001, "junction clips partial road quad exactly (remaining %.3f m2)" % area)
+	var lot_passes: Array = w._passes.filter(func(p): return p[0]=="parking")
+	var holes := 0
+	for ring_holes in w._parking_holes.values(): holes += ring_holes.size()
+	s.check(w.road_stats.get("parking_surfaces",0)>800 and lot_passes.size()==1 and holes>100, "county asphalt surfaces independent of parked-car cap: %d lots, %d landscape islands" % [w.road_stats.get("parking_surfaces",0),holes])
+	var plant_hits := 0
+	var plant_hitspots := []
+	for id in w.GROUND + w.FLOWERS + w.BANK:
+		for xf in w.nature.get(id, []):
+			if w._on_parking(Vector2(xf.origin.x,xf.origin.z)):
+				plant_hits += 1
+				plant_hitspots.append("%s at %s" % [id,xf.origin])
+	s.check(plant_hits==0, "no synthetic grass/ferns/flowers on county asphalt (%d violations)%s" % [plant_hits,s.list(plant_hitspots)])
 	var A = load(s.dir.get_base_dir().path_join("geometry_audit.gd")).new()
 	A.setup(w)
 	s.check(A.main_segs.size() > 20, "Main St core: %d centreline segments" % A.main_segs.size())
@@ -72,5 +96,6 @@ func run(s) -> void:
 			var m2: float = f.sev / 3.0 if k != "ground_under" else f.sev / 1.5
 			seen_ground.append("%s %.0f" % [key, m2])
 			if m2 > float(GROUND_CAP.get(key, 25.0)): bad_ground.append("%s %.0f m2 > cap %.0f at (%.0f, %.0f)" % [key, m2, float(GROUND_CAP.get(key, 25.0)), f.at[0], f.at[1]])
+	s.check(w._parking_fit_worst<=w.PARKING_PLANAR_ERROR+0.000001, "parking terrain fit never exceeds 1.8 cm (worst %.4f m; %d triangles avoided)" % [w._parking_fit_worst,w._parking_fit_saved])
 	s.check(bad_ground.is_empty() and int(A.stats.get("ground_tris", 0)) > 1000, "ground layers on %d Main St tiles (%d built here, %d triangles): no z-fight past the known road baseline%s" % [GROUND_TILES.size(), built, A.stats.get("ground_tris", 0), s.list(bad_ground)])
 	s.note("vols %d, skins %d, ground %s; ms pairs %d skins %d ground %d" % [A.vols.size(), A.stats.get("hero_skins", 0), s.list(seen_ground, 60), t_pairs - s.m_t0, t_skins - t_pairs, t_ground - t_skins])

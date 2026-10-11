@@ -109,7 +109,18 @@ func _layout():
 
 # The bell button is up only while the local rider is on wheels (bike, ebike, trishaw, skates).
 const WHEELS := ["bike", "ebike", "trishaw", "skates"]
+func _party_results() -> bool:
+	var host:=get_node_or_null("/root/Main")
+	var party:=host.get_node_or_null("Party") if host else null
+	return party!=null and party.state.get("phase","")=="results"
+
 func _shown(b: Dictionary) -> bool:
+	var party_host := get_node_or_null("/root/Main")
+	var party := party_host.get_node_or_null("Party") if party_host else null
+	if party and party.engaged():
+		if _party_results(): return b.name=="pause"
+		if party.state.get("kind","")=="bumper": return b.name in ["jump", "sprint", "pause"]
+		return b.name in ["bell", "use", "jump", "sprint", "pause"]
 	if b.name == "hammock": return false
 	if b.name == "trick":
 		var host := get_node_or_null("/root/Main")
@@ -143,14 +154,14 @@ func _unhandled_input(e: InputEvent):
 				Input.action_press(b.action)
 				if b.name == "bell":  # Audio's bell + the Crowd making way (the action alone reaches only player.gd)
 					var m := get_node_or_null("/root/Main")
-					if m and m.has_method("ring_bell_action"):
+					if m and m.has_method("ring_bell_action") and not preload("res://party/input_guard.gd").competition_active(m):
 						Input.action_release("bell")
 						m.ring_bell_action()
-			elif e.position.x < get_viewport_rect().size.x * 0.42 and e.position.y > get_viewport_rect().size.y * 0.3 and stick_touch < 0:
+			elif not _party_results() and e.position.x < get_viewport_rect().size.x * 0.42 and e.position.y > get_viewport_rect().size.y * 0.3 and stick_touch < 0:
 				stick_touch = e.index
 				stick_c = e.position if e.position.distance_to(stick_home) > STICK_R * 0.5 else stick_home
 				_stick(e.position)
-			elif look_touch < 0:
+			elif not _party_results() and look_touch < 0:
 				look_touch = e.index
 				look_last = e.position
 			else:
@@ -219,6 +230,7 @@ var _hammock_up := false
 var _map_blocked := false
 var _map_poll := 0.0
 func _process(dt):
+	if _party_results(): _release_all()
 	for b in buttons:
 		b.t += dt
 	_map_poll -= dt
@@ -262,20 +274,21 @@ func _rider_mode() -> String:
 	return String(p.get("mode")) if p != null else ""
 
 func _draw():
-	# joystick: resting ring (always), knob follows the thumb
-	var active := stick_touch >= 0
-	for i in 4:
-		draw_circle(stick_c + Vector2(0, 2), STICK_R + 14.0 - i * 1.5, Color(INK, 0.05))
-	draw_circle(stick_c, STICK_R + 8.0, Color(INK, 0.22 if active else 0.16))
-	draw_arc(stick_c, STICK_R + 8.0, 0, TAU, 64, Color(TEXT, 0.42 if active else 0.3), 1.5, true)
-	for k in 4:  # four small direction ticks
-		var a := k * PI / 2.0
-		var d := Vector2(cos(a), sin(a))
-		draw_line(stick_c + d * (STICK_R - 4.0), stick_c + d * (STICK_R + 2.0), Color(TEXT, 0.35), 1.5, true)
-	var kc := stick_c + stick_v * STICK_R
-	draw_circle(kc + Vector2(0, 2), KNOB_R + 2.0, Color(INK, 0.25))
-	draw_circle(kc, KNOB_R, Color(TEXT, 0.78 if active else 0.5))
-	draw_arc(kc, KNOB_R, 0, TAU, 40, Color(ACCENT, 1.0) if active else Color(ACCENT, 0.6), 2.0, true)
+	if not _party_results():
+		# joystick: resting ring (always), knob follows the thumb
+		var active := stick_touch >= 0
+		for i in 4:
+			draw_circle(stick_c + Vector2(0, 2), STICK_R + 14.0 - i * 1.5, Color(INK, 0.05))
+		draw_circle(stick_c, STICK_R + 8.0, Color(INK, 0.22 if active else 0.16))
+		draw_arc(stick_c, STICK_R + 8.0, 0, TAU, 64, Color(TEXT, 0.42 if active else 0.3), 1.5, true)
+		for k in 4:  # four small direction ticks
+			var a := k * PI / 2.0
+			var d := Vector2(cos(a), sin(a))
+			draw_line(stick_c + d * (STICK_R - 4.0), stick_c + d * (STICK_R + 2.0), Color(TEXT, 0.35), 1.5, true)
+		var kc := stick_c + stick_v * STICK_R
+		draw_circle(kc + Vector2(0, 2), KNOB_R + 2.0, Color(INK, 0.25))
+		draw_circle(kc, KNOB_R, Color(TEXT, 0.78 if active else 0.5))
+		draw_arc(kc, KNOB_R, 0, TAU, 40, Color(ACCENT, 1.0) if active else Color(ACCENT, 0.6), 2.0, true)
 	for b in buttons:
 		if not _shown(b):
 			continue
@@ -290,6 +303,11 @@ func _draw():
 		if b.name == "jump" and _rider_mode() == "jetpack":
 			ic = "jet"  # the one power button: hold = climb (same as Space); release and gravity descends
 		icon(self, ic, b.c, b.r * 0.5, Color(INK, 0.95) if held else Color(TEXT, 0.92))
+		if b.name == "bell" and preload("res://party/input_guard.gd").competition_active(get_node_or_null("/root/Main")):
+			var font := get_theme_default_font()
+			var party := get_node("/root/Main/Party")
+			var caption := "Item" if party.state.kind=="race" else "Fire"
+			draw_string(font,b.c+Vector2(-13,b.r+14),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,14,TEXT)
 
 # Vector glyphs in a unit of `s` (about half the disc radius). Shared with the HUD's prompt pill ("tap").
 static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color):

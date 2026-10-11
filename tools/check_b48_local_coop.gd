@@ -213,7 +213,7 @@ func run():
 	var party: Array = main.map.party().map(func(q): return q.label)
 	ok(party.size() == 3 and "P2 Guest" in party and "P3 Slot 3" in party and "P4 Guest" in party, "the map lists every rider %s" % [party])
 	var seats: Control = coop.pad_row()
-	ok(seats.get_child_count() == 4 and seats.get_children().all(func(g): return g.joined), "seats: four controllers, all taken")
+	ok(seats.get_child_count() == coop.max_players() and seats.get_children().filter(func(g): return g.joined).size() == 4, "seats: four controllers taken and two open")
 	seats.free()
 	var q3: Vector3 = m3.rider.global_position
 	var q4: Vector3 = m4.rider.global_position

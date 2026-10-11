@@ -148,6 +148,8 @@ static func material(path: String, s: String) -> ShaderMaterial:
 	var sp := _base(_sp(_id(path)))
 	m.set_shader_parameter("bark_color", Color(BARK.get(sp, "#4F4238")))
 	m.set_shader_parameter("leaf_roughness", 0.55 if sp == "southern_magnolia" else 0.85)  # glossy magnolia leaves
+	m.set_shader_parameter("bark_detail", 0.07 if sp == "crepe_myrtle" else 0.18)
+	m.set_shader_parameter("bark_peel", 1.0 if sp == "river_birch" else 0.0)
 	m.set_meta("canopy_sp", sp)
 	mats[path] = m
 	_paint(m, sp, s if s != "" else season)

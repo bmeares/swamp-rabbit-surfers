@@ -35,10 +35,12 @@ global uniform float interact_disturb_size;
 global uniform vec2 interact_wind;               // XZ, length = strength (1 = the old fixed sway)
 global uniform float weather_snow;          // weather/: light snow dusting on upward faces
 varying float leaf;
+varying float stem_weight;
 
 void vertex() {
 	float w = COLOR.r;
 	leaf = smoothstep(0.25, 0.45, w);
+	stem_weight = w;
 	vec3 base = MODEL_MATRIX[3].xyz;
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float t = TIME * gust_hz * 6.2831853 + dot(base.xz, vec2(0.13, 0.07));
@@ -73,6 +75,11 @@ void fragment() {
 	float lum = dot(a.rgb, vec3(0.3, 0.59, 0.11));
 	vec3 c = mix(a.rgb, season_tint * lum * 2.2, tint_mix * leaf);
 	ALBEDO = mix(c, vec3(lum), desat * leaf);
+	// Groundcover roots sit in shade; tips catch the light. Existing grass atlas,
+	// wind weights and disturbance remain the source, with no extra alpha layers.
+	ALBEDO *= mix(1.0, mix(0.74, 1.04, smoothstep(0.0, 0.75, stem_weight)), flatten);
+	BACKLIGHT = ALBEDO * 0.12 * flatten;
+	SPECULAR = mix(0.5, 0.2, flatten);
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	ALBEDO = mix(ALBEDO, vec3(0.9, 0.92, 0.96), weather_snow * smoothstep(0.2, 0.7, up) * 0.75);
 	vec3 orm = texture(orm_tex, botanical_uv).rgb;

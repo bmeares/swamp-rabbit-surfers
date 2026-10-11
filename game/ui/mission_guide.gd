@@ -234,13 +234,15 @@ func _process(dt):
 		if main.map.visible: route_map.queue_redraw()
 	var p = main.me()
 	if not beacon.is_inside_tree(): return
-	var showing: bool = not main.save.get("mission_guidance_hidden",false) and p != null and main.menus.title_ui == null and not get_tree().paused and not main.free_play() and not main.lifestyle.inside and main.lifestyle.concert_return.is_empty() and not ControllerUI.blocks_gameplay() and not (main.world_missions and main.world_missions.arena and main.world_missions.arena.active()) and not (onboarding and onboarding.stage == "welcome")
+	var showing: bool = not preload("res://party/input_guard.gd").competition_active(main) and not main.save.get("mission_guidance_hidden",false) and p != null and main.menus.title_ui == null and not get_tree().paused and not main.free_play() and not main.lifestyle.inside and main.lifestyle.concert_return.is_empty() and not ControllerUI.blocks_gameplay() and not (main.world_missions and main.world_missions.arena and main.world_missions.arena.active()) and not (onboarding and onboarding.stage == "welcome")
 	_tick_peek(dt, showing)
 	_tick_objective(dt, showing)
 	if is_instance_valid(road_arrows): road_arrows.visible = showing
 	waypoint.visible = false
 	beacon.visible = false
-	if not showing: return
+	if not showing:
+		task_progress.visible = false
+		return
 	if main.content == null: return  # b36: a co-op client without content (main._start) has no missions to guide
 	var progress:Dictionary=main.world_missions.guidance_progress() if main.world_missions and main.world_missions.has_method("guidance_progress") else {}
 	task_progress.visible=progress.get("visible",false);progress_label.visible=task_progress.visible

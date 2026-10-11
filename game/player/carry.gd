@@ -1,5 +1,5 @@
 extends RefCounted
-# b52 CARRY: local co-op riders (player 1 + coop/coop.gd's riders 2-4 on this device) ride along with each other.
+# b52 CARRY: local co-op riders (player 1 + coop/coop.gd's riders 2-6 on this device) ride along with each other.
 # - Trishaw seat: a rider on foot within 3 m of another local rider's trishaw presses Interact (their own pad's "use")
 #   and sits in the seat (the online version is net.gd riding_with; online peers still use that).
 # - Jetpack carry: the same next to a local rider on the jetpack: the passenger hangs below the pilot and flies along;

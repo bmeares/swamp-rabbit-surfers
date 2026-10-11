@@ -1,0 +1,101 @@
+extends "res://../tools/check_party.gd"
+var role := ""
+var dir := ""
+func _initialize():
+ for arg in OS.get_cmdline_user_args():
+  if arg.begins_with("--role="): role=arg.trim_prefix("--role=")
+  if arg.begins_with("--dir="): dir=arg.trim_prefix("--dir=")
+ call_deferred("net_run")
+func until(test: Callable) -> bool:
+ var end := Time.get_ticks_msec()+15000
+ while not test.call():
+  if Time.get_ticks_msec()>end: return false
+  await process_frame
+ return true
+func net_run():
+ for child in root.get_children(): child.process_mode=Node.PROCESS_MODE_DISABLED
+ var peer := ENetMultiplayerPeer.new()
+ if role=="host": peer.create_server(17851,2)
+ else: peer.create_client("127.0.0.1",17851)
+ get_multiplayer().multiplayer_peer=peer
+ var ready := await until(func(): return peer.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED and (get_multiplayer().get_peers().size()>0 if role=="host" else true))
+ ok(ready,"network connected")
+ var client_id := get_multiplayer().get_peers()[0] if role=="host" else get_multiplayer().get_unique_id()
+ var w := World.new()
+ w.name="PartyFixture"
+ root.add_child(w)
+ for id in [1,client_id]:
+  var r := Rider.new()
+  r.name=str(id)
+  r.set_multiplayer_authority(id)
+  w.players.add_child(r)
+ var party := PARTY.new()
+ party.main=w
+ w.add_child(party)
+ if role=="host":
+  await create_timer(0.6).timeout
+  for id in range(1001,1005):
+   var rider:=Rider.new()
+   rider.name=str(id)
+   w.players.add_child(rider)
+  party.start_round("shootout")
+  ok(party.state.roster.size()==6,"six-player authoritative roster")
+  ok(await until(func(): return FileAccess.file_exists(dir+"/client_ready")),"client received countdown")
+  party.state.phase="playing"
+  party._publish()
+  ok(await until(func(): return not party.projectiles.is_empty()),"guest firing routed to host")
+  party._effect(str(client_id),"hit",Vector3.ZERO,Vector2(18,0))
+  ok(await until(func(): return FileAccess.file_exists(dir+"/client_hit")),"guest applied authoritative recoil")
+  party.set_physics_process(false)
+  party._finish()
+  FileAccess.open(dir+"/results_ready",FileAccess.WRITE).store_string("ready")
+  ok(await until(func(): return FileAccess.file_exists(dir+"/client_results")),"results replicated")
+  ok(await until(func(): return FileAccess.file_exists(dir+"/late_received")),"late spectator receives results")
+  var late_id:=0
+  for id in get_multiplayer().get_peers():
+   if id!=client_id: late_id=id
+  var late_rider:=Rider.new()
+  late_rider.name=str(late_id)
+  late_rider.set_multiplayer_authority(late_id)
+  w.players.add_child(late_rider)
+  party._physics_process(4.1)
+  ok(party.state.roster.size()==6 and str(late_id) in party.state.spectators,"seventh online friend explicitly spectates")
+  ok(await until(func(): return FileAccess.file_exists(dir+"/client_next") and FileAccess.file_exists(dir+"/late_next")),"automatic next stage replicated to guests")
+  w.players.get_node("1001").queue_free()
+  await process_frame
+  party.state.phase="playing"
+  party._finish()
+  party._physics_process(4.1)
+  ok(party.state.kind=="bumper" and party.state.roster.has(str(late_id)),"online spectator enters free next-stage slot")
+  ok(await until(func(): return FileAccess.file_exists(dir+"/late_entered")),"late peer prepares new active stage")
+  party.stop_round()
+  await create_timer(0.5).timeout
+ elif role=="late":
+  ok(await until(func(): return party.state.get("phase","")=="results"),"late join receives authoritative results")
+  ok(not party.state.roster.has(str(client_id)) and w.players.get_node(str(client_id)).party_stats.is_empty(),"late join spectates until rematch")
+  FileAccess.open(dir+"/late_received",FileAccess.WRITE).store_string("late")
+  ok(await until(func(): return party.state.get("kind","")=="race"),"late spectator receives automatic stage")
+  ok(party.state.roster.size()==6 and str(client_id) in party.state.spectators,"late seventh sees full roster and spectator status")
+  FileAccess.open(dir+"/late_next",FileAccess.WRITE).store_string("next")
+  ok(await until(func(): return party.state.get("kind","")=="bumper" and party.state.roster.has(str(client_id))),"late spectator enters next stage when spot opens")
+  ok(not w.players.get_node(str(client_id)).party_stats.is_empty(),"promoted late peer receives active tuning")
+  FileAccess.open(dir+"/late_entered",FileAccess.WRITE).store_string("entered")
+  ok(await until(func(): return party.state.is_empty()),"spectator sees round stop")
+ else:
+  ok(await until(func(): return party.active()),"received host round")
+  ok(party.state.kind=="shootout" and party.state.roster.has(str(client_id)),"shared roster and mode")
+  FileAccess.open(dir+"/client_ready",FileAccess.WRITE).store_string("ready")
+  ok(await until(func(): return party.state.phase=="playing"),"host released countdown")
+  party.rider_action(w.players.get_node(str(client_id)),"use")
+  ok(await until(func(): return w.players.get_node(str(client_id)).knock_t>0),"owner receives remote hit")
+  FileAccess.open(dir+"/client_hit",FileAccess.WRITE).store_string("hit")
+  ok(await until(func(): return party.state.phase=="results"),"received results")
+  var result_round:int=party.state.round
+  party._physics_process(10)
+  ok(not party.advance_stage() and party.state.round==result_round,"guest cannot advance results clock")
+  FileAccess.open(dir+"/client_results",FileAccess.WRITE).store_string("results")
+  ok(await until(func(): return party.state.get("kind","")=="race" and party.state.round>result_round),"guest receives host automatic next stage")
+  FileAccess.open(dir+"/client_next",FileAccess.WRITE).store_string("next")
+  ok(await until(func(): return party.state.is_empty()),"stop replicated and restored exploration")
+ print("PARTY NET ",role," ","PASS" if fails==0 else "FAIL")
+ quit(0 if fails==0 else 1)

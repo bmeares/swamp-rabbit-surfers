@@ -71,6 +71,11 @@ func _bind() -> bool:
 	p = main.me()
 	return p != null
 
+# Competitive rounds share movement/world effects, but exploration actions stay suspended
+# through the results screen. Callers pass their Main so this also works before binding.
+static func competition_active(host: Node) -> bool:
+	return preload("res://party/input_guard.gd").competition_active(host)
+
 func _physics_process(dt):
 	var _pt := Time.get_ticks_usec()
 	_physics_process_body(dt)
@@ -93,6 +98,10 @@ func _physics_process_body(dt):
 	t = _part(&"ix_field", t)
 	swim.tick(dt)
 	t = _part(&"ix_swim", t)
+	if competition_active(main):
+		hud.text = ""
+		hud.visible = false
+		return  # retain foliage/weather and water physics; suppress launch/routes/tree rewards
 	glide.tick(dt)
 	t = _part(&"ix_glide", t)
 	loop.tick(dt)

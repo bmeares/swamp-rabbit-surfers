@@ -243,6 +243,9 @@ func _hide_layers():
 # --- per frame (real time) --------------------------------------------------------------------------
 
 func _process(_dt):
+	if preload("res://party/input_guard.gd").competition_active(ex.main):
+		if active: exit(true)
+		return
 	if not active:
 		if Input.is_action_just_pressed("photo") and not _saving:
 			enter()

@@ -13,7 +13,7 @@ extends RefCounted
 #   request(path, hint, sub_threads, cache_mode)  load_threaded_request
 #   status(path)                                   load_threaded_get_status (THREAD_LOAD_IN_PROGRESS while queued here)
 #   fetch(path)                                    load_threaded_get (a still-queued path loads synchronously)
-#   room() / track(task)                           for WorkerThreadPool tasks that instantiate scenes (they count too)
+#   room() / track(task) / wait(task)              for WorkerThreadPool scene tasks (owners must wait through this gate)
 # Main thread only (like the call sites). project.godot stays as it is (it is part of the updater ABI hash).
 
 const STALL_S := 12.0  # nothing finished for this long while loads are in flight: drop to one load at a time
@@ -110,6 +110,15 @@ static func track(task_id: int) -> int:
 	stats.max_fly = maxi(stats.max_fly, _busy())
 	return task_id
 
+# wait_for_task_completion consumes the engine's task ID. Forget it before the
+# owner waits, otherwise the next status/fetch pump polls a destroyed task and
+# permanently keeps its load slot occupied. Completed tasks may already have
+# been removed by pump(); they still need the owner's wait to release results.
+static func wait(task_id: int) -> void:
+	_tasks.erase(task_id)
+	WorkerThreadPool.wait_for_task_completion(task_id)
+	_last_progress_ms = Time.get_ticks_msec()
+
 static func pump():
 	var now := Time.get_ticks_msec()
 	if now - _last_pump_ms > 2000:
@@ -121,7 +130,7 @@ static func pump():
 			_last_progress_ms = Time.get_ticks_msec()
 	for t: int in _tasks.keys():
 		if WorkerThreadPool.is_task_completed(t):
-			_tasks.erase(t)  # the owner still waits on it (wait_for_task_completion is a no-op wait then)
+			_tasks.erase(t)  # owner later calls wait() to consume the completed engine task ID
 			_last_progress_ms = Time.get_ticks_msec()
 	if not _stalled and _busy() > 0 and Time.get_ticks_msec() - _last_progress_ms > STALL_S * 1000.0:
 		_stalled = true  # safety net: a load that never finishes; keep at most one in flight from here on

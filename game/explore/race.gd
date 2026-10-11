@@ -123,6 +123,7 @@ func prompt_for(p: Node3D):
 		sec.offer("F: race the Swamp Rabbit", start_race)
 
 func start_race():
+	if preload("res://party/input_guard.gd").competition_active(main): return
 	if not _built or phase != "idle": return
 	phase = "count"
 	t = 0.0
@@ -132,6 +133,7 @@ func start_race():
 	_make_ring()
 
 func _process(dt: float):
+	if preload("res://party/input_guard.gd").competition_active(main): return
 	var p: Node3D = main.me()
 	if p == null or main.get_node_or_null("World") == null: return
 	var near := Vector2(p.global_position.x - start.x, p.global_position.z - start.z).length() < 500.0

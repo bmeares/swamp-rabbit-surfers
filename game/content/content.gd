@@ -883,6 +883,7 @@ func _wander(dt: float):
 
 # b39 CAST: chat = true skips the Accept greeting and opens the giver's own conversation (photo requests, gifts, catch-up).
 func open_talk(id: String, chat := false):
+	if preload("res://party/input_guard.gd").competition_active(main): return
 	var cs = main.get("cutscenes")  # b34: a story mission's scene plays before the giver offers it (once)
 	if cs and cs.pre_for(id) != "":
 		var pre: String = cs.pre_for(id)
@@ -1878,6 +1879,7 @@ func _retry_missions(ids: Array, reason: String, wait_for_fall := false):
 	if "q_mary_parade" in ids and main.lifestyle: main.lifestyle.choose_story_parade.call_deferred()
 
 func _quest_tick(p: Node3D, dt: float):
+	if preload("res://party/input_guard.gd").competition_active(main): return
 	_mission_clock(p, dt)
 	if _mission_resetting or p.knock_t > 0.0: return
 	var here := xz(p.global_position)
@@ -2308,6 +2310,7 @@ func near_spot(pos: Vector3) -> String:
 	return ""
 
 func tree_use(p: Node3D) -> bool:
+	if preload("res://party/input_guard.gd").competition_active(main): return false
 	var t = nearest_tree(p.global_position, 2.5)
 	if t == null:
 		return false
@@ -2896,6 +2899,7 @@ func _slide_tick(p: Node3D, dt: float):
 
 # F: returns true when content handled it (main falls back to the v1 uses otherwise).
 func use(p: Node3D) -> bool:
+	if preload("res://party/input_guard.gd").competition_active(main): return false
 	if talk.visible or menu.visible:
 		return true
 	if _photo() and _photo().active:
@@ -3018,23 +3022,24 @@ func _physics_process_body(dt):
 	if p == null:
 		return
 	_wander(dt)
-	if riding:
+	var competitive := preload("res://party/input_guard.gd").competition_active(main)
+	if riding and not competitive:
 		p.global_position = riding.node.global_position + Vector3.UP * 1.5
 		if alight_next and riding.pause > 0.0:
 			alight(p)
 		elif p.cam:
 			p.cam.global_position = p.cam.global_position.lerp(riding.node.global_transform * Vector3(0, 8, 22), clampf(dt * 3, 0, 1))
 			p.cam.look_at(riding.node.global_position + Vector3.UP * 2)
-	if not hammock.is_empty() and p.cam:  # camera drifts around the hammock
+	if not competitive and not hammock.is_empty() and p.cam:  # camera drifts around the hammock
 		var o: Vector3 = hammock.cloth.global_position
 		p.cam.global_position = o + Vector3(sin(main.clock * 0.1) * 6, 3, cos(main.clock * 0.1) * 6)
 		p.cam.look_at(o)
-	if buff_until > 0.0 and main.clock > buff_until:
+	if not competitive and buff_until > 0.0 and main.clock > buff_until:
 		p.speed_mult = 1.0
 		p.regen_mult = 1.0
 		buff_until = 0.0
 		main.msg = "Buff wore off."
-	_slide_tick(p, dt)
+	if not competitive: _slide_tick(p, dt)
 	_sync_food_trucks()
 	var open := market_open()
 	if open != _market_was:
@@ -3080,6 +3085,7 @@ func parks_found() -> Array:
 
 # Once a second: "Now entering" per neighborhood per session; Park Finder per park per save.
 func zones(p: Node3D, parks_only := false):  # b52 COLLECT: parks_only for a local co-op rider (Park Finder only)
+	if preload("res://party/input_guard.gd").competition_active(main): return
 	var here := xz(p.global_position)
 	for np in places.get("neighborhoods", []):
 		if parks_only: break
@@ -3144,6 +3150,7 @@ func _process_body(_dt):
 		return
 	_anim_cull(_dt)
 	_fade_tags(_dt)
+	if preload("res://party/input_guard.gd").competition_active(main): return
 	if not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("interact") and (not main.get("shop") or not main.shop.visible):
 		bus_key(p)  # E: board / get off a Greenlink bus
 	_zone_t -= _dt

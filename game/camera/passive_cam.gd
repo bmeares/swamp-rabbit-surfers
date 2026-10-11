@@ -110,6 +110,7 @@ func state() -> Dictionary:
 	return {}
 
 func blocked(m: Node) -> bool:
+	if preload("res://party/input_guard.gd").competition_active(m): return true
 	if get_tree().paused or m.get("freecam") != null:
 		return true
 	if ControllerUI.blocks_gameplay():

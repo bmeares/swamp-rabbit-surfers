@@ -63,6 +63,9 @@ func _is_seated() -> bool:
 	return p != null and c != null and p.parked and c.get("seat_kind") != "" and not ex.photo.active
 
 func _process(dt):
+	if preload("res://party/input_guard.gd").competition_active(ex.main):
+		if seated: _unsit(false)
+		return
 	if not ex.bind():
 		return
 	var now := _is_seated()
@@ -94,6 +97,7 @@ func _process(dt):
 	caption.modulate.a = move_toward(caption.modulate.a, 1.0, dt * 1.5)
 
 func _input(e: InputEvent):
+	if preload("res://party/input_guard.gd").competition_active(ex.main): return
 	if not seated or _grace > 0.0:
 		return
 	var press: bool = (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventJoypadButton and e.pressed) \

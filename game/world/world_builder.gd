@@ -558,6 +558,7 @@ func _cached_span(w: Dictionary, lms: Array, parks: Array, lap: Callable):
 	_road_net(w)  # streets, Main St, sidewalks, junction patches, crosswalks, curb extensions (docs/CHECKPOINT-roads.md)
 	loading_tick()  # b47: ticks between the cold span's long steps (the opening card keeps typing)
 	_one_city_plaza(w)
+	_parking_surfaces()  # county pavement owns its land cover, independent of parked-car caps
 	for r in w.get("runways", []):
 		_ribbons("runway", [r.pts], r.width, Y.runway, COL.runway)
 		_index_line(r.pts, r.width / 2 + 5)
@@ -1530,9 +1531,24 @@ func _step(c: Dictionary) -> bool:
 	var t0 := Time.get_ticks_usec()
 	var res = items[c.i].call()
 	var elapsed := Time.get_ticks_usec() - t0
-	_slow(items[c.i].get_method(), elapsed)
+	var step_kind: String = items[c.i].get_method()
+	if step_kind in ["_polys_emit","_ribbon_emit"]:
+		var bound: Array=items[c.i].get_bound_arguments()
+		step_kind+="/"+str(_passes[bound[0]][0])+"/"+str(bound[0])
+	_slow(step_kind, elapsed)
+	var work: Dictionary = stream_plan_metrics.get_or_add("work",{})
+	var totals: Array = work.get_or_add(step_kind,[0,0,0])
+	totals[0] += elapsed
+	totals[1] += 1
+	totals[2] = maxi(totals[2],elapsed)
 	if pump_prof:  # b40 DECKCPU: per-item-kind pump time in the bench's subsystem_avg ("pi_<method>")
 		PerfTelemetry.add(StringName("pi_" + items[c.i].get_method()), elapsed)
+	# A single continuation replaces the finished item. Retaining every old
+	# callable kept its bound polygon/record arrays alive until the tile ended,
+	# and copied the untouched suffix after every one-millisecond batch.
+	if res is Array and res.size() == 1:
+		items[c.i] = res[0]
+		return true
 	c.i += 1
 	if res is Array and not res.is_empty():
 		var rest := items.slice(c.i)
@@ -1781,7 +1797,7 @@ func _focus() -> Array:
 # colour (r mode, g centre line, b lanes + 4 x edge lines, a the kind's index in STREET_KINDS; 8-bit exact).
 const STREET_KINDS = ["roads_motorway", "roads_trunk", "roads_primary", "roads_secondary", "roads_tertiary", "roads_residential",
 	"roads_unclassified", "roads_living_street", "roads_pedestrian", "roads_cycleway", "main_st", "main_walk", "sidewalk",
-	"junction", "crosswalk", "crosswalk_brick", "bulbout", "plaza", "court_brick"]
+	"junction", "crosswalk", "crosswalk_brick", "bulbout", "plaza", "court_brick", "parking"]
 
 func _street_col(kind: String) -> Color:
 	var look: Array = ROAD_LOOK.get(kind.trim_prefix("roads_"), [0, 1, false])
@@ -1884,13 +1900,21 @@ func _cm_work(st: SurfaceTool, out: Array, streets: bool):
 	out.append(arrays)
 	out.append(_walk_conform_need(arrays) if streets and arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array else PackedVector2Array())
 
-func _cm_conform_work(arrays: Array, key: String, hc: Dictionary, out: Array, raised := false):
+func _cm_conform_work(arrays: Array, key: String, hc: Dictionary, out: Array, raised := false, profile: Array = []):
+	var started := Time.get_ticks_usec()
+	profile.append(["started",started])
 	var res = _walk_conform_arrays(arrays, key, {}, hc)
+	profile.append(["conform_us",Time.get_ticks_usec()-started])
 	out.append(res)
 	if hc[&"miss"].is_empty():  # the sidewalk state's string keys of the mesh the node will show
+		var at := Time.get_ticks_usec()
 		out.append(_walk_collect_scan(arrays if res == null else res))
+		profile.append(["scan_us",Time.get_ticks_usec()-at])
 		if raised:  # b40 HITCH2: the raised carriageway's faces too (raised_roads.install only builds the shape)
+			at = Time.get_ticks_usec()
 			out.append(RAISED_ROADS.collect(arrays if res == null else res, self))
+			profile.append(["raised_us",Time.get_ticks_usec()-at])
+	profile.append(["done",Time.get_ticks_usec()])
 
 # b40 STREAMFIX: tasks still running. A finished task whose item has not come round yet no longer holds a slot: it
 # did, so a tile's commit ran ~1 job at a time behind one slow street conform (4-6 s a tile, the place round a stopped
@@ -1908,12 +1932,18 @@ func _cm_fill():
 	if OS.has_feature("web") or _cm_sync:
 		return
 	var n := _cm_inflight()
-	for j: Dictionary in _cm_jobs.values():
-		if n >= CM_MAX:
-			return
-		if j.has("e") and j.task < 0 and j.stage == 0 and j.out.is_empty():
-			_cm_start(j)
-			n += 1
+	# Finish prepared street jobs before producing more normals, so fast
+	# stage-zero completions cannot starve the tile's expensive final stage.
+	for stage in [1,0]:
+		for j: Dictionary in _cm_jobs.values():
+			if n >= CM_MAX: return
+			if not j.has("e") or j.task >= 0: continue
+			if stage == 1 and j.has("conform_arrays"):
+				_cm_conform_dispatch(j)
+				n += 1
+			elif stage == 0 and j.stage == 0 and j.out.is_empty():
+				_cm_start(j)
+				n += 1
 
 func _cm_start(j: Dictionary):
 	j.task = WorkerThreadPool.add_task(_cm_work.bind(j.e[0], j.out, j.streets), false, "tile mesh")
@@ -1931,8 +1961,19 @@ func _cm_new(key: String) -> int:
 func _cm_conform_start(j: Dictionary, arrays: Array):
 	j.hc[&"miss"] = []
 	j.out2 = []
+	j.conform_arrays = arrays
+	j.task = -1
+	# Several completed normal jobs can enter this stage together. Apply the
+	# same worker cap to conformation rather than launching all of them.
+	if not _cm_sync and _cm_inflight() >= CM_MAX: return
+	_cm_conform_dispatch(j)
+
+func _cm_conform_dispatch(j: Dictionary):
+	var arrays: Array = j.conform_arrays
+	j.erase("conform_arrays")
+	j.profile = [["dispatched",Time.get_ticks_usec()]]
 	var raised := RAISED_ROADS.DISTRICT.grow(TILE * 0.25).intersects(Rect2(Vector2(j.k) * TILE, Vector2.ONE * TILE)) and not hitch2_off
-	j.task = WorkerThreadPool.add_task(_cm_conform_work.bind(arrays, j.key, j.hc, j.out2, raised), false, "tile street conform")
+	j.task = WorkerThreadPool.add_task(_cm_conform_work.bind(arrays, j.key, j.hc, j.out2, raised, j.profile), false, "tile street conform")
 
 func _cm_mesh(arrays: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
@@ -1969,7 +2010,8 @@ func _cm_item(id: int):
 	if j.task < 0:
 		if _cm_inflight() >= CM_MAX and not _cm_sync:
 			return _cm_yield(id)
-		_cm_start(j)
+		if j.has("conform_arrays"): _cm_conform_dispatch(j)
+		else: _cm_start(j)
 	if not _cm_sync and not WorkerThreadPool.is_task_completed(j.task):
 		_cm_fill()
 		return _cm_yield(id)
@@ -2158,8 +2200,41 @@ func _wc_y(p: Vector2, hc) -> float:
 		return 0.0
 	return y
 
+# Query only 2 m cells touched by the edge's 1 mm tolerance strip. A full
+# bounding rectangle makes long diagonals quadratic in length; retain the same
+# x/z order and every cell that could contain a passing candidate.
+func _walk_edge_cells(pa: Vector3, pb: Vector3) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var lo := Vector2i(floori((minf(pa.x,pb.x)-0.001)*0.5), floori((minf(pa.z,pb.z)-0.001)*0.5))
+	var hi := Vector2i(floori((maxf(pa.x,pb.x)+0.001)*0.5), floori((maxf(pa.z,pb.z)+0.001)*0.5))
+	var dx := pb.x-pa.x
+	for cx in range(lo.x,hi.x+1):
+		var zlo := lo.y
+		var zhi := hi.y
+		if absf(dx) > 0.000001:
+			var t0 := clampf((cx*2.0-0.001-pa.x)/dx,0.0,1.0)
+			var t1 := clampf(((cx+1)*2.0+0.001-pa.x)/dx,0.0,1.0)
+			var za := lerpf(pa.z,pb.z,t0)
+			var zb := lerpf(pa.z,pb.z,t1)
+			zlo = maxi(lo.y,floori((minf(za,zb)-0.001)*0.5))
+			zhi = mini(hi.y,floori((maxf(za,zb)+0.001)*0.5))
+		for cz in range(zlo,zhi+1): out.append(Vector2i(cx,cz))
+	return out
+
 # Conform result: the new surface arrays, or null when the mesh stays as it is.
 func _walk_conform_arrays(src: Array, group_key: String, foreign_cells: Dictionary, hc):
+	# Fan centres are the only height queries made after boundary selection.
+	# Keep their emitted vertex indices so distinct lifts at the same XZ remain
+	# distinct. All topology and attributes stay prepared until heights arrive.
+	if hc != null and hc.has(&"fan_resume"):
+		var ready: Dictionary = hc[&"fan_resume"]
+		hc.erase(&"fan_resume")
+		var vertices: PackedVector3Array = ready.v
+		for patch: Array in ready.patches:
+			var p: Vector3 = vertices[patch[0]]
+			p.y = _wc_y(patch[1],hc) + float(patch[2])
+			vertices[patch[0]] = p
+		return _walk_conform_finish(vertices,ready.n,ready.c,ready.uv,ready.uv2,ready.splits,ready.fixed)
 	var verts: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
 	var colors: PackedColorArray = src[Mesh.ARRAY_COLOR] if src[Mesh.ARRAY_COLOR] is PackedColorArray else PackedColorArray()
 	if colors.size() != verts.size():
@@ -2232,6 +2307,9 @@ func _walk_conform_arrays(src: Array, group_key: String, foreign_cells: Dictiona
 	var out_uv := PackedVector2Array()
 	var out_uv2 := PackedVector2Array()
 	var splits := 0
+	var fan_patches := []  # [emitted index, original centre XZ, this face lift]
+	var fan_requests := 0
+	var fan_safe := true
 	for i in range(0, count - 2, 3):
 		var tri := []
 		for j in 3:
@@ -2253,72 +2331,69 @@ func _walk_conform_arrays(src: Array, group_key: String, foreign_cells: Dictiona
 			var length2 := ab.length_squared()
 			if length2 < 0.000004:
 				continue
-			var lo := Vector2i(floori((minf(pa.x,pb.x)-0.001)*0.5), floori((minf(pa.z,pb.z)-0.001)*0.5))
-			var hi := Vector2i(floori((maxf(pa.x,pb.x)+0.001)*0.5), floori((maxf(pa.z,pb.z)+0.001)*0.5))
+			var edge_cells := _walk_edge_cells(pa,pb)
 			var along := []
 			var seen := {}
-			for cx in range(lo.x, hi.x+1):
-				for cz in range(lo.y, hi.y+1):
-					for vi: int in cells.get(Vector2i(cx,cz), []):
-						if seen.has(vi):
-							continue
-						seen[vi] = true
-						if roundi(colors[vi].a * 255.0) != kind_i:
-							continue
-						var p: Vector3 = work_verts[vi]
-						var ap := Vector2(p.x-pa.x, p.z-pa.z)
-						var t := ap.dot(ab)/length2
-						if t <= 0.001/sqrt(length2) or t >= 1.0-0.001/sqrt(length2):
-							continue
-						if absf(ap.cross(ab))/sqrt(length2) > 0.001:
-							continue
-						if absf(p.y-lerpf(pa.y,pb.y,t)) > 0.04:
-							continue
-						var partner := false
-						for other_i: int in edge_mates.get(vi, []):
-							var q: Vector3 = work_verts[other_i]
-							var aq := Vector2(q.x-pa.x, q.z-pa.z)
-							if absf(aq.cross(ab))/sqrt(length2) <= 0.001 and absf(q.y-lerpf(pa.y,pb.y,aq.dot(ab)/length2)) <= 0.04 and q.distance_to(p) > 0.001:
-								partner = true
-								break
-						if not partner:
-							continue
-						var key := _walk_vertex_key(p)
-						if seen.has(key):
-							continue
-						seen[key] = true
-						along.append([t, [p, a[1], a[2], a[3].lerp(b[3],t), a[4].lerp(b[4],t)]])
+			for edge_cell: Vector2i in edge_cells:
+				for vi: int in cells.get(edge_cell, []):
+					if seen.has(vi):
+						continue
+					seen[vi] = true
+					if roundi(colors[vi].a * 255.0) != kind_i:
+						continue
+					var p: Vector3 = work_verts[vi]
+					var ap := Vector2(p.x-pa.x, p.z-pa.z)
+					var t := ap.dot(ab)/length2
+					if t <= 0.001/sqrt(length2) or t >= 1.0-0.001/sqrt(length2):
+						continue
+					if absf(ap.cross(ab))/sqrt(length2) > 0.001:
+						continue
+					if absf(p.y-lerpf(pa.y,pb.y,t)) > 0.04:
+						continue
+					var partner := false
+					for other_i: int in edge_mates.get(vi, []):
+						var q: Vector3 = work_verts[other_i]
+						var aq := Vector2(q.x-pa.x, q.z-pa.z)
+						if absf(aq.cross(ab))/sqrt(length2) <= 0.001 and absf(q.y-lerpf(pa.y,pb.y,aq.dot(ab)/length2)) <= 0.04 and q.distance_to(p) > 0.001:
+							partner = true
+							break
+					if not partner:
+						continue
+					var key := _walk_vertex_key(p)
+					if seen.has(key):
+						continue
+					seen[key] = true
+					along.append([t, [p, a[1], a[2], a[3].lerp(b[3],t), a[4].lerp(b[4],t)]])
 			var own_a := _walk_vertex_key(pa)
 			var own_b := _walk_vertex_key(pb)
 			var own_key := own_a+"|"+own_b if own_a < own_b else own_b+"|"+own_a
 			var foreign_on_edge: Dictionary = foreign_cells if int(own_edge_faces.get(own_key,0)) == 1 else {}
-			for cx in range(lo.x, hi.x+1):
-				for cz in range(lo.y, hi.y+1):
-					for record: Array in foreign_on_edge.get(Vector2i(cx,cz), []):
-						if record[0] == group_key or record[1] != kind_i:
-							continue
-						var foreign_p: Vector2 = record[2]
-						var foreign_q: Vector2 = record[3]
-						var ap: Vector2 = foreign_p-Vector2(pa.x,pa.z)
-						var t: float = ap.dot(ab)/length2
-						if t <= 0.001/sqrt(length2) or t >= 1.0-0.001/sqrt(length2):
-							continue
-						if absf(ap.cross(ab))/sqrt(length2) > 0.001:
-							continue
-						var aq: Vector2 = foreign_q-Vector2(pa.x,pa.z)
-						if foreign_q.distance_to(foreign_p) <= 0.001 or absf(aq.cross(ab))/sqrt(length2) > 0.001:
-							continue
-						var lift: float = Y.sidewalk if kind_i == STREET_KINDS.find("sidewalk") else (Y.main_walk+0.004 if kind_i == STREET_KINDS.find("bulbout") else Y.main_walk)
-						var py: float = _wc_y(foreign_p, hc)+(_falls_sidewalk_lift(foreign_p) if kind_i == STREET_KINDS.find("sidewalk") else lift)
-						var qy: float = _wc_y(foreign_q, hc)+(_falls_sidewalk_lift(foreign_q) if kind_i == STREET_KINDS.find("sidewalk") else lift)
-						if absf(py-lerpf(pa.y,pb.y,t)) > 0.04 or absf(qy-lerpf(pa.y,pb.y,aq.dot(ab)/length2)) > 0.04:
-							continue
-						var p := Vector3(foreign_p.x,py,foreign_p.y)
-						var foreign_key := _walk_vertex_key(p)
-						if seen.has(foreign_key):
-							continue
-						seen[foreign_key] = true
-						along.append([t, [p, a[1], a[2], a[3].lerp(b[3],t), a[4].lerp(b[4],t)]])
+			for edge_cell: Vector2i in ([] if foreign_on_edge.is_empty() else edge_cells):
+				for record: Array in foreign_on_edge.get(edge_cell, []):
+					if record[0] == group_key or record[1] != kind_i:
+						continue
+					var foreign_p: Vector2 = record[2]
+					var foreign_q: Vector2 = record[3]
+					var ap: Vector2 = foreign_p-Vector2(pa.x,pa.z)
+					var t: float = ap.dot(ab)/length2
+					if t <= 0.001/sqrt(length2) or t >= 1.0-0.001/sqrt(length2):
+						continue
+					if absf(ap.cross(ab))/sqrt(length2) > 0.001:
+						continue
+					var aq: Vector2 = foreign_q-Vector2(pa.x,pa.z)
+					if foreign_q.distance_to(foreign_p) <= 0.001 or absf(aq.cross(ab))/sqrt(length2) > 0.001:
+						continue
+					var lift: float = Y.sidewalk if kind_i == STREET_KINDS.find("sidewalk") else (Y.main_walk+0.004 if kind_i == STREET_KINDS.find("bulbout") else Y.main_walk)
+					var py: float = _wc_y(foreign_p, hc)+(_falls_sidewalk_lift(foreign_p) if kind_i == STREET_KINDS.find("sidewalk") else lift)
+					var qy: float = _wc_y(foreign_q, hc)+(_falls_sidewalk_lift(foreign_q) if kind_i == STREET_KINDS.find("sidewalk") else lift)
+					if absf(py-lerpf(pa.y,pb.y,t)) > 0.04 or absf(qy-lerpf(pa.y,pb.y,aq.dot(ab)/length2)) > 0.04:
+						continue
+					var p := Vector3(foreign_p.x,py,foreign_p.y)
+					var foreign_key := _walk_vertex_key(p)
+					if seen.has(foreign_key):
+						continue
+					seen[foreign_key] = true
+					along.append([t, [p, a[1], a[2], a[3].lerp(b[3],t), a[4].lerp(b[4],t)]])
 			along.sort_custom(func(x, y): return x[0] < y[0])
 			for entry in along:
 				border.append(entry[1])
@@ -2385,10 +2460,21 @@ func _walk_conform_arrays(src: Array, group_key: String, foreign_cells: Dictiona
 				centre += Vector2(border[bi][0].x,border[bi][0].z)
 			centre /= float(remaining.size())
 			var lift: float = Y.sidewalk if kind_i == STREET_KINDS.find("sidewalk") else (Y.main_walk+0.004 if kind_i == STREET_KINDS.find("bulbout") else Y.main_walk)
+			var missing_centre: bool = hc != null and not hc.has(centre)
+			if missing_centre:
+				fan_requests += 1
+				# Named-edge completeness uses 1 mm 3D keys. If a centre can
+				# alias a boundary endpoint, its Y could influence that decision;
+				# retain the complete rerun for this exceptional geometry.
+				var centre_key := Vector2i(roundi(centre.x*1000.0),roundi(centre.y*1000.0))
+				for boundary in border:
+					if centre_key == Vector2i(roundi(boundary[0].x*1000.0),roundi(boundary[0].z*1000.0)): fan_safe = false
 			var middle := [Vector3(centre.x,_wc_y(centre, hc)+lift,centre.y), tri[0][1], tri[0][2],
 				(tri[0][3]+tri[1][3]+tri[2][3])/3.0, (tri[0][4]+tri[1][4]+tri[2][4])/3.0]
 			for ri in remaining.size():
+				var emit_start := out_v.size()
 				_walk_conform_emit(out_v,out_n,out_c,out_uv,out_uv2,middle,border[remaining[ri]],border[remaining[(ri+1)%remaining.size()]],winding)
+				if missing_centre and out_v.size() > emit_start: fan_patches.append([emit_start,centre,lift])
 		var emitted_edges := {}
 		for oi in range(face_start,out_v.size(),3):
 			for side in 3:
@@ -2403,6 +2489,7 @@ func _walk_conform_arrays(src: Array, group_key: String, foreign_cells: Dictiona
 				missing_border = true
 				break
 		if missing_border:
+			while not fan_patches.is_empty() and fan_patches.back()[0] >= face_start: fan_patches.pop_back()
 			out_v.resize(face_start)
 			out_n.resize(face_start)
 			out_c.resize(face_start)
@@ -2413,10 +2500,29 @@ func _walk_conform_arrays(src: Array, group_key: String, foreign_cells: Dictiona
 				centre += Vector2(v[0].x,v[0].z)
 			centre /= 3.0
 			var lift: float = Y.sidewalk if kind_i == STREET_KINDS.find("sidewalk") else (Y.main_walk+0.004 if kind_i == STREET_KINDS.find("bulbout") else Y.main_walk)
+			var missing_centre: bool = hc != null and not hc.has(centre)
+			if missing_centre:
+				fan_requests += 1
+				# Named-edge completeness uses 1 mm 3D keys. If a centre can
+				# alias a boundary endpoint, its Y could influence that decision;
+				# retain the complete rerun for this exceptional geometry.
+				var centre_key := Vector2i(roundi(centre.x*1000.0),roundi(centre.y*1000.0))
+				for boundary in border:
+					if centre_key == Vector2i(roundi(boundary[0].x*1000.0),roundi(boundary[0].z*1000.0)): fan_safe = false
 			var middle := [Vector3(centre.x,_wc_y(centre, hc)+lift,centre.y), tri[0][1], tri[0][2],
 				(tri[0][3]+tri[1][3]+tri[2][3])/3.0, (tri[0][4]+tri[1][4]+tri[2][4])/3.0]
 			for bi in border.size():
+				var emit_start := out_v.size()
 				_walk_conform_emit(out_v,out_n,out_c,out_uv,out_uv2,middle,border[bi],border[(bi+1)%border.size()],winding)
+				if missing_centre and out_v.size() > emit_start: fan_patches.append([emit_start,centre,lift])
+	if hc != null and fan_safe and fan_requests > 0 and fan_requests == hc[&"miss"].size():
+		hc[&"fan_resume"] = {"v":out_v,"n":out_n,"c":out_c,"uv":out_uv,"uv2":out_uv2,
+			"patches":fan_patches,"splits":splits,"fixed":height_fixed}
+		return null  # the owner supplies heights before the unchanged diagonal flip
+	return _walk_conform_finish(out_v,out_n,out_c,out_uv,out_uv2,splits,height_fixed)
+
+func _walk_conform_finish(out_v: PackedVector3Array,out_n: PackedVector3Array,out_c: PackedColorArray,
+		out_uv: PackedVector2Array,out_uv2: PackedVector2Array,splits: int,height_fixed: bool):
 	var flipped := _walk_flip_skinny_faces(out_v,out_n,out_c,out_uv,out_uv2)
 	if splits == 0 and not height_fixed and flipped == 0:
 		return null
@@ -3207,7 +3313,7 @@ func _exit_tree():
 			WorkerThreadPool.wait_for_task_completion(_cache_pf[path][0])
 	_cache_pf.clear()
 	for p in _pre_inst:
-		WorkerThreadPool.wait_for_task_completion(_pre_inst[p][0])
+		LoadGate.wait(_pre_inst[p][0])
 		for n: Node in _pre_inst[p][1]:
 			n.free()
 	_pre_inst.clear()
@@ -5043,7 +5149,7 @@ func _bridge8_approach_surface_y(xz: Vector2) -> float:
 func lift_at(xz: Vector2) -> float:
 	if not is_nan(_falls_bench_y(xz)):
 		return 0.0  # authored paving has its own collider; the overlay is clipped out
-	var best := 0.0
+	var best := PARKING_LIFT if _on_parking(xz) else 0.0
 	if not _span_geo.is_empty():
 		var dl := _deck_end_lift(xz)
 		if dl >= 0.0:
@@ -5494,6 +5600,8 @@ func _index_poly(pts: PackedVector2Array):
 
 func _free_spot(p: Vector2, check_roads := true, skip := PackedVector2Array()) -> bool:
 	if in_one_plaza(p):return false
+	if check_roads and _on_parking(p):
+		return false
 	if not FOCUS.contains(p):
 		return false
 	if _in_falls(p) and not _falls_plant:
@@ -5883,6 +5991,7 @@ func _scatter(parks: Array, w: Dictionary):
 	stats.scatter_stages_ms["forest"] = (Time.get_ticks_usec() - scatter_at) / 1000.0
 	scatter_at = Time.get_ticks_usec()
 	for e in _berm_grass:
+		if _on_parking(Vector2(e[1].origin.x,e[1].origin.z)): continue  # authored embankment grass uses the same pavement rule
 		nature.get_or_add(e[0], []).append(e[1])
 	_berm_grass.clear()
 	stats.synthetic_trees = nature.get("_trees", 0)  # trees round: parks, streets, yards, trail rows (the inventory and the forest are counted apart)
@@ -6362,6 +6471,8 @@ func _inventory_trees():
 			if correction == Vector2.ZERO: break
 			p += correction
 		if _tree_on_road(p) or _in_keep(p): continue
+		p = _parking_tree_spot(p)
+		if p == Vector2.INF: continue  # county pavement wins over stale mapped trunk positions
 		var id: String = "%s_%s" % [meta.models[b[o + 8]], meta.ages[b[o + 9]]]
 		if not _late_segs.is_empty() and (id.ends_with("_young") or id.begins_with("crepe_myrtle") or id.begins_with("dogwood")) \
 				and _on_late_way(p, LATE_CROWN[mini(b[o + 9], 2)] * b[o + 10] / 100.0, true):
@@ -6621,6 +6732,8 @@ func _aerial_gen(k: Vector2i) -> Array:
 		var yaw := r.randf() * TAU
 		if _in_falls(p) or _in_keep(p) or _near_inv(p):
 			continue
+		p = _parking_tree_spot(p)
+		if p == Vector2.INF: continue  # canopy detections can be cars/shadows on pavement
 		var sp := _aerial_species((attr >> 3) & 3, attr & 1, u)
 		var ai := (attr >> 1) & 3
 		ai = 2 if ai > 2 else ai
@@ -8731,7 +8844,7 @@ func _ribbon_clip(poly: Array, axis: int, line: float, positive: bool) -> Array:
 		pd = nd
 	return out
 
-func _tri_terrain_grid(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool, exact := false) -> void:  # exact: always on the terrain triangles (b36 overlays)
+func _tri_terrain_grid(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool, exact := false, planarity := false) -> void:  # exact: always on the terrain triangles (b36 overlays)
 	var p0: Vector2 = a[0]
 	# Junction paint is only 15 mm above the street. Both must follow the same
 	# terrain triangles; a separately approximated road poked through at Park Ave.
@@ -8744,6 +8857,9 @@ func _tri_terrain_grid(st: SurfaceTool, a: Array, b: Array, c: Array, up: float,
 	var h0 := surface_y(p0,under)
 	var h1 := surface_y(p1,under)
 	var h2 := surface_y(p2,under)
+	if planarity:
+		_parking_terrain_fit(st,a,b,c,up,under,exact,h0,h1,h2)
+		return
 	var error := absf(surface_y((p0+p1)*.5,under)-(h0+h1)*.5)
 	error = maxf(error,absf(surface_y((p1+p2)*.5,under)-(h1+h2)*.5))
 	error = maxf(error,absf(surface_y((p2+p0)*.5,under)-(h2+h0)*.5))
@@ -8780,15 +8896,66 @@ func _tri_terrain_grid(st: SurfaceTool, a: Array, b: Array, c: Array, up: float,
 		var cj := floori((centre.y-origin.y)/cell)
 		var diagonal := origin.x-origin.y+float(ci-cj)*cell
 		for half in [_ribbon_clip(poly,2,diagonal,false),_ribbon_clip(poly,2,diagonal,true)]:
-			for i in range(1,half.size()-1):
-				_tri(st,half[0],half[i],half[i+1],up,under)
+			for i in range(1,half.size()-1): _tri(st,half[0],half[i],half[i+1],up,under)
+
+# Visit each occupied terrain cell once. Splitting the growing polygon list
+# against every global grid line rescanned all earlier cells, making a large
+# county triangle a hundreds-of-milliseconds streaming item.
+func _parking_terrain_fit(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool, exact: bool, h0: float, h1: float, h2: float):
+	var p0: Vector2=a[0]
+	var ab: Vector2=b[0]-p0
+	var ac: Vector2=c[0]-p0
+	var determinant := ab.cross(ac)
+	if absf(determinant)<0.0002: return
+	var gradient := Vector2((h1-h0)*ac.y-(h2-h0)*ab.y,ab.x*(h2-h0)-ac.x*(h1-h0))/determinant
+	var cell: float=terrain.px
+	var origin: Vector2=terrain.origin
+	var min_x := minf(p0.x,minf(b[0].x,c[0].x))
+	var max_x := maxf(p0.x,maxf(b[0].x,c[0].x))
+	var fitted := []
+	var heights := {p0:h0,b[0]:h1,c[0]:h2}
+	var maximum := 0.0
+	var saved := -1
+	for ci in range(floori((min_x-origin.x)/cell),ceili((max_x-origin.x)/cell)):
+		var left := origin.x+float(ci)*cell
+		var column := _ribbon_clip(_ribbon_clip([a,b,c],0,left,true),0,left+cell,false)
+		if column.size()<3: continue
+		var min_y: float=column[0][0].y
+		var max_y := min_y
+		for v in column:
+			min_y=minf(min_y,v[0].y)
+			max_y=maxf(max_y,v[0].y)
+		for cj in range(floori((min_y-origin.y)/cell),ceili((max_y-origin.y)/cell)):
+			var bottom := origin.y+float(cj)*cell
+			var square := _ribbon_clip(_ribbon_clip(column,1,bottom,true),1,bottom+cell,false)
+			if square.size()<3: continue
+			var diagonal := origin.x-origin.y+float(ci-cj)*cell
+			for half in [_ribbon_clip(square,2,diagonal,false),_ribbon_clip(square,2,diagonal,true)]:
+				if half.size()<3: continue
+				fitted.append(half)
+				saved+=half.size()-2
+				if exact or maximum>PARKING_PLANAR_ERROR: continue
+				for v in half:
+					var p: Vector2=v[0]
+					if not heights.has(p): heights[p]=surface_y(p,under)
+					maximum=maxf(maximum,absf(float(heights[p])-h0-gradient.dot(p-p0)))
+	if not exact and maximum<=PARKING_PLANAR_ERROR:
+		_tri(st,a,b,c,up,under)
+		_parking_fit_worst=maxf(_parking_fit_worst,maximum)
+		_parking_fit_saved+=saved
+	else:
+		for half in fitted:
+			for i in range(1,half.size()-1): _tri(st,half[0],half[i],half[i+1],up,under)
 
 # Authored park slabs own their visible paving. Draping another trail ribbon
 # over their stairs produced stretched triangles, stripes and coplanar flicker.
 # Cut the actual footprints, preserving the trail outside the authored paths.
 func _trail_clip_bench_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool) -> void:
 	if not under or _bench_grid.is_empty():
-		_tri_terrain_grid(st,a,b,c,up,under)
+		if not under and st.get_meta("junction_clip", false):
+			_surface_clip_tri(st,a,b,c,up,_junction_clips(Rect2(a[0],Vector2.ZERO).expand(b[0]).expand(c[0])))
+		else:
+			_tri_terrain_grid(st,a,b,c,up,under)
 		return
 	var bounds := Rect2(a[0],Vector2.ZERO).expand(b[0]).expand(c[0])
 	if not _bench_rect.intersects(bounds):
@@ -8818,6 +8985,10 @@ func _trail_clip_bench_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: fl
 # Convex subtraction returns separate convex pieces, never an outer polygon
 # plus a hole that triangulate_polygon would accidentally fill back in.
 func _subtract_walk_quad(subject: PackedVector2Array, clip: PackedVector2Array) -> Array:
+	# A disjoint convex polygon can straddle early clip half-planes. Cutting
+	# those planes before finding its separating edge fragments unchanged
+	# asphalt repeatedly, multiplying both emission and later sidewalk work.
+	if Geometry2D.intersect_polygons(subject,clip).is_empty(): return [subject]
 	var remaining := subject
 	var result := []
 	var area := 0.0
@@ -9107,6 +9278,7 @@ func _ribbon_emit(pi: int, recs: PackedInt32Array, resume := 0) -> Array:
 			var b := line[i + 1]
 			var L := a.distance_to(b)
 			var st := _st(kind, (a + b) / 2, c)
+			st.set_meta("junction_clip", carriage and not deck_line and not _bridge_ribbon_active)
 			st.set_meta("water_ribbon",kind in ["river","riverbank"])
 			if kind == "river" and RIVER_FLAT:
 				st.set_meta("river_flat", true)
@@ -9367,18 +9539,48 @@ func _polys_emit(pi: int, idxs: Array, from := 0, tfrom := 0) -> Array:
 		var idx: PackedInt32Array = _poly_tris.get(tk, PackedInt32Array()) if tfrom > 0 else Geometry2D.triangulate_polygon(pts)
 		var maxe := 3.0 if P[0] in ["junction", "bulbout", "trail"] else DRAPE  # street patches follow the terrain as closely as the ribbons
 		_drape_v = 0.78 if P[0] == "trail" else -1.0  # trail junction patches: the plain asphalt between centre and edge
+		var surface_clips := []
+		if tfrom > 0 and _poly_surface_clips.has(tk):
+			surface_clips = _poly_surface_clips[tk]
+		elif P[0] == "junction":
+			surface_clips = _junction_clips(_surface_bounds(pts), i)
+		elif P[0] == "parking":
+			surface_clips = _walk_clips_for(_surface_bounds(pts))
+			for hole in P[6][i]: surface_clips.append_array(_surface_clip_parts(hole))
+			var building_seen := {}
+			var building_bounds := _surface_bounds(pts)
+			for x in range(_gcell(building_bounds.position).x, _gcell(building_bounds.end).x+1):
+				for z in range(_gcell(building_bounds.position).y, _gcell(building_bounds.end).y+1):
+					for footprint: PackedVector2Array in bld_grid.get(Vector2i(x,z), []):
+						if footprint == _district_keep or building_seen.has(hash(footprint)): continue
+						building_seen[hash(footprint)] = true
+						surface_clips.append_array(_surface_clip_parts(footprint))
+			var seen := {}
+			var bounds := _surface_bounds(pts)
+			for x in range(_gcell(bounds.position).x, _gcell(bounds.end).x+1):
+				for z in range(_gcell(bounds.position).y, _gcell(bounds.end).y+1):
+					for clip: PackedVector2Array in _main_walk_clips.get(Vector2i(x,z), []):
+						if not seen.has(hash(clip)):
+							seen[hash(clip)] = true
+							surface_clips.append(clip)
 		for t in range(tfrom, idx.size(), 3):
-			_drape(st, pts[idx[t]], pts[idx[t + 1]], pts[idx[t + 2]], P[3], 12, maxe, P[0] in STREET_KINDS)
+			if P[0] in ["junction", "parking"]:
+				_surface_clip_tri(st, [pts[idx[t]],pts[idx[t]].x,pts[idx[t]].y,0.0,0.0], [pts[idx[t+1]],pts[idx[t+1]].x,pts[idx[t+1]].y,0.0,0.0], [pts[idx[t+2]],pts[idx[t+2]].x,pts[idx[t+2]].y,0.0,0.0], P[3], surface_clips, P[0]=="parking")
+			else:
+				_drape(st, pts[idx[t]], pts[idx[t + 1]], pts[idx[t + 2]], P[3], 12, maxe, P[0] in STREET_KINDS)
 			if not b32_off and t + 3 < idx.size() and Time.get_ticks_usec() - t_start > ITEM_US:
 				_drape_v = -1.0
 				_poly_tris[tk] = idx
+				_poly_surface_clips[tk] = surface_clips
 				return [_polys_emit.bind(pi, idxs, n, t + 3)]
 		_poly_tris.erase(tk)
+		_poly_surface_clips.erase(tk)
 		tfrom = 0
 		_drape_v = -1.0
 		if n + 1 < idxs.size() and Time.get_ticks_usec() - t_start > ITEM_US:
 			return [_polys_emit.bind(pi, idxs, n + 1)]
 	return []
+var _poly_surface_clips := {}  # clipping candidates reused across streaming budget yields
 var _poly_tris := {}  # b32: [pass, polygon] -> its triangulation while its emit is split over items
 
 var _drape_v := -1.0
@@ -10517,7 +10719,7 @@ func _parked_lots():
 			for q in lot.ring:
 				cx += float(q[0]); cz += float(q[1])
 			in_site = Geometry2D.is_point_in_polygon(Vector2(cx, cz) / maxf(1.0, float(lot.ring.size())), site)
-		if lot.k == "garage" or (n >= PARKED_LOT_CAP and not in_site):
+		if lot.k != "lot" or (n >= PARKED_LOT_CAP and not in_site):
 			continue
 		var ring := PackedVector2Array()
 		for q in lot.ring:
@@ -10555,14 +10757,14 @@ func _parked_lots():
 				n_stalls += 1
 				var e1 := q + perp * 2.6
 				var e2 := q - perp * 2.6
-				if not (Geometry2D.is_point_in_polygon(q, ring) and Geometry2D.is_point_in_polygon(e1, ring) and Geometry2D.is_point_in_polygon(e2, ring)):
+				if not (_on_parking(q) and _on_parking(e1) and _on_parking(e2) and Geometry2D.is_point_in_polygon(q, ring) and Geometry2D.is_point_in_polygon(e1, ring) and Geometry2D.is_point_in_polygon(e2, ring)):
 					continue
 				if _hash01(roundi(q.x * 10.0), roundi(q.y * 10.0), 7) > PARKED_LOT_FILL:
 					continue
 				# b39 fixup: the district ring's keep (b37, against scatter trees; lm_keep rings are also indexed as footprints)
 				# emptied its lot too. The site keeps its cars until set_district_cleared hides them (b36 contract)
 				var dk := _district_keep
-				if not (_free_spot(q, true, dk) and _free_spot(e1, false, dk) and _free_spot(e2, false, dk)) or _on_trail(q) or _in_keep(q, dk) or _in_falls(q):
+				if not (_free_spot(q, false, dk) and _free_spot(e1, false, dk) and _free_spot(e2, false, dk)) or _on_trail(q) or _in_keep(q, dk) or _in_falls(q):
 					continue
 				if _on_street(e1) or _on_street(e2) or _on_street(q + ax * 1.0) or _on_street(q - ax * 1.0):  # b35: no nose or tail in a street
 					continue
@@ -10777,6 +10979,115 @@ func _on_trail(q: Vector2) -> bool:  # within the 4 m asphalt + 0.6 m
 # asphalt layers (doubled surfaces; the caps poked past the patch edge as stray asphalt and stall paint). The patch is
 # the junction's one surface now: a street line ending at a junction vertex ends square there (_butt, "*junction"),
 # and a carriageway piece lying wholly inside a patch is not emitted (_in_jhull). Kept with the build cache.
+# All surface subtraction operates on convex triangles/pieces. A polygon with a hole
+# cannot be fed to triangulate_polygon: it would refill the pavement we just removed.
+func _surface_bounds(poly: PackedVector2Array) -> Rect2:
+	var bounds := Rect2(poly[0], Vector2.ZERO)
+	for p in poly: bounds = bounds.expand(p)
+	return bounds
+
+func _junction_clips(bounds: Rect2, before := 2147483647) -> Array:
+	var out := []
+	var seen := {}
+	var lo := _cell(bounds.position)
+	var hi := _cell(bounds.end)
+	for x in range(lo.x,hi.x+1):
+		for z in range(lo.y,hi.y+1):
+			for i: int in _jhull_grid.get(Vector2i(x,z), []):
+				if i < before and not seen.has(i):
+					seen[i] = true
+					if _surface_bounds(_jhulls[i]).intersects(bounds): out.append(_jhulls[i])
+	return out
+
+func _surface_clip_parts(poly: PackedVector2Array) -> Array:
+	var out := []
+	var idx := Geometry2D.triangulate_polygon(poly)
+	for i in range(0,idx.size(),3): out.append(PackedVector2Array([poly[idx[i]],poly[idx[i+1]],poly[idx[i+2]]]))
+	return out
+
+func _surface_clip_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, clips: Array, parking_fit := false):
+	var bounds := Rect2(a[0],Vector2.ZERO).expand(b[0]).expand(c[0])
+	var pieces := [[PackedVector2Array([a[0],b[0],c[0]]),bounds]]
+	for clip: PackedVector2Array in clips:
+		var clip_bounds := _surface_bounds(clip)
+		if not clip_bounds.intersects(bounds): continue
+		var next := []
+		for record: Array in pieces:
+			if not clip_bounds.intersects(record[1]):
+				next.append(record)
+				continue
+			for remaining: PackedVector2Array in _subtract_walk_quad(record[0],clip):
+				next.append([remaining,_surface_bounds(remaining)])
+		pieces = next
+		if pieces.is_empty(): return
+	for record: Array in pieces:
+		var piece: PackedVector2Array=record[0]
+		for i in range(1,piece.size()-1):
+			_tri_terrain_grid(st,_walk_tri_at(a,b,c,piece[0]),_walk_tri_at(a,b,c,piece[i]),_walk_tri_at(a,b,c,piece[i+1]),up,false,not parking_fit,parking_fit)
+
+const PARKING_PLANAR_ERROR := 0.018
+var _parking_fit_worst := 0.0
+var _parking_fit_saved := 0
+const PARKING_LIFT := 0.095  # above park grass (0.08), below every pedestrian slab
+var _parking_holes := {}  # ring hash -> island rings, preserved from county geometry
+var _parking_grid := {}  # 64 m cells -> county surface-lot rings; cached with world state
+func _on_parking(p: Vector2) -> bool:
+	for ring: PackedVector2Array in _parking_grid.get(_gcell(p), []):
+		if Geometry2D.is_point_in_polygon(p,ring) and not _parking_holes.get(hash(ring), []).any(func(h): return Geometry2D.is_point_in_polygon(p,h)): return true
+	return false
+
+# Survey/crown points may drift across an island edge by decimetres. Keep a
+# real tree near the edge by moving its trunk into that island/verge; reject
+# points deep in asphalt instead of inventing a tree well under them.
+func _parking_tree_spot(p: Vector2) -> Vector2:
+	if not _on_parking(p): return p
+	var best := Vector2.INF
+	var distance := 1.0
+	for ring: PackedVector2Array in _parking_grid.get(_gcell(p), []):
+		for boundary: PackedVector2Array in [ring] + _parking_holes.get(hash(ring), []):
+			for i in boundary.size():
+				var edge := Geometry2D.get_closest_point_to_segment(p,boundary[i],boundary[(i+1)%boundary.size()])
+				var gap := p.distance_to(edge)
+				if gap>distance or gap<0.0001: continue
+				var q := edge+(edge-p).normalized()*0.3
+				if not _on_parking(q) and not _tree_on_road(q) and not _tree_on_walk(q):
+					distance=gap
+					best=q
+	return best
+
+func _parking_surfaces():
+	_parking_fit_worst=0.0
+	_parking_fit_saved=0
+	_parking_grid.clear()
+	_parking_holes.clear()
+	var path := "res://data/parking_lots.json"
+	if not FileAccess.file_exists(path): return
+	var lots = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not lots is Array: return
+	var polys := []
+	var islands := []
+	for lot: Dictionary in lots:
+		if lot.get("k", "") != "lot": continue  # garages/unknown parcels are not ground asphalt
+		var ring := _clean(lot.get("ring", []))
+		if ring.size()>1 and ring[0].distance_squared_to(ring[-1])<0.0025: ring.remove_at(ring.size()-1)
+		if ring.size()<3 or Geometry2D.triangulate_polygon(ring).is_empty(): continue
+		polys.append(ring)
+		var holes := []
+		for raw in lot.get("holes", []):
+			var hole := _clean(raw)
+			if hole.size()>1 and hole[0]==hole[-1]: hole.remove_at(hole.size()-1)
+			if hole.size()>=3: holes.append(hole)
+		_parking_holes[hash(ring)] = holes
+		islands.append(holes)
+		var bounds := _surface_bounds(ring)
+		var lo := _gcell(bounds.position)
+		var hi := _gcell(bounds.end)
+		for x in range(lo.x,hi.x+1):
+			for z in range(lo.y,hi.y+1): _parking_grid.get_or_add(Vector2i(x,z), []).append(ring)
+	_polys("parking",polys,PARKING_LIFT,COL.road)
+	_passes[-1].append(islands)
+	road_stats.parking_surfaces = polys.size()
+
 var _jhulls := []      # junction patch hulls (PackedVector2Array)
 var _jhull_grid := {}  # 32 m cell -> indices into _jhulls
 func _in_jhull(q: Array) -> bool:  # every point of q inside one junction patch
@@ -12652,7 +12963,7 @@ func _pre_inst_drop(path: String):
 		var e = _pre_inst.get(p)
 		if e == null or not WorkerThreadPool.is_task_completed(e[0]):
 			continue
-		WorkerThreadPool.wait_for_task_completion(e[0])
+		LoadGate.wait(e[0])
 		for n: Node in e[1]:
 			n.free()
 		_pre_inst.erase(p)
@@ -12661,7 +12972,7 @@ func _inst(path: String) -> Node:
 	var e = _pre_inst.get(path)
 	if e != null:
 		_pre_inst.erase(path)
-		WorkerThreadPool.wait_for_task_completion(e[0])
+		LoadGate.wait(e[0])
 		if not e[1].is_empty():
 			return e[1][0]
 	return load(path).instantiate()
@@ -12723,6 +13034,7 @@ func _lm_lod1(node: Node3D, inst: Node3D, path: String) -> Array:
 # per-building glbs are threaded-loaded one ring early.
 const DT_CAT := "res://assets/v2/downtown/downtown_catalog.json"
 const DT_HERO_FACADES := "res://data/v3_hero_facades.json"
+const DT_PERSISTENT_STYLES := ["curtain", "hotel", "chamber", "neoclassical", "plaza_tower", "brown_brick", "wells_grid", "marble_fins", "glass", "office"]
 const DT_NEAR := 150.0          # LOD0 inside, LOD1 beyond (per building)
 const DT_PREFETCH := 200.0      # threaded loads start this much farther out
 const DT_CELL := 64.0
@@ -13222,6 +13534,10 @@ func _dt_scene(p: String) -> PackedScene:
 
 func _dt_meshes(n: Node, name: String, begin: float, end: float):
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		# Cull metadata is keyed by the original GLB node path. Streaming renames
+		# meshes for visibility/night filters before applying hero source cleanup.
+		if dt_hero_skins.has(name.trim_suffix("_lod1")) and not m.has_meta("hero_source_node"):
+			m.set_meta("hero_source_node", str(n.get_path_to(m)))
 		m.name = "buildings_dt_" + name  # _win_ok: the night windows overlay (windows.gdshader, UV.x seed)
 		if "dt_p0051_m0087" not in name:
 			m.material_override = _bld_mat()
@@ -13389,7 +13705,8 @@ func _dt_hero_inset(b: Dictionary, host: Node3D):
 					for i in vs.size():
 						vs[i] -= ns[i] * HERO_INSET
 					arr[Mesh.ARRAY_VERTEX] = vs
-				var drop: Array = culls.get("%s:%d" % [host.get_path_to(mi), si], [])
+				var source_node: String = str(mi.get_meta("hero_source_node", str(host.get_path_to(mi))))
+				var drop: Array = culls.get("%s:%d" % [source_node, si], [])
 				var idx = arr[Mesh.ARRAY_INDEX]
 				if not drop.is_empty() and idx is PackedInt32Array and idx.size() > 0:
 					var gone := {}
@@ -13427,7 +13744,7 @@ func _dt_hero_add(b: Dictionary, i0: Node3D, persistent := false, scenes: Dictio
 	if b.slug == "dt_p0051_m0087" or not dt_hero_skins.has(b.slug):
 		return
 	for hero: Dictionary in dt_hero_skins[b.slug]:
-		if (hero.style in ["curtain", "hotel", "chamber", "neoclassical", "plaza_tower", "brown_brick", "wells_grid"]) != persistent:  # persistent skins (whole tile range) and near skins (DT_NEAR) are added separately
+		if (hero.style in DT_PERSISTENT_STYLES) != persistent:  # persistent skins (whole tile range) and near skins (DT_NEAR) are added separately
 			continue
 		var skin_scene: PackedScene = scenes[hero.model] if scenes.has(hero.model) else _dt_scene(hero.model)
 		var skin: Node3D = skin_scene.instantiate()
@@ -13477,7 +13794,7 @@ func _dt_hero_add(b: Dictionary, i0: Node3D, persistent := false, scenes: Dictio
 		finish.metallic = 0.15 if hero.style == "glass" else 0.0
 		finish.roughness = 0.42 if hero.style == "glass" else 0.82
 		for m: MeshInstance3D in skin.find_children("*", "MeshInstance3D", true, false):
-			if hero.style in ["hotel","brown_brick","chamber","neoclassical"]:
+			if hero.style in ["hotel", "brown_brick", "chamber", "neoclassical", "plaza_tower", "wells_grid", "marble_fins", "glass", "office"]:
 				if _hero_masonry == null:
 					_hero_masonry = ShaderMaterial.new()
 					_hero_masonry.shader = load("res://world/hero_masonry.gdshader")
@@ -13513,7 +13830,7 @@ func _dt_far_paths(k: Vector2i) -> Array:
 		if not paths.has(b.lod1): paths.append(b.lod1)
 		if b.slug == "dt_p0051_m0087": continue
 		for hero in dt_hero_skins.get(b.slug, []):
-			if hero.style in ["curtain", "hotel", "chamber", "neoclassical", "plaza_tower", "brown_brick", "wells_grid"] and not paths.has(hero.model):
+			if hero.style in DT_PERSISTENT_STYLES and not paths.has(hero.model):
 				paths.append(hero.model)
 	return paths
 

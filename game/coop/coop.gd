@@ -7,7 +7,7 @@ extends Node3D
 # Devices: player 1 keeps the keyboard, the mouse, touch and pad 0 (the Steam Deck's own controls). Each other player owns
 #   one pad: its actions are runtime copies ("p2_jump", ...) bound to that device only; player 1's "any pad" bindings
 #   (a rebind) narrow to pad 0 while others play. project.godot is never touched.
-# Views: split screen by default (2 on the Deck and phones, 4 on a desktop), or Settings > Display > Shared camera: one
+# Views: split screen by default (up to six views on every device), or Settings > Display > Shared camera: one
 #   view framing everyone, with a calm hop back beside player 1 for whoever drifts too far.
 #   Player 1 keeps the root viewport's current camera (the world streams, the moon and labels follow it); in split mode a
 #   mirror of it renders into player 1's SubViewport and the root viewport's 3D is off. Every split view shares the
@@ -22,11 +22,11 @@ const PLAYER = preload("res://player/player.gd")
 const ENV = preload("res://world/env.gd")
 const FOCUS = preload("res://world/focus.gd")
 const PREFS := "user://coop.json"
-const COLORS := [Color("#E8C547"), Color("#5FC9B8"), Color("#F08A6C"), Color("#B59CF0")]
+const COLORS := [Color("#E8C547"), Color("#5FC9B8"), Color("#F08A6C"), Color("#B59CF0"), Color("#7CB5EE"), Color("#F4A8CB")]
 const INK := Color(0.07, 0.045, 0.03)
 const TEXT := Color(0.97, 0.92, 0.83)
 const SPLIT_SCALE := 0.85     # each split view's 3D resolution vs the single view's
-const SPLIT_SCALE_MANY := 0.7 # b51: ... with 3 or 4 views (quarter-screen views; keeps a Deck playable)
+const SPLIT_SCALE_MANY := 0.7 # b51: ... with 3–6 views (keeps smaller views cheaper)
 const DROP_IDLE := 12.0       # s: a drop-in chooser (a controller pressed A during play) closes if nothing happens
 const SPLIT_LOD := 1.5        # mesh LOD threshold (px) multiplier in split views
 const SPLIT_SHADOW_M := 120.0 # sun shadow reach while split
@@ -65,9 +65,10 @@ var _toast: PanelContainer
 var _why_t := 0                # msec: the last "can't join now" note from a drop-in press
 var _p1_press := {}           # button -> msec: pad 0's last press (a mirror device is ignored)     # device -> bool: the stick returned to centre since the last chooser step
 
-# b51 (Bennett): up to four everywhere, the Deck and phones too (an extra player always needs their own controller).
+# Party Mode shares local riders, input and cameras with exploration co-op.
+# Six seats everywhere; each additional rider still needs its own controller.
 static func max_players() -> int:
-	return 4
+	return 6
 
 static func _prefs() -> Dictionary:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(PREFS)) if FileAccess.file_exists(PREFS) else null
@@ -163,9 +164,13 @@ func _publish_pads():
 func _release_pads():
 	if Engine.has_meta("coop_pads"): Engine.remove_meta("coop_pads")
 
+static func _local_action(action: String) -> bool:
+	var end := action.find("_")
+	return action.begins_with("p") and end > 1 and action.substr(1,end-1).is_valid_int() and int(action.substr(1,end-1)) >= 2
+
 func _narrow_p1():
 	for a in InputMap.get_actions():
-		if String(a).begins_with("p2_") or String(a).begins_with("p3_") or String(a).begins_with("p4_"): continue
+		if _local_action(String(a)): continue
 		for e in InputMap.action_get_events(a):
 			if (e is InputEventJoypadButton or e is InputEventJoypadMotion) and e.device == -1:
 				e.device = 0
@@ -183,7 +188,7 @@ func _make_actions(index: int, device: int):
 	var pre := "p%d_" % index
 	for a in InputMap.get_actions():
 		var n := String(a)
-		if n.begins_with("ui_") or n.begins_with("p2_") or n.begins_with("p3_") or n.begins_with("p4_"): continue
+		if n.begins_with("ui_") or _local_action(n): continue
 		var mine := StringName(pre + n)
 		if InputMap.has_action(mine): InputMap.erase_action(mine)
 		InputMap.add_action(mine, InputMap.action_get_deadzone(a))
@@ -201,7 +206,7 @@ func _drop_actions(index: int):
 # --- joining ----------------------------------------------------------------------------------------------------
 
 func _free_index() -> int:
-	for i in range(2, 5):
+	for i in range(2, max_players() + 1):
 		if not members.any(func(m): return m.index == i): return i
 	return -1
 
@@ -218,7 +223,7 @@ func _slot_choices() -> Array:
 	return out
 
 func join(device: int, slot: int) -> Dictionary:
-	if why_not() != "" or device in members.map(func(m): return m.device): return {}
+	if device <= 0 or why_not() != "" or device in members.map(func(m): return m.device): return {}
 	var index := _free_index()
 	if index < 0: return {}
 	var m := {"index": index, "device": device, "rider": null, "slot": slot, "save": {}, "earned": 0, "dirty": false, "far_t": 0.0}
@@ -253,8 +258,10 @@ func restore_pending():
 func _guest_look(index: int) -> Dictionary:
 	var looks := [{}, {}, {"build": "female", "outfit": "cycling", "hair": "ponytail", "hair_colour": 2, "skin_tone": 2},
 		{"build": "male", "outfit": "furman", "hair": "crop", "hair_colour": 0, "skin_tone": 4},
-		{"build": "female", "outfit": "cycling", "hair": "bob", "hair_colour": 3, "skin_tone": 1}]
-	var a: Dictionary = PLAYER.normalize(looks[clampi(index, 0, 4)])
+		{"build": "female", "outfit": "cycling", "hair": "bob", "hair_colour": 3, "skin_tone": 1},
+		{"build": "male", "outfit": "cycling", "hair": "curly", "hair_colour": 1, "skin_tone": 3},
+		{"build": "female", "outfit": "furman", "hair": "crop", "hair_colour": 0, "skin_tone": 0}]
+	var a: Dictionary = PLAYER.normalize(looks[clampi(index, 0, looks.size()-1)])
 	a.helmet_colour = clampi(index, 0, PLAYER.HELMET_COLOURS.size() - 1)
 	return a
 
@@ -462,7 +469,7 @@ func _refresh_join():
 func _next_chooser_index() -> int:
 	var used := members.map(func(m): return m.index)
 	for d in _choosers: used.append(_choosers[d].index)
-	for i in range(2, 5):
+	for i in range(2, max_players() + 1):
 		if i not in used: return i
 	return -1
 
@@ -532,7 +539,7 @@ func _input(e: InputEvent):
 		get_viewport().set_input_as_handled()
 
 const PAD_GLYPH = preload("res://coop/pad_glyph.gd")
-# b51: the four seats as controller glyphs: P1-P4 in their colors, filled = playing, pulsing outline = press A to join.
+# The six seats as controller glyphs: P1-P6 in their colors, filled = playing, pulsing outline = press A to join.
 func pad_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.name = "Seats"
@@ -672,7 +679,9 @@ func _physics_process(dt: float):
 	var p1: Node3D = main.me()
 	if p1 == null: return
 	var at := p1.global_position
-	var jumped := _p1_last.is_finite() and at.distance_to(_p1_last) > TELEPORT_M
+	var party := main.get_node_or_null("Party")
+	var competing: bool = party != null and party.engaged()
+	var jumped := not competing and _p1_last.is_finite() and at.distance_to(_p1_last) > TELEPORT_M
 	_p1_last = at
 	var paused_world: bool = ControllerUI.blocks_gameplay() or (main.cutscenes != null and main.cutscenes.active())
 	for m in members:
@@ -690,7 +699,7 @@ func _physics_process(dt: float):
 			r.velocity = Vector3.ZERO
 			m.note = "Back toward town"
 			m.note_t = 3.0
-		if shared:
+		if shared and not competing:
 			m.far_t = m.far_t + dt if d > LEASH_HARD else 0.0
 			if d > LEASH_SOFT and d <= LEASH_HARD:
 				m.note = "Head back to the group"
@@ -883,6 +892,13 @@ func _rects(n: int, s: Vector2) -> Array:
 		4:
 			var v := (s.y - gap) * 0.5
 			return [Rect2(0, 0, h, v), Rect2(h + gap, 0, h, v), Rect2(0, v + gap, h, v), Rect2(h + gap, v + gap, h, v)]
+	if n in [5,6]:
+		var cols := 3 if s.x >= s.y else 2
+		var rows := 2 if cols == 3 else 3
+		var cell := Vector2((s.x-gap*(cols-1))/cols,(s.y-gap*(rows-1))/rows)
+		var out := []
+		for i in n: out.append(Rect2(Vector2(i%cols,i/cols)*(cell+Vector2.ONE*gap),cell))
+		return out
 	return [Rect2(Vector2.ZERO, s)]
 
 func _layout():
@@ -1100,6 +1116,11 @@ func _tag_view(m: Dictionary):  # the small pill at the top-left of a co-op play
 func _corner_pill(box: Control):
 	var pill: Control = box.get_node("Pill")
 	var k := hud_scale()
+	var party := main.get_node_or_null("Party")
+	if party and party.engaged():
+		var minimum := pill.get_combined_minimum_size()
+		k = minf(k, minf((box.size.x-28.0)/maxf(1.0,minimum.x), (box.size.y-24.0)/maxf(1.0,minimum.y)))
+		pill.reset_size()
 	pill.scale = Vector2(k, k)
 	var note: Control = box.get_node("Note")
 	note.scale = Vector2(k, k)
@@ -1115,6 +1136,9 @@ func _bucks_of(m: Dictionary) -> int:
 	return int(m.save.get("bucks", 0)) if not m.save.is_empty() else int(m.earned)
 
 func _line_of(m: Dictionary, short := false) -> String:
+	var party := main.get_node_or_null("Party") if main else null
+	if party and party.engaged():
+		return "P%d\n%s" % [m.index, party.rider_status(m.rider)]
 	if short:  # b51: a quarter view (640 x 400 on a Deck)
 		return "P%d · %s · %d Bucks" % [m.index, "Guest" if m.slot == 0 else "Slot %d" % m.slot, _bucks_of(m)]
 	var who := "Player %d · Guest" % m.index if m.slot == 0 else "Player %d · Slot %d" % [m.index, m.slot]
@@ -1122,6 +1146,9 @@ func _line_of(m: Dictionary, short := false) -> String:
 
 func _tick_pills():
 	var dt := get_process_delta_time()
+	var party := main.get_node_or_null("Party")
+	var competing: bool = party != null and party.engaged()
+	var results: bool = competing and party.state.get("phase","")=="results"
 	var waiting: bool = ControllerUI.blocks_gameplay() or (main.cutscenes and main.cutscenes.active())
 	for m in members:
 		m.note_t = maxf(0.0, float(m.get("note_t", 0.0)) - dt)
@@ -1129,7 +1156,8 @@ func _tick_pills():
 		if note == "" and waiting: note = "Player 1 has the floor. Back in a moment."
 		if m.get("view") and is_instance_valid(m.view.box) and m.view.box.has_node("Pill"):
 			m.view.box.get_node("Pill/Text").text = _line_of(m, m.view.box.size.x < 760.0)
-			m.view.box.get_node("Note").text = note
+			m.view.box.get_node("Pill").visible = not results
+			m.view.box.get_node("Note").text = "" if competing else note
 			_corner_pill(m.view.box)
 	# shared camera (or a full view): one pill per co-op player, bottom left, over player 1's HUD
 	var want := shared or not _split
@@ -1141,7 +1169,7 @@ func _tick_pills():
 		_pills.add_theme_constant_override("separation", 6)
 		_pill_layer.add_child(_pills)
 	if is_instance_valid(_pill_layer):
-		_pill_layer.visible = want and not get_tree().paused and main.menus and main.menus.title_ui == null and not (main.cutscenes and main.cutscenes.active())
+		_pill_layer.visible = want and not results and not get_tree().paused and main.menus and main.menus.title_ui == null and not (main.cutscenes and main.cutscenes.active())
 		while _pills.get_child_count() < members.size():
 			var l := Label.new()
 			l.add_theme_font_size_override("font_size", 17)
@@ -1156,7 +1184,7 @@ func _tick_pills():
 			var m: Dictionary = members[i]
 			var l: Label = _pills.get_child(i)
 			var note := String(m.get("note", "")) if float(m.get("note_t", 0.0)) > 0.0 else ""
-			l.text = _line_of(m) + ("  ·  " + note if note != "" else "")
+			l.text = _line_of(m) + ("  ·  " + note if note != "" and not competing else "")
 			l.add_theme_color_override("font_color", COLORS[m.index - 1])
 		var s: Vector2 = main.get_viewport().get_visible_rect().size
 		_pills.position = Vector2(20, s.y - 40.0 - 26.0 * members.size())

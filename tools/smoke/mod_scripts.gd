@@ -31,3 +31,7 @@ func run(s) -> void:
 		var ps = load(p)
 		if not (ps is PackedScene) or not ps.can_instantiate(): scenes.append(p)
 	s.check(scenes.is_empty(), "entry scenes load (main, compact_main, launcher)%s" % s.list(scenes))
+
+	var party = load("res://party/competition.gd")
+	var safe: Dictionary = party.normalized_config({"build":"unfair", "vehicle":"plane", "duration":9999})
+	s.check(safe.build == "balanced" and safe.vehicle == "bike" and safe.duration == 300.0 and party.LOADOUTS.nimble.hops == 3, "Competitive loadouts constrain vehicles, duration and hop budget")

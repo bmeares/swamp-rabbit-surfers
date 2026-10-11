@@ -181,7 +181,7 @@ func _ready():
 	_build_clock()
 	if _force_touch or TOUCH.wanted():
 		touch = TOUCH.new()
-		root.add_child(touch)
+		add_child(touch)
 		device = "touch"
 	_layout()
 	get_viewport().size_changed.connect(_layout)
@@ -563,9 +563,13 @@ func _process_body(dt: float):
 	if not visible:
 		return
 	_tick_clock()
-	root.visible = not modal and (not main.lifestyle or main.lifestyle.concert_return.is_empty())
+	var party := main.get_node_or_null("Party")
+	var competing: bool = party != null and party.engaged()
+	root.visible = not modal and not competing and (not main.lifestyle or main.lifestyle.concert_return.is_empty())
 	if touch:
 		touch.visible = not modal
+	if competing:
+		return
 	# resting: fade out after 4 s without input; any input brings it back
 	var resting: bool = p.get("parked") == true or (ex != null and ex.sit != null and ex.sit.get("seated") == true) \
 		or (main.content != null and (main.content.get("sitting") == true or not main.content.get("hammock").is_empty()))

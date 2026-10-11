@@ -66,6 +66,7 @@ func bind() -> bool:
 				main = n
 		if main == null:
 			return false
+	if preload("res://party/input_guard.gd").competition_active(main): return false
 	var w: Node3D = main.get_node_or_null("World")
 	if w == null or w.terrain == null or main.env == null:
 		return false

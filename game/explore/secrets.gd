@@ -112,6 +112,7 @@ func toast(kicker: String, title: String, line := "", secs := 3.6):
 	if ex and ex.has_method("show_toast") and ex.toast: ex.show_toast(kicker, title, line, secs)
 
 func can_collect(p: Node3D) -> bool:
+	if preload("res://party/input_guard.gd").competition_active(main): return false
 	if p == null or main.travel_pending or main.begin_pending or get_tree().paused: return false
 	if main.menus == null or main.menus.title_ui != null or ControllerUI.blocks_gameplay(): return false
 	if p.get("mode") == "plane" or (main.lifestyle and main.lifestyle.inside): return false
@@ -265,6 +266,8 @@ func _process(dt: float):
 	if _unpark and not main.travel_pending:
 		_unpark = false
 		p.parked = false
+	if preload("res://party/input_guard.gd").competition_active(main):
+		return
 	if not look.is_empty():
 		_pan(p, dt)
 		return

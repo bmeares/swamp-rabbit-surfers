@@ -12,6 +12,10 @@ uniform vec3 leaf_color2 : source_color = vec3(0.42, 0.56, 0.24);
 uniform vec3 bloom_color : source_color = vec3(0.85, 0.4, 0.55);
 uniform float bloom = 0.0;
 uniform vec3 bark_color : source_color = vec3(0.35, 0.29, 0.24);
+// Close detail fades before the full-tree/LOD1 handoff; no alpha or added geometry.
+uniform float bark_detail = 0.16;
+uniform float bark_peel = 0.0;
+varying vec3 detail_pos;
 uniform float top_light = 0.35;      // tops brighter / warmer, undersides darker (the A Short Hike puff read)
 uniform float ao_strength = 0.75;
 uniform float leaf_roughness = 0.85;
@@ -44,6 +48,7 @@ varying float varv;
 varying float bloomv;
 
 void vertex() {
+	detail_pos = VERTEX;
 	float w = COLOR.r;
 	leafv = COLOR.b;
 	aov = COLOR.g;
@@ -51,7 +56,7 @@ void vertex() {
 	float ih = fract(sin(dot(base.xz, vec2(12.9898, 78.233))) * 43758.5453);
 	varv = fract(COLOR.a + ih * 0.618);
 	float bh = fract(COLOR.a * 7.31 + ih * 3.7);
-	bloomv = step(bh, bloom) * leafv;
+	bloomv = bloom > 0.0 && bh < bloom ? leafv : 0.0;  // zero bloom never flowers, including hash == 0
 	// per-tree width / height spread, identical to world/impostor.gdshader's `variety` (the tiers hand over without a jump)
 	float h1 = fract(sin(dot(base.xz, vec2(12.9898, 78.233))) * 43758.5453);
 	float h2 = fract(sin(dot(base.xz, vec2(39.3468, 11.135))) * 24634.6345);
@@ -90,18 +95,33 @@ void vertex() {
 void fragment() {
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float u = up * 0.5 + 0.5;
+	float close_detail = 1.0 - smoothstep(12.0, 30.0, length(VERTEX));
+	// Tree-local coordinates keep bark and clustered foliage fixed during sway.
+	vec3 grain_pos = detail_pos * vec3(17.0, 23.0, 19.0);
+	float grain_filter = 1.0 - smoothstep(0.5, 1.6, max(length(dFdx(grain_pos)), length(dFdy(grain_pos))));
+	float grain = 0.0;
+	if (close_detail > 0.0 && grain_filter > 0.0 && leafv > 0.5) {
+		grain = sin(grain_pos.x + sin(grain_pos.z)) * sin(grain_pos.y + grain_pos.z);
+	}
+
 	vec3 c;
 	if (leafv > 0.5) {
 		c = mix(leaf_color, leaf_color2, varv);
 		c = mix(c, bloom_color, bloomv);
 		c *= (0.84 + 0.32 * varv) * (1.0 - top_light * 0.5 + top_light * u);  // clusters differ in shade, tops lit
 		c *= mix(1.0, aov, ao_strength);
+		c *= 1.0 + grain * 0.04 * grain_filter * close_detail * (1.0 - bloomv * 0.65);
 		BACKLIGHT = c * backlight;
 		RIM = rim;
 		RIM_TINT = 0.6;
 		ROUGHNESS = leaf_roughness;
 	} else {
 		c = bark_color * (0.6 + 0.4 * aov) * (0.92 + 0.16 * varv);
+		if (close_detail > 0.0 && grain_filter > 0.0) {
+			float grooves = sin(detail_pos.x * 43.0 + sin(detail_pos.z * 31.0) + detail_pos.y * 1.7);
+			float peel = sin(detail_pos.y * 26.0 + sin(detail_pos.x * 11.0 + detail_pos.z * 13.0));
+			c *= 1.0 + mix(grooves, peel, bark_peel) * bark_detail * grain_filter * close_detail;
+		}
 		ROUGHNESS = 0.95;
 	}
 	ALBEDO = mix(c, vec3(0.9, 0.92, 0.96), weather_snow * smoothstep(0.2, 0.7, up) * 0.75);

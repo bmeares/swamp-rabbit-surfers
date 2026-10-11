@@ -171,6 +171,9 @@ func sample(frames_n := 120) -> Dictionary:
 				"collider_late":wb._bc_late.size() if wb else -1,
 				"slow_steps":wb.slow_steps.slice(maxi(0,wb.slow_steps.size()-5)) if wb else []})
 	var avg := _mean(dts)
+	# On macOS with canvas stretch, ViewportTexture's reported width can be
+	# scaled a second time. Read the presented image after timing has finished.
+	var output_size := root.get_texture().get_image().get_size()
 	return {"fps": snappedf(1000.0 / avg, 0.1), "avg_ms": snappedf(avg, 0.01), "p95_ms": snappedf(_pct(dts, 0.95), 0.01),
 		"max_ms": snappedf(_pct(dts, 1.0), 0.01), "proc_ms": snappedf(_mean(proc), 0.01), "proc_max_ms": snappedf(_pct(proc, 1.0), 0.01),
 		"phys_ms": snappedf(_mean(phys), 0.01), "phys_max_ms": snappedf(_pct(phys, 1.0), 0.01),
@@ -187,8 +190,8 @@ func sample(frames_n := 120) -> Dictionary:
 		"objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		"primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"quality": main.ENV.load_quality() if main else "", "renderer": RenderingServer.get_current_rendering_method(),
-		"output_px": [root.get_viewport().get_texture().get_width(), root.get_viewport().get_texture().get_height()],
-		"internal_px": [roundi(root.get_viewport().get_texture().get_width() * root.scaling_3d_scale), roundi(root.get_viewport().get_texture().get_height() * root.scaling_3d_scale)],
+		"output_px": [output_size.x, output_size.y],
+		"internal_px": [roundi(output_size.x * root.scaling_3d_scale), roundi(output_size.y * root.scaling_3d_scale)],
 		"static_memory_mb": snappedf(OS.get_static_memory_usage() / 1048576.0, 0.1),
 		"video_memory_mb": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
 		"size": str(root.get_viewport().get_visible_rect().size), "spikes_over_33ms":spikes}
@@ -732,7 +735,7 @@ func _initialize():
 	# launch-to-title: engine start (Time ticks start with the process) to the title screen being up
 	frametimes["launch_to_title_ms"] = Time.get_ticks_msec()
 	print("LAUNCH to title %d ms (quality %s, renderer %s)" % [Time.get_ticks_msec(), main.ENV.load_quality(), RenderingServer.get_current_rendering_method()])
-	w = main.get_node("World")
+	w = main.get_node_or_null("World")  # The title no longer constructs the city; begin() below does.
 	root.get_node("Weather").force("clear")
 	await settle(8.0)
 	if want("title_screen"):
@@ -773,6 +776,7 @@ func _initialize():
 	_cont_on = true
 	_cont_sample(tc)
 	await main.begin(false)
+	w = main.get_node("World")
 	_cont_on = false
 	frametimes["continue_to_play_ms"] = Time.get_ticks_msec() - tc
 	frametimes["continue_frames"] = _cont_stats

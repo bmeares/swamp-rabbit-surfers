@@ -229,6 +229,7 @@ func _process(dt: float):
 	if _tick <= 0.0:
 		_tick = 0.5
 		_stream(here)
+	if preload("res://party/input_guard.gd").competition_active(main): return
 	if sec == null or not sec.can_collect(p) or p.parked: return
 	for id in order:
 		if not is_instance_valid(built.get(id)): continue
@@ -376,7 +377,7 @@ func _physics_process(dt: float):
 	if p == null:
 		ride = {}
 		return
-	if main.travel_pending or main.cutscenes and main.cutscenes.active():  # map travel or a scene takes over
+	if preload("res://party/input_guard.gd").competition_active(main) or main.travel_pending or main.cutscenes and main.cutscenes.active():  # map travel or a scene takes over
 		ride = {}
 		p.hold_clip = ""
 		p.parked = false

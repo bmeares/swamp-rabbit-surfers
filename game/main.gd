@@ -140,6 +140,7 @@ func _ready():
 	spawner.spawn_path = ^"../Players"
 	spawner.spawn_function = _spawn_player
 	add_child(spawner)
+	competitive_party()  # Same RPC path on hosts and guests, including guests who join during a round.
 	if FileAccess.file_exists(SLOT_INDEX):
 		var index = JSON.parse_string(FileAccess.get_file_as_string(SLOT_INDEX))
 		if index is Dictionary: SAVE = "user://slot_%d.json" % clampi(int(index.get("active", 1)), 1, 6)
@@ -293,8 +294,12 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	print("GAMEPLAY ready")
 	local_coop()  # b51: always there in play, so an extra controller's A press can drop in
 	if get_tree().has_meta("coop_pending"): local_coop().restore_pending()  # b48: players who joined on the title
+	if get_tree().has_meta("party_pending"):
+		get_tree().remove_meta("party_pending")
+		competitive_party().open_menu.call_deferred()
 
 func to_title():
+	competitive_party().stop_round()
 	if lifestyle:
 		lifestyle.actions.stop()
 		lifestyle.end_story_concert()
@@ -317,6 +322,7 @@ func save_time():
 	if rider:
 		var pos: Vector3 = lifestyle.outside.origin if lifestyle and lifestyle.inside else rider.global_position
 		if lifestyle and not lifestyle.concert_return.is_empty(): pos = lifestyle.concert_return.transform.origin
+		if is_instance_valid(party) and not party.state.is_empty(): pos = party.exploration_position(rider)
 		save.position = [pos.x, pos.y, pos.z]
 	if econ.has(multiplayer.get_unique_id()):
 		econ[multiplayer.get_unique_id()].time = save.time
@@ -337,6 +343,7 @@ func _notification(what):
 # every node of the streamed world, its MultiMeshes and physics shapes first, which took Bennett's laptop a long
 # time. Phones, the web and headless checks quit the normal way.
 func quit_now():
+	competitive_party().stop_round()
 	save_time()
 	if coop: coop.save_profiles()  # b48: local co-op players on a game slot keep what they earned
 	if not OS.has_feature("mobile") and not OS.has_feature("web") and DisplayServer.get_name() != "headless":
@@ -705,6 +712,15 @@ func _on_left(id):
 # b48 LOCAL CO-OP (coop/coop.gd): extra riders on this instance, each on its own pad, in split views or one shared view.
 # Created on first use (Pause / title "Add player"); never online (net co-op keeps one rider per instance).
 var coop: Node
+var party: Node
+func competitive_party() -> Node:
+	if not is_instance_valid(party):
+		party = load("res://party/competition.gd").new()
+		party.name = "Party"
+		party.main = self
+		add_child(party)
+	return party
+
 func local_coop() -> Node:
 	if coop == null:
 		coop = load("res://coop/coop.gd").new()
@@ -726,6 +742,7 @@ func leave_online() -> bool:
 	var net := get_node_or_null("/root/Net")
 	var peer := multiplayer.multiplayer_peer
 	if peer == null or peer is OfflineMultiplayerPeer: return false
+	competitive_party().stop_round()
 	var was_host := multiplayer.is_server()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()  # first: the old peer's disconnect signals never reach net.gd
 	peer.close()
@@ -1272,6 +1289,7 @@ func busy(id: int) -> bool:
 		or (has_node("/root/Interact") and get_node("/root/Interact").glide.active)  # shared activity-busy state (travel has its own story-only rule)
 
 func _travel_allowed(id: int) -> bool:
+	if is_instance_valid(party) and not party.state.is_empty(): return false
 	var account: Dictionary = econ.get(id, save if id == multiplayer.get_unique_id() else {})
 	var quests: Dictionary = account.get("quests", {})
 	for chapter in preload("res://content/content.gd").STORY_CHAIN:
@@ -1542,6 +1560,7 @@ func _physics_process(dt):
 func _physics_process_body(dt):
 	clock += dt
 	_keep_in_focus(dt)
+	if is_instance_valid(party) and not party.state.is_empty(): return
 	if freecam:
 		_fly_cam(dt)
 	if not multiplayer.is_server():
@@ -1769,6 +1788,8 @@ func _shoulder_captured() -> bool:
 
 # b36 STAGE: group "map_blockers", map_blocked() -> String: "" = allowed, else the toast (Steve's mission: no map at all).
 func map_block_reason() -> String:
+	if party != null and party.engaged():
+		return "Finish the round or return to exploring to open the map."
 	for n in get_tree().get_nodes_in_group("map_blockers"):
 		if n.has_method("map_blocked"):
 			var why: String = n.map_blocked()
@@ -1815,6 +1836,13 @@ func _process_body(_dt: float):
 		return
 	if Input.is_action_just_pressed("pause") and _pause_escape_frame != Engine.get_process_frames():
 		menus.toggle_pause()
+	if is_instance_valid(party) and not party.state.is_empty():
+		# Match actions belong to the rider's own controller. Do not also open
+		# a shop, map, conversation, or the Actions menu with the same buttons.
+		hud_prompt = ""
+		shop.visible = false
+		arrow.visible = false
+		return
 	var ix := get_node_or_null("/root/Interact")
 	var photo: bool = ix != null and ix.get("explore") != null and ix.explore.photo != null and ix.explore.photo.active
 	hud.get_parent().visible = p != null and menus.title_ui == null and not photo

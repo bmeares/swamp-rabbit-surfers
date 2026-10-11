@@ -8,6 +8,9 @@ void fragment(){
  float along=abs(n.x)>abs(n.z)?world.z:world.x;
  vec2 p=vec2(along,world.y);
  vec3 col=tint;
+ // Facade vertices preserve the authored glass/stone/brick colours. Cool blue
+ // panes get a reflective finish; mortar stays on warm masonry only.
+ bool glass=tint.b>tint.r+.035 && tint.g>tint.r+.02;
  bool brick=tint.r>tint.g*1.25 && tint.r>tint.b*1.2;
  if(brick){
   float row=floor(p.y/.075);
@@ -17,12 +20,14 @@ void fragment(){
   vec3 mortar=vec3(.57,.50,.43);
   float detail=1.0-smoothstep(.35,.85,max(aa.x,aa.y));
   col=mix(mix(tint,mortar,.10),mix(mortar,tint,body),detail);
- }else if(min(tint.r,min(tint.g,tint.b))>.55){
+ }else if(!glass && min(tint.r,min(tint.g,tint.b))>.55){
   vec2 cell=fract(p/vec2(1.2,.45));
   vec2 aa=max(fwidth(p/vec2(1.2,.45)),vec2(.001));
   float body=smoothstep(.005,.005+aa.x,cell.x)*smoothstep(.008,.008+aa.y,cell.y);
   float detail=1.0-smoothstep(.35,.85,max(aa.x,aa.y));
   col*=mix(.98,mix(.87,1.0,body),detail);
  }
- ALBEDO=col;ROUGHNESS=.88;
+ ALBEDO=col;
+ ROUGHNESS=glass ? .26 : .88;
+ SPECULAR=glass ? .65 : .28;
 }
