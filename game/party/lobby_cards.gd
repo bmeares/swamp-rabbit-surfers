@@ -115,12 +115,15 @@ func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, pa
   summary.mouse_filter=Control.MOUSE_FILTER_IGNORE
   summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL
   summary.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+  summary.add_theme_constant_override("separation",roundi(2*dp))
   content.add_child(summary)
-  for name in ["Name","Kind","Ride"]:
+  for name in ["Name","Ride"]:
    var label:=Label.new()
    label.name=name
    label.mouse_filter=Control.MOUSE_FILTER_IGNORE
-   label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+   label.autowrap_mode=TextServer.AUTOWRAP_OFF
+   label.clip_text=true
+   label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
    label.add_theme_font_size_override("font_size",roundi((18 if name=="Name" else 14)*dp))
    label.add_theme_color_override("font_color",party.COLORS[index] if name=="Name" else Color("dfd2bd"))
    summary.add_child(label)
@@ -201,9 +204,8 @@ func _render_card(index: int):
  var ride_index:=maxi(0,VEHICLES.find(card.get("vehicle","bike")))
  buttons[index].text=""
  var summary: Node=buttons[index].get_node("Content/Summary")
- summary.get_node("Name").text="%d · %s" % [index+1,name]
- summary.get_node("Kind").text="Human" if kind=="human" else "%s CPU" % str(card.get("difficulty","normal")).capitalize() if kind=="bot" else "Press Start to join"
- summary.get_node("Ride").text=RIDES[ride_index]+" · "+str(card.get("build","balanced")).capitalize() if kind!="open" else "Select to add a CPU"
+ summary.get_node("Name").text="%d · CPU · %s" % [index+1,str(card.get("difficulty","normal")).capitalize()] if kind=="bot" else "%d · %s" % [index+1,name if kind=="human" else "Open seat"]
+ summary.get_node("Ride").text=RIDES[ride_index]+" · "+str(card.get("build","balanced")).capitalize() if kind!="open" else "Select to add CPU"
  var portrait: TextureRect=buttons[index].get_node("Content/Portrait")
  portrait.visible=kind!="open"
  if kind!="open": portraits.request(portrait,look)

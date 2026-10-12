@@ -7,6 +7,12 @@ func frames(count:=5):
 func ok(condition: bool,label: String):
  print("PARTY_STAGING ","PASS " if condition else "FAIL ",label)
  if not condition: fails+=1
+func check_card_labels(cards, context: String):
+ for card: Button in cards.buttons:
+  var bounds: Rect2=card.get_global_rect()
+  for label: Label in card.find_children("*","Label",true,false):
+   if label.is_visible_in_tree():
+    ok(bounds.encloses(label.get_global_rect()),"%s %s/%s text stays inside card" % [context,card.name,label.name])
 func tap(device: int, button: int):
  for pressed in [true,false]:
   var event:=InputEventJoypadButton.new()
@@ -71,6 +77,19 @@ func run():
   var scroll: ScrollContainer=staging.find_child("LobbyScroll",true,false)
   ok(scroll.get_global_rect().grow(1).encloses(cards.grid.get_global_rect()),"%s all six character cards are visible together" % scale)
   ok(visible.encloses(staging.find_child("StartParty",true,false).get_global_rect()),"%s Start remains visible" % scale)
+  check_card_labels(cards,scale+" open seats")
+  staging.find_child("FillCPUs",true,false).pressed.emit()
+  for i in range(1,6):
+   cards.cards[i].vehicle="cargo_bike"
+   cards.cards[i].build="balanced"
+   cards.cards[i].difficulty="normal"
+  cards.refresh()
+  await frames(8)
+  check_card_labels(cards,scale+" six riders")
+  ok(scroll.get_global_rect().grow(1).encloses(cards.grid.get_global_rect()),"%s filled roster stays visible together" % scale)
+  ok(cards.buttons.slice(1).all(func(button): return "Normal" in button.get_node("Content/Summary/Name").text),"CPU difficulty remains visible in each card title")
+  cards.cpu_toggle.button_pressed=false
+  await frames()
   await shot("staging_"+scale.to_lower(),cards.portraits)
   if scale=="Standard":
    ok(render_dir=="" or cards.buttons.all(func(button): return button.get_node("Content/Portrait").texture!=null),"native cards show actual chosen wardrobe portraits")
