@@ -8,9 +8,9 @@ const ARENA_CAMERA = preload("res://party/arena_camera.gd")
 const PLAYLIST = preload("res://party/playlist.gd")
 const RESULTS_SECONDS := 4.0
 const MAX_PLAYERS := 6
-const CIRCUIT := ["race","bumper","shootout","ctf","soccer","jetpack_race","jetpack_battle"]
-const STAGE_NAMES := {"race":"Ring race","bumper":"Rooftop bumper bikes","shootout":"Toy shootout","ctf":"Capture the flag","soccer":"Playground soccer","jetpack_race":"Jetpack ring race","jetpack_battle":"Jetpack toy battle"}
-const STAGE_GOALS := {"race":"Follow the rings in order · First to finish wins","bumper":"Bump friends off the roof · Last rider wins","shootout":"Touch toy racks to collect · First to %d tags wins","ctf":"Bring the other flag home · Keep your flag safe","soccer":"Kick into the other goal · Work with your team","jetpack_race":"Fly through rings in order · First to finish wins","jetpack_battle":"Fly and tag friends with toys · First to %d tags wins"}
+const CIRCUIT := ["race","bumper","shootout","ctf","soccer","jetpack_race","jetpack_battle","manhunt","crown_chase","bulldog"]
+const STAGE_NAMES := {"race":"Ring race","bumper":"Rooftop bumper bikes","shootout":"Toy shootout","ctf":"Capture the flag","soccer":"Playground soccer","jetpack_race":"Jetpack ring race","jetpack_battle":"Jetpack toy battle","manhunt":"Manhunt","crown_chase":"Crown Chase","bulldog":"Sharks & Minnows"}
+const STAGE_GOALS := {"race":"Follow the rings in order · First to finish wins","bumper":"Bump friends off the roof · Last rider wins","shootout":"Touch toy racks to collect · First to %d tags wins","ctf":"Bring the other flag home · Keep your flag safe","soccer":"Kick into the other goal · Work with your team","jetpack_race":"Fly through rings in order · First to finish wins","jetpack_battle":"Fly and tag friends with toys · First to %d tags wins","manhunt":"Hide for 4s · Tagged hiders join the search · Last hider or timer survivors win","crown_chase":"Contact or dive to steal · Hold the crown when time runs out","bulldog":"Cross the safe ends · Dodge foam balls + toy car · Tagged runners become sharks"}
 const LOADOUTS := {
  "balanced": {"speed":14.0,"accel":18.0,"turn":120.0,"hops":2},
  "nimble": {"speed":12.0,"accel":21.0,"turn":155.0,"hops":3},
@@ -23,7 +23,7 @@ const TOWER_ROOF_Y := 76.68
 const TOWER := Vector3(51, 82.6, -87)
 # Open Unity Park lawn; all stations/spawns stay inside this playable footprint.
 const SHOOTOUT_CENTER := Vector2(-950,-455)
-const SHOOTOUT_RADIUS := 18.0
+const SHOOTOUT_RADIUS := 40.0
 const COURSES := {
  "falls": {"name":"Falls Park dash", "points":[Vector2(-130,-181.9),Vector2(-103.6,-126.4),Vector2(-75.8,-86.6),Vector2(-54,-54.4),Vector2(-28.7,-16.8),Vector2(-12.6,5.5),Vector2(-4.1,27.6),Vector2(-20.9,58.4),Vector2(-38,97.6),Vector2(-63.7,126)]},
  "downtown": {"name":"Main Street sprint", "points":[Vector2(1.2,-81.5),Vector2(12.6,-101.1),Vector2(19.5,-115),Vector2(59.8,-222.6),Vector2(70.1,-250.2),Vector2(80.2,-277.2),Vector2(96.3,-320.3),Vector2(103.2,-338.6),Vector2(116.2,-373.4),Vector2(135.9,-426.2),Vector2(149.2,-461.6)]},
@@ -60,6 +60,7 @@ var _sync := 0.0
 var _clock := 0.0
 var _arena_camera: Node
 var _camera_view_override := "" # This device may change views without changing host rules.
+var _playground_games: RefCounted
 var _team_games: RefCounted
 var _jetpack_games: RefCounted
 var _bonks=preload("res://party/bonks.gd").new()
@@ -356,6 +357,9 @@ func _race_ground(p: Vector2) -> Vector3:
 
 func _game_module() -> RefCounted:
  var kind: String=state.get("kind","")
+ if kind in ["manhunt","crown_chase","bulldog"]:
+  if _playground_games==null: _playground_games=load("res://party/playground_games.gd").new(self)
+  return _playground_games
  if kind in ["ctf","soccer"]:
   if _team_games==null: _team_games=load("res://party/team_games.gd").new(self)
   return _team_games
@@ -406,6 +410,7 @@ func _prepare():
   if state.kind=="shootout": _shootout_stats(r)
   if module: module.prepare_rider(r,state.roster[id])
   r.party_locked = state.phase != "playing" or bool(state.get("circuit_paused",false)) or bool(state.roster[id].eliminated)
+  if state.kind=="manhunt" and state.roster[id].get("searcher",false) and float(state.get("playground",{}).get("headstart",0))>0: r.party_locked=true
   if state.kind=="shootout":
    var weapon_kind: String = state.roster[id].weapon
    var toy: Node3D = r.get_node_or_null("PartyToy")
@@ -601,6 +606,7 @@ func drive_config(r: Node, base: Dictionary) -> Dictionary:
  if not active() or not state.roster.has(_id(r)): return base
  var m := base.duplicate()
  var cfg: Dictionary = r.party_stats
+ if state.kind in ["soccer","ctf"]: cfg=_game_module().drive_config(r,base)
  for key in ["speed","accel","turn"]: m[key] = cfg.get(key,base[key])
  var d: Dictionary = state.roster[_id(r)]
  m.speed *= 1.35 if float(d.boost)>0 else (0.72 if float(d.slow)>0 else 1.0)
@@ -610,10 +616,19 @@ func rider_action(r: Node, action: String):
  if not active() or state.phase != "playing" or state.get("circuit_paused",false): return
  var id := _id(r)
  if _authority(): _action(id,action)
+ elif state.kind in ["manhunt","crown_chase","bulldog"]:
+  playground_action_up.rpc_id(1,id,action,int(state.round))
  elif state.kind=="jetpack_battle" and action=="use":
   var aim: Vector3=-r.cam.global_basis.z if is_instance_valid(r.cam) else -r.global_basis.z
   flight_shot_up.rpc_id(1,aim.normalized())
  else: action_up.rpc_id(1,action)
+
+@rpc("any_peer","call_remote","reliable")
+func playground_action_up(id: String, action: String, round_id: int):
+ if not _authority() or state.get("kind","") not in ["manhunt","crown_chase","bulldog"] or int(state.get("round",-1))!=round_id: return
+ var rider: Node=_riders().get(id)
+ if not is_instance_valid(rider) or rider.get_multiplayer_authority()!=multiplayer.get_remote_sender_id(): return
+ _action(id,action)
 
 @rpc("any_peer","call_remote","reliable")
 func action_up(action: String):
@@ -748,12 +763,11 @@ func _effect(id: String, kind: String, at: Vector3, push: Vector2, extra := ""):
 func apply_effect(id: String, kind: String, at: Vector3, push: Vector2, extra: String):
  var r: Node = _riders().get(id)
  if r==null: return
- if kind in ["bonk","hit"]: preload("res://party/bonks.gd").flop(r,push)
+ if kind in ["bonk","hit"]: preload("res://party/bonks.gd").flop(r,push,1.9)
+ if kind=="dive" and r.has_method("dive"): r.dive(push)
  if not r.is_multiplayer_authority(): return
  match kind:
   "hit", "bonk":
-   var sound:=get_node_or_null("PartyAudio")
-   if sound: sound.impact()
    r.knock_t = 0.0
    r.knock(push)
    r._knock_vel = push
@@ -847,7 +861,7 @@ func _physics_process(dt: float):
   else:
    if Vector2(r.global_position.x,r.global_position.z).distance_to(SHOOTOUT_CENTER)>SHOOTOUT_RADIUS+10.0:
     _respawn(id)
- if state.kind!="bumper": _bonk_tick(riders,dt)
+ if state.kind not in ["bumper","manhunt","crown_chase","bulldog"]: _bonk_tick(riders,dt)
  if state.kind == "bumper": _bumper_tick(riders)
  if state.kind == "shootout": _projectile_tick(dt,riders)
  if state.remaining<=0 or (module and module.finished()) or (state.kind=="bumper" and int(state.get("starting_count",state.roster.size()))>1 and state.roster.values().filter(func(d): return not d.eliminated).size()<=1) or (state.kind=="race" and state.roster.values().any(func(d): return float(d.finish)>=0)) or (state.kind=="shootout" and state.roster.values().any(func(d): return int(d.points)>=int(state.config.score_target))):
@@ -1053,6 +1067,7 @@ func rider_status(rider: Node) -> String:
  var id:=_id(rider)
  var d: Dictionary=state.get("roster",{}).get(id,{})
  if d.is_empty(): return "Spectating"
+ if state.kind in ["manhunt","crown_chase","bulldog"]: return _game_module().status(id)
  if state.kind in ["race","jetpack_race"]:
   var item: String={"tailwind":"Tailwind","bubble":"Bubble","confetti":"Confetti","snack":"Picnic snack"}.get(str(d.item),str(d.item).capitalize()) if d.item!="" else "No item"
   return "%d/%d rings" % [d.ring,rings.size()]+(" · "+item if state.kind=="race" and state.config.get("items",true) else "")
@@ -1145,6 +1160,7 @@ func _hud_text():
  for id in state.roster:
   var d: Dictionary = state.roster[id]
   var detail := "%d / %d rings · %s" % [d.ring,rings.size(),d.item if d.item!="" else "picnic surprise ahead"] if state.kind=="race" else ("Out" if d.eliminated else "On the roof") if state.kind=="bumper" else "%d tags · %s" % [d.points,d.weapon]
+  if state.kind in ["manhunt","crown_chase","bulldog"]: detail=_game_module().status(str(id))
   lines.append("%s: %s" % [participant_name(str(id)),detail])
  lines.append(("%s: use surprise or fire · %s: mount vehicles / race rescue" % [fire_prompt(),pickup_prompt()]) if state.kind!="bumper" else "Bump friends off the roof · Last rider wins")
  if state.phase=="countdown": lines.insert(1,stage_goal())
@@ -1185,6 +1201,7 @@ func _hud_text():
   var own_status: String=rider_status(own) if own else "Waiting for rider"
   var prompts=load("res://ui/input_prompts.gd")
   var controls: String="[%s] Hop · Bump rivals" % prompts.key("jump") if state.kind=="bumper" else "Touch toys · [%s] Fire · [%s] Mount" % [prompts.key("gear"),prompts.key("use")] if state.kind=="shootout" else "Touch baskets · [%s] Item · [%s] Rescue" % [prompts.key("gear"),prompts.key("use")] if state.config.get("items",true) else "[%s] Rescue · [%s] Jump" % [prompts.key("use"),prompts.key("jump")]
+  if state.kind in ["manhunt","crown_chase","bulldog"]: controls="[%s] Dive · [%s] Hop · Touch to tag" % [prompts.key("gear"),prompts.key("jump")]
   if state.kind in ["jetpack_race","jetpack_battle"]: controls="[%s] Climb · [%s] Descend" % [prompts.key("jump"),prompts.key("sprint")]+(" · [%s] Fire" % prompts.key("gear") if state.kind=="jetpack_battle" else "")
   elif state.kind=="ctf": controls="Steal flag · Ride it home"
   elif state.kind=="soccer": controls="[%s] Kick · [%s] Rescue" % [prompts.key("gear"),prompts.key("use")]
@@ -1248,7 +1265,10 @@ func _game_copy(kind: String) -> Dictionary:
   "ctf":{"family":"Team","title":"Capture the flag","description":"Steal the other team's flag and bring it home!","goal":"Bring the rival flag home"},
   "soccer":{"family":"Team","title":"Soccer","description":"Ride into the ball. Score in the other team's goal!","goal":"Score in the rival goal"},
   "jetpack_race":{"family":"Flight","title":"Jetpack ring race","description":"Climb and dive through the rings. First to finish wins!","goal":"Fly through every ring in order"},
-  "jetpack_battle":{"family":"Flight","title":"Jetpack toy battle","description":"Fly above the lawn and tag rivals with toy launchers!","goal":"First to %d tags wins"}
+  "jetpack_battle":{"family":"Flight","title":"Jetpack toy battle","description":"Fly above the lawn and tag rivals with toy launchers!","goal":"First to %d tags wins"},
+  "manhunt":{"family":"Playground","title":"Manhunt","description":"Hiders get a four-second headstart! Every tagged friend joins the search. Last hider or timer survivors win; solo has a foam seeker.","goal":"Hide, then outrun the growing search party"},
+  "crown_chase":{"family":"Playground","title":"Crown Chase","description":"Chase on foot, touch or dive to steal the crown, then dodge around foam blocks! Whoever wears it at the buzzer wins.","goal":"Hold the crown when the clock ends"},
+  "bulldog":{"family":"Playground","title":"Sharks & Minnows","description":"Cross between safe ends while dodging foam balls, the toy car on its pink lane, and sharks. Tagged runners join the sharks! Waves speed up; last runner wins.","goal":"Cross the ends · Last runner wins"}
  }.get(kind,{"family":"Party","title":kind.capitalize(),"description":"Choose a game and play together.","goal":"Play together"})
 
 
@@ -1262,7 +1282,9 @@ func _fit_lobby_panel():
  if cards: dp=cards.dp
  panel.size=Vector2(minf(1100*dp,maxf(100,view.x-32*dp)),maxf(100,view.y-32*dp))
  panel.position=Vector2((view.x-panel.size.x)*0.5,16*dp)
- if cards: cards.grid.columns=3 if panel.size.x/dp>=740 else 2 if panel.size.x/dp>=440 else 1
+ if cards:
+  cards.grid.columns=3 if panel.size.x/dp>=740 else 2 if panel.size.x/dp>=440 else 1
+  cards.toolbar.columns=4 if panel.size.x/dp>=640 else 2
  var preview_area: BoxContainer=panel.find_child("GamePreviewArea",true,false)
  if preview_area: preview_area.vertical=panel.size.x/dp<640
 
@@ -1305,7 +1327,7 @@ func open_menu(host: Control = null) -> Control:
  lobby.add_theme_constant_override("separation",roundi(10*dp))
  margin.add_child(lobby)
  var title := Label.new()
- title.text="Party Mode"
+ title.text="Party · Pick a game & play"
  title.add_theme_font_size_override("font_size",roundi(28*dp))
  lobby.add_child(title)
  var seats := Label.new()
@@ -1315,7 +1337,7 @@ func open_menu(host: Control = null) -> Control:
  var refresh_seats:=func():
   var count:=maxi(1,_riders().values().filter(func(rider): return not rider.get_meta("party_bot",false)).size())
   if main.me()==null and main.get("coop"): count+=main.coop.members.size()
-  seats.text="%d / 6 human players · Configure NPCs or leave places open. Press Start on another controller to join." % count
+  seats.text="%d / 6 human players · Press Start on another controller to join" % count
  refresh_seats.call()
  var seat_timer:=Timer.new()
  seat_timer.wait_time=0.25
@@ -1330,15 +1352,12 @@ func open_menu(host: Control = null) -> Control:
  lobby.add_child(scroll)
  var overview:=VBoxContainer.new()
  overview.size_flags_horizontal=Control.SIZE_EXPAND_FILL
- overview.add_theme_constant_override("separation",roundi(10*dp))
+ overview.add_theme_constant_override("separation",roundi(6*dp))
  scroll.add_child(overview)
  var game_area:=BoxContainer.new()
  game_area.name="GamePreviewArea"
  game_area.vertical=panel.size.x/dp<640
  game_area.add_theme_constant_override("separation",roundi(16*dp))
- var participant_cards=load("res://party/lobby_cards.gd").new(self,panel,lobby,margin,overview,dp)
- panel.set_meta("participant_cards",participant_cards)
- seat_timer.timeout.connect(participant_cards.refresh)
  overview.add_child(game_area)
  var preview:=TextureRect.new()
  preview.name="GameplayPreview"
@@ -1352,11 +1371,9 @@ func open_menu(host: Control = null) -> Control:
  choices.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  choices.add_theme_constant_override("separation",roundi(10*dp))
  game_area.add_child(choices)
- var game_label:=Label.new()
- game_label.text="Choose a game"
- choices.add_child(game_label)
  var game_picker:=OptionButton.new()
  game_picker.name="GameChoice"
+ game_picker.tooltip_text="Choose a game"
  for kind in CIRCUIT: game_picker.add_item("%s · %s" % [_game_copy(kind).family,_game_copy(kind).title])
  game_picker.selected=maxi(0,CIRCUIT.find(_last_kind))
  choices.add_child(game_picker)
@@ -1378,6 +1395,22 @@ func open_menu(host: Control = null) -> Control:
  format.add_item("Custom playlist")
  format.selected=2 if not _last_config.get("playlist",[]).is_empty() else 1 if int(_last_config.get("circuit_rounds",CIRCUIT.size()*2))>0 else 0
  choices.add_child(format)
+ var recommendation:=Label.new()
+ recommendation.name="OpponentRecommendation"
+ recommendation.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ recommendation.add_theme_font_size_override("font_size",roundi(14*dp))
+ overview.add_child(recommendation)
+ var participant_cards=load("res://party/lobby_cards.gd").new(self,panel,lobby,margin,overview,dp)
+ panel.set_meta("participant_cards",participant_cards)
+ seat_timer.timeout.connect(participant_cards.refresh)
+ var recommend:=func():
+  var count: int=participant_cards.cards.filter(func(card): return card.get("type","") in ["human","bot"]).size()
+  var kind: String=CIRCUIT[game_picker.selected]
+  recommendation.text="Solo practice ready · Add a CPU or join a friend for competition" if count<2 else "Your crew is ready · Humans and CPUs share the same match rules"
+  if count<2 and kind in ["ctf","soccer","manhunt","crown_chase","bulldog"]: recommendation.text="Recommended: 2+ riders for this game · Solo practice is available"
+ game_picker.item_selected.connect(func(_index): recommend.call())
+ seat_timer.timeout.connect(recommend)
+ recommend.call()
  var options:=Button.new()
  options.name="OptionsToggle"
  options.text="More options ▸"

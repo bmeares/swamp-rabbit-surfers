@@ -13,7 +13,7 @@ func run():
  host.env.set_render_resolution("Auto")
  root.mode=Window.MODE_WINDOWED; root.size=Vector2i(1280,800)
  var party: Node=host.competitive_party()
- party.start_round("shootout","unity",{"score_target":30,"duration":120,"course_vote":false})
+ party.start_round("shootout","unity",{"participants":[{"type":"human","id":"1"},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"}],"score_target":30,"duration":120,"course_vote":false})
  await create_timer(8).timeout
  root.mode=Window.MODE_WINDOWED; root.size=Vector2i(1280,800)
  await create_timer(1).timeout

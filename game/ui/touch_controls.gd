@@ -128,7 +128,7 @@ func _bell_caption() -> String:
 	var party:=host.get_node_or_null("Party") if host else null
 	if party and party.engaged():
 		var kind: String=str(party.state.get("kind",""))
-		return "Item" if kind=="race" and party.state.get("config",{}).get("items",true) else "Kick" if kind=="soccer" else "Fire" if kind in ["shootout","jetpack_battle"] else ""
+		return "Item" if kind=="race" and party.state.get("config",{}).get("items",true) else "Kick" if kind=="soccer" else "Fire" if kind in ["shootout","jetpack_battle"] else "Dive" if kind in ["manhunt","crown_chase","bulldog"] else ""
 	var toy:=_freeplay_toy()
 	if not toy.is_empty(): return "Use" if toy.item.get("item","")!="" else "Fire"
 	return ""
@@ -147,6 +147,7 @@ func _shown(b: Dictionary) -> bool:
 		if _party_results(): return b.name=="pause"
 		if party.state.get("kind","")=="bumper": return b.name in ["jump", "sprint", "pause"]
 		if b.name=="use" and party.state.get("kind","")=="jetpack_battle": return false
+		if b.name=="mode": return party.state.get("kind","") in ["soccer","ctf"]
 		if b.name=="bell": return _bell_caption()!=""
 		return b.name in ["bell", "use", "jump", "sprint", "pause"]
 	if b.name == "hammock": return false

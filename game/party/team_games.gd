@@ -31,7 +31,23 @@ func team_of(id: String) -> int:
 func spawn(id: String, index: int) -> Vector3:
  _ensure()
  return _base(team_of(id))+Vector3(3 if team_of(id)==0 else -3,0,(floori(index/2.0)%3-1)*3.0)
-func prepare_rider(_rider: Node, _row: Dictionary): pass
+func prepare_rider(rider: Node, row: Dictionary):
+ # Keep the chooser and unlocked ground wheels throughout the match.
+ var id: String=party._id(rider)
+ var saved: Dictionary=party.participants.get(id,{})
+ var choices: Array=["walk"]
+ for wheel in saved.get("allowed",rider.allowed)+[row.tuning.vehicle]:
+  if wheel in ["bike","ebike","cargo_bike","scooter","skates","longboard","bmx","trishaw"] and wheel not in choices: choices.append(wheel)
+ rider.allowed=choices
+ rider.party_stats.vehicles=true
+
+func drive_config(rider: Node, base: Dictionary) -> Dictionary:
+ # A wheel switch changes handling while preserving the selected balanced build.
+ var cfg: Dictionary=party.LOADOUTS[party.state.roster[party._id(rider)].tuning.build]
+ var balanced: Dictionary=party.LOADOUTS.balanced
+ var result: Dictionary=base.duplicate()
+ for key in ["speed","accel","turn"]: result[key]=base[key]*float(cfg[key])/float(balanced[key])
+ return result
 func _box(size: Vector3, at: Vector3, color: Color, parent: Node):
  var box:=BoxMesh.new()
  box.size=size

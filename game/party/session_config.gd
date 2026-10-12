@@ -10,7 +10,7 @@ static func read_saved() -> Dictionary:
  if not value is Dictionary: return {}
  var schema: Variant=value.get("schema",0)
  if typeof(schema) not in [TYPE_INT,TYPE_FLOAT] or float(schema)!=1.0: return {}
- if not value.get("kind",null) is String or value.kind not in ["race","bumper","shootout","ctf","soccer","jetpack_race","jetpack_battle"]: return {}
+ if not value.get("kind",null) is String or value.kind not in ["race","bumper","shootout","ctf","soccer","jetpack_race","jetpack_battle","manhunt","crown_chase","bulldog"]: return {}
  if not value.get("course",null) is String or value.course not in ["falls","downtown","unity"]: return {}
  if not value.get("config",null) is Dictionary: return {}
  var config: Dictionary={}

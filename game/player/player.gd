@@ -75,6 +75,8 @@ const KNOCK_DOWN := 0.35          # s to fall
 const KNOCK_RISE := 0.6           # s to get up
 var _knock_vel := Vector2.ZERO
 var _knock_side := 1.0
+var _dive_t := 0.0
+var _dive_push := Vector2.ZERO
 var _hop_pulse := 0.0
 func grounded() -> bool:
 	return is_on_floor() or on_roof
@@ -888,6 +890,8 @@ func _physics_process_body(dt):
 			_drive(dt)
 		_trick_input(dt)
 		_feel_tick(dt)
+	else:
+		_dive_t = maxf(0.0, _dive_t - dt)
 	_animate(dt)
 	_post_visual(dt)
 
@@ -896,6 +900,8 @@ func knock(push: Vector2, side := 1.0):
 	if knock_t > 0.0 or mode == "plane" or parked:
 		return
 	stop_trick()
+	preload("res://party/bonks.gd").flop(self, push, KNOCK_DUR)
+	_dive_t = 0.0
 	knock_t = KNOCK_DUR
 	_knock_vel = push
 	_knock_side = side
@@ -904,7 +910,14 @@ func knock(push: Vector2, side := 1.0):
 	knocked.emit(side)
 	var au := get_node_or_null("/root/Audio")
 	if au and au.has_method("play_event"):
-		au.play_event("park_discovered", null, -12.0, 0.7)  # a soft low "oof" chime
+		au.play_event("party_bump", null, -5.0)  # playful contact cue; real falls keep their own audio
+
+func dive(push: Vector2):
+	if mode != "walk" or parked or knock_t > 0.0 or party_locked: return
+	stop_trick()
+	_dive_t = .55
+	_dive_push = push.limit_length(10.0)
+	if is_multiplayer_authority(): velocity.y = maxf(velocity.y, 3.2)
 
 func _knocked_drive(dt: float):
 	knock_t = maxf(0.0, knock_t - dt)
@@ -935,6 +948,11 @@ func knock_lie() -> float:
 func _post_visual(dt: float):
 	if visual == null or mode == "plane":
 		return
+	if knock_t > 0.0 and get_node_or_null("PartyBonkPose"):
+		_squash_step(dt)
+		return
+	if _dive_t > 0.0:
+		visual.rotation.x = -sin(PI * (1.0 - _dive_t / .55)) * 1.12
 	if knock_t > 0.0 or _hop_pulse > 0.0:
 		var k := knock_lie()
 		if mode == "walk" or mode == "scooter" or mode == "skates":
@@ -1000,7 +1018,8 @@ func _squash_step(dt: float):
 	visual.scale = Vector3(1.0 + amt * 0.5, 1.0 - amt, 1.0 + amt * 0.5)
 
 func can_select_vehicle() -> bool:
-	if not party_stats.is_empty(): return false
+	if party_locked or knock_t > 0.0 or _dive_t > 0.0: return false
+	if not party_stats.is_empty() and not party_stats.get("vehicles",false): return false
 	if parked or mode == "plane":
 		return false
 	var m := get_node_or_null("/root/Main")
@@ -1022,18 +1041,18 @@ func can_select_vehicle() -> bool:
 func vehicle_choices() -> Array:
 	var result := []
 	for id in ["walk", "bike", "ebike", "cargo_bike", "scooter", "skates", "longboard", "bmx", "trishaw", "jetpack", "plane"]:
-		result.append({"id": id, "available": id in allowed or (id == "plane" and free_play), "current": id == mode})
+		result.append({"id": id, "available": id in allowed or (id == "plane" and free_play and party_stats.is_empty()), "current": id == mode})
 	return result
 
 func select_vehicle(id: String) -> bool:
 	if not can_select_vehicle() or not MODES.has(id):
 		return false
 	if id == "plane":
-		if not free_play:
+		if not free_play or not party_stats.is_empty():
 			return false
 		plane_requested.emit()
 		return true
-	if id not in allowed and not OS.is_debug_build():
+	if id not in allowed and (not party_stats.is_empty() or not OS.is_debug_build()):
 		return false
 	mode = id
 	return true
@@ -1213,6 +1232,9 @@ func _drive(dt):
 		jet_strafe = 0.0
 		_jet_push = 0.0
 	var move_from: Vector3 = global_position
+	if _dive_t > 0.0:
+		_dive_t = maxf(0.0, _dive_t - dt)
+		push += Vector3(_dive_push.x, 0, _dive_push.y) * smoothstep(0.0, .18, _dive_t)
 	velocity = -transform.basis.z * speed + push + Vector3.UP * vy
 	_falls_hole_collision_exception(dt)
 	contact.carry(dt)
@@ -1533,7 +1555,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		cam_yaw = 0.0
 		_cam_fresh = true
 		_first_person_was = first_person
-	if visual: visual.visible = not first_person
+	if visual: visual.visible = not first_person and get_node_or_null("PartyBonkPose") == null and not visual.has_meta("party_pose_hidden")
 	var dist: float = CAM_DIST.get(mode, 4.5) if off == Vector3.ZERO else clampf(off.length() * 0.75, 3.5, 12.0)
 	if _passive and _passive.handoff:  # b36: a passive state just ended (off the bus, up from the bench): go on from its view
 		var from: Transform3D = _passive.release()

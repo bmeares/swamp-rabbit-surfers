@@ -12,7 +12,12 @@ func run():
  var party=load("res://party/competition.gd").new(); main.party=party; party.main=main; party.name="Party"; main.add_child(party); party.set_physics_process(false)
  var floor:=StaticBody3D.new(); var collision:=CollisionShape3D.new(); var box:=BoxShape3D.new(); box.size=Vector3(10000,1,10000); collision.shape=box; collision.position.y=-0.5; floor.add_child(collision); main.add_child(floor)
  check(party.start_round("race","downtown"),"solo race starts")
- check(party.state.roster.size()==6 and party._bots.actors.size()==5,"solo defaults to one human plus five opponents")
+ check(party.state.roster.size()==1 and party._bots.actors.is_empty(),"solo defaults to one human and zero CPUs")
+ party.stop_round()
+ var filled: Array=[{"type":"human","id":"1"}]
+ for i in 5: filled.append({"type":"bot"})
+ check(party.start_round("race","downtown",{"participants":filled}),"explicit CPU race starts")
+ check(party.state.roster.size()==6 and party._bots.actors.size()==5,"explicit fill creates five opponents")
  for bot in party._bots.actors.values(): bot.set_physics_process(false)
  var bot: Node=party._bots.actors.values()[0]
  check(bot.find_children("*","CollisionShape3D",true,false).size()>0,"bot retains real collision capsule")
@@ -52,8 +57,34 @@ func run():
  check(human.party_stats.speed==walk and human.air_hops_max==1,"return to walking restores walking speed and hops")
  bot.global_position=Vector3(0,0,0); bot.rotation.y=0; human.global_position=Vector3(0,0,-8)
  bot.decisions.shot=0; bot.decisions.station=8
- party._bots.think(bot,0.1)
+ party.state.roster["1"].shield=0
+ for i in 30: party._bots.think(bot,0.1)
  check(not party.projectiles.is_empty() and party.projectiles[0].owner==bot_id,"shootout opponent aims and fires real projectiles")
+ # Pacing, recovery and world occlusion use the same live targeting helper.
+ var counts: Dictionary={}
+ for difficulty in ["easy","normal","hard"]:
+  var card: Dictionary=bot.get_meta("bot_card").duplicate(true); card.difficulty=difficulty; bot.set_meta("bot_card",card)
+  bot.decisions.erase("fire_round")
+  var shots:=0
+  for tick in 600:
+   if party._bots._shot_ready(bot,human,1.0/60,8,28,true): shots+=1
+   if tick==29: check(shots==0,difficulty+" first shot gives a reaction window")
+  counts[difficulty]=shots
+  check(shots<=7,difficulty+" shoots at most seven times in ten seconds (%d)"%shots)
+ check(counts.easy<counts.hard,"difficulty changes cadence without rapid-fire spam")
+ bot.decisions.shot=0; human.knock_t=1
+ check(not party._bots._shot_ready(bot,human,.1,8,28,true),"CPU does not fire at ragdoll recovery")
+ human.knock_t=0; party.state.roster["1"].shield=1
+ check(not party._bots._shot_ready(bot,human,.1,8,28,true),"CPU respects respawn shield")
+ party.state.roster["1"].shield=0
+ var cover:=StaticBody3D.new(); var cover_shape:=CollisionShape3D.new(); var cover_box:=BoxShape3D.new()
+ cover_box.size=Vector3(3,3,1); cover_shape.shape=cover_box; cover.add_child(cover_shape); main.add_child(cover); cover.position=Vector3(0,1,-4)
+ await physics_frame; await physics_frame
+ bot.decisions.shot=0
+ check(not party._bots._shot_ready(bot,human,.1,8,28,true),"CPU cannot shoot through solid scenery")
+ cover.free(); await physics_frame
+ bot.decisions.shot=0
+ check(party._bots._shot_ready(bot,human,.1,8,28,true),"CPU resumes fire when line of sight clears")
  var snapshot: Dictionary=party._bots.poses()
  check(snapshot.has(bot_id) and snapshot[bot_id].position==bot.global_position,"host exports real bot movement snapshots")
  party.stop_round(); party.start_round("bumper","falls",{"participants":cards}); party.state.phase="playing"; party._prepare()
@@ -96,7 +127,9 @@ func run():
    else:
     bot.global_position=Vector3(goal.x,12,goal.z); human.global_position=bot.global_position+Vector3(0,5,-8)
     party.projectiles.clear(); party.state.roster[party._id(bot)].ready=party._clock
-    bot.decisions.shot=0; party._bots.think(bot,0.1)
+    bot.decisions.shot=0
+    party.state.roster["1"].shield=0
+    for i in 30: party._bots.think(bot,0.1)
     check(not party.projectiles.is_empty() and party.projectiles[0].vel.y>0,"jetpack battle opponent fires vertically aimed real toy shots")
     party.state.roster["1"].ready=party._clock; party.projectiles.clear()
     module.action("1","use")

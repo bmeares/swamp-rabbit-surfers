@@ -55,10 +55,11 @@ func run():
  root.add_child(touch)
  root.size=Vector2i(390,844)
  touch._layout()
- for kind in ["race","bumper","shootout","ctf","soccer","jetpack_race","jetpack_battle"]:
+ for kind in ["race","bumper","shootout","ctf","soccer","jetpack_race","jetpack_battle","manhunt","crown_chase","bulldog"]:
   party.state={"kind":kind,"phase":"playing","config":{"items":true}}
-  var expected: String={"race":"Item","shootout":"Fire","soccer":"Kick","jetpack_battle":"Fire"}.get(kind,"")
+  var expected: String={"race":"Item","shootout":"Fire","soccer":"Kick","jetpack_battle":"Fire","manhunt":"Dive","crown_chase":"Dive","bulldog":"Dive"}.get(kind,"")
   ok(touch._bell_caption()==expected and touch._shown(touch.button("bell"))==(expected!=""),kind+" shows only its meaningful action")
+  ok(touch._shown(touch.button("mode"))==(kind in ["ctf","soccer"]),kind+" has correct wheel chooser visibility")
   if kind=="shootout": ok(touch._use_caption()=="Mount","shootout deliberate touch action is labeled Mount")
   if kind=="jetpack_battle": ok(not touch._shown(touch.button("use")),"jetpack battle hides unnecessary weapon borrowing action")
   if expected!="":

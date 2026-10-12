@@ -25,5 +25,41 @@
   "tp": -6.11,
   "gain_db": 0.0,
   "loop": true
+ },
+ "manhunt": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 40.8510625,
+  "lufs": -22.98,
+  "tp": -8.85,
+  "gain_db": 0.0,
+  "loop": true,
+  "title": "Hideaway Hop",
+  "bpm": 94,
+  "key": "Am"
+ },
+ "crown_chase": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 32.542375,
+  "lufs": -22.98,
+  "tp": -8.88,
+  "gain_db": 0.0,
+  "loop": true,
+  "title": "Crown Scramble",
+  "bpm": 118,
+  "key": "D"
+ },
+ "bulldog": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 35.5555625,
+  "lufs": -22.99,
+  "tp": -9.24,
+  "gain_db": 0.0,
+  "loop": true,
+  "title": "Across the Playground",
+  "bpm": 108,
+  "key": "G"
  }
 }

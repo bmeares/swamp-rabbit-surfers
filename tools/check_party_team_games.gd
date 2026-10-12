@@ -8,6 +8,7 @@ class VisibleRider extends Rider:
   var sk:=Skeleton3D.new()
   sk.add_bone("upper_arm_l")
   sk.add_bone("thigh_l")
+  sk.set_bone_pose_rotation(0,Quaternion(Vector3.UP,.42))
   visual.add_child(sk)
 func run():
  for child in root.get_children(): child.process_mode=Node.PROCESS_MODE_DISABLED
@@ -17,6 +18,7 @@ func run():
  a.name="1"
  var b:=VisibleRider.new()
  b.name="2"
+ a.allowed=["walk","bike","ebike","skates","jetpack"]
  w.players.add_child(a)
  w.players.add_child(b)
  var party:=PARTY.new()
@@ -26,6 +28,12 @@ func run():
  var humans: Array=[{"type":"human","id":"1"},{"type":"human","id":"2"},{"type":"open"},{"type":"open"},{"type":"open"},{"type":"open"}]
  ok(party.start_round("ctf","falls",{"participants":humans,"score_target":3}),"CaptureFlag starts through actual competition dispatch")
  party.state.phase="playing"
+ ok(a.allowed==["walk","bike","ebike","skates"] and a.party_stats.vehicles,"CTF preserves unlocked ground wheels and enables chooser")
+ a.mode="skates"
+ party._prepare()
+ ok(a.mode=="skates" and a.allowed.has("ebike"),"prepare preserves the chosen vehicle across state refreshes")
+ var driving: Dictionary=party.drive_config(a,load("res://player/player.gd").MODES.skates)
+ ok(is_equal_approx(driving.speed,10.0),"team vehicle switches use balanced per-vehicle stats")
  var module=party._game_module()
  var game: Dictionary=party.state.team_game
  ok(party.state.roster["1"].team==0 and party.state.roster["2"].team==1,"human teams assigned consistently")
@@ -116,7 +124,11 @@ func run():
  var cloned_sk: Skeleton3D=pose.skeletons[0]
  ok(not a.visual.visible and absf(pose.rotation.z)>.1 and not cloned_sk.get_bone_pose_rotation(0).is_equal_approx(Quaternion.IDENTITY),"visual flop tumbles actual rider skeleton and loosens arms")
  ok(a.velocity==before,"ragdoll visual leaves collision physics untouched")
+ var expected: Quaternion=Quaternion(Vector3.UP,.42)
+ pose._process(1.699)
+ ok(cloned_sk.get_bone_pose_rotation(0).is_equal_approx(expected),"ragdoll returns to captured bone pose without identity reset")
  pose.finish()
+ ok(not pose.copy.visible and a.get_node_or_null("PartyBonkPose")==null,"finish hides deferred clone and releases pose ownership immediately")
  ok(a.visual.visible,"flop restores original mesh immediately on finish")
  w.queue_free()
  print("PARTY_TEAM_GAMES failures=",fails)

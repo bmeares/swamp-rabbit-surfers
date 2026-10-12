@@ -17,7 +17,7 @@ func run():
  human.cam = Camera3D.new(); human.add_child(human.cam); human.cam.make_current()
  var party = load("res://party/competition.gd").new(); party.main = main; main.party = party; main.add_child(party); party.set_physics_process(false)
  for kind in party.CIRCUIT:
-  check(party.start_round(kind, "unity", {"arena_camera":"shared"}), kind + " starts")
+  check(party.start_round(kind, "unity", {"arena_camera":"shared","participants":[{"type":"human","id":"1"},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"}]}), kind + " starts")
   party.state.phase = "playing"; party._prepare()
   var arena: Node = party._arena_camera
   arena.set_physics_process(false)
@@ -33,7 +33,7 @@ func run():
    check(human.cam.global_position.distance_to(human.global_position) < 9, kind + " readable follow stays close at altitude")
   party.stop_round()
  var second = fixture.Human.new(); second.name = "local2"; second.coop_index = 2; main.players.add_child(second)
- check(party.start_round("shootout", "unity", {"arena_camera":"shared"}), "two-human shared round starts")
+ check(party.start_round("shootout", "unity", {"arena_camera":"shared","participants":[{"type":"human","id":"1"},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"}]}), "two-human shared round starts")
  party.state.phase = "playing"; party._prepare()
  var arena: Node = party._arena_camera; arena.set_physics_process(false)
  human.global_position = Vector3(-3, 0, 0); second.global_position = Vector3(3, 0, 0)
@@ -55,7 +55,7 @@ func run():
  check(not arena.enabled() and arena.fallback_reason.begins_with("Players spread out"), "far-apart human group uses readable follow fallback")
  party.stop_round()
  for kind in ["race", "jetpack_race", "ctf"]:
-  check(party.start_round(kind, "unity", {"arena_camera":"shared"}), kind + " two-human round starts")
+  check(party.start_round(kind, "unity", {"arena_camera":"shared","participants":[{"type":"human","id":"1"},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"}]}), kind + " two-human round starts")
   human.global_position = Vector3(-3, 30, 0); second.global_position = Vector3(3, 30, 0)
   party._arena_camera.sync()
   check(party._arena_camera.enabled(), kind + " respects staging shared setting")

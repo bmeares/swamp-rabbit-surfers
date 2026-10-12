@@ -144,7 +144,7 @@ func run():
  party.state.roster["1"].points=10
  party._physics_process(0.1)
  ok(party.state.phase=="results" and party.state.next_kind=="ctf","shootout target ends round and schedules flag game")
- for kind in ["ctf","soccer","jetpack_race","jetpack_battle"]:
+ for kind in ["ctf","soccer","jetpack_race","jetpack_battle","manhunt","crown_chase","bulldog"]:
   party._physics_process(4.1)
   ok(party.state.kind==kind,"automatic circuit includes "+kind)
   party.state.phase="playing"

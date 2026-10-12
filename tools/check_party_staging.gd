@@ -64,7 +64,7 @@ func run():
   var cards=staging.get_meta("participant_cards")
   ok(elapsed<1000,"%s staging opens before world loading (%dms)" % [scale,elapsed])
   ok(not host.world_ready and host.me()==null,"staging does not construct or start the world")
-  ok(cards.cards.size()==6 and cards.cards[0].type=="human" and cards.cards.slice(1).all(func(card): return card.type=="bot"),"solo defaults to a human and five NPCs")
+  ok(cards.cards.size()==6 and cards.cards[0].type=="human" and cards.cards.slice(1).all(func(card): return card.type=="open"),"solo defaults to a human and zero CPUs")
   await frames(8)
   var visible:=root.get_visible_rect().grow(1)
   ok(visible.encloses(staging.get_global_rect()),"%s lobby stays inside viewport" % scale)
@@ -74,6 +74,8 @@ func run():
   await shot("staging_"+scale.to_lower(),cards.portraits)
   if scale=="Standard":
    ok(render_dir=="" or cards.buttons.all(func(button): return button.get_node("Content/Portrait").texture!=null),"native cards show actual chosen wardrobe portraits")
+   staging.find_child("FillCPUs",true,false).pressed.emit()
+   await frames()
    var snapshot: Dictionary=host.save.duplicate(true)
    cards.buttons[1].grab_focus()
    await tap(3,JOY_BUTTON_A)
@@ -101,8 +103,8 @@ func run():
    await frames()
    editor=staging.find_child("ParticipantEditor",true,false)
    var kind: OptionButton=editor.find_child("Type",true,false)
-   kind.selected=1
-   kind.item_selected.emit(1)
+   kind.selected=0
+   kind.item_selected.emit(0)
    editor.find_child("ApplyParticipant",true,false).pressed.emit()
    await frames()
    ok(cards.cards[2].type=="open","an NPC card can become an open controller place")

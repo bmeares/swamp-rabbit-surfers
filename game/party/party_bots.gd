@@ -4,7 +4,7 @@ const ACTOR=preload("res://party/party_bot_rider.gd")
 const NAMES:=["Juniper","River","Pepper","Clover","Sunny","Scout"]
 const VEHICLES:=["bike","ebike","skates","scooter","cargo_bike","trishaw","longboard","bmx"]
 const BUILDS:=["balanced","nimble","cruiser"]
-const LEVELS:={"easy":{"pace":0.64,"aim":0.18,"shot":1.0},"normal":{"pace":0.82,"aim":0.07,"shot":0.65},"hard":{"pace":1.0,"aim":0.025,"shot":0.42}}
+const LEVELS:={"easy":{"pace":0.64,"aim":0.18,"shot":2.2},"normal":{"pace":0.82,"aim":0.07,"shot":1.65},"hard":{"pace":1.0,"aim":0.025,"shot":1.2}}
 var party: Node
 var actors: Dictionary={}
 var cards: Array=[]
@@ -17,8 +17,8 @@ static func normalized_participants(raw, humans: Dictionary) -> Array:
  var requested: Array=raw if raw is Array else []
  for i in mini(6,requested.size()):
   var value: Dictionary=requested[i] if requested[i] is Dictionary else {}
-  var kind: String=str(value.get("type","bot"))
-  if kind not in ["human","bot","open"]: kind="bot"
+  var kind: String=str(value.get("type","open"))
+  if kind not in ["human","bot","open"]: kind="open"
   var id: String=str(value.get("id",""))
   if kind=="human":
    if not humans.has(id) or used.has(id):
@@ -49,7 +49,7 @@ static func normalized_participants(raw, humans: Dictionary) -> Array:
   used[id]=true
  while out.size()<6:
   var i: int=out.size()
-  out.append({"type":"bot","id":"bot%d"%(i+1),"vehicle":"bike","build":"balanced","difficulty":"normal","appearance":PLAYER.normalize({"build":"female" if i%2 else "male","hair_colour":i,"helmet_colour":i})})
+  out.append({"type":"open","id":"","vehicle":"bike","build":"balanced","difficulty":"normal","appearance":PLAYER.normalize({})})
  return out
 
 func configure(raw,humans: Dictionary):
@@ -177,9 +177,7 @@ func think(rider: Node,dt: float):
     var distance: float=at.distance_to(target.global_position)
     var aim: Vector3=target.global_position+Vector3.UP+target.velocity*(distance/float(party.WEAPONS[row.weapon].speed))-(at+Vector3.UP)
     rider.set_meta("bot_aim",aim.normalized())
-    memory.shot=float(memory.shot)-dt
-    if memory.shot<=0 and distance<35:
-     party.rider_action(rider,"use"); memory.shot=level.shot
+    if _shot_ready(rider,target,dt,distance,35.0,true): party.rider_action(rider,"use")
  elif party.state.kind=="race":
   if party.rings.is_empty() or row.finish>=0: return
   goal=party.rings[mini(int(row.ring),party.rings.size()-1)]
@@ -208,12 +206,10 @@ func think(rider: Node,dt: float):
    if not station_goal.is_empty():
     if station_distance<10.0: party.rider_action(rider,"interact"); memory.station=8.0
     elif dist>12.0: goal=station_goal.at; pace=level.pace
-  memory.shot=float(memory.shot)-dt
   var aim: Vector3=target.global_position+target.velocity*(dist/float(party.WEAPONS[row.weapon].speed))-at
   var aim_yaw: float=atan2(-aim.x,-aim.z)+sin(party._clock*1.7+float(rider.coop_index))*float(level.aim)
   if pace==0: rider.rotation.y=lerp_angle(rider.rotation.y,aim_yaw,1-exp(-7.0*dt))
-  if memory.shot<=0 and dist<24 and absf(wrapf(aim_yaw-rider.rotation.y,-PI,PI))<0.17:
-   party.rider_action(rider,"use"); memory.shot=level.shot
+  if _shot_ready(rider,target,dt,dist,28.0,absf(wrapf(aim_yaw-rider.rotation.y,-PI,PI))<0.17): party.rider_action(rider,"use")
  var delta: Vector3=goal-at
  var desired: float=atan2(-delta.x,-delta.z)
  var error: float=wrapf(desired-rider.rotation.y,-PI,PI)
@@ -240,3 +236,32 @@ func think(rider: Node,dt: float):
   rider.controls.jump=1.0; memory.jump=1.2
  if memory.stuck>3.0 and party.state.kind=="race":
   party.rider_action(rider,"rescue"); memory.stuck=0.0
+
+# Short volleys with breathing room, staggered first shots and actual scenery LOS.
+# Same fair cadence in ground and airborne toy battles; never target recovery shields.
+static func shot_delay(level: String, shot: int, seat: int) -> float:
+ var base: float=LEVELS.get(level,LEVELS.normal).shot
+ return base+float(posmod(shot*17+seat*11,5))*.12+(1.2 if shot%3==0 else 0.0)
+
+func _shot_ready(rider: Node,target: Node,dt: float,distance: float,reach: float,aligned: bool) -> bool:
+ var memory: Dictionary=rider.decisions
+ if int(memory.get("fire_round",-1))!=int(party.state.round):
+  memory.fire_round=party.state.round
+  memory.shot=.75+posmod(int(rider.coop_index),6)*.18
+  memory.shot_count=0
+ memory.shot=maxf(0,float(memory.shot)-dt)
+ if memory.shot>0 or distance>reach or not aligned or not is_instance_valid(target): return false
+ var target_row: Dictionary=party.state.roster.get(str(target.name),{})
+ if float(target_row.get("shield",0))>0 or float(target.get("knock_t"))>0: return false
+ if rider.is_inside_tree():
+  var ray:=PhysicsRayQueryParameters3D.create(rider.global_position+Vector3.UP,target.global_position+Vector3.UP,1)
+  var exclude: Array[RID]=[]
+  for actor in party._riders().values():
+   if actor is CollisionObject3D: exclude.append(actor.get_rid())
+  ray.exclude=exclude
+  if not rider.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+   memory.shot=.2
+   return false
+ memory.shot_count=int(memory.shot_count)+1
+ memory.shot=shot_delay(str(rider.get_meta("bot_card").difficulty),int(memory.shot_count),int(rider.coop_index))
+ return true

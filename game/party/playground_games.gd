@@ -1,0 +1,303 @@
+extends RefCounted
+# Contact, roles, waves and hazards are host-owned; replicas only draw snapshot data.
+const KINDS := ["manhunt", "crown_chase", "bulldog"]
+const CENTER := Vector2(-950, -455)
+const HALF := Vector2(23, 14)
+const HEADSTART := 4.0
+const TAG_RADIUS := 1.7
+var party: Node
+var seen_round := -1
+var markers := {}
+var crown: Node3D
+var hazards: Array = []
+func _init(owner: Node): party = owner
+func _ensure():
+ if seen_round == int(party.state.round): return
+ seen_round = int(party.state.round)
+ if party.state.has("playground"): return
+ var ids: Array = party.state.roster.keys()
+ var first: String = str(ids[posmod(int(party.state.round)-1, ids.size())])
+ party.state.playground = {"holder":first if ids.size()>1 else "", "crown_at":[CENTER.x, CENTER.y], "headstart":HEADSTART, "wave":1, "wave_left":9.0, "wave_pause":0.0, "side":1, "lock":0.0, "solo":ids.size()==1, "seeker":[CENTER.x, CENTER.y], "hazards":[], "done":false}
+ for id in ids:
+  var row: Dictionary = party.state.roster[id]
+  row.searcher = id==first and ids.size()>1 and party.state.kind!="crown_chase"
+  row.tagged_at = -1.0
+  row.crossed = false
+  row.crossings = 0
+  row.dive_until = 0.0
+  row.immunity = 0.0
+  row.knock_until = 0.0
+func spawn(id: String, index: int) -> Vector3:
+ _ensure()
+ if party.state.kind=="bulldog":
+  return party._ground(CENTER+Vector2(0 if party.state.roster[id].searcher else -int(party.state.playground.side)*20, (index-2.5)*3.0))
+ var angle: float = index*TAU/maxi(2,party.state.roster.size())
+ return party._ground(CENTER+Vector2(cos(angle)*15, sin(angle)*9))
+func prepare_rider(rider: Node, row: Dictionary):
+ _ensure()
+ rider.mode = "walk"
+ rider.allowed = ["walk"]
+ rider.party_stats = {"speed":6.6,"accel":22.0,"turn":240.0,"hops":1+int(party.state.config.get("twist","")=="extra_hop")}
+ rider.air_hops_max = int(rider.party_stats.hops)
+ if party.state.kind=="manhunt" and row.searcher and float(party.state.playground.headstart)>0: rider.party_locked=true
+ # _prepare applies its generic lock after this hook; the speed override also holds searchers.
+ if party.state.kind=="manhunt" and row.searcher and float(party.state.playground.headstart)>0: rider.party_stats.speed=0.0
+func _box(at: Vector2, size: Vector3, color: Color, solid:=false):
+ var ground: Vector3 = party._ground(at)-Vector3.UP*1.2
+ if solid:
+  var body:=StaticBody3D.new()
+  var shape:=CollisionShape3D.new()
+  var box:=BoxShape3D.new(); box.size=size; shape.shape=box
+  body.position=ground+Vector3.UP*size.y*.5; body.add_child(shape); party._world.add_child(body)
+  var mesh:=BoxMesh.new(); mesh.size=size; party._mesh(mesh,Vector3.ZERO,color,body)
+ else:
+  var mesh:=BoxMesh.new(); mesh.size=size; party._mesh(mesh,ground+Vector3.UP*size.y*.5,color,party._world)
+func build_world():
+ _ensure(); markers.clear(); hazards.clear()
+ for x in [-HALF.x,HALF.x]: _box(CENTER+Vector2(x,0),Vector3(.15,.09,HALF.y*2),Color("5fc9b8"))
+ for z in [-HALF.y,HALF.y]: _box(CENTER+Vector2(0,z),Vector3(HALF.x*2,.09,.15),Color("5fc9b8"))
+ for id in party.state.roster:
+  var ring:=TorusMesh.new(); ring.inner_radius=.7; ring.outer_radius=.86
+  markers[id]=party._mesh(ring,Vector3.ZERO,Color("5fc9b8"),party._world)
+ if party.state.kind=="bulldog":
+  for x in [-19,19]:
+   _box(CENTER+Vector2(x,0),Vector3(.2,.08,HALF.y*2),Color("e8c547"))
+   party._sign(party._ground(CENTER+Vector2(x,0)),"SAFE END · CROSS HERE")
+  for z in [-8,0,8]: _box(CENTER+Vector2(0,z),Vector3(2,1.0,3),Color("b59cf0"),true)
+  for i in 3:
+   var ball:=SphereMesh.new(); ball.radius=.65; ball.height=1.3
+   hazards.append(party._mesh(ball,Vector3.ZERO,party.COLORS[i],party._world))
+  var car:=Node3D.new(); party._world.add_child(car); hazards.append(car)
+  var chassis:=BoxMesh.new(); chassis.size=Vector3(2.1,.6,1.1)
+  party._mesh(chassis,Vector3(0,.35,0),Color("ef96bf"),car)
+  var cabin:=BoxMesh.new(); cabin.size=Vector3(.9,.6,.9)
+  party._mesh(cabin,Vector3(0,.9,0),Color("70baf0"),car)
+  for x in [-.7,.7]:
+   for z in [-.6,.6]:
+    var wheel:=CylinderMesh.new(); wheel.top_radius=.3; wheel.bottom_radius=.3; wheel.height=.18
+    var mesh: Node3D=party._mesh(wheel,Vector3(x,.25,z),Color("384b52"),car); mesh.rotation.x=PI/2
+  _box(CENTER+Vector2(0,4),Vector3(40,.04,1.8),Color("ef96bf"))
+  party._sign(party._ground(CENTER+Vector2(0,-HALF.y)),"FOAM BALLS + TOY CAR · PINK LANE MARKS THE CAR PATH")
+ else:
+  for x in [-7,7]:
+   for z in [-5,5]: _box(CENTER+Vector2(x,z),Vector3(2,1.2,2),Color("70baf0"),true)
+  if party.state.kind=="crown_chase":
+   crown=Node3D.new(); party._world.add_child(crown)
+   var rim:=TorusMesh.new(); rim.inner_radius=.45; rim.outer_radius=.62
+   party._mesh(rim,Vector3.ZERO,Color("e8c547"),crown)
+   for i in 5:
+    var peak:=PrismMesh.new(); peak.size=Vector3(.23,.45,.20)
+    party._mesh(peak,Vector3(cos(i*TAU/5)*.5,.23,sin(i*TAU/5)*.5),Color("e8c547"),crown)
+  elif bool(party.state.playground.solo):
+   var ball:=SphereMesh.new(); ball.radius=.7; ball.height=1.4
+   hazards.append(party._mesh(ball,Vector3.ZERO,Color("f08a6c"),party._world))
+  party._sign(party._ground(CENTER),"CROWN CHASE · DIVE TO STEAL" if party.state.kind=="crown_chase" else "MANHUNT · TAGGED HIDERS JOIN THE SEARCH")
+ sync_visuals()
+func action(id: String, action_name: String) -> bool:
+ if not party._authority(): return true
+ _ensure()
+ var row: Dictionary=party.state.roster[id]
+ var rider: Node3D=party._riders().get(id)
+ if not is_instance_valid(rider): return true
+ if action_name=="use" and party._clock>=float(row.ready):
+  if float(row.get("knock_until",0))>float(party.state.elapsed): return true
+  if party.state.kind=="manhunt" and row.searcher and float(party.state.playground.headstart)>0: return true
+  row.ready=party._clock+1.7
+  row.dive_until=float(party.state.elapsed)+.55
+  var direction: Vector3=-rider.global_basis.z
+  party._effect(id,"dive",Vector3.ZERO,Vector2(direction.x,direction.z).normalized()*10.0)
+ elif action_name in ["rescue","interact"] and party._clock>=float(row.ready):
+  row.ready=party._clock+3.0
+  # Rescue never grants survival/crossing progress or protection.
+  party._effect(id,"rescue",spawn(id,party.state.roster.keys().find(id)),Vector2.ZERO)
+ return true
+func _at(rider: Node3D) -> Vector2: return Vector2(rider.global_position.x,rider.global_position.z)
+func _tag(id: String):
+ var row: Dictionary=party.state.roster[id]
+ if row.searcher: return
+ row.searcher=true; row.tagged_at=float(party.state.elapsed); row.immunity=1.2
+ row.points=int(row.crossings) if party.state.kind=="bulldog" else int(party.state.elapsed)
+func _survivors() -> Array:
+ return party.state.roster.keys().filter(func(id): return not party.state.roster[id].searcher)
+func tick(dt: float, riders: Dictionary):
+ _ensure()
+ if not party._authority(): sync_visuals(); return
+ if party.state.phase!="playing": sync_visuals(); return
+ var game: Dictionary=party.state.playground
+ game.lock=maxf(0,float(game.lock)-dt)
+ game.headstart=maxf(0,float(game.headstart)-dt)
+ for id in party.state.roster:
+  var row: Dictionary=party.state.roster[id]
+  row.immunity=maxf(0,float(row.immunity)-dt)
+  var rider: Node3D=riders.get(id)
+  if not is_instance_valid(rider): continue
+  var offset: Vector2=_at(rider)-CENTER
+  if absf(offset.x)>HALF.x+2 or absf(offset.y)>HALF.y+2 or rider.global_position.y<party._ground(_at(rider)).y-8:
+   var safe: Vector3=party._ground(CENTER+offset.clamp(-HALF+Vector2.ONE,HALF-Vector2.ONE))
+   party._effect(id,"rescue",safe,Vector2.ZERO)
+ if party.state.kind=="crown_chase": _crown_tick(dt,riders)
+ else:
+  if party.state.kind=="bulldog": _wave_tick(dt,riders)
+  if party.state.kind=="manhunt" and game.solo and float(game.headstart)<=0: _solo_seek(dt,riders)
+  if party.state.kind=="bulldog" or float(game.headstart)<=0: _contacts(riders)
+  var live:=_survivors()
+  var has_tag: bool=party.state.roster.values().any(func(row): return float(row.tagged_at)>=0)
+  if live.size()<=1 and party.state.roster.size()>1 and has_tag: game.done=true
+  if game.solo and live.is_empty(): game.done=true
+ sync_visuals()
+func _solo_seek(dt: float, riders: Dictionary):
+ var game: Dictionary=party.state.playground
+ var live:=_survivors()
+ if live.is_empty() or not riders.has(live[0]): return
+ var rider: Node3D=riders[live[0]]
+ var seeker:=Vector2(game.seeker[0],game.seeker[1])
+ seeker=seeker.move_toward(_at(rider),dt*(4.3+minf(1.5,float(party.state.elapsed)*.025)))
+ game.seeker=[seeker.x,seeker.y]
+ if seeker.distance_to(_at(rider))<1.45: _tag(live[0])
+func _clear_contact(a: Node3D,b: Node3D) -> bool:
+ var query:=PhysicsRayQueryParameters3D.create(a.global_position+Vector3.UP*.9,b.global_position+Vector3.UP*.9,1)
+ var excluded: Array[RID]=[]
+ for rider in party._riders().values():
+  if rider is CollisionObject3D: excluded.append(rider.get_rid())
+ query.exclude=excluded
+ return party.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+func _soft_hit(id: String, push: Vector2):
+ # Recovery lives in the authoritative snapshot: remote physics does not sync knock_t.
+ party.state.roster[id].knock_until=float(party.state.elapsed)+1.9
+ party._effect(id,"hit",Vector3.ZERO,push)
+func _contacts(riders: Dictionary):
+ var game: Dictionary=party.state.playground
+ # Freeze source roles for this tick: infection cannot cascade through a cluster instantly.
+ var searchers: Array=party.state.roster.keys().filter(func(id): return party.state.roster[id].searcher)
+ for id in _survivors():
+  var rider: Node3D=riders.get(id)
+  if not is_instance_valid(rider) or float(party.state.roster[id].immunity)>0: continue
+  if party.state.kind=="bulldog" and (party.state.roster[id].crossed or absf((_at(rider)-CENTER).x)>=19): continue
+  for source in searchers:
+   var other: Node3D=riders.get(source)
+   if not is_instance_valid(other) or float(party.state.roster[source].immunity)>0 or float(party.state.roster[source].get("knock_until",0))>float(party.state.elapsed): continue
+   var radius:=TAG_RADIUS+(.65 if float(party.state.roster[source].dive_until)>float(party.state.elapsed) else 0.0)
+   if rider.global_position.distance_to(other.global_position)<=radius and _clear_contact(rider,other):
+    _tag(id)
+    var push:=(_at(rider)-_at(other)).normalized()
+    if push.length_squared()<.1: push=Vector2.RIGHT
+    _soft_hit(id,push*(5.0 if float(party.state.roster[source].dive_until)>float(party.state.elapsed) else 3.5))
+    break
+func _crown_tick(dt: float, riders: Dictionary):
+ var game: Dictionary=party.state.playground
+ var holder: Node3D=riders.get(str(game.holder))
+ if not is_instance_valid(holder): game.holder=""
+ if game.holder=="":
+  for id in party.state.roster:
+   if riders.has(id) and _at(riders[id]).distance_to(Vector2(game.crown_at[0],game.crown_at[1]))<2:
+    game.holder=id; game.lock=1.2; break
+ elif float(game.lock)<=0:
+  for id in party.state.roster:
+   if id==game.holder or not riders.has(id) or float(party.state.roster[id].get("knock_until",0))>float(party.state.elapsed): continue
+   var radius:=TAG_RADIUS+(.8 if float(party.state.roster[id].dive_until)>float(party.state.elapsed) else 0.0)
+   if riders[id].global_position.distance_to(holder.global_position)<=radius and _clear_contact(riders[id],holder):
+    var previous: String=str(game.holder)
+    game.holder=id; game.lock=1.2; party.state.roster[id].points+=1
+    var push:=(_at(holder)-_at(riders[id])).normalized()
+    if push.length_squared()<.1: push=Vector2.RIGHT
+    _soft_hit(previous,push*(5.0 if float(party.state.roster[id].dive_until)>float(party.state.elapsed) else 3.5))
+    break
+ if party.state.roster.has(game.holder): party.state.roster[game.holder].hold_time=float(party.state.roster[game.holder].get("hold_time",0))+dt
+func _wave_tick(dt: float, riders: Dictionary):
+ var game: Dictionary=party.state.playground
+ game.wave_pause=maxf(0,float(game.wave_pause)-dt)
+ if float(game.wave_pause)>0: return
+ game.wave_left=maxf(0,float(game.wave_left)-dt)
+ game.hazards=[]
+ for i in 3:
+  var at:=CENTER+Vector2(-10+i*10,sin(float(party.state.elapsed)*(1.0+int(game.wave)*.06)+i*2)*12)
+  game.hazards.append([at.x,at.y])
+ var car_at:=CENTER+Vector2(sin(float(party.state.elapsed)*.65)*20,4)
+ game.hazards.append([car_at.x,car_at.y])
+ for id in _survivors():
+  var rider: Node3D=riders.get(id)
+  if not is_instance_valid(rider): continue
+  var row: Dictionary=party.state.roster[id]
+  if row.crossed: continue
+  if (_at(rider).x-CENTER.x)*int(game.side)>=19:
+   row.crossed=true; row.crossings+=1; row.points=row.crossings
+  elif absf(_at(rider).x-CENTER.x)<19:
+   for index in game.hazards.size():
+    var raw: Array=game.hazards[index]
+    var delta: Vector2=_at(rider)-Vector2(raw[0],raw[1])
+    var touching: bool=absf(delta.x)<1.5 and absf(delta.y)<1.1 if index==3 else delta.length()<1.25
+    if touching and absf(rider.global_position.y-party._ground(_at(rider)).y)<1.2:
+     _tag(id)
+     _soft_hit(id,delta.normalized()*3.5)
+     break
+ var live:=_survivors()
+ if float(game.wave_left)<=0:
+  for id in live:
+   if not party.state.roster[id].crossed: _tag(id)
+  live=_survivors()
+ if not live.is_empty() and live.all(func(id): return party.state.roster[id].crossed):
+  game.wave+=1; game.side=-int(game.side); game.wave_left=maxf(5,9-int(game.wave)*.25); game.wave_pause=1.5
+  for id in live: party.state.roster[id].crossed=false; party.state.roster[id].immunity=1.5
+func sync_visuals():
+ var game: Dictionary=party.state.playground
+ var riders: Dictionary=party._riders()
+ for id in markers:
+  var mesh: Node3D=markers[id]; var rider: Node3D=riders.get(id)
+  if not is_instance_valid(mesh): continue
+  mesh.visible=is_instance_valid(rider) and party.state.roster.has(id)
+  if not mesh.visible: continue
+  mesh.position=party._ground(_at(rider))-Vector3.UP*1.08
+  var color:=Color("e8c547") if game.holder==id else Color("f08a6c") if party.state.roster[id].searcher else Color("5fc9b8")
+  mesh.material_override.albedo_color=color; mesh.material_override.emission=color
+ if is_instance_valid(crown):
+  var holder: Node3D=riders.get(str(game.holder))
+  crown.position=holder.global_position+Vector3.UP*2.0 if is_instance_valid(holder) else party._ground(Vector2(game.crown_at[0],game.crown_at[1]))+Vector3.UP
+ for i in hazards.size():
+  if not is_instance_valid(hazards[i]): continue
+  if party.state.kind=="bulldog" and i<game.hazards.size(): hazards[i].position=party._ground(Vector2(game.hazards[i][0],game.hazards[i][1]))-Vector3.UP*(1.2 if i==3 else .55)
+  elif party.state.kind=="manhunt": hazards[i].position=party._ground(Vector2(game.seeker[0],game.seeker[1]))
+func finished() -> bool: return bool(party.state.playground.done)
+func ahead(a: String,b: String) -> bool:
+ var game: Dictionary=party.state.playground
+ var aa: Dictionary=party.state.roster[a]; var bb: Dictionary=party.state.roster[b]
+ if party.state.kind=="crown_chase":
+  if (game.holder==a)!=(game.holder==b): return game.holder==a
+  return float(aa.get("hold_time",0))>float(bb.get("hold_time",0))
+ if aa.searcher!=bb.searcher: return not aa.searcher
+ if party.state.kind=="bulldog" and aa.crossings!=bb.crossings: return aa.crossings>bb.crossings
+ return float(aa.tagged_at)>float(bb.tagged_at)
+func bot_goal(id: String,rider: Node3D) -> Vector3:
+ _ensure()
+ var game: Dictionary=party.state.playground; var row: Dictionary=party.state.roster[id]
+ var riders: Dictionary=party._riders()
+ var target: Node3D=null; var nearest:=INF
+ for other in party.state.roster:
+  if other==id or not riders.has(other): continue
+  var wants: bool=other==game.holder if party.state.kind=="crown_chase" else party.state.roster[other].searcher!=row.searcher
+  if not wants: continue
+  var distance: float=rider.global_position.distance_squared_to(riders[other].global_position)
+  if distance<nearest: nearest=distance; target=riders[other]
+ if party.state.kind=="crown_chase" and game.holder=="": return party._ground(Vector2(game.crown_at[0],game.crown_at[1]))
+ if party.state.kind=="bulldog" and not row.searcher:
+  # Distinct side lanes avoid the foam blocks; return waves use the same clear lanes.
+  var lane: float=(-11.0 if posmod(id.hash(),2)==0 else 11.0)
+  if absf(_at(rider).y-CENTER.y-lane)>1.5 and (_at(rider).x-CENTER.x)*int(game.side)<-5: return party._ground(CENTER+Vector2(-int(game.side)*5,lane))
+  if row.crossed or float(game.wave_pause)>0: return rider.global_position
+  return party._ground(CENTER+Vector2(int(game.side)*21,lane))
+ if is_instance_valid(target):
+  if row.searcher or (party.state.kind=="crown_chase" and game.holder!=id):
+   if nearest<9 and float(row.ready)<=party._clock: action(id,"use")
+   return target.global_position+target.velocity*.22
+  var away:=(_at(rider)-_at(target)).normalized()
+  var goal:=(_at(rider)+away*7-CENTER).clamp(-HALF+Vector2(3,3),HALF-Vector2(3,3))
+  if goal.distance_to(_at(rider)-CENTER)<2: goal=Vector2(-goal.y,goal.x*.45).clamp(-HALF+Vector2(3,3),HALF-Vector2(3,3))
+  return party._ground(CENTER+goal)
+ return party._ground(CENTER+Vector2(cos(float(party.state.elapsed)*.6+id.hash())*17,sin(float(party.state.elapsed)*.6+id.hash())*10))
+func camera_points() -> Array:
+ return [party._ground(CENTER-HALF),party._ground(CENTER+HALF)]
+func status(id: String) -> String:
+ _ensure()
+ var game: Dictionary=party.state.playground; var row: Dictionary=party.state.roster[id]
+ if party.state.kind=="crown_chase": return "Crown holder · Keep moving!" if game.holder==id else "Chase the crown · Contact or dive to steal"
+ if party.state.kind=="manhunt": return ("Searcher · Wait %ds" % ceili(game.headstart) if float(game.headstart)>0 else "Searcher · Tag hiders") if row.searcher else "Hider · %d left · Survive!" % _survivors().size()
+ return "Shark · Tag crossing runners" if row.searcher else "Wave %d · %s · %d crossings" % [int(game.wave),"Safe!" if row.crossed else "Cross right →" if int(game.side)>0 else "← Cross left",int(row.crossings)]

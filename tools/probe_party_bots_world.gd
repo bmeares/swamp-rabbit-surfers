@@ -53,7 +53,7 @@ func run():
  for kind in ["race","bumper","shootout","jetpack_race","jetpack_battle","ctf","soccer"]:
   if only!="" and kind not in only.split(","): continue
   var duration: float=90 if kind in ["race","jetpack_race","ctf","soccer"] else 45
-  check(party.start_round(kind,"unity",{"duration":duration,"course_vote":false,"score_target":3}),kind+" starts six participants")
+  check(party.start_round(kind,"unity",{"participants":[{"type":"human","id":"1"},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"}],"duration":duration,"course_vote":false,"score_target":3}),kind+" starts six participants")
   if party.state.is_empty(): continue
   var start:=Time.get_ticks_msec()
   var samples:=0; var frame_peak:=0.0; var last:=Time.get_ticks_usec()

@@ -28,7 +28,7 @@ func follow(rider: Node):
  rider._follow_cam(1.0/60)
  rider.cam.reset_physics_interpolation()
 func start(kind: String):
- check(party.start_round(kind,"unity",{"arena_camera":"shared"}),kind+" starts")
+ check(party.start_round(kind,"unity",{"arena_camera":"shared","participants":[{"type":"human","id":"1"},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"}]}),kind+" starts")
  party.state.phase="playing"; party._prepare(); freeze()
  party._hud_text()
 func run():

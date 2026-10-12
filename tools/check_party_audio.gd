@@ -37,10 +37,31 @@ func run():
  sound.observe({},ids)
  s.phase="playing"
  ok(sound.observe(s,ids).is_empty(),"joining mid-round does not replay countdown or old pickups")
+ s.round=10; s.kind="manhunt"; s.playground={"headstart":5.0}; s.phase="playing"
+ sound.observe(s,ids)
+ s.playground.headstart=0.0
+ ok(sound.observe(s,ids)==["party_seek"],"Manhunt search cue follows authoritative end of head start")
+ ok(sound.observe(s,ids).is_empty(),"held search state does not repeat cue")
+ for row in s.roster.values(): row.searcher=true
+ ok(sound.observe(s,ids)==["party_seek"],"simultaneous local search-team joins deduplicate")
+ s.round=11; s.kind="crown_chase"; s.playground={"holder":""}
+ sound.observe(s,ids)
+ s.playground.holder="1"
+ ok(sound.observe(s,ids)==["party_crown"],"crown pickup has a distinct cue")
+ s.playground.holder="local2"
+ ok(sound.observe(s,ids)==["party_crown"],"crown transfer has a distinct cue")
+ ok(sound.observe(s,ids).is_empty(),"held crown does not repeat cue")
+ s.round=12; s.kind="bulldog"; s.playground={"wave":1}
+ sound.observe(s,ids)
+ s.playground.wave=2
+ ok(sound.observe(s,ids)==["party_wave"],"Bulldog next wave follows host snapshot")
+ ok(sound.observe(s,ids).is_empty(),"held wave does not repeat cue")
+ sound.observe({},ids)
+ ok(sound.observe(s,ids).is_empty(),"joining a playground game does not replay objective cues")
  var events: Array=[]
  for event in audio.EVENTS:
   if str(event).begins_with("party_"): events.append(event)
- ok(events.size()==9,"nine Party cues registered in existing bounded event pool")
+ ok(events.size()==12,"twelve Party cues registered in existing bounded event pool")
  for event in events:
   var stream: AudioStream=audio.stream(event)
   ok(stream!=null and stream.get_length()>0 and stream.get_length()<3 and not stream.loop,"cue stream loads once with no loop: "+event)
@@ -69,6 +90,21 @@ func run():
  ok(audio.music._top().id==SOUND.PARTY_TRACK,"podium retains Ben Lord music")
  stub.panel.free()
  stub.panel=null
+ for kind in SOUND.PLAYGROUND_TRACKS:
+  var path: String=SOUND.PLAYGROUND_TRACKS[kind]
+  var theme: AudioStream=load(path)
+  ok(theme!=null and theme.get_length()>30 and theme.get_length()<45,"new playground theme loads: "+kind)
+  stub.state=s.duplicate(true); stub.state.kind=kind
+  sound._process(0.0)
+  ok(audio.music._top().id==path and audio.music._top().loop and is_zero_approx(audio.music._top().db),"new game requests its own seamless measured theme: "+kind)
+  var requested: int=audio.music._seq
+  sound._process(0.0)
+  ok(audio.music._seq==requested,"same playground snapshot does not restart theme: "+kind)
+ stub.panel=Control.new()
+ stub.add_child(stub.panel)
+ sound._process(0.0)
+ ok(audio.music._top().id==SOUND.PARTY_TRACK,"opening staging restores original-tempo Ben Lord recording")
+ stub.panel.free(); stub.panel=null
  stub.state={}
  sound._process(0.0)
  ok(audio.music._top().is_empty(),"return to exploration releases Party music")

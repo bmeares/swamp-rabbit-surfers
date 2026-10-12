@@ -35,9 +35,24 @@ func run():
  var party=load("res://party/competition.gd").new(); party.name="Party"; party.main=main; main.party=party; main.add_child(party)
  if role=="host":
   await create_timer(.5).timeout
-  for kind in ["ctf","soccer","jetpack_race","jetpack_battle"]:
-   check(party.start_round(kind,"unity"),kind+" host starts")
-   party.state.phase="playing"; party._publish()
+  for kind in ["ctf","soccer","jetpack_race","jetpack_battle","manhunt","crown_chase","bulldog"]:
+   check(party.start_round(kind,"unity",{"participants":[{"type":"human","id":"1"},{"type":"human","id":str(other)},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"}]}),kind+" host starts")
+   party.state.phase="playing"
+   if kind in ["manhunt","crown_chase","bulldog"]:
+    party.set_physics_process(false)
+    for bot in party._bots.actors.values(): bot.set_physics_process(false)
+    party.state.roster[str(other)].knock_until=float(party.state.elapsed)+1.9
+   party._publish()
+   if kind in ["manhunt","crown_chase","bulldog"]:
+    check(await until(func(): return FileAccess.file_exists(directory+"/"+kind+"_invalid")),kind+" invalid requests arrive")
+    await create_timer(.2).timeout
+    check(float(party.state.roster["1"].dive_until)==0 and float(party.state.roster[str(other)].dive_until)==0,kind+" rejects other-owner, stale-round and recovering actor dive")
+    party.state.roster[str(other)].knock_until=0
+    party._publish()
+    FileAccess.open(directory+"/"+kind+"_validated",FileAccess.WRITE).store_string("ready")
+    check(await until(func(): return float(party.state.roster[str(other)].dive_until)>float(party.state.elapsed)),kind+" accepts owned current-round dive")
+    check(float(party.state.roster["1"].dive_until)==0,kind+" remote dive leaves host actor untouched")
+    party._publish()
    check(await until(func(): return FileAccess.file_exists(directory+"/"+kind)),kind+" guest acknowledges bots and state")
    if kind=="jetpack_battle":
     check(await until(func(): return party.projectiles.any(func(shot): return shot.owner==str(other) and shot.vel.y>1)),"guest camera pitch reaches host-owned airborne projectile")
@@ -46,7 +61,7 @@ func run():
   check(await until(func(): return FileAccess.file_exists(directory+"/stopped")),"guest cleans up borrowed actors")
   peer.disconnect_peer(other)
  else:
-  for kind in ["ctf","soccer","jetpack_race","jetpack_battle"]:
+  for kind in ["ctf","soccer","jetpack_race","jetpack_battle","manhunt","crown_chase","bulldog"]:
    var received:=await until(func(): return party.state.get("kind","")==kind and party.state.get("phase","")=="playing" and party.state.get("bot_poses",{}).size()==4)
    check(received,kind+" replicated roster and four bot poses")
    if not received: break
@@ -55,6 +70,17 @@ func run():
    check(bot.remote_ready and not bot.is_multiplayer_authority() and bot.get_node_or_null("Sync")==null,kind+" client renders host-owned snapshot actors")
    if kind in ["ctf","soccer"]:
     check(party.state.team_game.scores.size()==2 and party.state.roster[str(other)].has("team"),kind+" team objective state replicates")
+   elif kind in ["manhunt","crown_chase","bulldog"]:
+    check(party.state.playground.has("holder") and party.state.playground.has("wave") and party.state.roster[str(other)].has("searcher"),kind+" objective roles and wave snapshot replicate")
+    check(bot.mode=="walk" and main.players.get_node(str(other)).mode=="walk",kind+" peer on-foot mode prepared")
+    check(float(party.state.roster[str(other)].knock_until)>float(party.state.elapsed),kind+" host recovery timer replicates")
+    party.playground_action_up.rpc_id(1,str(other),"use",int(party.state.round))
+    party.playground_action_up.rpc_id(1,"1","use",int(party.state.round))
+    party.playground_action_up.rpc_id(1,str(other),"use",int(party.state.round)-1)
+    FileAccess.open(directory+"/"+kind+"_invalid",FileAccess.WRITE).store_string("ready")
+    check(await until(func(): return FileAccess.file_exists(directory+"/"+kind+"_validated")),kind+" host rejects spoofed requests")
+    party.rider_action(main.players.get_node(str(other)),"use")
+    check(await until(func(): return float(party.state.roster[str(other)].dive_until)>float(party.state.elapsed)),kind+" accepted remote dive snapshot returns")
    else: check(bot.mode=="jetpack" and main.players.get_node(str(other)).mode=="jetpack",kind+" peer flight mode prepared")
    if kind=="jetpack_battle":
     var owned: Node=main.players.get_node(str(other))

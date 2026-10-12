@@ -1,5 +1,5 @@
 extends "res://../tools/render_party_ui.gd"
-# Lightweight seven-game HUD/results geometry, including six human panes and readable backed cards.
+# Lightweight ten-game HUD/results geometry, including six human panes and readable backed cards.
 func _initialize(): call_deferred("hud_run")
 func hud_run():
  for child in root.get_children(): child.process_mode=Node.PROCESS_MODE_DISABLED
@@ -11,6 +11,7 @@ func hud_run():
  host.add_child(party)
  party.set_physics_process(false)
  load("res://ui/input_prompts.gd").last_device="pad"
+ var round_id:=0
  for human_count in [1,6]:
   for child in host.players.get_children(): child.free()
   for index in human_count:
@@ -23,6 +24,7 @@ func hud_run():
    load("res://ui/ui_size.gd").apply(root,scale)
    await settle()
    for kind in PARTY.CIRCUIT:
+    round_id+=1
     var roster: Dictionary={}
     party.scores={}
     for index in 6:
@@ -30,7 +32,7 @@ func hud_run():
      roster[id]={"name":"Player %d"%(index+1) if index<human_count else "Juniper · CPU","bot":index>=human_count,"team":index%2,"ring":index,"points":index,"item":"bubble","weapon":"foam","eliminated":false,"finish":-1.0}
      party.scores[id]=6-index
     party.rings.resize(8)
-    party.state={"kind":kind,"course":"falls","phase":"countdown","countdown":3.0,"remaining":60.0,"stage_number":1,"round":1,"config":party.normalized_config({"circuit_rounds":14}),"roster":roster,"ranking":roster.keys(),"next_kind":"race","next_in":4.0,"spectators":[],"vote_open":false,"team_game":{"scores":[2,1],"flags":[{"carrier":""},{"carrier":"1"}]}}
+    party.state={"kind":kind,"course":"falls","phase":"countdown","countdown":3.0,"remaining":60.0,"stage_number":1,"round":round_id,"config":party.normalized_config({"circuit_rounds":14}),"roster":roster,"ranking":roster.keys(),"next_kind":"race","next_in":4.0,"spectators":[],"vote_open":false,"team_game":{"scores":[2,1],"flags":[{"carrier":""},{"carrier":"1"}]}}
     for phase in ["countdown","playing"]:
      party.state.phase=phase
      party._hud_text()

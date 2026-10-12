@@ -43,7 +43,7 @@ func contacts(riders: Dictionary, dt: float) -> Array:
  for pair in cooldowns.keys():
   if clock-float(cooldowns[pair])>10: cooldowns.erase(pair)
  return events
-static func flop(target: Node3D, push: Vector2, duration:=.85):
+static func flop(target: Node3D, push: Vector2, duration:=1.9):
  if not is_instance_valid(target): return
  var pose: Node=target.get_node_or_null("PartyBonkPose")
  if pose:

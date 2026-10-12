@@ -19,6 +19,10 @@ var editor: Control
 var _editing := -1
 var wardrobe: Control
 var _old_back: Callable
+var cpu_toggle: Button
+var roster_note: Label
+var toolbar: GridContainer
+var rng:=RandomNumberGenerator.new()
 
 func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, parent: Control, density: float):
  party=p
@@ -26,6 +30,48 @@ func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, pa
  lobby=body
  margin=root_margin
  dp=density
+ rng.randomize()
+ toolbar=GridContainer.new()
+ toolbar.columns=4 if panel.size.x/dp>=640 else 2
+ toolbar.name="CPUControls"
+ toolbar.add_theme_constant_override("h_separation",roundi(8*dp))
+ toolbar.add_theme_constant_override("v_separation",roundi(8*dp))
+ parent.add_child(toolbar)
+ cpu_toggle=Button.new()
+ cpu_toggle.name="CPUToggle"
+ cpu_toggle.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ cpu_toggle.toggle_mode=true
+ cpu_toggle.text="CPUs OFF"
+ toolbar.add_child(cpu_toggle)
+ cpu_toggle.toggled.connect(func(enabled):
+  if enabled:
+   for i in cards.size():
+    if cards[i].get("type","")=="open": cards[i]=random_cpu(i); break
+  else:
+   for i in cards.size():
+    if cards[i].get("type","")=="bot": cards[i]=_default_card(i)
+  refresh())
+ for action in ["Add CPU","Fill seats","Shuffle CPUs"]:
+  var control:=Button.new()
+  control.name={"Add CPU":"AddCPU","Fill seats":"FillCPUs","Shuffle CPUs":"ShuffleCPUs"}[action]
+  control.text=action
+  control.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  toolbar.add_child(control)
+  control.pressed.connect(func():
+   if action=="Shuffle CPUs":
+    for i in cards.size():
+     if cards[i].get("type","")=="bot": cards[i]=random_cpu(i)
+   else:
+    for i in cards.size():
+     if cards[i].get("type","")=="open":
+      cards[i]=random_cpu(i)
+      if action=="Add CPU": break
+   refresh())
+ roster_note=Label.new()
+ roster_note.name="RosterSummary"
+ roster_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ roster_note.add_theme_font_size_override("font_size",roundi(14*dp))
+ parent.add_child(roster_note)
  grid=GridContainer.new()
  grid.name="Participants"
  grid.columns=3 if panel.size.x/dp>=740 else 2 if panel.size.x/dp>=440 else 1
@@ -39,7 +85,7 @@ func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, pa
  for index in 6:
   var button:=Button.new()
   button.name="Participant%d" % (index+1)
-  button.custom_minimum_size=Vector2(0,90*dp)
+  button.custom_minimum_size=Vector2(0,78*dp)
   button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
   button.alignment=HORIZONTAL_ALIGNMENT_LEFT
   button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -59,7 +105,7 @@ func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, pa
   content.offset_bottom=-5*dp
   var portrait:=TextureRect.new()
   portrait.name="Portrait"
-  portrait.custom_minimum_size=Vector2(70,80)*dp
+  portrait.custom_minimum_size=Vector2(52,64)*dp
   portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
   portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
   portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -128,27 +174,47 @@ func refresh():
  for index in 6:
   if cards[index].get("type","")=="bot": cards[index].id="bot%d" % (index+1)
   _render_card(index)
+ var cpu_count:=cards.filter(func(card): return card.get("type","")=="bot").size()
+ cpu_toggle.set_pressed_no_signal(cpu_count>0)
+ cpu_toggle.text="CPUs ON" if cpu_count>0 else "CPUs OFF"
+ cpu_toggle.disabled=humans.size()>=6
+ roster_note.text="%d human%s · %d CPU%s · %d open · Select a rider to customize" % [humans.size(),"" if humans.size()==1 else "s",cpu_count,"" if cpu_count==1 else "s",6-humans.size()-cpu_count]
+ var full:=humans.size()+cpu_count>=6
+ panel.find_child("AddCPU",true,false).disabled=full
+ panel.find_child("FillCPUs",true,false).disabled=full
+ panel.find_child("ShuffleCPUs",true,false).disabled=cpu_count==0
 
 func _default_card(index: int) -> Dictionary:
- var look:=PLAYER.normalize({"build":"female" if index%2 else "male","skin_tone":index%7,"hair_colour":index%6,"hair":["crop","bob","curls","swept","afro","bun"][index]})
- return {"type":"bot","id":"bot%d" % (index+1),"vehicle":party._last_config.get("vehicle","bike"),"build":party._last_config.get("build","balanced"),"difficulty":"normal","appearance":look}
+ return {"type":"open","id":"seat%d" % (index+1),"vehicle":party._last_config.get("vehicle","bike"),"build":party._last_config.get("build","balanced"),"difficulty":"normal","appearance":PLAYER.normalize({})}
+
+func random_cpu(index: int) -> Dictionary:
+ var body: String=["male","female"][rng.randi_range(0,1)]
+ var looks:=PLAYER.wardrobe()
+ var look:=PLAYER.normalize({"build":body,"outfit":PLAYER.ids("outfits").pick_random(),"hair":PLAYER.ids("hair").pick_random(),"face":PLAYER.ids("faces",body).pick_random(),"skin_tone":rng.randi_range(0,maxi(0,looks.get("skin_tones",[]).size()-1)),"hair_colour":rng.randi_range(0,maxi(0,looks.get("hair_colours",[]).size()-1)),"helmet_colour":rng.randi_range(0,PLAYER.HELMET_COLOURS.size()-1)})
+ return {"type":"bot","id":"bot%d" % (index+1),"vehicle":VEHICLES[rng.randi_range(0,VEHICLES.size()-1)],"build":BUILDS[rng.randi_range(0,BUILDS.size()-1)],"difficulty":DIFFICULTIES[rng.randi_range(0,DIFFICULTIES.size()-1)],"appearance":look}
 
 func _render_card(index: int):
  var card: Dictionary=cards[index]
- var kind: String=card.get("type","bot")
+ var kind: String=card.get("type","open")
  var look: Dictionary=PLAYER.normalize(card.get("appearance",{}))
- var name: String=card.get("name","Player %d" % (index+1)) if kind=="human" else "NPC %d" % (index+1) if kind=="bot" else "Open"
+ var name: String=card.get("name","Player %d" % (index+1)) if kind=="human" else "CPU %d" % (index+1) if kind=="bot" else "Open"
  var ride_index:=maxi(0,VEHICLES.find(card.get("vehicle","bike")))
  buttons[index].text=""
  var summary: Node=buttons[index].get_node("Content/Summary")
  summary.get_node("Name").text="%d · %s" % [index+1,name]
- summary.get_node("Kind").text="Human" if kind=="human" else "%s NPC" % str(card.get("difficulty","normal")).capitalize() if kind=="bot" else "Press Start to join"
- summary.get_node("Ride").text=RIDES[ride_index]+" · "+str(card.get("build","balanced")).capitalize() if kind!="open" else "Or choose NPC"
+ summary.get_node("Kind").text="Human" if kind=="human" else "%s CPU" % str(card.get("difficulty","normal")).capitalize() if kind=="bot" else "Press Start to join"
+ summary.get_node("Ride").text=RIDES[ride_index]+" · "+str(card.get("build","balanced")).capitalize() if kind!="open" else "Select to add a CPU"
  var portrait: TextureRect=buttons[index].get_node("Content/Portrait")
  portrait.visible=kind!="open"
  if kind!="open": portraits.request(portrait,look)
 
- buttons[index].tooltip_text="Choose participant, wardrobe, ride and handling"
+ var style:=StyleBoxFlat.new()
+ style.bg_color=Color("173c32") if kind=="human" else Color("263a40") if kind=="bot" else Color("13231e")
+ style.border_color=party.COLORS[index] if kind!="open" else Color("315044")
+ style.set_border_width_all(1)
+ style.set_corner_radius_all(roundi(8*dp))
+ buttons[index].add_theme_stylebox_override("normal",style)
+ buttons[index].tooltip_text="Customize rider, wardrobe, ride and handling" if kind!="open" else "Open seat · Join with a controller or select to add a CPU"
  buttons[index].set_meta("participant",card)
 
 func config() -> Array:
@@ -204,18 +270,36 @@ func edit(index: int):
  fields.add_theme_constant_override("h_separation",roundi(14*dp))
  fields.add_theme_constant_override("v_separation",roundi(10*dp))
  scroll.add_child(fields)
- var type:=_choice(fields,"Participant","Type",["Human · Controller joined"] if card.type=="human" else ["NPC","Open · Waiting for controller"],0 if card.type in ["human","bot"] else 1)
+ var type:=_choice(fields,"Participant","Type",["Human · Controller joined"] if card.type=="human" else ["Open · Waiting for controller","CPU"],0 if card.type in ["human","open"] else 1)
  type.disabled=card.type=="human"
- var difficulty:=_choice(fields,"NPC difficulty","Difficulty",["Easy","Normal","Hard"],DIFFICULTIES.find(card.get("difficulty","normal")))
+ var difficulty:=_choice(fields,"CPU difficulty","Difficulty",["Easy","Normal","Hard"],DIFFICULTIES.find(card.get("difficulty","normal")))
  difficulty.disabled=card.type!="bot"
- type.item_selected.connect(func(selection): difficulty.disabled=selection==1)
+ type.item_selected.connect(func(selection): difficulty.disabled=selection==0)
  var vehicle:=_choice(fields,"Ride","Ride",RIDES,VEHICLES.find(card.get("vehicle","bike")))
  var tuning:=_choice(fields,"Handling","Handling",HANDLING,BUILDS.find(card.get("build","balanced")))
+ var reroll:=Button.new()
+ reroll.name="RerollCPU"
+ reroll.text="Randomize CPU"
+ reroll.disabled=card.type=="human"
+ reroll.custom_minimum_size.y=48*dp
+ fields.add_child(reroll)
  var appearance:=Button.new()
  appearance.name="Wardrobe"
  appearance.text="Wardrobe · %s · %s" % [str(look.outfit).capitalize(),str(look.hair).capitalize()]
  appearance.custom_minimum_size.y=48*dp
  fields.add_child(appearance)
+ reroll.pressed.connect(func():
+  var rolled:=random_cpu(index)
+  card.assign(rolled)
+  look.assign(rolled.appearance)
+  type.selected=1
+  difficulty.disabled=false
+  difficulty.selected=DIFFICULTIES.find(rolled.difficulty)
+  vehicle.selected=VEHICLES.find(rolled.vehicle)
+  tuning.selected=BUILDS.find(rolled.build)
+  appearance.text="Wardrobe · %s · %s" % [str(look.outfit).capitalize(),str(look.hair).capitalize()])
+ type.item_selected.connect(func(selection):
+  if selection==1 and card.type=="open": reroll.pressed.emit())
  appearance.pressed.connect(func():
   if is_instance_valid(wardrobe): return
   wardrobe=load("res://ui/wardrobe.gd").new(party.main.menus,look,{"new_game":true})
@@ -253,17 +337,15 @@ func edit(index: int):
  footer.add_child(apply)
  apply.pressed.connect(func():
   var edited: Dictionary=card.duplicate(true)
-  if card.type!="human": edited.type="bot" if type.selected==0 else "open"
+  if card.type!="human": edited.type="bot" if type.selected==1 else "open"
   edited.vehicle=VEHICLES[vehicle.selected]
   edited.build=BUILDS[tuning.selected]
   edited.difficulty=DIFFICULTIES[difficulty.selected]
   edited.appearance=PLAYER.normalize(look)
   edited.appearance_edited=true
-  var live_matches: Array=cards.filter(func(c): return c.id==card.id)
-  if not live_matches.is_empty():
-   var live_index:=cards.find(live_matches[0])
-   cards[live_index]=edited
-   _render_card(live_index)
+  if cards[index].get("type","")!="human" or cards[index].get("id","")==card.get("id",""):
+   cards[index]=edited
+   refresh()
   close_editor())
  var back:=Button.new()
  back.text="Back"

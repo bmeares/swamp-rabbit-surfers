@@ -4,6 +4,7 @@ extends Node
 const PARTY_TRACK := "res://assets/v3/audio/missions/gymnopedie.ogg"
 # Original Ben Lord recording, at its original tempo and the matched mission gain.
 const PARTY_TRACK_DB := -3.0
+const PLAYGROUND_TRACKS := {"manhunt":"res://assets/v2/audio/party/manhunt.ogg", "crown_chase":"res://assets/v2/audio/party/crown_chase.ogg", "bulldog":"res://assets/v2/audio/party/bulldog.ogg"}
 var party: Node
 var previous := {}
 var track := ""
@@ -33,10 +34,17 @@ func observe(s: Dictionary, local_ids: Array) -> Array:
  elif s.phase=="results" and (fresh or before_phase!="results"):
   cues.append("party_cup" if s.get("cup_complete",false) else "party_round")
  if not fresh and s.phase=="playing" and before_phase=="playing":
+  var game: Dictionary=s.get("playground",{})
+  var old_game: Dictionary=previous.get("playground",{})
+  if not game.is_empty() and not old_game.is_empty():
+   if s.kind=="manhunt" and float(old_game.get("headstart",0))>0 and float(game.get("headstart",0))<=0: cues.append("party_seek")
+   if s.kind=="crown_chase" and str(game.get("holder",""))!="" and game.get("holder","")!=old_game.get("holder",""): cues.append("party_crown")
+   if s.kind=="bulldog" and int(game.get("wave",1))>int(old_game.get("wave",1)): cues.append("party_wave")
   for id in local_ids:
    var now: Dictionary=s.roster.get(id,{})
    var old: Dictionary=previous.get("roster",{}).get(id,{})
    if now.is_empty() or old.is_empty(): continue
+   if s.kind=="manhunt" and bool(now.get("searcher",false)) and not bool(old.get("searcher",false)): cues.append("party_seek")
    if int(now.get("ring",0))>int(old.get("ring",0)): cues.append("party_ring")
    elif now.get("item","")!="" and old.get("item","")=="": cues.append("party_pickup")
    if now.get("weapon","")!=old.get("weapon","") or float(now.get("pickup",0))>float(old.get("pickup",0)): cues.append("party_pickup")
@@ -53,11 +61,13 @@ func _process(_dt: float):
  var audio:=get_node_or_null("/root/Audio")
  if audio==null: return
  var s: Dictionary=party.state
- var wanted: String=PARTY_TRACK if not s.is_empty() or is_instance_valid(party.panel) else ""
+ var wanted: String=""
+ if is_instance_valid(party.panel): wanted=PARTY_TRACK
+ elif not s.is_empty(): wanted=PLAYGROUND_TRACKS.get(str(s.get("kind","")),PARTY_TRACK)
  if wanted!=track:
   if track!="": audio.music.stop(track,0.7)
   track=wanted
-  if track!="": audio.music.play(track,{"priority":45,"fade":0.7,"loop":true,"db":PARTY_TRACK_DB})
+  if track!="": audio.music.play(track,{"priority":45,"fade":0.7,"loop":true,"db":PARTY_TRACK_DB if track==PARTY_TRACK else 0.0})
  if get_tree().paused: return
  var ids: Array=[]
  if party.main:
