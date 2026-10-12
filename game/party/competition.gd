@@ -57,6 +57,7 @@ var _result_accent: ColorRect
 var _sync := 0.0
 var _clock := 0.0
 var _arena_camera: Node
+var _camera_view_override := "" # This device may change views without changing host rules.
 var _team_games: RefCounted
 var _jetpack_games: RefCounted
 var _bonks=preload("res://party/bonks.gd").new()
@@ -90,6 +91,18 @@ func engaged() -> bool:
 
 func active() -> bool:
  return not state.is_empty() and str(state.get("phase","")) in ["countdown","playing"]
+
+# Camera choice is local presentation; online peers retain their own selection.
+func camera_view() -> String:
+ if _camera_view_override != "": return _camera_view_override
+ var config: Dictionary = state.get("config", _last_config)
+ return str(config.get("arena_camera", "shared"))
+
+func set_camera_view(view: String):
+ _camera_view_override = "split" if view == "split" else "shared"
+ _last_config["arena_camera"] = _camera_view_override
+ if is_instance_valid(_arena_camera): _arena_camera.sync()
+
 
 func _ready():
  name = "Party"
@@ -224,6 +237,7 @@ func start_round(kind: String, course := "falls", config := {}, continuing := fa
     notice="Everyone needs to be outside, standing or riding, before a party game."
   if notice!="": return false
  _clear_stage()
+ if not continuing: _camera_view_override = ""
  _last_config = normalized_config(config)
  _ensure_bots().configure(_last_config.get("participants",config.get("participants",[])),riders)
  riders=_riders()
@@ -520,7 +534,7 @@ func _station_prompts():
   for rider in local:
    if rider.global_position.distance_to(station.at)<=4.5: nearby=true; break
   var prompts=load("res://ui/input_prompts.gd")
-  station.tag.prompt(prompts.key("use"),"Collect" if station.kind=="gift" else "Borrow",nearby,prompts.device()=="pad")
+  station.tag.prompt("" if station.kind=="gift" else prompts.key("use"),"Ride through to collect" if station.kind=="gift" else "Borrow",nearby,prompts.device()=="pad")
 
 @rpc("any_peer","call_remote","reliable")
 func request_state():
@@ -622,7 +636,6 @@ func _action(id: String, action: String):
   module.action(id,action)
   return
  if action == "rescue" and state.kind == "race":
-  if _race_pickup(id,r.global_position): return
   if float(d.ready)>_clock: return
   d.ready = _clock+3.0
   var at: Vector3 = rings[maxi(0,int(d.ring)-1)]
@@ -673,13 +686,15 @@ func catchup_item(id: String) -> String:
  if float(state.roster[id].slow)>0: return "snack"
  return RACE_ITEMS.keys()[posmod(int(state.roster[id].ring)+int(state.round)+id.hash(),RACE_ITEMS.size())]
 
-func _race_pickup(id: String, at: Vector3) -> bool:
+func _race_pickup(id: String, at: Vector3, previous: Variant = null) -> bool:
+ if not _authority(): return false
  var d: Dictionary=state.roster[id]
  if not state.config.get("items",true): return false
  for station in stations:
   if station.kind!="gift": continue
-  if station.at.distance_to(at)>4.5: continue
-  # Holding an item/cooldown must not turn the same collection press into rescue.
+  var contact: Vector3=at if previous==null else Geometry3D.get_closest_point_to_segment(station.at,previous,at)
+  if station.at.distance_to(contact)>4.5: continue
+  # Touching a basket preserves held items and its refill cooldown.
   if d.item!="" or _clock<float(d.pickup): return true
   d.item=catchup_item(id)
   d.pickup=_clock+3.0
@@ -833,6 +848,7 @@ func _race_tick(id: String, r: Node3D, d: Dictionary, dt: float):
  # Rebase after a correction without accepting the impossible swept segment.
  # Otherwise one relocation poisons every later legitimate movement sample.
  if at.distance_to(prev)>maxf(12,40*dt): return
+ _race_pickup(id,at,prev)
  var idx := int(d.ring)
  if idx >= rings.size(): return
  var goal: Vector3 = rings[idx]
@@ -931,6 +947,15 @@ func _result_place(index: int) -> int:
  while first>0 and int(scores.get(ranked[first-1],0))==int(scores.get(ranked[index],0)): first-=1
  return first+1
 
+func participant_name(id: String) -> String:
+ var local_ids: Array=[]
+ if main:
+  for rider in main.local_riders(): local_ids.append(_id(rider))
+ var identity: Dictionary=preload("res://party/participant_labels.gd").identities(state.get("roster",{}),local_ids).get(id,{})
+ var rider_name: String=str(state.get("roster",{}).get(id,{}).get("name","Rider"))
+ if identity.get("text","").begins_with("CPU"): rider_name=rider_name.trim_suffix(" · CPU")
+ return "%s · %s" % [identity.text,rider_name] if not identity.is_empty() else rider_name
+
 func result_headline() -> String:
  if state.get("kind","") in ["ctf","soccer"] and not state.get("cup_complete",false):
   var goals: Array=state.get("team_game",{}).get("scores",[0,0])
@@ -940,7 +965,7 @@ func result_headline() -> String:
  var winners: Array=[]
  for i in ranked.size():
   if _result_place(i)>1: break
-  winners.append(state.roster[ranked[i]].name)
+  winners.append(participant_name(str(ranked[i])))
  if state.get("cup_complete",false): return "%s · Cup champion!" % winners[0] if winners.size()==1 else "Cup tie · %d champions" % winners.size()
  return "%s wins!" % winners[0] if winners.size()==1 else "Tie · %d riders" % winners.size()
 
@@ -1080,7 +1105,7 @@ func _hud_text():
  for id in state.roster:
   var d: Dictionary = state.roster[id]
   var detail := "%d / %d rings · %s" % [d.ring,rings.size(),d.item if d.item!="" else "picnic surprise ahead"] if state.kind=="race" else ("Out" if d.eliminated else "On the roof") if state.kind=="bumper" else "%d tags · %s" % [d.points,d.weapon]
-  lines.append("%s: %s" % [d.name,detail])
+  lines.append("%s: %s" % [participant_name(str(id)),detail])
  lines.append(("%s: use surprise or fire · %s: borrow gear / race rescue" % [fire_prompt(),pickup_prompt()]) if state.kind!="bumper" else "Bump friends off the roof · Last rider wins")
  if state.phase=="countdown": lines.insert(1,stage_goal())
  if state.phase!="results" and main.local_riders().size()>1:
@@ -1105,7 +1130,7 @@ func _hud_text():
   var standings:=_result_ranking()
   for i in standings.size():
    var id: String=standings[i]
-   lines.append("%d. %s · %d pts" % [_result_place(i),state.roster[id].name,scores[id]])
+   lines.append("%d. %s · %d pts" % [_result_place(i),participant_name(str(id)),scores[id]])
  if (state.phase=="results" or main.local_riders().size()<=1) and not state.get("spectators",[]).is_empty():
   lines.append("All 6 spots are filled · Extra friends spectate until a spot opens next stage")
  var me: Node=main.me() if main and main.has_method("me") else null
@@ -1119,7 +1144,7 @@ func _hud_text():
   var leader: String=str(state.roster[ranked[0]].name) if not ranked.is_empty() else ""
   var own_status: String=rider_status(own) if own else "Waiting for rider"
   var prompts=load("res://ui/input_prompts.gd")
-  var controls: String="[%s] Hop · Bump rivals" % prompts.key("jump") if state.kind=="bumper" else "[%s] Fire · [%s] Borrow" % [prompts.key("gear"),prompts.key("use")] if state.kind=="shootout" else "[%s] Item · [%s] Picnic / rescue" % [prompts.key("gear"),prompts.key("use")] if state.config.get("items",true) else "[%s] Rescue · [%s] Jump" % [prompts.key("use"),prompts.key("jump")]
+  var controls: String="[%s] Hop · Bump rivals" % prompts.key("jump") if state.kind=="bumper" else "[%s] Fire · [%s] Borrow" % [prompts.key("gear"),prompts.key("use")] if state.kind=="shootout" else "Touch baskets · [%s] Item · [%s] Rescue" % [prompts.key("gear"),prompts.key("use")] if state.config.get("items",true) else "[%s] Rescue · [%s] Jump" % [prompts.key("use"),prompts.key("jump")]
   if state.kind in ["jetpack_race","jetpack_battle"]: controls="[%s] Climb · [%s] Descend" % [prompts.key("jump"),prompts.key("sprint")]+(" · [%s] Fire" % prompts.key("gear") if state.kind=="jetpack_battle" else "")
   elif state.kind=="ctf": controls="Steal flag · Ride it home"
   elif state.kind=="soccer": controls="[%s] Kick · [%s] Rescue" % [prompts.key("gear"),prompts.key("use")]
@@ -1342,7 +1367,7 @@ func open_menu(host: Control = null) -> Control:
    var line:=Label.new()
    var id: String=standings[i]
    line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-   line.text="%d. %s · %d pts" % [_result_place(i),state.roster[id].name,scores[id]]
+   line.text="%d. %s · %d pts" % [_result_place(i),participant_name(str(id)),scores[id]]
    col.add_child(line)
  var course_label:=Label.new()
  course_label.text="Race course / flight arena · Team games use the Unity lawn"
@@ -1425,11 +1450,12 @@ func open_menu(host: Control = null) -> Control:
  col.add_child(vote_toggle)
  var arena_view:=OptionButton.new()
  arena_view.name="ArenaCamera"
- arena_view.add_item("Shared arena camera")
- arena_view.add_item("Split arena cameras")
+ arena_view.tooltip_text="Frames human players only. Solo follows you closely. Widely separated humans use split screen so riders stay readable."
+ arena_view.add_item("Single shared view")
+ arena_view.add_item("Split screen")
  arena_view.selected=1 if _last_config.get("arena_camera","shared")=="split" else 0
  var arena_view_label:=Label.new()
- arena_view_label.text="Arena camera"
+ arena_view_label.text="Camera · all games"
  col.add_child(arena_view_label)
  col.add_child(arena_view)
  var playlist_box:=VBoxContainer.new()

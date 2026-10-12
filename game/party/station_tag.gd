@@ -75,6 +75,7 @@ func prompt(key: String, verb: String, reachable: bool, pad: bool):
  if next==last_prompt: return
  last_prompt=next
  key_label.text=key
+ badge.visible=not key.is_empty()
  verb_label.text=verb
  row.visible=reachable
  var shape:=StyleBoxFlat.new()

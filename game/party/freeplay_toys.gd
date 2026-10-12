@@ -15,6 +15,8 @@ var shots: Array=[]
 var shields: Dictionary={}
 var boosts: Dictionary={}
 var cooldowns: Dictionary={}
+var pickup_cooldowns: Dictionary={}
+var pickup_positions: Dictionary={}
 var clock:=0.0
 var scenery: Node3D
 var status: Label
@@ -75,7 +77,7 @@ func _physics_process(dt):
   if is_instance_valid(scenery): scenery.queue_free(); scenery=null
   stations.clear(); shots.clear()
   var had_inventory: bool=not inventory.is_empty()
-  inventory.clear(); boosts.clear(); shields.clear(); cooldowns.clear()
+  inventory.clear(); boosts.clear(); shields.clear(); cooldowns.clear(); pickup_cooldowns.clear(); pickup_positions.clear()
   if had_inventory:
    if main:
     for r in _riders().values(): _refresh_visual(r,{})
@@ -87,6 +89,7 @@ func _physics_process(dt):
   if r._ijp("use") or r._ijp("interact"): request_action(_id(r),"borrow")
   if r._ijp("gear"): request_action(_id(r),"use")
  if _authority():
+  _touch_pickups(riders,dt)
   _tick_shots(dt,riders)
   if _bonks==null: _bonks=load("res://party/bonks.gd").new()
   var eligible: Dictionary={}
@@ -97,6 +100,8 @@ func _physics_process(dt):
    if contact.stomp: _effect(contact.attacker,"spring",Vector2.ZERO)
   for id in inventory.keys():
    if not riders.has(id): inventory.erase(id); boosts.erase(id); shields.erase(id); cooldowns.erase(id)
+  for id in pickup_positions.keys():
+   if not riders.has(id): pickup_positions.erase(id); pickup_cooldowns.erase(id)
   _sync-=dt
   if _sync<=0:
    _sync=.2
@@ -107,8 +112,29 @@ func _physics_process(dt):
   var near:=false
   for r in local:
    if active_for(r) and r.global_position.distance_to(station.at)<4.0: near=true
-  station.tag.prompt(prompts.key("interact"),"Return" if station.kind=="return" else "Borrow",near,prompts.pad())
+  station.tag.prompt("" if station.kind=="gift" else prompts.key("interact"),"Ride through to collect" if station.kind=="gift" else "Return" if station.kind=="return" else "Borrow",near,prompts.pad())
  _hud(local)
+
+func _touch_pickups(riders: Dictionary, dt: float):
+ if not _authority() or not available() or get_tree().paused: return
+ for id in riders:
+  var rider: Node3D=riders[id]
+  var at: Vector3=rider.global_position
+  var previous: Vector3=pickup_positions.get(id,at)
+  pickup_positions[id]=at
+  if not active_for(rider) or rider.knock_t>0: continue
+  if at.distance_to(previous)>maxf(12.0,40.0*dt): continue
+  var item: Dictionary=inventory.get(id,{"weapon":"","item":""})
+  if item.get("item","")!="" or clock<float(pickup_cooldowns.get(id,0.0)): continue
+  for station in stations:
+   if station.kind!="gift": continue
+   var contact:=Geometry3D.get_closest_point_to_segment(station.at,previous,at)
+   # Nearby loaners are separate choices; only crossing the basket collects it.
+   if station.at.distance_to(contact)>2.0: continue
+   item.item=ITEMS[_pulse%ITEMS.size()]; _pulse+=1
+   inventory[id]=item
+   pickup_cooldowns[id]=clock+3.0
+   break
 
 func request_action(id: String, action: String):
  if _authority(): _action(id,action)
@@ -128,14 +154,13 @@ func _action(id: String, action: String):
   var closest: Dictionary={}
   var distance:=4.0
   for station in stations:
+   if station.kind=="gift": continue
    var d:=r.global_position.distance_to(station.at)
    if d<distance: closest=station; distance=d
   if closest.is_empty(): return
   cooldowns[id]=clock+.35
   if closest.kind=="return": inventory.erase(id); boosts.erase(id); shields.erase(id); return
-  if closest.kind=="gift":
-   item.item=ITEMS[_pulse%ITEMS.size()]; _pulse+=1
-  else: item.weapon=closest.kind
+  item.weapon=closest.kind
   inventory[id]=item
  elif action=="use":
   if item.get("item","")!="":

@@ -12,6 +12,12 @@ var _impact_at := -1000.0
 
 func _ready():
  process_mode=Node.PROCESS_MODE_ALWAYS
+ if is_instance_valid(party):
+  for script in [preload("res://party/participant_labels.gd"),preload("res://party/victory_feedback.gd")]:
+   var feedback: Node=script.new()
+   feedback.party=party
+   feedback.process_mode=Node.PROCESS_MODE_PAUSABLE
+   party.add_child.call_deferred(feedback)
 
 func observe(s: Dictionary, local_ids: Array) -> Array:
  var cues: Array=[]

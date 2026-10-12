@@ -1,6 +1,18 @@
 extends SceneTree
 const PARTY = preload("res://party/competition.gd")
 var fails := 0
+class HumanParty extends "res://party/competition.gd":
+ # These lifecycle assertions use only their explicitly staged human riders.
+ # NPC behavior has dedicated checks; normal Party still fills empty seats.
+ func start_round(kind: String, course := "falls", config := {}, continuing := false) -> bool:
+  var options: Dictionary=config.duplicate(true)
+  if not options.has("participants"):
+   options.participants=[]
+   for id in _human_riders():
+    var tuning: Dictionary=loadouts.get(id,normalized_config(options))
+    options.participants.append({"type":"human","id":id,"vehicle":tuning.vehicle,"build":tuning.build})
+   while options.participants.size()<6: options.participants.append({"type":"open"})
+  return super.start_round(kind,course,options,continuing)
 class Rider extends CharacterBody3D:
  var coop_index := 0
  var mode := "walk"
@@ -13,6 +25,9 @@ class Rider extends CharacterBody3D:
  var party_locked := false
  var speed := 0.0
  var knock_t := 0.0
+ var free_play := false
+ var fuel := 1.0
+ var cam: Camera3D
  var _cam_fresh := false
  var _knock_vel := Vector2.ZERO
  func knock(push: Vector2): knock_t=2; _knock_vel=push
@@ -20,6 +35,7 @@ class World extends Node3D:
  var players := Node3D.new()
  func _ready(): add_child(players)
  func local_riders() -> Array: return players.get_children()
+ func me() -> Node: return players.get_node_or_null("1")
  func ground(v: Vector2) -> Vector3: return Vector3(v.x,0,v.y)
 func ok(c: bool, label: String):
  print(("PASS " if c else "FAIL ")+label)
@@ -38,7 +54,7 @@ func run():
  w.players.add_child(b)
  a.position=Vector3(5,0,5)
  b.position=Vector3(8,0,5)
- var party := PARTY.new()
+ var party := HumanParty.new()
  party.main=w
  w.add_child(party)
  party.set_physics_process(false)
@@ -127,7 +143,12 @@ func run():
  party.state.phase="playing"
  party.state.roster["1"].points=10
  party._physics_process(0.1)
- ok(party.state.phase=="results" and party.state.next_kind=="race","shootout target ends round")
+ ok(party.state.phase=="results" and party.state.next_kind=="ctf","shootout target ends round and schedules flag game")
+ for kind in ["ctf","soccer","jetpack_race","jetpack_battle"]:
+  party._physics_process(4.1)
+  ok(party.state.kind==kind,"automatic circuit includes "+kind)
+  party.state.phase="playing"
+  party._finish()
  var totals: Dictionary=party.scores.duplicate()
  party._physics_process(4.1)
  ok(party.state.kind=="race" and party.state.course=="downtown" and party.state.remaining==60,"circuit returns to fresh race course with short default timer")
@@ -190,9 +211,13 @@ func run():
   party.state.phase="playing"
   var winner: String="2" if stage in [2,5] else "1"
   var loser: String="1" if winner=="2" else "2"
-  if party.state.kind=="race":
+  if party.state.kind in ["race","jetpack_race"]:
    party.state.roster[winner].ring=party.rings.size()
    party.state.roster[winner].finish=1.0
+  elif party.state.kind in ["ctf","soccer"]:
+   var team: int=party.state.roster[winner].team
+   party.state.team_game.scores[team]=1
+   party.state.roster[winner].points=1
   elif party.state.kind=="bumper":
    party.state.roster[loser].eliminated=true
    party.state.roster[loser].finish=1.0

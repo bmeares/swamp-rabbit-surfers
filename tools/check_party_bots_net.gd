@@ -47,7 +47,7 @@ func run():
   peer.disconnect_peer(other)
  else:
   for kind in ["ctf","soccer","jetpack_race","jetpack_battle"]:
-   var received:=await until(func(): return party.state.get("kind","")==kind and party.state.get("bot_poses",{}).size()==4)
+   var received:=await until(func(): return party.state.get("kind","")==kind and party.state.get("phase","")=="playing" and party.state.get("bot_poses",{}).size()==4)
    check(received,kind+" replicated roster and four bot poses")
    if not received: break
    check(party._bots.actors.size()==4,kind+" creates four peer visuals")

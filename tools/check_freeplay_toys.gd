@@ -45,6 +45,26 @@ func run():
  a.position=service.stations[0].at
  service._action("1","borrow")
  check(service.inventory.get("1",{}).get("weapon","")=="foam","nearby F/X equips actual foam toy")
+ a.position=service.stations[3].at
+ service._touch_pickups(service._riders(),.1)
+ check(service.inventory["1"].item!="" and service.inventory["1"].weapon=="foam","touching a basket collects an item while preserving the borrowed weapon")
+ var collected: String=service.inventory["1"].item
+ service.clock=4
+ service._touch_pickups(service._riders(),.1)
+ check(service.inventory["1"].item==collected,"standing on basket preserves held item")
+ service.inventory["1"].item=""
+ service.pickup_cooldowns["1"]=service.clock+3
+ service._touch_pickups(service._riders(),.1)
+ check(service.inventory["1"].item=="","touch pickup respects its own refill cooldown")
+ service.clock=8
+ a.position=service.stations[3].at+Vector3.RIGHT*3
+ service.pickup_positions["1"]=service.stations[3].at-Vector3.RIGHT*3
+ service._touch_pickups(service._riders(),.2)
+ check(service.inventory["1"].item!="","swept basket contact catches fast movement")
+ service.inventory["1"].item=""
+ a.position=service.stations[1].at
+ service._touch_pickups(service._riders(),.1)
+ check(service.inventory["1"].weapon=="foam","touching another weapon rack does not swap loaners")
  a.position=Vector3.ZERO; b.position=Vector3(0,0,-6)
  service.clock=1
  service._action("1","use")

@@ -1,5 +1,5 @@
 extends Node3D
-# A temporary fixed-heading overview for compact local Party games. Exploration
+# A temporary fixed-heading view of the humans on this screen. Exploration
 # preferences and every borrowed camera remain owned by their original systems.
 const FOV := 52.0
 const EDGE := 0.80 # reserve screen edges for tags, scoreboard and control hints
@@ -36,7 +36,7 @@ func sync():
   var old = _coop.get_ref()
   if is_instance_valid(old): old.set_party_view(-1)
   _coop = null
- var want: bool = party.state.roster.size() > 1 and party.state.kind in ["bumper", "shootout", "ctf", "soccer", "jetpack_battle"] and party.state.config.get("arena_camera", "shared") == "shared"
+ var want: bool = human_riders().size() > 1 and not frame_points().is_empty() and party.camera_view() == "shared"
  if want and Time.get_ticks_msec() < _retry_at: return
  if _coop: _coop.get_ref().set_party_view(1 if want else 0)
  if not want:
@@ -67,27 +67,24 @@ func _physics_process(dt: float):
  sync()
  if enabled() and not get_tree().paused: frame(dt)
 
-# Includes the playable footprint so the roof edge/stations never leave the view.
-# Eliminated riders may fall far below the roof; their spectator poses are ignored.
+# Each device frames its own humans. CPUs and remote opponents can roam without
+# shrinking the local riders, and one human keeps their normal close follow view.
+func human_riders() -> Array:
+ var humans: Array = []
+ if not is_instance_valid(party) or not party.main: return humans
+ for rider in party.main.local_riders():
+  if not is_instance_valid(rider) or rider.get_meta("party_bot", false): continue
+  var id: String = party._id(rider)
+  if party.state.roster.has(id): humans.append(rider)
+ return humans
+
+# Fit rider silhouettes, never the whole lawn, course, flags or CPU positions.
+# Eliminated riders below the rooftop are spectators rather than fit targets.
 func frame_points() -> Array:
  var points: Array = []
- var bumper: bool = party.state.kind == "bumper"
- var module=party._game_module()
- if module and module.has_method("camera_points"):
-  points=module.camera_points()
- else:
-  var center: Vector3 = party.TOWER if bumper else party._ground(party.SHOOTOUT_CENTER)
-  var radius: float = 11.5 if bumper else party.SHOOTOUT_RADIUS + 2.0
-  for i in 16:
-   var offset := Vector3(cos(i * TAU / 16) * radius, 0, sin(i * TAU / 16) * radius)
-   var at: Vector3 = center + offset if bumper else party._ground(Vector2(center.x + offset.x, center.z + offset.z))
-   points.append(at)
-   points.append(at + Vector3.UP * 3.0)
- var riders: Dictionary = party._riders()
- for id in party.state.roster:
-  if bool(party.state.roster[id].get("eliminated", false)): continue
-  var rider: Node3D = riders.get(id)
-  if not is_instance_valid(rider) or not rider.global_position.is_finite(): continue
+ for rider in human_riders():
+  var row: Dictionary = party.state.roster[party._id(rider)]
+  if bool(row.get("eliminated", false)) or not rider.global_position.is_finite(): continue
   points.append(rider.global_position)
   points.append(rider.global_position + Vector3.UP * 2.5)
  return points
@@ -114,6 +111,7 @@ static func fit_transform(points: Array, aspect: float, pitch := deg_to_rad(65.0
 func frame(_dt := 0.0):
  if not enabled(): return
  var points := frame_points()
+ if points.is_empty(): return
  var size: Vector2 = party.main.get_viewport().get_visible_rect().size
  var aspect: float = size.x / maxf(1.0, size.y)
  # Increase elevation if scenery blocks a participant, never spin the heading or
@@ -125,7 +123,9 @@ func frame(_dt := 0.0):
  for p: Vector3 in points: center += p
  center /= maxf(1.0, points.size())
  var pixels := size.y * 2.5 / (2.0 * tan(deg_to_rad(FOV * 0.5)) * maxf(1.0, desired.origin.distance_to(center)))
- if pixels < (10.0 if fallback_reason != "" else 8.0):
+ # Below roughly 30 pixels at an 800px window, use each human's follow view.
+ # Retry needs a little more space on screen to avoid rapid view switching.
+ if pixels < size.y * (36.0 if fallback_reason != "" else 30.0) / 800.0:
   _fallback("Players spread out")
   return
  var riders: Dictionary = party._riders()
@@ -133,9 +133,9 @@ func frame(_dt := 0.0):
  for rider in riders.values():
   if rider is CollisionObject3D: exclude.append(rider.get_rid())
  var targets: Array = []
- for id in party.state.roster:
-  if not bool(party.state.roster[id].get("eliminated", false)) and is_instance_valid(riders.get(id)):
-   targets.append(riders[id].global_position + Vector3.UP * 1.4)
+ for rider in human_riders():
+  if not bool(party.state.roster[party._id(rider)].get("eliminated", false)) and rider.global_position.is_finite():
+   targets.append(rider.global_position + Vector3.UP * 1.4)
  var blocked := false
  for pitch in ([65.0, 78.0, 86.0] if base_pitch == 65.0 else [45.0, 65.0, 78.0, 86.0]):
   if pitch < _pitch and Time.get_ticks_msec() < _pitch_until: continue

@@ -38,7 +38,7 @@ const EVENTS := ["party_tick", "party_go", "party_ring", "party_pickup", "party_
 # b37 DISTRICT demolition loops (Audio.sfx_loop; not beds: no entry in all_streams) and the parade crowd bed
 const SFX_LOOPS := ["demo_bulldozer_loop", "demo_dump_truck_loop", "parade_crowd_cheer"]
 const BIRD_SPECIES := ["cardinal", "blue_jay", "mockingbird", "wren", "robin", "chickadee", "titmouse", "dove"]
-const VARIANTS := {"fireworks_burst": 3, "thunder_distant": 3, "trolley_bell": 2, "demo_wrecking_ball": 3, "demo_debris_crash": 3, "demo_bulldozer_push": 2, "laugh": 6, "chatter": 6, "dog_bark": 4}  # play_event picks <name>_1..N at random (and bird_<species>: 3)
+const VARIANTS := {"party_round": 3, "party_cup": 3, "fireworks_burst": 3, "thunder_distant": 3, "trolley_bell": 2, "demo_wrecking_ball": 3, "demo_debris_crash": 3, "demo_bulldozer_push": 2, "laugh": 6, "chatter": 6, "dog_bark": 4}  # play_event picks <name>_1..N at random (and bird_<species>: 3)
 const MUTED := ["horn"]  # traffic.gd honks at a blocking player: retired with the other traffic sounds (Bennett 2026-09-25)
 const COOLDOWN := {"church_bell_noon": 50.0, "church_bell": 4.0, "bicycle_bell@": 10.0, "bicycle_bell": 0.4, "trolley_bell": 4.0, "bus_door": 3.0, "thunder_distant": 6.0}
 const FAR := ["church", "fireworks", "thunder"]   # positional events heard across town

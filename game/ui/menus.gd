@@ -1562,6 +1562,22 @@ func _open_pause_touch() -> void:
 	# b51: one Friends page (players on this screen, invite online friends, leave) instead of Add player / Leave co-op
 	var fr_b: Button = ibutton.call(game_g, "Friends", "gamepad", open_friends, "Co-op · Party Mode · Invite friends")
 	fr_b.name = "Friends"
+	var camera_party := main.get_node_or_null("Party")
+	if camera_party and camera_party.engaged():
+		var camera_row := VBoxContainer.new()
+		camera_row.name = "PartyCameraRow"
+		camera_row.add_child(_label("Party camera · all games", ""))
+		var camera_choice := OptionButton.new()
+		camera_choice.name = "PartyCamera"
+		camera_choice.tooltip_text = "Frames human players only. Solo follows you closely. Widely separated humans use split screen so riders stay readable."
+		camera_choice.add_item("Single shared view")
+		camera_choice.add_item("Split screen")
+		camera_choice.selected = 1 if camera_party.camera_view() == "split" else 0
+		camera_choice.custom_minimum_size.y = min_h
+		camera_choice.item_selected.connect(func(index): camera_party.set_camera_view("split" if index == 1 else "shared"))
+		camera_row.add_child(camera_choice)
+		v.add_child(camera_row)
+
 	ibutton.call(game_g, "Get unstuck", "unstuck", func():
 		close_pause()
 		if main and main.has_method("recover_stuck"):
@@ -2132,8 +2148,12 @@ func refresh_friends():
 		var cam := CheckButton.new()
 		cam.name = "SharedCamera"
 		cam.text = "Shared camera"
-		cam.button_pressed = coop.shared if coop else false
-		cam.toggled.connect(func(on): if coop: coop.set_shared(on))
+		var camera_party := main.get_node_or_null("Party")
+		var party_views: bool = camera_party != null and camera_party.engaged()
+		cam.button_pressed = camera_party.camera_view() == "shared" if party_views else (coop.shared if coop else false)
+		cam.toggled.connect(func(on):
+			if party_views: camera_party.set_camera_view("shared" if on else "split")
+			elif coop: coop.set_shared(on))
 		col.add_child(cam)
 		var stack := CheckButton.new()
 		stack.name = "Stacked"
@@ -2141,7 +2161,7 @@ func refresh_friends():
 		stack.button_pressed = coop.stacked_pref() if coop else false
 		stack.toggled.connect(func(on): if coop: coop.set_stacked_pref(on))
 		col.add_child(stack)
-		note.call("Turn off Shared camera for split screen. Turn off Split top and bottom for side-by-side views. Party Mode uses split screen.")
+		note.call("Turn off Shared camera for split screen. Turn off Split top and bottom for side-by-side views. Party camera choices apply to every game. A solo human always has a close follow view.")
 		var sizes := VBoxContainer.new()
 		sizes.name = "HudSize"
 		sizes.add_theme_constant_override("separation", 6)

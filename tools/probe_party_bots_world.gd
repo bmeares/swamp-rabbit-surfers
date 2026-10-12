@@ -26,15 +26,15 @@ func audit_routes(party: Node):
   for i in points.size():
    var point: Vector3=points[i]
    var query:=PhysicsShapeQueryParameters3D.new()
-   var sphere:=SphereShape3D.new(); sphere.radius=1.0
+   var sphere:=SphereShape3D.new(); sphere.radius=5.7
    query.shape=sphere; query.collision_mask=1; query.exclude=exclude
-   query.transform=Transform3D(Basis(),point+Vector3.UP*0.9)
+   query.transform=Transform3D(Basis(),point)
    var hits: Array=host.get_world_3d().direct_space_state.intersect_shape(query,8)
    var crowns:=false
-   for offset in [Vector3.ZERO,Vector3.UP,Vector3.DOWN,Vector3.LEFT*0.5,Vector3.RIGHT*0.5]:
-    crowns=crowns or canopy.in_crown(point+offset,world)
+   for tree in world.trees_near(Vector2(point.x,point.z),canopy.NEAR_R+5.7):
+    crowns=crowns or canopy.in_tree(world,tree,point,5.7)
    print("BOT_FLIGHT_AUDIT course=",course," ring=",i+1," point=",point," hits=",hits.map(func(hit): return str(hit.collider.get_path()))," crown=",crowns)
-   check(hits.is_empty() and not crowns,"flight ring %s/%d has rider clearance from colliders and tree crowns"%[course,i+1])
+   check(hits.is_empty() and not crowns,"flight ring %s/%d has full ring and rider margin clear of colliders and tree crowns"%[course,i+1])
   party.stop_round(); party.set_physics_process(true)
 
 func run():

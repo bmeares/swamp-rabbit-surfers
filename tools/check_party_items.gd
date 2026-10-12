@@ -27,10 +27,10 @@ func run():
  var prompts=load("res://ui/input_prompts.gd")
  prompts.last_device="pad"
  party._station_prompts()
- ok(station.tag.key_label.text=="X" and station.tag.row.visible,"nearby controller pickup has an actual X badge")
+ ok(station.tag.key_label.text=="" and not station.tag.badge.visible and station.tag.row.visible,"nearby basket explains touch pickup without a controller button")
  prompts.last_device="kb"
  party._station_prompts()
- ok(station.tag.key_label.text=="F","keyboard pickup changes to F keycap")
+ ok(not station.tag.badge.visible and station.tag.verb_label.text=="Ride through to collect","keyboard basket also explains automatic collection")
  a.position=station.at+Vector3.RIGHT*7
  party._station_prompts()
  ok(not station.tag.row.visible,"interaction badge hides outside collection reach")
@@ -48,13 +48,21 @@ func run():
  a.position=station.at
  d.last=[]
  party._race_tick("1",a,d,.1)
- ok(d.item=="","passing checkpoint does not silently grant an item")
+ ok(d.item!="","riding through a picnic basket automatically grants an item")
  var before:=a.position
- party._action("1","rescue")
- ok(d.item!="" and a.position==before,"X/F near basket collects without rescuing")
+ party._race_tick("1",a,d,.1)
+ ok(d.item!="" and a.position==before,"touch pickup does not relocate the rider")
  var collected: String=d.item
- party._action("1","interact")
- ok(d.item==collected,"collection cannot replace a held item")
+ party._race_tick("1",a,d,.1)
+ ok(d.item==collected,"continued basket contact cannot replace a held item")
+ d.item=""
+ party._race_tick("1",a,d,.1)
+ ok(d.item=="","basket refill respects pickup cooldown")
+ party._clock+=3.1
+ a.position=station.at+Vector3.RIGHT*5
+ d.last=[station.at.x-5,station.at.y,station.at.z]
+ party._race_tick("1",a,d,.3)
+ ok(d.item!="","fast movement across a basket collects even with endpoints outside it")
  a.position=Vector3(0,3.2,0)
  b.position=Vector3(0,3.2,4)
  var target: Dictionary=party.state.roster["2"]
@@ -91,8 +99,9 @@ func run():
  d.item=""
  d.pickup=0
  a.position=station.at+Vector3.RIGHT*4.4
- party._action("1","interact")
- ok(d.item!="","generous pickup radius works at prompt distance")
+ d.last=[]
+ party._race_tick("1",a,d,.1)
+ ok(d.item!="","generous touch radius works at prompt distance")
  party.stop_round()
  party.start_round("race","falls",{"items":false})
  party.state.phase="playing"

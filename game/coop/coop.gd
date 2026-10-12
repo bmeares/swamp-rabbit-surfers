@@ -649,8 +649,12 @@ func _refresh_join():
 	var cam := CheckButton.new()
 	cam.name = "SharedCamera"
 	cam.text = "Shared camera (one view for everyone)"
-	cam.button_pressed = shared
-	cam.toggled.connect(func(on): set_shared(on))
+	var camera_party := main.get_node_or_null("Party")
+	var party_views: bool = camera_party != null and camera_party.engaged()
+	cam.button_pressed = camera_party.camera_view() == "shared" if party_views else shared
+	cam.toggled.connect(func(on):
+		if party_views: camera_party.set_camera_view("shared" if on else "split")
+		else: set_shared(on))
 	col.add_child(cam)
 	var done: Button = mn._button("Done", close_join)
 	done.name = "Done"
@@ -857,7 +861,10 @@ func _tick_drop_in():
 
 func _want_full() -> bool:
 	if main == null or not main.world_ready or main.begin_pending or main.me() == null: return true
-	if get_tree().paused or main.freecam: return true
+	if main.freecam: return true
+	# Keep the selected Party views behind pause menus so a camera change is
+	# visible immediately; exploration menus retain their full-screen backdrop.
+	if get_tree().paused: return _party_view < 0
 	if main.cutscenes and main.cutscenes.active(): return true
 	if get_node("/root/ControllerUI").blocks_gameplay(): return true
 	if main.map and main.map.visible: return true

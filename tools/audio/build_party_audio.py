@@ -77,6 +77,9 @@ def main():
     man=json.loads((OUT/'manifest.json').read_text())
     for name,notes,step,secs in [('tick',[79],.1,.45),('go',[79,83,86],.075,.65),('ring',[83,86],.06,.55),('pickup',[74,79,83],.07,.7),('tag',[86,83],.07,.6),('round',[79,83,86,91],.14,1.4),('cup',[79,83,86,91,86,91,95],.18,2.4)]:
         man['party_'+name]=cue(name,notes,step,secs)
+    # Three original answers keep repeated rounds/cup finales varied, with the same gain.
+    for name,notes,step,secs in [('round_1',[79,83,86,91],.14,1.4),('round_2',[83,86,91,95,91],.12,1.5),('round_3',[79,86,83,91,86,91],.11,1.5),('cup_1',[79,83,86,91,86,91,95],.18,2.4),('cup_2',[83,86,91,95,91,86,91,95],.16,2.4),('cup_3',[79,86,91,83,91,95,98],.18,2.4)]:
+        man['party_'+name]=cue(name,notes,step,secs)
     man['party_pop']=pop('pop',53,190)
     man['party_bump']=pop('bump',54,100)
     music_manifest={}

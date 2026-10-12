@@ -1859,5 +1859,59 @@
   "tp": -12.34,
   "gain_db": 0.0,
   "loop": false
+ },
+ "party_round_1": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 1.4,
+  "lufs": -22.97,
+  "tp": -14.67,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_round_2": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 1.5,
+  "lufs": -22.98,
+  "tp": -16.09,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_round_3": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 1.5,
+  "lufs": -22.98,
+  "tp": -14.1,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_cup_1": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 2.4,
+  "lufs": -22.99,
+  "tp": -15.77,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_cup_2": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 2.4,
+  "lufs": -22.99,
+  "tp": -16.1,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_cup_3": {
+  "source": "Original Party arrangement; existing credited acoustic samples and synthesis",
+  "ch": 2,
+  "secs": 2.4,
+  "lufs": -22.97,
+  "tp": -16.23,
+  "gain_db": 0.0,
+  "loop": false
  }
 }

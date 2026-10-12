@@ -4,6 +4,13 @@ const KINDS:=["jetpack_race","jetpack_battle"]
 const CEILING:=44.0
 const FLIGHT_STATS:={"speed":9.0,"accel":18.0,"turn":110.0,"hops":0}
 const OFFSETS:=[Vector3(0,7,12),Vector3(-22,15,-8),Vector3(-34,24,-36),Vector3(0,32,-58),Vector3(35,24,-36),Vector3(28,15,-4),Vector3(0,8,16)]
+# Baked course clearances cover the entire 4.7 m ring plus a 1 m rider margin,
+# including foliage without physics colliders. Keep the rim below the flight ceiling.
+const COURSE_ALTITUDES:={
+ "unity":[7.0,15.0,24.0,32.0,24.0,36.0,8.0],
+ "falls":[28.0,28.0,28.0,32.0,28.0,28.0,28.0],
+ "downtown":[7.0,27.0,24.0,32.0,34.0,28.0,8.0]
+}
 var party: Node
 var _ceiling_requests: Dictionary={}
 func _init(owner: Node): party=owner
@@ -12,10 +19,10 @@ func center() -> Vector2:
 func flight_points() -> Array:
  var points: Array=[]
  var c:=center()
- for offset in OFFSETS:
+ for index in OFFSETS.size():
+  var offset: Vector3=OFFSETS[index]
   var ground: Vector3=party._ground(c+Vector2(offset.x,offset.z))
-  var altitude: float=offset.y
-  if party.state.course=="falls" or party.state.course=="unity" and offset==OFFSETS[5]: altitude=maxf(altitude,28.0)
+  var altitude: float=COURSE_ALTITUDES.get(party.state.course,COURSE_ALTITUDES.unity)[index]
   points.append(ground+Vector3.UP*altitude)
  return points
 func spawn(_id: String,index: int) -> Vector3:
