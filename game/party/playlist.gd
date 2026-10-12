@@ -1,7 +1,7 @@
 extends RefCounted
 # Session-only input: keep network snapshots small and reject unknown stage identifiers.
-const MAX_STAGES := 12
-const KINDS := ["race", "bumper", "shootout", "ctf", "soccer", "jetpack_race", "jetpack_battle","manhunt","crown_chase","bulldog"]
+const MAX_STAGES := 16
+const KINDS := ["race", "bumper", "shootout", "ctf", "soccer", "jetpack_race", "jetpack_battle","manhunt","crown_chase","bulldog","cornhole","balloon_pop","platform_climb"]
 const COURSES := ["falls", "downtown", "unity"]
 
 static func sanitize(value: Variant) -> Array:

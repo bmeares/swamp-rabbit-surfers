@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Original b60 arcade action music and round cues; no external recordings.
+"""Public-domain classical chiptune arrangements and original round cues; no external recordings.
 Deterministic band-limited pulse/triangle voices, gentle envelopes, measured OGGs.
 Run --write. The Ben Lord recording is never read or rewritten.
 """
@@ -9,28 +9,84 @@ import build_party_audio as A
 import sampler as S
 
 SR=S.SR
-SCALE=[0,2,4,5,7,9,11]
-# Original arcade hooks: two-bar calls/answers, eight-bar sections, distinct keys.
-TRACKS={
- 'trail_dash':(148,60,6001,[[0,2,4,7,4,None,2,4,5,4,2,None,1,2,0,None],
-                          [4,5,7,None,8,7,5,4,2,None,4,2,1,None,0,None],
-                          [5,None,8,7,5,4,3,None,4,5,7,5,4,2,1,None]]),
- 'pixel_picnic':(156,63,6002,[[4,None,4,5,7,5,4,2,0,2,4,None,2,1,0,None],
-                          [7,7,8,7,5,None,4,5,4,2,1,2,0,None,0,None],
-                          [3,5,8,None,7,5,3,2,4,None,7,5,4,2,1,None]]),
- 'rabbit_rally':(140,57,6003,[[0,0,2,4,7,None,5,4,2,4,5,2,1,None,0,None],
-                          [4,7,8,7,5,4,2,None,4,5,7,4,2,1,0,None],
-                          [5,5,8,7,5,None,3,5,4,2,4,7,5,4,1,None]]),
-}
+# The lead notes below are transcriptions of PUBLIC DOMAIN scores, not new hooks.
+# Durations are quarter-note beats; R is a scored rest. Grace notes are omitted.
+# Sources: Mutopia 528 (Beethoven), 2230 (Mozart), 1888 (Grieg).
+def phrase(text):
+ return [(S.note_num(token.split(":")[0]) if not token.startswith("R:") else None,
+          float(token.split(":")[1])) for token in text.split()]
 
-def note(midi,secs,voice='pulse'):
+ODE=[
+ "B4:1 B4:1 C5:1 D5:1", "D5:1 C5:1 B4:1 A4:1",
+ "G4:1 G4:1 A4:1 B4:1", "B4:1.5 A4:.5 A4:2",
+ "B4:1 B4:1 C5:1 D5:1", "D5:1 C5:1 B4:1 A4:1",
+ "G4:1 G4:1 A4:1 B4:1", "A4:1.5 G4:.5 G4:2",
+ "A4:1 A4:1 B4:1 G4:1", "A4:1 B4:.5 C5:.5 B4:1 G4:1",
+ "A4:1 B4:.5 C5:.5 B4:1 A4:1", "G4:1 A4:1 D4:2",
+ "B4:1 B4:1 C5:1 D5:1", "D5:1 C5:1 B4:1 A4:1",
+ "G4:1 G4:1 A4:1 B4:1", "A4:1.5 G4:.5 G4:2"]
+MOZART=[
+ "G4:1 R:.5 D4:.5 G4:1 R:.5 D4:.5",
+ "G4:.5 D4:.5 G4:.5 B4:.5 D5:1 R:1",
+ "C5:1 R:.5 A4:.5 C5:1 R:.5 A4:.5",
+ "C5:.5 A4:.5 F#4:.5 A4:.5 D4:1 R:1",
+ "G4:.5 R:.5 G4:1.5 B4:.5 A4:.5 G4:.5",
+ "G4:.5 F#4:.5 F#4:1.5 A4:.5 C5:.5 F#4:.5",
+ "A4:.5 G4:.5 G4:1.5 B4:.5 A4:.5 G4:.5",
+ "G4:.5 F#4:.5 F#4:1.5 A4:.5 C5:.5 F#4:.5",
+ "G4:.5 G4:.5 F#4:.5 E4:.25 F#4:.25 G4:.5 G4:.5 A4:.5 G4:.25 A4:.25",
+ "B4:.5 B4:.5 C5:.5 B4:.25 C5:.25 D5:1 R:1",
+ "D4:2 E4:2", "C4:1 C4:1 B3:1 B3:1",
+ "A3:1 A3:1 G3:.5 F#3:.5 E3:.5 F#3:.5",
+ "G3:.5 R:.5 A3:.5 R:.5 B3:.5 R:.5 R:1",
+ "D4:2 E4:2", "D4:.5 C4:.5 C4:.5 C4:.5 C4:.5 B3:.5 B3:.5 B3:.5"]
+GRIEG=[
+ "B3:.5 C#4:.5 D4:.5 E4:.5 F#4:.5 D4:.5 F#4:1",
+ "F4:.5 C#4:.5 F4:1 E4:.5 C4:.5 E4:1",
+ "B3:.5 C#4:.5 D4:.5 E4:.5 F#4:.5 D4:.5 F#4:.5 B4:.5",
+ "A4:.5 F#4:.5 D4:.5 F#4:.5 A4:2",
+ "B3:.5 C#4:.5 D4:.5 E4:.5 F#4:.5 D4:.5 F#4:1",
+ "F4:.5 C#4:.5 F4:1 E4:.5 C4:.5 E4:1",
+ "B3:.5 C#4:.5 D4:.5 E4:.5 F#4:.5 D4:.5 F#4:.5 B4:.5",
+ "A4:.5 F#4:.5 D4:.5 F#4:.5 A4:2",
+ "F#4:.5 G#4:.5 A#4:.5 B4:.5 C#5:.5 A#4:.5 C#5:1",
+ "D5:.5 A#4:.5 D5:1 C#5:.5 A#4:.5 C#5:1",
+ "F#4:.5 G#4:.5 A#4:.5 B4:.5 C#5:.5 A#4:.5 C#5:1",
+ "D5:.5 A#4:.5 D5:1 C#5:2",
+ "F#4:.5 G#4:.5 A#4:.5 B4:.5 C#5:.5 A#4:.5 C#5:1",
+ "D5:.5 A#4:.5 D5:1 C#5:.5 A#4:.5 C#5:1",
+ "F#4:.5 G#4:.5 A#4:.5 B4:.5 C#5:.5 A#4:.5 C#5:1",
+ "D5:.5 A#4:.5 D5:1 C#5:2"]
+
+TRACKS={
+ 'trail_dash':dict(bpm=152, seed=6101, title='Ode to Joy', composer='Ludwig van Beethoven',
+  opus='Symphony No. 9, Op. 125, fourth movement theme', key='G major', melody=ODE,
+  chords=['G','G','G','D','G','G','G','G','D','D','D','D','G','G','D','G'],
+  url='https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=528', score='Peter Chubb, Mutopia-2009/08/05-528; public domain'),
+ 'pixel_picnic':dict(bpm=160, seed=6102, title='Eine kleine Nachtmusik — Allegro', composer='Wolfgang Amadeus Mozart',
+  opus='Serenade No. 13, K. 525, first movement opening', key='G major', melody=MOZART,
+  chords=['G','G','D','D','G','D','G','D','G','G','G','C','D','G','G','C'],
+  url='https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=2230', score='Mike Blackstock; Breitkopf & Härtel, 1883; Mutopia-2018/08/04-2230; public domain'),
+ 'rabbit_rally':dict(bpm=148, seed=6103, title='In the Hall of the Mountain King', composer='Edvard Grieg',
+  opus='Peer Gynt Suite No. 1, Op. 46, No. 4, opening themes', key='B minor', melody=GRIEG,
+  chords=['Bm','F#','Bm','Bm','Bm','F#','Bm','Bm','F#','F#','F#','F#','F#','F#','F#','F#'],
+  url='https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1888', score='Coyau; The University Society, 1918; Mutopia-2013/12/07-1888; public domain'),
+}
+CHORDS={'G':(43, [67,71,74]),'D':(38,[66,69,74]),'C':(36,[64,67,72]),
+        'Bm':(35,[62,66,71]),'F#':(42,[66,70,73])}
+
+def note(midi,secs,voice='pulse',duty=.25):
+ # Fourier synthesis of NES-like pulse duty cycles; band-limit before rendering.
  t=np.arange(round(secs*SR))/SR; f=440*2**((midi-69)/12)
  y=np.zeros(len(t))
- harmonics=[(1,1),(3,-1/9),(5,1/25),(7,-1/49)] if voice=='triangle' else [(1,1),(2,.19),(3,.25),(5,.10)]
- for h,gain in harmonics:
-  if f*h<SR*.42: y+=gain*np.sin(2*np.pi*f*h*t)
- attack=np.minimum(1,t/.012); release=np.minimum(1,(secs-t)/.045)
- return y*attack*np.maximum(0,release)*np.exp(-t*(.9 if voice=='triangle' else 1.7))*.24
+ if voice=='triangle':
+  for h in range(1,min(31,int(SR*.42/f)),2):
+   y+=((-1)**((h-1)//2)/h**2)*np.sin(2*np.pi*f*h*t)
+ else:
+  for h in range(1,min(24,int(SR*.42/f))+1):
+   y+=(np.sin(np.pi*h*duty)/h)*np.cos(2*np.pi*f*h*t-np.pi*h*duty)
+ attack=np.minimum(1,t/.006); release=np.minimum(1,(secs-t)/.025)
+ return y*attack*np.maximum(0,release)*np.exp(-t*(.8 if voice=='triangle' else 1.0))*.21
 
 def put(buf,y,time,amp=1,pan=0):
  start=round(time*SR); end=min(len(buf),start+len(y))
@@ -57,48 +113,52 @@ def drum(kind,rng):
  return y*np.minimum(1,t/.001)*np.minimum(1,(secs-t)/.005)
 
 def tune(name,spec):
- bpm,root,seed,phrases=spec; beat=60/bpm; secs=128*beat
- # Tail storage folds releases back into the opening for a seamless 32-bar loop.
- buf=np.zeros((round((secs+2)*SR),2)); rng=np.random.default_rng(seed)
+ bpm=spec['bpm']; beat=60/bpm; secs=128*beat
+ buf=np.zeros((round((secs+2)*SR),2)); rng=np.random.default_rng(spec['seed'])
  drums={kind:drum(kind,rng) for kind in ['kick','snare','hat','open','tom','crash']}
- progression=[0,0,5,3,0,5,1,4]
  for bar in range(32):
-  time=bar*4*beat
-  section=bar//8
-  degree=([3,5,1,4,3,5,1,4] if section==2 else progression)[bar%8]
-  base=root-24+SCALE[degree]
-  # Syncopated octave bass makes the groove propel the melodic call/answer.
-  for offset,octave,length in [(0,0,.72),(1,0,.40),(1.5,12,.35),(2,0,.68),(3,0,.35),(3.5,12,.35)]:
-   put(buf,note(base+octave,beat*length,'triangle'),time+offset*beat,1.05)
+  time=bar*4*beat; section=bar//8
+  bass,chord=CHORDS[spec['chords'][bar%16]]
+  # Identifiable melody stays out front. Each eight bars changes chip texture.
+  for offset,octave,length in [(0,0,.68),(1,12,.35),(1.5,0,.35),(2,0,.68),(3,12,.35),(3.5,0,.35)]:
+   put(buf,note(bass+octave,beat*length,'triangle'),time+offset*beat,.95)
   for eighth in range(8):
-   chord_degree=degree+[0,2,4,2][eighth%4]
-   pitch=root+SCALE[chord_degree%7]+12*(chord_degree//7)
-   put(buf,note(pitch,beat*.27),time+eighth*beat*.5,.30,-.30)
-   put(buf,drums['hat' if eighth%2==0 else 'open' if eighth==7 else 'hat'],time+eighth*beat*.5,.75 if eighth%2==0 else .47,.30)
+   pitch=chord[[0,1,2,1,0,2,1,2][eighth]]
+   put(buf,note(pitch,beat*.24,duty=.125),time+eighth*beat*.5,.20 if section==2 else .29,-.34)
+   if section!=2 or eighth%2==0:
+    put(buf,drums['open' if eighth==7 and section!=0 else 'hat'],time+eighth*beat*.5,.55 if eighth%2==0 else .36,.32)
   for offset in ([0,1.5,2,2.75] if bar%2==0 else [0,.75,2,3.5]):
-   put(buf,drums['kick'],time+offset*beat,.65)
-  for offset in [1,3]: put(buf,drums['snare'],time+offset*beat,.72,-.07)
-  if bar%8==0: put(buf,drums['crash'],time,.72,.15)
+   put(buf,drums['kick'],time+offset*beat,.52)
+  for offset in [1,3]: put(buf,drums['snare'],time+offset*beat,.56,-.07)
+  if bar%8==0: put(buf,drums['crash'],time,.42,.15)
   if bar%8==7:
-   for index,offset in enumerate([3,3.25,3.5,3.75]):
-    put(buf,drums['snare' if index%2 else 'tom'],time+offset*beat,.46+.07*index,(-.15 if index%2 else .15))
-  # A / answer / lower bridge / triumphant A reprise. Rhythmic rests matter.
-  phrase=phrases[2 if section==2 else 1 if section==1 else 0]
-  if section==3 and bar%8>=4: phrase=phrases[1]
-  for eighth,d in enumerate(phrase[(bar%2)*8:(bar%2+1)*8]):
-   if d is None: continue
-   pitch=root+(0 if section==2 else 12)+SCALE[d%7]+12*(d//7)
-   duration=beat*(.82 if eighth in [3,7] else .43)
-   put(buf,note(pitch,duration),time+eighth*beat*.5,.97,.10)
-   # Reprise gets a quiet octave answer rather than piling up continuous voices.
-   if section==3 and eighth in [0,3,6]:
-    put(buf,note(pitch-12,duration,'triangle'),time+eighth*beat*.5,.40,-.10)
+   for i,offset in enumerate([3.25,3.5,3.75]):
+    put(buf,drums['tom' if i==0 else 'snare'],time+offset*beat,.33+.04*i,(-.15 if i%2 else .15))
+  cursor=0
+  for midi,length in phrase(spec['melody'][bar%16]):
+   if midi is not None:
+    # A clear statement, lighter pulse answer, then an octave-up reprise.
+    transpose=12 if name=='pixel_picnic' or name=='rabbit_rally' or section==3 else 0
+    pitch=midi+transpose
+    duration=beat*length*(.82 if name=='rabbit_rally' else .90)
+    put(buf,note(pitch,duration,duty=.5 if section==2 else .25),time+cursor*beat,1.12,.07)
+    if section==3 and length>=1:
+     put(buf,note(pitch-12,duration,'triangle'),time+cursor*beat,.28,-.10)
+   cursor+=length
+  assert abs(cursor-4)<1e-9, (name,bar,cursor)
  n=round(secs*SR); x=buf[:n].copy(); x[:len(buf)-n]+=buf[n:]
- x=S.warm(np.concatenate([x[-SR:],x]),shelf_db=-1.5)[SR:]
+ x=S.warm(np.concatenate([x[-SR:],x]),shelf_db=-.5)[SR:]
  info=A.encode(x,A.OUT/'party'/f'{name}.ogg',-20.5,True)
- info.update(source='Original b60 arcade action composition and synthesized percussion; no samples',
-             bpm=bpm,bars=32,key={60:'C major',63:'E-flat major',57:'A major'}[root],
-             title=name.replace('_',' ').title(),form='hook / answer / bridge / reprise')
+ # Measure actual codec-decoded boundary, not just the pre-encode samples.
+ decoded=S.decode(str(A.OUT/'party'/f'{name}.ogg')).astype(float)
+ seam=float(np.max(np.abs(decoded[0]-decoded[-1])))
+ seam_db=20*np.log10(max(seam,1e-12))
+ assert seam_db < -45, (name,seam_db)
+ info.update(source='Public-domain classical melody; original b61 chiptune arrangement and synthesized percussion; no samples or recordings',
+  bpm=bpm,bars=32,key=spec['key'],title=spec['title'],composer=spec['composer'],opus=spec['opus'],
+  score_url=spec['url'],score_credit=spec['score'],composition_license='Public Domain',
+  arrangement='Swamp Rabbit Surfers b61; original pulse / triangle / synthesized noise arrangement',
+  form='16-bar scored theme / varied 16-bar reprise',loop_seam_dbfs=round(seam_db,2))
  return info
 
 def round_cue(name):
@@ -138,11 +198,8 @@ def effect(name):
  return info
 
 def main():
- A.srs_write_gate.require('three arcade action loops and round timer/finish cues')
+ A.srs_write_gate.require('three classical chiptune loops and music manifest')
  p=A.OUT/'party/manifest.json'; manifest=json.loads(p.read_text())
  for name,spec in TRACKS.items(): manifest[name]=tune(name,spec)
- p.write_text(json.dumps(manifest,indent=1)+'\n')
- p=A.OUT/'manifest.json'; manifest=json.loads(p.read_text())
- for name in ['countdown','countdown_urgent','finish']: manifest['party_'+name]=round_cue(name)
  p.write_text(json.dumps(manifest,indent=1)+'\n')
 if __name__=='__main__': main()

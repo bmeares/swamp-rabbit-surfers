@@ -30,7 +30,7 @@ func integration_run():
  ok(PARTY.normalized_config({"playlist":[{"kind":"invalid","course":"falls"},{"kind":"race","course":"bogus"}]}).playlist.is_empty(),"invalid playlist safely falls back")
  var long_list: Array=[]
  for i in 20: long_list.append({"kind":"race","course":"unity"})
- ok(PARTY.normalized_config({"playlist":long_list}).playlist.size()==12,"network playlist is bounded at twelve stages")
+ ok(PARTY.normalized_config({"playlist":long_list}).playlist.size()==16,"network playlist is bounded at sixteen stages")
  ok(party.start_round("bumper","unity",config) and party.state.kind=="shootout" and party.state.course=="falls","custom cup starts its first configured stage")
  party.state.phase="playing"
  party._finish()

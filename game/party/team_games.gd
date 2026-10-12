@@ -4,6 +4,8 @@ const CENTER:=Vector2(-950,-455)
 const HALF_LENGTH:=23.0
 const HALF_WIDTH:=14.0
 const HOME_LINE:=18.0
+const GOAL_HALF_WIDTH:=5.5
+const KICK_REACH:=3.2
 const TEAM_COLORS:=[Color("70baf0"),Color("e8c547")]
 var party: Node
 var flags: Array=[]
@@ -19,7 +21,8 @@ func _ensure():
   for id in party.state.roster:
    party.state.roster[id].team=index%2
    index+=1
-  party.state.team_game={"scores":[0,0],"flags":[_flag(0),_flag(1)],"ball":[CENTER.x,0,CENTER.y],"ball_velocity":[0.0,0.0],"last_touch":"","reset":0.0}
+  var ball_at: Vector3=party._ground(CENTER)-Vector3.UP*.75
+  party.state.team_game={"scores":[0,0],"flags":[_flag(0),_flag(1)],"ball":[ball_at.x,ball_at.y,ball_at.z],"ball_velocity":[0.0,0.0],"last_touch":"","reset":0.0}
 func _flag(team: int) -> Dictionary:
  var at:=_base(team)
  return {"carrier":"","home":true,"at":[at.x,at.y,at.z],"return":0.0}
@@ -78,11 +81,11 @@ func build_world():
    party._sign(base,"BLUE HOME" if team==0 else "GOLD HOME")
   else:
    var ground: Vector3=party._ground(Vector2(goal_x,CENTER.y))-Vector3.UP*1.2
-   for side in [-1,1]: _box(Vector3(.20,2.6,.20),ground+Vector3(0,1.3,side*3.7),TEAM_COLORS[team],party._world)
-   _box(Vector3(.20,.20,7.6),ground+Vector3(0,2.6,0),TEAM_COLORS[team],party._world)
+   for side in [-1,1]: _box(Vector3(.20,2.6,.20),ground+Vector3(0,1.3,side*GOAL_HALF_WIDTH),TEAM_COLORS[team],party._world)
+   _box(Vector3(.20,.20,GOAL_HALF_WIDTH*2+.2),ground+Vector3(0,2.6,0),TEAM_COLORS[team],party._world)
    # Lightweight net lines make each goal recognizable from either end.
-   for z in range(-3,4): _box(Vector3(.05,2.5,.05),ground+Vector3(-1 if team==0 else 1,1.3,z),Color("f5eacb"),party._world)
-   for y in [0.4,1.0,1.6,2.2]: _box(Vector3(.05,.05,7.4),ground+Vector3(-1 if team==0 else 1,y,0),Color("f5eacb"),party._world)
+   for z in range(-5,6): _box(Vector3(.05,2.5,.05),ground+Vector3(-1 if team==0 else 1,1.3,z),Color("f5eacb"),party._world)
+   for y in [0.4,1.0,1.6,2.2]: _box(Vector3(.05,.05,GOAL_HALF_WIDTH*2),ground+Vector3(-1 if team==0 else 1,y,0),Color("f5eacb"),party._world)
    party._sign(ground,"BLUE GOAL" if team==0 else "GOLD GOAL")
  for z in [-HALF_WIDTH,HALF_WIDTH]:
   _box(Vector3(HALF_LENGTH*2,.035,.09),party._ground(CENTER+Vector2(0,z))-Vector3.UP*1.18,Color("f5eacb"),party._world)
@@ -130,9 +133,13 @@ func action(id: String, action_name: String) -> bool:
   party._effect(id,"rescue",spawn(id,party.state.roster.keys().find(id)),Vector2.ZERO)
  elif action_name=="use" and party.state.kind=="soccer" and party._clock>=float(row.ready):
   var ball: Vector3=_position(party.state.team_game.ball)
-  if Vector2(ball.x-rider.global_position.x,ball.z-rider.global_position.z).length()<2.4:
+  if Vector2(ball.x-rider.global_position.x,ball.z-rider.global_position.z).length()<KICK_REACH and absf(ball.y-rider.global_position.y)<2.4:
    var direction: Vector3=-rider.global_basis.z
-   var planar:=Vector2(direction.x,direction.z).normalized()
+   var facing:=Vector2(direction.x,direction.z).normalized()
+   # Every rider gets the same goal assist. Turning supplies gentle placement.
+   var goal:=Vector2(CENTER.x+(HALF_LENGTH if team_of(id)==0 else -HALF_LENGTH),CENTER.y)
+   var aimed: Vector2=(goal-Vector2(ball.x,ball.z)).normalized()
+   var planar: Vector2=(aimed*.85+facing*.15).normalized()
    party.state.team_game.ball_velocity=[planar.x*19,planar.y*19]
    party.state.team_game.last_touch=id
    row.ready=party._clock+.55
@@ -163,6 +170,7 @@ func tick(dt: float, riders: Dictionary):
  var game: Dictionary=party.state.team_game
  if not party._authority(): sync_visuals(dt); return
  game.reset=maxf(0,float(game.reset)-dt)
+ if party.state.kind=="ctf" and float(game.reset)<=0: _flags_tick(dt,riders)
  for id in riders:
   if not party.state.roster.has(id): continue
   var rider: Node3D=riders[id]
@@ -171,8 +179,7 @@ func tick(dt: float, riders: Dictionary):
    _drop_flags(id,rider.global_position)
    party._effect(id,"rescue",spawn(id,party.state.roster.keys().find(id)),Vector2.ZERO)
  if float(game.reset)>0: sync_visuals(); return
- if party.state.kind=="ctf": _flags_tick(dt,riders)
- else: _ball_tick(dt,riders)
+ if party.state.kind=="soccer": _ball_tick(dt,riders)
  sync_visuals()
 func _in_home_zone(team: int, at: Vector3) -> bool:
  var offset:=Vector2(at.x,at.z)-CENTER
@@ -180,6 +187,28 @@ func _in_home_zone(team: int, at: Vector3) -> bool:
  # Use the lawn footprint rather than a sphere around the flag pole. Height
  # still rejects flying high over home and tolerates ordinary ground jumps.
  return depth>=HOME_LINE and depth<=HALF_LENGTH+1.0 and absf(offset.y)<=HALF_WIDTH and absf(at.y-party._ground(Vector2(at.x,at.z)).y)<=3.0
+
+func _crossed_home_zone(team: int, previous: Vector3, at: Vector3) -> bool:
+ if _in_home_zone(team,at): return true
+ # Clip the traveled segment against the full end-zone footprint. Test ground
+ # height at the crossing, so slopes and a fast frame cannot hide a delivery.
+ var first:=Vector2(previous.x,previous.z)-CENTER
+ var last:=Vector2(at.x,at.z)-CENTER
+ var low:=Vector2(-HALF_LENGTH-1,-HALF_WIDTH) if team==0 else Vector2(HOME_LINE,-HALF_WIDTH)
+ var high:=Vector2(-HOME_LINE,HALF_WIDTH) if team==0 else Vector2(HALF_LENGTH+1,HALF_WIDTH)
+ var enter:=0.0
+ var leave:=1.0
+ for axis in 2:
+  var delta: float=last[axis]-first[axis]
+  if absf(delta)<.0001:
+   if first[axis]<low[axis] or first[axis]>high[axis]: return false
+  else:
+   var a: float=(low[axis]-first[axis])/delta
+   var b: float=(high[axis]-first[axis])/delta
+   enter=maxf(enter,minf(a,b)); leave=minf(leave,maxf(a,b))
+ if enter>leave: return false
+ var crossed: Vector3=previous.lerp(at,enter)
+ return _in_home_zone(team,crossed)
 
 func _flags_tick(dt: float, riders: Dictionary):
  var game: Dictionary=party.state.team_game
@@ -193,9 +222,10 @@ func _flags_tick(dt: float, riders: Dictionary):
     flag["return"]=12.0
    else:
     var at: Vector3=carrier.global_position
+    var previous: Vector3=_position(flag.at)
     flag.at=[at.x,at.y,at.z]
     var own_team:=team_of(str(flag.carrier))
-    if own_team!=team and game.flags[own_team].home and _in_home_zone(own_team,at):
+    if own_team!=team and _crossed_home_zone(own_team,previous,at):
      _score(own_team)
      return
   elif not flag.home:
@@ -222,20 +252,33 @@ func _flags_tick(dt: float, riders: Dictionary):
    else:
     flag.carrier=id
     flag.home=false
+    flag.at=[rider.global_position.x,rider.global_position.y,rider.global_position.z]
+    if _in_home_zone(team_of(id),rider.global_position):
+     _score(team_of(id))
+     return
     break
 func _ball_tick(dt: float, riders: Dictionary):
  var game: Dictionary=party.state.team_game
  var at: Vector3=_position(game.ball)
  var vel:=Vector2(game.ball_velocity[0],game.ball_velocity[1])
+ var contact_id: String=""
+ var nearest:=1.65
  for id in riders:
   if not party.state.roster.has(id): continue
   var rider: Node3D=riders[id]
   var delta:=Vector2(at.x-rider.global_position.x,at.z-rider.global_position.z)
-  if delta.length()>=1.3 or absf(at.y-rider.global_position.y)>2.4: continue
+  if float(party.state.roster[id].ready)>party._clock or float(rider.get("knock_t"))>0: continue
+  if absf(at.y-rider.global_position.y)>2.4: continue
+  var distance:=delta.length()
+  if distance<nearest-.001 or (absf(distance-nearest)<.001 and str(id)==str(game.last_touch)):
+   nearest=distance; contact_id=str(id)
+ if contact_id!="":
+  var rider: Node3D=riders[contact_id]
   var rv: Vector3=rider.get("velocity")
-  if delta.length()<.05: delta=Vector2(-rider.global_basis.z.x,-rider.global_basis.z.z)
-  vel=delta.normalized()*maxf(4,Vector2(rv.x,rv.z).length()*.85)
-  game.last_touch=id
+  # Closest rider controls the dribble; roster order cannot give CPUs priority.
+  var goal:=Vector2(CENTER.x+(HALF_LENGTH if team_of(contact_id)==0 else -HALF_LENGTH),CENTER.y)
+  vel=(goal-Vector2(at.x,at.z)).normalized()*maxf(5,Vector2(rv.x,rv.z).length()*.85)
+  game.last_touch=contact_id
  var old_x:=at.x
  at.x+=vel.x*dt
  at.z+=vel.y*dt
@@ -247,7 +290,7 @@ func _ball_tick(dt: float, riders: Dictionary):
   var edge: float=CENTER.x+(-HALF_LENGTH if at.x<CENTER.x else HALF_LENGTH)
   var fraction:=clampf((edge-old_x)/maxf(absf(at.x-old_x),.0001)*signf(at.x-old_x),0,1)
   var crossing_z: float=float(game.ball[2])+(at.z-float(game.ball[2]))*fraction
-  if absf(crossing_z-CENTER.y)<3.55:
+  if absf(crossing_z-CENTER.y)<GOAL_HALF_WIDTH-.2:
    _score(1 if at.x<CENTER.x else 0)
    return
   at.x=edge
@@ -330,6 +373,20 @@ func status(id: String) -> String:
  var team:=team_of(id)
  var game: Dictionary=party.state.team_game
  var score: String="Blue %d · Gold %d" % game.scores
+ var home: String="BLUE" if team==0 else "GOLD"
+ var opponent: String="GOLD" if team==0 else "BLUE"
  if party.state.kind=="ctf" and game.flags[1-team].carrier==id:
-  return score+(" · Bring flag to your end zone!" if game.flags[team].home else " · Return your flag before scoring!")
- return ("Blue team · " if team==0 else "Gold team · ")+score
+  return score+" · Bring flag to your %s end!" % home
+ if party.state.kind=="soccer": return home+" team · "+score+" · Run into ball; Use shoots at %s goal" % opponent
+ return home+" team · "+score+" · Steal %s flag; deliver to %s end" % [opponent,home]
+
+
+func guidance_target(id: String) -> Dictionary:
+ _ensure()
+ var team:=team_of(id)
+ var game: Dictionary=party.state.team_game
+ if party.state.kind=="soccer":
+  return {"at":_position(game.ball),"label":"BALL · Run into it; Use shoots","color":Color("f5eacb")}
+ if game.flags[1-team].carrier==id:
+  return {"at":_base(team),"label":"DELIVER TO BLUE END" if team==0 else "DELIVER TO GOLD END","color":TEAM_COLORS[team]}
+ return {"at":_position(game.flags[1-team].at),"label":"STEAL GOLD FLAG" if team==0 else "STEAL BLUE FLAG","color":TEAM_COLORS[1-team]}

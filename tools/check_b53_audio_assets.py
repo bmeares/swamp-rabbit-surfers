@@ -23,8 +23,16 @@ for name,bpm in [('race',112),('bumper',108),('shootout',116)]:
     assert -23<S.lufs(data)<-20,name
     print('PARTY_MUSIC PASS',name,'LUFS',round(S.lufs(data),2),'seam',round(jump,6),round(step,6))
 music_manifest=json.loads((root/'party/manifest.json').read_text())
-for name in ['trail_dash','pixel_picnic','rabbit_rally']:
+expected_classical = {
+    'trail_dash': ('Ludwig van Beethoven', 'Ode to Joy'),
+    'pixel_picnic': ('Wolfgang Amadeus Mozart', 'Eine kleine Nachtmusik — Allegro'),
+    'rabbit_rally': ('Edvard Grieg', 'In the Hall of the Mountain King'),
+}
+for name, (composer, title) in expected_classical.items():
     info=music_manifest[name]
+    assert info['composer']==composer and info['title']==title,name
+    assert info['composition_license']=='Public Domain',name
+    assert info['score_url'].startswith('https://www.mutopiaproject.org/'),name
     data=S.decode(str(root/'party'/(name+'.ogg')))
     peak=S.true_peak_db(data); loudness=S.lufs(data)
     jump=float(np.abs(data[0]-data[-1]).max())
@@ -35,10 +43,11 @@ for name in ['trail_dash','pixel_picnic','rabbit_rally']:
     assert -21.5<loudness<-19.5,name
     assert np.abs(data.mean(axis=0)).max()<.001,name
     assert jump<=step*1.5+.002,(name,jump,step)
+    assert 20*np.log10(max(jump,1e-12)) < -45,(name,jump)
     # Each eight-bar section stays active; the bridge must keep its dance beat.
     blocks=np.array_split(data,4)
     energy=[float(np.sqrt(np.mean(block**2))) for block in blocks]
     assert min(energy)>max(energy)*.5,(name,energy)
-    print('ARCADE_MUSIC PASS',name,'BPM',info['bpm'],'LUFS',round(loudness,2),
+    print('CLASSICAL_CHIP_MUSIC PASS',name,'BPM',info['bpm'],'LUFS',round(loudness,2),
           'true_peak',round(peak,2),'seam',round(jump,6),round(step,6))
 print('PARTY_AUDIO_ASSETS PASS')

@@ -37,16 +37,18 @@ const NO_GI_FILL := 1.35  # ambient boost without SDFGI (Mobile, Low, High): sta
 #  zenith, band, horizon: the sky's three stops (the fog takes the horizon: distance melts into the sky);
 #  glow + glow_e: warm glow round the sun; sky_e: sky radiance; exp: camera exposure multiplier;
 #  amb + amb_e: ambient light (a third of it from the sky radiance); c_lit / c_dark: cloud tops / bellies.
+# Night uses a brighter blue-grey ambient floor so unlit paths and riders remain
+# readable even at new moon, without extra lights or lifting the night sky.
 # b39: the midday ambient rows (20 / 45 deg) are a little less blue (shaded asphalt and concrete read navy).
 const LOOK := [
 	{"e": -18.0, "zenith": Color(0.025, 0.05, 0.16), "band": Color(0.04, 0.07, 0.2), "horizon": Color(0.09, 0.11, 0.24), "glow": Color(0.3, 0.2, 0.3), "glow_e": 0.0, "sky_e": 1.0,
-		"exp": 2.3, "amb": Color(0.14, 0.2, 0.42), "amb_e": 0.17, "c_lit": Color(0.1, 0.12, 0.2), "c_dark": Color(0.07, 0.08, 0.14)},
+		"exp": 2.3, "amb": Color(0.38, 0.44, 0.62), "amb_e": 0.28, "c_lit": Color(0.1, 0.12, 0.2), "c_dark": Color(0.07, 0.08, 0.14)},
 	{"e": -10.0, "zenith": Color(0.03, 0.06, 0.19), "band": Color(0.06, 0.09, 0.25), "horizon": Color(0.14, 0.14, 0.3), "glow": Color(0.5, 0.3, 0.4), "glow_e": 0.05, "sky_e": 1.0,
-		"exp": 2.25, "amb": Color(0.15, 0.2, 0.42), "amb_e": 0.18, "c_lit": Color(0.13, 0.14, 0.24), "c_dark": Color(0.08, 0.09, 0.16)},
+		"exp": 2.25, "amb": Color(0.39, 0.44, 0.62), "amb_e": 0.30, "c_lit": Color(0.13, 0.14, 0.24), "c_dark": Color(0.08, 0.09, 0.16)},
 	{"e": -6.0, "zenith": Color(0.05, 0.09, 0.26), "band": Color(0.2, 0.16, 0.36), "horizon": Color(0.46, 0.28, 0.36), "glow": Color(0.85, 0.4, 0.32), "glow_e": 0.3, "sky_e": 1.0,
-		"exp": 2.0, "amb": Color(0.24, 0.24, 0.44), "amb_e": 0.22, "c_lit": Color(0.42, 0.28, 0.38), "c_dark": Color(0.14, 0.13, 0.24)},
+		"exp": 2.0, "amb": Color(0.42, 0.42, 0.62), "amb_e": 0.34, "c_lit": Color(0.42, 0.28, 0.38), "c_dark": Color(0.14, 0.13, 0.24)},
 	{"e": -3.0, "zenith": Color(0.1, 0.16, 0.38), "band": Color(0.42, 0.3, 0.46), "horizon": Color(0.86, 0.48, 0.38), "glow": Color(1.0, 0.5, 0.3), "glow_e": 0.5, "sky_e": 1.0,
-		"exp": 1.7, "amb": Color(0.4, 0.34, 0.48), "amb_e": 0.3, "c_lit": Color(0.92, 0.52, 0.46), "c_dark": Color(0.28, 0.22, 0.34)},
+		"exp": 1.7, "amb": Color(0.46, 0.40, 0.56), "amb_e": 0.37, "c_lit": Color(0.92, 0.52, 0.46), "c_dark": Color(0.28, 0.22, 0.34)},
 	{"e": 0.0, "zenith": Color(0.16, 0.26, 0.52), "band": Color(0.58, 0.46, 0.58), "horizon": Color(1.0, 0.62, 0.4), "glow": Color(1.0, 0.56, 0.3), "glow_e": 0.65, "sky_e": 1.0,
 		"exp": 1.35, "amb": Color(0.62, 0.5, 0.5), "amb_e": 0.42, "c_lit": Color(1.0, 0.68, 0.5), "c_dark": Color(0.42, 0.34, 0.44)},
 	{"e": 4.0, "zenith": Color(0.22, 0.34, 0.62), "band": Color(0.62, 0.58, 0.7), "horizon": Color(1.0, 0.76, 0.52), "glow": Color(1.0, 0.64, 0.35), "glow_e": 0.7, "sky_e": 1.0,
@@ -372,7 +374,7 @@ func _update():
 	var illum := 0.5 - 0.5 * cos(moon_phase() * TAU)
 	night = clampf((2.0 - e) / 6.0, 0.0, 1.0)
 	moon.visible = e < -2.0
-	moon.light_energy = (0.06 + 0.14 * illum) * clampf((-2.0 - e) / 6.0, 0.0, 1.0)
+	moon.light_energy = (0.16 + 0.16 * illum) * clampf((-2.0 - e) / 6.0, 0.0, 1.0)
 	RenderingServer.global_shader_parameter_set("night", night)
 	var L := look_at_elevation(e)
 	var wx := get_node_or_null("/root/Weather") if is_inside_tree() else null  # weather/: fog, overcast, snow

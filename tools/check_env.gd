@@ -1,6 +1,6 @@
 # Sky and time: golden_hour.tres loads; sun elevation at 06:00 / 12:00 / 18:30 / 23:00 (fall), winter noon
-# lower than summer noon; one game day ~1200 real s with the evening golden hour + dusk ~300 s and night
-# ~240 s; stars only once the sun is below -6 deg; moon light on at night only; one sky shader (sky.gdshader,
+# lower than summer noon; one game day ~1710 real s with the evening golden hour + dusk ~360 s and night
+# ~150 s; stars only once the sun is below -6 deg; moon light on at night only; one sky shader (sky.gdshader,
 # clouds on) with no auto exposure: the exposure/ambient curve (env.LOOK) rises monotonically into the night and
 # the ambient falls; depth fog on for every renderer; Low (and mobile) drop SDFGI/SSR/volumetric fog; LOD
 # threshold per quality; settings round trip; env state round trip.
@@ -34,6 +34,9 @@ func run():
 	var hi: Dictionary = env.look_at_elevation(60.0)
 	print("exposure night %.2f noon %.2f, ambient night %.2f noon %.2f" % [lo.exp, hi.exp, lo.amb_e, hi.amb_e])
 	bad += int(lo.exp <= hi.exp or lo.amb_e >= hi.amb_e)
+	# Night surfaces remain readable without flattening daylight or adding lights.
+	bad += int(lo.amb_e < .27 or lo.amb_e > .35 or lo.amb.b < .55)
+	bad += int(absf(hi.amb_e - .50) > .01 or absf(hi.exp - 1.0) > .01)
 	bad += int(not env.moon.visible or env.moon.light_energy <= 0.0)  # still 23:00
 	var md: MeshInstance3D = env.moon_disk
 	print("moon disk: mesh=%s visible at 23:00=%s phase=%s; star panorama in the sky=%s" % [md.mesh != null, md.visible, md.material_override.get_shader_parameter("phase") if md.mesh else -1.0, env.night_sky.get_shader_parameter("use_tex")])
@@ -55,7 +58,7 @@ func run():
 		if env.band(h) == "dusk": dusk += s
 		if env.band(h) == "night": nite += s
 	print("real seconds per game day=%.0f evening golden hour+dusk (15..-2 deg)=%.0f night=%.0f" % [total, dusk, nite])
-	bad += int(absf(total - 1200) > 30 or absf(dusk - 300) > 15 or absf(nite - 240) > 15)
+	bad += int(absf(total - 1710) > 30 or absf(dusk - 360) > 15 or absf(nite - 150) > 15)
 	for c in [["Low", "forward_plus"], ["High", "forward_plus"], ["Ultra", "forward_plus"], ["Ultra", "mobile"]]:  # perf round: Low / High / Ultra
 		env.apply(c[0], c[1])
 		var e: Environment = env.world_env.environment

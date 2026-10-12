@@ -2,7 +2,7 @@ extends RefCounted
 # Chosen wheels are a match loadout. Walking remains available; flying and playground
 # rounds supply their own required mode instead of borrowing exploration unlocks.
 const GROUND := ["bike","ebike","cargo_bike","scooter","skates","longboard","bmx","trishaw"]
-const FOOT := ["manhunt","crown_chase","bulldog"]
+const FOOT := ["manhunt","crown_chase","bulldog","cornhole","balloon_pop","platform_climb"]
 const FLIGHT := ["jetpack_race","jetpack_battle"]
 const PERKS := {
  "walk":{"push":1.0,"ram":.8,"threshold":5.5,"duration":1.9,"topple":true,"perk":"Agile on foot"},

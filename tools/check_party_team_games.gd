@@ -58,7 +58,10 @@ func run():
  a.position=module._base(0)
  b.position=module._base(0)+Vector3(0,0,6)
  module.tick(.1,party._riders())
- ok(game.scores[0]==1,"capture requires our own flag home")
+ ok(game.scores[0]==2,"capture scores even while our own flag is stolen")
+ game.reset=0.0
+ game.flags[0].home=false
+ game.flags[0].at=[b.position.x,b.position.y,b.position.z]
  var defender_goal: Vector3=module.bot_goal("1",a)
  game.flags[1].carrier="teammate"
  defender_goal=module.bot_goal("1",a)
@@ -77,7 +80,7 @@ func run():
  b.position=module._base(1)+Vector3(0,0,5)
  module.tick(.1,party._riders())
  party._action("1","interact")
- ok(game.flags[1].carrier=="" and game.scores[0]==1,"rescue drops carried flag and cannot teleport-capture")
+ ok(game.flags[1].carrier=="" and game.scores[0]==2,"rescue drops carried flag and cannot teleport-capture")
  game.flags[1]=module._flag(1)
  a.position=module._base(1)
  module.tick(.1,party._riders())
@@ -95,6 +98,13 @@ func run():
  a.rotation.y=-PI/2
  party._action("1","use")
  ok(game.ball_velocity[0]>18 and game.last_touch=="1","Use kicks ball toward facing direction")
+ # A farther CPU cannot override a closer human merely by iterating last.
+ party.state.roster["1"].ready=0; party.state.roster["2"].ready=0
+ a.position=Vector3(-950.4,0,-455); b.position=Vector3(-948.8,0,-455)
+ game.ball=[-950.0,-.75,-455.0]; game.ball_velocity=[0.0,0.0]
+ module._ball_tick(.01,{"1":a,"2":b})
+ ok(game.last_touch=="1" and game.ball_velocity[0]>0,"closest rider controls dribble without CPU roster-order priority")
+ b.position=Vector3(-950,1.2,-448)
  game.ball=[-928.0,.45,-455.0]
  game.ball_velocity=[20.0,0.0]
  a.position=Vector3(-960,1.2,-460)

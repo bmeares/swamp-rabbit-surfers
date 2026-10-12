@@ -18,7 +18,10 @@ func playlist_run():
  ok(PARTY.normalized_config({"playlist":[{"kind":"oops","course":"unity"}]}).playlist.is_empty(),"unknown stages rejected")
  var long_list := []
  for index in 30: long_list.append(authored[0])
- ok(PARTY.normalized_config({"playlist":long_list}).playlist.size()==12,"playlist bounded to twelve stages")
+ ok(PARTY.normalized_config({"playlist":long_list}).playlist.size()==16,"playlist bounded to sixteen stages")
+ var all_games: Array=[]
+ for kind in PARTY.CIRCUIT: all_games.append({"kind":kind,"course":"falls"})
+ ok(PARTY.normalized_config({"playlist":all_games}).playlist==all_games,"all thirteen games fit one authored custom cup")
  ok(party.start_round("race","falls",{"playlist":authored}) and party.state.kind=="shootout","playlist starts authored first game")
  ok(party.stations.all(func(st): return Vector2(st.at.x,st.at.z).distance_to(PARTY.SHOOTOUT_CENTER)<PARTY.SHOOTOUT_RADIUS),"all shootout stations remain within compact Unity Park footprint")
  var spawn_positions: Array=[]
@@ -76,6 +79,10 @@ func playlist_run():
  w.add_child(restored)
  restored.set_physics_process(false)
  ok(restored._last_config.playlist==authored and not restored._last_config.course_vote,"new Party instance restores custom settings")
+ for kind in PARTY.FAIRGROUND:
+  ok(party.SESSION_CONFIG.write_saved(kind,"falls",PARTY.normalized_config({"playlist":all_games})),kind+" settings fit bounded saved-session file")
+  var new_saved: Dictionary=party.SESSION_CONFIG.read_saved()
+  ok(new_saved.get("kind","")==kind and new_saved.get("config",{}).get("playlist",[])==all_games,kind+" restores with all thirteen custom stages")
  var file := FileAccess.open(party.SESSION_CONFIG.PATH,FileAccess.WRITE)
  file.store_string('{"schema":1,"kind":"race","course":"unity","config":{"duration":[],"score_target":{},"playlist":"bad","build":"invalid"}}')
  file.close()

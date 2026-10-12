@@ -49,7 +49,7 @@ func run():
    game.holder="1"; game.lock=0
    bot.global_position=human.global_position+Vector3(0,0,5); bot.rotation.y=0
   else:
-   game.side=1; game.hazards=[]
+   game.side=1; game.hazards=[]; game.wave_pause=0
    party.state.roster[bot_id].searcher=false
    bot.global_position=party._ground(module.CENTER+Vector2(20,11))
    module.tick(.1,party._riders()); check(party.state.roster[bot_id].crossings==1,"crossing reaches safe end")

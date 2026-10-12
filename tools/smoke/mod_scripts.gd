@@ -35,7 +35,7 @@ func run(s) -> void:
 	var party = load("res://party/competition.gd")
 	var safe: Dictionary = party.normalized_config({"build":"unfair", "vehicle":"plane", "duration":9999})
 	s.check(safe.build == "balanced" and safe.vehicle == "bike" and safe.duration == 300.0 and party.LOADOUTS.nimble.hops == 3, "Competitive loadouts constrain vehicles, duration and hop budget")
-	s.check(party.CIRCUIT.size() == 10 and party.CIRCUIT.has("ctf") and party.CIRCUIT.has("soccer") and party.CIRCUIT.has("jetpack_race") and party.CIRCUIT.has("jetpack_battle") and party.CIRCUIT.has("manhunt") and party.CIRCUIT.has("crown_chase") and party.CIRCUIT.has("bulldog"), "Party includes team playground and flight games")
+	s.check(party.CIRCUIT.size() == 13 and party.CIRCUIT.has("ctf") and party.CIRCUIT.has("soccer") and party.CIRCUIT.has("jetpack_race") and party.CIRCUIT.has("jetpack_battle") and party.CIRCUIT.has("manhunt") and party.CIRCUIT.has("crown_chase") and party.CIRCUIT.has("bulldog") and party.CIRCUIT.has("cornhole") and party.CIRCUIT.has("balloon_pop") and party.CIRCUIT.has("platform_climb"), "Party includes team, playground, flight and fairground games")
 	var round_fixture = party.new()
 	round_fixture.state={"kind":"race","roster":{"a":{"ring":0,"finish":-1.0},"b":{"ring":0,"finish":-1.0}},"ranking":["a","b"]}
 	s.check(not round_fixture._ahead("a","b") and not round_fixture._ahead("b","a") and round_fixture._place(1)==1, "Unfinished party racers share first place without arbitrary tie rewards")

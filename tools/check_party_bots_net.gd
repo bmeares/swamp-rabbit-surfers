@@ -38,7 +38,7 @@ func run():
   for kind in ["ctf","soccer","jetpack_race","jetpack_battle","manhunt","crown_chase","bulldog"]:
    check(party.start_round(kind,"unity",{"participants":[{"type":"human","id":"1"},{"type":"human","id":str(other)},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"}]}),kind+" host starts")
    party.state.phase="playing"
-   if kind in ["manhunt","crown_chase","bulldog"]:
+   if kind in ["ctf","manhunt","crown_chase","bulldog"]:
     party.set_physics_process(false)
     for bot in party._bots.actors.values(): bot.set_physics_process(false)
     party.state.roster[str(other)].knock_until=float(party.state.elapsed)+1.9
@@ -48,12 +48,23 @@ func run():
     await create_timer(.2).timeout
     check(float(party.state.roster["1"].dive_until)==0 and float(party.state.roster[str(other)].dive_until)==0,kind+" rejects other-owner, stale-round and recovering actor dive")
     party.state.roster[str(other)].knock_until=0
+    if kind=="bulldog": party.state.playground.wave_pause=0
     party._publish()
     FileAccess.open(directory+"/"+kind+"_validated",FileAccess.WRITE).store_string("ready")
     check(await until(func(): return float(party.state.roster[str(other)].dive_until)>float(party.state.elapsed)),kind+" accepts owned current-round dive")
     check(float(party.state.roster["1"].dive_until)==0,kind+" remote dive leaves host actor untouched")
     party._publish()
    check(await until(func(): return FileAccess.file_exists(directory+"/"+kind)),kind+" guest acknowledges bots and state")
+   if kind=="ctf":
+    var module=party._game_module()
+    var local: Node=party._riders()["1"]; var remote: Node=party._riders()[str(other)]
+    local.global_position=module._base(1); remote.global_position=module._base(0)
+    module.tick(.1,{"1":local,str(other):remote})
+    check(party.state.team_game.flags[0].carrier==str(other) and party.state.team_game.flags[1].carrier=="1","remote player picks up enemy flag while own flag stolen")
+    remote.global_position=module._base(1); local.global_position=party._ground(module.CENTER)
+    module.tick(.1,{"1":local,str(other):remote}); party._publish()
+    check(party.state.team_game.scores[1]==1,"host accepts remote carrier delivery while own flag away")
+    check(await until(func(): return FileAccess.file_exists(directory+"/ctf_capture")),"guest acknowledges real capture score and flag reset")
    if kind=="bulldog":
     party._game_module()._end_heat(); party.state.playground.heat_pause=0
     party._game_module()._begin_heat(party._riders()); party._publish()
@@ -92,6 +103,12 @@ func run():
     owned.cam.look_at(owned.cam.global_position+Vector3(0,5,-8))
     party.rider_action(owned,"use")
    FileAccess.open(directory+"/"+kind,FileAccess.WRITE).store_string("ready")
+   if kind=="ctf":
+    check(await until(func(): return int(party.state.team_game.scores[1])==1),"remote team capture score replicates")
+    check(party.state.team_game.flags.all(func(flag): return flag.home and flag.carrier==""),"capture resets both flags on replica")
+    party._game_module().tick(1,party._riders())
+    check(party.state.team_game.scores==[0,1],"guest tick cannot add objective scores")
+    FileAccess.open(directory+"/ctf_capture",FileAccess.WRITE).store_string("ready")
    if kind=="bulldog":
     check(await until(func(): return int(party.state.playground.get("heat",0))==2),"second heat replicates while same match continues")
     check(int(party.state.playground.total_heats)==3 and party.state.roster.values().filter(func(row): return row.searcher).size()==1,"three-heat roles reset on client")

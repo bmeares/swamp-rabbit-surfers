@@ -55,7 +55,11 @@ func run():
    game.holder="1"; game.lock=0
    bot.global_position=human.global_position+Vector3(0,0,5); bot.rotation.y=0
   else:
-   game.side=1; game.hazards=[]
+   check(float(game.wave_pause)>0 and human.party_stats.speed==0,"opening countdown stages all riders before first crossing")
+   check(module.end_zones.size()==2 and module.hazards.is_empty(),"simple Sharks field has two colored destinations and no unrelated hazard rules")
+   check(module.status(bot_id).contains("Ready") and module.guidance_target(bot_id).get("label","").contains("GOLD"),"countdown and guide name the same next safe end")
+   check(module.role_labels.size()==6,"every rider has a readable role badge")
+   game.side=1; game.hazards=[]; game.wave_pause=0
    party.state.roster[bot_id].searcher=false
    bot.global_position=party._ground(module.CENTER+Vector2(20,11))
    module.tick(.1,party._riders()); check(party.state.roster[bot_id].crossings==1,"crossing reaches safe end")
