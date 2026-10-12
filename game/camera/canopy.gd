@@ -180,3 +180,71 @@ static func set_clearance(on: bool, arm: float) -> void:
 	for m: ShaderMaterial in WORLD_CANOPY.mats.values():
 		m.set_shader_parameter("clear_on", c)
 		m.set_shader_parameter("clear_len", l)
+
+# Camera trunks follow the canopy asset's bark dimensions, not the world's small
+# movement colliders (0.3 m radius, 4 m high; young forest trees omit those).
+static var _trunks := {}
+static var _trunk_world := 0
+static func _trunk(wn: Node, i: int) -> Array:
+	if _trunk_world != wn.get_instance_id():
+		_trunk_world = wn.get_instance_id()
+		_trunks.clear()
+	if _trunks.has(i): return _trunks[i]
+	var id: String = wn.tree_species[i] if i < wn.tree_species.size() else ""
+	var age := id.get_slice("_", id.get_slice_count("_") - 1)
+	var base := id.replace("_limbed", "")
+	var species := base.trim_suffix("_" + age)
+	var radius: float = {"young":0.17, "medium":0.3, "mature":0.48}.get(age,0.48)
+	radius = maxf(0.14, radius * (0.6 if species=="crepe_myrtle" else 0.8 if species=="dogwood" else 1.0))
+	# Same limbed bark thickening as assets-src/build_tree_canopy.py.
+	var meta: Dictionary = WORLD_CANOPY.meta().get(id,{})
+	if id.contains("_limbed"):
+		var low := INF
+		for value in profiles().get(base,{}).get("lo",[]):
+			if float(value)>0: low=minf(low,float(value))
+		if low<INF: radius *= clampf(pow(float(meta.get("crown_base_m",low))/low,0.35),1.0,1.8)
+	var planted_at := planted(wn,i)
+	var scale: float = planted_at[1]
+	# Enclose the main stem; the existing crown clearance handles leaves.
+	var height: float = float(meta.get("height_m",wn._tt_h.get(id,12.0)))
+	var top: float = height * (0.95 if species=="loblolly_pine" else 0.6 if species=="southern_magnolia" else 0.825)
+	var spot: Vector2 = wn.tree_spots[i]
+	var result := [spot.x,spot.y,float(planted_at[0]),top*scale,radius*1.25*scale+(0.25*scale if species=="loblolly_pine" else 0.0)]
+	_trunks[i]=result
+	return result
+
+# Exact segment/cylinder intervals: one nearby-tree query, no sampling or mesh loads.
+# Pull in immediately; the rider's existing spring arm eases back to its usual distance.
+static func trunk_arm(pivot: Vector3, direction: Vector3, arm: float, wn: Node = null) -> float:
+	wn=wn if wn else world()
+	if not _ok(wn) or not pivot.is_finite() or not direction.is_finite() or arm<=0: return arm
+	var planar := Vector2(direction.x,direction.z)
+	var a := planar.length_squared()
+	var mid := pivot+direction*arm*.5
+	var limit := arm
+	for i in wn.trees_near(Vector2(mid.x,mid.z),arm*.5+2.0):
+		var trunk := _trunk(wn,i)
+		var offset := Vector2(pivot.x-float(trunk[0]),pivot.z-float(trunk[1]))
+		var radius: float = float(trunk[4])+.28
+		var start := 0.0
+		var end := arm
+		if a<.000001:
+			if offset.length_squared()>radius*radius: continue
+		else:
+			var b := offset.dot(planar)
+			var discriminant := b*b-a*(offset.length_squared()-radius*radius)
+			if discriminant<0: continue
+			var root := sqrt(discriminant)
+			start=maxf(start,(-b-root)/a)
+			end=minf(end,(-b+root)/a)
+		var bottom: float = float(trunk[2])-.28
+		var top: float = float(trunk[2])+float(trunk[3])+.28
+		if absf(direction.y)<.000001:
+			if pivot.y<bottom or pivot.y>top: continue
+		else:
+			var y0 := (bottom-pivot.y)/direction.y
+			var y1 := (top-pivot.y)/direction.y
+			start=maxf(start,minf(y0,y1))
+			end=minf(end,maxf(y0,y1))
+		if start<=end: limit=minf(limit,maxf(.5,start-.10))
+	return minf(arm,limit)

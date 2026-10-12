@@ -1631,6 +1631,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		if hit:
 			arm = maxf(0.5, cam_pivot.distance_to(hit.position) - 0.3)
+	arm = CANOPY_CAM.trunk_arm(cam_pivot, dir, arm)
 	arm = _canopy_arm(cam_pivot, dir, arm, dt)
 	# b36: just off the bus / trolley the stop beside it is between the orbit pose and the rider: ease in, don't snap
 	if arm < _cam_arm and _cam_home <= 0.0:
