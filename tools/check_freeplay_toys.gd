@@ -43,8 +43,8 @@ func run():
  service._build()
  check(service.stations.size()==15,"three public toy stations have weapons, surprises and returns")
  a.position=service.stations[0].at
- service._action("1","borrow")
- check(service.inventory.get("1",{}).get("weapon","")=="foam","nearby F/X equips actual foam toy")
+ service._touch_pickups(service._riders(),.1)
+ check(service.inventory.get("1",{}).get("weapon","")=="foam","touching rack equips actual foam toy")
  a.position=service.stations[3].at
  service._touch_pickups(service._riders(),.1)
  check(service.inventory["1"].item!="" and service.inventory["1"].weapon=="foam","touching a basket collects an item while preserving the borrowed weapon")
@@ -57,14 +57,15 @@ func run():
  service._touch_pickups(service._riders(),.1)
  check(service.inventory["1"].item=="","touch pickup respects its own refill cooldown")
  service.clock=8
- a.position=service.stations[3].at+Vector3.RIGHT*3
- service.pickup_positions["1"]=service.stations[3].at-Vector3.RIGHT*3
+ a.position=service.stations[3].at+Vector3.FORWARD*3
+ service.pickup_positions["1"]=service.stations[3].at-Vector3.FORWARD*3
  service._touch_pickups(service._riders(),.2)
  check(service.inventory["1"].item!="","swept basket contact catches fast movement")
  service.inventory["1"].item=""
  a.position=service.stations[1].at
+ service.pickup_positions["1"]=a.position
  service._touch_pickups(service._riders(),.1)
- check(service.inventory["1"].weapon=="foam","touching another weapon rack does not swap loaners")
+ check(service.inventory["1"].weapon=="paint","touching another weapon rack equips its toy")
  a.position=Vector3.ZERO; b.position=Vector3(0,0,-6)
  service.clock=1
  service._action("1","use")

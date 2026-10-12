@@ -30,7 +30,7 @@ func run():
  ok(station.tag.key_label.text=="" and not station.tag.badge.visible and station.tag.row.visible,"nearby basket explains touch pickup without a controller button")
  prompts.last_device="kb"
  party._station_prompts()
- ok(not station.tag.badge.visible and station.tag.verb_label.text=="Ride through to collect","keyboard basket also explains automatic collection")
+ ok(not station.tag.badge.visible and station.tag.verb_label.text=="Touch to collect","keyboard basket also explains automatic collection")
  a.position=station.at+Vector3.RIGHT*7
  party._station_prompts()
  ok(not station.tag.row.visible,"interaction badge hides outside collection reach")

@@ -146,6 +146,7 @@ func _shown(b: Dictionary) -> bool:
 	if party and party.engaged():
 		if _party_results(): return b.name=="pause"
 		if party.state.get("kind","")=="bumper": return b.name in ["jump", "sprint", "pause"]
+		if b.name=="use" and party.state.get("kind","")=="jetpack_battle": return false
 		if b.name=="bell": return _bell_caption()!=""
 		return b.name in ["bell", "use", "jump", "sprint", "pause"]
 	if b.name == "hammock": return false
@@ -160,6 +161,13 @@ func _shown(b: Dictionary) -> bool:
 		var c: Node = m.get("content") if m else null
 		return p != null and c != null and c.has_method("hammock_near") and c.hammock_near(p)
 	return not _freeplay_toy().is_empty() or (p != null and p.get("mode") in WHEELS)
+
+func _use_caption() -> String:
+	var host:=get_node_or_null("/root/Main")
+	var party:=host.get_node_or_null("Party") if host else null
+	if party and party.engaged():
+		return "Mount" if party.state.get("kind","")=="shootout" else "Rescue"
+	return ""
 
 func _hit(p: Vector2) -> Dictionary:
 	for b in buttons:
@@ -336,8 +344,8 @@ func _draw():
 		var ic: String = b.icon
 		if b.name == "jump" and _rider_mode() == "jetpack":
 			ic = "jet"  # the one power button: hold = climb (same as Space); release and gravity descends
-		var caption:=_bell_caption() if b.name=="bell" else ""
-		if caption!="": ic="ball" if caption=="Kick" else "gift" if caption in ["Item","Use"] else "toy"
+		var caption:=_bell_caption() if b.name=="bell" else _use_caption() if b.name=="use" else ""
+		if caption!="" and b.name=="bell": ic="ball" if caption=="Kick" else "gift" if caption in ["Item","Use"] else "toy"
 		icon(self, ic, b.c, b.r * 0.5, Color(INK, 0.95) if held else Color(TEXT, 0.92))
 		if caption!="":
 			var font:=get_theme_default_font()

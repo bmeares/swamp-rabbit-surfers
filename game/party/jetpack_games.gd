@@ -41,8 +41,11 @@ func prepare_rider(r: Node,row: Dictionary):
    r.global_position.y=support.y+CEILING; r.velocity.y=minf(r.velocity.y,0.0)
  if party.state.kind=="jetpack_battle":
   var toy: Node=r.get_node_or_null("PartyToy")
+  if toy and toy.get_meta("weapon","")!=row.weapon:
+   r.remove_child(toy); toy.queue_free(); toy=null
   if toy==null:
    toy=load("res://party/toy_visuals.gd").weapon(row.weapon)
+   toy.set_meta("weapon",row.weapon)
    toy.name="PartyToy"; toy.position=Vector3(0.38,1.05,-0.45); r.add_child(toy)
   if r.is_multiplayer_authority() and not r.get_meta("party_bot",false): _aim_guide(r)
 

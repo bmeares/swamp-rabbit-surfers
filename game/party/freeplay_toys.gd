@@ -17,6 +17,8 @@ var boosts: Dictionary={}
 var cooldowns: Dictionary={}
 var pickup_cooldowns: Dictionary={}
 var pickup_positions: Dictionary={}
+var weapon_contacts: Dictionary={}
+var weapon_cooldowns: Dictionary={}
 var clock:=0.0
 var scenery: Node3D
 var status: Label
@@ -77,7 +79,7 @@ func _physics_process(dt):
   if is_instance_valid(scenery): scenery.queue_free(); scenery=null
   stations.clear(); shots.clear()
   var had_inventory: bool=not inventory.is_empty()
-  inventory.clear(); boosts.clear(); shields.clear(); cooldowns.clear(); pickup_cooldowns.clear(); pickup_positions.clear()
+  inventory.clear(); boosts.clear(); shields.clear(); cooldowns.clear(); pickup_cooldowns.clear(); pickup_positions.clear(); weapon_contacts.clear(); weapon_cooldowns.clear()
   if had_inventory:
    if main:
     for r in _riders().values(): _refresh_visual(r,{})
@@ -101,7 +103,7 @@ func _physics_process(dt):
   for id in inventory.keys():
    if not riders.has(id): inventory.erase(id); boosts.erase(id); shields.erase(id); cooldowns.erase(id)
   for id in pickup_positions.keys():
-   if not riders.has(id): pickup_positions.erase(id); pickup_cooldowns.erase(id)
+   if not riders.has(id): pickup_positions.erase(id); pickup_cooldowns.erase(id); weapon_contacts.erase(id); weapon_cooldowns.erase(id)
   _sync-=dt
   if _sync<=0:
    _sync=.2
@@ -112,7 +114,8 @@ func _physics_process(dt):
   var near:=false
   for r in local:
    if active_for(r) and r.global_position.distance_to(station.at)<4.0: near=true
-  station.tag.prompt("" if station.kind=="gift" else prompts.key("interact"),"Ride through to collect" if station.kind=="gift" else "Return" if station.kind=="return" else "Borrow",near,prompts.pad())
+  var automatic: bool=station.kind=="gift" or WEAPONS.has(station.kind)
+  station.tag.prompt("" if automatic else prompts.key("interact"),"Touch to collect" if automatic else "Return",near,prompts.pad())
  _hud(local)
 
 func _touch_pickups(riders: Dictionary, dt: float):
@@ -121,20 +124,32 @@ func _touch_pickups(riders: Dictionary, dt: float):
   var rider: Node3D=riders[id]
   var at: Vector3=rider.global_position
   var previous: Vector3=pickup_positions.get(id,at)
+  var old: Array=weapon_contacts.get(id,[])
+  var touching: Array=[]
   pickup_positions[id]=at
-  if not active_for(rider) or rider.knock_t>0: continue
-  if at.distance_to(previous)>maxf(12.0,40.0*dt): continue
   var item: Dictionary=inventory.get(id,{"weapon":"","item":""})
-  if item.get("item","")!="" or clock<float(pickup_cooldowns.get(id,0.0)): continue
-  for station in stations:
-   if station.kind!="gift": continue
+  var eligible: bool=active_for(rider) and rider.knock_t<=0 and at.distance_to(previous)<=maxf(12.0,40.0*dt)
+  if rider.is_multiplayer_authority() and _local_input_blocked(rider): eligible=false
+  var chosen: Dictionary={}
+  var nearest:=INF
+  for index in stations.size():
+   var station: Dictionary=stations[index]
+   if WEAPONS.has(station.kind) and at.distance_to(station.at)<=2.0: touching.append(index)
+   if not eligible: continue
    var contact:=Geometry3D.get_closest_point_to_segment(station.at,previous,at)
-   # Nearby loaners are separate choices; only crossing the basket collects it.
-   if station.at.distance_to(contact)>2.0: continue
-   item.item=ITEMS[_pulse%ITEMS.size()]; _pulse+=1
+   var distance: float=station.at.distance_to(contact)
+   if distance>2.0: continue
+   if station.kind=="gift" and item.get("item","")=="" and clock>=float(pickup_cooldowns.get(id,0.0)):
+    item.item=ITEMS[_pulse%ITEMS.size()]; _pulse+=1
+    inventory[id]=item
+    pickup_cooldowns[id]=clock+3.0
+   elif WEAPONS.has(station.kind) and index not in old and distance<nearest:
+    chosen=station; nearest=distance
+  weapon_contacts[id]=touching
+  if not chosen.is_empty() and clock>=float(weapon_cooldowns.get(id,0.0)) and item.get("weapon","")!=chosen.kind:
+   item.weapon=chosen.kind
    inventory[id]=item
-   pickup_cooldowns[id]=clock+3.0
-   break
+   weapon_cooldowns[id]=clock+1.0
 
 func request_action(id: String, action: String):
  if _authority(): _action(id,action)

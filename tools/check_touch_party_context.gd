@@ -59,6 +59,8 @@ func run():
   party.state={"kind":kind,"phase":"playing","config":{"items":true}}
   var expected: String={"race":"Item","shootout":"Fire","soccer":"Kick","jetpack_battle":"Fire"}.get(kind,"")
   ok(touch._bell_caption()==expected and touch._shown(touch.button("bell"))==(expected!=""),kind+" shows only its meaningful action")
+  if kind=="shootout": ok(touch._use_caption()=="Mount","shootout deliberate touch action is labeled Mount")
+  if kind=="jetpack_battle": ok(not touch._shown(touch.button("use")),"jetpack battle hides unnecessary weapon borrowing action")
   if expected!="":
    press(touch)
    ok(Input.is_action_pressed("bell") and host.rings==0,kind+" touch action enters Party gameplay without ringing a bell")

@@ -10,7 +10,7 @@ const RESULTS_SECONDS := 4.0
 const MAX_PLAYERS := 6
 const CIRCUIT := ["race","bumper","shootout","ctf","soccer","jetpack_race","jetpack_battle"]
 const STAGE_NAMES := {"race":"Ring race","bumper":"Rooftop bumper bikes","shootout":"Toy shootout","ctf":"Capture the flag","soccer":"Playground soccer","jetpack_race":"Jetpack ring race","jetpack_battle":"Jetpack toy battle"}
-const STAGE_GOALS := {"race":"Follow the rings in order · First to finish wins","bumper":"Bump friends off the roof · Last rider wins","shootout":"Borrow toys from stations · First to %d tags wins","ctf":"Bring the other flag home · Keep your flag safe","soccer":"Kick into the other goal · Work with your team","jetpack_race":"Fly through rings in order · First to finish wins","jetpack_battle":"Fly and tag friends with toys · First to %d tags wins"}
+const STAGE_GOALS := {"race":"Follow the rings in order · First to finish wins","bumper":"Bump friends off the roof · Last rider wins","shootout":"Touch toy racks to collect · First to %d tags wins","ctf":"Bring the other flag home · Keep your flag safe","soccer":"Kick into the other goal · Work with your team","jetpack_race":"Fly through rings in order · First to finish wins","jetpack_battle":"Fly and tag friends with toys · First to %d tags wins"}
 const LOADOUTS := {
  "balanced": {"speed":14.0,"accel":18.0,"turn":120.0,"hops":2},
  "nimble": {"speed":12.0,"accel":21.0,"turn":155.0,"hops":3},
@@ -39,6 +39,8 @@ var _bots: Node
 var participants := {} # id -> weak rider reference, original mode/hops/stats/allowed/position
 var rings: Array = []
 var stations: Array = []
+var _weapon_positions := {}
+var _weapon_contacts := {}
 var projectiles: Array = []
 var _world: Node3D
 var _hud: CanvasLayer
@@ -296,6 +298,8 @@ func _clear_stage():
    if toy: rider.remove_child(toy); toy.queue_free()
  projectiles.clear()
  stations.clear()
+ _weapon_positions.clear()
+ _weapon_contacts.clear()
  rings.clear()
  if is_instance_valid(_world): _world.queue_free()
  _world=null
@@ -534,7 +538,8 @@ func _station_prompts():
   for rider in local:
    if rider.global_position.distance_to(station.at)<=4.5: nearby=true; break
   var prompts=load("res://ui/input_prompts.gd")
-  station.tag.prompt("" if station.kind=="gift" else prompts.key("use"),"Ride through to collect" if station.kind=="gift" else "Borrow",nearby,prompts.device()=="pad")
+  var automatic: bool=station.kind=="gift" or station.kind in WEAPONS
+  station.tag.prompt("" if automatic else prompts.key("use"),"Touch to collect" if automatic else "Borrow",nearby,prompts.device()=="pad")
 
 @rpc("any_peer","call_remote","reliable")
 func request_state():
@@ -687,7 +692,7 @@ func catchup_item(id: String) -> String:
  return RACE_ITEMS.keys()[posmod(int(state.roster[id].ring)+int(state.round)+id.hash(),RACE_ITEMS.size())]
 
 func _race_pickup(id: String, at: Vector3, previous: Variant = null) -> bool:
- if not _authority(): return false
+ if not _authority() or state.get("phase","")!="playing" or get_tree().paused or state.get("circuit_paused",false): return false
  var d: Dictionary=state.roster[id]
  if not state.config.get("items",true): return false
  for station in stations:
@@ -700,6 +705,40 @@ func _race_pickup(id: String, at: Vector3, previous: Variant = null) -> bool:
   d.pickup=_clock+3.0
   return true
  return false
+
+func _weapon_pickup_tick(riders: Dictionary, dt: float):
+ if not _authority() or state.get("phase","")!="playing" or get_tree().paused or state.get("circuit_paused",false) or state.get("kind","") not in ["shootout","jetpack_battle"]: return
+ for id in state.roster:
+  var rider: Node3D=riders.get(id)
+  if not is_instance_valid(rider): continue
+  var at: Vector3=rider.global_position
+  var previous: Vector3=_weapon_positions.get(id,at)
+  var old: Array=_weapon_contacts.get(id,[])
+  var touching: Array=[]
+  var chosen: Dictionary={}
+  var nearest:=INF
+  var valid_step: bool=at.distance_to(previous)<=maxf(12.0,40.0*dt)
+  for index in stations.size():
+   var station: Dictionary=stations[index]
+   if station.kind not in WEAPONS: continue
+   if at.distance_to(station.at)<=2.0: touching.append(index)
+   if not valid_step or index in old: continue
+   var contact:=Geometry3D.get_closest_point_to_segment(station.at,previous,at)
+   var distance: float=contact.distance_to(station.at)
+   if distance<=2.0 and distance<nearest: chosen=station; nearest=distance
+  _weapon_positions[id]=at
+  _weapon_contacts[id]=touching
+  var row: Dictionary=state.roster[id]
+  # Only entering a rack changes gear. Cooldown contact is consumed too, so
+  # adjacent racks cannot swap the rider's weapon later while they stand still.
+  if chosen.is_empty() or row.eliminated or float(row.pickup)>_clock: continue
+  var weapon: String="foam" if state.config.get("twist","")=="foam_only" else chosen.kind
+  if row.weapon==weapon: continue
+  row.weapon=weapon
+  row.pickup=_clock+1.0
+  if state.kind=="jetpack_battle":
+   var toy: Node=rider.get_node_or_null("PartyToy")
+   if toy: rider.remove_child(toy); toy.queue_free()
 
 func _effect(id: String, kind: String, at: Vector3, push: Vector2, extra := ""):
  apply_effect(id,kind,at,push,extra)
@@ -792,6 +831,7 @@ func _physics_process(dt: float):
  state.elapsed += dt
  state.remaining = maxf(0,float(state.remaining)-dt)
  var riders := _riders()
+ _weapon_pickup_tick(riders,dt)
  if module: module.tick(dt,riders)
  for id in state.roster:
   var d: Dictionary = state.roster[id]
@@ -1106,7 +1146,7 @@ func _hud_text():
   var d: Dictionary = state.roster[id]
   var detail := "%d / %d rings · %s" % [d.ring,rings.size(),d.item if d.item!="" else "picnic surprise ahead"] if state.kind=="race" else ("Out" if d.eliminated else "On the roof") if state.kind=="bumper" else "%d tags · %s" % [d.points,d.weapon]
   lines.append("%s: %s" % [participant_name(str(id)),detail])
- lines.append(("%s: use surprise or fire · %s: borrow gear / race rescue" % [fire_prompt(),pickup_prompt()]) if state.kind!="bumper" else "Bump friends off the roof · Last rider wins")
+ lines.append(("%s: use surprise or fire · %s: mount vehicles / race rescue" % [fire_prompt(),pickup_prompt()]) if state.kind!="bumper" else "Bump friends off the roof · Last rider wins")
  if state.phase=="countdown": lines.insert(1,stage_goal())
  if state.phase!="results" and main.local_riders().size()>1:
   var area:=local_hud_area()
@@ -1117,9 +1157,9 @@ func _hud_text():
   var brief: String=_game_copy(state.kind).title
   if cup: brief+=" · %d/%d" % [int(state.stage_number),int(state.config.circuit_rounds)]
   var timer: String="GO IN %d" % ceili(state.countdown) if state.phase=="countdown" else "%ds" % ceili(state.remaining)
-  var control: String="Last rider wins" if state.kind=="bumper" else "%s fire · %s gear" % [fire_prompt(),pickup_prompt()] if state.kind=="shootout" else "%s item · %s rescue" % [fire_prompt(),pickup_prompt()]
+  var control: String="Last rider wins" if state.kind=="bumper" else "Touch toys · %s fire · %s mount" % [fire_prompt(),pickup_prompt()] if state.kind=="shootout" else "%s item · %s rescue" % [fire_prompt(),pickup_prompt()]
   if load("res://ui/input_prompts.gd").device()=="touch":
-   control="Item · Use gear"
+   control="Touch toys · Fire" if state.kind in ["shootout","jetpack_battle"] else "Touch baskets · Item" if state.kind=="race" else "Play · Rescue"
   lines=["%s · %s" % [brief,timer],"P1 · "+rider_status(own),control]
   if state.phase=="countdown": lines[1]=stage_goal(true)
  if state.phase=="results":
@@ -1144,7 +1184,7 @@ func _hud_text():
   var leader: String=str(state.roster[ranked[0]].name) if not ranked.is_empty() else ""
   var own_status: String=rider_status(own) if own else "Waiting for rider"
   var prompts=load("res://ui/input_prompts.gd")
-  var controls: String="[%s] Hop · Bump rivals" % prompts.key("jump") if state.kind=="bumper" else "[%s] Fire · [%s] Borrow" % [prompts.key("gear"),prompts.key("use")] if state.kind=="shootout" else "Touch baskets · [%s] Item · [%s] Rescue" % [prompts.key("gear"),prompts.key("use")] if state.config.get("items",true) else "[%s] Rescue · [%s] Jump" % [prompts.key("use"),prompts.key("jump")]
+  var controls: String="[%s] Hop · Bump rivals" % prompts.key("jump") if state.kind=="bumper" else "Touch toys · [%s] Fire · [%s] Mount" % [prompts.key("gear"),prompts.key("use")] if state.kind=="shootout" else "Touch baskets · [%s] Item · [%s] Rescue" % [prompts.key("gear"),prompts.key("use")] if state.config.get("items",true) else "[%s] Rescue · [%s] Jump" % [prompts.key("use"),prompts.key("jump")]
   if state.kind in ["jetpack_race","jetpack_battle"]: controls="[%s] Climb · [%s] Descend" % [prompts.key("jump"),prompts.key("sprint")]+(" · [%s] Fire" % prompts.key("gear") if state.kind=="jetpack_battle" else "")
   elif state.kind=="ctf": controls="Steal flag · Ride it home"
   elif state.kind=="soccer": controls="[%s] Kick · [%s] Rescue" % [prompts.key("gear"),prompts.key("use")]
@@ -1204,7 +1244,7 @@ func _game_copy(kind: String) -> Dictionary:
  return {
   "race":{"family":"Ground","title":"Ring race","description":"Follow the rings. First to the finish wins!","goal":"Rings in order · First to finish"},
   "bumper":{"family":"Arena","title":"Bumper bikes","description":"Bump rivals off the rooftop. Last rider wins!","goal":"Last rider on the roof wins"},
-  "shootout":{"family":"Arena","title":"Toy shootout","description":"Borrow a toy launcher and tag your rivals!","goal":"First to %d tags wins"},
+  "shootout":{"family":"Arena","title":"Toy shootout","description":"Touch a toy rack to collect a launcher and tag your rivals!","goal":"First to %d tags wins"},
   "ctf":{"family":"Team","title":"Capture the flag","description":"Steal the other team's flag and bring it home!","goal":"Bring the rival flag home"},
   "soccer":{"family":"Team","title":"Soccer","description":"Ride into the ball. Score in the other team's goal!","goal":"Score in the rival goal"},
   "jetpack_race":{"family":"Flight","title":"Jetpack ring race","description":"Climb and dive through the rings. First to finish wins!","goal":"Fly through every ring in order"},
