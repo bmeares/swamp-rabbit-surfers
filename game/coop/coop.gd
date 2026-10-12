@@ -114,11 +114,25 @@ static func hud_scale() -> float:
 	return float(HUD_SIZES[hud_size()])
 
 func _init():
+	_ensure_trick_action()  # before host narrowing or any guest action copies
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = 100          # after the riders: the shared camera and the mirrors see this frame's poses
 	process_physics_priority = 100
 	shared = shared_pref()
 	if host_device() >= 0: _narrow_p1()
+
+# Content updates must also register new controls on existing installers,
+# whose project input map predates this action. Preserve any runtime rebind.
+static func _ensure_trick_action():
+	if InputMap.has_action("trick"): return
+	InputMap.add_action("trick", 0.2)
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_K
+	InputMap.action_add_event("trick", key)
+	var pad := InputEventJoypadButton.new()
+	pad.device = -1
+	pad.button_index = JOY_BUTTON_RIGHT_STICK
+	InputMap.action_add_event("trick", pad)
 
 func _ready():
 	Input.joy_connection_changed.connect(_joy_connection_changed)

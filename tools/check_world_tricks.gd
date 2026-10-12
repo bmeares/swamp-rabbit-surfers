@@ -25,6 +25,30 @@ func run():
  RIDER=load("res://../tools/world_tricks_rider_fixture.gd")
  COOP=load("res://coop/coop.gd")
  for child in root.get_children(): child.process_mode=Node.PROCESS_MODE_DISABLED
+ # Existing ABI3 installers have no project input action for the new trick.
+ ok(not ProjectSettings.has_setting("input/trick"),"trick leaves installer bootstrap input configuration unchanged")
+ if InputMap.has_action("trick"): InputMap.erase_action("trick")
+ Engine.set_meta("coop_host_device",3)
+ var startup = COOP.new()
+ ok(InputMap.has_action("trick"),"existing-installer missing action registers during Coop initialization")
+ var bindings: Array=InputMap.action_get_events("trick")
+ ok(bindings.any(func(e): return e is InputEventKey and e.physical_keycode==KEY_K),"runtime trick registers physical K")
+ ok(bindings.any(func(e): return e is InputEventJoypadButton and e.button_index==JOY_BUTTON_RIGHT_STICK and e.device==3),"registration precedes restored nonzero host narrowing")
+ var count: int=bindings.size()
+ COOP._ensure_trick_action()
+ ok(InputMap.action_get_events("trick").size()==count,"runtime registration is idempotent")
+ startup._widen_p1()
+ startup.free()
+ Engine.remove_meta("coop_host_device")
+ ok(InputMap.action_get_events("trick").any(func(e): return e is InputEventJoypadButton and e.device==-1),"runtime original pad binding restores to all devices on teardown")
+ InputMap.action_erase_events("trick")
+ var custom:=InputEventKey.new()
+ custom.physical_keycode=KEY_L
+ InputMap.action_add_event("trick",custom)
+ COOP._ensure_trick_action()
+ ok(InputMap.action_get_events("trick").size()==1 and InputMap.action_get_events("trick")[0]==custom,"runtime registration preserves existing custom action bindings")
+ InputMap.erase_action("trick")
+ COOP._ensure_trick_action()
  var r = RIDER.new()
  r.name="1"
  root.add_child(r)
@@ -106,9 +130,11 @@ func run():
  release()
  main.free()
  # Actual copied controller events must stay owned by their rider.
+ InputMap.erase_action("trick")
  var coop = COOP.new()
  coop._claim_host(0)
  coop._make_actions(2,2)
+ ok(InputMap.has_action("p2_trick") and InputMap.action_get_events("p2_trick").any(func(e): return e is InputEventJoypadButton and e.button_index==JOY_BUTTON_RIGHT_STICK and e.device==2),"missing runtime action is registered before guest action cloning")
  var guest = RIDER.new()
  guest.name="2"
  guest.coop_index=2
@@ -131,6 +157,22 @@ func run():
  Input.flush_buffered_events()
  tick(guest,10)
  ok(guest.trick_kind=="","guest button release clears its balance pose")
+ # The host R3 binding must work without driving the guest's balance pose.
+ var host_event:=InputEventJoypadButton.new()
+ host_event.device=0
+ host_event.button_index=JOY_BUTTON_RIGHT_STICK
+ host_event.pressed=true
+ Input.parse_input_event(host_event)
+ Input.flush_buffered_events()
+ tick(r,5)
+ tick(guest,5)
+ ok(r.trick_kind=="wheelie" and guest.trick_kind=="","runtime host R3 affects only host rider")
+ var host_up: InputEventJoypadButton=host_event.duplicate()
+ host_up.pressed=false
+ Input.parse_input_event(host_up)
+ Input.flush_buffered_events()
+ tick(r,10)
+ ok(r.trick_kind=="","runtime host R3 releases its balance pose")
  # Remote animation consumes the replicated pose rather than reading local buttons.
  var remote = RIDER.new()
  remote.name="3"
