@@ -39,9 +39,21 @@ func run():
    var weapon_station: Dictionary=party.stations.filter(func(s): return s.kind in party.WEAPONS)[0]
    a.position=weapon_station.at; party._action("1","interact")
    check(a.mode=="trishaw","shootout toy pickup keeps mounted loadout")
-   var foreign: Array=party.stations.filter(func(s): return s.kind=="bike")
-   party.state.roster["1"].pickup=0.0; a.position=foreign[0].at; party._action("1","interact")
-   check(a.mode=="trishaw","shootout cannot borrow another chosen vehicle")
+   var docks: Array=party.stations.filter(func(s): return s.kind=="ride")
+   check(docks.size()==6,"shootout offers six universal chosen-ride docks")
+   a.select_vehicle("walk")
+   party.state.roster["1"].pickup=0.0; a.position=docks[0].at
+   Input.action_press("use"); await physics_frame; a._drive(.016)
+   Input.action_release("use"); await physics_frame
+   check(a.mode=="trishaw","shootout actual mount input equips chosen trishaw from walking")
+   b.select_vehicle("walk")
+   party.state.roster["2"].pickup=0.0; b.position=docks[0].at; party._action("2","interact")
+   check(b.mode=="ebike","same shootout dock mounts other rider chosen e-bike")
+   party._station_prompts()
+   check(docks[0].tag.verb_label.text.begins_with("Mount "),"ride station advertises mounting chosen ride")
+   a.position=docks[0].at+Vector3.RIGHT*4.0; b.position=a.position
+   party._station_prompts()
+   check(not docks[0].tag.row.visible,"ride mount button hides outside actual interaction reach")
    party.apply_effect("1","vehicle",Vector3.ZERO,Vector2.ZERO,"ebike")
    check(a.mode=="trishaw","network vehicle effect validates selected loadout")
   party.stop_round()

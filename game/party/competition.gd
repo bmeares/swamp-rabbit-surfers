@@ -49,6 +49,8 @@ var _play_card: Panel
 var _play_title: Label
 var _play_goal: Label
 var _play_clock: Label
+var _play_controls: Control
+var _hud_result_round := -1
 var panel: Control
 var _menu_layer: CanvasLayer
 var _results_controls: VBoxContainer
@@ -169,6 +171,11 @@ func _ready():
   text_node.mouse_filter=Control.MOUSE_FILTER_IGNORE
   text_node.hide()
   _hud.add_child(text_node)
+ _play_controls=preload("res://ui/party_controls.gd").new()
+ _play_controls.name="PartyButtonHints"
+ _play_controls.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ _play_controls.hide()
+ _hud.add_child(_play_controls)
  _label = Label.new()
  _label.position = Vector2(20,70)
  _label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -341,7 +348,7 @@ func stop_round():
  if is_instance_valid(_world): _world.queue_free()
  _world = null
  if _label: _label.text = ""
- for decoration in [_result_card,_result_title,_result_accent,_play_card,_play_title,_play_goal,_play_clock]:
+ for decoration in [_result_card,_result_title,_result_accent,_play_card,_play_title,_play_goal,_play_clock,_play_controls]:
   if is_instance_valid(decoration): decoration.visible=false
  if _authority() and multiplayer.has_multiplayer_peer(): receive_state.rpc(state,scores)
 
@@ -530,7 +537,7 @@ func _build_world():
    var at := _ground(origin+Vector2(cos(i*TAU/6),sin(i*TAU/6))*(SHOOTOUT_RADIUS*0.72))
    var foam_only: bool=state.config.get("twist","standard")=="foam_only"
    _station(at,"foam" if foam_only else ["foam","paint","pickleball"][i%3],"%s station" % ("Foam" if foam_only else ["Foam","Paint","Pickleball"][i%3]))
-   _station(_ground(origin+Vector2(cos((i+0.5)*TAU/6),sin((i+0.5)*TAU/6))*(SHOOTOUT_RADIUS*0.91)),["bike","skates","scooter","longboard","bmx","bike"][i],["Bike","Skates","Scooter","Longboard","BMX","Bike"][i])
+   _station(_ground(origin+Vector2(cos((i+0.5)*TAU/6),sin((i+0.5)*TAU/6))*(SHOOTOUT_RADIUS*0.91)),"ride","Your chosen ride")
 
 func _station(at: Vector3, kind: String, title: String):
  var visuals: Node3D=load("res://party/toy_visuals.gd").stand(kind) if kind in WEAPONS else load("res://party/pickup_visuals.gd").station(kind)
@@ -547,15 +554,23 @@ func _station_prompts():
  for station in stations:
   if not is_instance_valid(station.get("tag")): continue
   var nearby:=false
+  var reach: float=3.5 if station.kind=="ride" else 4.5
   for rider in local:
-   if rider.global_position.distance_to(station.at)<=4.5: nearby=true; break
+   if rider.global_position.distance_to(station.at)<=reach: nearby=true; break
   var prompts=load("res://ui/input_prompts.gd")
   var automatic: bool=station.kind=="gift" or station.kind in WEAPONS
   var verb: String="Touch to collect" if automatic else "Borrow"
+  if station.kind=="ride":
+   verb="Mount chosen ride"
+   for rider in local:
+    var row: Dictionary=state.get("roster",{}).get(_id(rider),{})
+    if rider.global_position.distance_to(station.at)<=reach and not row.is_empty():
+     verb="Mount "+str(row.tuning.vehicle).replace("_"," ").capitalize()
+     break
   if station.kind=="gift":
    for rider in local:
     var row: Dictionary=state.get("roster",{}).get(_id(rider),{})
-    if rider.global_position.distance_to(station.at)<=4.5 and row.get("item","")!="": verb="Collected · %s to use" % prompts.key("gear"); break
+    if rider.global_position.distance_to(station.at)<=reach and row.get("item","")!="": verb="Collected · %s to use" % prompts.key("gear"); break
   station.tag.prompt("" if automatic else prompts.key("use"),verb,nearby,prompts.device()=="pad")
 
 @rpc("any_peer","call_remote","reliable")
@@ -688,7 +703,7 @@ func _action(id: String, action: String):
    if r.global_position.distance_to(station.at)>3.5: continue
    d.pickup = _clock+1.0
    if station.kind in WEAPONS: d.weapon = "foam" if state.config.get("twist","standard")=="foam_only" else station.kind
-   elif state.kind == "shootout" and station.kind==d.tuning.vehicle: _effect(id,"vehicle",Vector3.ZERO,Vector2.ZERO,station.kind)
+   elif state.kind == "shootout" and station.kind=="ride": _effect(id,"vehicle",Vector3.ZERO,Vector2.ZERO,str(d.tuning.vehicle))
    return
  if action != "use" or _clock<float(d.ready): return
  if state.kind == "shootout":
@@ -1107,7 +1122,7 @@ func rider_status(rider: Node) -> String:
   if state.kind=="ctf":
    var flags: Array=game.get("flags",[])
    var carrying:=flags.size()>1 and str(flags[1-team].get("carrier",""))==id
-   return side+" · "+("Bring flag home!" if carrying else "Steal the rival flag")
+   return side+" · "+(("Bring flag to your end zone" if bool(flags[team].get("home",true)) else "Return your flag to score") if carrying else "Steal the rival flag")
   return side+" · %d goals" % int(game.get("scores",[0,0])[team])
  return "%d tags · %s" % [d.points,str(d.weapon).capitalize()]
 
@@ -1169,7 +1184,7 @@ func _hud_text():
  var dp:=_party_dp()
  var results: bool=state.phase=="results"
  for decoration in [_result_card,_result_title,_result_accent]: decoration.visible=results
- for decoration in [_play_card,_play_title,_play_goal,_play_clock]: decoration.visible=not results
+ for decoration in [_play_card,_play_title,_play_goal,_play_clock,_play_controls]: decoration.visible=not results
  _label.add_theme_constant_override("outline_size",0)
  _label.add_theme_color_override("font_color",Color("f4ead8"))
  _label.theme=_party_theme(dp)
@@ -1207,7 +1222,7 @@ func _hud_text():
   lines=["%s · %s" % [brief,timer],"P1 · "+rider_status(own),control]
   if state.phase=="countdown": lines[1]=stage_goal(true)
  if state.phase=="results":
-  lines=[result_headline()] if state.get("cup_complete",false) else ["%s · %s in %ds" % [result_headline(),STAGE_NAMES[state.next_kind],ceili(float(state.next_in))]]
+  lines=["Final standings" if state.get("cup_complete",false) else "%s in %ds" % [STAGE_NAMES[state.next_kind],ceili(float(state.next_in))]]
   if get_tree().paused or state.get("circuit_paused",false): lines.append("Circuit paused · Resume when everyone is ready")
   if state.get("vote_open",false):
    lines.append("Vote next race · %s · %d/%d voted" % [COURSES[PLAYLIST.winner(state.votes,state.roster,state.scheduled_course)].name,state.votes.size(),state.roster.values().filter(func(row): return not row.get("bot",false)).size()])
@@ -1244,38 +1259,76 @@ func _hud_text():
  if state.phase=="results":
   _refresh_vote_rows()
   _layout_result_controls()
+  if _hud_result_round!=int(state.get("round",0)):
+   _hud_result_round=int(state.get("round",0))
+   _result_title.modulate=Color.WHITE
+   if not preload("res://player/feel_prefs.gd").reduce_motion():
+    _result_title.modulate.a=0.0
+    create_tween().tween_property(_result_title,"modulate:a",1.0,0.28)
 
 func _layout_match_hud(dp: float):
+ # The objective is an introduction. During play only status, clock and controls remain.
  var area:=local_hud_area()
  var compact:=area.size.x<600*dp
- var margin:=12*dp
- var width:=minf(420*dp,maxf(80*dp,area.size.x-2*margin))
- var origin:=area.position+Vector2(margin,(20 if area.size.y<240*dp else 36)*dp if compact else 68*dp)
+ var margin:=10*dp
+ var width:=minf(390*dp,maxf(80*dp,area.size.x-2*margin))
+ var origin:=area.position+Vector2(margin,(8 if compact else 18)*dp)
+ var intro: bool=state.phase=="countdown" or float(state.get("elapsed",0.0))<3.0
+ _play_title.visible=intro
+ _play_goal.visible=intro
+ _play_controls.visible=true
  _play_title.theme=_label.theme
  _play_goal.theme=_label.theme
  _play_clock.theme=_label.theme
  _play_title.text=_game_copy(state.kind).title
- _play_title.add_theme_font_size_override("font_size",roundi((18 if compact else 22)*dp))
- _play_clock.text="%d" % ceili(state.countdown) if state.phase=="countdown" else "%ds" % ceili(state.remaining)
- _play_clock.add_theme_font_size_override("font_size",roundi((16 if compact else 20)*dp))
+ _play_title.add_theme_font_size_override("font_size",roundi((16 if compact else 19)*dp))
+ _play_clock.text="GO IN %d" % ceili(state.countdown) if state.phase=="countdown" else "GO!" if float(state.get("elapsed",0.0))<0.8 else "%ds" % ceili(state.remaining)
+ _play_clock.add_theme_font_size_override("font_size",roundi(19*dp))
+ var urgent: bool=state.phase=="playing" and float(state.remaining)<=10.0
+ _play_clock.add_theme_color_override("font_color",Color("f08a6c") if urgent else Color("f4ce89"))
  _play_clock.size=Vector2.ZERO
  var clock_width:=_play_clock.get_minimum_size().x
- _play_clock.position=origin+Vector2(width-clock_width-12*dp,12*dp)
- _play_title.position=origin+Vector2(12,10)*dp
- _play_title.size=Vector2(maxf(60*dp,width-clock_width-38*dp),0)
+ _play_clock.position=origin+Vector2(width-clock_width-10*dp,8*dp)
+ _play_title.position=origin+Vector2(10,8)*dp
+ _play_title.size=Vector2(maxf(50*dp,width-clock_width-30*dp),0)
  var title_height:=maxf(_play_title.get_minimum_size().y,_play_clock.get_minimum_size().y)
- _play_goal.text=_game_copy(state.kind).goal
- if "%d" in _play_goal.text: _play_goal.text=_play_goal.text % int(state.config.score_target)
- if int(state.config.get("circuit_rounds",0))>0: _play_goal.text="Round %d/%d · " % [int(state.stage_number),int(state.config.circuit_rounds)]+_play_goal.text
- if compact and state.kind=="bumper": _play_goal.text="Last rider wins"
- _play_goal.add_theme_font_size_override("font_size",roundi((13 if compact else 15)*dp))
- _play_goal.position=origin+Vector2(12*dp,title_height+16*dp)
- _play_goal.size=Vector2(width-24*dp,0)
- _label.position=origin+Vector2(12*dp,title_height+_play_goal.get_minimum_size().y+24*dp)
- _label.size=Vector2(width-24*dp,0)
- _label.add_theme_font_size_override("font_size",roundi((14 if compact else 16)*dp))
+ _play_goal.text=stage_goal(true)
+ if int(state.config.get("circuit_rounds",0))>0: _play_goal.text="%d/%d · " % [int(state.stage_number),int(state.config.circuit_rounds)]+_play_goal.text
+ _play_goal.add_theme_font_size_override("font_size",roundi(14*dp))
+ _play_goal.position=origin+Vector2(10*dp,title_height+12*dp)
+ _play_goal.size=Vector2(width-20*dp,0)
+ var own: Node=main.me() if main and main.has_method("me") else null
+ var status: String=rider_status(own) if own else "Spectating"
+ _label.text="Ready · %d riders" % state.roster.size() if state.phase=="countdown" else status
+ if state.kind in ["ctf","soccer"]:
+  var goals: Array=state.get("team_game",{}).get("scores",[0,0])
+  _label.text+="\nBlue %d · Gold %d" % [int(goals[0]),int(goals[1])]
+ if state.get("circuit_paused",false): _label.text="Host paused · Please wait"
+ var text_width:=width-20*dp if intro else maxf(40*dp,width-clock_width-30*dp)
+ _label.size=Vector2(text_width,0)
+ _label.add_theme_font_size_override("font_size",roundi(14*dp))
+ _label.position=origin+Vector2(10*dp,title_height+_play_goal.get_minimum_size().y+18*dp if intro else 8*dp)
+ var entries: Array=[["gear","Item"],["use","Rescue"]]
+ if state.kind in ["shootout","jetpack_battle"]: entries=[["gear","Fire"],["use","Mount"],["sprint","Sprint"]]
+ elif state.kind=="bumper": entries=[["jump","Hop"]]
+ elif state.kind in ["manhunt","crown_chase","bulldog"]: entries=[["gear","Dive"],["jump","Hop"]]
+ elif state.kind=="ctf": entries=[["gear","Dash"],["use","Rescue"]]
+ elif state.kind=="soccer": entries=[["gear","Kick"],["use","Rescue"]]
+ elif state.kind=="jetpack_race": entries=[["jump","Climb"],["sprint","Descend"]]
+ if state.kind=="jetpack_battle": entries=[["gear","Fire"],["jump","Climb"],["sprint","Descend"]]
+ _play_controls.configure(entries,width-20*dp,dp)
+ var status_height:=maxf(_label.get_minimum_size().y,_play_clock.get_minimum_size().y) if not intro else _label.get_minimum_size().y
+ _play_controls.position=Vector2(origin.x+10*dp,_label.position.y+status_height+5*dp)
  _play_card.position=origin
- _play_card.size=Vector2(width,_label.position.y-origin.y+_label.get_minimum_size().y+12*dp)
+ _play_card.size=Vector2(width,_play_controls.position.y-origin.y+_play_controls.size.y+6*dp)
+ # Tiny split panes prioritize the controls over introduction copy.
+ if _play_card.size.y>area.size.y-16*dp and intro:
+  _play_title.hide()
+  _play_goal.hide()
+  _label.position=origin+Vector2(10,8)*dp
+  _label.size.x=maxf(40*dp,width-clock_width-30*dp)
+  _play_controls.position.y=_label.position.y+maxf(_label.get_minimum_size().y,_play_clock.get_minimum_size().y)+5*dp
+  _play_card.size.y=_play_controls.position.y-origin.y+_play_controls.size.y+6*dp
 
 
 func _close_menu():
@@ -1731,20 +1784,23 @@ func _show_result_controls():
 func _layout_result_controls():
  var dp:=_party_dp()
  var view:=get_viewport().get_visible_rect().size
+ _result_title.text=result_headline()
+ _result_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ _result_title.size=Vector2(maxf(80*dp,view.x-64*dp),0)
+ _result_title.add_theme_font_size_override("font_size",roundi((24 if view.x<600*dp else 30)*dp))
+ _label.position.y=66*dp+_result_title.get_minimum_size().y+30*dp
  var bounds:=Rect2(_label.position,Vector2(_label.size.x,_label.get_minimum_size().y))
  if is_instance_valid(_results_controls):
   if view.x>view.y:
-   _results_scroll.position=Vector2(_label.position.x+_label.size.x+24*dp,114*dp)
+   _results_scroll.position=Vector2(_label.position.x+_label.size.x+24*dp,_label.position.y)
   else:
    _results_scroll.position=Vector2(32*dp,_label.position.y+_label.get_minimum_size().y+20*dp)
   var available:=Vector2(maxf(120*dp,view.x-_results_scroll.position.x-32*dp),maxf(50*dp,view.y-_results_scroll.position.y-28*dp))
   _results_scroll.size=Vector2(minf(320*dp,available.x),minf(_results_controls.get_combined_minimum_size().y,available.y))
   if _results_controls.get_child_count()>0:
    bounds=bounds.merge(Rect2(_results_scroll.position,_results_scroll.size))
- _result_title.text="CUP COMPLETE" if state.get("cup_complete",false) else "ROUND RESULTS"
- _result_title.add_theme_font_size_override("font_size",roundi(22*dp))
  _result_title.position=Vector2(32,66)*dp
- _result_accent.position=Vector2(32,100)*dp
+ _result_accent.position=Vector2(32*dp, _result_title.position.y+_result_title.get_minimum_size().y+8*dp)
  _result_accent.size=Vector2(52,3)*dp
  bounds=bounds.merge(Rect2(_result_title.position,_result_title.get_minimum_size()))
  _result_card.position=bounds.position-Vector2(16,14)*dp

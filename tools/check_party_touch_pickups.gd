@@ -73,7 +73,7 @@ func run():
    ok(rider.get_node("PartyToy").get_meta("weapon")=="pickleball","peer jetpack toy mesh follows synchronized weapon")
    party.host_owned=true
   else:
-   var vehicle: Dictionary=party.stations.filter(func(s): return s.kind=="scooter")[0]
+   var vehicle: Dictionary=party.stations.filter(func(s): return s.kind=="ride")[0]
    rider.position=vehicle.at; party._weapon_positions["1"]=rider.position
    party._weapon_pickup_tick(party._riders(),.1)
    ok(rider.mode=="bike","touching a vehicle station does not mount it")

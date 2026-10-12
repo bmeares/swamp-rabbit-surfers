@@ -31,11 +31,22 @@ func run():
  sound.observe(s,ids)
  for d in s.roster.values(): d.ring=1; d.item="tailwind"
  ok(sound.observe(s,ids)==["party_ring"],"six simultaneous checkpoints deduplicate to one clear cue")
+ s.remaining=10.1
+ sound.observe(s,ids)
+ s.remaining=10.0
+ ok(sound.observe(s,ids)==["party_countdown"],"ten second warning follows authoritative timer boundary")
+ ok(sound.observe(s,ids).is_empty(),"held timer snapshot never repeats countdown")
+ s.remaining=6.8
+ ok(sound.observe(s,ids)==["party_countdown"],"late timer snapshot emits current second only")
+ s.remaining=3.0
+ ok(sound.observe(s,ids)==["party_countdown_urgent"],"last three seconds have a stronger distinct tone")
+ s.remaining=0.0
+ ok(sound.observe(s,ids).is_empty(),"zero waits for actual results instead of guessing a finish")
  s.phase="results"
- ok(sound.observe(s,ids)==["party_round"],"round results cue")
+ ok(sound.observe(s,ids)==["party_finish"],"round finish cue")
  ok(sound.observe(s,ids).is_empty(),"held results do not repeat fanfare")
  s.round=6; s.cup_complete=true
- ok(sound.observe(s,ids)==["party_cup"],"distinct cup finale")
+ ok(sound.observe(s,ids)==["party_finish","party_cup"],"distinct cup finale")
  sound.observe({},ids)
  s.phase="playing"
  ok(sound.observe(s,ids).is_empty(),"joining mid-round does not replay countdown or old pickups")
@@ -63,7 +74,7 @@ func run():
  var events: Array=[]
  for event in audio.EVENTS:
   if str(event).begins_with("party_"): events.append(event)
- ok(events.size()==16,"sixteen Party cues registered in existing bounded event pool")
+ ok(events.size()==19,"nineteen Party cues registered in existing bounded event pool")
  for event in events:
   var stream: AudioStream=audio.stream(event)
   ok(stream!=null and stream.get_length()>0 and stream.get_length()<3 and not stream.loop,"cue stream loads once with no loop: "+event)
@@ -77,39 +88,40 @@ func run():
  stub.panel=Control.new(); stub.add_child(stub.panel)
  sound.party=stub
  sound._process(0.0)
- ok(audio.music._top().id==SOUND.PARTY_TRACK and not audio.music._top().loop,"staging starts original Ben Lord as finite playlist track")
- var sequence: int=audio.music._seq
- for kind in ["race","bumper","shootout","crown_chase","bulldog"]:
-  stub.state=s.duplicate(true); stub.state.kind=kind
-  sound._process(0.0)
-  ok(audio.music._seq==sequence,"round/game changes do not restart the Party playlist: "+kind)
+ ok(audio.music._top().id==SOUND.PARTY_TRACK and audio.music._top().loop,"staging holds original Ben Lord recording")
  audio.music._story_tick(0.1,false)
  var playing: AudioStreamPlayer=audio.music.sp[audio.music.scur]
  ok(playing.pitch_scale==1.0 and playing.bus=="Music" and is_equal_approx(audio.music._top().db,-3.0),"Ben recording retains original tempo and Music gain")
- for path in SOUND.CHIP_TRACKS:
+ for index in SOUND.CHIP_TRACKS.size():
+  var path: String=SOUND.CHIP_TRACKS[index]
   var theme: AudioStream=load(path)
-  ok(theme!=null and theme.get_length()>50 and theme.get_length()<65,"original chiptune loads: "+path.get_file())
-  audio.music.sp[audio.music.scur].finished.emit()
+  ok(theme!=null and theme.get_length()>45 and theme.get_length()<60,"arcade song loads: "+path.get_file())
+  stub.state=s.duplicate(true); stub.state.round=index+1; stub.state.kind="race"; stub.state.phase="countdown"
   sound._process(0.0)
-  ok(audio.music._top().id==path and not audio.music._top().loop and is_zero_approx(audio.music._top().db),"completed track advances playlist: "+path.get_file())
+  ok(audio.music._top().id==path and audio.music._top().loop and is_zero_approx(audio.music._top().db),"new round rotates to one looping song: "+path.get_file())
   audio.music._story_tick(0.1,false)
-  ok(audio.music.sp[audio.music.scur].bus=="Music" and audio.music.sp[audio.music.scur].pitch_scale==1.0,"chiptune uses composed tempo and Music slider")
-  sequence=audio.music._seq
-  sound._process(0.0)
-  ok(audio.music._seq==sequence,"held playlist state never duplicates its arbiter request")
- audio.music.sp[audio.music.scur].finished.emit(); sound._process(0.0)
- ok(audio.music._top().id==SOUND.PARTY_TRACK,"three chiptunes rotate back to Ben recording")
- var index: int=sound._playlist_index
+  var sequence: int=audio.music._seq
+  for phase in ["playing","results"]:
+   stub.state.phase=phase
+   sound._process(0.0)
+   ok(audio.music._seq==sequence and sound.track==path,"phase change holds the round's song: "+phase)
+  # A loop completion must retain both its request and song selection.
+  sound._process(theme.get_length()+1.0)
+  ok(audio.music._seq==sequence and audio.music._top().id==path,"a long round never cycles to another song")
+  ok(audio.music.sp[audio.music.scur].bus=="Music" and audio.music.sp[audio.music.scur].pitch_scale==1.0,"arcade song uses composed tempo and Music slider")
+ stub.state.round=4; sound._process(0.0)
+ ok(audio.music._top().id==SOUND.CHIP_TRACKS[0],"fourth round rotates back to first arcade song")
+ var held_track: String=sound.track
  var overlay: String=SOUND.PLAYGROUND_TRACKS.crown_chase
  audio.music.play(overlay,{"priority":90,"loop":true})
  sound._process(0.0)
- ok(sound._playlist_index==index and sound.track==SOUND.PARTY_TRACK,"higher-priority music never skips a queued playlist track")
+ ok(sound.track==held_track,"higher-priority music never skips the round's queued song")
  audio.music.stop(overlay)
  stub.panel.free(); stub.panel=null; stub.state.kind="manhunt"
  sound._process(0.0)
- ok(sound.track in SOUND.CHIP_TRACKS,"Manhunt begins directly with upbeat chiptunes")
+ ok(sound.track in SOUND.CHIP_TRACKS,"Manhunt uses upbeat arcade songs")
  stub.state={}; sound._process(0.0)
- ok(audio.music._top().is_empty(),"return to exploration releases playlist request")
+ ok(audio.music._top().is_empty(),"return to exploration releases Party music request")
  var shot_paths: Dictionary={}
  for weapon in ["foam","paint","pickleball"]:
   var voice: Node=audio.play_toy_shot(weapon,Vector3.ZERO)

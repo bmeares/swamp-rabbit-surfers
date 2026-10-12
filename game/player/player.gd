@@ -1108,7 +1108,7 @@ var _board_push_phase := 0.0
 
 static func drive_acceleration(id: String, accel: float, input: float, current: float, target: float) -> float:
 	# Wheels coast on release; the rolling step applies slope gravity separately.
-	if id in ROLLING.MODES and is_zero_approx(input): return ROLLING.resistance(current)
+	if id in ROLLING.MODES and is_zero_approx(input): return ROLLING.resistance(current, id)
 	return accel * (2.0 if absf(target) < absf(current) else 1.0)
 
 func _drive(dt):
@@ -1168,12 +1168,15 @@ func _drive(dt):
 	sprinting = ready and mode in SPRINT_MODES and sprint_input and throttle > 0.1 and (stamina > 0.0 or free_play_boost())
 	var drain: float = STAMINA_DRAIN * (gear_walk_endurance if mode == "walk" else 0.75 * gear_endurance) * (0.0 if free_play_boost() else 1.0)
 	stamina = clampf(stamina + (-drain if sprinting else STAMINA_REGEN * regen_mult * gear_regen) * dt / stamina_rings, 0.0, 1.0)
-	var top: float = m.speed * (1.0 if not party_stats.is_empty() else sprint_mult(mode, sprinting) * speed_mult * gear_speed)
+	# Party supplies balanced ride stats, but sprint is still a real input ability.
+	# Exploration equipment bonuses stay outside matches; rocket sweeps stay bounded.
+	var top: float = m.speed * sprint_mult(mode, sprinting) * (1.0 if not party_stats.is_empty() else speed_mult * gear_speed)
+	if not party_stats.is_empty(): top = minf(top, 38.0)
 	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3)
 	var floor := grounded()
 	# Airborne riders carry launch momentum through sprint release or exhausted stamina.
 	if floor and mode in ROLLING.MODES:
-		speed = ROLLING.step(speed, throttle, top, m.accel, get_floor_normal() if is_on_floor() else Vector3.UP, -global_basis.z, dt)
+		speed = ROLLING.step(speed, throttle, top, m.accel, get_floor_normal() if is_on_floor() else Vector3.UP, -global_basis.z, dt, mode)
 	elif floor or mode == "jetpack" or absf(target) > absf(speed):
 		speed = move_toward(speed, target, drive_acceleration(mode, m.accel, throttle, speed, target) * dt)
 	if air_tricks and not floor and not arena_walk:  # trick park (content/mission_arena.gd): steering in the air spins the rider, not the line
@@ -1945,7 +1948,7 @@ func _animate(dt):
 	if mode in ["longboard", "bmx"]:
 		if mode == "longboard":
 			_board_push_phase = _board_push_phase + dt if throttle > .1 else 0.0
-			if not ROLLING.board_push(_board_push_phase, throttle, gait_speed, MODES.longboard.speed * (sprint_mult(mode, sprinting) if party_stats.is_empty() else 1.0)): clip = "ride/coast"
+			if not ROLLING.board_push(_board_push_phase, throttle, gait_speed, MODES.longboard.speed * sprint_mult(mode, sprinting)): clip = "ride/coast"
 		if not grounded() or parked or gait_speed < .3: clip = "ride/coast"
 		if rider_anim: rider_anim.speed_scale = clampf(gait_speed / (7.0 if mode == "longboard" else 6.0), .65, 1.7) if clip == "ride/drive" else 1.0
 		var ride_phase: float = rider_anim.current_animation_position / rider_anim.current_animation_length if rider_anim and rider_anim.current_animation != "" and rider_anim.current_animation_length > 0 else 0.0

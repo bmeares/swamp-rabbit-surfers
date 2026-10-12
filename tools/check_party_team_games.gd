@@ -41,9 +41,16 @@ func run():
  b.position=module._base(1)+Vector3(0,0,5)
  module.tick(.1,party._riders())
  ok(game.flags[1].carrier=="1","opponent flag attaches to capturing rider")
- a.position=module._base(0)
+ a.rotation.y=PI/2
+ module.sync_visuals()
+ var carried: Vector3=module.flags[1].position-a.global_position
+ ok(absf(carried.dot(a.global_basis.x)-.58)<.001 and is_equal_approx(module.flags[1].rotation.y,a.rotation.y),"carried flag follows heading close beside rider torso")
+ a.position=module._base(0)+Vector3(1,0,12)
  module.tick(.1,party._riders())
- ok(game.scores[0]==1 and game.flags[1].home,"bringing enemy flag home scores and resets flags")
+ ok(game.scores[0]==0,"carried flag cannot score just outside the marked end zone")
+ a.position=module._base(0)+Vector3(-3,0,12)
+ module.tick(.1,party._riders())
+ ok(game.scores[0]==1 and game.flags[1].home,"bringing enemy flag to end zone corner scores and resets flags")
  game.reset=0.0
  a.position=module._base(1)
  b.position=module._base(0)

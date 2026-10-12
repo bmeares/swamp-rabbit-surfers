@@ -13,7 +13,11 @@ func run():
  var downhill:=Vector3(0,cos(.25),-sin(.25))
  var uphill:=Vector3(0,cos(.25),sin(.25))
  var coast:=simulate(10,0,Vector3.UP,2)
- check(coast>8 and coast<10,"flat release preserves useful momentum with mild resistance")
+ check(coast>5.5 and coast<7,"bike release sheds speed without abruptly stopping")
+ check(simulate(10,0,Vector3.UP,8)<.1,"released bike settles instead of drifting across the arena")
+ var board:=10.0
+ for i in 120: board=Rolling.step(board,0,11,5,Vector3.UP,Vector3.FORWARD,1.0/60,"longboard")
+ check(board>8 and board<9,"longboard retains its distinct longer glide")
  check(simulate(10,0,downhill,2)>10,"downhill gravity accelerates an unpowered rider")
  check(simulate(10,0,uphill,2)<coast-2,"uphill consumes momentum")
  check(absf(simulate(0,0,Vector3.UP,5))<.01,"stationary flat-ground rider stays still")

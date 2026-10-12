@@ -1976,5 +1976,32 @@
   "tp": -19.86,
   "gain_db": 0.0,
   "loop": false
+ },
+ "party_countdown": {
+  "source": "Original b60 round countdown / finish synthesis; no samples",
+  "ch": 2,
+  "secs": 0.17733333333333334,
+  "lufs": -22.95,
+  "tp": -16.58,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_finish": {
+  "source": "Original b60 round countdown / finish synthesis; no samples",
+  "ch": 2,
+  "secs": 0.6973333333333334,
+  "lufs": -22.31,
+  "tp": -13.25,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_countdown_urgent": {
+  "source": "Original b60 round countdown / finish synthesis; no samples",
+  "ch": 2,
+  "secs": 0.17733333333333334,
+  "lufs": -20.94,
+  "tp": -14.66,
+  "gain_db": 0.0,
+  "loop": false
  }
 }

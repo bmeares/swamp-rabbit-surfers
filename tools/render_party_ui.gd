@@ -86,7 +86,7 @@ func capture_run():
      party._hud_text()
      await settle()
      if not party.local_hud_area().encloses(party._label.get_global_rect()): print("HUD_GEOMETRY ",phase," ",kind," area=",party.local_hud_area()," label=",party._label.get_global_rect()," card=",party._play_card.get_global_rect())
-     ok(party._label.text.split("\n").size()==3 and party.local_hud_area().encloses(party._label.get_global_rect()),"compact P1 %s HUD stays in six-player pane %s %s %s" % [phase,device,size,kind])
+     ok(party._label.text.split("\n").size()<=2 and party.local_hud_area().encloses(party._label.get_global_rect()),"compact P1 %s HUD stays in six-player pane %s %s %s" % [phase,device,size,kind])
    if size==Vector2i(1920,1080): await capture("compact_six_%s" % device)
   party.stop_round()
   party.start_round("shootout","falls",{"circuit_rounds":6})

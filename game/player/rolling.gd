@@ -1,16 +1,21 @@
 extends RefCounted
 ## Arcade rolling: release to glide, pull back to brake, modest gravity on slopes.
 const MODES = ["bike", "ebike", "bmx", "cargo_bike", "trishaw", "scooter", "skates", "longboard"]
+const CYCLES = ["bike", "ebike", "bmx", "cargo_bike", "trishaw"]
 
-static func resistance(speed: float) -> float:
+static func resistance(speed: float, mode: String = "bike") -> float:
+	# Releasing pedals should noticeably settle the bike, without an abrupt stop.
+	# The slower trishaw uses less absolute drag; boards/skates retain their glide.
+	if mode == "trishaw": return .6 + .12 * absf(speed)
+	if mode in CYCLES: return 1.15 + .09 * absf(speed)
 	return .65 + .025 * absf(speed)
 
-static func step(speed: float, input: float, top: float, accel: float, normal: Vector3, forward: Vector3, dt: float) -> float:
+static func step(speed: float, input: float, top: float, accel: float, normal: Vector3, forward: Vector3, dt: float, mode: String = "bike") -> float:
 	var target := input * top * (1.0 if input >= 0.0 else .3)
 	# Opposite input brakes before reversing; gravity must never fight the brake.
 	if input * speed < -.01:
 		return move_toward(speed, target, maxf(accel * 2.0, 12.0) * dt)
-	var drag := resistance(speed)
+	var drag := resistance(speed, mode)
 	if absf(input) < .05 or absf(speed) > absf(target):
 		speed = move_toward(speed, 0.0, drag * dt)
 	else:
@@ -24,7 +29,7 @@ static func step(speed: float, input: float, top: float, accel: float, normal: V
 		if absf(speed) > .03 or absf(slope) > drag:
 			speed += slope * dt
 	# A soft speed ceiling preserves boosts and landings instead of clamping them.
-	var limit := top * (1.22 if speed >= 0.0 else .45)
+	var limit := top * ((1.10 if mode in CYCLES else 1.22) if speed >= 0.0 else .45)
 	if absf(speed) > limit:
 		speed = move_toward(speed, signf(speed) * limit, (4.0 + (absf(speed)-limit) * 2.0) * dt)
 	return speed

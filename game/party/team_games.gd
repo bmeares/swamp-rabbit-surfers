@@ -3,6 +3,7 @@ extends RefCounted
 const CENTER:=Vector2(-950,-455)
 const HALF_LENGTH:=23.0
 const HALF_WIDTH:=14.0
+const HOME_LINE:=18.0
 const TEAM_COLORS:=[Color("70baf0"),Color("e8c547")]
 var party: Node
 var flags: Array=[]
@@ -23,7 +24,7 @@ func _flag(team: int) -> Dictionary:
  var at:=_base(team)
  return {"carrier":"","home":true,"at":[at.x,at.y,at.z],"return":0.0}
 func _base(team: int) -> Vector3:
- return party._ground(CENTER+Vector2(-18 if team==0 else 18,0))
+ return party._ground(CENTER+Vector2(-HOME_LINE if team==0 else HOME_LINE,0))
 func _position(raw: Array) -> Vector3: return Vector3(raw[0],raw[1],raw[2])
 func team_of(id: String) -> int:
  _ensure()
@@ -56,6 +57,10 @@ func build_world():
   var base:=_base(team)-Vector3.UP*1.2
   var goal_x: float=CENTER.x+(-HALF_LENGTH if team==0 else HALF_LENGTH)
   if party.state.kind=="ctf":
+   # The whole marked home end zone accepts captures, including its corners.
+   var zone_x: float=CENTER.x+(-1 if team==0 else 1)*(HOME_LINE+HALF_LENGTH)*.5
+   var zone_at: Vector3=party._ground(Vector2(zone_x,CENTER.y))-Vector3.UP*1.17
+   _box(Vector3(HALF_LENGTH-HOME_LINE,.025,HALF_WIDTH*2),zone_at,TEAM_COLORS[team].darkened(.45),party._world)
    var circle:=TorusMesh.new()
    circle.inner_radius=2.5
    circle.outer_radius=2.8
@@ -169,6 +174,13 @@ func tick(dt: float, riders: Dictionary):
  if party.state.kind=="ctf": _flags_tick(dt,riders)
  else: _ball_tick(dt,riders)
  sync_visuals()
+func _in_home_zone(team: int, at: Vector3) -> bool:
+ var offset:=Vector2(at.x,at.z)-CENTER
+ var depth: float=offset.x*(-1.0 if team==0 else 1.0)
+ # Use the lawn footprint rather than a sphere around the flag pole. Height
+ # still rejects flying high over home and tolerates ordinary ground jumps.
+ return depth>=HOME_LINE and depth<=HALF_LENGTH+1.0 and absf(offset.y)<=HALF_WIDTH and absf(at.y-party._ground(Vector2(at.x,at.z)).y)<=3.0
+
 func _flags_tick(dt: float, riders: Dictionary):
  var game: Dictionary=party.state.team_game
  for team in 2:
@@ -183,7 +195,7 @@ func _flags_tick(dt: float, riders: Dictionary):
     var at: Vector3=carrier.global_position
     flag.at=[at.x,at.y,at.z]
     var own_team:=team_of(str(flag.carrier))
-    if own_team!=team and game.flags[own_team].home and at.distance_to(_base(own_team))<3.0:
+    if own_team!=team and game.flags[own_team].home and _in_home_zone(own_team,at):
      _score(own_team)
      return
   elif not flag.home:
@@ -244,6 +256,23 @@ func _ball_tick(dt: float, riders: Dictionary):
  vel=vel.move_toward(Vector2.ZERO,dt*3.2)
  game.ball=[at.x,at.y,at.z]
  game.ball_velocity=[vel.x,vel.y]
+func _carried_flag_position(carrier: Node3D) -> Vector3:
+ # The grip follows the animated wrist vertically and fore/aft. Keep the pole
+ # just beyond the shoulder so swinging walk/run arms cannot draw cloth into
+ # the face. Its shorter carried form grips at .84m above the pole foot.
+ var grip:=Vector3(.58,.9,-.08)
+ var skeleton: Skeleton3D=carrier.get("rider_skel")
+ if is_instance_valid(skeleton):
+  for bone_name in ["hand.L","hand.R"]:
+   var bone: int=skeleton.find_bone(bone_name)
+   if bone<0: continue
+   var hand: Vector3=carrier.to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone).origin))
+   if hand.x>0:
+    grip.y=hand.y
+    grip.z=hand.z
+    break
+ return carrier.to_global(grip-Vector3.UP*.84)
+
 func sync_visuals(dt:=0.0):
  _ensure()
  var game: Dictionary=party.state.team_game
@@ -258,7 +287,16 @@ func sync_visuals(dt:=0.0):
  for team in flags.size():
   if not is_instance_valid(flags[team]): continue
   var flag: Dictionary=game.flags[team]
-  flags[team].position=_position(flag.at)+Vector3.UP*(.65 if flag.carrier!="" else -1.2)
+  var carrier: Node3D=riders.get(str(flag.carrier))
+  if is_instance_valid(carrier):
+   # Keep both pole and cloth outside the torso, following the rider heading.
+   flags[team].rotation.y=carrier.global_rotation.y
+   flags[team].scale=Vector3.ONE*.7
+   flags[team].position=_carried_flag_position(carrier)
+  else:
+   flags[team].rotation.y=0
+   flags[team].scale=Vector3.ONE
+   flags[team].position=_position(flag.at)-Vector3.UP*1.2
  if is_instance_valid(ball_mesh):
   var target: Vector3=_position(game.ball)
   ball_mesh.position=ball_mesh.position.lerp(target,1.0-exp(-dt*12)) if dt>0 and not party._authority() else target
@@ -292,5 +330,6 @@ func status(id: String) -> String:
  var team:=team_of(id)
  var game: Dictionary=party.state.team_game
  var score: String="Blue %d · Gold %d" % game.scores
- if party.state.kind=="ctf" and game.flags[1-team].carrier==id: return score+" · Bring flag home!"
+ if party.state.kind=="ctf" and game.flags[1-team].carrier==id:
+  return score+(" · Bring flag to your end zone!" if game.flags[team].home else " · Return your flag before scoring!")
  return ("Blue team · " if team==0 else "Gold team · ")+score

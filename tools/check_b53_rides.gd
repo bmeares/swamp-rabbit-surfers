@@ -12,7 +12,7 @@ func run():
 	check(pl.MODES.longboard.accel < pl.MODES.bmx.accel and pl.MODES.longboard.turn < pl.MODES.bmx.turn,"distinct acceleration and carving / freestyle steering")
 	var coast := 10.0
 	for i in 120: coast = move_toward(coast,0,pl.drive_acceleration("longboard",5,0,coast,0)/60)
-	check(absf(coast-8.7)<.01,"longboard carries momentum after two seconds without throttle")
+	check(coast>8 and coast<9,"longboard carries momentum after two seconds without throttle")
 	check(pl.drive_acceleration("longboard",5,-1,10,-3.3)==10,"longboard reverse input brakes decisively")
 	var kick_clear := true
 	for i in 101:

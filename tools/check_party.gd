@@ -240,7 +240,7 @@ func run():
  party.stop_round()
  ok(a.air_hops_max==12 and b.air_hops_max==12,"cup exit restores exploration hop allowance")
  party.start_round("shootout","falls",{"twist":"foam_only"})
- ok(party.stations.filter(func(s): return s.kind in PARTY.WEAPONS).all(func(s): return s.kind=="foam") and party.stations.any(func(s): return s.kind=="bmx") and party.stations.any(func(s): return s.kind=="longboard"),"foam-only twist preserves new wheel stations")
+ ok(party.stations.filter(func(s): return s.kind in PARTY.WEAPONS).all(func(s): return s.kind=="foam") and party.stations.filter(func(s): return s.kind=="ride").size()==6,"foam-only twist preserves chosen-ride docks")
  party.stop_round()
  # Online co-op may have eight peers; only six compete at a time.
  var extras: Array=[]

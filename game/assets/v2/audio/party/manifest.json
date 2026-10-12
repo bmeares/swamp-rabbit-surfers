@@ -63,39 +63,45 @@
   "key": "G"
  },
  "trail_dash": {
-  "source": "Original b59 chiptune composition and synthesis; no samples",
+  "source": "Original b60 arcade action composition and synthesized percussion; no samples",
   "ch": 2,
-  "secs": 59.5818125,
-  "lufs": -23.95,
-  "tp": -14.7,
+  "secs": 51.891895833333336,
+  "lufs": -20.47,
+  "tp": -7.45,
   "gain_db": 0.0,
-  "loop": false,
-  "bpm": 132,
+  "loop": true,
+  "bpm": 148,
+  "bars": 32,
   "key": "C major",
-  "title": "Trail Dash"
+  "title": "Trail Dash",
+  "form": "hook / answer / bridge / reprise"
  },
  "pixel_picnic": {
-  "source": "Original b59 chiptune composition and synthesis; no samples",
+  "source": "Original b60 arcade action composition and synthesized percussion; no samples",
   "ch": 2,
-  "secs": 54.733333333333334,
-  "lufs": -23.94,
-  "tp": -14.57,
+  "secs": 49.23077083333333,
+  "lufs": -20.47,
+  "tp": -7.46,
   "gain_db": 0.0,
-  "loop": false,
-  "bpm": 144,
+  "loop": true,
+  "bpm": 156,
+  "bars": 32,
   "key": "E-flat major",
-  "title": "Pixel Picnic"
+  "title": "Pixel Picnic",
+  "form": "hook / answer / bridge / reprise"
  },
  "rabbit_rally": {
-  "source": "Original b59 chiptune composition and synthesis; no samples",
+  "source": "Original b60 arcade action composition and synthesized percussion; no samples",
   "ch": 2,
-  "secs": 62.352375,
-  "lufs": -23.95,
-  "tp": -14.56,
+  "secs": 54.857145833333334,
+  "lufs": -20.46,
+  "tp": -7.38,
   "gain_db": 0.0,
-  "loop": false,
-  "bpm": 126,
+  "loop": true,
+  "bpm": 140,
+  "bars": 32,
   "key": "A major",
-  "title": "Rabbit Rally"
+  "title": "Rabbit Rally",
+  "form": "hook / answer / bridge / reprise"
  }
 }

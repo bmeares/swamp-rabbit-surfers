@@ -33,22 +33,25 @@ func hud_run():
      party.scores[id]=6-index
     party.rings.resize(8)
     party.state={"kind":kind,"course":"falls","phase":"countdown","countdown":3.0,"remaining":60.0,"stage_number":1,"round":round_id,"config":party.normalized_config({"circuit_rounds":14}),"roster":roster,"ranking":roster.keys(),"next_kind":"race","next_in":4.0,"spectators":[],"vote_open":false,"team_game":{"scores":[2,1],"flags":[{"carrier":""},{"carrier":"1"}]}}
-    for phase in ["countdown","playing"]:
-     party.state.phase=phase
+    for phase in ["countdown","playing","settled"]:
+     party.state.phase="playing" if phase=="settled" else phase
+     party.state.elapsed=5.0 if phase=="settled" else 0.0
      party._hud_text()
      await settle()
      party._hud_text()
      var area:=party.local_hud_area().grow(1)
      ok(area.encloses(party._play_card.get_global_rect()),"%s %s %dhuman %s match card fits"%[scale,kind,human_count,phase])
      ok(party._play_card.get_global_rect().grow(1).encloses(party._label.get_global_rect()),"warm card contains its personal status and button hints")
-     ok(party._label.text.split("\n").size()==3 and party._play_goal.text.find("%d")==-1,"objective is concise and fully formatted")
+     ok(party._play_goal.text.find("%d")==-1,"objective is fully formatted")
+     ok(party._play_card.get_global_rect().grow(1).encloses(party._play_controls.get_global_rect()),"controller glyphs fit their compact card")
+     if phase=="settled": ok(not party._play_title.visible and not party._play_goal.visible and party._play_controls.visible,"introduction expires while button hints remain")
     party.state.phase="results"
     party._hud_text()
     party._show_result_controls()
     await settle()
     party._hud_text()
     ok(root.get_visible_rect().grow(1).encloses(party._result_card.get_global_rect()),"%s %s results card fits"%[scale,kind])
-    if kind=="ctf": ok(party.rider_status(host.me()).contains("Bring flag home"),"flag carrier sees a clear return-home cue")
+    if kind=="ctf": ok(party.rider_status(host.me()).contains("Bring flag to your end zone"),"flag carrier sees a clear return-home cue")
     party._results_scroll.free()
     party._results_scroll=null
     party._results_controls=null

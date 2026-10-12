@@ -195,7 +195,15 @@ func think(rider: Node,dt: float):
   var dist: float=at.distance_to(target.global_position)
   goal=target.global_position
   if dist<5.0: goal=at+(at-target.global_position).normalized()*4.0
-  elif dist<11.0: pace=0.0
+  elif dist<11.0:
+   # Keep moving across the opponent's aim while staying at useful toy range.
+   var away: Vector3=(at-target.global_position).normalized()
+   var side: float=1.0 if sin(party._clock*.8+float(rider.coop_index))>=0 else -1.0
+   goal=at+Vector3(-away.z,0,away.x)*side*4.0
+   pace=level.pace*.75
+   # Brief aiming windows keep ordinary forward-fired toys useful between
+   # evasive runs; most of the cycle remains on the move.
+   if fposmod(party._clock+float(rider.coop_index)*.6,4.0)>=2.5: pace=0.0
   memory.station=float(memory.station)-dt
   if memory.station<=0 and row.weapon=="foam":
    var station_goal: Dictionary={}; var station_distance:=INF
@@ -232,6 +240,12 @@ func think(rider: Node,dt: float):
  if memory.last.is_finite() and at.distance_to(memory.last)<0.03 and throttle>0.35: memory.stuck=float(memory.stuck)+dt
  else: memory.stuck=0.0
  memory.last=at
+ if party.state.kind=="shootout" and is_instance_valid(target):
+  memory.combat_hop=float(memory.get("combat_hop",1.0+posmod(int(rider.coop_index),5)*.35))-dt
+  if float(memory.combat_hop)<=0 and at.distance_to(target.global_position)<16.0 and memory.jump<=0:
+   rider.controls.jump=1.0
+   memory.jump=1.2
+   memory.combat_hop=2.8+posmod(int(rider.coop_index),5)*.3
  if memory.stuck>0.6 and memory.jump<=0:
   rider.controls.jump=1.0; memory.jump=1.2
  if memory.stuck>3.0 and party.state.kind=="race":

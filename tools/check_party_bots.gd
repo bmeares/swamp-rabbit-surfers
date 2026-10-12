@@ -60,6 +60,26 @@ func run():
  party.state.roster["1"].shield=0
  for i in 30: party._bots.think(bot,0.1)
  check(not party.projectiles.is_empty() and party.projectiles[0].owner==bot_id,"shootout opponent aims and fires real projectiles")
+ var moving_ticks:=0; var hops:=0
+ for tick in 120:
+  party._clock+=.1
+  party._bots.think(bot,.1)
+  if absf(float(bot.controls.get("move_forward",0)))+absf(float(bot.controls.get("move_back",0)))+absf(float(bot.controls.get("move_left",0)))+absf(float(bot.controls.get("move_right",0)))>.2: moving_ticks+=1
+  if float(bot.controls.get("jump",0))>0: hops+=1
+ check(moving_ticks>=70,"shootout opponent walks through most firing-distance ticks instead of parking")
+ check(hops>=2 and hops<=5,"shootout opponent makes occasional combat hops")
+ bot.global_position=Vector3(0,.1,0); bot.rotation.y=0; bot.velocity=Vector3.ZERO; bot.speed=0
+ bot.decisions.stuck=0; bot.decisions.last=Vector3.INF; bot.decisions.combat_hop=.2
+ var combat_start: Vector3=bot.global_position; var combat_distance:=0.0; var combat_height:=0.0
+ bot.set_physics_process(true)
+ for tick in 240:
+  await physics_frame
+  party._clock+=1.0/60
+  combat_distance=maxf(combat_distance,Vector2(bot.global_position.x-combat_start.x,bot.global_position.z-combat_start.z).length())
+  combat_height=maxf(combat_height,bot.global_position.y-combat_start.y)
+ bot.set_physics_process(false)
+ check(combat_distance>2.0 and combat_height>.5,"shootout CPU walks and jumps using ordinary rider physics")
+ bot.global_position=Vector3(0,0,0); bot.rotation.y=0; bot.velocity=Vector3.ZERO; bot.speed=0
  # Pacing, recovery and world occlusion use the same live targeting helper.
  var counts: Dictionary={}
  for difficulty in ["easy","normal","hard"]:
