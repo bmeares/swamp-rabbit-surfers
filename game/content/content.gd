@@ -2623,10 +2623,8 @@ func _pt(pts: PackedVector2Array, cum: PackedFloat32Array, s: float) -> Array:
 	var v := pts[i].lerp(pts[i + 1], u)
 	return [v.x, v.y]
 
-# Street closure (Events.closure_changed): a route's stretches inside a closed street are out of service (detour: no
-# stops there). Unless the player can see it (or rides it) a bus is hidden while it crosses one, at BUS_CLOSED_V, and
-# rejoins at the far edge; a visible bus just drives through without stopping. Recomputed on the closure signal.
-const BUS_CLOSED_V := 30.0
+# Closed streets pause service outside the crowd, including visible and occupied buses.
+const SERVICE_CLOSURE = preload("res://crowd/service_closure.gd")
 const BUS_SPAN_PAD := 7.0   # m: route sampled every 5 m, so pad the closed spans
 var _bus_ev_hooked := false
 
@@ -2664,6 +2662,7 @@ func _bus_recompute_closures():
 			if s0 >= 0.0:
 				spans.append([s0, end + 1.0])
 		b["spans"] = spans
+		_bus_apply_closure(b,0.0)
 
 func bus_span_at(b: Dictionary, s: float) -> bool:
 	for sp in b.get("spans", []):
@@ -2671,39 +2670,61 @@ func bus_span_at(b: Dictionary, s: float) -> bool:
 			return true
 	return false
 
-func bus_stop_closed(b: Dictionary, stop_idx: int) -> bool:  # this stop is on a closed street: detour, no service
+func bus_stop_closed(b: Dictionary, stop_idx: int) -> bool:  # This stop has no service until its closed street reopens.
 	return bus_span_at(b, float(b.route.stops[stop_idx][0]))
 
-func _bus_seen(xz: Vector2) -> bool:
-	var pl: Node = main.me()
-	if pl != null and Vector2(pl.global_position.x, pl.global_position.z).distance_to(xz) < 45.0:
-		return true
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	return cam != null and cam.global_position.distance_to(Vector3(xz.x, cam.global_position.y, xz.y)) < 220.0 \
-		and cam.is_position_in_frustum(main.ground(xz) + Vector3.UP)
+func _bus_hold_valid(at: Vector2) -> bool:
+	if not main.ground(at).is_finite(): return false
+	var world := main.get_node_or_null("World")
+	if world and world.has_method("_free_spot"):
+		for offset in [Vector2.ZERO,Vector2(7,0),Vector2(-7,0),Vector2(0,7),Vector2(0,-7),Vector2(5,5),Vector2(5,-5),Vector2(-5,5),Vector2(-5,-5)]:
+			if not world._free_spot(at+offset,false): return false
+	return true
+
+func _bus_apply_closure(b: Dictionary, distance: float) -> bool:
+	var was_held: bool = b.get("closure_held",false)
+	var decision: Dictionary = SERVICE_CLOSURE.advance(b.s,distance,b.cum[-1],b.get("spans",[]),was_held)
+	b.closure_held = decision.held
+	if decision.held:
+		if not is_equal_approx(b.s,float(decision.s)): b.next = SERVICE_CLOSURE.next_stop(b.route.stops,decision.s)
+		b.s = decision.s
+		b.pause = BUS_PAUSE # Opens doors and honors an already requested alight.
+		var q := _pt(b.pts,b.cum,b.s)
+		var at := Vector2(q[0],q[1])
+		if decision.off_route:
+			var existing: Vector2=b.get("closure_xz",Vector2.INF)
+			var events := _bus_events()
+			if existing.is_finite() and (events==null or not events.is_road_closed(existing,17.0)): at=existing
+			else: at = SERVICE_CLOSURE.safe_point(events,at,17.0,_bus_hold_valid,b.get("stop_xz",[]))
+			if not at.is_finite(): at = Vector2(b.node.position.x,b.node.position.z)
+		b.closure_xz = at
+		b.node.position = _ground_cached(b.node,at)
+		if not was_held and riding == b: main.msg = "Bus service paused for a closed street. You can get off here; service resumes when it reopens."
+	elif was_held:
+		b.erase("closure_xz")
+		b.pause = 0.0
+		if riding == b: main.msg = "The street is open. Bus service is resuming."
+	return decision.held
 
 func _bus_tick(dt: float):
 	_bus_closure_hook()
 	for b in buses:
 		var stops: Array = b.route.stops
-		var shut: bool = riding != b and bus_span_at(b, b.s)
-		if shut:
-			b.pause = 0.0
-		var bq := _pt(b.pts, b.cum, b.s)
-		var gone: bool = shut and not _bus_seen(Vector2(bq[0], bq[1]))
-		if b.node.visible == gone:
-			b.node.visible = not gone
-		if b.pause > 0.0:
-			b.pause -= dt
+		b.node.visible = true
+		var distance: float=BUS_V*dt if b.pause<=0.0 else 0.0
+		if b.next<stops.size() and float(stops[b.next][0])>b.s: distance=minf(distance,float(stops[b.next][0])-b.s)
+		var held := _bus_apply_closure(b,distance)
+		if held:
+			pass
+		elif b.pause > 0.0:
+			b.pause = maxf(0.0,b.pause-dt)
 		else:
-			b.s += (BUS_CLOSED_V if gone else BUS_V) * dt
-			while b.next < stops.size() and b.s >= stops[b.next][0] and riding != b and bus_stop_closed(b, b.next):
-				b.next += 1  # a closed stop: no service
+			b.s += BUS_V * dt
 			if b.next < stops.size() and b.s >= stops[b.next][0]:
 				b.s = stops[b.next][0]
 				b.pause = BUS_PAUSE
 				b.next += 1
-			if b.s >= b.cum[-1]:  # ponytail: end of line -> back to the first stop
+			if b.s >= b.cum[-1]:
 				b.s = 0.0
 				b.next = 0
 		b.steer = steer_angle(b)
@@ -2715,7 +2736,7 @@ func _bus_tick(dt: float):
 		b.lights.visible = main.env != null and main.env.night > 0.2
 		var q := _pt(b.pts, b.cum, b.s)
 		var ahead := _pt(b.pts, b.cum, minf(b.s + 3.0, b.cum[-1]))
-		var at: Vector3 = _ground_cached(b.node, Vector2(q[0], q[1]))
+		var at: Vector3 = _ground_cached(b.node,b.get("closure_xz",Vector2(q[0],q[1])))
 		b.node.position = at
 		if Vector2(ahead[0] - q[0], ahead[1] - q[1]).length() > 0.1:
 			b.node.rotation.y = atan2(-(ahead[0] - q[0]), -(ahead[1] - q[1]))
@@ -2807,25 +2828,33 @@ func bus_key(p: Node3D) -> bool:
 	if bus_stop_closed(sb, st[1]):
 		var ev := _bus_events()
 		var what: String = ev.closure_name(st[2]) if ev != null and ev.has_method("closure_name") else ""
-		main.msg = "Greenlink %s stop. Detour: the street is closed%s, so buses skip this stop until it reopens." % [sb.route.id, (" for " + what) if what != "" else ""]
+		main.msg = "Greenlink %s stop. Service paused: the street is closed%s. Buses wait outside until it reopens." % [sb.route.id, (" for " + what) if what != "" else ""]
 		return true
+	var held_route := false
 	var eta := INF  # seconds until the nearest bus of this route reaches the stop
 	var stop_s: float = float(sb.route.stops[st[1]][0])
 	for o in buses:
 		if o.route.id == sb.route.id:
+			if o.get("closure_held",false):
+				held_route = true
+				continue
 			var d: float = stop_s - o.s
 			if d < 0.0:
 				d += o.cum[-1]
 			eta = minf(eta, d / BUS_V + maxf(0.0, o.pause))
-	main.msg = "Greenlink %s stop. %s" % [sb.route.id, ("Next bus in about %d s. Press E beside it when it stops." % int(eta)) if eta < INF else "No bus running."]
+	main.msg = "Greenlink %s stop. %s" % [sb.route.id, ("Next bus in about %d s. Press E beside it when it stops." % int(eta)) if eta < INF else "Service paused until the street reopens." if held_route else "No bus running."]
 	return true
 
-func board(p: Node3D, b: Dictionary):
+func board(p: Node3D, b: Dictionary) -> bool:
+	if b.get("closure_held",false):
+		main.msg = "Service paused for a closed street. Please wait until it reopens."
+		return false
 	riding = b
 	alight_next = false
 	p.parked = true
 	p.visual.visible = false
 	main.msg = "Aboard Greenlink %s %s. E to get off (at the next stop)." % [b.route.id, b.route.name]
+	return true
 
 func alight(p: Node3D):
 	p.global_position = riding.node.global_transform * (BUS_BOARD + Vector3(0.8, 0.9, 0))

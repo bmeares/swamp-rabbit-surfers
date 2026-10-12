@@ -233,7 +233,7 @@ func tcross(ri: int) -> PackedFloat32Array:
 	_tcross[ri] = out
 	return out
 
-func _closed(p: Vector2) -> bool:  # Events autoload (not written yet): road_closed(xz) during Fall for Greenville
+func _closed(p: Vector2) -> bool:  # Festival streets and pedestrian-only districts.
 	if crowd and not crowd._zones.is_empty() and crowd.in_exclusion(p, 8.0): return true  # b36: crowd exclusion zones (DISTRICT)
 	var w := _site_world()
 	if w and w.district_hidden("roads", p): return true  # b36: streets the Conference District absorbed (world_builder)
@@ -245,12 +245,11 @@ func _site_world() -> Node:  # the world, when the Conference District has absor
 	var w = m.get_node_or_null("World") if is_instance_valid(m) else null
 	return w if w and w.has_method("district_hidden") and (w.get("_district_rings") as Dictionary).has("roads") else null
 
-# Street closure (Events.closure_changed / Events.closed): no car spawns, plans a turn or drives into a closed street. A car
-# already inside when a closure starts is `leaving`: it drives on (no U-turn), is dropped as soon as the player cannot see
-# it (never seen: at the next census), and after LEAVE_S at the latest.
-const LEAVE_S := 30.0
+# Festival and pedestrian closures have no visible-car exception. Cars already inside
+# leave the ambient pool immediately; approaching cars stop before their next movement.
 const SEE_NEAR := 45.0   # m: a car this close to the player counts as seen
 var _ev_hooked := false
+var _closures_active := false
 
 func _events() -> Node:
 	return get_node_or_null("/root/Events")
@@ -262,7 +261,9 @@ func _closure_any() -> bool:
 	return ev != null and "closed" in ev and not ev.closed.is_empty()
 
 func _on_closure_changed(_paths: Array):
-	_census_t = 0.0  # sweep now: cars in a newly closed street go (or leave) at the next tick
+	_closures_active = _closure_any()
+	_closure_sweep(_pos)
+	_census_t = 0.0
 
 func _seen(xz: Vector2, pos: Vector2) -> bool:
 	var d := xz.distance_to(pos)
@@ -275,21 +276,11 @@ func _seen(xz: Vector2, pos: Vector2) -> bool:
 		return false
 	return cam.is_position_in_frustum(Vector3(xz.x, cam.global_position.y - 1.0 if d < 60.0 else crowd.main.ground(xz).y + 1.0, xz.y))
 
-func _closure_sweep(pos: Vector2):
+func _closure_sweep(_player_pos: Vector2):
 	if not _closure_any():
-		for car in cars:
-			car.erase("leave_t")
 		return
-	var ev := _events()
-	var instant: bool = ev != null and ev.has_method("closure_instant") and ev.closure_instant()  # b40: no drive-out
 	for car in cars.duplicate():
-		if not _closed(car.xz):
-			car.erase("leave_t")
-			continue
-		if not car.has("leave_t"):
-			car.leave_t = _now
-		if instant or not _seen(car.xz, pos) or _now - car.leave_t > LEAVE_S:
-			_drop(car)
+		if _closed(car.xz): _drop(car)
 
 func census(fill: bool, pos: Vector2):
 	_closure_sweep(pos)
@@ -483,6 +474,7 @@ func tick(dt: float, pos: Vector2):
 	_now += dt
 	_down_t = maxf(0.0, _down_t - dt)
 	_pos = pos
+	_closures_active = _closure_any()
 	if not _ev_hooked:
 		var ev := _events()
 		if ev != null and ev.has_signal("closure_changed"):
@@ -632,7 +624,34 @@ func player_down(xz: Vector2, secs: float):
 			c.v = 0.0
 			c.target = 0.0
 
+func _stop_for_closure(car: Dictionary, dt: float) -> bool:
+	if not _closures_active: return false
+	if _closed(car.xz):
+		car.v = 0.0
+		car.target = 0.0
+		if not car.dead:
+			car.dead = true
+			_kill.append(car)
+		return true
+	var path: Dictionary = roads[car.ri].line
+	# Far traffic advances in larger steps. Sample the actual curved lane, including
+	# the front bumper, so an entire closure cannot be skipped by one update.
+	var reach: float = maxf(0.0, car.v) * dt + 0.5 * IDM_A * dt * dt + CAR_LEN * 0.5 + 1.0
+	var steps := maxi(1, ceili(reach / 2.0))
+	for i in range(1, steps + 1):
+		var at_s := clampf(float(car.s) + int(car.dir) * reach * i / steps, 0.0, float(path.len))
+		var forward: Vector2 = GEO.tangent(path, at_s) * int(car.dir)
+		var point: Vector2 = GEO.at(path, at_s) + GEO.right(forward) * float(car.lane)
+		if _closed(point):
+			car.v = 0.0
+			car.target = 0.0
+			car.stall = 0.0
+			car.nxt = null
+			return true
+	return false
+
 func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
+	if _stop_for_closure(car, dt): return
 	if _down_t > 0.0 and car.xz.distance_squared_to(_down_xz) < DOWN_R * DOWN_R:
 		car.v = 0.0
 		car.target = 0.0
@@ -672,7 +691,7 @@ func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
 			honks += 1
 			pass  # horn removed (sound round: no traffic noise)
 			honk.emit(car)
-		if not car.has("leave_t") and _closed(car.xz + f * 10.0):  # closed street ahead: turn back, or hold at its edge
+		if _closed(car.xz + f * 10.0):  # closed street ahead: turn back, or hold at its edge
 			if _lane_clear(car.ri * 2 + (0 if dir > 0 else 1), car.s):
 				car.dir = -dir
 				dir = car.dir
@@ -991,7 +1010,7 @@ func _plan(car: Dictionary):
 	var l: Dictionary = roads[car.ri].line
 	var end: Vector2 = l.pts[-1] if car.dir > 0 else l.pts[0]
 	var opts: Array = adj.get(vkey(end), []).filter(func(x): return x[0] != car.ri and not bad(x[0]))
-	if opts.is_empty() or (not car.has("leave_t") and _closed(end)):  # (a junction inside a closed street is a dead end)
+	if opts.is_empty() or _closed(end):  # A junction inside a closed street is a dead end.
 		car.nxt = {"ri": -1}  # dead end: U-turn
 		return
 	var o: Array = opts[rng.randi() % opts.size()]

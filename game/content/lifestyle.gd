@@ -89,7 +89,8 @@ func state() -> Dictionary:
 func save():
 	state()
 	if main.econ.has(1): main.econ[1].lifestyle = main.save.lifestyle
-	FileAccess.open(main.SAVE, FileAccess.WRITE).store_string(JSON.stringify(main.save))
+	if not bool(main.get("party_session")):
+		FileAccess.open(main.SAVE, FileAccess.WRITE).store_string(JSON.stringify(main.save))
 
 func _index_entry(v: Dictionary):
 	var cell := Vector2i(floori(float(v.x)/16.0),floori(float(v.z)/16.0))
@@ -879,7 +880,6 @@ func _process(dt):
 	if _gear_timer <= 0:
 		_gear_timer = 0.5
 		apply_gear()
-	if Input.is_action_just_pressed("trick"): quick_trick()
 	scenery_time -= dt
 	if scenery_time <= 0:
 		scenery_time = 1.0
@@ -1032,7 +1032,7 @@ func finish_story_parade(score: int):
 		if "bwg_tricks" not in s.flags:s.flags.append("bwg_tricks")
 		while s.quests.has("q_mary_parade") and main.content.step("q_mary_parade").type=="parade": main.content.advance("q_mary_parade")
 		main.content.commit("")
-	show_panel("Parade star!" if passed else "One more rehearsal?", detail + ("Wheelies, hops, twirls and backward skating are unlocked! While riding, %s for a wheelie or twirl; Actions → Tricks has more moves. Visit Mary, or enjoy your tricks around Greenville." % preload("res://ui/input_prompts.gd").action("trick") if passed else "So close! Mix different tricks back to back for a bigger multiplier, and answer the crowd's calls for bonus points."))
+	show_panel("Parade star!" if passed else "One more rehearsal?", detail + ("Actions → Tricks now offers wheelies, hops, twirls and backward skating! For quick riding tricks, hold %s for a wheelie or board manual; tap it in the air for a trick, or on skates to twirl." % ("K or R3" if preload("res://ui/input_prompts.gd").device() == "touch" else preload("res://ui/input_prompts.gd").key("trick")) if passed else "So close! Mix different tricks back to back for a bigger multiplier, and answer the crowd's calls for bonus points."))
 	if not passed:button("Try again",choose_story_parade)
 	button("Back to Greenville",close_panel)
 	ControllerUI.focus_screen(panel)
@@ -1041,9 +1041,9 @@ func finish_story_parade(score: int):
 func _register_trick_input():
 	if InputMap.has_action("trick"): return
 	InputMap.add_action("trick")
-	var key := InputEventKey.new(); key.physical_keycode = KEY_Q
+	var key := InputEventKey.new(); key.physical_keycode = KEY_K
 	InputMap.action_add_event("trick", key)
-	var pad := InputEventJoypadButton.new(); pad.button_index = JOY_BUTTON_RIGHT_STICK
+	var pad := InputEventJoypadButton.new(); pad.button_index = JOY_BUTTON_RIGHT_STICK; pad.device = -1
 	InputMap.action_add_event("trick", pad)
 
 func quick_trick() -> bool:

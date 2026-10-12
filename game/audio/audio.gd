@@ -22,12 +22,13 @@ const SETTINGS := "user://settings.json"
 const VOLS := {"master": "Master", "ambience": "Ambience", "sfx": "SFX", "vehicle": "Vehicle", "music": "Music", "ui": "UI"}
 const VOL_LABEL := {"master": "Master volume", "ambience": "Ambience", "sfx": "Effects", "vehicle": "Vehicles", "music": "Music", "ui": "Interface"}
 const BEDS := ["wind_light", "wind_mountain", "river_reach", "river_falls_near", "river_falls_far", "city_hum_day", "city_hum_night",
-	"cicadas_summer_evening", "crickets_night", "spring_peepers_night", "rain_light", "leaves_rustle_fall", "crowd_stadium"]
+	"cicadas_summer_evening", "crickets_night", "spring_peepers_night", "rain_light", "leaves_rustle_fall"]
 const OPTIONAL := ["trail_dusk", "trolley_stop"]  # beds that exist only as Bennett's own recordings (tools/audio/import_field.py)
 const WATER := ["river_reach", "river_falls_near", "river_falls_far"]  # on the "Water" bus (low-passed with distance)
 const MAX_BEDS := 5
 const RIDER_LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_brick", "tire_grass", "tire_gravel", "tire_boards",
 	"breath_normal_loop", "breath_hard_loop", "jetpack_thrust_loop", "prop_engine_loop"]
+const GROUND_RIDER_LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_brick", "tire_grass", "tire_gravel", "tire_boards"]
 const LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_brick", "tire_grass", "tire_gravel", "tire_boards",
 	"breath_normal_loop", "breath_hard_loop", "jetpack_thrust_loop", "prop_engine_loop", "bus_roll_loop", "fountain_jets", "splash_pad",
 	"playground_kids_distant", "market_crowd_distant", "people_murmur"]
@@ -170,6 +171,7 @@ func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	load_settings()
 	get_tree().node_added.connect(_on_node_added)
+	get_viewport().size_changed.connect(_refit_focused_volume)
 
 # --- streams, events ------------------------------------------------------------------------------
 
@@ -336,7 +338,7 @@ func _on_node_added(n: Node):  # every button in the game clicks; Back/Resume/Cl
 			play_event("ui_back" if t in ["resume", "back", "close", "close (m)", "quit to title", "cancel"] else ("ui_confirm" if t.begins_with("buy") or t.begins_with("host co-op") or t in ["continue", "new game", "wear", "join", "offline"] else "ui_click")))
 
 # The player's bell (player.gd, the "bell" action: B, gamepad X/Square; a touch button calls it too): on
-# wheels only, pitch 1.0, 0.4 s cooldown (COOLDOWN). Crowd.bell_heard() makes nearby NPCs wave and step aside;
+# wheels only, pitch 1.0, 0.4 s cooldown (COOLDOWN). The bell leaves NPC routes unchanged;
 # crowd.gd still answers the B key itself, so it is only called here for the other inputs.
 func ring_bell(p: Node = null) -> bool:
 	p = p if p else _me()
@@ -344,7 +346,7 @@ func ring_bell(p: Node = null) -> bool:
 		return false
 	if play_event("bicycle_bell", null, 0.0, 1.0) == null:
 		return false
-	return true  # world-content round: Crowd answers the `bell` action itself (the NPCs within 6 m ahead make way)
+	return true  # Bell audio does not change NPC routes.
 
 # Every playing player Audio owns, by kind (beds, loops, points, events) and in total.
 func voices() -> Dictionary:
@@ -391,20 +393,83 @@ func set_volume(k: String, v: float):
 
 # The volume sliders for a settings panel (menus.gd adds this box).
 func sliders() -> VBoxContainer:
+	var menus: Script = load("res://ui/menus.gd")
 	var box := VBoxContainer.new()
+	box.name = "VolumeControls"
+	box.add_theme_constant_override("separation", 6)
 	for k in ["master", "ambience", "sfx", "vehicle", "music", "ui"]:
+		var row := PanelContainer.new()
+		row.name = "VolumeRow_" + k
+		var normal: StyleBoxFlat = menus._box(Color(menus.INK, 0.28), Color(menus.ACCENT, 0.18), 1, 6, 10, 6)
+		var selected: StyleBoxFlat = menus._box(Color(menus.ACCENT, 0.18), Color(menus.GOLD, 0.95), 2, 6, 10, 6)
+		selected.border_width_left = 4
+		row.add_theme_stylebox_override("panel", normal)
+		var content := VBoxContainer.new()
+		content.add_theme_constant_override("separation", 1)
+		var heading := HBoxContainer.new()
 		var l := Label.new()
+		l.name = "VolumeLabel"
 		l.text = VOL_LABEL[k]
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var percent := Label.new()
+		percent.name = "Percent"
+		percent.custom_minimum_size.x = 48
+		percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		percent.text = "%d%%" % roundi(vol[k] * 100.0)
+		heading.add_child(l)
+		heading.add_child(percent)
 		var s := HSlider.new()
 		s.name = "vol_" + k
+		s.set_meta("volume_bus", k)
+		s.set_meta("focus_row", row)
 		s.max_value = 1.0
 		s.step = 0.05
 		s.value = vol[k]
-		s.custom_minimum_size.x = 220
-		s.value_changed.connect(func(x): set_volume(k, x))
-		box.add_child(l)
-		box.add_child(s)
+		s.custom_minimum_size.y = 30
+		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		s.scrollable = false  # Scrolling the Settings page must not change the volume.
+		s.tooltip_text = "%s · Left / right to adjust · Up / down to choose" % VOL_LABEL[k]
+		s.value_changed.connect(func(x):
+			percent.text = "%d%%" % roundi(x * 100.0)
+			set_volume(k, x))
+		s.focus_entered.connect(func():
+			row.add_theme_stylebox_override("panel", selected)
+			row.set_meta("selected", true)
+			l.add_theme_color_override("font_color", menus.GOLD)
+			percent.add_theme_color_override("font_color", menus.GOLD)
+			_ensure_volume_row.call_deferred(row, s))
+		s.focus_exited.connect(func():
+			row.add_theme_stylebox_override("panel", normal)
+			row.set_meta("selected", false)
+			l.remove_theme_color_override("font_color")
+			percent.remove_theme_color_override("font_color"))
+		content.add_child(heading)
+		content.add_child(s)
+		row.add_child(content)
+		box.add_child(row)
 	return box
+
+func _ensure_volume_row(row: Control, slider: HSlider):
+	# Follow-focus and container sorting can move the slider after focus_entered.
+	# Reveal its whole labelled row once those GUI updates have settled.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(row) or not is_instance_valid(slider) or not slider.has_focus(): return
+	var parent: Node = row.get_parent()
+	while parent:
+		if parent is ScrollContainer:
+			var visible_rect: Rect2 = parent.get_global_rect()
+			var row_rect := row.get_global_rect()
+			if row_rect.position.y < visible_rect.position.y:
+				parent.scroll_vertical -= ceili(visible_rect.position.y - row_rect.position.y)
+			elif row_rect.end.y > visible_rect.end.y:
+				parent.scroll_vertical += ceili(row_rect.end.y - visible_rect.end.y)
+		parent = parent.get_parent()
+
+func _refit_focused_volume():
+	var slider := get_viewport().gui_get_focus_owner()
+	if slider is HSlider and slider.has_meta("volume_bus") and slider.has_meta("focus_row"):
+		_ensure_volume_row.call_deferred(slider.get_meta("focus_row"), slider)
 
 func set_reverb(on: bool):
 	if on == reverb and _last.has("reverb_set"):
@@ -465,7 +530,7 @@ static func mix(h: float, season: String, c: Dictionary, rain_ := 0.0) -> Dictio
 	m.wind_mountain = _ramp(c.elev_m, 420.0, 480.0)
 	m.wind_light *= 1.0 - 0.7 * m.wind_mountain
 	m.rain_light = rain_
-	m.crowd_stadium = _ramp(c.get("fluor_m", 1e9), 500.0, 60.0) * float(c.get("ballgame", false))
+	m.crowd_stadium = 0.0  # Ambient crowd beds are disabled; event music remains.
 	m.trolley_stop = _ramp(c.get("stop_m", 1e9), 40.0, 8.0)
 	return m
 
@@ -527,11 +592,6 @@ func people_tick(now: float, h: float, groups: Array, pairs: Array, dogs: Array,
 	if not people_hours(h) or rain > 0.4:
 		return out
 	var want := []
-	if groups.size():
-		want.append(["laugh", groups[0][0], Vector2(40.0, 90.0) / clampf(groups[0][1] / 4.0, 1.0, 1.5)])
-		want.append(["chatter", groups[0][0], Vector2(20.0, 45.0)])
-	elif pairs.size():
-		want.append(["chatter", pairs[0], Vector2(30.0, 60.0)])
 	if dogs.size():
 		want.append(["dog_bark", dogs[0], Vector2(40.0, 90.0)])
 	for w in want:
@@ -716,7 +776,31 @@ func _loops(dt: float):  # equal-length XFADE crossfades in gain: a surface chan
 
 # Crossfade the beds toward `target` (~4 s), at most MAX_BEDS at once (the loudest), and set the Water bus:
 # its volume is the loudest water bed's gain (so it reads -80 dB away from the water), its low-pass the distance.
+# Retired ambient human beds must stop immediately, including sources made before a world refresh.
+const CROWD_AMBIENCE := ["people_murmur", "market_crowd_distant", "crowd_stadium", "playground_kids_distant", "parade_crowd_cheer", "parade_street_cheer"]
+func _stop_crowd_ambience():
+	for k in CROWD_AMBIENCE:
+		target.erase(k)
+		if loops.has(k):
+			if loops[k].playing: loops[k].stop()
+			if loops[k].volume_db != -80.0: loops[k].volume_db = -80.0
+			loop_db[k] = -80.0
+			loop_w[k] = 0.0
+		if beds.has(k):
+			if beds[k].playing: beds[k].stop()
+			if beds[k].volume_db != -80.0: beds[k].volume_db = -80.0
+			gains[k] = 0.0
+	var old_people := get_node_or_null("audio_people")
+	if old_people:
+		if old_people.playing: old_people.stop()
+		if old_people.volume_db != -80.0: old_people.volume_db = -80.0
+	for pl in _pts:
+		if is_instance_valid(pl) and pl.stream and pl.stream.resource_path.get_file().get_basename() in CROWD_AMBIENCE:
+			if pl.playing: pl.stop()
+			if pl.volume_db != -80.0: pl.volume_db = -80.0
+
 func _fade_beds(dt: float):
+	_stop_crowd_ambience()
 	var want := {}
 	var order := target.keys().filter(func(k): return target[k] > 0.01 and stream(k) != null)
 	order.sort_custom(func(a, b): return target[a] + gain(a) / 100.0 > target[b] + gain(b) / 100.0)
@@ -799,13 +883,14 @@ func in_reverb(pos: Vector3) -> bool:
 			return true
 	return false
 
-func _points(env, pos: Vector3):  # landmark point sources + fountain jets + Saturday Market, only within earshot
+func _points(env, pos: Vector3):  # Water landmark sources, only within earshot
 	var lms: Dictionary = _world.get("landmarks") if _world.get("landmarks") is Dictionary else {}
 	var h: float = env.hour
 	var warm: bool = env.season in ["spring", "summer"]
 	var on := {"unity_park_playground": _win(h, 8.0, 20.0) > 0.5 and not (env.season == "winter" and h > 17.0),
 		"unity_park_splash_pad": warm and _win(h, 9.0, 19.0) > 0.5}
 	for id in POINTS:
+		if id == "unity_park_playground": continue  # No ambient human crowd loops.
 		if lms.has(id):
 			var pl := _point(lms[id], "audio_" + POINTS[id][0], POINTS[id])
 			_gate(pl, on[id] and pl.global_position.distance_to(pos) < pl.max_distance, gain(POINTS[id][0]) + POINTS[id][1])
@@ -813,10 +898,6 @@ func _points(env, pos: Vector3):  # landmark point sources + fountain jets + Sat
 	if jets.size() > 0 and is_instance_valid(jets[0]):
 		var pl := _point(jets[0].get_parent(), "audio_fountain_jets", ["fountain_jets", 0.0, 5.0, 70.0])
 		_gate(pl, pl.global_position.distance_to(pos) < 70.0 and jets.any(func(j): return is_instance_valid(j) and j.emitting), gain("fountain_jets"))
-	var tents: Array = _world.get("market_tents") if _world.get("market_tents") is Array else []
-	if tents.size() > 0 and is_instance_valid(tents[tents.size() / 2]):
-		var pl := _point(tents[tents.size() / 2], "audio_market", ["market_crowd_distant", 0.0, 15.0, 200.0])
-		_gate(pl, tents[0].visible and pl.global_position.distance_to(pos) < 200.0, gain("market_crowd_distant"))
 
 func _point(parent: Node, nm: String, spec: Array) -> AudioStreamPlayer3D:
 	var pl: AudioStreamPlayer3D = parent.get_node_or_null(nm)
@@ -884,82 +965,25 @@ func _birds(m: Node, env, pos: Vector3):  # single calls from the nearest perche
 		spots = spots.slice(0, 1)  # Main St: the odd bird, not a chorus
 	bird_tick(_now, env.hour, env.season, spots)
 
-# People near the listener (Crowd.agents on foot, wildlife.gd dogs) and the social places (Cafe patio,
-# restaurant patios, the market, the Falls Park lawn): a muted murmur at the nearest group of 3+, plus
-# people_tick's one-shots. Nothing at night (22:00-07:00).
+# Ambient human crowd beds are disabled; nearby dogs keep their occasional barks.
 func _people(m: Node, env, pos: Vector3):
+	_stop_crowd_ambience()
 	var xz := Vector2(pos.x, pos.z)
-	var on_foot := []
 	var dogs := []
 	var cr := get_node_or_null("/root/Crowd")
 	if cr and cr.get("agents") is Array:
 		for a in cr.agents:
 			var q: Vector2 = a.get("xz", Vector2.INF)
-			if q.distance_to(xz) > PEOPLE_R:
-				continue
-			if a.get("type", "") == "dog":
+			if a.get("type", "") == "dog" and q.distance_to(xz) <= PEOPLE_R:
 				dogs.append(Vector3(q.x, pos.y + 0.5, q.y))
-			elif a.get("type", "") not in ["cyclist", "ebike", "trishaw", "skater", "jogger", "table"]:
-				on_foot.append(q)
 	var wl = m.get("wildlife")
 	if wl is Node and is_instance_valid(wl) and wl.get("dogs") is Dictionary:
 		for id in wl.dogs:
 			var d = wl.dogs[id]
 			if d is Dictionary and d.get("node") is Node3D and is_instance_valid(d.node) and d.node.global_position.distance_to(pos) < PEOPLE_R:
 				dogs.append(d.node.global_position)
-	var groups := []
-	for q in on_foot:  # a group: 3+ people within 6 m of someone
-		var near: Array = on_foot.filter(func(o): return o.distance_to(q) < 6.0)
-		if near.size() >= 3:
-			var c := Vector2.ZERO
-			for o in near:
-				c += o
-			c /= near.size()
-			groups.append([Vector3(c.x, pos.y + 1.2, c.y), near.size()])
-	var lm: Dictionary = m.get("lm") if m.get("lm") is Dictionary else {}
-	var spots := []  # social places count as a group while people are about
-	for id in ["swamp_rabbit_cafe", "falls_park"]:
-		if lm.has(id) and not (id == "falls_park" and (env.hour < 9.0 or env.hour > 20.0)):
-			spots.append(lm[id])
-	if cr and cr.get("patios") is Array:
-		for pt in cr.patios:
-			if pt is Array and pt.size() and pt[0] is Vector2 and pt[0].distance_to(xz) < PEOPLE_R:
-				spots.append(Vector3(pt[0].x, pos.y, pt[0].y))
-	var tents: Array = _world.get("market_tents") if _world.get("market_tents") is Array else []
-	if tents.size() and is_instance_valid(tents[0]) and tents[0].visible:
-		spots.append(tents[tents.size() / 2].global_position)
-	for q in spots:
-		if Vector2(q.x, q.z).distance_to(xz) < PEOPLE_R:
-			groups.append([Vector3(q.x, pos.y + 1.2, q.z), 4])
-	groups.sort_custom(func(a, b): return a[0].distance_to(pos) < b[0].distance_to(pos))
-	var pairs := []
-	if groups.is_empty():
-		for q in on_foot:
-			if on_foot.any(func(o): return o != q and o.distance_to(q) < 3.0):
-				pairs.append(Vector3(q.x, pos.y + 1.2, q.y))
-				break
-	var quiet := not people_hours(env.hour)
-	var pl: AudioStreamPlayer3D = get_node_or_null("audio_people")
-	if pl == null and stream("people_murmur"):
-		pl = AudioStreamPlayer3D.new()
-		pl.name = "audio_people"
-		pl.stream = stream("people_murmur")
-		pl.bus = "People" if AudioServer.get_bus_index("People") >= 0 else "Ambience"
-		pl.unit_size = 5.0
-		pl.max_distance = PEOPLE_R + 10.0
-		pl.volume_db = -80.0
-		add_child(pl)
-		_pts.append(pl)
-	if pl:
-		murmur_w = 0.0 if quiet or groups.is_empty() else clampf(groups[0][1] / 6.0, 0.5, 1.0)
-		if murmur_w > 0.0:
-			pl.global_position = groups[0][0]
-		elif not quiet and place.downtown_m <= 0.0 and rain < 0.4 and env.hour >= 9.0 and env.hour < 21.5:
-			murmur_w = 0.3  # b40: Main St's daytime chatter, a soft wash a little way up the street when no group is close
-			var fwd := Vector3(sin(_now * 0.05), 0.0, cos(_now * 0.05)) * 14.0
-			pl.global_position = pos + fwd + Vector3.UP * 1.2
-		_gate(pl, murmur_w > 0.0, gain("people_murmur") + linear_to_db(maxf(murmur_w, 0.0001)) - (PEOPLE_BUS_DB if pl.bus == "People" else 0.0))
-	people_tick(_now, env.hour, groups, pairs, dogs)
+	murmur_w = 0.0
+	people_tick(_now, env.hour, [], [], dogs)
 
 func _poll_events(m: Node, p):
 	var save: Dictionary = m.get("save") if m.get("save") is Dictionary else {}
@@ -1009,6 +1033,8 @@ func _buses(m: Node, pos: Vector3):
 				play_event("bus_door", node.global_position + node.global_basis * Vector3(1.9, 1.5, -4.7))
 
 func _rider(p: Node3D, dt: float):
+	var floor: bool = p.is_on_floor() and not bool(p.get("parked")) and not is_instance_valid(p.get("carried_by"))
+	if not floor: _stop_ground_rider_loops()
 	var probe_stride := maxi(1, roundi(float(Engine.physics_ticks_per_second) / 10.0))
 	var bucket := floori(float(Engine.get_physics_frames()) / float(probe_stride))
 	if bucket != _surface_probe_bucket:  # once per ~100 ms, even if two renders share a physics tick
@@ -1023,7 +1049,7 @@ func _rider(p: Node3D, dt: float):
 			_surface_sample(sampled, float(probe_stride) / float(Engine.physics_ticks_per_second))
 	var fuel: float = p.fuel
 	var st := rider_state({"mode": p.mode, "speed": p.speed, "top": p.MODES[p.mode].speed, "throttle": p.throttle, "sprinting": p.sprinting,
-		"stamina": p.stamina, "floor": p.is_on_floor(), "surface": surface, "thrust": p.mode == "jetpack" and fuel < _last.get("fuel", fuel), "thr": p.thr})
+		"stamina": p.stamina, "floor": floor, "surface": surface, "thrust": p.mode == "jetpack" and fuel < _last.get("fuel", fuel), "thr": p.thr})
 	_last.fuel = fuel
 	var v := absf(p.speed)
 	for n in loop_db:
@@ -1077,8 +1103,20 @@ func ground_surface(pos: Vector3) -> String:
 	return "grass"
 
 func _rider_off():
+	_stop_ground_rider_loops()
 	for n in loop_db:
 		loop_db[n] = -80.0
+
+func _stop_ground_rider_loops():
+	# Surface crossfades are for rolling between surfaces, never for a tire in the air.
+	for name in GROUND_RIDER_LOOPS:
+		loop_db[name] = -80.0
+		loop_w[name] = 0.0
+		_last["lvl_" + name] = -80.0
+		var player: AudioStreamPlayer = loops.get(name)
+		if player:
+			if player.volume_db != -80.0: player.volume_db = -80.0
+			if player.playing: player.stop()
 
 func _on_road(pos: Vector3) -> bool:  # world_builder seg_grid: 32 m cells of [a, b, clearance, is_trail]
 	if _world.has_method("on_road"):  # the world's own test (its grid is packed after the build)

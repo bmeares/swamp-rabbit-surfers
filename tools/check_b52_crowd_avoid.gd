@@ -1,8 +1,7 @@
 extends SceneTree
-# b52 (Bennett: "passing pedestrians on the right, the NPCs move in front of the player"): a sidewalk walker steps away
-# from a rider's predicted line (crowd.gd _yield_riders), keeps right when the rider comes straight at it, never steps
-# back across the rider's line, and keeps >= 0.8 m of separation. Unit-level: a straight 200 m sidewalk, no world.
-# Run: XDG_DATA_HOME=$(mktemp -d) godot --headless --path game -s res://../tools/check_b52_crowd_avoid.gd
+# b55: NPCs keep their normal path and pace around players. Unit fixture:
+# head-on/overtaking/stationary proximity, player bell, NPC-NPC and furniture avoidance.
+# tools/run_check.sh --timeout=30 check_b52_crowd_avoid
 const GEO := preload("res://crowd/geo.gd")
 var failures := 0
 func check(ok: bool, label: String):
@@ -15,34 +14,21 @@ func walker(c: Node) -> Dictionary:
 	return {"id": 1, "type": "ped", "cat": "sidewalk", "kind": "sidewalk", "li": 0, "s": 60.0, "dir": 1, "v0": 1.4, "v": 1.4,
 		"lane": 0.35, "shift": 0.0, "pause": 0.0, "cross": -1.0, "xz": Vector2(0.35, -60.0), "yaw": 0.0, "aside": 0.0,
 		"aside_dir": 0, "turn_left": 0.0, "corner_left": 0.0, "corner_from": Vector2.ZERO, "furniture_off": 0.0, "rang": {},
-		"hold": "", "t": 3.0, "coast": false, "cxs": PackedFloat32Array(), "dead": false}
+		"hold": "", "t": 3.0, "coast": false, "cxs": PackedFloat32Array(), "dead": false, "hidden": false}
 
-# The walker heads north (-z) along x = 0 at lane +0.35 (right = +x). The rider rides a straight line x = rx at speed v
-# (v < 0: northbound from behind, v > 0: southbound head-on), starting `gap` m away along the walk.
-func run_case(c: Node, label: String, rx_off: float, v: float, expect_side: int):
+func run_case(c: Node, label: String, rx_off: float, v: float):
 	var a := walker(c)
 	var dt := 1.0 / 60.0
 	var rx: float = a.xz.x + rx_off
 	var rz: float = a.xz.y - 22.0 if v > 0.0 else a.xz.y + 22.0
-	var start_side := signf(a.xz.x - rx)
-	var min_d := INF
-	var crossed := false
-	var x0: float = a.xz.x
-	var x_ext := x0
+	if is_zero_approx(v): rz=a.xz.y-1.0
+	var stable:=true
 	for i in 60 * 6:
-		c._rp = PackedVector2Array([Vector2(rx, rz)])
-		c._rv = PackedVector2Array([Vector2(0.0, v)])
+		c.player.global_position=Vector3(rx,0,rz)
 		c._move_line(a, [], dt, Vector2(rx, rz), false)
 		rz += v * dt
-		var d: float = a.xz.distance_to(Vector2(rx, rz))
-		min_d = minf(min_d, d)
-		if absf(a.xz.y - rz) < 3.0 and start_side != 0.0 and signf(a.xz.x - rx) != start_side: crossed = true
-		if absf(a.xz.y - rz) < 3.0 and absf(a.xz.x - x0) > absf(x_ext - x0): x_ext = a.xz.x
-	var moved := x_ext - x0
-	print("AVOID   %s: min sep %.2f m, lateral move %+.2f m (rider line x=%.2f)" % [label, min_d, moved, rx])
-	check(min_d > 0.8, label + ": separation stays above 0.8 m")
-	check(not crossed, label + ": never crosses the rider's line")
-	check(moved * expect_side > 0.15, label + ": eases to the side away from the rider")
+		stable=stable and is_equal_approx(a.v,1.4) and is_zero_approx(a.shift) and is_equal_approx(a.xz.x,0.35)
+	check(stable and is_equal_approx(a.s,68.4),label+": unchanged lane, pace and route progress")
 
 func run():
 	var c: Node = load("res://crowd/crowd.gd").new()
@@ -52,12 +38,28 @@ func run():
 	root.add_child(c.main)
 	root.add_child(c)
 	await process_frame
-	var bike := 7.0
-	run_case(c, "head-on, rider passes on its right", 0.6, bike, -1)
-	run_case(c, "head-on, rider passes on its left", -0.6, bike, 1)
-	run_case(c, "head-on, straight at it", 0.0, bike, 1)
-	run_case(c, "overtaken on its right", 0.6, -bike, -1)
-	run_case(c, "overtaken on its left", -0.6, -bike, 1)
-	run_case(c, "skates head-on on its right", 0.4, 4.0, -1)
+	c.player=Node3D.new(); root.add_child(c.player)
+	for row in [["head-on on right",0.6,7.0],["head-on on left",-0.6,7.0],["head-on straight",0.0,7.0],["overtaking on right",0.6,-7.0],["overtaking on left",-0.6,-7.0],["skates head-on",0.4,4.0],["stationary player",0.0,0.0]]:
+		run_case(c,row[0],row[1],row[2])
+	var a:=walker(c); c.agents.assign([a]); c.player.position=Vector3(0.35,0,-57)
+	var before:=a.duplicate(true)
+	c.bell_heard()
+	check(a==before,"player bell does not change NPC path, shift, pause or animation hold")
+	var b:=walker(c); b.id=2; b.s=a.s+1; b.v=0.4
+	c._move_line(a,[a,b],0.1,Vector2.ZERO,false)
+	check(a.v<1.4,"NPC still slows behind another NPC on a narrow sidewalk")
+	a=walker(c); a.kind="trail"; c.lines.trail=c.lines.sidewalk
+	b=walker(c); b.kind="trail"; b.id=2; b.s=a.s+5; b.v=0.4
+	c._move_line(a,[a,b],0.1,Vector2.ZERO,false)
+	check(a.shift<0,"NPC still overtakes another NPC on the trail")
+	a=walker(c)
+	c.furniture_grid={c._cell(a.xz):[[a.xz,0.2]]}
+	c._move_line(a,[],0.1,Vector2.ZERO,false)
+	check(absf(a.furniture_off)>0,"NPC still avoids sidewalk furniture")
+	a=walker(c); c.agents.assign([a])
+	var position: Vector2=a.xz
+	var correction: Vector2=c.push_out(position+Vector2(0.1,0),0.35)
+	check(correction.length()>0.4 and a.xz==position,"collision separates the player without moving the NPC")
+	c.player.free(); c.main.free(); c.free()
 	print("AVOID ", "OK" if failures == 0 else "FAILED %d" % failures)
 	quit(1 if failures else 0)

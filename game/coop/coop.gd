@@ -1,19 +1,19 @@
 extends Node3D
 # b48 LOCAL CO-OP (Bennett 2026-10-10): more riders on one device, each on their own controller.
 #
-# Joining: Pause > Add player (or the title's Local co-op). A controller that is not player 1's presses A, picks a game
+# Joining: Pause > Add player (or the title's Local co-op). A controller that is not player 1's presses Start, picks a game
 #   slot (its own Rabbit Bucks, ears and friendships grow while playing) or Guest, and gets a rider beside player 1.
 #   Its View / Back button (or "Remove" in the panel) leaves; the screen goes back to one view.
-# Devices: player 1 keeps the keyboard, the mouse, touch and pad 0 (the Steam Deck's own controls). Each other player owns
+# Devices: player 1 keeps the keyboard, the mouse, touch and the first controller used intentionally. Each other player owns
 #   one pad: its actions are runtime copies ("p2_jump", ...) bound to that device only; player 1's "any pad" bindings
-#   (a rebind) narrow to pad 0 while others play. project.godot is never touched.
+#   (a rebind) follow that controller. project.godot is never touched.
 # Views: split screen by default (up to six views on every device), or Settings > Display > Shared camera: one
 #   view framing everyone, with a calm hop back beside player 1 for whoever drifts too far.
 #   Player 1 keeps the root viewport's current camera (the world streams, the moon and labels follow it); in split mode a
 #   mirror of it renders into player 1's SubViewport and the root viewport's 3D is off. Every split view shares the
 #   World3D, at SPLIT_SCALE of the single view's 3D resolution, and the heavy screen effects (SDFGI, SSR, volumetric fog,
 #   far shadow cascades) are off until the split ends.
-# Calm rule: player 1 talks to people, starts missions and uses the menus. While a conversation, scene, menu or the map is
+# Calm rule: player 1 talks to people and starts missions; every controller can use the menus. While a conversation, scene, menu or the map is
 #   up, the screen is player 1's full view and every rider waits.
 # Rewards: everyone shares what the party earns. A player on a slot gets the same Rabbit Bucks, ears and friendship
 #   points as player 1 into that slot; a guest's earnings show for the session only.
@@ -27,7 +27,7 @@ const INK := Color(0.07, 0.045, 0.03)
 const TEXT := Color(0.97, 0.92, 0.83)
 const SPLIT_SCALE := 0.85     # each split view's 3D resolution vs the single view's
 const SPLIT_SCALE_MANY := 0.7 # b51: ... with 3–6 views (keeps smaller views cheaper)
-const DROP_IDLE := 12.0       # s: a drop-in chooser (a controller pressed A during play) closes if nothing happens
+const DROP_IDLE := 12.0       # s: a drop-in chooser (a controller pressed Start during play) closes if nothing happens
 const SPLIT_LOD := 1.5        # mesh LOD threshold (px) multiplier in split views
 const SPLIT_SHADOW_M := 120.0 # sun shadow reach while split
 const LEASH_SOFT := 30.0      # shared camera: m from player 1 before the "head back" note
@@ -43,7 +43,7 @@ var _party_view := -1 # -1 preference, 0 split race/option, 1 compact arena
 var _party_update_modes := {} # weak viewport references -> original update mode
 var _party_tag_sizes := {} # preserve split/exploration label sizes exactly
 var join_panel: Control
-var _choosers := {}           # device -> {sel, choices}: a pad that pressed A and is picking a slot
+var _choosers := {}           # device -> {sel, choices}: a pad that pressed Start and is picking a slot
 var _layer: CanvasLayer
 var _views: Control
 var _p1 := {}                 # player 1's split view: {box, vp, cam}
@@ -52,7 +52,7 @@ var _root3d_off := false
 var _fx := {}                 # the effects cut while split: their values before
 var _host_prev := {}
 var _p1_last := Vector3.INF
-var _narrowed: Array = []     # player 1's all-device pad events narrowed to pad 0 (restored when co-op ends)
+var _narrowed: Array = []     # original gameplay pad event devices (restored on scene exit)
 var _sync_t := 0.0
 var _save_t := 0.0
 var _shared_xf := Transform3D()
@@ -66,7 +66,12 @@ var _joy_axis_armed := {}
 var _toast_layer: CanvasLayer
 var _toast: PanelContainer
 var _why_t := 0                # msec: the last "can't join now" note from a drop-in press
-var _p1_press := {}           # button -> msec: pad 0's last press (a mirror device is ignored)     # device -> bool: the stick returned to centre since the last chooser step
+var guest_wardrobe: Control
+var _wardrobe_layer: CanvasLayer
+var _wardrobe_queue: Array[int] = []
+var _wardrobe_index := -1
+var _wardrobe_was_paused := false
+var _wardrobe_focus: WeakRef
 
 # Party Mode shares local riders, input and cameras with exploration co-op.
 # Six seats everywhere; each additional rider still needs its own controller.
@@ -113,8 +118,33 @@ func _init():
 	process_priority = 100          # after the riders: the shared camera and the mirrors see this frame's poses
 	process_physics_priority = 100
 	shared = shared_pref()
+	if host_device() >= 0: _narrow_p1()
+
+func _ready():
+	Input.joy_connection_changed.connect(_joy_connection_changed)
+
+func _joy_connection_changed(device: int, connected: bool):
+	if connected: return
+	if _choosers.has(device):
+		_choosers.erase(device)
+		_joy_axis_armed.erase(device)
+		_publish_pads()
+		_refresh_join()
+	for member in members.duplicate():
+		if int(member.device) == device:
+			for action in InputMap.get_actions():
+				if String(action).begins_with("p%d_" % member.index): Input.action_release(action)
+			leave(member.index)
+	if device != host_device(): return
+	Engine.remove_meta("coop_host_device")
+	_widen_p1()
+	_narrow_p1()
+	for action in InputMap.get_actions():
+		if not String(action).begins_with("ui_") and not _local_action(String(action)):
+			Input.action_release(action)
 
 func _exit_tree():
+	_widen_p1()
 	_release_pads()
 
 # --- queries ------------------------------------------------------------------------------------------------------
@@ -197,7 +227,7 @@ func _pads() -> Array:
 	return out
 
 func _publish_pads():
-	Engine.set_meta("coop_pads", _pads())  # ui/controller_ui.gd ignores these pads (player 1 owns the menus)
+	Engine.set_meta("coop_pads", _pads())  # gameplay belongs to these devices; shared menus accept them too
 
 func _release_pads():
 	if Engine.has_meta("coop_pads"): Engine.remove_meta("coop_pads")
@@ -206,21 +236,45 @@ static func _local_action(action: String) -> bool:
 	var end := action.find("_")
 	return action.begins_with("p") and end > 1 and action.substr(1,end-1).is_valid_int() and int(action.substr(1,end-1)) >= 2
 
+# Engine metadata lasts through title -> save-slot scene reloads, but not a new game process.
+static func host_device() -> int:
+	return int(Engine.get_meta("coop_host_device", -1))
+
+func _claim_host(device: int):
+	if device < 0 or host_device() >= 0: return
+	Engine.set_meta("coop_host_device", device)
+	_narrow_p1()
+
+func _intentional_pad(e: InputEvent) -> bool:
+	if e is InputEventJoypadButton: return e.pressed
+	return e is InputEventJoypadMotion and e.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y] and absf(e.axis_value) > 0.6
+
 func _narrow_p1():
+	var device := host_device()
+	if device < 0:
+		if members.is_empty(): return
+		device = 2147483647  # keep guests isolated while P1 waits for a replacement controller
 	for a in InputMap.get_actions():
-		if _local_action(String(a)): continue
+		if String(a).begins_with("ui_") or _local_action(String(a)): continue
 		for e in InputMap.action_get_events(a):
-			if (e is InputEventJoypadButton or e is InputEventJoypadMotion) and e.device == -1:
-				e.device = 0
-				_narrowed.append(e)
-	if not _narrowed.is_empty(): Engine.set_meta("coop_narrowed", _narrowed.duplicate())
+			if not (e is InputEventJoypadButton or e is InputEventJoypadMotion): continue
+			if e.device == device: continue
+			if not _narrowed.any(func(original): return original.event == e):
+				_narrowed.append({"event": e, "device": e.device})
+			e.device = device
 
 func _widen_p1():
-	_narrowed.append_array(Engine.get_meta("coop_narrowed", []))  # narrowed on the title, before the slot's scene reload
-	if Engine.has_meta("coop_narrowed"): Engine.remove_meta("coop_narrowed")
-	for e in _narrowed:
-		if is_instance_valid(e): e.device = -1
+	for original in _narrowed:
+		if is_instance_valid(original.event): original.event.device = original.device
 	_narrowed.clear()
+
+# Consuming an event does not clear Input's already updated polled gameplay actions.
+func _release_gameplay(e: InputEvent, prefix: String = ""):
+	for action in InputMap.get_actions():
+		var name := String(action)
+		if name.begins_with("ui_"): continue
+		if prefix != "" and not name.begins_with(prefix): continue
+		if e.is_action(action): Input.action_release(action)
 
 func _make_actions(index: int, device: int):
 	var pre := "p%d_" % index
@@ -261,7 +315,11 @@ func _slot_choices() -> Array:
 	return out
 
 func join(device: int, slot: int) -> Dictionary:
-	if device <= 0 or why_not() != "" or device in members.map(func(m): return m.device): return {}
+	if device < 0 or device == host_device() or why_not() != "" or device in members.map(func(m): return m.device): return {}
+	# Direct programmatic joins keep the existing host-zero convention if no pad has claimed P1.
+	if host_device() < 0:
+		if device == 0: return {}
+		_claim_host(0)
 	var index := _free_index()
 	if index < 0: return {}
 	var m := {"index": index, "device": device, "rider": null, "slot": slot, "save": {}, "earned": 0, "dirty": false, "far_t": 0.0}
@@ -270,6 +328,7 @@ func join(device: int, slot: int) -> Dictionary:
 		var d = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 		if d is Dictionary and path != main.SAVE: m.save = d
 		else: m.slot = 0
+	m.appearance = PLAYER.saved_look(m.save) if not m.save.is_empty() else _guest_look(index)
 	if members.is_empty():
 		_narrow_p1()
 		_host_prev = {}
@@ -280,7 +339,7 @@ func join(device: int, slot: int) -> Dictionary:
 		_spawn(m)
 	else:  # on the title: the rider arrives with the world (the slot load reloads the scene; the tree keeps this list)
 		var pend: Array = get_tree().get_meta("coop_pending", [])
-		pend.append({"device": device, "slot": m.slot})
+		pend.append({"device": device, "slot": m.slot, "appearance": m.appearance})
 		get_tree().set_meta("coop_pending", pend)
 	_snapshot()
 	_refresh_join()
@@ -290,8 +349,82 @@ func restore_pending():
 	var pend: Array = get_tree().get_meta("coop_pending", [])
 	get_tree().remove_meta("coop_pending")
 	for p in pend:
-		if Input.get_connected_joypads().has(int(p.device)) or DisplayServer.get_name() == "headless":
-			join(int(p.device), int(p.slot))
+		if _pending_device_connected(int(p.device)):
+			var existing: Array = members.filter(func(m): return int(m.device) == int(p.device))
+			var member: Dictionary = existing[0] if not existing.is_empty() else join(int(p.device), int(p.slot))
+			if member.is_empty(): continue
+			if p.get("appearance") is Dictionary: member.appearance = PLAYER.normalize(p.appearance)
+			if not is_instance_valid(member.rider) and main.me(): _spawn(member)
+			if is_instance_valid(member.rider): member.rider.appearance = member.appearance
+
+func _pending_device_connected(device: int) -> bool:
+	return Input.get_connected_joypads().has(device) or DisplayServer.get_name() == "headless"
+
+func _join_with_wardrobe(device: int, slot: int) -> Dictionary:
+	var member := join(device, slot)
+	if not member.is_empty():
+		_wardrobe_queue.append(int(member.index))
+		_open_next_wardrobe.call_deferred()
+	return member
+
+func _open_next_wardrobe():
+	if is_instance_valid(guest_wardrobe) or _wardrobe_queue.is_empty(): return
+	var index: int = _wardrobe_queue.pop_front()
+	var matches := members.filter(func(m): return int(m.index) == index)
+	if matches.is_empty():
+		_open_next_wardrobe.call_deferred()
+		return
+	var member: Dictionary = matches[0]
+	if not is_instance_valid(_wardrobe_layer):
+		_wardrobe_layer = CanvasLayer.new()
+		_wardrobe_layer.name = "GuestWardrobes"
+		_wardrobe_layer.layer = 30
+		add_child(_wardrobe_layer)
+	_wardrobe_was_paused = get_tree().paused
+	var focused := get_viewport().gui_get_focus_owner()
+	_wardrobe_focus = weakref(focused) if focused else null
+	get_tree().paused = true
+	_wardrobe_index = index
+	guest_wardrobe = load("res://ui/wardrobe.gd").new(main.menus, member.appearance, {"guest_player": index, "pad_device": member.device, "foreign_pad": _wardrobe_foreign_input})
+	guest_wardrobe.add_to_group("coop_wardrobe")
+	guest_wardrobe.done.connect(func(look):
+		_commit_member_look(member, look)
+		_close_guest_wardrobe())
+	guest_wardrobe.cancelled.connect(_close_guest_wardrobe)
+	_wardrobe_layer.add_child(guest_wardrobe)
+
+func _commit_member_look(member: Dictionary, look: Dictionary):
+	if not members.has(member): return
+	member.appearance = PLAYER.normalize(look)
+	if is_instance_valid(member.rider): member.rider.appearance = member.appearance
+	if int(member.slot) > 0 and not member.save.is_empty():
+		member.save.appearance = member.appearance.duplicate(true)
+		member.save.outfit = member.appearance.outfit
+		member.dirty = true
+		_save_member(member)
+	var pending: Array = get_tree().get_meta("coop_pending", [])
+	for entry in pending:
+		if int(entry.device) == int(member.device): entry.appearance = member.appearance.duplicate(true)
+
+func _close_guest_wardrobe():
+	if is_instance_valid(guest_wardrobe):
+		guest_wardrobe.remove_from_group("coop_wardrobe")
+		guest_wardrobe.queue_free()
+	guest_wardrobe = null
+	_wardrobe_index = -1
+	get_tree().paused = _wardrobe_was_paused
+	var focused: Control = _wardrobe_focus.get_ref() if _wardrobe_focus else null
+	if is_instance_valid(focused) and focused.is_inside_tree(): focused.grab_focus.call_deferred()
+	_wardrobe_focus = null
+	_open_next_wardrobe.call_deferred()
+
+func _wardrobe_foreign_input(event: InputEvent):
+	if not (event is InputEventJoypadButton or event is InputEventJoypadMotion): return
+	_release_gameplay(event)
+	# Other controllers may explicitly join and wait their turn without editing this rider.
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START:
+		if event.device != host_device() and event.device not in _pads() and why_not() == "":
+			_join_with_wardrobe(event.device, 0)
 
 func _guest_look(index: int) -> Dictionary:
 	var looks := [{}, {}, {"build": "female", "outfit": "cycling", "hair": "ponytail", "hair_colour": 2, "skin_tone": 2},
@@ -309,7 +442,7 @@ func _spawn(m: Dictionary):
 	p.name = "Local%d" % m.index
 	p.coop_index = m.index
 	p.input_prefix = "p%d_" % m.index
-	p.appearance = PLAYER.saved_look(m.save) if not m.save.is_empty() else _guest_look(m.index)
+	p.appearance = m.get("appearance", PLAYER.saved_look(m.save) if not m.save.is_empty() else _guest_look(m.index))
 	p.free_play = main.free_play()
 	p.position = _beside_spot(m.index, []) if host else Vector3.ZERO  # never inside player 1, even for one tick
 	p.set_meta("coop_color", COLORS[m.index - 1])
@@ -329,8 +462,14 @@ func _spawn(m: Dictionary):
 	print("COOP joined player=%d device=%d slot=%d" % [m.index, m.device, m.slot])
 
 func leave(index: int):
+	_wardrobe_queue.erase(index)
+	if _wardrobe_index == index: _close_guest_wardrobe()
 	for m in members.duplicate():
 		if m.index != index: continue
+		if get_tree().has_meta("coop_pending"):
+			var pending: Array = get_tree().get_meta("coop_pending", []).filter(func(entry): return int(entry.device) != int(m.device))
+			if pending.is_empty(): get_tree().remove_meta("coop_pending")
+			else: get_tree().set_meta("coop_pending", pending)
 		_save_member(m)
 		if is_instance_valid(m.rider): m.rider.queue_free()
 		if m.get("cam") and is_instance_valid(m.cam): m.cam.queue_free()
@@ -349,11 +488,13 @@ func leave(index: int):
 	_refresh_join()
 
 func leave_all():
+	_wardrobe_queue.clear()
+	if is_instance_valid(guest_wardrobe): _close_guest_wardrobe()
 	for m in members.duplicate(): leave(m.index)
 	if get_tree() and get_tree().has_meta("coop_pending"): get_tree().remove_meta("coop_pending")
 
 func _end():
-	_widen_p1()
+	# Keep P1 ownership when the last guest leaves.
 	_release_pads()
 	_set_split(false)
 	_split_fx(false)
@@ -427,7 +568,8 @@ func _refresh_join():
 	if why != "" and _choosers.is_empty():
 		body.text = why
 	else:
-		body.text = "On another controller, press A to join (up to %d players). Player 1 keeps the keyboard and the first controller, talks to people and starts missions. Everyone shares the Rabbit Bucks." % max_players()
+		body.text = "On another controller, press Start to join (up to %d players). Player 1 keeps the keyboard and the first controller used, talks to people and starts missions. Everyone shares the Rabbit Bucks." % max_players()
+	if _party_join(): body.text = "On another controller, press Start to join Party Mode (up to %d players). Everyone gets equal gear; all controllers can use the menus." % max_players()
 	col.add_child(body)
 	col.add_child(pad_row())
 	var p1row := HBoxContainer.new()
@@ -486,7 +628,7 @@ func _refresh_join():
 		swo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		open.add_child(swo)
 		var lo := Label.new()
-		lo.text = "Player %d · open: press A on a controller" % i
+		lo.text = "Player %d · open: press Start on a controller" % i
 		lo.add_theme_color_override("font_color", Color(TEXT, 0.6))
 		open.add_child(lo)
 		col.add_child(open)
@@ -511,35 +653,50 @@ func _next_chooser_index() -> int:
 		if i not in used: return i
 	return -1
 
+func _party_join() -> bool:
+	if get_tree().has_meta("party_pending") or (main and bool(main.get("party_session"))): return true
+	var party := main.get_node_or_null("Party") if main else null
+	return party != null and (party.engaged() or is_instance_valid(party.panel))
+
 func _input(e: InputEvent):
 	if not (e is InputEventJoypadButton or e is InputEventJoypadMotion): return
 	var dev: int = e.device
-	if dev == 0 and e is InputEventJoypadButton and e.pressed:
-		_p1_press[e.button_index] = Time.get_ticks_msec()
-		for d in _choosers.keys():  # ... and the other order: a chooser pad 0 echoed a moment later was a mirror
-			if _choosers[d].btn == e.button_index and Time.get_ticks_msec() - int(_choosers[d].t) < 120:
-				_choosers.erase(d)
-				_publish_pads()
-				_refresh_join()
+	if host_device() < 0 and dev not in _pads() and _intentional_pad(e):
+		_claim_host(dev)
+		if get_node("/root/ControllerUI").blocks_gameplay(): _release_gameplay(e)
+		else:
+			# Input already processed this event against the previous map; apply its newly owned action once.
+			for action in InputMap.get_actions():
+				if not String(action).begins_with("ui_") and not _local_action(String(action)) and e.is_action_pressed(action):
+					Input.action_press(action, e.get_action_strength(action))
+		return  # the first controller belongs to P1, including a touchscreen-started game
+	var screen: Node = get_node("/root/ControllerUI").screen()
+	var menu_open := screen != null
+	var party_join_allowed := _party_join() and (not menu_open or screen.name == "PartyGames" or is_instance_valid(join_panel))
+	if menu_open and screen.name not in ["ConcertTrack", "ParadeTrack"]: _release_gameplay(e)
 	if dev in members.map(func(m): return m.device):
-		# Results ballots belong to each rider, while their pads remain isolated
-		# from Player 1's menus. Route before the general co-op event consume.
 		var party := main.get_node_or_null("Party") if main else null
-		if party and party.state.get("phase", "") == "results" and party.state.get("vote_open", false):
+		if party and party.state.get("phase", "") == "results" and party.state.get("vote_open", false) and not menu_open:
 			party._input(e)
-		# A co-op pad drives its rider through its own "pN_" actions (Input's state is already updated): the event itself
-		# never reaches player 1's screens (raw button reads in menus, mini-games, the map). In the join panel, View leaves.
+			_release_gameplay(e)
+			return
 		if is_instance_valid(join_panel) and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_BACK:
 			for m in members:
 				if m.device == dev:
 					leave(m.index)
 					break
+			get_viewport().set_input_as_handled()
+			return
+		if menu_open:
+			return  # shared UI gets the event; its gameplay aliases stay released
+		if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START and main and main.menus:
+			_release_gameplay(e)
+			main.menus.toggle_pause()
 		get_viewport().set_input_as_handled()
 		return
-	if dev == 0: return
-	# b51 drop-in: during play (no join panel open) an extra controller pressing A opens a small toast picker
-	if not is_instance_valid(join_panel) and not _drop_in_ok(): return
+	if dev == host_device(): return
 	if _choosers.has(dev):
+		_release_gameplay(e)
 		var ch: Dictionary = _choosers[dev]
 		var step := 0
 		if e is InputEventJoypadButton and e.pressed:
@@ -548,7 +705,7 @@ func _input(e: InputEvent):
 				JOY_BUTTON_DPAD_DOWN: step = 1
 				JOY_BUTTON_A, JOY_BUTTON_START:
 					_choosers.erase(dev)
-					join(dev, int(ch.choices[ch.sel].slot))
+					_join_with_wardrobe(dev, int(ch.choices[ch.sel].slot))
 					_refresh_toast()
 				JOY_BUTTON_B:
 					_choosers.erase(dev)
@@ -565,24 +722,31 @@ func _input(e: InputEvent):
 			_refresh_join()
 		get_viewport().set_input_as_handled()
 		return
-	# A mirror of player 1's own controls (the Deck's built-in pad seen twice, Steam's virtual pad + the raw device) presses
-	# with pad 0 in the same instant: never a new player.
-	if e is InputEventJoypadButton and e.pressed and Time.get_ticks_msec() - int(_p1_press.get(e.button_index, -100000)) < 120: return
-	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_A, JOY_BUTTON_START] and why_not() != "" and not is_instance_valid(join_panel):
+	# Start is an explicit opt-in; A remains ordinary menu acceptance and gameplay.
+	if menu_open and not is_instance_valid(join_panel) and not party_join_allowed:
+		_release_gameplay(e)
+		return
+	if not is_instance_valid(join_panel) and not party_join_allowed and not _drop_in_ok(): return
+	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START and why_not() != "" and not is_instance_valid(join_panel):
 		if Time.get_ticks_msec() - _why_t > 4000:
 			_why_t = Time.get_ticks_msec()
 			main.msg = "Local players are off while playing online." if online() else why_not()
 		return
-	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_A, JOY_BUTTON_START] and why_not() == "":
+	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START and why_not() == "":
 		var index := _next_chooser_index()
 		if index < 0 or members.size() + _choosers.size() + 1 >= max_players(): return
+		_release_gameplay(e)
+		if _party_join():
+			_join_with_wardrobe(dev, 0)
+			get_viewport().set_input_as_handled()
+			return
 		_choosers[dev] = {"index": index, "sel": 0, "choices": _slot_choices(), "btn": e.button_index, "t": Time.get_ticks_msec()}
 		_publish_pads()
 		_refresh_join()
 		get_viewport().set_input_as_handled()
 
 const PAD_GLYPH = preload("res://coop/pad_glyph.gd")
-# The six seats as controller glyphs: P1-P6 in their colors, filled = playing, pulsing outline = press A to join.
+# The six seats as controller glyphs: P1-P6 in their colors, filled = playing, pulsing outline = press Start to join.
 func pad_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.name = "Seats"
@@ -592,7 +756,7 @@ func pad_row() -> HBoxContainer:
 	for d in _choosers: picking[int(_choosers[d].index)] = true
 	for i in range(1, max_players() + 1):
 		var taken := i == 1 or members.any(func(m): return m.index == i)
-		var text := "P%d" % i if taken else ("Choosing" if picking.has(i) else "Press A")
+		var text := "P%d" % i if taken else ("Choosing" if picking.has(i) else "Press Start")
 		var g := PAD_GLYPH.new(COLORS[i - 1], taken, text)
 		g.name = "Seat%d" % i
 		row.add_child(g)
@@ -603,7 +767,7 @@ func _drop_in_ok() -> bool:
 	if main.menus and main.menus.title_ui != null: return false
 	return not get_tree().paused
 
-# The drop-in picker: a small panel at the top of the screen, one block per controller that pressed A during play.
+# The drop-in picker: a small panel at the top of the screen, one block per controller that pressed Start during play.
 func _refresh_toast():
 	var want := not _choosers.is_empty() and not is_instance_valid(join_panel)
 	if not want:
@@ -681,7 +845,7 @@ func _want_full() -> bool:
 	if main == null or not main.world_ready or main.begin_pending or main.me() == null: return true
 	if get_tree().paused or main.freecam: return true
 	if main.cutscenes and main.cutscenes.active(): return true
-	if ControllerUI.blocks_gameplay(): return true
+	if get_node("/root/ControllerUI").blocks_gameplay(): return true
 	if main.map and main.map.visible: return true
 	if main.lifestyle and main.lifestyle.inside: return true
 	if main.content and main.content.get("photo_cam") != null: return true
@@ -690,6 +854,11 @@ func _want_full() -> bool:
 	return false
 
 func _process(dt: float):
+	_sync_t -= dt
+	var sync := _sync_t <= 0.0
+	if sync:
+		_sync_t = 1.0
+		_narrow_p1()
 	_tick_drop_in()
 	if members.is_empty() or main == null: return
 	if online():
@@ -704,10 +873,7 @@ func _process(dt: float):
 	if _split: _layout()
 	_mirror_p1()
 	_tick_pills()
-	_sync_t -= dt
-	if _sync_t <= 0.0:
-		_sync_t = 1.0
-		_narrow_p1()
+	if sync:
 		_sync_views()
 		_share()
 		_keep_vehicle_detail()
@@ -726,7 +892,7 @@ func _physics_process(dt: float):
 	var competing: bool = party != null and party.engaged()
 	var jumped := not competing and _p1_last.is_finite() and at.distance_to(_p1_last) > TELEPORT_M
 	_p1_last = at
-	var paused_world: bool = ControllerUI.blocks_gameplay() or (main.cutscenes != null and main.cutscenes.active())
+	var paused_world: bool = get_node("/root/ControllerUI").blocks_gameplay() or (main.cutscenes != null and main.cutscenes.active())
 	for m in members:
 		var r: Node3D = m.rider
 		if not is_instance_valid(r): continue
@@ -1202,7 +1368,7 @@ func _tick_pills():
 	var party := main.get_node_or_null("Party")
 	var competing: bool = party != null and party.engaged()
 	var results: bool = competing and party.state.get("phase","")=="results"
-	var waiting: bool = ControllerUI.blocks_gameplay() or (main.cutscenes and main.cutscenes.active())
+	var waiting: bool = get_node("/root/ControllerUI").blocks_gameplay() or (main.cutscenes and main.cutscenes.active())
 	for m in members:
 		m.note_t = maxf(0.0, float(m.get("note_t", 0.0)) - dt)
 		var note := String(m.get("note", "")) if m.note_t > 0.0 else ""
@@ -1322,6 +1488,7 @@ func _share():
 	_snapshot()
 
 func _save_member(m: Dictionary):
+	if main and bool(main.get("party_session")): return
 	if m.slot <= 0 or m.save.is_empty() or not m.dirty: return
 	var path := "user://slot_%d.json" % m.slot
 	if path == main.SAVE: return
@@ -1331,5 +1498,6 @@ func _save_member(m: Dictionary):
 		m.dirty = false
 
 func save_profiles():
+	if main and bool(main.get("party_session")): return
 	_share()
 	for m in members: _save_member(m)

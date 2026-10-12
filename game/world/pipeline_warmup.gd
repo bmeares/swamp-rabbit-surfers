@@ -173,6 +173,9 @@ static func run(tree: SceneTree, root: Node) -> void:
 	var cam := Camera3D.new()
 	cam.name = &"PipelineWarmupCam"
 	root.add_child(cam)
+	# The streaming world follows the active camera. Keep warm-up at the rider
+	# instead of briefly loading a second region around the origin.
+	if is_instance_valid(prev): cam.global_transform = prev.global_transform
 	cam.make_current()
 	var t0 := Time.get_ticks_msec()
 	var p0 := _pipes()

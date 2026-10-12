@@ -507,8 +507,10 @@ func _on_peer(id: int):
 	world_state.rpc_id(id, _state())
 
 func _on_gone(id: int):
+	if is_instance_valid(riding_with) and str(riding_with.name) == str(id): hop_off()
 	names.erase(id)
-	main()._on_left(id)
+	var m := main()
+	if is_instance_valid(m): m._on_left(id)
 
 # --- host-authoritative world state ---------------------------------------------------------------
 
@@ -659,8 +661,9 @@ func _physics_process(dt):
 	var m := main()
 	if m == null: return
 	var me: Node3D = m.me()
-	if riding_with and me:  # passenger: glued to the driver's seat
-		if not is_instance_valid(riding_with) or riding_with.mode != "trishaw":
+	if typeof(riding_with) == TYPE_OBJECT and me == null: riding_with = null
+	if typeof(riding_with) == TYPE_OBJECT and me:  # includes a peer freed outside _on_gone
+		if not is_instance_valid(riding_with) or not riding_with.is_inside_tree() or riding_with.mode != "trishaw":
 			hop_off()
 		else:
 			me.global_transform = riding_with.global_transform * Transform3D(Basis(), PLAYER.trishaw_seat() + Vector3.DOWN * PLAYER.SEAT_HIP)  # trishaw `seat`
@@ -683,7 +686,8 @@ func _physics_process(dt):
 			races.erase("cafe")
 
 func hop_off():
-	var me: Node3D = main().me()
+	var m := main()
+	var me: Node3D = m.me() if is_instance_valid(m) else null
 	riding_with = null
 	if me:
 		me.parked = false

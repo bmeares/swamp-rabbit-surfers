@@ -144,7 +144,7 @@ func commit(text := ""):
 	else:
 		main.save = s
 		if text != "": main.msg = text
-		if "SAVE" in main:
+		if "SAVE" in main and not bool(main.get("party_session")):
 			var f := FileAccess.open(main.SAVE, FileAccess.WRITE)
 			if f: f.store_string(JSON.stringify(main.save))
 

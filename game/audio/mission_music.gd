@@ -1,4 +1,7 @@
 extends Node
+# Ben Lord's recording is quieter than the ambient score after the mission mix gain.
+# +6 dB brings it to about -29.8 LUFS before the user's Music/Master settings.
+const TRACK_TRIM_DB := {"gymnopedie": 6.0}
 var main: Node
 var player := AudioStreamPlayer.new()
 var selected := ""
@@ -27,5 +30,6 @@ func _process(dt):
 	var talking: bool = main.content and main.content.talk.visible
 	var au := get_node_or_null("/root/Audio")
 	var yield_to_story: bool = au != null and au.music != null and (not au.music._stack.is_empty() or au.music._ext)  # b37: one music source at a time
-	player.volume_db = move_toward(player.volume_db,-80 if yield_to_story else (-19 if talking else -9),dt*(30 if yield_to_story else 20))
+	var target_db: float = (-19.0 if talking else -9.0) + float(TRACK_TRIM_DB.get(selected, 0.0))
+	player.volume_db = move_toward(player.volume_db,-80 if yield_to_story else target_db,dt*(30 if yield_to_story else 20))
 	player.stream_paused = get_tree().paused

@@ -450,7 +450,6 @@ func _physics_process(dt: float):
 		census(false)
 	var t1 := Time.get_ticks_usec()
 	var pos := Vector2(player.global_position.x, player.global_position.z)
-	_gather_riders(dt)
 	_lod_now = fmod(Time.get_ticks_msec() / 1000.0, 20000.0)
 	for k in far:
 		far[k].mat.set_shader_parameter("now", _lod_now)
@@ -934,7 +933,7 @@ func _next_sidewalk(a: Dictionary, end: Vector2, incoming: Vector2) -> bool:
 	a.rang.clear()
 	return true
 
-func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2, far := false):  # far: beyond NEAR + 20 m, unseen: no passing, bells, furniture or player avoidance
+func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2, far := false):  # far: beyond NEAR + 20 m, unseen: no passing, bells or furniture avoidance
 	if _world == null or not is_instance_valid(_world):
 		_world = main.get_node_or_null("World")
 	var l: Dictionary = lines[a.kind][a.li]
@@ -964,15 +963,11 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2, far := fa
 				bell.emit(a)
 			if a.kind != "trail" and ahead < 2.5:
 				target = minf(target, b.v)  # sidewalks, bike lanes: no room to pass, follow
-	var threat := false
-	if not far:  # b52: step away from every rider's predicted line (was: always to the right, into a rider passing there)
-		var tg: float = _yield_riders(a, f, pass_)
-		threat = tg >= 0.0
-		if threat: target *= tg
-	if not threat:
-		a.aside = maxf(0.0, a.aside - dt * 0.3)
-		if a.aside <= 0.0: a.aside_dir = 0
-	a.shift = move_toward(a.shift, pass_ + a.aside * float(a.get("aside_dir", 0)), dt * (1.5 if threat else 1.2))
+	# Pedestrians keep their own route and pace when a player passes.
+	# Only other NPCs influence overtaking; player collision moves the player.
+	a.aside = 0.0
+	a.aside_dir = 0
+	a.shift = move_toward(a.shift, pass_, dt * 1.2)
 	if a.pause > 0.0:
 		a.pause -= dt
 		target = 0.0
@@ -1021,82 +1016,6 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2, far := fa
 	if a.t < 0.0:  # cyclists alternate pedaling and coasting
 		a.t = rng.randf_range(2, 6)
 		a.coast = rng.randf() < 0.35
-
-# b52 rider avoidance. _rp/_rv: every rider's xz and smoothed xz velocity this tick (local, co-op P1-P4, online),
-# filled once a physics tick by _gather_riders. For a line agent: find the rider whose predicted closest approach (both
-# moving straight for up to YIELD_T s) comes within YIELD_R; commit to the side away from that rider's line (head-on,
-# within YIELD_DEAD: keep right, US convention) and keep it until the agent is back in its lane (no flip-flop, never
-# back across the rider's line). Cornered (path edge) or the rider swerved onto the committed side: stand still.
-# Returns the speed factor while yielding (0 stands still), or -1.0 when no rider threatens.
-const YIELD_T := 1.6
-const YIELD_R := 2.4
-const YIELD_DEAD := 0.35
-const YIELD_CLEAR := 1.1
-const YIELD_EDGE := {"sidewalk": 1.25, "trail": 2.3, "bike": 1.3}
-var _rp := PackedVector2Array()
-var _rv := PackedVector2Array()
-var _rprev := {}  # rider instance id -> [xz, smoothed velocity]
-
-func _gather_riders(dt: float):
-	_rp.resize(0)
-	_rv.resize(0)
-	if main == null or dt <= 0.0: return
-	var rs: Array = []
-	if "players" in main and main.players: rs.append_array(main.players.get_children())
-	if main.get("coop") and is_instance_valid(main.coop) and main.coop.has_method("riders"):
-		rs.append_array(main.coop.riders())
-	if _rprev.size() > 24: _rprev.clear()
-	for r in rs:
-		if not is_instance_valid(r) or not (r is Node3D) or not r.is_inside_tree(): continue
-		var q := Vector2(r.global_position.x, r.global_position.z)
-		if _rp.has(q): continue  # the same rider listed twice
-		var id: int = r.get_instance_id()
-		var v := Vector2.ZERO
-		if _rprev.has(id):
-			var pv: Array = _rprev[id]
-			var raw: Vector2 = (q - pv[0]) / dt
-			v = Vector2.ZERO if raw.length() > 30.0 else (pv[1] as Vector2).lerp(raw.limit_length(16.0), 0.35)  # a teleport resets
-			pv[0] = q
-			pv[1] = v
-		else:
-			_rprev[id] = [q, v]
-		_rp.append(q)
-		_rv.append(v)
-
-func _yield_riders(a: Dictionary, f: Vector2, pass_: float) -> float:
-	var rgt := GEO.right(f)
-	var mv: Vector2 = f * float(a.v)
-	var best := INF
-	var lat := 0.0
-	var tc := 0.0
-	for i in _rp.size():
-		var r: Vector2 = _rp[i] - a.xz
-		if r.length_squared() > 400.0: continue
-		var w: Vector2 = _rv[i] - mv
-		var ww := w.length_squared()
-		var t := 0.0 if ww < 0.01 else clampf(-r.dot(w) / ww, 0.0, YIELD_T)
-		var c: Vector2 = r + w * t
-		var d := c.length()
-		if d < YIELD_R and d + t < best:
-			best = d + t
-			lat = c.dot(rgt)  # +: the rider's predicted line passes on this agent's right
-			tc = t
-	if best == INF: return -1.0
-	var dir: int = int(a.get("aside_dir", 0))
-	var conflict := false
-	if dir == 0 or a.aside < 0.25:  # not committed (or barely moved): choose
-		dir = 1 if absf(lat) < YIELD_DEAD else (-1 if lat > 0.0 else 1)
-	elif dir * lat > YIELD_DEAD:
-		conflict = true  # the rider swerved onto our side after we moved: hold, never cross back over their line
-	a.aside_dir = dir
-	var moved := maxf(0.0, (float(a.shift) - pass_) * dir)  # how far it has already eased toward that side
-	var s := moved + clampf(YIELD_CLEAR + dir * lat, 0.0, 1.5)  # lat is measured from where it stands now
-	var room: float = float(YIELD_EDGE.get(a.kind, 1.25)) - (float(a.lane) + pass_) * dir
-	s = clampf(s, 0.3, maxf(room, 0.3))
-	if not conflict: a.aside = maxf(a.aside, s)
-	var clear := absf(lat - dir * maxf(0.0, float(a.aside) - moved))  # predicted gap once it has finished easing
-	if conflict or clear < 0.9: return 0.0  # cornered: stand and let them by
-	return 0.3 if tc < 0.6 and clear < 1.3 else (0.6 if tc < 1.0 else 1.0)
 
 func _move_free(a: Dictionary, dt: float):
 	if a.type in ["diner", "table", "browser"]:
@@ -1242,7 +1161,7 @@ func greet(a: Dictionary):
 	else:
 		say(a, GREET[0] if clock().hour < 12 else GREET[1 + rng.randi() % 3])
 
-func _unhandled_input(e: InputEvent):  # the player's bell (Audio rings it): the agents ahead wave and make room
+func _unhandled_input(e: InputEvent):  # Audio rings the player's bell; pedestrian routes remain independent.
 	if preload("res://party/input_guard.gd").competition_active(main): return
 	if e.is_action_pressed("bell") and not e.is_echo() and player and player.get("mode") in ["bike", "ebike", "skates", "trishaw"]:
 		bell_heard()
@@ -1250,16 +1169,8 @@ func _unhandled_input(e: InputEvent):  # the player's bell (Audio rings it): the
 		pedicab.toggle_phone()
 
 func bell_heard():
-	var ppos := Vector2(player.global_position.x, player.global_position.z)
-	var fwd := Vector2(-player.global_basis.z.x, -player.global_basis.z.z).normalized()  # sound round 2: only NPCs within 6 m ahead
-	for a in agents:
-		if a.xz.distance_to(ppos) < 6.0 and (a.xz - ppos).dot(fwd) > 0.0:
-			a.aside = 1.0
-			if int(a.get("aside_dir", 0)) == 0 and a.kind != "" and a.li >= 0:  # b52: away from the ringer's side
-				var lat: float = (ppos - a.xz).dot(GEO.right(GEO.tangent(lines[a.kind][a.li], a.s) * a.dir))
-				a.aside_dir = 1 if absf(lat) < YIELD_DEAD else (-1 if lat > 0.0 else 1)
-			stats.bell_waves += 1
-			greet(a)
+	# A bell remains audible, but does not make pedestrians dodge or stop.
+	pass
 
 func _chat(dt: float):  # rare resident lines from the neighborhood profile
 	_chat_t -= dt

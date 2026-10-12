@@ -116,7 +116,8 @@ func commit():
 		main.set_save.rpc_id(uid, s, main.msg)
 	else:
 		main.save.journal = journal()
-		FileAccess.open(main.SAVE, FileAccess.WRITE).store_string(JSON.stringify(main.save))
+		if not bool(main.get("party_session")):
+			FileAccess.open(main.SAVE, FileAccess.WRITE).store_string(JSON.stringify(main.save))
 
 # --- place and time words --------------------------------------------------------------------------
 

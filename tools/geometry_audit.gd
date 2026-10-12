@@ -523,7 +523,7 @@ func ground(keys: Array, keep_pt: Callable) -> void:
 						while z <= z1:
 							var p := Vector2(x, z)
 							if Geometry2D.is_point_in_polygon(p, tri) and keep_pt.call(p):
-								cells.get_or_add(Vector2i(floori(x), floori(z)), []).append([_plane_y(a, b, c, p), layer, node.get_instance_id(), si])
+								cells.get_or_add(Vector2i(floori(x), floori(z)), []).append([_plane_y(a, b, c, p), layer, node.get_instance_id(), si, tri])
 							z += 1.0
 						x += 1.0
 	stats.ground_tris = n_tris
@@ -542,6 +542,7 @@ func ground(keys: Array, keep_pt: Callable) -> void:
 				if absf(l[i][0] - l[j][0]) >= 0.012: continue
 				var ka: String = l[i][1]
 				var kb: String = l[j][1]
+				if ka == kb and not _ground_triangles_overlap(l[i][4],l[j][4]): continue
 				var key := (ka + "|" + kb) if ka < kb else (kb + "|" + ka)
 				var e: Array = pairs_z.get_or_add(key, [0, Vector2(cell), l[i][0], {}])
 				e[0] += 1
@@ -560,6 +561,13 @@ func ground(keys: Array, keep_pt: Callable) -> void:
 		var u: Array = under[name]
 		if u[0] >= 2:
 			_finding("ground_under", float(u[0]) * 0.5, u[1], [name], "%d m2 of %s under the terrain (max %.2f m)" % [u[0], name, u[2]])
+
+# Point-in-polygon includes boundary tolerance. Adjacent draped triangles can
+# both contain a sample on their shared edge without duplicating any surface.
+static func _ground_triangles_overlap(a: PackedVector2Array, b: PackedVector2Array) -> bool:
+	for intersection: PackedVector2Array in Geometry2D.intersect_polygons(a,b):
+		if area(intersection) > 0.00000001: return true
+	return false
 
 static func _plane_y(a: Vector3, b: Vector3, c: Vector3, p: Vector2) -> float:
 	var n := (b - a).cross(c - a)

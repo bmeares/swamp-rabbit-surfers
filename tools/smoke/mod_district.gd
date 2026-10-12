@@ -37,6 +37,13 @@ func run(s) -> void:
 	s.check(w.district_hidden("roads", web_mid) and w.district_hidden("roads", calvin) and not w.district_hidden("roads", Vector2(280.0, -27.9)) and not w.district_hidden("roads", Vector2(147.1, -78.5)),
 		"Webster mid and Calvin absorbed, both junctions kept")
 	s.check(cr._closed(web_mid) and cr._closed(calvin) and not cr._closed(Vector2(300.0, -20.3)), "traffic treats the absorbed streets as closed")
+	var prior_closures: bool = cr._closures_active
+	cr._closures_active = true
+	var probe := {"xz":web_mid,"v":5.0,"target":5.0,"dead":false}
+	var stopped: bool = cr._stop_for_closure(probe,0.1)
+	s.check(stopped and probe.dead and probe.v == 0.0, "a car inside a pedestrian closure stops immediately")
+	cr._kill.erase(probe)
+	cr._closures_active = prior_closures
 	w.set_district_cleared(ring, false, ["cars", "lamps", "buildings", "roads"])
 	var d2 := dt_in(w, ring)
 	s.check(d2[1] == 0 and d2[0] == d0[0] + d0[1] and not cr._closed(web_mid) and not w.district_hidden("roads", web_mid), "restored: buildings %s, roads open" % [d2])

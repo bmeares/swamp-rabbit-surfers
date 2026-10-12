@@ -96,7 +96,8 @@ func commit(s: Dictionary, text := ""):
 	else:
 		main.save = s
 		if text != "": main.msg = text
-		FileAccess.open(main.SAVE, FileAccess.WRITE).store_string(JSON.stringify(main.save))
+		if not bool(main.get("party_session")):
+			FileAccess.open(main.SAVE, FileAccess.WRITE).store_string(JSON.stringify(main.save))
 
 func pay(bucks: int, text: String):
 	var s := st()

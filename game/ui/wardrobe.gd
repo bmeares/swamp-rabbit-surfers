@@ -35,13 +35,21 @@ var footer: HBoxContainer
 var intro: Label
 var arrangement := ""            # b40 UX: the arrangement _layout chose ("roomy", "tight", "two_col", ...; checks)
 var _laying := false
+var guest_player := 0
+var pad_device := -1
+var foreign_pad := Callable()
+var preview_camera: Camera3D
 
 func _init(m: Node, start: Dictionary, opts := {}):
 	menus = m
 	look = PLAYER.normalize(start)
 	new_game = bool(opts.get("new_game", false))
+	guest_player = int(opts.get("guest_player", 0))
+	pad_device = int(opts.get("pad_device", -1))
+	foreign_pad = opts.get("foreign_pad", Callable())
 	name = "Wardrobe"
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_meta("on_back", back)
 
 func _ready():
 	var touch: bool = preload("res://ui/touch_controls.gd").wanted()
@@ -77,7 +85,7 @@ func _ready():
 	var head := Label.new()
 	head.name = "Heading"
 	head.theme_type_variation = "Heading"
-	head.text = "Your rider" if new_game else "Wardrobe"
+	head.text = "Player %d's rider" % guest_player if guest_player > 0 else "Your rider" if new_game else "Wardrobe"
 	body.add_child(head)
 	body.add_child(_rule())
 	if new_game:
@@ -102,6 +110,7 @@ func _ready():
 	buttons.name = "Footer"
 	buttons.add_theme_constant_override("separation", 10)
 	var acts: Array = [["Back", back], ["Randomize", randomise], ["Start", finish]] if new_game else [["Randomize", randomise], ["Done", finish]]
+	if guest_player > 0: acts = [["Keep look", back], ["Randomize", randomise], ["Done", finish]]
 	for b in acts:
 		var bt := Button.new()
 		bt.name = b[0]
@@ -228,7 +237,7 @@ func _needed(text_w := 0.0) -> Vector2:
 	return Vector2(maxf(pm.x, rm.x + 48.0), pm.y + rm.y)
 
 func back():
-	if new_game:
+	if new_game or guest_player > 0:
 		cancelled.emit()
 		queue_free()
 	else:
@@ -403,9 +412,19 @@ func finish():
 	queue_free()
 
 func _unhandled_input(e: InputEvent):
+	if guest_player > 0 and pad_input(e):
+		get_viewport().set_input_as_handled()
+		return
 	if e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		back()
+
+# A joining rider's wardrobe belongs to that controller; shared menus resume afterward.
+func pad_input(e: InputEvent) -> bool:
+	if guest_player <= 0: return false
+	if (e is InputEventJoypadButton or e is InputEventJoypadMotion) and e.device == pad_device: return false
+	if foreign_pad.is_valid(): foreign_pad.call(e)
+	return true
 
 func _display(key: String) -> String:
 	var w := PLAYER.wardrobe()
@@ -451,11 +470,11 @@ func _build_preview():
 	stage = Node3D.new()
 	stage.rotation.y = FACE
 	preview.add_child(stage)
-	var cam := Camera3D.new()
-	cam.fov = 26.0
-	cam.position = Vector3(0, 1.0, 4.3)
-	preview.add_child(cam)
-	cam.look_at(Vector3(0, 0.9, 0))
+	preview_camera = Camera3D.new()
+	preview_camera.fov = 26.0
+	preview_camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	preview.add_child(preview_camera)
+	preview.size_changed.connect(_fit_preview_camera)
 	var sun := DirectionalLight3D.new()
 	sun.light_color = Color(1.0, 0.93, 0.82)
 	sun.light_energy = 1.6
@@ -505,6 +524,34 @@ func _update_preview():
 			ap.play("idle")
 	else:
 		PLAYER.apply_look(rider, look)
+	_fit_preview_camera.call_deferred()
+
+func _preview_bounds() -> AABB:
+	var bounds := AABB()
+	var has_bounds := false
+	if rider:
+		for mesh: MeshInstance3D in rider.find_children("*", "MeshInstance3D", true, false):
+			if not mesh.is_visible_in_tree() or mesh.mesh == null: continue
+			var local: AABB = mesh.get_aabb()
+			var transformed: AABB = (stage.global_transform.affine_inverse() * mesh.global_transform) * local
+			bounds = bounds.merge(transformed) if has_bounds else transformed
+			has_bounds = true
+	return bounds if has_bounds else AABB(Vector3(-0.65, 0, -0.65), Vector3(1.3, 2.1, 1.3))
+
+func _fit_preview_camera():
+	if preview_camera == null or preview == null or stage == null: return
+	var bounds := _preview_bounds()
+	var center_y := bounds.get_center().y
+	var radius := 0.0
+	for i in 8:
+		var corner := bounds.get_endpoint(i)
+		radius = maxf(radius, Vector2(corner.x, corner.z).length())
+	var tangent := tan(deg_to_rad(preview_camera.fov) * 0.5)
+	var aspect := float(preview.size.x) / maxf(1.0, preview.size.y)
+	# Reserve head/foot room for idle motion, hair and the turntable's rotation.
+	var distance := maxf(bounds.size.y * 0.5 / (tangent * 0.84), radius / (tangent * maxf(0.1, aspect) * 0.84)) + radius
+	preview_camera.position = Vector3(0, center_y, maxf(3.0, distance))
+	preview_camera.look_at(Vector3(0, center_y, 0))
 
 func _process(dt):
 	if stage:

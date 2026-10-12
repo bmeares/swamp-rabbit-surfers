@@ -43,7 +43,6 @@ var swing_button: Button
 var start_button: Button
 var close_button: Button
 var complete_button: Button
-var cheers: AudioStreamPlayer
 var disposed := false
 var suspended := {}
 
@@ -186,11 +185,6 @@ func _build_scene():
 	camera.environment = environment
 	_camera_fit()
 	camera.make_current()
-	cheers = AudioStreamPlayer.new()
-	cheers.stream = load("res://assets/v2/audio/crowd_stadium.ogg")
-	cheers.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
-	cheers.volume_db = -18
-	add_child(cheers)
 
 func _camera_fit():
 	var portrait := get_viewport().get_visible_rect().size.y > get_viewport().get_visible_rect().size.x
@@ -297,7 +291,6 @@ func swing():
 		phase = "flight"
 		elapsed = 0
 		feedback.text = ("Sweet spot!" if absf(error) < .08 else "Contact!") + "  +%d · watch it fly" % points
-		cheers.play()
 	else:
 		feedback.text = "Early swing — wait for the gold ring." if error < 0 else "Late swing — try a little sooner."
 	_checkpoint(true)

@@ -28,7 +28,9 @@ static func _say(p: Node, text: String):
 
 static func tick(p: Node3D, _dt: float) -> bool:
 	var host = p.carried_by
-	if host != null:
+	# A freed Object compares equal to null, but still represents an attachment
+	# that needs to clear parked/hold_clip after a carrier leaves.
+	if typeof(host) == TYPE_OBJECT:
 		if not is_instance_valid(host) or not host.is_inside_tree() or host.mode not in ["trishaw", "jetpack"] or p.mode != "walk" \
 				or p._ijp("use") or p._ijp("jump"):
 			release(p)

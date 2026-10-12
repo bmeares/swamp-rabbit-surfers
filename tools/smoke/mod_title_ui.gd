@@ -83,6 +83,17 @@ func run(smoke) -> void:
 	img.save_jpg("user://slot_2_thumb.jpg")
 	s.write_json("user://slots.json", {"active": 1, "legacy_migrated": true})
 	await _new_host()
+	# A/B must match even when Bluetooth gives the Deck a nonzero device ID.
+	var shared_menu_bindings := true
+	for device in [0, 3, 7]:
+		for pair in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B], ["ui_down", JOY_BUTTON_DPAD_DOWN]]:
+			var event := InputEventJoypadButton.new()
+			event.device = device
+			event.button_index = pair[1]
+			event.pressed = true
+			shared_menu_bindings = shared_menu_bindings and event.is_action_pressed(pair[0])
+	s.check(shared_menu_bindings, "all controller IDs can confirm, back and navigate menus")
+
 	var m = host.menus
 	s.check(m.title_ui != null and m.title_ui.get_node_or_null("Menu/Wardrobe") == null, "title screen up, no global Wardrobe button")
 	await _launch_banner(m)

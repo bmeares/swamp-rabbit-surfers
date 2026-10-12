@@ -1249,11 +1249,8 @@ func _update_festival_walkers():
 			mm.set_instance_custom_data(i,Color(float(i)*.7,float(i%150),_clock,float(a.speed)))
 			festival_crowd_xforms[id][i] = xf
 
-# b40: the festival's sound and smell, near the rider only. One looping crowd bed sits on the closest point of the closed
-# street (market murmur for the Saturday Market, the busier crowd for the big festivals), and a small pool of grill
-# steam plumes (6 CPU particle emitters, 10 quads each) hops to the food tents nearest the camera at Fall for Greenville.
-const BEDS := {"saturday_market": ["market_crowd_distant", -8.0], "artisphere": ["people_murmur", -6.0],
-	"christmas_parade": ["res://assets/audio/parade/parade_street_cheer.ogg", -12.0]}
+# Festival food-tent steam remains; ambient crowd sound beds are disabled.
+const BEDS := {}
 const STEAM_POOL := 6
 var _bed: AudioStreamPlayer3D
 var _bed_id := ""
@@ -1261,39 +1258,9 @@ var _steam: Array[CPUParticles3D] = []
 
 func _festival_ambience():
 	var camera := get_viewport().get_camera_3d()
-	var bed_on := false
-	if camera:
-		var eye := Vector2(camera.global_position.x, camera.global_position.z)
-		for id in active:
-			if not BEDS.has(id) or not festival_walkers.has(id) and not festival_crowd_xforms.has(id): continue
-			var pl: Dictionary = defs[id].get("place", {})
-			if not pl.has("main_st"): continue
-			var path := main_st_path(pl.main_st)
-			var best := Vector2.INF
-			for i in path.size() - 1:
-				var c := Geometry2D.get_closest_point_to_segment(eye, path[i], path[i + 1])
-				if c.distance_squared_to(eye) < best.distance_squared_to(eye): best = c
-			if best.distance_to(eye) > 160.0: continue
-			if _bed == null:
-				_bed = AudioStreamPlayer3D.new()
-				_bed.name = "FestivalBed"
-				_bed.bus = "Ambience" if AudioServer.get_bus_index("Ambience") >= 0 else "Master"
-				_bed.unit_size = 18.0
-				_bed.max_distance = 180.0
-				root3d.add_child(_bed)
-			if _bed_id != id:
-				_bed_id = id
-				var path_a: String = BEDS[id][0] if BEDS[id][0].begins_with("res://") else "res://assets/v2/audio/%s.ogg" % BEDS[id][0]
-				if ResourceLoader.exists(path_a):
-					_bed.stream = load(path_a)
-					if "loop" in _bed.stream: _bed.stream.loop = true
-					_bed.volume_db = BEDS[id][1]
-					_bed.stop()
-			_bed.global_position = ground(best) + Vector3.UP * 1.6
-			if _bed.stream and not _bed.playing: _bed.play(randf() * _bed.stream.get_length())
-			bed_on = true
-			break
-	if _bed and not bed_on and _bed.playing: _bed.stop()
+	if is_instance_valid(_bed):
+		_bed.stop()
+		_bed.volume_db = -80.0
 	_grill_steam(camera)
 
 func _grill_steam(camera: Camera3D):
@@ -1500,8 +1467,8 @@ func _set_closures():
 		return r.grow(CLOSE_MARGIN + 30.0))
 	closure_changed.emit(closed)
 
-# b40: Main St closes an hour (game time, ~45 real s) before a street festival opens, so cars caught on it have driven
-# out (traffic.gd lets a car already inside leave, 30 s at most) before the tents and crowds appear.
+# Main St closes an hour (game time, ~45 real s) before a street festival opens.
+# Ambient traffic honors closures immediately, including when a festival is selected manually.
 const CLOSE_LEAD_H := 1.0
 func closing_soon() -> Array:
 	if forced is Array or festival_override != "" or not story_held().is_empty(): return []

@@ -45,6 +45,8 @@ var check := "--check" in args        # headless test mode: see tools/check_mult
 var dedicated := "--server" in args
 var save := {"bucks": 0, "owned": [], "found": []}
 var econ := {}                          # server: peer -> save dict
+var party_session := false             # Standalone Party play never writes a game slot.
+var _party_save_context := {}
 var trial := {}                         # server: peer -> {next, t0}
 var lm := {}                            # landmark id -> Vector3 (from landmarks.json x/z)
 var lmx := {}                           # landmark id -> Transform3D (position + heading)
@@ -84,6 +86,7 @@ var menus: CanvasLayer                  # ui/menus.gd: title, loading, pause
 var world_ready := false
 var begin_pending := false
 var travel_pending := false
+var _travel_serial := 0  # invalidates an interrupted travel's suspended awaits
 var community: Node3D
 var world_missions: Node
 var lifestyle: Node3D
@@ -141,6 +144,7 @@ func _ready():
 	spawner.spawn_function = _spawn_player
 	add_child(spawner)
 	competitive_party()  # Same RPC path on hosts and guests, including guests who join during a round.
+	local_coop()  # Extra controllers can explicitly join from the title with Start.
 	if FileAccess.file_exists(SLOT_INDEX):
 		var index = JSON.parse_string(FileAccess.get_file_as_string(SLOT_INDEX))
 		if index is Dictionary: SAVE = "user://slot_%d.json" % clampi(int(index.get("active", 1)), 1, 6)
@@ -202,12 +206,34 @@ func _title_vista():
 # b47 (Bennett: the new-game card and its backdrop were slow to appear): the world's big scripts compile on a worker from
 # the title on. world_builder.gd alone took 1.2 s to compile on the main thread in _start, a frozen opening card; begin
 # waits for them with live frames. The task keeps each script cached across the New Game scene reload.
-const BOOT_SCRIPTS := ["res://world/world_builder.gd", "res://world/terrain.gd", "res://content/cutscenes.gd"]
+const BOOT_SCRIPTS := [
+	"res://world/world_builder.gd", "res://world/terrain.gd", "res://content/cutscenes.gd",
+	"res://content/community.gd", "res://content/lifestyle.gd", "res://content/world_missions.gd",
+	"res://world/wildlife.gd", "res://world/zoo.gd", "res://explore/secrets.gd",
+	"res://home/home.gd", "res://district/district.gd", "res://world/td_stage.gd", "res://world/unity_sign.gd",
+]
 var _boot_refs: Array = []
+static func _wardrobe_preload_paths() -> Array:
+	var paths := []
+	for build in PLAYER.wardrobe().get("builds", []):
+		var path: String = build.get("glb", "")
+		var kit_path: String = PLAYER.KIT.RIDER % ("rider_wardrobe_" + str(build.id))
+		if PLAYER.KIT.on and ResourceLoader.exists(kit_path): path = kit_path
+		if path != "" and ResourceLoader.exists(path): paths.append(path)
+	return paths
+
 static func _boot_preload():
-	for p in BOOT_SCRIPTS:
+	# The wardrobe's two full rider scenes load while the title is interactive.
+	# Keep their render quality and imported meshes; only move file loading off the button press.
+	for p in _wardrobe_preload_paths() + BOOT_SCRIPTS:
 		if not ResourceLoader.has_cached(p) and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_request(p)
+
+func _keep_title_preloads():
+	for path in _wardrobe_preload_paths():
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
+			var resource := ResourceLoader.load_threaded_get(path)
+			if resource not in _boot_refs: _boot_refs.append(resource)
 
 func _boot_wait():
 	for p in BOOT_SCRIPTS:
@@ -215,6 +241,30 @@ func _boot_wait():
 			await get_tree().process_frame
 		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
 			_boot_refs.append(ResourceLoader.load_threaded_get(p))
+
+func begin_party():
+	if begin_pending or me() != null or party_session: return
+	_enter_party_session()
+	await begin(false)
+
+func _enter_party_session():
+	if party_session: return
+	_party_save_context = {"path": SAVE, "save": save.duplicate(true), "econ": econ.duplicate(true), "time": env.state() if env else {}}
+	party_session = true
+	save = {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": "casual", "free_play": true}
+	econ.clear()
+	_save_t = 0.0
+
+func _restore_party_context():
+	if not party_session: return
+	SAVE = _party_save_context.path
+	save = _party_save_context.save
+	econ = _party_save_context.econ
+	if env: env.load_state(_party_save_context.time)
+	_party_save_context.clear()
+	party_session = false
+	_save_t = 0.0
+	msg = ""
 
 func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (net.gd _on_joined) waits for its replicated rider
 	if begin_pending: return
@@ -243,7 +293,7 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 			if old is Dictionary and old.get("appearance") is Dictionary:
 				save.appearance = old.appearance
 		env.load_state({})  # fall, 18:30 (DESIGN.md default)
-		FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(save))
+		if not party_session: FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(save))
 	else:
 		env.load_state(save.get("time", {}))
 	var kept_time: Dictionary = env.state()  # b40 ROBUST: the clock runs under the loading still; put the saved day + hour back below
@@ -292,13 +342,14 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	save.erase("new_slot")
 	save_time()
 	print("GAMEPLAY ready")
-	local_coop()  # b51: always there in play, so an extra controller's A press can drop in
+	local_coop()  # Always there in play, so an extra controller's Start press can join.
 	if get_tree().has_meta("coop_pending"): local_coop().restore_pending()  # b48: players who joined on the title
-	if get_tree().has_meta("party_pending"):
-		get_tree().remove_meta("party_pending")
+	if party_session or get_tree().has_meta("party_pending"):
+		if get_tree().has_meta("party_pending"): get_tree().remove_meta("party_pending")
 		competitive_party().open_menu.call_deferred()
 
 func to_title():
+	_cancel_travel_transition()
 	competitive_party().stop_round()
 	if lifestyle:
 		lifestyle.actions.stop()
@@ -310,12 +361,13 @@ func to_title():
 	if p:
 		p.free()
 	leave_online()  # b48: quitting to the title ends an online co-op session cleanly (net.gd)
+	_restore_party_context()
 	menus.show_title()
 	env.frozen = true
 
 # The clock and season live in save.json ("time"), written on pause, title, quit and every 30 s.
 func save_time():
-	if env == null:
+	if party_session or env == null:
 		return
 	save.time = env.state()
 	var rider := me()
@@ -362,6 +414,18 @@ func _ensure_cutscenes() -> Node:
 		add_child(cutscenes)
 	return cutscenes
 
+# Match the rider's first area before terrain, cached tile replays, and landmarks choose a focus.
+# New Story starts near Mike after content loads; all other unsaved riders start at Unity Park.
+func _startup_focus() -> Vector2:
+	var saved_position = save.get("position")
+	if saved_position is Array and saved_position.size() == 3:
+		var at := Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
+		if at.is_finite() and FOCUS.contains(Vector2(at.x, at.z)):
+			return Vector2(at.x, at.z)
+	elif save.get("new_slot", false) and not free_play():
+		return Vector2.ZERO
+	return Vector2(lm.unity_park.x + 8 + (multiplayer.get_unique_id() % 7) * 2, lm.unity_park.z)
+
 func _start(responsive := false):
 	if has_node("World"):
 		return  # already built (title screen, then Continue / a check's _offline)
@@ -372,22 +436,26 @@ func _start(responsive := false):
 	world.world_json = wj  # one parse of world.json (the builder only reads it)
 	world.server = dedicated
 	world.async_boot = responsive
+	if responsive: world.stream_focus = _startup_focus()
 	world.visible = not responsive  # the still covers setup; avoid rendering an unfinished city
 	if world.has_method("set_detail_bubble"):
-		world.set_detail_bubble(Vector2(lm.liberty_bridge.x, lm.liberty_bridge.z), detail_radius_m)
+		world.set_detail_bubble(world.stream_focus if responsive else Vector2(lm.liberty_bridge.x, lm.liberty_bridge.z), detail_radius_m)
 	add_child(world)
 	if responsive:
 		await world.build()
 	world.visible = true
 	_ground_points(world.terrain)
+	if responsive: await get_tree().process_frame
 	community = load("res://content/community.gd").new()
 	community.name = "Community"
 	community.main = self
 	add_child(community)
+	if responsive: await get_tree().process_frame
 	lifestyle = load("res://content/lifestyle.gd").new()
 	lifestyle.main = self
 	lifestyle.name = "Lifestyle"
 	add_child(lifestyle)
+	if responsive: await get_tree().process_frame
 	if dedicated:
 		world_ready = true
 		print("SERVER world built in %d ms, storefront colliders=%d" % [Time.get_ticks_msec() - t, world.stats.get("storefronts", 0)])
@@ -399,6 +467,7 @@ func _start(responsive := false):
 		env.set_hour(hour_arg)
 	env.changed.connect(func(): if world.season != env.season: world.apply_season(env.season))
 	world.apply_season(env.season)
+	if responsive: await get_tree().process_frame
 	if menus == null:
 		menus = MENUS.new()
 		menus.main = self
@@ -408,6 +477,7 @@ func _start(responsive := false):
 	airport.name = "AirportTraffic"
 	add_child(airport)
 	airport.setup(self, world, wj, apron)
+	if responsive: await get_tree().process_frame
 	var crowd := get_node_or_null("/root/Crowd")  # its trolley's stops get their signs (docs/CHECKPOINT-roads.md hand-off)
 	if crowd and crowd.has_method("_main") and crowd._main() == self and crowd.trolley:
 		world.place_trolley_stops(crowd.trolley)
@@ -415,21 +485,30 @@ func _start(responsive := false):
 		content = CONTENT.new()
 		content.main = self
 		add_child(content)
+		if responsive: await get_tree().process_frame
 	world_missions = load("res://content/world_missions.gd").new()
 	world_missions.main = self
 	add_child(world_missions)
+	if responsive: await get_tree().process_frame
 	if not dedicated:  # ambient life (world/wildlife.gd), client-side
 		wildlife = load("res://world/wildlife.gd").new()
 		wildlife.main = self
 		add_child(wildlife)
+		if responsive: await get_tree().process_frame
 		zoo = load("res://world/zoo.gd").new()
 		zoo.main = self
 		add_child(zoo)
+		if responsive: await get_tree().process_frame
 	add_child(load("res://explore/secrets.gd").new())  # b35 EXPLORE: ears, caches, overlooks, gossip (before the HUD: its prompt joins hud_prompt)
+	if responsive: await get_tree().process_frame
 	if not dedicated: _add_optional("res://home/home.gd")  # b36 HOME: the cottage to decorate (node "Home", group "home")
+	if responsive: await get_tree().process_frame
 	if not dedicated: _add_optional("res://district/district.gd")  # b36 DISTRICT: the Falls Park Conference District (node "District", group "district")
+	if responsive: await get_tree().process_frame
 	if not dedicated: _add_optional("res://world/td_stage.gd")  # b36 STAGE: the TD Stage (node "TdStage", groups "td_stage", "map_blockers")
+	if responsive: await get_tree().process_frame
 	if not dedicated: _add_optional("res://world/unity_sign.gd")  # b36 UNITY SIGN: the UNITY letters in Unity Park (node "UnitySign", group "unity_sign")
+	if responsive: await get_tree().process_frame
 	for p in checkpoints:
 		var ring := MeshInstance3D.new()
 		ring.mesh = CylinderMesh.new()
@@ -821,8 +900,9 @@ func wear(o: String):
 func set_save(s: Dictionary, text: String):
 	save = s
 	msg = text
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	f.store_string(JSON.stringify(save))
+	if not party_session:
+		var f := FileAccess.open(SAVE, FileAccess.WRITE)
+		f.store_string(JSON.stringify(save))
 	if me():
 		_apply_play(me())
 		me().outfit = save.get("outfit", "casual")
@@ -898,10 +978,18 @@ func select_slot(id: int, mode := "", difficulty := 0):
 	var path := "user://slot_%d.json" % id
 	if mode != "" and not create_slot(id, mode, difficulty): return
 	if not FileAccess.file_exists(path): return
-	if not JSON.parse_string(FileAccess.get_file_as_string(path)) is Dictionary:
+	var selected = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not selected is Dictionary:
 		msg = "This slot could not be read. Its file has been preserved."
 		return
 	FileAccess.open(SLOT_INDEX, FileAccess.WRITE).store_string(JSON.stringify({"active": id}))
+	if not has_node("World") and not begin_pending and (coop == null or not coop.active()):
+		SAVE = path
+		save = selected
+		econ.clear()
+		get_tree().paused = false
+		begin.call_deferred(false)
+		return
 	get_tree().set_meta("start_slot", true)
 	get_tree().paused = false
 	get_tree().reload_current_scene()
@@ -1397,6 +1485,13 @@ func _arrive_world_activity(quest_id: String, activity_index: int):
 # Release camera and passenger owners before taking the parked-state snapshot.
 # This does not change quests or gate story-scripted teleports.
 func _release_travel_activities(p: Node3D):
+	# Release both sides of a local ride before teleport snapshots parked.
+	# Otherwise a passenger arrives still parked, or gets pulled back to the
+	# old carrier on the next physics tick. A traveling pilot leaves riders here.
+	var carry = preload("res://player/carry.gd")
+	if typeof(p.carried_by) == TYPE_OBJECT: carry.release(p)
+	if is_instance_valid(p.carrying): carry.release(p.carrying)
+	else: p.carrying = null
 	var ix := get_node_or_null("/root/Interact")
 	var ex = ix.get("explore") if ix else null
 	if ex and ex.bind(): ex.photo.exit(true)
@@ -1411,7 +1506,7 @@ func _release_travel_activities(p: Node3D):
 			else: content.stand_up(p)
 		if content.riding: content.alight(p)
 	var net := get_node_or_null("/root/Net")
-	if net and is_instance_valid(net.riding_with): net.hop_off()
+	if net and typeof(net.riding_with) == TYPE_OBJECT: net.hop_off()
 	var crowd := get_node_or_null("/root/Crowd")
 	var taxi = crowd.get("pedicab") if crowd else null
 	if taxi and taxi.job.get("state", "") == "ride":
@@ -1428,6 +1523,8 @@ func teleport(pos: Vector3, exact := false):
 		return
 	_release_travel_activities(p)
 	travel_pending = true
+	_travel_serial += 1
+	var ticket := _travel_serial
 	var ix := get_node_or_null("/root/Interact")
 	if ix:
 		if ix.glide.active: ix.glide.land()
@@ -1441,8 +1538,11 @@ func teleport(pos: Vector3, exact := false):
 	balls.clear()
 	var was_parked: bool = p.parked
 	p.parked = true
-	await menus.travel_cover(true)
 	var w := get_node("World")
+	await menus.travel_cover(true)
+	if not _travel_current(ticket, p, w):
+		_cancel_travel_transition(ticket, p, was_parked)
+		return
 	var q := Vector2(pos.x, pos.z)
 	w.terrain.stream(q)
 	var previous: Vector3 = p.global_position
@@ -1458,11 +1558,31 @@ func teleport(pos: Vector3, exact := false):
 	# continues filling the outer scenery ring after control returns.
 	while w.ring_progress(q, 64.0, true) < 1.0:
 		await get_tree().process_frame
+		if not _travel_current(ticket, p, w):
+			_cancel_travel_transition(ticket, p, was_parked)
+			return
 	w.update_colliders([p.global_position])
 	await get_tree().physics_frame
+	if not _travel_current(ticket, p, w):
+		_cancel_travel_transition(ticket, p, was_parked)
+		return
 	await menus.travel_cover(false)
+	if not _travel_current(ticket, p, w):
+		_cancel_travel_transition(ticket, p, was_parked)
+		return
 	p.parked = was_parked
 	travel_pending = false
+
+func _travel_current(ticket: int, p, world) -> bool:
+	return ticket == _travel_serial and travel_pending and is_instance_valid(p) and p == me() \
+		and is_instance_valid(world) and world == get_node_or_null("World")
+
+func _cancel_travel_transition(ticket := -1, p = null, was_parked := false):
+	if ticket != -1 and ticket != _travel_serial: return
+	_travel_serial += 1
+	travel_pending = false
+	if is_instance_valid(p): p.parked = was_parked
+	if is_instance_valid(menus) and is_instance_valid(menus._travel_cover): menus._travel_cover.hide()
 
 # Free-play travel ends the current mini-game before moving.
 @rpc("any_peer", "call_local", "reliable")
@@ -1813,6 +1933,7 @@ func _process(_dt: float):
 	PerfTelemetry.add(&"main", Time.get_ticks_usec() - _pt)
 
 func _process_body(_dt: float):
+	if menus and menus.title_ui and not world_ready: _keep_title_preloads()
 	if env and env.quality != _physics_tier:
 		_apply_physics_tier(env.quality)
 	_station_lena()

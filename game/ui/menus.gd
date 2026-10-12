@@ -11,9 +11,9 @@ const INK := Color(0.07, 0.045, 0.03)       # warm near-black brown: scrims, pan
 const FRAUNCES := "res://ui/fonts/fraunces/Fraunces.ttf"          # OFL, variable: opsz wght SOFT WONK
 const SOURCE_SANS := "res://ui/fonts/sourcesans3/SourceSans3.ttf"  # OFL, variable: wght
 const TIME_PRESETS := ["Sunrise", "Noon", "Sunset", "Midnight"]
-const CONTROLS_PAD := "Move: left stick     Sprint: L2 or R2, including while riding     Jump: A     Dive: B\nUse: X     Map: LB     Postcard camera: R1     Save postcard: R2     Actions: D-pad right     Switch ride: Y     Pause: Start\nQuest log: D-pad up     Bike Taxi: D-pad down     Actions: L3 click\nPhoto camera: left stick orbit/tilt     L2 + stick dolly     LB/RB zoom     D-pad grade/frame     Y grid     A hide player\nMenus: D-pad / left stick to move, A select, B back, LB / RB switch tabs, right stick scrolls.     Info card: View "
+const CONTROLS_PAD := "Move: left stick     Sprint: L2 or R2, including while riding     Jump: A     Dive: B\nUse: X     Map: LB     Postcard camera: R1     Save postcard: R2     Actions: D-pad right     Switch ride: Y     Pause: Start\nQuest log: D-pad up     Bike Taxi: D-pad down     Actions: L3 click\nTricks: hold R3 for a wheelie / board manual; tap R3 in the air for a trick. Skates: tap R3 to twirl.\nPhoto camera: left stick orbit/tilt     L2 + stick dolly     LB/RB zoom     D-pad grade/frame     Y grid     A hide player\nMenus: D-pad / left stick to move, A select, B back, LB / RB switch tabs, right stick scrolls.     Info card: View "
 const CONTROLS_TOUCH := "Move: on-screen stick     Sprint: Sprint button     Jump: Jump button     Use: Use button\nMap, postcard camera, actions, and pause: top-right controls     Save a postcard: Save button\nSwitch ride: Wheels button     Bike Taxi: Bike Taxi button     Actions: Actions button\nPhoto camera: drag to orbit/tilt     Use the on-screen buttons to change the grade, hide the player, save, or leave."
-const CONTROLS_KEYBOARD := "Move: W A S D     Sprint: Shift (on foot and while riding)     Jump: Space     Dive: Ctrl\nUse: F     Map: M     Postcard camera: P     Save postcard: Enter     Actions: B     Switch ride: Tab\nQuest log: J     Bike Taxi: C     Actions: H     Pause: Esc\nPhoto camera: A/D orbit, W/S tilt, Shift + W/S dolly, Z/X zoom, V grade, N frame, H grid, O hide player."
+const CONTROLS_KEYBOARD := "Move: W A S D     Sprint: Shift (on foot and while riding)     Jump: Space     Dive: Ctrl\nUse: F     Map: M     Postcard camera: P     Save postcard: Enter     Actions: B     Switch ride: Tab\nQuest log: J     Bike Taxi: C     Actions: H     Pause: Esc\nTricks: hold K for a wheelie / board manual; tap K in the air for a trick. Skates: tap K to twirl.\nPhoto camera: A/D orbit, W/S tilt, Shift + W/S dolly, Z/X zoom, V grade, N frame, H grid, O hide player."
 
 func controls_text() -> String:
 	if OS.has_feature("mobile"):
@@ -182,7 +182,7 @@ static func make_theme() -> Theme:
 	var track := _box(Color(TEXT, 0.18), Color(0, 0, 0, 0), 0, 3, 0, 3)
 	var fill := _box(Color(ACCENT, 0.9), Color(0, 0, 0, 0), 0, 3, 0, 3)
 	var fill_hi := _box(GOLD, Color(0, 0, 0, 0), 0, 3, 0, 3)
-	var sfocus := _box(Color(0, 0, 0, 0), Color(ACCENT, 0.8), 1, 5, 4, 4)
+	var sfocus := _box(Color(ACCENT, 0.08), Color(GOLD, 0.95), 2, 5, 4, 4)
 	for ty in ["HSlider"]:
 		th.set_stylebox("slider", ty, track)
 		th.set_stylebox("grabber_area", ty, fill)
@@ -415,10 +415,11 @@ func _fit_title():
 	box.offset_left = clampf(vis.x * 0.068, 20.0, 88.0)
 	box.offset_right = box.offset_left + 400.0
 	if sets:
+		var settings_width := maxf(380.0, sets.get_combined_minimum_size().x)
 		sets.anchor_top = 0.0
 		sets.offset_top = top
-		sets.offset_left = minf(box.offset_right + 32.0, maxf(16.0, vis.x - 380.0 - 16.0))
-		sets.offset_right = sets.offset_left + 380.0
+		sets.offset_left = minf(box.offset_right + 32.0, maxf(16.0, vis.x - settings_width - 16.0))
+		sets.offset_right = sets.offset_left + settings_width
 		sets.offset_bottom = -maxf(24.0, minf(56.0, vis.y * 0.07))
 
 func _focus_title(button := "NewGame"):
@@ -442,15 +443,14 @@ func show_friends():
 		show_join_friend())
 	join_b.name = "JoinFriend"
 	body.add_child(join_b)
-	var here := _choice_button("Play on this screen", "Up to six players, one controller each. Pick a game to load, then friends press A on their controller to join.", dp, func():
+	var here := _choice_button("Play on this screen", "Up to six players, one controller each. Pick a game to load, then friends press Start on their controller to join.", dp, func():
 		_close_slots(shade, false)
 		show_play_here())
 	here.name = "PlayHere"
 	body.add_child(here)
-	var compete := _choice_button("Party Mode", "Fast rounds for up to six players: ring races, bumper bikes and silly shootouts. Load a game, then invite friends or add controllers.", dp, func():
+	var compete := _choice_button("Party Mode", "Fast rounds for up to six players: ring races, bumper bikes and silly shootouts. Jump in, then add controllers or invite friends.", dp, func():
 		_close_slots(shade, false)
-		get_tree().set_meta("party_pending", true)
-		show_play_here())
+		main.begin_party())
 	compete.name = "Competitive"
 	body.add_child(compete)
 	var hint := _label("Want friends in your game? Load it, then Pause > Friends > Invite online friends.", "")
@@ -465,15 +465,13 @@ func show_friends():
 
 func show_play_here():
 	if title_ui == null or title_ui.has_node("ModeChoice"): return
-	var competing := get_tree().has_meta("party_pending")
-	var ui := _slot_dialog("Party Mode" if competing else "Play on this screen", 620.0)
+	var ui := _slot_dialog("Play on this screen", 620.0)
 	var shade: Control = ui[0]
 	var body: VBoxContainer = ui[1]
 	var dp: float = ui[3]
 	shade.set_meta("screen", "play_here")
-	var how := _label("Pick a game to load. Once you are riding, friends press A on their controller to join as Players 2 through 6. Player 1 keeps the keyboard and the first controller.", "")
+	var how := _label("Pick a game to load. Once you are riding, friends press Start on their controller to join as Players 2 through 6. Player 1 keeps the keyboard and the first controller.", "")
 	how.name = "How"
-	if competing: how.text = "Load a game to choose a minigame and tune your ride. Add controllers for local competition, or invite online friends from Pause > Friends. Everyone gets the same tuning budget."
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(how)
 	var first: Button = null
@@ -990,7 +988,7 @@ func commit_look(a: Dictionary):
 	if main.get("econ") is Dictionary and main.econ.has(uid):
 		main.econ[uid].appearance = look
 		main.econ[uid].outfit = look.outfit
-	if main.me() or FileAccess.file_exists(main.SAVE):  # never creates a slot file from the title screen
+	if not bool(main.get("party_session")) and (main.me() or FileAccess.file_exists(main.SAVE)):  # never creates a slot file from the title screen
 		FileAccess.open(main.SAVE, FileAccess.WRITE).store_string(JSON.stringify(main.save))
 	if main.me():
 		main.me().appearance = look
@@ -1170,6 +1168,12 @@ func _settings(with_time: bool) -> VBoxContainer:
 	var audio := get_node_or_null("/root/Audio")
 	if audio:
 		v.add_child(_label("Volume"))
+		var volume_hint := _label("← / → adjust volume · ↑ / ↓ choose a control")
+		volume_hint.name = "VolumeHint"
+		volume_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		volume_hint.add_theme_font_size_override("font_size", 15)
+		volume_hint.add_theme_color_override("font_color", Color(TEXT, 0.76))
+		v.add_child(volume_hint)
 		var volumes: Control = audio.sliders()
 		for volume in volumes.find_children("*", "Slider", true, false):
 			volume.scrollable = false
@@ -1258,7 +1262,9 @@ func open_pause():
 # An in-tree confirm panel, not a ConfirmationDialog: Godot's embedded dialog windows never see the pad's
 # D-pad or B, so "Save and return" was unreachable on a Steam Deck. ControllerUI treats "Confirm" as a screen.
 func confirm_title():
-	confirm(pause_ui, "Return to title?", "Your progress will be saved in this game slot.", "Save and return", "Keep playing", func(): close_pause(); main.to_title())
+	var detail := "Leave this Party session?" if bool(main.get("party_session")) else "Your progress will be saved in this game slot."
+	var action := "Return to title" if bool(main.get("party_session")) else "Save and return"
+	confirm(pause_ui, "Return to title?", detail, action, "Keep playing", func(): close_pause(); main.to_title())
 
 func confirm(host: Control, title: String, text: String, ok_text: String, cancel_text: String, on_ok: Callable) -> Control:
 	if host == null: return null
@@ -2121,7 +2127,7 @@ func refresh_friends():
 		var why: String = coop.why_not() if coop else ""
 		add.disabled = why != "" or _inviting
 		col.add_child(add)
-		note.call("Opening your room. Wait for the code before inviting friends." if _inviting else (why if why != "" else "Or press A on any extra controller while riding. Up to six players."))
+		note.call("Opening your room. Wait for the code before inviting friends." if _inviting else (why if why != "" else "Or press Start on any extra controller while riding. Up to six players."))
 		first = add if not add.disabled else null
 		var cam := CheckButton.new()
 		cam.name = "SharedCamera"

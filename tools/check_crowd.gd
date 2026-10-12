@@ -165,7 +165,7 @@ func _initialize():
 		if fast.id in rang: break
 	ok("bell", fast.id in rang and "On your left!" in said, "cyclist %.1f m/s behind a walker: bell=%s, bubble=%s, passing shift %.1f m" % [fast.v0, fast.id in rang, "On your left!" in said, fast.shift])
 	p.mode = "bike"
-	# world-content round: the bell makes way for the NPCs within 6 m ahead only (the walker 3 m ahead, not one 3 m behind)
+	# b55: player bell stays audible without moving NPCs off their normal paths.
 	var lf: Dictionary = crowd.lines[slow.kind][slow.li]
 	var tg: Vector2 = GEO.tangent(lf, slow.s) * slow.dir
 	var behind: Dictionary = mk.call("walker", slow.s + slow.dir * 6.0, 0.0)
@@ -178,8 +178,7 @@ func _initialize():
 	var a0: float = slow.aside
 	var b0a: float = behind.aside
 	crowd.bell_heard()
-	ok("bell_wave", crowd.stats.bell_waves > w0 and slow.aside >= 1.0 and behind.aside == b0a, "player's bell (B / touch / X with nothing to use): %d agents within 6 m ahead made way (ahead aside %.1f -> %.1f, behind %.1f -> %.1f)" % [
-		crowd.stats.bell_waves - w0, a0, slow.aside, b0a, behind.aside])
+	ok("bell_route", crowd.stats.bell_waves == w0 and slow.aside == a0 and behind.aside == b0a, "player bell leaves NPC routes unchanged")
 	# world-content round: rider vs NPC collision (Crowd.push_out): a person on the rider's spot pushes it out to both radii
 	var po: Vector2 = crowd.push_out(slow.xz + Vector2(0.1, 0.0), 0.35)
 	var pc: Vector2 = crowd.push_out(Vector2(1e6, 1e6), 0.35)

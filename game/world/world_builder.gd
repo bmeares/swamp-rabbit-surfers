@@ -8571,11 +8571,14 @@ func _ribbons(kind: String, lines: Array, width, up: float, c: Color, skip_falls
 				var road_poly := PackedVector2Array([ja[2],jb[0],jb[1],ja[3]])
 				line_outlines[i] = road_poly
 				_walk_register_road_poly(road_poly)
+				_peace_road_register(road_poly,kind,Vector3i(pi,li,i),cs[li])
 				var n := 12 if hw > 2.0 else 8
 				if ja[4] and (i > 0 or kind not in NOCAP):
 					_walk_register_road_poly(_walk_round_poly(a,hw,n))
+					_peace_road_register(_walk_round_poly(a,hw,n),kind,Vector3i(pi,li,i),cs[li],true,a,i==0)
 				if i + 2 == line.size() and kind not in NOCAP:
 					_walk_register_road_poly(_walk_round_poly(b,hw,n))
+					_peace_road_register(_walk_round_poly(b,hw,n),kind,Vector3i(pi,li,i),cs[li],true,b,true)
 			if kind == "main_walk":
 				var hw: float = ws[li] * 0.5
 				var ja := _join(line, i, hw)
@@ -8953,7 +8956,11 @@ func _parking_terrain_fit(st: SurfaceTool, a: Array, b: Array, c: Array, up: flo
 func _trail_clip_bench_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool) -> void:
 	if not under or _bench_grid.is_empty():
 		if not under and st.get_meta("junction_clip", false):
-			_surface_clip_tri(st,a,b,c,up,_junction_clips(Rect2(a[0],Vector2.ZERO).expand(b[0]).expand(c[0])))
+			var bounds := Rect2(a[0],Vector2.ZERO).expand(b[0]).expand(c[0])
+			var clips := _junction_clips(bounds)
+			if st.get_meta("peace_cycleway_clip",false):
+				clips.append_array(_peace_cycleway_clips(bounds,st.get_meta("peace_cycleway_source"),st.get_meta("peace_cycleway_fan",false),st.get_meta("peace_cycleway_center",Vector2.ZERO)))
+			_surface_clip_tri(st,a,b,c,up,clips)
 		else:
 			_tri_terrain_grid(st,a,b,c,up,under)
 		return
@@ -9125,6 +9132,48 @@ func _walk_clip_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, un
 # Kinds whose pieces on a carriageway are left out (sidewalks crossing a street, the trail shoulders at a road);
 # kinds that end square (no round cap at the line ends).
 const CUT = ["sidewalk", "shoulder", "main_walk"]
+# Peace Center: the two mapped cycle lanes overlap Broad Street and one another.
+# Carriageways own their paving; outside them, one stable cycleway source owns each patch.
+const PEACE_ROAD_SCOPE := Rect2(Vector2(-140,-340),Vector2(280,190))
+var _peace_road_surfaces := []
+var _peace_road_surface_grid := {}
+func _peace_road_register(poly: PackedVector2Array, kind: String, source: Vector3i, code: float, cap := false, point := Vector2.ZERO, terminal := false):
+	if code < -0.5 or kind in ["roads_pedestrian"]: return # Raised bridge decks retain their separate crossings.
+	var bounds := _surface_bounds(poly)
+	if not PEACE_ROAD_SCOPE.intersects(bounds): return
+	var index := _peace_road_surfaces.size()
+	_peace_road_surfaces.append({"poly":poly,"bounds":bounds,"kind":kind,"source":source,"cap":cap,"point":point,"terminal":terminal})
+	var low := _gcell(bounds.position)
+	var high := _gcell(bounds.end)
+	for x in range(low.x,high.x+1):
+		for z in range(low.y,high.y+1): _peace_road_surface_grid.get_or_add(Vector2i(x,z),[]).append(index)
+
+func _peace_source_before(a: Vector3i, b: Vector3i) -> bool:
+	return a.x < b.x if a.x != b.x else a.y < b.y if a.y != b.y else a.z < b.z
+
+func _peace_cycleway_clips(bounds: Rect2, source: Vector3i, fan: bool, center: Vector2) -> Array:
+	var clips := []
+	var seen := {}
+	var low := _gcell(bounds.position)
+	var high := _gcell(bounds.end)
+	for x in range(low.x,high.x+1):
+		for z in range(low.y,high.y+1):
+			for index: int in _peace_road_surface_grid.get(Vector2i(x,z),[]):
+				if seen.has(index): continue
+				seen[index] = true
+				var surface: Dictionary = _peace_road_surfaces[index]
+				if not surface.bounds.intersects(bounds): continue
+				if surface.cap and surface.terminal and _butt(surface.kind,surface.point): continue
+				if surface.kind == "roads_cycleway":
+					# Bodies beat every cycleway cap. Bodies/caps otherwise resolve
+					# ties by source order, independent of streaming tile order.
+					if surface.cap:
+						if not fan: continue
+						if not _peace_source_before(surface.source,source) and not (surface.source == source and (surface.point.x < center.x or surface.point.x == center.x and surface.point.y < center.y)): continue
+					elif not fan and not _peace_source_before(surface.source,source): continue
+				clips.append(surface.poly)
+	return clips
+
 const PED_RIBBON_DROP := 0.012  # b47: roads_pedestrian ribbons under the carriageways they overlap (_road_net)
 # b47 GEOMETRY (Bennett: "clipping on the brick texture on the side of Main St"): the ground layers' height order, each
 # step >= 1.3 cm so the drapes never interleave: pedestrian ribbons < streets (Y.roads) < Main St (+MAIN_ST_LIFT) <
@@ -9279,6 +9328,8 @@ func _ribbon_emit(pi: int, recs: PackedInt32Array, resume := 0) -> Array:
 			var L := a.distance_to(b)
 			var st := _st(kind, (a + b) / 2, c)
 			st.set_meta("junction_clip", carriage and not deck_line and not _bridge_ribbon_active)
+			st.set_meta("peace_cycleway_clip",kind=="roads_cycleway" and not _bridge_ribbon_active)
+			st.set_meta("peace_cycleway_source",Vector3i(pi,li,i))
 			st.set_meta("water_ribbon",kind in ["river","riverbank"])
 			if kind == "river" and RIVER_FLAT:
 				st.set_meta("river_flat", true)
@@ -9447,6 +9498,8 @@ func _quad(st: SurfaceTool, r0: Array, r1: Array, l1: Array, l0: Array, up: floa
 
 # Round join / cap: a disc of radius hw at p (code 0: no markings), V measured across `dir`.
 func _fan(st: SurfaceTool, p: Vector2, dir: Vector2, hw: float, u: float, wd: float, up: float, under: bool, walkable: bool, raised := false):
+	st.set_meta("peace_cycleway_fan",true)
+	st.set_meta("peace_cycleway_center",p)
 	var n := 12 if hw > 2.0 else 8
 	var ctr := [p, u, 0.5, 0.0, wd]
 	var left := dir.orthogonal()
@@ -9461,6 +9514,8 @@ func _fan(st: SurfaceTool, p: Vector2, dir: Vector2, hw: float, u: float, wd: fl
 			_trail_clip_bench_tri(st,ctr,v0,v1,up,under)
 		else:
 			_tri(st,ctr,v0,v1,up,under)
+
+	st.set_meta("peace_cycleway_fan",false)
 
 # Is p on a carriageway for this kind? (sidewalks: inside a street's kerbs or under Main St's own walks; shoulders:
 # within a street + 0.35 m; Main St walks: on a crossing street). `grow` widens the test (a whole piece's reach).
@@ -9726,6 +9781,8 @@ func _road_net(w: Dictionary):
 	_main_bridge_rail_meshes.clear()
 	_walk_road_polys.clear()
 	_walk_road_grid.clear()
+	_peace_road_surfaces.clear()
+	_peace_road_surface_grid.clear()
 	_walk_junction_clips.clear()
 	_main_walk_clips.clear()
 	_tdup.clear()
@@ -13036,6 +13093,9 @@ const DT_CAT := "res://assets/v2/downtown/downtown_catalog.json"
 const DT_HERO_FACADES := "res://data/v3_hero_facades.json"
 const DT_PERSISTENT_STYLES := ["curtain", "hotel", "chamber", "neoclassical", "plaza_tower", "brown_brick", "wells_grid", "marble_fins", "glass", "office"]
 const DT_NEAR := 150.0          # LOD0 inside, LOD1 beyond (per building)
+# This massing's simplified roof fills the hotel's rooftop recesses, then
+# disappears at the near handoff. Keep its original small roof structures.
+const DT_STABLE_MASSINGS := ["dt_p0088_m0416"]  # Westin Poinsett and adjoining Main St block
 const DT_PREFETCH := 200.0      # threaded loads start this much farther out
 const DT_CELL := 64.0
 const DT_MATCH := 0.6           # IoU of an OSM Main St lot and a city building for the storefront modules to win
@@ -13500,7 +13560,7 @@ func _dt_detail(k: Vector2i, near_node: Node3D) -> Node3D:
 	detail.add_to_group("detail_bubble_visual")
 	near_node.add_child(detail)
 	for b: Dictionary in dt_tiles[k].b:
-		if dt_skip.has(b.slug):
+		if dt_skip.has(b.slug) or b.slug in DT_STABLE_MASSINGS:
 			continue
 		var i0: Node3D = _dt_scene(b.path).instantiate()
 		for body: CollisionObject3D in i0.find_children("*", "CollisionObject3D", true, false):
@@ -13649,7 +13709,10 @@ func _dt_add(k: Vector2i, n: Node3D, bi: int):
 		if _district_rings.has("buildings"):  # b36: the Conference District site
 			_district_dt_inst(i0)
 			_district_dt_inst(i1)
-		if detail_bubble_active:
+		if b.slug in DT_STABLE_MASSINGS:
+			_dt_meshes(i0, b.slug, 0.0, _dt_far_range())
+			for mesh: MeshInstance3D in i1.find_children("*", "MeshInstance3D", true, false): mesh.free()
+		elif detail_bubble_active:
 			# Keep the exact LOD0 collision hulls at the existing near radius.
 			# Fine meshes are instantiated separately only inside the visual bubble.
 			for m: MeshInstance3D in i0.find_children("*", "MeshInstance3D", true, false):
@@ -13827,7 +13890,8 @@ func _dt_far_paths(k: Vector2i) -> Array:
 	var paths := []
 	for b in dt_tiles[k].b:
 		if dt_skip.has(b.slug) or b.slug == "dt_m0113_p0098": continue
-		if not paths.has(b.lod1): paths.append(b.lod1)
+		var path: String = b.path if b.slug in DT_STABLE_MASSINGS else b.lod1
+		if not paths.has(path): paths.append(path)
 		if b.slug == "dt_p0051_m0087": continue
 		for hero in dt_hero_skins.get(b.slug, []):
 			if hero.style in DT_PERSISTENT_STYLES and not paths.has(hero.model):
@@ -13864,14 +13928,16 @@ func _dt_far_add(k: Vector2i, n: Node3D, index: int, scenes: Dictionary = {}):
 	var b: Dictionary = dt_tiles[k].b[index]
 	if dt_skip.has(b.slug) or b.slug == "dt_m0113_p0098":
 		return
-	var scene: PackedScene = scenes[b.lod1] if scenes.has(b.lod1) else _dt_scene(b.lod1)
+	var stable: bool = b.slug in DT_STABLE_MASSINGS
+	var path: String = b.path if stable else b.lod1
+	var scene: PackedScene = scenes[path] if scenes.has(path) else _dt_scene(path)
 	var i1: Node3D = scene.instantiate()
 	for cb in i1.find_children("*", "CollisionObject3D", true, false):
 		cb.get_parent().remove_child(cb)
 		cb.free()
 	i1.position = Vector3(b.position[0], b.position[1], b.position[2])
 	n.add_child(i1)
-	_dt_meshes(i1, b.slug + "_lod1", 0.0, _dt_far_range())
+	_dt_meshes(i1, b.slug if stable else b.slug + "_lod1", 0.0, _dt_far_range())
 	_dt_hero_add(b, i1, true, scenes)
 
 func _dt_far_finish(k: Vector2i, n: Node3D):

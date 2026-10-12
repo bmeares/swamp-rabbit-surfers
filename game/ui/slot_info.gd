@@ -17,7 +17,7 @@ static func thumb_path(save_path: String) -> String:
 
 # Only a real, settled game view: never headless, loading, a cutscene, photo mode, the title or a full-screen panel.
 static func can_capture(main: Node) -> bool:
-	if main == null or DisplayServer.get_name() == "headless" or not main.has_method("me") or main.me() == null: return false
+	if main == null or bool(main.get("party_session")) or DisplayServer.get_name() == "headless" or not main.has_method("me") or main.me() == null: return false
 	if main.get("begin_pending") or (main.menus and main.menus.title_ui != null): return false
 	if main.get("cutscenes") and main.cutscenes and main.cutscenes.has_method("active") and main.cutscenes.active(): return false
 	if main.get("map") and main.map.visible: return false

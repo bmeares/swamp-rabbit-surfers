@@ -921,28 +921,109 @@ func open_menu(host: Control = null) -> Control:
  panel.set_meta("on_back",_close_menu)
  panel.add_to_group("coop_join_panel")
  var size: Vector2 = get_viewport().get_visible_rect().size
- var dp:=_party_dp()
- panel.position=Vector2(16,16)*dp
- panel.size=Vector2(minf(700*dp,size.x-32*dp),size.y-32*dp)
+ # Keep tablet / Deck touch controls comfortable without doubling the entire lobby.
+ var physical_scale:=maxf(0.01,get_viewport().get_final_transform().y.length())
+ var dp:=minf(_party_dp(),1.25/physical_scale)
+ panel.size=Vector2(minf(720*dp,size.x-32*dp),size.y-32*dp)
+ panel.position=Vector2((size.x-panel.size.x)*0.5,16*dp)
  panel.theme=_party_theme(dp)
  layer.add_child(panel)
- var col := VBoxContainer.new()
- col.add_theme_constant_override("separation",roundi(10*dp))
+ var margin := MarginContainer.new()
+ for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,roundi(14*dp))
+ panel.add_child(margin)
+ var lobby := VBoxContainer.new()
+ lobby.name="Lobby"
+ lobby.add_theme_constant_override("separation",roundi(10*dp))
+ margin.add_child(lobby)
+ var title := Label.new()
+ title.text="Party Mode"
+ title.add_theme_font_size_override("font_size",roundi(28*dp))
+ lobby.add_child(title)
+ var seats := Label.new()
+ seats.name="Players"
+ seats.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ lobby.add_child(seats)
+ var refresh_seats:=func():
+  var count:=_riders().size()
+  seats.text="%d / 6 players · %s\nPress Start on another controller to join." % [count,"Solo practice · best with 2–6 players" if count<=1 else "Ready to play together"]
+ refresh_seats.call()
+ var seat_timer:=Timer.new()
+ seat_timer.wait_time=0.25
+ seat_timer.autostart=true
+ seat_timer.timeout.connect(refresh_seats)
+ panel.add_child(seat_timer)
  var scroll: ScrollContainer = TOUCH_SCROLL.new() if load(TOUCH_PATH).wanted() else ScrollContainer.new()
+ scroll.name="LobbyScroll"
  scroll.follow_focus=true
  scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
- panel.add_child(scroll)
+ scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+ lobby.add_child(scroll)
+ var overview:=VBoxContainer.new()
+ overview.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ overview.add_theme_constant_override("separation",roundi(10*dp))
+ scroll.add_child(overview)
+ var game_area:=BoxContainer.new()
+ game_area.name="GamePreviewArea"
+ game_area.vertical=panel.size.x/dp<640
+ game_area.add_theme_constant_override("separation",roundi(16*dp))
+ overview.add_child(game_area)
+ var preview:=TextureRect.new()
+ preview.name="GameplayPreview"
+ preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+ preview.custom_minimum_size=Vector2(0 if game_area.vertical else 240*dp,180*dp)
+ preview.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ game_area.add_child(preview)
+ var choices:=VBoxContainer.new()
+ choices.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ choices.add_theme_constant_override("separation",roundi(10*dp))
+ game_area.add_child(choices)
+ var game_label:=Label.new()
+ game_label.text="Choose a game"
+ choices.add_child(game_label)
+ var game_picker:=OptionButton.new()
+ game_picker.name="GameChoice"
+ for kind in CIRCUIT: game_picker.add_item(STAGE_NAMES[kind])
+ game_picker.selected=maxi(0,CIRCUIT.find(_last_kind))
+ choices.add_child(game_picker)
+ var goal:=Label.new()
+ goal.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ choices.add_child(goal)
+ var explain_game:=func():
+  var kind: String=CIRCUIT[game_picker.selected]
+  var path: String="res://ui/party_previews/%s.png" % kind
+  preview.texture=load(path) if ResourceLoader.exists(path) else null
+  preview.tooltip_text=STAGE_NAMES[kind]+" · Gameplay preview"
+  goal.text=["Follow the rings. Race to the finish!","Bump your friends. Stay on the rooftop!","Borrow toy launchers. Tag your friends!"][game_picker.selected]
+ game_picker.item_selected.connect(func(_index): explain_game.call())
+ explain_game.call()
+ var format:=OptionButton.new()
+ format.name="CircuitFormat"
+ format.add_item("Keep playing · all three games")
+ format.add_item("Six-round cup · all three games")
+ format.add_item("Custom playlist")
+ format.selected=2 if not _last_config.get("playlist",[]).is_empty() else 1 if int(_last_config.get("circuit_rounds",6))>0 else 0
+ choices.add_child(format)
+ var options:=Button.new()
+ options.name="OptionsToggle"
+ options.text="More options ▸"
+ options.toggle_mode=true
+ overview.add_child(options)
+ var col := VBoxContainer.new()
+ col.name="Options"
+ col.visible=false
+ col.add_theme_constant_override("separation",roundi(10*dp))
  col.size_flags_horizontal=Control.SIZE_EXPAND_FILL
- scroll.add_child(col)
- var title := Label.new()
- title.text="Party Mode · up to 6 friends"
- title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- title.add_theme_font_size_override("font_size",roundi(25*dp))
- col.add_child(title)
+ overview.add_child(col)
+ options.toggled.connect(func(open):
+  col.visible=open
+  options.text="More options ▾" if open else "More options ▸")
  var note := Label.new()
- note.text="Same screen or online room. Everyone gets equal gear.\n%s to fire or use a surprise. %s to borrow gear or rescue a race.\nInvite friends or add controllers from Friends." % [fire_prompt(),pickup_prompt()]
+ note.name="Notice"
  note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- col.add_child(note)
+ note.visible=false
+ lobby.add_child(note)
  if state.get("phase","")=="results":
   var next_note:=Label.new()
   next_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -966,10 +1047,16 @@ func open_menu(host: Control = null) -> Control:
  var vehicle := OptionButton.new()
  for v in ["Bike","E-bike","Skates","Scooter","Cargo bike","Trishaw","Longboard","BMX"]: vehicle.add_item(v)
  vehicle.selected=["bike","ebike","skates","scooter","cargo_bike","trishaw","longboard","bmx"].find(_last_config.get("vehicle","bike"))
+ var vehicle_label:=Label.new()
+ vehicle_label.text="Ride"
+ col.add_child(vehicle_label)
  col.add_child(vehicle)
  var build := OptionButton.new()
  for v in ["Balanced · 2 hops","Nimble · 3 hops","Cruiser · 1 hop"]: build.add_item(v)
  build.selected=LOADOUTS.keys().find(_last_config.get("build","balanced"))
+ var build_label:=Label.new()
+ build_label.text="Handling"
+ col.add_child(build_label)
  col.add_child(build)
  var tuning:=Label.new()
  tuning.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -984,16 +1071,9 @@ func open_menu(host: Control = null) -> Control:
  gentle.text="Gentle play"
  gentle.button_pressed=bool(_last_config.get("gentle",false))
  col.add_child(gentle)
- var format:=OptionButton.new()
- format.name="CircuitFormat"
- format.add_item("Endless circuit")
- format.add_item("Six-round cup")
- format.add_item("Custom playlist")
- format.selected=2 if not _last_config.get("playlist",[]).is_empty() else 1 if int(_last_config.get("circuit_rounds",0))>0 else 0
- col.add_child(format)
  var format_note:=Label.new()
  format_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- format_note.text="Cup: two rounds of each game, fresh points, then a final podium. Endless: keep playing until you return."
+ format_note.text="Cup: two rounds of each game, then a final podium. Keep playing: games repeat until you return."
  col.add_child(format_note)
  var vote_toggle:=CheckButton.new()
  vote_toggle.text="Vote next race during results"
@@ -1004,6 +1084,9 @@ func open_menu(host: Control = null) -> Control:
  arena_view.add_item("Shared arena camera")
  arena_view.add_item("Split arena cameras")
  arena_view.selected=1 if _last_config.get("arena_camera","shared")=="split" else 0
+ var arena_view_label:=Label.new()
+ arena_view_label.text="Arena camera"
+ col.add_child(arena_view_label)
  col.add_child(arena_view)
  var playlist_box:=VBoxContainer.new()
  playlist_box.name="CustomPlaylist"
@@ -1041,10 +1124,18 @@ func open_menu(host: Control = null) -> Control:
    else:
     course_choice.text=course_choice.get_item_text(course_choice.selected)
   game_choice.item_selected.connect(func(_selection): explain_course.call())
+  if index==0:
+   game_choice.item_selected.connect(func(selection):
+    if format.selected==2:
+     game_picker.selected=selection
+     explain_game.call())
   explain_course.call()
   playlist_box.add_child(row)
   playlist_rows.append({"row":row,"game":game_choice,"course":course_choice})
  var update_playlist:=func():
+  if format.selected==2:
+   game_picker.selected=playlist_rows[0].game.selected
+   explain_game.call()
   playlist_box.visible=format.selected==2
   course.visible=format.selected!=2
   course_label.visible=format.selected!=2
@@ -1057,6 +1148,9 @@ func open_menu(host: Control = null) -> Control:
  twist.name="RoundTwist"
  for label in ["Standard rules","Extra hop","Foam-only shootout"]: twist.add_item(label)
  twist.selected=["standard","extra_hop","foam_only"].find(_last_config.get("twist","standard"))
+ var twist_label:=Label.new()
+ twist_label.text="Round rules"
+ col.add_child(twist_label)
  col.add_child(twist)
  var twist_note:=Label.new()
  twist_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -1080,46 +1174,45 @@ func open_menu(host: Control = null) -> Control:
    for index in int(stage_count.value):
     c.playlist.append({"kind":CIRCUIT[playlist_rows[index].game.selected],"course":COURSES.keys()[playlist_rows[index].course.selected]})
   if not start_round(kind,COURSES.keys()[course.selected],c):
-   note.text=notice if notice!="" else "Only the host can start a game once everyone has joined."
+   note.visible=true
+   note.text=notice if notice!="" else "Only the room host can start a game."
    return
   _close_menu()
   _resume_play()
- var start_buttons: Array=[]
- for pair in [["race","Ring race"],["bumper","Rooftop bumper bikes"],["shootout","Toy shootout"]]:
-  var b := Button.new()
-  b.text=pair[1]
-  b.disabled=not _authority()
-  col.add_child(b)
-  start_buttons.append(b)
-  b.pressed.connect(func(): start_selected.call(pair[0]))
- var custom_start:=Button.new()
- custom_start.name="StartCustomCup"
- custom_start.text="Start custom Cup"
- custom_start.disabled=not _authority()
- custom_start.pressed.connect(func(): start_selected.call("race"))
- col.add_child(custom_start)
+ var primary:=Button.new()
+ primary.name="StartParty"
+ primary.custom_minimum_size.y=56*dp
+ primary.disabled=not _authority()
+ primary.pressed.connect(func(): start_selected.call(CIRCUIT[game_picker.selected]))
+ var footer:=HBoxContainer.new()
+ footer.name="Footer"
+ lobby.add_child(footer)
+ primary.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ footer.add_child(primary)
  var update_start:=func():
-  custom_start.visible=format.selected==2
-  for button in start_buttons: button.visible=format.selected!=2
+  primary.text="Start custom Cup" if format.selected==2 else "Start Cup" if format.selected==1 else "Let's play!"
+  game_picker.disabled=format.selected==2
+  if format.selected==2 and not options.button_pressed: options.button_pressed=true
  format.item_selected.connect(func(_index): update_start.call())
  update_start.call()
  if not state.is_empty():
   var rem := Button.new()
   rem.text="Restart cup" if int(state.config.get("circuit_rounds",0))>0 else "Replay this stage"
   rem.disabled=not _authority()
-  col.add_child(rem)
+  overview.add_child(rem)
   rem.pressed.connect(func(): rematch(); _close_menu(); _resume_play())
   var leave := Button.new()
   leave.text="Return to exploring"
   leave.disabled=not _authority()
-  col.add_child(leave)
+  overview.add_child(leave)
   leave.pressed.connect(func(): stop_round(); _resume_play())
  var close := Button.new()
  close.text="Back"
  close.pressed.connect(_close_menu)
- col.add_child(close)
+ close.custom_minimum_size.x=100*dp
+ footer.add_child(close)
  _touch_targets(panel,dp)
- close.grab_focus()
+ primary.grab_focus()
  return panel
 
 func _show_result_controls():
@@ -1255,7 +1348,7 @@ func _input(event: InputEvent):
   if coop:
    for member in coop.members:
     if int(member.device)==event.device: rider=member.rider
-  if rider==null and event.device==0: rider=main.me()
+  if rider==null and event.device==int(Engine.get_meta("coop_host_device",0)): rider=main.me()
   if rider==null or not state.roster.has(_id(rider)):
    if event.button_index in [JOY_BUTTON_A,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]: get_viewport().set_input_as_handled()
    return

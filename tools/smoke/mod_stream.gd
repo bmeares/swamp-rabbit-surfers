@@ -15,6 +15,14 @@ func work_summary(w) -> String:
 	ranked.sort_custom(func(a,b): return a[0]>b[0])
 	return str(ranked)
 
+# Sampling must compare the physics pose with the surface at that same XZ.
+# The next carried route point can already be several metres uphill on a slow frame.
+static func _ground_sample(host: Node, rider: Node3D) -> Dictionary:
+	var position := rider.global_position
+	var xz := Vector2(position.x, position.z)
+	var support: Vector3 = host.ground(xz, false, true, position.y)
+	return {"xz":xz,"rider_y":position.y,"ground_y":support.y,"below":position.y < support.y - 3.0}
+
 func run(s) -> void:
 	var host: Node = s.host
 	var w: Node = s.w
@@ -25,6 +33,9 @@ func run(s) -> void:
 	var total := 0.0
 	for i in range(1, ROUTE.size()): total += ROUTE[i - 1].distance_to(ROUTE[i])
 	var speed := total / SECONDS
+	# Previous modules may leave the rider anywhere; start this route on its own supported pose.
+	p.global_position = host.ground(ROUTE[0], false, true, p.global_position.y) + Vector3.UP * 0.3
+	p.velocity = Vector3.ZERO
 	var t0 := Time.get_ticks_msec()
 	var frames := 0
 	var below := 0
@@ -36,10 +47,12 @@ func run(s) -> void:
 			d -= ROUTE[i - 1].distance_to(ROUTE[i])
 			i += 1
 		at = ROUTE[i - 1].lerp(ROUTE[i], clampf(d / maxf(ROUTE[i - 1].distance_to(ROUTE[i]), 0.01), 0.0, 1.0))
+		if frames % 10 == 0:
+			var sample := _ground_sample(host, p)
+			if sample.below:
+				below += 1
+				s.note("under the ground at %s: rider y %.1f, ground %.1f" % [sample.xz, sample.rider_y, sample.ground_y])
 		var g: Vector3 = host.ground(at, false, true, p.global_position.y)  # b41: the surface nearest the rider (a deck overhead is not "the ground" under the SRT)
-		if frames % 10 == 0 and p.global_position.y < g.y - 3.0:
-			below += 1
-			s.note("under the ground at %s: rider y %.1f, ground %.1f" % [at, p.global_position.y, g.y])
 		p.global_position = g + Vector3.UP * 0.3
 		p.velocity = Vector3.ZERO
 		frames += 1

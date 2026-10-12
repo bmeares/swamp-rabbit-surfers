@@ -2,6 +2,7 @@
 extends CanvasLayer
 
 const MENUS = preload("res://ui/menus.gd")
+const TOUCH_SCROLL = preload("res://ui/touch_scroll.gd")
 const NAMES := {"longboard": "Longboard", "bmx": "BMX", "cargo_bike": "Cargo bike", "scooter": "E-scooter","walk": "On foot", "bike": "Bike", "ebike": "E-bike", "skates": "Skates", "trishaw": "Trishaw", "jetpack": "Jetpack", "plane": "Plane"}
 
 var player: Node
@@ -13,6 +14,10 @@ var panel: PanelContainer
 var ride_scroll: ScrollContainer
 var rows: VBoxContainer
 var buttons: Array[Button] = []
+var content: VBoxContainer
+var title: Label
+var hint: Label
+var _layout_pending := false
 
 func _init(p: Node = null):
 	player = p
@@ -20,6 +25,8 @@ func _init(p: Node = null):
 	layer = 9
 
 func _ready():
+	add_to_group("vehicle_selector")
+	set_meta("on_back", _cancel_selector)
 	backdrop = ColorRect.new()
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	backdrop.color = Color(0.05, 0.035, 0.025, 0.68)
@@ -27,25 +34,26 @@ func _ready():
 	add_child(backdrop)
 	panel = PanelContainer.new()
 	panel.theme = MENUS.make_theme()
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.custom_minimum_size = Vector2(340, 0)
-	panel.position = Vector2(-170, -290)
-	var content := VBoxContainer.new()
+	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	content = VBoxContainer.new()
 	content.add_theme_constant_override("separation", 5)
-	var title := Label.new()
+	title = Label.new()
 	title.text = "CHOOSE YOUR RIDE"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.add_theme_font_size_override("font_size", 22)
 	content.add_child(title)
-	var hint := Label.new()
+	hint = Label.new()
 	hint.name = "Hint"
 	hint.text = "Tap a ride to select" if OS.has_feature("mobile") else "Release Y to select  •  D-pad / stick  •  B cancel" if preload("res://ui/input_prompts.gd").pad() else "Release Tab to select  •  D-pad / stick  •  Esc cancel"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 15)
 	content.add_child(hint)
-	ride_scroll = ScrollContainer.new()
+	ride_scroll = TOUCH_SCROLL.new()
 	ride_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	ride_scroll.custom_minimum_size.y = 400
+	ride_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	ride_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rows = VBoxContainer.new()
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows.add_theme_constant_override("separation", 3)
@@ -53,7 +61,35 @@ func _ready():
 	content.add_child(ride_scroll)
 	panel.add_child(content)
 	add_child(panel)
+	get_viewport().size_changed.connect(_queue_layout)
+	content.minimum_size_changed.connect(_queue_layout)
+	rows.minimum_size_changed.connect(_queue_layout)
 	visible = false
+	_queue_layout()
+
+func _queue_layout():
+	if _layout_pending: return
+	_layout_pending = true
+	_layout.call_deferred()
+
+func _layout():
+	_layout_pending = false
+	if not is_inside_tree() or panel == null: return
+	var view := get_viewport().get_visible_rect().size
+	var margin := minf(24.0, minf(view.x, view.y) * 0.05)
+	var available := view - Vector2.ONE * margin * 2.0
+	var width := minf(460.0, available.x)
+	var frame := panel.get_theme_stylebox("panel").get_minimum_size()
+	var inner_width := maxf(1.0, width - frame.x)
+	title.size.x = inner_width
+	hint.size.x = inner_width
+	var chrome := frame.y + title.get_combined_minimum_size().y + hint.get_combined_minimum_size().y + content.get_theme_constant("separation") * 2.0
+	var list_height := minf(maxf(38.0, rows.get_combined_minimum_size().y), maxf(1.0, available.y - chrome))
+	panel.custom_minimum_size = Vector2(width, 0.0)
+	ride_scroll.custom_minimum_size.y = list_height
+	panel.size = Vector2(width, chrome + list_height)
+	panel.position = (view - panel.size) * 0.5
+	if is_open: _highlight()
 
 func _main_host() -> Node:
 	var host: Node = player
@@ -71,6 +107,7 @@ func open_selector(options: Array):
 			selected = i
 			break
 	for b in buttons:
+		rows.remove_child(b)
 		b.queue_free()
 	buttons.clear()
 	for i in choices.size():
@@ -85,25 +122,43 @@ func open_selector(options: Array):
 		icon.draw.connect(_draw_icon.bind(icon, c.id))
 		b.add_child(icon)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
 		b.custom_minimum_size.y = 38
 		b.disabled = not c.available
 		b.pressed.connect(_clicked.bind(i))
 		b.mouse_entered.connect(_hover.bind(i))
 		rows.add_child(b)
 		buttons.append(b)
-	var list_height := minf(choices.size()*41.0, maxf(150.0,get_viewport().get_visible_rect().size.y-160.0))
-	ride_scroll.custom_minimum_size.y = list_height
-	panel.position.y = -(list_height+90.0)*.5
 	is_open = true
 	visible = true
-	var hint: Label = panel.find_child("Hint", true, false)
 	if hint and not OS.has_feature("mobile"):  # the device used last, not merely a connected pad
 		hint.text = "Release Y to select  •  D-pad / stick  •  B cancel" if preload("res://ui/input_prompts.gd").pad() else "Release Tab to select  •  D-pad / stick  •  Esc cancel"
 	_highlight()
+	_layout()
+	_queue_layout()
 
 func hide_selector():
 	is_open = false
 	visible = false
+
+func manages_pad_focus() -> bool:
+	return true
+
+func pad_input(event: InputEvent) -> bool:
+	for action in ["ui_cancel", "ui_down", "ui_right", "ui_up", "ui_left", "ui_accept"]:
+		if event.is_action_pressed(action):
+			var host := _main_host()
+			var coop: Node = host.get("coop") if host else null
+			if is_instance_valid(coop): coop._release_gameplay(event)
+			_unhandled_input(event)
+			return true
+	return false
+
+func _cancel_selector():
+	Input.action_release("gear")
+	Input.action_release("jet_down")
+	if player: player._mode_armed = false
+	hide_selector()
 
 func selected_id() -> String:
 	return choices[selected].id if selected >= 0 and selected < choices.size() else ""
@@ -167,10 +222,7 @@ func _unhandled_input(e: InputEvent):
 	if not is_open:
 		return
 	if e.is_action_pressed("ui_cancel"):
-		Input.action_release("gear")
-		Input.action_release("jet_down")
-		player._mode_armed = false
-		hide_selector()
+		_cancel_selector()
 		get_viewport().set_input_as_handled()
 		return
 	var step := 0

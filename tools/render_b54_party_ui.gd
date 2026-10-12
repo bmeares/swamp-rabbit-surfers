@@ -88,8 +88,8 @@ func b54_ui_run():
    ok(view.encloses(party.panel.get_global_rect()),"custom editor panel fits %s %s" % [scale_name,physical])
    var editor: Control=party.panel.find_child("CustomPlaylist",true,false)
    ok(editor!=null and editor.visible,"custom twelve-stage editor restores selection")
-   var custom_start: Button=party.panel.find_child("StartCustomCup",true,false)
-   ok(custom_start!=null and custom_start.is_visible_in_tree(),"custom editor has one explicit start action")
+   var custom_start: Button=party.panel.find_child("StartParty",true,false)
+   ok(custom_start!=null and custom_start.is_visible_in_tree() and custom_start.text=="Start custom Cup","custom editor has one explicit start action")
    for button in party.panel.find_children("*","Button",true,false):
     if not button is OptionButton and button.text in ["Ring race","Rooftop bumper bikes","Toy shootout"]:
      ok(not button.is_visible_in_tree(),"individual game starts hide in custom format")

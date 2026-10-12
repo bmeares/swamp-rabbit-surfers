@@ -80,7 +80,7 @@ var _duck_to := 0.0
 var _swell_until := 0.0
 var _t := 1.0
 var brushes: AudioStreamPlayer
-var parade := false           # events.gd: the Christmas parade is on (holiday_parade near Main St, crowd cheer along the route)
+var parade := false           # events.gd: the Christmas parade is on (holiday_parade near Main St)
 var sp: Array[AudioStreamPlayer] = []   # story players (crossfade pair)
 var sid := ["", ""]
 var sgain := [0.0, 0.0]
@@ -327,7 +327,7 @@ func _story_tick(dt: float, talking: bool):
 			sp[i].stop()
 			sid[i] = ""
 
-# Christmas parade (events.gd sets `parade`): holiday_parade within PARADE_NEAR of Main St (until PARADE_FAR), crowd cheer along the route
+# Christmas parade (events.gd sets `parade`): holiday_parade within PARADE_NEAR of Main St (until PARADE_FAR)
 func _parade_tick(m: Node):
 	var d := _main_dist(m) if parade else 1e9
 	if parade and d < (PARADE_FAR if _parade_on else PARADE_NEAR):
@@ -337,25 +337,14 @@ func _parade_tick(m: Node):
 	elif _parade_on:
 		_parade_on = false
 		stop("holiday_parade", 3.0)
-	var A := get_parent()
 	_cheer_want = -80.0
-	if parade and d < 95.0 and A and _top().get("prio", 0) <= 40:
-		_cheer_want = A.gain("parade_crowd_cheer") + lerpf(-26.0, 0.0, clampf((95.0 - d) / 70.0, 0.0, 1.0))
 
-func _cheer_tick(dt: float):
-	var A := get_parent()
-	if cheer == null:
-		cheer = AudioStreamPlayer.new()
-		cheer.bus = "Ambience" if AudioServer.get_bus_index("Ambience") >= 0 else "Master"
-		cheer.volume_db = -80.0
-		add_child(cheer)
-	_cheer_db = move_toward(_cheer_db, _cheer_want, 18.0 * dt)
-	if _cheer_db > -70.0 and not cheer.playing and A:
-		cheer.stream = A.stream("parade_crowd_cheer")
-		cheer.play()
-	elif _cheer_db <= -70.0 and cheer.playing:
+func _cheer_tick(_dt: float):
+	_cheer_db = -80.0
+	_cheer_want = -80.0
+	if is_instance_valid(cheer):
 		cheer.stop()
-	cheer.volume_db = _cheer_db
+		cheer.volume_db = -80.0
 
 func _main_dist(m: Node) -> float:  # metres to North / South Main Street
 	_on_main(m)  # builds _main_st

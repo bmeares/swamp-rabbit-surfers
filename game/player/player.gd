@@ -458,9 +458,9 @@ func _init():
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
-	for p in [".:position", ".:rotation", ".:mode", ".:speed", ".:throttle", ".:appearance", ".:hold_clip", ".:jet_fire"]:  # the look carries the outfit
+	for p in [".:position", ".:rotation", ".:mode", ".:speed", ".:throttle", ".:appearance", ".:hold_clip", ".:jet_fire", ".:trick_kind", ".:trick_time", ".:trick_duration", ".:trick_controlled", ".:trick_balance"]:  # the look carries the outfit
 		cfg.add_property(p)
-		cfg.property_set_replication_mode(p, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE if p in [".:mode", ".:outfit", ".:appearance"] else SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
+		cfg.property_set_replication_mode(p, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE if p in [".:mode", ".:outfit", ".:appearance", ".:trick_kind", ".:trick_controlled"] else SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
 	sync.replication_config = cfg
 	add_child(sync)
 
@@ -493,6 +493,11 @@ func _pull_look():
 		if a != appearance:
 			appearance = a
 
+func _ensure_passive_camera():
+	if is_instance_valid(_passive): return
+	_passive = load("res://camera/passive_cam.gd").new()
+	add_child(_passive)
+
 func _ready():
 	if appearance.is_empty():
 		appearance = normalize({})
@@ -502,6 +507,7 @@ func _ready():
 		add_to_group("collide_focus")  # world streams tile colliders around these
 	if coop_index > 0:  # b48: coop/coop.gd gives it a camera in its split view (none with the shared camera); no picker
 		if has_node("Sync"): get_node("Sync").queue_free()
+		_ensure_passive_camera()  # split-view passengers also need the moving chase/orbit owner
 		return
 	if is_multiplayer_authority() and (not DisplayServer.get_name() == "headless" or "--cam" in OS.get_cmdline_user_args()):
 		cam = Camera3D.new()
@@ -516,8 +522,7 @@ func _ready():
 		# collision streaming) that sits AT the rider's feet, and it was the first camera in the tree. This camera
 		# was never made current, so once the title camera went away the viewport fell back to the proxy.
 		cam.make_current()
-		_passive = load("res://camera/passive_cam.gd").new()
-		add_child(_passive)
+		_ensure_passive_camera()
 		if FEEL_ON and DisplayServer.get_name() != "headless":
 			add_child(load("res://camera/speed_lines.gd").new(self))
 	if is_multiplayer_authority() and DisplayServer.get_name() != "headless":
@@ -881,6 +886,7 @@ func _physics_process_body(dt):
 				contact._leave()
 		else:
 			_drive(dt)
+		_trick_input(dt)
 		_feel_tick(dt)
 	_animate(dt)
 	_post_visual(dt)
@@ -1729,9 +1735,49 @@ var trick_time := 0.0
 var trick_duration := 2.0
 var _trick_applied := false
 var _trick_base := Transform3D.IDENTITY
+var trick_controlled := false # Direct riding tricks; scripted activities keep their timed poses.
+var trick_balance := 0.0      # Synced visual lift, eased up while held and down on release.
+var _trick_airborne := false
+var _trick_air_choice := 0
+
+func can_ride_trick() -> bool:
+	if mode not in ["bike", "ebike", "cargo_bike", "bmx", "scooter", "skates", "longboard"]: return false
+	if parked or indoors or knock_t > 0.0 or party_locked or hold_clip != "" or is_instance_valid(carried_by): return false
+	if get_tree().paused or ControllerUI.blocks_gameplay() or _ix_air_mode(): return false
+	if selector and selector.is_open: return false
+	var main := get_node_or_null("/root/Main")
+	if main and (bool(main.get("travel_pending")) or (main.get("cutscenes") and main.cutscenes.active())): return false
+	return true
+
+# The click never changes steering, velocity, contacts or jump counts.
+func _trick_input(dt: float):
+	if not can_ride_trick():
+		if trick_controlled: stop_trick()
+		return
+	var floor := grounded()
+	if trick_controlled:
+		if trick_kind in ["wheelie", "manual"]:
+			trick_balance = move_toward(trick_balance, 1.0 if _ip("trick") and floor else 0.0, dt * 5.0)
+			if trick_balance <= 0.0:
+				stop_trick()
+				return
+		elif _trick_airborne and floor:
+			stop_trick()
+			return
+	if trick_kind != "": return # An activity's scripted trick owns its pose until it finishes.
+	if floor and _ip("trick") and mode != "skates":
+		if start_trick("manual" if mode == "longboard" else "wheelie"):
+			trick_controlled = true
+			trick_balance = minf(1.0, dt * 5.0)
+	elif _ijp("trick") and (not floor or mode == "skates"):
+		var kind: String = "twirl" if mode == "skates" else ["tabletop", "superman"][_trick_air_choice % 2]
+		if start_trick(kind, 0.85):
+			trick_controlled = true
+			_trick_airborne = not floor
+			_trick_air_choice += 1
 
 func start_trick(kind: String, duration: float = 2.0) -> bool:
-	if trick_kind != "" or not ((kind == "hop" and mode in ["bike","ebike","cargo_bike","bmx","skates"]) or (kind in ["superman", "tabletop"] and mode in ["bike", "ebike", "cargo_bike", "scooter", "skates", "bmx"]) or (kind == "wheelie" and mode in ["bike", "ebike", "cargo_bike", "bmx"]) or (kind in ["twirl", "backwards"] and mode == "skates")): return false
+	if trick_kind != "" or not ((kind == "hop" and mode in ["bike","ebike","cargo_bike","bmx","skates"]) or (kind in ["superman", "tabletop"] and mode in ["bike", "ebike", "cargo_bike", "scooter", "skates", "bmx", "longboard"]) or (kind == "wheelie" and mode in ["bike", "ebike", "cargo_bike", "bmx", "scooter"]) or (kind == "manual" and mode == "longboard") or (kind in ["twirl", "backwards"] and mode == "skates")): return false
 	trick_kind = kind
 	trick_time = 0
 	trick_duration = maxf(.3,duration)
@@ -1741,6 +1787,9 @@ func stop_trick():
 	if _trick_applied and visual: visual.transform = _trick_base
 	_trick_applied = false
 	trick_kind = ""
+	trick_controlled = false
+	trick_balance = 0.0
+	_trick_airborne = false
 
 # b33 mission accomplished (ui/mission_complete.gd): on foot a double hop with a full spin while the arms wave
 # overhead (the rider's "wave" clip); on wheels a double hop. Visual only, like the tricks; never moves the body.
@@ -1763,15 +1812,16 @@ func animate_trick(dt: float):
 	if trick_kind == "" or not visual: return
 	trick_time += dt
 	var t := clampf(trick_time / trick_duration,0,1)
-	if t >= 1 or (trick_kind == "wheelie" and mode not in ["bike","ebike","cargo_bike","bmx"]) or (trick_kind in ["twirl","backwards"] and mode != "skates"):
-		trick_kind = ""
+	if (t >= 1 and not (trick_controlled and trick_kind in ["wheelie", "manual"])) or (trick_kind == "wheelie" and mode not in ["bike","ebike","cargo_bike","bmx","scooter"]) or (trick_kind == "manual" and mode != "longboard") or (trick_kind in ["twirl","backwards"] and mode != "skates"):
+		stop_trick()
 		return
 	_trick_base = visual.transform
 	_trick_applied = true
 	var basis := Basis.IDENTITY
 	var pivot := Vector3.ZERO
-	if trick_kind == "wheelie":
-		basis = Basis(Vector3.RIGHT,sin(t*PI)*.65)
+	if trick_kind in ["wheelie", "manual"]:
+		var lift := smoothstep(0.0, 1.0, trick_balance) if trick_controlled else sin(t*PI)
+		basis = Basis(Vector3.RIGHT, lift * (.30 if trick_kind == "manual" else .65))
 		pivot = Vector3(0,0,.55)
 	elif trick_kind == "hop":
 		visual.transform = _trick_base * Transform3D(Basis.IDENTITY,Vector3.UP*sin(t*PI)*.7)

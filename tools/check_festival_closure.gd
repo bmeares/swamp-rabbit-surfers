@@ -222,7 +222,7 @@ func _initialize():
 	var bus_bad := 0
 	var bus_stop_bad := 0
 	var trolley_bad := 0
-	var trolley_hidden := 0
+	var trolley_held := 0
 	var max_after_grace := 0
 	var saw_signal: bool = signals[0] >= 1
 	t = 0.0
@@ -247,13 +247,13 @@ func _initialize():
 		if has_tro:
 			if tro.t.node.visible and inside(tro.t.xz):
 				trolley_bad += 1
-			if not tro.t.node.visible:
-				trolley_hidden += 1
+			if tro.t.node.visible and tro.t.get("closure_held",false):
+				trolley_held += 1
 	ok("cars", cars_bad == 0, "%d car-samples inside the closure after %.0f s grace (%d moving, most cars at once %d; drops: %s)" % [cars_bad, GRACE, moving, max_after_grace, str(crowd.traffic.stats)])
 	ok("buses", bus_bad == 0 and bus_stop_bad == 0, "%d visible-bus samples and %d stopped-bus samples inside the closure; spans %s" % [bus_bad, bus_stop_bad, str(c.buses[0].get("spans", []))])
-	ok("bus_spans", not c.buses[0].get("spans", []).is_empty() and c.bus_stop_closed(c.buses[0], 1) and not c.bus_stop_closed(c.buses[0], 0), "stop 1 (in the closure) is on a detour, stop 0 (open street) is not")
+	ok("bus_spans", not c.buses[0].get("spans", []).is_empty() and c.bus_stop_closed(c.buses[0], 1) and not c.bus_stop_closed(c.buses[0], 0), "stop 1 (in the closure) has paused service, stop 0 (open street) is open")
 	if has_tro:
-		ok("trolley", trolley_bad == 0 and trolley_hidden > 0, "%d visible-trolley samples inside the closure (hidden for %d samples crossing it)" % [trolley_bad, trolley_hidden])
+		ok("trolley", trolley_bad == 0 and trolley_held > 0, "%d visible-trolley samples inside the closure (held outside for %d samples)" % [trolley_bad, trolley_held])
 	else:
 		print("trolley    skip  no trolley line in this world")
 	var pc1: Array = parked_count.call()
@@ -292,7 +292,7 @@ func _initialize():
 			if b.node.visible and ev.segment_closed(Vector2.ZERO, Vector2.ZERO) == false and b.get("spans", []).is_empty():
 				bus_seen_back = true
 	ok("traffic_back", end_max > 0, "%d cars in the reopened street within 30 s (baseline %d)" % [end_max, base_max])
-	ok("buses_back", bus_seen_back and c.buses[0].get("spans", []).is_empty() and not c.bus_stop_closed(c.buses[0], 1), "buses run the whole route again, no detour spans")
+	ok("buses_back", bus_seen_back and c.buses[0].get("spans", []).is_empty() and not c.bus_stop_closed(c.buses[0], 1), "buses run the whole route again, no closed spans")
 	if has_tro:
 		ok("trolley_back", tro.t.node.visible and tro._spans.is_empty(), "trolley visible again, no closed spans")
 	var pc2: Array = parked_count.call()

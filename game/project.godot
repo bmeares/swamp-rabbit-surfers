@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Swamp Rabbit Surfers"
-config/version="2.27.0"
+config/version="2.28.0"
 config/icon="res://icon.png"
 boot_splash/bg_color=Color(0.07, 0.11, 0.08, 1)
 boot_splash/stretch_mode=4
@@ -137,6 +137,10 @@ photo={
 read_book={
 "deadzone": 0.2,
 	"events": [Object(InputEventKey,"physical_keycode":66), Object(InputEventJoypadButton,"button_index":14)]
+}
+trick={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":75), Object(InputEventJoypadButton,"device":-1,"button_index":8)]
 }
 chat={
 "deadzone": 0.2,

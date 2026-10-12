@@ -79,7 +79,7 @@ func state() -> Dictionary:
 	var m := _main()
 	if m == null or blocked(m):
 		return {}
-	var vc := get_viewport().get_camera_3d()
+	var vc: Camera3D = p.cam.get_viewport().get_camera_3d()
 	var c = m.get("content")
 	var sit := _sit()
 	if sit and sit.get("seated") and is_instance_valid(sit.get("cam")) and vc == sit.cam:
@@ -87,6 +87,14 @@ func state() -> Dictionary:
 			"carried": false, "writer": true, "min_arm": 0.5, "cam": sit.cam}
 	if vc != p.cam:
 		return {}  # another camera owns the view (build mode, home placement, a mission, the overlook pan...)
+	var carrier = p.get("carried_by")
+	if is_instance_valid(carrier) and carrier.is_inside_tree() and carrier.mode in ["trishaw", "jetpack"]:
+		var pivot: Vector3 = carrier.global_position + Vector3.UP * 1.6
+		if carrier.mode == "jetpack": pivot = (carrier.global_position + p.global_position) * 0.5 + Vector3.UP * 1.6
+		return {"kind":"local_"+str(carrier.mode),"pivot":pivot,"ref":_heading(carrier),"base":6.0,
+			"carried":true,"writer":false,"min_arm":1.5,"cam":p.cam,"body":carrier}
+	# Shared world activities and online transport belong to the primary local rider.
+	if int(p.coop_index) > 0: return {}
 	if c and c.get("riding") is Dictionary and is_instance_valid(c.riding.get("node")):
 		var n: Node3D = c.riding.node
 		return {"kind": "ride", "pivot": n.global_position + Vector3.UP * 2.2, "ref": _heading(n), "base": 16.0,
@@ -98,7 +106,7 @@ func state() -> Dictionary:
 		return {"kind": "pedicab", "pivot": cab.global_position + Vector3.UP * 1.5, "ref": _heading(cab), "base": 7.0,
 			"carried": true, "writer": true, "min_arm": 2.2, "cam": p.cam, "body": cab}
 	var net := get_node_or_null("/root/Net")
-	if net and is_instance_valid(net.get("riding_with")):
+	if net and is_instance_valid(net.get("riding_with")) and net.riding_with.is_inside_tree() and net.riding_with.mode == "trishaw":
 		var tw: Node3D = net.riding_with
 		return {"kind": "coop", "pivot": tw.global_position + Vector3.UP * 1.6, "ref": _heading(tw), "base": 6.0,
 			"carried": true, "writer": false, "min_arm": 1.5, "cam": p.cam, "body": tw}
@@ -142,6 +150,7 @@ static func _heading(n: Node3D) -> float:
 func _input(e: InputEvent):
 	if p == null or not p.is_multiplayer_authority():
 		return
+	if int(p.coop_index) > 0 and not (e is InputEventJoypadButton or e is InputEventJoypadMotion): return
 	if e is InputEventScreenTouch:
 		if e.pressed: _touches[e.index] = e.position
 		else: _touches.erase(e.index)
@@ -157,7 +166,7 @@ func _input(e: InputEvent):
 	elif e is InputEventMouseButton and e.pressed and kind != "" and not _over_scroll():
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP: _zoom_in += 1.0
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _zoom_in -= 1.0
-	elif e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_RIGHT_STICK and kind != "":
+	elif e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_RIGHT_STICK and kind != "" and e.is_action(p._act("trick")):
 		_r3 = true
 	# sit.gd stands the rider up on any button or stick: the look / zoom inputs belong to the camera while seated
 	if kind == "seat" and _is_look_event(e):
@@ -238,10 +247,10 @@ func _process(dt: float):
 	_last_kind = k
 	var cam: Camera3D = st.cam
 	# input (the follow camera does not run while parked: take its mouse and touch look so nothing piles up)
-	var look: Vector2 = TOUCH.take_look() * TOUCH_GAIN * TOUCH.look_sensitivity() + p._mouse_look * MOUSE
+	var look: Vector2 = TOUCH.take_look() * TOUCH_GAIN * TOUCH.look_sensitivity() + p._mouse_look * MOUSE if int(p.coop_index) == 0 else Vector2.ZERO
 	p._mouse_look = Vector2.ZERO
-	look += Vector2(Input.get_axis("look_left", "look_right") * STICK.x, Input.get_axis("look_up", "look_down") * STICK.y) * dt
-	var zin := _zoom_in * 0.08 + _key_zoom() * dt * 0.8
+	look += Vector2(p._iax("look_left", "look_right") * STICK.x, p._iax("look_up", "look_down") * STICK.y) * dt
+	var zin := _zoom_in * 0.08 + (_key_zoom() * dt * 0.8 if int(p.coop_index) == 0 else 0.0)
 	_zoom_in = 0.0
 	if _r3:  # R3: the next step out (wraps to the nearest), eased
 		_r3 = false
@@ -283,6 +292,7 @@ func _process(dt: float):
 		var u := w * w * (3.0 - 2.0 * w)
 		final = sys.interpolate_with(_orbit(st), u)
 	cam.global_transform = final
+	p.cam_xf = final
 	last_xf = final
 	driving = true
 	handoff = true
@@ -423,4 +433,6 @@ func release() -> Transform3D:
 	handoff = false
 	orbiting = false
 	w = 0.0
+	_ex_for = null
+	_ex.clear()
 	return last_xf

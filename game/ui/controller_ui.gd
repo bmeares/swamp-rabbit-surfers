@@ -13,19 +13,44 @@ var _last_screen: Node
 var _refresh := 0.0
 var _sweep := 0.0
 var _scroll_acc := 0.0
+var _focus_layout_signature: Array = []
+var _menu_device := -1
+const SLIDER_REPEAT_DELAY := 0.35
+const SLIDER_REPEAT_INTERVAL := 0.10
+var _slider_hold := {}
+var _slider_app_focused := true
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	pad_active = not Input.get_connected_joypads().is_empty()
+	_share_menu_bindings()
+	Input.joy_connection_changed.connect(func(device, connected):
+		if not connected and not _slider_hold.is_empty() and int(_slider_hold.device) == device: _slider_hold.clear())
 	UISIZE.apply(get_tree().root)
 	var A11Y = preload("res://ui/a11y_prefs.gd")
 	if not A11Y.bindings().is_empty(): A11Y.apply_bindings()  # b40 UX: the player's own keys and buttons
 	if OS.get_cmdline_user_args().has("--controller-check"):
 		add_child.call_deferred(load("res://debug/controller_check.gd").new())
 
+func _notification(what):
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_slider_app_focused = false
+		_slider_hold.clear()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: _slider_app_focused = true
+
+# Menu navigation belongs to everyone, independently of gameplay seat ownership.
+static func _share_menu_bindings():
+	for action in InputMap.get_actions():
+		if not String(action).begins_with("ui_"): continue
+		for event in InputMap.action_get_events(action):
+			if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+				event.device = -1
+
 func screen() -> Node:
 	var updater := get_node_or_null("/root/GameUpdate")
 	if updater and is_instance_valid(updater.panel): return updater.panel
+	var guest_wardrobe := get_tree().get_first_node_in_group("coop_wardrobe")
+	if guest_wardrobe and not guest_wardrobe.is_queued_for_deletion(): return guest_wardrobe
 	var coop_join := get_tree().get_first_node_in_group("coop_join_panel")  # b48 local co-op: Add player (B: meta on_back)
 	if coop_join and not coop_join.is_queued_for_deletion(): return coop_join
 	var m := get_node_or_null("/root/Main")
@@ -55,6 +80,12 @@ func screen() -> Node:
 		var ix := get_node_or_null("/root/Interact")
 		if ix and ix.explore and is_instance_valid(ix.explore.page) and not ix.explore.page.is_queued_for_deletion(): return ix.explore.page
 		return m.menus.pause_ui
+	var party := m.get_node_or_null("Party")
+	if party and party.state.get("phase", "") == "results" and not party.state.get("vote_open", false):
+		var results = party.get("_results_scroll")
+		if is_instance_valid(results) and results.is_visible_in_tree():
+			results.set_meta("on_back", party.open_menu)
+			return results
 	var crowd := get_node_or_null("/root/Crowd")
 	if crowd and crowd.get("pedicab") and is_instance_valid(crowd.pedicab.phone): return crowd.pedicab.phone
 	if m.map and m.map.is_visible_in_tree(): return m.map
@@ -64,6 +95,8 @@ func screen() -> Node:
 	for n in [m.travel, m.menu]:
 		if n and n.is_visible_in_tree(): return n
 	if m.me() and m.shop and m.shop.is_visible_in_tree(): return m.shop
+	for selector in get_tree().get_nodes_in_group("vehicle_selector"):
+		if selector.is_open and not selector.is_queued_for_deletion(): return selector
 	return null
 
 func blocks_gameplay() -> bool:
@@ -86,6 +119,14 @@ func focus_screen(root: Node):
 	var owner := get_viewport().gui_get_focus_owner()
 	if owner == null or not owner.is_visible_in_tree() or not (owner == root or root.is_ancestor_of(owner)):
 		controls[0].grab_focus()
+	# Stick events can arrive several times per frame. Reuse spatial neighbors while
+	# the same controls have the same geometry and scroll-group membership.
+	var signature: Array = [root.get_instance_id(), root.get_viewport().get_visible_rect()]
+	for control in controls:
+		var sc := _scroll_of(control)
+		signature.append([control.get_instance_id(), control.get_path(), control.get_global_rect(), sc.get_instance_id() if sc else 0, sc.get_global_rect() if sc else Rect2()])
+	if signature == _focus_layout_signature: return
+	_focus_layout_signature = signature
 	# Arrow keys and D-pad follow the visible layout; Tab retains reading order.
 	for i in controls.size():
 		var c := controls[i]
@@ -185,6 +226,7 @@ static func _span_gap(a0: float, a1: float, b0: float, b1: float) -> float:
 	return maxf(0.0, maxf(b0 - a1, a0 - b1))
 
 func _process(dt: float):
+	_slider_repeat(dt)
 	_refresh += dt
 	_sweep += dt
 	if pad_active: _scroll_stick(dt)
@@ -266,10 +308,11 @@ func dress(root: Node):
 
 # Long pages scroll with the right stick (look_up / look_down), whatever has focus.
 func _scroll_stick(dt: float):
-	var v := Input.get_action_strength("look_down") - Input.get_action_strength("look_up")
-	if absf(v) < 0.2: return
 	var root := screen()
 	if root == null or root.has_method("manages_pad_focus"): return
+	var device: int = root.pad_device if root.is_in_group("coop_wardrobe") else _menu_device
+	var v := Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y) if device >= 0 else 0.0
+	if absf(v) < 0.2: return
 	var sc := scroller(root)
 	if sc == null: return
 	_scroll_acc += signf(v) * (absf(v) - 0.15) * 1100.0 * dt
@@ -363,11 +406,63 @@ func back() -> bool:
 	m._pause_escape_frame = Engine.get_process_frames()
 	return true
 
+# Godot handles the first slider step, keyboard, pointer, and vertical focus navigation.
+# Joypads have no native held-axis repeat: add only that repeat, for one focused slider.
+func _track_slider_hold(root: Node, event: InputEvent):
+	var slider := get_viewport().gui_get_focus_owner() as HSlider
+	if not _slider_app_focused or slider == null or not slider.editable:
+		_slider_hold.clear()
+		return
+	var direction := 0
+	var source := ""
+	var button := -1
+	if event is InputEventJoypadButton:
+		if event.button_index in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+			if event.pressed:
+				if event.is_action_pressed("ui_left"): direction = -1
+				elif event.is_action_pressed("ui_right"): direction = 1
+				source = "button"
+				button = event.button_index
+			elif not _slider_hold.is_empty() and int(_slider_hold.device) == event.device and _slider_hold.source == "button" and int(_slider_hold.button) == event.button_index:
+				_slider_hold.clear()
+		elif event.pressed: _slider_hold.clear()
+	elif event is InputEventJoypadMotion:
+		if event.axis == JOY_AXIS_LEFT_X:
+			if event.is_action_pressed("ui_left"): direction = -1
+			elif event.is_action_pressed("ui_right"): direction = 1
+			source = "axis"
+			if direction == 0 and not _slider_hold.is_empty() and int(_slider_hold.device) == event.device and _slider_hold.source == "axis": _slider_hold.clear()
+		elif event.axis == JOY_AXIS_LEFT_Y and absf(event.axis_value) > 0.35: _slider_hold.clear()
+	elif event is InputEventKey or event is InputEventMouseButton or event is InputEventScreenTouch:
+		_slider_hold.clear()
+	if direction == 0: return
+	if not _slider_hold.is_empty() and _slider_hold.slider.get_ref() == slider and int(_slider_hold.device) == event.device and _slider_hold.source == source and int(_slider_hold.direction) == direction:
+		return  # another packet from the held stick must not restart the delay or add a step
+	_slider_hold = {"slider":weakref(slider),"screen":weakref(root),"device":event.device,"source":source,"button":button,"direction":direction,"remaining":SLIDER_REPEAT_DELAY}
+
+func _slider_repeat(dt: float):
+	if _slider_hold.is_empty(): return
+	var slider: HSlider = _slider_hold.slider.get_ref()
+	var held_screen: Node = _slider_hold.screen.get_ref()
+	if not _slider_app_focused or not is_instance_valid(slider) or not is_instance_valid(held_screen) or held_screen.is_queued_for_deletion() or screen() != held_screen or get_viewport().gui_get_focus_owner() != slider or not slider.is_visible_in_tree() or not slider.editable:
+		_slider_hold.clear()
+		return
+	_slider_hold.remaining -= dt
+	if float(_slider_hold.remaining) > 0.0: return
+	var increment := slider.step if slider.step > 0.0 else (slider.max_value-slider.min_value)/100.0
+	slider.value = clampf(slider.value + int(_slider_hold.direction)*increment, slider.min_value, slider.max_value)
+	_slider_hold.remaining = SLIDER_REPEAT_INTERVAL  # at most one repeat per frame, even after a loading hitch
+
 func _input(e: InputEvent):
-	if (e is InputEventJoypadButton or e is InputEventJoypadMotion) and Engine.has_meta("coop_pads") and e.device in Engine.get_meta("coop_pads"):
-		return  # b48: a local co-op player's own pad (coop/coop.gd); the menus stay player 1's
+	var owned_screen := screen()
+	if owned_screen and owned_screen.is_in_group("coop_wardrobe") and owned_screen.pad_input(e):
+		get_viewport().set_input_as_handled()
+		return
+	if screen() == null and (e is InputEventJoypadButton or e is InputEventJoypadMotion) and Engine.has_meta("coop_pads") and e.device in Engine.get_meta("coop_pads"):
+		return  # During gameplay, guests keep their own actions and Party ballots.
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.35) or (e is InputEventKey and e.pressed and e.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_TAB]):
 		pad_active = true
+		if e is InputEventJoypadButton or e is InputEventJoypadMotion: _menu_device = e.device
 		var root := screen()
 		if root: focus_screen(root)
 	elif e is InputEventMouseButton: pad_active = false
@@ -377,6 +472,7 @@ func _input(e: InputEvent):
 		get_viewport().set_input_as_handled()
 		return
 	focus_screen(root)
+	_track_slider_hold(root, e)
 	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] and root.name not in ["ConcertTrack", "ParadeTrack"]:
 		if cycle_tab(root, -1 if e.button_index == JOY_BUTTON_LEFT_SHOULDER else 1):
 			for action in ["map", "photo", "photo_zoom_in", "photo_zoom_out", "yaw_left", "yaw_right"]: Input.action_release(action)
@@ -385,12 +481,12 @@ func _input(e: InputEvent):
 	# B is the red concert lane, not Back. The track owns all four face buttons.
 	if root.name == "ConcertTrack" and e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_X,JOY_BUTTON_Y]: return
 	# b40 UX: in the new-game Wardrobe the pad's Start / Menu button is Start game (B and Esc still go back)
-	if root.name == "Wardrobe" and root.get("new_game") and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
+	if root.name == "Wardrobe" and (root.get("new_game") or int(root.get("guest_player")) > 0) and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
 		Input.action_release("pause")
 		get_viewport().set_input_as_handled()
 		root.finish()
 		return
-	if e.is_action_pressed("ui_cancel") or e.is_action_pressed("pause") or (root == get_node("/root/Main").map and e.is_action_pressed("map")):
+	if e.is_action_pressed("ui_cancel") or e.is_action_pressed("pause") or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START) or (root == get_node("/root/Main").map and e.is_action_pressed("map")):
 		if back():
 			for action in ["gear", "jet_down", "dive"]: Input.action_release(action)
 			Input.action_release("pause")

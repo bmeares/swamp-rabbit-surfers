@@ -70,6 +70,9 @@ func run(s) -> void:
 			w._build_tile(k)
 			built += 1
 	A.ground(GROUND_TILES, func(p: Vector2) -> bool: return A.in_core(p))
+	var peace_cycleway_overlap: Array = A.findings.filter(func(f):
+		return f.kind in ["ground_zfight","ground_duplicate"] and "roads_cycleway" in f.ids and w.PEACE_ROAD_SCOPE.has_point(Vector2(f.at[0],f.at[1])))
+	s.check(peace_cycleway_overlap.is_empty(), "Peace Center cycleways have one visible surface beside Broad Street (%d overlaps)" % peace_cycleway_overlap.size())
 	var t_ground := Time.get_ticks_msec()
 	var by := {}
 	for f in A.findings:

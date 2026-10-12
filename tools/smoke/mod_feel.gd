@@ -4,6 +4,12 @@ extends RefCounted
 # The movement itself (coyote, buffer, lean, squash, FOV, toggle sprint) is game/player/tests/check_b40_feel.gd (4 s).
 
 func run(s) -> void:
+	var service = load("res://crowd/service_closure.gd")
+	var hold: Dictionary = service.advance(20.0,200.0,300.0,[[60.0,140.0]])
+	var waiting: Dictionary = service.advance(hold.s,200.0,300.0,[[60.0,140.0]],true)
+	var reopening: Dictionary = service.advance(hold.s,1.0,300.0,[],true)
+	var wrap: Dictionary = service.advance(295.0,100.0,300.0,[[0.0,60.0]])
+	s.check(hold.held and hold.s<60.0 and waiting.held and waiting.s==hold.s and not reopening.held and wrap.held and wrap.s<300.0, "bus/trolley service holds before closures, including wrap and large steps, until reopening")
 	var PL = load("res://player/player.gd")
 	var A = load("res://audio/audio.gd")
 	var FEEL = load("res://player/feel_prefs.gd")

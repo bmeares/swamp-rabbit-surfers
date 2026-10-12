@@ -8,9 +8,9 @@ extends Node3D
 # street trees are wrapped in lights. The rider is carried along the route (physics off), so nothing can block them or let
 # them fall out of it; the route position follows the trick show's own clock (ui/parade_track.gd DURATION), so the finish
 # line is reached as the show ends. The hour is set to evening for the run and put back afterwards.
-# b39 RHYTHM (unchanged): `hype` (0..1, the cheer meter) sets how hard the spectators sway and how loud the cheer bed is,
+# b39 RHYTHM (unchanged): `hype` (0..1, the cheer meter) sets how hard the spectators sway,
 # `hype_level` (0..3) how many of them wave, trick_landed() makes the nearby crowd hop, cheer_burst() fires curbside
-# confetti and a swell of cheering, perform() plays the exaggerated pose for each trick.
+# confetti, perform() plays the exaggerated pose for each trick.
 const EVENTS_PATH := ["McBee Avenue", "North Street"]   # the run: Court Square to the finish at North St
 const CLOSE_PATH := ["Broad Street", "Beattie Place"]    # the closure, a block beyond both ends
 const EVENING := {"winter": 18.6, "fall": 19.4, "spring": 20.2, "summer": 20.8}
@@ -24,7 +24,6 @@ var audience: Array[Node3D] = []
 var float_node: Node3D
 var stage: Node3D                 # top-level holder: everything placed in world coordinates
 var elapsed := 0.0
-var cheers := AudioStreamPlayer.new()
 var music := AudioStreamPlayer.new()
 var excitement := 0.0
 var hype := 0.0
@@ -39,7 +38,6 @@ var confetti: Array[CPUParticles3D] = []
 var _anims: Array = []      # AnimationPlayer or null, per audience member
 var _base_y := PackedFloat32Array()
 var _aud_s := PackedFloat32Array()   # each spectator's distance along the route
-var _cheer_db := -16.0
 var crowd_mat: ShaderMaterial    # the standing rows' shader (hype, level, burst uniforms)
 var crowd_rows: MultiMeshInstance3D
 var sparkle: CPUParticles3D
@@ -186,9 +184,7 @@ func build():
 	camera.make_current()
 	_build_sparkle()
 	# b40: a Christmas street crowd (claps, kids' woo!s, sleigh bells, a distant drumline), not the ballpark bed with its organ
-	cheers.stream=load(PARADE_AUDIO % "parade_street_cheer" if ResourceLoader.exists(PARADE_AUDIO % "parade_street_cheer") else "res://assets/v2/audio/parade_crowd_cheer.ogg");cheers.stream.loop=true
-	cheers.bus="SFX" if AudioServer.get_bus_index("SFX")>=0 else "Master";cheers.volume_db=-14;add_child(cheers);cheers.play()
-	sting.bus=cheers.bus;sting.volume_db=-12;add_child(sting)
+	sting.bus="SFX" if AudioServer.get_bus_index("SFX")>=0 else "Master";sting.volume_db=-12;add_child(sting)
 	_build_confetti()
 	# b39: the Christmas parade track (brass, glockenspiel, sleigh bells; b37 AUDIO) now that the show has no timing grid
 	var song := "res://assets/v3/audio/music/holiday_parade.ogg"
@@ -273,10 +269,6 @@ func _process(dt):
 	_pose_tick(p, dt)
 	excitement=maxf(0,excitement-dt)
 	var since := elapsed-burst_at
-	var swell := burst_strength*clampf(1.0-since/2.5,0.0,1.0)
-	var want := lerpf(-18.0,-7.0,hype)+6.0*swell+(2.0 if excitement>0 else 0.0)
-	_cheer_db = lerpf(_cheer_db,want,minf(1.0,dt*4.0))
-	cheers.volume_db=_cheer_db
 	var sway := .02+.06*hype
 	for i in audience.size():
 		var b:=audience[i]

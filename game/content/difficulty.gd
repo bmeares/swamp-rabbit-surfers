@@ -42,7 +42,7 @@ static func set_level(main, l: int) -> void:
 	var s := _save(main)  # the host econ copy when the world runs (set_save copies it back into main.save)
 	s["difficulty"] = l
 	main.save["difficulty"] = l
-	if "SAVE" in main and main.SAVE != "" and FileAccess.file_exists(main.SAVE):
+	if not bool(main.get("party_session")) and "SAVE" in main and main.SAVE != "" and FileAccess.file_exists(main.SAVE):
 		var f := FileAccess.open(main.SAVE, FileAccess.WRITE)
 		if f: f.store_string(JSON.stringify(s))
 

@@ -35,10 +35,18 @@ func run(s):
 	main.env.set_hour(old_hour)
 	main.env.frozen = old_frozen
 	wx.force(null)
-	s.check(not s.root.get_node("Events").BEDS.has("fall_for_greenville"), "Fall for Greenville has no crowd audio bed")
+	s.check(s.root.get_node("Events").BEDS.is_empty(), "Markets and festivals have no ambient crowd audio beds")
 	var rain_bus := AudioServer.get_bus_index("Rain")
 	s.check(rain_bus >= 0 and AudioServer.get_bus_effect(rain_bus, 0).cutoff_hz == 2200.0 and AudioServer.get_bus_volume_db(rain_bus) <= -5.0, "Rain audio is quieter and filters scratchy high frequencies")
 	var audio = s.root.get_node("Audio")
+	audio.loop_db.tire_asphalt = -12.0
+	audio._loops(0.1)
+	s.check(audio.loops.tire_asphalt.playing, "Ground tire regression starts actual playback")
+	audio._stop_ground_rider_loops()
+	s.check(not audio.loops.tire_asphalt.playing and audio.loop_w.tire_asphalt == 0.0, "Ground contact loss stops tire playback immediately")
+	audio.target.crowd_stadium = 1.0
+	audio._fade_beds(0.01)
+	s.check(not audio.target.has("crowd_stadium"), "Ambient stadium crowd cannot start through the bed mixer")
 	var music_muted := AudioServer.is_bus_mute(AudioServer.get_bus_index("Music"))
 	s.root.get_tree().paused = true
 	audio._menu_audio(main)
