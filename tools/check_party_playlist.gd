@@ -81,7 +81,7 @@ func playlist_run():
  file.close()
  var filtered := party.SESSION_CONFIG.read_saved()
  var normalized := PARTY.normalized_config(filtered.config)
- ok(normalized.duration==60 and normalized.score_target==10 and normalized.playlist.is_empty() and normalized.build=="balanced","malformed saved fields safely normalized")
+ ok(normalized.duration==60 and normalized.score_target==3 and normalized.playlist.is_empty() and normalized.build=="balanced","malformed saved fields safely normalized")
  file=FileAccess.open(party.SESSION_CONFIG.PATH,FileAccess.WRITE)
  file.store_string('{"schema":[],"kind":"race","course":"unity","config":{}}')
  file.close()

@@ -1,7 +1,9 @@
 extends Node
 # Presentation only: every peer observes authoritative Party snapshots. No extra RPCs,
 # audio players or buses; cues use Audio's bounded pool and music's existing arbiter.
-const MUSIC_DIR := "res://assets/v2/audio/party/"
+const PARTY_TRACK := "res://assets/v3/audio/missions/gymnopedie.ogg"
+# Original Ben Lord recording, at its original tempo and the matched mission gain.
+const PARTY_TRACK_DB := -3.0
 var party: Node
 var previous := {}
 var track := ""
@@ -45,11 +47,11 @@ func _process(_dt: float):
  var audio:=get_node_or_null("/root/Audio")
  if audio==null: return
  var s: Dictionary=party.state
- var wanted: String=MUSIC_DIR+str(s.get("kind",""))+".ogg" if not s.is_empty() and not s.get("cup_complete",false) else ""
+ var wanted: String=PARTY_TRACK if not s.is_empty() or is_instance_valid(party.panel) else ""
  if wanted!=track:
   if track!="": audio.music.stop(track,0.7)
   track=wanted
-  if track!="": audio.music.play(track,{"priority":45,"fade":0.7,"loop":true,"db":-5.0})
+  if track!="": audio.music.play(track,{"priority":45,"fade":0.7,"loop":true,"db":PARTY_TRACK_DB})
  if get_tree().paused: return
  var ids: Array=[]
  if party.main:

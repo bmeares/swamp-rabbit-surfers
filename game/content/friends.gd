@@ -346,6 +346,7 @@ func buy_gift(gid: String) -> bool:
 const FORAGE_MAX := 3
 func _forage():
 	var m := main()
+	if m and (bool(m.get("party_session")) or preload("res://party/input_guard.gd").competition_active(m)): return
 	var p: Node3D = m.me() if m else null
 	if p == null or content == null or not content.is_free_exploration(): return
 	var s := st()

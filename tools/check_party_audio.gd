@@ -5,6 +5,7 @@ var failures:=0
 class PartyStub extends Node:
  var state: Dictionary={}
  var main: Node
+ var panel: Control
 func ok(on: bool, detail: String):
  checks+=1
  if not on: failures+=1
@@ -46,20 +47,28 @@ func run():
   var voice: Node=audio.play_event(event)
   ok(voice!=null and voice.bus=="SFX" and voice.volume_db<=0,"cue respects effects bus and measured gain: "+event)
  ok(audio.voices().total<=audio.MAX_VOICES,"voice count remains capped")
- for kind in ["race","bumper","shootout"]:
-  var st: AudioStream=load(SOUND.MUSIC_DIR+kind+".ogg")
-  ok(st!=null and st.get_length()>30 and st.get_length()<40,"original stage music loads: "+kind)
+ var st: AudioStream=load(SOUND.PARTY_TRACK)
+ ok(st!=null and st.get_length()>70,"Ben Lord original recording loads")
  var stub:=PartyStub.new()
  root.add_child(stub)
- stub.state=s.duplicate(true); stub.state.cup_complete=false
+ stub.panel=Control.new()
+ stub.add_child(stub.panel)
  sound.party=stub
  sound._process(0.0)
- ok(audio.music._top().id==SOUND.MUSIC_DIR+"race.ogg","Party music uses priority arbiter")
+ ok(audio.music._top().id==SOUND.PARTY_TRACK,"staging uses Ben Lord through the music arbiter")
+ var sequence: int=audio.music._seq
+ for kind in ["race","bumper","shootout"]:
+  stub.state=s.duplicate(true); stub.state.cup_complete=false; stub.state.kind=kind
+  sound._process(0.0)
+  ok(audio.music._top().id==SOUND.PARTY_TRACK and audio.music._seq==sequence,"music continues without restarting or speeding up: "+kind)
+ audio.music._story_tick(0.1,false)
+ var playing: AudioStreamPlayer=audio.music.sp[audio.music.scur]
+ ok(playing.pitch_scale==1.0 and playing.bus=="Music" and is_equal_approx(audio.music._top().db,-3.0),"original tempo and matched gain respect Music bus")
  stub.state.cup_complete=true
  sound._process(0.0)
- ok(audio.music._top().is_empty(),"cup finish releases stage music for finale")
- stub.state.cup_complete=false
- sound._process(0.0)
+ ok(audio.music._top().id==SOUND.PARTY_TRACK,"podium retains Ben Lord music")
+ stub.panel.free()
+ stub.panel=null
  stub.state={}
  sound._process(0.0)
  ok(audio.music._top().is_empty(),"return to exploration releases Party music")

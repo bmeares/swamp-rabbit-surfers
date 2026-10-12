@@ -114,12 +114,39 @@ func _party_results() -> bool:
 	var party:=host.get_node_or_null("Party") if host else null
 	return party!=null and party.state.get("phase","")=="results"
 
+func _freeplay_toy() -> Dictionary:
+	var host:=get_node_or_null("/root/Main")
+	var manager:=host.get_node_or_null("FreePlayToys") if host else null
+	var rider: Node=host.me() if host and host.has_method("me") else null
+	if not manager or not rider or not manager.has_method("active_for") or not manager.active_for(rider): return {}
+	var item: Dictionary=manager.inventory.get(manager._id(rider),{})
+	if item.get("weapon","")=="" and item.get("item","")=="": return {}
+	return {"manager":manager,"rider":rider,"item":item}
+
+func _bell_caption() -> String:
+	var host:=get_node_or_null("/root/Main")
+	var party:=host.get_node_or_null("Party") if host else null
+	if party and party.engaged():
+		var kind: String=str(party.state.get("kind",""))
+		return "Item" if kind=="race" and party.state.get("config",{}).get("items",true) else "Kick" if kind=="soccer" else "Fire" if kind in ["shootout","jetpack_battle"] else ""
+	var toy:=_freeplay_toy()
+	if not toy.is_empty(): return "Use" if toy.item.get("item","")!="" else "Fire"
+	return ""
+
+func _release_button(button: Dictionary):
+	var action: String=str(button.get("held_action",button.action))
+	if action!="": Input.action_release(action)
+	button.erase("held_action")
+	button.touch=-1
+
+
 func _shown(b: Dictionary) -> bool:
 	var party_host := get_node_or_null("/root/Main")
 	var party := party_host.get_node_or_null("Party") if party_host else null
 	if party and party.engaged():
 		if _party_results(): return b.name=="pause"
 		if party.state.get("kind","")=="bumper": return b.name in ["jump", "sprint", "pause"]
+		if b.name=="bell": return _bell_caption()!=""
 		return b.name in ["bell", "use", "jump", "sprint", "pause"]
 	if b.name == "hammock": return false
 	if b.name == "trick":
@@ -132,7 +159,7 @@ func _shown(b: Dictionary) -> bool:
 	if b.name == "hammock":  # only beside a valid tree pair (or to pack up a hammock that is out)
 		var c: Node = m.get("content") if m else null
 		return p != null and c != null and c.has_method("hammock_near") and c.hammock_near(p)
-	return p != null and p.get("mode") in WHEELS
+	return not _freeplay_toy().is_empty() or (p != null and p.get("mode") in WHEELS)
 
 func _hit(p: Vector2) -> Dictionary:
 	for b in buttons:
@@ -151,12 +178,14 @@ func _unhandled_input(e: InputEvent):
 					return
 				b.touch = e.index
 				b.t = 0.0
-				Input.action_press(b.action)
-				if b.name == "bell":  # Audio's bell + the Crowd making way (the action alone reaches only player.gd)
-					var m := get_node_or_null("/root/Main")
-					if m and m.has_method("ring_bell_action") and not preload("res://party/input_guard.gd").competition_active(m):
-						Input.action_release("bell")
-						m.ring_bell_action()
+				var host:=get_node_or_null("/root/Main")
+				var toy:=_freeplay_toy() if b.name=="bell" else {}
+				var ordinary_bell: bool=b.name=="bell" and toy.is_empty() and host!=null and host.has_method("ring_bell_action") and not preload("res://party/input_guard.gd").competition_active(host)
+				# A toy press never enters the bell action, so it cannot ring or fire twice.
+				b.held_action="" if not toy.is_empty() or ordinary_bell else b.action
+				if b.held_action!="": Input.action_press(b.held_action)
+				if not toy.is_empty(): toy.manager.request_action(toy.manager._id(toy.rider),"use")
+				elif ordinary_bell: host.ring_bell_action()
 			elif not _party_results() and e.position.x < get_viewport_rect().size.x * 0.42 and e.position.y > get_viewport_rect().size.y * 0.3 and stick_touch < 0:
 				stick_touch = e.index
 				stick_c = e.position if e.position.distance_to(stick_home) > STICK_R * 0.5 else stick_home
@@ -169,8 +198,7 @@ func _unhandled_input(e: InputEvent):
 		else:
 			for b in buttons:
 				if b.touch == e.index:
-					b.touch = -1
-					Input.action_release(b.action)
+					_release_button(b)
 			if e.index == stick_touch:
 				stick_touch = -1
 				stick_c = stick_home
@@ -213,8 +241,7 @@ func set_stick(v: Vector2):
 func _release_all():
 	for b in buttons:
 		if b.touch >= 0:
-			Input.action_release(b.action)
-			b.touch = -1
+			_release_button(b)
 	if stick_touch >= 0 or stick_v != Vector2.ZERO:
 		stick_touch = -1
 		set_stick(Vector2.ZERO)
@@ -226,6 +253,7 @@ func _notification(what):
 		queue_redraw()
 
 var _bell_up := false
+var _last_bell_caption := ""
 var _hammock_up := false
 var _map_blocked := false
 var _map_poll := 0.0
@@ -241,6 +269,12 @@ func _process(dt):
 		if blk != _map_blocked:
 			_map_blocked = blk
 			queue_redraw()
+	for b in buttons:
+		if b.touch>=0 and not _shown(b): _release_button(b)
+	var caption:=_bell_caption()
+	if caption!=_last_bell_caption:
+		_last_bell_caption=caption
+		queue_redraw()
 	var bu := _shown(button("bell"))
 	var hu := _shown(button("hammock"))
 	if bu != _bell_up or hu != _hammock_up:  # on / off wheels, beside / away from trees: those buttons appear / go
@@ -302,12 +336,13 @@ func _draw():
 		var ic: String = b.icon
 		if b.name == "jump" and _rider_mode() == "jetpack":
 			ic = "jet"  # the one power button: hold = climb (same as Space); release and gravity descends
+		var caption:=_bell_caption() if b.name=="bell" else ""
+		if caption!="": ic="ball" if caption=="Kick" else "gift" if caption in ["Item","Use"] else "toy"
 		icon(self, ic, b.c, b.r * 0.5, Color(INK, 0.95) if held else Color(TEXT, 0.92))
-		if b.name == "bell" and preload("res://party/input_guard.gd").competition_active(get_node_or_null("/root/Main")):
-			var font := get_theme_default_font()
-			var party := get_node("/root/Main/Party")
-			var caption := "Item" if party.state.kind=="race" else "Fire"
-			draw_string(font,b.c+Vector2(-13,b.r+14),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,14,TEXT)
+		if caption!="":
+			var font:=get_theme_default_font()
+			var caption_width:=font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+			draw_string(font,b.c+Vector2(-caption_width*.5,b.r+14),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,14,TEXT)
 
 # Vector glyphs in a unit of `s` (about half the disc radius). Shared with the HUD's prompt pill ("tap").
 static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color):
@@ -360,6 +395,17 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 			ci.draw_line(c + Vector2(-s * 0.85, -s * 0.6), c + Vector2(-s * 0.85, s * 0.7), col, w, true)
 			ci.draw_line(c + Vector2(s * 0.85, -s * 0.6), c + Vector2(s * 0.85, s * 0.7), col, w, true)
 			ci.draw_arc(c + Vector2(0, -s * 0.9), s * 0.85, deg_to_rad(20.0), deg_to_rad(160.0), 16, col, w * 1.3, true)
+		"toy":
+			ci.draw_rect(Rect2(c+Vector2(-.8,-.35)*s,Vector2(1.15,.65)*s),col,false,w)
+			ci.draw_line(c+Vector2(.35,-.2)*s,c+Vector2(.9,-.2)*s,col,w*2,true)
+			ci.draw_line(c+Vector2(-.25,.3)*s,c+Vector2(-.25,.8)*s,col,w*2,true)
+		"gift":
+			ci.draw_rect(Rect2(c-Vector2(.65,.5)*s,Vector2(1.3,1.1)*s),col,false,w)
+			ci.draw_line(c+Vector2(0,-.5)*s,c+Vector2(0,.6)*s,col,w,true)
+			ci.draw_line(c+Vector2(-.65,-.1)*s,c+Vector2(.65,-.1)*s,col,w,true)
+		"ball":
+			ci.draw_arc(c,s*.75,0,TAU,24,col,w,true)
+			ci.draw_polyline(PackedVector2Array([c+Vector2(-.35,-.15)*s,c+Vector2(0,-.4)*s,c+Vector2(.35,-.15)*s,c+Vector2(.2,.3)*s,c+Vector2(-.2,.3)*s,c+Vector2(-.35,-.15)*s]),col,w,true)
 		"bell":  # a bicycle bell: dome, rim and a small striker
 			ci.draw_arc(c + Vector2(0, s * 0.2), s * 0.62, PI, TAU, 20, col, w * 1.3, true)
 			ci.draw_line(c + Vector2(-s * 0.78, s * 0.22), c + Vector2(s * 0.78, s * 0.22), col, w * 1.3, true)

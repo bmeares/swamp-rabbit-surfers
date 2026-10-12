@@ -47,6 +47,7 @@ var save := {"bucks": 0, "owned": [], "found": []}
 var econ := {}                          # server: peer -> save dict
 var party_session := false             # Standalone Party play never writes a game slot.
 var _party_save_context := {}
+var _party_launch := {}
 var trial := {}                         # server: peer -> {next, t0}
 var lm := {}                            # landmark id -> Vector3 (from landmarks.json x/z)
 var lmx := {}                           # landmark id -> Transform3D (position + heading)
@@ -145,6 +146,10 @@ func _ready():
 	add_child(spawner)
 	competitive_party()  # Same RPC path on hosts and guests, including guests who join during a round.
 	local_coop()  # Extra controllers can explicitly join from the title with Start.
+	var toys := preload("res://party/freeplay_toys.gd").new()
+	toys.name = "FreePlayToys"
+	toys.main = self
+	add_child(toys)
 	if FileAccess.file_exists(SLOT_INDEX):
 		var index = JSON.parse_string(FileAccess.get_file_as_string(SLOT_INDEX))
 		if index is Dictionary: SAVE = "user://slot_%d.json" % clampi(int(index.get("active", 1)), 1, 6)
@@ -245,7 +250,41 @@ func _boot_wait():
 func begin_party():
 	if begin_pending or me() != null or party_session: return
 	_enter_party_session()
+	competitive_party().open_menu()
+
+func cancel_party_setup():
+	if begin_pending or me() != null: return
+	competitive_party()._close_menu()
+	get_tree().paused = false
+	_restore_party_context()
+	menus.show_title()
+
+func launch_party(kind: String, course: String, config: Dictionary) -> bool:
+	if begin_pending or not party_session or me() != null: return false
+	var match_party := competitive_party()
+	if kind not in match_party.CIRCUIT or not match_party.COURSES.has(course): return false
+	var normalized: Dictionary = match_party.normalized_config(config)
+	if not normalized.playlist.is_empty():
+		kind = normalized.playlist[0].kind
+		course = normalized.playlist[0].course
+	_party_launch = {"kind":kind,"course":course}
+	match_party._close_menu()
+	get_tree().paused = false
 	await begin(false)
+	_party_launch.clear()
+	if not is_instance_valid(match_party) or not party_session: return false
+	var started: bool = match_party.start_round(kind,course,normalized)
+	if not started: match_party.open_menu()
+	return started
+
+func _party_start_xz() -> Vector2:
+	var match_party := competitive_party()
+	match str(_party_launch.get("kind","")):
+		"race": return match_party.COURSES[_party_launch.course].points[0]
+		"bumper": return Vector2(match_party.TOWER.x,match_party.TOWER.z)
+		"shootout", "ctf", "soccer": return match_party.SHOOTOUT_CENTER
+		"jetpack_race", "jetpack_battle": return {"unity":Vector2(-950,-455),"falls":Vector2(-40,50),"downtown":Vector2(75,-280)}.get(_party_launch.course,Vector2(-950,-455))
+	return Vector2.ZERO
 
 func _enter_party_session():
 	if party_session: return
@@ -344,7 +383,7 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	print("GAMEPLAY ready")
 	local_coop()  # Always there in play, so an extra controller's Start press can join.
 	if get_tree().has_meta("coop_pending"): local_coop().restore_pending()  # b48: players who joined on the title
-	if party_session or get_tree().has_meta("party_pending"):
+	if _party_launch.is_empty() and (party_session or get_tree().has_meta("party_pending")):
 		if get_tree().has_meta("party_pending"): get_tree().remove_meta("party_pending")
 		competitive_party().open_menu.call_deferred()
 
@@ -417,6 +456,7 @@ func _ensure_cutscenes() -> Node:
 # Match the rider's first area before terrain, cached tile replays, and landmarks choose a focus.
 # New Story starts near Mike after content loads; all other unsaved riders start at Unity Park.
 func _startup_focus() -> Vector2:
+	if not _party_launch.is_empty(): return _party_start_xz()
 	var saved_position = save.get("position")
 	if saved_position is Array and saved_position.size() == 3:
 		var at := Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
@@ -681,6 +721,8 @@ func _spawn_player(id) -> Node:
 						p.position = ground(spot) + Vector3.UP * 0.05  # b40 UX: on the drawn surface; +1 m left the rider hovering through the parked opening scene
 						p.rotation.y = atan2(p.position.x - at.x, p.position.z - at.z)
 						break
+	if party_session and not _party_launch.is_empty():
+		p.position = ground(_party_start_xz(), _party_launch.kind == "race" and _party_launch.course == "falls") + Vector3.UP
 	p.crashed.connect(_on_crash)
 	p.plane_requested.connect(_spawn_free_plane.bind(p))
 	return p

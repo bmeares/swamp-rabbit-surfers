@@ -4,7 +4,7 @@ extends CharacterBody3D
 
 # speed m/s, accel m/s^2, turn deg/s, rider offset on the vehicle,
 # anims [walk|pedal (throttle held), run|coast, idle]
-# trishaw accel 1.8: release braking is 2x accel = 3.6 m/s^2, under the ride's 4 m/s^2 "hard event" line
+# Trishaw acceleration stays gentle; releasing the throttle coasts. Pull back to brake.
 const NEW_RIDES = preload("res://player/new_rides.gd")
 const MODES = {
 	"longboard": {"speed": 11.0, "accel": 5.0, "turn": 100.0, "offset": Vector3(0,.05,0), "anims": ["ride/drive", "ride/coast", "ride/coast"]},
@@ -1066,9 +1066,12 @@ func _mode_input(dt: float):
 		_mode_armed = false
 		_mode_hold = 0.0
 
+const ROLLING = preload("res://player/rolling.gd")
+var _board_push_phase := 0.0
+
 static func drive_acceleration(id: String, accel: float, input: float, current: float, target: float) -> float:
-	# Let go to coast; pulling back still brakes decisively on the carving deck.
-	if id == "longboard" and is_zero_approx(input): return .65
+	# Wheels coast on release; the rolling step applies slope gravity separately.
+	if id in ROLLING.MODES and is_zero_approx(input): return ROLLING.resistance(current)
 	return accel * (2.0 if absf(target) < absf(current) else 1.0)
 
 func _drive(dt):
@@ -1097,6 +1100,8 @@ func _drive(dt):
 	if mode == "plane":
 		_fly(dt)
 		return
+	var toys := party_main.get_node_or_null("FreePlayToys") if party_main else null
+	if toys and toys.active_for(self): m = toys.drive_config(self,m)
 	if knock_t > 0.0:
 		_knocked_drive(dt)
 		return
@@ -1130,7 +1135,9 @@ func _drive(dt):
 	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3)
 	var floor := grounded()
 	# Airborne riders carry launch momentum through sprint release or exhausted stamina.
-	if floor or mode == "jetpack" or absf(target) > absf(speed):
+	if floor and mode in ROLLING.MODES:
+		speed = ROLLING.step(speed, throttle, top, m.accel, get_floor_normal() if is_on_floor() else Vector3.UP, -global_basis.z, dt)
+	elif floor or mode == "jetpack" or absf(target) > absf(speed):
 		speed = move_toward(speed, target, drive_acceleration(mode, m.accel, throttle, speed, target) * dt)
 	if air_tricks and not floor and not arena_walk:  # trick park (content/mission_arena.gd): steering in the air spins the rider, not the line
 		air_spin += deg_to_rad(AIR_SPIN_RATE) * steer * dt
@@ -1888,11 +1895,14 @@ func _animate(dt):
 		# crouch, long side-and-back pushes, arms swinging (player/locomotion.gd bakes them on this rider's rig). Also
 		# picked from the speed alone, so a co-op peer's sprint reads the same. In the air: the tucked stand.
 		var fast: bool = sprinting or gait_speed > MODES.skates.speed * 1.12
-		if not grounded() or gait_speed < 0.6: clip = "motion/skate_stand"
+		if not grounded() or gait_speed < 0.6 or throttle <= .1: clip = "motion/skate_stand"
 		elif fast: clip = "motion/skate_sprint"
 		else: clip = "motion/skate"
 		rider_anim.speed_scale = 1.0 if clip == "motion/skate_stand" else clampf(gait_speed / (SKATE_SPRINT_REF if fast else SKATE_REF), 0.55, 1.35)
 	if mode in ["longboard", "bmx"]:
+		if mode == "longboard":
+			_board_push_phase = _board_push_phase + dt if throttle > .1 else 0.0
+			if not ROLLING.board_push(_board_push_phase, throttle, gait_speed, MODES.longboard.speed * (sprint_mult(mode, sprinting) if party_stats.is_empty() else 1.0)): clip = "ride/coast"
 		if not grounded() or parked or gait_speed < .3: clip = "ride/coast"
 		if rider_anim: rider_anim.speed_scale = clampf(gait_speed / (7.0 if mode == "longboard" else 6.0), .65, 1.7) if clip == "ride/drive" else 1.0
 		var ride_phase: float = rider_anim.current_animation_position / rider_anim.current_animation_length if rider_anim and rider_anim.current_animation != "" and rider_anim.current_animation_length > 0 else 0.0

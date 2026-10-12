@@ -29,13 +29,13 @@ func choose_party() -> bool:
 	if button == null: return false
 	entry_context = {"path": host.SAVE, "save": host.save.duplicate(true), "econ": host.econ.duplicate(true), "time": host.env.state() if host.env else {}}
 	button.pressed.emit()
-	ok(host.party_session and host.begin_pending, "Party enters loading directly without a slot picker")
-	var deadline := Time.get_ticks_msec() + 120000
-	while host.begin_pending and Time.get_ticks_msec() < deadline: await process_frame
+	ok(host.party_session and not host.begin_pending, "Party opens staging immediately without loading or a save picker")
+	ok(is_instance_valid(host.party.panel), "staging is available before a player spawns")
+	var started: bool = await host.launch_party("race","unity",{})
 	await frames(5)
-	ok(not host.begin_pending and host.me() != null, "standalone Party reaches gameplay")
+	ok(started and not host.begin_pending and host.me() != null, "staged match loads and starts")
 	if host.begin_pending or host.me() == null: return false
-	ok(host.menus.title_ui == null and is_instance_valid(host.party.panel), "Party lobby opens directly")
+	ok(host.menus.title_ui == null and host.party.engaged(), "launch proceeds directly to the selected match")
 	return true
 
 func return_to_title():
@@ -54,6 +54,11 @@ func run():
 	current_scene = host
 	await frames()
 	var fresh_files := session_files()
+	var saved_context: Dictionary=host.save.duplicate(true)
+	host.begin_party()
+	ok(not host.has_node("World") and not host.begin_pending and is_instance_valid(host.party.panel), "cold Party staging needs no world construction")
+	host.cancel_party_setup()
+	ok(not host.party_session and host.save==saved_context and session_files()==fresh_files, "canceling cold setup restores context without touching saves")
 	if not await choose_party(): quit(1); return
 	host.save_time()
 	ok(host.free_play() and not host.save.has("new_slot"), "Party has a fresh playable session without story setup")

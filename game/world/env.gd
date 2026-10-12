@@ -95,7 +95,7 @@ func _init():
 	world_env.camera_attributes = CameraAttributesPractical.new()
 	world_env.camera_attributes.dof_blur_far_distance = 600.0
 	world_env.camera_attributes.dof_blur_far_transition = 400.0
-	world_env.camera_attributes.dof_blur_amount = 0.04
+	world_env.camera_attributes.dof_blur_amount = 0.0
 	world_env.camera_attributes.auto_exposure_enabled = false  # LOOK.exp by sun elevation instead, both renderers
 	add_child(world_env)
 	sun.light_temperature = 4200.0  # used only with physical light units
@@ -309,23 +309,11 @@ func _process(dt):
 	_process_body(dt)
 	PerfTelemetry.add(&"env", Time.get_ticks_usec() - _pt)
 
-# b47 (Bennett: NPC names blurred where they sit over the sky during conversations): the far DOF reads a depth copy
-# taken before transparent passes, so a floating name tag (Label3D + backing card) over the sky counts as 600 m+ away
-# however it writes depth. Close-up talk framing gains nothing from far blur, so it is off while anyone is talking.
-var _dof_tier := false
-var _dof_held := false
-func _hold_dof():
-	var m := get_parent()
-	var cs = m.get("cutscenes") if m else null
-	var ct = m.get("content") if m else null
-	var held: bool = (cs != null and is_instance_valid(cs) and cs.active()) or (ct != null and is_instance_valid(ct) and ct.talk.visible)
-	if held != _dof_held:
-		_dof_held = held
-		world_env.camera_attributes.dof_blur_far_enabled = _dof_tier and not held
-
+# World lettering uses transparent glyphs. Far DOF reads opaque scene depth,
+# so letters over the sky blur differently from letters over a building.
+# Keep the gameplay view in focus on every tier; labels retain normal occlusion.
 func _process_body(dt):
 	_sky_elapsed += dt
-	_hold_dof()
 	_sky_refresh += dt
 	if not world_env.environment.glow_enabled and _glow_ok():
 		world_env.environment.glow_enabled = true
@@ -513,8 +501,8 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 	# without SDFGI the sky carries more of the ambient (the painted sky's colour in the shadows, a baked look)
 	# b39: 0.5 -> 0.4: shaded asphalt (the SRT under its canopy) read navy blue next to the references' grey
 	env.ambient_light_sky_contribution = 0.35 if env.sdfgi_enabled else 0.4
-	_dof_tier = i >= 2
-	world_env.camera_attributes.dof_blur_far_enabled = _dof_tier and not _dof_held
+	world_env.camera_attributes.dof_blur_far_enabled = false
+	world_env.camera_attributes.dof_blur_near_enabled = false
 	for l in [sun, moon]:
 		l.directional_shadow_mode = {1: DirectionalLight3D.SHADOW_ORTHOGONAL, 2: DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS}.get(fx.cascades, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
 		# Keep High's single shadow map focused on nearby detail. The old Mobile

@@ -9,6 +9,7 @@ var out := "/tmp/srs-party-previews"
 var quality := "High"
 var settle_seconds := 4.0
 var only := ""
+var include_hud := false
 var capture_camera: Camera3D
 func _initialize(): call_deferred("run")
 func frames(count: int):
@@ -25,12 +26,16 @@ func run():
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="): out = arg.trim_prefix("--out=")
 		if arg.begins_with("--only="): only = arg.trim_prefix("--only=")
+		if arg=="--hud": include_hud=true
 		if arg.begins_with("--quality="): quality = arg.trim_prefix("--quality=")
 		if arg.begins_with("--settle="): settle_seconds = float(arg.trim_prefix("--settle="))
 	if DisplayServer.get_name()=="headless":
 		fail("Party previews need a native display and rendered viewport.")
 		return
 	DirAccess.make_dir_recursive_absolute(out)
+	load("res://ui/display_prefs.gd").write("fullscreen",false)
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	root.size=Vector2i(1280,800)
 	load("res://world/env.gd").save_quality(quality)
 	host = load("res://main.tscn").instantiate()
 	root.add_child(host)
@@ -64,9 +69,9 @@ func run():
 	capture_camera.far = 3000.0
 	capture_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	host.add_child(capture_camera)
-	for kind in ["race","bumper","shootout"]:
+	for kind in party.CIRCUIT:
 		if only!="" and kind not in only.split(","): continue
-		if not party.start_round(kind,"falls",{"arena_camera":"shared","vehicle":"bike","build":"balanced"}):
+		if not party.start_round(kind,"unity" if kind in ["ctf","soccer","jetpack_race","jetpack_battle"] else "falls",{"arena_camera":"shared","vehicle":"bike","build":"balanced"}):
 			fail("Cannot start "+kind+": "+party.notice)
 			return
 		party.state.phase = "playing"
@@ -77,9 +82,10 @@ func run():
 		party._prepare()
 		party.set_physics_process(false)
 		party._arena_camera.set_physics_process(false)
-		for rider in host.local_riders():
+		for rider in party._riders().values():
 			rider.set_physics_process(false)
 			rider.reset_physics_interpolation()
+		host.coop.shared=true
 		# Remove every co-op render surface so this is one full native viewport.
 		host.coop._set_split(false)
 		host.coop._split_fx(false)
@@ -100,6 +106,48 @@ func run():
 			capture_camera.fov = 60.0
 			capture_camera.global_position = center-forward*8.0+Vector3.UP*4.0
 			capture_camera.look_at(center+forward*6.0+Vector3.UP*1.0)
+		elif kind in ["ctf","soccer"]:
+			var module=party._game_module()
+			var center: Vector3=host.ground(Vector2(-950,-455))
+			var all_riders: Dictionary=party._riders()
+			var index:=0
+			for id in all_riders:
+				var rider: Node=all_riders[id]
+				var side: float=-1.0 if int(party.state.roster[id].team)==0 else 1.0
+				rider.global_position=host.ground(Vector2(center.x+side*(3+floorf(index/2.0)*4),center.z+(index%3-1)*3))
+				rider.rotation.y=-PI/2 if side<0 else PI/2
+				index+=1
+			if kind=="ctf":
+				var own_id: String=party._id(host.me())
+				host.me().global_position=module._base(1)
+				module.tick(0.01,all_riders)
+				host.me().global_position=center+Vector3(4,0,-1)
+				module.tick(0.01,all_riders)
+				module.sync_visuals()
+				print("PARTY_PREVIEW_FLAG carrier=",party.state.team_game.flags[1].carrier," expected=",own_id)
+			else:
+				host.me().global_position=center+Vector3(-1,0,0)
+				host.me().rotation.y=-PI/2
+				module.action(party._id(host.me()),"use")
+				module.tick(0.06,all_riders)
+			capture_camera.fov=56
+			capture_camera.global_position=center+Vector3(-10,19,31)
+			capture_camera.look_at(center+Vector3(0,1,0))
+		elif kind in ["jetpack_race","jetpack_battle"]:
+			var center: Vector3=party._ground(Vector2(-950,-455))
+			var all_riders: Array=party._riders().values()
+			for index in all_riders.size():
+				var rider: Node=all_riders[index]
+				rider.global_position=center+Vector3((index%3-1)*4,12+floorf(index/3.0)*3,7+floorf(index/3.0)*4)
+				rider.rotation.y=PI
+				if "jet_fire" in rider: rider.jet_fire=1.0
+				if rider.has_method("_animate"): rider._animate(0.0)
+			if kind=="jetpack_battle":
+				party._shot(all_riders[0].global_position+Vector3.UP,Vector3(0,0,1),"foam")
+				party._shot(all_riders[1].global_position+Vector3.UP,Vector3(-1,0,0),"paint")
+			capture_camera.fov=62
+			capture_camera.global_position=center+Vector3(0,19,28)
+			capture_camera.look_at(center+Vector3(0,13,3 if kind=="jetpack_race" else 7))
 		else:
 			# Frame actual players at the heart of the arena instead of fitting the whole map.
 			var center: Vector3 = party.TOWER if kind=="bumper" else party._ground(party.SHOOTOUT_CENTER)
@@ -139,6 +187,19 @@ func run():
 		if error!=OK:
 			fail("Failed to save "+path+": "+error_string(error))
 			return
+		if include_hud:
+			party._hud.visible=true
+			party._hud_text()
+			await frames(5)
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(out.path_join(kind+"_hud.png"))
+			party._finish()
+			party.state.next_in=120.0
+			party._show_result_controls()
+			await frames(5)
+			party._hud_text()
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(out.path_join(kind+"_results.png"))
 		print("PARTY_PREVIEW ",JSON.stringify({"kind":kind,"path":path,"size":[captured.get_width(),captured.get_height()],"near_ready":ready,"riders":host.local_riders().size(),"single_view":not root.disable_3d and not host.coop._split,"camera":str(root.get_camera_3d().get_path()),"quality":quality}))
 		party.stop_round()
 		await frames(3)

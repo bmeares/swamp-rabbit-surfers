@@ -45,10 +45,10 @@ func lobby_run():
    var count_label: Label=party.panel.find_child("Players",true,false)
    ok(view.encloses(party.panel.get_global_rect()),"lobby panel fits %s, %d players" % [physical,count])
    ok(view.encloses(start.get_global_rect()),"Start remains visible without scrolling %s" % physical)
-   ok(count_label.text.begins_with("%d / 6 players" % count),"player count reflects lobby roster")
+   ok(count_label.text.begins_with("%d / 6 human players" % count),"player count reflects lobby roster")
    ok(not advanced.visible,"advanced settings start collapsed")
    if physical==Vector2i(1280,800):
-    ok(scroll.get_child(0).size.y<=scroll.size.y+1,"Deck overview fits without scrolling")
+    ok(scroll.get_child(0).size.y<=scroll.size.y+1,"Deck overview fits without scrolling (%s content, %s visible)" % [scroll.get_child(0).size,scroll.size])
    var preview: TextureRect=party.panel.find_child("GameplayPreview",true,false)
    var picker: OptionButton=party.panel.find_child("GameChoice",true,false)
    ok(preview!=null and preview.texture!=null,"lobby displays a real gameplay screenshot")

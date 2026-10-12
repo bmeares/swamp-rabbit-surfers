@@ -36,7 +36,7 @@ func sync():
   var old = _coop.get_ref()
   if is_instance_valid(old): old.set_party_view(-1)
   _coop = null
- var want: bool = party.state.roster.size() > 1 and party.state.kind in ["bumper", "shootout"] and party.state.config.get("arena_camera", "shared") == "shared"
+ var want: bool = party.state.roster.size() > 1 and party.state.kind in ["bumper", "shootout", "ctf", "soccer", "jetpack_battle"] and party.state.config.get("arena_camera", "shared") == "shared"
  if want and Time.get_ticks_msec() < _retry_at: return
  if _coop: _coop.get_ref().set_party_view(1 if want else 0)
  if not want:
@@ -72,13 +72,17 @@ func _physics_process(dt: float):
 func frame_points() -> Array:
  var points: Array = []
  var bumper: bool = party.state.kind == "bumper"
- var center: Vector3 = party.TOWER if bumper else party._ground(party.SHOOTOUT_CENTER)
- var radius: float = 11.5 if bumper else party.SHOOTOUT_RADIUS + 2.0
- for i in 16:
-  var offset := Vector3(cos(i * TAU / 16) * radius, 0, sin(i * TAU / 16) * radius)
-  var at: Vector3 = center + offset if bumper else party._ground(Vector2(center.x + offset.x, center.z + offset.z))
-  points.append(at)
-  points.append(at + Vector3.UP * 3.0)
+ var module=party._game_module()
+ if module and module.has_method("camera_points"):
+  points=module.camera_points()
+ else:
+  var center: Vector3 = party.TOWER if bumper else party._ground(party.SHOOTOUT_CENTER)
+  var radius: float = 11.5 if bumper else party.SHOOTOUT_RADIUS + 2.0
+  for i in 16:
+   var offset := Vector3(cos(i * TAU / 16) * radius, 0, sin(i * TAU / 16) * radius)
+   var at: Vector3 = center + offset if bumper else party._ground(Vector2(center.x + offset.x, center.z + offset.z))
+   points.append(at)
+   points.append(at + Vector3.UP * 3.0)
  var riders: Dictionary = party._riders()
  for id in party.state.roster:
   if bool(party.state.roster[id].get("eliminated", false)): continue

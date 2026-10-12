@@ -47,6 +47,12 @@ func run(s):
 	audio.target.crowd_stadium = 1.0
 	audio._fade_beds(0.01)
 	s.check(not audio.target.has("crowd_stadium"), "Ambient stadium crowd cannot start through the bed mixer")
+	var party_sound = preload("res://party/audio.gd")
+	s.check(ResourceLoader.exists(party_sound.PARTY_TRACK) and party_sound.PARTY_TRACK.ends_with("gymnopedie.ogg") and party_sound.PARTY_TRACK_DB == -3.0, "Party uses the Ben Lord recording at the matched playback level")
+	s.check(not main.env.world_env.camera_attributes.dof_blur_far_enabled and not main.env.world_env.camera_attributes.dof_blur_near_enabled, "World lettering stays in focus against both buildings and sky")
+	var rolling = preload("res://player/rolling.gd")
+	var coast: float = rolling.step(10,0,14,22,Vector3.UP,Vector3.FORWARD,1.0/60)
+	s.check(coast > 9.9 and coast < 10 and rolling.step(10,-1,14,22,Vector3.UP,Vector3.FORWARD,1.0/60) < 9.5, "Wheels preserve released momentum while pull-back input brakes decisively")
 	var music_muted := AudioServer.is_bus_mute(AudioServer.get_bus_index("Music"))
 	s.root.get_tree().paused = true
 	audio._menu_audio(main)

@@ -109,14 +109,28 @@ func run():
 			var p: Vector3 = points[i]
 			var xz := Vector2(p.x,p.z)
 			if not await ensure_at(xz): quit(1); return
-			var ground: Vector3 = host.ground(xz)
-			var hit := hit_at(ground)
+			var ground: Vector3 = party._race_ground(xz)-Vector3.UP*1.2
+			var hit := hit_at(ground,0.5)
 			var surface_ok: bool = not hit.is_empty() and absf(hit.position.y-ground.y)<0.7
 			var route_ok: bool = w._on_trail(xz) or w._on_street(xz)
 			rows.append({"ring":i,"at":[p.x,p.y,p.z],"ground":ground.y,"hit_y":hit.get("position",Vector3.INF).y,"route":route_ok})
 			if not surface_ok or not route_ok: bad.append("%d hit=%s ground=%.2f route=%s" % [i,hit.get("position","none"),ground.y,route_ok])
 		evidence.courses[course] = rows
 		check(bad.is_empty(),"%s ordered rings use walkable collision and mapped roads/trails: %s" % [course,bad])
+		if course=="falls":
+			var lower_crossing := []
+			var separation:=0.0
+			# Main Street passes above the riverside trail between these rings.
+			# Sample the actual lower collision, not a ray from above both decks.
+			for step in 13:
+				var xz: Vector2=PARTY.COURSES.falls.points[3].lerp(PARTY.COURSES.falls.points[4],float(step)/12.0)
+				if not await ensure_at(xz): quit(1); return
+				var support: Vector3=party._race_ground(xz)-Vector3.UP*1.2
+				var hit:=hit_at(support,0.5)
+				separation=maxf(separation,host.ground(xz).y-support.y)
+				if hit.is_empty() or absf(hit.position.y-support.y)>0.7: lower_crossing.append(step)
+			check(lower_crossing.is_empty(),"Falls underpass continuously has reachable trail collision: "+str(lower_crossing))
+			check(separation>2.0,"Falls checkpoints choose trail beneath Main Street rather than the upper deck")
 		var r: Node3D = host.me()
 		var id: String = party._id(r)
 		var d: Dictionary = party.state.roster[id]
@@ -147,7 +161,7 @@ func run():
 		var p: Vector3 = st.at
 		if not await ensure_at(Vector2(p.x,p.z)): quit(1); return
 		var ground: Vector3 = host.ground(Vector2(p.x,p.z))
-		var hit := hit_at(ground)
+		var hit := hit_at(ground,0.5)
 		var clear := not hit.is_empty() and absf(hit.position.y-ground.y)<0.7
 		var shape := SphereShape3D.new()
 		shape.radius=0.35
