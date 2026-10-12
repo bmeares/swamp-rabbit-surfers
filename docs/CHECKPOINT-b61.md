@@ -1,6 +1,6 @@
 # b61 — Classical arcade music and clearer Party games
 
-Release target: 2.33.0, Android 53, native ABI 3.
+Released 2.33.0, Android 53, native ABI 3. Published and verified at https://bmeares.com/greenville/update/.
 
 Capture the Flag now scores when the opposing flag reaches the player's colored home zone even when their own flag is stolen. The old own-flag-home rule was the remaining reason an otherwise valid delivery failed. Captures use the whole marked zone, terrain-relative height and swept movement; high flight and rescue teleports do not grant captures. Host/guest tests verify scoring and flag reset replication.
 
@@ -27,3 +27,9 @@ The final real-world ring audit passes all 50 rings (10/11/8 ground and 7/7/7 fl
 The first full regression attempt passed twenty modules but missed the stream-settle deadline (75% after twenty seconds; `build/b61-smoke-contended.log`). It overlapped the end of the ring audit and a busy shared host. Unchanged streaming code showed slower execution of the same work, without a stalled worker. An unchanged-criteria full rerun, with other heavy project checks stopped, reaches 100% in 19.6 seconds. This is evidence of a load-sensitive gate, not a claimed loading-speed improvement; both attempts are retained.
 
 Final release gate: `SMOKE SUITE PASS: 21 modules in 312 s` (`build/b61-smoke-release.log`, `build/smoke/20261012-145654/`). All 2,395 recorded production source/asset hashes match the tested tree.
+
+Production commit `4a6f1d7` is pushed to main. Linux, macOS, Windows and Android exports, required-asset/package loading checks and installer integrity checks pass (`build/b61-build-release.log`). Small-launcher assembly/signing passes (`build/b61-small-launchers.log`). All 2,395 recorded production hashes still match after export (`build/b61-export-fingerprints.log`). The release-binary updater suite passes signed download, cancellation, skipped-version updates, cumulative patches, corrupt-patch fallback, repair, rollback, failed-boot recovery, legacy ABI banners and nonblocking timeout (`build/b61-updater-runtime.log`).
+
+Disk cleanup removes the obsolete b59/b60 Android staging trees and b61's completed Android export staging. Verified b58/b59 release archives (4.56 GB total file sizes) are moved to `/mnt/data_pool/srs-build-archive/`; checksums pass before removing root-disk copies (`build/b61-archive-checks.log`). The b60 rollback release, current b61 release, production saves and published update/patch bases remain available. Root has approximately 29 GiB free after the release build and archive move.
+
+Publication passes all 46 cumulative patch reconstructions (16 Linux, 14 Android, 16 macOS), both signed channels and full-download fallbacks (`build/b61-updater-published.log`). From 2.32.0, Linux/macOS patches are 4,179,697 bytes each and Android is 10,345,415 bytes. Public HTTPS verification passes the signed 2.33.0 ABI-3 manifest, all three content packs, four installers and landing page (`build/b61-public-verify.log`). All 2,395 production hashes remain unchanged after publication (`build/b61-published-fingerprints.log`).
