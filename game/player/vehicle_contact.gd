@@ -212,6 +212,8 @@ func knock(v: Dictionary, n: Vector2):
 	cooldown = KNOCK_CD
 	var side := 1.0 if (to_local(Vector2(p.global_position.x, p.global_position.z), v.xz, v.yaw).x >= 0.0) else -1.0
 	p.knock(n * 3.2, side)
+	var audio:=p.get_node_or_null("/root/Audio")
+	if p.knock_t>0.0 and audio and audio.has_method("rider_fall"): audio.rider_fall(p,0.0,true)
 	var cr := p.get_node_or_null("/root/Crowd")
 	if cr and cr.get("traffic") and cr.traffic.has_method("player_down"):
 		cr.traffic.player_down(Vector2(p.global_position.x, p.global_position.z), 3.2)

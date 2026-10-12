@@ -75,6 +75,8 @@ const KNOCK_DOWN := 0.35          # s to fall
 const KNOCK_RISE := 0.6           # s to get up
 var _knock_vel := Vector2.ZERO
 var _knock_side := 1.0
+var _knock_duration := KNOCK_DUR
+var _contact_push := Vector2.ZERO
 var _dive_t := 0.0
 var _dive_push := Vector2.ZERO
 var _hop_pulse := 0.0
@@ -899,11 +901,16 @@ func _physics_process_body(dt):
 func knock(push: Vector2, side := 1.0):
 	if knock_t > 0.0 or mode == "plane" or parked:
 		return
+	var response: Dictionary=preload("res://party/vehicle_rules.gd").contact(self,push)
+	if not response.topple:
+		contact_shove(response.push)
+		return
 	stop_trick()
-	preload("res://party/bonks.gd").flop(self, push, KNOCK_DUR)
+	_knock_duration=float(response.duration)
+	preload("res://party/bonks.gd").flop(self, push, _knock_duration)
 	_dive_t = 0.0
-	knock_t = KNOCK_DUR
-	_knock_vel = push
+	knock_t = _knock_duration
+	_knock_vel = response.push
 	_knock_side = side
 	speed = 0.0
 	sprinting = false
@@ -911,6 +918,12 @@ func knock(push: Vector2, side := 1.0):
 	var au := get_node_or_null("/root/Audio")
 	if au and au.has_method("play_event"):
 		au.play_event("party_bump", null, -5.0)  # playful contact cue; real falls keep their own audio
+
+func contact_shove(push: Vector2):
+	# The heavy trishaw yields a little without overturning or losing its rider.
+	_contact_push=(_contact_push+push).limit_length(8.0)
+	var au:=get_node_or_null("/root/Audio")
+	if au and au.has_method("play_event"): au.play_event("party_bump",null,-5.0)
 
 func dive(push: Vector2):
 	if mode != "walk" or parked or knock_t > 0.0 or party_locked: return
@@ -942,8 +955,8 @@ func _knocked_drive(dt: float):
 func knock_lie() -> float:
 	if knock_t <= 0.0:
 		return 0.0
-	var t := KNOCK_DUR - knock_t
-	return smoothstep(0.0, KNOCK_DOWN, t) * (1.0 - smoothstep(KNOCK_DUR - KNOCK_RISE, KNOCK_DUR, t))
+	var t := _knock_duration - knock_t
+	return smoothstep(0.0, KNOCK_DOWN, t) * (1.0 - smoothstep(_knock_duration - KNOCK_RISE, _knock_duration, t))
 
 func _post_visual(dt: float):
 	if visual == null or mode == "plane":
@@ -994,6 +1007,8 @@ func _feel_tick(dt: float):
 		_fall_vy = 0.0
 		if impact >= SQUASH_FROM and mode != "plane" and FEEL_ON:
 			landed.emit(impact)
+			var audio:=get_node_or_null("/root/Audio")
+			if audio and audio.has_method("rider_fall"): audio.rider_fall(self,impact)
 			if not FEEL.reduce_motion():
 				_squash = SQUASH_MAX * clampf((impact - SQUASH_FROM) / 9.0, 0.15, 1.0)
 				_squash_t = SQUASH_TIME
@@ -1041,12 +1056,15 @@ func can_select_vehicle() -> bool:
 func vehicle_choices() -> Array:
 	var result := []
 	for id in ["walk", "bike", "ebike", "cargo_bike", "scooter", "skates", "longboard", "bmx", "trishaw", "jetpack", "plane"]:
-		result.append({"id": id, "available": id in allowed or (id == "plane" and free_play and party_stats.is_empty()), "current": id == mode})
+		var available: bool=id in allowed or (id=="plane" and free_play and party_stats.is_empty())
+		if party_stats.has("selected_vehicle"): available=bool(party_stats.get("vehicles",false)) and id in ["walk",party_stats.selected_vehicle]
+		result.append({"id": id, "available": available, "current": id == mode})
 	return result
 
 func select_vehicle(id: String) -> bool:
 	if not can_select_vehicle() or not MODES.has(id):
 		return false
+	if party_stats.has("selected_vehicle") and id not in ["walk",party_stats.selected_vehicle]: return false
 	if id == "plane":
 		if not free_play or not party_stats.is_empty():
 			return false
@@ -1077,8 +1095,8 @@ func _mode_input(dt: float):
 			if selected != mode:
 				select_vehicle(selected)
 		else:
-			var pool: Array = allowed.filter(func(k): return k != "plane" and MODES.has(k))
-			if OS.is_debug_build():
+			var pool: Array = vehicle_choices().filter(func(choice): return choice.available and choice.id != "plane").map(func(choice): return choice.id)
+			if OS.is_debug_build() and party_stats.is_empty():
 				pool = MODES.keys().filter(func(k): return k != "plane")
 			if not pool.is_empty():
 				select_vehicle(pool[(pool.find(mode) + 1) % pool.size()])
@@ -1235,6 +1253,8 @@ func _drive(dt):
 	if _dive_t > 0.0:
 		_dive_t = maxf(0.0, _dive_t - dt)
 		push += Vector3(_dive_push.x, 0, _dive_push.y) * smoothstep(0.0, .18, _dive_t)
+	_contact_push=_contact_push.lerp(Vector2.ZERO,1.0-exp(-5.0*dt))
+	push+=Vector3(_contact_push.x,0,_contact_push.y)
 	velocity = -transform.basis.z * speed + push + Vector3.UP * vy
 	_falls_hole_collision_exception(dt)
 	contact.carry(dt)

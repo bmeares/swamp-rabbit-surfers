@@ -1940,5 +1940,41 @@
   "tp": -15.03,
   "gain_db": 0.0,
   "loop": false
+ },
+ "party_shot_foam": {
+  "source": "Original b59 soft toy/fall effect synthesis; no samples",
+  "ch": 2,
+  "secs": 0.18733333333333332,
+  "lufs": -27.94,
+  "tp": -15.39,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_shot_paint": {
+  "source": "Original b59 soft toy/fall effect synthesis; no samples",
+  "ch": 2,
+  "secs": 0.24733333333333332,
+  "lufs": -28.02,
+  "tp": -15.04,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_shot_pickleball": {
+  "source": "Original b59 soft toy/fall effect synthesis; no samples",
+  "ch": 2,
+  "secs": 0.15733333333333333,
+  "lufs": -27.92,
+  "tp": -13.81,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_fall": {
+  "source": "Original b59 soft toy/fall effect synthesis; no samples",
+  "ch": 2,
+  "secs": 0.41733333333333333,
+  "lufs": -27.93,
+  "tp": -19.86,
+  "gain_db": 0.0,
+  "loop": false
  }
 }

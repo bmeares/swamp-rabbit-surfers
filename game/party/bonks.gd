@@ -1,4 +1,5 @@
 extends RefCounted
+const VEHICLES=preload("res://party/vehicle_rules.gd")
 # Harmless contact events shared by Party and Free Play. No save/progression state.
 var clock:=0.0
 var cooldowns: Dictionary={}
@@ -29,11 +30,11 @@ func contacts(riders: Dictionary, dt: float) -> Array:
     var towards:=Vector2(victim.global_position.x-rider.global_position.x,victim.global_position.z-rider.global_position.z)
     var movement:=Vector2(velocity.x,velocity.z)
     var drop: bool=rider.global_position.y>victim.global_position.y+.65 and velocity.y<-.8 and towards.length()<1.2
-    var ram: bool=absf(rider.global_position.y-victim.global_position.y)<.8 and movement.length()>5.5 and movement.normalized().dot(towards.normalized())>.5
+    var ram: bool=absf(rider.global_position.y-victim.global_position.y)<.8 and movement.length()>float(VEHICLES.profile(str(victim.get("mode"))).threshold) and movement.normalized().dot(towards.normalized())>.5
     if not drop and not ram: continue
     attacker=str(ids[a] if choice==0 else ids[b])
     target=str(ids[b] if choice==0 else ids[a])
-    push=(towards.normalized() if towards.length()>.05 else Vector2.RIGHT)*(7.0 if drop else clampf(movement.length()*.7,5,11))
+    push=(towards.normalized() if towards.length()>.05 else Vector2.RIGHT)*(7.0 if drop else clampf(movement.length()*.7,5,11)*float(VEHICLES.profile(str(rider.get("mode"))).ram))
     stomp=drop
     break
    if attacker=="": continue
@@ -43,8 +44,23 @@ func contacts(riders: Dictionary, dt: float) -> Array:
  for pair in cooldowns.keys():
   if clock-float(cooldowns[pair])>10: cooldowns.erase(pair)
  return events
-static func flop(target: Node3D, push: Vector2, duration:=1.9):
+static func apply(target: Node3D, push: Vector2):
  if not is_instance_valid(target): return
+ var response: Dictionary=VEHICLES.contact(target,push)
+ if response.topple: flop(target,push,float(response.duration))
+ if not target.is_multiplayer_authority(): return
+ if not response.topple:
+  if target.has_method("contact_shove"): target.contact_shove(response.push)
+  else: target.velocity+=Vector3(response.push.x,0,response.push.y)
+  return
+ target.knock_t=0.0
+ target.knock(push)
+ target._knock_vel=response.push
+ target.velocity.y=3.0*minf(1.3,float(VEHICLES.profile(str(target.get("mode"))).push))
+static func flop(target: Node3D, push: Vector2, duration:=-1.0):
+ if not is_instance_valid(target): return
+ if not VEHICLES.profile(str(target.get("mode"))).topple: return
+ if duration<0: duration=float(VEHICLES.profile(str(target.get("mode"))).duration)
  var pose: Node=target.get_node_or_null("PartyBonkPose")
  if pose:
   pose.restart(push,duration)

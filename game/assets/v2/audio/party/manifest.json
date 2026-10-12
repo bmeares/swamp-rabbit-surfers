@@ -61,5 +61,41 @@
   "title": "Across the Playground",
   "bpm": 108,
   "key": "G"
+ },
+ "trail_dash": {
+  "source": "Original b59 chiptune composition and synthesis; no samples",
+  "ch": 2,
+  "secs": 59.5818125,
+  "lufs": -23.95,
+  "tp": -14.7,
+  "gain_db": 0.0,
+  "loop": false,
+  "bpm": 132,
+  "key": "C major",
+  "title": "Trail Dash"
+ },
+ "pixel_picnic": {
+  "source": "Original b59 chiptune composition and synthesis; no samples",
+  "ch": 2,
+  "secs": 54.733333333333334,
+  "lufs": -23.94,
+  "tp": -14.57,
+  "gain_db": 0.0,
+  "loop": false,
+  "bpm": 144,
+  "key": "E-flat major",
+  "title": "Pixel Picnic"
+ },
+ "rabbit_rally": {
+  "source": "Original b59 chiptune composition and synthesis; no samples",
+  "ch": 2,
+  "secs": 62.352375,
+  "lufs": -23.95,
+  "tp": -14.56,
+  "gain_db": 0.0,
+  "loop": false,
+  "bpm": 126,
+  "key": "A major",
+  "title": "Rabbit Rally"
  }
 }

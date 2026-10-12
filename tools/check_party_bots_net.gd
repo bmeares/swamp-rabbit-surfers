@@ -54,6 +54,10 @@ func run():
     check(float(party.state.roster["1"].dive_until)==0,kind+" remote dive leaves host actor untouched")
     party._publish()
    check(await until(func(): return FileAccess.file_exists(directory+"/"+kind)),kind+" guest acknowledges bots and state")
+   if kind=="bulldog":
+    party._game_module()._end_heat(); party.state.playground.heat_pause=0
+    party._game_module()._begin_heat(party._riders()); party._publish()
+    check(await until(func(): return FileAccess.file_exists(directory+"/bulldog_heat2")),"second heat rejoin and score snapshot acknowledged")
    if kind=="jetpack_battle":
     check(await until(func(): return party.projectiles.any(func(shot): return shot.owner==str(other) and shot.vel.y>1)),"guest camera pitch reaches host-owned airborne projectile")
    party.stop_round()
@@ -88,6 +92,11 @@ func run():
     owned.cam.look_at(owned.cam.global_position+Vector3(0,5,-8))
     party.rider_action(owned,"use")
    FileAccess.open(directory+"/"+kind,FileAccess.WRITE).store_string("ready")
+   if kind=="bulldog":
+    check(await until(func(): return int(party.state.playground.get("heat",0))==2),"second heat replicates while same match continues")
+    check(int(party.state.playground.total_heats)==3 and party.state.roster.values().filter(func(row): return row.searcher).size()==1,"three-heat roles reset on client")
+    check(party.state.roster.values().any(func(row): return int(row.points)>=3),"cumulative heat score replicates")
+    FileAccess.open(directory+"/bulldog_heat2",FileAccess.WRITE).store_string("ready")
   check(await until(func(): return party.state.is_empty() and party._bots.actors.is_empty()),"stop removes peer bots")
   FileAccess.open(directory+"/stopped",FileAccess.WRITE).store_string("ready")
   await until(func(): return peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED)

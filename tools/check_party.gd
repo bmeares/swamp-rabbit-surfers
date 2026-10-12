@@ -61,7 +61,7 @@ func run():
  party.choose_loadout(b,{"build":"nimble","vehicle":"skates"})
  ok(party.start_round("race"),"race starts")
  ok(b.mode=="skates" and b.air_hops_max==3 and a.air_hops_max==2,"individual balanced builds replace progression")
- ok(party.drive_config(a,{"speed":1,"accel":1,"turn":1}).speed==14,"equal speed budget")
+ ok(party.drive_config(a,load("res://player/player.gd").MODES.bike).speed==14,"balanced build preserves the chosen wheel speed")
  party.state.phase="playing"
  var d: Dictionary = party.state.roster["1"]
  a.position=party.rings[2]
@@ -151,7 +151,7 @@ func run():
   party._finish()
  var totals: Dictionary=party.scores.duplicate()
  party._physics_process(4.1)
- ok(party.state.kind=="race" and party.state.course=="downtown" and party.state.remaining==60,"circuit returns to fresh race course with short default timer")
+ ok(party.state.kind=="race" and party.state.course=="downtown" and party.state.remaining==120,"circuit returns to fresh race course with two-minute default timer")
  ok(party.scores==totals and party.exploration_position(a)==Vector3(5,0,5),"session scores and exploration snapshot persist")
  party.state.phase="playing"
  party.state.remaining=0.01

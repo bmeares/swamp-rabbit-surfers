@@ -5,6 +5,8 @@ const CENTER := Vector2(-950, -455)
 const HALF := Vector2(23, 14)
 const HEADSTART := 4.0
 const TAG_RADIUS := 1.7
+const BULLDOG_HEATS := 3
+const HEAT_BREAK := 1.5
 var party: Node
 var seen_round := -1
 var markers := {}
@@ -17,7 +19,7 @@ func _ensure():
  if party.state.has("playground"): return
  var ids: Array = party.state.roster.keys()
  var first: String = str(ids[posmod(int(party.state.round)-1, ids.size())])
- party.state.playground = {"holder":first if ids.size()>1 else "", "crown_at":[CENTER.x, CENTER.y], "headstart":HEADSTART, "wave":1, "wave_left":9.0, "wave_pause":0.0, "side":1, "lock":0.0, "solo":ids.size()==1, "seeker":[CENTER.x, CENTER.y], "hazards":[], "done":false}
+ party.state.playground = {"holder":first if ids.size()>1 else "", "crown_at":[CENTER.x, CENTER.y], "headstart":HEADSTART, "wave":1, "wave_left":9.0, "wave_pause":0.0, "side":1, "lock":0.0, "solo":ids.size()==1, "seeker":[CENTER.x, CENTER.y], "hazards":[], "done":false,"heat":1,"total_heats":BULLDOG_HEATS,"heat_left":_heat_duration(),"heat_pause":0.0}
  for id in ids:
   var row: Dictionary = party.state.roster[id]
   row.searcher = id==first and ids.size()>1 and party.state.kind!="crown_chase"
@@ -27,6 +29,7 @@ func _ensure():
   row.dive_until = 0.0
   row.immunity = 0.0
   row.knock_until = 0.0
+  row.heat_crossings = 0
 func spawn(id: String, index: int) -> Vector3:
  _ensure()
  if party.state.kind=="bulldog":
@@ -35,13 +38,17 @@ func spawn(id: String, index: int) -> Vector3:
  return party._ground(CENTER+Vector2(cos(angle)*15, sin(angle)*9))
 func prepare_rider(rider: Node, row: Dictionary):
  _ensure()
- rider.mode = "walk"
- rider.allowed = ["walk"]
- rider.party_stats = {"speed":6.6,"accel":22.0,"turn":240.0,"hops":1+int(party.state.config.get("twist","")=="extra_hop")}
+ if rider.mode!="walk": rider.mode = "walk"
+ if rider.allowed!=["walk"]: rider.allowed = ["walk"]
+ var hops:=1+int(party.state.config.get("twist","")=="extra_hop")
+ if rider.party_stats.get("hops",0)!=hops or rider.party_stats.get("turn",0)!=240.0:
+  rider.party_stats = {"speed":6.6,"accel":22.0,"turn":240.0,"hops":hops}
+ rider.party_stats.speed=6.6
  rider.air_hops_max = int(rider.party_stats.hops)
  if party.state.kind=="manhunt" and row.searcher and float(party.state.playground.headstart)>0: rider.party_locked=true
  # _prepare applies its generic lock after this hook; the speed override also holds searchers.
  if party.state.kind=="manhunt" and row.searcher and float(party.state.playground.headstart)>0: rider.party_stats.speed=0.0
+ if party.state.kind=="bulldog" and float(party.state.playground.heat_pause)>0: rider.party_stats.speed=0.0
 func _box(at: Vector2, size: Vector3, color: Color, solid:=false):
  var ground: Vector3 = party._ground(at)-Vector3.UP*1.2
  if solid:
@@ -82,12 +89,15 @@ func build_world():
   for x in [-7,7]:
    for z in [-5,5]: _box(CENTER+Vector2(x,z),Vector3(2,1.2,2),Color("70baf0"),true)
   if party.state.kind=="crown_chase":
-   crown=Node3D.new(); party._world.add_child(crown)
-   var rim:=TorusMesh.new(); rim.inner_radius=.45; rim.outer_radius=.62
+   crown=Node3D.new(); crown.scale=Vector3.ONE*.70; party._world.add_child(crown)
+   var velvet:=SphereMesh.new(); velvet.radius=.27; velvet.height=.32
+   var cap: MeshInstance3D=party._mesh(velvet,Vector3(0,.09,0),Color("a6203c"),crown)
+   cap.material_override.emission_enabled=false; cap.material_override.roughness=1.0
+   var rim:=TorusMesh.new(); rim.inner_radius=.26; rim.outer_radius=.35
    party._mesh(rim,Vector3.ZERO,Color("e8c547"),crown)
    for i in 5:
-    var peak:=PrismMesh.new(); peak.size=Vector3(.23,.45,.20)
-    party._mesh(peak,Vector3(cos(i*TAU/5)*.5,.23,sin(i*TAU/5)*.5),Color("e8c547"),crown)
+    var peak:=PrismMesh.new(); peak.size=Vector3(.14,.26,.12)
+    party._mesh(peak,Vector3(cos(i*TAU/5)*.29,.13,sin(i*TAU/5)*.29),Color("e8c547"),crown)
   elif bool(party.state.playground.solo):
    var ball:=SphereMesh.new(); ball.radius=.7; ball.height=1.4
    hazards.append(party._mesh(ball,Vector3.ZERO,Color("f08a6c"),party._world))
@@ -99,6 +109,7 @@ func action(id: String, action_name: String) -> bool:
  var row: Dictionary=party.state.roster[id]
  var rider: Node3D=party._riders().get(id)
  if not is_instance_valid(rider): return true
+ if party.state.kind=="bulldog" and float(party.state.playground.heat_pause)>0: return true
  if action_name=="use" and party._clock>=float(row.ready):
   if float(row.get("knock_until",0))>float(party.state.elapsed): return true
   if party.state.kind=="manhunt" and row.searcher and float(party.state.playground.headstart)>0: return true
@@ -116,7 +127,7 @@ func _tag(id: String):
  var row: Dictionary=party.state.roster[id]
  if row.searcher: return
  row.searcher=true; row.tagged_at=float(party.state.elapsed); row.immunity=1.2
- row.points=int(row.crossings) if party.state.kind=="bulldog" else int(party.state.elapsed)
+ if party.state.kind!="bulldog": row.points=int(party.state.elapsed)
 func _survivors() -> Array:
  return party.state.roster.keys().filter(func(id): return not party.state.roster[id].searcher)
 func tick(dt: float, riders: Dictionary):
@@ -126,6 +137,12 @@ func tick(dt: float, riders: Dictionary):
  var game: Dictionary=party.state.playground
  game.lock=maxf(0,float(game.lock)-dt)
  game.headstart=maxf(0,float(game.headstart)-dt)
+ if party.state.kind=="bulldog":
+  if float(game.heat_pause)>0:
+   game.heat_pause=maxf(0,float(game.heat_pause)-dt)
+   if float(game.heat_pause)<=0: _begin_heat(riders)
+   sync_visuals(riders); return
+  game.heat_left=maxf(0,float(game.heat_left)-dt)
  for id in party.state.roster:
   var row: Dictionary=party.state.roster[id]
   row.immunity=maxf(0,float(row.immunity)-dt)
@@ -142,9 +159,11 @@ func tick(dt: float, riders: Dictionary):
   if party.state.kind=="bulldog" or float(game.headstart)<=0: _contacts(riders)
   var live:=_survivors()
   var has_tag: bool=party.state.roster.values().any(func(row): return float(row.tagged_at)>=0)
-  if live.size()<=1 and party.state.roster.size()>1 and has_tag: game.done=true
-  if game.solo and live.is_empty(): game.done=true
- sync_visuals()
+  var ended: bool=(live.size()<=1 and party.state.roster.size()>1 and has_tag) or (game.solo and live.is_empty())
+  if party.state.kind=="bulldog":
+   if ended or float(game.heat_left)<=0: _end_heat()
+  elif ended: game.done=true
+ sync_visuals(riders)
 func _solo_seek(dt: float, riders: Dictionary):
  var game: Dictionary=party.state.playground
  var live:=_survivors()
@@ -179,6 +198,7 @@ func _contacts(riders: Dictionary):
    var radius:=TAG_RADIUS+(.65 if float(party.state.roster[source].dive_until)>float(party.state.elapsed) else 0.0)
    if rider.global_position.distance_to(other.global_position)<=radius and _clear_contact(rider,other):
     _tag(id)
+    if party.state.kind=="bulldog": party.state.roster[source].points+=1
     var push:=(_at(rider)-_at(other)).normalized()
     if push.length_squared()<.1: push=Vector2.RIGHT
     _soft_hit(id,push*(5.0 if float(party.state.roster[source].dive_until)>float(party.state.elapsed) else 3.5))
@@ -203,6 +223,25 @@ func _crown_tick(dt: float, riders: Dictionary):
     _soft_hit(previous,push*(5.0 if float(party.state.roster[id].dive_until)>float(party.state.elapsed) else 3.5))
     break
  if party.state.roster.has(game.holder): party.state.roster[game.holder].hold_time=float(party.state.roster[game.holder].get("hold_time",0))+dt
+func _heat_duration() -> float:
+ var remaining_heats:=maxi(1,BULLDOG_HEATS-int(party.state.get("playground",{}).get("heat",1))+1)
+ return maxf(0.1,(float(party.state.get("remaining",party.state.config.get("duration",60)))-HEAT_BREAK*(remaining_heats-1))/remaining_heats)
+func _end_heat():
+ var game: Dictionary=party.state.playground
+ if float(game.heat_pause)>0 or game.done: return
+ for id in _survivors(): party.state.roster[id].points+=3
+ if int(game.heat)>=BULLDOG_HEATS: game.done=true
+ else: game.heat_pause=HEAT_BREAK
+func _begin_heat(riders: Dictionary):
+ var game: Dictionary=party.state.playground
+ game.heat+=1; game.heat_left=_heat_duration(); game.wave=1; game.wave_left=9.0; game.wave_pause=0.0; game.side=1
+ var ids: Array=party.state.roster.keys()
+ var first: String=str(ids[posmod(int(party.state.round)+int(game.heat)-2,ids.size())])
+ for index in ids.size():
+  var id: String=str(ids[index]); var row: Dictionary=party.state.roster[id]
+  row.searcher=id==first and ids.size()>1; row.tagged_at=-1.0; row.crossed=false; row.heat_crossings=0
+  row.immunity=1.5; row.knock_until=0.0; row.dive_until=0.0; row.ready=0.0
+  if riders.has(id): party._effect(id,"rescue",spawn(id,index),Vector2.ZERO)
 func _wave_tick(dt: float, riders: Dictionary):
  var game: Dictionary=party.state.playground
  game.wave_pause=maxf(0,float(game.wave_pause)-dt)
@@ -220,7 +259,7 @@ func _wave_tick(dt: float, riders: Dictionary):
   var row: Dictionary=party.state.roster[id]
   if row.crossed: continue
   if (_at(rider).x-CENTER.x)*int(game.side)>=19:
-   row.crossed=true; row.crossings+=1; row.points=row.crossings
+   row.crossed=true; row.crossings+=1; row.heat_crossings+=1; row.points+=2
   elif absf(_at(rider).x-CENTER.x)<19:
    for index in game.hazards.size():
     var raw: Array=game.hazards[index]
@@ -236,11 +275,11 @@ func _wave_tick(dt: float, riders: Dictionary):
    if not party.state.roster[id].crossed: _tag(id)
   live=_survivors()
  if not live.is_empty() and live.all(func(id): return party.state.roster[id].crossed):
-  game.wave+=1; game.side=-int(game.side); game.wave_left=maxf(5,9-int(game.wave)*.25); game.wave_pause=1.5
+  game.wave+=1; game.side=-int(game.side); game.wave_left=maxf(7,9-int(game.wave)*.25); game.wave_pause=1.5
   for id in live: party.state.roster[id].crossed=false; party.state.roster[id].immunity=1.5
-func sync_visuals():
+func sync_visuals(riders: Dictionary={}):
  var game: Dictionary=party.state.playground
- var riders: Dictionary=party._riders()
+ if riders.is_empty(): riders=party._riders()
  for id in markers:
   var mesh: Node3D=markers[id]; var rider: Node3D=riders.get(id)
   if not is_instance_valid(mesh): continue
@@ -251,7 +290,7 @@ func sync_visuals():
   mesh.material_override.albedo_color=color; mesh.material_override.emission=color
  if is_instance_valid(crown):
   var holder: Node3D=riders.get(str(game.holder))
-  crown.position=holder.global_position+Vector3.UP*2.0 if is_instance_valid(holder) else party._ground(Vector2(game.crown_at[0],game.crown_at[1]))+Vector3.UP
+  crown.position=holder.global_position+Vector3.UP*1.78 if is_instance_valid(holder) else party._ground(Vector2(game.crown_at[0],game.crown_at[1]))+Vector3.UP
  for i in hazards.size():
   if not is_instance_valid(hazards[i]): continue
   if party.state.kind=="bulldog" and i<game.hazards.size(): hazards[i].position=party._ground(Vector2(game.hazards[i][0],game.hazards[i][1]))-Vector3.UP*(1.2 if i==3 else .55)
@@ -263,8 +302,8 @@ func ahead(a: String,b: String) -> bool:
  if party.state.kind=="crown_chase":
   if (game.holder==a)!=(game.holder==b): return game.holder==a
   return float(aa.get("hold_time",0))>float(bb.get("hold_time",0))
+ if party.state.kind=="bulldog": return int(aa.points)>int(bb.points)
  if aa.searcher!=bb.searcher: return not aa.searcher
- if party.state.kind=="bulldog" and aa.crossings!=bb.crossings: return aa.crossings>bb.crossings
  return float(aa.tagged_at)>float(bb.tagged_at)
 func bot_goal(id: String,rider: Node3D) -> Vector3:
  _ensure()
@@ -278,6 +317,7 @@ func bot_goal(id: String,rider: Node3D) -> Vector3:
   var distance: float=rider.global_position.distance_squared_to(riders[other].global_position)
   if distance<nearest: nearest=distance; target=riders[other]
  if party.state.kind=="crown_chase" and game.holder=="": return party._ground(Vector2(game.crown_at[0],game.crown_at[1]))
+ if party.state.kind=="bulldog" and float(game.heat_pause)>0: return rider.global_position
  if party.state.kind=="bulldog" and not row.searcher:
   # Distinct side lanes avoid the foam blocks; return waves use the same clear lanes.
   var lane: float=(-11.0 if posmod(id.hash(),2)==0 else 11.0)
@@ -300,4 +340,6 @@ func status(id: String) -> String:
  var game: Dictionary=party.state.playground; var row: Dictionary=party.state.roster[id]
  if party.state.kind=="crown_chase": return "Crown holder · Keep moving!" if game.holder==id else "Chase the crown · Contact or dive to steal"
  if party.state.kind=="manhunt": return ("Searcher · Wait %ds" % ceili(game.headstart) if float(game.headstart)>0 else "Searcher · Tag hiders") if row.searcher else "Hider · %d left · Survive!" % _survivors().size()
- return "Shark · Tag crossing runners" if row.searcher else "Wave %d · %s · %d crossings" % [int(game.wave),"Safe!" if row.crossed else "Cross right →" if int(game.side)>0 else "← Cross left",int(row.crossings)]
+ var prefix: String="Heat %d/%d · %d pts · " % [int(game.heat),int(game.total_heats),int(row.points)]
+ if float(game.heat_pause)>0: return prefix+"Rejoin in %ds" % ceili(game.heat_pause)
+ return prefix+("Shark · Tag" if row.searcher else "W%d · %s" % [int(game.wave),"Safe" if row.crossed else "Cross →" if int(game.side)>0 else "← Cross"])

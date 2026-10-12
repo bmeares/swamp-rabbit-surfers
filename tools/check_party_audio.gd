@@ -2,6 +2,8 @@ extends SceneTree
 const SOUND=preload("res://party/audio.gd")
 var checks:=0
 var failures:=0
+class FallRider extends Node3D:
+ var knock_t:=0.0
 class PartyStub extends Node:
  var state: Dictionary={}
  var main: Node
@@ -61,7 +63,7 @@ func run():
  var events: Array=[]
  for event in audio.EVENTS:
   if str(event).begins_with("party_"): events.append(event)
- ok(events.size()==12,"twelve Party cues registered in existing bounded event pool")
+ ok(events.size()==16,"sixteen Party cues registered in existing bounded event pool")
  for event in events:
   var stream: AudioStream=audio.stream(event)
   ok(stream!=null and stream.get_length()>0 and stream.get_length()<3 and not stream.loop,"cue stream loads once with no loop: "+event)
@@ -72,42 +74,67 @@ func run():
  ok(st!=null and st.get_length()>70,"Ben Lord original recording loads")
  var stub:=PartyStub.new()
  root.add_child(stub)
- stub.panel=Control.new()
- stub.add_child(stub.panel)
+ stub.panel=Control.new(); stub.add_child(stub.panel)
  sound.party=stub
  sound._process(0.0)
- ok(audio.music._top().id==SOUND.PARTY_TRACK,"staging uses Ben Lord through the music arbiter")
+ ok(audio.music._top().id==SOUND.PARTY_TRACK and not audio.music._top().loop,"staging starts original Ben Lord as finite playlist track")
  var sequence: int=audio.music._seq
- for kind in ["race","bumper","shootout"]:
-  stub.state=s.duplicate(true); stub.state.cup_complete=false; stub.state.kind=kind
-  sound._process(0.0)
-  ok(audio.music._top().id==SOUND.PARTY_TRACK and audio.music._seq==sequence,"music continues without restarting or speeding up: "+kind)
- audio.music._story_tick(0.1,false)
- var playing: AudioStreamPlayer=audio.music.sp[audio.music.scur]
- ok(playing.pitch_scale==1.0 and playing.bus=="Music" and is_equal_approx(audio.music._top().db,-3.0),"original tempo and matched gain respect Music bus")
- stub.state.cup_complete=true
- sound._process(0.0)
- ok(audio.music._top().id==SOUND.PARTY_TRACK,"podium retains Ben Lord music")
- stub.panel.free()
- stub.panel=null
- for kind in SOUND.PLAYGROUND_TRACKS:
-  var path: String=SOUND.PLAYGROUND_TRACKS[kind]
-  var theme: AudioStream=load(path)
-  ok(theme!=null and theme.get_length()>30 and theme.get_length()<45,"new playground theme loads: "+kind)
+ for kind in ["race","bumper","shootout","crown_chase","bulldog"]:
   stub.state=s.duplicate(true); stub.state.kind=kind
   sound._process(0.0)
-  ok(audio.music._top().id==path and audio.music._top().loop and is_zero_approx(audio.music._top().db),"new game requests its own seamless measured theme: "+kind)
-  var requested: int=audio.music._seq
+  ok(audio.music._seq==sequence,"round/game changes do not restart the Party playlist: "+kind)
+ audio.music._story_tick(0.1,false)
+ var playing: AudioStreamPlayer=audio.music.sp[audio.music.scur]
+ ok(playing.pitch_scale==1.0 and playing.bus=="Music" and is_equal_approx(audio.music._top().db,-3.0),"Ben recording retains original tempo and Music gain")
+ for path in SOUND.CHIP_TRACKS:
+  var theme: AudioStream=load(path)
+  ok(theme!=null and theme.get_length()>50 and theme.get_length()<65,"original chiptune loads: "+path.get_file())
+  audio.music.sp[audio.music.scur].finished.emit()
   sound._process(0.0)
-  ok(audio.music._seq==requested,"same playground snapshot does not restart theme: "+kind)
- stub.panel=Control.new()
- stub.add_child(stub.panel)
+  ok(audio.music._top().id==path and not audio.music._top().loop and is_zero_approx(audio.music._top().db),"completed track advances playlist: "+path.get_file())
+  audio.music._story_tick(0.1,false)
+  ok(audio.music.sp[audio.music.scur].bus=="Music" and audio.music.sp[audio.music.scur].pitch_scale==1.0,"chiptune uses composed tempo and Music slider")
+  sequence=audio.music._seq
+  sound._process(0.0)
+  ok(audio.music._seq==sequence,"held playlist state never duplicates its arbiter request")
+ audio.music.sp[audio.music.scur].finished.emit(); sound._process(0.0)
+ ok(audio.music._top().id==SOUND.PARTY_TRACK,"three chiptunes rotate back to Ben recording")
+ var index: int=sound._playlist_index
+ var overlay: String=SOUND.PLAYGROUND_TRACKS.crown_chase
+ audio.music.play(overlay,{"priority":90,"loop":true})
  sound._process(0.0)
- ok(audio.music._top().id==SOUND.PARTY_TRACK,"opening staging restores original-tempo Ben Lord recording")
- stub.panel.free(); stub.panel=null
- stub.state={}
+ ok(sound._playlist_index==index and sound.track==SOUND.PARTY_TRACK,"higher-priority music never skips a queued playlist track")
+ audio.music.stop(overlay)
+ stub.panel.free(); stub.panel=null; stub.state.kind="manhunt"
  sound._process(0.0)
- ok(audio.music._top().is_empty(),"return to exploration releases Party music")
+ ok(sound.track in SOUND.CHIP_TRACKS,"Manhunt begins directly with upbeat chiptunes")
+ stub.state={}; sound._process(0.0)
+ ok(audio.music._top().is_empty(),"return to exploration releases playlist request")
+ var shot_paths: Dictionary={}
+ for weapon in ["foam","paint","pickleball"]:
+  var voice: Node=audio.play_toy_shot(weapon,Vector3.ZERO)
+  shot_paths[voice.stream.resource_path]=true
+  ok(voice.bus=="SFX" and voice.pitch_scale==1.0 and voice.volume_db<=-2.0,"soft toy shot respects SFX slider without pitch-only reuse: "+weapon)
+ ok(shot_paths.size()==3,"each toy uses a distinct synthesized sound")
+ var fall:=FallRider.new(); root.add_child(fall)
+ ok(audio.rider_fall(fall,5.0)==null,"ordinary hop landing has no quick-fall cue")
+ fall.knock_t=1.0
+ ok(audio.rider_fall(fall,12.0)==null,"Party bonk landing has no actual-fall cue")
+ fall.knock_t=0.0
+ ok(audio.rider_fall(fall,12.0)!=null,"hard actual landing gets quick-fall cue")
+ ok(audio.rider_fall(fall,12.0)==null,"fall cue debounces per rider")
+ fall.set_meta("fall_sound_at",-1000.0)
+ ok(audio.rider_fall(fall,0.0,true)!=null,"real traffic tumble gets quick-fall cue")
+ fall.free()
+ var toys=load("res://party/freeplay_toys.gd").new()
+ toys.inventory={"1":{"item":"bubble"},"remote":{"item":"confetti"}}
+ ok(toys.pickup_cue(["1"]),"local Free Play pickup confirms collection")
+ ok(not toys.pickup_cue(["1"]),"held or repeated inventory snapshots remain quiet")
+ toys.inventory["1"].item=""; toys.pickup_cue(["1"])
+ toys.inventory["1"].item="spring"
+ ok(toys.pickup_cue(["1"]),"new pickup after use confirms again")
+ ok(not toys.pickup_cue(["1"]),"remote player's inventory never produces a local pickup cue")
+ toys.free()
  var spec={"mode":"longboard","speed":6.0,"top":11.0,"throttle":1.0,"floor":true,"surface":"brick","sprinting":false,"stamina":1.0}
  var roll: Dictionary=audio.rider_state(spec)
  ok(roll.tire=="tire_brick" and not roll.pedal and roll.step=="","longboard rolls instead of footsteps or chain")

@@ -5,6 +5,9 @@ const PARTY_TRACK := "res://assets/v3/audio/missions/gymnopedie.ogg"
 # Original Ben Lord recording, at its original tempo and the matched mission gain.
 const PARTY_TRACK_DB := -3.0
 const PLAYGROUND_TRACKS := {"manhunt":"res://assets/v2/audio/party/manhunt.ogg", "crown_chase":"res://assets/v2/audio/party/crown_chase.ogg", "bulldog":"res://assets/v2/audio/party/bulldog.ogg"}
+const CHIP_TRACKS := ["res://assets/v2/audio/party/trail_dash.ogg", "res://assets/v2/audio/party/pixel_picnic.ogg", "res://assets/v2/audio/party/rabbit_rally.ogg"]
+var _playlist_mode := ""
+var _playlist_index := 0
 var party: Node
 var previous := {}
 var track := ""
@@ -61,13 +64,21 @@ func _process(_dt: float):
  var audio:=get_node_or_null("/root/Audio")
  if audio==null: return
  var s: Dictionary=party.state
- var wanted: String=""
- if is_instance_valid(party.panel): wanted=PARTY_TRACK
- elif not s.is_empty(): wanted=PLAYGROUND_TRACKS.get(str(s.get("kind","")),PARTY_TRACK)
+ var mode: String="party" if is_instance_valid(party.panel) else "manhunt" if s.get("kind","")=="manhunt" else "party" if not s.is_empty() else ""
+ var songs: Array=CHIP_TRACKS.duplicate()
+ if mode=="party": songs.push_front(PARTY_TRACK)
+ if mode!=_playlist_mode:
+  _playlist_mode=mode
+  _playlist_index=posmod(int(s.get("round",1))-1,CHIP_TRACKS.size()) if mode=="manhunt" else 0
+ elif mode!="" and track!="" and not audio.music._stack.any(func(request): return request.id==track):
+  # Finite tracks advance when the arbiter removes their completed request.
+  # A higher-priority interruption leaves the queued request in place.
+  _playlist_index=(_playlist_index+1)%songs.size()
+ var wanted: String=songs[_playlist_index] if mode!="" else ""
  if wanted!=track:
-  if track!="": audio.music.stop(track,0.7)
+  if track!="": audio.music.stop(track,0.45)
   track=wanted
-  if track!="": audio.music.play(track,{"priority":45,"fade":0.7,"loop":true,"db":PARTY_TRACK_DB if track==PARTY_TRACK else 0.0})
+  if track!="": audio.music.play(track,{"priority":45,"fade":0.45,"loop":false,"db":PARTY_TRACK_DB if track==PARTY_TRACK else 0.0})
  if get_tree().paused: return
  var ids: Array=[]
  if party.main:
@@ -80,7 +91,7 @@ func shot(at: Vector3, weapon: String):
  _shot_at=now
  var audio:=get_node_or_null("/root/Audio")
  if audio and not get_tree().paused:
-  audio.play_event("party_pop",at,-2.0,{"foam":1.0,"paint":1.22,"pickleball":0.8}.get(weapon,1.0))
+  audio.play_toy_shot(weapon,at,-2.0)
 
 func impact():
  var now:=Time.get_ticks_msec()/1000.0

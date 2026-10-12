@@ -29,6 +29,8 @@ func _ready():
 # True while the player is simply exploring: STORY's story_state.is_free_exploration() when present, plus local checks.
 static func free_exploration(m:Node)->bool:
 	if m==null or m.get("menus")==null or m.menus==null or m.me()==null:return false
+	var party: Node=m.get_node_or_null("Party")
+	if party and party.has_method("engaged") and party.engaged(): return false
 	var tree:=m.get_tree()
 	if m.menus.title_ui!=null or m.menus.pause_ui!=null or tree.paused or ControllerUI.blocks_gameplay():return false
 	var ss:=tree.get_first_node_in_group("story_state")

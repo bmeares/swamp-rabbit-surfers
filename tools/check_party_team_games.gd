@@ -28,12 +28,12 @@ func run():
  var humans: Array=[{"type":"human","id":"1"},{"type":"human","id":"2"},{"type":"open"},{"type":"open"},{"type":"open"},{"type":"open"}]
  ok(party.start_round("ctf","falls",{"participants":humans,"score_target":3}),"CaptureFlag starts through actual competition dispatch")
  party.state.phase="playing"
- ok(a.allowed==["walk","bike","ebike","skates"] and a.party_stats.vehicles,"CTF preserves unlocked ground wheels and enables chooser")
- a.mode="skates"
+ ok(a.allowed==["walk","bike"] and a.party_stats.vehicles,"CTF offers only the chosen wheel and walking")
+ a.mode="walk"
  party._prepare()
- ok(a.mode=="skates" and a.allowed.has("ebike"),"prepare preserves the chosen vehicle across state refreshes")
- var driving: Dictionary=party.drive_config(a,load("res://player/player.gd").MODES.skates)
- ok(is_equal_approx(driving.speed,10.0),"team vehicle switches use balanced per-vehicle stats")
+ ok(a.mode=="walk" and not a.allowed.has("ebike"),"prepare preserves walking without broadening the match loadout")
+ var driving: Dictionary=party.drive_config(a,load("res://player/player.gd").MODES.walk)
+ ok(is_equal_approx(driving.speed,4.8),"team vehicle switches use balanced per-vehicle stats")
  var module=party._game_module()
  var game: Dictionary=party.state.team_game
  ok(party.state.roster["1"].team==0 and party.state.roster["2"].team==1,"human teams assigned consistently")

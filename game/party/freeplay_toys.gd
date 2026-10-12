@@ -25,6 +25,7 @@ var status: Label
 var card: PanelContainer
 var _sync:=0.0
 var _pulse:=0
+var _heard_items: Dictionary={}
 var _bonks: RefCounted
 
 func _ready():
@@ -67,7 +68,7 @@ func _build():
   for i in kinds.size():
    var kind: String=kinds[i]
    var at: Vector3=main.ground(site+Vector2((i-2)*2.8,0),site.y>-200 and site.x<0)
-   var model: Node3D=TOYS.stand(kind) if WEAPONS.has(kind) else PICKUPS.station("gift")
+   var model: Node3D=TOYS.stand(kind) if WEAPONS.has(kind) else PICKUPS.station(kind)
    scenery.add_child(model); model.position=at
    var tag:=TAG.new(); model.add_child(tag); tag.position=Vector3(0,2.5,0); tag.configure(NAMES[kind])
    stations.append({"kind":kind,"at":at,"model":model,"tag":tag})
@@ -79,6 +80,7 @@ func _physics_process(dt):
   if is_instance_valid(scenery): scenery.queue_free(); scenery=null
   stations.clear(); shots.clear()
   var had_inventory: bool=not inventory.is_empty()
+  _heard_items.clear()
   inventory.clear(); boosts.clear(); shields.clear(); cooldowns.clear(); pickup_cooldowns.clear(); pickup_positions.clear(); weapon_contacts.clear(); weapon_cooldowns.clear()
   if had_inventory:
    if main:
@@ -110,12 +112,19 @@ func _physics_process(dt):
    if multiplayer.has_multiplayer_peer(): sync_inventory.rpc(inventory,boosts,shields,clock)
  for r in riders.values(): _refresh_visual(r,inventory.get(_id(r),{}))
  var local: Array=main.local_riders()
+ if pickup_cue(local.map(func(rider): return _id(rider))):
+  var audio:=get_node_or_null("/root/Audio")
+  if audio: audio.play_event("party_pickup",null,-3.0)
  for station in stations:
   var near:=false
   for r in local:
    if active_for(r) and r.global_position.distance_to(station.at)<4.0: near=true
   var automatic: bool=station.kind=="gift" or WEAPONS.has(station.kind)
-  station.tag.prompt("" if automatic else prompts.key("interact"),"Touch to collect" if automatic else "Return",near,prompts.pad())
+  var verb: String="Touch to collect" if automatic else "Return"
+  if station.kind=="gift":
+   for r in local:
+    if r.global_position.distance_to(station.at)<4.0 and inventory.get(_id(r),{}).get("item","")!="": verb="Collected · %s to use" % prompts.key("gear"); break
+  station.tag.prompt("" if automatic else prompts.key("interact"),verb,near,prompts.pad())
  _hud(local)
 
 func _touch_pickups(riders: Dictionary, dt: float):
@@ -268,7 +277,7 @@ func shot_visual(at: Vector3,dir: Vector3,weapon: String):
  add_child(ball); ball.global_position=at
  var tween:=ball.create_tween(); tween.tween_property(ball,"global_position",at+dir*WEAPONS[weapon].speed*1.8,1.8); tween.tween_callback(ball.queue_free)
  var audio:=get_node_or_null("/root/Audio")
- if audio: audio.play_event("party_pop",at,-3.0)
+ if audio: audio.play_toy_shot(weapon,at,-3.0)
 
 @rpc("authority","call_remote","unreliable")
 func burst_remote(at: Vector3): _burst(at)
@@ -290,3 +299,14 @@ func _hud(local: Array):
  status.text="\n".join(lines)
  card.visible=not lines.is_empty()
  card.position.y=maxf(20,get_viewport().get_visible_rect().size.y-card.size.y-18)
+
+# Local inventory transitions work identically for host collection and guest snapshots.
+func pickup_cue(local_ids: Array) -> bool:
+ var changed:=false
+ for id in local_ids:
+  var held: String=str(inventory.get(id,{}).get("item",""))
+  if held!="" and str(_heard_items.get(id,""))=="": changed=true
+  _heard_items[id]=held
+ for id in _heard_items.keys():
+  if id not in local_ids: _heard_items.erase(id)
+ return changed

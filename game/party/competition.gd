@@ -10,7 +10,7 @@ const RESULTS_SECONDS := 4.0
 const MAX_PLAYERS := 6
 const CIRCUIT := ["race","bumper","shootout","ctf","soccer","jetpack_race","jetpack_battle","manhunt","crown_chase","bulldog"]
 const STAGE_NAMES := {"race":"Ring race","bumper":"Rooftop bumper bikes","shootout":"Toy shootout","ctf":"Capture the flag","soccer":"Playground soccer","jetpack_race":"Jetpack ring race","jetpack_battle":"Jetpack toy battle","manhunt":"Manhunt","crown_chase":"Crown Chase","bulldog":"Sharks & Minnows"}
-const STAGE_GOALS := {"race":"Follow the rings in order · First to finish wins","bumper":"Bump friends off the roof · Last rider wins","shootout":"Touch toy racks to collect · First to %d tags wins","ctf":"Bring the other flag home · Keep your flag safe","soccer":"Kick into the other goal · Work with your team","jetpack_race":"Fly through rings in order · First to finish wins","jetpack_battle":"Fly and tag friends with toys · First to %d tags wins","manhunt":"Hide for 4s · Tagged hiders join the search · Last hider or timer survivors win","crown_chase":"Contact or dive to steal · Hold the crown when time runs out","bulldog":"Cross the safe ends · Dodge foam balls + toy car · Tagged runners become sharks"}
+const STAGE_GOALS := {"race":"Follow the rings in order · First to finish wins","bumper":"Bump friends off the roof · Last rider wins","shootout":"Touch toy racks to collect · First to %d tags wins","ctf":"Bring the other flag home · Keep your flag safe","soccer":"Kick into the other goal · Work with your team","jetpack_race":"Fly through rings in order · First to finish wins","jetpack_battle":"Fly and tag friends with toys · First to %d tags wins","manhunt":"Hide for 4s · Tagged hiders join the search · Last hider or timer survivors win","crown_chase":"Contact or dive to steal · Hold the crown when time runs out","bulldog":"3 heats · Cross the safe ends · Tagged runners join sharks · Most points wins"}
 const LOADOUTS := {
  "balanced": {"speed":14.0,"accel":18.0,"turn":120.0,"hops":2},
  "nimble": {"speed":12.0,"accel":21.0,"turn":155.0,"hops":3},
@@ -223,7 +223,7 @@ static func normalized_config(c: Dictionary) -> Dictionary:
  var twist:=str(c.get("twist","standard"))
  if twist not in ["standard","extra_hop","foam_only"]: twist="standard"
  var playlist := PLAYLIST.sanitize(c.get("playlist",[]))
- return {"items":bool(c.get("items",true)),"participants":c.get("participants",[]).slice(0,6) if c.get("participants",[]) is Array else [],"arena_camera":"split" if c.get("arena_camera","shared")=="split" else "shared","playlist":playlist,"course_vote":bool(c.get("course_vote",true)),"build":build,"vehicle":vehicle,"duration":clampf(float(c.get("duration",60)),30,300),"gentle":bool(c.get("gentle",false)),"score_target":clampi(int(c.get("score_target",3)),3,30),"circuit_rounds":playlist.size() if not playlist.is_empty() else int(c.get("circuit_rounds",0)) if int(c.get("circuit_rounds",0)) in [6,CIRCUIT.size()*2] else 0,"twist":twist}
+ return {"items":bool(c.get("items",true)),"participants":c.get("participants",[]).slice(0,6) if c.get("participants",[]) is Array else [],"arena_camera":"split" if c.get("arena_camera","shared")=="split" else "shared","playlist":playlist,"course_vote":bool(c.get("course_vote",true)),"build":build,"vehicle":vehicle,"duration":clampf(float(c.get("duration",120)),90,300),"gentle":bool(c.get("gentle",false)),"score_target":clampi(int(c.get("score_target",3)),3,30),"circuit_rounds":playlist.size() if not playlist.is_empty() else int(c.get("circuit_rounds",0)) if int(c.get("circuit_rounds",0)) in [6,CIRCUIT.size()*2] else 0,"twist":twist}
 
 func start_round(kind: String, course := "falls", config := {}, continuing := false) -> bool:
  if not _authority() or kind not in CIRCUIT: return false
@@ -265,7 +265,7 @@ func start_round(kind: String, course := "falls", config := {}, continuing := fa
   var net := get_node_or_null("/root/Net")
   var rider_name: String = str(net.names.get(int(id),"Player %d" % (i+1))) if net and id.is_valid_int() else "Player %d" % (i+1)
   if riders[id].get_meta("party_bot",false): rider_name=load("res://party/party_bots.gd").NAMES[(int(str(id).trim_prefix("bot"))-1)%6]+" · CPU"
-  roster[id] = {"name":rider_name,"ring":0,"points":0,"item":"","weapon":"foam","ready":0.0,"shield":3.0,"boost":0.0,"slow":0.0,"eliminated":false,"finish":-1.0,"last":[],"hits":0,"pickup":0.0,"tuning":loadouts.get(id,_last_config).duplicate()}
+  roster[id] = {"name":rider_name,"ring":0,"points":0,"item":"","weapon":"foam","ready":0.0,"shield":3.0,"boost":0.0,"rocket":0.0,"rocket_ready":0.0,"slow":0.0,"eliminated":false,"finish":-1.0,"last":[],"hits":0,"pickup":0.0,"tuning":loadouts.get(id,_last_config).duplicate()}
   for card in _bots.cards:
    if card.id==id:
     roster[id].tuning=normalized_config(card)
@@ -283,6 +283,8 @@ func rematch() -> bool:
  return start_round(_last_kind,_last_course,_last_config)
 
 func _clear_stage():
+ var guidance:=get_node_or_null("RaceGuidance")
+ if guidance: remove_child(guidance); guidance.queue_free()
  _close_menu()
  if is_instance_valid(_results_scroll): _results_scroll.queue_free()
  elif is_instance_valid(_results_controls): _results_controls.queue_free()
@@ -394,7 +396,7 @@ func _prepare():
    if r.get("appearance") is Dictionary and state.roster[id].get("appearance") is Dictionary:
     r.appearance=state.roster[id].appearance.duplicate(true)
    if r.is_multiplayer_authority():
-    r.mode = "walk" if state.kind == "shootout" else "bike" if state.kind == "bumper" else state.roster[id].tuning.vehicle
+    r.mode = "walk" if state.kind=="shootout" else preload("res://party/vehicle_rules.gd").choices(str(state.kind),str(state.roster[id].tuning.vehicle)).back()
     r.allowed = [r.mode]
     r.global_position = _spawn(id,i)
     if state.kind == "race":
@@ -409,6 +411,8 @@ func _prepare():
    r.air_hops_max = int(r.party_stats.hops)
   if state.kind=="shootout": _shootout_stats(r)
   if module: module.prepare_rider(r,state.roster[id])
+  preload("res://party/vehicle_rules.gd").configure(r,str(state.kind),str(state.roster[id].tuning.vehicle))
+  if r.is_multiplayer_authority() and r.mode not in r.allowed: r.mode=r.allowed.back()
   r.party_locked = state.phase != "playing" or bool(state.get("circuit_paused",false)) or bool(state.roster[id].eliminated)
   if state.kind=="manhunt" and state.roster[id].get("searcher",false) and float(state.get("playground",{}).get("headstart",0))>0: r.party_locked=true
   if state.kind=="shootout":
@@ -423,6 +427,9 @@ func _prepare():
     r.add_child(toy)
   i += 1
  if not is_instance_valid(_world): _build_world()
+ if state.kind in ["race","jetpack_race"] and get_node_or_null("RaceGuidance")==null:
+  var guide:=CanvasLayer.new(); guide.name="RaceGuidance"; guide.layer=4; add_child(guide)
+  var drawing: Control=load("res://party/race_guidance.gd").new(); drawing.party=self; guide.add_child(drawing)
  if not is_instance_valid(_arena_camera):
   _arena_camera=ARENA_CAMERA.new()
   add_child(_arena_camera)
@@ -533,7 +540,7 @@ func _station(at: Vector3, kind: String, title: String):
  tag.position=at+Vector3.UP*1.45
  _world.add_child(tag)
  tag.configure(title)
- stations.append({"at":at,"kind":kind,"title":title,"tag":tag})
+ stations.append({"at":at,"kind":kind,"title":title,"tag":tag,"model":visuals})
 
 func _station_prompts():
  var local: Array=main.local_riders() if main else []
@@ -544,7 +551,12 @@ func _station_prompts():
    if rider.global_position.distance_to(station.at)<=4.5: nearby=true; break
   var prompts=load("res://ui/input_prompts.gd")
   var automatic: bool=station.kind=="gift" or station.kind in WEAPONS
-  station.tag.prompt("" if automatic else prompts.key("use"),"Touch to collect" if automatic else "Borrow",nearby,prompts.device()=="pad")
+  var verb: String="Touch to collect" if automatic else "Borrow"
+  if station.kind=="gift":
+   for rider in local:
+    var row: Dictionary=state.get("roster",{}).get(_id(rider),{})
+    if rider.global_position.distance_to(station.at)<=4.5 and row.get("item","")!="": verb="Collected · %s to use" % prompts.key("gear"); break
+  station.tag.prompt("" if automatic else prompts.key("use"),verb,nearby,prompts.device()=="pad")
 
 @rpc("any_peer","call_remote","reliable")
 func request_state():
@@ -601,15 +613,20 @@ func _shootout_stats(r: Node):
  r.party_stats={"speed":5.8,"accel":20.0,"turn":200.0,"hops":1} if r.mode=="walk" else {"speed":base.speed,"accel":base.accel,"turn":base.turn,"hops":2}
  if state.config.get("twist","standard")=="extra_hop": r.party_stats.hops+=1
  r.air_hops_max=int(r.party_stats.hops)
+ preload("res://party/vehicle_rules.gd").configure(r,"shootout",str(state.roster[_id(r)].tuning.vehicle))
 
 func drive_config(r: Node, base: Dictionary) -> Dictionary:
  if not active() or not state.roster.has(_id(r)): return base
  var m := base.duplicate()
  var cfg: Dictionary = r.party_stats
- if state.kind in ["soccer","ctf"]: cfg=_game_module().drive_config(r,base)
+ if state.kind not in ["manhunt","crown_chase","bulldog","jetpack_race","jetpack_battle"]:
+  cfg=preload("res://party/vehicle_rules.gd").drive(base,LOADOUTS[state.roster[_id(r)].tuning.build],LOADOUTS.balanced)
  for key in ["speed","accel","turn"]: m[key] = cfg.get(key,base[key])
  var d: Dictionary = state.roster[_id(r)]
- m.speed *= 1.35 if float(d.boost)>0 else (0.72 if float(d.slow)>0 else 1.0)
+ m.speed *= 2.2 if float(d.get("rocket",0))>0 else 1.35 if float(d.boost)>0 else (0.72 if float(d.slow)>0 else 1.0)
+ if float(d.get("rocket",0))>0:
+  m.speed=minf(m.speed,38.0) # retain checkpoint sweep headroom for jumping
+  m.accel*=2.4
  return m
 
 func rider_action(r: Node, action: String):
@@ -670,8 +687,8 @@ func _action(id: String, action: String):
   for station in stations:
    if r.global_position.distance_to(station.at)>3.5: continue
    d.pickup = _clock+1.0
-   if station.kind in WEAPONS: d.weapon = "foam" if state.config.get("twist","standard")=="foam_only" else station.kind; _effect(id,"vehicle",Vector3.ZERO,Vector2.ZERO,"walk")
-   elif state.kind == "shootout": _effect(id,"vehicle",Vector3.ZERO,Vector2.ZERO,station.kind)
+   if station.kind in WEAPONS: d.weapon = "foam" if state.config.get("twist","standard")=="foam_only" else station.kind
+   elif state.kind == "shootout" and station.kind==d.tuning.vehicle: _effect(id,"vehicle",Vector3.ZERO,Vector2.ZERO,station.kind)
    return
  if action != "use" or _clock<float(d.ready): return
  if state.kind == "shootout":
@@ -697,6 +714,20 @@ func _action(id: String, action: String):
      var target: Node = _riders().get(other)
      if target and target.global_position.distance_to(r.global_position)<14 and float(state.roster[other].shield)<=0:
       state.roster[other].slow = 2.0 if state.config.gentle else 3.0
+
+func _rocket_tick(riders: Dictionary):
+ if state.kind not in ["race","jetpack_race"] or not state.config.get("items",true): return
+ var lead:=0
+ for row in state.roster.values(): lead=maxi(lead,int(row.ring))
+ for id in state.roster:
+  var row: Dictionary=state.roster[id]
+  var behind: int=lead-int(row.ring)
+  # No teleporting or checkpoint skips: the rider keeps steering with ordinary
+  # collision physics, briefly faster and protected while catching the pack.
+  if behind<=0: row.rocket=0.0
+  if behind<2 or float(row.get("rocket_ready",0))>_clock or not is_instance_valid(riders.get(id)): continue
+  row.rocket=8.0; row.rocket_ready=_clock+22.0
+  row.slow=0.0; row.shield=maxf(float(row.shield),8.0)
 
 func catchup_item(id: String) -> String:
  var lead := 0
@@ -763,15 +794,10 @@ func _effect(id: String, kind: String, at: Vector3, push: Vector2, extra := ""):
 func apply_effect(id: String, kind: String, at: Vector3, push: Vector2, extra: String):
  var r: Node = _riders().get(id)
  if r==null: return
- if kind in ["bonk","hit"]: preload("res://party/bonks.gd").flop(r,push,1.9)
+ if kind in ["bonk","hit"]: preload("res://party/bonks.gd").apply(r,push)
  if kind=="dive" and r.has_method("dive"): r.dive(push)
  if not r.is_multiplayer_authority(): return
  match kind:
-  "hit", "bonk":
-   r.knock_t = 0.0
-   r.knock(push)
-   r._knock_vel = push
-   r.velocity.y = 3.0
   "rescue", "respawn":
    r.global_position = at
    r.velocity = Vector3.ZERO
@@ -779,6 +805,7 @@ func apply_effect(id: String, kind: String, at: Vector3, push: Vector2, extra: S
    r.knock_t = 0
    r._cam_fresh = true
   "vehicle":
+   if extra not in preload("res://party/vehicle_rules.gd").choices(str(state.kind),str(state.roster[id].tuning.vehicle)): return
    r.mode = extra
    if state.get("kind","")=="shootout": _shootout_stats(r)
   "flight_ceiling":
@@ -845,11 +872,12 @@ func _physics_process(dt: float):
  state.elapsed += dt
  state.remaining = maxf(0,float(state.remaining)-dt)
  var riders := _riders()
+ _rocket_tick(riders)
  _weapon_pickup_tick(riders,dt)
  if module: module.tick(dt,riders)
  for id in state.roster:
   var d: Dictionary = state.roster[id]
-  for key in ["shield","boost","slow"]: d[key] = maxf(0,float(d[key])-dt)
+  for key in ["shield","boost","slow","rocket"]: d[key] = maxf(0,float(d.get(key,0))-dt)
   var r: Node3D = riders.get(id)
   if r==null or d.eliminated or module: continue
   if state.kind == "race": _race_tick(id,r,d,dt)
@@ -1070,7 +1098,7 @@ func rider_status(rider: Node) -> String:
  if state.kind in ["manhunt","crown_chase","bulldog"]: return _game_module().status(id)
  if state.kind in ["race","jetpack_race"]:
   var item: String={"tailwind":"Tailwind","bubble":"Bubble","confetti":"Confetti","snack":"Picnic snack"}.get(str(d.item),str(d.item).capitalize()) if d.item!="" else "No item"
-  return "%d/%d rings" % [d.ring,rings.size()]+(" · "+item if state.kind=="race" and state.config.get("items",true) else "")
+  return ("ROCKET! · " if float(d.get("rocket",0))>0 else "")+"%d/%d rings" % [d.ring,rings.size()]+(" · "+item if state.kind=="race" and state.config.get("items",true) else "")
  if state.kind=="bumper": return "Out" if d.eliminated else "On the roof"
  if state.kind in ["ctf","soccer"]:
   var team:=int(d.get("team",0))
@@ -1268,7 +1296,7 @@ func _game_copy(kind: String) -> Dictionary:
   "jetpack_battle":{"family":"Flight","title":"Jetpack toy battle","description":"Fly above the lawn and tag rivals with toy launchers!","goal":"First to %d tags wins"},
   "manhunt":{"family":"Playground","title":"Manhunt","description":"Hiders get a four-second headstart! Every tagged friend joins the search. Last hider or timer survivors win; solo has a foam seeker.","goal":"Hide, then outrun the growing search party"},
   "crown_chase":{"family":"Playground","title":"Crown Chase","description":"Chase on foot, touch or dive to steal the crown, then dodge around foam blocks! Whoever wears it at the buzzer wins.","goal":"Hold the crown when the clock ends"},
-  "bulldog":{"family":"Playground","title":"Sharks & Minnows","description":"Cross between safe ends while dodging foam balls, the toy car on its pink lane, and sharks. Tagged runners join the sharks! Waves speed up; last runner wins.","goal":"Cross the ends · Last runner wins"}
+  "bulldog":{"family":"Playground","title":"Sharks & Minnows","description":"Three heats: crossings +2, tags +1, surviving a heat +3. Dodge foam balls, the toy car and sharks! Everyone rejoins next heat.","goal":"3 heats · Most points wins"}
  }.get(kind,{"family":"Party","title":kind.capitalize(),"description":"Choose a game and play together.","goal":"Play together"})
 
 
@@ -1465,13 +1493,17 @@ func open_menu(host: Control = null) -> Control:
  col.add_child(build_label)
  col.add_child(build)
  var tuning:=Label.new()
+ tuning.name="RideTuning"
  tuning.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  col.add_child(tuning)
  var explain:=func():
   var preset: Dictionary=LOADOUTS[LOADOUTS.keys()[build.selected]]
   var feel: Array = {"balanced":["Quick acceleration","Balanced handling"],"nimble":["Fast acceleration","Sharp handling"],"cruiser":["Steady acceleration","Wide turns"]}[LOADOUTS.keys()[build.selected]]
-  tuning.text="Next round: ~%d mph top speed · %s · %s · %d hops" % [roundi(float(preset.speed)*2.23694),feel[0],feel[1],preset.hops]
+  var ride: String=load("res://party/lobby_cards.gd").VEHICLES[vehicle.selected]
+  var stats: Dictionary=preload("res://party/vehicle_rules.gd").drive(load("res://player/player.gd").MODES[ride],preset,LOADOUTS.balanced)
+  tuning.text="Default ride: ~%d mph · %s · %s · %d hops" % [roundi(float(stats.speed)*2.23694),feel[0],feel[1],preset.hops]
  build.item_selected.connect(func(_index): explain.call())
+ vehicle.item_selected.connect(func(_index): explain.call())
  explain.call()
  var match_label:=Label.new()
  match_label.text="Match rules"
@@ -1486,10 +1518,10 @@ func open_menu(host: Control = null) -> Control:
  col.add_child(rule_times)
  var duration:=SpinBox.new()
  duration.name="MatchDuration"
- duration.min_value=30
+ duration.min_value=90
  duration.max_value=300
  duration.step=15
- duration.value=float(_last_config.get("duration",60))
+ duration.value=float(_last_config.get("duration",120))
  duration.prefix="Time: "
  duration.suffix=" s"
  duration.size_flags_horizontal=Control.SIZE_EXPAND_FILL

@@ -279,6 +279,14 @@ func edit(index: int):
  type.item_selected.connect(func(selection): difficulty.disabled=selection==0)
  var vehicle:=_choice(fields,"Ride","Ride",RIDES,VEHICLES.find(card.get("vehicle","bike")))
  var tuning:=_choice(fields,"Handling","Handling",HANDLING,BUILDS.find(card.get("build","balanced")))
+ var perk:=Label.new()
+ perk.name="RidePerk"
+ perk.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ perk.add_theme_font_size_override("font_size",roundi(15*dp))
+ fields.add_child(perk)
+ var explain_perk:=func(): perk.text="%s · %s" % [RIDES[vehicle.selected],load("res://party/vehicle_rules.gd").profile(VEHICLES[vehicle.selected]).perk]
+ vehicle.item_selected.connect(func(_selection): explain_perk.call())
+ explain_perk.call()
  var reroll:=Button.new()
  reroll.name="RerollCPU"
  reroll.text="Randomize CPU"
@@ -299,6 +307,7 @@ func edit(index: int):
   difficulty.selected=DIFFICULTIES.find(rolled.difficulty)
   vehicle.selected=VEHICLES.find(rolled.vehicle)
   tuning.selected=BUILDS.find(rolled.build)
+  explain_perk.call()
   appearance.text="Wardrobe · %s · %s" % [str(look.outfit).capitalize(),str(look.hair).capitalize()])
  type.item_selected.connect(func(selection):
   if selection==1 and card.type=="open": reroll.pressed.emit())

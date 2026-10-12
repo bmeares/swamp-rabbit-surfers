@@ -27,10 +27,10 @@ func run():
  rider.set_process(false)
  rider.mode="walk"
  rider.allowed=["walk","bike","skates"]
- rider.party_stats={"vehicles":true,"hops":2}
+ rider.party_stats={"vehicles":true,"selected_vehicle":"skates","hops":2}
  rider.party_locked=false
- ok(rider.select_vehicle("skates") and rider.mode=="skates","team chooser switches to an unlocked wheel")
- ok(not rider.select_vehicle("ebike"),"debug builds cannot bypass match wheel availability")
+ ok(rider.select_vehicle("skates") and rider.mode=="skates","team chooser mounts its chosen wheel")
+ ok(not rider.select_vehicle("ebike") and not rider.select_vehicle("bike"),"exploration unlocks cannot bypass the chosen match vehicle")
  rider.free_play=true
  ok(not rider.select_vehicle("plane"),"team chooser cannot launch an exploration plane")
  rider.party_locked=true

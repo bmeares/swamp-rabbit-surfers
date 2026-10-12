@@ -103,6 +103,8 @@ func run():
    ok(editor!=null and not cards.lobby.visible,"another controller opens the focused participant editor")
    var choice: OptionButton=editor.find_child("Ride",true,false)
    choice.selected=7
+   choice.item_selected.emit(7)
+   ok("recovery" in editor.find_child("RidePerk",true,false).text,"participant editor explains selected vehicle perk")
    var level: OptionButton=editor.find_child("Difficulty",true,false)
    level.selected=2
    editor.find_child("Wardrobe",true,false).pressed.emit()

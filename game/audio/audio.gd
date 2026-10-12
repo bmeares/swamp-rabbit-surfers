@@ -32,7 +32,7 @@ const GROUND_RIDER_LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asp
 const LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_brick", "tire_grass", "tire_gravel", "tire_boards",
 	"breath_normal_loop", "breath_hard_loop", "jetpack_thrust_loop", "prop_engine_loop", "bus_roll_loop", "fountain_jets", "splash_pad",
 	"playground_kids_distant", "market_crowd_distant", "people_murmur"]
-const EVENTS := ["party_seek", "party_crown", "party_wave", "party_tick", "party_go", "party_ring", "party_pickup", "party_tag", "party_round", "party_cup", "party_pop", "party_bump", "freehub_click", "bus_door", "church_bell", "church_bell_noon", "ui_click", "ui_confirm", "ui_back", "coin_pickup",
+const EVENTS := ["party_shot_foam", "party_shot_paint", "party_shot_pickleball", "party_fall", "party_seek", "party_crown", "party_wave", "party_tick", "party_go", "party_ring", "party_pickup", "party_tag", "party_round", "party_cup", "party_pop", "party_bump", "freehub_click", "bus_door", "church_bell", "church_bell_noon", "ui_click", "ui_confirm", "ui_back", "coin_pickup",
 	"quest_complete", "park_discovered", "photo_shutter", "hammock_creak", "plane_touchdown", "bicycle_bell", "fireworks_burst",
 	"thunder_distant", "trolley_bell", "demo_wrecking_ball", "demo_debris_crash", "demo_bulldozer_push", "demo_dump_truck_dump"]
 # b37 DISTRICT demolition loops (Audio.sfx_loop; not beds: no entry in all_streams) and the parade crowd bed
@@ -1129,3 +1129,17 @@ func _on_road(pos: Vector3) -> bool:  # world_builder seg_grid: 32 m cells of [a
 		if xz.distance_to(Geometry2D.get_closest_point_to_segment(xz, sg[0], sg[1])) < sg[2]:
 			return true
 	return false
+
+# Toy shots are soft, distinct timbres in the same bounded SFX pool and effects slider.
+func play_toy_shot(weapon: String, at: Vector3, db := -2.0) -> Node:
+	var event: String={"foam":"party_shot_foam", "paint":"party_shot_paint", "pickleball":"party_shot_pickleball"}.get(weapon,"party_shot_foam")
+	return play_event(event,at,db)
+
+# Actual hard landings and traffic tumbles only; ordinary hops and Party bonks stay quiet.
+func rider_fall(rider: Node3D, impact: float, traffic := false) -> Node:
+	if not is_instance_valid(rider) or get_tree().paused: return null
+	if not traffic and (impact<8.0 or float(rider.get("knock_t"))>0): return null
+	var now:=Time.get_ticks_msec()/1000.0
+	if now-float(rider.get_meta("fall_sound_at",-1000.0))<0.45: return null
+	rider.set_meta("fall_sound_at",now)
+	return play_event("party_fall",rider.global_position,-2.0)

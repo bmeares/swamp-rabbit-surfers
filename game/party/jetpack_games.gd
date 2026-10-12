@@ -7,16 +7,20 @@ const OFFSETS:=[Vector3(0,7,12),Vector3(-22,15,-8),Vector3(-34,24,-36),Vector3(0
 # Baked course clearances cover the entire 4.7 m ring plus a 1 m rider margin,
 # including foliage without physics colliders. Keep the rim below the flight ceiling.
 const COURSE_ALTITUDES:={
- "unity":[7.0,15.0,24.0,32.0,24.0,36.0,8.0],
- "falls":[28.0,28.0,28.0,32.0,28.0,28.0,28.0],
- "downtown":[7.0,27.0,24.0,32.0,34.0,28.0,8.0]
+ "unity":[7.0,15.0,24.0,32.0,24.0,36.0,20.0],
+ "falls":[28.0,28.0,28.0,32.0,28.0,28.0,39.0],
+ "downtown":[7.0,27.0,24.0,32.0,34.0,28.0,20.0]
 }
 var party: Node
 var _ceiling_requests: Dictionary={}
+var _points_key: String=""
+var _points: Array=[]
 func _init(owner: Node): party=owner
 func center() -> Vector2:
  return {"unity":Vector2(-950,-455),"falls":Vector2(-40,50),"downtown":Vector2(75,-280)}.get(party.state.course,Vector2(-950,-455))
 func flight_points() -> Array:
+ var key: String="%s:%s" % [party.state.course,party.state.get("round",0)]
+ if key==_points_key and not _points.is_empty(): return _points
  var points: Array=[]
  var c:=center()
  for index in OFFSETS.size():
@@ -24,15 +28,23 @@ func flight_points() -> Array:
   var ground: Vector3=party._ground(c+Vector2(offset.x,offset.z))
   var altitude: float=COURSE_ALTITUDES.get(party.state.course,COURSE_ALTITUDES.unity)[index]
   points.append(ground+Vector3.UP*altitude)
+ _points_key=key; _points=points
  return points
 func spawn(_id: String,index: int) -> Vector3:
  var c:=center()
  var spread:=Vector2((index%3-1)*2.6,24+floorf(index/3.0)*3.0)
- return party._ground(c+spread)+Vector3.UP*0.3
+ var at: Vector3=party._ground(c+spread)+Vector3.UP*0.3
+ if party.state.kind=="jetpack_race":
+  # Launch already airborne facing the first gate, rather than beneath it.
+  at.y=maxf(at.y,float(flight_points()[0].y)-4.0)
+ return at
 func prepare_rider(r: Node,row: Dictionary):
  if r.mode!="jetpack": r.mode="jetpack"
  r.allowed=["jetpack"]; r.party_stats=FLIGHT_STATS.duplicate(); r.air_hops_max=0
  r.free_play=true; r.fuel=1.0
+ if party.state.phase=="countdown" and r.is_multiplayer_authority():
+  var target: Vector3=flight_points()[0]
+  r.rotation.y=atan2(-(target.x-r.global_position.x),-(target.z-r.global_position.z))
  # Each owner applies the boundary before movement; the host sends a bounded
  # correction only when a remote snapshot is materially above it.
  if r.is_multiplayer_authority():
@@ -93,6 +105,7 @@ func _recover(id: String,r: Node):
  row.shield=3.0
  var at: Vector3=spawn(id,party.state.roster.keys().find(id))
  if party.state.kind=="jetpack_race" and int(row.ring)>0: at=party.rings[int(row.ring)-1]
+ row.last=[at.x,at.y,at.z]
  party._effect(id,"rescue",at,Vector2.ZERO)
 func tick(dt: float,riders: Dictionary):
  if not party._authority(): return
@@ -115,6 +128,8 @@ func tick(dt: float,riders: Dictionary):
    var target: Vector3=party.rings[mini(int(row.ring),party.rings.size()-1)]
    var previous:=Vector3(row.last[0],row.last[1],row.last[2]) if row.last.size()==3 else at
    row.last=[at.x,at.y,at.z]
+   # Corrections rebase the next sample instead of sweeping through a gate.
+   if at.distance_to(previous)>maxf(12.0,40.0*dt): continue
    var closest:=Geometry3D.get_closest_point_to_segment(target,previous,at)
    if target.distance_to(closest)<5.0:
     row.ring+=1
