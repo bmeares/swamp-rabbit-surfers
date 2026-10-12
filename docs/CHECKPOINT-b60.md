@@ -1,6 +1,6 @@
 # b60 — Party controls, readable HUD and arcade music
 
-Release candidate 2.32.0, Android 52, native ABI 3. Final verification and publication pending.
+Released 2.32.0, Android 52, native ABI 3. Published and verified at https://bmeares.com/greenville/update/.
 
 Shootout used fixed chosen-vehicle rules but kept stations for hardcoded other vehicles, so advertised borrow actions could silently fail. Six universal ride docks now mount the interacting rider's selected ride. The prompt names that ride and only displays the mount button inside its actual interaction radius. Walking remains available and foreign vehicle effects remain rejected.
 
@@ -19,3 +19,7 @@ Focused checks pass rolling, BMX/longboard rigs, actual shootout sprint/stamina,
 Native review covers 31 images at actual 1280×800, including introduction/expired card, countdown, urgent timer, results, six-player layout and a posed walking flag carrier (`build/b60-ui/`). HUD geometry passes 846 assertions and responsive layouts another 90. The smaller carried flag passes torso/head clearance across 792 real male/female walk/run/sprint skeleton poses and four headings, plus mounted and home-pole restoration checks (`build/b60-gameplay/b60-flag-carry.log`). A mounted-position assertion initially used an excessively strict float comparison at large world coordinates; a one-millimeter tolerance fixes the fixture without changing production code. All six gameplay suites are clean in `build/b60-gameplay/`. Mac tests used isolated data and restored the user's profile; these are native Mac checks at Deck resolution, not physical Steam Deck validation.
 
 Final release gate: `SMOKE SUITE PASS: 21 modules in 266 s` (`build/b60-smoke-release.log`, logs `build/smoke/20261012-110653/`). All 382 recorded production source/audio fingerprints match the tested tree.
+
+Production commit `4fab13d` is pushed to main. Four-platform export and package checks pass (`build/b60-build-release.log`), followed by small-launcher assembly/signing (`build/b60-small-launchers.log`). All 382 production fingerprints still match after export. The release-binary updater suite passes (`build/b60-updater-runtime.log`), including signed downloads, cancellation, skipped versions, cumulative patches, hash-mismatch fallback, repair, rollback, failed boot recovery, legacy ABI banners and nonblocking timeout.
+
+Publication passes all 49 cumulative patch reconstructions (17 Linux, 15 Android, 17 macOS), both signed channel checks and full-download fallbacks (`build/b60-updater-published.log`). From 2.31.0, Linux/macOS patches are 2,728,493 bytes each; Android is 8,912,002 bytes. Public HTTPS verification passes the signed 2.32.0 ABI-3 manifest, three content packs, four installers and landing-page version (`build/b60-public-verify.log`). Source/audio fingerprints remain unchanged after publication.
