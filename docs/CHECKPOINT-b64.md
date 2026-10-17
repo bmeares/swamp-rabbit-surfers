@@ -57,7 +57,7 @@ detail waits for ready resources. Collision BVHs use batches of 600 triangles, a
 GLB teardown is spread over frames with effect references cleaned after disposal.
 All four launch-cache tiers were rebuilt and compacted from the final geometry.
 
-Validation so far:
+Validation:
 
 - Valet: 37 focused assertions pass, including all complete longer shifts.
 - Game tools/world: 34 focused assertions pass, including save backup, NPC approach,
@@ -85,4 +85,20 @@ Validation so far:
 Evidence and native captures: `build/b64-review/`. Final release gate: **SMOKE SUITE PASS: 21 modules in 240 s**
 (`build/smoke/20261017-183718/`). The streaming ride completed without dropping
 the rider below ground and the destination settled within its 20-second bound.
-Export and public publication verification are recorded below once complete.
+All four full exports passed pack/dependency checks, Android signing and asset
+checks, the macOS universal release-engine/sealed-layout check, and Linux startup.
+Small installers passed assembly and Mac verification. All 717 recorded source
+hashes remained identical through export. The actual **2.35.0 Linux thin launcher**
+mounted the locally signed **2.36.0 content** and reached gameplay in 48,906 ms
+from isolated userdata, with no script errors. This is a startup/compatibility
+check, not a performance comparison.
+
+Published **2.36.0** on `stable-abi4.json` at https://bmeares.com/greenville/.
+The update from 2.35.0 is 37,768,119 bytes for Linux/macOS and 44,036,781 bytes
+for Android. Every published patch from 2.34.0 and 2.35.0 reconstructs the exact
+signed new pack. Public HTTPS checks verify signatures, byte counts/hashes, all
+four installers, the landing page/icon, and the older ABI installer banners.
+Source commit **aa6e437** is pushed to `origin/main`.
+
+Evidence: `build/b64-review/{build,launchers,installed-check,public-verify,patches-verify}.log`,
+`build/b64-review/native/`, native GPU logs and Linux cursor/display logs.
