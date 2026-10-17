@@ -39,7 +39,7 @@ Geometry cache inputs are unchanged. Eight compact cache headers are rekeyed fro
 
 Focused checks pass: 37 valet assertions cover untimed onboarding, Space, arbitrary
 rack assignment and relocation, and complete legal walking shifts at all three
-levels. The recording-console fixture passes 24 assertions, including Slash,
+levels. The recording-console fixture passes 23 assertions, including Slash,
 waiting for acceptance, before-NPC placement, bridge lights, save backup and timer
 reset. The download-metadata fixture also passes.
 
@@ -54,4 +54,20 @@ the render-box lock released. Evidence: `build/b63-review/`.
 Final release gate: **SMOKE SUITE PASS: 21 modules in 239 s**
 (`build/smoke/20261017-173545/`). The 33 rhythm assertions include the live
 valet music processing branch, handoffs, reward progression and world restoration.
-Publication results follow below.
+All four full exports pass package/dependency checks, Android signing, and the
+macOS release-engine/sealed-layout check. Small installers pass assembly and Mac
+verification. The actual Linux thin release launcher mounts a locally signed
+2.35.0 content selection and reaches gameplay in 46,603 ms from isolated userdata;
+this is a startup validation, not a performance comparison.
+
+Published 2.35.0 on `stable-abi4.json` at https://bmeares.com/greenville/.
+Linux/macOS updates from 2.34.0 are 947,148 bytes each; Android's patch is
+7,129,980 bytes. Applying every published patch reconstructs the exact signed
+new pack. Earlier ABI channels retain their 2.19.1/2.33.0 content versions and
+receive current installer links. Source commits `6a55393` and `16a8b31` are pushed.
+The latter includes the existing Steam icon/landing-page corrections and Deck
+helper; the current game icon is used by Steam shortcuts and the page favicon.
+
+Public HTTPS signature, byte/hash, download and landing-page verification results
+are recorded in `build/b63-review/public-verify.log`; patch reconstruction and
+channel checks are in `build/b63-review/patches-verify.log`.
