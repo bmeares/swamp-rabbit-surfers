@@ -883,6 +883,10 @@ func _process(dt):
 	if scenery_time <= 0:
 		scenery_time = 1.0
 		scenery_tick()
+	# Valet owns the backing loop without running the concert note clock.
+	if is_instance_valid(panel) and panel.name == "BikeValet":
+		backing.stream_paused = get_tree().paused
+		return
 	if concert_time < 0 or get_tree().paused:
 		backing.stream_paused = true
 		return
@@ -979,14 +983,9 @@ func _show_reward(q: Dictionary, prize: String):
 # Mary's old quest key remains stable for saved chapters; the playable task is now bike valet.
 func choose_bike_valet():
 	main.content.close_talk()
-	var rules: Dictionary = preload("res://ui/bike_valet.gd").rules(preload("res://content/difficulty.gd").level(main))
-	show_panel("Bike Valet · Falls Park", "Help Mary under the S Main Street bridge. Collect bikes at DROP-OFF, carry each to its numbered rack, then retrieve the matching bike when its owner reaches PICKUP. Carry one bike at a time; return the correct ticket before patience runs out.\n\n%s · %d racks · Return %d bikes in %d seconds. Move with WASD / arrows / left stick / D-pad; F / A to pick up or hand over. Touch controls are on screen. The shift clock starts after you press Start." % [preload("res://content/difficulty.gd").name(preload("res://content/difficulty.gd").level(main)), rules.racks, rules.goal, rules.duration])
-	for festival in ["Fall for Greenville", "Artisphere"]:
-		button("Work the " + festival + " bike valet", start_bike_valet.bind(festival))
-	button("Practice later", close_panel)
-	ControllerUI.focus_screen(panel)
+	start_bike_valet()
 
-func start_bike_valet(festival := "Fall for Greenville"):
+func start_bike_valet(_legacy_festival := ""):
 	if main.me() == null or not concert_return.is_empty(): return
 	if not main.content.st().quests.has("q_mary_parade") or main.content.step("q_mary_parade").type != "valet": return
 	if inside: leave()
@@ -1008,7 +1007,12 @@ func start_bike_valet(festival := "Fall for Greenville"):
 	p.set_physics_process(false)
 	panel = preload("res://ui/bike_valet.gd").new()
 	panel.life = self
-	panel.festival = festival
+	# Reuse the shared backing player so the ambient/mission score yields to it.
+	backing.stream = load("res://assets/v3/audio/missions/parade_roll.ogg").duplicate()
+	backing.stream.loop = true
+	backing.volume_db = 0.0
+	backing.stream_paused = false
+	backing.play()
 	layer.add_child(panel)
 
 func finish_bike_valet(passed: bool, returned: int, mistakes: int):
@@ -1016,7 +1020,7 @@ func finish_bike_valet(passed: bool, returned: int, mistakes: int):
 	var all_returned: bool = is_instance_valid(panel) and panel.name == "BikeValet" and returned == int(panel.config.customers)
 	var stars := 3 if passed and all_returned and mistakes == 0 else 2 if passed else 0
 	if passed:
-		var key: String = "%s:%d" % [panel.festival, preload("res://content/difficulty.gd").level(main)] if is_instance_valid(panel) and panel.name == "BikeValet" else "festival"
+		var key: String = "valet:%d" % preload("res://content/difficulty.gd").level(main) if is_instance_valid(panel) and panel.name == "BikeValet" else "festival"
 		var best: Dictionary = main.content.st().get_or_add("valet_best", {})
 		best[key] = maxi(int(best.get(key,0)),points)
 	end_story_concert()

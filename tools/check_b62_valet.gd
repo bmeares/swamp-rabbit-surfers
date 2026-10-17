@@ -36,34 +36,34 @@ func run():
     if at==valet.rack_cell(slot): legal=false
    prior=at
   check(legal and prior==Vector2i(8,3),"click route walks adjacent cells and never crosses racks")
-  valet.courier=Vector2i(0,3); valet.interact()
+  valet.tick(200.0)
+  check(valet.elapsed==0.0 and valet.jobs.size()==1 and not valet.finished,"first bike is untimed and prevents extra arrivals")
+  valet.courier=Vector2i(0,3)
+  var space:=InputEventKey.new(); space.physical_keycode=KEY_SPACE; space.pressed=true; valet._input(space)
   var first: Dictionary=valet.job(valet.carrying)
-  valet.courier=valet.rack_cell(1)+Vector2i.DOWN; valet.interact()
-  check(valet.carrying==int(first.id) and valet.racks[1]==-1 and valet.served==0, "wrong rack rejects bike and keeps its ticket")
+  check(first.state=="carry_in" and first.slot==-1,"Space collects a bike without an assigned rack")
   valet.courier=Vector2i(8,3); valet.interact()
   check(valet.served==0 and valet.carrying>=0,"unparked bike cannot satisfy pickup")
+  valet.courier=valet.rack_cell(1)+Vector2i.DOWN; valet.interact()
+  check(valet.carrying==-1 and valet.racks[1]==int(first.id) and first.slot==1 and valet.mistakes==0,"any open rack accepts the bike and remembers its ticket")
+  valet.tick(0.0)
+  valet.interact()
+  valet.courier=valet.rack_cell(2)+Vector2i.DOWN; valet.interact()
+  check(valet.racks[1]==-1 and valet.racks[2]==int(first.id) and first.slot==2 and first.state=="pickup","moving a requested bike updates its rack and keeps its owner ticket")
+  valet.interact(); valet.courier=Vector2i(8,3); valet._input(space)
+  check(valet.served==1 and not valet.tutorial and first.state=="done","Space returns the matching bike and starts the timed shift")
   var guard:=0
-  while not valet.finished and guard<400:
-   if valet.carrying>=0:
-    var j: Dictionary=valet.job(valet.carrying)
-    valet.courier=valet.rack_cell(int(j.slot))+Vector2i(0,1 if int(j.slot)<3 else -1) if j.state=="carry_in" else Vector2i(8,3)
-    valet.interact()
-   else:
-    var waiting: Dictionary={}
-    for j in valet.jobs:
-     if j.state=="pickup": waiting=j; break
-    if not waiting.is_empty():
-     valet.courier=valet.rack_cell(int(waiting.slot))+Vector2i(0,1 if int(waiting.slot)<3 else -1); valet.interact()
-    else:
-     valet.courier=Vector2i(0,3); valet.interact()
-   valet.tick(1.5); guard+=1
+  while not valet.finished and guard<2000:
+   if valet.route.is_empty(): valet.go_to_task()
+   valet._process(.14)
+   guard+=1
   await process_frame
-  check(not life.result.is_empty() and life.result.passed and valet.served==int(valet.config.customers), "tier %d: multi-customer carry / park / retrieve / return shift completes" % tier)
+  check(not life.result.is_empty() and life.result.passed and valet.served==int(valet.config.customers), "tier %d: all bikes returned using legal assisted walking" % tier)
   valet.queue_free(); life.queue_free(); main.queue_free(); await process_frame
  var main:=MainStub.new(); root.add_child(main)
  var life:=LifeStub.new(); life.main=main; root.add_child(life)
  var idle=script.new(); idle.life=life; root.add_child(idle); idle.set_process(false); idle.begin_shift()
- idle.tick(96); await process_frame
+ idle.tutorial=false; idle.tick(96); await process_frame
  check(idle.finished and not life.result.passed and idle.served==0,"ignoring the queue expires requests and fails the shift")
  idle.queue_free(); life.queue_free(); main.queue_free()
  print("VALET DONE failures=",failures); quit(1 if failures else 0)

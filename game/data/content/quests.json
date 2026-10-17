@@ -1837,7 +1837,7 @@
       "id": "q_mary_parade",
       "giver": "mary_mcgowan",
       "title": "Bike Valet",
-      "description": "Help Mary run the festival bike valet under the S Main Street bridge in Falls Park. Collect tagged bikes, park them in matching numbered racks, then return the right bikes when their owners come back. Keep the queues moving before patience runs out.",
+      "description": "Help Mary run the festival bike valet under the S Main Street bridge in Falls Park. Collect tagged bikes, park them in any open rack, then return the right bikes when their owners come back. Keep the queues moving before patience runs out.",
       "steps": [
         {
           "type": "valet",

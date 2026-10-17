@@ -1,6 +1,6 @@
 extends CanvasLayer
 # Hidden recording tools, available in release builds. No eval or remote RPC entry point.
-# Ctrl+Shift+F10 toggles the overlay. State edits are local single-player only.
+# Slash or Ctrl+Shift+F10 opens the overlay. State edits are local single-player only.
 const DIFF = preload("res://content/difficulty.gd")
 var main: Node
 var panel: PanelContainer
@@ -23,7 +23,8 @@ func is_open() -> bool:
 
 func _input(event: InputEvent):
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_F10 and event.ctrl_pressed and event.shift_pressed:
+		var slash: bool = (event.keycode==KEY_SLASH or event.physical_keycode==KEY_SLASH or event.unicode==47) and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed
+		if (slash and not is_open() and not (get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit)) or (event.physical_keycode == KEY_F10 and event.ctrl_pressed and event.shift_pressed):
 			toggle()
 			get_viewport().set_input_as_handled()
 			return
@@ -50,7 +51,7 @@ func _build():
 	var rows := VBoxContainer.new()
 	panel.add_child(rows)
 	var title := Label.new()
-	title.text = "Developer console · Ctrl+Shift+F10 / Esc to close"
+	title.text = "Developer console · / to open · Esc to close"
 	rows.add_child(title)
 	output = RichTextLabel.new()
 	output.custom_minimum_size.y = 220
@@ -67,7 +68,7 @@ func _build():
 		history_index = history.size()
 		output.add_text("> " + line + "\n" + execute(line) + "\n")
 		command.clear())
-	output.add_text("help · missions · mission <chapter or quest_id> [step] · bucks <amount> · bucks set <amount> · goto <place>\nSteps start at 1. bucks adds an amount; negative amounts subtract. Changes save to this slot.\n")
+	output.add_text("help · missions · mission <chapter or quest_id> [step] · bucks <amount> · bucks set <amount> · goto <place>\nMission jumps stop before the NPC; add a step to stage an active step. Steps start at 1. bucks adds an amount; negative amounts subtract. Changes save to this slot.\n")
 
 func toggle():
 	if is_open():
@@ -194,28 +195,35 @@ func _mission(words: PackedStringArray) -> String:
 		save.done.erase(id)
 		save.get_or_add("story_completed", []).erase(id)
 	for key in ["pre:" + id, "post:" + id, "finale"]: save.get_or_add("cutscenes_seen", []).erase(key)
-	save.quests[id] = {"step": step, "n": 0.0, "v": 62, "tier": DIFF.level(main), "elapsed": 0.0}
+	# With no step, prepare the chapter but leave its acceptance to the NPC.
+	# An explicit step still stages that step for recordings, without opening an activity.
+	if words.size()==3:
+		save.quests[id] = {"step": step, "n": 0.0, "v": 62, "tier": DIFF.level(main), "elapsed": 0.0}
+		if main.world_missions: main.world_missions.on_started(q)
+		c._step_begin(id)
 	c._paid_tier.erase(id)
-	if main.world_missions: main.world_missions.on_started(q)
-	c._step_begin(id)
 	c.spawn_npcs()
 	c.commit("")
-	if id == "q_mike_pizza" and "bike" not in save.owned: main.me().mode = "bike"
 	var at: Vector3 = c.story_meeting(q.giver)
+	var giver: Node3D = c.npcs.get(q.giver)
+	var forward: Vector3 = -giver.basis.z if is_instance_valid(giver) else Vector3(0,0,1)
+	var approach: Vector3 = at+forward*2.5
 	_resume_for_travel()
-	if at.is_finite(): main.teleport(at + Vector3.UP, q.giver == "mary_mcgowan")
-	_start_activity_after_travel(id)
-	return "%s · step %d/%d (timer reset)" % [q.title, step + 1, q.steps.size()]
+	if at.is_finite():
+		main.teleport(approach + Vector3.UP, q.giver == "mary_mcgowan")
+		_face_giver_after_travel(at)
+	return "%s · %s" % [q.title, "step %d/%d staged; talk to the NPC" % [step+1,q.steps.size()] if words.size()==3 else "ready to begin; talk to the NPC"]
 
 func _resume_for_travel():
 	close()
 	if main.menus.pause_ui: main.menus.close_pause()
 	get_tree().paused = false
 
-func _start_activity_after_travel(id: String):
+func _face_giver_after_travel(at: Vector3):
 	while main.travel_pending: await get_tree().process_frame
-	if not main.content.st().quests.has(id) or int(main.content.st().quests[id].step) != 0: return
-	if id == "q_steve_concert" and main.lifestyle:
-		main.lifestyle.start_story_concert(id)
-	elif id == "q_mary_parade" and main.lifestyle:
-		main.lifestyle.choose_bike_valet()
+	var player: Node3D=main.me()
+	if is_instance_valid(player):
+		player.rotation.y=atan2(player.global_position.x-at.x,player.global_position.z-at.z)
+		player.velocity=Vector3.ZERO
+		player.cam_yaw=0.0
+		player._cam_fresh=true

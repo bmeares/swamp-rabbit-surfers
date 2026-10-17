@@ -20,7 +20,7 @@ func run():
  main.content.commit("")
  var console: Node = main.get_node("DeveloperConsole")
  check(not console.is_open(), "console is hidden at launch")
- console.toggle()
+ var slash:=InputEventKey.new(); slash.physical_keycode=KEY_SLASH; slash.keycode=KEY_SLASH; slash.pressed=true; console._input(slash)
  check(console.is_open() and paused and root.get_node("ControllerUI").screen()==console.panel, "shortcut overlay pauses gameplay and owns input")
  console.close()
  check(not paused and not console.is_open(), "closing restores gameplay")
@@ -42,13 +42,21 @@ func run():
  check("bike" in main.content.st().owned and "skates" in main.content.st().owned, "story jump supplies earlier chapter vehicles")
  await settled()
  console.execute("mission 1")
- check(main.content.st().quests.has("q_mike_pizza") and not main.content.quest_completed("q_mike_pizza") and not main.content.st().quests.has("q_shannon_tour"), "replay clears later active chapters and completed flags")
+ check(not main.content.st().quests.has("q_mike_pizza") and not main.content.quest_completed("q_mike_pizza") and not main.content.st().quests.has("q_shannon_tour"), "replay clears later active chapters and completed flags")
  check(main.content.place("story:pizza_5").distance_to(main.content.main.ground(Vector2(-321,905))) < 2.0, "Hard replay uses nearby pizza doorstep")
  await settled()
+ console.execute("mission 1 1")
+ await settled()
  main.content.st().quests.q_mike_pizza.elapsed=45
- console.execute("mission 1")
+ console.execute("mission 1 1")
  check(float(main.content.st().quests.q_mike_pizza.elapsed)==0.0, "restarting a mission resets its countdown")
  await settled()
+ console.execute("mission 4")
+ await settled()
+ check(not main.content.st().quests.has("q_mary_parade") and main.lifestyle.concert_return.is_empty() and main.lifestyle.panel==null,"Mary jump waits for NPC acceptance without opening the minigame")
+ var mary: Node3D=main.content.npcs.mary_mcgowan
+ check(main.me().global_position.distance_to(mary.global_position)>1.5 and main.me().global_position.distance_to(mary.global_position)<4.0,"mission jump places the player before Mary rather than inside her")
+ check(mary.has_node("BridgeWorkLights") and mary.get_node("BridgeWorkLights").get_child_count()==4,"Mary and both bridge approaches have permanent work lights")
  var complete: Node=main.content.mission_complete
  if is_instance_valid(complete):
   check(complete.card.offset_transform_enabled, "Godot 4.7 victory animation uses independent container transform")

@@ -556,6 +556,8 @@ func _npc_node(n: Dictionary, rng: RandomNumberGenerator, taken: Dictionary):
 		var sp_row: Dictionary = story_places.get(str(n.get("home", "")).trim_prefix("story:"), {})
 		var sp_face: Array = sp_row.get("face_xz", [])
 		if sp_face.size() == 2: node.rotation.y = atan2(-(float(sp_face[0]) - node.position.x), -(float(sp_face[1]) - node.position.z))
+	if n.id == "mary_mcgowan":
+		node.add_child(preload("res://content/mary_bridge_lights.gd").new())
 	node.set_meta("story", n.get("story", false))
 	if n.get("story", false): node.set_meta("anchor_ok", true)
 	node.set_meta("anchor", node.position)

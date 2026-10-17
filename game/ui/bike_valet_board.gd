@@ -1,5 +1,5 @@
 extends SubViewportContainer
-# A small, isolated festival diorama. Gameplay belongs to bike_valet.gd; this view
+# A full-screen, isolated bike valet scene. Gameplay belongs to bike_valet.gd; this view
 # reads its tickets and positions, so visuals never affect timing or input.
 const GEAR = preload("res://player/gear_visuals.gd")
 const PEOPLE = preload("res://content/content.gd")
@@ -17,21 +17,26 @@ var jobs := {}
 var rack_lights: Array[MeshInstance3D] = []
 var pulse := 0.0
 var animation := ""
+var guide_tiles: Array[MeshInstance3D] = []
+var destination: MeshInstance3D
 
 func setup(state: Control):
  valet = state
 
 func _ready():
  stretch = true
+ stretch_shrink = 1
+ texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
  if DisplayServer.get_name() == "headless":
   set_process(false)
   return
  viewport = SubViewport.new()
- viewport.size = Vector2i(1280, 600)
+ viewport.size = Vector2i(size)
+ viewport.scaling_3d_scale = 1.0
  viewport.own_world_3d = true
  viewport.handle_input_locally = false
  viewport.gui_disable_input = true
- viewport.msaa_3d = Viewport.MSAA_2X
+ viewport.msaa_3d = Viewport.MSAA_4X
  add_child(viewport)
  stage = Node3D.new(); viewport.add_child(stage)
  var environment := WorldEnvironment.new()
@@ -52,14 +57,18 @@ func _ready():
  stage.add_child(camera); camera.position = Vector3(0,20,14.35)
  camera.look_at(Vector3(0,0,-.65)); camera.current = true
  build_station()
+ for i in 54:
+  var tile:=GEAR.box(stage,Vector3(.28,.035,.28),Vector3.ZERO,Color("f8df88"))
+  tile.visible=false; guide_tiles.append(tile)
+ destination=GEAR.box(stage,Vector3(1.5,.045,1.5),Vector3.ZERO,Color("ffeaa5"))
  courier = Node3D.new(); stage.add_child(courier)
  courier.position = cell(valet.courier)
  courier_body = person("valet_volunteer", Color("e3ba56"), "barista", "cap")
  courier.add_child(courier_body)
  courier_bike = bicycle(Color("f6d98d")); courier_bike.position = Vector3(.56,0,-.25)
  courier_bike.rotation.y = PI*.5; courier.add_child(courier_bike)
- text(courier_bike,"",Vector3(0,1.35,0),Color("fff1bd"),.0045).name = "CarryTicket"
- text(stage,"YOU",courier.position+Vector3(0,2.2,0),Color("fff1bd"),.005).name = "CourierTag"
+ text(courier_bike,"",Vector3(0,1.35,0),Color("fff1bd"),.009).name = "CarryTicket"
+ text(stage,"YOU",courier.position+Vector3(0,2.2,0),Color("fff1bd"),.0085).name = "CourierTag"
 
 func cell(at: Vector2i) -> Vector3:
  return Vector3((float(at.x)-4.0)*STEP,0,(float(at.y)-2.5)*STEP)
@@ -91,7 +100,7 @@ func build_station():
   GEAR.cyl(stage,.035,.035,1.0,at+Vector3(0,.67,0),Color("4f6060"),Vector3(0,0,90))
   var halo := GEAR.box(stage,Vector3(1.44,.035,.12),at+Vector3(0,.06,.68 if slot<3 else -.68),shade)
   rack_lights.append(halo)
-  text(stage,"%d" % (slot+1),at+Vector3(0,1.35,0),shade,.012)
+  text(stage,"%d" % (slot+1),at+Vector3(0,.15,.85 if slot<3 else -.85),shade,.010)
  for entry in [[Vector2i(0,3),"DROP-OFF",Color("e2a361")],[Vector2i(8,3),"PICKUP",Color("75c7c5")]]:
   var at := cell(entry[0])
   GEAR.box(stage,Vector3(1.48,.04,1.48),at+Vector3(0,.025,0),entry[2].darkened(.25))
@@ -136,17 +145,29 @@ func bicycle(shade: Color) -> Node3D:
 
 func create_job(j: Dictionary):
  var root := Node3D.new(); stage.add_child(root)
- var patron := person("valet_patron_%d" % int(j.id),PALETTE[int(j.slot)])
+ var patron := person("valet_patron_%d" % int(j.id),PALETTE[int(j.id)%PALETTE.size()])
  root.add_child(patron)
- var bike := bicycle(PALETTE[int(j.slot)]); stage.add_child(bike)
- var ticket := text(root,"",Vector3(0,2.2,0),PALETTE[int(j.slot)],.0055)
- var parked_ticket := text(bike,"#%02d" % (int(j.id)+1),Vector3(0,.55,.65),PALETTE[int(j.slot)],.0055)
+ var bike := bicycle(PALETTE[int(j.id)%PALETTE.size()]); stage.add_child(bike)
+ var ticket := text(root,"",Vector3(0,2.2,0),PALETTE[int(j.id)%PALETTE.size()],.010)
+ var parked_ticket := text(bike,"#%02d" % (int(j.id)+1),Vector3(0,1.65,0),PALETTE[int(j.id)%PALETTE.size()],.009)
  jobs[int(j.id)] = {"root":root,"bike":bike,"label":ticket,"parked_ticket":parked_ticket}
 
 func _process(dt: float):
  if not is_instance_valid(valet) or not is_instance_valid(stage): return
- camera.size = maxf(22.7, 12.4 * float(viewport.size.x) / maxf(1.0, float(viewport.size.y)))
+ camera.size = maxf(20.8, 12.8 * float(viewport.size.x) / maxf(1.0, float(viewport.size.y)))
  pulse += dt
+ var task: Dictionary=valet.next_task()
+ var goal: Vector2i=task.cell
+ destination.visible=valet.running and goal.x>=0
+ for tile in guide_tiles: tile.visible=false
+ if destination.visible:
+  destination.position=cell(goal)+Vector3(0,.085,0)
+  destination.scale=Vector3.ONE*(1.0+.04*sin(pulse*4.0))
+  for slot in valet.racks.size():
+   if goal==valet.rack_cell(slot): goal+=Vector2i.DOWN if slot<3 else Vector2i.UP; break
+  var path: Array[Vector2i]=valet.path_to(goal)
+  for i in mini(path.size(),guide_tiles.size()):
+   guide_tiles[i].position=cell(path[i])+Vector3(0,.05,0); guide_tiles[i].visible=true
  var target := cell(valet.courier)
  var moving := courier.position.distance_to(target)>.04
  courier.position = courier.position.lerp(target,1.0-exp(-dt*24.0))
@@ -173,7 +194,7 @@ func _process(dt: float):
   if not active:
    v.root.visible=false; v.bike.visible=false
    continue
-  var at := cell(valet.rack_cell(int(j.slot)))
+  var at := cell(valet.rack_cell(int(j.slot))) if int(j.slot)>=0 else cell(Vector2i(0,3))
   v.bike.position = at+Vector3(0,.06,0)
   v.bike.rotation.y = .5
   var left: int = maxi(0,ceili(float(j.deadline)-valet.elapsed))
@@ -186,8 +207,8 @@ func _process(dt: float):
   elif j.state in ["pickup","carry_out"]:
    v.root.position = Vector3(8.3,0,2.2-float(out_line)*1.25)
    v.root.rotation.y = PI*.5; out_line+=1
-  v.label.text = "#%02d · R%d\n%ds" % [int(j.id)+1,int(j.slot)+1,left]
-  v.label.modulate = Color("ff8c79") if left<9 else PALETTE[int(j.slot)]
+  v.label.text = "#%02d" % (int(j.id)+1) + (" · %ds" % left if not valet.tutorial else "")
+  v.label.modulate = Color("ff8c79") if left<9 else PALETTE[int(j.id)%PALETTE.size()]
  for slot in rack_lights.size():
   var ready:=false
   for j in valet.jobs:

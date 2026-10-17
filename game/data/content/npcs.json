@@ -1607,7 +1607,7 @@
       "personality": "Bike Walk Greenville volunteer coordinator advocating safe walking and biking for everyone.",
       "greetings": [
         "Shannon says you're dependable. I'm Mary from Bike Walk Greenville. We're running the bike valet here under the Main Street bridge. Can you help?",
-        "Take a bike at drop-off, match its ticket to a numbered rack, then return it when its owner comes back from the festival.",
+        "Take a bike at drop-off, park it in any open rack, then return it when its owner comes back from the festival.",
         "Thanks for keeping the trail clear and the bikes organized!"
       ],
       "dialogue_id": "mary_mcgowan",

@@ -207,11 +207,11 @@ Agents coordinate through `.claude/mailbox/game-v1/`.
 
 ## Recording tools
 
-The hidden developer console opens with **Ctrl+Shift+F10** in a loaded single-player game; Escape closes it.
+The hidden developer console opens with **/** (or **Ctrl+Shift+F10**) in a loaded single-player game; Escape closes it.
 Use `missions` to list quest IDs and steps, `mission 3 2` to jump to Shannon’s second step,
-`mission 1` to replay Mike’s pizza mission, `bucks 5000` to add Rabbit Bucks, or `bucks set 1200`
+`mission 1` to stand before Mike and begin his pizza mission, `bucks 5000` to add Rabbit Bucks, or `bucks set 1200`
 to set the balance. `goto story:mikes_pizza` travels to a named place. `help` lists the commands.
-Mission steps start at 1. State edits save to the current slot; the first edit keeps its original file
+Mission jumps without a step stop before the NPC without starting the mission. An explicit step stages that active step without opening a minigame. Mission steps start at 1. State edits save to the current slot; the first edit keeps its original file
 as `<slot>.console-backup` in the save folder. Story jumps set earlier chapters complete and reset
 later chapters so dialogue and objectives follow the chosen chapter. Use a separate slot for recording.
 
@@ -225,10 +225,12 @@ World foliage impostors, surface grain and clouds use streaming with a 512 MB bu
 The beta requires the new ABI-4 installer; existing slots are preserved. Victory cards use independent Control transforms.
 
 Mary's chapter is now **Bike Valet**, beside the trail under the S Main Street bridge in Falls Park.
-Choose a Fall for Greenville or Artisphere shift, collect tagged bikes, park them in numbered racks,
-then retrieve the matching bikes when their owners return. Move with WASD, arrows, left stick or D-pad;
-F / A picks up or hands over. Touch arrows repeat while held, and clicking a station walks a legal route
-and interacts. Easy/Medium/Hard use 3/4/6 racks and goals of 3/5/7 returns, with tighter customer patience.
+Begin one full-screen shift with music. Collect tagged bikes, park them in any open rack,
+then return the matching bikes to their owners at pickup. The first bike is untimed;
+one short prompt and a glowing path guide the next task. Move with WASD, arrows, stick or D-pad;
+Space / F / A picks up, parks or hands over. Click a station or use Y / Walk to task for assisted walking.
+Touch arrows repeat while held. Easy/Medium/Hard use 3/4/6 racks and goals of 3/5/7 returns.
+Permanent warm work lights illuminate Mary and the trail beneath the bridge.
 The former parade's save key is retained so completed chapters and later missions remain valid.
 
 Steve's concert uses three inputs on Easy and four on Medium/Hard. Hard uses more authored musical

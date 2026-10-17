@@ -28,7 +28,7 @@ func reason(item: Array) -> String:
 	if p.mode in ["plane", "jetpack"]: return "Find a safe place on foot"
 	var context: String = item[3]
 	if context in ["wheelie","twirl","backwards","hop"]:
-		if not tricks_unlocked(): return "Complete Mary’s BWG parade to unlock"
+		if not tricks_unlocked(): return "Complete Mary’s Bike Valet to unlock"
 		if life.inside: return "Head outside"
 		if context == "hop" and p.mode not in ["bike","ebike","cargo_bike","skates"]: return "Ride a bike or put on skates"
 		if context == "wheelie" and p.mode not in ["bike","ebike","cargo_bike"]: return "Ride a bike"
