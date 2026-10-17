@@ -5,8 +5,8 @@ Falls Park and Liberty Bridge. The wide capture is the same source visible in th
 test Deck's `steam_art_desktop2.png`; see `docs/CHECKPOINT-b40-deck.md`, section 5.
 The finished b40 compositions were no longer present in the checkout, so the
 October 17 packaging correction recomposes the saved captures with native
-Fraunces title text. The icon is a crop of the gameplay render. No AI artwork is
-used in the new Steam folder, including the logo and icon.
+Fraunces title text. The shortcut icon is copied from `game/icon.png`, matching
+the installed game and downloads page favicon.
 
 Run `python3 assets-src/steam/build_ingame.py` with Pillow installed to rebuild.
 `ingame/manifest.json` records original capture paths, capture checksums and final

@@ -28,6 +28,7 @@ def render(version,notes,installers):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Swamp Rabbit Surfers</title>
+<link rel="icon" type="image/png" href="shots/icon.png">
 <meta name="description" content="A relaxed open-world ride through Greenville, South Carolina.">
 <style>
 :root{{--bg:#14251f;--fg:#fff3d8;--muted:#cdbf9f;--link:#ffd38b;--card:#1c3129}}
@@ -74,6 +75,7 @@ def write(update_root,site,version=None,notes=None,installers=None):
         payload=max(channels,key=lambda item:tuple(map(int,item['version'].split('.'))))
         version,notes,installers=payload['version'],payload.get('notes',''),payload.get('installers',{})
     (site/'shots').mkdir(parents=True,exist_ok=True)
+    shutil.copy2(ROOT/'game/icon.png',site/'shots/icon.png')
     for p in SHOTS.glob('*.jpg'):shutil.copy2(p,site/'shots'/p.name)
     (site/'index.html.next').write_text(render(version,notes or '',installers),encoding='utf-8')
     (site/'index.html.next').replace(site/'index.html')

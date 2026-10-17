@@ -57,7 +57,7 @@ def stage(destination: Path) -> Path:
         "In Steam Desktop Mode, right-click the library artwork and choose Set Custom Artwork. "
         "Use portrait.png for the library grid, hero.png for the background, wide.png for the wide cover, "
         "logo.png for the logo, and icon.png for the shortcut icon. "
-        "Artwork uses in-game Falls Park captures. artwork-source.json records their provenance and checksums. "
+        "Library artwork uses in-game Falls Park captures; the shortcut icon matches the game icon. artwork-source.json records their provenance and checksums. "
         "metadata.json contains the title and launch metadata. "
         "Steam assigns a local shortcut ID, so artwork is included by name rather than a preassigned app ID.\n"
     )

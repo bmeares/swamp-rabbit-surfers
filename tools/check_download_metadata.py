@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix="srs-download-check-") as temporary:
     directory = Path(temporary)
     folder = stage(directory)
+    assert (folder / "icon.png").read_bytes() == (ROOT / "game/icon.png").read_bytes()
     metadata = json.loads((folder / "metadata.json").read_text())
     assert metadata["name"] == "Swamp Rabbit Surfers"
     assert all((folder / name).is_file() for name in metadata["artwork"].values())

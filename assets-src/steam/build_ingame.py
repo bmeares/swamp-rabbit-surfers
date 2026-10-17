@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Build Steam artwork from the saved b40 Mac gameplay captures, without generated imagery."""
+"""Build Steam library art from gameplay captures and copy the current game icon."""
 from pathlib import Path
 import hashlib
 import json
+import shutil
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,7 +33,7 @@ def build():
         title.thumbnail((round(size[0] * .85), round(size[1] * .24)), Image.Resampling.LANCZOS)
         canvas.alpha_composite(title, ((size[0] - title.width) // 2, round(size[1] * .045)))
         canvas.convert("RGB").save(ART / name)
-    ImageOps.fit(wide, (256, 256), Image.Resampling.LANCZOS).save(ART / "icon.png")
+    shutil.copy2(ROOT / "game/icon.png", ART / "icon.png")
     manifest = {
         "source": "Original b40 Mac Ultra gameplay renders; Falls Park and Liberty Bridge, no HUD",
         "reference": "docs/CHECKPOINT-b40-deck.md section 5; steam_art_desktop2.png",
@@ -40,7 +41,8 @@ def build():
             "raw/falls-wide.png": "/mnt/data_pool/srs-scratch/b40/polish2/mac/final2/steam_hero2_h182.png",
             "raw/falls-portrait.png": "/mnt/data_pool/srs-scratch/b40/polish2/mac/steam1/steam_portrait.png",
         },
-        "composition": "Cropped/resized gameplay captures with Fraunces text; icon is a gameplay crop; no AI imagery",
+        "composition": "Cropped/resized gameplay captures with Fraunces text; icon copied from game/icon.png",
+        "icon_source": "game/icon.png",
         "sha256": {p.name: digest(p) for p in sorted(ART.glob("*.png"))},
         "capture_sha256": {str(p.relative_to(ART)): digest(p) for p in sorted((ART / "raw").glob("*.png"))},
     }
