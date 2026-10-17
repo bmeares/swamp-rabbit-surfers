@@ -83,26 +83,6 @@
       ]
     },
     {
-      "id": "gate_peace_center",
-      "type": "gate",
-      "name": "Peace Center footbridge gate",
-      "place": "The Reedy by the Peace Center",
-      "a": [
-        -128.8,
-        "ground",
-        -195.5
-      ],
-      "b": [
-        -105.2,
-        "ground",
-        -206.5
-      ],
-      "a_name": "the west bank",
-      "b_name": "the Peace Center bank",
-      "hint": "The gate is latched on the west bank side. Go round to the Peace Center bank and open it from there.",
-      "line": "A short plank footbridge over the Reedy between the Peace Center and the west bank."
-    },
-    {
       "id": "gate_rusty",
       "type": "gate",
       "name": "Rusty footbridge gate",

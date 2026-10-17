@@ -36,9 +36,9 @@ const PICKUP := Vector2i(8, 3)
 const COLORS := [Color("ee985e"), Color("74b8e2"), Color("a6cb73"), Color("cf96d7"), Color("e6c465"), Color("6dc8ba")]
 
 static func rules(tier: int) -> Dictionary:
- return [{"racks":3,"customers":4,"goal":3,"duration":95,"arrival":9.0,"patience":45.0,"visit":9.0},
- {"racks":4,"customers":6,"goal":5,"duration":110,"arrival":7.0,"patience":32.0,"visit":8.0},
- {"racks":6,"customers":8,"goal":7,"duration":120,"arrival":4.5,"patience":22.0,"visit":7.0}][clampi(tier,0,2)].duplicate()
+ return [{"racks":3,"customers":12,"goal":10,"duration":180,"arrival":13.0,"patience":55.0,"visit":20.0},
+ {"racks":4,"customers":18,"goal":16,"duration":240,"arrival":12.0,"patience":45.0,"visit":18.0},
+ {"racks":6,"customers":24,"goal":22,"duration":300,"arrival":11.0,"patience":35.0,"visit":16.0}][clampi(tier,0,2)].duplicate()
 
 func _ready():
  name = "BikeValet"
@@ -54,7 +54,7 @@ func _ready():
  board.mouse_filter=Control.MOUSE_FILTER_STOP; board.gui_input.connect(board_input)
  var top:=VBoxContainer.new(); screen.add_child(top)
  top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); top.offset_left=20; top.offset_right=-20; top.offset_top=10
- var heading:=Label.new(); heading.text="Mary’s Bike Valet"; heading.add_theme_font_size_override("font_size",24); top.add_child(heading)
+ var heading:=Label.new(); heading.text="Bike Walk Greenville Bike Valet"; heading.add_theme_font_size_override("font_size",24); top.add_child(heading)
  status=Label.new(); top.add_child(status)
  var bottom:=VBoxContainer.new(); screen.add_child(bottom)
  bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); bottom.offset_left=20; bottom.offset_right=-20; bottom.offset_top=-108; bottom.offset_bottom=-8

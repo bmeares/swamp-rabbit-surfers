@@ -25,7 +25,7 @@ func run(s) -> void:
 	s.check(ring.size() >= 3 and dn != null and dn.has_method("is_built") and not dn.is_built(), "the District node is up, not built on a fresh save; the site ring is %d points" % ring.size())
 	var site_c := Vector2(197, 14)
 	host.me().global_position = host.ground(site_c) + Vector3.UP * 0.3
-	await s.frames(10)
+	await s.until(func(): return dt_in(w, ring)[0] > 0, 5.0)
 	var d0 := dt_in(w, ring)
 	s.check(d0[0] > 0, "downtown-model buildings stand in the ring (%d)" % d0[0])
 	s.call_group("district_site_host", "set_district_cleared", ring, true, ["cars", "lamps", "buildings", "roads"])

@@ -13,7 +13,7 @@ extends Node3D
 const ENV = "res://world/golden_hour.tres"
 const SETTINGS = "user://settings.json"
 const LEVELS = ["Basic", "Low", "High", "Ultra"]  # perf round: Medium dropped (Low is the Iris Xe / mobile-tier desktop tier)
-const RENDER_RESOLUTIONS = ["Auto", "1080p", "720p", "480p"]
+const RENDER_RESOLUTIONS = ["Auto", "Native", "1080p", "720p", "480p"]
 const SEASONS = ["spring", "summer", "fall", "winter"]
 const LAT = 34.85
 const DECL = {"spring": 8.0, "summer": 22.0, "fall": -8.0, "winter": -21.0}      # solar declination, deg
@@ -31,7 +31,7 @@ const MOON_RADIUS = 36.0  # ~1.4 deg at 3 km, readable on screen like the proced
 const SUN_WARM = Color(1.0, 0.79, 0.6)    # ~4000 K near the horizon
 const SUN_HIGH = Color(1.0, 0.97, 0.92)
 const MOON_COLOR = Color(0.62, 0.72, 1.0)
-const NO_GI_FILL := 1.35  # ambient boost without SDFGI (Mobile, Low, High): stands in for the bounce light
+const NO_GI_FILL := 1.55  # ambient boost without SDFGI (Mobile, Low, High): stands in for the bounce light
 # The look, by sun elevation (deg), interpolated between rows: a painted palette per hour (DESIGN.md "Art
 # direction": Firewatch / Sable / A Short Hike), graded for mood, not measured. Colours sRGB.
 #  zenith, band, horizon: the sky's three stops (the fog takes the horizon: distance melts into the sky);
@@ -177,12 +177,26 @@ static func save_quality(q: String):  # keep the other settings (Audio's volume 
 	FileAccess.open(SETTINGS, FileAccess.WRITE).store_string(JSON.stringify(cur))
 	renderer_for(q)
 
+static func valid_resolution(choice: String) -> bool:
+	if choice in RENDER_RESOLUTIONS: return true
+	var parts := choice.split("x")
+	return parts.size() == 2 and parts[0].is_valid_int() and parts[1].is_valid_int() and int(parts[0]) >= 320 and int(parts[0]) <= 16384 and int(parts[1]) >= 240 and int(parts[1]) <= 16384
+
+static func resolution_options(output: Vector2i) -> Array:
+	var options := [["Native", "Native · %d × %d" % [output.x, output.y]], ["Auto", "Auto · adaptive"]]
+	var aspect := float(output.x) / maxf(1.0, output.y)
+	for height in [2160, 1440, 1080, 900, 720, 480]:
+		if height >= output.y or height < output.y * 0.25: continue
+		var width := roundi(height * aspect / 2.0) * 2
+		options.append(["%dx%d" % [width, height], "%d × %d" % [width, height]])
+	return options
+
 static func load_render_resolution() -> String:
 	var settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else null
-	return settings.render_resolution if settings is Dictionary and settings.get("render_resolution") in RENDER_RESOLUTIONS else "Auto"
+	return settings.render_resolution if settings is Dictionary and valid_resolution(str(settings.get("render_resolution", ""))) else "Auto"
 
 static func save_render_resolution(choice: String) -> void:
-	if choice not in RENDER_RESOLUTIONS: return
+	if not valid_resolution(choice): return
 	var settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else {}
 	if not settings is Dictionary: settings = {}
 	settings.render_resolution = choice
@@ -359,7 +373,8 @@ func _update():
 	var to_sun := dir(e, sp.y)
 	sun.basis = Basis.looking_at(-to_sun, Vector3.UP)  # light shines along its -Z
 	var up := clampf((e + 1.0) / 7.0, 0.0, 1.0)       # 0 at -1 deg .. 1 at 6 deg: golden hour keeps its sun
-	sun.light_energy = 1.7 * up
+	sun.light_energy = 1.55 * up
+	sun.shadow_opacity = 0.72
 	sun.visible = e > -1.0
 	sun.light_color = SUN_WARM.lerp(SUN_HIGH, clampf((e - 8.0) / 25.0, 0.0, 1.0))
 	var to_moon := -to_sun  # ponytail: moon opposite the sun (a "full-ish" sky moon), phase only shades it
@@ -422,8 +437,8 @@ func _update():
 	env.volumetric_fog_density = 0.0009 * fogm
 	env.volumetric_fog_albedo = Color(0.85, 0.88, 0.92).lerp(Color(1.0, 0.86, 0.72), clampf(1.0 - absf(e - 4.0) / 10.0, 0.0, 1.0))
 	env.volumetric_fog_emission = L.amb * 0.02 * L.amb_e
-	env.ambient_light_color = L.amb.lerp(grey, oc * 0.5)
-	env.ambient_light_energy = L.amb_e * lerpf(1.0, 1.15, oc) * (1.0 if env.sdfgi_enabled else NO_GI_FILL)
+	env.ambient_light_color = L.amb.lerp(Color("ede6d8"),0.16*up).lerp(grey, oc * 0.5)
+	env.ambient_light_energy = L.amb_e * lerpf(1.0,1.25,up) * lerpf(1.0, 1.15, oc) * (1.0 if env.sdfgi_enabled else NO_GI_FILL)
 	world_env.camera_attributes.exposure_multiplier = L.exp * lerpf(1.0, 1.12, oc)
 	if wx:
 		for k in ["weather_wetness", "weather_fog", "weather_overcast", "weather_snow"]:
@@ -457,7 +472,7 @@ const RENDERER_CFG := "user://renderer_override.cfg"
 var quality := "High"
 var render_resolution := "Auto"
 func set_render_resolution(choice: String) -> void:
-	if choice not in RENDER_RESOLUTIONS: return
+	if not valid_resolution(choice): return
 	render_resolution = choice
 	save_render_resolution(choice)
 	_apply_viewport()
@@ -477,8 +492,8 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 		env.sdfgi_min_cell_size = 1.0 if deck_ultra else 0.4
 		env.sdfgi_energy = 0.9
 		env.ssr_max_steps = 24 if deck_ultra else 48
-		env.ssao_radius = 1.5
-		env.ssao_intensity = 1.6
+		env.ssao_radius = 0.9
+		env.ssao_intensity = 0.7
 		env.volumetric_fog_anisotropy = 0.7
 		env.volumetric_fog_length = fx.vol_len
 		env.volumetric_fog_sky_affect = 0.0
@@ -502,7 +517,7 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 		env.sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC if quality == "Ultra" and not deck_ultra else Sky.PROCESS_MODE_INCREMENTAL
 	# without SDFGI the sky carries more of the ambient (the painted sky's colour in the shadows, a baked look)
 	# b39: 0.5 -> 0.4: shaded asphalt (the SRT under its canopy) read navy blue next to the references' grey
-	env.ambient_light_sky_contribution = 0.35 if env.sdfgi_enabled else 0.4
+	env.ambient_light_sky_contribution = 0.25 if env.sdfgi_enabled else 0.28
 	world_env.camera_attributes.dof_blur_far_enabled = false
 	world_env.camera_attributes.dof_blur_near_enabled = false
 	for l in [sun, moon]:
@@ -515,7 +530,7 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 		l.directional_shadow_blend_splits = fx.cascades > 1
 		l.directional_shadow_fade_start = 0.8
 	moon.shadow_enabled = i >= 1
-	if OS.has_feature("mobile"):  # phones (tile-based GPUs): one small shadow map, hard filter, 60 fps cap, cheap sky radiance
+	if OS.has_feature("mobile"):  # phones (tile-based GPUs): one small shadow map, hard filter, 120 fps cap, cheap sky radiance
 		for l in [sun, moon]:
 			l.directional_shadow_max_distance = MOBILE_SHADOW_M
 		moon.shadow_enabled = false
@@ -523,7 +538,7 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 			sun.shadow_enabled = false
 		RenderingServer.directional_shadow_atlas_set_size(MOBILE_SHADOW_ATLAS, true)
 		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
-		Engine.max_fps = 60
+		Engine.max_fps = 120
 		if env.sky:
 			env.sky.radiance_size = Sky.RADIANCE_SIZE_32
 	if heavy:
@@ -599,7 +614,7 @@ func _adapt_scale(dt: float) -> void:
 		return
 	f.sort()
 	var med: float = f[f.size() / 2]
-	var target := 25.0 if steam_deck() else (18.0 if Engine.max_fps <= 0 else maxf(18.0, 1000.0 / Engine.max_fps * 1.08))  # Deck: its 40 fps aim
+	var target := 25.0 if steam_deck() else (18.0 if Engine.max_fps <= 0 else maxf(8.5, 1000.0 / Engine.max_fps * 1.08))  # Deck: its 40 fps aim
 	_adapt_block = maxf(0.0, _adapt_block - 1.0)
 	if _adapt_check > 0.0 and _adapt_wait <= 0.0:  # the step down just made: did fewer pixels help? (not when script-bound)
 		if med > _adapt_check * 0.95 and _adapt_sc < _adapt_base - 0.001:
@@ -648,7 +663,7 @@ static func render_resolution_scale(choice: String, q: String, renderer: String,
 			if a.begins_with("--mob-h="):
 				return minf(1.0, float(a.get_slice("=", 1)) / maxf(out_h, 1.0))
 		return minf(1.0, (480.0 if q == "Basic" else MOBILE_RENDER_H) / maxf(out_h, 1.0))
-	var target_h: float = {"1080p": 1080.0, "720p": 720.0, "480p": 480.0}.get(choice, out_h)
+	var target_h: float = float(choice.get_slice("x", 1)) if valid_resolution(choice) and choice.contains("x") else float({"1080p": 1080.0, "720p": 720.0, "480p": 480.0}.get(choice, out_h))
 	return clampf(target_h / maxf(out_h, 1.0), 0.25, 2.0)
 
 # First launch (no quality in user://settings.json), desktop: pick the tier from a 2 s frame-time probe on High once the

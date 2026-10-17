@@ -850,7 +850,7 @@ func sing():
 func scenery_tick():
 	if not main.me() or not main.content or inside: return
 	var completed: Array = main.content.st().get("story_completed", [])
-	var projects := [["daycare_mchan", "q_tima_daycare", "DAYCARE · Room to Grow"], ["daycare_main", "q_tima_daycare", "DAYCARE · Room to Grow"], ["conference_bowater", "q_knox_district", "FALLS PARK CONFERENCE DISTRICT"], ["mikes_pizza", "", "MAIN ST MIKE’S PIZZA"], ["store", "", "REEDY RIDES"]]
+	var projects := [["daycare_mchan", "q_tima_daycare", "DAYCARE · Room to Grow"], ["daycare_main", "q_tima_daycare", "DAYCARE · Room to Grow"], ["conference_bowater", "q_knox_district", "FALLS PARK CONFERENCE DISTRICT"], ["mikes_pizza", "", "BELLADINA’S PIZZERIA"], ["store", "", "REEDY RIDES"]]
 	for project in projects:
 		var at: Vector3 = Vector3(store_entry().x, 0, store_entry().z) if project[0] == "store" else main.content.place("story:" + project[0])
 		if project[0] == "store": at = main.ground(Vector2(at.x, at.z))

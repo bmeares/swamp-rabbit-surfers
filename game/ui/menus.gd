@@ -1089,12 +1089,32 @@ func _settings(with_time: bool) -> VBoxContainer:
 	v.add_child(_label("Render resolution"))
 	var resolution := OptionButton.new()
 	resolution.name = "RenderResolution"
-	for choice in main.ENV.RENDER_RESOLUTIONS:
-		resolution.add_item("Auto (adaptive)" if choice == "Auto" else choice)  # b39: Auto lowers the 3D scale a little when the GPU falls behind (env.gd)
-	resolution.selected = main.ENV.RENDER_RESOLUTIONS.find(main.ENV.load_render_resolution())
+	var output := get_window().size
+	var choices: Array = main.ENV.resolution_options(output)
+	var selected: String = main.ENV.load_render_resolution()
+	for choice in choices:
+		resolution.add_item(choice[1]); resolution.set_item_metadata(resolution.item_count - 1, choice[0])
+		if choice[0] == selected: resolution.selected = resolution.item_count - 1
+	# Resolve saved height presets (and a changed monitor aspect ratio) to the
+	# actual dimensions of the current render buffer.
+	if selected != "Auto" and selected != "Native":
+		var scale: float = main.ENV.render_resolution_scale(selected, "High", "mobile", float(output.y), true)
+		var actual := Vector2i(roundi(output.x * scale), roundi(output.y * scale))
+		var exact := "%dx%d" % [actual.x, actual.y]
+		if actual == output:
+			resolution.selected = 0
+		else:
+			var index := -1
+			for i in resolution.item_count:
+				if resolution.get_item_metadata(i) == exact: index = i
+			if index < 0:
+				resolution.add_item("%d × %d" % [actual.x,actual.y]); index = resolution.item_count - 1
+				resolution.set_item_metadata(index,exact)
+			resolution.selected = index
 	resolution.item_selected.connect(func(i):
-		if main.env: main.env.set_render_resolution(main.ENV.RENDER_RESOLUTIONS[i])
-		else: main.ENV.save_render_resolution(main.ENV.RENDER_RESOLUTIONS[i]))
+		var choice: String = resolution.get_item_metadata(i)
+		if main.env: main.env.set_render_resolution(choice)
+		else: main.ENV.save_render_resolution(choice))
 	v.add_child(resolution)
 	# b33: one size for all text and menus (ui/ui_size.gd). "Large" is the Steam Deck default.
 	v.add_child(_label("Text & menu size"))
@@ -1112,6 +1132,13 @@ func _settings(with_time: bool) -> VBoxContainer:
 		fs.button_pressed = DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 		fs.toggled.connect(func(on): DISPLAY.set_fullscreen(on))
 		v.add_child(fs)
+	if DISPLAY.desktop():
+		var monitor := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
+		v.add_child(_label("Monitor: %d × %d · %d Hz · limit 120 FPS" % [monitor.x, monitor.y, roundi(DisplayServer.screen_get_refresh_rate())]))
+		var vsync := CheckButton.new(); vsync.name = "VSync"; vsync.text = "VSync"
+		vsync.button_pressed = DISPLAY.vsync()
+		vsync.toggled.connect(func(on): DISPLAY.set_vsync(on))
+		v.add_child(vsync)
 	var fps := CheckButton.new()
 	fps.name = "FrameRate"
 	fps.text = "Frame rate"
@@ -1582,6 +1609,8 @@ func _open_pause_touch() -> void:
 		close_pause()
 		if main and main.has_method("recover_stuck"):
 			main.recover_stuck())
+	var tools_b: Button = ibutton.call(game_g, "Game tools", "gamepad", func(): main.get_node("GameTools").open())
+	tools_b.name="GameToolsButton"
 	ibutton.call(game_g, "Game updates", "updates", open_updates)
 	ibutton.call(game_g, "Quit to title", "quit", confirm_title)
 	if not main.free_play(): v.add_child(_difficulty_row(dp, min_h))  # b39: Easy / Medium / Hard, any time

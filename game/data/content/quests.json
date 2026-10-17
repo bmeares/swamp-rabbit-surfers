@@ -2022,11 +2022,11 @@
           "time_limit": 450.0,
           "gold_seconds": 255.0,
           "silver_seconds": 330.0,
-          "brief": "Everyone you've helped wants to be at the groundbreaking. Ride to each friend in order, slow to a stop in their marker to pass on the news, and finish at Tina's downtown daycare. Shortcuts and midair hops shave seconds off for Silver and Gold. Seven and a half minutes is plenty; Silver (5:30) and Gold (4:15) are just for fun. Menus pause the clock, and a missed time only means riding it again.",
+          "brief": "Ride to each friend in order and stop in their marker to invite them. Finish with Tina at One City Plaza, then return to Knox. No conversation is needed. Menus pause the clock; retries are free.",
           "checkpoints": [
             {
               "place": "story:mikes_pizza",
-              "label": "Tell Mike at the pizza shop",
+              "label": "Tell Mike at Belladina's Pizzeria",
               "note": "Mike's in. He's baking for the whole crowd.",
               "radius": 10.0,
               "hold_seconds": 1.0
@@ -2039,8 +2039,8 @@
               "hold_seconds": 1.0
             },
             {
-              "place": "story:tour_main",
-              "label": "Tell Shannon on Main Street",
+              "place": "story:shannon_city_hall",
+              "label": "Tell Shannon at City Hall",
               "note": "Shannon's bringing her visitors back for Fall for Greenville.",
               "radius": 10.0,
               "hold_seconds": 1.0
@@ -2053,8 +2053,8 @@
               "hold_seconds": 1.0
             },
             {
-              "place": "story:daycare_main",
-              "label": "Meet Tina at the downtown daycare",
+              "place": "story:tina_one_city_plaza",
+              "label": "Meet Tina at One City Plaza",
               "note": "The whole crew is coming! Tina's daycare kids want to help plant the park.",
               "radius": 10.0,
               "hold_seconds": 1.0
@@ -2071,8 +2071,8 @@
         {
           "type": "service",
           "activity": "district",
-          "place": "story:district_site",
-          "label": "Break ground on the Conference District",
+          "place": "story:conference_plan",
+          "label": "Return to Knox · break ground",
           "mode": "walk",
           "allowed_modes": [
             "walk",

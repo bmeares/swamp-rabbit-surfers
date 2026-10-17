@@ -51,6 +51,8 @@ func run(s) -> void:
 	var qf = s.raw(P + "quests.json")
 	var npcs = s.raw(P + "npcs.json")
 	var dlg = s.raw(P + "dialogue.json")
+	var shortcuts: Dictionary = s.raw("res://explore/shortcuts.json")
+	s.check(not shortcuts.shortcuts.any(func(shortcut): return shortcut.id == "gate_peace_center"), "RiverPlace has no shortcut footbridge through River Walk BCycle")
 	var cs = s.raw(P + "cutscenes.json")
 	var pr = s.raw(P + "photo_requests.json")
 	var places = s.raw(P + "story_places.json")

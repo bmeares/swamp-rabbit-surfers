@@ -1,4 +1,4 @@
-extends SubViewportContainer
+extends TextureRect
 # A full-screen, isolated bike valet scene. Gameplay belongs to bike_valet.gd; this view
 # reads its tickets and positions, so visuals never affect timing or input.
 const GEAR = preload("res://player/gear_visuals.gd")
@@ -24,20 +24,23 @@ func setup(state: Control):
  valet = state
 
 func _ready():
- stretch = true
- stretch_shrink = 1
+ expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+ stretch_mode = TextureRect.STRETCH_SCALE
  texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
  if DisplayServer.get_name() == "headless":
   set_process(false)
   return
  viewport = SubViewport.new()
- viewport.size = Vector2i(size)
+ viewport.size = render_size()
  viewport.scaling_3d_scale = 1.0
  viewport.own_world_3d = true
  viewport.handle_input_locally = false
  viewport.gui_disable_input = true
  viewport.msaa_3d = Viewport.MSAA_4X
  add_child(viewport)
+ texture = viewport.get_texture()
+ resized.connect(update_resolution)
+ get_viewport().size_changed.connect(update_resolution)
  stage = Node3D.new(); viewport.add_child(stage)
  var environment := WorldEnvironment.new()
  var env := Environment.new()
@@ -70,15 +73,26 @@ func _ready():
  text(courier_bike,"",Vector3(0,1.35,0),Color("fff1bd"),.009).name = "CarryTicket"
  text(stage,"YOU",courier.position+Vector3(0,2.2,0),Color("fff1bd"),.0085).name = "CourierTag"
 
+# Render from actual display density, then supersample 2x on each axis.
+# TextureRect lets the render target exceed the layout size (stretch containers
+# force their SubViewport back to layout pixels).
+func render_size() -> Vector2i:
+ var density:=get_viewport().get_stretch_transform().get_scale()*get_global_transform_with_canvas().get_scale()
+ var pixels:=size*density.abs()
+ var scale:=minf(2.0,minf(4096.0/maxf(1,pixels.x),2304.0/maxf(1,pixels.y)))
+ return Vector2i(maxi(2,ceili(pixels.x*scale)),maxi(2,ceili(pixels.y*scale)))
+func update_resolution():
+ if is_instance_valid(viewport): viewport.size=render_size()
+
 func cell(at: Vector2i) -> Vector3:
  return Vector3((float(at.x)-4.0)*STEP,0,(float(at.y)-2.5)*STEP)
 
 func text(parent: Node3D, value: String, at: Vector3, color: Color, pixel := .006) -> Label3D:
  var label := Label3D.new()
  label.text = value; label.position = at
- label.font_size = 42; label.pixel_size = pixel
+ label.font_size = 84; label.pixel_size = pixel*.5
  label.modulate = color; label.outline_modulate = Color("18282b")
- label.outline_size = 8; label.no_depth_test = true
+ label.outline_size = 16; label.no_depth_test = true
  label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
  parent.add_child(label)
  return label

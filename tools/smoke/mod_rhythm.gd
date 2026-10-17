@@ -67,6 +67,7 @@ func run(s) -> void:
 		if s.check(valet != null and valet.name == "BikeValet", "tier %d: Mary opens the festival bike valet" % level):
 			life._process(.1)
 			s.check(life.backing.playing and not life.backing.stream_paused and life.backing.bus=="Music", "valet has looping music on the user Music bus")
+			s.check(float(valet.config.duration) >= 180.0 and int(valet.config.customers) >= 12, "valet has a full multi-minute shift")
 			valet.set_process(false)
 			valet.begin_shift()
 			valet.courier = Vector2i(0,3); valet.interact()

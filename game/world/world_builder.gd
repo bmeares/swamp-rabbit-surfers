@@ -1330,7 +1330,7 @@ var _stream_plan_later_size := -1
 var stream_plan_metrics := {"calls": 0, "replans": 0, "skips": 0, "candidate_checks": 0}
 var pump_budget_ms := STREAM_BUDGET_MS  # main raises it while a loading screen is up (Continue / New game)
 var _queue := []       # [distance, tile] waiting, nearest first
-const HURRY_MS := 8.0  # pump budget while the tiles round the rider (STREAM_NEAR) are still queued: after a teleport
+const HURRY_MS := 2.0  # pump budget while the tiles round the rider (STREAM_NEAR) are still queued: after a teleport
 var _hurry_left := 0   # queued tiles within STREAM_NEAR of a focus point (the queue is nearest first)
 var _pump_spent := false  # the last _pump used its whole budget (_stream_glbs then leaves its instantiate to a calmer frame)
 var _ring_built := false  # the launch's synchronous first ring was built (a later teleport queues instead)
@@ -1490,7 +1490,7 @@ func _pump(budget_ms: float):
 	_cm_rot = 0
 	_cm_reap()
 	if _hurry_left > 0:
-		budget_ms = maxf(budget_ms, 3.0 if preload("res://world/env.gd").steam_deck() else HURRY_MS)
+		budget_ms = minf(budget_ms, HURRY_MS) if pump_budget_ms<=STREAM_BUDGET_MS*2 else budget_ms
 	while Time.get_ticks_usec() - t0 < budget_ms * 1000.0:
 		if _cur.is_empty():
 			if _queue.is_empty():
@@ -1503,7 +1503,7 @@ func _pump(budget_ms: float):
 			_cur = {"k": k, "items": _tile_items(k), "i": 0}
 			_mm_prefetch(k)
 			_cache_prefetch(k)
-			for qi in mini(2, _queue.size()):  # the next tiles' glbs and cached meshes load while this one builds
+			for qi in mini(6, _queue.size()):  # the next tiles' glbs and cached meshes load while this one builds
 				_mm_prefetch(_queue[qi])
 				_cache_prefetch(_queue[qi])
 		_in_pump = true
@@ -1701,6 +1701,9 @@ func _free_step(budget_ms := FREE_STEP_MS):
 		if z[2] >= z[1].size():
 			z[0].free()
 			_zombies.pop_front()
+	jets = jets.filter(func(j): return is_instance_valid(j))
+	mists = mists.filter(func(j): return is_instance_valid(j))
+	windsocks = windsocks.filter(func(j): return is_instance_valid(j))
 	PerfTelemetry.add(&"free_tile", Time.get_ticks_usec() - _pt)
 
 # b39: a freed tile's walk tables (tens of thousands of string keys and small arrays) took 20-40 ms of the main thread to
@@ -2832,7 +2835,7 @@ func _sidewalk_collect(street: MeshInstance3D, k: Vector2i, scan = 0):  # scan: 
 # A tile's raised-walk collider and kerb faces, made after the tile's street meshes joined it. In play the work is
 # staged over frames (_walk_step, WALK_STEP_MS a frame): the face copy, the boundary edges (surface_y each), the
 # concave shape, the kerb mesh. Loading screens, checks and servers run the stages back to back.
-const WALK_STEP_MS := 3.0
+const WALK_STEP_MS := 1.0
 var _walk_defer := 0
 var _walk_q := []  # [{k, state, stage, ...}] flushes in progress, first first
 func _sidewalk_flush(k: Vector2i) -> void:
@@ -2864,7 +2867,7 @@ func _walk_step(budget_ms := WALK_STEP_MS):
 # One stage of a flush; false when it is finished (or its tile is gone). Every stage that grows with the tile is
 # resumable: the face copy (stage 5), the boundary edges (1), and the collider, one ConcavePolygonShape3D of at most
 # WALK_SHAPE_TRIS triangles a call (2): set_faces builds the shape's BVH on the calling thread, 35-50 ms for a whole tile's walks.
-const WALK_SHAPE_TRIS := 3000
+const WALK_SHAPE_TRIS := 600
 func _walk_stage(f: Dictionary) -> bool:
 	var k: Vector2i = f.k
 	var state: Dictionary = f.state
@@ -13524,8 +13527,12 @@ func _dt_stream(focus: Array, sync := false):  # sync: checks / budget < 0, ever
 	var near_r := _dt_tile_near()
 	var switched := false
 	PerfTelemetry.span_begin(&"dt_scan")
-	for k: Vector2i in dt_tiles:
-		var d := _tile_dist(k, focus)
+	var ordered: Array = []
+	for key: Vector2i in dt_tiles: ordered.append([_tile_dist(key, focus), key])
+	ordered.sort_custom(func(a,b): return a[0] < b[0])
+	for candidate in ordered:
+		var k: Vector2i = candidate[1]
+		var d: float = candidate[0]
 		var cur: Array = dt_shown.get(k, ["", null])
 		var want := ""
 		if d < near_r or (cur[0] == "near" and d < near_r + 50.0):
@@ -13541,6 +13548,7 @@ func _dt_stream(focus: Array, sync := false):  # sync: checks / budget < 0, ever
 			PerfTelemetry.span_end(&"dt_prefetch")
 		if want == cur[0]:
 			continue
+		if switched and not sync and pump_budget_ms <= STREAM_BUDGET_MS * 2.0: continue
 		if want == "near" and not sync and (switched or not _dt_ready(k)):
 			if cur[0] == "":  # keep the far mesh until the tile's glbs are loaded
 				want = "far"
@@ -13566,7 +13574,7 @@ func _dt_stream(focus: Array, sync := false):  # sync: checks / budget < 0, ever
 		PerfTelemetry.span_begin(&"dt_activate")
 		dt_shown[k] = [want, _dt_near(k, keep, sync) if want == "near" else _dt_far(k, sync, keep)]
 		PerfTelemetry.span_end(&"dt_activate")
-		switched = switched or want == "near"  # at most one tile's per-building nodes a call (instantiate cost)
+		switched = true  # at most one downtown transition per planner call
 	PerfTelemetry.span_end(&"dt_scan")
 	if sync: _dt_fill(-1.0)
 	PerfTelemetry.span_begin(&"dt_detail")
@@ -13587,7 +13595,7 @@ func _dt_detail_update(sync := false):
 		var want := detail_bubble_radius > 0.0 and d < detail_bubble_radius + (100.0 if had else 50.0)
 		if want == had:
 			continue
-		if want and added and not sync:
+		if want and not sync and (added or not _dt_ready(k)):
 			continue
 		for m: MeshInstance3D in entry[1].find_children("*", "MeshInstance3D", true, false):
 			if m.name.ends_with("_lod1"):
@@ -14017,7 +14025,7 @@ func _glb_track(node: Node3D, kids: Array, loader: Callable):
 # its textures included) and instantiated on a later call once loaded, so streaming it costs the main thread only
 # the instantiate; at most GLB_PER_CALL instantiations per call.
 const GLB_PER_CALL := 1
-const GLB_PREFETCH_M := 220.0
+const GLB_PREFETCH_M := 420.0
 const GLB_DEFER_MAX := 20  # frames a busy pump may hold the instantiate back
 const GLB_SCAN_MAX := 15   # b39
 var _glb_scan_at := Vector2.INF
@@ -14091,9 +14099,6 @@ func _stream_glbs(focus: Array, only := -1, hyst := -1.0, sync := true):
 			if not sync:
 				if inst_left <= 0:
 					continue
-				if _pump_spent and pump_budget_ms <= STREAM_BUDGET_MS * 2.0 and _glb_defer < GLB_DEFER_MAX:
-					_glb_defer += 1  # the tile pump used its whole frame: instantiate on a calmer one
-					continue
 				_glb_defer = 0
 				inst_left -= 1
 			_reloading = not e[0].has_meta("undressed")  # b36: a landmark deferred at boot was never dressed: not a reload
@@ -14121,7 +14126,9 @@ func _stream_glbs(focus: Array, only := -1, hyst := -1.0, sync := true):
 			for k: Node in e[1]:
 				for g: GeometryInstance3D in k.find_children("*", "GeometryInstance3D", true, false):
 					_emissive.erase(g.material_override)
-				k.free()
+				k.visible=false
+				k.process_mode=Node.PROCESS_MODE_DISABLED
+				_zombies.append([k,k.get_children(),0])
 			e[1] = []
 			dirty = true
 	if dirty:
@@ -14820,6 +14827,8 @@ func _far_step(dt: float):
 	far_field.step(_focus(), dt)
 	PerfTelemetry.span_end(&"far_field")
 
+var _stream_lane := 0
+var stream_frame_metrics := {"frames":0,"max_us":0,"overruns":0}
 func _process(dt):
 	if not _boot_complete:
 		return
@@ -14831,27 +14840,45 @@ func _process(dt):
 		PerfTelemetry.span_begin(&"stream_plan")
 		stream(_focus())
 		PerfTelemetry.span_end(&"stream_plan")
-	# Keep streamed scene activation spread across rendered frames instead of
-	# activating several GLBs on each slower tile-planner tick.
+	# One frame allowance shared by streaming producers. Previously tile pumping,
+	# walk BVHs, GLBs, far meshes and downtown each spent their own 2-8 ms in
+	# the same frame. A fast rider kept the urgent 8 ms mode permanently active.
+	var stream_start:=Time.get_ticks_usec()
+	var frame_budget:=3.0 if Engine.max_fps<=60 else 2.0
+	if pump_budget_ms>STREAM_BUDGET_MS*2: frame_budget=pump_budget_ms
 	PerfTelemetry.span_begin(&"pump")
-	_pump(pump_budget_ms)
-	_free_step()
-	if not _pump_spent or _walk_defer >= GLB_DEFER_MAX:  # the tile pump used its whole frame: the walk collider waits
-		_walk_defer = 0
-		_walk_step()
+	# Rotate maintenance first so a continuously busy tile queue cannot starve
+	# collision completion, disposal or downtown replacements.
+	if pump_budget_ms > STREAM_BUDGET_MS * 2.0:
+		# The loading still covers larger batches. Populate scenery before handing
+		# control back instead of carrying play-time pacing into loading screens.
+		_walk_step(3.0)
+		_free_step(1.5)
+		_dt_fill(2.0)
+		if not _bc_late.is_empty(): _bc_late_step(2.0)
+		_stream_glbs(_focus(), -1, -1.0, false)
+		_far_step(dt)
 	else:
-		_walk_defer += 1
+		_stream_lane=(_stream_lane+1)%6
+		match _stream_lane:
+			0: _walk_step(minf(1.0,frame_budget))
+			1: _free_step(minf(.5,frame_budget))
+			2: _dt_fill(minf(1.0,frame_budget))
+			3:
+				if not _bc_late.is_empty(): _bc_late_step(.5)
+			4:
+				PerfTelemetry.span_begin(&"stream_glbs")
+				_stream_glbs(_focus(), -1, -1.0, false)
+				PerfTelemetry.span_end(&"stream_glbs")
+			5: _far_step(dt*6.0)
+	var remaining:=frame_budget-float(Time.get_ticks_usec()-stream_start)/1000.0
+	if remaining>.15: _pump(minf(pump_budget_ms,remaining))
 	PerfTelemetry.span_end(&"pump")
-	_far_step(dt)
-	PerfTelemetry.span_begin(&"stream_glbs")
-	_stream_glbs(_focus(), -1, -1.0, false)
-	PerfTelemetry.span_end(&"stream_glbs")
-	PerfTelemetry.span_begin(&"wb_late")
-	if not _bc_late.is_empty():
-		_bc_late_step(2.0)
-	_dt_fill(DT_FILL_MS)
 	_cache_step()
-	PerfTelemetry.span_end(&"wb_late")
+	stream_frame_metrics.frames+=1
+	var spent:=Time.get_ticks_usec()-stream_start
+	stream_frame_metrics.max_us=maxi(stream_frame_metrics.max_us,spent)
+	if spent>int(frame_budget*1000): stream_frame_metrics.overruns+=1
 	_lobby_t -= dt
 	if _lobby_t <= 0.0:
 		_lobby_t = 0.3
@@ -15665,7 +15692,7 @@ func _find_bridges(w: Dictionary):
 func _authored_eugenia(bridge: Array) -> bool:
 	# Keep stable bridge indices for saved landmarks; suppress both the generic
 	# truss and its height override where FallsDistrict owns the crossing.
-	return (bridge[4] as Vector2).distance_to(Vector2(-57.2,-96.35)) < 28.0
+	return Rect2(Vector2(-225,-275),Vector2(255,325)).has_point(bridge[4])
 
 func _on_bridge(p: Vector2, lateral := 3.5) -> int:  # index into trail_bridges, -1 if p is not on one
 	for i in trail_bridges.size():

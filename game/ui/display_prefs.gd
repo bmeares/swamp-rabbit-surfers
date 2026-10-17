@@ -20,6 +20,9 @@ const CURSOR_WAKE_PX := 6.0      # accumulated real mouse travel that shows the 
 var cursor_hidden := false       # we hid it (checks read this)
 var _mouse_idle := 0.0
 var _wake := 0.0
+var pause_cursor: Texture2D
+var pause_cursor_active := false
+var previous_mouse_mode := Input.MOUSE_MODE_VISIBLE
 
 static func read() -> Dictionary:
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else null
@@ -42,6 +45,13 @@ static func set_fullscreen(on: bool):
 	if desktop():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
 
+static func vsync() -> bool:
+	return bool(read().get("vsync", true))
+
+static func set_vsync(on: bool):
+	write("vsync", on)
+	if desktop(): DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if on else DisplayServer.VSYNC_DISABLED)
+
 static func show_fps() -> bool:
 	var prefs := read()
 	return int(prefs.get("display_version", 0)) >= 3 and bool(prefs.get("show_fps", false))
@@ -59,6 +69,8 @@ func _init():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 func _ready():
+	Engine.max_fps = 120
+	if desktop(): DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync() else DisplayServer.VSYNC_DISABLED)
 	migrate()
 	if desktop() and "--fullscreen" not in OS.get_cmdline_args() and "--windowed" not in OS.get_cmdline_args():
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen() else DisplayServer.WINDOW_MODE_WINDOWED
@@ -119,7 +131,32 @@ func _show_cursor():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	cursor_hidden = false
 
+func _pause_cursor() -> bool:
+	var menu := get_parent()
+	var active: bool = OS.get_name() == "Linux" and desktop() and is_instance_valid(menu.pause_ui)
+	if active:
+		if not pause_cursor_active:
+			previous_mouse_mode = Input.mouse_mode
+			if pause_cursor == null:
+				var image := Image.new()
+				image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="48" viewBox="0 0 40 48"><path d="M4 3L33 29L20 30L15 43L4 3Z" fill="#f4e8ce" stroke="#163c38" stroke-width="3" stroke-linejoin="round"/><path d="M9 14L14 32L18 26L25 26Z" fill="#4f9c89"/></svg>')
+				pause_cursor = ImageTexture.create_from_image(image)
+			Input.set_custom_mouse_cursor(pause_cursor, Input.CURSOR_ARROW, Vector2(4,3))
+			Input.set_custom_mouse_cursor(pause_cursor, Input.CURSOR_POINTING_HAND, Vector2(4,3))
+			pause_cursor_active = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		cursor_hidden = false; _mouse_idle = 0.0
+		return true
+	if pause_cursor_active:
+		Input.set_custom_mouse_cursor(null)
+		Input.set_custom_mouse_cursor(null, Input.CURSOR_POINTING_HAND)
+		pause_cursor_active = false
+		Input.mouse_mode = previous_mouse_mode
+		cursor_hidden = previous_mouse_mode == Input.MOUSE_MODE_HIDDEN
+	return false
+
 func _cursor(dt: float):
+	if _pause_cursor(): return
 	_wake = maxf(0.0, _wake - 40.0 * dt)  # slow drift never adds up to a wake
 	if not cursor_autohide():
 		if cursor_hidden:  # left fullscreen: give the cursor back

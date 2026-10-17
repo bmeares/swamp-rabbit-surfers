@@ -53,7 +53,7 @@ func run():
   valet.interact(); valet.courier=Vector2i(8,3); valet._input(space)
   check(valet.served==1 and not valet.tutorial and first.state=="done","Space returns the matching bike and starts the timed shift")
   var guard:=0
-  while not valet.finished and guard<2000:
+  while not valet.finished and guard<5000:
    if valet.route.is_empty(): valet.go_to_task()
    valet._process(.14)
    guard+=1
@@ -63,7 +63,7 @@ func run():
  var main:=MainStub.new(); root.add_child(main)
  var life:=LifeStub.new(); life.main=main; root.add_child(life)
  var idle=script.new(); idle.life=life; root.add_child(idle); idle.set_process(false); idle.begin_shift()
- idle.tutorial=false; idle.tick(96); await process_frame
+ idle.tutorial=false; idle.tick(float(idle.config.duration)+1.0); await process_frame
  check(idle.finished and not life.result.passed and idle.served==0,"ignoring the queue expires requests and fails the shift")
  idle.queue_free(); life.queue_free(); main.queue_free()
  print("VALET DONE failures=",failures); quit(1 if failures else 0)

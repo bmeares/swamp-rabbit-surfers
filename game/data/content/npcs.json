@@ -1527,12 +1527,12 @@
       "outfit_style": "business",
       "hair": "long",
       "face": "angular",
-      "home": "story:tour_main",
+      "home": "story:shannon_city_hall",
       "schedule": [
         {
           "start_hour": 0,
           "end_hour": 24,
-          "place": "story:tour_main"
+          "place": "story:shannon_city_hall"
         }
       ],
       "personality": "City manager coordinating a visit by delegates from Boston and Harvard.",
@@ -1564,12 +1564,12 @@
       "outfit_style": "business",
       "hair": "bob",
       "face": "oval",
-      "home": "story:daycare_main",
+      "home": "story:tina_one_city_plaza",
       "schedule": [
         {
           "start_hour": 0,
           "end_hour": 24,
-          "place": "story:daycare_main"
+          "place": "story:tina_one_city_plaza"
         }
       ],
       "personality": "City councilor working with families to open neighborhood daycares.",

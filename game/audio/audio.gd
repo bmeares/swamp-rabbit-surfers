@@ -1027,6 +1027,19 @@ func _buses(m: Node, pos: Vector3):
 			elif b != trolley and d < 40.0:
 				play_event("bus_door", node.global_position + node.global_basis * Vector3(1.9, 1.5, -4.7))
 
+func walking_surface(collider: Node, point: Vector3) -> String:
+	# Road decks are asphalt even if the collider's ancestors say bridge/deck.
+	var main: Node = _main()
+	var world: Node = main.get_node_or_null("World") if main else null
+	if world and world.terrain:
+		var xz := Vector2(point.x, point.z)
+		if world.terrain.s_main_in_arch(xz, 0.0, 22.0) and absf(point.y - world.terrain.s_main_bridge_grade(xz).x) < 1.4: return "asphalt"
+	if world and world.has_method("bridge_deck_top"):
+		var road_y: float = world.bridge_deck_top(Vector2(point.x,point.z))
+		if is_finite(road_y) and absf(point.y-road_y)<1.4: return "asphalt"
+	var sampled := surface_of(collider)
+	return sampled if sampled not in ["", "terrain"] else ("asphalt" if sampled == "" else ground_surface(point))
+
 func _rider(p: Node3D, dt: float):
 	var floor: bool = p.is_on_floor() and not bool(p.get("parked")) and not is_instance_valid(p.get("carried_by"))
 	if not floor: _stop_ground_rider_loops()
@@ -1039,9 +1052,7 @@ func _rider(p: Node3D, dt: float):
 		q.exclude = [p.get_rid()]
 		var hit: Dictionary = preload("res://world/ground_ray.gd").intersect(p.get_world_3d().direct_space_state, q)
 		if hit:
-			var s := surface_of(hit.collider)
-			var sampled: String = s if s not in ["", "terrain"] else ("asphalt" if s == "" else ground_surface(p.global_position))
-			_surface_sample(sampled, float(probe_stride) / float(Engine.physics_ticks_per_second))
+			_surface_sample(walking_surface(hit.collider, p.global_position), float(probe_stride) / float(Engine.physics_ticks_per_second))
 	var fuel: float = p.fuel
 	var st := rider_state({"mode": p.mode, "speed": p.speed, "top": p.MODES[p.mode].speed, "throttle": p.throttle, "sprinting": p.sprinting,
 		"stamina": p.stamina, "floor": floor, "surface": surface, "thrust": p.mode == "jetpack" and fuel < _last.get("fuel", fuel), "thr": p.thr})

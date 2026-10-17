@@ -49,8 +49,8 @@ func run(smoke) -> void:
 	for gr in pu.find_children("*", "GridContainer", true, false):
 		var prev: Node = gr.get_parent().get_child(gr.get_index() - 1) if gr.get_index() > 0 else null
 		if gr.is_visible_in_tree() and prev and str(prev.name).ends_with("Section"): game_btns += gr.get_children().filter(func(b): return b is Button).size()
-	s.check(game_btns <= 11 and pu.find_child("ScrapbookButton", true, false) != null and pu.find_child("JournalButton", true, false) == null,
-		"pause Game tab: %d buttons, one Scrapbook" % game_btns)
+	s.check(game_btns <= 12 and pu.find_child("GameToolsButton", true, false) != null and pu.find_child("ScrapbookButton", true, false) != null and pu.find_child("JournalButton", true, false) == null,
+		"pause Game tab: %d buttons, one Scrapbook and Game tools" % game_btns)
 	var sb: Control = host.menus.open_scrapbook()
 	await s.frames(3)
 	if s.check(sb != null and sb.is_visible_in_tree(), "scrapbook: opens over the pause menu"):

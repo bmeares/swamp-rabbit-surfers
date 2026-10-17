@@ -298,59 +298,22 @@
     "pre:q_knox_district": {
       "title": "The final chapter",
       "actors": [
-        "main_st_mike",
-        "steve_eager",
-        "shannon_lavrine",
-        "mary_mcgowan",
-        "tima_belge"
+        "knox_white"
       ],
       "lines": [
         {
           "speaker": "knox_white",
           "anim": "wave",
           "shot": "crane",
-          "text": "So you're the newcomer everyone keeps telling me about. Some friends of yours wanted to be here for this."
-        },
-        {
-          "speaker": "main_st_mike",
-          "anim": "wave",
-          "text": "Told you word gets around on Main."
-        },
-        {
-          "speaker": "steve_eager",
-          "text": "I'll bring my guitar to the groundbreaking. Just a little background music this time."
-        },
-        {
-          "speaker": "shannon_lavrine",
-          "text": "And I'll bring the site plan."
-        },
-        {
-          "speaker": "mary_mcgowan",
-          "text": "And a float for the ribbon-cutting."
-        },
-        {
-          "speaker": "tima_belge",
-          "text": "And a play yard full of kids who want to plant trees."
+          "text": "You've fed neighbors, played the stage, guided visitors, helped at the bike valet and helped families. I have one last project for you: the Falls Park Conference District."
         },
         {
           "speaker": "knox_white",
-          "text": "You fed neighbors, played the stage, guided visitors, helped at the bike valet and helped families. Every one of those mattered."
-        },
-        {
-          "speaker": "shannon_lavrine",
-          "text": "Which brings us to the very last line on the city's list: the Falls Park Conference District."
+          "text": "Behind the Grand Bohemian, six acres of surface parking can become a conference center, homes and more park, with the cars underground."
         },
         {
           "speaker": "knox_white",
-          "text": "Right behind the Grand Bohemian there are six acres of surface parking. Some of the most valuable land in Greenville, next to our best park, and all it holds is parked cars."
-        },
-        {
-          "speaker": "knox_white",
-          "text": "We'll put that land to work. The cars go underground, into a 1,250-space garage that replaces acres of surface parking. Above it: the Falls Park Conference Center, a hotel, offices, homes, and more Falls Park for everyone."
-        },
-        {
-          "speaker": "knox_white",
-          "text": "It's the biggest job yet. Round up the crew, then meet me at the lot on Falls Street. Take it one step at a time; nothing you finish gets lost."
+          "text": "First, round up Mike, Steve, Shannon, Mary and Tina. Ride into each marker and stop briefly to invite them. Then come back to me, and we'll break ground together."
         }
       ]
     },

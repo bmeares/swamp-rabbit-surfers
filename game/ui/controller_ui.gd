@@ -47,8 +47,8 @@ static func _share_menu_bindings():
 				event.device = -1
 
 func screen() -> Node:
-	var console := get_node_or_null("/root/Main/DeveloperConsole")
-	if console and console.is_open(): return console.panel
+	var tools := get_node_or_null("/root/Main/GameTools")
+	if tools and tools.is_open(): return tools.panel
 	var updater := get_node_or_null("/root/GameUpdate")
 	if updater and is_instance_valid(updater.panel): return updater.panel
 	var guest_wardrobe := get_tree().get_first_node_in_group("coop_wardrobe")

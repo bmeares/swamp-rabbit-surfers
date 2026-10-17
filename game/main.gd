@@ -577,9 +577,9 @@ func _start(responsive := false):
 		ring.position = p + Vector3.UP * 0.2
 		add_child(ring)
 	_hud()
-	var console := preload("res://debug/developer_console.gd").new()
-	console.main = self
-	add_child(console)
+	var tools := preload("res://debug/game_tools.gd").new()
+	tools.main = self
+	add_child(tools)
 	world_ready = true
 
 # b36: an optional system's script that fails to compile (an agent mid-edit, a bad patch) must not abort _start before the

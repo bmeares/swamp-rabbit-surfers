@@ -41,6 +41,13 @@ func run(smoke) -> void:
 	# b40 FINALE: the finale opens Fall for Greenville (a story hold on the real event, Main St closed, a closing shot on it)
 	var ev: Node = host.get_node_or_null("/root/Events")
 	var cs = host._ensure_cutscenes()
+	var intro: Dictionary = cs.scenes["pre:q_knox_district"]
+	s.check(intro.actors == ["knox_white"] and intro.lines.all(func(line): return line.speaker == "knox_white"), "Knox's first scene contains only Knox and the rider")
+	host.save.quests = {"q_knox_district": {"step": 0, "n": 0.0}}
+	s.check(c.gathering_crew("mary_mcgowan") and c.gathering_crew("tima_belge") and not c.gathering_crew("knox_white"), "gathering disables crew conversations but keeps Knox available")
+	host.save.quests.q_knox_district.step = 1
+	s.check(not c.gathering_crew("mary_mcgowan") and cs.scenes["district:groundbreaking"].actors.size() == 6, "crew dialogue returns for the group groundbreaking")
+	host.save.quests = {}
 	var fin: Dictionary = cs.scenes.get("finale", {})
 	if ev and ev.has_method("hold_story_festival"):
 		var held: bool = ev.hold_story_festival(str(fin.get("festival", "")))

@@ -897,8 +897,19 @@ func _wander(dt: float):
 # --- dialogue ------------------------------------------------------------------------------
 
 # b39 CAST: chat = true skips the Accept greeting and opens the giver's own conversation (photo requests, gifts, catch-up).
+# The invitation leg completes by visiting markers. Keep conversations from
+# stealing the action prompt or stopping riders at every friend.
+func gathering_crew(id: String) -> bool:
+	if id not in ["main_st_mike", "steve_eager", "shannon_lavrine", "mary_mcgowan", "tima_belge"]: return false
+	var quest: Dictionary = st().get("quests", {}).get("q_knox_district", {})
+	return not quest.is_empty() and int(quest.get("step", -1)) == 0
+
 func open_talk(id: String, chat := false):
 	if preload("res://party/input_guard.gd").competition_active(main): return
+	if gathering_crew(id): return
+	if id == "knox_white" and int(st().quests.get("q_knox_district", {}).get("step", -1)) == 1 and main.world_missions:
+		main.world_missions.use_step("q_knox_district")
+		return
 	var cs = main.get("cutscenes")  # b34: a story mission's scene plays before the giver offers it (once)
 	if cs and cs.pre_for(id) != "":
 		var pre: String = cs.pre_for(id)
@@ -1219,6 +1230,7 @@ func refresh_npc_tags():
 func npc_prompt(p: Node3D) -> String:
 	if talk.visible or p == null: return ""
 	for id in npcs:
+		if gathering_crew(id): continue
 		if npcs[id].global_position.distance_to(p.global_position) < TALK_R:
 			var n := npc(id)
 			var what := "talk"
@@ -3001,6 +3013,7 @@ func use(p: Node3D) -> bool:
 			main.msg = "Honor Tower: 98 ft up over the Reedy. F to ride down."
 			return true
 	for id in npcs:
+		if gathering_crew(id): continue
 		if npcs[id].global_position.distance_to(p.global_position) < TALK_R:
 			open_talk(id)
 			return true

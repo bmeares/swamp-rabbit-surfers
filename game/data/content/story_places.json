@@ -1,9 +1,13 @@
 {
   "mikes_pizza": {
-    "name": "Main St Mike’s Pizza",
+    "name": "Belladina's Pizzeria · 9 W Washington St",
     "xz": [
-      36,
-      -210
+      139,
+      -600
+    ],
+    "face_xz": [
+      142,
+      -607
     ]
   },
   "pizza_5": {
@@ -540,5 +544,28 @@
     ],
     "underpass": true,
     "note": "Trail shoulder inside the Main Street underpass, on the trail bed rather than the street deck."
+  },
+  "tina_one_city_plaza": {
+    "name": "One City Plaza · Tina Belge",
+    "xz": [
+      164.0,
+      -716.0
+    ],
+    "face_xz": [
+      171.0,
+      -713.0
+    ],
+    "note": "Tina meets riders in the paved One City Plaza forecourt. Daycare delivery destinations keep their existing keys."
+  },
+  "shannon_city_hall": {
+    "name": "City Hall · Shannon Lavrin",
+    "xz": [
+      83,
+      -326
+    ],
+    "face_xz": [
+      92,
+      -323
+    ]
   }
 }
