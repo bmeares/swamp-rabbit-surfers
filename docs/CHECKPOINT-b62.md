@@ -133,3 +133,15 @@ The installed Linux launcher mounts its signed content and reaches gameplay in
 release binaries; no command-line resource-path overrides are used (the Mac
 template disables those). Mac restores the player's original profile afterward.
 Logs: `build/b62-native-export/` and `/tmp/srs-b62-linux-installed-content.log`.
+
+Published 2.34.0 at https://bmeares.com/greenville/ on signed `stable-abi4.json`.
+Production commits `5c08ba0` and `4c425ef` are pushed to main. Public HTTPS
+verification checks the ABI-4 signature, byte counts and SHA-256 for all three
+content packs and four installers, the landing page's version/notes/downloads,
+and both earlier channels' signed fresh-installer notices. All pass
+(`build/b62-public-verify.log`, `build/b62-updater-published.log`). This is the
+first ABI-4 release, so there are no same-engine patch bases yet; downloads use
+verified full content. ABI-2/3 boundary files remain byte-identical and their
+channel content versions remain 2.19.1/2.33.0. Mac profile restoration is verified
+and the hardware lock is released. All 8,039 production hashes still match after
+publication (`build/b62-published-fingerprints.log`).
