@@ -101,3 +101,35 @@ at 2,685 ms and playable world at 15,894 ms, then enters Mary's real underpass
 location and the Artisphere valet. Player userdata starts empty and is restored
 afterward. These cache conditions differ from the first cold run; no direct
 speedup ratio is claimed. Evidence: `build/b62-native-final/`.
+
+Full exports and package/dependency checks pass for all four published platforms.
+The initial Android export identified missing Build-Tools 36.1.0; installing that
+engine requirement resolves it. The release-binary updater suite passes signed
+downloads, cancellation, mounting, cumulative patches/fallback, repair, rollback,
+failed-boot recovery, legacy installer banners and nonblocking timeout on ABI 4.
+Cleanup checks cover both updates2 and updates3 while preserving unrelated files.
+
+An actual exported-app check caught a Godot 4.8 beta1 universal Mac exporter bug:
+it selects the opposite debug/release engine slices. The reproducible template
+workaround and official source link are in the native build README. Final Mac
+archive checks compare both engine Mach-O UUIDs to the official release payloads,
+require the release Terrain3D framework, and reject unsealed app-root files.
+Workaround metadata lives in the template ZIP comment. An exported universal
+release app reaches playable Low world from an empty profile in 64,336 ms,
+including cold shader setup, with no extension-load or script failures. This is
+separate from the faster editor/import-cache timing above.
+
+Small launchers assemble and Android signing passes. Mac is refreshed from the
+same launcher staging tree after the signing-layout correction, with the Steam
+assets restored. Linux's archive is refreshed for its current validation README.
+Source provenance and archive checksums are refreshed afterward. Steam artwork and
+metadata are verified inside all three desktop archives. Publication uses these
+final artifacts, not the initial Mac QA archive.
+
+The exact final small Mac installer passes `codesign --verify --deep --strict`
+and reaches gameplay with its signature-verified content selection in 74,080 ms.
+The installed Linux launcher mounts its signed content and reaches gameplay in
+19,497 ms headless. Both tests start with isolated userdata and execute the real
+release binaries; no command-line resource-path overrides are used (the Mac
+template disables those). Mac restores the player's original profile afterward.
+Logs: `build/b62-native-export/` and `/tmp/srs-b62-linux-installed-content.log`.

@@ -13,5 +13,6 @@ for path in paths:
     # Preserve source/UID; Godot regenerates destinations and native compression variants.
     head = text.split('[params]', 1)[0]
     text = head + '[params]\n\ncompress/high_quality=false\ncompress/hdr_compression=1\ncompress/normal_map=%d\ncompress/channel_pack=0\nroughness/mode=0\nroughness/src_normal=""\nstreaming/min_lod_override=0\nstreaming/max_lod_override=0\n' % (1 if '_normal' in path.name else 2)
-    path.write_text(text)
+    if path.read_text() != text:
+        path.write_text(text)
 print('STREAMING configured',len(paths),'world textures; UI imports unchanged')

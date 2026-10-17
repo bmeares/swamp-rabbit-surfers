@@ -36,3 +36,15 @@ boundary manifest. Terrain3D retains its existing MIT license.
 Before importing a fresh Godot 4.8 game checkout, run
 `python3 tools/configure_texture_streaming.py --write`. It selects world textures for the
 new `streamed_texture_2d` importer without converting UI images.
+
+Godot 4.8 beta1's universal macOS exporter has an inverted selection check in
+[export_plugin.cpp](https://github.com/godotengine/godot/blob/4d10419ca/platform/macos/export/export_plugin.cpp#L2315).
+It skips the requested release slices and merges the debug slices, while copying
+release extensions. A native exported-app test caught the resulting missing debug
+framework. `tools/prepare_macos_template.py` works around that exact beta by swapping
+the debug/release entry names in the installed template ZIP. It preserves all
+official engine payload bytes, retains the original ZIP as
+`macos.official-beta1.zip`, and verifies payload hashes on subsequent runs.
+Both release builders invoke it before export; Godot still assembles and signs
+the app normally. Remove this version-specific workaround when upgrading beyond
+beta1. Android exports also require SDK Build-Tools 36.1.0 with this engine.

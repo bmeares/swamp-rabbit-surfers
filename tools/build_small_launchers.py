@@ -7,6 +7,8 @@ from pathlib import Path
 import argparse,hashlib,json,os,re,shutil,subprocess,tarfile,tempfile,zipfile
 from check_engine import check_engine
 check_engine()
+from prepare_macos_template import prepare
+prepare()
 from steam_assets import stage as stage_steam, add_to_zip as zip_steam
 ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser();p.add_argument('--build',required=True);a=p.parse_args()
@@ -66,6 +68,7 @@ run(['python','assets-src/shrink/repack_apk.py',str(out/'android/launcher-raw.ap
 (out/'android/launcher-raw.apk.idsig').unlink(missing_ok=True)
 stage_steam(out/'linux')
 zip_steam(mac)
+run(['python3','tools/check_macos_export.py',str(mac)],'launcher-macOS-verify.log')
 with tarfile.open(out/f'swamp_rabbit_surfers-{version}-linux.tar.gz','w:gz') as z:z.add(out/'linux',arcname='SwampRabbitSurfers')
 for f in [mac,apk]:
  with zipfile.ZipFile(f) as z:assert z.testzip() is None
