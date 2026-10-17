@@ -23,7 +23,7 @@ func run():
 	main.save={"free_play":false,"position":[1000000,0,1000000]}
 	check(main._startup_focus()==unity,"saved coordinates outside the playable focus use default spawn")
 	main._party_launch={"kind":"race","course":"falls"}
-	check(main._startup_focus()==Vector2(-130,-181.9),"Party race prepares its selected course instead of loading Unity Park first")
+	check(main._startup_focus()==main.competitive_party().COURSES.falls.points[0],"Party race prepares its selected course instead of loading Unity Park first")
 	main._party_launch={"kind":"bumper","course":"falls"}
 	check(main._startup_focus()==Vector2(51,-87),"bumper prepares Falls Tower directly")
 	main._party_launch={"kind":"shootout","course":"unity"}
@@ -50,6 +50,7 @@ func run():
 	check(main.SAVE=="user://slot_3.json" and main.save.appearance==slot.appearance and int(main.save.difficulty)==2,"slot selection preserves wardrobe appearance and Story difficulty")
 	check(main.econ.is_empty(),"initial slot selection clears previous economy state")
 	check(int(JSON.parse_string(FileAccess.get_file_as_string("user://slots.json")).active)==3,"selected slot index persists")
+	await main._boot_wait()
 	main.free()
 	print("STARTUP DONE failures=",failures)
 	quit(1 if failures else 0)

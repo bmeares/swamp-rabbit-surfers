@@ -132,6 +132,12 @@ func _ready():
 		t.theme_type_variation = "ChipButton"
 		t.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tab_buttons[key] = t
+	var travel_tip := Label.new()
+	travel_tip.name = "TravelUpgradeTip"
+	travel_tip.text = "Get around Greenville faster: buy permanent upgrades in Gear. Smooth-Roll Bearings and Trail Stride let you sprint longer; the Trail Flask and Cotton-tail Recovery refill your energy faster. Purchased Gear upgrades apply automatically."
+	travel_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	travel_tip.add_theme_color_override("font_color", Color("ffe3a0"))
+	content.add_child(travel_tip)
 	# b40 MOVE: the preview sits in a box with a padlock overlay for items that aren't unlocked yet (dimmed model)
 	var box := Control.new()
 	box.name = "PreviewBox"

@@ -138,16 +138,25 @@ func _clear():
 	mode = ""
 	anchor = Vector3.INF
 
-# Footing: a resident's (content._walk_y: the ground, or a walkable collider within 12 m above it). Where that is not
-# level with ref_y (the Liberty Bridge deck stands ~17 m over the gorge floor, beyond _walk_y's reach) they keep ref_y,
-# the level they walk at (no extra ray: straight-down rays into the gorge logged non-finite normal warnings).
+# Follow the actual surface at each slot. The old ref_y fallback held people in the air
+# after a slope or when the player's body origin was above their feet. A short ray from
+# their current floor also finds elevated bridge decks beyond _walk_y's terrain range.
 func _ground(at: Vector3, ref_y: float) -> Vector3:
-	var p: Node3D = content.main.me()
-	if not is_finite(ref_y): ref_y = p.global_position.y if p else 0.0
-	if not (is_finite(at.x) and is_finite(at.z)): return Vector3(0, ref_y, 0)
+	if not at.is_finite(): return Vector3.INF
 	var g: Vector3 = content._walk_y(Vector2(at.x, at.z))
-	if g.is_finite() and absf(g.y - ref_y) < 1.5: return g
-	return Vector3(at.x, ref_y, at.z)
+	if not g.is_finite(): return Vector3.INF
+	if is_finite(ref_y) and content.is_inside_tree():
+		var query := PhysicsRayQueryParameters3D.create(
+			Vector3(at.x, ref_y + 1.0, at.z), Vector3(at.x, minf(g.y, ref_y) - 1.0, at.z))
+		query.collide_with_areas = false
+		# Delegates are visual nodes. Exclude rider bodies from their footing.
+		var excluded: Array[RID] = []
+		for rider in content.main.players.get_children():
+			if rider is CollisionObject3D: excluded.append(rider.get_rid())
+		query.exclude = excluded
+		var hit := preload("res://world/ground_ray.gd").intersect(content.get_viewport().world_3d.direct_space_state, query)
+		if hit and hit.normal.y > 0.6: return hit.position
+	return g
 
 func _follow(p: Node3D, dt: float):
 	var fwd := -p.global_basis.z
@@ -164,9 +173,12 @@ func _follow(p: Node3D, dt: float):
 		var goal: Vector3 = p.global_position + side * s.x - fwd * s.y
 		var d := Vector2(goal.x - a.global_position.x, goal.z - a.global_position.z)
 		if not d.is_finite() or d.length() > SNAP_M:
-			a.global_position = _ground(p.global_position - fwd * (6.0 + s.y) + side * s.x, p.global_position.y)
+			var landing := _ground(p.global_position - fwd * (6.0 + s.y) + side * s.x, p.global_position.y)
+			if landing.is_finite(): a.global_position = landing
 			continue
-		if d.length() < 0.3:  # in its place: face the rider
+		if d.length() < 0.3:  # in its place: face the rider, and refresh footing as tiles stream in
+			var footing := _ground(a.global_position, a.global_position.y)
+			if footing.is_finite(): a.global_position = footing
 			var to: Vector3 = p.global_position - a.global_position
 			if Vector2(to.x, to.z).length() > 0.3: a.rotation.y = lerp_angle(a.rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-5.0 * dt))
 			_clip(a, "idle")
@@ -203,7 +215,11 @@ func _step(a: Node3D, d: Vector2, v: float, dt: float, p: Node3D):
 		return
 	var mv := d.normalized() * minf(v * dt, d.length())
 	var at := a.global_position + Vector3(mv.x, 0.0, mv.y)
-	a.global_position = _ground(at, a.global_position.y)
+	var footing := _ground(at, a.global_position.y)
+	if not footing.is_finite():
+		_clip(a, "idle")
+		return
+	a.global_position = footing
 	a.rotation.y = atan2(-mv.x, -mv.y)
 	_clip(a, "walk")
 	var ap: AnimationPlayer = _anim(a)

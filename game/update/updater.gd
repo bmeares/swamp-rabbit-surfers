@@ -3,10 +3,10 @@ extends Node
 # an installer when changing it, autoloads, engine, permissions or native libraries.
 # ABI 3 (b40): per-ABI channel file, signed launch banner, kept (not deleted) packs after a failed launch,
 # user://updates3/, Windows reads the channel for messages. See docs/CHECKPOINT-b40-abi3.md.
-const ABI := 3
+const ABI := 4
 const BASE := "https://bmeares.com/greenville/update/"
-const DIR := "user://updates3/"
-const LEGACY_DIRS := ["user://updates2/"]
+const DIR := "user://updates4/"
+const LEGACY_DIRS := ["user://updates2/", "user://updates3/"]
 const ACTIVE := DIR + "active.json"
 const TRIAL := DIR + "starting"
 const FAILED := DIR + "failed.json"        # a selection that did not reach the title; its pack is kept

@@ -5,13 +5,14 @@ along the Swamp Rabbit Trail, earn Rabbit Bucks in mini-games at real landmarks,
 
 ## Open it
 
-1. Install Godot 4.7.2 (standard build, not .NET).
+1. Install Godot 4.8 beta 1 (standard build, not .NET).
 2. Godot Project Manager -> Import -> pick `game/project.godot`. The first import of `game/assets/models/` takes a minute.
 3. Press F5 (main scene `main.tscn`): the title screen offers Continue, New Game, Co-op (Host / Join), Wardrobe, Settings, Quit.
 4. Export: Project -> Export has Linux, Windows, macOS, Android and iOS presets (`game/export_presets.cfg`: all resources
    plus `*.json,*.bin` for `game/data` and the `game/assets/v2` catalogs; Terrain3D libraries exist for every preset's
-   platform, Android arm64 only). Install the 4.7.2 export templates from the editor first (none on the dev box, so
-   `tools/check_presets.gd` validates the presets statically); Android also needs the SDK/JDK, iOS a Mac and the
+   platform, Android arm64 only). Install the 4.8 beta 1 export templates first. The published Linux, Windows,
+   macOS and Android builds use the [patched Terrain3D bindings](tools/native/README.md); iOS is not validated for 4.8.
+   Android also needs the SDK/JDK, iOS a Mac and the
    App Store team id (`application/app_store_team_id`, empty in the preset).
 
 ## Controls
@@ -125,8 +126,8 @@ Several files of the same place (`import_field.py a.m4a b.m4a --as river_falls_n
   Greenlink buses and the trolley roll softly when moving within 80 m (electric: quiet at the stops), the
   trolley rings its bell as it pulls away; one noon peal from the nearest church or bell tower.
 - Rider: pedal/chain pitched by cadence, freehub clicks when coasting, tires by surface (boards on bridges
-  and decks, brick on Main St, mulch/grass off-road, else asphalt), breathing that goes hard when sprinting or
-  low on stamina, footsteps by surface, jetpack thrust, propeller pitched by throttle, touchdown thump.
+  and decks, brick on Main St, mulch/grass off-road, else asphalt), footsteps by surface, jetpack thrust, propeller
+  pitched by throttle, touchdown thump. Sprint and stamina recovery are silent.
   **B** rings the bicycle bell. Events: coins, quest complete, new find, photo shutter, hammock creak, UI clicks;
   code can call `Audio.play_event("coin_pickup")` (optionally with a Vector3 position). Also
   `fireworks_burst` (3 variants, positional, heard to 3 km), `thunder_distant` (3 variants), and a Fluor Field
@@ -203,3 +204,34 @@ from Overpass. Map projection and trail compression are explained in `tools/osm/
 | `docs/` | `DESIGN.md` (decisions), `ASSET_SPEC.md` (Blender -> Godot contract) | coordinator (Fable) with Bennett |
 
 Agents coordinate through `.claude/mailbox/game-v1/`.
+
+## Recording tools
+
+The hidden developer console opens with **Ctrl+Shift+F10** in a loaded single-player game; Escape closes it.
+Use `missions` to list quest IDs and steps, `mission 3 2` to jump to Shannon’s second step,
+`mission 1` to replay Mike’s pizza mission, `bucks 5000` to add Rabbit Bucks, or `bucks set 1200`
+to set the balance. `goto story:mikes_pizza` travels to a named place. `help` lists the commands.
+Mission steps start at 1. State edits save to the current slot; the first edit keeps its original file
+as `<slot>.console-backup` in the save folder. Story jumps set earlier chapters complete and reset
+later chapters so dialogue and objectives follow the chosen chapter. Use a separate slot for recording.
+
+Desktop download archives include a `Steam/` folder with the existing cover, portrait, hero and icon,
+portable shortcut metadata, and instructions. On Linux/Steam Deck, exit Steam and run
+`bash Steam/add-to-steam.sh` inside the extracted game folder, then restart Steam.
+
+The engine and export templates are pinned to **Godot 4.8 beta 1** in `.godot-version` and checked by release tools.
+The [4.8 beta changelog](https://godotengine.org/article/dev-snapshot-godot-4-8-beta-1/) includes mip-level texture streaming.
+World foliage impostors, surface grain and clouds use streaming with a 512 MB budget; UI textures stay resident.
+The beta requires the new ABI-4 installer; existing slots are preserved. Victory cards use independent Control transforms.
+
+Mary's chapter is now **Bike Valet**, beside the trail under the S Main Street bridge in Falls Park.
+Choose a Fall for Greenville or Artisphere shift, collect tagged bikes, park them in numbered racks,
+then retrieve the matching bikes when their owners return. Move with WASD, arrows, left stick or D-pad;
+F / A picks up or hands over. Touch arrows repeat while held, and clicking a station walks a legal route
+and interacts. Easy/Medium/Hard use 3/4/6 racks and goals of 3/5/7 returns, with tighter customer patience.
+The former parade's save key is retained so completed chapters and later missions remain valid.
+
+Steve's concert uses three inputs on Easy and four on Medium/Hard. Hard uses more authored musical
+onsets and a faster note approach; the recording's tempo stays intact. Buy permanent upgrades in the
+shop's **Gear** tab to travel faster through longer sprints and quicker energy recovery. Fast-travel
+prompts and map travel actions are hidden while a mission is active.

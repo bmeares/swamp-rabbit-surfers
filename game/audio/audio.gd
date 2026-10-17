@@ -27,10 +27,10 @@ const OPTIONAL := ["trail_dusk", "trolley_stop"]  # beds that exist only as Benn
 const WATER := ["river_reach", "river_falls_near", "river_falls_far"]  # on the "Water" bus (low-passed with distance)
 const MAX_BEDS := 5
 const RIDER_LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_brick", "tire_grass", "tire_gravel", "tire_boards",
-	"breath_normal_loop", "breath_hard_loop", "jetpack_thrust_loop", "prop_engine_loop"]
+	"jetpack_thrust_loop", "prop_engine_loop"]
 const GROUND_RIDER_LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_brick", "tire_grass", "tire_gravel", "tire_boards"]
 const LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_brick", "tire_grass", "tire_gravel", "tire_boards",
-	"breath_normal_loop", "breath_hard_loop", "jetpack_thrust_loop", "prop_engine_loop", "bus_roll_loop", "fountain_jets", "splash_pad",
+	"jetpack_thrust_loop", "prop_engine_loop", "bus_roll_loop", "fountain_jets", "splash_pad",
 	"playground_kids_distant", "market_crowd_distant", "people_murmur"]
 const EVENTS := ["party_countdown", "party_countdown_urgent", "party_finish", "party_shot_foam", "party_shot_paint", "party_shot_pickleball", "party_fall", "party_seek", "party_crown", "party_wave", "party_tick", "party_go", "party_ring", "party_pickup", "party_tag", "party_round", "party_cup", "party_pop", "party_bump", "freehub_click", "bus_door", "church_bell", "church_bell_noon", "ui_click", "ui_confirm", "ui_back", "coin_pickup",
 	"quest_complete", "park_discovered", "photo_shutter", "hammock_creak", "plane_touchdown", "bicycle_bell", "fireworks_burst",
@@ -649,12 +649,7 @@ static func rider_state(s: Dictionary) -> Dictionary:
 				o.freehub = true
 	elif s.floor and v > 0.3:
 		o.step = STEP[surf]
-	if s.sprinting or s.stamina < 0.6:
-		o.breath = "breath_hard_loop"
-		o.breath_db = lerpf(-12.0, -3.0, clampf((1.0 - s.stamina) / 0.8, 0.0, 1.0)) + (2.0 if s.sprinting else 0.0)
-	elif o.pedal or v > s.top * 0.6:
-		o.breath = "breath_normal_loop"
-		o.breath_db = -14.0
+	# Sprint and stamina recovery are silent; footsteps and vehicle audio still follow movement.
 	return o
 
 # --- runtime ------------------------------------------------------------------------------------------
@@ -1063,8 +1058,6 @@ func _rider(p: Node3D, dt: float):
 	if st.freehub:
 		loop_db.freehub_click_loop = gain("freehub_click_loop")
 		loops.freehub_click_loop.pitch_scale = clampf(v / 3.0, 0.6, 1.3)
-	if st.breath:  # rider_state: hard -12..-1 dB, normal -14 dB; relative to the loop's mix level
-		loop_db[st.breath] = gain(st.breath) + st.breath_db + (6.0 if st.breath == "breath_hard_loop" else 14.0)
 	if st.jet:
 		loop_db.jetpack_thrust_loop = gain("jetpack_thrust_loop")
 	if st.prop >= 0.0:

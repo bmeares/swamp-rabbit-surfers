@@ -55,20 +55,24 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
-float band(float x, float a, float b) {  // 1 inside [a, b], box filtered over the pixel
-	float aa = max(fwidth(x), 1e-4);
-	return clamp(min(x - a, b - x) / aa + 0.5, 0.0, 1.0) * clamp((b - a) / aa, 0.0, 1.0);
+// Analytic pixel coverage. Derivatives must be measured before abs/mod: folded
+// coordinates have zero/huge derivatives at centre lines and dash seams.
+float band_aa(float x, float a, float b, float aa) {
+	aa = max(aa, 1e-4);
+	return clamp((min(x + aa * 0.5, b) - max(x - aa * 0.5, a)) / aa, 0.0, 1.0);
 }
-
+float band(float x, float a, float b) {
+	return band_aa(x, a, b, fwidth(x));
+}
+float pulse_integral(float x, float on, float period) {
+	return floor(x / period) * on + min(mod(x, period), on);
+}
 float dashes(float u, float on, float period) {
-	return band(mod(u, period), 0.0, on);
+	float aa = max(fwidth(u), 1e-4);
+	return clamp((pulse_integral(u + aa * 0.5, on, period) - pulse_integral(u - aa * 0.5, on, period)) / aa, 0.0, 1.0);
 }
-
-// thin periodic lines of width lw every `period` (joints, stall lines), faded once they are under a pixel apart
 float grid(float x, float period, float lw) {
-	float aa = max(fwidth(x), 1e-4);
-	float d = abs(mod(x + period * 0.5, period) - period * 0.5);
-	return clamp((lw * 0.5 - d) / aa + 0.5, 0.0, 1.0) * (1.0 - smoothstep(period * 0.25, period * 0.5, aa));
+	return dashes(x + lw * 0.5, lw, period);
 }
 
 void vertex() {
@@ -184,7 +188,7 @@ void fragment() {
 		float paint = 0.0;
 		vec3 pc = white;
 		if (mode == 1) {  // continental crosswalk: 0.6 m bars along the traffic, 0.6 m apart along the walk
-			paint = band(mod(UV.x, 1.2), 0.3, 0.9) * band(ax, 0.0, hw - 0.12);
+			paint = dashes(UV.x - 0.3, 0.6, 1.2) * band(ax, 0.0, hw - 0.12);
 		} else if (code > 0.5) {
 			float cl = float(center);
 			if (mode == 4 || code > 1.5 && cl < 0.5 && w >= 6.0) {

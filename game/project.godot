@@ -4,13 +4,13 @@ config_version=5
 [application]
 
 config/name="Swamp Rabbit Surfers"
-config/version="2.33.0"
+config/version="2.34.0"
 config/icon="res://icon.png"
 boot_splash/bg_color=Color(0.07, 0.11, 0.08, 1)
 boot_splash/stretch_mode=4
 boot_splash/image="res://ui/loading/b40_unity.png"
 run/main_scene="res://main.tscn"
-config/features=PackedStringArray("4.7", "Mobile")
+config/features=PackedStringArray("4.8", "Mobile")
 config/project_settings_override="user://renderer_override.cfg"
 
 [display]
@@ -33,6 +33,13 @@ renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 rendering_device/fallback_to_opengl3=true
 textures/vram_compression/import_etc2_astc=true
+textures/vram_compression/import_s3tc_bptc=true
+textures/streaming/enabled=true
+textures/streaming/memory_budget_enabled=true
+textures/streaming/memory_budget_mb=512
+textures/streaming/memory_budget_mb.mobile=256
+textures/streaming/min_lod=0
+textures/streaming/max_lod=4
 mesh_lod/lod_change/threshold_pixels=4.0
 
 [input]

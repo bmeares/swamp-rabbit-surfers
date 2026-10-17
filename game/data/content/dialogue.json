@@ -3064,7 +3064,7 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Shannon says you can lead a crowd. I'm Mary, and I coordinate Bike Walk Greenville volunteers: safe streets, connected routes and room for everyone. Will you ride with our float?",
+        "text": "Shannon says you're dependable. I'm Mary from Bike Walk Greenville. Can you help run our festival bike valet under the S Main Street bridge?",
         "choices": [
           {
             "text": "Let's work on the project.",
@@ -3083,7 +3083,7 @@
         "effects": []
       },
       "about": {
-        "text": "A parade works because somebody remembers the people at the back, not just the first float.",
+        "text": "A good festival starts with a safe place to leave your bike. We help people arrive without adding another car to downtown.",
         "choices": [
           {
             "text": "I enjoy taking things slowly.",
@@ -3101,7 +3101,7 @@
         "effects": []
       },
       "quiet": {
-        "text": "Choose a ride you enjoy. The rehearsal is here for getting comfortable, and you can try again.",
+        "text": "Take one bike at a time and match the ticket to its rack. Easy shifts give you more time to learn.",
         "choices": [
           {
             "text": "That sounds like my kind of afternoon.",
@@ -3117,7 +3117,7 @@
         ]
       },
       "bold": {
-        "text": "Keep a combo through a whole phrase, then make the held trick look easy. That's plenty of showmanship.",
+        "text": "Watch both queues. Park fresh arrivals and retrieve bikes when their owners return. Each owner needs the bike on their ticket.",
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
@@ -3147,7 +3147,7 @@
         "effects": []
       },
       "brief": {
-        "text": "The Christmas Parade is our chance to show how much fun safe streets can be. We have lights, snow, Santa and a cheering crowd. Want to perform with Bike Walk Greenville?",
+        "text": "Will you help run the bike valet? We are beside the trail under the S Main Street bridge in Falls Park. Festival goers leave their bikes with us for Fall for Greenville and Artisphere. Tag them, rack them, then return the right bike to each owner.",
         "choices": [
           {
             "text": "Let's do it.",
@@ -3167,7 +3167,7 @@
         "effects": []
       },
       "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
+        "text": "Welcome to the valet! Choose a festival shift, then press Start when you are ready.",
         "choices": [],
         "effects": [
           "give_quest:q_mary_parade"
@@ -3218,7 +3218,7 @@
         "task_for": "q_mary_parade"
       },
       "after": {
-        "text": "I'm glad you came back. The useful part of this project is all the people who get to enjoy it now.",
+        "text": "You kept the festival moving and left the trail open for everyone. Thanks for looking after every bike.",
         "choices": [
           {
             "text": "I'm glad we made it together.",
@@ -3237,7 +3237,7 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "You've delivered pizza, played the stage, guided visitors, ridden in the parade and built a play yard. Everyone I talk to mentions you. I have one last thing to ask: the Falls Park Conference District.",
+        "text": "You've delivered pizza, played the stage, guided visitors, helped at the bike valet and built a play yard. Everyone I talk to mentions you. I have one last thing to ask: the Falls Park Conference District.",
         "choices": [
           {
             "text": "Let's work on the project.",

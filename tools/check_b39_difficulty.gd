@@ -123,7 +123,7 @@ func run():
 
 	# ------------------------------------------------------------------ 1. old save = Easy = 2.17
 	check(not host.save.has("difficulty") and DIFF.level(host) == 0 and DIFF.name(DIFF.level(host)) == "Easy", "a save without the key is Easy")
-	check(DIFF.lanes(host) == 2 and DIFF.reward_mult(host) == 1.0 and DIFF.distance_mult(host) == 1.0, "Easy: 2 lanes, x1 rewards, x1 distance")
+	check(DIFF.lanes(host) == 3 and DIFF.reward_mult(host) == 1.0 and DIFF.distance_mult(host) == 1.0, "Easy: 3 lanes, x1 rewards, x1 distance")
 	check(is_equal_approx(DIFF.concert_pass_ratio(host), 0.4) and is_equal_approx(DIFF.parade_pass_ratio(host), 0.55), "Easy rhythm goals are 2.17's (40% / 55%)")
 	check(DIFF.batting_contacts(host) == 4 and is_inf(DIFF.time_limit(host, 450.0)) and DIFF.score_target(host, 1200) == 1200 and DIFF.race_speed(host, 7.4) == 7.4, "Easy batting 4, unlimited time, unchanged trick targets and race pace")
 	var all_same := true
@@ -174,15 +174,13 @@ func run():
 	# tiered alternates: farther, and the build yard is clear
 	var easy_pizza: float = spot_ok("pizza_5", origins.q_mike_pizza)[2]
 	var easy_yard: float = spot_ok("daycare_mchan", origins.q_tima_daycare)[2]
-	var last_p := easy_pizza
 	var last_y := easy_yard
 	for l in [1, 2]:
 		var pk := DIFF.tier_key(host, "pizza_5", l)
 		var yk := DIFF.tier_key(host, "daycare_mchan", l)
 		var pl: float = spot_ok(pk, origins.q_mike_pizza)[2]
 		var yl: float = spot_ok(yk, origins.q_tima_daycare)[2]
-		check(pl > last_p * 1.2 and (yl > last_y * 1.2 if l == 1 else yl > 0.0), "%s: pizza %s %.0f m (Easy %.0f), daycare %s %.0f m (Easy %.0f)" % [DIFF.name(l), pk, pl, easy_pizza, yk, yl, easy_yard])
-		last_p = pl
+		check(absf(pl - easy_pizza) < 0.5 and (yl > last_y * 1.2 if l == 1 else yl > 0.0), "%s: pizza %s %.0f m (Easy %.0f), daycare %s %.0f m (Easy %.0f)" % [DIFF.name(l), pk, pl, easy_pizza, yk, yl, easy_yard])
 		last_y = yl
 		var yard := yard_ok(yk, Q.q_tima_daycare.steps[0].offset)
 		check(yard[0], "%s: the play-yard grid at %s is open, dry and level (bad %d, rise %.2f m)" % [DIFF.name(l), yk, yard[1], yard[2]])
@@ -192,7 +190,7 @@ func run():
 	DIFF.set_level(host, 2)
 	check(DIFF.level(host) == 2 and host.save.difficulty == 2 and DIFF.lanes(host) == 4, "set_level(Hard) writes the save; 4 lanes")
 	check(DIFF.batting_contacts(host) == 6 and DIFF.time_limit(host, 450.0) < 450.0 and DIFF.score_target(host, 1200) > 1200, "Hard: 6 contacts, tighter limit, higher trick target")
-	check(DIFF.text(host, "One pizza to 5 McHan Street, plus 400 Rabbit Bucks.", ["q_mike_pizza"]) == "One pizza to West Mountainview Avenue, plus 600 Rabbit Bucks.", "Hard text names the Hard address and pay")
+	check(DIFF.text(host, "One pizza to 5 McHan Street, plus 400 Rabbit Bucks.", ["q_mike_pizza"]) == "One pizza to 5 McHan Street, plus 600 Rabbit Bucks.", "Hard keeps the nearby address and increases pay")
 	var b0 := int(host.save.bucks)
 	finish_quest("q_mike_pizza")
 	clear_ui()
@@ -238,7 +236,7 @@ func run():
 	c.start_quest("q_mike_pizza")
 	var hard_drop = c.place("story:pizza_5")
 	DIFF.set_level(host, 0)
-	check(hard_drop is Vector3 and c.place("story:pizza_5").distance_to(hard_drop) < 0.5 and c._name("story:pizza_5").begins_with("West Mountainview"), "Hard pizza stop stays put after switching to Easy mid-step")
+	check(hard_drop is Vector3 and c.place("story:pizza_5").distance_to(hard_drop) < 0.5 and c._name("story:pizza_5").begins_with("5 McHan"), "Hard pizza stop stays put after switching to Easy mid-step")
 	var b2 := int(host.save.bucks)
 	finish_quest("q_mike_pizza"); clear_ui()
 	check(int(host.save.bucks) - b2 == 400, "lowered to Easy mid-mission: paid at Easy (+%d)" % (int(host.save.bucks) - b2))

@@ -1,0 +1,103 @@
+# b62 — Recording console, tester fixes and Godot 4.8 beta
+
+Version 2.34.0, Android 54, native ABI 4. Engine and templates are pinned to
+Godot 4.8 beta 1, official commit `4d10419ca`, released October 15, 2026.
+Official binary/template SHA-512 checksums were verified before installation.
+Reviewed the [beta changelog](https://godotengine.org/article/dev-snapshot-godot-4-8-beta-1/)
+and the texture streaming implementation at that commit. World impostors,
+clouds and surface grain use the new streamed importer (182 images), a 512 MB
+desktop / 256 MB mobile budget, and mip levels 0–4. UI images stay resident.
+Compatibility rendering retains the engine's full-texture fallback. Near detail
+can reach mip zero; four is the coarse initial/distant level.
+
+The beta rejects Terrain3D 1.0.2 bindings that shadow inherited method names.
+The [reproducible patch and build instructions](../tools/native/README.md) rename
+those bindings and preserve the serialized asset name property. Native libraries
+are rebuilt for Linux x86-64, Windows x86-64, Android arm64 and universal macOS.
+The new native installer uses updates4, removes incompatible updates2/updates3
+packs and retains player slots. Earlier channels receive a signed fresh-install
+notice; content packs cannot upgrade an engine in an old executable.
+
+The [initial tester-fix checkpoint](CHECKPOINT-recording-fixes.md) describes the
+gameplay and geometry changes in detail: silent sprint/recovery breathing,
+grounded Boston delegates, the nearby pizza destination at every difficulty,
+Hard's existing 450-second mission clock, Main/Broad overlap repairs, smoother
+road joins, stable window normals and antialiased yellow road markings. Startup
+uses the worker load gate and serial root-script preloads, compact launch caches,
+and bounded optional scenery waits. Linux uses desktop UI defaults unless actual
+Deck hardware/environment or an explicit Deck diagnostic flag is detected.
+
+Ctrl+Shift+F10 opens the hidden single-player console; Escape closes it.
+`missions`, `mission 1`, `mission 3 2`, `bucks 5000`, `bucks set 1200` and
+`goto story:mikes_pizza` support recording. State edits persist, and the first edit
+backs up the original slot. Story jumps establish prerequisites, clear later
+chapters and reset timers/activity state. Console validation covers rejected
+invalid commands and persistence, not just UI appearance.
+
+Desktop archives include Steam artwork, shortcut metadata, installation guidance
+and the portable Linux shortcut helper. The user runs that helper with Steam
+closed; release packaging itself never edits Steam's profile.
+
+Godot 4.8 validation: **SMOKE SUITE PASS: 21 modules in 271 s**
+(`build/smoke/20261017-161741/`). The console passes 18 checks and the focused
+playtest fixture passes 17; download metadata and Deck/desktop launch defaults
+also pass. Four compact launch caches are rekeyed to 2.34.0 after verifying all
+42 geometry source hashes.
+
+An isolated Apple M1 Metal run reaches title at 14.7 seconds and playable Low
+world at 91.9 seconds while the universal native build is compiling. It captures
+title, gameplay, console and downtown rendering, and restores the player's
+profile on exit. This is evidence of successful startup, not an uncontended
+performance comparison. The beta emits render-thread `free_rid` diagnostics and
+retained-resource shutdown diagnostics without script errors; the captured world
+and console render successfully. Evidence: `build/b62-native/`.
+
+Mary's Christmas Parade is replaced by Bike Valet. She stands at (-40.0,-25.4)
+on the trail shoulder below the S Main Street bridge; the explicit underpass
+surface prevents NPC placement on the road deck. The old quest ID remains for
+save compatibility: unfinished legacy activities restart at valet, an old final
+conversation proceeds to the new final conversation, and completed chapters stay
+complete. Dialogue, cutscenes, guidance and subsequent crew-route references now
+describe the valet.
+
+The valet uses a lit 3D diorama with authored bike models, dressed animated people,
+numbered/color-coded rack bays, patron tickets, queues and festival scenery.
+Players carry one bike through drop-off, matching rack, retrieval and matching
+pickup. Patience deadlines, scoring chains and quicker handoffs reward queue
+management. Fall for Greenville and Artisphere shifts share the same rules.
+Easy/Medium/Hard provide 3/4/6 racks, 4/6/8 customers, goals of 3/5/7 returns and
+45/32/22-second patience. Hard arrivals are 4.5 seconds apart. Clocks start only
+after visual setup and explicit Start. Keyboard, held stick/D-pad, held touch
+arrows, and legal pathfinding for clicked stations are supported. Leaving restores
+the rider and world; deferred completion cannot survive a cancelled panel.
+
+At the user's request, an independent subagent reviewed gameplay and models.
+Its initial review rejected the flat prototype visuals and identified rack reuse,
+touch control and short-viewport issues. These were addressed. Legal movement
+tests with no teleports return all 4/6/8 bikes in 40.34/47.30/44.60 simulated
+seconds. Actual M1 Metal captures at 1280×800 and 1920×1080 show the integrated
+panel with all stations, labels and controls visible, with no script or rendering
+errors in that isolated fixture. Cold model/pipeline setup pauses once for 5.8
+seconds; the shift timer has not started then. Human difficulty tuning remains
+subjective. Review, fixtures, screenshots and logs: `build/b62-valet-review/`.
+
+Steve now has 3/4/4 inputs on Easy/Medium/Hard. Hard increases density using
+authored musical onsets at least approximately half a beat apart, and shortens
+approach time from five to 3.2 seconds; it never accelerates the music. Chart checks
+verify lane balance, onset alignment, spacing and releasable holds. Shop guidance
+and Mike's reward conversation explain that buying permanent Gear upgrades is key
+to getting around faster through longer sprints and quicker recovery. Active
+missions suppress trail fast-travel prompts, the travel menu, map travel buttons,
+controller hints and double-click travel. The server checks eligibility too.
+
+Final release gate: **SMOKE SUITE PASS: 21 modules in 205 s**
+(`build/smoke/20261017-163750/`). This includes 30 concert/valet runtime assertions,
+save migration, Mary's below-deck standing height and suppression of active-mission
+travel options. The focused valet suite passes 25 state/control/path checks.
+All 8,039 recorded production source/asset hashes match the tested tree.
+
+A final isolated Low Metal run with existing import/shader caches reaches title
+at 2,685 ms and playable world at 15,894 ms, then enters Mary's real underpass
+location and the Artisphere valet. Player userdata starts empty and is restored
+afterward. These cache conditions differ from the first cold run; no direct
+speedup ratio is claimed. Evidence: `build/b62-native-final/`.

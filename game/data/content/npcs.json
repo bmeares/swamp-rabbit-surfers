@@ -1596,19 +1596,19 @@
       "outfit_style": "cycling",
       "hair": "ponytail",
       "face": "round",
-      "home": "story:parade_start",
+      "home": "story:bike_valet",
       "schedule": [
         {
           "start_hour": 0,
           "end_hour": 24,
-          "place": "story:parade_start"
+          "place": "story:bike_valet"
         }
       ],
       "personality": "Bike Walk Greenville volunteer coordinator advocating safe walking and biking for everyone.",
       "greetings": [
-        "Shannon says you can lead a crowd. I'm Mary, and I coordinate Bike Walk Greenville volunteers: safe streets, connected routes and room for everyone. Will you ride with our float?",
-        "Ride a bike with our float in the Christmas Parade. Check in at assembly, the Main Street midpoint and the Peace Center finish. Our story rehearsal runs year-round.",
-        "Good to see you again."
+        "Shannon says you're dependable. I'm Mary from Bike Walk Greenville. We're running the bike valet here under the Main Street bridge. Can you help?",
+        "Take a bike at drop-off, match its ticket to a numbered rack, then return it when its owner comes back from the festival.",
+        "Thanks for keeping the trail clear and the bikes organized!"
       ],
       "dialogue_id": "mary_mcgowan",
       "requires": "q_shannon_tour",
@@ -1643,7 +1643,7 @@
       ],
       "personality": "Greenville's mayor and a longtime champion of Falls Park and Unity Park.",
       "greetings": [
-        "You've delivered pizza, played the stage, guided visitors, ridden in the parade and built a play yard. Everyone I talk to mentions you. I have one last thing to ask: the Falls Park Conference District.",
+        "You've delivered pizza, played the stage, guided visitors, helped at the bike valet and built a play yard. Everyone I talk to mentions you. I have one last thing to ask: the Falls Park Conference District.",
         "Six acres of surface parking behind the Grand Bohemian, right next to Falls Park. Round up the crew, put the cars underground and give the land back to people. This is our story's final chapter.",
         "Good to see you again."
       ],

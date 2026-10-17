@@ -32,6 +32,9 @@ const ENV = preload("res://world/env.gd")
 const MAP = preload("res://ui/map_screen.gd")
 const CONTENT = preload("res://content/content.gd")
 const MENUS = preload("res://ui/menus.gd")
+const STARTUP_RADIUS := 48.0
+const LANDING_RADIUS := 24.0
+const LoadGate = preload("res://world/load_gate.gd")
 const WARMUP = preload("res://world/pipeline_warmup.gd")
 const HUD = preload("res://ui/hud.gd")    # themed HUD + touch controls (it reads save / msg / hud_prompt)
 const FOCUS = preload("res://world/focus.gd")
@@ -87,6 +90,7 @@ var menus: CanvasLayer                  # ui/menus.gd: title, loading, pause
 var world_ready := false
 var begin_pending := false
 var travel_pending := false
+var _travel_pump_budget := -1.0
 var _travel_serial := 0  # invalidates an interrupted travel's suspended awaits
 var community: Node3D
 var world_missions: Node
@@ -230,22 +234,33 @@ static func _wardrobe_preload_paths() -> Array:
 static func _boot_preload():
 	# The wardrobe's two full rider scenes load while the title is interactive.
 	# Keep their render quality and imported meshes; only move file loading off the button press.
-	for p in _wardrobe_preload_paths() + BOOT_SCRIPTS:
-		if not ResourceLoader.has_cached(p) and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(p)
+	var wardrobe_paths: Array = [] if DisplayServer.get_name() == "headless" else _wardrobe_preload_paths()
+	for p in wardrobe_paths + [BOOT_SCRIPTS[0]]:
+		if not ResourceLoader.has_cached(p) and LoadGate.status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			LoadGate.request(p)
 
 func _keep_title_preloads():
+	# Script compilation shares preload dependencies; compile only one root script
+	# at a time, with spare workers available for shader compilation.
+	for script in BOOT_SCRIPTS:
+		var status := LoadGate.status(script)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS: break
+		if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and not ResourceLoader.has_cached(script):
+			LoadGate.request(script)
+			break
 	for path in _wardrobe_preload_paths():
-		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
-			var resource := ResourceLoader.load_threaded_get(path)
+		if LoadGate.status(path) == ResourceLoader.THREAD_LOAD_LOADED:
+			var resource := LoadGate.fetch(path)
 			if resource not in _boot_refs: _boot_refs.append(resource)
 
 func _boot_wait():
 	for p in BOOT_SCRIPTS:
-		while ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if LoadGate.status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and not ResourceLoader.has_cached(p):
+			LoadGate.request(p)
+		while LoadGate.status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			await get_tree().process_frame
-		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
-			_boot_refs.append(ResourceLoader.load_threaded_get(p))
+		if LoadGate.status(p) == ResourceLoader.THREAD_LOAD_LOADED:
+			_boot_refs.append(LoadGate.fetch(p))
 
 func begin_party():
 	if begin_pending or me() != null or party_session: return
@@ -349,18 +364,18 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	w.visible = false  # static loading art covers the scene; reserve rendering time for building
 	var at := Vector2(me().global_position.x, me().global_position.z) if me() else Vector2.ZERO
 	w.pump_budget_ms = 24.0
-	menus.progress_src = func(): return w.ring_progress(at, 100.0, false)
+	menus.progress_src = func(): return w.ring_progress(at, STARTUP_RADIUS, false)
 	var t0 := Time.get_ticks_msec()
 	var min_t := get_tree().create_timer(0.1)
 	# Keep physics stopped until the nearby collision tiles exist.
 	var rider: Node = me()
 	if rider: rider.set_physics_process(false)
-	while min_t.time_left > 0.0 or (w.ring_progress(at, 100.0, false) < 1.0):
+	while min_t.time_left > 0.0 or (w.ring_progress(at, STARTUP_RADIUS, false) < 1.0):
 		await get_tree().process_frame
-	print("CONTINUE ready in %d ms (place round the rider %.0f %%)" % [Time.get_ticks_msec() - t0, 100.0 * w.ring_progress(at, 100.0, false)])
+	print("CONTINUE ready in %d ms (place round the rider %.0f %%)" % [Time.get_ticks_msec() - t0, 100.0 * w.ring_progress(at, STARTUP_RADIUS, false)])
 	menus.progress_src = Callable()
-	var tg := Time.get_ticks_msec()   # the landmark glbs round the rider (the falls, the bridge) are on threads: give them up to 10 s, so the warm-up sees their meshes
-	while w.ring_progress(at, 100.0, true) < 1.0 and Time.get_ticks_msec() - tg < 10000:
+	var tg := Time.get_ticks_msec()   # scenery can finish streaming during play; collision is already ready
+	while w.ring_progress(at, STARTUP_RADIUS, true) < 1.0 and Time.get_ticks_msec() - tg < 1500:
 		await get_tree().process_frame
 	# The still covers shader warm-up, but the viewport must draw its sample meshes.
 	get_viewport().disable_3d = false
@@ -562,6 +577,9 @@ func _start(responsive := false):
 		ring.position = p + Vector3.UP * 0.2
 		add_child(ring)
 	_hud()
+	var console := preload("res://debug/developer_console.gd").new()
+	console.main = self
+	add_child(console)
 	world_ready = true
 
 # b36: an optional system's script that fails to compile (an agent mid-edit, a bad patch) must not abort _start before the
@@ -1426,8 +1444,8 @@ func _travel_allowed(id: int) -> bool:
 	if is_instance_valid(party) and not party.state.is_empty(): return false
 	var account: Dictionary = econ.get(id, save if id == multiplayer.get_unique_id() else {})
 	var quests: Dictionary = account.get("quests", {})
-	for chapter in preload("res://content/content.gd").STORY_CHAIN:
-		if quests.has(chapter): return false
+	if not quests.is_empty(): return false
+	if busy(id): return false
 	return true
 
 func _cancel_travel_game(id: int):
@@ -1458,7 +1476,7 @@ func fast_travel(hub: int):
 	if p == null or hub < 0 or hub >= hubs().size():
 		return
 	if not _travel_allowed(id):
-		note.rpc_id(id, "Finish or leave the active story mission before fast travel.")
+		note.rpc_id(id, "Finish or leave the active mission before fast travel.")
 	else:
 		var hp: Vector3 = hubs()[hub][1]
 		var sp: Vector2 = _travel_open_xz(Vector2(hp.x, hp.z))
@@ -1508,7 +1526,7 @@ func visit_world_activity(quest_id: String, activity_index: int):
 		return
 	if not world_missions.district_destination(quest_id, activity_index).is_finite(): return
 	if not _travel_allowed(id):
-		note.rpc_id(id, "Finish or leave the active story mission before fast travel.")
+		note.rpc_id(id, "Finish or leave the active mission before fast travel.")
 		return
 	_cancel_travel_game(id)
 	_arrive_world_activity.rpc_id(id, quest_id, activity_index)
@@ -1593,12 +1611,21 @@ func teleport(pos: Vector3, exact := false):
 	p._cam_fresh = true
 	p.speed = 0.0
 	p.velocity = Vector3.ZERO
+	_travel_pump_budget = w.pump_budget_ms
+	w.pump_budget_ms = maxf(w.pump_budget_ms, 16.0)
 	w.stream_focus = q
 	w.stream([q])
-	# The world keeps its normal frame budget while the overlay covers tile loading.
+	# Give nearby collision work a larger frame budget under the travel cover.
 	# Only hold the cover for the immediate landing area. The normal stream pump
 	# continues filling the outer scenery ring after control returns.
-	while w.ring_progress(q, 64.0, true) < 1.0:
+	while w.ring_progress(q, LANDING_RADIUS, false) < 1.0:
+		await get_tree().process_frame
+		if not _travel_current(ticket, p, w):
+			_cancel_travel_transition(ticket, p, was_parked)
+			return
+	# Optional landmark visuals must not hold a trip forever on a failed load.
+	var scenery_start := Time.get_ticks_msec()
+	while w.ring_progress(q, LANDING_RADIUS, true) < 1.0 and Time.get_ticks_msec() - scenery_start < 1500:
 		await get_tree().process_frame
 		if not _travel_current(ticket, p, w):
 			_cancel_travel_transition(ticket, p, was_parked)
@@ -1613,7 +1640,13 @@ func teleport(pos: Vector3, exact := false):
 		_cancel_travel_transition(ticket, p, was_parked)
 		return
 	p.parked = was_parked
+	_restore_travel_budget()
 	travel_pending = false
+
+func _restore_travel_budget():
+	var world := get_node_or_null("World")
+	if world and _travel_pump_budget >= 0.0: world.pump_budget_ms = _travel_pump_budget
+	_travel_pump_budget = -1.0
 
 func _travel_current(ticket: int, p, world) -> bool:
 	return ticket == _travel_serial and travel_pending and is_instance_valid(p) and p == me() \
@@ -1622,6 +1655,7 @@ func _travel_current(ticket: int, p, world) -> bool:
 func _cancel_travel_transition(ticket := -1, p = null, was_parked := false):
 	if ticket != -1 and ticket != _travel_serial: return
 	_travel_serial += 1
+	_restore_travel_budget()
 	travel_pending = false
 	if is_instance_valid(p): p.parked = was_parked
 	if is_instance_valid(menus) and is_instance_valid(menus._travel_cover): menus._travel_cover.hide()
@@ -1636,7 +1670,7 @@ func map_travel(xz: Vector2):
 	if not FOCUS.contains(xz):
 		note.rpc_id(id, "Greenville ends here. Choose a place inside the map boundary.")
 	elif not _travel_allowed(id):
-		note.rpc_id(id, "Finish or leave the active story mission before fast travel.")
+		note.rpc_id(id, "Finish or leave the active mission before fast travel.")
 	elif get_node("World").elevators.any(func(e): return Vector2(e[1].x, e[1].z).distance_to(xz) < 0.5):  # the Honor Tower top pin
 		_cancel_travel_game(id)
 		teleport.rpc_id(id, get_node("World").elevators.filter(func(e): return Vector2(e[1].x, e[1].z).distance_to(xz) < 0.5)[0][1] + Vector3.UP * 0.2, true)
@@ -1651,6 +1685,9 @@ func map_travel(xz: Vector2):
 			note.rpc_id(id, "No open landing near this map pin.")
 
 func _travel_menu():
+	if not _travel_allowed(multiplayer.get_unique_id()):
+		travel.hide()
+		return
 	travel.visible = not travel.visible
 	if travel.visible and travel.get_child_count():
 		travel.get_child(0).grab_focus()
@@ -2044,7 +2081,7 @@ func _process_body(_dt: float):
 	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use"):
 		if near_statue(p.global_position) != "" or _flat(p.global_position, passenger) < 4.0:
 			use_action.rpc_id(1)
-		elif near_travel_point(p.global_position):
+		elif _travel_allowed(multiplayer.get_unique_id()) and near_travel_point(p.global_position):
 			_travel_menu()
 		elif p.mode in ["bike", "ebike", "skates", "trishaw"]:  # nothing to use on wheels: gamepad X / F rings the bell
 			ring_bell_action()
@@ -2056,7 +2093,7 @@ func _process_body(_dt: float):
 		extra = "\nPassenger waiting: F to pick up (trishaw only)"
 	elif p and not get_node("World").near_kiosk(p.global_position).is_empty():
 		extra = "\n%s trailhead: F for the trail map" % get_node("World").near_kiosk(p.global_position)[2]
-	elif p and near_travel_point(p.global_position):
+	elif p and _travel_allowed(multiplayer.get_unique_id()) and near_travel_point(p.global_position):
 		extra = "\nF: fast travel"
 	elif p and p.mode != "plane" and planes.any(func(pl): return pl.visible and _flat(pl.global_position, p.global_position) < PLANE_RADIUS):
 		extra = "\nF: fly the plane"

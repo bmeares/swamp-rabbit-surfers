@@ -11,14 +11,9 @@ const DISPLAY = preload("res://ui/display_prefs.gd")
 static var _base := -1.0
 static var _cur := ""
 
-# A Steam Deck (or anything that looks like one): env.gd's DMI check, Steam's SteamDeck=1, or a
-# 1280x800 Linux screen. --deck forces it for tests.
+# Hardware detection is shared with rendering. A monitor's resolution says nothing about its device.
 static func deck() -> bool:
-	if "--deck" in OS.get_cmdline_user_args() or OS.get_environment("SteamDeck") == "1": return true
-	if load("res://world/env.gd").steam_deck(): return true
-	if OS.get_name() == "Linux" and DisplayServer.get_name() != "headless":
-		return DisplayServer.screen_get_size() == Vector2i(1280, 800)
-	return false
+	return load("res://world/env.gd").steam_deck()
 
 static func default_size() -> String:
 	return "Large" if deck() else "Standard"

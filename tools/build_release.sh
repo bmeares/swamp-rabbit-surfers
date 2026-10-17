@@ -8,6 +8,7 @@
 set -euo pipefail
 what="${1:-all}"
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
+python3 "$SRC/tools/check_engine.py"
 WT="${SRS_BUILD_DIR:-$SRC/../srs-build}"
 BUILD_REF="${SRS_BUILD_REF:-HEAD}"
 KS="${SRS_KEYSTORE_PROPS:-$HOME/projects/trail-counter/app-native/keystore.properties}"
@@ -42,11 +43,14 @@ mkdir -p "$BUILD_OUT/linux" "$BUILD_OUT/android" "$BUILD_OUT/macos"
 if [ "$what" = all ] || [ "$what" = linux ]; then
   echo "== linux ($(date +%H:%M))"
   godot --headless --path . --export-release Linux "$BUILD_OUT/linux/swamp_rabbit_surfers.x86_64" >/tmp/srs-build-linux.log 2>&1 || { echo "linux FAILED (see /tmp/srs-build-linux.log)"; exit 1; }
+  cp "$SRC/tools/steamdeck/launch.sh" "$SRC/tools/steamdeck/launch-safe.sh" "$BUILD_OUT/linux/"
+  python3 "$SRC/tools/steam_assets.py" "$BUILD_OUT/linux"
   echo "linux done"
 fi
 if [ "$what" = all ] || [ "$what" = macos ]; then
   echo "== macOS ($(date +%H:%M))"
   godot --headless --path . --export-release macOS "$BUILD_OUT/macos/swamp_rabbit_surfers.zip" >/tmp/srs-build-macos.log 2>&1 || { echo "macOS FAILED (see /tmp/srs-build-macos.log)"; exit 1; }
+  python3 "$SRC/tools/steam_assets.py" --zip "$BUILD_OUT/macos/swamp_rabbit_surfers.zip"
 fi
 if [ "$what" = all ] || [ "$what" = android ]; then
   # shellcheck disable=SC1090

@@ -135,6 +135,25 @@ func run(smoke) -> void:
 		for nm in names:
 			if RegEx.create_from_string("\\b" + nm + "\\b").search(t): hits.append("%s: %s" % [id, nm])
 	s.check(hits.is_empty(), "mission briefings name only real people%s" % s.list(hits))
+	# b62: retain old Mary's chapter progress while replacing the removed parade.
+	var legacy: Dictionary = host.save.duplicate(true)
+	legacy.quests = {"q_mary_parade":{"step":1,"n":0.0,"v":36}}
+	legacy.done=[]; legacy.story_completed=[]
+	c._repair_quests(legacy)
+	s.check(int(legacy.quests.q_mary_parade.step)==0 and int(legacy.quests.q_mary_parade.v)==62,"an unfinished legacy parade becomes the valet shift")
+	legacy.quests.q_mary_parade={"step":3,"n":0.0,"v":36}
+	c._repair_quests(legacy)
+	s.check(int(legacy.quests.q_mary_parade.step)==1,"a completed legacy activity still proceeds to Mary's final conversation")
+	var mary: Vector3=c.story_meeting("mary_mcgowan")
+	var under: Vector3=host.ground(Vector2(-40.0,-25.4),true)
+	s.check(mary.distance_to(under)<.1 and host.ground(Vector2(mary.x,mary.z)).y>mary.y+2.0,"Mary stands beside the trail under Main Street, below its bridge deck")
+	host.save.quests={"q_mary_parade":{"step":0,"n":0.0,"v":62}}
+	host.travel.hide(); host._travel_menu()
+	host.map._set_pending(Vector2(40,-170),"Liberty Bridge")
+	var travel_option: Node=host.map.pin_card.find_child("Travel",true,false)
+	s.check(not host._travel_allowed(host.multiplayer.get_unique_id()) and not host.travel.visible and travel_option!=null and not travel_option.visible,"active missions hide trail fast travel and the map's travel button")
+	host.map._set_pending(Vector2.INF,"")
+
 	s.fresh_story_save()
 
 func _reset(done: Array):

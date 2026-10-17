@@ -1,0 +1,61 @@
+diff --git a/src/terrain_3d_mesh_asset.cpp b/src/terrain_3d_mesh_asset.cpp
+index 4151a5f..9bc1dd6 100644
+--- a/src/terrain_3d_mesh_asset.cpp
++++ b/src/terrain_3d_mesh_asset.cpp
+@@ -466,8 +466,8 @@ void Terrain3DMeshAsset::_bind_methods() {
+ 	ADD_SIGNAL(MethodInfo("instancer_setting_changed"));
+ 
+ 	ClassDB::bind_method(D_METHOD("clear"), &Terrain3DMeshAsset::clear);
+-	ClassDB::bind_method(D_METHOD("set_name", "name"), &Terrain3DMeshAsset::set_name);
+-	ClassDB::bind_method(D_METHOD("get_name"), &Terrain3DMeshAsset::get_name);
++	ClassDB::bind_method(D_METHOD("set_asset_name", "name"), &Terrain3DMeshAsset::set_name);
++	ClassDB::bind_method(D_METHOD("get_asset_name"), &Terrain3DMeshAsset::get_name);
+ 	ClassDB::bind_method(D_METHOD("set_id", "id"), &Terrain3DMeshAsset::set_id);
+ 	ClassDB::bind_method(D_METHOD("get_id"), &Terrain3DMeshAsset::get_id);
+ 	ClassDB::bind_method(D_METHOD("set_enabled", "enabled"), &Terrain3DMeshAsset::set_enabled);
+@@ -528,7 +528,7 @@ void Terrain3DMeshAsset::_bind_methods() {
+ 	ClassDB::bind_method(D_METHOD("set_fade_margin", "distance"), &Terrain3DMeshAsset::set_fade_margin);
+ 	ClassDB::bind_method(D_METHOD("get_fade_margin"), &Terrain3DMeshAsset::get_fade_margin);
+ 
+-	ADD_PROPERTY(PropertyInfo(Variant::STRING, "name", PROPERTY_HINT_NONE), "set_name", "get_name");
++	ADD_PROPERTY(PropertyInfo(Variant::STRING, "name", PROPERTY_HINT_NONE), "set_asset_name", "get_asset_name");
+ 	ADD_PROPERTY(PropertyInfo(Variant::INT, "id", PROPERTY_HINT_NONE), "set_id", "get_id");
+ 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "enabled", PROPERTY_HINT_NONE), "set_enabled", "is_enabled");
+ 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "scene_file", PROPERTY_HINT_RESOURCE_TYPE, "PackedScene"), "set_scene_file", "get_scene_file");
+diff --git a/src/terrain_3d_region.cpp b/src/terrain_3d_region.cpp
+index 52134de..b333259 100644
+--- a/src/terrain_3d_region.cpp
++++ b/src/terrain_3d_region.cpp
+@@ -371,7 +371,7 @@ void Terrain3DRegion::_bind_methods() {
+ 
+ 	ClassDB::bind_method(D_METHOD("set_data", "data"), &Terrain3DRegion::set_data);
+ 	ClassDB::bind_method(D_METHOD("get_data"), &Terrain3DRegion::get_data);
+-	ClassDB::bind_method(D_METHOD("duplicate", "deep"), &Terrain3DRegion::duplicate, DEFVAL(false));
++	ClassDB::bind_method(D_METHOD("duplicate_region", "deep"), &Terrain3DRegion::duplicate, DEFVAL(false));
+ 
+ 	int ro_flags = PROPERTY_USAGE_STORAGE | PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_READ_ONLY;
+ 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "version", PROPERTY_HINT_NONE, "", ro_flags), "set_version", "get_version");
+diff --git a/src/terrain_3d_texture_asset.cpp b/src/terrain_3d_texture_asset.cpp
+index 180bf1a..e1ec55f 100644
+--- a/src/terrain_3d_texture_asset.cpp
++++ b/src/terrain_3d_texture_asset.cpp
+@@ -156,8 +156,8 @@ void Terrain3DTextureAsset::_bind_methods() {
+ 	ADD_SIGNAL(MethodInfo("setting_changed"));
+ 
+ 	ClassDB::bind_method(D_METHOD("clear"), &Terrain3DTextureAsset::clear);
+-	ClassDB::bind_method(D_METHOD("set_name", "name"), &Terrain3DTextureAsset::set_name);
+-	ClassDB::bind_method(D_METHOD("get_name"), &Terrain3DTextureAsset::get_name);
++	ClassDB::bind_method(D_METHOD("set_asset_name", "name"), &Terrain3DTextureAsset::set_name);
++	ClassDB::bind_method(D_METHOD("get_asset_name"), &Terrain3DTextureAsset::get_name);
+ 	ClassDB::bind_method(D_METHOD("set_id", "id"), &Terrain3DTextureAsset::set_id);
+ 	ClassDB::bind_method(D_METHOD("get_id"), &Terrain3DTextureAsset::get_id);
+ 	ClassDB::bind_method(D_METHOD("set_albedo_color", "color"), &Terrain3DTextureAsset::set_albedo_color);
+@@ -179,7 +179,7 @@ void Terrain3DTextureAsset::_bind_methods() {
+ 	ClassDB::bind_method(D_METHOD("set_detiling_shift", "detiling_shift"), &Terrain3DTextureAsset::set_detiling_shift);
+ 	ClassDB::bind_method(D_METHOD("get_detiling_shift"), &Terrain3DTextureAsset::get_detiling_shift);
+ 
+-	ADD_PROPERTY(PropertyInfo(Variant::STRING, "name", PROPERTY_HINT_NONE), "set_name", "get_name");
++	ADD_PROPERTY(PropertyInfo(Variant::STRING, "name", PROPERTY_HINT_NONE), "set_asset_name", "get_asset_name");
+ 	ADD_PROPERTY(PropertyInfo(Variant::INT, "id", PROPERTY_HINT_NONE), "set_id", "get_id");
+ 	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "albedo_color", PROPERTY_HINT_COLOR_NO_ALPHA), "set_albedo_color", "get_albedo_color");
+ 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "albedo_texture", PROPERTY_HINT_RESOURCE_TYPE, "ImageTexture,CompressedTexture2D"), "set_albedo_texture", "get_albedo_texture");

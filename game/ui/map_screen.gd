@@ -266,7 +266,7 @@ func _build_panel():
 		if not shown.is_empty():
 			var selected := list.get_selected_items()
 			var i: int = selected[0] if not selected.is_empty() else 0
-			if FOCUS.contains(shown[i][1]): travel.emit(shown[i][1]))
+			if FOCUS.contains(shown[i][1]): _request_travel(shown[i][1]))
 	v.add_child(search)
 	list.name = "Results"
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -369,7 +369,7 @@ func _build_pin():
 	go.name = "Travel"
 	go.text = "Fast travel"
 	go.theme_type_variation = "ChipButton"
-	go.pressed.connect(func(): if pending != Vector2.INF: travel.emit(pending))
+	go.pressed.connect(func(): if pending != Vector2.INF: _request_travel(pending))
 	h.add_child(go)
 	pin_card.add_child(h)
 	add_child(pin_card)
@@ -517,6 +517,17 @@ func _pick(xz: Vector2, name_: String):
 		panel.visible = false
 		_relayout()
 
+func _can_travel() -> bool:
+	if _main == null: _player()
+	return _main == null or _main._travel_allowed(_main.multiplayer.get_unique_id())
+
+func _request_travel(at: Vector2):
+	if _can_travel(): travel.emit(at)
+
+func _sync_travel_option():
+	var option := pin_card.find_child("Travel", true, false)
+	if option: option.visible = _can_travel()
+
 func _set_pending(xz: Vector2, name_: String):
 	if xz != Vector2.INF and (not world_rect.has_point(xz) or not FOCUS.contains(xz)):
 		xz = Vector2.INF
@@ -524,6 +535,7 @@ func _set_pending(xz: Vector2, name_: String):
 	pending_name = name_
 	pin_label.text = (name_ if name_ != "" else "This spot").to_upper()
 	pin_card.visible = xz != Vector2.INF
+	_sync_travel_option()
 	_place_pin()
 	marker.queue_redraw()
 
@@ -747,7 +759,7 @@ func _gui_input(e: InputEvent):
 			if e.pressed:
 				_drag = {"at": e.position, "c": center(), "moved": false}
 				if e.double_click:
-					travel.emit(to_world(e.position))  # double-click / double-tap: go now
+					_request_travel(to_world(e.position))  # double-click / double-tap: go now
 					_drag = {}
 			elif not _drag.is_empty():
 				if not _drag.moved and _touches.size() < 2:
@@ -1424,6 +1436,7 @@ var home_btn: Button
 func _process(_dt):
 	if not visible:
 		return
+	_sync_travel_option()
 	_tick_home_button(_dt)
 	if _pad_mode() != _pad_was: _apply_pad_mode()
 	if _pad_mode() and not _pad_search: _pad_tick(_dt)
@@ -1758,7 +1771,7 @@ func _update_hints():
 		parts = [_hint("A", "Type / choose"), _hint("X", "Delete"), _hint("Y", "Space"), _hint("LB/RB", "Keys ↔ results"), _hint("B", "Back to map")]
 	else:
 		var near_pin := pending != Vector2.INF and to_map(pending).distance_to(_view_px_center()) < 40.0
-		if near_pin: parts.append(_hint("A", "Fast travel to " + (pending_name if pending_name != "" else "this spot")))
+		if near_pin and _can_travel(): parts.append(_hint("A", "Fast travel to " + (pending_name if pending_name != "" else "this spot")))
 		elif not _hover.is_empty(): parts.append(_hint("A", ("Zoom into %d places" % _hover.members.size()) if _hover.members.size() > 1 else "Select " + str(_hover.item.text)))
 		else: parts.append(_hint("A", "Select this spot"))
 		parts.append(_hint("Y", "Search addresses"))
@@ -1770,7 +1783,7 @@ func _update_hints():
 
 func _pad_select():
 	if pending != Vector2.INF and to_map(pending).distance_to(_view_px_center()) < 40.0:
-		travel.emit(pending)
+		_request_travel(pending)
 		return
 	if _marker_pin(_view_px_center()):
 		_update_hints()

@@ -12,8 +12,16 @@ mkdir -p "$DECK_LOG_DIR"
 DECK_LOG="$DECK_LOG_DIR/deck-$(date -u +%Y%m%dT%H%M%SZ)-$$.log"
 exec > >(tee "$DECK_LOG") 2>&1
 printf 'Swamp Rabbit Surfers; log: %s\n' "$DECK_LOG"
-DECK_ENGINE_ARGS=(--resolution 1280x800 --fullscreen --max-fps 60)
-DECK_GAME_ARGS=(--perf --steam-deck --deck-default-ultra)
+DECK_DETECTED=0
+if [[ "${SteamDeck:-}" == 1 ]] || { [[ -r /sys/class/dmi/id/sys_vendor && -r /sys/class/dmi/id/product_name ]] && [[ "$(</sys/class/dmi/id/sys_vendor)" == Valve ]] && [[ "$(</sys/class/dmi/id/product_name)" =~ ^(Jupiter|Galileo)$ ]]; }; then
+ DECK_DETECTED=1
+fi
+DECK_ENGINE_ARGS=()
+DECK_GAME_ARGS=(--perf)
+if [[ "$DECK_DETECTED" == 1 ]]; then
+ DECK_ENGINE_ARGS=(--resolution 1280x800 --fullscreen --max-fps 60)
+ DECK_GAME_ARGS+=(--steam-deck --deck-default-ultra)
+fi
 DECK_USER_ARGS=()
 DECK_PROFILE=""
 if [[ "${1:-}" == --deck-safe || "${1:-}" == --deck-basic ]]; then
@@ -21,19 +29,22 @@ if [[ "${1:-}" == --deck-safe || "${1:-}" == --deck-basic ]]; then
  DECK_PROFILE="${DECK_PROFILE^}"
  if [[ "$DECK_PROFILE" == Safe ]]; then DECK_PROFILE=Low; fi
  shift
- DECK_GAME_ARGS=(--perf --steam-deck "--quality=$DECK_PROFILE")
+ DECK_GAME_ARGS=(--perf "--quality=$DECK_PROFILE")
+ if [[ "$DECK_DETECTED" == 1 ]]; then DECK_GAME_ARGS+=(--steam-deck); fi
  printf 'Diagnostic launch: Mobile renderer, %s detail. Saves are preserved.\n' "$DECK_PROFILE"
 fi
 DECK_QUALITY="$DECK_PROFILE"
-if [[ -z "$DECK_QUALITY" ]]; then DECK_QUALITY=Ultra; fi
+if [[ -z "$DECK_QUALITY" ]]; then
+ if [[ "$DECK_DETECTED" == 1 ]]; then DECK_QUALITY=Ultra; else DECK_QUALITY=High; fi
+fi
 if command -v python3 >/dev/null; then
- DECK_SAVED_QUALITY="$(python3 - <<'PY'
-import json,os,pathlib
+ DECK_SAVED_QUALITY="$(python3 - "$DECK_QUALITY" <<'PY'
+import json,os,pathlib,sys
 p=pathlib.Path(os.environ.get('XDG_DATA_HOME',str(pathlib.Path.home()/'.local/share')))/'godot/app_userdata/Swamp Rabbit Surfers/settings.json'
 try:
- s=json.loads(p.read_text()); q=s.get('quality','Ultra')
- print(q if q in ('Basic','Low','High','Ultra') else 'Ultra')
-except (OSError,ValueError): print('Ultra')
+ s=json.loads(p.read_text()); q=s.get('quality',sys.argv[1])
+ print(q if q in ('Basic','Low','High','Ultra') else sys.argv[1])
+except (OSError,ValueError): print(sys.argv[1])
 PY
  )"
  if [[ -z "$DECK_PROFILE" ]]; then DECK_QUALITY="$DECK_SAVED_QUALITY"; fi

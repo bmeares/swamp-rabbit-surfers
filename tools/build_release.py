@@ -2,6 +2,9 @@
 """Export the reviewed working tree; isolate userdata and stage Android from a fresh copy."""
 from pathlib import Path
 import argparse, concurrent.futures, hashlib, json, os, re, shutil, subprocess, tarfile, tempfile, zipfile
+from check_engine import check_engine
+check_engine()
+from steam_assets import stage as stage_steam, add_to_zip as zip_steam
 ROOT = Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser()
 parser.add_argument('--build',default='b17')
@@ -27,6 +30,8 @@ for name, digest in manifest['files'].items():
     path=ROOT/'game'/name.removeprefix('res://')
     assert (hashlib.md5(path.read_bytes()).hexdigest() if path.exists() else '-') == digest, name
 run(['godot','--headless','--path','game','--import'],'release-import.log')
+run(['python3','tools/configure_texture_streaming.py','--write'],'texture-streaming.log')
+run(['godot','--headless','--path','game','--import'],'streaming-import.log')
 # Android exports from its own staged project dir (STAGE) with its own user dir, in a worker thread, while the desktop
 # presets export from game/. The copy of game/ is taken here, synchronously (~3 s), after release-import and before any
 # desktop export starts: desktop exports rewrite game/.godot caches (uid_cache.bin, filesystem_cache, exported/), so a
@@ -63,10 +68,12 @@ try:
     run(['python3','tools/check_pack_required.py','game',str(OUT/'windows/swamp_rabbit_surfers.pck')],'windows-required.log')
     run(['python3','tools/check_pack_load.py',str(OUT/'windows/swamp_rabbit_surfers.pck')],'windows-pack-load.log')
     (OUT/'windows/README.txt').write_text(f'Swamp Rabbit Surfers {VERSION} for Windows (64-bit)\r\nExtract the whole folder, then run swamp_rabbit_surfers.exe. Keep the .pck and .dll files next to the .exe.\r\nSix independent Story / Free Play slots. Saves live in %APPDATA%\\Godot\\app_userdata\\Swamp Rabbit Surfers.\r\nThis edition does not update itself: download new versions from https://bmeares.com/greenville/update/\r\nThe build is unsigned, so Windows SmartScreen may ask you to confirm (More info, Run anyway).\r\nWindows hardware validation is pending.\r\n')
+    stage_steam(OUT/'windows')
+    zip_steam(OUT/f'macos/swamp_rabbit_surfers-{VERSION}-macos.zip')
     win_zip=OUT/f'swamp_rabbit_surfers-{VERSION}-windows.zip'
     with zipfile.ZipFile(win_zip,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
-        for f in sorted((OUT/'windows').iterdir()):
-            if f.is_file():z.write(f,'SwampRabbitSurfers/'+f.name)
+        for f in sorted((OUT/'windows').rglob('*')):
+            if f.is_file():z.write(f,'SwampRabbitSurfers/'+f.relative_to(OUT/'windows').as_posix())
     with zipfile.ZipFile(win_zip) as z:assert z.testzip() is None and any(n.endswith('.exe') for n in z.namelist()) and any(n.endswith('.pck') for n in z.namelist())
     run(['python3','tools/check_pack_required.py','game',str(OUT/'linux/swamp_rabbit_surfers.pck')],'linux-required.log')
     run([str(OUT/'linux/swamp_rabbit_surfers.x86_64'),'--headless','--quit-after','3'],'linux-smoke.log',120)
@@ -78,6 +85,7 @@ android_job.result()
 for file in [raw,raw.with_suffix('.apk.idsig')]:file.unlink(missing_ok=True)
 for name in ['launch.sh','launch-safe.sh']:shutil.copy2(ROOT/'tools/steamdeck'/name, OUT/'linux'/name)
 (OUT/'linux/README.txt').write_text(f'Swamp Rabbit Surfers {VERSION}\nRun ./launch.sh. Steam Deck: ./launch.sh --deck-basic\nSix independent Story / Free Play slots; legacy saves are preserved.\nStart: pause. X: use. LB: mission map. D-pad right / L3: Actions.\nmacOS and Android hardware validation is pending; see the accompanying checkpoint.\n')
+stage_steam(OUT/'linux')
 archive=OUT/f'swamp_rabbit_surfers-{VERSION}-linux.tar.gz'
 with tarfile.open(archive,'w:gz') as tar:tar.add(OUT/'linux',arcname='SwampRabbitSurfers')
 for archive_path in [apk,OUT/f'macos/swamp_rabbit_surfers-{VERSION}-macos.zip']:

@@ -8,7 +8,6 @@ func run(s) -> void:
 	var host: Node = s.host
 	var life = host.lifestyle
 	var track = load("res://ui/concert_track.gd")
-	var parade = load("res://ui/parade_track.gd")
 	s.fresh_story_save()
 	if not life.concert_return.is_empty(): life.end_story_concert()
 	if life.panel: life.close_panel()
@@ -17,7 +16,7 @@ func run(s) -> void:
 	life.set_process(false)
 	for level in 3:
 		host.save["difficulty"] = level
-		var lanes: int = level + 2
+		var lanes: int = [3,4,4][level]
 		var ratio: float = [0.40, 0.42, 0.45][level]
 		host.save.quests = {"q_steve_concert": {"step": 0, "n": 0}}
 		life.start_story_concert("q_steve_concert")
@@ -59,59 +58,25 @@ func run(s) -> void:
 			s.check((int(host.save.quests.q_steve_concert.step) == 1) == pass_test, "tier %d: concert %s at %d of goal %d" % [level, "passes" if pass_test else "fails", goal if pass_test else goal - 1, goal])
 			life.close_panel()
 			await s.frames(1)
-		# parade calibration (stand-alone panels)
-		var goal: int = parade.goal_for(host, lanes)
-		for ride in ["bike", "skates"]:
-			var scores := {}
-			for style in ["spam", "relaxed"]:
-				var pt = parade.new()
-				pt.life = life
-				pt.mode = ride
-				life.layer.add_child(pt)
-				pt.set_process(false)
-				var next := 1.0
-				var k := 0
-				while not pt.finished:
-					if pt.elapsed >= next:
-						pt.trick(0 if style == "spam" else k % pt.tricks.size())
-						k += 1
-						next += 1.0 if style == "spam" else 1.5
-					pt.step(1.0 / 30.0)
-				scores[style] = pt.points
-				pt.queue_free()
-			s.check(goal > 0 and scores.relaxed >= goal * 1.5 and scores.spam < goal, "tier %d %s parade: goal %d, relaxed varied riding %d passes with room, one-trick spam %d does not" % [level, ride, goal, scores.relaxed, scores.spam])
-		await s.frames(1)
-		# the real parade scene, scripted
-		host.save.quests = {"q_mary_parade": {"step": 0, "n": 0.0}}
+		# The real valet panel must carry a bike through both handoffs before counting it.
+		host.save.quests = {"q_mary_parade": {"step": 0, "n": 0.0, "v":62}}
 		host.save.flags = []
-		host.save.story_completed = []
-		host.save.done = []
-		life.start_story_parade("bike")
+		life.start_bike_valet("Artisphere")
 		await s.frames(1)
-		var pt = life.panel
-		if not s.check(pt != null and pt.name == "ParadeTrack" and pt.tricks.size() == lanes and pt.trick_buttons.size() == lanes, "tier %d: the parade has %d tricks and buttons" % [level, lanes]):
-			if pt: life.close_panel()
-			continue
-		pt.set_process(false)
-		var stage = life.outdoor_stage
-		# b40 EVENTS: the parade runs on the real Main St: the world stays up, Main St is closed, the rider is on the route
-		var ev_ = s.root.get_node_or_null("Events")
-		var wd = s.host.get_node_or_null("World")
-		var rp: Vector3 = s.host.me().global_position
-		s.check(wd != null and wd.visible and ev_ != null and not ev_.closed.is_empty() and "route" in stage and ev_.dist_to_path(stage.route, Vector2(rp.x, rp.z)) < 2.5,
-			"tier %d: the parade rides the real Main St (world up, street closed, rider on the route)" % level)
-		var next := 1.0
-		var k := 0
-		while is_instance_valid(pt) and not pt.finished:
-			if pt.elapsed >= next:
-				pt.trick(pt.tricks.find(pt.request_kind) if pt.request_kind != "" else k % pt.tricks.size())
-				k += 1
-				next += 1.2
-			pt.step(1.0 / 30.0)
-			if k % 10 == 0 and is_instance_valid(stage): stage._process(1.0 / 30.0)
-		await s.frames(1)
-		s.check(life.actions.tricks_unlocked() and "bwg_tricks" in host.save.flags, "tier %d: passing the parade unlocks tricks" % level)
-		s.check(life.concert_return.is_empty() and life.outdoor_stage == null, "tier %d: the world is restored after the parade" % level)
+		var valet = life.panel
+		if s.check(valet != null and valet.name == "BikeValet", "tier %d: Mary opens the festival bike valet" % level):
+			valet.set_process(false)
+			valet.begin_shift()
+			valet.courier = Vector2i(0,3); valet.interact()
+			var job = valet.job(valet.carrying)
+			valet.courier = valet.rack_cell(int(job.slot))+Vector2i.DOWN; valet.interact()
+			s.check(valet.served==0 and job.state=="parked", "parking alone does not complete a valet return")
+			valet.tick(float(valet.config.visit)+.1)
+			valet.interact(); valet.courier=Vector2i(8,3); valet.interact()
+			s.check(valet.served==1 and job.state=="done", "matching pickup returns a parked bike to its owner")
+			life.finish_bike_valet(true, int(valet.config.goal), 0)
+			await s.frames(1)
+			s.check(int(host.save.quests.q_mary_parade.step)==1 and life.concert_return.is_empty() and life.actions.tricks_unlocked(), "valet success advances to Mary, retains tricks reward and restores rider")
 		life.close_panel()
 		await s.frames(1)
 	host.save.erase("difficulty")

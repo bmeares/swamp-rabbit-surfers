@@ -23,11 +23,14 @@ func run():
  audit.setup(host)
  audit.ground(keys,func(p: Vector2): return area.has_point(p))
  var bad:=0
+ var intersection_bad:=0
  for record: Dictionary in audit.ranked():
   print("PEACE_ROAD ",JSON.stringify(record))
   if record.kind in ["ground_zfight","ground_duplicate"] and "roads_cycleway" in record.ids:
    bad+=int(record.sev)
+  if record.kind in ["ground_zfight","ground_duplicate"] and "bulbout" in record.ids and ("main_walk" in record.ids or record.ids==["bulbout","bulbout"]):
+   intersection_bad+=int(record.sev)
  var report: String=ProjectSettings.globalize_path("res://../build/peace-road-audit-%s.json" % ("before" if baseline else "after"))
- FileAccess.open(report,FileAccess.WRITE).store_string(JSON.stringify({"scope":str(area),"cycleway_coplanar_m2":bad,"findings":audit.ranked(),"stats":audit.stats},"  "))
- print("PEACE_ROAD ","BASELINE" if baseline else "PASS" if bad==0 else "FAIL"," cycleway_coplanar_m2=",bad)
- quit(0 if baseline or bad==0 else 1)
+ FileAccess.open(report,FileAccess.WRITE).store_string(JSON.stringify({"scope":str(area),"cycleway_coplanar_m2":bad,"intersection_overlap_severity":intersection_bad,"findings":audit.ranked(),"stats":audit.stats},"  "))
+ print("PEACE_ROAD ","BASELINE" if baseline else "PASS" if bad==0 and intersection_bad==0 else "FAIL"," cycleway_coplanar_m2=",bad," intersection_overlap_severity=",intersection_bad)
+ quit(0 if baseline or (bad==0 and intersection_bad==0) else 1)

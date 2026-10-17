@@ -1836,47 +1836,19 @@
     {
       "id": "q_mary_parade",
       "giver": "mary_mcgowan",
-      "title": "Ride for Everyone",
-      "description": "Ride with Santa in Mary's community Christmas parade and put on a trick show down Main Street. Chain different tricks to build your combo and the crowd's cheer, reach the points goal, then talk to Mary to unlock wheelies, twirls and backward skating.",
+      "title": "Bike Valet",
+      "description": "Help Mary run the festival bike valet under the S Main Street bridge in Falls Park. Collect tagged bikes, park them in matching numbered racks, then return the right bikes when their owners come back. Keep the queues moving before patience runs out.",
       "steps": [
         {
-          "type": "parade",
-          "place": "story:parade_start",
-          "label": "Join the Christmas trick parade",
-          "lore": {
-            "title": "The poinsettia's namesake",
-            "text": "Greenville's statue of Joel Roberts Poinsett honors the first U.S. minister to Mexico (1825–1829). The red winter plant named for him reached the United States in 1828.",
-            "source": "HMdb · Joel Roberts Poinsett, 1779–1851",
-            "url": "https://www.hmdb.org/m.asp?m=9187",
-            "cards": [
-              "lore_poinsett"
-            ]
-          }
-        },
-        {
-          "type": "parade",
-          "place": "story:parade_start",
-          "label": "Join the Christmas trick parade",
+          "type": "valet",
+          "place": "story:bike_valet",
+          "label": "Help at the festival bike valet",
           "lore": {
             "title": "Bikeshare, 2013",
             "text": "Greenville B-cycle launched in March 2013 with 10 stations and 50 bikes, run by Upstate Forever with the Greenville Health System. The City took it over in late 2019.",
             "source": "Upstate Forever · Bikeshare moves to the City of Greenville",
             "url": "https://www.upstateforever.org/news/upstate-forever-will-transfer-bikeshare-operations-to-the-city-of-greenville-in-late-2019",
             "cards": []
-          }
-        },
-        {
-          "type": "parade",
-          "place": "story:parade_start",
-          "label": "Join the Christmas trick parade",
-          "lore": {
-            "title": "A trail that grew",
-            "text": "The Swamp Rabbit Trail opened in 2009 as a greenway of about nine miles. The main trail now runs about 22 miles and sees more than half a million users a year.",
-            "source": "SCETV · The Prisma Health Swamp Rabbit Trail",
-            "url": "https://scetv.org/stories/2020/scoop-prisma-health-swamp-rabbit-trail-greenville-county",
-            "cards": [
-              "lore_srt_opening"
-            ]
           }
         },
         {
@@ -1902,8 +1874,9 @@
       "reward_unlocks": [
         "helmet_falls_mist"
       ],
-      "completed_line": "The parade's over and it was wonderful. That mission is complete. Ride the scooter proud!",
-      "chapter": 4
+      "completed_line": "Every bike is back with its owner. Thanks for keeping the festival rolling! Enjoy your scooter.",
+      "chapter": 4,
+      "save_compatibility": "Legacy quest ID retained so completed chapters and later prerequisites survive the replacement."
     },
     {
       "id": "q_tima_daycare",
@@ -2073,9 +2046,9 @@
               "hold_seconds": 1.0
             },
             {
-              "place": "story:parade_start",
-              "label": "Tell Mary at the Bike Walk Greenville float",
-              "note": "Mary's rolling the float down to the river.",
+              "place": "story:bike_valet",
+              "label": "Tell Mary at the Bike Walk Greenville valet",
+              "note": "Mary is organizing the festival bike valet beside the trail.",
               "radius": 10.0,
               "hold_seconds": 1.0
             },

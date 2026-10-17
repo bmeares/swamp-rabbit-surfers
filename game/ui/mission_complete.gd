@@ -83,6 +83,7 @@ func _ready():
 	root.add_child(center)
 	card = PanelContainer.new()
 	card.name = "Card"
+	card.offset_transform_enabled = true
 	# b33 QA: near-opaque. At 0.88 the dialogue box under the card (it overlaps at 16:10) showed through its text.
 	var box := MENUS._box(Color(MENUS.INK, 0.97), Color(MENUS.ACCENT, 0.75), 2, 18, 40, 24)
 	box.shadow_color = Color(0, 0, 0, 0.45)
@@ -247,12 +248,12 @@ func _next():
 	glyph.queue_redraw()
 	root.visible = true
 	root.modulate.a = 0.0
-	card.pivot_offset = card.size / 2
-	card.scale = Vector2(0.7, 0.7)
+	card.offset_transform_pivot = card.size / 2
+	card.offset_transform_scale = Vector2(0.7, 0.7)
 	if _tween: _tween.kill()
 	_tween = create_tween().set_parallel()
 	_tween.tween_property(root, "modulate:a", 1.0, 0.22)
-	_tween.tween_property(card, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(card, "offset_transform_scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var vp := root.get_viewport_rect().size if root.is_inside_tree() else Vector2(1280, 720)
 	confetti.position = Vector2(vp.x / 2, vp.y * 0.5)
 	confetti.restart()
@@ -303,7 +304,7 @@ func _process(dt: float):
 		return
 	root.visible = true
 	t += dt
-	card.pivot_offset = card.size / 2
+	card.offset_transform_pivot = card.size / 2
 	_fit()
 	if t >= SKIP_AFTER and prompt_row.modulate.a < 1.0: prompt_row.modulate.a = 1.0
 	burst.queue_redraw()
@@ -350,6 +351,14 @@ func _input(e: InputEvent):
 	PROMPTS.note_event(e)
 	get_viewport().set_input_as_handled()  # never press the dialogue button underneath
 	if t >= SKIP_AFTER: dismiss()
+
+func cancel():
+	if _tween: _tween.kill()
+	_rider_cheer(false)
+	queue.clear()
+	current.clear()
+	_leaving = false
+	root.hide()
 
 func dismiss():
 	if current.is_empty() or _leaving: return

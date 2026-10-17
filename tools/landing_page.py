@@ -70,7 +70,8 @@ figcaption{{color:var(--muted);font-size:.85rem;margin-top:.3rem}}
 def write(update_root,site,version=None,notes=None,installers=None):
     update_root,site=Path(update_root),Path(site)
     if version is None:
-        payload=json.loads(json.loads((update_root/'stable-abi3.json').read_text())['payload'])
+        channels=[json.loads(json.loads(path.read_text())['payload']) for path in update_root.glob('stable*.json')]
+        payload=max(channels,key=lambda item:tuple(map(int,item['version'].split('.'))))
         version,notes,installers=payload['version'],payload.get('notes',''),payload.get('installers',{})
     (site/'shots').mkdir(parents=True,exist_ok=True)
     for p in SHOTS.glob('*.jpg'):shutil.copy2(p,site/'shots'/p.name)

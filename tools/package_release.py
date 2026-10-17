@@ -6,6 +6,7 @@ import shutil
 import sys
 import tarfile
 
+from steam_assets import stage as stage_steam, add_to_zip as zip_steam
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = sys.argv[1] if len(sys.argv) > 1 else "b14"
 OUT = ROOT / "build" / f"{BUILD}-release"
@@ -22,9 +23,13 @@ maczip = MAC / f"swamp_rabbit_surfers_{BUILD}-macos.zip"
 if mac_src.exists():
     shutil.move(mac_src, maczip)
 
+for launcher in ("launch.sh", "launch-safe.sh"):
+    shutil.copy2(ROOT / "tools/steamdeck" / launcher, LINUX / launcher)
+stage_steam(LINUX)
+zip_steam(maczip)
 linux_tar = LINUX / f"swamp_rabbit_surfers_{BUILD}-linux-x86_64.tar.gz"
 with tarfile.open(linux_tar, "w:gz") as archive:
-    for name in NATIVE:
+    for name in NATIVE + ["launch.sh", "launch-safe.sh", "Steam"]:
         archive.add(LINUX / name, arcname=name)
 
 stage = DECK / f"SwampRabbitSurfers-{BUILD}"
@@ -34,6 +39,7 @@ for name in NATIVE:
 for name in ("launch.sh", "launch-safe.sh"):
     shutil.copy2(ROOT / "tools/steamdeck" / name, stage / name)
 shutil.copy2(ROOT / "game/icon.png", stage / "icon.png")
+stage_steam(stage)
 (stage / "README.txt").write_text(f"""Swamp Rabbit Surfers {BUILD} (Godot 4.7), native Linux x86-64
 
 Add launch.sh to Steam once. Future builds replace the files in ~/Games/SwampRabbitSurfers, the stable path used by the installed Steam shortcut. Native Linux; no Proton required.

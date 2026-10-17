@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 import sys,re
 ABI=int(re.search(r'const ABI := (\d+)',(ROOT/'game/update/updater.gd').read_text())[1])
+ENGINE_STRING='4.8-beta1 (official)'
 CH='stable.json' if ABI<=2 else f'stable-abi{ABI}.json'  # the channel this client reads
 LEGACY_REV='639b115'  # 2.19.0: the last ABI-2 bootstrap (updater.gd) in players' launchers
 def published(root=Path('/mnt/data_pool/greenville/update')):
@@ -209,13 +210,15 @@ func _ready():
  run(['godot','--headless','--path',str(project),'--import'])
  bundled=root/'probe.pck';export(bundled)
  executable=root/'probe.x86_64';shutil.copy2(BINARY,executable)
+ for companion in ['icudt_godot.dat']:
+  if (BINARY.parent/companion).exists():shutil.copy2(BINARY.parent/companion,root/companion)
  www=root/'www';(www/'releases/test').mkdir(parents=True)
  # ABI 3: the update adds a class_name the bundled registry never had; the mounted pack's class list must resolve it.
  (project/'fresh_class.gd').write_text('extends RefCounted\nclass_name FreshUpdateClass\nconst V = "updated"\n')
  (project/'marker.gd').write_text('extends RefCounted\nconst VALUE = FreshUpdateClass.V\n')
  run(['godot','--headless','--path',str(project),'--import'])
  pack=www/'releases/test/content.pck';export(pack)
- payload={'schema':1,'abi':ABI,'engine':'4.7.2-stable (official)','version':'2.3.1','platforms':{'linux':{'url':base+'releases/test/content.pck','bytes':pack.stat().st_size,'sha256':hashlib.sha256(pack.read_bytes()).hexdigest()}},'notes':'Fixture'}
+ payload={'schema':1,'abi':ABI,'engine':ENGINE_STRING,'version':'2.3.1','platforms':{'linux':{'url':base+'releases/test/content.pck','bytes':pack.stat().st_size,'sha256':hashlib.sha256(pack.read_bytes()).hexdigest()}},'notes':'Fixture'}
  raw=json.dumps(payload)
  signature=subprocess.run(['openssl','dgst','-sha256','-sign',str(key)],input=raw.encode(),capture_output=True,check=True).stdout
  manifest=json.dumps({'payload':raw,'signature':base64.b64encode(signature).decode()})
@@ -223,11 +226,14 @@ func _ready():
  def launch(*args):
   out=run([str(executable),'--headless','--',*args]);print(out.strip(),flush=True);return out
  updates=root/f'userdata/godot/app_userdata/Updater isolated test/updates{ABI}'
- # ABI 3 removes the ABI-2 download dir's packs on first launch (slots / other files untouched).
- legacy=root/'userdata/godot/app_userdata/Updater isolated test/updates2';legacy.mkdir(parents=True)
- (legacy/('a'*64+'.zip')).write_bytes(b'old pack');(legacy/'active.json').write_text('{}');(legacy/'keep.txt').write_text('x')
+ # A fresh installer removes incompatible older packs, preserving unrelated files and slots.
+ legacy_dirs=[root/f'userdata/godot/app_userdata/Updater isolated test/updates{old_abi}' for old_abi in range(2,ABI)]
+ for legacy in legacy_dirs:
+  legacy.mkdir(parents=True)
+  (legacy/('a'*64+'.zip')).write_bytes(b'old pack');(legacy/'active.json').write_text('{}');(legacy/'keep.txt').write_text('x')
  assert '2.3.0 bundled' in launch('--cancel')
- assert not (legacy/('a'*64+'.zip')).exists() and not (legacy/'active.json').exists() and (legacy/'keep.txt').exists(),'legacy cleanup'
+ for legacy in legacy_dirs:
+  assert not (legacy/('a'*64+'.zip')).exists() and not (legacy/'active.json').exists() and (legacy/'keep.txt').exists(),'legacy cleanup: '+str(legacy)
  assert 'DOWNLOADED' in launch('--download')
  assert '2.3.1 updated' in launch()
  assert '2.3.1 updated' in launch('--unhealthy')

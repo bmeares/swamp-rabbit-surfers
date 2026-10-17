@@ -44,14 +44,14 @@ func run(smoke) -> void:
 	var Q: Dictionary = c.data.quests
 	# 1. old save = Easy = 2.17
 	s.check(not host.save.has("difficulty") and DIFF.level(host) == 0 and DIFF.name(0) == "Easy" and DIFF.name(1) == "Medium" and DIFF.name(2) == "Hard", "a save without the key is Easy; names Easy / Medium / Hard")
-	s.check(DIFF.lanes(host) == 2 and DIFF.reward_mult(host) == 1.0 and DIFF.distance_mult(host) == 1.0 and is_equal_approx(DIFF.concert_pass_ratio(host), 0.4) and is_equal_approx(DIFF.parade_pass_ratio(host), 0.55),
-		"Easy: 2 lanes, x1 rewards and distance, 2.17 rhythm goals (40% / 55%)")
+	s.check(DIFF.lanes(host) == 3 and DIFF.reward_mult(host) == 1.0 and DIFF.distance_mult(host) == 1.0 and is_equal_approx(DIFF.concert_pass_ratio(host), 0.4) and is_equal_approx(DIFF.parade_pass_ratio(host), 0.55),
+		"Easy: 3 lanes, x1 rewards and distance, gentle rhythm goals (40% / 55%)")
 	s.check(DIFF.batting_contacts(host) == 4 and is_inf(DIFF.time_limit(host, 450.0)) and DIFF.score_target(host, 1200) == 1200, "Easy batting, unlimited time and unchanged trick targets")
 	var p5 = c.place("story:pizza_5")
 	s.check(p5 is Vector3 and Vector2(p5.x, p5.z).distance_to(Vector2(-321, 905)) < 0.5 and c.victory_entry("q_mike_pizza").bucks == 400, "Easy pizza goes to 5 McHan St and pays 400")
 	for l in [1, 2]:
 		DIFF.set_level(host, l)
-		s.check(DIFF.level(host) == l and int(host.save.difficulty) == l and DIFF.lanes(host) == l + 2, "set_level(%s) writes the save; %d lanes" % [DIFF.name(l), l + 2])
+		s.check(DIFF.level(host) == l and int(host.save.difficulty) == l and DIFF.lanes(host) == [3,4,4][l], "set_level(%s) writes the save; %d lanes" % [DIFF.name(l), [3,4,4][l]])
 	s.check(DIFF.batting_contacts(host) == 6 and DIFF.time_limit(host, 450.0) < 450.0 and DIFF.score_target(host, 1200) > 1200, "Hard: 6 contacts, tighter limit, higher trick target")
 	s.fresh_story_save()
 	# 2. every destination, every tier
@@ -88,7 +88,7 @@ func run(smoke) -> void:
 	var last_p: float = spot_ok("pizza_5", origins.q_mike_pizza)[2]
 	for l in [1, 2]:
 		var pl: float = spot_ok(DIFF.tier_key(host, "pizza_5", l), origins.q_mike_pizza)[2]
-		s.check(pl > last_p * 1.2, "%s pizza stop is farther (%.0f m vs %.0f m)" % [DIFF.name(l), pl, last_p])
+		s.check(absf(pl - last_p) < 0.5, "%s pizza stop stays nearby (%.0f m vs %.0f m)" % [DIFF.name(l), pl, last_p])
 		last_p = pl
 	# 3. rewards
 	s.fresh_story_save()

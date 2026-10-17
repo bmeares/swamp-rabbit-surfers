@@ -136,7 +136,7 @@ static func steam_deck() -> bool:
 	if _deck_detected >= 0: return _deck_detected == 1
 	var args := OS.get_cmdline_user_args()
 	if args.has("--deck-unoptimized"): return false
-	if args.has("--steam-deck"): return true
+	if args.has("--steam-deck") or args.has("--deck") or OS.get_environment("SteamDeck") == "1": return true
 	if OS.get_name() != "Linux": return false
 	var vendor := FileAccess.get_file_as_string("/sys/class/dmi/id/sys_vendor").strip_edges() if FileAccess.file_exists("/sys/class/dmi/id/sys_vendor") else ""
 	var product := FileAccess.get_file_as_string("/sys/class/dmi/id/product_name").strip_edges() if FileAccess.file_exists("/sys/class/dmi/id/product_name") else ""

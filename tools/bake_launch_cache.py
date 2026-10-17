@@ -10,11 +10,14 @@ block=script.split('const CACHE_DATA := [',1)[1].split(']',1)[0]
 files=re.findall(r'"(res://[^\"]+)"',block)+['res://assets/v2/downtown/downtown_catalog.json','res://assets/v3/falls_core.glb','res://data/content/profiles.json','res://data/railbed.json']
 manifest={'files':{name:hashlib.md5((SOURCE/name[6:]).read_bytes()).hexdigest() if (SOURCE/name[6:]).exists() else '-' for name in files}}
 (OUT/'manifest.json').write_text(json.dumps(manifest))
-base=Path('/tmp/srs-b5-bootstrap')
+base=Path(os.environ.get('SRS_BOOTSTRAP_DATA', '/tmp/srs-b5-bootstrap'))
 user=base/'godot/app_userdata/Swamp Rabbit Surfers';user.mkdir(parents=True,exist_ok=True)
 env=dict(os.environ,XDG_DATA_HOME=str(base))
 active=set()
 for quality in ['Basic','Low','High','Ultra']:
+ for name, expected in manifest['files'].items():
+  actual=hashlib.md5((SOURCE/name[6:]).read_bytes()).hexdigest() if (SOURCE/name[6:]).exists() else '-'
+  if actual!=expected: raise RuntimeError('Source changed during cache bake: '+name)
  env['SRS_PROFILE_QUALITY']=quality
  (user/'settings.json').write_text(json.dumps({'quality':quality,'display_version':3,'show_fps':False}))
  log=Path(f'/tmp/srs-b5-bootstrap-{quality}.log')

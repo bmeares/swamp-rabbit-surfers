@@ -47,6 +47,8 @@ static func _share_menu_bindings():
 				event.device = -1
 
 func screen() -> Node:
+	var console := get_node_or_null("/root/Main/DeveloperConsole")
+	if console and console.is_open(): return console.panel
 	var updater := get_node_or_null("/root/GameUpdate")
 	if updater and is_instance_valid(updater.panel): return updater.panel
 	var guest_wardrobe := get_tree().get_first_node_in_group("coop_wardrobe")
@@ -473,7 +475,7 @@ func _input(e: InputEvent):
 		return
 	focus_screen(root)
 	_track_slider_hold(root, e)
-	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] and root.name not in ["ConcertTrack", "ParadeTrack"]:
+	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] and root.name not in ["ConcertTrack", "ParadeTrack", "BikeValet"]:
 		if cycle_tab(root, -1 if e.button_index == JOY_BUTTON_LEFT_SHOULDER else 1):
 			for action in ["map", "photo", "photo_zoom_in", "photo_zoom_out", "yaw_left", "yaw_right"]: Input.action_release(action)
 			get_viewport().set_input_as_handled()
@@ -493,7 +495,7 @@ func _input(e: InputEvent):
 			Input.action_release("map")
 			get_viewport().set_input_as_handled()
 		return
-	if root.name in ["ConcertTrack","ParadeTrack"]: return
+	if root.name in ["ConcertTrack","ParadeTrack","BikeValet"]: return
 	# GUI input also updates Input's polled actions; consume gameplay aliases of A/X/Y.
 	for action in ["jump", "use", "interact", "cycle_mode", "photo", "read_book", "hammock", "call_taxi", "gear", "quest_log", "jet_down", "bell", "dive", "map"]:
 		if e.is_action(action): Input.action_release(action)

@@ -49,7 +49,7 @@ static func set_level(main, l: int) -> void:
 # --- the knobs -------------------------------------------------------------------------------------------------------
 # Rhythm lanes for Steve's concert and Mary's parade (RHYTHM reads this).
 static func lanes(main) -> int:
-	return [2, 3, 4][level(main)]
+	return [3, 4, 4][level(main)]
 
 # Rabbit Bucks and Swamp Rabbit Ear multiplier for story rewards.
 static func reward_mult(main) -> float:

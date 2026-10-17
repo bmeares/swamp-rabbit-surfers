@@ -31,7 +31,6 @@ var concert_return := {}
 var concert_hidden := {}
 var civic_scenery := {}
 var scenery_time := 0.0
-var parade_float: Node3D
 var reading := false
 var actions: Node
 var place_cursor := Vector2.ZERO
@@ -274,7 +273,7 @@ func civic_target(p: Node3D) -> String:
 		if not main.content.data.quests.has(id): continue
 		if main.world_missions and main.world_missions.step_running(id): continue
 		var sp: Dictionary = main.content.step(id)
-		if sp.type not in ["service", "concert", "parade"]: continue
+		if sp.type not in ["service", "concert", "valet"]: continue
 		var dest = main.content.story_meeting("steve_eager") if sp.type == "concert" else main.content.place(sp.place)
 		if dest != null and Vector2(p.position.x - dest.x, p.position.z - dest.z).length() < 9.0 and absf(p.position.y - dest.y) < 5.0:
 			return id
@@ -283,8 +282,8 @@ func civic_target(p: Node3D) -> String:
 func civic_use(id: String):
 	if main.world_missions and main.world_missions.use_step(id): return
 	var sp: Dictionary = main.content.step(id)
-	if sp.type == "parade":
-		choose_story_parade()
+	if sp.type == "valet":
+		choose_bike_valet()
 		return
 	if sp.type == "concert":
 		start_story_concert(id)
@@ -977,64 +976,59 @@ func _show_reward(q: Dictionary, prize: String):
 	button("Next adventure", close_panel)
 	ControllerUI.focus_screen(panel)
 
-func choose_story_parade():
+# Mary's old quest key remains stable for saved chapters; the playable task is now bike valet.
+func choose_bike_valet():
 	main.content.close_talk()
-	# b39 RHYTHM: a combo/points trick show, not a timing track (ui/parade_track.gd); trick count and goal follow DIFF
-	var track := preload("res://ui/parade_track.gd")
-	var count: int = track.trick_count(main)
-	var tier := ""
-	if ResourceLoader.exists("res://content/difficulty.gd"):
-		var d = load("res://content/difficulty.gd")
-		tier = "%s · %d tricks. " % [d.name(d.level(main)), count]
-	var bike := ", ".join(track.tricks_for("bike", count).map(func(k): return track.NAMES[k].to_lower()))
-	var skates := ", ".join(track.tricks_for("skates", count).map(func(k): return track.NAMES[k].to_lower()))
-	show_panel("Main Street Christmas Parade", tier + "Mary has a rehearsal ride ready. Ride with Santa down Main Street and put on a trick show for the crowd. There's no timing to miss: every trick counts. Chain different tricks to grow your combo multiplier and fill the cheer meter, and when the crowd calls for a trick, do it for bonus points. Reach %s points by the end of the route to unlock tricks around town.\nBike: %s. Skates: %s." % [track._thousands(track.goal_for(main, count)), bike, skates])
-	button("Borrow a bike · Wheelies and hops", func(): start_story_parade("bike"))
-	button("Put on skates · Twirls and backward skating", func(): start_story_parade("skates"))
+	var rules: Dictionary = preload("res://ui/bike_valet.gd").rules(preload("res://content/difficulty.gd").level(main))
+	show_panel("Bike Valet · Falls Park", "Help Mary under the S Main Street bridge. Collect bikes at DROP-OFF, carry each to its numbered rack, then retrieve the matching bike when its owner reaches PICKUP. Carry one bike at a time; return the correct ticket before patience runs out.\n\n%s · %d racks · Return %d bikes in %d seconds. Move with WASD / arrows / left stick / D-pad; F / A to pick up or hand over. Touch controls are on screen. The shift clock starts after you press Start." % [preload("res://content/difficulty.gd").name(preload("res://content/difficulty.gd").level(main)), rules.racks, rules.goal, rules.duration])
+	for festival in ["Fall for Greenville", "Artisphere"]:
+		button("Work the " + festival + " bike valet", start_bike_valet.bind(festival))
 	button("Practice later", close_panel)
 	ControllerUI.focus_screen(panel)
 
-func start_story_parade(mode: String):
-	if main.me()==null or not concert_return.is_empty(): return
-	var progress: Dictionary = main.content.st()
-	var pending: bool = progress.quests.has("q_mary_parade") and main.content.step("q_mary_parade").type == "parade"
-	if not pending and "q_mary_parade" not in progress.get("story_completed",[]): return
-	if inside:leave()
+func start_bike_valet(festival := "Fall for Greenville"):
+	if main.me() == null or not concert_return.is_empty(): return
+	if not main.content.st().quests.has("q_mary_parade") or main.content.step("q_mary_parade").type != "valet": return
+	if inside: leave()
 	actions.stop()
 	main.content.close_talk()
 	close_panel()
-	var p=main.me()
-	concert_return={"transform":p.global_transform,"mode":p.mode,"parked":p.parked,"hold_clip":p.hold_clip,"frozen":main.env.frozen,"physics":p.is_physics_processing(),"interpolation":p.physics_interpolation_mode}
-	main.env.frozen=true
-	for node in [main.get_node("World"),main.content,main.community,main.wildlife,get_node_or_null("/root/Crowd")]:
+	var p = main.me()
+	concert_return = {"transform":p.global_transform,"mode":p.mode,"parked":p.parked,"hold_clip":p.hold_clip,"frozen":main.env.frozen,"physics":p.is_physics_processing(),"interpolation":p.physics_interpolation_mode}
+	main.env.frozen = true
+	for node in [main.get_node("World"), main.content, main.community, main.wildlife, get_node_or_null("/root/Crowd")]:
 		if node:
-			concert_hidden[node]=[node.visible,node.process_mode]
-			node.visible=false;node.process_mode=Node.PROCESS_MODE_DISABLED
-	mode="skates" if mode=="skates" else "bike"
-	p.mode=mode
-	p.velocity=Vector3.ZERO;p.speed=0;p.parked=true;p.hold_clip="coast" if mode=="bike" else "skate"
+			concert_hidden[node] = [node.visible,node.process_mode]
+			node.visible = false
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+	p.mode = "walk"
+	p.parked = true
+	p.hold_clip = "idle"
+	p.velocity = Vector3.ZERO
 	p.set_physics_process(false)
-	p.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
-	outdoor_stage=preload("res://content/story_parade.gd").new();outdoor_stage.life=self;add_child(outdoor_stage);outdoor_stage.build()
-	p.global_position=outdoor_stage.global_position+Vector3(-2,.22,20)
-	panel=preload("res://ui/parade_track.gd").new();panel.life=self;panel.mode=mode;layer.add_child(panel)
+	panel = preload("res://ui/bike_valet.gd").new()
+	panel.life = self
+	panel.festival = festival
+	layer.add_child(panel)
 
-func finish_story_parade(score: int):
-	if concert_return.is_empty():return
-	var track := preload("res://ui/parade_track.gd")
-	var shown: bool = is_instance_valid(panel) and panel.get_script() == track
-	var detail := ("%s points (goal %s) · %d tricks · Best chain %d · %d crowd requests. " % [track._thousands(panel.points), track._thousands(panel.target), panel.tricks_done, panel.best_combo, panel.requests_met]) if shown else ""
-	var passed:bool=score>=10
+func finish_bike_valet(passed: bool, returned: int, mistakes: int):
+	var points: int = int(panel.score) if is_instance_valid(panel) and panel.name == "BikeValet" else 0
+	var all_returned: bool = is_instance_valid(panel) and panel.name == "BikeValet" and returned == int(panel.config.customers)
+	var stars := 3 if passed and all_returned and mistakes == 0 else 2 if passed else 0
+	if passed:
+		var key: String = "%s:%d" % [panel.festival, preload("res://content/difficulty.gd").level(main)] if is_instance_valid(panel) and panel.name == "BikeValet" else "festival"
+		var best: Dictionary = main.content.st().get_or_add("valet_best", {})
+		best[key] = maxi(int(best.get(key,0)),points)
 	end_story_concert()
 	close_panel()
 	if passed:
-		var s:Dictionary=main.content.st()
-		if "bwg_tricks" not in s.flags:s.flags.append("bwg_tricks")
-		while s.quests.has("q_mary_parade") and main.content.step("q_mary_parade").type=="parade": main.content.advance("q_mary_parade")
+		var s: Dictionary = main.content.st()
+		if "bwg_tricks" not in s.flags: s.flags.append("bwg_tricks")
+		if s.quests.has("q_mary_parade") and main.content.step("q_mary_parade").type == "valet": main.content.advance("q_mary_parade")
 		main.content.commit("")
-	show_panel("Parade star!" if passed else "One more rehearsal?", detail + ("Actions → Tricks now offers wheelies, hops, twirls and backward skating! For quick riding tricks, hold %s for a wheelie or board manual; tap it in the air for a trick, or on skates to twirl." % ("K or R3" if preload("res://ui/input_prompts.gd").device() == "touch" else preload("res://ui/input_prompts.gd").key("trick")) if passed else "So close! Mix different tricks back to back for a bigger multiplier, and answer the crowd's calls for bonus points."))
-	if not passed:button("Try again",choose_story_parade)
-	button("Back to Greenville",close_panel)
+	show_panel("Bike valet complete!" if passed else "Another shift?", "%d bikes returned · %d points · %d stars · %d mistakes. " % [returned, points, stars, mistakes] + ("You kept the valet moving. Talk to Mary for your reward. She also showed you the town's riding tricks: Actions → Tricks." if passed else "Keep the ticket numbers matched and watch the pickup queue. Retries are free."))
+	if not passed: button("Try again", choose_bike_valet)
+	button("Back to Falls Park", close_panel)
 	ControllerUI.focus_screen(panel)
 
 # Registered in content code so installed small launchers receive the binding too.

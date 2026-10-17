@@ -181,6 +181,16 @@ func st() -> Dictionary:
 # duplicate completions collapse.
 var _repaired: Dictionary = {}
 func _repair_quests(s: Dictionary):
+	# Retire old long-distance pizza destinations, including previously latched Hard saves.
+	s.get("place_tiers", {}).erase("pizza_5")
+	# Keep the legacy Mary quest ID so completed chapters and dependent gigs survive.
+	var mary: Dictionary = s.quests.get("q_mary_parade", {})
+	if not mary.is_empty() and int(mary.get("v", 0)) < 62:
+		mary.step = 1 if int(mary.get("step", 0)) >= 3 else 0
+		mary.n = 0.0
+		mary.elapsed = 0.0
+		mary.v = 62
+		for field in ["cargo", "world_route", "world_activity"]: mary.erase(field)
 	var finished: Array = s.done + s.get("story_completed", [])
 	for id in s.quests.keys():
 		if not data.quests.has(id): continue
@@ -296,7 +306,7 @@ func place(id: String):
 				var local: Array = p.get("local", [0, 0, 0])
 				return world.landmarks[p.landmark].global_transform * Vector3(local[0], local[1], local[2])
 		var at := Vector2(p.xz[0], p.xz[1])
-		return main.ground(at) if _inside(at) else null
+		return main.ground(at, bool(p.get("underpass", false))) if _inside(at) else null
 	if id.begins_with("wander:"):
 		id = WANDER.get(id.trim_prefix("wander:"), "main_street")
 	if main.lm.has(id):
@@ -368,6 +378,9 @@ func story_meeting(id: String) -> Vector3:
 	var n := npc(id)
 	var at = place(n.home)
 	if at == null: return Vector3.INF
+	if story_places.get(str(n.home).trim_prefix("story:"), {}).get("underpass", false):
+		story_standing[id] = at
+		return at
 	var spot: Vector2 = main._travel_open_xz(xz(at))
 	if not spot.is_finite(): return Vector3.INF
 	var point: Vector3 = main.ground(spot)
@@ -1536,7 +1549,7 @@ func start_quest(id: String):
 	if not quest_prerequisites(q):
 		main.msg = quest_locked_reason(q)
 		return
-	s.quests[id] = {"step": 0, "n": 0.0, "v": 36, "tier": DIFF.level(main)}  # b39 tier: the lowest level played (rewards)  # b35/b36: v marks the current step layout (see _repair_quests)
+	s.quests[id] = {"step": 0, "n": 0.0, "v": 62, "tier": DIFF.level(main)}  # b39 tier: the lowest level played (rewards)  # b35/b36: v marks the current step layout (see _repair_quests)
 	if main.world_missions: main.world_missions.on_started(q)
 	_step_begin(id)
 	if id == "q_steve_concert" and main.lifestyle:
@@ -1545,7 +1558,7 @@ func start_quest(id: String):
 	if q.get("story", false) and id not in ["q_steve_concert","q_mary_parade"] and main.lifestyle and not scened:
 		main.lifestyle.director.enqueue(q.title, DIFF.text(main, q.get("intro", describe(q.steps[0])), [id]))
 	if id == "q_mary_parade" and main.lifestyle:
-		main.lifestyle.choose_story_parade.call_deferred()
+		main.lifestyle.choose_bike_valet.call_deferred()
 	commit("New quest: %s (J for the log)" % q.title)
 	refresh_npc_tags()
 	if id == "q_mike_pizza" and "bike" not in s.owned and main.me():
@@ -1761,7 +1774,7 @@ func photo_captured(meta: Dictionary):
 
 func describe(sp: Dictionary) -> String:
 	match sp.type:
-		"service", "concert", "parade": return sp.label + " at " + _name(sp.place)
+		"service", "concert", "valet": return sp.label + " at " + _name(sp.place)
 		"go_to": return "go to " + _name(sp.place)
 		"talk_to": return "talk to " + npc(sp.npc).get("name", sp.npc)
 		"photo": return "photograph " + _name(sp.place) + {"touch": " · Camera button", "pad": " (RB)", "kb": " (P)"}[preload("res://ui/input_prompts.gd").device()]
@@ -1845,7 +1858,7 @@ func _retry_missions(ids: Array, reason: String, wait_for_fall := false):
 	rings.clear()
 	for id in ids:
 		var tier := int(st().quests[id].get("tier", DIFF.level(main)))
-		st().quests[id] = {"step": 0, "n": 0.0, "v": 36, "tier": tier, "elapsed": 0.0}
+		st().quests[id] = {"step": 0, "n": 0.0, "v": 62, "tier": tier, "elapsed": 0.0}
 	var giver: String = data.quests[ids[0]].get("giver", "")
 	var npc_node: Node3D = npcs.get(giver)
 	var at: Vector3 = npc_node.global_position if is_instance_valid(npc_node) else story_meeting(giver)
@@ -1876,7 +1889,7 @@ func _retry_missions(ids: Array, reason: String, wait_for_fall := false):
 	p.parked = false
 	_mission_resetting = false
 	if "q_steve_concert" in ids and main.lifestyle: main.lifestyle.start_story_concert.call_deferred("q_steve_concert")
-	if "q_mary_parade" in ids and main.lifestyle: main.lifestyle.choose_story_parade.call_deferred()
+	if "q_mary_parade" in ids and main.lifestyle: main.lifestyle.choose_bike_valet.call_deferred()
 
 func _quest_tick(p: Node3D, dt: float):
 	if preload("res://party/input_guard.gd").competition_active(main): return

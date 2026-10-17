@@ -201,6 +201,8 @@ var walk_tiles := {}   # Vector2i -> merged raised-walk collider and kerb face d
 var _walk_road_polys := []  # the exact source polygons shared by visual carriageway and raised-walk clipping
 var _walk_road_grid := {}  # 64 m cell -> road polygon indices
 var _main_walk_clips := {}  # brick/concrete Main St walks own their paving over duplicate City sidewalks
+var _bulbout_polys := []
+var _bulbout_grid := {}
 var _walk_junction_clips := {}  # 64 m cell -> junction polygons to subtract from raised walks
 var tile_bodies := {}  # Vector2i -> StaticBody3D; in the tree only near a rider
 var _later := {}       # Vector2i -> Array[Callable]: everything a tile's nodes are (re)built from
@@ -9080,7 +9082,21 @@ func _register_main_walk_clip(poly: PackedVector2Array):
 		for z in range(lo.y, hi.y + 1):
 			_main_walk_clips.get_or_add(Vector2i(x, z), []).append(poly)
 
-func _walk_clip_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool) -> void:
+func _bulbout_clips(bounds: Rect2, before := 2147483647) -> Array:
+	var clips := []
+	var seen := {}
+	var lo := _gcell(bounds.position)
+	var hi := _gcell(bounds.end)
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			for index: int in _bulbout_grid.get(Vector2i(x,z), []):
+				if index >= before or seen.has(index): continue
+				seen[index] = true
+				var polygon: PackedVector2Array = _bulbout_polys[index]
+				if _surface_bounds(polygon).intersects(bounds): clips.append(polygon)
+	return clips
+
+func _walk_clip_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool, bulbout_before := 2147483647) -> void:
 	var pa: Vector2 = a[0]
 	var pb: Vector2 = b[0]
 	var pc: Vector2 = c[0]
@@ -9089,6 +9105,7 @@ func _walk_clip_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, un
 	var pieces := [PackedVector2Array([pa,pb,pc])]
 	var bounds := Rect2(low,high-low)
 	var clips := _walk_clips_for(bounds)
+	clips.append_array(_bulbout_clips(bounds, bulbout_before))
 	if up >= Y.sidewalk - 0.005 and up <= Y.sidewalk + 0.001:
 		var lo := _gcell(bounds.position)
 		var hi := _gcell(bounds.end)
@@ -9116,13 +9133,14 @@ func _walk_clip_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, un
 		if core_bounds.intersects(bounds):
 			clips.append(_falls_sidewalk_clip)
 	for clip in clips:
-		var next := []
-		for piece in pieces:
-			if piece.size() < 3: continue
-			for rem in Geometry2D.clip_polygons(piece,clip):
-				if rem.size() >= 3: next.append(rem)
-		pieces = next
-		if pieces.is_empty(): return
+		# Subtract convex pieces; an outer ring plus a hole must never be
+		# triangulated as a solid polygon (that refills the clipped intersection).
+		for convex in _surface_clip_parts(clip):
+			var next := []
+			for piece in pieces:
+				next.append_array(_subtract_walk_quad(piece, convex))
+			pieces = next
+			if pieces.is_empty(): return
 	for piece in pieces:
 		var idx := Geometry2D.triangulate_polygon(piece)
 		for i in range(0,idx.size()-2,3):
@@ -9434,10 +9452,10 @@ func _ribbon_emit(pi: int, recs: PackedInt32Array, resume := 0) -> Array:
 					_quad(st, r0, r1, l1, l0, up, under, 0 if walkable or deck_line else 2, walkable and not deck_line, raised)
 			if ja[4] and (i > 0 or caps) and not (i == 0 and _butt(kind, a)) and not (cut and _cut(kind, a, 0.0)) and not (clip and (_on_bridge(a) >= 0 or _on_span(a, 3.5, b - a)) or under and in_tunnel(a)) \
 					and not (kind == "trail" and not _trail_x.is_empty() and _trail_x_core(a, hw)) and not (kind == "shoulder" and paperclip != null and paperclip.near(a, 3.3)):
-				_fan(st, a, (b - a) / L, hw, u, wd, up - (_cap_drop(kind, a) if i == 0 else 0.004), under, walkable and not deck_line, raised)
+				_fan(st, a, (b - a) / L, hw, u, wd, up - (_cap_drop(kind, a) if i == 0 else 0.004), under, walkable and not deck_line, raised, _fan_arc(line, i))
 			if i + 2 == line.size() and caps and not _butt(kind, b) and not (cut and _cut(kind, b, 0.0)) and not (clip and (_on_bridge(b) >= 0 or _on_span(b, 3.5, b - a)) or under and in_tunnel(b)) \
 					and not (kind == "trail" and not _trail_x.is_empty() and _trail_x_core(b, hw)) and not (kind == "shoulder" and paperclip != null and paperclip.near(b, 3.3)):
-				_fan(st, b, (b - a) / L, hw, u + L, wd, up - _cap_drop(kind, b), under, walkable and not deck_line, raised)
+				_fan(st, b, (b - a) / L, hw, u + L, wd, up - _cap_drop(kind, b), under, walkable and not deck_line, raised, _fan_arc(line, i + 1))
 			_re_pieces.erase(seg_key)
 			u += L
 			seg = i + 1
@@ -9496,16 +9514,29 @@ func _quad(st: SurfaceTool, r0: Array, r1: Array, l1: Array, l0: Array, up: floa
 		_tri(st, r0, l1, r1, up, under)
 		_tri(st, r0, l0, l1, up, under)
 
-# Round join / cap: a disc of radius hw at p (code 0: no markings), V measured across `dir`.
-func _fan(st: SurfaceTool, p: Vector2, dir: Vector2, hw: float, u: float, wd: float, up: float, under: bool, walkable: bool, raised := false):
+# Only the exposed arc belongs to a rounded join. A full disc underneath the
+# adjoining ribbons crossed their paint on slopes and made intersections look torn.
+# End caps extend outward; bends fill the outside wedge between the two arms.
+static func _fan_arc(line: PackedVector2Array, i: int) -> Vector2:
+	if i == 0:
+		return Vector2((line[1] - line[0]).angle() + PI * 0.5, PI)
+	if i == line.size() - 1:
+		return Vector2((line[i] - line[i - 1]).angle() - PI * 0.5, PI)
+	var incoming := (line[i] - line[i - 1]).normalized()
+	var outgoing := (line[i + 1] - line[i]).normalized()
+	var turn := incoming.angle_to(outgoing)
+	return Vector2(incoming.angle() - signf(turn) * PI * 0.5, turn)
+
+func _fan(st: SurfaceTool, p: Vector2, dir: Vector2, hw: float, u: float, wd: float, up: float, under: bool, walkable: bool, raised := false, arc := Vector2(0.0, TAU)):
+
 	st.set_meta("peace_cycleway_fan",true)
 	st.set_meta("peace_cycleway_center",p)
-	var n := 12 if hw > 2.0 else 8
+	var n := maxi(1, ceili(absf(arc.y) / deg_to_rad(10.0)))
 	var ctr := [p, u, 0.5, 0.0, wd]
 	var left := dir.orthogonal()
 	for k in n:
-		var q0 := p + Vector2.from_angle(TAU * k / n) * hw
-		var q1 := p + Vector2.from_angle(TAU * (k + 1) / n) * hw
+		var q0 := p + Vector2.from_angle(arc.x + arc.y * k / n) * hw
+		var q1 := p + Vector2.from_angle(arc.x + arc.y * (k + 1) / n) * hw
 		var v0 := [q0, u + (q0 - p).dot(dir), 0.5 + (q0 - p).dot(left) / (2.0 * hw), 0.0, wd]
 		var v1 := [q1, u + (q1 - p).dot(dir), 0.5 + (q1 - p).dot(left) / (2.0 * hw), 0.0, wd]
 		if raised:
@@ -9562,6 +9593,16 @@ func _polys(kind: String, polys: Array, up: float, c: Color):
 	var pi := _passes.size()
 	var pp := polys.map(func(p): return p if p is PackedVector2Array else PackedVector2Array(p.map(_v2)))
 	_passes.append([kind, pp, 0.0, up, c, 0.0])
+	if kind == "bulbout":
+		for polygon: PackedVector2Array in pp:
+			var bounds := _surface_bounds(polygon)
+			var lo := _gcell(bounds.position)
+			var hi := _gcell(bounds.end)
+			var index := _bulbout_polys.size()
+			_bulbout_polys.append(polygon)
+			for x in range(lo.x, hi.x + 1):
+				for z in range(lo.y, hi.y + 1):
+					_bulbout_grid.get_or_add(Vector2i(x,z), []).append(index)
 	if kind == "junction":
 		for poly: PackedVector2Array in pp:
 			if poly.size() < 3:
@@ -9619,7 +9660,9 @@ func _polys_emit(pi: int, idxs: Array, from := 0, tfrom := 0) -> Array:
 							seen[hash(clip)] = true
 							surface_clips.append(clip)
 		for t in range(tfrom, idx.size(), 3):
-			if P[0] in ["junction", "parking"]:
+			if P[0] == "bulbout":
+				_walk_clip_tri(st, [pts[idx[t]],pts[idx[t]].x,pts[idx[t]].y,0.0,0.0], [pts[idx[t+1]],pts[idx[t+1]].x,pts[idx[t+1]].y,0.0,0.0], [pts[idx[t+2]],pts[idx[t+2]].x,pts[idx[t+2]].y,0.0,0.0], P[3], false, i)
+			elif P[0] in ["junction", "parking"]:
 				_surface_clip_tri(st, [pts[idx[t]],pts[idx[t]].x,pts[idx[t]].y,0.0,0.0], [pts[idx[t+1]],pts[idx[t+1]].x,pts[idx[t+1]].y,0.0,0.0], [pts[idx[t+2]],pts[idx[t+2]].x,pts[idx[t+2]].y,0.0,0.0], P[3], surface_clips, P[0]=="parking")
 			else:
 				_drape(st, pts[idx[t]], pts[idx[t + 1]], pts[idx[t + 2]], P[3], 12, maxe, P[0] in STREET_KINDS)
@@ -9784,6 +9827,8 @@ func _road_net(w: Dictionary):
 	_peace_road_surfaces.clear()
 	_peace_road_surface_grid.clear()
 	_walk_junction_clips.clear()
+	_bulbout_polys.clear()
+	_bulbout_grid.clear()
 	_main_walk_clips.clear()
 	_tdup.clear()
 	road_stats = {}

@@ -59,6 +59,7 @@ const CONTOURS := {
 	4: [[0,1,2,3, 2,1,0,1], [3,2,1,0, 1,2,3,2], [0,2,1,3, 0,2,1,3], [1,1,2,2, 0,3,1,2], [3,3,0,0, 2,1,2,1]],
 }
 const APPROACH_SECONDS := 5.0
+var approach_seconds := APPROACH_SECONDS
 const HIT_WINDOW := .34
 const PERFECT_WINDOW := .14
 const HOLD_GRACE := .22
@@ -81,7 +82,7 @@ static func slot_for(note: Dictionary) -> int:
 	return int(note["slot"]) if note.has("slot") else slot_of(int(note.lane))
 
 static func lane_count(main) -> int:
-	if main == null or not ResourceLoader.exists(DIFF_PATH): return 2
+	if main == null or not ResourceLoader.exists(DIFF_PATH): return 3
 	return clampi(int(load(DIFF_PATH).lanes(main)), 2, 4)
 
 static func goal_ratio(main) -> float:
@@ -91,12 +92,12 @@ static func goal_ratio(main) -> float:
 # b39: the chart for 2, 3 or 4 lanes. 2 is exactly gentle_chart (2.17). 3 keeps the same song-synced notes (one every
 # two beats) spread over three lanes; 4 adds a passing note between them in the second half of every 16-beat phrase
 # (the song's busier bars), still from the authored timestamps and never closer than ~0.6 s. Lanes follow CONTOURS.
-static func chart_for(source: Array, count: int) -> Array:
+static func chart_for(source: Array, count: int, hard := false) -> Array:
 	var base := gentle_chart(source)
 	if count <= 2: return base
 	var times: Array = []
 	for n in base: times.append(float(n.t))
-	if count >= 4:
+	if count >= 4 and not hard:
 		var phrase_len := BEAT * 16.0
 		var t0 := float(base[0].t)
 		var extra: Array = []
@@ -112,6 +113,12 @@ static func chart_for(source: Array, count: int) -> Array:
 			if best > 0: extra.append(best)
 		times.append_array(extra)
 		times.sort()
+	if hard:
+		# Use every authored musical onset at least half a beat apart; never speed up the recording.
+		times.clear()
+		for onset in source:
+			var t := float(onset.t)
+			if times.is_empty() or t - float(times.back()) >= BEAT * .47: times.append(t)
 	var chart: Array = []
 	var phrase := -1
 	var j := 0
@@ -160,6 +167,7 @@ func _ready():
 	add_theme_stylebox_override("panel",empty)
 	set_lanes(lane_count(life.main if life else null))
 	pass_ratio = goal_ratio(life.main if life else null)
+	approach_seconds = 3.2 if life != null and load(DIFF_PATH).level(life.main) == 2 else APPROACH_SECONDS
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1964
 	for i in 34:  # a small, seeded crowd: x across the width, size, bob phase, raised arms
@@ -203,7 +211,7 @@ func set_lanes(count: int):
 	colors = preload("res://ui/a11y_prefs.gd").lane_colors(colors)  # b40 UX: the colour-blind-safe set when chosen
 	lane_flash.resize(lanes)
 	lane_flash.fill(0.0)
-	notes = chart_for(JSON.parse_string(FileAccess.get_file_as_string("res://data/concert_chart.json")).notes, lanes)
+	notes = chart_for(JSON.parse_string(FileAccess.get_file_as_string("res://data/concert_chart.json")).notes, lanes, life != null and load(DIFF_PATH).level(life.main) == 2)
 	judged.clear(); held.clear(); next_miss = 0
 	if row: _build_lane_buttons()
 
@@ -406,7 +414,7 @@ func _draw():
 		_quad(g, 0.0, 1.05, x0 + .03 * inv, x0 + .97 * inv, Color(colors[slot], base), Color(colors[slot], 0.0))
 	# beat lines sweeping toward the ring
 	for i in 8:
-		var t := (float(i) + 1.0 - beat_phase) * BEAT / APPROACH_SECONDS
+		var t := (float(i) + 1.0 - beat_phase) * BEAT / approach_seconds
 		if t < 0.0 or t > 1.0: continue
 		var pa := _p(g, t, -.5)
 		var pb := _p(g, t, .5)
@@ -455,21 +463,21 @@ func _draw():
 	for i in range(mini(last, notes.size()) , maxi(0, next_miss - 3) - 1, -1):
 		if i < 0 or i >= notes.size(): continue
 		var delta := float(notes[i].t) - clock()
-		if delta > APPROACH_SECONDS: continue
+		if delta > approach_seconds: continue
 		if delta < -HIT_WINDOW or judged.has(i): continue
 		var slot := slot_for(notes[i])
-		var t := delta / APPROACH_SECONDS
+		var t := delta / approach_seconds
 		var sx := _sx(slot)
 		var c: Color = colors[slot]
 		var hw := .12 / lanes
 		var duration := float(notes[i].get("hold", 0))
 		var np := _p(g, t, sx)
 		if duration > 0.0:
-			var t1 := minf(1.1, t + duration / APPROACH_SECONDS)
+			var t1 := minf(1.1, t + duration / approach_seconds)
 			_quad(g, maxf(t, 0.0), t1, sx - hw, sx + hw, Color(c, .75), Color(c, .12))
 		_note(np, g.lane_w * .124 * _sc(t), c, slot, 1.0 - clampf(t - .75, 0.0, .25) * 3.0)
 	for slot in held.keys():
-		var t1 := clampf((float(held[slot].end) - clock()) / APPROACH_SECONDS, 0.0, 1.1)
+		var t1 := clampf((float(held[slot].end) - clock()) / approach_seconds, 0.0, 1.1)
 		var sx: float = _sx(slot)
 		_quad(g, 0.0, t1, sx - .14 / lanes, sx + .14 / lanes, Color(1, 1, 1, .85), Color(colors[slot], .15))
 	# hit sparkles

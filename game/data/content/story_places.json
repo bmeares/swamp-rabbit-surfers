@@ -11,9 +11,7 @@
     "xz": [
       -321,
       905
-    ],
-    "medium": "pizza_earle",
-    "hard": "pizza_overbrook"
+    ]
   },
   "pizza_9": {
     "name": "9 McHan St doorstep",
@@ -79,32 +77,6 @@
     "xz": [
       -108,
       -151
-    ]
-  },
-  "parade_start": {
-    "name": "Mary's corner: S Main St across from Fluor Field",
-    "xz": [
-      -641.4,
-      213.3
-    ],
-    "face_xz": [
-      -638.2,
-      222.8
-    ],
-    "note": "b40: on the West End sidewalk on the storefront side of S Main, across from the ballpark gate (was 194,-580 in the Main St carriageway)"
-  },
-  "parade_mid": {
-    "name": "Christmas Parade: Main Street",
-    "xz": [
-      116,
-      -368
-    ]
-  },
-  "parade_end": {
-    "name": "Christmas Parade: Peace Center",
-    "xz": [
-      40,
-      -170
     ]
   },
   "conference_plan": {
@@ -555,5 +527,18 @@
       812.95
     ],
     "note": "b39 CAST cleanup stop on the Swamp Rabbit Trail, 28 m west of the tunnel centre (local z +28)."
+  },
+  "bike_valet": {
+    "name": "Bike Valet · Falls Park under S Main St bridge",
+    "xz": [
+      -40.0,
+      -25.4
+    ],
+    "face_xz": [
+      -38.4,
+      -27.0
+    ],
+    "underpass": true,
+    "note": "Trail shoulder inside the Main Street underpass, on the trail bed rather than the street deck."
   }
 }

@@ -22,12 +22,14 @@ global uniform float night;
 #include "res://world/night_windows.gdshaderinc"
 uniform float lit_share = 0.6;
 uniform float energy = 1.6;
+varying flat vec3 face_normal;
 varying vec3 lpos;          // instance-local position in metres (scale applied), small numbers
 varying flat float seed;    // per building, from where it stands
 
 void vertex() {
 	vec3 sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	lpos = VERTEX * sc;
+	face_normal = NORMAL;
 	vec2 o = mod(floor(MODEL_MATRIX[3].xz * 0.5), 1024.0);
 	seed = nw_hash(vec3(o, 7.0));
 	VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * 0.9995;  // view space, a hair toward the camera
@@ -45,7 +47,7 @@ float fpulse(float x, float w, float a, float b) {
 }
 
 void fragment() {
-	vec3 fn = normalize(cross(dFdx(lpos), dFdy(lpos)));
+	vec3 fn = normalize(face_normal);
 	if (night <= 0.0 || abs(fn.y) > 0.3) {
 		discard;
 	}

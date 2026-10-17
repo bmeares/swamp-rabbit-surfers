@@ -29,7 +29,10 @@ varying vec3 wpos;
 varying vec4 wall;   // seed, along, wall length, 0
 varying vec2 span;   // base y, top y
 
+varying flat vec3 face_normal;
+
 void vertex() {
+	face_normal = NORMAL;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wall = vec4(fract(UV.x), UV.y, floor(UV.x), 0.0);
 	span = UV2;
@@ -50,7 +53,7 @@ void fragment() {
 	vec2 gwy = vec2(dFdy(wall.y), dFdy(wpos.y));
 	vec2 grx = dFdx(wpos.xz);
 	vec2 gry = dFdy(wpos.xz);
-	vec3 fn = normalize(cross(dFdx(wpos), dFdy(wpos)));
+	vec3 fn = normalize(face_normal);
 	vec3 base = COLOR.rgb;
 	// The City's untextured massing uses white for many lots. Keep a light
 	// limestone reading, but stop those walls from becoming blank white slabs.
