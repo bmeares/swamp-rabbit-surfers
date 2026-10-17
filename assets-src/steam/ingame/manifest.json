@@ -1,0 +1,20 @@
+{
+  "source": "Original b40 Mac Ultra gameplay renders; Falls Park and Liberty Bridge, no HUD",
+  "reference": "docs/CHECKPOINT-b40-deck.md section 5; steam_art_desktop2.png",
+  "original_captures": {
+    "raw/falls-wide.png": "/mnt/data_pool/srs-scratch/b40/polish2/mac/final2/steam_hero2_h182.png",
+    "raw/falls-portrait.png": "/mnt/data_pool/srs-scratch/b40/polish2/mac/steam1/steam_portrait.png"
+  },
+  "composition": "Cropped/resized gameplay captures with Fraunces text; icon is a gameplay crop; no AI imagery",
+  "sha256": {
+    "hero.png": "b96f4ca29f470d18412db8438751f009c75327d4baef093ee013f6a9e73ff200",
+    "icon.png": "2de1e6fb40075c33bff4cd0e4bb85e59be0e9c2c0be36458c0722df9fa43d9f2",
+    "logo.png": "14b2a9894f624b65c24fd2ea8e3cb157214f016843d26a28e6438cdd12932380",
+    "portrait.png": "d629b12165b7acf13fc5c4151f96464668127e3f96199eb894b880f77bb42bf7",
+    "wide.png": "5ae8dd00cb092dc01e66afe5d5bef69d4120e5287e874996c6b6b3ece89607c9"
+  },
+  "capture_sha256": {
+    "raw/falls-portrait.png": "af72d247a479d27822f6c312aad24930f0d01fa08e456dbd9789378f55b8f121",
+    "raw/falls-wide.png": "123c76ea1adc102ff4efcf2a203fd7d042b2fe9cc06c970dc9c9aa5af09cd2f4"
+  }
+}

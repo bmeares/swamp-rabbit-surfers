@@ -145,3 +145,39 @@ verified full content. ABI-2/3 boundary files remain byte-identical and their
 channel content versions remain 2.19.1/2.33.0. Mac profile restoration is verified
 and the hardware lock is released. All 8,039 production hashes still match after
 publication (`build/b62-published-fingerprints.log`).
+
+## Steam artwork packaging correction, October 17
+
+The initial Steam bundler still selected the old AI covers in `assets-src/steam/`.
+It now uses only `assets-src/steam/ingame/`, verifies each image against the tracked
+provenance manifest, includes a transparent text logo, and retires the old
+`cover.png` when restaging an existing download. The Deck installer and download
+bundler now share the canonical artwork path and the original helper's
+portrait/wide/hero/logo mapping.
+
+The finished b40 compositions were no longer present locally and the test Deck
+was unreachable at its recorded address. The original Mac Ultra captures were
+available: `steam_hero2_h182.png` from `polish2/mac/final2/` and
+`steam_portrait.png` from `polish2/mac/steam1/`. The wide source matches the scene
+in the Deck's `steam_art_desktop2.png`. These are recomposed with native Fraunces
+title text; the icon is a gameplay crop, so no AI imagery is included in the
+Steam folder. The exact b40 composite PNGs are not claimed to be recovered.
+`assets-src/steam/build_ingame.py` reproduces the compositions, and
+`assets-src/steam/ingame/manifest.json` records capture and output checksums.
+PNG sources and outputs follow the source-only repository policy and are backed
+up at `/mnt/data_pool/srs-archive/steam-ingame/`.
+
+The three public 2.34.0 desktop archive containers and their SHA256SUMS are
+corrected in place, alongside the local staged downloads and portable Steam ZIP.
+This is an artwork packaging correction, with no game content or native ABI
+change. Before/after archive audits confirm identical non-Steam game files,
+executable permissions and ZIP entry compression modes. All signed channel and
+boundary manifests, published content packs and the Android installer remain
+byte-identical. Every shipped artwork image matches its provenance hash inside
+all three desktop archives. The packaging check also covers repeatable Mac and
+nested Windows ZIP replacement, removal of the retired AI cover and launch
+defaults. Evidence and original installer backups: `build/b62-steam-art/`.
+The refreshed public HTTPS verification passes all installer/content hashes,
+ABI-4 signature, earlier channel notices and landing-page links
+(`build/b62-steam-art/public-verify.log`). Published SHA256SUMS and the Mac
+release-engine/sealed-layout check pass as well.

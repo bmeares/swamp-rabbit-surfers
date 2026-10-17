@@ -8,7 +8,7 @@
 #
 # Default --src: the linux installer named in the published channel (stable-abi3.json payload platforms.linux.installer).
 # A release dir is e.g. build/b41-release (its swamp_rabbit_surfers-*-linux.tar.gz is used).
-# Default --art: build/b40/art/steam/ingame (portrait.png, wide.png, hero.png, logo.png).
+# Default --art: assets-src/steam/ingame (portrait.png, wide.png, hero.png, logo.png).
 #
 # What it does (on the Deck, user deck, no sudo):
 #  1. Backup: the game's user dir minus packs and caches -> ~/srs-backup/userdata-<stamp>.tgz on the Deck AND
@@ -33,7 +33,7 @@ DECK=${DECK:-deck@192.168.0.77}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 BASE=https://bmeares.com/greenville/update/
 CHANNEL=stable-abi3.json
-TEST_ROOT=""; SRC=""; ART="$REPO/build/b40/art/steam/ingame"; PRESEED=1; RESTART=1; MODE=install
+TEST_ROOT=""; SRC=""; ART="$REPO/assets-src/steam/ingame"; PRESEED=1; RESTART=1; MODE=install
 while [[ $# -gt 0 ]]; do
 	case $1 in
 		--src) SRC=$2; shift ;;
