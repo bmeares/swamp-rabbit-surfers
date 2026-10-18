@@ -7,7 +7,7 @@ extends RefCounted
 # draws each once, sub-pixel small, 2 m in front of the camera for two frames, in batches. Then the game starts with the
 # pipelines already built (and in the on-disk pipeline cache for the next launch).
 
-const MAX_SEC := 1.5      # give up after this much wall time (a cold Vulkan cache on a GTX 970M: ~70 ms a pipeline)
+const MAX_SEC := 3.0      # drawing budget, after collection and camera setup
 const SCALE := 0.002       # sub-pixel: the draw is issued, almost nothing is shaded
 
 static func _log(tree: SceneTree, msg: String) -> void:
@@ -202,7 +202,10 @@ static func run(tree: SceneTree, root: Node) -> void:
 	cam.add_child(holder)   # _collect skips it by name
 	var done := 0
 	var batch := 8   # adaptive: a batch that took over 300 ms halves, under 60 ms doubles (the loading screen keeps animating)
-	while done < recs.size() and Time.get_ticks_msec() - t0 < MAX_SEC * 1000.0:
+	# Camera/holder setup can itself compile pipelines. Previously that spent
+	# the entire deadline and the loop warmed zero combinations on a cold GPU.
+	var draw_start := Time.get_ticks_msec()
+	while done < recs.size() and (done == 0 or Time.get_ticks_msec() - draw_start < MAX_SEC * 1000.0):
 		var tb := Time.get_ticks_msec()
 		var nodes: Array[Node3D] = []
 		for j in mini(batch, recs.size() - done):

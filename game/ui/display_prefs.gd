@@ -52,6 +52,23 @@ static func set_vsync(on: bool):
 	write("vsync", on)
 	if desktop(): DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if on else DisplayServer.VSYNC_DISABLED)
 
+const FRAME_LIMITS := [60, 90, 120]
+static func frame_limit() -> int:
+	var limit := int(read().get("frame_limit", 120))
+	return limit if limit in FRAME_LIMITS else 120
+
+static func set_frame_limit(limit: int):
+	if limit not in FRAME_LIMITS: return
+	write("frame_limit", limit)
+	Engine.max_fps = limit
+
+static func target_fps() -> float:
+	var target := float(Engine.max_fps if Engine.max_fps > 0 else 120)
+	if desktop() and DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED:
+		var refresh := DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen())
+		if refresh > 0.0: target = minf(target, refresh)
+	return target
+
 static func show_fps() -> bool:
 	var prefs := read()
 	return int(prefs.get("display_version", 0)) >= 3 and bool(prefs.get("show_fps", false))
@@ -69,7 +86,7 @@ func _init():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 func _ready():
-	Engine.max_fps = 120
+	Engine.max_fps = frame_limit()
 	if desktop(): DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync() else DisplayServer.VSYNC_DISABLED)
 	migrate()
 	if desktop() and "--fullscreen" not in OS.get_cmdline_args() and "--windowed" not in OS.get_cmdline_args():

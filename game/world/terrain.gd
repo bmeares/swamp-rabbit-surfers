@@ -425,12 +425,12 @@ const S_MAIN_DECK_S := 86.0
 const S_MAIN_DECK_N := 104.0
 const S_MAIN_DECK_Y := 7.874
 
-# b36 (Bennett: "a big brick column blocking the underpass ... redesign the Main St bridge to be an arch"): S Main St
-# crosses the Reedy, the Falls Park Trail (east bank, along ~68) and the SRT (west bank, along ~122) on ONE wide masonry
-# arch (falls_district.gd _s_main_arch). Inside the opening [S_MAIN_ARCH.x, S_MAIN_ARCH.y] (metres along the S -> N axis)
+# Three masonry arches cross the east-bank trail (~68 m), river (~95 m), and west-bank SRT (~122 m).
+# The two piers sit between these corridors. Inside the full bridge interval (metres along the S -> N axis)
 # the raster keeps the natural valley (no dam, no SRT slot), and the deck grade is only the deck's own footprint
 # (|across| < S_MAIN_ARCH_HW): the street, its walks and the cars read the deck; under it the ground is the ground.
 const S_MAIN_ARCH := Vector2(50.0, 140.0)
+const S_MAIN_ARCH_OPENINGS := [Vector2(50.0, 78.5), Vector2(81.5, 108.5), Vector2(111.5, 140.0)]
 const S_MAIN_ARCH_HW := 22.0  # the deck, its walks and the balustrade (the street's sidewalk ribbons reach ~18 m out)
 const S_MAIN_ARCH_SPRING := 3.3   # intrados springing height at both abutments
 const S_MAIN_ARCH_SOFFIT := 8.3   # intrados crown (the deck's crest 9.25 less a 0.95 m slab)
@@ -454,12 +454,23 @@ static func s_main_deck_profile(along: float, length: float) -> float:
 		return lerpf(8.5, S_MAIN_ARCH_CREST, 0.5 - 0.5 * cos(PI * clampf(along / c, 0.0, 1.0)))
 	return lerpf(S_MAIN_ARCH_CREST, 8.8, 0.5 - 0.5 * cos(PI * clampf((along - c) / maxf(length - c, 1.0), 0.0, 1.0)))
 
-# The intrados (soffit) height at `along`: an elliptical vault springing at S_MAIN_ARCH_SPRING on both abutments.
+# Return the opening containing this station, or -1 inside an abutment / pier.
+static func s_main_arch_index(along: float) -> int:
+	for i in S_MAIN_ARCH_OPENINGS.size():
+		var opening: Vector2 = S_MAIN_ARCH_OPENINGS[i]
+		if along >= opening.x and along <= opening.y: return i
+	return -1
+
+# Each barrel vault has its own elliptical soffit and follows the gently crowned deck.
 static func s_main_arch_soffit(along: float) -> float:
-	var c := (S_MAIN_ARCH.x + S_MAIN_ARCH.y) * 0.5
-	var h := (S_MAIN_ARCH.y - S_MAIN_ARCH.x) * 0.5
+	var index := s_main_arch_index(along)
+	if index < 0: return S_MAIN_ARCH_SPRING
+	var opening: Vector2 = S_MAIN_ARCH_OPENINGS[index]
+	var c := (opening.x + opening.y) * 0.5
+	var h := (opening.y - opening.x) * 0.5
 	var x := clampf((along - c) / h, -1.0, 1.0)
-	return S_MAIN_ARCH_SPRING + (S_MAIN_ARCH_SOFFIT - S_MAIN_ARCH_SPRING) * sqrt(maxf(0.0, 1.0 - x * x))
+	var crown := minf(S_MAIN_ARCH_SOFFIT, s_main_deck_profile(c, S_MAIN_SOUTH.distance_to(S_MAIN_NORTH)) - 0.95)
+	return S_MAIN_ARCH_SPRING + (crown - S_MAIN_ARCH_SPRING) * sqrt(maxf(0.0, 1.0 - x * x))
 
 # The raster's grade: the street's dam everywhere except the arch opening (1.5 m inside each abutment's back).
 static func s_main_terrain_grade(p: Vector2) -> Vector2:

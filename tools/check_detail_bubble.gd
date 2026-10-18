@@ -31,6 +31,23 @@ func _initialize() -> void:
 			var file := FileAccess.open(arg.trim_prefix("--report="), FileAccess.WRITE)
 			if file: file.store_string(JSON.stringify(report,"\t"))
 	detail.free()
+	# Async activation retains the coarse scene until all fine buildings are
+	# ready; one maintenance call must not activate the whole tile.
+	world.dt_tiles[k].b = [b,b]
+	var staged: Node3D = world._dt_detail(k, near_node, false)
+	valid = valid and not staged.visible and world._dt_fill_q.size() == 1
+	world._dt_fill(1.0)
+	valid = valid and world._dt_fill_q.size() == 1 and world._dt_fill_q[0][2] == 1 and not staged.visible
+	for mesh in near_node.find_children("*", "MeshInstance3D", true, false):
+		if mesh.name.ends_with("_lod1"): valid = valid and mesh.visibility_range_begin == 0.0
+	for i in 4: world._dt_fill(1.0)
+	valid = valid and world._dt_fill_q.is_empty() and staged.visible
+	valid = valid and near_node.find_children("*", "CollisionObject3D", true, false).size() == colliders_before
+	staged.free()
+	var cancelled: Node3D = world._dt_detail(k, near_node, false)
+	world._dt_cancel_fill(cancelled); cancelled.free()
+	valid = valid and world._dt_fill_q.is_empty()
+	print("DETAIL_STAGING ", "PASS" if valid else "FAIL")
 	near_node.free()
 	world.free()
 	quit(0 if valid else 1)

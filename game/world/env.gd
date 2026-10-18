@@ -447,8 +447,8 @@ func _update():
 # renderer: "mobile" (desktop Low / High, phones), "forward_plus" (desktop Ultra) or "gl_compatibility" (old GPUs).
 # Desktop tiers (world-content round: High moved to the Mobile renderer, docs/CHECKPOINT-world.md; reference boxes: the
 # M1 Mac Mini for High, an Intel Iris Xe laptop (System76 Lemur Pro) for Low; DESIGN.md "Art direction": 60 fps):
-#   Ultra  Forward+ (from the next launch): SDFGI, SSR, full-res SSAO, volumetric fog (64^3), 4 shadow cascades to
-#          500 m, 4096 shadow atlas, MSAA 2x, far DOF, the lamp pool lighting the trees: the look of the earlier rounds.
+#   Ultra  Forward+ (from the next launch): SDFGI, SSR, full-res SSAO, volumetric fog (64^3), 2 shadow cascades to
+#          240 m, 4096 shadow atlas, MSAA 2x, far DOF, the lamp pool lighting the trees: the look of the earlier rounds.
 #   High   (default) the Mobile renderer with the full world (density 1): no SDFGI / SSR / SSAO / volumetric fog (the
 #          renderer has none; ambient x NO_GI_FILL and a larger sky share stand in), one orthogonal shadow map over 80 m,
 #          native 3D resolution; street and trail meshes cut into 64 m pieces (world_builder SPLIT_M) so each sees its
@@ -460,7 +460,7 @@ const TIER_FX := {
 	"Basic": {"sdfgi": false, "ssr": false, "vol": false, "ssao": false, "cascades": 1, "shadow_m": 0.0, "atlas": 512, "vol_size": [16, 16], "vol_len": 80.0, "aa": "fxaa"},
 	"Low": {"sdfgi": false, "ssr": false, "vol": false, "ssao": false, "cascades": 1, "shadow_m": 60.0, "atlas": 1024, "vol_size": [32, 24], "vol_len": 120.0, "aa": "fxaa"},
 	"High": {"sdfgi": false, "ssr": false, "vol": true, "ssao": false, "cascades": 1, "shadow_m": 80.0, "atlas": 2048, "vol_size": [48, 32], "vol_len": 180.0, "aa": "fxaa"},
-	"Ultra": {"sdfgi": true, "ssr": true, "vol": true, "ssao": true, "cascades": 4, "shadow_m": 500.0, "atlas": 4096, "vol_size": [64, 64], "vol_len": 250.0, "aa": "msaa"},
+	"Ultra": {"sdfgi": true, "ssr": true, "vol": true, "ssao": true, "cascades": 2, "shadow_m": 240.0, "atlas": 4096, "vol_size": [64, 64], "vol_len": 250.0, "aa": "msaa"},
 }
 # Mobile-only tuning (build 3 mobile pass; Pixel 8 Pro / Mali-G715 class, docs/PERF.md "Mobile"):
 const MOBILE_SHADOW_M := 40.0
@@ -488,8 +488,11 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 	var heavy := renderer == "forward_plus"
 	if heavy:  # golden_hour.tres ships these off (Mobile warns at load otherwise); settings live here
 		env.sdfgi_use_occlusion = true
-		env.sdfgi_cascades = 4 if deck_ultra else 6
-		env.sdfgi_min_cell_size = 1.0 if deck_ultra else 0.4
+		# Stylized city lighting does not need six sub-metre GI volumes or
+		# half-kilometre, four-pass shadows. Keep the near lighting detailed and
+		# let sky ambient carry distant blocks outside the active GI volume.
+		env.sdfgi_cascades = 4
+		env.sdfgi_min_cell_size = 1.0 if deck_ultra else 0.8
 		env.sdfgi_energy = 0.9
 		env.ssr_max_steps = 24 if deck_ultra else 48
 		env.ssao_radius = 0.9
@@ -511,10 +514,10 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 	env.glow_enabled = _glow_ok()
 	env.fog_enabled = true  # the same depth fog on every renderer; volumetric fog only adds light shafts
 	# the sky shader uses TIME (drifting clouds, twinkling stars), which made Godot re-render its radiance cubemap every
-	# frame; below Ultra it is refreshed incrementally over a few frames (reflections and ambient lag the clouds
+	# frame; refresh it incrementally over a few frames (reflections and ambient lag the clouds
 	# imperceptibly)
 	if env.sky:
-		env.sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC if quality == "Ultra" and not deck_ultra else Sky.PROCESS_MODE_INCREMENTAL
+		env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	# without SDFGI the sky carries more of the ambient (the painted sky's colour in the shadows, a baked look)
 	# b39: 0.5 -> 0.4: shaded asphalt (the SRT under its canopy) read navy blue next to the references' grey
 	env.ambient_light_sky_contribution = 0.25 if env.sdfgi_enabled else 0.28
@@ -559,6 +562,7 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 
 func _apply_viewport():
 	var vp := get_viewport()
+	PerfTelemetry.set_adaptive_gpu_timing(render_resolution=="Auto" and ADAPT_FLOOR.has(quality) and _desktop() and not PerfTelemetry.b39_off)
 	vp.mesh_lod_threshold = maxf(lod_px, 6.0) if steam_deck() else lod_px
 	var output_h := maxf(1.0, float(get_window().size.y))
 	var renderer := RenderingServer.get_current_rendering_method()
@@ -571,6 +575,7 @@ func _apply_viewport():
 	_adapt_base = sc  # b39: the adaptive scale works below this one (and restarts from it)
 	_adapt_sc = sc
 	_adapt_ft.clear()
+	_adapt_gpu.clear()
 	print("RENDER_RESOLUTION choice=%s output_h=%.0f internal_h=%.0f scale=%.4f renderer=%s mode=%s" % [
 		render_resolution, output_h, output_h * sc, sc, renderer, "FSR1" if fsr else "bilinear"])
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
@@ -589,6 +594,7 @@ const ADAPT_STEP := 0.05
 var _adapt_base := 1.0
 var _adapt_sc := 1.0
 var _adapt_ft := PackedFloat32Array()
+var _adapt_gpu := PackedFloat32Array()
 var _adapt_t := 0.0
 var _adapt_over := 0
 var _adapt_under := 0
@@ -601,20 +607,28 @@ func _adapt_scale(dt: float) -> void:
 	var vp := get_viewport()
 	if vp.disable_3d or get_tree().paused:
 		_adapt_ft.clear()
+		_adapt_gpu.clear()
 		return
 	_adapt_ft.append(dt * 1000.0)
+	_adapt_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()))
 	_adapt_t += dt
 	_adapt_wait = maxf(0.0, _adapt_wait - dt)
 	if _adapt_t < 1.0:
 		return
 	_adapt_t = 0.0
 	var f := _adapt_ft.duplicate()
+	var gpu := _adapt_gpu.duplicate()
 	_adapt_ft.clear()
+	_adapt_gpu.clear()
 	if f.size() < 10:
 		return
 	f.sort()
+	gpu.sort()
 	var med: float = f[f.size() / 2]
-	var target := 25.0 if steam_deck() else (18.0 if Engine.max_fps <= 0 else maxf(8.5, 1000.0 / Engine.max_fps * 1.08))  # Deck: its 40 fps aim
+	var gpu_med: float = gpu[gpu.size() / 2] if not gpu.is_empty() else 0.0
+	# VSync on a 60/100 Hz monitor cannot reach the 120 FPS cap. Target the
+	# presented refresh rate so Auto does not soften a healthy, capped picture.
+	var target := 25.0 if steam_deck() else 1000.0 / preload("res://ui/display_prefs.gd").target_fps() * 1.08
 	_adapt_block = maxf(0.0, _adapt_block - 1.0)
 	if _adapt_check > 0.0 and _adapt_wait <= 0.0:  # the step down just made: did fewer pixels help? (not when script-bound)
 		if med > _adapt_check * 0.95 and _adapt_sc < _adapt_base - 0.001:
@@ -623,7 +637,9 @@ func _adapt_scale(dt: float) -> void:
 			_adapt_check = 0.0
 			return
 		_adapt_check = 0.0
-	_adapt_over = _adapt_over + 1 if med > target else 0
+	# Do not lower resolution in response to CPU/streaming stalls. GPU timings
+	# lag slightly, so use a whole second's median and retain trial/revert below.
+	_adapt_over = _adapt_over + 1 if med > target and gpu_med > target * 0.8 else 0
 	_adapt_under = _adapt_under + 1 if med < target * 0.72 else 0
 	if _adapt_wait > 0.0:
 		return

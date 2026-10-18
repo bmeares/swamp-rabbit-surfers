@@ -28,6 +28,15 @@ func _known(f: Dictionary) -> bool:
 
 func run(s) -> void:
 	var w: Node = s.w
+	s.check(w.physics_interpolation_mode==Node.PHYSICS_INTERPOLATION_MODE_OFF,
+		"static world stays outside rider/camera interpolation")
+	var bridge_report := {}
+	for district in w.find_children("*", "Node3D", true, false):
+		if district.get("s_main_arch_report") is Dictionary and not district.s_main_arch_report.is_empty():
+			bridge_report = district.s_main_arch_report
+			break
+	s.check(bridge_report.get("arch_count",0)==3 and bridge_report.get("pier_count",0)==2 and bridge_report.get("min_path_headroom_m",0.0)>=3.5,
+		"Main St bridge: three arches, two piers, clear bank trails")
 	# A junction touching part of a road quad must remove only its covered area.
 	# An interior island must survive subtraction instead of being refilled as a hole.
 	var square := PackedVector2Array([Vector2(0,0),Vector2(10,0),Vector2(10,10),Vector2(0,10)])

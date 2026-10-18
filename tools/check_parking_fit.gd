@@ -18,6 +18,8 @@ func _initialize():
  var worst := 0.0
  var triangles := 0
  var t0 := Time.get_ticks_usec()
+ var sliced := "--sliced" in OS.get_cmdline_user_args()
+ var slices := 0
  for test in 42:
   terrain.amplitude=[0.0,.01,.08][test%3]
   var base := Vector2(rng.randf_range(-20,20),rng.randf_range(-20,20))
@@ -31,7 +33,13 @@ func _initialize():
   st.begin(Mesh.PRIMITIVE_TRIANGLES)
   var records := [[pa,pa.x,pa.y,0.0,0.0],[pb,pb.x,pb.y,0.0,0.0],[pc,pc.x,pc.y,0.0,0.0]]
   var emit_t0 := Time.get_ticks_usec()
-  w._tri_terrain_grid(st,records[0],records[1],records[2],w.PARKING_LIFT,false,false,true)
+  if sliced:
+   var pending: Array=w._parking_emit(st,records,w.PARKING_LIFT,[],[],Time.get_ticks_usec()+1000)
+   while not pending.is_empty():
+    slices+=1
+    pending=w._parking_emit(st,records,w.PARKING_LIFT,[],pending,Time.get_ticks_usec()+1000)
+  else:
+   w._tri_terrain_grid(st,records[0],records[1],records[2],w.PARKING_LIFT,false,false,true)
   var emit_ms := (Time.get_ticks_usec()-emit_t0)/1000.0
   var arrays := st.commit_to_arrays()
   var v: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
@@ -64,6 +72,7 @@ func _initialize():
     covered=true
     break
    ok=ok and covered
- print("PARKING_FIT ","PASS" if ok else "FAIL"," cases=42 sampled_error=",worst," triangles=",triangles," elapsed_ms=",(Time.get_ticks_usec()-t0)/1000.0)
+ ok=ok and (not sliced or slices>0)
+ print("PARKING_FIT ","PASS" if ok else "FAIL"," cases=42 sliced=",sliced," yields=",slices," sampled_error=",worst," triangles=",triangles," elapsed_ms=",(Time.get_ticks_usec()-t0)/1000.0)
  w.free();terrain.free()
  quit(0 if ok else 1)

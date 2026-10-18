@@ -82,6 +82,12 @@ Validation:
   Typical frame times improve; the largest stalls remain and vary between runs.
   Individual native scene/mesh uploads and pipeline work can still overrun a budget.
 
+  **Correction during b65 profiling:** that fixture disabled player physics,
+  which also stopped the chase camera. The raw numbers above do not establish
+  moving-view performance and must not be used as a traversal improvement claim.
+  b65 replaces it with a release-engine fixture that explicitly follows the rider
+  and checks the camera position every frame.
+
 Evidence and native captures: `build/b64-review/`. Final release gate: **SMOKE SUITE PASS: 21 modules in 240 s**
 (`build/smoke/20261017-183718/`). The streaming ride completed without dropping
 the rider below ground and the destination settled within its 20-second bound.

@@ -38,12 +38,33 @@ var _world: Node
 var _main: Node
 var _vp: RID
 var _measure := false
+var _adaptive_measure := false
 var _enable_poll := 0.0
 var _prims_avg := 0.0
 var _pipe_seen := 0
 var _pipe_hitch := 0
 var _draws_max := 0
 var _prims_max := 0
+var _process_ms := 0.0
+var _physics_ms := 0.0
+var _sec_process_ms := 0.0
+var _sec_physics_ms := 0.0
+var _phase_clock := {}
+var _pipe_sync_hitch := 0
+var _pipe_sample_total := 0
+var _pipe_sample_specialization := 0
+
+# Engine TIME_PROCESS / TIME_PHYSICS_PROCESS are rolling one-second maxima,
+# not the frame that just stalled. Measure the script callbacks themselves.
+class PhaseBoundary extends Node:
+	var clock: Dictionary
+	var first := false
+	func _process(_dt):
+		if first: clock.start = Time.get_ticks_usec()
+		else: clock.process_us = Time.get_ticks_usec() - clock.get("start", Time.get_ticks_usec())
+	func _physics_process(_dt):
+		if first: clock.physics_start = Time.get_ticks_usec()
+		else: clock.physics_us = clock.get("physics_us", 0) + Time.get_ticks_usec() - clock.get("physics_start", Time.get_ticks_usec())
 
 func _ready() -> void:
 	process_priority = -1000   # first _process of every frame
@@ -64,14 +85,30 @@ func _ready() -> void:
 		DirAccess.rename_absolute(g, prev)
 	_f = FileAccess.open(LOG, FileAccess.WRITE)
 	_vp = get_viewport().get_viewport_rid()
-	if DisplayServer.get_name() != "headless":
+	var gpu_profile := "--gpu-profile" in ua or OS.get_environment("SRS_GPU_PROFILE") == "1" or "--bench" in ua
+	for arg: String in ua: gpu_profile = gpu_profile or arg.begins_with("--bench=")
+	if gpu_profile and DisplayServer.get_name() != "headless":
 		RenderingServer.viewport_set_measure_render_time(_vp, true)
 		_measure = true
 	_log("HEADER " + header())
+	for first in [true, false]:
+		var boundary := PhaseBoundary.new()
+		boundary.clock = _phase_clock
+		boundary.first = first
+		boundary.process_mode = Node.PROCESS_MODE_ALWAYS
+		boundary.process_priority = -2000000 if first else 2000000
+		boundary.process_physics_priority = boundary.process_priority
+		add_child(boundary)
 	if enabled:
 		_log("PERF logging on (per-second lines)")
 
 # --- span API (cheap enough for shipping code) ------------------------------------------------------------------------
+
+# Auto resolution needs GPU timestamps to distinguish pixel cost from CPU stalls.
+# Explicit resolutions leave capture off unless profiling was requested.
+func set_adaptive_gpu_timing(active: bool) -> void:
+	_adaptive_measure = active and DisplayServer.get_name() != "headless"
+	RenderingServer.viewport_set_measure_render_time(_vp, _measure or _adaptive_measure)
 
 func span_begin(n: StringName) -> void:
 	_t0[n] = Time.get_ticks_usec()
@@ -110,6 +147,7 @@ func header() -> String:
 	var tm = ProjectSettings.get_setting("rendering/driver/threads/thread_model", 1)
 	var cl := " ".join(OS.get_cmdline_args())
 	var thread: String = ["single-unsafe", "safe", "separate"][clampi(int(tm), 0, 2)] if tm is int else str(tm)
+	if not RenderingServer.is_on_render_thread(): thread = "separate"
 	if cl.contains("--render-thread"):
 		thread += (" (cmdline: " + cl.substr(cl.find("--render-thread"), 24).get_slice(" ", 1) + ")")
 	var quality := "?"
@@ -141,6 +179,10 @@ func _process(delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	var ms := (now - _last_us) / 1000.0   # previous frame start -> this one: the spans in _fr all fall inside it
 	_last_us = now
+	_process_ms = _phase_clock.get("process_us", 0) / 1000.0
+	_physics_ms = _phase_clock.get("physics_us", 0) / 1000.0
+	_phase_clock.physics_us = 0
+	_sample_pipelines()
 	run_frames += 1
 	var spans_ms := {}
 	for k in _fr:
@@ -162,9 +204,14 @@ func _process(delta: float) -> void:
 		on_frame.call(ms, spans_ms)
 	if ms >= hitch_ms:
 		_hitch(ms, spans_ms)
+	# Deltas belong to this frame, rather than accumulating since the last hitch.
+	_pipe_hitch = _pipe_total()
+	_pipe_sync_hitch = _pipe_sync_total()
 	_slow.clear()
 	if enabled:
 		_ft.append(ms)
+		_sec_process_ms += _process_ms
+		_sec_physics_ms += _physics_ms
 		_sec_t += ms / 1000.0
 		_pipe_watch()
 		if _sec_t >= 1.0:
@@ -179,6 +226,8 @@ func _process(delta: float) -> void:
 			enabled = on
 			_ft.clear()
 			_sec_span.clear()
+			_sec_process_ms = 0.0
+			_sec_physics_ms = 0.0
 			_sec_t = 0.0
 			_log("PERF logging %s t=%.2f" % ["on" if on else "off", _now()])
 
@@ -198,12 +247,21 @@ func _mon(m: Performance.Monitor) -> float:
 	return Performance.get_monitor(m)
 
 func _pipe_total() -> int:
-	var t := 0
+	return _pipe_sample_total
+
+func _sample_pipelines() -> void:
+	_pipe_sample_total = 0
 	for i in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH,
 			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW,
 			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]:
-		t += RenderingServer.get_rendering_info(i)
-	return t
+		var count := int(RenderingServer.get_rendering_info(i))
+		_pipe_sample_total += count
+		if i == RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION: _pipe_sample_specialization = count
+
+func _pipe_sync_total() -> int:
+	# Specialization compiles in the background; its counter is not evidence of
+	# a blocking shader compilation. Surface/mesh activity is still only a clue.
+	return _pipe_sample_total - _pipe_sample_specialization
 
 # Enabled mode: a shader / pipeline compile shows as a jump of the engine's compilation counters, a primitive jump as a spike.
 func _pipe_watch() -> void:
@@ -228,11 +286,12 @@ func _fmt_spans(d: Dictionary) -> String:
 	return "{" + ",".join(parts) + "}"
 
 func _hitch(ms: float, spans_ms: Dictionary) -> void:
-	var proc := _mon(Performance.TIME_PROCESS) * 1000.0
-	var phys := _mon(Performance.TIME_PHYSICS_PROCESS) * 1000.0
-	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(_vp) if _measure else 0.0
-	var cpur := RenderingServer.viewport_get_measured_render_time_cpu(_vp) if _measure else 0.0
+	var proc := _process_ms
+	var phys := _physics_ms
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(_vp) if _measure or _adaptive_measure else 0.0
+	var cpur := RenderingServer.viewport_get_measured_render_time_cpu(_vp) + RenderingServer.get_frame_setup_time_cpu() if _measure or _adaptive_measure else 0.0
 	var pt := _pipe_total()
+	var sync_new := _pipe_sync_total() - _pipe_sync_hitch
 	var slow := PackedStringArray()
 	for s in _slow:
 		slow.append("%s:%.1f" % [s[1], s[0] / 1000.0])
@@ -248,17 +307,18 @@ func _hitch(ms: float, spans_ms: Dictionary) -> void:
 		cause = "render_cpu"
 	elif proc + phys >= ms * 0.6:
 		cause = "script" + ("(" + str(spans_ms.keys()[spans_ms.values().find(spans_ms.values().max())]) + ")" if not spans_ms.is_empty() else "")
-	elif pt > _pipe_hitch:
-		cause = "pipeline_compile"
-	var line := "HITCH t=%.2f frame_ms=%.1f process_ms=%.1f physics_ms=%.1f gpu_ms=%.1f cpu_render_ms=%.1f spans=%s span_sum_ms=%.1f slow_steps=[%s] pipe_new=%d draws=%d prims=%d cause=%s pos=%s" % [
+	elif sync_new > 0:
+		cause = "pipeline_activity"
+	var line := "HITCH t=%.2f frame_ms=%.1f process_ms=%.1f physics_ms=%.1f gpu_ms=%.1f cpu_render_ms=%.1f spans=%s span_sum_ms=%.1f slow_steps=[%s] pipe_new=%d pipe_sync_new=%d pipe_specialization_new=%d draws=%d prims=%d cause=%s pos=%s" % [
 		_now(), ms, proc, phys, gpu, cpur, _fmt_spans(spans_ms), sum, ",".join(slow), pt - _pipe_hitch,
+		sync_new, pt - _pipe_hitch - sync_new,
 		_mon(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), _mon(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), cause, _cam_pos()]
-	_pipe_hitch = pt
 	print(line)
 	_log(line)
 	if on_hitch.is_valid():
 		on_hitch.call({"t": snappedf(_now(), 0.01), "frame_ms": snappedf(ms, 0.1), "process_ms": snappedf(proc, 0.1), "physics_ms": snappedf(phys, 0.1),
 			"gpu_ms": snappedf(gpu, 0.1), "cpu_render_ms": snappedf(cpur, 0.1), "spans_ms": spans_ms.duplicate(), "slow_steps": _slow.duplicate(),
+			"pipe_sync_new": sync_new, "pipe_specialization_new": pt - _pipe_hitch - sync_new,
 			"cause": cause, "pos": _cam_pos()})
 
 func _second() -> void:
@@ -274,15 +334,15 @@ func _second() -> void:
 	var sp := {}
 	for k in _sec_span:
 		sp[k] = _sec_span[k] / 1000.0
-	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(_vp) if _measure else 0.0
-	var cpur := RenderingServer.viewport_get_measured_render_time_cpu(_vp) if _measure else 0.0
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(_vp) if _measure or _adaptive_measure else 0.0
+	var cpur := RenderingServer.viewport_get_measured_render_time_cpu(_vp) if _measure or _adaptive_measure else 0.0
 	var st := ""
 	var w := _find_world()
 	if w and "stats" in w:
 		var s: Dictionary = w.stats
 		st = " tiles_built=%d tiles_queued=%d glbs_loaded=%d collider_tiles_on=%d" % [s.get("tiles_built", 0), s.get("tiles_queued", 0), s.get("glbs_loaded", 0), s.get("collider_tiles_on", 0)]
 	var line := "PERF t=%.0f fps=%.1f frame_ms_avg=%.1f frame_ms_p99=%.1f frame_ms_max=%.1f process_ms=%.1f physics_ms=%.1f gpu_ms=%.1f cpu_render_ms=%.1f draws=%d prims=%d objs=%d vram_mb=%.0f nodes=%d orphans=%d mem_mb=%.0f phys_active=%d pipe_total=%d%s spans_ms=%s pos=%s" % [
-		_now(), n / maxf(_sec_t, 0.001), avg, p99, mx, _mon(Performance.TIME_PROCESS) * 1000.0, _mon(Performance.TIME_PHYSICS_PROCESS) * 1000.0, gpu, cpur,
+		_now(), n / maxf(_sec_t, 0.001), avg, p99, mx, _sec_process_ms / maxi(1, n), _sec_physics_ms / maxi(1, n), gpu, cpur,
 		_mon(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), _mon(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), _mon(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		_mon(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, _mon(Performance.OBJECT_NODE_COUNT), _mon(Performance.OBJECT_ORPHAN_NODE_COUNT),
 		_mon(Performance.MEMORY_STATIC) / 1048576.0, _mon(Performance.PHYSICS_3D_ACTIVE_OBJECTS), _pipe_seen, st, _fmt_spans(sp), _cam_pos()]
@@ -292,5 +352,7 @@ func _second() -> void:
 	_ft.clear()
 	_sec_span.clear()
 	_sec_t = 0.0
+	_sec_process_ms = 0.0
+	_sec_physics_ms = 0.0
 	_draws_max = 0
 	_prims_max = 0

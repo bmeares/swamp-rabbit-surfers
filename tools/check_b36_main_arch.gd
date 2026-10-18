@@ -1,5 +1,5 @@
 extends SceneTree
-# b36: S Main St's single masonry arch over the Reedy (falls_district.gd _s_main_arch, terrain.gd S_MAIN_ARCH): nothing
+# S Main St's three masonry arches over the Reedy: two piers between the bank trails and river. Nothing
 # stands in either bank's path under it (horizontal rays), >= 3.5 m headroom over both paths, the deck collides at the
 # street's level, a bike ridden (real physics, Input) along the Falls Park Trail (east bank) and the SRT (west bank)
 # passes under, and a rider on the deck crosses at street level; traffic reads the deck too.
@@ -24,8 +24,7 @@ func run():
 	load("res://world/env.gd").save_quality("Basic")
 	host = load("res://main.tscn").instantiate()
 	root.add_child(host)
-	await process_frame
-	host._offline()
+	await host.begin(false)
 	await process_frame
 	if host.menus.title_ui: host.menus.hide_title()
 	host.content.zones_enabled = false
@@ -38,12 +37,22 @@ func run():
 	for n in w.find_children("*", "Node3D", true, false):
 		if n.get("s_main_arch_report") != null and not (n.s_main_arch_report as Dictionary).is_empty(): fd = n; break
 	check(fd != null, "the arch is built: %s" % [fd.s_main_arch_report if fd else {}])
+	if fd:
+		check(fd.s_main_arch_report.get("arch_count",0)==3 and fd.s_main_arch_report.get("pier_count",0)==2,"three separate vaults and two piers")
 	if fd: check(float(fd.s_main_arch_report.min_path_headroom_m) >= 3.5, "headroom over the Falls Park paths under the vault >= 3.5 m (%.2f)" % float(fd.s_main_arch_report.min_path_headroom_m))
 	await host.teleport(host.ground(P.call(95.0, 0.0)))
 	for i in 30: await physics_frame
 	p.set_physics_process(false)
+	# Both masonry piers must be solid across the deck width, away from the bank trails.
+	for along in [80.0,110.0]:
+		var q: Vector2=P.call(along,0.0)
+		var a: Vector2=q-nrm*(T.S_MAIN_ARCH_HW+1.0)
+		var b: Vector2=q+nrm*(T.S_MAIN_ARCH_HW+1.0)
+		var hit:=ray(Vector3(a.x,2.5,a.y),Vector3(b.x,2.5,b.y),[p.get_rid()])
+		check(not hit.is_empty() and str(hit.collider.name).begins_with("S_Main_arch"),"solid masonry pier at station %.1f" % along)
 	# under the deck at each bank crossing and over the river: the soffit, and the ground clear below it
 	var spots := {"east bank trail": Vector2(-6.8, -70.1), "west bank SRT": Vector2(-38.7, -27.2), "river": Vector2(-23.0, -48.4)}
+	spots["Mary's approach"]=Vector2(-40.0,-25.4)
 	for k in spots:
 		var q: Vector2 = spots[k]
 		var bed: float = w.surface_y(q, true)
@@ -55,7 +64,9 @@ func run():
 		print("ARCH spot %s along %.1f: ground %.2f, soffit hit %.2f m above, deck %.2f (street grade %.2f)" % [k, ax.x, bed, head, deck_y, T.s_main_bridge_grade(q).x])
 		if k != "river": check(head >= 3.5, "%s: %.2f m of headroom (>= 3.5)" % [k, head])
 		check(absf(deck_y - (T.s_main_bridge_grade(q).x + 0.025)) < 0.25, "%s: the deck above is the street (%.2f vs %.2f)" % [k, deck_y, T.s_main_bridge_grade(q).x])
-	# no column / wall in either path: horizontal rays across the whole deck width at 0.4 .. 3.2 m above each path
+	# No bridge masonry in either path. Use the crossing's bed height, rather than
+	# interpolating the higher banks outside the deck into a fictitious uphill ray.
+	# Other geometry (terrain and the stair beside the trail) is covered by rides below.
 	for k in ["east bank trail", "west bank SRT"]:
 		var q: Vector2 = spots[k]
 		var blocked := []
@@ -64,11 +75,14 @@ func run():
 				var c: Vector2 = q + dir * off
 				var a: Vector2 = c - nrm * (T.S_MAIN_ARCH_HW + 4.0)
 				var b: Vector2 = c + nrm * (T.S_MAIN_ARCH_HW + 4.0)
-				var ya: float = w.surface_y(a, true) + h
-				var yb: float = w.surface_y(b, true) + h
-				var hit := ray(Vector3(a.x, ya, a.y), Vector3(b.x, yb, b.y), [p.get_rid()])
+				var y: float = w.surface_y(c, true) + h
+				var skipped := [p.get_rid()]
+				var hit := ray(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), skipped)
+				while not hit.is_empty() and not str(hit.collider.name).begins_with("S_Main_arch"):
+					skipped.append(hit.rid)
+					hit = ray(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), skipped)
 				if not hit.is_empty(): blocked.append("%s h%.1f at %s" % [hit.collider.name, h, Vector2(hit.position.x, hit.position.z).snappedf(0.1)])
-		check(blocked.is_empty(), "%s: nothing stands in the path under the bridge %s" % [k, blocked.slice(0, 4)])
+		check(blocked.is_empty(), "%s: no bridge masonry obstructs the trail %s" % [k, blocked.slice(0, 4)])
 	# rides: a bike along each bank's path, straight under the deck (real physics, held throttle)
 	p.set_physics_process(true)
 	for k in ["east bank trail", "west bank SRT"]:

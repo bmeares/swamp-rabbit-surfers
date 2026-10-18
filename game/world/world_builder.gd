@@ -2985,7 +2985,7 @@ const CACHED_EMIT := ["_ribbon_emit", "_polys_emit", "_boxes_emit", "_water_emit
 const CACHE_DATA := ["res://district/district_site.json", "res://world/falls_district.gd","res://world/raised_roads.gd","res://data/unity_landscape.json","res://data/falls_landscape.json","res://data/falls_district.json", "res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json", "res://data/places.json", "res://data/zoo_boundary.json",
 	"res://data/heightmap_4m.bin", "res://data/heightmap_4m.rgba.bin", "res://data/control_4m_regions.webp.bin", "res://data/trees_inventory.bin", "res://data/content/profiles.json", "res://data/content/nb_footprints.json",
 	"res://data/path_grade.json", "res://data/parking_lots.json", "res://data/trees_aerial.bin",
-	"res://assets/v2/landmarks/hampton_station.glb", "res://assets/v2/landmarks/hampton_station_lod1.glb", "res://assets/v3/heroes/falls_tower.glb", "res://assets/v3/heroes/westin_poinsett.glb", "res://assets/v3/heroes/chamber_commerce.glb", "res://assets/v3/heroes/m_judson.glb", "res://assets/v3/heroes/poinsett_plaza.glb", "res://assets/v3/heroes/wells_fargo_center.glb", "res://assets/v3/heroes/wells_fargo_place.glb", "res://data/v3_hero_facades.json", "res://world/far_field.gd", "res://world/hero_massing.gdshader", "res://world/hero_masonry.gdshader", "res://world/downtown_plaza_details.gd", "res://world/road.gdshader", "res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json", "res://world/paperclip.gd"]
+	"res://assets/v2/landmarks/hampton_station.glb", "res://assets/v2/landmarks/hampton_station_lod1.glb", "res://assets/v3/heroes/falls_tower.glb", "res://assets/v3/heroes/westin_poinsett.glb", "res://assets/v3/heroes/chamber_commerce.glb", "res://assets/v3/heroes/m_judson.glb", "res://assets/v3/heroes/poinsett_plaza.glb", "res://assets/v3/heroes/wells_fargo_center.glb", "res://assets/v3/heroes/wells_fargo_place.glb", "res://data/v3_hero_facades.json", "res://data/prepared_city.json", "res://world/far_field.gd", "res://world/hero_massing.gdshader", "res://world/hero_masonry.gdshader", "res://world/downtown_plaza_details.gd", "res://world/road.gdshader", "res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json", "res://world/paperclip.gd"]
 const TIER_FILE := "tier.cfg"  # b40 HITCH2: the set's quality tier (sets of other tiers are kept)
 static var hitch2_off := "--hitch2-off" in OS.get_cmdline_user_args()  # b40 HITCH2 A/B: the b40 DECKCPU behaviour
 var _cache_dir := ""   # "" = off
@@ -9626,7 +9626,7 @@ func _polys(kind: String, polys: Array, up: float, c: Color):
 			_defer(k, _polys_emit.bind(pi, per[k]))
 		per[k].append(i)
 
-func _polys_emit(pi: int, idxs: Array, from := 0, tfrom := 0) -> Array:
+func _polys_emit(pi: int, idxs: Array, from := 0, tfrom := 0, parking_pending: Array = []) -> Array:
 	var t_start := Time.get_ticks_usec()
 	var P: Array = _passes[pi]
 	for n in range(from, idxs.size()):
@@ -9635,11 +9635,12 @@ func _polys_emit(pi: int, idxs: Array, from := 0, tfrom := 0) -> Array:
 		var st := _st(P[0], _centroid(Array(pts)), P[4])
 		# b32: a big park / water polygon was one 24-55 ms pump item; it now yields between triangles (its triangulation kept)
 		var tk := Vector2i(pi, i)
-		var idx: PackedInt32Array = _poly_tris.get(tk, PackedInt32Array()) if tfrom > 0 else Geometry2D.triangulate_polygon(pts)
+		var resuming := tfrom > 0 or not parking_pending.is_empty()
+		var idx: PackedInt32Array = _poly_tris.get(tk, PackedInt32Array()) if resuming else Geometry2D.triangulate_polygon(pts)
 		var maxe := 3.0 if P[0] in ["junction", "bulbout", "trail"] else DRAPE  # street patches follow the terrain as closely as the ribbons
 		_drape_v = 0.78 if P[0] == "trail" else -1.0  # trail junction patches: the plain asphalt between centre and edge
 		var surface_clips := []
-		if tfrom > 0 and _poly_surface_clips.has(tk):
+		if resuming and _poly_surface_clips.has(tk):
 			surface_clips = _poly_surface_clips[tk]
 		elif P[0] == "junction":
 			surface_clips = _junction_clips(_surface_bounds(pts), i)
@@ -9665,8 +9666,15 @@ func _polys_emit(pi: int, idxs: Array, from := 0, tfrom := 0) -> Array:
 		for t in range(tfrom, idx.size(), 3):
 			if P[0] == "bulbout":
 				_walk_clip_tri(st, [pts[idx[t]],pts[idx[t]].x,pts[idx[t]].y,0.0,0.0], [pts[idx[t+1]],pts[idx[t+1]].x,pts[idx[t+1]].y,0.0,0.0], [pts[idx[t+2]],pts[idx[t+2]].x,pts[idx[t+2]].y,0.0,0.0], P[3], false, i)
-			elif P[0] in ["junction", "parking"]:
-				_surface_clip_tri(st, [pts[idx[t]],pts[idx[t]].x,pts[idx[t]].y,0.0,0.0], [pts[idx[t+1]],pts[idx[t+1]].x,pts[idx[t+1]].y,0.0,0.0], [pts[idx[t+2]],pts[idx[t+2]].x,pts[idx[t+2]].y,0.0,0.0], P[3], surface_clips, P[0]=="parking")
+			elif P[0] == "parking":
+				parking_pending = _parking_emit(st, [[pts[idx[t]],pts[idx[t]].x,pts[idx[t]].y,0.0,0.0], [pts[idx[t+1]],pts[idx[t+1]].x,pts[idx[t+1]].y,0.0,0.0], [pts[idx[t+2]],pts[idx[t+2]].x,pts[idx[t+2]].y,0.0,0.0]], P[3], surface_clips, parking_pending, 0 if b32_off else t_start + ITEM_US)
+				if not parking_pending.is_empty():
+					_drape_v = -1.0
+					_poly_tris[tk] = idx
+					_poly_surface_clips[tk] = surface_clips
+					return [_polys_emit.bind(pi, idxs, n, t, parking_pending)]
+			elif P[0] == "junction":
+				_surface_clip_tri(st, [pts[idx[t]],pts[idx[t]].x,pts[idx[t]].y,0.0,0.0], [pts[idx[t+1]],pts[idx[t+1]].x,pts[idx[t+1]].y,0.0,0.0], [pts[idx[t+2]],pts[idx[t+2]].x,pts[idx[t+2]].y,0.0,0.0], P[3], surface_clips)
 			else:
 				_drape(st, pts[idx[t]], pts[idx[t + 1]], pts[idx[t + 2]], P[3], 12, maxe, P[0] in STREET_KINDS)
 			if not b32_off and t + 3 < idx.size() and Time.get_ticks_usec() - t_start > ITEM_US:
@@ -11131,6 +11139,29 @@ func _surface_clip_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float,
 			_tri_terrain_grid(st,_walk_tri_at(a,b,c,piece[0]),_walk_tri_at(a,b,c,piece[i]),_walk_tri_at(a,b,c,piece[i+1]),up,false,not parking_fit,parking_fit)
 
 const PARKING_PLANAR_ERROR := 0.018
+# A single county parking triangle can span hundreds of metres. Terrain-grid
+# fitting of that triangle used to overrun the pump by 60-80 ms on the M1.
+# Bisect before clipping/fitting and yield between small pieces. World UVs and
+# the same terrain-fit error bound are retained, including around island holes.
+const PARKING_PIECE_M := 16.0
+func _parking_emit(st: SurfaceTool, original: Array, up: float, clips: Array, pending: Array = [], deadline_us := 0) -> Array:
+	if pending.is_empty(): pending = [original]
+	while not pending.is_empty():
+		var tri: Array = pending.pop_back()
+		var edge := 0
+		var longest := 0.0
+		for i in 3:
+			var length: float = tri[i][0].distance_squared_to(tri[(i+1)%3][0])
+			if length > longest: longest = length; edge = i
+		if longest > PARKING_PIECE_M * PARKING_PIECE_M:
+			var a: Array = tri[edge]; var b: Array = tri[(edge+1)%3]; var c: Array = tri[(edge+2)%3]
+			var mid := []
+			for i in a.size(): mid.append((a[i]+b[i])*.5)
+			pending.append([mid,b,c]); pending.append([a,mid,c])
+		else:
+			_surface_clip_tri(st,tri[0],tri[1],tri[2],up,clips,true)
+		if deadline_us > 0 and Time.get_ticks_usec() >= deadline_us: return pending
+	return []
 var _parking_fit_worst := 0.0
 var _parking_fit_saved := 0
 const PARKING_LIFT := 0.095  # above park grass (0.08), below every pedestrian slab
@@ -13542,7 +13573,8 @@ func _dt_stream(focus: Array, sync := false):  # sync: checks / budget < 0, ever
 		if d < near_r + DT_PREFETCH and not sync and _dt_threads():
 			PerfTelemetry.span_begin(&"dt_prefetch")
 			for b in dt_tiles[k].b:
-				for p: String in [b.path, b.lod1]:
+				for original: String in [b.path, b.lod1]:
+					var p := _dt_resource_path(original)
 					if not ResourceLoader.has_cached(p) and LoadGate.status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 						LoadGate.request(p)
 			PerfTelemetry.span_end(&"dt_prefetch")
@@ -13598,33 +13630,45 @@ func _dt_detail_update(sync := false):
 		if want and not sync and (added or not _dt_ready(k)):
 			continue
 		for m: MeshInstance3D in entry[1].find_children("*", "MeshInstance3D", true, false):
-			if m.name.ends_with("_lod1"):
+			if m.name.ends_with("_lod1") and (not want or sync):
 				m.visibility_range_begin = DT_NEAR if want else 0.0
 		if want:
-			dt_detail_shown[k] = _dt_detail(k, entry[1])
+			dt_detail_shown[k] = _dt_detail(k, entry[1], sync)
 			added = true
 		else:
+			_dt_cancel_fill(dt_detail_shown[k])
 			dt_detail_shown[k].free()
 			dt_detail_shown.erase(k)
 
-func _dt_detail(k: Vector2i, near_node: Node3D) -> Node3D:
+func _dt_detail(k: Vector2i, near_node: Node3D, sync := true) -> Node3D:
 	var detail := Node3D.new()
 	detail.name = "detail_%d_%d" % [k.x, k.y]
 	detail.add_to_group("detail_bubble_visual")
 	near_node.add_child(detail)
-	for b: Dictionary in dt_tiles[k].b:
-		if dt_skip.has(b.slug) or b.slug in DT_STABLE_MASSINGS:
-			continue
-		var i0: Node3D = _dt_scene(b.path).instantiate()
-		for body: CollisionObject3D in i0.find_children("*", "CollisionObject3D", true, false):
-			body.free()  # the separate near collider host remains unchanged
-		i0.position = Vector3(b.position[0], b.position[1], b.position[2])
-		detail.add_child(i0)
-		_dt_meshes(i0, b.slug, 0.0, DT_NEAR)
-		_dt_hero_add(b, i0)
+	if not sync:
+		# Keep LOD1 visible while fine meshes are prepared one building per
+		# maintenance turn. A whole downtown tile used to activate in one call.
+		detail.visible = false
+		var at := _dt_fill_q.size()
+		for i in _dt_fill_q.size():
+			if _dt_fill_q[i].size() > 4 and _dt_fill_q[i][4] == "far": at = i; break
+		_dt_fill_q.insert(at, [k,detail,0,null,"detail"])
+		return detail
+	for i in dt_tiles[k].b.size(): _dt_detail_add(k, detail, i)
 	_mob_node(detail)
 	if _district_rings.has("buildings"): _district_dt_node(detail)
 	return detail
+
+func _dt_detail_add(k: Vector2i, detail: Node3D, index: int):
+	var b: Dictionary = dt_tiles[k].b[index]
+	if dt_skip.has(b.slug) or b.slug in DT_STABLE_MASSINGS: return
+	var i0: Node3D = _dt_scene(b.path).instantiate()
+	for body: CollisionObject3D in i0.find_children("*", "CollisionObject3D", true, false):
+		body.free()  # the separate near collider host remains unchanged
+	i0.position = Vector3(b.position[0], b.position[1], b.position[2])
+	detail.add_child(i0)
+	_dt_meshes(i0, b.slug, 0.0, DT_NEAR)
+	_dt_hero_add(b, i0)
 
 # Threaded glb loads only with a real renderer: the headless dummy renderer's mesh RIDs are not thread safe (checks
 # crashed in the scene cull after a threaded downtown load), so there every load is a plain one on demand.
@@ -13635,13 +13679,28 @@ func _dt_ready(k: Vector2i) -> bool:
 	if not _dt_threads():
 		return true
 	for b in dt_tiles[k].b:
-		for p: String in [b.path, b.lod1]:
+		for original: String in [b.path, b.lod1]:
+			var p := _dt_resource_path(original)
 			if not ResourceLoader.has_cached(p) and LoadGate.status(p) != ResourceLoader.THREAD_LOAD_LOADED:
 				return false
 	return true
 
-func _dt_scene(p: String) -> PackedScene:
+var _dt_prepared := {}
+var _dt_prepared_loaded := false
+func _dt_resource_path(path: String) -> String:
+	if not _dt_prepared_loaded:
+		_dt_prepared_loaded = true
+		if FileAccess.file_exists("res://data/prepared_city.json"):
+			var manifest = JSON.parse_string(FileAccess.get_file_as_string("res://data/prepared_city.json"))
+			if manifest is Dictionary and manifest.get("version") == 1:
+				for source: String in manifest.scenes:
+					var prepared: String = manifest.scenes[source].path
+					if ResourceLoader.exists(prepared): _dt_prepared[source] = prepared
+	return _dt_prepared.get(path, path)
+
+func _dt_scene(original: String) -> PackedScene:
 	# b32: a request still in progress is waited for (load() of a path a worker is loading raced it: a crash)
+	var p := _dt_resource_path(original)
 	var st := LoadGate.status(p)
 	return LoadGate.fetch(p) if st == ResourceLoader.THREAD_LOAD_LOADED or st == ResourceLoader.THREAD_LOAD_IN_PROGRESS else load(p)
 
@@ -13669,7 +13728,7 @@ func _dt_meshes(n: Node, name: String, begin: float, end: float):
 # A near tile's buildings are instantiated one per frame (up to DT_FILL_MS, _dt_fill) under the tile's far mesh,
 # which stays until the last one is in (no hitch of ~40 glbs in one frame, no gap while it fills); sync: all at once.
 const DT_FILL_MS := 2.0
-var _dt_fill_q := []  # [tile, replacement node, building index, previous proxy, optional "far", held scenes]
+var _dt_fill_q := []  # [tile, replacement node, building index, previous proxy, optional "far"/"detail", held scenes]
 func _dt_cancel_fill(node: Node3D) -> Node3D:
 	for i in range(_dt_fill_q.size()-1,-1,-1):
 		var entry: Array = _dt_fill_q[i]
@@ -13689,7 +13748,7 @@ func _dt_near(k: Vector2i, keep: Node3D = null, sync := true) -> Node3D:
 	# Preserve near-job FIFO, ahead of less urgent far replacements.
 	var at := _dt_fill_q.size()
 	for i in _dt_fill_q.size():
-		if _dt_fill_q[i].size() > 4:
+		if _dt_fill_q[i].size() > 4 and _dt_fill_q[i][4] == "far":
 			at = i
 			break
 	_dt_fill_q.insert(at, [k, n, 0, keep])
@@ -13705,12 +13764,14 @@ func _dt_fill(budget_ms: float):
 			continue
 		var bs: Array = dt_tiles[e[0]].b
 		var far: bool = e.size() > 4 and e[4] == "far"
+		var detail: bool = e.size() > 4 and e[4] == "detail"
 		if e[2] < bs.size():
-			var skipped: bool = dt_skip.has(bs[e[2]].slug) or (far and bs[e[2]].slug == "dt_m0113_p0098")
+			var skipped: bool = dt_skip.has(bs[e[2]].slug) or (far and bs[e[2]].slug == "dt_m0113_p0098") or (detail and bs[e[2]].slug in DT_STABLE_MASSINGS)
 			var add_t0 := Time.get_ticks_usec()
 			if far: _dt_far_add(e[0],e[1],e[2],e[5])
+			elif detail: _dt_detail_add(e[0], e[1], e[2])
 			else: _dt_add(e[0], e[1], e[2])
-			_slow("dt_far_add" if far else "dt_add", Time.get_ticks_usec() - add_t0)
+			_slow("dt_far_add" if far else ("dt_detail_add" if detail else "dt_add"), Time.get_ticks_usec() - add_t0)
 			e[2] += 1
 			# A building instantiates two GLBs and collision; the time budget cannot
 			# interrupt that work, so spread completed buildings across frames.
@@ -13720,7 +13781,13 @@ func _dt_fill(budget_ms: float):
 		if far:
 			_dt_far_finish(e[0],e[1])
 			e[1].visible = true
-		else: _mob_node(e[1])
+		else:
+			_mob_node(e[1])
+			if detail:
+				if _district_rings.has("buildings"): _district_dt_node(e[1])
+				for mesh: MeshInstance3D in e[1].get_parent().find_children("*", "MeshInstance3D", true, false):
+					if mesh.name.ends_with("_lod1"): mesh.visibility_range_begin = DT_NEAR
+				e[1].visible = true
 		if e[3] and is_instance_valid(e[3]):
 			e[3].queue_free()
 		_dt_fill_q.pop_front()
@@ -13923,7 +13990,8 @@ func _dt_far_ready(k: Vector2i) -> bool:
 	var skipped: bool = dt_tiles[k].get("authored",false) or dt_tiles[k].b.any(func(b): return dt_hero_skins.has(b.slug)) or k == Vector2i(-1, -2) or dt_tiles[k].b.any(func(b): return dt_skip.has(b.slug) or b.slug in ["dt_p0051_m0087", "dt_m0113_p0098"])
 	var paths: Array = _dt_far_paths(k) if skipped else ([p] if p != "" else [])
 	var ok := true
-	for q: String in paths:
+	for original: String in paths:
+		var q := _dt_resource_path(original)
 		if q == "" or ResourceLoader.has_cached(q) or not ResourceLoader.exists(q):
 			continue
 		match LoadGate.status(q):
@@ -14834,6 +14902,9 @@ func _process(dt):
 		return
 	if Engine.is_editor_hint():
 		return
+	var stream_start:=Time.get_ticks_usec()
+	var frame_budget:=3.0 if Engine.max_fps<=60 else 2.0
+	if pump_budget_ms>STREAM_BUDGET_MS*2: frame_budget=pump_budget_ms
 	_stream_t -= dt
 	if _stream_t <= 0.0:
 		_stream_t = 0.25
@@ -14843,9 +14914,6 @@ func _process(dt):
 	# One frame allowance shared by streaming producers. Previously tile pumping,
 	# walk BVHs, GLBs, far meshes and downtown each spent their own 2-8 ms in
 	# the same frame. A fast rider kept the urgent 8 ms mode permanently active.
-	var stream_start:=Time.get_ticks_usec()
-	var frame_budget:=3.0 if Engine.max_fps<=60 else 2.0
-	if pump_budget_ms>STREAM_BUDGET_MS*2: frame_budget=pump_budget_ms
 	PerfTelemetry.span_begin(&"pump")
 	# Rotate maintenance first so a continuously busy tile queue cannot starve
 	# collision completion, disposal or downtown replacements.
@@ -14858,7 +14926,7 @@ func _process(dt):
 		if not _bc_late.is_empty(): _bc_late_step(2.0)
 		_stream_glbs(_focus(), -1, -1.0, false)
 		_far_step(dt)
-	else:
+	elif float(Time.get_ticks_usec()-stream_start)/1000.0 < frame_budget-.15:
 		_stream_lane=(_stream_lane+1)%6
 		match _stream_lane:
 			0: _walk_step(minf(1.0,frame_budget))
@@ -14874,7 +14942,7 @@ func _process(dt):
 	var remaining:=frame_budget-float(Time.get_ticks_usec()-stream_start)/1000.0
 	if remaining>.15: _pump(minf(pump_budget_ms,remaining))
 	PerfTelemetry.span_end(&"pump")
-	_cache_step()
+	if float(Time.get_ticks_usec()-stream_start)/1000.0 < frame_budget-.15: _cache_step()
 	stream_frame_metrics.frames+=1
 	var spent:=Time.get_ticks_usec()-stream_start
 	stream_frame_metrics.max_us=maxi(stream_frame_metrics.max_us,spent)

@@ -1134,7 +1134,12 @@ func _settings(with_time: bool) -> VBoxContainer:
 		v.add_child(fs)
 	if DISPLAY.desktop():
 		var monitor := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
-		v.add_child(_label("Monitor: %d × %d · %d Hz · limit 120 FPS" % [monitor.x, monitor.y, roundi(DisplayServer.screen_get_refresh_rate())]))
+		v.add_child(_label("Monitor: %d × %d · %d Hz" % [monitor.x, monitor.y, roundi(DisplayServer.screen_get_refresh_rate())]))
+		var limit := OptionButton.new(); limit.name = "FrameLimit"
+		for rate in DISPLAY.FRAME_LIMITS: limit.add_item("%d FPS" % rate)
+		limit.select(DISPLAY.FRAME_LIMITS.find(DISPLAY.frame_limit()))
+		limit.item_selected.connect(func(i): DISPLAY.set_frame_limit(DISPLAY.FRAME_LIMITS[i]))
+		v.add_child(limit)
 		var vsync := CheckButton.new(); vsync.name = "VSync"; vsync.text = "VSync"
 		vsync.button_pressed = DISPLAY.vsync()
 		vsync.toggled.connect(func(on): DISPLAY.set_vsync(on))

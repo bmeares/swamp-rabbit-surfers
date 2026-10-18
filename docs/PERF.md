@@ -6,6 +6,12 @@ Two autoloads (`game/project.godot`): `PerfTelemetry` (`game/debug/perf_telemetr
 
 A HITCH line for every frame that takes 50 ms or more. It goes to `user://logs/perf.log` and to godot.log. The log is flushed after every line. The previous run is kept as `perf.prev.log`.
 
+GPU timestamp capture is enabled by `--gpu-profile`, `SRS_GPU_PROFILE=1`, or
+`--bench`. Desktop High/Low with Auto resolution also requests capture so it can
+distinguish GPU pressure from CPU stalls. Explicit resolutions release that
+request. `--perf` alone enables reporting; it does not force GPU capture. A zero
+GPU time without capture means unavailable, not free rendering.
+
 User dir on Linux: `~/.local/share/godot/app_userdata/Swamp Rabbit Surfers/`
 
 ## Per-second lines
@@ -41,10 +47,11 @@ PRIMJUMP t= prims= avg= draws= pos=                  (primitive count jumped 1.6
 How to read a HITCH line:
 
 - `frame_ms` is the time from the previous frame's start to this one's. The spans are everything measured inside it.
-- `gpu_ms` close to `frame_ms`: GPU bound. `cpu_render_ms` high: the render thread's CPU side (draw calls, culling). Small values for both and small spans: the stall is outside the game code (pipeline compile, driver, disk, GC, the OS); `pipe_new` above 0 points at a shader compile.
-- `process_ms` / `physics_ms` are the engine's TIME_PROCESS / TIME_PHYSICS_PROCESS of the last completed frame (all scripts and the physics step).
+- `gpu_ms` close to `frame_ms`: investigate GPU pressure. `cpu_render_ms` high: investigate rendering preparation and culling. Small values for both and small spans suggest work outside the instrumented callbacks (driver, disk, engine or OS); pipeline counters help distinguish compilation activity. GPU timing can be delayed, so confirm with repeated samples or controlled ablations.
+- Since b65, `process_ms` / `physics_ms` measure script callback phases using ordered boundary nodes. HITCH uses the completed frame; PERF uses per-frame means over the reporting interval. Native engine/driver work outside these callbacks is not included. Godot's TIME_PROCESS / TIME_PHYSICS_PROCESS monitors are rolling one-second maxima and must not be treated as individual frame timings.
 - `cause=` is a heuristic label (gpu / render_cpu / script(top span) / pipeline_compile / other).
 - GPU and CPU render times come from `viewport_set_measure_render_time`; the GPU number can lag one to two frames.
+- Since b65, `pipe_sync_new` excludes background specialization and counts activity since the preceding frame. `pipe_specialization_new` is reported separately. A `pipeline_activity` heuristic is evidence to investigate, not proof that compilation blocked that frame.
 - In the first minute of a launch (world build under the loading screen) hitches of seconds are normal.
 
 Span names: `stream_plan` (stream() every 0.25 s; `plan_replan`, `plan_dt_stream`, `plan_detail_mm` are its parts), `stream_glbs`, `pump` (tile build steps; `slow_steps` names the item), `wb_late`, `lobbies`, `free_tile`, `glb`, `colliders`, `trimesh` (create_trimesh_shape, inside `colliders`), `crowd_census`, `crowd_agents`, `crowd_inst`, `traffic`, `trolley_cabs`, `wildlife`, `terrain`, and one span per heavy `_process` / `_physics_process` (`content`, `content_phys`, `env`, `weather`, `audio`, `music`, `hud`, `minimap`, `airport`, `events`, `player_phys`, `main`, `main_phys`, `interact`, `interact_phys`, `north_vista`, `zoo`). Nested spans are counted in both (`trimesh` in `colliders`, `glb` in `stream_glbs`), so do not add them up blindly.
@@ -52,6 +59,43 @@ Span names: `stream_plan` (stream() every 0.25 s; `plan_replan`, `plan_dt_stream
 Add a span to code: `PerfTelemetry.span_begin(&"x")` ... `PerfTelemetry.span_end(&"x")`, or `PerfTelemetry.add(&"x", usec)`.
 
 ## Benchmark
+
+For release-engine comparisons with an explicitly following camera, use
+`tools/build_perf_pack.py LABEL [--baseline]`, then stage the pack and engine on
+the test host and run `SRS_PERF_PACK=LABEL tools/pop_bench.sh RUN QUALITY`.
+`--baseline` uses the committed main/world/environment/display code and the
+current diagnostic fixture. Capture idle, normal riding, fast travel and fixed
+Main Street ablations. Reports include wall frame times, callback phases, GPU
+and render CPU times, draw counts and separate pipeline counters. The camera is
+validated against the rider every frame. `--no-ablations` skips the diagnostic
+toggles; `--seconds=35` controls each moving phase.
+
+For repeatable comparisons, freeze the game pack first, then use
+`--repack /absolute/frozen/profile.pck` to replace only the fixture and telemetry.
+Do not use `--baseline` after a version/cache change and assume its rebuilt assets
+represent the old release. `--current-main` additionally replaces main.gd, for
+isolated startup/interpolation experiments. Record which pack was used.
+`--cars-only` waits for stationary streaming to settle and compares visible,
+hidden, then restored moving/parked car visuals while traffic simulation continues.
+`--bridge-only` captures the Main St bridge and Mary's approach.
+
+The route manually moves the rider and disables its physics callback; an explicit
+Camera3D follows every frame with interpolation off. This isolates world rendering,
+streaming, and background simulation. It is not a complete player-physics benchmark.
+Native gameplay and physical ride checks cover the actual player separately.
+
+These tools use isolated project copies and user directories. The fixture exits
+through the game's immediate Quit path after marking the report complete. The
+runner accepts that expected SIGKILL only with a completed report; crashes or
+timeouts before completion fail. Compare equivalent render sizes, VSync/caps,
+quality, renderer and camera paths; record cold and warm runs separately.
+
+Prepared city scenes are generated with
+`godot --headless --path game --script ../tools/bake_prepared_city.gd -- --write`
+before `tools/bake_launch_cache.py --write`. The 22 scenes preserve the reference
+hero-massing geometry/collision while removing live mesh-array readbacks and
+surface uploads. The release preflight verifies both source and output hashes.
+Generated binary assets remain under the repository's existing asset-ignore policy.
 
 ```
 # from the project

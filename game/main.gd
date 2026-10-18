@@ -172,8 +172,8 @@ func _ready():
 	else:
 		_title()
 
-# Low's reduced tick cost is paired with interpolation so visible motion still
-# updates on every rendered frame. Reapply when the Settings quality changes.
+# Interpolate every tier so 30/60 Hz simulation stays smooth on 90/120 Hz
+# displays. Static world nodes opt out; their transforms never need blending.
 func _apply_physics_tier(q: String):
 	var tier := ENV.effective_quality(q)
 	if tier == _physics_tier:
@@ -182,7 +182,7 @@ func _apply_physics_tier(q: String):
 	var low := tier in ["Basic", "Low"] or ENV.steam_deck()
 	Engine.physics_ticks_per_second = 30 if low else 60
 	Engine.max_physics_steps_per_frame = 3 if low else (8 if PerfTelemetry.b39_off else 4)  # b39 PERF: a slow frame no longer spirals (each step runs every sim)
-	get_tree().physics_interpolation = low
+	get_tree().physics_interpolation = true
 	print("PHYSICS tier=%s ticks=%d max_steps=%d interpolation=%s" % [tier,
 		Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame, get_tree().physics_interpolation])
 
@@ -486,8 +486,20 @@ func _start(responsive := false):
 		return  # already built (title screen, then Continue / a check's _offline)
 	if not dedicated: _ensure_cutscenes()
 	var t := Time.get_ticks_msec()
+	# Establish MSAA, GI, fog and shadow features before loading city meshes.
+	# Godot's pipeline precompiler can then prepare the variants actually used
+	# in play instead of invalidating its work when the environment appears.
+	if not dedicated:
+		env = ENV.new()
+		add_child(env)
+		env.load_state(save.get("time", {}))
+		if hour_arg >= 0.0: env.set_hour(hour_arg)
 	var world: Node3D = load("res://world/world_builder.gd").new()
 	world.name = "World"
+	# Streets, buildings, terrain, and authored bridge geometry never move.
+	# Keep their hierarchy out of interpolation while riders/cameras interpolate.
+	if not PerfTelemetry.deckcpu_off:
+		world.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.world_json = wj  # one parse of world.json (the builder only reads it)
 	world.server = dedicated
 	world.async_boot = responsive
@@ -515,11 +527,6 @@ func _start(responsive := false):
 		world_ready = true
 		print("SERVER world built in %d ms, storefront colliders=%d" % [Time.get_ticks_msec() - t, world.stats.get("storefronts", 0)])
 		return
-	env = ENV.new()
-	add_child(env)
-	env.load_state(save.get("time", {}))
-	if hour_arg >= 0.0:
-		env.set_hour(hour_arg)
 	env.changed.connect(func(): if world.season != env.season: world.apply_season(env.season))
 	world.apply_season(env.season)
 	if responsive: await get_tree().process_frame

@@ -31,6 +31,7 @@ manifest=json.loads((ROOT/'game/data/bootstrap/manifest.json').read_text())
 for name, digest in manifest['files'].items():
     path=ROOT/'game'/name.removeprefix('res://')
     assert (hashlib.md5(path.read_bytes()).hexdigest() if path.exists() else '-') == digest, name
+run(['godot','--headless','--path','game','--script','../tools/bake_prepared_city.gd','--','--check'],'prepared-city.log')
 run(['godot','--headless','--path','game','--import'],'release-import.log')
 run(['python3','tools/configure_texture_streaming.py','--write'],'texture-streaming.log')
 run(['godot','--headless','--path','game','--import'],'streaming-import.log')

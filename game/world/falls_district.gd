@@ -926,7 +926,7 @@ func _build_feature(f: Dictionary) -> void:
 	var p := _feature_point(f)
 	match f.kind:
 		"cottage": _cottage(p)
-		"bridge_arches": _s_main_arch()  # b36: one wide masonry arch over both banks and the river (was _main_arches' two white arches)
+		"bridge_arches": _s_main_arch()  # Three masonry arches over the bank trails and river
 		"pavilion": pass  # _build_riverplace(): open Wyche arcade
 		"mill": _mill(p)
 		"fountain": pass  # _build_riverplace(): fountain sits on the RiverPlace terrace
@@ -2562,17 +2562,14 @@ func _s_main_underpass() -> void:
 	s_main_underpass_report = {"crossing": c, "axis": t, "min_headroom_m": min_head}
 	print("S_MAIN_UNDERPASS at ", c, " min_headroom=", snappedf(min_head, 0.01))
 
-# ---- S Main St over the Reedy: one wide masonry arch (b36) ------------------------------------------------------------
-# Bennett: "a big brick column blocking the underpass ... redesign the Main St bridge to be an arch (wide tunnel needs to
-# span both sides of the river)". The street's dam (terrain.gd) stops at two solid abutments; between them an elliptical
-# barrel vault (terrain.gd s_main_arch_soffit) clears the Falls Park Trail on the east bank, the Reedy and the SRT on the
-# west bank. Deck top = the street's grade (cars, walks), stone spandrels and a voussoir ring on both faces, a stone
-# balustrade along the walks' outer edge. Every surface a rider can touch collides like it looks.
+# ---- S Main St over the Reedy: three masonry arches ---------------------------------------------------------------
+# Separate bank and river openings keep both trails clear, with two solid masonry piers between them.
+# The deck, sidewalks, and balustrade remain continuous at the existing street grade.
 var s_main_arch_report := {}
 const ARCH_ABUT := 6.0       # m of solid abutment behind each springing (deck over it, the dam behind)
 const ARCH_STEP := 1.5       # m per vault segment along the street
 const ARCH_ROAD_HW := 8.5    # the bridge carriageway (world_builder: roads_primary, 8.5 m half width)
-const ARCH_RING := 1.15      # voussoir ring depth on the faces
+const ARCH_RING := 0.75      # voussoir ring depth on the faces
 const MAIN_STAIR_ALONG := 55.25
 const ARCH_SINK := 0.06      # b37: the visible deck slab sits this far under the road / walk ribbons (no coplanar z-fight; the ribbons are the surface)
 func _s_main_arch() -> void:
@@ -2601,6 +2598,10 @@ func _s_main_arch() -> void:
 	var al := a0 - ARCH_ABUT
 	while al < a1 + ARCH_ABUT - 0.01:
 		var bl := minf(al + ARCH_STEP, a1 + ARCH_ABUT)
+		# Land exactly on every springing; no vault triangle may cross a pier.
+		for opening: Vector2 in T.S_MAIN_ARCH_OPENINGS:
+			for edge: float in [opening.x, opening.y]:
+				if edge > al + 0.001: bl = minf(bl, edge)
 		var ya: float = road_y.call(al)
 		var yb: float = road_y.call(bl)
 		# deck top (under the ribbons: they draw it; this is what wheels and feet stand on)
@@ -2615,7 +2616,7 @@ func _s_main_arch() -> void:
 			var lk := ARCH_ROAD_HW * side
 			deck.quad(_v(P.call(al, lk), ya + 0.025 - ARCH_SINK), _v(P.call(bl, lk), yb + 0.025 - ARCH_SINK), _v(P.call(bl, lk), yb + 0.16 - ARCH_SINK), _v(P.call(al, lk), ya + 0.16 - ARCH_SINK), -n3 * side)
 			deckcol.quad(_v(P.call(al, lk), ya + 0.025), _v(P.call(bl, lk), yb + 0.025), _v(P.call(bl, lk), yb + 0.16), _v(P.call(al, lk), ya + 0.16), -n3 * side)
-		var in_span := al >= a0 - 0.01 and bl <= a1 + 0.01
+		var in_span: bool = T.s_main_arch_index((al + bl) * 0.5) >= 0
 		var sa: float = T.s_main_arch_soffit(al) if in_span else -1.0
 		var sb: float = T.s_main_arch_soffit(bl) if in_span else -1.0
 		if in_span:
@@ -2665,7 +2666,11 @@ func _s_main_arch() -> void:
 			wall.quad(_v(P.call(al, lm), ya + 0.1), _v(P.call(bl, lm), yb + 0.1), _v(P.call(bl, lm), yb + 1.1), _v(P.call(al, lm), ya + 1.1), -n3 * side)
 		al = bl
 	# the abutment faces inside the opening, from below the bank to the springing, full width
-	for e in [[a0, 1.0], [a1, -1.0]]:
+	var springings := []
+	for opening: Vector2 in T.S_MAIN_ARCH_OPENINGS:
+		springings.append([opening.x, 1.0])
+		springings.append([opening.y, -1.0])
+	for e in springings:
 		var ae: float = e[0]
 		var fwd: float = e[1]
 		for k in 8:
@@ -2681,10 +2686,11 @@ func _s_main_arch() -> void:
 		var m0: Vector2 = P.call(ae + 0.3 * fwd, -W - 0.2)
 		var m1: Vector2 = P.call(ae + 0.3 * fwd, W + 0.2)
 		ring.quad(_v(m0, T.S_MAIN_ARCH_SPRING - 0.3), _v(m1, T.S_MAIN_ARCH_SPRING - 0.3), _v(m1, T.S_MAIN_ARCH_SPRING), _v(m0, T.S_MAIN_ARCH_SPRING), d3 * fwd)
-	# the keystones at the crown of both faces
-	var crown := (a0 + a1) * 0.5
-	for side: float in [-1.0, 1.0]:
-		ring.box(_v(P.call(crown, (W + 0.22) * side), T.S_MAIN_ARCH_SOFFIT + 0.55), Vector3(1.3, 1.5, 0.3), d3)
+	# Each opening has its own keystone on both river-facing elevations.
+	for opening: Vector2 in T.S_MAIN_ARCH_OPENINGS:
+		var crown := (opening.x + opening.y) * 0.5
+		for side: float in [-1.0, 1.0]:
+			ring.box(_v(P.call(crown, (W + 0.22) * side), T.s_main_arch_soffit(crown) + 0.4), Vector3(1.1, 1.05, 0.3), d3)
 	_emit(deck, "S_Main_arch_deck", mats.concrete, false, false)
 	var dcm := deckcol.commit()
 	if dcm:
@@ -2720,7 +2726,7 @@ func _s_main_arch() -> void:
 			if ax.x <= a0 or ax.x >= a1 or absf(ax.y) > W: continue
 			var head: float = T.s_main_arch_soffit(ax.x) - lerpf(float(e2[2]), float(e2[3]), float(t) / 8.0)
 			if head < worst: worst = head; worst_at = q
-	s_main_arch_report = {"span_m": a1 - a0, "width_m": 2.0 * W, "crown_soffit": T.S_MAIN_ARCH_SOFFIT, "spring": T.S_MAIN_ARCH_SPRING,
+	s_main_arch_report = {"arch_count": T.S_MAIN_ARCH_OPENINGS.size(), "pier_count": T.S_MAIN_ARCH_OPENINGS.size() - 1, "span_m": a1 - a0, "width_m": 2.0 * W, "crown_soffit": T.S_MAIN_ARCH_SOFFIT, "spring": T.S_MAIN_ARCH_SPRING,
 		"min_path_headroom_m": worst, "at": worst_at}
 	print("S_MAIN_ARCH span=", a1 - a0, " width=", 2.0 * W, " min_path_headroom=", snappedf(worst, 0.01), " at=", worst_at)
 

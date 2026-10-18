@@ -24,7 +24,9 @@ func run(s) -> void:
 	var dn: Node = host.get_node_or_null("District")
 	s.check(ring.size() >= 3 and dn != null and dn.has_method("is_built") and not dn.is_built(), "the District node is up, not built on a fresh save; the site ring is %d points" % ring.size())
 	var site_c := Vector2(197, 14)
-	host.me().global_position = host.ground(site_c) + Vector3.UP * 0.3
+	# Use the game's travel gate: direct position assignment bypasses destination
+	# preparation now that nearby buildings activate over multiple frames.
+	await host.teleport(host.ground(site_c) + Vector3.UP * 0.3, true)
 	await s.until(func(): return dt_in(w, ring)[0] > 0, 5.0)
 	var d0 := dt_in(w, ring)
 	s.check(d0[0] > 0, "downtown-model buildings stand in the ring (%d)" % d0[0])
