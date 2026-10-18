@@ -150,7 +150,7 @@ sealed Terrain3D layout; Linux passes the exported startup check. Small launcher
 build successfully (Android 31,589,450 bytes; Linux bootstrap 4,524,488 bytes).
 The installed b65 Linux launcher mounts signed 2.38 content and completes the
 native launch smoke in 45.3 seconds. All 901 recorded game-source hashes remain
-unchanged through export. Publication evidence follows after public verification.
+unchanged through export.
 
 The export preflight caught a stale prepared-city source fingerprint after the
 scheduler change. Rebuilding its 22 prepared scenes produced identical output
@@ -170,3 +170,21 @@ screenshot readbacks are outside measured phases. Results are single runs and
 do not establish hitch-free traversal everywhere. The Pop!_OS user's game was
 active, so no competing RTX 5060 benchmark was started. All Mac userdata restored
 and the hardware lock released after the complete timing report was saved.
+
+Published source commit `7418552` as version **2.38.0** on `stable-abi4.json`.
+Public HTTPS verification passes signatures and exact sizes/SHA-256 for all
+19 files: four installers, three content packs and 12 patches. The landing page
+has the current version, notes, installer links and icon. The updater test
+reconstructs all 12 published patches from 2.34.0–2.37.0 exactly; older ABI
+channels retain their versions and point to the new installers.
+
+From 2.37.0, desktop patches are 42,356,209 bytes against 458,444,696-byte full
+packs; Android's patch is 48,644,525 against 277,128,516 bytes. Public content
+SHA-256 values:
+
+- android: `1e18fcfecef7843d809a7d4a43aca66faac3906315356d156d60ae67f1c220a4`
+- linux: `b49b0d937d0d82b3440f5528c45acf05a4644652c303436d62cd63f8ab4cd6cf`
+- macos: `b49b0d937d0d82b3440f5528c45acf05a4644652c303436d62cd63f8ab4cd6cf`
+
+Public verification logs are under `build/b66-review/{public-verify,patches-verify}.log`.
+The source and publication record are committed and pushed to `origin/main`.
