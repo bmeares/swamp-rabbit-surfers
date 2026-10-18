@@ -1290,7 +1290,9 @@ func _tick_route(id: String, dt: float):
 			return
 		main.content.advance(id)
 		main.msg = stop.note + " " + main.msg
-	else: main.content.commit("Stop %d/%d complete. %s Next: %s." % [r.index, sp.checkpoints.size(), stop.note, sp.checkpoints[int(r.index)].label])
+	else:
+		main.content._objective_jingle()
+		main.content.commit("Stop %d/%d complete. %s Next: %s." % [r.index, sp.checkpoints.size(), stop.note, sp.checkpoints[int(r.index)].label])
 
 func _exit_tree():
 	if cleanup_game: cleanup_game.clear()

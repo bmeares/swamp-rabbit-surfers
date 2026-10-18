@@ -15,7 +15,7 @@ func run():
 	main.save={"free_play":true,"new_slot":true}
 	check(main._startup_focus()==unity,"new Free Play prepares its actual Unity Park spawn")
 	main.save={"free_play":false,"new_slot":true}
-	check(main._startup_focus()==Vector2.ZERO,"new Story retains downtown opening area")
+	check(main._startup_focus()==main.STORY_START,"new Story prepares the Main Street opening stage")
 	main.save={"free_play":false,"position":[-130,40,-181.9]}
 	check(main._startup_focus()==Vector2(-130,-181.9),"Continue prepares valid saved rider coordinates")
 	main.save={"free_play":true,"position":[INF,0,0]}

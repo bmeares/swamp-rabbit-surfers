@@ -85,19 +85,29 @@ func run():
 		p._build_visual()
 		for mode: String in ["bike","skates"]:
 			p.mode=mode
+			if mode=="bike":
+				p._animate(.033)
+				check(p.rider_anim.current_animation=="coast","%s stopped cyclist keeps hands on the bars" % build)
 			pose(p,"pedal" if mode=="bike" else "motion/skate_stand")
 			p._follow_cam(1.0/60.0)
+			if mode=="bike":
+				p.cam_pitch=p.FIRST_PERSON_PITCH
+				p._follow_cam(1.0/60.0)
+				var grips: Vector3=p.veh_skel.global_transform*p.veh_skel.get_bone_global_pose(p.veh_skel.find_bone("handlebar")).origin
+				print("FIRST_PERSON_GEOMETRY ",build," eye=",p.cam.global_position," grips=",grips," pixel=",p.cam.unproject_position(grips)," size=",root.get_visible_rect().size)
+				check(framed(p.cam,grips),"%s default first-person view includes handlebars without looking down" % build)
+				if build=="male": await snapshot("bike_default")
 			p.cam_pitch=1.2
 			p._follow_cam(1.0/60.0)
 			var head_records: Array=p.visual.get_meta("first_person_heads")
-			check(p.visual.visible and head_records.size()>=6 and head_records.all(func(r): return not visible_in(r[0],p.cam)),"%s %s keeps rider visible and culls only own face/hair/helmet" % [build,mode])
+			check(p.visual.visible and head_records.size()>=6 and head_records.all(func(r): return not visible_in(r[0],p.cam)),"%s %s hides its own face and central body without hiding limbs" % [build,mode])
 			check(head_records.all(func(r): return r[0].cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON or r[0].visibility_range_begin>0.0),"head culling preserves the rider's near-view shadows")
 			var other:=Camera3D.new()
 			stage.add_child(other)
 			check(head_records.all(func(r): return not r[0].visible or visible_in(r[0],other)),"other cameras retain all selected head parts and their original visibility")
 			other.free()
 			var bodies: Array = p.visual.find_children("body","MeshInstance3D",true,false)
-			check(not bodies.is_empty() and bodies.all(func(m): return visible_in(m,p.cam)),"chest and arms remain visible in first person")
+			check(not bodies.is_empty() and bodies.all(func(m): return visible_in(m,p.cam)),"limb meshes remain visible in first person")
 			if mode=="bike":
 				var handlebar: int=p.veh_skel.find_bone("handlebar")
 				var point: Vector3=p.veh_skel.global_transform*p.veh_skel.get_bone_global_pose(handlebar).origin

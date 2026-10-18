@@ -33,6 +33,7 @@ const MAP = preload("res://ui/map_screen.gd")
 const CONTENT = preload("res://content/content.gd")
 const MENUS = preload("res://ui/menus.gd")
 const STARTUP_RADIUS := 48.0
+const STORY_START := Vector2(173.0, -552.0)  # South Main sidewalk; opening actors use the same stage
 const LANDING_RADIUS := 24.0
 const LoadGate = preload("res://world/load_gate.gd")
 const WARMUP = preload("res://world/pipeline_warmup.gd")
@@ -374,11 +375,14 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 		await get_tree().process_frame
 	print("CONTINUE ready in %d ms (place round the rider %.0f %%)" % [Time.get_ticks_msec() - t0, 100.0 * w.ring_progress(at, STARTUP_RADIUS, false)])
 	menus.progress_src = Callable()
-	var tg := Time.get_ticks_msec()   # scenery can finish streaming during play; collision is already ready
-	while w.ring_progress(at, STARTUP_RADIUS, true) < 1.0 and Time.get_ticks_msec() - tg < 1500:
-		await get_tree().process_frame
+	# Prepare the first street before warming its pipelines. A short optional
+	# wait uncovered an almost empty world on a cold cache.
+	if DisplayServer.get_name() != "headless":
+		while w.ring_progress(at, 160.0, true) < 1.0:
+			await get_tree().process_frame
 	# The still covers shader warm-up, but the viewport must draw its sample meshes.
 	get_viewport().disable_3d = false
+	w.visible = true
 	await WARMUP.run(get_tree(), self)
 	if map and map.has_method("warm"): map.warm()  # b39 UI: the map's labels / search index build under the loading still, not on first open
 	if map and not map.visible and map_block_reason() == "": map.visible = true; await get_tree().process_frame; await get_tree().process_frame; map.visible = false  # b40 ROBUST: the first open's layout + draw (~40 ms) under the still (menus layer 10 covers the map's 8)
@@ -478,7 +482,7 @@ func _startup_focus() -> Vector2:
 		if at.is_finite() and FOCUS.contains(Vector2(at.x, at.z)):
 			return Vector2(at.x, at.z)
 	elif save.get("new_slot", false) and not free_play():
-		return Vector2.ZERO
+		return STORY_START
 	return Vector2(lm.unity_park.x + 8 + (multiplayer.get_unique_id() % 7) * 2, lm.unity_park.z)
 
 func _start(responsive := false):
@@ -738,14 +742,8 @@ func _spawn_player(id) -> Node:
 				var support: Vector3 = ground(Vector2(at.x, at.z))
 				p.position = at if at.y >= support.y - 0.2 and at.y < support.y + 60 else support + Vector3.UP
 		elif save.get("new_slot", false) and not free_play() and content:
-			var at: Vector3 = content.story_meeting("main_st_mike")
-			if at.is_finite():
-				for direction in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)]:
-					var spot := _travel_open_xz(Vector2(at.x, at.z) + direction * 10.0)
-					if spot.is_finite() and spot.distance_to(Vector2(at.x, at.z)) >= 7.0:
-						p.position = ground(spot) + Vector3.UP * 0.05  # b40 UX: on the drawn surface; +1 m left the rider hovering through the parked opening scene
-						p.rotation.y = atan2(p.position.x - at.x, p.position.z - at.z)
-						break
+			p.position = ground(STORY_START) + Vector3.UP * .05
+			p.rotation.y = -0.358
 	if party_session and not _party_launch.is_empty():
 		p.position = ground(_party_start_xz(), _party_launch.kind == "race" and _party_launch.course == "falls") + Vector3.UP
 	p.crashed.connect(_on_crash)
@@ -2057,6 +2055,10 @@ func _process_body(_dt: float):
 	var ix := get_node_or_null("/root/Interact")
 	var photo: bool = ix != null and ix.get("explore") != null and ix.explore.photo != null and ix.explore.photo.active
 	hud.get_parent().visible = p != null and menus.title_ui == null and not photo
+	if p and not photo and not ControllerUI.blocks_gameplay() and not p.parked and not p.indoors and p.mode != "plane" and Input.is_action_just_pressed("toggle_view"):
+		var feel = preload("res://player/feel_prefs.gd")
+		feel.set_first_person(not feel.first_person())
+		msg = "First-person view" if feel.first_person() else "Third-person view"
 	if Input.is_action_just_pressed("map") and not photo and not (map.visible and map.manages_pad_focus()) and not _shoulder_captured() and int(map.get_meta("closed_frame", -9)) < Engine.get_process_frames() - 1:  # controller map: LB zooms, B closes; b36: not the press that just closed it
 		map.visible = not map.visible
 	if p and not photo and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("read_book") and lifestyle:

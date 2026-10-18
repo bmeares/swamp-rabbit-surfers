@@ -16,6 +16,7 @@ const PLAYER = preload("res://ui/cutscene_player.gd")
 const DATA := "res://data/content/cutscenes.json"
 const DIFF = preload("res://content/difficulty.gd")  # b39: tiered places named in lines (Easy text unchanged)
 const READY_TIMEOUT_MS := 12000   # the final fade never waits longer than this for the first mission's surroundings
+const OPENING_FORWARD := Vector3(0.35, 0.0, -0.93675)
 
 var main: Node
 var scenes := {}
@@ -154,6 +155,7 @@ func _run_opening():
 	var story: bool = not main.free_play()
 	var p: Node3D = main.me()
 	p.ground_for_conversation()
+	_stage_opening(p)
 	_was_parked = p.parked
 	p.parked = true
 	p.velocity = Vector3.ZERO
@@ -275,6 +277,20 @@ func _cast(lines: Array, extra: Array, quest_id: String):
 	fwd = fwd.normalized() if fwd.length() > 0.1 else Vector3.FORWARD
 	var side := fwd.cross(Vector3.UP)
 	var giver: String = main.content.data.quests.get(quest_id, {}).get("giver", "") if main.content else ""
+	if playing == "opening":
+		# All speakers stand on the same checked sidewalk, including Mike.
+		# Residents near the old pizza-shop spawn may be inside a City model.
+		for i in want.size():
+			var id: String = want[i]
+			if not npc_rows.has(id): continue
+			_hide_resident(id, main.content.npcs.get(id) if main.content else null)
+			var a := _stand_in(id)
+			var at: Vector3 = p.global_position + OPENING_FORWARD * (2.6 + i * 2.2)
+			a.global_position = main.ground(Vector2(at.x, at.z))
+			actors[id] = a
+			_face(a, p.global_position)
+		p.rotation.y = atan2(-OPENING_FORWARD.x, -OPENING_FORWARD.z)
+		return
 	if want.size() > 4:
 		_cast_crew(want, giver, p, fwd, side)
 		return
@@ -316,6 +332,36 @@ func _stand_in(id: String) -> Node3D:
 const CREW_GAP := 1.25
 var _hidden: Array[Node3D] = []
 var _hidden_ids := {}
+
+func _stage_opening(p: Node3D):
+	# Validate after collision tiles have loaded, before uncovering the backdrop.
+	# Keep the whole group together when a tree or prop occupies the preferred spot.
+	var opening_xz: Vector2 = main.STORY_START
+	for offset in [0.0, 4.0, -4.0, 8.0, -8.0, 12.0, -12.0, 16.0, -16.0, 20.0, -20.0]:
+		var at: Vector3 = Vector3(opening_xz.x, p.global_position.y, opening_xz.y) + OPENING_FORWARD * offset
+		var clear := true
+		for distance in [0.0, 2.6, 4.8]:
+			if not _opening_clear(at + OPENING_FORWARD * distance, p): clear = false; break
+		if clear:
+			p.global_position = main.ground(Vector2(at.x, at.z)) + Vector3.UP * .05
+			p.velocity = Vector3.ZERO
+			p.reset_physics_interpolation()
+			return
+	push_error("No clear Main Street opening stage")
+
+func _opening_clear(at: Vector3, p: Node3D) -> bool:
+	if not _slot_ok(at,p): return false
+	var w: Node = main.get_node_or_null("World")
+	var xz := Vector2(at.x,at.z)
+	# Street trees and pooled lamp posts are drawn as MultiMeshes and need
+	# explicit clearance in addition to the physics capsule.
+	if w.trees_near(xz,1.65).size()>0: return false
+	var cell := Vector2i((xz/64.0).floor())
+	for dx in range(-1,2):
+		for dz in range(-1,2):
+			for head: Vector3 in w.lamp_grid.get(cell+Vector2i(dx,dz),[]):
+				if xz.distance_to(Vector2(head.x,head.z))<.85: return false
+	return true
 
 func resident_hidden(id: String) -> bool:
 	return _hidden_ids.has(id)
@@ -397,6 +443,7 @@ func _slot_ok(at: Vector3, p: Node3D) -> bool:
 	var g: Vector3 = main.ground(Vector2(at.x, at.z))
 	if not g.is_finite() or absf(g.y - p.global_position.y) > 1.2: return false
 	var w: Node = main.get_node_or_null("World")
+	if w and not w._poly_at(Vector2(at.x, at.z)).is_empty(): return false
 	if w and w.has_method("in_carriageway") and w.in_carriageway(Vector2(at.x, at.z), 0.6): return false
 	var q := PhysicsShapeQueryParameters3D.new()
 	var cap := CapsuleShape3D.new()
@@ -552,6 +599,15 @@ func _pizza_bike(actor: Node3D, p: Node3D):
 # walls, off the bridge underpass and the speaker's head inside the frame (it tries other angles when the first
 # spot fails the check).
 const FRAMING = preload("res://content/framing.gd")
+func _trunk_line_clear(from: Vector3, to: Vector3) -> bool:
+	var w: Node = main.get_node_or_null("World")
+	var a:=Vector2(from.x,from.z)
+	var b:=Vector2(to.x,to.z)
+	for index: int in w.trees_near((a+b)*.5,a.distance_to(b)*.5+1.2):
+		var tree: Vector2=w.tree_spots[index]
+		if tree.distance_to(Geometry2D.get_closest_point_to_segment(tree,a,b))<1.2: return false
+	return true
+
 func _shot(actor: Node3D, p: Node3D, i: int, wide: bool) -> Transform3D:
 	var head: Vector3 = (actor.global_position if actor else p.global_position) + Vector3.UP * 1.65
 	var from_dir: Vector3 = (p.global_position - head) if actor else p.global_basis.z
@@ -563,7 +619,13 @@ func _shot(actor: Node3D, p: Node3D, i: int, wide: bool) -> Transform3D:
 	var space := p.get_world_3d().direct_space_state
 	var ex: Array = [p.get_rid()]
 	var aspect := get_viewport().get_visible_rect().size.aspect()
-	return FRAMING.best(space, head, pref, from_dir, ex, 50.0, aspect, dist)
+	var pose: Transform3D = FRAMING.best(space, head, pref, from_dir, ex, 50.0, aspect, dist)
+	if playing != "opening" or _trunk_line_clear(pose.origin,head): return pose
+	for angle in [45.0,-45.0,90.0,-90.0,180.0]:
+		var direction: Vector3=from_dir.rotated(Vector3.UP,deg_to_rad(angle))
+		var candidate: Transform3D=FRAMING.best(space,head,head+direction*dist,direction,ex,50.0,aspect,dist)
+		if _trunk_line_clear(candidate.origin,head): return candidate
+	return pose
 
 # --- b35: the finale ------------------------------------------------------------------------------------------------
 # Bennett: after Knox White, a full finale cinematic: a camera tour of real Greenville in the game world (Falls Park and

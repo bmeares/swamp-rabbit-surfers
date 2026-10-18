@@ -63,7 +63,7 @@ func _init():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for b in [["use", "use", "tap", 44.0], ["jump", "jump", "jump", 36.0], ["sprint", "sprint", "sprint", 36.0],
 			["mode", "cycle_mode", "wheels", 29.0], ["map", "map", "map", 25.0], ["photo", "photo", "photo", 25.0], ["pause", "pause", "pause", 25.0],
-			["bell", "bell", "bell", 29.0], ["hammock", "hammock", "hammock", 25.0], ["trick", "trick", "trick", 27.0], ["actions", "read_book", "actions", 25.0]]:  # descent is separate from look and horizontal movement
+			["bell", "bell", "bell", 29.0], ["hammock", "hammock", "hammock", 25.0], ["trick", "trick", "trick", 27.0], ["actions", "read_book", "actions", 25.0], ["view", "toggle_view", "view", 25.0]]:  # descent is separate from look and horizontal movement
 		buttons.append({"name": b[0], "action": b[1], "icon": b[2], "r": b[3], "c": Vector2.ZERO, "touch": -1, "t": 0.0})
 
 func _ready():
@@ -105,6 +105,7 @@ func _layout():
 	button("photo").c = Vector2(r - 26.0 - 62.0, t + 26.0)
 	button("map").c = Vector2(r - 26.0 - 124.0, t + 26.0)
 	button("actions").c = Vector2(r - 26.0 - 186.0, t + 26.0)
+	button("view").c = Vector2(r - 26.0 - 248.0, t + 26.0)
 	queue_redraw()
 
 # The bell button is up only while the local rider is on wheels (bike, ebike, trishaw, skates).
@@ -357,6 +358,10 @@ func _draw():
 static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color):
 	var w := maxf(1.6, s * 0.16)
 	match kind:
+		"view":
+			ci.draw_arc(c + Vector2(0, s*.35), s*.9, PI*1.15, PI*1.85, 20, col, w, true)
+			ci.draw_arc(c - Vector2(0, s*.35), s*.9, PI*.15, PI*.85, 20, col, w, true)
+			ci.draw_circle(c, s*.24, col)
 		"tap":  # a fingertip with two ripples
 			ci.draw_circle(c + Vector2(0, s * 0.25), s * 0.3, col)
 			ci.draw_line(c + Vector2(0, s * 0.25), c + Vector2(0, s * 1.05), col, s * 0.42, true)

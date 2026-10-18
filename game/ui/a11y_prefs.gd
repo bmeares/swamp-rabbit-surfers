@@ -13,7 +13,7 @@ const SAFE := [Color("e69f00"), Color("56b4e9"), Color("009e73"), Color("cc79a7"
 # What the Controls page lets you rebind, in reading order: [action, label].
 const REBINDABLE := [["move_forward", "Forward"], ["move_back", "Back"], ["move_left", "Left"], ["move_right", "Right"],
 	["jump", "Jump"], ["sprint", "Sprint"], ["use", "Use / talk"], ["interact", "Board / get off"], ["cycle_mode", "Wheels"],
-	["map", "Map"], ["photo", "Camera"], ["quest_log", "Mission card"], ["bell", "Bell"], ["hammock", "Hammock"]]
+	["map", "Map"], ["photo", "Camera"], ["toggle_view", "Switch perspective"], ["quest_log", "Mission card"], ["bell", "Bell"], ["hammock", "Hammock"]]
 static var _defaults := {}       # action -> Array[InputEvent] as project.godot had them (for Reset)
 
 static func read() -> Dictionary:

@@ -16,7 +16,7 @@ VERSION=re.search(r'config/version="([^"]+)"',(ROOT/'game/project.godot').read_t
 OUT=ROOT/f'build/{args.build}-release'
 QA=ROOT/f'build/{args.build}-qa'
 QA.mkdir(parents=True,exist_ok=True)
-STAGE=Path(f'/tmp/srs-{args.build}-android-stage')
+STAGE=Path(os.environ.get('SRS_ANDROID_STAGE', f'/tmp/srs-{args.build}-android-stage'))
 for platform in ['linux','android','macos','windows']: (OUT/platform).mkdir(parents=True, exist_ok=True)
 env = dict(os.environ, XDG_DATA_HOME=tempfile.mkdtemp(prefix=f'srs-{args.build}-export-'), JAVA_HOME='/usr/lib/jvm/java-25-openjdk')
 gd = Path(env['XDG_DATA_HOME'])/'godot';gd.mkdir()

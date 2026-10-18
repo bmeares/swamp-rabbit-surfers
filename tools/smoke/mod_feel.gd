@@ -13,6 +13,21 @@ func run(s) -> void:
 	var PL = load("res://player/player.gd")
 	var A = load("res://audio/audio.gd")
 	var FEEL = load("res://player/feel_prefs.gd")
+	var fixture:=Node3D.new()
+	s.root.add_child(fixture)
+	var tag:=Label3D.new()
+	tag.text="Main Street"
+	tag.modulate.a=0.0
+	tag.visible=false
+	fixture.add_child(tag)
+	var emitter:=CPUParticles3D.new()
+	emitter.mesh=QuadMesh.new()
+	emitter.emitting=false
+	fixture.add_child(emitter)
+	var warm=load("res://world/pipeline_warmup.gd")
+	var tags: Array=warm._collect(fixture)
+	s.check(tags.size()==2 and tags.any(func(row): return row[0]=="label") and tags.any(func(row): return row[0]=="particles"), "graphics preparation includes hidden labels and inactive particle effects")
+	fixture.free()
 	var lean_ok := true
 	for m in PL.LEAN_MAX:
 		lean_ok = lean_ok and float(PL.LEAN_MAX[m]) <= 16.0

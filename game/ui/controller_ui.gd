@@ -22,6 +22,7 @@ var _slider_app_focused := true
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	preload("res://player/feel_prefs.gd").ensure_view_action()
 	pad_active = not Input.get_connected_joypads().is_empty()
 	_share_menu_bindings()
 	Input.joy_connection_changed.connect(func(device, connected):

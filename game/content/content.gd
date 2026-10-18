@@ -1668,9 +1668,14 @@ func _step_begin(id: String):
 	if sp.type == "land_at":
 		qs.l0 = main.me().landings if main.me() else 0
 
+func _objective_jingle():
+	var audio := get_node_or_null("/root/Audio")
+	if audio: audio.play_event("quest_complete")
+
 func advance(id: String):
 	var s := st()
 	var qs: Dictionary = s.quests[id]
+	_objective_jingle()
 	_mission_lore(id, int(qs.step))
 	qs.step += 1
 	qs.n = 0.0
@@ -1952,11 +1957,13 @@ func _quest_tick(p: Node3D, dt: float):
 					if float(qs.get("n", 0.0)) == 0.0:
 						qs.n = 1.0
 						qs.cargo = int(sp.get("batch_size", 1))
+						_objective_jingle()
 						commit("")
 						var first_stop := deliver_target(id)
 						main.msg = "Picked up the %s. %s" % [sp.item.replace("_", " "), ("Next stop: %s, then %s." % [_name(first_stop), _name(sp.to)]) if first_stop != sp.to else "Deliver it to %s." % _name(sp.to)]
 					elif target != sp.to:  # b39: a waypoint on the way (deliver "via", by difficulty)
 						qs.via = int(qs.get("via", 0)) + 1
+						_objective_jingle()
 						var via_note: String = deliver_vias(id)[int(qs.via) - 1].get("note", "Waypoint reached.")
 						commit("")
 						main.msg = "%s Next: %s." % [via_note, _name(deliver_target(id))]

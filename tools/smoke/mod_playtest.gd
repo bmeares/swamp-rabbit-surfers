@@ -170,9 +170,12 @@ func run(s):
 		p.parked = false
 		p.knock(Vector2(1, 0))
 		s.check(c._mission_resetting and c.st().quests.q_mike_pizza.step == 1, "Car hit waits for the fall before resetting on " + DIFF.name(level))
-		await s.until(func(): return not c._mission_resetting, 20.0)
+		var reset_done: bool=await s.until(func(): return not c._mission_resetting, 30.0)
 		var giver = c.npcs.get("main_st_mike")
-		s.check(c.st().quests.q_mike_pizza.step == 0 and giver and Vector2(p.global_position.x - giver.global_position.x, p.global_position.z - giver.global_position.z).length() < 12, "Car hit restarts at the mission NPC on " + DIFF.name(level))
+		s.check(reset_done and c.st().quests.q_mike_pizza.step == 0 and giver and Vector2(p.global_position.x - giver.global_position.x, p.global_position.z - giver.global_position.z).length() < 12, "Car hit restarts at the mission NPC on " + DIFF.name(level))
+		# The first retry may still be loading its destination after 20 seconds.
+		# Wait for the whole retry and resume play before forcing another timer.
+		await s.until(func(): return not p.parked and not ControllerUI.blocks_gameplay(), 2.0)
 		c.st().quests.q_mike_pizza.elapsed = DIFF.mission_seconds(main, c.data.quests.q_mike_pizza) + 1
 		c._mission_clock(p, 0.1)
 		await s.until(func(): return not c._mission_resetting, 20.0)

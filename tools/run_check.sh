@@ -40,7 +40,12 @@ fi
 mkdir -p build/checks
 BASE=$(basename "$F"); BASE=${BASE%.*}
 LOG="$ROOT/build/checks/$BASE-$(date +%Y%m%d-%H%M%S).log"
-export XDG_DATA_HOME=${SRS_DATA_HOME:-$(mktemp -d /tmp/srs-data.XXXXXX)}  # SRS_DATA_HOME: share one user dir across calls
+if [ -n "${SRS_DATA_HOME:-}" ]; then
+	export XDG_DATA_HOME="$SRS_DATA_HOME"
+else
+	XDG_DATA_HOME=$(mktemp -d /tmp/srs-data.XXXXXX) || exit 2
+	export XDG_DATA_HOME
+fi  # Never fall back to real player data when temporary storage is exhausted.
 unset SRS_ALLOW_DATA_WRITE
 ABS=$(realpath "$F")
 RES="res://$(realpath --relative-to="$ROOT/game" "$ABS")"  # tools/x.gd -> res://../tools/x.gd (as the checks' own headers)

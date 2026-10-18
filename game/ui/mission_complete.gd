@@ -284,7 +284,7 @@ func _chip(text: String, coin := false) -> Control:
 func _audio_cheer():
 	var audio := get_node_or_null("/root/Audio")
 	if audio == null or not audio.has_method("play_event"): return
-	# quest_complete plays from Audio's own save poll; a coin chime follows it for the bucks.
+	# Content plays quest_complete at the final objective; follow it with the bucks chime.
 	if int(current.get("bucks", 0)) > 0:
 		get_tree().create_timer(0.45).timeout.connect(func(): if is_instance_valid(audio): audio.play_event("coin_pickup", null, -3.0, 1.12))
 

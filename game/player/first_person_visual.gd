@@ -1,11 +1,13 @@
 extends RefCounted
-# Keep the first-person rider's body and equipment. Only their own camera
-# excludes their face, hair and headwear; other split views and shadows keep
-# the complete rider. Layers 14–19 are reserved for the six local heads;
+# Keep the first-person rider's limbs and equipment. Only their own camera
+# excludes the face, headwear and central body that would cover the lens;
+# other views and shadows retain the complete rider. Layers 14–19 are reserved
+# for the six local riders;
 # layer 20 belongs to Photo Mode's separate subject-visibility control.
 const FIRST_HEAD_BIT := 13
 const HEAD_LAYERS := 63 << FIRST_HEAD_BIT
 const KIT := preload("res://content/char_kit.gd")
+const MOUNTED := ["bike", "ebike", "cargo_bike", "bmx", "trishaw", "scooter"]
 
 static func head_layer(player: Node) -> int:
 	if not player.is_inside_tree() or not player.is_multiplayer_authority(): return 0
@@ -14,7 +16,7 @@ static func head_layer(player: Node) -> int:
 
 static func _head_part(mesh: MeshInstance3D, visual: Node3D) -> bool:
 	var name := String(mesh.name).to_lower()
-	if name.begins_with("face_") or name.begins_with("hair_") or "helmet" in name: return true
+	if name.begins_with("first_person_cover") or name.begins_with("face_") or name.begins_with("hair_") or "helmet" in name: return true
 	var parent := mesh.get_parent()
 	while parent != null and parent != visual:
 		if parent is BoneAttachment3D and parent.bone_name == "head": return true
@@ -26,6 +28,9 @@ static func prepare(player: Node3D):
 	var heads := []
 	for mesh: MeshInstance3D in player.visual.find_children("*","MeshInstance3D",true,false):
 		if _head_part(mesh,player.visual): heads.append([mesh,mesh.layers])
+		else:
+			var cover:=preload("res://player/first_person_mesh.gd").prepare(mesh)
+			if cover: heads.append([cover,cover.layers])
 	player.visual.set_meta("first_person_heads",heads)
 	var sk: Skeleton3D = player.rider_skel
 	if sk == null: return
@@ -44,7 +49,7 @@ static func prepare(player: Node3D):
 			break
 		ancestor=ancestor.get_parent()
 	# The lens is just inside the face. Head geometry is culled only for
-	# this view, while looking down still sees the chest, hands and feet.
+	# this view, while looking down still sees the hands and feet.
 	var eye_rest := center+Vector3(0,0.025,-radius*0.65)
 	player.visual.set_meta("first_person_eye",sk.get_bone_global_rest(head).affine_inverse()*eye_rest)
 
@@ -78,6 +83,9 @@ static func eye(player: Node3D, dt: float) -> Vector3:
 	var head := sk.find_bone("head")
 	if head < 0 or not player.visual.has_meta("first_person_eye"): return player.global_position+Vector3.UP*1.62
 	var target := player.to_local(sk.global_transform*(sk.get_bone_global_pose(head)*player.visual.get_meta("first_person_eye")))
+	# Give the seated rider a little room behind the eyes. At the old lens
+	# position the grips were almost directly below the camera, out of view.
+	if player.mode in MOUNTED: target += Vector3(0.0, -.06, .36)
 	# Filter the relative pose, never world movement: turns and translation
 	# stay immediate, and the skating/pedaling cadence does not shake the view.
 	var smooth: Vector3=player.visual.get_meta("first_person_eye_smooth",target)

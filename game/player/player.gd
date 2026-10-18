@@ -309,6 +309,8 @@ const CAM_PITCH_MIN := -25.0
 const CAM_PITCH_MAX := 55.0
 const CAM_PITCH0 := 12.0
 const CAM_FOV := 65.0
+const FIRST_PERSON_FOV := 76.0
+const FIRST_PERSON_PITCH := 0.28  # mounted gaze: grips and arms along the bottom of the wider view
 # b40 FEEL (docs/CHECKPOINT-b40-feel.md parameter table): calm juice. Everything marked (rm) is off with Settings >
 # Reduce motion (player/feel_prefs.gd); FEEL_ON = false puts the whole pass back to b39.
 const FEEL = preload("res://player/feel_prefs.gd")
@@ -425,6 +427,7 @@ var rider_lod1: Node3D
 var wheel_angle := 0.0
 var indoors := false
 var _first_person_was := false
+var _first_person_mounted_was := false
 var stamina_rings := 1
 var rabbit_sprint_speed := 1.0
 var stamina := 1.0
@@ -1587,18 +1590,20 @@ func _canopy_arm_calm(pivot: Vector3, dir: Vector3, arm: float, dt: float) -> fl
 
 func _follow_cam(dt: float, off := Vector3.ZERO):
 	var first_person := indoors or (FEEL.first_person() and mode != "plane")
-	if first_person != _first_person_was:
-		cam_pitch = 0.0 if first_person else deg_to_rad(CAM_PITCH0)
+	var mounted := not indoors and mode in preload("res://player/first_person_visual.gd").MOUNTED
+	if first_person != _first_person_was or (first_person and mounted != _first_person_mounted_was):
+		cam_pitch = (FIRST_PERSON_PITCH if mounted else 0.0) if first_person else deg_to_rad(CAM_PITCH0)
 		cam_yaw = 0.0
 		_cam_fresh = true
 		_first_person_was = first_person
+	_first_person_mounted_was = mounted
 	if visual: visual.visible = get_node_or_null("PartyBonkPose") == null and not visual.has_meta("party_pose_hidden")
 	preload("res://player/first_person_visual.gd").apply(self,first_person)
 	var dist: float = CAM_DIST.get(mode, 4.5) if off == Vector3.ZERO else clampf(off.length() * 0.75, 3.5, 12.0)
 	if _passive and _passive.handoff:  # b36: a passive state just ended (off the bus, up from the bench): go on from its view
 		var from: Transform3D = _passive.release()
 		if first_person:
-			cam_pitch = 0.0
+			cam_pitch = FIRST_PERSON_PITCH if not indoors and mode in preload("res://player/first_person_visual.gd").MOUNTED else 0.0
 			cam_yaw = 0.0
 			_cam_fresh = true
 		elif from.origin.is_finite() and from.origin.distance_to(global_position) < 60.0:  # not after a teleport (fast travel)
@@ -1621,7 +1626,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 			rotation.y += cam_yaw
 			cam_yaw = 0.0
 		cam_xf = Transform3D(Basis(Vector3.UP, rotation.y + cam_yaw) * Basis(Vector3.RIGHT, -cam_pitch), preload("res://player/first_person_visual.gd").eye(self,dt))
-		cam_fov = CAM_FOV
+		cam_fov = FIRST_PERSON_FOV
 		_cam_fresh = true
 		if cam:
 			cam.global_transform = cam_xf
@@ -1931,6 +1936,9 @@ func _animate(dt):
 	var anims: Array = MODES[mode].anims
 	var slow: bool = gait_speed < 1.8 if mode == "walk" else absf(speed) < 2.6 if mode == "jetpack" else throttle > 0.1
 	var clip: String = anims[2] if gait_speed < 0.3 else (anims[0] if slow else anims[1])
+	# Stay seated with hands at the controls when stopped on a bicycle.
+	# The standing idle left shoulders beside the lens and hands off the bars.
+	if mode in ["bike","ebike","cargo_bike","trishaw"] and clip=="idle": clip="coast"
 	if sprinting and mode == "walk" and gait_speed > 4.9:
 		clip = "sprint" if rider_anim and rider_anim.has_animation("sprint") else "run"
 	if rider_anim:

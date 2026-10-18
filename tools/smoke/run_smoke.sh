@@ -30,8 +30,8 @@ for a in "$@"; do
 done
 [ -n "${SMOKE_BREAK:-}" ] && ARGS+=("--break=$SMOKE_BREAK")
 unset SRS_ALLOW_DATA_WRITE
-D1=$(mktemp -d /tmp/srs-data.XXXXXX)
-D2=$(mktemp -d /tmp/srs-data.XXXXXX)
+D1=$(mktemp -d /tmp/srs-data.XXXXXX) || exit 2
+D2=$(mktemp -d /tmp/srs-data.XXXXXX) || { rmdir "$D1"; exit 2; }
 U1="$D1/godot/app_userdata/Swamp Rabbit Surfers"
 U2="$D2/godot/app_userdata/Swamp Rabbit Surfers"
 P1=""; P2=""

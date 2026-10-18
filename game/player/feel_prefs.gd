@@ -54,3 +54,15 @@ static func first_person() -> bool:
 
 static func set_first_person(on: bool):
 	_write("first_person", on)
+
+# Register at runtime so existing ABI-4 installers also get the new control.
+static func ensure_view_action():
+	if InputMap.has_action("toggle_view"): return
+	InputMap.add_action("toggle_view", 0.2)
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_V
+	InputMap.action_add_event("toggle_view", key)
+	var pad := InputEventJoypadButton.new()
+	pad.device = -1
+	pad.button_index = JOY_BUTTON_DPAD_LEFT
+	InputMap.action_add_event("toggle_view", pad)

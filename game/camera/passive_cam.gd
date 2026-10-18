@@ -239,7 +239,14 @@ func _process(dt: float):
 			handoff = false
 		return
 	if p.visual: p.visual.visible = true  # passive views frame the rider, including a first-person player's seat or hammock
+	preload("res://player/first_person_visual.gd").apply(p, false)
 	if k != _last_kind:  # a new passive state: its own view first
+		# Activities used to freeze the lens inside the moving rider's head.
+		# Start outside the whole body, then keep the existing orbit controls.
+		if k == "action":
+			var pose := Transform3D(Basis(), st.pivot + p.global_basis.z * 3.6 + Vector3.UP * 1.1).looking_at(st.pivot)
+			st.cam.global_transform = pose
+			st.cam.fov = p.CAM_FOV
 		orbiting = false
 		w = 0.0
 		driving = false

@@ -990,7 +990,10 @@ func _poll_events(m: Node, p):
 		"landings": (p.landings + p.crashes) if p else 0, "player": p}
 	if _last.has("bucks") and _last.player == p and p != null:
 		if now.done > _last.done:
-			play_event("quest_complete")
+			# Content plays this at the beacon, including intermediate steps.
+			# Keep the save-poll fallback for older award paths without doubling it.
+			if _now - float(_recent.get("quest_complete", -1e9)) > 0.5:
+				play_event("quest_complete")
 		elif now.found > _last.found:
 			play_event("park_discovered")
 		elif now.bucks > _last.bucks:

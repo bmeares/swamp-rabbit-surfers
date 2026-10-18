@@ -22,6 +22,7 @@ along the Swamp Rabbit Trail, earn Rabbit Bucks in mini-games at real landmarks,
 | Pedal / brake | W / S or Up / Down | left stick up/down, RT / LT | left joystick |
 | Steer | A / D or Left / Right | left stick left/right | left joystick |
 | Sprint (on foot and on wheels, stamina arc) / jump (wheels: bunny hop; jetpack: hold to thrust; swimming: climb out at the nearest bank) | Shift / Space | L3 / A | Sprint / Jump buttons |
+| Switch first-/third-person view | V | D-pad left | View button |
 | Pause menu: time of day (slider, sunrise / noon / sunset / midnight, freeze), season, wardrobe, quality, controls, quit to title | Esc | Start | - |
 | Map: click anywhere or search a landmark to fast travel (not during mini-games) | M | Back | Map button |
 | Plane at the KGMU apron: F to get in/out; throttle W/S, pitch Up/Down, roll A/D, yaw Q/E, gear G | | RT/LT, right stick, left stick, LB/RB, B | |
@@ -34,7 +35,7 @@ along the Swamp Rabbit Trail, earn Rabbit Bucks in mini-games at real landmarks,
 | Switch wheels (owned only; all in debug builds; `jetpack` once in save.owned) | Tab | Y / Triangle | Mode button |
 | Use: statue photo, trishaw passenger, fast travel at a trail sign or landmark | F | X / Square | Use button |
 | Focus the cafe shop (then A / click to buy); the shop also holds the wardrobe (Wear: casual / cycling / furman) | E | A / Cross | tap a shop button |
-| Title screen (live view from the Liberty Bridge): Continue, New Game, Co-op (Host / Join by code), Wardrobe, Settings (season, quality Low / High / Ultra, free play, volume), Quit; the clock, season and outfit are saved in save.json. A game day is 20 real minutes (first launch: fall, 6:30 pm) | - | - | - |
+| Title screen (live view from the Liberty Bridge): Continue, New Game, Co-op (Host / Join by code), Wardrobe, Settings (season, quality Low / High / Ultra, free play, volume), Quit; the clock, season and outfit are saved in save.json. A game day is 85.5 real minutes (first launch: fall, 6:30 pm) | - | - | - |
 | Call a Greenville Bike Taxi (phone menu: pick a destination, F to board when it pulls up; also the map's "Call a Bike Taxi" button) | C | D-pad down | map button |
 | Co-op: type a chat line (Enter sends) / quick phrases | T / 1-5 | - | - |
 | Bicycle bell (people within 6 m ahead make way) / paraglider (while falling more than 6 m) / Three Parks Loop route line | B / G / R | X on wheels with nothing to use | Bell button (on wheels) |

@@ -1,6 +1,6 @@
 # Sky and time: golden_hour.tres loads; sun elevation at 06:00 / 12:00 / 18:30 / 23:00 (fall), winter noon
-# lower than summer noon; one game day ~1710 real s with the evening golden hour + dusk ~360 s and night
-# ~150 s; stars only once the sun is below -6 deg; moon light on at night only; one sky shader (sky.gdshader,
+# lower than summer noon; one game day ~5130 real s with the evening golden hour + dusk ~1080 s and night
+# ~450 s; stars only once the sun is below -6 deg; moon light on at night only; one sky shader (sky.gdshader,
 # clouds on) with no auto exposure: the exposure/ambient curve (env.LOOK) rises monotonically into the night and
 # the ambient falls; depth fog on for every renderer; Low (and mobile) drop SDFGI/SSR/volumetric fog; LOD
 # threshold per quality; settings round trip; env state round trip.
@@ -58,7 +58,7 @@ func run():
 		if env.band(h) == "dusk": dusk += s
 		if env.band(h) == "night": nite += s
 	print("real seconds per game day=%.0f evening golden hour+dusk (15..-2 deg)=%.0f night=%.0f" % [total, dusk, nite])
-	bad += int(absf(total - 1710) > 30 or absf(dusk - 360) > 15 or absf(nite - 150) > 15)
+	bad += int(absf(total - 5130) > 90 or absf(dusk - 1080) > 45 or absf(nite - 450) > 45)
 	for c in [["Low", "forward_plus"], ["High", "forward_plus"], ["Ultra", "forward_plus"], ["Ultra", "mobile"]]:  # perf round: Low / High / Ultra
 		env.apply(c[0], c[1])
 		var e: Environment = env.world_env.environment

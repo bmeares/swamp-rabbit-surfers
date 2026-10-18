@@ -7,7 +7,6 @@ extends RefCounted
 # draws each once, sub-pixel small, 2 m in front of the camera for two frames, in batches. Then the game starts with the
 # pipelines already built (and in the on-disk pipeline cache for the next launch).
 
-const MAX_SEC := 3.0      # drawing budget, after collection and camera setup
 const SCALE := 0.002       # sub-pixel: the draw is issued, almost nothing is shaded
 
 static func _log(tree: SceneTree, msg: String) -> void:
@@ -31,9 +30,38 @@ static func _collect(root: Node, tree: SceneTree = null) -> Array:
 	var out: Array = []
 	var all: Array[Node] = root.find_children("*", "MultiMeshInstance3D", true, false)
 	all.append_array(root.find_children("*", "MeshInstance3D", true, false))
+	all.append_array(root.find_children("*", "Label3D", true, false))
+	all.append_array(root.find_children("*", "Sprite3D", true, false))
+	all.append_array(root.find_children("*", "GPUParticles3D", true, false))
+	all.append_array(root.find_children("*", "CPUParticles3D", true, false))
 	var cnt := all.size()
 	for n in all:
-		if n is MultiMeshInstance3D:
+		if n is GPUParticles3D or n is CPUParticles3D:
+			var key:=n.get_class()+":"
+			if n is GPUParticles3D:
+				key+=_mat_sig(n.process_material)
+				for pass_index in n.draw_passes:
+					var mesh: Mesh=n.get("draw_pass_"+str(pass_index+1))
+					if mesh: key+=_mesh_key(mesh,n)
+			else:
+				if n.mesh==null: continue
+				key+=_mesh_key(n.mesh,n)
+			if not seen.has(key):
+				seen[key]=true
+				out.append(["particles",{"node":n,"path":str(n.get_path())}])
+		elif n is Label3D or n is Sprite3D:
+			# Text creates its own internal mesh/material passes. It isn't a
+			# MeshInstance3D, and proximity/gaze fades can keep every tag hidden
+			# throughout a camera sweep. Prepare these passes explicitly too.
+			var key := n.get_class()+":"
+			for property in n.get_property_list():
+				if property.usage & PROPERTY_USAGE_STORAGE and property.type in [TYPE_BOOL,TYPE_INT]:
+					key+=str(property.name)+":"+str(n.get(property.name))+","
+			if n is Label3D: key+=str(n.font.get_instance_id() if n.font else 0)
+			if not seen.has(key):
+				seen[key]=true
+				out.append(["label" if n is Label3D else "sprite",{"node":n,"path":str(n.get_path())}])
+		elif n is MultiMeshInstance3D:
 			stats.mm += 1
 			var mmi := n as MultiMeshInstance3D
 			var mm := mmi.multimesh
@@ -47,7 +75,7 @@ static func _collect(root: Node, tree: SceneTree = null) -> Array:
 			if not seen.has(k):
 				seen[k] = true
 				out.append(["mm", {"mesh": mm.mesh, "tf": mm.transform_format, "col": mm.use_colors, "cd": mm.use_custom_data,
-					"mo": mmi.material_override, "ov": mmi.material_overlay, "cast": mmi.cast_shadow, "so": [], "path": str(mmi.get_path())}])
+					"mo": mmi.material_override, "ov": mmi.material_overlay, "cast": mmi.cast_shadow, "gi": mmi.gi_mode, "alpha": mmi.transparency, "so": [], "path": str(mmi.get_path())}])
 		elif n is MeshInstance3D:
 			stats.mi += 1
 			var mi := n as MeshInstance3D
@@ -68,7 +96,7 @@ static func _collect(root: Node, tree: SceneTree = null) -> Array:
 				for si in mi.mesh.get_surface_count():
 					so.append(mi.get_surface_override_material(si))
 				out.append(["mi", {"mesh": mi.mesh, "tf": 0, "col": false, "cd": false, "mo": mi.material_override,
-					"ov": mi.material_overlay, "cast": mi.cast_shadow, "so": so, "path": str(mi.get_path())}])
+					"ov": mi.material_overlay, "cast": mi.cast_shadow, "gi": mi.gi_mode, "alpha": mi.transparency, "so": so, "path": str(mi.get_path())}])
 	stats.nodes = cnt
 	return out
 
@@ -115,7 +143,7 @@ static func _plain(mesh: Mesh) -> bool:
 	return true
 
 static func _mesh_key(mesh: Mesh, gi: GeometryInstance3D) -> String:
-	var s := _mat_sig(gi.material_override) + "/" + _mat_sig(gi.material_overlay)
+	var s := str(gi.cast_shadow)+":"+str(gi.gi_mode)+":"+str(gi.transparency>0.0)+"/"+_mat_sig(gi.material_override) + "/" + _mat_sig(gi.material_overlay)
 	for i in mesh.get_surface_count():
 		var m: Material = null
 		if gi is MeshInstance3D:
@@ -131,7 +159,43 @@ static func _mesh_key(mesh: Mesh, gi: GeometryInstance3D) -> String:
 static func _spawn(rec: Array, holder: Node3D, i: int) -> Node3D:
 	var d: Dictionary = rec[1]
 	var g: GeometryInstance3D
-	if rec[0] == "mm":
+	if rec[0]=="particles":
+		# Drawing a detached particle mesh misses the particle vertex format
+		# and billboard passes. Use the emitter itself, without changing the
+		# live weather, fountain or festival effect.
+		g=d.node.duplicate(0) as GeometryInstance3D
+		g.visible=true
+		g.layers=1
+		g.visibility_range_begin=0.0
+		g.visibility_range_end=0.0
+		g.local_coords=true
+		g.amount=mini(g.amount,8)
+		if g is GPUParticles3D: g.amount_ratio=1.0
+		g.one_shot=false
+		g.explosiveness=1.0
+		g.preprocess=.3
+		g.emitting=true
+		g.custom_aabb=AABB(Vector3(-8,-8,-8),Vector3.ONE*16)
+		g.scale=Vector3.ONE*.02
+		g.position=Vector3(0,0,-2)
+		holder.add_child(g)
+		g.restart()
+		return g
+	elif rec[0] in ["label","sprite"]:
+		g=d.node.duplicate(0) as GeometryInstance3D
+		g.visible=true
+		g.layers=1
+		g.visibility_range_begin=0.0
+		g.visibility_range_end=0.0
+		g.transparency=0.0
+		g.modulate.a=1.0
+		if g is Label3D: g.outline_modulate.a=1.0
+		g.custom_aabb=AABB(Vector3(-1,-1,-1),Vector3(2,2,2))
+		g.scale=Vector3.ONE*SCALE
+		g.position=Vector3((i%7-3)*.02,(i/7%4-2)*.02,-2.0)
+		holder.add_child(g)
+		return g
+	elif rec[0] == "mm":
 		var mm := MultiMesh.new()
 		mm.transform_format = d.tf
 		mm.use_colors = d.col
@@ -159,6 +223,8 @@ static func _spawn(rec: Array, holder: Node3D, i: int) -> Node3D:
 	g.material_override = d.mo
 	g.material_overlay = d.ov
 	g.cast_shadow = d.cast
+	g.gi_mode = d.gi
+	g.transparency = d.alpha
 	g.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))  # never culled by a huge or empty box
 	g.scale = Vector3.ONE * SCALE
 	g.position = Vector3((i % 7 - 3) * 0.02, (i / 7 % 4 - 2) * 0.02, -2.0)
@@ -180,7 +246,17 @@ static func run(tree: SceneTree, root: Node) -> void:
 	var t0 := Time.get_ticks_msec()
 	var p0 := _pipes()
 	_log(tree, "WARMUP collect start")
-	var recs := _collect(root, tree)
+	# The first Main Street ride crosses TD Stage's player-distance build
+	# threshold. A camera sweep alone never creates its materials, leaving a
+	# synchronous construction + shader compilation stall after loading.
+	var stage := root.get_node_or_null("TdStage")
+	if stage and stage.has_method("show_transform"):
+		stage.show_transform()
+	var street_world := root.get_node_or_null("World")
+	if street_world:
+		await preload("res://world/story_pipeline_warmup.gd").run(tree, root, street_world, cam)
+	# Crowd, weather and seasonal effects are autoloads beside Main.
+	var recs := _collect(tree.root, tree)
 	_log(tree, "WARMUP stats " + str(stats))
 	var wn := root.get_node_or_null("World")
 	if wn:
@@ -204,14 +280,14 @@ static func run(tree: SceneTree, root: Node) -> void:
 	var batch := 8   # adaptive: a batch that took over 300 ms halves, under 60 ms doubles (the loading screen keeps animating)
 	# Camera/holder setup can itself compile pipelines. Previously that spent
 	# the entire deadline and the loop warmed zero combinations on a cold GPU.
-	var draw_start := Time.get_ticks_msec()
-	while done < recs.size() and (done == 0 or Time.get_ticks_msec() - draw_start < MAX_SEC * 1000.0):
+
+	while done < recs.size():
 		var tb := Time.get_ticks_msec()
 		var nodes: Array[Node3D] = []
 		for j in mini(batch, recs.size() - done):
 			var r: Array = recs[done + j]
 			if OS.get_environment("SRS_WARM_TRACE") != "":
-				_log(tree, "WARMUP spawn " + str(done + j) + " " + str(r[0]) + " " + str(r[1].path) + " " + str(r[1].mesh.resource_path))
+				_log(tree, "WARMUP spawn " + str(done + j) + " " + str(r[0]) + " " + str(r[1].path))
 			nodes.append(_spawn(r, holder, j))
 		done += nodes.size()
 		await tree.process_frame
@@ -223,8 +299,27 @@ static func run(tree: SceneTree, root: Node) -> void:
 		batch = clampi(batch / 2 if dt > 300 else (batch * 2 if dt < 60 else batch), 2, 48)
 	holder.queue_free()
 	await tree.process_frame
+	# Detached samples cannot cover skinned actors, shadows and GI. Render the
+	# actual city in every direction while the loading screen still covers it.
+	var origin := cam.global_transform
+	for heading in 8:
+		cam.global_transform = Transform3D(Basis(Vector3.UP, heading * TAU / 8.0) * origin.basis, origin.origin)
+		await tree.process_frame
+		await tree.process_frame
+		await RenderingServer.frame_post_draw
+	var stable := Time.get_ticks_msec()
+	var pipes := _pipes()
+	while Time.get_ticks_msec() - stable < 750:
+		await tree.process_frame
+		var current := _pipes()
+		if current != pipes:
+			pipes = current
+			stable = Time.get_ticks_msec()
 	cam.queue_free()
 	if prev != null and is_instance_valid(prev):
 		prev.make_current()
+		await tree.process_frame
+		await tree.process_frame
+		await RenderingServer.frame_post_draw
 	var msg := "WARMUP combos=" + str(recs.size()) + " drawn=" + str(done) + " pipelines_compiled=" + str(_pipes() - p0) + " ms=" + str(Time.get_ticks_msec() - t0)
 	_log(tree, msg)

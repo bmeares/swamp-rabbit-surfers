@@ -1,8 +1,8 @@
-# Sky, sun, moon, fog and exposure for a ~28-real-minute day (DESIGN.md "Time and seasons") on top of
+# Sky, sun, moon, fog and exposure for a ~85.5-real-minute day (DESIGN.md "Time and seasons") on top of
 # res://world/golden_hour.tres (sky.gdshader, AgX, glow, warm grade; SDFGI/SSAO/SSR/volumetric fog switched on
 # by apply() on Forward+ only). The sun follows the real solar path at Greenville (34.85 N) for the season;
-# game time runs at a different rate per band so days are long and night short: day 1080 s, evening golden
-# hour + dusk (sun 15 .. -2 deg) 360 s, dawn 120 s, night 150 s (b47: slower dusk, more daylight). One sky shader (sky.gdshader) covers day,
+# game time runs at a different rate per band so days are long and night short: day 3240 s, evening golden
+# hour + dusk (sun 15 .. -2 deg) 1080 s, dawn 360 s, night 450 s (b68: clock runs at one third the previous rate). One sky shader (sky.gdshader) covers day,
 # twilight and night with moving clouds; its colours, the depth fog, the ambient light and the exposure come
 # from one table keyed by sun elevation (LOOK), identical on Forward+ and Mobile: no auto exposure (Mobile has
 # none, and on Forward+ it lit night foliage like noon). Stars once the sun is below -6. The moon is a second
@@ -18,7 +18,7 @@ const SEASONS = ["spring", "summer", "fall", "winter"]
 const LAT = 34.85
 const DECL = {"spring": 8.0, "summer": 22.0, "fall": -8.0, "winter": -21.0}      # solar declination, deg
 const NOON = {"spring": 13.45, "summer": 13.45, "fall": 13.4, "winter": 12.45}    # local clock (DST except winter)
-const BAND_S = {"day": 1080.0, "dusk": 360.0, "dawn": 120.0, "night": 150.0}       # real seconds per band
+const BAND_S = {"day": 3240.0, "dusk": 1080.0, "dawn": 360.0, "night": 450.0}       # real seconds per band; 85.5-minute day
 # per season: depth fog density (1/m, summer haze thickest), cumulus cover, cirrus
 const HAZE = {"spring": 0.00032, "summer": 0.0004, "fall": 0.0003, "winter": 0.00026}  # strong, Firewatch-like ridges
 const COVER = {"spring": 0.4, "summer": 0.46, "fall": 0.36, "winter": 0.36}

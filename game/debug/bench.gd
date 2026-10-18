@@ -7,6 +7,7 @@ extends Node
 # Main St -> the Swamp Rabbit Trail to Unity Park -> north up the trail. Writes user://logs/bench_<timestamp>.json.
 #   --bench=city   (default) about 120 s, to just past Unity Park
 #   --bench=north  the whole route north to Reedy River (4 km) and back to Unity Park
+#   --bench=first_mission  new Story at Mike's, Main St to Falls Park and back (use --no-opening --bench-warmup=0)
 #   --bench=sweep  b39: a fast jetpack loop 30 m up at 45 m/s (Falls, Main St, Heritage Green, Hampton Station, Unity Park,
 #                  Fluor Field, Sirrine, the zoo, back to the Hyatt), about 9 km: the worst case for streaming
 #   --bench-shots  instead of the route, park the rider at SHOTS waypoints and save viewport PNGs to user://logs/shots/
@@ -46,6 +47,7 @@ const SHOTS := [
 const SWEEP: Array[Vector2] = [Vector2(0, 96), Vector2(140, -495), Vector2(-62, -1240), Vector2(-1340, -2265),
 	Vector2(-1088, -736), Vector2(-637, 349), Vector2(317, 808), Vector2(1176, -20), Vector2(370, -862)]
 const SWEEP_H := 30.0
+const FIRST_MISSION: Array[Vector2] = [Vector2(139,-600),Vector2(158,-600),Vector2(111,-361),Vector2(36,-210),Vector2(-40,49),Vector2(36,-210),Vector2(111,-361),Vector2(158,-600),Vector2(139,-600)]
 const BACKUP := "user://bench_backup/"
 const FILES := ["settings.json", "save.json", "renderer_override.cfg"]
 const BUCKETS := [8.3, 11.1, 16.7, 22.2, 33.3, 50.0, 100.0]
@@ -151,6 +153,9 @@ func _ready() -> void:
 	if route_name == "north":
 		secs = 0.0 if not "--bench-secs=" in " ".join(ua) else secs
 	_pts = ROUTE.duplicate()
+	if route_name == "first_mission":
+		_pts = FIRST_MISSION.duplicate()
+		speed = 12.0 if not "--bench-speed=" in " ".join(ua) else speed
 	if route_name == "sweep":
 		_pts = SWEEP.duplicate()
 		speed = 45.0 if not "--bench-speed=" in " ".join(ua) else speed
@@ -224,8 +229,12 @@ func _process(dt: float) -> void:
 			if main and main.has_method("begin") and main.get("menus") and main.menus.title_ui and main.me() == null and _wait_t > 3.0:
 				state = "loading"
 				main.save = {"bucks": 0, "owned": [], "found": [], "free_play": true, "time": {"season": "fall", "hour": hour, "frozen": true}}
+				if route_name == "first_mission":
+					main.save.free_play = false
+					main.save.new_slot = true
 				_load0 = Time.get_ticks_msec()
 				await main.begin(false)
+				if route_name == "first_mission": main.content.start_quest("q_mike_pizza")
 				print("BENCH loaded in %d ms" % (Time.get_ticks_msec() - _load0))
 				var gate = preload("res://world/load_gate.gd")
 				print("BENCH load_gate cap=%d %s" % [gate.cap(), str(gate.stats)])
@@ -235,7 +244,7 @@ func _process(dt: float) -> void:
 					_finish()
 					return
 				if "mode" in player:
-					player.mode = "jetpack" if route_name == "sweep" else "ebike"
+					player.mode = "bike" if route_name == "first_mission" else ("jetpack" if route_name == "sweep" else "ebike")
 				_place(0.0)
 				_wait_t = 0.0
 				state = "warmup"
