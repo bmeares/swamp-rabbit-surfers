@@ -36,6 +36,9 @@ func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, pa
  toolbar.name="CPUControls"
  toolbar.add_theme_constant_override("h_separation",roundi(8*dp))
  toolbar.add_theme_constant_override("v_separation",roundi(8*dp))
+ var heading:=Label.new()
+ heading.text="Your crew"
+ parent.add_child(heading)
  parent.add_child(toolbar)
  cpu_toggle=Button.new()
  cpu_toggle.name="CPUToggle"
@@ -79,6 +82,7 @@ func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, pa
  grid.add_theme_constant_override("v_separation",roundi(8*dp))
  grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  parent.add_child(grid)
+ parent.move_child(toolbar,parent.get_child_count()-1)
  portraits=load("res://party/lobby_portraits.gd").new()
  portraits.process_mode=Node.PROCESS_MODE_ALWAYS
  panel.add_child(portraits)
@@ -137,7 +141,9 @@ func _humans() -> Array:
  for id in riders:
   var rider: Node=riders[id]
   if rider.get_meta("party_bot",false): continue
-  humans.append({"id":str(id),"appearance":rider.get("appearance") if rider.get("appearance") is Dictionary else {},"name":"Player %d" % (humans.size()+1)})
+  var net:=party.get_node_or_null("/root/Net")
+  var rider_name: String=str(net.names.get(int(str(id)),"Player %d" % (humans.size()+1))) if net and net.online() else "Player %d" % (humans.size()+1)
+  humans.append({"id":str(id),"appearance":rider.get("appearance") if rider.get("appearance") is Dictionary else {},"name":rider_name})
  if humans.is_empty():
   var save: Dictionary=party.main.get("save") if party.main.get("save") is Dictionary else {}
   humans.append({"id":"1","appearance":PLAYER.saved_look(save),"name":"Player 1"})
@@ -180,12 +186,12 @@ func refresh():
  var cpu_count:=cards.filter(func(card): return card.get("type","")=="bot").size()
  cpu_toggle.set_pressed_no_signal(cpu_count>0)
  cpu_toggle.text="CPUs ON" if cpu_count>0 else "CPUs OFF"
- cpu_toggle.disabled=humans.size()>=6
+ cpu_toggle.disabled=humans.size()>=6 or not party._authority()
  roster_note.text="%d human%s · %d CPU%s · %d open · Select a rider to customize" % [humans.size(),"" if humans.size()==1 else "s",cpu_count,"" if cpu_count==1 else "s",6-humans.size()-cpu_count]
  var full:=humans.size()+cpu_count>=6
- panel.find_child("AddCPU",true,false).disabled=full
- panel.find_child("FillCPUs",true,false).disabled=full
- panel.find_child("ShuffleCPUs",true,false).disabled=cpu_count==0
+ panel.find_child("AddCPU",true,false).disabled=full or not party._authority()
+ panel.find_child("FillCPUs",true,false).disabled=full or not party._authority()
+ panel.find_child("ShuffleCPUs",true,false).disabled=cpu_count==0 or not party._authority()
 
 func _default_card(index: int) -> Dictionary:
  return {"type":"open","id":"seat%d" % (index+1),"vehicle":party._last_config.get("vehicle","bike"),"build":party._last_config.get("build","balanced"),"difficulty":"normal","appearance":PLAYER.normalize({})}
@@ -202,6 +208,7 @@ func _render_card(index: int):
  var look: Dictionary=PLAYER.normalize(card.get("appearance",{}))
  var name: String=card.get("name","Player %d" % (index+1)) if kind=="human" else "CPU %d" % (index+1) if kind=="bot" else "Open"
  var ride_index:=maxi(0,VEHICLES.find(card.get("vehicle","bike")))
+ buttons[index].disabled=not party._authority()
  buttons[index].text=""
  var summary: Node=buttons[index].get_node("Content/Summary")
  summary.get_node("Name").text="%d · CPU · %s" % [index+1,str(card.get("difficulty","normal")).capitalize()] if kind=="bot" else "%d · %s" % [index+1,name if kind=="human" else "Open seat"]

@@ -317,9 +317,12 @@ func _party_start_xz() -> Vector2:
 		"jetpack_race", "jetpack_battle": return {"unity":Vector2(-950,-455),"falls":Vector2(-40,50),"downtown":Vector2(75,-280)}.get(_party_launch.course,Vector2(-950,-455))
 	return Vector2.ZERO
 
-func _enter_party_session():
+func party_context() -> Dictionary:
+	return {"path": SAVE, "save": save.duplicate(true), "econ": econ.duplicate(true), "time": env.state() if env else {}}
+
+func _enter_party_session(context: Dictionary = {}):
 	if party_session: return
-	_party_save_context = {"path": SAVE, "save": save.duplicate(true), "econ": econ.duplicate(true), "time": env.state() if env else {}}
+	_party_save_context = context if not context.is_empty() else party_context()
 	party_session = true
 	save = {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": "casual", "free_play": true}
 	econ.clear()
@@ -428,7 +431,7 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	print("GAMEPLAY ready")
 	local_coop()  # Always there in play, so an extra controller's Start press can join.
 	if get_tree().has_meta("coop_pending"): local_coop().restore_pending()  # b48: players who joined on the title
-	if _party_launch.is_empty() and (party_session or get_tree().has_meta("party_pending")):
+	if not joining and _party_launch.is_empty() and not is_instance_valid(competitive_party().panel) and (party_session or get_tree().has_meta("party_pending")):
 		if get_tree().has_meta("party_pending"): get_tree().remove_meta("party_pending")
 		competitive_party().open_menu.call_deferred()
 

@@ -47,6 +47,9 @@ func run(s):
 	audio.target.crowd_stadium = 1.0
 	audio._fade_beds(0.01)
 	s.check(not audio.target.has("crowd_stadium"), "Ambient stadium crowd cannot start through the bed mixer")
+	var lobby: Control=main.competitive_party().open_menu()
+	s.check(lobby.find_child("InviteOnline",true,false)!=null and lobby.find_child("LobbyColumns",true,false)!=null and lobby.find_child("StartParty",true,false)!=null, "Party lobby exposes online invitations, roster and start together")
+	main.competitive_party()._close_menu()
 	var party_sound = preload("res://party/audio.gd")
 	s.check(ResourceLoader.exists(party_sound.PARTY_TRACK) and party_sound.PARTY_TRACK.ends_with("gymnopedie.ogg") and party_sound.PARTY_TRACK_DB == -3.0, "Party uses the Ben Lord recording at the matched playback level")
 	s.check(not main.env.world_env.camera_attributes.dof_blur_far_enabled and not main.env.world_env.camera_attributes.dof_blur_near_enabled, "World lettering stays in focus against both buildings and sky")

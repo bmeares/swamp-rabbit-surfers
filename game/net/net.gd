@@ -234,6 +234,7 @@ func _on_room_lost(why: String):
 
 # Every asynchronous continuation belongs to one Join dialog attempt. Back can
 # release it immediately, including while a relay probe or world build is waiting.
+var _join_context := {}  # capture before world preparation can normalize the guest save
 var _join_generation := 0
 var _join_pending := false
 var _join_probe: MultiplayerPeer
@@ -249,6 +250,7 @@ func _make_relay() -> RELAY:
 func cancel_join():
 	if not _join_pending: return
 	_join_generation += 1
+	_join_context.clear()
 	_join_pending = false
 	_busy = false
 	_joining_build = false
@@ -270,6 +272,7 @@ func join(c: String) -> Error:
 	var m := main()
 	if m == null or online() or _busy:
 		return ERR_UNAVAILABLE
+	_join_context = m.party_context()
 	notice = ""
 	var r := room_code(c)
 	if r != "":
@@ -400,6 +403,8 @@ func _on_joined():
 		m.menus.hide_title()
 	if m.env:
 		m.env.frozen = false
+	if m.party_session and m.competitive_party().state.is_empty():
+		m.competitive_party().open_menu()
 	print("NET joined as %d" % multiplayer.get_unique_id())
 
 func _why(fallback: String) -> String:  # the most specific reason a client link ended
@@ -421,11 +426,14 @@ func _on_failed():
 	print("NET join failed: %s" % status)
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_mismatch = ""
+	main()._restore_party_context()
 
 func _on_host_gone():
 	if not online(): return
 	var m := main()
-	if m and m.has_method("competitive_party"): m.competitive_party().stop_round()
+	if m and m.has_method("competitive_party"):
+		m.competitive_party()._close_menu()
+		m.competitive_party().stop_round()
 	status = _why("The host left.")
 	notice = status
 	print("NET host gone: %s" % status)
@@ -435,6 +443,7 @@ func _on_host_gone():
 	if ev(): ev().forced = null
 	for p in m.players.get_children():
 		p.queue_free()
+	m._restore_party_context()
 	if m.menus.title_ui == null:
 		m.menus.show_title()
 
@@ -462,14 +471,16 @@ func _auth(id: int, data: PackedByteArray):
 	var s := data.get_string_from_utf8()
 	if multiplayer.is_server():
 		if s == "v:" + game_version():
-			sm.send_auth(id, "ok".to_utf8_buffer())
+			sm.send_auth(id, ("ok:party" if bool(main().get("party_session")) else "ok").to_utf8_buffer())
 			sm.complete_auth(id)
 		else:
 			print("NET refused peer %d: %s (we are %s)" % [id, s, game_version()])
 			sm.send_auth(id, ("update:" + game_version()).to_utf8_buffer())
 			get_tree().create_timer(1.5).timeout.connect(func():
 				if online() and multiplayer.is_server() and id in sm.get_authenticating_peers(): sm.disconnect_peer(id))
-	elif s == "ok":
+	elif s in ["ok", "ok:party"]:
+		if s == "ok:party": main()._enter_party_session(_join_context)
+		_join_context = {}
 		sm.complete_auth(1)
 	elif s.begins_with("update:"):
 		_mismatch = s.trim_prefix("update:")

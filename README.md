@@ -86,7 +86,9 @@ Also worth a look: talk to residents (F), the quest log (J), a Cafe meal, a hamm
 ## Multiplayer
 
 - Dedicated server (headless, port 7777): `godot --headless --path game -- --server`
-- Host and play: start screen -> Host. Others: start screen -> type the host IP -> Join. Open UDP 7777 on the host.
+- Online Party: title -> Play with Friends -> Party Mode -> Invite online friends. The lobby prepares the session, then shows a five-character room code and Copy code. Friends use Play with Friends -> Join a friend online. Wait for the roster to fill, choose a game, and start. Online play uses one player per device; six humans/CPUs play each round.
+- Online co-op: load a game, then Pause -> Friends -> Invite online friends. The room relay needs no router changes.
+- Local network: Pause -> Friends -> Invite on local network; guests use Join a friend online -> Join on local network. Direct IP connections use UDP 7777.
 - Clients own their rider position; the server owns bucks and mini-game results. Saves are local (`user://save.json`).
 
 ## Audio

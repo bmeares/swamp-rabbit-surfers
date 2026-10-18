@@ -604,7 +604,9 @@ func receive_state(s: Dictionary, totals: Dictionary):
   _request_wait=3.0
   return
  var fresh := state.is_empty() or int(state.get("round",-1)) != int(s.round)
- if fresh: _clear_stage()
+ if fresh:
+  _close_menu()
+  _clear_stage()
  state = s.duplicate(true)
  _ensure_bots().receive(state)
  scores = totals.duplicate(true)
@@ -1391,10 +1393,12 @@ func _fit_lobby_panel():
  panel.size=Vector2(minf(1100*dp,maxf(100,view.x-32*dp)),maxf(100,view.y-32*dp))
  panel.position=Vector2((view.x-panel.size.x)*0.5,16*dp)
  if cards:
-  cards.grid.columns=3 if panel.size.x/dp>=740 else 2 if panel.size.x/dp>=440 else 1
-  cards.toolbar.columns=4 if panel.size.x/dp>=640 else 2
+  cards.grid.columns=2 if panel.size.x/dp>=740 else 3 if panel.size.x/dp>=640 else 2 if panel.size.x/dp>=440 else 1
+  cards.toolbar.columns=2 if panel.size.x/dp>=740 else 4 if panel.size.x/dp>=640 else 2
  var preview_area: BoxContainer=panel.find_child("GamePreviewArea",true,false)
- if preview_area: preview_area.vertical=panel.size.x/dp<640
+ if preview_area: preview_area.vertical=true
+ var columns: BoxContainer=panel.find_child("LobbyColumns",true,false)
+ if columns: columns.vertical=panel.size.x/dp<740
 
 
 func open_menu(host: Control = null) -> Control:
@@ -1414,7 +1418,11 @@ func open_menu(host: Control = null) -> Control:
  panel=PanelContainer.new()
  panel.name="PartyGames"
  var leave_setup:=func():
+  if is_instance_valid(panel) and panel.get_meta("inviting_online",false): return
   if main.has_method("cancel_party_setup") and main.me()==null and bool(main.get("party_session")): main.cancel_party_setup()
+  elif bool(main.get("party_session")) and state.is_empty():
+   _close_menu()
+   main.to_title()
   else: _close_menu()
  panel.set_meta("on_back",leave_setup)
  panel.add_to_group("coop_join_panel")
@@ -1435,7 +1443,7 @@ func open_menu(host: Control = null) -> Control:
  lobby.add_theme_constant_override("separation",roundi(10*dp))
  margin.add_child(lobby)
  var title := Label.new()
- title.text="Party · Pick a game & play"
+ title.text="Party lobby"
  title.add_theme_font_size_override("font_size",roundi(28*dp))
  lobby.add_child(title)
  var seats := Label.new()
@@ -1445,7 +1453,7 @@ func open_menu(host: Control = null) -> Control:
  var refresh_seats:=func():
   var count:=maxi(1,_riders().values().filter(func(rider): return not rider.get_meta("party_bot",false)).size())
   if main.me()==null and main.get("coop"): count+=main.coop.members.size()
-  seats.text="%d / 6 human players · Press Start on another controller to join" % count
+  seats.text="%d / 6 human players" % count
  refresh_seats.call()
  var seat_timer:=Timer.new()
  seat_timer.wait_time=0.25
@@ -1462,11 +1470,31 @@ func open_menu(host: Control = null) -> Control:
  overview.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  overview.add_theme_constant_override("separation",roundi(6*dp))
  scroll.add_child(overview)
+ var online_friends=load("res://party/lobby_online.gd").new()
+ overview.add_child(online_friends)
+ online_friends.setup(self)
+ var columns:=BoxContainer.new()
+ columns.name="LobbyColumns"
+ columns.vertical=panel.size.x/dp<740
+ columns.add_theme_constant_override("separation",roundi(20*dp))
+ overview.add_child(columns)
+ var game_column:=VBoxContainer.new()
+ game_column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ game_column.size_flags_stretch_ratio=0.85
+ game_column.add_theme_constant_override("separation",roundi(10*dp))
+ columns.add_child(game_column)
+ var crew_column:=VBoxContainer.new()
+ crew_column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ crew_column.add_theme_constant_override("separation",roundi(8*dp))
+ columns.add_child(crew_column)
+ var game_heading:=Label.new()
+ game_heading.text="Choose your game"
+ game_column.add_child(game_heading)
  var game_area:=BoxContainer.new()
  game_area.name="GamePreviewArea"
- game_area.vertical=panel.size.x/dp<640
+ game_area.vertical=true
  game_area.add_theme_constant_override("separation",roundi(16*dp))
- overview.add_child(game_area)
+ game_column.add_child(game_area)
  var preview:=TextureRect.new()
  preview.name="GameplayPreview"
  preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -1505,11 +1533,14 @@ func open_menu(host: Control = null) -> Control:
  choices.add_child(format)
  var recommendation:=Label.new()
  recommendation.name="OpponentRecommendation"
+ recommendation.visible=false
  recommendation.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  recommendation.add_theme_font_size_override("font_size",roundi(14*dp))
- overview.add_child(recommendation)
- var participant_cards=load("res://party/lobby_cards.gd").new(self,panel,lobby,margin,overview,dp)
+ game_column.add_child(recommendation)
+ var participant_cards=load("res://party/lobby_cards.gd").new(self,panel,lobby,margin,crew_column,dp)
  panel.set_meta("participant_cards",participant_cards)
+ participant_cards.grid.columns=2 if not columns.vertical else participant_cards.grid.columns
+ participant_cards.toolbar.columns=2 if not columns.vertical else participant_cards.toolbar.columns
  seat_timer.timeout.connect(participant_cards.refresh)
  var recommend:=func():
   var count: int=participant_cards.cards.filter(func(card): return card.get("type","") in ["human","bot"]).size()
@@ -1521,9 +1552,9 @@ func open_menu(host: Control = null) -> Control:
  recommend.call()
  var options:=Button.new()
  options.name="OptionsToggle"
- options.text="More options ▸"
+ options.text="Game settings ▸"
  options.toggle_mode=true
- overview.add_child(options)
+ game_column.add_child(options)
  var col := VBoxContainer.new()
  col.name="Options"
  col.visible=false
@@ -1532,7 +1563,7 @@ func open_menu(host: Control = null) -> Control:
  overview.add_child(col)
  options.toggled.connect(func(open):
   col.visible=open
-  options.text="More options ▾" if open else "More options ▸")
+  options.text="Game settings ▾" if open else "Game settings ▸")
  var note := Label.new()
  note.name="Notice"
  note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -1763,12 +1794,21 @@ func open_menu(host: Control = null) -> Control:
   overview.add_child(leave)
   leave.pressed.connect(func(): stop_round(); _resume_play())
  var close := Button.new()
+ close.name="BackLobby"
  close.text="Back"
  close.pressed.connect(leave_setup)
  close.custom_minimum_size.x=100*dp
  footer.add_child(close)
  _touch_targets(panel,dp)
- primary.grab_focus()
+ if not _authority():
+  title.text="Party lobby · Waiting for host"
+  game_column.hide()
+  primary.text="Waiting for host to start"
+  for control in panel.find_children("*","BaseButton",true,false): control.disabled=true
+  close.disabled=false
+  close.text="Leave party"
+  close.grab_focus()
+ else: primary.grab_focus()
  return panel
 
 func _show_result_controls():
