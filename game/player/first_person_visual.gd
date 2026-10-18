@@ -1,9 +1,7 @@
 extends RefCounted
-# Keep the first-person rider's limbs and equipment. Only their own camera
-# excludes the face, headwear and central body that would cover the lens;
-# other views and shadows retain the complete rider. Layers 14–19 are reserved
-# for the six local riders;
-# layer 20 belongs to Photo Mode's separate subject-visibility control.
+# Cull the complete local rig only from its own first-person camera.
+# Other players and split-screen cameras retain the intact animated rider.
+# Layers 14–19 belong to local riders; Photo Mode uses layer 20.
 const FIRST_HEAD_BIT := 13
 const HEAD_LAYERS := 63 << FIRST_HEAD_BIT
 const KIT := preload("res://content/char_kit.gd")
@@ -14,23 +12,11 @@ static func head_layer(player: Node) -> int:
 	var index: int = maxi(1,int(player.coop_index))
 	return 1 << (FIRST_HEAD_BIT+clampi(index-1,0,5))
 
-static func _head_part(mesh: MeshInstance3D, visual: Node3D) -> bool:
-	var name := String(mesh.name).to_lower()
-	if name.begins_with("first_person_cover") or name.begins_with("face_") or name.begins_with("hair_") or "helmet" in name: return true
-	var parent := mesh.get_parent()
-	while parent != null and parent != visual:
-		if parent is BoneAttachment3D and parent.bone_name == "head": return true
-		parent = parent.get_parent()
-	return false
-
 static func prepare(player: Node3D):
 	if not is_instance_valid(player.visual): return
 	var heads := []
 	for mesh: MeshInstance3D in player.visual.find_children("*","MeshInstance3D",true,false):
-		if _head_part(mesh,player.visual): heads.append([mesh,mesh.layers])
-		else:
-			var cover:=preload("res://player/first_person_mesh.gd").prepare(mesh)
-			if cover: heads.append([cover,cover.layers])
+		heads.append([mesh,mesh.layers])
 	player.visual.set_meta("first_person_heads",heads)
 	var sk: Skeleton3D = player.rider_skel
 	if sk == null: return
@@ -72,12 +58,13 @@ static func apply(player: Node3D, first_person: bool):
 	if coop != null and not coop.members.is_empty() and coop.effective_shared(): active=false
 	if player.visual.get_meta("first_person_active",false) != active:
 		for record: Array in player.visual.get_meta("first_person_heads",[]):
-			if is_instance_valid(record[0]): record[0].layers=head_layer(player) if active else int(record[1])
+			if is_instance_valid(record[0]): record[0].layers=head_layer(player) if active and int(record[1])!=0 else int(record[1])
 		player.visual.set_meta("first_person_active",active)
 		player.visual.remove_meta("first_person_eye_smooth")
 	if is_instance_valid(player.cam): player.cam.cull_mask=camera_mask(player,player.cam.cull_mask)
 
 static func eye(player: Node3D, dt: float) -> Vector3:
+	if player.mode in ["walk","jetpack"]: return player.to_global(Vector3(0,1.62,0))
 	var sk: Skeleton3D=player.rider_skel
 	if sk == null or not is_instance_valid(player.visual): return player.global_position+Vector3.UP*1.62
 	var head := sk.find_bone("head")

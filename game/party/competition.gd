@@ -661,11 +661,15 @@ func drive_config(r: Node, base: Dictionary) -> Dictionary:
 func rider_action(r: Node, action: String):
  if not active() or state.phase != "playing" or state.get("circuit_paused",false): return
  var id := _id(r)
- if _authority(): _action(id,action)
+ if _authority():
+  if action=="use" and state.kind=="shootout" and preload("res://player/feel_prefs.gd").first_person() and is_instance_valid(r.cam):
+   r.set_meta("party_shot_aim",-r.cam.global_basis.z)
+  _action(id,action)
+  if r.has_meta("party_shot_aim"): r.remove_meta("party_shot_aim")
  elif state.kind in FAIRGROUND or state.kind in ["manhunt","crown_chase","bulldog"]:
   playground_action_up.rpc_id(1,id,action,int(state.round))
- elif state.kind=="jetpack_battle" and action=="use":
-  var aim: Vector3=-r.cam.global_basis.z if is_instance_valid(r.cam) else -r.global_basis.z
+ elif state.kind in ["shootout","jetpack_battle"] and action=="use":
+  var aim: Vector3=-r.cam.global_basis.z if is_instance_valid(r.cam) and (state.kind=="jetpack_battle" or preload("res://player/feel_prefs.gd").first_person()) else -r.global_basis.z
   flight_shot_up.rpc_id(1,aim.normalized())
  else: action_up.rpc_id(1,action)
 
@@ -683,7 +687,7 @@ func action_up(action: String):
 
 @rpc("any_peer","call_remote","reliable")
 func flight_shot_up(aim: Vector3):
- if not _authority() or state.get("kind","")!="jetpack_battle" or not aim.is_finite() or aim.length_squared()<.8 or aim.length_squared()>1.2: return
+ if not _authority() or state.get("kind","") not in ["shootout","jetpack_battle"] or not aim.is_finite() or aim.length_squared()<.8 or aim.length_squared()>1.2: return
  var id:=str(multiplayer.get_remote_sender_id())
  var rider: Node=_riders().get(id)
  if rider==null: return
@@ -725,7 +729,7 @@ func _action(id: String, action: String):
   var w: Dictionary = WEAPONS[d.weapon]
   d.ready = _clock+float(w.cooldown)
   var origin: Vector3 = r.global_position+Vector3.UP*1.0
-  var direction: Vector3 = -r.global_basis.z
+  var direction: Vector3 = r.get_meta("party_shot_aim",-r.global_basis.z)
   projectiles.append({"owner":id,"at":origin,"vel":direction*float(w.speed),"life":2.0,"weapon":d.weapon})
   _shot(origin,direction,d.weapon)
  elif state.kind == "race" and state.config.get("items",true) and d.item != "":
@@ -1121,7 +1125,7 @@ func _finish():
 
 func fire_prompt() -> String:
  var prompts = load("res://ui/input_prompts.gd")
- return ("Tap Item" if state.get("kind","")=="race" else "Tap Fire") if prompts.device()=="touch" else prompts.action("gear")
+ return ("Tap Item" if state.get("kind","")=="race" else "Tap Fire") if prompts.device()=="touch" else "Left click or "+prompts.key("gear") if prompts.device()=="kb" else prompts.action("gear")
 
 func pickup_prompt() -> String:
  return load("res://ui/input_prompts.gd").action("use")
@@ -1332,7 +1336,7 @@ func _layout_match_hud(dp: float):
  _label.add_theme_font_size_override("font_size",roundi(14*dp))
  _label.position=origin+Vector2(10*dp,title_height+_play_goal.get_minimum_size().y+18*dp if intro else 8*dp)
  var entries: Array=[["gear","Item"],["use","Rescue"]]
- if state.kind in ["shootout","jetpack_battle"]: entries=[["gear","Fire"],["use","Mount"],["sprint","Sprint"]]
+ if state.kind in ["shootout","jetpack_battle"]: entries=[["party_fire","Fire"],["use","Mount"],["sprint","Sprint"]]
  elif state.kind=="bumper": entries=[["jump","Hop"]]
  elif state.kind in ["manhunt","crown_chase","bulldog"]: entries=[["gear","Dive"],["jump","Hop"]]
  elif state.kind=="ctf": entries=[["use","Rescue"],["jump","Hop"]]

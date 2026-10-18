@@ -15,6 +15,21 @@ func run(s) -> void:
 	s.check(absf(PL.steer_speed_k(2.0) - 1.0) < 0.001 and absf(PL.steer_speed_k(18.0) - PL.STEER_AT_SPEED) < 0.001,
 		"wheels steer x%.2f at speed, x1 when slow" % PL.steer_speed_k(18.0))
 	s.check(absf(FEEL.camera_sensitivity() - FEEL.CAM_SENS_DEFAULT) < 0.001, "camera sensitivity defaults to %.2f" % FEEL.CAM_SENS_DEFAULT)
+	var fps: Node3D=host.me()
+	var original_yaw: float=fps.rotation.y
+	var original_mode: String=fps.mode
+	var original_speed: float=fps.speed
+	fps.mode="walk"
+	fps.speed=0.0
+	FEEL.set_first_person(true)
+	fps._mouse_look=Vector2(20,0)
+	fps._follow_cam(1.0/60.0)
+	s.check(not is_equal_approx(fps.rotation.y,original_yaw) and is_zero_approx(fps.cam_yaw),"First-person mouse look turns the stationary rider")
+	FEEL.set_first_person(false)
+	fps.rotation.y=original_yaw
+	fps.mode=original_mode
+	fps.speed=original_speed
+	fps._follow_cam(1.0/60.0)
 	var v: Control = host.menus._settings(false)
 	var sl := v.find_child("CameraSensitivity", true, false)
 	s.check(sl is HSlider and absf(sl.value - FEEL.camera_sensitivity()) < 0.001, "Settings: a Camera sensitivity slider")

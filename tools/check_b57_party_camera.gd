@@ -1,4 +1,9 @@
 extends SceneTree
+class OnlineView extends Node3D:
+ var coop = null
+ var players: Node
+ var rider: Node
+ func local_riders() -> Array: return [rider]
 class PauseHost extends Node3D:
  var world_ready := true
  var begin_pending := false
@@ -42,6 +47,18 @@ func run():
  check(points.size() == 4 and points.all(func(point): return absf(point.x) <= 3 and point.y <= 2.5), "distant CPUs and arena footprint excluded from framing")
  arena.frame()
  check(arena.enabled() and root.get_camera_3d() == arena.camera and arena.camera.global_position.length() < 20, "shared camera fits readable human group")
+ var online_view:=OnlineView.new()
+ online_view.players=main.players
+ online_view.rider=human
+ root.add_child(online_view)
+ party.main=online_view
+ load("res://player/feel_prefs.gd").set_first_person(true)
+ arena.sync()
+ check(not arena.enabled() and root.get_camera_3d()==human.cam,"online first person retains its own view with other humans present")
+ load("res://player/feel_prefs.gd").set_first_person(false)
+ party.main=main
+ arena.sync()
+ online_view.free()
  paused = true
  party.set_camera_view("split")
  check(not arena.enabled() and root.get_camera_3d() == human.cam, "selection while tree paused immediately restores rider view")

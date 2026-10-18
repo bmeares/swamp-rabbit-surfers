@@ -426,6 +426,8 @@ var _bar := 0.0             # handlebar steer angle, rad
 var rider_lod1: Node3D
 var wheel_angle := 0.0
 var indoors := false
+var _mouse_fire_pending := false
+var _mouse_fire_tick := 0
 var _first_person_was := false
 var _first_person_mounted_was := false
 var stamina_rings := 1
@@ -487,6 +489,13 @@ func _ip(a: String) -> bool:
 	return InputMap.has_action(_act(a)) and Input.is_action_pressed(_act(a))
 func _ijp(a: String) -> bool:
 	return InputMap.has_action(_act(a)) and Input.is_action_just_pressed(_act(a))
+func party_fire_pressed() -> bool:
+	if parked or get_tree().paused or ControllerUI.blocks_gameplay():
+		_mouse_fire_pending = false
+		return false
+	var clicked := _mouse_fire_pending and Engine.get_physics_frames()<=_mouse_fire_tick+1
+	_mouse_fire_pending = false
+	return _ijp("gear") or clicked
 func _ijr(a: String) -> bool:
 	return InputMap.has_action(_act(a)) and Input.is_action_just_released(_act(a))
 func _iax(neg: String, pos: String) -> float:
@@ -1119,11 +1128,13 @@ static func drive_acceleration(id: String, accel: float, input: float, current: 
 
 func _drive(dt):
 	if party_locked:
+		_mouse_fire_pending = false
 		velocity = Vector3.ZERO
 		speed = 0.0
 		_follow_cam(dt)
 		return
 	if ControllerUI.blocks_gameplay():
+		_mouse_fire_pending = false
 		velocity = Vector3.ZERO
 		speed = 0.0
 		return
@@ -1139,7 +1150,7 @@ func _drive(dt):
 		m = party.drive_config(self, m)
 		if _ijp("bell"): party.rider_action(self, "use")
 		if _ijp("use") or _ijp("interact"): party.rider_action(self, "rescue" if party.state.kind == "race" else "interact")
-		if _ijp("gear"): party.rider_action(self, "use")
+		if party_fire_pressed(): party.rider_action(self, "use")
 	if mode == "plane":
 		_fly(dt)
 		return
@@ -1154,8 +1165,15 @@ func _drive(dt):
 			au.ring_bell(self)
 	throttle = _iax("move_back", "move_forward")
 	var steer := _iax("move_right", "move_left")
+	var fps_walk := mode == "walk" and (indoors or FEEL.first_person())
+	var fps_direction := Vector3.ZERO
+	if fps_walk:
+		var axes := Vector2(_iax("move_left","move_right"),-throttle).limit_length()
+		fps_direction = Basis(Vector3.UP,rotation.y)*Vector3(axes.x,0,axes.y)
+		throttle = axes.length()
+		steer = 0.0
 	var arena_walk := false
-	if mode == "walk" and party and party.get("_arena_camera") and party._arena_camera.enabled():
+	if not fps_walk and mode == "walk" and party and party.get("_arena_camera") and party._arena_camera.enabled():
 		arena_walk = true
 		var direction: Vector3 = party._arena_camera.walk_direction(Vector2(_iax("move_left", "move_right"), -throttle))
 		throttle = direction.length()
@@ -1269,7 +1287,7 @@ func _drive(dt):
 		push += Vector3(_dive_push.x, 0, _dive_push.y) * smoothstep(0.0, .18, _dive_t)
 	_contact_push=_contact_push.lerp(Vector2.ZERO,1.0-exp(-5.0*dt))
 	push+=Vector3(_contact_push.x,0,_contact_push.y)
-	velocity = -transform.basis.z * speed + push + Vector3.UP * vy
+	velocity = (fps_direction.normalized()*speed if fps_walk else -transform.basis.z*speed) + push + Vector3.UP * vy
 	_falls_hole_collision_exception(dt)
 	contact.carry(dt)
 	_move_with_curb_step(dt, floor)
@@ -1465,6 +1483,14 @@ func _unhandled_input(e: InputEvent):
 	if not is_multiplayer_authority() or coop_index > 0:  # b48: the mouse and touch look belong to player 1
 		return
 	if parked or get_tree().paused or ControllerUI.blocks_gameplay(): return
+	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and e.pressed and e.device!=InputEvent.DEVICE_ID_EMULATION:
+		var main := get_node_or_null("/root/Main")
+		var party := main.get_node_or_null("Party") if main else null
+		var toys := main.get_node_or_null("FreePlayToys") if main else null
+		if (party and party.active()) or (toys and toys.active_for(self)):
+			_mouse_fire_pending = true
+			_mouse_fire_tick = Engine.get_physics_frames()
+			get_viewport().set_input_as_handled()
 	# First person follows the mouse continuously. Third person retains right-drag.
 	# Touch look has its own path; ignoring emulated mouse avoids applying it twice.
 	if e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION \
@@ -1610,7 +1636,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 			cam_take_over(from)
 			_cam_fresh = false
 	var sens: float = FEEL.camera_sensitivity() if CAMTUNE_ON else 1.0  # b40 CAMTUNE: Settings > Controls > Camera sensitivity
-	var look := (TOUCH.take_look() * Vector2(0.0055, 0.0045) * TOUCH.look_sensitivity() if coop_index == 0 else Vector2.ZERO) + _mouse_look * Vector2(0.005, 0.004) * sens
+	var look := (TOUCH.take_look() * Vector2(0.0055, 0.0045) * TOUCH.look_sensitivity() if coop_index == 0 else Vector2.ZERO) + _mouse_look * Vector2(0.0024, 0.0024) * sens
 	_mouse_look = Vector2.ZERO
 	if mode != "plane":  # the plane's pitch uses the right stick
 		var lx := _iax("look_left", "look_right")
@@ -1620,11 +1646,9 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		else:
 			look += Vector2(lx * 2.4, ly * 1.6) * dt
 	if first_person:
-		cam_yaw = wrapf(cam_yaw - look.x, -PI, PI)
+		rotation.y = wrapf(rotation.y-look.x,-PI,PI)
+		cam_yaw = 0.0
 		cam_pitch = clampf(cam_pitch + look.y, -1.35, 1.35)
-		if absf(speed) > 0.05:
-			rotation.y += cam_yaw
-			cam_yaw = 0.0
 		cam_xf = Transform3D(Basis(Vector3.UP, rotation.y + cam_yaw) * Basis(Vector3.RIGHT, -cam_pitch), preload("res://player/first_person_visual.gd").eye(self,dt))
 		cam_fov = FIRST_PERSON_FOV
 		_cam_fresh = true

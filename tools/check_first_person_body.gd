@@ -1,5 +1,5 @@
 extends SceneTree
-# Real rider rigs, per-camera head culling and downward equipment framing.
+# Real rider rigs and per-camera full-rig culling.
 # Optional native captures: -- --render --out=/absolute/folder
 var PLAYER: GDScript
 const FP := preload("res://player/first_person_visual.gd")
@@ -100,14 +100,14 @@ func run():
 			p.cam_pitch=1.2
 			p._follow_cam(1.0/60.0)
 			var head_records: Array=p.visual.get_meta("first_person_heads")
-			check(p.visual.visible and head_records.size()>=6 and head_records.all(func(r): return not visible_in(r[0],p.cam)),"%s %s hides its own face and central body without hiding limbs" % [build,mode])
+			check(p.visual.visible and head_records.size()>=6 and head_records.all(func(r): return not visible_in(r[0],p.cam)),"%s %s hides its complete local rig without affecting other cameras" % [build,mode])
 			check(head_records.all(func(r): return r[0].cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON or r[0].visibility_range_begin>0.0),"head culling preserves the rider's near-view shadows")
 			var other:=Camera3D.new()
 			stage.add_child(other)
-			check(head_records.all(func(r): return not r[0].visible or visible_in(r[0],other)),"other cameras retain all selected head parts and their original visibility")
+			check(head_records.all(func(r): return int(r[1])==0 or not r[0].is_visible_in_tree() or visible_in(r[0],other)),"other cameras retain all selected head parts and their original visibility")
 			other.free()
 			var bodies: Array = p.visual.find_children("body","MeshInstance3D",true,false)
-			check(not bodies.is_empty() and bodies.all(func(m): return visible_in(m,p.cam)),"limb meshes remain visible in first person")
+			check(not bodies.is_empty() and bodies.all(func(m): return not visible_in(m,p.cam)),"no partial limb meshes remain visible in first person")
 			if mode=="bike":
 				var handlebar: int=p.veh_skel.find_bone("handlebar")
 				var point: Vector3=p.veh_skel.global_transform*p.veh_skel.get_bone_global_pose(handlebar).origin

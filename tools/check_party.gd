@@ -113,6 +113,16 @@ func run():
  party._projectile_tick(0.1,party._riders())
  ok(party.state.roster["1"].points==1,"wall blocks tags behind occluder")
  wall.queue_free()
+ var feel=load("res://player/feel_prefs.gd")
+ feel.set_first_person(true)
+ a.cam=Camera3D.new()
+ a.add_child(a.cam)
+ a.cam.rotation.x=.35
+ party.state.roster["1"].ready=0
+ party.rider_action(a,"use")
+ ok(party.projectiles.size()==1 and absf(party.projectiles[0].vel.y)>1,"first-person shootout fires along camera pitch")
+ party.projectiles.clear()
+ feel.set_first_person(false)
  party._action("missing","use")
  party._respawn("2")
  ok(party.state.roster["2"].shield==3,"spawn protection")
@@ -144,7 +154,7 @@ func run():
  party.state.roster["1"].points=10
  party._physics_process(0.1)
  ok(party.state.phase=="results" and party.state.next_kind=="ctf","shootout target ends round and schedules flag game")
- for kind in ["ctf","soccer","jetpack_race","jetpack_battle","manhunt","crown_chase","bulldog"]:
+ for kind in ["ctf","soccer","jetpack_race","jetpack_battle","manhunt","crown_chase","bulldog","cornhole","balloon_pop","platform_climb"]:
   party._physics_process(4.1)
   ok(party.state.kind==kind,"automatic circuit includes "+kind)
   party.state.phase="playing"

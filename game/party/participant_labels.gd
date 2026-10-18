@@ -47,6 +47,7 @@ func sync(roster: Dictionary, riders: Dictionary, local_riders: Array):
   if not labels.has(id):
    var tag:=Label3D.new()
    tag.name="Participant_"+str(id)
+   tag.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
    tag.font_size=48
    tag.pixel_size=0.0012
    tag.outline_size=14
@@ -62,9 +63,11 @@ func sync(roster: Dictionary, riders: Dictionary, local_riders: Array):
    add_child(tag)
    labels[id]=tag
   var label: Label3D=labels[id]
-  label.text=names[id].text
+  if label.text!=names[id].text: label.text=names[id].text
   label.modulate=names[id].color
-  label.global_position=rider.global_position+Vector3.UP*2.1
+  label.global_position=rider.get_global_transform_interpolated().origin+Vector3.UP*2.1
+  var own_layer: int=preload("res://player/first_person_visual.gd").head_layer(rider) if rider.get("coop_index")!=null else 0
+  label.layers=own_layer if own_layer!=0 and is_instance_valid(rider.get("visual")) and rider.visual.get_meta("first_person_active",false) else 1
 
 func restore_tags():
  for entry in _hidden.values():

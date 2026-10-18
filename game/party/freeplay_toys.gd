@@ -91,7 +91,7 @@ func _physics_process(dt):
  for r in main.local_riders():
   if not active_for(r) or r.knock_t>0 or _local_input_blocked(r): continue
   if r._ijp("use") or r._ijp("interact"): request_action(_id(r),"borrow")
-  if r._ijp("gear"): request_action(_id(r),"use")
+  if r.party_fire_pressed(): request_action(_id(r),"use")
  if _authority():
   _touch_pickups(riders,dt)
   _tick_shots(dt,riders)
@@ -161,12 +161,23 @@ func _touch_pickups(riders: Dictionary, dt: float):
    weapon_cooldowns[id]=clock+1.0
 
 func request_action(id: String, action: String):
- if _authority(): _action(id,action)
- elif id==str(multiplayer.get_unique_id()): action_up.rpc_id(1,action)
+ var rider: Node=_riders().get(id)
+ var aim:=Vector3.ZERO
+ if is_instance_valid(rider) and action=="use" and preload("res://player/feel_prefs.gd").first_person() and is_instance_valid(rider.cam): aim=-rider.cam.global_basis.z
+ if _authority(): _aimed_action(id,action,aim)
+ elif id==str(multiplayer.get_unique_id()): action_up.rpc_id(1,action,aim)
+
+func _aimed_action(id: String, action: String, aim: Vector3):
+ if not aim.is_finite() or (aim!=Vector3.ZERO and (aim.length_squared()<.8 or aim.length_squared()>1.2)): return
+ var rider: Node=_riders().get(id)
+ if not is_instance_valid(rider): return
+ if aim!=Vector3.ZERO: rider.set_meta("toy_shot_aim",aim.normalized())
+ _action(id,action)
+ if rider.has_meta("toy_shot_aim"): rider.remove_meta("toy_shot_aim")
 
 @rpc("any_peer","call_remote","reliable")
-func action_up(action: String):
- if _authority(): _action(str(multiplayer.get_remote_sender_id()),action)
+func action_up(action: String, aim:=Vector3.ZERO):
+ if _authority(): _aimed_action(str(multiplayer.get_remote_sender_id()),action,aim)
 
 func _action(id: String, action: String):
  if not available() or get_tree().paused: return
@@ -202,7 +213,7 @@ func _action(id: String, action: String):
   var weapon: String=item.get("weapon","")
   if not WEAPONS.has(weapon) or shots.size()>=48: return
   cooldowns[id]=clock+WEAPONS[weapon].delay
-  var dir: Vector3=-r.global_basis.z
+  var dir: Vector3=r.get_meta("toy_shot_aim",-r.global_basis.z)
   var at: Vector3=r.global_position+Vector3.UP*1.2+dir*.7
   shots.append({"owner":id,"at":at,"velocity":dir*WEAPONS[weapon].speed,"life":1.8,"weapon":weapon})
   shot_visual(at,dir,weapon)
@@ -295,7 +306,7 @@ func _hud(local: Array):
   var item: Dictionary=inventory.get(_id(r),{})
   if item.is_empty(): continue
   var name: String=item.get("item","") if item.get("item","")!="" else item.get("weapon","")
-  if name!="": lines.append("P%d · %s · %s %s" % [r.coop_index if r.coop_index>0 else 1,NAMES.get(name,name),prompts.key("gear"),"Use" if item.get("item","")!="" else "Fire"])
+  if name!="": lines.append("P%d · %s · %s %s" % [r.coop_index if r.coop_index>0 else 1,NAMES.get(name,name),prompts.key("party_fire"),"Use" if item.get("item","")!="" else "Fire"])
  status.text="\n".join(lines)
  card.visible=not lines.is_empty()
  card.position.y=maxf(20,get_viewport().get_visible_rect().size.y-card.size.y-18)

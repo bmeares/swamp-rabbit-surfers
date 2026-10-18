@@ -69,6 +69,20 @@ func run():
  ok(rider.velocity==remote_velocity and rider._dive_t>0.0 and rider.visual.rotation.x<-.9,"remote dive shows the gesture without changing peer-owned movement")
  rider._physics_process_body(.3)
  ok(is_zero_approx(rider._dive_t),"remote dive gesture expires")
+ rider.set_multiplayer_authority(1)
+ rider.knock_t=0.0
+ rider.mode="walk"
+ rider.speed=0.0
+ rider.velocity=Vector3.ZERO
+ rider.rotation=Vector3.ZERO
+ var feel=load("res://player/feel_prefs.gd")
+ feel.set_first_person(true)
+ before=rider.position
+ Input.action_press("move_right")
+ for step in 20: rider._drive(1.0/60.0)
+ Input.action_release("move_right")
+ ok(rider.position.x>before.x+.2 and absf(rider.rotation.y)<.01,"first-person right movement strafes without turning the player")
+ feel.set_first_person(false)
  rider.free()
  floor.free()
  audio.free()

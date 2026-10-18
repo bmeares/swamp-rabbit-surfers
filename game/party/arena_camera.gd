@@ -36,7 +36,8 @@ func sync():
   var old = _coop.get_ref()
   if is_instance_valid(old): old.set_party_view(-1)
   _coop = null
- var want: bool = human_riders().size() > 1 and not frame_points().is_empty() and party.camera_view() == "shared"
+ var own_first_person: bool=preload("res://player/feel_prefs.gd").first_person() and party.main.local_riders().size()==1
+ var want: bool = not own_first_person and human_riders().size() > 1 and not frame_points().is_empty() and party.camera_view() == "shared"
  if want and Time.get_ticks_msec() < _retry_at: return
  if _coop: _coop.get_ref().set_party_view(1 if want else 0)
  if not want:
