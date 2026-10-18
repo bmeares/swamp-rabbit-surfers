@@ -1938,6 +1938,8 @@ func _loading_tick(first: bool, force := false):
 		return
 	_load_last = now
 	var t := (now - _load_t0) / 1000.0
+	var status: Label = _load.get_node_or_null("Status/Text")
+	if status and main: status.text = main.loading_stage
 	if not _facts.is_empty():
 		var i := int(t / FACT_S) % _facts.size()
 		var u := fmod(t, FACT_S)
@@ -1957,7 +1959,9 @@ func _loading_tick(first: bool, force := false):
 	if progress_src.is_valid():  # Continue / New game: the place round the rider streaming in (main.begin)
 		load_frac = maxf(load_frac, float(progress_src.call()))
 	elif w and "load_progress" in w:
-		load_frac = maxf(load_frac, float(w.load_progress))
+		# World construction is only the first part of startup; leave room for
+		# local collision, scenery and graphics preparation.
+		load_frac = maxf(load_frac, 0.7 * float(w.load_progress))
 	if _bar and is_instance_valid(_bar):
 		_bar.size = Vector2(BAR_W * load_frac, 2)
 	for k in _dots.size():  # a slow wave across the three dots

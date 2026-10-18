@@ -8,6 +8,8 @@ extends RefCounted
 # pipelines already built (and in the on-disk pipeline cache for the next launch).
 
 const SCALE := 0.002       # sub-pixel: the draw is issued, almost nothing is shaded
+const MOBILE_BUDGET_MS := 3000
+const DESKTOP_BUDGET_MS := 45000
 
 static func _log(tree: SceneTree, msg: String) -> void:
 	print(msg)
@@ -244,13 +246,15 @@ static func run(tree: SceneTree, root: Node) -> void:
 	if is_instance_valid(prev): cam.global_transform = prev.global_transform
 	cam.make_current()
 	var t0 := Time.get_ticks_msec()
+	var mobile := OS.has_feature("mobile")
+	var deadline := t0 + (MOBILE_BUDGET_MS if mobile else DESKTOP_BUDGET_MS)
 	var p0 := _pipes()
 	_log(tree, "WARMUP collect start")
 	# The first Main Street ride crosses TD Stage's player-distance build
 	# threshold. A camera sweep alone never creates its materials, leaving a
 	# synchronous construction + shader compilation stall after loading.
 	var stage := root.get_node_or_null("TdStage")
-	if stage and stage.has_method("show_transform"):
+	if not mobile and stage and stage.has_method("show_transform"):
 		stage.show_transform()
 	var street_world := root.get_node_or_null("World")
 	if street_world:
@@ -281,7 +285,7 @@ static func run(tree: SceneTree, root: Node) -> void:
 	# Camera/holder setup can itself compile pipelines. Previously that spent
 	# the entire deadline and the loop warmed zero combinations on a cold GPU.
 
-	while done < recs.size():
+	while done < recs.size() and Time.get_ticks_msec() < deadline:
 		var tb := Time.get_ticks_msec()
 		var nodes: Array[Node3D] = []
 		for j in mini(batch, recs.size() - done):
@@ -302,14 +306,16 @@ static func run(tree: SceneTree, root: Node) -> void:
 	# Detached samples cannot cover skinned actors, shadows and GI. Render the
 	# actual city in every direction while the loading screen still covers it.
 	var origin := cam.global_transform
-	for heading in 8:
-		cam.global_transform = Transform3D(Basis(Vector3.UP, heading * TAU / 8.0) * origin.basis, origin.origin)
+	var headings := 2 if mobile else 8
+	for heading in headings:
+		if Time.get_ticks_msec() >= deadline: break
+		cam.global_transform = Transform3D(Basis(Vector3.UP, heading * TAU / headings) * origin.basis, origin.origin)
 		await tree.process_frame
 		await tree.process_frame
 		await RenderingServer.frame_post_draw
 	var stable := Time.get_ticks_msec()
 	var pipes := _pipes()
-	while Time.get_ticks_msec() - stable < 750:
+	while Time.get_ticks_msec() - stable < 750 and Time.get_ticks_msec() < deadline:
 		await tree.process_frame
 		var current := _pipes()
 		if current != pipes:

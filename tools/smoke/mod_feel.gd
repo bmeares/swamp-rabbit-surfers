@@ -30,6 +30,10 @@ func run(s) -> void:
 	emitter.emitting=false
 	fixture.add_child(emitter)
 	var warm=load("res://world/pipeline_warmup.gd")
+	var wildlife=load("res://world/wildlife.gd")
+	s.check(wildlife._dog_near(Vector3(1000,0,0),[Vector3.ZERO,Vector3(1001,0,0)],140.0) and not wildlife._dog_near(Vector3(1000,0,0),[Vector3.ZERO],180.0), "dog simulation includes split-screen observers and skips distant owners")
+	var story_warm=load("res://world/story_pipeline_warmup.gd")
+	s.check(not story_warm.enabled({"new_slot":true},true) and story_warm.enabled({"new_slot":true},false) and not story_warm.enabled({"new_slot":true,"free_play":true},false), "Android startup prepares the local view without touring the first mission route")
 	var tags: Array=warm._collect(fixture)
 	s.check(tags.size()==2 and tags.any(func(row): return row[0]=="label") and tags.any(func(row): return row[0]=="particles"), "graphics preparation includes hidden labels and inactive particle effects")
 	fixture.free()

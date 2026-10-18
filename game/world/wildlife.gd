@@ -67,6 +67,10 @@ var herons := []     # {node, anim, home, state, t}
 var squirrels := []  # {node, anim, pos, state, t, tree}
 var butterflies := []
 var dogs := {}       # npc id -> {node, anim, leash}
+const DOG_NEAR_M := 140.0
+const DOG_FAR_M := 180.0
+var _dog_scan_t := 0.0
+var dog_metrics := {"censuses": 0, "ground_updates": 0, "sleeping": 0}
 var rabbits := []    # {node, pos, state, t, away, hops}
 var turtles := []    # {node, state}
 var deer := []       # {node, anim, kind, state (off / graze / alert / run / gone), t, pos, away}
@@ -142,7 +146,7 @@ var _todo: Array[Callable] = []
 # Fill the pools: FILL_PER_FRAME spawns a physics frame; true when all are there (the animals start then).
 const FILL_PER_FRAME := 3
 func _fill() -> bool:
-	for i in FILL_PER_FRAME:
+	for i in (1 if OS.has_feature("mobile") else FILL_PER_FRAME):
 		if _todo.is_empty():
 			return true
 		_todo.pop_front().call()
@@ -266,7 +270,9 @@ func _physics_process(dt):
 	PerfTelemetry.add(&"wildlife", Time.get_ticks_usec() - pt)
 
 func _wild_tick(dt):
-	if not _todo.is_empty() and not _fill():  # filled over the title's first frames (~22 frames)
+	# Give collision and starting scenery the worker/IO budget during startup.
+	if main.begin_pending: return
+	if not _todo.is_empty() and not _fill():  # bounded model activation after required startup finishes
 		return
 	var p: Node3D = main.me()
 	if p == null:
@@ -726,10 +732,68 @@ func _fox_tick(e: Dictionary, here: Vector3, dt: float):
 func _dogs(dt: float):
 	if main.content == null:
 		return
+	var observers: Array = main.local_riders().map(func(p): return p.global_position)
+	var camera := get_viewport().get_camera_3d()
+	if camera: observers.append(camera.global_position)
+	_dog_scan_t -= dt
+	if _dog_scan_t <= 0.0:
+		_dog_scan_t = 0.25
+		_scan_dogs(observers)
+	dog_metrics.sleeping = 0
+	for id in dogs.keys():
+		var e: Dictionary = dogs[id]
+		if not is_instance_valid(e.npc):
+			e.node.queue_free()
+			e.leash.queue_free()
+			dogs.erase(id)
+			continue
+		var npc: Node3D = e.npc
+		var was_awake: bool = e.node.visible
+		var radius := DOG_FAR_M if was_awake else DOG_NEAR_M
+		var awake := _dog_near(npc.global_position, observers, radius)
+		e.node.visible = awake
+		e.leash.visible = awake
+		if e.anim: e.anim.active = awake
+		if not awake:
+			dog_metrics.sleeping += 1
+			continue
+		# A sleeping dog follows its owner without simulating a trip across town.
+		if not was_awake or e.node.global_position.distance_squared_to(npc.global_position) > DOG_FAR_M * DOG_FAR_M:
+			e.node.global_position = main.ground(Vector2(npc.global_position.x, npc.global_position.z))
+			dog_metrics.ground_updates += 1
+		var want := npc.global_position + npc.global_basis * Vector3(0.9, 0, -0.4)
+		var d := Vector2(want.x - e.node.global_position.x, want.z - e.node.global_position.z)
+		var moving := d.length() > 0.3
+		if moving:
+			var step := d.normalized() * minf(d.length(), 2.2 * dt)
+			e.node.global_position = main.ground(Vector2(e.node.global_position.x, e.node.global_position.z) + step)
+			dog_metrics.ground_updates += 1
+			e.node.rotation.y = atan2(-d.x, -d.y)
+		var npc_ap: AnimationPlayer = npc.get_child(0).get_meta("anim") if npc.get_child_count() and npc.get_child(0).has_meta("anim") else null
+		var npc_clip: String = npc_ap.current_animation if npc_ap else "idle"
+		_clip(e, "trot" if moving else ("sit" if npc_clip in ["idle", "talk", "wave", "sit"] else "walk"))
+		var hand := npc.global_position + Vector3.UP * 0.95 + npc.global_basis * Vector3(0.25, 0, 0)
+		var col: Vector3 = e.node.global_position + Vector3.UP * 0.45
+		var lm: Node3D = e.leash
+		lm.global_position = (hand + col) / 2
+		lm.scale = Vector3(1, hand.distance_to(col), 1)
+		if hand.distance_to(col) > 0.01:
+			lm.look_at(col, Vector3.UP if absf((col - hand).normalized().y) < 0.99 else Vector3.RIGHT)
+			lm.rotate_object_local(Vector3.RIGHT, PI / 2)
+
+static func _dog_near(at: Vector3, observers: Array, radius: float) -> bool:
+	for point: Vector3 in observers:
+		if at.distance_squared_to(point) < radius * radius: return true
+	return false
+
+func _scan_dogs(observers: Array):
+	dog_metrics.censuses += 1
+	var spawned := false
 	for id in main.content.npcs:
 		var npc: Node3D = main.content.npcs[id]
 		var has: bool = absi(hash(id)) % 4 == 0 and not npc.get_meta("sit", false)
 		if has and not dogs.has(id):
+			if spawned or not _dog_near(npc.global_position, observers, DOG_NEAR_M): continue
 			var kind: String = DOG_KINDS[(absi(hash(id)) / 4) % DOG_KINDS.size()]
 			var e := _spawn(kind if ResourceLoader.exists(W % kind) else "dog", {})
 			e.node.visible = true
@@ -745,36 +809,11 @@ func _dogs(dt: float):
 			e.leash = leash
 			e.npc = npc
 			dogs[id] = e
+			spawned = true  # one model activation per census, rather than a whole city's dogs
 		elif not has and dogs.has(id):
 			dogs[id].node.queue_free()
 			dogs[id].leash.queue_free()
 			dogs.erase(id)
-	for id in dogs.keys():
-		var e: Dictionary = dogs[id]
-		if not is_instance_valid(e.npc):
-			e.node.queue_free()
-			e.leash.queue_free()
-			dogs.erase(id)
-			continue
-		var npc: Node3D = e.npc
-		var want := npc.global_position + npc.global_basis * Vector3(0.9, 0, -0.4)
-		var d := Vector2(want.x - e.node.global_position.x, want.z - e.node.global_position.z)
-		var moving := d.length() > 0.3
-		if moving:
-			var step := d.normalized() * minf(d.length(), 2.2 * dt)
-			e.node.global_position = main.ground(Vector2(e.node.global_position.x, e.node.global_position.z) + step)
-			e.node.rotation.y = atan2(-d.x, -d.y)
-		var npc_ap: AnimationPlayer = npc.get_child(0).get_meta("anim") if npc.get_child_count() and npc.get_child(0).has_meta("anim") else null
-		var npc_clip: String = npc_ap.current_animation if npc_ap else "idle"
-		_clip(e, "trot" if moving else ("sit" if npc_clip in ["idle", "talk", "wave", "sit"] else "walk"))
-		var hand := npc.global_position + Vector3.UP * 0.95 + npc.global_basis * Vector3(0.25, 0, 0)
-		var col: Vector3 = e.node.global_position + Vector3.UP * 0.45
-		var lm: Node3D = e.leash
-		lm.global_position = (hand + col) / 2
-		lm.scale = Vector3(1, hand.distance_to(col), 1)
-		if hand.distance_to(col) > 0.01:
-			lm.look_at(col, Vector3.UP if absf((col - hand).normalized().y) < 0.99 else Vector3.RIGHT)
-			lm.rotate_object_local(Vector3.RIGHT, PI / 2)
 
 func counts() -> Dictionary:
 	var c := {"birds": birds.filter(func(b): return b.state != "off").size(), "mallard": ducks.filter(func(d): return d.state == "on").size(),

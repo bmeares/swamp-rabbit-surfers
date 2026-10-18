@@ -33,6 +33,8 @@ const MAP = preload("res://ui/map_screen.gd")
 const CONTENT = preload("res://content/content.gd")
 const MENUS = preload("res://ui/menus.gd")
 const STARTUP_RADIUS := 48.0
+const STARTUP_GROUND_TIMEOUT_MS := 60000
+const STARTUP_SCENERY_TIMEOUT_MS := 12000
 const STORY_START := Vector2(173.0, -552.0)  # South Main sidewalk; opening actors use the same stage
 const LANDING_RADIUS := 24.0
 const LoadGate = preload("res://world/load_gate.gd")
@@ -90,6 +92,7 @@ var content: Node3D                     # content/content.gd: NPCs, quests, rest
 var menus: CanvasLayer                  # ui/menus.gd: title, loading, pause
 var world_ready := false
 var begin_pending := false
+var loading_stage := "Preparing Greenville"
 var travel_pending := false
 var _travel_pump_budget := -1.0
 var _travel_serial := 0  # invalidates an interrupted travel's suspended awaits
@@ -223,6 +226,7 @@ const BOOT_SCRIPTS := [
 	"res://home/home.gd", "res://district/district.gd", "res://world/td_stage.gd", "res://world/unity_sign.gd",
 ]
 var _boot_refs: Array = []
+var _title_preloads_complete := false
 static func _wardrobe_preload_paths() -> Array:
 	var paths := []
 	for build in PLAYER.wardrobe().get("builds", []):
@@ -241,18 +245,28 @@ static func _boot_preload():
 			LoadGate.request(p)
 
 func _keep_title_preloads():
+	if _title_preloads_complete or begin_pending: return
+	var complete := true
 	# Script compilation shares preload dependencies; compile only one root script
 	# at a time, with spare workers available for shader compilation.
 	for script in BOOT_SCRIPTS:
 		var status := LoadGate.status(script)
-		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS: break
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			complete = false
+			break
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			var script_resource := LoadGate.fetch(script)
+			if script_resource not in _boot_refs: _boot_refs.append(script_resource)
 		if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and not ResourceLoader.has_cached(script):
 			LoadGate.request(script)
+			complete = false
 			break
 	for path in _wardrobe_preload_paths():
 		if LoadGate.status(path) == ResourceLoader.THREAD_LOAD_LOADED:
 			var resource := LoadGate.fetch(path)
 			if resource not in _boot_refs: _boot_refs.append(resource)
+		elif not ResourceLoader.has_cached(path): complete = false
+	_title_preloads_complete = complete
 
 func _boot_wait():
 	for p in BOOT_SCRIPTS:
@@ -335,7 +349,9 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	# Build after the player chooses Continue / New Game so startup remains
 	# interactive while the renderer and world assets initialize.
 	if not has_node("World"):
+		_set_loading_stage("Preparing game files")
 		await _boot_wait()
+		_set_loading_stage("Building Greenville")
 		await _start(true)
 	while not world_ready:
 		await get_tree().process_frame
@@ -365,25 +381,28 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	w.visible = false  # static loading art covers the scene; reserve rendering time for building
 	var at := Vector2(me().global_position.x, me().global_position.z) if me() else Vector2.ZERO
 	w.pump_budget_ms = 24.0
-	menus.progress_src = func(): return w.ring_progress(at, STARTUP_RADIUS, false)
-	var t0 := Time.get_ticks_msec()
-	var min_t := get_tree().create_timer(0.1)
+	_set_loading_stage("Preparing the ground")
+	menus.progress_src = func(): return 0.7 + 0.15 * w.ring_progress(at, STARTUP_RADIUS, false)
 	# Keep physics stopped until the nearby collision tiles exist.
 	var rider: Node = me()
 	if rider: rider.set_physics_process(false)
-	while min_t.time_left > 0.0 or (w.ring_progress(at, STARTUP_RADIUS, false) < 1.0):
-		await get_tree().process_frame
-	print("CONTINUE ready in %d ms (place round the rider %.0f %%)" % [Time.get_ticks_msec() - t0, 100.0 * w.ring_progress(at, STARTUP_RADIUS, false)])
-	menus.progress_src = Callable()
-	# Prepare the first street before warming its pipelines. A short optional
-	# wait uncovered an almost empty world on a cold cache.
+	await get_tree().create_timer(0.1).timeout  # let newly attached collision reach the physics server
+	if not await _wait_startup_ring(w, at, STARTUP_RADIUS, false, STARTUP_GROUND_TIMEOUT_MS):
+		_fail_startup(l, w)
+		return
+	_set_loading_stage("Preparing nearby scenery")
+	menus.progress_src = func(): return 0.85 + 0.05 * w.ring_progress(at, 160.0, true)
+	# Scenery may finish streaming during play; it must not hold the opening forever.
 	if DisplayServer.get_name() != "headless":
-		while w.ring_progress(at, 160.0, true) < 1.0:
-			await get_tree().process_frame
+		await _wait_startup_ring(w, at, 160.0, true, 1500 if OS.has_feature("mobile") else STARTUP_SCENERY_TIMEOUT_MS)
 	# The still covers shader warm-up, but the viewport must draw its sample meshes.
 	get_viewport().disable_3d = false
 	w.visible = true
+	_set_loading_stage("Preparing graphics")
+	menus.progress_src = func(): return 0.9
 	await WARMUP.run(get_tree(), self)
+	_set_loading_stage("Finishing up")
+	menus.progress_src = func(): return 0.98
 	if map and map.has_method("warm"): map.warm()  # b39 UI: the map's labels / search index build under the loading still, not on first open
 	if map and not map.visible and map_block_reason() == "": map.visible = true; await get_tree().process_frame; await get_tree().process_frame; map.visible = false  # b40 ROBUST: the first open's layout + draw (~40 ms) under the still (menus layer 10 covers the map's 8)
 	w.pump_budget_ms = w.STREAM_BUDGET_MS
@@ -394,6 +413,7 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 		env.day = int(kept_time.day)
 		env.set_hour(float(kept_time.hour))
 	begin_pending = false
+	menus.progress_src = Callable()
 	l.queue_free()
 	if save.get("new_slot", false) and not free_play() and not (cutscenes and cutscenes.active()):
 		msg = "Welcome to Greenville! Meet Main St Mike for a pizza shift and a loaner delivery bike."
@@ -405,6 +425,42 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	if _party_launch.is_empty() and (party_session or get_tree().has_meta("party_pending")):
 		if get_tree().has_meta("party_pending"): get_tree().remove_meta("party_pending")
 		competitive_party().open_menu.call_deferred()
+
+func _set_loading_stage(text: String):
+	loading_stage = text
+	print("STARTUP stage=", text, " at_ms=", Time.get_ticks_msec())
+
+func _wait_startup_ring(world: Node, at: Vector2, radius: float, scenery: bool, timeout_ms: int) -> bool:
+	var started := Time.get_ticks_msec()
+	while world.ring_progress(at, radius, scenery) < 1.0:
+		if Time.get_ticks_msec() - started >= timeout_ms:
+			push_warning("STARTUP timeout stage=%s radius=%.0f scenery=%s progress=%.3f elapsed_ms=%d" % [
+				loading_stage, radius, scenery, world.ring_progress(at, radius, scenery), Time.get_ticks_msec() - started])
+			return false
+		await get_tree().process_frame
+	print("STARTUP ring scenery=%s elapsed_ms=%d" % [scenery, Time.get_ticks_msec() - started])
+	return true
+
+func _fail_startup(loading: Control, world: Node3D):
+	# Never uncover missing collision or save a failed spawn over the selected slot.
+	if cutscenes: cutscenes.abort()
+	var rider := me()
+	if rider: rider.free()
+	leave_online()
+	world.pump_budget_ms = world.STREAM_BUDGET_MS
+	world.visible = false
+	get_viewport().disable_3d = true
+	begin_pending = false
+	menus.progress_src = Callable()
+	loading.queue_free()
+	menus.show_title()
+	if env: env.frozen = true
+	var ui: Array = menus._slot_dialog("Greenville couldn't finish loading")
+	var body: VBoxContainer = ui[1]
+	var label: Label = menus._label("The ground near your starting point didn't finish loading. Try again from Continue, or choose Basic graphics in Settings.", "")
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(label)
+	menus._footer(ui[2], ui[3], func(): ui[0].queue_free())
 
 func to_title():
 	_cancel_travel_transition()
@@ -2036,7 +2092,7 @@ func _process_body(_dt: float):
 	var cam: Camera3D = p.cam if p and p.cam else (menus.title_cam if menus.title_cam else null)
 	world.apply_night(env.night, cam.global_position if cam else (p.global_position if p else lm.liberty_bridge))
 	_save_t += _dt
-	if _save_t > 30.0 and p:
+	if _save_t > 30.0 and p and not begin_pending:
 		_save_t = 0.0
 		save_time()
 	if cutscenes and cutscenes.active():  # b34: a scene owns the screen and input (hold Esc / B skips it)

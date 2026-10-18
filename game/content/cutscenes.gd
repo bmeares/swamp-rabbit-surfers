@@ -141,9 +141,9 @@ func _run_opening():
 	view.stop_cards()
 	view.clear_text()
 	phase = "wait"
-	if not _world_up():
-		view.show_wait("Greenville is getting ready")
 	while not _world_up() and not _abort:
+		if view.wait_l.text != main.loading_stage:
+			view.show_wait(main.loading_stage)
 		await get_tree().process_frame
 	view.show_wait("")
 	if _abort:

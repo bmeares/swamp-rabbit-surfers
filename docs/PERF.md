@@ -14,6 +14,59 @@ GPU time without capture means unavailable, not free rendering.
 
 User dir on Linux: `~/.local/share/godot/app_userdata/Swamp Rabbit Surfers/`
 
+## Startup waits
+
+The loading bar reserves its last 30% for local ground, scenery and graphics;
+world construction alone no longer fills it. `STARTUP stage=... at_ms=...`
+and `STARTUP ring ... elapsed_ms=...` identify the remaining work in godot.log.
+The opening displays the current stage too.
+
+Android skips the first Story ride's five-location graphics tour. Optional
+starting scenery waits up to 1.5 seconds on mobile (12 seconds on desktop),
+then streams during play. Local graphics preparation has a 3-second mobile
+budget (45 seconds on desktop), including a deadline on its shader-settling
+loop. The desktop route tour has a separate 12-second deadline. These budgets
+are checked between frames/batches; they cannot interrupt a blocked driver call.
+Some shader compilation may consequently occur during the first ride.
+
+Required nearby collision, including the Falls Park terrain replacement, is
+still mandatory. If its wait exceeds 60 seconds, startup closes the opening
+and returns to the menu with retry instructions. It does not mark the opening
+seen or save a failed spawn; autosaving is suspended while startup is pending.
+`tools/run_check.sh check_startup_loading` injects unavailable ground/scenery
+and verifies deadlines, recovery, slot preservation and route-state restoration.
+These checks do not establish Pixel 8 Pro or MacBook GPU timings.
+
+## Wildlife work near the camera
+
+During startup, wildlife waits until required world preparation finishes before
+activating its model pools. Mobile activates one pool member per physics frame.
+Dog-owner discovery runs four times per second and activates at most one new
+dog per census. Existing dogs sleep outside 180 m and wake inside 140 m of any
+local rider or the active camera, preserving split-screen and cutscene views.
+Sleeping dogs skip animation, ground queries and leash transforms; waking dogs
+return beside their owner rather than walking across the map to catch up.
+
+`tools/run_check.sh check_wildlife_budget` covers activation limits, hysteresis,
+waking, observer coverage and deferred pool initialization. A headless fixture
+with 100 distant dogs and 60 updates reduced ground queries from 6,000 to zero
+and script time from 32,017 to 8,939 microseconds. It uses a cheap ground stub;
+these are isolated CPU-work measurements, not target-device FPS claims.
+Evidence: `build/checks/benchmark_dogs-20261018-144704.log`.
+
+Version 2.42.0 (Android code 62, native ABI 4) also stops speculative script
+preloading when a game begins and stops polling once title preloads complete.
+The geometry cache inputs are unchanged; all four cache headers and landmark
+sidecars are rekeyed byte-for-byte from 2.41.0, retaining the shipped chunks.
+Evidence: `build/b71-review/cache-rekey.log`.
+
+The final 2.42.0 source passes all 21 release smoke modules in 247 seconds
+(`build/b71-review/smoke-final.log`, `build/smoke/20261018-144725/`). The focused
+startup check passes 30 assertions, and the wildlife budget check passes 11.
+All four rekeyed cache headers and their chunks pass read-only verification.
+The isolated ABI-4 updater suite passes signing, download, patch, repair,
+cancellation and recovery checks (`build/b71-review/updater-check.log`).
+
 ## Per-second lines
 
 Off by default. Turn them on with any of:
