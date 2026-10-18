@@ -16,12 +16,15 @@ PLATFORMS=[('windows','Windows','64-bit, full download','Unzip the whole folder 
            ('linux','Linux and Steam Deck','small launcher','Extract the whole archive and run launch.sh.'),
            ('android','Android','small launcher','Install the APK (allow installs from your browser if asked). Install over an older version to keep your saves.')]
 
-def render(version,notes,installers):
+def render(version,notes,installers,steam_artwork=None):
     e=html.escape
     rows=''.join(f'<li><a class="dl" href="{e(installers[k])}">{e(label)}</a> <span class="hint">{e(hint)}</span><p>{e(note)}</p></li>'
                  for k,label,hint,note in PLATFORMS if installers.get(k))
     shots=''.join(f'<figure><img src="shots/{p.name}" alt="{e(CAPTIONS.get(p.stem,"Screenshot"))}" loading="lazy" width="1600" height="900"><figcaption>{e(CAPTIONS.get(p.stem,""))}</figcaption></figure>'
                   for p in sorted(SHOTS.glob('*.jpg')))
+    steam = '<p class="small">Steam artwork and setup helpers are included in desktop downloads. Close Steam, then run the helper in the Steam folder to add the game and its artwork together.</p>'
+    if steam_artwork:
+        steam += f'<p class="small"><a href="{e(steam_artwork["url"])}">Download Steam artwork and setup helpers</a> for an existing installation. Extract the Steam folder into the game folder.</p>'
     return f'''<!doctype html>
 <html lang="en">
 <head>
@@ -59,6 +62,7 @@ figcaption{{color:var(--muted);font-size:.85rem;margin-top:.3rem}}
 <h2>Download</h2>
 <ul>{rows}</ul>
 <p class="small">macOS, Linux, Steam Deck and Android install a small launcher that downloads the game data on first launch. After that the game works offline, and updates are offered in Settings &gt; Game updates or from the pause menu. Saves are kept across updates.</p>
+{steam}
 <h2>Screenshots</h2>
 <div class="shots">{shots}</div>
 <h2>What's new in {e(version)}</h2>
@@ -68,16 +72,17 @@ figcaption{{color:var(--muted);font-size:.85rem;margin-top:.3rem}}
 </html>
 '''
 
-def write(update_root,site,version=None,notes=None,installers=None):
+def write(update_root,site,version=None,notes=None,installers=None,steam_artwork=None):
     update_root,site=Path(update_root),Path(site)
     if version is None:
         channels=[json.loads(json.loads(path.read_text())['payload']) for path in update_root.glob('stable*.json')]
         payload=max(channels,key=lambda item:tuple(map(int,item['version'].split('.'))))
         version,notes,installers=payload['version'],payload.get('notes',''),payload.get('installers',{})
+        steam_artwork=payload.get('steam_artwork')
     (site/'shots').mkdir(parents=True,exist_ok=True)
     shutil.copy2(ROOT/'game/icon.png',site/'shots/icon.png')
     for p in SHOTS.glob('*.jpg'):shutil.copy2(p,site/'shots'/p.name)
-    (site/'index.html.next').write_text(render(version,notes or '',installers),encoding='utf-8')
+    (site/'index.html.next').write_text(render(version,notes or '',installers,steam_artwork),encoding='utf-8')
     (site/'index.html.next').replace(site/'index.html')
     # the old update page: a plain pointer for anything that bypasses nginx's redirect
     (update_root/'index.html.next').write_text('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=/greenville/"><title>Swamp Rabbit Surfers</title><a href="/greenville/">Swamp Rabbit Surfers downloads</a>\n',encoding='utf-8')

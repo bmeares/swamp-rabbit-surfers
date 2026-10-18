@@ -17,7 +17,7 @@ ART_SOURCE = ROOT / "assets-src/steam/ingame"
 
 def stage(destination: Path) -> Path:
     manifest = json.loads((ART_SOURCE / "manifest.json").read_text())
-    for source in ART.values():
+    for source in [*ART.values(), "logo-position.json"]:
         actual = hashlib.sha256((ART_SOURCE / source).read_bytes()).hexdigest()
         if actual != manifest["sha256"][source]:
             raise ValueError(f"In-game Steam artwork checksum mismatch: {source}")
@@ -27,17 +27,22 @@ def stage(destination: Path) -> Path:
     (folder / "cover.png").unlink(missing_ok=True)
     for name, source in ART.items():
         shutil.copy2(ART_SOURCE / source, folder / name)
+    shutil.copy2(ART_SOURCE / "logo-position.json", folder / "logo-position.json")
     shutil.copy2(ART_SOURCE / "manifest.json", folder / "artwork-source.json")
     helper = (ROOT / "tools/deck_steam.py").read_text()
     (folder / "add_to_steam.py").write_text(helper)
-    (folder / "add-to-steam.sh").write_text(
+    shell_helper = (
         '#!/usr/bin/env bash\nset -euo pipefail\n'
         'art_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"\n'
-        'game_dir="$(dirname -- "$art_dir")"\n'
-        'python3 -I "$art_dir/add_to_steam.py" ensure --exe "$game_dir/launch.sh" --start-dir "$game_dir" --icon "$art_dir/icon.png"\n'
-        'python3 -I "$art_dir/add_to_steam.py" art --src "$art_dir"\n'
+        'exec python3 -I "$art_dir/add_to_steam.py" install "$@"\n'
     )
-    (folder / "add-to-steam.sh").chmod(0o755)
+    for name in ("add-to-steam.sh", "add-to-steam.command"):
+        (folder / name).write_text(shell_helper)
+        (folder / name).chmod(0o755)
+    (folder / "add-to-steam.bat").write_text(
+        '@echo off\r\npy -3 -I "%~dp0add_to_steam.py" install %*\r\n'
+        'if errorlevel 1 pause\r\n'
+    )
     metadata = {
         "name": "Swamp Rabbit Surfers",
         "description": "Explore Greenville, South Carolina on foot, on wheels, and along the Swamp Rabbit Trail.",
@@ -45,19 +50,29 @@ def stage(destination: Path) -> Path:
         "launch": {"linux": "launch.sh", "windows": "swamp_rabbit_surfers.exe", "macos": "Swamp Rabbit Surfers.app"},
         "start_directory": "Game folder",
         "artwork": {"portrait": "portrait.png", "hero": "hero.png", "cover": "wide.png", "logo": "logo.png", "icon": "icon.png"},
+        "logo_position": "logo-position.json",
         "controller": "Gamepad with Joystick Trackpad; native controller support",
         "website": "https://bmeares.com/greenville/",
     }
     (folder / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
     (folder / "README.txt").write_text(
-        "Linux/Steam Deck: exit Steam, then run bash Steam/add-to-steam.sh to install the shortcut, icon and available artwork. Restart Steam afterward. Python 3 is required.\n"
-        "Add a Non-Steam Game in Steam, browse to launch.sh (Linux), swamp_rabbit_surfers.exe (Windows), "
+        "Install shortcut and artwork automatically:\n"
+        "1. Sign in to Steam once, then exit Steam completely. On Steam Deck, use Desktop Mode.\n"
+        "2. Linux/Steam Deck: run bash Steam/add-to-steam.sh from the game folder. "
+        "macOS: open Steam/add-to-steam.command. Windows: open Steam/add-to-steam.bat. Python 3 is required.\n"
+        "3. Reopen Steam. The game shortcut, icon, portrait, wide cover, background and logo are installed together.\n"
+        "The helper finds native and Flatpak Steam installs, preserves existing shortcut IDs and custom launch options, "
+        "and backs up changed Steam files. It refuses to write while Steam runs. "
+        "For a custom Steam location, pass --steam-dir /path/to/Steam.\n\n"
+        "Artwork-only download: put this Steam folder beside your installed game launcher before running the helper. "
+        "To update only the artwork of an existing shortcut, run python3 Steam/add_to_steam.py art --src Steam.\n\n"
+        "Manual alternative: Add a Non-Steam Game in Steam, browse to launch.sh (Linux), swamp_rabbit_surfers.exe (Windows), "
         "or the game .app (macOS). Set the name to Swamp Rabbit Surfers and the start directory to the game folder.\n"
         "Linux uses the native executable; leave compatibility/Proton disabled. Steam Deck is detected automatically.\n"
         "In Steam Desktop Mode, right-click the library artwork and choose Set Custom Artwork. "
         "Use portrait.png for the library grid, hero.png for the background, wide.png for the wide cover, "
-        "logo.png for the logo, and icon.png for the shortcut icon. "
-        "Library artwork uses in-game Falls Park captures; the shortcut icon matches the game icon. artwork-source.json records their provenance and checksums. "
+        "logo.png for the logo, and icon.png for the shortcut icon. For the banner, choose Adjust Logo Position and center the logo. "
+        "artwork-source.json records the artwork provenance and checksums. "
         "metadata.json contains the title and launch metadata. "
         "Steam assigns a local shortcut ID, so artwork is included by name rather than a preassigned app ID.\n"
     )

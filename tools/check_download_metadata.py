@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(prefix="srs-download-check-") as temporary:
     assert metadata["name"] == "Swamp Rabbit Surfers"
     assert all((folder / name).is_file() for name in metadata["artwork"].values())
     provenance = json.loads((folder / "artwork-source.json").read_text())
-    assert set(metadata["artwork"].values()) == set(provenance["sha256"])
+    assert set(metadata["artwork"].values()) | {metadata["logo_position"]} == set(provenance["sha256"])
     for name, digest in provenance["sha256"].items():
         assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == digest
     (folder / "cover.png").write_bytes(b"retired AI artwork")

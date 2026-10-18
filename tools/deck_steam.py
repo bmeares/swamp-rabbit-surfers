@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""b40 DECK: Steam non-Steam-shortcut helper. Runs ON the Steam Deck (stdlib only; tools/deck_install.sh copies it over).
+"""Install the game shortcut and library artwork in a local Steam library (stdlib only).
 
   python3 -I deck_steam.py info  [--name "Swamp Rabbit Surfers"]
   python3 -I deck_steam.py ensure --exe /path/launch.sh --start-dir /path/ --icon /path/icon.png [--name ...]
   python3 -I deck_steam.py art --src <dir with portrait.png wide.png hero.png logo.png> [--name ...]
+  python3 -I Steam/add_to_steam.py install [--game-dir <game folder>] [--steam-dir <Steam folder>]
 
 The shortcut is found by name (appname) or by an exe containing "SwampRabbitSurfers". Its appid is READ from
 shortcuts.vdf (Steam has stored a random appid there since 2023; the classic crc32(exe + name) | 0x80000000 is only
 used when this script has to add a new shortcut, and is printed for reference). Grid art is named after that appid:
   portrait.png -> <appid>p.png   wide.png -> <appid>.png   hero.png -> <appid>_hero.png   logo.png -> <appid>_logo.png
 Any other file or symlink for the same slot (.jpg / .webp, a stale symlink) is removed so Steam can't pick the old one.
-`ensure` refuses to write shortcuts.vdf while Steam runs (Steam rewrites it on exit), unless --force.
+All writes refuse to run while Steam runs (Steam rewrites its configuration on exit).
 Every write keeps a timestamped backup next to the original.
 """
-import argparse, filecmp, glob, os, shutil, struct, subprocess, sys, time, zlib
+import argparse, filecmp, glob, json, os, plistlib, shutil, struct, subprocess, sys, time, zlib
+from pathlib import Path
 
 STEAM = os.path.expanduser('~/.local/share/Steam')
 NAME = 'Swamp Rabbit Surfers'
@@ -51,9 +53,34 @@ def dump(o):
 	return bytes(b + b'\x08')
 
 
-def users():
-	us = sorted(p for p in glob.glob(STEAM + '/userdata/*') if os.path.basename(p).isdigit() and os.path.basename(p) != '0')
-	return [u for u in us if os.path.exists(u + '/config/shortcuts.vdf')] or us
+def steam_roots(explicit=None):
+	if explicit:
+		return [Path(explicit).expanduser().resolve()]
+	home = Path.home()
+	if sys.platform == 'darwin':
+		paths = [home / 'Library/Application Support/Steam']
+	elif sys.platform == 'win32':
+		paths = []
+		try:
+			import winreg
+			with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Valve\Steam') as key:
+				paths.append(Path(winreg.QueryValueEx(key, 'SteamPath')[0]))
+		except (ImportError, OSError):
+			pass
+		paths.extend(Path(os.environ.get(k, fallback)) / 'Steam' for k, fallback in
+			[('PROGRAMFILES(X86)', r'C:\Program Files (x86)'), ('PROGRAMFILES', r'C:\Program Files')])
+	else:
+		paths = [Path(STEAM), Path(os.environ.get('XDG_DATA_HOME', home / '.local/share')) / 'Steam',
+			home / '.steam/steam', home / '.steam/root',
+			home / '.var/app/com.valvesoftware.Steam/.local/share/Steam']
+	return list(dict.fromkeys(p.expanduser().resolve() for p in paths))
+
+
+def users(steam_dir=None):
+	# Keep distinct native and Flatpak installs, but never edit the same symlinked install twice.
+	us = sorted({str(p.resolve()) for root in steam_roots(steam_dir)
+		for p in (root / 'userdata').glob('*') if p.is_dir() and p.name.isdigit() and p.name != '0'})
+	return us
 
 
 def load(user):
@@ -79,20 +106,95 @@ def classic_appid(exe, name):
 
 
 def steam_running():
-	return subprocess.run(['pgrep', '-f', 'ubuntu12_32/steam( |$)'], capture_output=True).returncode == 0
+	if sys.platform == 'win32':
+		result = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq steam.exe', '/FO', 'CSV', '/NH'], capture_output=True, text=True)
+		if result.returncode:
+			raise SystemExit('Could not check whether Steam is running; close Steam and try again.')
+		return any(line.lower().startswith('"steam.exe",') for line in result.stdout.splitlines())
+	try:
+		result = subprocess.run(['pgrep', '-x', 'steam|steam.exe|steam_osx|Steam'], capture_output=True)
+	except FileNotFoundError:
+		raise SystemExit('Cannot check Steam processes: pgrep is required. No files were changed.')
+	if result.returncode not in (0, 1):
+		raise SystemExit('Could not check whether Steam is running. No files were changed.')
+	return result.returncode == 0
 
 
-def main():
+def require_steam_closed():
+	if steam_running():
+		raise SystemExit('Steam is running. Exit Steam completely, run this helper again, then reopen Steam.')
+
+
+def launch_target(directory):
+	directory = Path(directory).expanduser().resolve()
+	if sys.platform == 'darwin':
+		app = directory / 'Swamp Rabbit Surfers.app'
+		with (app / 'Contents/Info.plist').open('rb') as f:
+			binary = plistlib.load(f)['CFBundleExecutable']
+		candidates = [app / 'Contents/MacOS' / binary]
+	elif sys.platform == 'win32':
+		candidates = [directory / 'swamp_rabbit_surfers.exe', directory / 'game.exe']
+	else:
+		candidates = [directory / 'launch.sh']
+	for candidate in candidates:
+		if candidate.is_file():
+			return str(candidate), str(directory)
+	raise SystemExit('No game launcher found in %s' % directory)
+
+
+def write_atomic(path, data):
+	path = Path(path)
+	path.parent.mkdir(parents=True, exist_ok=True)
+	tmp = path.with_name(path.name + '.tmp.srs-' + str(os.getpid()))
+	try:
+		with tmp.open('wb') as f:
+			f.write(data)
+		os.replace(tmp, path)
+	finally:
+		tmp.unlink(missing_ok=True)
+
+
+def logo_position(source):
+	path = Path(source) / 'logo-position.json'
+	if not path.exists():
+		return None  # Older art-only folders leave the player's position untouched.
+	data = json.loads(path.read_text())
+	position = data['logoPosition']
+	if data.get('nVersion') != 1 or position.get('pinnedPosition') not in (
+		'BottomLeft', 'UpperLeft', 'CenterCenter', 'UpperCenter', 'BottomCenter'):
+		raise SystemExit('Unsupported Steam logo position in %s' % path)
+	if any(not isinstance(position.get(k), (int, float)) or not 0 < position[k] <= 100 for k in ('nWidthPct', 'nHeightPct')):
+		raise SystemExit('Invalid Steam logo size in %s' % path)
+	return data
+
+
+def main(argv=None):
 	ap = argparse.ArgumentParser()
-	ap.add_argument('cmd', choices=['info', 'ensure', 'art'])
+	ap.add_argument('cmd', choices=['info', 'ensure', 'art', 'install'])
 	ap.add_argument('--name', default=NAME)
 	ap.add_argument('--exe'); ap.add_argument('--start-dir'); ap.add_argument('--icon')
-	ap.add_argument('--src'); ap.add_argument('--force', action='store_true')
-	a = ap.parse_args()
-	us = users()
+	ap.add_argument('--src'); ap.add_argument('--game-dir'); ap.add_argument('--steam-dir')
+	a = ap.parse_args(argv)
+	if a.cmd == 'install':
+		game_dir = a.game_dir or str(Path(__file__).resolve().parent.parent)
+		a.exe, a.start_dir = launch_target(game_dir)
+		a.src = a.src or str(Path(__file__).resolve().parent)
+		a.icon = str(Path(a.src).resolve() / 'icon.png')
+	if a.cmd in ('ensure', 'install') and (not a.exe or not a.start_dir):
+		ap.error('ensure requires --exe and --start-dir')
+	if a.cmd in ('art', 'install') and not a.src:
+		ap.error('art requires --src')
+	if a.cmd == 'install':
+		for name in [*ART, 'icon.png']:
+			if not (Path(a.src) / name).is_file():
+				raise SystemExit('Missing bundled artwork: %s' % (Path(a.src) / name))
+	position = logo_position(a.src) if a.cmd in ('art', 'install') else None
+	us = users(a.steam_dir)
 	if not us:
-		raise SystemExit('no Steam userdata')
-	stamp = time.strftime('%Y%m%dT%H%M%S')
+		raise SystemExit('No Steam user profile found. Sign in to Steam once, exit it, then run this helper again.')
+	if a.cmd != 'info':
+		require_steam_closed()
+	stamp = time.strftime('%Y%m%dT%H%M%S') + '-' + str(time.time_ns() % 1000000000)
 	for user in us:
 		p, root = load(user)
 		k, s = find(root, a.name)
@@ -104,7 +206,7 @@ def main():
 				uid, k, s['appid'], classic_appid(s.get('exe', ''), s.get('appname', '')), s.get('exe'), s.get('StartDir'), s.get('icon')))
 			for f in sorted(glob.glob('%s/config/grid/%d*' % (user, s['appid']))):
 				print('  GRID %s %s' % (os.path.basename(f), ('-> ' + os.readlink(f)) if os.path.islink(f) else os.path.getsize(f)))
-		elif a.cmd == 'ensure':
+		if a.cmd in ('ensure', 'install'):
 			exe = '"%s"' % a.exe
 			want = {'appname': a.name, 'exe': exe, 'StartDir': a.start_dir, 'icon': a.icon or ''}
 			if s is None:
@@ -119,19 +221,20 @@ def main():
 				for f in changed:
 					s[f] = want[f]
 			if not changed:
-				print('SHORTCUT user=%s appid=%d UNCHANGED' % (uid, s['appid'])); continue
-			if steam_running() and not a.force:
-				raise SystemExit('SHORTCUT user=%s needs %s but Steam is running; stop Steam first' % (uid, changed))
-			if os.path.exists(p):
-				shutil.copy2(p, p + '.bak.deck-' + stamp)
-			tmp = p + '.tmp'
-			open(tmp, 'wb').write(dump(root))
-			os.replace(tmp, p)
-			print('SHORTCUT user=%s appid=%d CHANGED %s' % (uid, s['appid'], changed))
-		elif a.cmd == 'art':
+				print('SHORTCUT user=%s appid=%d UNCHANGED' % (uid, s['appid']))
+			else:
+				require_steam_closed()
+				if os.path.exists(p):
+					shutil.copy2(p, p + '.bak.deck-' + stamp)
+				write_atomic(p, dump(root))
+				print('SHORTCUT user=%s appid=%d CHANGED %s' % (uid, s['appid'], changed))
+		if a.cmd in ('art', 'install'):
 			if s is None:
 				print('ART user=%s: no shortcut, skipped' % uid); continue
 			grid = user + '/config/grid'
+			position_path = Path(grid) / ('%d.json' % s['appid'])
+			current_position = json.loads(position_path.read_text()) if position and position_path.exists() else {}
+			updated_position = dict(current_position, **position) if position else None
 			os.makedirs(grid, exist_ok=True)
 			bak = grid + '/.srs-art-bak-' + stamp
 			for src, pat in ART.items():
@@ -140,15 +243,28 @@ def main():
 					print('ART missing %s, slot kept' % sp); continue
 				base = pat.format(a=s['appid'])
 				stem = base[:-4]
+				require_steam_closed()
+				unchanged = False
 				for old in glob.glob(grid + '/' + stem + '.*'):
 					if os.path.splitext(old)[0] != grid + '/' + stem:
 						continue
+					if Path(old).suffix.lower() not in ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.tga'):
+						continue  # appid.json stores logo placement, not a stale wide image.
 					if os.path.basename(old) == base and not os.path.islink(old) and filecmp.cmp(old, sp, shallow=False):
+						unchanged = True
 						continue  # already this art (re-run): nothing to back up
 					os.makedirs(bak, exist_ok=True)
 					shutil.move(old, bak + '/' + os.path.basename(old))
-				shutil.copyfile(sp, grid + '/' + base)
-				print('ART %s -> %s (%d bytes)' % (src, base, os.path.getsize(grid + '/' + base)))
+				if not unchanged:
+					write_atomic(grid + '/' + base, Path(sp).read_bytes())
+				print('ART %s -> %s (%d bytes)%s' % (src, base, os.path.getsize(grid + '/' + base), ' UNCHANGED' if unchanged else ''))
+			if position and updated_position != current_position:
+				require_steam_closed()
+				if position_path.exists() or position_path.is_symlink():
+					os.makedirs(bak, exist_ok=True)
+					shutil.copy2(position_path, Path(bak) / position_path.name, follow_symlinks=False)
+				write_atomic(position_path, (json.dumps(updated_position, indent=2) + '\n').encode())
+				print('ART logo centered -> %s' % position_path.name)
 			if os.path.isdir(bak):
 				print('ART previous files in %s' % bak)
 

@@ -11,6 +11,7 @@ Signing key stays outside the repository/web root. stable.json is replaced last.
 import argparse,base64,hashlib,html,json,os,re,shutil,subprocess,tempfile,zipfile
 from pathlib import Path
 from build_content_patch import build as build_patch
+from steam_assets import stage as stage_steam
 import landing_page
 ROOT=Path(__file__).resolve().parents[1]
 BASE='https://bmeares.com/greenville/update/'
@@ -216,8 +217,15 @@ def main():
         else: assert classes==recorded, f'class_name set changed under ABI {abi} (launchers in the field keep their own registry): {sorted(set(classes)^set(recorded))}. Remove the class_name (preload the script instead) or bump the ABI and ship new installers.'
         installers={platform:item['installer'] for platform,item in platforms.items()}
         if windows.exists():installers['windows']=BASE+f'releases/{version}/{windows.name}'
+        # Existing installs can obtain the same artwork without reinstalling.
+        art=stage/'swamp_rabbit_surfers-steam-artwork.zip'
+        with tempfile.TemporaryDirectory(prefix='srs-publish-art-') as directory:
+            folder=stage_steam(Path(directory))
+            with zipfile.ZipFile(art,'w',zipfile.ZIP_DEFLATED) as archive:
+                for path in sorted(folder.iterdir()):archive.write(path,'Steam/'+path.name)
+        steam_artwork={'url':BASE+f'releases/{version}/{art.name}','bytes':art.stat().st_size,'sha256':digest(art)}
         payload={'schema':1,'version':version,'abi':abi,'engine':engine,'notes':args.notes,'platforms':platforms,
-                 'installer_abi':abi,'installers':installers}
+                 'installer_abi':abi,'installers':installers,'steam_artwork':steam_artwork}
         message=message_from(args)
         if message:payload['message']=message
         envelope=sign(payload,args.key)
@@ -235,7 +243,7 @@ def main():
         boundary_path.write_text(json.dumps(boundary,indent=2)+'\n')
         classes_path.write_text(json.dumps(classes,indent=1)+'\n')
         # b47: the public page is https://bmeares.com/greenville/ (tools/landing_page.py); /greenville/update/ redirects there
-        landing_page.write(args.root,args.site,version,args.notes,installers)
+        landing_page.write(args.root,args.site,version,args.notes,installers,steam_artwork)
         (args.root/(stable.name+'.next')).write_text(envelope)
         (args.root/(stable.name+'.next')).replace(stable)
         print(f'Published {version} on {stable.name}: {BASE}',flush=True)

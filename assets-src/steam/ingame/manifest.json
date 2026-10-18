@@ -1,20 +1,26 @@
 {
-  "source": "Original b40 Mac Ultra gameplay renders; Falls Park and Liberty Bridge, no HUD",
-  "reference": "docs/CHECKPOINT-b40-deck.md section 5; steam_art_desktop2.png",
+  "source": "Original b40 Mac Ultra gameplay renders and original Steam Deck gold/green swash branding",
+  "reference": "Recovered installed Deck artwork, appid 3952275896; build/b67-review/deck-art-before",
   "original_captures": {
     "raw/falls-wide.png": "/mnt/data_pool/srs-scratch/b40/polish2/mac/final2/steam_hero2_h182.png",
-    "raw/falls-portrait.png": "/mnt/data_pool/srs-scratch/b40/polish2/mac/steam1/steam_portrait.png"
+    "raw/falls-portrait.png": "/mnt/data_pool/srs-scratch/b40/polish2/mac/steam1/steam_portrait.png",
+    "raw/deck-logo.png": "Steam Deck grid/3952275896_logo.png, recovered 2026-10-17",
+    "raw/deck-portrait.png": "Steam Deck grid/3952275896p.png, recovered 2026-10-17"
   },
-  "composition": "Cropped/resized gameplay captures with Fraunces text; icon copied from game/icon.png",
+  "composition": "Original branded Deck portrait preserved exactly; centered original logo in wide cover; original gameplay hero with separate centered Steam logo overlay; icon copied from game/icon.png",
+  "logo_position_schema": "https://jsr.io/@steamclienthomebrew/millennium/doc/~/LogoPositionForApp",
   "icon_source": "game/icon.png",
   "sha256": {
     "hero.png": "b96f4ca29f470d18412db8438751f009c75327d4baef093ee013f6a9e73ff200",
     "icon.png": "74103ab182510dc7de74b3343a684cc58d86b0b5ed63f192d9cffffaa5bcc902",
-    "logo.png": "14b2a9894f624b65c24fd2ea8e3cb157214f016843d26a28e6438cdd12932380",
-    "portrait.png": "d629b12165b7acf13fc5c4151f96464668127e3f96199eb894b880f77bb42bf7",
-    "wide.png": "5ae8dd00cb092dc01e66afe5d5bef69d4120e5287e874996c6b6b3ece89607c9"
+    "logo-position.json": "aba2c26d6f3050674661b8c115e574a610ed85d59531c2b82631fafa98b322fe",
+    "logo.png": "aaa1cbdbb8b0a88f811d687f0660aceb32ee124cb0c06ff3ab46a7a4da628d6d",
+    "portrait.png": "cf4a933aa2735bbb5229774350c2ddbee03cb18b066eb442ef058c3e70cceefe",
+    "wide.png": "5afbe914d3cd98e14fffdfd077d70f4d91521bb58f5a9a52f253b353590a6095"
   },
   "capture_sha256": {
+    "raw/deck-logo.png": "7b1b580f1545ea883c4bf8a2fed40dd865ec6feed22d98e6ae0a59d63464a1c2",
+    "raw/deck-portrait.png": "cf4a933aa2735bbb5229774350c2ddbee03cb18b066eb442ef058c3e70cceefe",
     "raw/falls-portrait.png": "af72d247a479d27822f6c312aad24930f0d01fa08e456dbd9789378f55b8f121",
     "raw/falls-wide.png": "123c76ea1adc102ff4efcf2a203fd7d042b2fe9cc06c970dc9c9aa5af09cd2f4"
   }
