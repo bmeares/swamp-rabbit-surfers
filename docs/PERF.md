@@ -128,6 +128,19 @@ Pixel 8 Pro timing remains unmeasured. The full Linux export's isolated Basic
 headless launch reaches gameplay at 19,217 ms with the shipped cache loaded
 (`native-startup-check.log`).
 
+Release 2.43.0 (Android code 63, native ABI 4) was published on 2026-10-18
+at <https://bmeares.com/greenville/> from source commit `ecf8393`. Full Android,
+Linux, macOS and Windows exports pass their packaging checks. The small signed
+Android installer is 31,589,461 bytes; existing 2.42.0 installs receive a
+44,494,137-byte Android patch or a 38,218,685-byte desktop patch. All three
+content platforms have verified patches from all nine compatible versions.
+Public HTTPS checks pass every signature, file size and hash, installer,
+artwork archive, landing link and preserved legacy channel. Every published
+patch reconstructs the expected content. Evidence: `build/b72-review/`
+`build-release.log`, `launchers.log`, `publish.log`, `public-verification.log`
+and `published-patches.log`. The shipped cache-part index includes the new
+release's chunks for future bakes (`shipped-cache-parts.log`).
+
 ## Per-second lines
 
 Off by default. Turn them on with any of:
