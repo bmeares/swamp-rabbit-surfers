@@ -85,3 +85,13 @@ startup/content compatibility, not gameplay performance or physical controller
 interaction. Actual Steam panel logo placement is not visually inspected; its
 image and placement files are verified. Evidence is under `build/b67-review/`
 (`deck-install.log`, `deck-smoke.log`, before/after shortcuts and player hashes).
+
+Published from implementation commit `2d126f6` to
+`https://bmeares.com/greenville/update/installers/2.38.0-steam1/`.
+Public HTTPS verification passes all three signed channels, all revised desktop
+archive sizes/hashes, the standalone artwork ZIP, landing-page links, publication
+checksums including its signed manifest, and original release installer/manifest
+immutability. All current and legacy content metadata and patch lists remain
+unchanged. Revised archive sizes are Linux 42,230,239 bytes, macOS 71,857,198,
+Windows 361,323,454, and standalone artwork 6,878,596. Evidence:
+`build/b67-review/verify-public-steam1.log` and `publish-steam1.log`.
