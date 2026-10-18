@@ -532,13 +532,14 @@ func tick(dt: float, pos: Vector2):
 	PerfTelemetry.add(&"tr_farmm", Time.get_ticks_usec() - _t4)
 
 func _rebuild(pos: Vector2):
-	var obs := []  # [xz, is_player]
+	var obs := []  # [xz, is_player, world base height, body height]
 	if not (crowd.get("player") and crowd.player.get("on_roof")):  # a rider on a roof is not in the lane
-		obs.append([pos, true])
-	if crowd.trolley and crowd.trolley.t.has("xz") and crowd.trolley.t.node.visible: obs.append([crowd.trolley.t.xz, false])
-	for cab in crowd.pedicab.cabs: obs.append([cab.xz, false])
+		obs.append([pos, true, crowd.player.global_position.y if crowd.player else NAN, 1.8])
+	if crowd.trolley and crowd.trolley.t.has("xz") and crowd.trolley.t.node.visible: obs.append([crowd.trolley.t.xz, false, crowd.trolley.t.node.global_position.y, 3.0])
+	for cab in crowd.pedicab.cabs:
+		obs.append([cab.xz, false, cab.node.global_position.y if is_instance_valid(cab.get("node")) else NAN, 1.8])
 	for a in crowd.agents:
-		if a.kind == "sidewalk" or a.kind == "bike": obs.append([a.xz, false])
+		if a.kind == "sidewalk" or a.kind == "bike": obs.append([a.xz, false, float(a.get("gy", NAN)), 1.8])
 	nobs = obs.size()
 	_obs = obs
 	obs_grid.clear()
@@ -616,13 +617,18 @@ var obs_grid := {}  # OBS_CELL m cells -> [xz, is_player] (people, bikes, cabs, 
 const DOWN_R := 9.0
 var _down_t := 0.0
 var _down_xz := Vector2.INF
-func player_down(xz: Vector2, secs: float):
+var _down_y := NAN
+func player_down(xz: Vector2, secs: float, y := NAN):
 	_down_t = maxf(_down_t, secs)
 	_down_xz = xz
+	_down_y = y
 	for c in cars:
-		if c.xz.distance_squared_to(xz) < DOWN_R * DOWN_R:
+		if c.xz.distance_squared_to(xz) < DOWN_R * DOWN_R and _body_level(c, y, 1.8):
 			c.v = 0.0
 			c.target = 0.0
+
+func _body_level(car: Dictionary, y: float, height: float) -> bool:
+	return not is_finite(y) or preload("res://player/vehicle_contact.gd").overlaps_height(y, _gy(car, 1.0), 1.55, height)
 
 func _stop_for_closure(car: Dictionary, dt: float) -> bool:
 	if not _closures_active: return false
@@ -652,7 +658,7 @@ func _stop_for_closure(car: Dictionary, dt: float) -> bool:
 
 func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
 	if _stop_for_closure(car, dt): return
-	if _down_t > 0.0 and car.xz.distance_squared_to(_down_xz) < DOWN_R * DOWN_R:
+	if _down_t > 0.0 and car.xz.distance_squared_to(_down_xz) < DOWN_R * DOWN_R and _body_level(car, _down_y, 1.8):
 		car.v = 0.0
 		car.target = 0.0
 		car.stall = 0.0
@@ -672,6 +678,7 @@ func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
 					var d: Vector2 = o[0] - car.xz
 					var fwd := d.dot(f)
 					if fwd > 0.5 and fwd < 14.0 and absf(d.dot(GEO.right(f))) < 1.7:
+						if o.size() >= 4 and not _body_level(car, o[2], o[3]): continue
 						var lim: float = 0.0 if fwd < 6.0 else car.v0 * (fwd - 6.0) / 8.0
 						if lim < target:
 							target = lim

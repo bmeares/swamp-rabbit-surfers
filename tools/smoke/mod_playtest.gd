@@ -170,9 +170,16 @@ func run(s):
 		p.parked = false
 		p.knock(Vector2(1, 0))
 		s.check(c._mission_resetting and c.st().quests.q_mike_pizza.step == 1, "Car hit waits for the fall before resetting on " + DIFF.name(level))
-		var reset_done: bool=await s.until(func(): return not c._mission_resetting, 30.0)
+		main.menus.open_pause()
+		s.check(not s.root.get_tree().paused and main.menus.pause_ui == null, "Pause cannot freeze a covered mission restart")
+		var covered_parked := [true]
+		var reset_done: bool=await s.until(func():
+			if c._mission_resetting and c.st().quests.q_mike_pizza.step == 0: covered_parked[0] = covered_parked[0] and p.parked
+			return not c._mission_resetting, 30.0)
+		s.check(covered_parked[0], "Panel cleanup keeps the rider parked while retry collision loads")
 		var giver = c.npcs.get("main_st_mike")
 		s.check(reset_done and c.st().quests.q_mike_pizza.step == 0 and giver and Vector2(p.global_position.x - giver.global_position.x, p.global_position.z - giver.global_position.z).length() < 12, "Car hit restarts at the mission NPC on " + DIFF.name(level))
+		s.check(not p.parked and c.find_children("Cutscene", "CanvasLayer", false, false).is_empty(), "Completed retry removes its fade and returns control")
 		# The first retry may still be loading its destination after 20 seconds.
 		# Wait for the whole retry and resume play before forcing another timer.
 		await s.until(func(): return not p.parked and not ControllerUI.blocks_gameplay(), 2.0)

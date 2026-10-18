@@ -1856,6 +1856,15 @@ func _mission_hit(_side: float):
 	if DIFF.level(main) == DIFF.EASY or _mission_resetting or st().quests.is_empty(): return
 	_retry_missions(st().quests.keys(), "Hit by a car", true)
 
+func _retry_current(p: Node3D, world: Node) -> bool:
+	return is_instance_valid(p) and main.me() == p and is_instance_valid(world) \
+		and main.get_node_or_null("World") == world and DIFF.level(main) != DIFF.EASY
+
+func _end_retry(p: Node3D, fade: CanvasLayer):
+	if is_instance_valid(fade): fade.queue_free()
+	if is_instance_valid(p): p.parked = false
+	_mission_resetting = false
+
 func _retry_missions(ids: Array, reason: String, wait_for_fall := false):
 	if _mission_resetting: return
 	_mission_resetting = true
@@ -1890,6 +1899,13 @@ func _retry_missions(ids: Array, reason: String, wait_for_fall := false):
 		main.lifestyle.concert_time = -1.0
 		main.lifestyle.end_story_concert()
 		main.lifestyle.close_panel()
+	# Conversation/activity cleanup releases its own parked state. Reclaim the
+	# rider before moving or streaming: input must not move the focus away from
+	# the landing while this retry still owns a black screen.
+	p.parked = true
+	p.velocity = Vector3.ZERO
+	p.speed = 0.0
+	p.throttle = 0.0
 	for r in rings: if is_instance_valid(r[0]): r[0].queue_free()
 	rings.clear()
 	for id in ids:
@@ -1898,6 +1914,7 @@ func _retry_missions(ids: Array, reason: String, wait_for_fall := false):
 	var giver: String = data.quests[ids[0]].get("giver", "")
 	var npc_node: Node3D = npcs.get(giver)
 	var at: Vector3 = npc_node.global_position if is_instance_valid(npc_node) else story_meeting(giver)
+	var returned := false
 	if at.is_finite():
 		var front: Vector3 = -npc_node.global_basis.z if is_instance_valid(npc_node) else Vector3.FORWARD
 		var spot: Vector2 = main._travel_open_xz(xz(at + front * 3.0))
@@ -1910,20 +1927,35 @@ func _retry_missions(ids: Array, reason: String, wait_for_fall := false):
 			p._cam_fresh = true
 			w.stream_focus = spot
 			w.stream([spot])
+			var deadline := Time.get_ticks_msec() + 30000
 			while w.ring_progress(spot, 16.0, false) < 1.0:
 				await get_tree().process_frame
+				if not _retry_current(p, w):
+					_end_retry(p, fade)
+					return
+				if Time.get_ticks_msec() >= deadline:
+					# Retain the known safe origin if destination collision cannot
+					# finish; never leave the player behind an unbounded black fade.
+					var offset: Vector3 = previous - p.global_position
+					p.global_position = previous
+					if p.cam: p.cam.global_position += offset
+					w.stream_focus = xz(previous)
+					w.stream([xz(previous)])
+					break
 			w.update_colliders([p.global_position])
 			await get_tree().physics_frame
+			if not _retry_current(p, w):
+				_end_retry(p, fade)
+				return
+			returned = xz(p.global_position).distance_to(spot) < 1.0
 			p.rotation.y = atan2(p.global_position.x - at.x, p.global_position.z - at.z)
 	p.ground_for_conversation()
 	p.parked = true
 	last_pos = xz(p.global_position)
 	for id in ids: _step_begin(id)
-	commit("%s. Mission restarted at the beginning." % reason)
+	commit("%s. Mission restarted at the beginning.%s" % [reason, "" if returned else " Return to the mission giver to try again."])
 	await fade.fade_to(0.0, 0.35)
-	fade.queue_free()
-	p.parked = false
-	_mission_resetting = false
+	_end_retry(p, fade)
 	if "q_steve_concert" in ids and main.lifestyle: main.lifestyle.start_story_concert.call_deferred("q_steve_concert")
 	if "q_mary_parade" in ids and main.lifestyle: main.lifestyle.choose_bike_valet.call_deferred()
 
@@ -2843,7 +2875,7 @@ func bus_footprints(at: Vector2, r: float) -> Array:
 		var n: Node3D = b.node
 		var c := Vector2(n.position.x, n.position.z)
 		if n.visible and c.distance_to(at) < r + BUS_HALF.length():
-			out.append([c, n.rotation.y, BUS_HALF])
+			out.append([c, n.rotation.y, BUS_HALF, n.global_position.y])
 	return out
 
 # Greenlink stop within `r` m: [bus route dict, stop index, stop xz] or [].

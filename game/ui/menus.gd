@@ -1277,6 +1277,9 @@ func toggle_pause():
 var _pausing := false
 func open_pause():
 	if _pausing or pause_ui: return
+	# A retry streams collision while its fade covers the world. Pausing the
+	# stream here leaves an always-running fade over a paused world and menu.
+	if main.content and main.content.get("_mission_resetting") == true: return
 	get_tree().paused = true
 	var SI = preload("res://ui/slot_info.gd")
 	if SI.can_capture(main):  # b39: the slot's picture, drawn for one frame without any 2D layer (HUD, cards, prompts)

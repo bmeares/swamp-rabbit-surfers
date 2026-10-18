@@ -49,7 +49,6 @@ const CURB_STEP := 0.24 # streets/sidewalks in compact Greenville are 0.12-0.18 
 const STEP_FOOT := 0.35     # on foot / jetpack skimming the ground: legs step over low edges
 const STEP_WHEEL := 0.25    # skates, board, scooter, bikes, trishaw
 const STEP_COYOTE := 0.12   # s after leaving the floor that a blocked move may still step up (small bumps)
-const OBSTACLE_TOP := 2.2   # m above ground: feet higher than this clear cars/pedicabs (~1.6 m); the trolley (~3.2 m) is still pushed at lower heights
 const PITCH_RATE = 40.0     # deg/s
 const ROLL_RATE = 80.0
 const YAW_RATE = 25.0
@@ -1372,10 +1371,7 @@ func _push_out():
 	var cr := get_node_or_null("/root/Crowd")
 	if cr == null or not cr.has_method("push_out") or mode == "plane":
 		return
-	# Crowd.push_out ignores height: flying / hopping over a car would hit an invisible wall behind it. Feet above the
-	# obstacle tops skip the push (conservative single threshold; a low pass over the 3.2 m trolley can still be pushed).
-	if _height_above_ground() > OBSTACLE_TOP:
-		return
+	# Each obstacle checks its actual world height, including over/underpasses.
 	var r: float = 0.35 if mode in ["walk", "jetpack"] else (0.8 if mode == "trishaw" else 0.5)
 	var c: Vector2 = cr.push_out(Vector2(global_position.x, global_position.z), r, global_position.y)
 	if c == Vector2.ZERO:
@@ -1406,7 +1402,7 @@ static func _bus_box_out(p: Vector2, r: float, c: Vector2, yaw: float, half: Vec
 	return rt * signf(l.x if l.x != 0.0 else 1.0) * px if px < py else fw * signf(l.y if l.y != 0.0 else 1.0) * py
 
 func _bus_push():
-	if mode == "plane" or _height_above_ground() > BUS_TOP:
+	if mode == "plane":
 		return
 	var m := get_node_or_null("/root/Main")
 	var ct = m.get("content") if m else null
@@ -1416,6 +1412,7 @@ func _bus_push():
 	var r: float = 0.35 if mode in ["walk", "jetpack"] else (0.8 if mode == "trishaw" else 0.5)
 	var out := Vector2.ZERO
 	for f: Array in ct.bus_footprints(here, r):
+		if not preload("res://player/vehicle_contact.gd").overlaps_height(global_position.y, f[3], BUS_TOP): continue
 		out += _bus_box_out(here + out, r, f[0], f[1], f[2])
 	if out == Vector2.ZERO:
 		return

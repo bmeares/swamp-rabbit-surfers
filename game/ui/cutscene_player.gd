@@ -561,11 +561,10 @@ func _skip_gui(e: InputEvent):
 	skip_pill.accept_event()
 
 func _input(e: InputEvent):
-	if not visible: return
+	if not visible or not accept_input: return
 	if e.is_action("pause") or e.is_action("ui_cancel"):
 		get_viewport().set_input_as_handled()  # held to skip here; never the pause menu or Back
 		return
-	if not accept_input: return
 	var on_pill := false
 	if e is InputEventMouseButton or e is InputEventScreenTouch:
 		on_pill = skip_pill.visible and skip_pill.get_global_rect().has_point(e.position)

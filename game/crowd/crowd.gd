@@ -1550,9 +1550,11 @@ const TROLLEY_HALF := Vector2(1.3, 5.0)
 const CAB_HALF := Vector2(0.6, 1.1)
 func push_out(xz: Vector2, r: float, y := 0.0) -> Vector2:
 	var out := Vector2.ZERO
+	var contact = preload("res://player/vehicle_contact.gd")
 	for a in agents:
 		if a.type == "table" or a.hidden:
 			continue
+		if not contact.overlaps_height(y, float(a.get("gy", y)) + float(a.get("lift", 0.0)), 1.8): continue
 		var ar: float = 0.45 if a.type in WHEELED else 0.3
 		var d: Vector2 = xz + out - a.xz
 		var L := d.length()
@@ -1560,15 +1562,17 @@ func push_out(xz: Vector2, r: float, y := 0.0) -> Vector2:
 			out += d / L * (r + ar - L)
 	if traffic:
 		for car in traffic.cars:
+			if car.dead or car.xz.distance_squared_to(xz) > 64.0: continue
+			if not contact.overlaps_height(y, traffic._gy(car, 1.0), contact.CAR_TOP): continue
 			out += _box_out(xz + out, r, car.xz, car.yaw, CAR_HALF)
 	if trolley and trolley.get("t") is Dictionary and trolley.t.has("xz"):
 		var tn = trolley.t.get("node")
-		if tn is Node3D and is_instance_valid(tn):
+		if tn is Node3D and is_instance_valid(tn) and contact.overlaps_height(y, tn.global_position.y, contact.TROLLEY_TOP):
 			out += _box_out(xz + out, r, trolley.t.xz, tn.rotation.y, TROLLEY_HALF)
 	if pedicab:
 		for cab in pedicab.cabs:
 			var cn = cab.get("node")
-			if cn is Node3D and is_instance_valid(cn) and cab.has("xz"):
+			if cn is Node3D and is_instance_valid(cn) and cab.has("xz") and contact.overlaps_height(y, cn.global_position.y, 1.8):
 				out += _box_out(xz + out, r, cab.xz, cn.rotation.y, CAB_HALF)
 	return out
 

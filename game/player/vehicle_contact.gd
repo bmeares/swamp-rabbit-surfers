@@ -17,6 +17,11 @@ const FRONT_MIN_SPEED := 1.5  # m/s a vehicle must drive forward for its nose to
 const FRONT_MIN_CLOSING := 1.8
 const KNOCK_CD := 3.0       # s after a knock before the next one can happen
 
+# Feet and vehicle base are world heights, including bridge decks. Footprint
+# overlap alone must never connect a street above with a trail underneath.
+static func overlaps_height(feet: float, base: float, top: float, height := 1.8) -> bool:
+	return feet + height > base and feet < base + top - 0.1
+
 var p: CharacterBody3D
 var ride_key = null         # the vehicle carrying the rider (null = none)
 var ride_local := Vector2.ZERO
@@ -62,7 +67,7 @@ func gather(dt: float) -> Array:
 			var d2: float = car.xz.distance_squared_to(here)
 			if d2 > SCAN_R * SCAN_R:
 				continue
-			var gy: float = car.get("gy", p.global_position.y)
+			var gy: float = cr.traffic._gy(car, 1.0)
 			var fw := fw_of(car.yaw)
 			out.append({"key": "c%d" % car.id, "xz": car.xz, "yaw": car.yaw, "half": cr.CAR_HALF, "base": gy, "top": CAR_TOP,
 				"vel": fw * float(car.v), "kind": "car", "car": car})
@@ -185,7 +190,7 @@ func after_move(dt: float):
 		if pos.y >= roof - 0.1 and absf(l.x) <= half.x + r and absf(l.y) <= half.y + r:
 			over_top = true  # hopping over it: no side push
 			continue
-		if cooldown > 0.0 or p.knock_t > 0.0 or pos.y >= roof - 0.1:
+		if cooldown > 0.0 or p.knock_t > 0.0 or not overlaps_height(pos.y, v.base, v.top):
 			continue
 		var q := Vector2(clampf(l.x, -half.x, half.x), clampf(l.y, -half.y, half.y))
 		var e := l - q
@@ -216,6 +221,6 @@ func knock(v: Dictionary, n: Vector2):
 	if p.knock_t>0.0 and audio and audio.has_method("rider_fall"): audio.rider_fall(p,0.0,true)
 	var cr := p.get_node_or_null("/root/Crowd")
 	if cr and cr.get("traffic") and cr.traffic.has_method("player_down"):
-		cr.traffic.player_down(Vector2(p.global_position.x, p.global_position.z), 3.2)
+		cr.traffic.player_down(Vector2(p.global_position.x, p.global_position.z), 3.2, p.global_position.y)
 	if v.has("car"):
 		v.car.v = 0.0
