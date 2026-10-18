@@ -467,7 +467,7 @@ func _input(e: InputEvent):
 		if e is InputEventJoypadButton or e is InputEventJoypadMotion: _menu_device = e.device
 		var root := screen()
 		if root: focus_screen(root)
-	elif e is InputEventMouseButton: pad_active = false
+	elif e is InputEventMouseButton or e is InputEventScreenTouch: pad_active = false
 	var root := screen()
 	if root == null: return
 	if root.has_method("pad_input") and root.pad_input(e):  # the map's reticle / keyboard

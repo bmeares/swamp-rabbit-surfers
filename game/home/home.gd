@@ -55,6 +55,8 @@ var _tick := 0.0
 var _busy := false
 var placing: Control                     # home/placement.gd while open
 var place_cam: Camera3D
+var outside_view: Node
+var view_controls: RefCounted
 var _weather_was := true
 var _toasts: Array = []
 var nodes := {}                          # uid -> decor Node3D (inside)
@@ -648,6 +650,9 @@ func enter_home(instant := false):
 		p.cam.global_position = p.global_position + Vector3(0, 2.0, 2.4)
 		p.cam.look_at(p.global_position + Vector3.UP * 1.0)
 	if "_cam_fresh" in p: p._cam_fresh = true
+	outside_view = preload("res://home/outside_view.gd").new()
+	add_child(outside_view)
+	outside_view.setup(main, room, lot_xf)
 	var w := get_node_or_null("/root/Weather")
 	if w and w.get("rig"):
 		_weather_was = w.rig.visible
@@ -662,6 +667,7 @@ func leave_home(instant := false):
 	_busy = true
 	if placing: end_placement()
 	if not instant: await _fade_to(1.0, 0.3)
+	_close_outside_view()
 	if life.inside: life.leave()
 	_on_left()
 	main.msg = "Back on the porch."
@@ -669,6 +675,7 @@ func leave_home(instant := false):
 	_busy = false
 
 func _on_left():
+	_close_outside_view()
 	if placing: end_placement()
 	inside = false
 	if is_instance_valid(exterior): exterior.visible = true
@@ -678,6 +685,10 @@ func _on_left():
 	if w and w.get("rig"): w.rig.visible = _weather_was
 	if not is_instance_valid(exterior): _build_exterior()
 	_check_rating()
+
+func _close_outside_view():
+	if is_instance_valid(outside_view): outside_view.close()
+	outside_view = null
 
 # --- decor ---------------------------------------------------------------------------------------------------------------
 func _pal(list_key: String, id: String) -> Dictionary:
@@ -984,7 +995,8 @@ func begin_placement(item_id := ""):
 	place_cam.environment = env
 	room.add_child(place_cam)
 	view_turn = 0
-	_place_cam_pose(true)
+	view_controls = preload("res://home/inspect_camera.gd").new()
+	view_controls.setup(place_cam, Vector3(0, 0.2, -0.4), Vector3(0, 7.4, 8.4), true)
 	place_cam.make_current()
 	room.show_front(false)
 	_make_place_visuals()
@@ -1026,6 +1038,10 @@ func _cam_xf(turn: int) -> Transform3D:
 
 func _place_cam_pose(instant := false):
 	if not is_instance_valid(place_cam): return
+	if view_controls:
+		view_controls.yaw = -VIEW_YAW * view_turn
+		view_controls.apply()
+		return
 	var xf := _cam_xf(view_turn)
 	if _cam_tw and _cam_tw.is_valid(): _cam_tw.kill()
 	if instant:
@@ -1045,6 +1061,21 @@ func cycle_view():  # the bar's Turn button: front, right, left, front ...
 	view_turn = [0, 1, -1][view_turn + 1]
 	_place_cam_pose()
 
+func orbit_view(delta: Vector2):
+	if view_controls: view_controls.orbit(delta)
+
+func zoom_view(amount: float):
+	if view_controls: view_controls.zoom(amount)
+	if placing: placing._layout()
+
+func pan_view(delta: Vector2):
+	if view_controls: view_controls.pan(delta, get_viewport().get_visible_rect().size.y)
+
+func reset_view():
+	view_turn = 0
+	if view_controls: view_controls.reset()
+	if placing: placing._layout()
+
 func end_placement():
 	if placing == null: return
 	var pl := placing
@@ -1056,6 +1087,7 @@ func end_placement():
 		pl.queue_free()
 	if is_instance_valid(place_cam): place_cam.queue_free()
 	place_cam = null
+	view_controls = null
 	for n in [_ghost, _hl, _grid]:
 		if is_instance_valid(n): n.queue_free()
 	_ghost = null

@@ -9,10 +9,18 @@ script=(SOURCE/'world/world_builder.gd').read_text()
 block=script.split('const CACHE_DATA := [',1)[1].split(']',1)[0]
 files=re.findall(r'"(res://[^\"]+)"',block)+['res://assets/v2/downtown/downtown_catalog.json','res://assets/v3/falls_core.glb','res://data/content/profiles.json','res://data/railbed.json']
 manifest={'files':{name:hashlib.md5((SOURCE/name[6:]).read_bytes()).hexdigest() if (SOURCE/name[6:]).exists() else '-' for name in files}}
-(OUT/'manifest.json').write_text(json.dumps(manifest))
 base=Path(os.environ.get('SRS_BOOTSTRAP_DATA', '/tmp/srs-b5-bootstrap'))
 user=base/'godot/app_userdata/Swamp Rabbit Surfers';user.mkdir(parents=True,exist_ok=True)
 env=dict(os.environ,XDG_DATA_HOME=str(base))
+# The launch cache fingerprints prepared_city.json, which itself fingerprints
+# WorldBuilder. Fail before rebuilding four tiers if that dependency is stale.
+prepared_log=base/'prepared-city-check.log'
+with prepared_log.open('w') as output:
+ result=subprocess.run(['godot','--headless','--path',str(SOURCE),'--script','res://../tools/bake_prepared_city.gd','--','--check'],env=env,stdout=output,stderr=subprocess.STDOUT)
+prepared_text=prepared_log.read_text()
+if result.returncode or 'SCRIPT ERROR' in prepared_text or 'PREPARED_CITY_CHECK PASS' not in prepared_text:
+ raise RuntimeError('Prepared city is stale; run bake_prepared_city.gd -- --write before baking launch caches. See '+str(prepared_log))
+(OUT/'manifest.json').write_text(json.dumps(manifest))
 active=set()
 for quality in ['Basic','Low','High','Ultra']:
  for name, expected in manifest['files'].items():

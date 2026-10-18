@@ -639,9 +639,15 @@ func _notification(what):
 			_touches.clear()
 			_drag = {}
 		elif world_rect.has_area():
+			_pad_axes.clear()
+			_pad_buttons.clear()
+			for device in Input.get_connected_joypads():
+				for axis in 6: _pad_axes[Vector2i(device,axis)] = Input.get_joy_axis(device,axis)
+				for button in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
+					_pad_buttons[Vector2i(device,button)] = Input.is_joy_button_pressed(device,button)
 			_whats_on()
 			refresh_parks()
-			_pad_was = not _pad_mode()  # _process applies the controller layout on the first frame
+			_pad_layout_dirty = true  # apply even if the input device changes before the first frame
 			_pad_search = false
 			if is_instance_valid(search_pad): search_pad.visible = false
 			if not aerial_on and aerial_available() and _settings().get("map_aerial", false):
@@ -686,6 +692,13 @@ func _input(e: InputEvent):
 
 func pad_input(e: InputEvent) -> bool:
 	if not visible: return false
+	# Co-op releases gameplay actions while menus own input. Keep map axes
+	# independently so that safeguard cannot erase a held stick's panning.
+	if e is InputEventJoypadMotion:
+		_pad_axes[Vector2i(e.device,e.axis)] = e.axis_value
+		return not _pad_search  # search keyboard keeps normal GUI stick navigation
+	if e is InputEventJoypadButton:
+		_pad_buttons[Vector2i(e.device,e.button_index)] = e.pressed
 	if _pad_search and e is InputEventKey and e.pressed:
 		return _search_key_event(e)
 	if not (e is InputEventJoypadButton) or not e.pressed: return false
@@ -1438,7 +1451,7 @@ func _process(_dt):
 		return
 	_sync_travel_option()
 	_tick_home_button(_dt)
-	if _pad_mode() != _pad_was: _apply_pad_mode()
+	if _pad_layout_dirty or _pad_mode() != _pad_was: _apply_pad_mode()
 	if _pad_mode() and not _pad_search: _pad_tick(_dt)
 	var p := _player()
 	_party_t -= _dt
@@ -1580,13 +1593,26 @@ var search_query := Label.new()
 var pad_results := ItemList.new()
 var _keys: Array[Button] = []
 var _pad_search := false
+var _pad_layout_dirty := true
+var _pad_axes := {}
+var _pad_buttons := {}
+
+func _ready():
+	Input.joy_connection_changed.connect(func(device, connected):
+		if connected: return
+		for key in _pad_axes.keys():
+			if key.x == device: _pad_axes.erase(key)
+		for key in _pad_buttons.keys():
+			if key.x == device: _pad_buttons.erase(key))
 var _pad_was := false
 var _pad_moving := false
 var _hover := {}
 var _near_was := false
 
 func _pad_mode() -> bool:
-	return ControllerUI.pad_active and not _mobile
+	# Steam Deck and other handhelds have both a touchscreen and a controller.
+	# Touch layout availability must not disable the currently active pad.
+	return ControllerUI.pad_active
 
 # ui/controller_ui.gd leaves focus alone while this returns true.
 func manages_pad_focus() -> bool:
@@ -1679,6 +1705,7 @@ func _key(t: String, f: Callable) -> Button:
 	return b
 
 func _apply_pad_mode():
+	_pad_layout_dirty = false
 	_pad_was = _pad_mode()
 	pad_ui.visible = _pad_was
 	var help := legend.find_child("ControllerHelp", true, false)
@@ -1711,11 +1738,24 @@ func _layout_pad():
 func _pad_tick(dt: float):
 	var pan := Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_forward", "move_back"))
 	pan += Vector2(Input.get_axis("look_left", "look_right"), Input.get_axis("look_up", "look_down"))
+	var sticks := Vector2.ZERO
 	var zoom_axis := 0.0
-	for dev in Input.get_connected_joypads():
-		pan += Vector2(float(Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_RIGHT)) - float(Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_LEFT)),
-			float(Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_DOWN)) - float(Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_UP)))
-		zoom_axis += Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_RIGHT) - Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_LEFT)
+	for key: Vector2i in _pad_axes:
+		var value: float = _pad_axes[key]
+		match key.y:
+			JOY_AXIS_LEFT_X, JOY_AXIS_RIGHT_X: sticks.x += value
+			JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_Y: sticks.y += value
+			JOY_AXIS_TRIGGER_LEFT: zoom_axis -= value
+			JOY_AXIS_TRIGGER_RIGHT: zoom_axis += value
+	# Use raw controller axes once, rather than adding their InputMap copy.
+	if sticks.length() > .15: pan = sticks
+	for key: Vector2i in _pad_buttons:
+		if not _pad_buttons[key]: continue
+		match key.y:
+			JOY_BUTTON_DPAD_RIGHT: pan.x += 1.0
+			JOY_BUTTON_DPAD_LEFT: pan.x -= 1.0
+			JOY_BUTTON_DPAD_DOWN: pan.y += 1.0
+			JOY_BUTTON_DPAD_UP: pan.y -= 1.0
 	var moving := pan.length() > 0.15 or absf(zoom_axis) > 0.12
 	if moving:
 		_gesture = true

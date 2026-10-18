@@ -5,6 +5,9 @@ const PARTY = preload("res://explore/party_pickup.gd")  # b52 COLLECT
 const CAP := 10
 const MISSION_GIFTS := ["q_mike_pizza", "q_shannon_tour", "q_tima_daycare", "q_knox_district"]
 const PRICES := [350, 700, 1050]
+const CONFIG := {"node": "RabbitTails", "group": "rabbit_tails", "key": "rabbit_tails", "prefix": "tail",
+	"name": "Swamp Rabbit Tail", "effect": "+1 sprint ring", "detail": "Sprint farther. Your energy perks work on every ring.",
+	"prices": PRICES, "gifts": MISSION_GIFTS}
 var sec: Node
 var main: Node
 var hidden: Array = []
@@ -13,14 +16,17 @@ var _tick := 0.0
 var _time := 0.0
 
 func _ready():
-	name = "RabbitTails"
-	add_to_group("rabbit_tails")
+	name = config().node
+	add_to_group(config().group)
+
+func config() -> Dictionary:
+	return CONFIG
 
 func st() -> Dictionary:
 	return main.econ.get(multiplayer.get_unique_id(), main.save) if main else {}
 
 func owned() -> Array:
-	var v = st().get("rabbit_tails", [])
+	var v = st().get(config().key, [])
 	return v if v is Array else []
 
 func count() -> int:
@@ -31,8 +37,8 @@ func count() -> int:
 
 func next_price() -> int:
 	if count() >= CAP: return -1
-	for i in PRICES.size():
-		if "tail_shop_%d" % (i + 1) not in owned(): return PRICES[i]
+	for i in config().prices.size():
+		if "%s_shop_%d" % [config().prefix, i + 1] not in owned(): return config().prices[i]
 	return -1
 
 func grant(source_id: String) -> bool:
@@ -40,10 +46,10 @@ func grant(source_id: String) -> bool:
 	var s := st()
 	var list := owned().duplicate()
 	list.append(source_id)
-	s.rabbit_tails = list
+	s[config().key] = list
 	_apply_capacity(true)
-	sec.commit(s, "Swamp Rabbit tail! One more sprint ring.")
-	sec.toast("Swamp Rabbit tail", "+1 sprint ring", "Sprint farther. Your energy perks work on every ring.")
+	sec.commit(s, "%s! %s." % [config().name, config().effect])
+	sec.toast(config().name, config().effect, config().detail)
 	return true
 
 func buy() -> bool:
@@ -51,17 +57,18 @@ func buy() -> bool:
 	if price < 0 or main == null: return false
 	var s := st()
 	if int(s.get("bucks", 0)) < price:
-		main.msg = "This Swamp Rabbit tail costs %d Rabbit Bucks." % price
+		main.msg = "This %s costs %d Rabbit Bucks." % [config().name, price]
 		return false
-	for i in PRICES.size():
-		var id := "tail_shop_%d" % (i + 1)
+	for i in config().prices.size():
+		var id := "%s_shop_%d" % [config().prefix, i + 1]
 		if id in owned(): continue
 		s.bucks = int(s.get("bucks", 0)) - price
+		s.get_or_add("rabbit_powerup_purchases", []).append(id)
 		return grant(id)
 	return false
 
 func mission_gift(id: String):
-	if id in MISSION_GIFTS: grant("tail_mission_" + id)
+	if id in config().gifts: grant(config().prefix + "_mission_" + id)
 
 func _apply_capacity(fill_new := false):
 	var p = main.me() if main else null
@@ -102,7 +109,7 @@ func _physics_process(dt: float):
 			var n := Node3D.new()
 			add_child(n)
 			n.position = at
-			var icon := rabbit_mesh(n)
+			var icon := pickup_model(n)
 			icon.name = "Rabbit"
 			GLINT.star(n, Vector3.UP * 1.7, Color("a6f0c6"), 700.0, 0.8)
 			GLINT.beam(n, Vector3.ZERO, Color("8de6bd"), 24.0, 700.0)
@@ -110,8 +117,11 @@ func _physics_process(dt: float):
 		pickups[e.id].position = at
 		for r in PARTY.riders(main):  # b52 COLLECT: player 1 or any local co-op rider
 			if sec.can_collect(r) and preload("res://explore/rabbit_ears.gd").reach(r.global_position, at) and grant(e.id):
-				PARTY.announce(main, r, "a Swamp Rabbit tail")
+				PARTY.announce(main, r, "a " + config().name)
 				break
+
+func pickup_model(parent: Node3D) -> Node3D:
+	return rabbit_mesh(parent)
 
 # Side-profile rabbit BODY, with a distinct round cotton tail, shared by pickups and the store.
 static func rabbit_mesh(parent: Node3D, at := Vector3.ZERO, size := 1.0) -> Node3D:

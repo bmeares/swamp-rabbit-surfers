@@ -17,10 +17,14 @@ func run(smoke) -> void:
 	ob.stage = ""
 	s.c.start_quest("q_mike_pizza")
 	var g = host.lifestyle.guide
+	var mission_summary: String = s.c.mission_text()
+	var mission_key: String = g._objective_key(mission_summary)
 	s.root.size = Vector2i(1280, 800)
 	g.peek()
-	await s.settle(0.6)
-	s.check(g.panel.visible and not g.obj_panel.visible, "objective: the mission card peeks first, no line under it")
+	# The prior module's card can still be visible. Wait for this objective's
+	# refresh and automatic peek before advancing its timer to test the fade.
+	var peeked: bool = await s.until(func(): return g.objective_key == mission_key and g.summary == mission_summary and g.card.text != "" and g.panel.visible and g.panel.modulate.a > 0.9 and not g.obj_panel.visible, 3.0)
+	s.check(peeked, "objective: the mission card peeks first, no line under it")
 	g.peek_t = g.PEEK_S + 0.1
 	var up: bool = await s.until(func(): return g.obj_panel.visible and g.obj_panel.modulate.a > 0.9, 4.0)
 	s.check(up and not g.panel.visible and g.obj_line.text != "", "objective: one line stays after the card fades (%s)" % g.obj_line.text)
@@ -69,4 +73,43 @@ func run(smoke) -> void:
 		s.check(not is_instance_valid(sb) or sb.is_queued_for_deletion() or not sb.is_inside_tree(), "scrapbook: B closes it")
 	host.menus.close_pause()
 	await s.frames(2)
+	var map = host.map
+	var controller = s.root.get_node("ControllerUI")
+	var was_touch: bool = map._mobile
+	var was_pad: bool = controller.pad_active
+	var was_device: int = controller._menu_device
+	var was_host_device: int = Engine.get_meta("coop_host_device", -1)
+	var prompts: Script = load("res://ui/input_prompts.gd")
+	var was_prompt: String = prompts.last_device
+	var hud: Node = host.get_node("HUD")
+	var was_hud_device: String = hud.device
+	map._mobile = true
+	map.focus = Vector2.ZERO
+	map.show()
+	# Exercise the opening-frame race: do not process a frame before the first axis.
+	for axis in [JOY_AXIS_LEFT_X, JOY_AXIS_RIGHT_Y]:
+		var start: Vector2 = map.center()
+		var motion := InputEventJoypadMotion.new()
+		motion.axis = axis
+		motion.axis_value = 0.8
+		Input.parse_input_event(motion)
+		Input.flush_buffered_events()
+		await s.frames(4)
+		var panned: bool = map.center().distance_to(start) > 0.1
+		if not (map.pad_ui.visible and panned):
+			print("MAP_UX_STATE axis=", axis, " hints=", map.pad_ui.visible, " pad=", controller.pad_active, " axes=", map._pad_axes, " center=", map.center(), " before=", start)
+		s.check(map.pad_ui.visible and panned, "touchscreen map: joystick %d pans with controller hints" % axis)
+		motion.axis_value = 0.0
+		Input.parse_input_event(motion)
+		Input.flush_buffered_events()
+		await s.frames(2)
+	map.hide()
+	map._mobile = was_touch
+	controller.pad_active = was_pad
+	controller._menu_device = was_device
+	prompts.last_device = was_prompt
+	hud.device = was_hud_device
+	if was_host_device < 0 and Engine.has_meta("coop_host_device"):
+		host.coop._widen_p1()
+		Engine.remove_meta("coop_host_device")
 	host.save.quests = {}

@@ -89,6 +89,7 @@ func shop_bought() -> int:
 	return owned().filter(func(k): return str(k).begins_with("shop_")).size()
 
 func next_price() -> int:  # -1 when all three are sold
+	if count() >= TOTAL: return -1
 	var prices: Array = shop.get("prices", [300, 600, 900])
 	var i := shop_bought()
 	return int(prices[i]) if i < prices.size() else -1
@@ -102,6 +103,7 @@ func buy() -> bool:
 		main.msg = "The Ear Keeper smiles: \"That one's %d Rabbit Bucks, hon.\"" % price
 		return false
 	s.bucks = int(s.get("bucks", 0)) - price
+	s.get_or_add("rabbit_powerup_purchases", []).append("shop_%d" % (shop_bought() + 1))
 	grant("shop_%d" % (shop_bought() + 1))
 	return true
 

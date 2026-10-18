@@ -160,8 +160,57 @@ func run(smoke) -> void:
 	var travel_option: Node=host.map.pin_card.find_child("Travel",true,false)
 	s.check(not host._travel_allowed(host.multiplayer.get_unique_id()) and not host.travel.visible and travel_option!=null and not travel_option.visible,"active missions hide trail fast travel and the map's travel button")
 	host.map._set_pending(Vector2.INF,"")
+	await _powerup_shop()
 
 	s.fresh_story_save()
+
+func _powerup_shop():
+	s.fresh_story_save()
+	for key in ["rabbit_legs", "rabbit_tails", "rabbit_ears", "rabbit_powerup_purchases"]: host.save.erase(key)
+	host.save.bucks = 400
+	host.save.quests = {"q_steve_concert": {"step": 1, "n": 0.0, "v": 66}}
+	var was_processing: bool = c.is_physics_processing()
+	c.set_physics_process(false)
+	var legs: Node = host.get_tree().get_first_node_in_group("rabbit_legs")
+	if not s.check(legs != null, "Swamp Rabbit Legs are live in the exploration world"):
+		c.set_physics_process(was_processing)
+		return
+	legs.mission_gift("q_mike_pizza")
+	c._quest_tick(host.me(), 0.01)
+	s.check(legs.count() == 1 and not c.powerup_purchased() and int(host.save.quests.q_steve_concert.step) == 1, "a free mission pair does not satisfy Steve's paid shop lesson")
+	host.map.hide()
+	s.clear_ui()
+	host.menus.open_pause()
+	await s.frames(1)
+	var shortcut: Node = host.menus.pause_ui.find_child("ReedyRidesButton", true, false) if host.menus.pause_ui else null
+	if s.check(shortcut != null, "pause Game has a prominent Reedy Rides shop button"):
+		shortcut.pressed.emit()
+		await s.frames(1)
+		var store: Node = host.lifestyle.panel
+		if s.check(store != null and store.name == "ReedyRides", "Reedy Rides opens during an active story mission"):
+			s.check(store.category == "Gear" and store.CATEGORIES.slice(0, 2) == ["Gear", "Vehicles"] and store.items[0].kind == "legs", "shop opens on Gear with Vehicles second and Legs ready to buy")
+			store.purchase.pressed.emit()
+			c._quest_tick(host.me(), 0.01)
+			s.check(legs.count() == 2 and int(host.save.bucks) == 150 and int(host.save.quests.q_steve_concert.step) == 2, "buying the first 250-Buck pair advances Steve to his final conversation")
+	host.lifestyle.close_panel()
+	if host.menus.pause_ui: host.menus.close_pause()
+	var rows: Array = s.raw("res://explore/secrets.json").legs
+	var clear := true
+	for row in rows:
+		var at := Vector2(row.pos[0], row.pos[2])
+		clear = clear and host.FOCUS.contains(at) and not s.w._wet_at(at) and s.w._poly_at(at).is_empty()
+	s.check(rows.size() == 3 and clear, "all three world pairs stand on dry reachable ground outside buildings")
+	for key in ["rabbit_legs", "rabbit_tails", "rabbit_ears", "rabbit_powerup_purchases"]: host.save.erase(key)
+	legs._apply_capacity()
+	var progression: Node = host.lifestyle.progression
+	var before_owned: Array = host.save.owned.duplicate()
+	host.save.owned = ["jetpack"] + progression.FUEL_TIERS
+	progression.apply(host.me())
+	var top: Dictionary = progression.item("perk_swamp_tank_4")
+	s.check(progression.FUEL_TIERS.size() == 4 and is_equal_approx(host.me().gear_fuel, 0.65) and is_equal_approx(host.me().gear_fuel * host.me().gear_climb_fuel, 0.30) and progression.lock_reason(top, {"owned": ["jetpack", "perk_swamp_tank"]}).contains("Tier 3"), "four Flight Reserve tiers improve climb efficiency while preserving cruise and purchase order")
+	host.save.owned = before_owned
+	progression.apply(host.me())
+	c.set_physics_process(was_processing)
 
 func _reset(done: Array):
 	s.fresh_story_save()

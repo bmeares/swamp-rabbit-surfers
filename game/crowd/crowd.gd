@@ -11,6 +11,7 @@ extends Node3D
 const GEO = preload("res://crowd/geo.gd")
 const CONTENT = preload("res://content/content.gd")  # static npc_body(): the NPC library dresser
 const PLAYER = preload("res://player/player.gd")      # WHEEL_R, rider paths
+const LOCOMOTION = preload("res://player/locomotion.gd")
 const ENV = preload("res://world/env.gd")
 const LOD = preload("res://crowd/crowd_lod.gd")
 
@@ -1402,6 +1403,7 @@ func build(type: String) -> Node3D:
 						sk.find_bone("crank"), h if wf >= 0 and sk.get_bone_parent(wf) == h else -1])
 			if not rigs.is_empty():
 				n.set_meta("vrigs", rigs)
+				if type == "skater": _fit_skater(n, rigs)
 		if type == "trishaw":  # two NPC passengers side by side on the bench, pelvis at the trishaw `seat` height
 			var sits := []
 			var st: Vector3 = PLAYER.trishaw_seat()
@@ -1460,6 +1462,29 @@ static func _box(size: Vector3, at: Vector3, c: Color, cyl := false) -> MeshInst
 	return m
 
 const KIND_ID := {"trail": 1, "sidewalk": 2, "bike": 3}
+
+# Install on each rider LOD once, when the pooled visual is built. Like the player,
+# the single skate model follows the full-detail rider after its skeleton updates.
+# Keeping the connection on that skeleton also stops updates while the pool is detached.
+func _fit_skater(n: Node3D, rigs: Array):
+	var riders := []
+	for ap: AnimationPlayer in n.get_meta("aps", []):
+		var bones := ap.get_node(ap.root_node).find_children("*", "Skeleton3D", true, false)
+		if bones.is_empty(): continue
+		var rider: Skeleton3D = bones[0]
+		LOCOMOTION.install(ap, rider)
+		riders.append(rider)
+	for i in mini(riders.size(), rigs.size()):
+		var rider: Skeleton3D = riders[i]
+		var skates: Skeleton3D = rigs[i][0]
+		var follow := _sync_skater_feet.bind(rider, skates)
+		if not rider.skeleton_updated.is_connected(follow): rider.skeleton_updated.connect(follow)
+	n.set_meta("skate_riders", riders)
+
+func _sync_skater_feet(rider: Skeleton3D, skates: Skeleton3D):
+	if is_instance_valid(rider) and is_instance_valid(skates) and rider.is_inside_tree() and skates.is_inside_tree():
+		PLAYER.sync_skate_feet(rider, skates)
+
 static func _line_key(a: Dictionary) -> int:
 	return KIND_ID.get(a.kind, 0) << 24 | int(a.li)
 
@@ -1472,11 +1497,14 @@ func _pose(a: Dictionary, dt: float, d := 0.0):
 	if clip == "":
 		match a.type:
 			"jogger": clip = "run" if moving else "idle"
-			"skater": clip = "skate" if moving else "idle"
+			"skater": clip = "motion/skate" if moving else "motion/skate_stand"
 			"cyclist", "ebike", "trishaw": clip = "idle" if not moving else ("coast" if a.coast else "pedal")
 			_: clip = "walk" if moving else "idle"
 	if a.hold != "": clip = a.hold
 	for ap: AnimationPlayer in n.get_meta("aps"):
+		if a.type == "skater":
+			if moving and a.hold == "" and a.v > PLAYER.MODES.skates.speed * 1.12: clip = "motion/skate_sprint"
+			ap.speed_scale = clampf(a.v / (PLAYER.SKATE_SPRINT_REF if clip == "motion/skate_sprint" else PLAYER.SKATE_REF), 0.55, 1.35) if clip in ["motion/skate", "motion/skate_sprint"] else 1.0
 		if ap.has_animation(clip) and ap.current_animation != clip:
 			ap.play(clip, 0.3)
 	for ap: AnimationPlayer in n.get_meta("dog", []):

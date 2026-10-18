@@ -385,6 +385,8 @@ func apply_volumes():
 		if i >= 0:
 			AudioServer.set_bus_volume_db(i, linear_to_db(maxf(vol[k], 0.0001)))
 			AudioServer.set_bus_mute(i, vol[k] <= 0.001)
+	if music != null:
+		music.apply_volume_settings()
 
 func set_volume(k: String, v: float):
 	vol[k] = clampf(v, 0.0, 1.0)

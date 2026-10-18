@@ -7,6 +7,28 @@ extends RefCounted
 const ROUTE := [Vector2(-40, 49), Vector2(36, -210), Vector2(116, -326), Vector2(-108, -151), Vector2(-700, 300), Vector2(-321, 905), Vector2(400, 300), Vector2(900, -150), Vector2(-40, 49)]
 const SECONDS := 30.0
 
+class HandoffWorld extends Node3D:
+	var _built := {Vector2i.ZERO: true}
+	var _cur := {}
+	func _cm_item(): pass
+	func _tile_surface_commit(): pass
+	func _trees_emit(): pass
+
+func check_handoff(s):
+	var world := HandoffWorld.new()
+	var layer = load("res://world/srt_layer.gd").new(world, "main_st")
+	world._cur = {"k":Vector2i.ZERO,"i":0,"items":[world._tile_surface_commit,world._trees_emit]}
+	var waits: bool = not layer.tile_ready(Vector2i.ZERO)
+	world._cur.items = [world._cm_item,world._trees_emit]
+	waits = waits and not layer.tile_ready(Vector2i.ZERO)
+	world._cur.i = 1
+	var handed: bool = layer.tile_ready(Vector2i.ZERO)
+	world._cur.items.append(world._cm_item)
+	world._cur.i = 2
+	s.check(waits and handed and layer.tile_ready(Vector2i.ZERO), "Main St stand-in yields after ground uploads and stays hidden during furniture uploads")
+	layer.free()
+	world.free()
+
 func work_summary(w) -> String:
 	var ranked := []
 	for kind in w.stream_plan_metrics.get("work",{}):
@@ -24,9 +46,12 @@ static func _ground_sample(host: Node, rider: Node3D) -> Dictionary:
 	return {"xz":xz,"rider_y":position.y,"ground_y":support.y,"below":position.y < support.y - 3.0}
 
 func run(s) -> void:
+	check_handoff(s)
 	var host: Node = s.host
 	var w: Node = s.w
 	var p: Node3D = host.me()
+	var street_layer = w.main_st_layer
+	s.check(street_layer != null and not street_layer._segs.is_empty(), "Main St has persistent surface coverage while detailed tiles load")
 	w.slow_steps.clear()
 	w.stream_plan_metrics["work"]={}
 	host.lifestyle.director.set_process(true)

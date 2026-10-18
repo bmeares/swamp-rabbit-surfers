@@ -260,6 +260,8 @@ func _ready():
 func build():
 	for c in get_children():
 		c.free()
+	srt_layer = null
+	main_st_layer = null
 	lamp_grid.clear(); lamp_pool.clear(); cobra_grid.clear(); cobra_pool.clear(); seats.clear(); food_trucks.clear(); market_tents.clear(); bcycle_docks.clear(); bcycle_refs.clear(); counters.clear(); leaf_cells.clear(); porch_grid.clear(); porch_pool.clear(); house_porch.clear(); house_counts.clear(); _house_spots.clear(); _emissive.clear(); night_on = false; _night_level = 0.0; _night_emissive_last = -1.0; night_emissive_update_count = 0; slides.clear(); elevators.clear(); trail_bridges.clear(); span_decks.clear(); berm = {}; _berm_rect = Rect2(); _berm_grass.clear(); trail_gates.clear(); kiosks.clear(); jets.clear(); path_lights = 0; windsocks.clear(); anchors.clear()
 	river_gaps = 0; _river_x.clear()
 	nature.clear(); forest.clear(); _imps.clear(); _inv_cells.clear(); props.clear(); bld_spots.clear(); kit.clear(); seg_grid.clear(); bld_grid.clear(); stats.clear()
@@ -713,7 +715,7 @@ const BC_SKIP := ["terrain", "landmarks", "_glbs", "anchors", "bells", "_emissiv
 	"_snow_last", "load_progress", "slow_steps", "_bc_rec", "_bc_journal", "_bc_path", "bc_stats", "season", "night_on",
 	"_seasoned", "_falls_h", "_falls_inv", "_bench_segs", "_bench_grid", "_bench_rect", "_kind_re", "pump_budget_ms", "_forest_trunk", "_tdup", "_dt_ready_c",
 	"_bc_objs", "_bc_oid", "_bc_fail", "_bc_dec_objs", "_bc_io", "_bc_tasks", "_sig_grid", "_trail_segs", "world_json", "dt_decks", "_dt_fill_q", "_river_x", "_ways", "_bc_late", "far_field", "srt_layer", "_mv_pos", "_mv_vel", "_glb_warm", "_lod_pairs", "_far_off", "_pre_inst", "b32_off", "_dt_held", "_poly_tris", "_free_tasks", "_glb_scan_at", "_glb_scan_skip", "_glb_scan_due", "_glb_inst_seen",
-	"_liberty_nodes", "_liberty_mat", "_river_seg", "_falls_plant", "_string_lights", "paperclip", "_hero_shrunk", "_hero_cull"]
+	"_liberty_nodes", "_liberty_mat", "_river_seg", "_falls_plant", "_string_lights", "paperclip", "_hero_shrunk", "_hero_cull", "main_st_layer", "_surface_memo", "_surface_memo_active"]
 var _bc_path := ""
 var _bc_rec := false
 var _bc_journal := []   # [method, args, node] node-making calls made during the cached span
@@ -1330,7 +1332,7 @@ var _stream_plan_later_size := -1
 var stream_plan_metrics := {"calls": 0, "replans": 0, "skips": 0, "candidate_checks": 0}
 var pump_budget_ms := STREAM_BUDGET_MS  # main raises it while a loading screen is up (Continue / New game)
 var _queue := []       # [distance, tile] waiting, nearest first
-const HURRY_MS := 2.0  # pump budget while the tiles round the rider (STREAM_NEAR) are still queued: after a teleport
+const HURRY_MS := 4.0  # tile work can use the existing urgent frame allowance; all producers still share this cap
 var _hurry_left := 0   # queued tiles within STREAM_NEAR of a focus point (the queue is nearest first)
 var _pump_spent := false  # the last _pump used its whole budget (_stream_glbs then leaves its instantiate to a calmer frame)
 var _ring_built := false  # the launch's synchronous first ring was built (a later teleport queues instead)
@@ -1349,6 +1351,7 @@ static var pump_prof: bool = "--pump-prof" in OS.get_cmdline_user_args()  # b40 
 var _mv_pos := Vector2.INF  # the rider's xz and velocity at the last plan (INF: no rider)
 var _mv_vel := Vector2.ZERO
 var srt_layer: Node3D = null
+var main_st_layer: Node3D = null
 func _stream_motion():
 	_mv_pos = Vector2.INF
 	_mv_vel = Vector2.ZERO
@@ -1394,6 +1397,12 @@ func stream(focus: Array, budget_ms := STREAM_BUDGET_MS):
 		add_child(srt_layer)
 		if budget_ms < 0.0:
 			srt_layer.build_all()
+	if main_st_layer == null and not server and not _passes.is_empty():
+		main_st_layer = preload("res://world/srt_layer.gd").new(self, "main_st")
+		main_st_layer.setup(RANGE.roads, Y.roads)
+		main_st_layer.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(main_st_layer)
+		if budget_ms < 0.0: main_st_layer.build_all()
 	_stream_motion()
 	var focus_key: Array[Vector2i] = []
 	for p: Vector2 in focus:
@@ -1476,9 +1485,18 @@ func ring_progress(xz: Vector2, r := 450.0, glbs := true) -> float:
 			if _later.has(k) and _tile_dist(k, [xz]) < r:
 				want += 1
 				have += int(_built.has(k) and not (not _cur.is_empty() and _cur.k == k))
-	for e in (_glbs if glbs else []):
+	for e in _glbs:
 		var c: Vector3 = e[0].global_position if e[0].is_inside_tree() else e[0].position
-		if Vector2(c.x, c.z).distance_to(xz) < minf(e[3], r):
+		# The gorge replaces a hole in Terrain3D. Its origin can be outside the
+		# tiny landing ring even when the landing itself is on that ground.
+		# Count it as collision, including during the mandatory (glbs=false)
+		# wait; optional scenery's timeout must never uncover the terrain hole.
+		var required_ground := false
+		if e[0] == landmarks.get("falls_park") and falls != null:
+			var local: Vector3 = falls.affine_inverse() * Vector3(xz.x, c.y, xz.y)
+			var point := Vector2(local.x, local.z)
+			required_ground = point.distance_to(point.clamp(-FALLS_HALF, FALLS_HALF)) <= r
+		if required_ground or (glbs and Vector2(c.x, c.z).distance_to(xz) < minf(e[3], r)):
 			want += 1
 			have += int(not e[1].is_empty())
 	return 1.0 if want == 0 else float(have) / want
@@ -3205,11 +3223,29 @@ func _walk_merge(k: Vector2i, state, rows: Array, i: int, changed: bool):
 # A tile's items to run: its deferred emitters, the cached ones replaced by one load when its meshes are on disk.
 func _tile_items(k: Vector2i) -> Array:
 	if _cache_dir == "" or not _cache_man.has(k):
-		return _later[k].duplicate()
+		var surfaces := []
+		var details := []
+		for item: Callable in _later[k]:
+			if item.get_method() in ["_ribbon_emit", "_polys_emit", "_water_emit", "_marks_emit"]:
+				surfaces.append(item)
+			else: details.append(item)
+		# Upload the ground before trees, furniture and building decoration.
+		surfaces.append(_tile_surface_commit.bind(k))
+		surfaces.append_array(details)
+		return surfaces
 	var out := [_cache_load.bind(k)]
 	for f: Callable in _later[k]:
 		if f.get_method() not in CACHED_EMIT:
 			out.append(f)
+	return out
+
+func _tile_surface_commit(k: Vector2i) -> Array:
+	if _cm_sync:
+		_commit(k)
+		return []
+	var out := []
+	for key in sts.keys():
+		if sts[key][4] == k: out.append(_cm_item.bind(_cm_new(key)))
 	return out
 
 func _cache_queue(k: Vector2i):  # a tile finished its first build: its meshes to save
@@ -4512,6 +4548,26 @@ func _nearest(pts: Array, c: Vector2) -> Vector2:
 			best = p
 	return best
 
+# Authored plazas commonly have their collider/rendered floor at local Y=0,
+# exactly where their flattened terrain is placed. Move the complete landmark
+# (including its collider, furniture and skirts) a small paving thickness above
+# that ground rather than letting two surfaces share a depth value.
+const LM_GROUND_CLEARANCE := 0.04
+var _lm_ground_lifts := {}
+func _lm_ground_lift(id: String) -> float:
+	if not _lm_ground_lifts.has(id):
+		var lift := 0.0
+		var spec: Dictionary = preload("res://world/landmark_skirts.gd").SPECS.get(id,{})
+		if not spec.is_empty() and absf(float(spec.get("y",1.0))) < LM_GROUND_CLEARANCE:
+			lift = LM_GROUND_CLEARANCE
+		var path := "res://assets/v2/landmarks/%s_layout.json" % id
+		if FileAccess.file_exists(path):
+			var layout = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if layout is Dictionary and (layout.has("terrain_flat_pads_godot_m") or layout.has("terrain_flat_pad_godot_m")):
+				lift = LM_GROUND_CLEARANCE
+		_lm_ground_lifts[id] = lift
+	return float(_lm_ground_lifts[id])
+
 func _lm_xf(lm) -> Transform3D:
 	# heading clockwise from north; model front is -Z
 	var h: float = lm.heading_deg
@@ -4539,6 +4595,8 @@ func _lm_xf(lm) -> Transform3D:
 		var lv := span_levels(lm, xf)
 		xf.origin.y = (lv.x + lv.y) * 0.5 + 0.35
 		xf.basis = xf.basis * Basis(Vector3.BACK, atan2(lv.y - lv.x, float(lm.span_m)))  # +X (the T1 end) rises by T1 - T0
+	else:
+		xf.origin.y += _lm_ground_lift(str(lm.id))
 	return xf
 
 # b40 BRIDGES: a landmark deck's end tops (x: the -X end, y: the +X end). path_grade.py's span_deck_levels: each end on its
@@ -4574,6 +4632,17 @@ func surface_y(p: Vector2, under := false) -> float:
 		return grade.x
 	var ordinary := _surface_y_ungraded(p, under)
 	return lerpf(ordinary, grade.x, grade.y) if grade.y > 0.0 else ordinary
+
+# A single synchronous ground-emitter slice revisits shared ribbon corners and
+# terrain knots many times. Sample each once in that slice; discard everything
+# before yielding, when streamed foundations/decks are allowed to change.
+var _surface_memo := {}
+var _surface_memo_active := false
+func _surface_sample(p: Vector2, under := false) -> float:
+	if not _surface_memo_active: return surface_y(p,under)
+	var key := Vector3(p.x,1.0 if under else 0.0,p.y)
+	if not _surface_memo.has(key): _surface_memo[key]=surface_y(p,under)
+	return float(_surface_memo[key])
 
 func _surface_y_ungraded(p: Vector2, under := false) -> float:
 	if paperclip != null and paperclip.rect.has_point(p):  # b41 TRAIL3: the Paperclip deck's bed (its own collider)
@@ -8745,10 +8814,10 @@ func _rv(st: SurfaceTool, q: Vector2, u: float, v: float, code: float, wd: float
 	st.set_uv(Vector2(u, v))
 	st.set_uv2(Vector2(code, wd))
 	var vertex_up := _falls_sidewalk_lift(q) if not under and absf(up-Y.sidewalk) < 0.0001 else up
-	var vertex := _at(q, vertex_up, under)
+	var vertex := Vector3(q.x,_surface_sample(q,under)+vertex_up,q.y)
 	if st.get_meta("water_ribbon",false):
 		# A river follows its bed, never a pedestrian deck or stair registered
-		# above it. surface_y() selects those walkable surfaces for characters.
+		# above it. _surface_sample() selects those walkable surfaces for characters.
 		vertex.y = terrain.height(q.x,q.y)+vertex_up
 		if st.get_meta("river_flat", false):
 			vertex.y = _river_level(q) + vertex_up
@@ -8768,11 +8837,11 @@ func _rv(st: SurfaceTool, q: Vector2, u: float, v: float, code: float, wd: float
 		var off := up - Y.trail
 		var dl := _deck_end_lift(q) if not _span_geo.is_empty() else -1.0
 		if dl >= 0.0:  # within DECK_BLEND of a landmark deck's end: meets its top flush, easing to the usual lift
-			vertex.y = surface_y(q,under) + dl + off
+			vertex.y = _surface_sample(q,under) + dl + off
 		elif not _trail_x.is_empty():
 			var xl := _trail_x_lift(q)
 			if xl >= 0.0:  # over / into a street crossing: eased to the road
-				vertex.y = surface_y(q,under) + xl + off
+				vertex.y = _surface_sample(q,under) + xl + off
 	elif not under and _drape_v >= 0.0 and absf(up-(Y.trail+0.02)) < 0.0001:  # a trail junction patch: 2 cm over the ribbon
 		# b36: patch and ribbon both on the terrain triangles there (_drape, _tj_near), so the 2 cm is real
 		var base := Y.trail
@@ -8783,11 +8852,11 @@ func _rv(st: SurfaceTool, q: Vector2, u: float, v: float, code: float, wd: float
 			var xl2 := _trail_x_lift(q)
 			if xl2 >= 0.0:
 				base = xl2
-		vertex.y = surface_y(q) + base + 0.02
+		vertex.y = _surface_sample(q) + base + 0.02
 	elif under and absf(up-Y.shoulder) < 0.006 and not _trail_x.is_empty():
 		var xs := _trail_x_lift(q)  # b36: beside a crossing's ramp the crushed-stone shoulder stays under the trail's edge
 		if xs >= 0.0:
-			vertex.y = surface_y(q,under) + minf(up, xs - 0.045)  # (1.5 cm under the street where it reaches one)
+			vertex.y = _surface_sample(q,under) + minf(up, xs - 0.045)  # (1.5 cm under the street where it reaches one)
 	st.add_vertex(vertex)
 
 func _bridge8_trail_vertex_y(q: Vector2, ordinary_y: float) -> float:
@@ -8862,16 +8931,19 @@ func _tri_terrain_grid(st: SurfaceTool, a: Array, b: Array, c: Array, up: float,
 		exact = true
 	var p1: Vector2 = b[0]
 	var p2: Vector2 = c[0]
-	var h0 := surface_y(p0,under)
-	var h1 := surface_y(p1,under)
-	var h2 := surface_y(p2,under)
-	if planarity:
-		_parking_terrain_fit(st,a,b,c,up,under,exact,h0,h1,h2)
+	var h0 := _surface_sample(p0,under)
+	var h1 := _surface_sample(p1,under)
+	var h2 := _surface_sample(p2,under)
+	if planarity or exact or (not under and up <= Y.roads + JUNCTION_LIFT):
+		# Four probes can miss an entire 4 m terrain ridge between them. A
+		# road only 25 mm above grass needs a bound over every crossed cell,
+		# as do layers explicitly required to follow the terrain exactly.
+		_parking_terrain_fit(st,a,b,c,up,under,exact,h0,h1,h2,planarity)
 		return
-	var error := absf(surface_y((p0+p1)*.5,under)-(h0+h1)*.5)
-	error = maxf(error,absf(surface_y((p1+p2)*.5,under)-(h1+h2)*.5))
-	error = maxf(error,absf(surface_y((p2+p0)*.5,under)-(h2+h0)*.5))
-	error = maxf(error,absf(surface_y((p0+p1+p2)/3.0,under)-(h0+h1+h2)/3.0))
+	var error := absf(_surface_sample((p0+p1)*.5,under)-(h0+h1)*.5)
+	error = maxf(error,absf(_surface_sample((p1+p2)*.5,under)-(h1+h2)*.5))
+	error = maxf(error,absf(_surface_sample((p2+p0)*.5,under)-(h2+h0)*.5))
+	error = maxf(error,absf(_surface_sample((p0+p1+p2)/3.0,under)-(h0+h1+h2)/3.0))
 	# b36: in a trail crossing's core road, paint and trail lie 3 cm apart: there every layer follows the terrain triangles
 	# exactly (an 18 mm chord on each would eat the gap and flicker)
 	if error < .001 or error <= .018 and not exact and (_trail_x.is_empty() or not _xing_exact((p0+p1+p2)/3.0)) and not (under and _tj_near((p0+p1+p2)/3.0)):
@@ -8909,7 +8981,7 @@ func _tri_terrain_grid(st: SurfaceTool, a: Array, b: Array, c: Array, up: float,
 # Visit each occupied terrain cell once. Splitting the growing polygon list
 # against every global grid line rescanned all earlier cells, making a large
 # county triangle a hundreds-of-milliseconds streaming item.
-func _parking_terrain_fit(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool, exact: bool, h0: float, h1: float, h2: float):
+func _parking_terrain_fit(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool, exact: bool, h0: float, h1: float, h2: float, report_parking := true):
 	var p0: Vector2=a[0]
 	var ab: Vector2=b[0]-p0
 	var ac: Vector2=c[0]-p0
@@ -8920,6 +8992,25 @@ func _parking_terrain_fit(st: SurfaceTool, a: Array, b: Array, c: Array, up: flo
 	var origin: Vector2=terrain.origin
 	var min_x := minf(p0.x,minf(b[0].x,c[0].x))
 	var max_x := maxf(p0.x,maxf(b[0].x,c[0].x))
+	var tolerance := 0.0001 if exact else PARKING_PLANAR_ERROR
+	if not report_parking:
+		# Certify a planar street against every surrounding terrain knot
+		# before allocating clipped polygons. This is conservative (it may
+		# inspect knots just outside the triangle), and a planar difference
+		# attains its extrema at the terrain triangle's vertices.
+		var min_z := minf(p0.y,minf(b[0].y,c[0].y))
+		var max_z := maxf(p0.y,maxf(b[0].y,c[0].y))
+		var planar := true
+		for ci in range(floori((min_x-origin.x)/cell),ceili((max_x-origin.x)/cell)+1):
+			for cj in range(floori((min_z-origin.y)/cell),ceili((max_z-origin.y)/cell)+1):
+				var p := origin+Vector2(ci,cj)*cell
+				if absf(_surface_sample(p,under)-h0-gradient.dot(p-p0)) > tolerance:
+					planar=false
+					break
+			if not planar: break
+		if planar:
+			_tri(st,a,b,c,up,under)
+			return
 	var fitted := []
 	var heights := {p0:h0,b[0]:h1,c[0]:h2}
 	var maximum := 0.0
@@ -8942,15 +9033,16 @@ func _parking_terrain_fit(st: SurfaceTool, a: Array, b: Array, c: Array, up: flo
 				if half.size()<3: continue
 				fitted.append(half)
 				saved+=half.size()-2
-				if exact or maximum>PARKING_PLANAR_ERROR: continue
+				if maximum>tolerance: continue
 				for v in half:
 					var p: Vector2=v[0]
-					if not heights.has(p): heights[p]=surface_y(p,under)
+					if not heights.has(p): heights[p]=_surface_sample(p,under)
 					maximum=maxf(maximum,absf(float(heights[p])-h0-gradient.dot(p-p0)))
-	if not exact and maximum<=PARKING_PLANAR_ERROR:
+	if maximum<=tolerance:
 		_tri(st,a,b,c,up,under)
-		_parking_fit_worst=maxf(_parking_fit_worst,maximum)
-		_parking_fit_saved+=saved
+		if report_parking:
+			_parking_fit_worst=maxf(_parking_fit_worst,maximum)
+			_parking_fit_saved+=saved
 	else:
 		for half in fitted:
 			for i in range(1,half.size()-1): _tri(st,half[0],half[i],half[i+1],up,under)
@@ -9306,6 +9398,14 @@ const ITEM_US := 1000
 # long street was 30-235 ms). The segment's pieces are kept in _re_pieces between the slices.
 var _re_pieces := {}  # Vector3i(pass, line, segment) -> the pieces of a segment being emitted over several slices
 func _ribbon_emit(pi: int, recs: PackedInt32Array, resume := 0) -> Array:
+	_surface_memo.clear()
+	_surface_memo_active=true
+	var next := _ribbon_emit_run(pi,recs,resume)
+	_surface_memo_active=false
+	_surface_memo.clear()
+	return next
+
+func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 	var t_start := Time.get_ticks_usec()
 	var kind: String = _passes[pi][0]
 	var lines: Array = _passes[pi][1]
@@ -9473,11 +9573,11 @@ func _ribbon_emit(pi: int, recs: PackedInt32Array, resume := 0) -> Array:
 func _quad(st: SurfaceTool, r0: Array, r1: Array, l1: Array, l0: Array, up: float, under: bool, depth: int, walkable: bool, raised := false):
 	if depth > 0:
 		var c: Vector2 = (r0[0] + r1[0] + l1[0] + l0[0]) / 4.0
-		var h0 := surface_y(r0[0],under)
-		var h1 := surface_y(r1[0],under)
-		var h2 := surface_y(l1[0],under)
-		var h3 := surface_y(l0[0],under)
-		var split := absf(surface_y(c,under)-(h0+h1+h2+h3)*.25) > (.045 if walkable else .12)
+		var h0 := _surface_sample(r0[0],under)
+		var h1 := _surface_sample(r1[0],under)
+		var h2 := _surface_sample(l1[0],under)
+		var h3 := _surface_sample(l0[0],under)
+		var split := absf(_surface_sample(c,under)-(h0+h1+h2+h3)*.25) > (.045 if walkable else .12)
 		if walkable and not split:
 			# A terrain saddle can pass the quad-centre test while the diagonal
 			# or a long outer edge floats above the physical 4 m DEM triangles.
@@ -9485,14 +9585,14 @@ func _quad(st: SurfaceTool, r0: Array, r1: Array, l1: Array, l0: Array, up: floa
 			var heights := [h0,h1,h2,h3]
 			for pair in [[0,1],[1,2],[2,3],[3,0],[0,2]]:
 				var edge: Vector2 = (corners[pair[0]]+corners[pair[1]])*.5
-				if absf(surface_y(edge,under)-(heights[pair[0]]+heights[pair[1]])*.5) > .045:
+				if absf(_surface_sample(edge,under)-(heights[pair[0]]+heights[pair[1]])*.5) > .045:
 					split = true
 					break
 			if not split:
 				for tri in [[0,2,1],[0,3,2]]:
 					var centroid: Vector2 = (corners[tri[0]]+corners[tri[1]]+corners[tri[2]])/3.0
 					var tri_height: float = (heights[tri[0]]+heights[tri[1]]+heights[tri[2]])/3.0
-					if absf(surface_y(centroid,under)-tri_height) > .045:
+					if absf(_surface_sample(centroid,under)-tri_height) > .045:
 						split = true
 						break
 		if split:
@@ -9627,6 +9727,14 @@ func _polys(kind: String, polys: Array, up: float, c: Color):
 		per[k].append(i)
 
 func _polys_emit(pi: int, idxs: Array, from := 0, tfrom := 0, parking_pending: Array = []) -> Array:
+	_surface_memo.clear()
+	_surface_memo_active=true
+	var next := _polys_emit_run(pi,idxs,from,tfrom,parking_pending)
+	_surface_memo_active=false
+	_surface_memo.clear()
+	return next
+
+func _polys_emit_run(pi: int, idxs: Array, from: int, tfrom: int, parking_pending: Array) -> Array:
 	var t_start := Time.get_ticks_usec()
 	var P: Array = _passes[pi]
 	for n in range(from, idxs.size()):
@@ -11796,11 +11904,15 @@ func _lm_pad_grade():
 			continue
 		var c := Vector2(float(lm.x), float(lm.z))
 		var h0: float = terrain._base_height(c.x, c.y)
+		# Every triangle under the authored pad must have flat vertices,
+		# including cells straddling its rotated boundary. Flatten a cell
+		# diagonal beyond the pad before beginning the outside feather.
+		var flat_margin := px * sqrt(2.0)
 		var reach := 0.0
 		for r in rects:
 			for k in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]:
 				reach = maxf(reach, k.length())
-		reach += LM_PAD_FEATHER
+		reach += flat_margin + LM_PAD_FEATHER
 		var to_local := Basis(Vector3.UP, deg_to_rad(float(lm.heading_deg)))  # world offset -> model local (the node is Basis(UP, -heading))
 		var lo := Vector2i(((c - Vector2.ONE * reach - origin) / px).floor())
 		var hi := Vector2i(((c + Vector2.ONE * reach - origin) / px).ceil())
@@ -11814,6 +11926,7 @@ func _lm_pad_grade():
 					var dx := maxf(maxf(r.position.x - q.x, q.x - r.end.x), 0.0)
 					var dz := maxf(maxf(r.position.y - q.y, q.y - r.end.y), 0.0)
 					d = minf(d, Vector2(dx, dz).length())
+				d = maxf(0.0,d-flat_margin)
 				if d >= LM_PAD_FEATHER:
 					continue
 				var t := smoothstep(0.0, LM_PAD_FEATHER, d)
@@ -14877,7 +14990,8 @@ func far_radius() -> float:
 	if b32_off or server or trees_legacy or OS.has_feature("mobile") or OS.has_feature("web") or "--no-far-field" in OS.get_cmdline_user_args():
 		return 0.0
 	var r := clampf(float(tier.terrain), 900.0, 1200.0)
-	return r if r > float(tier.stream) + float(tier.hyst) + TILE * 1.42 else 0.0
+	# High/Ultra also need stand-ins while nearby tiles are still building.
+	return r
 
 var _far_off := false
 func _far_step(dt: float):
@@ -14897,6 +15011,13 @@ func _far_step(dt: float):
 
 var _stream_lane := 0
 var stream_frame_metrics := {"frames":0,"max_us":0,"overruns":0}
+
+func _tile_pump_allowance(remaining: float) -> float:
+	# Urgent frames already reserve 4 ms for all streaming. Let tiles use the
+	# remainder instead of capping them at 2 ms and leaving that allowance idle.
+	var requested := maxf(pump_budget_ms, HURRY_MS) if _hurry_left > 0 else pump_budget_ms
+	return maxf(0.0, minf(requested, remaining))
+
 func _process(dt):
 	if not _boot_complete:
 		return
@@ -14904,6 +15025,7 @@ func _process(dt):
 		return
 	var stream_start:=Time.get_ticks_usec()
 	var frame_budget:=3.0 if Engine.max_fps<=60 else 2.0
+	if _hurry_left > 0: frame_budget = maxf(frame_budget, 4.0)
 	if pump_budget_ms>STREAM_BUDGET_MS*2: frame_budget=pump_budget_ms
 	_stream_t -= dt
 	if _stream_t <= 0.0:
@@ -14927,6 +15049,8 @@ func _process(dt):
 		_stream_glbs(_focus(), -1, -1.0, false)
 		_far_step(dt)
 	elif float(Time.get_ticks_usec()-stream_start)/1000.0 < frame_budget-.15:
+		# A downtown building must not wait six frames for each fill step.
+		if not _dt_fill_q.is_empty(): _dt_fill(.5)
 		_stream_lane=(_stream_lane+1)%6
 		match _stream_lane:
 			0: _walk_step(minf(1.0,frame_budget))
@@ -14940,7 +15064,7 @@ func _process(dt):
 				PerfTelemetry.span_end(&"stream_glbs")
 			5: _far_step(dt*6.0)
 	var remaining:=frame_budget-float(Time.get_ticks_usec()-stream_start)/1000.0
-	if remaining>.15: _pump(minf(pump_budget_ms,remaining))
+	if remaining>.15: _pump(_tile_pump_allowance(remaining))
 	PerfTelemetry.span_end(&"pump")
 	if float(Time.get_ticks_usec()-stream_start)/1000.0 < frame_budget-.15: _cache_step()
 	stream_frame_metrics.frames+=1

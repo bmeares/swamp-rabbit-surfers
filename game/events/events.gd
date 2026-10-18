@@ -393,9 +393,25 @@ func upcoming(n := 3, from_offset := 0, horizon := 400) -> Array:
 
 # --- activation, props ---------------------------------------------------------------------------
 
+func _population_ready() -> bool:
+	var m := main()
+	# Calendar banners can update on the title/loading screen, but placing
+	# geometry there bakes zero/incomplete terrain heights into the batches.
+	return m == null or (m.world_ready and m.has_node("World"))
+
+func _populate_active():
+	if ablate_event_population or not _population_ready(): return
+	for id in active:
+		if not defs.has(id) or props.has(id): continue
+		_gy_cache.clear()
+		_place(id)
+		_batch_props(id)
+		_place_festival_crowd(id)
+
 func refresh():
 	var now := active_now()
 	if now == active:
+		_populate_active()
 		_set_closures()  # b40: a street festival closes its street CLOSE_LEAD_H before it opens (no-op when unchanged)
 		return
 	for id in active.filter(func(x): return x not in now):
@@ -426,12 +442,8 @@ func refresh():
 	active = now.duplicate()
 	_gy_cache.clear()  # FESTPERF: heights can change with the set (Ice on Main's deck)
 	_dyn_props.clear()
+	_populate_active()
 	for id in fresh:
-		if defs.has(id):
-			if not ablate_event_population:
-				_place(id)
-				_batch_props(id)
-				_place_festival_crowd(id)
 		started.emit(id)
 	_set_closures()
 	banner = ""
@@ -1123,7 +1135,8 @@ func _place_festival_crowd(id: String):
 			var side := 1.0 if i % 2 == 0 else -1.0
 			q = sample[0] + facing.orthogonal() * side * rng.randf_range(1.4,5.0) + facing * rng.randf_range(-1.2,1.2)
 			xf = _xf(q,facing)
-			walkers.append({"s": (i+0.5)*length/count, "lane": side*rng.randf_range(1.4,4.5), "speed": rng.randf_range(.75,1.25), "dir": side})
+			walkers.append({"s": (i+0.5)*length/count, "lane": side*rng.randf_range(1.4,4.5), "speed": rng.randf_range(.75,1.25), "dir": side,
+				"phase": (i+0.5)*length/count, "stamp": _clock})
 		else:
 			var c := xz_of(e.place.point,e.place.get("offset"))
 			var angle := TAU * (i + rng.randf_range(-0.25,0.25)) / count
@@ -1227,6 +1240,7 @@ func _update_festival_walkers():
 		var mm: MultiMesh = festival_crowds[id].multimesh
 		for i in route.agents.size():
 			var a: Dictionary = route.agents[i]
+			var elapsed := maxf(0.0, _clock - float(a.get("stamp", _clock)))
 			if cam:
 				var o: Vector3 = festival_crowd_xforms[id][i].origin
 				var d2 := eye.distance_squared_to(Vector2(o.x, o.z))
@@ -1234,11 +1248,16 @@ func _update_festival_walkers():
 					if not a.get("far", false):  # freeze it where it is (speed 0: the shader stops extrapolating)
 						a.far = true
 						mm.set_instance_custom_data(i, Color(float(i)*.7, float(i%150), _clock, 0.0))
+					a.stamp = _clock
 					continue
 				if d2 > WALK_MID * WALK_MID and not mid_turn and not a.get("far", false): continue
 				a.far = false
 			# Ping-pong along the closed street, turning at its ends without teleporting.
-			var distance := fposmod(float(a.s) + _clock * float(a.speed) * float(a.dir), 2.0*float(route.length))
+			# Resume from the frozen route position. Absolute calendar time made
+			# people jump dozens of metres when the player approached them again.
+			a.phase = float(a.get("phase", a.s)) + elapsed * float(a.speed) * float(a.dir)
+			a.stamp = _clock
+			var distance := fposmod(float(a.phase), 2.0*float(route.length))
 			var reverse := distance > float(route.length)
 			if not route.has("cum"): route.cum = cum_len(route.path)
 			var sample: Array = _path_at_fast(route.path, 2.0*float(route.length)-distance if reverse else distance, route.cum)

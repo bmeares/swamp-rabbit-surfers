@@ -47,17 +47,28 @@ func run(s):
 	s.check(not events.root3d.visible and events.process_mode == Node.PROCESS_MODE_DISABLED, "EventProps and Events stop indoors")
 	var other_hidden := true
 	for node in previous:
-		if node != events.root3d: other_hidden = other_hidden and not node.visible and node.process_mode == Node.PROCESS_MODE_DISABLED
-	s.check(other_hidden, "world, secrets, airport, zoo, wildlife and residents are hidden and stopped indoors")
+		if node == main.get_node("World"):
+			other_hidden = other_hidden and node.visible and node.process_mode == Node.PROCESS_MODE_DISABLED
+		elif node != events.root3d: other_hidden = other_hidden and not node.visible and node.process_mode == Node.PROCESS_MODE_DISABLED
+	s.check(other_hidden and home.room.live_windows and home.outside_view.viewport.world_3d == main.get_viewport().find_world_3d(), "cottage windows show the actual static city while outdoor simulation stays stopped")
 	s.check(not is_instance_valid(exterior) or not exterior.visible, "cottage exterior is hidden indoors")
 	p._follow_cam(1.0 / 60)
-	s.check(absf((p.cam_xf.origin.y - p.global_position.y) - 1.62) < 0.002 and absf(p.cam_pitch) < 0.001, "actual indoor camera sits at level eye height (delta %.6f, pitch %.6f)" % [p.cam_xf.origin.y - p.global_position.y, p.cam_pitch])
+	var head: Vector3 = p.rider_skel.global_transform * p.rider_skel.get_bone_global_pose(p.rider_skel.find_bone("head")).origin
+	s.check(p.cam_xf.origin.distance_to(head) < 0.3 and p.cam_xf.origin.y > head.y and absf(p.cam_pitch) < 0.001 and p.visual.visible,
+		"indoor camera sits at its rider's eyes with the body visible (head delta %.3f, pitch %.3f)" % [p.cam_xf.origin.distance_to(head), p.cam_pitch])
 	prompts.last_device = "pad"
 	home.begin_placement()
 	await s.frames(10)
 	var placement = home.placing
 	s.check(is_instance_valid(placement) and life.panel == placement and placement.is_capturing_shoulder_input(), "actual decorating mode owns its panel and shoulder actions")
 	if is_instance_valid(placement):
+		var initial: Transform3D = home.place_cam.transform
+		home.zoom_view(-0.25)
+		home.pan_view(Vector2(80, 20))
+		home.orbit_view(Vector2(90, 15))
+		s.check(not home.place_cam.transform.is_equal_approx(initial) and home.view_controls.distance < home.view_controls.base_distance, "decorating camera can zoom, pan and orbit")
+		home.reset_view()
+		s.check(home.place_cam.transform.is_equal_approx(initial), "Reset view restores the room framing")
 		for resolution in [Vector2i(1280, 800), Vector2i(1152, 720)]:
 			s.root.size = resolution
 			placement._layout()

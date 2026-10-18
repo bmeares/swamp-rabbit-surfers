@@ -41,6 +41,30 @@ vec3 nw_avg(float share) {
 	return vec3(1.0, 0.56, 0.25) * share * 0.8 * on * NW_GAIN;
 }
 
+// Integrate both the pane and its lit state over a pixel. Filtering only the
+// pane mask while choosing one random cell made bright windows blink whenever
+// that pixel crossed a cell boundary. Farther than one cell, use the mean.
+vec3 nw_pixel(vec2 g, vec2 footprint, vec2 lo, vec2 hi, vec2 offset, float seed, float share) {
+	vec2 w = max(footprint, vec2(1e-4));
+	if (max(w.x, w.y) >= 1.0) {
+		return nw_avg(share) * (hi.x - lo.x) * (hi.y - lo.y);
+	}
+	vec2 lower = g - w * 0.5;
+	vec2 upper = g + w * 0.5;
+	vec2 first = floor(lower);
+	vec3 result = vec3(0.0);
+	for (int y = 0; y < 2; y++) {
+		for (int x = 0; x < 2; x++) {
+			vec2 cell = first + vec2(float(x), float(y));
+			vec2 area = max(min(upper, cell + hi) - max(lower, cell + lo), vec2(0.0)) / w;
+			if (area.x * area.y > 0.0) {
+				result += nw_cell(cell + offset, seed, share) * area.x * area.y;
+			}
+		}
+	}
+	return result;
+}
+
 // Soft interior falloff inside a pane (brighter toward the ceiling light, dimmer at the sill); f = fract of the cell
 // coordinate, far = 0 near .. 1 when cells are a few pixels (then a constant, no moire).
 float nw_interior(vec2 f, float far) {

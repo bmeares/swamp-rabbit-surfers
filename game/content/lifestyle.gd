@@ -42,6 +42,12 @@ var rabbit_tokens: Node
 var progression: Node  # b32: perks, worn gear stats, snack buffs, unlock rules (content/progression.gd)
 var _gear_timer := 0.0
 
+func _init():
+	# Both voices are musical. Assign before entering the tree, where the
+	# global audio fallback sends unclassified players to the SFX bus.
+	singer.bus = "Music"
+	backing.bus = "Music"
+
 func _ready():
 	_register_trick_input()
 	mission_music = preload("res://audio/mission_music.gd").new()
@@ -75,7 +81,6 @@ func _ready():
 	backing.finished.connect(func():
 		if story_concert != "": finish_story_concert())
 	audio_latency = AudioServer.get_output_latency()
-	backing.bus = "Music" if AudioServer.get_bus_index("Music") >= 0 else "Master"
 
 func state() -> Dictionary:
 	var s: Dictionary = main.save.get_or_add("lifestyle", {})

@@ -26,20 +26,23 @@ var done := {}     # Vector2i -> true once meshed (with or without pieces)
 var _mat: Material
 var _range := 900.0
 var _up := 0.22
+var _kind := "trail"
 var stats := {"tiles": 0, "meshed": 0, "pieces": 0, "shown": 0, "build_ms": 0.0}
 
 static func disabled() -> bool:
 	return "--no-srt-layer" in OS.get_cmdline_user_args()
 
-func _init(world: Node3D) -> void:
+func _init(world: Node3D, kind := "trail") -> void:
 	w = world
-	name = "srt_layer"
+	_kind = kind
+	name = "srt_layer" if kind == "trail" else kind + "_layer"
 
 func setup(roads_range: float, y_trail: float) -> void:
 	_up = y_trail + LIFT
 	for pass_ in w._passes:
-		if pass_[0] != "trail":
+		if pass_[0] != _kind:
 			continue
+		_up = float(pass_[3]) + LIFT
 		var lines: Array = pass_[1]
 		var ws: PackedFloat32Array = pass_[2]
 		var cs: PackedFloat32Array = pass_[5]
@@ -55,7 +58,7 @@ func setup(roads_range: float, y_trail: float) -> void:
 		break
 	_todo = _segs.keys()
 	stats.tiles = _todo.size()
-	_mat = w._surf("trail")
+	_mat = w._surf("trail" if _kind == "trail" else "streets")
 	_range = minf(roads_range, float(w.tier.stream))
 
 func _process(_dt: float) -> void:
@@ -74,9 +77,21 @@ func _process(_dt: float) -> void:
 		shown += int(on)
 	stats.shown = shown
 
-# Is tile k's own trail ribbon on screen (built, not mid-build)?
+# Main St hands off once its ground uploads finish, without waiting for trees
+# and furniture in the same tile. The trail retains its original tile handoff.
 func tile_ready(k: Vector2i) -> bool:
-	return w._built.has(k) and not (not w._cur.is_empty() and w._cur.k == k)
+	if not w._built.has(k): return false
+	if w._cur.is_empty() or w._cur.k != k: return true
+	if _kind == "trail": return false
+	if w._cur.get("main_st_surface_ready", false): return true
+	var pending: Array = w._cur.items
+	for i in range(int(w._cur.i), pending.size()):
+		var method: String = pending[i].get_method()
+		if method in ["_ribbon_emit", "_polys_emit", "_water_emit", "_marks_emit", "_tile_surface_commit"] or method.begins_with("_cm_") or method.begins_with("_cache_"):
+			return false
+	# Later furniture uploads must not bring the stand-in back over the road.
+	w._cur.main_st_surface_ready = true
+	return true
 
 # Is the trail of the segment whose midpoint is in tile k drawn (its tile or this stand-in)?
 func covers(k: Vector2i) -> bool:
@@ -105,8 +120,9 @@ func _mesh_tile(k: Vector2i) -> void:
 	var verts := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var uv2s := PackedVector2Array()
-	var clip: bool = not w.trail_bridges.is_empty() or not w._span_geo.is_empty()
-	var xing: bool = not w._trail_x.is_empty()
+	var under := _kind == "trail"
+	var clip: bool = under and (not w.trail_bridges.is_empty() or not w._span_geo.is_empty())
+	var xing: bool = under and not w._trail_x.is_empty()
 	for s: Array in _segs.get(k, []):
 		var a: Vector2 = s[0]
 		var b: Vector2 = s[1]
@@ -120,10 +136,10 @@ func _mesh_tile(k: Vector2i) -> void:
 		for i in n + 1:
 			var t := float(i) / n
 			var q := a.lerp(b, t)
-			var y: float = w.surface_y(q, true) + up
+			var y: float = w.surface_y(q, under) + up
 			if i > 0:
 				var mid := a.lerp(b, (float(i) - 0.5) / n)
-				var skip: bool = (clip and (w._on_bridge(mid) >= 0 or w._on_span(mid, 3.5, b - a))) or w.in_tunnel(mid) or (xing and w._trail_x_core(mid))
+				var skip: bool = (clip and (w._on_bridge(mid) >= 0 or w._on_span(mid, 3.5, b - a))) or (under and w.in_tunnel(mid)) or (xing and w._trail_x_core(mid))
 				if not skip:
 					var p0 := a.lerp(b, float(i - 1) / n)
 					var u0: float = s[2] + L * float(i - 1) / n
@@ -156,10 +172,15 @@ func _mesh_tile(k: Vector2i) -> void:
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+	if not under:
+		var colors := PackedColorArray()
+		colors.resize(verts.size())
+		colors.fill(w._street_col(_kind))
+		arrays[Mesh.ARRAY_COLOR] = colors
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mi := MeshInstance3D.new()
-	mi.name = "srt_%d_%d" % [k.x, k.y]
+	mi.name = "%s_%d_%d" % ["srt" if under else _kind, k.x, k.y]
 	mi.mesh = mesh
 	mi.material_override = _mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

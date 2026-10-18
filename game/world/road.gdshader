@@ -119,6 +119,7 @@ void fragment() {
 	if (viaduct) lanes = 2;
 	float w = max(UV2.y, 0.5);
 	float across = (UV.y - 0.5) * w;
+	float across_aa = max(abs(ux.y) + abs(uy.y), 1e-4);
 	float ax = abs(across);
 	float hw = w * 0.5;
 	float patches = vnoise(world.xz * 0.09) * 0.6 + vnoise(world.xz * 0.31) * 0.4;
@@ -196,7 +197,9 @@ void fragment() {
 			}
 			float yl = 0.0;
 			if (cl > 1.5) {
-				yl = max(band(across, 0.08, 0.2), band(across, -0.2, -0.08));
+				// Add each stripe's pixel coverage: max loses half the paint
+				// when both yellow lines fall inside the same distant pixel.
+				yl = clamp(band_aa(across, 0.08, 0.2, across_aa) + band_aa(across, -0.2, -0.08, across_aa), 0.0, 1.0);
 			} else if (cl > 0.5) {
 				yl = band(across, -0.06, 0.06) * dashes(UV.x, 3.048, 12.192);
 			}

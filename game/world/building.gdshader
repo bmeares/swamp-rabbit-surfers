@@ -88,9 +88,9 @@ void fragment() {
 		vec3 lights = vec3(0.0);
 		if (night > 0.0) {
 			// per window cell (column, storey, wall length, building seed): one calm state; the shop band per building
-			vec3 cellc = nw_cell(floor(g) + vec2(L * 3.7, 0.0), seed, lit_share) * nw_interior(fract(g), far);
+			vec3 cellc = nw_pixel(g, w, vec2(0.2, 0.25), vec2(0.8, 0.8), vec2(L * 3.7, 0.0), seed, lit_share) * nw_interior(fract(g), far);
 			vec2 pf = (fract(g) - vec2(0.2, 0.25)) / vec2(0.6, 0.55);  // pane-local 0..1
-			vec3 near_l = cellc * win * nw_bars(pf, w / vec2(0.6, 0.55));
+			vec3 near_l = cellc * inside * rows * nw_bars(pf, w / vec2(0.6, 0.55));
 			vec3 far_l = nw_avg(lit_share) * 0.33 * inside * rows;  // 0.33: pane share of a cell
 			// b33 QA: the shopfront is a soft warm wash (dim at the sill, fuller toward the transom), not a hot strip
 			// along the sidewalk; a transom bar at 2.9 m and the 1.5 m mullions stay dark.

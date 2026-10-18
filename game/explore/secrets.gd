@@ -24,6 +24,7 @@ var main: Node
 var data: Dictionary = {}
 var ears: Node
 var tails: Node
+var legs: Node
 var race: Node
 var shortcuts: Node  # b36 SEASONS
 var seasonal: Node   # b36 SEASONS
@@ -57,6 +58,11 @@ func _ready():
 	tails.main = main
 	tails.hidden = data.get("tails", [])
 	add_child(tails)
+	legs = load("res://explore/rabbit_legs.gd").new()
+	legs.sec = self
+	legs.main = main
+	legs.hidden = data.get("legs", [])
+	add_child(legs)
 	race = load("res://explore/race.gd").new()
 	race.sec = self
 	race.main = main
@@ -155,6 +161,7 @@ func all_secrets() -> Array:
 	var out := []
 	for e in data.ears: out.append(e.merged({"kind": "ear"}))
 	for e in data.get("tails", []): out.append(e.merged({"kind": "tail"}))
+	for e in data.get("legs", []): out.append(e.merged({"kind": "legs"}))
 	for e in data.caches: out.append(e.merged({"kind": "cache"}))
 	for e in data.legacy: out.append(e.merged({"kind": "legacy"}))
 	return out.filter(func(e): return preload("res://content/difficulty.gd").pickup_available(main, e))
@@ -164,6 +171,7 @@ func is_found(e: Dictionary) -> bool:
 	match e.kind:
 		"ear": return e.id in ears.owned()
 		"tail": return e.id in tails.owned()
+		"legs": return e.id in legs.owned()
 		"cache":
 			var c = s.get("rabbit_caches", [])
 			return c is Array and e.id in c

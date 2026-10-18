@@ -15,7 +15,7 @@ extends Node3D
 #   far shadow cascades) are off until the split ends.
 # Calm rule: player 1 talks to people and starts missions; every controller can use the menus. While a conversation, scene, menu or the map is
 #   up, the screen is player 1's full view and every rider waits.
-# Rewards: everyone shares what the party earns. A player on a slot gets the same Rabbit Bucks, ears and friendship
+# Rewards: everyone shares what the party earns. A player on a slot gets the same Rabbit Bucks, Rabbit power-ups and friendship
 #   points as player 1 into that slot; a guest's earnings show for the session only.
 
 const PLAYER = preload("res://player/player.gd")
@@ -1168,7 +1168,7 @@ func _mirror_p1():
 	cam.environment = src.environment
 	for m in members:
 		if m.get("cam") and is_instance_valid(m.cam):
-			m.cam.cull_mask = src.cull_mask
+			m.cam.cull_mask = preload("res://player/first_person_visual.gd").camera_mask(m.rider,src.cull_mask)
 			m.cam.attributes = src.attributes
 
 func _sync_views():
@@ -1477,6 +1477,19 @@ func _snapshot():
 		for id in s.friends:
 			if s.friends[id] is Dictionary: fr[id] = int(s.friends[id].get("pts", 0))
 	_host_prev = {"bucks": int(s.get("bucks", 0)), "ears": (s.get("rabbit_ears", []) as Array).duplicate() if s.get("rabbit_ears") is Array else [], "friends": fr}
+	for key in ["rabbit_tails", "rabbit_legs"]:
+		_host_prev[key] = s[key].duplicate() if s.get(key) is Array else []
+
+# Local riders share the host's equipment and retain any stronger collection from their own slot.
+func powerup_count(rider: Node, key: String, host_count: int) -> int:
+	for member in members:
+		if member.rider != rider: continue
+		var owned = member.save.get(key, [])
+		if owned is Array:
+			var unique := {}
+			for id in owned: unique[id] = true
+			return maxi(host_count, unique.size())
+	return host_count
 
 func _share():
 	if _host_prev.is_empty():
@@ -1497,6 +1510,13 @@ func _share():
 			if e not in _host_prev.ears and e not in mine:
 				mine.append(e)
 				m.dirty = true
+		for key in ["rabbit_tails", "rabbit_legs"]:
+			var found: Array = s[key] if s.get(key) is Array else []
+			var kept: Array = m.save.get_or_add(key, [])
+			for id in found:
+				if id not in _host_prev.get(key, []) and id not in kept:
+					kept.append(id)
+					m.dirty = true
 		if s.get("friends") is Dictionary:
 			var theirs: Dictionary = m.save.get_or_add("friends", {})
 			for id in s.friends:

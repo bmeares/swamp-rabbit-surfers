@@ -103,6 +103,30 @@ var _score_pos := {}          # track -> playback position when it was faded out
 var _score_pass := 0.0        # s played of the current track since it (re)started
 var _score_rest := 0.0        # s of rest left (0 = playing)
 var _score_files := {}        # track -> loaded stream
+var _volume_paused := false
+
+# A zero Music setting also gates the voices themselves. In particular, an
+# area change must not start a new score while its bus is meant to be silent.
+# Nonzero levels stay exclusively on the bus, avoiding double attenuation.
+func apply_volume_settings() -> bool:
+	var audio := get_parent()
+	var silent: bool = audio != null and audio.get("vol") is Dictionary and float(audio.vol.get("music",1.0)) <= 0.001
+	if silent == _volume_paused: return silent
+	if _volume_paused and not silent:
+		# Story requests can finish/cancel during silence. Do not resume an
+		# obsolete voice while the next tick reconciles the music stack.
+		for i in sp.size():
+			if sid[i] != "" and not _stack.any(func(entry): return entry.id == sid[i]):
+				sp[i].stop()
+				sid[i] = ""
+				sgain[i] = 0.0
+				swant[i] = 0.0
+		_t = 1.0  # choose the current area immediately on resuming
+		_ext_t = 0.0
+	_volume_paused = silent
+	for voice in players + sp + [brushes,cheer]:
+		if is_instance_valid(voice): voice.stream_paused = silent
+	return silent
 
 func _init():
 	var f := DIR + "manifest.json"
@@ -292,6 +316,7 @@ func _external_active() -> bool:
 	return bk != null and is_instance_valid(bk) and bk.playing
 
 func _story_tick(dt: float, talking: bool):
+	if apply_volume_settings(): return
 	var top := _top()
 	if top.is_empty():
 		swant = [0.0, 0.0]
@@ -377,6 +402,14 @@ func _process(dt: float):
 func _process_body(dt: float):
 	var A := get_parent()
 	var m: Node = A._main() if A and A.has_method("_main") else null
+	if apply_volume_settings():
+		# Keep proximity-owned story requests current without starting any
+		# audio, so leaving a parade while muted does not leave it queued.
+		_t += dt
+		if m != null and _t >= 1.0:
+			_t = 0.0
+			_parade_tick(m)
+		return
 	var env = m.get("env") if m else null
 	var now := Time.get_ticks_msec() / 1000.0
 	var c = m.get("content") if m else null
@@ -465,6 +498,7 @@ func _score_stream(track: String) -> AudioStream:
 
 # Once a second: is the score in charge, and which track? false = the old sets run (festival here, December, or no files).
 func _score_tick(m: Node, env, title: bool) -> bool:
+	if apply_volume_settings(): return true
 	var A := get_parent()
 	var ctx: Dictionary = A.place.duplicate() if A and A.get("place") is Dictionary else {}
 	var place := "trail"
@@ -501,6 +535,7 @@ func _score_fade_out():
 		want[i] = 0.0
 
 func _score_switch(track: String):
+	if apply_volume_settings(): return
 	_score_fade_out()
 	cur = 1 - cur
 	players[cur].stream = _score_stream(track)
@@ -546,6 +581,7 @@ func _score_rest_tick(dt: float, hush: bool):
 			_score_rest = rng.randf_range(SCORE_REST.x, SCORE_REST.y)
 
 func _start(md: String, k: String):
+	if apply_volume_settings(): return
 	var n := "layer_music_box" if md == "music_box" else pick(man, md, k, last, rng, recent, man.get(last, {}))
 	if n == "":
 		return

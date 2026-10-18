@@ -381,6 +381,7 @@ var speed_mult := 1.0        # restaurant speed buff
 var gear_regen := 1.0
 var gear_endurance := 1.0
 var gear_fuel := 1.0
+var gear_climb_fuel := 1.0 # reserve tiers 2–4 improve upward thrust; cruise retains the legacy tank's rate
 var regen_mult := 1.0        # restaurant stamina buff
 # b32 progression (content/progression.gd sets these every half second from perks, worn gear and snack buffs)
 var gear_speed := 1.0        # top speed multiplier
@@ -425,6 +426,7 @@ var wheel_angle := 0.0
 var indoors := false
 var _first_person_was := false
 var stamina_rings := 1
+var rabbit_sprint_speed := 1.0
 var stamina := 1.0
 var fuel := 1.0
 var sprinting := false
@@ -631,6 +633,7 @@ func _build_visual():
 	GEAR.vehicle(self)
 	_gear_lamps = visual.find_children("HelmetLamp", "SpotLight3D", true, false)
 	if not _gear_lamps.is_empty(): _update_cycle_lights()
+	preload("res://player/first_person_visual.gd").prepare(self)
 
 func _vehicle_box(size: Vector3, at: Vector3, color: Color):
 	var m := MeshInstance3D.new()
@@ -1171,6 +1174,7 @@ func _drive(dt):
 	# Party supplies balanced ride stats, but sprint is still a real input ability.
 	# Exploration equipment bonuses stay outside matches; rocket sweeps stay bounded.
 	var top: float = m.speed * sprint_mult(mode, sprinting) * (1.0 if not party_stats.is_empty() else speed_mult * gear_speed)
+	if sprinting and party_stats.is_empty(): top *= rabbit_sprint_speed
 	if not party_stats.is_empty(): top = minf(top, 38.0)
 	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3)
 	var floor := grounded()
@@ -1238,7 +1242,9 @@ func _drive(dt):
 		if thrusting:
 			vy = move_toward(velocity.y, JET_CLIMB * (0.75 if is_instance_valid(carrying) else 1.0), JET_ACCEL * dt)  # b52 CARRY: a passenger slows the climb
 			if not free_play:
-				fuel = maxf(0.0, fuel - JET_BURN * gear_fuel * dt)
+				var burn := gear_fuel if party_stats.is_empty() else 1.0
+				if vy > 0.0 and party_stats.is_empty(): burn *= gear_climb_fuel
+				fuel = maxf(0.0, fuel - JET_BURN * burn * dt)
 		elif floor:
 			fuel = minf(1.0, fuel + JET_REFUEL * dt)
 		elif descend and can_fly:
@@ -1246,7 +1252,7 @@ func _drive(dt):
 		elif forward_input:
 			vy = move_toward(velocity.y, 0.0, JET_ACCEL * dt)  # level flight while moving forward
 			if not free_play:
-				fuel = maxf(0.0, fuel - JET_HOVER_BURN * gear_fuel * dt)
+				fuel = maxf(0.0, fuel - JET_HOVER_BURN * (gear_fuel if party_stats.is_empty() else 1.0) * dt)
 		jet_fire = 1.0 if thrusting else (0.0 if floor else (0.4 if forward_input else (0.22 if descend and can_fly else (0.12 if can_fly else 0.0))))  # b52 JETFX
 		push = transform.basis.x * jet_strafe - transform.basis.z * _jet_push
 	else:
@@ -1447,12 +1453,20 @@ func _ride_height(dt: float):
 	_step_smooth = move_toward(_step_smooth, 0.0, dt * 1.5)
 	visual.position.y = ground_lift + _step_smooth
 
+func first_person_mouse_look() -> bool:
+	return (indoors or (FEEL.first_person() and mode != "plane")) and not parked \
+		and is_multiplayer_authority() and coop_index == 0 and cam != null \
+		and get_viewport().get_camera_3d() == cam
+
 func _unhandled_input(e: InputEvent):
 	if not is_multiplayer_authority() or coop_index > 0:  # b48: the mouse and touch look belong to player 1
 		return
-	# right mouse drag looks around (desktop); touch drags come through TOUCH.look, so emulated mouse motion is ignored
-	if e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_RIGHT) and e.device != InputEvent.DEVICE_ID_EMULATION:
-		_mouse_look += e.relative
+	if parked or get_tree().paused or ControllerUI.blocks_gameplay(): return
+	# First person follows the mouse continuously. Third person retains right-drag.
+	# Touch look has its own path; ignoring emulated mouse avoids applying it twice.
+	if e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION \
+		and (first_person_mouse_look() or (e.button_mask & MOUSE_BUTTON_MASK_RIGHT)):
+		_mouse_look += e.screen_relative if e.screen_relative != Vector2.ZERO else e.relative
 
 # `off` (legacy callers: glide, swim) only sets the orbit distance; the rig is the same everywhere.
 # b38: tree crowns have no colliders, so the spring arm cannot see them: walk the arm in (down to CANOPY_MIN_ARM) until the
@@ -1578,7 +1592,8 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		cam_yaw = 0.0
 		_cam_fresh = true
 		_first_person_was = first_person
-	if visual: visual.visible = not first_person and get_node_or_null("PartyBonkPose") == null and not visual.has_meta("party_pose_hidden")
+	if visual: visual.visible = get_node_or_null("PartyBonkPose") == null and not visual.has_meta("party_pose_hidden")
+	preload("res://player/first_person_visual.gd").apply(self,first_person)
 	var dist: float = CAM_DIST.get(mode, 4.5) if off == Vector3.ZERO else clampf(off.length() * 0.75, 3.5, 12.0)
 	if _passive and _passive.handoff:  # b36: a passive state just ended (off the bus, up from the bench): go on from its view
 		var from: Transform3D = _passive.release()
@@ -1605,7 +1620,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		if absf(speed) > 0.05:
 			rotation.y += cam_yaw
 			cam_yaw = 0.0
-		cam_xf = Transform3D(Basis(Vector3.UP, rotation.y + cam_yaw) * Basis(Vector3.RIGHT, -cam_pitch), global_position + Vector3.UP * 1.62)
+		cam_xf = Transform3D(Basis(Vector3.UP, rotation.y + cam_yaw) * Basis(Vector3.RIGHT, -cam_pitch), preload("res://player/first_person_visual.gd").eye(self,dt))
 		cam_fov = CAM_FOV
 		_cam_fresh = true
 		if cam:

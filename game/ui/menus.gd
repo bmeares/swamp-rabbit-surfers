@@ -1522,6 +1522,10 @@ func _open_pause_touch() -> void:
 	var v: VBoxContainer = pages["Game"]
 	v.add_child(_label("Paused", "Heading"))
 	v.add_child(_rule(260))
+	var shop_shortcut := _button("Reedy Rides · Shop", func(): close_pause(); open_store())
+	shop_shortcut.name = "ReedyRidesButton"
+	shop_shortcut.custom_minimum_size.y = min_h
+	v.add_child(shop_shortcut)
 	var mission := _label(main.content.mission_text() if main.content else "Explore Greenville", "")
 	mission.name = "CurrentMission"
 	mission.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1587,7 +1591,6 @@ func _open_pause_touch() -> void:
 		ibutton.call(explore_g, "Collection", "collection", func(): close_pause(); main.lifestyle.open_collection(), "Gear, perks & keepsakes")
 	var style_g: GridContainer = section.call("Rides, style & actions", "bike")
 	# b35 (Bennett): opens the Reedy Rides store where you stand; no trip to the shop (map fast travel is unchanged)
-	ibutton.call(style_g, "Visit Reedy Rides", "bike", func(): close_pause(); open_store())
 	ibutton.call(style_g, "Wardrobe", "shirt", open_wardrobe)
 	ibutton.call(style_g, "Actions", "actions", func(): close_pause(); main.lifestyle.open_actions())
 	var game_g: GridContainer = section.call("Game", "gamepad")

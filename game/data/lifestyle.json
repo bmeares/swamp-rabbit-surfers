@@ -550,13 +550,56 @@
     },
     {
       "id": "perk_swamp_tank",
-      "name": "Blue Ridge Flight Reserve",
+      "name": "Blue Ridge Flight Reserve · Tier 1",
       "price": 900,
       "kind": "perk",
       "value": "perk_swamp_tank",
-      "description": "Jetpack fuel lasts 54% longer: 6.3 s of flight becomes 9.6 s, and hovering lasts longer too. Refills normally on the ground.",
+      "description": "Tier 1 of 4 · powered climb: 6.3 s → 9.6 s. Level flight also lasts 54% longer. Your existing Flight Reserve remains this first tier.",
+      "fuel_tier": 1,
       "preview": "tank",
       "color": "cd973a",
+      "needs_vehicle": [
+        "jetpack"
+      ]
+    },
+    {
+      "id": "perk_swamp_tank_2",
+      "name": "Blue Ridge Climb Efficiency · Tier 2",
+      "price": 1400,
+      "kind": "upgrade",
+      "value": "perk_swamp_tank_2",
+      "description": "Tier 2 of 4 · powered climb: 9.6 s → 12.5 s. More efficient upward thrust; level-flight fuel use stays at Tier 1. Buy the preceding tier first.",
+      "fuel_tier": 2,
+      "preview": "tank",
+      "color": "b3a15a",
+      "needs_vehicle": [
+        "jetpack"
+      ]
+    },
+    {
+      "id": "perk_swamp_tank_3",
+      "name": "Blue Ridge Climb Efficiency · Tier 3",
+      "price": 2100,
+      "kind": "upgrade",
+      "value": "perk_swamp_tank_3",
+      "description": "Tier 3 of 4 · powered climb: 12.5 s → 15.6 s. More efficient upward thrust; level-flight fuel use stays at Tier 1. Buy the preceding tier first.",
+      "fuel_tier": 3,
+      "preview": "tank",
+      "color": "77a99c",
+      "needs_vehicle": [
+        "jetpack"
+      ]
+    },
+    {
+      "id": "perk_swamp_tank_4",
+      "name": "Blue Ridge Climb Efficiency · Tier 4",
+      "price": 3000,
+      "kind": "upgrade",
+      "value": "perk_swamp_tank_4",
+      "description": "Tier 4 of 4 · powered climb: 15.6 s → 20.8 s. More efficient upward thrust; level-flight fuel use stays at Tier 1. Buy the preceding tier first.",
+      "fuel_tier": 4,
+      "preview": "tank",
+      "color": "70a5c7",
       "needs_vehicle": [
         "jetpack"
       ]

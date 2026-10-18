@@ -1569,7 +1569,7 @@
       "id": "q_steve_concert",
       "giver": "steve_eager",
       "title": "Greenville Takes the Stage",
-      "description": "Rehearse Steve's music for Fall for Greenville. Play through the song and reach the note goal shown on the track (40% of the cues on Easy), then return to Steve. Retries are free.",
+      "description": "Rehearse Steve’s music, buy a Rabbit power-up in Reedy Rides’ Gear tab, then return to Steve. Earlier power-up purchases count. Retries are free.",
       "steps": [
         {
           "type": "concert",
@@ -1582,6 +1582,12 @@
             "url": "https://www.peacecenter.org/news/detail/the-td-stage-at-the-peace-center-is-the-place-to-be-this-summer",
             "cards": []
           }
+        },
+        {
+          "type": "purchase_powerup",
+          "place": "story:reedy_rides",
+          "label": "Buy Ears, Tails, or Legs from Reedy Rides",
+          "brief": "Open Pause, choose Reedy Rides, then buy a Rabbit power-up in Gear. Your earlier purchase counts too."
         },
         {
           "type": "talk_to",

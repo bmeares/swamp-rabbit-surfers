@@ -142,6 +142,8 @@ func progress_short(r: Dictionary, s: Dictionary = {}) -> String:
 func lock_reason(it: Dictionary, s: Dictionary = {}) -> String:
 	if s.is_empty(): s = st()
 	if it.id in owned(s): return ""
+	var fuel: int = int(it.get("fuel_tier", 0))
+	if fuel > 1 and fuel_level(owned(s)) < fuel - 1: return "Buy Flight Reserve Tier %d first." % (fuel - 1)
 	if it.has("unlock"): return "Earn it: " + progress_text(rule(str(it.unlock)), s)
 	if it.has("requires") and not rule_met(rule(str(it.requires)), s):
 		var rr := rule(str(it.requires))
@@ -181,6 +183,15 @@ func vehicle_lock(it: Dictionary, s: Dictionary = {}) -> String:
 # b40 MOVE (Bennett: "perks must make a more noticeable difference, shown with clear numbers"). The three classic
 # perks multiply the base (b39: x0.8 / x0.8 / x1.2): [stat, multiplier].
 const LEGACY := {"perk_swamp_tank": ["fuel", 0.65], "perk_bwg_bearings": ["endurance", 0.65], "perk_trail_flask": ["regen", 1.5]}
+const FUEL_TIERS := ["perk_swamp_tank", "perk_swamp_tank_2", "perk_swamp_tank_3", "perk_swamp_tank_4"]
+const CLIMB_BURN := [1.0, 0.65, 0.50, 0.40, 0.30]
+
+static func fuel_level(own: Array) -> int:
+	var level := 0
+	for id in FUEL_TIERS:
+		if id not in own: break
+		level += 1
+	return level
 const PLAYER := preload("res://player/player.gd")
 const UNITS := preload("res://ui/units.gd")
 
@@ -199,7 +210,11 @@ func effect_lines(it: Dictionary) -> Array:
 	var modes: Array = it.get("modes", [])
 	var foot_only: bool = modes == ["walk"]
 	var id := str(it.get("id", ""))
-	if LEGACY.has(id):
+	var tier := clampi(int(it.get("fuel_tier", 0)), 0, 4)
+	if tier > 0:
+		out.append("Powered climb: %.1f s → %.1f s" % [snappedf(fly_s / CLIMB_BURN[tier - 1], 0.1), fly_s / CLIMB_BURN[tier]])
+		if tier > 1: out.append("Level flight: unchanged · refill on the ground")
+	if LEGACY.has(id) and tier == 0:
 		var l: Array = LEGACY[id]
 		match str(l[0]):
 			"fuel": out.append("Jetpack flight: %.1f s → %.1f s" % [fly_0, fly_s / float(l[1])])
@@ -306,6 +321,8 @@ func apply(p: Node):
 	var e := float(stats.get("endurance", 0.0))
 	var we := minf(float(stats.get("walk_endurance", 0.0)) + e, float(data.get("caps", {}).get("walk_endurance", 0.45)))
 	p.gear_fuel = legacy_fuel * (1.0 - float(stats.get("fuel", 0.0))) if stats.has("fuel") else legacy_fuel
+	if p.get("gear_climb_fuel") != null:
+		p.gear_climb_fuel = CLIMB_BURN[fuel_level(own)] / legacy_fuel
 	p.gear_endurance = legacy_end * (1.0 - e) if stats.has("endurance") else legacy_end
 	p.gear_regen = legacy_regen * (1.0 + float(stats.get("regen", 0.0))) if stats.has("regen") else legacy_regen
 	p.gear_walk_endurance = 1.0 - we

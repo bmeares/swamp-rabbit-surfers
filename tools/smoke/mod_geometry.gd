@@ -26,8 +26,68 @@ func _known(f: Dictionary) -> bool:
 		if f.kind == k[0] and k[1] in ids and k[2] in ids: return true
 	return false
 
+func _ground_clearance(s) -> void:
+	var fixture = load(s.dir.get_base_dir().path_join("check_ground_clearance.gd"))
+	var ridge = fixture.RidgeTerrain.new()
+	var probe = load("res://world/world_builder.gd").new()
+	probe.terrain=ridge
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	probe._tri_terrain_grid(st,[Vector2.ZERO,0.0,0.0,2.0,16.0],
+		[Vector2(16,0),16.0,0.0,2.0,16.0],[Vector2(0,16),0.0,1.0,2.0,16.0],probe.Y.roads,false)
+	var vertices: PackedVector3Array=st.commit_to_arrays()[Mesh.ARRAY_VERTEX]
+	var minimum := INF
+	for i in range(0,vertices.size(),3):
+		for j in 7:
+			for k in range(7-j):
+				var p: Vector3=vertices[i]+(vertices[i+1]-vertices[i])*float(j)/6.0+(vertices[i+2]-vertices[i])*float(k)/6.0
+				minimum=minf(minimum,p.y-ridge.height(p.x,p.z))
+	s.check(vertices.size()>3 and minimum>=probe.Y.roads-0.00001,
+		"road pavement clears terrain ridges missed by midpoint probes (minimum %.4f m)" % minimum)
+	s.check(is_equal_approx(probe._lm_ground_lift("hampton_station"),0.04)
+		and is_equal_approx(probe._lm_ground_lift("peace_center"),0.04),
+		"authored Hampton and plaza floors keep matching render/collision clearance above grass")
+	probe.free()
+	ridge.free()
+
 func run(s) -> void:
 	var w: Node = s.w
+	_ground_clearance(s)
+	# The Falls travel hub is farther than LANDING_RADIUS from the gorge origin.
+	# The replacement terrain must participate in the mandatory collision wait.
+	var landing = load("res://world/world_builder.gd").new()
+	var gorge := Node3D.new()
+	gorge.transform = w.falls
+	landing.add_child(gorge)
+	landing.falls = w.falls
+	landing.landmarks.falls_park = gorge
+	landing._glbs = [[gorge, [], Callable(), 1500.0, ""]]
+	var destination := Vector2(-25,66)
+	var waits: bool = landing.ring_progress(destination,24.0,false)<1.0
+	landing._glbs[0][1] = [gorge]
+	s.check(waits and landing.ring_progress(destination,24.0,false)==1.0, "Falls travel requires replacement ground even outside the landmark-origin ring")
+	landing.free()
+	var events = load("res://events/events.gd").new()
+	s.root.add_child(events)
+	events.set_process(false)
+	events.active = ["fall_for_greenville"]
+	var was_ready: bool = s.host.world_ready
+	s.host.world_ready = false
+	events._populate_active()
+	var deferred: bool = events.props.is_empty()
+	s.host.world_ready = was_ready
+	events._populate_active()
+	var on_bridge := 0
+	var wrong_height := 0
+	for prop in events.props.get("fall_for_greenville",[]):
+		if prop is MultiMeshInstance3D: continue
+		var xz := Vector2(prop.position.x,prop.position.z)
+		var grade: Vector2 = w.terrain.s_main_bridge_grade(xz)
+		if w.terrain.s_main_in_arch(xz) and grade.y>0.999:
+			on_bridge += 1
+			wrong_height += int(absf(prop.position.y-grade.x)>0.4)
+	s.check(deferred and on_bridge>0 and wrong_height==0, "festival waits for finished terrain; %d bridge props stay on deck (%d misplaced)" % [on_bridge,wrong_height])
+	events.free()
 	s.check(w.physics_interpolation_mode==Node.PHYSICS_INTERPOLATION_MODE_OFF,
 		"static world stays outside rider/camera interpolation")
 	var bridge_report := {}

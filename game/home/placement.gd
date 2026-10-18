@@ -61,6 +61,8 @@ var _rs := false
 var _t := 0.0
 var _legend_sig := ""
 var _preview_key := ""
+var preview_controls: RefCounted
+var camera_bar: HBoxContainer
 
 func manages_pad_focus() -> bool: return true
 # main.gd skips its LB map toggle while a "shoulder_capture" node says so (LB / RB switch categories here)
@@ -123,7 +125,9 @@ func _ready():
 	scroll.add_child(list)
 	preview_box = SubViewportContainer.new()
 	preview_box.stretch = true
-	preview_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	preview_box.gui_input.connect(func(event):
+		if preview_controls and preview_controls.input(event, preview_box.size.y): preview_box.accept_event())
 	preview_box.custom_minimum_size = Vector2(0, 132 * dp)
 	col.add_child(preview_box)
 	viewport = SubViewport.new()
@@ -167,6 +171,19 @@ func _ready():
 	foot.mouse_filter = Control.MOUSE_FILTER_STOP
 	foot.add_theme_stylebox_override("panel", _panel_box())
 	canvas.add_child(foot)
+	camera_bar = HBoxContainer.new()
+	camera_bar.name = "CameraControls"
+	canvas.add_child(camera_bar)
+	for entry in [["−", 0.18], ["+", -0.18], ["Reset view", 0.0]]:
+		var button := Button.new()
+		button.text = entry[0]
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(48, 44) * dp
+		var amount: float = entry[1]
+		button.pressed.connect(func():
+			if amount == 0.0: home.reset_view()
+			else: home.zoom_view(amount))
+		camera_bar.add_child(button)
 	var fcol := VBoxContainer.new()
 	fcol.add_theme_constant_override("separation", 4 * dp)
 	foot.add_child(fcol)
@@ -215,13 +232,15 @@ func _layout():
 	var sw := clampf(view.x * 0.3, 250.0 * dp, 360.0 * dp)
 	side.position = Vector2(m, m)
 	side.size = Vector2(sw, maxf(200.0 * dp, foot.position.y - 2 * m))
+	camera_bar.position = Vector2(view.x - camera_bar.get_combined_minimum_size().x - m, m)
+	camera_bar.size = camera_bar.get_combined_minimum_size()
 	preview_box.visible = side.size.y > 470.0 * dp
 	desc_l.visible = side.size.y > 400.0 * dp
 	# the overview camera: centre the room in the space the drawer and the legend leave
 	var pc: Camera3D = home.place_cam if is_instance_valid(home) else null
 	if is_instance_valid(pc):
 		pc.fov = 54.0  # a touch wider than b36's 48: the drawer and legend take a third of the screen
-		var dist := 11.4
+		var dist: float = home.view_controls.distance if home.view_controls else 11.4
 		var px := 2.0 * dist * tan(deg_to_rad(pc.fov) * 0.5) / maxf(1.0, view.y)
 		pc.h_offset = -(sw + m) * 0.5 * px
 		pc.v_offset = -(foot.size.y + m) * 0.5 * px
@@ -366,6 +385,7 @@ func _show_detail():
 	_preview_key = key
 	if is_instance_valid(model): model.queue_free()
 	model = null
+	preview_controls = null
 	swatch.visible = false
 	match str(cd.get("kind", "")):
 		"item":
@@ -378,6 +398,8 @@ func _show_detail():
 			cam.fov = pv.fov
 			cam.position = pv.camera
 			cam.look_at(pv.target)
+			preview_controls = preload("res://home/inspect_camera.gd").new()
+			preview_controls.setup(cam, pv.target, pv.camera)
 		"walls", "floors":
 			name_l.text = str(cd.name)
 			desc_l.text = ("Paint the walls this color." if cd.kind == "walls" else "Lay this floor.") + (" It's on now." if int(cd.n) > 0 else "")
@@ -711,13 +733,14 @@ func _refresh():
 		BROWSE: hint.text = {"pad": "D-pad up / down browses · D-pad right or Y goes into the room", "touch": "Tap a piece to pick it up, or tap the room to move what's there", "kb": "Arrows browse · Right arrow or Tab goes into the room"}[dev]
 		ARRANGE: hint.text = {"pad": "D-pad or left stick moves the cursor · B goes back to storage", "touch": "Tap a piece, then tap it again to pick it up", "kb": "Arrows or WASD move · the mouse works too"}[dev]
 		HOLD: hint.text = {"pad": "D-pad or left stick moves it · green means it fits", "touch": "Tap a spot, then tap it again to put it down", "kb": "Arrows or WASD move · click to place · green means it fits"}[dev]
+	hint.text += "\n" + {"pad": "R-stick orbit · LT / RT zoom · hold R3 + left stick pan", "touch": "Drag to orbit · pinch to zoom · two fingers to pan", "kb": "Drag to orbit · wheel zoom · middle/Shift-drag pan · Home reset"}[dev]
 	_build_legend()
 
 func _process(dt: float):
 	if not is_instance_valid(home) or home.placing != self: return
 	_t += dt
 	_flash = maxf(0.0, _flash - dt)
-	if is_instance_valid(model): model.rotation.y = -0.5 + sin(_t * 0.5) * 0.45
+	# The preview stays where the player turns it.
 	# held directions: the stick (no events to count) and a held D-pad repeat here; keys repeat by echo
 	var held := ""
 	for a in DIRS:
@@ -725,6 +748,8 @@ func _process(dt: float):
 	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
 	if held == "" and stick.length() > 0.5:  # in case a binding dropped the stick from the ui_ actions
 		held = ("ui_right" if stick.x > 0.0 else "ui_left") if absf(stick.x) > absf(stick.y) else ("ui_down" if stick.y > 0.0 else "ui_up")
+	for device in Input.get_connected_joypads():
+		if Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_STICK): held = ""
 	if held == "":
 		_held_dir = ""
 	elif held != _held_dir:
@@ -737,12 +762,14 @@ func _process(dt: float):
 		if _rep <= 0.0:
 			_rep = 0.13
 			_press(held.trim_prefix("ui_"))
-	# the right stick turns the overview a step either way
-	var rx := Input.get_action_strength("look_right") - Input.get_action_strength("look_left")
-	if absf(rx) > 0.7 and not _rs:
-		_rs = true
-		_press("turn+" if rx > 0.0 else "turn-")
-	elif absf(rx) < 0.3: _rs = false
+	var look := Vector2(Input.get_axis("look_left", "look_right"), Input.get_axis("look_up", "look_down"))
+	if look.length() > 0.15: home.orbit_view(look * dt * 150.0)
+	for device in Input.get_connected_joypads():
+		var zoom := Input.get_joy_axis(device, JOY_AXIS_TRIGGER_LEFT) - Input.get_joy_axis(device, JOY_AXIS_TRIGGER_RIGHT)
+		if absf(zoom) > 0.12: home.zoom_view(zoom * dt)
+		if Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_STICK):
+			var pan := Vector2(Input.get_joy_axis(device, JOY_AXIS_LEFT_X), Input.get_joy_axis(device, JOY_AXIS_LEFT_Y))
+			if pan.length() > 0.15: home.pan_view(pan * dt * 300.0)
 	# focus never gets lost: a drawer row always holds it while this is the screen
 	var cui := get_node_or_null("/root/ControllerUI")
 	if cui == null or cui.screen() == self:
@@ -752,7 +779,7 @@ func _process(dt: float):
 
 # --- input --------------------------------------------------------------------------------------------------------------
 func _over_ui(p: Vector2) -> bool:
-	return side.get_global_rect().has_point(p) or foot.get_global_rect().has_point(p)
+	return side.get_global_rect().has_point(p) or foot.get_global_rect().has_point(p) or camera_bar.get_global_rect().has_point(p)
 
 func _handled():
 	get_viewport().set_input_as_handled()
@@ -773,37 +800,35 @@ func _key_button(e: InputEventKey) -> String:
 		KEY_K: return "start"
 		KEY_Z: return "turn-"
 		KEY_X: return "turn+"
+		KEY_HOME: return "reset"
 	return ""
 
 func _input(e: InputEvent):
 	if not is_instance_valid(home) or home.placing != self: return
 	PROMPTS.note_event(e)
-	# touch: tap = move the cursor there; a second tap on the same spot = the primary action
-	if e is InputEventScreenTouch and e.pressed:
-		if _over_ui(e.position): return
-		if mode == BROWSE: mode = ARRANGE
-		var before: Dictionary = home.cursor.duplicate()
-		if home.cursor_from_screen(e.position) and before == home.cursor: _press("a")
-		_refresh()
-		_handled()
-		return
-	if e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION:
-		if mode != BROWSE and not _over_ui(e.position): home.cursor_from_screen(e.position)
-		return
-	if e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION:
-		if _over_ui(e.position): return
-		match e.button_index:
-			MOUSE_BUTTON_LEFT:
-				if mode == BROWSE: mode = ARRANGE
-				home.cursor_from_screen(e.position)
-				_press("a")
-			MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_WHEEL_UP: if mode != BROWSE: _press("rotate")
-			MOUSE_BUTTON_WHEEL_DOWN: if mode != BROWSE: home.rotate_held(-1)
-		_handled()
+	# Click/tap places; dragging orbits. Middle/Shift-drag pans; wheel/pinch zooms.
+	if e is InputEventMouseButton or e is InputEventMouseMotion or e is InputEventScreenTouch or e is InputEventScreenDrag:
+		if _over_ui(e.position) and home.view_controls._drag == 0 and home.view_controls._touches.is_empty(): return
+		if home.view_controls.input(e, get_viewport().get_visible_rect().size.y):
+			if home.view_controls.tapped:
+				if home.view_controls.tap_button == MOUSE_BUTTON_LEFT:
+					if mode == BROWSE: mode = ARRANGE
+					var before: Dictionary = home.cursor.duplicate()
+					if home.cursor_from_screen(e.position) and (not (e is InputEventScreenTouch) or before == home.cursor): _press("a")
+				elif home.view_controls.tap_button == MOUSE_BUTTON_RIGHT and mode != BROWSE: _press("rotate")
+			_layout()
+			_refresh()
+			_handled()
+			return
+		if e is InputEventMouseMotion and mode != BROWSE: home.cursor_from_screen(e.position)
 		return
 	if e is InputEventKey:
 		var k := _key_button(e)
 		if k == "": return
+		if k == "reset":
+			if e.pressed: home.reset_view()
+			_handled()
+			return
 		if e.pressed:
 			if k in ["up", "down", "left", "right"]:
 				_held_dir = "ui_" + k

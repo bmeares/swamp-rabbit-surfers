@@ -2,10 +2,10 @@
 # (borderless, desktop only; F11 toggles it anywhere) and "show_fps" (a small frame-rate pill, top right:
 # fps and ms per frame, refreshed twice a second). menus.gd adds one of these under itself at the first
 # loading screen, and its Settings panel has the two toggles.
-# b48: in fullscreen on desktop (Windows / Linux / macOS, the Deck's Game Mode too) the OS cursor hides itself: it shows
-# when the mouse really moves (or clicks in a menu; a drag in play is the camera), and hides again after CURSOR_IDLE s without the mouse or at once on a key /
-# pad press. Only VISIBLE <-> HIDDEN is touched: a captured or confined mouse (compact_main.gd) is left alone, and
-# windowed mode, phones and the web keep the cursor as it was. Touch-emulated mouse events never show it.
+# Desktop gameplay hides the pointer; first person captures it for continuous
+# mouse look. Interactive screens release it, with a custom Linux pause cursor.
+# The title fallback retains fullscreen idle hiding. Touch-emulated motion never
+# wakes the pointer; phones and the web retain their platform input behavior.
 extends CanvasLayer
 
 const SETTINGS := "user://settings.json"
@@ -23,6 +23,7 @@ var _wake := 0.0
 var pause_cursor: Texture2D
 var pause_cursor_active := false
 var previous_mouse_mode := Input.MOUSE_MODE_VISIBLE
+var session_cursor_active := false
 
 static func read() -> Dictionary:
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else null
@@ -128,6 +129,7 @@ static func cursor_autohide() -> bool:
 
 func _input(e: InputEvent):
 	if e is InputEventMouseMotion:
+		if session_cursor_active: return
 		if e.device == InputEvent.DEVICE_ID_EMULATION: return
 		if e.button_mask != 0 and not _ui_open(): return  # a right-drag camera orbit in play keeps it hidden
 		_wake += e.relative.length()
@@ -173,7 +175,23 @@ func _pause_cursor() -> bool:
 	return false
 
 func _cursor(dt: float):
+	# Gameplay owns the pointer; all interactive screens release it immediately.
+	# First person captures it so turning never stops at the edge of the monitor.
+	var rider: Node = session_rider()
+	if desktop() and get_window().has_focus() and rider:
+		if pause_cursor_active: _pause_cursor()
+		session_cursor_active = true
+		cursor_hidden = true
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if rider.first_person_mouse_look() else Input.MOUSE_MODE_HIDDEN
+		return
+	if session_cursor_active:
+		session_cursor_active = false
+		cursor_hidden = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if _pause_cursor(): return
+	if _ui_open():
+		_show_cursor()
+		return
 	_wake = maxf(0.0, _wake - 40.0 * dt)  # slow drift never adds up to a wake
 	if not cursor_autohide():
 		if cursor_hidden:  # left fullscreen: give the cursor back
@@ -188,6 +206,18 @@ func _cursor(dt: float):
 	if _mouse_idle >= CURSOR_IDLE and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 		cursor_hidden = true
+
+func session_rider() -> Node:
+	if get_tree().paused or _ui_open(): return null
+	var menu := get_parent()
+	var main: Node = menu.get("main") if menu else null
+	if main == null or not main.get("world_ready") or not main.has_method("me"): return null
+	var content: Node = main.get("content")
+	if content and is_instance_valid(content.get("photo_cam")): return null
+	return main.me()
+
+func _exit_tree():
+	if session_cursor_active: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _process(dt: float):
 	_cursor(dt)

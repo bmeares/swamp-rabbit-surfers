@@ -70,6 +70,8 @@ var lit_fire := true
 static var LOOK_B40 := true  # a static var so the stills can render the b36 room too
 var wainscot_mat := StandardMaterial3D.new()
 var view_mats: Array[StandardMaterial3D] = []
+var window_panes: Array[MeshInstance3D] = []
+var live_windows := false
 var ceiling_dressing: Array = []  # hidden in the placement overview (the camera looks down through the ceiling)
 var memory_root: Node3D
 var night_k := 0.0
@@ -182,7 +184,7 @@ func set_time(night: float, hour: float, season: String):
 		ceiling_light.light_color = Color("ffe2b8").lerp(Color("ffc888"), night)
 		ceiling_light.omni_range = lerpf(9.5, 6.5, night)
 		var key := "%s|%s" % [view_phase(hour), season]
-		if key != _view_key:
+		if key != _view_key and not live_windows:
 			_view_key = key
 			for vm in view_mats: vm.albedo_texture = window_view(view_phase(hour), season, int(vm.get_meta("variant", 0)))
 	fire_light.visible = lit_fire
@@ -290,6 +292,7 @@ func _walls():
 				view_mats.append(vm)
 				pmat = vm
 			var pm := _mesh(pane, pmat, xf * Transform3D(Basis(), Vector3(o[0], (o[2] + o[3]) * 0.5, -0.08)), false)
+			window_panes.append(pm)
 			pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if w == 3: front_dressing.append(pm)
 			for side in [a, b]: k.box(Vector3(side, (o[2] + o[3]) * 0.5, 0.0), Vector3(0.08, o[3] - o[2] + 0.08, 0.06), Color("f3efe6"))
@@ -369,6 +372,13 @@ func _fixtures():
 func show_front(on: bool):
 	for n in front_dressing + ceiling_dressing:
 		if is_instance_valid(n): n.visible = on
+
+func set_window_view(texture: Texture2D):
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://home/window_view.gdshader")
+	material.set_shader_parameter("neighborhood", texture)
+	for pane in window_panes: pane.material_override = material
+	live_windows = true
 
 # --- grid helpers -----------------------------------------------------------------------------------------------------
 static func cell_center(c: Vector2i) -> Vector3:

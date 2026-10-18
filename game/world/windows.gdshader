@@ -58,7 +58,7 @@ void fragment() {
 	vec2 w = fwidth(g);
 	float cov = fpulse(g.x, w.x, 0.25, 0.75) * fpulse(g.y, w.y, 0.3, 0.78);
 	float far = smoothstep(0.12, 0.45, max(w.x, w.y));   // cells under ~8 px: average
-	vec3 cell = nw_cell(floor(g) + vec2(face * 97.0, 0.0), seed, lit_share) * nw_interior(fract(g), far);
+	vec3 cell = nw_pixel(g, w, vec2(0.25, 0.3), vec2(0.75, 0.78), vec2(face * 97.0, 0.0), seed, lit_share) * nw_interior(fract(g), far);
 	vec2 pf = (fract(g) - vec2(0.25, 0.3)) / vec2(0.5, 0.48);  // pane-local 0..1: sashes (b33 QA: framed, not a slab)
 	float bars = nw_bars(pf, w / vec2(0.5, 0.48));
 	// b33 QA: blend_mix, not blend_add. Added on top of a lamp-lit facade the amber washed out to cream; now a lit pane
@@ -69,5 +69,5 @@ void fragment() {
 	vec3 far_c = vec3(1.0, 0.56, 0.25) * NW_GAIN * 0.8;
 	float far_a = 0.24 * lit_share * clamp((night - 0.1) / 0.62, 0.0, 1.0);  // 0.24 = window area share of a cell
 	ALBEDO = mix(near_c, far_c, far) * energy;
-	ALPHA = mix(on * cov * bars, far_a, far);
+	ALPHA = mix(on * bars, far_a, far);
 }

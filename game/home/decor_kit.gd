@@ -297,7 +297,10 @@ func _frame(w: float, h: float, col: Color, depth := 0.03, border := 0.04):
 	box(Vector3(0, -h * 0.5 + border * 0.5, depth * 0.5), Vector3(w, border, depth), col)
 	box(Vector3(w * 0.5 - border * 0.5, 0, depth * 0.5), Vector3(border, h, depth), col)
 	box(Vector3(-w * 0.5 + border * 0.5, 0, depth * 0.5), Vector3(border, h, depth), col)
-	box(Vector3(0, 0, 0.004), Vector3(w - border, h - border, 0.008), Color("3a2c22"))
+	# Keep the backing behind the mat and print. The Falls print's cream
+	# mat ends at Z=.008 and its image is at .012; an 8 mm backing shared
+	# the mat's front plane and flickered brown through the paper.
+	box(Vector3(0, 0, 0.002), Vector3(w - border, h - border, 0.004), Color("3a2c22"))
 
 func _cup(c: Vector3, col: Color, s := 3, scale := 1.0):
 	box(c + Vector3(0, 0.03, 0) * scale, Vector3(0.12, 0.06, 0.12) * scale, Color("3b2a20"))

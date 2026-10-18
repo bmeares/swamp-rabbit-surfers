@@ -77,5 +77,18 @@ func run():
 			for xf in events.festival_crowd_xforms.test_festival:
 				covered = covered and mm.custom_aabb.has_point(xf.origin) and mm.custom_aabb.has_point(xf.origin+Vector3(0,2.2,0))
 	check(mm.instance_count>0 and covered,"crowd remains bounded while walking, freezing and resuming")
+	# A frozen person stays in place when approached after a long absence.
+	camera.position=Vector3(600,3,240)
+	events._clock += 0.25
+	events._update_festival_walkers()
+	var frozen: Vector3=events.festival_crowd_xforms.test_festival[0].origin
+	for i in 80:
+		events._clock += 0.25
+		events._update_festival_walkers()
+	camera.position=frozen+Vector3(0,3,0)
+	events._clock += 0.25
+	events._update_festival_walkers()
+	var resumed: Vector3=events.festival_crowd_xforms.test_festival[0].origin
+	check(frozen.distance_to(resumed)<1.0,"frozen festival walker resumes without teleporting")
 	events.free();camera.free()
 	quit(1 if failures else 0)

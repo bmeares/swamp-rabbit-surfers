@@ -44,10 +44,10 @@ class Tag extends Control:
 		var font := get_theme_font("font", "Label")
 		var fs := int(22 * dp)
 		draw_string(font, Vector2(ix + isz + 8 * dp, h * .5 + fs * .34), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
-const CATEGORIES := ["Rides", "Clothing", "Accessories", "Ride kit", "Gear"]
+const CATEGORIES := ["Gear", "Vehicles", "Clothing", "Accessories", "Ride kit"]
 var life: Node
 var index := 0
-var category := "Rides"
+var category := "Gear"
 var items: Array = []
 var title: Label
 var detail: Label
@@ -134,7 +134,7 @@ func _ready():
 		tab_buttons[key] = t
 	var travel_tip := Label.new()
 	travel_tip.name = "TravelUpgradeTip"
-	travel_tip.text = "Get around Greenville faster: buy permanent upgrades in Gear. Smooth-Roll Bearings and Trail Stride let you sprint longer; the Trail Flask and Cotton-tail Recovery refill your energy faster. Purchased Gear upgrades apply automatically."
+	travel_tip.text = "Ears: extra hops. Tails: longer sprints. Legs: faster sprints. Gear applies automatically."
 	travel_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	travel_tip.add_theme_color_override("font_color", Color("ffe3a0"))
 	content.add_child(travel_tip)
@@ -209,7 +209,7 @@ func add_button(parent: Node, text: String, action: Callable) -> Button:
 	return b
 func in_category(it: Dictionary) -> bool:
 	match category:
-		"Rides": return it.kind == "vehicle"
+		"Vehicles": return it.kind == "vehicle"
 		"Clothing": return it.kind == "outfit"
 		"Gear": return it.kind in ["perk","upgrade"]
 		"Ride kit": return it.kind == "accessory" and str(it.slot) in GEAR.RIDE_SLOTS
@@ -233,6 +233,13 @@ func _tail_item() -> Dictionary:
 	var price: int = t.next_price()
 	return {"id": "rabbit_tail", "kind": "tail", "name": "Swamp Rabbit tail", "price": maxi(price, 0), "sold_out": price < 0,
 		"owned_n": t.count(), "description": "Each tail adds a full sprint ring. Rings drain one at a time; sprint and recovery perks affect every ring. Find tails around Greenville and earn them from friends' missions too."}
+
+func _leg_item() -> Dictionary:
+	var legs := get_tree().get_first_node_in_group("rabbit_legs") if is_inside_tree() else null
+	if legs == null: return {}
+	var price: int = legs.next_price()
+	return {"id":"rabbit_legs", "kind":"legs", "name":"Swamp Rabbit Legs", "price":maxi(price,0), "sold_out":price<0,
+		"owned_n":legs.count(), "description":"+5% sprint speed per pair, on foot or on wheels. Earn pairs from missions or find them around Greenville."}
 
 # Cottage decor is sold in the Interior Design department, linked from the Cottage Catalog. One
 # owner: the "home" node (home/home.gd buy / store_items / preview / lock_reason). Bought pieces go to its storage.
@@ -269,8 +276,8 @@ func _primary():
 		if why != "": life.main.msg = why
 		refresh()
 		return
-	if it.kind in ["ear", "tail"]:
-		get_tree().call_group("rabbit_tails" if it.kind == "tail" else "rabbit_ears", "buy")
+	if it.kind in ["ear", "tail", "legs"]:
+		get_tree().call_group({"tail":"rabbit_tails", "ear":"rabbit_ears", "legs":"rabbit_legs"}[it.kind], "buy")
 		refresh()
 		return
 	if it.kind == "accessory" and (it.id in life.main.save.get("owned",[]) or life.main.save.get("free_play",false)):
@@ -297,10 +304,12 @@ func refresh():
 		if not ear.is_empty(): items.push_front(ear)
 		var tail := _tail_item()
 		if not tail.is_empty(): items.push_front(tail)
+		var legs := _leg_item()
+		if not legs.is_empty(): items.push_front(legs)
 	if items.is_empty(): return
 	index = clampi(index,0,items.size()-1)
 	var it: Dictionary = items[index]
-	if it.kind in ["ear", "tail"]:
+	if it.kind in ["ear", "tail", "legs"]:
 		_refresh_ear(it)
 		return
 	if it.kind == "decor":
@@ -361,13 +370,14 @@ func _refresh_ear(it: Dictionary):
 	title.text = "%s · %d / %d" % [it.name,index+1,items.size()]
 	if it.sold_out: _set_tag("owned", 0, bucks, false, "Cart sold out")
 	else: _set_tag("price", int(it.price), bucks, false, "")
-	detail.text = "%d %s found\n%s" % [it.owned_n, "tails" if it.kind == "tail" else "ears", str(it.description)]
+	detail.text = "%d %s found\n%s" % [it.owned_n, {"tail":"tails", "ear":"ears", "legs":"pairs"}[it.kind], str(it.description)]
 	purchase.text = "Sold out" if it.sold_out else "Buy"
 	_show_lock(false)
 	purchase.disabled = it.sold_out or bucks < int(it.price)
 	if is_instance_valid(model): model.free()
 	model = Node3D.new()
 	if it.kind == "tail": preload("res://explore/rabbit_tails.gd").rabbit_mesh(model, Vector3(0, 0.6, 0), 1.6)
+	elif it.kind == "legs": preload("res://explore/rabbit_legs.gd").legs_mesh(model, Vector3(0, 0.6, 0), 1.6)
 	else: preload("res://explore/glint.gd").ear_mesh(model, Vector3(0, 0.6, 0), 2.2, 0.9)
 	viewport.add_child(model)
 	preview_camera.position = Vector3(0, 1.3, 2.6)

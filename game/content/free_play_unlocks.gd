@@ -8,13 +8,15 @@ extends RefCounted
 #                   club access); keepsakes (souvenir_*) stay earned from World Missions
 #   rabbit_ears     all available ears (story ears recorded as free_play_story_N, not as quest ids)
 #   rabbit_tails    all 10 sprint rings
+#   rabbit_legs     all 10 sprint speed pairs
 #   shortcuts       every zip line, rope, gate, footbridge and BCycle Express open
 #   secrets         every coin cache and stash shown on the map as "?" (still yours to find)
 #   lifestyle       every McHan house for sale (lifestyle.json homes) owned, rooms ready to decorate
-# The Ear Keeper's Cart and the tail shop read as sold out; the cottage key and free decor are home.gd's own Free Play
+# Ears, Tails and Legs read as sold out; the cottage key and free decor are home.gd's own Free Play
 # rule. Local co-op riders get the hops, rings and perks through apply_rider (main.gd _apply_play).
 const EARS := preload("res://explore/rabbit_ears.gd")
 const TAILS := preload("res://explore/rabbit_tails.gd")
+const LEGS := preload("res://explore/rabbit_legs.gd")
 
 static var _ids: Dictionary = {}
 
@@ -42,6 +44,10 @@ static func ids() -> Dictionary:
 	for q in TAILS.MISSION_GIFTS: tails.append("tail_mission_" + q)
 	for i in TAILS.PRICES.size(): tails.append("tail_shop_%d" % (i + 1))
 	for e in sec.get("tails", []): tails.append(str(e.id))
+	var legs: Array = []
+	for q in LEGS.LEG_MISSION_GIFTS: legs.append("leg_mission_" + q)
+	for i in LEGS.LEG_PRICES.size(): legs.append("leg_shop_%d" % (i + 1))
+	for e in sec.get("legs", []): legs.append(str(e.id))
 	var revealed: Array = []
 	for k in ["caches", "legacy"]:
 		for e in sec.get(k, []): revealed.append(str(e.id))
@@ -53,7 +59,7 @@ static func ids() -> Dictionary:
 			if str(n) not in docks: docks.append(str(n))
 	var homes: Array = []
 	for h in life.get("homes", []): homes.append(str(h.id))
-	_ids = {"homes": homes, "owned": owned, "ears": ears, "tails": tails, "revealed": revealed, "open": open, "docks": docks}
+	_ids = {"homes": homes, "owned": owned, "ears": ears, "tails": tails, "legs": legs, "revealed": revealed, "open": open, "docks": docks}
 	return _ids
 
 static func _merge(into: Array, more: Array) -> bool:
@@ -85,6 +91,7 @@ static func grant(s: Dictionary) -> bool:
 			ears.append(id)
 			changed = true
 	changed = _merge(_list(s, "rabbit_tails"), g.tails) or changed
+	changed = _merge(_list(s, "rabbit_legs"), g.legs) or changed
 	var sc := _dict(s, "shortcuts")
 	changed = _merge(_list(sc, "open"), g.open) or changed
 	changed = _merge(_list(sc, "docks"), g.docks) or changed
@@ -101,5 +108,6 @@ static func grant(s: Dictionary) -> bool:
 static func apply_rider(main: Node, p: Node):
 	if p.get("air_hops_max") != null: p.air_hops_max = EARS.TOTAL
 	if p.get("stamina_rings") != null: p.stamina_rings = 1 + TAILS.CAP
+	if p.get("rabbit_sprint_speed") != null: p.rabbit_sprint_speed = LEGS.speed_bonus(LEGS.CAP)
 	var life = main.get("lifestyle")
 	if life and life.get("progression"): life.progression.apply(p)

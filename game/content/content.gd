@@ -191,6 +191,11 @@ func _repair_quests(s: Dictionary):
 		mary.elapsed = 0.0
 		mary.v = 62
 		for field in ["cargo", "world_route", "world_activity"]: mary.erase(field)
+	# Steve's new shop lesson follows the song. Preserve an older save already at his final conversation.
+	var steve: Dictionary = s.quests.get("q_steve_concert", {})
+	if not steve.is_empty() and int(steve.get("v", 0)) < 66:
+		if int(steve.get("step", 0)) >= 1: steve.step = 2
+		steve.v = 66
 	var finished: Array = s.done + s.get("story_completed", [])
 	for id in s.quests.keys():
 		if not data.quests.has(id): continue
@@ -1273,6 +1278,7 @@ func victory_entry(id: String, prize := "", first := true) -> Dictionary:
 			var title: String = _lore_titles.get(c, "")
 			if title != "" and title not in cards and cards.size() < 3: cards.append(title)
 	if first and id in preload("res://explore/rabbit_tails.gd").MISSION_GIFTS: add.call("Swamp Rabbit tail · +1 sprint ring")
+	if first and id in preload("res://explore/rabbit_legs.gd").LEG_MISSION_GIFTS: add.call("Swamp Rabbit Legs · +5% sprint speed")
 	if first and id == "q_mike_pizza": add.call("Mike’s Momentum · sprint uses 15% less energy")
 	if first and id == "q_shannon_tour": add.call("Shannon’s Breather · energy recovers 25% faster")
 	if is_chapter(id) and first: add.call("Swamp Rabbit ear · +1 midair hop")  # b35: each chapter's ear (EXPLORE's rabbit_ears)
@@ -1563,7 +1569,7 @@ func start_quest(id: String):
 	if not quest_prerequisites(q):
 		main.msg = quest_locked_reason(q)
 		return
-	s.quests[id] = {"step": 0, "n": 0.0, "v": 62, "tier": DIFF.level(main)}  # b39 tier: the lowest level played (rewards)  # b35/b36: v marks the current step layout (see _repair_quests)
+	s.quests[id] = {"step": 0, "n": 0.0, "v": 66, "tier": DIFF.level(main)}  # v marks the step layout; tier keeps the lowest level played for rewards.
 	if main.world_missions: main.world_missions.on_started(q)
 	_step_begin(id)
 	if id == "q_steve_concert" and main.lifestyle:
@@ -1705,6 +1711,7 @@ func advance(id: String):
 			get_tree().call_group("rabbit_ears", "gift", id)
 	# Idempotent gifts also let an older save earn newly introduced rewards on a replay.
 	get_tree().call_group("rabbit_tails", "mission_gift", id)
+	get_tree().call_group("rabbit_legs", "mission_gift", id)
 	if first_completion:
 		if main.lifestyle and main.lifestyle.progression: main.lifestyle.progression.evaluate_unlocks()
 	var cs = main.get("cutscenes")  # b34: card, then the story scene (director queue), then the reward panel
@@ -1786,8 +1793,18 @@ func photo_captured(meta: Dictionary):
 			main.msg = "Wildlife postcard accepted. " + main.msg
 			return
 
+func powerup_purchased() -> bool:
+	var s := st()
+	if not s.get("rabbit_powerup_purchases", []).is_empty(): return true
+	# Existing purchases count; free Ear Keeper gifts do not teach shopping.
+	for id in s.get("rabbit_tails", []):
+		if str(id).begins_with("tail_shop_"): return true
+	var shop_ears: int = s.get("rabbit_ears", []).filter(func(id): return str(id).begins_with("shop_")).size()
+	return shop_ears > s.get("ear_gifts", []).size()
+
 func describe(sp: Dictionary) -> String:
 	match sp.type:
+		"purchase_powerup": return "buy Ears, Tails, or Legs · Pause → Reedy Rides → Gear"
 		"service", "concert", "valet": return sp.label + " at " + _name(sp.place)
 		"go_to": return "go to " + _name(sp.place)
 		"talk_to": return "talk to " + npc(sp.npc).get("name", sp.npc)
@@ -1872,7 +1889,7 @@ func _retry_missions(ids: Array, reason: String, wait_for_fall := false):
 	rings.clear()
 	for id in ids:
 		var tier := int(st().quests[id].get("tier", DIFF.level(main)))
-		st().quests[id] = {"step": 0, "n": 0.0, "v": 62, "tier": tier, "elapsed": 0.0}
+		st().quests[id] = {"step": 0, "n": 0.0, "v": 66, "tier": tier, "elapsed": 0.0}
 	var giver: String = data.quests[ids[0]].get("giver", "")
 	var npc_node: Node3D = npcs.get(giver)
 	var at: Vector3 = npc_node.global_position if is_instance_valid(npc_node) else story_meeting(giver)
@@ -1919,6 +1936,8 @@ func _quest_tick(p: Node3D, dt: float):
 		var sp := step(id)
 		var qs: Dictionary = st().quests[id]
 		match sp.type:
+			"purchase_powerup":
+				if powerup_purchased(): advance(id)
 			"go_to":
 				var pk = park(sp.place)
 				if pk != null and in_rings(pk.rings, here) or pk == null and place(sp.place) != null and here.distance_to(xz(place(sp.place))) < 20.0: advance(id)

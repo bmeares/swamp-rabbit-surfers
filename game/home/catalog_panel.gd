@@ -25,6 +25,7 @@ var hint_l: Label
 var viewport: SubViewport
 var cam: Camera3D
 var model: Node3D
+var preview_controls: RefCounted
 var _t := 0.0
 const TABS := ["Storage", "Mail", "Room", "Rating", "Shop"]   # b40: Mail (letters from the cast)
 
@@ -114,6 +115,9 @@ func _ready():
 	detail_scroll.add_child(detail)
 	var pv := SubViewportContainer.new()
 	preview_box = pv
+	pv.mouse_filter = Control.MOUSE_FILTER_STOP
+	pv.gui_input.connect(func(event):
+		if preview_controls and preview_controls.input(event, pv.size.y): pv.accept_event())
 	pv.stretch = true
 	pv.custom_minimum_size = Vector2(300, 200) * dp
 	detail.add_child(pv)
@@ -359,6 +363,8 @@ func _letter_detail():
 		cam.fov = pv.fov
 		cam.position = pv.camera
 		cam.look_at(pv.target)
+		preview_controls = preload("res://home/inspect_camera.gd").new()
+		preview_controls.setup(cam, pv.target, pv.camera)
 	for b in tabs_row.get_children():
 		if b.text.begins_with("Mail"): b.text = "Mail" + (" (%d)" % home.unread_n() if home.unread_n() > 0 else "")
 
@@ -386,6 +392,8 @@ func _detail():
 	cam.fov = pv.fov
 	cam.position = pv.camera
 	cam.look_at(pv.target)
+	preview_controls = preload("res://home/inspect_camera.gd").new()
+	preview_controls.setup(cam, pv.target, pv.camera)
 
 func _place():
 	if tab == "Mail":
@@ -438,4 +446,4 @@ func _trigger(i: int, amount: float):
 
 func _process(dt: float):
 	_t += dt
-	if is_instance_valid(model): model.rotation.y = -0.5 + sin(_t * 0.5) * 0.45
+	# Preview inspection keeps the orientation and zoom selected by the player.

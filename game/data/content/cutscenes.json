@@ -75,12 +75,16 @@
         },
         {
           "speaker": "main_st_mike",
-          "text": "Want to get around Greenville faster? Open the shop and choose Gear. Buy upgrades to sprint longer and recover energy faster. They make those trips across town much easier."
+          "text": "Three Rabbit gifts for the road: Ears add midair hops, Tails add sprint rings, and Legs make your sprint faster. Find more around town or earn them helping friends."
         },
         {
           "speaker": "main_st_mike",
           "text": "Here, take this for luck: a Swamp Rabbit ear. Each ear gives you one more hop in midair: press Jump again while you're in the air. Find more and you can hop higher and higher.",
           "prop": "ear"
+        },
+        {
+          "speaker": "main_st_mike",
+          "text": "Open Pause and choose Reedy Rides. Gear comes first: buy Ears, Tails, or Legs with your delivery money. Any one counts toward Steve’s mission."
         },
         {
           "speaker": "main_st_mike",
@@ -115,6 +119,10 @@
         {
           "speaker": "steve_eager",
           "text": "Hit the cues as they come. Miss a few? Nobody's counting but me, and I'm very forgiving."
+        },
+        {
+          "speaker": "steve_eager",
+          "text": "After the song, try buying a Rabbit power-up at Reedy Rides. Open Pause, choose the shop, and pick Gear. Bought one already? You’re all set."
         }
       ]
     },
@@ -133,11 +141,15 @@
         },
         {
           "speaker": "steve_eager",
+          "text": "And here’s a pair of Swamp Rabbit Legs: five percent more sprint speed. Your Tails keep you going longer, and your Ears carry you higher."
+        },
+        {
+          "speaker": "steve_eager",
           "text": "Shannon Lavrin was out there tapping her foot. She has visitors coming to town and she's looking for a guide."
         },
         {
           "speaker": "steve_eager",
-          "text": "Go find her on Main Street. Take the skates. Rock stars roll."
+          "text": "Go find Shannon at City Hall. Take the skates. Rock stars roll."
         }
       ]
     },

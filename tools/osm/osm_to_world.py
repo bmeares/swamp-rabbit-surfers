@@ -11,20 +11,69 @@ CACHE = os.path.join(HERE, "cache", "overpass.json")
 MILL_CACHE = os.path.join(HERE, "cache", "mills.json")  # footprints around mill landmarks outside the hubs
 OUT = os.path.join(HERE, "..", "..", "game", "data", "world.json")
 BLD_OUT = os.path.join(os.path.dirname(OUT), "buildings.json")  # footprints: only world_builder reads them (at build)
+EXTRA_LAKES = os.path.join(HERE, "..", "..", "game", "interact", "lakes.json")
+
+
+def filter_water_buildings(world, extra_lakes=None):
+    """Drop generic footprints wholly in open water, including supplemental lakes.
+
+    Furman Lake is drawn by interact/swim.gd rather than OSM world.water, so
+    building generation must read the same supplemental shoreline. Requiring
+    the entire footprint to be at least 5 m offshore preserves shoreline lots.
+    Authored landmarks/bridges are separate data; explicit water structures stay.
+    Returns the removed records, without reordering any retained footprint.
+    """
+    from shapely import STRtree
+    from shapely.geometry import Polygon
+    if extra_lakes is None:
+        extra_lakes = []
+        if world.get("scale_1to1", False) and os.path.exists(EXTRA_LAKES):
+            extra_lakes = [lake["pts"] for lake in json.load(open(EXTRA_LAKES)).get("lakes", [])]
+    waters = []
+    for ring in list(world.get("water", [])) + list(extra_lakes):
+        if len(ring) < 3:
+            continue
+        polygon = Polygon(ring)
+        if not polygon.is_valid:
+            continue
+        interior = polygon.buffer(-5.0)
+        if not interior.is_empty:
+            waters.append(interior)
+    if not waters:
+        return []
+    tree = STRtree(waters)
+    retained, removed = [], []
+    water_structures = {"bridge", "roof", "gazebo", "pavilion", "boathouse", "houseboat", "floating_home", "temple", "shrine"}
+    for building in world.get("buildings", []):
+        if building.get("type", "") in water_structures or len(building.get("pts", [])) < 3:
+            retained.append(building)
+            continue
+        footprint = Polygon(building["pts"])
+        if footprint.is_valid and any(waters[i].covers(footprint) for i in tree.query(footprint)):
+            removed.append(building)
+        else:
+            retained.append(building)
+    world["buildings"] = retained
+    return removed
 
 
 def write_world(world):
     """world.json without the 108k footprints (26 MB of the 30: main, weather and events parse world.json and main
     keeps it for the map) + buildings.json, one footprint object per line (JSON lines, so the builder parses one at
     a time instead of holding the whole tree); `churches` = centroids of church footprints (Audio bells)."""
+    filter_water_buildings(world)
     rest = {k: v for k, v in world.items() if k != "buildings"}
     rest["churches"] = [[sum(q[0] for q in b["pts"]) / len(b["pts"]), sum(q[1] for q in b["pts"]) / len(b["pts"])]
                         for b in world.get("buildings", []) if b.get("type", "") == "church"]
     json.dump(rest, open(OUT, "w"), separators=(",", ":"))
+    write_buildings(world.get("buildings", []))
+
+
+def write_buildings(buildings):
     with open(BLD_OUT, "w") as f:
-        for b in world.get("buildings", []):
-            f.write(json.dumps(b, separators=(",", ":")) + "\n")
-    write_buildings_bin(world.get("buildings", []))
+        for building in buildings:
+            f.write(json.dumps(building, separators=(",", ":")) + "\n")
+    write_buildings_bin(buildings)
 
 
 def write_buildings_bin(blds):
@@ -2161,8 +2210,29 @@ if __name__ == "__main__":
     ap.add_argument("--paperclip-only", action="store_true", help="regenerate only the Paperclip heightmap cells and railbed profile")
     ap.add_argument("--paperclip-candidate-dir", help="with --paperclip-only, write candidate files here instead of game/data")
     ap.add_argument("--furman-only", action="store_true", help="b33: add Furman College Way to the existing world.json only")
+    ap.add_argument("--clean-water-buildings-only", action="store_true", help="remove inland-water footprints from existing world/building data, without fetching or rebuilding terrain")
     args = ap.parse_args()
     SCALE_1TO1 = args.one
+    if args.clean_water_buildings_only:
+        world = json.load(open(OUT))
+        world["buildings"] = [json.loads(line) for line in open(BLD_OUT) if line.strip()]
+        removed = filter_water_buildings(world)
+        if removed:
+            write_buildings(world.pop("buildings"))
+            # Current world data can have a separately curated church list.
+            # Remove only a matching deleted bell location, preserving it and
+            # all roads/places verbatim when no such location was present.
+            old_churches = world.get("churches", [])
+            deleted_churches = [[sum(q[i] for q in building["pts"]) / len(building["pts"]) for i in (0, 1)]
+                               for building in removed if building.get("type") == "church"]
+            churches = [p for p in old_churches if not any(math.dist(p, q) < 0.001 for q in deleted_churches)]
+            if churches != old_churches:
+                world["churches"] = churches
+                json.dump(world, open(OUT, "w"), separators=(",", ":"))
+        print("inland-water buildings removed", len(removed))
+        for building in removed:
+            print(json.dumps(building, separators=(",", ":")))
+        sys.exit(0)
     if args.furman_only:
         print("furman college way m", furman_only())
         sys.exit(0)
