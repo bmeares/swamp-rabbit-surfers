@@ -1472,7 +1472,7 @@ func open_menu(host: Control = null) -> Control:
  scroll.add_child(overview)
  var online_friends=load("res://party/lobby_online.gd").new()
  overview.add_child(online_friends)
- online_friends.setup(self)
+ online_friends.setup(self,dp)
  var columns:=BoxContainer.new()
  columns.name="LobbyColumns"
  columns.vertical=panel.size.x/dp<740

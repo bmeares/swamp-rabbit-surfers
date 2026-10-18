@@ -7,10 +7,10 @@ var copy: Button
 var busy := false
 var error := ""
 
-func setup(owner_party: Node):
+func setup(owner_party: Node, density := 1.0):
  party=owner_party
  name="OnlineFriends"
- add_theme_constant_override("separation",4)
+ add_theme_constant_override("separation",roundi(4*density))
  var row:=HBoxContainer.new()
  add_child(row)
  invite=Button.new()
@@ -29,7 +29,7 @@ func setup(owner_party: Node):
  status=Label.new()
  status.name="RoomStatus"
  status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- status.add_theme_font_size_override("font_size",14)
+ status.add_theme_font_size_override("font_size",roundi(14*density))
  add_child(status)
  var timer:=Timer.new()
  timer.wait_time=0.25
