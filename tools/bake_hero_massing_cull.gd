@@ -3,7 +3,8 @@
 # with the skin's wall nor stand in front of its recessed windows / arcades (tools/audit_geometry.gd skin_zfight,
 # skin_poke). A massing wall triangle is covered when, at 3 of its 4 sample points, a ray out of it along its normal
 # meets a skin face within REACH, or a ray into it meets, within BEHIND, a skin facade facing the same way. Rerun after a hero skin or a City massing glb changes:
-#   cd game && godot --headless --path . -s res://../tools/bake_hero_massing_cull.gd
+#   cd game && godot --headless --path . -s res://../tools/bake_hero_massing_cull.gd -- --write
+# Limit a refresh to named facade ids with --only=id,id; other records are retained.
 extends SceneTree
 
 const OUT := "res://data/hero_massing_cull.json"
@@ -11,12 +12,21 @@ const REACH := 2.5   # a skin face this far in front of a massing wall covers it
 const BEHIND := 1.5  # a skin facade facing the same way this far behind a massing wall: the massing stands proud of it
 
 func _initialize() -> void:
+	var args:=OS.get_cmdline_user_args()
+	if "--write" not in args and OS.get_environment("SRS_ALLOW_DATA_WRITE")!="1":
+		push_error("Generator requires --write; see docs/TESTING.md"); quit(3); return
+	var only:=PackedStringArray()
+	for arg in args:
+		if arg.begins_with("--only="): only=arg.trim_prefix("--only=").split(",")
 	var w: Node3D = load("res://world/world_builder.gd").new()
 	w._dt_load()
 	var out := {"version": 1, "reach_m": REACH, "massings": {}}
+	if not only.is_empty() and FileAccess.file_exists(OUT):
+		out=JSON.parse_string(FileAccess.get_file_as_string(OUT))
 	var total := 0
 	for b in w.dt_list:
 		if not w.dt_hero_skins.has(b.slug) or b.slug == "dt_p0051_m0087": continue
+		if not only.is_empty() and not w.dt_hero_skins[b.slug].any(func(h): return h.id in only): continue
 		var skin_tris := []
 		for hero in w.dt_hero_skins[b.slug]:
 			if hero.style == "curtain": continue
@@ -32,6 +42,7 @@ func _initialize() -> void:
 				for z in range(floori(r.position.y / 4.0), floori(r.end.y / 4.0) + 1):
 					grid.get_or_add(Vector2i(x, z), []).append(i)
 		for path in [b.path, b.lod1]:
+			out.massings.erase(path)
 			var host: Node3D = load(path).instantiate()
 			var drops := {}
 			for mi: MeshInstance3D in host.find_children("*", "MeshInstance3D", true, false):

@@ -12,6 +12,10 @@ var score := 0
 var combo := 0
 var touch_direction := Vector2i.ZERO
 var pad_direction := Vector2i.ZERO
+var stick := Vector2.ZERO
+var pad_device := -1
+var held_pad := {}
+var app_focused := true
 var cancelled := false
 var route: Array[Vector2i] = []
 var route_interact := false
@@ -30,6 +34,8 @@ var start_button: Button
 var board: Control
 var objective: Label
 var action_button: Button
+var use_button: Button
+var movement_hint: Label
 var tutorial := true
 const DROP := Vector2i(0, 3)
 const PICKUP := Vector2i(8, 3)
@@ -47,25 +53,27 @@ func _ready():
  racks.resize(config.racks); racks.fill(-1)
  set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  add_theme_stylebox_override("panel",preload("res://ui/menus.gd")._box(Color("13272d"),Color.TRANSPARENT,0,0,0,0))
- var screen:=Control.new(); add_child(screen)
+ var screen:=MarginContainer.new(); add_child(screen)
+ for edge in ["left","right","top","bottom"]: screen.add_theme_constant_override("margin_"+edge,16)
+ var layout:=VBoxContainer.new(); layout.add_theme_constant_override("separation",8); screen.add_child(layout)
+ var top:=HBoxContainer.new(); top.add_theme_constant_override("separation",20); layout.add_child(top)
+ var heading:=Label.new(); heading.text="BIKE VALET"; heading.add_theme_font_size_override("font_size",24); top.add_child(heading)
+ status=Label.new(); status.size_flags_horizontal=Control.SIZE_EXPAND_FILL; status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; status.add_theme_font_size_override("font_size",18); top.add_child(status)
  board=preload("res://ui/bike_valet_board.gd").new(); board.setup(self)
- screen.add_child(board); board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
- board.offset_top=72; board.offset_bottom=-116
+ board.size_flags_vertical=Control.SIZE_EXPAND_FILL; board.custom_minimum_size.y=180; layout.add_child(board)
  board.mouse_filter=Control.MOUSE_FILTER_STOP; board.gui_input.connect(board_input)
- var top:=VBoxContainer.new(); screen.add_child(top)
- top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); top.offset_left=20; top.offset_right=-20; top.offset_top=10
- var heading:=Label.new(); heading.text="Bike Walk Greenville Bike Valet"; heading.add_theme_font_size_override("font_size",24); top.add_child(heading)
- status=Label.new(); top.add_child(status)
- var bottom:=VBoxContainer.new(); screen.add_child(bottom)
- bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); bottom.offset_left=20; bottom.offset_right=-20; bottom.offset_top=-108; bottom.offset_bottom=-8
+ var footer:=PanelContainer.new(); layout.add_child(footer)
+ footer.add_theme_stylebox_override("panel",preload("res://ui/menus.gd")._box(Color("1c353a"),Color("55756b"),1,10,14,10))
+ var bottom:=VBoxContainer.new(); bottom.add_theme_constant_override("separation",6); footer.add_child(bottom)
  objective=Label.new(); objective.add_theme_font_size_override("font_size",22); objective.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; bottom.add_child(objective)
- queues=Label.new(); queues.add_theme_font_size_override("font_size",16); bottom.add_child(queues); queues.hide()
- hint=Label.new(); hint.add_theme_font_size_override("font_size",16); hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; bottom.add_child(hint)
+ queues=Label.new(); queues.add_theme_font_size_override("font_size",16); bottom.add_child(queues)
+ hint=Label.new(); hint.add_theme_font_size_override("font_size",17); hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; bottom.add_child(hint)
  var controls:=HBoxContainer.new(); controls.add_theme_constant_override("separation",8); bottom.add_child(controls)
- start_button=Button.new(); start_button.text="Begin shift · Space / F / A"; start_button.custom_minimum_size.y=48; start_button.focus_mode=Control.FOCUS_NONE; start_button.pressed.connect(begin_shift); controls.add_child(start_button)
- action_button=Button.new(); action_button.text="Walk to task · Y"; action_button.focus_mode=Control.FOCUS_NONE; action_button.pressed.connect(go_to_task); controls.add_child(action_button)
- var use_button:=Button.new(); use_button.custom_minimum_size.y=48; use_button.text="Use · Space / F / A"; use_button.focus_mode=Control.FOCUS_NONE; use_button.pressed.connect(interact); controls.add_child(use_button)
- var exit_button:=Button.new(); exit_button.text="Leave · Esc"; exit_button.focus_mode=Control.FOCUS_NONE; exit_button.pressed.connect(cancel); controls.add_child(exit_button)
+ movement_hint=Label.new(); movement_hint.text="L / D-pad  Move"; movement_hint.size_flags_horizontal=Control.SIZE_EXPAND_FILL; controls.add_child(movement_hint)
+ start_button=control_button(controls,"A  Begin shift",begin_shift)
+ use_button=control_button(controls,"A  Interact",interact)
+ action_button=control_button(controls,"Y  Next task",go_to_task)
+ control_button(controls,"B  Leave",cancel)
  # Touch movement is available without taking space from the board on desktop.
  if preload("res://ui/touch_controls.gd").wanted():
   for entry in [["←",Vector2i.LEFT],["↑",Vector2i.UP],["↓",Vector2i.DOWN],["→",Vector2i.RIGHT]]:
@@ -82,6 +90,24 @@ func _ready():
   for state in ["normal","hover","pressed"]:
    control.add_theme_stylebox_override(state,preload("res://ui/menus.gd")._box(Color("365e5d") if state=="hover" else Color("274443"),Color("64847b"),1,8,12,8))
  refresh()
+ Input.joy_connection_changed.connect(pad_connection)
+
+func control_button(parent: Node, text: String, callback: Callable) -> Button:
+ var button:=Button.new(); button.text=text; button.custom_minimum_size.y=48
+ button.focus_mode=Control.FOCUS_NONE; button.pressed.connect(callback); parent.add_child(button)
+ return button
+
+# The shared menu/coop router releases gameplay actions while a modal is open.
+# Read this modal's stick events directly instead of relying on those actions.
+func manages_pad_focus() -> bool: return true
+func reset_movement():
+ stick=Vector2.ZERO; held_pad.clear(); pad_direction=Vector2i.ZERO; touch_direction=Vector2i.ZERO
+ route.clear(); route_interact=false; move_wait=0.0
+func pad_connection(device: int, connected: bool):
+ if not connected and device==pad_device: reset_movement(); pad_device=-1
+func _notification(what: int):
+ if what==NOTIFICATION_APPLICATION_FOCUS_OUT: app_focused=false; reset_movement()
+ elif what==NOTIFICATION_APPLICATION_FOCUS_IN: app_focused=true
 
 func is_capturing_shoulder_input() -> bool: return visible
 func begin_shift():
@@ -89,6 +115,11 @@ func begin_shift():
  running=true; start_button.hide(); tick(0.0)
 func cancel():
  running=false; finished=true; cancelled=true
+ # pad_input consumes Back before the shared menu router can clear aliases.
+ # Do not carry B's gear/dive or Start's pause into the restored rider.
+ for action in ["gear","jet_down","dive","pause","jump","use","interact","cycle_mode","ui_cancel"]:
+  if InputMap.has_action(action): Input.action_release(action)
+ life.main._pause_escape_frame=Engine.get_process_frames()
  life.end_story_concert(); life.close_panel()
 func rack_cell(slot: int) -> Vector2i:
  return Vector2i(2+(slot%3)*2,0 if slot<3 else 5)
@@ -212,26 +243,28 @@ func route_to(target: Vector2i):
 
 func refresh():
  if not is_instance_valid(status): return
- status.text="%s   ·   %d / %d returned   ·   %d pts   ·   %s" % ["First bike · no timer" if tutorial else "%ds" % maxi(0,ceili(float(config.duration)-elapsed)),served,int(config.goal),score,"Hands free" if carrying<0 else "Bike #%02d" % (carrying+1)]
+ status.text="%s   |   %d / %d returned   |   %d pts" % ["Practice · no timer" if tutorial else "%d:%02d" % [maxi(0,ceili(float(config.duration)-elapsed))/60,maxi(0,ceili(float(config.duration)-elapsed))%60],served,int(config.goal),score]
  var drops:=0; var pickups:=0
  for j in jobs:
   if j.state=="drop": drops+=1
   elif j.state in ["pickup","carry_out"]: pickups+=1
- queues.text="%d waiting at drop-off   ·   %d owners at pickup   ·   Goal: return %d bikes" % [drops,pickups,int(config.goal)]
+ queues.text="%s   ·   %d drop-offs   ·   %d pickups" % ["Hands free" if carrying<0 else "Carrying bike #%02d" % (carrying+1),drops,pickups]
  objective.text=next_task().text if running else "Park anywhere. Match tickets at pickup."
- hint.text="WASD / stick to move · Click a station to walk there"
- hint.visible=not running
- if running and feedback.contains("is full"):
-  hint.text=feedback; hint.show()
+ hint.text=feedback if running else "First bike is untimed: collect at DROP-OFF, park in a rack, then return it at PICKUP."
+ hint.show()
  action_button.visible=running
+ use_button.visible=running
+ start_button.visible=not running
+ use_button.text="A  "+interaction_label()
  board.queue_redraw()
 func _process(dt: float):
- if not running or finished or get_tree().paused: return
+ if not running or finished or get_tree().paused or not app_focused: return
  move_wait-=dt
  var vector:=Input.get_vector("move_left","move_right","move_forward","move_back")
+ if stick.length()>.35: vector=stick
  if move_wait<=0:
-  if touch_direction!=Vector2i.ZERO: move(touch_direction); move_wait=.13
-  elif pad_direction!=Vector2i.ZERO: move(pad_direction); move_wait=.13
+  if touch_direction!=Vector2i.ZERO: route.clear(); move(touch_direction); move_wait=.13
+  elif pad_direction!=Vector2i.ZERO: route.clear(); move(pad_direction); move_wait=.13
   elif vector.length()>.4:
    route.clear()
    move(Vector2i(int(signf(vector.x)),0) if absf(vector.x)>absf(vector.y) else Vector2i(0,int(signf(vector.y))))
@@ -241,22 +274,47 @@ func _process(dt: float):
    move(next-courier); move_wait=.13
    if route.is_empty() and route_interact: route_interact=false; interact()
  tick(dt)
+func interaction_label() -> String:
+ if courier.distance_to(DROP)<=1.0: return "Collect" if carrying<0 else "Hands full"
+ if courier.distance_to(PICKUP)<=1.0: return "Return bike" if carrying>=0 else "Pickup"
+ for slot in racks.size():
+  if courier.distance_to(rack_cell(slot))<=1.0: return "Park bike" if carrying>=0 else "Get bike"
+ return "Interact"
+
 func _input(event: InputEvent):
- if not visible or finished or get_tree().paused: return
- if event is InputEventKey and event.echo: return
+ if pad_input(event): get_viewport().set_input_as_handled()
+
+func pad_input(event: InputEvent) -> bool:
+ if not visible or finished or get_tree().paused or not app_focused: return false
+ if event is InputEventKey and event.echo: return false
+ if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
+  if pad_device>=0 and event.device!=pad_device and stick.length()>.35: return true
+  if event.device!=pad_device: stick=Vector2.ZERO; held_pad.clear(); pad_direction=Vector2i.ZERO
+  pad_device=event.device
+  stick.x=event.axis_value if event.axis==JOY_AXIS_LEFT_X else stick.x
+  stick.y=event.axis_value if event.axis==JOY_AXIS_LEFT_Y else stick.y
+  if stick.length()>.35: route.clear()
+  return true
+ var back_pressed: bool=event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")
+ if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_B,JOY_BUTTON_START]: back_pressed=true
+ if back_pressed:
+  cancel(); return true
  var guide_pressed := false
  if event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y: guide_pressed=true
  if guide_pressed:
-  go_to_task(); get_viewport().set_input_as_handled(); return
+  go_to_task(); return true
  var use_pressed: bool =event.is_action_pressed("use") or event.is_action_pressed("interact") or (event is InputEventKey and event.physical_keycode==KEY_SPACE and event.pressed)
  if event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_A: use_pressed=true
  if use_pressed:
-  interact(); get_viewport().set_input_as_handled()
+  interact(); return true
  elif event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
   var direction: Vector2i={JOY_BUTTON_DPAD_LEFT:Vector2i.LEFT,JOY_BUTTON_DPAD_RIGHT:Vector2i.RIGHT,JOY_BUTTON_DPAD_UP:Vector2i.UP,JOY_BUTTON_DPAD_DOWN:Vector2i.DOWN}[event.button_index]
-  if event.pressed: route.clear(); pad_direction=direction; move_wait=0.0
-  elif pad_direction==direction: pad_direction=Vector2i.ZERO
-  get_viewport().set_input_as_handled()
+  if event.device!=pad_device: reset_movement(); pad_device=event.device
+  if event.pressed: route.clear(); held_pad[event.button_index]=direction; move_wait=0.0
+  else: held_pad.erase(event.button_index)
+  pad_direction=Vector2i.ZERO if held_pad.is_empty() else held_pad.values().back()
+  return true
+ return false
 
 # Click/tap walks a legal route; racks route to an adjacent aisle cell.
 func board_input(event: InputEvent):

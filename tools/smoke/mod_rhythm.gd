@@ -70,6 +70,34 @@ func run(s) -> void:
 			s.check(float(valet.config.duration) >= 180.0 and int(valet.config.customers) >= 12, "valet has a full multi-minute shift")
 			valet.set_process(false)
 			valet.begin_shift()
+			if level==0:
+				var original: Vector2i=valet.courier
+				var motion:=InputEventJoypadMotion.new()
+				motion.device=7; motion.axis=JOY_AXIS_LEFT_X; motion.axis_value=.85
+				Input.parse_input_event(motion)
+				await s.frames(1)
+				Input.action_release("move_right")  # the shared modal router releases gameplay aliases
+				valet._process(.14)
+				s.check(valet.courier==original+Vector2i.RIGHT,"valet receives nonzero-device stick input through the modal router after gameplay aliases are released")
+				motion.axis_value=.10; Input.parse_input_event(motion)
+				await s.frames(1)
+				var stopped: Vector2i=valet.courier
+				valet._process(.3)
+				s.check(valet.courier==stopped,"valet stick dead zone stops movement")
+				motion.axis_value=-.85; valet.pad_input(motion)
+				valet.route.clear(); valet.route.append(Vector2i(7,3)); valet._process(.14)
+				s.check(valet.courier==original and valet.route.is_empty(),"manual stick movement cancels automatic routing")
+				valet.pad_connection(7,false)
+				stopped=valet.courier; valet._process(.3)
+				s.check(valet.courier==stopped and valet.stick==Vector2.ZERO,"controller disconnect clears held valet movement")
+				var button:=InputEventJoypadButton.new()
+				button.device=7; button.button_index=JOY_BUTTON_DPAD_UP; button.pressed=true; valet.pad_input(button)
+				valet._process(.14)
+				button.pressed=false; valet.pad_input(button)
+				stopped=valet.courier; valet._process(.3)
+				s.check(stopped==original+Vector2i.UP and valet.courier==stopped,"valet D-pad press and release move once and stop")
+				valet.reset_movement()
+				s.check(valet.manages_pad_focus() and valet.use_button.visible and valet.movement_hint.visible,"valet keeps movement and direct controller action prompts visible")
 			valet.courier = Vector2i(0,3); valet.interact()
 			var job = valet.job(valet.carrying)
 			valet.courier = valet.rack_cell(1)+Vector2i.DOWN; valet.interact()
@@ -82,6 +110,24 @@ func run(s) -> void:
 			s.check(int(host.save.quests.q_mary_parade.step)==1 and life.concert_return.is_empty() and not life.backing.playing and life.actions.tricks_unlocked(), "valet success advances to Mary, retains tricks reward and restores rider")
 		life.close_panel()
 		await s.frames(1)
+	# Back is handled by the valet itself, ahead of ControllerUI's shared Back.
+	# Its gameplay aliases must be released before rider physics resumes.
+	host.save.quests={"q_mary_parade":{"step":0,"n":0.0,"v":62}}
+	life.start_bike_valet()
+	await s.frames(1)
+	var leaving=life.panel
+	var back:=InputEventJoypadButton.new()
+	back.device=7; back.button_index=JOY_BUTTON_START; back.pressed=true
+	for action in ["gear","jet_down","dive","pause"]: Input.action_press(action)
+	s.check(leaving.pad_input(back),"valet owns controller Start/Back")
+	await s.frames(1)
+	s.check(["gear","jet_down","dive","pause"].all(func(a): return not Input.is_action_pressed(a))
+		and life.concert_return.is_empty() and not is_instance_valid(life.panel),"valet exit releases gameplay aliases and restores the rider")
+	s.check(not is_instance_valid(host.menus.pause_ui),"leaving valet with Start does not reopen pause")
+	# Keep a failed input assertion from leaking a live modal into later modules.
+	if is_instance_valid(life.panel) and life.panel.name=="BikeValet": life.panel.cancel()
+	for action in ["gear","jet_down","dive","pause"]: Input.action_release(action)
+	if is_instance_valid(host.menus.pause_ui): host.menus.close_pause()
 	host.save.erase("difficulty")
 	host.content.set_physics_process(true)
 	if host.me(): host.me().set_physics_process(true)

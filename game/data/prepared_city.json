@@ -1,10 +1,40 @@
 {
 	"inputs": {
-		"res://data/hero_massing_cull.json": "9f710bfe5c4b0ae9b58838be2ac42c86",
-		"res://data/v3_hero_facades.json": "35934addde73dd250ba7760d39a784c4",
-		"res://world/world_builder.gd": "32c429f9166d8929594ebaa9bbf8ce4a"
+		"res://data/hero_massing_cull.json": "6b312ccb354519776893ed9ffb061a6e",
+		"res://data/v3_hero_facades.json": "de353f0872af2220635bc08db3811b16",
+		"res://world/world_builder.gd": "913c018b1ae8d3d6f0035fbd8622b75e"
 	},
 	"scenes": {
+		"res://assets/v2/downtown/dt_m0488_p0145.glb": {
+			"output_md5": "9df010ed0347c76eb6d2332d3242ce11",
+			"path": "res://assets/v3/prepared_city/dt_m0488_p0145.scn",
+			"source_md5": "4d1114ea414ae3aa6199da95613eb9e9"
+		},
+		"res://assets/v2/downtown/dt_m0488_p0145_lod1.glb": {
+			"output_md5": "eb26a531a1ad09b853cbf8e59cc27a3d",
+			"path": "res://assets/v3/prepared_city/dt_m0488_p0145_lod1.scn",
+			"source_md5": "21c5adc9a3c0ce5b0ec267e54d0c2880"
+		},
+		"res://assets/v2/downtown/dt_m0510_p0151.glb": {
+			"output_md5": "86a04eaf2514c3a71ba0bc6a94703395",
+			"path": "res://assets/v3/prepared_city/dt_m0510_p0151.scn",
+			"source_md5": "6bb33d70a478f0dd072bc854a9e1e44e"
+		},
+		"res://assets/v2/downtown/dt_m0510_p0151_lod1.glb": {
+			"output_md5": "74847e0018d3f76b8f9a8a546fb1cffe",
+			"path": "res://assets/v3/prepared_city/dt_m0510_p0151_lod1.scn",
+			"source_md5": "0cb3639d9fa537a152da160e42ea0c3e"
+		},
+		"res://assets/v2/downtown/dt_m0571_p0485.glb": {
+			"output_md5": "5f3b8f36d8861c218f0a29465122e59e",
+			"path": "res://assets/v3/prepared_city/dt_m0571_p0485.scn",
+			"source_md5": "1b4e38d40723a705d49ba2a9859bf822"
+		},
+		"res://assets/v2/downtown/dt_m0571_p0485_lod1.glb": {
+			"output_md5": "b7ce5f4dafa4b6cd846ef072a2cb57ae",
+			"path": "res://assets/v3/prepared_city/dt_m0571_p0485_lod1.scn",
+			"source_md5": "57b7fbe0afd891b7410db88743dcf24d"
+		},
 		"res://assets/v2/downtown/dt_m1033_p0215.glb": {
 			"output_md5": "a1843fedaa95882e10feb72b2c441eb7",
 			"path": "res://assets/v3/prepared_city/dt_m1033_p0215.scn",

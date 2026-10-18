@@ -66,7 +66,7 @@ func _ready():
  destination=GEAR.box(stage,Vector3(1.5,.045,1.5),Vector3.ZERO,Color("ffeaa5"))
  courier = Node3D.new(); stage.add_child(courier)
  courier.position = cell(valet.courier)
- courier_body = person("valet_volunteer", Color("e3ba56"), "barista", "cap")
+ courier_body = person("valet_volunteer", Color("e3ba56"), "tee", "cap")
  courier.add_child(courier_body)
  courier_bike = bicycle(Color("f6d98d")); courier_bike.position = Vector3(.56,0,-.25)
  courier_bike.rotation.y = PI*.5; courier.add_child(courier_bike)

@@ -53,6 +53,32 @@ func _ground_clearance(s) -> void:
 func run(s) -> void:
 	var w: Node = s.w
 	_ground_clearance(s)
+	var west_end: Node=w.get_node_or_null("WestEnd")
+	s.check(west_end!=null and west_end.get_meta("paved_length_m",0.0)>160.0 and west_end.get_meta("bulb_count",0)==140,
+		"District 356 has its graded brick street and batched overhead string lights")
+	if west_end:
+		s.check(west_end.find_children("*","CollisionObject3D",true,false).is_empty() and west_end.get_meta("clear_lane_width_m",0.0)>=8.0,
+			"District 356 decorations leave an unobstructed road and pedestrian route")
+	for slug in ["dt_m0571_p0485","dt_m0510_p0151","dt_m0488_p0145"]:
+		s.check(w.dt_hero_skins.has(slug) and w.dt_hero_skins[slug].any(func(h): return ResourceLoader.exists(h.model) and h.style in w.DT_PERSISTENT_STYLES),
+			"West End authored facade stays visible across downtown LODs: "+slug)
+	var campus: Node=w.get_node_or_null("CamperdownPlaza")
+	s.check(campus!=null and campus.get_meta("textile_totems",0)==3 and campus.get_meta("shade_sails",0)==8 and campus.get_meta("stairs",0)==28,
+		"Camperdown has its three textile totems, eight shade sails and Main St stairs")
+	var plaza=load("res://world/camperdown_plaza.gd")
+	var old_walk:=SurfaceTool.new()
+	old_walk.begin(Mesh.PRIMITIVE_TRIANGLES)
+	w._tri_terrain_grid(old_walk,[Vector2(97,-157),0.0,0.0,0.0,0.0],
+		[Vector2(99,-157),1.0,0.0,0.0,0.0],[Vector2(98,-154),.5,1.0,0.0,0.0],w.Y.sidewalk,false)
+	var old_arrays:=old_walk.commit_to_arrays()
+	s.check(old_arrays.is_empty() or old_arrays[Mesh.ARRAY_VERTEX]==null or old_arrays[Mesh.ARRAY_VERTEX].is_empty(),
+		"legacy mapped walks cannot cover Camperdown's concrete or timber deck")
+	for point in [Vector2(98,-156),Vector2(40,-126),Vector2(100,-138),Vector2(108,-190)]:
+		var expected: float=plaza.floor_y(point)
+		var ray:=PhysicsRayQueryParameters3D.create(Vector3(point.x,24,point.y),Vector3(point.x,0,point.y),1)
+		var hit: Dictionary=w.get_world_3d().direct_space_state.intersect_ray(ray)
+		s.check(not is_nan(expected) and not hit.is_empty() and absf(hit.position.y-expected)<.025,
+			"Camperdown registered height and collision agree at "+str(point))
 	# The Falls travel hub is farther than LANDING_RADIUS from the gorge origin.
 	# The replacement terrain must participate in the mandatory collision wait.
 	var landing = load("res://world/world_builder.gd").new()

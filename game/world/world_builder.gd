@@ -498,6 +498,8 @@ func build():
 	if async_boot: await get_tree().process_frame
 	_trail_features(w)
 	preload("res://world/downtown_plaza_details.gd").build(self)
+	preload("res://world/west_end.gd").build(self)
+	preload("res://world/camperdown_plaza.gd").build(self)
 	_dt_decks_place()
 	lap.call("trail_features")
 	if async_boot: await get_tree().process_frame
@@ -3000,7 +3002,7 @@ func _falls_sidewalk_park_end(a: Vector3, b: Vector3) -> bool:
 const CACHE_VER := "world2"  # b40 ROBUST: world2 = the arrays format below (world1 .res meshes are deleted with the old sets)
 const RAISED_ROADS := preload("res://world/raised_roads.gd")
 const CACHED_EMIT := ["_ribbon_emit", "_polys_emit", "_boxes_emit", "_water_emit", "_marks_emit"]
-const CACHE_DATA := ["res://district/district_site.json", "res://world/falls_district.gd","res://world/raised_roads.gd","res://data/unity_landscape.json","res://data/falls_landscape.json","res://data/falls_district.json", "res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json", "res://data/places.json", "res://data/zoo_boundary.json",
+const CACHE_DATA := ["res://world/camperdown_plaza.gd", "res://world/camperdown_pavers.gdshader", "res://world/camperdown_totems.gdshader", "res://world/west_end.gd", "res://world/west_end_pavers.gdshader", "res://assets/v3/heroes/408_jackson.glb", "res://assets/v3/heroes/custom_house.glb", "res://assets/v3/heroes/custom_house_wing.glb", "res://district/district_site.json", "res://world/falls_district.gd","res://world/raised_roads.gd","res://data/unity_landscape.json","res://data/falls_landscape.json","res://data/falls_district.json", "res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json", "res://data/places.json", "res://data/zoo_boundary.json",
 	"res://data/heightmap_4m.bin", "res://data/heightmap_4m.rgba.bin", "res://data/control_4m_regions.webp.bin", "res://data/trees_inventory.bin", "res://data/content/profiles.json", "res://data/content/nb_footprints.json",
 	"res://data/path_grade.json", "res://data/parking_lots.json", "res://data/trees_aerial.bin",
 	"res://assets/v2/landmarks/hampton_station.glb", "res://assets/v2/landmarks/hampton_station_lod1.glb", "res://assets/v3/heroes/falls_tower.glb", "res://assets/v3/heroes/westin_poinsett.glb", "res://assets/v3/heroes/chamber_commerce.glb", "res://assets/v3/heroes/m_judson.glb", "res://assets/v3/heroes/poinsett_plaza.glb", "res://assets/v3/heroes/wells_fargo_center.glb", "res://assets/v3/heroes/wells_fargo_place.glb", "res://data/v3_hero_facades.json", "res://data/prepared_city.json", "res://world/far_field.gd", "res://world/hero_massing.gdshader", "res://world/hero_masonry.gdshader", "res://world/downtown_plaza_details.gd", "res://world/road.gdshader", "res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json", "res://world/paperclip.gd"]
@@ -4622,6 +4624,9 @@ func _at(p: Vector2, up := 0.0, under := false) -> Vector3:
 	return Vector3(p.x, surface_y(p, under) + up, p.y)
 
 func surface_y(p: Vector2, under := false) -> float:
+	if not under:
+		var plaza_y: float=preload("res://world/camperdown_plaza.gd").floor_y(p)
+		if not is_nan(plaza_y): return plaza_y
 	if under:
 		# the SRT (ribbon, riders, walkers below): the raster (+ the Falls district and the Springer embankment), never S Main
 		# St's deck grade over it (RiverPlace's underpass at (-38.4, -27): the street runs over the trail there). Until
@@ -5221,6 +5226,9 @@ func _bridge8_approach_surface_y(xz: Vector2) -> float:
 	return _bridge8_approach_top(b,signf(local_x),distance,local_z).y
 
 func lift_at(xz: Vector2) -> float:
+	if not is_nan(preload("res://world/camperdown_plaza.gd").floor_y(xz)): return 0.0
+	var west_end_lift: float=preload("res://world/west_end.gd").paving_lift(xz)
+	if not is_nan(west_end_lift): return west_end_lift
 	if not is_nan(_falls_bench_y(xz)):
 		return 0.0  # authored paving has its own collider; the overlay is clipped out
 	var best := PARKING_LIFT if _on_parking(xz) else 0.0
@@ -5673,6 +5681,7 @@ func _index_poly(pts: PackedVector2Array):
 			bld_grid.get_or_add(Vector2i(x, y), []).append(pts)
 
 func _free_spot(p: Vector2, check_roads := true, skip := PackedVector2Array()) -> bool:
+	if not is_nan(preload("res://world/camperdown_plaza.gd").floor_y(p)): return false
 	if in_one_plaza(p):return false
 	if check_roads and _on_parking(p):
 		return false
@@ -8922,6 +8931,15 @@ func _ribbon_clip(poly: Array, axis: int, line: float, positive: bool) -> Array:
 	return out
 
 func _tri_terrain_grid(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool, exact := false, planarity := false) -> void:  # exact: always on the terrain triangles (b36 overlays)
+	# The authored courtyard owns its concrete and timber surfaces. Old mapped
+	# walks must not be re-draped on top of the terrace or its wooden stage.
+	if not under and not st.get_meta("camperdown_clipping",false):
+		var bounds:=Rect2(a[0],Vector2.ZERO).expand(b[0]).expand(c[0])
+		if bounds.intersects(Rect2(29,-203,104,98)):
+			st.set_meta("camperdown_clipping",true)
+			_surface_clip_tri(st,a,b,c,up,preload("res://world/camperdown_plaza.gd").paving_polygons(),planarity)
+			st.remove_meta("camperdown_clipping")
+			return
 	var p0: Vector2 = a[0]
 	# Junction paint is only 15 mm above the street. Both must follow the same
 	# terrain triangles; a separately approximated road poked through at Park Ave.

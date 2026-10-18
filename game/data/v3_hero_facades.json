@@ -307,6 +307,75 @@
       "anchor_to_centroid_m": 12.05,
       "triangles": 8080,
       "bytes": 1003432
+    },
+    {
+      "id": "408_jackson",
+      "massing_slug": "dt_m0571_p0485",
+      "model": "res://assets/v3/heroes/408_jackson.glb",
+      "style": "brown_brick",
+      "reference": "https://seamonwhiteside.com/408-jackson/",
+      "builder": "assets-src/downtown/build_west_end.py",
+      "anchor_xz": [
+        -577.855,
+        493.65
+      ],
+      "position": [
+        -571.404,
+        21.515,
+        484.638
+      ],
+      "height_m": 21.97,
+      "area_m2": 7677.3,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 11.08,
+      "triangles": 109908,
+      "bytes": 13630144
+    },
+    {
+      "id": "custom_house",
+      "massing_slug": "dt_m0510_p0151",
+      "model": "res://assets/v3/heroes/custom_house.glb",
+      "style": "brown_brick",
+      "reference": "https://bex.cafe/contact/",
+      "builder": "assets-src/downtown/build_west_end.py",
+      "anchor_xz": [
+        -509.707,
+        150.94
+      ],
+      "position": [
+        -510.102,
+        13.759,
+        150.588
+      ],
+      "height_m": 20.21,
+      "area_m2": 942.9,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 0.53,
+      "triangles": 20912,
+      "bytes": 2594628
+    },
+    {
+      "id": "custom_house_wing",
+      "massing_slug": "dt_m0488_p0145",
+      "model": "res://assets/v3/heroes/custom_house_wing.glb",
+      "style": "brown_brick",
+      "reference": "https://www.palmettopark.com/greenville/the-custom-house",
+      "builder": "assets-src/downtown/build_west_end.py",
+      "anchor_xz": [
+        -487.615,
+        144.885
+      ],
+      "position": [
+        -487.843,
+        16.186,
+        145.314
+      ],
+      "height_m": 14.37,
+      "area_m2": 345.1,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 0.49,
+      "triangles": 4468,
+      "bytes": 555568
     }
   ]
 }
