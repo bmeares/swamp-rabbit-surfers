@@ -85,3 +85,31 @@ parking coverage/UV/terrain bounds, and 12 native display checks pass. The final
 smoke stream module's largest parking item was 3.81 ms on the headless host.
 Evidence is under `build/b65-review/`; saves and settings were isolated on both
 hardware hosts and the Mac's original user directory was restored.
+
+The M1's remaining 74 ms fast-route spike traces to one 65 ms
+`dt_detail_add` operation. The shared budget spreads buildings across frames but
+cannot interrupt a single scene activation. Smaller prepared visual scenes or
+pooling are the next target; this pass does not claim that every activation fits
+within two milliseconds. Native bridge inspection confirms all three openings
+and a clearly lit Mary (`bridge.png`, `bridge_clear.png`, `mary.png`). The clear
+inspection image temporarily hides vegetation; the shipped world retains it.
+
+All platform exports passed required-resource checks; Android also passed asset,
+signature, and pack-load checks, Windows passed pack-load checks, and macOS passed
+the universal release-engine/sealed-layout check. Linux startup and thin installer
+assembly passed. All 858 recorded game source hashes stayed identical through
+export. The actual 2.36.0 Linux thin launcher mounted locally signed 2.37.0 content
+and reached gameplay in 48,611 ms from isolated userdata, without script errors.
+Windows and Android have package validation, not a new hardware gameplay run.
+Implementation commit **9a2ba24** is pushed to `origin/main`.
+
+Published **2.37.0** on `stable-abi4.json` at https://bmeares.com/greenville/.
+From 2.36.0 the update is 38,034,520 bytes on Linux/macOS and 44,306,428 bytes
+on Android. All nine patches from 2.34.0, 2.35.0, and 2.36.0 reconstruct the exact
+signed packs. Public HTTPS verification passed signatures, file sizes/hashes,
+all four installers, the landing page/icon, and older ABI installer banners.
+Hardware locks are released and no diagnostic game remains running.
+
+Release evidence: `build/b65-review/{build,launchers,installed-check,publish,public-verify,patches-verify}.log`,
+`shipping_{ultra,high}/`, `mac-{baseline-camera,shipping}.json`,
+`bridge-inspection-final.log`, `frame-pacing-final.log`, and the native PNGs.
