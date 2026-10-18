@@ -67,6 +67,24 @@ All four rekeyed cache headers and their chunks pass read-only verification.
 The isolated ABI-4 updater suite passes signing, download, patch, repair,
 cancellation and recovery checks (`build/b71-review/updater-check.log`).
 
+Release 2.42.0 was published on the signed ABI-4 stable channel on 2026-10-18
+at <https://bmeares.com/greenville/>. Source commit: `eb96ae0`. Linux, macOS,
+Windows and signed Android full exports pass their packaging checks. The
+exported Linux application reaches gameplay in an isolated Basic/headless
+launch at 16,496 ms with the shipped cache loaded; this is a functional
+cold-userdata check, not an Android/Mac GPU benchmark.
+Evidence: `build/b71-review/build-release.log` and `native-startup-check.log`.
+
+The small Android installer is 31,589,460 bytes, version 2.42.0 / code 62.
+Existing 2.41.0 installs receive a 7,010,718-byte Android patch or an
+827,502-byte desktop patch. All three content platforms have verified patches
+from all eight compatible releases. Public HTTPS checks pass signatures,
+sizes and hashes for every content pack, patch, installer and artwork archive,
+plus the landing page and preserved legacy channels. Local reconstruction of
+every published patch also passes. Evidence: `build/b71-review/launchers.log`,
+`publish.log`, `public-verification.log` and `published-patches.log`.
+Pixel 8 Pro and MacBook GPU timing and presentation still require device testing.
+
 ## Per-second lines
 
 Off by default. Turn them on with any of:
