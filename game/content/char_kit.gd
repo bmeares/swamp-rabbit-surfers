@@ -351,9 +351,28 @@ static func personality(ap: AnimationPlayer, clip: String):
 	var src: AnimationLibrary = ap.get_animation_library("")
 	var lib := AnimationLibrary.new()
 	for nm in src.get_animation_list():
-		lib.add_animation(nm, src.get_animation(clip) if nm == &"idle" else src.get_animation(nm))
+		var animation: Animation = src.get_animation(clip) if nm == &"idle" else src.get_animation(nm)
+		# The clipboard and pen are skinned to the hands. Generic conversation /
+		# greeting clips otherwise swing them away from the carrying pose.
+		if clip == "idle_clipboard" and nm in [&"talk", &"wave"]:
+			animation = _clipboard_gesture(animation, src.get_animation(clip))
+		lib.add_animation(nm, animation)
 	ap.remove_animation_library("")
 	ap.add_animation_library("", lib)
+
+static func _clipboard_arm(path: NodePath) -> bool:
+	if path.get_subname_count() == 0: return false
+	var bone := String(path.get_subname(0))
+	return bone.begins_with("upper_arm.") or bone.begins_with("forearm.") or bone.begins_with("hand.")
+
+static func _clipboard_gesture(gesture: Animation, carrying: Animation) -> Animation:
+	var out: Animation = gesture.duplicate()
+	for i in range(out.get_track_count()-1, -1, -1):
+		if _clipboard_arm(out.track_get_path(i)): out.remove_track(i)
+	for i in carrying.get_track_count():
+		if _clipboard_arm(carrying.track_get_path(i)): carrying.copy_track(i, out)
+	out.length = carrying.length
+	return out
 
 # --- the player's wardrobe rider (player.gd apply_look): parts stay separate so the Wardrobe can switch them live --------
 const GEAR = preload("res://player/gear_visuals.gd")

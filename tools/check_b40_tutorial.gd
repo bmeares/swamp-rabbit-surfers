@@ -109,6 +109,20 @@ func _do(host: Node, ob: Node, id: String):
 			Input.action_release("sprint")
 			Input.action_release("move_forward")
 		"jump":
+			if "--touch" in OS.get_cmdline_user_args():
+				var touch: Node = host.get_node("HUD").touch
+				check(touch != null and touch.is_visible_in_tree(), "Android jump uses the visible touch controls")
+				var down := InputEventScreenTouch.new()
+				down.index = 8
+				down.pressed = true
+				down.position = touch.button("jump").c
+				touch._unhandled_input(down)
+				for i in 3: await physics_frame
+				var up := InputEventScreenTouch.new()
+				up.index = down.index
+				up.position = down.position
+				touch._unhandled_input(up)
+				return
 			var e := InputEventAction.new()
 			e.action = "jump"
 			e.pressed = true

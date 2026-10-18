@@ -89,7 +89,7 @@ static func build(world: Node3D):
 		var left:=center-side*5.95
 		var right:=center+side*5.95
 		beam(furniture,Vector3(left.x,y+5.4,left.y),Vector3(right.x,y+5.4,right.y),.15,STEEL)
-		label(root,"DISTRICT 356",Vector3(center.x,y+6.0,center.y),atan2(side.y,-side.x),.022,Color("b5d3bf"),"District356_gateway")
+		gateway_label(root,Vector3(center.x,y+6.0,center.y),atan2(side.y,-side.x))
 	# Low planters and benches sit on the edge, outside the walking/riding lanes.
 	for distance in [28.0,64.0,100.0,134.0]:
 		var at:=sample_street(distance)
@@ -200,6 +200,12 @@ static func beam(st: SurfaceTool, a: Vector3, b: Vector3, width: float, tint: Co
 	quad(st,a-across+up,b-across+up,b-across-up,a-across-up,tint)
 	quad(st,a+across-up,b+across-up,b+across+up,a+across+up,tint)
 
+static func gateway_label(root: Node3D, at: Vector3, yaw: float):
+	# Each approach sees a front face; a double-sided label mirrors its back.
+	var normal := Basis(Vector3.UP,yaw) * Vector3.BACK
+	for side in [1.0,-1.0]:
+		label(root,"DISTRICT 356",at+normal*.015*side,yaw+(PI if side<0 else 0.0),.022,Color("b5d3bf"),"District356_gateway")
+
 static func label(root: Node3D, title: String, at: Vector3, yaw: float, pixel: float, tint: Color, node_name: String):
 	var sign:=Label3D.new()
 	sign.name=node_name
@@ -213,4 +219,5 @@ static func label(root: Node3D, title: String, at: Vector3, yaw: float, pixel: f
 	sign.outline_modulate=Color("263431")
 	sign.shaded=true
 	sign.visibility_range_end=350
+	sign.double_sided=false
 	root.add_child(sign)

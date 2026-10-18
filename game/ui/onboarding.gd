@@ -40,6 +40,7 @@ var _sprint_s := 0.0
 var _jumped := false
 var _photo_saved := false
 var _photo_hooked: Object = null
+var _rider_hooked: Object = null
 var _last_device := ""
 var _shown_t := 0.0          # b40 CAMTUNE: s the current tip has been on screen; actions count only once it was seen
 var _map_seen := false       # b40 CAMTUNE: the map was opened while the map tip was current (latched; the tip hides then)
@@ -281,6 +282,16 @@ func _hook_photo():
 	if ph and ph != _photo_hooked and ph.has_signal("postcard_saved"):
 		_photo_hooked = ph
 		ph.postcard_saved.connect(func(_m): photo_taken())
+	var rider = main.me()
+	if rider and rider != _rider_hooked and rider.has_signal("jump_started"):
+		if is_instance_valid(_rider_hooked):
+			_rider_hooked.jump_started.disconnect(jump_taken)
+		_rider_hooked = rider
+		rider.jump_started.connect(jump_taken)
+
+func jump_taken():
+	if _current() == "jump" and _seen() and panel.visible and not _blocked():
+		_jumped = true
 
 # Public: a postcard was saved (photo_mode's signal; checks call it directly).
 func photo_taken():

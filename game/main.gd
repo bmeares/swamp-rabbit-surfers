@@ -33,6 +33,7 @@ const MAP = preload("res://ui/map_screen.gd")
 const CONTENT = preload("res://content/content.gd")
 const MENUS = preload("res://ui/menus.gd")
 const STARTUP_RADIUS := 48.0
+const NEARBY_SCENERY_RADIUS := 160.0
 const STARTUP_GROUND_TIMEOUT_MS := 60000
 const STARTUP_SCENERY_TIMEOUT_MS := 12000
 const STORY_START := Vector2(173.0, -552.0)  # South Main sidewalk; opening actors use the same stage
@@ -391,10 +392,15 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 		_fail_startup(l, w)
 		return
 	_set_loading_stage("Preparing nearby scenery")
-	menus.progress_src = func(): return 0.85 + 0.05 * w.ring_progress(at, 160.0, true)
-	# Scenery may finish streaming during play; it must not hold the opening forever.
+	menus.progress_src = func(): return 0.85 + 0.05 * w.ring_progress(at, NEARBY_SCENERY_RADIUS, false)
+	# Nearby tile visuals include the park's canopy. Finish them under the cover
+	# at the loading budget, instead of leaving them to the 2 ms play-time pump.
+	if not await _wait_startup_ring(w, at, NEARBY_SCENERY_RADIUS, false, STARTUP_GROUND_TIMEOUT_MS):
+		_fail_startup(l, w)
+		return
+	# Separate landmark interiors and distant decoration retain a bounded wait.
 	if DisplayServer.get_name() != "headless":
-		await _wait_startup_ring(w, at, 160.0, true, 1500 if OS.has_feature("mobile") else STARTUP_SCENERY_TIMEOUT_MS)
+		await _wait_startup_ring(w, at, NEARBY_SCENERY_RADIUS, true, 1500 if OS.has_feature("mobile") else STARTUP_SCENERY_TIMEOUT_MS)
 	# The still covers shader warm-up, but the viewport must draw its sample meshes.
 	get_viewport().disable_3d = false
 	w.visible = true
@@ -438,7 +444,7 @@ func _wait_startup_ring(world: Node, at: Vector2, radius: float, scenery: bool, 
 				loading_stage, radius, scenery, world.ring_progress(at, radius, scenery), Time.get_ticks_msec() - started])
 			return false
 		await get_tree().process_frame
-	print("STARTUP ring scenery=%s elapsed_ms=%d" % [scenery, Time.get_ticks_msec() - started])
+	print("STARTUP ring radius=%.0f scenery=%s elapsed_ms=%d" % [radius, scenery, Time.get_ticks_msec() - started])
 	return true
 
 func _fail_startup(loading: Control, world: Node3D):
@@ -457,7 +463,7 @@ func _fail_startup(loading: Control, world: Node3D):
 	if env: env.frozen = true
 	var ui: Array = menus._slot_dialog("Greenville couldn't finish loading")
 	var body: VBoxContainer = ui[1]
-	var label: Label = menus._label("The ground near your starting point didn't finish loading. Try again from Continue, or choose Basic graphics in Settings.", "")
+	var label: Label = menus._label("The area near your starting point didn't finish loading. Try again from Continue, or choose Basic graphics in Settings.", "")
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(label)
 	menus._footer(ui[2], ui[3], func(): ui[0].queue_free())
@@ -1684,6 +1690,16 @@ func teleport(pos: Vector3, exact := false):
 		if not _travel_current(ticket, p, w):
 			_cancel_travel_transition(ticket, p, was_parked)
 			return
+	# Fill the nearby canopy under the cover too, including neighboring tiles.
+	# The collision-only landing ring can finish while the park is still bare.
+	var nearby_start := Time.get_ticks_msec()
+	while w.ring_progress(q, NEARBY_SCENERY_RADIUS, false) < 1.0 and Time.get_ticks_msec() - nearby_start < STARTUP_GROUND_TIMEOUT_MS:
+		await get_tree().process_frame
+		if not _travel_current(ticket, p, w):
+			_cancel_travel_transition(ticket, p, was_parked)
+			return
+	if w.ring_progress(q, NEARBY_SCENERY_RADIUS, false) < 1.0:
+		push_warning("TRAVEL nearby scenery timed out after %d ms" % (Time.get_ticks_msec() - nearby_start))
 	# Optional landmark visuals must not hold a trip forever on a failed load.
 	var scenery_start := Time.get_ticks_msec()
 	while w.ring_progress(q, LANDING_RADIUS, true) < 1.0 and Time.get_ticks_msec() - scenery_start < 1500:

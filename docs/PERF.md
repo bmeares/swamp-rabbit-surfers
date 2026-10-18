@@ -21,9 +21,11 @@ world construction alone no longer fills it. `STARTUP stage=... at_ms=...`
 and `STARTUP ring ... elapsed_ms=...` identify the remaining work in godot.log.
 The opening displays the current stage too.
 
-Android skips the first Story ride's five-location graphics tour. Optional
-starting scenery waits up to 1.5 seconds on mobile (12 seconds on desktop),
-then streams during play. Local graphics preparation has a 3-second mobile
+Android skips the first Story ride's five-location graphics tour. Starting
+tiles within 160 m, including the canopy, finish under the loading cover with
+a 60-second deadline. Fast travel prepares this same nearby ring under its
+cover. Individual optional landmark visuals wait up to 1.5 seconds on mobile
+(12 seconds on desktop), then stream during play. Local graphics preparation has a 3-second mobile
 budget (45 seconds on desktop), including a deadline on its shader-settling
 loop. The desktop route tour has a separate 12-second deadline. These budgets
 are checked between frames/batches; they cannot interrupt a blocked driver call.
@@ -84,6 +86,47 @@ plus the landing page and preserved legacy channels. Local reconstruction of
 every published patch also passes. Evidence: `build/b71-review/launchers.log`,
 `publish.log`, `public-verification.log` and `published-patches.log`.
 Pixel 8 Pro and MacBook GPU timing and presentation still require device testing.
+
+## Android presentation fixes (2.43.0, b72)
+
+The 2.42.0 ground ring could finish with trees in neighboring tiles still
+queued. The 1.5-second optional scenery allowance then handed them to the
+2 ms play-time pump, leaving Falls Park bare until the queue caught up.
+Startup and travel now prepare the surrounding 160 m of tiles under their
+covers. Tile scheduling uploads ground first, then vegetation before building
+decoration and furniture. Normal streaming frame budgets and Basic foliage
+density are unchanged. The changed world inputs require fresh prepared-city
+metadata and all four launch caches, rather than rekeying the old headers.
+
+Android's Jump button uses Input.action_press(), which does not dispatch the
+keyboard action event the tutorial was waiting for. Accepted player takeoffs
+and midair hops now notify the tutorial directly. The focused touch check
+exercises the real button, player physics, completion tick and next card;
+the complete Story tutorial also passes using the visible touch button.
+Cameron's conversation and greeting animations preserve her clipboard arm
+tracks while retaining head gestures, for both character detail levels.
+District 356's gateway has two outward single-sided labels so neither
+approach shows mirrored lettering.
+
+Validation: all 21 release smoke modules pass in 311 seconds
+(`build/b72-review/smoke-final.log`). Focused checks pass for touch tutorial
+progression (9 assertions), nearby scenery/signs (7), clipboard poses (43),
+startup deadlines (30), travel cancellation and streaming frame budgets.
+The full Story tutorial passes with `--touch --build-cache` using its visible
+Jump button (`build/b72-review/tutorial-touch-live.log`). Character kit checks
+pass 661 assertions with zero mesh readbacks and stale parts. Cache compaction
+reconstructs and verifies all four rebuilt tiers (`cache-bake.log`).
+
+On the Mac M1 GPU with Godot 4.8-beta1 / Mobile renderer, Basic Continue at
+Falls Park has its complete nearby tile ring and canopy at the first playable
+frame; returning by travel does too (2,451 ms for that return). That isolated
+cold Continue takes 32,863 ms, including scene construction and graphics
+preparation. Rendered stills confirm trees, both readable gateway approaches
+and Cameron's conversation pose. Evidence: `build/b72-review/falls-ready.log`,
+`falls-first-frame.png`, `gateway-{1,-1}.png` and `after/`. These are Mac checks;
+Pixel 8 Pro timing remains unmeasured. The full Linux export's isolated Basic
+headless launch reaches gameplay at 19,217 ms with the shipped cache loaded
+(`native-startup-check.log`).
 
 ## Per-second lines
 

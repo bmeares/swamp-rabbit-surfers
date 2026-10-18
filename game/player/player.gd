@@ -60,6 +60,7 @@ signal plane_requested  # main.gd owns the free-play clear-run spawn
 # rising (energy-additive: mashing never wastes one); falling, it starts a fresh hop. Landing refreshes them all.
 const HOP_DECAY := 0.93
 signal air_hopped(index: int)   # 1 = the first midair hop
+signal jump_started            # accepted takeoff, including touch and buffered jumps
 signal hops_refreshed           # landed with hops spent
 var air_hops_max := 0
 var air_hops_used := 0
@@ -1209,6 +1210,7 @@ func _drive(dt):
 		_jumped = true
 		_coyote = 0.0
 		_jump_buf = 0.0
+		jump_started.emit()
 	if floor:
 		if air_hops_used > 0:
 			air_hops_used = 0
@@ -1229,6 +1231,7 @@ func _drive(dt):
 			_hop_pulse = 0.35  # a little nose-up pop on the wheels (_post_visual)
 		if FEEL_ON: PUFF.spawn(self, global_position + Vector3.UP * 0.15, 1.0 - 0.04 * air_hops_used)
 		air_hopped.emit(air_hops_used)
+		jump_started.emit()
 	var push := Vector3.ZERO
 	if mode == "jetpack":
 		jet_strafe = lerpf(jet_strafe, -steer * m.speed, 1.0 - exp(-5.0 * dt))

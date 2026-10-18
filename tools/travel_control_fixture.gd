@@ -17,6 +17,7 @@ class Env extends Node3D:
 class Terrain extends RefCounted:
 	func stream(_q): pass
 class World extends Node3D:
+	var pump_budget_ms:=2.0
 	var terrain:=Terrain.new()
 	var stream_focus:=Vector2.ZERO
 	var ready_ring:=true

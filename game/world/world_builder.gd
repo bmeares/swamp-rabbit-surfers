@@ -3226,18 +3226,23 @@ func _walk_merge(k: Vector2i, state, rows: Array, i: int, changed: bool):
 func _tile_items(k: Vector2i) -> Array:
 	if _cache_dir == "" or not _cache_man.has(k):
 		var surfaces := []
+		var instances := []
 		var details := []
 		for item: Callable in _later[k]:
 			if item.get_method() in ["_ribbon_emit", "_polys_emit", "_water_emit", "_marks_emit"]:
 				surfaces.append(item)
+			elif item.get_method() == "_mms_emit": instances.append(item)
 			else: details.append(item)
 		# Upload the ground before trees, furniture and building decoration.
 		surfaces.append(_tile_surface_commit.bind(k))
+		surfaces.append_array(instances)
 		surfaces.append_array(details)
 		return surfaces
 	var out := [_cache_load.bind(k)]
 	for f: Callable in _later[k]:
-		if f.get_method() not in CACHED_EMIT:
+		if f.get_method() == "_mms_emit": out.append(f)
+	for f: Callable in _later[k]:
+		if f.get_method() not in CACHED_EMIT and f.get_method() != "_mms_emit":
 			out.append(f)
 	return out
 
@@ -7709,9 +7714,13 @@ func _detail_emit(tk: Vector2i, spec: Array, emitter: Callable, out: Array):
 func _mms_emit(tk: Vector2i) -> Array:  # the tile's MultiMesh cells: [spec, cell, instance indices, ...], one item each
 	var e: Array = _mms[tk]
 	var out := []
+	var details := []
 	for i in range(0, e.size(), 3):
 		var spec: Array = _specs[e[i]]
-		_detail_emit(tk, spec, _mm_build.bind(spec, e[i + 1], e[i + 2]), out)
+		# Silhouettes first: small signs and furniture must not delay the canopy.
+		var target: Array = out if String(spec[0]).begins_with("nature_") else details
+		_detail_emit(tk, spec, _mm_build.bind(spec, e[i + 1], e[i + 2]), target)
+	out.append_array(details)
 	return out
 
 const DETAIL_MM_MS := 3.0
