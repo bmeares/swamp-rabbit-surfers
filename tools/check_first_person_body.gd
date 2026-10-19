@@ -144,6 +144,10 @@ func run():
 	remote.set_multiplayer_authority(999)
 	FP.apply(remote,true)
 	check(FP.head_layer(remote)==0 and remote.visual.get_meta("first_person_heads").all(func(r): return r[0].layers==r[1]),"remote riders never share a local owner's hidden-head layer")
+	var cpu:=actor(5)
+	cpu.set_meta("party_bot",true)
+	FP.apply(cpu,true)
+	check(FP.head_layer(cpu)==0 and cpu.visual.get_meta("first_person_heads").all(func(r): return r[0].layers==r[1]),"host-owned CPUs stay completely visible in first person")
 	var layers := {}
 	for index: int in [0,2,3,4,5,6]:
 		var owner:=LayerOwner.new()

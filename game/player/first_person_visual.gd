@@ -8,7 +8,7 @@ const KIT := preload("res://content/char_kit.gd")
 const MOUNTED := ["bike", "ebike", "cargo_bike", "bmx", "trishaw", "scooter"]
 
 static func head_layer(player: Node) -> int:
-	if not player.is_inside_tree() or not player.is_multiplayer_authority(): return 0
+	if not player.is_inside_tree() or not player.is_multiplayer_authority() or player.get_meta("party_bot",false): return 0
 	var index: int = maxi(1,int(player.coop_index))
 	return 1 << (FIRST_HEAD_BIT+clampi(index-1,0,5))
 
@@ -34,14 +34,14 @@ static func prepare(player: Node3D):
 				radius=float(side.get("head_radius",radius))
 			break
 		ancestor=ancestor.get_parent()
-	# The lens is just inside the face. Head geometry is culled only for
-	# this view, while looking down still sees the hands and feet.
+	# Keep the mounted eye anchor aligned with the animated rig.
+	# Its meshes are culled separately from the owner camera.
 	var eye_rest := center+Vector3(0,0.025,-radius*0.65)
 	player.visual.set_meta("first_person_eye",sk.get_bone_global_rest(head).affine_inverse()*eye_rest)
 
 static func camera_mask(player: Node, base: int) -> int:
 	# Guest cameras inherit display settings from player 1, whose mask may
-	# already exclude a different head. Restore all six before excluding own.
+	# already exclude a different rider. Restore all six before excluding own.
 	var mask := base | HEAD_LAYERS
 	if is_instance_valid(player.visual) and player.visual.get_meta("first_person_active",false):
 		mask &= ~head_layer(player)

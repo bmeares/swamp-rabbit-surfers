@@ -1165,7 +1165,7 @@ func _drive(dt):
 			au.ring_bell(self)
 	throttle = _iax("move_back", "move_forward")
 	var steer := _iax("move_right", "move_left")
-	var fps_walk := mode == "walk" and (indoors or FEEL.first_person())
+	var fps_walk: bool = mode == "walk" and not get_meta("party_bot",false) and (indoors or FEEL.first_person()) and not (party and party.get("_arena_camera") and party._arena_camera.enabled())
 	var fps_direction := Vector3.ZERO
 	if fps_walk:
 		var axes := Vector2(_iax("move_left","move_right"),-throttle).limit_length()
@@ -1615,7 +1615,7 @@ func _canopy_arm_calm(pivot: Vector3, dir: Vector3, arm: float, dt: float) -> fl
 	return minf(arm, _canopy_cap)
 
 func _follow_cam(dt: float, off := Vector3.ZERO):
-	var first_person := indoors or (FEEL.first_person() and mode != "plane")
+	var first_person: bool = not get_meta("party_bot",false) and (indoors or (FEEL.first_person() and mode != "plane"))
 	var mounted := not indoors and mode in preload("res://player/first_person_visual.gd").MOUNTED
 	if first_person != _first_person_was or (first_person and mounted != _first_person_mounted_was):
 		cam_pitch = (FIRST_PERSON_PITCH if mounted else 0.0) if first_person else deg_to_rad(CAM_PITCH0)
