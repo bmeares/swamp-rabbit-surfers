@@ -23,3 +23,15 @@ Left mouse click triggers the existing Party/Free Play primary action through un
 First-person look rotates the rider even at rest, with camera-relative walking/strafe movement and a stable on-foot eye height. Mouse response is lower and the camera-sensitivity default is 0.75 (range 0.2–2.0). The owner's camera excludes the complete local rig, while other cameras retain the full model. Online players choosing first person retain their own camera when other humans are present.
 
 Focused validation: mouse/pause/input isolation and toy aim; imported-rig full-body masking and restoration; actual strafing motion; participant feedback; solo/shared/online camera selection; and three real ENet peers (60 assertions). Native Apple M1 first-person captures and mask tests pass (`build/b73-review/fps/`, `native-fps.log`).
+
+## Published release
+
+Published **2.44.0**, ABI 4, using `tools/build_release.py --build b73`, `tools/build_small_launchers.py --build b73`, and `tools/publish_updates.py --build b73`. Android installer metadata is version 2.44.0 / code 64. No bootstrap, native-extension or global-class registry boundary changed.
+
+- Smoke gate: **21 modules PASS in 308 seconds** (`build/b73-review/smoke-fps-final.log`). Final focused checks also pass: mouse/fire/aim 15, imported rig visibility 34, actual motion 15, participant feedback 34, and the online/shared camera checks.
+- Three ENet peers: **60 assertions PASS** across host, guest and later spectator (`build/b73-review/party-net/`). Lobby relay host/guest test: **22 assertions PASS** (`build/checks/lobby-online/`).
+- Full platform exports and their builder checks pass: Linux launch, required resources, Windows PE/package loading, Android assets/package loading/signature, and macOS universal release engine layout. Small installers also pass their signature/macOS checks. Logs: `build/b73-review/build-release.log`, `launchers.log`, and `build/b73-qa/`.
+- Signed update channel: `https://bmeares.com/greenville/update/stable-abi4.json`. Each content platform has patches from **all 10 compatible releases**, 2.34.0 through 2.43.0. The current Linux/macOS patch is about 1 MB.
+- Public verification passes for manifest signatures, every published content pack/patch, all four installer downloads, the landing page/version/icon and legacy-channel installer links (`build/b73-review/public-verification.log`).
+
+Native rendering evidence was collected on Apple M1. Windows and Android gameplay were not tested on physical devices in this pass; their exported package checks passed.
