@@ -32,6 +32,7 @@ const SUN_WARM = Color(1.0, 0.79, 0.6)    # ~4000 K near the horizon
 const SUN_HIGH = Color(1.0, 0.97, 0.92)
 const MOON_COLOR = Color(0.62, 0.72, 1.0)
 const NO_GI_FILL := 1.55  # ambient boost without SDFGI (Mobile, Low, High): stands in for the bounce light
+const SHADOW_OPACITY := 0.62  # sun cast shadow: < 1 fills it toward the sky/ambient (a softer, brighter shadow). 1.0 is ink-black
 # The look, by sun elevation (deg), interpolated between rows: a painted palette per hour (DESIGN.md "Art
 # direction": Firewatch / Sable / A Short Hike), graded for mood, not measured. Colours sRGB.
 #  zenith, band, horizon: the sky's three stops (the fog takes the horizon: distance melts into the sky);
@@ -374,7 +375,7 @@ func _update():
 	sun.basis = Basis.looking_at(-to_sun, Vector3.UP)  # light shines along its -Z
 	var up := clampf((e + 1.0) / 7.0, 0.0, 1.0)       # 0 at -1 deg .. 1 at 6 deg: golden hour keeps its sun
 	sun.light_energy = 1.55 * up
-	sun.shadow_opacity = 0.72
+	sun.shadow_opacity = SHADOW_OPACITY
 	sun.visible = e > -1.0
 	sun.light_color = SUN_WARM.lerp(SUN_HIGH, clampf((e - 8.0) / 25.0, 0.0, 1.0))
 	var to_moon := -to_sun  # ponytail: moon opposite the sun (a "full-ish" sky moon), phase only shades it
