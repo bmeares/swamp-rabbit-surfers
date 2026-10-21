@@ -3,6 +3,8 @@ var content: Node
 var camera: Camera3D
 var previous_camera: Camera3D
 var was_parked := false
+var was_mode := ""
+var was_hold := ""
 var tween: Tween
 var shot := 0
 var frame: PanelContainer
@@ -161,7 +163,12 @@ func begin(c: Node):
 	content = c
 	var p = content.main.me()
 	if not p: return
-	p.ground_for_conversation()
+	was_mode = str(p.mode)
+	was_hold = str(p.hold_clip)
+	if content.talk_npc != "" and content.has_method("stand_for_conversation"):
+		content.stand_for_conversation(content.talk_npc)  # on foot, at the stand in front of the speaker
+	else:
+		p.ground_for_conversation()
 	was_parked = p.parked
 	p.parked = true
 	p.velocity = Vector3.ZERO
@@ -198,4 +205,10 @@ func finish():
 	if is_instance_valid(previous_camera): previous_camera.make_current()
 	if is_instance_valid(camera): camera.queue_free()
 	camera = null
-	if content and content.main.me(): content.main.me().parked = was_parked
+	if content and content.main.me():
+		var p = content.main.me()
+		p.parked = was_parked
+		p.hold_clip = was_hold
+		if was_mode != "" and str(p.mode) != was_mode:
+			p.mode = was_mode  # back on the bicycle (or whatever) after the conversation
+			p._cam_fresh = true

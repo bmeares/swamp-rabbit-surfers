@@ -909,6 +909,51 @@ func gathering_crew(id: String) -> bool:
 	var quest: Dictionary = st().get("quests", {}).get("q_knox_district", {})
 	return not quest.is_empty() and int(quest.get("step", -1)) == 0
 
+# b74 (Bennett): a conversation puts the rider on their feet at a fixed spot in front of the speaker, so the
+# two-shot frames both of them and a bicycle never sits in mid-dialogue. The stand is CONVERSATION_STAND_M along
+# the speaker's facing; when that is inside a building the rider stands on the speaker -> rider line instead.
+const CONVERSATION_STAND_M := 2.4
+
+func conversation_spot(n: Node3D, p: Node3D) -> Vector3:
+	var at := n.global_position
+	var front := -n.global_basis.z
+	front.y = 0.0
+	front = front.normalized() if front.length() > 0.01 else Vector3.FORWARD
+	var here := p.global_position - at
+	here.y = 0.0
+	here = here.normalized() if here.length() > 0.01 else -front
+	var spot := at + front * CONVERSATION_STAND_M
+	var world := main.get_node_or_null("World")
+	if world:
+		var q := Vector2(spot.x, spot.z)
+		if not main.FOCUS.contains(q) or not world._poly_at(q).is_empty():
+			spot = at + here * CONVERSATION_STAND_M
+	return main.ground(Vector2(spot.x, spot.z))
+
+# Moves the rider to the stand, faces them at the speaker and puts them on foot (never a bicycle mid-dialogue).
+# Returns the mode the conversation should restore. A rider who was not actually at the speaker (a scripted call)
+# is only grounded, so nothing is teleported.
+func stand_for_conversation(id: String) -> String:
+	var p: Node3D = main.me()
+	if p == null: return ""
+	var prev := str(p.mode)
+	var n: Node3D = npcs.get(id)
+	if not is_instance_valid(n) or n.global_position.distance_to(p.global_position) > TALK_R + 1.5:
+		p.ground_for_conversation()
+		return prev
+	var spot := conversation_spot(n, p)
+	if spot.is_finite():
+		var was := p.global_position
+		p.global_position = spot
+		if p.get("cam") and p.cam:
+			p.cam.global_position += spot - was
+			p._cam_fresh = true
+		p.rotation.y = atan2(n.global_position.x - spot.x, n.global_position.z - spot.z)
+	p.mode = "walk"
+	p.hold_clip = ""
+	p.ground_for_conversation()
+	return prev
+
 func open_talk(id: String, chat := false):
 	if preload("res://party/input_guard.gd").competition_active(main): return
 	if gathering_crew(id): return
