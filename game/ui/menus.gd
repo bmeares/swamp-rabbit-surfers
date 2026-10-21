@@ -884,7 +884,7 @@ func show_difficulty(slot_id: int):
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;note.add_theme_color_override("font_color",Color(TEXT,0.7))
 	var first:Button=null
 	for l in 3:
-		var b:=_choice_button(diff_name(l) + ("  ·  recommended" if l == 0 else ""), diff_blurb(l), dp, func():
+		var b:=_choice_button(diff_name(l), diff_blurb(l), dp, func():
 			_close_slots(shade,false)
 			_new_game_wardrobe(slot_id,"story",l))
 		b.name = DIFF_FALLBACK[l]
