@@ -57,7 +57,7 @@ void fragment() {
 	vec2 g = vec2(along / 3.0, lpos.y / 3.2);
 	vec2 w = fwidth(g);
 	float cov = fpulse(g.x, w.x, 0.25, 0.75) * fpulse(g.y, w.y, 0.3, 0.78);
-	float far = smoothstep(0.12, 0.45, max(w.x, w.y));   // cells under ~8 px: average
+	float far = smoothstep(0.09, 0.30, max(w.x, w.y));   // cells under ~8 px: average (complete by ~3 px: no speckle while moving)
 	vec3 cell = nw_pixel(g, w, vec2(0.25, 0.3), vec2(0.75, 0.78), vec2(face * 97.0, 0.0), seed, lit_share) * nw_interior(fract(g), far);
 	vec2 pf = (fract(g) - vec2(0.25, 0.3)) / vec2(0.5, 0.48);  // pane-local 0..1: sashes (b33 QA: framed, not a slab)
 	float bars = nw_bars(pf, w / vec2(0.5, 0.48));

@@ -84,7 +84,7 @@ void fragment() {
 		// the shopfront: a glass band 1.0 .. 3.6 m with mullions every 1.5 m, a sign band above it
 		float sg = shop * step(1.0, h) * step(h, 3.6) * fpulse(wall.y / 1.5, fwidth(wall.y / 1.5), 0.08, 1.0);
 		float band = shop * step(3.6, h) * step(h, 4.2);
-		float far = smoothstep(0.15, 0.5, max(w.x, w.y));
+		float far = smoothstep(0.11, 0.34, max(w.x, w.y));
 		vec3 lights = vec3(0.0);
 		if (night > 0.0) {
 			// per window cell (column, storey, wall length, building seed): one calm state; the shop band per building
@@ -118,11 +118,11 @@ void fragment() {
 		wallc *= 1.0 - 0.12 * cornice_shadow;
 		wallc = mix(wallc, mix(base, trim_col, 0.55), cap);
 		wallc = mix(wallc, base * 0.55, band);
-		vec3 glass = mix(glass_col, sky_col, 0.35 * fract(g.y));  // a sky sheen toward the top of each pane
-		// A dark upper/left reveal reads as a shallow recessed pane at street
-		// distance without adding thousands of tiny window meshes to each tile.
-		float reveal = (1.0 - smoothstep(0.27, 0.35, fract(g.x))) * 0.23
-			+ smoothstep(0.68, 0.76, fract(g.y)) * 0.20;
+		// The pane sheen and the recessed reveal are per-pixel (raw fract): fade them to their average as the
+		// window grid shrinks toward a pixel, so they do not speckle while the camera moves.
+		vec3 glass = mix(glass_col, sky_col, 0.35 * mix(fract(g.y), 0.5, far));  // a sky sheen toward the top of each pane
+		float reveal = ((1.0 - smoothstep(0.27, 0.35, fract(g.x))) * 0.23
+			+ smoothstep(0.68, 0.76, fract(g.y)) * 0.20) * (1.0 - far);
 		glass *= 1.0 - reveal;
 		vec3 c = mix(wallc, trim_col * 0.95, clamp(frame + sill, 0.0, 1.0));
 		c = mix(c, glass, clamp(win + sg, 0.0, 1.0));

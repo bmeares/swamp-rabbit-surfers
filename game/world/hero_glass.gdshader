@@ -55,7 +55,7 @@ void fragment() {
 	} else if (sec < 0.1) {
 		// podium: ground-floor storefront band, brick above with punched windows and a precast surround
 		vec2 w2 = vec2(fwidth(along), fwidth(h));
-		float far = smoothstep(0.25, 0.9, max(w2.x, w2.y));
+		float far = smoothstep(0.18, 0.62, max(w2.x, w2.y));
 		if (h < 4.6) {
 			float gu = along / 2.4;
 			float glassy = fpulse(gu, fwidth(gu), 0.04, 0.96) * fpulse(h, w2.y, 0.55, 4.05);
@@ -97,7 +97,7 @@ void fragment() {
 		float gu = along / 3.0;
 		float gv = (h - base_h) / 3.9;
 		vec2 gw = vec2(fwidth(gu), fwidth(gv));
-		float far = smoothstep(0.2, 0.7, max(gw.x, gw.y));
+		float far = smoothstep(0.14, 0.48, max(gw.x, gw.y));
 		float lo = upper ? 0.14 : 0.30;
 		float fl = floor(gv);
 		float pane = fpulse(gu, gw.x, 0.05, 0.95) * fpulse(gv, gw.y, lo, 0.95);
