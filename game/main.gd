@@ -38,6 +38,13 @@ const STARTUP_GROUND_TIMEOUT_MS := 60000
 const STARTUP_SCENERY_TIMEOUT_MS := 12000
 const STORY_START := Vector2(173.0, -552.0)  # South Main sidewalk; opening actors use the same stage
 const LANDING_RADIUS := 24.0
+# b75 (Bennett: "sometimes the player is stuck floating in the air and controls do not work" after fast travel):
+# the mandatory landing ring used to be waited on with no bound. A starved tile pump (a long teleport can keep the
+# shared frame budget busy loading GLBs) left the ring under 1.0 forever, so teleport never reached `p.parked = was_parked`
+# and the rider stayed parked: gravity and input off, hovering a metre over the destination. Both waits are now bounded
+# and a watchdog always hands control back.
+const TRAVEL_LANDING_TIMEOUT_MS := 15000
+const TRAVEL_HARD_TIMEOUT_MS := 40000
 const LoadGate = preload("res://world/load_gate.gd")
 const WARMUP = preload("res://world/pipeline_warmup.gd")
 const HUD = preload("res://ui/hud.gd")    # themed HUD + touch controls (it reads save / msg / hud_prompt)
@@ -97,6 +104,7 @@ var loading_stage := "Preparing Greenville"
 var travel_pending := false
 var _travel_pump_budget := -1.0
 var _travel_serial := 0  # invalidates an interrupted travel's suspended awaits
+var _travel_started_ms := 0  # b75: watchdog clock for a stuck travel (see _process_body)
 var community: Node3D
 var world_missions: Node
 var lifestyle: Node3D
@@ -1515,7 +1523,9 @@ func _travel_allowed(id: int) -> bool:
 	var account: Dictionary = econ.get(id, save if id == multiplayer.get_unique_id() else {})
 	var quests: Dictionary = account.get("quests", {})
 	if not quests.is_empty(): return false
-	if busy(id): return false
+	# b75: only an active story chapter blocks a trip. The b44 rule is that fast travel is allowed during a mini-game
+	# and cancels its local/server state (_cancel_travel_game). The old busy(id) check here also covered trial, fly-ball,
+	# delivery, trishaw and glide, which contradicted that rule and failed check_b9_travel's mini-game assertions.
 	return true
 
 func _cancel_travel_game(id: int):
@@ -1653,6 +1663,7 @@ func teleport(pos: Vector3, exact := false):
 		return
 	_release_travel_activities(p)
 	travel_pending = true
+	_travel_started_ms = Time.get_ticks_msec()
 	_travel_serial += 1
 	var ticket := _travel_serial
 	var ix := get_node_or_null("/root/Interact")
@@ -1688,7 +1699,12 @@ func teleport(pos: Vector3, exact := false):
 	# Give nearby collision work a larger frame budget under the travel cover.
 	# Only hold the cover for the immediate landing area. The normal stream pump
 	# continues filling the outer scenery ring after control returns.
+	# Bounded (b75): a starved tile pump must never strand the rider parked above the destination.
+	var landing_start := Time.get_ticks_msec()
 	while w.ring_progress(q, LANDING_RADIUS, false) < 1.0:
+		if Time.get_ticks_msec() - landing_start >= TRAVEL_LANDING_TIMEOUT_MS:
+			push_warning("TRAVEL landing ring timed out after %d ms (progress %.3f at %s); releasing the rider" % [Time.get_ticks_msec() - landing_start, w.ring_progress(q, LANDING_RADIUS, false), q])
+			break
 		await get_tree().process_frame
 		if not _travel_current(ticket, p, w):
 			_cancel_travel_transition(ticket, p, was_parked)
@@ -2097,6 +2113,12 @@ func _process_body(_dt: float):
 		_apply_physics_tier(env.quality)
 	_station_lena()
 	_update_detail_budget(_dt)
+	if travel_pending and _travel_started_ms > 0 and Time.get_ticks_msec() - _travel_started_ms >= TRAVEL_HARD_TIMEOUT_MS:
+		# b75: last-resort watchdog. If any travel await never resumes, the rider is parked with gravity and input off
+		# (they read as "floating in the air, controls do not work"). Hand control back and invalidate the trip.
+		push_warning("TRAVEL watchdog: releasing the rider after %d ms" % (Time.get_ticks_msec() - _travel_started_ms))
+		msg = "Fast travel took too long; you stayed put."
+		_cancel_travel_transition(-1, me(), false)
 	if check and not dedicated and me() and multiplayer.get_peers().size() + 1 == 2 and "bucks" in save and msg != "":
 		print("CLIENT peers=2 own_player_spawned=true bucks=%d" % save.bucks)
 		multiplayer.multiplayer_peer.close()

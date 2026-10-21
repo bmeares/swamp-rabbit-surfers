@@ -32,7 +32,16 @@ var notice := ""            # why the last session ended; the title's Co-op pane
 var _busy := false          # opening / checking a room
 var _status_label: Label
 var names := {}             # peer id -> display name (host-owned, replicated)
-var my_name := OS.get_environment("USER").capitalize() if OS.get_environment("USER") != "" else "Rider"
+# b75: the display name must never come from the OS user. `OS.get_environment("USER").capitalize()` put a personal
+# machine name ("Bmeares") on name tags, in chat and in the Friends list. SRS_NAME overrides; otherwise a neutral
+# trail name is chosen once per session.
+const RIDER_NAMES := ["Rider", "Cyclist", "Skater", "Paddler", "Wanderer", "Cruiser", "Pedaler", "Trailblazer"]
+var my_name := _default_name()
+
+static func _default_name() -> String:
+	var override := OS.get_environment("SRS_NAME").strip_edges()
+	if override != "": return override
+	return RIDER_NAMES[randi() % RIDER_NAMES.size()]
 var crowd_seed := 0
 var chat := []              # [secs, from, text]
 var status := ""
