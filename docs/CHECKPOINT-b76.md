@@ -68,3 +68,24 @@ otherwise a neutral trail name (`Rider`, `Cyclist`, `Skater`, …) is chosen onc
 ## Invented mechanics
 
 None. The render tool's vehicle hiding and crowd fill exist only in the tool.
+
+## Release (2.45.2, b76)
+
+- `build_release.py --build b76`: all four platforms exported and checked (Linux, Android, macOS, Windows); packages and
+  checksums complete. `build_small_launchers.py --build b76`: SMALL_LAUNCHERS PASS (APK 31,417,414 B; Linux bootstrap
+  4,425,656 B). `check_updater.py`: UPDATER PASS (ABI 4).
+- `publish_updates.py --build b76`: patches from all 13 compatible releases on every platform (2.45.1 → 2.45.2 is
+  ~5.5 MB desktop / ~11 MB Android); Published 2.45.2 on `stable-abi4.json`; ABI-2 and ABI-3 channels re-signed.
+- Public verification: the landing page shows Version 2.45.2 and the notes; the four installer URLs and the four
+  re-rendered shots (`shots/b40_*.jpg`) return 200.
+- Committed and pushed to `origin/main` (60f5d51).
+
+## Side effects / notes
+
+- The render ran on the `pop-os` host; its copy of the project is at `~/srs` (about 5.5 GB) and the render outputs are
+  under `/tmp` there.
+- The first render pass (before the isolated `XDG_DATA_HOME`) loaded the machine's active save slot and wrote the
+  render camera's `position` / `time` back into it. The slot's progression is intact; only the saved position and clock
+  were overwritten.
+- `check_b9_travel` was previously failing two assertions ("Mini-games must allow fast travel" / "Free play must allow
+  mini-game travel"); the eligibility fix above makes it PASS.
