@@ -1,12 +1,19 @@
+// The recorded level a track needs at a Settings volume (Godot audio.gd apply_volumes): the file's mix gain
+// times Master and the track's bus. A slider at 0% silences the track (Godot mutes the bus at zero).
+export const mixGain = (volume = {}, bus = 'sfx', gainDb = 0) =>
+  Math.min(1, 10 ** (gainDb / 20) * (volume.master ?? 1) * (volume[bus] ?? 1));
+
 // Stream the game's recorded ambience after a user gesture, outside startup.
 export class Audio {
   constructor({ BASE, ui, player, getHour, meta }) {
     Object.assign(this, { BASE, ui, player, getHour, meta });
     player.realAudio = this;
     this.tracks = new Map(); this.info = {}; this.enabled = false; this.birdT = 25;
+    this.buses = new Map();   // track name -> volume bus, so a Settings change re-applies its level (music: live)
     const unlock = () => this.unlock();
     addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
     addEventListener('srs:coins', e => { if (e.detail.gain > 0) this.effect('coin_pickup'); });
+    addEventListener('srs:settings', e => { if (String(e.detail?.key || '').startsWith('volume.')) this.applyVolumes(); });
     const bell = player.onBell; player.onBell = () => { bell?.(); this.effect('bicycle_bell'); };
     addEventListener('pagehide', () => { for (const a of this.tracks.values()) a.pause(); });
   }
@@ -23,7 +30,22 @@ export class Audio {
     if (!this.tracks.has(name)) { const a = new window.Audio(this.BASE + 'audio/' + name + '.ogg'); a.loop = loop; a.preload = 'none'; this.tracks.set(name, a); }
     return this.tracks.get(name);
   }
-  gain(name, bus) { return Math.min(1, 10 ** ((this.info[name]?.gain_db || 0) / 20) * (this.ui.settings.volume.master ?? 1) * (this.ui.settings.volume[bus] ?? 1)); }
+  gain(name, bus) { return mixGain(this.ui.settings.volume, bus, this.info[name]?.gain_db || 0); }
+  // A song (the concert's Greenville recording) obeys the Music and Master sliders, applied at once and live:
+  // the track is registered on the music bus so a Settings change updates it while it plays.
+  music(src, loop = true) {
+    const name = 'music:' + src;
+    if (!this.tracks.has(name)) {
+      const a = new window.Audio(src); a.loop = loop; a.preload = 'none';
+      this.tracks.set(name, a); this.buses.set(name, 'music');
+    }
+    const a = this.tracks.get(name);
+    a.volume = this.gain(name, 'music');
+    return a;
+  }
+  applyVolumes() {
+    for (const [name, bus] of this.buses) { const a = this.tracks.get(name); if (a) a.volume = this.gain(name, bus); }
+  }
   effect(name) {
     if (!this.enabled || !this.ui.playing) return;
     const a = this.track(name); a.volume = this.gain(name, 'sfx'); a.currentTime = 0; a.play().catch(() => {});

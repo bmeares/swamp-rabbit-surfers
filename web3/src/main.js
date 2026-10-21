@@ -101,6 +101,7 @@ crowd.obst = player.obst;
 if (q.has('alt')) { player.pos.y += +q.get('alt'); player.altTarget = player.pos.y; }
 fcam.snap();
 const audio = new Audio({ BASE, ui, player, getHour: () => hour, meta });
+story.audio = audio;   // the story / lifestyle layers play music through it (the Music setting, applied live)
 const bench = benchMode ? new Bench(route, parseFloat(q.get('secs') || '120')) : null;
 let benchResult = null;
 
