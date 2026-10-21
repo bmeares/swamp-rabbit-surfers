@@ -117,8 +117,20 @@ func _physics_process(dt: float):
 		pickups[e.id].position = at
 		for r in PARTY.riders(main):  # b52 COLLECT: player 1 or any local co-op rider
 			if sec.can_collect(r) and preload("res://explore/rabbit_ears.gd").reach(r.global_position, at) and grant(e.id):
+				_play_pickup_jingle()
 				PARTY.announce(main, r, "a " + config().name)
 				break
+
+# The world-pickup jingle ("" = silent): a hidden collectible plays it when a rider takes it. The shop and
+# mission-gift paths call grant() directly, so they stay as they were.
+func pickup_event() -> String:
+	return str(config().get("pickup_event", ""))
+
+func _play_pickup_jingle():
+	var ev := pickup_event()
+	if ev == "": return
+	var au := get_node_or_null("/root/Audio")
+	if au and au.has_method("play_event"): au.play_event(ev, null, -2.0, 1.1)
 
 func pickup_model(parent: Node3D) -> Node3D:
 	return rabbit_mesh(parent)

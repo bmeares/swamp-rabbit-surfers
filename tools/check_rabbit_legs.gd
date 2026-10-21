@@ -73,8 +73,11 @@ func run():
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://explore/secrets.json"))
 	legs.hidden = [data.legs[0]]
 	p.global_position = main.ground(Vector2(data.legs[0].pos[0], data.legs[0].pos[2]))
+	var au := root.get_node_or_null("Audio")
+	if au: au.played.clear()
 	legs._physics_process(0.11)
 	check(data.legs[0].id in legs.owned() and legs.count() == 3, "walking to the placed world pickup collects a pair")
+	check(legs.pickup_event() == "park_discovered" and au != null and "park_discovered" in au.played, "the world pickup plays the Legs jingle")
 	main.save.bucks = 5000
 	check(legs.buy() and legs.buy() and legs.next_price() == -1, "all three shop pairs have rising prices and sell once")
 	var balance: int = main.save.bucks

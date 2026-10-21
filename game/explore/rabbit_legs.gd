@@ -5,7 +5,7 @@ const LEG_PRICES := [250, 500, 750]
 const SPEED_PER_LEG := 0.05
 const LEG_CONFIG := {"node": "RabbitLegs", "group": "rabbit_legs", "key": "rabbit_legs", "prefix": "leg",
 	"name": "Swamp Rabbit Legs", "effect": "+5% sprint speed", "detail": "Sprint faster on foot or on wheels. Cruising speed stays the same.",
-	"prices": LEG_PRICES, "gifts": LEG_MISSION_GIFTS}
+	"prices": LEG_PRICES, "gifts": LEG_MISSION_GIFTS, "pickup_event": "park_discovered"}
 
 func config() -> Dictionary:
 	return LEG_CONFIG
