@@ -115,6 +115,9 @@ var _step_t := 0.0
 var _last := {}
 var _interior_muted := false
 var _menu_bus_mutes := {}
+var _preview_key := ""       # the volume slider the player is dragging: its bus stays audible in a menu
+var _preview_until := 0.0
+var solo_music := false      # a story scene (Steve Eager's concert): Master + Music only, no world ambience
 var _world: Node
 var _cache := {}
 var _warm_queue := []
@@ -392,6 +395,10 @@ func set_volume(k: String, v: float):
 	vol[k] = clampf(v, 0.0, 1.0)
 	apply_volumes()
 	save_settings()
+	# A menu mutes every bus but Master and Music, so a slider changed in Settings was inaudible. Keep the bus
+	# the player is dragging at its own level for a moment so the change can be heard (and adjusted).
+	_preview_key = k
+	_preview_until = Time.get_ticks_msec() / 1000.0 + 3.0
 
 # The volume sliders for a settings panel (menus.gd adds this box).
 func sliders() -> VBoxContainer:
@@ -671,15 +678,20 @@ func _process(dt: float):
 	PerfTelemetry.add(&"audio", Time.get_ticks_usec() - _pt)
 
 func _menu_audio(m: Node):
-	var menu := get_tree().paused
+	var menu := get_tree().paused or solo_music
 	if m and m.get("menus"):
 		menu = menu or is_instance_valid(m.menus.title_ui) or is_instance_valid(m.menus.pause_ui)
 	if menu:
+		var now := Time.get_ticks_msec() / 1000.0
+		var preview: String = VOLS.get(_preview_key, "") if now < _preview_until and not solo_music else ""
 		for i in AudioServer.bus_count:
 			var bus := AudioServer.get_bus_name(i)
 			if bus in ["Master", "Music"]: continue
 			if not _menu_bus_mutes.has(bus): _menu_bus_mutes[bus] = AudioServer.is_bus_mute(i)
-			AudioServer.set_bus_mute(i, true)
+			if bus == preview:
+				AudioServer.set_bus_mute(i, vol.get(_preview_key, 1.0) <= 0.001)  # hear the slider you are dragging
+			else:
+				AudioServer.set_bus_mute(i, true)
 	elif not _menu_bus_mutes.is_empty():
 		for bus in _menu_bus_mutes:
 			var i := AudioServer.get_bus_index(bus)

@@ -749,6 +749,8 @@ func start_story_concert(id: String):
 	if main.me() == null or not concert_return.is_empty(): return
 	if not main.content.st().quests.has(id) or main.content.step(id).type != "concert": return
 	story_concert = id
+	var au := get_node_or_null("/root/Audio")
+	if au: au.solo_music = true  # Steve's song only: no wind, river, traffic or crowd over it
 	active_beats = catalog.steve_concert.beats
 	active_window = float(catalog.steve_concert.window)
 	concert_duration = float(catalog.steve_concert.duration)
@@ -785,6 +787,8 @@ func start_story_concert(id: String):
 	backing.play()
 
 func end_story_concert():
+	var au := get_node_or_null("/root/Audio")
+	if au: au.solo_music = false
 	concert_time = -1
 	story_concert = ""
 	backing.stop()
@@ -981,7 +985,7 @@ func _show_reward(q: Dictionary, prize: String):
 			if inside: leave()
 			main._apply_play(main.me())
 			main.me().mode = prize)
-	button("Visit the vehicle store", shop)
+	button("Visit Reedy Rides", shop)
 	button("Next adventure", close_panel)
 	ControllerUI.focus_screen(panel)
 
