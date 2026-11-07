@@ -1,0 +1,60 @@
+# b83 — Party loading (2.52.0)
+
+Published and verified November 7, 2026. Version **2.52.0**, build **b83**; native updater **ABI 4** is unchanged. The final six-player Steam Deck run reached a ready Soccer round in **9,924 ms**. A separate run through the ordinary installed native engine and full adjacent PCK reached the default Cup in **9,616 ms**. The measured under-ten-second Party-loading target is established for these cases. Signed public feeds, downloads and live browser gameplay passed final checks. Evidence is under `build/b83-qa/`.
+
+The release preserves authored Greenville geometry, Ultra/Native rendering choices, competitive rules, personal settings and saves. Both `world_builder.gd` and `terrain.gd` changed their startup implementation. Their derived data was genuinely regenerated from the frozen final source; old geometry caches were not relabeled as new input.
+
+## Verified Steam Deck results
+
+The controlled run used a **Steam Deck LCD (Jupiter), Ultra, Native 1280 × 800, Forward+**, with **one human and five CPUs**. It ran the same official **Godot 4.8 beta 1** engine through the external SceneTree probe. Game userdata and Mesa directories were fresh and isolated, with the supplied matching GPU pipeline/intermediate shader caches and the new raster, tile and authored-scene assets. Global OS and Steam caches were not flushed. This is a fresh-profile run with supplied compatible cache data, not an unseeded driver-compilation test.
+
+| Final case | Participants | Party load |
+| --- | --- | ---: |
+| Controlled Soccer start | One human, five CPUs | **9,924 ms** |
+| Ordinary installed-native default Cup / trail start | One human, one CPU | **9,616 ms** |
+
+These measure **Start/covered Party loading to the ready round and its fresh countdown**. They exclude Steam-icon launch, time spent in menus and network/update downloads. The controlled startup log records 9,922 ms internally; its external probe records 9,924 ms. The two rows use different events and rosters and are not strict repeat measurements of the same case. The native run used the ordinary installed engine and signed full content, rather than a replacement gameplay fixture. [Controlled report](../build/b83-qa/deck-goal-final-fresh/report.json), [controlled log](../build/b83-qa/deck-goal-final-fresh/stdout.log), [installed-native log](../build/b83-qa/deck-final-native/stdout.log), [native Cup screenshot](../build/b83-qa/deck-final-native/final-native.png).
+
+The controlled run completed all four twenty-second gameplay cases:
+
+| Case | Mean FPS | p95 frame | Maximum frame | Frames over 100 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Soccer, first sample | 44.91 | 30.33 ms | 95.63 ms | 0 |
+| Soccer, following sample | 43.64 | 29.58 ms | 415.48 ms | 1 |
+| Launch Off, first sample | 45.82 | 29.51 ms | 1,361.44 ms | 2 |
+| Launch Off, following sample | 50.69 | 29.76 ms | 161.60 ms | 1 |
+
+Loading below ten seconds does not establish stall-free play or 60 FPS. The first Launch Off sample still contains a substantial first-use stall. Exact-driver seed compatibility, venue, roster and system state affect results; a driver update or unsupported GPU can require slower normal compilation. Other platforms and unseeded hardware do not inherit a universal ten-second guarantee. The [b82 checkpoint](CHECKPOINT-b82-performance.md) retains its earlier baseline under its recorded cache conditions; the earlier 20.627/19.238-second b83 pilots were intermediate implementations, superseded by this final run.
+
+## Final loading implementation
+
+**Validated graphics before Godot starts.** The normal Steam Deck launcher invokes the cache helper with a bounded timeout. Driver pipeline data must match the engine, renderer, process ABI, GPU vendor/device, driver version and pipeline-cache UUID. Archive, payload and header checks precede atomic installation. Compatible existing caches and user shader files are preserved. Incompatible or unavailable data falls back to Godot compilation. The graphics cache is hardware-specific; the portable CPU assets below are separate. Neither the helper nor the optimization lowers saved quality settings or rewrites personal save/settings JSON.
+
+**Actual scene preparation under the cover.** Desktop Party now completes eight real scene headings and the original player-camera handoff, with temporary copies of hidden event effects active throughout. It avoids detached copies of city meshes and the old global quiet-counter timer. Environment, camera projection/range, lights, shadows, SSAO/glow, MSAA and resolution flags remain intact. Actual completed draws prepare the required fallback pipelines; background specialization counters are not treated as a completion fence. Story and mobile keep their existing budgeted path. [Final graphics-path evidence](../build/b84-qa/pipeline/README.md).
+
+**One prepared round, then commit.** The real first arena, ball or bags, selected riders, costumes, CPUs, HUD and camera exist before graphics preparation. A private prepare/commit lifecycle holds the five-second countdown and zero elapsed time, rider physics, audio, actions and network publication while covered. Commit releases that same round once. Cancellation or a selected rider's departure returns safely to the lobby without a hidden forfeit or lost requested settings. Selected season/hour reach the world before its build. Party also defers Story-only entity work; the verified Story resume path prepares it when needed and preserves Story context.
+
+**Lossless Terrain startup.** Native desktop Party can restore a genuinely baked post-constructor raster: **50,806,644 RH bytes**, compressed to **33,894,824 bytes**, plus exact binary bookkeeping for all **703 lake levels** and the S Main underpass. Source and payload hashes must match before any state is published; rejected data uses the original constructor. Default Story, mobile, Web and explicit opt-out paths keep the original initialization. Blank Terrain3D regions now copy one validated native prototype instead of rescanning the same zero image for every slot. All **525 Ultra slots**, **62 initial live regions**, native flags/ranges and shared blank images remain equivalent, with independent mutable region dictionaries. Streaming, collisions and holes retain their existing paths. [Terrain proof](../build/b83-qa/terrain-startup/README.md).
+
+**Cook authored geometry from the real builders.** Four qualities now have **16 authored scenes**, totaling **17,679,874 bytes**, for Paperclip, Falls District, bank rails and plazas. Strict source, output and effective-profile checks precede use. Runtime walking registrations, seasonal materials and other mutable bindings are restored explicitly. Wet and dry contexts are checked against independently rebuilt source geometry and physics. [Authored-scene evidence](../build/b83-qa/phase2/static-detail/README.md).
+
+**Regenerate the complete global cache.** The old headers and dataset were archived, then all eight old header/landmark files were removed before building to prevent fallback reuse. Prepared city rebuilt **28 scenes**; Basic, Low, High and Ultra each saved genuinely new geometry caches in fresh isolated userdata. Compaction reconstructed and compared all four quality datasets exactly. The final manifest covers **69 unique source inputs / 73 ordered signature rows**, including the four repeated global extras, with **four header/landmark pairs and 1,133 shared BSC payloads**. Every source MD5 and the frozen builder/helper/Terrain SHA256s were rechecked. [Global-cache proof](../build/b83-qa/phase2/bootstrap-proof.md).
+
+**Derive current native tiles.** A clean staging directory containing only native libraries mounted the actual provisional PCK. Physical PCK inventory and FileAccess visibility agreed for every input; loose-source leakage was explicitly rejected. The fixture supplied Main's cleaned shared world parse before grading, loaded all four authored groups and the prepared Terrain raster, then ran the real Ultra tile builders. It generated **15 complete tiles / 54 arrays / 922,521 finite vertices**, covering **160-meter rings at Soccer, Fluor Field and the trail start**. All save/mesh/partial-tile queues drained before packaging. The **10,395,298-byte** archive and sidecar record the actual PCK stamp and all 69 source hashes. Runtime validates them, computes the current-version cache key, atomically writes missing arrays before manifests and preserves complete existing tiles. Coverage is bounded to those rings; other areas use normal streaming. [Packed tile proof](../build/b83-qa/phase2/tile-proof.md).
+
+The installed-native log confirms the shipped path actually ran: all 15 tiles seeded successfully, the Terrain cache reported `ready`, the global cache loaded, and actual-scene graphics preparation completed eight views plus handoff. Its covered stages were 6,538 ms building, 1,157 ms ground, 706 ms nearby scenery, 257 ms event preparation and 908 ms graphics. These are one measured case's stage durations, not independent promises for every mode.
+
+## Verification and installed state
+
+- The final smoke suite passes **21 modules in 303 seconds**, including Story, save/reload, streaming and geometry. [Result](../build/b83-qa/smoke-phase2-final.log).
+- Terrain passes **38 focused assertions and four baker tests**, including complete byte/state equality, invalid-cache fallback and native streaming/collision independence. [Evidence](../build/b83-qa/terrain-startup/README.md).
+- Authored caching passes **28 focused checks**, strict validation of all **four qualities**, and source/cached wet/dry parity with **232 physical rays**. [Evidence](../build/b83-qa/phase2/static-detail/README.md).
+- Tiles pass **83 runtime seed assertions, four generator checks and nine identity guards**. Global version/rename rejection, inventory/order and rollback checks pass **11/11** against the new signature inventory. [Tile proof](../build/b83-qa/phase2/tile-proof.md), [global proof](../build/b83-qa/phase2/bootstrap-proof.md).
+- Graphics seeding passes **39 tests**; the final actual-scene path passes **20 native fixture assertions** with the existing warmup/handoff/startup regressions. Its small desktop fixture timing is not a Deck whole-game measurement. [Seed result](../build/b83-qa/pipeline-seed-final.log), [scene preparation](../build/b84-qa/pipeline/README.md).
+- Main/Content Story-resume checks pass **11 assertions**, and both final hardware cases preserve the protected personal JSON hashes. [Resume result](../build/b83-qa/party-content-final.log).
+
+The signed **2.52.0** full content is installed on the Deck, with **2.51.0 retained for rollback**. The normal Steam launcher/cache helper was intentionally updated for cache seeding; its new hash is expected. Temporary QA launch setups were removed, all owned tests closed, and personal save/settings JSON hashes were preserved. [Installation record](../build/b83-qa/final-installed-252.json).
+
+The release is public at [swamprabbitsurfers.com](https://swamprabbitsurfers.com/). All six canonical/legacy signed channels passed signature validation; ABI 4 points to **2.52.0**. Content and installer range requests, the landing page, browser isolation/cache headers and relay health passed. SHA256 and size checks matched all **28 active native/update/Web artifacts**. The 15 staged Web files were verified before the atomic switch to `play-releases/20261107T163115Z`. [Public verification](../build/b83-qa/public-verification.log).
+
+The published browser build reached Party gameplay and accepted movement input. It reported no page or script errors. Its audio context ran at **48 kHz**, both audio worklets loaded, and the analyzer measured nonzero output while the test browser remained muted. The owned browser was closed after the check. This is a Web compatibility smoke check, not a Web loading-time claim. [Browser status](../build/b83-qa/browser-public/status.json), [gameplay screenshot](../build/b83-qa/browser-public/published-final.png).

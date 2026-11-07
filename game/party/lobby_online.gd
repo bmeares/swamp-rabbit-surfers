@@ -47,6 +47,8 @@ func refresh():
  invite.text="Preparing your room..." if busy else "Room code  "+net.room if online and net.room!="" else "Connected on local network" if online else "Invite online friends"
  copy.visible=online and net.room!=""
  status.text="Friends join from Play with Friends > Join a friend online." if online else "Remove extra local players to invite online friends. One player per device." if local else error if error!="" else "Play online with a room code, or press Start on another controller."
+ status.visible=online or busy or error!=""
+ invite.tooltip_text="Online rooms use one player per device" if local else "Invite friends with a room code"
  var start: Button=party.panel.find_child("StartParty",true,false) if is_instance_valid(party.panel) else null
  if start: start.disabled=busy or not party._authority()
  if is_instance_valid(party.panel):

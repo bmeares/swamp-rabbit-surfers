@@ -64,3 +64,7 @@ for path in OUT.iterdir():
 # Keep its content-addressed chunks until the compactor verifies ALL active headers,
 # then let the compactor remove only parts no active quality references.
 subprocess.run(["godot","--headless","--path",str(SOURCE),"--script","res://../tools/compact_launch_cache.gd","--","--expected=4"],env=env,check=True)
+# Fresh bakes already use this exact application version. Record its validated
+# header mapping so later version-only exports can refresh names without a rebake.
+version=re.search(r'^config/version="([^"\n]+)"',(SOURCE/'project.godot').read_text(),re.M).group(1)
+subprocess.run(["python3",str(ROOT/'tools/refresh_launch_cache_version.py'),"--write","--from-version",version],env=env,check=True)

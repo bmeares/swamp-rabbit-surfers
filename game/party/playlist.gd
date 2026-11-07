@@ -1,26 +1,25 @@
 extends RefCounted
-# Session-only input: keep network snapshots small and reject unknown stage identifiers.
-const MAX_STAGES := 16
-const KINDS := ["race", "bumper", "shootout", "ctf", "soccer", "jetpack_race", "jetpack_battle","manhunt","crown_chase","bulldog","cornhole","balloon_pop","platform_climb"]
-const COURSES := ["falls", "downtown", "unity"]
-
+const MAX_STAGES:=3
+const CORE:=["trail_sprint","soccer","baseball","platform_climb"]
+const KINDS:=["trail_sprint","soccer","baseball","platform_climb","manhunt","greenville_race"]
+const COURSES:=["falls","downtown","unity"]
 static func sanitize(value: Variant) -> Array:
- var stages: Array = []
- if not value is Array: return stages
- for entry in value.slice(0,MAX_STAGES):
-  if not entry is Dictionary: continue
-  var kind := str(entry.get("kind",""))
-  var course := str(entry.get("course","falls"))
-  if kind in KINDS and course in COURSES: stages.append({"kind":kind,"course":course})
- return stages if stages.size()>=2 else []
-
-static func winner(ballots: Dictionary, roster: Dictionary, fallback: String) -> String:
- var counts := {}
- for course in COURSES: counts[course]=0
- for id in ballots:
-  if roster.has(id) and not roster[id].get("bot",false) and counts.has(ballots[id]): counts[ballots[id]]+=1
- var best := fallback if fallback in COURSES else COURSES[0]
- # Ties keep the scheduled course if tied, otherwise canonical course order.
- for course in COURSES:
-  if counts[course]>counts[best]: best=course
- return best
+ if not value is Array or value.size()!=3: return []
+ var stages: Array=[];var used: Dictionary={}
+ for entry in value:
+  if not entry is Dictionary: return []
+  var kind:=str(entry.get("kind",""));var course:=str(entry.get("course","unity"))
+  if kind not in CORE or used.has(kind) or course not in COURSES: return []
+  used[kind]=true;stages.append({"kind":kind,"course":course})
+ return stages
+static func park_mix() -> Array:
+ return [{"kind":"trail_sprint","course":"unity"},{"kind":"soccer","course":"unity"},{"kind":"baseball","course":"unity"}]
+static func party_games(series: int=0) -> Array:
+ # Every three-event series retains a ride and a physical sports finale;
+ # alternate the middle event to give bouncing a regular place in the night.
+ var stages:=park_mix()
+ if posmod(series,2)==0: stages[1]={"kind":"platform_climb","course":"downtown" if posmod(series,4)==2 else "unity"}
+ return stages
+static func quick_mix() -> Array: return park_mix()
+static func team_picnic() -> Array: return park_mix()
+static func winner(_ballots: Dictionary,_roster: Dictionary,fallback: String) -> String: return fallback if fallback in COURSES else "unity"

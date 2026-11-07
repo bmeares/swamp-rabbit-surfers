@@ -12,6 +12,9 @@ func _new_host():
 		await s.frames(2)
 	if s.has_meta("start_slot"): s.remove_meta("start_slot")
 	host = load("res://main.tscn").instantiate()
+	# Exercise real menus/save selection without spawning a second world that this
+	# title-only fixture would immediately destroy mid-await. Boot is tested next.
+	host.set_script(load("res://../tools/smoke/title_host.gd"))
 	s.root.add_child(host)
 	await s.frames(3)
 
@@ -22,18 +25,39 @@ func _inside(c: Control, what: String):
 	var vr: Rect2 = s.root.get_visible_rect()
 	s.check(vr.grow(1.0).encloses(c.get_global_rect()), "%s (%s in %s)" % [what, c.get_global_rect(), vr.size])
 
-# b40 UX (Bennett had to scroll to reach Start): at the Deck (Standard / Large / Larger UI), 720p and a phone in
-# landscape (scale.mobile 1.15) the whole Wardrobe fits: Start on screen and no picker hidden in the scroll.
+# The dressing room has a scrollable costume closet and two categories. Confirm
+# its primary actions/tabs stay outside the scroll, and every picker is reachable.
 func _start_visible(wd: Control):
 	var k0: float = s.root.content_scale_factor
 	for c in [[1280, 800, 1.0], [1280, 800, 1.2], [1280, 800, 1.32], [1280, 720, 1.0], [2400, 1080, 1.15], [2400, 1080, 1.15 * 1.32]]:
 		s.root.size = Vector2i(c[0], c[1])
 		s.root.content_scale_factor = c[2]
+		wd.select_tab(true)
 		await s.frames(3)
 		var vr: Rect2 = s.root.get_visible_rect().grow(1.0)
 		var st: Control = wd.find_child("Start", true, false)
-		s.check(st != null and vr.encloses(st.get_global_rect()) and vr.encloses(wd.panel.get_global_rect()) and wd.rows_box.size.y <= wd.scroll.size.y + 1.5,
-			"wardrobe at %dx%d x%.2f: Start on screen, no scroll (%s, rows %.0f / %.0f)" % [c[0], c[1], c[2], wd.arrangement, wd.rows_box.size.y, wd.scroll.size.y])
+		var tabs: Control = wd.find_child("WardrobeTabs", true, false)
+		var label: String = "wardrobe at %dx%d x%.2f" % [c[0], c[1], c[2]]
+		s.check(st != null and st.is_visible_in_tree() and vr.encloses(st.get_global_rect()) and vr.encloses(wd.panel.get_global_rect()) and vr.encloses(wd.footer.get_global_rect()),
+			label + ": panel and pinned Start stay on screen")
+		s.check(tabs != null and tabs.is_visible_in_tree() and vr.encloses(tabs.get_global_rect()) and not wd.scroll.is_ancestor_of(tabs) and not wd.scroll.is_ancestor_of(wd.footer) and st != null and wd.footer.is_ancestor_of(st) and wd.scroll.is_ancestor_of(wd.rows_box),
+			label + ": category tabs and actions remain outside the picker scroll")
+		var reachable: bool = wd.costume_cards.size() >= 7
+		for card: Button in wd.costume_cards.values():
+			card.grab_focus()
+			wd.scroll.ensure_control_visible(card)
+			await s.frames(2)
+			var card_reachable: bool = card.is_visible_in_tree() and card.focus_mode != Control.FOCUS_NONE and wd.scroll.get_global_rect().grow(1.5).encloses(card.get_global_rect())
+			reachable = reachable and card_reachable and st != null and vr.encloses(st.get_global_rect())
+		s.check(reachable and st != null and vr.encloses(st.get_global_rect()),
+			label + ": every costume card can scroll into view while Start remains on screen")
+		wd.select_tab(false)
+		await s.frames(2)
+		s.check(wd.rows.build.box.is_visible_in_tree() and wd.rows.face.box.is_visible_in_tree() and not wd.rows.costume.box.is_visible_in_tree() and not wd.rows.head.box.is_visible_in_tree() and st != null and vr.encloses(st.get_global_rect()),
+			label + ": Face & hair opens its own pickers and retains Start")
+		wd.select_tab(true)
+		wd.scroll.scroll_vertical = 0
+		await s.frames(2)
 	s.root.size = Vector2i(1280, 800)
 	s.root.content_scale_factor = k0
 	await s.frames(2)
@@ -164,13 +188,15 @@ func run(smoke) -> void:
 	(wd.rows.build.buttons[1] as Button).pressed.emit()
 	wd.step("outfit", 1)
 	var want: Dictionary = wd.look.duplicate()
-	(wd.find_child("Start", true, false) as Button).pressed.emit()  # select_slot's reload is a no-op here (no current scene)
+	(wd.find_child("Start", true, false) as Button).pressed.emit()
 	await s.frames(3)
 	var d = s.raw("user://slot_3.json") if FileAccess.file_exists("user://slot_3.json") else null
 	s.check(d is Dictionary and d.get("appearance", {}).get("build", "") == "female" and d.get("appearance", {}).get("outfit", "") == want.outfit and int(d.get("difficulty", 0)) == 1
 		and d.get("new_slot", false) and not d.get("free_play", true), "Start writes slot 3: the chosen look, Medium, a new story slot (%s)" % [d])
 	var idx = s.raw("user://slots.json")
 	s.check(idx is Dictionary and int(idx.get("active", 0)) == 3, "slot 3 is the active slot")
+	s.check(host.begin_requests.size() == 1 and host.SAVE == "user://slot_3.json" and not host.has_node("World"),
+		"Start dispatches one world-load request for the selected slot")
 	# Free play skips the difficulty; the wardrobe fits a phone in portrait
 	s.root.size = Vector2i(720, 1560)
 	await _new_host()
@@ -183,9 +209,12 @@ func run(smoke) -> void:
 	wd = host.menus.get_node_or_null("Wardrobe")
 	s.check(wd != null and wd.new_game, "Free play goes straight to the Wardrobe (no difficulty)")
 	if wd: _inside(wd.get_node_or_null("Panel"), "wardrobe fits a phone in portrait")
+	# Resize during queued deletion: deferred minimum-size notifications must not
+	# keep a dismissed wardrobe alive and exhaust Godot's message queue.
 	if wd: wd.back()
 	s.root.size = Vector2i(1280, 800)
 	await s.frames(2)
+	s.check(not is_instance_valid(wd), "closing the portrait wardrobe during resize drains deferred layout work")
 	host.free()
 	await s.frames(2)
 	# leave slot 3 out of the way of the later modules: the world boots on the fixture save

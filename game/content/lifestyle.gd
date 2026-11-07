@@ -781,7 +781,7 @@ func start_story_concert(id: String):
 	panel.life = self
 	layer.add_child(panel)
 	p.parked = true
-	backing.stream = load("res://assets/v3/audio/greenville.mp3")
+	backing.stream = load("res://assets/v3/audio/greenville.ogg")
 	hits = []
 	concert_time = 0.0
 	backing.play()

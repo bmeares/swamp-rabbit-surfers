@@ -5,7 +5,7 @@ Usage: python tools/publish_updates.py --build b18 --notes 'Release notes' [--me
 Channels: ABI 2 clients read stable.json (forever); ABI >= 3 clients read stable-abi<N>.json. Publishing ABI N re-signs
 every older channel with installer_abi=N, the new installers and a "fresh install" message (old clients ignore the
 fields; the ABI-2 farewell patcher and ABI >= 3 bootstraps show them on a launch banner). See docs/CHECKPOINT-b40-abi3.md.
-Run tools/install_update_nginx.sh once to expose the data-pool directory.
+After publishing locally, run python3 tools/deploy_hsna.py to upload active releases.
 Signing key stays outside the repository/web root. stable.json is replaced last.
 """
 import argparse,base64,hashlib,html,json,os,re,shutil,subprocess,tempfile,zipfile
@@ -14,7 +14,7 @@ from build_content_patch import build as build_patch
 from steam_assets import stage as stage_steam
 import landing_page
 ROOT=Path(__file__).resolve().parents[1]
-BASE='https://bmeares.com/greenville/update/'
+BASE='https://swamprabbitsurfers.com/update/'
 
 def digest(path):
     with path.open('rb') as stream: return hashlib.file_digest(stream,'sha256').hexdigest()
@@ -242,7 +242,7 @@ def main():
         stage.rename(destination)
         boundary_path.write_text(json.dumps(boundary,indent=2)+'\n')
         classes_path.write_text(json.dumps(classes,indent=1)+'\n')
-        # b47: the public page is https://bmeares.com/greenville/ (tools/landing_page.py); /greenville/update/ redirects there
+        # b47: the public page is https://swamprabbitsurfers.com/ (tools/landing_page.py); /greenville/update/ redirects there
         landing_page.write(args.root,args.site,version,args.notes,installers,steam_artwork)
         (args.root/(stable.name+'.next')).write_text(envelope)
         (args.root/(stable.name+'.next')).replace(stable)
@@ -250,7 +250,7 @@ def main():
         # Tell every older ABI's clients to reinstall: their channel keeps its release, gains the banner fields.
         legacy={'id':f'fresh-install-abi{abi}','severity':'critical','link_label':'Download',
                 'text':args.legacy_message_text or 'A new version of Swamp Rabbit Surfers needs a fresh install. Download it and install it over this one (your slots are kept), then open it.',
-                'url':'https://bmeares.com/greenville/','urls':installers}
+                'url':'https://swamprabbitsurfers.com/','urls':installers}
         for old_abi in range(2,abi):
             resign_channel(args.root,old_abi,args.key,{'installer_abi':abi,'installers':installers,'message':legacy})
     finally:

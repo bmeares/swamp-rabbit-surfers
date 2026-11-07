@@ -25,6 +25,7 @@ def run(command, name, timeout=1800, env=env):
     print(name, flush=True)
     with (QA/name).open('w') as log: subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=timeout)
 # Recheck manifest against source before any platform export.
+run(['python3','tools/refresh_launch_cache_version.py','--write'],'launch-cache-version.log')
 source_files=['game/project.godot','game/export_presets.cfg','game/update/updater.gd','game/update/public.pem']
 provenance={name:hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in source_files}
 manifest=json.loads((ROOT/'game/data/bootstrap/manifest.json').read_text())
@@ -70,7 +71,7 @@ try:
     assert 'PE32+' in pe and 'x86-64' in pe, pe
     run(['python3','tools/check_pack_required.py','game',str(OUT/'windows/swamp_rabbit_surfers.pck')],'windows-required.log')
     run(['python3','tools/check_pack_load.py',str(OUT/'windows/swamp_rabbit_surfers.pck')],'windows-pack-load.log')
-    (OUT/'windows/README.txt').write_text(f'Swamp Rabbit Surfers {VERSION} for Windows (64-bit)\r\nExtract the whole folder, then run swamp_rabbit_surfers.exe. Keep the .pck and .dll files next to the .exe.\r\nSix independent Story / Free Play slots. Saves live in %APPDATA%\\Godot\\app_userdata\\Swamp Rabbit Surfers.\r\nThis edition does not update itself: download new versions from https://bmeares.com/greenville/update/\r\nThe build is unsigned, so Windows SmartScreen may ask you to confirm (More info, Run anyway).\r\nWindows hardware validation is pending.\r\n')
+    (OUT/'windows/README.txt').write_text(f'Swamp Rabbit Surfers {VERSION} for Windows (64-bit)\r\nExtract the whole folder, then run swamp_rabbit_surfers.exe. Keep the .pck and .dll files next to the .exe.\r\nSix independent Story / Free Play slots. Saves live in %APPDATA%\\Godot\\app_userdata\\Swamp Rabbit Surfers.\r\nThis edition does not update itself: download new versions from https://swamprabbitsurfers.com/update/\r\nThe build is unsigned, so Windows SmartScreen may ask you to confirm (More info, Run anyway).\r\nWindows hardware validation is pending.\r\n')
     stage_steam(OUT/'windows')
     zip_steam(OUT/f'macos/swamp_rabbit_surfers-{VERSION}-macos.zip')
     run(['python3','tools/check_macos_export.py',str(OUT/f'macos/swamp_rabbit_surfers-{VERSION}-macos.zip')],'macos-release-engine.log')
@@ -90,6 +91,12 @@ for file in [raw,raw.with_suffix('.apk.idsig')]:file.unlink(missing_ok=True)
 for name in ['launch.sh','launch-safe.sh']:shutil.copy2(ROOT/'tools/steamdeck'/name, OUT/'linux'/name)
 (OUT/'linux/README.txt').write_text(f'Swamp Rabbit Surfers {VERSION}\nRun ./launch.sh. Steam Deck: ./launch.sh --deck-basic\nSix independent Story / Free Play slots; legacy saves are preserved.\nStart: pause. X: use. LB: mission map. D-pad right / L3: Actions.\nSee the accompanying release checkpoint for platform validation details.\n')
 stage_steam(OUT/'linux')
+# These optional PSOs match a single GPU/driver UUID. The pre-engine launcher
+# checks that identity; every other device keeps normal compilation behavior.
+deck_seed=ROOT/'assets-src/cache/steamdeck'
+if (deck_seed/'manifest.json').exists():
+    shutil.copy2(ROOT/'tools/steamdeck/seed_pipelines.py',OUT/'linux/Steam/seed_pipelines.py')
+    shutil.copytree(deck_seed,OUT/'linux/Steam/pipeline_cache',dirs_exist_ok=True)
 archive=OUT/f'swamp_rabbit_surfers-{VERSION}-linux.tar.gz'
 with tarfile.open(archive,'w:gz') as tar:tar.add(OUT/'linux',arcname='SwampRabbitSurfers')
 for archive_path in [apk,OUT/f'macos/swamp_rabbit_surfers-{VERSION}-macos.zip']:

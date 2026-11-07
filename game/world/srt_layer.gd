@@ -131,7 +131,8 @@ func _mesh_tile(k: Vector2i) -> void:
 			continue
 		var hw: float = s[3] * 0.5
 		var side: Vector2 = (b - a).orthogonal().normalized() * hw  # left of the direction (v = 1 on the left, as _ribbon_emit)
-		var n := ceili(L / PIECE)
+		var unity_near: bool=under and w.UNITY_TRAIL_BRIDGES.near(w._unity_trail_bridges,a,b)
+		var n := ceili(L / (.5 if unity_near else PIECE))
 		var ya := 0.0
 		for i in n + 1:
 			var t := float(i) / n
@@ -139,7 +140,8 @@ func _mesh_tile(k: Vector2i) -> void:
 			var y: float = w.surface_y(q, under) + up
 			if i > 0:
 				var mid := a.lerp(b, (float(i) - 0.5) / n)
-				var skip: bool = (clip and (w._on_bridge(mid) >= 0 or w._on_span(mid, 3.5, b - a))) or (under and w.in_tunnel(mid)) or (xing and w._trail_x_core(mid))
+				var unity_deck: bool=under and not is_nan(w.UNITY_TRAIL_BRIDGES.floor_y(w._unity_trail_bridges,mid))
+				var skip: bool = unity_deck or (clip and (w._on_bridge(mid) >= 0 or w._on_span(mid, 3.5, b - a))) or (under and w.in_tunnel(mid)) or (xing and w._trail_x_core(mid))
 				if not skip:
 					var p0 := a.lerp(b, float(i - 1) / n)
 					var u0: float = s[2] + L * float(i - 1) / n

@@ -2,7 +2,7 @@ extends RefCounted
 # b40 FEEL settings (user://settings.json, next to display_prefs / Audio's volumes). Read once, cached; setters write through.
 #   "sprint_toggle"  false = hold Shift / L3 to sprint (default); true = press once to start, again (or stopping) to end
 #   "reduce_motion"  true = no sprint FOV kick, no speed lines, no camera roll, no landing squash (the rider still leans)
-#   "camera_sensitivity"  0.2 .. 2.0, default 0.75 (b40 CAMTUNE, below)
+#   "camera_sensitivity"  0.2 .. 2.0, default 0.5 (calmer release default)
 const SETTINGS := "user://settings.json"
 static var _cache := {}
 static var _loaded := false
@@ -37,7 +37,7 @@ static func set_reduce_motion(on: bool):
 
 # b40 CAMTUNE: "camera_sensitivity" scales the right-stick look (and the right-drag mouse look). 1.0 = the calmer b40
 # CAMTUNE stick rate (player.gd LOOK_YAW / LOOK_PITCH) and the unchanged mouse rate. Touch keeps its own slider.
-const CAM_SENS_DEFAULT := 0.75
+const CAM_SENS_DEFAULT := 0.5
 const CAM_SENS_MIN := 0.2
 const CAM_SENS_MAX := 2.0
 static func camera_sensitivity() -> float:
@@ -66,3 +66,13 @@ static func ensure_view_action():
 	pad.device = -1
 	pad.button_index = JOY_BUTTON_DPAD_LEFT
 	InputMap.action_add_event("toggle_view", pad)
+
+# The left stick turns the rider and the following view. Keyboard turning stays direct.
+const TURN_SENS_DEFAULT := 0.6
+const TURN_SENS_MIN := 0.2
+const TURN_SENS_MAX := 1.5
+static func turn_sensitivity() -> float:
+	return clampf(float(_read().get("turn_sensitivity", TURN_SENS_DEFAULT)), TURN_SENS_MIN, TURN_SENS_MAX)
+
+static func set_turn_sensitivity(value: float):
+	_write("turn_sensitivity", clampf(value, TURN_SENS_MIN, TURN_SENS_MAX))

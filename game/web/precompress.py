@@ -4,14 +4,14 @@ serve.py serves them with Content-Encoding; static hosts that compress on the fl
 import brotli, gzip, os, sys
 d = sys.argv[1]
 rows = []
-for f in sorted(os.listdir(d)):
+for f in sorted(sys.argv[2:] or os.listdir(d)):
     p = os.path.join(d, f)
     if not os.path.isfile(p) or f.endswith((".br", ".gz", ".py")) or f.startswith("_") :
         continue
     if not f.endswith((".wasm", ".pck", ".js", ".html")):
         continue
     raw = open(p, "rb").read()
-    q = 9  # brotli 11 on the 40 MB wasm + 140 MB pck takes ~6 min for ~3 percent; 9 is close and fast
+    q = 5  # Keep full-world browser builds quick to publish; gzip is also generated for nginx.
     br = brotli.compress(raw, quality=q, lgwin=24)
     gz = gzip.compress(raw, 9)
     open(p + ".br", "wb").write(br)

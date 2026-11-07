@@ -19,7 +19,7 @@ func configure(next: Array, width: float, density: float):
  var x:=0.0
  var y:=0.0
  for entry in entries:
-  var key: String=prompts.key(entry[0])
+  var key: String="Tap" if prompts.device()=="touch" else prompts.key(entry[0])
   var text: String=entry[1]
   var badge:=maxf(24*dp,font.get_string_size(key,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(13*dp)).x+10*dp)
   var width_needed:=badge+7*dp+font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(14*dp)).x+16*dp

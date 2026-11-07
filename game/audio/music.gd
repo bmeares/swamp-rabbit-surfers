@@ -59,7 +59,7 @@ static func score_track(place: String, h: float, wx := "", title := false, menu 
 	var soft: bool = h >= 21.5 or h < 5.5 or wx in WET
 	return ("keys" if place == "downtown" else "porch") + ("_soft" if soft else "_day")
 
-const FANFARE := {"quest_complete": -12.0, "park_discovered": -10.0, "coin_pickup": -6.0, "church_bell_noon": -10.0}  # event -> duck dB
+const FANFARE := {"party_soccer_goal":-6.0,"party_bag_launch":-3.0,"quest_complete": -12.0, "park_discovered": -10.0, "coin_pickup": -6.0, "church_bell_noon": -10.0}  # event -> duck dB
 
 var festival := false
 var december := false

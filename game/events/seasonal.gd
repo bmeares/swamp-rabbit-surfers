@@ -1063,7 +1063,7 @@ static func look_mesh(look: String) -> Mesh:
 			FP._box(st, Vector3(0, 0.5, 0), Vector3(0.6, 1.0, 0.6), Color("c0c0c0"))
 	st.generate_normals()
 	var mesh: ArrayMesh = st.commit()
-	mesh.surface_set_material(0, paint())
+	if mesh.get_surface_count()>0: mesh.surface_set_material(0, paint())
 	if has_lit:
 		lit.commit(mesh)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, glow())

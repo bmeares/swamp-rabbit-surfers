@@ -25,13 +25,25 @@ func _ready():
 	preload("res://player/feel_prefs.gd").ensure_view_action()
 	pad_active = not Input.get_connected_joypads().is_empty()
 	_share_menu_bindings()
-	Input.joy_connection_changed.connect(func(device, connected):
-		if not connected and not _slider_hold.is_empty() and int(_slider_hold.device) == device: _slider_hold.clear())
+	Input.joy_connection_changed.connect(_pad_connection_changed)
 	UISIZE.apply(get_tree().root)
 	var A11Y = preload("res://ui/a11y_prefs.gd")
 	if not A11Y.bindings().is_empty(): A11Y.apply_bindings()  # b40 UX: the player's own keys and buttons
 	if OS.get_cmdline_user_args().has("--controller-check"):
 		add_child.call_deferred(load("res://debug/controller_check.gd").new())
+
+func _pad_connection_changed(device: int, connected: bool):
+	if connected:
+		pad_active = true
+		if _menu_device < 0: _menu_device = device
+		_focus_connected_pad.call_deferred()
+	else:
+		if not _slider_hold.is_empty() and int(_slider_hold.device) == device: _slider_hold.clear()
+		if _menu_device == device: _menu_device = -1
+
+func _focus_connected_pad():
+	var root := screen()
+	if root: focus_screen(root)
 
 func _notification(what):
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -48,6 +60,8 @@ static func _share_menu_bindings():
 				event.device = -1
 
 func screen() -> Node:
+	var keyboard := get_tree().get_first_node_in_group("controller_keyboard")
+	if keyboard and not keyboard.is_queued_for_deletion(): return keyboard
 	var tools := get_node_or_null("/root/Main/GameTools")
 	if tools and tools.is_open(): return tools.panel
 	var updater := get_node_or_null("/root/GameUpdate")
@@ -458,6 +472,12 @@ func _slider_repeat(dt: float):
 
 func _input(e: InputEvent):
 	var owned_screen := screen()
+	# A text-entry overlay keeps the underlying guest's exclusive controller.
+	if owned_screen and owned_screen.is_in_group("controller_keyboard"):
+		var wardrobe := get_tree().get_first_node_in_group("coop_wardrobe")
+		if wardrobe and not wardrobe.is_queued_for_deletion() and wardrobe.pad_input(e):
+			get_viewport().set_input_as_handled()
+			return
 	if owned_screen and owned_screen.is_in_group("coop_wardrobe") and owned_screen.pad_input(e):
 		get_viewport().set_input_as_handled()
 		return
@@ -471,10 +491,21 @@ func _input(e: InputEvent):
 	elif e is InputEventMouseButton or e is InputEventScreenTouch: pad_active = false
 	var root := screen()
 	if root == null: return
+	var keyboard_owned := root.is_in_group("controller_keyboard")
 	if root.has_method("pad_input") and root.pad_input(e):  # the map's reticle / keyboard
+		if keyboard_owned:
+			for action in ["jump", "use", "interact", "cycle_mode", "pause", "map", "photo", "gear", "jet_down", "bell"]:
+				if e.is_action(action): Input.action_release(action)
 		get_viewport().set_input_as_handled()
 		return
 	focus_screen(root)
+	var field := get_viewport().gui_get_focus_owner() as LineEdit
+	if e is InputEventJoypadButton and e.is_action_pressed("ui_accept") and field and field.editable and not field.get_parent() is SpinBox and not root.is_in_group("controller_keyboard"):
+		load("res://ui/controller_keyboard.gd").open(field, str(field.get_meta("controller_keyboard_title", field.placeholder_text)))
+		Input.action_release("ui_accept")
+		Input.action_release("jump")
+		get_viewport().set_input_as_handled()
+		return
 	_track_slider_hold(root, e)
 	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] and root.name not in ["ConcertTrack", "ParadeTrack", "BikeValet"]:
 		if cycle_tab(root, -1 if e.button_index == JOY_BUTTON_LEFT_SHOULDER else 1):

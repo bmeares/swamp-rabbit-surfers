@@ -3,7 +3,7 @@ from pathlib import Path
 import json,librosa,numpy as np
 import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), "..")); import srs_write_gate; srs_write_gate.require("game/data/concert_chart.json")  # b36: real data build only with --write (docs/TESTING.md)
 root=Path(__file__).resolve().parents[2]
-y,sr=librosa.load(root/'game/assets/v3/audio/greenville.mp3',sr=22050)
+y,sr=librosa.load(root/'assets-src/audio/greenville.mp3',sr=22050)
 onsets=librosa.onset.onset_strength(y=y,sr=sr)
 tempo,frames=librosa.beat.beat_track(onset_envelope=onsets,sr=sr,trim=True)
 times=librosa.frames_to_time(frames,sr=sr)

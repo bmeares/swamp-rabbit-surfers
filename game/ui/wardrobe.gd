@@ -39,6 +39,12 @@ var guest_player := 0
 var pad_device := -1
 var foreign_pad := Callable()
 var preview_camera: Camera3D
+var dress_up := true
+var tab_buttons: Array[Button]=[]
+var costume_cards := {}
+var costume_grid: GridContainer
+var look_caption: Label
+const DRESS_ROWS := ["costume","head","outfit","trailkit"]
 
 func _init(m: Node, start: Dictionary, opts := {}):
 	menus = m
@@ -64,6 +70,12 @@ func _ready():
 	add_child(dim)
 	panel = PanelContainer.new()
 	panel.name = "Panel"
+	var dressing_style:=StyleBoxFlat.new()
+	dressing_style.bg_color=Color("112b26"); dressing_style.border_color=Color("5fc9b8")
+	dressing_style.set_border_width_all(1); dressing_style.set_corner_radius_all(18)
+	dressing_style.content_margin_left=22*dp; dressing_style.content_margin_right=22*dp
+	dressing_style.content_margin_top=18*dp; dressing_style.content_margin_bottom=18*dp
+	panel.add_theme_stylebox_override("panel",dressing_style)
 	# b40 UX: heading on top, the pickers in a scroll (only a last resort: _layout picks a denser arrangement first) and
 	# the Back / Randomise / Start footer pinned under them, so Start is always on screen at every size.
 	var body := VBoxContainer.new()
@@ -85,14 +97,38 @@ func _ready():
 	var head := Label.new()
 	head.name = "Heading"
 	head.theme_type_variation = "Heading"
-	head.text = "Player %d's rider" % guest_player if guest_player > 0 else "Your rider" if new_game else "Wardrobe"
+	head.add_theme_font_size_override("font_size",roundi(36*dp))
+	head.text = "Player %d · Dressing room" % guest_player if guest_player > 0 else "Dressing room"
 	body.add_child(head)
 	body.add_child(_rule())
+	var tabs:=HBoxContainer.new()
+	tabs.name="WardrobeTabs"
+	tabs.set_meta("pad_tabs",true)
+	tabs.add_theme_constant_override("separation",8)
+	var group:=ButtonGroup.new()
+	for index in 2:
+		var tab:=Button.new()
+		tab.name="DressUpTab" if index==0 else "FaceHairTab"
+		tab.text="Dress up" if index==0 else "Face & hair"
+		tab.add_theme_font_size_override("font_size",roundi(18*dp))
+		tab.toggle_mode=true; tab.button_group=group
+		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tab.custom_minimum_size.y=44*dp
+		tab.button_pressed=index==0
+		tab.pressed.connect(func(): select_tab(index==0))
+		tabs.add_child(tab); tab_buttons.append(tab)
+	body.add_child(tabs)
+	look_caption=Label.new(); look_caption.name="LookCaption"
+	look_caption.add_theme_color_override("font_color",Color("83d4c1"))
+	look_caption.add_theme_font_size_override("font_size",roundi(15*dp))
+	look_caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	body.add_child(look_caption)
 	if new_game:
 		var sub := Label.new()
 		sub.name = "Intro"
-		sub.text = "Pick a body type and clothes for this game. You can change them any time in Pause → Wardrobe."
+		sub.text = "Pick a costume, mix in a hat, and make it yours. Everything here is ready to wear."
 		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sub.add_theme_font_size_override("font_size",roundi(15*dp))
 		sub.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.78))
 		body.add_child(sub)
 		intro = sub
@@ -102,6 +138,8 @@ func _ready():
 	v.add_child(_row_stepper("hair", "Hair", w.get("hair", [])))
 	v.add_child(_row_swatches("hair_colour", "Hair color", w.get("hair_colours", [])))
 	v.add_child(_row_stepper("face", "Face", []))
+	v.add_child(_row_costumes())
+	v.add_child(_row_stepper("head", "Hat", _options("head")))
 	v.add_child(_row_stepper("outfit", "Outfit", w.get("outfits", [])))
 	v.add_child(_row_stepper("trailkit", "Trail kit", _options("trailkit")))
 	sc.add_child(v)
@@ -127,10 +165,10 @@ func _ready():
 	if DisplayServer.get_name() != "headless":
 		_build_preview()
 	_refresh()
-	_layout()
+	select_tab(true)
 	get_viewport().size_changed.connect(_layout)
 	v.minimum_size_changed.connect(_layout.call_deferred)
-	(rows.build.buttons[0] as Control).grab_focus.call_deferred()
+	tab_buttons[0].grab_focus.call_deferred()
 
 # b39: landscape keeps the list on the left and the turntable on the right; portrait (phones) stacks the turntable over
 # the list, both full width.
@@ -140,7 +178,9 @@ func _ready():
 # Start on screen; the scroll then only moves the pickers.
 const MODES := [["roomy", 1, true, 7], ["tight", 1, false, 3], ["two_col", 2, false, 4]]
 func _layout():
-	if _laying or panel == null or not is_inside_tree(): return
+	# Back queues deletion before a same-frame viewport resize/minimum-size flush.
+	# Dismissed controls must not enqueue fresh deferred layout work.
+	if _laying or panel == null or not is_inside_tree() or is_queued_for_deletion(): return
 	_laying = true
 	var s := get_viewport().get_visible_rect().size
 	var portrait := s.y > s.x * 1.05
@@ -160,6 +200,7 @@ func _layout():
 	var fit := Vector2.ZERO
 	var tries: Array = []
 	for md in MODES:
+		if dress_up and md[1]>1: continue
 		tries.append([md, 0.36 if md[0] == "roomy" else 0.3])
 	if portrait: tries.append([MODES[1], 0.22])
 	for t in tries:
@@ -205,8 +246,8 @@ func _layout():
 var _preview_frac := 0.36
 
 # Lays the rows out for one arrangement: [name, columns, intro shown, row separation].
-const ORDER_1 := ["build", "skin_tone", "hair", "hair_colour", "face", "outfit", "trailkit"]
-const ORDER_2 := ["build", "hair", "skin_tone", "face", "hair_colour", "outfit", "trailkit"]  # two columns: the look / the styles
+const ORDER_1 := ["costume","head","outfit","trailkit","build", "skin_tone", "hair", "hair_colour", "face"]
+const ORDER_2 := ["build", "hair", "skin_tone", "face", "hair_colour", "costume","head","outfit", "trailkit"]  # two columns: the look / the styles
 func _apply_mode(md: Array):
 	rows_box.columns = md[1]
 	var order: Array = ORDER_2 if md[1] == 2 else ORDER_1
@@ -255,11 +296,13 @@ func _head(key: String, text: String) -> HBoxContainer:
 	h.add_theme_constant_override("separation", 10)
 	var l := Label.new()
 	l.theme_type_variation = "SmallCaps"
+	l.add_theme_font_size_override("font_size",roundi(14*dp))
 	l.text = text.to_upper()
 	h.add_child(l)
 	var val := Label.new()
 	val.name = "Value"
 	val.theme_type_variation = "SmallCaps"
+	val.add_theme_font_size_override("font_size",roundi(13*dp))
 	val.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.72))
 	h.add_child(val)
 	rows[key] = {"label": l, "value": val, "buttons": []}
@@ -279,6 +322,7 @@ func _row_choice(key: String, text: String, opts: Array) -> VBoxContainer:
 		var b := Button.new()
 		b.name = o[0]
 		b.text = o[1]
+		b.add_theme_font_size_override("font_size",roundi(18*dp))
 		b.theme_type_variation = "ChipButton"
 		b.toggle_mode = true
 		b.button_group = group
@@ -346,6 +390,7 @@ func _row_stepper(key: String, text: String, _opts: Array) -> VBoxContainer:
 		var b := Button.new()
 		b.name = "Prev" if d[0] < 0 else "Next"
 		b.text = d[1]
+		b.add_theme_font_size_override("font_size",roundi(22*dp))
 		b.custom_minimum_size = Vector2(46, 40) * dp
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.pressed.connect(func(): step(key, d[0]))
@@ -359,7 +404,7 @@ func _row_stepper(key: String, text: String, _opts: Array) -> VBoxContainer:
 			name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # b40: a long outfit name never widens the panel
 			name_l.custom_minimum_size.x = 160.0 * dp
-			name_l.add_theme_font_size_override("font_size", 19)
+			name_l.add_theme_font_size_override("font_size",roundi(19*dp))
 			h.add_child(name_l)
 			rows[key].name = name_l
 		else:
@@ -370,6 +415,13 @@ func _row_stepper(key: String, text: String, _opts: Array) -> VBoxContainer:
 func _options(key: String) -> Array:  # [{id, display}] for a stepper
 	var w := PLAYER.wardrobe()
 	match key:
+		"head", "costume":
+			var options: Array=[{"id":"","display":"No hat" if key=="head" else "My clothes"}]
+			for entry: Dictionary in GEAR.items().values():
+				if str(entry.get("slot",""))!=key: continue
+				if key=="head" and not str(entry.id).begins_with("party_hat_") and entry.id!=GEAR.equipped(look,"head"): continue
+				options.append({"id":entry.id,"display":entry.name})
+			return options
 		"trailkit":
 			var options := [{"id": "", "display": "None"}]
 			for id in ["trailkit_sunset_scarf", "trailkit_picnic_pack", "trailkit_firefly_wings"]:
@@ -385,16 +437,20 @@ func step(key: String, d: int):
 	var opts := _options(key)
 	if opts.is_empty():
 		return
-	var selected = GEAR.equipped(look, "trailkit") if key == "trailkit" else look[key]
+	var selected = GEAR.equipped(look, key) if key in ["trailkit","head","costume"] else look[key]
 	var i: int = opts.map(func(e): return e.id).find(selected)
 	set_value(key, opts[(i + d + opts.size()) % opts.size()].id)
 
 func set_value(key: String, v):
 	var a := look.duplicate()
-	if key == "trailkit":
+	if key in ["trailkit","head","costume"]:
 		a.gear = a.get("gear", {}).duplicate()
-		if v == "": a.gear.erase("trailkit")
-		else: a.gear.trailkit = v
+		if v == "": a.gear.erase(key)
+		else: a.gear[key] = v
+		if key=="costume" and v!="":
+			var entry:=GEAR.item(str(v))
+			a.outfit=entry.get("outfit","casual")
+			if str(entry.get("hat",""))!="": a.gear.head=entry.hat
 	else: a[key] = v
 	look = PLAYER.normalize(a)  # a face that the new build lacks falls back to Classic
 	_refresh()
@@ -405,6 +461,12 @@ func randomise():
 	var b: String = ["male", "female"].pick_random()
 	look = PLAYER.normalize({"build": b, "skin_tone": randi() % w.skin_tones.size(), "hair_colour": randi() % w.hair_colours.size(),
 		"hair": PLAYER.ids("hair").pick_random(), "face": PLAYER.ids("faces", b).pick_random(), "outfit": PLAYER.ids("outfits").pick_random(), "gear": {"trailkit": kit}})
+	if randf()<.8:
+		var costumes: Array=GEAR.PARTY_ITEMS.filter(func(entry): return entry.slot=="costume")
+		var chosen: Dictionary=costumes.pick_random()
+		look.gear=look.get("gear",{}).duplicate()
+		look.gear.costume=chosen.id; look.gear.head=chosen.hat; look.outfit=chosen.outfit
+		look=PLAYER.normalize(look)
 	_refresh()
 
 func finish():
@@ -433,7 +495,7 @@ func _display(key: String) -> String:
 		"skin_tone": return w.skin_tones[look.skin_tone].display
 		"hair_colour": return w.hair_colours[look.hair_colour].display
 	for e in _options(key):
-		if e.id == (GEAR.equipped(look, "trailkit") if key == "trailkit" else look[key]):
+		if e.id == (GEAR.equipped(look, key) if key in ["trailkit","head","costume"] else look[key]):
 			return e.display
 	return ""
 
@@ -448,11 +510,16 @@ func _refresh():
 		elif key in ["skin_tone", "hair_colour"]:
 			for i in r.buttons.size(): r.buttons[i].set_pressed_no_signal(i == look[key])
 	if key_note():
-		rows.hair.value.text = "\u00B7  TUCKED UNDER THE HELMET"
+		rows.hair.value.text = "\u00B7  TUCKED UNDER YOUR HAT"
+	var chosen:=GEAR.equipped(look,"costume")
+	for id in costume_cards:
+		costume_cards[id].set_pressed_no_signal(id==chosen)
+	if look_caption:
+		look_caption.text=(GEAR.item(chosen).name+" · "+str(GEAR.item(chosen).get("hint",""))) if chosen!="" else "Your clothes. Your chaos."
 	_update_preview()
 
 func key_note() -> bool:
-	return PLAYER.helmet(look.outfit)
+	return PLAYER.helmet(look.outfit) or GEAR.equipped(look,"head")!=""
 
 # --- live preview -----------------------------------------------------------------------------------------
 
@@ -557,3 +624,46 @@ func _process(dt):
 	if stage:
 		_t += dt
 		stage.rotation.y = FACE + SWAY * sin(TAU * SWAY_HZ * _t)
+
+
+func select_tab(show_dress: bool):
+	dress_up=show_dress
+	for index in tab_buttons.size(): tab_buttons[index].set_pressed_no_signal((index==0)==dress_up)
+	for key in rows: rows[key].box.visible=(key in DRESS_ROWS)==dress_up
+	_layout()
+
+func _row_costumes() -> VBoxContainer:
+	var row:=VBoxContainer.new(); row.name="CostumeCards"
+	row.add_child(_head("costume","Costume closet")); rows.costume.box=row
+	row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	costume_grid=GridContainer.new(); costume_grid.name="CostumeGrid"; costume_grid.columns=3
+	costume_grid.add_theme_constant_override("h_separation",7)
+	costume_grid.add_theme_constant_override("v_separation",7)
+	costume_grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(costume_grid)
+	var entries: Array=[{"id":"","name":"My clothes","color":"5fc9b8","hint":"Mix your own look"}]
+	entries.append_array(GEAR.PARTY_ITEMS.filter(func(entry): return entry.slot=="costume"))
+	var group:=ButtonGroup.new()
+	for entry: Dictionary in entries:
+		var button:=Button.new()
+		button.name="Costume_"+str(entry.id).trim_prefix("party_costume_")
+		button.text=str(entry.name).replace(" ","\n")
+		button.tooltip_text=str(entry.hint)
+		button.toggle_mode=true; button.button_group=group
+		button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size=Vector2(0,66)*dp
+		button.add_theme_font_size_override("font_size",roundi(16*dp))
+		var tint:=Color(str(entry.color))
+		for state in ["normal","hover","pressed","hover_pressed","focus"]:
+			var style:=StyleBoxFlat.new()
+			style.bg_color=Color("1d3c35") if state=="normal" else Color("2f5146")
+			style.border_color=tint if state!="focus" else Color("fff3c6")
+			style.set_border_width_all(3 if state in ["pressed","hover_pressed","focus"] else 1)
+			style.set_corner_radius_all(10)
+			style.content_margin_left=5*dp; style.content_margin_right=5*dp
+			style.content_margin_top=7*dp; style.content_margin_bottom=7*dp
+			button.add_theme_stylebox_override(state,style)
+		button.pressed.connect(func(): set_value("costume",entry.id))
+		costume_grid.add_child(button); costume_cards[entry.id]=button; rows.costume.buttons.append(button)
+	return row

@@ -8,6 +8,7 @@ extends Node3D
 const FOCUS = preload("res://world/focus.gd")
 const DIFF = preload("res://content/difficulty.gd")  # b39 story difficulty
 var _ground_diag_count := 0
+var _world_entities_ready := false
 
 func _ground_diagnostic(stage: String, at: Vector2, drawn: Vector3, terrain_y: float) -> void:
 	if "--profile-ground" not in OS.get_cmdline_user_args() or _ground_diag_count >= 64:
@@ -155,6 +156,16 @@ func _ready():
 		var n: Node = extra.new()
 		n.content = self
 		add_child(n)
+	if not main.party_session:
+		prepare_world_entities()
+
+# Party keeps the small place/quest data API for shared menus, without creating
+# Story residents, quest markers and buses before a competitive round. A later
+# Story start on this same World explicitly prepares them under its cover.
+func prepare_world_entities():
+	if _world_entities_ready: return
+	_world_entities_ready = true
+	_slot_hour = int(main.hour)
 	spawn_npcs()
 	_markers()
 	_buses()
@@ -1598,6 +1609,10 @@ func quest_reachable(q: Dictionary) -> bool:
 	return reachable
 
 func start_quest(id: String):
+	var story_coop: Node=main.get_node_or_null("StoryCoop")
+	if story_coop and story_coop.guest() and story_coop.shared():
+		main.msg="You're helping the host's story. Your own missions wait safely until you leave the session."
+		return
 	var s := st()
 	var q: Dictionary = data.quests.get(id, {})
 	if q.get("world_mission", false) and main.free_play():
@@ -1812,6 +1827,8 @@ func event(type: String, what: String):
 	var ev := get_node_or_null("/root/Events")
 	if ev:
 		ev.step(type, what)
+	var story_coop: Node=main.get_node_or_null("StoryCoop")
+	if story_coop and story_coop.guest() and story_coop.shared(): return
 	for id in st().quests.keys():
 		if not data.quests.has(id) or not quest_reachable(data.quests[id]):
 			continue
@@ -1828,6 +1845,8 @@ func event(type: String, what: String):
 			advance(id)
 
 func photo_captured(meta: Dictionary):
+	var story_coop: Node=main.get_node_or_null("StoryCoop")
+	if story_coop and story_coop.guest() and story_coop.shared(): return
 	var target: Dictionary = meta.get("photo_target", {})
 	var id: String = target.get("quest", "")
 	if id.is_empty() or not st().quests.has(id) or not data.quests.has(id): return
@@ -2006,6 +2025,8 @@ func _retry_missions(ids: Array, reason: String, wait_for_fall := false):
 
 func _quest_tick(p: Node3D, dt: float):
 	if preload("res://party/input_guard.gd").competition_active(main): return
+	var story_coop: Node=main.get_node_or_null("StoryCoop")
+	if story_coop and story_coop.guest() and story_coop.shared(): return
 	_mission_clock(p, dt)
 	if _mission_resetting or p.knock_t > 0.0: return
 	var here := xz(p.global_position)
@@ -3161,6 +3182,7 @@ func _physics_process(dt):
 	PerfTelemetry.add(&"content_phys", Time.get_ticks_usec() - _pt)
 
 func _physics_process_body(dt):
+	if not _world_entities_ready: return
 	_sync_stop_quality()
 	# schedules change on the hour. b48: never under a story scene: the respawn frees every resident, and a scene's
 	# speaker is often the resident itself (content/cutscenes.gd _cast), so the camera framed a freed node mid-scene.
@@ -3305,6 +3327,7 @@ func _process(_dt):
 	PerfTelemetry.add(&"content", Time.get_ticks_usec() - _pt)
 
 func _process_body(_dt):
+	if not _world_entities_ready: return
 	var p: Node3D = main.me()
 	if p == null:
 		return

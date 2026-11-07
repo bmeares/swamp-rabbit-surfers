@@ -6,7 +6,12 @@ const FOCUS = preload("res://world/focus.gd")
 const LoadGate = preload("res://world/load_gate.gd")  # b33: every threaded load goes through it (Mac / Deck pool deadlock)
 const Canopy = preload("res://world/canopy.gd")  # b40: stylised opaque trees behind a flag (canopy.gd)
 const PAPERCLIP = preload("res://world/paperclip.gd")  # b41 TRAIL3: the SRT's Paperclip switchback ramp as a built structure
+const UNITY_TRAIL_BRIDGES = preload("res://world/unity_trail_bridges.gd")
+const STATIC_DETAIL = preload("res://world/static_detail_cache.gd")
 var paperclip = null  # PAPERCLIP instance (its deck bed is surface_y there), made before Terrain3D loads
+var party_boot := false  # Main opts in before build; Story keeps its original procedural path.
+var detail_cook_dir := ""  # Explicit baker destination; normal launches never write cooked assets.
+var _static_detail: RefCounted
 
 const ROAD_W = {"motorway": 14.0, "trunk": 12.0, "primary": 10.0, "secondary": 9.0, "tertiary": 8.0,
 	"residential": 6.0, "unclassified": 6.0, "living_street": 5.0, "pedestrian": 4.0, "cycleway": 3.0}
@@ -178,6 +183,7 @@ var slides := []      # [top, bottom] world points of the Unity Park playground 
 var elevators := []   # [base, viewpoint] world points (Honor Tower)
 var span_decks := []  # Unity Park's own bridges (landmarks with span_m): [Transform3D, half span m]
 var trail_bridges := []  # SRT truss bridges at water crossings: [Transform3D, span m, deck y start, deck y end, centre xz, trail dir]
+var _unity_trail_bridges: Array = []  # real bank-to-bank decks and connected curved landing profiles
 var trail_gates := {}    # no bollard gates on the SRT (removed); kept empty for crowd.gd
 var kiosks := []         # trailhead kiosks: [Vector3 read point, Vector2 kiosk xz, String trailhead]
 var path_lights := 0
@@ -262,6 +268,7 @@ func build():
 		c.free()
 	srt_layer = null
 	main_st_layer = null
+	_unity_trail_bridges.clear()
 	lamp_grid.clear(); lamp_pool.clear(); cobra_grid.clear(); cobra_pool.clear(); seats.clear(); food_trucks.clear(); market_tents.clear(); bcycle_docks.clear(); bcycle_refs.clear(); counters.clear(); leaf_cells.clear(); porch_grid.clear(); porch_pool.clear(); house_porch.clear(); house_counts.clear(); _house_spots.clear(); _emissive.clear(); night_on = false; _night_level = 0.0; _night_emissive_last = -1.0; night_emissive_update_count = 0; slides.clear(); elevators.clear(); trail_bridges.clear(); span_decks.clear(); berm = {}; _berm_rect = Rect2(); _berm_grass.clear(); trail_gates.clear(); kiosks.clear(); jets.clear(); path_lights = 0; windsocks.clear(); anchors.clear()
 	river_gaps = 0; _river_x.clear()
 	nature.clear(); forest.clear(); _imps.clear(); _inv_cells.clear(); props.clear(); bld_spots.clear(); kit.clear(); seg_grid.clear(); bld_grid.clear(); stats.clear()
@@ -294,6 +301,9 @@ func build():
 	stats.quality = "%s renderer=%s" % [q, RenderingServer.get_current_rendering_method()]
 	_cache_open(q)
 	_bc_start(q)  # the build cache's signature (md5 of the data) and its read + unpack, on a worker from here
+	if _static_detail: _static_detail.finish_read()
+	_static_detail=STATIC_DETAIL.new()
+	_static_detail.begin(q,density,party_boot and not server,detail_cook_dir,{"tier":tier.duplicate(true),"canopy":Canopy.on()})
 	tree_spots.clear()
 	tree_species.clear()
 	_tree_grid.clear()
@@ -302,7 +312,7 @@ func build():
 	stats.mem = {}  # stage -> [static MB, resident MB (Linux /proc; -1 elsewhere)] after it (check_world memory budget)
 	var lap := func(k): stats.ms[k] = Time.get_ticks_msec() - stats.ms._t; stats.ms._t = Time.get_ticks_msec(); stats.mem[k] = [OS.get_static_memory_usage() / 1000000, rss_mb()]; loading_tick(STAGE_DONE.get(k, load_progress))
 	load_progress = 0.0
-	terrain = load("res://world/terrain.gd").new()
+	terrain = load("res://world/terrain.gd").new(party_boot)
 	terrain.server = server
 	terrain.radius = tier.terrain
 	terrain.focus0 = stream_focus
@@ -487,19 +497,28 @@ func build():
 	if async_boot: await get_tree().process_frame
 	_landmarks()
 	if paperclip != null and not server:  # b41 TRAIL3: the Paperclip deck, walls and fences (and their collider)
-		paperclip.build(self, terrain)
+		var deck:=_authored_detail("paperclip",func():
+			paperclip.build(self,terrain)
+			return {"stats":paperclip.stats.duplicate(true)})
+		paperclip.stats=deck.state.get("stats",paperclip.stats)
 	if falls != null and ResourceLoader.exists("res://world/falls_district.gd"):
-		var falls_scene := FallsDistrict.new()
-		falls_scene.configure(self, falls, q)
-		add_child(falls_scene)
-		stats.falls_district = {"paths": falls_scene.plan.get("paths", []).size(), "features": falls_scene.plan.get("features", []).size(),
-			"colliders": falls_scene.collision_count}
+		var district:=_authored_detail("falls_district",func():
+			var falls_scene:=FallsDistrict.new()
+			falls_scene.name="FallsDistrict"
+			falls_scene.configure(self,falls,q)
+			add_child(falls_scene)
+			stats.falls_district={"paths":falls_scene.plan.get("paths",[]).size(),"features":falls_scene.plan.get("features",[]).size(),"colliders":falls_scene.collision_count}
+			return {"bench_segs":falls_scene.bench_segs.duplicate(true),"stats":stats.falls_district,"bank_mat":falls_scene.mats.get("bank")})
+		if district.cached: STATIC_DETAIL.bind_falls(self,district.nodes,district.state)
 	lap.call("landmarks")
 	if async_boot: await get_tree().process_frame
 	_trail_features(w)
-	preload("res://world/downtown_plaza_details.gd").build(self)
-	preload("res://world/west_end.gd").build(self)
-	preload("res://world/camperdown_plaza.gd").build(self)
+	var plazas:=_authored_detail("plazas",func():
+		preload("res://world/downtown_plaza_details.gd").build(self)
+		preload("res://world/west_end.gd").build(self)
+		preload("res://world/camperdown_plaza.gd").build(self)
+		return {})
+	if plazas.cached: STATIC_DETAIL.bind_plaza(self,plazas.nodes)
 	_dt_decks_place()
 	lap.call("trail_features")
 	if async_boot: await get_tree().process_frame
@@ -519,6 +538,21 @@ func build():
 	stats.ms.erase("_t")
 	_boot_complete = true
 	stats.build_cache = bc_stats
+	stats.static_detail=_static_detail.stats.duplicate(true)
+	stats.static_detail.validation_ms=_static_detail.io.get("validation_ms",0.0)
+	stats.static_detail.fallback=_static_detail.io.get("reason","")
+
+# Only native authored subtrees use this path. Streaming registrations,
+# interactive anchors and mutable actor state continue to come from the builder.
+func _authored_detail(key: String, build_geometry: Callable) -> Dictionary:
+	var fetched: Dictionary=_static_detail.fetch(key,self) if _static_detail else {}
+	if not fetched.is_empty():
+		fetched.cached=true;return fetched
+	var count:=get_child_count()
+	var state: Dictionary=build_geometry.call()
+	var nodes:=get_children().slice(count)
+	if _static_detail: _static_detail.record(key,nodes,state)
+	return {"nodes":nodes,"state":state,"cached":false}
 
 # The cached span of build() (_bc_save / _bc_load): streets and trail ribbons, footprint filter, mills, buildings, kits,
 # the scatter.
@@ -717,17 +751,15 @@ const BC_SKIP := ["terrain", "landmarks", "_glbs", "anchors", "bells", "_emissiv
 	"_snow_last", "load_progress", "slow_steps", "_bc_rec", "_bc_journal", "_bc_path", "bc_stats", "season", "night_on",
 	"_seasoned", "_falls_h", "_falls_inv", "_bench_segs", "_bench_grid", "_bench_rect", "_kind_re", "pump_budget_ms", "_forest_trunk", "_tdup", "_dt_ready_c",
 	"_bc_objs", "_bc_oid", "_bc_fail", "_bc_dec_objs", "_bc_io", "_bc_tasks", "_sig_grid", "_trail_segs", "world_json", "dt_decks", "_dt_fill_q", "_river_x", "_ways", "_bc_late", "far_field", "srt_layer", "_mv_pos", "_mv_vel", "_glb_warm", "_lod_pairs", "_far_off", "_pre_inst", "b32_off", "_dt_held", "_poly_tris", "_free_tasks", "_glb_scan_at", "_glb_scan_skip", "_glb_scan_due", "_glb_inst_seen",
-	"_liberty_nodes", "_liberty_mat", "_river_seg", "_falls_plant", "_string_lights", "paperclip", "_hero_shrunk", "_hero_cull", "main_st_layer", "_surface_memo", "_surface_memo_active"]
+	"_liberty_nodes", "_liberty_mat", "_river_seg", "_falls_plant", "_string_lights", "paperclip", "party_boot", "detail_cook_dir", "_static_detail", "_hero_shrunk", "_hero_cull", "main_st_layer", "_surface_memo", "_surface_memo_active"]
 var _bc_path := ""
 var _bc_rec := false
 var _bc_journal := []   # [method, args, node] node-making calls made during the cached span
 var bc_stats := {}
 
-# Pack round (docs/CHECKPOINT-pack.md): the cache is read off the main thread. build() starts _bc_start at its top:
-# task 1 hashes the data files (~70 MB of md5, was on the main thread in _bc_open) while the terrain loads; _bc_open
-# waits for it (the landmark stage needs the path for its side file) and starts task 2, the read + zstd unpack +
-# bytes_to_var of the 162 MB state, which runs under the landmark glbs, world.json and the KGMU stage; _bc_load
-# waits for that (bc_stats.loaded: "wait" is what the main thread still paid).
+# Signature, read, zstd unpack and bytes_to_var run as one worker chain from
+# _bc_start, overlapping terrain creation. _bc_open joins it before the small
+# landmark side file is needed; _bc_load only applies the decoded state.
 var _bc_io := {}          # the workers' results: path, data, ms
 var _bc_tasks := [-1, -1]
 func _bc_start(q: String):
@@ -743,7 +775,13 @@ func _bc_start(q: String):
 	# CACHE_DATA includes both builder and terrain scripts, so a grade/code
 	# change cannot resurrect a stale trail arch from a prior build snapshot.
 	var files: Array = CACHE_DATA + ["res://assets/v2/downtown/downtown_catalog.json", "res://assets/v3/falls_core.glb", "res://data/content/profiles.json", "res://data/railbed.json"]
-	_bc_tasks[0] = WorkerThreadPool.add_task(_bc_sig_worker.bind(sig, files, _bc_io), false, "build cache signature")
+	_bc_tasks[0] = WorkerThreadPool.add_task(_bc_boot_worker.bind(sig, files, _bc_io), false, "build cache signature and read")
+
+static func _bc_boot_worker(sig: String, files: Array, io: Dictionary):
+	_bc_sig_worker(sig,files,io)
+	var path: String=io.path
+	if not FileAccess.file_exists(path): path="res://data/bootstrap/"+path.get_file()
+	if FileAccess.file_exists(path): _bc_read_worker(path,io)
 
 static func _bc_sig_worker(sig: String, files: Array, io: Dictionary):
 	var t0 := Time.get_ticks_usec()
@@ -854,12 +892,8 @@ func _bc_open(_q: String):
 	var dir := "user://cache/build"
 	DirAccess.make_dir_recursive_absolute(dir)
 	_bc_path = _bc_io.path
-	if FileAccess.file_exists(_bc_path):
-		_bc_tasks[1] = WorkerThreadPool.add_task(_bc_read_worker.bind(_bc_path, _bc_io), false, "build cache read")
-	else:
-		var baked_path := "res://data/bootstrap/" + _bc_path.get_file()
-		if FileAccess.file_exists(baked_path):
-			_bc_tasks[1] = WorkerThreadPool.add_task(_bc_read_worker.bind(baked_path, _bc_io), false, "baked launch cache read")
+	# Signature, file read and unpack run together from _bc_start, overlapping
+	# raster edits and Terrain3D creation rather than starting IO after terrain.
 	var d := DirAccess.open(dir)
 	for f in (d.get_files() if d else PackedStringArray()):  # stale caches (other data, code, tier)
 		if f.get_basename() != _bc_path.get_file().get_basename():
@@ -1076,11 +1110,9 @@ func _bc_save():
 
 # Restores the span's state; false (the span runs) when there is no usable cache.
 func _bc_load() -> bool:
-	if _bc_path == "" or _bc_tasks[1] < 0:
+	if _bc_path == "" or not _bc_io.has("data"):
 		return false
 	var t0 := Time.get_ticks_msec()
-	WorkerThreadPool.wait_for_task_completion(_bc_tasks[1])  # the read + unpack started in _bc_open
-	_bc_tasks[1] = -1
 	var data = _bc_io.get("data")
 	_bc_io.erase("data")
 	if not data is Dictionary or data.get("ver") != BC_VER:
@@ -3005,7 +3037,7 @@ const CACHED_EMIT := ["_ribbon_emit", "_polys_emit", "_boxes_emit", "_water_emit
 const CACHE_DATA := ["res://world/camperdown_plaza.gd", "res://world/camperdown_pavers.gdshader", "res://world/camperdown_totems.gdshader", "res://world/west_end.gd", "res://world/west_end_pavers.gdshader", "res://assets/v3/heroes/408_jackson.glb", "res://assets/v3/heroes/custom_house.glb", "res://assets/v3/heroes/custom_house_wing.glb", "res://district/district_site.json", "res://world/falls_district.gd","res://world/raised_roads.gd","res://data/unity_landscape.json","res://data/falls_landscape.json","res://data/falls_district.json", "res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json", "res://data/places.json", "res://data/zoo_boundary.json",
 	"res://data/heightmap_4m.bin", "res://data/heightmap_4m.rgba.bin", "res://data/control_4m_regions.webp.bin", "res://data/trees_inventory.bin", "res://data/content/profiles.json", "res://data/content/nb_footprints.json",
 	"res://data/path_grade.json", "res://data/parking_lots.json", "res://data/trees_aerial.bin",
-	"res://assets/v2/landmarks/hampton_station.glb", "res://assets/v2/landmarks/hampton_station_lod1.glb", "res://assets/v3/heroes/falls_tower.glb", "res://assets/v3/heroes/westin_poinsett.glb", "res://assets/v3/heroes/chamber_commerce.glb", "res://assets/v3/heroes/m_judson.glb", "res://assets/v3/heroes/poinsett_plaza.glb", "res://assets/v3/heroes/wells_fargo_center.glb", "res://assets/v3/heroes/wells_fargo_place.glb", "res://data/v3_hero_facades.json", "res://data/prepared_city.json", "res://world/far_field.gd", "res://world/hero_massing.gdshader", "res://world/hero_masonry.gdshader", "res://world/downtown_plaza_details.gd", "res://world/road.gdshader", "res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json", "res://world/paperclip.gd"]
+	"res://assets/v2/landmarks/hampton_station.glb", "res://assets/v2/landmarks/hampton_station_lod1.glb", "res://assets/v3/heroes/falls_tower.glb", "res://assets/v3/heroes/westin_poinsett.glb", "res://assets/v3/heroes/chamber_commerce.glb", "res://assets/v3/heroes/m_judson.glb", "res://assets/v3/heroes/poinsett_plaza.glb", "res://assets/v3/heroes/wells_fargo_center.glb", "res://assets/v3/heroes/wells_fargo_place.glb", "res://data/v3_hero_facades.json", "res://data/prepared_city.json", "res://world/far_field.gd", "res://world/hero_massing.gdshader", "res://world/hero_masonry.gdshader", "res://world/downtown_plaza_details.gd", "res://world/road.gdshader", "res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json", "res://world/paperclip.gd", "res://world/static_detail_cache.gd", "res://world/canopy.gd", "res://world/canopy.gdshader", "res://world/falls_bank.gdshader", "res://world/falls_snow.gdshader", "res://world/falls_cascade.gdshader", "res://world/tex_alias.gd", "res://data/terrain_tex.bin", "res://assets/v2/foliage/canopy/shrub_round.glb", "res://assets/v3/falls_core.glb", "res://assets/v2/downtown/downtown_catalog.json", "res://data/railbed.json", "res://data/landmark_bounds.json", "res://data/texture_alias.json", "res://world/deck_clean.gd", "res://world/focus.gd", "res://world/bridge_timber.gdshader", "res://world/unity_trail_bridges.gd", "res://world/falls_brick.gdshader", "res://world/landmark_skirts.gd", "res://world/landmark_signs.gd", "res://world/honor_plaza.gd"]
 const TIER_FILE := "tier.cfg"  # b40 HITCH2: the set's quality tier (sets of other tiers are kept)
 static var hitch2_off := "--hitch2-off" in OS.get_cmdline_user_args()  # b40 HITCH2 A/B: the b40 DECKCPU behaviour
 var _cache_dir := ""   # "" = off
@@ -3353,6 +3385,10 @@ func update_colliders(focus: Array, spread := false):
 	stats.collider_tiles_on = on
 
 func _exit_tree():
+	if _static_detail: _static_detail.finish_read()
+	for task: int in _bc_tasks:
+		if task>=0: WorkerThreadPool.wait_for_task_completion(task)
+	_bc_tasks=[-1,-1]
 	if not _save_job.is_empty():  # b40: the tile cache's worker write / reads
 		WorkerThreadPool.wait_for_task_completion(_save_job[0])
 		_save_job = []
@@ -4655,6 +4691,8 @@ func _surface_sample(p: Vector2, under := false) -> float:
 	return float(_surface_memo[key])
 
 func _surface_y_ungraded(p: Vector2, under := false) -> float:
+	var unity_floor: float=UNITY_TRAIL_BRIDGES.floor_y(_unity_trail_bridges,p)
+	if not is_nan(unity_floor): return unity_floor-Y.trail
 	if paperclip != null and paperclip.rect.has_point(p):  # b41 TRAIL3: the Paperclip deck's bed (its own collider)
 		var pb: float = paperclip.bed(p)
 		if not is_nan(pb):
@@ -4719,6 +4757,8 @@ func ground_y(xz: Vector2, under := false, lift := true, near_y := NAN) -> float
 	return g
 
 func _ground_y_at(xz: Vector2, under: bool, lift: bool, near_y: float) -> float:
+	var unity_floor: float=UNITY_TRAIL_BRIDGES.floor_y(_unity_trail_bridges,xz)
+	if not is_nan(unity_floor): return unity_floor if lift else unity_floor-Y.trail
 	if not is_nan(_rink_y) and not under and _rink_rect.has_point(xz) and is_instance_valid(_rink_node) and _rink_node.is_visible_in_tree():
 		return _rink_y
 	if under and _berm_rect.has_point(xz) and in_tunnel(xz):
@@ -7037,7 +7077,7 @@ var _cards := {}
 func _card(id: String) -> Mesh:
 	if _cards.has(id):
 		return _cards[id]
-	var src: Node3D = load(FOLIAGE % id).instantiate()
+	var src: Node3D = load(Canopy.src(FOLIAGE % id)).instantiate()
 	var box := AABB()
 	for m: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false):
 		box = box.merge(m.get_aabb()) if box.size != Vector3.ZERO else m.get_aabb()
@@ -7071,7 +7111,7 @@ func _card(id: String) -> Mesh:
 	return mesh
 
 func _height(path: String) -> float:
-	var src: Node3D = load(path).instantiate()
+	var src: Node3D = load(Canopy.src(path)).instantiate()
 	var h := 0.0
 	for m: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false):
 		h = maxf(h, m.get_aabb().end.y)
@@ -9493,6 +9533,8 @@ func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 				if bridge8.distance_squared_to(Geometry2D.get_closest_point_to_segment(bridge8,a,b)) < 45.0*45.0:
 					bridge8_near = true
 					step = .5  # resolve the physical bridge8 ramp and its visual taper
+			if under and UNITY_TRAIL_BRIDGES.near(_unity_trail_bridges,a,b):
+				step = .5
 			if kind == "trail" and not _span_geo.is_empty() and _span_near(a, b):
 				step = 0.5  # the landmark deck's approach: its lift eases 0 -> Y.trail over DECK_BLEND m (_deck_end_lift)
 			elif kind == "trail" and not _trail_x.is_empty() and not _trail_x.get(_cell((a + b) * 0.5), []).is_empty():
@@ -9554,7 +9596,7 @@ func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 					_re_pieces[seg_key] = pieces
 					return [_ribbon_emit.bind(pi, recs.slice(j), pci)]  # sliced below one segment
 				var mid := a.lerp(b, (pc[0] + pc[1]) / 2)
-				if clip and (_on_bridge(mid) >= 0 or _on_span(mid, 3.5, b - a)) or under and in_tunnel(mid):
+				if clip and (_on_bridge(mid) >= 0 or _on_span(mid, 3.5, b - a) or not is_nan(UNITY_TRAIL_BRIDGES.floor_y(_unity_trail_bridges,mid))) or under and in_tunnel(mid):
 					continue  # the tunnel's own floor is the trail inside it
 				if kind == "trail" and not _trail_x.is_empty() and _trail_x_core(mid):
 					continue  # b36: the crossing's crosswalk is the surface here (no coplanar trail under / over it)
@@ -12293,7 +12335,7 @@ func _water_emit(pts: PackedVector2Array):
 	var st := _st("water", _centroid(Array(pts)), COL.water)
 	st.set_normal(Vector3.UP)
 	for i in Geometry2D.triangulate_polygon(pts):
-		st.add_vertex(Vector3(pts[i].x, lo + Y.water, pts[i].y))
+		st.add_vertex(Vector3(pts[i].x, terrain.lake_level(pts), pts[i].y))
 
 var _water: ShaderMaterial
 func _water_mat() -> ShaderMaterial:
@@ -13207,6 +13249,8 @@ static func _inst_job(ps: PackedScene, out: Array):
 # true once the glb (and its LOD1) are loaded and instantiated on a worker; starts what is missing. The worker only
 # instantiates a PackedScene already loaded (never ResourceLoader.load on two threads for one path).
 func _pre_inst_ready(path: String) -> bool:
+	if OS.has_feature("web"):
+		return true  # WebGL scene/material creation stays inside the main-thread streaming budget.
 	var paths := [path]
 	var l1 := path.get_basename() + "_lod1.glb"
 	if path.begins_with("res://assets/v2/") and _has(l1):
@@ -15866,6 +15910,7 @@ func _span_near(a: Vector2, b: Vector2) -> bool:  # does segment a-b pass within
 	return false
 
 func _find_bridges(w: Dictionary):
+	_unity_trail_bridges.clear()
 	_span_decks_prepare(w)
 	if not _has(LANDMARK_V2 % "srt_truss_bridge_30m"):
 		return
@@ -15898,6 +15943,11 @@ func _find_bridges(w: Dictionary):
 						var span := 30.0 if 20.0 / maxf(sn, 0.2) <= 28.0 else 60.0
 						var e0: Vector2 = hit - t * span / 2
 						var e1: Vector2 = hit + t * span / 2
+						var unity_spec: Array=UNITY_TRAIL_BRIDGES.specification(hit)
+						if not unity_spec.is_empty():
+							var record: Dictionary=UNITY_TRAIL_BRIDGES.recipe(unity_spec,w.trail,terrain)
+							_unity_trail_bridges.append(record)
+							e0=record.a;e1=record.b;hit=(e0+e1)*.5;t=(e1-e0).normalized();span=e0.distance_to(e1)
 						var y0: float = terrain.height(e0.x, e0.y) + Y.trail
 						var y1: float = terrain.height(e1.x, e1.y) + Y.trail
 						var ax := Vector3(e1.x - e0.x, y1 - y0, e1.y - e0.y).normalized()
@@ -16018,11 +16068,22 @@ func _feature(label: String, path: String, xf: Transform3D) -> Node3D:
 	return node
 
 func _trail_features(w: Dictionary):
-	_srt_bank_rails(w)
+	var rails:=_authored_detail("bank_rails",func():
+		_srt_bank_rails(w)
+		return {"count":stats.get("srt_bank_rails",0)})
+	stats.srt_bank_rails=rails.state.get("count",0)
 	for i in trail_bridges.size():
 		var b: Array = trail_bridges[i]
 		if _authored_eugenia(b): continue
 		var id := "srt_bridge_%d" % i  # "bridge" in the id: Audio's under-deck reverb
+		var unity_record: Dictionary={}
+		for record: Dictionary in _unity_trail_bridges:
+			if ((record.a+record.b)*.5).distance_to(b[4])<.1: unity_record=record;break
+		if not unity_record.is_empty():
+			if server: continue
+			var crossing: Node3D=UNITY_TRAIL_BRIDGES.build(unity_record,id)
+			add_child(crossing);landmarks[id]=crossing
+			continue
 		var node := _feature(id, LANDMARK_V2 % ("srt_truss_bridge_%dm" % int(b[1])), b[0])
 		if node == null:
 			continue
@@ -16273,6 +16334,19 @@ func _main_signal_tube(st: SurfaceTool, a: Vector3, b: Vector3, radius: float, c
 func _liberty_edge_guards(node: Node3D):
 	var body := StaticBody3D.new()
 	body.name = "liberty_bridge_edge_guardrails"
+	# Closed volumes stop upward jetpack motion; the imported deck is only a one-sided plane.
+	for segment in 100:
+		var a0 := -106.0/180.0+2.0*(106.0/180.0)*float(segment)/100.0
+		var a1 := -106.0/180.0+2.0*(106.0/180.0)*float(segment+1)/100.0
+		var p0 := Vector3(90.0*sin(a0),-.17,90.0-90.0*cos(a0))
+		var p1 := Vector3(90.0*sin(a1),-.17,90.0-90.0*cos(a1))
+		var slab := CollisionShape3D.new()
+		slab.name = "SolidDeck%d" % segment
+		var volume := BoxShape3D.new()
+		volume.size = Vector3(p0.distance_to(p1)+.025,.34,3.7)
+		slab.shape = volume
+		slab.transform = Transform3D(Basis(Vector3.UP,atan2(-(p1.z-p0.z),p1.x-p0.x)),(p0+p1)*.5)
+		body.add_child(slab)
 	var half := 106.0/180.0
 	for side in [-1.0,1.0]:
 		var radius: float = 90.0+side*1.85

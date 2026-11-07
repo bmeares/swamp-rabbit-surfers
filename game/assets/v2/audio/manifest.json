@@ -2003,5 +2003,95 @@
   "tp": -14.66,
   "gain_db": 0.0,
   "loop": false
+ },
+ "party_soccer_kick": {
+  "source": "Original b81 procedural sports cue; tools/audio/build_party_b81.py",
+  "ch": 1,
+  "secs": 0.65,
+  "lufs": -22.0,
+  "tp": -6.7,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_soccer_bounce_soft": {
+  "source": "Original b81 procedural sports cue; tools/audio/build_party_b81.py",
+  "ch": 1,
+  "secs": 0.65,
+  "lufs": -25.0,
+  "tp": -8.6,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_soccer_bounce_hard": {
+  "source": "Original b81 procedural sports cue; tools/audio/build_party_b81.py",
+  "ch": 1,
+  "secs": 0.65,
+  "lufs": -23.0,
+  "tp": -8.2,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_bat_hit": {
+  "source": "Original b81 procedural sports cue; tools/audio/build_party_b81.py",
+  "ch": 1,
+  "secs": 0.65,
+  "lufs": -23.0,
+  "tp": -4.8,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_bag_land": {
+  "source": "Original b81 procedural sports cue; tools/audio/build_party_b81.py",
+  "ch": 1,
+  "secs": 0.8,
+  "lufs": -23.0,
+  "tp": -6.0,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_swing": {
+  "source": "Original b81 procedural sports cue; tools/audio/build_party_b81.py",
+  "ch": 1,
+  "secs": 0.6,
+  "lufs": -27.0,
+  "tp": -8.5,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_bag_launch": {
+  "source": "Original b81 procedural sports cue; tools/audio/build_party_b81.py",
+  "ch": 1,
+  "secs": 0.85,
+  "lufs": -22.0,
+  "tp": -5.2,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_soccer_goal": {
+  "source": "Original b81 procedural sports cue; tools/audio/build_party_b81.py",
+  "ch": 1,
+  "secs": 1.25,
+  "lufs": -20.0,
+  "tp": -7.6,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_trail_warning": {
+  "source": "Original b81 procedural sports cue; tools/audio/build_party_b81.py",
+  "ch": 1,
+  "secs": 0.7,
+  "lufs": -28.1,
+  "tp": -15.2,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_trail_penalty": {
+  "source": "Original b81 procedural sports cue; tools/audio/build_party_b81.py",
+  "ch": 1,
+  "secs": 0.75,
+  "lufs": -25.0,
+  "tp": -11.3,
+  "gain_db": 0.0,
+  "loop": false
  }
 }

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The public download page at https://bmeares.com/greenville/ (b47; /greenville/update/ redirects here).
+"""The public download page at https://swamprabbitsurfers.com/ (b47; /greenville/update/ redirects here).
 publish_updates.py calls write() after every release; run by hand to rebuild the page from the live channel:
     python tools/landing_page.py [--update-root /mnt/data_pool/greenville/update] [--site /mnt/data_pool/greenville/site]
 The page is plain UTF-8 HTML with screenshots from tools/landing/shots/ copied to <site>/shots/.
-nginx: game/web/nginx-update.conf (installed by tools/install_update_nginx.sh).
+Deployment: python3 tools/deploy_hsna.py (see deploy/README.md).
 """
 import argparse,html,json,shutil
 from pathlib import Path
@@ -63,6 +63,9 @@ figcaption{{color:var(--muted);font-size:.85rem;margin-top:.3rem}}
 <ul>{rows}</ul>
 <p class="small">macOS, Linux, Steam Deck and Android install a small launcher that downloads the game data on first launch. After that the game works offline, and updates are offered in Settings &gt; Game updates or from the pause menu. Saves are kept across updates.</p>
 {steam}
+<h2>Play in your browser</h2>
+<p><a class="dl" href="/play/">Play the Godot browser edition</a></p>
+<p class="small">Play without installing. A desktop browser with WebGL 2 and S3TC texture support is recommended. The initial download is large and loading may take a minute. Browser saves stay in this browser; downloads offer native graphics and offline installation.</p>
 <h2>Screenshots</h2>
 <div class="shots">{shots}</div>
 <h2>What's new in {e(version)}</h2>
@@ -85,7 +88,7 @@ def write(update_root,site,version=None,notes=None,installers=None,steam_artwork
     (site/'index.html.next').write_text(render(version,notes or '',installers,steam_artwork),encoding='utf-8')
     (site/'index.html.next').replace(site/'index.html')
     # the old update page: a plain pointer for anything that bypasses nginx's redirect
-    (update_root/'index.html.next').write_text('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=/greenville/"><title>Swamp Rabbit Surfers</title><a href="/greenville/">Swamp Rabbit Surfers downloads</a>\n',encoding='utf-8')
+    (update_root/'index.html.next').write_text('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=/"><title>Swamp Rabbit Surfers</title><a href="/">Swamp Rabbit Surfers downloads</a>\n',encoding='utf-8')
     (update_root/'index.html.next').replace(update_root/'index.html')
 
 if __name__=='__main__':

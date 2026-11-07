@@ -47,11 +47,31 @@ func run(s):
 	audio.target.crowd_stadium = 1.0
 	audio._fade_beds(0.01)
 	s.check(not audio.target.has("crowd_stadium"), "Ambient stadium crowd cannot start through the bed mixer")
+	var kept_save: Dictionary = main.save.duplicate(true)
+	main.save={"new_slot":true,"free_play":true}
+	s.check(not main.should_play_opening(), "A new Free Play slot skips the opening scene")
+	main.save.free_play=false
+	s.check(main.should_play_opening(), "A new Story slot retains its opening scene")
+	main.save=kept_save
+	var was_party: bool=main.party_session
+	var home: Node=main.get_node_or_null("Home")
+	var explorer: Node=s.root.get_node("Interact").get("explore")
+	var home_save: Dictionary=main.save.duplicate(true)
+	var home_econ: Dictionary=main.econ.duplicate(true)
+	main.party_session=true
+	if home: home._slow_tick()
+	s.check(home!=null and main.save==home_save and main.econ==home_econ and not home._quiet(), "Party preparation never grants cottage keys, changes home data or schedules housing prompts")
+	explorer.main=main;explorer.toast.show();explorer._process(0);explorer.show_toast("Your cottage","Housing prompt","Suppressed during Party")
+	s.check(not explorer.toast.visible, "Party clears existing exploration toasts and rejects new housing overlays")
+	main.party_session=was_party
 	var lobby: Control=main.competitive_party().open_menu()
-	s.check(lobby.find_child("InviteOnline",true,false)!=null and lobby.find_child("LobbyColumns",true,false)!=null and lobby.find_child("StartParty",true,false)!=null, "Party lobby exposes online invitations, roster and start together")
+	s.check(lobby.find_child("InviteOnline",true,false)!=null and lobby.find_child("LobbyColumns",true,false)!=null and lobby.find_child("StartParty",true,false)!=null and lobby.find_child("CircuitFormat",true,false).item_count==3 and lobby.find_child("CircuitFormat",true,false).get_item_text(0).begins_with("Party Games") and lobby.find_child("CircuitFormat",true,false).get_item_text(1).begins_with("Greenville Cup") and lobby.find_child("CircuitFormat",true,false).get_item_text(2).begins_with("Practice") and lobby.find_child("CupSeason",true,false)==null, "Party lobby exposes online invitations, roster and start together")
 	main.competitive_party()._close_menu()
 	var party_sound = preload("res://party/audio.gd")
-	s.check(ResourceLoader.exists(party_sound.PARTY_TRACK) and party_sound.PARTY_TRACK.ends_with("gymnopedie.ogg") and party_sound.PARTY_TRACK_DB == -3.0, "Party uses the Ben Lord recording at the matched playback level")
+	var ben_audio: Dictionary=s.raw("res://assets/v3/audio/missions/manifest.json")
+	s.check(ResourceLoader.exists(party_sound.PARTY_TRACK) and party_sound.PARTY_TRACK.ends_with("gymnopedie.ogg") and ResourceLoader.exists(party_sound.BEN_TRACK) and party_sound.BEN_TRACK.ends_with("liebestraume.ogg") and is_zero_approx(party_sound.PARTY_TRACK_DB) and absf(float(ben_audio.gymnopedie.measured_integrated_lufs)+18.0)<.3 and absf(float(ben_audio.liebestraume.measured_integrated_lufs)+18.0)<.3, "Party plays both normalized Ben Lord recordings at unity gain")
+	var original_songs: Array=["boardwalk_bounce.ogg","alleycat_shuffle.ogg","cloud_candy.ogg","ballpark_soda.ogg"]
+	s.check(party_sound.CHIP_TRACKS.size()==original_songs.size() and party_sound.CHIP_TRACKS.all(func(path): return ResourceLoader.exists(path) and str(path).get_file() in original_songs), "Party rounds use the four new original smooth songs")
 	s.check(not main.env.world_env.camera_attributes.dof_blur_far_enabled and not main.env.world_env.camera_attributes.dof_blur_near_enabled, "World lettering stays in focus against both buildings and sky")
 	var rolling = preload("res://player/rolling.gd")
 	var coast: float = rolling.step(10,0,14,22,Vector3.UP,Vector3.FORWARD,1.0/60)

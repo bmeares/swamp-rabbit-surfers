@@ -38,10 +38,10 @@ func run():
  rider.party_locked=false
  rider.mode="walk"
  rider.dive(Vector2(0,-30))
- ok(is_equal_approx(rider._dive_t,.55) and is_equal_approx(rider._dive_push.length(),10.0) and rider.velocity.y>=3.2,"dive starts a bounded forward hop")
+ ok(is_equal_approx(rider._dive_t,1.05) and rider._dive_push.length()<=13.01 and rider.velocity.y>=4.19,"dive starts a bounded forward hop")
  var before: Vector3=rider.position
- for step in 40: rider._drive(1.0/60.0)
- ok(rider.position.z<before.z-2.0 and rider.position.z>before.z-7.0 and is_zero_approx(rider._dive_t),"dive carries the rider forward and expires without runaway momentum")
+ for step in 80: rider._drive(1.0/60.0)
+ ok(rider.position.z<before.z-2.0 and rider.position.z>before.z-15.0 and is_zero_approx(rider._dive_t),"dive carries the rider forward and expires without runaway momentum")
  rider.knock(Vector2.RIGHT*5)
  ok(audio.cues==["party_bump"],"collision emits one bonk cue without the old fall chime")
  var pose: Node=rider.get_node("PartyBonkPose")
@@ -66,8 +66,10 @@ func run():
  var remote_velocity: Vector3=rider.velocity
  rider.dive(Vector2(0,-10))
  rider._physics_process_body(.275)
- ok(rider.velocity==remote_velocity and rider._dive_t>0.0 and rider.visual.rotation.x<-.9,"remote dive shows the gesture without changing peer-owned movement")
- rider._physics_process_body(.3)
+ ok(rider.velocity==remote_velocity and rider._dive_t>0.0 and rider.get_node_or_null("PartyDivePose")!=null and not rider.visual.visible,"remote dive shows the gesture without changing peer-owned movement")
+ rider._physics_process_body(.8)
+ var remote_pose: Node=rider.get_node_or_null("PartyDivePose")
+ if remote_pose: remote_pose._process(1.1)
  ok(is_zero_approx(rider._dive_t),"remote dive gesture expires")
  rider.set_multiplayer_authority(1)
  rider.knock_t=0.0

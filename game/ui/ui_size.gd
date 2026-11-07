@@ -30,7 +30,7 @@ static func boost() -> int:
 
 static func apply(win: Window, size := "") -> void:
 	if win == null: return
-	if _base < 0.0: _base = win.content_scale_factor
+	if _base <= 0.0: _base = win.content_scale_factor if win.content_scale_factor > 0.0 else 1.0
 	if size == "": size = current()
 	win.content_scale_factor = _base * float(SIZES.get(size, 1.0))
 

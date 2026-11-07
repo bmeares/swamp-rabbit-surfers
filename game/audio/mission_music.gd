@@ -1,7 +1,6 @@
 extends Node
-# Ben Lord's recording is quieter than the ambient score after the mission mix gain.
-# +6 dB brings it to about -29.8 LUFS before the user's Music/Master settings.
-const TRACK_TRIM_DB := {"gymnopedie": 6.0}
+# Asset-level -18 LUFS normalization replaces the old Gymnopedie compensation.
+const TRACK_TRIM_DB := {"gymnopedie": 0.0}
 var main: Node
 var player := AudioStreamPlayer.new()
 var selected := ""

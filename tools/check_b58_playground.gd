@@ -30,12 +30,15 @@ func run():
    check(party.state.roster[hider].searcher,"contact infects hider without eliminating their controls")
   elif kind=="crown_chase":
    game.holder="1"; game.lock=0
-   human.global_position=Vector3(module.CENTER.x+5.9,.1,module.CENTER.y+5)
-   bot.global_position=Vector3(module.CENTER.x+8.1,.1,module.CENTER.y+5)
+   human.global_position=Vector3(module.CENTER.x+35,.1,module.CENTER.y+24)
+   bot.global_position=human.global_position+Vector3(2.2,0,0)
+   var screen:=StaticBody3D.new(); screen.position=human.global_position+Vector3(1.1,1,0)
+   var screen_shape:=CollisionShape3D.new(); var screen_box:=BoxShape3D.new(); screen_box.size=Vector3(.2,3,6); screen_shape.shape=screen_box; screen.add_child(screen_shape); main.add_child(screen)
    party.state.roster[bot_id].dive_until=100
    await physics_frame
    module.tick(.1,party._riders())
-   check(game.holder=="1","solid foam cover blocks a dive crown steal")
+   check(game.holder=="1","solid cover blocks a dive crown steal")
+   screen.free(); await physics_frame
    bot.global_position=human.global_position; module.tick(.1,party._riders())
    check(game.holder==bot_id,"contact steals crown on host")
    check(human.knock_t>0,"crown steal gives old holder a gentle ragdoll bonk")
@@ -51,33 +54,33 @@ func run():
   else:
    game.side=1; game.hazards=[]; game.wave_pause=0
    party.state.roster[bot_id].searcher=false
-   bot.global_position=party._ground(module.CENTER+Vector2(20,11))
+   bot.global_position=party._ground(module.CENTER+Vector2(module.SAFE_LINE+1,23))
    module.tick(.1,party._riders()); check(party.state.roster[bot_id].crossings==1,"crossing reaches safe end")
    for id in module._survivors(): party.state.roster[id].crossed=true
    module.tick(.1,party._riders()); check(game.wave==2 and game.side==-1,"successful wave reverses direction")
    game.wave_pause=0; game.wave_left=9; party.state.roster[bot_id].ready=0
    module.action(bot_id,"rescue"); module.tick(.01,party._riders())
-   check(bot.global_position.x>module.CENTER.x+19 and party.state.roster[bot_id].crossings==1 and not party.state.roster[bot_id].crossed,"return-wave rescue stays at start without free crossing")
+   check(bot.global_position.x>module.CENTER.x+module.SAFE_LINE and party.state.roster[bot_id].crossings==1 and not party.state.roster[bot_id].crossed,"return-wave rescue stays at start without free crossing")
    party.state.roster[bot_id].searcher=true
    check(absf(module.spawn(bot_id,1).x-module.CENTER.x)<.01,"rescued shark remains a center tagger")
    party.state.roster[bot_id].searcher=false
    game.wave_pause=0; game.wave_left=.01
-   bot.global_position=party._ground(module.CENTER+Vector2(20,11))
+   bot.global_position=party._ground(module.CENTER+Vector2(module.SAFE_LINE+1,23))
    module.tick(.1,party._riders()); check(party.state.roster[bot_id].searcher,"late runner joins sharks")
    party.state.roster[bot_id].searcher=false; party.state.roster[bot_id].crossed=false; party.state.roster[bot_id].crossings=0
-   game.wave_left=9; game.wave_pause=0; game.side=1
-   bot.global_position=party._ground(module.CENTER+Vector2(-20,-11.0 if posmod(bot_id.hash(),2)==0 else 11.0)); bot.rotation.y=-PI/2
+   game.wave_left=22; game.wave_pause=0; game.side=1; game.heat_pause=0; game.heat_left=35
+   bot.global_position=party._ground(module.CENTER+Vector2(-module.SAFE_LINE-1,-23.0 if posmod(bot_id.hash(),2)==0 else 23.0)); bot.rotation.y=-PI/2
   # Actual player physics + bot thinking, not a hand-moved position probe.
   if kind=="manhunt":
    game.headstart=0; game.done=false
    for id in party.state.roster:
     party.state.roster[id].searcher=id!="1"; party.state.roster[id].tagged_at=-1.0; party.state.roster[id].immunity=0
-   human.global_position=party._ground(module.CENTER+Vector2(-15,0))
+   human.global_position=party._ground(module.center()+Vector2(-15,0))
    bot.global_position=human.global_position+Vector3(0,0,8); bot.rotation.y=0
   party._prepare()
   var start: Vector3=bot.global_position
   bot.set_physics_process(true)
-  for i in (420 if kind=="bulldog" else 180):
+  for i in (1020 if kind=="bulldog" else 180):
    await physics_frame
    party.state.elapsed+=1.0/60; party._clock+=1.0/60
    module.tick(1.0/60,party._riders()); party._prepare()
@@ -99,7 +102,7 @@ func run():
   check(party.state.roster.size()==1 and party.state.playground.solo,"solo snapshot retains one player")
   party.state.phase="playing"; party._prepare()
   if kind=="manhunt":
-   party.state.playground.headstart=0; human.global_position=party._ground(party._game_module().CENTER)
+   party.state.playground.headstart=0; human.global_position=party._ground(Vector2(party.state.playground.seeker[0],party.state.playground.seeker[1]))
    party._game_module().tick(.1,party._riders())
    check(party._game_module().finished(),"solo moving foam seeker can tag and finish")
   party.stop_round()

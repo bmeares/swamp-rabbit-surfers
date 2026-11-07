@@ -11,6 +11,11 @@ const HM = "res://data/heightmap_4m"
 const CHUNK = 128  # fallback chunk, pixels (512 m)
 const CTL = "res://data/control_4m.bin"  # tools/osm control_map(): uint32 Terrain3D control bits per pixel
 const TEX = "res://data/terrain_tex"  # tools/osm terrain_textures(): six painted layers, full mip chains
+const STARTUP_RASTER := "res://data/performance/terrain_startup.bin"
+const STARTUP_META := "res://data/performance/terrain_startup.json"
+const STARTUP_SCHEMA := 1
+const STARTUP_SCRIPT := "res://world/terrain.gd"
+const STARTUP_BOOTSTRAP := "res://data/bootstrap/manifest.json"
 # Terrain3D texture ids (tools/osm TEX): [reference colour, noise frequency, roughness]. The colour is the layer's
 # average (far field, berm, world_builder's tint divisor); the painted textures carry the real look.
 const MATS = [[Color("#7C8A44"), 0.08, 0.92], [Color("#4F4A2C"), 0.12, 0.95], [Color("#8E6D48"), 0.2, 0.97],
@@ -32,6 +37,7 @@ static var _half := false  # Low / mobile tier (Terrain3D radius < 2 km): layers
 static var _tex_raw := PackedByteArray()  # the decompressed terrain_tex.bin while layers are being made
 
 var meta := {}
+var startup_cache := {"status": "not_requested"}
 var img: Image      # FORMAT_RH (the .bin is float16: RF would only double the memory)
 var t3d: Node3D     # Terrain3D, or null on the fallback path
 var _web_at := Vector2.ZERO
@@ -397,8 +403,18 @@ func _aerial_poll():
 func aerial_pending() -> int:
 	return _col_wait.size() + _far_redo.size() + (1 if _aer_on and not _aer_ready and (_aer_task >= 0 or not _ax.has("started")) else 0)
 
-func _init():
+func _init(use_prepared := false):
 	meta = JSON.parse_string(FileAccess.get_file_as_string(HM + ".json"))
+	# Party may restore the exact post-constructor raster. The default Story,
+	# server and Web path still performs the original decode and edits below.
+	if use_prepared and not OS.has_feature("web") and not OS.has_feature("mobile") and "--no-terrain-startup-cache" not in OS.get_cmdline_user_args():
+		var began := Time.get_ticks_usec()
+		if _restore_startup(STARTUP_META, STARTUP_RASTER):
+			startup_cache.elapsed_ms = (Time.get_ticks_usec() - began) / 1000.0
+			print("TERRAIN_STARTUP_CACHE ", JSON.stringify(startup_cache))
+			return
+		startup_cache.elapsed_ms = (Time.get_ticks_usec() - began) / 1000.0
+		print("TERRAIN_STARTUP_CACHE ", JSON.stringify(startup_cache))
 	var raw := PackedByteArray()
 	if FileAccess.file_exists(HM + ".rgba.bin"):  # assets-src/shrink/heightmap_webp.py: the same bytes as a lossless WebP (2 samples per RGBA pixel), 18.6 MB instead of 33.3
 		var wp := Image.new()
@@ -413,8 +429,148 @@ func _init():
 	# ponytail: pixel centers are really at top_left + px/2; Terrain3D vertices sit on multiples of px,
 	# so the whole terrain is taken 2 m north-west of true (well under the 4 m contour interpolation noise).
 	origin = Vector2(meta.top_left_x_m, meta.top_left_z_m)
+	_carve_lakes()
 	_smooth_park42_ridge()
 	_grade_s_main_bridge()
+
+# These are the complete inputs of _init's raster edits. Exported GDScript
+# sources can be remapped to bytecode, so their source MD5 comes from the real
+# global-cache bake manifest when FileAccess cannot see the original script.
+static func startup_sources() -> Array[String]:
+	return [STARTUP_SCRIPT, HM + ".json", HM + (".rgba.bin" if FileAccess.file_exists(HM + ".rgba.bin") else ".bin"),
+		"res://data/world.json", "res://interact/lakes.json", "res://data/path_grade.json"]
+
+static func startup_source_hashes() -> Dictionary:
+	var result := {}
+	var bootstrap: Dictionary = {}
+	for source: String in startup_sources():
+		if FileAccess.file_exists(source):
+			result[source] = FileAccess.get_md5(source)
+		elif source == STARTUP_SCRIPT:
+			var value: Variant = JSON.parse_string(FileAccess.get_file_as_string(STARTUP_BOOTSTRAP)) if FileAccess.file_exists(STARTUP_BOOTSTRAP) else null
+			if value is Dictionary:
+				bootstrap = value.get("files", {})
+			result[source] = bootstrap.get(source, "")
+		else:
+			result[source] = ""
+	return result
+
+static func _startup_sha(bytes: PackedByteArray) -> String:
+	var context := HashingContext.new()
+	context.start(HashingContext.HASH_SHA256)
+	context.update(bytes)
+	return context.finish().hex_encode()
+
+func _restore_startup(metadata_path: String, raster_path: String) -> bool:
+	startup_cache.status = "unavailable"
+	if not FileAccess.file_exists(metadata_path) or not FileAccess.file_exists(raster_path):
+		return false
+	startup_cache.status = "rejected"
+	var metadata: Variant = JSON.parse_string(FileAccess.get_file_as_string(metadata_path))
+	if not metadata is Dictionary or metadata.get("schema") != STARTUP_SCHEMA or metadata.get("compression") != "zstd":
+		return false
+	if metadata.get("format") != Image.FORMAT_RH or metadata.get("cols") != meta.cols or metadata.get("rows") != meta.rows or metadata.get("raw_bytes") != meta.bytes:
+		return false
+	var hashes := startup_source_hashes()
+	if metadata.get("source_files") != hashes or hashes.values().any(func(value): return not value is String or value.length() != 32):
+		return false
+	# JSON's decimal parser can lose a last float64 bit even with full-precision
+	# output. The Variant state stores lake/underpass bookkeeping losslessly.
+	var encoded: Variant = metadata.get("state")
+	if metadata.get("state_encoding") != "godot4-variant" or not encoded is String or encoded.length() > 2097152 or encoded.length() % 2 != 0 or not encoded.is_valid_hex_number(false):
+		return false
+	var state_bytes: PackedByteArray = encoded.hex_decode()
+	if _startup_sha(state_bytes) != metadata.get("state_sha256", ""):
+		return false
+	var state: Variant = bytes_to_var(state_bytes)
+	if not state is Dictionary:
+		return false
+	var levels: Variant = state.get("lake_levels")
+	var slot: Variant = state.get("srt_slot")
+	if not levels is Dictionary or levels.is_empty() or levels.size() > 4096 or not slot is Dictionary:
+		return false
+	for key: Variant in levels:
+		if not key is String or not (levels[key] is float or levels[key] is int) or not is_finite(float(levels[key])):
+			return false
+	var points: Variant = slot.get("pts")
+	var beds: Variant = slot.get("bed")
+	var half_width: Variant = slot.get("half_w")
+	if not points is PackedVector2Array or points.size() < 2 or points.size() > 4096 or not beds is Array or beds.size() != 2 or not (half_width is float or half_width is int) or not is_finite(float(half_width)) or float(half_width) <= 0.0:
+		return false
+	for bed: Variant in beds:
+		if not (bed is float or bed is int) or not is_finite(float(bed)):
+			return false
+	for point: Vector2 in points:
+		if not point.is_finite():
+			return false
+	var compressed_bytes: Variant = metadata.get("compressed_bytes")
+	if not (compressed_bytes is int or compressed_bytes is float) or not is_finite(float(compressed_bytes)) or float(compressed_bytes) < 1.0 or float(compressed_bytes) > float(meta.bytes) + 1048576.0 or float(compressed_bytes) != floor(float(compressed_bytes)):
+		return false
+	var file := FileAccess.open(raster_path, FileAccess.READ)
+	if file == null or file.get_length() != int(compressed_bytes):
+		return false
+	var packed := file.get_buffer(file.get_length())
+	if _startup_sha(packed) != metadata.get("sha256", ""):
+		return false
+	var raw := packed.decompress(int(meta.bytes), FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != int(meta.bytes):
+		return false
+	var restored := Image.create_from_data(int(meta.cols), int(meta.rows), false, Image.FORMAT_RH, raw)
+	if restored == null or restored.is_empty():
+		return false
+	# Publish only after all validation, so rejected data cannot partly replace
+	# the normal sampler or its lake/underpass bookkeeping.
+	img = restored
+	px = meta.px_m
+	origin = Vector2(meta.top_left_x_m, meta.top_left_z_m)
+	lake_levels = levels.duplicate(true)
+	srt_slot = {"pts": points.duplicate(), "half_w": float(half_width), "bed": beds.duplicate()}
+	startup_cache.status = "ready"
+	startup_cache.raw_bytes = raw.size()
+	startup_cache.compressed_bytes = packed.size()
+	startup_cache.source_md5 = hashes[STARTUP_SCRIPT]
+	startup_cache.payload_sha256 = metadata.sha256
+	return true
+
+# Preserve one surface level before lowering any lake bed. Both renderers and swimming
+# use this value; sampling the carved shoreline again would slowly lower the lake.
+var lake_levels := {}
+func lake_level(pts: PackedVector2Array) -> float:
+	var key := str(pts[0])
+	if lake_levels.has(key): return lake_levels[key]
+	var level := INF
+	for q in pts: level = minf(level, height(q.x, q.y))
+	return level + 0.12
+
+func _carve_lakes():
+	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
+	var extra: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://interact/lakes.json"))
+	var polygons: Array = world.get("water", []).duplicate()
+	for lake in extra.get("lakes", []): polygons.append(lake.pts)
+	# Collect every level against the unmodified raster first.
+	var lakes: Array = []
+	for raw in polygons:
+		var pts := PackedVector2Array()
+		for q in raw: pts.append(Vector2(q[0], q[1]))
+		if pts.size() < 3: continue
+		var surface := lake_level(pts)
+		lake_levels[str(pts[0])] = surface
+		var bounds := Rect2(pts[0], Vector2.ZERO)
+		for q in pts: bounds = bounds.expand(q)
+		lakes.append([pts, bounds, surface])
+	for lake in lakes:
+		var pts: PackedVector2Array = lake[0]
+		var bounds: Rect2 = lake[1]
+		var start := Vector2i(((bounds.position-origin)/px).floor())
+		var end := Vector2i(((bounds.end-origin)/px).ceil())
+		for z in range(maxi(0,start.y), mini(img.get_height(),end.y+1)):
+			for x in range(maxi(0,start.x), mini(img.get_width(),end.x+1)):
+				var at := origin+Vector2(x,z)*px
+				if not Geometry2D.is_point_in_polygon(at,pts): continue
+				var edge := INF
+				for i in pts.size(): edge = minf(edge, at.distance_to(Geometry2D.get_closest_point_to_segment(at,pts[i],pts[(i+1)%pts.size()])))
+				var bed: float = lake[2]-clampf(edge*.5,.35,3.0)
+				img.set_pixel(x,z,Color(minf(img.get_pixel(x,z).r,bed),0,0))
 
 # One longitudinal grade for both the terrain raster and the City road/walk
 # ribbons at the white S Main bridge. The authored deck top is 7.874 m; the
@@ -1658,14 +1814,22 @@ func _slots_init(rs: int):
 	col.fill(Color(1, 1, 1, 0.5))
 	col.generate_mipmaps()
 	_slot_blank = [h, c, col]
+	# set_height_map scans every pixel to calculate its range. All blank slots
+	# share the same zero map, so validate it once and copy that native state.
+	# Each region still gets its own mutable instances dictionary and location;
+	# real streamed maps replace these shared immutable blanks as before.
+	var prototype = ClassDB.instantiate("Terrain3DRegion")
+	prototype.set_region_size(rs)
+	prototype.set_vertex_spacing(px)
+	prototype.set_height_map(h)
+	prototype.set_control_map(c)
+	prototype.set_color_map(col)
+	var blank: Dictionary = prototype.get_data()
 	for loc: Vector2i in _locs:
 		var reg = ClassDB.instantiate("Terrain3DRegion")
-		reg.set_region_size(rs)
-		reg.set_vertex_spacing(px)
+		blank.instances = {}
+		reg.set_data(blank)
 		reg.set_location(loc)
-		reg.set_height_map(h)
-		reg.set_control_map(c)
-		reg.set_color_map(col)
 		if t3d.data.add_region(reg, false) == OK:
 			_slot_regs[loc] = reg
 	PerfTelemetry.add(&"terrain_slots_init", Time.get_ticks_usec() - t0)

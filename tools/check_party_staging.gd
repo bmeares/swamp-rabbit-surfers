@@ -13,6 +13,21 @@ func check_card_labels(cards, context: String):
   for label: Label in card.find_children("*","Label",true,false):
    if label.is_visible_in_tree():
     ok(bounds.encloses(label.get_global_rect()),"%s %s/%s text stays inside card" % [context,card.name,label.name])
+func check_roster_reachable(cards,scroll: ScrollContainer,primary: Control,context: String):
+ var visible:=root.get_visible_rect().grow(1)
+ var footer: Control=primary.get_parent()
+ ok(visible.encloses(primary.get_global_rect()) and visible.encloses(footer.get_global_rect()) and not scroll.is_ancestor_of(footer),context+" Start/footer stay visible outside the roster scroll")
+ var reachable: bool=cards.buttons.size()==6
+ for card: Button in cards.buttons:
+  card.grab_focus()
+  scroll.ensure_control_visible(card)
+  await frames(2)
+  reachable=reachable and card.is_visible_in_tree() and card.focus_mode!=Control.FOCUS_NONE and root.gui_get_focus_owner()==card and scroll.get_global_rect().grow(1.5).encloses(card.get_global_rect()) and visible.encloses(primary.get_global_rect()) and visible.encloses(footer.get_global_rect())
+ ok(reachable,context+" all six cards can focus and scroll into view while Start remains visible")
+ primary.grab_focus()
+ scroll.scroll_vertical=0
+ await frames(2)
+
 func tap(device: int, button: int):
  for pressed in [true,false]:
   var event:=InputEventJoypadButton.new()
@@ -70,9 +85,9 @@ func run():
   var cards=staging.get_meta("participant_cards")
   ok(elapsed<1000,"%s staging opens before world loading (%dms)" % [scale,elapsed])
   ok(not host.world_ready and host.me()==null,"staging does not construct or start the world")
-  ok(cards.cards.size()==6 and cards.cards[0].type=="human" and cards.cards.slice(1).all(func(card): return card.type=="open"),"solo defaults to a human and zero CPUs")
+  ok(cards.cards.size()==6 and cards.cards[0].type=="human" and cards.cards.filter(func(card): return card.type=="bot" and card.difficulty=="easy").size()==3 and cards.cards.filter(func(card): return card.type=="open").size()==2,"recommended solo party starts with one human, three easy CPUs and two open seats")
   var picker: OptionButton=staging.find_child("GameChoice",true,false)
-  ok(picker.item_count==13,"all thirteen games are discoverable in staging")
+  ok(picker.item_count==14 and picker.item_count==party.CIRCUIT.size(),"all fourteen games are discoverable in staging")
   for kind in party.FAIRGROUND:
    var selected: int=party.CIRCUIT.find(kind)
    picker.selected=selected; picker.item_selected.emit(selected)
@@ -85,7 +100,7 @@ func run():
   var visible:=root.get_visible_rect().grow(1)
   ok(visible.encloses(staging.get_global_rect()),"%s lobby stays inside viewport" % scale)
   var scroll: ScrollContainer=staging.find_child("LobbyScroll",true,false)
-  ok(scroll.get_global_rect().grow(1).encloses(cards.grid.get_global_rect()),"%s all six character cards are visible together" % scale)
+  await check_roster_reachable(cards,scroll,staging.find_child("StartParty",true,false),scale+" recommended roster")
   ok(visible.encloses(staging.find_child("StartParty",true,false).get_global_rect()),"%s Start remains visible" % scale)
   check_card_labels(cards,scale+" open seats")
   staging.find_child("FillCPUs",true,false).pressed.emit()
@@ -96,7 +111,7 @@ func run():
   cards.refresh()
   await frames(8)
   check_card_labels(cards,scale+" six riders")
-  ok(scroll.get_global_rect().grow(1).encloses(cards.grid.get_global_rect()),"%s filled roster stays visible together" % scale)
+  await check_roster_reachable(cards,scroll,staging.find_child("StartParty",true,false),scale+" filled roster")
   ok(cards.buttons.slice(1).all(func(button): return "Normal" in button.get_node("Content/Summary/Name").text),"CPU difficulty remains visible in each card title")
   cards.cpu_toggle.button_pressed=false
   await frames()

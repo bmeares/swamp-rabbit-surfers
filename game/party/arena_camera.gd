@@ -27,6 +27,9 @@ func _exit_tree():
  stop()
 
 func sync():
+ _sync(_view_data())
+
+func _sync(view: Dictionary):
  if not is_instance_valid(party) or party.state.is_empty() or not party.main:
   stop()
   return
@@ -36,8 +39,8 @@ func sync():
   var old = _coop.get_ref()
   if is_instance_valid(old): old.set_party_view(-1)
   _coop = null
- var own_first_person: bool=preload("res://player/feel_prefs.gd").first_person() and party.main.local_riders().size()==1
- var want: bool = not own_first_person and human_riders().size() > 1 and not frame_points().is_empty() and party.camera_view() == "shared"
+ var own_first_person: bool=preload("res://player/feel_prefs.gd").first_person() and int(view.local_count)==1
+ var want: bool = party.state.get("kind","")!="greenville_race" and (not own_first_person or view.flying) and (view.humans.size() > 1 or view.flying) and not view.points.is_empty() and party.camera_view() == "shared"
  if want and Time.get_ticks_msec() < _retry_at: return
  if _coop: _coop.get_ref().set_party_view(1 if want else 0)
  if not want:
@@ -61,12 +64,13 @@ func sync():
   _key = next_key
   _pitch = 65.0 if party.state.kind == "bumper" else 45.0
   _pitch_until = 0
-  frame()
+  _frame(0.0,view)
 
 func _physics_process(dt: float):
  if not is_instance_valid(party): return
- sync()
- if enabled() and not get_tree().paused: frame(dt)
+ var view:=_view_data()
+ _sync(view)
+ if enabled() and not get_tree().paused: _frame(dt,view)
 
 # Each device frames its own humans. CPUs and remote opponents can roam without
 # shrinking the local riders, and one human keeps their normal close follow view.
@@ -79,16 +83,66 @@ func human_riders() -> Array:
   if party.state.roster.has(id): humans.append(rider)
  return humans
 
+# A call-local snapshot: phase_info also computes timers/power, and repeatedly
+# querying it from nested flight/watch/target loops dominated six-player views.
+# Both phase and bag position belong to the team; read each team once, while
+# retaining one fit-point pair per human so centroid/pixel weighting is unchanged.
+func _view_data() -> Dictionary:
+ var view: Dictionary={"local_count":0,"humans":[],"flying":false,"watch_only":false,"points":[],"targets":[]}
+ if not is_instance_valid(party) or not party.main or party.state.is_empty(): return view
+ var locals: Array=party.main.local_riders()
+ view.local_count=locals.size()
+ var entries: Array=[]
+ var phases: Dictionary={}
+ var bags: Dictionary={}
+ var baseball: bool=party.state.get("kind","")=="baseball"
+ var module: RefCounted=party._game_module() if baseball else null
+ var active_batter:=false
+ for rider in locals:
+  if not is_instance_valid(rider) or rider.get_meta("party_bot",false): continue
+  var id: String=party._id(rider)
+  if not party.state.roster.has(id): continue
+  var row: Dictionary=party.state.roster[id]
+  var team: int=party.team_of(id) if baseball else -1
+  var target_phase: String=""
+  if baseball:
+   if not phases.has(team): phases[team]=module.phase_info(id)
+   var info: Dictionary=phases[team]
+   target_phase=str(info.get("target_phase",""))
+   if target_phase in ["flight","landed"] or info.get("phase","") in ["flight","result"]: view.flying=true
+   if target_phase in ["rally","launch"]: active_batter=true
+  view.humans.append(rider)
+  entries.append({"id":id,"team":team,"position":rider.global_position,"eliminated":bool(row.get("eliminated",false)),"target_phase":target_phase})
+ view.watch_only=view.flying and not active_batter
+ var seen_targets: Dictionary={}
+ for entry: Dictionary in entries:
+  if entry.eliminated or not entry.position.is_finite(): continue
+  var at: Vector3=entry.position
+  if view.flying:
+   if not bags.has(entry.team): bags[entry.team]=module.camera_target(entry.id)
+   at=bags[entry.team]
+  if at.is_finite():
+   view.points.append(at);view.points.append(at+Vector3.UP*2.5)
+   if view.flying and entry.target_phase in ["rally","launch"]:
+    view.points.append(entry.position);view.points.append(entry.position+Vector3.UP*2.5)
+  var targets: Array=[at+Vector3.UP*.4] if view.flying else [entry.position+Vector3.UP*1.4]
+  # In a mixed phase even the watching team's riders still need a clear view
+  # while any local batter remains active, matching the original global policy.
+  if view.flying and not view.watch_only: targets.append(entry.position+Vector3.UP*1.4)
+  for target: Vector3 in targets:
+   if not seen_targets.has(target):
+    seen_targets[target]=true
+    view.targets.append(target)
+ return view
+
 # Fit rider silhouettes, never the whole lawn, course, flags or CPU positions.
 # Eliminated riders below the rooftop are spectators rather than fit targets.
+func launch_flight() -> bool:
+ return _view_data().flying
+func launch_watch_only() -> bool:
+ return _view_data().watch_only
 func frame_points() -> Array:
- var points: Array = []
- for rider in human_riders():
-  var row: Dictionary = party.state.roster[party._id(rider)]
-  if bool(row.get("eliminated", false)) or not rider.global_position.is_finite(): continue
-  points.append(rider.global_position)
-  points.append(rider.global_position + Vector3.UP * 2.5)
- return points
+ return _view_data().points
 
 # Exact perspective fit in camera coordinates, including depth, for any aspect.
 static func fit_transform(points: Array, aspect: float, pitch := deg_to_rad(65.0)) -> Transform3D:
@@ -104,14 +158,19 @@ static func fit_transform(points: Array, aspect: float, pitch := deg_to_rad(65.0
  var vertical := tan(deg_to_rad(FOV * 0.5)) * EDGE
  var horizontal := vertical * maxf(0.1, aspect)
  var distance := 8.0
+ var inverse:=basis.inverse()
  for p: Vector3 in points:
-  var local: Vector3 = basis.inverse() * (p - target)
+  var local: Vector3 = inverse * (p - target)
   distance = maxf(distance, local.z + maxf(absf(local.x) / horizontal, absf(local.y) / vertical))
  return Transform3D(basis, target + back * (distance + 1.0))
 
 func frame(_dt := 0.0):
  if not enabled(): return
- var points := frame_points()
+ _frame(_dt,_view_data())
+
+func _frame(_dt: float,view: Dictionary):
+ if not enabled(): return
+ var points: Array=view.points
  if points.is_empty(): return
  var size: Vector2 = party.main.get_viewport().get_visible_rect().size
  var aspect: float = size.x / maxf(1.0, size.y)
@@ -119,32 +178,34 @@ func frame(_dt := 0.0):
  # shorten the arm (which would crop other riders). A near-vertical final view
  # clears surrounding buildings and trees while preserving the same controls.
  var base_pitch := 65.0 if party.state.kind == "bumper" else 45.0
- var desired := fit_transform(points, aspect, deg_to_rad(base_pitch))
+ var base_fit := fit_transform(points, aspect, deg_to_rad(base_pitch))
+ var desired := base_fit
  var center := Vector3.ZERO
  for p: Vector3 in points: center += p
  center /= maxf(1.0, points.size())
  var pixels := size.y * 2.5 / (2.0 * tan(deg_to_rad(FOV * 0.5)) * maxf(1.0, desired.origin.distance_to(center)))
  # Below roughly 30 pixels at an 800px window, use each human's follow view.
  # Retry needs a little more space on screen to avoid rapid view switching.
- if pixels < size.y * (36.0 if fallback_reason != "" else 30.0) / 800.0:
+ if not view.watch_only and pixels < size.y * (36.0 if fallback_reason != "" else 30.0) / 800.0:
   _fallback("Players spread out")
   return
  var riders: Dictionary = party._riders()
  var exclude: Array[RID] = []
  for rider in riders.values():
   if rider is CollisionObject3D: exclude.append(rider.get_rid())
- var targets: Array = []
- for rider in human_riders():
-  if not bool(party.state.roster[party._id(rider)].get("eliminated", false)) and rider.global_position.is_finite():
-   targets.append(rider.global_position + Vector3.UP * 1.4)
+ if view.flying:
+  for body in party.toybox()._bodies.values():
+   if is_instance_valid(body): exclude.append(body.get_rid())
+ var targets: Array=view.targets
+ var space:=get_world_3d().direct_space_state
  var blocked := false
  for pitch in ([65.0, 78.0, 86.0] if base_pitch == 65.0 else [45.0, 65.0, 78.0, 86.0]):
   if pitch < _pitch and Time.get_ticks_msec() < _pitch_until: continue
-  desired = fit_transform(points, aspect, deg_to_rad(pitch))
+  desired = base_fit if pitch==base_pitch else fit_transform(points, aspect, deg_to_rad(pitch))
   blocked = false
   for target: Vector3 in targets:
    var query := PhysicsRayQueryParameters3D.create(desired.origin, target, 1, exclude)
-   if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+   if not space.intersect_ray(query).is_empty():
     blocked = true
     break
   if not blocked:
@@ -165,14 +226,15 @@ func frame(_dt := 0.0):
   var vertical := tan(deg_to_rad(FOV * 0.5)) * EDGE
   var horizontal := vertical * aspect
   var outward := 0.0
+  var calm_inverse:=calm.affine_inverse()
   for p: Vector3 in points:
-   var local: Vector3 = calm.affine_inverse() * p
+   var local: Vector3 = calm_inverse * p
    outward = maxf(outward, local.z + maxf(absf(local.x) / horizontal, absf(local.y) / vertical) + 1.0)
   calm.origin += calm.basis.z * outward
   var clear := true
   for target: Vector3 in targets:
    var query := PhysicsRayQueryParameters3D.create(calm.origin, target, 1, exclude)
-   if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+   if not space.intersect_ray(query).is_empty():
     clear = false
     break
   if clear: desired = calm

@@ -51,6 +51,9 @@ PY
 fi
 if [[ "$DECK_QUALITY" == Ultra ]]; then
  DECK_ENGINE_ARGS+=(--rendering-method forward_plus)
+ if [[ "$DECK_DETECTED" == 1 && -f "$DECK_GAME_DIR/Steam/seed_pipelines.py" ]] && command -v python3 >/dev/null && command -v timeout >/dev/null; then
+  timeout 5s python3 "$DECK_GAME_DIR/Steam/seed_pipelines.py" --game-dir "$DECK_GAME_DIR" --renderer forward_plus || true
+ fi
 else
  DECK_ENGINE_ARGS+=(--rendering-method mobile)
 fi

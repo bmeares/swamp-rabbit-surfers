@@ -255,7 +255,7 @@ def patch_cutscenes(raw):
 FINALE = {
     "title": "Built for people",
     "speaker": "knox_white",
-    "music": "res://assets/v3/audio/greenville.mp3",
+    "music": "res://assets/v3/audio/greenville.ogg",
     "tour": [
         {"id": "falls", "look": [8.0, 70.0, 0.0], "from": [30.0, 98.0, 2.0], "to": [27.0, 93.5, 1.8], "secs": 9.0,
          "text": "For more than forty years, a four-lane highway bridge ran right over these falls. Most people driving across never knew they were here."},

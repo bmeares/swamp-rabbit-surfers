@@ -18,6 +18,10 @@ def one(f):
     rel = os.path.relpath(f, root)
     src = os.path.join(orig, rel) if orig else f
     size0 = os.path.getsize(src)
+    # b78's common runtime profile supersedes this historical size pass.
+    profile = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream_tags=SRS_AUDIO_PROFILE", "-of", "csv=p=0", f], capture_output=True, text=True, check=True).stdout.strip()
+    if profile == "b78":
+        return size0, os.path.getsize(f)
     have = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags=SRS_SHRINK", "-of", "csv=p=0", f], capture_output=True, text=True).stdout.strip()
     if have == TAG:
         return size0, os.path.getsize(f)

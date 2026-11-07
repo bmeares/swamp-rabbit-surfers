@@ -1,5 +1,5 @@
 # b48 online co-op: a MultiplayerPeer that tunnels Godot's high-level multiplayer through the room relay
-# (server/relay/relay.py, wss://bmeares.com/greenville/relay/). RPCs, the spawner and sync run unchanged; the host
+# (server/relay/relay.py, wss://swamprabbitsurfers.com/relay/). RPCs, the spawner and sync run unchanged; the host
 # is still the server (peer 1). Every packet goes over one WebSocket (TLS through nginx), so it works behind home
 # routers, on phones and on every desktop with no port forwarding. Unreliable packets ride TCP too: fine for 8 riders.
 # Frames: int32 LE peer + u8 channel + u8 transfer mode + payload. The relay rewrites the peer (see relay.py).

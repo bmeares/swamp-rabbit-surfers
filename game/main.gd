@@ -36,6 +36,7 @@ const STARTUP_RADIUS := 48.0
 const NEARBY_SCENERY_RADIUS := 160.0
 const STARTUP_GROUND_TIMEOUT_MS := 60000
 const STARTUP_SCENERY_TIMEOUT_MS := 12000
+const COVERED_STREAM_BUDGET_MS := 24.0
 const STORY_START := Vector2(173.0, -552.0)  # South Main sidewalk; opening actors use the same stage
 const LANDING_RADIUS := 24.0
 # b75 (Bennett: "sometimes the player is stuck floating in the air and controls do not work" after fast travel):
@@ -101,6 +102,8 @@ var menus: CanvasLayer                  # ui/menus.gd: title, loading, pause
 var world_ready := false
 var begin_pending := false
 var loading_stage := "Preparing Greenville"
+var _loading_started_ms := -1
+var _loading_stage_started_ms := -1
 var travel_pending := false
 var _travel_pump_budget := -1.0
 var _travel_serial := 0  # invalidates an interrupted travel's suspended awaits
@@ -161,8 +164,16 @@ func _ready():
 	spawner.spawn_path = ^"../Players"
 	spawner.spawn_function = _spawn_player
 	add_child(spawner)
+	var fantasy_world=load("res://party/fantasy_world.gd").new()
+	fantasy_world.name="FantasyWorldLease"
+	fantasy_world.main=self
+	add_child(fantasy_world)
 	competitive_party()  # Same RPC path on hosts and guests, including guests who join during a round.
 	local_coop()  # Extra controllers can explicitly join from the title with Start.
+	var story_coop=load("res://coop/story_session.gd").new()
+	story_coop.name="StoryCoop"
+	story_coop.main=self
+	add_child(story_coop)
 	var toys := preload("res://party/freeplay_toys.gd").new()
 	toys.name = "FreePlayToys"
 	toys.main = self
@@ -249,11 +260,13 @@ static func _boot_preload():
 	# The wardrobe's two full rider scenes load while the title is interactive.
 	# Keep their render quality and imported meshes; only move file loading off the button press.
 	var wardrobe_paths: Array = [] if DisplayServer.get_name() == "headless" else _wardrobe_preload_paths()
-	for p in wardrobe_paths + [BOOT_SCRIPTS[0]]:
+	for p in wardrobe_paths + ([] if OS.has_feature("web") else [BOOT_SCRIPTS[0]]):
 		if not ResourceLoader.has_cached(p) and LoadGate.status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			LoadGate.request(p)
 
 func _keep_title_preloads():
+	if OS.has_feature("web"):
+		return  # Compile shared scripts on the main thread after the loading card is visible.
 	if _title_preloads_complete or begin_pending: return
 	var complete := true
 	# Script compilation shares preload dependencies; compile only one root script
@@ -278,6 +291,12 @@ func _keep_title_preloads():
 	_title_preloads_complete = complete
 
 func _boot_wait():
+	if OS.has_feature("web"):
+		# Web script compilation can deadlock when its preload graph is loaded on a worker.
+		for p in BOOT_SCRIPTS:
+			_boot_refs.append(load(p))
+			await get_tree().process_frame
+		return
 	for p in BOOT_SCRIPTS:
 		if LoadGate.status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and not ResourceLoader.has_cached(p):
 			LoadGate.request(p)
@@ -306,22 +325,33 @@ func launch_party(kind: String, course: String, config: Dictionary) -> bool:
 	if not normalized.playlist.is_empty():
 		kind = normalized.playlist[0].kind
 		course = normalized.playlist[0].course
-	_party_launch = {"kind":kind,"course":course}
+	var first_look: Dictionary=match_party.next_atmosphere(kind)
+	var first_time: Dictionary={"season":first_look.season,"hour":first_look.hour,"day":0,"frozen":true}
+	_party_launch = {"kind":kind,"course":course,"atmosphere":first_time,"config":normalized.duplicate(true)}
+	# This save belongs only to the standalone Party session. Build and warm
+	# the first venue in its actual season/light, before the round exists.
+	save.time=first_time.duplicate(true)
 	match_party._close_menu()
 	get_tree().paused = false
 	await begin(false)
 	_party_launch.clear()
 	if not is_instance_valid(match_party) or not party_session: return false
-	var started: bool = match_party.start_round(kind,course,normalized)
+	var started: bool = match_party.commit_prepared_round()
 	if not started: match_party.open_menu()
 	return started
 
 func _party_start_xz() -> Vector2:
 	var match_party := competitive_party()
 	match str(_party_launch.get("kind","")):
+		"greenville_race": return load("res://party/greenville_racing.gd").start_xz(str(_party_launch.get("course","unity")))
+		"platform_climb": return load("res://party/bounce_arena.gd").start_xz(int(match_party._round)+1,str(_party_launch.get("course","unity")))
+		"trail_sprint", "market_relay": return load("res://party/greenville_routes.gd").start_xz(str(_party_launch.kind))
+		"soccer": return load("res://party/team_games.gd").CENTER
 		"race": return match_party.COURSES[_party_launch.course].points[0]
 		"bumper": return Vector2(match_party.TOWER.x,match_party.TOWER.z)
-		"shootout", "ctf", "soccer": return match_party.SHOOTOUT_CENTER
+		"shootout", "ctf", "crown_chase", "hot_potato", "delivery_disaster", "cart_race", "rabbit_rally": return match_party.SHOOTOUT_CENTER
+		"manhunt": return Vector2(170,-390)
+		"baseball": return Vector2(-680,380)
 		"jetpack_race", "jetpack_battle": return {"unity":Vector2(-950,-455),"falls":Vector2(-40,50),"downtown":Vector2(75,-280)}.get(_party_launch.course,Vector2(-950,-455))
 	return Vector2.ZERO
 
@@ -350,10 +380,13 @@ func _restore_party_context():
 func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (net.gd _on_joined) waits for its replicated rider
 	if begin_pending: return
 	begin_pending = true
+	_loading_started_ms=Time.get_ticks_msec()
+	_loading_stage_started_ms=_loading_started_ms
+	loading_stage="Opening loading screen"
 	get_viewport().disable_3d = true
 	var l: Control = menus.show_loading()
 	# b34: a new game opens with the welcome scene (content/cutscenes.gd); its first beats play over the loading screen
-	if save.get("new_slot", false) and not joining and "--launch-smoke-test" not in args and "--no-opening" not in args:
+	if should_play_opening() and not joining and "--launch-smoke-test" not in args and "--no-opening" not in args:
 		_ensure_cutscenes().start_opening()
 	menus.present_loading()  # b47: on screen now (the backdrop + first card over the still), not on some later node_added
 	await get_tree().process_frame
@@ -380,6 +413,9 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	else:
 		env.load_state(save.get("time", {}))
 	var kept_time: Dictionary = env.state()  # b40 ROBUST: the clock runs under the loading still; put the saved day + hour back below
+	if not party_session and content and content.has_method("prepare_world_entities") and content.get("_world_entities_ready") == false:
+		_set_loading_stage("Preparing Story")
+		content.prepare_world_entities()
 	menus.hide_title()
 	if me() == null and joining:
 		var tj := 0
@@ -392,9 +428,9 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	var w: Node3D = get_node("World")
 	w.visible = false  # static loading art covers the scene; reserve rendering time for building
 	var at := Vector2(me().global_position.x, me().global_position.z) if me() else Vector2.ZERO
-	w.pump_budget_ms = 24.0
+	w.pump_budget_ms = COVERED_STREAM_BUDGET_MS
 	_set_loading_stage("Preparing the ground")
-	menus.progress_src = func(): return 0.7 + 0.15 * w.ring_progress(at, STARTUP_RADIUS, false)
+	menus.progress_src = func(): return 0.85 if fantasy_venue() else 0.7 + 0.15 * w.ring_progress(at, STARTUP_RADIUS, false)
 	# Keep physics stopped until the nearby collision tiles exist.
 	var rider: Node = me()
 	if rider: rider.set_physics_process(false)
@@ -403,7 +439,7 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 		_fail_startup(l, w)
 		return
 	_set_loading_stage("Preparing nearby scenery")
-	menus.progress_src = func(): return 0.85 + 0.05 * w.ring_progress(at, NEARBY_SCENERY_RADIUS, false)
+	menus.progress_src = func(): return 0.9 if fantasy_venue() else 0.85 + 0.05 * w.ring_progress(at, NEARBY_SCENERY_RADIUS, false)
 	# Nearby tile visuals include the park's canopy. Finish them under the cover
 	# at the loading budget, instead of leaving them to the 2 ms play-time pump.
 	if not await _wait_startup_ring(w, at, NEARBY_SCENERY_RADIUS, false, STARTUP_GROUND_TIMEOUT_MS):
@@ -412,19 +448,36 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	# Separate landmark interiors and distant decoration retain a bounded wait.
 	if DisplayServer.get_name() != "headless":
 		await _wait_startup_ring(w, at, NEARBY_SCENERY_RADIUS, true, 1500 if OS.has_feature("mobile") else STARTUP_SCENERY_TIMEOUT_MS)
+	# Actual event meshes, selected rigs and cameras must exist before their
+	# pipelines are warmed. The private prepared round freezes physics, clocks,
+	# input, audio and publication until launch_party commits after this cover.
+	if party_session and not _party_launch.is_empty():
+		_set_loading_stage("Preparing Party event")
+		local_coop()
+		if get_tree().has_meta("coop_pending"): local_coop().restore_pending()
+		# Ground loading temporarily stopped P1; preparation should remember its
+		# normal enabled state and restore that state when the event commits.
+		if is_instance_valid(rider): rider.set_physics_process(true)
+		var prepared_party:=competitive_party()
+		if not prepared_party.prepare_round(str(_party_launch.kind),str(_party_launch.course),_party_launch.config):
+			_fail_startup(l,w,prepared_party.notice if prepared_party.notice!="" else "Party setup could not finish. Please try again.")
+			return
 	# The still covers shader warm-up, but the viewport must draw its sample meshes.
-	get_viewport().disable_3d = false
-	w.visible = true
+	# Party warmup isolates real geometry before enabling its first 3D frame.
+	if not party_session: get_viewport().disable_3d = false
+	w.visible = not fantasy_venue()
 	_set_loading_stage("Preparing graphics")
 	menus.progress_src = func(): return 0.9
-	await WARMUP.run(get_tree(), self)
+	await WARMUP.run(get_tree(), self, not party_session)
+	get_viewport().disable_3d = false
 	_set_loading_stage("Finishing up")
 	menus.progress_src = func(): return 0.98
-	if map and map.has_method("warm"): map.warm()  # b39 UI: the map's labels / search index build under the loading still, not on first open
-	if map and not map.visible and map_block_reason() == "": map.visible = true; await get_tree().process_frame; await get_tree().process_frame; map.visible = false  # b40 ROBUST: the first open's layout + draw (~40 ms) under the still (menus layer 10 covers the map's 8)
+	if not party_session:
+		if map and map.has_method("warm"): map.warm()  # b39 UI: the map's labels / search index build under the loading still, not on first open
+		if map and not map.visible and map_block_reason() == "": map.visible = true; await get_tree().process_frame; await get_tree().process_frame; map.visible = false  # b40 ROBUST: the first open's layout + draw (~40 ms) under the still (menus layer 10 covers the map's 8)
 	w.pump_budget_ms = w.STREAM_BUDGET_MS
-	if is_instance_valid(rider): rider.set_physics_process(true)
-	w.visible = true
+	if is_instance_valid(rider) and not competitive_party().preparing_round(): rider.set_physics_process(true)
+	w.visible = not fantasy_venue()
 	get_viewport().disable_3d = false
 	if not joining:  # b40 ROBUST: no 0.4-1.3 h drift from the load (the season stays the calendar's)
 		env.day = int(kept_time.day)
@@ -436,18 +489,36 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 		msg = "Welcome to Greenville! Meet Main St Mike for a pizza shift and a loaner delivery bike."
 	save.erase("new_slot")
 	save_time()
+	_finish_loading_timing("ready")
 	print("GAMEPLAY ready")
 	local_coop()  # Always there in play, so an extra controller's Start press can join.
-	if get_tree().has_meta("coop_pending"): local_coop().restore_pending()  # b48: players who joined on the title
+	# The selected Party crew was restored before warmup. Late arrivals wait
+	# for normal join handling rather than adding unprepared rigs at handoff.
+	if not competitive_party().preparing_round() and get_tree().has_meta("coop_pending"): local_coop().restore_pending()  # b48: players who joined on the title
 	if not joining and _party_launch.is_empty() and not is_instance_valid(competitive_party().panel) and (party_session or get_tree().has_meta("party_pending")):
 		if get_tree().has_meta("party_pending"): get_tree().remove_meta("party_pending")
 		competitive_party().open_menu.call_deferred()
 
 func _set_loading_stage(text: String):
+	var now:=Time.get_ticks_msec()
+	if _loading_stage_started_ms>=0:
+		print("STARTUP stage_done=",loading_stage," elapsed_ms=",now-_loading_stage_started_ms," total_ms=",now-_loading_started_ms," party=",party_session)
 	loading_stage = text
-	print("STARTUP stage=", text, " at_ms=", Time.get_ticks_msec())
+	_loading_stage_started_ms=now
+	print("STARTUP stage=", text, " at_ms=", now)
+
+func _finish_loading_timing(outcome: String):
+	if _loading_started_ms<0: return
+	var now:=Time.get_ticks_msec()
+	if _loading_stage_started_ms>=0:
+		print("STARTUP stage_done=",loading_stage," elapsed_ms=",now-_loading_stage_started_ms," total_ms=",now-_loading_started_ms," party=",party_session)
+	print("STARTUP complete outcome=",outcome," total_ms=",now-_loading_started_ms," party=",party_session," first_event=",_party_launch.get("kind",""))
+	_loading_started_ms=-1;_loading_stage_started_ms=-1
 
 func _wait_startup_ring(world: Node, at: Vector2, radius: float, scenery: bool, timeout_ms: int) -> bool:
+	# A late joiner in a standalone stage has complete authored collision already;
+	# Greenville's DEM and streamed scenery do not cover Moon/ship coordinates.
+	if fantasy_venue(): sync_party_world();return true
 	var started := Time.get_ticks_msec()
 	while world.ring_progress(at, radius, scenery) < 1.0:
 		if Time.get_ticks_msec() - started >= timeout_ms:
@@ -458,7 +529,9 @@ func _wait_startup_ring(world: Node, at: Vector2, radius: float, scenery: bool, 
 	print("STARTUP ring radius=%.0f scenery=%s elapsed_ms=%d" % [radius, scenery, Time.get_ticks_msec() - started])
 	return true
 
-func _fail_startup(loading: Control, world: Node3D):
+func _fail_startup(loading: Control, world: Node3D, reason := ""):
+	_finish_loading_timing("failed")
+	competitive_party().cancel_prepared_round()
 	# Never uncover missing collision or save a failed spawn over the selected slot.
 	if cutscenes: cutscenes.abort()
 	var rider := me()
@@ -472,15 +545,16 @@ func _fail_startup(loading: Control, world: Node3D):
 	loading.queue_free()
 	menus.show_title()
 	if env: env.frozen = true
-	var ui: Array = menus._slot_dialog("Greenville couldn't finish loading")
+	var ui: Array = menus._slot_dialog("Party couldn't start" if reason!="" else "Greenville couldn't finish loading")
 	var body: VBoxContainer = ui[1]
-	var label: Label = menus._label("The area near your starting point didn't finish loading. Try again from Continue, or choose Basic graphics in Settings.", "")
+	var label: Label = menus._label(reason if reason!="" else "The area near your starting point didn't finish loading. Try again from Continue, or choose Basic graphics in Settings.", "")
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(label)
 	menus._footer(ui[2], ui[3], func(): ui[0].queue_free())
 
 func to_title():
 	_cancel_travel_transition()
+	competitive_party().cancel_prepared_round()
 	competitive_party().stop_round()
 	if lifestyle:
 		lifestyle.actions.stop()
@@ -500,7 +574,7 @@ func to_title():
 func save_time():
 	if party_session or env == null:
 		return
-	save.time = env.state()
+	save.time = party._atmosphere.original.duplicate(true) if is_instance_valid(party) and not party._atmosphere.original.is_empty() else env.state()
 	var rider := me()
 	if rider:
 		var pos: Vector3 = lifestyle.outside.origin if lifestyle and lifestyle.inside else rider.global_position
@@ -570,7 +644,9 @@ func _start(responsive := false):
 		env = ENV.new()
 		add_child(env)
 		env.load_state(save.get("time", {}))
-		if hour_arg >= 0.0: env.set_hour(hour_arg)
+		if hour_arg >= 0.0 and not (party_session and _party_launch.has("atmosphere")): env.set_hour(hour_arg)
+	if responsive and party_session and not dedicated:
+		await load("res://world/party_tile_seed.gd").run(get_tree(),str(env.quality))
 	var world: Node3D = load("res://world/world_builder.gd").new()
 	world.name = "World"
 	# Streets, buildings, terrain, and authored bridge geometry never move.
@@ -579,15 +655,20 @@ func _start(responsive := false):
 		world.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.world_json = wj  # one parse of world.json (the builder only reads it)
 	world.server = dedicated
+	world.party_boot = party_session
 	world.async_boot = responsive
+	# Start venue streaming at the covered-loading allowance during the
+	# asynchronous build/setup yields, rather than the later rider-ring wait.
+	if responsive and party_session: world.pump_budget_ms=COVERED_STREAM_BUDGET_MS
 	if responsive: world.stream_focus = _startup_focus()
 	world.visible = not responsive  # the still covers setup; avoid rendering an unfinished city
 	if world.has_method("set_detail_bubble"):
 		world.set_detail_bubble(world.stream_focus if responsive else Vector2(lm.liberty_bridge.x, lm.liberty_bridge.z), detail_radius_m)
 	add_child(world)
+	print("STARTUP world_boot party=",party_session," focus=",world.stream_focus," pump_budget_ms=",world.pump_budget_ms," season=",env.season if env else "server"," hour=",env.hour if env else -1)
 	if responsive:
 		await world.build()
-	world.visible = true
+	world.visible = not fantasy_venue()
 	_ground_points(world.terrain)
 	if responsive: await get_tree().process_frame
 	community = load("res://content/community.gd").new()
@@ -700,6 +781,8 @@ func _ground_points(t: Node3D):
 # there (world_builder.ground_y: trail, street, walk); under: a trail walker, who goes
 # through the Springer St tunnel instead of over the road embankment above it.
 func ground(xz: Vector2, under := false, lift := true, near_y := NAN) -> Vector3:  # lift false: the terrain / deck under the ribbon (crowd, cars add their own); near_y: the caller's height (b40: the nearer of a deck and the trail under it)
+	if fantasy_venue() and xz.distance_squared_to(party.venue_center())<1440000.0:
+		return Vector3(xz.x,party.venue_floor(),xz.y)
 	if lifestyle and lifestyle.inside:
 		return Vector3(xz.x, lifestyle.ROOM_Y, xz.y)
 	var w := get_node_or_null("World")
@@ -1049,6 +1132,9 @@ func set_save(s: Dictionary, text: String):
 # toggle, mirrored in user://settings.json ("free_play") and the save ("free_play"): every vehicle (bike, ebike, skates,
 # trishaw, jetpack; the plane at KGMU without the licence) and every wardrobe look, sprint without tiring.
 const FREE_MODES := ["cargo_bike", "scooter", "walk", "bike", "ebike", "skates", "bmx", "longboard", "trishaw", "jetpack"]
+func should_play_opening() -> bool:
+	return bool(save.get("new_slot", false)) and not free_play() and not party_session
+
 func free_play() -> bool:
 	if save.has("free_play"):
 		return bool(save.free_play)
@@ -1851,12 +1937,20 @@ func _trial_points(w: Dictionary) -> Array[Vector3]:
 		return [lm.unity_park + Vector3(0, 0, 150), lm.unity_park, lm.unity_park + Vector3(0, 0, -150)]
 	return [near[0], near[near.size() / 2], near[-1]]
 
+func fantasy_venue() -> bool:
+	return is_instance_valid(party) and party.engaged() and str(party.state.get("venue",{}).get("theme","greenville"))!="greenville"
+
+func sync_party_world() -> bool:
+	var lease:=get_node_or_null("FantasyWorldLease")
+	return lease.sync() if lease else fantasy_venue()
+
 func _physics_process(dt):
 	var _pt := Time.get_ticks_usec()
 	_physics_process_body(dt)
 	PerfTelemetry.add(&"main_phys", Time.get_ticks_usec() - _pt)
 
 func _physics_process_body(dt):
+	sync_party_world()
 	clock += dt
 	_keep_in_focus(dt)
 	if is_instance_valid(party) and not party.state.is_empty(): return
@@ -1901,6 +1995,10 @@ func _physics_process_body(dt):
 		trial[id] = t
 
 func _keep_in_focus(dt: float):
+	if is_instance_valid(party) and party.engaged():
+		boundary_notice_alpha=0.0
+		_boundary_return=Vector2.INF
+		return
 	var p := me()
 	if p == null or freecam or (lifestyle and lifestyle.inside):
 		boundary_notice_alpha = move_toward(boundary_notice_alpha, 0.0, dt * 2.0)
@@ -2053,6 +2151,7 @@ static func detail_target_for(mode: String, speed: float, riding_transit: bool) 
 	return 150.0
 
 func _update_detail_budget(dt: float) -> void:
+	if fantasy_venue(): return
 	var p := me()
 	detail_radius_target_m = 150.0
 	if p:
@@ -2108,11 +2207,13 @@ func _process(_dt: float):
 	PerfTelemetry.add(&"main", Time.get_ticks_usec() - _pt)
 
 func _process_body(_dt: float):
+	var fantasy: bool=sync_party_world()
 	if menus and menus.title_ui and not world_ready: _keep_title_preloads()
 	if env and env.quality != _physics_tier:
 		_apply_physics_tier(env.quality)
-	_station_lena()
-	_update_detail_budget(_dt)
+	if not fantasy:
+		_station_lena()
+		_update_detail_budget(_dt)
 	if travel_pending and _travel_started_ms > 0 and Time.get_ticks_msec() - _travel_started_ms >= TRAVEL_HARD_TIMEOUT_MS:
 		# b75: last-resort watchdog. If any travel await never resumes, the rider is parked with gravity and input off
 		# (they read as "floating in the air, controls do not work"). Hand control back and invalidate the trip.
@@ -2131,7 +2232,7 @@ func _process_body(_dt: float):
 	var extra := ""
 	var world := get_node("World")
 	var cam: Camera3D = p.cam if p and p.cam else (menus.title_cam if menus.title_cam else null)
-	world.apply_night(env.night, cam.global_position if cam else (p.global_position if p else lm.liberty_bridge))
+	if not fantasy: world.apply_night(env.night, cam.global_position if cam else (p.global_position if p else lm.liberty_bridge))
 	_save_t += _dt
 	if _save_t > 30.0 and p and not begin_pending:
 		_save_t = 0.0

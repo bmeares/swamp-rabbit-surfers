@@ -1,0 +1,35 @@
+extends SceneTree
+# Full fixed physics frames, real host CPU actors, one real ball per station.
+var failures:=0
+func _initialize(): call_deferred("run")
+func check(value: bool,label: String):
+ print("CUP_SPORTS_CPU ","PASS " if value else "FAIL ",label)
+ if not value: failures+=1
+func run():
+ for node in root.get_children(): node.process_mode=Node.PROCESS_MODE_DISABLED
+ var sports=load("res://../tools/check_b80_sports.gd"); var fx=load("res://../tools/party_bots_fixture.gd")
+ var kinds: Array=["soccer"] if "--soccer-only" in OS.get_cmdline_user_args() else ["soccer","baseball"]
+ for count in [2,6]:
+  for kind in kinds:
+   var main=sports.SportsWorld.new(); main.name="Main"; root.add_child(main); current_scene=main
+   var floor:=StaticBody3D.new(); var shape:=CollisionShape3D.new(); var box:=BoxShape3D.new(); box.size=Vector3(2500,.4,2000); shape.shape=box; floor.add_child(shape); floor.position=Vector3(-500,-.2,-400); main.add_child(floor)
+   var human=fx.Human.new(); human.name="1"; main.players.add_child(human); human._build_visual()
+   var party=load("res://party/competition.gd").new(); party.main=main; main.party=party; main.add_child(party)
+   var crew: Array=[{"type":"human","id":"1"}]
+   for i in count-1: crew.append({"type":"bot","difficulty":"normal"})
+   while crew.size()<6: crew.append({"type":"open"})
+   check(party.start_round(kind,"unity",{"participants":crew,"duration":90,"practice":true}),kind+" starts with "+str(count)+" competitors")
+   var frames:=0; var kicks:=0; var hits:=0; var swings:=0; var finite:=true; var runs:=0
+   while party.state.phase!="results" and frames<60*135:
+    await physics_frame; frames+=1; human._physics_process_body(1.0/60)
+    var ks:=0; var hs:=0; var ss:=0; var rs:=0
+    for row in party.state.roster.values(): ks+=int(row.get("kicks",0)); hs+=int(row.get("bat_hits",0)); ss+=int(row.get("swing_seq",0)); rs+=int(row.points)
+    kicks=maxi(kicks,ks); hits=maxi(hits,hs); swings=maxi(swings,ss); runs=maxi(runs,rs)
+    for body in party.toybox()._bodies.values(): finite=finite and body.position.is_finite() and body.linear_velocity.is_finite()
+   var game: RefCounted=party._game_module(); var score: float=game.team_score(0)+game.team_score(1)
+   print("CUP_SPORTS_CPU_METRIC ",kind," count=",count," kicks=",kicks," swings=",swings," hits=",hits," score=",score," frames=",frames," phase=",party.state.phase," remaining=",party.state.remaining)
+   if kind=="soccer": check(kicks>=4 and score>=1,"CPU teams kick and score using real grounded ball")
+   else: check(swings>12 and hits>=4 and score>=4,"CPU stations repeatedly time physical hits into scoring distances")
+   check(finite and party.state.phase=="results","full event clock and all physical bodies remain valid")
+   party.stop_round(); main.free(); await process_frame
+ print("CUP_SPORTS_CPU_RESULT failures=",failures); quit(failures)

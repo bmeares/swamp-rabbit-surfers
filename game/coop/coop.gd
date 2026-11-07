@@ -148,7 +148,13 @@ func _joy_connection_changed(device: int, connected: bool):
 		if int(member.device) == device:
 			for action in InputMap.get_actions():
 				if String(action).begins_with("p%d_" % member.index): Input.action_release(action)
-			leave(member.index)
+			member.disconnected = true
+			_make_actions(member.index, 2147483647)
+			if is_instance_valid(member.rider):
+				member.rider.velocity = Vector3.ZERO
+				member.rider.speed = 0.0
+			if main: main.msg = "Player %d controller disconnected · Press Start on a controller to reconnect" % member.index
+			_refresh_join()
 	if device != host_device(): return
 	Engine.remove_meta("coop_host_device")
 	_widen_p1()
@@ -282,6 +288,16 @@ func _widen_p1():
 		if is_instance_valid(original.event): original.event.device = original.device
 	_narrowed.clear()
 
+# Settings replace the global events synchronously. Rebuild every owned map
+# before another input event can see an any-device binding or a stale alias.
+func refresh_input_bindings():
+	_widen_p1()
+	_narrow_p1()
+	for action in InputMap.get_actions():
+		if not String(action).begins_with("ui_"): Input.action_release(action)
+	for member in members:
+		_make_actions(int(member.index), 2147483647 if member.get("disconnected", false) else int(member.device))
+
 # Consuming an event does not clear Input's already updated polled gameplay actions.
 func _release_gameplay(e: InputEvent, prefix: String = ""):
 	for action in InputMap.get_actions():
@@ -296,8 +312,11 @@ func _make_actions(index: int, device: int):
 		var n := String(a)
 		if n.begins_with("ui_") or _local_action(n): continue
 		var mine := StringName(pre + n)
-		if InputMap.has_action(mine): InputMap.erase_action(mine)
+		if InputMap.has_action(mine):
+			Input.action_release(mine)
+			InputMap.erase_action(mine)
 		InputMap.add_action(mine, InputMap.action_get_deadzone(a))
+		Input.action_release(mine)  # an erased action can retain polled state when its seat is reused
 		for e in InputMap.action_get_events(a):
 			if e is InputEventJoypadButton or e is InputEventJoypadMotion:
 				var d: InputEvent = e.duplicate()
@@ -307,7 +326,9 @@ func _make_actions(index: int, device: int):
 func _drop_actions(index: int):
 	var pre := "p%d_" % index
 	for a in InputMap.get_actions():
-		if String(a).begins_with(pre): InputMap.erase_action(a)
+		if String(a).begins_with(pre):
+			Input.action_release(a)
+			InputMap.erase_action(a)
 
 # --- joining ----------------------------------------------------------------------------------------------------
 
@@ -435,6 +456,10 @@ func _close_guest_wardrobe():
 func _wardrobe_foreign_input(event: InputEvent):
 	if not (event is InputEventJoypadButton or event is InputEventJoypadMotion): return
 	_release_gameplay(event)
+	if _reconnect_member(event): return
+	if host_device() < 0 and event.device not in _pads() and _intentional_pad(event):
+		_claim_host(event.device)
+		return
 	# Other controllers may explicitly join and wait their turn without editing this rider.
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START:
 		if event.device != host_device() and event.device not in _pads() and why_not() == "":
@@ -651,6 +676,8 @@ func _refresh_join():
 	cam.text = "Shared camera (one view for everyone)"
 	var camera_party := main.get_node_or_null("Party")
 	var party_views: bool = camera_party != null and camera_party.engaged()
+	if party_views and camera_party.state.get("kind","")=="greenville_race":
+		cam.disabled=true;cam.text="City racing · Separate follow views"
 	cam.button_pressed = camera_party.camera_view() == "shared" if party_views else shared
 	cam.toggled.connect(func(on):
 		if party_views: camera_party.set_camera_view("shared" if on else "split")
@@ -676,9 +703,43 @@ func _party_join() -> bool:
 	var party := main.get_node_or_null("Party") if main else null
 	return party != null and (party.engaged() or is_instance_valid(party.panel))
 
+func _reconnect_member(event: InputEvent) -> bool:
+	if not event is InputEventJoypadButton or not event.pressed or event.button_index != JOY_BUTTON_START:
+		return false
+	var device: int = event.device
+	if device < 0 or device == host_device() or _choosers.has(device) or members.any(func(member): return int(member.device) == device and not member.get("disconnected", false)):
+		return false
+	# Matching an old device ID is unambiguous, even when several pads went
+	# away together. An unfamiliar pad first restores missing P1; otherwise it
+	# replaces the oldest waiting guest without changing that rider's seat/look.
+	var waiting: Array = members.filter(func(member): return member.get("disconnected", false) and int(member.device) == device)
+	if waiting.is_empty():
+		if host_device() < 0: return false
+		waiting = members.filter(func(member): return member.get("disconnected", false))
+	if waiting.is_empty(): return false
+	var member: Dictionary = waiting[0]
+	var previous_device: int = member.device
+	member.device = device
+	member.disconnected = false
+	_make_actions(member.index, device)
+	# A title/loading join is restored later by device, so the queued crew
+	# must follow the replacement rather than resurrecting an old controller.
+	for entry: Dictionary in get_tree().get_meta("coop_pending", []):
+		if int(entry.device) == previous_device: entry.device = device
+	if _wardrobe_index == int(member.index) and is_instance_valid(guest_wardrobe):
+		guest_wardrobe.pad_device = device
+	member.note = "Controller reconnected · Back to the adventure"
+	member.note_t = 3.0
+	_publish_pads()
+	_release_gameplay(event)
+	_refresh_join()
+	get_viewport().set_input_as_handled()
+	return true
+
 func _input(e: InputEvent):
 	if not (e is InputEventJoypadButton or e is InputEventJoypadMotion): return
 	var dev: int = e.device
+	if _reconnect_member(e): return
 	if host_device() < 0 and dev not in _pads() and _intentional_pad(e):
 		_claim_host(dev)
 		if get_node("/root/ControllerUI").blocks_gameplay(): _release_gameplay(e)
@@ -755,7 +816,8 @@ func _input(e: InputEvent):
 		if index < 0 or members.size() + _choosers.size() + 1 >= max_players(): return
 		_release_gameplay(e)
 		if _party_join():
-			_join_with_wardrobe(dev, 0)
+			join(dev, 0)
+			main.msg = "Controller paired · Customize your rider from your crew card"
 			get_viewport().set_input_as_handled()
 			return
 		_choosers[dev] = {"index": index, "sel": 0, "choices": _slot_choices(), "btn": e.button_index, "t": Time.get_ticks_msec()}
@@ -917,13 +979,13 @@ func _physics_process(dt: float):
 	for m in members:
 		var r: Node3D = m.rider
 		if not is_instance_valid(r): continue
-		r.set_physics_process(not main.travel_pending)
+		r.set_physics_process(not main.travel_pending and (competing or not m.get("disconnected",false)))
 		if jumped:
 			_place_beside(r, m.index)
 			continue
 		var d := Vector2(r.global_position.x - at.x, r.global_position.z - at.z).length()
 		var xz := Vector2(r.global_position.x, r.global_position.z)
-		if not FOCUS.contains(xz):  # the world's edge: back inside, calmly
+		if not competing and not FOCUS.contains(xz):  # Party venues own their own bounds.
 			var back := FOCUS.nearest(xz, 12.0)
 			r.global_position = main.ground(back) + Vector3.UP * 0.1
 			r.velocity = Vector3.ZERO
@@ -1041,6 +1103,7 @@ func _ensure_layer():
 	_layer = CanvasLayer.new()
 	_layer.name = "SplitViews"
 	_layer.layer = -1  # under the HUD (2), main's ui (1) and every menu
+	_layer.visible = _split  # loading/shared mode can create views before the first split transition
 	add_child(_layer)
 	_views = Control.new()
 	_views.name = "Views"
@@ -1235,6 +1298,11 @@ func _split_fx_recheck():  # a quality change while split (env.apply) turned the
 # Terrain3D's collision follows one camera (player 1's). A co-op rider beyond it gets a 33 x 33 m HeightMapShape3D
 # from the same heights (holes where the terrain has them: the Falls gorge has its own colliders), rebuilt as it rides.
 func _ground_patch(m: Dictionary, r: Node3D, d_p1: float):
+	if main.has_method("fantasy_venue") and main.fantasy_venue():
+		if _patches.has(int(m.index)):
+			if is_instance_valid(_patches[int(m.index)]): _patches[int(m.index)].queue_free()
+			_patches.erase(int(m.index))
+		return
 	var idx: int = m.index
 	var body: StaticBody3D = _patches.get(idx)
 	if d_p1 < PATCH_FROM:
@@ -1250,12 +1318,16 @@ func _ground_patch(m: Dictionary, r: Node3D, d_p1: float):
 	var data := PackedFloat32Array()
 	data.resize(n * n)
 	var holes = t.t3d.data if t.get("t3d") != null and t.t3d.get("data") != null else null
+	var competition: Node=main.get_node_or_null("Party")
+	var grounded_match: bool=competition!=null and competition.engaged() and competition.state.get("kind","") in ["trail_sprint","soccer","baseball","greenville_race"]
+	var use_trail: bool=grounded_match and (competition.state.kind=="trail_sprint" or (competition.state.kind=="greenville_race" and competition.state.course=="unity"))
 	for z in n:
 		for x in n:
 			var wx := c.x + float(x - n / 2)
 			var wz := c.y + float(z - n / 2)
 			var h: float = t.height(wx, wz)
-			if holes and holes.has_method("get_control_hole") and holes.get_control_hole(Vector3(wx, 0.0, wz)): h = NAN
+			if grounded_match and w.has_method("ground_y"): h=w.ground_y(Vector2(wx,wz),use_trail,false,r.global_position.y)
+			elif holes and holes.has_method("get_control_hole") and holes.get_control_hole(Vector3(wx, 0.0, wz)): h = NAN
 			data[z * n + x] = h if is_finite(h) else NAN
 	if not is_instance_valid(body):
 		body = StaticBody3D.new()
@@ -1379,6 +1451,14 @@ func _line_of(m: Dictionary, short := false) -> String:
 	var party := main.get_node_or_null("Party") if main else null
 	if party and party.engaged():
 		return "P%d\n%s" % [m.index, party.rider_status(m.rider)]
+	var story: Node=main.get_node_or_null("StoryCoop") if main else null
+	if story and story.shared():
+		var objective: Dictionary=story.guidance()
+		if not objective.is_empty():
+			var task: String=str(objective.get("objective","Follow the host"))
+			var limit: int=50 if short else 72
+			if task.length()>limit: task=task.left(limit-3)+"..."
+			return "P%d · %d Bucks\n%s\n%s" % [m.index,_bucks_of(m),task,"Everyone can help" if objective.get("can_help",false) else "Player 1 leads this activity"]
 	if short:  # b51: a quarter view (640 x 400 on a Deck)
 		return "P%d · %s · %d Bucks" % [m.index, "Guest" if m.slot == 0 else "Slot %d" % m.slot, _bucks_of(m)]
 	var who := "Player %d · Guest" % m.index if m.slot == 0 else "Player %d · Slot %d" % [m.index, m.slot]
@@ -1392,7 +1472,7 @@ func _tick_pills():
 	var waiting: bool = get_node("/root/ControllerUI").blocks_gameplay() or (main.cutscenes and main.cutscenes.active())
 	for m in members:
 		m.note_t = maxf(0.0, float(m.get("note_t", 0.0)) - dt)
-		var note := String(m.get("note", "")) if m.note_t > 0.0 else ""
+		var note := "Controller disconnected · Press Start to reconnect" if m.get("disconnected",false) else String(m.get("note", "")) if m.note_t > 0.0 else ""
 		if note == "" and waiting: note = "Player 1 has the floor. Back in a moment."
 		if m.get("view") and is_instance_valid(m.view.box) and m.view.box.has_node("Pill"):
 			m.view.box.get_node("Pill/Text").text = _line_of(m, m.view.box.size.x < 760.0)

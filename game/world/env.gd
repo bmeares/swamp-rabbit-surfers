@@ -168,12 +168,19 @@ static func effective_quality(q: String, gb := -1.0) -> String:
 static func ultra_note(gb := -1.0) -> String:  # the Settings line under Quality ("" when Ultra is available)
 	return ""
 
+# Web exports omit RenderingDevice and adapter-type APIs entirely; avoid static references
+# so the shared script also compiles in the browser engine.
+static func _integrated_gpu() -> bool:
+	if not RenderingServer.has_method("get_video_adapter_type") or not ClassDB.class_exists("RenderingDevice"):
+		return false
+	return int(RenderingServer.call("get_video_adapter_type")) == ClassDB.class_get_integer_constant("RenderingDevice", "DEVICE_TYPE_INTEGRATED_GPU")
+
 static func save_quality(q: String):  # keep the other settings (Audio's volume sliders)
 	var cur = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else {}
 	if not cur is Dictionary:
 		cur = {}
 	cur.quality = q
-	if OS.has_feature("mobile") or (_desktop() and RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU):
+	if OS.has_feature("mobile") or (_desktop() and _integrated_gpu()):
 		cur.perf_low_20260928 = true
 	FileAccess.open(SETTINGS, FileAccess.WRITE).store_string(JSON.stringify(cur))
 	renderer_for(q)
@@ -231,7 +238,7 @@ static func renderer_of(q: String) -> String:
 static func first_launch_tier() -> bool:
 	if not _desktop() or has_quality():
 		return false
-	var integrated := RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
+	var integrated := _integrated_gpu()
 	var name := RenderingServer.get_video_adapter_name() + " " + RenderingServer.get_video_adapter_vendor()
 	if not integrated or name.to_lower().contains("apple"):
 		return false

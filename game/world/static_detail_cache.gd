@@ -1,0 +1,175 @@
+extends RefCounted
+# Portable authored geometry, cooked from the real builders. Runtime-only
+# registrations are restored explicitly; live landmark streaming stays outside.
+const VERSION := 1
+const MANIFEST := "res://data/static_detail_cache.json"
+const DIRECTORY := "res://assets/world/static_detail"
+const INPUTS := ["res://world/static_detail_cache.gd", "res://world/falls_district.gd", "res://world/paperclip.gd",
+	"res://world/downtown_plaza_details.gd", "res://world/west_end.gd", "res://world/camperdown_plaza.gd",
+	"res://world/canopy.gd", "res://world/canopy.gdshader", "res://world/falls_bank.gdshader", "res://world/falls_snow.gdshader",
+	"res://world/falls_cascade.gdshader", "res://world/tex_alias.gd", "res://data/terrain_tex.bin",
+	"res://assets/v2/foliage/canopy/shrub_round.glb", "res://assets/v3/falls_core.glb", "res://assets/v2/downtown/downtown_catalog.json",
+	"res://data/railbed.json", "res://data/landmark_bounds.json", "res://data/texture_alias.json", "res://world/deck_clean.gd",
+	"res://world/focus.gd", "res://world/bridge_timber.gdshader", "res://world/falls_brick.gdshader",
+	"res://world/landmark_skirts.gd", "res://world/landmark_signs.gd", "res://world/honor_plaza.gd"]
+const REQUIRED := ["res://world/world_builder.gd", "res://world/terrain.gd", "res://data/world.json", "res://data/landmarks.json",
+	"res://data/falls_district.json", "res://data/heightmap_4m.bin", "res://data/heightmap_4m.rgba.bin", "res://data/path_grade.json"]
+var quality := ""
+var cook_dir := ""
+var manifest_path := MANIFEST
+var profile := {}
+var io := {}
+var worker := -1
+var records := {}
+var stats := {"loaded": [], "missed": [], "context_rejected": [], "context_filtered": [], "load_ms": 0.0}
+
+func begin(q: String, density: float, enabled: bool, target := "", runtime_profile: Dictionary={}) -> void:
+	quality = q
+	cook_dir = target
+	profile=runtime_profile.duplicate(true)
+	if not enabled or not target.is_empty() or "--no-static-detail-cache" in OS.get_cmdline_user_args(): return
+	if OS.has_feature("web") or OS.has_feature("mobile") or RenderingServer.get_current_rendering_method()=="gl_compatibility":
+		io.reason="renderer platform";return
+	if not load("res://world/canopy.gd").on():
+		io.reason="canopy override";return
+	worker = WorkerThreadPool.add_task(_validate.bind(manifest_path,q,density,io,profile),false,"authored detail signature")
+
+static func _validate(path: String, q: String, density: float, out: Dictionary, expected_profile: Dictionary={}) -> void:
+	var started:=Time.get_ticks_usec()
+	var data=JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	if not data is Dictionary or int(data.get("version",0)) != VERSION:
+		out.reason="missing manifest";return
+	var recipe: Dictionary=data.get("qualities",{}).get(q,{})
+	if recipe.is_empty() or not is_equal_approx(float(recipe.get("density",-1.0)),density):
+		out.reason="quality recipe";return
+	if not expected_profile.is_empty() and recipe.get("profile",{})!=expected_profile:
+		out.reason="runtime profile";return
+	for source: String in INPUTS+REQUIRED:
+		if not data.get("inputs",{}).has(source): out.reason="incomplete signature: "+source;return
+	for key: String in ["falls_district","bank_rails","plazas"]:
+		if not recipe.get("scenes",{}).has(key): out.reason="incomplete authored recipe: "+key;return
+	var bootstrap=JSON.parse_string(FileAccess.get_file_as_string("res://data/bootstrap/manifest.json")) if FileAccess.file_exists("res://data/bootstrap/manifest.json") else {}
+	for source: String in data.get("inputs",{}):
+		var actual:=FileAccess.get_md5(source) if FileAccess.file_exists(source) else str(bootstrap.get("files",{}).get(source,""))
+		if actual.is_empty() or actual != str(data.inputs[source]):
+			out.reason="source changed: "+source;return
+	for key: String in recipe.get("scenes",{}):
+		var record: Dictionary=recipe.scenes[key]
+		if not FileAccess.file_exists(str(record.get("path",""))) or FileAccess.get_md5(record.path) != str(record.get("md5","")):
+			out.reason="cooked scene changed: "+key;return
+	out.scenes=recipe.scenes
+	out.validation_ms=(Time.get_ticks_usec()-started)/1000.0
+
+func finish_read() -> void:
+	if worker >= 0:
+		WorkerThreadPool.wait_for_task_completion(worker);worker=-1
+
+func fetch(key: String, host: Node) -> Dictionary:
+	finish_read()
+	if not io.get("scenes",{}).has(key):
+		stats.missed.append(key);return {}
+	var started:=Time.get_ticks_usec()
+	# Resources must be local to this world: snow/night changes cannot mutate a
+	# second scene or persist across another title -> Party launch.
+	var packed=ResourceLoader.load(io.scenes[key].path,"PackedScene",ResourceLoader.CACHE_MODE_IGNORE)
+	if not packed is PackedScene: stats.missed.append(key);return {}
+	var bundle: Node=packed.instantiate()
+	var state: Dictionary=bundle.get_meta("state",{})
+	# The procedural district adds this connector only when the first view has
+	# already streamed in its water source. Preserve that exact build context;
+	# a distant venue omits only the five connector nodes before physics setup.
+	if key=="falls_district" and host.has_method("falls_bench_register"):
+		var cooked_water:=bundle.find_child("Reedy_upstream_join",true,false)!=null
+		var live_water:=host.find_child("water",true,false)!=null
+		if not cooked_water and live_water:
+			bundle.free();stats.missed.append(key);stats.context_rejected.append(key+": water source");return {}
+		if cooked_water and not live_water:
+			for child_name: String in ["Reedy_upstream_join","Reedy_upstream_bed","Reedy_upstream_bed_collision","Reedy_upstream_shores","Reedy_upstream_shore_collision"]:
+				var child:=bundle.find_child(child_name,true,false)
+				if child: child.free()
+			state=state.duplicate(true)
+			state.stats=state.get("stats",{}).duplicate(true)
+			state.stats.colliders=maxi(0,int(state.stats.get("colliders",0))-2)
+			stats.context_filtered.append(key+": upstream water")
+	var nodes: Array=[]
+	for child: Node in bundle.get_children():
+		_clear_owners(child);bundle.remove_child(child);host.add_child(child);nodes.append(child)
+	bundle.free()
+	stats.loaded.append(key);stats.load_ms+=(Time.get_ticks_usec()-started)/1000.0
+	return {"nodes":nodes,"state":state}
+
+static func _clear_owners(node: Node) -> void:
+	node.owner=null
+	for child: Node in node.get_children(): _clear_owners(child)
+
+static func _owners(node: Node, root: Node, source: Node) -> void:
+	for group: StringName in source.get_groups():
+		if node.is_in_group(group): node.remove_from_group(group)
+		node.add_to_group(group,true)
+	for index in node.get_child_count():
+		var child:=node.get_child(index)
+		child.owner=root;_owners(child,root,source.get_child(index))
+
+func record(key: String, nodes: Array, state: Dictionary={}) -> void:
+	if cook_dir.is_empty(): return
+	var bundle:=Node3D.new();bundle.name="AuthoredDetail"
+	bundle.set_meta("state",state)
+	for original: Node in nodes:
+		# No scripts or signal closures from a live builder are baked. Static
+		# native properties, shared resources, hierarchy and group membership are.
+		var copy: Node=original.duplicate(Node.DUPLICATE_GROUPS)
+		bundle.add_child(copy);copy.owner=bundle;_owners(copy,bundle,original)
+	var packed:=PackedScene.new()
+	var path:=cook_dir.path_join(quality.to_lower()+"_"+key+".scn")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(cook_dir))
+	var error:=packed.pack(bundle)
+	if error == OK: error=ResourceSaver.save(packed,path,ResourceSaver.FLAG_COMPRESS)
+	bundle.free()
+	if error != OK:
+		push_error("Could not cook authored detail: "+path);return
+	records[key]={"path":path,"md5":FileAccess.get_md5(path)}
+
+static func bind_falls(world: Node, nodes: Array, state: Dictionary) -> void:
+	world.trail_index()
+	world.falls_bench_register(state.get("bench_segs",[]))
+	world.stats.falls_district=state.get("stats",{}).duplicate(true)
+	var bank: ShaderMaterial=state.get("bank_mat")
+	if bank:
+		# Runtime Terrain3D textures are shared with its own layers, rather than
+		# embedding renderer-specific ImageTextures from the baking machine.
+		var binder: Node=load("res://world/falls_district.gd").new()
+		binder.terrain=world;binder.mats={"bank":bank};binder._bank_textures();binder.free()
+	for node: Node in nodes:
+		var shrubs:=node.find_child("garden_shrub_beds",true,false) as MultiMeshInstance3D
+		if shrubs and shrubs.material_override is ShaderMaterial and shrubs.material_override.has_meta("canopy_sp"):
+			var canopy: Script=load("res://world/canopy.gd")
+			shrubs.material_override=canopy.material(canopy.src("res://assets/v2/foliage/shrub_round.glb"),"")
+		var join:=node.find_child("Reedy_upstream_join",true,false) as MeshInstance3D
+		if join:
+			var water:=world.find_child("water",true,false) as MeshInstance3D
+			if water and water.material_override: join.material_override=water.material_override
+
+class NightBinding:
+	extends Node
+	var environment: Node
+	var glow: ShaderMaterial
+	var fabric: StandardMaterial3D
+	func update() -> void:
+		if not is_instance_valid(environment): return
+		var day: float=1.0-smoothstep(18.0,20.5,environment.hour) if environment.hour>12 else smoothstep(5.0,7.5,environment.hour)
+		if glow: glow.set_shader_parameter("night",1.0-day)
+		if fabric: fabric.emission_energy_multiplier=(1.0-day)*.40
+	func _exit_tree() -> void:
+		if is_instance_valid(environment) and environment.changed.is_connected(update): environment.changed.disconnect(update)
+
+static func bind_plaza(world: Node, nodes: Array) -> void:
+	var environment: Node=world.get_parent().get("env") if world.get_parent() else null
+	if environment == null: return
+	for node: Node in nodes:
+		if node.name != "CamperdownPlaza": continue
+		var binding:=NightBinding.new();binding.environment=environment
+		var bobbins:=node.find_child("Common_Thread_illuminated_bobbins",true,false) as MeshInstance3D
+		var shades:=node.find_child("GuildWorks_fabric_shades",true,false) as MeshInstance3D
+		if bobbins: binding.glow=bobbins.material_override as ShaderMaterial
+		if shades: binding.fabric=shades.material_override as StandardMaterial3D
+		node.add_child(binding);environment.changed.connect(binding.update);binding.update()

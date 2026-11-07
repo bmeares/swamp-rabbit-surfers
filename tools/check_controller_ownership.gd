@@ -18,6 +18,7 @@ class Host extends Node3D:
 	var party_session := false
 	var SAVE := "user://slot_1.json"
 	var save := {}
+	var msg := ""
 	var menus := MenuStub.new()
 	var coop: Node
 	var map = null
@@ -124,7 +125,12 @@ func run():
 	check(coop.members.size()==2 and coop.members[1].device==7 and coop.members[1].slot==0 and coop._choosers.is_empty(),"Party Start joins a guest immediately without a slot chooser")
 	await process_frame
 	await process_frame
-	check(is_instance_valid(coop.guest_wardrobe) and coop.guest_wardrobe.pad_device==7,"Party guest owns its optional wardrobe")
+	check(not is_instance_valid(coop.guest_wardrobe),"Party guest enters the shared crew without a forced wardrobe")
+	# The optional guest-owned editor remains available separately from pairing.
+	coop._wardrobe_queue.append(int(coop.members[1].index))
+	coop._open_next_wardrobe()
+	await process_frame
+	check(is_instance_valid(coop.guest_wardrobe) and coop.guest_wardrobe.pad_device==7,"explicit optional wardrobe belongs to its guest controller")
 	await tap(7,JOY_BUTTON_B)
 	check(not is_instance_valid(coop.guest_wardrobe),"guest keeps the default look before returning to shared menus")
 	var host_rider := Rider.new()

@@ -272,6 +272,7 @@ func _life_inside_mine() -> bool:
 	return life != null and life.inside and str(life.current.get("id", "")) == HOME_ID and is_instance_valid(room)
 
 func _slow_tick():
+	if main.get("party_session")==true or preload("res://party/input_guard.gd").competition_active(main): return
 	if main.get("world_ready") == false and main.get_node_or_null("World") == null: return
 	_restore_gifts()
 	if not has_key() and _key_due(): grant_key("free_play" if main.free_play() else "mike")
@@ -288,6 +289,7 @@ func _slow_tick():
 		state().key_seen = true
 
 func _quiet() -> bool:
+	if main.get("party_session")==true or preload("res://party/input_guard.gd").competition_active(main): return false
 	if main.me() == null or main.begin_pending or main.travel_pending: return false
 	if main.menus and main.menus.title_ui != null: return false
 	if main.cutscenes and main.cutscenes.active(): return false
@@ -1593,6 +1595,9 @@ func _trophy_met(t: Dictionary) -> bool:
 	return false
 
 func _check_trophies():
+	if main.get("party_session")==true: return
+	var party=main.get_node_or_null("Party")
+	if party and party.engaged(): return
 	var h := state()
 	for it in data.items:
 		if not it.has("trophy") or str(it.id) in h.trophies or str(it.trophy.kind) == "home": continue

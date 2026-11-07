@@ -234,7 +234,10 @@ func _process(dt):
 		if main.map.visible: route_map.queue_redraw()
 	var p = main.me()
 	if not beacon.is_inside_tree(): return
-	var showing: bool = not preload("res://party/input_guard.gd").competition_active(main) and not main.save.get("mission_guidance_hidden",false) and p != null and main.menus.title_ui == null and not get_tree().paused and not main.free_play() and not main.lifestyle.inside and main.lifestyle.concert_return.is_empty() and not ControllerUI.blocks_gameplay() and not (main.world_missions and main.world_missions.arena and main.world_missions.arena.active()) and not (onboarding and onboarding.stage == "welcome")
+	var story: Node=main.get_node_or_null("StoryCoop")
+	var shared: Dictionary=story.guidance() if story and story.guest() else {}
+	var following_host: bool=not shared.is_empty()
+	var showing: bool = not preload("res://party/input_guard.gd").competition_active(main) and not main.save.get("mission_guidance_hidden",false) and p != null and main.menus.title_ui == null and not get_tree().paused and (following_host or not main.free_play()) and not main.lifestyle.inside and main.lifestyle.concert_return.is_empty() and not ControllerUI.blocks_gameplay() and not (main.world_missions and main.world_missions.arena and main.world_missions.arena.active()) and not (onboarding and onboarding.stage == "welcome")
 	_tick_peek(dt, showing)
 	_tick_objective(dt, showing)
 	if is_instance_valid(road_arrows): road_arrows.visible = showing
@@ -243,16 +246,16 @@ func _process(dt):
 	if not showing:
 		task_progress.visible = false
 		return
-	if main.content == null: return  # b36: a co-op client without content (main._start) has no missions to guide
-	var progress:Dictionary=main.world_missions.guidance_progress() if main.world_missions and main.world_missions.has_method("guidance_progress") else {}
+	if main.content == null and not following_host: return
+	var progress:Dictionary={"visible":float(shared.get("progress",-1))>=0,"max":1.0,"value":float(shared.get("progress",0)),"label":str(shared.get("progress_label",""))} if following_host else main.world_missions.guidance_progress() if main.world_missions and main.world_missions.has_method("guidance_progress") else {}
 	task_progress.visible=progress.get("visible",false);progress_label.visible=task_progress.visible
 	if task_progress.visible:
 		task_progress.max_value=maxf(1,progress.get("max",1));task_progress.value=progress.get("value",0);progress_label.text=progress.get("label","")
 	timer -= dt
 	if timer <= 0:
 		timer = .25
-		var next_summary: String = main.content.mission_text()
-		var next_key := _objective_key(next_summary)
+		var next_summary: String = "Co-op · %s\n%s" % [str(shared.get("title","Shared adventure")),str(shared.get("objective","Follow the host"))] if following_host else main.content.mission_text()
+		var next_key: String = "coop:%s:%d:%s" % [str(shared.get("id","")),int(shared.get("step",-1)),str(shared.get("objective",""))] if following_host else _objective_key(next_summary)
 		if next_key!=objective_key:
 			peek()
 		objective_key = next_key
@@ -260,15 +263,20 @@ func _process(dt):
 		var lines := summary.split("\n", true, 1)
 		heading.text = lines[0]
 		card.text = short_objective(lines[1] if lines.size() > 1 else lines[0])
-		var marks: Array = main.content.story_marks()
 		target = Vector3.INF
 		near_action = "Meet here"
-		if not marks.is_empty():
-			near_action = marks[0].get("near_action", "Meet here")
-			var at: Vector2 = marks[0].xz
-			target = marks[0].get("position", main.ground(at))
-			for npc in main.content.npcs.values():
-				if at.distance_squared_to(Vector2(npc.position.x, npc.position.z)) < 1: target = npc.global_position
+		if following_host:
+			var point: Array=shared.get("target",[])
+			if point.size()==3: target=Vector3(point[0],point[1],point[2])
+			near_action="Help here" if shared.get("can_help",false) else "Wait for the host"
+		else:
+			var marks: Array = main.content.story_marks()
+			if not marks.is_empty():
+				near_action = marks[0].get("near_action", "Meet here")
+				var at: Vector2 = marks[0].xz
+				target = marks[0].get("position", main.ground(at))
+				for npc in main.content.npcs.values():
+					if at.distance_squared_to(Vector2(npc.position.x, npc.position.z)) < 1: target = npc.global_position
 	if not target.is_finite():
 		if is_instance_valid(road_arrows): road_arrows.hide()
 		arrows.clear()
@@ -314,6 +322,8 @@ func _process(dt):
 # b40 UX: J / D-pad up ("quest_log") re-peeks the mission card instead of the legacy quest-log text panel, so "what's
 # next" lives in one place. content.gd calls this first; false (free play, no card) keeps the old log toggle there.
 func on_quest_log() -> bool:
+	var story: Node=main.get_node_or_null("StoryCoop") if main else null
+	if story and story.guest() and story.shared(): peek();return true
 	if main == null or main.free_play() or main.content == null: return false
 	if main.save.get("mission_guidance_hidden", false):
 		main.save["mission_guidance_hidden"] = false
@@ -338,7 +348,8 @@ func _tick_peek(dt: float, showing: bool):
 	card.visible = panel.visible
 
 func _draw_route():
-	if main.free_play() or road.path.size()<2: return
+	var story: Node=main.get_node_or_null("StoryCoop")
+	if (main.free_play() and not (story and story.guest() and story.shared())) or road.path.size()<2: return
 	var pixels := PackedVector2Array()
 	for point in road.path: pixels.append(main.map.to_map(point))
 	route_map.draw_polyline(pixels,Color("123e47"),8,true)
@@ -552,6 +563,8 @@ func _objective_key(fallback:String) -> String:
 # or when nothing is active or offered. Keys: title, giver, objective, step_text, progress (0..1, or -1), progress_label,
 # state ("active" / "next").
 func mission_summary() -> Dictionary:
+	var story: Node=main.get_node_or_null("StoryCoop") if main else null
+	if story and story.guest() and story.shared(): return story.guidance()
 	if main == null or main.content == null or main.free_play(): return {}
 	var c = main.content
 	var quests: Dictionary = c.st().get("quests", {})

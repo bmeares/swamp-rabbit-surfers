@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Build the slim inner-city web project ("web asset tier") that the Web export preset packs.
+"""Stage a WebGL project; --full-content preserves the native world and gameplay.
 
     python3 game/web/build_stage.py [--out build/b4-web-godot/_stage] [--simplify] [--keep-cache]
     then, in the stage:  godot --headless --path <stage> --import ; godot --headless --path <stage> --export-release Web ../index.html
     (game/web/export_web.sh does all of it, then brotli/gzip-compresses and adds serve.py)
 
 Why a staged copy: Godot has no per-preset texture size cap, glb decimation or data cropping, and the web build must
-stay near 100 MB.  The stage hard-links the game's code and unchanged assets (never write through a link: write_new),
+may use smaller textures. With --full-content it keeps the original world and catalogs.
+The stage hard-links the game's code and unchanged assets (never write through a link: write_new),
 then applies the web tier:
 
   * inner-city bbox (Falls Park, Downtown, RiverPlace, West End, Unity Park, SRT to Unity Park, Cleveland Park + zoo):
@@ -206,10 +207,18 @@ def trim_rasters(dd):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(ROOT, "build", "b4-web-godot", "_stage"))
+    ap.add_argument("--full-content", action="store_true", help="keep the complete native world, music and content; resize textures for WebGL")
     ap.add_argument("--simplify", action="store_true", help="run gltfpack on heavy glbs (slow first time)")
     ap.add_argument("--keep-cache", action="store_true", help="keep out/.godot (skip re-import)")
     args = ap.parse_args()
     out = os.path.abspath(args.out)
+    if args.full_content:
+        # Preserve the world and asset catalogs instead of applying the old inner-city crop.
+        global BBOX
+        focus = json.load(open(os.path.join(GAME, "data", "focus.json")))
+        points = [point for polygon in focus["polygons"] for point in polygon["outer"]]
+        BBOX = (min(p[0] for p in points), min(p[1] for p in points),
+                max(p[0] for p in points), max(p[1] for p in points))
     if os.path.isdir(out):
         for e in os.listdir(out):
             if e == ".godot" and args.keep_cache:
@@ -255,7 +264,7 @@ def main():
                 continue
             if (rel.endswith(SKIP_SUFFIX) and not rel[:-4].endswith((".gd", ".gdshader", ".gdshaderinc", ".tscn", ".tres"))) or f.endswith(".md5"):
                 continue
-            if any(rel.startswith(p) for p in SKIP_PREFIX):
+            if any(rel.startswith(p) for p in SKIP_PREFIX if not args.full_content or p in ("assets/v2/external", "assets/v2/pipeline", "data/buildings.json", "data/control_4m.bin")):
                 stats["skipped"] += 1
                 continue
             if top == "web" and not f.endswith((".gd", ".html")):
@@ -264,11 +273,11 @@ def main():
                     "_impostor" in f and not any(f.startswith(k) for k in KEEP_LEGACY_IMPOSTOR))):
                 stats["skipped"] += 1  # legacy per-season tree glbs / seasonal impostors: the PS2 trees (ps2/) tint per season
                 continue
-            if rel.startswith("assets/v2/downtown/") and (re.sub(r"(_lod1)?\.glb(\.import)?$", "", f) in d_drop_slugs
+            if not args.full_content and rel.startswith("assets/v2/downtown/") and (re.sub(r"(_lod1)?\.glb(\.import)?$", "", f) in d_drop_slugs
                                                           or re.sub(r"\.glb(\.import)?$", "", f) in d_drop_tiles):
                 stats["skipped"] += 1
                 continue
-            if rel.startswith("assets/v2/landmarks/") and landmark_dropped(f):
+            if not args.full_content and rel.startswith("assets/v2/landmarks/") and landmark_dropped(f):
                 stats["skipped"] += 1
                 continue
             jobs.append((os.path.join(dp, f), os.path.join(out, rel), rel))
@@ -289,6 +298,14 @@ def main():
                 txt = re.sub(r'^path\.etc2=.*\n', '', txt, flags=re.M)
                 txt = re.sub(r'"imported_formats": \[[^\]]*\]', '"imported_formats": ["s3tc_bptc"]', txt)
             write_new(dst, txt)
+        elif rel == "update/updater.gd":
+            # Native ABI 4 pins this bootstrap byte for byte. Web never mounts native
+            # updates, so keep its page copy separate from that immutable launcher.
+            text = open(src).read().replace("https://bmeares.com/greenville/update/", "https://swamprabbitsurfers.com/update/")
+            text = text.replace("bmeares.com/greenville/update", "swamprabbitsurfers.com")
+            text = text.replace('if OS.has_feature("web"):\n\t\tstatus = "This edition updates through its download page."',
+                                'if OS.has_feature("web"):\n\t\tstatus = "Reload this page to get the latest browser edition."')
+            write_new(dst, text)
         elif rel == "world/pipeline_warmup.gd":
             # web skips the warm-up at run time; keep the script compiling if a mid-edit tree has the strict-mode
             # "MeshInstance3D is Skeleton3D" test (a parse error that takes main.gd down with it)
@@ -336,27 +353,28 @@ def main():
             res = list(ex.map(run, simp))
         print("simplified %d glbs: %.1f MB -> %.1f MB" % (len(res), sum(a for a, b in res) / 1e6, sum(b for a, b in res) / 1e6))
 
-    # --- data tier
-    dd = os.path.join(out, "data")
-    dcat["buildings"] = d_keep_b
-    dcat["tiles"] = d_keep_t
-    write_new(os.path.join(out, "assets", "v2", "downtown", "downtown_catalog.json"), json.dumps(dcat))
-    # landmarks.json stays whole: main.gd looks landmarks up by id (door() = the Swamp Rabbit Cafe); world_builder skips those outside focus.json
-    x0, z0, x1, z1 = BBOX
-    ring = [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]
-    write_new(os.path.join(dd, "focus.json"), json.dumps({"version": 1, "coordinate_system": "world_xz_m",
-              "source": "web tier inner-city rectangle (game/web/build_stage.py)", "polygons": [{"outer": ring, "holes": []}]}))
+    if not args.full_content:
+        # --- data tier
+        dd = os.path.join(out, "data")
+        dcat["buildings"] = d_keep_b
+        dcat["tiles"] = d_keep_t
+        write_new(os.path.join(out, "assets", "v2", "downtown", "downtown_catalog.json"), json.dumps(dcat))
+        # landmarks.json stays whole: main.gd looks landmarks up by id (door() = the Swamp Rabbit Cafe); world_builder skips those outside focus.json
+        x0, z0, x1, z1 = BBOX
+        ring = [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]
+        write_new(os.path.join(dd, "focus.json"), json.dumps({"version": 1, "coordinate_system": "world_xz_m",
+                  "source": "web tier inner-city rectangle (game/web/build_stage.py)", "polygons": [{"outer": ring, "holes": []}]}))
 
-    subprocess.run([sys.executable, os.path.join(ROOT, "tools", "bake_landmark_bounds.py"), "--game", out], check=True)
-    trim_rasters(dd)
+        subprocess.run([sys.executable, os.path.join(ROOT, "tools", "bake_landmark_bounds.py"), "--game", out], check=True)
+        trim_rasters(dd)
 
     # --- project.godot
     pg = open(os.path.join(GAME, "project.godot")).read()
-    pg = pg.replace('config/features=PackedStringArray("4.7", "Mobile")', 'config/features=PackedStringArray("4.7", "GL Compatibility")')
+    pg = re.sub(r'config/features=PackedStringArray\("([^"]+)", "Mobile"\)', r'config/features=PackedStringArray("\1", "GL Compatibility")', pg)
     pg = pg.replace('renderer/rendering_method="mobile"', 'renderer/rendering_method="gl_compatibility"')
     pg = pg.replace('renderer/rendering_method.mobile="mobile"', 'renderer/rendering_method.mobile="gl_compatibility"')
     pg = re.sub(r'rendering_device/fallback_to_opengl3=true\n', '', pg)
-    pg = pg.replace("textures/vram_compression/import_etc2_astc=true", "textures/vram_compression/import_etc2_astc=false\ntextures/vram_compression/import_s3tc_bptc=true")
+    pg = pg.replace("textures/vram_compression/import_etc2_astc=true", "textures/vram_compression/import_etc2_astc=false")
     pg = pg.replace('boot_splash/image="res://ui/loading/unity_reedy_spring.png"\n', '')
     pg = pg.replace("[display]\n", "[display]\n\nwindow/dpi/allow_hidpi=false\n", 1)
     pg = re.sub(r'\[editor_plugins\]\n\nenabled=[^\n]*\n\n', '', pg)  # Terrain3D editor plugin: not in the web tier

@@ -34,6 +34,7 @@ game/addons/terrain_3d/**/*.dylib
 game/addons/terrain_3d/**/*.framework/
 game/addons/terrain_3d/**/*.wasm
 game/data/*.bin
+game/data/performance/*.bin
 game/data/vista_ring.vrg
 data/elevation/*.png
 data/geo/buildings.geojson
@@ -86,5 +87,21 @@ assets-src/wildlife/codex_original/
 assets-src/external/kaykit_city_builder_bits/
 # launch-cache chunks (regenerate: python3 tools/bake_launch_cache.py --write), source-only policy
 game/data/bootstrap/*.bsc
+game/data/bootstrap/*.bin
+game/data/bootstrap/*.lm
 *.mp3
 game/assets/characters/**/*.arrays.bin
+
+# Supplied Ben Lord recording: keep the shipped audio with its manifest.
+!game/assets/v3/audio/missions/liebestraume.ogg
+
+# b78 reproducible original Party score and standardized supplied recordings.
+!game/assets/v2/audio/party/boardwalk_bounce.ogg
+!game/assets/v2/audio/party/alleycat_shuffle.ogg
+!game/assets/v2/audio/party/cloud_candy.ogg
+!game/assets/v2/audio/party/ballpark_soda.ogg
+!game/assets/v3/audio/missions/gymnopedie.ogg
+!game/assets/v3/audio/greenville.ogg
+
+# Generated portable scene caches; backed up with release artifacts.
+game/assets/world/static_detail/

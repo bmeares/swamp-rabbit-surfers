@@ -100,7 +100,7 @@ func bind():
 		for q in pts:
 			lo = minf(lo, w.terrain.height(q.x, q.y))
 			r = r.expand(q)
-		_lakes.append([pts, r, lo + w.Y.water])
+		_lakes.append([pts, r, w.terrain.lake_level(pts)])
 
 func _lake_mesh(pts: PackedVector2Array):
 	var lo := INF
@@ -110,7 +110,7 @@ func _lake_mesh(pts: PackedVector2Array):
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)
 	for i in Geometry2D.triangulate_polygon(pts):
-		st.add_vertex(Vector3(pts[i].x, lo + ix.world.Y.water, pts[i].y))
+		st.add_vertex(Vector3(pts[i].x, ix.world.terrain.lake_level(pts), pts[i].y))
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = ix.world._water_mat()
@@ -359,14 +359,14 @@ func tick(dt: float):
 		if gy > q.surface - 1.0:
 			_exit(Vector3(here.x, gy + 0.05, here.y), false)
 			return
-	var throttle := Input.get_axis("move_back", "move_forward")
-	var steer := Input.get_axis("move_right", "move_left")
-	var sprint: bool = Input.is_action_pressed("sprint") and throttle > 0.1 and p.stamina > 0.0 and p.sprint_ready()
+	var throttle: float = p._iax("move_back", "move_forward")
+	var steer: float = p._iax("move_right", "move_left") * preload("res://player/feel_prefs.gd").turn_sensitivity()
+	var sprint: bool = p._ip("sprint") and throttle > 0.1 and p.stamina > 0.0 and p.sprint_ready()
 	p.sprinting = sprint
 	p.stamina = clampf(p.stamina + (-DRAIN if sprint else p.STAMINA_REGEN * 0.5 * p.regen_mult * p.gear_regen) * dt / p.stamina_rings, 0.0, 1.0)
 	p.speed = move_toward(p.speed, throttle * (SPRINT if sprint else STROKE) * (1.0 if throttle >= 0.0 else 0.5), 3.0 * dt)
 	p.rotation.y += deg_to_rad(TURN) * steer * dt
-	if Input.is_action_just_pressed("dive") and _dive_t <= 0.0:
+	if p._ijp("dive") and _dive_t <= 0.0:
 		_dive_t = _len("water/dive", DIVE_S)
 	_dive_t = maxf(0.0, _dive_t - dt)
 	var fwd := -p.global_transform.basis.z
@@ -375,7 +375,7 @@ func tick(dt: float):
 	# any bank or wall, the first dry spot within EXIT_REACH ahead is taken: stepped onto when it is under BANK_MAX
 	# above the water, climbed onto (the climb_out clip, a ledge grab) up to LEDGE_MAX; Jump climbs out at the nearest
 	# dry spot round you at once. Higher walls hold you in the water (never through them).
-	if Input.is_action_just_pressed("jump"):
+	if p._ip("jump"):
 		var ex := exit_spot(here, q.surface, Vector2.ZERO)
 		if ex != Vector3.INF:
 			_exit(ex, ex.y - q.surface > BANK_MAX * 0.5)
@@ -405,16 +405,16 @@ func tick(dt: float):
 	p._follow_cam(dt, Vector3(0, 2.5, 6.5))
 
 const LEDGE_MAX := 2.6   # m above the water a ledge grab still reaches
-const EXIT_REACH := 1.6  # m ahead (or round you, on Jump) searched for a dry spot
+const EXIT_REACH := 3.2  # m ahead (or round you, on Jump) searched for a dry spot
 
 # The first dry, walkable spot ahead (dir) or round you (dir ZERO) within EXIT_REACH: its ground (physics ray: the bank,
 # the falls model, a deck) at most LEDGE_MAX over the water, the spot not under water, clear to stand (a capsule test).
 # Vector3.INF when there is none.
 func exit_spot(here: Vector2, surf: float, dir: Vector2) -> Vector3:
-	var dirs: Array = [dir] if dir != Vector2.ZERO else range(16).map(func(k): return Vector2.from_angle(k * TAU / 16.0))
+	var dirs: Array = [dir, dir.rotated(-PI/6), dir.rotated(PI/6), dir.rotated(-PI/3), dir.rotated(PI/3)] if dir != Vector2.ZERO else range(24).map(func(k): return Vector2.from_angle(k * TAU / 24.0))
 	var best := Vector3.INF
 	for d: Vector2 in dirs:
-		for r in [0.5, 0.9, 1.3, EXIT_REACH]:
+		for r in [0.5, 0.9, 1.3, 1.8, 2.4, EXIT_REACH]:
 			var at: Vector2 = here + d * r
 			var qa := water_at(at)
 			if qa.depth >= SWIM_DEPTH * 0.8 and qa.kind != "none":
@@ -422,14 +422,14 @@ func exit_spot(here: Vector2, surf: float, dir: Vector2) -> Vector3:
 			var g: float = ix.ground_y(at, surf + LEDGE_MAX + 1.5)
 			if g - surf > LEDGE_MAX or g < surf - 1.0:
 				break
-			var spot := Vector3(at.x, g + 0.05, at.y) + Vector3(d.x, 0, d.y) * 0.35
+			# Test exactly the location we sampled: nudging past it could place feet in a wall.
+			var spot := Vector3(at.x, g + 0.05, at.y)
 			if not _clear(spot):
 				continue
 			if best == Vector3.INF or Vector2(spot.x, spot.z).distance_to(here) < Vector2(best.x, best.z).distance_to(here):
 				best = spot
 			break
-		if best != Vector3.INF and dir != Vector2.ZERO:
-			break
+
 	return best
 
 func _wall_ahead(here: Vector2, dir: Vector2, surf: float) -> bool:  # a wall / bank face within 0.8 m at the water line

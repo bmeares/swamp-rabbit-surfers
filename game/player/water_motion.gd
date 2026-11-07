@@ -24,7 +24,7 @@ static func install(animator: AnimationPlayer, skeleton: Skeleton3D):
 
 static func bake(skeleton: Skeleton3D, path: String, clip: String) -> Animation:
 	var animation := Animation.new()
-	animation.length = {"swim":1.25,"tread":2.0,"dive":1.4}[clip]
+	animation.length = {"swim":2.0,"tread":3.0,"dive":1.4}[clip]
 	animation.loop_mode = Animation.LOOP_NONE if clip == "dive" else Animation.LOOP_LINEAR
 	var rest := {}
 	var tracks := {}

@@ -1,6 +1,6 @@
 # Net autoload: co-op listen server for up to 8 riders (DESIGN.md "Multiplayer").
 # b51: friends join from the title (Play with Friends > Join a friend online); a game invites from Pause > Friends. b48 online (docs/CHECKPOINT-b48-online.md):
-# the main path is an online room through our relay (relay_peer.gd -> wss://bmeares.com/greenville/relay/): the host
+# the main path is an online room through our relay (relay_peer.gd -> wss://swamprabbitsurfers.com/relay/): the host
 # gets a 5-character room code, friends type it, no router setup. LAN stays as a fallback over ENet: its join code is
 # 6 Crockford base-32 characters = the host IPv4 (first octet from a small table, 24 bits verbatim), port 7777 UDP.
 # Both paths shake hands on the game version first (SceneMultiplayer auth) so mismatched builds get "Update to play".
@@ -21,7 +21,7 @@ const RACE_WINDOW := 15.0   # s: two riders starting the same activity this clos
 const CAFE_RACE_R := 80.0   # riders this close to the caller join the race to the Cafe
 const EVENTS := preload("res://events/events.gd")
 const RELAY := preload("res://net/relay_peer.gd")
-const RELAY_URL := "wss://bmeares.com/greenville/relay/"  # override: --relay=ws://... or SRS_RELAY_URL
+const RELAY_URL := "wss://swamprabbitsurfers.com/relay/"  # override: --relay=ws://... or SRS_RELAY_URL
 const ROOM_LEN := 5
 const PLAYER := preload("res://player/player.gd")
 
@@ -390,7 +390,10 @@ func _connect_room(r: String, generation := -1) -> Error:
 	_client_hooks()
 	return OK
 
+var _session_received := false
+
 func _client_hooks():
+	_session_received = false
 	_auth_on()
 	if not multiplayer.connected_to_server.is_connected(_on_joined):
 		multiplayer.connected_to_server.connect(_on_joined)
@@ -404,6 +407,15 @@ func _on_joined():
 	var m := main()
 	status = "Joined room %s" % room if room != "" else "Joined"
 	_patient(multiplayer.multiplayer_peer, 1)
+	# Resolve the host's session before begin() can save or choose the waiting UI.
+	# Some relay connections complete transport authentication without the Party marker.
+	var deadline := Time.get_ticks_msec() + 15000
+	while not _session_received and online() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	if not online(): return
+	if not _session_received:
+		_on_failed()
+		return
 	m.hello.rpc_id(1, m.save)
 	set_name_rpc.rpc_id(1, my_name)
 	if m.menus and m.menus.title_ui and m.has_method("begin") and not m.get("begin_pending"):
@@ -488,8 +500,9 @@ func _auth(id: int, data: PackedByteArray):
 			get_tree().create_timer(1.5).timeout.connect(func():
 				if online() and multiplayer.is_server() and id in sm.get_authenticating_peers(): sm.disconnect_peer(id))
 	elif s in ["ok", "ok:party"]:
-		if s == "ok:party": main()._enter_party_session(_join_context)
-		_join_context = {}
+		if s == "ok:party":
+			main()._enter_party_session(_join_context)
+			_join_context = {}
 		sm.complete_auth(1)
 	elif s.begins_with("update:"):
 		_mismatch = s.trim_prefix("update:")
@@ -537,13 +550,18 @@ func _on_gone(id: int):
 func _state() -> Dictionary:
 	var e: Node = main().env
 	var v := ev()
-	return {"hour": e.hour if e else 12.0, "day": e.day if e else 0, "season": e.season if e else "fall", "frozen": e.frozen if e else true,
+	return {"party_session":bool(main().get("party_session")),"hour": e.hour if e else 12.0, "day": e.day if e else 0, "season": e.season if e else "fall", "frozen": e.frozen if e else true,
 		"epoch": v.epoch if v else {}, "active": v.active if v else [], "banner": v.banner if v else "", "weather": v.weather if v else "clear",
 		"seed": crowd_seed, "names": names, "shared": v.shared if v else {},
 		"wx": get_node("/root/Weather").snapshot() if has_node("/root/Weather") else {}}
 
 @rpc("authority", "call_remote", "reliable")
 func world_state(s: Dictionary):
+	var m := main()
+	if m and bool(s.get("party_session",false)) and not m.party_session:
+		m._enter_party_session(_join_context)
+	_join_context = {}
+	_session_received = true
 	var e: Node = main().env if main() else null
 	if e:
 		e.day = int(s.day)
@@ -791,8 +809,6 @@ func _paint_party(o: Control):
 # b51: the title has no co-op fields of its own any more (menus.gd show_friends / show_join_friend). Back at the
 # title after a session ended, open "Join a friend" so the reason shows (CoopStatus).
 func _attach_title(menus: Node, t: Control):
-	if OS.has_feature("web"):
-		return  # web tier: slimmed build, no online play
 	t.set_meta("net", true)
 	if notice != "" and menus.has_method("show_join_friend"):
 		status = notice

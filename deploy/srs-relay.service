@@ -1,0 +1,21 @@
+[Unit]
+Description=Swamp Rabbit Surfers multiplayer relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=bmeares
+Group=bmeares
+WorkingDirectory=/srv/swamp-rabbit-surfers/relay
+ExecStart=/srv/swamp-rabbit-surfers/relay/venv/bin/python /srv/swamp-rabbit-surfers/relay/relay.py --host 127.0.0.1 --port 8770
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+MemoryMax=512M
+CPUQuota=100%
+
+[Install]
+WantedBy=multi-user.target

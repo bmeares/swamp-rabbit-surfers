@@ -79,6 +79,10 @@ var _knock_duration := KNOCK_DUR
 var _contact_push := Vector2.ZERO
 var _dive_t := 0.0
 var _dive_push := Vector2.ZERO
+var toybox_holder := ""
+var _toybox_throw_t := 0.0
+var _toybox_impulse := Vector3.ZERO
+var _toybox_saved_clip := ""
 var _hop_pulse := 0.0
 func grounded() -> bool:
 	return is_on_floor() or on_roof
@@ -297,6 +301,13 @@ const CLIPS = ["idle", "walk", "run", "sprint", "jump", "pedal", "coast", "skate
 const JETPACK_ROOT = Vector3(0, 1.12, 0.26)  # Codex: jetpack root in rider rest space, behind the torso (b36: +6 cm back so the ponytail shows under the helmet)
 const WHEEL_R = {"wheel_front": 0.34, "wheel_rear": 0.34, "wheel_L": 0.30, "wheel_R": 0.30}  # radius m (Codex)
 const GRAVITY = 9.8
+func gravity_acceleration() -> float:
+	if not party_stats.is_empty():
+		var party_main := get_node_or_null("/root/Main")
+		var party := party_main.get_node_or_null("Party") if party_main else null
+		if party and party.active() and party.has_method("venue_gravity"):
+			return GRAVITY * clampf(float(party.venue_gravity()), .3, 1.0)
+	return GRAVITY
 const SEAT_HIP = 0.58       # rider sit clip: pelvis above the rider root (Codex, as the plane seat)
 # Third-person rider camera (all tiers): pivot at hip height + 1.4 m, orbit distance by mode, pitch -25..+55 deg
 # (default +12, looking slightly down), FOV 65, a slight lead in the move direction, one spring-arm ray per physics
@@ -620,7 +631,7 @@ func _build_visual():
 		var sk := veh.find_children("*", "Skeleton3D", true, false)
 		veh_skel = sk.front() if sk else null
 		visual.add_child(veh)
-		if mode == "skates" and rider_skel and veh_skel:  # b40 MOVE: boots posed right after the rider's feet
+		if mode == "skates" and rider_skel and veh_skel and not rider_skel.skeleton_updated.is_connected(_skate_feet):  # connect once when reusing the rider rig
 			rider_skel.skeleton_updated.connect(_skate_feet)
 		var v1: String = VEHICLE % (vehicle_id + "_lod1")
 		if vpath.contains("/v2/") and ResourceLoader.exists(v1):  # Codex ~6k-tri bike / ebike beyond 40 m, like the rider
@@ -921,6 +932,8 @@ func knock(push: Vector2, side := 1.0):
 		contact_shove(response.push)
 		return
 	stop_trick()
+	var dive_pose:=get_node_or_null("PartyDivePose")
+	if dive_pose: dive_pose.finish()
 	_knock_duration=float(response.duration)
 	preload("res://party/bonks.gd").flop(self, push, _knock_duration)
 	_dive_t = 0.0
@@ -943,9 +956,37 @@ func contact_shove(push: Vector2):
 func dive(push: Vector2):
 	if mode != "walk" or parked or knock_t > 0.0 or party_locked: return
 	stop_trick()
-	_dive_t = .55
-	_dive_push = push.limit_length(10.0)
-	if is_multiplayer_authority(): velocity.y = maxf(velocity.y, 3.2)
+	_dive_t = 1.05
+	_dive_push = (push+Vector2(velocity.x,velocity.z)*.3).limit_length(13.0)
+	var old_pose := get_node_or_null("PartyDivePose")
+	if old_pose: old_pose.finish()
+	if is_instance_valid(visual):
+		var pose := preload("res://party/dive_pose.gd").new()
+		pose.name="PartyDivePose"; add_child(pose); pose.begin(visual,_dive_push,1.05)
+	if is_multiplayer_authority(): velocity=Vector3(_dive_push.x,maxf(velocity.y,4.2),_dive_push.y)
+
+func _dive_drive(dt: float):
+	_dive_t=maxf(0,_dive_t-dt)
+	throttle=0; sprinting=false
+	var landing:=is_on_floor() and velocity.y<=0
+	_dive_push=_dive_push.move_toward(Vector2.ZERO,dt*(10.0 if landing else 1.1))
+	velocity=Vector3(_dive_push.x,velocity.y-gravity_acceleration()*dt,_dive_push.y)
+	_falls_hole_collision_exception(dt)
+	move_and_slide()
+	for i in get_slide_collision_count():
+		var normal:=get_slide_collision(i).get_normal()
+		if normal.y<.55:
+			var side:=Vector2(normal.x,normal.z).normalized()
+			if _dive_push.dot(side)<0:
+				_dive_push=_dive_push.bounce(side)*.45
+				var pose:=get_node_or_null("PartyDivePose")
+				if pose: pose.impact()
+	if landing and _dive_t<.65: velocity.y=0
+	speed=0
+	if _dive_t<=0:
+		var pose:=get_node_or_null("PartyDivePose")
+		if pose: pose.finish()
+	_follow_cam(dt)
 
 func _knocked_drive(dt: float):
 	knock_t = maxf(0.0, knock_t - dt)
@@ -953,7 +994,7 @@ func _knocked_drive(dt: float):
 	throttle = 0.0
 	_knock_vel = _knock_vel.lerp(Vector2.ZERO, 1.0 - exp(-3.5 * dt))
 	var fl := grounded()
-	var vy: float = 0.0 if fl else velocity.y - GRAVITY * dt
+	var vy: float = 0.0 if fl else velocity.y - gravity_acceleration() * dt
 	velocity = Vector3(_knock_vel.x, vy, _knock_vel.y)
 	contact.carry(dt)
 	_move_with_curb_step(dt, fl)
@@ -965,6 +1006,59 @@ func _knocked_drive(dt: float):
 		_bus_push()
 	_ride_height(dt)
 	_follow_cam(dt)
+
+# A Party grab is an effect, never a transfer of movement authority. Only this rider's
+# owner moves its CharacterBody; throws keep their ballistic momentum across frames.
+func toybox_effect(holder: String, impulse: Vector3, duration: float):
+	var had_effect := toybox_holder != "" or _toybox_throw_t > 0
+	if toybox_holder == "" and holder != "": _toybox_saved_clip = hold_clip
+	if holder == "" and toybox_holder != "": hold_clip = _toybox_saved_clip
+	toybox_holder = holder
+	_toybox_throw_t = clampf(duration, 0, 1.2)
+	_toybox_impulse = impulse.limit_length(20) if impulse.is_finite() else Vector3.ZERO
+	if holder != "" or _toybox_throw_t > 0 or had_effect:
+		stop_trick()
+		for pose_name in ["PartyDivePose", "PartyBonkPose"]:
+			var pose := get_node_or_null(pose_name)
+			if pose: pose.finish()
+		_dive_t = 0; knock_t = 0; speed = 0; throttle = 0
+	if holder != "":
+		hold_clip = "fly"
+		if is_multiplayer_authority(): velocity = Vector3.ZERO
+	elif _toybox_throw_t > 0:
+		preload("res://party/bonks.gd").flop(self, Vector2(impulse.x, impulse.z), _toybox_throw_t)
+		if is_multiplayer_authority(): velocity = _toybox_impulse
+
+func _toybox_drive(dt: float) -> bool:
+	if toybox_holder == "" and _toybox_throw_t <= 0: return false
+	var party_main := get_node_or_null("/root/Main")
+	var party := party_main.get_node_or_null("Party") if party_main else null
+	if not party or not party.active() or not party.has_method("toybox"):
+		toybox_effect("", Vector3.ZERO, 0)
+		return false
+	if get_tree().paused or party.state.get("circuit_paused", false): return true
+	if toybox_holder != "":
+		var helper: Node = party.toybox()
+		if _ijp("jump"): helper.request_action(self, "escape")
+		var at: Vector3 = helper.holder_anchor(toybox_holder, str(party._id(self)))
+		if at.is_finite():
+			# Sweeping the real capsule prevents a carried rider from passing through walls.
+			var holder: Node = party._riders().get(toybox_holder)
+			if is_instance_valid(holder): add_collision_exception_with(holder)
+			move_and_collide((at - global_position).limit_length(24 * dt))
+			if is_instance_valid(holder): remove_collision_exception_with(holder)
+		velocity = Vector3.ZERO; speed = 0; throttle = 0
+	else:
+		_toybox_throw_t = maxf(0, _toybox_throw_t - dt)
+		var horizontal := Vector2(velocity.x, velocity.z).move_toward(Vector2.ZERO, dt * (7.0 if is_on_floor() else .8))
+		velocity = Vector3(horizontal.x, maxf(-30, velocity.y - gravity_acceleration() * dt), horizontal.y)
+		move_and_slide()
+		for index in get_slide_collision_count():
+			var normal := get_slide_collision(index).get_normal()
+			if normal.y < .55 and velocity.dot(normal) < 0: velocity = velocity.bounce(normal) * .55
+		speed = 0; throttle = 0
+	_follow_cam(dt)
+	return true
 
 # 0 = standing, 1 = lying: fall, stay down, get up
 func knock_lie() -> float:
@@ -979,8 +1073,9 @@ func _post_visual(dt: float):
 	if knock_t > 0.0 and get_node_or_null("PartyBonkPose"):
 		_squash_step(dt)
 		return
-	if _dive_t > 0.0:
-		visual.rotation.x = -sin(PI * (1.0 - _dive_t / .55)) * 1.12
+	if _dive_t > 0.0 and get_node_or_null("PartyDivePose"):
+		_squash_step(dt)
+		return
 	if knock_t > 0.0 or _hop_pulse > 0.0:
 		var k := knock_lie()
 		if mode == "walk" or mode == "scooter" or mode == "skates":
@@ -1091,6 +1186,16 @@ func select_vehicle(id: String) -> bool:
 	return true
 
 func _mode_input(dt: float):
+	var party_main := get_node_or_null("/root/Main")
+	var party := party_main.get_node_or_null("Party") if party_main else null
+	if mode == "walk" and not party_stats.is_empty() and party and party.active():
+		_mode_armed = false
+		_mode_hold = 0
+		if selector: selector.hide_selector()
+		# Y already maps to cycle_mode on every bound pad, including local seats.
+		if not parked and not party_locked and knock_t <= 0 and toybox_holder == "" and _toybox_throw_t <= 0 and not get_tree().paused and not ControllerUI.blocks_gameplay() and _ijp("cycle_mode"):
+			party.rider_action(self, "dive")
+		return
 	if not can_select_vehicle():
 		_mode_armed = false
 		_mode_hold = 0.0
@@ -1127,6 +1232,12 @@ static func drive_acceleration(id: String, accel: float, input: float, current: 
 	return accel * (2.0 if absf(target) < absf(current) else 1.0)
 
 func _drive(dt):
+	# Eliminated riders keep one harmless mischief action even while normal movement is locked.
+	if party_locked and (_ijp("gear") or _ijp("bell") or _ijp("use") or _ijp("interact")):
+		var ghost_main := get_node_or_null("/root/Main")
+		var ghost_party := ghost_main.get_node_or_null("Party") if ghost_main else null
+		if ghost_party and ghost_party.active() and ghost_party.has_method("toybox"):
+			ghost_party.toybox().request_action(self, "ghost", -global_basis.z)
 	if party_locked:
 		_mouse_fire_pending = false
 		velocity = Vector3.ZERO
@@ -1138,6 +1249,7 @@ func _drive(dt):
 		velocity = Vector3.ZERO
 		speed = 0.0
 		return
+	if _toybox_drive(dt): return
 	_mode_input(dt)
 	if selector and selector.is_open:
 		velocity = Vector3.ZERO
@@ -1148,8 +1260,8 @@ func _drive(dt):
 	var party := party_main.get_node_or_null("Party") if party_main else null
 	if party and party.active() and not party_stats.is_empty():
 		m = party.drive_config(self, m)
-		if _ijp("bell"): party.rider_action(self, "use")
-		if _ijp("use") or _ijp("interact"): party.rider_action(self, "rescue" if party.state.kind == "race" else "interact")
+		if _ijp("bell"): party.rider_action(self, "dive" if mode == "walk" else "use")
+		if _ijp("use") or _ijp("interact"): party.rider_action(self, "interact")
 		if party_fire_pressed(): party.rider_action(self, "use")
 	if mode == "plane":
 		_fly(dt)
@@ -1158,6 +1270,9 @@ func _drive(dt):
 	if toys and toys.active_for(self): m = toys.drive_config(self,m)
 	if knock_t > 0.0:
 		_knocked_drive(dt)
+		return
+	if _dive_t > 0.0:
+		_dive_drive(dt)
 		return
 	if _ijp("bell") and mode in ["bike", "ebike", "trishaw", "skates", "bmx", "longboard"]:  # Audio.ring_bell: 0.4 s cooldown, NPCs make way
 		var au := get_node_or_null("/root/Audio")
@@ -1182,6 +1297,8 @@ func _drive(dt):
 			rotation.y = atan2(-direction.x, -direction.z)
 	if CAMTUNE_ON:  # b40 CAMTUNE: a curve for the stick (small tilts steer gently); wheels also ease the input
 		steer = stick_curve(steer)
+		if coop_index > 0 or (not Input.is_physical_key_pressed(KEY_A) and not Input.is_physical_key_pressed(KEY_D) and not Input.is_physical_key_pressed(KEY_LEFT) and not Input.is_physical_key_pressed(KEY_RIGHT)):
+			steer *= FEEL.turn_sensitivity()
 		if mode != "walk" and mode != "jetpack":
 			_steer_s = move_toward(_steer_s, steer, STEER_EASE * dt)
 			steer = _steer_s
@@ -1194,7 +1311,7 @@ func _drive(dt):
 	stamina = clampf(stamina + (-drain if sprinting else STAMINA_REGEN * regen_mult * gear_regen) * dt / stamina_rings, 0.0, 1.0)
 	# Party supplies balanced ride stats, but sprint is still a real input ability.
 	# Exploration equipment bonuses stay outside matches; rocket sweeps stay bounded.
-	var top: float = m.speed * sprint_mult(mode, sprinting) * (1.0 if not party_stats.is_empty() else speed_mult * gear_speed)
+	var top: float = m.speed * (1.0 if party_stats.get("racing",false) else sprint_mult(mode, sprinting)) * (1.0 if not party_stats.is_empty() else speed_mult * gear_speed)
 	if sprinting and party_stats.is_empty(): top *= rabbit_sprint_speed
 	if not party_stats.is_empty(): top = minf(top, 38.0)
 	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3)
@@ -1208,11 +1325,11 @@ func _drive(dt):
 		air_spin += deg_to_rad(AIR_SPIN_RATE) * steer * dt
 	else:
 		rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.7 if mode == "jetpack" else clampf(absf(speed) / 2.0, 0.0, 1.0) * steer_speed_k(speed)))
-	var vy: float = velocity.y - GRAVITY * dt
+	var vy: float = velocity.y - gravity_acceleration() * dt
 	# b40: coyote time (Jump just after running off an edge is still a ground jump) and a jump buffer (Jump pressed just
 	# before touchdown, with no ear hop left, jumps on landing). Not on the jetpack, where Space is the thruster.
-	var jump_pressed := _ijp("jump") and not indoors
-	if indoors: _jump_buf = 0.0
+	var jump_pressed := _ijp("jump") and not indoors and not bool(party_stats.get("stationary",false))
+	if indoors or bool(party_stats.get("stationary",false)): _jump_buf = 0.0
 	var feel_jump: bool = FEEL_ON and mode != "jetpack"
 	if floor:
 		_coyote = COYOTE
@@ -1224,7 +1341,7 @@ func _drive(dt):
 	if jump_pressed or (floor and _jump_buf > 0.0 and feel_jump):
 		ground_jump = floor or (feel_jump and _coyote > 0.0 and not _jumped and velocity.y <= 0.5)
 	if ground_jump:
-		vy = sqrt(2.0 * GRAVITY * (JUMP_H if mode in ["walk", "jetpack"] else HOP_H) * (1.0 if not party_stats.is_empty() else gear_jump))
+		vy = sqrt(2.0 * GRAVITY * (JUMP_H if mode in ["walk", "jetpack"] else HOP_H) * (clampf(float(party_stats.get("hop_scale",1.0)),.5,2.5) if not party_stats.is_empty() else gear_jump))
 		_jumped = true
 		_coyote = 0.0
 		_jump_buf = 0.0
@@ -1239,7 +1356,7 @@ func _drive(dt):
 		_jump_buf = JUMP_BUFFER
 	elif mode in HOP_MODES and air_hops_used < air_hops_max and jump_pressed:
 		air_hops_used += 1
-		var v_hop := sqrt(2.0 * GRAVITY * hop_height(air_hops_used, 1.0 if not party_stats.is_empty() else gear_jump, JUMP_H if mode == "walk" else WHEEL_HOP_H))
+		var v_hop := sqrt(2.0 * GRAVITY * hop_height(air_hops_used, clampf(float(party_stats.get("hop_scale",1.0)),.5,2.5) if not party_stats.is_empty() else gear_jump, JUMP_H if mode == "walk" else WHEEL_HOP_H))
 		vy = sqrt(vy * vy + v_hop * v_hop) if vy > 0.0 else v_hop
 		if mode == "walk":
 			if rider_anim and rider_anim.has_animation("jump"):  # every hop kicks off again
@@ -1276,6 +1393,8 @@ func _drive(dt):
 			vy = move_toward(velocity.y, 0.0, JET_ACCEL * dt)  # level flight while moving forward
 			if not free_play:
 				fuel = maxf(0.0, fuel - JET_HOVER_BURN * (gear_fuel if party_stats.is_empty() else 1.0) * dt)
+		if party_stats.get("flight_float",false) and not thrusting and not descend:
+			vy=move_toward(velocity.y,0.0,JET_ACCEL*dt)
 		jet_fire = 1.0 if thrusting else (0.0 if floor else (0.4 if forward_input else (0.22 if descend and can_fly else (0.12 if can_fly else 0.0))))  # b52 JETFX
 		push = transform.basis.x * jet_strafe - transform.basis.z * _jet_push
 	else:
@@ -1615,6 +1734,8 @@ func _canopy_arm_calm(pivot: Vector3, dir: Vector3, arm: float, dt: float) -> fl
 	return minf(arm, _canopy_cap)
 
 func _follow_cam(dt: float, off := Vector3.ZERO):
+	if preload("res://party/spectator_view.gd").apply(self): return
+	if preload("res://party/launch_camera.gd").apply(self,dt): return
 	var first_person: bool = not get_meta("party_bot",false) and (indoors or (FEEL.first_person() and mode != "plane"))
 	var mounted := not indoors and mode in preload("res://player/first_person_visual.gd").MOUNTED
 	if first_person != _first_person_was or (first_person and mounted != _first_person_mounted_was):
@@ -1690,6 +1811,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 	var arm := _cam_dist
 	if is_inside_tree() and cam_pivot.is_finite():  # b36: a non-finite ground under a carrier must not spam ray warnings
 		var q := PhysicsRayQueryParameters3D.create(cam_pivot, cam_pivot + dir * (_cam_dist + 0.3))
+		q.collision_mask &= ~1024 # Ball-only arena nets do not obstruct player cameras.
 		q.exclude = [get_rid()]
 		var hole_rid: RID = _passive.hole_terrain_rid(_terrain, cam_pivot, q.to) if _passive else RID()
 		if not hole_rid.is_valid() and _falls_hole_terrain_rid.is_valid(): hole_rid = _falls_hole_terrain_rid  # b40 MOVE: the rider's near-hole exception covers the arm too

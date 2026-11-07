@@ -5,10 +5,39 @@ extends RefCounted
 # Positions are authored in the rider's rest space (rider faces -Z, head bone at y 1.55) and converted to
 # bone space with the bone's global rest, like the jetpack mount, so they follow every animation.
 const DATA := "res://data/lifestyle.json"
-const RIDER_SLOTS := ["head", "helmet", "neck", "back", "jersey", "trailkit"]
+const RIDER_SLOTS := ["head", "helmet", "neck", "back", "jersey", "trailkit", "costume"]
 const RIDE_SLOTS := ["bell", "light", "basket", "flag", "streamers", "paint", "wheels", "deck"]
 const SLOTS := RIDER_SLOTS + RIDE_SLOTS
 const TUCK_HAIR := ["afro", "bun", "cap", "curls"]  # bulky hair hides under a hat (b36: every style shows tucked + its under piece)
+const PARTY_ITEMS := [
+ {"id":"party_hat_rabbit","name":"Rabbit ears","slot":"head","color":"e8c547"},
+ {"id":"party_hat_duck","name":"Quack cap","slot":"head","color":"f2cc45"},
+ {"id":"party_hat_wizard","name":"Starry wizard","slot":"head","color":"7c61b5"},
+ {"id":"party_hat_propeller","name":"Propeller cap","slot":"head","color":"5fc9b8"},
+ {"id":"party_hat_pirate","name":"Captain's hat","slot":"head","color":"25394b"},
+ {"id":"party_hat_antenna","name":"Robot antenna","slot":"head","color":"a8bec9"},
+ {"id":"party_hat_topper","name":"Big top hat","slot":"head","color":"a6203c"},
+ {"id":"party_hat_frog","name":"Swamp frog cap","slot":"head","color":"7fa34b"},
+ {"id":"party_hat_ballpark","name":"Ballpark cap","slot":"head","color":"416f9b"},
+ {"id":"party_hat_ranger","name":"River ranger hat","slot":"head","color":"ad9765"},
+ {"id":"party_hat_chef","name":"Chef's toque","slot":"head","color":"f3eee0"},
+ {"id":"party_hat_hardhat","name":"Trail crew hardhat","slot":"head","color":"edbd48"},
+ {"id":"party_hat_firefly","name":"Firefly antennae","slot":"head","color":"7fa34b"},
+ {"id":"party_costume_frog","name":"Swamp frog","slot":"costume","color":"7fa34b","hat":"party_hat_frog","outfit":"jogger","hint":"Hop along the Reedy"},
+ {"id":"party_costume_ranger","name":"River ranger","slot":"costume","color":"ad9765","hat":"party_hat_ranger","outfit":"flannel","hint":"Keep Greenville green"},
+ {"id":"party_costume_slugger","name":"Ballpark slugger","slot":"costume","color":"416f9b","hat":"party_hat_ballpark","outfit":"cycling","hint":"Swing for the skyline"},
+ {"id":"party_costume_mechanic","name":"Trail mechanic","slot":"costume","color":"e6ab42","hat":"party_hat_hardhat","outfit":"business","hint":"Ready for a rolling repair"},
+ {"id":"party_costume_chef","name":"Downtown chef","slot":"costume","color":"f3eee0","hat":"party_hat_chef","outfit":"casual","hint":"Serve a winning round"},
+ {"id":"party_costume_lifeguard","name":"Liberty lifeguard","slot":"costume","color":"e87659","hat":"party_hat_bucket_reedy","outfit":"rainshell","hint":"Making a splash"},
+ {"id":"party_costume_busker","name":"Main Street busker","slot":"costume","color":"a74754","hat":"party_hat_topper","outfit":"flannel","hint":"A little street music"},
+ {"id":"party_costume_firefly","name":"Reedy firefly","slot":"costume","color":"c8b951","hat":"party_hat_firefly","outfit":"jogger","hint":"Light up the trail"},
+ {"id":"party_costume_duck","name":"Rainy duck","slot":"costume","color":"f2cc45","hat":"party_hat_duck","outfit":"rainshell","hint":"Waddle into trouble"},
+ {"id":"party_costume_robot","name":"Tin robot","slot":"costume","color":"a8bec9","hat":"party_hat_antenna","outfit":"business","hint":"Beep. Boop. Bonk."},
+ {"id":"party_costume_wizard","name":"Park wizard","slot":"costume","color":"7c61b5","hat":"party_hat_wizard","outfit":"hoodie","hint":"Absolutely no spells"},
+ {"id":"party_costume_hero","name":"Super rabbit","slot":"costume","color":"e85f66","hat":"party_hat_rabbit","outfit":"jogger","hint":"Cape first, plan later"},
+ {"id":"party_costume_pirate","name":"Picnic pirate","slot":"costume","color":"263d4d","hat":"party_hat_pirate","outfit":"flannel","hint":"Steal the snacks"},
+ {"id":"party_costume_space","name":"Space cadet","slot":"costume","color":"e9eee8","hat":"party_hat_propeller","outfit":"wintercoat","hint":"One giant belly flop"}
+]
 static var _items := {}
 static var _mats := {}
 
@@ -18,6 +47,17 @@ static func items() -> Dictionary:
 		if d is Dictionary:
 			for it in d.get("progression", {}).get("items", []):
 				if it.get("kind", "") == "accessory": _items[it.id] = it
+	for entry in PARTY_ITEMS:
+		if not _items.has(entry.id):
+			var record: Dictionary=entry.duplicate()
+			record.kind="accessory"
+			_items[entry.id]=record
+	# Dressing-room versions preserve the original shop hats while remaining visible on wheels.
+	for entry: Dictionary in _items.values():
+		if entry.get("slot","")!="head" or not str(entry.get("id","")).begins_with("hat_"): continue
+		var alias: String="party_hat_"+str(entry.id).trim_prefix("hat_")
+		if _items.has(alias): continue
+		var copy: Dictionary=entry.duplicate(); copy.id=alias; copy.base_hat=entry.id; _items[alias]=copy
 	return _items
 
 static func item(id: String) -> Dictionary:
@@ -39,7 +79,7 @@ static func clean(g) -> Dictionary:
 	return out
 
 static func hat_on(a: Dictionary, riding_helmet: bool, helmet_outfit: bool) -> bool:
-	return not riding_helmet and not helmet_outfit and equipped(a, "head") != ""
+	return equipped(a,"head").begins_with("party_hat_") or (not riding_helmet and not helmet_outfit and equipped(a,"head")!="")
 
 static func tuck_hair(a: Dictionary) -> bool:
 	return str(a.get("hair", "")) in TUCK_HAIR
@@ -125,8 +165,13 @@ static func rider(r: Node3D, a: Dictionary, riding_helmet: bool, helmet_outfit: 
 	if sks.is_empty(): return
 	var sk: Skeleton3D = sks[0]
 	hair_under(r, a, riding_helmet or helmet_outfit or hat_on(a, riding_helmet, helmet_outfit))
-	if hat_on(a, riding_helmet, helmet_outfit): _hat(sk, equipped(a, "head"))
-	if (riding_helmet or helmet_outfit) and equipped(a, "helmet") != "": _helmet_addon(sk, equipped(a, "helmet"))
+	var chosen_hat:=hat_on(a, riding_helmet, helmet_outfit)
+	if chosen_hat:
+		for helmet_mesh in r.find_children("helmet_riding", "MeshInstance3D", true, false): helmet_mesh.visible=false
+		for helmet_root in r.find_children("RidingHelmet", "Node3D", true, false): helmet_root.visible=false
+		_hat(sk, equipped(a, "head"))
+	if not chosen_hat and (riding_helmet or helmet_outfit) and equipped(a, "helmet") != "": _helmet_addon(sk, equipped(a, "helmet"))
+	if equipped(a, "costume") != "": _costume(sk,equipped(a,"costume"))
 	if equipped(a, "neck") != "": _neck(sk, equipped(a, "neck"))
 	# Back kits cover the ordinary bag visually; its saved selection/effects remain intact.
 	if equipped(a, "back") != "" and equipped(a, "trailkit") not in ["trailkit_picnic_pack", "trailkit_firefly_wings"]: _back(sk, equipped(a, "back"))
@@ -192,7 +237,70 @@ static func _hat(sk: Skeleton3D, id: String):
 	if h == null: return
 	var c := Color(str(item(id).get("color", "777777")))
 	var dark := c.darkened(0.35)
+	id=str(item(id).get("base_hat",id))
 	match id:
+		"party_hat_frog":
+			ball(h,.16,Vector3(0,1.735,0),c,Vector3(1,.75,1))
+			for side in [-1,1]:
+				ball(h,.067,Vector3(side*.095,1.84,-.075),c)
+				ball(h,.043,Vector3(side*.095,1.85,-.125),Color("f5eacb"),Vector3(1,1,.45))
+				ball(h,.021,Vector3(side*.095,1.85,-.15),Color("25394b"),Vector3(1,1,.4))
+			box(h,Vector3(.20,.025,.13),Vector3(0,1.70,-.15),c.lightened(.1))
+		"party_hat_ballpark":
+			ball(h,.15,Vector3(0,1.735,0),c,Vector3(1,.72,1))
+			ball(h,.14,Vector3(0,1.69,-.15),c,Vector3(1,.1,1.3))
+			ball(h,.032,Vector3(0,1.76,-.145),Color("f5eacb"),Vector3(1,1,.2))
+		"party_hat_ranger":
+			cyl(h,.11,.14,.15,Vector3(0,1.76,0),c)
+			cyl(h,.25,.25,.025,Vector3(0,1.69,0),c)
+			cyl(h,.141,.141,.035,Vector3(0,1.72,0),Color("617b4a"))
+			ball(h,.025,Vector3(0,1.76,-.142),Color("e8c547"),Vector3(1,1,.2))
+		"party_hat_chef":
+			cyl(h,.13,.14,.17,Vector3(0,1.77,0),c)
+			for at in [Vector3(-.09,1.91,0),Vector3(.09,1.91,0),Vector3(0,1.95,-.035)]: ball(h,.105,at,c)
+		"party_hat_hardhat":
+			ball(h,.17,Vector3(0,1.75,0),c,Vector3(1,.68,1))
+			cyl(h,.19,.19,.025,Vector3(0,1.69,0),c)
+			box(h,Vector3(.025,.10,.28),Vector3(0,1.78,0),c.lightened(.15))
+		"party_hat_firefly":
+			ball(h,.15,Vector3(0,1.73,0),c,Vector3(1,.6,1))
+			for side in [-1,1]:
+				cyl(h,.012,.012,.20,Vector3(side*.095,1.88,0),Color("25394b"),Vector3(0,0,side*-20))
+				ball(h,.035,Vector3(side*.13,1.98,0),Color("edd274"),Vector3.ONE,.2)
+		"party_hat_rabbit":
+			cyl(h,.14,.14,.035,Vector3(0,1.70,0),c)
+			for side in [-1,1]:
+				ball(h,.075,Vector3(side*.075,1.88,0),Color("f5eacb"),Vector3(.6,2.3,.5))
+				ball(h,.048,Vector3(side*.075,1.89,-.028),Color("ef96bf"),Vector3(.5,2.2,.3))
+		"party_hat_duck":
+			ball(h,.155,Vector3(0,1.74,-.01),c,Vector3(1,.84,1))
+			box(h,Vector3(.23,.04,.18),Vector3(0,1.69,-.19),Color("f39439"))
+			for side in [-1,1]:
+				ball(h,.032,Vector3(side*.075,1.79,-.13),Color("f9f5dd"))
+				ball(h,.014,Vector3(side*.075,1.79,-.155),Color("25394b"))
+		"party_hat_wizard":
+			cyl(h,0,.18,.47,Vector3(0,1.94,0),c,Vector3(0,0,-12))
+			cyl(h,.235,.235,.025,Vector3(0,1.70,0),c)
+			for at in [Vector3(-.06,1.84,-.13),Vector3(.02,2.00,-.08),Vector3(.06,1.76,-.16)]:
+				box(h,Vector3(.045,.045,.01),at,Color("ffe194"),Vector3(0,0,45))
+		"party_hat_propeller":
+			ball(h,.15,Vector3(0,1.735,0),c,Vector3(1,.7,1))
+			box(h,Vector3(.22,.02,.12),Vector3(0,1.69,-.16),Color("f08a6c"))
+			cyl(h,.018,.018,.12,Vector3(0,1.9,0),Color("e8c547"))
+			box(h,Vector3(.44,.018,.06),Vector3(0,1.96,0),Color("f08a6c"),Vector3(0,25,0))
+			box(h,Vector3(.06,.018,.44),Vector3(0,1.96,0),Color("70baf0"),Vector3(0,25,0))
+		"party_hat_pirate":
+			cyl(h,.12,.14,.16,Vector3(0,1.78,0),c)
+			cyl(h,.29,.29,.035,Vector3(0,1.70,0),c,Vector3.ZERO,0,3)
+			box(h,Vector3(.10,.075,.015),Vector3(0,1.79,-.145),Color("f5eacb"))
+		"party_hat_antenna":
+			cyl(h,.14,.15,.07,Vector3(0,1.71,0),c)
+			cyl(h,.018,.018,.22,Vector3(0,1.84,0),c)
+			ball(h,.045,Vector3(0,1.98,0),Color("ef96bf"),Vector3.ONE,.35)
+		"party_hat_topper":
+			cyl(h,.135,.135,.30,Vector3(0,1.84,0),c)
+			cyl(h,.24,.24,.025,Vector3(0,1.69,0),c)
+			cyl(h,.138,.138,.055,Vector3(0,1.745,0),Color("e8c547"))
 		# b36: the brimmed hats and the visor sit down on the head (brim just above the brow, like the riding helmet's
 		# front lip at 1.656 m) instead of perching on the crown with a gap under the brim
 		"hat_bucket_reedy":
@@ -407,3 +515,90 @@ static func tint_vehicle(visual: Node3D, tint: Color, p: Node):
 			var m: StandardMaterial3D = src.duplicate()
 			m.albedo_color = m.albedo_color * tint
 			mi.material_override = m
+
+
+# Foam costume pieces follow the torso and wrists, with no collision/gameplay modifiers.
+static func _costume(sk: Skeleton3D,id: String):
+	var h:=_mount(sk,"spine","costume",id)
+	if h==null: return
+	var color:=Color(str(item(id).get("color","ffffff")))
+	match id:
+		"party_costume_frog":
+			ball(h,.31,Vector3(0,1.12,0),color,Vector3(1,1.14,.8))
+			ball(h,.23,Vector3(0,1.12,-.20),Color("d8df97"),Vector3(1,1.1,.16))
+			for at in [Vector3(-.17,1.29,.18),Vector3(.16,1.17,.23),Vector3(-.08,.94,.20)]: ball(h,.055,at,color.darkened(.25),Vector3(1,1,.2))
+		"party_costume_ranger":
+			for side in [-1,1]:
+				box(h,Vector3(.19,.38,.05),Vector3(side*.14,1.19,-.16),color)
+				box(h,Vector3(.11,.10,.035),Vector3(side*.14,1.08,-.21),color.darkened(.12))
+			box(h,Vector3(.30,.35,.14),Vector3(0,1.17,.24),Color("617b4a"))
+			cyl(h,.065,.065,.34,Vector3(0,1.38,.28),color,Vector3(0,0,90))
+			ball(h,.038,Vector3(-.14,1.28,-.20),Color("e8c547"),Vector3(1,1,.2))
+		"party_costume_slugger":
+			box(h,Vector3(.39,.39,.035),Vector3(0,1.17,-.165),Color("ede9dc"))
+			for i in 3: ball(h,.012,Vector3(0,1.30-i*.10,-.19),color)
+			for side in [-1,1]: box(h,Vector3(.025,.39,.015),Vector3(side*.17,1.17,-.19),color)
+			box(h,Vector3(.10,.025,.015),Vector3(.10,1.28,-.20),color)
+			box(h,Vector3(.025,.12,.015),Vector3(.13,1.23,-.20),color,Vector3(0,0,-15))
+		"party_costume_mechanic":
+			for side in [-1,1]:
+				box(h,Vector3(.20,.38,.05),Vector3(side*.14,1.19,-.17),color)
+				box(h,Vector3(.025,.32,.02),Vector3(side*.14,1.20,-.205),Color("f3eee0"))
+			box(h,Vector3(.47,.07,.08),Vector3(0,.96,-.12),Color("76523c"))
+			box(h,Vector3(.05,.22,.035),Vector3(.18,.95,-.19),Color("a8bec9"))
+			for side in [-1,1]: box(h,Vector3(.035,.07,.035),Vector3(.18+side*.035,1.07,-.19),Color("a8bec9"))
+		"party_costume_chef":
+			box(h,Vector3(.40,.48,.025),Vector3(0,1.05,-.18),color)
+			box(h,Vector3(.16,.14,.025),Vector3(0,1.32,-.17),color)
+			box(h,Vector3(.15,.10,.015),Vector3(0,1.09,-.20),Color("d3d1c4"))
+			for side in [-1,1]: box(h,Vector3(.025,.26,.02),Vector3(side*.16,1.29,-.14),color)
+		"party_costume_lifeguard":
+			for side in [-1,1]: box(h,Vector3(.19,.38,.08),Vector3(side*.14,1.20,-.17),color)
+			var ring:=TorusMesh.new();ring.inner_radius=.16;ring.outer_radius=.26;ring.rings=16;ring.ring_segments=8
+			_mesh(h,ring,Vector3(0,1.17,.26),Color("f3c75d"),Vector3(90,0,0))
+			box(h,Vector3(.17,.045,.025),Vector3(0,1.21,-.23),Color("f5eacb"))
+			box(h,Vector3(.045,.17,.025),Vector3(0,1.21,-.23),Color("f5eacb"))
+		"party_costume_busker":
+			box(h,Vector3(.11,.34,.035),Vector3(-.10,1.25,-.17),color,Vector3(0,0,-12))
+			ball(h,.18,Vector3(.03,1.08,.27),Color("b17c4c"),Vector3(.9,1.18,.35))
+			ball(h,.13,Vector3(.03,1.28,.27),Color("b17c4c"),Vector3(1,1,.35))
+			box(h,Vector3(.065,.39,.05),Vector3(.03,1.51,.27),Color("76523c"))
+			for x in [-.015,0,.015]: box(h,Vector3(.004,.55,.006),Vector3(.03+x,1.30,.33),Color("e5d9bc"))
+		"party_costume_firefly":
+			ball(h,.22,Vector3(0,1.02,.27),color,Vector3(.9,1.35,.65),.12)
+			for side in [-1,1]:
+				ball(h,.20,Vector3(side*.23,1.25,.26),Color("c4d5bb"),Vector3(1.1,.65,.14))
+				ball(h,.16,Vector3(side*.20,1.06,.28),Color("b0c7a4"),Vector3(1,.65,.14))
+		"party_costume_duck":
+			ball(h,.32,Vector3(0,1.12,-.025),color,Vector3(1,1.16,.85))
+			ball(h,.19,Vector3(0,1.09,-.25),Color("fff2ae"),Vector3(1,1.2,.2))
+			for side in [-1,1]: ball(h,.20,Vector3(side*.30,1.13,.01),color,Vector3(.4,1,.8))
+			ball(h,.11,Vector3(0,1.0,.28),color,Vector3(1,.8,1.5))
+		"party_costume_robot":
+			box(h,Vector3(.57,.52,.37),Vector3(0,1.17,0),color)
+			box(h,Vector3(.34,.20,.025),Vector3(0,1.21,-.20),Color("25394b"))
+			for i in 3: ball(h,.027,Vector3(-.09+i*.09,1.21,-.225),[Color("5fc9b8"),Color("e8c547"),Color("f08a6c")][i],Vector3.ONE,.2)
+			for side in [-1,1]: cyl(h,.075,.075,.12,Vector3(side*.35,1.34,0),Color("e8c547"),Vector3(0,0,90))
+		"party_costume_wizard", "party_costume_hero", "party_costume_pirate":
+			var cape_color:=color if id!="party_costume_pirate" else Color("a63d40")
+			var arrays:=[]; arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3(-.22,1.43,.18),Vector3(.22,1.43,.18),Vector3(.42,.62,.34),Vector3(-.42,.62,.34)])
+			arrays[Mesh.ARRAY_NORMAL]=PackedVector3Array([Vector3.BACK,Vector3.BACK,Vector3.BACK,Vector3.BACK])
+			arrays[Mesh.ARRAY_INDEX]=PackedInt32Array([0,1,2,0,2,3])
+			var mesh:=ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			var cape:=_mesh(h,mesh,Vector3.ZERO,cape_color)
+			cape.name="PartyCape"; var material:=mat(cape_color).duplicate() as StandardMaterial3D; material.cull_mode=BaseMaterial3D.CULL_DISABLED; cape.material_override=material
+			if id=="party_costume_hero":
+				ball(h,.115,Vector3(0,1.22,-.17),Color("e8c547"),Vector3(1,1,.15))
+				for side in [-1,1]: ball(h,.035,Vector3(side*.04,1.28,-.194),Color("f5eacb"),Vector3(.5,1.7,.3))
+			elif id=="party_costume_wizard":
+				cyl(h,.24,.35,.48,Vector3(0,.80,0),color)
+			else:
+				for side in [-1,1]: box(h,Vector3(.16,.08,.30),Vector3(side*.27,1.41,0),Color("e8c547"))
+		"party_costume_space":
+			box(h,Vector3(.36,.40,.18),Vector3(0,1.18,.25),color)
+			for side in [-1,1]:
+				cyl(h,.09,.09,.38,Vector3(side*.14,1.17,.32),Color("a8bec9"))
+				cyl(h,.11,.11,.035,Vector3(side*.14,.98,.32),Color("f08a6c"))
+			box(h,Vector3(.24,.19,.06),Vector3(0,1.25,-.17),color)
+			for i in 3: box(h,Vector3(.035,.035,.015),Vector3(-.06+i*.06,1.25,-.21),[Color("5fc9b8"),Color("f08a6c"),Color("70baf0")][i])

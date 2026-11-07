@@ -76,8 +76,21 @@ func bind() -> bool:
 func rider() -> Node3D:
 	return main.me() if main else null
 
+func _party_playing() -> bool:
+	if not is_instance_valid(main) and is_inside_tree():
+		main=null
+		for host in get_tree().root.get_children():
+			if host.has_method("me") and host.has_method("ground") and host.get("env")!=null:
+				main=host;break
+	return is_instance_valid(main) and (main.get("party_session")==true or preload("res://party/input_guard.gd").competition_active(main))
+
 func _process(_dt):
-	if not bind():
+	var bound:=bind()
+	if _party_playing():
+		if is_instance_valid(toast): toast.hide()
+		if _toast_tw: _toast_tw.kill();_toast_tw=null
+		return
+	if not bound:
 		return
 	var pu: Control = main.menus.pause_ui if main.menus else null
 	if pu and pu != _pause_seen:
@@ -204,6 +217,7 @@ func _make_toast():
 	ui.add_child(toast)
 
 func show_toast(kicker: String, title: String, line := "", secs := 3.2):
+	if _party_playing(): return
 	toast.get_node("Kicker").text = kicker.to_upper()
 	toast.get_node("Title").text = title
 	toast.get_node("Line").text = line

@@ -91,11 +91,11 @@ func run():
  ok(audio.music._top().id==SOUND.PARTY_TRACK and audio.music._top().loop,"staging holds original Ben Lord recording")
  audio.music._story_tick(0.1,false)
  var playing: AudioStreamPlayer=audio.music.sp[audio.music.scur]
- ok(playing.pitch_scale==1.0 and playing.bus=="Music" and is_equal_approx(audio.music._top().db,-3.0),"Ben recording retains original tempo and Music gain")
+ ok(playing.pitch_scale==1.0 and playing.bus=="Music" and is_zero_approx(audio.music._top().db),"Ben recording retains original tempo and Music gain")
  for index in SOUND.CHIP_TRACKS.size():
   var path: String=SOUND.CHIP_TRACKS[index]
   var theme: AudioStream=load(path)
-  ok(theme!=null and theme.get_length()>45 and theme.get_length()<60,"arcade song loads: "+path.get_file())
+  ok(theme!=null and theme.get_length()>60 and theme.get_length()<80,"arcade song loads: "+path.get_file())
   stub.state=s.duplicate(true); stub.state.round=index+1; stub.state.kind="race"; stub.state.phase="countdown"
   sound._process(0.0)
   ok(audio.music._top().id==path and audio.music._top().loop and is_zero_approx(audio.music._top().db),"new round rotates to one looping song: "+path.get_file())
@@ -109,8 +109,8 @@ func run():
   sound._process(theme.get_length()+1.0)
   ok(audio.music._seq==sequence and audio.music._top().id==path,"a long round never cycles to another song")
   ok(audio.music.sp[audio.music.scur].bus=="Music" and audio.music.sp[audio.music.scur].pitch_scale==1.0,"arcade song uses composed tempo and Music slider")
- stub.state.round=4; sound._process(0.0)
- ok(audio.music._top().id==SOUND.CHIP_TRACKS[0],"fourth round rotates back to first arcade song")
+ stub.state.round=5; sound._process(0.0)
+ ok(audio.music._top().id==SOUND.CHIP_TRACKS[0],"fifth round rotates back to first original song")
  var held_track: String=sound.track
  var overlay: String=SOUND.PLAYGROUND_TRACKS.crown_chase
  audio.music.play(overlay,{"priority":90,"loop":true})
@@ -119,7 +119,10 @@ func run():
  audio.music.stop(overlay)
  stub.panel.free(); stub.panel=null; stub.state.kind="manhunt"
  sound._process(0.0)
- ok(sound.track in SOUND.CHIP_TRACKS,"Manhunt uses upbeat arcade songs")
+ ok(sound.track in SOUND.CHIP_TRACKS,"Manhunt uses the smooth original soundtrack")
+ stub.state.round=99; stub.state.kind="ctf"
+ sound._process(0.0)
+ ok(sound.track==SOUND.BEN_TRACK and load(SOUND.BEN_TRACK).get_length()>130,"team stage plays the supplied Liebestraume recording")
  stub.state={}; sound._process(0.0)
  ok(audio.music._top().is_empty(),"return to exploration releases Party music request")
  var shot_paths: Dictionary={}

@@ -7,7 +7,7 @@ from this staged copy with lower caps (a phone already drew landmarks / props fr
   normal 256 | props / vehicles albedo 512, normal 256 | roads albedo 512, normal / orm 256 | foliage kit albedo 512, normal /
   orm 128 | tree impostor atlases that are drawn 512 | business signs 1024 (emissive 512) | stars 1024, moon maps 512
   canopy step 10, loading art lossy, house-kit mesh flags + compaction
-  music: fragments 1-3 only, re-encoded mono (32 kHz, Vorbis quality 0)
+  music: preset may keep fewer ambient fragments; all audio preserves the shared 48 kHz Vorbis profile
 
 Usage: python3 assets-src/shrink/android_variant.py [--stage DIR] [--src PROJECT] [--no-copy]
 Then (exclusive lock): godot --headless --path DIR --import ; godot --headless --path DIR --export-release Android out.apk
@@ -100,33 +100,10 @@ def main():
     subprocess.check_call([sys.executable, os.path.join(HERE, "set_mesh_import.py"), "--all"], env=env)
     houses = glob.glob(STAGE + "/assets/v2/buildings/house_*.glb")
     subprocess.check_call([sys.executable, os.path.join(HERE, "compact_glb.py")] + houses, stdout=subprocess.DEVNULL)
-    # music: mono for what the preset keeps
-    files = glob.glob(STAGE + "/assets/v2/audio/music/*.ogg")
-    keep = [f for f in files if not re.search(r"_(4|5|6|7|8|9|10|11|12)(_|\.)", os.path.basename(f))]
-    print("music files kept by the preset:", len(keep), "of", len(files))
-    procs = []
-    for f in keep:
-        tmp = f + ".m.ogg"
-        procs.append((f, tmp, subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-i", f, "-ac", "1", "-ar", "32000", "-c:a", "libvorbis", "-q:a", "0", "-map_metadata", "-1", tmp])))
-        if len(procs) >= 24:
-            for a, b, p in procs:
-                if p.wait() != 0 or not os.path.isfile(b) or os.path.getsize(b) == 0:
-                    raise RuntimeError("Music encode failed: " + a)
-                os.replace(b, a)
-            procs = []
-    for a, b, p in procs:
-        if p.wait() != 0 or not os.path.isfile(b) or os.path.getsize(b) == 0:
-            raise RuntimeError("Music encode failed: " + a)
-        os.replace(b, a)
-    # SFX / ambience one notch down (mono quality 0), the project icon (1.0 MB raw in the pack) at 512 px
-    for f in glob.glob(STAGE + "/assets/v2/audio/*.ogg"):
-        if os.path.getsize(f) > 60000:
-            tmp = f + ".q.ogg"
-            subprocess.check_call(["ffmpeg", "-v", "error", "-y", "-i", f, "-ac", "1", "-c:a", "libvorbis", "-q:a", "0", "-map_metadata", "-1", tmp])
-            if os.path.getsize(tmp) < os.path.getsize(f):
-                os.replace(tmp, f)
-            else:
-                os.remove(tmp)
+    # b78: source audio is already standardized at 48 kHz Vorbis / 64 kbps per
+    # channel. Preserve those bytes on mobile, including the stereo music image.
+    # Re-encoding here used to create a second, gritty 32 kHz mono profile.
+    print("audio: preserving the shared 48 kHz Vorbis profile")
     try:
         from PIL import Image
         icon = STAGE + "/icon.png"

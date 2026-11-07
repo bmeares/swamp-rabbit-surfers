@@ -84,7 +84,7 @@ func run():
  game.flags[1]=module._flag(1)
  a.position=module._base(1)
  module.tick(.1,party._riders())
- a.position=Vector3(-1000,1.2,-455)
+ a.position=Vector3(module.CENTER.x-module.HALF_LENGTH-6,1.2,module.CENTER.y)
  module.tick(.1,party._riders())
  ok(game.flags[1].carrier=="" and game.flags[1].at[0]>=module.CENTER.x-module.HALF_LENGTH,"field respawn drops flag at reachable boundary without teleporting it")
  ok(a.position.distance_to(module.spawn("1",0))<.1,"leaving field respawns at safe team base")
@@ -105,13 +105,13 @@ func run():
  module._ball_tick(.01,{"1":a,"2":b})
  ok(game.last_touch=="1" and game.ball_velocity[0]>0,"closest rider controls dribble without CPU roster-order priority")
  b.position=Vector3(-950,1.2,-448)
- game.ball=[-928.0,.45,-455.0]
+ game.ball=[module.CENTER.x+module.HALF_LENGTH-1,.45,module.CENTER.y]
  game.ball_velocity=[20.0,0.0]
  a.position=Vector3(-960,1.2,-460)
  module.tick(.2,party._riders())
  ok(game.scores[0]==1 and game.ball[0]==-950 and game.reset>0,"swept soccer goal scores for attacking team and resets ball")
  game.reset=0
- game.ball=[-928.0,.45,-447.0]
+ game.ball=[module.CENTER.x+module.HALF_LENGTH-1,.45,module.CENTER.y+module.GOAL_HALF_WIDTH+2.5]
  game.ball_velocity=[20.0,0.0]
  module.tick(.2,party._riders())
  ok(game.scores[0]==1 and game.ball_velocity[0]<0,"outside goal opening bounces without phantom score")

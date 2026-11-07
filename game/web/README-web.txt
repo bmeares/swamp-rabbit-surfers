@@ -1,35 +1,21 @@
-Swamp Rabbit Surfers b4 — threaded Godot web build
-================================================
-Play: https://bmeares.com/greenville/
-Godot 4.7.2, Compatibility / WebGL2, threads enabled, no GDExtension.
-HTTPS and COOP/COEP headers enable SharedArrayBuffer and audio worklets.
-Click New Game / Story to permit browser audio playback.
+Swamp Rabbit Surfers — Godot browser edition
+============================================
+Play: https://swamprabbitsurfers.com/play/
+Downloads: https://swamprabbitsurfers.com/
 
-Build and deploy from the repository root
-  bash game/web/export_web.sh --simplify
-  Reuse imported assets: bash game/web/export_web.sh --skip-stage
-  Publish a complete export: bash tools/deploy_godot_web.sh
+Build: bash game/web/export_web.sh
+Publish: python3 tools/deploy_hsna.py --web-build build/current-web-godot
 
-nginx
-  /etc/nginx/conf.d/bmeares.conf includes /etc/nginx/greenville.locations.conf
-  for its HTTPS server; the snippet source is game/web/nginx-greenville.conf.
-  Static releases: /var/www/greenville/releases/<release>/
-  Active release: /var/www/greenville/current (atomic symlink)
-  /greenville redirects to /greenville/ so engine URLs resolve correctly.
-  Precompressed gzip downloads, ETags, revalidation and COOP/COEP are enabled.
-  Only exported index.* files are deployed; _stage stays outside the web root.
+The default export keeps the full native world, gameplay, music and online room relay.
+Textures are resized for WebGL. Terrain uses the shared heightmap with a streamed mesh
+and collision fallback because the threaded browser engine cannot load native Terrain3D.
+Native Vulkan effects and direct UDP/LAN multiplayer are unavailable in web browsers.
+Online play uses secure WebSockets; persistent saves live in this browser's site storage.
+Use a desktop browser with WebGL 2 and S3TC texture support. HTTPS and COOP/COEP headers
+are required for threaded loading and audio. Click a game button to enable audio.
 
-Local development
-  python3 build/b4-web-godot/serve.py 8060
-  Open http://127.0.0.1:8060/ (localhost is a secure-context exception).
-  Threaded builds cannot run over ordinary HTTP LAN IP origins.
-  The prior single-thread HTTP export is archived in build/b4-web-godot-http;
-  it runs silently because Godot 4.7 audio worklets require secure contexts.
+The download is large; native downloads remain preferable on memory-constrained devices.
+Reload the page for browser updates; downloadable content patches are for native apps.
 
-Game tier
-  Falls Park, Downtown, RiverPlace, West End, Unity Park, SRT to Unity Park,
-  Cleveland Park and zoo; textures capped at 512/256; no music or northern extension.
-  ENet co-op is unavailable in browsers. S3TC texture support is required.
-
-Options
-  ?perf=1 (console telemetry), ?args=--hour=18,--quality=Low
+Local preview: python3 game/web/serve.py 8060 --dir build/current-web-godot
+Debug options: ?perf=1 and ?args=--quality=Low,--hour=18

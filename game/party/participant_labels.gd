@@ -17,10 +17,11 @@ static func identities(roster: Dictionary, local_ids: Array) -> Dictionary:
  for id in roster:
   if roster[id].get("bot",false):
    cpu+=1
-   out[id]={"text":"CPU %d"%cpu,"color":CPU_COLOR}
+   out[id]={"text":preload("res://party/profiles.gd").clean(roster[id].get("name",""),"CPU %d"%cpu).replace(" · CPU",""),"color":CPU_COLOR}
   else:
    var index: int=humans.find(id)
-   out[id]={"text":"P%d"%(index+1),"color":COLORS[index%COLORS.size()]}
+   var chosen:=preload("res://party/profiles.gd").clean(roster[id].get("name",""))
+   out[id]={"text":chosen if chosen!="" and not chosen.begins_with("Player ") else "P%d"%(index+1),"color":COLORS[index%COLORS.size()]}
  return out
 
 func _process(_dt: float):
@@ -48,9 +49,9 @@ func sync(roster: Dictionary, riders: Dictionary, local_riders: Array):
    var tag:=Label3D.new()
    tag.name="Participant_"+str(id)
    tag.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
-   tag.font_size=48
-   tag.pixel_size=0.0012
-   tag.outline_size=14
+   tag.font_size=36
+   tag.pixel_size=0.0010
+   tag.outline_size=10
    tag.outline_modulate=Color("17231f")
    tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
    # Fixed size remains legible in split views and the wide arena camera.
@@ -64,7 +65,7 @@ func sync(roster: Dictionary, riders: Dictionary, local_riders: Array):
    labels[id]=tag
   var label: Label3D=labels[id]
   if label.text!=names[id].text: label.text=names[id].text
-  label.modulate=names[id].color
+  label.modulate=[Color("70baf0"),Color("e8c547")][party.team_of(str(id))] if party.state.get("kind","") in ["trail_sprint","soccer","baseball","platform_climb","market_relay"] else names[id].color
   label.global_position=rider.get_global_transform_interpolated().origin+Vector3.UP*2.1
   var own_layer: int=preload("res://player/first_person_visual.gd").head_layer(rider) if rider.get("coop_index")!=null else 0
   label.layers=own_layer if own_layer!=0 and is_instance_valid(rider.get("visual")) and rider.visual.get_meta("first_person_active",false) else 1

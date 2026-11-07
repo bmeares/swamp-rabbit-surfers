@@ -1,7 +1,7 @@
 # Photo mode (P / R1; docs/CHECKPOINT-explore.md). The world eases to a stop: Engine.time_scale glides 1 -> 0 over
 # 0.7 s of real time (NPCs, crowds, wildlife, water particles and the day clock hold; the clock is also frozen) and
 # every other CanvasLayer hides. A free camera orbits the rider: A/D (left stick) orbit, W/S tilt, Shift + W/S dolly
-# 3-14 m, Z/X or LB/RB (mouse wheel) zoom 24-70 mm (full-frame vertical FOV), V / D-pad right cycles the grade
+# 3-14 m, Z/X or LB/RB (mouse wheel) zoom gameplay-wide through 70 mm (full-frame vertical FOV), V / D-pad right cycles the grade
 # (Natural, Warm film, Dusk, b40 Mono and Faded: a screen shader), N / D-pad left the postcard frame (unlocked at hidden spots), H / Y the
 # rule-of-thirds grid. Enter / RT saves a postcard: the frame and a caption (Fraunces place name from the nearest spot,
 # landmark, park or neighborhood; small-caps date, season and time; a Greenville postmark) are drawn over the graded
@@ -15,7 +15,7 @@ signal postcard_saved(meta: Dictionary)
 
 const MENUS = preload("res://ui/menus.gd")
 const GRADES := ["Natural", "Warm film", "Dusk", "Mono", "Faded"]  # b40 UX: + Mono and Faded
-const MM_MIN := 24.0
+const MM_MIN := 12.0 / tan(deg_to_rad(65.0) * 0.5) # Same 65-degree vertical view as gameplay.
 const MM_MAX := 70.0
 const DIR := "user://postcards"
 const EASE_IN := 0.7
@@ -171,7 +171,7 @@ func enter() -> bool:
 		yaw = p.rotation.y + 0.5
 		pitch = 0.22
 		dist = 6.5
-	focal = 50.0
+	focal = clampf(12.0 / tan(deg_to_rad(from.fov if from else 65.0) * 0.5), MM_MIN, max_focal())
 	frame_i = clampi(frame_i, 0, frames().size() - 1)
 	_pose(p)
 	cam.make_current()
@@ -548,6 +548,13 @@ func _make_chrome() -> Control:
 	hide.button_pressed = hide_player
 	hide.toggled.connect(_set_hide_player)
 	c.add_child(hide)
+	var wide := Button.new()
+	wide.name = "WideAngle"
+	wide.text = "Wide angle · Gameplay view"
+	wide.position = Vector2(48, 182)
+	wide.custom_minimum_size = Vector2(200, 44)
+	wide.pressed.connect(func(): focal = MM_MIN)
+	c.add_child(wide)
 	if OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args():
 		var actions := HBoxContainer.new()
 		actions.name = "TouchActions"
@@ -603,6 +610,9 @@ func _refresh_chrome():
 	var hp: Control = chrome.get_node("HidePlayer")  # b36: keep the toggle under a two-line objective
 	var bx: Control = chrome.get_node("Box")
 	if hp.visible: hp.position.y = maxf(140.0, bx.position.y + bx.get_combined_minimum_size().y + 10.0)
+	var wide: Control = chrome.get_node("WideAngle")
+	wide.position = Vector2(hp.position.x, hp.position.y + hp.size.y + 8.0) if hp.visible else Vector2(bx.position.x, bx.position.y + bx.get_combined_minimum_size().y + 10.0)
+	wide.size.x = minf(wide.get_combined_minimum_size().x, get_viewport().get_visible_rect().size.x - wide.position.x - 16.0)
 	var pad := preload("res://ui/input_prompts.gd").pad()
 	var keys_t: String = ("Drag to frame · Pinch or − / + to zoom · Save a postcard" if OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args() else
 		"LEFT STICK ORBIT · TILT     L2 + STICK DOLLY     LB/RB ZOOM     D-PAD GRADE · FRAME     Y GRID     R2 SAVE     A HIDE PLAYER     B DONE" if pad

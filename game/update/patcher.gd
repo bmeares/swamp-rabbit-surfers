@@ -231,7 +231,7 @@ func repair_step():
 		var signed: Dictionary = update.verify_envelope(update.envelope)
 		if signed.is_empty(): return  # the check's own failure message stays on screen
 		if not update.compatible(signed):
-			update.status = "Repair needs a newer app. Download the installer at bmeares.com/greenville/update."
+			update.status = "Repair needs a newer app. Download the installer at swamprabbitsurfers.com."
 			update.refresh(); return
 		var target: Dictionary = signed.platforms.get(update.platform_id(), {})
 		if not update.valid_artifact(target):
@@ -244,7 +244,7 @@ func repair_step():
 		if not update.thin and stable <= update.version_number(str(update.bundled)):
 			# A full install runs the game inside the app package; only its derived caches can be repaired here.
 			mark_caches()
-			update.status = "This game data is part of the installed app. World caches will be rebuilt when you reopen Greenville. If problems continue, reinstall from bmeares.com/greenville/update. Your slots are kept."
+			update.status = "This game data is part of the installed app. World caches will be rebuilt when you reopen Greenville. If problems continue, reinstall from swamprabbitsurfers.com. Your slots are kept."
 			update.refresh(); return
 		update.manifest = signed
 		update.artifact = target

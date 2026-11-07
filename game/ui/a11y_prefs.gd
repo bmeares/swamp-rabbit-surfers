@@ -81,6 +81,13 @@ static func apply_bindings():
 			j.button_index = int(mine.pad)
 			j.device = -1
 			InputMap.action_add_event(action, j)
+	# Local gameplay has one controller per seat. Restore that ownership in
+	# this call, before a live rebind can leak through an any-device event.
+	var tree := Engine.get_main_loop() as SceneTree
+	var main := tree.root.get_node_or_null("Main") if tree else null
+	var coop: Node = main.get("coop") if main else null
+	if is_instance_valid(coop) and coop.has_method("refresh_input_bindings"):
+		coop.refresh_input_bindings()
 
 # Binds a key or pad button to an action. A key / button another rebindable action already uses moves over (the other
 # action loses it), so two actions never share one press. Returns the action that lost it ("" if none).

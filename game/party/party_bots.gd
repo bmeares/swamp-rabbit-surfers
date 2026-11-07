@@ -2,7 +2,7 @@ extends Node3D
 const PLAYER=preload("res://player/player.gd")
 const ACTOR=preload("res://party/party_bot_rider.gd")
 const NAMES:=["Juniper","River","Pepper","Clover","Sunny","Scout"]
-const VEHICLES:=["bike","ebike","skates","scooter","cargo_bike","trishaw","longboard","bmx"]
+const VEHICLES:=["bike","ebike","skates","scooter","cargo_bike","trishaw","longboard","bmx","cart"]
 const BUILDS:=["balanced","nimble","cruiser"]
 const LEVELS:={"easy":{"pace":0.64,"aim":0.18,"shot":2.2},"normal":{"pace":0.82,"aim":0.07,"shot":1.65},"hard":{"pace":1.0,"aim":0.025,"shot":1.2}}
 var party: Node
@@ -33,7 +33,7 @@ static func normalized_participants(raw, humans: Dictionary) -> Array:
   var build: String=str(value.get("build","balanced"))
   var level: String=str(value.get("difficulty","normal"))
   var look: Dictionary=value.get("appearance",{}) if value.get("appearance",{}) is Dictionary else {}
-  out.append({"type":kind,"id":id,"vehicle":vehicle if vehicle in VEHICLES else "bike","build":build if build in BUILDS else "balanced","difficulty":level if LEVELS.has(level) else "normal","appearance":PLAYER.normalize(look)})
+  out.append({"type":kind,"id":id,"name":preload("res://party/profiles.gd").clean(value.get("name","")),"vehicle":vehicle if vehicle in VEHICLES else "bike","build":build if build in BUILDS else "balanced","difficulty":level if LEVELS.has(level) else "normal","appearance":PLAYER.normalize(look)})
  # Connected humans always own a place, even when the staging roster was made before they joined.
  for id in humans:
   if used.has(id): continue
@@ -94,7 +94,7 @@ func _physics_process(dt: float):
  var world: Node=party.main.get_node_or_null("World") if party.main else null
  var terrain=world.get("terrain") if world else null
  var human: Node=party.main.me() if party.main and party.main.has_method("me") else null
- if party.state.get("kind","") in ["race","jetpack_race"] and terrain and terrain.has_method("height") and is_instance_valid(human):
+ if party.state.get("kind","") in ["race","jetpack_race","trail_sprint","market_relay","soccer","baseball","greenville_race"] and terrain and terrain.has_method("height") and is_instance_valid(human):
   for rider in actors.values():
    if rider.global_position.distance_to(human.global_position)<46: continue
    var cell:=Vector2i(floori(rider.global_position.x/16),floori(rider.global_position.z/16))
@@ -108,13 +108,20 @@ func _make_ground(cell: Vector2i,terrain: Node):
  # for leaders farther away, sharing one immutable patch per 16m cell.
  var center:=Vector2(cell.x*16+8,cell.y*16+8)
  var heights:=PackedFloat32Array(); heights.resize(33*33)
+ var finite_count:=0
+ var world: Node=party.main.get_node_or_null("World") if party.main else null
+ var grounded_event: bool=party.state.get("kind","") in ["trail_sprint","market_relay","soccer","baseball","greenville_race"]
+ var trail_surface: bool=party.state.get("kind","")=="trail_sprint" or party.state.get("kind","")=="greenville_race" and party.state.get("course","")=="unity"
  var holes=terrain.t3d.data if terrain.get("t3d")!=null and terrain.t3d.get("data")!=null else null
  for z in 33:
   for x in 33:
    var at:=Vector3(center.x+x-16,0,center.y+z-16)
    var height: float=terrain.height(at.x,at.z)
-   if holes and holes.get_control_hole(at): height=NAN
+   if grounded_event and world and world.has_method("ground_y"): height=world.ground_y(Vector2(at.x,at.z),trail_surface)
+   elif holes and holes.get_control_hole(at): height=NAN
+   if is_finite(height): finite_count+=1
    heights[z*33+x]=height if is_finite(height) else NAN
+ if finite_count==0: return
  var body:=StaticBody3D.new(); body.name="BotGround_%d_%d"%[cell.x,cell.y]
  var collision:=CollisionShape3D.new(); var shape:=HeightMapShape3D.new()
  shape.map_width=33; shape.map_depth=33; shape.map_data=heights
@@ -169,6 +176,18 @@ func think(rider: Node,dt: float):
  var module=party._game_module()
  if module:
   goal=module.bot_goal(str(rider.name),rider)
+  if party.state.kind=="greenville_race" and module.has_method("bot_controls"):
+   module.bot_controls(str(rider.name),rider,rider.controls,dt,level)
+   if int(memory.get("race_last_gate",-1))!=int(row.ring):memory.race_last_gate=int(row.ring);memory.race_no_gate=0.0
+   else:memory.race_no_gate=float(memory.get("race_no_gate",0))+dt
+   if memory.last.is_finite() and at.distance_to(memory.last)<.025 and float(rider.controls.get("move_forward",0))>.3:memory.stuck=float(memory.stuck)+dt
+   else:memory.stuck=0.0
+   memory.last=at
+   memory.jump=maxf(0,float(memory.jump)-dt)
+   if memory.stuck>.7 and memory.jump<=0:rider.controls.jump=1.0;memory.jump=1.1
+   if memory.stuck>3.0 or float(memory.get("race_no_gate",0))>9.0:
+    party.rider_action(rider,"rescue");memory.stuck=0.0;memory.race_no_gate=0.0;memory.race_gate=-1;memory.race_approach=false
+   return
   if party.state.kind in ["jetpack_race","jetpack_battle"]:
    var height_error: float=goal.y-at.y-float(rider.velocity.y)*0.35
    if height_error>1.0: rider.controls.jump=1.0
@@ -186,10 +205,7 @@ func think(rider: Node,dt: float):
    for station in party.stations:
     if station.kind=="gift" and at.distance_to(station.at)<3.5: party.rider_action(rider,"interact")
  elif party.state.kind=="bumper":
-  var center: Vector3=party.TOWER
-  if Vector2(at.x-center.x,at.z-center.z).length()>8.0: goal=center
-  elif is_instance_valid(target): goal=target.global_position+target.velocity*0.25
-  else: goal=center
+  goal=party._bumper_game().bot_goal(str(rider.name),rider,target)
  else:
   if not is_instance_valid(target): return
   var dist: float=at.distance_to(target.global_position)
@@ -221,6 +237,7 @@ func think(rider: Node,dt: float):
  var delta: Vector3=goal-at
  var desired: float=atan2(-delta.x,-delta.z)
  var error: float=wrapf(desired-rider.rotation.y,-PI,PI)
+ if party.state.kind in ["trail_sprint","market_relay"] and delta.length()>8 and absf(error)<.5: rider.controls.sprint=1.0
  var steer: float=clampf(error*1.6,-1,1)
  var throttle: float=pace*clampf(1.2-absf(error)*0.5,0.12,1.0)
  if delta.length()<1.0: throttle=0
@@ -235,6 +252,7 @@ func think(rider: Node,dt: float):
    rider.controls.move_back=0.8
   else: rider.controls.move_forward=throttle
   rider.controls.move_left=maxf(steer,0); rider.controls.move_right=maxf(-steer,0)
+ if party.state.kind=="bumper" and party._bumper_game().should_hop(rider): rider.controls.jump=1.0
  # Jump a physical obstacle; recovery uses the same bounded race action as humans.
  memory.jump=maxf(0.0,float(memory.jump)-dt)
  if memory.last.is_finite() and at.distance_to(memory.last)<0.03 and throttle>0.35: memory.stuck=float(memory.stuck)+dt
@@ -248,7 +266,7 @@ func think(rider: Node,dt: float):
    memory.combat_hop=2.8+posmod(int(rider.coop_index),5)*.3
  if memory.stuck>0.6 and memory.jump<=0:
   rider.controls.jump=1.0; memory.jump=1.2
- if memory.stuck>3.0 and party.state.kind=="race":
+ if memory.stuck>3.0 and party.state.kind in ["race","trail_sprint","market_relay"]:
   party.rider_action(rider,"rescue"); memory.stuck=0.0
 
 # Short volleys with breathing room, staggered first shots and actual scenery LOS.

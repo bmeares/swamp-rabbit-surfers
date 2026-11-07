@@ -3,6 +3,9 @@
 Open-world, low-poly Greenville, SC built from OpenStreetMap: walk, bike, ebike, skate or pedal a trishaw
 along the Swamp Rabbit Trail, earn Rabbit Bucks in mini-games at real landmarks, multiplayer over ENet.
 
+[Download the game](https://swamprabbitsurfers.com/) or [play the Godot browser edition](https://swamprabbitsurfers.com/play/).
+Production hosting and publishing instructions are in [deploy/README.md](deploy/README.md).
+
 ## Open it
 
 1. Install Godot 4.8 beta 1 (standard build, not .NET).
@@ -240,3 +243,31 @@ Steve's concert uses three inputs on Easy and four on Medium/Hard. Hard uses mor
 onsets and a faster note approach; the recording's tempo stays intact. Buy permanent upgrades in the
 shop's **Gear** tab to travel faster through longer sprints and quicker energy recovery. Fast-travel
 prompts and map travel actions are hidden while a mission is active.
+
+Release 2.46.0 adds a saved left-stick / touch-joystick turn slider (60% by default), calmer camera look,
+and a photo-mode **Wide angle · Gameplay view** button matching the 65° gameplay lens. Free Play starts
+without the story intro. Lake beds now sit below their shared render/swim surface; swimming has slower
+strokes and a wider bank-climb reach, and swimming reads the bound rider’s controls.
+
+Release **2.54.1 (b86)** separates **Party Games** (three short team events), the **Greenville Cup** (three individual city races), and **Practice**. The Cup has Unity River, Main Street and West End Ballpark circuits, two laps each, nine selectable rides with different handling and air hops, pickups, spring pads and optional raised lines. Bounce Blasters returns in Unity Park and above downtown with textured foam blasters, double air tags and three air hops. Launch Off rewards timed green-beat swings with uncapped Drive and Streak. Unity's timber bridge connections and six-rider trail start have been rebuilt; the event is now **Swamp Rabbit Trail Ride**. Seasons and daylight change automatically between matches. See the [b85 release notes](docs/CHECKPOINT-b86-party.md).
+
+Release **2.53.0 (b84)** supports controller-only Party nights on a desktop and TV, with up to six local human players. It adds an in-game name keyboard, controller-friendly match settings, wardrobe tab navigation and reliable seat recovery/rebinding. It also fixes an unused split-screen background covering the shared camera after loading. Native pop-os checks use six Linux virtual controllers through SDL, including real menu dropdowns and shared/split gameplay views. See the [controller party-night guide](docs/CHECKPOINT-b84-couch.md).
+
+Build **2.52.0 (b83)** adds validated graphics seeds, lossless terrain startup and genuinely rebuilt geometry/tile caches. On a Steam Deck LCD at unchanged Ultra, Native 1280 × 800, a six-player Soccer run from a fresh isolated profile with supplied compatible caches reached the ready round in **9.924 seconds**; a separate ordinary installed-native Cup with one human and one CPU took **9.616 seconds**. These measure Party Start to the fresh countdown, excluding Steam launch and downloads. Exact-driver cache compatibility affects results; see the [b83 loading notes](docs/CHECKPOINT-b83-loading.md) for gameplay frame times, verification and limits.
+
+Build **2.51.0 (b82)** improves Party loading and CPU work while preserving Greenville geometry, quality settings and saves. In a controlled Steam Deck LCD comparison at Ultra, Native 1280 × 800 with six participants, initial loading fell from 147.2 to 84.6 seconds (42.5%); steady Soccer improved from 30.85 to 34.73 FPS and Launch Off from 29.37 to 42.06 FPS. Cold shader compilation remains substantial; this is not a 60 FPS promise. See the [b82 performance notes](docs/CHECKPOINT-b82-performance.md) for conditions, frame times and validation.
+
+Release **2.50.0** rebuilds the **Greenville Cup** around three competitions, with fixed Blue/Gold teams. A win earns 3 Cup points and a tie earns 1. An odd roster receives a CPU so teams start even. Practice offers each event separately.
+
+- **Swamp Rabbit Trail Run:** ride two kilometers of actual trail into Falls Park, draft, corner and hop. Ordered checkpoints stop shortcuts; straying off the trail slows you after a grace period, then returns you with a three-second penalty.
+- **Unity Park Soccer:** one big ball on a walled, 64 × 40 meter lawn. Bank shots stay in play. Left click / G / the action button performs a real leg swing; kicks, goals and force-sensitive bounces have distinct sounds.
+- **Fluor Field Launch Off:** two shared team bags, unlimited animated swings, three heats. Rally to build power and teammate combos, time your launch, then follow the bag's physical flight and compete on total distance. No player dot covers the target.
+
+Main Street Market Relay has been removed. The separate **Downtown After Dark** Practice event keeps four-minute hiding and searching around real downtown streets. One season carries through the cup, with daylight progressing between events. Equal event gear keeps cosmetic choices fair. The simpler setup puts saved names, fourteen fun costumes and hats up front; phone controls adapt to portrait and landscape. Online friends who arrive mid-round can watch without obstructing play. See [b81 notes](docs/CHECKPOINT-b81-party.md) for evidence and platform limits.
+
+Story co-op supports six local players or an online room (local and online sessions remain separate).
+Load a Story save, then Pause → Friends to add controllers or invite online friends. Guests join from
+Play with Friends. Shared objectives accept supported physical contributions from the group; conversations
+and authored story activities remain host-led. Regroup, reconnect and assist rewards preserve each guest's
+personal quest progress. See [b79 notes](docs/CHECKPOINT-b79-party.md) for verification and limitations;
+[b78 notes](docs/CHECKPOINT-b78-party.md) record the preceding audio, wardrobe and bridge update.

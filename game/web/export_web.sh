@@ -1,15 +1,15 @@
 #!/bin/bash
-# Build the shareable Godot web export: stage (web tier) -> import -> export -> precompress -> host files.
+# Build the shareable Godot web export: stage (full content) -> import -> export -> precompress -> host files.
 #   game/web/export_web.sh [--simplify] [--skip-stage]
-# Needs: Godot 4.7.2 + web templates (web_release.zip: HTTPS with COOP/COEP), node + gltfpack (npx), python3 brotli.
+# Needs: repository-pinned Godot + matching web templates (web_release.zip: HTTPS with COOP/COEP), node + gltfpack (npx), python3 brotli.
 # Godot runs go through the agents' wrapper when GD is set (GD=/path/to/gd), else plain `godot`.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GD="${GD:-godot}"
-OUT="${SRS_WEB_OUT:-$ROOT/build/b9-web-godot}"
+OUT="${SRS_WEB_OUT:-$ROOT/build/current-web-godot}"
 STAGE="$OUT/_stage"
 if [ "${1:-}" != "--skip-stage" ]; then
-	python3 "$ROOT/game/web/build_stage.py" --out "$STAGE" --keep-cache ${1:-}
+	python3 "$ROOT/game/web/build_stage.py" --out "$STAGE" --keep-cache --full-content ${1:-}
 	GD_EXCLUSIVE=1 $GD --headless --path "$STAGE" --import
 fi
 # Refresh export options even when reusing imported assets with --skip-stage.
@@ -26,7 +26,13 @@ if p.exists():
     p.unlink()  # staging may contain hard links; never overwrite one
 p.write_text(blk + "\n")
 PYCFG
-rm -f "$OUT"/index.* "$OUT"/*.wasm "$OUT"/*.pck "$OUT"/*.br "$OUT"/*.gz
+python3 - "$OUT" <<'PYCLEAN'
+from pathlib import Path
+import sys
+for file in Path(sys.argv[1]).iterdir():
+    if file.is_file() and (file.name.startswith("index.") or file.suffix in (".wasm", ".pck", ".br", ".gz")):
+        file.unlink()
+PYCLEAN
 GD_EXCLUSIVE=1 $GD --headless --path "$STAGE" --export-release Web "$OUT/index.html"
 cp "$ROOT/game/web/serve.py" "$OUT/serve.py"
 cp "$ROOT/game/web/_headers" "$OUT/_headers"

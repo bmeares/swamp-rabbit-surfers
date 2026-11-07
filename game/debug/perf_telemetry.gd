@@ -160,7 +160,7 @@ func header() -> String:
 		st = str(w.stats.quality)
 	return "engine=%s renderer=%s driver=%s gpu=\"%s\" vendor=\"%s\" api=%s thread_model=%s quality=%s (%s) res_scale=%.3f window=%dx%d vsync=%d physics_hz=%d max_fps=%d os=%s cores=%d cmdline=\"%s\"" % [
 		Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name(),
-		RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_vendor(), RenderingServer.get_video_adapter_api_version(),
+		RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_vendor(), (RenderingServer.call("get_video_adapter_api_version") if RenderingServer.has_method("get_video_adapter_api_version") else "WebGL 2"),
 		thread, quality, st, scale, ws.x, ws.y, DisplayServer.window_get_vsync_mode(), Engine.physics_ticks_per_second, Engine.max_fps,
 		OS.get_name(), OS.get_processor_count(), cl]
 

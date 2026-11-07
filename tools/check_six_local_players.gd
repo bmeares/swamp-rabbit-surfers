@@ -6,6 +6,7 @@ var fails := 0
 class Host extends Node3D:
  var world_ready := true
  var begin_pending := false
+ var party_session := false
  var travel_pending := false
  var freecam := false
  var save := {}
@@ -100,7 +101,7 @@ func run():
  var roster: Dictionary={}
  for m in coop.members:
   roster[party._id(m.rider)]={"ring":m.index,"item":"bubble","eliminated":false,"points":m.index,"weapon":"foam"}
- party.state={"kind":"race","course":"falls","phase":"playing","roster":roster}
+ party.state={"kind":"race","course":"falls","phase":"playing","roster":roster,"config":{"items":true}}
  var old_hud: String=coop.hud_size()
  coop.set_hud_size("Normal")
  for bounds in [Vector2(1920,1080),Vector2(1280,800),Vector2(390,844)]:

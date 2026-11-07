@@ -367,7 +367,7 @@ func show_title():
 	# (Join a friend online / Play on this screen). Inviting friends happens in a loaded game: Pause > Friends.
 	var friends_b := _button("Play with Friends", show_friends)
 	friends_b.name = "Friends"
-	if not OS.has_feature("web"): box.add_child(friends_b)
+	box.add_child(friends_b)
 	box.add_child(_button("Settings", func(): sets.visible = not sets.visible))
 	box.add_child(_button("Quit", func(): main.quit_now() if main.has_method("quit_now") else get_tree().quit()))  # saves, exits at once
 	title_ui.add_child(box)
@@ -448,7 +448,7 @@ func show_friends():
 		show_play_here())
 	here.name = "PlayHere"
 	body.add_child(here)
-	var compete := _choice_button("Party Mode", "Fast rounds for up to six players: ring races, bumper bikes and silly shootouts. Jump in, then add controllers or invite friends.", dp, func():
+	var compete := _choice_button("Party Mode", "Party Games, city racing in the Greenville Cup, or Practice. Pick your name, outfit and ride, then friends press Start to join.", dp, func():
 		_close_slots(shade, false)
 		main.begin_party())
 	compete.name = "Competitive"
@@ -575,6 +575,7 @@ func show_join_friend():
 	lan_box.visible = false
 	var lan := LineEdit.new()
 	lan.name = "LanCode"
+	lan.set_meta("controller_keyboard_title","Network code or IP address")
 	lan.placeholder_text = "Network code or IP address"
 	lan.max_length = 21
 	lan_box.add_child(lan)
@@ -1047,7 +1048,25 @@ func _settings(with_time: bool) -> VBoxContainer:
 	# b40 CAMTUNE: right-stick (and right-drag mouse) look speed; 1.0 is the calmer b40 stick rate (player/feel_prefs.gd)
 	var CAMFEEL = load("res://player/feel_prefs.gd") if ResourceLoader.exists("res://player/feel_prefs.gd") else null
 	if CAMFEEL:
-		v.add_child(_label("Camera sensitivity"))
+		v.add_child(_label("Left stick / joystick turn sensitivity"))
+		var turn_label := _label("", "Small")
+		var turn_sens := HSlider.new()
+		turn_sens.name = "LeftStickSensitivity"
+		turn_sens.min_value = CAMFEEL.TURN_SENS_MIN
+		turn_sens.max_value = CAMFEEL.TURN_SENS_MAX
+		turn_sens.step = 0.05
+		turn_sens.scrollable = false
+		turn_sens.custom_minimum_size.x = 280
+		turn_sens.value = CAMFEEL.turn_sensitivity()
+		turn_label.text = "%d%% · Lower for gentler turns and a calmer following view" % roundi(turn_sens.value * 100)
+		turn_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		turn_sens.value_changed.connect(func(value):
+			CAMFEEL.set_turn_sensitivity(value)
+			turn_label.text = "%d%% · Lower for gentler turns and a calmer following view" % roundi(value * 100))
+		v.add_child(turn_sens)
+		v.add_child(turn_label)
+		v.add_child(_button("Reset turn sensitivity", func(): turn_sens.value = CAMFEEL.TURN_SENS_DEFAULT))
+		v.add_child(_label("Camera look sensitivity"))
 		var cam_sens := HSlider.new()
 		cam_sens.name = "CameraSensitivity"
 		cam_sens.min_value = CAMFEEL.CAM_SENS_MIN
@@ -1604,12 +1623,15 @@ func _open_pause_touch() -> void:
 	if camera_party and camera_party.engaged():
 		var camera_row := VBoxContainer.new()
 		camera_row.name = "PartyCameraRow"
-		camera_row.add_child(_label("Party camera · all games", ""))
+		camera_row.add_child(_label("Party camera", ""))
 		var camera_choice := OptionButton.new()
 		camera_choice.name = "PartyCamera"
 		camera_choice.tooltip_text = "Frames human players only. Solo follows you closely. Widely separated humans use split screen so riders stay readable."
 		camera_choice.add_item("Single shared view")
 		camera_choice.add_item("Split screen")
+		if camera_party.state.get("kind","")=="greenville_race":
+			camera_choice.set_item_disabled(0,true)
+			camera_choice.tooltip_text="City racing uses a separate follow view for each rider."
 		camera_choice.selected = 1 if camera_party.camera_view() == "split" else 0
 		camera_choice.custom_minimum_size.y = min_h
 		camera_choice.item_selected.connect(func(index): camera_party.set_camera_view("split" if index == 1 else "shared"))
@@ -2123,7 +2145,7 @@ func refresh_friends():
 	compete.name = "Competitive"
 	compete.disabled = _inviting
 	col.add_child(compete)
-	var play_hint := _label("Explore together in co-op, or compete in ring races, bumper-bikes and silly shoot-outs.", "")
+	var play_hint := _label("Party Games: three events with Blue and Gold teams. Greenville Cup: three city races with your chosen wheels, pickups and hops. Practice: play one event, including Bounce Blasters and Downtown After Dark. Seasons change automatically.", "")
 	play_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	play_hint.add_theme_font_size_override("font_size", 16)
 	col.add_child(play_hint)
@@ -2166,6 +2188,14 @@ func refresh_friends():
 		l.add_theme_color_override("font_color", Color(TEXT, 0.75))
 		col.add_child(l)
 		return l
+	var story_coop:=main.get_node_or_null("StoryCoop")
+	if story_coop and story_coop.shared():
+		note.call(story_coop.shared_text(), "SharedStoryObjective")
+		var regroup:=_button("Regroup with the host", func():
+			story_coop.request_regroup()
+			refresh_friends.call_deferred())
+		regroup.name="StoryRegroup"
+		col.add_child(regroup)
 	var first: Control = null
 	if not online and coop:
 		var seats := GridContainer.new()
