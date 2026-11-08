@@ -25,7 +25,7 @@ func run():
 var installs := 0
 var fail_once := false
 func _ready(): set_process(false); set_physics_process(false)
-func _party_seed_applicable(quality: String) -> bool: return quality == "Ultra"
+func _party_seed_applicable(quality: String) -> bool: return quality in ["High", "Ultra"]
 func _run_party_seed(_quality: String) -> Dictionary:
 	installs += 1
 	await get_tree().create_timer(0.08).timeout
@@ -58,6 +58,14 @@ func _run_party_seed(_quality: String) -> Dictionary:
 	consumer(host); host.party_session = false
 	await wait_done(host)
 	check(completed == 4 and host.save == before and not host.party_session and not host.has_node("World"), "canceling Party leaves only a reusable cache result")
+	var high: Dictionary = await host._prepare_party_seed("High")
+	check(high.status == "ready" and high.quality == "High" and host.installs == 5, "changing to High installs its own verified payload")
+	var high_again: Dictionary = await host._prepare_party_seed("High")
+	check(high_again.quality == "High" and host.installs == 5, "repeated High launch reuses only the matching quality result")
+	consumer(host) # Ultra is now in flight; a High consumer waits, then installs High.
+	var queued_high: Dictionary = await host._prepare_party_seed("High")
+	check(queued_high.quality == "High" and host.installs == 7 and completed == 5, "concurrent different-quality callers never borrow the other payload")
+
 	host.players.free(); host.spawner.free(); host.free()
 	print("B88_PRESEED_RESULT checks=", checks, " failures=", failures)
 	quit(int(failures > 0))

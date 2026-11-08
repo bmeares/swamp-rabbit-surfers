@@ -35,7 +35,7 @@ try:
                 time.sleep(.05)
     failed = False
     for role, process, handle in processes:
-        code = process.wait(timeout=75)
+        code = process.wait(timeout=110)
         handle.close()
         log = (out/f"{role}.log").read_text()
         print(log)

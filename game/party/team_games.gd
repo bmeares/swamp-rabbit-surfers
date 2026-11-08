@@ -9,6 +9,7 @@ const GOAL_HEIGHT:=3.6
 const BALL_RADIUS:=1.05
 const BALL_ID:="soccer_ball"
 const KICK_REACH:=3.05
+const SHOT_THRESHOLD:=.55
 const KICK:=preload("res://party/soccer_kick.gd")
 const BALL_NET_LAYER:=1024
 const BOARD_HEIGHT:=1.15
@@ -60,11 +61,19 @@ func _ensure_kick_row(row: Dictionary):
  if not row.has("kick_seq"):
   row.kick_seq=0; row.kick_at=-99.0; row.kick_pending=false; row.kick_hits=0; row.kick_aim=[0.0,0.0,-1.0]
  row.get_or_add("kick_charging_at",-1.0);row.get_or_add("kick_power",0.0);row.get_or_add("save_ready",0.0)
+ for key in ["pass_hits","shot_hits","passes_completed","assists"]:row.get_or_add(key,0)
+static func kick_profile(power: float) -> Dictionary:
+ power=clampf(power,0,1)
+ # A tap stays below a standing rider's waist even when the camera looks up.
+ # The marked threshold releases a genuinely different, lofted power shot.
+ if power<SHOT_THRESHOLD:return {"kind":"pass","speed":lerpf(12.0,15.0,power/SHOT_THRESHOLD),"lift":.55}
+ var charge:=(power-SHOT_THRESHOLD)/(1.0-SHOT_THRESHOLD)
+ return {"kind":"shot","speed":lerpf(20.0,25.0,charge),"lift":lerpf(2.5,3.8,charge)}
 func charge_info(id: String) -> Dictionary:
  var row: Dictionary=party.state.get("roster",{}).get(id,{})
  var began:=float(row.get("kick_charging_at",-1))
  var charge:=clampf((visual_time()-began)/MAX_CHARGE,0,1) if began>=0 else 0.0
- return {"active":began>=0,"charge":charge,"label":"POWER SHOT" if charge>.55 else "PASS"}
+ return {"active":began>=0,"charge":charge,"label":"POWER SHOT" if charge>=SHOT_THRESHOLD else "LOW PASS"}
 func cancel_charges(id: String=""):
  if not party._authority():return
  for key: String in party.state.get("roster",{}):
@@ -212,6 +221,15 @@ func build_world():
  for x in [-HALF_LENGTH,0,HALF_LENGTH]: _field_line(center()+Vector2(x,-HALF_WIDTH),center()+Vector2(x,HALF_WIDTH))
  for i in 32:
   _field_line(center()+Vector2.from_angle(i*TAU/32)*5,center()+Vector2.from_angle((i+1)*TAU/32)*5)
+ # Broken markings point out both open bank-pass lanes without adding cover
+ # or subdividing the pitch. They end before the goal pockets.
+ for side in [-1,1]:
+  for x in [-21,-9,3,15]:
+   _field_line(center()+Vector2(x,side*(HALF_WIDTH-2.2)),center()+Vector2(x+6,side*(HALF_WIDTH-2.2)),Color("92c9b5"))
+  for x in [-15,15]:
+   var sign: Node3D=Node3D.new();sign.name="SoccerBankLane_%d_%d"%[side,x];party._world.add_child(sign)
+   var at:=floor_at(center()+Vector2(x,side*HALF_WIDTH))
+   _box(Vector3(4.5,.24,.36),at+Vector3.UP*.72,Color("92c9b5"),sign)
  for side in [-1,1]:
   var goal:=floor_at(center()+Vector2(side*HALF_LENGTH,0)); var color: Color=TEAM_COLORS[0 if side<0 else 1]
   for z in [-GOAL_HALF_WIDTH,GOAL_HALF_WIDTH]:
@@ -277,12 +295,23 @@ func _kick_tick(id: String,rider: Node3D):
  var assist: Vector2=(goal-Vector2(body.position.x,body.position.z)).normalized()
  var power:=clampf(float(row.get("kick_power",0)),0,1)
  var planar: Vector2=(horizontal.normalized()*.94+assist*.06).normalized()
- var pace:=lerpf(12.0,25.0,smoothstep(0,.85,power))
- var velocity:=Vector3(planar.x*pace,lerpf(.9,3.8,power)+clampf(facing.y,0,.7)*7,planar.y*pace)
+ var profile:=kick_profile(power);var pace:=float(profile.speed)
+ var lift: float=profile.lift+(clampf(facing.y,0,.7)*4.0 if profile.kind=="shot" else 0.0)
+ var velocity:=Vector3(planar.x*pace,lift,planar.y*pace)
  if not toys().impulse_prop(BALL_ID,(velocity-body.linear_velocity)*body.mass): return
  var game: Dictionary=party.state.team_game
+ _record_kick(id,str(profile.kind))
  game.ball_velocity=[velocity.x,velocity.z]; game.last_touch=id; game.kick_seq=mini(MAX_EVENT_COUNTER,int(game.get("kick_seq",0))+1)
  game.kick_at_world=[body.position.x,body.position.y,body.position.z]; game.kick_strength=clampf(velocity.length()/24,.25,1); row.kick_hits=int(row.get("kick_hits",0))+1
+func _record_kick(id: String,kind: String):
+ var game: Dictionary=party.state.team_game;var row: Dictionary=party.state.roster[id];var now:=float(party.state.elapsed)
+ var prior:=str(game.get("last_kicker",""))
+ if prior!="" and prior!=id and party.state.roster.has(prior) and team_of(prior)==team_of(id) and game.get("last_kick_kind","")=="pass" and now-float(game.get("last_kick_time",-99))<=5.0:
+  var passer: Dictionary=party.state.roster[prior];passer.passes_completed=int(passer.get("passes_completed",0))+1
+  game.assist_by=prior;game.assist_until=now+8.0;game.assist_team=team_of(id)
+ elif prior!="" and party.state.roster.has(prior) and team_of(prior)!=team_of(id):game.assist_by=""
+ row[kind+"_hits"]=int(row.get(kind+"_hits",0))+1
+ game.last_kicker=id;game.last_kick_kind=kind;game.last_kick_time=now
 func ball_impact(at: Vector3,speed: float,other: Object):
  if not party._authority() or party.state.get("phase","")!="playing" or party.state.get("circuit_paused",false) or party.get_tree().paused or not at.is_finite() or not is_finite(speed): return
  if not is_instance_valid(other) or other is CharacterBody3D or speed<2.5: return
@@ -292,11 +321,22 @@ func ball_impact(at: Vector3,speed: float,other: Object):
 func _restart(delay: float,notice: String):
  var game: Dictionary=party.state.team_game; var at:=ball_start()
  toys().reset_prop(BALL_ID,at); game.ball=[at.x,at.y,at.z]; game.ball_velocity=[0.0,0.0]; game.reset=delay; game.notice=notice; _previous_ball=at
+ game.last_touch="";game.last_kicker="";game.assist_by=""
 func _score(team: int):
  var game: Dictionary=party.state.team_game; game.scores[team]+=1; game.goal_seq=mini(MAX_EVENT_COUNTER,int(game.get("goal_seq",0))+1); game.goal_team=team
+ game.goal_endpoint={}
  for id in party.state.roster: party.state.roster[id].points=int(game.scores[team_of(id)])
  var scorer:=str(game.last_touch)
- if party.has_method("record_fun") and party.state.roster.has(scorer) and team_of(scorer)==team: party.record_fun(scorer,"goal",1)
+ if party.state.roster.has(scorer) and team_of(scorer)==team:
+  var ball:=soccer_body()
+  if is_instance_valid(ball) and ball.global_transform.is_finite():
+   # One scored endpoint, never a recorded clip or remote rider animation.
+   game.goal_endpoint={"round":int(party.state.round),"seq":int(game.goal_seq),"scorer":scorer,"ball_transform":ball.global_transform}
+  party.state.roster[scorer].goals=int(party.state.roster[scorer].get("goals",0))+1
+  if party.has_method("record_fun"):party.record_fun(scorer,"goal",1)
+ var assist:=str(game.get("assist_by",""))
+ if assist!="" and assist!=scorer and party.state.roster.has(assist) and int(game.get("assist_team",-1))==team and float(game.get("assist_until",0))>=float(party.state.elapsed):
+  party.state.roster[assist].assists=int(party.state.roster[assist].get("assists",0))+1
  _restart(1.4,"Blue goal" if team==0 else "Gold goal")
 func tick(_dt: float,riders: Dictionary):
  _ensure()
@@ -332,7 +372,10 @@ func _ball_tick(_dt: float,riders: Dictionary):
   if not is_instance_valid(rider): continue
   var distance:=rider.position.distance_to(at)
   if distance<nearest and rider.velocity.length()>1: nearest=distance; toucher=id
- if toucher!="": game.last_touch=toucher
+ if toucher!="":
+  game.last_touch=toucher
+  var kicker:=str(game.get("last_kicker",""))
+  if kicker!="" and party.state.roster.has(kicker) and team_of(toucher)!=team_of(kicker):game.last_kicker="";game.assist_by=""
  if not at.is_finite() or absf(at.x-center().x)>HALF_LENGTH+40 or absf(at.z-center().y)>HALF_WIDTH+40 or at.y<floor_at(center()).y-5:
   game.recoveries=int(game.get("recoveries",0))+1; _restart(.5,"Ball recovered"); return
  game.ball=[at.x,at.y,at.z]; game.ball_velocity=[body.linear_velocity.x,body.linear_velocity.z]; _previous_ball=at
@@ -358,6 +401,7 @@ func _dive_save(body: RigidBody3D,previous: Vector3,at: Vector3,riders: Dictiona
   body.global_position=pair[0]+Vector3(away.x,0,away.y)*.16
   row.save_ready=float(party.state.elapsed)+.9;row.saves=int(row.get("saves",0))+1
   var game: Dictionary=party.state.team_game;game.last_touch=id;game.kick_seq=mini(MAX_EVENT_COUNTER,int(game.get("kick_seq",0))+1)
+  game.last_kicker="";game.assist_by=""
   game.kick_at_world=[at.x,at.y,at.z];game.kick_strength=.75
   game.notice="Diving save!";game.notice_until=float(party.state.elapsed)+1.0
   return true

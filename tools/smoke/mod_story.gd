@@ -22,6 +22,10 @@ func run(smoke) -> void:
 		var path: String = c.npc_glb(preload("res://content/char_kit.gd").look(person))
 		trail_people_ok = trail_people_ok and person.get("story", false) and c.npcs.has(id) and path.ends_with(id + "_male.glb") and ResourceLoader.exists(path)
 	s.check(trail_people_ok, "Ty and Calin are accessible Story residents with their authored character models")
+	var ride_work := load("res://content/community_ride.gd")
+	var prior_loop := {"quests":{"q_community_ride":{"step":3,"ride_work":{"version":1,"scouted":[true,true],"delivered":[true,true],"route":2}}}}
+	var current_setup := {"quests":{"q_community_ride":{"step":2}}}
+	s.check(ride_work.work(prior_loop).prepared and ride_work.work(prior_loop).route == 2 and not ride_work.work(current_setup).prepared, "shared welcome setup preserves b88 loop progress and remains meaningful for a new crew")
 	# every place every quest step names resolves on the map
 	var unresolved: Array = []
 	var off_map := 0

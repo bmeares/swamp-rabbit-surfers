@@ -24,11 +24,11 @@ static func landmark_paths(landmarks: Array, center: Vector2) -> Array[String]:
 		if path != "" and ResourceLoader.exists(path) and path not in paths: paths.append(path)
 	return paths
 
-func begin():
+func begin(center := Vector2.INF):
 	# Unity starts both scheduled formats; these same central Greenville assets
 	# are reusable if the player chooses a different practice event or Story.
 	var landmarks: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json"))
-	if landmarks is Array: pending = landmark_paths(landmarks, ROUTES.start_xz("unity"))
+	if landmarks is Array: pending = landmark_paths(landmarks, ROUTES.start_xz("unity") if center == Vector2.INF else center)
 
 func poll(allow_requests: bool, retain: bool):
 	if not allow_requests: pending.clear()

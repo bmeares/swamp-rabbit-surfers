@@ -20,7 +20,7 @@ class Content extends Node:
  var rings: Array=[]
  func st() -> Dictionary: return main.save
  func step(id: String) -> Dictionary: return data.quests[id].steps[int(st().quests[id].step)]
- func quest_reward(_id: String) -> int: return 100
+ func quest_reward(id: String) -> int: return 300 if id == "q_community_ride" else 100
  func _objective_jingle(): pass
  func _name(id: String) -> String: return id
  func advance(id: String):
@@ -28,9 +28,10 @@ class Content extends Node:
   if int(st().quests[id].step)>=data.quests[id].steps.size():
    st().quests.erase(id)
    if id not in st().done: st().done.append(id)
-   st().bucks+=100
+   st().bucks+=quest_reward(id)
+   if id == "q_community_ride": st().community_ride_reward=quest_reward(id)
  func commit(_text: String): pass
- func place(id: String) -> Vector3: return Vector3({"meet":40.0,"depot":65.0,"home":100.0,"story:ty_trail_wayfinding":40.0,"story:calin_trail_connection":80.0}.get(id,0),0,0)
+ func place(id: String) -> Vector3: return {"meet":Vector3(40,0,0),"depot":Vector3(65,0,0),"home":Vector3(100,0,0),"story:ty_trail_wayfinding":Vector3(40,0,0),"story:calin_trail_connection":Vector3(80,0,0),"story:ride_supply":Vector3(10,0,0),"story:ride_meetup":Vector3(90,0,0),"story:world_unity_play_edge":Vector3(120,0,0),"story:world_unity_splash_edge":Vector3(140,0,20),"story:world_relay_north_return":Vector3(110,0,40)}.get(id,Vector3.ZERO)
  func park(_id: String): return null
  func deliver_target(id: String) -> String: return "depot" if float(st().quests[id].get("n",0))==0 else "home"
  func deliver_vias(_id: String) -> Array: return []
@@ -40,7 +41,7 @@ class Content extends Node:
   var sp:=step("q_shared");var target: Vector3=place(deliver_target("q_shared") if sp.type=="deliver" else str(sp.get("place","meet")))
   return [{"position":target,"xz":Vector2(target.x,target.z)}]
  func active_mission_summary() -> Dictionary:
-  if st().quests.has("q_community_ride"): return {"id":"q_community_ride","title":"A Ride for Everyone","objective":"Check two path connections","step_text":"Step 1/4","progress":0.0,"progress_label":""}
+  if st().quests.has("q_community_ride"): return {"id":"q_community_ride","title":"A Ride for Everyone","objective":community_ride.instruction(),"step_text":"Step %d/4" % (int(st().quests.q_community_ride.step)+1),"progress":0.0,"progress_label":""}
   if not st().quests.has("q_shared"): return {}
   var index:=int(st().quests.q_shared.step);var sp:=step("q_shared")
   return {"id":"q_shared","title":"Greenville crew delivery","objective":"Deliver to "+deliver_target("q_shared") if sp.type=="deliver" else "Walk together" if sp.type=="ride_mode_distance" else "Meet at the marker","step_text":"Step %d/3" % (index+1),"progress":float(index)/3,"progress_label":""}
@@ -61,6 +62,8 @@ class Main extends Node3D:
  var msg:=""
  var check_owner
  var finish_ride_on_disconnect:=false
+ var host_delivery:=false
+ var host_route:=false
  func _ready(): players.name="Players";add_child(players)
  func free_play() -> bool: return false
  func me() -> Node3D:
@@ -85,7 +88,20 @@ class Main extends Node3D:
  func start_ride_up():
   if multiplayer.is_server():
    save.quests={"q_community_ride":{"step":0,"n":0.0}}
-   finish_ride_on_disconnect=true
+ @rpc("any_peer","call_remote","reliable")
+ func begin_setup_up():
+  if not multiplayer.is_server(): return
+  # The actual Ty/Calin conversation boundary is covered in the native city
+  # fixture; here enter its resulting stage and exercise real transport work.
+  save.quests.q_community_ride.step=2
+  save.quests.q_community_ride.ride_work.scouted=[true,true]
+  me().position=content.community_ride.supply_at(0)
+ @rpc("any_peer","call_remote","reliable")
+ func deliver_host_up():
+  if multiplayer.is_server(): host_delivery=true
+ @rpc("any_peer","call_remote","reliable")
+ func finish_after_departure_up():
+  if multiplayer.is_server(): finish_ride_on_disconnect=true
  @rpc("any_peer","call_remote","reliable")
  func done_up(report: Dictionary):
   if multiplayer.is_server(): check_owner.host_done(report,multiplayer.get_remote_sender_id())
@@ -106,7 +122,14 @@ func check(ok: bool,label: String):
  print("STORY_COOP_",role.to_upper()," ","PASS " if ok else "FAIL ",label)
  if not ok: failures+=1
 func _physics_process(dt: float) -> bool:
- if role!="client" or not is_instance_valid(main) or not multiplayer.multiplayer_peer or multiplayer.multiplayer_peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED: return false
+ if not is_instance_valid(main) or not multiplayer.multiplayer_peer or multiplayer.multiplayer_peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED: return false
+ if role=="host":
+  if main.host_delivery and main.content.community_ride.phase()==2: main.me().position=main.me().position.move_toward(main.content.place("story:ride_meetup"),15.0*dt)
+  elif main.host_route and main.content.community_ride.phase()==3:
+   var ride: Node=main.content.community_ride
+   var target: Vector3=ride.point(ride.ROUTE[mini(int(ride.snapshot().route),3)])
+   main.me().position=main.me().position.move_toward(target,15.0*dt)
+  return false
  _pose_timer-=dt
  if _pose_timer<=0 and main.me(): _pose_timer=.04;main.pose_up.rpc_id(1,main.me().position)
  return false
@@ -117,8 +140,10 @@ func _wait(condition: Callable,seconds:=6.0) -> bool:
  while not condition.call() and Time.get_ticks_msec()<deadline: await process_frame
  return bool(condition.call())
 func _walk_to(x: float):
- while absf(main.me().position.x-x)>.1:
-  main.me().position.x=move_toward(main.me().position.x,x,.5)
+ await _walk_to_at(Vector3(x,0,0))
+func _walk_to_at(at: Vector3):
+ while main.me().position.distance_to(at)>.1:
+  main.me().position=main.me().position.move_toward(at,.5)
   await physics_frame
 func connect_client():
  var peer:=ENetMultiplayerPeer.new();check(peer.create_client("127.0.0.1",port)==OK,"ENet client opens")
@@ -138,6 +163,9 @@ func run():
  content.data.quests.q_community_ride={"title":"A Ride for Everyone","reward_bucks":240,"steps":[{"type":"community_ride","activity":"scout","place":"story:ty_trail_wayfinding"},{"type":"talk_to","npc":"calin_owens"},{"type":"community_ride","activity":"banner","place":"story:ride_supply"},{"type":"community_ride","activity":"lead","place":"story:ride_meetup"}]}
  helper=load("res://coop/story_session.gd").new();helper.main=main;main.add_child(helper)
  content.community_ride=load("res://content/community_ride.gd").new();content.community_ride.content=content;content.add_child(content.community_ride)
+ # This transport fixture has no render/NPC kit; the native-city fixture
+ # exercises followers and furniture with real content and floor geometry.
+ content.community_ride._neighbors.process_mode=Node.PROCESS_MODE_DISABLED
  if role=="host":
   multiplayer.peer_connected.connect(func(id): _actor(id,Vector3.ZERO))
   multiplayer.peer_disconnected.connect(func(id):
@@ -145,12 +173,11 @@ func run():
    if actor: actor.queue_free()
    if main.finish_ride_on_disconnect and main.save.quests.has("q_community_ride"):
     main.finish_ride_on_disconnect=false
-    main.save.quests.erase("q_community_ride");main.save.done.append("q_community_ride")
-    main.save.community_ride_reward=300)
+    main.host_route=true)
   _actor(1,Vector3(-30,0,0))
   var peer:=ENetMultiplayerPeer.new();check(peer.create_server(port,3)==OK,"ENet host listens");multiplayer.multiplayer_peer=peer
   print("STORY_COOP_HOST_READY")
-  check(await _wait(func(): return _done,60),"client completes live co-op and reconnect sequence")
+  check(await _wait(func(): return _done,100),"client completes live co-op and reconnect sequence")
   quit(failures)
  else:
   main.save={"bucks":50,"quests":{"q_personal":{"step":2,"n":4.0}},"done":["q_old"]}
@@ -184,11 +211,35 @@ func run():
   await _walk_to(40)
   check(await _wait(func():return main.save.get("coop_story_pending",{}).has("q_community_ride")),"actual guest route scouting persists an assist receipt over ENet")
   check(await _wait(func():return helper.remote.get("world_ride",{}).get("scouted",[false,false])[0]),"host shares the authoritative checked connection")
-  var ride_peer: MultiplayerPeer=multiplayer.multiplayer_peer;ride_peer.close();multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
+  main.begin_setup_up.rpc_id(1)
+  check(await _wait(func():return helper.remote.get("step",-1)==2 and helper.remote.get("world_ride",{}).get("cargo",{}).has("0")),"host lifts the first banner under live physical ownership")
+  await _walk_to_at(content.community_ride.preparation_at())
+  check(await _wait(func():return helper.remote.get("world_ride",{}).get("prepared",false)),"guest prepares the welcome while host retains a physical banner")
+  check(main.save.coop_story_pending.q_community_ride.roles.has("welcome"),"new complementary guest role receives a durable receipt")
+  check(not helper.guidance().objective.begins_with("Banner aboard"),"online guest does not inherit the host carrier's instruction")
+  await _walk_to_at(content.community_ride.supply_at(1))
+  check(await _wait(func():return helper.remote.get("world_ride",{}).get("cargo",{}).get("1",{}).get("rider","")==str(multiplayer.get_unique_id())),"guest owns the second load through the authoritative network snapshot")
+  check(helper.guidance().objective.begins_with("Banner aboard") and helper.guidance().near_action=="Stop to raise your banner","guest guidance follows its own cargo and delivery action")
+  var cargo_peer: MultiplayerPeer=multiplayer.multiplayer_peer;cargo_peer.close();multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
   await create_timer(.5).timeout
+  await connect_client()
+  check(await _wait(func():return helper.remote.get("step",-1)==2 and not helper.remote.get("world_ride",{}).get("cargo",{}).has("1")),"reconnect releases the old peer's undelivered load while preserving the prepared welcome")
+  check(helper.remote.world_ride.prepared and not helper.remote.world_ride.delivered[1],"disconnect preserves finished setup and cannot turn cargo into a delivery")
+  await _walk_to_at(content.community_ride.supply_at(1))
+  check(await _wait(func():return helper.remote.get("world_ride",{}).get("cargo",{}).get("1",{}).get("rider","")==str(multiplayer.get_unique_id())),"returning guest recovers the released load under its new peer ownership")
+  await _walk_to_at(content.community_ride.point("story:ride_meetup"))
+  check(await _wait(func():return helper.remote.get("world_ride",{}).get("delivered",[false,false])[1]),"guest's continuous networked movement raises its banner")
+  check(await _wait(func():return main.save.coop_story_pending.q_community_ride.roles.has("carry")),"finished transport adds carry to the existing guest role receipt")
+  main.deliver_host_up.rpc_id(1)
+  check(await _wait(func():return helper.remote.get("step",-1)==3,10),"both real deliveries and guest preparation open the crew loop")
+  main.finish_after_departure_up.rpc_id(1)
+  await create_timer(.2).timeout
+  var ride_peer: MultiplayerPeer=multiplayer.multiplayer_peer;ride_peer.close();multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
+  await create_timer(13).timeout
   await connect_client()
   check(await _wait(func():return main.save.get("coop_story_completed",[]).has("q_community_ride")),"returning guest receives acknowledgment after host completed while disconnected")
   check(main.save.bucks==450 and main.save.quests=={"q_personal":{"step":2,"n":4.0}} and main.save.done==["q_old"],"late assist uses actual host reward and preserves the guest's exact story")
+  check(main.save.coop_story_log[-1].roles.has("scout") and main.save.coop_story_log[-1].roles.has("welcome") and main.save.coop_story_log[-1].roles.has("carry"),"all actual guest contributions survive two reconnects into the completed receipt")
   check(await _wait(func():return helper.remote.get("world_ride",{}).get("complete",false)),"returning guest sees the persistent completed meet-up")
   helper.request_snapshot.rpc_id(1);helper.request_snapshot.rpc_id(1)
   await create_timer(.4).timeout

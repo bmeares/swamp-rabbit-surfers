@@ -20,6 +20,7 @@ const RADIUS := {"walk": 0.7, "bike": 0.45, "ebike": 0.45, "skates": 0.4, "trish
 
 var ix: Node
 var data := PackedVector2Array()
+var _active := PackedInt32Array() # exactly the nonzero texels; the rest need no decay or shift
 var img: Image
 var tex: ImageTexture
 var origin := Vector2i.ZERO      # cell coords of texture texel (0, 0)
@@ -101,9 +102,7 @@ func tick(dt: float):
 			_swap_shaders()
 	_wind()
 	_recenter(ix.p.global_position)
-	var dec := dt / DECAY_S
-	for i in data.size():
-		data[i] = data[i].move_toward(Vector2.ZERO, dec)
+	_decay(dt)
 	for mv in _movers():
 		_stamp(mv[0], mv[1], mv[2])
 	for pl in _pulses.duplicate():
@@ -131,16 +130,28 @@ func _recenter(pos: Vector3):
 	var d := want - origin
 	var old := data.duplicate()
 	data.fill(Vector2.ZERO)
+	var kept := 0
 	if absi(d.x) < N and absi(d.y) < N:
-		for y in N:
-			var sy := y + d.y
-			if sy < 0 or sy >= N:
-				continue
-			for x in N:
-				var sx := x + d.x
-				if sx >= 0 and sx < N:
-					data[y * N + x] = old[sy * N + sx]
+		for index in _active:
+			var x := index % N - d.x
+			var y := index / N - d.y
+			if x < 0 or x >= N or y < 0 or y >= N: continue
+			var shifted := y * N + x
+			data[shifted] = old[index]
+			_active[kept] = shifted
+			kept += 1
+	_active.resize(kept)
 	origin = want
+
+func _decay(dt: float):
+	var dec := dt / DECAY_S
+	var kept := 0
+	for index in _active:
+		data[index] = data[index].move_toward(Vector2.ZERO, dec)
+		if data[index] == Vector2.ZERO: continue
+		_active[kept] = index
+		kept += 1
+	_active.resize(kept)
 
 # [position, velocity, radius] of everything that should push foliage around the rider.
 func _movers() -> Array:
@@ -194,8 +205,10 @@ func _splat(pos: Vector3, r: float, val: Callable):
 			if f <= 0.0:
 				continue
 			var nv: Vector2 = val.call(off + Vector2(0.001, 0.0), f)
-			if nv.length_squared() > data[y * N + x].length_squared():
-				data[y * N + x] = nv
+			var index := y * N + x
+			if nv.length_squared() > data[index].length_squared():
+				if data[index] == Vector2.ZERO: _active.append(index)
+				data[index] = nv
 
 func near_ground(pos: Vector2, r: float) -> bool:
 	var k := Vector2i((pos / 4.0).floor())

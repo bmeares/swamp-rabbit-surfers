@@ -225,6 +225,8 @@ func _title():
 	add_child(menus)
 	_title_vista()
 	menus.show_title()  # interactive menu over a still while the live city prepares
+	if PerfTelemetry.enabled and DisplayServer.get_name() != "headless":
+		RenderingServer.frame_post_draw.connect(func(): PerfTelemetry.log_line("TITLE first_presented at_ms=%d" % Time.get_ticks_msec()), CONNECT_ONE_SHOT)
 	if "--launch-smoke-test" in args: call_deferred("_launch_smoke_test")  # b36: the world builds after New Game, so the smoke test starts one
 
 # The title camera (polish round): Codex's deck pose (menu_vista.json: 1.75 m over the rail, 24 m from the crest) had the
@@ -253,6 +255,7 @@ var _title_preloads_complete := false
 var _party_preloads_complete := false
 var _party_lobby_preload: RefCounted
 var _party_ground_preparation: RefCounted
+var _party_cover_preload := false
 var _party_seed_busy := false
 var _party_seed_result: Dictionary = {}
 var _party_seed_runs := 0
@@ -340,8 +343,20 @@ func begin_party():
 	competitive_party().open_menu()
 	_preseed_party_lobby.call_deferred()
 
+func begin_quick_party():
+	if begin_pending or me()!=null or party_session:return
+	_enter_party_session()
+	var crew:=local_coop()
+	if crew.has_method("join_connected_party"):crew.join_connected_party()
+	var ids: Array=["1"]
+	for member in crew.members:
+		if not member.get("disconnected",false):ids.append("local%d" % int(member.index))
+	var choice: Dictionary=load("res://party/quick_start.gd").selection(ids)
+	if not await launch_party(choice.kind,choice.course,choice.config):
+		if party_session and not begin_pending:competitive_party().open_menu()
+
 func _party_seed_applicable(quality: String) -> bool:
-	return quality == "Ultra" and not dedicated and not OS.has_feature("web") and not OS.has_feature("mobile") and DisplayServer.get_name() != "headless" and "--no-tile-cache" not in args
+	return quality in ["High", "Ultra"] and not dedicated and not OS.has_feature("web") and not OS.has_feature("mobile") and DisplayServer.get_name() != "headless" and "--no-tile-cache" not in args
 
 func _run_party_seed(quality: String) -> Dictionary:
 	return await load("res://world/party_tile_seed.gd").run(get_tree(), quality)
@@ -352,7 +367,7 @@ func _prepare_party_seed(quality: String) -> Dictionary:
 	# This never creates a World or changes Story saves. Failed I/O may retry
 	# at launch; an already verified seed remains valid for this process.
 	while _party_seed_busy: await get_tree().process_frame
-	if _party_seed_result.get("status", "") == "ready": return _party_seed_result
+	if _party_seed_result.get("status", "") == "ready" and _party_seed_result.get("quality", "") == quality: return _party_seed_result
 	_party_seed_busy = true
 	# The seed reads immutable World constants. Wait for the title's existing
 	# threaded script load instead of blocking the freshly opened lobby.
@@ -365,6 +380,7 @@ func _prepare_party_seed(quality: String) -> Dictionary:
 		if resource not in _boot_refs: _boot_refs.append(resource)
 	_party_seed_runs += 1
 	_party_seed_result = await _run_party_seed(quality)
+	_party_seed_result.quality = quality
 	_party_seed_busy = false
 	return _party_seed_result
 
@@ -381,8 +397,33 @@ func _preseed_party_lobby():
 	if not party_session or begin_pending or has_node("World") or not _party_seed_applicable(ENV.load_quality()): return
 	await _boot_wait()
 	if party_session and not begin_pending and not has_node("World") and _party_ground_preparation == null:
-		var source: Script = load(BOOT_SCRIPTS[0])
-		_party_ground_preparation = source.start_party_ground_preparation(source, load(BOOT_SCRIPTS[1]))
+		_begin_party_ground_preparation()
+
+func _begin_party_ground_preparation():
+	if not party_session or _party_ground_preparation != null or has_node("World") or not _party_seed_applicable(ENV.load_quality()): return
+	var source: Script = load(BOOT_SCRIPTS[0])
+	_party_ground_preparation = source.start_party_ground_preparation(source, load(BOOT_SCRIPTS[1]))
+
+func _prepare_party_cover():
+	if not party_session or has_node("World") or not _party_seed_applicable(ENV.load_quality()): return
+	_party_cover_preload = true
+	if not get_tree().process_frame.is_connected(_party_lobby_frame):
+		get_tree().process_frame.connect(_party_lobby_frame)
+	if _party_lobby_preload == null:
+		_party_lobby_preload = load("res://party/lobby_preload.gd").new()
+		_party_lobby_preload.begin(_startup_focus())
+	# The already queued World script is needed first by _boot_wait as well.
+	# Its CPU-only ground worker can run while the remaining scripts load.
+	var path: String = BOOT_SCRIPTS[0]
+	if not ResourceLoader.has_cached(path) and LoadGate.status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		LoadGate.request(path)
+	while LoadGate.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	if not party_session or not begin_pending or has_node("World"): return
+	if LoadGate.status(path) == ResourceLoader.THREAD_LOAD_LOADED:
+		var resource := LoadGate.fetch(path)
+		if resource not in _boot_refs: _boot_refs.append(resource)
+	_begin_party_ground_preparation()
 
 
 func _party_lobby_frame():
@@ -398,9 +439,20 @@ func _party_lobby_frame():
 func _poll_party_lobby_preload():
 	if _party_lobby_preload == null: return
 	var retain := party_session and not world_ready
-	var allow_requests := retain and not begin_pending and not _connection_world_pending
+	if not retain or has_node("World"): _party_cover_preload = false
+	var allow_requests := retain and (not begin_pending or _party_cover_preload) and not _connection_world_pending
 	_party_lobby_preload.poll(allow_requests, retain)
 	if not retain and _party_lobby_preload.idle(): _party_lobby_preload = null
+
+func _finish_party_cover_preload():
+	if not _party_cover_preload or _party_lobby_preload == null: return
+	_party_cover_preload = false
+	# World's synchronous landmark reader must never race a threaded read of
+	# the same scene. Only the single already-started request needs draining.
+	while _party_lobby_preload != null:
+		_party_lobby_preload.poll(false, true)
+		if _party_lobby_preload.idle(): break
+		await get_tree().process_frame
 
 func cancel_party_setup():
 	if begin_pending or me() != null: return
@@ -489,7 +541,12 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	# interactive while the renderer and world assets initialize.
 	if not has_node("World"):
 		_set_loading_stage("Preparing game files")
+		_prepare_party_cover()
 		await _boot_wait()
+		# Direct Quick Party has no lobby idle time. Begin the same ground
+		# worker before environment setup and seed installation, then adopt its
+		# result once in _start just as a prepared lobby does.
+		_begin_party_ground_preparation()
 		_set_loading_stage("Building Greenville")
 		await _start(true)
 	if not party_session and not _exploration_ready:
@@ -747,6 +804,7 @@ func _start(responsive := false):
 		var seed_started := Time.get_ticks_msec()
 		var seed: Dictionary = await _prepare_party_seed(str(env.quality))
 		print("PARTY_SEED_HANDOFF wait_ms=", Time.get_ticks_msec() - seed_started, " status=", seed.get("status", ""), " installs=", _party_seed_runs)
+		await _finish_party_cover_preload()
 	var world: Node3D = load("res://world/world_builder.gd").new()
 	world.name = "World"
 	# Streets, buildings, terrain, and authored bridge geometry never move.
@@ -802,6 +860,8 @@ func _start(responsive := false):
 	var tools := preload("res://debug/game_tools.gd").new()
 	tools.main = self
 	add_child(tools)
+	var crowd := get_node_or_null("/root/Crowd")
+	if crowd and responsive: await crowd.ensure_ready(self)
 	world_ready = true
 
 func _start_exploration(responsive := false):
@@ -834,6 +894,7 @@ func _start_exploration(responsive := false):
 	airport.setup(self, world, wj, apron)
 	if responsive: await get_tree().process_frame
 	var crowd := get_node_or_null("/root/Crowd")  # its trolley's stops get their signs (docs/CHECKPOINT-roads.md hand-off)
+	if crowd and responsive: await crowd.ensure_ready(self)
 	if crowd and crowd.has_method("_main") and crowd._main() == self and crowd.trolley:
 		world.place_trolley_stops(crowd.trolley)
 	if multiplayer.is_server() or multiplayer.multiplayer_peer is OfflineMultiplayerPeer or begin_pending:  # b36 begin_pending: a title co-op client builds after joining and needs content as before

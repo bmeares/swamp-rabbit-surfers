@@ -17,6 +17,8 @@ func _new_host():
 	host.set_script(load("res://../tools/smoke/title_host.gd"))
 	s.root.add_child(host)
 	await s.frames(3)
+	var quick: Dictionary=load("res://party/quick_start.gd").selection(["1"],{"kind":"soccer","course":"unity","config":{"format":"cup"}}, {"1":{"name":"Rider"}})
+	s.check(host.menus.title_ui.get_node_or_null("Menu/QuickParty")!=null and quick.config.participants.size()==2 and quick.config.participants[1].type=="bot","Quick Party title action and solo opponent are available without Story")
 
 func _inside(c: Control, what: String):
 	if c == null:

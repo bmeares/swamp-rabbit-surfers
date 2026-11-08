@@ -36,6 +36,8 @@ func run(s) -> void:
 	s.check(scenes.is_empty(), "entry scenes load (main, compact_main, launcher)%s" % s.list(scenes))
 
 	var party = load("res://party/competition.gd")
+	var soccer=load("res://party/team_games.gd")
+	s.check(soccer.kick_profile(0.0).lift<soccer.kick_profile(1.0).lift and soccer.kick_profile(0.0).speed<soccer.kick_profile(1.0).speed,"Soccer keeps a low pass distinct from a charged shot")
 	var safe: Dictionary = party.normalized_config({"build":"unfair", "vehicle":"plane", "duration":9999})
 	s.check(safe.build == "balanced" and safe.vehicle == "bike" and safe.duration == 120.0 and party.LOADOUTS.nimble.hops == 3, "Competitive loadouts constrain vehicles, duration and hop budget")
 	s.check(party.CIRCUIT.size() == 6 and ["soccer","shootout","baseball","platform_climb","manhunt","greenville_race"].all(func(kind): return party.CIRCUIT.has(kind)) and ["trail_sprint","market_relay","race","crown_chase","hot_potato","delivery_disaster","cart_race","bumper","jetpack_race","rabbit_rally","ctf","jetpack_battle","bulldog","cornhole","balloon_pop"].all(func(kind): return not party.CIRCUIT.has(kind)), "Party catalog includes city racing, grounded foam tags and trampoline bumps")

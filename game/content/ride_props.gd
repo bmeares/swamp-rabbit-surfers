@@ -73,6 +73,38 @@ static func model(kind: String) -> Node3D:
 					var x := -2.1 + i * .35
 					var y := 2.26 - .25 * (1.0 - pow(x / 2.1, 2))
 					_pennant(st, Vector3(x, y, .01), Vector3(x + .27, y, .01), Vector3(x + .135, y - .36, .01), GOLD if i % 2 == 0 else CREAM)
+			"banner_half0", "banner_half1":
+				# Each delivered load raises its own half immediately. Both share
+				# the completed banner's footprint and use one cached surface.
+				var side := -1.0 if kind == "banner_half0" else 1.0
+				_tube(st, .08, 3.3, Vector3(side * 2.2, 1.65, 0), WOOD)
+				_box(st, Vector3(.55, .15, .55), Vector3(side * 2.2, .075, 0), DARK)
+				_tube(st, .12, .14, Vector3(side * 2.2, 3.29, 0), GOLD)
+				_box(st, Vector3(2.08, .68, .035), Vector3(side * 1.1, 2.72, 0), TEAL)
+				for y in [2.42, 3.02]: _box(st, Vector3(2.08, .025, .05), Vector3(side * 1.1, y, 0), CREAM)
+				for i in 6:
+					var x := side * (i * .35 + .1)
+					_pennant(st, Vector3(x, 2.24, .01), Vector3(x + side * .27, 2.24, .01), Vector3(x + side * .135, 1.88, .01), GOLD if i % 2 == 0 else CREAM)
+			"welcome_table":
+				for x in [-.72, .72]:
+					for z in [-.30, .30]: _box(st, Vector3(.085, .80, .085), Vector3(x, .40, z), WOOD)
+				_box(st, Vector3(1.90, .07, .86), Vector3(0, .82, 0), WOOD)
+				_box(st, Vector3(1.83, .54, .075), Vector3(0, 1.29, 0), DARK)
+				for x in [-.88, .88]: _box(st, Vector3(.045, .54, .09), Vector3(x, 1.29, 0), CREAM)
+				for y in [1.02, 1.56]: _box(st, Vector3(1.83, .045, .09), Vector3(0, y, 0), CREAM)
+				for x in [-.71, .71]: _box(st, Vector3(.05, .35, .05), Vector3(x, .96, 0), WOOD)
+				# The map is already here. The crew publishes it and opens the
+				# rest area; no additional item or invented errand is needed.
+				_box(st, Vector3(1.10, .012, .60), Vector3(-.14, .863, 0), CREAM)
+				for z in [-.20, .17]: _tube(st, .045, .28, Vector3(.65, 1.00, z), TEAL)
+			"route_map":
+				# A physical loop on the tabletop with the checked approaches
+				# meeting it. Coordinates live only within this removable prop.
+				for z in [-.19, .19]: _box(st, Vector3(.70, .013, .025), Vector3(-.14, .877, z), TEAL)
+				for x in [-.49, .21]: _box(st, Vector3(.025, .013, .38), Vector3(x, .877, 0), TEAL)
+				_box(st, Vector3(.20, .013, .025), Vector3(-.59, .877, .05), TEAL)
+				for at in [Vector3(-.49, .892, -.19), Vector3(.21, .892, -.19), Vector3(.21, .892, .19), Vector3(-.49, .892, .19)]:
+					_tube(st, .046, .025, at, GOLD)
 			"bench":
 				for x in [-.65, .65]:
 					_box(st, Vector3(.12, .5, .55), Vector3(x, .25, 0), DARK)

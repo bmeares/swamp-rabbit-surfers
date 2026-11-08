@@ -1007,7 +1007,7 @@ func open_talk(id: String, chat := false):
 		return
 	var offers := _offered_quests(id) if not chat else []
 	if id == "calin_owens" and not chat and int(st().quests.get("q_community_ride", {}).get("step", -1)) == 1:
-		_greet(id, "A good city connection should be easy to follow in both directions. You've checked the approaches; now let's give the group a clear place to meet. Ty has two banner rolls ready. Friends can take one each, or you can make two trips.", [["Let's set up the banner", func():
+		_greet(id, "From the Honor Tower path, a newcomer needs to see how the park loop connects back to Spinks Bridge. Your two checks give us that route. Ty's banner rolls are at the Spinks approach; bring both to the lawn beside the trail. Someone can prepare the welcome board and rest area while the carriers ride. On your own, set up between trips. Each finished piece stays.", [["Let's prepare the meet-up", func():
 			close_talk()
 			event("talk_to", id)]])
 		return

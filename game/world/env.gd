@@ -127,6 +127,9 @@ func _init():
 	render_resolution = load_render_resolution()
 	apply(load_quality())
 	set_season(season)
+	var party_render := preload("res://world/party_render_policy.gd").new()
+	party_render.name = "PartyRenderPolicy"
+	add_child(party_render)
 
 # Tiling FBM for the cloud deck: 512 px seamless simplex, generated once (NoiseTexture2D bakes on a thread).
 static func cloud_texture() -> Texture2D:
@@ -486,6 +489,8 @@ func party_auto_profile() -> bool:
 	return steam_deck() and quality=="Ultra" and render_resolution=="Auto" and main!=null and bool(main.get("party_session"))
 
 func refresh_session_profile():
+	var policy := get_node_or_null("PartyRenderPolicy")
+	if policy: policy.refresh()
 	if not is_instance_valid(world_env) or RenderingServer.get_current_rendering_method()!="forward_plus":return
 	var active:=party_auto_profile()
 	# Measured on the Deck: screen-space effects cost about 4 ms in this

@@ -19,6 +19,7 @@ var _bumps: RefCounted
 var _goal_marker: Node3D
 var _goal_label: Label3D
 var _goal_seen:=-1
+var _next_goal_marker: Node3D
 const GOLD_CONTEST_SECONDS:=4.0
 const GOLD_ROUTE:=[0,1,7,2,0,4,10,5,0,3,9,4,0,6,12,1,0,2,8,3,0,5,11,6]
 const ROOF_ROUTE:=[0,1,0,4,0,2,0,5,0,3,0,6]
@@ -73,6 +74,10 @@ func build_world():
    if i!=j and pads[i].at.distance_to(pads[j].at)<=32.0:neighbors.append(j)
   _pad_neighbors.append(neighbors)
  _goal_marker=Node3D.new();_goal_marker.name="GoldLanding";party._world.add_child(_goal_marker);_goal_seen=-1
+ _next_goal_marker=Node3D.new();_next_goal_marker.name="NextGoldLanding";party._world.add_child(_next_goal_marker)
+ var preview:=TorusMesh.new();preview.inner_radius=3.9;preview.outer_radius=4.02;preview.rings=32;preview.ring_segments=4
+ party._mesh(preview,Vector3.UP*.10,Color("cadcc9"),_next_goal_marker)
+ var next_label:=Label3D.new();next_label.text="NEXT";next_label.font_size=24;next_label.pixel_size=.014;next_label.modulate=Color("cadcc9");next_label.outline_size=6;next_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED;next_label.position.y=.85;_next_goal_marker.add_child(next_label)
  _bumps.reset()
  party._sign(Vector3(center().x,floor_y+(19 if _rooftop() else 25),center().y),"BOUNCE BUMP")
  for i in 4:
@@ -329,7 +334,7 @@ func _recover(id: String,riders: Dictionary):
 
 func _gold_landing(id: String,index: int,distance: float):
  var state: Dictionary=party.state.arcade;var now:=float(party.state.elapsed)
- if index!=int(state.get("goal_pad",0)) or now<float(state.get("goal_ready",0)) or distance>float(pads[index].radius)*.55 or float(party.state.roster[id].get("shield",0))>0:return
+ if index!=int(state.get("goal_pad",0)) or now<float(state.get("goal_ready",0)) or distance>gold_radius(index) or float(party.state.roster[id].get("shield",0))>0:return
  var claimed: Dictionary=state.get("goal_claims",{})
  if claimed.has(id):return
  if not award(id,1,"GOLD LANDING"):return
@@ -339,6 +344,13 @@ func _gold_landing(id: String,index: int,distance: float):
  if float(state.get("goal_closes",0))<=0:state.goal_closes=now+GOLD_CONTEST_SECONDS
  state.landing_seq=int(state.get("landing_seq",0))+1
  var at: Vector3=pads[index].at;state.landing_at_world=[at.x,at.y,at.z]
+func gold_radius(index: int) -> float:
+ # Keep the broad membrane forgiving while bringing scoring approaches
+ # through one shared landing circle, even on the central trampoline.
+ return minf(4.2,float(pads[index].radius)*.55)
+func next_goal_pad() -> int:
+ var route: Array=ROOF_ROUTE if _rooftop() else GOLD_ROUTE
+ return int(route[posmod(int(party.state.arcade.get("goal_step",0))+1,route.size())])
 
 func _advance_goal(return_center:=false):
  var state: Dictionary=party.state.arcade;var route: Array=ROOF_ROUTE if _rooftop() else GOLD_ROUTE
@@ -352,13 +364,16 @@ func _sync_gold():
  if not is_instance_valid(_goal_marker) or pads.is_empty():return
  var index:=clampi(int(party.state.get("arcade",{}).get("goal_pad",0)),0,pads.size()-1)
  var left:=maxf(0,float(party.state.get("arcade",{}).get("goal_closes",0))-float(party.state.get("elapsed",0)))
+ if is_instance_valid(_next_goal_marker):
+  _next_goal_marker.visible=left>0
+  if left>0:_next_goal_marker.position=pads[clampi(next_goal_pad(),0,pads.size()-1)].at
  var words: String="GOLD +1 · %ds" % ceili(left) if left>0 else "LAND +1"
  if is_instance_valid(_goal_label):_goal_label.text=words
  if index==_goal_seen:return
  _goal_seen=index
  for child in _goal_marker.get_children():child.free()
  var at: Vector3=pads[index].at;_goal_marker.position=at
- var ring:=TorusMesh.new();ring.inner_radius=float(pads[index].radius)*.55-.16;ring.outer_radius=float(pads[index].radius)*.55+.16;ring.rings=48;ring.ring_segments=8
+ var ring:=TorusMesh.new();ring.inner_radius=gold_radius(index)-.16;ring.outer_radius=gold_radius(index)+.16;ring.rings=48;ring.ring_segments=8
  var edge: MeshInstance3D=party._mesh(ring,Vector3.UP*.14,Color("ffe789"),_goal_marker)
  edge.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
  _goal_label=Label3D.new();_goal_label.text=words;_goal_label.font_size=42;_goal_label.pixel_size=.017;_goal_label.modulate=Color("ffe789");_goal_label.outline_modulate=Color("183b39");_goal_label.outline_size=9;_goal_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED;_goal_label.position=Vector3(0,1.25,0);_goal_marker.add_child(_goal_label)

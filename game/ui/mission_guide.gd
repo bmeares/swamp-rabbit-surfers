@@ -268,7 +268,7 @@ func _process(dt):
 		if following_host:
 			var point: Array=shared.get("target",[])
 			if point.size()==3: target=Vector3(point[0],point[1],point[2])
-			near_action="Help here" if shared.get("can_help",false) else "Wait for the host"
+			near_action=str(shared.get("near_action","Help here")) if shared.get("can_help",false) else "Wait for the host"
 		else:
 			var marks: Array = main.content.story_marks()
 			if not marks.is_empty():

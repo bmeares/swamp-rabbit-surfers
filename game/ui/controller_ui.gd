@@ -72,6 +72,10 @@ func screen() -> Node:
 	if coop_join and not coop_join.is_queued_for_deletion(): return coop_join
 	var m := get_node_or_null("/root/Main")
 	if m == null: return null
+	var party := m.get_node_or_null("Party")
+	if party:
+		var replay: Node = party.get("_replay")
+		if is_instance_valid(replay) and replay.active(): return replay
 	if m.menus:
 		var wardrobe: Node = m.menus.get_node_or_null("Wardrobe")
 		if wardrobe and not wardrobe.is_queued_for_deletion(): return wardrobe
@@ -97,7 +101,6 @@ func screen() -> Node:
 		var ix := get_node_or_null("/root/Interact")
 		if ix and ix.explore and is_instance_valid(ix.explore.page) and not ix.explore.page.is_queued_for_deletion(): return ix.explore.page
 		return m.menus.pause_ui
-	var party := m.get_node_or_null("Party")
 	if party and party.state.get("phase", "") == "results" and not party.state.get("vote_open", false):
 		var results = party.get("_results_scroll")
 		if is_instance_valid(results) and results.is_visible_in_tree():

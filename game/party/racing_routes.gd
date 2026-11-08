@@ -8,6 +8,11 @@ const COURSES := ["unity","downtown","falls"]
 const TITLES := {"unity":"Swamp Rabbit Trail Circuit","downtown":"Main Street Circuit","falls":"West End Ballpark Circuit"}
 const LANDMARKS := {"unity":["Unity Park bridges","Honor Tower","Reedy River"],"downtown":["Main Street","Peace Center","River Street","McBee Avenue"],"falls":["Fluor Field","District 356","Vardry Street","Augusta Street"]}
 const WIDTHS := {"unity":12.0,"downtown":12.0,"falls":12.0}
+const TURN_ANCHORS := {
+ "unity":[{"at":Vector2(-830.3,-499.3),"name":"Unity bridge turn"},{"at":Vector2(-1152.2,-798.8),"name":"Reedy return"}],
+ "downtown":[{"at":Vector2(149.2,-461.6),"name":"McBee turn"},{"at":Vector2(-145.2,-350.8),"name":"River Street carve"}],
+ "falls":[{"at":Vector2(-727.0,472.1),"name":"Vardry bend"},{"at":Vector2(-486.9,580.0),"name":"Augusta turn"}]
+}
 const RAW := {
  "unity":[Vector2(-947.5,-492.4), Vector2(-927.4,-484.7), Vector2(-906.8,-480.1), Vector2(-887.4,-478.3), Vector2(-866.5,-477.8), Vector2(-843.8,-475.0), Vector2(-830.3,-499.3), Vector2(-838.5,-504.0), Vector2(-845.2,-510.6), Vector2(-850.3,-518.7), Vector2(-854.4,-536.4), Vector2(-859.4,-543.2), Vector2(-866.2,-548.2), Vector2(-882.1,-553.3), Vector2(-893.9,-558.7), Vector2(-899.6,-562.3), Vector2(-909.9,-570.9), Vector2(-918.2,-581.5), Vector2(-938.9,-616.9), Vector2(-947.2,-627.6), Vector2(-961.3,-643.0), Vector2(-976.9,-656.8), Vector2(-983.4,-661.7), Vector2(-1040.0,-699.4), Vector2(-1067.4,-719.5), Vector2(-1093.5,-741.2), Vector2(-1108.1,-754.7), Vector2(-1141.9,-789.5), Vector2(-1152.2,-798.8), Vector2(-1177.7,-768.8), Vector2(-1174.5,-762.7), Vector2(-1166.7,-751.1), Vector2(-1155.9,-738.9), Vector2(-1142.1,-726.2), Vector2(-1117.2,-708.7), Vector2(-1102.0,-696.3), Vector2(-1058.1,-654.5), Vector2(-1053.1,-648.6), Vector2(-1044.5,-635.7), Vector2(-1038.2,-621.5), Vector2(-1035.9,-614.1), Vector2(-1030.6,-589.5), Vector2(-1023.2,-568.7), Vector2(-1016.4,-555.9), Vector2(-1008.2,-543.1), Vector2(-994.6,-526.1), Vector2(-984.5,-516.5), Vector2(-972.8,-507.3), Vector2(-953.9,-495.5)],
  "downtown":[Vector2(96.3,-320.3), Vector2(149.2,-461.6), Vector2(-34.7,-532.5), Vector2(-41.6,-526.2), Vector2(-46.7,-519.1), Vector2(-85.3,-425.1), Vector2(-101.9,-391.3), Vector2(-106.6,-386.0), Vector2(-145.2,-350.8), Vector2(-123.4,-323.9), Vector2(-105.7,-304.8), Vector2(-91.9,-296.2), Vector2(-77.8,-289.4), Vector2(-57.4,-281.4), Vector2(-56.0,-285.3), Vector2(-26.2,-273.8), Vector2(21.8,-258.1), Vector2(66.9,-241.8)],
@@ -88,6 +93,25 @@ static func sections(course: String) -> Array:
 
 static func section(course: String,fraction: float) -> String:
  return sections(course)[clampi(floori(fposmod(fraction,1.0)*4),0,3)]
+
+static func skill_cuts(course: String,points: Array[Vector3],cumulative: Array[float],total: float) -> Array[Dictionary]:
+ # Real inside lines on the existing road: the tighter arc saves distance,
+ # while the broad outside lane remains level and forgiving. No invisible
+ # gate skip, boost award, off-road collision lease or forced jump is needed.
+ var out: Array[Dictionary]=[]
+ if points.size()<20 or total<=0:return out
+ for anchor: Dictionary in TURN_ANCHORS[clean_course(course)]:
+  var chosen:=0;var nearest:=INF
+  for i in points.size():
+   var distance:=Vector2(points[i].x,points[i].z).distance_squared_to(anchor.at)
+   if distance<nearest:nearest=distance;chosen=i
+  var before:=points[chosen]-points[posmod(chosen-7,points.size())]
+  var after:=points[(chosen+7)%points.size()]-points[chosen]
+  before.y=0;after.y=0
+  var bend:=before.normalized().signed_angle_to(after.normalized(),Vector3.UP)
+  if absf(bend)<.35:continue
+  out.append({"name":anchor.name,"start":fposmod(float(cumulative[chosen])-22.0,total),"span":44.0,"lane":-signf(bend)*3.15,"turn":bend})
+ return out
 
 static func riding_lanes(course: String,points: Array[Vector3],cumulative: Array[float],length: float) -> Array:
  var result: Array=[]

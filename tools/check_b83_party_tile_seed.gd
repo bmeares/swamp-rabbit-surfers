@@ -3,19 +3,23 @@ var checks:=0
 var failures:=0
 var helper: Script
 var metadata: Dictionary
+var seed_quality := "Ultra"
 func _initialize():call_deferred("run")
 func check(ok: bool,label: String):
  checks+=1;print("PARTY_TILE83 ","PASS " if ok else "FAIL ",label)
  if not ok:failures+=1
 func config(root_name: String) -> Dictionary:
- return {"archive":helper.ARCHIVE,"manifest":helper.MANIFEST,"bootstrap":helper.BOOTSTRAP,"root":"user://"+root_name,"version":str(ProjectSettings.get_setting("application/config/version","")),"quality":"Ultra","density":1.0,"cache_format":metadata.cache_format,"inputs":metadata.tile_signature_files.duplicate()}
+ var files: Dictionary = helper.payload(seed_quality)
+ return {"archive":files.archive,"manifest":files.manifest,"bootstrap":helper.BOOTSTRAP,"root":"user://"+root_name,"version":str(ProjectSettings.get_setting("application/config/version","")),"quality":seed_quality,"density":1.0,"cache_format":metadata.cache_format,"inputs":metadata.tile_signature_files.duplicate()}
 func apply_seed(settings: Dictionary) -> Dictionary:
  var out: Dictionary={};helper._seed(settings,out);return out
 func json_file(name: String,value: Dictionary) -> String:
  var path:="user://"+name+".json";FileAccess.open(path,FileAccess.WRITE).store_string(JSON.stringify(value));return path
 func run():
  for node in root.find_children("*","Node",true,false):node.process_mode=Node.PROCESS_MODE_DISABLED;node.set_process(false);node.set_physics_process(false)
- helper=load("res://world/party_tile_seed.gd");metadata=JSON.parse_string(FileAccess.get_file_as_string(helper.MANIFEST))
+ for arg in OS.get_cmdline_user_args():
+  if arg.begins_with("--quality="):seed_quality=arg.trim_prefix("--quality=")
+ helper=load("res://world/party_tile_seed.gd");metadata=JSON.parse_string(FileAccess.get_file_as_string(helper.payload(seed_quality).manifest))
  var bootstrap: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(helper.BOOTSTRAP))
  var current_inputs: Array=load("res://world/world_builder.gd").get_script_constant_map().CACHE_DATA
  var expected_tiles: int=metadata.entries.keys().filter(func(name):return str(name).ends_with(".txt")).size()
@@ -26,7 +30,7 @@ func run():
  var folder: String=str(good.root).path_join(result.key);var snapshots: Dictionary={}
  for name: String in metadata.entries:
   var path:=folder.path_join(name);check(FileAccess.get_sha256(path)==metadata.entries[name].sha256,"original array/manifest bytes retained: "+name);snapshots[name]=[FileAccess.get_sha256(path),FileAccess.get_modified_time(path)]
- check(FileAccess.get_file_as_string(folder.path_join("tier.cfg")).begins_with("Ultra\n"),"current cache has exact quality/data marker")
+ check(FileAccess.get_file_as_string(folder.path_join("tier.cfg")).begins_with(seed_quality+"\n"),"current cache has exact quality/data marker")
  var again:=apply_seed(good)
  check(again.status=="ready" and again.written==0 and again.tiles==0,"repeat leaves existing complete runtime tiles untouched")
  var unchanged:=true
@@ -42,10 +46,13 @@ func run():
  var bad_entry:=config("seed-bad-entry");bad_entry.manifest=json_file("bad-entry-seed",altered);result=apply_seed(bad_entry)
  check(result.status=="rejected" and result.written==0,"individual entry digest mismatch rejects despite an intact archive")
  var bad_archive:=config("seed-bad-archive");bad_archive.archive="user://bad-archive.bin"
- var bytes:=FileAccess.get_file_as_bytes(helper.ARCHIVE);bytes.append(1);FileAccess.open(bad_archive.archive,FileAccess.WRITE).store_buffer(bytes);result=apply_seed(bad_archive)
+ var bytes:=FileAccess.get_file_as_bytes(good.archive);bytes.append(1);FileAccess.open(bad_archive.archive,FileAccess.WRITE).store_buffer(bytes);result=apply_seed(bad_archive)
  check(result.status=="rejected" and result.written==0,"archive digest corruption rejects before publication")
  var low:=config("seed-low");low.quality="Low";result=apply_seed(low)
- check(result.status=="rejected" and result.written==0,"Ultra payload never seeds a different quality")
+ check(result.status=="rejected" and result.written==0,seed_quality+" payload never seeds Low quality")
+ var other:=config("seed-other-quality");other.quality="High" if seed_quality=="Ultra" else "Ultra";result=apply_seed(other)
+ check(result.status=="rejected" and result.written==0,"High and Ultra payloads cannot be exchanged")
+ check(helper.payload("Low").is_empty() and helper.payload("Basic").is_empty(),"unbaked qualities keep ordinary runtime generation")
  var updated:=config("seed-new-version");updated.version=str(updated.version)+"-qa-next";result=apply_seed(updated)
  var updated_key: String=result.key
  check(result.status=="ready" and result.key!=again.key and result.tiles==expected_tiles,"new application version derives a new exact cache key without rebaking arrays")

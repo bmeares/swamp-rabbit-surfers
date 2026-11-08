@@ -2,13 +2,21 @@ extends RefCounted
 # Portable CPU mesh arrays only. Never contains shaders, GPU binaries or new geometry.
 const ARCHIVE:="res://data/performance/party_tiles.bin"
 const MANIFEST:="res://data/performance/party_tiles.json"
+const HIGH_ARCHIVE:="res://data/performance/party_tiles_high.bin"
+const HIGH_MANIFEST:="res://data/performance/party_tiles_high.json"
 const BOOTSTRAP:="res://data/bootstrap/manifest.json"
 
+static func payload(quality: String) -> Dictionary:
+ if quality=="Ultra":return {"archive":ARCHIVE,"manifest":MANIFEST}
+ if quality=="High":return {"archive":HIGH_ARCHIVE,"manifest":HIGH_MANIFEST}
+ return {}
+
 static func run(tree: SceneTree,quality: String) -> Dictionary:
- if quality!="Ultra" or OS.has_feature("web") or OS.has_feature("mobile") or DisplayServer.get_name()=="headless" or "--no-tile-cache" in OS.get_cmdline_user_args():return {"status":"not_applicable"}
+ var files:=payload(quality)
+ if files.is_empty() or OS.has_feature("web") or OS.has_feature("mobile") or DisplayServer.get_name()=="headless" or "--no-tile-cache" in OS.get_cmdline_user_args():return {"status":"not_applicable"}
  var script: Script=load("res://world/world_builder.gd")
  var constants:=script.get_script_constant_map()
- var config: Dictionary={"archive":ARCHIVE,"manifest":MANIFEST,"bootstrap":BOOTSTRAP,"root":"user://cache/tiles","version":str(ProjectSettings.get_setting("application/config/version","")),"quality":quality,"density":1.0,"cache_format":str(constants.CACHE_VER),"inputs":constants.CACHE_DATA.duplicate()}
+ var config: Dictionary={"archive":files.archive,"manifest":files.manifest,"bootstrap":BOOTSTRAP,"root":"user://cache/tiles","version":str(ProjectSettings.get_setting("application/config/version","")),"quality":quality,"density":1.0,"cache_format":str(constants.CACHE_VER),"inputs":constants.CACHE_DATA.duplicate()}
  var result: Dictionary={}
  var began:=Time.get_ticks_msec()
  var task:=WorkerThreadPool.add_task(_seed.bind(config,result),false,"Party portable tile cache seed")
@@ -50,7 +58,7 @@ static func _seed(config: Dictionary,result: Dictionary):
  var names:=zip.get_files()
  if names.size()!=entries.size():zip.close();return
  var payloads: Dictionary={}
- var pattern:=RegEx.new();pattern.compile("^-?[0-9]+_-?[0-9]+(_[a-z][a-z0-9_]*)?\\.(arr|txt)$")
+ var pattern:=RegEx.new();pattern.compile("^-?[0-9]+_-?[0-9]+(_[a-z][a-z0-9_]*(\\+-?[0-9]+\\+-?[0-9]+)?)?\\.(arr|txt)$")
  for name: String in names:
   if not entries.has(name) or pattern.search(name)==null:zip.close();return
   var expected: Variant=entries[name]
@@ -60,7 +68,7 @@ static func _seed(config: Dictionary,result: Dictionary):
   payloads[name]=bytes
  zip.close()
  var manifests: Dictionary={}
- var kind_pattern:=RegEx.new();kind_pattern.compile("^[a-z][a-z0-9_]*$")
+ var kind_pattern:=RegEx.new();kind_pattern.compile("^[a-z][a-z0-9_]*(\\+-?[0-9]+\\+-?[0-9]+)?$")
  for name: String in payloads:
   if not name.ends_with(".txt"):continue
   var arrays: Array=[]

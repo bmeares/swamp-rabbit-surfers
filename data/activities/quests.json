@@ -4547,10 +4547,10 @@
       "title": "A Ride for Everyone",
       "region": "Unity Park",
       "duration": "6–10 min",
-      "description": "Help Ty and Calin prepare a friendly ride through Unity Park. Scout two path connections, carry the welcome banner with your friends, and lead the first park loop. The meet-up stays in your world afterward.",
-      "intro": "Ty opens a route map. “Let’s make a ride that feels welcoming from the first turn. Check the two path connections, ask Calin about the city link, then bring our banner to the meet-up. Friends can split the jobs.”",
-      "outro": "The banner goes up and the first riders gather. Ty waves the group through while Calin checks the route board. Your Unity Park meet-up is ready whenever friends want another ride.",
-      "completed_line": "The connections are marked, the banner is up, and everyone made the loop. Come back to the meet-up any time.",
+      "description": "Help Ty and Calin make a welcoming Unity Park ride. Scout the Spinks Bridge and Honor Tower connections, divide the banner carrying and welcome-area setup, then lead the first park loop. Every finished piece becomes part of a lasting meet-up beside the trail.",
+      "intro": "Ty unfolds a route map at Unity Park. “A good ride starts before anyone pedals off. Check the Spinks approach and Honor Tower connection, then compare notes with Calin. We can split up: carry the banners, prepare a clear welcome board, and leave room for people to rest. Let’s make this a place to come back to.”",
+      "outro": "The route you checked is on the welcome board. Both banners are up, the benches are ready, and the first neighbors have made the loop. Ty points back toward Spinks Bridge while Calin welcomes the arrivals from the Honor Tower path. Your crew has made a lasting place to meet.",
+      "completed_line": "Your checked route, welcome board, banners and rest area are all here. The first loop brought everyone back to a meet-up your crew helped make.",
       "requires": "q_mike_pizza",
       "story": true,
       "opening_adventure": true,
@@ -4561,7 +4561,7 @@
       "souvenir": {
         "id": "souvenir_community_ride",
         "name": "Ride Together pennant",
-        "description": "A teal-and-gold pennant from the first Unity Park community ride you helped prepare."
+        "description": "A teal-and-gold pennant from the Unity Park ride your crew scouted, carried, prepared and led. Your welcome area remains beside the trail."
       },
       "steps": [
         {
@@ -4569,7 +4569,7 @@
           "activity": "scout",
           "place": "story:ty_trail_wayfinding",
           "label": "Scout both path connections",
-          "hint": "Stop by each route board for a moment. Friends can check different connections."
+          "hint": "Stop beside the gold boards at the Spinks Bridge approach and Honor Tower connection. Friends can check different paths."
         },
         {
           "type": "talk_to",
@@ -4580,8 +4580,8 @@
           "type": "community_ride",
           "activity": "banner",
           "place": "story:ride_supply",
-          "label": "Bring both banner rolls to the meet-up",
-          "hint": "Stop beside a roll to lift it, then bring it to the teal banner stands. Each friend can carry one."
+          "label": "Prepare the shared meet-up",
+          "hint": "Carry both banner rolls from the Spinks approach. At the meet-up, stop by the welcome table to publish the checked route and open the rest area. Friends can carry and prepare at the same time; every piece saves."
         },
         {
           "type": "community_ride",

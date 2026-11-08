@@ -46,7 +46,7 @@ func _riders() -> Dictionary:
   for rider in players.get_children():
    if rider is CharacterBody3D: out[str(rider.name)]=rider
  for member in _local_members():
-  if is_instance_valid(member.get("rider")): out["local%d" % int(member.index)]=member.rider
+  if not member.get("disconnected",false) and is_instance_valid(member.get("rider")): out["local%d" % int(member.index)]=member.rider
  return out
 func shared() -> bool:
  if not is_instance_valid(main) or _party(): return false
@@ -54,9 +54,21 @@ func shared() -> bool:
  return not main.free_play() and (_local_members().size()>0 or (_connected() and multiplayer.get_peers().size()>0))
 func summary() -> Dictionary:
  return remote.duplicate(true) if guest() else _snapshot.duplicate(true)
-func guidance() -> Dictionary:
+func guidance(rider: Node3D=null) -> Dictionary:
  var state:=summary()
  if not shared() or not state.get("active",false): return {}
+ # The host's carrier may have a different useful job from this seat. Derive
+ # guidance from the authoritative work snapshot and this actual rider.
+ if state.get("id","")=="q_community_ride" and state.get("kind","")=="community_ride":
+  var content: Node=main.get("content")
+  var ride: Node=content.get("community_ride") if is_instance_valid(content) else null
+  if is_instance_valid(ride):
+   state.objective=ride.instruction(rider)
+   state.progress_label=ride.progress_label()
+   var marks: Array=ride.marks(rider)
+   if not marks.is_empty():
+    var at: Vector3=marks[0].position
+    state.target=[at.x,at.y,at.z];state.near_action=marks[0].get("near_action","Help here")
  return state
 func shared_text() -> String:
  var state:=guidance()
@@ -151,9 +163,11 @@ func _credit(id: String):
 
 # Physical adventure handlers call this only after validating the actual rider.
 # Save a bounded pending receipt so disconnecting does not erase useful work.
-func contribute_story(quest: String,rider_id: String):
+func contribute_story(quest: String,rider_id: String,role: String=""):
  if guest() or quest!="q_community_ride": return
  _credit(rider_id)
+ if role in ["scout","carry","welcome","lead"]:
+  notice={"scout":"Crew contribution · Path connection checked","carry":"Crew contribution · Banner raised","welcome":"Crew contribution · Welcome board and rest area ready","lead":"Crew contribution · Park loop stop reached"}[role]
  var save: Dictionary={}
  var member: Dictionary={}
  if rider_id.begins_with("local"):
@@ -162,8 +176,12 @@ func contribute_story(quest: String,rider_id: String):
  elif rider_id.is_valid_int() and int(rider_id)!=multiplayer.get_unique_id(): save=main.econ.get(int(rider_id),{})
  if save.is_empty() or quest in save.get("coop_story_completed",[]): return
  var pending: Dictionary=save.get_or_add("coop_story_pending",{})
- if pending.has(quest): return
- pending[quest]=true
+ var receipt: Dictionary=pending.get(quest,{}).duplicate(true) if pending.get(quest) is Dictionary else {}
+ var roles: Array=receipt.get("roles",[]) if receipt.get("roles",[]) is Array else []
+ var changed: bool=not pending.has(quest)
+ if role in ["scout","carry","welcome","lead"] and role not in roles: roles.append(role);changed=true
+ if not changed: return
+ pending[quest]={"roles":roles}
  if not member.is_empty(): member.dirty=true
  elif _connected() and int(rider_id) in multiplayer.get_peers(): main.set_save.rpc_id(int(rider_id),save,"")
 func _contribute(dt: float,content: Node):
@@ -257,6 +275,8 @@ func _complete(id: String,chapter: Dictionary):
     member.note="Completed together: "+title;member.note_t=6.0
     if not member.save.is_empty():
      _log_completion(member.save,id,title,0);member.dirty=true
+     var work:=contribution_text(member.save,id)
+     if work!="": member.note+="\n"+work
   elif _connected() and rider_id.is_valid_int():
    var peer:=int(rider_id)
    var save: Dictionary=main.econ.get(peer,{})
@@ -266,15 +286,31 @@ func _complete(id: String,chapter: Dictionary):
    completion_ack.rpc_id(peer,id,title,paid)
  _contributions.clear()
 static func _log_completion(save: Dictionary,id: String,title: String,reward: int) -> int:
+ var pending: Variant=save.get("coop_story_pending",{}).get(id,{})
+ var roles: Array=[]
+ if pending is Dictionary and pending.get("roles") is Array:
+  for role in pending.roles:
+   if role in ["scout","carry","welcome","lead"] and role not in roles: roles.append(role)
  save.get("coop_story_pending",{}).erase(id)
  var completed: Array=save.get_or_add("coop_story_completed",[])
  if id in completed: return 0
  completed.append(id)
  var log: Array=save.get_or_add("coop_story_log",[])
- log.append({"quest":id,"title":title,"assisted":true,"reward":reward})
+ log.append({"quest":id,"title":title,"assisted":true,"reward":reward,"roles":roles})
  if log.size()>64: log.pop_front()
  save.bucks=int(save.get("bucks",0))+reward
  return reward
+
+static func contribution_text(save: Dictionary,id: String) -> String:
+ const names: Dictionary={"scout":"Scouted the paths","carry":"Carried a banner","welcome":"Prepared the welcome","lead":"Led the loop"}
+ var log: Array=save.get("coop_story_log",[])
+ for i in range(log.size()-1,-1,-1):
+  if not log[i] is Dictionary or log[i].get("quest","")!=id: continue
+  var parts: PackedStringArray=[]
+  for role in log[i].get("roles",[]):
+   if names.has(role): parts.append(names[role])
+  return " · ".join(parts)
+ return ""
 
 # A contributing friend may return after the host finished. Their receipt can
 # settle exactly once without advancing or replacing any personal quest.
@@ -290,6 +326,8 @@ func settle_pending(content: Node):
   if not save.get("coop_story_pending",{}).has(id): continue
   var paid:=_log_completion(save,id,str(q.title),reward)
   member.dirty=true;member.note="Your community ride contribution is remembered · +%d Rabbit Bucks" % paid;member.note_t=6.0
+  var work:=contribution_text(save,id)
+  if work!="": member.note+="\n"+work
  if not _connected(): return
  for peer in multiplayer.get_peers():
   var save: Dictionary=main.econ.get(peer,{})
@@ -298,10 +336,13 @@ func settle_pending(content: Node):
   main.set_save.rpc_id(peer,save,"Your community ride contribution is remembered · +%d Rabbit Bucks" % paid)
   completion_ack.rpc_id(peer,id,str(q.title),paid)
 @rpc("authority","call_remote","reliable")
-func completion_ack(_id: String,title: String,reward: int):
+func completion_ack(id: String,title: String,reward: int):
  if not guest(): return
  notice="Completed together: %s · +%d Rabbit Bucks" % [title,reward]
- if is_instance_valid(main): main.msg=notice
+ if is_instance_valid(main):
+  var work:=contribution_text(main.save,id)
+  if work!="": notice+="\n"+work
+  main.msg=notice
 
 func request_regroup() -> bool:
  if not shared() or main.me()==null: return false

@@ -202,6 +202,10 @@ func refresh():
   var joined: bool=card.get("type","")!="human"
   card.type="human"
   card.id=human.id
+  if joined:
+   var profile: Dictionary=_saved_profiles.get(str(human.id),{})
+   card.vehicle=profile.get("vehicle",card.get("vehicle","bike"))
+   card.build=profile.get("build",card.get("build","balanced"))
   if not card.get("name_edited",false): card.name=human.name
   if joined or not card.get("appearance_edited",false):
    card.appearance=PLAYER.normalize(human.appearance)
@@ -283,8 +287,8 @@ func save_card(index: int):
  if key=="":return
  var name: String=PROFILES.clean(edited.get("name",""),"Player %d" % (index+1))
  edited.name=name;edited.name_edited=true;edited.appearance_edited=true
- _saved_profiles[key]={"name":name,"appearance":edited.appearance}
- PROFILES.save(key,name,edited.appearance)
+ _saved_profiles[key]={"name":name,"appearance":edited.appearance,"vehicle":edited.get("vehicle","bike"),"build":edited.get("build","balanced")}
+ PROFILES.save(key,name,edited.appearance,edited.get("vehicle","bike"),edited.get("build","balanced"))
  party.set_profile(id,name,edited.appearance)
  var actor: Node=party._riders().get(id)
  if actor:party.choose_loadout(actor,{"vehicle":edited.get("vehicle","bike"),"build":"balanced"})
@@ -407,7 +411,7 @@ func edit(index: int):
    cards[index]=edited
    var key: String=str(edited.id) if str(edited.id).begins_with("local") or str(edited.id).begins_with("bot") else "1" if str(edited.id)==own_id else ""
    if edited.type=="bot": key="bot%d" % (index+1)
-   if key!="": _saved_profiles[key]={"name":edited.name,"appearance":edited.appearance};PROFILES.save(key,edited.name,edited.appearance)
+   if key!="": _saved_profiles[key]={"name":edited.name,"appearance":edited.appearance,"vehicle":edited.vehicle,"build":edited.build};PROFILES.save(key,edited.name,edited.appearance,edited.vehicle,edited.build)
    party.set_profile(str(edited.id),edited.name,edited.appearance)
    var actor: Node=party._riders().get(str(edited.id))
    if actor: party.choose_loadout(actor,{"vehicle":edited.vehicle,"build":"balanced"})

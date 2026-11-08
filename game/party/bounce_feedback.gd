@@ -60,7 +60,7 @@ func entries() -> Array:
     var direction: Vector2=(tip-base).normalized();var side:=Vector2(-direction.y,direction.x)
     facing=PackedVector2Array([tip-direction*7+side*4,tip,tip-direction*7-side*4])
   var notice: Dictionary=party.state.roster[id].get("shootout_notice",{})
-  var confirmed: bool=float(notice.get("until",0))>float(party.state.get("elapsed",0))
+  var confirmed: bool=str(notice.get("text",""))=="+1 TAG" and float(notice.get("until",0))>float(party.state.get("elapsed",0))
   var tagged: bool=float(party.state.roster[id].get("shootout_tagged_until",0))>float(party.state.get("elapsed",0))
   out.append({"id":id,"number":i+1,"area":area,"solution":solution,"reticle":reticle,"reticle_scale":reticle_scale,"confirmed":confirmed,"tagged":tagged,"bracket":bracket,"radius":radius,"facing":facing,"color":Color("70baf0") if party.team_of(id)==0 else Color("e8c547")})
  return out

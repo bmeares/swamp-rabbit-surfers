@@ -59,7 +59,7 @@ static func score_track(place: String, h: float, wx := "", title := false, menu 
 	var soft: bool = h >= 21.5 or h < 5.5 or wx in WET
 	return ("keys" if place == "downtown" else "porch") + ("_soft" if soft else "_day")
 
-const FANFARE := {"party_soccer_goal":-6.0,"party_bag_launch":-3.0,"quest_complete": -12.0, "park_discovered": -10.0, "coin_pickup": -6.0, "church_bell_noon": -10.0}  # event -> duck dB
+const FANFARE := {"party_soccer_goal":-6.0,"party_bag_launch":-3.0,"party_finish":-5.0,"party_cup":-6.0,"party_go":-3.0,"quest_complete": -12.0, "park_discovered": -10.0, "coin_pickup": -6.0, "church_bell_noon": -10.0}  # event -> duck dB
 
 var festival := false
 var december := false
@@ -77,6 +77,8 @@ var gap_left := 6.0           # first phrase shortly after start
 var duck_db := 0.0
 var _duck_until := 0.0
 var _duck_to := 0.0
+var _event_duck_db:=0.0
+var _story_event_duck: Array[bool]=[false,false]
 var _swell_until := 0.0
 var _t := 1.0
 var brushes: AudioStreamPlayer
@@ -266,7 +268,7 @@ func play(id: String, opts := {}) -> bool:
 	_seq += 1
 	_xf = float(opts.get("fade", 2.5))
 	_stack.append({"id": id, "path": path, "prio": int(opts.get("priority", 50)), "seq": _seq, "fade": _xf,
-		"loop": bool(opts.get("loop", not id == "finale_rise")), "db": float(opts.get("db", STORY_DB.get(id, -10.0)))})
+		"loop": bool(opts.get("loop", not id == "finale_rise")), "db": float(opts.get("db", STORY_DB.get(id, -10.0))),"event_duck":bool(opts.get("event_duck",false))})
 	return true
 
 func stop(id: String, fade := 2.5):
@@ -317,6 +319,8 @@ func _external_active() -> bool:
 
 func _story_tick(dt: float, talking: bool):
 	if apply_volume_settings(): return
+	var target_duck:=_duck_to if Time.get_ticks_msec()/1000.0<_duck_until else 0.0
+	_event_duck_db=move_toward(_event_duck_db,target_duck,dt*(60.0 if target_duck<_event_duck_db else 9.0))
 	var top := _top()
 	if top.is_empty():
 		swant = [0.0, 0.0]
@@ -336,6 +340,7 @@ func _story_tick(dt: float, talking: bool):
 			sp[scur].stream = st
 			sid[scur] = top.id
 			sdb[scur] = top.db
+			_story_event_duck[scur]=bool(top.get("event_duck",false))
 			srate[scur] = 1.0 / maxf(0.05, float(top.fade))
 			sgain[scur] = 0.0
 			swant[scur] = 1.0
@@ -347,7 +352,7 @@ func _story_tick(dt: float, talking: bool):
 		if sid[i] != "" and swant[i] == 0.0 and (top.is_empty() or sid[i] != top.id):
 			srate[i] = 1.0 / maxf(0.05, _xf)
 		sgain[i] = move_toward(sgain[i], swant[i], dt * srate[i])
-		sp[i].volume_db = sdb[i] + linear_to_db(maxf(sgain[i], 0.0001)) + (-8.0 if talking else 0.0)
+		sp[i].volume_db = sdb[i] + linear_to_db(maxf(sgain[i], 0.0001)) + (-8.0 if talking else 0.0) + (_event_duck_db if _story_event_duck[i] else 0.0)
 		if sgain[i] <= 0.0001 and swant[i] == 0.0 and sp[i].playing:
 			sp[i].stop()
 			sid[i] = ""
@@ -386,8 +391,9 @@ func _main_dist(m: Node) -> float:  # metres to North / South Main Street
 # --- events from Audio.play_event -------------------------------------------------------------------
 
 func fanfare(n: String, secs: float):
-	_duck_to = FANFARE[n]
-	_duck_until = Time.get_ticks_msec() / 1000.0 + secs + 0.5
+	var now:=Time.get_ticks_msec()/1000.0
+	_duck_to = minf(_duck_to,FANFARE[n]) if now<_duck_until else float(FANFARE[n])
+	_duck_until = maxf(_duck_until,now+secs+0.5)
 	if n == "park_discovered":  # a gentle lift after the chime, and a phrase soon if we were silent
 		_swell_until = Time.get_ticks_msec() / 1000.0 + secs + 25.0
 		gap_left = minf(gap_left, secs + 1.0)

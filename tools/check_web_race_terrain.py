@@ -85,8 +85,9 @@ class WebRaceTerrainPatch(unittest.TestCase):
         python.write_text('''#!/bin/bash
 case "$1" in
   */build_stage.py)
-    mkdir -p "$SRS_WEB_OUT/_stage/party"
+    mkdir -p "$SRS_WEB_OUT/_stage/party" "$SRS_WEB_OUT/_stage/world"
     cp "$SRS_TEST_NATIVE" "$SRS_WEB_OUT/_stage/party/race_track_lease.gd"
+    cp "$SRS_TEST_TERRAIN" "$SRS_WEB_OUT/_stage/world/terrain.gd"
     exit 0;;
   */precompress.py) exit 0;;
 esac
@@ -107,8 +108,12 @@ printf '%s\\n' "$*" >> "$SRS_TEST_ENGINE_LOG"
                 if skip:
                     target.parent.mkdir(parents=True)
                     os.link(self.source, target)
+                    terrain_target = out / "_stage/world/terrain.gd"
+                    terrain_target.parent.mkdir(parents=True)
+                    shutil.copyfile(patch.ROOT / "game/world/terrain.gd", terrain_target)
                 env = dict(os.environ, PATH=str(bins) + os.pathsep + os.environ['PATH'],
                            GD=str(engine), SRS_WEB_OUT=str(out), SRS_TEST_NATIVE=str(self.source),
+                           SRS_TEST_TERRAIN=str(patch.ROOT / "game/world/terrain.gd"),
                            SRS_TEST_PYTHON=sys.executable, SRS_TEST_PATCH=str(TOOL),
                            SRS_TEST_ENGINE_LOG=str(out / "engine.log"))
                 args = ["bash", str(patch.ROOT / "game/web/export_web.sh")]

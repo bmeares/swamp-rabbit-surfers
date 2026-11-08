@@ -15,6 +15,8 @@ var _poses: Array=[]
 
 func _process(dt: float):
  if not is_instance_valid(party): return
+ if is_instance_valid(party.get("_replay")) and party._replay.active():
+  clear();_round=-1;return
  var state: Dictionary=party.state
  if state.get("phase","")!="results" or (state.get("kind","") in ["trail_sprint","soccer","baseball","market_relay"] and not state.get("cup_complete",false)):
   clear()

@@ -17,7 +17,9 @@ func run():
  var shot: Dictionary=owner.state.racing.shots[0]
  check(shot.owner=="1" and shot.target=="2" and shot.at.is_finite() and shot.forward.is_normalized() and shot.life==3,"authoritative pure shot state is finite and renderer-ready")
  var before: Vector3=shot.at;var heading: Vector3=shot.forward;animate(.025)
- check(owner.state.racing.shots.size()==1 and owner.state.racing.shots[0].at.distance_to(before)>.5,"a real frame moves the shot through the world")
+ check(owner.state.racing.shots.size()==1 and owner.state.racing.shots[0].at.distance_to(before)<.001 and not game.incoming("2").is_empty(),"a brief visible windup warns the rival before the shot moves")
+ animate(game.POP_WINDUP)
+ check(owner.state.racing.shots.size()==1 and owner.state.racing.shots[0].at.distance_to(before)>.5,"the warned shot then travels through the world")
  check(heading.angle_to(owner.state.racing.shots[0].forward)<=.95*.025+.001,"homing has a bounded turn rate")
  animate(1.0)
  check(owner.state.racing.shots.is_empty() and owner.state.roster["2"].slow==.85,"swept rider contact consumes one shot and applies only a short slowdown")

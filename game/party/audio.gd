@@ -178,7 +178,7 @@ func _process(_dt: float):
  if wanted!=track:
   if track!="": audio.music.stop(track,0.45)
   track=wanted
-  if track!="": audio.music.play(track,{"priority":45,"fade":0.45,"loop":true,"db":PARTY_TRACK_DB if track==PARTY_TRACK else 0.0})
+  if track!="": audio.music.play(track,{"priority":45,"fade":0.45,"loop":true,"db":PARTY_TRACK_DB if track==PARTY_TRACK else 0.0,"event_duck":true})
  if get_tree().paused: previous=_cue_snapshot(s);return
  var ids: Array=[]
  if party.main:

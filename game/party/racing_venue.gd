@@ -96,7 +96,7 @@ func _markings():
    var ink:=SurfaceTool.new();ink.begin(Mesh.PRIMITIVE_TRIANGLES)
    for k in [-1,0,1]:
     var sign_value:=-1.0 if turn>0 else 1.0;var x:=float(k)*.78
-    for p: Vector3 in [Vector3(x-sign_value*.32,.42,-.063),Vector3(x+sign_value*.22,0,-.063),Vector3(x-sign_value*.32,-.42,-.063),Vector3(x-sign_value*.12,.42,-.064),Vector3(x+sign_value*.42,0,-.064),Vector3(x-sign_value*.12,-.42,-.064)]:ink.add_vertex(p)
+    for p: Vector3 in [Vector3(x-sign_value*.32,.42,.063),Vector3(x+sign_value*.22,0,.063),Vector3(x-sign_value*.32,-.42,.063),Vector3(x-sign_value*.12,.42,.064),Vector3(x+sign_value*.42,0,.064),Vector3(x-sign_value*.12,-.42,.064)]:ink.add_vertex(p)
    var visual:=MeshInstance3D.new();visual.mesh=ink.commit();var mat:=_material(Color("225c4f"));mat.cull_mode=BaseMaterial3D.CULL_DISABLED;visual.material_override=mat;board.add_child(visual);last_board=distance
  _paint(arrows,"FixedRoadDirectionArrows",Color("e4cf8b"))
  rails.generate_normals();var rail:=MeshInstance3D.new();rail.name="ContinuousGreenGuardrail";rail.mesh=rails.commit();var rail_mat:=_material(Color("287365"));rail_mat.cull_mode=BaseMaterial3D.CULL_DISABLED;rail.material_override=rail_mat;add_child(rail)
@@ -120,12 +120,28 @@ func _riding_lines():
    painted=true
  if painted:_paint(paint,"OptionalRollingLines",Color("f1ca76"))
 
+func _skill_cuts():
+ var paint:=SurfaceTool.new();paint.begin(Mesh.PRIMITIVE_TRIANGLES)
+ var painted:=false
+ for cut: Dictionary in game.skill_cuts:
+  for step in range(0,int(cut.span),2):
+   var a: Vector3=game.cut_position(cut,step);var b: Vector3=game.cut_position(cut,step+1.4)
+   var side: Vector3=(b-a).normalized().cross(Vector3.UP)*.10
+   _paint_quad(paint,a-side,b-side,b+side,a+side);painted=true
+  var station:=float(cut.start)-5.0;var forward: Vector3=game.forward_at(station)
+  var sign_node:=Node3D.new();sign_node.name="LandmarkTurn";sign_node.position=game.at_distance(station)+forward.cross(Vector3.UP)*(-6.3 if float(cut.lane)>0 else 6.3)+Vector3.UP*3.45;sign_node.basis=Basis.looking_at(forward);add_child(sign_node)
+  var post:=CylinderMesh.new();post.top_radius=.07;post.bottom_radius=.09;post.height=3.0;post.radial_segments=8
+  _mesh(post,Vector3(0,-1.95,0),_material(Color("4d8573")),sign_node)
+  _mesh(ART._box(Vector3(4.5,1.4,.12)),Vector3.ZERO,_material(Color("f5e6bd")),sign_node)
+  var words:=Label3D.new();words.text=str(cut.name).to_upper()+"\nINSIDE CUT · OPTIONAL";words.font_size=48;words.pixel_size=.0075;words.outline_size=0;words.modulate=Color("194a40");words.position=Vector3(0,0,.11);sign_node.add_child(words)
+ if painted:_paint(paint,"OptionalInsideCuts",Color("f4ce76"))
+
 func build():
  if is_instance_valid(track):return
  var began:=Time.get_ticks_msec()
  track=TRACK.new();track.name="PhysicalRaceTrack";add_child(track)
  if not track.setup(game.party.state.get("racing",{}).get("track",{})):track.queue_free();return
- _markings();_riding_lines()
+ _markings();_riding_lines();_skill_cuts()
  for index in game.features.size():
   var feature: Dictionary=game.features[index]
   var at: Vector3=game.feature_position(index);var heading: Vector3=game.direction(feature.gate);var side:=heading.cross(Vector3.UP)

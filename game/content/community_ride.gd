@@ -7,6 +7,7 @@ const SCOUTS := ["story:ty_trail_wayfinding", "story:calin_trail_connection"]
 const ROUTE := ["story:world_unity_play_edge", "story:world_unity_splash_edge", "story:world_relay_north_return", "story:ride_meetup"]
 const PERIOD := .1
 const ARRIVAL_GRACE := .8
+const PREPARE_SECONDS := 1.6
 # Authored Unity trail frame: positive lawn points away from the river, toward
 # the open Commons-side grass. Keep the saved route target on the real trail;
 # every display footprint sits beside it, never across the riding corridor.
@@ -51,7 +52,10 @@ static func work(save: Dictionary) -> Dictionary:
 		if not result.get(key) is Array or result[key].size() != 2: result[key] = [false, false]
 		for i in 2: result[key][i] = result[key][i] == true
 	result.route = clampi(int(result.get("route", 0)), 0, ROUTE.size())
-	result.version = 1
+	# The four authored steps keep their indices. A b88 crew already on its
+	# first loop has earned the ready lawn; never send it back to set up again.
+	result.prepared = result.get("prepared", int(qs.get("step", 0)) >= 3) == true
+	result.version = 2
 	return result
 
 func phase() -> int:
@@ -61,7 +65,13 @@ func phase() -> int:
 func snapshot() -> Dictionary:
 	if guest(): return session().remote.get("world_ride", {}).duplicate(true)
 	var saved := work(content.st())
-	var state := {"phase":phase(), "complete":complete_in(content.st()), "scouted":saved.get("scouted", [false, false]).duplicate(), "delivered":saved.get("delivered", [false, false]).duplicate(), "route":int(saved.get("route", 0)), "cargo":{}, "leader":_leader}
+	var index := phase()
+	# A guest keeps the finished site, but helping another host does not finish
+	# their own quest. Its active work must still show its markers and supplies.
+	var done := index < 0 and complete_in(content.st())
+	var state := {"phase":index, "complete":done, "scouted":[true, true] if done else saved.get("scouted", [false, false]).duplicate(), "delivered":[true, true] if done else saved.get("delivered", [false, false]).duplicate(), "prepared":done or saved.get("prepared", false), "route":ROUTE.size() if done else int(saved.get("route", 0)), "cargo":{}, "leader":_leader, "preparing":0.0}
+	for key in _holds:
+		if str(key).ends_with(":prepare"): state.preparing = maxf(state.preparing, minf(1, float(_holds[key]) / PREPARE_SECONDS))
 	for key in _carriers:
 		var rider: Node3D = riders().get(str(_carriers[key]))
 		if is_instance_valid(rider):
@@ -109,56 +119,81 @@ func _physics_process(dt: float):
 # Public deterministic entry used by actual-rider fixtures. Positions and dwell
 # are validated here, never accepted as completion claims from a client.
 func tick(dt: float):
+	if guest(): return
 	var index := phase()
 	if index not in [0, 2, 3]: _holds.clear(); _carriers.clear(); return
 	var saved := work(content.st())
 	var all := riders()
 	for id in _samples.keys():
-		if not all.has(id): _samples.erase(id)
+		if not all.has(id): _samples.erase(id); _clear_holds(str(id))
 	for key in _carriers.keys():
 		if not all.has(_carriers[key]): _carriers.erase(key)
 	for id in all:
 		var rider: Node3D = all[id]
 		var at := rider.global_position
-		if not at.is_finite(): continue
+		if not at.is_finite(): _clear_holds(str(id)); _release_cargo(str(id)); continue
 		var sample: Dictionary = _samples.get(id, {"at":at, "grace":ARRIVAL_GRACE})
 		var jump: bool = sample.at.distance_to(at) > maxf(4, 60.0 * dt)
 		sample.at = at; sample.grace = ARRIVAL_GRACE if jump else maxf(0, float(sample.grace) - dt)
 		_samples[id] = sample
 		if jump:
-			for key in _carriers.keys():
-				if _carriers[key] == id: _carriers.erase(key)
-		if float(sample.grace) > 0 or rider.get("parked") == true or str(rider.get("mode")) in ["plane", "jetpack"]: continue
+			_clear_holds(str(id)); _release_cargo(str(id))
+		if float(sample.grace) > 0 or rider.get("parked") == true or str(rider.get("mode")) in ["plane", "jetpack"]:
+			_clear_holds(str(id))
+			if str(rider.get("mode")) in ["plane", "jetpack"]: _release_cargo(str(id))
+			continue
 		if phase() != index: break
 		match index:
 			0:
 				for i in SCOUTS.size():
 					if saved.scouted[i]: continue
 					if _hold(str(id) + ":scout:" + str(i), at, point(SCOUTS[i]), 5.0, dt):
-						saved.scouted[i] = true; _credit(str(id))
+						saved.scouted[i] = true; _credit(str(id), "scout")
 						content.commit("Route connection checked · %d / 2" % saved.scouted.count(true))
 						if saved.scouted.all(func(value): return value): content.advance(QUEST)
 						break
 			2:
 				var carrying: Variant = _carriers.find_key(str(id))
 				if carrying != null:
+					_holds.erase(str(id) + ":prepare")
 					if _hold(str(id) + ":drop", at, point("story:ride_meetup"), 6.0, dt):
-						saved.delivered[int(carrying)] = true; _carriers.erase(carrying); _credit(str(id))
+						saved.delivered[int(carrying)] = true; _carriers.erase(carrying); _credit(str(id), "carry")
 						content.commit("Banner roll delivered · %d / 2" % saved.delivered.count(true))
-						if saved.delivered.all(func(value): return value): content.advance(QUEST)
+						_finish_preparation(saved)
 				else:
+					# One useful place-making job, at the same destination as the
+					# banners. A third friend can ready the lawn while riders carry;
+					# a solo player stops here between trips or after the deliveries.
+					if not saved.prepared and _hold(str(id) + ":prepare", at, preparation_at(), 2.2, dt, PREPARE_SECONDS):
+						saved.prepared = true; _credit(str(id), "welcome")
+						content.commit("Welcome board ready · Your checked route is on the map and the rest area is open")
+						_finish_preparation(saved)
+						continue
 					for i in 2:
 						if saved.delivered[i] or _carriers.has(str(i)): continue
 						if _hold(str(id) + ":lift:" + str(i), at, supply_at(i), 3.5, dt):
-							_carriers[str(i)] = str(id); _credit(str(id))
+							_carriers[str(i)] = str(id); _clear_holds(str(id))
 							content.main.msg = "Banner aboard · Bring it to the teal stands at the meet-up"
 							break
 			3:
 				var next: int = int(saved.route)
 				if next < ROUTE.size() and _hold(str(id) + ":lead:" + str(next), at, point(ROUTE[next]), 7.0, dt, .35):
-					saved.route += 1; _leader = str(id); _credit(str(id))
-					if int(saved.route) >= ROUTE.size(): content.advance(QUEST)
+					saved.route += 1; _leader = str(id); _credit(str(id), "lead")
+					if int(saved.route) >= ROUTE.size():
+						content.st().community_ride_keepsake = {"version":2, "scouted":saved.scouted.duplicate(), "delivered":saved.delivered.duplicate(), "prepared":saved.prepared, "route":saved.route}
+						content.advance(QUEST)
 					else: content.commit("Crew route · %d / %d stops" % [saved.route, ROUTE.size()])
+
+func _finish_preparation(saved: Dictionary):
+	if saved.prepared and saved.delivered.all(func(value): return value): content.advance(QUEST)
+
+func _clear_holds(id: String):
+	for key in _holds.keys():
+		if str(key).begins_with(id + ":"): _holds.erase(key)
+
+func _release_cargo(id: String):
+	for key in _carriers.keys():
+		if _carriers[key] == id: _carriers.erase(key)
 
 # Menus suspend objectives, but retain physical cargo ownership. Keep observing
 # its position so opening the map cannot turn fast travel into a delivery.
@@ -181,9 +216,9 @@ func _hold(key: String, at: Vector3, target: Vector3, radius: float, dt: float, 
 	if float(_holds[key]) < duration: return false
 	_holds.erase(key); return true
 
-func _credit(id: String):
+func _credit(id: String, role: String):
 	var coop := session()
-	if coop and coop.has_method("contribute_story"): coop.contribute_story(QUEST, id)
+	if coop and coop.has_method("contribute_story"): coop.contribute_story(QUEST, id, role)
 	content._objective_jingle()
 
 func supply_at(index: int) -> Vector3:
@@ -192,6 +227,10 @@ func supply_at(index: int) -> Vector3:
 
 func lawn_at(along: float, away: float) -> Vector3:
 	return point("story:ride_meetup") + TRAIL_ALONG * along + LAWN_SIDE * away
+
+func preparation_at() -> Vector3:
+	var at := lawn_at(-4.4, 3.2)
+	return content.main.ground(Vector2(at.x, at.z)) if content.main.has_method("ground") else at
 
 func board_at(place: String) -> Vector3:
 	# The Honor Tower approach runs northwest/southeast, at an angle to the
@@ -210,28 +249,54 @@ func _facing(rider: Node3D) -> float:
 	var visual: Node3D = rider.get("visual")
 	return visual.global_rotation.y if is_instance_valid(visual) else rider.global_rotation.y
 
-func instruction() -> String:
+func _rider_id(rider: Node3D) -> String:
+	var id: Variant = riders().find_key(rider)
+	return str(id) if id != null else ""
+
+func instruction(rider: Node3D = null) -> String:
 	var state := snapshot()
+	if not is_instance_valid(rider): rider = content.main.me()
+	var id := _rider_id(rider)
 	match int(state.get("phase", -1)):
 		0: return "Check both path connections · %d / 2. Stop beside either gold route board; friends can split up." % state.scouted.count(true)
-		2: return "Bring both banner rolls to the meet-up · %d / 2. Stop beside a roll to lift it; each friend can carry one." % state.delivered.count(true)
+		2:
+			for load in state.get("cargo", {}).values():
+				if str(load.get("rider", "")) == id: return "Banner aboard · Bring it to the teal stands at the meet-up. Friends can prepare the welcome board."
+			var pending := marks(rider)
+			var task: String = pending[0].label if not pending.is_empty() else "Ride with your crew to the meet-up"
+			return "%s · Banners %d / 2 · Welcome board %s. Stop at the marker to help." % [task, state.delivered.count(true), "ready" if state.get("prepared", false) else "to prepare"]
 		3:
 			var n := clampi(int(state.route), 0, ROUTE.size() - 1)
 			return "Lead the park loop · %d / %d. Next: %s. Everyone can help; take your time." % [n, ROUTE.size(), content._name(ROUTE[n])]
 	return "Meet Calin beside the Honor Tower path to compare the route."
 
-func marks() -> Array:
+func progress_label() -> String:
+	var state := snapshot()
+	return "Connections %d/2 · Banners %d/2 · Welcome %s" % [state.get("scouted", []).count(true), state.get("delivered", []).count(true), "ready" if state.get("prepared", false) else "to prepare"]
+
+func marks(rider: Node3D = null) -> Array:
 	var state := snapshot(); var out: Array = []
+	if not is_instance_valid(rider): rider = content.main.me()
+	var id := _rider_id(rider)
+	var sort_nearest := false
 	match int(state.get("phase", -1)):
 		0:
 			for i in 2:
-				if not state.scouted[i]: out.append({"position":point(SCOUTS[i]), "label":"Check path connection"})
+				if not state.scouted[i]: out.append({"position":point(SCOUTS[i]), "label":"Check path connection", "near_action":"Stop beside the gold board"})
+			sort_nearest = true
 		2:
 			var cargo: Dictionary = state.get("cargo", {})
-			if cargo.size() > 0: out.append({"position":point("story:ride_meetup"), "label":"Set up the welcome banner"})
-			for i in 2:
-				if not state.delivered[i] and not cargo.has(str(i)): out.append({"position":supply_at(i), "label":"Lift a banner roll"})
-		3: out.append({"position":point(ROUTE[clampi(int(state.route), 0, ROUTE.size() - 1)]), "label":"Lead the park loop"})
+			var carrying: bool = cargo.values().any(func(load): return str(load.get("rider", "")) == id)
+			if carrying:
+				out.append({"position":point("story:ride_meetup"), "label":"Deliver your banner", "near_action":"Stop to raise your banner"})
+			else:
+				if not state.get("prepared", false): out.append({"position":preparation_at(), "label":"Prepare the welcome board", "near_action":"Stay beside the table to prepare it"})
+				for i in 2:
+					if not state.delivered[i] and not cargo.has(str(i)): out.append({"position":supply_at(i), "label":"Lift a banner roll", "near_action":"Stop to lift a banner roll"})
+				sort_nearest = true
+				if out.is_empty(): out.append({"position":point("story:ride_meetup"), "label":"Ride with the banner carriers", "near_action":"Meet your crew here"})
+		3: out.append({"position":point(ROUTE[clampi(int(state.route), 0, ROUTE.size() - 1)]), "label":"Lead the park loop", "near_action":"Pause here with the group"})
+	if sort_nearest and is_instance_valid(rider): out.sort_custom(func(a, b): return rider.global_position.distance_squared_to(a.position) < rider.global_position.distance_squared_to(b.position))
 	for mark in out: mark.xz = Vector2(mark.position.x, mark.position.z)
 	return out
 
@@ -254,7 +319,8 @@ func _sync_models(state: Dictionary):
 	var at: Vector3 = content.main.me().global_position
 	var near: bool = Vector2(at.x + 1120, at.z + 750).length() < 420
 	var p := int(state.get("phase", -1)); var done: bool = state.get("complete", false)
-	var want := "%d:%s:%s" % [p, done, str(state.get("scouted", []))] if near and (p >= 0 or done) else ""
+	var prepared: bool = state.get("prepared", false)
+	var want := "%d:%s:%s:%s" % [p, done, str(state.get("scouted", [])), prepared] if near and (p >= 0 or done) else ""
 	if want != _layout:
 		_layout = want; _models.clear()
 		if is_instance_valid(_world): _world.queue_free()
@@ -264,20 +330,42 @@ func _sync_models(state: Dictionary):
 		for i in 2:
 			_add_prop("board", board_at(SCOUTS[i]), "scout" + str(i), board_yaw(SCOUTS[i]))
 		if p >= 2 or done:
+			var table := _add_prop("welcome_table", lawn_at(-4.4, 4.4), "table", SITE_YAW)
+			PROPS.caption(table, "UNITY PARK LOOP" if prepared else "WELCOME BOARD", Vector3(0, 1.43, .05), 1.6)
+			PROPS.caption(table, "SPINKS · HONOR TOWER" if prepared else "STOP HERE TO PREPARE", Vector3(0, 1.26, .05), 1.65)
+			if not prepared:
+				var label := Label3D.new(); label.name = "PreparingWelcome"
+				label.font_size = 48; label.pixel_size = .008; label.outline_size = 8
+				label.modulate = PROPS.CREAM; label.outline_modulate = PROPS.DARK
+				label.billboard = BaseMaterial3D.BILLBOARD_ENABLED; label.position = Vector3(0, 2.0, 0)
+				label.visibility_range_end = 24.0
+				table.add_child(label); _models.prepare_status = label
+			var plaque := _add_prop("route_map", lawn_at(-4.4, 4.4), "map", SITE_YAW)
+			plaque.visible = prepared
+			if prepared:
+				for i in 2: _add_prop("bench", lawn_at((i * 2 - 1) * 4.4, 7.7), "bench" + str(i), SITE_YAW + (-PI / 2 if i == 0 else PI / 2))
 			if p == 2:
 				for i in 2: _add_prop("cradle", supply_at(i), "cradle" + str(i), SITE_YAW)
 				for i in 2: _add_prop("cradle", lawn_at((i * 2 - 1) * 1.8, 4.4), "receiving" + str(i), SITE_YAW)
+				for i in 2: _add_prop("banner_half" + str(i), lawn_at(0, 10.4), "raised" + str(i), SITE_YAW)
 			var banner := _add_prop("welcome", lawn_at(0, 10.4), "welcome", SITE_YAW)
 			PROPS.caption(banner, "RIDE TOGETHER", Vector3(0, 2.72, .038), 3.65)
 			banner.visible = p >= 3 or done
 			if p == 2:
 				for i in 2: _add_prop("roll", supply_at(i) + Vector3.UP * .86, "roll" + str(i), SITE_YAW)
 			if p == 3 or done:
-				for i in 2: _add_prop("bench", lawn_at((i * 2 - 1) * 4.4, 7.7), "bench" + str(i), SITE_YAW + (-PI / 2 if i == 0 else PI / 2))
 				for i in ROUTE.size() - 1: _add_prop("board", board_at(ROUTE[i]), "route" + str(i), SITE_YAW)
 				_gathering(done)
+			if done:
+				PROPS.caption(table, "MADE POSSIBLE BY YOUR CREW", Vector3(0, 1.10, .05), 1.6)
 	if not is_instance_valid(_world): return
+	var status: Label3D = _models.get("prepare_status")
+	if is_instance_valid(status):
+		var amount := float(state.get("preparing", 0.0))
+		status.text = "Preparing welcome · %d%%" % roundi(amount * 100) if amount > 0 else "Stop here to prepare"
 	for i in 2:
+		var raised: Node3D = _models.get("raised" + str(i))
+		if is_instance_valid(raised): raised.visible = state.delivered[i]
 		var model: Node3D = _models.get("roll" + str(i))
 		if not is_instance_valid(model): continue
 		model.visible = not state.delivered[i]

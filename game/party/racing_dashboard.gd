@@ -174,6 +174,7 @@ func _place(id: String) -> int:
 
 func _draw():
  if not _active():return
+ if is_instance_valid(party.get("_replay")) and party._replay.active():return
  if party.state.get("phase","")=="results":_recap();return
  if party.state.get("phase","") not in ["countdown","playing"]:return
  for view: Dictionary in views():_view(view)
@@ -197,7 +198,8 @@ func _view(view: Dictionary):
  _text(top+Vector2(64 if compact else 79,34 if compact else 43),"LAP %d/2"%lap,11 if compact else 14)
  if not compact:
   var section_name:=preload("res://party/racing_routes.gd").section(str(party.state.get("course","unity")),maxf(0,float(row.get("race",{}).get("cursor",0)))/maxf(1,float(party.state.get("racing",{}).get("length",1))))
-  _text(top+Vector2(0,73),section_name,16)
+  var upcoming: Dictionary=party._game_module().landmark_ahead(float(row.get("race",{}).get("cursor",0)))
+  _text(top+Vector2(0,73),str(upcoming.name) if not upcoming.is_empty() else section_name,16)
  var remaining:=maxi(0,ceili(float(party.state.get("remaining",0))))
  var time_text:="%d:%02d"%[remaining/60,remaining%60]
  var grace: bool=float(party.state.get("racing",{}).get("finished_at",-1))>=0 and float(row.get("finish",-1))<0
@@ -282,11 +284,13 @@ func _view(view: Dictionary):
   _center(area.get_center()+Vector2(0,42 if compact else 62),"TWO LAPS · "+("RACE %d/3"%int(party.state.get("stage_number",1)) if series else "PRACTICE"),11 if compact else 16)
   var vehicle: Dictionary=preload("res://party/vehicle_rules.gd").race_profile(str(row.get("tuning",{}).get("vehicle","bike")))
   _center(area.get_center()+Vector2(0,62 if compact else 88),str(vehicle.name).to_upper()+" · %d AIR HOPS"%maximum,10 if compact else 13,MINT)
- elif float(party.state.get("elapsed",10))<1.2:
-  _center(area.get_center()+Vector2(0,10),"GO!",46 if compact else 76,MINT)
  elif float(row.get("finish",-1))>=0:
   _banner(area,"FINISH · %s PLACE"%_ordinal(place),GOLD,compact)
   _center(Vector2(area.get_center().x,area.position.y+(116 if compact else 154)),"Waiting for racers",10 if compact else 14,Color("b8d4c9"))
+ elif not party._game_module().incoming(str(view.id)).is_empty():
+  _banner(area,"POPPER · HOP OR GUARD",Color("f2b47f"),compact)
+ elif float(party.state.get("elapsed",10))<1.2:
+  _center(area.get_center()+Vector2(0,10),"GO!",46 if compact else 76,MINT)
  elif float(row.get("race",{}).get("feedback",{}).get("until",-1))>float(party.state.get("elapsed",0)):
   var feedback: String=str(row.race.feedback.get("kind",""))
   _banner(area,{"hit":"POPPER HIT!","tagged":"TAGGED · BRIEF SLOW","block":"BUBBLE BLOCK!","blocked":"RIVAL BLOCKED","draft":"SLIPSTREAM BOOST","carve":"CLEAN CORNER!","landing":"SMOOTH LANDING!"}.get(feedback,""),Color("92d7ff") if feedback in ["block","blocked"] else GOLD,compact)

@@ -4,10 +4,16 @@ extends RefCounted
 const CENTER:=Vector2(-950,-455)
 const HALF:=Vector2(32,23)
 const SHOT_SPEED:=24.0
+const RETURN_PROTECTION:=2.4
+const RETURN_LANES:=[-12.0,0.0,12.0]
 const COLORS:=[Color("70baf0"),Color("e8c547")]
 const COVER:=[
  {"at":Vector2(-23,0),"size":Vector3(2.4,2.4,8)},
  {"at":Vector2(23,0),"size":Vector3(2.4,2.4,8)},
+ {"at":Vector2(-23,-12),"size":Vector3(2.4,2.4,6.4)},
+ {"at":Vector2(-23,12),"size":Vector3(2.4,2.4,6.4)},
+ {"at":Vector2(23,-12),"size":Vector3(2.4,2.4,6.4)},
+ {"at":Vector2(23,12),"size":Vector3(2.4,2.4,6.4)},
  {"at":Vector2(-12,-10),"size":Vector3(2.8,2.3,7)},
  {"at":Vector2(-12,10),"size":Vector3(2.8,2.3,7)},
  {"at":Vector2(12,-10),"size":Vector3(2.8,2.3,7)},
@@ -40,7 +46,32 @@ func spawn(id: String,index: int) -> Vector3:
  for other: String in party.state.roster:
   if other==id:break
   if party.team_of(other)==team:slot+=1
- return floor_at(center()+Vector2(-27 if team==0 else 27,[-11,11,0][slot%3]))+Vector3.UP*.03
+ return floor_at(center()+Vector2(-27 if team==0 else 27,RETURN_LANES[slot%3]))+Vector3.UP*.03
+func return_spot(id: String,riders: Dictionary) -> Vector3:
+ # Three separated pockets each have two exits. Prefer a sheltered pocket
+ # away from opponents; a camper cannot force every return to the same lane.
+ var team: int=party.team_of(id);var best:=-INF;var assigned:=spawn(id,0);var chosen:=assigned
+ for lane: float in RETURN_LANES:
+  var local:=Vector2(-27 if team==0 else 27,lane);var score:=0.0;var nearest:=24.0
+  for other: String in riders:
+   if other==id or not is_instance_valid(riders[other]):continue
+   var rival: Node3D=riders[other];var offset:=Vector2(rival.global_position.x,rival.global_position.z)-center()
+   var distance:=local.distance_to(offset)
+   if _teammate(id,other):
+    if distance<3.0:score-=24.0
+    continue
+   nearest=minf(nearest,distance)
+   if _clear_line(local,offset):score-=18.0
+  score+=nearest
+  # The ordinary assigned seat wins a true tie, keeping a dispersed crew.
+  if absf(assigned.z-center().y-lane)<.1:score+=.05
+  if score>best:best=score;chosen=floor_at(center()+local)+Vector3.UP*.03
+ return chosen
+func _return(id: String,riders: Dictionary):
+ var row: Dictionary=party.state.roster[id]
+ row.shield=RETURN_PROTECTION;row.shootout_returns=int(row.get("shootout_returns",0))+1
+ row.shootout_notice={"text":"SAFE · CHOOSE AN EXIT","until":float(party.state.elapsed)+1.2}
+ party._effect(id,"rescue",return_spot(id,riders),Vector2.ZERO)
 func prepare_rider(rider: Node,_row: Dictionary):
  _ensure();rider.mode="walk";rider.allowed=["walk"]
  rider.party_stats={"speed":6.8,"accel":25.0,"turn":250.0,"hops":0};rider.air_hops_max=0
@@ -83,6 +114,10 @@ func build_world():
  var grass:=MeshInstance3D.new();grass.name="FoamTagLawn";grass.mesh=mesh;grass.material_override=preload("res://party/arena_art.gd").mat("grass",Color("688f57"));party._world.add_child(grass)
  var ground_body:=StaticBody3D.new();ground_body.name="FoamTagGround";var ground_shape:=CollisionShape3D.new();ground_shape.shape=mesh.create_trimesh_shape();ground_body.add_child(ground_shape);party._world.add_child(ground_body)
  for i in COVER.size():_cover(COVER[i].at,COVER[i].size,COLORS[0] if COVER[i].at.x< -18 else COLORS[1] if COVER[i].at.x>18 else Color("76a99a") if i%2==0 else Color("c99965"))
+ for team in 2:
+  for lane: float in RETURN_LANES:
+   var ring:=TorusMesh.new();ring.inner_radius=1.05;ring.outer_radius=1.17;ring.rings=24;ring.ring_segments=4
+   party._mesh(ring,floor_at(center()+Vector2(-27 if team==0 else 27,lane))+Vector3.UP*.025,COLORS[team],party._world)
  for side in [-1,1]:
   for x in range(-28,29,8):_cover(Vector2(x,side*HALF.y),Vector3(7.8,1.1,.6),Color("5e8472"))
   for z in [-18,-9,0,9,18]:_cover(Vector2(side*HALF.x,z),Vector3(.6,1.1,8.8),COLORS[0] if side<0 else COLORS[1])
@@ -97,12 +132,13 @@ func action(id: String,which: String) -> bool:
  if not is_instance_valid(rider):return true
  if which in ["interact","rescue"]:
   if party._clock>=float(row.get("return_ready",0)):
-   row.return_ready=party._clock+4;row.shield=2.0;party._effect(id,"rescue",spawn(id,0),Vector2.ZERO)
+   row.return_ready=party._clock+4;_return(id,party._riders())
   return true
  if which!="use" or party._clock<float(row.ready):return true
  var aim: Vector3=rider.get_meta("party_shot_aim",rider.get_meta("bot_aim",-rider.global_basis.z))
  if not aim.is_finite() or aim.length_squared()<.001:return true
  row.ready=party._clock+.50;row.shield=0.0;row.shot_seq=int(row.get("shot_seq",0))+1
+ if str(row.get("shootout_notice",{}).get("text","")).begins_with("SAFE"):row.erase("shootout_notice")
  var origin:=rider.global_position+Vector3.UP
  party.projectiles.append({"owner":id,"at":origin,"vel":aim.normalized()*SHOT_SPEED,"life":1.95,"weapon":"foam"});party._shot(origin,aim.normalized(),"foam")
  return true
@@ -118,7 +154,7 @@ func tick(dt: float,riders: Dictionary):
   if not is_instance_valid(rider):continue
   var at:=Vector2(rider.global_position.x,rider.global_position.z)
   if not rider.global_position.is_finite() or rider.global_position.y<floor_y-6 or not Rect2(center()-HALF-Vector2.ONE*5,HALF*2+Vector2.ONE*10).has_point(at):
-   party.state.roster[id].shield=2.0;party._effect(id,"rescue",spawn(id,0),Vector2.ZERO)
+   _return(id,riders)
  party._projectile_tick(dt,riders)
 func sync_visuals():pass
 func finished() -> bool:return false
@@ -130,7 +166,7 @@ func team_score(team: int) -> float:
  return score
 func status(id: String) -> String:
  var row: Dictionary=party.state.roster[id];var notice: Dictionary=row.get("shootout_notice",{})
- var elapsed:=float(party.state.get("elapsed",0));var cue:="TAGGED" if float(row.get("shootout_tagged_until",0))>elapsed else "+1 TAG" if float(notice.get("until",0))>elapsed else "SAFE" if float(row.get("shield",0))>0 else ""
+ var elapsed:=float(party.state.get("elapsed",0));var cue:="TAGGED" if float(row.get("shootout_tagged_until",0))>elapsed else str(notice.get("text","")) if float(notice.get("until",0))>elapsed else "SAFE" if float(row.get("shield",0))>0 else ""
  return "%s · %d tags"%["Blue" if party.team_of(id)==0 else "Gold",int(row.points)]+(" · "+cue if cue!="" else "")
 func camera_points() -> Array:return []
 func camera_target(_id: String) -> Vector3:return Vector3.INF

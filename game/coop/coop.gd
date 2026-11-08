@@ -40,6 +40,7 @@ var main: Node
 var members: Array = []       # {index, device, rider, slot, save, earned, view, cam, tag, note, dirty, far_t}
 var shared := false
 var _party_view := -1 # -1 preference, 0 split race/option, 1 compact arena
+var _party_replay := false # A separate results viewport owns the world render.
 var _party_update_modes := {} # weak viewport references -> original update mode
 var _party_tag_sizes := {} # preserve split/exploration label sizes exactly
 var join_panel: Control
@@ -164,6 +165,13 @@ func _joy_connection_changed(device: int, connected: bool):
 			Input.action_release(action)
 
 func _exit_tree():
+	_release_party_view_leases()
+	_party_replay = false
+	if _root3d_off:
+		var viewport := get_viewport()
+		if viewport:
+			viewport.disable_3d = is_instance_valid(main) and (bool(main.begin_pending) or bool(main.travel_pending))
+		_root3d_off = false
 	_widen_p1()
 	_release_pads()
 
@@ -203,16 +211,11 @@ func effective_shared() -> bool:
 func set_party_view(view: int):
 	if _party_view == view: return
 	if _party_view == 1:
-		for ref in _party_update_modes:
-			var vp = ref.get_ref()
-			if is_instance_valid(vp): vp.render_target_update_mode = _party_update_modes[ref]
-		_party_update_modes.clear()
-		for ref in _party_tag_sizes:
-			var tag = ref.get_ref()
-			if is_instance_valid(tag): tag.pixel_size = _party_tag_sizes[ref][0]
-			if is_instance_valid(tag): tag.position = _party_tag_sizes[ref][1]
-		_party_tag_sizes.clear()
+		_release_party_view_leases()
 	_party_view = view
+	# Arena cameras may release their override after this co-op node has left
+	# the scene. Remember the selection without touching a detached viewport.
+	if not is_inside_tree(): return
 	if view == 1:
 		var views: Array = [_p1]
 		for m in members: views.append(m.get("view", {}))
@@ -230,6 +233,18 @@ func set_party_view(view: int):
 		_set_split(split)
 		_split_fx(not effective_shared() and not riders().is_empty())
 		if split: _layout()
+
+func _release_party_view_leases():
+	for ref in _party_update_modes:
+		var vp = ref.get_ref()
+		if is_instance_valid(vp): vp.render_target_update_mode = _party_update_modes[ref]
+	_party_update_modes.clear()
+	for ref in _party_tag_sizes:
+		var tag = ref.get_ref()
+		if is_instance_valid(tag):
+			tag.pixel_size = _party_tag_sizes[ref][0]
+			tag.position = _party_tag_sizes[ref][1]
+	_party_tag_sizes.clear()
 
 func set_shared(on: bool):
 	shared = on
@@ -348,6 +363,16 @@ func _slot_choices() -> Array:
 		var mode := "Free Play" if bool(d.get("free_play", false)) else "Story"
 		out.append({"slot": int(s.id), "text": "Game slot %d · %s · %d Rabbit Bucks" % [int(s.id), mode, int(d.get("bucks", 0))]})
 	return out
+
+func join_connected_party():
+	# Clicking Quick Party explicitly includes connected pads. Never restore old
+	# device IDs from disk or attach a Story slot to a competitive session.
+	if main==null or not main.get("party_session") or online():return
+	var devices:=Input.get_connected_joypads()
+	if host_device()<0 and not devices.is_empty():_claim_host(devices[0])
+	for device in devices:
+		if members.size()+1>=max_players():break
+		if device!=host_device():join(device,0)
 
 func join(device: int, slot: int) -> Dictionary:
 	if device < 0 or device == host_device() or why_not() != "" or device in members.map(func(m): return m.device): return {}
@@ -1002,10 +1027,13 @@ func _physics_process(dt: float):
 				m.note = "Back with the group"
 				m.note_t = 2.5
 		_ground_patch(m, r, d)
-		var g: Vector3 = main.ground(xz, false, false, r.global_position.y)
-		if not r.party_stats.get("racing",false) and g.is_finite() and r.global_position.y < g.y - 6.0 and r.velocity.y < -12.0:  # falling through unstreamed ground
-			r.global_position = main.ground(xz) + Vector3.UP * 0.2
-			r.velocity = Vector3.ZERO
+		# Racing already follows the venue's authoritative road surface. Avoid
+		# querying city terrain once more for every local racing camera's rider.
+		if not r.party_stats.get("racing",false):
+			var g: Vector3 = main.ground(xz, false, false, r.global_position.y)
+			if g.is_finite() and r.global_position.y < g.y - 6.0 and r.velocity.y < -12.0:  # falling through unstreamed ground
+				r.global_position = main.ground(xz) + Vector3.UP * 0.2
+				r.velocity = Vector3.ZERO
 	if effective_shared() and _party_view != 1 and not _want_full():
 		_frame_shared(p1, dt)
 	else:
@@ -1093,7 +1121,9 @@ func _new_view(index: int) -> Dictionary:
 	vp.audio_listener_enable_3d = false  # sound stays with player 1's camera (the root viewport)
 	vp.gui_disable_input = true
 	vp.handle_input_locally = false
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	# Hidden split cameras must not render behind the title, loading screen,
+	# pause menu or a shared camera. _set_split enables only visible views.
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _split else SubViewport.UPDATE_DISABLED
 	box.add_child(vp)
 	_views.add_child(box)
 	return {"box": box, "vp": vp}
@@ -1145,7 +1175,16 @@ func _ensure_camera(m: Dictionary):
 		r._cam_fresh = true
 	_tag_view(m)
 
+func set_party_replay(active: bool):
+	_party_replay = active
+	if not is_inside_tree() or not is_instance_valid(main): return
+	# Reevaluate current menus and camera selection on release. The replay may
+	# have ended because the user changed mode or started the next match.
+	_set_split(not effective_shared() and not _want_full() and not riders().is_empty())
+	if _split: _layout()
+
 func _set_split(on: bool):
+	if _party_replay: on = false
 	if on and not is_instance_valid(_layer): _ensure_layer()
 	if on and _p1.is_empty():
 		_p1 = _new_view(1)
@@ -1160,16 +1199,22 @@ func _set_split(on: bool):
 	if on != _split:
 		_split = on
 		if is_instance_valid(_layer): _layer.visible = on
+		if not _p1.is_empty():
+			_p1.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 		for m in members:
-			if m.get("view") and is_instance_valid(m.view.box): m.view.box.visible = on
+			if m.get("view") and is_instance_valid(m.view.box):
+				m.view.box.visible = on
+				m.view.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 		if not on:
 			_hud_area(Rect2())
-			if _root3d_off:
-				root_vp.disable_3d = false
-				_root3d_off = false
-	if on and not root_vp.disable_3d:  # the root viewport only draws the 2D (HUD, menus) over the split views
-		root_vp.disable_3d = true
-		_root3d_off = true
+	if on or _party_replay:  # 2D composition only; the visible viewports own 3D.
+		if not root_vp.disable_3d:
+			root_vp.disable_3d = true
+			_root3d_off = true
+	elif _root3d_off:
+		# Loading owns its own cover even if a replay is cancelled into it.
+		root_vp.disable_3d = bool(main.begin_pending) or bool(main.travel_pending)
+		_root3d_off = false
 
 func _rects(n: int, s: Vector2) -> Array:
 	var gap := 3.0
@@ -1453,12 +1498,14 @@ func _line_of(m: Dictionary, short := false) -> String:
 		return "P%d\n%s" % [m.index, party.rider_status(m.rider)]
 	var story: Node=main.get_node_or_null("StoryCoop") if main else null
 	if story and story.shared():
-		var objective: Dictionary=story.guidance()
+		var objective: Dictionary=story.guidance(m.rider)
 		if not objective.is_empty():
 			var task: String=str(objective.get("objective","Follow the host"))
 			var limit: int=50 if short else 72
 			if task.length()>limit: task=task.left(limit-3)+"..."
-			return "P%d · %d Bucks\n%s\n%s" % [m.index,_bucks_of(m),task,"Everyone can help" if objective.get("can_help",false) else "Player 1 leads this activity"]
+			var crew: String = str(objective.get("progress_label", "")) if objective.get("kind", "") == "community_ride" else ""
+			if crew == "": crew = "Everyone can help" if objective.get("can_help",false) else "Player 1 leads this activity"
+			return "P%d · %d Bucks\n%s\n%s" % [m.index,_bucks_of(m),task,crew]
 	if short:  # b51: a quarter view (640 x 400 on a Deck)
 		return "P%d · %s · %d Bucks" % [m.index, "Guest" if m.slot == 0 else "Slot %d" % m.slot, _bucks_of(m)]
 	var who := "Player %d · Guest" % m.index if m.slot == 0 else "Player %d · Slot %d" % [m.index, m.slot]

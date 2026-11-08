@@ -17,8 +17,12 @@ func check(value: bool,label: String):
  print("PHYSICAL_BAT_NET88 ",role," ","PASS " if value else "FAIL ",label)
  if not value:failures+=1
 func barrier(key: String):check(await until(func():return seen(key)),"barrier "+key)
+func drive_actor(_actor: Node3D,_module: RefCounted,_dt: float):pass
+func request_swing(actor: Node3D):party.rider_action(actor,"use")
+func accepted_swing(_actor: Node3D):pass
 func _physics_process(dt: float) -> bool:
  if live and is_instance_valid(session) and not party.state.is_empty():
+  drive_actor(session.me(),party._game_module().baseball(),dt)
   for actor in session.players.get_children():actor._physics_process_body(dt)
   # Both peers sample the solved wrist before Party advances its clock or the
   # rig's own physics callback updates its target/local-bone cache. A scoring
@@ -120,11 +124,14 @@ func shaft_rejections(module: RefCounted):
  module._bag_history=saved_history;target.last_contact=saved_contact
  check(int(row.bat_hits)==int(saved.bat_hits),"rejected inputs and accepted geometry alone never award points")
  row.clear();row.merge(saved);module._owned_previous=saved_previous
+func report_directory() -> String:return "res://../build/b88/ragdoll/network/"
+func create_peer() -> MultiplayerPeer:
+ var peer:=ENetMultiplayerPeer.new();var err:=peer.create_server(port,1) if role=="host" else peer.create_client("127.0.0.1",port)
+ check(err==OK,"ENet socket opens");return peer
 func run():
  Engine.physics_ticks_per_second=30
  for node in root.get_children():node.process_mode=Node.PROCESS_MODE_DISABLED
- var peer:=ENetMultiplayerPeer.new();var err:=peer.create_server(port,1) if role=="host" else peer.create_client("127.0.0.1",port)
- check(err==OK,"ENet socket opens");get_multiplayer().multiplayer_peer=peer
+ var peer: MultiplayerPeer=await create_peer();get_multiplayer().multiplayer_peer=peer
  check(await until(func():return peer.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED and (not get_multiplayer().get_peers().is_empty() if role=="host" else true)),"actual host and guest connect")
  var guest: int=get_multiplayer().get_peers()[0] if role=="host" else get_multiplayer().get_unique_id();guest_id=str(guest)
  session=SessionWorld.new();session.name="Main";root.add_child(session);current_scene=session
@@ -151,9 +158,10 @@ func run():
  if role=="guest":
   for swing_index in 4:
    check(await until(func():return float(party.state.elapsed)>=float(party.state.roster[guest_id].swing_ready)+.05),"authoritative cooldown ready for swing "+str(swing_index+1))
-   party.rider_action(actor,"use")
+   request_swing(actor)
    if not actor.get_node("PartyBatSwing")._prediction.is_empty():predictions+=1
    check(await until(func():return int(party.state.roster[guest_id].swing_seq)==swing_index+1),"owned request accepted for swing "+str(swing_index+1))
+   accepted_swing(actor)
    await create_timer(.72).timeout
   check(await until(func():return int(party.state.roster[guest_id].swing_seq)==4),"four owned guest requests replicate without a swing limit")
   check(predictions==4,"all four guest swings begin presentation before their authoritative acknowledgement")
@@ -171,7 +179,7 @@ func run():
  check(physical!=null and physical.bodies.size()==11 and bat!=null and bat.visible_skeleton(0)==physical.rig_maps[0].skeleton,"this peer displays the guest's actual physical wrist")
  check(samples.size()>35 and samples.all(func(sample):return sample.bodies==11),"ordinary network play yields sustained physical swing samples")
  check(end_idle_samples.size()>35 and end_idle_samples.all(func(sample):return sample.stage=="end_idle"),"render-stage samples are retained separately from contact-stage samples")
- var output:="res://../build/b88/ragdoll/network/";DirAccess.make_dir_recursive_absolute(output)
+ var output:=report_directory();DirAccess.make_dir_recursive_absolute(output)
  var source_hashes: Dictionary={}
  for source: String in ["res://party/physical_ragdoll.gd","res://party/baseball_swing.gd","res://party/bat_chaos.gd","res://player/player.gd"]:source_hashes[source]=FileAccess.get_sha256(source)
  FileAccess.open(output+role+".json",FileAccess.WRITE).store_string(JSON.stringify({"role":role,"physics_hz":Engine.physics_ticks_per_second,"source_sha256":source_hashes,"sample_stage":"pre_party_physics","samples":samples,"end_idle_samples":end_idle_samples,"contacts":contacts,"owned_sent":owned_sent,"owned_received":party._game_module().baseball().owned_sample_count,"swings":party.state.roster[guest_id].swing_seq,"hits":party.state.roster[guest_id].bat_hits,"predictions":predictions,"failures":failures},"  "))

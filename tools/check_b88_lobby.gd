@@ -75,6 +75,14 @@ func run():
  await tap(JOY_BUTTON_Y,7);await tap(JOY_BUTTON_DPAD_DOWN,7);await tap(JOY_BUTTON_DPAD_DOWN,7)
  check(seats.fields[1]==0 and seats.field_count()==2,"foot events omit the vehicle field")
  await tap(JOY_BUTTON_B,7)
- party._close_menu();paused=false;main.queue_free();await frames()
+ party._close_menu();paused=false
+ # Let the background title/Party loaders finish before engine teardown.
+ # Destroying ResourceLoader while a fixture still compiles World shaders
+ # reports unrelated preload errors after every UI assertion has passed.
+ main.party_session=false
+ main._party_lobby_frame()
+ for path in main.BOOT_SCRIPTS:
+  while ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:await process_frame
+ main.queue_free();await frames()
  print("B88_LOBBY RESULT ","PASS" if failures==0 else "FAIL"," checks=",checks," failures=",failures)
  quit(0 if failures==0 else 1)

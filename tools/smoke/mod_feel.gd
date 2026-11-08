@@ -31,7 +31,27 @@ func run(s) -> void:
 	physical_character.party_stats={}
 	ragdoll.sync(physical_character)
 	s.check(ragdoll.find_pose(physical_character)==null and physical_character.visual.visible, "leaving Party removes the physical rig and restores the normal character")
+	physical_character.mode="bike"
+	physical_character._post_visual(0)
+	physical_character.knock(Vector2(3,0))
+	var story_contact: Node=physical_character.get_node("RideContact")
+	story_contact._process(0)
+	s.check(physical_character.knock_t>0 and ragdoll.find_pose(physical_character).get_script()==load("res://party/bonk_pose.gd"), "Story bike impacts retain their temporary tumble without invoking the Party crank solver")
 	physical_character.free()
+	var scooter: Node3D=PL.new()
+	scooter.mode="scooter";s.root.add_child(scooter);scooter.set_physics_process(false)
+	var scooter_grips: bool=scooter.rider_anim.has_animation("ride/coast") and scooter.rider_anim.has_animation("ride/drive")
+	if scooter_grips:
+		scooter.rider_anim.play("ride/coast");scooter.rider_anim.advance(0)
+		for side in ["L","R"]:
+			var sk: Skeleton3D=scooter.rider_skel
+			var hand: Transform3D=sk.global_transform*sk.get_bone_global_pose(sk.find_bone("hand."+side))
+			var grip: Vector3=Vector3.INF
+			for part in scooter.visual.get_node("NewRide").get_children():
+				if str(part.name).begins_with("Grip") and part.position.x*(1 if side=="L" else -1)>0:grip=part.global_position;break
+			scooter_grips=scooter_grips and (hand.origin+hand.basis.y*.045).distance_to(grip)<.025
+	s.check(scooter_grips,"scooter coast and push clips keep authored hands on the actual handle grips")
+	scooter.free()
 	var A = load("res://audio/audio.gd")
 	s.check(A.EVENT_VOICE_LIMITS.get("party_blaster_pew",99)==2 and A.event_priority("party_tag")>A.event_priority("party_blaster_pew"), "full-couch blaster volleys stay bounded below scoring feedback")
 	var FEEL = load("res://player/feel_prefs.gd")

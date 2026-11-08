@@ -8,11 +8,13 @@ const ITEMS:={"tailwind":"Tailwind","bubble":"Bubble guard","confetti":"Trail Po
 const GRACE:=25.0
 const RECOVER_COOLDOWN:=2.0
 const MAX_TRACK_SPEED:=42.0
+const POP_WINDUP:=.35
 const TRACK_PATH:="res://party/race_track.gd"
 var party: Node
 var points: Array[Vector3]=[]
 var distances: Array[float]=[]
 var features: Array[Dictionary]=[]
+var skill_cuts: Array[Dictionary]=[]
 var supplies: Array[int]=[]
 var length:=0.0
 var width:=7.0
@@ -143,6 +145,7 @@ func _ensure():
  width=float(data.get("track",{}).get("width",ROUTES.WIDTHS[course]))
  for i in points.size():distances.append(float(i)*length/points.size())
  features=ROUTES.feature_indices(points.size(),course)
+ skill_cuts=ROUTES.skill_cuts(course,line,line_distances,length)
  for fraction: float in [.09,.36,.59,.91]: supplies.append(clampi(roundi(points.size()*fraction),1,points.size()-2))
  if _host():
   data.length=length
@@ -203,6 +206,7 @@ func _recover(id: String,manual:=false) -> bool:
  row.race.recover_at=float(party._clock);row.race.recoveries+=1;row.race.offtrack=0.0;row.race.pending=true;row.race.expected=at
  row.race.tracked=true;row.race.motion_credit=MAX_TRACK_SPEED*.18;row.race.corner_credit=1.0
  row.last=[at.x,at.y,at.z];row.shield=maxf(float(row.get("shield",0)),.6)
+ row.race.recovery_until=maxf(float(row.race.get("recovery_until",0)),float(party.state.elapsed)+1.4)
  if not manual:row.boost=0.0;row.slow=0.0
  party._effect(id,"rescue",at,Vector2(forward.x,forward.z)*retained,str(atan2(-forward.x,-forward.z)))
  _event("recover",id,at,.6)
@@ -242,8 +246,24 @@ func _fire_pop(id: String,actor: Node3D):
  var at:=actor.global_position+forward*1.3;var floor_y:=surface_y(Vector2(at.x,at.z))
  at.y=(floor_y if is_finite(floor_y) else actor.global_position.y)+.55
  var data: Dictionary=party.state.racing;data.shot_seq=posmod(int(data.get("shot_seq",0))+1,1000000)
- data.shots.append({"id":int(data.shot_seq),"kind":"confetti","owner":id,"at":at,"forward":forward,"age":0.0,"life":3.0,"target":target})
+ data.shots.append({"id":int(data.shot_seq),"kind":"confetti","owner":id,"at":at,"forward":forward,"age":0.0,"life":3.0,"target":target,"windup":POP_WINDUP})
  _event("confetti",id,at,.75)
+func incoming(id: String) -> Dictionary:
+ var actor: Node3D=party._riders().get(id)
+ if not is_instance_valid(actor):return {}
+ var best: Dictionary={};var soonest:=INF
+ for shot: Dictionary in party.state.get("racing",{}).get("shots",[]):
+  if str(shot.get("owner",""))==id:continue
+  var at: Vector3=shot.get("at",Vector3.INF);var direction: Vector3=shot.get("forward",Vector3.ZERO)
+  if not at.is_finite() or not direction.is_finite():continue
+  var delta:=actor.global_position-at;delta.y=0
+  var distance:=delta.length()
+  if distance>42 or delta.dot(direction)<-.5:continue
+  var targeted:=str(shot.get("target",""))==id
+  if not targeted and (delta-direction*delta.dot(direction)).length()>2.5:continue
+  var seconds:=maxf(0,float(shot.get("windup",0))-float(shot.get("age",0)))+distance/26.0
+  if seconds<soonest:soonest=seconds;best={"at":at,"seconds":seconds,"id":int(shot.get("id",0))}
+ return best
 func _shot_tick(dt: float,riders: Dictionary):
  if not _playing():return
  var data: Dictionary=party.state.racing;var shots: Array=data.get("shots",[]);var keep: Array=[]
@@ -251,16 +271,26 @@ func _shot_tick(dt: float,riders: Dictionary):
  for actor in riders.values():
   if actor is CollisionObject3D:excluded.append(actor.get_rid())
  for shot: Dictionary in shots.slice(0,6):
+  var prior_age:=float(shot.age)
   shot.age=float(shot.age)+dt
   if float(shot.age)>3.0:continue
   var at: Vector3=shot.at;var forward: Vector3=shot.forward
+  var windup:=float(shot.get("windup",0))
+  if prior_age<windup:
+   var owner: Node3D=riders.get(str(shot.owner))
+   if is_instance_valid(owner):
+    at=owner.global_position+forward*1.3
+    var y:=surface_y(Vector2(at.x,at.z));at.y=(y if is_finite(y) else owner.global_position.y)+.55
+   shot.at=at
+   if float(shot.age)<=windup:keep.append(shot);continue
+  var travel_dt:=minf(dt,maxf(0,float(shot.age)-windup))
   var rival: Node3D=riders.get(str(shot.get("target","")))
   if is_instance_valid(rival) and float(party.state.roster.get(str(shot.target),{}).get("finish",-1))<0:
    var toward: Vector3=rival.global_position+rival.velocity*.25-at;toward.y=0
    if toward.length_squared()>1 and toward.length_squared()<2500 and toward.normalized().dot(forward)>-.1:
     var turn:=forward.signed_angle_to(toward.normalized(),Vector3.UP)
-    forward=forward.rotated(Vector3.UP,clampf(turn,-.95*dt,.95*dt)).normalized()
-  var next:=at+forward*26.0*dt;var floor_y:=surface_y(Vector2(next.x,next.z))
+    forward=forward.rotated(Vector3.UP,clampf(turn,-.95*travel_dt,.95*travel_dt)).normalized()
+  var next:=at+forward*26.0*travel_dt;var floor_y:=surface_y(Vector2(next.x,next.z))
   if is_finite(floor_y):next.y=floor_y+.55
   var query:=PhysicsShapeQueryParameters3D.new();query.shape=_shot_shape;query.collision_mask=16384;query.exclude=excluded
   query.transform=Transform3D(Basis.IDENTITY,at);query.motion=next-at
@@ -331,6 +361,19 @@ func feature_position(index: int) -> Vector3:
  var y:=surface_y(Vector2(at.x,at.z))
  if is_finite(y):at.y=y
  return at
+func cut_position(cut: Dictionary,distance: float) -> Vector3:
+ var t:=clampf(distance/float(cut.span),0,1)
+ var station:=float(cut.start)+distance
+ var at:=at_distance(station)+forward_at(station).cross(Vector3.UP)*float(cut.lane)*pow(sin(t*PI),2)
+ var y:=surface_y(Vector2(at.x,at.z))
+ if is_finite(y):at.y=y
+ return at
+func landmark_ahead(cursor: float) -> Dictionary:
+ var best: Dictionary={};var distance:=INF
+ for cut: Dictionary in skill_cuts:
+  var ahead:=fposmod(float(cut.start)+float(cut.span)*.5-cursor,length)
+  if ahead<distance and ahead<65:distance=ahead;best={"name":cut.name,"distance":ahead}
+ return best
 func supply_position(index: int) -> Vector3:
  var gate:=supplies[index];var lane: float=[-2.6,2.6,2.6,-2.6][index%4]
  var at:=points[gate]+direction(gate).cross(Vector3.UP)*lane

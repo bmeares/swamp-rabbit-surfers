@@ -336,6 +336,10 @@ func show_title():
 	gap2.custom_minimum_size.y = 12
 	box.add_child(gap2)
 	var has_save := FileAccess.file_exists(main.SAVE)
+	var quick:=_button("Quick Party",func():main.begin_quick_party())
+	quick.name="QuickParty"
+	quick.tooltip_text="Play with connected controllers and your last Party setup. Names, costumes and rides are remembered."
+	box.add_child(quick)
 	var cont := _button("Continue", _continue_game)
 	cont.disabled = not has_save
 	box.add_child(cont)
@@ -377,7 +381,7 @@ func show_title():
 	title_ui.resized.connect(_fit_title)
 	_fit_title()
 	_fit_title.call_deferred()
-	(cont if has_save else box.get_node("NewGame")).grab_focus()
+	(quick if not load("res://party/session_config.gd").read_saved().is_empty() else cont if has_save else box.get_node("NewGame")).grab_focus()
 	refresh_title_vista()
 	if _updater(): _updater().title_ready()
 

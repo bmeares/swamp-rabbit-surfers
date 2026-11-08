@@ -28,6 +28,7 @@ var builder: Script
 var logger: BakeLogger
 var output := "user://party-tile-bake.json"
 var expected_version := ""
+var quality := "Ultra"
 var source_manifest := ""
 var deadline_seconds := 300
 var deadline_ms := 0
@@ -45,7 +46,7 @@ static func identity_checks(context: Dictionary) -> Dictionary:
 	return {
 		"pack_version":not str(context.get("expected_version", "")).is_empty() and context.get("version") == context.get("expected_version"),
 		"density":context.get("density") == 1.0,
-		"ultra_tier":context.get("quality") == "Ultra" and not context.get("ultra", {}).is_empty() and context.get("tier") == context.get("ultra"),
+		"quality_tier":context.get("quality") in ["High", "Ultra"] and not context.get("expected_tier", {}).is_empty() and context.get("tier") == context.get("expected_tier"),
 		"provenance":not sources.is_empty() and sources == context.get("expected_sources", {}) and not inputs.is_empty() and inputs.all(func(path): return sources.has(path)) and context.get("raw_sources_valid", false) and context.get("namespace_clean", false)
 	}
 
@@ -76,12 +77,12 @@ static func packed_index(path: String) -> Dictionary:
 		entries[key] = {"md5":md5,"bytes":size}
 	return entries
 
-static func cache_signature(inputs: Array, version: String, cache_format: String) -> Dictionary:
+static func cache_signature(inputs: Array, version: String, cache_format: String, quality_name := "Ultra") -> Dictionary:
 	var tail := ""
 	for path: String in inputs:
 		tail += "|" + (FileAccess.get_md5(path) if FileAccess.file_exists(path) else "-")
-	return {"key":("%s|%s|Ultra|1.00" % [cache_format, version] + tail).md5_text(),
-		"stamp":"Ultra\n" + (cache_format + "|" + version + tail).md5_text()}
+	return {"key":("%s|%s|%s|1.00" % [cache_format, version, quality_name] + tail).md5_text(),
+		"stamp":quality_name + "\n" + (cache_format + "|" + version + tail).md5_text()}
 
 func _process(_delta: float) -> bool:
 	if finished or failed:
@@ -132,6 +133,7 @@ func run():
 	began_ms = Time.get_ticks_msec()
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="): output = arg.trim_prefix("--out=")
+		elif arg.begins_with("--quality="): quality = arg.trim_prefix("--quality=")
 		elif arg.begins_with("--expect-version="): expected_version = arg.trim_prefix("--expect-version=")
 		elif arg.begins_with("--source-manifest="): source_manifest = arg.trim_prefix("--source-manifest=")
 		elif arg.begins_with("--deadline="): deadline_seconds = clampi(int(arg.trim_prefix("--deadline=")), 10, 1800)
@@ -156,8 +158,8 @@ func run():
 	if DisplayServer.get_name() != "headless" or OS.has_feature("web") or OS.has_feature("mobile") or not ClassDB.class_exists("Terrain3D") or not FileAccess.file_exists("res://project.binary") or pack.is_empty() or not pack.is_absolute_path() or not FileAccess.file_exists(pack):
 		abort("requires native headless --main-pack, matching explicit --pack= absolute path, and Terrain3D")
 		return
-	if OS.get_environment("SRS_TILE_CACHE") != "1" or "--steam-deck" not in args or "--quality=Ultra" not in args or "--build-cache" not in args or "--no-tile-cache" in args:
-		abort("requires SRS_TILE_CACHE=1 and --steam-deck --quality=Ultra --build-cache")
+	if OS.get_environment("SRS_TILE_CACHE") != "1" or "--steam-deck" not in args or quality not in ["High", "Ultra"] or ("--quality=" + quality) not in args or "--build-cache" not in args or "--no-tile-cache" in args:
+		abort("requires SRS_TILE_CACHE=1 and --steam-deck --quality=High|Ultra --build-cache")
 		return
 	if DirAccess.dir_exists_absolute("user://cache/tiles"):
 		abort("tile cache must be absent before the run; fresh geometry derivation cannot reuse old arrays")
@@ -191,7 +193,7 @@ func run():
 		return
 	var constants := builder.get_script_constant_map()
 	var context := {"version":str(ProjectSettings.get_setting("application/config/version", "")),"expected_version":expected_version,
-		"quality":"Ultra","density":1.0,"tier":constants.TIERS.Ultra,"ultra":constants.TIERS.Ultra,
+		"quality":quality,"density":1.0,"tier":constants.TIERS[quality],"expected_tier":constants.TIERS[quality],
 		"source_files":sources,"expected_sources":expected.files,"tile_inputs":constants.CACHE_DATA,"raw_sources_valid":raw_sources_valid,"namespace_clean":namespace_clean}
 	report.checks = identity_checks(context)
 	if report.checks.values().has(false):
@@ -206,7 +208,7 @@ func run():
 	report.tile_signature_files = constants.CACHE_DATA.duplicate()
 	report.cache_format = constants.CACHE_VER
 	report.renderer = RenderingServer.get_current_rendering_method()
-	var signature := cache_signature(constants.CACHE_DATA, context.version, constants.CACHE_VER)
+	var signature := cache_signature(constants.CACHE_DATA, context.version, constants.CACHE_VER, quality)
 	var venues := []
 	var venue_script: Script = load("res://party/venues.gd")
 	for kind: String in ["soccer", "baseball", "trail_sprint"]:
@@ -222,7 +224,7 @@ func run():
 	world.name = "World"
 	world.async_boot = true
 	world.party_boot = true
-	world.force_quality = "Ultra"
+	world.force_quality = quality
 	world.stream_focus = venues[0].center
 	world.pump_budget_ms = 24.0
 	# Main supplies this shared parse before the builder's early grading calls.
@@ -298,7 +300,7 @@ func bake_ring(kind: String, at: Vector2, radius: float) -> bool:
 			var key := Vector2i(x, z)
 			if world._later.has(key) and world._tile_dist(key, [at]) < radius:
 				wanted[key] = true
-	# Selection only: tier/density and all tile builders remain the real Ultra
+	# Selection only: tier/density and all tile builders remain the real selected quality
 	# values. Distant queued tiles are outside this archive's requested coverage.
 	world._queue = world._queue.filter(func(key): return wanted.has(key))
 	while world.stream_pending() > 0:

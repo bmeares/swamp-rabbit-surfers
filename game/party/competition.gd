@@ -98,6 +98,10 @@ var _bonks=preload("res://party/bonks.gd").new()
 var _last_kind := "soccer"
 var _last_course := "unity"
 var _last_config := {}
+var _playtest: Node
+
+func _playtest_choice(action: String):
+ if is_instance_valid(_playtest):_playtest.choice(action)
 
 func toybox() -> Node:
  if not is_instance_valid(_toybox):
@@ -116,19 +120,21 @@ func moments() -> Node:
  return _moments
 
 func record_fun(id: String,kind: String,amount:=1.0):
- if state.get("kind","") in CIRCUIT: return
  if _authority() and state.get("phase","")=="playing" and state.get("roster",{}).has(id): moments().record(id,kind,float(amount))
 
 func _observe_replay():
  if state.get("phase","")!="results" or int(state.get("round",0))==_replay_round: return
+ moments().observe_events(true)
  _replay_round=int(state.get("round",0))
- if DisplayServer.get_name()=="headless" or preload("res://player/feel_prefs.gd").reduce_motion() or state.get("replay",{}).is_empty(): return
+ if DisplayServer.get_name()=="headless" or preload("res://player/feel_prefs.gd").reduce_motion(): return
+ var clip: Dictionary=moments().finish().get("replay",{})
+ if clip.is_empty():return
  if not is_instance_valid(_replay):
   _replay=load("res://party/moment_replay.gd").new()
   _replay.name="PartyReplay"
   _replay.party=self
   add_child(_replay)
- _replay.begin(state.replay)
+ _replay.begin(clip)
 var _round := 0
 var _stage_number := 0
 var _cup_start_kind := "soccer"
@@ -202,6 +208,8 @@ func set_camera_view(view: String):
 
 func _ready():
  name = "Party"
+ if "--party-playtest" in OS.get_cmdline_user_args():
+  _playtest=load("res://party/playtest_recorder.gd").new();_playtest.party=self;add_child(_playtest)
  var remembered := SESSION_CONFIG.read_saved()
  if not remembered.is_empty():
   _last_config=normalized_config(remembered.config)
@@ -530,6 +538,7 @@ func start_round(kind: String, course := "falls", config := {}, continuing := fa
  return true
 
 func rematch() -> bool:
+ _playtest_choice("rematch")
  if int(_last_config.get("circuit_rounds",0))>0: return start_round(_cup_start_kind,_cup_start_course,_last_config)
  return start_round(_last_kind,_last_course,_last_config)
 
@@ -1057,6 +1066,7 @@ func rider_action(r: Node, action: String):
   # The host still simulates the projectile and resolves physical contacts.
   aim=_game_module().local_aim_solution(r).aim
   aim=aim.normalized() if aim.is_finite() and aim.length_squared()>.0001 else Vector3.FORWARD
+ if state.kind=="baseball" and action=="use":aim=_game_module().baseball().local_aim(r)
  if _authority():
   r.set_meta("party_shot_aim",aim)
   _action(id,action)
@@ -1065,7 +1075,7 @@ func rider_action(r: Node, action: String):
   var estimated_elapsed: float=_game_module().visual_time()
   var swing: Node=r.get_node_or_null("PartyBatSwing")
   if swing and swing.has_method("predict_swing"):swing.predict_swing(estimated_elapsed)
-  batting_swing_up.rpc_id(1,int(state.round),estimated_elapsed)
+  batting_swing_up.rpc_id(1,int(state.round),estimated_elapsed,aim)
  else: round_action_up.rpc_id(1,id,action,int(state.round),aim)
 
 @rpc("any_peer","call_remote","reliable")
@@ -1082,17 +1092,19 @@ func round_action_up(id: String,action: String,round_id: int,aim: Vector3):
  rider.remove_meta("party_shot_aim")
 
 @rpc("any_peer","call_remote","reliable")
-func batting_swing_up(round_id: int, estimated_elapsed: float):
- if not _authority() or state.get("kind","")!="baseball" or int(state.get("round",-1))!=round_id or not is_finite(estimated_elapsed): return
+func batting_swing_up(round_id: int, estimated_elapsed: float,aim:=Vector3.FORWARD):
+ if not _authority() or state.get("kind","")!="baseball" or int(state.get("round",-1))!=round_id or not is_finite(estimated_elapsed) or not aim.is_finite() or aim.length_squared()<.8 or aim.length_squared()>1.2: return
  var id:=str(multiplayer.get_remote_sender_id())
  var rider: Node=_riders().get(id)
  if not is_instance_valid(rider) or not state.roster.has(id) or rider.get_multiplayer_authority()!=multiplayer.get_remote_sender_id(): return
  # Compensate only a short receipt/input delay, never an arbitrary prior pitch.
  rider.set_meta("party_batting_at",clampf(estimated_elapsed,float(state.elapsed)-.35,float(state.elapsed)+.08))
+ rider.set_meta("party_shot_aim",aim.normalized())
  _action(id,"use")
  rider.remove_meta("party_batting_at")
+ rider.remove_meta("party_shot_aim")
 
-@rpc("any_peer","call_remote","reliable")
+@rpc("any_peer","call_remote","unreliable_ordered",2)
 func batting_shaft_up(round_id: int,heat: int,seq: int,phase_name: String,at: float,base: Vector3,tip: Vector3,root_at: Vector3,previous_at: float):
  if not _authority() or state.get("kind","")!="baseball" or int(state.get("round",-1))!=round_id:return
  _game_module().baseball().receive_owned_shaft(multiplayer.get_remote_sender_id(),round_id,heat,seq,phase_name,at,base,tip,root_at,previous_at)
@@ -1400,6 +1412,7 @@ func _competition_tick(dt: float):
  _hud_text()
  var module:=_game_module()
  if not _authority():
+  if state.get("phase","")=="playing":moments().tick(dt,_riders())
   toybox().tick(dt,_riders())
   if module: module.tick(dt,_riders())
   _observe_replay()
@@ -1412,7 +1425,7 @@ func _competition_tick(dt: float):
    return
   state.next_in=maxf(0,float(state.next_in)-dt)
   if state.next_in<=0:
-   advance_stage()
+   advance_stage("automatic")
    return
   _sync_state(dt)
   return
@@ -1431,7 +1444,7 @@ func _competition_tick(dt: float):
  if state.config.get("warmup",false):state.remaining=maxf(60,state.remaining)
  var riders := _riders()
  toybox().tick(dt,riders)
- if state.kind not in CORE: moments().tick(dt,riders)
+ if not state.config.get("warmup",false):moments().tick(dt,riders)
  _rocket_tick(riders)
  _weapon_pickup_tick(riders,dt)
  if module:
@@ -1493,8 +1506,9 @@ func _sync_state(dt: float):
    if is_instance_valid(_bots): state.bot_poses=_bots.poses()
    receive_state.rpc(state,scores)
 
-func advance_stage() -> bool:
+func advance_stage(source: String="manual") -> bool:
  if not _authority() or state.get("phase","")!="results" or state.get("cup_complete",false): return false
+ _playtest_choice("next_"+source)
  var course: String=state.get("scheduled_course",_last_course)
  if state.get("vote_open",false): course=PLAYLIST.winner(state.get("votes",{}),state.roster,course)
  return start_round(str(state.next_kind),course,_last_config,true)
@@ -1674,6 +1688,7 @@ func _finish():
   state.event_metrics=_event_metrics()
   if state.has("forfeit_winner"): state.event_metrics=[1.0,0.0] if int(state.forfeit_winner)==0 else [0.0,1.0]
   state.cup=CUP.award(state.cup,str(state.stage_number)+":"+str(state.kind),state.event_metrics)
+ moments().observe_events()
  state.phase="results"
  state.fun_awards=[]
  state.replay={}
@@ -2255,11 +2270,12 @@ func _show_result_controls():
   _layout_result_controls()
   return
  var next:=Button.new()
- next.text=("Restart Cup" if state.get("cup_complete",false) else "Race again" if state.config.get("format","")=="practice" else "Next race") if state.kind=="greenville_race" else "Restart cup" if state.get("cup_complete",false) else "Next stage"
- next.pressed.connect(func(): rematch() if state.get("cup_complete",false) else advance_stage())
+ var practice: bool=state.config.get("format","")=="practice"
+ next.text=("Restart Cup" if state.get("cup_complete",false) else "Race again" if practice else "Next race") if state.kind=="greenville_race" else "Play again" if practice else "Restart Party Games" if state.get("cup_complete",false) else "Next event"
+ next.pressed.connect(func(): rematch() if practice or state.get("cup_complete",false) else advance_stage())
  _results_controls.add_child(next)
  var pause_button:=Button.new()
- pause_button.text="Party menu" if state.get("cup_complete",false) else "Pause circuit"
+ pause_button.text="Change event" if practice else "Party menu" if state.get("cup_complete",false) else "Pause circuit"
  pause_button.pressed.connect(open_menu)
  _results_controls.add_child(pause_button)
  var leave:=Button.new()

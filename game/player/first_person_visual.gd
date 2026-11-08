@@ -4,6 +4,7 @@ extends RefCounted
 # Layers 14–19 belong to local riders; Photo Mode uses layer 20.
 const FIRST_HEAD_BIT := 13
 const HEAD_LAYERS := 63 << FIRST_HEAD_BIT
+const PARTY_LABEL_OWNERS := &"party_label_owners"
 const KIT := preload("res://content/char_kit.gd")
 const MOUNTED := ["bike", "ebike", "cargo_bike", "bmx", "trishaw", "scooter"]
 
@@ -43,8 +44,12 @@ static func camera_mask(player: Node, base: int) -> int:
 	# Guest cameras inherit display settings from player 1, whose mask may
 	# already exclude a different rider. Restore all six before excluding own.
 	var mask := base | HEAD_LAYERS
-	if is_instance_valid(player.visual) and player.visual.get_meta("first_person_active",false):
-		mask &= ~head_layer(player)
+	var owner_layer := head_layer(player)
+	var label_owners: Dictionary = player.get_meta(PARTY_LABEL_OWNERS,{})
+	# Party names use the owner's reserved layer even in third person. Only
+	# the label moves there; the third-person body keeps its ordinary layers.
+	if (is_instance_valid(player.visual) and player.visual.get_meta("first_person_active",false)) or owner_layer in label_owners.values():
+		mask &= ~owner_layer
 	return mask
 
 static func apply(player: Node3D, first_person: bool):

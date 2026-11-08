@@ -14,6 +14,9 @@ const PLAYER = preload("res://player/player.gd")      # WHEEL_R, rider paths
 const LOCOMOTION = preload("res://player/locomotion.gd")
 const ENV = preload("res://world/env.gd")
 const LOD = preload("res://crowd/crowd_lod.gd")
+const LOAD_GATE = preload("res://world/load_gate.gd")
+const TRANSIT_SCRIPTS := ["res://crowd/traffic.gd", "res://crowd/trolley.gd", "res://crowd/pedicab.gd"]
+var _transit_preloads: Dictionary = {}
 
 signal bell(agent: Dictionary)          # an overtaking cyclist rang ("On your left!")
 signal said(text: String, at: Vector3)  # any speech bubble
@@ -103,6 +106,35 @@ var _inst_us0 := 0
 var _tick := 0
 var stats := {"logic_us": [], "inst_us": 0, "built": 0, "bells": 0, "waves": 0, "bell_waves": 0, "chats": 0}
 var fixed := {}              # checks: {"hour", "day", "season"} override the clock
+var _party_ambient := false
+var _party_ambient_disabled := false # attribution probe only; normal runtime never changes this
+var _party_area := Rect2()
+var _party_area_t := 0.0
+
+func _refresh_party_ambient(dt: float):
+	_party_area_t -= dt
+	if _party_area_t > 0.0: return
+	_party_area_t = 0.25
+	_party_ambient = false
+	if _party_ambient_disabled or not is_instance_valid(main) or main.get("party_session") != true or main.env == null or main.env.render_resolution != "Auto" or main.local_riders().size() < 3: return
+	if main.get("coop") != null and main.coop.effective_shared(): return
+	var competition := main.get_node_or_null("Party")
+	if competition == null or not competition.engaged(): return
+	var first := true
+	for rider: Node3D in competition._riders().values():
+		if not is_instance_valid(rider) or not rider.global_position.is_finite(): continue
+		var at := Vector2(rider.global_position.x, rider.global_position.z)
+		if first: _party_area = Rect2(at, Vector2.ZERO); first = false
+		else: _party_area = _party_area.expand(at)
+	if first: return
+	# Conservatively keep everything between contestants at full detail too.
+	# Padding covers their travel before the next refresh, including race boosts.
+	_party_area = _party_area.grow(12.0)
+	_party_ambient = true
+
+func ambient_party_distance_squared(at: Vector2) -> float:
+	if not _party_ambient: return -1.0
+	return at.distance_squared_to(at.clamp(_party_area.position, _party_area.end))
 
 func _ready():
 	name = "Crowd"
@@ -118,11 +150,38 @@ func _main() -> Node:
 			if c.has_method("me") and "wj" in c:
 				m = c
 	if m and not m.get("dedicated") and m.get("wj") is Dictionary and not m.wj.is_empty():
+		# The first title frame must not synchronously deserialize all three
+		# transit scripts. Their immutable reads can overlap world preparation.
+		if not _transit_ready(): return null
 		main = m
 		var began := Time.get_ticks_usec()
 		_load()
 		PerfTelemetry.add(&"crowd_setup", Time.get_ticks_usec() - began)
 	return main
+
+func _transit_ready() -> bool:
+	if OS.has_feature("web") or DisplayServer.get_name() == "headless": return true
+	for path: String in TRANSIT_SCRIPTS:
+		if _transit_preloads.has(path): continue
+		if ResourceLoader.has_cached(path):
+			_transit_preloads[path] = load(path)
+			continue
+		var status := LOAD_GATE.status(path)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			_transit_preloads[path] = LOAD_GATE.fetch(path)
+			continue
+		if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			LOAD_GATE.request(path)
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			# Preserve the ordinary loader's useful error for a broken resource.
+			_transit_preloads[path] = load(path)
+			continue
+		return false # one script root at once; shader workers keep spare capacity
+	return true
+
+func ensure_ready(host: Node):
+	while is_instance_valid(host) and not host.get("dedicated") and _main() != host:
+		await get_tree().process_frame
 
 # --- data -----------------------------------------------------------------------------------------
 
@@ -458,6 +517,7 @@ func _physics_process(dt: float):
 		clear()
 	if player == null:
 		return
+	_refresh_party_ambient(dt)
 	var t0 := Time.get_ticks_usec()
 	var inst0: int = stats.inst_us
 	_census_t -= dt
@@ -488,9 +548,11 @@ func _physics_process(dt: float):
 	var halve := not PerfTelemetry.b39_off
 	for a in near_list:
 		if not a.dead and a.dp <= NPC_RENDER_RADIUS:
-			if halve and a.dp > MID_R:  # b39: 40 m+ out, every other tick with both ticks' time (4-20 cm steps at that range)
+			var party_far := ambient_party_distance_squared(a.xz) > 32.0 * 32.0
+			var every := maxi(1, roundi(float(Engine.physics_ticks_per_second) / 10.0)) if party_far else 2
+			if party_far or halve and a.dp > MID_R:
 				var sdt: float = a.get("mdt", 0.0) + dt
-				if (_tick + int(a.id)) % 2 != 0:
+				if (_tick + int(a.id)) % every != 0:
 					a.mdt = sdt
 					continue
 				a.mdt = 0.0
@@ -564,6 +626,9 @@ func _step(a: Dictionary, sdt: float, dt: float, ctx: Array, far_a: bool):
 	if a.node != null:
 		a.node.visible = d <= NPC_RENDER_RADIUS
 	var fine_radius: float = ctx[0]
+	var party_radius := 42.0 if a.node != null else 32.0
+	if ambient_party_distance_squared(a.xz) > party_radius * party_radius:
+		fine_radius = 0.0 # reuse the existing animated crowd cards outside the contest bubble
 	if d < fine_radius and a.node == null and (ctx[1] > 0 or not pool.get(a.type, []).is_empty()) and (_nodes < roundi(NODE_CAP[quality] * MOBILE_SCALE) or d < 18.0):
 		if pool.get(a.type, []).is_empty():
 			ctx[1] -= 1

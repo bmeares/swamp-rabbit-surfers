@@ -107,6 +107,11 @@ static func far_due(frame: int, phase: int, ticks: int, rate := FAR_HZ) -> bool:
 static func scan_stride(ticks: int) -> int:
 	return maxi(1, roundi(float(ticks) / 10.0))
 
+static func party_ambient_rate(distance_squared: float, ordinary_rate: float) -> float:
+	if distance_squared > 120.0 * 120.0: return 5.0 if ordinary_rate == 0.0 else minf(ordinary_rate, 5.0)
+	if distance_squared > 60.0 * 60.0: return 10.0 if ordinary_rate == 0.0 else minf(ordinary_rate, 10.0)
+	return ordinary_rate
+
 static func vkey(p: Vector2) -> Vector2i:
 	return Vector2i(roundi(p.x * 10.0), roundi(p.y * 10.0))
 
@@ -509,6 +514,7 @@ func tick(dt: float, pos: Vector2):
 			rate = MID_HZ
 		elif d2 > NEAR_R * NEAR_R and not PerfTelemetry.b39_off:
 			rate = NEAR_HZ  # b39: 30-60 m at 30 Hz (every tick on the 30 Hz tiers); within 30 m every tick
+		rate = party_ambient_rate(crowd.ambient_party_distance_squared(car.xz), rate)
 		if rate > 0.0:
 			car.far_dt = float(car.get("far_dt", 0.0)) + dt
 			var phase: int = int(car.id) % 6
@@ -520,8 +526,9 @@ func tick(dt: float, pos: Vector2):
 				_drive(car, car.far_dt, _obs, scan)
 				car.far_dt = 0.0
 		else:
+			var elapsed := dt + float(car.get("far_dt", 0.0))
 			car.far_dt = 0.0
-			_drive(car, dt, _obs)
+			_drive(car, elapsed, _obs)
 	if not _kill.is_empty():
 		for c in _kill:
 			_drop(c)

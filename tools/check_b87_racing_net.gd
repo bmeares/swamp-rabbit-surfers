@@ -7,20 +7,23 @@ func check(value: bool,label: String):
  print("RACING87_NET ",role," ","PASS " if value else "FAIL ",label)
  if not value:failures+=1
 func barrier(key: String):check(await until(func():return seen(key)),"barrier "+key)
+func network_time_scale() -> float:return 12.0
+func network_step() -> float:return STEP87
 func drive_owned(world: Node3D,gid: String,tag: String):
+ var step:=network_step()
  var game: RefCounted=party._game_module()
  var own_id: String="1" if role=="host" else gid
  var actor: Node3D=world.players.get_node(own_id)
  var projected: Dictionary=game._projection(actor.position,0,40)
  var distance: float=projected.get("distance",-5.0)
  var frame:=0;var done:=false
- while frame<ceili((game.length*2+100)/(16*STEP87))+400:
+ while frame<ceili((game.length*2+100)/(16*step))+400:
   await physics_frame
   if float(party.state.roster[own_id].finish)<0:
-   distance+=16*STEP87
+   distance+=16*step
    actor.position=game.at_distance(distance)+Vector3.UP*.35;actor.velocity=game.forward_at(distance)*16
   if role=="host":
-   party._clock+=STEP87;party.state.elapsed+=STEP87;game.tick(STEP87,party._riders())
+   party._clock+=step;party.state.elapsed+=step;game.tick(step,party._riders())
    if frame%6==0:party._publish()
    done=party.state.roster["1"].finish>=0 and party.state.roster[gid].finish>=0
   else:done=float(party.state.roster[gid].finish)>=0
@@ -80,12 +83,13 @@ func owned_projectiles(world: Node3D,gid: String):
    mark(tag+"_visible")
    check(await until(func():return party.state.racing.shots.is_empty() and party.state.roster["1"].shield==0 and (party.state.roster["1"].slow==0 if shot_index==0 else party.state.roster["1"].slow==.85)),tag+" authoritative collision/guard/slowdown replicates")
    mark(tag+"_hit")
+func create_peer() -> MultiplayerPeer:
+ var peer:=ENetMultiplayerPeer.new();var err:=peer.create_server(port,1) if role=="host" else peer.create_client("127.0.0.1",port)
+ check(err==OK,"ENet socket opens");return peer
 func run():
  for node in root.get_children():node.process_mode=Node.PROCESS_MODE_DISABLED
- Engine.time_scale=12.0
- var peer:=ENetMultiplayerPeer.new()
- var err:=peer.create_server(port,1) if role=="host" else peer.create_client("127.0.0.1",port)
- check(err==OK,"ENet socket opens");get_multiplayer().multiplayer_peer=peer
+ Engine.time_scale=network_time_scale()
+ var peer: MultiplayerPeer=await create_peer();get_multiplayer().multiplayer_peer=peer
  check(await until(func():return peer.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED and (not get_multiplayer().get_peers().is_empty() if role=="host" else true)),"two actual peers connect")
  var guest: int=get_multiplayer().get_peers()[0] if role=="host" else get_multiplayer().get_unique_id();var gid:=str(guest)
  var world=SessionWorld.new();world.name="Main";root.add_child(world);current_scene=world

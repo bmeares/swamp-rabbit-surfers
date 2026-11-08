@@ -20,11 +20,16 @@ static func read_saved() -> Dictionary:
  for key in raw.profiles:
   if key not in ["1","local2","local3","local4","local5","local6","bot1","bot2","bot3","bot4","bot5","bot6"]: continue
   var row: Variant=raw.profiles[key]
-  if row is Dictionary: out[key]={"name":clean(row.get("name","")),"appearance":PLAYER.normalize(row.get("appearance",{}) if row.get("appearance",{}) is Dictionary else {})}
+  if row is Dictionary:
+   var prefs: Array=preload("res://party/session_config.gd").clean_crew([{"type":"human","vehicle":row.get("vehicle","bike"),"build":row.get("build","balanced")}])
+   out[key]={"name":clean(row.get("name","")),"appearance":PLAYER.normalize(row.get("appearance",{}) if row.get("appearance",{}) is Dictionary else {}),"vehicle":prefs[0].vehicle,"build":prefs[0].build}
  return out
-static func save(key: String,display_name: String,look: Dictionary) -> bool:
+static func save(key: String,display_name: String,look: Dictionary,vehicle: String="",build: String="") -> bool:
  if key not in ["1","local2","local3","local4","local5","local6","bot1","bot2","bot3","bot4","bot5","bot6"]: return false
- var data:=read_saved(); data[key]={"name":clean(display_name),"appearance":PLAYER.normalize(look)}
+ var data:=read_saved()
+ var prior: Dictionary=data.get(key,{})
+ var prefs: Array=preload("res://party/session_config.gd").clean_crew([{"type":"human","vehicle":vehicle if vehicle!="" else prior.get("vehicle","bike"),"build":build if build!="" else prior.get("build","balanced")}])
+ data[key]={"name":clean(display_name),"appearance":PLAYER.normalize(look),"vehicle":prefs[0].vehicle,"build":prefs[0].build}
  var file:=FileAccess.open(PATH+".tmp",FileAccess.WRITE)
  if file==null: return false
  file.store_string(JSON.stringify({"schema":1,"profiles":data}));file.flush();var error:=file.get_error();file.close()

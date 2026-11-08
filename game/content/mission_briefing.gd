@@ -137,7 +137,7 @@ static func _help(main: Node, id: String) -> String:
 	if not s.quests.has(id): return text + "\n\n" + q.description
 	var sp: Dictionary = content.step(id)
 	match sp.type:
-		"community_ride": text += "\n\nStay near a gold route board or a banner roll briefly to interact. Anyone in the crew can help; friends can split the scouting and carry one roll each. There is no countdown or penalty for taking a break. Checked connections and delivered supplies save immediately. If a carrier leaves, their undelivered roll returns to the Spinks approach stands."
+		"community_ride": text += "\n\nStop briefly beside a gold route board or banner roll to help. During setup, each rider can carry one roll while another prepares the welcome table on the meeting lawn. Stay by the table until its preparation fills; your checked route and the rest area then appear. Each delivered banner raises its own side. You can do every job on your own, in either order.\n\nThere is no countdown. Checked connections, the ready welcome area and delivered banners save immediately. If a carrier disconnects, flies away or fast-travels, their undelivered roll returns to the Spinks approach stands. Returning friends keep credit for their finished work, even if the ride finished while they were away."
 		"deliver": text += "\n\nVisit the pickup first, then the destination. The card changes from ‘Collect’ to ‘Bring’ when the parcel is aboard. You can use an owned ride."
 		"photo":
 			var save_key := action("photo_save")

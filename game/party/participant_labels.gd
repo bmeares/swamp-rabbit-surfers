@@ -2,10 +2,12 @@ extends Node3D
 # Local presentation only. Labels never modify replicated rider transforms.
 const COLORS := [Color("e8c547"),Color("5fc9b8"),Color("f08a6c"),Color("b59cf0"),Color("70baf0"),Color("ef96bf")]
 const CPU_COLOR := Color("b9bec5")
+const FP := preload("res://player/first_person_visual.gd")
 var party: Node
 var labels: Dictionary = {}
 var badges: Dictionary = {}
 var _hidden: Dictionary = {}
+var _owners: Dictionary = {}
 
 static func identities(roster: Dictionary, local_ids: Array) -> Dictionary:
  var humans: Array=[]
@@ -32,6 +34,11 @@ func _process(_dt: float):
 func sync(roster: Dictionary, riders: Dictionary, local_riders: Array):
  var local_ids: Array=[]
  for rider in local_riders: local_ids.append(party._id(rider))
+ var active_owners: Dictionary={}
+ for rider: Node3D in local_riders:
+  if roster.has(party._id(rider)) and FP.head_layer(rider)!=0:active_owners[rider.get_instance_id()]=true
+ for key in _owners.keys():
+  if not active_owners.has(key):_release_owner(key)
  var names:=identities(roster,local_ids)
  var racing: bool=party.state.get("kind","")=="greenville_race"
  var race_order: Array=roster.keys() if racing else []
@@ -108,10 +115,28 @@ func sync(roster: Dictionary, riders: Dictionary, local_riders: Array):
   label.modulate=[Color("70baf0"),Color("e8c547")][party.team_of(str(id))] if party.state.get("kind","") in ["trail_sprint","soccer","baseball","platform_climb","shootout","market_relay"] else names[id].color
   if racing: label.modulate=COLORS[posmod(race_order.find(id),COLORS.size())]
   label.global_position=rider.get_global_transform_interpolated().origin+Vector3.UP*(2.25 if bonus_text!="" else 2.1)
-  var own_layer: int=preload("res://player/first_person_visual.gd").head_layer(rider) if rider.get("coop_index")!=null else 0
-  label.layers=own_layer if own_layer!=0 and is_instance_valid(rider.get("visual")) and rider.visual.get_meta("first_person_active",false) else 1
+  var own_layer: int=FP.head_layer(rider) if rider in local_riders and rider.get("coop_index")!=null else 0
+  label.layers=own_layer if own_layer!=0 else 1
+  if own_layer!=0:_claim_owner(rider,own_layer)
+
+func _claim_owner(rider: Node3D,layer: int):
+ var key:=rider.get_instance_id();_owners[key]=weakref(rider)
+ var owners: Dictionary=rider.get_meta(FP.PARTY_LABEL_OWNERS,{})
+ if int(owners.get(get_instance_id(),0))!=layer:
+  owners=owners.duplicate();owners[get_instance_id()]=layer;rider.set_meta(FP.PARTY_LABEL_OWNERS,owners)
+ if is_instance_valid(rider.get("cam")):rider.cam.cull_mask=FP.camera_mask(rider,rider.cam.cull_mask)
+
+func _release_owner(key: int):
+ var rider: Node=_owners[key].get_ref();_owners.erase(key)
+ if not is_instance_valid(rider):return
+ var owners: Dictionary=rider.get_meta(FP.PARTY_LABEL_OWNERS,{})
+ owners=owners.duplicate();owners.erase(get_instance_id())
+ if owners.is_empty():rider.remove_meta(FP.PARTY_LABEL_OWNERS)
+ else:rider.set_meta(FP.PARTY_LABEL_OWNERS,owners)
+ if is_instance_valid(rider.get("cam")):rider.cam.cull_mask=FP.camera_mask(rider,rider.cam.cull_mask)
 
 func restore_tags():
+ for key in _owners.keys():_release_owner(key)
  for entry in _hidden.values():
   var tag=entry.ref.get_ref()
   if is_instance_valid(tag): tag.visible=entry.visible

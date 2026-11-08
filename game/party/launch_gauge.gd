@@ -19,8 +19,10 @@ func _draw():
   # Drive keeps progressing beyond100; a separate strip remains visible
   # beneath the timing zone rather than appearing full at the green target.
   draw_line(Vector2(2,height-2),Vector2(2+maxf(1,(width-4)*fill),height-2),Color("e8c547"),2)
- var text: String="LAUNCH ON GREEN" if phase=="launch" else "DRIVE %d  ·  RALLY %d" % [roundi(drive),maxi(0,int(info.get("combo",0)))]
- var font:=ThemeDB.fallback_font;var font_size:=maxi(10,roundi(height*.55));var extent:=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size)
+ var text: String=str(info.get("launch_style","DRIVE"))+" · SWING ON GREEN" if phase=="launch" else "DRIVE %d  ·  RALLY %d" % [roundi(drive),maxi(0,int(info.get("combo",0)))]
+ var font:=ThemeDB.fallback_font;var font_size:=maxi(9,roundi(height*.55));var extent:=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size)
+ while extent.x>width-8 and font_size>8:
+  font_size-=1;extent=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size)
  draw_string(font,Vector2((width-extent.x)*.5,height*.72),text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color("fff4d1"))
 func _style(color: Color) -> StyleBoxFlat:
  var style:=StyleBoxFlat.new();style.bg_color=color;style.set_corner_radius_all(5);return style

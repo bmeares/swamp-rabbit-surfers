@@ -64,6 +64,7 @@ func _rider_rows():
   var row: Dictionary=party.state.roster[id];var team:=team_of(id)
   if not row.has("batting_seat"):
    row.batting_seat=seats[team];row.swing_at=-99.0;row.swing_ready=0.0;row.swing_seq=0;row.hit_swing=-1;row.feedback="Follow the bag";row.best=0.0;row.bat_hits=0
+  for key in ["rally_hits","team_links","launches"]:row.get_or_add(key,0)
   seats[team]=maxi(int(seats[team]),int(row.batting_seat)+1)
 func _ensure():
  if seen_round==int(party.state.round):
@@ -177,6 +178,28 @@ static func launch_speed(drive: float,quality: float) -> float:
  # The safety ceiling is unreachable within an honest14second rally. Every
  # earned late hit still increases distance;100 is no longer a finish line.
  return minf(39.0,13.0+sqrt(maxf(0.0,drive))*1.60)*lerpf(.72,1.0,clampf(quality,0,1))
+static func launch_angle(aim: Vector3) -> float:
+ # A low camera aim gives a quick line drive; lifting the aim gives hang time
+ # and more range near 45 degrees. Neither choice changes earned rally Drive.
+ var pitch:=atan2(aim.y,maxf(.001,Vector2(aim.x,aim.z).length()))
+ return deg_to_rad(clampf(35.0+rad_to_deg(pitch)*.60,20.0,52.0))
+func local_aim(actor: Node3D) -> Vector3:
+ var fallback: Vector3=-field.basis.z
+ if not is_instance_valid(actor):return fallback
+ if actor.has_meta("bot_aim"):return actor.get_meta("bot_aim")
+ if is_instance_valid(actor.get("cam")):return -actor.cam.global_basis.z
+ # Shared-camera seats still update their owned virtual look transform.
+ # Keeping that pitch lets every seat choose loft without moving the overview.
+ if actor.get("cam_xf") is Transform3D and actor.cam_xf.is_finite():return -actor.cam_xf.basis.z
+ return fallback
+func next_hitter(team: int) -> String:
+ var target:=_team_row(team);var best:="";var fewest:=2147483647
+ var contributions: Dictionary=target.get("contributors",{})
+ for id: String in party.state.roster:
+  if team_of(id)!=team or party.state.roster[id].get("eliminated",false) or id==str(target.get("last_hitter","")):continue
+  var count_hits:=int(contributions.get(id,0))
+  if count_hits<fewest:fewest=count_hits;best=id
+ return best
 # Owner-driven capsules and physical wrists share one input authority. Only
 # the host tests these bounded samples against its own short bag history.
 func _history_tick(elapsed: float,riders: Dictionary):
@@ -219,13 +242,22 @@ func _send_owned_shaft():
  _sender_previous=at
  _send_buffer.append(packet)
  while _send_buffer.size()>9:_send_buffer.pop_front()
- if not pose._prediction.is_empty():return # retain a short pre-ack physical history
+ # Send the actual predicted wrist pose immediately. The host still requires
+ # an admitted swing with this exact sequence and all normal contact checks.
+ # Waiting for a 5 Hz snapshot acknowledgment adds a needless round trip.
+ # Retain the bounded samples for one chronological retry when it arrives;
+ # the host rejects duplicate/older samples without awarding a second hit.
+ if not pose._prediction.is_empty():
+  _send_shaft_packet(packet)
+  return
  for sample: Dictionary in _send_buffer:
   if int(sample.seq)!=int(row.swing_seq) or at-float(sample.at)>.25:continue
-  last_sent_shaft=sample.duplicate()
-  owned_shaft_sample.emit(sample.duplicate())
-  party.batting_shaft_up.rpc_id(1,sample.round,sample.heat,sample.seq,sample.phase,sample.at,sample.base,sample.tip,sample.root,sample.previous_at)
+  _send_shaft_packet(sample)
  _send_buffer.clear()
+func _send_shaft_packet(sample: Dictionary):
+ last_sent_shaft=sample.duplicate()
+ owned_shaft_sample.emit(sample.duplicate())
+ party.batting_shaft_up.rpc_id(1,sample.round,sample.heat,sample.seq,sample.phase,sample.at,sample.base,sample.tip,sample.root,sample.previous_at)
 func receive_owned_shaft(sender: int,round_id: int,heat: int,seq: int,phase_name: String,at: float,base: Vector3,tip: Vector3,root_at: Vector3,previous_at: float=-99.0) -> bool:
  var id:=str(sender)
  if sender<=1 or not allowed(id) or int(party.state.round)!=round_id:return false
@@ -305,9 +337,11 @@ func _contact(id: String,body: RigidBody3D,timing: float,elapsed: float):
  var streak:=int(target.combo)+1 if elapsed-float(target.last_hit_at)<2.6 else 1
  var linked: bool=streak>1 and str(target.last_hitter)!="" and str(target.last_hitter)!=id
  var grade:=1.0
- var gain:=4.0+sqrt(float(streak))*.55+(1.0 if linked else 0.0)
+ var gain:=4.0+sqrt(float(streak))*.55+(1.35 if linked else 0.0)
  target.power=float(target.power)+gain;target.combo=streak;target.last_hitter=id;target.clean_hits+=1
- if linked:target.team_links+=1
+ row.rally_hits=int(row.get("rally_hits",0))+1
+ var contributions: Dictionary=target.get("contributors",{});contributions[id]=int(contributions.get(id,0))+1;target.contributors=contributions
+ if linked:target.team_links+=1;row.team_links=int(row.get("team_links",0))+1
  target.last_hit_at=elapsed;target.last_grade=grade;target.last_gain=gain
  var feedback: String="Team link!" if linked else "Rally %d!"%streak
  target.feedback=feedback;row.feedback=feedback
@@ -324,11 +358,12 @@ func _launch(id: String,body: RigidBody3D,timing: float,elapsed: float):
  var raw:=_vec(row.get("swing_aim",_array(-field.basis.z)));var local: Vector3=field.basis.inverse()*raw.normalized()
  var yaw:=clampf(atan2(local.x,-local.z),-.25,.25)
  var speed:=launch_speed(float(target.power),quality)
- var angle:=deg_to_rad(35.0+quality*8.0)
+ var angle:=launch_angle(local)
  var direction:=field.basis*Vector3(sin(yaw),0,-cos(yaw))
  var velocity:=direction*cos(angle)*speed+Vector3.UP*sin(angle)*speed
  body.linear_velocity=velocity;body.angular_velocity=field.basis*Vector3(3.5,1.0,2.5);body.sleeping=false
  target.phase="flight";target.launch_at=elapsed;target.distance=0.0;target.quality=quality;target.launch_by=id;target.last_hit_at=elapsed;target.last_grade=quality
+ target.launch_angle=rad_to_deg(angle);row.launches=int(row.get("launches",0))+1
  row.feedback="Perfect launch!" if quality>.90 else "Launched!"
  game.launch_seq+=1;game.event_at=_array(body.global_position);game.event_strength=quality
 func _land(team: int,missed:=false):
@@ -369,6 +404,7 @@ func _new_heat(elapsed: float):
   var target:=_team_row(team)
   target.phase="rally";target.power=0.0;target.combo=0;target.last_hit_at=-99.0;target.last_hitter="";target.launch_at=-99.0;target.distance=0.0;target.quality=0.0;target.landed=false;target.last_contact=-99.0;target.launch_by=""
   target.beat_index=-1;target.beat_credit=0.0;target.beat_hitters={};target.beat_base_combo=0;target.beat_prior_hitter="";target.beat_linked=false;target.last_good_beat=-99;target.last_grade=0.0;target.last_gain=0.0;target.feedback="Follow the bag";target.clean_hits=0;target.team_links=0
+  target.contributors={}
   toys().reset_prop(bag_id(team),anchor(team));var body: RigidBody3D=toys().body(bag_id(team))
   if is_instance_valid(body): body.basis=field.basis
  for id in party.state.roster:
@@ -444,6 +480,10 @@ func bot_goal(id: String,rider: Node3D) -> Vector3:
   rider.rotation.y=atan2(-delta.x,-delta.z);rider.set_meta("bot_aim",(-field.basis.z+Vector3.UP*.1).normalized())
   var difficulty: String=str(row.get("bot_card",{}).get("difficulty","normal"))
   if party.state.longball.phase=="rally":
+   # A teammate who has had fewer contacts gets a brief opening, while every
+   # player keeps unlimited swings and CPUs can keep an unattended bag alive.
+   var next_id:=next_hitter(team)
+   if next_id!="" and next_id!=id and elapsed-float(target.last_contact)<1.15:return goal
    var interval: float=1.18 if difficulty=="easy" else .72 if difficulty=="hard" else .90
    var next: float=float(row.get("cpu_next_swing",.35+int(row.batting_seat)*.22))
    if elapsed>=next and elapsed-float(target.last_contact)>.40 and delta.length()<2.4:
@@ -467,14 +507,19 @@ func bot_goal(id: String,rider: Node3D) -> Vector3:
 func guidance_target(_id: String) -> Dictionary: return {} # Never cover the bag with a P1 dot.
 func phase_info(id: String) -> Dictionary:
  var game: Dictionary=party.state.get("longball",{});var target:=_team_row(team_of(id));var phase: String=str(game.get("phase","rally"))
- return {"heat":int(game.get("heat",1)),"heats":HEATS,"phase":phase,"target_phase":str(target.get("phase",phase)),"seconds":maxf(0,float(game.get("next_at",0))-visual_time()),"power":float(target.get("power",0)),"combo":int(target.get("combo",0)),"timing":pulse(visual_time()+SWING.CONTACT_TIME) if phase=="launch" else 0.0,"distance":float(target.get("distance",0)),"team":team_of(id),"feedback":str(target.get("feedback","Follow the bag")),"grade":float(target.get("last_grade",0)),"gain":float(target.get("last_gain",0))}
+ var actor: Node3D=party._riders().get(id);var aim:=local_aim(actor)
+ if is_instance_valid(actor):aim=actor.get_meta("party_shot_aim",aim)
+ var angle:=rad_to_deg(launch_angle(field.basis.inverse()*aim)) if aim.is_finite() else 35.0
+ return {"heat":int(game.get("heat",1)),"heats":HEATS,"phase":phase,"target_phase":str(target.get("phase",phase)),"seconds":maxf(0,float(game.get("next_at",0))-visual_time()),"power":float(target.get("power",0)),"combo":int(target.get("combo",0)),"timing":pulse(visual_time()+SWING.CONTACT_TIME) if phase=="launch" else 0.0,"distance":float(target.get("distance",0)),"team":team_of(id),"feedback":str(target.get("feedback","Follow the bag")),"grade":float(target.get("last_grade",0)),"gain":float(target.get("last_gain",0)),"angle":angle,"launch_style":"FLAT" if angle<29 else "LOFT" if angle>40 else "DRIVE","next_hitter":next_hitter(team_of(id))}
 func status(id: String) -> String:
  var info:=phase_info(id)
+ var next_id:=str(info.get("next_hitter",""));var rally_hint:="Follow the bag · Trade hits"
+ if next_id!="":rally_hint="Trade hits · "+str(party.state.roster[next_id].get("name","Teammate")).left(18)
  if info.target_phase=="flight": return "Watch it fly · %d ft" % roundi(info.distance*3.28084)
  if info.target_phase=="landed" and info.phase in ["launch","flight"]: return "%d ft · Other team finishing" % roundi(info.distance*3.28084)
  match str(info.phase):
-  "rally": return "Heat %d/%d · Drive %d · %s" % [info.heat,HEATS,roundi(info.power),info.feedback if visual_time()-float(_team_row(team_of(id)).get("last_hit_at",-99))<.85 else "Follow the bag · Trade hits"]
-  "launch": return "LAUNCH! · %ds · Swing on the bright beat" % ceili(info.seconds)
+  "rally": return "Heat %d/%d · Drive %d · %s" % [info.heat,HEATS,roundi(info.power),info.feedback if visual_time()-float(_team_row(team_of(id)).get("last_hit_at",-99))<.85 else rally_hint]
+  "launch": return "LAUNCH · %ds · %s %d° · Swing on green" % [ceili(info.seconds),info.launch_style,roundi(info.angle)]
   "result": return "Final launch · %d ft" % roundi(info.distance*3.28084) if int(info.heat)==HEATS else "Heat %d · %d ft · Next launch soon" % [info.heat,roundi(info.distance*3.28084)]
  return "Three launches complete"
 func camera_target(id: String) -> Vector3:

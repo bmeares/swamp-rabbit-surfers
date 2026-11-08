@@ -10,7 +10,7 @@ const MODES = {
 	"longboard": {"speed": 11.0, "accel": 5.0, "turn": 100.0, "offset": Vector3(0,.05,0), "anims": ["ride/drive", "ride/coast", "ride/coast"]},
 	"bmx": {"speed": 12.0, "accel": 26.0, "turn": 145.0, "offset": Vector3.ZERO, "anims": ["ride/drive", "ride/coast", "ride/coast"]},
 	"cargo_bike": {"speed": 12.0, "accel": 18.0, "turn": 95.0, "offset": Vector3.ZERO, "anims": ["pedal", "coast", "idle"]},
-	"scooter": {"speed": 16.0, "accel": 20.0, "turn": 120.0, "offset": Vector3(0, .15, 0), "anims": ["idle", "idle", "idle"]},
+	"scooter": {"speed": 16.0, "accel": 20.0, "turn": 120.0, "offset": Vector3(0, .15, 0), "anims": ["ride/drive", "ride/coast", "ride/coast"]},
 	"walk":    {"speed": 4.8,  "accel": 20.0, "turn": 200.0, "offset": Vector3.ZERO,             "anims": ["walk", "run", "idle"]},
 	"bike":    {"speed": 14.0, "accel": 22.0, "turn": 110.0, "offset": Vector3.ZERO,             "anims": ["pedal", "coast", "idle"]},
 	"ebike":   {"speed": 18.0, "accel": 24.0, "turn": 100.0, "offset": Vector3.ZERO,             "anims": ["pedal", "coast", "idle"]},
@@ -449,6 +449,7 @@ var _yaw_last := 0.0
 var _bar := 0.0             # handlebar steer angle, rad
 var rider_lod1: Node3D
 var wheel_angle := 0.0
+var _cycle_phase := PI / 2 # mechanical phase survives drive/coast clip changes
 var indoors := false
 var _mouse_fire_pending := false
 var _mouse_fire_tick := 0
@@ -595,6 +596,7 @@ func _build_visual():
 	rider_skel = null
 	veh_skel = null
 	veh_skel1 = null
+	_cycle_phase=0.0 if mode=="bmx" else PI/2
 	var rider: Node3D
 	if mode == "plane":  # rider hidden inside the plane until Codex's airplane.glb has a seat
 		_build_plane()
@@ -669,8 +671,9 @@ func _build_visual():
 			for m: MeshInstance3D in veh1.find_children("*", "MeshInstance3D", true, false):
 				m.visibility_range_begin = 40.0
 				m.visibility_range_end = 400.0
-	if mode in ["longboard", "bmx"]:
-		NEW_RIDES.build(visual, mode)
+	if mode in ["longboard", "bmx", "scooter"]:
+		var deck: String=GEAR.equipped(appearance,"deck")
+		NEW_RIDES.build(visual,mode,Color(str(GEAR.item(deck).color)) if deck!="" and mode=="scooter" else Color("47947c") if mode=="scooter" else Color("c47d43"))
 		NEW_RIDES.install(rider_anim, rider_skel, mode)
 		if rider_lod1:
 			var skeletons := rider_lod1.find_children("*", "Skeleton3D", true, false)
@@ -702,22 +705,6 @@ func _new_vehicle_detail():
 		_vehicle_box(Vector3(.65, .08, .55), Vector3(0, .9, -.75), Color("9b7551"))
 		for x in [-.32, .32]: _vehicle_box(Vector3(.035, .3, .55), Vector3(x, 1.05, -.75), Color("9b7551"))
 		for z in [-1.02, -.48]: _vehicle_box(Vector3(.65, .3, .035), Vector3(0, 1.05, z), Color("9b7551"))
-	elif mode == "scooter":
-		var deck: String = GEAR.equipped(appearance, "deck")
-		_vehicle_box(Vector3(.3, .12, 1.25), Vector3(0, .15, 0), Color(str(GEAR.item(deck).color)) if deck != "" else Color("47947c"))
-		_vehicle_box(Vector3(.05, 1.15, .05), Vector3(0, .75, -.53), Color("50585d"))
-		_vehicle_box(Vector3(.65, .05, .05), Vector3(0, 1.3, -.53), Color("292f34"))
-		for z in [-.53, .53]:
-			var m := MeshInstance3D.new()
-			var wheel := CylinderMesh.new()
-			wheel.top_radius = .14
-			wheel.bottom_radius = .14
-			wheel.height = .06
-			wheel.radial_segments = 12
-			m.mesh = wheel
-			m.rotation.z = PI / 2
-			m.position = Vector3(0, .14, z)
-			visual.add_child(m)
 
 func _build_cycle_lights():
 	var head := SpotLight3D.new()
@@ -1242,6 +1229,10 @@ func _post_visual(dt: float):
 		return
 	var motion:=get_node_or_null("BodyMotion")
 	if motion:motion.sync(dt)
+	var ride_contact:=get_node_or_null("RideContact")
+	if ride_contact==null and mode in ["bike","ebike","cargo_bike","trishaw","bmx","scooter"]:
+		ride_contact=preload("res://player/ride_contact.gd").new();ride_contact.name="RideContact";add_child(ride_contact);ride_contact.setup(self)
+	if ride_contact:ride_contact.sync()
 	preload("res://party/physical_ragdoll.gd").sync(self)
 	if knock_t > 0.0 and get_node_or_null("PartyBonkPose"):
 		_squash_step(dt)
@@ -2346,14 +2337,14 @@ func _animate(dt):
 		elif fast: clip = "motion/skate_sprint"
 		else: clip = "motion/skate"
 		rider_anim.speed_scale = 1.0 if clip == "motion/skate_stand" else clampf(gait_speed / (SKATE_SPRINT_REF if fast else SKATE_REF), 0.55, 1.35)
-	if mode in ["longboard", "bmx"]:
+	if mode in ["longboard", "bmx", "scooter"] and hold_clip=="":
 		if mode == "longboard":
 			_board_push_phase = _board_push_phase + dt if throttle > .1 else 0.0
 			if not ROLLING.board_push(_board_push_phase, throttle, gait_speed, MODES.longboard.speed * sprint_mult(mode, sprinting)): clip = "ride/coast"
 		if not animation_grounded or parked or gait_speed < .3: clip = "ride/coast"
-		if rider_anim: rider_anim.speed_scale = clampf(gait_speed / (7.0 if mode == "longboard" else 6.0), .65, 1.7) if clip == "ride/drive" else 1.0
-		var ride_phase: float = rider_anim.current_animation_position / rider_anim.current_animation_length if rider_anim and rider_anim.current_animation != "" and rider_anim.current_animation_length > 0 else 0.0
-		NEW_RIDES.animate(visual, gait_speed * gait_sign, dt, ride_phase if clip == "ride/drive" else 0.0)
+		if rider_anim: rider_anim.speed_scale = clampf(gait_speed / (8.0 if mode=="scooter" else 7.0 if mode == "longboard" else 6.0), .65, 1.55 if mode=="scooter" else 1.7) if clip == "ride/drive" else 1.0
+		if mode=="bmx" and clip=="ride/drive":_cycle_phase=fposmod(_cycle_phase+TAU*dt*(rider_anim.speed_scale if rider_anim else 1.0),TAU)
+		NEW_RIDES.animate(visual,gait_speed*gait_sign,dt,_cycle_phase/TAU if mode=="bmx" else 0.0)
 	if mode == "plane":
 		_animate_plane(dt)
 		return
@@ -2375,7 +2366,10 @@ func _animate(dt):
 	_yaw_last = rotation.y
 	_bar = lerpf(_bar, clampf(atan2(1.05 * yaw_rate, maxf(absf(speed), 1.0)), -0.6, 0.6), clampf(dt * 8.0, 0.0, 1.0))
 	var pedaling := rider_anim != null and rider_anim.current_animation == "pedal"
-	var phase := TAU * rider_anim.current_animation_position if pedaling else PI / 2  # 1 s pedal clip; hold PI/2 coasting
+	# A freewheel holds the last pedal position when the rider coasts. Restart
+	# from that angle rather than jumping the controls to a new clip's zero.
+	if pedaling:_cycle_phase=fposmod(_cycle_phase+TAU*dt*rider_anim.speed_scale,TAU)
+	var phase:=_cycle_phase
 	for vs: Skeleton3D in [veh_skel, veh_skel1]:  # LOD0 and LOD1 bind their own bone indices
 		if vs == null:
 			continue
