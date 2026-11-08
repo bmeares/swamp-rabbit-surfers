@@ -107,7 +107,7 @@ func _scan(dt: float) -> Array:  # once per physics frame (bus / trolley speeds 
 	return _list
 
 func is_active() -> bool:
-	if p.get("parked") or p.mode == "plane" or not p.is_multiplayer_authority():
+	if p.get("parked") or p.mode == "plane" or not p.is_multiplayer_authority() or p.party_stats.get("racing",false):
 		return false
 	var main := p.get_node_or_null("/root/Main")
 	var ct = main.get("content") if main else null

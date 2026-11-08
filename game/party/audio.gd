@@ -10,6 +10,7 @@ const PLAYGROUND_TRACKS := {"manhunt":"res://assets/v2/audio/party/manhunt.ogg",
 # Legacy constant name retained for integration checks; these are entirely new original songs.
 const CHIP_TRACKS := ["res://assets/v2/audio/party/boardwalk_bounce.ogg", "res://assets/v2/audio/party/alleycat_shuffle.ogg", "res://assets/v2/audio/party/cloud_candy.ogg", "res://assets/v2/audio/party/ballpark_soda.ogg"]
 const STAGE_TRACKS := {"trail_sprint":0,"market_relay":1,"manhunt":1,"jetpack_race":2,"jetpack_battle":2,"baseball":3,"rabbit_rally":0,"platform_climb":0}
+const RACING_TRACKS:={"unity":0,"downtown":1,"falls":3}
 const CUE_CLOCK := {"round":-1,"phase":"","countdown":0.0,"remaining":999.0}
 const CUE_RIDER := {"searcher":false,"ring":0,"item":"","weapon":"","pickup":0.0,"points":0,"kick_seq":0,"swing_seq":0,"trail_off_returns":0,"trail_off_time":0.0,"bounce_seq":0}
 const CUE_GAMES := {"playground":{"headstart":0.0,"holder":"","wave":1},"team_game":{"goal_seq":0,"kick_seq":0,"bounce_seq":0},"longball":{"launch_seq":0,"land_seq":0,"hit_seq":0},"racing":{"event_seq":0}}
@@ -20,6 +21,7 @@ var previous := {}
 var track := ""
 var _shot_at := -1000.0
 var _impact_at := -1000.0
+var _race_at: Dictionary={}
 
 func _ready():
  process_mode=Node.PROCESS_MODE_ALWAYS
@@ -52,6 +54,7 @@ static func _cue_snapshot(s: Dictionary) -> Dictionary:
 
 func observe(s: Dictionary, local_ids: Array) -> Array:
  var cues: Array=[]
+ _race_at.clear()
  if s.is_empty():
   previous={}
   return cues
@@ -83,7 +86,7 @@ func observe(s: Dictionary, local_ids: Array) -> Array:
    if now.is_empty() or old.is_empty(): continue
    if s.kind=="manhunt" and bool(now.get("searcher",false)) and not bool(old.get("searcher",false)): cues.append("party_seek")
    if s.kind!="greenville_race" and int(now.get("ring",0))>int(old.get("ring",0)): cues.append("party_ring")
-   elif now.get("item","")!="" and old.get("item","")=="": cues.append("party_pickup")
+   elif s.kind!="greenville_race" and now.get("item","")!="" and old.get("item","")=="": cues.append("party_pickup")
    if now.get("weapon","")!=old.get("weapon","") or float(now.get("pickup",0))>float(old.get("pickup",0)): cues.append("party_pickup")
    if int(now.get("points",0))>int(old.get("points",0)) and s.kind in ["shootout","platform_climb"]: cues.append("party_tag")
    if s.kind=="platform_climb" and int(now.get("bounce_seq",0))>int(old.get("bounce_seq",0)): cues.append("party_pop")
@@ -92,8 +95,18 @@ func observe(s: Dictionary, local_ids: Array) -> Array:
    for event in s.get("racing",{}).get("events",[]):
     var advance:=posmod(int(event.get("seq",0))-old_seq,1000000)
     if advance==0 or advance>=500000: continue
-    var cue: String={"pickup":"party_pickup","boost":"party_ring","hit":"party_bump","tag":"party_tag","confetti":"party_pop","guard":"party_pickup","bounce":"party_pop","recover":"party_trail_penalty","lap":"party_ring","finish":"party_finish"}.get(str(event.get("kind","")),"")
-    if cue!="": cues.append(cue)
+    var kind: String=str(event.get("kind",""))
+    var own: bool=str(event.get("rider","")) in local_ids or str(event.get("attacker","")) in local_ids
+    var nearby:=own
+    if not own and is_instance_valid(party) and party.main and event.get("at") is Vector3:
+     for rider in party.main.local_riders():
+      if rider.global_position.distance_squared_to(event.at)<48*48: nearby=true;break
+    if not own and (kind in ["lap","finish","recover"] or not nearby):continue
+    # Rail/edge misses use projectile visuals; hit and guard sounds follow rider contact.
+    var cue: String={"pickup":"party_race_pickup","boost":"party_race_boost","hit":"party_race_hit","tag":"party_race_hit","confetti":"party_race_launch","guard":"party_race_guard","bounce":"party_pop","recover":"party_trail_penalty","lap":"party_race_lap","finish":"party_finish"}.get(kind,"")
+    if cue!="":
+     cues.append(cue)
+     if not own and event.get("at") is Vector3:_race_at[cue]=event.at
  # Authoritative semantic counters keep physical feedback owner-safe and idempotent.
  var sports: Array=[]
  if not fresh and s.get("phase","") in ["playing","results"] and before_phase=="playing":
@@ -137,7 +150,7 @@ func _process(_dt: float):
   if round_number!=_music_round or kind!=_music_kind:
    _music_round=round_number
    _music_kind=kind
-   wanted=BEN_TRACK if kind in BEN_STAGES else CHIP_TRACKS[int(STAGE_TRACKS.get(kind,posmod(round_number-1,CHIP_TRACKS.size())))]
+   wanted=CHIP_TRACKS[int(RACING_TRACKS.get(s.get("course","unity"),0))] if kind=="greenville_race" else BEN_TRACK if kind in BEN_STAGES else CHIP_TRACKS[int(STAGE_TRACKS.get(kind,posmod(round_number-1,CHIP_TRACKS.size())))]
   else: wanted=track
  elif is_instance_valid(party.panel):
   wanted=PARTY_TRACK
@@ -155,7 +168,7 @@ func _process(_dt: float):
  if party.main:
   for rider in party.main.local_riders(): ids.append(party._id(rider))
  for cue in observe(s,ids):
-  var at: Variant=null;var volume:=0.0
+  var at: Variant=_race_at.get(cue);var volume:=0.0
   if cue=="party_soccer_kick": at=_position(s.get("team_game",{}).get("kick_at_world",[]))
   elif cue.begins_with("party_soccer_bounce"):
    var game: Dictionary=s.get("team_game",{});at=_position(game.get("bounce_at",[]));volume=lerpf(-3,0,clampf(float(game.get("bounce_strength",0)),0,1))
@@ -165,13 +178,13 @@ func _process(_dt: float):
   var voice: Node=audio.play_event(cue,at,volume)
   if at is Vector3 and voice is AudioStreamPlayer3D: voice.unit_size=24.0;voice.max_distance=180.0
 
-func shot(at: Vector3, weapon: String):
+func shot(at: Vector3, weapon: String, owned:=false):
  var now:=Time.get_ticks_msec()/1000.0
- if now-_shot_at<0.08: return
+ if not owned and now-_shot_at<0.08: return
  _shot_at=now
  var audio:=get_node_or_null("/root/Audio")
  if audio and not get_tree().paused:
-  var voice: Node=audio.play_toy_shot(weapon,at,-2.0)
+  var voice: Node=audio.play_event("party_blaster_pew",at,-1.0) if party.state.get("kind","")=="platform_climb" else audio.play_toy_shot(weapon,at,-2.0)
   if voice is AudioStreamPlayer3D: voice.unit_size=24.0;voice.max_distance=180.0
 
 func impact():

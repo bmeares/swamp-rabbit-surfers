@@ -1,6 +1,6 @@
 extends SceneTree
-# b39 CAST (docs/CHECKPOINT-b39-cast.md). Bennett: every mission uses only the real people. The cast is eight:
-# Main St Mike, Steve Eager, Shannon Lavrine, Mary McGowan, Tina Belge, Knox White, Cameron Campbell, Shanna Raines.
+# b39 CAST (docs/CHECKPOINT-b39-cast.md). Bennett: every mission uses only the real people. The cast includes ten verified residents:
+# Main St Mike, Steve Eager, Shannon Lavrine, Mary McGowan, Tina Belge, Knox White, Cameron Campbell, Shanna Raines, Ty Houck and Calin Owens.
 #  1. every quest's giver, talk_to and npc reference, every photo request and every cutscene speaker / actor is one of
 #     the eight; the invented mission characters are gone from npcs / dialogue / friends; no ambient tree gives a quest
 #  2. no invented name in player-facing mission text (quests, story places, photo requests, cutscenes, briefings, the
@@ -9,11 +9,10 @@ extends SceneTree
 #     gigs from later-chapter people open only once that person is met; the Accept greeting caps at three offers
 #  4. an old save holding removed NPCs (friendship, home keepsake, a World Mission mid-way) loads and still completes
 #  5. Steve's built body (LOD0 + LOD1, every stand-in path) has no glasses; neither has any of the eight
-#  6. the Springer Street Tunnel cleanup: litter on dry, open, reachable trail outside the covered span; 4/5/6 + 5/6/7
-#     pieces by tier; Cameron's and Shanna's meeting spots are open ground
+#  6. legacy cleanup quests retain four save-compatible steps without litter pickups; Cameron's and Shanna's meeting spots are open ground
 # Headless:  XDG_DATA_HOME=$(mktemp -d) godot --headless --path game -s res://../tools/check_b39_cast.gd
 const DIFF = preload("res://content/difficulty.gd")
-const CAST := ["main_st_mike", "steve_eager", "shannon_lavrine", "mary_mcgowan", "tima_belge", "knox_white", "cameron_campbell", "shanna_raines"]
+const CAST := ["main_st_mike", "steve_eager", "shannon_lavrine", "mary_mcgowan", "tima_belge", "knox_white", "cameron_campbell", "shanna_raines", "ty_houck", "calin_owens"]
 const RETIRED := ["mira_sutton", "devon_pratt", "nell_calder", "kit_morales", "ellis_cho", "ravi_mercer", "june_bell", "coach_lena"]
 const CHAPTERS := ["q_mike_pizza", "q_steve_concert", "q_shannon_tour", "q_mary_parade", "q_tima_daycare", "q_knox_district"]
 var failures := 0
@@ -158,11 +157,11 @@ func run():
 	for q in Q.values():
 		if not c.is_gig(q) or not c.quest_reachable(q) or q.has("requires") and q.requires != null and q.requires != "q_mike_pizza" and not q.requires in CHAPTERS: continue
 		var avail: bool = c.quest_available(q)
-		var expect_open: bool = q.giver in ["main_st_mike", "cameron_campbell", "shanna_raines"] and c.quest_requirements(q).all(func(r): return r == "q_mike_pizza")
+		var expect_open: bool = q.giver in ["main_st_mike", "cameron_campbell", "shanna_raines", "ty_houck"] and c.quest_requirements(q).all(func(r): return r == "q_mike_pizza")
 		if avail != expect_open:
 			early_ok = false
 			print("  gating ", q.id, " giver ", q.giver, " available ", avail)
-	check(early_ok, "after Mike's first shift: Mike's, Cameron's and Shanna's missions open; the others wait until their giver's chapter")
+	check(early_ok, "after Mike's first shift: Mike's, Cameron's, Shanna's and Ty's optional missions open; the others wait until their giver's chapter")
 	reset_save(CHAPTERS.slice(0, 4))  # through Mary's parade
 	check(c.quest_available(Q.q_world_srt_unity) and not c.quest_available(Q.q_world_cleanville) and not c.quest_available(Q.q_world_unity_wetlands),
 		"after Mary's chapter her trail missions open; Tina's and Knox's still wait")
@@ -171,8 +170,8 @@ func run():
 	reset_save(CHAPTERS)
 	c.spawn_npcs()
 	var present: Array = CAST.filter(func(id): return c.npcs.has(id))
-	check(present.size() == CAST.size(), "after the story all eight stand in town: %s" % [present])
-	for id in ["cameron_campbell", "shanna_raines"]:
+	check(present.size() == CAST.size(), "after the story all verified real residents stand in town: %s" % [present])
+	for id in ["cameron_campbell", "shanna_raines", "ty_houck", "calin_owens"]:
 		var at = c.place(c.npc(id).home)
 		var q2 := Vector2(at.x, at.z) if at is Vector3 else Vector2.INF
 		check(at is Vector3 and w._poly_at(q2).is_empty() and not w._wet_at(q2) and not w.in_carriageway(q2, 0.5) and c.story_meeting(id).is_finite(),
@@ -276,37 +275,11 @@ func run():
 		body.free()
 	check(c.npc("steve_eager").get("face", "") == "oval" and c.npc("main_st_mike").has("face") and c.npc("knox_white").has("face"), "Steve's face is set (oval); Mike and Knox no longer get a random face")
 
-	# ------------------------------------------------------------------ 6. Springer Street Tunnel cleanup
-	var road = preload("res://content/road_guidance.gd").new()
-	road.thread.wait_to_finish()
-	var tun: Node3D = w.landmarks["springer_street_tunnel"]
-	var inv: Transform3D = tun.global_transform.affine_inverse()
-	var spots: Array = []
-	var sq: Dictionary = Q.q_world_springer_cleanup
-	for sp in sq.steps:
-		if sp.get("activity", "") != "cleanup": continue
-		var base = c.place(sp.place)
-		for o in sp.litter:
-			var q2 := Vector2(base.x + float(o[0]), base.z + float(o[1]))
-			var why: Array[String] = []
-			if not w._poly_at(q2).is_empty(): why.append("building")
-			if w._wet_at(q2): why.append("water")
-			if w.in_carriageway(q2, 0.3): why.append("road")
-			var loc: Vector3 = inv * Vector3(q2.x, 0, q2.y)
-			if absf(loc.z) < 21.0: why.append("under the covered span")
-			var gy: float = host.ground(q2).y
-			if absf(gy - base.y) > 2.5: why.append("%.1f m off the mouth's level" % (gy - base.y))
-			var b: int = road.graph.get_closest_point(q2)
-			if q2.distance_to(road.points[b]) > 8.0: why.append("%.0f m from the route graph" % q2.distance_to(road.points[b]))
-			if not why.is_empty(): spots.append("%s %s: %s" % [sp.place, q2, ", ".join(why)])
-	check(spots.is_empty(), "every Springer litter piece is on dry, open trail ground outside the tunnel's covered span%s" % ((" · " + "; ".join(spots)) if not spots.is_empty() else ""))
-	var counts: Array = []
-	for l in 3:
-		host.save.difficulty = l
-		counts.append([host.world_missions.cleanup_game.count(sq.steps[0]), host.world_missions.cleanup_game.count(sq.steps[1])])
-	host.save.erase("difficulty")
-	check(counts == [[4, 5], [5, 6], [6, 7]], "litter by tier (east, west): %s" % [counts])
-	check(host.world_missions.cleanup_game.count(Q.q_world_cleanville.steps[0]) == Q.q_world_cleanville.steps[0].litter.size(), "Cleanville keeps its authored litter at every tier")
+	# b87: the old cleanup quests retain their IDs/progression, with no litter chores.
+	for id in ["q_world_cleanville", "q_world_springer_cleanup"]:
+		var q: Dictionary = Q[id]
+		check(q.steps.size() == 4 and q.steps[-1].type == "talk_to", "%s preserves its four-step save layout" % id)
+		check(q.steps.all(func(sp): return sp.get("activity", "") != "cleanup" and not sp.has("litter")), "%s has no litter pickups" % id)
 
 	print("B39C RESULT %d passed, %d failed" % [passes, failures])
 	quit(1 if failures > 0 else 0)

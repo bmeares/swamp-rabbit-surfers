@@ -141,13 +141,59 @@ func layout():
 			c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			c.custom_minimum_size.y = 48 * dp
 	var head_h: float = friend_row.get_parent().get_combined_minimum_size().y + 4 if is_instance_valid(friend_row) and friend_row.get_parent().visible else 0.0
-	var height := minf(maxf(1,available.y),get_combined_minimum_size().y+24+footer.get_combined_minimum_size().y+8+head_h)
+	# Long text and large captions scroll inside the card; reserve a clear view
+	# of the person speaking even on a phone held sideways.
+	var max_height := minf(maxf(1, available.y), view.y * 0.60)
+	var height := minf(max_height,get_combined_minimum_size().y+24+footer.get_combined_minimum_size().y+8+head_h)
 	frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	frame.size = Vector2(width,height)
 	frame.position = Vector2(safe[0]+16+(available.x-width)/2, view.y-safe[3]-16-height)
 	_update_hint.call_deferred()
 	var focused := get_viewport().gui_get_focus_owner()
 	if focused and is_ancestor_of(focused): scroll.ensure_control_visible.call_deferred(focused)
+	_compose_speaker.call_deferred()
+
+# Collision-safe framing chooses the lens position. Aim that same lens into the
+# uncovered part of the view after text wrapping and controller font sizing have
+# established the panel's actual height. A long greeting must not cover the face.
+func _compose_speaker():
+	if not visible or not is_instance_valid(camera) or not is_instance_valid(frame) or not content: return
+	var npc: Node3D = content.npcs.get(content.talk_npc)
+	if not is_instance_valid(npc): return
+	var view := get_viewport().get_visible_rect().size
+	if view.y < 1.0: return
+	var head := _speaker_head(npc)
+	var toward := head - camera.global_position
+	if toward.length_squared() < 0.01: return
+	var clear_height := clampf(frame.position.y / view.y, 0.15, 1.0)
+	var head_y := clampf(clear_height * 0.55, 0.12, 0.32)
+	var pitch := atan((1.0 - 2.0 * head_y) * tan(deg_to_rad(camera.fov) * 0.5))
+	var centered := Basis.looking_at(toward, Vector3.UP)
+	camera.global_basis = centered * Basis(Vector3.RIGHT, -pitch)
+
+# The kit's head centre follows the animated head bone, including children and
+# per-character scale. Other rigs retain a small face offset above their head
+# joint; simple placeholder residents keep the established adult-height fallback.
+func _speaker_head(npc: Node3D) -> Vector3:
+	for node in npc.find_children("*", "Skeleton3D", true, false):
+		var skeleton := node as Skeleton3D
+		if not skeleton.is_visible_in_tree(): continue
+		var head := skeleton.find_bone("head")
+		if head < 0: head = skeleton.find_bone("Head")
+		if head < 0: continue
+		var rest := skeleton.get_bone_global_rest(head)
+		var center := rest.origin + Vector3.UP * 0.10
+		var ancestor: Node = skeleton
+		while ancestor != npc and ancestor != null:
+			if ancestor.has_meta("kit"):
+				var side: Dictionary = preload("res://content/char_kit.gd").sidecar(str(ancestor.get_meta("kit")))
+				var point: Array = side.get("head_centre_godot", [])
+				if point.size() == 3: center = Vector3(point[0], point[1], point[2])
+				break
+			ancestor = ancestor.get_parent()
+		var face := skeleton.global_transform * (skeleton.get_bone_global_pose(head) * (rest.affine_inverse() * center))
+		if face.is_finite(): return face
+	return npc.global_position + Vector3.UP * 1.62
 func _reveal_choice(button: Control):
 	if is_instance_valid(scroll):
 		scroll._v = 0.0
@@ -188,7 +234,7 @@ func change_shot():
 	var axis := (p.global_position-npc.global_position).normalized()
 	axis.y = 0
 	axis = axis.normalized() if axis.length() >= .1 else Vector3.FORWARD
-	var head := npc.global_position + Vector3.UP*1.62
+	var head := _speaker_head(npc)
 	var side := axis.cross(Vector3.UP)
 	var pref := head + axis * (3.3 if shot % 2 == 0 else 2.6) + side*(1.2 if shot % 2 == 0 else -.8) + Vector3.UP*(-0.2)
 	# b37: content/framing.gd keeps the lens out of walls and the Main St bridge underpass, with the head in frame
@@ -197,6 +243,7 @@ func change_shot():
 	if tween: tween.kill()
 	tween = create_tween().set_parallel(true)
 	camera.global_transform = pose  # cut to the speaker; interpolated rotations wandered away from them
+	_compose_speaker.call_deferred()
 	modulate.a = 0
 	tween.tween_property(self,"modulate:a",1.0,.22)
 	shot += 1

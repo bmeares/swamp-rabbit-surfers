@@ -1,0 +1,46 @@
+{
+ "kit": "b40-char",
+ "summary": "Named trail professional, original b40 procedural geometry and18-bone Codex NPC rig; same sharedkit.gdshader/tint/merge/portrait contracts.",
+ "person": "Calin Owens",
+ "source_recipe": "blender/characters/build_trail_people.py",
+ "reference_notes": "assets-src/npc/trail_people/README.md",
+ "source_rig_sha256": "fc478d5b24cfdd3ba29a9dca1ff07567ccf69ec952559367378ec3698ef9387b",
+ "face_variants": [
+  "face_angular"
+ ],
+ "hair_variants": [
+  "hair_swept"
+ ],
+ "outfit_variants": [
+  "outfit_uniform"
+ ],
+ "prop_variants": [],
+ "outfit_defaults": {
+  "uniform": "#92A48C"
+ },
+ "component_triangles": {
+  "body": 148,
+  "face_angular": 470,
+  "hair_swept": 242,
+  "outfit_uniform": 874
+ },
+ "component_triangles_lod1": {
+  "body": 40,
+  "face_angular": 96,
+  "hair_swept": 76,
+  "outfit_uniform": 326
+ },
+ "height_m": 1.866,
+ "head_centre_godot": [
+  0,
+  1.6888,
+  -0.012
+ ],
+ "head_radius": 0.1614,
+ "skin_palette_srgb": [
+  "#E7BFA6"
+ ],
+ "hair_palette_srgb": [
+  "#4B382B"
+ ]
+}

@@ -1,113 +1,168 @@
 extends Node3D
-# Decorative route furniture and genuinely colliding optional raised lines.
-# The city's original streets, trails and bridges remain the race surface.
+# One physical ribbon and a temporary, precise city-visual lease per round.
+# Route markings stay still; only held items and traveling Trail Poppers animate.
 const ART=preload("res://party/arena_art.gd")
+const TRACK=preload("res://party/race_track.gd")
+const LEASE=preload("res://party/race_track_lease.gd")
 var game: RefCounted
+var track: Node3D
+var lease: Node
 var _pickups: Array[Node3D]=[]
-var _posts: MultiMeshInstance3D
+var _shots: Array[Node3D]=[]
+var _effects: Array[Node3D]=[]
 var _last_events:=-1
-var _cues: MultiMeshInstance3D
-var _cue_rows: Array[Dictionary]=[]
-func _mesh(mesh: Mesh,at: Vector3,color: Color,parent: Node=null) -> MeshInstance3D:
- return game.party._mesh(mesh,at,color,parent if parent else self)
-func _instances(mesh: Mesh,transforms: Array[Transform3D],color: Color,title: String) -> MultiMeshInstance3D:
+var _sparks: MultiMeshInstance3D
+var _spark_rows: Array[Dictionary]=[]
+var build_ms:=0
+
+func _material(color: Color,glow:=false) -> StandardMaterial3D:
+ var mat:=ART.mat("metal",color).duplicate() as StandardMaterial3D
+ if glow:mat.emission_enabled=true;mat.emission=color;mat.emission_energy_multiplier=.55
+ return mat
+func _mesh(mesh: Mesh,at: Vector3,material: Material,parent: Node3D=self) -> MeshInstance3D:
+ var visual:=MeshInstance3D.new();visual.mesh=mesh;visual.position=at;visual.material_override=material;parent.add_child(visual);return visual
+func _batch(mesh: Mesh,transforms: Array[Transform3D],material: Material,title: String):
+ if transforms.is_empty():return
  var batch:=MultiMesh.new();batch.transform_format=MultiMesh.TRANSFORM_3D;batch.mesh=mesh;batch.instance_count=transforms.size()
  for i in transforms.size():batch.set_instance_transform(i,transforms[i])
- var visual:=MultiMeshInstance3D.new();visual.name=title;visual.multimesh=batch;visual.material_override=ART.mat("metal",color);add_child(visual);return visual
-func _slab(a: Vector3,b: Vector3,width: float,title: String):
- var length:=a.distance_to(b)
- if length<.1:return
- var body:=StaticBody3D.new();body.name=title;body.position=(a+b)*.5-Vector3.UP*.12;body.basis=Basis.looking_at((b-a).normalized(),Vector3.UP);add_child(body)
- var shape:=BoxShape3D.new();shape.size=Vector3(width,.24,length+.12)
- var collision:=CollisionShape3D.new();collision.shape=shape;body.add_child(collision)
- var deck:=BoxMesh.new();deck.size=shape.size
- var visual:=_mesh(deck,Vector3.ZERO,Color("cda16a"),body);visual.material_override=ART.mat("wood",Color("cda16a"))
-func _raised_line(index: int) -> bool:
- var a: Vector3=game.points[posmod(index-1,game.points.size())];var b: Vector3=game.points[(index+1)%game.points.size()]
- var direction: Vector3=b-a;direction.y=0
- if direction.length()<24:return false
- direction=direction.normalized()
- var center: Vector3=game.points[index]
- var start: Vector3=game._surface(Vector2(center.x-direction.x*17,center.z-direction.z*17))
- var end: Vector3=game._surface(Vector2(center.x+direction.x*17,center.z+direction.z*17))
- if absf(start.y-end.y)>3:return false
- var roof_a:=center-direction*5+Vector3.UP*2.4;var roof_b:=center+direction*5+Vector3.UP*2.4
- _slab(start,roof_a,3.0,"HighLineRampUp");_slab(roof_a,roof_b,3.0,"HighLineRoof");_slab(roof_b,end,3.0,"HighLineRampDown")
- # A low curb and contrasting edges make the optional high line readable.
- var edge_positions: Array[Transform3D]=[]
- var side:=direction.cross(Vector3.UP)
- for sign_value in [-1.0,1.0]:edge_positions.append(Transform3D(Basis.looking_at(direction),center+side*sign_value*1.43+Vector3.UP*2.48))
- var edge:=BoxMesh.new();edge.size=Vector3(.09,.12,10)
- _instances(edge,edge_positions,Color("ffe58b"),"HighLineEdges")
- game.party._sign(center+Vector3.UP*5,"HIGH LINE · BOOST ON TOP")
- return true
-func build():
- var points: Array=game.points
- var pole:=CylinderMesh.new();pole.top_radius=.075;pole.bottom_radius=.11;pole.height=1.15;pole.radial_segments=6
- var transforms: Array[Transform3D]=[]
+ var visual:=MultiMeshInstance3D.new();visual.name=title;visual.multimesh=batch;visual.material_override=material;add_child(visual)
+func _floor_vertex(surface: SurfaceTool,at: Vector3,offset:=.022):
+ var y: float=track.surface_y(Vector2(at.x,at.z))
+ if is_finite(y):at.y=y+offset
+ surface.set_normal(Vector3.UP);surface.add_vertex(at)
+func _paint_quad(surface: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3):
+ for at: Vector3 in [a,b,c,a,c,d]:_floor_vertex(surface,at)
+func _paint(surface: SurfaceTool,title: String,color: Color):
+ var visual:=MeshInstance3D.new();visual.name=title;visual.mesh=surface.commit();var mat:=_material(color);mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;mat.cull_mode=BaseMaterial3D.CULL_DISABLED;visual.material_override=mat;add_child(visual)
+func _bell() -> Node3D:
+ var bell:=Node3D.new();bell.name="TrailPopper"
+ var shell:=CylinderMesh.new();shell.top_radius=.15;shell.bottom_radius=.32;shell.height=.34;shell.radial_segments=12
+ ART._batch(bell,[ART._part(shell),ART._part(ART._sphere(.16),Vector3(0,.17,0)),ART._part(ART._sphere(.10),Vector3(0,-.20,0))],_material(Color("ffcc58")))
+ ART._batch(bell,[ART._part(ART._box(Vector3(.11,.15,.09)),Vector3(0,.33,0)),ART._part(ART._box(Vector3(.55,.065,.15)),Vector3(0,-.18,0))],_material(Color("245c4f")))
+ return bell
+func _crate() -> Node3D:
+ var crate:=ART.box_model(Vector3(.95,.95,.95),Color("4caa88"),"crate");crate.name="TrailSupplyCrate"
+ var icon:=Label3D.new();icon.text="?";icon.font_size=72;icon.pixel_size=.012;icon.position=Vector3(0,0,-.50);icon.modulate=Color("fff2b6");icon.outline_modulate=Color("194a40");icon.outline_size=8;crate.add_child(icon)
+ var back:=icon.duplicate();back.position.z=.50;back.rotation.y=PI;crate.add_child(back)
+ var trim: Array=[]
+ for side in [-1,1]:trim.append(ART._part(ART._box(Vector3(1.01,.065,1.01)),Vector3(0,side*.43,0)))
+ ART._batch(crate,trim,_material(Color("ffe6a0"),true))
+ var bell:=_bell();bell.position.y=.72;bell.scale=Vector3.ONE*.62;crate.add_child(bell)
+ return crate
+func _rider_effect() -> Node3D:
+ var effect:=Node3D.new();effect.name="RiderItemEffects"
+ var cage:=Node3D.new();cage.name="Shield";effect.add_child(cage)
+ var line:=TorusMesh.new();line.inner_radius=.57;line.outer_radius=.60;line.rings=20;line.ring_segments=4
+ var material:=_material(Color("75d5f4"),true);material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ for row in [[Vector3(0,.48,0),Vector3.ZERO,Vector3.ONE],[Vector3(0,1.05,0),Vector3.ZERO,Vector3.ONE],[Vector3(0,.78,0),Vector3(PI/2,0,0),Vector3(1,1,1.25)],[Vector3(0,.78,0),Vector3(0,0,PI/2),Vector3(1.25,1,1)]]:
+  var visual:=_mesh(line,row[0],material,cage);visual.rotation=row[1];visual.scale=row[2];visual.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ var jets:=Node3D.new();jets.name="Tailwind";effect.add_child(jets)
+ var jet:=CylinderMesh.new();jet.top_radius=.04;jet.bottom_radius=.15;jet.height=.85;jet.radial_segments=8
+ for sign_value in [-1,1]:
+  var visual:=_mesh(jet,Vector3(sign_value*.31,.42,.77),_material(Color("91f1cb"),true),jets);visual.rotation.x=PI/2;visual.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ return effect
+func _markings():
+ var start: Vector3=track.center[0];var forward: Vector3=(track.center[1]-track.center[0]).normalized();forward.y=0;forward=forward.normalized();var side:=forward.cross(Vector3.UP)
+ var white:=SurfaceTool.new();white.begin(Mesh.PRIMITIVE_TRIANGLES)
+ var black:=SurfaceTool.new();black.begin(Mesh.PRIMITIVE_TRIANGLES)
+ for x in 12:
+  for z in 3:
+   var a:=start+side*(float(x)-6)+forward*(float(z)-1.5)
+   _paint_quad(white if (x+z)%2==0 else black,a,a+side,a+side+forward,a+forward)
+ _paint(white,"CheckeredStartWhite",Color("fff7d8"));_paint(black,"CheckeredStartDark",Color("142832"))
  var arrows:=SurfaceTool.new();arrows.begin(Mesh.PRIMITIVE_TRIANGLES)
- for i in points.size():
-  var at: Vector3=points[i];var forward: Vector3=game.direction(i);var side:=forward.cross(Vector3.UP)
-  for s in [-1.0,1.0]:transforms.append(Transform3D(Basis.IDENTITY,at+side*s*game.width*.53+Vector3.UP*.55))
-  var next: Vector3=points[(i+1)%points.size()];var count:=maxi(1,floori(at.distance_to(next)/9.0))
-  var leg: Vector3=next-at;leg.y=0;leg=leg.normalized();var cross:=leg.cross(Vector3.UP)
-  for j in count:
-   var p: Vector3=at.lerp(next,(j+.5)/count)
-   p.y=game._surface(Vector2(p.x,p.z)).y+.045
-   for v: Vector3 in [p+leg*1.05,p-leg*.6+cross*.72,p-leg*.20,p-leg*.20,p-leg*.6-cross*.72,p+leg*1.05]:
-    arrows.set_normal(Vector3.UP);arrows.add_vertex(v)
- _posts=_instances(pole,transforms,Color("69cdb4"),"CircuitEdgePosts")
- var chevrons:=MeshInstance3D.new();chevrons.name="OrderedRouteArrows";chevrons.mesh=arrows.commit();chevrons.material_override=ART.mat("metal",Color("f4d878"));chevrons.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;chevrons.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED;add_child(chevrons)
+ var last_arrow:=-100.0;var last_board:=-100.0
+ var posts: Array[Transform3D]=[];var rails:=SurfaceTool.new();rails.begin(Mesh.PRIMITIVE_TRIANGLES)
+ for i in track.center.size():
+  var j: int=(i+1)%track.center.size();var at: Vector3=track.center[i]
+  var heading: Vector3=track.center[(i+4)%track.center.size()]-track.center[posmod(i-4,track.center.size())];heading.y=0;heading=heading.normalized();var cross:=heading.cross(Vector3.UP)
+  var distance: float=track.data.cumulative[i]
+  for edge: Array in [track.left,track.right]:
+   var a: Vector3=edge[i];var b: Vector3=edge[j]
+   for p: Vector3 in [a+Vector3.UP*.32,b+Vector3.UP*.32,b+Vector3.UP*.53,a+Vector3.UP*.32,b+Vector3.UP*.53,a+Vector3.UP*.53]:rails.add_vertex(p)
+   if i%4==0:posts.append(Transform3D(Basis.IDENTITY,a+Vector3.UP*track.FENCE_HEIGHT*.5))
+  if distance-last_arrow>32:
+   for p: Vector3 in [at+heading*1.35,at-heading*.7+cross*.72,at-heading*.25,at-heading*.25,at-heading*.7-cross*.72,at+heading*1.35]:_floor_vertex(arrows,p)
+   last_arrow=distance
+  var incoming: Vector3=at-track.center[posmod(i-5,track.center.size())];incoming.y=0
+  var outgoing: Vector3=track.center[(i+5)%track.center.size()]-at;outgoing.y=0
+  var turn:=incoming.normalized().cross(outgoing.normalized()).y
+  if absf(turn)>.24 and distance-last_board>30:
+   var board:=Node3D.new();board.name="FixedTurnChevron";board.position=at+cross*(6.12 if turn>0 else -6.12)+Vector3.UP*1.35;board.basis=Basis.looking_at(incoming.normalized());add_child(board)
+   _mesh(ART._box(Vector3(2.8,1.15,.10)),Vector3.ZERO,_material(Color("f8e6a4")),board)
+   var ink:=SurfaceTool.new();ink.begin(Mesh.PRIMITIVE_TRIANGLES)
+   for k in [-1,0,1]:
+    var sign_value:=-1.0 if turn>0 else 1.0;var x:=float(k)*.78
+    for p: Vector3 in [Vector3(x-sign_value*.32,.42,-.063),Vector3(x+sign_value*.22,0,-.063),Vector3(x-sign_value*.32,-.42,-.063),Vector3(x-sign_value*.12,.42,-.064),Vector3(x+sign_value*.42,0,-.064),Vector3(x-sign_value*.12,-.42,-.064)]:ink.add_vertex(p)
+   var visual:=MeshInstance3D.new();visual.mesh=ink.commit();var mat:=_material(Color("225c4f"));mat.cull_mode=BaseMaterial3D.CULL_DISABLED;visual.material_override=mat;board.add_child(visual);last_board=distance
+ _paint(arrows,"FixedRoadDirectionArrows",Color("e4cf8b"))
+ rails.generate_normals();var rail:=MeshInstance3D.new();rail.name="ContinuousGreenGuardrail";rail.mesh=rails.commit();var rail_mat:=_material(Color("287365"));rail_mat.cull_mode=BaseMaterial3D.CULL_DISABLED;rail.material_override=rail_mat;add_child(rail)
+ var pole:=CylinderMesh.new();pole.top_radius=.045;pole.bottom_radius=.045;pole.height=track.FENCE_HEIGHT;pole.radial_segments=6
+ _batch(pole,posts,_material(Color("4d8573")),"VisibleFenceSupports")
+
+func build():
+ if is_instance_valid(track):return
+ var began:=Time.get_ticks_msec()
+ track=TRACK.new();track.name="PhysicalRaceTrack";add_child(track)
+ if not track.setup(game.party.state.get("racing",{}).get("track",{})):track.queue_free();return
+ _markings()
  for feature: Dictionary in game.features:
-  var at: Vector3=points[feature.gate]
-  if feature.kind=="roof":
-   if _raised_line(feature.gate):continue
-   feature.kind="boost"
-  var strip:=BoxMesh.new();strip.size=Vector3(3.4,.035,2.8)
-  var visual:=_mesh(strip,at+Vector3.UP*.02,Color("66ead4") if feature.kind=="boost" else Color("f1aa65"))
-  visual.basis=Basis.looking_at(game.direction(feature.gate));visual.material_override=ART.mat("fabric",Color("66ead4") if feature.kind=="boost" else Color("f1aa65"))
-  if feature.kind=="bounce":
-   var body:=StaticBody3D.new();body.name="ElasticHopPad";body.position=at-Vector3.UP*.08;add_child(body)
-   var collision:=CollisionShape3D.new();var shape:=BoxShape3D.new();shape.size=Vector3(3.4,.18,2.8);collision.shape=shape;body.add_child(collision)
-   body.basis=visual.basis
-  game.party._sign(at+Vector3.UP*2.4,"BOOST" if feature.kind=="boost" else "SPRING")
- if game.party.state.config.get("items",true):
-  for index in game.supplies:
-   var root:=Node3D.new();root.name="RaceSupplies";root.position=points[index]+Vector3.UP*1.05;add_child(root);_pickups.append(root)
-   var cube:=BoxMesh.new();cube.size=Vector3(.85,.85,.85);var box:=_mesh(cube,Vector3.ZERO,Color("7bdaf4"),root);box.rotation=Vector3(.2,.6,.1)
-   var ring:=TorusMesh.new();ring.inner_radius=.80;ring.outer_radius=.93;_mesh(ring,Vector3.ZERO,Color("fff0ae"),root)
- var finish: Vector3=points[0];var forward: Vector3=game.direction(0);var side:=forward.cross(Vector3.UP)
- var header:=BoxMesh.new();header.size=Vector3(game.width+1,.45,.30)
- var banner:=_mesh(header,finish+Vector3.UP*3.7,Color("174d43"));banner.basis=Basis.looking_at(forward)
- for sign_value in [-1.0,1.0]:
-  var post:=CylinderMesh.new();post.top_radius=.11;post.bottom_radius=.14;post.height=3.8;post.radial_segments=8
-  _mesh(post,finish+side*sign_value*(game.width*.5+.3)+Vector3.UP*1.85,Color("f6e9bc"))
- game.party._sign(finish+Vector3.UP*5.2,str(game.party.state.racing.name).to_upper()+"\n2 LAPS")
- var cue_mesh:=TorusMesh.new();cue_mesh.inner_radius=.75;cue_mesh.outer_radius=.85;cue_mesh.rings=12;cue_mesh.ring_segments=6
- var cue_batch:=MultiMesh.new();cue_batch.transform_format=MultiMesh.TRANSFORM_3D;cue_batch.use_colors=true;cue_batch.mesh=cue_mesh;cue_batch.instance_count=8
- for i in 8:cue_batch.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO),Vector3.ZERO));_cue_rows.append({})
- _cues=MultiMeshInstance3D.new();_cues.name="BoundedRaceFeedback";_cues.multimesh=cue_batch
- var cue_mat:=StandardMaterial3D.new();cue_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;cue_mat.vertex_color_use_as_albedo=true;_cues.material_override=cue_mat;add_child(_cues)
- _last_events=int(game.party.state.racing.event_seq)
+  var at: Vector3=game.points[feature.gate];var heading: Vector3=game.direction(feature.gate);var side:=heading.cross(Vector3.UP)
+  var surface:=SurfaceTool.new();surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+  for z in 3:
+   var p:=at+heading*(float(z)*.65-.65)
+   for v: Vector3 in [p+heading*.5,p-heading*.3+side*1.7,p-heading*.05,p-heading*.05,p-heading*.3-side*1.7,p+heading*.5]:_floor_vertex(surface,v,.032)
+  _paint(surface,"OptionalTailwindStrip",Color("5ce2bd"))
+ if game.party.state.get("config",{}).get("items",true):
+  for index: int in game.supplies:
+   var crate:=_crate();crate.position=game.points[index]+Vector3.UP*.82;add_child(crate);_pickups.append(crate)
+ for i in 6:
+  var shot:=_bell();shot.visible=false;add_child(shot);_shots.append(shot)
+  var effect:=_rider_effect();effect.visible=false;add_child(effect);_effects.append(effect)
+ var spark_mesh:=ART._box(Vector3(.09,.16,.06));var batch:=MultiMesh.new();batch.transform_format=MultiMesh.TRANSFORM_3D;batch.use_colors=true;batch.mesh=spark_mesh;batch.instance_count=48
+ for i in 48:batch.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO),Vector3.ZERO))
+ for i in 8:_spark_rows.append({})
+ _sparks=MultiMeshInstance3D.new();_sparks.name="BoundedTrailPopperSparks";_sparks.multimesh=batch;var spark_mat:=_material(Color.WHITE);spark_mat.vertex_color_use_as_albedo=true;_sparks.material_override=spark_mat;add_child(_sparks)
+ _last_events=int(game.party.state.racing.get("event_seq",0))
+ lease=LEASE.new();lease.name="CityRaceCorridorLease";add_child(lease)
+ var world: Node=game.party.main.get_node_or_null("World") if is_instance_valid(game.party.main) else null
+ lease.setup(track,world)
+ build_ms=Time.get_ticks_msec()-began
+ print("RACE_VENUE_READY course=",track.data.course," stations=",track.center.size()," length=",snappedf(track.data.length,.1)," build_ms=",build_ms," lease=",lease.stats)
 func sync_visuals():
- if not is_instance_valid(game.party) or game.party.state.is_empty():return
- var elapsed:=float(game.party.state.get("elapsed",0))
- for i in _pickups.size():
-  _pickups[i].rotation.y=elapsed*.8+i*.7
-  _pickups[i].scale=Vector3.ONE*(1+.05*sin(elapsed*2+i))
- if not is_instance_valid(_cues):return
- var events: Array=game.party.state.get("racing",{}).get("events",[])
- for event: Dictionary in events:
+ if not is_instance_valid(game.party) or game.party.state.is_empty() or not is_instance_valid(track):return
+ var elapsed:=float(game.party.state.get("elapsed",0));var state: Dictionary=game.party.state.get("racing",{})
+ for i in _pickups.size():_pickups[i].rotation.y=elapsed*.55+i*.7
+ var actors: Dictionary=game.party._riders();var ids: Array=game.party.state.get("roster",{}).keys()
+ for i in _effects.size():
+  var effect:=_effects[i];effect.visible=i<ids.size() and is_instance_valid(actors.get(ids[i]))
+  if not effect.visible:continue
+  var rider: Node3D=actors[ids[i]];var row: Dictionary=game.party.state.roster[ids[i]]
+  effect.global_position=rider.global_position;effect.global_basis=rider.global_basis
+  effect.get_node("Shield").visible=float(row.get("shield",0))>0
+  effect.get_node("Tailwind").visible=float(row.get("boost",0))>0
+ var shots: Array=state.get("shots",[])
+ for i in _shots.size():
+  var model:=_shots[i];model.visible=i<shots.size()
+  if not model.visible:continue
+  var row: Dictionary=shots[i]
+  if not row.get("at",Vector3.INF) is Vector3 or not row.at.is_finite():model.visible=false;continue
+  model.position=row.at
+  var forward: Vector3=row.get("forward",Vector3.FORWARD);forward.y=0
+  model.basis=Basis.looking_at(forward.normalized() if forward.length_squared()>.1 else Vector3.FORWARD)*Basis(Vector3.RIGHT,float(row.get("age",0))*9)
+ for event: Dictionary in state.get("events",[]):
   var seq:=int(event.get("seq",0));var delta:=posmod(seq-_last_events,1000000)
   if delta<=0 or delta>500000:continue
-  _last_events=seq
-  var colors: Dictionary={"tag":Color("f28fa4"),"guard":Color("84cafa"),"recover":Color("f0c286"),"finish":Color("fff0a1"),"lap":Color("fff0a1")}
-  _cue_rows[seq%8]={"at":event.at,"time":elapsed,"color":colors.get(str(event.kind),Color("77e8c9"))}
- for i in _cue_rows.size():
-  var cue: Dictionary=_cue_rows[i]
-  var age:=elapsed-float(cue.get("time",-10))
-  if cue.is_empty() or age>.7 or age<0:
-   _cues.multimesh.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO),Vector3.ZERO));continue
-  var scale_value:=.6+age*3.2
-  _cues.multimesh.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*scale_value),cue.at+Vector3.UP*(.25+age)))
-  _cues.multimesh.set_instance_color(i,cue.color.lerp(Color("ffffff"),age*.6))
+  _last_events=seq;_spark_rows[seq%8]={"at":event.get("at",Vector3.ZERO),"time":elapsed,"color":Color("89d7f2") if str(event.get("kind",""))=="guard" else Color("ffdd79")}
+ var spark_active:=false
+ for cue: Dictionary in _spark_rows:
+  if not cue.is_empty() and elapsed-float(cue.get("time",-10))>=0 and elapsed-float(cue.get("time",-10))<=.55:spark_active=true;break
+ _sparks.visible=spark_active
+ if not spark_active:return
+ for i in 8:
+  var cue: Dictionary=_spark_rows[i];var age:=elapsed-float(cue.get("time",-10))
+  for j in 6:
+   var index:=i*6+j
+   if cue.is_empty() or age<0 or age>.55:_sparks.multimesh.set_instance_transform(index,Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO),Vector3.ZERO));continue
+   var angle:=float(j)*TAU/6;var p: Vector3=cue.at+Vector3(cos(angle)*age*2,.35+age*2.5-age*age*3,sin(angle)*age*2)
+   _sparks.multimesh.set_instance_transform(index,Transform3D(Basis.from_euler(Vector3(age*7,angle,age*5)).scaled(Vector3.ONE*(1-age)),p));_sparks.multimesh.set_instance_color(index,cue.color)

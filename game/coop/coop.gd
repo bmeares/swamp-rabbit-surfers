@@ -1003,7 +1003,7 @@ func _physics_process(dt: float):
 				m.note_t = 2.5
 		_ground_patch(m, r, d)
 		var g: Vector3 = main.ground(xz, false, false, r.global_position.y)
-		if g.is_finite() and r.global_position.y < g.y - 6.0 and r.velocity.y < -12.0:  # falling through unstreamed ground
+		if not r.party_stats.get("racing",false) and g.is_finite() and r.global_position.y < g.y - 6.0 and r.velocity.y < -12.0:  # falling through unstreamed ground
 			r.global_position = main.ground(xz) + Vector3.UP * 0.2
 			r.velocity = Vector3.ZERO
 	if effective_shared() and _party_view != 1 and not _want_full():
@@ -1298,7 +1298,7 @@ func _split_fx_recheck():  # a quality change while split (env.apply) turned the
 # Terrain3D's collision follows one camera (player 1's). A co-op rider beyond it gets a 33 x 33 m HeightMapShape3D
 # from the same heights (holes where the terrain has them: the Falls gorge has its own colliders), rebuilt as it rides.
 func _ground_patch(m: Dictionary, r: Node3D, d_p1: float):
-	if main.has_method("fantasy_venue") and main.fantasy_venue():
+	if r.party_stats.get("racing",false) or main.has_method("fantasy_venue") and main.fantasy_venue():
 		if _patches.has(int(m.index)):
 			if is_instance_valid(_patches[int(m.index)]): _patches[int(m.index)].queue_free()
 			_patches.erase(int(m.index))
@@ -1476,8 +1476,9 @@ func _tick_pills():
 		if note == "" and waiting: note = "Player 1 has the floor. Back in a moment."
 		if m.get("view") and is_instance_valid(m.view.box) and m.view.box.has_node("Pill"):
 			m.view.box.get_node("Pill/Text").text = _line_of(m, m.view.box.size.x < 760.0)
-			m.view.box.get_node("Pill").visible = not results
+			m.view.box.get_node("Pill").visible = not waiting and not results and not (competing and party.state.get("kind","")=="greenville_race")
 			m.view.box.get_node("Note").text = "" if competing else note
+			m.view.box.get_node("Note").visible = not waiting
 			_corner_pill(m.view.box)
 	# shared camera (or a full view): one pill per co-op player, bottom left, over player 1's HUD
 	var want := effective_shared() or not _split
@@ -1498,7 +1499,7 @@ func _tick_pills():
 		_pills.add_theme_constant_override("v_separation", roundi(6 * pill_dp))
 		_pills.add_theme_constant_override("h_separation", roundi(12 * pill_dp))
 		var pill_width: float = minf(pill_size.x - float(pill_insets[0]) - float(pill_insets[2]) - 40 * pill_dp, (420 if _pills.columns == 2 else 330) * pill_dp)
-		_pill_layer.visible = want and not results and not get_tree().paused and main.menus and main.menus.title_ui == null and not (main.cutscenes and main.cutscenes.active())
+		_pill_layer.visible = want and not waiting and not results and not get_tree().paused and main.menus and main.menus.title_ui == null and not (main.cutscenes and main.cutscenes.active())
 		while _pills.get_child_count() < members.size():
 			var l := Label.new()
 			l.add_theme_font_size_override("font_size", 17)

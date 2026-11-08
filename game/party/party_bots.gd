@@ -94,7 +94,7 @@ func _physics_process(dt: float):
  var world: Node=party.main.get_node_or_null("World") if party.main else null
  var terrain=world.get("terrain") if world else null
  var human: Node=party.main.me() if party.main and party.main.has_method("me") else null
- if party.state.get("kind","") in ["race","jetpack_race","trail_sprint","market_relay","soccer","baseball","greenville_race"] and terrain and terrain.has_method("height") and is_instance_valid(human):
+ if party.state.get("kind","") in ["race","jetpack_race","trail_sprint","market_relay","soccer","baseball"] and terrain and terrain.has_method("height") and is_instance_valid(human):
   for rider in actors.values():
    if rider.global_position.distance_to(human.global_position)<46: continue
    var cell:=Vector2i(floori(rider.global_position.x/16),floori(rider.global_position.z/16))
@@ -171,11 +171,12 @@ func think(rider: Node,dt: float):
  var at: Vector3=rider.global_position
  var goal: Vector3=at
  var pace: float=level.pace
- var all: Dictionary=party._riders()
- var target: Node=_nearest(rider,all)
+ var all: Dictionary={}
+ var target: Node
+ if party.state.kind!="greenville_race":
+  all=party._riders();target=_nearest(rider,all)
  var module=party._game_module()
  if module:
-  goal=module.bot_goal(str(rider.name),rider)
   if party.state.kind=="greenville_race" and module.has_method("bot_controls"):
    module.bot_controls(str(rider.name),rider,rider.controls,dt,level)
    if int(memory.get("race_last_gate",-1))!=int(row.ring):memory.race_last_gate=int(row.ring);memory.race_no_gate=0.0
@@ -185,9 +186,8 @@ func think(rider: Node,dt: float):
    memory.last=at
    memory.jump=maxf(0,float(memory.jump)-dt)
    if memory.stuck>.7 and memory.jump<=0:rider.controls.jump=1.0;memory.jump=1.1
-   if memory.stuck>3.0 or float(memory.get("race_no_gate",0))>9.0:
-    party.rider_action(rider,"rescue");memory.stuck=0.0;memory.race_no_gate=0.0;memory.race_gate=-1;memory.race_approach=false
    return
+  goal=module.bot_goal(str(rider.name),rider)
   if party.state.kind in ["jetpack_race","jetpack_battle"]:
    var height_error: float=goal.y-at.y-float(rider.velocity.y)*0.35
    if height_error>1.0: rider.controls.jump=1.0

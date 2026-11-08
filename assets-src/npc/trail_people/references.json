@@ -1,0 +1,49 @@
+{
+  "source": "Road Guy Rob video supplied by the user as rgr.webm",
+  "source_sha256": "75b3be29862c9b779b0d3da68d8a7f31ef3c715359e11d72028ef7dbcc034d04",
+  "duration_seconds": 1086.081,
+  "video": "1920×1080VP9",
+  "audio": "48kHz stereoOpus",
+  "reference_frames": {
+    "ty_houck": [
+      158,
+      160,
+      163,
+      166,
+      765,
+      770
+    ],
+    "calin_owens": [
+      998,
+      1000,
+      1012
+    ]
+  },
+  "professional_themes": {
+    "ty_houck": {
+      "02:38–02:43": "On-screen name and county greenways role; short salt-and-pepper wavy hair, blue tee, public interview.",
+      "02:46": "Full-body gray walking shorts; blue trail-rabbit shirt.",
+      "04:14–05:53": "Rail corridor acquisition/funding, sponsorship and public/private partnerships.",
+      "08:42–11:04": "Everyday transportation, legible markings, shared space and route wayfinding.",
+      "12:35–12:53": "Practical local partnerships for trail-user amenities."
+    },
+    "calin_owens": {
+      "16:38–16:45": "Narrator identifies Calin Owens with the City of Greenville.",
+      "16:45–17:04": "Finding space for new links through sidewalks and development sites; asking about walking/biking connections early."
+    }
+  },
+  "role_corroboration": [
+    {
+      "person": "Ty Houck",
+      "url": "https://gpats.org/AboutGPATS/StudyTeam.aspx",
+      "scope": "Public county greenways affiliation; current directory title Manager of Greenways, Natural and Historic Resources."
+    },
+    {
+      "person": "Calin Owens",
+      "url": "https://www.greenvillesc.gov/department-news?contentId=50d00697-8c53-4afa-8c96-51de477bbbb5&viewAll=9e9d140e-298b-4dfd-a0d0-7c1a9f392118",
+      "scope": "User supplies Capital Projects Manager role, also corroborated by official City indexed project/news text. The dynamic page does not expose its article body to a plain page fetch."
+    }
+  ],
+  "factual_limits": "No birth dates, precise ages, residence, family information, employment history beyond public role, or unverified personal biography is asserted. All dialogue, game schedules, meeting spots and optional quest are original game fiction, not quotations or real appointments.",
+  "media_distribution": "Reference frames, full transcript, video and source audio remain QA-only; none is embedded in game assets."
+}

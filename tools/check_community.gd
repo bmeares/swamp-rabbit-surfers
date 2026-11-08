@@ -50,17 +50,15 @@ func run():
 	care.request("plot_1")
 	assert(host.save.bucks == data.harvest_bucks)
 	assert(s.harvests == 1 and RULES.stage(s, "plot_1", data) == "plant")
-	for p in data.litter:
-		rider.position = host.ground(Vector2(p.xz[0], p.xz[1]))
-		care.request(p.id)
-		var earned: int = host.save.bucks
-		care.request(p.id)
-		assert(host.save.bucks == earned, "Litter pays only once")
-	assert(host.save.bucks == data.harvest_bucks + data.litter.size() * data.litter_bucks + data.cleanup_bonus)
-	assert(s.cleanupDone)
+	assert(not data.has("litter"), "Retired pickups have no spawn data")
+	# A stale client/save cannot claim the retired pickups or their bonus.
+	for id in ["litter_1", "litter_10"]:
+		care.request(id)
+		assert(RULES.act(s, id, data).is_empty())
+	assert(host.save.bucks == data.harvest_bucks, "Retired pickups never pay")
 	assert(host.save.minigames.progress.community_garden.plot_1)
-	assert(host.save.minigames.completed.mchan_cleanup, "Permanent litter counts before selecting its activity")
+	assert(not host.save.minigames.get("completed", {}).has("mchan_cleanup"))
 	care._build()
-	assert(care.crops.size() == data.plots.size() and care.litter.size() == data.litter.size())
-	print("COMMUNITY PASS: proximity, walking, garden cycle, save, litter, bonus, visuals")
+	assert(care.crops.size() == data.plots.size() and care.get_child_count() == 7)
+	print("COMMUNITY PASS: proximity, walking, garden cycle, save, retired pickup rejection, garden-only visuals")
 	quit()

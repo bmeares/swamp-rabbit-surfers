@@ -5,7 +5,7 @@ extends Node
 const TRACKED := "tracked_world_mission"
 const ROUTE_KEY := "world_route"
 const WORK_KEY := "world_activity"
-const ACTIVITIES := ["plan", "stencil", "echo", "route", "layout", "cleanup", "timed_route", "batting", "hop", "tricks", "build", "district"]  # b36 district: Build the District (district/)
+const ACTIVITIES := ["plan", "stencil", "echo", "route", "layout", "timed_route", "batting", "hop", "tricks", "build", "district"]  # b36 district: Build the District (district/)
 const PRACTICE_ACTIVITIES := ["plan", "stencil", "echo", "layout", "timed_route", "batting", "hop", "tricks", "build"]
 const BRIEFING = preload("res://content/mission_briefing.gd")
 const DIFF = preload("res://content/difficulty.gd")  # b39 story difficulty
@@ -31,7 +31,6 @@ var _last_route := ""
 var _last_position := Vector3.INF
 var layout_game: RefCounted
 var trial_practice: Dictionary = {}
-var cleanup_game: RefCounted
 var arena  # content/mission_arena.gd: in-world hop / tricks / build rounds
 var batting_game: Node3D
 var _observation: Node3D
@@ -40,7 +39,6 @@ var _observation_species := ""
 var _observation_animal: Node3D
 
 func _ready():
-	cleanup_game = preload("res://content/mission_cleanup.gd").new(self)
 	arena = preload("res://content/mission_arena.gd").new(self)
 	name = "WorldMissions"
 	chime = AudioStreamPlayer.new()
@@ -156,7 +154,6 @@ func tracked_text() -> String:
 	if not state().quests.has(id):
 		return ("Chapter %d · %s\n%s" % [main.content.chapter_number(id), q.title, BRIEFING.instruction(main, id)]) if main.content.is_chapter(id) else "%s%s\n%s" % [q.title, "" if q.get("story", false) else " · World Mission", BRIEFING.instruction(main, id)]  # b39 UI: a story chapter is not a World Mission
 	var qs: Dictionary = state().quests[id]
-	if main.content.step(id).get("activity", "") == "cleanup": return q.title + "\n" + cleanup_game.status(id)
 	var task: String = route_status(id).get("instruction", "") if step_running(id) else BRIEFING.instruction(main, id)
 	return "%s · %d/%d\n%s" % [q.title, int(qs.step) + 1, q.steps.size(), task]
 
@@ -244,10 +241,6 @@ func tracked_marks() -> Array:
 			var stop_id: String = _route_origin(sp, r) if r.get("recovering", false) else sp.checkpoints[int(r.index)].place
 			at = _place(stop_id)
 			label = "Resume this leg here" if r.get("recovering", false) else sp.checkpoints[int(r.index)].label
-		elif sp.get("activity", "") == "cleanup":
-			at = cleanup_game.target(id)
-			label = "Bag the next litter piece"
-			near_action = "Pick up litter"
 		elif sp.type == "talk_to": at = _npc_position(sp.npc)
 		elif sp.type == "deliver": at = _place(main.content.deliver_target(id))  # b39: pickup, waypoints, drop
 		elif sp.has("place"): at = _place(sp.place)
@@ -411,9 +404,6 @@ func use_step(id: String) -> bool:
 		main.msg = "This task needs " + BRIEFING.mode_names(allowed) + ". " + BRIEFING.action("cycle_mode") + " to change."
 		return true
 	track(id, false)
-	if sp.activity == "cleanup":
-		cleanup_game.use(id)
-		return true
 	_open_activity(id, int(state().quests[id].step))
 	return true
 
@@ -1202,7 +1192,6 @@ func _process(dt: float):
 	if main.content._mission_resetting or (main.me() and main.me().knock_t > 0.0): return
 	arena.sync(dt)
 	if main.free_play(): return
-	cleanup_game.sync(dt)
 	_sync_photo_subject()
 	var id := _mission_id_for_help()
 	if id.is_empty() or not step_running(id): _last_route = ""; return
@@ -1295,7 +1284,6 @@ func _tick_route(id: String, dt: float):
 		main.content.commit("Stop %d/%d complete. %s Next: %s." % [r.index, sp.checkpoints.size(), stop.note, sp.checkpoints[int(r.index)].label])
 
 func _exit_tree():
-	if cleanup_game: cleanup_game.clear()
 	if arena: arena.clear()
 	_cancel_session(false)
 	_clear_photo_subject()

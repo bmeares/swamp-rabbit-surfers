@@ -27,9 +27,5 @@ static func act(s: Dictionary, id: String, data: Dictionary) -> Dictionary:
 				s.harvests += 1
 				return {"kind": "garden", "bucks": data.harvest_bucks, "text": "Harvest shared with your neighbors!"}
 		return {}
-	if not data.litter.any(func(p): return p.id == id) or id in s.picked: return {}
-	s.picked.append(id)
-	var complete: bool = s.picked.size() == data.litter.size()
-	var bonus: int = data.cleanup_bonus if complete and not s.get("cleanupDone", false) else 0
-	if complete: s.cleanupDone = true
-	return {"kind": "litter", "bucks": data.litter_bucks + bonus, "text": "McHan Street cleaned up! Cleanup bonus earned." if complete else "Litter collected: %d / %d" % [s.picked.size(), data.litter.size()]}
+	# Retired litter IDs (including stale network requests) never grant rewards.
+	return {}

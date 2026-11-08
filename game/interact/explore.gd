@@ -31,6 +31,7 @@ var _pause_seen: Control
 var _journal := {}            # a co-op client's own copy (the host's set_save carries no journal back)
 var toast: VBoxContainer
 var _toast_tw: Tween
+var _toast_modal_held := false
 
 func _ready():
 	name = "explore"
@@ -89,7 +90,9 @@ func _process(_dt):
 	if _party_playing():
 		if is_instance_valid(toast): toast.hide()
 		if _toast_tw: _toast_tw.kill();_toast_tw=null
+		_toast_modal_held=false
 		return
+	_sync_toast_modal()
 	if not bound:
 		return
 	var pu: Control = main.menus.pause_ui if main.menus else null
@@ -229,6 +232,23 @@ func show_toast(kicker: String, title: String, line := "", secs := 3.2):
 	_toast_tw.tween_interval(secs)
 	_toast_tw.tween_property(toast, "modulate:a", 0.0, 0.9)
 	_toast_tw.tween_callback(func(): toast.visible = false)
+	_sync_toast_modal()
+
+# Announcements yield to dialogue, maps and other modal screens. Only their
+# presentation waits; seasonal/event progress and the rest of the HUD continue.
+func _sync_toast_modal():
+	if not is_instance_valid(toast): return
+	var controls := get_node_or_null("/root/ControllerUI")
+	var blocked: bool = controls != null and controls.blocks_gameplay()
+	if blocked:
+		if toast.visible:
+			_toast_modal_held=true
+			toast.hide()
+		if _toast_modal_held and _toast_tw and _toast_tw.is_valid(): _toast_tw.pause()
+	elif _toast_modal_held:
+		_toast_modal_held=false
+		toast.show()
+		if _toast_tw and _toast_tw.is_valid(): _toast_tw.play()
 
 # --- pause menu: JOURNAL · POSTCARDS links, pages beside the column ----------------------------------------
 

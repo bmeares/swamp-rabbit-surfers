@@ -251,6 +251,11 @@ func _repair_quests(s: Dictionary):
 		s.district_legacy = true
 	_b39_cast_migrate(s)
 	_b41_gift_names_migrate(s)
+	# b87: these four-step walks replace litter chores without changing saved step indices or earned rewards.
+	for id in ["q_world_cleanville", "q_world_springer_cleanup"]:
+		if s.quests.get(id) is Dictionary: s.quests[id].erase("cleanup_count")
+	var journal: Variant = s.get("minigames")
+	if journal is Dictionary and journal.get("selected", "") == "mchan_cleanup": journal.selected = ""
 
 # b39 CAST (Bennett: every mission uses the real people). The invented mission characters are gone from npcs.json; an
 # old save keeps working: their missions now belong to real givers (same quest ids and step counts, so progress holds),
@@ -1497,7 +1502,6 @@ func free_roam_block() -> String:
 		if not wm.session.is_empty(): return "activity panel"
 		for id in st().quests:
 			if wm.step_running(id): return "route running"
-		if wm.get("cleanup_game") and wm.cleanup_game.has_method("active") and wm.cleanup_game.active(): return "cleanup round"
 	for id in st().quests:
 		if is_chapter(id): return "chapter running"
 	var ix = get_node_or_null("/root/Interact")
@@ -1956,7 +1960,6 @@ func _retry_missions(ids: Array, reason: String, wait_for_fall := false):
 	close_talk()
 	if main.world_missions:
 		main.world_missions.arena.cancel()
-		main.world_missions.cleanup_game.clear()
 		main.world_missions._cancel_session(false)
 		main.world_missions._last_route = ""
 	if main.lifestyle:

@@ -94,7 +94,7 @@ for q in quests:
         if ty == "talk_to" and s["npc"] not in N: bad(f"{w}: npc {s['npc']} unknown")
         if ty == "eat_at" and s["business"] not in RS: bad(f"{w}: business {s['business']} unknown")
         if ty == "land_at" and s["place"] != "kgmu_downtown_airport": bad(f"{w}: land_at must be KGMU")
-        if ty not in {"go_to", "talk_to", "photo", "ride_mode_distance", "deliver", "eat_at", "hang_hammock", "fly_through", "land_at", "service", "concert", "parade"}:
+        if ty not in {"go_to", "talk_to", "photo", "ride_mode_distance", "deliver", "eat_at", "hang_hammock", "fly_through", "land_at", "service", "concert", "parade", "valet", "purchase_powerup"}:
             bad(f"{w}: step type {ty}")
 arc = [q["unlock"] for q in quests if not q.get("story") and q["unlock"] in ("bike", "ebike", "jetpack", "plane")]
 if arc != ["bike", "ebike", "jetpack", "plane"]: bad(f"main arc unlocks out of order: {arc}")
@@ -222,7 +222,7 @@ for s in spots["spots"]:
     frame_ok(s["reward"], w)
 
 counts = dict(npcs=len(N), dialogue=len(dlg), quests=len(Q), restaurants=len(RS), hammocks=len(H), tips=len(T), neighborhoods=len(hoods), parks=len(pk["parks"]), lore=len(lore["cards"]), events=len(ev), spots=len(SI))
-for k, want in dict(npcs=55, quests=44, hammocks=12, tips=40).items():  # b39 (2.18.0): 55 NPCs after the cast change, 44 quests.
+for k, want in dict(npcs=57, quests=45, hammocks=12, tips=40).items():  # b87: two video-referenced trail residents and one optional connections gig.
     if counts[k] != want: bad(f"{k}: {counts[k]} (want {want})")
 # data/ sources vs the shipped game/data/content copies (osm_to_world.py CONTENT list plus the b35/b36 extras).
 # Byte-identical pairs are kept that way by patch_b35_story.py; the rest are minified in game/ and compared parsed.

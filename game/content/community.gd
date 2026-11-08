@@ -5,7 +5,6 @@ const DATA = "res://data/community.json"
 var main: Node
 var data: Dictionary
 var crops := {}
-var litter := {}
 var built := false
 
 func _ready():
@@ -44,11 +43,6 @@ func _build():
 			for dz in [-0.4, 0.4]:
 				_box(c, Vector3(0.13, 0.6, 0.13), Vector3(dx, 0.52, dz), Color("526f38"))
 				_box(c, Vector3(0.4, 0.22, 0.3), Vector3(dx, 0.8, dz), Color("e7ba48") if p.crop == "Sunflowers" else Color("789d43"))
-	for p in data.litter:
-		var pos: Vector3 = main.ground(Vector2(p.xz[0], p.xz[1])) + Vector3.UP * 0.09
-		var m := _box(self, Vector3(0.24, 0.15, 0.32), pos, Color("e6dabb"))
-		m.rotation.y = pos.x
-		litter[p.id] = m
 	var sign := Label3D.new()
 	sign.text = data.name + "\nPlant · Water · Harvest"
 	sign.font_size = 38
@@ -73,7 +67,6 @@ func _process(dt: float):
 	if not near or not built: return
 	var s := state(main.save)
 	if not multiplayer.is_server(): s.elapsed += dt  # client display prediction, server validates harvest
-	for id in litter: litter[id].visible = id not in s.picked
 	for id in crops:
 		var k: String = RULES.stage(s, id, data)
 		crops[id].visible = k != "plant"
@@ -84,8 +77,7 @@ func target(player: Node) -> Dictionary:
 	var s := state(main.save)
 	var best := float(data.radius)
 	var found := {}
-	for p in data.plots + data.litter:
-		if not p.has("crop") and p.id in s.picked: continue
+	for p in data.plots:
 		var pos: Vector3 = main.ground(Vector2(p.xz[0], p.xz[1]))
 		var distance := Vector2(player.position.x - pos.x, player.position.z - pos.z).length()
 		if distance < best and absf(player.position.y - pos.y) < 3.0:
@@ -96,7 +88,6 @@ func target(player: Node) -> Dictionary:
 func prompt(player: Node) -> String:
 	var p := target(player)
 	if p.is_empty(): return ""
-	if not p.has("crop"): return "F / Use: pick up litter (+%d Rabbit Bucks)" % data.litter_bucks
 	var s := state(main.save)
 	var k: String = RULES.stage(s, p.id, data)
 	if k == "grow": return "%s: growing (%ds)" % [p.crop, ceili(data.grow_seconds - (s.elapsed - s.plots[p.id].watered))]
@@ -115,7 +106,7 @@ func request(id: String):
 	if peer == 0: peer = multiplayer.get_unique_id()
 	var player: Node = main.players.get_node_or_null(str(peer))
 	if player == null or player.mode != "walk" or not main.econ.has(peer): return
-	var targets: Array = data.plots + data.litter
+	var targets: Array = data.plots
 	var hits: Array = targets.filter(func(p): return p.id == id)
 	if hits.is_empty(): return
 	var pos: Vector3 = main.ground(Vector2(hits[0].xz[0], hits[0].xz[1]))
@@ -123,12 +114,12 @@ func request(id: String):
 	var result: Dictionary = RULES.act(state(main.econ[peer]), id, data)
 	if result.is_empty(): return
 	var journal: Dictionary = main.econ[peer].get_or_add("minigames", {})
-	var activity: String = "community_garden" if result.get("kind") == "garden" else "mchan_cleanup" if result.get("kind") == "litter" else ""
+	var activity: String = "community_garden" if result.get("kind") == "garden" else ""
 	if activity != "":
 		var progress: Dictionary = journal.get_or_add("progress", {})
 		var found: Dictionary = progress.get_or_add(activity, {})
 		found[id] = true
-		var total: int = data.plots.size() if activity == "community_garden" else data.litter.size()
+		var total: int = data.plots.size()
 		if found.size() >= total:
 			journal.get_or_add("completed", {})[activity] = true
 			result.text += " Activity complete!"

@@ -5,13 +5,13 @@ const LAPS := 2
 const SPACING := 22.0
 const MAX_GATES := 96
 const COURSES := ["unity","downtown","falls"]
-const TITLES := {"unity":"Unity River Circuit","downtown":"Main Street Circuit","falls":"West End Ballpark Circuit"}
-const LANDMARKS := {"unity":["Unity Park bridges","Honor Tower","Reedy River"],"downtown":["Main Street","Peace Center","River Street","McBee Avenue"],"falls":["Fluor Field","District 356","South Main Street","Augusta Street"]}
-const WIDTHS := {"unity":6.2,"downtown":8.0,"falls":8.0}
+const TITLES := {"unity":"Swamp Rabbit Trail Circuit","downtown":"Main Street Circuit","falls":"West End Ballpark Circuit"}
+const LANDMARKS := {"unity":["Unity Park bridges","Honor Tower","Reedy River"],"downtown":["Main Street","Peace Center","River Street","McBee Avenue"],"falls":["Fluor Field","District 356","Vardry Street","Augusta Street"]}
+const WIDTHS := {"unity":12.0,"downtown":12.0,"falls":12.0}
 const RAW := {
  "unity":[Vector2(-947.5,-492.4), Vector2(-927.4,-484.7), Vector2(-906.8,-480.1), Vector2(-887.4,-478.3), Vector2(-866.5,-477.8), Vector2(-843.8,-475.0), Vector2(-830.3,-499.3), Vector2(-838.5,-504.0), Vector2(-845.2,-510.6), Vector2(-850.3,-518.7), Vector2(-854.4,-536.4), Vector2(-859.4,-543.2), Vector2(-866.2,-548.2), Vector2(-882.1,-553.3), Vector2(-893.9,-558.7), Vector2(-899.6,-562.3), Vector2(-909.9,-570.9), Vector2(-918.2,-581.5), Vector2(-938.9,-616.9), Vector2(-947.2,-627.6), Vector2(-961.3,-643.0), Vector2(-976.9,-656.8), Vector2(-983.4,-661.7), Vector2(-1040.0,-699.4), Vector2(-1067.4,-719.5), Vector2(-1093.5,-741.2), Vector2(-1108.1,-754.7), Vector2(-1141.9,-789.5), Vector2(-1152.2,-798.8), Vector2(-1177.7,-768.8), Vector2(-1174.5,-762.7), Vector2(-1166.7,-751.1), Vector2(-1155.9,-738.9), Vector2(-1142.1,-726.2), Vector2(-1117.2,-708.7), Vector2(-1102.0,-696.3), Vector2(-1058.1,-654.5), Vector2(-1053.1,-648.6), Vector2(-1044.5,-635.7), Vector2(-1038.2,-621.5), Vector2(-1035.9,-614.1), Vector2(-1030.6,-589.5), Vector2(-1023.2,-568.7), Vector2(-1016.4,-555.9), Vector2(-1008.2,-543.1), Vector2(-994.6,-526.1), Vector2(-984.5,-516.5), Vector2(-972.8,-507.3), Vector2(-953.9,-495.5)],
  "downtown":[Vector2(96.3,-320.3), Vector2(149.2,-461.6), Vector2(-34.7,-532.5), Vector2(-41.6,-526.2), Vector2(-46.7,-519.1), Vector2(-85.3,-425.1), Vector2(-101.9,-391.3), Vector2(-106.6,-386.0), Vector2(-145.2,-350.8), Vector2(-123.4,-323.9), Vector2(-105.7,-304.8), Vector2(-91.9,-296.2), Vector2(-77.8,-289.4), Vector2(-57.4,-281.4), Vector2(-56.0,-285.3), Vector2(-26.2,-273.8), Vector2(21.8,-258.1), Vector2(66.9,-241.8)],
- "falls":[Vector2(-556.3,420.8), Vector2(-609.7,432.1), Vector2(-680.6,450.7), Vector2(-689.1,454.9), Vector2(-727.0,472.1), Vector2(-766.4,458.1), Vector2(-762.3,450.8), Vector2(-722.8,379.7), Vector2(-716.2,368.6), Vector2(-751.3,262.6), Vector2(-371.0,133.4), Vector2(-332.8,119.7), Vector2(-282.2,103.1), Vector2(-283.4,108.4), Vector2(-287.8,115.2), Vector2(-350.3,186.5), Vector2(-371.9,213.0), Vector2(-406.9,260.5), Vector2(-421.9,282.5), Vector2(-436.5,306.2), Vector2(-457.6,343.8), Vector2(-474.2,376.4), Vector2(-479.7,390.4), Vector2(-487.7,404.4), Vector2(-489.3,413.6), Vector2(-496.4,413.6), Vector2(-524.2,417.2), Vector2(-531.4,416.7)],
+ "falls":[Vector2(-556.3,420.8),Vector2(-609.7,432.1),Vector2(-680.6,450.7),Vector2(-689.1,454.9),Vector2(-727.0,472.1),Vector2(-680.7,487.0),Vector2(-641.7,502.1),Vector2(-627.4,508.3),Vector2(-576.8,532.9),Vector2(-548.2,547.9),Vector2(-499.4,573.9),Vector2(-486.9,580.0),Vector2(-487.9,505.0),Vector2(-489.4,464.1),Vector2(-492.4,447.7),Vector2(-492.1,430.8),Vector2(-489.3,413.6),Vector2(-511.3,415.6),Vector2(-531.4,416.7)],
 }
 static func clean_course(course: String) -> String: return course if course in COURSES else "unity"
 static func start_xz(course: String) -> Vector2: return RAW[clean_course(course)][0]
@@ -22,21 +22,62 @@ static func length(points: Array) -> float:
  var total:=0.0
  for i in points.size(): total+=(points[(i+1)%points.size()] as Vector2).distance_to(points[i])
  return total
-static func sampled(course: String) -> Array[Vector2]:
- var raw: Array=RAW[clean_course(course)]
+static func _uniform(raw: Array,spacing: float) -> Array[Vector2]:
  var out: Array[Vector2]=[]
- for i in raw.size():
-  var a: Vector2=raw[i];var b: Vector2=raw[(i+1)%raw.size()]
-  var steps:=maxi(1,ceili(a.distance_to(b)/SPACING))
-  for j in steps: out.append(a.lerp(b,float(j)/steps))
+ if raw.size()<3:return out
+ var total:=length(raw);var count:=maxi(16,ceili(total/maxf(.5,spacing)))
+ var segment:=0;var walked:=0.0
+ for j in count:
+  var station:=total*float(j)/count
+  while segment<raw.size()-1 and walked+(raw[(segment+1)%raw.size()] as Vector2).distance_to(raw[segment])<station:
+   walked+=(raw[(segment+1)%raw.size()] as Vector2).distance_to(raw[segment]);segment+=1
+  var a: Vector2=raw[segment];var b: Vector2=raw[(segment+1)%raw.size()]
+  out.append(a.lerp(b,clampf((station-walked)/maxf(.001,a.distance_to(b)),0,1)))
  return out
-static func feature_indices(count: int,course: String) -> Array[Dictionary]:
- # Alternating short boosts, elastic hop pads and an optional raised line.
- # Features are separated by at least ~90m rather than filling every corner.
- var fractions: Array=[.14,.31,.49,.68,.84]
+static func centerline(course: String,spacing:=2.0) -> Array[Vector2]:
+ var source: Array=RAW[clean_course(course)]
+ var raw: Array=[]
+ for i in source.size():
+  var at: Vector2=source[i]
+  if not raw.is_empty() and at.distance_to(raw.back())<7.0:continue
+  raw.append(at)
+ # OSM's short zigzags are driveway details, not useful racing corners.
+ for _pass in 3:
+  var kept: Array=[]
+  for i in raw.size():
+   var before: Vector2=raw[posmod(i-1,raw.size())];var at: Vector2=raw[i];var after: Vector2=raw[(i+1)%raw.size()]
+   if i!=0 and Geometry2D.get_closest_point_to_segment(at,before,after).distance_to(at)<1.7:continue
+   kept.append(at)
+  raw=kept
+ var rounded: Array=[]
+ for i in raw.size():
+  var before: Vector2=raw[posmod(i-1,raw.size())];var at: Vector2=raw[i];var after: Vector2=raw[(i+1)%raw.size()]
+  var incoming: Vector2=(at-before).normalized();var outgoing: Vector2=(after-at).normalized()
+  var angle:=acos(clampf(incoming.dot(outgoing),-1,1))
+  var half:=angle*.5
+  # Quadratic corners have tighter midpoint curvature than circular arcs.
+  # Budget the approach length for their actual curvature, including the
+  # acute Field/Vardry junction, so the inside driving lane stays open.
+  var cut:=minf(80.0,20.0*sin(half)/maxf(.025,cos(half)*cos(half)))
+  cut=minf(cut,minf(before.distance_to(at),at.distance_to(after))*.43)
+  if angle<.035 or cut<.3:rounded.append(at);continue
+  var entry:=at-incoming*cut;var exit:=at+outgoing*cut
+  var steps:=maxi(3,ceili((entry.distance_to(at)+exit.distance_to(at))/1.5))
+  for j in range(steps+1):
+   var t:=float(j)/steps
+   rounded.append(entry*(1-t)*(1-t)+at*2*(1-t)*t+exit*t*t)
+ var dense:=_uniform(rounded,spacing)
+ var best:=0;var distance:=INF
+ for i in dense.size():
+  var d:=dense[i].distance_squared_to(source[0])
+  if d<distance:distance=d;best=i
+ var result: Array[Vector2]=[]
+ for i in dense.size():result.append(dense[(best+i)%dense.size()])
+ return result
+static func sampled(course: String) -> Array[Vector2]:
+ return _uniform(centerline(course),SPACING)
+static func feature_indices(count: int,_course: String) -> Array[Dictionary]:
+ # Two clear acceleration strips; hops are always the player's own choice.
  var result: Array[Dictionary]=[]
- for i in fractions.size():
-  var kind: String=["boost","bounce","roof","boost","bounce"][i]
-  if course=="unity" and kind=="roof":kind="boost"
-  result.append({"gate":clampi(roundi(count*fractions[i]),2,maxi(2,count-3)),"kind":kind})
+ for fraction: float in [.22,.67]:result.append({"gate":clampi(roundi(count*fraction),2,maxi(2,count-3)),"kind":"boost"})
  return result

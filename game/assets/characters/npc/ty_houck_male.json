@@ -1,0 +1,46 @@
+{
+ "kit": "b40-char",
+ "summary": "Named trail professional, original b40 procedural geometry and18-bone Codex NPC rig; same sharedkit.gdshader/tint/merge/portrait contracts.",
+ "person": "Ty Houck",
+ "source_recipe": "blender/characters/build_trail_people.py",
+ "reference_notes": "assets-src/npc/trail_people/README.md",
+ "source_rig_sha256": "fc478d5b24cfdd3ba29a9dca1ff07567ccf69ec952559367378ec3698ef9387b",
+ "face_variants": [
+  "face_oval"
+ ],
+ "hair_variants": [
+  "hair_curls"
+ ],
+ "outfit_variants": [
+  "outfit_casual"
+ ],
+ "prop_variants": [],
+ "outfit_defaults": {
+  "casual": "#586080"
+ },
+ "component_triangles": {
+  "body": 148,
+  "face_oval": 470,
+  "hair_curls": 1046,
+  "outfit_casual": 890
+ },
+ "component_triangles_lod1": {
+  "body": 40,
+  "face_oval": 96,
+  "hair_curls": 146,
+  "outfit_casual": 375
+ },
+ "height_m": 1.866,
+ "head_centre_godot": [
+  0,
+  1.6888,
+  -0.012
+ ],
+ "head_radius": 0.1614,
+ "skin_palette_srgb": [
+  "#E7B7A0"
+ ],
+ "hair_palette_srgb": [
+  "#51483F"
+ ]
+}

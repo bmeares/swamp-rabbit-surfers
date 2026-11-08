@@ -1,116 +1,140 @@
 {
- "_about": "b40 CHAR: the eight real people's kit looks, merged over their npcs.json rows while the character kit is on (content/char_kit.gd). Hair, colouring and signature clothing only; Bennett confirms each before ship. idle = personality clip played as their idle (blender/characters/kit_anims.py).",
- "people": {
-  "main_st_mike": {
-   "_why": "pizza place on Main: red apron over a tee; short hair and a beard (no web refs found)",
-   "hair": "crop",
-   "face": "beard",
-   "outfit_style": "barista",
-   "outfit_colour": "#B8432F",
-   "skin_colour": "#BC7F55",
-   "hair_colour": "#3F2A1D",
-   "idle": "idle_pizza",
-   "props": []
+  "_about": "Named Greenville residents in the b40 character kit. Public reference notes identify signature looks; the dialogue, meeting places and game schedules are original fiction.",
+  "people": {
+    "main_st_mike": {
+      "_why": "pizza place on Main: red apron over a tee; short hair and a beard (no web refs found)",
+      "hair": "crop",
+      "face": "beard",
+      "outfit_style": "barista",
+      "outfit_colour": "#B8432F",
+      "skin_colour": "#BC7F55",
+      "hair_colour": "#3F2A1D",
+      "idle": "idle_pizza",
+      "props": []
+    },
+    "steve_eager": {
+      "_why": "musician. Ref (Bennett's photo, 2026-10-07): long straight ash-blonde/grey hair past the shoulders, clean-shaven, fair tanned skin, slim, blue henley over a white tee, faded jeans, brown belt, black leather wrist cuffs; guitar. No glasses (Bennett). Main 2026-10-07: masculine 'stubble' face (square jaw, heavy straight brows, no lashes/blush, light stubble) and a broader build so the long hair doesn't read female. Hair 'mane': the long cut swept back off a bare forehead (no fringe), so the heavy brows show.",
+      "hair": "mane",
+      "face": "stubble",
+      "outfit_style": "henley",
+      "outfit_colour": "#6283B2",
+      "hair_colour": "#CBBC98",
+      "props": [
+        "guitar"
+      ],
+      "idle": "idle_guitar",
+      "skin_colour": "#EDC3A3",
+      "body_scale": [
+        0.97,
+        1.06,
+        0.97
+      ]
+    },
+    "shannon_lavrine": {
+      "_why": "Shannon Lavrin, city manager. Refs (WSPA 2023; Bennett's photo 2026-10-07): voluminous curled shoulder-length golden-blonde hair with a side-swept fringe, fair rosy skin. Bennett: keeps the pink suit (photo used for hair/colouring only).",
+      "hair": "wavy",
+      "face": "angular",
+      "outfit_style": "business",
+      "outfit_colour": "#FF168D",
+      "hair_colour": "#DDBB76",
+      "props": [],
+      "idle": "idle_tour",
+      "skin_colour": "#F2CDB6"
+    },
+    "mary_mcgowan": {
+      "_why": "Bike Walk Greenville. Ref (Bennett's photo 2026-10-07): auburn hair in a low messy bun under a grey bike helmet, fair freckled skin, forest-green bike 'GVL' tee; her bike.",
+      "hair": "lowbun",
+      "face": "freckles",
+      "outfit_style": "casual",
+      "outfit_colour": "#2E6E4C",
+      "hair_colour": "#8E4F2C",
+      "props": [
+        "bike",
+        "helmet"
+      ],
+      "idle": "idle_bike",
+      "skin_colour": "#F4D5C0",
+      "accent_colour": "#7A8088"
+    },
+    "tima_belge": {
+      "_why": "city councilor. Ref (Bennett's photo 2026-10-07, campaign video): straight dark-brown shoulder-length hair with a centre part, fair skin, slim, grey sleeveless button vest top.",
+      "hair": "long",
+      "face": "oval",
+      "outfit_style": "vest_top",
+      "outfit_colour": "#8E9095",
+      "hair_colour": "#4A2C1E",
+      "props": [],
+      "idle": "idle_listen",
+      "skin_colour": "#F3D3BF",
+      "body_type": "slim"
+    },
+    "knox_white": {
+      "_why": "ref (Wikimedia Knox_White.jpg): short side-parted hair (now silver-white), navy suit, white shirt, green striped tie; waves",
+      "hair": "swept",
+      "face": "angular",
+      "outfit_style": "business",
+      "outfit_colour": "#25334C",
+      "accent_colour": "#3E9B5F",
+      "hair_colour": "#E4E2DC",
+      "props": [],
+      "idle": "idle_wave"
+    },
+    "shanna_raines": {
+      "_why": "librarian, SC Room: plum cardigan and skirt, dark bob, a book",
+      "hair": "bob",
+      "face": "oval",
+      "outfit_style": "cardigan",
+      "outfit_colour": "#6A4C7E",
+      "hair_colour": "#3B2A20",
+      "props": [
+        "book"
+      ],
+      "idle": "idle_book"
+    },
+    "cameron_campbell": {
+      "_why": "downtown project manager. Ref (Bennett's photo 2026-10-07): long wavy brown hair with caramel highlights (worn down, no bun), fair skin, bright kelly-green pantsuit over a black blouse; keeps the clipboard (her idle).",
+      "hair": "wavy",
+      "face": "round",
+      "outfit_style": "pantsuit",
+      "outfit_colour": "#3CC46A",
+      "hair_colour": "#6E4A2C",
+      "props": [
+        "clipboard"
+      ],
+      "idle": "idle_clipboard",
+      "skin_colour": "#EEC6A8"
+    },
+    "ty_houck": {
+      "_why": "Road Guy Rob, user-supplied rgr.webm: identified lower-third02:38–02:43; clothing/fullbody02:46; expressive interview12:45–12:50. Original stylized b40 model: short wavy salt-and-pepper brown hair, blue trail-rabbit tee, gray shorts. Dialogue and game placement are original fiction grounded in his public professional work.",
+      "body_type": "ty_houck",
+      "hair": "curls",
+      "face": "oval",
+      "outfit_style": "casual",
+      "outfit_colour": "#586080",
+      "skin_colour": "#E7B7A0",
+      "hair_colour": "#51483F",
+      "props": [],
+      "idle": "idle_tour"
+    },
+    "calin_owens": {
+      "_why": "Road Guy Rob, user-supplied rgr.webm: narrator identifies Calin Owens16:38–16:45; clear collared-shirt/jeans interview16:38–16:52. Original stylized b40 model: short swept dark-brown hair, sage button shirt and jeans. Current Capital Projects Manager role supplied by user and corroborated by City of Greenville project pages.",
+      "body_type": "calin_owens",
+      "hair": "swept",
+      "face": "angular",
+      "outfit_style": "uniform",
+      "outfit_colour": "#92A48C",
+      "skin_colour": "#E7BFA6",
+      "hair_colour": "#4B382B",
+      "props": [],
+      "idle": "idle_listen"
+    }
   },
-  "steve_eager": {
-   "_why": "musician. Ref (Bennett's photo, 2026-10-07): long straight ash-blonde/grey hair past the shoulders, clean-shaven, fair tanned skin, slim, blue henley over a white tee, faded jeans, brown belt, black leather wrist cuffs; guitar. No glasses (Bennett). Main 2026-10-07: masculine 'stubble' face (square jaw, heavy straight brows, no lashes/blush, light stubble) and a broader build so the long hair doesn't read female. Hair 'mane': the long cut swept back off a bare forehead (no fringe), so the heavy brows show.",
-   "hair": "mane",
-   "face": "stubble",
-   "outfit_style": "henley",
-   "outfit_colour": "#6283B2",
-   "hair_colour": "#CBBC98",
-   "props": [
-    "guitar"
-   ],
-   "idle": "idle_guitar",
-   "skin_colour": "#EDC3A3",
-   "body_scale": [
-    0.97,
-    1.06,
-    0.97
-   ]
-  },
-  "shannon_lavrine": {
-   "_why": "Shannon Lavrin, city manager. Refs (WSPA 2023; Bennett's photo 2026-10-07): voluminous curled shoulder-length golden-blonde hair with a side-swept fringe, fair rosy skin. Bennett: keeps the pink suit (photo used for hair/colouring only).",
-   "hair": "wavy",
-   "face": "angular",
-   "outfit_style": "business",
-   "outfit_colour": "#FF168D",
-   "hair_colour": "#DDBB76",
-   "props": [],
-   "idle": "idle_tour",
-   "skin_colour": "#F2CDB6"
-  },
-  "mary_mcgowan": {
-   "_why": "Bike Walk Greenville. Ref (Bennett's photo 2026-10-07): auburn hair in a low messy bun under a grey bike helmet, fair freckled skin, forest-green bike 'GVL' tee; her bike.",
-   "hair": "lowbun",
-   "face": "freckles",
-   "outfit_style": "casual",
-   "outfit_colour": "#2E6E4C",
-   "hair_colour": "#8E4F2C",
-   "props": [
-    "bike",
-    "helmet"
-   ],
-   "idle": "idle_bike",
-   "skin_colour": "#F4D5C0",
-   "accent_colour": "#7A8088"
-  },
-  "tima_belge": {
-   "_why": "city councilor. Ref (Bennett's photo 2026-10-07, campaign video): straight dark-brown shoulder-length hair with a centre part, fair skin, slim, grey sleeveless button vest top.",
-   "hair": "long",
-   "face": "oval",
-   "outfit_style": "vest_top",
-   "outfit_colour": "#8E9095",
-   "hair_colour": "#4A2C1E",
-   "props": [],
-   "idle": "idle_listen",
-   "skin_colour": "#F3D3BF",
-   "body_type": "slim"
-  },
-  "knox_white": {
-   "_why": "ref (Wikimedia Knox_White.jpg): short side-parted hair (now silver-white), navy suit, white shirt, green striped tie; waves",
-   "hair": "swept",
-   "face": "angular",
-   "outfit_style": "business",
-   "outfit_colour": "#25334C",
-   "accent_colour": "#3E9B5F",
-   "hair_colour": "#E4E2DC",
-   "props": [],
-   "idle": "idle_wave"
-  },
-  "shanna_raines": {
-   "_why": "librarian, SC Room: plum cardigan and skirt, dark bob, a book",
-   "hair": "bob",
-   "face": "oval",
-   "outfit_style": "cardigan",
-   "outfit_colour": "#6A4C7E",
-   "hair_colour": "#3B2A20",
-   "props": [
-    "book"
-   ],
-   "idle": "idle_book"
-  },
-  "cameron_campbell": {
-   "_why": "downtown project manager. Ref (Bennett's photo 2026-10-07): long wavy brown hair with caramel highlights (worn down, no bun), fair skin, bright kelly-green pantsuit over a black blouse; keeps the clipboard (her idle).",
-   "hair": "wavy",
-   "face": "round",
-   "outfit_style": "pantsuit",
-   "outfit_colour": "#3CC46A",
-   "hair_colour": "#6E4A2C",
-   "props": [
-    "clipboard"
-   ],
-   "idle": "idle_clipboard",
-   "skin_colour": "#EEC6A8"
+  "_sources": {
+    "knox_white": "https://commons.wikimedia.org/wiki/File:Knox_White.jpg (2009)",
+    "shannon_lavrine": "https://digital-release.wspa.com/news/local-news/shannon-lavrin-named-city-manager-in-greenville/ (2023 swearing-in photo: hair only); Bennett's reference photo 2026-10-07 (hair/colouring only)",
+    "steve_eager": "Bennett's reference photo (Downloads/gvl-references, not committed), 2026-10-07",
+    "mary_mcgowan": "Bennett's reference photo, 2026-10-07",
+    "tima_belge": "Bennett's reference photo (campaign video still), 2026-10-07",
+    "cameron_campbell": "Bennett's reference photo, 2026-10-07"
   }
- },
- "_sources": {
-  "knox_white": "https://commons.wikimedia.org/wiki/File:Knox_White.jpg (2009)",
-  "shannon_lavrine": "https://digital-release.wspa.com/news/local-news/shannon-lavrin-named-city-manager-in-greenville/ (2023 swearing-in photo: hair only); Bennett's reference photo 2026-10-07 (hair/colouring only)",
-  "steve_eager": "Bennett's reference photo (Downloads/gvl-references, not committed), 2026-10-07",
-  "mary_mcgowan": "Bennett's reference photo, 2026-10-07",
-  "tima_belge": "Bennett's reference photo (campaign video still), 2026-10-07",
-  "cameron_campbell": "Bennett's reference photo, 2026-10-07"
- }
 }

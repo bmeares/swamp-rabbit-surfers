@@ -46,6 +46,7 @@ func state() -> Dictionary:
 	if not g.get("progress") is Dictionary: g.progress = {}
 	if not g.get("completed") is Dictionary: g.completed = {}
 	if not g.get("selected") is String: g.selected = ""
+	if g.selected == "mchan_cleanup": g.selected = ""  # b87: retire the old pickup activity in every save mode.
 	return g
 
 func available(id: String) -> bool:

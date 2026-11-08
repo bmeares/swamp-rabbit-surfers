@@ -10,7 +10,6 @@ OUT="${SRS_WEB_OUT:-$ROOT/build/current-web-godot}"
 STAGE="$OUT/_stage"
 if [ "${1:-}" != "--skip-stage" ]; then
 	python3 "$ROOT/game/web/build_stage.py" --out "$STAGE" --keep-cache --full-content ${1:-}
-	GD_EXCLUSIVE=1 $GD --headless --path "$STAGE" --import
 fi
 # Refresh export options even when reusing imported assets with --skip-stage.
 python3 - "$ROOT/game/export_presets.cfg" "$STAGE/export_presets.cfg" <<'PYCFG'
@@ -26,6 +25,12 @@ if p.exists():
     p.unlink()  # staging may contain hard links; never overwrite one
 p.write_text(blk + "\n")
 PYCFG
+# Keep Web's streamed physical ground outside the round scenery-clipping lease.
+# Run before any Godot load, including when reusing a stage with --skip-stage.
+python3 "$ROOT/tools/patch_web_race_terrain.py" --stage "$STAGE"
+if [ "${1:-}" != "--skip-stage" ]; then
+	GD_EXCLUSIVE=1 $GD --headless --path "$STAGE" --import
+fi
 python3 - "$OUT" <<'PYCLEAN'
 from pathlib import Path
 import sys

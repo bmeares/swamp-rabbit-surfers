@@ -1,6 +1,6 @@
 extends RefCounted
 # Pure session rules: callers retain movement/network authority; no saves or scene state.
-const EVENTS:=["trail_sprint","soccer","baseball"]
+const EVENTS:=["soccer","platform_climb","baseball"]
 const MAX_EVENTS:=3
 const MAX_ASSIGNMENTS:=32 # Six active seats; retained identities survive reconnects during a Cup.
 const TEAM_NAMES:=["Blue","Gold"]

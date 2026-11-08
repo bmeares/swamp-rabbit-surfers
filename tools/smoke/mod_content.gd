@@ -88,14 +88,14 @@ func run(s) -> void:
 		if str(q.get("giver", "")) not in cast: bad.append("%s giver %s" % [q.id, q.get("giver")])
 		for sp in q.steps:
 			if sp.has("npc") and str(sp.npc) not in cast: bad.append("%s npc %s" % [q.id, sp.npc])
-	s.check(bad.is_empty(), "every quest giver / talk_to is one of the eight real people%s" % s.list(bad))
+	s.check(bad.is_empty(), "every quest giver / talk_to is a verified real resident%s" % s.list(bad))
 	bad = []
 	for r in pr.requests:
 		if str(r.npc) not in cast: bad.append("%s %s" % [r.id, r.npc])
 	for sid in cs.scenes:
 		for a in cs.scenes[sid].get("actors", []): if str(a) not in cast: bad.append("%s actor %s" % [sid, a])
 		for l in cs.scenes[sid].get("lines", []): if str(l.get("speaker", "")) not in cast + [""]: bad.append("%s speaker %s" % [sid, l.speaker])
-	s.check(bad.is_empty(), "photo requests and cutscene actors / speakers are the eight%s" % s.list(bad))
+	s.check(bad.is_empty(), "photo requests and cutscene actors / speakers are verified real residents%s" % s.list(bad))
 	var story_ids: Array = npcs.npcs.filter(func(n): return n.get("story", false)).map(func(n): return n.id)
 	story_ids.sort()
 	var want: Array = cast.duplicate()
@@ -103,7 +103,7 @@ func run(s) -> void:
 	var fr_txt := FileAccess.get_file_as_string(P + "friends.json")
 	var lingering: Array = RETIRED_IN(npc_ids, dlg, fr_txt, s.RETIRED)
 	s.check(story_ids == want and lingering.is_empty() and not npcs.npcs.any(func(n): return n.get("fictional", false)),
-		"story NPCs are exactly the eight; the invented mission characters are gone%s" % s.list(lingering if not lingering.is_empty() else ([story_ids] if story_ids != want else [])))
+		"Story NPCs are exactly the verified real residents; the invented mission characters are gone%s" % s.list(lingering if not lingering.is_empty() else ([story_ids] if story_ids != want else [])))
 	var gives: Array = []
 	for tid in dlg:
 		if tid in s.CAST or not dlg[tid] is Dictionary: continue

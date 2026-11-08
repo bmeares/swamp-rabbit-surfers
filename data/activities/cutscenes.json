@@ -75,8 +75,16 @@
         },
         {
           "speaker": "main_st_mike",
+          "text": "Three Rabbit gifts for the road: Ears add midair hops, Tails add sprint rings, and Legs make your sprint faster. Find more around town or earn them helping friends."
+        },
+        {
+          "speaker": "main_st_mike",
           "text": "Here, take this for luck: a Swamp Rabbit ear. Each ear gives you one more hop in midair: press Jump again while you're in the air. Find more and you can hop higher and higher.",
           "prop": "ear"
+        },
+        {
+          "speaker": "main_st_mike",
+          "text": "Open Pause and choose Reedy Rides. Gear comes first: buy Ears, Tails, or Legs with your delivery money. Any one counts toward Steve’s mission."
         },
         {
           "speaker": "main_st_mike",
@@ -111,6 +119,10 @@
         {
           "speaker": "steve_eager",
           "text": "Hit the cues as they come. Miss a few? Nobody's counting but me, and I'm very forgiving."
+        },
+        {
+          "speaker": "steve_eager",
+          "text": "After the song, try buying a Rabbit power-up at Reedy Rides. Open Pause, choose the shop, and pick Gear. Bought one already? You’re all set."
         }
       ]
     },
@@ -129,11 +141,15 @@
         },
         {
           "speaker": "steve_eager",
+          "text": "And here’s a pair of Swamp Rabbit Legs: five percent more sprint speed. Your Tails keep you going longer, and your Ears carry you higher."
+        },
+        {
+          "speaker": "steve_eager",
           "text": "Shannon Lavrin was out there tapping her foot. She has visitors coming to town and she's looking for a guide."
         },
         {
           "speaker": "steve_eager",
-          "text": "Go find her on Main Street. Take the skates. Rock stars roll."
+          "text": "Go find Shannon at City Hall. Take the skates. Rock stars roll."
         }
       ]
     },
@@ -171,12 +187,12 @@
         {
           "speaker": "shannon_lavrine",
           "unless_done": "q_mary_parade",
-          "text": "A city works when people can get around it. Mary McGowan from Bike Walk Greenville is putting together a parade float, and she's short a rider."
+          "text": "A city works when people can get around it. Mary McGowan from Bike Walk Greenville is running the festival bike valet under the S Main Street bridge, and she needs a volunteer."
         },
         {
           "speaker": "shannon_lavrine",
           "unless_done": "q_mary_parade",
-          "text": "Take the e-bike and find her at the float assembly up Main Street. I told her you can lead a crowd."
+          "text": "Take the e-bike and find her beside the trail under the S Main Street bridge. I told her you can lead a crowd."
         },
         {
           "speaker": "shannon_lavrine",
@@ -229,17 +245,17 @@
         {
           "speaker": "tima_belge",
           "unless_done": "q_mary_parade",
-          "text": "First, though, Mary McGowan from Bike Walk Greenville needs a rider for her parade float. Find her at the float assembly up Main Street."
+          "text": "First, though, Mary McGowan from Bike Walk Greenville needs help at the bike valet. Find her beside the trail under the S Main Street bridge."
         },
         {
           "speaker": "tima_belge",
           "unless_done": "q_mary_parade",
-          "text": "Take the cargo bike. After the parade, the mayor wants a word with you."
+          "text": "Take the cargo bike. After the valet shift, the mayor wants a word with you."
         }
       ]
     },
     "pre:q_mary_parade": {
-      "title": "Streets for everyone",
+      "title": "Room for every bike",
       "lines": [
         {
           "speaker": "mary_mcgowan",
@@ -248,31 +264,31 @@
         },
         {
           "speaker": "mary_mcgowan",
-          "text": "A parade is the best way to show that Main Street works for everybody: walking, rolling and riding."
+          "text": "Our bike valet is here under the S Main Street bridge, beside the trail. Fall for Greenville and Artisphere bring a lot of bikes downtown."
         },
         {
           "speaker": "mary_mcgowan",
-          "text": "Ride with Santa, chain your best tricks, and wave a lot. Santa notices good waving."
+          "text": "Take each bike at drop-off, park it in any open rack, and return the right bike when its owner comes back. Watch both queues!"
         }
       ]
     },
     "post:q_mary_parade": {
-      "title": "The kids were watching",
+      "title": "A smooth festival shift",
       "lines": [
         {
           "speaker": "mary_mcgowan",
           "anim": "wave",
-          "text": "You rode like you've lived here for years. People were cheering your name!"
+          "text": "Every bike is back with its owner. Thank you for keeping the festival rolling!"
         },
         {
           "speaker": "mary_mcgowan",
-          "text": "Santa left something on the float for you. Another Swamp Rabbit ear! I think he's a fan.",
+          "text": "The volunteers saved this Swamp Rabbit ear for you. You've earned it!",
           "prop": "ear"
         },
         {
           "speaker": "mary_mcgowan",
           "unless_done": "q_tima_daycare",
-          "text": "Did you see all the families along the route? Tina Belge is working on childcare so more of them can come downtown for Fall for Greenville."
+          "text": "Helping families enjoy downtown matters. Tina Belge is working on childcare so more of them can come to Fall for Greenville."
         },
         {
           "speaker": "mary_mcgowan",
@@ -808,7 +824,7 @@
         },
         {
           "kicker": "Music",
-          "text": "Gymnopédie No. 1 by Erik Satie, recorded and looped by Ben Lord. \"Greenville\" by Steve Eager."
+          "text": "Music by Ben Lord. \"Greenville\" by Steve Eager."
         },
         {
           "kicker": "Keep exploring",

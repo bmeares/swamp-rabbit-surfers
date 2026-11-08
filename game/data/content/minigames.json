@@ -1,15 +1,149 @@
 {
   "activities": [
-    {"id":"mice_on_main","name":"Mice on Main","hint":"Find the nine small bronze mice along Main Street.","kind":"mouse","requires":null,"targets":["mouse_1","mouse_2","mouse_3","mouse_4","mouse_5","mouse_6","mouse_7","mouse_8","mouse_9"]},
-    {"id":"zoo_visit","name":"A Day at the Zoo","hint":"Watch each animal at Greenville Zoo. The checklist follows the zoo exhibits.","kind":"zoo","requires":null,"targets":[]},
-    {"id":"main_st_walk","name":"Main Street Walk","hint":"Walk Main Street from the Hyatt toward the Peace Center, visiting every block.","kind":"walk","requires":null,"targets":["block_1","block_2","block_3","block_4","block_5","block_6","block_7","block_8","block_9"]},
-    {"id":"trolley_end_to_end","name":"Downtown Trolley Ride","hint":"Board the free trolley and stay aboard from one end of its Main Street loop to the other.","kind":"trolley","requires":"q_first_wheels","targets":["end_to_end"]},
-    {"id":"drive_game","name":"A Night at Fluor Field","hint":"Play Fly Ball at Fluor Field and catch five balls.","kind":"flyball","requires":"q_first_wheels","targets":["catch_1","catch_2","catch_3","catch_4","catch_5"]},
-    {"id":"food_tour","name":"Taste Greenville","hint":"Buy a meal at three different real Greenville businesses.","kind":"food","requires":"q_first_wheels","targets":["meal_1","meal_2","meal_3"]},
-    {"id":"coffee_circuit","name":"Coffee Circuit","hint":"Buy coffee at Coffee Coffee, Bridge City Coffee and Canvas Coffee at GCCA.","kind":"coffee","requires":"q_first_wheels","targets":["coffee_coffee","bridge_city_coffee","canvas_coffee_at_gcca"]},
-    {"id":"architecture_tour","name":"Greenville Architecture","hint":"Visit the Lanneau-Norwood House, Huguenot Mill and Peace Center.","kind":"architecture","requires":"q_ebike_upgrade","targets":["lanneau_norwood_funderburk_house","huguenot_mill","peace_center"],"facts":{"lanneau_norwood_funderburk_house":"Built around 1877, the Lanneau-Norwood House is a Greenville example of Second Empire architecture.","huguenot_mill":"Built in 1882, Huguenot Mill was restored and incorporated into the Peace Center complex.","peace_center":"The Peace Center opened in 1990 beside the Reedy River."},"sources":{"lanneau_norwood_funderburk_house":"https://npgallery.nps.gov/GetAsset/b9cf77ea-9956-407f-af0f-0065d3502e16","huguenot_mill":"https://www.peacecenter.org/assets/doc/Special-Occassions-at-the-Peace-Center-3463dfc8d1.pdf","peace_center":"https://www.peacecenter.org/news/detail/35-years-of-peace-and-counting"}},
-    {"id":"festival_passport","name":"Festival Passport","hint":"Attend every Greenville calendar event in person. Free play can host one at any time.","kind":"festival","requires":"q_first_wheels","targets":["fall_for_greenville","artisphere","jazz_fest","drive_game_night","ice_on_main","christmas_parade","holiday_lights","new_year_fireworks","saturday_market"]},
-    {"id":"community_garden","name":"McHan Street Garden","hint":"Walk to the garden between 5 and 9 McHan Street. Plant, water and harvest every bed; crops take 45 seconds of play to grow.","kind":"garden","requires":null,"targets":["plot_1","plot_2","plot_3","plot_4"]},
-    {"id":"mchan_cleanup","name":"McHan Street Cleanup","hint":"Walk around the garden and press F / Use to collect ten pieces of litter. The final pickup earns a cleanup bonus.","kind":"litter","requires":null,"targets":["litter_1","litter_2","litter_3","litter_4","litter_5","litter_6","litter_7","litter_8","litter_9","litter_10"]}
+    {
+      "id": "mice_on_main",
+      "name": "Mice on Main",
+      "hint": "Find the nine small bronze mice along Main Street.",
+      "kind": "mouse",
+      "requires": null,
+      "targets": [
+        "mouse_1",
+        "mouse_2",
+        "mouse_3",
+        "mouse_4",
+        "mouse_5",
+        "mouse_6",
+        "mouse_7",
+        "mouse_8",
+        "mouse_9"
+      ]
+    },
+    {
+      "id": "zoo_visit",
+      "name": "A Day at the Zoo",
+      "hint": "Watch each animal at Greenville Zoo. The checklist follows the zoo exhibits.",
+      "kind": "zoo",
+      "requires": null,
+      "targets": []
+    },
+    {
+      "id": "main_st_walk",
+      "name": "Main Street Walk",
+      "hint": "Walk Main Street from the Hyatt toward the Peace Center, visiting every block.",
+      "kind": "walk",
+      "requires": null,
+      "targets": [
+        "block_1",
+        "block_2",
+        "block_3",
+        "block_4",
+        "block_5",
+        "block_6",
+        "block_7",
+        "block_8",
+        "block_9"
+      ]
+    },
+    {
+      "id": "trolley_end_to_end",
+      "name": "Downtown Trolley Ride",
+      "hint": "Board the free trolley and stay aboard from one end of its Main Street loop to the other.",
+      "kind": "trolley",
+      "requires": "q_first_wheels",
+      "targets": [
+        "end_to_end"
+      ]
+    },
+    {
+      "id": "drive_game",
+      "name": "A Night at Fluor Field",
+      "hint": "Play Fly Ball at Fluor Field and catch five balls.",
+      "kind": "flyball",
+      "requires": "q_first_wheels",
+      "targets": [
+        "catch_1",
+        "catch_2",
+        "catch_3",
+        "catch_4",
+        "catch_5"
+      ]
+    },
+    {
+      "id": "food_tour",
+      "name": "Taste Greenville",
+      "hint": "Buy a meal at three different real Greenville businesses.",
+      "kind": "food",
+      "requires": "q_first_wheels",
+      "targets": [
+        "meal_1",
+        "meal_2",
+        "meal_3"
+      ]
+    },
+    {
+      "id": "coffee_circuit",
+      "name": "Coffee Circuit",
+      "hint": "Buy coffee at Coffee Coffee, Bridge City Coffee and Canvas Coffee at GCCA.",
+      "kind": "coffee",
+      "requires": "q_first_wheels",
+      "targets": [
+        "coffee_coffee",
+        "bridge_city_coffee",
+        "canvas_coffee_at_gcca"
+      ]
+    },
+    {
+      "id": "architecture_tour",
+      "name": "Greenville Architecture",
+      "hint": "Visit the Lanneau-Norwood House, Huguenot Mill and Peace Center.",
+      "kind": "architecture",
+      "requires": "q_ebike_upgrade",
+      "targets": [
+        "lanneau_norwood_funderburk_house",
+        "huguenot_mill",
+        "peace_center"
+      ],
+      "facts": {
+        "lanneau_norwood_funderburk_house": "Built around 1877, the Lanneau-Norwood House is a Greenville example of Second Empire architecture.",
+        "huguenot_mill": "Built in 1882, Huguenot Mill was restored and incorporated into the Peace Center complex.",
+        "peace_center": "The Peace Center opened in 1990 beside the Reedy River."
+      },
+      "sources": {
+        "lanneau_norwood_funderburk_house": "https://npgallery.nps.gov/GetAsset/b9cf77ea-9956-407f-af0f-0065d3502e16",
+        "huguenot_mill": "https://www.peacecenter.org/assets/doc/Special-Occassions-at-the-Peace-Center-3463dfc8d1.pdf",
+        "peace_center": "https://www.peacecenter.org/news/detail/35-years-of-peace-and-counting"
+      }
+    },
+    {
+      "id": "festival_passport",
+      "name": "Festival Passport",
+      "hint": "Attend every Greenville calendar event in person. Free play can host one at any time.",
+      "kind": "festival",
+      "requires": "q_first_wheels",
+      "targets": [
+        "fall_for_greenville",
+        "artisphere",
+        "jazz_fest",
+        "drive_game_night",
+        "ice_on_main",
+        "christmas_parade",
+        "holiday_lights",
+        "new_year_fireworks",
+        "saturday_market"
+      ]
+    },
+    {
+      "id": "community_garden",
+      "name": "McHan Street Garden",
+      "hint": "Walk to the garden between 5 and 9 McHan Street. Plant, water and harvest every bed; crops take 45 seconds of play to grow.",
+      "kind": "garden",
+      "requires": null,
+      "targets": [
+        "plot_1",
+        "plot_2",
+        "plot_3",
+        "plot_4"
+      ]
+    }
   ]
 }

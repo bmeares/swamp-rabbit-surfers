@@ -1,0 +1,99 @@
+{
+  "schema": "srs-named-npc-assets-v1",
+  "source_reference": {
+    "file": "user-supplied rgr.webm (not distributed)",
+    "sha256": "75b3be29862c9b779b0d3da68d8a7f31ef3c715359e11d72028ef7dbcc034d04"
+  },
+  "recipe": {
+    "command": "blender -b --factory-startup -t 8 -P blender/characters/build_trail_people.py -- --write",
+    "default_writes": false,
+    "inputs": [
+      {
+        "path": "blender/characters/build_trail_people.py",
+        "sha256": "16a147a6f7c9c968696f0930bb13a450a05d2d3651db0703b677006fb5f63555"
+      },
+      {
+        "path": "blender/characters/kit_parts.py",
+        "sha256": "d9d0c959fa0d898e3487099ebc045def4b85701698328c6e00a6a7221850db42"
+      },
+      {
+        "path": "blender/characters/kit_geo.py",
+        "sha256": "2bda09db7d8930c6c53cc10f04c787b3c997252b67377ee1ba1dafcc1624232e"
+      },
+      {
+        "path": "blender/characters/kit_anims.py",
+        "sha256": "2981d7563fcdb219c5f060292f942081bf5b92c29b01618e62edc533b8b9339c"
+      },
+      {
+        "path": "game/assets/v2/npc/average_male.glb",
+        "sha256": "fc478d5b24cfdd3ba29a9dca1ff07567ccf69ec952559367378ec3698ef9387b"
+      }
+    ]
+  },
+  "outputs": [
+    {
+      "path": "game/assets/characters/npc/ty_houck_male.glb",
+      "bytes": 429376,
+      "sha256": "798ad46d3945a2af0cdfbd7ddb5d626caea15ab81be7931aa5b285bebf43f5d3"
+    },
+    {
+      "path": "game/assets/characters/npc/ty_houck_male.json",
+      "bytes": 1003,
+      "sha256": "71cd4abe63fef103340b3b42ebbabfc5ca752e9aaa841896763babb6b7706e4e"
+    },
+    {
+      "path": "game/assets/characters/npc/ty_houck_male.arrays.bin",
+      "bytes": 44190,
+      "sha256": "ac0c95ab8700a928963787372c190c507926de3afcf5ddab0e3ea191bcf5c0af"
+    },
+    {
+      "path": "game/assets/characters/npc/ty_houck_male_lod1.glb",
+      "bytes": 271472,
+      "sha256": "6436eb8f988b4aac6c05b553d876ff11857bd415c3b382593bbb264fd5feb9a7"
+    },
+    {
+      "path": "game/assets/characters/npc/ty_houck_male_lod1.arrays.bin",
+      "bytes": 12742,
+      "sha256": "71b1115c11175ac5897b5c0e64931489229acefe5b8c583c0ba092918af0cc7a"
+    },
+    {
+      "path": "game/assets/characters/npc/calin_owens_male.glb",
+      "bytes": 303404,
+      "sha256": "c946a74501778076771aef0a28561aff385a170764d9de17061a8387e7301fc4"
+    },
+    {
+      "path": "game/assets/characters/npc/calin_owens_male.json",
+      "bytes": 1017,
+      "sha256": "945384f9d12172435eba1ef920159f730ca53c26f991934bf347a59dae042b0b"
+    },
+    {
+      "path": "game/assets/characters/npc/calin_owens_male.arrays.bin",
+      "bytes": 27008,
+      "sha256": "c81bf0d5facc4006618882507b62cd001e88633d95f2ae031173b493ed9d1484"
+    },
+    {
+      "path": "game/assets/characters/npc/calin_owens_male_lod1.glb",
+      "bytes": 251440,
+      "sha256": "d318abe12bb9808acc1c91580a10be05d5a365bb974ad1520faee67381d59452"
+    },
+    {
+      "path": "game/assets/characters/npc/calin_owens_male_lod1.arrays.bin",
+      "bytes": 9738,
+      "sha256": "301a6a54b0a97a0d617616b41059da90884a16d767c2500ee1bb0b1407825d51"
+    }
+  ],
+  "character_contract": {
+    "rig_bones": 18,
+    "required_clips": [
+      "idle",
+      "walk",
+      "talk",
+      "sit",
+      "wave"
+    ],
+    "lod_meshes": 1,
+    "bitmap_textures": false,
+    "source_video_embedded": false
+  },
+  "notes": "Generated GLBs and CPU array sidecars follow the repository ignored-artifact convention. Source recipe, JSON provenance and Godot .import metadata are tracked. Original fictional dialogue and game schedules are documented separately."
+}

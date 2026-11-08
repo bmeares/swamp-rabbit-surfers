@@ -5250,6 +5250,18 @@
       "source": "tools/audio/build_party_b81.py",
       "true_peak_dbfs": -4.8
     },
+    "game/assets/v2/audio/party_blaster_pew.ogg": {
+      "channels": 1,
+      "codec": "vorbis",
+      "duration": 0.55,
+      "lufs": -23.0,
+      "nominal_bitrate": 64000,
+      "profile": "b78",
+      "sample_rate": 48000,
+      "sha256": "1b730382789936da36e1e887e9f74cf387fe96305c615d9ad58aad9bc32429ff",
+      "source": "tools/audio/build_party_b87.py",
+      "true_peak_dbfs": -15.2
+    },
     "game/assets/v2/audio/party_bump.ogg": {
       "applied_gain_db": 0.0,
       "channels": 2,
@@ -5457,6 +5469,78 @@
       "source_sample_rate": 48000,
       "source_sha256": "67f1f0bcf67efa8b184227025d674733419bdbb083ab235f1a54638235b6d31c",
       "true_peak_dbfs": -12.4
+    },
+    "game/assets/v2/audio/party_race_boost.ogg": {
+      "channels": 1,
+      "codec": "vorbis",
+      "duration": 0.65,
+      "lufs": -24.0,
+      "nominal_bitrate": 64000,
+      "profile": "b78",
+      "sample_rate": 48000,
+      "sha256": "b6eb5dedde968769a763e74a7a1c72d33aa724c97a1fff24abde854b0e0ee633",
+      "source": "tools/audio/build_party_b87.py",
+      "true_peak_dbfs": -16.0
+    },
+    "game/assets/v2/audio/party_race_guard.ogg": {
+      "channels": 1,
+      "codec": "vorbis",
+      "duration": 0.8,
+      "lufs": -25.0,
+      "nominal_bitrate": 64000,
+      "profile": "b78",
+      "sample_rate": 48000,
+      "sha256": "8e33f3290b08d71de9a0880866a5625e716c1a9aaee277753abfecfe9093b695",
+      "source": "tools/audio/build_party_b87.py",
+      "true_peak_dbfs": -11.5
+    },
+    "game/assets/v2/audio/party_race_hit.ogg": {
+      "channels": 1,
+      "codec": "vorbis",
+      "duration": 0.65,
+      "lufs": -22.9,
+      "nominal_bitrate": 64000,
+      "profile": "b78",
+      "sample_rate": 48000,
+      "sha256": "ad46d2c7f3194ccffa04003e632eeeccd295108fe7b9799dfc6e9b0a56478c34",
+      "source": "tools/audio/build_party_b87.py",
+      "true_peak_dbfs": -11.6
+    },
+    "game/assets/v2/audio/party_race_lap.ogg": {
+      "channels": 1,
+      "codec": "vorbis",
+      "duration": 1.15,
+      "lufs": -22.9,
+      "nominal_bitrate": 64000,
+      "profile": "b78",
+      "sample_rate": 48000,
+      "sha256": "8a0b29622dfbae8d187b01f9a22529cbf60dbf0ffe8da15e94db713ab4ac044f",
+      "source": "tools/audio/build_party_b87.py",
+      "true_peak_dbfs": -11.4
+    },
+    "game/assets/v2/audio/party_race_launch.ogg": {
+      "channels": 1,
+      "codec": "vorbis",
+      "duration": 0.65,
+      "lufs": -25.0,
+      "nominal_bitrate": 64000,
+      "profile": "b78",
+      "sample_rate": 48000,
+      "sha256": "c83813286f808afc32e06bc267e08f8bb25ac3290e4e17e129014d84728f378a",
+      "source": "tools/audio/build_party_b87.py",
+      "true_peak_dbfs": -17.5
+    },
+    "game/assets/v2/audio/party_race_pickup.ogg": {
+      "channels": 1,
+      "codec": "vorbis",
+      "duration": 0.8,
+      "lufs": -24.9,
+      "nominal_bitrate": 64000,
+      "profile": "b78",
+      "sample_rate": 48000,
+      "sha256": "dbe40c4f3916931c4bd2d4ceaf64340b26f8ef34bff2d975497be9ff37746e0f",
+      "source": "tools/audio/build_party_b87.py",
+      "true_peak_dbfs": -11.3
     },
     "game/assets/v2/audio/party_ring.ogg": {
       "applied_gain_db": 0.0,

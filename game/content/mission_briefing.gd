@@ -97,7 +97,6 @@ static func step_label(main: Node, sp: Dictionary) -> String:
 
 static func activity_goal(sp: Dictionary) -> String:
 	match sp.get("activity", ""):
-		"cleanup": return "Walk beside each visible litter piece and Use to bag it. Your progress saves; the stop stays clean."
 		"timed_route":
 			if is_inf(float(sp.time_limit)): return "Ride all %d checkpoints in order. No time limit on Easy; optional medals reward quick rides." % sp.checkpoints.size()
 			return "Ride all %d checkpoints in order within %d seconds. Optional medals and your best time never change the story reward." % [sp.checkpoints.size(), int(sp.time_limit)]

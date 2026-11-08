@@ -17,6 +17,9 @@ func _apply_capacity(_fill_new := false):
 	if main == null: return
 	var coop: Node = main.get("coop")
 	for rider in PARTY.riders(main):
+		if not is_instance_valid(rider): continue
+		var round_stats: Variant = rider.get("party_stats")
+		if round_stats is Dictionary and not round_stats.is_empty(): continue
 		if rider.get("rabbit_sprint_speed") != null:
 			var total: int = coop.powerup_count(rider, "rabbit_legs", count()) if coop else count()
 			rider.rabbit_sprint_speed = speed_bonus(total)

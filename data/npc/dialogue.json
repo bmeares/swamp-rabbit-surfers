@@ -3064,7 +3064,7 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Shannon says you can lead a crowd. I'm Mary, and I coordinate Bike Walk Greenville volunteers: safe streets, connected routes and room for everyone. Will you ride with our float?",
+        "text": "Shannon says you're dependable. I'm Mary from Bike Walk Greenville. Can you help run our festival bike valet under the S Main Street bridge?",
         "choices": [
           {
             "text": "Let's work on the project.",
@@ -3083,7 +3083,7 @@
         "effects": []
       },
       "about": {
-        "text": "A parade works because somebody remembers the people at the back, not just the first float.",
+        "text": "A good festival starts with a safe place to leave your bike. We help people arrive without adding another car to downtown.",
         "choices": [
           {
             "text": "I enjoy taking things slowly.",
@@ -3101,7 +3101,7 @@
         "effects": []
       },
       "quiet": {
-        "text": "Choose a ride you enjoy. The rehearsal is here for getting comfortable, and you can try again.",
+        "text": "Take one bike at a time and match the ticket to its rack. Easy shifts give you more time to learn.",
         "choices": [
           {
             "text": "That sounds like my kind of afternoon.",
@@ -3117,7 +3117,7 @@
         ]
       },
       "bold": {
-        "text": "Keep a combo through a whole phrase, then make the held trick look easy. That's plenty of showmanship.",
+        "text": "Watch both queues. Park fresh arrivals and retrieve bikes when their owners return. Each owner needs the bike on their ticket.",
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
@@ -3147,7 +3147,7 @@
         "effects": []
       },
       "brief": {
-        "text": "The Christmas Parade is our chance to show how much fun safe streets can be. We have lights, snow, Santa and a cheering crowd. Want to perform with Bike Walk Greenville?",
+        "text": "Will you help run the bike valet? We are beside the trail under the S Main Street bridge in Falls Park. Festival goers leave their bikes with us for Fall for Greenville and Artisphere. Tag them, rack them, then return the right bike to each owner.",
         "choices": [
           {
             "text": "Let's do it.",
@@ -3167,7 +3167,7 @@
         "effects": []
       },
       "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
+        "text": "Welcome to the valet! Choose a festival shift, then press Start when you are ready.",
         "choices": [],
         "effects": [
           "give_quest:q_mary_parade"
@@ -3218,7 +3218,7 @@
         "task_for": "q_mary_parade"
       },
       "after": {
-        "text": "I'm glad you came back. The useful part of this project is all the people who get to enjoy it now.",
+        "text": "You kept the festival moving and left the trail open for everyone. Thanks for looking after every bike.",
         "choices": [
           {
             "text": "I'm glad we made it together.",
@@ -3237,7 +3237,7 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "You've delivered pizza, played the stage, guided visitors, ridden in the parade and built a play yard. Everyone I talk to mentions you. I have one last thing to ask: the Falls Park Conference District.",
+        "text": "You've delivered pizza, played the stage, guided visitors, helped at the bike valet and built a play yard. Everyone I talk to mentions you. I have one last thing to ask: the Falls Park Conference District.",
         "choices": [
           {
             "text": "Let's work on the project.",
@@ -3552,6 +3552,222 @@
             "next": null
           }
         ],
+        "effects": []
+      }
+    }
+  },
+  "ty_houck": {
+    "start": "start",
+    "nodes": {
+      "start": {
+        "text": "I’m Ty. I work on Greenville County’s greenways. What caught your eye on the trail?",
+        "choices": [
+          {
+            "text": "How did it become a trail?",
+            "next": "rail"
+          },
+          {
+            "text": "What makes a good trail?",
+            "next": "wayfinding"
+          }
+        ],
+        "effects": [
+          "set_flag:met_ty_houck"
+        ]
+      },
+      "rail": {
+        "text": "This was a rail corridor before it carried walkers and bikes. Keeping that connection together gave us a place to start. Turning it into a useful trail took funding, partnerships and plenty of practical decisions.",
+        "choices": [
+          {
+            "text": "The name stayed?",
+            "next": "name"
+          },
+          {
+            "text": "So it is about connections.",
+            "next": "connections"
+          }
+        ],
+        "effects": []
+      },
+      "name": {
+        "text": "The trail kept the old railroad’s Swamp Rabbit name. The train did not get as far as its owners hoped. People on bikes have found a pretty good use for the route.",
+        "choices": [
+          {
+            "text": "What should I notice as I ride?",
+            "next": "wayfinding"
+          },
+          {
+            "text": "I will keep exploring.",
+            "next": "end"
+          }
+        ],
+        "effects": []
+      },
+      "wayfinding": {
+        "text": "Look at the crossings, directions and space people share. Clear markings help someone find their way without stopping in everyone else’s path. A considerate ride matters more than a fast one.",
+        "choices": [
+          {
+            "text": "How do you know what people need?",
+            "next": "counts"
+          },
+          {
+            "text": "Who works on the city links?",
+            "next": "connections"
+          }
+        ],
+        "effects": []
+      },
+      "counts": {
+        "text": "Counters turn the stream of walkers and riders into useful information. That helps when we discuss crossings and future connections. The trail should work for everyday journeys as well as a weekend ride.",
+        "choices": [
+          {
+            "text": "And the partnerships?",
+            "next": "partnerships"
+          },
+          {
+            "text": "Thanks, Ty.",
+            "next": "end"
+          }
+        ],
+        "effects": []
+      },
+      "partnerships": {
+        "text": "Sometimes progress starts with a simple conversation: could trail users share a parking lot, or find a restroom at an open business? Working together can make a route feel like part of the community.",
+        "choices": [
+          {
+            "text": "Who works on the city links?",
+            "next": "connections"
+          },
+          {
+            "text": "Thanks for the trail.",
+            "next": "end"
+          }
+        ],
+        "effects": []
+      },
+      "connections": {
+        "text": "Calin works on the City of Greenville’s projects. I work on the county’s greenways. A useful ride should feel connected even when several organizations helped build it. You can meet him near the Honor Tower approach here in Unity Park.",
+        "choices": [
+          {
+            "text": "I will say hello.",
+            "next": "end"
+          },
+          {
+            "text": "One more thing about wayfinding.",
+            "next": "wayfinding"
+          }
+        ],
+        "effects": []
+      },
+      "end": {
+        "text": "Enjoy the next stretch—and leave room for the next person.",
+        "choices": [],
+        "effects": []
+      }
+    }
+  },
+  "calin_owens": {
+    "start": "start",
+    "nodes": {
+      "start": {
+        "text": "I’m Calin, a City of Greenville capital projects manager. Let’s look at how the trail connects.",
+        "choices": [
+          {
+            "text": "Where do new links come from?",
+            "next": "space"
+          },
+          {
+            "text": "Why build small pieces?",
+            "next": "pieces"
+          }
+        ],
+        "effects": [
+          "set_flag:met_calin_owens"
+        ]
+      },
+      "space": {
+        "text": "Old rail corridors gave the network a useful start, but we cannot count on another one everywhere. We look at streets, sidewalks and development sites to find practical space for shared-use connections.",
+        "choices": [
+          {
+            "text": "How does that become a network?",
+            "next": "pieces"
+          },
+          {
+            "text": "What makes a link useful?",
+            "next": "everyday"
+          }
+        ],
+        "effects": []
+      },
+      "pieces": {
+        "text": "A short path can look isolated at first. It may be the piece the next project needs. The important part is keeping a plan for how those pieces will meet.",
+        "choices": [
+          {
+            "text": "What should I notice at this junction?",
+            "next": "look"
+          },
+          {
+            "text": "How do the city and county fit together?",
+            "next": "team"
+          }
+        ],
+        "effects": []
+      },
+      "look": {
+        "text": "From a rider’s view, is it clear where this path goes? Can you see how it meets the main trail? Step aside before you stop for a picture so the route stays open.",
+        "choices": [
+          {
+            "text": "Who is the connection for?",
+            "next": "everyday"
+          },
+          {
+            "text": "I have something to look for now.",
+            "next": "end"
+          }
+        ],
+        "effects": []
+      },
+      "everyday": {
+        "text": "Commuting, a shop trip, seeing someone across town—those everyday journeys matter too. A good route should help different people reach places, not just draw a nice line on a map.",
+        "choices": [
+          {
+            "text": "What question starts a project?",
+            "next": "question"
+          },
+          {
+            "text": "How do the city and county fit together?",
+            "next": "team"
+          }
+        ],
+        "effects": []
+      },
+      "team": {
+        "text": "Ty focuses on the county’s greenways; I work with the city’s projects. People need a route that makes sense all the way through. That is a good reason to keep talking and planning together.",
+        "choices": [
+          {
+            "text": "What question starts a project?",
+            "next": "question"
+          },
+          {
+            "text": "Thanks for explaining.",
+            "next": "end"
+          }
+        ],
+        "effects": []
+      },
+      "question": {
+        "text": "Someone has to ask where the walking and biking connection goes. Sometimes asking that question early is what makes room for a useful path in a project.",
+        "choices": [
+          {
+            "text": "I will keep my eyes open.",
+            "next": "end"
+          }
+        ],
+        "effects": []
+      },
+      "end": {
+        "text": "Thanks for looking closely. Good connections start with noticing how people get around.",
+        "choices": [],
         "effects": []
       }
     }

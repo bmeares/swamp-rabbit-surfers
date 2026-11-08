@@ -71,9 +71,15 @@ func mission_gift(id: String):
 	if id in config().gifts: grant(config().prefix + "_mission_" + id)
 
 func _apply_capacity(fill_new := false):
-	var p = main.me() if main else null
-	if p and p.get("stamina_rings") != null:
-		var rings := 1 + count()
+	if main == null: return
+	var coop: Node = main.get("coop")
+	var host_count := count()
+	for p in PARTY.riders(main):
+		if not is_instance_valid(p) or p.get("stamina_rings") == null: continue
+		var round_stats: Variant = p.get("party_stats")
+		if round_stats is Dictionary and not round_stats.is_empty(): continue
+		var total: int = coop.powerup_count(p, "rabbit_tails", host_count) if coop else host_count
+		var rings := 1 + clampi(total, 0, CAP)
 		if p.stamina_rings != rings:
 			# Keep the energy already stored and fill the newly earned ring.
 			if fill_new: p.stamina = clampf((p.stamina * p.stamina_rings + maxi(0, rings - p.stamina_rings)) / rings, 0.0, 1.0)

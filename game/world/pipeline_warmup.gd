@@ -39,6 +39,7 @@ static func _isolate_node(node: Node, saved: Array, samples: Node = null) -> voi
 		# Preserve local visibility, including geometry below a hidden parent.
 		# Weak references also allow streaming to retire nodes while we prepare.
 		saved.append(weakref(node))
+		node.set_meta("party_warmup_visible",true)
 		node.visible = false
 
 static func _isolate_geometry(root: Node, samples: Node = null) -> Array:
@@ -51,7 +52,11 @@ static func _isolate_geometry(root: Node, samples: Node = null) -> Array:
 static func _restore_geometry(saved: Array) -> void:
 	for ref: WeakRef in saved:
 		var node = ref.get_ref()
-		if is_instance_valid(node) and not node.is_queued_for_deletion(): node.visible = true
+		if is_instance_valid(node) and not node.is_queued_for_deletion():
+			var lease: Dictionary=node.get_meta("party_race_visual_lease",{})
+			var hidden: bool=lease.get("kind","")=="hide" and lease.get("owner") is WeakRef and is_instance_valid(lease.owner.get_ref())
+			node.visible=not hidden
+			node.remove_meta("party_warmup_visible")
 
 static func _copy_camera_view(camera: Camera3D, previous: Camera3D) -> void:
 	# Keep the real rendering features and viewing distance. A different camera

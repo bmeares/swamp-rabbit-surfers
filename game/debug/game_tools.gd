@@ -133,7 +133,6 @@ func jump_mission(id: String, step := -1) -> String:
  c.close_talk()
  if main.world_missions:
   main.world_missions.arena.cancel()
-  main.world_missions.cleanup_game.clear()
   main.world_missions._cancel_session(false)
   main.world_missions._last_route = ""
  if main.lifestyle:

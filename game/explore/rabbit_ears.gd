@@ -148,12 +148,23 @@ func hidden_pos(e: Dictionary) -> Vector3:
 		return main.ground(Vector2(float(p[0]), float(p[2])))
 	return Vector3(float(p[0]), float(p[1]), float(p[2]))
 
+func _apply_capacity():
+	if main == null: return
+	var coop: Node = main.get("coop")
+	var host_count := count()
+	for rider in PARTY.riders(main):
+		if not is_instance_valid(rider) or rider.get("air_hops_max") == null: continue
+		# Match loadouts own their budget; Story resumes from the saved collection afterward.
+		var round_stats: Variant = rider.get("party_stats")
+		if round_stats is Dictionary and not round_stats.is_empty(): continue
+		var total: int = coop.powerup_count(rider, "rabbit_ears", host_count) if coop else host_count
+		rider.air_hops_max = clampi(total, 0, TOTAL)
+
 func _physics_process(dt: float):
 	_t += dt
+	_apply_capacity()
 	var p: Node3D = main.me() if main else null
 	if p == null: return
-	if p.get("air_hops_max") != null:
-		p.air_hops_max = count()
 	if p != _rider:
 		_rider = p
 		if p.has_signal("air_hopped"):

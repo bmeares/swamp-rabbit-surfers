@@ -1569,7 +1569,7 @@
       "id": "q_steve_concert",
       "giver": "steve_eager",
       "title": "Greenville Takes the Stage",
-      "description": "Rehearse Steve's music for Fall for Greenville. Play through the song and reach the note goal shown on the track (40% of the cues on Easy), then return to Steve. Retries are free.",
+      "description": "Rehearse Steve’s music, buy a Rabbit power-up in Reedy Rides’ Gear tab, then return to Steve. Earlier power-up purchases count. Retries are free.",
       "steps": [
         {
           "type": "concert",
@@ -1582,6 +1582,12 @@
             "url": "https://www.peacecenter.org/news/detail/the-td-stage-at-the-peace-center-is-the-place-to-be-this-summer",
             "cards": []
           }
+        },
+        {
+          "type": "purchase_powerup",
+          "place": "story:reedy_rides",
+          "label": "Buy Ears, Tails, or Legs from Reedy Rides",
+          "brief": "Open Pause, choose Reedy Rides, then buy a Rabbit power-up in Gear. Your earlier purchase counts too."
         },
         {
           "type": "talk_to",
@@ -1671,6 +1677,7 @@
           "yaw_deg": 0,
           "radius": 30,
           "style": "balloon",
+          "spread": 1.2,
           "item": "pennant",
           "item_name": "pennants",
           "course": [
@@ -1835,47 +1842,19 @@
     {
       "id": "q_mary_parade",
       "giver": "mary_mcgowan",
-      "title": "Ride for Everyone",
-      "description": "Ride with Santa in Mary's community Christmas parade and put on a trick show down Main Street. Chain different tricks to build your combo and the crowd's cheer, reach the points goal, then talk to Mary to unlock wheelies, twirls and backward skating.",
+      "title": "Bike Valet",
+      "description": "Help Mary run the festival bike valet under the S Main Street bridge in Falls Park. Collect tagged bikes, park them in any open rack, then return the right bikes when their owners come back. Keep the queues moving before patience runs out.",
       "steps": [
         {
-          "type": "parade",
-          "place": "story:parade_start",
-          "label": "Join the Christmas trick parade",
-          "lore": {
-            "title": "The poinsettia's namesake",
-            "text": "Greenville's statue of Joel Roberts Poinsett honors the first U.S. minister to Mexico (1825–1829). The red winter plant named for him reached the United States in 1828.",
-            "source": "HMdb · Joel Roberts Poinsett, 1779–1851",
-            "url": "https://www.hmdb.org/m.asp?m=9187",
-            "cards": [
-              "lore_poinsett"
-            ]
-          }
-        },
-        {
-          "type": "parade",
-          "place": "story:parade_start",
-          "label": "Join the Christmas trick parade",
+          "type": "valet",
+          "place": "story:bike_valet",
+          "label": "Help at the festival bike valet",
           "lore": {
             "title": "Bikeshare, 2013",
             "text": "Greenville B-cycle launched in March 2013 with 10 stations and 50 bikes, run by Upstate Forever with the Greenville Health System. The City took it over in late 2019.",
             "source": "Upstate Forever · Bikeshare moves to the City of Greenville",
             "url": "https://www.upstateforever.org/news/upstate-forever-will-transfer-bikeshare-operations-to-the-city-of-greenville-in-late-2019",
             "cards": []
-          }
-        },
-        {
-          "type": "parade",
-          "place": "story:parade_start",
-          "label": "Join the Christmas trick parade",
-          "lore": {
-            "title": "A trail that grew",
-            "text": "The Swamp Rabbit Trail opened in 2009 as a greenway of about nine miles. The main trail now runs about 22 miles and sees more than half a million users a year.",
-            "source": "SCETV · The Prisma Health Swamp Rabbit Trail",
-            "url": "https://scetv.org/stories/2020/scoop-prisma-health-swamp-rabbit-trail-greenville-county",
-            "cards": [
-              "lore_srt_opening"
-            ]
           }
         },
         {
@@ -1901,8 +1880,9 @@
       "reward_unlocks": [
         "helmet_falls_mist"
       ],
-      "completed_line": "The parade's over and it was wonderful. That mission is complete. Ride the scooter proud!",
-      "chapter": 4
+      "completed_line": "Every bike is back with its owner. Thanks for keeping the festival rolling! Enjoy your scooter.",
+      "chapter": 4,
+      "save_compatibility": "Legacy quest ID retained so completed chapters and later prerequisites survive the replacement."
     },
     {
       "id": "q_tima_daycare",
@@ -2072,9 +2052,9 @@
               "hold_seconds": 1.0
             },
             {
-              "place": "story:parade_start",
-              "label": "Tell Mary at the Bike Walk Greenville float",
-              "note": "Mary's rolling the float down to the river.",
+              "place": "story:bike_valet",
+              "label": "Tell Mary at the Bike Walk Greenville valet",
+              "note": "Mary is organizing the festival bike valet beside the trail.",
               "radius": 10.0,
               "hold_seconds": 1.0
             },
@@ -4063,80 +4043,45 @@
     {
       "id": "q_world_cleanville",
       "giver": "tima_belge",
-      "title": "Make Greenville Cleanville",
+      "title": "Unity Park Welcome Walk",
       "region": "Unity Park",
-      "duration": "8–15 min",
+      "duration": "4–8 min",
       "reward_bucks": 450,
-      "description": "Help Tina get Unity Park ready for families before Fall for Greenville. Bag litter at three short outdoor stops, leave the paths clean, and earn a reusable trail flask.",
-      "intro": "Tina holds up a pair of gloves. “Before we invite every family in town, let's make this somewhere they feel welcome. Three little stops, one much nicer afternoon.”",
-      "outro": "Tina ties the last bag. “That's twelve fewer things between a family and a nice walk.” Your Swamp Rabbit Trail Flask restores energy 20% faster. The festival now has a clean welcome route.",
+      "description": "Explore three family-friendly corners of Unity Park with Tina, learn their history, and earn a reusable trail flask.",
+      "intro": "Tina unfolds a little park map. “A good welcome starts with knowing your way around. Find the picnic path, playground approach, and neighborhood connection, then tell me which stop you liked best.”",
+      "outro": "Tina marks the three stops on the map. “Now you can help the next family find their way.” Your Swamp Rabbit Trail Flask restores energy 20% faster.",
       "souvenir": {
         "id": "souvenir_cleanville_kit",
-        "name": "Make Greenville Cleanville Keepsake",
-        "description": "Tina ties the last bag. “That's twelve fewer things between a family and a nice walk.” Your Swamp Rabbit Trail Flask restores energy 20% faster. The festival now has a clean welcome route."
+        "name": "Unity Park Welcome Map",
+        "description": "A pocket map of three welcoming corners of Unity Park, with notes from Tina."
       },
       "sources": [
         {
           "title": "City of Greenville · Get Involved",
           "url": "https://www.greenvillesc.gov/get-involved",
-          "note": "City volunteer opportunities inspire the setting. Fall for Greenville is a real festival; Cleanville and the volunteer prep for it are fictional game content, not official city or festival programs."
+          "note": "City volunteer opportunities inspire this fictional park welcome walk, not an official city or festival program."
         }
       ],
       "steps": [
         {
-          "type": "service",
-          "activity": "cleanup",
+          "type": "go_to",
           "place": "story:world_cleanville_picnic",
-          "label": "Bag the picnic wrappers",
+          "label": "Find the picnic path",
           "mode": "walk",
-          "litter": [
-            [
-              0,
-              0
-            ],
-            [
-              2,
-              1
-            ],
-            [
-              -2,
-              2
-            ]
-          ],
-          "brief": "Walk beside each visible litter piece and Use to pick it up. The next piece is marked. Each bagged piece disappears; your progress saves.",
           "lore": {
             "title": "From landfill to lawn",
             "text": "Parts of old Mayberry Park were once given over to a landfill, trash incinerators and garbage-truck parking. Today's clean lawns here are part of a long-promised return.",
             "source": "Reader's Digest · How Unity Park heals a decades-old injustice",
             "url": "https://rd.com/?p=1855628",
             "cards": []
-          }
+          },
+          "guide": "trail"
         },
         {
-          "type": "service",
-          "activity": "cleanup",
+          "type": "go_to",
           "place": "story:world_cleanville_play",
-          "label": "Clear the playground approach",
+          "label": "Visit the playground approach",
           "mode": "walk",
-          "litter": [
-            [
-              0,
-              0
-            ],
-            [
-              2,
-              -1
-            ],
-            [
-              -2,
-              2
-            ],
-            [
-              1,
-              3
-            ]
-          ],
-          "brief": "Walk beside each visible litter piece and Use to pick it up. The next piece is marked. Each bagged piece disappears; your progress saves.",
           "lore": {
             "title": "Built for children",
             "text": "Mayberry Park opened in 1925 on 15 acres the city bought for Black children, who were barred from Greenville's segregated parks. The Sterling High Tigers practiced here.",
@@ -4145,37 +4090,14 @@
             "cards": [
               "lore_mayberry"
             ]
-          }
+          },
+          "guide": "trail"
         },
         {
-          "type": "service",
-          "activity": "cleanup",
+          "type": "go_to",
           "place": "story:world_cleanville_finish",
-          "label": "Finish the neighborhood welcome path",
+          "label": "Explore the neighborhood connection",
           "mode": "walk",
-          "litter": [
-            [
-              0,
-              0
-            ],
-            [
-              2,
-              1
-            ],
-            [
-              -2,
-              2
-            ],
-            [
-              1,
-              -3
-            ],
-            [
-              -3,
-              -1
-            ]
-          ],
-          "brief": "Walk beside each visible litter piece and Use to pick it up. The next piece is marked. Each bagged piece disappears; your progress saves.",
           "lore": {
             "title": "Clean water",
             "text": "After the 1996 diesel spill, Colonial Pipeline pleaded guilty in 1999 and paid a then-record $7 million Clean Water Act fine.",
@@ -4184,12 +4106,13 @@
             "cards": [
               "lore_reedy_spill"
             ]
-          }
+          },
+          "guide": "trail"
         },
         {
           "type": "talk_to",
           "npc": "tima_belge",
-          "hint": "Return to Tina with the three tied bags for your flask and volunteer keepsake.",
+          "hint": "Return to Tina for your trail flask and welcome map.",
           "lore": {
             "title": "Where the sediment went",
             "text": "Downstream, Lake Conestee formed behind a mill dam built around 1892. Sediment from upstream filled most of its 130 acres; it is now Conestee Nature Preserve.",
@@ -4210,7 +4133,7 @@
         "perk_trail_flask"
       ],
       "story_arc": "A City Worth Showing Up For",
-      "completed_line": "The trail is cleaner and the bags are tied. That mission is complete — thank you!",
+      "completed_line": "You explored the Unity Park welcome route. Thanks for helping visitors find their way!",
       "requires_all": [
         "q_tima_daycare"
       ]
@@ -4218,60 +4141,31 @@
     {
       "id": "q_world_springer_cleanup",
       "giver": "cameron_campbell",
-      "title": "Clean Through the Tunnel",
+      "title": "Through the Tunnel",
       "region": "Springer Street Tunnel",
-      "duration": "6–12 min",
+      "duration": "4–8 min",
       "reward_bucks": 400,
-      "description": "Cameron needs the Springer Street Tunnel ready for Fall for Greenville walkers. Bag the litter at both tunnel mouths on the Swamp Rabbit Trail, photograph the tunnel, then report back to Cameron at Court Square.",
-      "intro": "Cameron Campbell pulls on a pair of work gloves. “The Springer Street Tunnel takes the Swamp Rabbit Trail under Church Street, and lots of Fall for Greenville walkers will come through it. Let's make both ends something we're proud of.”",
-      "outro": "Cameron checks the last box on the clipboard. “Clean at both ends. That's the first thing a visitor notices and the last thing they remember.” The tunnel is ready for the festival.",
+      "description": "Follow the Swamp Rabbit Trail through the Springer Street Tunnel. Find both entrances, frame a tunnel postcard, and share it with Cameron at Court Square.",
+      "intro": "Cameron points to the trail map. “The Springer Street Tunnel connects a lot of everyday journeys. Find both entrances, then bring back a postcard that shows how the trail runs through it.”",
+      "outro": "Cameron adds your postcard to the map. “One little connection makes a much bigger journey possible.” The tunnel route is ready to share.",
       "souvenir": {
         "id": "souvenir_springer_grabber",
-        "name": "Springer Street Litter Grabber",
-        "description": "A litter grabber with a Swamp Rabbit Trail sticker. Both tunnel mouths are clean, and the next walker through will notice."
+        "name": "Springer Street Trail Postcard",
+        "description": "Your postcard of the trail connection beneath Church Street, marked on a pocket route map."
       },
       "sources": [
         {
           "title": "Greenville County Rec · Prisma Health Swamp Rabbit Trail",
           "url": "https://greenvillerec.com/swamprabbit/",
-          "note": "The Swamp Rabbit Trail passes through the Springer Street Tunnel under Church Street. The cleanup is a fictional game activity, not an official city or Fall for Greenville program."
+          "note": "The Swamp Rabbit Trail passes through the Springer Street Tunnel under Church Street. This postcard walk is fictional game content, not an official city or festival program."
         }
       ],
       "steps": [
         {
-          "type": "service",
-          "activity": "cleanup",
+          "type": "go_to",
           "place": "story:springer_east_mouth",
-          "label": "Clean the east tunnel mouth",
+          "label": "Find the east tunnel entrance",
           "mode": "walk",
-          "litter": [
-            [
-              -6.5,
-              -2.5
-            ],
-            [
-              -4.1,
-              -0.5
-            ],
-            [
-              -0.6,
-              -1.3
-            ],
-            [
-              1.5,
-              1.7
-            ],
-            [
-              5.0,
-              0.9
-            ],
-            [
-              7.4,
-              2.9
-            ]
-          ],
-          "litter_base": 4,
-          "brief": "Walk beside each visible litter piece and Use to pick it up. The next piece is marked. Each bagged piece disappears; your progress saves.",
           "lore": {
             "title": "Trail Town",
             "text": "The Swamp Rabbit Trail opened in 2009 as a greenway of about nine miles on the old rail bed. It has grown a lot since, and riders now roll right through downtown Travelers Rest, past its shops and cafes.",
@@ -4280,46 +4174,14 @@
             "cards": [
               "lore_srt_opening"
             ]
-          }
+          },
+          "guide": "trail"
         },
         {
-          "type": "service",
-          "activity": "cleanup",
+          "type": "go_to",
           "place": "story:springer_west_mouth",
-          "label": "Clean the west tunnel mouth",
+          "label": "Walk through to the west entrance",
           "mode": "walk",
-          "litter": [
-            [
-              5.1,
-              2.0
-            ],
-            [
-              4.1,
-              0.5
-            ],
-            [
-              1.9,
-              1.8
-            ],
-            [
-              0.9,
-              0.4
-            ],
-            [
-              -0.1,
-              -1.1
-            ],
-            [
-              -2.2,
-              0.2
-            ],
-            [
-              -3.2,
-              -1.3
-            ]
-          ],
-          "litter_base": 5,
-          "brief": "Walk beside each visible litter piece and Use to pick it up. The next piece is marked. Each bagged piece disappears; your progress saves.",
           "lore": {
             "title": "Haynie-Sirrine",
             "text": "Haynie-Sirrine is a neighborhood of small houses near Sirrine Stadium, just south of downtown.",
@@ -4328,12 +4190,13 @@
             "cards": [
               "lore_haynie"
             ]
-          }
+          },
+          "guide": "trail"
         },
         {
           "type": "photo",
           "place": "springer_street_tunnel",
-          "hint": "Photograph the clean tunnel from the trail.",
+          "hint": "Photograph the tunnel from the trail.",
           "lore": {
             "title": "The Swamp Rabbit Line",
             "text": "The trail follows a railroad begun in 1888 as the Carolina, Knoxville and Western and later called the Greenville and Northern. Locals nicknamed its bouncy little trains the Swamp Rabbit, and the trail kept the name.",
@@ -4365,7 +4228,7 @@
       "requires": "q_mike_pizza",
       "unlock": "souvenir_springer_grabber",
       "story_arc": "A City Worth Showing Up For",
-      "completed_line": "Both ends of the Springer Street Tunnel are clean. That mission is complete. Thank you!"
+      "completed_line": "You found both tunnel entrances and brought back a postcard. Thanks for sharing the route!"
     },
     {
       "id": "q_world_reedy_relay",
@@ -4647,6 +4510,38 @@
       ],
       "story_arc": "A City Worth Showing Up For",
       "completed_line": "You stepped up to the plate and made contact. That clinic is complete — your name's on the board."
+    },
+    {
+      "id": "q_ty_trail_connections",
+      "giver": "ty_houck",
+      "title": "Read the Network",
+      "description": "Visit the Spinks Bridge land approach, save a postcard of the Honor Tower path connection, and compare notes with Calin and Ty about everyday trail journeys.",
+      "requires": "q_mike_pizza",
+      "reward_bucks": 60,
+      "unlock": null,
+      "steps": [
+        {
+          "type": "go_to",
+          "place": "story:ty_trail_wayfinding",
+          "hint": "Visit the land approach beside Spinks Bridge. You do not need to ride onto the bridge."
+        },
+        {
+          "type": "photo",
+          "place": "story:calin_trail_connection",
+          "hint": "Look at where the Honor Tower park path joins the trail. Step clear of passing riders before taking the picture."
+        },
+        {
+          "type": "talk_to",
+          "npc": "calin_owens"
+        },
+        {
+          "type": "talk_to",
+          "npc": "ty_houck"
+        }
+      ],
+      "intro": "Ty gestures toward the park paths. “A trail is useful when the connections make sense. Look at the Spinks Bridge approach, save a picture of the path near Honor Tower, and ask Calin what makes a link useful. Then come tell me what you noticed.”",
+      "completed_line": "You followed a connection, looked at it from a rider’s point of view, and talked it through with both the city and county sides. Thanks for taking the time to notice how the network fits together!",
+      "_source": "Original optional game interaction; professional themes paraphrased from Road Guy Rob rgr.webm02:38–05:53,08:42–11:04 and16:38–17:36. No litter collection, construction promise or invented personal biography."
     }
   ]
 }

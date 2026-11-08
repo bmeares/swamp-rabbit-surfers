@@ -2093,5 +2093,68 @@
   "tp": -11.3,
   "gain_db": 0.0,
   "loop": false
+ },
+ "party_race_boost": {
+  "source": "Original deterministic b87 racing cue; tools/audio/build_party_b87.py",
+  "ch": 1,
+  "secs": 0.65,
+  "lufs": -24.0,
+  "tp": -16.0,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_race_launch": {
+  "source": "Original deterministic b87 racing cue; tools/audio/build_party_b87.py",
+  "ch": 1,
+  "secs": 0.65,
+  "lufs": -25.0,
+  "tp": -17.5,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_race_hit": {
+  "source": "Original deterministic b87 racing cue; tools/audio/build_party_b87.py",
+  "ch": 1,
+  "secs": 0.65,
+  "lufs": -22.9,
+  "tp": -11.6,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_race_guard": {
+  "source": "Original deterministic b87 racing cue; tools/audio/build_party_b87.py",
+  "ch": 1,
+  "secs": 0.8,
+  "lufs": -25.0,
+  "tp": -11.5,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_race_pickup": {
+  "source": "Original deterministic b87 racing cue; tools/audio/build_party_b87.py",
+  "ch": 1,
+  "secs": 0.8,
+  "lufs": -24.9,
+  "tp": -11.3,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_race_lap": {
+  "source": "Original deterministic b87 racing cue; tools/audio/build_party_b87.py",
+  "ch": 1,
+  "secs": 1.15,
+  "lufs": -22.9,
+  "tp": -11.4,
+  "gain_db": 0.0,
+  "loop": false
+ },
+ "party_blaster_pew": {
+  "source": "Original deterministic b87 racing cue; tools/audio/build_party_b87.py",
+  "ch": 1,
+  "secs": 0.55,
+  "lufs": -23.0,
+  "tp": -15.2,
+  "gain_db": 0.0,
+  "loop": false
  }
 }

@@ -1102,7 +1102,7 @@ func _lean_step(dt: float) -> float:
 	_lean_yaw_last = rotation.y
 	var want := 0.0
 	if FEEL_ON and LEAN_MAX.has(mode) and not parked and knock_t <= 0.0 and not air_tricks:
-		var cap := deg_to_rad(float(LEAN_MAX[mode]))
+		var cap := deg_to_rad(float(LEAN_MAX[mode]) * (1.5 if party_stats.get("racing",false) and not FEEL.reduce_motion() else 1.0))
 		want = clampf(atan(speed * clampf(yaw_rate, -4.0, 4.0) / GRAVITY), -cap, cap)
 	lean = lerpf(lean, want, 1.0 - exp(-LEAN_RATE * dt))
 	return lean
@@ -1225,6 +1225,19 @@ func _mode_input(dt: float):
 
 const ROLLING = preload("res://player/rolling.gd")
 var _board_push_phase := 0.0
+var _arena_walk_held := false
+var _arena_walk_scheme := false
+
+func _arena_walk_controls(overview: bool, stick: Vector2) -> bool:
+	# An automatic camera fallback must not reinterpret a held movement gesture.
+	# Choose the new view's controls when the player next releases the stick.
+	if stick.length_squared() < .01:
+		_arena_walk_held = false
+		_arena_walk_scheme = overview
+	elif not _arena_walk_held:
+		_arena_walk_held = true
+		_arena_walk_scheme = overview
+	return _arena_walk_scheme
 
 static func drive_acceleration(id: String, accel: float, input: float, current: float, target: float) -> float:
 	# Wheels coast on release; the rolling step applies slope gravity separately.
@@ -1288,8 +1301,14 @@ func _drive(dt):
 		throttle = axes.length()
 		steer = 0.0
 	var arena_walk := false
-	if not fps_walk and mode == "walk" and party and party.get("_arena_camera") and party._arena_camera.enabled():
-		arena_walk = true
+	if not fps_walk and mode == "walk" and not party_stats.is_empty() and party and is_instance_valid(party.get("_arena_camera")):
+		var overview: bool = party._arena_camera.enabled()
+		# Bot steering already resolves the active view afresh at each AI tick.
+		arena_walk = overview if get_meta("party_bot", false) else _arena_walk_controls(overview, Vector2(steer, -throttle))
+	else:
+		_arena_walk_held = false
+		_arena_walk_scheme = false
+	if arena_walk:
 		var direction: Vector3 = party._arena_camera.walk_direction(Vector2(_iax("move_left", "move_right"), -throttle))
 		throttle = direction.length()
 		steer = 0.0
@@ -1307,8 +1326,12 @@ func _drive(dt):
 	var ready := sprint_ready()
 	var sprint_input := _sprint_input(dt)  # update the toggle latch even while exhaustion blocks sprinting
 	sprinting = ready and mode in SPRINT_MODES and sprint_input and throttle > 0.1 and (stamina > 0.0 or free_play_boost())
-	var drain: float = STAMINA_DRAIN * (gear_walk_endurance if mode == "walk" else 0.75 * gear_endurance) * (0.0 if free_play_boost() else 1.0)
-	stamina = clampf(stamina + (-drain if sprinting else STAMINA_REGEN * regen_mult * gear_regen) * dt / stamina_rings, 0.0, 1.0)
+	var match_loadout := not party_stats.is_empty()
+	var endurance: float = (1.0 if match_loadout else gear_walk_endurance) if mode == "walk" else .75 * (1.0 if match_loadout else gear_endurance)
+	var recovery: float = 1.0 if match_loadout else regen_mult * gear_regen
+	var capacity: int = 1 if match_loadout else maxi(1,stamina_rings)
+	var drain: float = STAMINA_DRAIN * endurance * (0.0 if free_play_boost() else 1.0)
+	stamina = clampf(stamina + (-drain if sprinting else STAMINA_REGEN * recovery) * dt / capacity, 0.0, 1.0)
 	# Party supplies balanced ride stats, but sprint is still a real input ability.
 	# Exploration equipment bonuses stay outside matches; rocket sweeps stay bounded.
 	var top: float = m.speed * (1.0 if party_stats.get("racing",false) else sprint_mult(mode, sprinting)) * (1.0 if not party_stats.is_empty() else speed_mult * gear_speed)
@@ -1423,18 +1446,18 @@ func _drive(dt):
 	# Recover only a rider who keeps asking to move but makes almost no ground
 	# progress. Standing still, waiting at a stop, or pausing never arms it.
 	var moved_mps: float = Vector2(global_position.x - move_from.x, global_position.z - move_from.z).length() / maxf(dt, 0.001)
-	if mode != "jetpack" and absf(throttle) > 0.35 and absf(speed) > 0.5 and grounded() and moved_mps < maxf(0.15, absf(speed) * 0.08):
+	if not party_stats.get("racing",false) and mode != "jetpack" and absf(throttle) > 0.35 and absf(speed) > 0.5 and grounded() and moved_mps < maxf(0.15, absf(speed) * 0.08):
 		_blocked_move_s += dt
 	else:
 		_blocked_move_s = 0.0
 	# b47 GEOMETRY: a rider wedged between colliders off the ground (hung on a ledge, a gap between two buildings): not on
 	# a floor, not jetting or flying, not swimming or gliding, and neither falling nor moving for 1.5 s.
-	if mode not in ["jetpack", "plane"] and not grounded() and absf(global_position.y - move_from.y) < 0.002 \
+	if not party_stats.get("racing",false) and mode not in ["jetpack", "plane"] and not grounded() and absf(global_position.y - move_from.y) < 0.002 \
 			and Vector2(global_position.x - move_from.x, global_position.z - move_from.z).length() < 0.004 and not _ix_air_mode():
 		_hung_s += dt
 	else:
 		_hung_s = 0.0
-	if _blocked_move_s >= 2.0 or _hung_s >= 1.5:
+	if not party_stats.get("racing",false) and (_blocked_move_s >= 2.0 or _hung_s >= 1.5):
 		var hung := _hung_s >= 1.5
 		_blocked_move_s = 0.0
 		_hung_s = 0.0
@@ -1509,7 +1532,7 @@ func _move_with_curb_step(dt: float, was_on_floor: bool) -> void:
 # a parked car stops you at its surface, a moving car shoves you aside; speed into the obstacle is cut.
 func _push_out():
 	var cr := get_node_or_null("/root/Crowd")
-	if cr == null or not cr.has_method("push_out") or mode == "plane":
+	if cr == null or not cr.has_method("push_out") or mode == "plane" or party_stats.get("racing",false):
 		return
 	# Each obstacle checks its actual world height, including over/underpasses.
 	var r: float = 0.35 if mode in ["walk", "jetpack"] else (0.8 if mode == "trishaw" else 0.5)
@@ -1542,7 +1565,7 @@ static func _bus_box_out(p: Vector2, r: float, c: Vector2, yaw: float, half: Vec
 	return rt * signf(l.x if l.x != 0.0 else 1.0) * px if px < py else fw * signf(l.y if l.y != 0.0 else 1.0) * py
 
 func _bus_push():
-	if mode == "plane":
+	if mode == "plane" or party_stats.get("racing",false):
 		return
 	var m := get_node_or_null("/root/Main")
 	var ct = m.get("content") if m else null
@@ -1812,6 +1835,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 	if is_inside_tree() and cam_pivot.is_finite():  # b36: a non-finite ground under a carrier must not spam ray warnings
 		var q := PhysicsRayQueryParameters3D.create(cam_pivot, cam_pivot + dir * (_cam_dist + 0.3))
 		q.collision_mask &= ~1024 # Ball-only arena nets do not obstruct player cameras.
+		if party_stats.get("racing",false): q.collision_mask &= ~16384 # Track safety rails must not shorten the chase camera.
 		q.exclude = [get_rid()]
 		var hole_rid: RID = _passive.hole_terrain_rid(_terrain, cam_pivot, q.to) if _passive else RID()
 		if not hole_rid.is_valid() and _falls_hole_terrain_rid.is_valid(): hole_rid = _falls_hole_terrain_rid  # b40 MOVE: the rider's near-hole exception covers the arm too
@@ -1925,8 +1949,9 @@ func _fly(dt):
 var floor_y := 0.0  # plane: height of the last ground contact, for the "airborne" test
 
 func sprint_ready() -> bool:
-	if stamina * stamina_rings <= 0.001: sprint_exhausted = true
-	if stamina * stamina_rings >= 0.5: sprint_exhausted = false
+	var capacity: int = 1 if not party_stats.is_empty() else maxi(1,stamina_rings)
+	if stamina * capacity <= 0.001: sprint_exhausted = true
+	if stamina * capacity >= 0.5: sprint_exhausted = false
 	return not sprint_exhausted or free_play_boost()
 
 # b40: Settings > Sprint Hold / Toggle (player/feel_prefs.gd). Toggle: one press starts, the next press, letting go of
@@ -2074,6 +2099,9 @@ func _animate(dt):
 		var bank := -clampf(jet_strafe / 7.0, -1.0, 1.0) * 0.22 if mode == "jetpack" else _lean_step(dt)
 		# visual's -Z is forward; negative local X pitches the rider's head/chest into flight.
 		var pitch := -clampf(_jet_push / JET_FWD, 0.0, 1.0) * deg_to_rad(78.0) if mode == "jetpack" else 0.0
+		if party_stats.get("racing",false) and not FEEL.reduce_motion():
+			# Anticipate takeoff and settle nose-first before the existing landing spring.
+			pitch=-clampf(velocity.y*.026,-.20,.22) if not grounded() else -clampf(absf(speed)-14,0,8)*.009
 		visual.rotation.z = lerpf(visual.rotation.z, bank, clampf(dt * 5.0, 0.0, 1.0))
 		visual.rotation.x = lerpf(visual.rotation.x, pitch, clampf(dt * 5.0, 0.0, 1.0))
 	var actual := get_real_velocity()

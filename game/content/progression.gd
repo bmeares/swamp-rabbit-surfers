@@ -29,6 +29,7 @@ var _tick := 0.0
 var _slow := 0.0
 var _save_t := 0.0
 var _last_pos := Vector3.INF
+var _party_clock := -1.0
 var _content_buff_seen := 0.0
 var _trick_seen := -1
 var _postcards_seen := -1
@@ -416,6 +417,16 @@ func buff_rows() -> Array:
 func _process(dt: float):
 	var m := main()
 	if m == null: return
+	if preload("res://party/input_guard.gd").competition_active(m):
+		if _party_clock < 0.0: _party_clock = float(m.clock)
+		if is_instance_valid(_toast): _toast.hide()
+		_last_pos = Vector3.INF
+		return
+	if _party_clock >= 0.0:
+		var paused_for := maxf(0.0,float(m.clock)-_party_clock)
+		for group in buffs: buffs[group].until = float(buffs[group].until) + paused_for
+		if is_instance_valid(_toast): _toast.show()
+		_party_clock = -1.0
 	var p = m.me()
 	if p == null: return
 	if m.menus and m.menus.title_ui: return

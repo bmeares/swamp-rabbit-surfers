@@ -361,7 +361,7 @@
     "note": "Authored outdoor game stop; fictional volunteer activity, not a surveyed public amenity."
   },
   "world_cleanville_picnic": {
-    "name": "Cleanville · picnic path",
+    "name": "Unity Park · picnic path",
     "xz": [
       -1248,
       -843
@@ -369,7 +369,7 @@
     "note": "Authored outdoor game stop; fictional volunteer activity, not a surveyed public amenity."
   },
   "world_cleanville_play": {
-    "name": "Cleanville · playground approach",
+    "name": "Unity Park · playground approach",
     "xz": [
       -1060,
       -791
@@ -377,7 +377,7 @@
     "note": "Authored outdoor game stop; fictional volunteer activity, not a surveyed public amenity."
   },
   "world_cleanville_finish": {
-    "name": "Cleanville · welcome path",
+    "name": "Unity Park · neighborhood welcome path",
     "xz": [
       -1069.8,
       -721.5
@@ -567,5 +567,45 @@
       92,
       -323
     ]
+  },
+  "ty_trail_hub": {
+    "name": "Ty Houck · Unity Park trail meet-up",
+    "xz": [
+      -1216.2,
+      -808.3
+    ],
+    "face_xz": [
+      -1208.2,
+      -810.0
+    ],
+    "note": "Authored Story meeting spot near the Unity Park west path. Fictional in-game placement, not a claim about the real person’s working location or hours."
+  },
+  "ty_trail_wayfinding": {
+    "name": "Unity Park · Spinks Bridge land approach",
+    "xz": [
+      -1175.1,
+      -817.0
+    ],
+    "note": "Authored wayfinding observation on the existing dry land approach; no physical sign or road geometry is added."
+  },
+  "calin_trail_hub": {
+    "name": "Calin Owens · Honor Tower path meet-up",
+    "xz": [
+      -1152.0,
+      -625.0
+    ],
+    "face_xz": [
+      -1146.0,
+      -630.0
+    ],
+    "note": "Authored Story meeting spot beside the ground-level Honor Tower approach. Fictional game placement, not a surveyed office or working schedule."
+  },
+  "calin_trail_connection": {
+    "name": "Unity Park · Honor Tower path connection",
+    "xz": [
+      -1147.6,
+      -629.9
+    ],
+    "note": "Authored photo observation of the existing ground-level park-path connection; keep the trail clear when stopping."
   }
 }

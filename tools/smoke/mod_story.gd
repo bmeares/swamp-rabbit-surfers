@@ -16,6 +16,12 @@ func run(smoke) -> void:
 	s.fresh_story_save()
 	c.spawn_npcs()
 	var Q: Dictionary = c.data.quests
+	var trail_people_ok := true
+	for id in ["ty_houck", "calin_owens"]:
+		var person: Dictionary = c.npc(id)
+		var path: String = c.npc_glb(preload("res://content/char_kit.gd").look(person))
+		trail_people_ok = trail_people_ok and person.get("story", false) and c.npcs.has(id) and path.ends_with(id + "_male.glb") and ResourceLoader.exists(path)
+	s.check(trail_people_ok, "Ty and Calin are accessible Story residents with their authored character models")
 	# every place every quest step names resolves on the map
 	var unresolved: Array = []
 	var off_map := 0
@@ -74,14 +80,15 @@ func run(smoke) -> void:
 	var gate_bad: Array = []
 	for q in Q.values():
 		if not c.is_gig(q) or not c.quest_reachable(q) or q.has("requires") and q.requires != null and q.requires != "q_mike_pizza" and not q.requires in s.CHAIN: continue
-		var expect_open: bool = q.giver in ["main_st_mike", "cameron_campbell", "shanna_raines"] and c.quest_requirements(q).all(func(r): return r == "q_mike_pizza")
+		var expect_open: bool = q.giver in ["main_st_mike", "cameron_campbell", "shanna_raines", "ty_houck"] and c.quest_requirements(q).all(func(r): return r == "q_mike_pizza")
 		if c.quest_available(q) != expect_open: gate_bad.append(q.id)
-	s.check(gate_bad.is_empty(), "after Mike's first shift only Mike's, Cameron's and Shanna's gigs open; the others wait for their giver's chapter%s" % s.list(gate_bad))
+	s.check(gate_bad.is_empty(), "after Mike's first shift Mike's, Cameron's, Shanna's and Ty's optional gigs open; the others wait for their giver's chapter%s" % s.list(gate_bad))
 	# start + complete everything at every tier
+	s.check(Q.values().all(func(q): return q.steps.all(func(sp): return sp.get("activity", "") != "cleanup" and not sp.has("litter"))), "Story objectives contain no litter pickups")
 	_reset(s.CHAIN)
 	c.spawn_npcs()
 	var present: Array = s.CAST.filter(func(id): return c.npcs.has(id))
-	s.check(present.size() == s.CAST.size(), "after the story all eight stand in town: %s" % [present])
+	s.check(present.size() == s.CAST.size(), "after the story all verified real residents stand in town: %s" % [present])
 	var world_ids: Array = Q.values().filter(func(q): return q.get("world_mission", false)).map(func(q): return q.id)
 	var gig_ids: Array = Q.values().filter(func(q): return c.is_gig(q) and not q.get("world_mission", false) and c.quest_reachable(q)).map(func(q): return q.id)
 	for l in 3:

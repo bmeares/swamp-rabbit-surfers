@@ -32,6 +32,9 @@ func sync(roster: Dictionary, riders: Dictionary, local_riders: Array):
  var local_ids: Array=[]
  for rider in local_riders: local_ids.append(party._id(rider))
  var names:=identities(roster,local_ids)
+ var racing: bool=party.state.get("kind","")=="greenville_race"
+ var race_order: Array=roster.keys() if racing else []
+ var hide_hunt_names: bool=party.state.get("kind","")=="manhunt" and party.state.get("phase","") in ["countdown","playing"]
  if roster.is_empty(): restore_tags()
  for id in labels.keys():
   if not names.has(id) or not is_instance_valid(riders.get(id)):
@@ -64,9 +67,30 @@ func sync(roster: Dictionary, riders: Dictionary, local_riders: Array):
    add_child(tag)
    labels[id]=tag
   var label: Label3D=labels[id]
-  if label.text!=names[id].text: label.text=names[id].text
+  if label.visible==hide_hunt_names:label.visible=not hide_hunt_names
+  var bonus: Dictionary=roster[id].get("bounce_notice",{})
+  var bonus_text:=str(bonus.get("text","")) if party.state.get("kind","")=="platform_climb" and party.state.get("phase","")=="playing" and float(bonus.get("until",0))>float(party.state.get("elapsed",0)) else ""
+  # Racing already names everyone in the roster and recap. Small matching
+  # map numbers keep a close pack readable without a pile of full-size names.
+  var text: String=str(race_order.find(id)+1) if racing else str(names[id].text)
+  if bonus_text!="":text+="\n"+bonus_text
+  if label.text!=text: label.text=text
+  var pixels:=28 if racing else 30 if bonus_text!="" else 36
+  if label.font_size!=pixels:label.font_size=pixels
+  var pixel_size:=.006 if racing else .001
+  if label.pixel_size!=pixel_size:label.pixel_size=pixel_size
+  if label.fixed_size==racing:label.fixed_size=not racing
+  # A passing rival can be closer to a split camera than its own rider.
+  # Cull the lens-adjacent marker per camera instead of letting it fill a view.
+  var near_range:=3.0 if racing else 0.0
+  if label.visibility_range_begin!=near_range:label.visibility_range_begin=near_range
+  var outline:=6 if racing else 10
+  if label.outline_size!=outline:label.outline_size=outline
+  var reach:=80.0 if racing else 180.0
+  if label.visibility_range_end!=reach:label.visibility_range_end=reach
   label.modulate=[Color("70baf0"),Color("e8c547")][party.team_of(str(id))] if party.state.get("kind","") in ["trail_sprint","soccer","baseball","platform_climb","market_relay"] else names[id].color
-  label.global_position=rider.get_global_transform_interpolated().origin+Vector3.UP*2.1
+  if racing: label.modulate=COLORS[posmod(race_order.find(id),COLORS.size())]
+  label.global_position=rider.get_global_transform_interpolated().origin+Vector3.UP*(2.25 if bonus_text!="" else 2.1)
   var own_layer: int=preload("res://player/first_person_visual.gd").head_layer(rider) if rider.get("coop_index")!=null else 0
   label.layers=own_layer if own_layer!=0 and is_instance_valid(rider.get("visual")) and rider.visual.get_meta("first_person_active",false) else 1
 
