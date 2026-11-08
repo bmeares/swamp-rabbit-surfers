@@ -156,7 +156,7 @@ func run():
   check(not exploration._toast_modal_held and exploration.toast.visible and exploration._toast_tw.is_running(),id+" leaving chat resumes the pending announcement")
  check(not c.quest_available(c.data.quests.q_ty_trail_connections),"optional observation gig waits for Mike without blocking either conversation")
  c.st().done=["q_mike_pizza"];c.st().story_completed=["q_mike_pizza"];c.st().quests={}
- check(c.quest_available(c.data.quests.q_ty_trail_connections) and c.next_mission().id=="q_steve_concert","optional gig opens after Mike without hijacking the next story chapter")
+ check(c.quest_available(c.data.quests.q_ty_trail_connections) and c.next_mission().id=="q_community_ride" and c.next_chapter().id=="q_steve_concert","optional observation gig remains available beside the visible opening adventure and original next chapter")
  rider.global_position=c.conversation_spot(c.npcs.ty_houck,rider);c.open_talk("ty_houck");await frames(3)
  check(c.talk.get_children().any(func(node):return node is Button and node.text=="Just chat") and not c.st().quests.has("q_ty_trail_connections"),"Ty's offer retains Just chat and requires explicit acceptance")
  c.close_talk();c.start_quest("q_ty_trail_connections")

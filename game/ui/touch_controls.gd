@@ -164,7 +164,7 @@ func _bell_caption() -> String:
 	if party and party.engaged():
 		if _party_ghost(): return "Mischief"
 		var kind: String=str(party.state.get("kind",""))
-		return "Toss" if kind=="cornhole" else "Pop" if kind=="balloon_pop" else "Swing" if kind=="baseball" else "Item" if kind in ["race","rabbit_rally","bumper"] and party.state.get("config",{}).get("items",true) else "Kick" if kind=="soccer" else "Pass" if kind in ["hot_potato","delivery_disaster"] else "Turbo" if kind=="cart_race" else "Fire" if kind in ["shootout","jetpack_battle","platform_climb"] else "Dive" if kind in ["manhunt","crown_chase","bulldog"] else ""
+		return "Toss" if kind=="cornhole" else "Pop" if kind=="balloon_pop" else "Swing" if kind=="baseball" else "Item" if kind in ["race","rabbit_rally","bumper"] and party.state.get("config",{}).get("items",true) else "Kick" if kind=="soccer" else "Pass" if kind in ["hot_potato","delivery_disaster"] else "Turbo" if kind=="cart_race" else "Fire" if kind in ["shootout","jetpack_battle"] else "Dive" if kind in ["manhunt","crown_chase","bulldog","platform_climb"] else ""
 	var toy:=_freeplay_toy()
 	if not toy.is_empty(): return "Use" if toy.item.get("item","")!="" else "Fire"
 	return ""
@@ -181,7 +181,7 @@ func _mode_caption() -> String:
 	var host:=get_node_or_null("/root/Main")
 	var party:=host.get_node_or_null("Party") if host else null
 	if not party or not party.engaged() or _party_ghost() or _rider_mode()!="walk": return ""
-	return "Dive" if party.state.get("kind","") in ["market_relay","soccer"] else ""
+	return "Dive" if party.state.get("kind","") in ["market_relay","soccer","shootout"] else ""
 
 func _release_button(button: Dictionary):
 	var action: String=str(button.get("held_action",button.action))
@@ -198,7 +198,7 @@ func _shown(b: Dictionary) -> bool:
 		if _watching_launch(): return b.name=="pause"
 		if _stationary_event(): return b.name in ["bell","pause"]
 		if party.state.get("kind","")=="baseball": return b.name in ["bell","jump","sprint","pause"]
-		if party.state.get("kind","")=="soccer": return b.name in ["bell","mode","jump","sprint","pause"]
+		if party.state.get("kind","") in ["soccer","shootout"]: return b.name in ["bell","mode","jump","sprint","pause"]
 		if party.state.get("kind","")=="trail_sprint": return b.name in ["use","jump","sprint","pause"]
 		if _party_ghost(): return b.name in ["bell","pause"]
 		if party.state.get("kind","")=="bumper": return b.name in ["jump", "sprint", "pause"] or (b.name=="bell" and party.state.get("config",{}).get("items",true))
@@ -227,7 +227,7 @@ func _use_caption() -> String:
 			var rider: Node = host.me() if host.has_method("me") else null
 			var held: String = str(party.toybox().held_prop(party._id(rider))) if rider else ""
 			return "Pass" if held != "" else "Pick up"
-		return "Return" if party.state.get("kind","")=="trail_sprint" else "Grab / Throw" if party.state.get("kind","") in ["crown_chase","hot_potato","delivery_disaster","soccer","baseball","platform_climb"] else "Mount" if party.state.get("kind","")=="shootout" else "Rescue"
+		return "Return" if party.state.get("kind","") in ["trail_sprint","platform_climb","shootout"] else "Grab / Throw" if party.state.get("kind","") in ["crown_chase","hot_potato","delivery_disaster","soccer","baseball","platform_climb"] else "Mount" if party.state.get("kind","")=="shootout" else "Rescue"
 	return ""
 
 func _hit(p: Vector2) -> Dictionary:

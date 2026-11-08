@@ -20,8 +20,8 @@ func run():
   var sample: Dictionary=main.graphics_samples[0]
   check(sample.prepared and sample.event_world and sample.roster==6 and sample.count==6,kind+" actual event and all six selected local seats exist before graphics")
   check(sample.cover and sample.frozen and sample.audio_silent,kind+" warmup starts covered with3D disabled, riders frozen and countdown audio silent")
-  check(sample.same_state and sample.elapsed==0 and sample.countdown==5,kind+" forced120 seconds of private ticks/actions cannot advance the prepared event")
-  check(not main.party.preparing_round() and main.party.state.round==sample.round and main.party.state.phase=="countdown" and main.party.state.elapsed==0 and main.party.state.countdown==5,kind+" commit retains the same prepared event with a fresh untouched countdown")
+  check(sample.same_state and sample.elapsed==0 and sample.countdown==3,kind+" forced120 seconds of private ticks/actions cannot advance the prepared event")
+  check(not main.party.preparing_round() and main.party.state.round==sample.round and main.party.state.phase=="countdown" and main.party.state.elapsed==0 and main.party.state.countdown==3,kind+" commit retains the same prepared event with a fresh untouched countdown")
   check(main.local_riders().all(func(actor):return actor.is_physics_processing()),kind+" commit restores P1 and selected local rider physics")
   check(main.coop.restore_calls==1 and not has_meta("coop_pending"),kind+" selected pending crew restores once before warmup")
   check(not root.disable_3d and not main.begin_pending and main._party_launch.is_empty(),kind+" headless warmup fallback uncovers a ready scene and clears launch bookkeeping")

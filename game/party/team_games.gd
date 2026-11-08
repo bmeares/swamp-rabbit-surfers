@@ -14,7 +14,9 @@ const BALL_NET_LAYER:=1024
 const BOARD_HEIGHT:=1.15
 const CAGE_HEIGHT:=7.5
 const GOAL_DEPTH:=3.5
+const PITCH_LIFT:=.12
 const MAX_EVENT_COUNTER:=1000000000
+const MAX_CHARGE:=.80
 const TEAM_COLORS:=[Color("70baf0"),Color("e8c547")]
 var party: Node
 var markers: Dictionary={}
@@ -26,7 +28,7 @@ func _init(owner: Node): party=owner
 func center() -> Vector2: return CENTER
 func half_length() -> float: return HALF_LENGTH
 func half_width() -> float: return HALF_WIDTH
-func floor_at(at: Vector2) -> Vector3: return party._ground(at)-Vector3.UP*1.2
+func floor_at(at: Vector2) -> Vector3: return party._ground(at)+Vector3.UP*(PITCH_LIFT-1.2)
 func toys() -> Node: return party.toybox()
 func soccer_body() -> RigidBody3D: return toys().body(BALL_ID)
 func ball_start() -> Vector3: return floor_at(center())+Vector3.UP*(BALL_RADIUS+.08)
@@ -55,8 +57,18 @@ func spawn(id: String,_index: int) -> Vector3:
  var z: float=(seat-(count-1)*.5)*5.5
  return floor_at(center()+Vector2(x,z))+Vector3.UP*.03
 func _ensure_kick_row(row: Dictionary):
- if row.has("kick_seq"): return
- row.kick_seq=0; row.kick_at=-99.0; row.kick_pending=false; row.kick_hits=0; row.kick_aim=[0.0,0.0,-1.0]
+ if not row.has("kick_seq"):
+  row.kick_seq=0; row.kick_at=-99.0; row.kick_pending=false; row.kick_hits=0; row.kick_aim=[0.0,0.0,-1.0]
+ row.get_or_add("kick_charging_at",-1.0);row.get_or_add("kick_power",0.0);row.get_or_add("save_ready",0.0)
+func charge_info(id: String) -> Dictionary:
+ var row: Dictionary=party.state.get("roster",{}).get(id,{})
+ var began:=float(row.get("kick_charging_at",-1))
+ var charge:=clampf((visual_time()-began)/MAX_CHARGE,0,1) if began>=0 else 0.0
+ return {"active":began>=0,"charge":charge,"label":"POWER SHOT" if charge>.55 else "PASS"}
+func cancel_charges(id: String=""):
+ if not party._authority():return
+ for key: String in party.state.get("roster",{}):
+  if id=="" or key==id:party.state.roster[key].kick_charging_at=-1.0
 func visual_time() -> float:
  var elapsed:=float(party.state.get("elapsed",0))
  if party._authority(): return elapsed
@@ -97,27 +109,33 @@ func _post(at: Vector3,size: Vector3,color: Color):
 func _field_line(a: Vector2,b: Vector2,color:=Color("f5eacb")):
  var count:=maxi(1,ceili(a.distance_to(b)/.75))
  for i in count:
-  var start:=floor_at(a.lerp(b,float(i)/count))+Vector3.UP*.16
-  var finish:=floor_at(a.lerp(b,float(i+1)/count))+Vector3.UP*.16
+  var start:=floor_at(a.lerp(b,float(i)/count))+Vector3.UP*.04
+  var finish:=floor_at(a.lerp(b,float(i+1)/count))+Vector3.UP*.04
   var delta:=finish-start
   var line:=_box(Vector3(.10,.035,delta.length()+.025),(start+finish)*.5,color,party._world)
   line.basis=Basis.looking_at(delta.normalized(),Vector3.UP)
-func _mown_lawn():
- # A thin visual mowing treatment follows the native park surface. It has no
- # collision: players and the ball keep using the actual city ground.
- var mesh:=SurfaceTool.new(); mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
- var columns:=int(HALF_LENGTH*2); var rows:=int(HALF_WIDTH*2)
+func _lawn_patch(mesh: SurfaceTool,area: Rect2):
+ var columns:=ceili(area.size.x); var rows:=ceili(area.size.y)
  var vertices:=PackedVector3Array()
  for z in rows+1:
   for x in columns+1:
-   var point:=center()+Vector2(-HALF_LENGTH+x,-HALF_WIDTH+z)
-   vertices.append(floor_at(point)+Vector3.UP*.12)
+   var point:=center()+area.position+Vector2(area.size.x*x/columns,area.size.y*z/rows)
+   vertices.append(floor_at(point))
  for z in rows:
   for x in columns:
    var indices: Array=[z*(columns+1)+x,z*(columns+1)+x+1,(z+1)*(columns+1)+x,z*(columns+1)+x+1,(z+1)*(columns+1)+x+1,(z+1)*(columns+1)+x]
    var tint:=Color("b1c68b") if int(x/6)%2==0 else Color("a4bb7e")
    for index: int in indices:
     mesh.set_normal(Vector3.UP); mesh.set_color(tint); mesh.set_uv(Vector2(vertices[index].x,vertices[index].z)*.65); mesh.add_vertex(vertices[index])
+func _mown_lawn():
+ # The visible turf and its thin collision surface share the same triangles.
+ # Using the native terrain alone buried shoes (and part of the ball) 12 cm
+ # below the mowing treatment. Include the goal pockets so there is no lip at
+ # the scoring line. Both surfaces belong to this round and leave together.
+ var mesh:=SurfaceTool.new(); mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+ _lawn_patch(mesh,Rect2(Vector2(-HALF_LENGTH,-HALF_WIDTH),Vector2(HALF_LENGTH*2,HALF_WIDTH*2)))
+ for side in [-1,1]:
+  _lawn_patch(mesh,Rect2(Vector2(HALF_LENGTH if side>0 else -HALF_LENGTH-GOAL_DEPTH,-GOAL_HALF_WIDTH),Vector2(GOAL_DEPTH,GOAL_HALF_WIDTH*2)))
  var lawn:=MeshInstance3D.new(); lawn.name="SoccerMownLawn"; lawn.mesh=mesh.commit()
  var material:=StandardMaterial3D.new(); material.vertex_color_use_as_albedo=true; material.albedo_color=Color("628342"); material.roughness=1; material.cull_mode=BaseMaterial3D.CULL_BACK
  var image:=Image.create(64,64,false,Image.FORMAT_RGBA8)
@@ -127,6 +145,8 @@ func _mown_lawn():
    image.set_pixel(x,y,Color(shade,shade,shade))
  image.generate_mipmaps(); material.albedo_texture=ImageTexture.create_from_image(image); material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
  lawn.material_override=material; party._world.add_child(lawn)
+ var ground:=StaticBody3D.new();ground.name="SoccerPitchGround";ground.collision_mask=0
+ var shape:=CollisionShape3D.new();shape.shape=lawn.mesh.create_trimesh_shape();ground.add_child(shape);party._world.add_child(ground)
 func _collision_segment(body: StaticBody3D,a: Vector2,b: Vector2,bottom: float,height: float,thickness: float):
  var low: float=minf(floor_at(a).y,floor_at(b).y)
  var delta:=Vector3(b.x-a.x,0,b.y-a.y)
@@ -178,10 +198,12 @@ func _boundaries():
  roof.position=Vector3(center().x,floor_at(center()).y+CAGE_HEIGHT,center().y); net.add_child(roof)
 func build_world():
  _ensure(); markers.clear()
+ var charge_layer:=CanvasLayer.new();charge_layer.name="SoccerChargeLayer";charge_layer.layer=5;party._world.add_child(charge_layer)
+ var charge:=preload("res://party/soccer_charge.gd").new();charge.name="SoccerCharge";charge.game=self;charge_layer.add_child(charge)
  var world: Node=party.main.get_node_or_null("World")
  if world:
   var lease:=preload("res://party/scenery_lease.gd").new(); lease.name="SoccerSceneryLease"; party._world.add_child(lease)
-  lease.setup(world,Rect2(center()-Vector2(HALF_LENGTH+4,HALF_WIDTH+2),Vector2(HALF_LENGTH*2+8,HALF_WIDTH*2+4)))
+  lease.setup(world,Rect2(center()-Vector2(HALF_LENGTH+4,HALF_WIDTH+2),Vector2(HALF_LENGTH*2+8,HALF_WIDTH*2+4)),true)
  _mown_lawn(); _boundaries()
  for id in party.state.roster:
   var halo:=TorusMesh.new(); halo.inner_radius=.72; halo.outer_radius=.85; halo.rings=24; halo.ring_segments=6
@@ -212,18 +234,36 @@ func action(id: String,which: String) -> bool:
  var rider: Node3D=party._riders().get(id); var row: Dictionary=party.state.roster[id]
  if not is_instance_valid(rider): return true
  if which=="rescue":
-  if party._clock>=float(row.ready): row.ready=party._clock+2; party._effect(id,"rescue",spawn(id,0),Vector2.ZERO)
+  if party._clock>=float(row.ready): row.kick_charging_at=-1.0;row.ready=party._clock+2; party._effect(id,"rescue",spawn(id,0),Vector2.ZERO)
+  return true
+ if which=="use_release":
+  _release_kick(id,rider)
   return true
  if which!="use" or party._clock<float(row.ready) or float(party.state.team_game.reset)>0 or rider.get("party_locked")==true or float(rider.get("knock_t"))>0 or float(rider.get("_dive_t"))>0: return true
  var facing: Vector3=rider.get_meta("party_shot_aim",rider.get_meta("bot_aim",-rider.global_basis.z))
  if not facing.is_finite() or facing.length_squared()<.1: return true
  _ensure_kick_row(row)
- row.kick_at=float(party.state.elapsed); row.kick_pending=true; row.kick_aim=[facing.x,facing.y,facing.z]
- row.kick_seq=mini(MAX_EVENT_COUNTER,int(row.kick_seq)+1); row.kicks+=1; row.ready=party._clock+KICK.LENGTH+.04
- prepare_rider(rider,row)
+ if float(row.kick_charging_at)>=0 or row.kick_pending:return true
+ row.kick_charging_at=float(party.state.elapsed);row.kick_aim=[facing.x,facing.y,facing.z]
+ # CPUs choose an honest hold duration; human release edges use the same path.
+ row.kick_auto_at=float(party.state.elapsed)+(MAX_CHARGE if not rider.get_meta("party_bot",false) else .42)
  return true
+func _release_kick(id: String,rider: Node3D):
+ var row: Dictionary=party.state.roster[id];var began:=float(row.get("kick_charging_at",-1))
+ if began<0:return
+ row.kick_charging_at=-1.0
+ if not is_instance_valid(rider) or not _allowed(id) or float(party.state.team_game.reset)>0 or float(rider.get("knock_t"))>0 or float(rider.get("_dive_t"))>0:return
+ var facing: Vector3=rider.get_meta("party_shot_aim",rider.get_meta("bot_aim",-rider.global_basis.z))
+ if facing.is_finite() and facing.length_squared()>.1:row.kick_aim=[facing.x,facing.y,facing.z]
+ row.kick_power=clampf((float(party.state.elapsed)-began)/MAX_CHARGE,0,1)
+ row.kick_at=float(party.state.elapsed);row.kick_pending=true
+ row.kick_seq=mini(MAX_EVENT_COUNTER,int(row.kick_seq)+1);row.kicks+=1;row.ready=party._clock+KICK.LENGTH+.04
+ prepare_rider(rider,row)
 func _kick_tick(id: String,rider: Node3D):
  var row: Dictionary=party.state.roster[id]
+ if float(row.get("kick_charging_at",-1))>=0:
+  if float(rider.get("knock_t"))>0 or float(rider.get("_dive_t"))>0:row.kick_charging_at=-1.0
+  elif float(party.state.elapsed)>=float(row.get("kick_auto_at",INF)):_release_kick(id,rider)
  if not row.get("kick_pending",false) or float(party.state.elapsed)<float(row.kick_at)+KICK.CONTACT: return
  row.kick_pending=false
  var body:=soccer_body()
@@ -235,8 +275,10 @@ func _kick_tick(id: String,rider: Node3D):
  if not facing.is_finite() or horizontal.length_squared()<.01: return
  var goal:=Vector2(center().x+(HALF_LENGTH if team_of(id)==0 else -HALF_LENGTH),center().y)
  var assist: Vector2=(goal-Vector2(body.position.x,body.position.z)).normalized()
- var planar: Vector2=(horizontal.normalized()*.85+assist*.15).normalized()
- var velocity:=Vector3(planar.x*22,2.5+clampf(facing.y,0,.7)*7,planar.y*22)
+ var power:=clampf(float(row.get("kick_power",0)),0,1)
+ var planar: Vector2=(horizontal.normalized()*.94+assist*.06).normalized()
+ var pace:=lerpf(12.0,25.0,smoothstep(0,.85,power))
+ var velocity:=Vector3(planar.x*pace,lerpf(.9,3.8,power)+clampf(facing.y,0,.7)*7,planar.y*pace)
  if not toys().impulse_prop(BALL_ID,(velocity-body.linear_velocity)*body.mass): return
  var game: Dictionary=party.state.team_game
  game.ball_velocity=[velocity.x,velocity.z]; game.last_touch=id; game.kick_seq=mini(MAX_EVENT_COUNTER,int(game.get("kick_seq",0))+1)
@@ -259,11 +301,11 @@ func _score(team: int):
 func tick(_dt: float,riders: Dictionary):
  _ensure()
  if not party._authority(): sync_visuals(); return
- if party.state.get("phase","")!="playing" or party.state.get("circuit_paused",false) or party.get_tree().paused: sync_visuals(); return
+ if party.state.get("phase","")!="playing" or party.state.get("circuit_paused",false) or party.get_tree().paused: cancel_charges();sync_visuals(); return
  var game: Dictionary=party.state.team_game; game.reset=maxf(0,float(game.reset)-_dt)
  for id in party.state.roster:
   var rider: Node3D=riders.get(id)
-  if not is_instance_valid(rider): continue
+  if not is_instance_valid(rider):party.state.roster[id].kick_charging_at=-1.0;continue
   _kick_tick(id,rider)
   var offset:=Vector2(rider.position.x,rider.position.z)-center()
   if not rider.global_position.is_finite() or absf(offset.x)>HALF_LENGTH+9 or absf(offset.y)>HALF_WIDTH+9 or rider.position.y<floor_at(center()).y-6:
@@ -276,6 +318,7 @@ func _ball_tick(_dt: float,riders: Dictionary):
  var body:=soccer_body()
  if not is_instance_valid(body): return
  var game: Dictionary=party.state.team_game; var at:=body.global_position; var previous:=_previous_ball
+ if _dive_save(body,previous,at,riders):at=body.global_position
  for side in [-1,1]:
   var edge: float=center().x+side*HALF_LENGTH
   if (previous.x-edge)*side<=0 and (at.x-edge)*side>0:
@@ -296,7 +339,29 @@ func _ball_tick(_dt: float,riders: Dictionary):
 func sync_visuals(_dt:=0.0):
  for id in markers:
   var rider: Node3D=party._riders().get(id)
-  if is_instance_valid(markers[id]) and is_instance_valid(rider): markers[id].position=floor_at(Vector2(rider.position.x,rider.position.z))+Vector3.UP*.08
+  if is_instance_valid(markers[id]) and is_instance_valid(rider):
+   markers[id].position=floor_at(Vector2(rider.position.x,rider.position.z))+Vector3.UP*.08
+   var charge:=charge_info(id);markers[id].scale=Vector3.ONE*(1.0+float(charge.charge)*.30)
+
+func _dive_save(body: RigidBody3D,previous: Vector3,at: Vector3,riders: Dictionary) -> bool:
+ for id: String in party.state.roster:
+  var rider: Node3D=riders.get(id);var row: Dictionary=party.state.roster[id]
+  if not is_instance_valid(rider) or float(rider.get("_dive_t"))<=0 or float(row.get("save_ready",0))>float(party.state.elapsed):continue
+  var keeper:=rider.global_position+Vector3.UP*.55
+  var pair:=Geometry3D.get_closest_points_between_segments(previous,at,keeper,keeper+rider.velocity.normalized()*.65)
+  if pair.size()!=2 or pair[0].distance_to(pair[1])>BALL_RADIUS+.42:continue
+  var attack:=1.0 if team_of(id)==0 else -1.0
+  var away:=Vector2(attack,clampf((at.z-rider.global_position.z)*.5,-.65,.65)).normalized()
+  var pace:=clampf(body.linear_velocity.length()*.8,11,19)
+  var velocity:=Vector3(away.x*pace,4.1,away.y*pace)
+  if not toys().impulse_prop(BALL_ID,(velocity-body.linear_velocity)*body.mass):continue
+  body.global_position=pair[0]+Vector3(away.x,0,away.y)*.16
+  row.save_ready=float(party.state.elapsed)+.9;row.saves=int(row.get("saves",0))+1
+  var game: Dictionary=party.state.team_game;game.last_touch=id;game.kick_seq=mini(MAX_EVENT_COUNTER,int(game.get("kick_seq",0))+1)
+  game.kick_at_world=[at.x,at.y,at.z];game.kick_strength=.75
+  game.notice="Diving save!";game.notice_until=float(party.state.elapsed)+1.0
+  return true
+ return false
 func finished() -> bool: return false
 func team_score(team: int) -> float: return float(party.state.get("team_game",{}).get("scores",[0,0])[clampi(team,0,1)])
 func ahead(a: String,b: String) -> bool: return team_score(team_of(a))>team_score(team_of(b))

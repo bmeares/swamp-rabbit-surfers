@@ -14,6 +14,8 @@ args=parser.parse_args()
 assert re.fullmatch(r'b[0-9]+',args.build), 'Use a build label such as b17'
 VERSION=re.search(r'config/version="([^"]+)"',(ROOT/'game/project.godot').read_text()).group(1)
 OUT=ROOT/f'build/{args.build}-release'
+if (OUT/'launcher-source.json').exists() or (OUT/'content').exists():
+    raise SystemExit('This release has already been split into launchers and content. Use a fresh build label or remove its generated split output before rebuilding; retaining it could publish stale game content.')
 QA=ROOT/f'build/{args.build}-qa'
 QA.mkdir(parents=True,exist_ok=True)
 STAGE=Path(os.environ.get('SRS_ANDROID_STAGE', f'/tmp/srs-{args.build}-android-stage'))

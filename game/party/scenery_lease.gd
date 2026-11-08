@@ -6,8 +6,9 @@ var area:=Rect2()
 var entries: Dictionary={}
 var hidden_instances:=0
 var _connected:=false
-func setup(source: Node,footprint: Rect2):
- world=source; area=footprint
+var minimum_height:=.75
+func setup(source: Node,footprint: Rect2,include_low_foliage:=false):
+ world=source; area=footprint; minimum_height=0.0 if include_low_foliage else .75
  if not is_instance_valid(world): return
  for visual in world.find_children("nature_*","MultiMeshInstance3D",true,false): consider(visual)
  if not get_tree().node_added.is_connected(_node_added): get_tree().node_added.connect(_node_added); _connected=true
@@ -18,7 +19,7 @@ func _streamed(reference: WeakRef):
  if is_instance_valid(node): consider(node)
 func filtered_buffer(buffer: PackedFloat32Array,count: int,stride: int,bounds: AABB,to_world: Transform3D) -> Dictionary:
  var out:=buffer.duplicate(); var hidden:=0
- if buffer.size()<count*stride or bounds.size.y<.75: return {"buffer":out,"hidden":hidden}
+ if buffer.size()<count*stride or bounds.size.y<minimum_height: return {"buffer":out,"hidden":hidden}
  for index in count:
   var offset:=index*stride
   var basis:=Basis(Vector3(buffer[offset],buffer[offset+4],buffer[offset+8]),Vector3(buffer[offset+1],buffer[offset+5],buffer[offset+9]),Vector3(buffer[offset+2],buffer[offset+6],buffer[offset+10]))

@@ -2,6 +2,7 @@ extends Node3D
 # Render-time attachment avoids a physics-frame lag during jumps and floppy poses.
 var party: Node
 func _init():
+ top_level=true
  process_priority=120
  physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 func _process(_dt: float):

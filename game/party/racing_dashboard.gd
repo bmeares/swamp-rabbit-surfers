@@ -125,7 +125,7 @@ func snapshot(view: Dictionary) -> Dictionary:
   var row: Dictionary=party.state.roster.get(view.id,{})
   for i in module.supplies.size():
    if float(row.get("race",{}).get("pickup_ready",{}).get(str(i),0))>float(party._clock):continue
-   var at: Vector3=module.points[module.supplies[i]]
+   var at: Vector3=module.supply_position(i)
    items.append(map_point(at,route.bounds,route.inset))
  return {"racers":racers,"items":items,"map":rect,"route":route}
 
@@ -196,7 +196,8 @@ func _view(view: Dictionary):
  _text(top+Vector2(64 if compact else 79,19 if compact else 23),"P%d"%view.number,10 if compact else 12,color)
  _text(top+Vector2(64 if compact else 79,34 if compact else 43),"LAP %d/2"%lap,11 if compact else 14)
  if not compact:
-  _text(top+Vector2(0,73),str(party.state.get("racing",{}).get("name","Greenville Cup")),16)
+  var section_name:=preload("res://party/racing_routes.gd").section(str(party.state.get("course","unity")),maxf(0,float(row.get("race",{}).get("cursor",0)))/maxf(1,float(party.state.get("racing",{}).get("length",1))))
+  _text(top+Vector2(0,73),section_name,16)
  var remaining:=maxi(0,ceili(float(party.state.get("remaining",0))))
  var time_text:="%d:%02d"%[remaining/60,remaining%60]
  var grace: bool=float(party.state.get("racing",{}).get("finished_at",-1))>=0 and float(row.get("finish",-1))<0
@@ -236,7 +237,8 @@ func _view(view: Dictionary):
  if item!="" and not compact:_right(Vector2(slot.end.x,slot.position.y-7),ITEM_NAMES.get(item,item),10,GOLD)
  if not _calm and float(ages.get("use",10))<.5:draw_arc(slot.get_center(),size_value*(.4+float(ages.use)),0,TAU,32,Color(MINT,1-float(ages.use)*2),2,true)
  var footer:=area.position+Vector2(0,205) if PROMPTS.device()=="touch" and party.main.local_riders().size()==1 else Vector2(area.position.x,area.end.y)
- var stack_height:=80.0 if float(row.get("shield",0))>0 else 62.0
+ var recovery:=maxf(0,float(row.get("race",{}).get("recovery_until",0))-float(party.state.get("elapsed",0)))
+ var stack_height:=80.0 if float(row.get("shield",0))>0 or recovery>0 else 62.0
  _card(Rect2(footer+Vector2(7,-stack_height-5),Vector2(112 if compact else 172,stack_height)),INK,Color("41645b"),8)
  var speed:=roundi(absf(float(view.rider.speed))*2.236936)
  _text(footer+Vector2(12,-12),"%d mph"%speed,12 if compact else 17,PAPER)
@@ -249,6 +251,13 @@ func _view(view: Dictionary):
     draw_line(Vector2(area.end.x-4,y+12),Vector2(area.end.x-13,y-12),Color(MINT,.5),2,true)
   _text(footer+Vector2(12,-32),"TAILWIND",10,MINT)
   draw_line(footer+Vector2(78,-35),footer+Vector2(78+25*clampf(float(row.boost)/1.8,0,1),-35),MINT,3,true)
+ else:
+  var skill: Dictionary=row.get("race",{}).get("skill",{})
+  var label:=str(skill.get("label",""))
+  if label!="":
+   var charge:=float(skill.get("draft" if label=="DRAFT" else "corner",0))
+   _text(footer+Vector2(12,-32),label,10,GOLD)
+   draw_line(footer+Vector2(60,-35),footer+Vector2(60+40*clampf(charge,0,1),-35),GOLD,3,true)
 
  var hops:=hop_state(view.rider)
  var maximum: int=hops.maximum
@@ -260,11 +269,11 @@ func _view(view: Dictionary):
   draw_arc(p,3.5,0,TAU,12,Color("a7d3c5"),1,true)
  _text(hop_at+Vector2(maximum*12+3,4),str(_prompts.get("jump","")) if compact else "AIR HOPS · "+str(_prompts.get("jump","")),9 if compact else 11,MINT)
  # Active protection is independent of a simultaneous speed burst.
- if float(row.get("shield",0))>0:
+ if float(row.get("shield",0))>0 or recovery>0:
   var shield_at:=footer+Vector2(12,-65)
   _icon(shield_at+Vector2(4,-3),"bubble",5,Color("92d7ff"))
-  draw_line(shield_at+Vector2(15,0),shield_at+Vector2(15+30*clampf(float(row.shield)/3,0,1),0),Color("92d7ff"),3,true)
-  _text(shield_at+Vector2(52,4),"GUARD",9,Color("92d7ff"))
+  draw_line(shield_at+Vector2(15,0),shield_at+Vector2(15+30*clampf(float(row.shield)/3 if float(row.get("shield",0))>0 else recovery/2,0,1),0),Color("92d7ff"),3,true)
+  _text(shield_at+Vector2(52,4),"GUARD" if float(row.get("shield",0))>0 else "RECOVERY",9,Color("92d7ff"))
  if party.state.phase=="countdown":
   var tick:=ceili(float(party.state.get("countdown",0)))
   var pop:=1.0-fposmod(float(party.state.countdown),1)
@@ -280,7 +289,7 @@ func _view(view: Dictionary):
   _center(Vector2(area.get_center().x,area.position.y+(116 if compact else 154)),"Waiting for racers",10 if compact else 14,Color("b8d4c9"))
  elif float(row.get("race",{}).get("feedback",{}).get("until",-1))>float(party.state.get("elapsed",0)):
   var feedback: String=str(row.race.feedback.get("kind",""))
-  _banner(area,{"hit":"POPPER HIT!","tagged":"TAGGED · BRIEF SLOW","block":"BUBBLE BLOCK!","blocked":"RIVAL BLOCKED"}.get(feedback,""),Color("92d7ff") if feedback in ["block","blocked"] else GOLD,compact)
+  _banner(area,{"hit":"POPPER HIT!","tagged":"TAGGED · BRIEF SLOW","block":"BUBBLE BLOCK!","blocked":"RIVAL BLOCKED","draft":"SLIPSTREAM BOOST","carve":"CLEAN CORNER!","landing":"SMOOTH LANDING!"}.get(feedback,""),Color("92d7ff") if feedback in ["block","blocked"] else GOLD,compact)
  elif grace and _finish_window_age<2.2:_banner(area,"FINISH BEFORE 0:00",GOLD,compact)
  elif float(row.get("race",{}).get("wrongway",0))>.7:_banner(area,"WRONG WAY",Color("f2b47f"),compact)
  elif float(row.get("race",{}).get("offtrack",0))>1:_banner(area,str(_prompts.get("use",""))+" · RETURN",GOLD,compact)

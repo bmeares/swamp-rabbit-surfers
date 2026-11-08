@@ -98,6 +98,7 @@ var photo_cam: Camera3D
 var photos := 0
 var friends: Node          # b36: content/friends.gd (friendship hearts, gifts)
 var photo_requests: Node   # b36: content/photo_requests.gd (photo requests, the photo album)
+var community_ride: Node3D # b88: ordinary-world cooperative opening adventure and persistent meet-up
 
 func _ready():
 	name = "Content"
@@ -156,6 +157,9 @@ func _ready():
 		var n: Node = extra.new()
 		n.content = self
 		add_child(n)
+	community_ride = preload("res://content/community_ride.gd").new()
+	community_ride.content = self
+	add_child(community_ride)
 	if not main.party_session:
 		prepare_world_entities()
 
@@ -1002,6 +1006,11 @@ func open_talk(id: String, chat := false):
 			event("talk_to", id)]])
 		return
 	var offers := _offered_quests(id) if not chat else []
+	if id == "calin_owens" and not chat and int(st().quests.get("q_community_ride", {}).get("step", -1)) == 1:
+		_greet(id, "A good city connection should be easy to follow in both directions. You've checked the approaches; now let's give the group a clear place to meet. Ty has two banner rolls ready. Friends can take one each, or you can make two trips.", [["Let's set up the banner", func():
+			close_talk()
+			event("talk_to", id)]])
+		return
 	if not offers.is_empty() and not main.free_play():
 		# b39 CAST: the eight real givers carry several gigs each, so at most three offers show at a time (story chapter
 		# first, then quests.json order), plus a way into the giver's own conversation for photo requests and gifts.
@@ -1041,8 +1050,9 @@ func _offered_quests(id: String) -> Array:
 	var out: Array = []
 	for q in data.quests.values():
 		if q.giver != id or not quest_available(q): continue
-		if is_chapter(str(q.id)) and next_mission().get("id", "") != q.id: continue
+		if is_chapter(str(q.id)) and next_chapter().get("id", "") != q.id: continue
 		out.append(q)
+	out.sort_custom(func(a: Dictionary, b: Dictionary): return bool(a.get("opening_adventure", false)) and not bool(b.get("opening_adventure", false)))
 	return out
 
 func completed_greeting(qid: String) -> String:
@@ -1238,6 +1248,13 @@ func _after_line(id: String) -> String:
 # The story mission guidance points at next (the same pick as story_marks / mission_text), or {}.
 # b35: the six-chapter chain only, in order; World Missions are gigs after the final chapter.
 func next_mission() -> Dictionary:
+	# A visible, optional opening outing after the first delivery. An existing
+	# save already playing Steve or later keeps its familiar next chapter.
+	var opening: Dictionary = data.quests.get("q_community_ride", {})
+	if not opening.is_empty() and not quest_completed("q_steve_concert") and not story_mission_active() and quest_available(opening, false): return opening
+	return next_chapter()
+
+func next_chapter() -> Dictionary:
 	for id in STORY_CHAIN:
 		var q: Dictionary = data.quests.get(id, {})
 		if not q.is_empty() and quest_available(q, false): return q
@@ -1275,7 +1292,8 @@ func npc_tag_text(n: Dictionary) -> String:
 			if q.giver == n.id and quest_available(q):
 				offers = true
 				gig = gig or is_gig(q)
-		if offers and gig: status = "\n$ Rabbit Bucks gig"  # b35: gigs are low-key side jobs, chapters keep the "!"
+		if n.id == "ty_houck" and data.quests.has("q_community_ride") and quest_available(data.quests.q_community_ride): status = "\n! Community ride"
+		elif offers and gig: status = "\n$ Rabbit Bucks gig"  # b35: gigs are low-key side jobs, chapters keep the "!"
 		elif offers: status = "\n! New mission"
 		elif giver_done(n.id): status = "\n✓ Mission complete"
 	if status == "" and photo_requests:  # b36: a photo request (light: shown only when no mission status is)
@@ -1549,7 +1567,7 @@ func active_mission_summary() -> Dictionary:
 		if gp.get("visible", false):
 			out.progress_label = str(gp.get("label", ""))
 			out.progress = (float(stp) + clampf(float(gp.get("value", 0)) / maxf(1.0, float(gp.get("max", 1))), 0.0, 1.0)) / float(maxi(n, 1))
-		if DIFF.level(main) > DIFF.EASY:
+		if DIFF.level(main) > DIFF.EASY and not q.get("untimed", false):
 			var left := maxf(0.0, DIFF.mission_seconds(main, q) - float(quests[id].get("elapsed", 0.0)))
 			out.objective += " · Time left %d:%02d" % [int(left) / 60, int(left) % 60]
 	elif is_chapter(id):
@@ -1633,13 +1651,13 @@ func start_quest(id: String):
 	if not quest_prerequisites(q):
 		main.msg = quest_locked_reason(q)
 		return
-	s.quests[id] = {"step": 0, "n": 0.0, "v": 66, "tier": DIFF.level(main)}  # v marks the step layout; tier keeps the lowest level played for rewards.
+	s.quests[id] = {"step": 0, "n": 0.0, "v": 88, "tier": DIFF.level(main)}  # v marks the step layout; tier keeps the lowest level played for rewards.
 	if main.world_missions: main.world_missions.on_started(q)
 	_step_begin(id)
 	if id == "q_steve_concert" and main.lifestyle:
 		main.lifestyle.start_story_concert.call_deferred(id)
 	var scened: bool = main.get("cutscenes") != null and main.cutscenes.has_pre(id)  # b34: its scene already set it up
-	if q.get("story", false) and id not in ["q_steve_concert","q_mary_parade"] and main.lifestyle and not scened:
+	if q.get("story", false) and id not in ["q_steve_concert","q_mary_parade", "q_community_ride"] and main.lifestyle and not scened:
 		main.lifestyle.director.enqueue(q.title, DIFF.text(main, q.get("intro", describe(q.steps[0])), [id]))
 	if id == "q_mary_parade" and main.lifestyle:
 		main.lifestyle.choose_bike_valet.call_deferred()
@@ -1753,6 +1771,7 @@ func advance(id: String):
 	var first_completion: bool = id not in s.get("story_completed", [])
 	var tier := mini(int(qs.get("tier", DIFF.level(main))), DIFF.level(main))  # b39: paid at the lowest level played
 	var pay := DIFF.bucks(main, int(q.reward_bucks), tier)
+	if id == "q_community_ride": s.community_ride_reward = pay
 	_paid_tier[id] = tier
 	s.quests.erase(id)
 	if id not in s.done: s.done.append(id)
@@ -1877,6 +1896,7 @@ func powerup_purchased() -> bool:
 
 func describe(sp: Dictionary) -> String:
 	match sp.type:
+		"community_ride": return community_ride.instruction() if is_instance_valid(community_ride) else str(sp.get("label", "Prepare the community ride"))
 		"purchase_powerup": return "buy Ears, Tails, or Legs · Pause → Reedy Rides → Gear"
 		"service", "concert", "valet": return sp.label + " at " + _name(sp.place)
 		"go_to": return "go to " + _name(sp.place)
@@ -1913,7 +1933,7 @@ func _mission_clock(p: Node3D, dt: float):
 	if p.parked or ControllerUI.blocks_gameplay() or (main.cutscenes and main.cutscenes.active()): return
 	for id in st().quests.keys():
 		var q: Dictionary = data.quests.get(id, {})
-		if q.is_empty(): continue
+		if q.is_empty() or q.get("untimed", false): continue
 		var qs: Dictionary = st().quests[id]
 		qs.elapsed = float(qs.get("elapsed", 0.0)) + dt
 		if float(qs.elapsed) >= DIFF.mission_seconds(main, q):
@@ -1922,7 +1942,7 @@ func _mission_clock(p: Node3D, dt: float):
 
 func _mission_hit(_side: float):
 	if DIFF.level(main) == DIFF.EASY or _mission_resetting or st().quests.is_empty(): return
-	_retry_missions(st().quests.keys(), "Hit by a car", true)
+	_retry_missions(st().quests.keys().filter(func(id): return not data.quests.get(id, {}).get("untimed", false)), "Hit by a car", true)
 
 func _retry_current(p: Node3D, world: Node) -> bool:
 	return is_instance_valid(p) and main.me() == p and is_instance_valid(world) \
@@ -2084,6 +2104,8 @@ func _quest_tick(p: Node3D, dt: float):
 			if qs.n >= step(r[1]).rings: advance(r[1])
 
 func story_marks() -> Array:
+	if is_instance_valid(community_ride) and st().quests.has("q_community_ride") and step("q_community_ride").get("type", "") == "community_ride":
+		return community_ride.marks()
 	if main.world_missions:
 		var tracked: Array = main.world_missions.tracked_marks()
 		if not tracked.is_empty(): return tracked

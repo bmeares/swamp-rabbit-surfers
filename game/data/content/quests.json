@@ -4,47 +4,47 @@
       "id": "q_first_wheels",
       "giver": "cameron_campbell",
       "title": "First Wheels",
-      "description": "Run a bread bag from the Swamp Rabbit Cafe to Unity Park, walk the trail north to Travelers Rest, then report back to Cameron at Court Square.",
+      "description": "Bring a welcome pack from the Unity Park meet-up to the playground path, take a short walk, and stop by the Honor Tower connection before checking in with Cameron.",
       "steps": [
         {
           "type": "deliver",
-          "from": "swamp_rabbit_cafe",
-          "to": "unity_park",
-          "item": "bread_bag",
+          "from": "story:srt_unity_meetup",
+          "to": "story:world_unity_play_edge",
+          "item": "welcome_pack",
           "lore": {
-            "title": "Since 2011",
-            "text": "The Swamp Rabbit Cafe & Grocery opened in 2011 beside the trail, started by Mary Walsh and Jac Oliver to sell local food.",
-            "source": "The Southern Fork · Mary Walsh, Swamp Rabbit Cafe & Grocery",
-            "url": "https://thesouthernfork.libsyn.com/website/mary-walsh-swamp-rabbit-cafe-grocery-greenville-sc",
+            "title": "Unity Park",
+            "text": "Unity Park opened in May 2022 on 60 acres beside the Reedy. It takes in Mayberry Park, built in 1925 for Black children, and the site of Meadowbrook Park, the whites-only ballpark the city built on half of Mayberry's land in 1938.",
+            "source": "Fox Carolina · Unity Park grand opening, May 2022",
+            "url": "https://www.foxcarolina.com/2022/05/19/greenville-community-celebrates-grand-opening-unity-park/",
             "cards": [
-              "lore_cafe"
+              "lore_unity"
             ]
           }
         },
         {
           "type": "ride_mode_distance",
           "mode": "walk",
-          "meters": 2000,
+          "meters": 180,
           "lore": {
-            "title": "22 miles of trail",
-            "text": "The main Swamp Rabbit Trail runs about 22 miles from Conestee to just past Travelers Rest; with its branches the county network is about 32 miles.",
-            "source": "Greenville County Rec · Prisma Health Swamp Rabbit Trail",
-            "url": "https://greenvillerec.com/swamprabbit/",
+            "title": "The Swamp Rabbit Line",
+            "text": "The trail follows a railroad begun in 1888 as the Carolina, Knoxville and Western and later called the Greenville and Northern. Locals nicknamed its bouncy little trains the Swamp Rabbit, and the trail kept the name.",
+            "source": "HMdb · The “Swamp Rabbit” Railroad",
+            "url": "https://www.hmdb.org/m.asp?m=29196",
             "cards": [
-              "lore_srt_length"
+              "lore_srt_rail"
             ]
           }
         },
         {
           "type": "go_to",
-          "place": "travelers_rest_main_st",
+          "place": "story:calin_trail_connection",
           "lore": {
-            "title": "A real travelers' rest",
-            "text": "After the wagon road to Asheville was finished in 1794, drovers crowded the Buncombe Road each fall and stayed overnight here. The post office opened in 1808; the town incorporated in 1891.",
-            "source": "South Carolina Encyclopedia · Travelers Rest",
-            "url": "https://www.scencyclopedia.org/sce/entries/travelers-rest/",
+            "title": "125 Feet Up",
+            "text": "The Wong Honor Tower opened in Unity Park in November 2025 to honor veterans and first responders. It is 125 feet tall, about ten stories, with 176 steps or a glass elevator to the top.",
+            "source": "Fox Carolina · Honor Tower opens at Unity Park, 2025",
+            "url": "https://www.foxcarolina.com/2025/11/11/sneak-peak-honor-tower-opening-this-week-greenvilles-unity-park",
             "cards": [
-              "lore_tr_name"
+              "lore_honor_tower"
             ]
           }
         },
@@ -52,12 +52,12 @@
           "type": "talk_to",
           "npc": "cameron_campbell",
           "lore": {
-            "title": "Two depots",
-            "text": "When the railroad came, neighbors in the upper and lower parts of Travelers Rest each wanted the station, so two were built.",
-            "source": "South Carolina Encyclopedia · Travelers Rest",
-            "url": "https://www.scencyclopedia.org/sce/entries/travelers-rest/",
+            "title": "Two lanes and a canopy",
+            "text": "Main Street once carried four lanes of traffic. In 1976 the city hired landscape architect Lawrence Halprin's firm, and from 1979 the street was cut to two lanes with angled parking, wide sidewalks and hundreds of trees.",
+            "source": "The Cultural Landscape Foundation · Main Street, Greenville",
+            "url": "https://www.tclf.org/main-street-greenville",
             "cards": [
-              "lore_tr_depots"
+              "lore_main_trees"
             ]
           }
         }
@@ -65,19 +65,19 @@
       "reward_bucks": 100,
       "unlock": "bike",
       "requires": null,
-      "intro": "Cameron Campbell checks a clipboard. “Fall for Greenville logistics, part one: the Cafe's bread needs to get to Unity Park, and somebody should walk the trail north to Travelers Rest to see how it feels for visitors. Do that and you've earned a proper set of wheels.”",
-      "completed_line": "Bread delivered, trail walked, bike earned. That one's complete. Thanks for doing the legwork!"
+      "intro": "Cameron folds a pocket map. “Getting comfortable starts with a few nearby paths. Bring this welcome pack along the Unity Park paths, take a short walk, and look at the Honor Tower connection. Take your time.”",
+      "completed_line": "A welcome pack delivered and a first loop explored. Your bike is ready for the next adventure!"
     },
     {
       "id": "q_ebike_upgrade",
       "giver": "mary_mcgowan",
-      "title": "Earn the Motor",
-      "description": "Put six miles on your bike, then carry a parcel from Trailblazer Park to the Furman bell tower and tell Mary how it went.",
+      "title": "A Little Extra Help",
+      "description": "Practice a short bike ride, then bring a route map from Unity Park to Falls Park. Mary will help you get started on an e-bike.",
       "steps": [
         {
           "type": "ride_mode_distance",
           "mode": "bike",
-          "meters": 9656,
+          "meters": 360,
           "lore": {
             "title": "Half a million a year",
             "text": "More than 500,000 people use the Swamp Rabbit Trail each year, which is why the county counts them with trail counters.",
@@ -88,29 +88,30 @@
         },
         {
           "type": "deliver",
-          "from": "trailblazer_park",
-          "to": "furman_bell_tower",
-          "item": "parcel",
+          "from": "story:srt_unity_meetup",
+          "to": "story:srt_falls_trailhead",
+          "item": "route_map",
           "lore": {
-            "title": "Saturday concerts",
-            "text": "Trailblazer Park's pavilion hosts the Travelers Rest Farmers Market, and its open-air amphitheater holds up to 1,500 people for free summer concerts.",
-            "source": "Visit Travelers Rest · Trailblazer Park",
-            "url": "https://travelersrestsc.com/event-type/trailblazer-park/",
+            "title": "The Swamp Rabbit Line",
+            "text": "The trail follows a railroad begun in 1888 as the Carolina, Knoxville and Western and later called the Greenville and Northern. Locals nicknamed its bouncy little trains the Swamp Rabbit, and the trail kept the name.",
+            "source": "HMdb · The “Swamp Rabbit” Railroad",
+            "url": "https://www.hmdb.org/m.asp?m=29196",
             "cards": [
-              "lore_trailblazer"
+              "lore_srt_rail"
             ]
-          }
+          },
+          "guide": "trail"
         },
         {
           "type": "talk_to",
           "npc": "mary_mcgowan",
           "lore": {
-            "title": "A campus moved north",
-            "text": "Furman's men moved to the new campus north of the city in 1958, and the women followed in 1961.",
-            "source": "HMdb · Furman University",
-            "url": "https://www.hmdb.org/m.asp?m=14549",
+            "title": "Unity Park",
+            "text": "Unity Park opened in May 2022 on 60 acres beside the Reedy. It takes in Mayberry Park, built in 1925 for Black children, and the site of Meadowbrook Park, the whites-only ballpark the city built on half of Mayberry's land in 1938.",
+            "source": "Fox Carolina · Unity Park grand opening, May 2022",
+            "url": "https://www.foxcarolina.com/2022/05/19/greenville-community-celebrates-grand-opening-unity-park/",
             "cards": [
-              "lore_furman_move"
+              "lore_unity"
             ]
           }
         }
@@ -118,11 +119,8 @@
       "reward_bucks": 200,
       "unlock": "ebike",
       "requires": "q_first_wheels",
-      "intro": "Mary taps your handlebars. “Before you go electric, get to know the trail on your own legs. Six miles, then run a parcel from Trailblazer Park to the Furman bell tower. Come back and we'll get you on an e-bike.”",
-      "completed_line": "Six miles and a parcel later, you've earned that e-bike. That one's complete. Ride safe!",
-      "requires_all": [
-        "q_mary_parade"
-      ]
+      "intro": "Mary points along the river. “An e-bike makes a longer day out easier. Try a short practice ride, then carry this route map from Unity Park to Falls Park. Learn the corners at your own pace.”",
+      "completed_line": "The route map is here, and you know the river ride. Enjoy a little extra help from your new e-bike!"
     },
     {
       "id": "q_jetpack_licence",
@@ -4542,6 +4540,58 @@
       "intro": "Ty gestures toward the park paths. “A trail is useful when the connections make sense. Look at the Spinks Bridge approach, save a picture of the path near Honor Tower, and ask Calin what makes a link useful. Then come tell me what you noticed.”",
       "completed_line": "You followed a connection, looked at it from a rider’s point of view, and talked it through with both the city and county sides. Thanks for taking the time to notice how the network fits together!",
       "_source": "Original optional game interaction; professional themes paraphrased from Road Guy Rob rgr.webm02:38–05:53,08:42–11:04 and16:38–17:36. No litter collection, construction promise or invented personal biography."
+    },
+    {
+      "id": "q_community_ride",
+      "giver": "ty_houck",
+      "title": "A Ride for Everyone",
+      "region": "Unity Park",
+      "duration": "6–10 min",
+      "description": "Help Ty and Calin prepare a friendly ride through Unity Park. Scout two path connections, carry the welcome banner with your friends, and lead the first park loop. The meet-up stays in your world afterward.",
+      "intro": "Ty opens a route map. “Let’s make a ride that feels welcoming from the first turn. Check the two path connections, ask Calin about the city link, then bring our banner to the meet-up. Friends can split the jobs.”",
+      "outro": "The banner goes up and the first riders gather. Ty waves the group through while Calin checks the route board. Your Unity Park meet-up is ready whenever friends want another ride.",
+      "completed_line": "The connections are marked, the banner is up, and everyone made the loop. Come back to the meet-up any time.",
+      "requires": "q_mike_pizza",
+      "story": true,
+      "opening_adventure": true,
+      "repeatable": false,
+      "untimed": true,
+      "reward_bucks": 240,
+      "unlock": "souvenir_community_ride",
+      "souvenir": {
+        "id": "souvenir_community_ride",
+        "name": "Ride Together pennant",
+        "description": "A teal-and-gold pennant from the first Unity Park community ride you helped prepare."
+      },
+      "steps": [
+        {
+          "type": "community_ride",
+          "activity": "scout",
+          "place": "story:ty_trail_wayfinding",
+          "label": "Scout both path connections",
+          "hint": "Stop by each route board for a moment. Friends can check different connections."
+        },
+        {
+          "type": "talk_to",
+          "npc": "calin_owens",
+          "hint": "Compare the route with Calin beside the Honor Tower path."
+        },
+        {
+          "type": "community_ride",
+          "activity": "banner",
+          "place": "story:ride_supply",
+          "label": "Bring both banner rolls to the meet-up",
+          "hint": "Stop beside a roll to lift it, then bring it to the teal banner stands. Each friend can carry one."
+        },
+        {
+          "type": "community_ride",
+          "activity": "lead",
+          "place": "story:ride_meetup",
+          "label": "Lead the first park loop",
+          "hint": "Ride through the three route boards and return to the meet-up. Take your time; the crew can share the lead."
+        }
+      ],
+      "_source": "Original fictional cooperative game activity. Ty and Calin retain their established professional roles; no real event, endorsement, construction project or personal quotation is claimed."
     }
   ]
 }

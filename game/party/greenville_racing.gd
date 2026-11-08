@@ -3,6 +3,7 @@ extends RefCounted
 # rider physics; the host alone validates continuous distance and awards supplies.
 const ROUTES=preload("res://party/racing_routes.gd")
 const VEHICLES=preload("res://party/vehicle_rules.gd")
+const SKILLS=preload("res://party/racing_skills.gd")
 const ITEMS:={"tailwind":"Tailwind","bubble":"Bubble guard","confetti":"Trail Popper"}
 const GRACE:=25.0
 const RECOVER_COOLDOWN:=2.0
@@ -142,9 +143,6 @@ func _ensure():
  width=float(data.get("track",{}).get("width",ROUTES.WIDTHS[course]))
  for i in points.size():distances.append(float(i)*length/points.size())
  features=ROUTES.feature_indices(points.size(),course)
- # The racing line supplies the challenge; track features are optional boosts.
- for feature: Dictionary in features:
-  feature.kind="boost"
  for fraction: float in [.09,.36,.59,.91]: supplies.append(clampi(roundi(points.size()*fraction),1,points.size()-2))
  if _host():
   data.length=length
@@ -223,7 +221,7 @@ func action(id: String,which: String) -> bool:
  row.race.items_used=mini(1000,int(row.race.get("items_used",0))+1)
  match item:
   "tailwind": row.boost=maxf(float(row.get("boost",0)),1.8);row.race.boosts=mini(1000,int(row.race.get("boosts",0))+1);_event("boost",id,actor.global_position)
-  "bubble": row.shield=maxf(float(row.get("shield",0)),3.0);_event("guard",id,actor.global_position,.8)
+  "bubble": row.shield=maxf(float(row.get("shield",0)),3.0);row.race.bubble_until=float(party.state.elapsed)+3.0;_event("guard",id,actor.global_position,.8)
   "confetti":
    _fire_pop(id,actor)
  return true
@@ -271,6 +269,7 @@ func _shot_tick(dt: float,riders: Dictionary):
   var victim:="";var victim_fraction:=wall_fraction
   for id: String in party.state.roster:
    if id==str(shot.owner) or float(party.state.roster[id].get("finish",-1))>=0:continue
+   if float(party.state.roster[id].get("race",{}).get("recovery_until",0))>float(party.state.elapsed):continue
    var actor: Node3D=riders.get(id)
    if not is_instance_valid(actor):continue
    var pair:=Geometry3D.get_closest_points_between_segments(at,next,actor.global_position+Vector3.UP*.3,actor.global_position+Vector3.UP*1.45)
@@ -284,6 +283,7 @@ func _shot_tick(dt: float,riders: Dictionary):
     _notice(victim,"block");_notice(str(shot.owner),"blocked");_event("guard",victim,where,.85,str(shot.owner))
    else:
     row.slow=maxf(float(row.get("slow",0)),.85);row.boost=0.0
+    row.race.recovery_until=float(party.state.elapsed)+2.0
     _notice(victim,"tagged");_notice(str(shot.owner),"hit")
     if party.state.roster.has(str(shot.owner)):
      var sender: Dictionary=party.state.roster[str(shot.owner)].race;sender.poppers_hit=mini(1000,int(sender.get("poppers_hit",0))+1)
@@ -305,7 +305,7 @@ func _pickups(id: String,at: Vector3):
  if not party.state.config.get("items",true) or str(row.item)!="":return
  for index in supplies.size():
   var key:=str(index)
-  if float(row.race.pickup_ready.get(key,0))>float(party._clock) or at.distance_to(points[supplies[index]])>width*.65+1:continue
+  if float(row.race.pickup_ready.get(key,0))>float(party._clock) or at.distance_to(supply_position(index))>2.6:continue
   var cycle: Array=["tailwind","bubble","confetti"]
   var place:=0
   for other: String in party.state.roster:
@@ -319,12 +319,24 @@ func _pickups(id: String,at: Vector3):
 func _features(id: String,actor: Node3D):
  var row: Dictionary=party.state.roster[id]
  for i in features.size():
-  var feature: Dictionary=features[i];var at: Vector3=points[feature.gate]
+  var feature: Dictionary=features[i];var at: Vector3=feature_position(i)
   if float(row.race.feature_ready.get(str(i),0))>float(party._clock):continue
   var delta:=actor.global_position-at
   if Vector2(delta.x,delta.z).length()>3.2 or delta.y<-.8 or delta.y>2.3:continue
   row.race.feature_ready[str(i)]=float(party._clock)+3
   row.boost=maxf(float(row.get("boost",0)),1.2);row.race.boosts=mini(1000,int(row.race.get("boosts",0))+1);_event("boost",id,at,.7)
+func feature_position(index: int) -> Vector3:
+ var feature: Dictionary=features[index]
+ var at: Vector3=points[feature.gate]+direction(int(feature.gate)).cross(Vector3.UP)*float(feature.get("lane",0))
+ var y:=surface_y(Vector2(at.x,at.z))
+ if is_finite(y):at.y=y
+ return at
+func supply_position(index: int) -> Vector3:
+ var gate:=supplies[index];var lane: float=[-2.6,2.6,2.6,-2.6][index%4]
+ var at:=points[gate]+direction(gate).cross(Vector3.UP)*lane
+ var y:=surface_y(Vector2(at.x,at.z))
+ if is_finite(y):at.y=y
+ return at
 func _lap_time(row: Dictionary,at: float):
  var duration:=maxf(0,at-float(row.race.get("lap_started",0)))
  var times: Array=row.race.get("lap_times",[])
@@ -400,6 +412,7 @@ func tick(dt: float,riders: Dictionary):
   var previous:=Vector3(row.last[0],row.last[1],row.last[2]) if row.get("last",[]).size()==3 else at
   var furthest:=float(row.race.get("furthest",0))
   var progress:=_advance(row,previous,at,dt)
+  SKILLS.tick(self,id,actor,riders,dt,progress)
   row.race.offtrack=0.0 if row.race.tracked else float(row.race.offtrack)+dt
   row.race.wrongway=minf(2,float(row.race.wrongway)+dt) if float(progress.new)<float(progress.old)-.02 else maxf(0,float(row.race.wrongway)-dt*2)
   if float(progress.new)>=length*ROUTES.LAPS and float(progress.old)<length*ROUTES.LAPS:

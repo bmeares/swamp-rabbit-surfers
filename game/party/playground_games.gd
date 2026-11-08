@@ -20,6 +20,11 @@ var guide: Node3D
 var pads: Array=[]
 var _pad_ready: Dictionary={}
 var _downtown: RefCounted
+var _pursuit: RefCounted
+func pursuit() -> RefCounted:
+ if _pursuit==null:_pursuit=preload("res://party/downtown_pursuit.gd").new(self)
+ return _pursuit
+func pursuit_mode() -> bool:return bool(party.state.get("playground",{}).get("pursuit_mode",false))
 func center() -> Vector2: return preload("res://party/downtown_manhunt.gd").CENTER if party.state.kind=="manhunt" else (party.venue_center() if party.has_method("venue_center") else CENTER)
 func half() -> Vector2:
  if party.state.kind=="manhunt": return preload("res://party/downtown_manhunt.gd").HALF
@@ -54,6 +59,9 @@ func _ensure():
   row.knock_until = 0.0
   row.heat_crossings = 0
   row.hold_time=0.0
+ if party.state.kind=="manhunt":
+  party.state.playground.pursuit_mode=preload("res://party/downtown_pursuit.gd").should_use(party)
+  if pursuit_mode():pursuit().setup()
 func spawn(id: String, index: int) -> Vector3:
  _ensure()
  if party.state.kind=="manhunt":
@@ -71,6 +79,7 @@ func prepare_rider(rider: Node, row: Dictionary):
  if rider.party_stats.get("hops",0)!=hops or rider.party_stats.get("turn",0)!=240.0:
   rider.party_stats = {"speed":6.6,"accel":22.0,"turn":240.0,"hops":hops}
  rider.party_stats.speed=6.6
+ if pursuit_mode() and row.searcher:rider.party_stats.speed=6.85
  rider.air_hops_max = int(rider.party_stats.hops)
  if party.state.kind=="manhunt" and row.searcher and float(party.state.playground.headstart)>0: rider.party_locked=true
  # _prepare applies its generic lock after this hook; the speed override also holds searchers.
@@ -90,7 +99,8 @@ func _box(at: Vector2, size: Vector3, color: Color, solid:=false):
 func build_world():
  _ensure(); markers.clear(); role_labels.clear(); hazards.clear(); end_zones.clear(); pads.clear(); _pad_ready.clear()
  crown=null
- if party.state.kind=="manhunt": downtown().build_world()
+ if party.state.kind=="manhunt": downtown().build_world(pursuit_mode())
+ if pursuit_mode():pursuit().build()
  for x in ([] if party.state.kind=="manhunt" else [-half().x,half().x]): _box(center()+Vector2(x,0),Vector3(.15,.09,half().y*2),Color("5fc9b8"))
  for z in ([] if party.state.kind=="manhunt" else [-half().y,half().y]): _box(center()+Vector2(0,z),Vector3(half().x*2,.09,.15),Color("5fc9b8"))
  for id in party.state.roster:
@@ -99,6 +109,7 @@ func build_world():
   if party.state.kind in ["manhunt","bulldog"]:
    var label:=Label3D.new(); label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
    label.font_size=36; label.outline_size=12; label.pixel_size=.00085; label.fixed_size=true
+   if pursuit_mode():label.font_size=24;label.pixel_size=.00075;label.outline_size=7
    party._world.add_child(label); role_labels[id]=label
  if party.state.kind=="bulldog":
   for x in [-SAFE_LINE-2,SAFE_LINE+2]:
@@ -155,7 +166,7 @@ func _survivors() -> Array:
 func tick(dt: float, riders: Dictionary):
  _ensure()
  if not party._authority(): sync_visuals(); return
- if party.state.phase!="playing": sync_visuals(); return
+ if party.state.phase!="playing" or party.state.get("circuit_paused",false) or party.get_tree().paused: sync_visuals(); return
  var game: Dictionary=party.state.playground
  game.lock=maxf(0,float(game.lock)-dt)
  game.headstart=maxf(0,float(game.headstart)-dt)
@@ -175,6 +186,7 @@ func tick(dt: float, riders: Dictionary):
   if absf(offset.x)>half().x+2 or absf(offset.y)>half().y+2 or rider.global_position.y<party._ground(_at(rider)).y-8:
    var safe: Vector3=downtown().safe_recovery(_at(rider)) if party.state.kind=="manhunt" else party._ground(center()+offset.clamp(-half()+Vector2.ONE,half()-Vector2.ONE))
    party._effect(id,"rescue",safe,Vector2.ZERO)
+ if pursuit_mode():pursuit().tick(dt,riders);sync_visuals(riders);return
  if party.state.kind=="crown_chase": _crown_tick(dt,riders)
  else:
   if party.state.kind=="bulldog": _wave_tick(dt,riders)
@@ -316,8 +328,8 @@ func sync_visuals(riders: Dictionary={}):
   mesh.material_override.albedo_color=color; mesh.material_override.emission=color
   if role_labels.has(id):
    var label: Label3D=role_labels[id]
-   label.position=rider.global_position+Vector3.UP*2.5; label.modulate=color
-   label.text=("SHARK" if party.state.roster[id].searcher else "SAFE" if party.state.roster[id].crossed else "MINNOW") if party.state.kind=="bulldog" else ("SEARCHER" if party.state.roster[id].searcher else "HIDER")
+   label.position=rider.global_position+Vector3.UP*(3.05 if pursuit_mode() else 2.5); label.modulate=color
+   label.text=("HUNTER" if party.state.roster[id].searcher else "RUNNER") if pursuit_mode() else (("SHARK" if party.state.roster[id].searcher else "SAFE" if party.state.roster[id].crossed else "MINNOW") if party.state.kind=="bulldog" else ("SEARCHER" if party.state.roster[id].searcher else "HIDER"))
  if is_instance_valid(crown):
   var holder: Node3D=riders.get(str(game.holder))
   crown.global_transform=head_transform(holder) if is_instance_valid(holder) else Transform3D(Basis.IDENTITY,party._ground(Vector2(game.crown_at[0],game.crown_at[1]))+Vector3.UP)
@@ -330,6 +342,7 @@ func finished() -> bool: return bool(party.state.playground.done)
 func ahead(a: String,b: String) -> bool:
  var game: Dictionary=party.state.playground
  var aa: Dictionary=party.state.roster[a]; var bb: Dictionary=party.state.roster[b]
+ if pursuit_mode():return int(aa.points)>int(bb.points)
  if party.state.kind=="crown_chase":
   return float(aa.get("hold_time",0))>float(bb.get("hold_time",0))
  if party.state.kind=="bulldog": return int(aa.points)>int(bb.points)
@@ -338,7 +351,7 @@ func ahead(a: String,b: String) -> bool:
 func bot_goal(id: String,rider: Node3D) -> Vector3:
  _ensure()
  var game: Dictionary=party.state.playground; var row: Dictionary=party.state.roster[id]
- if party.state.kind=="manhunt": return downtown().bot_goal(id,rider)
+ if party.state.kind=="manhunt": return pursuit().bot_goal(id,rider) if pursuit_mode() else downtown().bot_goal(id,rider)
  var riders: Dictionary=party._riders()
  var target: Node3D=null; var nearest:=INF
  for other in party.state.roster:
@@ -369,6 +382,7 @@ func camera_points() -> Array:
 func status(id: String) -> String:
  _ensure()
  var game: Dictionary=party.state.playground; var row: Dictionary=party.state.roster[id]
+ if pursuit_mode():return pursuit().status(id)
  if party.state.kind=="crown_chase": return "%.1fs held%s" % [float(row.get("hold_time",0))," · CROWN" if game.holder==id else ""]
  if party.state.kind=="manhunt": return ("Searcher · Wait %ds" % ceili(game.headstart) if float(game.headstart)>0 else "Searcher · Search alleys; hiders appear only in sight") if row.searcher else "Downtown hider · %d left · Break sight and hide!" % _survivors().size()
  var prefix: String="Heat %d/%d · %d pts · " % [int(game.heat),int(game.total_heats),int(row.points)]
@@ -382,6 +396,7 @@ func guidance_target(id: String) -> Dictionary:
  if not party.state.roster.has(id): return {}
  var game: Dictionary=party.state.playground
  var row: Dictionary=party.state.roster[id]
+ if pursuit_mode():return pursuit().guidance(id)
  if party.state.kind=="bulldog" and not row.searcher:
   if row.crossed: return {}
   return {"at":party._ground(center()+Vector2(int(game.side)*(SAFE_LINE+3),0)),"label":"GOLD SAFE END →" if int(game.side)>0 else "← BLUE SAFE END","color":Color("e8c547") if int(game.side)>0 else Color("70baf0")}
@@ -411,7 +426,7 @@ func guidance_target(id: String) -> Dictionary:
 # Use the currently visible posed skeleton, including a dive/bonk clone.
 static func head_transform(rider: Node3D) -> Transform3D:
  var sk: Skeleton3D=rider.get("rider_skel")
- for pose_name in ["PartyDivePose","PartyBonkPose"]:
+ for pose_name in ["PartyDivePose","PartyBonkPose","PartyBodyPhysics"]:
   var pose: Node=rider.get_node_or_null(pose_name)
   if pose and is_instance_valid(pose.copy):
    var posed: Array=pose.copy.find_children("*","Skeleton3D",true,false)
@@ -421,7 +436,8 @@ static func head_transform(rider: Node3D) -> Transform3D:
   if bone>=0:
    var rest:=sk.get_bone_global_rest(bone)
    var fit: Transform3D=sk.get_meta("kit_head_fit",Transform3D.IDENTITY)
-   return sk.get_global_transform_interpolated()*sk.get_bone_global_pose(bone)*rest.affine_inverse()*fit*Transform3D(Basis.IDENTITY,Vector3(0,1.79,0))
+   var frame:=sk.global_transform if sk.get_meta("party_physical_render",false) else sk.get_global_transform_interpolated()
+   return frame*sk.get_bone_global_pose(bone)*rest.affine_inverse()*fit*Transform3D(Basis.IDENTITY,Vector3(0,1.79,0))
  return rider.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,1.79,0))
 
 func _playground():

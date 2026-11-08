@@ -32,7 +32,7 @@ const GROUND_RIDER_LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asp
 const LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_brick", "tire_grass", "tire_gravel", "tire_boards",
 	"jetpack_thrust_loop", "prop_engine_loop", "bus_roll_loop", "fountain_jets", "splash_pad",
 	"playground_kids_distant", "market_crowd_distant", "people_murmur"]
-const EVENTS := ["party_blaster_pew","party_race_boost","party_race_launch","party_race_hit","party_race_guard","party_race_pickup","party_race_lap","party_soccer_kick","party_soccer_bounce_soft","party_soccer_bounce_hard","party_soccer_goal","party_swing","party_bat_hit","party_bag_launch","party_bag_land","party_trail_warning","party_trail_penalty","party_countdown", "party_countdown_urgent", "party_finish", "party_shot_foam", "party_shot_paint", "party_shot_pickleball", "party_fall", "party_seek", "party_crown", "party_wave", "party_tick", "party_go", "party_ring", "party_pickup", "party_tag", "party_round", "party_cup", "party_pop", "party_bump", "freehub_click", "bus_door", "church_bell", "church_bell_noon", "ui_click", "ui_confirm", "ui_back", "coin_pickup",
+const EVENTS := ["party_race_draft","party_race_carve","party_race_landing","party_spring","party_blaster_pew","party_race_boost","party_race_launch","party_race_hit","party_race_guard","party_race_pickup","party_race_lap","party_soccer_kick","party_soccer_bounce_soft","party_soccer_bounce_hard","party_soccer_goal","party_swing","party_bat_hit","party_bag_launch","party_bag_land","party_trail_warning","party_trail_penalty","party_countdown", "party_countdown_urgent", "party_finish", "party_shot_foam", "party_shot_paint", "party_shot_pickleball", "party_fall", "party_seek", "party_crown", "party_wave", "party_tick", "party_go", "party_ring", "party_pickup", "party_tag", "party_round", "party_cup", "party_pop", "party_bump", "freehub_click", "bus_door", "church_bell", "church_bell_noon", "ui_click", "ui_confirm", "ui_back", "coin_pickup",
 	"quest_complete", "park_discovered", "photo_shutter", "hammock_creak", "plane_touchdown", "bicycle_bell", "fireworks_burst",
 	"thunder_distant", "trolley_bell", "demo_wrecking_ball", "demo_debris_crash", "demo_bulldozer_push", "demo_dump_truck_dump"]
 # b37 DISTRICT demolition loops (Audio.sfx_loop; not beds: no entry in all_streams) and the parade crowd bed
@@ -44,6 +44,9 @@ const COOLDOWN := {"church_bell_noon": 50.0, "church_bell": 4.0, "bicycle_bell@"
 const FAR := ["church", "fireworks", "thunder"]   # positional events heard across town
 const POOL_2D := 4
 const POOL_3D := 6
+# A full couch should still hear hits and goals over a volley. This limit spans
+# both spatial remote shots and the local, centered shot feedback.
+const EVENT_VOICE_LIMITS := {"party_blaster_pew":2,"party_spring":2}
 const MAX_VOICES := 18                            # every playing player Audio owns (beds, loops, points, pools): check_audio.gd
 const BIRD_CAP := 2                               # bird calls per 10 s, anywhere
 const PEOPLE := ["laugh", "chatter", "dog_bark"]  # people one-shots (tools/audio/fetch_field.sh -> import_field.py --oneshots)
@@ -238,24 +241,39 @@ func all_streams() -> Array:
 			a.append("step_%s_%d" % [s, i + 1])
 	return a
 
-func _voice(is3d: bool) -> Node:  # a free pooled player, or the one closest to finishing
+static func event_priority(event: String) -> int:
+	if event.begins_with("party_cup") or event in ["party_finish","party_soccer_goal","quest_complete"]:return 100
+	if event in ["party_race_hit","party_bag_launch","party_go"]:return 80
+	if event in ["party_race_guard","party_race_lap","party_tag"]:return 70
+	if event.begins_with("ui_"):return 60
+	if event in ["party_race_landing","party_fall"]:return 50
+	if event.begins_with("party_"):return 30
+	return 10
+
+func _voice(is3d: bool, priority:=0) -> Node:
 	var pool: Array = _pool3d if is3d else _pool2d
 	var best: Node = null
 	var most := -1.0
+	var lowest := 2147483647
 	for p in pool:
 		if not p.playing:
 			return p
 		var l: float = p.stream.get_length() if p.stream else 1.0
 		var f: float = p.get_playback_position() / maxf(l, 0.01)
-		if f > most:
+		var importance:=int(p.get_meta("event_priority",0))
+		# Preserve the meaningful part of a goal, block or result cue when a
+		# simultaneous volley fills the pool. Quieter incidental sounds wait.
+		if importance>priority and f<.88:continue
+		if importance<lowest or (importance==lowest and f>most):
+			lowest=importance
 			most = f
 			best = p
-	best.stop()
+	if best:best.stop()
 	return best
 
 # One-shot on the UI bus (ui_*) or SFX; positional when `at` is a Vector3. Returns the pooled player (or null
 # when muted, on cooldown or missing). Peaks never exceed -6 dBFS whatever `db` a caller adds.
-func play_event(n: String, at = null, db := 0.0, pitch := 1.0) -> Node:
+func play_event(n: String, at = null, db := 0.0, pitch := 1.0, importance: int=-1) -> Node:
 	var base := n
 	if base in MUTED:
 		return null
@@ -278,13 +296,22 @@ func play_event(n: String, at = null, db := 0.0, pitch := 1.0) -> Node:
 	var s := stream(n)
 	if s == null:
 		return null
+	var priority:=event_priority(base) if importance<0 else clampi(importance,0,100)
+	if EVENT_VOICE_LIMITS.has(base):
+		var active:=0
+		for voice in _pool2d+_pool3d:
+			if voice.playing and voice.get_meta("event_name","")==base:active+=1
+		if active>=int(EVENT_VOICE_LIMITS[base]):return null
+	var p: Node = _voice(at is Vector3,priority)
+	if p==null:return null
+	p.set_meta("event_priority",priority)
+	p.set_meta("event_name",base)
 	_recent[key] = _now
 	played.append(n)
 	if played.size() > 32:
 		played.remove_at(0)
 	if music and music.FANFARE.has(n):
 		music.fanfare(n, s.get_length())
-	var p: Node = _voice(at is Vector3)
 	p.stream = s
 	p.bus = "UI" if n.begins_with("ui_") else "SFX"
 	p.volume_db = minf(gain(n) + db, -6.0 - float(man.get(n, {}).get("tp", -3.0)))

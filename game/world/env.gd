@@ -479,6 +479,23 @@ const MOBILE_RENDER_H := 600.0  # internal 3D height on phones (bilinear upscale
 const RENDERER_CFG := "user://renderer_override.cfg"
 var quality := "High"
 var render_resolution := "Auto"
+var _party_auto_fx := false
+
+func party_auto_profile() -> bool:
+	var main:=get_node_or_null("/root/Main")
+	return steam_deck() and quality=="Ultra" and render_resolution=="Auto" and main!=null and bool(main.get("party_session"))
+
+func refresh_session_profile():
+	if not is_instance_valid(world_env) or RenderingServer.get_current_rendering_method()!="forward_plus":return
+	var active:=party_auto_profile()
+	# Measured on the Deck: screen-space effects cost about 4 ms in this
+	# stylized outdoor scene. Keep city detail, shadows, fog, MSAA and native UI.
+	world_env.environment.ssr_enabled=bool(TIER_FX[quality].ssr) and not active
+	world_env.environment.ssao_enabled=bool(TIER_FX[quality].ssao) and not active
+	if active!=_party_auto_fx:
+		_party_auto_fx=active
+		print("DECK_PARTY_AUTO active=",active," screen_space_effects=",not active)
+
 func set_render_resolution(choice: String) -> void:
 	if not valid_resolution(choice): return
 	render_resolution = choice
@@ -590,6 +607,7 @@ func _apply_viewport():
 		var aa: String = TIER_FX[quality].aa
 		vp.msaa_3d = Viewport.MSAA_2X if aa == "msaa" else Viewport.MSAA_DISABLED
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == "fxaa" else Viewport.SCREEN_SPACE_AA_DISABLED
+	refresh_session_profile()
 
 # b39 PERF (owned by PERF this round): adaptive 3D resolution on desktop High and Low with the "Auto" render resolution.
 # The UI keeps native pixels (only Viewport.scaling_3d_scale moves). Once a second it looks at the median frame time of

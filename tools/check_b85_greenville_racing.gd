@@ -34,7 +34,7 @@ func run():
   check(game.points.size()==xzs.size() and game.camera_points().size()==xzs.size(),"actual event exists before camera warmup "+course)
   var cart: Node=main.me().get_node_or_null("PartyRaceCart")
   check(main.me().party_stats.get("race_vehicle","")=="cart" and main.me().mode=="longboard" and cart!=null and cart.cart!=null and cart.cart.name=="GreenvilleSoapbox" and cart._wheels.size()==4,"selected cart has real racing stats and its detailed four-wheel model "+course)
-  check(party.commit_prepared_round() and party.state.countdown==5.0 and party.state.elapsed==0,"commit starts a fresh five-second countdown "+course)
+  check(party.commit_prepared_round() and party.state.countdown==3.0 and party.state.elapsed==0,"commit starts a fresh three-second countdown "+course)
   playing()
   var spawns: Array=[]
   for i in 6:spawns.append(game.spawn(str(crew[i].id),i))

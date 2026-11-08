@@ -13,6 +13,7 @@ var left: Array[Vector3]=[]
 var right: Array[Vector3]=[]
 var _grid: Dictionary={}
 var _faces:=PackedVector3Array()
+var _raised_faces: Dictionary={}
 var builds:=0
 var bounds:=Rect2()
 
@@ -44,7 +45,7 @@ static func profile(party: Node,course: String) -> Dictionary:
 	for i in points.size():
 		total+=points[i].distance_to(points[(i+1)%points.size()])
 		if i<points.size()-1:cumulative.append(total)
-	return {"schema":1,"course":course,"center":points,"width":WIDTH,"cumulative":cumulative,"length":total}
+	return {"schema":1,"course":course,"center":points,"width":WIDTH,"cumulative":cumulative,"length":total,"riding_lanes":ROUTES.riding_lanes(course,points,cumulative,total)}
 
 static func valid(value: Dictionary) -> bool:
 	if not value.get("schema") is int or value.schema!=1 or not value.get("center") is Array:return false
@@ -62,6 +63,12 @@ static func valid(value: Dictionary) -> bool:
 		var distance: float=points[i].distance_to(points[(i+1)%points.size()])
 		if distance<.05 or distance>5.0:return false
 		total+=distance
+	if not value.get("riding_lanes",[]) is Array or value.get("riding_lanes",[]).size()>3:return false
+	for lane: Variant in value.get("riding_lanes",[]):
+		if not lane is Dictionary:return false
+		for key in ["start","span","lane","half_width","height"]:
+			if not (lane.get(key) is float or lane.get(key) is int) or not is_finite(float(lane[key])):return false
+		if float(lane.start)<0 or float(lane.start)>=total or float(lane.span)<24 or float(lane.span)>40 or absf(float(lane.lane))>3.3 or absf(float(lane.lane))<3.0 or float(lane.half_width)!=2.5 or float(lane.height)<0 or float(lane.height)>.9:return false
 	return absf(total-float(value.length))<.05
 
 func setup(value: Dictionary) -> bool:
@@ -106,12 +113,34 @@ func _triangle_y(at: Vector2,a: Vector3,b: Vector3,c: Vector3) -> float:
 
 func surface_y(at: Vector2) -> float:
 	for i: int in _grid.get(Vector2i(floori(at.x/CELL),floori(at.y/CELL)),[]):
+		if _raised_faces.has(i):
+			var faces: PackedVector3Array=_raised_faces[i]
+			for j in range(0,faces.size(),3):
+				var y:=_triangle_y(at,faces[j],faces[j+1],faces[j+2])
+				if not is_nan(y):return y
+			continue
 		var offset:=i*6
 		var y:=_triangle_y(at,_faces[offset],_faces[offset+1],_faces[offset+2])
 		if not is_nan(y):return y
 		y=_triangle_y(at,_faces[offset+3],_faces[offset+4],_faces[offset+5])
 		if not is_nan(y):return y
 	return NAN
+
+func lane_lift(along: float,offset: float) -> float:
+	var result:=0.0
+	for lane: Dictionary in data.get("riding_lanes",[]):
+		var station:=fposmod(along-float(lane.start),float(data.length))
+		if station>float(lane.span):continue
+		var across:=absf(offset-float(lane.lane))/float(lane.half_width)
+		if across>=1:continue
+		# Both edges and both ends meet the road with zero slope. The low
+		# convex lane is optional, with a full-width flat passing line beside it.
+		result=maxf(result,pow(sin(station/float(lane.span)*PI),2)*pow(cos(across*PI*.5),2)*float(lane.height))
+	return result
+
+func _lane_point(index: int,offset: float) -> Vector3:
+	var side: Vector3=(right[index]-left[index]).normalized()
+	return center[index]+side*offset+Vector3.UP*lane_lift(float(data.cumulative[index]),offset)
 
 func corridor(at: Vector2,margin:=0.0) -> bool:
 	var hit:=nearest(at)
@@ -133,10 +162,22 @@ func _build():
 	var fences:=SurfaceTool.new();fences.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var edge:=SurfaceTool.new();edge.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var fence_faces:=PackedVector3Array()
+	var drive_faces:=PackedVector3Array()
 	for i in center.size():
 		var j: int=(i+1)%center.size()
 		for tri: Array in [[left[i],left[j],right[j]],[left[i],right[j],right[i]]]:
-			for p: Vector3 in tri:road.set_uv(Vector2(p.x*.18,p.z*.18));road.add_vertex(p);_faces.append(p)
+			for p: Vector3 in tri:_faces.append(p)
+		var raised:=lane_lift(float(data.cumulative[i]),3.2)+lane_lift(float(data.cumulative[i]),-3.2)+lane_lift(float(data.cumulative[j]),3.2)+lane_lift(float(data.cumulative[j]),-3.2)>.00001
+		var segment:=PackedVector3Array()
+		if raised:
+			for lane_index in 8:
+				var offset:=-6.0+float(lane_index)*1.5
+				var a:=_lane_point(i,offset);var b:=_lane_point(j,offset);var c:=_lane_point(j,offset+1.5);var d:=_lane_point(i,offset+1.5)
+				for p: Vector3 in [a,b,c,a,c,d]:segment.append(p)
+			_raised_faces[i]=segment
+		else:
+			segment=_faces.slice(i*6,i*6+6)
+		for p: Vector3 in segment:road.set_uv(Vector2(p.x*.18,p.z*.18));road.add_vertex(p);drive_faces.append(p)
 		for side in [left,right]:
 			var a: Vector3=side[i];var b: Vector3=side[j]
 			for p: Vector3 in [a,b,b+Vector3.UP*FENCE_HEIGHT,a,b+Vector3.UP*FENCE_HEIGHT,a+Vector3.UP*FENCE_HEIGHT]:fence_faces.append(p)
@@ -159,6 +200,6 @@ func _build():
 	image.generate_mipmaps()
 	road_material.albedo_texture=ImageTexture.create_from_image(image)
 	road_material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_visual(road,"RaceAsphalt",road_material);_body(_faces,"RaceRoadCollision")
+	_visual(road,"RaceAsphalt",road_material);_body(drive_faces,"RaceRoadCollision")
 	_visual(edge,"ContinuousWhiteEdges",_material(Color("f6edd0")))
 	_visual(fences,"ThreeVisibleSafetyRails",_material(Color("5a8471")));_body(fence_faces,"ContinuousRaceFence")

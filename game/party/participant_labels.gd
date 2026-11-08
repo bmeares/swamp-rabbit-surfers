@@ -4,6 +4,7 @@ const COLORS := [Color("e8c547"),Color("5fc9b8"),Color("f08a6c"),Color("b59cf0")
 const CPU_COLOR := Color("b9bec5")
 var party: Node
 var labels: Dictionary = {}
+var badges: Dictionary = {}
 var _hidden: Dictionary = {}
 
 static func identities(roster: Dictionary, local_ids: Array) -> Dictionary:
@@ -34,7 +35,12 @@ func sync(roster: Dictionary, riders: Dictionary, local_riders: Array):
  var names:=identities(roster,local_ids)
  var racing: bool=party.state.get("kind","")=="greenville_race"
  var race_order: Array=roster.keys() if racing else []
- var hide_hunt_names: bool=party.state.get("kind","")=="manhunt" and party.state.get("phase","") in ["countdown","playing"]
+ var hide_hunt_names: bool=party.state.get("kind","")=="manhunt" and not party.state.get("playground",{}).get("pursuit_mode",false) and party.state.get("phase","") in ["countdown","playing"]
+ var bounce: bool=party.state.get("kind","")=="platform_climb"
+ var badge_event: bool=party.state.get("kind","") in ["platform_climb","shootout"]
+ for id in badges.keys():
+  if not badge_event or not names.has(id) or not is_instance_valid(riders.get(id)):
+   badges[id].free();badges.erase(id)
  if roster.is_empty(): restore_tags()
  for id in labels.keys():
   if not names.has(id) or not is_instance_valid(riders.get(id)):
@@ -43,6 +49,12 @@ func sync(roster: Dictionary, riders: Dictionary, local_riders: Array):
  for id in names:
   var rider: Node3D=riders.get(id)
   if not is_instance_valid(rider): continue
+  if badge_event:
+   var team: int=party.team_of(str(id))
+   if badges.has(id) and badges[id].team!=team:badges[id].free();badges.erase(id)
+   if not badges.has(id):
+    var badge:=preload("res://party/bounce_team_badge.gd").new();badge.name="BounceBadge_"+str(id);add_child(badge);badge.setup(team);badges[id]=badge
+   badges[id].sync(rider)
   for tag_name in ["CoopTag","NameTag"]:
    var original: Node3D=rider.get_node_or_null(tag_name)
    if original:
@@ -70,6 +82,11 @@ func sync(roster: Dictionary, riders: Dictionary, local_riders: Array):
   if label.visible==hide_hunt_names:label.visible=not hide_hunt_names
   var bonus: Dictionary=roster[id].get("bounce_notice",{})
   var bonus_text:=str(bonus.get("text","")) if party.state.get("kind","")=="platform_climb" and party.state.get("phase","")=="playing" and float(bonus.get("until",0))>float(party.state.get("elapsed",0)) else ""
+  if party.state.get("kind","")=="shootout":
+   var safe: bool=float(roster[id].get("shield",0))>0
+   var tagged: bool=float(roster[id].get("shootout_tagged_until",0))>float(party.state.get("elapsed",0))
+   bonus_text="TAGGED · SAFE" if safe and tagged else "SAFE" if safe else "TAGGED" if tagged else ""
+  if bonus_text=="" and bounce and party._game_module().pump_active(str(id)):bonus_text="PUMP!"
   # Racing already names everyone in the roster and recap. Small matching
   # map numbers keep a close pack readable without a pile of full-size names.
   var text: String=str(race_order.find(id)+1) if racing else str(names[id].text)
@@ -88,7 +105,7 @@ func sync(roster: Dictionary, riders: Dictionary, local_riders: Array):
   if label.outline_size!=outline:label.outline_size=outline
   var reach:=80.0 if racing else 180.0
   if label.visibility_range_end!=reach:label.visibility_range_end=reach
-  label.modulate=[Color("70baf0"),Color("e8c547")][party.team_of(str(id))] if party.state.get("kind","") in ["trail_sprint","soccer","baseball","platform_climb","market_relay"] else names[id].color
+  label.modulate=[Color("70baf0"),Color("e8c547")][party.team_of(str(id))] if party.state.get("kind","") in ["trail_sprint","soccer","baseball","platform_climb","shootout","market_relay"] else names[id].color
   if racing: label.modulate=COLORS[posmod(race_order.find(id),COLORS.size())]
   label.global_position=rider.get_global_transform_interpolated().origin+Vector3.UP*(2.25 if bonus_text!="" else 2.1)
   var own_layer: int=preload("res://player/first_person_visual.gd").head_layer(rider) if rider.get("coop_index")!=null else 0

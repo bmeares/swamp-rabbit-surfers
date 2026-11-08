@@ -21,7 +21,8 @@ class SessionWorld extends Node3D:
  var msg:=""
  var lmx: Dictionary={"fluor_field":Transform3D.IDENTITY}
  func _ready():players.name="Players";add_child(players)
- func me() -> Node:return players.get_node_or_null(str(get_multiplayer().get_unique_id()))
+ func me() -> Node:
+  return players.get_node_or_null(str(get_multiplayer().get_unique_id())) if get_multiplayer().has_multiplayer_peer() else null
  func local_riders() -> Array:return [me()] if me()!=null else []
  func ground(xz: Vector2,_under:=false,_lift:=true,_near_y:=NAN) -> Vector3:return Vector3(xz.x,0,xz.y)
  func recover_stuck(_rider=null) -> bool:return false

@@ -90,6 +90,11 @@ func _physics_process_body(dt):
 	_field_dt += dt
 	var quality: String = str(main.env.quality) if main.env else "High"
 	var field_interval := 0.1 if quality == "Basic" else 0.2 if quality == "Low" else 0.0
+	var competing := competition_active(main)
+	# Wind/foliage are presentation, so Party samples them at most 30 Hz.
+	# Accumulated time preserves decay and gust speed; swimming still runs on
+	# every physics step, as do the actual riders and competitive interactions.
+	if competing: field_interval=maxf(field_interval,1.0/30.0)
 	# b32: one span per part (Deck hitches showed interact_phys at 32-35 ms without saying which)
 	var t := Time.get_ticks_usec()
 	if _field_dt >= field_interval:
@@ -98,7 +103,7 @@ func _physics_process_body(dt):
 	t = _part(&"ix_field", t)
 	swim.tick(dt)
 	t = _part(&"ix_swim", t)
-	if competition_active(main):
+	if competing:
 		hud.text = ""
 		hud.visible = false
 		return  # retain foliage/weather and water physics; suppress launch/routes/tree rewards

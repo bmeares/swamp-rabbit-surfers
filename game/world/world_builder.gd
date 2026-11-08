@@ -13,6 +13,93 @@ var party_boot := false  # Main opts in before build; Story keeps its original p
 var detail_cook_dir := ""  # Explicit baker destination; normal launches never write cooked assets.
 var _static_detail: RefCounted
 
+# A Party lobby can prepare the exact CPU terrain sampler before Play. The
+# worker owns an unattached builder, its input data and its Image; it never
+# creates Terrain3D, touches a save or adds a Node to the SceneTree. Adoption
+# transfers ownership once, and a canceled lobby drains the worker safely.
+class PartyGroundPreparation extends RefCounted:
+	var _task := -1
+	var _result: Dictionary = {}
+	var _source: Script
+	func start(source: Script, terrain_source: Script):
+		_source = source
+		_task = WorkerThreadPool.add_task(_build.bind(source, terrain_source, _result), false, "Party ground preparation")
+	static func _build(source: Script, terrain_source: Script, out: Dictionary):
+		var began := Time.get_ticks_usec()
+		var builder: Node3D = source.new()
+		builder.world_json = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
+		load("res://world/deck_clean.gd").clean(builder.world_json)
+		builder.terrain = terrain_source.new(true)
+		builder.prepare_ground_raster(false)
+		# Hash the actual immutable source files while the lobby is already
+		# preparing this World. Only the data suffix travels with the ground;
+		# version, quality and density are still selected by build() at launch.
+		var hash_began := Time.get_ticks_usec()
+		out.tile_cache_signature_suffix = builder._tile_cache_data_suffix()
+		out.tile_cache_hash_ms = (Time.get_ticks_usec() - hash_began) / 1000.0
+		out.terrain = builder.terrain
+		builder.terrain = null
+		out.path_grade = builder._pg
+		out.crossings = builder.xing_grade_stats
+		out.paperclip = builder.paperclip
+		out.stats = builder.stats
+		out.elapsed_ms = (Time.get_ticks_usec() - began) / 1000.0
+		builder.free()
+	func ready() -> bool:
+		return _task < 0 or WorkerThreadPool.is_task_completed(_task)
+	func take(source: Script) -> Dictionary:
+		if source != _source or not ready(): return {}
+		if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
+		var result := _result
+		_result = {}
+		return result
+	func discard():
+		if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
+		if is_instance_valid(_result.get("terrain")): _result.terrain.free()
+		_result.clear()
+	func _notification(what: int):
+		if what == NOTIFICATION_PREDELETE:
+			if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task)
+			if is_instance_valid(_result.get("terrain")): _result.terrain.free()
+
+static func start_party_ground_preparation(source: Script, terrain_source: Script) -> RefCounted:
+	var preparation := PartyGroundPreparation.new()
+	preparation.start(source, terrain_source)
+	return preparation
+
+var _prepared_party_ground: Dictionary = {}
+func adopt_party_ground(preparation: RefCounted) -> bool:
+	if not party_boot or server or not _prepared_party_ground.is_empty(): return false
+	var data: Dictionary = preparation.take(get_script())
+	if data.is_empty(): return false
+	_prepared_party_ground = data
+	return true
+
+func consume_party_ground() -> bool:
+	if _prepared_party_ground.is_empty(): return false
+	terrain = _prepared_party_ground.terrain
+	_pg = _prepared_party_ground.path_grade
+	_pg_bridge_idx.clear()
+	xing_grade_stats = _prepared_party_ground.crossings
+	paperclip = _prepared_party_ground.paperclip
+	stats.merge(_prepared_party_ground.stats, true)
+	print("PARTY_GROUND_HANDOFF worker_ms=", _prepared_party_ground.elapsed_ms)
+	_prepared_party_ground.clear()
+	return true
+
+func prepare_ground_raster(notify := true):
+	if notify: loading_tick()
+	_path_grade_apply()
+	if notify: loading_tick()
+	_xing_grade()
+	if notify: loading_tick()
+	_falls_srt_south_grade()
+	_lm_pad_grade()
+	if notify: loading_tick()
+	_paperclip_prepare()
+	_srt_level_across()
+	if notify: loading_tick()
+
 const ROAD_W = {"motorway": 14.0, "trunk": 12.0, "primary": 10.0, "secondary": 9.0, "tertiary": 8.0,
 	"residential": 6.0, "unclassified": 6.0, "living_street": 5.0, "pedestrian": 4.0, "cycleway": 3.0}
 const COL = {"runway": Color("#2B3136"), "road": Color("#343D44"), "trail": Color("#C07A45"), "river": Color("#43868A"),
@@ -312,21 +399,12 @@ func build():
 	stats.mem = {}  # stage -> [static MB, resident MB (Linux /proc; -1 elsewhere)] after it (check_world memory budget)
 	var lap := func(k): stats.ms[k] = Time.get_ticks_msec() - stats.ms._t; stats.ms._t = Time.get_ticks_msec(); stats.mem[k] = [OS.get_static_memory_usage() / 1000000, rss_mb()]; loading_tick(STAGE_DONE.get(k, load_progress))
 	load_progress = 0.0
-	terrain = load("res://world/terrain.gd").new(party_boot)
+	var prepared_ground := consume_party_ground()
+	if not prepared_ground: terrain = load("res://world/terrain.gd").new(party_boot)
 	terrain.server = server
 	terrain.radius = tier.terrain
 	terrain.focus0 = stream_focus
-	loading_tick()  # b47: the opening card keeps typing through the raster edits and Terrain3D's setup (~1-2 s, no nodes added)
-	_path_grade_apply()  # trail / bridge grading edits to the raster, before Terrain3D loads it (path_grade.json)
-	loading_tick()
-	_xing_grade()  # b36: the trail's approaches to street crossings eased (no ditch / hump launches)
-	loading_tick()
-	_falls_srt_south_grade()  # b40: the SRT dip south of Falls Park
-	_lm_pad_grade()  # b40 TRAIL2: flat pads of landmarks re-placed since the heightmap was baked (Hampton Station)
-	loading_tick()
-	_paperclip_prepare()  # b41 TRAIL3: the Paperclip deck's profile and the raster cut under it
-	_srt_level_across()  # b40 TRAIL2: the SRT levelled across where path_grade.py can't reach (Paperclip, terrain.gd's zones)
-	loading_tick()
+	if not prepared_ground: prepare_ground_raster()
 	add_child(terrain)
 	lap.call("terrain")
 	if async_boot: await get_tree().process_frame
@@ -744,11 +822,12 @@ const BC_SKIP := ["terrain", "landmarks", "_glbs", "anchors", "bells", "_emissiv
 	"hero_lights", "trolley_stops", "mice", "_lobby_pool", "_lobby_meshes", "_lobby_mat", "_lobby_t", "_cache_dir", "_cache_man",
 	"_cache_new", "_save_q", "_save_job", "cache_stats", "_glb_req", "_glb_ready", "_queue", "_cur", "_built", "stream_focus", "server",
 	"async_boot", "_boot_complete", "_lt_us", "_stream_focus_key", "_stream_plan_radius", "_stream_plan_later_size", "stream_plan_metrics",
+	"_party_stream_poll", "_party_stream_ready", "_party_stream_key", "_party_stream_samples", "party_stream_metrics",
 	"dt_detail_shown", "detail_bubble_center", "detail_bubble_radius", "detail_bubble_active", "_detail_mm_calls", "_detail_mm_live",
 	"_detail_mm_prog", "_cache_pf", "_free_data", "_hurry_left", "_walk_q", "_walk_defer", "_walk_split", "_walk_split_rows", "_mm_pf", "_in_pump", "_ring_built", "_pump_spent", "_zombies", "_cm_jobs", "_cm_orphans", "_cm_seq", "_cm_wait", "_cm_sync", "_cm_rot", "_glb_defer",
 	"force_quality", "density", "tier", "fx_quality", "_mrd", "_drape_v", "rng", "_fb", "_litter_quad", "_litter_mats",
 	"_head_mat", "_win_mat", "_sf_mats", "_sf_business_mats", "_reloading", "_stream_t", "_collide_t", "_lamp_t", "_jet_t", "_wet_t", "_wet_last",
-	"_snow_last", "load_progress", "slow_steps", "_bc_rec", "_bc_journal", "_bc_path", "bc_stats", "season", "night_on",
+	"_prepared_party_ground", "_snow_last", "load_progress", "slow_steps", "_bc_rec", "_bc_journal", "_bc_path", "bc_stats", "season", "night_on",
 	"_seasoned", "_falls_h", "_falls_inv", "_bench_segs", "_bench_grid", "_bench_rect", "_kind_re", "pump_budget_ms", "_forest_trunk", "_tdup", "_dt_ready_c",
 	"_bc_objs", "_bc_oid", "_bc_fail", "_bc_dec_objs", "_bc_io", "_bc_tasks", "_sig_grid", "_trail_segs", "world_json", "dt_decks", "_dt_fill_q", "_river_x", "_ways", "_bc_late", "far_field", "srt_layer", "_mv_pos", "_mv_vel", "_glb_warm", "_lod_pairs", "_far_off", "_pre_inst", "b32_off", "_dt_held", "_poly_tris", "_free_tasks", "_glb_scan_at", "_glb_scan_skip", "_glb_scan_due", "_glb_inst_seen",
 	"_liberty_nodes", "_liberty_mat", "_river_seg", "_falls_plant", "_string_lights", "paperclip", "party_boot", "detail_cook_dir", "_static_detail", "_hero_shrunk", "_hero_cull", "main_st_layer", "_surface_memo", "_surface_memo_active"]
@@ -3048,14 +3127,23 @@ var cache_stats := {"loaded": 0, "saved": 0}
 func _cache_open(q: String):
 	_cache_dir = ""
 	_cache_man.clear(); _cache_new.clear(); _save_q.clear()
+	cache_stats.erase("signature")
 	if server or OS.has_feature("web") or (DisplayServer.get_name() == "headless" and not OS.has_environment("SRS_TILE_CACHE")) or "--no-tile-cache" in OS.get_cmdline_user_args():
 		return
 	var sig := "%s|%s|%s|%.2f" % [CACHE_VER, ProjectSettings.get_setting("application/config/version", ""), q, density]
 	var data_sig := "%s|%s" % [CACHE_VER, ProjectSettings.get_setting("application/config/version", "")]
-	for f in CACHE_DATA:
-		var h := (FileAccess.get_md5(f) if FileAccess.file_exists(f) else "-")
-		sig += "|" + h
-		data_sig += "|" + h
+	var hash_began := Time.get_ticks_usec()
+	# This handle can only be adopted from this World script's completed
+	# preparation. Cancellation discards it; Story and ordinary builds hash
+	# normally. The ground consumes the handle later in this same build().
+	var suffix: String = _prepared_party_ground.get("tile_cache_signature_suffix", "") if party_boot else ""
+	var prepared_hash := not suffix.is_empty()
+	if not prepared_hash: suffix = _tile_cache_data_suffix()
+	sig += suffix
+	data_sig += suffix
+	cache_stats.signature = {"prepared": prepared_hash, "files": CACHE_DATA.size(),
+		"hash_ms": (Time.get_ticks_usec() - hash_began) / 1000.0,
+		"worker_hash_ms": _prepared_party_ground.get("tile_cache_hash_ms", 0.0) if prepared_hash else 0.0}
 	var mark := "%s\n%s" % [q, data_sig.md5_text()]
 	var root := "user://cache/tiles"
 	var dir := root.path_join(sig.md5_text())
@@ -3094,6 +3182,12 @@ func _cache_open(q: String):
 				lines.append([c[0], Color.html(c[1]), c[2] == "1"])
 		_cache_man[Vector2i(int(xy[0]), int(xy[1]))] = lines
 	stats.tile_cache = "%s: %d tiles cached" % [dir.get_file(), _cache_man.size()]
+
+static func _tile_cache_data_suffix() -> String:
+	var suffix := ""
+	for path in CACHE_DATA:
+		suffix += "|" + (FileAccess.get_md5(path) if FileAccess.file_exists(path) else "-")
+	return suffix
 
 # A tile's cached meshes are loaded on a worker (threaded ResourceLoader requests, _cache_prefetch as the tile is next
 # in the queue); the pump only attaches them, one per item. A street mesh's raised-walk state comes with it (its
@@ -15082,6 +15176,89 @@ func _far_step(dt: float):
 
 var _stream_lane := 0
 var stream_frame_metrics := {"frames":0,"max_us":0,"overruns":0}
+const PARTY_BACKGROUND_BUDGET_MS := 1.0
+const PARTY_READY_RADIUS := 160.0
+const PARTY_READY_INTERVAL := 0.25
+const PARTY_COLLISION_STAGES := ["greenville_race", "platform_climb", "soccer", "baseball"]
+var _party_stream_poll := 0.0
+var _party_stream_ready := false
+var _party_stream_key := ""
+var _party_stream_samples := {}
+var party_stream_metrics := {"checks":0,"rings":0,"check_max_us":0,"limited_frames":0,"normal_frames":0,"local_views":0,"reason":"inactive"}
+
+func _party_stream_reset(reason: String) -> bool:
+	_party_stream_poll = 0.0
+	_party_stream_ready = false
+	_party_stream_key = ""
+	_party_stream_samples.clear()
+	party_stream_metrics.reason = reason
+	return false
+
+func _party_stream_limited(dt: float) -> bool:
+	# The Deck's recommended Party profile has complete round-owned collision
+	# in these four events. Distant city work can use a smaller allowance only
+	# after the scenery around every local human and their next position is ready.
+	# Eligibility is checked every frame; only the spatial queries are cached.
+	if server or not is_inside_tree(): return _party_stream_reset("inactive")
+	var host := get_parent()
+	if host == null or host.get("party_session") != true or host.get("begin_pending") == true or host.get("travel_pending") == true:
+		return _party_stream_reset("session")
+	var environment: Node = host.get("env")
+	if environment == null or not environment.has_method("party_auto_profile") or not environment.party_auto_profile():
+		return _party_stream_reset("profile")
+	var party := host.get_node_or_null("Party")
+	if party == null or party.preparing_round() or party.state.get("phase", "") != "playing" or party.state.get("kind", "") not in PARTY_COLLISION_STAGES:
+		return _party_stream_reset("event")
+	if pump_budget_ms > STREAM_BUDGET_MS * 2.0:
+		return _party_stream_reset("loading")
+	var riders: Array = host.local_riders().filter(func(rider): return is_instance_valid(rider) and rider is CharacterBody3D and not rider.get_meta("party_bot", false))
+	if riders.is_empty(): return _party_stream_reset("no views")
+	var key := "%s:%d" % [party.state.kind, int(party.state.get("round", 0))]
+	var changed := key != _party_stream_key or riders.size() != _party_stream_samples.size()
+	for rider: CharacterBody3D in riders:
+		var here := Vector2(rider.global_position.x, rider.global_position.z)
+		var previous: Vector2 = _party_stream_samples.get(rider.get_instance_id(), Vector2.INF)
+		# A recovery or newly joined view must never borrow another view's result.
+		if not previous.is_finite() or previous.distance_squared_to(here) > 24.0 * 24.0: changed = true
+	_party_stream_poll -= maxf(0.0, dt)
+	if not changed and _party_stream_poll > 0.0: return _party_stream_ready
+	var began := Time.get_ticks_usec()
+	_party_stream_poll = PARTY_READY_INTERVAL
+	_party_stream_key = key
+	_party_stream_samples.clear()
+	_party_stream_ready = true
+	party_stream_metrics.checks += 1
+	party_stream_metrics.local_views = riders.size()
+	for rider: CharacterBody3D in riders:
+		var here := Vector2(rider.global_position.x, rider.global_position.z)
+		_party_stream_samples[rider.get_instance_id()] = here
+		var velocity := Vector2(rider.velocity.x, rider.velocity.z)
+		var points := [here]
+		if velocity.length_squared() > 1.0: points.append(here + (velocity * 0.75).limit_length(36.0))
+		for at: Vector2 in points:
+			party_stream_metrics.rings += 1
+			# glbs=true includes all tile work plus nearby authored landmarks and
+			# the Falls Park ground replacement. Nothing is hidden or discarded.
+			if ring_progress(at, PARTY_READY_RADIUS, true) < 0.999: _party_stream_ready = false
+			# A built terrain tile may still be finishing sidewalk collision or
+			# replacing a downtown silhouette. Keep those nearby jobs urgent.
+			for job: Dictionary in _walk_q:
+				if _tile_dist(job.k, [at]) < PARTY_READY_RADIUS: _party_stream_ready = false
+			for job: Array in _dt_fill_q:
+				if _tile_dist(job[0], [at]) < PARTY_READY_RADIUS: _party_stream_ready = false
+	party_stream_metrics.check_max_us = maxi(party_stream_metrics.check_max_us, Time.get_ticks_usec() - began)
+	party_stream_metrics.reason = "ready" if _party_stream_ready else "nearby scenery"
+	return _party_stream_ready
+
+func _stream_frame_budget(dt: float) -> float:
+	var allowance := 3.0 if Engine.max_fps <= 60 else 2.0
+	if _hurry_left > 0: allowance = maxf(allowance, HURRY_MS)
+	if pump_budget_ms > STREAM_BUDGET_MS * 2.0: allowance = pump_budget_ms
+	if _party_stream_limited(dt):
+		party_stream_metrics.limited_frames += 1
+		return PARTY_BACKGROUND_BUDGET_MS
+	party_stream_metrics.normal_frames += 1
+	return allowance
 
 func _tile_pump_allowance(remaining: float) -> float:
 	# Urgent frames already reserve 4 ms for all streaming. Let tiles use the
@@ -15095,9 +15272,7 @@ func _process(dt):
 	if Engine.is_editor_hint():
 		return
 	var stream_start:=Time.get_ticks_usec()
-	var frame_budget:=3.0 if Engine.max_fps<=60 else 2.0
-	if _hurry_left > 0: frame_budget = maxf(frame_budget, 4.0)
-	if pump_budget_ms>STREAM_BUDGET_MS*2: frame_budget=pump_budget_ms
+	var frame_budget := _stream_frame_budget(dt)
 	_stream_t -= dt
 	if _stream_t <= 0.0:
 		_stream_t = 0.25
@@ -15122,18 +15297,20 @@ func _process(dt):
 	elif float(Time.get_ticks_usec()-stream_start)/1000.0 < frame_budget-.15:
 		# A downtown building must not wait six frames for each fill step.
 		if not _dt_fill_q.is_empty(): _dt_fill(.5)
+		var maintenance_budget := maxf(0.0, frame_budget - float(Time.get_ticks_usec() - stream_start) / 1000.0) if frame_budget == PARTY_BACKGROUND_BUDGET_MS else frame_budget
 		_stream_lane=(_stream_lane+1)%6
 		match _stream_lane:
-			0: _walk_step(minf(1.0,frame_budget))
-			1: _free_step(minf(.5,frame_budget))
-			2: _dt_fill(minf(1.0,frame_budget))
+			0: if maintenance_budget > .15: _walk_step(minf(1.0,maintenance_budget))
+			1: if maintenance_budget > .15: _free_step(minf(.5,maintenance_budget))
+			2: if maintenance_budget > .15: _dt_fill(minf(1.0,maintenance_budget))
 			3:
-				if not _bc_late.is_empty(): _bc_late_step(.5)
+				if maintenance_budget > .15 and not _bc_late.is_empty(): _bc_late_step(minf(.5,maintenance_budget))
 			4:
-				PerfTelemetry.span_begin(&"stream_glbs")
-				_stream_glbs(_focus(), -1, -1.0, false)
-				PerfTelemetry.span_end(&"stream_glbs")
-			5: _far_step(dt*6.0)
+				if maintenance_budget > .15:
+					PerfTelemetry.span_begin(&"stream_glbs")
+					_stream_glbs(_focus(), -1, -1.0, false)
+					PerfTelemetry.span_end(&"stream_glbs")
+			5: if maintenance_budget > .15: _far_step(dt*6.0)
 	var remaining:=frame_budget-float(Time.get_ticks_usec()-stream_start)/1000.0
 	if remaining>.15: _pump(_tile_pump_allowance(remaining))
 	PerfTelemetry.span_end(&"pump")

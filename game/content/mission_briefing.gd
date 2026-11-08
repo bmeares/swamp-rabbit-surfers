@@ -55,6 +55,7 @@ static func _instruction(main: Node, id: String) -> String:
 	var sp: Dictionary = content.step(id)
 	var qs: Dictionary = s.quests[id]
 	match sp.type:
+		"community_ride": return content.community_ride.instruction() if is_instance_valid(content.get("community_ride")) else str(sp.get("label", "Prepare the community ride"))
 		"deliver":
 			if float(qs.get("n", 0.0)) == 0.0:
 				return "Collect %s at %s. Pickup happens automatically when you reach the marker." % [sp.item.replace("_", " "), content._name(sp.from)]
@@ -88,6 +89,7 @@ static func _instruction(main: Node, id: String) -> String:
 static func step_label(main: Node, sp: Dictionary) -> String:
 	var content = main.content
 	match sp.type:
+		"community_ride": return str(sp.get("label", "Prepare the community ride"))
 		"service", "concert", "valet": return sp.label
 		"talk_to": return "Talk to " + content.npc(sp.npc).get("name", sp.npc)
 		"photo": return "Save a postcard · " + content._name(sp.place)
@@ -135,6 +137,7 @@ static func _help(main: Node, id: String) -> String:
 	if not s.quests.has(id): return text + "\n\n" + q.description
 	var sp: Dictionary = content.step(id)
 	match sp.type:
+		"community_ride": text += "\n\nStay near a gold route board or a banner roll briefly to interact. Anyone in the crew can help; friends can split the scouting and carry one roll each. There is no countdown or penalty for taking a break. Checked connections and delivered supplies save immediately. If a carrier leaves, their undelivered roll returns to the Spinks approach stands."
 		"deliver": text += "\n\nVisit the pickup first, then the destination. The card changes from ‘Collect’ to ‘Bring’ when the parcel is aboard. You can use an owned ride."
 		"photo":
 			var save_key := action("photo_save")

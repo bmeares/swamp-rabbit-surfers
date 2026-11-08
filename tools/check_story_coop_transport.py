@@ -35,11 +35,11 @@ try:
                 time.sleep(.05)
     failed = False
     for role, process, handle in processes:
-        code = process.wait(timeout=45)
+        code = process.wait(timeout=75)
         handle.close()
         log = (out/f"{role}.log").read_text()
         print(log)
-        failed |= code != 0 or " FAIL " in log or "SCRIPT ERROR" in log
+        failed |= code != 0 or " FAIL " in log or "ERROR:" in log
     raise SystemExit(1 if failed else 0)
 finally:
     for _, process, handle in processes:

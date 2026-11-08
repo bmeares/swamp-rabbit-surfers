@@ -607,5 +607,21 @@
       -629.9
     ],
     "note": "Authored photo observation of the existing ground-level park-path connection; keep the trail clear when stopping."
+  },
+  "ride_supply": {
+    "name": "Community ride · Spinks approach supplies",
+    "xz": [
+      -1175.1,
+      -817.0
+    ],
+    "note": "Fictional banner supplies at the verified dry Spinks Bridge land approach, next to the route board; no trail surface or collision is changed."
+  },
+  "ride_meetup": {
+    "name": "Community ride · Unity Park meet-up",
+    "xz": [
+      -1053.9,
+      -709.3
+    ],
+    "note": "Fictional removable event display beside the established Unity Park route. Keep paths clear."
   }
 }

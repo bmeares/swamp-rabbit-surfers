@@ -929,6 +929,9 @@ func _terrain3d():
 		_half = radius < 2000.0
 		_tex_cache.clear()
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEX + ".json")) if FileAccess.file_exists(TEX + ".json") else {}
+	# Publish one complete texture array. Updating each attached layer rebuilt
+	# and uploaded the growing array six times on every native world launch.
+	var texture_assets: Array[Terrain3DTextureAsset] = []
 	for i in MATS.size():
 		var ta = ClassDB.instantiate("Terrain3DTextureAsset")
 		ta.name = NAMES[i]
@@ -940,7 +943,8 @@ func _terrain3d():
 		ta.ao_strength = 0.3
 		ta.detiling_rotation = 0.4 if NAMES[i] in ["lawn", "meadow", "forest_floor", "gravel"] else 0.15
 		ta.detiling_shift = 0.3
-		t3d.assets.set_texture(i, ta)
+		texture_assets.append(ta)
+	t3d.assets.set_texture_list(texture_assets)
 	var m = t3d.material  # painterly: soft blends, a gentle large-scale colour drift across fields and slopes
 	m.set_shader_param("blend_sharpness", 0.55)
 	m.set_shader_param("enable_macro_variation", true)

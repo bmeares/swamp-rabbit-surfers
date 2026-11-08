@@ -20,7 +20,7 @@ func run():
   check(main.build_time.season==item[2] and main.build_time.hour==item[3] and main.build_time.frozen,str(item[4])+" initial world build receives selected first-round atmosphere")
   check(main.cover_samples.size()>=2 and main.cover_samples.all(func(sample):return sample.state.is_empty() and sample.cover and sample.pending),str(item[4])+" event remains absent throughout covered ground/scenery preparation")
   check(main.cover_samples.all(func(sample):return sample.time.season==item[2] and sample.time.hour==item[3] and sample.time.frozen),str(item[4])+" covered loading retains selected season and exact first-round hour")
-  check(main.party.state.kind==item[4] and main.party.state.phase=="countdown" and main.party.state.elapsed==0 and main.party.state.countdown==5.0,str(item[4])+" round clock starts only after begin returns")
+  check(main.party.state.kind==item[4] and main.party.state.phase=="countdown" and main.party.state.elapsed==0 and main.party.state.countdown==3.0,str(item[4])+" round clock starts only after begin returns")
   check(main.map.warms==0 and main.map.shown==0,str(item[4])+" skips unavailable Party map preparation and layout")
   check(main.get_node("World").pump_budget_ms==main.get_node("World").STREAM_BUDGET_MS and main._loading_started_ms==-1,str(item[4])+" restores play streaming budget and completes stage timer")
   check(main._party_save_context.save==story and main._party_save_context.econ==economy,str(item[4])+" bootstrap never modifies captured Story context")

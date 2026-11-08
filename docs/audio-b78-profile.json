@@ -5027,37 +5027,70 @@
       "true_peak_dbfs": -3.6
     },
     "game/assets/v2/audio/party/alleycat_shuffle.ogg": {
+      "bars": 32,
+      "bpm": 102,
+      "ch": 2,
       "channels": 2,
       "codec": "vorbis",
-      "duration": 72.452833,
+      "composition_license": "Original project composition; samples CC0",
+      "duration": 75.294125,
+      "gain_db": 0.0,
+      "loop": true,
+      "loop_seam_dbfs": -71.24571791756517,
       "lufs": -18.0,
       "nominal_bitrate": 128000,
       "profile": "b78",
       "sample_rate": 48000,
-      "sha256": "f1219b6793a8660a8e73a7617a81dbd1950e8281e17861fde760d6f44c8fbdae",
-      "true_peak_dbfs": -4.7
+      "secs": 75.294125,
+      "sha256": "57927c04a899b279a01d08313b3305fa3bbefbbb3284766eb2da0266219f4940",
+      "source": "Original b88 Greenville theme; CC0 FreePats guitar/piano samples credited in docs/ATTRIBUTION.md",
+      "title": "Main Street After Dark",
+      "tp": -4.5,
+      "true_peak_dbfs": -4.5
     },
     "game/assets/v2/audio/party/ballpark_soda.ogg": {
+      "bars": 32,
+      "bpm": 120,
+      "ch": 2,
       "channels": 2,
       "codec": "vorbis",
-      "duration": 66.206896,
+      "composition_license": "Original project composition; samples CC0",
+      "duration": 64.0,
+      "gain_db": 0.0,
+      "loop": true,
+      "loop_seam_dbfs": -73.56860659533746,
       "lufs": -18.0,
       "nominal_bitrate": 128000,
       "profile": "b78",
       "sample_rate": 48000,
-      "sha256": "ccda1039cec42c88d4b2deb0d06ad6074728bcf206e2744e1428d25a36159e90",
-      "true_peak_dbfs": -4.3
+      "secs": 64.0,
+      "sha256": "4e514ed7cfb0aaa8a860edbde1206087e1fccdc0128b29de3ad5ff934ba07fb8",
+      "source": "Original b88 Greenville theme; CC0 FreePats guitar/piano samples credited in docs/ATTRIBUTION.md",
+      "title": "West End Weekend",
+      "tp": -5.7,
+      "true_peak_dbfs": -5.7
     },
     "game/assets/v2/audio/party/boardwalk_bounce.ogg": {
+      "bars": 32,
+      "bpm": 112,
+      "ch": 2,
       "channels": 2,
       "codec": "vorbis",
+      "composition_license": "Original project composition; samples CC0",
       "duration": 68.571438,
+      "gain_db": 0.0,
+      "loop": true,
+      "loop_seam_dbfs": -73.85936267377002,
       "lufs": -18.0,
       "nominal_bitrate": 128000,
       "profile": "b78",
       "sample_rate": 48000,
-      "sha256": "814db4cec4c92b3644fa0340640ca94783b4f2e72fc6aa5d4712967dd6f6bed7",
-      "true_peak_dbfs": -5.0
+      "secs": 68.571438,
+      "sha256": "8f090de264f523d837f809eeef8bc359d269b53ad3e55237094874595524a51f",
+      "source": "Original b88 Greenville theme; CC0 FreePats guitar/piano samples credited in docs/ATTRIBUTION.md",
+      "title": "Greenway Morning",
+      "tp": -5.2,
+      "true_peak_dbfs": -5.2
     },
     "game/assets/v2/audio/party/bulldog.ogg": {
       "applied_gain_db": 0.0,
@@ -5092,15 +5125,26 @@
       "true_peak_dbfs": -5.5
     },
     "game/assets/v2/audio/party/cloud_candy.ogg": {
+      "bars": 32,
+      "bpm": 116,
+      "ch": 2,
       "channels": 2,
       "codec": "vorbis",
-      "duration": 73.846146,
+      "composition_license": "Original project composition; samples CC0",
+      "duration": 66.206896,
+      "gain_db": 0.0,
+      "loop": true,
+      "loop_seam_dbfs": -77.7863605046119,
       "lufs": -18.0,
       "nominal_bitrate": 128000,
       "profile": "b78",
       "sample_rate": 48000,
-      "sha256": "8cecca0efb09a3f451ed2cab00107b86c73b08e0d3775bafb54d2fce0316f7c3",
-      "true_peak_dbfs": -5.6
+      "secs": 66.206896,
+      "sha256": "1b0485993a3fbf24dcf8c8acc419df9cb48c56ee5b5929044998e4d928c01274",
+      "source": "Original b88 Greenville theme; CC0 FreePats guitar/piano samples credited in docs/ATTRIBUTION.md",
+      "title": "Unity in the Air",
+      "tp": -4.7,
+      "true_peak_dbfs": -4.7
     },
     "game/assets/v2/audio/party/crown_chase.ogg": {
       "applied_gain_db": 0.0,
@@ -5253,14 +5297,13 @@
     "game/assets/v2/audio/party_blaster_pew.ogg": {
       "channels": 1,
       "codec": "vorbis",
-      "duration": 0.55,
-      "lufs": -23.0,
+      "duration": 0.42,
+      "lufs": -27.0,
       "nominal_bitrate": 64000,
       "profile": "b78",
       "sample_rate": 48000,
-      "sha256": "1b730382789936da36e1e887e9f74cf387fe96305c615d9ad58aad9bc32429ff",
-      "source": "tools/audio/build_party_b87.py",
-      "true_peak_dbfs": -15.2
+      "sha256": "08758e78fc6b1922a0779bc812770673883af5baa552823c28a9385e6c300412",
+      "true_peak_dbfs": -15.6
     },
     "game/assets/v2/audio/party_bump.ogg": {
       "applied_gain_db": 0.0,
@@ -5482,6 +5525,28 @@
       "source": "tools/audio/build_party_b87.py",
       "true_peak_dbfs": -16.0
     },
+    "game/assets/v2/audio/party_race_carve.ogg": {
+      "channels": 1,
+      "codec": "vorbis",
+      "duration": 0.42,
+      "lufs": -25.0,
+      "nominal_bitrate": 64000,
+      "profile": "b78",
+      "sample_rate": 48000,
+      "sha256": "daaae838a5c365d00b474eb480ae11e69db377988df5791047292982df907086",
+      "true_peak_dbfs": -14.8
+    },
+    "game/assets/v2/audio/party_race_draft.ogg": {
+      "channels": 1,
+      "codec": "vorbis",
+      "duration": 0.5,
+      "lufs": -25.9,
+      "nominal_bitrate": 64000,
+      "profile": "b78",
+      "sample_rate": 48000,
+      "sha256": "80da4c992409dfa403fcf446bea3397b3974bb849ce3bace24a8f6101e29423d",
+      "true_peak_dbfs": -16.7
+    },
     "game/assets/v2/audio/party_race_guard.ogg": {
       "channels": 1,
       "codec": "vorbis",
@@ -5505,6 +5570,17 @@
       "sha256": "ad46d2c7f3194ccffa04003e632eeeccd295108fe7b9799dfc6e9b0a56478c34",
       "source": "tools/audio/build_party_b87.py",
       "true_peak_dbfs": -11.6
+    },
+    "game/assets/v2/audio/party_race_landing.ogg": {
+      "channels": 1,
+      "codec": "vorbis",
+      "duration": 0.48,
+      "lufs": -24.0,
+      "nominal_bitrate": 64000,
+      "profile": "b78",
+      "sample_rate": 48000,
+      "sha256": "04f66fab0359496dc1e19ecbefe84147d8ce968bbc12e4145586d79edfa471b4",
+      "true_peak_dbfs": -11.5
     },
     "game/assets/v2/audio/party_race_lap.ogg": {
       "channels": 1,
@@ -5733,6 +5809,17 @@
       "sha256": "6215d12b42d8cc76d6e955d0db5c20cd5a13144e116cef83e82737fe6c5a6bb8",
       "source": "tools/audio/build_party_b81.py",
       "true_peak_dbfs": -6.7
+    },
+    "game/assets/v2/audio/party_spring.ogg": {
+      "channels": 1,
+      "codec": "vorbis",
+      "duration": 0.5,
+      "lufs": -24.9,
+      "nominal_bitrate": 64000,
+      "profile": "b78",
+      "sample_rate": 48000,
+      "sha256": "83dace0233326670744065760c41d3f4cbdf8e1024d514751ede02b28c84a41b",
+      "true_peak_dbfs": -15.6
     },
     "game/assets/v2/audio/party_swing.ogg": {
       "channels": 1,

@@ -2149,12 +2149,48 @@
   "loop": false
  },
  "party_blaster_pew": {
-  "source": "Original deterministic b87 racing cue; tools/audio/build_party_b87.py",
   "ch": 1,
-  "secs": 0.55,
-  "lufs": -23.0,
-  "tp": -15.2,
+  "secs": 0.42,
+  "lufs": -27.0,
+  "tp": -15.6,
   "gain_db": 0.0,
-  "loop": false
+  "loop": false,
+  "source": "Original b88 physical cue; tools/audio/build_party_b88.py"
+ },
+ "party_race_draft": {
+  "ch": 1,
+  "secs": 0.5,
+  "lufs": -25.9,
+  "tp": -16.7,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b88 physical cue; tools/audio/build_party_b88.py"
+ },
+ "party_race_carve": {
+  "ch": 1,
+  "secs": 0.42,
+  "lufs": -25.0,
+  "tp": -14.8,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b88 physical cue; tools/audio/build_party_b88.py"
+ },
+ "party_race_landing": {
+  "ch": 1,
+  "secs": 0.48,
+  "lufs": -24.0,
+  "tp": -11.5,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b88 physical cue; tools/audio/build_party_b88.py"
+ },
+ "party_spring": {
+  "ch": 1,
+  "secs": 0.5,
+  "lufs": -24.9,
+  "tp": -15.6,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b88 physical cue; tools/audio/build_party_b88.py"
  }
 }

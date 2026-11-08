@@ -132,7 +132,7 @@ func poses() -> Dictionary:
  var out: Dictionary={}
  for id in actors:
   var rider: Node3D=actors[id]
-  out[id]={"position":rider.global_position,"rotation":rider.rotation,"velocity":rider.velocity,"speed":rider.speed,"mode":rider.mode}
+  out[id]={"position":rider.global_position,"rotation":rider.rotation,"velocity":rider.velocity,"speed":rider.speed,"mode":rider.mode,"motion":rider.motion_hint,"dive":Vector2(rider._dive_t,rider._dive_floor_time)}
  return out
 
 func receive(s: Dictionary):
@@ -149,6 +149,10 @@ func receive(s: Dictionary):
   rider.remote_position=row.position; rider.remote_rotation=row.rotation; rider.remote_ready=true
   rider.velocity=row.velocity; rider.speed=row.speed
   if rider.mode!=row.mode: rider.mode=row.mode
+  rider.motion_hint=row.get("motion",Vector2(rider.velocity.y,1.0 if absf(rider.velocity.y)<.05 else 0.0))
+  var dive_state: Vector2=row.get("dive",Vector2(0,-1))
+  if dive_state.x>0 and rider._dive_t<=0 and rider.get_node_or_null("PartyDivePose")==null:rider.dive(Vector2(rider.velocity.x,rider.velocity.z))
+  rider._dive_t=clampf(dive_state.x,0,rider.DIVE_DURATION);rider._dive_floor_time=clampf(dive_state.y,-1,rider.DIVE_SLIDE)
 
 func _nearest(rider: Node,all: Dictionary) -> Node:
  var nearest: Node=null; var distance:=INF
@@ -188,6 +192,22 @@ func think(rider: Node,dt: float):
    if memory.stuck>.7 and memory.jump<=0:rider.controls.jump=1.0;memory.jump=1.1
    return
   goal=module.bot_goal(str(rider.name),rider)
+  if party.state.kind=="platform_climb":
+   if module.has_method("bot_jump_hint") and module.bot_jump_hint(rider) and float(memory.jump)<=0:
+    rider.controls.jump=1.0;memory.jump=.55
+   if module.has_method("bot_dive_hint") and module.bot_dive_hint(str(rider.name),rider):party.rider_action(rider,"dive")
+  if party.state.kind=="shootout":
+   target=module.opponent(str(rider.name),rider)
+   if is_instance_valid(target):
+    var distance: float=at.distance_to(target.global_position)
+    var offset: Vector3=target.global_position-at
+    var aim: Vector3=offset+target.velocity*preload("res://party/bounce_aim.gd").intercept(offset,target.velocity,module.projectile_speed())
+    var aim_yaw:=atan2(-aim.x,-aim.z)
+    var window: bool=fposmod(party._clock+float(rider.coop_index)*.67,3.8)>2.3 and distance<32
+    if window:
+     pace=0.0;goal=at;rider.rotation.y=lerp_angle(rider.rotation.y,aim_yaw,1-exp(-8.0*dt))
+    rider.set_meta("bot_aim",aim.normalized())
+    if _shot_ready(rider,target,dt,distance,38.0,absf(wrapf(aim_yaw-rider.rotation.y,-PI,PI))<.22):module.action(str(rider.name),"use")
   if party.state.kind in ["jetpack_race","jetpack_battle"]:
    var height_error: float=goal.y-at.y-float(rider.velocity.y)*0.35
    if height_error>1.0: rider.controls.jump=1.0

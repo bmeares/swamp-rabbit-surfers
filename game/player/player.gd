@@ -79,6 +79,19 @@ var _knock_duration := KNOCK_DUR
 var _contact_push := Vector2.ZERO
 var _dive_t := 0.0
 var _dive_push := Vector2.ZERO
+var _dive_floor_time := -1.0
+var _dive_elapsed := 0.0
+var _dive_jump_buffer := 0.0
+const DIVE_DURATION := 1.65
+const DIVE_SLIDE := .48
+var _bounce_press_age := 99.0
+var _bounce_window := 0.0
+var _bounce_base_speed := 0.0
+var _bounce_air_control := false
+var _bounce_horizontal := Vector2.ZERO
+var bounce_pump_serial := 0
+signal trampoline_launched(pumped: bool)
+var motion_hint := Vector2.ZERO # replicated vertical speed / grounded state for co-op posing
 var toybox_holder := ""
 var _toybox_throw_t := 0.0
 var _toybox_impulse := Vector3.ZERO
@@ -439,6 +452,8 @@ var wheel_angle := 0.0
 var indoors := false
 var _mouse_fire_pending := false
 var _mouse_fire_tick := 0
+var _mouse_fire_release_pending := false
+var _mouse_fire_release_tick := 0
 var _first_person_was := false
 var _first_person_mounted_was := false
 var stamina_rings := 1
@@ -480,7 +495,7 @@ func _init():
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
-	for p in [".:position", ".:rotation", ".:mode", ".:speed", ".:throttle", ".:appearance", ".:hold_clip", ".:jet_fire", ".:trick_kind", ".:trick_time", ".:trick_duration", ".:trick_controlled", ".:trick_balance"]:  # the look carries the outfit
+	for p in [".:position", ".:rotation", ".:mode", ".:speed", ".:throttle", ".:appearance", ".:hold_clip", ".:jet_fire", ".:trick_kind", ".:trick_time", ".:trick_duration", ".:trick_controlled", ".:trick_balance", ".:_dive_t", ".:_dive_floor_time", ".:motion_hint"]:  # the look carries the outfit
 		cfg.add_property(p)
 		cfg.property_set_replication_mode(p, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE if p in [".:mode", ".:outfit", ".:appearance", ".:trick_kind", ".:trick_controlled"] else SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
 	sync.replication_config = cfg
@@ -503,10 +518,18 @@ func _ijp(a: String) -> bool:
 func party_fire_pressed() -> bool:
 	if parked or get_tree().paused or ControllerUI.blocks_gameplay():
 		_mouse_fire_pending = false
+		_mouse_fire_release_pending = false
 		return false
 	var clicked := _mouse_fire_pending and Engine.get_physics_frames()<=_mouse_fire_tick+1
 	_mouse_fire_pending = false
 	return _ijp("gear") or clicked
+func party_fire_released() -> bool:
+	if parked or party_locked or get_tree().paused or ControllerUI.blocks_gameplay():
+		_mouse_fire_release_pending = false
+		return false
+	var clicked := _mouse_fire_release_pending and Engine.get_physics_frames() <= _mouse_fire_release_tick + 1
+	_mouse_fire_release_pending = false
+	return _ijr("gear") or clicked
 func _ijr(a: String) -> bool:
 	return InputMap.has_action(_act(a)) and Input.is_action_just_released(_act(a))
 func _iax(neg: String, pos: String) -> float:
@@ -560,6 +583,8 @@ func _ready():
 
 func _build_visual():
 	stop_trick()
+	var physical:=preload("res://party/physical_ragdoll.gd").find_pose(self)
+	if physical and physical.has_method("activate"):physical.finish()
 	if visual:
 		visual.free()
 	visual = Node3D.new()
@@ -657,6 +682,9 @@ func _build_visual():
 	_gear_lamps = visual.find_children("HelmetLamp", "SpotLight3D", true, false)
 	if not _gear_lamps.is_empty(): _update_cycle_lights()
 	preload("res://player/first_person_visual.gd").prepare(self)
+	if not has_node("BodyMotion"):
+		var motion:=preload("res://player/body_motion.gd").new()
+		motion.name="BodyMotion";add_child(motion);motion.setup(self)
 
 func _vehicle_box(size: Vector3, at: Vector3, color: Color):
 	var m := MeshInstance3D.new()
@@ -906,6 +934,7 @@ func _physics_process(dt):
 
 func _physics_process_body(dt):
 	if is_multiplayer_authority():
+		_movement_intent_tick(dt)
 		if not party_stats.is_empty(): air_hops_max = int(party_stats.get("hops", 2))
 		jet_fire = 0.0  # b52 JETFX: the jetpack branch of _drive relights it; parked / menus / knocked = no flame
 		if party_stats.is_empty(): CARRY.tick(self, dt)  # b52 CARRY: Interact by a friend's trishaw / jetpack rides along (parks this rider)
@@ -918,8 +947,9 @@ func _physics_process_body(dt):
 			_drive(dt)
 		_trick_input(dt)
 		_feel_tick(dt)
+		motion_hint=Vector2(velocity.y,1.0 if grounded() else 0.0)
 	else:
-		_dive_t = maxf(0.0, _dive_t - dt)
+		if not party_locked and not get_meta("party_physics_hold",false):_dive_t = maxf(0.0, _dive_t - dt)
 	_animate(dt)
 	_post_visual(dt)
 
@@ -933,10 +963,11 @@ func knock(push: Vector2, side := 1.0):
 		return
 	stop_trick()
 	var dive_pose:=get_node_or_null("PartyDivePose")
-	if dive_pose: dive_pose.finish()
+	if dive_pose and not dive_pose.has_method("activate"): dive_pose.finish()
 	_knock_duration=float(response.duration)
 	preload("res://party/bonks.gd").flop(self, push, _knock_duration)
 	_dive_t = 0.0
+	_dive_floor_time = -1.0
 	knock_t = _knock_duration
 	_knock_vel = response.push
 	_knock_side = side
@@ -950,26 +981,107 @@ func knock(push: Vector2, side := 1.0):
 func contact_shove(push: Vector2):
 	# The heavy trishaw yields a little without overturning or losing its rider.
 	_contact_push=(_contact_push+push).limit_length(8.0)
+	var physical:=preload("res://party/physical_ragdoll.gd").find_pose(self)
+	if physical and physical.has_method("react"):physical.react(Vector3(push.x,0,push.y),.24)
 	var au:=get_node_or_null("/root/Audio")
 	if au and au.has_method("play_event"): au.play_event("party_bump",null,-5.0)
 
+func party_bump(push: Vector2, lift: float):
+	# Inflatable contacts change momentum without taking steering away. This is
+	# separate from vehicle knockdowns and cannot affect Story or other rounds.
+	if not party_stats.get("bounce_bump",false) or parked or party_locked or not push.is_finite() or not is_finite(lift): return
+	var motion:=get_node_or_null("BodyMotion")
+	if motion: motion._compression_speed=maxf(motion._compression_speed,3.5)
+	var physical:=preload("res://party/physical_ragdoll.gd").find_pose(self)
+	if physical and physical.has_method("react"):physical.react(Vector3(push.x,clampf(lift,0,4),push.y),.36)
+	if not is_multiplayer_authority(): return
+	push=push.limit_length(12.0)
+	_contact_push=(_contact_push+push).limit_length(14.0)
+	var horizontal: Vector2=(Vector2(velocity.x,velocity.z)+push).limit_length(24.0)
+	_bounce_horizontal=horizontal
+	_bounce_air_control=true
+	velocity=Vector3(horizontal.x,maxf(velocity.y,clampf(lift,0,8)),horizontal.y)
+	if _dive_t>0: _dive_push=(_dive_push+push).limit_length(20.0)
+
+func reset_party_bounce():
+	_contact_push=Vector2.ZERO;_bounce_horizontal=Vector2.ZERO;_bounce_air_control=false
+	_bounce_window=0;_bounce_press_age=99
+	_dive_t=0;_dive_floor_time=-1;_dive_jump_buffer=0;_dive_push=Vector2.ZERO
+	var pose:=preload("res://party/physical_ragdoll.gd").find_pose(self)
+	if pose:
+		if pose.has_method("reset_at_owner"):pose.reset_at_owner()
+		else:pose.finish()
+
 func dive(push: Vector2):
-	if mode != "walk" or parked or knock_t > 0.0 or party_locked: return
+	if mode != "walk" or parked or knock_t > 0.0 or party_locked or _dive_t > 0.0 or not push.is_finite(): return
 	stop_trick()
-	_dive_t = 1.05
+	_dive_t = DIVE_DURATION
+	_dive_floor_time = -1.0
+	_dive_elapsed = 0.0
+	_dive_jump_buffer = 0.0
+	_bounce_air_control = false
 	_dive_push = (push+Vector2(velocity.x,velocity.z)*.3).limit_length(13.0)
 	var old_pose := get_node_or_null("PartyDivePose")
-	if old_pose: old_pose.finish()
+	if old_pose and not old_pose.has_method("activate"): old_pose.finish()
 	if is_instance_valid(visual):
-		var pose := preload("res://party/dive_pose.gd").new()
-		pose.name="PartyDivePose"; add_child(pose); pose.begin(visual,_dive_push,1.05)
+		if not party_stats.is_empty():
+			preload("res://party/physical_ragdoll.gd").sync(self)
+			var pose:=preload("res://party/physical_ragdoll.gd").find_pose(self)
+			if pose and pose.has_method("activate"):pose.activate("dive",_dive_push,DIVE_DURATION)
+		else:
+			var pose := preload("res://party/dive_pose.gd").new()
+			pose.name="PartyDivePose"; add_child(pose); pose.begin(visual,_dive_push,DIVE_DURATION)
 	if is_multiplayer_authority(): velocity=Vector3(_dive_push.x,maxf(velocity.y,4.2),_dive_push.y)
+
+func _dive_steer(dt: float):
+	var axes := Vector2(_iax("move_left", "move_right"), _iax("move_forward", "move_back"))
+	var main := get_node_or_null("/root/Main")
+	var party := main.get_node_or_null("Party") if main else null
+	var has_arena: bool=party and is_instance_valid(party.get("_arena_camera"))
+	var overview: bool = has_arena and party._arena_camera.enabled()
+	var fps: bool=(indoors or FEEL.first_person()) and not overview
+	var arena_scheme:=false
+	if has_arena and not fps:
+		arena_scheme=overview if get_meta("party_bot",false) else _arena_walk_controls(overview,axes)
+	else:
+		_arena_walk_held=false;_arena_walk_scheme=false
+	if axes.length_squared() < .01 or _dive_push.length_squared() < .01: return
+	var target := _dive_push
+	if arena_scheme:
+		var direction: Vector3 = party._arena_camera.walk_direction(axes) if party else Vector3(axes.x,0,axes.y)
+		target = Vector2(direction.x,direction.z)
+	elif fps:
+		var direction := Basis(Vector3.UP,rotation.y)*Vector3(axes.x,0,axes.y)
+		target = Vector2(direction.x,direction.z)
+	else:
+		# Chase-view steering stays consistent with normal walking. It bends the
+		# existing trajectory; holding forward cannot manufacture dive speed.
+		target = _dive_push.rotated(axes.x*1.45*dt)
+	var angle := clampf(_dive_push.angle_to(target),-1.45*dt,1.45*dt)
+	_dive_push = _dive_push.rotated(angle)
+	rotation.y = lerp_angle(rotation.y,atan2(-_dive_push.x,-_dive_push.y),1.0-exp(-12.0*dt))
+
+func _finish_dive(hop := false):
+	_dive_t = 0.0
+	_dive_jump_buffer = 0.0
+	speed = maxf(0.0,-global_basis.z.dot(Vector3(_dive_push.x,0,_dive_push.y)))
+	var pose := get_node_or_null("PartyDivePose")
+	if pose: pose.recover(.16)
+	if hop:
+		velocity.y = sqrt(2.0*GRAVITY*JUMP_H*.72)
+		_jump_buf = 0.0; _coyote = 0.0; _jumped = true
+		jump_started.emit()
 
 func _dive_drive(dt: float):
 	_dive_t=maxf(0,_dive_t-dt)
+	_dive_elapsed += dt
+	_dive_jump_buffer=maxf(0.0,_dive_jump_buffer-dt)
+	if _ijp("jump"):_dive_jump_buffer=.16
 	throttle=0; sprinting=false
-	var landing:=is_on_floor() and velocity.y<=0
-	_dive_push=_dive_push.move_toward(Vector2.ZERO,dt*(10.0 if landing else 1.1))
+	_dive_steer(dt)
+	var landing := grounded() and velocity.y <= 0.0
+	_dive_push=_dive_push.move_toward(Vector2.ZERO,dt*(13.5 if landing else .9))
+	var impact_speed := maxf(0.0,-velocity.y)
 	velocity=Vector3(_dive_push.x,velocity.y-gravity_acceleration()*dt,_dive_push.y)
 	_falls_hole_collision_exception(dt)
 	move_and_slide()
@@ -978,15 +1090,73 @@ func _dive_drive(dt: float):
 		if normal.y<.55:
 			var side:=Vector2(normal.x,normal.z).normalized()
 			if _dive_push.dot(side)<0:
+				var wall_speed := -_dive_push.dot(side)
 				_dive_push=_dive_push.bounce(side)*.45
 				var pose:=get_node_or_null("PartyDivePose")
-				if pose: pose.impact()
-	if landing and _dive_t<.65: velocity.y=0
+				if pose: pose.impact(normal,wall_speed)
+	if grounded() and velocity.y <= 0.0:
+		if _dive_floor_time < 0.0:
+			_dive_floor_time = 0.0
+			_dive_t = minf(_dive_t,DIVE_SLIDE)
+			var pose := get_node_or_null("PartyDivePose")
+			if pose: pose.impact(Vector3.UP,impact_speed)
+			if air_hops_used > 0: air_hops_used = 0; hops_refreshed.emit()
+		_dive_floor_time += dt
+		velocity.y = 0.0
 	speed=0
-	if _dive_t<=0:
-		var pose:=get_node_or_null("PartyDivePose")
-		if pose: pose.finish()
+	if _dive_floor_time >= .10 and grounded() and _dive_jump_buffer>0.0:
+		_finish_dive(true)
+	elif _dive_t<=0:
+		_finish_dive()
+	_ride_height(dt)
 	_follow_cam(dt)
+
+# Trampoline intent is sampled on the rider's owning device. A press is consumed
+# at most once, and the ordinary launch works without pressing anything.
+func _movement_intent_tick(dt: float):
+	_bounce_press_age = minf(99.0,_bounce_press_age+maxf(0,dt))
+	_bounce_window = maxf(0.0,_bounce_window-dt)
+	if parked or party_locked or not _trampoline_controls_enabled():
+		_bounce_press_age=99.0;_bounce_window=0.0;_bounce_air_control=false
+		return
+	if _ijp("jump") and not ControllerUI.blocks_gameplay(): _bounce_press_age=0.0
+
+func _trampoline_controls_enabled() -> bool:
+	return mode in HOP_MODES and (party_stats.is_empty() or party_stats.get("bounce",false))
+
+func party_bounce_intent() -> bool:
+	return is_multiplayer_authority() and _trampoline_controls_enabled() and _bounce_press_age <= .18 and not parked and not party_locked and not ControllerUI.blocks_gameplay()
+
+func _reserve_trampoline_jump() -> bool:
+	if not _trampoline_controls_enabled() or velocity.y >= -.1 or not is_inside_tree(): return false
+	var depth := clampf(-velocity.y*.18+.18,.35,4.5)
+	var query := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.10,global_position-Vector3.UP*depth,collision_mask,[get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return not hit.is_empty() and hit.collider.get_meta("party_trampoline",false) and hit.normal.y > .65
+
+func trampoline_bounce(base_speed: float) -> bool:
+	if not is_multiplayer_authority() or parked or party_locked or mode not in HOP_MODES or not is_finite(base_speed) or base_speed<=0.0: return false
+	var pumped := party_bounce_intent()
+	_bounce_base_speed = clampf(base_speed,0.0,32.0)
+	velocity.y = minf(32.0,_bounce_base_speed*(1.13 if pumped else 1.0))
+	_bounce_window = 0.0 if pumped else .12
+	_bounce_press_age = 99.0
+	_bounce_air_control = true
+	_bounce_horizontal = Vector2(velocity.x,velocity.z)
+	air_hops_used=0;_jump_buf=0.0;_jumped=true;_coyote=0.0
+	if _dive_t > 0: _finish_dive()
+	if pumped: bounce_pump_serial+=1
+	jump_started.emit();hops_refreshed.emit();trampoline_launched.emit(pumped)
+	return pumped
+
+func _pump_trampoline_jump() -> bool:
+	if _bounce_window <= 0.0 or not party_bounce_intent(): return false
+	# Add just the missing energy, without undoing gravity elapsed since contact.
+	var added_energy := pow(_bounce_base_speed*1.13,2)-pow(_bounce_base_speed,2)
+	velocity.y=minf(32.0,sqrt(maxf(0,velocity.y*velocity.y+added_energy)))
+	_bounce_window=0.0;_bounce_press_age=99.0;bounce_pump_serial+=1
+	trampoline_launched.emit(true)
+	return true
 
 func _knocked_drive(dt: float):
 	knock_t = maxf(0.0, knock_t - dt)
@@ -1018,7 +1188,7 @@ func toybox_effect(holder: String, impulse: Vector3, duration: float):
 	_toybox_impulse = impulse.limit_length(20) if impulse.is_finite() else Vector3.ZERO
 	if holder != "" or _toybox_throw_t > 0 or had_effect:
 		stop_trick()
-		for pose_name in ["PartyDivePose", "PartyBonkPose"]:
+		for pose_name in ["PartyDivePose", "PartyBonkPose", "PartyBodyPhysics"]:
 			var pose := get_node_or_null(pose_name)
 			if pose: pose.finish()
 		_dive_t = 0; knock_t = 0; speed = 0; throttle = 0
@@ -1070,6 +1240,9 @@ func knock_lie() -> float:
 func _post_visual(dt: float):
 	if visual == null or mode == "plane":
 		return
+	var motion:=get_node_or_null("BodyMotion")
+	if motion:motion.sync(dt)
+	preload("res://party/physical_ragdoll.gd").sync(self)
 	if knock_t > 0.0 and get_node_or_null("PartyBonkPose"):
 		_squash_step(dt)
 		return
@@ -1133,6 +1306,11 @@ func _feel_tick(dt: float):
 
 # Squash on landing, springing back through a small stretch (about the feet: the visual's origin).
 func _squash_step(dt: float):
+	var physical := preload("res://party/physical_ragdoll.gd").find_pose(self)
+	# The jointed body already absorbs a landing. Scaling its muscle targets
+	# would change bone lengths and physical bat contacts with motion settings.
+	if physical and physical.has_method("bone_world_transform"):
+		_squash_t = 0.0
 	if _squash_t <= 0.0:
 		if visual.scale != Vector3.ONE:
 			visual.scale = Vector3.ONE
@@ -1253,12 +1431,16 @@ func _drive(dt):
 			ghost_party.toybox().request_action(self, "ghost", -global_basis.z)
 	if party_locked:
 		_mouse_fire_pending = false
+		_mouse_fire_release_pending = false
+		_bounce_press_age=99.0;_bounce_window=0.0;_bounce_air_control=false
 		velocity = Vector3.ZERO
 		speed = 0.0
 		_follow_cam(dt)
 		return
 	if ControllerUI.blocks_gameplay():
 		_mouse_fire_pending = false
+		_mouse_fire_release_pending = false
+		_bounce_press_age=99.0;_bounce_window=0.0;_bounce_air_control=false
 		velocity = Vector3.ZERO
 		speed = 0.0
 		return
@@ -1276,6 +1458,8 @@ func _drive(dt):
 		if _ijp("bell"): party.rider_action(self, "dive" if mode == "walk" else "use")
 		if _ijp("use") or _ijp("interact"): party.rider_action(self, "interact")
 		if party_fire_pressed(): party.rider_action(self, "use")
+		if party.state.get("kind","") == "soccer" and party_fire_released(): party.rider_action(self,"use_release")
+		elif party.state.get("kind","") != "soccer": _mouse_fire_release_pending = false
 	if mode == "plane":
 		_fly(dt)
 		return
@@ -1352,6 +1536,14 @@ func _drive(dt):
 	# b40: coyote time (Jump just after running off an edge is still a ground jump) and a jump buffer (Jump pressed just
 	# before touchdown, with no ear hop left, jumps on landing). Not on the jetpack, where Space is the thruster.
 	var jump_pressed := _ijp("jump") and not indoors and not bool(party_stats.get("stationary",false))
+	if jump_pressed and _pump_trampoline_jump():
+		vy = velocity.y-gravity_acceleration()*dt
+		jump_pressed = false
+	elif jump_pressed and _reserve_trampoline_jump():
+		# Landing on the marked membrane owns this press. On other surfaces the
+		# normal air hop/coyote/buffer path below is unchanged.
+		jump_pressed = false
+		_jump_buf = 0.0
 	if indoors or bool(party_stats.get("stationary",false)): _jump_buf = 0.0
 	var feel_jump: bool = FEEL_ON and mode != "jetpack"
 	if floor:
@@ -1427,9 +1619,15 @@ func _drive(dt):
 	if _dive_t > 0.0:
 		_dive_t = maxf(0.0, _dive_t - dt)
 		push += Vector3(_dive_push.x, 0, _dive_push.y) * smoothstep(0.0, .18, _dive_t)
-	_contact_push=_contact_push.lerp(Vector2.ZERO,1.0-exp(-5.0*dt))
+	_contact_push=_contact_push.lerp(Vector2.ZERO,1.0-exp(-(3.0 if party_stats.get("bounce_bump",false) else 5.0)*dt))
 	push+=Vector3(_contact_push.x,0,_contact_push.y)
 	velocity = (fps_direction.normalized()*speed if fps_walk else -transform.basis.z*speed) + push + Vector3.UP * vy
+	if _bounce_air_control and _trampoline_controls_enabled():
+		if floor and vy <= .0:
+			_bounce_air_control=false
+		else:
+			_bounce_horizontal=_bounce_horizontal.move_toward(Vector2(velocity.x,velocity.z),dt*17.0)
+			velocity.x=_bounce_horizontal.x;velocity.z=_bounce_horizontal.y
 	_falls_hole_collision_exception(dt)
 	contact.carry(dt)
 	_move_with_curb_step(dt, floor)
@@ -1625,13 +1823,17 @@ func _unhandled_input(e: InputEvent):
 	if not is_multiplayer_authority() or coop_index > 0:  # b48: the mouse and touch look belong to player 1
 		return
 	if parked or get_tree().paused or ControllerUI.blocks_gameplay(): return
-	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and e.pressed and e.device!=InputEvent.DEVICE_ID_EMULATION:
+	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and e.device!=InputEvent.DEVICE_ID_EMULATION:
 		var main := get_node_or_null("/root/Main")
 		var party := main.get_node_or_null("Party") if main else null
 		var toys := main.get_node_or_null("FreePlayToys") if main else null
 		if (party and party.active()) or (toys and toys.active_for(self)):
-			_mouse_fire_pending = true
-			_mouse_fire_tick = Engine.get_physics_frames()
+			if e.pressed:
+				_mouse_fire_pending = true
+				_mouse_fire_tick = Engine.get_physics_frames()
+			else:
+				_mouse_fire_release_pending = true
+				_mouse_fire_release_tick = Engine.get_physics_frames()
 			get_viewport().set_input_as_handled()
 	# First person follows the mouse continuously. Third person retains right-drag.
 	# Touch look has its own path; ignoring emulated mouse avoids applying it twice.
@@ -2091,6 +2293,8 @@ func animate_trick(dt: float):
 	visual.transform = _trick_base * Transform3D(basis,pivot-basis*pivot)
 
 func _animate(dt):
+	var animation_grounded: bool=grounded() if is_multiplayer_authority() else motion_hint.y>.5
+	var animation_vy: float=velocity.y if is_multiplayer_authority() else motion_hint.x
 	if _trick_applied and visual: visual.transform = _trick_base
 	_trick_applied = false
 	if visual and (air_tricks or visual.rotation.y != 0.0): visual.rotation.y = air_spin if air_tricks else 0.0
@@ -2101,7 +2305,7 @@ func _animate(dt):
 		var pitch := -clampf(_jet_push / JET_FWD, 0.0, 1.0) * deg_to_rad(78.0) if mode == "jetpack" else 0.0
 		if party_stats.get("racing",false) and not FEEL.reduce_motion():
 			# Anticipate takeoff and settle nose-first before the existing landing spring.
-			pitch=-clampf(velocity.y*.026,-.20,.22) if not grounded() else -clampf(absf(speed)-14,0,8)*.009
+			pitch=-clampf(animation_vy*.026,-.20,.22) if not animation_grounded else -clampf(absf(speed)-14,0,8)*.009
 		visual.rotation.z = lerpf(visual.rotation.z, bank, clampf(dt * 5.0, 0.0, 1.0))
 		visual.rotation.x = lerpf(visual.rotation.x, pitch, clampf(dt * 5.0, 0.0, 1.0))
 	var actual := get_real_velocity()
@@ -2122,14 +2326,14 @@ func _animate(dt):
 	elif hold_clip != "":
 		clip = hold_clip
 		if rider_anim and clip == "water/swim": rider_anim.speed_scale = 1.3 if sprinting else 1.0
-	elif not grounded() and mode == "walk":
-		clip = "jump" if velocity.y > .5 else "motion/fall"
+	elif not animation_grounded and mode == "walk":
+		clip = "jump" if animation_vy > .5 else "motion/fall"
 	elif mode == "walk" and _motion_was_airborne:
 		_motion_land_time = .18
 	if mode == "walk":
-		_motion_was_airborne = not grounded()
+		_motion_was_airborne = not animation_grounded
 		_motion_land_time = maxf(0, _motion_land_time-dt)
-		if _motion_land_time > 0 and grounded() and hold_clip == "": clip = "motion/land"
+		if _motion_land_time > 0 and animation_grounded and hold_clip == "": clip = "motion/land"
 		if clip in ["walk","run","sprint"]:
 			clip = "motion/" + clip
 			if rider_anim: rider_anim.speed_scale = preload("res://player/locomotion.gd").cadence(rider_skel, clip.trim_prefix("motion/"), gait_speed * gait_sign)
@@ -2138,7 +2342,7 @@ func _animate(dt):
 		# crouch, long side-and-back pushes, arms swinging (player/locomotion.gd bakes them on this rider's rig). Also
 		# picked from the speed alone, so a co-op peer's sprint reads the same. In the air: the tucked stand.
 		var fast: bool = sprinting or gait_speed > MODES.skates.speed * 1.12
-		if not grounded() or gait_speed < 0.6 or throttle <= .1: clip = "motion/skate_stand"
+		if not animation_grounded or gait_speed < 0.6 or throttle <= .1: clip = "motion/skate_stand"
 		elif fast: clip = "motion/skate_sprint"
 		else: clip = "motion/skate"
 		rider_anim.speed_scale = 1.0 if clip == "motion/skate_stand" else clampf(gait_speed / (SKATE_SPRINT_REF if fast else SKATE_REF), 0.55, 1.35)
@@ -2146,7 +2350,7 @@ func _animate(dt):
 		if mode == "longboard":
 			_board_push_phase = _board_push_phase + dt if throttle > .1 else 0.0
 			if not ROLLING.board_push(_board_push_phase, throttle, gait_speed, MODES.longboard.speed * sprint_mult(mode, sprinting)): clip = "ride/coast"
-		if not grounded() or parked or gait_speed < .3: clip = "ride/coast"
+		if not animation_grounded or parked or gait_speed < .3: clip = "ride/coast"
 		if rider_anim: rider_anim.speed_scale = clampf(gait_speed / (7.0 if mode == "longboard" else 6.0), .65, 1.7) if clip == "ride/drive" else 1.0
 		var ride_phase: float = rider_anim.current_animation_position / rider_anim.current_animation_length if rider_anim and rider_anim.current_animation != "" and rider_anim.current_animation_length > 0 else 0.0
 		NEW_RIDES.animate(visual, gait_speed * gait_sign, dt, ride_phase if clip == "ride/drive" else 0.0)

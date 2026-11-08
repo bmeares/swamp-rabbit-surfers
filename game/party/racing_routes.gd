@@ -76,8 +76,34 @@ static func centerline(course: String,spacing:=2.0) -> Array[Vector2]:
  return result
 static func sampled(course: String) -> Array[Vector2]:
  return _uniform(centerline(course),SPACING)
-static func feature_indices(count: int,_course: String) -> Array[Dictionary]:
- # Two clear acceleration strips; hops are always the player's own choice.
+static func feature_indices(count: int,course: String) -> Array[Dictionary]:
+ # Optional acceleration lines leave room for an overtake or a supply detour.
  var result: Array[Dictionary]=[]
- for fraction: float in [.22,.67]:result.append({"gate":clampi(roundi(count*fraction),2,maxi(2,count-3)),"kind":"boost"})
+ var fractions: Array={"unity":[.23,.69],"downtown":[.16,.61],"falls":[.35,.78]}.get(clean_course(course),[.22,.67])
+ for i in fractions.size():result.append({"gate":clampi(roundi(count*float(fractions[i])),2,maxi(2,count-3)),"kind":"boost","lane":-2.6 if i%2==0 else 2.6})
+ return result
+
+static func sections(course: String) -> Array:
+ return {"unity":["River sweep","Bridge turn","Tower rise","Home stretch"],"downtown":["Main Street run","McBee turn","River Street carve","Peace Center straight"],"falls":["Ballpark straight","Vardry bend","Stadium hop","West End finish"]}[clean_course(course)]
+
+static func section(course: String,fraction: float) -> String:
+ return sections(course)[clampi(floori(fposmod(fraction,1.0)*4),0,3)]
+
+static func riding_lanes(course: String,points: Array[Vector3],cumulative: Array[float],length: float) -> Array:
+ var result: Array=[]
+ var seeds: Array={"unity":[.18,.68],"downtown":[],"falls":[.28]}.get(course,[])
+ for n in seeds.size():
+  var best:=-1;var cost:=INF
+  for i in points.size():
+   var fraction: float=float(cumulative[i])/length
+   var distance:=absf(fraction-float(seeds[n]))
+   if distance>.075:continue
+   var before:=points[i]-points[posmod(i-6,points.size())]
+   var after:=points[(i+6)%points.size()]-points[i]
+   before.y=0;after.y=0
+   var bend:=absf(before.normalized().signed_angle_to(after.normalized(),Vector3.UP))
+   var candidate:=distance+bend*.8
+   if candidate<cost:cost=candidate;best=i
+  if best>=0:
+   result.append({"start":float(cumulative[best]),"span":30.0 if course=="unity" else 34.0,"lane":3.2 if n%2==0 else -3.2,"half_width":2.5,"height":.62 if course=="unity" else .85,"name":"River roller" if course=="unity" else "Stadium hop"})
  return result

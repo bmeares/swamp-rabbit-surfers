@@ -23,6 +23,11 @@ func begin(source: Node3D, push: Vector2, seconds: float):
  # Disabling processing keeps the captured clip's bone pose, unlike stop() which resets it.
  for animator in copy.find_children("*","AnimationPlayer",true,false):
   animator.process_mode=Node.PROCESS_MODE_DISABLED
+ # A frozen copy does not retain live contact/hop modifiers from the real rig.
+ for modifier in copy.find_children("*","SkeletonModifier3D",true,false):
+  modifier.active=false
+  if modifier.get_parent():modifier.get_parent().remove_child(modifier)
+  modifier.queue_free()
  skeletons=copy.find_children("*","Skeleton3D",true,false)
  for skeleton: Skeleton3D in skeletons:
   var poses: Array=[]

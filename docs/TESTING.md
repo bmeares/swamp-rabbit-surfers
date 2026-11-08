@@ -12,6 +12,8 @@ The release gate is **`tools/smoke/run_smoke.sh`** (about 3 min 12 s, hard cap 6
 4. To show the gate still catches breakage: `SMOKE_BREAK=cast tools/smoke/run_smoke.sh` must FAIL (in-memory fault injection, no file is touched).
 5. When a round adds a feature that must never regress, add one fast assertion to the matching `tools/smoke/mod_*.gd` (keep each module well under its budget). Don't add a new full-boot check to the gate.
 
+For the existing ABI 4 publication pipeline, run `tools/build_small_launchers.py --build bNN` after the verified full exports and before `tools/publish_updates.py`. This keeps the reviewed full packs under `build/bNN-release/content/` and produces the required launcher provenance and small Linux, macOS and Android installers. Windows remains a full download. A full rebuild refuses an already-split output directory: use a fresh build label, or remove that generated output after preserving needed evidence. Otherwise an old content pack could survive a new export.
+
 Checks have overwritten shipped data twice:
 - b35: `tools/check_all.sh`'s osm step regenerated `game/data/*.json` and reset 258 `.import` size limits to 1024.
 - b36: `tools/check_focus.py` called `focus.build()`, which rewrote `game/data/focus.json` and `data/geo/focus.geojson`.

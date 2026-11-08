@@ -346,7 +346,7 @@ func _build_then_connect(then: Callable, generation: int):
 	if not _join_current(generation): return
 	await get_tree().process_frame
 	if not _join_current(generation): return
-	await m._start(true)
+	await m.prepare_connection_world()
 	while not m.world_ready:
 		if not _join_current(generation): return
 		await get_tree().process_frame

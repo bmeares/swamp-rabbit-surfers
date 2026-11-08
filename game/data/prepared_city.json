@@ -2,7 +2,7 @@
 	"inputs": {
 		"res://data/hero_massing_cull.json": "6b312ccb354519776893ed9ffb061a6e",
 		"res://data/v3_hero_facades.json": "de353f0872af2220635bc08db3811b16",
-		"res://world/world_builder.gd": "48c94ffd3a3050bf43eaba97217ed077"
+		"res://world/world_builder.gd": "e138765ace75e66f0087ebf1d2c55364"
 	},
 	"scenes": {
 		"res://assets/v2/downtown/dt_m0488_p0145.glb": {

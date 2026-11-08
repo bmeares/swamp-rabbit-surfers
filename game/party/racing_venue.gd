@@ -52,15 +52,18 @@ func _crate() -> Node3D:
 func _rider_effect() -> Node3D:
  var effect:=Node3D.new();effect.name="RiderItemEffects"
  var cage:=Node3D.new();cage.name="Shield";effect.add_child(cage)
- var line:=TorusMesh.new();line.inner_radius=.57;line.outer_radius=.60;line.rings=20;line.ring_segments=4
- var material:=_material(Color("75d5f4"),true);material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
- for row in [[Vector3(0,.48,0),Vector3.ZERO,Vector3.ONE],[Vector3(0,1.05,0),Vector3.ZERO,Vector3.ONE],[Vector3(0,.78,0),Vector3(PI/2,0,0),Vector3(1,1,1.25)],[Vector3(0,.78,0),Vector3(0,0,PI/2),Vector3(1.25,1,1)]]:
-  var visual:=_mesh(line,row[0],material,cage);visual.rotation=row[1];visual.scale=row[2];visual.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ var shell:=SphereMesh.new();shell.radius=.72;shell.height=1.95;shell.radial_segments=24;shell.rings=12
+ var material:=ShaderMaterial.new();material.shader=preload("res://party/racing_bubble.gdshader")
+ var bubble:=_mesh(shell,Vector3(0,.88,0),material,cage);bubble.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  var jets:=Node3D.new();jets.name="Tailwind";effect.add_child(jets)
  var jet:=CylinderMesh.new();jet.top_radius=.04;jet.bottom_radius=.15;jet.height=.85;jet.radial_segments=8
  for sign_value in [-1,1]:
   var visual:=_mesh(jet,Vector3(sign_value*.31,.42,.77),_material(Color("91f1cb"),true),jets);visual.rotation.x=PI/2;visual.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  return effect
+static func bubble_visible(row: Dictionary,elapsed: float) -> bool:
+ # Automatic start and return protection is quiet. Only an activated item
+ # needs a world silhouette; its HUD timer still shares the authoritative shield.
+ return float(row.get("shield",0))>0 and float(row.get("race",{}).get("bubble_until",0))>elapsed
 func _markings():
  var start: Vector3=track.center[0];var forward: Vector3=(track.center[1]-track.center[0]).normalized();forward.y=0;forward=forward.normalized();var side:=forward.cross(Vector3.UP)
  var white:=SurfaceTool.new();white.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -100,22 +103,40 @@ func _markings():
  var pole:=CylinderMesh.new();pole.top_radius=.045;pole.bottom_radius=.045;pole.height=track.FENCE_HEIGHT;pole.radial_segments=6
  _batch(pole,posts,_material(Color("4d8573")),"VisibleFenceSupports")
 
+func _riding_lines():
+ var paint:=SurfaceTool.new();paint.begin(Mesh.PRIMITIVE_TRIANGLES)
+ var painted:=false
+ for lane: Dictionary in track.data.get("riding_lanes",[]):
+  for station in range(0,int(lane.span),2):
+   var d: float=float(lane.start)+station
+   var at: Vector3=game.at_distance(d);var heading: Vector3=game.forward_at(d)
+   # Track's positive cross-section axis is opposite forward.cross(UP).
+   var side: Vector3=-heading.cross(Vector3.UP);at+=side*float(lane.lane)
+   for offset: float in [-1.1,1.1]:
+    var a:=at+side*offset
+    _paint_quad(paint,a,a+side*.13,a+side*.13+heading*1.5,a+heading*1.5)
+   if station%6==0:
+    for p: Vector3 in [at+heading*.7,at-heading*.3+side*.45,at-heading*.3-side*.45]:_floor_vertex(paint,p,.035)
+   painted=true
+ if painted:_paint(paint,"OptionalRollingLines",Color("f1ca76"))
+
 func build():
  if is_instance_valid(track):return
  var began:=Time.get_ticks_msec()
  track=TRACK.new();track.name="PhysicalRaceTrack";add_child(track)
  if not track.setup(game.party.state.get("racing",{}).get("track",{})):track.queue_free();return
- _markings()
- for feature: Dictionary in game.features:
-  var at: Vector3=game.points[feature.gate];var heading: Vector3=game.direction(feature.gate);var side:=heading.cross(Vector3.UP)
+ _markings();_riding_lines()
+ for index in game.features.size():
+  var feature: Dictionary=game.features[index]
+  var at: Vector3=game.feature_position(index);var heading: Vector3=game.direction(feature.gate);var side:=heading.cross(Vector3.UP)
   var surface:=SurfaceTool.new();surface.begin(Mesh.PRIMITIVE_TRIANGLES)
   for z in 3:
    var p:=at+heading*(float(z)*.65-.65)
    for v: Vector3 in [p+heading*.5,p-heading*.3+side*1.7,p-heading*.05,p-heading*.05,p-heading*.3-side*1.7,p+heading*.5]:_floor_vertex(surface,v,.032)
   _paint(surface,"OptionalTailwindStrip",Color("5ce2bd"))
  if game.party.state.get("config",{}).get("items",true):
-  for index: int in game.supplies:
-   var crate:=_crate();crate.position=game.points[index]+Vector3.UP*.82;add_child(crate);_pickups.append(crate)
+  for index in game.supplies.size():
+   var crate:=_crate();crate.position=game.supply_position(index)+Vector3.UP*.82;add_child(crate);_pickups.append(crate)
  for i in 6:
   var shot:=_bell();shot.visible=false;add_child(shot);_shots.append(shot)
   var effect:=_rider_effect();effect.visible=false;add_child(effect);_effects.append(effect)
@@ -139,7 +160,7 @@ func sync_visuals():
   if not effect.visible:continue
   var rider: Node3D=actors[ids[i]];var row: Dictionary=game.party.state.roster[ids[i]]
   effect.global_position=rider.global_position;effect.global_basis=rider.global_basis
-  effect.get_node("Shield").visible=float(row.get("shield",0))>0
+  effect.get_node("Shield").visible=bubble_visible(row,elapsed)
   effect.get_node("Tailwind").visible=float(row.get("boost",0))>0
  var shots: Array=state.get("shots",[])
  for i in _shots.size():

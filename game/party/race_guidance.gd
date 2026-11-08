@@ -72,14 +72,26 @@ func _draw():
     hint.onscreen=false
     hint.angle=(projected-point).angle()
   var color: Color=objective.get("color",party.COLORS[i%party.COLORS.size()])
-  draw_circle(point,11,Color(INK,.88))
-  if hint.onscreen:
-   draw_arc(point,8,0,TAU,24,color,2,true)
-   draw_circle(point,1.5,GOLD)
+  var label_drop:=23.0
+  if hint.onscreen and party.state.kind=="soccer":
+   # Open corners sit outside the real ball silhouette. No centre dot or
+   # filled disc may cover the kick/contact animation, even in a small view.
+   var edge: Vector2=area.position+camera.unproject_position(target+camera.global_basis.x*1.05)*area.size/vp_size
+   var radius:=clampf(edge.distance_to(projected)+4,9,68)
+   for corner: Vector2 in [Vector2(-1,-1),Vector2(1,-1),Vector2(-1,1),Vector2(1,1)]:
+    var at:=point+corner*radius
+    for step: Vector2 in [Vector2(-corner.x*5,0),Vector2(0,-corner.y*5)]:
+     draw_line(at,at+step,Color(INK,.8),3,true);draw_line(at,at+step,color,1.5,true)
+   label_drop=radius+8
   else:
-   var direction:=Vector2.from_angle(hint.angle)
-   var side:=direction.orthogonal()
-   draw_colored_polygon(PackedVector2Array([point+direction*8,point-direction*5+side*5,point-direction*2,point-direction*5-side*5]),color)
+   draw_circle(point,11,Color(INK,.88))
+   if hint.onscreen:
+    draw_arc(point,8,0,TAU,24,color,2,true)
+    draw_circle(point,1.5,GOLD)
+   else:
+    var direction:=Vector2.from_angle(hint.angle)
+    var side:=direction.orthogonal()
+    draw_colored_polygon(PackedVector2Array([point+direction*8,point-direction*5+side*5,point-direction*2,point-direction*5-side*5]),color)
   var short_label: String=str(objective.label).split(" · ")[0]
   if "BALL" in short_label.to_upper(): short_label="BALL"
   if party.state.kind=="trail_sprint": short_label=short_label.replace("TRAIL CHECKPOINT","CHECKPOINT")
@@ -91,7 +103,7 @@ func _draw():
   while label.length()>5 and font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+16>area.size.x-8:
    label=label.left(label.length()-2)+"…"
   var width:=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+16
-  var origin:=Vector2(clampf(point.x-width/2,area.position.x+4,area.end.x-width-4),point.y+23)
+  var origin:=Vector2(clampf(point.x-width/2,area.position.x+4,area.end.x-width-4),minf(point.y+label_drop,area.end.y-23))
   draw_style_box(_card(color),Rect2(origin,Vector2(width,19)))
   draw_string(font,origin+Vector2(7,14),label,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("f5eacb"))
 func _card(color: Color) -> StyleBoxFlat:

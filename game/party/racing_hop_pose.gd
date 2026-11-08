@@ -2,6 +2,7 @@ extends Node
 # A small post-animation modifier on the existing rigs. No cloned rider,
 # animation rebakes, manual AnimationPlayer seeks or skeleton signal callbacks.
 const FEEL=preload("res://player/feel_prefs.gd")
+const CONTACT=preload("res://player/contact_pose.gd")
 class HopModifier extends SkeletonModifier3D:
  var lease: WeakRef
  var indices: Dictionary={}
@@ -10,7 +11,7 @@ class HopModifier extends SkeletonModifier3D:
  func _ready():
   var sk:=get_skeleton()
   if sk==null:return
-  for name_value in ["hips","spine","thigh.L","thigh.R","shin.L","shin.R","foot.L","foot.R","upper_arm.L","upper_arm.R","forearm.L","forearm.R"]:
+  for name_value in ["hips","spine","thigh.L","thigh.R","shin.L","shin.R","foot.L","foot.R","upper_arm.L","upper_arm.R","forearm.L","forearm.R","hand.L","hand.R"]:
    var index:=sk.find_bone(name_value)
    if index>=0:indices[name_value]=index
   if indices.has("hips"):scale_value=clampf(sk.get_bone_global_rest(indices.hips).origin.y/.98,.5,1.8)
@@ -23,18 +24,10 @@ class HopModifier extends SkeletonModifier3D:
   var sk:=get_skeleton()
   if not is_instance_valid(owner) or sk==null or not owner.enabled:return
   var tuck: float=owner.tuck;var crouch: float=owner.crouch;var launch: float=owner.launch
-  if tuck+crouch+launch<.0001:return
+  if tuck+crouch+launch+absf(owner.inertia)<.0001:return
   applied_frames+=1
-  if indices.has("hips"):
-   var index: int=indices.hips;var pose:=sk.get_bone_global_pose(index)
-   pose.origin.y-=(.11*tuck+.052*crouch)*scale_value;sk.set_bone_global_pose(index,pose)
-  _turn(sk,"spine",-.13*tuck-.07*crouch+.035*launch)
-  for side in ["L","R"]:
-   _turn(sk,"thigh."+side,.85*tuck+.36*crouch)
-   _turn(sk,"shin."+side,-1.45*tuck-.72*crouch)
-   _turn(sk,"foot."+side,.60*tuck+.36*crouch)
-   _turn(sk,"upper_arm."+side,.10*tuck-.08*launch)
-   _turn(sk,"forearm."+side,-.16*tuck-.12*crouch)
+  # Finish unfolding a deep airborne tuck before planting soles and grips.
+  CONTACT.apply(sk,indices,scale_value,tuck,crouch,launch,owner.planted and tuck<.45,owner.inertia)
 var game_ref: WeakRef
 var rider_ref: WeakRef
 var _visual: WeakRef
@@ -44,6 +37,11 @@ var tuck:=0.0
 var crouch:=0.0
 var launch:=0.0
 var landing:=0.0
+var planted:=false
+var inertia:=0.0
+var _last_speed:=0.0
+var _compression:=0.0
+var _compression_speed:=0.0
 var _launch_left:=0.0
 var _landing_left:=0.0
 var _air:=false
@@ -61,7 +59,7 @@ func _clear_modifiers():
   modifier.queue_free()
  modifiers.clear()
 func _reset_pose():
- enabled=false;tuck=0;crouch=0;launch=0;landing=0;_air=false;_fall_speed=0;_launch_left=0;_landing_left=0
+ enabled=false;tuck=0;crouch=0;launch=0;landing=0;inertia=0;_compression=0;_compression_speed=0;_air=false;_fall_speed=0;_launch_left=0;_landing_left=0
 func _install():
  var rider: Node3D=rider_ref.get_ref() if rider_ref else null
  if not is_instance_valid(rider):return
@@ -108,19 +106,26 @@ func sync(dt: float):
   if airborne and not _air:_launch_left=.18
   if airborne:_fall_speed=minf(_fall_speed,vy)
   elif _air:
-   landing=clampf(-_fall_speed/9.0,.25,1.0);_landing_left=.22;_fall_speed=0.0
-  _air=airborne
+   landing=clampf(-_fall_speed/9.0,.25,1.0);_landing_left=.32;_compression_speed=landing*8.0;_fall_speed=0.0
+  _air=airborne;planted=not airborne
   _launch_left=maxf(0,_launch_left-dt);_landing_left=maxf(0,_landing_left-dt)
   launch=sin((1.0-_launch_left/.18)*PI) if _launch_left>0 else 0.0
   var target:=.65+.35*(1-clampf(absf(vy)/8.0,0,1)) if airborne else 0.0
   tuck=lerpf(tuck,target,1-exp(-14*dt))
-  crouch=launch*.4+landing*sin((_landing_left/.22)*PI) if _landing_left>0 else launch*.4
+  var steps:=maxi(1,ceili(dt*120));var step:=dt/steps
+  for index in steps:
+   _compression_speed+=(-_compression*90.0-_compression_speed*12.0)*step
+   _compression=clampf(_compression+_compression_speed*step,0,1.0)
+  crouch=launch*.4+_compression
+  var acceleration:=clampf((absf(rider.speed)-_last_speed)/maxf(dt,.0001),-20,20)
+  inertia=lerpf(inertia,acceleration*.005 if planted else 0.0,1-exp(-9*dt))
+  _last_speed=absf(rider.speed)
  else:
-  tuck=0;crouch=0;launch=0;landing=0;_air=false;_fall_speed=0;_launch_left=0;_landing_left=0
+  tuck=0;crouch=0;launch=0;landing=0;inertia=0;_compression=0;_compression_speed=0;_air=false;_fall_speed=0;_launch_left=0;_landing_left=0
  for modifier in modifiers:
   if is_instance_valid(modifier):
    var sk:=modifier.get_skeleton()
-   modifier.active=enabled and tuck+crouch+launch>.0001 and is_instance_valid(sk) and sk.is_visible_in_tree()
+   modifier.active=enabled and tuck+crouch+launch+absf(inertia)>.0001 and is_instance_valid(sk) and (sk==rider.rider_skel if visual.get_meta("party_physical_source",false) else sk.is_visible_in_tree())
 func _process(dt: float):sync(dt)
 func finish():
  if _finished:return

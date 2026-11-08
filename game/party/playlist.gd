@@ -1,10 +1,10 @@
 extends RefCounted
-const MAX_STAGES:=3
-const CORE:=["soccer","baseball","platform_climb"]
-const KINDS:=["soccer","baseball","platform_climb","manhunt","greenville_race"]
+const MAX_STAGES:=4
+const CORE:=["soccer","shootout","platform_climb","baseball"]
+const KINDS:=["soccer","shootout","platform_climb","baseball","manhunt","greenville_race"]
 const COURSES:=["falls","downtown","unity"]
 static func sanitize(value: Variant) -> Array:
- if not value is Array or value.size()!=3: return []
+ if not value is Array or value.size()!=MAX_STAGES: return []
  var stages: Array=[];var used: Dictionary={}
  for entry in value:
   if not entry is Dictionary: return []
@@ -13,10 +13,10 @@ static func sanitize(value: Variant) -> Array:
   used[kind]=true;stages.append({"kind":kind,"course":course})
  return stages
 static func park_mix() -> Array:
- return [{"kind":"soccer","course":"unity"},{"kind":"platform_climb","course":"unity"},{"kind":"baseball","course":"unity"}]
+ return [{"kind":"soccer","course":"unity"},{"kind":"shootout","course":"unity"},{"kind":"platform_climb","course":"unity"},{"kind":"baseball","course":"unity"}]
 static func party_games(series: int=0) -> Array:
  var stages:=park_mix()
- stages[1].course="downtown" if posmod(series,2)==1 else "unity"
+ stages[2].course="downtown" if posmod(series,2)==1 else "unity"
  return stages
 static func quick_mix() -> Array: return park_mix()
 static func team_picnic() -> Array: return park_mix()

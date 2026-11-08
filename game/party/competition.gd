@@ -14,9 +14,9 @@ const RACING_PATH:="res://party/greenville_racing.gd"
 const RACE_RING_LIFT := 1.4
 const MAX_PLAYERS := 6
 const FAIRGROUND := ["balloon_pop"]
-const CIRCUIT := ["soccer","baseball","platform_climb","manhunt","greenville_race"]
-const STAGE_NAMES := {"trail_sprint":"Swamp Rabbit Trail Ride","market_relay":"Main Street Market Relay","hot_potato":"Hot Potato","delivery_disaster":"Delivery Disaster","cart_race":"Shopping Cart Downhill","race":"Ring race","bumper":"Rooftop bumper bikes","shootout":"Toy shootout","ctf":"Capture the flag","soccer":"Unity Park Soccer","jetpack_race":"Sky Treasure","jetpack_battle":"Jetpack toy battle","manhunt":"Downtown After Dark","crown_chase":"Crown Scramble","bulldog":"Sharks & Minnows","cornhole":"Cornhole","balloon_pop":"Balloon Pop","platform_climb":"Bounce Blasters","baseball":"Fluor Field Launch Off","rabbit_rally":"Rabbit Rally · 3 laps","greenville_race":"Greenville Cup Racing"}
-const STAGE_GOALS := {"trail_sprint":"Race from Unity Park into Falls Park · Stay on the trail","market_relay":"Carry picnic baskets around the market route · Deliver for your team","hot_potato":"Grab, throw and pass the ticking potato · Avoid the blast!","delivery_disaster":"Carry or throw cargo into your colored delivery zone","cart_race":"Ride the downhill gates · Bump, hop and reach the finish","race":"Follow the rings in order · First to finish wins","bumper":"Dodge holes and the sweeper · Grab items · Last rider wins","shootout":"Touch toy racks to collect · First to %d tags wins","ctf":"Bring the rival flag into your colored home zone","soccer":"Score more goals · Kick into the rival net","jetpack_race":"Any hoop counts · Gold scores 3 · Hover and explore","jetpack_battle":"Fly and tag friends with toys · First to %d tags wins","manhunt":"TEAL runs · RED tags · Tagged runners join RED","crown_chase":"Steal the crown · Hold it to score · Throw its wearer!","bulldog":"Follow the arrow on GO · RED tags · Colored ends are safe","cornhole":"Six bags · Hole 3 points · Board 1 point","balloon_pop":"3 waves · Touch or aim and pop · Gold scores 3","platform_climb":"Most team points wins · Airborne shots score double","baseball":"Longest team total over three launches wins","rabbit_rally":"3 laps · Collect items · Ride boost strips · First to finish wins","greenville_race":"Finish two laps first · Use items to overtake"}
+const CIRCUIT := PLAYLIST.KINDS
+const STAGE_NAMES := {"trail_sprint":"Swamp Rabbit Trail Ride","market_relay":"Main Street Market Relay","hot_potato":"Hot Potato","delivery_disaster":"Delivery Disaster","cart_race":"Shopping Cart Downhill","race":"Ring race","bumper":"Rooftop bumper bikes","shootout":"Unity Park Foam Tag","ctf":"Capture the flag","soccer":"Unity Park Soccer","jetpack_race":"Sky Treasure","jetpack_battle":"Jetpack toy battle","manhunt":"Downtown After Dark","crown_chase":"Crown Scramble","bulldog":"Sharks & Minnows","cornhole":"Cornhole","balloon_pop":"Balloon Pop","platform_climb":"Bounce Bump","baseball":"Fluor Field Launch Off","rabbit_rally":"Rabbit Rally · 3 laps","greenville_race":"Greenville Cup Racing"}
+const STAGE_GOALS := {"trail_sprint":"Race from Unity Park into Falls Park · Stay on the trail","market_relay":"Carry picnic baskets around the market route · Deliver for your team","hot_potato":"Grab, throw and pass the ticking potato · Avoid the blast!","delivery_disaster":"Carry or throw cargo into your colored delivery zone","cart_race":"Ride the downhill gates · Bump, hop and reach the finish","race":"Follow the rings in order · First to finish wins","bumper":"Dodge holes and the sweeper · Grab items · Last rider wins","shootout":"Tag the other team · Use cover · Most team tags wins","ctf":"Bring the rival flag into your colored home zone","soccer":"Score more goals · Kick into the rival net","jetpack_race":"Any hoop counts · Gold scores 3 · Hover and explore","jetpack_battle":"Fly and tag friends with toys · First to %d tags wins","manhunt":"TEAL runs · RED tags · Tagged runners join RED","crown_chase":"Steal the crown · Hold it to score · Throw its wearer!","bulldog":"Follow the arrow on GO · RED tags · Colored ends are safe","cornhole":"Six bags · Hole 3 points · Board 1 point","balloon_pop":"3 waves · Touch or aim and pop · Gold scores 3","platform_climb":"Gold landing +1 · Air bump +1 · Ring-out bonus +2","baseball":"Longest team total over three launches wins","rabbit_rally":"3 laps · Collect items · Ride boost strips · First to finish wins","greenville_race":"Finish two laps first · Use items to overtake"}
 const LOADOUTS := {
  "balanced": {"speed":14.0,"accel":18.0,"turn":120.0,"hops":2},
  "nimble": {"speed":12.0,"accel":21.0,"turn":155.0,"hops":3},
@@ -46,6 +46,7 @@ var state := {} # kind, phase, remaining, countdown, course, config, roster, pro
 var scores := {}
 var loadouts := {}
 var _menu_was_paused := false
+var _sports_input_suspended := false
 var _bots: Node
 var participants := {} # id -> weak rider reference, original mode/hops/stats/allowed/position
 var rings: Array = []
@@ -89,6 +90,7 @@ var _replay: Node
 var _replay_round := -1
 var _bumper_hazards: RefCounted
 var _arcade_games: RefCounted
+var _ground_shootout: RefCounted
 var _rally: RefCounted
 var _greenville_racing: RefCounted
 var _atmosphere=preload("res://party/round_atmosphere.gd").new()
@@ -213,6 +215,8 @@ func _ready():
  var race_dashboard:=preload("res://party/racing_dashboard.gd").new()
  race_dashboard.name="RaceDashboard";race_dashboard.party=self
  _hud.add_child(race_dashboard)
+ var warmup_coach: Control=load("res://party/warmup_coach.gd").new()
+ warmup_coach.party=self;_hud.add_child(warmup_coach)
  _result_card=Panel.new()
  _result_card.name="ResultCard"
  _result_card.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -328,7 +332,7 @@ static func normalized_config(c: Dictionary) -> Dictionary:
  var stages: Array=PLAYLIST.park_mix() if cup else []
  if racing:
   stages=[{"kind":"greenville_race","course":"unity"},{"kind":"greenville_race","course":"downtown"},{"kind":"greenville_race","course":"falls"}]
- return {"format":"racing" if racing else "cup" if cup else "practice","practice":not cup and not racing,"crew_team":false,"items":racing,"participants":c.get("participants",[]).slice(0,6) if c.get("participants",[]) is Array else [],"arena_camera":"split" if racing else "split" if c.get("arena_camera","shared")=="split" else "shared","playlist":stages,"course_vote":false,"build":build,"vehicle":vehicle,"duration":duration,"gentle":true,"score_target":12,"circuit_rounds":3 if cup or racing else 0,"twist":"standard","season":"summer"}
+ return {"format":"racing" if racing else "cup" if cup else "practice","practice":not cup and not racing,"warmup":c.get("warmup",false)==true,"crew_team":false,"items":racing,"participants":c.get("participants",[]).slice(0,6) if c.get("participants",[]) is Array else [],"arena_camera":"split" if racing else "split" if c.get("arena_camera","shared")=="split" else "shared","playlist":stages,"course_vote":false,"build":build,"vehicle":vehicle,"duration":duration,"gentle":true,"score_target":12,"circuit_rounds":PLAYLIST.MAX_STAGES if cup else 3 if racing else 0,"twist":"standard","season":"summer"}
 
 func next_atmosphere(kind: String) -> Dictionary:
  return preload("res://party/round_atmosphere.gd").look_for(_round+1,kind)
@@ -362,7 +366,8 @@ func _hold_prepared_controls():
  for rider in _riders().values():
   if not is_instance_valid(rider): continue
   var key: int=rider.get_instance_id()
-  if not _prepared_physics.has(key): _prepared_physics[key]={"ref":weakref(rider),"physics":rider.is_physics_processing()}
+  if not _prepared_physics.has(key): _prepared_physics[key]={"ref":weakref(rider),"physics":rider.is_physics_processing(),"had_physics_hold":rider.has_meta("party_physics_hold"),"physics_hold":rider.get_meta("party_physics_hold",false)}
+  rider.set_meta("party_physics_hold",true)
   rider.set_physics_process(false)
  var sound: Node=get_node_or_null("PartyAudio")
  if is_instance_valid(sound):
@@ -372,7 +377,10 @@ func _hold_prepared_controls():
 func _restore_prepared_controls():
  for saved: Dictionary in _prepared_physics.values():
   var rider: Node=saved.ref.get_ref()
-  if is_instance_valid(rider): rider.set_physics_process(bool(saved.physics))
+  if is_instance_valid(rider):
+   rider.set_physics_process(bool(saved.physics))
+   if saved.get("had_physics_hold",false):rider.set_meta("party_physics_hold",saved.get("physics_hold",false))
+   else:rider.remove_meta("party_physics_hold")
  _prepared_physics.clear()
  if not _prepared_audio.is_empty():
   var sound: Node=_prepared_audio.ref.get_ref()
@@ -410,7 +418,7 @@ func commit_prepared_round() -> bool:
   cancel_prepared_round()
   return false
  # No stage/rig rebuild at handoff: the view warmed behind the cover is retained.
- state.countdown=5.0;state.elapsed=0.0
+ state.countdown=.1 if state.config.get("warmup",false) else 3.0;state.elapsed=0.0
  if int(_last_config.get("circuit_rounds",0))>0: scores.clear()
  _restore_prepared_controls()
  _publish()
@@ -445,7 +453,7 @@ func start_round(kind: String, course := "falls", config := {}, continuing := fa
  _clear_stage()
  if not continuing: _camera_view_override = ""
  _last_config = normalized_config(config)
- if _last_config.format=="cup": _last_config.playlist=PLAYLIST.party_games((_round/3) if not continuing else maxi(0,(_round-_stage_number)/3))
+ if _last_config.format=="cup": _last_config.playlist=PLAYLIST.party_games((_round/PLAYLIST.MAX_STAGES) if not continuing else maxi(0,(_round-_stage_number)/PLAYLIST.MAX_STAGES))
  if kind=="greenville_race" or _last_config.format=="racing": _last_config.items=true;_last_config.arena_camera="split"
  _ensure_bots().configure(_last_config.get("participants",config.get("participants",[])),riders)
  if _last_config.format=="cup": _balance_cup_roster(riders)
@@ -484,7 +492,8 @@ func start_round(kind: String, course := "falls", config := {}, continuing := fa
     if card.type=="bot": roster[id].bot=true; roster[id].bot_card=card.duplicate(true)
     break
   i += 1
- state = {"kind":kind,"course":course,"config":_last_config,"phase":"countdown","countdown":5.0 if _stage_number==1 else 3.0,"remaining":_last_config.duration,"roster":roster,"starting_count":roster.size(),"round":_round,"stage_number":_stage_number,"elapsed":0.0,"spectators":spectators,"atmosphere":preload("res://party/round_atmosphere.gd").LOOKS[(_stage_number-1)%4].duplicate()}
+ state = {"kind":kind,"course":course,"config":_last_config,"phase":"countdown","countdown":3.0,"remaining":_last_config.duration,"roster":roster,"starting_count":roster.size(),"round":_round,"stage_number":_stage_number,"elapsed":0.0,"spectators":spectators,"atmosphere":preload("res://party/round_atmosphere.gd").LOOKS[(_stage_number-1)%4].duplicate()}
+ if _last_config.get("warmup",false):state.countdown=.1
  var assignments: Dictionary=CUP.assign(roster,previous_cup.get("assignments",{}))
  state.cup=previous_cup if continuing and _last_config.format=="cup" and not previous_cup.is_empty() else CUP.fresh(assignments)
  state.cup.assignments=assignments
@@ -513,7 +522,7 @@ func start_round(kind: String, course := "falls", config := {}, continuing := fa
   state.atmosphere.name="Downtown After Dark"
  elif kind=="baseball": state.remaining=90.0
  elif kind=="trail_sprint": state.remaining=180.0
- elif kind=="platform_climb": state.remaining=90.0
+ elif kind in ["platform_climb","shootout"]: state.remaining=90.0
  elif kind=="greenville_race": state.remaining=240.0
  elif _last_config.format=="cup": state.remaining=120.0
  _publish()
@@ -570,6 +579,7 @@ func _clear_stage():
  for d in participants.values():
   var rider = d.ref.get_ref()
   if not is_instance_valid(rider): continue
+  if rider.party_stats.get("bounce_bump",false) and rider.has_method("reset_party_bounce"):rider.reset_party_bounce()
   if d.has("collision_layer"): rider.collision_layer=int(d.collision_layer)
   if d.has("collision_mask"): rider.collision_mask=int(d.collision_mask)
   if rider.has_method("_dive_drive"): rider._dive_t=0.0
@@ -577,13 +587,15 @@ func _clear_stage():
   if dive_pose: dive_pose.finish()
   var bonk_pose: Node=rider.get_node_or_null("PartyBonkPose")
   if bonk_pose: bonk_pose.finish()
+  var physical_pose: Node=rider.get_node_or_null("PartyBodyPhysics")
+  if physical_pose: physical_pose.finish()
   var bat_pose: Node=rider.get_node_or_null("PartyBatSwing")
   if bat_pose: bat_pose.finish()
   var racing_pose: Node=rider.get_node_or_null("PartyRacingHop")
   if racing_pose:
    if racing_pose.has_method("finish"): racing_pose.finish()
    rider.remove_child(racing_pose);racing_pose.queue_free()
-  for visual_name in ["PartyToy","PartyAim","PartyRaceCart"]:
+  for visual_name in ["PartyToy","PartyAim","PartyRaceCart","PartyBounceBumper"]:
    var toy: Node=rider.get_node_or_null(visual_name)
    if toy: rider.remove_child(toy); toy.queue_free()
  projectiles.clear()
@@ -679,6 +691,9 @@ func _game_module() -> RefCounted:
  if kind in ["hot_potato","delivery_disaster","cart_race"]:
   if _mayhem_games==null: _mayhem_games=load("res://party/mayhem_games.gd").new(self)
   return _mayhem_games
+ if kind=="shootout":
+  if _ground_shootout==null: _ground_shootout=load("res://party/ground_shootout.gd").new(self)
+  return _ground_shootout
  if kind in ["baseball","platform_climb"]:
   if _arcade_games==null: _arcade_games=load("res://party/arcade_games.gd").new(self)
   return _arcade_games
@@ -738,6 +753,11 @@ func _hold_waiting(id: String,rider: Node3D,riders: Dictionary):
  if _authority() and id not in state.get("spectators",[]): state.spectators.append(id)
 
 func _prepare():
+ var began:=Time.get_ticks_usec()
+ _prepare_players()
+ PerfTelemetry.add(&"party_prepare",Time.get_ticks_usec()-began)
+
+func _prepare_players():
  _sync_streaming()
  if main and main.has_method("sync_party_world"): main.sync_party_world()
  _atmosphere.sync(self)
@@ -771,6 +791,8 @@ func _prepare():
     if state.kind == "race":
      var next: Vector3 = _race_ground(COURSES[state.course].points[0])
      r.rotation.y = atan2(-(next.x-r.global_position.x),-(next.z-r.global_position.z))
+    elif state.kind=="shootout":
+     r.rotation.y=-PI/2 if team_of(id)==0 else PI/2
     elif state.kind=="greenville_race" and module:
      var forward: Vector3=module.forward_at(0.0)
      r.rotation.y=atan2(-forward.x,-forward.z)
@@ -786,7 +808,7 @@ func _prepare():
    r.party_stats = LOADOUTS[state.roster[id].tuning.build].duplicate()
    if state.config.get("twist","standard")=="extra_hop": r.party_stats.hops+=1
    r.air_hops_max = int(r.party_stats.hops)
-  if state.kind=="shootout": _shootout_stats(r)
+  if state.kind=="shootout" and module==null: _shootout_stats(r)
   if module: module.prepare_rider(r,state.roster[id])
   if state.kind in CORE and r.get("free_play") is bool: r.free_play=true
   preload("res://party/vehicle_rules.gd").configure(r,str(state.kind),str(state.roster[id].tuning.vehicle))
@@ -1030,26 +1052,31 @@ func rider_action(r: Node, action: String):
  if not active() or state.phase != "playing" or state.get("circuit_paused",false): return
  var id := _id(r)
  var aim: Vector3=-r.cam.global_basis.z if is_instance_valid(r.get("cam")) else -r.global_basis.z
- if state.kind=="platform_climb":
-  # Camera choice is local. Resolve it here before a guest sends its shot;
-  # saved shared preferences can currently be showing first-person or split.
-  if is_instance_valid(_arena_camera) and _arena_camera.enabled():
-   aim=-r.global_basis.z
-   aim.y=0
+ if state.kind=="shootout":
+  # The local target bracket and the transmitted shot use the same query.
+  # The host still simulates the projectile and resolves physical contacts.
+  aim=_game_module().local_aim_solution(r).aim
   aim=aim.normalized() if aim.is_finite() and aim.length_squared()>.0001 else Vector3.FORWARD
  if _authority():
   r.set_meta("party_shot_aim",aim)
   _action(id,action)
   r.remove_meta("party_shot_aim")
  elif state.kind=="baseball" and action=="use" and id==str(multiplayer.get_unique_id()):
-  batting_swing_up.rpc_id(1,int(state.round),_game_module().visual_time())
+  var estimated_elapsed: float=_game_module().visual_time()
+  var swing: Node=r.get_node_or_null("PartyBatSwing")
+  if swing and swing.has_method("predict_swing"):swing.predict_swing(estimated_elapsed)
+  batting_swing_up.rpc_id(1,int(state.round),estimated_elapsed)
  else: round_action_up.rpc_id(1,id,action,int(state.round),aim)
 
 @rpc("any_peer","call_remote","reliable")
 func round_action_up(id: String,action: String,round_id: int,aim: Vector3):
- if not _authority() or round_id!=int(state.get("round",-1)) or action not in ["use","interact","dive","rescue"] or not aim.is_finite() or aim.length_squared()<.8 or aim.length_squared()>1.2: return
+ if not _authority() or round_id!=int(state.get("round",-1)) or action not in ["use","use_release","use_cancel","interact","dive","rescue"] or not aim.is_finite() or aim.length_squared()<.8 or aim.length_squared()>1.2: return
+ if action in ["use_release","use_cancel"] and state.get("kind","")!="soccer":return
  var rider: Node=_riders().get(id)
  if not is_instance_valid(rider) or rider.get_multiplayer_authority()!=multiplayer.get_remote_sender_id(): return
+ if action=="use_cancel":
+  _game_module().cancel_charges(id)
+  return
  rider.set_meta("party_shot_aim",aim.normalized())
  _action(id,action)
  rider.remove_meta("party_shot_aim")
@@ -1066,6 +1093,11 @@ func batting_swing_up(round_id: int, estimated_elapsed: float):
  rider.remove_meta("party_batting_at")
 
 @rpc("any_peer","call_remote","reliable")
+func batting_shaft_up(round_id: int,heat: int,seq: int,phase_name: String,at: float,base: Vector3,tip: Vector3,root_at: Vector3,previous_at: float):
+ if not _authority() or state.get("kind","")!="baseball" or int(state.get("round",-1))!=round_id:return
+ _game_module().baseball().receive_owned_shaft(multiplayer.get_remote_sender_id(),round_id,heat,seq,phase_name,at,base,tip,root_at,previous_at)
+
+@rpc("any_peer","call_remote","reliable")
 func playground_action_up(id: String, action: String, round_id: int):
  if not _authority() or (state.get("kind","") not in FAIRGROUND and state.get("kind","") not in ["manhunt","crown_chase","bulldog"]) or int(state.get("round",-1))!=round_id: return
  var rider: Node=_riders().get(id)
@@ -1079,7 +1111,7 @@ func action_up(action: String):
 
 @rpc("any_peer","call_remote","reliable")
 func flight_shot_up(aim: Vector3):
- if not _authority() or state.get("kind","") not in ["shootout","jetpack_battle","platform_climb"] or not aim.is_finite() or aim.length_squared()<.8 or aim.length_squared()>1.2: return
+ if not _authority() or state.get("kind","") not in ["shootout","jetpack_battle"] or not aim.is_finite() or aim.length_squared()<.8 or aim.length_squared()>1.2: return
  var id:=str(multiplayer.get_remote_sender_id())
  var rider: Node=_riders().get(id)
  if rider==null: return
@@ -1094,6 +1126,7 @@ func _action(id: String, action: String):
  var r: Node = _riders().get(id)
  if r == null: return
  var d: Dictionary = state.roster[id]
+ if action=="use_release" and state.kind!="soccer":return
  if action=="dive" and state.kind=="baseball": return
  if d.eliminated: return
  if action=="dive" and r.mode=="walk" and state.kind!="baseball":
@@ -1104,7 +1137,7 @@ func _action(id: String, action: String):
    _effect(id,"dive",Vector3.ZERO,Vector2(forward.x,forward.z)*10)
   return
  if action=="interact" and state.kind in ["soccer","baseball"]: return
- if action=="interact" and state.kind not in ["hot_potato","delivery_disaster","cart_race","trail_sprint","market_relay","platform_climb","greenville_race"]:
+ if action=="interact" and state.kind not in ["hot_potato","delivery_disaster","cart_race","trail_sprint","market_relay","platform_climb","shootout","greenville_race"]:
   if toybox().action(id,"interact",r.get_meta("party_shot_aim",-r.global_basis.z)): return
   if state.kind in ["crown_chase","soccer","platform_climb","baseball"]: return
  var module:=_game_module()
@@ -1243,10 +1276,18 @@ func _effect(id: String, kind: String, at: Vector3, push: Vector2, extra := ""):
 func apply_effect(id: String, kind: String, at: Vector3, push: Vector2, extra: String):
  var r: Node = _riders().get(id)
  if r==null: return
- if kind in ["bonk","hit"]:
+ if kind=="bounce_bump" and r.has_method("party_bump"):
+  r.party_bump(push,clampf(float(extra),0,8))
+  return
+ if kind in ["bonk","hit","foam_tag"]:
   var vertical: float=r.velocity.y
   preload("res://party/bonks.gd").apply(r,push)
-  if state.get("kind","")=="platform_climb":
+  if kind=="foam_tag":
+   var pose: Node=r.get_node_or_null("PartyBonkPose")
+   if pose:pose.duration=.28
+   if r.is_multiplayer_authority():
+    r.knock_t=minf(float(r.knock_t),.2);r._knock_vel*=.3;r.velocity.y=maxf(vertical,r.velocity.y)
+  elif state.get("kind","")=="platform_climb":
    var pose: Node=r.get_node_or_null("PartyBonkPose")
    if pose: pose.duration=.45
    if r.is_multiplayer_authority():
@@ -1255,6 +1296,7 @@ func apply_effect(id: String, kind: String, at: Vector3, push: Vector2, extra: S
  if not r.is_multiplayer_authority(): return
  match kind:
   "rescue", "respawn":
+   if state.get("kind","")=="platform_climb" and r.has_method("reset_party_bounce"):r.reset_party_bounce()
    r.global_position = at
    r.velocity = Vector3.ZERO
    r.speed = 0
@@ -1269,10 +1311,10 @@ func apply_effect(id: String, kind: String, at: Vector3, push: Vector2, extra: S
    r.mode = extra
    if state.get("kind","")=="shootout": _shootout_stats(r)
   "trampoline":
-   r.velocity.y=clampf(float(extra),0.0,32.0)
-   r.air_hops_used=0
-   r._jump_buf=0.0
-   r._jumped=true
+   if r.has_method("trampoline_bounce"):r.trampoline_bounce(clampf(float(extra),0.0,32.0))
+   else:
+    r.velocity.y=clampf(float(extra),0.0,32.0)
+    r.air_hops_used=0;r._jump_buf=0.0;r._jumped=true
   "flight_ceiling":
    r.global_position.y=minf(r.global_position.y,at.y)
    r.velocity.y=minf(r.velocity.y,0.0)
@@ -1295,7 +1337,7 @@ func shot_visual(at: Vector3, dir: Vector3, weapon: String):
  if sound: sound.shot(at,weapon,nearest in main.local_riders() if main and nearest else false)
  if nearest:
   var toy:=nearest.get_node_or_null("PartyToy")
-  if toy and toy.has_method("fire"): toy.fire()
+  if toy and toy.has_method("fire"): toy.fire(dir)
  var root:=Node3D.new();root.position=at;_world.add_child(root)
  if dir.length_squared()>.1: root.quaternion=Quaternion(Vector3.FORWARD,dir.normalized())
  if weapon=="foam":
@@ -1307,16 +1349,39 @@ func shot_visual(at: Vector3, dir: Vector3, weapon: String):
   var sphere:=SphereMesh.new();sphere.radius=.20 if weapon!="pickleball" else .30;sphere.height=sphere.radius*2
   _mesh(sphere,Vector3.ZERO,Color("df70b2") if weapon=="paint" else Color("e8c547"),root)
  var tween:=_world.create_tween()
- tween.tween_property(root,"position",at+dir*float(WEAPONS.get(weapon,WEAPONS.foam).speed)*1.5,1.5)
+ var speed:=float(WEAPONS.get(weapon,WEAPONS.foam).speed);var flight:=1.95 if state.get("kind","")=="shootout" else 1.5
+ var endpoint:=at+dir*speed*flight
+ if state.get("kind","")=="shootout":
+  var exclusions: Array[RID]=[]
+  for rider: Node3D in _riders().values():
+   if rider is CollisionObject3D:exclusions.append(rider.get_rid())
+  var wall:=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at,endpoint,1,exclusions))
+  if not wall.is_empty():endpoint=wall.position;flight=maxf(.01,at.distance_to(endpoint)/speed)
+ tween.tween_property(root,"position",endpoint,flight)
  tween.tween_callback(root.queue_free)
 
 func _physics_process(dt: float):
+ var began:=Time.get_ticks_usec()
+ _competition_tick(dt)
+ PerfTelemetry.add(&"party_tick",Time.get_ticks_usec()-began)
+
+func _competition_tick(dt: float):
  if _preparing:
   _hold_prepared_controls()
   return
  if _authority() and not state.is_empty() and bool(state.get("circuit_paused",false))!=get_tree().paused:
   state.circuit_paused=get_tree().paused
+  if get_tree().paused and state.get("kind","")=="soccer":_game_module().cancel_charges()
   _publish()
+ # A guest's own menu does not pause the host. Cancel just that seat's held
+ # shot on entry so a menu cannot accidentally release a full-power kick.
+ var suspended: bool=state.get("kind","")=="soccer" and (get_tree().paused or ControllerUI.blocks_gameplay())
+ if suspended and not _sports_input_suspended and state.get("kind","")=="soccer" and main:
+  for rider in main.local_riders():
+   var id:=_id(rider)
+   if _authority():_game_module().cancel_charges(id)
+   elif multiplayer.has_multiplayer_peer():round_action_up.rpc_id(1,id,"use_cancel",int(state.round),Vector3.FORWARD)
+ _sports_input_suspended=suspended
  if get_tree().paused: return
  _clock += dt
  if multiplayer.has_multiplayer_peer() and not _authority() and state.is_empty():
@@ -1355,17 +1420,24 @@ func _physics_process(dt: float):
  if state.phase == "countdown":
   toybox().tick(dt,_riders())
   state.countdown = maxf(0,float(state.countdown)-dt)
-  if state.countdown<=0: state.phase = "playing"; _publish()
+  if state.countdown<=0:
+   state.phase = "playing"
+   _publish()
+   PerfTelemetry.log_line("PARTY controls_ready at_ms=%d kind=%s round=%d local_seats=%d warmup=%s" % [Time.get_ticks_msec(),state.kind,int(state.round),main.local_riders().size() if main else 0,bool(state.config.get("warmup",false))])
   _sync_state(dt)
   return
  state.elapsed += dt
  state.remaining = maxf(0,float(state.remaining)-dt)
+ if state.config.get("warmup",false):state.remaining=maxf(60,state.remaining)
  var riders := _riders()
  toybox().tick(dt,riders)
  if state.kind not in CORE: moments().tick(dt,riders)
  _rocket_tick(riders)
  _weapon_pickup_tick(riders,dt)
- if module: module.tick(dt,riders)
+ if module:
+  var began:=Time.get_ticks_usec()
+  module.tick(dt,riders)
+  PerfTelemetry.add(&"party_game",Time.get_ticks_usec()-began)
  if state.kind in CORE: state.event_metrics=_event_metrics()
  for id in state.roster:
   var d: Dictionary = state.roster[id]
@@ -1386,8 +1458,8 @@ func _physics_process(dt: float):
  if state.kind == "bumper":
   _bumper_game().tick(dt,riders)
   _bumper_tick(riders)
- if state.kind == "shootout": _projectile_tick(dt,riders)
- if state.remaining<=0 or (module and module.finished()) or (state.kind=="bumper" and _bumper_game().finished()) or (state.kind=="race" and race_complete()) or (state.kind=="shootout" and state.roster.values().any(func(d): return int(d.points)>=int(state.config.score_target))):
+ if state.kind == "shootout" and module==null: _projectile_tick(dt,riders)
+ if state.remaining<=0 or (module and module.finished()) or (state.kind=="bumper" and _bumper_game().finished()) or (state.kind=="race" and race_complete()):
   _finish()
  _sync_state(dt)
 
@@ -1494,21 +1566,25 @@ func _projectile_tick(dt: float, riders: Dictionary):
   if not hit_world.is_empty():
    p.at=hit_world.position
    p.life=0
-  for id in state.roster:
-   if id==p.owner or not riders.has(id) or state.roster[id].shield>0: continue
-   if state.kind=="platform_climb" and team_of(id)==team_of(str(p.owner)): continue
+  var contact:="";var first:=INF
+  for id: String in state.roster:
+   if id==p.owner or not riders.has(id) or state.roster[id].shield>0 or state.roster[id].get("eliminated",false): continue
+   if state.kind in ["shootout","platform_climb"] and team_of(id)==team_of(str(p.owner)): continue
    var target: Vector3 = riders[id].global_position+Vector3.UP
    var seg: Vector3 = p.at-before
    var t := clampf((target-before).dot(seg)/maxf(seg.length_squared(),0.001),0,1)
    if target.distance_to(before+seg*t)>1.0: continue
-   if state.kind=="platform_climb":_game_module().award(str(p.owner),bool(p.get("airborne",false)),"tag")
+   if t<first:contact=id;first=t
+  if contact!="":
+   var id:=contact
+   if state.kind=="shootout":_game_module().award_tag(str(p.owner),id)
+   elif state.kind=="platform_climb":_game_module().award(str(p.owner),bool(p.get("airborne",false)),"tag")
    else:state.roster[p.owner].points+=1
    state.roster[id].hits += 1
-   state.roster[id].shield = 1.1 if state.kind=="platform_climb" else 2.3
-   var push: Vector2 = Vector2(p.vel.x,p.vel.z).normalized()*float(WEAPONS[p.weapon].push)
-   _effect(id,"hit",Vector3.ZERO,push)
+   state.roster[id].shield = 1.6 if state.kind=="shootout" else 1.1 if state.kind=="platform_climb" else 2.3
+   var push: Vector2 = Vector2(p.vel.x,p.vel.z).normalized()*(4.0 if state.kind=="shootout" else float(WEAPONS[p.weapon].push))
+   _effect(id,"foam_tag" if state.kind=="shootout" else "hit",Vector3.ZERO,push)
    p.life=0
-   break
   if p.life<=0: projectiles.erase(p)
 
 func _ahead(a: String, b: String) -> bool:
@@ -1583,12 +1659,17 @@ func result_headline() -> String:
  return "%s wins!" % winners[0] if winners.size()==1 else "Tie · %d riders" % winners.size()
 
 func stage_goal(compact := false) -> String:
+ if state.kind=="manhunt" and _game_module().pursuit_mode():return "Reach lit refuges · Tag runners · Take turns hunting"
+ if state.kind=="shootout":return STAGE_GOALS.shootout
  if compact:
   return "First to %d tags wins" % int(state.config.score_target) if state.kind in ["shootout","jetpack_battle"] else "Rings in order · First finisher wins" if state.kind=="race" else STAGE_GOALS[state.kind]
  return STAGE_GOALS[state.kind] % int(state.config.score_target) if state.kind in ["shootout","jetpack_battle"] else STAGE_GOALS[state.kind]
 
 func _finish():
  if not _authority() or not active(): return
+ if state.config.get("warmup",false):
+  start_round(str(state.kind),str(state.course),state.config.duplicate(true))
+  return
  if state.kind in CORE:
   state.event_metrics=_event_metrics()
   if state.has("forfeit_winner"): state.event_metrics=[1.0,0.0] if int(state.forfeit_winner)==0 else [0.0,1.0]
@@ -1642,7 +1723,7 @@ func rider_status(rider: Node) -> String:
  var id:=_id(rider)
  var d: Dictionary=state.get("roster",{}).get(id,{})
  if d.is_empty(): return "Spectating"
- if state.kind in FAIRGROUND or state.kind in ["manhunt","crown_chase","bulldog","baseball","platform_climb","rabbit_rally","jetpack_race","hot_potato","delivery_disaster","cart_race","trail_sprint","market_relay","greenville_race"]: return _game_module().status(id)
+ if state.kind in FAIRGROUND or state.kind in ["manhunt","crown_chase","bulldog","baseball","platform_climb","shootout","rabbit_rally","jetpack_race","hot_potato","delivery_disaster","cart_race","trail_sprint","market_relay","greenville_race"]: return _game_module().status(id)
  if state.kind=="race":
   var item: String={"tailwind":"Tailwind","bubble":"Bubble","confetti":"Confetti","snack":"Picnic snack"}.get(str(d.item),str(d.item).capitalize()) if d.item!="" else "No item"
   return ("ROCKET! · " if float(d.get("rocket",0))>0 else "")+"%d/%d rings" % [d.ring,rings.size()]+(" · "+item if state.kind=="race" and state.config.get("items",true) else "")
@@ -1794,10 +1875,10 @@ func _layout_match_hud(dp: float):
  var intro: bool=state.phase=="countdown"
  var own: Node=main.me() if main and main.has_method("me") else null
  var info: Dictionary=_game_module().phase_info(_id(own)) if state.kind=="baseball" and own and _game_module().has_method("phase_info") else {}
- var clock: String="START %d" % ceili(state.countdown) if intro else "%ds" % ceili(state.remaining)
+ var clock: String="WARM UP" if state.config.get("warmup",false) else "START %d" % ceili(state.countdown) if intro else "%ds" % ceili(state.remaining)
  if not intro and not info.is_empty(): clock="FLIGHT" if info.get("target_phase","")=="flight" else "LANDED" if info.get("target_phase","")=="landed" else "%ds" % ceili(float(info.get("seconds",0)))
  var goal: String=venue_name()+" · "+stage_goal(true)
- if state.config.get("format","") in ["cup","racing"]: goal="%d/3 · " % int(state.stage_number)+goal
+ if state.config.get("format","") in ["cup","racing"]: goal="%d/%d · " % [int(state.stage_number),int(state.config.get("circuit_rounds",4 if state.config.format=="cup" else 3))]+goal
  var own_status: String=rider_status(own) if own else "Spectating"
  var text: String=("Ready · "+("Blue" if own and team_of(_id(own))==0 else "Gold")) if intro else _event_score_line()+"\n"+own_status if state.kind in CORE else own_status
  if intro and state.kind=="greenville_race": text="Two laps · "+str(preload("res://party/vehicle_rules.gd").race_profile(str(state.roster.get(_id(own),{}).get("tuning",{}).get("vehicle","bike"))).name)
@@ -1809,10 +1890,11 @@ func _layout_match_hud(dp: float):
  var entries: Array=[]
  match str(state.kind):
   "trail_sprint": entries=[["jump","Hop"],["use","Return to trail"]]
-  "soccer": entries=[["party_fire","Kick"],["jump","Jump"]]
+  "soccer": entries=[["party_fire","Tap pass / Hold shot"],["bell","Dive"]]
   "baseball":
    if intro or (info.get("phase","") in ["rally","launch"] and info.get("target_phase","") in ["rally","launch"]): entries=[["party_fire","Swing"]]
-  "platform_climb": entries=[["party_fire","Fire"],["jump","Hop"],["use","Return"]]
+  "platform_climb": entries=[["jump","Pump / Hop"],["bell","Dive"],["use","Return"]]
+  "shootout": entries=[["party_fire","Fire"],["bell","Dive"],["use","Return"]]
   "greenville_race": entries=[["jump","Hop"],["party_fire","Item"],["use","Return to route"]]
   "market_relay": entries=[["use","Pick up / Pass"],["jump","Jump"]]
   "manhunt": entries=[["bell","Dive"],["jump","Jump"],["use","Return"]]
@@ -1873,12 +1955,13 @@ func _close_menu():
 func _game_copy(kind: String) -> Dictionary:
  return {
   "trail_sprint":{"family":"Trail","title":"Swamp Rabbit Trail Ride","description":"Race from Unity Park along the river into Falls Park. Brake, draft and hop. Brief excursions are forgiven; staying off the trail costs time and returns you to the last checkpoint.","goal":"Reach Falls Park · Stay on the trail"},
-  "soccer":{"family":"Park","title":"Unity Park Soccer","description":"One big ball, two teams and a walled Unity Park pitch. Time your kicks, use the boards for passes and score in the rival goal.","goal":"Score in the rival goal"},
-  "baseball":{"family":"Ballpark","title":"Fluor Field Launch Off","description":"Two teams, two launch bags, three heats. Swing on the green beat and trade hits to build Drive and a growing Streak. Then time a real launch across Fluor Field. Every late rally hit still matters.","goal":"Longest team total over three launches wins"},
-  "platform_climb":{"family":"Bounce","title":"Bounce Blasters","description":"Spring between giant trampolines in Unity Park or above downtown. Aim by turning, fire foam darts, and string three air hops together. Tags and balloons score 1 point; shots fired airborne score 2. Falling brings you back.","goal":"Most team points wins · Airborne shots score double"},
-  "greenville_race":{"family":"City racing","title":"Greenville Cup","description":"Three races on fenced Greenville streets and trails. Choose wheels with different speed, handling and hops. Follow the road and minimap, collect boosts and launch Trail Poppers at rivals. Two laps per race.","goal":"Finish two laps first"},
+  "soccer":{"family":"Park","title":"Unity Park Soccer","description":"One big ball, two teams and a walled pitch. Tap to pass, hold and release for power, or bounce a pass off the boards. Dive across a shot to save your goal.","goal":"Pass, shoot and defend your goal"},
+  "baseball":{"family":"Ballpark","title":"Fluor Field Launch Off","description":"Chase your team's moving bag and trade clean hits to build Drive. Find your angle, then time the final launch across Fluor Field. Three heats, unlimited swings.","goal":"Follow the bag · Trade hits · Time the final launch"},
+  "platform_climb":{"family":"Bounce","title":"Bounce Bump","description":"Bounce between trampolines and contest the gold pad for four seconds. Each rider can claim it once; bump rivals away and aim your landings. Jump near contact for extra height.","goal":"Land on gold · Bump rivals away"},
+  "shootout":{"family":"Park","title":"Unity Park Foam Tag","description":"A ground-level Blue and Gold shootout. Aim with the crosshair, tag rivals with soft foam darts and move between cover. The team with the most tags after 90 seconds wins.","goal":"Aim · Use cover · Tag the other team"},
+  "greenville_race":{"family":"City racing","title":"Greenville Cup","description":"Flow along the trail, carve through Main Street and choose your line around the ballpark. Draft behind rivals, land straight for speed, and save your item for an opening. Nine vehicles, three courses, two laps each.","goal":"Ride clean · Use items · Finish first"},
   "market_relay":{"family":"Main Street","title":"Main Street Market Relay","description":"Carry a picnic basket to Produce, Flowers and back to the depot. Pass it to a nearby teammate. Complete more market routes together.","goal":"Visit the stands · Return the baskets"},
-  "manhunt":{"family":"After Dark","title":"Downtown After Dark","description":"A separate four-minute hide-and-seek game in downtown Greenville. Hiders use streets, alleys and buildings; tagged friends join the search.","goal":"Hide, search and survive downtown"}
+  "manhunt":{"family":"After Dark","title":"Downtown Chase","description":"Race through downtown alleys to lit refuges while a hunter pursues you. Everyone takes a turn hunting; caught runners rejoin. Online players on separate screens play hide-and-seek instead.","goal":"Reach refuges · Chase rivals · Take turns hunting"}
  }.get(kind,{"family":"Greenville","title":kind.capitalize(),"description":"Play together in Greenville.","goal":"Play together"})
 
 
@@ -1914,6 +1997,7 @@ func _place_lobby_panel():
  var dp: float=cards.dp if cards else minf(_party_dp(),1.25/physical_scale)
  panel.size=Vector2(minf(1100*dp,maxf(100,view.x-32*dp)),maxf(100,view.y-32*dp))
  panel.position=Vector2((view.x-panel.size.x)*0.5,16*dp)
+ if cards: cards.fit_editor()
 
 
 func open_menu(host: Control = null) -> Control:
@@ -1958,7 +2042,7 @@ func open_menu(host: Control = null) -> Control:
  lobby.add_theme_constant_override("separation",roundi(10*dp))
  margin.add_child(lobby)
  var title := Label.new()
- title.text="Party Mode"
+ title.text="Greenville with friends"
  title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  title.add_theme_font_size_override("font_size",roundi(28*dp))
  lobby.add_child(title)
@@ -1969,12 +2053,13 @@ func open_menu(host: Control = null) -> Control:
  var refresh_seats:=func():
   var count:=maxi(1,_riders().values().filter(func(rider): return not rider.get_meta("party_bot",false)).size())
   if main.me()==null and main.get("coop"): count+=main.coop.members.size()
-  seats.text="%d / 6 human players · Extra controllers: press Start to join" % count
+  seats.text="%d / 6 players · Press Start to join · Y to customize your own rider" % count
   var coop: Node = main.get("coop")
   if coop:
-   seats.text += "\nP1 · " + (Input.get_joy_name(coop.host_device()) if coop.host_device() >= 0 else "Keyboard / touch")
+   seats.tooltip_text = "P1 · " + (Input.get_joy_name(coop.host_device()) if coop.host_device() >= 0 else "Keyboard / touch")
    for member in coop.members:
-    seats.text += "   P%d · %s" % [member.index, "Disconnected · Press Start to reconnect" if member.get("disconnected",false) else Input.get_joy_name(member.device)]
+    seats.tooltip_text += "\nP%d · %s" % [member.index, "Disconnected · Press Start to reconnect" if member.get("disconnected",false) else Input.get_joy_name(member.device)]
+    if member.get("disconnected",false):seats.text += " · P%d reconnect with Start" % member.index
  refresh_seats.call()
  var seat_timer:=Timer.new()
  seat_timer.wait_time=0.25
@@ -2032,11 +2117,15 @@ func open_menu(host: Control = null) -> Control:
  game_area.add_child(choices)
  var format:=OptionButton.new()
  format.name="CircuitFormat"
- format.add_item("Party Games · Three events")
+ format.add_item("Party Games · Four events")
  format.add_item("Greenville Cup · City racing")
  format.add_item("Practice · One event")
  format.selected={"cup":0,"racing":1,"practice":2}.get(_last_config.get("format","cup"),0)
  choices.add_child(format)
+ format.hide()
+ var format_cards: VBoxContainer=load("res://party/lobby_formats.gd").new()
+ choices.add_child(format_cards)
+ format_cards.setup(format,dp)
  var game_picker:=OptionButton.new()
  game_picker.name="GameChoice"
  for kind in CIRCUIT: game_picker.add_item(_game_copy(kind).title)
@@ -2047,7 +2136,7 @@ func open_menu(host: Control = null) -> Control:
  itinerary.text="Fixed Blue and Gold teams · Win 3 Cup points, tie 1"
  choices.add_child(itinerary)
  var events:=VBoxContainer.new();events.name="CupEvents";events.add_theme_constant_override("separation",roundi(10*dp));choices.add_child(events)
- var party_lineup: Array=PLAYLIST.party_games(_round/3)
+ var party_lineup: Array=PLAYLIST.party_games(_round/PLAYLIST.MAX_STAGES)
  for index in party_lineup.size():
   var kind: String=party_lineup[index].kind
   var row:=HBoxContainer.new();row.add_theme_constant_override("separation",roundi(9*dp));events.add_child(row)
@@ -2092,7 +2181,7 @@ func open_menu(host: Control = null) -> Control:
   panel.set_meta("team_format",cup or (practice and kind in CORE))
   game_picker.disabled=not practice
   game_picker.visible=practice
-  preview.visible=not cup
+  preview.visible=practice
   goal.visible=not cup
   events.visible=cup
   race_course.visible=practice and kind=="greenville_race"
@@ -2111,10 +2200,14 @@ func open_menu(host: Control = null) -> Control:
  format.item_selected.connect(func(_index): refresh_format.call())
  game_picker.item_selected.connect(func(_index): refresh_format.call())
  refresh_format.call()
- primary.pressed.connect(func():
+ var launch_choice:=func(warmup: bool):
+  if participant_cards.seat_controls.pending():
+   note.visible=true;note.text="Finish choosing your riders · A ready or B undo"
+   return
   var cup: bool=format.selected==0
   var racing: bool=format.selected==1
   var c: Dictionary={"format":"cup" if cup else "racing" if racing else "practice","practice":format.selected==2,"duration":90 if duration.selected==0 else 120,"participants":participant_cards.config(),"arena_camera":"split" if racing or arena_view.selected==1 else "shared","build":"balanced","vehicle":"bike"}
+  c.warmup=warmup
   var kind: String="soccer" if cup else "greenville_race" if racing else CIRCUIT[game_picker.selected]
   var course: String=["unity","falls","downtown"][race_course.selected] if kind=="greenville_race" and not racing else "downtown" if kind=="manhunt" else "unity"
   if kind=="platform_climb": course="downtown" if bounce_venue.selected==1 else "unity"
@@ -2122,7 +2215,11 @@ func open_menu(host: Control = null) -> Control:
    await main.launch_party(kind,course,c)
    return
   if not start_round(kind,course,c): note.visible=true;note.text=notice if notice!="" else "Only the room host can start.";return
-  _close_menu();_resume_play())
+  _close_menu();_resume_play()
+ primary.pressed.connect(func():launch_choice.call(false))
+ var warmup:=Button.new();warmup.name="WarmUp";warmup.text="Warm up";warmup.custom_minimum_size.x=130*dp
+ warmup.disabled=not _authority();footer.add_child(warmup)
+ warmup.pressed.connect(func():launch_choice.call(true))
  if not state.is_empty():
   var restart:=Button.new();restart.text="Restart Party Games" if state.config.get("format","")=="cup" else "Restart Greenville Cup" if state.config.get("format","")=="racing" else "Replay event";restart.disabled=not _authority();overview.add_child(restart)
   restart.pressed.connect(func(): rematch();_close_menu();_resume_play())

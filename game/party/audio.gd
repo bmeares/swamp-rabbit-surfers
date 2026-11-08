@@ -9,19 +9,24 @@ const BEN_STAGES := ["ctf", "soccer", "crown_chase"]
 const PLAYGROUND_TRACKS := {"manhunt":"res://assets/v2/audio/party/manhunt.ogg", "crown_chase":"res://assets/v2/audio/party/crown_chase.ogg", "bulldog":"res://assets/v2/audio/party/bulldog.ogg"}
 # Legacy constant name retained for integration checks; these are entirely new original songs.
 const CHIP_TRACKS := ["res://assets/v2/audio/party/boardwalk_bounce.ogg", "res://assets/v2/audio/party/alleycat_shuffle.ogg", "res://assets/v2/audio/party/cloud_candy.ogg", "res://assets/v2/audio/party/ballpark_soda.ogg"]
-const STAGE_TRACKS := {"trail_sprint":0,"market_relay":1,"manhunt":1,"jetpack_race":2,"jetpack_battle":2,"baseball":3,"rabbit_rally":0,"platform_climb":0}
+const STAGE_TRACKS := {"trail_sprint":0,"market_relay":1,"manhunt":1,"jetpack_race":2,"jetpack_battle":2,"baseball":3,"rabbit_rally":0,"platform_climb":0,"shootout":1}
 const RACING_TRACKS:={"unity":0,"downtown":1,"falls":3}
 const CUE_CLOCK := {"round":-1,"phase":"","countdown":0.0,"remaining":999.0}
 const CUE_RIDER := {"searcher":false,"ring":0,"item":"","weapon":"","pickup":0.0,"points":0,"kick_seq":0,"swing_seq":0,"trail_off_returns":0,"trail_off_time":0.0,"bounce_seq":0}
-const CUE_GAMES := {"playground":{"headstart":0.0,"holder":"","wave":1},"team_game":{"goal_seq":0,"kick_seq":0,"bounce_seq":0},"longball":{"launch_seq":0,"land_seq":0,"hit_seq":0},"racing":{"event_seq":0}}
+const CUE_GAMES := {"playground":{"headstart":0.0,"holder":"","wave":1},"team_game":{"goal_seq":0,"kick_seq":0,"bounce_seq":0},"longball":{"launch_seq":0,"land_seq":0,"hit_seq":0},"racing":{"event_seq":0},"arcade":{"bump_seq":0,"ringout_seq":0,"landing_seq":0}}
 var _music_round := -1
 var _music_kind := ""
 var party: Node
 var previous := {}
 var track := ""
 var _shot_at := -1000.0
+var _shot_pending: Dictionary={}
+var _shot_scheduled:=false
+var _shot_sequence:=0
+var _pump_at:=-1000.0
 var _impact_at := -1000.0
 var _race_at: Dictionary={}
+var _bounce_connections: Dictionary={}
 
 func _ready():
  process_mode=Node.PROCESS_MODE_ALWAYS
@@ -88,8 +93,13 @@ func observe(s: Dictionary, local_ids: Array) -> Array:
    if s.kind!="greenville_race" and int(now.get("ring",0))>int(old.get("ring",0)): cues.append("party_ring")
    elif s.kind!="greenville_race" and now.get("item","")!="" and old.get("item","")=="": cues.append("party_pickup")
    if now.get("weapon","")!=old.get("weapon","") or float(now.get("pickup",0))>float(old.get("pickup",0)): cues.append("party_pickup")
-   if int(now.get("points",0))>int(old.get("points",0)) and s.kind in ["shootout","platform_climb"]: cues.append("party_tag")
-   if s.kind=="platform_climb" and int(now.get("bounce_seq",0))>int(old.get("bounce_seq",0)): cues.append("party_pop")
+   if int(now.get("points",0))>int(old.get("points",0)) and s.kind=="shootout": cues.append("party_tag")
+   if s.kind=="platform_climb" and int(now.get("bounce_seq",0))>int(old.get("bounce_seq",0)): cues.append("party_spring")
+  if s.kind=="platform_climb":
+   var arcade: Dictionary=s.get("arcade",{})
+   var old_arcade: Dictionary=previous.get("arcade",{})
+   for pair in [["bump_seq","party_bump"],["ringout_seq","party_fall"],["landing_seq","party_race_landing"]]:
+    if int(arcade.get(pair[0],0))>int(old_arcade.get(pair[0],0)):cues.append(pair[1])
   if s.kind=="greenville_race":
    var old_seq:=int(previous.get("racing",{}).get("event_seq",0))
    for event in s.get("racing",{}).get("events",[]):
@@ -103,7 +113,7 @@ func observe(s: Dictionary, local_ids: Array) -> Array:
       if rider.global_position.distance_squared_to(event.at)<48*48: nearby=true;break
     if not own and (kind in ["lap","finish","recover"] or not nearby):continue
     # Rail/edge misses use projectile visuals; hit and guard sounds follow rider contact.
-    var cue: String={"pickup":"party_race_pickup","boost":"party_race_boost","hit":"party_race_hit","tag":"party_race_hit","confetti":"party_race_launch","guard":"party_race_guard","bounce":"party_pop","recover":"party_trail_penalty","lap":"party_race_lap","finish":"party_finish"}.get(kind,"")
+    var cue: String={"pickup":"party_race_pickup","boost":"party_race_boost","draft":"party_race_draft","carve":"party_race_carve","landing":"party_race_landing","recovery":"party_race_guard","hit":"party_race_hit","tag":"party_race_hit","confetti":"party_race_launch","guard":"party_race_guard","bounce":"party_pop","recover":"party_trail_penalty","lap":"party_race_lap","finish":"party_finish"}.get(kind,"")
     if cue!="":
      cues.append(cue)
      if not own and event.get("at") is Vector3:_race_at[cue]=event.at
@@ -133,7 +143,13 @@ func observe(s: Dictionary, local_ids: Array) -> Array:
  # Six local riders collecting together should not multiply perceived loudness.
  var unique: Array=[]
  for cue in cues:
-  if cue not in unique: unique.append(cue)
+  if cue in unique:continue
+  # Keep the two most informative simultaneous sounds. Equal priorities retain
+  # event order; a clean landing must not mask an approaching hit or a block.
+  var index:=unique.size()
+  for i in unique.size():
+   if Audio.event_priority(cue)>Audio.event_priority(unique[i]):index=i;break
+  unique.insert(index,cue)
  return unique.slice(0,2)
 
 func _process(_dt: float):
@@ -166,7 +182,13 @@ func _process(_dt: float):
  if get_tree().paused: previous=_cue_snapshot(s);return
  var ids: Array=[]
  if party.main:
-  for rider in party.main.local_riders(): ids.append(party._id(rider))
+  for rider in party.main.local_riders():
+   ids.append(party._id(rider))
+   if s.get("kind","")=="platform_climb" and rider.has_signal("trampoline_launched") and not _bounce_connections.has(rider.get_instance_id()):
+    rider.trampoline_launched.connect(_timed_bounce)
+    _bounce_connections[rider.get_instance_id()]=weakref(rider)
+  for id in _bounce_connections.keys():
+   if not is_instance_valid(_bounce_connections[id].get_ref()):_bounce_connections.erase(id)
  for cue in observe(s,ids):
   var at: Variant=_race_at.get(cue);var volume:=0.0
   if cue=="party_soccer_kick": at=_position(s.get("team_game",{}).get("kick_at_world",[]))
@@ -175,17 +197,47 @@ func _process(_dt: float):
   elif cue in ["party_bat_hit","party_bag_launch","party_bag_land"]:
    var game: Dictionary=s.get("longball",{});at=_position(game.get("event_at",[]));volume=lerpf(-4,0,clampf(float(game.get("event_strength",1)),0,1))
   elif cue=="party_swing": volume=-4 if s.kind=="soccer" else 0
+  elif s.kind=="platform_climb" and cue in ["party_bump","party_fall","party_race_landing"]:
+   var field: String={"party_bump":"bump_at_world","party_fall":"ringout_at_world","party_race_landing":"landing_at_world"}[cue]
+   at=_position(s.get("arcade",{}).get(field,[]));volume=-5.0 if cue=="party_bump" else -4.0
   var voice: Node=audio.play_event(cue,at,volume)
   if at is Vector3 and voice is AudioStreamPlayer3D: voice.unit_size=24.0;voice.max_distance=180.0
 
-func shot(at: Vector3, weapon: String, owned:=false):
+func _timed_bounce(pumped: bool):
+ if not pumped or not is_instance_valid(party) or party.state.get("kind","")!="platform_climb" or party.state.get("phase","")!="playing" or party.state.get("circuit_paused",false) or get_tree().paused:return
  var now:=Time.get_ticks_msec()/1000.0
- if not owned and now-_shot_at<0.08: return
- _shot_at=now
+ if now-_pump_at<.15:return
+ _pump_at=now
  var audio:=get_node_or_null("/root/Audio")
- if audio and not get_tree().paused:
-  var voice: Node=audio.play_event("party_blaster_pew",at,-1.0) if party.state.get("kind","")=="platform_climb" else audio.play_toy_shot(weapon,at,-2.0)
-  if voice is AudioStreamPlayer3D: voice.unit_size=24.0;voice.max_distance=180.0
+ if audio:audio.play_event("party_race_landing",null,-4.0,1.18,40)
+
+func shot(at: Vector3, weapon: String, owned:=false):
+ if not _shots_allowed() or not at.is_finite():return
+ # Coalesce a frame's volley and prefer a local player's shot regardless of
+ # network iteration order. Muzzle flashes/projectiles remain per player.
+ if _shot_pending.is_empty() or (owned and not bool(_shot_pending.get("owned",false))):
+  _shot_pending={"at":at,"owned":owned,"weapon":weapon,"round":party.state.get("round",-1),"kind":party.state.get("kind","")}
+ if not _shot_scheduled:
+  _shot_scheduled=true
+  _flush_shot.call_deferred()
+
+func _shots_allowed() -> bool:
+ return is_instance_valid(party) and not get_tree().paused and party.state.get("phase","")=="playing" and not party.state.get("circuit_paused",false) and party.state.get("kind","") in ["shootout","jetpack_battle"]
+
+func _flush_shot():
+ var shot_data:=_shot_pending
+ _shot_pending={};_shot_scheduled=false
+ if shot_data.is_empty() or not _shots_allowed():return
+ if shot_data.round!=party.state.get("round",-1) or shot_data.kind!=party.state.get("kind",""):return
+ var owned:=bool(shot_data.owned)
+ var now:=Time.get_ticks_msec()/1000.0
+ if now-_shot_at<(.12 if owned else .20):return
+ var audio:=get_node_or_null("/root/Audio")
+ if audio:
+  var voice: Node=audio.play_event("party_blaster_pew",null if owned else shot_data.at,-1.0 if owned else -7.0,1.0+float(_shot_sequence%5-2)*.012,35 if owned else 15)
+  if voice:
+   _shot_at=now;_shot_sequence+=1
+  if voice is AudioStreamPlayer3D:voice.unit_size=12.0;voice.max_distance=72.0;voice.max_db=-7.0
 
 func impact():
  var now:=Time.get_ticks_msec()/1000.0

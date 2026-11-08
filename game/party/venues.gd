@@ -5,8 +5,8 @@ const ROTATING:=[]
 const LOCATIONS:=[]
 var party: Node
 static func select(kind: String,_stage: int) -> Dictionary:
- var name: String={"trail_sprint":"Swamp Rabbit Trail","soccer":"Unity Park","baseball":"Fluor Field","market_relay":"Main Street Market","manhunt":"Downtown After Dark"}.get(kind,"Greenville")
- var center: Vector2={"trail_sprint":Vector2(-1088,-736),"soccer":Vector2(-1005,-815),"baseball":Vector2(-680,380),"market_relay":Vector2(128,-450),"manhunt":Vector2(170,-390)}.get(kind,Vector2.ZERO)
+ var name: String={"trail_sprint":"Swamp Rabbit Trail","soccer":"Unity Park","shootout":"Unity Park Foam Tag","baseball":"Fluor Field","market_relay":"Main Street Market","manhunt":"Downtown After Dark"}.get(kind,"Greenville")
+ var center: Vector2={"trail_sprint":Vector2(-1088,-736),"soccer":Vector2(-1005,-815),"shootout":Vector2(-950,-455),"baseball":Vector2(-680,380),"market_relay":Vector2(128,-450),"manhunt":Vector2(170,-390)}.get(kind,Vector2.ZERO)
  if kind=="soccer": center=load("res://party/team_games.gd").CENTER
  if kind in ["trail_sprint","market_relay"] and ResourceLoader.exists("res://party/greenville_events.gd"):
   var events=load("res://party/greenville_events.gd")

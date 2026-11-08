@@ -61,7 +61,7 @@ func celebrate(ids: Array, riders: Dictionary, cup: bool, calm: bool):
   _origins.append(rider.global_position)
   var source: Variant=rider.get("visual")
   if not calm and source is Node3D and is_instance_valid(source):
-   var bonk: Node=rider.get_node_or_null("PartyBonkPose")
+   var bonk: Node=preload("res://party/physical_ragdoll.gd").find_pose(rider)
    if bonk and bonk.has_method("finish"): bonk.finish()
    var pose:=preload("res://party/victory_pose.gd").new()
    add_child(pose)

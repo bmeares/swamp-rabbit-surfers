@@ -11,7 +11,29 @@ func run(s) -> void:
 	var wrap: Dictionary = service.advance(295.0,100.0,300.0,[[0.0,60.0]])
 	s.check(hold.held and hold.s<60.0 and waiting.held and waiting.s==hold.s and not reopening.held and wrap.held and wrap.s<300.0, "bus/trolley service holds before closures, including wrap and large steps, until reopening")
 	var PL = load("res://player/player.gd")
+	var movement_probe: Node=PL.new()
+	var movement_sync: SceneReplicationConfig=movement_probe.get_node("Sync").replication_config
+	s.check(movement_sync.has_property(NodePath(".:motion_hint")) and movement_sync.has_property(NodePath(".:_dive_t")) and movement_sync.has_property(NodePath(".:_dive_floor_time")) and PL.DIVE_SLIDE<=.6, "co-op movement carries grounded/contact phases and dive slide recovery stays brief")
+	movement_probe.free()
+	# Structural release guard; the focused ragdoll check exercises real solver
+	# contacts, falls, recovery, network timing and six simultaneous characters.
+	var physical_character: Node3D=PL.new()
+	s.root.add_child(physical_character)
+	physical_character.set_physics_process(false)
+	physical_character.party_stats={"hops":1}
+	var ragdoll=load("res://party/physical_ragdoll.gd")
+	ragdoll.sync(physical_character)
+	var body: Node=ragdoll.find_pose(physical_character)
+	var body_ids: Array=body.bodies.map(func(part):return part.get_instance_id()) if body else []
+	var physical_ok: bool=body!=null and body.bodies.size()==11 and body.joints.size()==10 and body.contacts_valid() and body.bodies.all(func(part):return part is RigidBody3D and not part.freeze and part.collision_layer==0)
+	if body:body.activate("dive",Vector2(0,-8),.6)
+	s.check(physical_ok and body.state=="dive" and body.bodies.map(func(part):return part.get_instance_id())==body_ids and not physical_character.visual.visible, "Party characters retain eleven active physical segments and ten joints through a dive")
+	physical_character.party_stats={}
+	ragdoll.sync(physical_character)
+	s.check(ragdoll.find_pose(physical_character)==null and physical_character.visual.visible, "leaving Party removes the physical rig and restores the normal character")
+	physical_character.free()
 	var A = load("res://audio/audio.gd")
+	s.check(A.EVENT_VOICE_LIMITS.get("party_blaster_pew",99)==2 and A.event_priority("party_tag")>A.event_priority("party_blaster_pew"), "full-couch blaster volleys stay bounded below scoring feedback")
 	var FEEL = load("res://player/feel_prefs.gd")
 	var mission_audio:Dictionary=s.raw("res://assets/v3/audio/missions/manifest.json")
 	var loop:AudioStream=load("res://assets/v3/audio/missions/gymnopedie.ogg")

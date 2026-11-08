@@ -27,6 +27,7 @@ var toolbar: GridContainer
 var rng:=RandomNumberGenerator.new()
 var _saved_profiles: Dictionary={}
 var _advertised:=false
+var seat_controls: Node
 
 func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, parent: Control, density: float):
  party=p
@@ -138,6 +139,9 @@ func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, pa
    summary.add_child(label)
  var prior: Array=party._last_config.get("participants",[])
  cards=prior.duplicate(true)
+ seat_controls=load("res://party/lobby_seats.gd").new()
+ seat_controls.setup(self)
+ panel.add_child(seat_controls)
  refresh()
  if party._last_config.is_empty() and party._authority():
   var added:=0
@@ -189,9 +193,8 @@ func refresh():
   for index in 6:
    if cards[index].get("type","")=="human" and cards[index].get("id","")==human.id: position=index; break
   if position<0:
-   for index in 6:
-    if cards[index].get("type","")=="open": position=index; break
-  if position<0:
+   # A joining friend takes the first available seat, replacing a CPU there.
+   # Otherwise the default CPU leaves P2 at the end of a six-controller crew.
    for index in 6:
     if cards[index].get("type","")!="human": position=index; break
   if position<0: continue
@@ -269,6 +272,23 @@ func _render_card(index: int):
  buttons[index].add_theme_stylebox_override("normal",style)
  buttons[index].tooltip_text="Choose your name, costume, hat and ride" if kind!="open" else "Open seat · Join with a controller or select to add a CPU"
  buttons[index].set_meta("participant",card)
+ if is_instance_valid(seat_controls):seat_controls.refresh_card(index)
+
+func save_card(index: int):
+ var edited: Dictionary=cards[index]
+ var own: Node=party.main.me() if party.main.has_method("me") else null
+ var own_id: String=party._id(own) if own else "1"
+ var id:=str(edited.get("id",""))
+ var key: String=id if id.begins_with("local") or id.begins_with("bot") else "1" if id==own_id else ""
+ if key=="":return
+ var name: String=PROFILES.clean(edited.get("name",""),"Player %d" % (index+1))
+ edited.name=name;edited.name_edited=true;edited.appearance_edited=true
+ _saved_profiles[key]={"name":name,"appearance":edited.appearance}
+ PROFILES.save(key,name,edited.appearance)
+ party.set_profile(id,name,edited.appearance)
+ var actor: Node=party._riders().get(id)
+ if actor:party.choose_loadout(actor,{"vehicle":edited.get("vehicle","bike"),"build":"balanced"})
+ elif party._authority():party.loadouts[id]=party.normalized_config({"vehicle":edited.get("vehicle","bike"),"build":"balanced"})
 
 func config() -> Array:
  return cards.map(func(card):
@@ -307,11 +327,17 @@ func edit(index: int):
  editor=VBoxContainer.new();editor.name="ParticipantEditor";editor.add_theme_constant_override("separation",roundi(10*dp));margin.add_child(editor)
  var heading:=Label.new();heading.text="Make it yours";heading.add_theme_font_size_override("font_size",roundi(26*dp));editor.add_child(heading)
  var scroll:=ScrollContainer.new();scroll.name="ParticipantScroll";scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;scroll.follow_focus=true;scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;editor.add_child(scroll)
- var fields:=VBoxContainer.new();fields.size_flags_horizontal=Control.SIZE_EXPAND_FILL;fields.add_theme_constant_override("separation",roundi(10*dp));scroll.add_child(fields)
+ var layout:=BoxContainer.new();layout.name="RiderColumns";layout.size_flags_horizontal=Control.SIZE_EXPAND_FILL;layout.add_theme_constant_override("separation",roundi(24*dp));scroll.add_child(layout)
+ var portrait_column:=VBoxContainer.new();portrait_column.name="RiderPortrait";portrait_column.add_theme_constant_override("separation",roundi(8*dp));layout.add_child(portrait_column)
+ var portrait_panel:=PanelContainer.new();portrait_panel.size_flags_vertical=Control.SIZE_EXPAND_FILL;portrait_column.add_child(portrait_panel)
+ var portrait_style:=StyleBoxFlat.new();portrait_style.bg_color=Color("224b40");portrait_style.border_color=party.COLORS[index];portrait_style.set_border_width_all(1);portrait_style.set_corner_radius_all(roundi(12*dp));portrait_panel.add_theme_stylebox_override("panel",portrait_style)
+ var preview:=TextureRect.new();preview.name="PlayerPreview";preview.custom_minimum_size=Vector2(0,340*dp);preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;portrait_panel.add_child(preview)
+ var preview_name:=Label.new();preview_name.text=PROFILES.clean(card.get("name",""),"Player %d" % (index+1));preview_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;preview_name.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;preview_name.add_theme_font_size_override("font_size",roundi(22*dp));portrait_column.add_child(preview_name)
+ var fields:=VBoxContainer.new();fields.size_flags_horizontal=Control.SIZE_EXPAND_FILL;fields.add_theme_constant_override("separation",roundi(10*dp));layout.add_child(fields)
  var name_label:=Label.new();name_label.text="Player name · A to type on controller";name_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;fields.add_child(name_label)
  var name_input:=LineEdit.new();name_input.name="PlayerName";name_input.placeholder_text="Your name";name_input.max_length=18;name_input.custom_minimum_size.y=46*dp;name_input.text=PROFILES.clean(card.get("name",""),"Player %d" % (index+1) if card.type=="human" else load("res://party/party_bots.gd").NAMES[index]);fields.add_child(name_input)
  name_input.set_meta("controller_keyboard_title","Player name")
- var preview:=TextureRect.new();preview.name="PlayerPreview";preview.custom_minimum_size=Vector2(0,150*dp);preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;fields.add_child(preview)
+ name_input.text_changed.connect(func(value):preview_name.text=PROFILES.clean(value,"Player %d" % (index+1)))
  var costumes: Array=[{"id":"","name":"Casual","outfit":"casual","hat":""}];costumes.append_array(GEAR.PARTY_ITEMS.filter(func(entry): return entry.slot=="costume"))
  var selected:=0
  for i in costumes.size():
@@ -324,7 +350,7 @@ func edit(index: int):
  for i in hats.size():
   if hats[i].id==GEAR.equipped(look,"head"): selected=i
  var hat:=_choice(fields,"Hat","HatChoice",hats.map(func(entry): return entry.name),selected)
- var refresh_preview:=func(): portraits.request(preview,look)
+ var refresh_preview:=func(): portraits.request(preview,look,true)
  costume.item_selected.connect(func(choice):
   var entry: Dictionary=costumes[choice]
   look.gear.erase("costume");look.gear.erase("head")
@@ -389,7 +415,17 @@ func edit(index: int):
    refresh()
   close_editor())
  var back:=Button.new();back.text="Back";back.custom_minimum_size.y=48*dp;footer.add_child(back);back.pressed.connect(close_editor)
- party._touch_targets(editor,dp);name_input.grab_focus()
+ fit_editor();party._touch_targets(editor,dp);name_input.grab_focus()
+
+func fit_editor():
+ if not is_instance_valid(editor):return
+ var columns: BoxContainer=editor.find_child("RiderColumns",true,false)
+ if columns==null:return
+ columns.vertical=(panel.get_viewport().get_visible_rect().size.x-32*dp)/dp<700
+ var portrait: Control=columns.get_node("RiderPortrait")
+ portrait.custom_minimum_size.x=0 if columns.vertical else 260*dp
+ var preview: TextureRect=portrait.find_child("PlayerPreview",true,false)
+ preview.custom_minimum_size.y=(220 if columns.vertical else 340)*dp
 
 func close_editor():
  if not editor: return

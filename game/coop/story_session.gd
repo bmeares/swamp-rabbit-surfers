@@ -82,7 +82,7 @@ func _physics_process(dt: float):
  if guest():
   if not _connected(): remote.clear(); return
   _request_t-=dt
-  if _request_t<=0:
+  if _request_t<=0 and 1 in multiplayer.get_peers():
    _request_t=3.0
    request_snapshot.rpc_id(1)
   return
@@ -97,6 +97,7 @@ func _physics_process(dt: float):
  _send_t-=dt
  if _send_t<=0:
   _send_t=SNAPSHOT_PERIOD
+  settle_pending(content)
   _build_snapshot(content)
   if _connected(): receive_snapshot.rpc(_snapshot)
 
@@ -111,11 +112,13 @@ func _build_snapshot(content: Node):
  var id:=str(current.get("id",""))
  var qs: Dictionary=content.st().get("quests",{}).get(id,{})
  var kind:=str(content.step(id).get("type","")) if not qs.is_empty() else "meet_host"
- var supported: bool=kind in ["go_to","ride_mode_distance","deliver","fly_through"]
+ var supported: bool=kind in ["go_to","ride_mode_distance","deliver","fly_through","community_ride"]
  _revision+=1
  _snapshot={"active":not current.is_empty(),"revision":_revision,"id":id,"step":int(qs.get("step",-1)),"title":str(current.get("title","Shared adventure")),"objective":str(current.get("objective","Follow the host")),"step_text":str(current.get("step_text","")),"progress":float(current.get("progress",-1)),"progress_label":str(current.get("progress_label","")),"target":[target.x,target.y,target.z] if target.is_finite() else [],"kind":kind,"can_help":supported,"hint":"Everyone can help with this objective" if supported else "Stay with the host for conversations and story activities","contributions":_contributions.duplicate(true),"notice":notice}
  for field in ["giver","state","chapter","final","gig"]:
   if current.has(field): _snapshot[field]=current[field]
+ var ride: Node=content.get("community_ride")
+ if is_instance_valid(ride): _snapshot.world_ride=ride.snapshot()
  if kind=="ride_mode_distance":
   var distance: float=float(content.step(id).get("meters",1))
   _snapshot.progress=clampf(float(qs.get("n",0))/maxf(1,distance),0,1)
@@ -132,7 +135,7 @@ func request_snapshot():
  receive_snapshot.rpc_id(sender,_snapshot if shared() else {"active":false,"revision":_revision})
 @rpc("authority","call_remote","reliable")
 func receive_snapshot(state: Dictionary):
- if not guest() or state.size()>20: return
+ if not guest() or state.size()>24: return
  if int(state.get("revision",0))<int(remote.get("revision",-1)): return
  remote=state.duplicate(true);notice=str(state.get("notice",""))
  objective_changed.emit(remote.duplicate(true))
@@ -145,6 +148,24 @@ func _guest_riders() -> Dictionary:
  return riders
 func _credit(id: String):
  _contributions[id]=int(_contributions.get(id,0))+1
+
+# Physical adventure handlers call this only after validating the actual rider.
+# Save a bounded pending receipt so disconnecting does not erase useful work.
+func contribute_story(quest: String,rider_id: String):
+ if guest() or quest!="q_community_ride": return
+ _credit(rider_id)
+ var save: Dictionary={}
+ var member: Dictionary={}
+ if rider_id.begins_with("local"):
+  for row in _local_members():
+   if "local%d" % int(row.index)==rider_id: member=row;save=row.save;break
+ elif rider_id.is_valid_int() and int(rider_id)!=multiplayer.get_unique_id(): save=main.econ.get(int(rider_id),{})
+ if save.is_empty() or quest in save.get("coop_story_completed",[]): return
+ var pending: Dictionary=save.get_or_add("coop_story_pending",{})
+ if pending.has(quest): return
+ pending[quest]=true
+ if not member.is_empty(): member.dirty=true
+ elif _connected() and int(rider_id) in multiplayer.get_peers(): main.set_save.rpc_id(int(rider_id),save,"")
 func _contribute(dt: float,content: Node):
  var account: Dictionary=content.st()
  var current: Dictionary=content.active_mission_summary()
@@ -223,7 +244,12 @@ func _complete(id: String,chapter: Dictionary):
  var riders:=_guest_riders()
  for rider_id in riders:
   var rider: Node3D=riders[rider_id]
-  var helped: bool=int(_contributions.get(rider_id,0))>0 or (is_instance_valid(host) and rider.global_position.distance_to(host.global_position)<100)
+  var receipt: Dictionary={}
+  if rider_id.begins_with("local"):
+   for member in _local_members():
+    if member.rider==rider: receipt=member.save
+  elif rider_id.is_valid_int(): receipt=main.econ.get(int(rider_id),{})
+  var helped: bool=receipt.get("coop_story_pending",{}).has(id) or int(_contributions.get(rider_id,0))>0 or (is_instance_valid(host) and rider.global_position.distance_to(host.global_position)<100)
   if not helped: continue
   if rider_id.begins_with("local"):
    for member in _local_members():
@@ -240,6 +266,7 @@ func _complete(id: String,chapter: Dictionary):
    completion_ack.rpc_id(peer,id,title,paid)
  _contributions.clear()
 static func _log_completion(save: Dictionary,id: String,title: String,reward: int) -> int:
+ save.get("coop_story_pending",{}).erase(id)
  var completed: Array=save.get_or_add("coop_story_completed",[])
  if id in completed: return 0
  completed.append(id)
@@ -248,6 +275,28 @@ static func _log_completion(save: Dictionary,id: String,title: String,reward: in
  if log.size()>64: log.pop_front()
  save.bucks=int(save.get("bucks",0))+reward
  return reward
+
+# A contributing friend may return after the host finished. Their receipt can
+# settle exactly once without advancing or replacing any personal quest.
+func settle_pending(content: Node):
+ if guest(): return
+ const id: String="q_community_ride"
+ if id not in content.st().get("done",[]) and id not in content.st().get("story_completed",[]): return
+ var q: Dictionary=content.data.quests.get(id,{})
+ if q.is_empty(): return
+ var reward:=clampi(int(content.st().get("community_ride_reward",q.get("reward_bucks",0))),0,10000)
+ for member in _local_members():
+  var save: Dictionary=member.save
+  if not save.get("coop_story_pending",{}).has(id): continue
+  var paid:=_log_completion(save,id,str(q.title),reward)
+  member.dirty=true;member.note="Your community ride contribution is remembered · +%d Rabbit Bucks" % paid;member.note_t=6.0
+ if not _connected(): return
+ for peer in multiplayer.get_peers():
+  var save: Dictionary=main.econ.get(peer,{})
+  if not save.get("coop_story_pending",{}).has(id): continue
+  var paid:=_log_completion(save,id,str(q.title),reward)
+  main.set_save.rpc_id(peer,save,"Your community ride contribution is remembered · +%d Rabbit Bucks" % paid)
+  completion_ack.rpc_id(peer,id,str(q.title),paid)
 @rpc("authority","call_remote","reliable")
 func completion_ack(_id: String,title: String,reward: int):
  if not guest(): return

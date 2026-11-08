@@ -37,7 +37,13 @@ func run(smoke) -> void:
 	s.check(c.next_mission().get("id", "") == "q_mike_pizza" and not c.story_complete(), "a new story starts with Mike; story not complete")
 	var seq: Array = []
 	for id in s.CHAIN:
-		seq.append(c.next_mission().get("id", ""))
+		if id == "q_steve_concert":
+			s.check(c.next_mission().get("id", "") == "q_community_ride" and c.next_chapter().get("id", "") == id, "community ride is visible after Mike while the original next chapter remains available")
+			# This pass verifies the legacy chapter chain; the physical cooperative
+			# opening is exercised separately without inventing any saved completion.
+			seq.append(c.next_chapter().get("id", ""))
+		else:
+			seq.append(c.next_mission().get("id", ""))
 		if id == "q_tima_daycare": s.check(not c.quest_available(Q.q_knox_district), "Knox waits for Tina")
 		s.finish_quest(id)
 		s.clear_ui()

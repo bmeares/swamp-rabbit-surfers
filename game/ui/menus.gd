@@ -1487,6 +1487,8 @@ func _touch_sized(n: Node, min_h: float) -> void:
 		_touch_sized(c, min_h)
 
 func _open_pause_touch() -> void:
+	var competition: Node=main.get_node_or_null("Party")
+	var competing: bool=bool(main.get("party_session")) or (competition!=null and competition.engaged())
 	var vp := get_viewport()
 	var dp: float = TOUCH_SCROLL.dp(vp) if TOUCH.wanted() else 1.0
 	var min_h: float = ceilf(52.0 * dp)  # >= 48 dp
@@ -1544,14 +1546,15 @@ func _open_pause_touch() -> void:
 	var v: VBoxContainer = pages["Game"]
 	v.add_child(_label("Paused", "Heading"))
 	v.add_child(_rule(260))
-	var shop_shortcut := _button("Reedy Rides · Shop", func(): close_pause(); open_store())
-	shop_shortcut.name = "ReedyRidesButton"
-	shop_shortcut.custom_minimum_size.y = min_h
-	v.add_child(shop_shortcut)
-	var mission := _label(main.content.mission_text() if main.content else "Explore Greenville", "")
-	mission.name = "CurrentMission"
-	mission.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(mission)
+	if not competing:
+		var shop_shortcut := _button("Reedy Rides · Shop", func(): close_pause(); open_store())
+		shop_shortcut.name = "ReedyRidesButton"
+		shop_shortcut.custom_minimum_size.y = min_h
+		v.add_child(shop_shortcut)
+		var mission := _label(main.content.mission_text() if main.content else "Explore Greenville", "")
+		mission.name = "CurrentMission"
+		mission.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(mission)
 	# b37: the Game tab is grouped into labelled sections (Story, Explore, Rides & style, Game), each button with a small
 	# vector icon (ui/icons.gd) and a grid that wraps to the width: 4 columns on a Deck / desktop, 2 on a tablet, 1 on a phone.
 	var icon_px := int(round(24.0 * dp))
@@ -1593,28 +1596,33 @@ func _open_pause_touch() -> void:
 		if tip != "": b.tooltip_text = tip
 		g.add_child(b)
 		return b
-	var story: GridContainer = section.call("Story & missions", "mission")
-	ibutton.call(story, "Mission help", "mission", func(): close_pause(); main.world_missions.open_help(), "Current mission · Help")
-	# b40 UX: "Show mission card" left the pause menu: J / D-pad up re-peeks the card in play (mission_guide.on_quest_log)
-	var map_b: Button = ibutton.call(story, "Mission map", "map", func(): close_pause(); main.map.visible = true)
-	if main.has_method("map_block_reason") and main.map_block_reason() != "":  # b36: greyed while a story beat blocks the map
-		map_b.disabled = true
-		map_b.tooltip_text = main.map_block_reason()
-	ibutton.call(story, "World Missions", "world", func(): close_pause(); main.world_missions.open_board())
-	# b40 UX: one Scrapbook (Journal, Postcards, Photo requests, Info cards, Collection) instead of four buttons
-	var explore_g: GridContainer = section.call("Explore & collect", "journal")
-	var ix := get_node_or_null("/root/Interact")
-	var ex = ix.get("explore") if ix else null
-	if ex is Node and ex.has_method("open_page"):
-		var sb_b: Button = ibutton.call(explore_g, "Scrapbook", "journal", func(): open_scrapbook(), "Journal · Postcards · Photo requests · Info cards · Collection")
-		sb_b.name = "ScrapbookButton"
-		v.child_entered_tree.connect(func(n): if n.name == "ExploreLinks": n.queue_free())
+	if not competing:
+		var story: GridContainer = section.call("Story & missions", "mission")
+		ibutton.call(story, "Mission help", "mission", func(): close_pause(); main.world_missions.open_help(), "Current mission · Help")
+		# b40 UX: "Show mission card" left the pause menu: J / D-pad up re-peeks the card in play (mission_guide.on_quest_log)
+		var map_b: Button = ibutton.call(story, "Mission map", "map", func(): close_pause(); main.map.visible = true)
+		if main.has_method("map_block_reason") and main.map_block_reason() != "":  # b36: greyed while a story beat blocks the map
+			map_b.disabled = true
+			map_b.tooltip_text = main.map_block_reason()
+		ibutton.call(story, "World Missions", "world", func(): close_pause(); main.world_missions.open_board())
+		# b40 UX: one Scrapbook (Journal, Postcards, Photo requests, Info cards, Collection) instead of four buttons
+		var explore_g: GridContainer = section.call("Explore & collect", "journal")
+		var ix := get_node_or_null("/root/Interact")
+		var ex = ix.get("explore") if ix else null
+		if ex is Node and ex.has_method("open_page"):
+			var sb_b: Button = ibutton.call(explore_g, "Scrapbook", "journal", func(): open_scrapbook(), "Journal · Postcards · Photo requests · Info cards · Collection")
+			sb_b.name = "ScrapbookButton"
+			v.child_entered_tree.connect(func(n): if n.name == "ExploreLinks": n.queue_free())
+		else:
+			ibutton.call(explore_g, "Collection", "collection", func(): close_pause(); main.lifestyle.open_collection(), "Gear, perks & keepsakes")
+		var style_g: GridContainer = section.call("Rides, style & actions", "bike")
+		# b35 (Bennett): opens the Reedy Rides store where you stand; no trip to the shop (map fast travel is unchanged)
+		ibutton.call(style_g, "Wardrobe", "shirt", open_wardrobe)
+		ibutton.call(style_g, "Actions", "actions", func(): close_pause(); main.lifestyle.open_actions())
 	else:
-		ibutton.call(explore_g, "Collection", "collection", func(): close_pause(); main.lifestyle.open_collection(), "Gear, perks & keepsakes")
-	var style_g: GridContainer = section.call("Rides, style & actions", "bike")
-	# b35 (Bennett): opens the Reedy Rides store where you stand; no trip to the shop (map fast travel is unchanged)
-	ibutton.call(style_g, "Wardrobe", "shirt", open_wardrobe)
-	ibutton.call(style_g, "Actions", "actions", func(): close_pause(); main.lifestyle.open_actions())
+		var match_g: GridContainer=section.call("Party Mode", "gamepad")
+		var lobby_button: Button=ibutton.call(match_g,"Party lobby","gamepad",func():close_pause();competition.open_menu())
+		lobby_button.name="PartyLobby"
 	var game_g: GridContainer = section.call("Game", "gamepad")
 	# b51: one Friends page (players on this screen, invite online friends, leave) instead of Add player / Leave co-op
 	var fr_b: Button = ibutton.call(game_g, "Friends", "gamepad", open_friends, "Co-op · Party Mode · Invite friends")
@@ -1658,7 +1666,7 @@ func _open_pause_touch() -> void:
 		all.remove_child(c)
 		pages[group].add_child(c)
 	all.free()
-	var ctl := _label(controls_text().replace("     ", "\n"), "")
+	var ctl := _label(_party_controls_text(competition) if competing else controls_text().replace("     ", "\n"), "")
 	ctl.name = "ControlsText"
 	pages["Controls"].add_child(ctl)
 	for k in TOUCH_TABS:
@@ -1694,6 +1702,21 @@ func _open_pause_touch() -> void:
 	add_child(pause_ui)
 	resume.grab_focus()
 	main.save_time()
+
+func _party_controls_text(competition: Node) -> String:
+	var prompts=preload("res://ui/input_prompts.gd")
+	var fire: String=prompts.key("party_fire")
+	var text: String="Move: "+prompts.key("move")
+	text+="\n%s: jump / hop\n%s: pause" % [prompts.key("jump"),prompts.key("pause")]
+	var kind: String=str(competition.state.get("kind","")) if competition else ""
+	match kind:
+		"soccer":text+="\n%s: tap to pass; hold and release for a power shot\n%s: dive to defend" % [fire,prompts.key("bell")]
+		"baseball":text+="\n%s: swing the bat\nFollow the moving bag, trade hits, then time the final launch." % fire
+		"platform_climb":text+="\nLand on gold and bump rivals away. Jump near landing for extra height.\nGold landing +1; air bump +1; ring-out bonus +2. Gold stays for 4s; one claim each."
+		"shootout":text+="\n%s: fire foam darts\nAim with the crosshair, move between cover and tag the other team." % fire
+		"greenville_race":text+="\n%s: use your item\n%s: return to the course\nRelease forward to coast; pull back to brake. Draft behind rivals and land facing forward." % [fire,prompts.key("use")]
+		"manhunt":text+="\n%s: dive\nUse alleys and cover; follow the current objective." % prompts.key("bell")
+	return text+"\n\nMenus: D-pad / left stick, A select, B back. Start joins another controller."
 
 # b39: three chips (Easy / Medium / Hard) and the chosen level's one-line description; applies at once and saves.
 func _difficulty_row(dp: float, min_h: float) -> VBoxContainer:
@@ -2145,7 +2168,7 @@ func refresh_friends():
 	compete.name = "Competitive"
 	compete.disabled = _inviting
 	col.add_child(compete)
-	var play_hint := _label("Party Games: three events with Blue and Gold teams. Greenville Cup: three city races with your chosen wheels, pickups and hops. Practice: play one event, including Bounce Blasters and Downtown After Dark. Seasons change automatically.", "")
+	var play_hint := _label("Party Games: four events with Blue and Gold teams. Greenville Cup: three city races with your chosen wheels, pickups and hops. Practice: play one event, including Foam Tag, Bounce Bump and Downtown Chase. Seasons change automatically.", "")
 	play_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	play_hint.add_theme_font_size_override("font_size", 16)
 	col.add_child(play_hint)

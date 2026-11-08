@@ -3,7 +3,7 @@ extends RefCounted
 # Buildings remain the hiding places; seekers only remember hiders they have seen.
 const CENTER:=Vector2(127.5,-367.5)
 const HALF:=Vector2(172.5,157.5)
-const SPAWNS:=[Vector2(145,-451),Vector2(93,-352),Vector2(214,-304),Vector2(60,-495),Vector2(-20,-382),Vector2(233,-431)]
+const SPAWNS:=[Vector2(145,-451),Vector2(86.22,-340.27),Vector2(214,-304),Vector2(60,-495),Vector2(-20,-382),Vector2(233,-431)]
 const HIDES:=[Vector2(95,-355),Vector2(106,-426),Vector2(218,-521),Vector2(31,-249),Vector2(-18,-391),Vector2(233,-434),Vector2(274,-371),Vector2(64,-498)]
 const SCREENS:=[[Vector2(95,-355),Vector3(5,2.0,.35)],[Vector2(106,-426),Vector3(.35,2.0,4)]]
 var party: Node
@@ -91,7 +91,7 @@ func bot_goal(id: String,rider: Node3D) -> Vector3:
  if at.distance_to(nearest(entry.target))<2.0: return rider.global_position
  return route(id,at,entry.target)
 func solo_goal(from: Vector2,to: Vector2) -> Vector3: return route("solo",from,to)
-func build_world():
+func build_world(public_pursuit:=false):
  memory.clear(); _routes.clear()
  # Short boundary pennants follow the ground; no enormous floating field line.
  for axis in 2:
@@ -106,7 +106,7 @@ func build_world():
     party._mesh(pole,at-Vector3.UP*.1,Color("f5eacb"),party._world)
     var pennant:=PrismMesh.new(); pennant.size=Vector3(.7,.5,.08)
     party._mesh(pennant,at+Vector3.UP*.7,Color("f08a6c"),party._world)
- for i in range(1,SPAWNS.size()):
+ for i in ([] if public_pursuit else range(1,SPAWNS.size())):
   var at:=safe_recovery(SPAWNS[i])
   party._sign(at,["COURT PLAZA","BROWN STREET","McBEE CORNER","LAURENS ALLEY","POINSETT BLOCK"][i-1])
  # Lean open plaza screens add close cover; each has several metres of escape

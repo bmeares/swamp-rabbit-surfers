@@ -56,9 +56,9 @@ func local_case(kind: String,count: int,view: String):
  var world_id: int=party._world.get_instance_id();var round_id: int=party.state.round
  var rigs: Dictionary={}
  for id in party._riders(): rigs[id]=party._riders()[id].rider_skel.get_instance_id()
- check(party.state.phase=="countdown" and party.state.countdown==5.0 and party.state.elapsed==0.0,label+" stages a fresh clock")
+ check(party.state.phase=="countdown" and party.state.countdown==3.0 and party.state.elapsed==0.0,label+" stages a fresh clock")
  check(party._riders().values().all(func(actor):return not actor.is_physics_processing()),label+" holds real human and CPU physics")
- check(not sound.is_processing() and party._play_clock.text=="START 5",label+" builds HUD while suppressing the cue observer")
+ check(not sound.is_processing() and party._play_clock.text=="START 3",label+" builds HUD while suppressing the cue observer")
  check(party._world.get_child_count()>0 and is_instance_valid(party._arena_camera),label+" actual arena and view exist before warmup")
  var readable: bool=party._arena_camera.enabled() or not party._arena_camera.fallback_reason.is_empty()
  check(root.get_camera_3d()!=null and (readable if count>1 and view=="shared" else not party._arena_camera.enabled()),label+" selects the actual follow/shared presentation")
@@ -74,7 +74,7 @@ func local_case(kind: String,count: int,view: String):
  check(party.commit_prepared_round() and not party.preparing_round(),label+" commits once")
  check(not party.commit_prepared_round(),label+" rejects a duplicate commit")
  check(party._world.get_instance_id()==world_id and party.state.round==round_id and party._riders().keys().all(func(id):return party._riders()[id].rider_skel.get_instance_id()==rigs[id]),label+" retains the exact warmed arena and rider rigs")
- check(party.state.countdown==5.0 and party.state.elapsed==0.0,label+" begins with all five countdown seconds remaining")
+ check(party.state.countdown==3.0 and party.state.elapsed==0.0,label+" begins with all three countdown seconds remaining")
  check(main.local_riders().all(func(actor):return actor.is_physics_processing()==before[actor.get_instance_id()]) and sound.is_processing(),label+" restores every original processing flag")
  await frames(2)
  check(audio.played.count("party_tick")==1,label+" emits exactly the first real countdown cue after commit",audio.played)
@@ -93,7 +93,7 @@ func cancel_case():
  check(main.local_riders().all(func(actor):return actor.is_physics_processing()==before[actor.get_instance_id()]) and not sound.is_processing(),"cancel restores mixed human/audio processing flags exactly")
  check(FileAccess.get_file_as_string("user://party_config.json")==CANCEL_SENTINEL,"cancel preserves saved session settings")
  party.scores={"prior_cup":91}
- check(party.prepare_round("trail_sprint","unity",{"format":"cup","participants":crew_for(main,7)}) and party.scores=={"prior_cup":91},"Cup preparation preserves previously earned scores until commit")
+ check(party.prepare_round("platform_climb","unity",{"format":"cup","participants":crew_for(main,7)}) and party.scores=={"prior_cup":91},"Cup preparation preserves previously earned scores until commit")
  party._remove_rider("1")
  check(party.preparing_round() and party.state.phase=="countdown" and party.scores=={"prior_cup":91},"a departure during preparation cannot award a hidden forfeit or change scores")
  check(not party.commit_prepared_round() and not party.preparing_round() and party.state.is_empty() and party.scores=={"prior_cup":91},"a changed roster aborts cleanly at the safe commit point")
@@ -123,7 +123,7 @@ func network_case():
  check(host_party.commit_prepared_round(),"network host commits the retained event")
  deadline=Time.get_ticks_msec()+3000
  while guest_party.received.is_empty() and Time.get_ticks_msec()<deadline: await process_frame
- check(guest_party.received.size()==1 and guest_party.state.get("phase","")=="countdown" and guest_party.state.get("countdown",0)==5.0 and guest_party.state.get("elapsed",-1)==0.0,"peer receives exactly one fresh countdown snapshot at commit",guest_party.received.size())
+ check(guest_party.received.size()==1 and guest_party.state.get("phase","")=="countdown" and guest_party.state.get("countdown",0)==3.0 and guest_party.state.get("elapsed",-1)==0.0,"peer receives exactly one fresh countdown snapshot at commit",guest_party.received.size())
  host_party.stop_round();guest_party.stop_round()
  server.multiplayer_peer=OfflineMultiplayerPeer.new();client.multiplayer_peer=OfflineMultiplayerPeer.new()
  server_peer.close();client_peer.close();await frames(2)
@@ -137,7 +137,7 @@ func check_server(peer: ENetMultiplayerPeer) -> bool:
 func run():
  for node in root.get_children(): node.process_mode=Node.PROCESS_MODE_DISABLED
  ui=load("res://../tools/check_b81_party_ui.gd");fx=load("res://../tools/party_bots_fixture.gd");audio=root.get_node("Audio")
- for kind in ["trail_sprint","soccer","baseball","manhunt"]:
+ for kind in ["platform_climb","soccer","baseball","manhunt"]:
   for count in [1,6]:
    for view in ["shared","split"]: await local_case(kind,count,view)
  await cancel_case();await network_case()

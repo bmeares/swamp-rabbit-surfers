@@ -11,7 +11,7 @@ static func read_saved() -> Dictionary:
  var schema: Variant=value.get("schema",0)
  if typeof(schema) not in [TYPE_INT,TYPE_FLOAT] or float(schema) not in [3.0,4.0,5.0]: return {}
  if value.get("kind","") in ["market_relay","trail_sprint"]: value.kind="greenville_race";value.config={"format":"racing"}
- if not value.get("kind",null) is String or value.kind not in ["soccer","baseball","platform_climb","manhunt","greenville_race"]: return {}
+ if not value.get("kind",null) is String or value.kind not in ["soccer","shootout","baseball","platform_climb","manhunt","greenville_race"]: return {}
  if not value.get("course",null) is String or value.course not in ["falls","downtown","unity"]: return {}
  if not value.get("config",null) is Dictionary: return {}
  var config: Dictionary={}
@@ -25,6 +25,7 @@ static func write_saved(kind: String, course: String, config: Dictionary) -> boo
  # Participant identities and appearances belong to the current session only.
  saved.erase("participants")
  saved.erase("season")
+ saved.erase("warmup")
  var content := JSON.stringify({"schema":5,"kind":kind,"course":course,"config":saved})
  if content.to_utf8_buffer().size()>MAX_BYTES: return false
  var temporary := PATH+".tmp"

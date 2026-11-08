@@ -24,7 +24,7 @@ func _ready():
  if is_multiplayer_authority(): add_to_group("collide_focus")
 func _ip(action: String) -> bool: return float(controls.get(action,0.0))>0.5
 func _ijp(action: String) -> bool: return _ip(action) and float(_previous_controls.get(action,0.0))<=0.5
-func _ijr(_action: String) -> bool: return false
+func _ijr(action: String) -> bool: return not _ip(action) and float(_previous_controls.get(action,0.0))>.5
 func _iax(neg: String,pos: String) -> float: return float(controls.get(pos,0.0))-float(controls.get(neg,0.0))
 func _physics_process(dt):
  if not is_instance_valid(manager) or get_tree().paused: return
@@ -33,6 +33,9 @@ func _physics_process(dt):
   manager.think(self,dt)
   _physics_process_body(dt)
  else:
+  if not party_locked and not get_meta("party_physics_hold",false):
+   _dive_t=maxf(0.0,_dive_t-dt)
+   if _dive_floor_time>=0:_dive_floor_time+=dt
   if remote_ready:
    global_position=global_position.lerp(remote_position,1.0-exp(-16.0*dt))
    rotation.y=lerp_angle(rotation.y,remote_rotation.y,1.0-exp(-16.0*dt))

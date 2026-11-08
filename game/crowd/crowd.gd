@@ -119,12 +119,17 @@ func _main() -> Node:
 				m = c
 	if m and not m.get("dedicated") and m.get("wj") is Dictionary and not m.wj.is_empty():
 		main = m
+		var began := Time.get_ticks_usec()
 		_load()
+		PerfTelemetry.add(&"crowd_setup", Time.get_ticks_usec() - began)
 	return main
 
 # --- data -----------------------------------------------------------------------------------------
 
 func _load():
+	var began := Time.get_ticks_usec()
+	var timing := {}
+	var boot_part_us := began
 	var w: Dictionary = main.wj
 	quality = "Basic" if ENV.load_quality() == "Basic" else "Low" if ENV.load_quality() == "Low" or OS.has_feature("mobile") or RenderingServer.get_current_rendering_method() == "gl_compatibility" else "High"  # as world_builder's density
 	places = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
@@ -164,8 +169,10 @@ func _load():
 						seen[c] = true
 						if not road_grid.has(c): road_grid[c] = []
 						road_grid[c].append([a, b])
+	timing.data_road_grid_ms = (Time.get_ticks_usec() - boot_part_us) / 1000.0; boot_part_us = Time.get_ticks_usec()
 	for kind in lines:
 		grid[kind] = _index(lines[kind])
+	timing.path_indices_ms = (Time.get_ticks_usec() - boot_part_us) / 1000.0; boot_part_us = Time.get_ticks_usec()
 	# Patio spots [xz, table set?, yaw]: a restaurant's `patio` marker, else the nearest sidewalk within 12 m
 	# with a >= 4 m straight run (table 1.6 m off its centerline, building side); else diners on stools.
 	for rid in places.restaurants:
@@ -176,6 +183,7 @@ func _load():
 		patios.append(_patio(Vector2(f.xz[0], f.xz[1])))
 	# Far LOD: three MultiMeshes of low-poly people / riders / dogs (crowd_lod.gd), instance colour = shirt or coat,
 	# custom data = (seed, look, stamp, speed) for the shader's walk sway and dead-reckoning.
+	timing.patios_ms = (Time.get_ticks_usec() - boot_part_us) / 1000.0; boot_part_us = Time.get_ticks_usec()
 	var kinds: Dictionary = LOD.kinds()
 	var cap := {"walk": MAX_AGENTS.High * 2 + 16, "bike": MAX_AGENTS.High / 2 + 8, "dog": MAX_AGENTS.High / 2 + 8}
 	for k in kinds:
@@ -195,16 +203,23 @@ func _load():
 		add_child(mmi)
 		far[k] = {"mmi": mmi, "mm": mm, "mat": kinds[k][1], "free": [], "hi": 0, "cap": cap[k]}
 	cards = far.walk.mmi
+	timing.far_meshes_ms = (Time.get_ticks_usec() - boot_part_us) / 1000.0; boot_part_us = Time.get_ticks_usec()
 	if KIT.on:  # b40 RIDERCACHE: the crowd riders' kit templates + a few merged looks per outfit, under the loading screen
 		var wd: Dictionary = PLAYER.wardrobe()
 		KIT.prewarm_riders(RIDER_OUTFITS.filter(func(o): return o in PLAYER.ids("outfits")), wd, wd.get("helmet_outfits", ["cycling", "skater"]))
+	timing.rider_prewarm_ms = (Time.get_ticks_usec() - boot_part_us) / 1000.0; boot_part_us = Time.get_ticks_usec()
 	traffic = load("res://crowd/traffic.gd").new()
 	trolley = load("res://crowd/trolley.gd").new()
 	pedicab = load("res://crowd/pedicab.gd").new()
+	timing.traffic_scripts_ms = (Time.get_ticks_usec() - boot_part_us) / 1000.0; boot_part_us = Time.get_ticks_usec()
 	for c in [traffic, trolley, pedicab]:
 		c.crowd = self
 		add_child(c)
 		c.setup()
+		timing[c.get_script().resource_path.get_file()] = (Time.get_ticks_usec() - boot_part_us) / 1000.0; boot_part_us = Time.get_ticks_usec()
+	timing.total_ms = (Time.get_ticks_usec() - began) / 1000.0
+	stats.boot_ms = timing
+	print("CROWD_BOOT ", JSON.stringify(timing))
 
 func _patio(r: Vector2) -> Array:
 	var best := [r, false, 0.0]

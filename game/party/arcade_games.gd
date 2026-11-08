@@ -1,5 +1,5 @@
 extends RefCounted
-# Dense, simultaneous trampoline combat; baseball delegates to the real bat/ball playground.
+# Grounded sports delegate to their own helpers; Bounce Bump is a trampoline contact game.
 const CENTER:=Vector2(-950,-455)
 const ARENA=preload("res://party/bounce_arena.gd")
 var party: Node
@@ -10,8 +10,21 @@ var targets: Array=[]
 var _bounce_ready: Dictionary={}
 var _bot_routes: Dictionary={}
 var _pad_neighbors: Array=[]
+var _pad_pulses: Array=[]
+var _seen_bounces: Dictionary={}
+var _pump_serials: Dictionary={}
+var _pump_until: Dictionary={}
 var _baseball: RefCounted
-func _init(owner: Node): party=owner
+var _bumps: RefCounted
+var _goal_marker: Node3D
+var _goal_label: Label3D
+var _goal_seen:=-1
+const GOLD_CONTEST_SECONDS:=4.0
+const GOLD_ROUTE:=[0,1,7,2,0,4,10,5,0,3,9,4,0,6,12,1,0,2,8,3,0,5,11,6]
+const ROOF_ROUTE:=[0,1,0,4,0,2,0,5,0,3,0,6]
+func _init(owner: Node):
+ party=owner;_bumps=preload("res://party/bounce_contacts.gd").new(self)
+
 func center() -> Vector2: return party.venue_center() if party.has_method("venue_center") else CENTER
 func baseball() -> RefCounted:
  if _baseball==null: _baseball=preload("res://party/bat_chaos.gd").new(party)
@@ -25,7 +38,11 @@ func _ensure():
  if _round==int(party.state.round): return
  _round=int(party.state.round)
  floor_y=82.6 if ARENA.rooftop(str(party.state.get("course","unity")),_round) else party._ground(center()).y+12.0
- if party._authority() and not party.state.has("arcade"): party.state.arcade={"targets":{}}
+ if party._authority():
+  party.state.arcade={"goal_pad":0,"goal_step":0,"goal_ready":.65,"goal_until":18.0,"goal_closes":0.0,"goal_claims":{},"landing_seq":0,"bump_seq":0,"ringout_seq":0}
+  for row: Dictionary in party.state.roster.values():
+   row.bounce_last_hit="";row.bounce_last_hit_at=-99.0;row.bump_seq=0;row.bump_at=-99.0;row.gold_landings=0;row.air_bumps=0;row.ringouts=0
+
 func spawn(id: String,index: int) -> Vector3:
  _ensure()
  if party.state.kind=="baseball": return baseball().spawn(id,index)
@@ -35,12 +52,14 @@ func prepare_rider(rider: Node,row: Dictionary):
  _ensure()
  if party.state.kind=="baseball": baseball().prepare_rider(rider); return
  if rider.mode!="walk": rider.mode="walk"
- rider.allowed=["walk"]; rider.party_stats={"speed":10.5,"accel":30.0,"turn":280.0,"hops":3}; rider.air_hops_max=3
- var toy: Node3D=rider.get_node_or_null("PartyToy")
- if toy==null:
-  toy=load("res://party/toy_visuals.gd").weapon("foam"); toy.name="PartyToy"; toy.position=Vector3(.38,1.05,-.45); rider.add_child(toy)
+ rider.allowed=["walk"]; rider.party_stats={"speed":10.5,"accel":30.0,"turn":280.0,"hops":3,"bounce":true,"bounce_bump":true}; rider.air_hops_max=3
+ var toy: Node=rider.get_node_or_null("PartyToy")
+ if toy:rider.remove_child(toy);toy.queue_free()
+ if not rider.has_node("PartyBounceBumper"):
+  var bumper:=preload("res://party/bounce_bumper.gd").new();bumper.name="PartyBounceBumper";rider.add_child(bumper);bumper.setup(party,rider,party._id(rider))
+
 func build_world():
- _ensure(); pads.clear(); targets.clear(); _bounce_ready.clear(); _bot_routes.clear();_pad_neighbors.clear()
+ _ensure(); pads.clear(); targets.clear(); _bounce_ready.clear(); _bot_routes.clear();_pad_neighbors.clear();_pad_pulses.clear();_seen_bounces.clear();_pump_serials.clear();_pump_until.clear()
  if party.state.kind=="baseball": baseball().build_world(); return
  var world: Node=party.main.get_node_or_null("World")
  if world:
@@ -53,24 +72,30 @@ func build_world():
   for j in pads.size():
    if i!=j and pads[i].at.distance_to(pads[j].at)<=32.0:neighbors.append(j)
   _pad_neighbors.append(neighbors)
- var target_count: int=(4 if party.state.roster.size()==1 else 3 if party.state.roster.size()==2 else 2) if _rooftop() else 5
- for i in target_count:
-  var sphere:=SphereMesh.new(); sphere.radius=1.25; sphere.height=2.5
-  targets.append(party._mesh(sphere,Vector3.ZERO,Color("ffe273"),party._world))
-  var ring:=TorusMesh.new(); ring.inner_radius=1.4; ring.outer_radius=1.65
-  party._mesh(ring,Vector3.ZERO,Color("f38eb9"),targets[-1])
- party._sign(Vector3(center().x,floor_y+(19 if _rooftop() else 25),center().y),"BOUNCE BLASTERS")
+ _goal_marker=Node3D.new();_goal_marker.name="GoldLanding";party._world.add_child(_goal_marker);_goal_seen=-1
+ _bumps.reset()
+ party._sign(Vector3(center().x,floor_y+(19 if _rooftop() else 25),center().y),"BOUNCE BUMP")
  for i in 4:
   var light:=OmniLight3D.new();var light_orbit:=15.0 if _rooftop() else 26.0
   light.position=Vector3(center().x+cos(i*TAU/4)*light_orbit,floor_y+16,center().y+sin(i*TAU/4)*light_orbit)
   light.omni_range=55 if _rooftop() else 85; light.light_energy=2.0; light.shadow_enabled=false; party._world.add_child(light)
+ for rider in party.main.local_riders():_pump_serials[party._id(rider)]=int(rider.bounce_pump_serial)
  sync_visuals()
 func _trampoline(at: Vector3,r: float,color: Color):
  var body:=StaticBody3D.new(); body.position=at-Vector3.UP*.2; party._world.add_child(body)
+ body.set_meta("party_trampoline",true)
  var shape:=CollisionShape3D.new(); var cylinder:=CylinderShape3D.new(); cylinder.radius=r; cylinder.height=.4; shape.shape=cylinder; body.add_child(shape)
- var mesh:=CylinderMesh.new(); mesh.top_radius=r; mesh.bottom_radius=r; mesh.height=.4
- var membrane: MeshInstance3D=party._mesh(mesh,Vector3.ZERO,Color("273d47"),body)
- membrane.material_override=preload("res://party/arena_art.gd").mat("fabric",color.darkened(.6))
+ var surface:=SurfaceTool.new();surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+ for ring_index in 6:
+  for segment in 48:
+   var angle:=float(segment)*TAU/48;var next_angle:=float(segment+1)*TAU/48
+   var inner:=r*float(ring_index)/6;var outer:=r*float(ring_index+1)/6
+   var a:=Vector3(cos(angle)*inner,.20,sin(angle)*inner);var b:=Vector3(cos(next_angle)*inner,.20,sin(next_angle)*inner)
+   var c:=Vector3(cos(next_angle)*outer,.20,sin(next_angle)*outer);var d:=Vector3(cos(angle)*outer,.20,sin(angle)*outer)
+   for p: Vector3 in [a,c,b,a,d,c]:surface.set_normal(Vector3.UP);surface.set_uv(Vector2(p.x,p.z)/(r*2)+Vector2.ONE*.5);surface.add_vertex(p)
+ var membrane:=MeshInstance3D.new();membrane.name="ResponsiveMembrane";membrane.mesh=surface.commit();body.add_child(membrane)
+ var material:=ShaderMaterial.new();material.shader=preload("res://party/bounce_membrane.gdshader");material.set_shader_parameter("fabric_color",color.darkened(.55));material.set_shader_parameter("radius",r);material.set_shader_parameter("weave",preload("res://party/arena_art.gd")._texture("fabric"));membrane.material_override=material
+ _pad_pulses.append({"material":material,"at":-99.0})
  var rim:=TorusMesh.new(); rim.inner_radius=r-.45; rim.outer_radius=r+.15
  party._mesh(rim,at+Vector3.UP*.03,color,party._world)
  var target:=TorusMesh.new(); target.inner_radius=r*.4; target.outer_radius=r*.4+.15
@@ -80,71 +105,76 @@ func _trampoline(at: Vector3,r: float,color: Color):
  var spring:=BoxMesh.new(); spring.size=Vector3(.14,.16,.6)
  preload("res://party/arena_kit.gd").instances(party,spring,tension,Color("f5eacb"))
  preload("res://party/arena_kit.gd").trampoline(party,at,r,color)
+ _supports(at,r)
  pads.append({"at":at,"radius":r})
+func _supports(at: Vector3,radius: float):
+ if _rooftop():return
+ var parts: Array=[]
+ var art: Script=preload("res://party/arena_art.gd")
+ for i in 8:
+  var angle:=float(i)*TAU/8
+  var top:=at+Vector3(cos(angle)*(radius-.7),-1.65,sin(angle)*(radius-.7))
+  var foot: Vector3=party._ground(Vector2(top.x,top.z))-Vector3.UP*1.13
+  var span:=top.y-foot.y
+  if span<=.1:continue
+  var post:=CylinderMesh.new();post.top_radius=.12;post.bottom_radius=.22;post.height=span;post.radial_segments=8
+  parts.append(art._part(post,(top+foot)*.5))
+  parts.append(art._part(art._box(Vector3(.65,.12,.65)),foot))
+ art._batch(party._world,parts,art.mat("metal",Color("506e67")))
 func _allowed(id: String) -> bool:
  return party._authority() and party.state.get("phase","")=="playing" and not party.state.get("circuit_paused",false) and not party.get_tree().paused and not (party.has_method("preparing_round") and party.preparing_round()) and party.state.roster.has(id) and not party.state.roster[id].get("eliminated",false)
 func action(id: String,which: String) -> bool:
  _ensure()
  if party.state.kind=="baseball": return baseball().action(id,which)
  if not _allowed(id): return true
- var row: Dictionary=party.state.roster[id]
- if which in ["rescue","interact"]:
-  if float(row.ready)<=party._clock:
-   _bot_routes.erase(id)
-   row.ready=party._clock+2; party._effect(id,"rescue",spawn(id,party.state.roster.keys().find(id)),Vector2.ZERO)
-  return true
- if which!="use" or party._clock<float(row.ready): return true
- var rider: Node3D=party._riders().get(id)
- if not is_instance_valid(rider): return true
- row.ready=party._clock+.38
- var aim: Vector3=rider.get_meta("party_shot_aim",rider.get_meta("bot_aim",-rider.cam.global_basis.z if is_instance_valid(rider.cam) else -rider.global_basis.z))
- var origin:=rider.global_position+Vector3.UP
- # Human aim was resolved on the firing device before its authoritative RPC.
- if not rider.get_meta("party_bot",false): aim=_assisted_aim(id,rider,origin,aim)
- var airborne: bool=not rider.is_on_floor() and rider.global_position.y>floor_y+2.5
- row.shot_seq=int(row.get("shot_seq",0))+1
- party.projectiles.append({"owner":id,"at":origin,"vel":aim.normalized()*27,"life":2.0,"weapon":"foam","airborne":airborne}); party._shot(origin,aim.normalized(),"foam")
+ if which in ["rescue","interact"] and party._clock>=float(party.state.roster[id].ready):
+  party.state.roster[id].ready=party._clock+2.0;_recover(id,party._riders())
+ # Fire has no meaning in a contact sport. It cannot emit shots or award points.
  return true
-func _target_at(index: int,ahead:=0.0) -> Vector3:
- var angle: float=(float(party.state.elapsed)+ahead)*((.4 if index%2==0 else -.35) if _rooftop() else (.14 if index%2==0 else -.12))+index*TAU/maxi(1,targets.size())
- var reach: float=radius()*.7 if _rooftop() else [11.0,27.0,43.0,27.0,43.0][index%5]
- return Vector3(center().x+cos(angle)*reach,floor_y+8+sin(angle*1.7+index)*3,center().y+sin(angle)*reach)
-func _targets_tick(dt: float):
- var spent: Array=[]
- for i in targets.size():
-  if float(party.state.arcade.targets.get(str(i),0))>float(party.state.elapsed): continue
-  var at:=_target_at(i)
-  for shot in party.projectiles:
-   if shot in spent: continue
-   var delta: Vector3=shot.vel*dt
-   var closest: Vector3=shot.at+delta*clampf((at-shot.at).dot(delta)/maxf(.0001,delta.length_squared()),0,1)
-   if closest.distance_to(at)>1.5: continue
-   award(str(shot.owner),bool(shot.get("airborne",false)),"balloon")
-   party.state.arcade.targets[str(i)]=float(party.state.elapsed)+3.0; spent.append(shot); break
- for shot in spent: party.projectiles.erase(shot)
+
 func tick(dt: float,riders: Dictionary):
  _ensure()
  if party.state.kind=="baseball": baseball().tick(dt,riders); return
  if party._authority() and party.state.get("phase","")=="playing" and not party.state.get("circuit_paused",false) and not party.get_tree().paused and not (party.has_method("preparing_round") and party.preparing_round()):
-  for id in party.state.roster:
+  var closes:=float(party.state.arcade.get("goal_closes",0))
+  if closes>0 and float(party.state.elapsed)>=closes:_advance_goal()
+  elif closes<=0 and float(party.state.elapsed)>=float(party.state.arcade.get("goal_until",INF)):_advance_goal(true)
+  _bumps.tick(dt,riders)
+  for id: String in party.state.roster:
    var rider: Node3D=riders.get(id)
    if not is_instance_valid(rider): continue
-   if rider.global_position.y<floor_y-7:
-    _bot_routes.erase(id)
-    party.state.roster[id].hits+=1; party.state.roster[id].shield=1.2; party._effect(id,"rescue",spawn(id,party.state.roster.keys().find(id)),Vector2.ZERO)
+   if not rider.global_position.is_finite() or rider.global_position.y<floor_y-7:
+    _recover(id,riders);continue
    if party._clock<float(_bounce_ready.get(id,0)): continue
-   for pad in pads:
-    var at: Vector3=pad.at; var delta:=Vector2(rider.global_position.x-at.x,rider.global_position.z-at.z)
-    if delta.length()<float(pad.radius)-.35 and rider.global_position.y>=at.y-.1 and rider.global_position.y<=at.y+1.35 and rider.velocity.y<=.2:
+   for index in pads.size():
+    var pad: Dictionary=pads[index];var at: Vector3=pad.at;var delta:=Vector2(rider.global_position.x-at.x,rider.global_position.z-at.z)
+    if delta.length()<float(pad.radius)-.35 and rider.global_position.y>=at.y-.1 and rider.global_position.y<=at.y+.35 and rider.velocity.y<=.2:
      _bounce_ready[id]=party._clock+.45
-     party.state.roster[id].bounce_seq=int(party.state.roster[id].get("bounce_seq",0))+1
-     party._effect(id,"trampoline",Vector3.ZERO,Vector2.ZERO,"16.5" if delta.length()>float(pad.radius)*.4 else "19.0"); break
-  _targets_tick(dt); party._projectile_tick(dt,riders)
+     var row: Dictionary=party.state.roster[id]
+     row.bounce_seq=int(row.get("bounce_seq",0))+1;row.bounce_pad=index;row.bounce_at=float(party.state.elapsed)
+     # Reaching a pad completes the recovery. A later fall belongs to the new
+     # jump, rather than an opponent who hit this rider before a safe landing.
+     row.bounce_last_hit="";row.bounce_last_hit_at=-99.0
+     _gold_landing(id,index,delta.length())
+     party._effect(id,"trampoline",Vector3.ZERO,Vector2.ZERO,"16.5" if delta.length()>float(pad.radius)*.4 else "19.0");break
  sync_visuals()
+
 func sync_visuals():
  if party.state.kind=="baseball": baseball().sync_visuals(); return
- for i in targets.size():
-  targets[i].position=_target_at(i); targets[i].visible=float(party.state.get("arcade",{}).get("targets",{}).get(str(i),0))<=float(party.state.elapsed)
+ for rider in party.main.local_riders():
+  var id: String=party._id(rider);var serial:=int(rider.bounce_pump_serial)
+  if serial>int(_pump_serials.get(id,serial)):_pump_until[id]=float(party.state.get("elapsed",0))+.9
+  _pump_serials[id]=serial
+ _sync_gold()
+ for id: String in party.state.get("roster",{}):
+  var row: Dictionary=party.state.roster[id];var seq:=int(row.get("bounce_seq",0))
+  if seq<=int(_seen_bounces.get(id,0)):continue
+  _seen_bounces[id]=seq
+  var pad:=int(row.get("bounce_pad",-1))
+  if pad>=0 and pad<_pad_pulses.size():_pad_pulses[pad].at=float(row.get("bounce_at",party.state.get("elapsed",0)))
+ for pulse: Dictionary in _pad_pulses:
+  pulse.material.set_shader_parameter("pulse_age",clampf(float(party.state.get("elapsed",0))-float(pulse.at),0,10))
+  pulse.material.set_shader_parameter("motion_scale",0.0 if preload("res://player/feel_prefs.gd").reduce_motion() else 1.0)
 func finished() -> bool:
  if party.state.kind=="baseball": return baseball().finished()
  return false # A full ninety-second round leaves time to master the movement.
@@ -207,37 +237,42 @@ func _bot_pad_goal(id: String,rider: Node3D,target: Node3D) -> Vector3:
  return pads[index].at+Vector3.UP
 func bot_goal(id: String,rider: Node3D) -> Vector3:
  if party.state.kind=="baseball": return baseball().bot_goal(id,rider)
- var target: Node3D; var nearest:=INF
- for other in party.state.roster:
-  var r: Node3D=party._riders().get(other)
-  if other==id or not is_instance_valid(r) or _teammate(id,other): continue
-  var d:=rider.global_position.distance_squared_to(r.global_position)
-  if d<nearest: target=r; nearest=d
- var aim:=Vector3.ZERO
- if is_instance_valid(target) and nearest<=46.0*46.0: aim=target.global_position+Vector3.UP+target.velocity*minf(.8,sqrt(nearest)/27.0)-(rider.global_position+Vector3.UP)
- else:
-  var best:=INF
-  for i in targets.size():
-   if float(party.state.arcade.targets.get(str(i),0))>float(party.state.elapsed):continue
-   var at:=_target_at(i);var distance:=rider.global_position.distance_squared_to(at)
-   if distance<best and distance<=46.0*46.0:best=distance;aim=_target_at(i,minf(.9,sqrt(distance)/27.0))-rider.global_position-Vector3.UP
- if aim.length_squared()>.1: rider.set_meta("bot_aim",aim.normalized()); action(id,"use")
- return _bot_pad_goal(id,rider,target)
-func guidance_target(id: String) -> Dictionary: return baseball().guidance_target(id) if party.state.kind=="baseball" else {}
+ if pads.is_empty():return Vector3(center().x,floor_y+1,center().y)
+ var current:=_nearest_pad(rider.global_position);var goal:=clampi(int(party.state.arcade.get("goal_pad",0)),0,pads.size()-1)
+ var next:=_path_next(current,goal)
+ for other: String in party.state.roster:
+  var rival: Node3D=party._riders().get(other)
+  if other==id or _teammate(id,other) or not is_instance_valid(rival) or float(party.state.roster[other].get("shield",0))>0:continue
+  var delta:=rival.global_position-rider.global_position
+  if Vector2(delta.x,delta.z).length()<5 and absf(delta.y)<2.8 and airborne(rider):return rival.global_position+rival.velocity*.12
+ return pads[next].at+Vector3.UP
+
+func guidance_target(id: String) -> Dictionary:
+ if party.state.kind=="baseball":return baseball().guidance_target(id)
+ if pads.is_empty():return {}
+ var index:=clampi(int(party.state.get("arcade",{}).get("goal_pad",0)),0,pads.size()-1)
+ var claimed: bool=party.state.get("arcade",{}).get("goal_claims",{}).has(id)
+ return {"at":pads[index].at+Vector3.UP*.4,"label":"Gold claimed · Bump rivals" if claimed else "Gold landing +1"}
+
 func status(id: String) -> String:
  if party.state.kind=="baseball": return baseball().status(id)
- var row: Dictionary=party.state.roster[id]
- var notice: Dictionary=row.get("bounce_notice",{})
- var text:=str(notice.get("text","")) if party.state.get("phase","")=="playing" and float(notice.get("until",0))>float(party.state.get("elapsed",0)) else "Air shots ×2"
- return "%d points · %s" % [int(row.points),text]
+ var row: Dictionary=party.state.roster[id];var notice: Dictionary=row.get("bounce_notice",{})
+ var claimed: bool=party.state.get("arcade",{}).get("goal_claims",{}).has(id)
+ var text:=str(notice.get("text","")) if party.state.get("phase","")=="playing" and float(notice.get("until",0))>float(party.state.get("elapsed",0)) else "PUMP!" if pump_active(id) else "Gold claimed · Bump rivals away" if claimed else "Land on gold · Bump rivals away"
+ return "%s · %d points · %s" % ["Blue" if party.team_of(id)==0 else "Gold",int(row.points),text]
 
-func award(id: String,airborne: bool,kind: String) -> bool:
- if kind not in ["tag","balloon"] or not _allowed(id):return false
+func pump_active(id: String) -> bool:
+ return party.state.get("phase","")=="playing" and float(_pump_until.get(id,-1))>float(party.state.get("elapsed",0))
+
+func award(id: String,value: int,kind: String) -> bool:
+ if kind not in ["AIR BUMP","GOLD LANDING","RING-OUT"] or not _allowed(id):return false
  var row: Dictionary=party.state.roster[id]
- var value:=2 if airborne else 1
- row.points=int(row.get("points",0))+value
- row.bounce_notice={"text":"+%d %s%s"%[value,"AIR " if airborne else "",kind.to_upper()],"until":float(party.state.get("elapsed",0))+1.3}
+ value=clampi(value,1,2);row.points=mini(99999,int(row.get("points",0))+value)
+ var key: String={"AIR BUMP":"air_bumps","GOLD LANDING":"gold_landings","RING-OUT":"ringouts"}[kind]
+ row[key]=int(row.get(key,0))+1
+ row.bounce_notice={"text":"+%d %s"%[value,kind],"until":float(party.state.get("elapsed",0))+1.2}
  return true
+
 func camera_points() -> Array:
  if party.state.kind=="baseball": return baseball().camera_points()
  return [Vector3(center().x-orbit(),floor_y,center().y-orbit()),Vector3(center().x+orbit(),floor_y+25,center().y+orbit())]
@@ -256,31 +291,92 @@ func phase_info(id: String) -> Dictionary:
 
 func _teammate(a: String,b: String) -> bool:
  return party.team_of(a)==party.team_of(b)
-func _assisted_aim(id: String,rider: Node3D,origin: Vector3,raw: Vector3) -> Vector3:
- var forward:=raw.normalized()
- var best:=.68
- var chosen:=Vector3.ZERO
- var candidates: Array=[]
- for other in party.state.roster:
-  var actor: Node3D=party._riders().get(other)
-  if other!=id and not _teammate(id,other) and is_instance_valid(actor) and float(party.state.roster[other].shield)<=0:
-   var distance:=origin.distance_to(actor.global_position+Vector3.UP)
-   candidates.append(actor.global_position+Vector3.UP+actor.velocity*minf(.5,distance/27.0))
- for i in targets.size():
-  if float(party.state.arcade.targets.get(str(i),0))<=float(party.state.elapsed):
-   var distance: float=origin.distance_to(_target_at(i))
-   candidates.append(_target_at(i,minf(.9,distance/27.0)))
- var exclude: Array[RID]=[]
- for actor in party._riders().values():
-  if actor is CollisionObject3D: exclude.append(actor.get_rid())
- for at: Vector3 in candidates:
-  var delta:=at-origin
-  if delta.length()<1 or delta.length()>46: continue
-  var horizontal:=Vector3(delta.x,0,delta.z).normalized()
-  var facing:=Vector3(forward.x,0,forward.z).normalized()
-  var alignment:=facing.dot(horizontal)
-  if alignment<=best: continue
-  var query:=PhysicsRayQueryParameters3D.create(origin,at,1);query.exclude=exclude
-  if not party.get_world_3d().direct_space_state.intersect_ray(query).is_empty(): continue
-  best=alignment;chosen=delta.normalized()
- return chosen if chosen!=Vector3.ZERO else forward
+
+func airborne(rider: Node3D) -> bool:
+ if float(rider.get("_dive_t"))>0:return true
+ for pad: Dictionary in pads:
+  var at: Vector3=pad.at
+  if Vector2(rider.position.x-at.x,rider.position.z-at.z).length()<float(pad.radius):
+   if absf(rider.position.y-at.y)<.65 and absf(rider.velocity.y)<3:return false
+ return true
+
+func _return_spot(id: String,riders: Dictionary) -> Vector3:
+ var chosen:=Vector3(center().x,floor_y+2,center().y)
+ var best:=-INF
+ for i in 12:
+  var angle:=float(i)*TAU/12
+  var at:=Vector3(center().x+cos(angle)*radius()*.75,floor_y+2,center().y+sin(angle)*radius()*.75)
+  var distance:=INF
+  for other: String in riders:
+   if other==id or not is_instance_valid(riders[other]):continue
+   distance=minf(distance,at.distance_squared_to(riders[other].global_position))
+  if distance>best:best=distance;chosen=at
+ return chosen
+
+func _recover(id: String,riders: Dictionary):
+ var row: Dictionary=party.state.roster[id];var now:=float(party.state.elapsed)
+ if float(row.get("bounce_return_at",-99))>now-.4:return
+ var attacker:=str(row.get("bounce_last_hit",""))
+ if attacker!="" and party.state.roster.has(attacker) and not _teammate(id,attacker) and now-float(row.get("bounce_last_hit_at",-99))<=4.0:award(attacker,2,"RING-OUT")
+ var origin: Vector3=riders[id].global_position if is_instance_valid(riders.get(id)) else spawn(id,0)
+ if not origin.is_finite():origin=Vector3(center().x,floor_y,center().y)
+ party.state.arcade.ringout_seq=int(party.state.arcade.get("ringout_seq",0))+1
+ party.state.arcade.ringout_at_world=[origin.x,origin.y,origin.z]
+ row.bounce_return_at=now;row.bounce_last_hit="";row.bounce_last_hit_at=-99.0;row.hits=int(row.get("hits",0))+1;row.shield=1.4
+ row.bounce_notice={"text":"BACK IN!","until":now+1.0}
+ _bumps.reset(id);_bot_routes.erase(id);_bounce_ready[id]=party._clock+.3
+ party._effect(id,"rescue",_return_spot(id,riders),Vector2.ZERO)
+
+func _gold_landing(id: String,index: int,distance: float):
+ var state: Dictionary=party.state.arcade;var now:=float(party.state.elapsed)
+ if index!=int(state.get("goal_pad",0)) or now<float(state.get("goal_ready",0)) or distance>float(pads[index].radius)*.55 or float(party.state.roster[id].get("shield",0))>0:return
+ var claimed: Dictionary=state.get("goal_claims",{})
+ if claimed.has(id):return
+ if not award(id,1,"GOLD LANDING"):return
+ claimed[id]=true;state.goal_claims=claimed
+ # Stay together for another bounce cycle. Each rival gets one landing claim,
+ # while contact remains useful throughout the short contest.
+ if float(state.get("goal_closes",0))<=0:state.goal_closes=now+GOLD_CONTEST_SECONDS
+ state.landing_seq=int(state.get("landing_seq",0))+1
+ var at: Vector3=pads[index].at;state.landing_at_world=[at.x,at.y,at.z]
+
+func _advance_goal(return_center:=false):
+ var state: Dictionary=party.state.arcade;var route: Array=ROOF_ROUTE if _rooftop() else GOLD_ROUTE
+ var step:=posmod(int(state.get("goal_step",0))+1,route.size())
+ if return_center:
+  while int(route[step])!=0:step=(step+1)%route.size()
+ state.goal_step=step;state.goal_pad=int(route[step]);state.goal_ready=float(party.state.elapsed)+.65;state.goal_until=float(party.state.elapsed)+18.0
+ state.goal_closes=0.0;state.goal_claims={}
+
+func _sync_gold():
+ if not is_instance_valid(_goal_marker) or pads.is_empty():return
+ var index:=clampi(int(party.state.get("arcade",{}).get("goal_pad",0)),0,pads.size()-1)
+ var left:=maxf(0,float(party.state.get("arcade",{}).get("goal_closes",0))-float(party.state.get("elapsed",0)))
+ var words: String="GOLD +1 · %ds" % ceili(left) if left>0 else "LAND +1"
+ if is_instance_valid(_goal_label):_goal_label.text=words
+ if index==_goal_seen:return
+ _goal_seen=index
+ for child in _goal_marker.get_children():child.free()
+ var at: Vector3=pads[index].at;_goal_marker.position=at
+ var ring:=TorusMesh.new();ring.inner_radius=float(pads[index].radius)*.55-.16;ring.outer_radius=float(pads[index].radius)*.55+.16;ring.rings=48;ring.ring_segments=8
+ var edge: MeshInstance3D=party._mesh(ring,Vector3.UP*.14,Color("ffe789"),_goal_marker)
+ edge.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ _goal_label=Label3D.new();_goal_label.text=words;_goal_label.font_size=42;_goal_label.pixel_size=.017;_goal_label.modulate=Color("ffe789");_goal_label.outline_modulate=Color("183b39");_goal_label.outline_size=9;_goal_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED;_goal_label.position=Vector3(0,1.25,0);_goal_marker.add_child(_goal_label)
+ for i in _pad_pulses.size():
+  _pad_pulses[i].material.set_shader_parameter("fabric_color",Color("94701f") if i==index else Color("204c50"))
+
+func bot_jump_hint(rider: Node3D) -> bool:
+ if rider.velocity.y> -3 or rider._dive_t>0:return false
+ for pad: Dictionary in pads:
+  var at: Vector3=pad.at;var height:=rider.position.y-at.y
+  if height>.45 and height<1.35 and Vector2(rider.position.x-at.x,rider.position.z-at.z).length()<float(pad.radius)-.5:return true
+ return false
+
+func bot_dive_hint(id: String,rider: Node3D) -> bool:
+ if rider._dive_t>0 or not airborne(rider):return false
+ for other: String in party.state.roster:
+  var rival: Node3D=party._riders().get(other)
+  if other==id or _teammate(id,other) or not is_instance_valid(rival) or float(party.state.roster[other].get("shield",0))>0:continue
+  var delta:=rival.global_position-rider.global_position
+  if delta.y<.3 and delta.y> -2.3 and Vector2(delta.x,delta.z).length()<3.4 and -rider.global_basis.z.dot(delta.normalized())>.6:return true
+ return false

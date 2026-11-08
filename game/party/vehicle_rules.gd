@@ -2,7 +2,7 @@ extends RefCounted
 # Chosen wheels are a match loadout. Walking remains available; flying and playground
 # rounds supply their own required mode instead of borrowing exploration unlocks.
 const GROUND := ["bike","ebike","cargo_bike","scooter","skates","longboard","bmx","trishaw"]
-const FOOT := ["soccer","market_relay","manhunt","crown_chase","bulldog","cornhole","balloon_pop","platform_climb","baseball","hot_potato","delivery_disaster"]
+const FOOT := ["soccer","shootout","market_relay","manhunt","crown_chase","bulldog","cornhole","balloon_pop","platform_climb","baseball","hot_potato","delivery_disaster"]
 const FLIGHT := ["jetpack_race","jetpack_battle"]
 const RACE_CHOICES := ["bike","ebike","skates","cart","bmx","scooter","longboard","cargo_bike","trishaw"]
 const RACING := {

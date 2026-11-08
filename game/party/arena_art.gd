@@ -7,7 +7,7 @@ static func mat(kind: String,color: Color) -> StandardMaterial3D:
  if _materials.has(key): return _materials[key]
  var material:=StandardMaterial3D.new()
  material.albedo_color=color; material.albedo_texture=_texture(kind)
- material.roughness=.88 if kind in ["wood","wicker","cardboard","fabric","foam","rubber"] else .42
+ material.roughness=1.0 if kind=="grass" else .88 if kind in ["wood","wicker","cardboard","fabric","foam","rubber"] else .42
  material.metallic=.6 if kind=="metal" else 0
  material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
  _materials[key]=material
@@ -30,6 +30,7 @@ static func _texture(kind: String) -> ImageTexture:
    elif kind=="rubber": shade=.68+noise*.05+(.16 if (x/6+y/6)%2==0 else 0)
    elif kind=="metal": shade=.82+noise*.08+float(y)/128.0*.1
    elif kind=="foam": shade=.88+noise*.1
+   elif kind=="grass": shade=.84+noise*.16
    elif kind=="soccer":
     var cell_x:=float(x)/128.0*5.0; var cell_y:=float(y)/128.0*3.0
     if int(floor(cell_y))%2==1: cell_x+=.5

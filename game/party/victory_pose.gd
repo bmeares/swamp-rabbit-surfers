@@ -28,6 +28,7 @@ func begin(source: Node3D, owner_rider: Node3D, variant: int):
   for i in skeleton.get_bone_count(): poses.append(skeleton.get_bone_pose_rotation(i))
   bone_poses.append(poses)
  original.set_meta("party_pose_hidden",true)
+ original.set_meta("party_victory_active",true)
  original.visible=false
  global_transform=rider.global_transform
 
@@ -60,6 +61,7 @@ func finish():
  if is_instance_valid(copy): copy.visible=false
  if is_instance_valid(original):
   original.remove_meta("party_pose_hidden")
+  original.remove_meta("party_victory_active")
   original.visible=original_visible
  queue_free()
 
@@ -68,4 +70,5 @@ func _exit_tree():
  if is_instance_valid(copy): copy.visible=false
  if is_instance_valid(original):
   original.remove_meta("party_pose_hidden")
+  original.remove_meta("party_victory_active")
   original.visible=original_visible

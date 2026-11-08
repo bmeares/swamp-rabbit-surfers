@@ -1,17 +1,22 @@
 extends Node3D
-# The bat belongs to the animated wrist. Both arms, shoulders and torso swing;
-# gameplay samples the same posed wrist/shaft that the renderer displays.
+# The bat follows the physical wrist. Animation supplies the muscle targets;
+# gameplay samples the current simulated shaft even between rendered frames.
 const CLIP := "party_bat/swing"
 const READY := "party_bat/ready"
 const LENGTH := .66
 const CONTACT_TIME := .28
 const REACH := 1.65
+const RAGDOLL := preload("res://party/physical_ragdoll.gd")
 var party: Node
 var rider: Node3D
 var rider_id := ""
 var skeletons: Array[Skeleton3D] = []
 var animators: Array[AnimationPlayer] = []
 var grips: Array[BoneAttachment3D] = []
+var display_grips: Array[BoneAttachment3D] = []
+var _display_layer:=-1
+var _prediction: Dictionary={}
+var _prediction_ready_ms:=0
 var previous := -999.0
 var _manual := false
 var _callback_modes: Array[int] = []
@@ -37,7 +42,11 @@ func _install(ap: AnimationPlayer, sk: Skeleton3D, lod: bool):
  if not ap.has_animation(READY): ap.get_animation_library("party_bat").add_animation("ready",ap.get_animation(CLIP))
  skeletons.append(sk); animators.append(ap); _callback_modes.append(ap.callback_mode_process)
  if _hand<0: _hand=sk.find_bone("hand.L")
- var grip:=BoneAttachment3D.new(); grip.name="PartyBatGrip"; grip.bone_name="hand.L"; sk.add_child(grip); grips.append(grip)
+ var grip:=_make_grip(sk,lod)
+ grips.append(grip);display_grips.append(grip)
+
+func _make_grip(sk: Skeleton3D,lod: bool) -> BoneAttachment3D:
+ var grip:=BoneAttachment3D.new(); grip.name="PartyBatGrip"; grip.bone_name="hand.L"; sk.add_child(grip)
  var shaft:=CylinderMesh.new(); shaft.top_radius=.115; shaft.bottom_radius=.045; shaft.height=REACH
  var barrel:=MeshInstance3D.new(); barrel.mesh=shaft; barrel.position.y=REACH*.5
  var wood: StandardMaterial3D=preload("res://party/arena_art.gd").mat("wood",Color("e7bb72")); barrel.material_override=wood; grip.add_child(barrel)
@@ -49,6 +58,63 @@ func _install(ap: AnimationPlayer, sk: Skeleton3D, lod: bool):
  for mesh: MeshInstance3D in [barrel,wrap,cap]:
   mesh.visibility_range_begin=40 if lod else 0
   mesh.visibility_range_end=400 if lod else 40
+ return grip
+
+func visible_skeleton(index: int) -> Skeleton3D:
+ if index<0 or index>=skeletons.size() or not is_instance_valid(skeletons[index]):return null
+ var source:=skeletons[index]
+ var physical: Node=RAGDOLL.find_pose(rider) if is_instance_valid(rider) else null
+ if physical and physical.get_script()==RAGDOLL:
+  var slot: int=physical.live_rigs.find(source)
+  if slot>=0 and slot<physical.rig_maps.size():
+   var visible: Skeleton3D=physical.rig_maps[slot].skeleton
+   if is_instance_valid(visible):return visible
+ return source
+
+func _sync_grips():
+ # Animation still drives the muscle targets on the source rig. The bat is
+ # attached to the simulated wrist, and the hit sweep samples that same wrist.
+ # A rig may be created before or after the batting stance, or rebuilt by an
+ # outfit change, so resolve both cases without adding a bat every frame.
+ var own_layer: int=preload("res://player/first_person_visual.gd").head_layer(rider)
+ var layer: int=own_layer if own_layer!=0 and is_instance_valid(rider.visual) and rider.visual.get_meta("first_person_active",false) else 1
+ for index in skeletons.size():
+  var sk:=visible_skeleton(index)
+  if sk==null:continue
+  var grip: BoneAttachment3D=display_grips[index]
+  var changed: bool=not is_instance_valid(grip) or grip.get_parent()!=sk
+  if changed:
+   if is_instance_valid(grip) and grip!=grips[index]:grip.queue_free()
+   if sk==skeletons[index]:grip=grips[index]
+   else:
+    grip=sk.get_node_or_null("PartyBatGrip")
+    if not is_instance_valid(grip) or grip.is_queued_for_deletion():grip=_make_grip(sk,index>0)
+   display_grips[index]=grip
+  if is_instance_valid(grip) and (changed or _display_layer!=layer):
+   for mesh: MeshInstance3D in grip.find_children("*","MeshInstance3D",true,false):mesh.layers=layer
+ _display_layer=layer
+
+func predict_swing(elapsed: float) -> bool:
+ # Only the guest's presentation starts immediately. The RPC still asks the
+ # host to accept the swing and score real contact; no roster or bag is edited.
+ if not is_instance_valid(rider) or not is_instance_valid(party) or not rider.is_multiplayer_authority() or not is_finite(elapsed):return false
+ var state: Dictionary=party.state
+ var row: Dictionary=state.get("roster",{}).get(rider_id,{})
+ var game: Dictionary=state.get("longball",{})
+ var now:=Time.get_ticks_msec()
+ if state.get("kind","")!="baseball" or state.get("phase","")!="playing" or state.get("circuit_paused",false) or get_tree().paused:return false
+ if row.is_empty() or row.get("eliminated",false) or game.get("phase","") not in ["rally","launch"] or rider.party_locked or rider.knock_t>0:return false
+ if now<_prediction_ready_ms or elapsed<float(row.get("swing_ready",0)) or not _prediction.is_empty():return false
+ _prediction={"round":int(state.get("round",-1)),"heat":int(game.get("heat",0)),"phase":str(game.get("phase","")),"at":elapsed,"seq":int(row.get("swing_seq",0))+1,"authority_at":float(row.get("swing_at",-99)),"expires":now+1000}
+ _prediction_ready_ms=now+roundi(LENGTH*1000)
+ sync(elapsed)
+ return true
+
+func _clear_prediction():
+ _prediction.clear();_prediction_ready_ms=0
+
+func _notification(what: int):
+ if what==NOTIFICATION_PAUSED:_clear_prediction()
 
 static func _clip(sk: Skeleton3D,path: String) -> Animation:
  var signature: Array=[path]
@@ -134,12 +200,22 @@ func _release():
 
 func sync(elapsed: float):
  if not is_instance_valid(rider) or not is_instance_valid(party): return
+ _sync_grips()
  var row: Dictionary=party.state.get("roster",{}).get(rider_id,{})
- var started:=float(row.get("swing_at",-99)); var phase:=elapsed-started
+ var started:=float(row.get("swing_at",-99));var acknowledged:=false
+ if not _prediction.is_empty():
+  var game: Dictionary=party.state.get("longball",{})
+  var valid: bool=int(party.state.get("round",-1))==int(_prediction.round) and int(game.get("heat",0))==int(_prediction.heat) and str(game.get("phase",""))==str(_prediction.phase) and party.state.get("phase","")=="playing" and not party.state.get("circuit_paused",false) and not get_tree().paused and Time.get_ticks_msec()<int(_prediction.expires)
+  if not valid:_clear_prediction()
+  elif int(row.get("swing_seq",0))>=int(_prediction.seq):
+   acknowledged=true;_prediction.clear()
+  elif started!=float(_prediction.authority_at):_clear_prediction()
+  else:started=float(_prediction.at)
+ var phase:=elapsed-started
  var state_phase: String=party.state.get("phase","")
  if state_phase=="playing" and phase>=0 and phase<LENGTH:
   rider.hold_clip=CLIP
-  _sample(CLIP,phase,started!=previous)
+  _sample(CLIP,phase,started!=previous and not acknowledged)
  elif state_phase in ["playing","countdown"]:
   var moving: bool=Vector2(rider.velocity.x,rider.velocity.z).length()>.5
   if moving and state_phase=="playing":
@@ -154,21 +230,46 @@ func sync(elapsed: float):
  previous=started
 
 func shaft() -> Array[Vector3]:
- if skeletons.is_empty() or not is_instance_valid(skeletons[0]): return []
- var sk: Skeleton3D=skeletons[0]
- var pose:=sk.global_transform*sk.get_bone_global_pose(_hand)
+ if skeletons.is_empty() or not is_instance_valid(skeletons[0]):return []
+ var physical: Node=RAGDOLL.find_pose(rider) if is_instance_valid(rider) else null
+ var pose: Transform3D
+ if physical and physical.has_method("bone_world_transform"):
+  # Party scores before the next character update. Reject a solver failure
+  # immediately, even if the rig's recovery guard has not run this tick yet.
+  if not physical.contacts_valid():return []
+  # Physics may advance several times before the next drawn frame. Query the
+  # current simulated wrist directly, without rebuilding either rendered skin.
+  pose=physical.bone_world_transform(skeletons[0],"hand.L")
+ else:
+  var sk:=visible_skeleton(0)
+  if sk==null:return []
+  var hand:=sk.find_bone("hand.L")
+  if hand<0:return []
+  pose=sk.global_transform*sk.get_bone_global_pose(hand)
  return [pose.origin+pose.basis.y*.18,pose.origin+pose.basis.y*REACH]
 
 func finish():
+ _clear_prediction()
  _release()
  if is_instance_valid(rider) and rider.hold_clip in [CLIP,READY]: rider.hold_clip=""
  for grip in grips:
   if is_instance_valid(grip): grip.queue_free()
+ for grip in display_grips:
+  if is_instance_valid(grip) and not grips.has(grip):grip.queue_free()
  grips.clear()
+ display_grips.clear()
  if get_parent(): get_parent().remove_child(self)
  queue_free()
 
 func _process(_dt: float):
  if not is_instance_valid(party) or party.state.is_empty() or party.state.get("kind","")!="baseball" or not party.state.get("roster",{}).has(rider_id): finish(); return
+ var physical: Node=RAGDOLL.find_pose(rider) if is_instance_valid(rider) else null
+ if physical and physical.has_method("bone_world_transform") and party.state.get("phase","")=="playing" and not party.state.get("circuit_paused",false):
+  # BatChaos synchronizes both peers at physics cadence. Seeking this hidden
+  # muscle source again at render cadence made the guest's extrapolated clock
+  # drive different wrist forces from the host's quantized scoring clock.
+  # The visible bat already follows the interpolated physical wrist.
+  _sync_grips()
+  return
  var module: RefCounted=party._game_module()
  sync(module.visual_time())

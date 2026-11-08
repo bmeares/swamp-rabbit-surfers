@@ -39,6 +39,9 @@ func run():
  check(shifted.hidden==0 and shifted.buffer==original,"respects world-space transform of streamed MultiMesh cells")
  var grass: Dictionary=lease.filtered_buffer(original,4,20,AABB(Vector3(-1,0,-1),Vector3(2,.25,2)),Transform3D.IDENTITY)
  check(grass.hidden==0,"keeps low native grass and flowers")
+ lease.minimum_height=0
+ grass=lease.filtered_buffer(original,4,20,AABB(Vector3(-1,0,-1),Vector3(2,.25,2)),Transform3D.IDENTITY)
+ check(grass.hidden==2 and grass.buffer[40]==original[40],"mown sports closure opts into clearing low clumps while preserving outside turf")
  var held:=BufferResource.new(); held.buffer=result.buffer; var fake:=FakeVisual.new(); fake.multimesh=held
  lease.entries[1]={"visual":weakref(fake),"resource":held,"original":original}; lease.restore()
  check(held.buffer==original and lease.entries.is_empty(),"event cleanup restores exact saved bytes and clears its lease")

@@ -67,6 +67,11 @@ static func flop(target: Node3D, push: Vector2, duration:=-1.0):
   return
  var visual: Variant=target.get("visual")
  if not visual is Node3D or not is_instance_valid(visual): return
+ if target.get("party_stats") is Dictionary and not target.party_stats.is_empty():
+  preload("res://party/physical_ragdoll.gd").sync(target)
+  pose=preload("res://party/physical_ragdoll.gd").find_pose(target)
+  if pose and pose.has_method("activate"):pose.activate("bonk",push,duration)
+  return
  pose=load("res://party/bonk_pose.gd").new()
  pose.name="PartyBonkPose"
  target.add_child(pose)

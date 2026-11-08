@@ -1,5 +1,6 @@
 extends RefCounted
-# Launch Off: two shared team bags, three short build/launch/watch heats.
+signal owned_shaft_sample(packet: Dictionary)
+# Launch Off: follow a moving team bag, rally it together, then launch it.
 # Real wrist-mounted bats hit real rigid bodies; distance is awarded once on landing.
 const SWING:=preload("res://party/baseball_swing.gd")
 const BAG:=preload("res://party/launch_bag.gd")
@@ -25,6 +26,15 @@ var ball_ids: Array[String]=[]
 var shafts: Dictionary={}
 var _visual_elapsed:=-1.0
 var _received:=0
+var _shaft_epoch:=""
+var _bag_history: Array=[]
+var _owned_previous: Dictionary={}
+var _send_buffer: Array=[]
+var _sender_key:=""
+var _sender_previous:=-99.0
+var last_owned_contact: Dictionary={}
+var owned_sample_count:=0
+var last_sent_shaft: Dictionary={}
 func _init(owner: Node): party=owner
 func toys() -> Node: return party.toybox()
 func count() -> int: return int(party.state.get("longball",{}).get("count",party.state.roster.size()))
@@ -39,25 +49,33 @@ func _vec(raw: Variant) -> Vector3:
 func _array(at: Vector3) -> Array: return [at.x,at.y,at.z]
 func bag_id(team: int) -> String: return BALL_PREFIX+str(clampi(team,0,1))
 func anchor(team: int) -> Vector3: return ground(Vector3(-BAY_X if team==0 else BAY_X,0,BAG_Z))+Vector3.UP*1.05
+func rally_center(team: int,elapsed: float) -> Vector3:
+ var game: Dictionary=party.state.get("longball",{})
+ if game.get("phase","")!="rally":return anchor(team)
+ var phase:=clampf((elapsed-float(game.get("phase_at",0)))/RALLY_SECONDS,0,1)
+ var angle:=phase*TAU
+ var offset:=Vector3(sin(angle)*3.15,0,sin(angle*2)*1.70)
+ if posmod(int(game.get("heat",1)),2)==0:offset=Vector3(offset.z,0,offset.x*.68)
+ return anchor(team)+field.basis*offset
 func _team_row(team: int) -> Dictionary: return party.state.get("longball",{}).get("teams",{}).get(str(clampi(team,0,1)),{})
 func _rider_rows():
  var seats: Array=[0,0]
  for id in party.state.roster:
   var row: Dictionary=party.state.roster[id];var team:=team_of(id)
   if not row.has("batting_seat"):
-   row.batting_seat=seats[team];row.swing_at=-99.0;row.swing_ready=0.0;row.swing_seq=0;row.hit_swing=-1;row.feedback="Swing on green";row.best=0.0;row.bat_hits=0
+   row.batting_seat=seats[team];row.swing_at=-99.0;row.swing_ready=0.0;row.swing_seq=0;row.hit_swing=-1;row.feedback="Follow the bag";row.best=0.0;row.bat_hits=0
   seats[team]=maxi(int(seats[team]),int(row.batting_seat)+1)
 func _ensure():
  if seen_round==int(party.state.round):
   _rider_rows();return
- seen_round=int(party.state.round);_visual_elapsed=-1;_received=Time.get_ticks_msec();shafts.clear()
+ seen_round=int(party.state.round);_shaft_epoch="";_bag_history.clear();_owned_previous.clear();_send_buffer.clear();last_owned_contact.clear();last_sent_shaft.clear();_visual_elapsed=-1;_received=Time.get_ticks_msec();shafts.clear()
  field=party.main.lmx.get("fluor_field",Transform3D.IDENTITY) if party.main.get("lmx") is Dictionary else Transform3D.IDENTITY
  if not party._authority(): return
  if not party.state.has("arcade"): party.state.arcade={"balls":2,"swings":0}
  if not party.state.has("longball"):
   party.state.longball={"count":party.state.roster.size(),"heat":1,"phase":"rally","phase_at":0.0,"next_at":RALLY_SECONDS,"totals":[0.0,0.0],"teams":{},"hit_seq":0,"launch_seq":0,"land_seq":0,"result_seq":0,"event_at":[0,0,0],"event_strength":0.0}
   for team in 2:
-   party.state.longball.teams[str(team)]={"team":team,"phase":"rally","power":0.0,"combo":0,"last_hit_at":-99.0,"last_hitter":"","launch_at":-99.0,"distance":0.0,"best":0.0,"quality":0.0,"history":[],"landed":false,"last_contact":-99.0,"launch_by":"","beat_index":-1,"beat_credit":0.0,"beat_hitters":{},"beat_base_combo":0,"beat_prior_hitter":"","beat_linked":false,"last_good_beat":-99,"last_grade":0.0,"last_gain":0.0,"feedback":"Swing on green","clean_hits":0,"team_links":0}
+   party.state.longball.teams[str(team)]={"team":team,"phase":"rally","power":0.0,"combo":0,"last_hit_at":-99.0,"last_hitter":"","launch_at":-99.0,"distance":0.0,"best":0.0,"quality":0.0,"history":[],"landed":false,"last_contact":-99.0,"launch_by":"","beat_index":-1,"beat_credit":0.0,"beat_hitters":{},"beat_base_combo":0,"beat_prior_hitter":"","beat_linked":false,"last_good_beat":-99,"last_grade":0.0,"last_gain":0.0,"feedback":"Follow the bag","clean_hits":0,"team_links":0}
  _rider_rows()
 func visual_time() -> float:
  var elapsed:=float(party.state.get("elapsed",0))
@@ -157,27 +175,120 @@ func rally_pulse(at: float) -> float:
  return clampf(1.0-absf(fraction-.5)*2.0,0.0,1.0)
 static func launch_speed(drive: float,quality: float) -> float:
  # The safety ceiling is unreachable within an honest14second rally. Every
- # earned late beat still increases distance;100 is no longer a finish line.
+ # earned late hit still increases distance;100 is no longer a finish line.
  return minf(39.0,13.0+sqrt(maxf(0.0,drive))*1.60)*lerpf(.72,1.0,clampf(quality,0,1))
+# Owner-driven capsules and physical wrists share one input authority. Only
+# the host tests these bounded samples against its own short bag history.
+func _history_tick(elapsed: float,riders: Dictionary):
+ var game: Dictionary=party.state.longball
+ var epoch:=str(party.state.round)+":"+str(game.heat)+":"+str(game.phase)
+ if epoch!=_shaft_epoch:
+  _shaft_epoch=epoch;_bag_history.clear();_owned_previous.clear()
+ var roots: Dictionary={}
+ for id in riders:
+  if is_instance_valid(riders[id]):roots[str(id)]=riders[id].global_position
+ var bags: Dictionary={}
+ for team in 2:
+  var body: RigidBody3D=toys().body(bag_id(team))
+  if is_instance_valid(body):bags[team]=body.global_position
+ _bag_history.append({"at":elapsed,"bags":bags,"roots":roots})
+ while _bag_history.size()>16 or (not _bag_history.is_empty() and elapsed-float(_bag_history[0].at)>.40):_bag_history.pop_front()
+func _history_at(at: float,team: int,id: String) -> Dictionary:
+ for index in range(1,_bag_history.size()):
+  var a: Dictionary=_bag_history[index-1];var b: Dictionary=_bag_history[index]
+  if at<float(a.at)-.00001 or at>float(b.at)+.00001:continue
+  if not a.bags.has(team) or not b.bags.has(team) or not a.roots.has(id) or not b.roots.has(id):return {}
+  var weight:=clampf((at-float(a.at))/maxf(.00001,float(b.at)-float(a.at)),0,1)
+  return {"bag":Vector3(a.bags[team]).lerp(b.bags[team],weight),"root":Vector3(a.roots[id]).lerp(b.roots[id],weight),"bracket":[a.at,b.at],"bags":[a.bags[team],b.bags[team]]}
+ return {}
+func _send_owned_shaft():
+ if party._authority() or not party.multiplayer.has_multiplayer_peer() or party.state.get("phase","")!="playing" or party.state.get("circuit_paused",false):return
+ var id:=str(party.multiplayer.get_unique_id());var actor: Node3D=party._riders().get(id)
+ if not is_instance_valid(actor) or not actor.is_multiplayer_authority() or not party.state.roster.has(id):return
+ var pose: Node=actor.get_node_or_null("PartyBatSwing")
+ if pose==null:return
+ var row: Dictionary=party.state.roster[id];var seq:=int(row.get("swing_seq",0));var started:=float(row.get("swing_at",-99))
+ if not pose._prediction.is_empty():seq=int(pose._prediction.seq);started=float(pose._prediction.at)
+ var at:=visual_time();var phase:=at-started
+ if seq<1 or phase<0 or phase>.50:return
+ var shaft: Array=pose.shaft()
+ if shaft.size()!=2:_send_buffer.clear();_sender_previous=-99;return
+ var key:=str(party.state.round)+":"+str(party.state.longball.heat)+":"+str(seq)
+ if key!=_sender_key:_sender_key=key;_sender_previous=-99;_send_buffer.clear()
+ var packet: Dictionary={"previous_at":_sender_previous,"round":int(party.state.round),"heat":int(party.state.longball.heat),"seq":seq,"phase":str(party.state.longball.phase),"at":at,"base":shaft[0],"tip":shaft[1],"root":actor.global_position}
+ _sender_previous=at
+ _send_buffer.append(packet)
+ while _send_buffer.size()>9:_send_buffer.pop_front()
+ if not pose._prediction.is_empty():return # retain a short pre-ack physical history
+ for sample: Dictionary in _send_buffer:
+  if int(sample.seq)!=int(row.swing_seq) or at-float(sample.at)>.25:continue
+  last_sent_shaft=sample.duplicate()
+  owned_shaft_sample.emit(sample.duplicate())
+  party.batting_shaft_up.rpc_id(1,sample.round,sample.heat,sample.seq,sample.phase,sample.at,sample.base,sample.tip,sample.root,sample.previous_at)
+ _send_buffer.clear()
+func receive_owned_shaft(sender: int,round_id: int,heat: int,seq: int,phase_name: String,at: float,base: Vector3,tip: Vector3,root_at: Vector3,previous_at: float=-99.0) -> bool:
+ var id:=str(sender)
+ if sender<=1 or not allowed(id) or int(party.state.round)!=round_id:return false
+ var game: Dictionary=party.state.longball;var row: Dictionary=party.state.roster[id]
+ if int(game.heat)!=heat or str(game.phase)!=phase_name or phase_name not in ["rally","launch"]:return false
+ if seq<1 or int(row.swing_seq)!=seq or str(row.get("swing_phase",""))!=phase_name:return false
+ var rider: Node3D=party._riders().get(id)
+ if not is_instance_valid(rider) or rider.get_multiplayer_authority()!=sender or rider.party_locked or rider.knock_t>0:return false
+ if _shaft_epoch!=str(round_id)+":"+str(heat)+":"+phase_name:return false
+ var now:=float(party.state.elapsed)
+ if not is_finite(previous_at) or previous_at>=at:return false
+ if not is_finite(at) or at>now+.00001 or now-at>.28 or not base.is_finite() or not tip.is_finite() or not root_at.is_finite():return false
+ var phase:=at-float(row.swing_at)
+ if phase<0 or phase>.50 or absf(base.distance_to(tip)-(SWING.REACH-.18))>.06:return false
+ var history:=_history_at(at,team_of(id),id)
+ if history.is_empty() or root_at.distance_to(history.root)>1.25 or base.distance_to(root_at)>2.3 or tip.distance_to(root_at)>3.7:return false
+ var previous: Dictionary=_owned_previous.get(id,{})
+ if not previous.is_empty() and int(previous.seq)==seq and at<=float(previous.at)+.00001:return false
+ var shaft: Array=[base,tip];var old: Array=shaft
+ if not previous.is_empty() and int(previous.seq)==seq:
+  var gap:=at-float(previous.at)
+  if base.distance_to(previous.base)>minf(2.0,.12+60*gap) or tip.distance_to(previous.tip)>minf(2.0,.12+60*gap):return false
+  if gap<=.08 and absf(previous_at-float(previous.at))<.00001:old=[previous.base,previous.tip]
+ owned_sample_count+=1
+ _owned_previous[id]={"seq":seq,"at":at,"base":base,"tip":tip}
+ shafts[id]=shaft
+ var target:=_team_row(team_of(id))
+ if int(row.get("hit_swing",-1))==seq or phase<.10 or target.get("phase","") not in ["rally","launch"] or now-float(target.last_contact)<.55:return true
+ if root_at.distance_to(history.bag)>3.4:return true
+ var distance:=_shaft_distance(history.bag,shaft,old)
+ if distance>.62:return true
+ var body: RigidBody3D=toys().body(bag_id(team_of(id)))
+ if not is_instance_valid(body):return false
+ row.hit_swing=seq;row.bat_hits+=1;target.last_contact=now
+ last_owned_contact={"id":id,"seq":seq,"at":at,"phase":phase,"base":base,"tip":tip,"root":root_at,"bag":history.bag,"history_bracket":history.bracket,"history_bags":history.bags,"bag_now":body.global_position,"distance":distance,"received_at":now}
+ _contact(id,body,clampf(1-absf(phase-SWING.CONTACT_TIME)/.24,.45,1),now)
+ return true
+static func _shaft_distance(bag: Vector3,shaft: Array,old: Array) -> float:
+ var distance:=INF
+ for height: float in [-.45,0.0,.45]:
+  var point:=bag+Vector3.UP*height
+  distance=minf(distance,_segment_distance(point,shaft[0],shaft[1]))
+  for t in [0.0,.33,.66,1.0]:distance=minf(distance,_segment_distance(point,old[0].lerp(old[1],t),shaft[0].lerp(shaft[1],t)))
+ return distance
 func _bat_contacts(id: String,rider: Node3D,elapsed: float):
+ if party.multiplayer.has_multiplayer_peer() and rider.get_multiplayer_authority()!=1:return
  var pose: Node=rider.get_node_or_null("PartyBatSwing")
  if pose==null: return
  pose.sync(elapsed);var shaft: Array=pose.shaft()
- if shaft.size()!=2: return
+ if shaft.size()!=2:
+  # Recovery must not sweep from a stale segment across an invalid pose.
+  shafts.erase(id)
+  return
  var old: Array=shafts.get(id,shaft);shafts[id]=shaft
  if shaft[0].distance_to(old[0])>4: old=shaft
  var row: Dictionary=party.state.roster[id];var team:=team_of(id);var target:=_team_row(team)
  var phase:=elapsed-float(row.swing_at)
  if int(row.get("hit_swing",-1))==int(row.swing_seq) or target.get("phase","") not in ["rally","launch"] or phase<.10 or phase>.50: return
  if str(row.get("swing_phase",party.state.longball.phase))!=str(party.state.longball.phase):return
- if elapsed-float(target.last_contact)<.25: return
+ if elapsed-float(target.last_contact)<.55: return
  var body: RigidBody3D=toys().body(bag_id(team))
  if not is_instance_valid(body) or rider.global_position.distance_to(body.global_position)>3.4: return
- var distance:=INF
- for height: float in [-.45,0.0,.45]:
-  var point:=body.global_position+Vector3.UP*height
-  distance=minf(distance,_segment_distance(point,shaft[0],shaft[1]))
-  for t in [0.0,.33,.66,1.0]: distance=minf(distance,_segment_distance(point,old[0].lerp(old[1],t),shaft[0].lerp(shaft[1],t)))
+ var distance:=_shaft_distance(body.global_position,shaft,old)
  if distance>.62: return
  row.hit_swing=int(row.swing_seq);row.bat_hits+=1;target.last_contact=elapsed
  var timing:=clampf(1-absf(phase-SWING.CONTACT_TIME)/.24,.45,1)
@@ -189,40 +300,16 @@ func _contact(id: String,body: RigidBody3D,timing: float,elapsed: float):
  if game.phase=="launch":
   _launch(id,body,timing,elapsed);return
  if game.phase!="rally": return
- # Grade the authored wrist-contact time, not whichever physics tick first
- # intersects the swept shaft. Displayed green timing predicts this instant.
- var strike_at:=float(row.get("swing_at",-99))+SWING.CONTACT_TIME
- if absf(strike_at-elapsed)>.32:strike_at=elapsed
- strike_at=minf(strike_at,float(game.next_at)-.001)
- # Outfit proportions can change the first intersection tick. They must not
- # change scoring: timing is the player's authored strike instant for all rigs.
- var grade:=rally_pulse(strike_at)
- var beat:=maxi(0,floori((strike_at-float(game.phase_at))/BEAT_SECONDS))
- var eligible:=beat>=int(target.get("beat_index",-1))
- if beat>int(target.get("beat_index",-1)):
-  target.beat_index=beat;target.beat_credit=0.0;target.beat_hitters={};target.beat_linked=false
-  target.beat_base_combo=int(target.combo) if int(target.get("last_good_beat",-99))==beat-1 else 0
-  target.beat_prior_hitter=str(target.last_hitter)
- var clean:=grade>=CLEAN_BEAT
- var streak:=int(target.beat_base_combo)+1 if clean else 0
- var linked: bool=clean and int(target.beat_base_combo)>0 and str(target.beat_prior_hitter)!="" and str(target.beat_prior_hitter)!=id
- var credit: float=(1.0+5.0*grade*grade)*(1.0+.055*streak)*(1.12 if linked else 1.0)
- var gain:=0.0
- # Each team has the same beat opportunities with one, two or three batters.
- # A teammate can improve a weak contact, but repeated same-beat hits cannot
- # manufacture more scoring slots or grow a streak by mashing.
- if eligible and not target.beat_hitters.has(id):
-  target.beat_hitters[id]=true
-  gain=maxf(0,credit-float(target.beat_credit))
-  if gain>0:
-   target.beat_credit=credit;target.power=float(target.power)+gain;target.last_hitter=id
-   if clean:
-    if int(target.get("last_good_beat",-99))!=beat:target.clean_hits+=1
-    target.last_good_beat=beat;target.combo=streak
-    if linked and not target.get("beat_linked",false):target.team_links+=1;target.beat_linked=true
+ # Chase and make real bat contact. An invisible metronome no longer grades
+ # the rally; a steady sequence and alternating teammates build the launch.
+ var streak:=int(target.combo)+1 if elapsed-float(target.last_hit_at)<2.6 else 1
+ var linked: bool=streak>1 and str(target.last_hitter)!="" and str(target.last_hitter)!=id
+ var grade:=1.0
+ var gain:=4.0+sqrt(float(streak))*.55+(1.0 if linked else 0.0)
+ target.power=float(target.power)+gain;target.combo=streak;target.last_hitter=id;target.clean_hits+=1
+ if linked:target.team_links+=1
  target.last_hit_at=elapsed;target.last_grade=grade;target.last_gain=gain
- var feedback: String="Next beat" if gain<=.001 else "Perfect!" if grade>=PERFECT_BEAT else "Clean hit" if clean else "Off beat · Find green"
- if linked and gain>.001:feedback="Team link!" if grade<PERFECT_BEAT else "Perfect team link!"
+ var feedback: String="Team link!" if linked else "Rally %d!"%streak
  target.feedback=feedback;row.feedback=feedback
  game.event_strength=clampf(.20+grade*.80,.20,1)
  var actor: Node3D=party._riders().get(id)
@@ -258,9 +345,7 @@ func _land(team: int,missed:=false):
 func _tether_tick(team: int,dt: float,elapsed: float):
  var body: RigidBody3D=toys().body(bag_id(team));var target:=_team_row(team)
  if not is_instance_valid(body): return
- var wanted:=anchor(team)
- # Later heats add a small, readable sway without creating more targets.
- if int(party.state.longball.heat)>1: wanted+=field.basis.x*sin(elapsed*2.1)*(.16 if int(party.state.longball.heat)==2 else .28)
+ var wanted:=rally_center(team,elapsed)
  if not body.global_position.is_finite() or body.global_position.distance_to(wanted)>4:
   toys().reset_prop(bag_id(team),wanted);body.basis=field.basis
  body.apply_central_force(((wanted-body.global_position)*31-body.linear_velocity*9+Vector3.UP*9.8)*body.mass)
@@ -283,11 +368,11 @@ func _new_heat(elapsed: float):
  for team in 2:
   var target:=_team_row(team)
   target.phase="rally";target.power=0.0;target.combo=0;target.last_hit_at=-99.0;target.last_hitter="";target.launch_at=-99.0;target.distance=0.0;target.quality=0.0;target.landed=false;target.last_contact=-99.0;target.launch_by=""
-  target.beat_index=-1;target.beat_credit=0.0;target.beat_hitters={};target.beat_base_combo=0;target.beat_prior_hitter="";target.beat_linked=false;target.last_good_beat=-99;target.last_grade=0.0;target.last_gain=0.0;target.feedback="Swing on green";target.clean_hits=0;target.team_links=0
+  target.beat_index=-1;target.beat_credit=0.0;target.beat_hitters={};target.beat_base_combo=0;target.beat_prior_hitter="";target.beat_linked=false;target.last_good_beat=-99;target.last_grade=0.0;target.last_gain=0.0;target.feedback="Follow the bag";target.clean_hits=0;target.team_links=0
   toys().reset_prop(bag_id(team),anchor(team));var body: RigidBody3D=toys().body(bag_id(team))
   if is_instance_valid(body): body.basis=field.basis
  for id in party.state.roster:
-  var row: Dictionary=party.state.roster[id];row.swing_at=-99.0;row.swing_ready=elapsed+.15;row.feedback="Swing on green"
+  var row: Dictionary=party.state.roster[id];row.swing_at=-99.0;row.swing_ready=elapsed+.15;row.feedback="Follow the bag"
   party._effect(id,"rescue",spawn(id,0),Vector2.ZERO)
  shafts.clear()
 func _flow(elapsed: float):
@@ -308,12 +393,14 @@ func _flow(elapsed: float):
   else: _new_heat(elapsed)
 func tick(dt: float,riders: Dictionary):
  _ensure();sync_visuals()
+ if not party._authority():_send_owned_shaft()
  if not party._authority() or party.state.get("phase","")!="playing" or party.state.get("circuit_paused",false) or party.get_tree().paused: return
  var elapsed:=float(party.state.elapsed)
+ _history_tick(elapsed,riders)
  _flow(elapsed)
  for team in 2:
   var target:=_team_row(team)
-  if target.phase=="rally" and floori((elapsed-float(party.state.longball.phase_at))/BEAT_SECONDS)>int(target.get("last_good_beat",-99))+1:target.combo=0
+  if target.phase=="rally" and elapsed-float(target.last_hit_at)>2.6:target.combo=0
   if target.phase in ["rally","launch"]: _tether_tick(team,dt,elapsed)
   elif target.phase=="flight": _flight_tick(team,elapsed)
  for id in party.state.roster:
@@ -350,25 +437,18 @@ func bot_goal(id: String,rider: Node3D) -> Vector3:
  var row: Dictionary=party.state.roster[id];var team:=team_of(id);var target:=_team_row(team);var elapsed:=float(party.state.elapsed)
  var body: RigidBody3D=toys().body(bag_id(team));var goal:=spawn(id,0)
  if not is_instance_valid(body) or target.get("phase","") not in ["rally","launch"]: return goal
+ var follow: Vector3=body.global_position+body.linear_velocity*.12+field.basis*_seat_offset(int(row.get("batting_seat",0)))
+ goal=party._ground(Vector2(follow.x,follow.z))-Vector3.UP*1.17
  var delta:=body.global_position-rider.global_position
  if delta.length()<3.2:
   rider.rotation.y=atan2(-delta.x,-delta.z);rider.set_meta("bot_aim",(-field.basis.z+Vector3.UP*.1).normalized())
   var difficulty: String=str(row.get("bot_card",{}).get("difficulty","normal"))
   if party.state.longball.phase=="rally":
-   var members: Array=[]
-   for candidate in party.state.roster:
-    if team_of(candidate)==team and party._riders().has(candidate):members.append(candidate)
-   members.sort_custom(func(a,b):return int(party.state.roster[a].batting_seat)<int(party.state.roster[b].batting_seat))
-   var beat:=maxi(0,floori((elapsed+SWING.CONTACT_TIME-float(party.state.longball.phase_at))/BEAT_SECONDS))
-   if members.is_empty() or str(members[posmod(beat,members.size())])!=id:return goal
-   if int(row.get("cpu_last_beat",-1))==beat:return goal
-   if int(target.get("beat_index",-1))==beat and float(target.get("last_grade",0))>=CLEAN_BEAT:return goal
-   var center: float=float(party.state.longball.phase_at)+(beat+.5)*BEAT_SECONDS
-   var error: float=.16 if difficulty=="easy" else .025 if difficulty=="hard" else .08
-   var press_at:=center-SWING.CONTACT_TIME+sin((beat*13+team*3+int(row.batting_seat))*1.37)*error
-   if elapsed>=press_at and elapsed<center+.12:
+   var interval: float=1.18 if difficulty=="easy" else .72 if difficulty=="hard" else .90
+   var next: float=float(row.get("cpu_next_swing",.35+int(row.batting_seat)*.22))
+   if elapsed>=next and elapsed-float(target.last_contact)>.40 and delta.length()<2.4:
     var before:=int(row.swing_seq);action(id,"use")
-    if int(row.swing_seq)>before:row.cpu_last_beat=beat
+    if int(row.swing_seq)>before:row.cpu_next_swing=elapsed+interval
    return goal
   var threshold: float=.52 if difficulty=="easy" else .90 if difficulty=="hard" else .73
   var launch_ready: bool=pulse(elapsed+SWING.CONTACT_TIME)>=threshold
@@ -387,13 +467,13 @@ func bot_goal(id: String,rider: Node3D) -> Vector3:
 func guidance_target(_id: String) -> Dictionary: return {} # Never cover the bag with a P1 dot.
 func phase_info(id: String) -> Dictionary:
  var game: Dictionary=party.state.get("longball",{});var target:=_team_row(team_of(id));var phase: String=str(game.get("phase","rally"))
- return {"heat":int(game.get("heat",1)),"heats":HEATS,"phase":phase,"target_phase":str(target.get("phase",phase)),"seconds":maxf(0,float(game.get("next_at",0))-visual_time()),"power":float(target.get("power",0)),"combo":int(target.get("combo",0)),"timing":pulse(visual_time()+SWING.CONTACT_TIME) if phase=="launch" else rally_pulse(visual_time()+SWING.CONTACT_TIME) if phase=="rally" else 0.0,"distance":float(target.get("distance",0)),"team":team_of(id),"feedback":str(target.get("feedback","Swing on green")),"grade":float(target.get("last_grade",0)),"gain":float(target.get("last_gain",0))}
+ return {"heat":int(game.get("heat",1)),"heats":HEATS,"phase":phase,"target_phase":str(target.get("phase",phase)),"seconds":maxf(0,float(game.get("next_at",0))-visual_time()),"power":float(target.get("power",0)),"combo":int(target.get("combo",0)),"timing":pulse(visual_time()+SWING.CONTACT_TIME) if phase=="launch" else 0.0,"distance":float(target.get("distance",0)),"team":team_of(id),"feedback":str(target.get("feedback","Follow the bag")),"grade":float(target.get("last_grade",0)),"gain":float(target.get("last_gain",0))}
 func status(id: String) -> String:
  var info:=phase_info(id)
  if info.target_phase=="flight": return "Watch it fly · %d ft" % roundi(info.distance*3.28084)
  if info.target_phase=="landed" and info.phase in ["launch","flight"]: return "%d ft · Other team finishing" % roundi(info.distance*3.28084)
  match str(info.phase):
-  "rally": return "Heat %d/%d · Drive %d · %s" % [info.heat,HEATS,roundi(info.power),info.feedback if visual_time()-float(_team_row(team_of(id)).get("last_hit_at",-99))<.85 else "Swing on green"]
+  "rally": return "Heat %d/%d · Drive %d · %s" % [info.heat,HEATS,roundi(info.power),info.feedback if visual_time()-float(_team_row(team_of(id)).get("last_hit_at",-99))<.85 else "Follow the bag · Trade hits"]
   "launch": return "LAUNCH! · %ds · Swing on the bright beat" % ceili(info.seconds)
   "result": return "Final launch · %d ft" % roundi(info.distance*3.28084) if int(info.heat)==HEATS else "Heat %d · %d ft · Next launch soon" % [info.heat,roundi(info.distance*3.28084)]
  return "Three launches complete"
