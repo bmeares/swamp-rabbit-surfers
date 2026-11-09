@@ -60,7 +60,13 @@ func run():
   check(await until(func(): return seen("launched")),"peer validates persistent throw motion")
   check(not toys.grab_player("1",str(guest)),"host enforces thrown player immunity")
   check(await until(func(): return seen("recovered")),"peer recovers control after bounded throw")
-  check(toys._active(str(guest)),"recovered remote player regains server pickup eligibility")
+  # The owner's local timer and the host's authoritative timer can finish on
+  # adjacent physics frames. A file barrier observes the former, not the latter.
+  var recovery_started:=Time.get_ticks_msec()
+  if not toys._active(str(guest)):
+   print("TOYBOX_RECOVERY_BOUNDARY host_at=",party.state.elapsed," throw_until=",party.state.toybox.players[str(guest)].throw_until," remote_throw_t=",local._toybox_throw_t)
+  var recovered: bool=await until(func():return toys._active(str(guest)))
+  check(recovered and Time.get_ticks_msec()-recovery_started<500,"recovered remote player regains server pickup eligibility at the authoritative boundary")
   party.state.roster[str(guest)].eliminated=true; local.party_locked=true
   check(await until(func(): return seen("ghost")),"eliminated guest tries limited mischief")
   await create_timer(.2).timeout

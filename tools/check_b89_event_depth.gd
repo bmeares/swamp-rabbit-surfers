@@ -83,16 +83,16 @@ func launch():
  await start("baseball");var game: RefCounted=party._game_module().baseball();var target: Dictionary=game._team_row(0)
  var body: RigidBody3D=party.toybox().body(game.bag_id(0));var row: Dictionary=party.state.roster["1"]
  target.last_hitter="1";target.contributors={"1":4,"local3":0}
- check(game.next_hitter(0)=="local3","the rally prompt identifies the teammate who has had fewer contacts")
- party.state.longball.phase="launch";party.state.longball.phase_at=10.0;party.state.longball.next_at=15.0;target.power=64.0
+ check(game.next_hitter(0)=="local3","Fort Fight gives the teammate with fewer contacts the next opening")
  var velocities: Array[Vector3]=[]
- for aim in [Vector3(0,-.5,-1),Vector3(0,.3,-1)]:
-  row.swing_aim=[aim.x,aim.y,aim.z];row.swing_at=10.0-game.SWING.CONTACT_TIME
-  game._launch("1",body,1.0,10.0);velocities.append(body.linear_velocity)
+ for lift in [-.5,.3]:
+  var aim: Vector3=game.forward(0)+Vector3.UP*lift
+  row.swing_aim=[aim.x,aim.y,aim.z];row.swing_at=10.0-game.SWING.CONTACT_TIME;target.phase="ready"
+  game._contact("1",body,1.0,10.0);velocities.append(body.linear_velocity)
  var low: Vector3=velocities[0];var loft: Vector3=velocities[1]
- check(absf(low.length()-loft.length())<.01 and low.y<loft.y-4 and absf(low.z)>absf(loft.z)+2,"the actual bag impulse trades flat flight time for loft using vertical aim at the same Drive and timing")
- check(absf(2*loft.y*loft.z)>absf(2*low.y*low.z)*1.15,"a well-aimed loft has meaningfully more ballistic range than the low line drive")
- check(row.launches==2 and target.power==64.0,"launch participation is counted without consuming earned rally Drive")
+ check(absf(low.length()-loft.length())<.01 and low.y<loft.y-4 and low.dot(game.forward(0))>loft.dot(game.forward(0))+2,"the actual baseball impulse trades a low cover shot for loft through vertical aim at the same speed")
+ check(2*loft.y*loft.dot(game.forward(0))>2*low.y*low.dot(game.forward(0))*1.15,"a well-aimed loft has meaningfully more ballistic range than a low line drive")
+ check(row.launches==2 and party.state.longball.phase=="attack" and game.team_score(0)==0,"unlimited launched balls do not themselves award points or lock the attack phase")
 func run():
  for node in root.get_children():node.process_mode=Node.PROCESS_MODE_DISABLED
  fixture=load("res://../tools/party_bots_fixture.gd");await setup(4)

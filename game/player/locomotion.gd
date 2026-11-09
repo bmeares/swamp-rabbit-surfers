@@ -4,6 +4,22 @@ extends RefCounted
 static var libraries := {}
 const GAITS := {"walk":[.32,.58,1.0], "run":[.38,.27,.72], "sprint":[.43,.20,.62]}
 
+# Changing pace keeps the same leading foot. Restarting every gait at zero
+# makes a walk/run/sprint crossfade plant the same foot twice, especially when
+# Story movement crosses the walk threshold or releases sprint mid-stride.
+static func transition_phase(animator: AnimationPlayer, next_clip: String) -> float:
+	if animator == null or not next_clip.begins_with("motion/") or not GAITS.has(next_clip.trim_prefix("motion/")): return -1.0
+	var current := animator.current_animation
+	if not current.begins_with("motion/") or not GAITS.has(current.trim_prefix("motion/")): return -1.0
+	var length := animator.current_animation_length
+	return fposmod(animator.current_animation_position / length, 1.0) if length > 0.0 else -1.0
+
+static func restore_phase(animator: AnimationPlayer, clip: String, phase: float):
+	if animator == null or phase < 0.0 or not animator.has_animation(clip): return
+	# Let normal playback evaluate the crossfade. An immediate seek evaluation
+	# here would apply a pose before the current frame's animation blend.
+	animator.seek(phase * animator.get_animation(clip).length, false)
+
 static func cadence(skeleton: Skeleton3D, clip: String, speed: float) -> float:
 	var gait: Array = GAITS[clip]
 	var scale: float = skeleton.get_bone_global_rest(skeleton.find_bone("hips")).origin.y / .98

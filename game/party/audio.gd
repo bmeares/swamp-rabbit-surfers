@@ -8,7 +8,7 @@ const BEN_TRACK := "res://assets/v3/audio/missions/liebestraume.ogg"
 const BEN_TRACKS := [BEN_TRACK, PARTY_TRACK]
 const CUE_CLOCK := {"round":-1,"phase":"","countdown":0.0,"remaining":999.0}
 const CUE_RIDER := {"searcher":false,"ring":0,"item":"","weapon":"","pickup":0.0,"points":0,"kick_seq":0,"swing_seq":0,"trail_off_returns":0,"trail_off_time":0.0,"bounce_seq":0}
-const CUE_GAMES := {"playground":{"headstart":0.0,"holder":"","wave":1},"team_game":{"goal_seq":0,"kick_seq":0,"bounce_seq":0},"longball":{"launch_seq":0,"land_seq":0,"hit_seq":0},"racing":{"event_seq":0},"arcade":{"bump_seq":0,"ringout_seq":0,"landing_seq":0}}
+const CUE_GAMES := {"playground":{"headstart":0.0,"holder":"","wave":1},"team_game":{"goal_seq":0,"kick_seq":0,"bounce_seq":0},"longball":{"launch_seq":0,"land_seq":0,"hit_seq":0,"fort_seq":0,"tag_seq":0},"racing":{"event_seq":0},"arcade":{"bump_seq":0,"ringout_seq":0,"landing_seq":0}}
 var _music_round := -1
 var _music_kind := ""
 var party: Node
@@ -94,6 +94,7 @@ func observe(s: Dictionary, local_ids: Array) -> Array:
    var arcade: Dictionary=s.get("arcade",{})
    var old_arcade: Dictionary=previous.get("arcade",{})
    for pair in [["bump_seq","party_bump"],["ringout_seq","party_fall"],["landing_seq","party_race_landing"]]:
+    if pair[0]=="ringout_seq" and not bool(arcade.get("ringout_fall",true)):continue
     if int(arcade.get(pair[0],0))>int(old_arcade.get(pair[0],0)):cues.append(pair[1])
   if s.kind=="greenville_race":
    var old_seq:=int(previous.get("racing",{}).get("event_seq",0))
@@ -108,7 +109,7 @@ func observe(s: Dictionary, local_ids: Array) -> Array:
       if rider.global_position.distance_squared_to(event.at)<48*48: nearby=true;break
     if not own and (kind in ["lap","finish","recover"] or not nearby):continue
     # Rail/edge misses use projectile visuals; hit and guard sounds follow rider contact.
-    var cue: String={"pickup":"party_race_pickup","boost":"party_race_boost","draft":"party_race_draft","carve":"party_race_carve","landing":"party_race_landing","recovery":"party_race_guard","hit":"party_race_hit","tag":"party_race_hit","confetti":"party_race_launch","guard":"party_race_guard","bounce":"party_pop","recover":"party_trail_penalty","lap":"party_race_lap","finish":"party_finish"}.get(kind,"")
+    var cue: String={"pickup":"party_race_pickup","boost":"party_race_boost","jetpack":"party_race_boost","snack":"party_race_pickup","jump":"party_spring","draft":"party_race_draft","carve":"party_race_carve","landing":"party_race_landing","recovery":"party_race_guard","hit":"party_race_hit","tag":"party_race_hit","confetti":"party_race_launch","guard":"party_race_guard","bounce":"party_pop","recover":"party_trail_penalty","lap":"party_race_lap","finish":"party_finish"}.get(kind,"")
     if cue!="":
      cues.append(cue)
      if not own and event.get("at") is Vector3:_race_at[cue]=event.at
@@ -122,7 +123,7 @@ func observe(s: Dictionary, local_ids: Array) -> Array:
    if sports.is_empty() and int(game.get("bounce_seq",0))>int(old.get("bounce_seq",0)): sports.append("party_soccer_bounce_hard" if float(game.get("bounce_strength",0))>.5 else "party_soccer_bounce_soft")
   elif s.kind=="baseball":
    var game: Dictionary=s.get("longball",{});var old: Dictionary=previous.get("longball",{})
-   for entry in [["launch_seq","party_bag_launch"],["land_seq","party_bag_land"],["hit_seq","party_bat_hit"]]:
+   for entry in [["tag_seq","party_bump"],["fort_seq","party_bag_land"],["hit_seq","party_bat_hit"]]:
     if int(game.get(entry[0],0))>int(old.get(entry[0],0)): sports.append(entry[1])
   for id in local_ids:
    var row: Dictionary=s.get("roster",{}).get(id,{});var old: Dictionary=previous.get("roster",{}).get(id,{})
@@ -143,9 +144,15 @@ func observe(s: Dictionary, local_ids: Array) -> Array:
   # event order; a clean landing must not mask an approaching hit or a block.
   var index:=unique.size()
   for i in unique.size():
-   if Audio.event_priority(cue)>Audio.event_priority(unique[i]):index=i;break
+   if _cue_priority(cue,str(s.get("kind","")))>_cue_priority(unique[i],str(s.get("kind",""))):index=i;break
   unique.insert(index,cue)
  return unique.slice(0,2)
+
+static func _cue_priority(cue: String,kind: String) -> int:
+ if kind=="platform_climb":
+  if cue=="party_fall":return 80
+  if cue=="party_bump":return 70
+ return Audio.event_priority(cue)
 
 static func ben_track(round_number: int) -> String:
  return BEN_TRACKS[posmod(round_number-1,BEN_TRACKS.size())]
@@ -192,13 +199,16 @@ func _process(_dt: float):
   if cue=="party_soccer_kick": at=_position(s.get("team_game",{}).get("kick_at_world",[]))
   elif cue.begins_with("party_soccer_bounce"):
    var game: Dictionary=s.get("team_game",{});at=_position(game.get("bounce_at",[]));volume=lerpf(-3,0,clampf(float(game.get("bounce_strength",0)),0,1))
-  elif cue in ["party_bat_hit","party_bag_launch","party_bag_land"]:
-   var game: Dictionary=s.get("longball",{});at=_position(game.get("event_at",[]));volume=lerpf(-4,0,clampf(float(game.get("event_strength",1)),0,1))
+  elif s.kind=="baseball" and cue in ["party_bat_hit","party_bag_launch","party_bag_land","party_bump"]:
+   var game: Dictionary=s.get("longball",{});var field: String={"party_bump":"tag","party_bag_land":"fort"}.get(cue,"event")
+   at=_position(game.get(field+"_at",[]));volume=lerpf(-4,0,clampf(float(game.get(field+"_strength",1)),0,1))
   elif cue=="party_swing": volume=-4 if s.kind=="soccer" else 0
   elif s.kind=="platform_climb" and cue in ["party_bump","party_fall","party_race_landing"]:
-   var field: String={"party_bump":"bump_at_world","party_fall":"ringout_at_world","party_race_landing":"landing_at_world"}[cue]
-   at=_position(s.get("arcade",{}).get(field,[]));volume=-5.0 if cue=="party_bump" else -4.0
-  var voice: Node=audio.play_event(cue,at,volume)
+   # Elevated shared cameras and a returned rider used to attenuate the real
+   # hit/fall nearly away. One listener cue stays clear for the whole couch;
+   # the bounded pool and its peak limiter still apply to the authored clips.
+   at=null;volume=3.0 if cue=="party_bump" else 6.0 if cue=="party_fall" else -2.0
+  var voice: Node=audio.play_event(cue,at,volume,1.0,_cue_priority(cue,str(s.get("kind",""))))
   if at is Vector3 and voice is AudioStreamPlayer3D: voice.unit_size=24.0;voice.max_distance=180.0
 
 func _timed_bounce(pumped: bool):

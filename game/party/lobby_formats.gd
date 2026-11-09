@@ -9,6 +9,8 @@ const OPTIONS := [
 var choice: OptionButton
 var cards: Array[Button] = []
 var density := 1.0
+var strip: HBoxContainer
+var compact_mode := false
 
 func setup(selector: OptionButton, dp: float):
  name="FormatCards"
@@ -25,11 +27,11 @@ func setup(selector: OptionButton, dp: float):
   button.add_child(layout);layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
   layout.offset_left=8*dp;layout.offset_right=-10*dp;layout.offset_top=8*dp;layout.offset_bottom=-8*dp
   layout.add_theme_constant_override("separation",roundi(12*dp))
-  var image:=TextureRect.new();image.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  var image:=TextureRect.new();image.name="Picture";image.mouse_filter=Control.MOUSE_FILTER_IGNORE
   image.custom_minimum_size=Vector2(98,60)*dp;image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
   image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
   image.texture=load("res://ui/party_previews/%s.png" % entry[2]);layout.add_child(image)
-  var copy:=VBoxContainer.new();copy.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  var copy:=VBoxContainer.new();copy.name="Copy";copy.mouse_filter=Control.MOUSE_FILTER_IGNORE
   copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL;copy.size_flags_vertical=Control.SIZE_SHRINK_CENTER
   copy.add_theme_constant_override("separation",roundi(3*dp));layout.add_child(copy)
   for row in 2:
@@ -54,3 +56,21 @@ func refresh():
   style.set_border_width_all(2 if selected else 1);style.set_corner_radius_all(roundi(10*density))
   cards[index].add_theme_stylebox_override("normal",style)
   cards[index].add_theme_stylebox_override("pressed",style)
+
+func fit(compact: bool, wide: bool):
+ if compact and wide:
+  if not is_instance_valid(strip):
+   strip=HBoxContainer.new();strip.name="FormatStrip";strip.add_theme_constant_override("separation",roundi(8*density));add_child(strip)
+  for button in cards:
+   if button.get_parent()!=strip:button.reparent(strip)
+ else:
+  for button in cards:
+   if button.get_parent()!=self:button.reparent(self)
+ if is_instance_valid(strip):strip.visible=compact and wide
+ for button in cards:
+  button.custom_minimum_size.y=(58 if compact else 80)*density
+  var layout: HBoxContainer=button.get_child(0)
+  var image: TextureRect=layout.get_node("Picture")
+  image.custom_minimum_size=Vector2(48,40)*density if compact else Vector2(98,60)*density
+  layout.get_node("Copy").get_child(1).visible=not compact
+ compact_mode=compact

@@ -50,6 +50,7 @@ func tick(_dt: float):
 		shake(i)
 
 func shake(i: int) -> String:
+	if preload("res://explore/party_pickup.gd").suspended(ix.main): return ""
 	var ts: PackedVector2Array = ix.world.tree_spots
 	var base: Vector3 = ix.main.ground(ts[i])
 	var species: String = ix.world.tree_species[i] if i < ix.world.tree_species.size() else ""

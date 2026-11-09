@@ -30,8 +30,33 @@ func _floor_vertex(surface: SurfaceTool,at: Vector3,offset:=.022):
  var y: float=track.surface_y(Vector2(at.x,at.z))
  if is_finite(y):at.y=y+offset
  surface.set_normal(Vector3.UP);surface.add_vertex(at)
-func _paint_quad(surface: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3):
- for at: Vector3 in [a,b,c,a,c,d]:_floor_vertex(surface,at)
+func _paint_quad(surface: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3,offset:=.022,conform:=false):
+ if conform:
+  _conforming_paint(surface,PackedVector2Array([Vector2(a.x,a.z),Vector2(b.x,b.z),Vector2(c.x,c.z),Vector2(d.x,d.z)]),offset)
+  return
+ for at: Vector3 in [a,b,c,a,c,d]:_floor_vertex(surface,at,offset)
+
+func _conforming_paint(surface: SurfaceTool,polygon: PackedVector2Array,offset: float):
+ # Clip this small marking to the actual physical road triangles. Sampling
+ # only its corners buries a large quad inside a convex roller.
+ var bounds:=Rect2(polygon[0],Vector2.ZERO)
+ for point: Vector2 in polygon:bounds=bounds.expand(point)
+ var seen: Dictionary={}
+ for x in range(floori(bounds.position.x/track.CELL),floori(bounds.end.x/track.CELL)+1):
+  for z in range(floori(bounds.position.y/track.CELL),floori(bounds.end.y/track.CELL)+1):
+   for index: int in track._grid.get(Vector2i(x,z),[]):
+    if seen.has(index):continue
+    seen[index]=true
+    var faces: PackedVector3Array=track._raised_faces.get(index,track._faces.slice(index*6,index*6+6))
+    for i in range(0,faces.size(),3):
+     var a: Vector3=faces[i];var b: Vector3=faces[i+1];var c: Vector3=faces[i+2]
+     var triangle:=PackedVector2Array([Vector2(a.x,a.z),Vector2(b.x,b.z),Vector2(c.x,c.z)])
+     for clipped: PackedVector2Array in Geometry2D.intersect_polygons(polygon,triangle):
+      for corner in range(1,clipped.size()-1):
+       for point: Vector2 in [clipped[0],clipped[corner],clipped[corner+1]]:
+        var y: float=track._triangle_y(point,a,b,c)
+        if not is_finite(y):y=track.surface_y(point)
+        surface.set_normal(Vector3.UP);surface.add_vertex(Vector3(point.x,y+offset,point.y))
 func _paint(surface: SurfaceTool,title: String,color: Color):
  var visual:=MeshInstance3D.new();visual.name=title;visual.mesh=surface.commit();var mat:=_material(color);mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;mat.cull_mode=BaseMaterial3D.CULL_DISABLED;visual.material_override=mat;add_child(visual)
 func _bell() -> Node3D:
@@ -55,10 +80,8 @@ func _rider_effect() -> Node3D:
  var shell:=SphereMesh.new();shell.radius=.72;shell.height=1.95;shell.radial_segments=24;shell.rings=12
  var material:=ShaderMaterial.new();material.shader=preload("res://party/racing_bubble.gdshader")
  var bubble:=_mesh(shell,Vector3(0,.88,0),material,cage);bubble.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
- var jets:=Node3D.new();jets.name="Tailwind";effect.add_child(jets)
- var jet:=CylinderMesh.new();jet.top_radius=.04;jet.bottom_radius=.15;jet.height=.85;jet.radial_segments=8
- for sign_value in [-1,1]:
-  var visual:=_mesh(jet,Vector3(sign_value*.31,.42,.77),_material(Color("91f1cb"),true),jets);visual.rotation.x=PI/2;visual.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ var jets:=preload("res://party/racing_boost_flame.gd").new();jets.name="Tailwind"
+ jets.position=Vector3(0,.55,.48);jets.rotation.x=-PI/2;effect.add_child(jets)
  return effect
 static func bubble_visible(row: Dictionary,elapsed: float) -> bool:
  # Automatic start and return protection is quiet. Only an activated item
@@ -101,7 +124,11 @@ func _markings():
  _paint(arrows,"FixedRoadDirectionArrows",Color("e4cf8b"))
  rails.generate_normals();var rail:=MeshInstance3D.new();rail.name="ContinuousGreenGuardrail";rail.mesh=rails.commit();var rail_mat:=_material(Color("287365"));rail_mat.cull_mode=BaseMaterial3D.CULL_DISABLED;rail.material_override=rail_mat;add_child(rail)
  var pole:=CylinderMesh.new();pole.top_radius=.045;pole.bottom_radius=.045;pole.height=track.FENCE_HEIGHT;pole.radial_segments=6
- _batch(pole,posts,_material(Color("4d8573")),"VisibleFenceSupports")
+ var pole_mat:=_material(Color("4d8573"))
+ pole_mat.distance_fade_mode=BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+ pole_mat.distance_fade_min_distance=90.0;pole_mat.distance_fade_max_distance=55.0;pole_mat.disable_receive_shadows=true
+ _batch(pole,posts,pole_mat,"VisibleFenceSupports")
+ get_node("VisibleFenceSupports").cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _riding_lines():
  var paint:=SurfaceTool.new();paint.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -174,6 +201,24 @@ func build():
  for index in game.features.size():
   var feature: Dictionary=game.features[index]
   var at: Vector3=game.feature_position(index);var heading: Vector3=game.direction(feature.gate);var side:=heading.cross(Vector3.UP)
+  if str(feature.get("kind",""))=="jump":
+   # A flush spring runway advertises the real impulse zone without a raised
+   # decoration that disagrees with the authoritative road collider.
+   var mat:=_material(Color("e9b85f"));var dark:=_material(Color("263d43"))
+   var patch:=SurfaceTool.new();patch.begin(Mesh.PRIMITIVE_TRIANGLES)
+   _paint_quad(patch,at-side*1.6-heading*2,at+side*1.6-heading*2,at+side*1.6+heading*2,at-side*1.6+heading*2,.022,true)
+   _paint(patch,"SpringRunway",Color("e9b85f"))
+   var slats:=SurfaceTool.new();slats.begin(Mesh.PRIMITIVE_TRIANGLES)
+   for line_index in 4:
+    var begin:=at+heading*(float(line_index)-1.5)
+    _paint_quad(slats,begin-side*1.3-heading*.10,begin+side*1.3-heading*.10,begin+side*1.3+heading*.10,begin-side*1.3+heading*.10,.037,true)
+   _paint(slats,"SpringRunwayTreads",Color("234c48"))
+   for sign_value in [-1,1]:
+    var marker:=Node3D.new();marker.name="SpringRunwayMarker";marker.position=at+side*(sign_value*2.0);marker.basis=Basis.looking_at(heading);add_child(marker)
+    _mesh(ART._box(Vector3(.16,.7,.16)),Vector3.UP*.35,mat,marker)
+    var coil:=TorusMesh.new();coil.inner_radius=.12;coil.outer_radius=.19;coil.rings=8;coil.ring_segments=6
+    for height in 3:_mesh(coil,Vector3(0,.2+height*.16,0),dark,marker)
+   continue
   var surface:=SurfaceTool.new();surface.begin(Mesh.PRIMITIVE_TRIANGLES)
   for z in 3:
    var p:=at+heading*(float(z)*.65-.65)

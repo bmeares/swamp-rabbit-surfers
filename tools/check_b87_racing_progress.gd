@@ -56,7 +56,7 @@ func run():
  reset()
  check(game.line==owner.state.racing.track.center and game.line.size()==160,"distance follows the exact published dense physical profile")
  check(game.guidance_target("1").is_empty(),"race has no hovering waypoint marker")
- check(game.features.all(func(feature):return feature.kind=="boost"),"racing supplies no forced spring pads or rooftop gimmicks")
+ check(game.features.size()==4 and game.features.filter(func(feature):return feature.kind=="jump").size()==2,"racing supplies two optional lane springs alongside two boost strips")
  drive("1",0,game.length*2+.5)
  var row: Dictionary=owner.state.roster["1"]
  check(row.finish>=0 and absf(row.race.progress-game.length*2)<.01,"continuous movement completes exactly two laps without gate actions")

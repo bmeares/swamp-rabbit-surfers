@@ -87,8 +87,8 @@ func verify_playback(world: ReplayWorld,clip: Dictionary,case_id: String):
  var endpoint: Transform3D=clip.frames[-1].props[path]
  var actor: String=clip.actor
  check(clip.frames[-1].riders[actor].transform.origin.distance_to(endpoint.origin)>20,case_id+" fixture is a long-range goal")
- replay._process(replay._playback_seconds+.02)
- check(replay.active() and replay._time>replay._playback_seconds and replay._props[path].global_transform.is_equal_approx(endpoint),case_id+" reaches and holds the recorded final ball pose")
+ replay._process(replay.LEAD_HOLD+replay._playback_seconds+.02)
+ check(replay.active() and replay._time>replay.LEAD_HOLD+replay._playback_seconds and replay._props[path].global_transform.is_equal_approx(endpoint),case_id+" reaches and holds the recorded final ball pose")
  var focused: Vector3=replay._camera.global_position-Vector3(7,5.5,9)
  check(focused.distance_to(endpoint.origin)<.001 and (-replay._camera.global_basis.z).dot((endpoint.origin+Vector3.UP-replay._camera.global_position).normalized())>.999,case_id+" goal camera focuses the ball beyond the shooter")
  var sample: Dictionary=clip.frames[-1].riders[actor]
@@ -99,10 +99,10 @@ func verify_playback(world: ReplayWorld,clip: Dictionary,case_id: String):
   for bone in sample.skeletons[skeleton_path].size():
    if not skeleton.get_bone_pose(bone).is_equal_approx(sample.skeletons[skeleton_path][bone]):bones_ok=false
  check(bones_ok,case_id+" final skinned skeleton uses recorded poses")
- replay._process(.08)
+ replay._process(replay.END_HOLD*.5)
  check(replay.active() and replay._props[path].global_transform.is_equal_approx(endpoint),case_id+" holds the endpoint without snapping to kickoff")
- check(replay._duration<=replay.MAX_SECONDS,case_id+" highlight remains within the duration cap")
- replay._process(.1)
+ check(replay._duration>2.4 and replay._duration<=replay.MAX_SECONDS,case_id+" highlight remains within the duration cap")
+ replay._process(replay.END_HOLD*.5)
  check(not replay.active() and not world.coop.replaying and bodies()==before_bodies and party.state==before_state,case_id+" automatic end restores presentation without changing bodies or score")
  replay.begin(clip);replay._input(pad(41,JOY_BUTTON_A))
  check(replay.active(),case_id+" unjoined controller cannot dismiss highlight")

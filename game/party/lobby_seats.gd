@@ -5,6 +5,10 @@ var cards: RefCounted
 var drafts: Dictionary={}
 var fields: Dictionary={}
 var _axis_latches: Dictionary={}
+var name_carets: Dictionary={}
+var ready_seats: Dictionary={}
+var _previous_ready: Dictionary={}
+const LETTERS := " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
 
 func setup(owner_cards: RefCounted):
  cards=owner_cards
@@ -29,25 +33,50 @@ func _input(event: InputEvent):
 
 func handle_input(event: InputEvent) -> bool:
  if not (event is InputEventJoypadButton or event is InputEventJoypadMotion):return false
- if not is_instance_valid(cards.panel) or not cards.panel.is_visible_in_tree() or is_instance_valid(cards.editor):return false
+ if not is_instance_valid(cards.panel) or not cards.panel.is_visible_in_tree():return false
+ if is_instance_valid(cards.editor):
+  var owner_device:=int(cards.panel.get_meta("editor_device",cards.party.main.coop.host_device()))
+  return event.device!=owner_device
  if get_tree().get_first_node_in_group("controller_keyboard"):return false
+ if event is InputEventJoypadMotion and absf(event.axis_value)<.3:_axis_latches.erase(Vector2i(event.device,event.axis))
  var index:=seat_for_device(event.device)
- if index<0:return false # Start remains the explicit join/reconnect action.
+ if index<0:
+  # Unpaired pads can explicitly join, but cannot press the host's focused UI.
+  var coop: Node=cards.party.main.get("coop")
+  if is_instance_valid(coop) and coop.has_method("_input"):coop._input(event)
+  return true
+ var is_host: bool=event.device==cards.party.main.coop.host_device()
  if event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y:
   if not drafts.has(index):begin_edit(index)
   else:finish_edit(index,true)
   return true
- if not drafts.has(index):return false
+ if not drafts.has(index):
+  if event is InputEventJoypadButton and event.pressed:
+   if not is_host and event.button_index in [JOY_BUTTON_A,JOY_BUTTON_START]:
+    begin_edit(index);return true
+   if is_host and event.button_index==JOY_BUTTON_START:
+    var start: Button=cards.panel.find_child("StartParty",true,false)
+    if start and not start.disabled:start.pressed.emit()
+    return true
+  return not is_host
  if event is InputEventJoypadButton and event.pressed:
   match event.button_index:
-   JOY_BUTTON_DPAD_UP:fields[index]=posmod(int(fields[index])-1,field_count())
-   JOY_BUTTON_DPAD_DOWN:fields[index]=posmod(int(fields[index])+1,field_count())
-   JOY_BUTTON_DPAD_LEFT:step(index,-1)
-   JOY_BUTTON_DPAD_RIGHT:step(index,1)
-   JOY_BUTTON_A, JOY_BUTTON_START:finish_edit(index,true)
+   JOY_BUTTON_DPAD_UP:navigate(index,true,-1)
+   JOY_BUTTON_DPAD_DOWN:navigate(index,true,1)
+   JOY_BUTTON_DPAD_LEFT:navigate(index,false,-1)
+   JOY_BUTTON_DPAD_RIGHT:navigate(index,false,1)
+   JOY_BUTTON_A:
+    if name_carets.has(index):name_carets.erase(index)
+    else:finish_edit(index,true)
+   JOY_BUTTON_START:finish_edit(index,true)
+   JOY_BUTTON_LEFT_SHOULDER:
+    if name_carets.has(index):name_delete(index)
+   JOY_BUTTON_RIGHT_SHOULDER:
+    if name_carets.has(index):name_insert(index)
    JOY_BUTTON_B:finish_edit(index,false)
    JOY_BUTTON_X:
-    finish_edit(index,true);cards.edit(index)
+    if name_carets.has(index):name_carets.erase(index)
+    else:name_carets[index]=0
   refresh_card(index)
  elif event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
   var key:=Vector2i(event.device,event.axis)
@@ -55,24 +84,57 @@ func handle_input(event: InputEvent) -> bool:
   elif absf(event.axis_value)>.6 and not _axis_latches.has(key):
    _axis_latches[key]=true
    var direction:=1 if event.axis_value>0 else -1
-   if event.axis==JOY_AXIS_LEFT_Y:fields[index]=posmod(int(fields[index])+direction,field_count())
-   else:step(index,direction)
+   navigate(index,event.axis==JOY_AXIS_LEFT_Y,direction)
    refresh_card(index)
  # Includes releases: no shared A/B action may leak out of a private editor.
  return true
 
+func navigate(index: int,vertical: bool,direction: int):
+ if name_carets.has(index):
+  var value:=str(cards.cards[index].get("name","Player %d" % (index+1)))
+  if value.is_empty():value="A"
+  var caret:=clampi(int(name_carets[index]),0,value.length()-1)
+  if vertical:
+   var at:=LETTERS.find(value[caret])
+   value=value.substr(0,caret)+LETTERS[posmod(at+direction,LETTERS.length())]+value.substr(caret+1)
+   cards.cards[index].name=value;cards.cards[index].name_edited=true
+  else:name_carets[index]=posmod(caret+direction,value.length())
+  cards._render_card(index)
+ elif vertical:fields[index]=posmod(int(fields[index])+direction,field_count())
+ else:step(index,direction)
+
+func name_delete(index: int):
+ var value:=str(cards.cards[index].get("name",""))
+ if value.length()<=1:return
+ var caret:=clampi(int(name_carets[index]),0,value.length()-1)
+ cards.cards[index].name=value.substr(0,caret)+value.substr(caret+1)
+ name_carets[index]=mini(caret,value.length()-2);cards.cards[index].name_edited=true
+
+func name_insert(index: int):
+ var value:=str(cards.cards[index].get("name",""))
+ if value.length()>=18:return
+ var caret:=clampi(int(name_carets[index])+1,0,value.length())
+ cards.cards[index].name=value.substr(0,caret)+"A"+value.substr(caret)
+ name_carets[index]=caret;cards.cards[index].name_edited=true
+
 func field_count() -> int:return 3 if cards.panel.get_meta("racing_format",false) else 2
 
 func begin_edit(index: int):
+ if drafts.has(index):return
+ var id:=str(cards.cards[index].get("id",""))
+ _previous_ready[index]=ready_seats.get(id,false);ready_seats[id]=false
  drafts[index]=cards.cards[index].duplicate(true);fields[index]=0
  refresh_card(index)
 
 func finish_edit(index: int, apply: bool):
  if not drafts.has(index):return
  if str(cards.cards[index].get("id",""))==str(drafts[index].get("id","")):
-  if apply:cards.save_card(index)
-  else:cards.cards[index]=drafts[index]
- drafts.erase(index);fields.erase(index)
+  if apply:
+   cards.save_card(index);ready_seats[str(cards.cards[index].get("id",""))]=true
+  else:
+   cards.cards[index]=drafts[index]
+   ready_seats[str(cards.cards[index].get("id",""))]=_previous_ready.get(index,false)
+ drafts.erase(index);fields.erase(index);name_carets.erase(index);_previous_ready.erase(index)
  cards.refresh()
 
 func step(index: int,direction: int):
@@ -116,7 +178,7 @@ func refresh_card(index: int):
   label.add_theme_font_size_override("font_size",roundi(13*cards.dp));summary.add_child(label)
  var card: Dictionary=cards.cards[index]
  if drafts.has(index) and str(card.get("id",""))!=str(drafts[index].get("id","")):
-  drafts.erase(index);fields.erase(index)
+  drafts.erase(index);fields.erase(index);name_carets.erase(index)
  var editing: bool=drafts.has(index)
  var own: Node=cards.party.main.me() if cards.party.main.has_method("me") else null
  var own_id: String=cards.party._id(own) if own else "1"
@@ -126,11 +188,20 @@ func refresh_card(index: int):
   var field:=posmod(int(fields[index]),field_count())
   var look: Dictionary=card.get("appearance",{})
   var value: String=str(cards.GEAR.item(cards.GEAR.equipped(look,"costume")).get("name","Casual")) if field==0 else str(cards.GEAR.item(cards.GEAR.equipped(look,"head")).get("name","No hat")) if field==1 else cards.RIDES[maxi(0,cards.VEHICLES.find(card.get("vehicle","bike")))]
-  label.text="‹ %s: %s ›\nA ready · B undo · X name" % [["Costume","Hat","Wheels"][field],value]
+  label.text="‹ %s: %s ›\n↑↓ field · A ready · X name" % [["Costume","Hat","Wheels"][field],value]
   label.add_theme_color_override("font_color",Color("f4ce89"))
  else:
-  label.text="Y · Customize your rider"
+  label.text="Y · Customize your rider" if index==seat_for_device(cards.party.main.coop.host_device()) else "A / Y · Customize your rider"
+  if ready_seats.get(str(card.get("id","")),false):label.text="READY · Y to change"
   label.add_theme_color_override("font_color",Color("b6cabd"))
- button.custom_minimum_size.y=(136 if editing else 102)*cards.dp
+ if cards.panel.get_meta("racing_format",false):
+  summary.get_node("WheelsStats").visible=not name_carets.has(index) and card.get("type","")!="open"
+  summary.get_node("VehicleStats").visible=not name_carets.has(index) and card.get("type","")!="open"
+ if editing and name_carets.has(index):
+  var value:=str(card.get("name",""))
+  var caret:=clampi(int(name_carets[index]),0,maxi(0,value.length()-1))
+  label.text="Name: %s[%s]%s\n↑↓ letter · ←→ cursor\nLB delete · RB add · A done" % [value.substr(0,caret),value.substr(caret,1),value.substr(caret+1)]
+ button.custom_minimum_size.y=(176 if editing else 124)*cards.dp
+ if cards.panel.get_meta("racing_format",false):button.custom_minimum_size.y=maxf(button.custom_minimum_size.y,226*cards.dp)
 
 func pending() -> bool:return not drafts.is_empty()

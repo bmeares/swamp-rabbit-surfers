@@ -79,7 +79,9 @@ func prepare_rider(rider: Node, row: Dictionary):
  if rider.party_stats.get("hops",0)!=hops or rider.party_stats.get("turn",0)!=240.0:
   rider.party_stats = {"speed":6.6,"accel":22.0,"turn":240.0,"hops":hops}
  rider.party_stats.speed=6.6
- if pursuit_mode() and row.searcher:rider.party_stats.speed=6.85
+ # A small chase advantage rewards breaking sight instead of endless straight
+ # running, in both the couch pursuit and separate-screen hiding rules.
+ if party.state.kind=="manhunt" and row.searcher:rider.party_stats.speed=7.15
  rider.air_hops_max = int(rider.party_stats.hops)
  if party.state.kind=="manhunt" and row.searcher and float(party.state.playground.headstart)>0: rider.party_locked=true
  # _prepare applies its generic lock after this hook; the speed override also holds searchers.

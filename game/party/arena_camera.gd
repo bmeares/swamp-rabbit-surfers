@@ -85,7 +85,7 @@ func human_riders() -> Array:
 # Both phase and bag position belong to the team; read each team once, while
 # retaining one fit-point pair per human so centroid/pixel weighting is unchanged.
 func _view_data() -> Dictionary:
- var view: Dictionary={"local_count":0,"humans":[],"flying":false,"watch_only":false,"points":[],"targets":[]}
+ var view: Dictionary={"local_count":0,"humans":[],"flying":false,"watch_only":false,"points":[],"targets":[],"race_finished":false,"post_race_rider":null}
  if not is_instance_valid(party) or not party.main or party.state.is_empty(): return view
  var locals: Array=party.main.local_riders()
  view.local_count=locals.size()
@@ -93,6 +93,7 @@ func _view_data() -> Dictionary:
  var phases: Dictionary={}
  var bags: Dictionary={}
  var baseball: bool=party.state.get("kind","")=="baseball"
+ var racing: bool=party.state.get("kind","")=="greenville_race"
  var module: RefCounted=party._game_module() if baseball else null
  var active_batter:=false
  for rider in locals:
@@ -109,11 +110,18 @@ func _view_data() -> Dictionary:
    if target_phase in ["flight","landed"] or info.get("phase","") in ["flight","result"]: view.flying=true
    if target_phase in ["rally","launch"]: active_batter=true
   view.humans.append(rider)
-  entries.append({"id":id,"team":team,"position":rider.global_position,"eliminated":bool(row.get("eliminated",false)),"target_phase":target_phase})
+  entries.append({"id":id,"team":team,"position":rider.global_position,"eliminated":bool(row.get("eliminated",false)),"target_phase":target_phase,"finished":float(row.get("finish",-1))>=0,"finish":float(row.get("finish",-1)),"rider":rider})
+ var racing_live: bool=racing and entries.any(func(entry):return not entry.finished and not entry.eliminated)
+ if racing and not entries.is_empty() and not racing_live and entries.any(func(entry):return entry.finished):
+  view.race_finished=true
+  var first: Dictionary=entries[0]
+  for entry: Dictionary in entries:
+   if entry.finished and (not first.finished or entry.finish<first.finish):first=entry
+  view.post_race_rider=first.rider
  view.watch_only=view.flying and not active_batter
  var seen_targets: Dictionary={}
  for entry: Dictionary in entries:
-  if entry.eliminated or not entry.position.is_finite(): continue
+  if entry.eliminated or not entry.position.is_finite() or (racing_live and entry.finished): continue
   var at: Vector3=entry.position
   if view.flying:
    if not bags.has(entry.team): bags[entry.team]=module.camera_target(entry.id)
@@ -167,6 +175,14 @@ func frame(_dt := 0.0):
 
 func _frame(_dt: float,view: Dictionary):
  if not enabled(): return
+ if view.get("race_finished",false) and is_instance_valid(view.get("post_race_rider")):
+  var rider: Node3D=view.post_race_rider
+  var target: Transform3D=rider.cam_xf
+  if target.is_finite():
+   camera.global_transform=camera.global_transform.interpolate_with(target,1-exp(-_dt*2.4) if _dt>0 else 1.0)
+   camera.fov=lerpf(camera.fov,float(rider.cam_fov),1-exp(-_dt*2.4) if _dt>0 else 1.0)
+   return
+ camera.fov=FOV
  var points: Array=view.points
  if points.is_empty(): return
  var size: Vector2 = party.main.get_viewport().get_visible_rect().size

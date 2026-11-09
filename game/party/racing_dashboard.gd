@@ -7,7 +7,8 @@ const INK=Color("132b2c")
 const PAPER=Color("f6efdc")
 const MINT=Color("79ddc4")
 const GOLD=Color("f4ce76")
-const ITEM_NAMES={"tailwind":"TAILWIND","bubble":"BUBBLE","confetti":"TRAIL POPPER"}
+const RACE_ITEMS=preload("res://party/racing_items.gd")
+const ITEM_NAMES={"tailwind":"TAILWIND","bubble":"BUBBLE","confetti":"TRAIL POPPER","snack":"PICNIC SNACK","jetpack":"JETPACK"}
 var party: Node
 var _round:=-1
 var _phase:=""
@@ -107,13 +108,14 @@ static func shared_layout(area: Rect2,count: int) -> Dictionary:
 func _shared_notice(id: String,row: Dictionary) -> Dictionary:
  var race: Dictionary=row.get("race",{});var elapsed:=float(party.state.get("elapsed",0))
  if float(row.get("finish",-1))>=0:return {"text":"FINISHED · "+_ordinal(_place(id)),"color":GOLD,"urgent":false}
+ if RACE_ITEMS.active(row,elapsed):return {"text":"JETPACK · GUIDED %.1fs"%maxf(0,float(race.jetpack_until)-elapsed),"color":GOLD,"urgent":false}
  if not party._game_module().incoming(id).is_empty():
   return {"text":"POPPER · GUARD ON" if float(row.get("shield",0))>0 else "POPPER · HOP / GUARD","color":Color("92d7ff") if float(row.get("shield",0))>0 else Color("f2b47f"),"urgent":true}
  if float(race.get("wrongway",0))>.7:return {"text":"WRONG WAY","color":Color("f2b47f"),"urgent":true}
  if float(race.get("offtrack",0))>1:return {"text":str(_prompts.get("use",""))+" · RETURN TO ROAD","color":GOLD,"urgent":true}
  if float(race.get("feedback",{}).get("until",-1))>elapsed:
   var feedback:=str(race.feedback.get("kind",""))
-  return {"text":{"hit":"POPPER HIT!","tagged":"TAGGED · BRIEF SLOW","block":"BUBBLE BLOCK!","blocked":"RIVAL BLOCKED","draft":"SLIPSTREAM BOOST","carve":"CLEAN CORNER!","landing":"SMOOTH LANDING!"}.get(feedback,""),"color":Color("92d7ff") if feedback in ["block","blocked"] else GOLD,"urgent":feedback=="tagged"}
+  return {"text":{"hit":"POPPER HIT!","tagged":"TAGGED · BRIEF SLOW","block":"BUBBLE BLOCK!","blocked":"RIVAL BLOCKED","draft":"SLIPSTREAM BOOST","carve":"CLEAN CORNER!","landing":"SMOOTH LANDING!","snack":"SNACK · SLOW CLEARED","jetpack_wait":"JETPACK · LAND TO USE","jetpack_burst":"JETPACK · SHORT BURST"}.get(feedback,""),"color":Color("92d7ff") if feedback in ["block","blocked"] else GOLD,"urgent":feedback=="tagged"}
  if float(row.get("shield",0))>0:return {"text":"GUARD · %.1fs"%float(row.shield),"color":Color("92d7ff"),"urgent":false}
  if float(race.get("recovery_until",0))>elapsed:return {"text":"SAFE RETURN","color":Color("92d7ff"),"urgent":false}
  if float(party.state.get("racing",{}).get("finished_at",-1))>=0:return {"text":"FINISH BEFORE 0:00","color":GOLD,"urgent":true}
@@ -232,12 +234,26 @@ func _icon(at: Vector2,kind: String,radius: float,color: Color):
    draw_line(at+Vector2(-radius,radius*.57),at+Vector2(radius,radius*.57),PAPER,maxf(1.3,radius*.12),true)
    draw_circle(at+Vector2(0,radius*.85),radius*.18,color)
    draw_arc(at+Vector2(0,-radius*.92),radius*.2,PI,TAU,10,color,maxf(1.2,radius*.1),true)
+  "snack":
+   var bread:=PackedVector2Array([at+Vector2(-radius*.85,-radius*.6),at+Vector2(radius*.85,-radius*.6),at+Vector2(radius*.65,radius*.65),at+Vector2(-radius*.65,radius*.65)])
+   draw_colored_polygon(bread,color);draw_line(at+Vector2(-radius*.7,0),at+Vector2(radius*.7,0),MINT,maxf(2,radius*.25),true)
+  "jetpack":
+   for side in [-1,1]:
+    draw_style_box(_jet_icon_box(color),Rect2(at+Vector2(side*radius*.45-radius*.23,-radius*.75),Vector2(radius*.46,radius*1.2)))
+    draw_colored_polygon(PackedVector2Array([at+Vector2(side*radius*.45-radius*.20,radius*.5),at+Vector2(side*radius*.45+radius*.20,radius*.5),at+Vector2(side*radius*.45,radius*1.1)]),Color("ff9e4b"))
+   draw_line(at-Vector2(radius*.35,0),at+Vector2(radius*.35,0),PAPER,maxf(1.5,radius*.15),true)
   "pickup":
    var box:=PackedVector2Array([at+Vector2(0,-radius),at+Vector2(radius,0),at+Vector2(0,radius),at+Vector2(-radius,0)])
    draw_colored_polygon(box,color);_center(at+Vector2(0,radius*.5),"?",maxi(8,roundi(radius*1.5)),INK)
   _:
    draw_arc(at,radius*.68,0,TAU,20,Color(color,.45),1,true)
    draw_line(at-Vector2(radius*.22,0),at+Vector2(radius*.22,0),Color(color,.45),1.5,true)
+
+func _jet_icon_box(color: Color) -> StyleBoxFlat:
+ var key:="jet_"+str(color)
+ if not _styles.has(key):
+  var style:=StyleBoxFlat.new();style.bg_color=color;style.set_corner_radius_all(3);_styles[key]=style
+ return _styles[key]
 
 func _place(id: String) -> int:
  return clampi(int(party.state.roster.get(id,{}).get("race",{}).get("place",1)),1,maxi(1,party.state.roster.size()))
@@ -364,6 +380,7 @@ func _view(view: Dictionary):
  _card(Rect2(footer+Vector2(7,-stack_height-5),Vector2(112 if compact else 172,stack_height)),INK,Color("41645b"),8)
  var speed:=roundi(absf(float(view.rider.speed))*2.236936)
  _text(footer+Vector2(12,-12),"%d mph"%speed,12 if compact else 17,PAPER)
+ var guided:=RACE_ITEMS.active(row,float(party.state.get("elapsed",0)))
  if float(row.get("boost",0))>0:
   # Reduced motion keeps state feedback and suppresses only animated streaks.
   if not _calm:
@@ -371,8 +388,9 @@ func _view(view: Dictionary):
     var y:=area.position.y+area.size.y*(.45+i*.13)
     draw_line(Vector2(area.position.x+4,y+12),Vector2(area.position.x+13,y-12),Color(MINT,.5),2,true)
     draw_line(Vector2(area.end.x-4,y+12),Vector2(area.end.x-13,y-12),Color(MINT,.5),2,true)
-  _text(footer+Vector2(12,-32),"TAILWIND",10,MINT)
-  draw_line(footer+Vector2(78,-35),footer+Vector2(78+25*clampf(float(row.boost)/1.8,0,1),-35),MINT,3,true)
+  _text(footer+Vector2(12,-32),"JETPACK" if guided else "TAILWIND",10,GOLD if guided else MINT)
+  var boost_remaining:=float(row.race.jetpack_until)-float(party.state.elapsed) if guided else float(row.boost)
+  draw_line(footer+Vector2(78,-35),footer+Vector2(78+25*clampf(boost_remaining/(RACE_ITEMS.JET_SECONDS if guided else 1.8),0,1),-35),GOLD if guided else MINT,3,true)
  else:
   var skill: Dictionary=row.get("race",{}).get("skill",{})
   var label:=str(skill.get("label",""))
@@ -407,13 +425,14 @@ func _view(view: Dictionary):
  elif float(row.get("finish",-1))>=0:
   _banner(area,"FINISH · %s PLACE"%_ordinal(place),GOLD,compact)
   _center(Vector2(area.get_center().x,area.position.y+(116 if compact else 154)),"Waiting for racers",10 if compact else 14,Color("b8d4c9"))
+ elif guided:_banner(area,"JETPACK · GUIDING %.1fs"%maxf(0,float(row.race.jetpack_until)-float(party.state.elapsed)),GOLD,compact)
  elif not party._game_module().incoming(str(view.id)).is_empty():
   _banner(area,"POPPER · HOP OR GUARD",Color("f2b47f"),compact)
  elif float(party.state.get("elapsed",10))<1.2:
   _center(area.get_center()+Vector2(0,10),"GO!",46 if compact else 76,MINT)
  elif float(row.get("race",{}).get("feedback",{}).get("until",-1))>float(party.state.get("elapsed",0)):
   var feedback: String=str(row.race.feedback.get("kind",""))
-  _banner(area,{"hit":"POPPER HIT!","tagged":"TAGGED · BRIEF SLOW","block":"BUBBLE BLOCK!","blocked":"RIVAL BLOCKED","draft":"SLIPSTREAM BOOST","carve":"CLEAN CORNER!","landing":"SMOOTH LANDING!"}.get(feedback,""),Color("92d7ff") if feedback in ["block","blocked"] else GOLD,compact)
+  _banner(area,{"hit":"POPPER HIT!","tagged":"TAGGED · BRIEF SLOW","block":"BUBBLE BLOCK!","blocked":"RIVAL BLOCKED","draft":"SLIPSTREAM BOOST","carve":"CLEAN CORNER!","landing":"SMOOTH LANDING!","snack":"SNACK · SLOW CLEARED","jetpack_wait":"JETPACK · LAND TO USE","jetpack_burst":"JETPACK · SHORT BURST"}.get(feedback,""),Color("92d7ff") if feedback in ["block","blocked"] else GOLD,compact)
  elif grace and _finish_window_age<2.2:_banner(area,"FINISH BEFORE 0:00",GOLD,compact)
  elif float(row.get("race",{}).get("wrongway",0))>.7:_banner(area,"WRONG WAY",Color("f2b47f"),compact)
  elif float(row.get("race",{}).get("offtrack",0))>1:_banner(area,str(_prompts.get("use",""))+" · RETURN",GOLD,compact)

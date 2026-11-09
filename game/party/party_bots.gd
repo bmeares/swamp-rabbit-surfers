@@ -192,6 +192,9 @@ func think(rider: Node,dt: float):
    if memory.stuck>.7 and memory.jump<=0:rider.controls.jump=1.0;memory.jump=1.1
    return
   goal=module.bot_goal(str(rider.name),rider)
+  # The accepted bat animation needs its physical wrist to keep facing the tee.
+  # Ordinary approach steering resumes as soon as its short swing completes.
+  if party.state.kind=="baseball" and module.baseball().bot_swinging(str(rider.name)):return
   if party.state.kind=="platform_climb":
    if module.has_method("bot_jump_hint") and module.bot_jump_hint(rider) and float(memory.jump)<=0:
     rider.controls.jump=1.0;memory.jump=.55
@@ -260,9 +263,11 @@ func think(rider: Node,dt: float):
  if party.state.kind in ["trail_sprint","market_relay"] and delta.length()>8 and absf(error)<.5: rider.controls.sprint=1.0
  var steer: float=clampf(error*1.6,-1,1)
  var throttle: float=pace*clampf(1.2-absf(error)*0.5,0.12,1.0)
- if delta.length()<1.0: throttle=0
+ var stop_distance: float=.18 if party.state.kind=="baseball" else 1.0
+ if delta.length()<stop_distance: throttle=0
  if rider.mode=="walk" and party.get("_arena_camera") and party._arena_camera.enabled():
   var direction: Vector3=delta.normalized()*pace
+  if party.state.kind=="baseball" and delta.length()<stop_distance:direction=Vector3.ZERO
   rider.controls.move_right=maxf(direction.x,0); rider.controls.move_left=maxf(-direction.x,0)
   rider.controls.move_forward=maxf(-direction.z,0); rider.controls.move_back=maxf(direction.z,0)
  else:

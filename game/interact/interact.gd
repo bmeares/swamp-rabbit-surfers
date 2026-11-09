@@ -90,7 +90,7 @@ func _physics_process_body(dt):
 	_field_dt += dt
 	var quality: String = str(main.env.quality) if main.env else "High"
 	var field_interval := 0.1 if quality == "Basic" else 0.2 if quality == "Low" else 0.0
-	var competing := competition_active(main)
+	var competing := preload("res://explore/party_pickup.gd").suspended(main)
 	# Wind/foliage are presentation, so Party samples them at most 30 Hz.
 	# Accumulated time preserves decay and gust speed; swimming still runs on
 	# every physics step, as do the actual riders and competitive interactions.
@@ -139,6 +139,7 @@ func st() -> Dictionary:  # this peer's authoritative save (server / offline), e
 	return main.econ.get(multiplayer.get_unique_id(), main.save)
 
 func award(bucks: int, text: String):
+	if preload("res://explore/party_pickup.gd").suspended(main): return
 	var s := st()
 	if main.econ.has(multiplayer.get_unique_id()):
 		s.bucks = int(s.get("bucks", 0)) + bucks

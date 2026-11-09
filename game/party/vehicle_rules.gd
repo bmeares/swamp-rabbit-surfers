@@ -6,15 +6,15 @@ const FOOT := ["soccer","shootout","market_relay","manhunt","crown_chase","bulld
 const FLIGHT := ["jetpack_race","jetpack_battle"]
 const RACE_CHOICES := ["bike","ebike","skates","cart","bmx","scooter","longboard","cargo_bike","trishaw"]
 const RACING := {
- "bike":{"name":"City bike","mode":"bike","speed":16.2,"accel":18.0,"turn":150.0,"hops":2,"hop_scale":1.02,"perk":"Steady handling · two air hops"},
- "ebike":{"name":"E-bike","mode":"ebike","speed":17.3,"accel":12.5,"turn":133.0,"hops":1,"hop_scale":.95,"perk":"Fast straights · brake before tight corners"},
- "skates":{"name":"Skates","mode":"skates","speed":15.4,"accel":22.0,"turn":192.0,"hops":2,"hop_scale":1.12,"perk":"Quick starts · sharp turns · high hops"},
- "cart":{"name":"Soapbox cart","mode":"longboard","speed":16.6,"accel":17.5,"turn":148.0,"hops":1,"hop_scale":1.02,"perk":"Sturdy corners · one big air hop"},
- "bmx":{"name":"BMX","mode":"bmx","speed":15.8,"accel":21.0,"turn":170.0,"hops":3,"hop_scale":1.10,"perk":"Three air hops · take the high line"},
- "scooter":{"name":"Scooter","mode":"scooter","speed":16.0,"accel":20.0,"turn":176.0,"hops":2,"hop_scale":.96,"perk":"Nimble chicanes · quick recovery"},
- "longboard":{"name":"Longboard","mode":"longboard","speed":17.0,"accel":12.0,"turn":138.0,"hops":1,"hop_scale":1.0,"perk":"Fast coasting · plan your braking"},
- "cargo_bike":{"name":"Cargo bike","mode":"cargo_bike","speed":16.1,"accel":16.0,"turn":145.0,"hops":2,"hop_scale":.94,"perk":"Stable frame · forgiving landings"},
- "trishaw":{"name":"Trishaw","mode":"trishaw","speed":15.9,"accel":15.0,"turn":152.0,"hops":1,"hop_scale":.98,"perk":"Heavy but steady · resists bumps"}
+ "bike":{"name":"City bike","mode":"bike","speed":20.25,"accel":20.7,"turn":150.0,"hops":2,"hop_scale":1.02,"perk":"Steady handling · two air hops"},
+ "ebike":{"name":"E-bike","mode":"ebike","speed":21.625,"accel":14.375,"turn":133.0,"hops":1,"hop_scale":.95,"perk":"Fast straights · brake before tight corners"},
+ "skates":{"name":"Skates","mode":"skates","speed":19.25,"accel":25.3,"turn":192.0,"hops":2,"hop_scale":1.12,"perk":"Quick starts · sharp turns · high hops"},
+ "cart":{"name":"Soapbox cart","mode":"longboard","speed":20.75,"accel":20.125,"turn":148.0,"hops":1,"hop_scale":1.02,"perk":"Sturdy corners · one big air hop"},
+ "bmx":{"name":"BMX","mode":"bmx","speed":19.75,"accel":24.15,"turn":170.0,"hops":3,"hop_scale":1.10,"perk":"Three air hops · take the high line"},
+ "scooter":{"name":"Scooter","mode":"scooter","speed":20.0,"accel":23.0,"turn":176.0,"hops":2,"hop_scale":.96,"perk":"Nimble chicanes · quick recovery"},
+ "longboard":{"name":"Longboard","mode":"longboard","speed":21.25,"accel":13.8,"turn":138.0,"hops":1,"hop_scale":1.0,"perk":"Fast coasting · plan your braking"},
+ "cargo_bike":{"name":"Cargo bike","mode":"cargo_bike","speed":20.125,"accel":18.4,"turn":145.0,"hops":2,"hop_scale":.94,"perk":"Stable frame · forgiving landings"},
+ "trishaw":{"name":"Trishaw","mode":"trishaw","speed":19.875,"accel":17.25,"turn":152.0,"hops":1,"hop_scale":.98,"perk":"Heavy but steady · resists bumps"}
 }
 const PERKS := {
  "walk":{"push":1.0,"ram":.8,"threshold":5.5,"duration":1.9,"topple":true,"perk":"Agile on foot"},

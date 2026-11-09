@@ -5,7 +5,8 @@ const ROUTES=preload("res://party/racing_routes.gd")
 const VEHICLES=preload("res://party/vehicle_rules.gd")
 const SKILLS=preload("res://party/racing_skills.gd")
 const HANDLING=preload("res://party/racing_handling.gd")
-const ITEMS:={"tailwind":"Tailwind","bubble":"Bubble guard","confetti":"Trail Popper"}
+const SUPPLIES=preload("res://party/racing_items.gd")
+const ITEMS:=SUPPLIES.NAMES
 const GRACE:=25.0
 const RECOVER_COOLDOWN:=2.0
 const MAX_TRACK_SPEED:=42.0
@@ -27,6 +28,9 @@ var line: Array[Vector3]=[]
 var line_distances: Array[float]=[]
 var _leg_lengths: Array[float]=[]
 var _shot_shape:=SphereShape3D.new()
+var _position_track_id:=0
+var _feature_positions: Array[Vector3]=[]
+var _supply_positions: Array[Vector3]=[]
 
 func _init(owner: Node): party=owner;_shot_shape.radius=.28
 static func start_xz(course: String) -> Vector2: return ROUTES.start_xz(course)
@@ -61,9 +65,26 @@ func _surface(xz: Vector2) -> Vector3:
   var hit: Dictionary=party.main.get_world_3d().direct_space_state.intersect_ray(query)
   if not hit.is_empty() and hit.normal.y>.65 and absf(hit.position.y-at.y)<1.35: at.y=hit.position.y
  return at+Vector3.UP*.12
+func _surface_track() -> Node:
+ if not is_instance_valid(_venue):return null
+ var track: Variant=_venue.get("track")
+ return track if is_instance_valid(track) and track.has_method("surface_y") else null
+func _clear_position_cache():
+ _position_track_id=0;_feature_positions.clear();_supply_positions.clear()
+func _position_cache_ready() -> bool:
+ var track:=_surface_track()
+ var next_id:=0
+ if track and track.get("data") is Dictionary and not track.data.is_empty() and str(track.data.get("course",""))==_course:
+  next_id=track.get_instance_id()
+ if next_id!=_position_track_id:
+  _clear_position_cache();_position_track_id=next_id
+  if next_id!=0:
+   _feature_positions.resize(features.size());_feature_positions.fill(Vector3.INF)
+   _supply_positions.resize(supplies.size());_supply_positions.fill(Vector3.INF)
+ return next_id!=0
 func surface_y(xz: Vector2) -> float:
- if is_instance_valid(_venue) and _venue.get("track")!=null and _venue.track.has_method("surface_y"):
-  return float(_venue.track.surface_y(xz))
+ var track:=_surface_track()
+ if track:return float(track.surface_y(xz))
  var best:=INF;var height:=NAN
  for i in line.size():
   var a:=line[i];var b:=line[(i+1)%line.size()];var edge:=Vector2(b.x-a.x,b.z-a.z)
@@ -127,6 +148,7 @@ func _ensure():
  if party.state.is_empty(): return
  var round_id:=int(party.state.get("round",0));var course:=ROUTES.clean_course(str(party.state.get("course","unity")))
  if _round==round_id and _course==course and not points.is_empty(): return
+ _clear_position_cache()
  _round=round_id;_course=course;points.clear();distances.clear();features.clear();supplies.clear();line.clear();length=0.0
  if _host() and not party.state.has("racing"):
   if not ResourceLoader.exists(TRACK_PATH):return
@@ -177,12 +199,15 @@ func prepare_rider(rider: Node,row: Dictionary):
  rider.party_stats=VEHICLES.race_profile(selected);rider.air_hops_max=int(rider.party_stats.hops)
  if rider.get_node_or_null("PartyRacingHop")==null:
   var hop: Node=preload("res://party/racing_hop_pose.gd").new();hop.name="PartyRacingHop";rider.add_child(hop);hop.setup(self,rider)
+ if rider.get_node_or_null("PartyRaceJetpack")==null:
+  var assist: Node=preload("res://party/racing_jetpack.gd").new();assist.name="PartyRaceJetpack";rider.add_child(assist);assist.setup(self,rider)
  if selected=="cart":
   var lease: Node=rider.get_node_or_null("PartyRaceCart")
   if lease==null:
    lease=load("res://party/cart_visual.gd").new();lease.name="PartyRaceCart";rider.add_child(lease)
    lease.start(rider,party.COLORS[posmod(party.state.roster.keys().find(party._id(rider)),party.COLORS.size())],"racing")
  if is_instance_valid(_venue) and _venue.get("lease")!=null and _venue.lease.has_method("actor"):_venue.lease.actor(rider)
+ preload("res://party/racing_finish.gd").prepare(self,rider,row)
 func build_world():
  _ensure()
  if points.is_empty(): return
@@ -207,6 +232,7 @@ func _recover(id: String,manual:=false) -> bool:
  var retained:=0.0;var actor: Node3D=party._riders().get(id)
  if manual and is_instance_valid(actor):retained=clampf(actor.velocity.dot(forward),0,14)
  row.race.recover_at=float(party._clock);row.race.recoveries+=1;row.race.offtrack=0.0;row.race.pending=true;row.race.expected=at
+ row.race.jetpack_until=0.0
  row.race.tracked=true;row.race.motion_credit=MAX_TRACK_SPEED*.18;row.race.corner_credit=1.0
  row.last=[at.x,at.y,at.z];row.shield=maxf(float(row.get("shield",0)),.6)
  row.race.recovery_until=maxf(float(row.race.get("recovery_until",0)),float(party.state.elapsed)+1.4)
@@ -223,7 +249,12 @@ func action(id: String,which: String) -> bool:
  if which!="use" or str(row.get("item",""))=="" or float(party._clock)<float(row.get("ready",0)): return true
  var actor: Node3D=party._riders().get(id)
  if not is_instance_valid(actor): return true
+ if SUPPLIES.active(row,float(party.state.elapsed)):return true
  if str(row.item)=="confetti" and party.state.racing.get("shots",[]).size()>=6:return true
+ if str(row.item)=="jetpack":
+  var ground:=surface_y(Vector2(actor.global_position.x,actor.global_position.z))
+  if not is_finite(ground) or actor.global_position.y-ground>1.2 or actor.global_position.y-ground<-.5:
+   _notice(id,"jetpack_wait");return true
  var item:=str(row.item);row.item="";row.ready=float(party._clock)+.6;row.race.item_seq+=1
  row.race.items_used=mini(1000,int(row.race.get("items_used",0))+1)
  match item:
@@ -231,6 +262,20 @@ func action(id: String,which: String) -> bool:
   "bubble": row.shield=maxf(float(row.get("shield",0)),3.0);row.race.bubble_until=float(party.state.elapsed)+3.0;_event("guard",id,actor.global_position,.8)
   "confetti":
    _fire_pop(id,actor)
+  "snack":
+   row.slow=0.0;row.boost=maxf(float(row.get("boost",0)),1.1);row.race.boosts=mini(1000,int(row.race.get("boosts",0))+1)
+   _notice(id,"snack");_event("snack",id,actor.global_position,.65)
+  "jetpack":
+   var now:=float(party.state.elapsed)
+   if SUPPLIES.eligible(party.state.roster,id,length,now):
+    row.race.jetpack_start=now;row.race.jetpack_until=now+SUPPLIES.JET_SECONDS
+    row.race.jetpack_origin=float(row.race.cursor);row.race.jetpack_ready=now+SUPPLIES.JET_COOLDOWN
+    row.race.jetpack_last=float(row.race.cursor);row.race.jetpack_stall=0.0
+    row.race.jetpack_seq=int(row.race.get("jetpack_seq",0))+1;row.race.jetpacks_used=int(row.race.get("jetpacks_used",0))+1
+    row.slow=0.0;row.shield=maxf(float(row.get("shield",0)),SUPPLIES.JET_SECONDS);row.boost=maxf(float(row.get("boost",0)),SUPPLIES.JET_SECONDS)
+    _event("jetpack",id,actor.global_position)
+   else:
+    row.boost=maxf(float(row.get("boost",0)),1.8);_notice(id,"jetpack_burst");_event("boost",id,actor.global_position)
  return true
 func _fire_pop(id: String,actor: Node3D):
  var forward: Vector3=-actor.global_basis.z;forward.y=0;forward=forward.normalized()
@@ -339,30 +384,52 @@ func _pickups(id: String,at: Vector3):
  for index in supplies.size():
   var key:=str(index)
   if float(row.race.pickup_ready.get(key,0))>float(party._clock) or at.distance_to(supply_position(index))>2.6:continue
-  var cycle: Array=["tailwind","bubble","confetti"]
-  var place:=0
-  for other: String in party.state.roster:
-   if float(party.state.roster[other].get("race",{}).get("progress",0))>float(row.race.progress):place+=1
-  if place>=maxi(1,party.state.roster.size()/2):cycle=["tailwind","tailwind","confetti","confetti","bubble"]
-  var choice:=posmod(int(row.race.item_seq)+index+int(party.state.round)+posmod(id.hash(),cycle.size()),cycle.size())
-  row.item=cycle[choice]
+  row.item=SUPPLIES.choose(party.state.roster,id,length,float(party.state.elapsed),int(row.race.item_seq)+index+int(party.state.round))
   row.race.pickups=mini(1000,int(row.race.get("pickups",0))+1)
   row.race.pickup_ready[key]=float(party._clock)+8.0;row.race.item_seq+=1;_event("pickup",id,at,.65)
   return
 func _features(id: String,actor: Node3D):
  var row: Dictionary=party.state.roster[id]
  for i in features.size():
-  var feature: Dictionary=features[i];var at: Vector3=feature_position(i)
   if float(row.race.feature_ready.get(str(i),0))>float(party._clock):continue
+  var feature: Dictionary=features[i];var at: Vector3=feature_position(i)
   var delta:=actor.global_position-at
   if Vector2(delta.x,delta.z).length()>3.2 or delta.y<-.8 or delta.y>2.3:continue
+  if str(feature.get("kind","boost"))=="jump":
+   var forward:=direction(int(feature.gate));var side:=forward.cross(Vector3.UP)
+   if absf(delta.dot(side))>1.6 or absf(delta.dot(forward))>2.0 or SUPPLIES.active(row,float(party.state.elapsed)):continue
+   if not actor.has_method("grounded"):continue
+   var grounded: bool=actor.grounded() if actor.is_multiplayer_authority() else actor.motion_hint.y>.5
+   if not grounded:continue
+   row.race.feature_ready[str(i)]=float(party._clock)+3
+   party._effect(id,"trampoline",at,Vector2.ZERO,"8.6");_event("jump",id,at,.7)
+   continue
   row.race.feature_ready[str(i)]=float(party._clock)+3
   row.boost=maxf(float(row.get("boost",0)),1.2);row.race.boosts=mini(1000,int(row.race.get("boosts",0))+1);_event("boost",id,at,.7)
+func _jetpack_tick(id: String,row: Dictionary,_actor: Node3D,dt:=1.0/60.0):
+ var now:=float(party.state.elapsed)
+ if not SUPPLIES.active(row,now):return
+ if not bool(row.race.tracked) or row.race.pending:
+  row.race.jetpack_until=now;return
+ var moved:=float(row.race.cursor)-float(row.race.get("jetpack_last",row.race.cursor))
+ row.race.jetpack_last=float(row.race.cursor)
+ row.race.jetpack_stall=float(row.race.get("jetpack_stall",0))+dt if moved<.02 and now-float(row.race.jetpack_start)>.5 else 0.0
+ if float(row.race.jetpack_stall)>.4:row.race.jetpack_until=now;return
+ if float(row.race.cursor)-float(row.race.get("jetpack_origin",row.race.cursor))>SUPPLIES.JET_DISTANCE or SUPPLIES.leader_gap(party.state.roster,id)<12 or length*ROUTES.LAPS-float(row.race.cursor)<25:
+  row.race.jetpack_until=minf(float(row.race.jetpack_until),now+.55)
+ row.shield=maxf(float(row.get("shield",0)),maxf(0,float(row.race.jetpack_until)-now))
+ row.slow=0.0
 func feature_position(index: int) -> Vector3:
+ # These eight course positions are fixed by the immutable physical road.
+ # Pre-venue centreline estimates stay uncached; a new road owns new samples.
+ var cached:=_position_cache_ready()
+ if cached and _feature_positions[index].is_finite():return _feature_positions[index]
  var feature: Dictionary=features[index]
  var at: Vector3=points[feature.gate]+direction(int(feature.gate)).cross(Vector3.UP)*float(feature.get("lane",0))
  var y:=surface_y(Vector2(at.x,at.z))
- if is_finite(y):at.y=y
+ if is_finite(y):
+  at.y=y
+  if cached:_feature_positions[index]=at
  return at
 func cut_position(cut: Dictionary,distance: float) -> Vector3:
  var t:=clampf(distance/float(cut.span),0,1)
@@ -378,10 +445,14 @@ func landmark_ahead(cursor: float) -> Dictionary:
   if ahead<distance and ahead<65:distance=ahead;best={"name":cut.name,"distance":ahead}
  return best
 func supply_position(index: int) -> Vector3:
+ var cached:=_position_cache_ready()
+ if cached and _supply_positions[index].is_finite():return _supply_positions[index]
  var gate:=supplies[index];var lane: float=[-2.6,2.6,2.6,-2.6][index%4]
  var at:=points[gate]+direction(gate).cross(Vector3.UP)*lane
  var y:=surface_y(Vector2(at.x,at.z))
- if is_finite(y):at.y=y
+ if is_finite(y):
+  at.y=y
+  if cached:_supply_positions[index]=at
  return at
 func _lap_time(row: Dictionary,at: float):
  var duration:=maxf(0,at-float(row.race.get("lap_started",0)))
@@ -458,6 +529,7 @@ func tick(dt: float,riders: Dictionary):
   var previous:=Vector3(row.last[0],row.last[1],row.last[2]) if row.get("last",[]).size()==3 else at
   var furthest:=float(row.race.get("furthest",0))
   var progress:=_advance(row,previous,at,dt)
+  _jetpack_tick(id,row,actor,dt)
   SKILLS.tick(self,id,actor,riders,dt,progress)
   row.race.offtrack=0.0 if row.race.tracked else float(row.race.offtrack)+dt
   row.race.wrongway=minf(2,float(row.race.wrongway)+dt) if float(progress.new)<float(progress.old)-.02 else maxf(0,float(row.race.wrongway)-dt*2)

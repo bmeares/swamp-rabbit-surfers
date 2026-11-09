@@ -417,7 +417,7 @@ func buff_rows() -> Array:
 func _process(dt: float):
 	var m := main()
 	if m == null: return
-	if preload("res://party/input_guard.gd").competition_active(m):
+	if preload("res://explore/party_pickup.gd").suspended(m):
 		if _party_clock < 0.0: _party_clock = float(m.clock)
 		if is_instance_valid(_toast): _toast.hide()
 		_last_pos = Vector3.INF
@@ -577,6 +577,7 @@ func magnet_claim(id: String, radius: float):
 	var peer := multiplayer.get_remote_sender_id()
 	if peer == 0: peer = multiplayer.get_unique_id()
 	var m := main()
+	if preload("res://explore/party_pickup.gd").suspended(m): return
 	var player = m.players.get_node_or_null(str(peer))
 	var tokens = life.rabbit_tokens
 	if player == null or not m.econ.has(peer) or tokens == null: return

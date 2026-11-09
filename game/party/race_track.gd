@@ -5,7 +5,7 @@ const ROUTES=preload("res://party/racing_routes.gd")
 const LAYER:=16384
 const WIDTH:=12.0
 const CLEARANCE:=.42
-const FENCE_HEIGHT:=2.6
+const FENCE_HEIGHT:=12.0
 const CELL:=24.0
 var data: Dictionary={}
 var center: Array[Vector3]=[]
@@ -40,6 +40,12 @@ static func profile(party: Node,course: String) -> Dictionary:
 			for step: int in [-1,1]:
 				var j:=posmod(i+step,planar.size())
 				heights[j]=maxf(heights[j],heights[i]-planar[i].distance_to(planar[j])*.12)
+	# Smooth road-wide rollers are part of the authoritative road itself.
+	# They lift above the terrain envelope; every peer uses these same heights.
+	var planar_total:=ROUTES.length(planar);var walked:=0.0
+	for i in planar.size():
+		heights[i]+=ROUTES.hill_height(course,walked/planar_total)
+		walked+=planar[i].distance_to(planar[(i+1)%planar.size()])
 	var points: Array[Vector3]=[];var cumulative: Array[float]=[0.0];var total:=0.0
 	for i in planar.size():points.append(Vector3(planar[i].x,heights[i],planar[i].y))
 	for i in points.size():
@@ -63,12 +69,12 @@ static func valid(value: Dictionary) -> bool:
 		var distance: float=points[i].distance_to(points[(i+1)%points.size()])
 		if distance<.05 or distance>5.0:return false
 		total+=distance
-	if not value.get("riding_lanes",[]) is Array or value.get("riding_lanes",[]).size()>3:return false
+	if not value.get("riding_lanes",[]) is Array or value.get("riding_lanes",[]).size()>6:return false
 	for lane: Variant in value.get("riding_lanes",[]):
 		if not lane is Dictionary:return false
 		for key in ["start","span","lane","half_width","height"]:
 			if not (lane.get(key) is float or lane.get(key) is int) or not is_finite(float(lane[key])):return false
-		if float(lane.start)<0 or float(lane.start)>=total or float(lane.span)<24 or float(lane.span)>40 or absf(float(lane.lane))>3.3 or absf(float(lane.lane))<3.0 or float(lane.half_width)!=2.5 or float(lane.height)<0 or float(lane.height)>.9:return false
+		if float(lane.start)<0 or float(lane.start)>=total or float(lane.span)<24 or float(lane.span)>40 or absf(float(lane.lane))>3.3 or absf(float(lane.lane))<3.0 or float(lane.half_width)!=2.5 or float(lane.height)<0 or float(lane.height)>1.65:return false
 	return absf(total-float(value.length))<.05
 
 func setup(value: Dictionary) -> bool:
@@ -183,7 +189,7 @@ func _build():
 			for p: Vector3 in [a,b,b+Vector3.UP*FENCE_HEIGHT,a,b+Vector3.UP*FENCE_HEIGHT,a+Vector3.UP*FENCE_HEIGHT]:fence_faces.append(p)
 			# A few calm horizontal rails show the full containment height;
 			# no alpha-scissor chainlink grid to shimmer in small split views.
-			for height: float in [.90,1.80,FENCE_HEIGHT]:
+			for height: float in [.90,2.6,5.5,8.5,FENCE_HEIGHT]:
 				for p: Vector3 in [a+Vector3.UP*(height-.05),b+Vector3.UP*(height-.05),b+Vector3.UP*height,a+Vector3.UP*(height-.05),b+Vector3.UP*height,a+Vector3.UP*height]:fences.add_vertex(p)
 			var inward: Vector3=(center[i]-a).normalized()*.19
 			var inward_next: Vector3=(center[j]-b).normalized()*.19
@@ -202,4 +208,10 @@ func _build():
 	road_material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_visual(road,"RaceAsphalt",road_material);_body(drive_faces,"RaceRoadCollision")
 	_visual(edge,"ContinuousWhiteEdges",_material(Color("f6edd0")))
-	_visual(fences,"ThreeVisibleSafetyRails",_material(Color("5a8471")));_body(fence_faces,"ContinuousRaceFence")
+	var fence_material:=_material(Color("5a8471"))
+	fence_material.distance_fade_mode=BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	fence_material.distance_fade_min_distance=90.0;fence_material.distance_fade_max_distance=55.0
+	fence_material.disable_receive_shadows=true
+	var fence_visual:=_visual(fences,"VisibleTallCourseFencing",fence_material)
+	fence_visual.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_body(fence_faces,"ContinuousRaceFence")

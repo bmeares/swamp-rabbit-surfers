@@ -94,6 +94,7 @@ func tick(dt: float,riders: Dictionary):
    state.bump_seq=int(state.get("bump_seq",0))+1
    var contact: Vector3=(aa.at+bb.at)*.5+Vector3.UP*.8
    state.bump_at_world=[contact.x,contact.y,contact.z];state.bump_strength=clampf(strength/12,.25,1)
+   state.bump_direction=[push.x,0.0,push.y];state.bump_team=int(scorer.get("team",0))
  for id: String in samples.keys():
   if not riders.has(id):reset(id)
  for key: String in cooldown.keys():

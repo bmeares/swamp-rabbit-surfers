@@ -17,6 +17,7 @@ var cards: Array = []
 var buttons: Array[Button] = []
 var dp := 1.0
 var portraits: Node
+var vehicle_previews: Node
 var editor: Control
 var _editing := -1
 var wardrobe: Control
@@ -43,6 +44,7 @@ func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, pa
  toolbar.add_theme_constant_override("h_separation",roundi(8*dp))
  toolbar.add_theme_constant_override("v_separation",roundi(8*dp))
  var heading:=Label.new()
+ heading.name="CrewHeading"
  heading.text="Your crew"
  parent.add_child(heading)
  parent.add_child(toolbar)
@@ -92,6 +94,9 @@ func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, pa
  portraits=load("res://party/lobby_portraits.gd").new()
  portraits.process_mode=Node.PROCESS_MODE_ALWAYS
  panel.add_child(portraits)
+ vehicle_previews=load("res://party/vehicle_preview.gd").new()
+ vehicle_previews.process_mode=Node.PROCESS_MODE_ALWAYS
+ panel.add_child(vehicle_previews)
  for index in 6:
   var button:=Button.new()
   button.name="Participant%d" % (index+1)
@@ -101,7 +106,12 @@ func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, pa
   button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
   button.add_theme_font_size_override("font_size",roundi(16*dp))
   button.add_theme_color_override("font_color",party.COLORS[index])
-  button.pressed.connect(func(): edit(index))
+  button.pressed.connect(func():
+   var controls: Node=party.get_node_or_null("/root/ControllerUI")
+   if controls and controls.pad_active and is_instance_valid(seat_controls) and cards[index].get("type","")=="human":
+    var own_index: int=seat_controls.seat_for_device(party.main.coop.host_device())
+    if own_index>=0:seat_controls.begin_edit(own_index)
+   else:edit(index))
   grid.add_child(button)
   buttons.append(button)
   var content:=HBoxContainer.new()
@@ -125,7 +135,7 @@ func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, pa
   summary.mouse_filter=Control.MOUSE_FILTER_IGNORE
   summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL
   summary.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-  summary.add_theme_constant_override("separation",roundi(2*dp))
+  summary.add_theme_constant_override("separation",roundi(1*dp))
   content.add_child(summary)
   for name in ["Name","Ride"]:
    var label:=Label.new()
@@ -137,6 +147,22 @@ func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, pa
    label.add_theme_font_size_override("font_size",roundi((18 if name=="Name" else 14)*dp))
    label.add_theme_color_override("font_color",party.COLORS[index] if name=="Name" else Color("dfd2bd"))
    summary.add_child(label)
+  var wheels:=TextureRect.new();wheels.name="WheelsPreview"
+  wheels.custom_minimum_size=Vector2(0,58)*dp;wheels.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+  wheels.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;wheels.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  var wheel_row:=HBoxContainer.new();wheel_row.name="WheelsRow"
+  wheel_row.add_theme_constant_override("separation",roundi(2*dp));summary.add_child(wheel_row)
+  for direction in [-1,1]:
+   var arrow:=Button.new();arrow.name="PreviousRide" if direction<0 else "NextRide"
+   arrow.text="‹" if direction<0 else "›";arrow.custom_minimum_size=Vector2(32,44)*dp
+   arrow.tooltip_text="Previous vehicle" if direction<0 else "Next vehicle"
+   arrow.pressed.connect(func():cycle_ride(index,direction))
+   wheel_row.add_child(arrow)
+  wheel_row.add_child(wheels);wheel_row.move_child(wheels,1);wheels.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  var stats:=Label.new();stats.name="WheelsStats";stats.add_theme_font_size_override("font_size",roundi(13*dp))
+  stats.mouse_filter=Control.MOUSE_FILTER_IGNORE;stats.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+  summary.add_child(stats)
+  var bars: Control=load("res://party/vehicle_stats.gd").new();summary.add_child(bars);bars.setup("bike",dp,true)
  var prior: Array=party._last_config.get("participants",[])
  cards=prior.duplicate(true)
  seat_controls=load("res://party/lobby_seats.gd").new()
@@ -203,9 +229,10 @@ func refresh():
   card.type="human"
   card.id=human.id
   if joined:
+   card.erase("name_edited")
    var profile: Dictionary=_saved_profiles.get(str(human.id),{})
-   card.vehicle=profile.get("vehicle",card.get("vehicle","bike"))
-   card.build=profile.get("build",card.get("build","balanced"))
+   card.vehicle=profile.get("vehicle",party._last_config.get("vehicle","bike"))
+   card.build=profile.get("build",party._last_config.get("build","balanced"))
   if not card.get("name_edited",false): card.name=human.name
   if joined or not card.get("appearance_edited",false):
    card.appearance=PLAYER.normalize(human.appearance)
@@ -218,6 +245,7 @@ func refresh():
  cpu_toggle.text="Remove CPUs" if cpu_count>0 else "Add opponent"
  cpu_toggle.disabled=humans.size()>=6 or not party._authority()
  roster_note.text="%d player%s · %d CPU%s · Select a rider for %s" % [humans.size(),"" if humans.size()==1 else "s",cpu_count,"" if cpu_count==1 else "s","name, look and wheels" if panel.get_meta("racing_format",false) else "name and costume"]
+ roster_note.visible=not panel.get_meta("racing_format",false)
  var full:=humans.size()+cpu_count>=6
  panel.find_child("AddCPU",true,false).disabled=full or not party._authority()
  var shown_open:=false
@@ -263,10 +291,24 @@ func _render_card(index: int):
   var assignments: Dictionary=load("res://party/greenville_cup.gd").assign(roster)
   team_name="Blue" if int(assignments.get(str(card.get("id","")),0))==0 else "Gold"
  var costume: Dictionary=GEAR.item(GEAR.equipped(look,"costume"))
- summary.get_node("Ride").text=(RIDES[ride_index]+" · "+str(load("res://party/vehicle_rules.gd").race_profile(VEHICLES[ride_index]).hops)+" hops" if panel.get_meta("racing_format",false) else team_name+" · "+str(costume.get("name","Casual"))) if kind!="open" else "Press Start · Up to six players"
+ summary.get_node("Ride").text=(RIDES[ride_index] if panel.get_meta("racing_format",false) else team_name+" · "+str(costume.get("name","Casual"))) if kind!="open" else "Press Start · Up to six players"
+ var racing: bool=panel.get_meta("racing_format",false)
+ var wheels: TextureRect=summary.get_node("WheelsRow/WheelsPreview")
+ var stats: Label=summary.get_node("WheelsStats")
+ wheels.visible=racing and kind!="open";stats.visible=wheels.visible
+ summary.get_node("WheelsRow").visible=wheels.visible
+ var bars: Control=summary.get_node("VehicleStats")
+ bars.visible=wheels.visible
+ if bars.visible:bars.set_vehicle(str(card.get("vehicle","bike")))
+ for arrow in summary.get_node("WheelsRow").get_children():
+  if arrow is Button:arrow.disabled=buttons[index].disabled
+ if wheels.visible:
+  vehicle_previews.request(wheels,str(card.get("vehicle","bike")))
+  stats.text=load("res://party/vehicle_picker.gd").stat_line(str(card.get("vehicle","bike")))
  var portrait: TextureRect=buttons[index].get_node("Content/Portrait")
  portrait.visible=kind!="open"
- if kind!="open": portraits.request(portrait,look)
+ if kind!="open": portraits.request(portrait,look,true)
+ portrait.custom_minimum_size=Vector2(64,112)*dp
 
  var style:=StyleBoxFlat.new()
  style.bg_color=Color("173c32") if kind=="human" else Color("263a40") if kind=="bot" else Color("13231e")
@@ -277,6 +319,13 @@ func _render_card(index: int):
  buttons[index].tooltip_text="Choose your name, costume, hat and ride" if kind!="open" else "Open seat · Join with a controller or select to add a CPU"
  buttons[index].set_meta("participant",card)
  if is_instance_valid(seat_controls):seat_controls.refresh_card(index)
+
+func cycle_ride(index: int,direction: int):
+ if buttons[index].disabled or cards[index].get("type","")=="open":return
+ var selected:=VEHICLES.find(str(cards[index].get("vehicle","bike")))
+ cards[index].vehicle=VEHICLES[posmod(selected+direction,VEHICLES.size())]
+ if not seat_controls.drafts.has(index):save_card(index)
+ _render_card(index)
 
 func save_card(index: int):
  var edited: Dictionary=cards[index]
@@ -315,15 +364,20 @@ func _choice(parent: Control, label_text: String, node_name: String, labels: Arr
  for text in labels: choice.add_item(str(text))
  choice.selected=maxi(0,selected)
  row.add_child(choice)
+ choice.hide()
+ var picker=load("res://party/lobby_choice.gd").new()
+ row.add_child(picker);picker.setup(choice,dp)
  parent.add_child(row)
  return choice
 
 func edit(index: int):
  if editor: return
+ if seat_controls.pending():return
  var own: Node=party.main.me() if party.main.has_method("me") else null
  var own_id: String=party._id(own) if own else "1"
  if cards[index].get("type","")=="human" and str(cards[index].get("id","")).is_valid_int() and str(cards[index].id)!=own_id: return
  _editing=index
+ panel.set_meta("editor_device",party.main.coop.host_device() if party.main.get("coop") else -1)
  var card: Dictionary=cards[index].duplicate(true)
  var look:=PLAYER.normalize(card.get("appearance",{}))
  if not look.has("gear"): look.gear={}
@@ -362,27 +416,28 @@ func edit(index: int):
   if entry.hat!="": look.gear.head=entry.hat
   look.outfit=entry.outfit
   for i in hats.size():
-   if hats[i].id==entry.hat: hat.select(i)
+   if hats[i].id==entry.hat: hat.select(i);hat.item_selected.emit(i)
   refresh_preview.call())
  hat.item_selected.connect(func(choice):
   look.gear.erase("head")
   if hats[choice].id!="": look.gear.head=hats[choice].id
   refresh_preview.call())
  refresh_preview.call()
- var ride: OptionButton
+ var ride: Control
  if panel.get_meta("racing_format",false):
-  ride=_choice(fields,"Your wheels","Ride",RIDES,VEHICLES.find(card.get("vehicle","bike")))
-  var stats:=Label.new();stats.name="VehicleStats";stats.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;fields.add_child(stats)
-  var refresh_ride:=func():
-   var profile: Dictionary=load("res://party/vehicle_rules.gd").race_profile(VEHICLES[ride.selected])
-   stats.text="%d mph top speed · %d air hops\n%s" % [roundi(float(profile.speed)*2.23694),int(profile.hops),str(profile.perk)]
-  ride.item_selected.connect(func(_value): refresh_ride.call());refresh_ride.call()
+  ride=load("res://party/vehicle_picker.gd").new()
+  ride.name="Ride";fields.add_child(ride)
+  ride.setup(vehicle_previews,dp,str(card.get("vehicle","bike")))
+  ride.name="Ride"
  var type: OptionButton
  var difficulty: OptionButton
  if card.type!="human":
   type=_choice(fields,"Seat","Type",["Open seat","CPU player"],1 if card.type=="bot" else 0)
   difficulty=_choice(fields,"CPU difficulty","Difficulty",["Easy","Normal","Hard"],DIFFICULTIES.find(card.get("difficulty","normal")));difficulty.disabled=type.selected==0
-  type.item_selected.connect(func(choice): difficulty.disabled=choice==0)
+  difficulty.get_parent().get_node("DifficultyPicker").refresh()
+  type.item_selected.connect(func(choice):
+   difficulty.disabled=choice==0
+   difficulty.get_parent().get_node("DifficultyPicker").refresh())
  var appearance:=Button.new();appearance.name="Wardrobe";appearance.text="More looks · Face, hair and outfits";appearance.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;appearance.custom_minimum_size.y=46*dp;fields.add_child(appearance)
  appearance.pressed.connect(func():
   if is_instance_valid(wardrobe): return
@@ -406,7 +461,7 @@ func edit(index: int):
   var edited: Dictionary=card.duplicate(true)
   if card.type!="human": edited.type="bot" if type.selected==1 else "open";edited.difficulty=DIFFICULTIES[difficulty.selected]
   edited.name=PROFILES.clean(name_input.text,"Player %d" % (index+1) if edited.type=="human" else load("res://party/party_bots.gd").NAMES[index]);edited.name_edited=true
-  edited.vehicle=VEHICLES[ride.selected] if is_instance_valid(ride) else card.get("vehicle","bike");edited.build="balanced";edited.appearance=PLAYER.normalize(look);edited.appearance_edited=true
+  edited.vehicle=ride.vehicle() if is_instance_valid(ride) else card.get("vehicle","bike");edited.build="balanced";edited.appearance=PLAYER.normalize(look);edited.appearance_edited=true
   if cards[index].get("type","")!="human" or cards[index].get("id","")==card.get("id",""):
    cards[index]=edited
    var key: String=str(edited.id) if str(edited.id).begins_with("local") or str(edited.id).begins_with("bot") else "1" if str(edited.id)==own_id else ""

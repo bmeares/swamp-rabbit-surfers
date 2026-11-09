@@ -458,6 +458,7 @@ func cancel_party_setup():
 	if begin_pending or me() != null: return
 	competitive_party()._close_menu()
 	get_tree().paused = false
+	if coop and coop.has_method("suspend_party"): coop.suspend_party()
 	_restore_party_context()
 	menus.show_title()
 
@@ -506,10 +507,13 @@ func _enter_party_session(context: Dictionary = {}):
 	if party_session: return
 	_party_save_context = context if not context.is_empty() else party_context()
 	party_session = true
+	var crew := local_coop()
+	if crew and crew.has_method("resume_party"): crew.resume_party()
 	if env: env.refresh_session_profile()
 	save = {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": "casual", "free_play": true}
 	econ.clear()
 	_save_t = 0.0
+	sync_party_world()
 
 func _restore_party_context():
 	if not party_session: return
@@ -522,9 +526,11 @@ func _restore_party_context():
 	if env: env.refresh_session_profile()
 	_save_t = 0.0
 	msg = ""
+	sync_party_world()
 
 func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (net.gd _on_joined) waits for its replicated rider
 	if begin_pending: return
+	if not party_session and coop and coop.has_method("discard_suspended_party"): coop.discard_suspended_party()
 	begin_pending = true
 	_loading_started_ms=Time.get_ticks_msec()
 	_loading_stage_started_ms=_loading_started_ms
@@ -715,7 +721,9 @@ func to_title():
 		lifestyle.end_story_concert()
 		if lifestyle.inside: lifestyle.leave()
 	save_time()
-	if coop: coop.leave_all()  # b48: local co-op riders go home with the session
+	if coop:
+		if party_session and coop.has_method("suspend_party"): coop.suspend_party()
+		else: coop.leave_all()
 	var p := me()
 	if p:
 		p.free()
@@ -1317,6 +1325,8 @@ func wear(o: String):
 
 @rpc("authority", "call_local", "reliable")
 func set_save(s: Dictionary, text: String):
+	# Late exploration awards cannot replace a Party profile or its live outfit.
+	if preload("res://explore/party_pickup.gd").suspended(self): return
 	save = s
 	msg = text
 	if not party_session:
@@ -1442,6 +1452,7 @@ func _now() -> float:
 	return clock
 
 func _award(id: int, bucks: int, text: String):
+	if preload("res://explore/party_pickup.gd").suspended(self): return
 	econ[id].bucks += bucks
 	set_save.rpc_id(id, econ[id], text)
 
@@ -2139,6 +2150,9 @@ func fantasy_venue() -> bool:
 	return is_instance_valid(party) and party.engaged() and str(party.state.get("venue",{}).get("theme","greenville"))!="greenville"
 
 func sync_party_world() -> bool:
+	preload("res://explore/party_pickup.gd").sync_currency(self)
+	var coin := get_node_or_null("World/springer_street_tunnel/pickup")
+	if coin: coin.visible = not preload("res://explore/party_pickup.gd").suspended(self) and "springer_tunnel" not in save.get("found", [])
 	var lease:=get_node_or_null("FantasyWorldLease")
 	return lease.sync() if lease else fantasy_venue()
 
@@ -2151,7 +2165,7 @@ func _physics_process_body(dt):
 	sync_party_world()
 	clock += dt
 	_keep_in_focus(dt)
-	if is_instance_valid(party) and not party.state.is_empty(): return
+	if party_session or (is_instance_valid(party) and not party.state.is_empty()): return
 	if freecam:
 		_fly_cam(dt)
 	if not multiplayer.is_server():
@@ -2556,7 +2570,7 @@ func _process_body(_dt: float):
 				ap.play(c, 0.3)
 	var coin := get_node_or_null("World/springer_street_tunnel/pickup")
 	if coin:
-		coin.visible = "springer_tunnel" not in save.get("found", [])
+		coin.visible = not preload("res://explore/party_pickup.gd").suspended(self) and "springer_tunnel" not in save.get("found", [])
 		coin.rotation.y += _dt * 3
 	var near_shop: bool = p != null and _flat(p.global_position, counter()) < SHOP_RADIUS
 	if not near_shop: shop.set_meta("dismissed", false)

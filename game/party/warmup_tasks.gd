@@ -5,7 +5,7 @@ const TASKS:={
  "soccer":[["pass_hits","Pass"],["shot_hits","Power shot"]],
  "platform_climb":[["pump","Pump"],["gold_landings","Gold landing"]],
  "shootout":[["shot_seq","Fire"],["points","Tag"]],
- "baseball":[["rally_hits","Clean hit"],["launches","Launch"]],
+ "baseball":[["launches","Bat a ball"],["points","Break cover or tag"]],
  "greenville_race":[["pickups","Collect item"],["earned_boosts","Earn boost"]],
  "manhunt":[["points","Score"]]
 }
@@ -13,7 +13,7 @@ const GUIDES:={
  "soccer":"Beside the ball: tap {fire} for a pass. Hold, then release for a power shot.",
  "platform_climb":"Press {jump} as you touch a trampoline to pump. Steer onto the gold pad.",
  "shootout":"Aim the crosshair at a rival and press {fire}. Move around cover to find a clear shot.",
- "baseball":"Follow your team's bag and swing with {fire}. In LAUNCH, look up or down with {look} to aim; swing on green.",
+ "baseball":"Swing at your team's ball with {fire}. Aim with {look}: low to break cover (+1), loft to tag riders (+3). Keep moving!",
  "greenville_race":"Tap {jump} for a short hop; hold for height. Brake into bends; draft and land facing forward for boost.",
  "manhunt":"Runners: reach a new lit refuge. Hunter: catch a runner. Everyone takes a turn."
 }

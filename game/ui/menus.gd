@@ -1715,7 +1715,7 @@ func _party_controls_text(competition: Node) -> String:
 	var kind: String=str(competition.state.get("kind","")) if competition else ""
 	match kind:
 		"soccer":text+="\n%s: tap to pass; hold and release for a power shot\n%s: dive to defend" % [fire,prompts.key("bell")]
-		"baseball":text+="\n%s: swing the bat\nFollow the moving bag, trade hits, then time the final launch." % fire
+		"baseball":text+="\n%s: swing the bat\nAim low to break rival cover (+1); loft baseballs to tag opponents (+3). Dodge incoming shots; swings are unlimited." % fire
 		"platform_climb":text+="\nLand on gold and bump rivals away. Jump near landing for extra height.\nGold landing +1; air bump +1; ring-out bonus +2. Gold stays for 4s; one claim each."
 		"shootout":text+="\n%s: fire foam darts\nAim with the crosshair, move between cover and tag the other team." % fire
 		"greenville_race":text+="\n%s: use your item\n%s: return to the course\nRelease forward to coast; pull back to brake. Draft behind rivals and land facing forward." % [fire,prompts.key("use")]

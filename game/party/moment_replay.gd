@@ -2,7 +2,10 @@ extends Node3D
 # Local visual-only footage; guest clips may add the authoritative scored ball
 # endpoint to local rider poses. No live body, score or gameplay camera is
 # rewound, and no recorded clip or rider bones cross the network.
-const MAX_SECONDS:=2.4
+const MAX_SECONDS:=6.0
+const PLAYBACK_RATE:=.55
+const LEAD_HOLD:=.35
+const END_HOLD:=.65
 var party: Node
 var _frames: Array=[]
 var _copies: Dictionary={}
@@ -52,8 +55,8 @@ func begin(clip: Dictionary):
    if not sample is Dictionary or not sample.get("transform") is Transform3D or not sample.transform.is_finite():return
  _frames=incoming.slice(0,18)
  _interval=clampf(float(clip.get("interval",.14)),.08,.3)
- _playback_seconds=minf(MAX_SECONDS-.18,(_frames.size()-1)*_interval)
- _duration=_playback_seconds+.18
+ _playback_seconds=minf(MAX_SECONDS-LEAD_HOLD-END_HOLD,(_frames.size()-1)*_interval/PLAYBACK_RATE)
+ _duration=_playback_seconds+LEAD_HOLD+END_HOLD
  _actor=str(clip.get("actor",""));_kind=str(clip.get("kind",""));_time=0
  var riders: Dictionary=party._riders()
  for id in _frames[0].riders:
@@ -111,7 +114,7 @@ func _process(dt: float):
  if not is_instance_valid(party) or party.state.get("phase","")!="results" or is_instance_valid(party.panel):finish();return
  _time+=dt
  if _time>=_duration:finish();return
- var sample:=clampf(_time/maxf(.001,_playback_seconds),0,1)*float(_frames.size()-1)
+ var sample:=clampf((_time-LEAD_HOLD)/maxf(.001,_playback_seconds),0,1)*float(_frames.size()-1)
  var index:=mini(int(sample),_frames.size()-2);var blend:=sample-index
  var left: Dictionary=_frames[index];var right: Dictionary=_frames[index+1]
  var center:=Vector3.ZERO;var count:=0

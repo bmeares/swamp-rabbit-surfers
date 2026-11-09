@@ -13,9 +13,9 @@ const WIDTHS := {"unity":12.0,"downtown":12.0,"falls":12.0}
 # velocity AND curvature. The physical ribbon, fences and scoring all receive
 # this same centre line; there is no suggested slalom over a straight collider.
 const SEQUENCES := {
- "unity":[{"name":"Riverbank esses","start":270.0,"span":108.0,"sweep":7.0},{"name":"Reedy weave","start":410.0,"span":104.0,"sweep":-6.5},{"name":"Park return","start":695.0,"span":120.0,"sweep":7.5}],
- "downtown":[{"name":"Main Street chicane","start":17.0,"span":92.0,"sweep":4.0},{"name":"McBee esses","start":183.0,"span":114.0,"sweep":-4.8},{"name":"Peace Center sweep","start":651.0,"span":102.0,"sweep":4.8}],
- "falls":[{"name":"Ballpark weave","start":20.0,"span":88.0,"sweep":5.0},{"name":"District 356 esses","start":195.0,"span":112.0,"sweep":-5.8},{"name":"Augusta chicane","start":407.0,"span":68.0,"sweep":3.3}]
+ "unity":[{"name":"Riverbank esses","start":270.0,"span":108.0,"sweep":9.0},{"name":"Reedy weave","start":410.0,"span":104.0,"sweep":-8.0},{"name":"Park return","start":695.0,"span":120.0,"sweep":9.5}],
+ "downtown":[{"name":"Main Street chicane","start":17.0,"span":92.0,"sweep":5.4},{"name":"McBee esses","start":183.0,"span":114.0,"sweep":-6.2},{"name":"Peace Center sweep","start":651.0,"span":102.0,"sweep":6.4}],
+ "falls":[{"name":"Ballpark weave","start":20.0,"span":88.0,"sweep":6.0},{"name":"District 356 esses","start":195.0,"span":112.0,"sweep":-6.8},{"name":"Augusta chicane","start":407.0,"span":68.0,"sweep":3.3}]
 }
 const TURN_ANCHORS := {
  "unity":[{"at":Vector2(-830.3,-499.3),"name":"Unity bridge turn"},{"at":Vector2(-1152.2,-798.8),"name":"Reedy return"}],
@@ -123,6 +123,8 @@ static func feature_indices(count: int,course: String) -> Array[Dictionary]:
  var result: Array[Dictionary]=[]
  var fractions: Array={"unity":[.23,.69],"downtown":[.16,.61],"falls":[.35,.78]}.get(clean_course(course),[.22,.67])
  for i in fractions.size():result.append({"gate":clampi(roundi(count*float(fractions[i])),2,maxi(2,count-3)),"kind":"boost","lane":-2.6 if i%2==0 else 2.6})
+ var kickers: Array={"unity":[.18,.78],"downtown":[.44,.77],"falls":[.53,.80]}[clean_course(course)]
+ for i in kickers.size():result.append({"gate":clampi(roundi(count*float(kickers[i])),2,maxi(2,count-3)),"kind":"jump","lane":2.6 if i%2==0 else -2.6})
  return result
 
 static func sections(course: String) -> Array:
@@ -152,7 +154,7 @@ static func skill_cuts(course: String,points: Array[Vector3],cumulative: Array[f
 
 static func riding_lanes(course: String,points: Array[Vector3],cumulative: Array[float],length: float) -> Array:
  var result: Array=[]
- var seeds: Array={"unity":[.18,.68],"downtown":[],"falls":[.28]}.get(course,[])
+ var seeds: Array={"unity":[.18,.53,.78],"downtown":[.16,.44,.77],"falls":[.22,.53,.80]}.get(course,[])
  for n in seeds.size():
   var best:=-1;var cost:=INF
   for i in points.size():
@@ -166,5 +168,19 @@ static func riding_lanes(course: String,points: Array[Vector3],cumulative: Array
    var candidate:=distance+bend*.8
    if candidate<cost:cost=candidate;best=i
   if best>=0:
-   result.append({"start":float(cumulative[best]),"span":30.0 if course=="unity" else 34.0,"lane":3.2 if n%2==0 else -3.2,"half_width":2.5,"height":.62 if course=="unity" else .85,"name":"River roller" if course=="unity" else "Stadium hop"})
+   result.append({"start":float(cumulative[best]),"span":30.0 if course=="unity" else 34.0,"lane":3.2 if n%2==0 else -3.2,"half_width":2.5,"height":1.35 if n%2==0 else 1.6,"name":"River roller" if course=="unity" else "Stadium hop"})
  return result
+
+# An elevation rhythm rather than a repeated sawtooth: broad climb, linked
+# roller, then a shorter approach. Zero slope at each end keeps seams smooth.
+static func hill_height(course: String,fraction: float) -> float:
+ var hills: Array={
+  "unity":[[.12,.15,3.4],[.43,.18,4.2],[.76,.14,3.1]],
+  "downtown":[[.08,.18,3.1],[.40,.19,3.8],[.75,.16,2.8]],
+  "falls":[[.12,.20,3.0],[.43,.22,3.6],[.76,.17,2.8]]
+ }.get(clean_course(course),[])
+ var height:=0.0
+ for hill: Array in hills:
+  var t:=clampf((fraction-float(hill[0]))/float(hill[1]),0,1)
+  height+=float(hill[2])*pow(sin(PI*t),2)
+ return height

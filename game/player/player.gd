@@ -1505,6 +1505,14 @@ func _drive(dt):
 		if mode != "walk" and mode != "jetpack":
 			_steer_s = move_toward(_steer_s, steer, STEER_EASE * dt)
 			steer = _steer_s
+	var race_guided := false
+	if party_stats.get("racing",false):
+		var assist := get_node_or_null("PartyRaceJetpack")
+		if assist:
+			var guided: Dictionary = assist.controls(m,throttle,steer,dt)
+			if not guided.is_empty():
+				m=guided.drive; throttle=guided.throttle; steer=guided.steer
+				race_guided=bool(guided.get("guided",false))
 	# world-content round (Bennett: "Shift = sprint on the bike too"): on foot and on wheels (bike, ebike, skates,
 	# trishaw) Shift / L3 gives extra speed while stamina lasts; wheels drain it a little slower
 	var ready := sprint_ready()
@@ -1526,7 +1534,7 @@ func _drive(dt):
 	# Airborne riders carry launch momentum through sprint release or exhausted stamina.
 	if floor and mode in ROLLING.MODES:
 		speed = ROLLING.step(speed, throttle, top, m.accel, get_floor_normal() if is_on_floor() else Vector3.UP, -global_basis.z, dt, mode)
-	elif floor or mode == "jetpack" or absf(target) > absf(speed):
+	elif floor or mode == "jetpack" or absf(target) > absf(speed) or bool(party_stats.get("bounce_bump", false)):
 		speed = move_toward(speed, target, drive_acceleration(mode, m.accel, throttle, speed, target) * dt)
 	if air_tricks and not floor and not arena_walk:  # trick park (content/mission_arena.gd): steering in the air spins the rider, not the line
 		air_spin += deg_to_rad(AIR_SPIN_RATE) * steer * dt
@@ -1538,7 +1546,7 @@ func _drive(dt):
 	var vy: float = velocity.y - gravity_acceleration() * dt
 	# b40: coyote time (Jump just after running off an edge is still a ground jump) and a jump buffer (Jump pressed just
 	# before touchdown, with no ear hop left, jumps on landing). Not on the jetpack, where Space is the thruster.
-	var jump_pressed := _ijp("jump") and not indoors and not bool(party_stats.get("stationary",false))
+	var jump_pressed := _ijp("jump") and not indoors and not bool(party_stats.get("stationary",false)) and not race_guided
 	if jump_pressed and _pump_trampoline_jump():
 		vy = velocity.y-gravity_acceleration()*dt
 		jump_pressed = false
@@ -1547,7 +1555,7 @@ func _drive(dt):
 		# normal air hop/coyote/buffer path below is unchanged.
 		jump_pressed = false
 		_jump_buf = 0.0
-	if indoors or bool(party_stats.get("stationary",false)): _jump_buf = 0.0
+	if indoors or race_guided or bool(party_stats.get("stationary",false)): _jump_buf = 0.0
 	var feel_jump: bool = FEEL_ON and mode != "jetpack"
 	if floor:
 		_coyote = COYOTE
@@ -1646,7 +1654,7 @@ func _drive(dt):
 		if floor and vy <= .0:
 			_bounce_air_control=false
 		else:
-			_bounce_horizontal=_bounce_horizontal.move_toward(Vector2(velocity.x,velocity.z),dt*17.0)
+			_bounce_horizontal=_bounce_horizontal.move_toward(Vector2(velocity.x,velocity.z),dt*clampf(float(party_stats.get("bounce_steer_accel",17.0)),17.0,30.0))
 			velocity.x=_bounce_horizontal.x;velocity.z=_bounce_horizontal.y
 	_falls_hole_collision_exception(dt)
 	contact.carry(dt)
@@ -1980,6 +1988,7 @@ func _canopy_arm_calm(pivot: Vector3, dir: Vector3, arm: float, dt: float) -> fl
 
 func _follow_cam(dt: float, off := Vector3.ZERO):
 	if preload("res://party/spectator_view.gd").apply(self): return
+	if preload("res://party/racing_finish.gd").apply_camera(self,dt): return
 	if preload("res://party/launch_camera.gd").apply(self,dt): return
 	var first_person: bool = not get_meta("party_bot",false) and (indoors or (FEEL.first_person() and mode != "plane"))
 	var mounted := not indoors and mode in preload("res://player/first_person_visual.gd").MOUNTED
@@ -2337,7 +2346,7 @@ func _animate(dt):
 	# The standing idle left shoulders beside the lens and hands off the bars.
 	if mode in ["bike","ebike","cargo_bike","trishaw"] and clip=="idle": clip="coast"
 	if sprinting and mode == "walk" and gait_speed > 4.9:
-		clip = "sprint" if rider_anim and rider_anim.has_animation("sprint") else "run"
+		clip = "sprint" if rider_anim and rider_anim.has_animation("motion/sprint") else "run"
 	if rider_anim:
 		rider_anim.speed_scale = 1.35 if sprinting and mode != "walk" else 1.0  # a faster cadence on wheels
 	if mode == "jetpack" and not is_on_floor():
@@ -2374,11 +2383,14 @@ func _animate(dt):
 	var jump_pose: Dictionary = _jump_motion.update(dt, mode == "walk" and hold_clip == "" and trick_kind == "" and not parked, animation_grounded, animation_vy, gait_speed)
 	if not jump_pose.is_empty(): clip = jump_pose.clip
 	if rider_anim and rider_anim.has_animation(clip) and rider_anim.current_animation != clip and not (clip == "jump" and rider_anim.assigned_animation == "jump"):
+		var gait_phase := preload("res://player/locomotion.gd").transition_phase(rider_anim, clip)
 		rider_anim.play(clip, float(jump_pose.get("blend",0.2)))
+		preload("res://player/locomotion.gd").restore_phase(rider_anim, clip, gait_phase)
 		var la: AnimationPlayer = rider_anim_lod1
 		if la and la.has_animation(clip):
 			la.get_animation(clip).loop_mode = rider_anim.get_animation(clip).loop_mode
 			la.play(clip, float(jump_pose.get("blend",0.2)))
+			preload("res://player/locomotion.gd").restore_phase(la, clip, gait_phase)
 	if rider_anim_lod1 and rider_anim: rider_anim_lod1.speed_scale = rider_anim.speed_scale
 	_jump_motion.apply(jump_pose, rider_anim, rider_anim_lod1)
 	animate_trick(dt)

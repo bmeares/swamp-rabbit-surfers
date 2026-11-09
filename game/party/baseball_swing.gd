@@ -103,7 +103,7 @@ func predict_swing(elapsed: float) -> bool:
  var game: Dictionary=state.get("longball",{})
  var now:=Time.get_ticks_msec()
  if state.get("kind","")!="baseball" or state.get("phase","")!="playing" or state.get("circuit_paused",false) or get_tree().paused:return false
- if row.is_empty() or row.get("eliminated",false) or game.get("phase","") not in ["rally","launch"] or rider.party_locked or rider.knock_t>0:return false
+ if row.is_empty() or row.get("eliminated",false) or game.get("phase","")!="attack" or rider.party_locked or rider.knock_t>0:return false
  if now<_prediction_ready_ms or elapsed<float(row.get("swing_ready",0)) or not _prediction.is_empty():return false
  _prediction={"round":int(state.get("round",-1)),"heat":int(game.get("heat",0)),"phase":str(game.get("phase","")),"at":elapsed,"seq":int(row.get("swing_seq",0))+1,"authority_at":float(row.get("swing_at",-99)),"expires":now+1000}
  _prediction_ready_ms=now+roundi(LENGTH*1000)

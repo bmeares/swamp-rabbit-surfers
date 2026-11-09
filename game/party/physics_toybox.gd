@@ -132,8 +132,10 @@ func _make_body(id: String,row: Dictionary) -> RigidBody3D:
   var box_shape:=BoxShape3D.new(); box_shape.size=size; shape.shape=box_shape
  prop.add_child(ART.toy_model(kind,radius,size,Color.from_string(str(row.get("color","ef9e58")),Color.CORAL))); prop.add_child(shape)
  var physics:=PhysicsMaterial.new(); physics.bounce=float(row.get("bounce",.3)); physics.friction=.6; prop.physics_material_override=physics
- prop.freeze=true; add_child(prop); _bodies[id]=prop
  prop.position=_vec(row.get("at")); prop.rotation=_vec(row.get("rotation"))
+ # Enter physics at the actual spawn transform. Moving a newly registered
+ # frozen kinematic proxy from origin can sweep through other new props.
+ prop.freeze=true; add_child(prop); _bodies[id]=prop
  return prop
 func remove_prop(id: String):
  if not authoritative(): return

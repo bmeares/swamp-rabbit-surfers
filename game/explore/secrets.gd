@@ -106,6 +106,7 @@ func commit(s: Dictionary, text := ""):
 			FileAccess.open(main.SAVE, FileAccess.WRITE).store_string(JSON.stringify(main.save))
 
 func pay(bucks: int, text: String):
+	if PARTY.suspended(main): return
 	var s := st()
 	s.bucks = int(s.get("bucks", 0)) + bucks
 	commit(s, text)
@@ -119,7 +120,7 @@ func toast(kicker: String, title: String, line := "", secs := 3.6):
 	if ex and ex.has_method("show_toast") and ex.toast: ex.show_toast(kicker, title, line, secs)
 
 func can_collect(p: Node3D) -> bool:
-	if preload("res://party/input_guard.gd").competition_active(main): return false
+	if PARTY.suspended(main): return false
 	if p == null or main.travel_pending or main.begin_pending or get_tree().paused: return false
 	if main.menus == null or main.menus.title_ui != null or ControllerUI.blocks_gameplay(): return false
 	if p.get("mode") == "plane" or (main.lifestyle and main.lifestyle.inside): return false
@@ -266,8 +267,12 @@ func extras() -> Dictionary:  # the small counters for the collection screen
 
 # --- per frame ---------------------------------------------------------------------------------------------
 
+func sync_party_visibility():
+	if is_instance_valid(_daily_node): _daily_node.visible = not PARTY.suspended(main)
+
 func _process(dt: float):
 	_t += dt
+	sync_party_visibility()
 	var p: Node3D = main.me()
 	prompt = ""
 	_prompt_action = Callable()
@@ -275,7 +280,7 @@ func _process(dt: float):
 	if _unpark and not main.travel_pending:
 		_unpark = false
 		p.parked = false
-	if preload("res://party/input_guard.gd").competition_active(main):
+	if PARTY.suspended(main):
 		return
 	if not look.is_empty():
 		_pan(p, dt)
@@ -473,6 +478,9 @@ func daily_found() -> bool:
 	return str(state().daily.get("date", "")) == daily_key() and bool(state().daily.get("found", false))
 
 func _daily(p: Node3D, ok: bool):
+	if PARTY.suspended(main):
+		sync_party_visibility()
+		return
 	var key := daily_key()
 	if key != _daily_key:
 		_daily_key = key
@@ -502,6 +510,7 @@ func _daily(p: Node3D, ok: bool):
 			break
 
 func collect_daily():
+	if PARTY.suspended(main) or daily_found(): return
 	var g := state()
 	var key := daily_key()
 	var prev := str(g.daily.get("date", ""))

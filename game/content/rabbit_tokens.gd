@@ -70,6 +70,7 @@ func position_for(token: Dictionary, refresh := false) -> Vector3:
 
 func _can_collect() -> bool:
 	var main = life.main
+	if PARTY.suspended(main): return false
 	var player = main.me()
 	if player == null or life.inside or get_tree().paused or main.travel_pending or main.begin_pending: return false
 	if main.menus.title_ui != null or ControllerUI.blocks_gameplay(): return false
@@ -78,11 +79,14 @@ func _can_collect() -> bool:
 	if ix and ix.explore and ix.explore.photo and ix.explore.photo.active: return false
 	return true
 
+func sync_party_visibility() -> bool:
+	var active := is_instance_valid(life) and is_instance_valid(life.main) and _can_collect()
+	visible = active
+	return active
+
 func _process(dt: float):
 	elapsed += dt
-	var active := _can_collect()
-	visible = active
-	if not active: return
+	if not sync_party_visibility(): return
 	for id in visuals:
 		var coin: Node3D = visuals[id]
 		coin.rotation.y = elapsed * 1.3
@@ -129,7 +133,7 @@ static func can_reach(player_at: Vector3, ground_at: Vector3) -> bool:
 
 @rpc("any_peer", "call_local", "reliable")
 func claim(id: String):
-	if not multiplayer.is_server(): return
+	if not multiplayer.is_server() or PARTY.suspended(life.main): return
 	var peer := multiplayer.get_remote_sender_id()
 	if peer == 0: peer = multiplayer.get_unique_id()
 	_claim_for(peer, id, life.main.players.get_node_or_null(str(peer)))
@@ -137,6 +141,9 @@ func claim(id: String):
 # b52 COLLECT: the claim body; `player` is the rider that reached the token (a local co-op rider pays into peer's save)
 func _claim_for(peer: int, id: String, player) -> bool:
 	var main = life.main
+	# Check again at the authoritative mutation, including remote/queued claims.
+	# A client may have sent this while its previous Story scene was still visible.
+	if PARTY.suspended(main): return false
 	if player == null or not main.econ.has(peer): return false
 	# Local menu/photo/travel state is authoritative for the host's own avatar.
 	if peer == multiplayer.get_unique_id() and not _can_collect(): return false
@@ -163,6 +170,7 @@ func _claim_for(peer: int, id: String, player) -> bool:
 	return true
 
 func nearest_hint(player_at: Vector3) -> String:
+	if PARTY.suspended(life.main): return ""
 	var left := remaining()
 	if left == 0: return "Rabbit radar · all %d treasures discovered!" % tokens.size()
 	var nearest := Vector2.INF

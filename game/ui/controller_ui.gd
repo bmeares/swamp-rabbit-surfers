@@ -475,6 +475,13 @@ func _slider_repeat(dt: float):
 
 func _input(e: InputEvent):
 	var owned_screen := screen()
+	# Route seat input before shared focus, including guest A/B and stick input.
+	# Node input order must never decide whose rider a controller edits.
+	if owned_screen and owned_screen.name == "PartyGames":
+		var crew = owned_screen.get_meta("participant_cards", null)
+		if crew and is_instance_valid(crew.seat_controls) and crew.seat_controls.handle_input(e):
+			get_viewport().set_input_as_handled()
+			return
 	# A text-entry overlay keeps the underlying guest's exclusive controller.
 	if owned_screen and owned_screen.is_in_group("controller_keyboard"):
 		var wardrobe := get_tree().get_first_node_in_group("coop_wardrobe")

@@ -38,6 +38,7 @@ const SAVE_EVERY := 30.0
 
 var main: Node
 var members: Array = []       # {index, device, rider, slot, save, earned, view, cam, tag, note, dirty, far_t}
+var _party_suspended := false # Keep paired seats on the title without live riders or Story rewards.
 var shared := false
 var _party_view := -1 # -1 preference, 0 split race/option, 1 compact arena
 var _party_replay := false # A separate results viewport owns the world render.
@@ -167,6 +168,7 @@ func _joy_connection_changed(device: int, connected: bool):
 func _exit_tree():
 	_release_party_view_leases()
 	_party_replay = false
+	for member in members: _drop_actions(int(member.index))
 	if _root3d_off:
 		var viewport := get_viewport()
 		if viewport:
@@ -311,7 +313,7 @@ func refresh_input_bindings():
 	for action in InputMap.get_actions():
 		if not String(action).begins_with("ui_"): Input.action_release(action)
 	for member in members:
-		_make_actions(int(member.index), 2147483647 if member.get("disconnected", false) else int(member.device))
+		_make_actions(int(member.index), 2147483647 if _party_suspended or member.get("disconnected", false) else int(member.device))
 
 # Consuming an event does not clear Input's already updated polled gameplay actions.
 func _release_gameplay(e: InputEvent, prefix: String = ""):
@@ -375,7 +377,11 @@ func join_connected_party():
 		if device!=host_device():join(device,0)
 
 func join(device: int, slot: int) -> Dictionary:
-	if device < 0 or device == host_device() or why_not() != "" or device in members.map(func(m): return m.device): return {}
+	if device < 0 or device == host_device(): return {}
+	# Opening exploration's explicit join flow starts a fresh Story crew.
+	# The Party roster otherwise stays paired until Party resumes.
+	if _party_suspended and not _party_join(): discard_suspended_party()
+	if why_not() != "" or device in members.map(func(m): return m.device): return {}
 	# Direct programmatic joins keep the existing host-zero convention if no pad has claimed P1.
 	if host_device() < 0:
 		if device == 0: return {}
@@ -535,12 +541,7 @@ func leave(index: int):
 			if pending.is_empty(): get_tree().remove_meta("coop_pending")
 			else: get_tree().set_meta("coop_pending", pending)
 		_save_member(m)
-		if is_instance_valid(m.rider): m.rider.queue_free()
-		if m.get("cam") and is_instance_valid(m.cam): m.cam.queue_free()
-		if m.get("view") and is_instance_valid(m.view.box): m.view.box.queue_free()
-		if _patches.has(index):
-			if is_instance_valid(_patches[index]): _patches[index].queue_free()
-			_patches.erase(index)
+		_despawn_member(m)
 		_drop_actions(index)
 		members.erase(m)
 		if main and main.me(): main.msg = "Player %d left. See you next ride!" % index
@@ -556,6 +557,56 @@ func leave_all():
 	if is_instance_valid(guest_wardrobe): _close_guest_wardrobe()
 	for m in members.duplicate(): leave(m.index)
 	if get_tree() and get_tree().has_meta("coop_pending"): get_tree().remove_meta("coop_pending")
+	_party_suspended = false
+
+func _despawn_member(member: Dictionary):
+	if is_instance_valid(member.rider):
+		member.rider.set_physics_process(false)
+		member.rider.queue_free()
+	if member.get("cam") and is_instance_valid(member.cam): member.cam.queue_free()
+	if member.get("view") and is_instance_valid(member.view.box): member.view.box.queue_free()
+	if _patches.has(int(member.index)):
+		if is_instance_valid(_patches[member.index]): _patches[member.index].queue_free()
+		_patches.erase(member.index)
+	member.rider = null
+	for key in ["cam", "view", "tag"]: member.erase(key)
+	member.far_t = 0.0
+
+func suspend_party():
+	# Runtime ownership only: never persist device IDs or keep physical riders
+	# behind the title. Disconnect events continue to protect each reserved seat.
+	_party_suspended = true
+	_wardrobe_queue.clear()
+	if is_instance_valid(guest_wardrobe): _close_guest_wardrobe()
+	close_join()
+	_choosers.clear()
+	_joy_axis_armed.clear()
+	_end()
+	for member in members: _despawn_member(member)
+	if get_tree().has_meta("coop_pending"): get_tree().remove_meta("coop_pending")
+	_p1_last = Vector3.INF
+	_shared_fresh = true
+	_host_prev.clear()
+	refresh_input_bindings()
+	_publish_pads()
+	_refresh_toast()
+
+func resume_party():
+	if not _party_suspended: return
+	_party_suspended = false
+	var pending: Array = []
+	for member in members:
+		if not _pending_device_connected(int(member.device)): member.disconnected = true
+		pending.append({"device":member.device, "slot":member.slot, "appearance":member.appearance})
+	if not pending.is_empty(): get_tree().set_meta("coop_pending", pending)
+	_sync_t = 0.0
+	refresh_input_bindings()
+	_publish_pads()
+
+func discard_suspended_party():
+	# Choosing Story is an explicit mode change. Party-only seats must not
+	# auto-spawn into it or write a previously attached Story slot.
+	if _party_suspended: leave_all()
 
 func _end():
 	# Keep P1 ownership when the last guest leaves.
@@ -564,6 +615,8 @@ func _end():
 	_split_fx(false)
 	if is_instance_valid(_p1_tag): _p1_tag.queue_free()
 	if is_instance_valid(_pill_layer): _pill_layer.queue_free()
+	_p1_tag = null
+	_pill_layer = null
 	var p1: Node = main.me() if main else null
 	if p1 and p1.cam: p1._cam_fresh = true
 
@@ -571,6 +624,7 @@ func _end():
 
 func open_join(host: Control) -> Control:
 	if host == null: return null
+	if _party_suspended and not _party_join(): discard_suspended_party()
 	close_join()
 	var shade := Control.new()
 	shade.name = "LocalCoopJoin"
@@ -744,7 +798,7 @@ func _reconnect_member(event: InputEvent) -> bool:
 	var previous_device: int = member.device
 	member.device = device
 	member.disconnected = false
-	_make_actions(member.index, device)
+	_make_actions(member.index, 2147483647 if _party_suspended else device)
 	# A title/loading join is restored later by device, so the queued crew
 	# must follow the replacement rather than resurrecting an old controller.
 	for entry: Dictionary in get_tree().get_meta("coop_pending", []):
@@ -966,7 +1020,7 @@ func _process(dt: float):
 		_sync_t = 1.0
 		_narrow_p1()
 	_tick_drop_in()
-	if members.is_empty() or main == null: return
+	if members.is_empty() or main == null or _party_suspended: return
 	if online():
 		leave_all()
 		main.msg = "Local co-op ended: online play has one rider per device."
@@ -990,7 +1044,7 @@ func _process(dt: float):
 		save_profiles()
 
 func _physics_process(dt: float):
-	if members.is_empty() or main == null: return
+	if members.is_empty() or main == null or _party_suspended: return
 	var p1: Node3D = main.me()
 	if p1 == null: return
 	var at := p1.global_position
@@ -1618,6 +1672,7 @@ func powerup_count(rider: Node, key: String, host_count: int) -> int:
 	return host_count
 
 func _share():
+	if _party_suspended: return
 	if _host_prev.is_empty():
 		_snapshot()
 		return
@@ -1655,7 +1710,7 @@ func _share():
 	_snapshot()
 
 func _save_member(m: Dictionary):
-	if main and bool(main.get("party_session")): return
+	if _party_suspended or (main and bool(main.get("party_session"))): return
 	if m.slot <= 0 or m.save.is_empty() or not m.dirty: return
 	var path := "user://slot_%d.json" % m.slot
 	if path == main.SAVE: return
@@ -1665,6 +1720,6 @@ func _save_member(m: Dictionary):
 		m.dirty = false
 
 func save_profiles():
-	if main and bool(main.get("party_session")): return
+	if _party_suspended or (main and bool(main.get("party_session"))): return
 	_share()
 	for m in members: _save_member(m)

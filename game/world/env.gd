@@ -486,7 +486,7 @@ var _party_auto_fx := false
 
 func party_auto_profile() -> bool:
 	var main:=get_node_or_null("/root/Main")
-	return steam_deck() and quality=="Ultra" and render_resolution=="Auto" and main!=null and bool(main.get("party_session"))
+	return steam_deck() and quality in ["High","Ultra"] and render_resolution=="Auto" and main!=null and bool(main.get("party_session"))
 
 func refresh_session_profile():
 	var policy := get_node_or_null("PartyRenderPolicy")

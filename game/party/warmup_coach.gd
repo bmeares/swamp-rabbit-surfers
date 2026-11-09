@@ -15,7 +15,7 @@ const TIPS:={
  "platform_climb":"Gold: one claim each; contest it for 4s · Bump rivals away · Jump on landing for extra height",
  "shootout":"Aim with the crosshair · Tag the other team · Use cover · Most team tags wins",
  "greenville_race":"Follow the road · Draft behind a rider · Hop and land facing forward",
- "baseball":"Follow the bag · Trade clean hits · Find your launch angle",
+ "baseball":"Bat your team's baseball · Break cover +1 · Tag rivals +3 · Dodge incoming shots",
  "manhunt":"Learn the alleys · Use cover and change direction"
 }
 func _ready():

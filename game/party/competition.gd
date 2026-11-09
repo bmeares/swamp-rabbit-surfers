@@ -15,8 +15,8 @@ const RACE_RING_LIFT := 1.4
 const MAX_PLAYERS := 6
 const FAIRGROUND := ["balloon_pop"]
 const CIRCUIT := PLAYLIST.KINDS
-const STAGE_NAMES := {"trail_sprint":"Swamp Rabbit Trail Ride","market_relay":"Main Street Market Relay","hot_potato":"Hot Potato","delivery_disaster":"Delivery Disaster","cart_race":"Shopping Cart Downhill","race":"Ring race","bumper":"Rooftop bumper bikes","shootout":"Unity Park Foam Tag","ctf":"Capture the flag","soccer":"Unity Park Soccer","jetpack_race":"Sky Treasure","jetpack_battle":"Jetpack toy battle","manhunt":"Downtown After Dark","crown_chase":"Crown Scramble","bulldog":"Sharks & Minnows","cornhole":"Cornhole","balloon_pop":"Balloon Pop","platform_climb":"Bounce Bump","baseball":"Fluor Field Launch Off","rabbit_rally":"Rabbit Rally · 3 laps","greenville_race":"Greenville Cup Racing"}
-const STAGE_GOALS := {"trail_sprint":"Race from Unity Park into Falls Park · Stay on the trail","market_relay":"Carry picnic baskets around the market route · Deliver for your team","hot_potato":"Grab, throw and pass the ticking potato · Avoid the blast!","delivery_disaster":"Carry or throw cargo into your colored delivery zone","cart_race":"Ride the downhill gates · Bump, hop and reach the finish","race":"Follow the rings in order · First to finish wins","bumper":"Dodge holes and the sweeper · Grab items · Last rider wins","shootout":"Tag the other team · Use cover · Most team tags wins","ctf":"Bring the rival flag into your colored home zone","soccer":"Score more goals · Kick into the rival net","jetpack_race":"Any hoop counts · Gold scores 3 · Hover and explore","jetpack_battle":"Fly and tag friends with toys · First to %d tags wins","manhunt":"TEAL runs · RED tags · Tagged runners join RED","crown_chase":"Steal the crown · Hold it to score · Throw its wearer!","bulldog":"Follow the arrow on GO · RED tags · Colored ends are safe","cornhole":"Six bags · Hole 3 points · Board 1 point","balloon_pop":"3 waves · Touch or aim and pop · Gold scores 3","platform_climb":"Gold landing +1 · Air bump +1 · Ring-out bonus +2","baseball":"Longest team total over three launches wins","rabbit_rally":"3 laps · Collect items · Ride boost strips · First to finish wins","greenville_race":"Finish two laps first · Use items to overtake"}
+const STAGE_NAMES := {"trail_sprint":"Swamp Rabbit Trail Ride","market_relay":"Main Street Market Relay","hot_potato":"Hot Potato","delivery_disaster":"Delivery Disaster","cart_race":"Shopping Cart Downhill","race":"Ring race","bumper":"Rooftop bumper bikes","shootout":"Unity Park Foam Tag","ctf":"Capture the flag","soccer":"Unity Park Soccer","jetpack_race":"Sky Treasure","jetpack_battle":"Jetpack toy battle","manhunt":"Downtown After Dark","crown_chase":"Crown Scramble","bulldog":"Sharks & Minnows","cornhole":"Cornhole","balloon_pop":"Balloon Pop","platform_climb":"Bounce Bump","baseball":"Fluor Field Fort Fight","rabbit_rally":"Rabbit Rally · 3 laps","greenville_race":"Greenville Cup Racing"}
+const STAGE_GOALS := {"trail_sprint":"Race from Unity Park into Falls Park · Stay on the trail","market_relay":"Carry picnic baskets around the market route · Deliver for your team","hot_potato":"Grab, throw and pass the ticking potato · Avoid the blast!","delivery_disaster":"Carry or throw cargo into your colored delivery zone","cart_race":"Ride the downhill gates · Bump, hop and reach the finish","race":"Follow the rings in order · First to finish wins","bumper":"Dodge holes and the sweeper · Grab items · Last rider wins","shootout":"Tag the other team · Use cover · Most team tags wins","ctf":"Bring the rival flag into your colored home zone","soccer":"Score more goals · Kick into the rival net","jetpack_race":"Any hoop counts · Gold scores 3 · Hover and explore","jetpack_battle":"Fly and tag friends with toys · First to %d tags wins","manhunt":"TEAL runs · RED tags · Tagged runners join RED","crown_chase":"Steal the crown · Hold it to score · Throw its wearer!","bulldog":"Follow the arrow on GO · RED tags · Colored ends are safe","cornhole":"Six bags · Hole 3 points · Board 1 point","balloon_pop":"3 waves · Touch or aim and pop · Gold scores 3","platform_climb":"Gold landing +1 · Air bump +1 · Ring-out bonus +2","baseball":"Break rival defenses · Tag rivals with baseballs · Most points wins","rabbit_rally":"3 laps · Collect items · Ride boost strips · First to finish wins","greenville_race":"Finish two laps first · Use items to overtake"}
 const LOADOUTS := {
  "balanced": {"speed":14.0,"accel":18.0,"turn":120.0,"hops":2},
  "nimble": {"speed":12.0,"accel":21.0,"turn":155.0,"hops":3},
@@ -603,6 +603,11 @@ func _clear_stage():
   if racing_pose:
    if racing_pose.has_method("finish"): racing_pose.finish()
    rider.remove_child(racing_pose);racing_pose.queue_free()
+  for helper_name in ["PartyRaceFinish","PartyRaceJetpack"]:
+   var finish_pose: Node=rider.get_node_or_null(helper_name)
+   if finish_pose:
+    if finish_pose.has_method("finish"):finish_pose.finish()
+    rider.remove_child(finish_pose);finish_pose.queue_free()
   for visual_name in ["PartyToy","PartyAim","PartyRaceCart","PartyBounceBumper"]:
    var toy: Node=rider.get_node_or_null(visual_name)
    if toy: rider.remove_child(toy); toy.queue_free()
@@ -822,6 +827,8 @@ func _prepare_players():
   preload("res://party/vehicle_rules.gd").configure(r,str(state.kind),str(state.roster[id].tuning.vehicle))
   if r.is_multiplayer_authority() and r.mode not in r.allowed: r.mode=r.allowed.back()
   r.party_locked = state.phase != "playing" or bool(state.get("circuit_paused",false)) or bool(state.roster[id].eliminated)
+  if state.kind=="greenville_race" and float(state.roster[id].get("finish",-1))>=0:
+   r.party_locked=true;r.collision_layer=0 # Finishers cannot obstruct the line for racers still competing.
   if state.kind=="baseball" and module and module.has_method("phase_info"):
    var info: Dictionary=module.phase_info(id)
    if info.get("target_phase","") in ["flight","landed"] or info.get("phase","") in ["flight","result","complete"]: r.party_locked=true
@@ -922,8 +929,6 @@ func _add_springs(module: RefCounted):
   var road: Array=module.cart_points()
   for i in [1,3,5]: points.append(road[i]+Vector3(5,.2,0))
   power=9.5
- elif state.kind=="baseball":
-  for side in [-1,1]: points.append(module.baseball().ground(Vector3(side*12,0,27))+Vector3.UP*.25)
  for i in points.size():
   var pad=load("res://party/spring_pad.gd").new()
   _world.add_child(pad)
@@ -1287,6 +1292,11 @@ func _effect(id: String, kind: String, at: Vector3, push: Vector2, extra := ""):
 func apply_effect(id: String, kind: String, at: Vector3, push: Vector2, extra: String):
  var r: Node = _riders().get(id)
  if r==null: return
+ if state.get("kind","")=="platform_climb":
+  if kind=="bounce_fall":
+   preload("res://party/bounce_impact.gd").fall(r,push)
+   return
+  if kind in ["rescue","respawn"]:preload("res://party/bounce_impact.gd").clear_fall(r)
  if kind=="bounce_bump" and r.has_method("party_bump"):
   r.party_bump(push,clampf(float(extra),0,8))
   return
@@ -1298,6 +1308,11 @@ func apply_effect(id: String, kind: String, at: Vector3, push: Vector2, extra: S
    if pose:pose.duration=.28
    if r.is_multiplayer_authority():
     r.knock_t=minf(float(r.knock_t),.2);r._knock_vel*=.3;r.velocity.y=maxf(vertical,r.velocity.y)
+  elif state.get("kind","")=="baseball":
+   var pose: Node=r.get_node_or_null("PartyBonkPose")
+   if pose:pose.duration=.55
+   if r.is_multiplayer_authority():
+    r.knock_t=minf(float(r.knock_t),.55);r._knock_vel*=.55;r.velocity.y=maxf(vertical,r.velocity.y)
   elif state.get("kind","")=="platform_climb":
    var pose: Node=r.get_node_or_null("PartyBonkPose")
    if pose: pose.duration=.45
@@ -1816,8 +1831,8 @@ func _metric_text(value: float) -> String:
 func _event_score_line() -> String:
  var metric: Array=state.get("event_metrics",[0,0])
  if state.kind=="soccer": metric=state.get("team_game",{}).get("scores",metric)
- var unit: String={"trail_sprint":"race points","soccer":"goals","baseball":"ft","market_relay":"market points"}.get(str(state.kind),"points")
- return "Blue %s  ·  Gold %s  %s" % [_metric_text(float(metric[0])*3.28084 if state.kind=="baseball" else float(metric[0])),_metric_text(float(metric[1])*3.28084 if state.kind=="baseball" else float(metric[1])),unit]
+ var unit: String={"trail_sprint":"race points","soccer":"goals","baseball":"points","market_relay":"market points"}.get(str(state.kind),"points")
+ return "Blue %s  ·  Gold %s  %s" % [_metric_text(float(metric[0])),_metric_text(float(metric[1])),unit]
 
 func _hud_text():
  if _label==null or state.is_empty(): return
@@ -1890,7 +1905,7 @@ func _layout_match_hud(dp: float):
  var own: Node=main.me() if main and main.has_method("me") else null
  var info: Dictionary=_game_module().phase_info(_id(own)) if state.kind=="baseball" and own and _game_module().has_method("phase_info") else {}
  var clock: String="WARM UP" if state.config.get("warmup",false) else "START %d" % ceili(state.countdown) if intro else "%ds" % ceili(state.remaining)
- if not intro and not info.is_empty(): clock="FLIGHT" if info.get("target_phase","")=="flight" else "LANDED" if info.get("target_phase","")=="landed" else "%ds" % ceili(float(info.get("seconds",0)))
+ if not intro and not info.is_empty() and info.get("phase","")!="attack": clock="FLIGHT" if info.get("target_phase","")=="flight" else "LANDED" if info.get("target_phase","")=="landed" else "%ds" % ceili(float(info.get("seconds",0)))
  var goal: String=venue_name()+" · "+stage_goal(true)
  if state.config.get("format","") in ["cup","racing"]: goal="%d/%d · " % [int(state.stage_number),int(state.config.get("circuit_rounds",4 if state.config.format=="cup" else 3))]+goal
  var own_status: String=rider_status(own) if own else "Spectating"
@@ -1905,8 +1920,7 @@ func _layout_match_hud(dp: float):
  match str(state.kind):
   "trail_sprint": entries=[["jump","Hop"],["use","Return to trail"]]
   "soccer": entries=[["party_fire","Tap pass / Hold shot"],["bell","Dive"]]
-  "baseball":
-   if intro or (info.get("phase","") in ["rally","launch"] and info.get("target_phase","") in ["rally","launch"]): entries=[["party_fire","Swing"]]
+  "baseball": entries=[["party_fire","Swing"],["jump","Jump"],["use","Return"]]
   "platform_climb": entries=[["jump","Pump / Hop"],["bell","Dive"],["use","Return"]]
   "shootout": entries=[["party_fire","Fire"],["bell","Dive"],["use","Return"]]
   "greenville_race": entries=[["jump","Hop"],["party_fire","Item"],["use","Return to route"]]
@@ -1915,9 +1929,9 @@ func _layout_match_hud(dp: float):
  if intro and state.kind in ["soccer","market_relay"]: entries.append(["bell","Dive"])
  if not is_instance_valid(_launch_gauge):
   _launch_gauge=preload("res://party/launch_gauge.gd").new();_launch_gauge.name="LaunchGauge";_hud.add_child(_launch_gauge)
- _launch_gauge.visible=state.kind=="baseball" and not intro and not state.get("circuit_paused",false) and info.get("phase","") in ["rally","launch"] and info.get("target_phase","") in ["rally","launch"]
+ _launch_gauge.visible=state.kind=="baseball" and not intro and not state.get("circuit_paused",false) and info.get("phase","") in ["rally","launch","attack"] and info.get("target_phase","") in ["rally","launch","attack"]
  if _launch_gauge.visible:
-  var gauge_key: Array=[info.get("phase",""),info.get("power",0),info.get("combo",0),info.get("timing",0),width,dp]
+  var gauge_key: Array=[info.get("phase",""),info.get("power",0),info.get("combo",0),info.get("timing",0),info.get("ball_phase",""),snappedf(float(info.get("angle",0)),.1),snappedf(float(info.get("seconds",0)),.1),info.get("team",0),width,dp]
   if gauge_key!=_hud_gauge_key:
    _hud_gauge_key=gauge_key;_launch_gauge.configure(info,width-18*dp,dp)
   else: _launch_gauge.info=info
@@ -1970,7 +1984,7 @@ func _game_copy(kind: String) -> Dictionary:
  return {
   "trail_sprint":{"family":"Trail","title":"Swamp Rabbit Trail Ride","description":"Race from Unity Park along the river into Falls Park. Brake, draft and hop. Brief excursions are forgiven; staying off the trail costs time and returns you to the last checkpoint.","goal":"Reach Falls Park · Stay on the trail"},
   "soccer":{"family":"Park","title":"Unity Park Soccer","description":"One big ball, two teams and a walled pitch. Tap to pass, hold and release for power, or bounce a pass off the boards. Dive across a shot to save your goal.","goal":"Pass, shoot and defend your goal"},
-  "baseball":{"family":"Ballpark","title":"Fluor Field Launch Off","description":"Chase your team's moving bag and trade clean hits to build Drive. Find your angle, then time the final launch across Fluor Field. Three heats, unlimited swings.","goal":"Follow the bag · Trade hits · Time the final launch"},
+  "baseball":{"family":"Ballpark","title":"Fluor Field Fort Fight","description":"Swing baseballs across Fluor Field to knock down the rival fort. Aim low to break cover or loft over it to tag opponents. Unlimited swings; most team points wins.","goal":"Break rival cover · Tag opponents · Protect your team"},
   "platform_climb":{"family":"Bounce","title":"Bounce Bump","description":"Bounce between trampolines and contest the gold pad for four seconds. Each rider can claim it once; bump rivals away and aim your landings. Jump near contact for extra height.","goal":"Land on gold · Bump rivals away"},
   "shootout":{"family":"Park","title":"Unity Park Foam Tag","description":"A ground-level Blue and Gold shootout. Aim with the crosshair, tag rivals with soft foam darts and move between cover. The team with the most tags after 90 seconds wins.","goal":"Aim · Use cover · Tag the other team"},
   "greenville_race":{"family":"City racing","title":"Greenville Cup","description":"Flow along the trail, carve through Main Street and choose your line around the ballpark. Draft behind rivals, land straight for speed, and save your item for an opening. Nine vehicles, three courses, two laps each.","goal":"Ride clean · Use items · Finish first"},
@@ -1989,7 +2003,7 @@ func _fit_lobby_panel():
  if cards: dp=cards.dp
  var target_width:=minf(1100*dp,maxf(100,view.x-32*dp))
  if cards:
-  cards.grid.columns=2 if target_width/dp>=740 else 3 if target_width/dp>=640 else 2 if target_width/dp>=440 else 1
+  cards.grid.columns=(3 if target_width/dp>=900 else 2 if target_width/dp>=560 else 1) if panel.get_meta("racing_format",false) else 2 if target_width/dp>=740 else 3 if target_width/dp>=640 else 2 if target_width/dp>=440 else 1
   cards.toolbar.columns=2 if target_width/dp>=740 else 4 if target_width/dp>=640 else 2
  var footer: BoxContainer=panel.find_child("Footer",true,false)
  if footer: footer.vertical=target_width/dp<440
@@ -1997,9 +2011,11 @@ func _fit_lobby_panel():
  if preview_area: preview_area.vertical=true
  var columns: BoxContainer=panel.find_child("LobbyColumns",true,false)
  if columns:
-  columns.vertical=target_width/dp<740
-  var first: Node=columns.get_node_or_null("PlayerSetup" if columns.vertical else "EventSetup")
+  columns.vertical=panel.get_meta("racing_format",false) or target_width/dp<740
+  var first: Node=columns.get_node_or_null("PlayerSetup" if columns.vertical and not panel.get_meta("racing_format",false) else "EventSetup")
   if first: columns.move_child(first,0)
+ var formats: Control=panel.find_child("FormatCards",true,false)
+ if formats:formats.fit(panel.get_meta("racing_format",false),target_width/dp>=640)
  _place_lobby_panel()
  _place_lobby_panel.call_deferred()
 
@@ -2167,7 +2183,7 @@ func open_menu(host: Control = null) -> Control:
  participant_cards.grid.columns=2 if not columns.vertical else participant_cards.grid.columns
  participant_cards.toolbar.columns=2 if not columns.vertical else participant_cards.toolbar.columns
  seat_timer.timeout.connect(participant_cards.refresh)
- var settings:=CheckButton.new();settings.name="OptionsToggle";settings.text="Match settings";choices.add_child(settings)
+ var settings:=CheckButton.new();settings.size_flags_horizontal=Control.SIZE_SHRINK_CENTER;settings.name="OptionsToggle";settings.text="Match settings";choices.add_child(settings)
  var settings_box:=VBoxContainer.new();settings_box.visible=false;choices.add_child(settings_box)
  settings.toggled.connect(func(on): settings_box.visible=on)
  var atmosphere_note:=Label.new();atmosphere_note.text="Seasons and daylight change automatically between matches.";atmosphere_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;settings_box.add_child(atmosphere_note)
@@ -2196,7 +2212,15 @@ func open_menu(host: Control = null) -> Control:
   game_picker.disabled=not practice
   game_picker.visible=practice
   preview.visible=practice
-  goal.visible=not cup
+  goal.visible=not cup and not racing
+  game_heading.visible=not racing
+  crew_column.get_node("CrewHeading").visible=not racing
+  if racing:
+   if online_friends.get_parent()!=settings_box:online_friends.reparent(settings_box);settings_box.move_child(online_friends,0)
+   if settings.get_parent()!=footer:settings.reparent(footer);footer.move_child(settings,2)
+  else:
+   if online_friends.get_parent()!=overview:online_friends.reparent(overview);overview.move_child(online_friends,0)
+   if settings.get_parent()!=choices:settings.reparent(choices);choices.move_child(settings,mini(6,choices.get_child_count()-1))
   events.visible=cup
   race_course.visible=practice and kind=="greenville_race"
   bounce_venue.visible=practice and kind=="platform_climb"
@@ -2211,6 +2235,7 @@ func open_menu(host: Control = null) -> Control:
   arena_view.visible=true
   primary.text="Start Party Games" if cup else "Start Greenville Cup" if racing else "Play "+_game_copy(kind).title
   participant_cards.refresh()
+  _fit_lobby_panel()
  format.item_selected.connect(func(_index): refresh_format.call())
  game_picker.item_selected.connect(func(_index): refresh_format.call())
  refresh_format.call()
