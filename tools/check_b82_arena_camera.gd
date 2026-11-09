@@ -35,7 +35,7 @@ func view_case(count: int,label: String,view: String):
  check(arena.launch_flight()==(label!="rally"),prefix+" flight detection follows local teams")
  var watch: bool=label in ["flight","landed"] or count==1 and label!="rally"
  check(arena.launch_watch_only()==watch,prefix+" mixed-phase watch policy keeps active local batters")
- var expected: bool=view=="shared" and (count>1 or label!="rally") and not (label=="far_mixed" and count==6)
+ var expected: bool=view=="shared" and (count>1 or label!="rally")
  check(arena.enabled()==expected,prefix+" shared/split/readability policy preserved")
  if arena.enabled():
   var valid:=true
@@ -79,7 +79,7 @@ func obstruction_cases():
  ceiling.position=Vector3(0,high+.5,0);main.add_child(ceiling)
  await physics_frame;await physics_frame
  arena.frame();legacy.frame()
- check(not arena.enabled() and not legacy.enabled() and arena.fallback_reason==legacy.fallback_reason and arena.fallback_reason.begins_with("Scenery blocks"),"actual all-angle obstruction preserves readable follow/split fallback")
+ check(arena.enabled() and not legacy.enabled(),"actual all-angle obstruction retains the explicit shared choice while the legacy view splits")
  ceiling.free();legacy.stop();legacy.free()
 func first_person_cases():
  var arena: Node=party._arena_camera

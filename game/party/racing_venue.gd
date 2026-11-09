@@ -120,6 +120,35 @@ func _riding_lines():
    painted=true
  if painted:_paint(paint,"OptionalRollingLines",Color("f1ca76"))
 
+func _corner_readability():
+ # Flat apex paint is part of the real road, so it cannot trip a wheel or
+ # advertise a racing line beyond the safety rails. Alternating blocks make
+ # tightening/reversing curves readable before the rider reaches the apex.
+ var cream:=SurfaceTool.new();cream.begin(Mesh.PRIMITIVE_TRIANGLES)
+ var amber:=SurfaceTool.new();amber.begin(Mesh.PRIMITIVE_TRIANGLES)
+ var count:=0
+ for i in track.center.size():
+  var station: float=track.data.cumulative[i]
+  var incoming: Vector3=game.forward_at(station-6)
+  var outgoing: Vector3=game.forward_at(station+6)
+  var bend:=incoming.signed_angle_to(outgoing,Vector3.UP)
+  if absf(bend)<.15:continue
+  var j: int=(i+1)%track.center.size()
+  # Positive yaw bends toward forward.cross(UP), the left edge of the road.
+  var edge: Array=track.left if bend>0 else track.right
+  var a: Vector3=edge[i];var b: Vector3=edge[j]
+  var ai: Vector3=a.lerp(track.center[i],.115);var bi: Vector3=b.lerp(track.center[j],.115)
+  _paint_quad(cream if int(station/4)%2==0 else amber,a,ai,bi,b);count+=1
+ if count>0:
+  _paint(cream,"CornerApexCream",Color("fff2d2"));_paint(amber,"CornerApexAmber",Color("d99750"))
+ for sector: Dictionary in game.sequences:
+  var station:=float(sector.start)-7.0;var forward: Vector3=game.forward_at(station)
+  var sign_node:=Node3D.new();sign_node.name="LinkedBendEntry";sign_node.position=game.at_distance(station)+forward.cross(Vector3.UP)*6.35+Vector3.UP*2.85;sign_node.basis=Basis.looking_at(forward);add_child(sign_node)
+  var pole:=CylinderMesh.new();pole.top_radius=.07;pole.bottom_radius=.08;pole.height=2.4;pole.radial_segments=8
+  _mesh(pole,Vector3(0,-1.5,0),_material(Color("4d8573")),sign_node)
+  _mesh(ART._box(Vector3(4.2,1.05,.12)),Vector3.ZERO,_material(Color("f5e6bd")),sign_node)
+  var words:=Label3D.new();words.text=str(sector.name).to_upper();words.font_size=44;words.pixel_size=.0065;words.outline_size=0;words.modulate=Color("194a40");words.position.z=.11;sign_node.add_child(words)
+
 func _skill_cuts():
  var paint:=SurfaceTool.new();paint.begin(Mesh.PRIMITIVE_TRIANGLES)
  var painted:=false
@@ -141,7 +170,7 @@ func build():
  var began:=Time.get_ticks_msec()
  track=TRACK.new();track.name="PhysicalRaceTrack";add_child(track)
  if not track.setup(game.party.state.get("racing",{}).get("track",{})):track.queue_free();return
- _markings();_riding_lines();_skill_cuts()
+ _markings();_riding_lines();_skill_cuts();_corner_readability()
  for index in game.features.size():
   var feature: Dictionary=game.features[index]
   var at: Vector3=game.feature_position(index);var heading: Vector3=game.direction(feature.gate);var side:=heading.cross(Vector3.UP)

@@ -1,8 +1,9 @@
 extends RefCounted
 # Authority-only swept bumper contacts. Each pair must separate before another
 # hit, and stationary rubbing, allies and protected returns never score.
-const REACH:=1.5
-const HEIGHT:=1.35
+const RADIUS:=1.65
+const REACH:=RADIUS*2.0
+const HEIGHT:=REACH
 const MIN_CLOSING:=3.0
 const PAIR_WAIT:=.85
 const CREDIT_WINDOW:=4.0

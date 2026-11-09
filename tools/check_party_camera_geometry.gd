@@ -1,7 +1,8 @@
 extends SceneTree
 const ARENA = preload("res://party/arena_camera.gd")
 var failures := 0
-func _initialize():
+func _initialize(): call_deferred("run")
+func run():
  var points: Array = []
  for i in 16:
   for height in [0.0, 3.0]:

@@ -73,7 +73,12 @@ func _return(id: String,riders: Dictionary):
  row.shootout_notice={"text":"SAFE · CHOOSE AN EXIT","until":float(party.state.elapsed)+1.2}
  party._effect(id,"rescue",return_spot(id,riders),Vector2.ZERO)
 func prepare_rider(rider: Node,_row: Dictionary):
- _ensure();rider.mode="walk";rider.allowed=["walk"]
+ _ensure()
+ # Preparation runs every physics tick. Assigning Player.mode rebuilds the
+ # visual even when unchanged, invalidating the held-tool and physical poses.
+ # Keep the live skeleton and body until an actual mode transition is needed.
+ if rider.mode!="walk":rider.mode="walk"
+ rider.allowed=["walk"]
  rider.party_stats={"speed":6.8,"accel":25.0,"turn":250.0,"hops":0};rider.air_hops_max=0
  var toy: Node3D=rider.get_node_or_null("PartyToy")
  if not is_instance_valid(toy):

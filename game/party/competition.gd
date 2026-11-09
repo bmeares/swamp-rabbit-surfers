@@ -200,7 +200,6 @@ func camera_view() -> String:
  return str(config.get("arena_camera", "shared"))
 
 func set_camera_view(view: String):
- if state.get("kind","")=="greenville_race": view="split"
  _camera_view_override = "split" if view == "split" else "shared"
  _last_config["arena_camera"] = _camera_view_override
  if is_instance_valid(_arena_camera): _arena_camera.sync()
@@ -340,7 +339,7 @@ static func normalized_config(c: Dictionary) -> Dictionary:
  var stages: Array=PLAYLIST.park_mix() if cup else []
  if racing:
   stages=[{"kind":"greenville_race","course":"unity"},{"kind":"greenville_race","course":"downtown"},{"kind":"greenville_race","course":"falls"}]
- return {"format":"racing" if racing else "cup" if cup else "practice","practice":not cup and not racing,"warmup":c.get("warmup",false)==true,"crew_team":false,"items":racing,"participants":c.get("participants",[]).slice(0,6) if c.get("participants",[]) is Array else [],"arena_camera":"split" if racing else "split" if c.get("arena_camera","shared")=="split" else "shared","playlist":stages,"course_vote":false,"build":build,"vehicle":vehicle,"duration":duration,"gentle":true,"score_target":12,"circuit_rounds":PLAYLIST.MAX_STAGES if cup else 3 if racing else 0,"twist":"standard","season":"summer"}
+ return {"format":"racing" if racing else "cup" if cup else "practice","practice":not cup and not racing,"warmup":c.get("warmup",false)==true,"crew_team":false,"items":racing,"participants":c.get("participants",[]).slice(0,6) if c.get("participants",[]) is Array else [],"arena_camera":"split" if c.get("arena_camera","split" if racing else "shared")=="split" else "shared","playlist":stages,"course_vote":false,"build":build,"vehicle":vehicle,"duration":duration,"gentle":true,"score_target":12,"circuit_rounds":PLAYLIST.MAX_STAGES if cup else 3 if racing else 0,"twist":"standard","season":"summer"}
 
 func next_atmosphere(kind: String) -> Dictionary:
  return preload("res://party/round_atmosphere.gd").look_for(_round+1,kind)
@@ -459,10 +458,10 @@ func start_round(kind: String, course := "falls", config := {}, continuing := fa
  var previous_cup: Dictionary=state.get("cup",{}).duplicate(true) if continuing else {}
  var previous_racing: Dictionary=state.get("race_series",{}).duplicate(true) if continuing else {}
  _clear_stage()
- if not continuing: _camera_view_override = ""
  _last_config = normalized_config(config)
+ if _camera_view_override!="": _last_config.arena_camera=_camera_view_override
  if _last_config.format=="cup": _last_config.playlist=PLAYLIST.party_games((_round/PLAYLIST.MAX_STAGES) if not continuing else maxi(0,(_round-_stage_number)/PLAYLIST.MAX_STAGES))
- if kind=="greenville_race" or _last_config.format=="racing": _last_config.items=true;_last_config.arena_camera="split"
+ if kind=="greenville_race" or _last_config.format=="racing": _last_config.items=true
  _ensure_bots().configure(_last_config.get("participants",config.get("participants",[])),riders)
  if _last_config.format=="cup": _balance_cup_roster(riders)
  riders=_riders()
@@ -2209,7 +2208,7 @@ func open_menu(host: Control = null) -> Control:
   itinerary.text="Swamp Rabbit Trail → Main Street → Ballpark · Two laps each" if racing else "Blue and Gold teams · Win 3 points, tie 1"
   recommendation.visible=cup
   duration.visible=practice and kind=="soccer"
-  arena_view.visible=not racing and kind!="greenville_race"
+  arena_view.visible=true
   primary.text="Start Party Games" if cup else "Start Greenville Cup" if racing else "Play "+_game_copy(kind).title
   participant_cards.refresh()
  format.item_selected.connect(func(_index): refresh_format.call())
@@ -2221,7 +2220,8 @@ func open_menu(host: Control = null) -> Control:
    return
   var cup: bool=format.selected==0
   var racing: bool=format.selected==1
-  var c: Dictionary={"format":"cup" if cup else "racing" if racing else "practice","practice":format.selected==2,"duration":90 if duration.selected==0 else 120,"participants":participant_cards.config(),"arena_camera":"split" if racing or arena_view.selected==1 else "shared","build":"balanced","vehicle":"bike"}
+  var c: Dictionary={"format":"cup" if cup else "racing" if racing else "practice","practice":format.selected==2,"duration":90 if duration.selected==0 else 120,"participants":participant_cards.config(),"arena_camera":"split" if arena_view.selected==1 else "shared","build":"balanced","vehicle":"bike"}
+  _camera_view_override=c.arena_camera
   c.warmup=warmup
   var kind: String="soccer" if cup else "greenville_race" if racing else CIRCUIT[game_picker.selected]
   var course: String=["unity","falls","downtown"][race_course.selected] if kind=="greenville_race" and not racing else "downtown" if kind=="manhunt" else "unity"

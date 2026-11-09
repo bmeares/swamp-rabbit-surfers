@@ -4,6 +4,7 @@ extends RefCounted
 const ROUTES=preload("res://party/racing_routes.gd")
 const VEHICLES=preload("res://party/vehicle_rules.gd")
 const SKILLS=preload("res://party/racing_skills.gd")
+const HANDLING=preload("res://party/racing_handling.gd")
 const ITEMS:={"tailwind":"Tailwind","bubble":"Bubble guard","confetti":"Trail Popper"}
 const GRACE:=25.0
 const RECOVER_COOLDOWN:=2.0
@@ -15,6 +16,7 @@ var points: Array[Vector3]=[]
 var distances: Array[float]=[]
 var features: Array[Dictionary]=[]
 var skill_cuts: Array[Dictionary]=[]
+var sequences: Array[Dictionary]=[]
 var supplies: Array[int]=[]
 var length:=0.0
 var width:=7.0
@@ -146,6 +148,7 @@ func _ensure():
  for i in points.size():distances.append(float(i)*length/points.size())
  features=ROUTES.feature_indices(points.size(),course)
  skill_cuts=ROUTES.skill_cuts(course,line,line_distances,length)
+ sequences=ROUTES.corner_sequences(course,line,line_distances,length)
  for fraction: float in [.09,.36,.59,.91]: supplies.append(clampi(roundi(points.size()*fraction),1,points.size()-2))
  if _host():
   data.length=length
@@ -495,13 +498,18 @@ func bot_controls(id: String,rider: Node3D,controls: Dictionary,dt: float,level:
  if float(row.finish)>=0:controls.clear();return
  var goal:=bot_goal(id,rider);var delta:=goal-rider.global_position;var desired:=atan2(-delta.x,-delta.z);var error:=wrapf(desired-rider.rotation.y,-PI,PI)
  var pace:=clampf(float(level.get("pace",.82))+.15,.78,1.0)
- var cursor:=float(row.race.get("cursor",0));var horizon:=maxf(8.0,absf(rider.speed)*.7)
- var bend:=absf(forward_at(cursor).signed_angle_to(forward_at(cursor+horizon),Vector3.UP))
+ var cursor:=float(row.race.get("cursor",0))
  var top:=float(rider.party_stats.get("speed",16.0))*pace
  top*=1.35 if float(row.get("boost",0))>0 else .72 if float(row.get("slow",0))>0 else 1.0
- if bend>.08:
-  var radius:=horizon/bend
-  top=minf(top,maxf(5.5,radius*deg_to_rad(float(rider.party_stats.get("turn",150)))*.44))
+ # Read individual bends, not their net heading: a left-right sequence can
+ # point straight ahead overall and still require a real braking decision.
+ # Brake distance is physical v²= u²+2as, with room for the input easing.
+ var braking:=maxf(12.0,float(rider.party_stats.get("accel",18))*1.25)
+ for ahead_distance: float in [0.0,6.0,12.0,20.0,30.0,42.0]:
+  var station:=cursor+ahead_distance
+  var curvature:=forward_at(station-4).signed_angle_to(forward_at(station+4),Vector3.UP)/8.0
+  var corner:=HANDLING.corner_speed(float(rider.party_stats.get("turn",150)),curvature)
+  top=minf(top,sqrt(corner*corner+2.0*braking*maxf(0,ahead_distance-6.0)))
  controls.clear();controls.move_left=maxf(clampf(error*1.65,-1,1),0);controls.move_right=maxf(-clampf(error*1.65,-1,1),0)
  if absf(error)>.8 and absf(rider.speed)>4.5 or absf(rider.speed)>top+.8:controls.move_back=.65
  else:controls.move_forward=pace*clampf(1.15-absf(error)*.35,.2,1)

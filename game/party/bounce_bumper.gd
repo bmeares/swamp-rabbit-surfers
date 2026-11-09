@@ -23,6 +23,12 @@ func setup(party: Node,rider: Node3D,id: String):
   var angle:=float(i)*TAU/8;stitch.position=Vector3(cos(angle)*.67,0,sin(angle)*.67);stitch.rotation.y=-angle;shell.add_child(stitch);pieces.append(stitch)
  var guard:=TorusMesh.new();guard.inner_radius=.78;guard.outer_radius=.83;guard.rings=24;guard.ring_segments=6
  protection=MeshInstance3D.new();protection.mesh=guard;protection.material_override=seams;shell.add_child(protection);pieces.append(protection)
+ # The visible sphere matches the authoritative swept contact radius exactly.
+ var bubble:=MeshInstance3D.new();bubble.name="ContactBubble"
+ var sphere:=SphereMesh.new();sphere.radius=preload("res://party/bounce_contacts.gd").RADIUS;sphere.height=sphere.radius*2;sphere.radial_segments=20;sphere.rings=10
+ bubble.mesh=sphere;bubble.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ var glass:=StandardMaterial3D.new();glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;glass.albedo_color=Color(color,.13);glass.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;glass.cull_mode=BaseMaterial3D.CULL_BACK;glass.disable_fog=true
+ bubble.material_override=glass;shell.add_child(bubble);pieces.append(bubble)
  _process(0)
 func _process(_dt: float):
  var party: Node=party_ref.get_ref() if party_ref else null

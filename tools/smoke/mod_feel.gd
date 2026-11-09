@@ -1,4 +1,8 @@
 extends RefCounted
+class ShootoutHost extends Node:
+	var state: Dictionary={"round":1}
+	func _ground(at: Vector2) -> Vector3:return Vector3(at.x,0,at.y)
+	func _authority() -> bool:return false
 # b40 FEEL (docs/CHECKPOINT-b40-feel.md), pure data, no world: the calm caps on lean / FOV kick / squash, brick footsteps
 # wired and present, the settings defaults (hold sprint, motion on), and the falls roar reaching further than the river.
 # The movement itself (coyote, buffer, lean, squash, FOV, toggle sprint) is game/player/tests/check_b40_feel.gd (4 s).
@@ -31,6 +35,20 @@ func run(s) -> void:
 	physical_character.party_stats={}
 	ragdoll.sync(physical_character)
 	s.check(ragdoll.find_pose(physical_character)==null and physical_character.visual.visible, "leaving Party removes the physical rig and restores the normal character")
+	var preparation_host:=ShootoutHost.new()
+	var shootout=load("res://party/ground_shootout.gd").new(preparation_host)
+	shootout.prepare_rider(physical_character,{})
+	ragdoll.sync(physical_character)
+	var stable_visual: Node=physical_character.visual
+	var stable_skeleton: Node=physical_character.rider_skel
+	var stable_body: Node=ragdoll.find_pose(physical_character)
+	var stable_tool: Node=physical_character.get_node("PartyToy")
+	for tick in 12:
+		shootout.prepare_rider(physical_character,{})
+		ragdoll.sync(physical_character)
+	s.check(is_instance_valid(stable_visual) and physical_character.visual==stable_visual and physical_character.rider_skel==stable_skeleton and ragdoll.find_pose(physical_character)==stable_body and physical_character.get_node("PartyToy")==stable_tool, "shootout preparation retains live visuals, skeleton, tool and physical rig across physics ticks")
+	physical_character.party_stats={};ragdoll.sync(physical_character)
+	stable_tool.free();preparation_host.free()
 	physical_character.mode="bike"
 	physical_character._post_visual(0)
 	physical_character.knock(Vector2(3,0))

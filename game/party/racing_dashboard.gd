@@ -1,6 +1,6 @@
 extends Control
-# One quiet dashboard per local camera. Course geometry is cached; only racers,
-# pickup availability and short celebrations change while a race is running.
+# Each separate camera gets a dashboard; Shared view gets one map and clock
+# with a compact card for each local seat. Course geometry stays cached.
 const FEEL=preload("res://player/feel_prefs.gd")
 const PROMPTS=preload("res://ui/input_prompts.gd")
 const INK=Color("132b2c")
@@ -82,6 +82,76 @@ static func hop_state(rider: Node) -> Dictionary:
  var maximum:=clampi(int(rider.air_hops_max),0,3)
  return {"maximum":maximum,"remaining":clampi(maximum-int(rider.air_hops_used),0,maximum)}
 
+func shared_view(local: Array) -> bool:
+ var coop: Node=party.main.get("coop") if _active() else null
+ return local.size()>1 and is_instance_valid(coop) and coop.effective_shared()
+
+static func shared_layout(area: Rect2,count: int) -> Dictionary:
+ # Each seat owns one compact card. A single clock and map belong to the
+ # shared scene; a viewport-sized _view is never drawn once per local rider.
+ var margin:=10.0;var gap:=8.0;var available:=maxf(1,area.size.x-margin*2)
+ var max_columns:=maxi(1,floori((available+gap)/176.0))
+ var rows:=ceili(float(clampi(count,1,6))/max_columns)
+ var columns:=ceili(float(clampi(count,1,6))/rows)
+ var width:=minf(244,(available-gap*(columns-1))/columns)
+ var cards: Array[Rect2]=[]
+ for i in count:
+  var row:=i/columns;var in_row:=mini(columns,count-row*columns)
+  var row_width:=width*in_row+gap*(in_row-1)
+  var x:=area.get_center().x-row_width*.5+(i%columns)*(width+gap)
+  cards.append(Rect2(Vector2(x,area.position.y+44+row*100),Vector2(width,92)))
+ var map_size:=Vector2(clampf(area.size.x*.19,126,194),clampf(area.size.y*.22,90,144))
+ var map_area:=Rect2(area.end-map_size-Vector2.ONE*margin,map_size)
+ return {"cards":cards,"map":map_area,"timer":Rect2(Vector2(area.end.x-142,area.position.y+9),Vector2(132,28)),"title":Rect2(area.position+Vector2(10,8),Vector2(maxf(1,area.size.x-168),28)),"center":Vector2(area.get_center().x,lerpf(area.position.y+44+rows*100,area.end.y,.5))}
+
+func _shared_notice(id: String,row: Dictionary) -> Dictionary:
+ var race: Dictionary=row.get("race",{});var elapsed:=float(party.state.get("elapsed",0))
+ if float(row.get("finish",-1))>=0:return {"text":"FINISHED · "+_ordinal(_place(id)),"color":GOLD,"urgent":false}
+ if not party._game_module().incoming(id).is_empty():
+  return {"text":"POPPER · GUARD ON" if float(row.get("shield",0))>0 else "POPPER · HOP / GUARD","color":Color("92d7ff") if float(row.get("shield",0))>0 else Color("f2b47f"),"urgent":true}
+ if float(race.get("wrongway",0))>.7:return {"text":"WRONG WAY","color":Color("f2b47f"),"urgent":true}
+ if float(race.get("offtrack",0))>1:return {"text":str(_prompts.get("use",""))+" · RETURN TO ROAD","color":GOLD,"urgent":true}
+ if float(race.get("feedback",{}).get("until",-1))>elapsed:
+  var feedback:=str(race.feedback.get("kind",""))
+  return {"text":{"hit":"POPPER HIT!","tagged":"TAGGED · BRIEF SLOW","block":"BUBBLE BLOCK!","blocked":"RIVAL BLOCKED","draft":"SLIPSTREAM BOOST","carve":"CLEAN CORNER!","landing":"SMOOTH LANDING!"}.get(feedback,""),"color":Color("92d7ff") if feedback in ["block","blocked"] else GOLD,"urgent":feedback=="tagged"}
+ if float(row.get("shield",0))>0:return {"text":"GUARD · %.1fs"%float(row.shield),"color":Color("92d7ff"),"urgent":false}
+ if float(race.get("recovery_until",0))>elapsed:return {"text":"SAFE RETURN","color":Color("92d7ff"),"urgent":false}
+ if float(party.state.get("racing",{}).get("finished_at",-1))>=0:return {"text":"FINISH BEFORE 0:00","color":GOLD,"urgent":true}
+ if float(_ages.get(id,{}).get("lap",10))<2.2:return {"text":"FINAL LAP","color":GOLD,"urgent":false}
+ return {"text":"","color":MINT,"urgent":false}
+
+# The renderer consumes this exact seat model. Keeping layout and ownership
+# explicit also lets the focused check inspect real two-to-six-player state.
+func shared_model(local: Array=[],area:=Rect2()) -> Dictionary:
+ if local.is_empty():local=views()
+ if not shared_view(local):return {}
+ if area.size==Vector2.ZERO:area=get_viewport_rect()
+ var layout:=shared_layout(area,local.size());var cards: Array=[]
+ var ids: Array=party.state.roster.keys();var local_ids: Array=[];var local_numbers: Dictionary={}
+ for i in local.size():
+  var view: Dictionary=local[i];var id:=str(view.id);local_ids.append(id);local_numbers[id]=int(view.number)
+  var row: Dictionary=party.state.roster[id];var notice:=_shared_notice(id,row)
+  var mph:=roundi(absf(float(view.rider.speed))*2.236936)
+  if str(notice.text)=="":
+   var skill:=str(row.get("race",{}).get("skill",{}).get("label",""))
+   notice.text="TAILWIND · %d mph"%mph if float(row.get("boost",0))>0 else "%d mph"%mph+(" · "+skill if skill!="" else "")
+  cards.append({"id":id,"number":view.number,"name":party.participant_name(id),"rect":layout.cards[i],"place":_place(id),"field":ids.size(),"lap":mini(2,1+row.get("race",{}).get("lap_times",[]).size()),"item":str(row.get("item","")),"hops":hop_state(view.rider),"notice":notice,"color":party.COLORS[posmod(ids.find(id),party.COLORS.size())]})
+ var map_view: Dictionary=local[0].duplicate();map_view.map=layout.map
+ var map_data:=snapshot(map_view)
+ for racer: Dictionary in map_data.racers:
+  racer.own=str(racer.id) in local_ids
+  if racer.own:racer.number=local_numbers[str(racer.id)]
+ # Supplies recharge per rider. Show a diamond while at least one local seat
+ # can collect it, rather than borrowing only P1's cooldown for the whole couch.
+ map_data.items=[]
+ if party.state.config.get("items",true) and not map_data.get("route",{}).is_empty():
+  var game: RefCounted=party._game_module()
+  for index in game.supplies.size():
+   if local_ids.any(func(id):return float(party.state.roster[id].get("race",{}).get("pickup_ready",{}).get(str(index),0))<=float(party._clock)):
+    map_data.items.append(map_point(game.supply_position(index),map_data.route.bounds,map_data.route.inset))
+ var remaining:=maxi(0,ceili(float(party.state.get("remaining",0))))
+ return {"layout":layout,"cards":cards,"map":map_data,"clock":"%d:%02d"%[remaining/60,remaining%60],"grace":float(party.state.get("racing",{}).get("finished_at",-1))>=0,"title":str(party.state.get("racing",{}).get("name","Greenville Cup"))}
+
 static func map_rect(area: Rect2,touch:=false) -> Rect2:
  var width:=clampf(area.size.x*.27,94,194)
  var height:=clampf(area.size.y*.29,66,144)
@@ -109,7 +179,7 @@ func _route(area: Rect2) -> Dictionary:
 # Useful to renderer-independent checks as well as to the canvas renderer.
 func snapshot(view: Dictionary) -> Dictionary:
  var touch: bool=PROMPTS.device()=="touch" and party.main.local_riders().size()==1
- var rect:=map_rect(view.area,touch)
+ var rect: Rect2=view.get("map",map_rect(view.area,touch))
  var route:=_route(rect)
  var racers: Array=[]
  if route.is_empty():return {"racers":racers,"items":[],"map":rect}
@@ -177,7 +247,57 @@ func _draw():
  if is_instance_valid(party.get("_replay")) and party._replay.active():return
  if party.state.get("phase","")=="results":_recap();return
  if party.state.get("phase","") not in ["countdown","playing"]:return
- for view: Dictionary in views():_view(view)
+ var local:=views()
+ if shared_view(local):_shared(shared_model(local));return
+ for view: Dictionary in local:_view(view)
+
+func _shared(model: Dictionary):
+ var layout: Dictionary=model.layout
+ _text(layout.title.position+Vector2(0,20),_fit(str(model.title).to_upper(),16,layout.title.size.x),16,PAPER)
+ _card(layout.timer,INK,GOLD if model.grace else Color("4f7470"))
+ _center(layout.timer.get_center()+Vector2(0,5),("FINISH " if model.grace else "TIME ")+str(model.clock),14,GOLD if model.grace else PAPER)
+ for card: Dictionary in model.cards:
+  var rect: Rect2=card.rect;var at:=rect.position
+  _card(rect,INK,card.color,9)
+  _text(at+Vector2(9,19),_fit("P%d · %s"%[card.number,card.name],14,rect.size.x-75),14,card.color)
+  _right(Vector2(rect.end.x-9,at.y+21),"%d/%d"%[card.place,card.field],22,GOLD)
+  _text(at+Vector2(10,39),"LAP %d/2"%card.lap,13)
+  var hops: Dictionary=card.hops;var hop_at:=Vector2(rect.end.x-44,at.y+34)
+  _right(hop_at-Vector2(6,-4),str(_prompts.get("jump",""))+" HOPS",11,MINT)
+  for index in int(hops.maximum):
+   var p:=hop_at+Vector2(index*11,0)
+   draw_circle(p,3.5,MINT if index<int(hops.remaining) else Color("3c5653"));draw_arc(p,3.5,0,TAU,12,Color("a7d3c5"),1,true)
+  _icon(at+Vector2(18,56),card.item,8,Color("92d7ff") if card.item=="bubble" else GOLD if card.item!="" else Color("99aea4"))
+  var item_text:=str(_prompts.get("gear",""))+" · "+str(ITEM_NAMES.get(card.item,card.item)) if card.item!="" else "ITEM · EMPTY"
+  _text(at+Vector2(32,61),_fit(item_text,13,rect.size.x-42),13,GOLD if card.item!="" else Color("99aea4"))
+  var notice: Dictionary=card.notice
+  if notice.urgent:draw_rect(Rect2(at+Vector2(1,69),Vector2(rect.size.x-2,22)),Color(notice.color,.12))
+  _text(at+Vector2(10,84),_fit(str(notice.text),13,rect.size.x-20),13,notice.color)
+ _map(model.map,false)
+ var center: Vector2=layout.center
+ if party.state.phase=="countdown":
+  _center(center,str(ceili(float(party.state.get("countdown",0)))),54,GOLD)
+  _center(center+Vector2(0,25),"TWO LAPS · "+("RACE %d/3"%int(party.state.get("stage_number",1)) if party.state.config.get("format","")=="racing" else "PRACTICE"),14,PAPER)
+ elif float(party.state.get("elapsed",10))<1.2:_center(center,"GO!",54,MINT)
+
+func _map(data: Dictionary,compact: bool):
+ var rect: Rect2=data.map
+ _card(rect,INK,Color("608b82"));_text(rect.position+Vector2(8,13),"COURSE",9,MINT)
+ if data.get("route",{}).is_empty():return
+ var route: Dictionary=data.route
+ draw_polyline(route.path,Color("64817c"),6 if compact else 8,true)
+ draw_polyline(route.path,Color("baccc0"),2 if compact else 3,true)
+ var start: Vector2=route.path[0];draw_line(start-Vector2(4,3),start+Vector2(4,3),PAPER,2,true)
+ for pickup: Vector2 in data.items:_icon(pickup,"pickup",3.5,GOLD)
+ for own: bool in [false,true]:
+  for racer: Dictionary in data.racers:
+   if bool(racer.own)!=own:continue
+   var p: Vector2=racer.point
+   draw_circle(p,7.5 if own else 4.5,INK);draw_circle(p,6 if own else 3.3,racer.color)
+   _center(p+Vector2(0,3 if own else 2.5),str(racer.number),9 if own else 7,INK)
+   if own:
+    var direction:=Vector2(-sin(float(racer.yaw)),-cos(float(racer.yaw)));var side:=direction.orthogonal()
+    draw_colored_polygon(PackedVector2Array([p+direction*9,p+direction*4+side*3,p+direction*4-side*3]),PAPER)
 
 func _view(view: Dictionary):
  var area: Rect2=view.area

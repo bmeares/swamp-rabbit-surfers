@@ -69,14 +69,28 @@ func run():
  paused = false
  second.global_position = Vector3(140, 0, 0)
  arena.frame()
- check(not arena.enabled() and arena.fallback_reason.begins_with("Players spread out"), "far-apart human group uses readable follow fallback")
+ check(arena.enabled() and party.camera_view()=="shared" and root.get_camera_3d()==arena.camera, "far-apart humans retain their selected shared view")
+ var ceiling:=StaticBody3D.new();var ceiling_shape:=CollisionShape3D.new();var slab:=BoxShape3D.new();slab.size=Vector3(2000,.5,2000);ceiling_shape.shape=slab;ceiling.add_child(ceiling_shape);ceiling.position=Vector3(0,6,0);main.add_child(ceiling)
+ await physics_frame;await physics_frame
+ arena.frame()
+ check(arena.enabled() and root.get_camera_3d()==arena.camera,"all-angle scenery obstruction cannot silently enable split screen")
+ ceiling.free()
+ party.state.roster["1"].eliminated=true;party.state.roster["local2"].eliminated=true
+ arena.sync()
+ check(arena.enabled(),"temporary all-return state keeps the selected camera alive")
  party.stop_round()
- for kind in ["race", "jetpack_race", "ctf"]:
+ for kind in ["soccer", "shootout", "platform_climb", "greenville_race"]:
   check(party.start_round(kind, "unity", {"arena_camera":"shared","participants":[{"type":"human","id":"1"},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"},{"type":"bot"}]}), kind + " two-human round starts")
   human.global_position = Vector3(-3, 30, 0); second.global_position = Vector3(3, 30, 0)
   party._arena_camera.sync()
   check(party._arena_camera.enabled(), kind + " respects staging shared setting")
+  check(party.camera_view()=="shared",kind+" retains explicit local choice across new rounds")
   party.stop_round()
+ check(party.start_round("soccer","unity",{"format":"practice","arena_camera":"split","participants":[{"type":"human","id":"1"},{"type":"human","id":"local2"}]}),"stale-config restart prepares")
+ check(party.camera_view()=="shared" and party._last_config.arena_camera=="shared","restart carries explicit local camera choice into remembered lobby configuration")
+ var remembered: Dictionary=load("res://party/session_config.gd").read_saved()
+ check(remembered.get("config",{}).get("arena_camera","")=="shared","remembered Quick Party setup retains the selected one-view mode")
+ party.stop_round()
  main.free()
  var backdrop = PauseHost.new(); root.add_child(backdrop)
  var coop = load("res://coop/coop.gd").new(); root.add_child(coop)

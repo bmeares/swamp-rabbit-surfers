@@ -14,7 +14,7 @@ const GUIDES:={
  "platform_climb":"Press {jump} as you touch a trampoline to pump. Steer onto the gold pad.",
  "shootout":"Aim the crosshair at a rival and press {fire}. Move around cover to find a clear shot.",
  "baseball":"Follow your team's bag and swing with {fire}. In LAUNCH, look up or down with {look} to aim; swing on green.",
- "greenville_race":"Ride through an item. Draft a rival, carve a turn, or land a hop facing forward for a boost.",
+ "greenville_race":"Tap {jump} for a short hop; hold for height. Brake into bends; draft and land facing forward for boost.",
  "manhunt":"Runners: reach a new lit refuge. Hunter: catch a runner. Everyone takes a turn."
 }
 static func sample(kind: String,row: Dictionary,rider: Node=null) -> Dictionary:

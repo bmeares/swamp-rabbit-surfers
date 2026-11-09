@@ -701,8 +701,6 @@ func _refresh_join():
 	cam.text = "Shared camera (one view for everyone)"
 	var camera_party := main.get_node_or_null("Party")
 	var party_views: bool = camera_party != null and camera_party.engaged()
-	if party_views and camera_party.state.get("kind","")=="greenville_race":
-		cam.disabled=true;cam.text="City racing · Separate follow views"
 	cam.button_pressed = camera_party.camera_view() == "shared" if party_views else shared
 	cam.toggled.connect(func(on):
 		if party_views: camera_party.set_camera_view("shared" if on else "split")
@@ -1546,7 +1544,7 @@ func _tick_pills():
 		_pills.add_theme_constant_override("v_separation", roundi(6 * pill_dp))
 		_pills.add_theme_constant_override("h_separation", roundi(12 * pill_dp))
 		var pill_width: float = minf(pill_size.x - float(pill_insets[0]) - float(pill_insets[2]) - 40 * pill_dp, (420 if _pills.columns == 2 else 330) * pill_dp)
-		_pill_layer.visible = want and not waiting and not results and not get_tree().paused and main.menus and main.menus.title_ui == null and not (main.cutscenes and main.cutscenes.active())
+		_pill_layer.visible = want and not (competing and party.state.get("kind","")=="greenville_race") and not waiting and not results and not get_tree().paused and main.menus and main.menus.title_ui == null and not (main.cutscenes and main.cutscenes.active())
 		while _pills.get_child_count() < members.size():
 			var l := Label.new()
 			l.add_theme_font_size_override("font_size", 17)

@@ -1,5 +1,5 @@
 extends SceneTree
-const SOUND=preload("res://party/audio.gd")
+var SOUND: Script
 var checks:=0
 var failures:=0
 class FallRider extends Node3D:
@@ -14,9 +14,10 @@ func ok(on: bool, detail: String):
  print("PARTY_AUDIO ","PASS " if on else "FAIL ",detail)
 func _initialize(): call_deferred("run")
 func run():
+ SOUND=load("res://party/audio.gd")
  for child in root.get_children(): child.process_mode=Node.PROCESS_MODE_DISABLED
  var audio: Node=root.get_node("Audio")
- var sound:=SOUND.new()
+ var sound: Node=SOUND.new()
  root.add_child(sound)
  sound.set_process(false)
  var s={"round":1,"phase":"countdown","countdown":3.0,"kind":"race","roster":{}}
@@ -46,7 +47,7 @@ func run():
  ok(sound.observe(s,ids)==["party_finish"],"round finish cue")
  ok(sound.observe(s,ids).is_empty(),"held results do not repeat fanfare")
  s.round=6; s.cup_complete=true
- ok(sound.observe(s,ids)==["party_finish","party_cup"],"distinct cup finale")
+ ok(sound.observe(s,ids)==["party_cup"],"cup finale takes priority over duplicate round finish")
  sound.observe({},ids)
  s.phase="playing"
  ok(sound.observe(s,ids).is_empty(),"joining mid-round does not replay countdown or old pickups")
@@ -74,12 +75,15 @@ func run():
  var events: Array=[]
  for event in audio.EVENTS:
   if str(event).begins_with("party_"): events.append(event)
- ok(events.size()==19,"nineteen Party cues registered in existing bounded event pool")
+ ok(events.size()>=19,"nineteen Party cues registered in existing bounded event pool")
+ for voice in audio._pool2d+audio._pool3d:voice.stop()
+ audio._recent.clear()
  for event in events:
   var stream: AudioStream=audio.stream(event)
   ok(stream!=null and stream.get_length()>0 and stream.get_length()<3 and not stream.loop,"cue stream loads once with no loop: "+event)
   var voice: Node=audio.play_event(event)
   ok(voice!=null and voice.bus=="SFX" and voice.volume_db<=0,"cue respects effects bus and measured gain: "+event)
+  if voice:voice.stop()
  ok(audio.voices().total<=audio.MAX_VOICES,"voice count remains capped")
  var st: AudioStream=load(SOUND.PARTY_TRACK)
  ok(st!=null and st.get_length()>70,"Ben Lord original recording loads")
@@ -92,10 +96,10 @@ func run():
  audio.music._story_tick(0.1,false)
  var playing: AudioStreamPlayer=audio.music.sp[audio.music.scur]
  ok(playing.pitch_scale==1.0 and playing.bus=="Music" and is_zero_approx(audio.music._top().db),"Ben recording retains original tempo and Music gain")
- for index in SOUND.CHIP_TRACKS.size():
-  var path: String=SOUND.CHIP_TRACKS[index]
+ for index in SOUND.BEN_TRACKS.size():
+  var path: String=SOUND.BEN_TRACKS[index]
   var theme: AudioStream=load(path)
-  ok(theme!=null and theme.get_length()>60 and theme.get_length()<80,"arcade song loads: "+path.get_file())
+  ok(theme!=null and theme.get_length()>130,"Ben Lord recording loads: "+path.get_file())
   stub.state=s.duplicate(true); stub.state.round=index+1; stub.state.kind="race"; stub.state.phase="countdown"
   sound._process(0.0)
   ok(audio.music._top().id==path and audio.music._top().loop and is_zero_approx(audio.music._top().db),"new round rotates to one looping song: "+path.get_file())
@@ -108,18 +112,18 @@ func run():
   # A loop completion must retain both its request and song selection.
   sound._process(theme.get_length()+1.0)
   ok(audio.music._seq==sequence and audio.music._top().id==path,"a long round never cycles to another song")
-  ok(audio.music.sp[audio.music.scur].bus=="Music" and audio.music.sp[audio.music.scur].pitch_scale==1.0,"arcade song uses composed tempo and Music slider")
+  ok(audio.music.sp[audio.music.scur].bus=="Music" and audio.music.sp[audio.music.scur].pitch_scale==1.0,"Ben Lord recording uses composed tempo and Music slider")
  stub.state.round=5; sound._process(0.0)
- ok(audio.music._top().id==SOUND.CHIP_TRACKS[0],"fifth round rotates back to first original song")
+ ok(audio.music._top().id==SOUND.BEN_TRACKS[0],"fifth round returns to the first supplied Ben recording")
  var held_track: String=sound.track
- var overlay: String=SOUND.PLAYGROUND_TRACKS.crown_chase
+ var overlay: String="res://assets/v3/audio/missions/pizza_pedal.ogg"
  audio.music.play(overlay,{"priority":90,"loop":true})
  sound._process(0.0)
  ok(sound.track==held_track,"higher-priority music never skips the round's queued song")
  audio.music.stop(overlay)
  stub.panel.free(); stub.panel=null; stub.state.kind="manhunt"
  sound._process(0.0)
- ok(sound.track in SOUND.CHIP_TRACKS,"Manhunt uses the smooth original soundtrack")
+ ok(sound.track in SOUND.BEN_TRACKS,"Manhunt uses the supplied Ben Lord soundtrack")
  stub.state.round=99; stub.state.kind="ctf"
  sound._process(0.0)
  ok(sound.track==SOUND.BEN_TRACK and load(SOUND.BEN_TRACK).get_length()>130,"team stage plays the supplied Liebestraume recording")

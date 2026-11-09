@@ -27,6 +27,8 @@ static func install(animator: AnimationPlayer, skeleton: Skeleton3D):
 		var library := AnimationLibrary.new()
 		for clip in ["walk", "run", "sprint", "fall", "land"]:
 			library.add_animation(clip, bake(skeleton, path, clip))
+		for clip in ["jump_rise", "jump_fall", "jump_land", "jump_land_soft"]:
+			library.add_animation(clip, bake_air(skeleton, path, clip))
 		for clip in SKATE:  # b40 MOVE: skating stance, cruise strokes and the speed-skater sprint
 			library.add_animation(clip, bake_skate(skeleton, path, clip))
 		libraries[signature] = library
@@ -131,6 +133,96 @@ static func bake(skeleton: Skeleton3D, path: String, clip: String) -> Animation:
 			poses[name] = pose
 			animation.rotation_track_insert_key(tracks[name][0],cycle*animation.length,local.basis.get_rotation_quaternion())
 			animation.position_track_insert_key(tracks[name][1],cycle*animation.length,local.origin)
+	return animation
+
+
+# On-foot jumps use actual vertical speed to sample these poses. The first
+# quarter of the rise extends out of takeoff, then the knees gather beneath the
+# hips. Descent opens the legs and arms for contact; landing absorbs once.
+# Every coordinate is in the rider's own rest proportions, with no root motion.
+const AIR_POSES := {
+	"takeoff":{"drop":.09,"lean":.12,"lift":.015,"back":.015,"split":.015,"arms":.09,"hands_y":-.36,"hands_z":.06,"toe":.10,"shift":.015},
+	"extend":{"drop":.015,"lean":-.03,"lift":.07,"back":.10,"split":.04,"arms":.10,"hands_y":-.10,"hands_z":-.18,"toe":.34,"shift":0.0},
+	"tuck":{"drop":.08,"lean":.11,"lift":.34,"back":.16,"split":.065,"arms":.13,"hands_y":-.16,"hands_z":-.23,"toe":-.12,"shift":-.015},
+	"apex":{"drop":.06,"lean":.065,"lift":.22,"back":.08,"split":.035,"arms":.26,"hands_y":-.22,"hands_z":-.15,"toe":.04,"shift":-.01},
+	"brace":{"drop":.055,"lean":.08,"lift":.035,"back":-.035,"split":.035,"arms":.32,"hands_y":-.25,"hands_z":-.14,"toe":-.12,"shift":.015},
+	"contact":{"drop":.08,"lean":.10,"lift":0.0,"back":0.0,"split":.02,"arms":.28,"hands_y":-.29,"hands_z":-.13,"toe":0.0,"shift":0.0},
+	"absorb":{"drop":.15,"lean":.20,"lift":0.0,"back":0.0,"split":.02,"arms":.32,"hands_y":-.26,"hands_z":-.18,"toe":0.0,"shift":.025},
+	"soft":{"drop":.105,"lean":.14,"lift":0.0,"back":0.0,"split":.02,"arms":.24,"hands_y":-.31,"hands_z":-.11,"toe":0.0,"shift":.01},
+	"settle":{"drop":.035,"lean":.025,"lift":0.0,"back":0.0,"split":0.0,"arms":.085,"hands_y":-.44,"hands_z":-.02,"toe":0.0,"shift":0.0},
+}
+
+static func air_shape(clip: String, progress: float) -> Dictionary:
+	progress = clampf(progress,0.0,1.0)
+	var keys: Array
+	if clip == "jump_rise":keys = [[0.0,"takeoff"],[.24,"extend"],[.66,"tuck"],[1.0,"apex"]]
+	elif clip == "jump_fall":keys = [[0.0,"apex"],[.65,"brace"],[1.0,"contact"]]
+	else:keys = [[0.0,"contact"],[.24,"soft" if clip == "jump_land_soft" else "absorb"],[1.0,"settle"]]
+	var lower: Array = keys[0]
+	var upper: Array = keys[1]
+	for i in range(1,keys.size()):
+		upper = keys[i]
+		if progress <= float(upper[0]):break
+		lower = upper
+	var blend := smoothstep(float(lower[0]),float(upper[0]),clampf(progress,0.0,1.0))
+	var shape := {}
+	for key in AIR_POSES[lower[1]]:
+		shape[key] = lerpf(float(AIR_POSES[lower[1]][key]),float(AIR_POSES[upper[1]][key]),blend)
+	return shape
+
+static func bake_air(skeleton: Skeleton3D, path: String, clip: String) -> Animation:
+	var animation := Animation.new()
+	animation.length = 1.0 # normalized phase; jump_motion.gd supplies the real timing
+	animation.loop_mode = Animation.LOOP_NONE
+	var rest := {}
+	var tracks := {}
+	for i in skeleton.get_bone_count():
+		var name := skeleton.get_bone_name(i)
+		rest[name] = skeleton.get_bone_global_rest(i)
+		var rotation_track := animation.add_track(Animation.TYPE_ROTATION_3D)
+		var position_track := animation.add_track(Animation.TYPE_POSITION_3D)
+		animation.track_set_path(rotation_track,NodePath(path + ":" + name))
+		animation.track_set_path(position_track,NodePath(path + ":" + name))
+		tracks[name] = [rotation_track,position_track]
+	var endpoints := {"hips":"spine","spine":"neck","neck":"head"}
+	for side in ["L","R"]:
+		for pair in [["upper_arm","forearm"],["forearm","hand"],["thigh","shin"],["shin","foot"],["foot","toe"]]:endpoints[pair[0]+"."+side] = pair[1]+"."+side
+	var scale: float = rest.hips.origin.y / .98
+	for frame in 49:
+		var progress := frame / 48.0
+		var pose := air_shape(clip,progress)
+		var hips: Vector3 = rest.hips.origin + Vector3(0,-float(pose.drop),float(pose.shift))*scale
+		var lower := Basis(Vector3.RIGHT,-float(pose.lean)*.35)
+		var torso := Basis(Vector3.RIGHT,-float(pose.lean))
+		var spine: Vector3 = hips + lower*(rest.spine.origin-rest.hips.origin)
+		var neck: Vector3 = spine + torso*(rest.neck.origin-rest.spine.origin)
+		# Keep the eyes up while the trunk gathers and absorbs the contact.
+		var head: Vector3 = neck + Basis(Vector3.RIGHT,-float(pose.lean)*.25)*(rest.head.origin-rest.neck.origin)
+		var positions := {"hips":hips,"spine":spine,"neck":neck,"head":head}
+		var ends := {"head":head + Vector3.UP*.23*scale}
+		for side in ["L","R"]:
+			var sign := 1.0 if side == "L" else -1.0
+			var hip: Vector3 = hips + rest["thigh."+side].origin-rest.hips.origin
+			var ankle: Vector3 = rest["foot."+side].origin + Vector3(0,float(pose.lift)*(1.0+sign*.10),float(pose.back)+sign*float(pose.split))*scale
+			var upper: float = rest["thigh."+side].origin.distance_to(rest["shin."+side].origin)
+			var lower_leg: float = rest["shin."+side].origin.distance_to(rest["foot."+side].origin)
+			if hip.distance_to(ankle) > upper+lower_leg-.001:ankle = hip+(ankle-hip).normalized()*(upper+lower_leg-.001)
+			var foot := Basis(Vector3.RIGHT,float(pose.toe))
+			positions["thigh."+side] = hip
+			positions["shin."+side] = joint(hip,ankle,upper,lower_leg,Vector3.FORWARD)
+			positions["foot."+side] = ankle
+			positions["toe."+side] = ankle + foot*(rest["toe."+side].origin-rest["foot."+side].origin)
+			ends["toe."+side] = positions["toe."+side]+foot*Vector3(0,-.01,-.09)*scale
+			var shoulder: Vector3 = neck+torso*(rest["upper_arm."+side].origin-rest.neck.origin)
+			var wrist := shoulder + Vector3(sign*float(pose.arms),float(pose.hands_y)+sign*float(pose.lift)*.08,float(pose.hands_z)-sign*float(pose.split)*.4)*scale
+			upper = rest["upper_arm."+side].origin.distance_to(rest["forearm."+side].origin)
+			var forearm: float = rest["forearm."+side].origin.distance_to(rest["hand."+side].origin)
+			if shoulder.distance_to(wrist) > upper+forearm-.001:wrist = shoulder+(wrist-shoulder).normalized()*(upper+forearm-.001)
+			positions["upper_arm."+side] = shoulder
+			positions["forearm."+side] = joint(shoulder,wrist,upper,forearm,Vector3.BACK+Vector3(sign*.25,0,0))
+			positions["hand."+side] = wrist
+			ends["hand."+side] = wrist+(wrist-positions["forearm."+side]).normalized()*.09*scale
+		_key(animation,skeleton,rest,tracks,endpoints,positions,ends,progress)
 	return animation
 
 

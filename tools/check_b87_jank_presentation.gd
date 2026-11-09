@@ -21,7 +21,12 @@ func run():
  check(party.state.roster==original and party.participant_name("1")=="Zoë Rabbit" and party.participant_name("local2")=="Long Greenville","compact overhead markers retain custom roster/result identities and authoritative state")
  var track: Node=party._game_module()._venue.track
  var visual: MeshInstance3D=track.get_node("RaceAsphalt")
- check(track._faces.size()==track.center.size()*6 and track.get_node("RaceRoadCollision").get_child(0).shape.get_faces()==track._faces,"asphalt changes preserve all exact collision triangles")
+ var collision_faces: PackedVector3Array=track.get_node("RaceRoadCollision").get_child(0).shape.get_faces()
+ var visible_faces: PackedVector3Array=visual.mesh.get_faces()
+ var triangle_match:=collision_faces.size()==visible_faces.size();var maximum_error:=0.0
+ if triangle_match:
+  for i in collision_faces.size():maximum_error=maxf(maximum_error,collision_faces[i].distance_to(visible_faces[i]))
+ check(track._faces.size()==track.center.size()*6 and triangle_match and maximum_error<.001,"rendered asphalt and raised shortcuts match all collision triangles to sub-millimeter precision",{"collision":collision_faces.size(),"visible":visible_faces.size(),"maximum_error_m":maximum_error})
  check(visual.material_override.texture_filter==BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC,"road uses mipmapped anisotropic sampling at grazing angles")
  var image: Image=visual.material_override.albedo_texture.get_image()
  if image!=null:check(image.has_mipmaps() and image.get_width()==64 and image.get_height()==64,"procedural asphalt has the full mip chain without added texture resolution")

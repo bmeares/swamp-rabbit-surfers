@@ -2,15 +2,10 @@ extends Node
 # Presentation only: every peer observes authoritative Party snapshots. No extra RPCs,
 # audio players or buses; cues use Audio's bounded pool and music's existing arbiter.
 const PARTY_TRACK := "res://assets/v3/audio/missions/gymnopedie.ogg"
-# Both supplied Ben Lord recordings and new original loops measure -18 LUFS.
+# Both supplied Ben Lord recordings measure -18 LUFS; retain their original tempo.
 const PARTY_TRACK_DB := 0.0
 const BEN_TRACK := "res://assets/v3/audio/missions/liebestraume.ogg"
-const BEN_STAGES := ["ctf", "soccer", "crown_chase"]
-const PLAYGROUND_TRACKS := {"manhunt":"res://assets/v2/audio/party/manhunt.ogg", "crown_chase":"res://assets/v2/audio/party/crown_chase.ogg", "bulldog":"res://assets/v2/audio/party/bulldog.ogg"}
-# Legacy constant name retained for integration checks; these are entirely new original songs.
-const CHIP_TRACKS := ["res://assets/v2/audio/party/boardwalk_bounce.ogg", "res://assets/v2/audio/party/alleycat_shuffle.ogg", "res://assets/v2/audio/party/cloud_candy.ogg", "res://assets/v2/audio/party/ballpark_soda.ogg"]
-const STAGE_TRACKS := {"trail_sprint":0,"market_relay":1,"manhunt":1,"jetpack_race":2,"jetpack_battle":2,"baseball":3,"rabbit_rally":0,"platform_climb":0,"shootout":1}
-const RACING_TRACKS:={"unity":0,"downtown":1,"falls":3}
+const BEN_TRACKS := [BEN_TRACK, PARTY_TRACK]
 const CUE_CLOCK := {"round":-1,"phase":"","countdown":0.0,"remaining":999.0}
 const CUE_RIDER := {"searcher":false,"ring":0,"item":"","weapon":"","pickup":0.0,"points":0,"kick_seq":0,"swing_seq":0,"trail_off_returns":0,"trail_off_time":0.0,"bounce_seq":0}
 const CUE_GAMES := {"playground":{"headstart":0.0,"holder":"","wave":1},"team_game":{"goal_seq":0,"kick_seq":0,"bounce_seq":0},"longball":{"launch_seq":0,"land_seq":0,"hit_seq":0},"racing":{"event_seq":0},"arcade":{"bump_seq":0,"ringout_seq":0,"landing_seq":0}}
@@ -152,6 +147,9 @@ func observe(s: Dictionary, local_ids: Array) -> Array:
   unique.insert(index,cue)
  return unique.slice(0,2)
 
+static func ben_track(round_number: int) -> String:
+ return BEN_TRACKS[posmod(round_number-1,BEN_TRACKS.size())]
+
 func _process(_dt: float):
  if not is_instance_valid(party): return
  var audio:=get_node_or_null("/root/Audio")
@@ -166,7 +164,7 @@ func _process(_dt: float):
   if round_number!=_music_round or kind!=_music_kind:
    _music_round=round_number
    _music_kind=kind
-   wanted=CHIP_TRACKS[int(RACING_TRACKS.get(s.get("course","unity"),0))] if kind=="greenville_race" else BEN_TRACK if kind in BEN_STAGES else CHIP_TRACKS[int(STAGE_TRACKS.get(kind,posmod(round_number-1,CHIP_TRACKS.size())))]
+   wanted=ben_track(round_number)
   else: wanted=track
  elif is_instance_valid(party.panel):
   wanted=PARTY_TRACK

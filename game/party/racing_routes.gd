@@ -8,6 +8,15 @@ const COURSES := ["unity","downtown","falls"]
 const TITLES := {"unity":"Swamp Rabbit Trail Circuit","downtown":"Main Street Circuit","falls":"West End Ballpark Circuit"}
 const LANDMARKS := {"unity":["Unity Park bridges","Honor Tower","Reedy River"],"downtown":["Main Street","Peace Center","River Street","McBee Avenue"],"falls":["Fluor Field","District 356","Vardry Street","Augusta Street"]}
 const WIDTHS := {"unity":12.0,"downtown":12.0,"falls":12.0}
+# These are measured along the rounded Greenville street/trail line, not gates.
+# Each closed-road sector sweeps to both sides and returns with zero lateral
+# velocity AND curvature. The physical ribbon, fences and scoring all receive
+# this same centre line; there is no suggested slalom over a straight collider.
+const SEQUENCES := {
+ "unity":[{"name":"Riverbank esses","start":270.0,"span":108.0,"sweep":7.0},{"name":"Reedy weave","start":410.0,"span":104.0,"sweep":-6.5},{"name":"Park return","start":695.0,"span":120.0,"sweep":7.5}],
+ "downtown":[{"name":"Main Street chicane","start":17.0,"span":92.0,"sweep":4.0},{"name":"McBee esses","start":183.0,"span":114.0,"sweep":-4.8},{"name":"Peace Center sweep","start":651.0,"span":102.0,"sweep":4.8}],
+ "falls":[{"name":"Ballpark weave","start":20.0,"span":88.0,"sweep":5.0},{"name":"District 356 esses","start":195.0,"span":112.0,"sweep":-5.8},{"name":"Augusta chicane","start":407.0,"span":68.0,"sweep":3.3}]
+}
 const TURN_ANCHORS := {
  "unity":[{"at":Vector2(-830.3,-499.3),"name":"Unity bridge turn"},{"at":Vector2(-1152.2,-798.8),"name":"Reedy return"}],
  "downtown":[{"at":Vector2(149.2,-461.6),"name":"McBee turn"},{"at":Vector2(-145.2,-350.8),"name":"River Street carve"}],
@@ -39,7 +48,7 @@ static func _uniform(raw: Array,spacing: float) -> Array[Vector2]:
   var a: Vector2=raw[segment];var b: Vector2=raw[(segment+1)%raw.size()]
   out.append(a.lerp(b,clampf((station-walked)/maxf(.001,a.distance_to(b)),0,1)))
  return out
-static func centerline(course: String,spacing:=2.0) -> Array[Vector2]:
+static func _street_line(course: String,spacing:=2.0) -> Array[Vector2]:
  var source: Array=RAW[clean_course(course)]
  var raw: Array=[]
  for i in source.size():
@@ -79,6 +88,34 @@ static func centerline(course: String,spacing:=2.0) -> Array[Vector2]:
  var result: Array[Vector2]=[]
  for i in dense.size():result.append(dense[(best+i)%dense.size()])
  return result
+static func centerline(course: String,spacing:=2.0) -> Array[Vector2]:
+ var id:=clean_course(course);var street:=_street_line(id,1.0)
+ var curved: Array[Vector2]=[];var station:=0.0
+ for i in street.size():
+  var tangent: Vector2=(street[(i+1)%street.size()]-street[posmod(i-1,street.size())]).normalized()
+  var offset:=0.0
+  for sector: Dictionary in SEQUENCES[id]:
+   var t:=clampf((station-float(sector.start))/float(sector.span),0,1)
+   # sin(2t) sin(t)^2 has a peak of 3 sqrt(3)/8; sweep is the actual metres.
+   offset+=float(sector.sweep)*sin(TAU*t)*pow(sin(PI*t),2)/.6495190528
+  curved.append(street[i]+Vector2(tangent.y,-tangent.x)*offset)
+  station+=street[i].distance_to(street[(i+1)%street.size()])
+ return _uniform(curved,spacing)
+static func corner_sequences(course: String,points: Array[Vector3],cumulative: Array[float],total: float) -> Array[Dictionary]:
+ var id:=clean_course(course);var street:=_street_line(id,1.0);var out: Array[Dictionary]=[]
+ if points.size()<20 or total<=0:return out
+ var base_length:=length(street)
+ for sector: Dictionary in SEQUENCES[id]:
+  var stations: Array[float]=[]
+  for distance: float in [float(sector.start),float(sector.start)+float(sector.span)]:
+   var anchor: Vector2=street[clampi(roundi(distance/base_length*street.size()),0,street.size()-1)]
+   var nearest:=INF;var chosen:=0
+   for i in points.size():
+    var gap:=Vector2(points[i].x,points[i].z).distance_squared_to(anchor)
+    if gap<nearest:nearest=gap;chosen=i
+   stations.append(cumulative[chosen])
+  out.append({"name":sector.name,"start":stations[0],"span":fposmod(stations[1]-stations[0],total),"turn":signf(float(sector.sweep))})
+ return out
 static func sampled(course: String) -> Array[Vector2]:
  return _uniform(centerline(course),SPACING)
 static func feature_indices(count: int,course: String) -> Array[Dictionary]:
@@ -89,7 +126,7 @@ static func feature_indices(count: int,course: String) -> Array[Dictionary]:
  return result
 
 static func sections(course: String) -> Array:
- return {"unity":["River sweep","Bridge turn","Tower rise","Home stretch"],"downtown":["Main Street run","McBee turn","River Street carve","Peace Center straight"],"falls":["Ballpark straight","Vardry bend","Stadium hop","West End finish"]}[clean_course(course)]
+ return {"unity":["Bridge turn","Riverbank esses","Reedy weave","Park return"],"downtown":["Main Street chicane","McBee esses","River Street carve","Peace Center sweep"],"falls":["Ballpark weave","District 356 esses","Augusta turn","West End finish"]}[clean_course(course)]
 
 static func section(course: String,fraction: float) -> String:
  return sections(course)[clampi(floori(fposmod(fraction,1.0)*4),0,3)]

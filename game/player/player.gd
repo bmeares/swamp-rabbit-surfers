@@ -31,6 +31,7 @@ func free_play_boost() -> bool:
 	return free_play
 const STAMINA_DRAIN = 1.0 / 6.0   # per s sprinting (6 s from full)
 const STAMINA_REGEN = 0.25
+const RACE_HANDLING = preload("res://party/racing_handling.gd")
 const JUMP_H = 1.9          # m on foot (b38: one hop clears a ~1.55 m car roof and lands on it); wheels get a bunny hop
 const HOP_H = 1.8           # b38: the ground bunny hop on every vehicle also clears a car roof (was 0.5, a sidewalk edge)
 const JET_ACCEL = 15.0      # m/s^2 up while thrusting (gravity 9.8), plus forward push
@@ -478,6 +479,8 @@ var _squash_t := 0.0
 var _fall_vy := 0.0          # b40: the last airborne vertical speed (landing impact)
 var _was_floor := true
 var _coyote := 0.0
+var _party_jump_hold := 0.0
+var _party_jump_takeoff := 0.0
 var _jump_buf := 0.0
 var _jumped := false         # took off with a jump (no coyote jump on the way down)
 var _sprint_latch := false   # b40 toggle sprint
@@ -948,6 +951,7 @@ func knock(push: Vector2, side := 1.0):
 	if not response.topple:
 		contact_shove(response.push)
 		return
+	_party_jump_hold=0.0;_party_jump_takeoff=0.0
 	stop_trick()
 	var dive_pose:=get_node_or_null("PartyDivePose")
 	if dive_pose and not dive_pose.has_method("activate"): dive_pose.finish()
@@ -982,6 +986,7 @@ func party_bump(push: Vector2, lift: float):
 	var physical:=preload("res://party/physical_ragdoll.gd").find_pose(self)
 	if physical and physical.has_method("react"):physical.react(Vector3(push.x,clampf(lift,0,4),push.y),.36)
 	if not is_multiplayer_authority(): return
+	_party_jump_hold=0.0;_party_jump_takeoff=0.0
 	push=push.limit_length(12.0)
 	_contact_push=(_contact_push+push).limit_length(14.0)
 	var horizontal: Vector2=(Vector2(velocity.x,velocity.z)+push).limit_length(24.0)
@@ -991,6 +996,8 @@ func party_bump(push: Vector2, lift: float):
 	if _dive_t>0: _dive_push=(_dive_push+push).limit_length(20.0)
 
 func reset_party_bounce():
+	_party_jump_hold = 0.0
+	_party_jump_takeoff = 0.0
 	_contact_push=Vector2.ZERO;_bounce_horizontal=Vector2.ZERO;_bounce_air_control=false
 	_bounce_window=0;_bounce_press_age=99
 	_dive_t=0;_dive_floor_time=-1;_dive_jump_buffer=0;_dive_push=Vector2.ZERO
@@ -1001,6 +1008,7 @@ func reset_party_bounce():
 
 func dive(push: Vector2):
 	if mode != "walk" or parked or knock_t > 0.0 or party_locked or _dive_t > 0.0 or not push.is_finite(): return
+	_party_jump_hold=0.0;_party_jump_takeoff=0.0
 	stop_trick()
 	_dive_t = DIVE_DURATION
 	_dive_floor_time = -1.0
@@ -1049,6 +1057,7 @@ func _dive_steer(dt: float):
 	rotation.y = lerp_angle(rotation.y,atan2(-_dive_push.x,-_dive_push.y),1.0-exp(-12.0*dt))
 
 func _finish_dive(hop := false):
+	_party_jump_hold=0.0;_party_jump_takeoff=0.0
 	_dive_t = 0.0
 	_dive_jump_buffer = 0.0
 	speed = maxf(0.0,-global_basis.z.dot(Vector3(_dive_push.x,0,_dive_push.y)))
@@ -1130,7 +1139,7 @@ func trampoline_bounce(base_speed: float) -> bool:
 	_bounce_press_age = 99.0
 	_bounce_air_control = true
 	_bounce_horizontal = Vector2(velocity.x,velocity.z)
-	air_hops_used=0;_jump_buf=0.0;_jumped=true;_coyote=0.0
+	air_hops_used=0;_jump_buf=0.0;_jumped=true;_coyote=0.0;_party_jump_hold=0.0
 	if _dive_t > 0: _finish_dive()
 	if pumped: bounce_pump_serial+=1
 	jump_started.emit();hops_refreshed.emit();trampoline_launched.emit(pumped)
@@ -1490,7 +1499,7 @@ func _drive(dt):
 		if throttle > 0.01:
 			rotation.y = atan2(-direction.x, -direction.z)
 	if CAMTUNE_ON:  # b40 CAMTUNE: a curve for the stick (small tilts steer gently); wheels also ease the input
-		steer = stick_curve(steer)
+		steer = RACE_HANDLING.stick(steer) if party_stats.get("racing",false) else stick_curve(steer)
 		if coop_index > 0 or (not Input.is_physical_key_pressed(KEY_A) and not Input.is_physical_key_pressed(KEY_D) and not Input.is_physical_key_pressed(KEY_LEFT) and not Input.is_physical_key_pressed(KEY_RIGHT)):
 			steer *= FEEL.turn_sensitivity()
 		if mode != "walk" and mode != "jetpack":
@@ -1522,7 +1531,10 @@ func _drive(dt):
 	if air_tricks and not floor and not arena_walk:  # trick park (content/mission_arena.gd): steering in the air spins the rider, not the line
 		air_spin += deg_to_rad(AIR_SPIN_RATE) * steer * dt
 	else:
-		rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.7 if mode == "jetpack" else clampf(absf(speed) / 2.0, 0.0, 1.0) * steer_speed_k(speed)))
+		if party_stats.get("racing",false):
+			rotation.y += RACE_HANDLING.turn_rate(float(m.turn),speed,throttle,floor)*steer*dt
+		else:
+			rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.7 if mode == "jetpack" else clampf(absf(speed) / 2.0, 0.0, 1.0) * steer_speed_k(speed)))
 	var vy: float = velocity.y - gravity_acceleration() * dt
 	# b40: coyote time (Jump just after running off an edge is still a ground jump) and a jump buffer (Jump pressed just
 	# before touchdown, with no ear hop left, jumps on landing). Not on the jetpack, where Space is the thruster.
@@ -1551,6 +1563,9 @@ func _drive(dt):
 		_jumped = true
 		_coyote = 0.0
 		_jump_buf = 0.0
+		if mode != "jetpack" and not party_stats.is_empty():
+			_party_jump_hold = .30
+			_party_jump_takeoff = vy
 		jump_started.emit()
 	if floor:
 		if air_hops_used > 0:
@@ -1571,8 +1586,22 @@ func _drive(dt):
 		else:
 			_hop_pulse = 0.35  # a little nose-up pop on the wheels (_post_visual)
 		if FEEL_ON: PUFF.spawn(self, global_position + Vector3.UP * 0.15, 1.0 - 0.04 * air_hops_used)
+		if not party_stats.is_empty():
+			_party_jump_hold = .30
+			_party_jump_takeoff = vy
 		air_hopped.emit(air_hops_used)
 		jump_started.emit()
+	# Only an intentional ground/air jump owns hold control. Automatic trampoline
+	# launches and ragdoll recovery retain their full physical impulse.
+	if _party_jump_hold > 0.0:
+		if party_stats.is_empty() or mode == "jetpack" or vy <= 0.0:
+			_party_jump_hold = 0.0
+		elif not _ip("jump"):
+			var held := .30 - _party_jump_hold
+			vy = minf(vy, _party_jump_takeoff * lerpf(.38, 1.0, clampf(held/.30,0.0,1.0)))
+			_party_jump_hold = 0.0
+		else:
+			_party_jump_hold = maxf(0.0,_party_jump_hold-dt)
 	var push := Vector3.ZERO
 	if mode == "jetpack":
 		jet_strafe = lerpf(jet_strafe, -steer * m.speed, 1.0 - exp(-5.0 * dt))
@@ -2161,8 +2190,7 @@ func _sprint_input(dt: float) -> bool:
 		_sprint_latch = false
 	return _sprint_latch
 
-var _motion_was_airborne := false
-var _motion_land_time := 0.0
+var _jump_motion := preload("res://player/jump_motion.gd").new()
 
 const AIR_SPIN_RATE = 560.0  # deg/s while air_tricks is on
 var air_tricks := false
@@ -2319,12 +2347,7 @@ func _animate(dt):
 		if rider_anim and clip == "water/swim": rider_anim.speed_scale = 1.3 if sprinting else 1.0
 	elif not animation_grounded and mode == "walk":
 		clip = "jump" if animation_vy > .5 else "motion/fall"
-	elif mode == "walk" and _motion_was_airborne:
-		_motion_land_time = .18
 	if mode == "walk":
-		_motion_was_airborne = not animation_grounded
-		_motion_land_time = maxf(0, _motion_land_time-dt)
-		if _motion_land_time > 0 and animation_grounded and hold_clip == "": clip = "motion/land"
 		if clip in ["walk","run","sprint"]:
 			clip = "motion/" + clip
 			if rider_anim: rider_anim.speed_scale = preload("res://player/locomotion.gd").cadence(rider_skel, clip.trim_prefix("motion/"), gait_speed * gait_sign)
@@ -2348,13 +2371,16 @@ func _animate(dt):
 	if mode == "plane":
 		_animate_plane(dt)
 		return
+	var jump_pose: Dictionary = _jump_motion.update(dt, mode == "walk" and hold_clip == "" and trick_kind == "" and not parked, animation_grounded, animation_vy, gait_speed)
+	if not jump_pose.is_empty(): clip = jump_pose.clip
 	if rider_anim and rider_anim.has_animation(clip) and rider_anim.current_animation != clip and not (clip == "jump" and rider_anim.assigned_animation == "jump"):
-		rider_anim.play(clip, 0.2)
+		rider_anim.play(clip, float(jump_pose.get("blend",0.2)))
 		var la: AnimationPlayer = rider_anim_lod1
 		if la and la.has_animation(clip):
 			la.get_animation(clip).loop_mode = rider_anim.get_animation(clip).loop_mode
-			la.play(clip, 0.2)
+			la.play(clip, float(jump_pose.get("blend",0.2)))
 	if rider_anim_lod1 and rider_anim: rider_anim_lod1.speed_scale = rider_anim.speed_scale
+	_jump_motion.apply(jump_pose, rider_anim, rider_anim_lod1)
 	animate_trick(dt)
 	if veh_skel == null:
 		return

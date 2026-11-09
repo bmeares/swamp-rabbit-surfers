@@ -9,7 +9,6 @@ var _previous: WeakRef
 var _coop: WeakRef
 var _key := ""
 var fallback_reason := ""
-var _retry_at := 0
 var _pitch := 65.0
 var _pitch_until := 0
 
@@ -40,11 +39,9 @@ func _sync(view: Dictionary):
   if is_instance_valid(old): old.set_party_view(-1)
   _coop = null
  var own_first_person: bool=preload("res://player/feel_prefs.gd").first_person() and int(view.local_count)==1
- var want: bool = party.state.get("kind","")!="greenville_race" and (not own_first_person or view.flying) and (view.humans.size() > 1 or view.flying) and not view.points.is_empty() and party.camera_view() == "shared"
- if want and Time.get_ticks_msec() < _retry_at: return
+ var want: bool = (not own_first_person or view.flying) and (view.humans.size() > 1 or view.flying) and party.camera_view() == "shared"
  if _coop: _coop.get_ref().set_party_view(1 if want else 0)
  if not want:
-  _retry_at = 0
   fallback_reason = ""
   _release_camera()
   return
@@ -183,12 +180,8 @@ func _frame(_dt: float,view: Dictionary):
  var center := Vector3.ZERO
  for p: Vector3 in points: center += p
  center /= maxf(1.0, points.size())
- var pixels := size.y * 2.5 / (2.0 * tan(deg_to_rad(FOV * 0.5)) * maxf(1.0, desired.origin.distance_to(center)))
- # Below roughly 30 pixels at an 800px window, use each human's follow view.
- # Retry needs a little more space on screen to avoid rapid view switching.
- if not view.watch_only and pixels < size.y * (36.0 if fallback_reason != "" else 30.0) / 800.0:
-  _fallback("Players spread out")
-  return
+ # An explicit one-view choice is stable even when riders spread out.
+ # Zoom out to contain everyone; never silently switch the display mode.
  var riders: Dictionary = party._riders()
  var exclude: Array[RID] = []
  for rider in riders.values():
@@ -213,9 +206,8 @@ func _frame(_dt: float,view: Dictionary):
     _pitch = pitch
     _pitch_until = Time.get_ticks_msec() + 1200
    break
- if blocked:
-  _fallback("Scenery blocks the arena")
-  return
+ # Keep the steepest fitted view when every ray is blocked. Temporary scenery
+ # must not discard the selected camera or re-enable split viewports.
  fallback_reason = ""
  if _dt > 0.0:
   var previous := camera.global_transform
@@ -240,12 +232,6 @@ func _frame(_dt: float,view: Dictionary):
   if clear: desired = calm
  camera.global_transform = desired
 
-func _fallback(reason: String):
- fallback_reason = reason + (" · split views" if _coop else " · rider view")
- _retry_at = Time.get_ticks_msec() + 1800
- _release_camera()
- if _coop and is_instance_valid(_coop.get_ref()): _coop.get_ref().set_party_view(0)
-
 func walk_direction(input: Vector2) -> Vector3:
  # Heading is always world north, even when elevation changes for occlusion.
  return Vector3(input.x, 0.0, input.y).limit_length(1.0)
@@ -263,7 +249,6 @@ func _release_camera():
  _key = ""
 
 func stop():
- _retry_at = 0
  fallback_reason = ""
  _release_camera()
  if _coop:

@@ -70,8 +70,7 @@ func run(s):
 	var party_sound = preload("res://party/audio.gd")
 	var ben_audio: Dictionary=s.raw("res://assets/v3/audio/missions/manifest.json")
 	s.check(ResourceLoader.exists(party_sound.PARTY_TRACK) and party_sound.PARTY_TRACK.ends_with("gymnopedie.ogg") and ResourceLoader.exists(party_sound.BEN_TRACK) and party_sound.BEN_TRACK.ends_with("liebestraume.ogg") and is_zero_approx(party_sound.PARTY_TRACK_DB) and absf(float(ben_audio.gymnopedie.measured_integrated_lufs)+18.0)<.3 and absf(float(ben_audio.liebestraume.measured_integrated_lufs)+18.0)<.3, "Party plays both normalized Ben Lord recordings at unity gain")
-	var original_songs: Array=["boardwalk_bounce.ogg","alleycat_shuffle.ogg","cloud_candy.ogg","ballpark_soda.ogg"]
-	s.check(party_sound.CHIP_TRACKS.size()==original_songs.size() and party_sound.CHIP_TRACKS.all(func(path): return ResourceLoader.exists(path) and str(path).get_file() in original_songs), "Party rounds use the four new original smooth songs")
+	s.check(party_sound.BEN_TRACKS.size()==2 and party_sound.BEN_TRACKS.all(func(path): return ResourceLoader.exists(path) and str(path).get_file() in ["liebestraume.ogg","gymnopedie.ogg"]), "Every Party round selects supplied Ben Lord recordings")
 	s.check(not main.env.world_env.camera_attributes.dof_blur_far_enabled and not main.env.world_env.camera_attributes.dof_blur_near_enabled, "World lettering stays in focus against both buildings and sky")
 	var rolling = preload("res://player/rolling.gd")
 	var coast: float = rolling.step(10,0,14,22,Vector3.UP,Vector3.FORWARD,1.0/60)
