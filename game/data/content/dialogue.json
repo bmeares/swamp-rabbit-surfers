@@ -3560,15 +3560,15 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "I’m Ty. I work on Greenville County’s greenways. What caught your eye on the trail?",
+        "text": "I'm Ty, on the county greenways side. Calin and I are here together because a useful trail has to connect across the city and county. What would you like to talk about?",
         "choices": [
           {
-            "text": "How did it become a trail?",
-            "next": "rail"
+            "text": "Tell me about the colored lines.",
+            "next": "network"
           },
           {
-            "text": "What makes a good trail?",
-            "next": "wayfinding"
+            "text": "Why plan together?",
+            "next": "together"
           }
         ],
         "effects": [
@@ -3663,6 +3663,36 @@
         "text": "Enjoy the next stretch—and leave room for the next person.",
         "choices": [],
         "effects": []
+      },
+      "network": {
+        "text": "Green, Blue, Orange and Gold make the network easier to understand. Think about how lines and connecting paths can help people reach work, school, parks and friends. Check current route information as the system grows.",
+        "choices": [
+          {
+            "text": "And who is it for?",
+            "next": "everyone"
+          }
+        ],
+        "effects": []
+      },
+      "together": {
+        "text": "City projects and county greenways have to meet. A traveler needs one understandable journey, with safe crossings, useful connections and clear signs all the way through.",
+        "choices": [
+          {
+            "text": "And who is it for?",
+            "next": "everyone"
+          }
+        ],
+        "effects": []
+      },
+      "everyone": {
+        "text": "People of different ages and abilities, traveling for different reasons. Transportation, connectivity, accessibility and health go together: an everyday trip can also be time outside and a chance to move.",
+        "choices": [
+          {
+            "text": "See you on the trail.",
+            "next": "end"
+          }
+        ],
+        "effects": []
       }
     }
   },
@@ -3670,15 +3700,15 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "I’m Calin, a City of Greenville capital projects manager. Let’s look at how the trail connects.",
+        "text": "I'm Calin, working on the city's connections. Ty and I read the Swamp Rabbit Trail as a subway network: Green, Blue, Orange and Gold Lines. What journey would you like to make?",
         "choices": [
           {
-            "text": "Where do new links come from?",
-            "next": "space"
+            "text": "Tell me about the colored lines.",
+            "next": "network"
           },
           {
-            "text": "Why build small pieces?",
-            "next": "pieces"
+            "text": "Why plan together?",
+            "next": "together"
           }
         ],
         "effects": [
@@ -3768,6 +3798,36 @@
       "end": {
         "text": "Thanks for looking closely. Good connections start with noticing how people get around.",
         "choices": [],
+        "effects": []
+      },
+      "network": {
+        "text": "Green, Blue, Orange and Gold make the network easier to understand. Think about how lines and connecting paths can help people reach work, school, parks and friends. Check current route information as the system grows.",
+        "choices": [
+          {
+            "text": "And who is it for?",
+            "next": "everyone"
+          }
+        ],
+        "effects": []
+      },
+      "together": {
+        "text": "City projects and county greenways have to meet. A traveler needs one understandable journey, with safe crossings, useful connections and clear signs all the way through.",
+        "choices": [
+          {
+            "text": "And who is it for?",
+            "next": "everyone"
+          }
+        ],
+        "effects": []
+      },
+      "everyone": {
+        "text": "People of different ages and abilities, traveling for different reasons. Transportation, connectivity, accessibility and health go together: an everyday trip can also be time outside and a chance to move.",
+        "choices": [
+          {
+            "text": "See you on the trail.",
+            "next": "end"
+          }
+        ],
         "effects": []
       }
     }

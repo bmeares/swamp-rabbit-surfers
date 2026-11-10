@@ -11,7 +11,7 @@ extends SceneTree
 const DIFF := preload("res://content/difficulty.gd")
 const CAST := ["main_st_mike", "steve_eager", "shannon_lavrine", "mary_mcgowan", "tima_belge", "knox_white", "cameron_campbell", "shanna_raines", "ty_houck", "calin_owens"]
 const RETIRED := ["mira_sutton", "devon_pratt", "nell_calder", "kit_morales", "ellis_cho", "ravi_mercer", "june_bell", "coach_lena"]
-const CHAIN := ["q_mike_pizza", "q_steve_concert", "q_shannon_tour", "q_mary_parade", "q_tima_daycare", "q_knox_district"]
+const CHAIN := ["q_mike_pizza", "q_community_ride", "q_ty_trail_connections", "q_steve_concert", "q_shannon_tour", "q_mary_parade", "q_tima_daycare", "q_knox_district"]
 const HOP_RX := "(?i)up to 15|15 hops|15 jumps|15 in a row"
 const FIXTURE := "user://smoke_fixture.json"
 const EXPECT := "user://smoke_save_expected.json"

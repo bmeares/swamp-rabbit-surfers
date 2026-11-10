@@ -96,7 +96,7 @@
         },
         {
           "speaker": "main_st_mike",
-          "text": "And word travels fast on Main. Steve Eager is rehearsing music for Fall for Greenville, and I told him you've got rhythm."
+          "text": "Cameron is working on the festival welcome, too. Ty Houck and Calin Owens are together at Unity Park's trail network board. Go see how people can reach downtown on the trail."
         },
         {
           "speaker": "main_st_mike",
@@ -849,6 +849,170 @@
         "secs": 10.0,
         "text": "And down on Main Street, the festival's already going. Go find something good to eat."
       }
+    },
+    "pre:q_community_ride": {
+      "title": "One Trail, Many Lines",
+      "actors": [
+        "ty_houck",
+        "calin_owens"
+      ],
+      "lines": [
+        {
+          "speaker": "ty_houck",
+          "text": "Cameron sent you? Good timing. Calin and I are working on the festival welcome together. I'm on the county greenways side; Calin brings the city's projects. A visitor's journey doesn't stop at the city boundary."
+        },
+        {
+          "speaker": "calin_owens",
+          "text": "And the welcome shouldn't begin at a parking lot. People can arrive on foot, by bike, or on an adaptive cycle. Let's start with this board. Think of the Swamp Rabbit Trail as a subway network, above ground."
+        },
+        {
+          "speaker": "ty_houck",
+          "text": "Ask Calin about the colored lines. Once you see the network, you start seeing all the places it can take you."
+        }
+      ]
+    },
+    "trail:network": {
+      "title": "Read the network",
+      "actors": [
+        "ty_houck",
+        "calin_owens"
+      ],
+      "lines": [
+        {
+          "speaker": "calin_owens",
+          "text": "Green Line, Blue Line, Orange Line, Gold Line. The colors make a growing trail system easier to read, just like subway lines. A connection is where your journey can change direction; the destination is why you travel."
+        },
+        {
+          "speaker": "ty_houck",
+          "text": "The Green Line is the familiar spine through Greenville and Travelers Rest. The other lines and connecting paths help us think beyond one long ride. What neighborhood, school, workplace or park can someone reach?"
+        },
+        {
+          "speaker": "calin_owens",
+          "text": "Some pieces are established; others grow and change. A color on a planning map isn't a promise that every section is open. Clear signs and current route information matter as much as the idea."
+        },
+        {
+          "speaker": "ty_houck",
+          "text": "For our festival welcome, start here at Unity Park and show how the trail connects toward downtown. We want visitors to understand the journey, not memorize four colors."
+        }
+      ]
+    },
+    "trail:partnership": {
+      "title": "Across the boundary",
+      "actors": [
+        "ty_houck",
+        "calin_owens"
+      ],
+      "lines": [
+        {
+          "speaker": "ty_houck",
+          "text": "The county can help connect communities across a wider area. The city can connect streets, neighborhoods and destinations within Greenville. Neither part works well as an island."
+        },
+        {
+          "speaker": "calin_owens",
+          "text": "Exactly. We have to talk about crossings, signs, maintenance and the small links between projects. Someone riding to work needs a continuous route, even when different partners look after different pieces."
+        },
+        {
+          "speaker": "ty_houck",
+          "text": "That's the message for Cameron: the trail is transportation, and collaboration keeps it connected. Stay a moment; Calin wants to make sure our welcome includes everyone."
+        }
+      ]
+    },
+    "post:q_community_ride": {
+      "title": "A route is a beginning",
+      "actors": [
+        "ty_houck",
+        "calin_owens"
+      ],
+      "lines": [
+        {
+          "speaker": "calin_owens",
+          "text": "You've got the network. Now let's put a person on it. Imagine a visitor arriving on an adaptive cycle, meeting a friend, and heading downtown with us."
+        },
+        {
+          "speaker": "ty_houck",
+          "text": "We'll stay right here. Talk to Calin when you're ready to work through that journey together."
+        }
+      ]
+    },
+    "pre:q_ty_trail_connections": {
+      "title": "Connections for Everyone",
+      "actors": [
+        "ty_houck",
+        "calin_owens"
+      ],
+      "lines": [
+        {
+          "speaker": "calin_owens",
+          "text": "Our visitor needs more than a colored line. They need to enter the trail, cross safely, find their destination and have somewhere to rest. Where could a broken connection stop the whole trip?"
+        },
+        {
+          "speaker": "ty_houck",
+          "text": "A narrow entrance, a confusing crossing or a missing link can do it. Accessibility belongs in the design from the beginning. Ask me about that first part of the journey."
+        }
+      ]
+    },
+    "trail:accessibility": {
+      "title": "Who gets to make the trip?",
+      "actors": [
+        "ty_houck",
+        "calin_owens"
+      ],
+      "lines": [
+        {
+          "speaker": "ty_houck",
+          "text": "Picture the visitor at the entrance on an adaptive cycle. Is the approach wide enough? Is the surface manageable? Can they see where to go without blocking people passing? Accessibility is the whole journey, not just one ramp."
+        },
+        {
+          "speaker": "calin_owens",
+          "text": "And think about a child walking with family, an older neighbor who needs a rest, or someone getting groceries without a car. Connected paths, understandable signs and welcoming places to stop help different people use the same network."
+        },
+        {
+          "speaker": "ty_houck",
+          "text": "The city and county have to listen together. People using the trail can tell us where the real barriers are. That's why we're talking with you here, rather than drawing lines alone in separate offices."
+        }
+      ]
+    },
+    "trail:everyday": {
+      "title": "A healthier everyday journey",
+      "actors": [
+        "ty_houck",
+        "calin_owens"
+      ],
+      "lines": [
+        {
+          "speaker": "calin_owens",
+          "text": "Transportation and health belong together. A useful route can put walking, cycling and time outside into an ordinary day: going to work, visiting a friend or coming to the festival."
+        },
+        {
+          "speaker": "ty_houck",
+          "text": "Connectivity gives people more choices about how to get there. Accessibility helps more neighbors share those choices. And a comfortable trip can make being active feel like part of life."
+        },
+        {
+          "speaker": "calin_owens",
+          "text": "Here's our welcome for Cameron: use the Green, Blue, Orange and Gold Lines to explain the network, show a clear connection toward downtown, and ask what each visitor needs along the way."
+        },
+        {
+          "speaker": "ty_houck",
+          "text": "That's the city and county working toward the same thing: a trail that connects people to places and to one another. Take that spirit back to the festival."
+        }
+      ]
+    },
+    "post:q_ty_trail_connections": {
+      "title": "Take the connection with you",
+      "actors": [
+        "ty_houck",
+        "calin_owens"
+      ],
+      "lines": [
+        {
+          "speaker": "calin_owens",
+          "text": "Thanks for thinking it through with both of us. We'll be here by the network board whenever you want to talk trails."
+        },
+        {
+          "speaker": "ty_houck",
+          "text": "Now you've helped with the welcome. Steve's putting the music together downtown. Go see how the next part of the festival is taking shape."
+        }
+      ]
     }
   }
 }

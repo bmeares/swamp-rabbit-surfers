@@ -82,7 +82,7 @@ func run():
 	for result in [tap,held]:
 		check(result.clips.has("motion/jump_rise") and result.clips.has("motion/jump_fall") and (result.clips.has("motion/jump_land") or result.clips.has("motion/jump_land_soft")),"actual Story flight selects takeoff, fall and contact landing")
 		check(result.foot_range>.19,"Story skin receives the improved visible knee tuck")
-	check(absf(tap.height-held.height)<.03 and held.height>1.6,"Story tap/hold retain the same original physical jump height")
+	check(tap.height<held.height*.65 and tap.height>.2 and held.height>1.6,"Story taps make short hops and holds retain full jump height")
 	check(rider.rider_anim.current_animation == "idle" and rider.rider_anim.speed_scale>0,"Story returns to ordinary idle after landing")
 	print("STORY_MOTION HEIGHT tap=",tap.height," held=",held.height)
 	release(); driver.rider = null; rider.free(); driver.free(); floor.free()

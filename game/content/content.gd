@@ -170,6 +170,9 @@ func prepare_world_entities():
 	if _world_entities_ready: return
 	_world_entities_ready = true
 	_slot_hour = int(main.hour)
+	var destinations := preload("res://world/unity_destinations.gd").new()
+	destinations.content = self
+	add_child(destinations)
 	spawn_npcs()
 	_markers()
 	_buses()
@@ -211,6 +214,14 @@ func _repair_quests(s: Dictionary):
 	if not steve.is_empty() and int(steve.get("v", 0)) < 66:
 		if int(steve.get("step", 0)) >= 1: steve.step = 2
 		steve.v = 66
+	# b92 replaces the old scouting/carrying and photo errands with chapters.
+	# Keep completed quests/rewards; an in-progress old layout begins its new dialogue.
+	for quest_id in ["q_community_ride", "q_ty_trail_connections"]:
+		var previous: Dictionary = s.quests.get(quest_id, {})
+		if not previous.is_empty() and int(previous.get("v", 0)) < 92:
+			previous.step = 0; previous.n = 0.0; previous.elapsed = 0.0; previous.v = 92
+			for field in ["cargo", "world_route", "world_activity"]: previous.erase(field)
+	if "q_community_ride" not in s.get("done", []) and "q_community_ride" not in s.get("story_completed", []): s.trail_story_version = 92
 	var finished: Array = s.done + s.get("story_completed", [])
 	for id in s.quests.keys():
 		if not data.quests.has(id): continue
@@ -993,6 +1004,15 @@ func open_talk(id: String, chat := false):
 			else:
 				open_talk(id))
 		return
+	# Authored chapter exchanges keep both collaborators visible and advance
+	# only after the conversation finishes (or the player intentionally skips).
+	if cs and not chat:
+		for quest_id in st().quests.keys():
+			var current_step: Dictionary = step(quest_id)
+			if current_step.get("type", "") == "talk_to" and current_step.get("npc", "") == id and current_step.has("scene"):
+				if friends and friends.on_talk(id): commit("")
+				cs.play(str(current_step.scene), func(): event("talk_to", id), true)
+				return
 	# b37: to accept or complete a mission, skip the dialogue tree (a mission with a scene goes straight to it).
 	var finishing := _finishing_quest(id)
 	if finishing != "":
@@ -1006,11 +1026,6 @@ func open_talk(id: String, chat := false):
 			event("talk_to", id)]])
 		return
 	var offers := _offered_quests(id) if not chat else []
-	if id == "calin_owens" and not chat and int(st().quests.get("q_community_ride", {}).get("step", -1)) == 1:
-		_greet(id, "From the Honor Tower path, a newcomer needs to see how the park loop connects back to Spinks Bridge. Your two checks give us that route. Ty's banner rolls are at the Spinks approach; bring both to the lawn beside the trail. Someone can prepare the welcome board and rest area while the carriers ride. On your own, set up between trips. Each finished piece stays.", [["Let's prepare the meet-up", func():
-			close_talk()
-			event("talk_to", id)]])
-		return
 	if not offers.is_empty() and not main.free_play():
 		# b39 CAST: the eight real givers carry several gigs each, so at most three offers show at a time (story chapter
 		# first, then quests.json order), plus a way into the giver's own conversation for photo requests and gifts.
@@ -1248,10 +1263,6 @@ func _after_line(id: String) -> String:
 # The story mission guidance points at next (the same pick as story_marks / mission_text), or {}.
 # b35: the six-chapter chain only, in order; World Missions are gigs after the final chapter.
 func next_mission() -> Dictionary:
-	# A visible, optional opening outing after the first delivery. An existing
-	# save already playing Steve or later keeps its familiar next chapter.
-	var opening: Dictionary = data.quests.get("q_community_ride", {})
-	if not opening.is_empty() and not quest_completed("q_steve_concert") and not story_mission_active() and quest_available(opening, false): return opening
 	return next_chapter()
 
 func next_chapter() -> Dictionary:
@@ -1292,7 +1303,7 @@ func npc_tag_text(n: Dictionary) -> String:
 			if q.giver == n.id and quest_available(q):
 				offers = true
 				gig = gig or is_gig(q)
-		if n.id == "ty_houck" and data.quests.has("q_community_ride") and quest_available(data.quests.q_community_ride): status = "\n! Community ride"
+		if n.id == "ty_houck" and data.quests.has("q_community_ride") and quest_available(data.quests.q_community_ride): status = "\n! Trail story"
 		elif offers and gig: status = "\n$ Rabbit Bucks gig"  # b35: gigs are low-key side jobs, chapters keep the "!"
 		elif offers: status = "\n! New mission"
 		elif giver_done(n.id): status = "\n✓ Mission complete"
@@ -1457,7 +1468,7 @@ func quest_prerequisites(q: Dictionary) -> bool:
 # available". Every quest outside the six-chapter chain (side quests and World Missions) is a Rabbit Bucks gig that
 # opens once the final chapter is done. In a Story slot an already started or finished gig is kept (old saves); Free
 # Play has no story, so nothing is gated there.
-const STORY_CHAIN := ["q_mike_pizza", "q_steve_concert", "q_shannon_tour", "q_mary_parade", "q_tima_daycare", "q_knox_district"]
+const STORY_CHAIN := ["q_mike_pizza", "q_community_ride", "q_ty_trail_connections", "q_steve_concert", "q_shannon_tour", "q_mary_parade", "q_tima_daycare", "q_knox_district"]
 const FINAL_CHAPTER := "q_knox_district"
 
 static func is_chapter(id: String) -> bool:
@@ -1651,7 +1662,7 @@ func start_quest(id: String):
 	if not quest_prerequisites(q):
 		main.msg = quest_locked_reason(q)
 		return
-	s.quests[id] = {"step": 0, "n": 0.0, "v": 88, "tier": DIFF.level(main)}  # v marks the step layout; tier keeps the lowest level played for rewards.
+	s.quests[id] = {"step": 0, "n": 0.0, "v": 92, "tier": DIFF.level(main)}  # v marks the step layout; tier keeps the lowest level played for rewards.
 	if main.world_missions: main.world_missions.on_started(q)
 	_step_begin(id)
 	if id == "q_steve_concert" and main.lifestyle:

@@ -299,15 +299,22 @@ static func _add_riding_helmet_fallback(r: Node3D):
 		cap.add_child(strap)
 
 # This rider's look from the save (the host's copy via set_save), else the settings mirror, else the old outfit.
+static func story_look(source: Dictionary) -> Dictionary:
+	var look := normalize(source)
+	look.gear = look.get("gear", {}).duplicate()
+	for slot in look.gear.keys():
+		if str(look.gear[slot]).begins_with("party_") or str(look.gear[slot]) == "trailkit_firefly_wings": look.gear.erase(slot)
+	return look
+
 static func saved_look(save: Dictionary) -> Dictionary:
 	if save.get("appearance") is Dictionary:  # the legacy "outfit" writers (main.wear, the Cafe) win for the outfit
 		var a := normalize(save.appearance)
 		if save.get("outfit", "") in ids("outfits"):
 			a.outfit = save.outfit
-		return a
+		return story_look(a)
 	var st = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else null
 	if st is Dictionary and st.get("appearance") is Dictionary:
-		return normalize(st.appearance, save.get("outfit", ""))
+		return story_look(normalize(st.appearance, save.get("outfit", "")))
 	return normalize({}, save.get("outfit", ""))
 const VEHICLE = "res://assets/v2/vehicles/%s.glb"
 const VEHICLE_V1 = "res://assets/models/vehicles/%s.glb"
@@ -1571,7 +1578,7 @@ func _drive(dt):
 		_jumped = true
 		_coyote = 0.0
 		_jump_buf = 0.0
-		if mode != "jetpack" and not party_stats.is_empty():
+		if mode != "jetpack":
 			_party_jump_hold = .30
 			_party_jump_takeoff = vy
 		jump_started.emit()
@@ -1594,7 +1601,7 @@ func _drive(dt):
 		else:
 			_hop_pulse = 0.35  # a little nose-up pop on the wheels (_post_visual)
 		if FEEL_ON: PUFF.spawn(self, global_position + Vector3.UP * 0.15, 1.0 - 0.04 * air_hops_used)
-		if not party_stats.is_empty():
+		if mode != "jetpack":
 			_party_jump_hold = .30
 			_party_jump_takeoff = vy
 		air_hopped.emit(air_hops_used)
@@ -1602,7 +1609,7 @@ func _drive(dt):
 	# Only an intentional ground/air jump owns hold control. Automatic trampoline
 	# launches and ragdoll recovery retain their full physical impulse.
 	if _party_jump_hold > 0.0:
-		if party_stats.is_empty() or mode == "jetpack" or vy <= 0.0:
+		if mode == "jetpack" or vy <= 0.0:
 			_party_jump_hold = 0.0
 		elif not _ip("jump"):
 			var held := .30 - _party_jump_hold

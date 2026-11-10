@@ -419,7 +419,7 @@ func restore_pending():
 			var existing: Array = members.filter(func(m): return int(m.device) == int(p.device))
 			var member: Dictionary = existing[0] if not existing.is_empty() else join(int(p.device), int(p.slot))
 			if member.is_empty(): continue
-			if p.get("appearance") is Dictionary: member.appearance = PLAYER.normalize(p.appearance)
+			if p.get("appearance") is Dictionary: member.appearance = PLAYER.normalize(p.appearance) if main.party_session else PLAYER.story_look(p.appearance)
 			if not is_instance_valid(member.rider) and main.me(): _spawn(member)
 			if is_instance_valid(member.rider): member.rider.appearance = member.appearance
 
@@ -451,7 +451,7 @@ func _open_next_wardrobe():
 	_wardrobe_focus = weakref(focused) if focused else null
 	get_tree().paused = true
 	_wardrobe_index = index
-	guest_wardrobe = load("res://ui/wardrobe.gd").new(main.menus, member.appearance, {"guest_player": index, "pad_device": member.device, "foreign_pad": _wardrobe_foreign_input})
+	guest_wardrobe = load("res://ui/wardrobe.gd").new(main.menus, member.appearance, {"guest_player": index, "pad_device": member.device, "foreign_pad": _wardrobe_foreign_input, "party_mode": bool(main.get("party_session"))})
 	guest_wardrobe.add_to_group("coop_wardrobe")
 	guest_wardrobe.done.connect(func(look):
 		_commit_member_look(member, look)
@@ -513,6 +513,7 @@ func _spawn(m: Dictionary):
 	p.coop_index = m.index
 	p.input_prefix = "p%d_" % m.index
 	p.appearance = m.get("appearance", PLAYER.saved_look(m.save) if not m.save.is_empty() else _guest_look(m.index))
+	if not main.party_session: p.appearance = PLAYER.story_look(p.appearance)
 	p.free_play = main.free_play()
 	p.position = _beside_spot(m.index, []) if host else Vector3.ZERO  # never inside player 1, even for one tick
 	p.set_meta("coop_color", COLORS[m.index - 1])

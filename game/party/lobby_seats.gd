@@ -117,7 +117,10 @@ func name_insert(index: int):
  cards.cards[index].name=value.substr(0,caret)+"A"+value.substr(caret)
  name_carets[index]=caret;cards.cards[index].name_edited=true
 
-func field_count() -> int:return 3 if cards.panel.get_meta("racing_format",false) else 2
+func field_keys() -> Array:
+ return ["costume","head","vehicle","build","skin_tone","hair","hair_colour"] if cards.panel.get_meta("racing_format",false) else ["costume","head","build","skin_tone","hair","hair_colour"]
+
+func field_count() -> int:return field_keys().size()
 
 func begin_edit(index: int):
  if drafts.has(index):return
@@ -142,9 +145,10 @@ func step(index: int,direction: int):
  var look: Dictionary=cards.PLAYER.normalize(card.get("appearance",{}))
  if not look.has("gear"):look.gear={}
  var field:=posmod(int(fields.get(index,0)),field_count())
- if field==2:
+ var key: String=field_keys()[field]
+ if key=="vehicle":
   card.vehicle=cards.VEHICLES[posmod(cards.VEHICLES.find(card.get("vehicle","bike"))+direction,cards.VEHICLES.size())]
- elif field==0:
+ elif key=="costume":
   var choices: Array=[{"id":"","name":"Casual","outfit":"casual","hat":""}]
   choices.append_array(cards.GEAR.PARTY_ITEMS.filter(func(item):return item.slot=="costume"))
   var selected:=0
@@ -154,7 +158,7 @@ func step(index: int,direction: int):
   look.gear.erase("costume");look.gear.erase("head");look.outfit=choice.outfit
   if choice.id!="":look.gear.costume=choice.id
   if choice.hat!="":look.gear.head=choice.hat
- else:
+ elif key=="head":
   var choices: Array=[{"id":"","name":"No hat"}]
   for item in cards.GEAR.items().values():
    if item.get("slot","")=="head" and str(item.id).begins_with("party_hat_"):choices.append(item)
@@ -164,6 +168,10 @@ func step(index: int,direction: int):
   var choice: Dictionary=choices[posmod(selected+direction,choices.size())]
   look.gear.erase("head")
   if choice.id!="":look.gear.head=choice.id
+ else:
+  var options: Array=["male","female"] if key=="build" else cards.PLAYER.ids("hair") if key=="hair" else range(cards.PLAYER.wardrobe().skin_tones.size() if key=="skin_tone" else cards.PLAYER.wardrobe().hair_colours.size())
+  look[key]=options[posmod(options.find(look[key])+direction,options.size())]
+  look=cards.PLAYER.normalize(look)
  card.appearance=look;card.appearance_edited=true
  cards._render_card(index)
 
@@ -187,8 +195,18 @@ func refresh_card(index: int):
  if editing:
   var field:=posmod(int(fields[index]),field_count())
   var look: Dictionary=card.get("appearance",{})
-  var value: String=str(cards.GEAR.item(cards.GEAR.equipped(look,"costume")).get("name","Casual")) if field==0 else str(cards.GEAR.item(cards.GEAR.equipped(look,"head")).get("name","No hat")) if field==1 else cards.RIDES[maxi(0,cards.VEHICLES.find(card.get("vehicle","bike")))]
-  label.text="‹ %s: %s ›\n↑↓ field · A ready · X name" % [["Costume","Hat","Wheels"][field],value]
+  var key: String=field_keys()[field]
+  var value: String=""
+  match key:
+   "costume","head":value=str(cards.GEAR.item(cards.GEAR.equipped(look,key)).get("name","Casual" if key=="costume" else "No hat"))
+   "vehicle":value=cards.RIDES[maxi(0,cards.VEHICLES.find(card.get("vehicle","bike")))]
+   "build":value="Male" if look.get("build","male")=="male" else "Female"
+   "skin_tone":value=cards.PLAYER.wardrobe().skin_tones[int(look.get(key,0))].display
+   "hair_colour":value=cards.PLAYER.wardrobe().hair_colours[int(look.get(key,0))].display
+   "hair":
+    for entry in cards.PLAYER.wardrobe().hair:
+     if entry.id==look.get("hair",""):value=entry.display
+  label.text="‹ %s: %s ›\n↑↓ field · A ready · X name" % [{"costume":"Costume","head":"Hat","vehicle":"Wheels","build":"Body type","skin_tone":"Skin tone","hair":"Hair","hair_colour":"Hair color"}[key],value]
   label.add_theme_color_override("font_color",Color("f4ce89"))
  else:
   label.text="Y · Customize your rider" if index==seat_for_device(cards.party.main.coop.host_device()) else "A / Y · Customize your rider"

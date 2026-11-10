@@ -409,6 +409,17 @@ func edit(index: int):
   if hats[i].id==GEAR.equipped(look,"head"): selected=i
  var hat:=_choice(fields,"Hat","HatChoice",hats.map(func(entry): return entry.name),selected)
  var refresh_preview:=func(): portraits.request(preview,look,true)
+ var body:=_choice(fields,"Body type","BodyChoice",["Male","Female"],0 if look.build=="male" else 1)
+ var skin_options: Array=PLAYER.wardrobe().skin_tones
+ var skin:=_choice(fields,"Skin tone","SkinChoice",skin_options.map(func(entry):return entry.display),int(look.skin_tone))
+ var hair_options: Array=PLAYER.wardrobe().hair
+ var hair:=_choice(fields,"Hair","HairChoice",hair_options.map(func(entry):return entry.display),PLAYER.ids("hair").find(look.hair))
+ var color_options: Array=PLAYER.wardrobe().hair_colours
+ var hair_color:=_choice(fields,"Hair color","HairColorChoice",color_options.map(func(entry):return entry.display),int(look.hair_colour))
+ body.item_selected.connect(func(choice):look.build="male" if choice==0 else "female";look.assign(PLAYER.normalize(look));refresh_preview.call())
+ skin.item_selected.connect(func(choice):look.skin_tone=choice;refresh_preview.call())
+ hair.item_selected.connect(func(choice):look.hair=hair_options[choice].id;refresh_preview.call())
+ hair_color.item_selected.connect(func(choice):look.hair_colour=choice;refresh_preview.call())
  costume.item_selected.connect(func(choice):
   var entry: Dictionary=costumes[choice]
   look.gear.erase("costume");look.gear.erase("head")
@@ -441,7 +452,7 @@ func edit(index: int):
  var appearance:=Button.new();appearance.name="Wardrobe";appearance.text="More looks · Face, hair and outfits";appearance.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;appearance.custom_minimum_size.y=46*dp;fields.add_child(appearance)
  appearance.pressed.connect(func():
   if is_instance_valid(wardrobe): return
-  wardrobe=load("res://ui/wardrobe.gd").new(party.main.menus,look,{"new_game":true});panel.remove_from_group("coop_join_panel");editor.hide()
+  wardrobe=load("res://ui/wardrobe.gd").new(party.main.menus,look,{"new_game":true,"party_mode":true});panel.remove_from_group("coop_join_panel");editor.hide()
   var return_editor:=func():
    if is_instance_valid(wardrobe): wardrobe.queue_free()
    wardrobe=null

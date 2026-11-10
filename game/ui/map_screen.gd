@@ -928,6 +928,7 @@ func _prepare():
 	for id in story_places:
 		var v: Dictionary = story_places[id]
 		_search_other.append({"name": v.name, "key": _search_key(v.name), "kind": "landmark", "xz": v.xz})
+		if v.get("map", false): _add(v.name,Vector2(v.xz[0],v.xz[1]),"landmark",78.0,1)
 	var garden: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/community.json"))
 	_add(garden.name, Vector2(garden.center[0], garden.center[1]), "landmark", 85.0, 1)
 	var rank := {"regional": 72.0, "community": 62.0, "neighborhood": 56.0, "pocket": 52.0}

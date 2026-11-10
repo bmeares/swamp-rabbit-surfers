@@ -1016,14 +1016,16 @@ def prop(rig, name, lod):
                 box(p, c + V(0.004, 0, 0), (0.165 * sc, 0.03 * sc, 0.232 * sc), Paint("#F1E9D2"), W, rot=rot)
                 box(p, c + rot @ V(0, 0.019 * sc, 0.03 * sc), (0.1 * sc, 0.002, 0.03 * sc), Paint("#D9B44A"), W, rot=rot)
         else:
-            rot = Matrix.Rotation(math.radians(38), 3, "X")
+            # Raise the far edge and put the writing face toward the holder.
+            # Previously the sheet normal pointed away from Cameron's face.
+            rot = Matrix.Rotation(math.radians(-38), 3, "X")
             c = H + V(0.07 * sc, 0.03, 0.1 * sc)
             box(p, c, (0.23 * sc, 0.012, 0.31 * sc), Paint("#9A6B3F"), W, rot=rot)
             if lod == 0:
-                box(p, c + rot @ V(0.0, 0.008, -0.01), (0.2 * sc, 0.004, 0.26 * sc), Paint("#FAFAF5"), W, rot=rot)
+                box(p, c + rot @ V(0.0, -0.008, -0.01), (0.2 * sc, 0.004, 0.26 * sc), Paint("#FAFAF5"), W, rot=rot)
                 for k in range(4):
-                    box(p, c + rot @ V(0.0, 0.011, 0.07 - k * 0.045), (0.14 * sc, 0.002, 0.006), Paint("#7A8AA8"), W, rot=rot)
-                box(p, c + rot @ V(0.0, 0.01, 0.15 * sc), (0.08 * sc, 0.02, 0.03), Paint("#B8B8BC"), W, rot=rot)
+                    box(p, c + rot @ V(0.0, -0.011, 0.07 - k * 0.045), (0.14 * sc, 0.002, 0.006), Paint("#7A8AA8"), W, rot=rot)
+                box(p, c + rot @ V(0.0, -0.01, 0.15 * sc), (0.08 * sc, 0.02, 0.03), Paint("#B8B8BC"), W, rot=rot)
         # authored where it sits in the idle pose: back to rest space through the carrying bone's pose
         to_rest = rig.rest[bone] @ Hm.inverted()
         p.bm.verts.ensure_lookup_table()

@@ -514,6 +514,8 @@ func build():
 	for i in 12:
 		wt_ring.append(HAMPTON_TOWER_REAL + Vector2.from_angle(TAU * float(i) / 12.0) * 7.5)
 	lm_keep.append(wt_ring)
+	# Playing surfaces and the trailside garden own their planting clearances.
+	lm_keep.append_array(preload("res://world/unity_destination_layout.gd").clearings())
 	for ring in lm_keep:  # every landmark glb (statues too) and its pads: no tree, groundcover or prop on it
 		_index_poly(ring)
 		var r := Rect2(ring[0], Vector2.ZERO)
@@ -3116,7 +3118,7 @@ const CACHED_EMIT := ["_ribbon_emit", "_polys_emit", "_boxes_emit", "_water_emit
 const CACHE_DATA := ["res://world/camperdown_plaza.gd", "res://world/camperdown_pavers.gdshader", "res://world/camperdown_totems.gdshader", "res://world/west_end.gd", "res://world/west_end_pavers.gdshader", "res://assets/v3/heroes/408_jackson.glb", "res://assets/v3/heroes/custom_house.glb", "res://assets/v3/heroes/custom_house_wing.glb", "res://district/district_site.json", "res://world/falls_district.gd","res://world/raised_roads.gd","res://data/unity_landscape.json","res://data/falls_landscape.json","res://data/falls_district.json", "res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json", "res://data/places.json", "res://data/zoo_boundary.json",
 	"res://data/heightmap_4m.bin", "res://data/heightmap_4m.rgba.bin", "res://data/control_4m_regions.webp.bin", "res://data/trees_inventory.bin", "res://data/content/profiles.json", "res://data/content/nb_footprints.json",
 	"res://data/path_grade.json", "res://data/parking_lots.json", "res://data/trees_aerial.bin",
-	"res://assets/v2/landmarks/hampton_station.glb", "res://assets/v2/landmarks/hampton_station_lod1.glb", "res://assets/v3/heroes/falls_tower.glb", "res://assets/v3/heroes/westin_poinsett.glb", "res://assets/v3/heroes/chamber_commerce.glb", "res://assets/v3/heroes/m_judson.glb", "res://assets/v3/heroes/poinsett_plaza.glb", "res://assets/v3/heroes/wells_fargo_center.glb", "res://assets/v3/heroes/wells_fargo_place.glb", "res://data/v3_hero_facades.json", "res://data/prepared_city.json", "res://world/far_field.gd", "res://world/hero_massing.gdshader", "res://world/hero_masonry.gdshader", "res://world/downtown_plaza_details.gd", "res://world/road.gdshader", "res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json", "res://world/paperclip.gd", "res://world/static_detail_cache.gd", "res://world/canopy.gd", "res://world/canopy.gdshader", "res://world/falls_bank.gdshader", "res://world/falls_snow.gdshader", "res://world/falls_cascade.gdshader", "res://world/tex_alias.gd", "res://data/terrain_tex.bin", "res://assets/v2/foliage/canopy/shrub_round.glb", "res://assets/v3/falls_core.glb", "res://assets/v2/downtown/downtown_catalog.json", "res://data/railbed.json", "res://data/landmark_bounds.json", "res://data/texture_alias.json", "res://world/deck_clean.gd", "res://world/focus.gd", "res://world/bridge_timber.gdshader", "res://world/unity_trail_bridges.gd", "res://world/falls_brick.gdshader", "res://world/landmark_skirts.gd", "res://world/landmark_signs.gd", "res://world/honor_plaza.gd"]
+	"res://assets/v2/landmarks/hampton_station.glb", "res://assets/v2/landmarks/hampton_station_lod1.glb", "res://assets/v3/heroes/falls_tower.glb", "res://assets/v3/heroes/westin_poinsett.glb", "res://assets/v3/heroes/chamber_commerce.glb", "res://assets/v3/heroes/m_judson.glb", "res://assets/v3/heroes/poinsett_plaza.glb", "res://assets/v3/heroes/wells_fargo_center.glb", "res://assets/v3/heroes/wells_fargo_place.glb", "res://data/v3_hero_facades.json", "res://data/prepared_city.json", "res://world/far_field.gd", "res://world/hero_massing.gdshader", "res://world/hero_masonry.gdshader", "res://world/downtown_plaza_details.gd", "res://world/road.gdshader", "res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json", "res://world/paperclip.gd", "res://world/static_detail_cache.gd", "res://world/canopy.gd", "res://world/canopy.gdshader", "res://world/falls_bank.gdshader", "res://world/falls_snow.gdshader", "res://world/falls_cascade.gdshader", "res://world/tex_alias.gd", "res://data/terrain_tex.bin", "res://assets/v2/foliage/canopy/shrub_round.glb", "res://assets/v3/falls_core.glb", "res://assets/v2/downtown/downtown_catalog.json", "res://data/railbed.json", "res://data/landmark_bounds.json", "res://data/texture_alias.json", "res://world/deck_clean.gd", "res://world/focus.gd", "res://world/bridge_timber.gdshader", "res://world/unity_trail_bridges.gd", "res://world/falls_brick.gdshader", "res://world/landmark_skirts.gd", "res://world/landmark_signs.gd", "res://world/honor_plaza.gd", "res://world/unity_destination_layout.gd"]
 const TIER_FILE := "tier.cfg"  # b40 HITCH2: the set's quality tier (sets of other tiers are kept)
 static var hitch2_off := "--hitch2-off" in OS.get_cmdline_user_args()  # b40 HITCH2 A/B: the b40 DECKCPU behaviour
 var _cache_dir := ""   # "" = off
@@ -6117,7 +6119,7 @@ func _scatter(parks: Array, w: Dictionary):
 	scatter_at = Time.get_ticks_usec()
 	for g in gardens:  # Resolve legacy planting markers against the current paths and ground.
 		var planting := Vector2(g.x, g.z)
-		if _tree_on_road(planting): continue
+		if _in_keep(planting) or _tree_on_road(planting): continue
 		var sp := "crepe_myrtle" if gardens.find(g) % 2 == 0 else "southern_magnolia"
 		var age := _age()
 		var xf := _yaw(Vector2(g.x, g.z), rng.randf_range(0.9, 1.1))
@@ -9217,7 +9219,7 @@ func _trail_clip_bench_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: fl
 			var bounds := Rect2(a[0],Vector2.ZERO).expand(b[0]).expand(c[0])
 			var clips := _junction_clips(bounds)
 			if st.get_meta("peace_cycleway_clip",false):
-				clips.append_array(_peace_cycleway_clips(bounds,st.get_meta("peace_cycleway_source"),st.get_meta("peace_cycleway_fan",false),st.get_meta("peace_cycleway_center",Vector2.ZERO)))
+				clips.append_array(_peace_cycleway_clips(bounds,st.get_meta("peace_cycleway_source"),st.get_meta("peace_cycleway_fan",false),st.get_meta("peace_cycleway_center",Vector2.ZERO),st.get_meta("road_owner_kind","roads_cycleway")))
 			_surface_clip_tri(st,a,b,c,up,clips)
 		else:
 			_tri_terrain_grid(st,a,b,c,up,under)
@@ -9409,12 +9411,14 @@ const CUT = ["sidewalk", "shoulder", "main_walk"]
 # Peace Center: the two mapped cycle lanes overlap Broad Street and one another.
 # Carriageways own their paving; outside them, one stable cycleway source owns each patch.
 const PEACE_ROAD_SCOPE := Rect2(Vector2(-140,-340),Vector2(280,190))
+# Augusta splits around a narrow median; its wide ribbons and join fans overlap.
+const AUGUSTA_ROAD_SCOPE := Rect2(Vector2(-525,85),Vector2(300,1610))
 var _peace_road_surfaces := []
 var _peace_road_surface_grid := {}
 func _peace_road_register(poly: PackedVector2Array, kind: String, source: Vector3i, code: float, cap := false, point := Vector2.ZERO, terminal := false):
 	if code < -0.5 or kind in ["roads_pedestrian"]: return # Raised bridge decks retain their separate crossings.
 	var bounds := _surface_bounds(poly)
-	if not PEACE_ROAD_SCOPE.intersects(bounds): return
+	if not PEACE_ROAD_SCOPE.intersects(bounds) and not AUGUSTA_ROAD_SCOPE.intersects(bounds): return
 	var index := _peace_road_surfaces.size()
 	_peace_road_surfaces.append({"poly":poly,"bounds":bounds,"kind":kind,"source":source,"cap":cap,"point":point,"terminal":terminal})
 	var low := _gcell(bounds.position)
@@ -9425,8 +9429,9 @@ func _peace_road_register(poly: PackedVector2Array, kind: String, source: Vector
 func _peace_source_before(a: Vector3i, b: Vector3i) -> bool:
 	return a.x < b.x if a.x != b.x else a.y < b.y if a.y != b.y else a.z < b.z
 
-func _peace_cycleway_clips(bounds: Rect2, source: Vector3i, fan: bool, center: Vector2) -> Array:
+func _peace_cycleway_clips(bounds: Rect2, source: Vector3i, fan: bool, center: Vector2, kind := "roads_cycleway") -> Array:
 	var clips := []
+	if kind != "roads_cycleway" and not AUGUSTA_ROAD_SCOPE.intersects(bounds): return clips
 	var seen := {}
 	var low := _gcell(bounds.position)
 	var high := _gcell(bounds.end)
@@ -9438,7 +9443,9 @@ func _peace_cycleway_clips(bounds: Rect2, source: Vector3i, fan: bool, center: V
 				var surface: Dictionary = _peace_road_surfaces[index]
 				if not surface.bounds.intersects(bounds): continue
 				if surface.cap and surface.terminal and _butt(surface.kind,surface.point): continue
-				if surface.kind == "roads_cycleway":
+				if kind != "roads_cycleway" and surface.kind == "roads_cycleway": continue
+				if kind != "roads_cycleway" and kind == "main_st" and surface.kind != "main_st": continue
+				if surface.kind == "roads_cycleway" or kind != "roads_cycleway" and surface.kind != "main_st":
 					# Bodies beat every cycleway cap. Bodies/caps otherwise resolve
 					# ties by source order, independent of streaming tile order.
 					if surface.cap:
@@ -9610,7 +9617,8 @@ func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 			var L := a.distance_to(b)
 			var st := _st(kind, (a + b) / 2, c)
 			st.set_meta("junction_clip", carriage and not deck_line and not _bridge_ribbon_active)
-			st.set_meta("peace_cycleway_clip",kind=="roads_cycleway" and not _bridge_ribbon_active)
+			st.set_meta("peace_cycleway_clip",(kind=="roads_cycleway" or carriage) and not deck_line and not _bridge_ribbon_active)
+			st.set_meta("road_owner_kind",kind)
 			st.set_meta("peace_cycleway_source",Vector3i(pi,li,i))
 			st.set_meta("water_ribbon",kind in ["river","riverbank"])
 			if kind == "river" and RIVER_FLAT:
@@ -10527,8 +10535,11 @@ func _parked_add(q: Vector2, nose: Vector2, kind: String, paint: Color, sc: Vect
 	if not _parked_col.has(tk):
 		_parked_col[tk] = []
 		_defer(tk, _parked_col_emit.bind(tk))
-	_parked_col[tk].append(Vector3(1.9 * sc.x, 1.45, 4.5 * sc.z))
-	_parked_col[tk].append(xf * Transform3D(Basis(), Vector3(0, 0.62, 0)))
+	var bounds: Vector3 = TRAFFIC_CARS.contact_bounds({"model":PARKED_NEAR_MODEL.get(kind,"sedan")})
+	# Scale the size once and keep physics orthonormal. Full model bumpers,
+	# mirrors and height must agree with the near visual, including pickups.
+	_parked_col[tk].append(Vector3(bounds.x*2*sc.x,bounds.y*sc.y,bounds.z*2*sc.z))
+	_parked_col[tk].append(Transform3D(xf.basis.orthonormalized(),xf*Vector3(0,bounds.y*.5,0)))
 	return true
 
 # Street closure (Events.closure_changed, festivals): bays inside a closed street are empty while it lasts. The car's

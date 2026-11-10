@@ -41,7 +41,7 @@ func guest() -> bool:
 	return coop != null and coop.guest()
 
 static func complete_in(save: Dictionary) -> bool:
-	return QUEST in save.get("done", []) or QUEST in save.get("story_completed", []) or QUEST in save.get("coop_story_completed", [])
+	return int(save.get("trail_story_version", 0)) < 92 and (QUEST in save.get("done", []) or QUEST in save.get("story_completed", []) or QUEST in save.get("coop_story_completed", []))
 
 static func work(save: Dictionary) -> Dictionary:
 	var qs: Dictionary = save.get("quests", {}).get(QUEST, {})
@@ -59,6 +59,7 @@ static func work(save: Dictionary) -> Dictionary:
 	return result
 
 func phase() -> int:
+	if int(content.st().get("trail_story_version", 0)) >= 92: return -1
 	if guest(): return int(session().remote.get("world_ride", {}).get("phase", -1))
 	return int(content.st().get("quests", {}).get(QUEST, {}).get("step", -1))
 

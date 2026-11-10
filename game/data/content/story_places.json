@@ -569,14 +569,14 @@
     ]
   },
   "ty_trail_hub": {
-    "name": "Ty Houck · Unity Park trail meet-up",
+    "name": "Unity Park trail network board",
     "xz": [
-      -1216.2,
-      -808.3
+      -1221.4,
+      -805.6
     ],
     "face_xz": [
-      -1208.2,
-      -810.0
+      -1215,
+      -806
     ],
     "note": "Authored Story meeting spot near the Unity Park west path. Fictional in-game placement, not a claim about the real person’s working location or hours."
   },
@@ -589,16 +589,16 @@
     "note": "Authored wayfinding observation on the existing dry land approach; no physical sign or road geometry is added."
   },
   "calin_trail_hub": {
-    "name": "Calin Owens · Honor Tower path meet-up",
+    "name": "Unity Park trail network board",
     "xz": [
-      -1152.0,
-      -625.0
+      -1219.8,
+      -803.5
     ],
     "face_xz": [
-      -1146.0,
-      -630.0
+      -1215,
+      -806
     ],
-    "note": "Authored Story meeting spot beside the ground-level Honor Tower approach. Fictional game placement, not a surveyed office or working schedule."
+    "note": "Calin and Ty stand together on the dry west path beside their shared trail network board."
   },
   "calin_trail_connection": {
     "name": "Unity Park · Honor Tower path connection",
@@ -623,5 +623,32 @@
       -709.3
     ],
     "note": "Fictional removable event display beside the established Unity Park route. Keep paths clear."
+  },
+  "mayberry_field": {
+    "name": "Mayberry Field",
+    "xz": [
+      -1270,
+      -670
+    ],
+    "map": true,
+    "note": "Authored game destination, fitted within the existing park/trailside area."
+  },
+  "pkl_park": {
+    "name": "PKL Park",
+    "xz": [
+      -1274,
+      -726
+    ],
+    "map": true,
+    "note": "Authored game destination, fitted within the existing park/trailside area."
+  },
+  "southernside": {
+    "name": "Southernside Brewing garden",
+    "xz": [
+      -1236,
+      -778
+    ],
+    "map": true,
+    "note": "Authored game destination, fitted within the existing park/trailside area."
   }
 }

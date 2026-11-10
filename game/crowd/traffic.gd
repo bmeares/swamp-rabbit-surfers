@@ -62,6 +62,17 @@ const EMPTY := []
 const NOJ := Vector2i(-2147483647, 0)
 const CLUSTER_R := 22.0          # m: junctions closer than this share one reservation (two boxes 12 m apart deadlock otherwise)
 const CAR_HALF := Vector2(0.95, 2.3)  # body half width/length (crowd.gd rider collision dimensions)
+# Full rendered bumper/mirror bounds, shared by side contacts and roof support.
+# The old sedan-only 4.6 m box left the pickup/van rear visibly penetrable.
+const CONTACT_BOUNDS := {
+	"sedan": Vector3(1.13, 1.48, 2.45),
+	"small_suv": Vector3(1.15, 1.77, 2.30),
+	"pickup": Vector3(1.21, 1.82, 2.77),
+	"delivery_van": Vector3(1.19, 2.37, 2.63)
+}
+static func contact_bounds(car: Dictionary) -> Vector3:
+	return CONTACT_BOUNDS.get(str(car.get("model","sedan")),CONTACT_BOUNDS.sedan)
+
 const CAR_CLEARANCE := 0.55
 const V := {"motorway": 22.0, "residential": 11.0, "unclassified": 10.0, "living_street": 5.0, "tertiary": 13.0, "secondary": 13.0, "primary": 13.0, "trunk": 13.0}
 const ROAD_W := {"motorway": 14.0, "trunk": 12.0, "primary": 10.0, "secondary": 9.0, "tertiary": 8.0, "residential": 6.0, "unclassified": 6.0, "living_street": 5.0}  # world_builder.ROAD_W

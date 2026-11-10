@@ -117,8 +117,9 @@ func run():
   check(editor.find_child("RiderColumns",true,false).vertical==(size.x<700),"rider editor adapts columns "+str(size))
  cards.close_editor();root.size=Vector2i(1280,800);await frames(6)
  formats.cards[0].pressed.emit();await frames()
- await tap(JOY_BUTTON_Y,7);await tap(JOY_BUTTON_DPAD_DOWN,7);await tap(JOY_BUTTON_DPAD_DOWN,7)
- check(seats.fields[1]==0 and seats.field_count()==2,"foot events omit the vehicle field")
+ await tap(JOY_BUTTON_Y,7)
+ for field in seats.field_count():await tap(JOY_BUTTON_DPAD_DOWN,7)
+ check(seats.fields[1]==0 and not seats.field_keys().has("vehicle"),"foot events omit the vehicle field")
  await tap(JOY_BUTTON_B,7)
  party._close_menu();paused=false
  # Let the background title/Party loaders finish before engine teardown.

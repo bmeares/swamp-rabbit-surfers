@@ -18,7 +18,7 @@ func _new_host():
 	s.root.add_child(host)
 	await s.frames(3)
 	var quick: Dictionary=load("res://party/quick_start.gd").selection(["1"],{"kind":"soccer","course":"unity","config":{"format":"cup"}}, {"1":{"name":"Rider"}})
-	s.check(host.menus.title_ui.get_node_or_null("Menu/QuickParty")!=null and quick.config.participants.size()==2 and quick.config.participants[1].type=="bot","Quick Party title action and solo opponent are available without Story")
+	s.check(host.menus.title_ui.get_node_or_null("Menu/QuickParty")==null and quick.config.participants.size()==2 and quick.config.participants[1].type=="bot","title omits Quick Party and the full Party setup retains a solo opponent")
 
 func _inside(c: Control, what: String):
 	if c == null:
@@ -42,22 +42,17 @@ func _start_visible(wd: Control):
 		var label: String = "wardrobe at %dx%d x%.2f" % [c[0], c[1], c[2]]
 		s.check(st != null and st.is_visible_in_tree() and vr.encloses(st.get_global_rect()) and vr.encloses(wd.panel.get_global_rect()) and vr.encloses(wd.footer.get_global_rect()),
 			label + ": panel and pinned Start stay on screen")
-		s.check(tabs != null and tabs.is_visible_in_tree() and vr.encloses(tabs.get_global_rect()) and not wd.scroll.is_ancestor_of(tabs) and not wd.scroll.is_ancestor_of(wd.footer) and st != null and wd.footer.is_ancestor_of(st) and wd.scroll.is_ancestor_of(wd.rows_box),
-			label + ": category tabs and actions remain outside the picker scroll")
-		var reachable: bool = wd.costume_cards.size() >= 7
-		for card: Button in wd.costume_cards.values():
-			card.grab_focus()
-			wd.scroll.ensure_control_visible(card)
-			await s.frames(2)
-			var card_reachable: bool = card.is_visible_in_tree() and card.focus_mode != Control.FOCUS_NONE and wd.scroll.get_global_rect().grow(1.5).encloses(card.get_global_rect())
-			reachable = reachable and card_reachable and st != null and vr.encloses(st.get_global_rect())
-		s.check(reachable and st != null and vr.encloses(st.get_global_rect()),
-			label + ": every costume card can scroll into view while Start remains on screen")
-		wd.select_tab(false)
-		await s.frames(2)
-		s.check(wd.rows.build.box.is_visible_in_tree() and wd.rows.face.box.is_visible_in_tree() and not wd.rows.costume.box.is_visible_in_tree() and not wd.rows.head.box.is_visible_in_tree() and st != null and vr.encloses(st.get_global_rect()),
-			label + ": Face & hair opens its own pickers and retains Start")
-		wd.select_tab(true)
+		s.check(tabs != null and not tabs.is_visible_in_tree() and not wd.scroll.is_ancestor_of(wd.footer) and st != null and wd.footer.is_ancestor_of(st) and wd.scroll.is_ancestor_of(wd.rows_box),
+			label + ": simple Story screen keeps actions outside the picker scroll")
+		var reachable := true
+		for key in ["build","skin_tone","hair","hair_colour","face","outfit"]:
+			var row: Dictionary = wd.rows[key]
+			for choice: Button in row.buttons:
+				choice.grab_focus();wd.scroll.ensure_control_visible(choice)
+				await s.frames(2)
+				reachable = reachable and choice.is_visible_in_tree() and wd.scroll.get_global_rect().grow(1.5).encloses(choice.get_global_rect())
+		s.check(reachable and st != null and vr.encloses(st.get_global_rect()),label + ": normal look choices remain reachable with Start pinned")
+		s.check(not wd.rows.has("costume") and not wd.rows.has("head") and wd.rows.build.box.is_visible_in_tree() and wd.rows.face.box.is_visible_in_tree(),label + ": Story has no costume closet or novelty hats")
 		wd.scroll.scroll_vertical = 0
 		await s.frames(2)
 	s.root.size = Vector2i(1280, 800)

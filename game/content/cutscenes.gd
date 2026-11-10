@@ -609,6 +609,8 @@ func _trunk_line_clear(from: Vector3, to: Vector3) -> bool:
 	return true
 
 func _shot(actor: Node3D, p: Node3D, i: int, wide: bool) -> Transform3D:
+	if (playing.begins_with("trail:") or playing.contains("q_community_ride") or playing.contains("q_ty_trail_connections")) and actors.has("ty_houck") and actors.has("calin_owens"):
+		return _trail_pair_shot(p)
 	var head: Vector3 = (actor.global_position if actor else p.global_position) + Vector3.UP * 1.65
 	var from_dir: Vector3 = (p.global_position - head) if actor else p.global_basis.z
 	from_dir.y = 0
@@ -626,6 +628,24 @@ func _shot(actor: Node3D, p: Node3D, i: int, wide: bool) -> Transform3D:
 		var candidate: Transform3D=FRAMING.best(space,head,head+direction*dist,direction,ex,50.0,aspect,dist)
 		if _trunk_line_clear(candidate.origin,head): return candidate
 	return pose
+
+# Keep the city/county partnership visible throughout these joint conversations.
+func _trail_pair_shot(p: Node3D) -> Transform3D:
+	var a: Vector3 = actors.ty_houck.global_position + Vector3.UP * 1.55
+	var b: Vector3 = actors.calin_owens.global_position + Vector3.UP * 1.55
+	var center := (a+b)*.5
+	var direction := p.global_position-center
+	direction.y=0; direction=direction.normalized() if direction.length()>.1 else Vector3.BACK
+	var aspect := get_viewport().get_visible_rect().size.aspect()
+	var distance := maxf(5.5,a.distance_to(b)/(maxf(.5,aspect)*.4))
+	var space := p.get_world_3d().direct_space_state
+	var exclude: Array = [p.get_rid()]
+	var fallback := Transform3D(Basis(),center+direction*distance+Vector3.UP*.35).looking_at(center)
+	for angle in [0.0,35.0,-35.0,70.0,-70.0]:
+		var side := direction.rotated(Vector3.UP,deg_to_rad(angle))
+		var pose: Transform3D = FRAMING.best(space,center,center+side*distance+Vector3.UP*.35,side,exclude,50.0,aspect,distance)
+		if FRAMING.check(space,pose,50.0,aspect,a,exclude,false).ok and FRAMING.check(space,pose,50.0,aspect,b,exclude,false).ok: return pose
+	return fallback
 
 # --- b35: the finale ------------------------------------------------------------------------------------------------
 # Bennett: after Knox White, a full finale cinematic: a camera tour of real Greenville in the game world (Falls Park and

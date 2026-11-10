@@ -12,7 +12,7 @@ func run():
  PL=load("res://player/player.gd")
  for node in root.get_children(): node.process_mode=Node.PROCESS_MODE_DISABLED
  var costumes: Array=GEAR.PARTY_ITEMS.filter(func(entry): return entry.slot=="costume")
- ok(costumes.size()==6,"six distinctive costumes available without unlocks")
+ ok(costumes.size()==14,"fourteen distinctive costumes available without unlocks")
  var bad: Dictionary=PL.normalize({"gear":{"costume":"party_hat_duck","head":"party_costume_robot","back":"not-real"}})
  ok(not bad.has("gear"),"wrong-slot and unknown cosmetics rejected by appearance normalization")
  for build in ["male","female"]:
@@ -35,14 +35,14 @@ func run():
      bounds=bounds.merge(a) if have else a; have=true
     ok(bounds.size.x<2.6 and bounds.size.y<3.2 and bounds.size.z<2.6,"costume remains within camera-safe silhouette")
     rider.free()
- var screen: Control=load("res://ui/wardrobe.gd").new(null,{},{"new_game":true})
+ var screen: Control=load("res://ui/wardrobe.gd").new(null,{},{"new_game":true,"party_mode":true})
  root.add_child(screen); await frames()
- ok(screen.dress_up and screen.costume_grid.get_child_count()==7,"new chooser opens on six costume cards and My clothes")
+ ok(screen.dress_up and screen.costume_grid.get_child_count()==15,"new chooser opens on fourteen costume cards and My clothes")
  screen.set_value("costume","party_costume_duck"); screen.set_value("head","party_hat_topper")
  ok(screen.look.outfit=="rainshell" and GEAR.equipped(screen.look,"head")=="party_hat_topper","preset dresses rider while hat remains independently editable")
  for config in [[Vector2i(1280,800),1.0],[Vector2i(1280,800),1.32],[Vector2i(390,844),1.15],[Vector2i(844,390),1.15],[Vector2i(640,360),1.0]]:
   root.size=config[0]; root.content_scale_factor=config[1]
-  screen.free(); screen=load("res://ui/wardrobe.gd").new(null,{},{"new_game":true}); root.add_child(screen); await frames()
+  screen.free(); screen=load("res://ui/wardrobe.gd").new(null,{},{"new_game":true,"party_mode":true}); root.add_child(screen); await frames()
   for dress in [true,false]:
    screen.select_tab(dress); await frames(8)
    var area:=Rect2(Vector2.ZERO,root.get_visible_rect().size).grow(1)

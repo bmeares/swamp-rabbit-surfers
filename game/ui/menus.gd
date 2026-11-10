@@ -16,9 +16,8 @@ const CONTROLS_TOUCH := "Move: on-screen stick     Sprint: Sprint button     Jum
 const CONTROLS_KEYBOARD := "Move: W A S D     Sprint: Shift (on foot and while riding)     Jump: Space     Dive: Ctrl\nUse: F     Map: M     Postcard camera: P     Save postcard: Enter     Actions: B     Switch ride: Tab     View: V\nQuest log: J     Bike Taxi: C     Actions: H     Pause: Esc\nRiding: release W to coast; S to brake. Toys / items: G.\nTricks: hold K for a wheelie / board manual; tap K in the air for a trick. Skates: tap K to twirl.\nPhoto camera: A/D orbit, W/S tilt, Shift + W/S dolly, Z/X zoom, V grade, N frame, H grid, O hide player."
 
 func controls_text() -> String:
-	if OS.has_feature("mobile"):
-		return CONTROLS_TOUCH
-	return CONTROLS_PAD if preload("res://ui/input_prompts.gd").pad() else CONTROLS_KEYBOARD
+	var text := CONTROLS_TOUCH if OS.has_feature("mobile") else CONTROLS_PAD if preload("res://ui/input_prompts.gd").pad() else CONTROLS_KEYBOARD
+	return text + "\nJump: tap for a short hop; hold for more height. Press again in the air to use an ear hop."
 
 var main: Node
 var title_ui: Control
@@ -336,10 +335,6 @@ func show_title():
 	gap2.custom_minimum_size.y = 12
 	box.add_child(gap2)
 	var has_save := FileAccess.file_exists(main.SAVE)
-	var quick:=_button("Quick Party",func():main.begin_quick_party())
-	quick.name="QuickParty"
-	quick.tooltip_text="Play with connected controllers and your last Party setup. Names, costumes and rides are remembered."
-	box.add_child(quick)
 	var cont := _button("Continue", _continue_game)
 	cont.disabled = not has_save
 	box.add_child(cont)
@@ -381,7 +376,7 @@ func show_title():
 	title_ui.resized.connect(_fit_title)
 	_fit_title()
 	_fit_title.call_deferred()
-	(quick if not load("res://party/session_config.gd").read_saved().is_empty() else cont if has_save else box.get_node("NewGame")).grab_focus()
+	(cont if has_save else box.get_node("NewGame")).grab_focus()
 	refresh_title_vista()
 	if _updater(): _updater().title_ready()
 

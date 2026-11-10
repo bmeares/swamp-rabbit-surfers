@@ -1643,8 +1643,9 @@ func push_out(xz: Vector2, r: float, y := 0.0) -> Vector2:
 	if traffic:
 		for car in traffic.cars:
 			if car.dead or car.xz.distance_squared_to(xz) > 64.0: continue
-			if not contact.overlaps_height(y, traffic._gy(car, 1.0), contact.CAR_TOP): continue
-			out += _box_out(xz + out, r, car.xz, car.yaw, CAR_HALF)
+			var bounds: Vector3 = traffic.contact_bounds(car)
+			if not contact.overlaps_height(y, traffic._gy(car, 1.0), bounds.y): continue
+			out += _box_out(xz + out, r, car.xz, car.yaw, Vector2(bounds.x,bounds.z))
 	if trolley and trolley.get("t") is Dictionary and trolley.t.has("xz"):
 		var tn = trolley.t.get("node")
 		if tn is Node3D and is_instance_valid(tn) and contact.overlaps_height(y, tn.global_position.y, contact.TROLLEY_TOP):

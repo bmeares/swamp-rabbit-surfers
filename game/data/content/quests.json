@@ -1564,6 +1564,74 @@
       "chapter": 1
     },
     {
+      "id": "q_community_ride",
+      "giver": "ty_houck",
+      "title": "One Trail, Many Lines",
+      "region": "Unity Park",
+      "duration": "3–5 min",
+      "description": "Meet Ty and Calin together at Unity Park. Learn to read the Green, Blue, Orange and Gold Lines like a subway network, and help welcome festival visitors arriving by trail.",
+      "intro": "Cameron needs a way for festival visitors to reach downtown without everyone driving. Ty and Calin are waiting together at the Unity Park network board.",
+      "outro": "You can read the network now. Calin has one more question: who can use the connections?",
+      "completed_line": "Green, Blue, Orange and Gold: one connected network, with city and county working together.",
+      "requires": "q_mike_pizza",
+      "story": true,
+      "repeatable": false,
+      "untimed": true,
+      "reward_bucks": 240,
+      "unlock": "souvenir_community_ride",
+      "souvenir": {
+        "id": "souvenir_community_ride",
+        "name": "Trail network pennant",
+        "description": "Green, Blue, Orange and Gold: a reminder that every useful connection takes people working together."
+      },
+      "steps": [
+        {
+          "type": "talk_to",
+          "npc": "calin_owens",
+          "scene": "trail:network",
+          "hint": "Talk with Calin beside Ty at the shared network board."
+        },
+        {
+          "type": "talk_to",
+          "npc": "ty_houck",
+          "scene": "trail:partnership",
+          "hint": "Ask Ty how the county and city keep the journey connected."
+        }
+      ],
+      "_source": "Original fictional cooperative game activity. Ty and Calin retain their established professional roles; no real event, endorsement, construction project or personal quotation is claimed."
+    },
+    {
+      "id": "q_ty_trail_connections",
+      "giver": "calin_owens",
+      "title": "Connections for Everyone",
+      "description": "Stay with Calin and Ty at the Unity Park network board. Help them think through an everyday journey for a visitor using an adaptive cycle, then bring their welcome message to the festival crew.",
+      "requires": "q_community_ride",
+      "reward_bucks": 120,
+      "unlock": null,
+      "steps": [
+        {
+          "type": "talk_to",
+          "npc": "ty_houck",
+          "scene": "trail:accessibility",
+          "hint": "Stay at the shared board and ask Ty about an accessible everyday journey."
+        },
+        {
+          "type": "talk_to",
+          "npc": "calin_owens",
+          "scene": "trail:everyday",
+          "hint": "Finish the welcome plan with Calin and Ty together."
+        }
+      ],
+      "intro": "A line on a map is only the beginning. Calin and Ty want your help making the festival welcome useful to people of different ages, abilities and reasons for traveling.",
+      "completed_line": "Transportation, connectivity, accessibility and health all belong in the same conversation. Take that welcome back to the festival crew.",
+      "_source": "Original authored Story dialogue, informed by the official city and county trail maps. Game conversations are fictionalized.",
+      "region": "Unity Park",
+      "duration": "3–5 min",
+      "story": true,
+      "world_mission": false,
+      "repeatable": false
+    },
+    {
       "id": "q_steve_concert",
       "giver": "steve_eager",
       "title": "Greenville Takes the Stage",
@@ -1603,7 +1671,7 @@
       ],
       "reward_bucks": 650,
       "unlock": null,
-      "requires": "q_mike_pizza",
+      "requires": "q_ty_trail_connections",
       "story": true,
       "repeatable": false,
       "vehicle_reward": "skates",
@@ -2223,6 +2291,8 @@
       "vehicle_reward": "trishaw",
       "requires_all": [
         "q_mike_pizza",
+        "q_community_ride",
+        "q_ty_trail_connections",
         "q_steve_concert",
         "q_shannon_tour",
         "q_mary_parade",
@@ -4508,90 +4578,6 @@
       ],
       "story_arc": "A City Worth Showing Up For",
       "completed_line": "You stepped up to the plate and made contact. That clinic is complete — your name's on the board."
-    },
-    {
-      "id": "q_ty_trail_connections",
-      "giver": "ty_houck",
-      "title": "Read the Network",
-      "description": "Visit the Spinks Bridge land approach, save a postcard of the Honor Tower path connection, and compare notes with Calin and Ty about everyday trail journeys.",
-      "requires": "q_mike_pizza",
-      "reward_bucks": 60,
-      "unlock": null,
-      "steps": [
-        {
-          "type": "go_to",
-          "place": "story:ty_trail_wayfinding",
-          "hint": "Visit the land approach beside Spinks Bridge. You do not need to ride onto the bridge."
-        },
-        {
-          "type": "photo",
-          "place": "story:calin_trail_connection",
-          "hint": "Look at where the Honor Tower park path joins the trail. Step clear of passing riders before taking the picture."
-        },
-        {
-          "type": "talk_to",
-          "npc": "calin_owens"
-        },
-        {
-          "type": "talk_to",
-          "npc": "ty_houck"
-        }
-      ],
-      "intro": "Ty gestures toward the park paths. “A trail is useful when the connections make sense. Look at the Spinks Bridge approach, save a picture of the path near Honor Tower, and ask Calin what makes a link useful. Then come tell me what you noticed.”",
-      "completed_line": "You followed a connection, looked at it from a rider’s point of view, and talked it through with both the city and county sides. Thanks for taking the time to notice how the network fits together!",
-      "_source": "Original optional game interaction; professional themes paraphrased from Road Guy Rob rgr.webm02:38–05:53,08:42–11:04 and16:38–17:36. No litter collection, construction promise or invented personal biography."
-    },
-    {
-      "id": "q_community_ride",
-      "giver": "ty_houck",
-      "title": "A Ride for Everyone",
-      "region": "Unity Park",
-      "duration": "6–10 min",
-      "description": "Help Ty and Calin make a welcoming Unity Park ride. Scout the Spinks Bridge and Honor Tower connections, divide the banner carrying and welcome-area setup, then lead the first park loop. Every finished piece becomes part of a lasting meet-up beside the trail.",
-      "intro": "Ty unfolds a route map at Unity Park. “A good ride starts before anyone pedals off. Check the Spinks approach and Honor Tower connection, then compare notes with Calin. We can split up: carry the banners, prepare a clear welcome board, and leave room for people to rest. Let’s make this a place to come back to.”",
-      "outro": "The route you checked is on the welcome board. Both banners are up, the benches are ready, and the first neighbors have made the loop. Ty points back toward Spinks Bridge while Calin welcomes the arrivals from the Honor Tower path. Your crew has made a lasting place to meet.",
-      "completed_line": "Your checked route, welcome board, banners and rest area are all here. The first loop brought everyone back to a meet-up your crew helped make.",
-      "requires": "q_mike_pizza",
-      "story": true,
-      "opening_adventure": true,
-      "repeatable": false,
-      "untimed": true,
-      "reward_bucks": 240,
-      "unlock": "souvenir_community_ride",
-      "souvenir": {
-        "id": "souvenir_community_ride",
-        "name": "Ride Together pennant",
-        "description": "A teal-and-gold pennant from the Unity Park ride your crew scouted, carried, prepared and led. Your welcome area remains beside the trail."
-      },
-      "steps": [
-        {
-          "type": "community_ride",
-          "activity": "scout",
-          "place": "story:ty_trail_wayfinding",
-          "label": "Scout both path connections",
-          "hint": "Stop beside the gold boards at the Spinks Bridge approach and Honor Tower connection. Friends can check different paths."
-        },
-        {
-          "type": "talk_to",
-          "npc": "calin_owens",
-          "hint": "Compare the route with Calin beside the Honor Tower path."
-        },
-        {
-          "type": "community_ride",
-          "activity": "banner",
-          "place": "story:ride_supply",
-          "label": "Prepare the shared meet-up",
-          "hint": "Carry both banner rolls from the Spinks approach. At the meet-up, stop by the welcome table to publish the checked route and open the rest area. Friends can carry and prepare at the same time; every piece saves."
-        },
-        {
-          "type": "community_ride",
-          "activity": "lead",
-          "place": "story:ride_meetup",
-          "label": "Lead the first park loop",
-          "hint": "Ride through the three route boards and return to the meet-up. Take your time; the crew can share the lead."
-        }
-      ],
-      "_source": "Original fictional cooperative game activity. Ty and Calin retain their established professional roles; no real event, endorsement, construction project or personal quotation is claimed."
     }
   ]
 }

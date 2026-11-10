@@ -39,6 +39,7 @@ var guest_player := 0
 var pad_device := -1
 var foreign_pad := Callable()
 var preview_camera: Camera3D
+var party_mode := false
 var dress_up := true
 var tab_buttons: Array[Button]=[]
 var costume_cards := {}
@@ -48,7 +49,12 @@ const DRESS_ROWS := ["costume","head","outfit","trailkit"]
 
 func _init(m: Node, start: Dictionary, opts := {}):
 	menus = m
+	party_mode = bool(opts.get("party_mode", false))
 	look = PLAYER.normalize(start)
+	if not party_mode:
+		look.gear = look.get("gear", {}).duplicate()
+		for slot in look.gear.keys():
+			if str(look.gear[slot]).begins_with("party_") or slot == "trailkit": look.gear.erase(slot)
 	new_game = bool(opts.get("new_game", false))
 	guest_player = int(opts.get("guest_player", 0))
 	pad_device = int(opts.get("pad_device", -1))
@@ -98,7 +104,7 @@ func _ready():
 	head.name = "Heading"
 	head.theme_type_variation = "Heading"
 	head.add_theme_font_size_override("font_size",roundi(36*dp))
-	head.text = "Player %d · Dressing room" % guest_player if guest_player > 0 else "Dressing room"
+	head.text = ("Player %d · Your rider" % guest_player if guest_player > 0 else "Your rider") if not party_mode else "Party dressing room"
 	body.add_child(head)
 	body.add_child(_rule())
 	var tabs:=HBoxContainer.new()
@@ -118,6 +124,7 @@ func _ready():
 		tab.pressed.connect(func(): select_tab(index==0))
 		tabs.add_child(tab); tab_buttons.append(tab)
 	body.add_child(tabs)
+	tabs.visible = party_mode
 	look_caption=Label.new(); look_caption.name="LookCaption"
 	look_caption.add_theme_color_override("font_color",Color("83d4c1"))
 	look_caption.add_theme_font_size_override("font_size",roundi(15*dp))
@@ -126,22 +133,23 @@ func _ready():
 	if new_game:
 		var sub := Label.new()
 		sub.name = "Intro"
-		sub.text = "Pick a costume, mix in a hat, and make it yours. Everything here is ready to wear."
+		sub.text = "Pick a costume, mix in a hat, and make it yours." if party_mode else "Choose your look for life in Greenville."
 		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		sub.add_theme_font_size_override("font_size",roundi(15*dp))
 		sub.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.78))
 		body.add_child(sub)
 		intro = sub
 	var w := PLAYER.wardrobe()
-	v.add_child(_row_choice("build", "Body type", w.get("builds", []).map(func(b): return [b.id, "Masculine" if b.id == "male" else "Feminine"])))
+	v.add_child(_row_choice("build", "Body type", w.get("builds", []).map(func(b): return [b.id, "Male" if b.id == "male" else "Female"])))
 	v.add_child(_row_swatches("skin_tone", "Skin", w.get("skin_tones", [])))
 	v.add_child(_row_stepper("hair", "Hair", w.get("hair", [])))
 	v.add_child(_row_swatches("hair_colour", "Hair color", w.get("hair_colours", [])))
 	v.add_child(_row_stepper("face", "Face", []))
-	v.add_child(_row_costumes())
-	v.add_child(_row_stepper("head", "Hat", _options("head")))
+	if party_mode:
+		v.add_child(_row_costumes())
+		v.add_child(_row_stepper("head", "Hat", _options("head")))
 	v.add_child(_row_stepper("outfit", "Outfit", w.get("outfits", [])))
-	v.add_child(_row_stepper("trailkit", "Trail kit", _options("trailkit")))
+	if party_mode: v.add_child(_row_stepper("trailkit", "Trail kit", _options("trailkit")))
 	sc.add_child(v)
 	body.add_child(sc)
 	var buttons := HBoxContainer.new()
@@ -168,7 +176,7 @@ func _ready():
 	select_tab(true)
 	get_viewport().size_changed.connect(_layout)
 	v.minimum_size_changed.connect(_layout.call_deferred)
-	tab_buttons[0].grab_focus.call_deferred()
+	(tab_buttons[0] if party_mode else rows.build.buttons[0]).grab_focus.call_deferred()
 
 # b39: landscape keeps the list on the left and the turntable on the right; portrait (phones) stacks the turntable over
 # the list, both full width.
@@ -200,7 +208,7 @@ func _layout():
 	var fit := Vector2.ZERO
 	var tries: Array = []
 	for md in MODES:
-		if dress_up and md[1]>1: continue
+		if party_mode and dress_up and md[1]>1: continue
 		tries.append([md, 0.36 if md[0] == "roomy" else 0.3])
 	if portrait: tries.append([MODES[1], 0.22])
 	for t in tries:
@@ -251,8 +259,11 @@ const ORDER_2 := ["build", "hair", "skin_tone", "face", "hair_colour", "costume"
 func _apply_mode(md: Array):
 	rows_box.columns = md[1]
 	var order: Array = ORDER_2 if md[1] == 2 else ORDER_1
-	for i in order.size():
-		if rows.has(order[i]) and rows[order[i]].has("box"): rows_box.move_child(rows[order[i]].box, i)
+	var position := 0
+	for key in (order if party_mode else ["build", "skin_tone", "hair", "hair_colour", "face", "outfit"]):
+		if rows.has(key) and rows[key].has("box"):
+			rows_box.move_child(rows[key].box, position)
+			position += 1
 	rows_box.add_theme_constant_override("v_separation", int(md[3] * dp))
 	for key in ["skin_tone", "hair_colour"]:  # smaller swatches side by side with the steppers
 		if not rows.has(key): continue
@@ -457,11 +468,11 @@ func set_value(key: String, v):
 
 func randomise():
 	var w := PLAYER.wardrobe()
-	var kit = _options("trailkit").pick_random().id
+	var kit = _options("trailkit").pick_random().id if party_mode else ""
 	var b: String = ["male", "female"].pick_random()
 	look = PLAYER.normalize({"build": b, "skin_tone": randi() % w.skin_tones.size(), "hair_colour": randi() % w.hair_colours.size(),
 		"hair": PLAYER.ids("hair").pick_random(), "face": PLAYER.ids("faces", b).pick_random(), "outfit": PLAYER.ids("outfits").pick_random(), "gear": {"trailkit": kit}})
-	if randf()<.8:
+	if party_mode and randf()<.8:
 		var costumes: Array=GEAR.PARTY_ITEMS.filter(func(entry): return entry.slot=="costume")
 		var chosen: Dictionary=costumes.pick_random()
 		look.gear=look.get("gear",{}).duplicate()
@@ -491,7 +502,7 @@ func pad_input(e: InputEvent) -> bool:
 func _display(key: String) -> String:
 	var w := PLAYER.wardrobe()
 	match key:
-		"build": return "Masculine" if look.build == "male" else "Feminine"
+		"build": return "Male" if look.build == "male" else "Female"
 		"skin_tone": return w.skin_tones[look.skin_tone].display
 		"hair_colour": return w.hair_colours[look.hair_colour].display
 	for e in _options(key):
@@ -515,7 +526,7 @@ func _refresh():
 	for id in costume_cards:
 		costume_cards[id].set_pressed_no_signal(id==chosen)
 	if look_caption:
-		look_caption.text=(GEAR.item(chosen).name+" · "+str(GEAR.item(chosen).get("hint",""))) if chosen!="" else "Your clothes. Your chaos."
+		look_caption.text=(GEAR.item(chosen).name+" · "+str(GEAR.item(chosen).get("hint",""))) if chosen!="" else ("Your clothes. Your chaos." if party_mode else "Everyday clothes · Ready to explore")
 	_update_preview()
 
 func key_note() -> bool:
@@ -629,7 +640,7 @@ func _process(dt):
 func select_tab(show_dress: bool):
 	dress_up=show_dress
 	for index in tab_buttons.size(): tab_buttons[index].set_pressed_no_signal((index==0)==dress_up)
-	for key in rows: rows[key].box.visible=(key in DRESS_ROWS)==dress_up
+	for key in rows: rows[key].box.visible=not party_mode or (key in DRESS_ROWS)==dress_up
 	_layout()
 
 func _row_costumes() -> VBoxContainer:

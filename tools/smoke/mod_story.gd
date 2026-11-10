@@ -41,13 +41,7 @@ func run(smoke) -> void:
 	s.check(c.next_mission().get("id", "") == "q_mike_pizza" and not c.story_complete(), "a new story starts with Mike; story not complete")
 	var seq: Array = []
 	for id in s.CHAIN:
-		if id == "q_steve_concert":
-			s.check(c.next_mission().get("id", "") == "q_community_ride" and c.next_chapter().get("id", "") == id, "community ride is visible after Mike while the original next chapter remains available")
-			# This pass verifies the legacy chapter chain; the physical cooperative
-			# opening is exercised separately without inventing any saved completion.
-			seq.append(c.next_chapter().get("id", ""))
-		else:
-			seq.append(c.next_mission().get("id", ""))
+		seq.append(c.next_mission().get("id", ""))
 		if id == "q_tima_daycare": s.check(not c.quest_available(Q.q_knox_district), "Knox waits for Tina")
 		s.finish_quest(id)
 		s.clear_ui()
@@ -84,7 +78,7 @@ func run(smoke) -> void:
 	s.clear_ui()
 	s.check(short.is_empty() and live_ok, "victory cards hold for their reading time (>= 4 s + 60 ms a word; confirm only after %.1f s)%s" % [MC.SKIP_AFTER, s.list(short)])
 	var rows: Array = load("res://ui/journal.gd").mission_rows(c)
-	s.check(rows.size() == 6 and str(rows[5].title).begins_with("Final Chapter") and rows.all(func(r): return r.status == "done"), "journal: six story rows, the last the Final Chapter")
+	s.check(rows.size() == s.CHAIN.size() and str(rows[-1].title).begins_with("Final Chapter") and rows.all(func(r): return r.status == "done"), "journal: all eight story rows, the last the Final Chapter")
 	# gating after Mike's first shift (b39 CAST)
 	_reset(["q_mike_pizza"])
 	var gate_bad: Array = []

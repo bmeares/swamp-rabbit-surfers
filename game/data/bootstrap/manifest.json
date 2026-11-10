@@ -38,13 +38,13 @@
     "res://assets/v3/heroes/wells_fargo_center.glb": "df35adbe13c0bf6076495888c01f3b8c",
     "res://assets/v3/heroes/wells_fargo_place.glb": "30ce515d0968908ebcb4c76c1413e5db",
     "res://data/v3_hero_facades.json": "de353f0872af2220635bc08db3811b16",
-    "res://data/prepared_city.json": "e4790f211a4e221e91ea257cfe2a4c04",
+    "res://data/prepared_city.json": "d3734b8d9cc884a12114952c6d0aeaa0",
     "res://world/far_field.gd": "89a3462f0b6c725dc8f8ec031f624b6c",
     "res://world/hero_massing.gdshader": "070532dabad75ba967f77e1da64b0425",
     "res://world/hero_masonry.gdshader": "9cf3e353ac0d188ef621a2c36e8bb023",
     "res://world/downtown_plaza_details.gd": "2a090cf5674435a70da90fde6503bb9f",
     "res://world/road.gdshader": "5b05d9e4dcef5cb733c2d71e5d5e989b",
-    "res://world/world_builder.gd": "e138765ace75e66f0087ebf1d2c55364",
+    "res://world/world_builder.gd": "8adfab2ff6c748aca85a7917b2daa281",
     "res://world/terrain.gd": "5424d799f64e0f85f8d1b64693c2c9dd",
     "res://assets/v3/business_signs/business_signs.json": "15846665a52021945763e7ee0af2321b",
     "res://world/paperclip.gd": "ca7c8af4d455280c74795528a172a359",
@@ -69,13 +69,14 @@
     "res://world/falls_brick.gdshader": "67b560fcf6c31bce2d6fdbe936b86561",
     "res://world/landmark_skirts.gd": "c6b971952563f6db7b56d1476bc3a292",
     "res://world/landmark_signs.gd": "33bfd72680190759081edd8f2f76adbb",
-    "res://world/honor_plaza.gd": "9b9c3a3852fa1f7e3ee44232f8772778"
+    "res://world/honor_plaza.gd": "9b9c3a3852fa1f7e3ee44232f8772778",
+    "res://world/unity_destination_layout.gd": "80f8801ed90d75277d864f925aed2b26"
   },
   "cache": {
-    "version": "2.59.0",
+    "version": "2.60.0",
     "bc_version": "bc2",
     "cache_version": "world2",
-    "signature_entries": 74,
+    "signature_entries": 75,
     "signature_files": [
       "res://world/camperdown_plaza.gd",
       "res://world/camperdown_pavers.gdshader",
@@ -147,6 +148,7 @@
       "res://world/landmark_skirts.gd",
       "res://world/landmark_signs.gd",
       "res://world/honor_plaza.gd",
+      "res://world/unity_destination_layout.gd",
       "res://assets/v2/downtown/downtown_catalog.json",
       "res://assets/v3/falls_core.glb",
       "res://data/content/profiles.json",
@@ -155,30 +157,30 @@
     "qualities": {
       "Basic": {
         "density": 0.22,
-        "header": "18dac352d99315fc0ace3b0a2449a0f8.bin",
-        "landmarks": "18dac352d99315fc0ace3b0a2449a0f8.lm",
-        "sha256": "a1ca17c8188807dde4c89550bd6a1f2e8f400a45d8f4a429453c79efedfbb462",
+        "header": "7490f09af85a4a4178e450a06f6da389.bin",
+        "landmarks": "7490f09af85a4a4178e450a06f6da389.lm",
+        "sha256": "596e4fce6c17dbf33d548d7e0cd59049847855cbd754c981b9a78fa7a281d841",
         "landmarks_sha256": "5632c4cf72b067509dc95f84a2a38da17b090df986774a5251a9f85efad688b1"
       },
       "Low": {
         "density": 0.5,
-        "header": "2b1ed661962d4214e7a3a5b4f79ef994.bin",
-        "landmarks": "2b1ed661962d4214e7a3a5b4f79ef994.lm",
-        "sha256": "3cce92e0d6c42e4789b03f833ed6e9a016038d24e24cd628d24d2ec377d5bb54",
+        "header": "d2f5261dbc826269ff0fa3c1188bb251.bin",
+        "landmarks": "d2f5261dbc826269ff0fa3c1188bb251.lm",
+        "sha256": "ee39ff991e6ca010ee4cf0ef23bad037432134ed06242b26f5fc138cb070534a",
         "landmarks_sha256": "5632c4cf72b067509dc95f84a2a38da17b090df986774a5251a9f85efad688b1"
       },
       "High": {
         "density": 1.0,
-        "header": "c93c133211ec8d2e7e9f30a50ad675a6.bin",
-        "landmarks": "c93c133211ec8d2e7e9f30a50ad675a6.lm",
-        "sha256": "22fd7c4e1026b08af9d056a21c6b1e1a9c9ab17a8f3603f4cbb6127b42b8143a",
+        "header": "0c073071d1a8ed779d3dfba5b5091eef.bin",
+        "landmarks": "0c073071d1a8ed779d3dfba5b5091eef.lm",
+        "sha256": "37072f30eedce8ab236761a1c3e6b8fb314105b7b689d0a62af65af8b833f192",
         "landmarks_sha256": "5632c4cf72b067509dc95f84a2a38da17b090df986774a5251a9f85efad688b1"
       },
       "Ultra": {
         "density": 1.0,
-        "header": "c8788a725e0da48a00cef655bd9e4e0e.bin",
-        "landmarks": "c8788a725e0da48a00cef655bd9e4e0e.lm",
-        "sha256": "79cda50aac11f33ab31897a4f8d7cee6d4ea53f14c904cba6ccc6d3b092ca18f",
+        "header": "72ceb972322df687a8a169473dccaa88.bin",
+        "landmarks": "72ceb972322df687a8a169473dccaa88.lm",
+        "sha256": "1c78b62c1361997a147ac003ac51484743297c4605ce3e97964ca51252734131",
         "landmarks_sha256": "5632c4cf72b067509dc95f84a2a38da17b090df986774a5251a9f85efad688b1"
       }
     }

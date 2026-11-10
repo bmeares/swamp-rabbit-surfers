@@ -30,6 +30,7 @@ var over_top := false       # this frame: above a vehicle's roof (the Crowd push
 var cooldown := 0.0
 var _prev := {}             # key -> xz at the last frame (speed of buses / trolley)
 var _prev_y := 0.0
+var _prev_xz := Vector2.ZERO
 var hits := 0               # knocks so far (tests)
 var landings := 0
 
@@ -69,7 +70,8 @@ func gather(dt: float) -> Array:
 				continue
 			var gy: float = cr.traffic._gy(car, 1.0)
 			var fw := fw_of(car.yaw)
-			out.append({"key": "c%d" % car.id, "xz": car.xz, "yaw": car.yaw, "half": cr.CAR_HALF, "base": gy, "top": CAR_TOP,
+			var bounds: Vector3 = cr.traffic.contact_bounds(car)
+			out.append({"key": "c%d" % car.id, "xz": car.xz, "yaw": car.yaw, "half": Vector2(bounds.x,bounds.z), "base": gy, "top": bounds.y,
 				"vel": fw * float(car.v), "kind": "car", "car": car})
 	if cr and cr.get("trolley") and cr.trolley.get("t") is Dictionary and cr.trolley.t.has("xz") and riding == null:
 		var tn = cr.trolley.t.get("node")
@@ -117,6 +119,7 @@ func is_active() -> bool:
 func carry(dt: float):
 	cooldown = maxf(0.0, cooldown - dt)
 	_prev_y = p.global_position.y
+	_prev_xz = Vector2(p.global_position.x,p.global_position.z)
 	if ride_key == null:
 		return
 	if not is_active():
@@ -190,6 +193,13 @@ func after_move(dt: float):
 		if pos.y >= roof - 0.1 and absf(l.x) <= half.x + r and absf(l.y) <= half.y + r:
 			over_top = true  # hopping over it: no side push
 			continue
+		if _prev_y < roof - 0.1 and overlaps_height(pos.y,v.base,v.top):
+			var fraction := sweep_fraction(to_local(_prev_xz,v.xz,v.yaw),l,half+Vector2.ONE*r)
+			if fraction < 1.0:
+				here = _prev_xz.lerp(here,maxf(0.0,fraction-.001))
+				p.global_position.x=here.x; p.global_position.z=here.y
+				pos=p.global_position; l=to_local(here,v.xz,v.yaw)
+				p.speed=0.0
 		if cooldown > 0.0 or p.knock_t > 0.0 or not overlaps_height(pos.y, v.base, v.top):
 			continue
 		var q := Vector2(clampf(l.x, -half.x, half.x), clampf(l.y, -half.y, half.y))
@@ -224,3 +234,20 @@ func knock(v: Dictionary, n: Vector2):
 		cr.traffic.player_down(Vector2(p.global_position.x, p.global_position.z), 3.2, p.global_position.y)
 	if v.has("car"):
 		v.car.v = 0.0
+
+# Segment against an expanded oriented footprint in local space. Starting
+# inside is handled by ordinary nearest-face push-out, never by a teleport.
+static func sweep_fraction(start: Vector2, finish: Vector2, half: Vector2) -> float:
+	if absf(start.x)<=half.x and absf(start.y)<=half.y: return 1.0
+	var delta:=finish-start
+	var enter:=0.0
+	var leave:=1.0
+	for axis in 2:
+		if absf(delta[axis])<.000001:
+			if absf(start[axis])>half[axis]:return 1.0
+			continue
+		var a:=(-half[axis]-start[axis])/delta[axis]
+		var b:=(half[axis]-start[axis])/delta[axis]
+		enter=maxf(enter,minf(a,b));leave=minf(leave,maxf(a,b))
+		if enter>leave:return 1.0
+	return enter if enter>=0.0 and enter<=1.0 else 1.0
